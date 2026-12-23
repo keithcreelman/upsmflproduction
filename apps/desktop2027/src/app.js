@@ -16,7 +16,7 @@ import { Ribbon } from './components/ribbon/ribbon.js';
 import { renderHeader, installFolding } from './components/header/header.js';
 import { Footer } from './components/footer/footer.js';
 import { createPopovers, Menu, AlertsPanel } from './components/panel/panel.js';
-import { openDialog } from './components/dialog/dialog.js';
+import { openDialog, whenDialogsClose } from './components/dialog/dialog.js';
 import { installToastHost, toast, getMessages, onMessages, resetMessages } from './components/toast/toast.js';
 import { Identity, loadIdentityManifest } from './components/identity/identity.js';
 import { Button } from './components/controls/controls.js';
@@ -40,6 +40,7 @@ import { frontOfficeScreen } from './screens/front_office.js';
 import { LEAGUE as LOCAL_STANDINGS } from './data/league_now.js';
 import { createRefresh } from './live/refresh.js';
 import { openSiteSearch } from './components/player/search.js';
+import { sitePages } from './data/site_pages.js';
 import { openSignIn, sessionLine } from './components/league/sign_in.js';
 import { alertsNote, UpdateCard, homeFacts } from './components/home/home_league.js';
 import { Page } from './screens/shared.js';
@@ -113,7 +114,7 @@ function openFranchisePicker(opener) {
     actions: [{ label: 'Cancel', reason: 'cancel' }, { label: real ? 'View this team' : 'View as this franchise', variant: 'pri', onClick: () => { stopCommissioner(); S.setFranchise(chosen); const f = S.franchise(); releaseAnnouncement('viewing-as'); announce('viewing-as', real ? `Now viewing ${f.name}.` : `Now viewing as ${f.name}, a simulated franchise.`); toast(real ? { title: 'Team changed', body: `Now viewing ${f.name}.`, kind: 'ok' } : { title: 'Franchise changed', body: `Viewing as ${f.name} (simulated).`, kind: 'ok' }); } }] });
 }
 function openSearch(opener) {
-  if (LOCAL_STANDINGS) return openSiteSearch({ opener, pages: AREA_LINKS });
+  if (LOCAL_STANDINGS) return openSiteSearch({ opener, pages: sitePages(AREA_LINKS) });
   const input = h('input', { type: 'search', class: 'ufield-input', id: 'srch-q', 'aria-label': 'Search destinations and pages', 'data-no-record': '', autocomplete: 'off' });
   const results = h('ul', { class: 'uscrim-list', id: 'srch-res' });
   const all = [...AREA_LINKS, ...publicHelpIndex()];
@@ -164,7 +165,7 @@ function renderChrome() {
     alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct') });
   els.footer.replaceChildren(Footer({ build: state.build, messageCount: getMessages().length, onMessages: openMessages, onReport: reportIssue }));
 }
-const refresh = createRefresh({ live, onChange: () => { if (!current.screen) return; if (document.querySelector('.udlg-layer')) drawRibbon(); else render(); } });
+const refresh = createRefresh({ live, onChange: () => { if (!current.screen) return; if (document.querySelector('.udlg-layer')) drawRibbon(); whenDialogsClose(render); } });
 function drawRibbon() { els.ribbon.replaceChildren(Ribbon({ tier: current.screen.tier, now: refresh.current(), onRefresh: () => refresh.run({ force: true }) })); }
 const focusKey = (el) => (el && (el.id || (el.dataset && (el.dataset.fk || el.dataset.key)))) || null;
 function renderScreen() {
@@ -237,7 +238,8 @@ async function start() {
   });
   // The skip link must not change the hash (the hash is the route): move focus to the main region instead.
   document.querySelector('.uskip').addEventListener('click', (e) => { e.preventDefault(); els.main.focus(); });
-  setLive(live);
+  // after a send: let a read that began before it finish, then read again
+  setLive(live, async () => { if (refresh.current().updating || refresh.current().state === 'loading') await refresh.run(); return refresh.run({ force: true }); });
   startRouter(onRoute);
   if (live.connected) {
     let was = '';

@@ -43,18 +43,23 @@ export function seasonRows(snapshot){
 export const currentWeek=s=>s.postseason?.currentWeek??s.throughWeek;
 export const allGames=s=>[...s.matchups,...(s.postseason?.completed??[]),...(s.postseason?.upcoming??[])];
 export const lastWeek=s=>Math.max(s.throughWeek,...allGames(s).map(g=>g.week));
-export const isFinal=(s,week)=>week<=s.throughWeek||Boolean(s.postseason&&week<s.postseason.currentWeek);
+// finalThrough comes with a live update. It is how the season's last week becomes final: there is no later week to move on to.
+export const isFinal=(s,week)=>week<=s.throughWeek||Boolean(s.postseason&&(week<s.postseason.currentWeek||s.postseason.finalThrough>=week));
+/** The newest week that is final everywhere in this copy. */
+export const lastFinalWeek=s=>{let w=s.throughWeek;while(isFinal(s,w+1))w++;return w;};
 export function weekName(s,week){return ['Round 1','Semifinals and placement games','Finals and 3rd-place games'][week-s.throughWeek-1]??'Regular season';}
 export const lineupsOf=(s,week)=>[...(s.playerScores?.lineups??[]),...(s.postseasonLineups?.rows??[])].filter(r=>r.week===week);
 
 /** This week's scores while games are on, from the league: {started, points, playing, toPlay}. null when this copy has none for that week. */
 export const liveTeam=(s,week,id)=>!isFinal(s,week)&&s.liveWeek?.week===week?s.liveWeek.teams.find(t=>t.franchiseId===id)??null:null;
+/** What one team's score reads while its week isn't final: the points so far, or where it stands in words. The same on every page. */
+export const scoreSoFar=(s,week,id)=>{const t=liveTeam(s,week,id),points=t?.started?t.points:null;return {started:Boolean(t?.started),points,words:points!=null?null:!t?'Not played yet':t.started?'Score not available':'Not started'};};
 /** Where a week stands: final, on (at least one team has started) or open. */
 export const weekState=(s,week)=>isFinal(s,week)?'final':s.liveWeek?.week===week&&s.liveWeek.teams.some(t=>t.started)?'on':'open';
 
-// The two brackets. Pairings and results are the recorded ones; the shape (seeds 1 and 2 idle, then seed 1 against the lowest seed left) is the league's.
+// The two brackets. Pairings and results are the recorded ones, and a game being played shows its score so far with no winner; the shape (seeds 1 and 2 idle, then seed 1 against the lowest seed left) is the league's.
 const SIDE={
- championship:{name:'UPS Championship',finalName:'Championship game',placement:'7th-place game',
+ championship:{name:'UPS Championship',finalName:'Championship game',placement:'5th-place game',
   picks:{final:['1.12','1.11'],third:['1.10','1.09'],placement:['1.07','1.08'],range:'1.07 to 1.12'}},
  hawktuah:{name:'Hawktuah Bowl',finalName:'Hawktuah Bowl final',placement:'5th-place game',
   picks:{final:['1.01','1.02'],third:['1.03','1.04'],placement:['1.05','1.06'],range:'1.01 to 1.06'}}};
@@ -65,7 +70,7 @@ export function bracketSide(snapshot,key){
  const recorded=(week,test)=>post.find(g=>g.week===week&&test([g.franchiseA,g.franchiseB]))??null;
  const make=(id,title,week,known,pending)=>{
   const played=known?.resultA!=null,teams=known?[known.franchiseA,known.franchiseB].sort((a,b)=>seedNumber(b)-seedNumber(a)):null;
-  const slots=teams?teams.map(t=>({franchiseId:t,seed:seedNumber(t)||null,points:pointsOf(known,t),result:resultOf(known,t)})):pending.map(p=>typeof p==='object'?{franchiseId:p.id,seed:seedNumber(p.id),points:null,result:null}:{pending:p});
+  const slots=teams?teams.map(t=>({franchiseId:t,seed:seedNumber(t)||null,points:played?pointsOf(known,t):scoreSoFar(snapshot,week,t).points,result:resultOf(known,t)})):pending.map(p=>typeof p==='object'?{franchiseId:p.id,seed:seedNumber(p.id),points:null,result:null}:{pending:p});
   return {id,title,week,side:key,recorded:Boolean(known),status:played?'final':'open',slots};
  };
  const both=(a,b)=>ids=>ids.includes(a)&&ids.includes(b),within=ids=>ids.every(x=>side.includes(x));

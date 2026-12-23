@@ -8,9 +8,11 @@ import {Name,Chip,field,block} from './parts.js';
 import {startAction,canStart,actionNote} from '../kit/act.js';
 import {extensionPrice} from '../../data/cap_team.js';
 // What each open option starts. An extension or mid-year deal asks for its length, so it gets one button per length.
-function starts(r,a,season){
+/** The buttons one action offers: [{label,id,args,estimate}] for startAction. The player profile uses the same ones. */
+export function starts(r,a,season){
  const move=(label,move,confirm=label)=>[{label,id:'roster_move',args:{playerId:r.id,move},estimate:{title:label+': '+r.name,lines:[a.detail],confirm}}];
  if(a.key==='cut')return move('Cut','drop');
+ if(a.key==='toir')return move('Place on IR','to_ir');
  if(a.key==='activate')return move('Activate','from_ir');
  if(a.key==='callup')return move('Call up','from_taxi');
  if(a.key==='extend')return [1,2].map(years=>{const p=extensionPrice(r,years,season);return p.ok&&{label:years+(years===1?' year':' years'),id:'extension',args:{playerId:r.id,years},estimate:{title:'Extend '+r.name,confirm:'Extend him',lines:Array.from({length:years},(_,i)=>(p.from+i)+': '+moneyExact(p.next))}};}).filter(Boolean);

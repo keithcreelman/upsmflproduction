@@ -4,5 +4,5 @@ const parts = (label, file, names) => [...names.map((n) => [`${label}, ${n}`, fi
 export const BROWSER_SUITES = Object.freeze([
   ...parts('behavior', 'behavior', ['^(?:Front Office|Players|Statistics)', '^(?:Research|Market)', '^(?:Game Day|Rookie Draft|Auctions)', '^(?:widths|preferences|Home)']),
   ...parts('axe', 'a11y', [' in dark$', ' in light$']), ['WebKit phone emulation', 'phone', []], ['local standings preview', 'standings_local', []], ['every page, every theme', 'pages_real', []],
-  ['Game Day and League', 'game_day_league', []], ['Players and Market', 'players_market', []], ['connected site', 'connected', []]]);
+  ['Game Day and League', 'game_day_league', []], ['Players and Market', 'players_market', []], ['connected site', 'connected', []], ['simulated transactions', 'transactions_sim', []]]);
 export const REQUIRED_LABELS = Object.freeze(['offline tests', 'build', ...BROWSER_SUITES.map(([label]) => `browser: ${label}`)]);

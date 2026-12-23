@@ -7,9 +7,13 @@ import { openDialog } from '../dialog/dialog.js';
 import { StatePanel } from '../state/state.js';
 import { openAction } from './kit.js';
 import { openSignIn } from '../league/sign_in.js';
+import { LEAGUE } from '../../data/league_now.js';
+import { capRoom } from '../../data/cap_room.js';
+import { moneyExact, timeLabel } from '../../format/index.js';
 
-let live = null;
-export const setLive = (l) => { live = l; };
+let live = null, reread = null;
+/** l: the page's live session. again: reads the league again and redraws the pages; asked after every send. */
+export const setLive = (l, again = null) => { live = l; reread = again; };
 /** Whether this copy can ask the league at all. */
 export const connected = () => !!live && live.connected;
 export const session = () => (live ? live.session.current() : { state: 'not_connected', signedIn: false, fid: '', why: '' });
@@ -39,6 +43,30 @@ export async function startAction({ id, args = {}, opener, estimate = null }) {
   if (!plan.ok && estimate && /^This can’t be done here yet/.test(plan.why) && !canSend()) return openAction({ title: estimate.title, opener, confirm: estimate.confirm, run: async () => ({ outcome: 'sending_off' }),
     review: [h('ul', { class: 'kit-lines' }, estimate.lines.map((t) => h('li', null, t))), h('p', { class: 'muted' }, (estimate.source || 'Worked out here from MFL’s contract.') + ' The league checks it again before anything is sent. Sending is switched off in this version.')] });
   if (!plan.ok) return openDialog({ title: 'This can’t be done now', returnFocus: opener, body: h('p', null, plan.why), actions: [{ label: 'Close', reason: 'cancel' }] });
-  return openAction({ title: plan.title, opener, confirm: plan.confirm, run: () => live.actions.send(plan),
+  return openAction({ title: plan.title, opener, confirm: plan.confirm, run: () => sendAndReport(plan),
     review: [h('ul', { class: 'kit-lines' }, plan.lines.map((t) => h('li', null, t))), canSend() ? null : h('p', { class: 'muted' }, 'Sending is switched off in this version, so the last step changes nothing.')].filter(Boolean) });
+}
+
+// ---------- after a send: read the league again, and say what it changed ----------
+const STATUS = [['ROSTER', 'Active roster'], ['INJURED_RESERVE', 'Injured reserve'], ['TAXI_SQUAD', 'Taxi squad']];
+/** What a move can change, from the data every page reads: { room, counts }. room is null when it isn't known. */
+export function standingOf(snapshot, franchiseId) {
+  if (!snapshot || !franchiseId) return null;
+  const cap = capRoom({ snapshot, franchiseId }), mine = snapshot.rosters.rows.filter((r) => r.franchiseId === franchiseId);
+  return { room: cap && !cap.missing?.length && Number.isFinite(cap.room) ? cap.room : null, counts: STATUS.map(([s]) => mine.filter((r) => r.rosterStatus === s).length) };
+}
+const amount = (n) => (n === null ? 'not available' : `${n < 0 ? '−' : ''}${moneyExact(Math.abs(n))}`);
+/** Receipt lines: only what changed, before and after. */
+export function changes(before, after) {
+  if (!before || !after) return [];
+  return [...(before.room === after.room ? [] : [`Cap room: ${amount(before.room)} before, ${amount(after.room)} now.`]),
+    ...STATUS.flatMap(([, name], i) => (before.counts[i] === after.counts[i] ? [] : [`${name}: ${before.counts[i]} before, ${after.counts[i]} now.`]))];
+}
+async function sendAndReport(plan) {
+  const fid = session().fid, before = standingOf(LEAGUE, fid), r = await live.actions.send(plan);
+  if (r.outcome !== 'confirmed' && r.outcome !== 'not_confirmed') return r;
+  const read = reread ? await reread().catch(() => null) : null;   // the pages behind the receipt redraw from this same read
+  const fresh = read && (read.state === 'ready' || read.state === 'partly'), at = timeLabel(Date.now());
+  const lines = fresh ? changes(before, standingOf(LEAGUE, fid)) : ['This page couldn’t be updated afterward. Refresh it before you do anything else.'];
+  return { ...r, lines: [...(r.lines ?? []), ...lines, `${r.outcome === 'confirmed' ? 'Confirmed' : 'Checked'} at ${at}.`] };
 }

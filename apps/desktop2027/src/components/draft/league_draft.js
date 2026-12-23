@@ -15,7 +15,7 @@ import {capRoom,NEXT_SEASON_LEAVES_OUT} from '../../data/cap_room.js';
 import {ROOKIE_SCHEDULE,plural,POSITIONS,snapshotDateLabel,dateLabel,isAmount} from '../../format/index.js';
 import {whenLabel} from '../standings/calendar_verified.js';
 import {tradedPicks} from '../standings/transactions_verified.js';
-import {ROUND_SIX_POSITIONS,teamPicks,ownership,seasonLines,latestResults,slotLabel,draftPosition} from './draft_model.js';
+import {ROUND_SIX_POSITIONS,picksHeld,teamPicks,ownership,seasonLines,latestResults,slotLabel,draftPosition} from './draft_model.js';
 
 export const DRAFT_SECTIONS=Object.freeze(['My picks','All picks','Results','History']);
 const team=id=>FranchiseCell({franchise:franchiseById(id)}),fname=id=>franchiseById(id).name;
@@ -32,7 +32,7 @@ function MyPicks(snapshot,id){
  const mine=teamPicks(snapshot.draft,id),date=snapshot.calendar?.rows.find(r=>r.key==='rookieDraft'&&r.season===mine.year),next=capRoom({snapshot,franchiseId:id,season:snapshot.season+1}),room=next.season===mine.year&&isAmount(next.room)?next.room:null;
  return [h('dl',{class:'dr-facts'},
    fact('Draft date',date?.start?whenLabel(date):'Not set',date?.basis==='rule'?'Expected by league rule. The commissioner hasn’t confirmed it.':null),
-   fact('Picks you hold',String(mine.rows.length),plural(mine.rows.filter(p=>p.tradeable).length,'pick')+' you can trade'),
+   fact('Picks you hold',String(mine.rows.length),picksHeld(mine.rows.filter(p=>p.tradeable).length)),
    fact('Draft order','Not set yet','No pick number is shown until the commissioner sets the order.'),
    fact(mine.year+' cap room before rookies',room===null?'Not available':Money({value:room}),room===null?null:'Projected. '+NEXT_SEASON_LEAVES_OUT)),
   h('div',{class:'dr-two'},h('div',null,
@@ -84,7 +84,7 @@ function Results(snapshot,id){
  const mine=rows.filter(p=>p.franchiseId===id),kept=rows.filter(p=>p.player?.franchiseId===p.franchiseId).length;
  draw();
  return [heading(year+' draft results'),h('dl',{class:'dr-facts'},fact('Picks made',rows.length+' of '+ROOKIE_SCHEDULE.rounds*ROOKIE_SCHEDULE.picksPerRound,when?.length?dateLabel(Math.min(...when)*1000):null),fact('First pick',h('span',null,playerCell(rows[0],snapshot)),fname(rows[0].franchiseId)),
-   fact('Your picks',String(mine.length),mine.map(p=>p.label).join(', ')||null),fact('Still with the team that drafted them',kept+' of '+rows.length,'As of '+snapshotDateLabel(snapshot.snapshotDate))),
+   fact('Your picks',String(mine.length),mine.map(p=>p.label).join(', ')||null),fact('Still with the team that drafted them',kept+' of '+rows.length,'As of '+snapshotDateLabel(snapshot.rosters?.snapshotDate??snapshot.snapshotDate))),
   h('div',{class:'dr-bar'},rounds.node,h('div',{class:'fo-controls'},select('draft-result-team','Team',teams,who,v=>{who=v;if(v!=='all'&&round!=='all'){round='all';rounds.set('all');}draw();}),select('draft-result-pos','Position',[['all','All'],...POSITIONS.map(p=>[p,p])],pos,v=>{pos=v;draw();}),
    search('draft-result-search','Player',v=>{query=v;if(v&&round!=='all'){round='all';rounds.set('all');}draw();}))),count,out,
   Note('Rookie contract is what the pick pays by league rule. Contract now is what MFL lists today, so an extension or a claim after a release can change it.')];

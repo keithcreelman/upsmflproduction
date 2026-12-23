@@ -1,0 +1,122 @@
+// A made-up league that answers and CHANGES like the real one, so every action can be tried to the end. It runs inside the test only: no request leaves
+// this computer, nothing here is shipped, and the build that owners see keeps sending off. The page it serves has two files changed in memory:
+// the one send switch is on, and the connection talks to this league instead of the site's read-only door.
+import http from 'node:http';
+import { season } from './sample_league.mjs';
+import { createLocalPreview } from '../../scripts/preview_standings.mjs';
+import { HOSTED_HEADERS } from '../../scripts/lib/dist_config.mjs';
+
+export const SIGN_IN = 'made+up/value==', ME = '0008', OTHER = '0002', NOW = Date.parse('2026-12-23T15:00:00Z');
+const STAMP = "window.__UPS_BUILD__=Object.freeze({buildId:'t1c-sim',tier:'hosted-snapshot-candidate',network:'read-only',artwork:'none',builtDate:'2026-12-23'});";
+const CONNECT = `const real=window.fetch.bind(window);export const SIGN_IN_HEADER='X-UPS-Sign-In';export const relayAddress=()=>null;
+export const createConnect=({server})=>server?(address,o={})=>{const u=new URL(address);return real('/sim'+u.pathname+u.search,{method:o.method||'GET',headers:o.headers,body:o.body,cache:'no-store'}).then((r)=>{if(r.status===599)throw new TypeError('Failed to fetch');return r;});}:null;`;
+const at = (days) => Math.floor(NOW / 1000 - days * 86400), K = (n) => `${n / 1000}K`;
+const EXTRA = [['500', 'RB', 'Rookie-Draft', 'INJURED_RESERVE'], ['501', 'WR', 'Rookie-Draft', 'ROSTER'], ['502', 'LB', 'Vet-FAA', 'ROSTER'], ['503', 'WR', 'Vet-FAA', 'ROSTER'],
+  ...['QB', 'RB', 'TE', 'DE', 'S', 'WR', 'CB', 'LB'].map((p, i) => [String(504 + i), p, 'Vet-FAA', 'ROSTER'])];
+
+export function simLeague() {
+  const { s } = season(), deal = s.contracts.rows.find((c) => c.franchiseId === ME), who = s.rosters.rows.find((p) => p.franchiseId === ME);
+  for (const [playerId, position, contractStatus, rosterStatus] of EXTRA) {
+    s.rosters.rows.push({ ...who, playerId, position, rosterStatus, name: `Sample Extra ${playerId}` });
+    s.contracts.rows.push({ ...deal, playerId, rosterStatus, contractStatus });
+  }
+  s.market = { ...s.market, identified: 2, rows: ['9001', '9002'].map((playerId, i) => ({ playerId, name: `Sample Free Agent ${i + 1}`, position: 'TE', nameSource: 'MFL rosters', locked: false, scoredWeeks: 3, ppg: 5, recentWeeks: 2, recentPPG: 6 })) };
+  for (const [i, line] of s.playerScores.lineups.filter((l) => l.week === 13).slice(0, 2).entries()) line.players.push({ playerId: `900${i + 1}`, points: 6, status: 'nonstarter' });
+  s.calendar.rows.push({ season: 2026, key: 'freeAgentAuction', basis: 'recorded', start: '2026-07-25', end: '2026-08-02', time: null });
+  s.calendar.rows = s.calendar.rows.map((r) => (r.key === 'tradeDeadline' ? { ...r, start: '2026-12-30' } : r));   // open, so trades can be tried
+  s.transactions.players.push({ playerId: '502', name: 'Sample Extra 502', position: 'LB' });
+  s.transactions.rows = [{ at: at(2), kind: 'freeAgent', franchiseId: ME, partnerId: null, added: ['p502'], removed: [], amount: null, byCommissioner: false }, ...s.transactions.rows.map((r) => ({ ...r, at: at(9) }))];
+
+  const kickoff = Math.floor(NOW / 1000) + 3 * 86400, posts = [], mode = {}, gone = new Set();
+  const L = { snapshot: s, posts, mode, bids: [], offers: { incoming: [], outgoing: [] }, window: 'bbid', nextId: 7, down: gone,
+    teams: Object.fromEntries(s.rows.map((r) => [r.franchiseId, s.rosters.rows.filter((p) => p.franchiseId === r.franchiseId).map((p) => {
+      const c = s.contracts.rows.find((x) => x.playerId === p.playerId);
+      return { id: p.playerId, status: p.rosterStatus, salary: '5000', contractYear: '1', contractStatus: c.contractStatus, contractInfo: 'CL 1| TCV 5K| AAV 5K' };
+    })])),
+    log: s.transactions.rows.map((r) => ({ type: 'FREE_AGENT', timestamp: String(r.at), franchise: r.franchiseId, transaction: `${r.added.map((x) => `${x.slice(1)},`).join('')}|` })) };
+  L.starters = s.rosters.rows.filter((p) => p.franchiseId === ME && Number(p.playerId) < 500 && p.rosterStatus === 'ROSTER').map((p) => p.playerId);
+  const people = [...s.rosters.rows, ...s.market.rows], mine = (id) => L.teams[ME].find((p) => p.id === String(id));
+  const note = (row) => L.log.unshift({ timestamp: String(Math.floor(NOW / 1000) + posts.length), franchise: ME, ...row });
+  const mfl = {
+    league: () => ({ league: { salaryCapAmount: '300000', rosterSize: '30', injuredReserve: '6', taxiSquad: '10', lastRegularSeasonWeek: '14', starters: { count: '18' }, divisions: { division: [{ id: '00', name: 'A' }] }, franchises: { franchise: s.rows.map((r) => ({ id: r.franchiseId, name: `Team ${r.franchiseId}`, abbrev: `T${r.franchiseId}`, division: '00' })) } } }),
+    rosters: (q) => ({ rosters: { franchise: Object.entries(L.teams).filter(([id]) => !q.get('FRANCHISE') || q.get('FRANCHISE') === id).map(([id, player]) => ({ id, player })) } }),
+    players: () => ({ players: { player: people.map((p) => ({ id: p.playerId, name: p.name.replace(/^(\S+) (.+)$/, '$2, $1'), position: p.position, team: 'NEP' })) } }),
+    salaryAdjustments: () => ({ salaryAdjustments: { salaryAdjustment: [] } }), nflByeWeeks: () => ({ nflByeWeeks: { team: [{ id: 'NEP', bye_week: '14' }] } }),
+    liveScoring: (q) => ({ liveScoring: { week: q.get('W'), matchup: s.postseason.upcoming.map((g) => ({ franchise: [g.franchiseA, g.franchiseB].map((id) => ({ id, score: '0', gameSecondsRemaining: '64800' })) })) } }),
+    weeklyResults: (q) => ({ weeklyResults: { week: q.get('W'), matchup: s.postseason.upcoming.map((g) => ({ franchise: [g.franchiseA, g.franchiseB].map((id) => ({ id, score: '0', starters: id === ME ? L.starters.join(',') : '', player: [] })) })) } }),
+    freeAgents: () => ({ freeAgents: { leagueUnit: { player: s.market.rows.filter((p) => !Object.values(L.teams).flat().some((x) => x.id === p.playerId)).map((p) => ({ id: p.playerId })) } } }),
+    transactions: () => ({ transactions: { transaction: L.log } }),
+  };
+  const terms = (kind, id) => { const p = mine(id), one = Number(p.salary), next = kind === 'mym' ? one : one + 10000; return { contract_info: `CL 2| TCV ${K(one + next)}| AAV ${K(next)}| Y1-${K(one)}, Y2-${K(next)}`, status: kind === 'mym' ? 'Vet-MYM' : 'Vet-Ext1', contract_length: 2, tcv: one + next, gtd: Math.round((one + next) * 0.75), salary_by_year: { 2026: one, 2027: next } }; };
+  const options = (kind, key) => (q) => ({ enabled: true, ok: true, eligible: true, options: [{ key, terms: terms(kind, q.get('player_id')) }] });
+  const get = {
+    '/api/me': (q) => (q.get('MFL_USER_ID') === SIGN_IN ? { ok: true, configured: true, franchise_id: ME, franchise_name: 'Mine' } : { ok: true, configured: false }),
+    '/api/current-lineup-week': () => ({ ok: true, week: 16, source: 'live_scoring' }),
+    '/api/player-status': () => ({ ok: true, season: 2026, players: Object.fromEntries(people.map((p) => [p.playerId, p.playerId === '503' ? { mfl: { status: 'IR', details: 'Made-up knee' }, roster: { chip: 'IR', label: 'Injured reserve' } } : { roster: { status: '' } }])), mapped_mfl_ids: [], report_feed: {}, roster_feed: { ok: true }, mfl_feed: {} }),
+    '/api/lineup-matchups': (q) => ({ ok: true, week: Number(q.get('W')), season: { latestFinalWeek: 15, lastCompleteWeek: 15 }, matchups: { NEP: { opp: 'SEA', isHome: true, kickoff, status: 'scheduled' } } }),
+    '/api/league-events': () => ({ ok: true, events: [], trade_lock: { state: 'none' } }),
+    '/api/franchise-assets': (q) => ({ players: L.teams[q.get('fid')].map((p) => ({ player_id: p.id, display: people.find((x) => x.playerId === p.id).name, position: 'WR', salary: p.salary, taxi: p.status === 'TAXI_SQUAD' })), future_picks: s.draft.inventory.filter((p) => p.holderFranchiseId === q.get('fid')).map((p) => ({ original_fid: p.originalFranchiseId, year: p.year, round: p.round, display: `${p.year} Round ${p.round}` })) }),
+    '/api/cap-penalty/preview': () => ({ ok: true, season: '2026', charge: { ok: true, applies_to_season: 2027 }, players: Object.fromEntries(people.map((p) => [p.playerId, { penalty: 1500 }])) }),
+    '/api/waivers/state': () => ({ ok: true, write_enabled: true, window: { mode: L.window }, limits: { known: true, roster_size: 30, max_rounds: 8, bbid_minimum: 1000, bbid_increment: 1000 } }),
+    '/api/waivers/availability': () => ({ ok: true, next_run_unix: kickoff, players: Object.fromEntries(s.market.rows.map((p) => [p.playerId, L.window === 'fcfs' ? { code: 'available_now', badge: 'Available now', headline: 'Available now' } : { code: 'waivers', badge: 'Waivers', headline: 'On waivers' }])) }),
+    '/api/waivers/pending': () => ({ ok: true, known: true, rounds: L.bids }), '/api/trades/proposals': () => ({ ok: true, ...L.offers }),
+    '/api/contracts/extension-options': options('extension', 'ext1'), '/api/contracts/mym-options': options('mym', 'mym2'),
+    '/api/contracts/extension-status': () => ({ ok: true, status: 'unconfirmed' }), '/api/contracts/mym-status': () => ({ ok: true, status: 'unconfirmed' }),
+  };
+  const signed = (kind) => (b) => { const t = terms(kind, b.player_id), p = mine(b.player_id); Object.assign(p, { contractYear: '2', contractStatus: t.status, contractInfo: t.contract_info }); return { ok: true, status: 'applied' }; };
+  const compliance = { cap: { status: 'ok' }, loaded_contracts: { status: 'ok', executable: true } };
+  const swap = (o) => { const move = (toks, from, to) => String(toks).split(',').filter((x) => /^\d+$/.test(x)).forEach((id) => { const i = L.teams[from].findIndex((p) => p.id === id); L.teams[to].push(...L.teams[from].splice(i, 1)); });
+    move(o.will_give_up, o.from_franchise_id, o.to_franchise_id); move(o.will_receive, o.to_franchise_id, o.from_franchise_id); note({ type: 'TRADE', franchise: o.from_franchise_id, franchise2: o.to_franchise_id, franchise1_gave_up: `${o.will_give_up},`, franchise2_gave_up: `${o.will_receive},` }); };
+  const tokens = (assets) => (assets || []).map((a) => (a.type === 'PLAYER' ? String(a.player_id) : a.token || a.mfl_token || a.pick_key || '')).filter(Boolean).join(',');
+  const post = {
+    '/api/submit-lineup': (b) => { L.starters = b.starters.map(String); return { ok: true, week_used: b.week }; },
+    '/roster-workbench/action': (b) => { const p = mine(b.player_id), list = L.teams[ME];
+      if (b.action === 'drop_player') { list.splice(list.indexOf(p), 1); note({ type: 'FREE_AGENT', transaction: `|${p.id},` }); }
+      else { p.status = { deactivate_ir: 'INJURED_RESERVE', demote_taxi: 'TAXI_SQUAD' }[b.action] || 'ROSTER'; const ir = /_ir$/.test(b.action), on = /^de/.test(b.action); note(ir ? { type: 'IR', deactivated: on ? `${p.id},` : '', activated: on ? '' : `${p.id},` } : { type: 'TAXI', demoted: on ? `${p.id},` : '', promoted: on ? '' : `${p.id},` }); }
+      return { ok: true, verification: { ok: true } }; },
+    '/api/waivers/bbid-plan': (b) => { for (const r of b.rounds) { L.bids = L.bids.filter((x) => x.round !== r.round); if (r.picks.length) L.bids.push(r); } return { ok: true }; },
+    '/api/waivers/fcfs': (b) => { L.teams[ME].push({ id: b.add_pid, status: 'ROSTER', salary: '1000', contractYear: '1', contractStatus: 'Vet-WW', contractInfo: 'CL 1| TCV 1K| AAV 1K' }); for (const d of b.drop_pids || []) L.teams[ME].splice(L.teams[ME].findIndex((p) => p.id === d), 1);
+      note({ type: 'FREE_AGENT', transaction: `${b.add_pid},|${(b.drop_pids || []).map((x) => `${x},`).join('')}` }); return { ok: true, verified: true }; },
+    '/api/contracts/extension': signed('extension'), '/api/contracts/mym': signed('mym'),
+    '/api/trades/compliance-preview': () => ({ ok: true, compliance }),
+    '/api/trades/proposals': (b) => { L.lastOffer = b; const side = (id) => (b.payload?.teams || []).find((t) => String(t.franchise_id).padStart(4, '0') === id), give = side(ME), take = side(b.to_franchise_id);
+      L.offers.outgoing.push({ trade_id: String(L.nextId++), from_franchise_id: ME, to_franchise_id: b.to_franchise_id, will_give_up: b.will_give_up ?? tokens(give?.selected_assets), will_receive: b.will_receive ?? tokens(take?.selected_assets) }); return { ok: true }; },
+    '/api/trades/proposals/action': (b) => { const verb = String(b.action).toLowerCase(), all = [...L.offers.incoming, ...L.offers.outgoing], o = all.find((x) => x.trade_id === String(b.trade_id));
+      if (verb === 'preview') return { ok: true, compliance, can_accept: true }; if (!o) return { ok: false, error: 'That offer is gone.' };
+      for (const k of ['incoming', 'outgoing']) L.offers[k] = L.offers[k].filter((x) => x !== o); if (verb === 'accept') swap(o); if (verb === 'counter') post['/api/trades/proposals']({ ...b.counter_offer }); return { ok: true }; },
+  };
+  /** mode[path]: 'refuse' says no and changes nothing · 'lost' never answers and changes nothing · 'silent' changes it but never answers · 'wrong' says yes but changes nothing */
+  L.answer = async (method, u, body) => {
+    const type = u.searchParams.get('TYPE'), what = type || u.pathname;
+    if (method === 'GET') { if (gone.has(what)) return null; const make = type ? mfl[type] : get[u.pathname]; return make ? [200, make(u.searchParams)] : [404, { ok: false }]; }
+    posts.push({ path: u.pathname, body }); const how = mode[u.pathname], run = post[u.pathname];
+    if (!run) return [404, { ok: false }]; if (how === 'refuse') return [200, { ok: false, status: 'refused', error: 'Made-up league says no.', message: 'Made-up league says no.' }];
+    if (how === 'lost') return null; if (how === 'wrong') return [200, { ok: true, status: 'applied', week_used: body.week, verification: { ok: true } }];
+    const said = run(body); await new Promise((r) => setTimeout(r, 60)); return how === 'silent' ? null : [200, said];
+  };
+  /** One more player of mine on MFL's side before the page opens; a free agent, so every page can name him. */
+  L.addMine = (status) => { L.teams[ME].push({ id: '9002', status, salary: '1000', contractYear: '1', contractStatus: 'Vet-WW', contractInfo: 'CL 1| TCV 1K| AAV 1K' }); L.log.unshift({ type: 'FREE_AGENT', timestamp: String(at(1)), franchise: ME, transaction: '9002,|' }); };
+  L.count = (path) => posts.filter((p) => p.path === path).length;
+  return L;
+}
+
+export function simSite(L) {
+  const pages = createLocalPreview(L.snapshot, { reviewZip: null });
+  return http.createServer(async (req, res) => {
+    const path = req.url.split('?')[0], js = (text) => { res.writeHead(200, { ...HOSTED_HEADERS, 'content-type': 'text/javascript' }); res.end(text); };
+    if (path.startsWith('/sim/')) {
+      const parts = []; for await (const c of req) parts.push(c); const text = Buffer.concat(parts).toString();
+      const out = await L.answer(req.method, new URL('http://sim' + req.url.slice(4)), text ? JSON.parse(text) : null);
+      if (!out) { res.writeHead(599); return res.end(); }   // the page's connection turns this into "no answer"
+      res.writeHead(out[0], { 'content-type': 'application/json' }); return res.end(JSON.stringify(out[1]));
+    }
+    if (path === '/build-info.js') return js(STAMP);
+    if (path === '/js/live/connect.js') return js(CONNECT);
+    if (path === '/js/live/actions.js') {   // the one switch, on in this copy only
+      const kept = []; const catcher = Object.create(res, { writeHead: { value: () => catcher }, end: { value: (b) => { kept.push(b); const s = kept.join(''), on = s.replace('export const SENDS_ENABLED = false;', 'export const SENDS_ENABLED = true;'); if (on === s) throw Error('send switch not found'); js(on); } } });
+      return pages.emit('request', req, catcher);
+    }
+    const head = res.writeHead.bind(res); res.writeHead = (status, headers) => head(status, { ...headers, ...HOSTED_HEADERS });
+    return pages.emit('request', req, res);
+  });
+}

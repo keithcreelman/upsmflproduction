@@ -1,5 +1,6 @@
 // The league calendar from recorded dates: a month at a time, with what is coming up beside it. A date nobody has set is said to be not set; it is never estimated.
 import {h} from '../../lib/dom.js';
+import {todayOr} from '../../data/today.js';
 import {TIERS} from '../../core/tier.js';
 import {snapshotDateLabel,weekdayDateLabel,easternTimeLabel,etParts,DAYS} from '../../format/index.js';
 export const EVENT_NAMES=Object.freeze({tagDeadline:'Tag and rookie extension deadline',rookieDraft:'Rookie Draft',expiredRookieAuction:'Expired Rookie Auction',freeAgentAuction:'Free Agent Auction',contractDeadline:'Contract deadline',mymDeadline:'Preseason MYM deadline',extensionDeadline:'Preseason extension deadline',tradeDeadline:'Trade deadline',playoffs1:'Playoffs, round 1 · Week 15 begins',playoffs2:'Playoffs, round 2 · Week 16 begins',finals:'Bracket finals · Week 17 begins'});
@@ -8,9 +9,9 @@ export function whenLabel(r){
  if(!r.start)return 'Not set';
  return r.end?weekdayDateLabel(r.start)+' to '+weekdayDateLabel(r.end):weekdayDateLabel(r.start)+(r.time?' · '+easternTimeLabel(r.time):'');
 }
-/** Compared with the snapshot date, not the reader's clock: this page does not update itself. */
+/** Compared with today on the connected site, and with the copy's own date everywhere else. */
 export function calendarGroups({snapshotDate,rows}){
- const over=r=>(r.end??r.start)<snapshotDate;
+ const today=todayOr(snapshotDate),over=r=>(r.end??r.start)<today;
  return {next:rows.filter(r=>r.start&&!over(r)),unset:rows.filter(r=>!r.start),past:rows.filter(r=>r.start&&over(r)).reverse()};
 }
 export function nextLeagueDate(calendar){const r=calendar&&calendarGroups(calendar).next[0];return r?EVENT_NAMES[r.key]+' · '+whenLabel(r):null;}
@@ -27,7 +28,7 @@ const chip=r=>r.basis==='rule'?h('span',{class:'state projected'},'Expected'):r.
 const item=(r,when)=>h('li',null,h('span',{class:'cal-when'},when),h('div',null,h('b',null,EVENT_NAMES[r.key]),' ',chip(r),!r.start&&RULES[r.key]?h('small',{class:'muted'},RULES[r.key]):r.basis==='rule'?h('small',{class:'muted'},'By league rule. The commissioner has not confirmed it.'):null));
 export function VerifiedCalendar(calendar,level='h3'){
  const {next,unset,past}=calendarGroups(calendar),sub=level==='h2'?'h3':'h4',dated=calendar.rows.filter(r=>r.start);
- let [year,month]=(next[0]?.start??calendar.snapshotDate).split('-').map(Number);month--;
+ let [year,month]=(next[0]?.start??todayOr(calendar.snapshotDate)).split('-').map(Number);month--;
  const first=dated.reduce((a,r)=>r.start<a?r.start:a,'9999'),end=dated.reduce((a,r)=>(r.end??r.start)>a?(r.end??r.start):a,''),now=etParts(new Date()),today=now?iso(now.y,now.m-1,now.day):null;
  const title=h(level,{id:'cal-month','aria-live':'polite'}),grid=h('div',{class:'cal-grid',role:'region',tabindex:'0','aria-labelledby':'cal-month'});
  const step=(n,label,text)=>h('button',{type:'button',class:'ubtn sm','aria-label':label,on:{click:()=>{const d=new Date(Date.UTC(year,month+n,1));year=d.getUTCFullYear();month=d.getUTCMonth();draw();}}},text);

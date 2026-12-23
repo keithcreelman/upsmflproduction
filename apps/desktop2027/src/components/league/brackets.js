@@ -5,7 +5,7 @@ import {Identity} from '../identity/identity.js';
 import {FranchiseCell} from '../cell/cell.js';
 import {DataTable} from '../table/table.js';
 import {franchiseById} from '../../data/sim_franchises.js';
-import {bothSides,bracketGames,pathOf,firstRoundHolder,picksDecided,currentWeek,fname} from './season_model.js';
+import {bothSides,bracketGames,pathOf,firstRoundHolder,picksDecided,currentWeek,isFinal,weekState,fname} from './season_model.js';
 const team=id=>FranchiseCell({franchise:franchiseById(id)});
 const line=(s,key)=>s.pending?h('div',{class:'bk-row bk-tbd'},h('span',{class:'bk-seed'}),h('span',null,s.pending)):
  h('div',{class:'bk-row'+(s.result==='W'?' bk-won':'')},h('span',{class:'bk-seed'},(key==='hawktuah'?'H':'')+s.seed),Identity({franchise:franchiseById(s.franchiseId),slot:'tableCell'}),h('span',{class:'bk-name'},fname(s.franchiseId)),
@@ -15,14 +15,14 @@ export function BracketGame(game,viewingId,held=new Set()){
  return h('div',{class:'bk-game'+(mine?' bk-mine':owned?' bk-held':'')},
   h('small',null,game.title,owned?' · '+fname(owned.franchiseId)+'’s first-round pick is yours':'',mine?h('span',{class:'sr-only'},' · your game'):null),h('div',{class:'bk-box'},game.slots.map(s=>line(s,game.side))));
 }
-const status=(snapshot,week)=>week<currentWeek(snapshot)?'final':week===currentWeek(snapshot)?'this week':'not set';
+const status=(snapshot,week)=>isFinal(snapshot,week)?'final':weekState(snapshot,week)==='on'?'in progress':week===currentWeek(snapshot)?'this week':'not set';
 function Bracket(snapshot,side,viewingId,held){
  return h('section',{class:'bk-side','aria-label':side.name},h('h3',null,side.name),h('p',{class:'muted cap'},'Six teams · seeds 1 and 2 had a Round 1 bye · plays for picks '+side.picks.range),
   h('div',{class:'bk-rounds'},side.rounds.map(r=>h('div',{class:'bk-round'},h('h4',null,r.name+' · Week '+r.week+' · '+status(snapshot,r.week)),h('div',{class:'bk-games'},r.games.map(g=>BracketGame(g,viewingId,held)))))),
   h('div',{class:'bk-place'},h('h4',null,'Placement games'),h('div',{class:'bk-places'},side.placement.map(g=>h('div',null,BracketGame(g,viewingId,held),h('small',{class:'muted'},'Week '+g.week+' · '+status(snapshot,g.week)))))));
 }
 const outcome=(game,id)=>{const me=game.slots.find(s=>s.franchiseId===id),them=game.slots.find(s=>s!==me),who=them?.pending??(them?fname(them.franchiseId):'');
- return me.result?(me.result==='W'?'Beat ':'Lost to ')+who+' '+me.points.toFixed(1)+' to '+them.points.toFixed(1):(them?.pending?them.pending.replace(/^./,c=>c.toLowerCase()):who);};
+ return me.result?(me.result==='W'?'Beat ':'Lost to ')+who+' '+me.points.toFixed(1)+' to '+them.points.toFixed(1):(them?.pending?them.pending.replace(/^./,c=>c.toLowerCase()):who)+(me.points==null&&them?.points==null?'':', '+[me,them].map(s=>s.points==null?'not started':s.points.toFixed(1)).join(' to ')+' so far');};
 export function YourPath(snapshot,id){
  const path=pathOf(snapshot,id);if(!path)return null;
  const first=snapshot.throughWeek+1,bye=path.seed<=2;

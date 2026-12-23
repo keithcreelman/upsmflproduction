@@ -63,7 +63,12 @@ import './live_phone_copy.check.mjs';
 import './live_relay.check.mjs';
 import './live_services.check.mjs';
 import './live_overlay.check.mjs';
+import './trade_offers.check.mjs';
 import './season_model.check.mjs';
+import './finished_weeks.check.mjs';
+import './live_refresh.check.mjs';
+import './today.check.mjs';
+import './site_search.check.mjs';
 
 // A test file missing from this list would pass on its own and never run here.
 import test from 'node:test';

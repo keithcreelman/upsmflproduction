@@ -2,11 +2,13 @@ import { Identity } from '../components/identity/identity.js';
 import {h,append} from '../lib/dom.js';
 import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
 import {VerifiedStandings,STANDINGS_VIEWS} from '../components/standings/standings_verified.js';
+import {etClock} from '../live/when.js';
 import {VerifiedScores} from '../components/standings/scores_verified.js';
+import {standingsLine,resultsLine,liveWeekLine} from '../components/standings/as_of.js';
 import {Champions,ERAS} from '../components/league/champions.js';
-import {FranchiseProfile,FranchiseList} from '../components/league/franchise.js';
-import {currentWeek} from '../components/league/season_model.js';
-import {PageHead,SectionTabs,sectionFrom,sectionHref,sectionSlug} from '../components/kit/kit.js';
+import {FranchiseProfile,FranchiseList,PROFILE_VIEWS} from '../components/league/franchise.js';
+import {currentWeek,lastWeek} from '../components/league/season_model.js';
+import {PageHead,SectionTabs,sectionFrom,sectionHref,sectionSlug,viewParts,keepView} from '../components/kit/kit.js';
 import {VerifiedCalendar} from '../components/standings/calendar_verified.js';
 import {VerifiedMoves,VerifiedTradedPicks} from '../components/standings/transactions_verified.js';
 import {LatestIssue,IssueArchive,PreviewList,issueTitle,issueDates} from '../components/standings/center_verified.js';
@@ -18,7 +20,7 @@ import {Button} from '../components/controls/controls.js';
 import {FranchiseCell} from '../components/cell/cell.js';
 import {Money} from '../components/money/money.js';
 import {openDialog} from '../components/dialog/dialog.js';
-import {dateTimeLabel,timeLabel,record,orNotAvailable,snapshotDateLabel} from '../format/index.js';
+import {dateTimeLabel,record,orNotAvailable,snapshotDateLabel} from '../format/index.js';
 import {franchiseById} from '../data/sim_franchises.js';
 import {simAt} from '../data/sim_scenarios.js';
 import {SEASON,WEEKS,DIVISIONS,REPORTS,REPORT_CATEGORIES,seasonReplay,sampleBracket,samplePulse,sampleIssue} from '../data/sim_league.js';
@@ -44,19 +46,24 @@ function recordedLeague(snapshot,franchise){
  const active=sectionFrom(sections),subviews=active==='Standings'?STANDINGS_VIEWS.filter(v=>v!=='Playoff picture'||snapshot.postseason&&snapshot.seeds):active==='Transactions'?moveTabs:[];
  const state={view:viewFrom(subviews),week:snapshot.observedLeague?source.throughWeek:currentWeek(snapshot),more:false,era:ERAS[0],team:null,teamView:'Overview',...chosen.get(id)};
  state.view=viewFrom(subviews);
+ const [asked,askedView]=viewParts(),profileViews=PROFILE_VIEWS.map(sectionSlug);
+ if(active==='Franchises'){state.team=snapshot.rows.some(r=>r.franchiseId===asked)?asked:null;state.teamView=PROFILE_VIEWS[Math.max(0,profileViews.indexOf(askedView))];}
+ if(active==='Scores & Schedule'&&/^week-\d+$/.test(asked??''))state.week=Math.min(Math.max(1,Number(asked.slice(5))),lastWeek(snapshot));
+ const teamHref=id=>sectionHref('league','Franchises')+'/'+id;
  const heading=h('h2',{id:'lg-heading',tabindex:'-1',class:'sr-only'},active),panel=h('section',{class:'fo-panel','aria-labelledby':'lg-heading'});
  const set=(change,focus)=>{Object.assign(state,change);const {week,more,era,team:t,teamView}=state;chosen.set(id,{week,more,era,team:t,teamView});draw();if(focus)panel.querySelector('#'+focus)?.focus();};
  const tabs=()=>subviews.length?h('div',{class:'research-presets',role:'group','aria-label':active+' views'},subviews.map((v,i)=>h('button',{type:'button',class:'ubtn sm',id:'lg-view-'+i,'aria-pressed':String(v===state.view),on:{click:()=>set({view:v},'lg-view-'+i)}},v))):null;
  const body={
   Standings:()=>VerifiedStandings(state.view==='Playoff picture'?snapshot:source,id,{view:state.view,more:state.more,onMore:more=>set({more},'lg-morecols')}),
-  'Scores & Schedule':()=>VerifiedScores(source,id,state.week,week=>set({week},'lg-verified-week')),
-  Franchises:()=>state.team?[h('button',{type:'button',class:'ubtn sm',on:{click:()=>set({team:null},'lg-heading')}},'‹ All franchises'),FranchiseProfile(snapshot,state.team,state.teamView,(c,focus)=>set({...(c.id?{team:c.id}:{}),teamView:c.view},focus))]:FranchiseList(snapshot,id,t=>set({team:t,teamView:'Overview'},'lg-verified-franchise')),
+  'Scores & Schedule':()=>VerifiedScores(source,id,state.week,week=>{keepView('league',active,'week-'+week);set({week},'lg-verified-week');}),
+  Franchises:()=>state.team?[h('button',{type:'button',class:'ubtn sm',on:{click:()=>{location.hash=sectionHref('league','Franchises');}}},'‹ All franchises'),FranchiseProfile(snapshot,state.team,state.teamView,(c,focus)=>{if(c.id&&c.id!==state.team){location.hash=teamHref(c.id)+'/'+sectionSlug(c.view);return;}keepView('league','Franchises',state.team,sectionSlug(c.view));set({teamView:c.view},focus);})]:FranchiseList(snapshot,id,t=>{location.hash=teamHref(t);}),
   Transactions:()=>state.view==='Traded picks'?VerifiedTradedPicks(snapshot,id):VerifiedMoves(snapshot,id),
   History:()=>Champions(snapshot.champions,snapshot.season,state.era,(era,focus)=>set({era},focus)),
   Calendar:()=>VerifiedCalendar(snapshot.calendar)};
+ const stamp=active==='Transactions'&&snapshot.live?.moves?'Live · as of '+etClock(snapshot.live.moves):active==='Standings'&&snapshot.live?.standings?standingsLine(snapshot):active==='Scores & Schedule'&&(snapshot.live?.week||snapshot.live?.weeks)?liveWeekLine(snapshot)??resultsLine(snapshot):'Updated '+snapshotDateLabel(snapshot.snapshotDate);
  function draw(){panel.replaceChildren();append(panel,[heading,tabs(),body[active]()]);}
  draw();
- return h('div',{class:'pg research-page lg-page'},PageHead({title:'League',stamp:active==='Transactions'&&snapshot.live?.moves?'Live · as of '+timeLabel(snapshot.live.moves):'Updated '+snapshotDateLabel(snapshot.snapshotDate)}),SectionTabs({area:'league',label:'League sections',sections,active}),panel);
+ return h('div',{class:'pg research-page lg-page'},PageHead({title:'League',stamp}),SectionTabs({area:'league',label:'League sections',sections,active}),panel);
 }
 export const leagueScreen=defineScreen({id:'league',title:'League',destination:'League',tier: 'simulated',render:({franchise})=>{
  if(LOCAL_STANDINGS)return recordedLeague(LOCAL_STANDINGS,franchise);

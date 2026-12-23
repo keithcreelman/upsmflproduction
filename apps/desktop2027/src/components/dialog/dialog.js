@@ -7,6 +7,10 @@ import { announce } from '../../core/announcer.js';
 
 const stack = [];
 export const dialogsOpen = () => stack.length;
+let waiting = null;
+const settle = () => setTimeout(() => { if (stack.length || !waiting) return; const fn = waiting; waiting = null; fn(); });   // one window often opens the next, so look again after it had its chance
+/** Runs fn once no window is open: now, or after the last one closes. Only the newest fn is kept. */
+export function whenDialogsClose(fn) { if (stack.length) waiting = fn; else fn(); }
 export function openDialog({ title, body, actions = [], size = 'small', initial, onClose, returnFocus }) {
   const opener = returnFocus || document.activeElement;
   const titleId = uid('dlg-t');
@@ -27,6 +31,7 @@ export function openDialog({ title, body, actions = [], size = 'small', initial,
       if (!stack.length && app) app.removeAttribute('inert');
       if (onClose) onClose(reason);
       if (opener && opener.isConnected && opener.focus) opener.focus();
+      if (!stack.length) settle();
     },
   };
   const foot = $('.udlg-f', dlg);

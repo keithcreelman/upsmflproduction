@@ -12,6 +12,7 @@ import {TIERS} from '../../core/tier.js';
 import {SIM_FRANCHISES,franchiseById} from '../../data/sim_franchises.js';
 import {record,snapshotDateLabel,dateLabel,plural,amountOrUnknown} from '../../format/index.js';
 import {moveTitle,moveLines,seenBy,pickLabel} from '../standings/transactions_verified.js';
+import {picksHeld} from '../draft/draft_model.js';
 import {placeLabel} from '../standings/standings_verified.js';
 import {seasonRows,pathOf,fname,currentWeek} from './season_model.js';
 export const PROFILE_VIEWS=Object.freeze(['Overview','Roster','Weekly scores','Transactions','Picks']);
@@ -41,7 +42,7 @@ export function FranchiseProfile(snapshot,id,view,set){
  const now=path?.games.find(g=>g.week===week),against=now&&now.slots.find(x=>x.franchiseId!==id);
  const more=(label,to)=>h('button',{type:'button',class:'ubtn sm',on:{click:()=>set({view:to},'fr-view-'+PROFILE_VIEWS.indexOf(to))}},label);
  const panel=(title,to,label,...body)=>h('section',null,h('div',{class:'lg-panel-head'},h('h3',null,title),more(label,to)),body);
- const picks=()=>h('div',null,lines([['Picks held, rounds 1 to 5',s.held.length?s.held.sort((a,b)=>a.round-b.round).map(p=>h('span',{class:'lg-pick'},'Round '+p.round+(p.originalFranchiseId===id?'':' from '+fname(p.originalFranchiseId)))):'None'],
+ const picks=()=>h('div',null,lines([['Picks held',picksHeld(s.held.length)],['Rounds 1 to 5',s.held.length?s.held.sort((a,b)=>a.round-b.round).map(p=>h('span',{class:'lg-pick'},'Round '+p.round+(p.originalFranchiseId===id?'':' from '+fname(p.originalFranchiseId)))):'None'],
    ...s.own.sort((a,b)=>a.round-b.round).filter(p=>p.holderFranchiseId!==id).map(p=>['Own round '+p.round,'Held by '+fname(p.holderFranchiseId)])]),h('p',{class:'muted cap'},'Draft slots are set once the order is recorded.'));
  const roster=()=>Object.entries(ROSTER_STATUS).map(([k,label])=>{const list=s.roster.filter(p=>p.rosterStatus===k).sort((a,b)=>ORDER.indexOf(a.pos)-ORDER.indexOf(b.pos)||(b.contract?.currentSalary??-1)-(a.contract?.currentSalary??-1));return list.length?[h('h3',null,label+' · '+list.length),DataTable({caption:fname(id)+' '+label.toLowerCase(),tableClass:'lg-roster',rows:list,columns:[
    {key:'pos',label:'Pos.',sortable:true,render:p=>PositionChip(p.pos??p.rawPos)},{key:'name',label:'Player',id0:true,sortable:true,render:p=>PlayerButton(p,(x,opener)=>openPlayerProfile(x.id,opener))},
@@ -59,7 +60,7 @@ export function FranchiseProfile(snapshot,id,view,set){
   h('div',{class:'lg-stats'},[[snapshot.season+' record',record(me.wins,me.losses,me.ties),me.detail?'Division '+record(me.detail.divisionWins,me.detail.divisionLosses,me.detail.divisionTies):null],['All-Play',record(me.allPlayWins,me.allPlayLosses,me.allPlayTies),'Rank '+me.allPlayRank+' of 12'],['Points scored',me.pointsFor.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}),me.perWeek.toFixed(1)+' a week'],
     ['Playoffs',me.seed?'Seed '+me.seed:'Not available',path?(against?'Week '+week+' vs '+(against.pending??fname(against.franchiseId)):path.side.name):null]].map(([k,v,sub])=>h('div',null,h('small',null,k),h('strong',null,v),sub?h('span',{class:'muted cap'},sub):null))),
   h('div',{class:'research-presets',role:'group','aria-label':'Franchise profile views'},PROFILE_VIEWS.map((v,i)=>h('button',{type:'button',class:'ubtn sm',id:'fr-view-'+i,'aria-pressed':String(v===view),on:{click:()=>set({view:v},'fr-view-'+i)}},v))),
-  body,h('p',{class:'muted cap'},'From MFL as of '+snapshotDateLabel(snapshot.snapshotDate)+'. Actions are in Front Office.'));
+  body,h('p',{class:'muted cap'},'From MFL as of '+snapshotDateLabel(snapshot.rosters?.snapshotDate??snapshot.snapshotDate)+'. Actions are in Front Office.'));
 }
 /** All twelve on one table; choosing one opens its profile. */
 export function FranchiseList(snapshot,viewingId,onOpen){

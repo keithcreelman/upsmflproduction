@@ -95,7 +95,7 @@ export function LiveLineup({snapshot,ids,week,edit=false,fallback}){
  const show=focus=>{
   const [read,games]=last;
   if(!read||read.state==='not_connected')return fill(fallback);
-  fill(FromRead({read,what:edit?'your lineup':'this week’s lineups',onRetry:()=>ask(true),ready:data=>data.week!==week?[said('MFL hasn’t opened Week '+week+' lineups yet.')]
+  fill(FromRead({read,what:edit?'your lineup':'this week’s lineups',onRetry:()=>ask(true),ready:data=>!Number.isInteger(data.week)?[said('MFL’s current week couldn’t be confirmed, so no lineup is shown.',{role:'status'}),Button({label:'Try again',variant:'sm',onClick:()=>ask(true)})]:data.week!==week?[said('MFL hasn’t opened Week '+week+' lineups yet.')]
    :edit?Editor({snapshot,id:ids[0],read:data,games:games?.data?.teams??null,week,redraw:show,retry:()=>ask(true)}):Lineups({snapshot,ids,read:data,games:games?.data?.teams??null,week})}));
   if(focus)(host.querySelector('#'+focus)??document.getElementById('gd-week'))?.focus();
  };

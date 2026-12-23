@@ -3,10 +3,11 @@ import { h } from '../../lib/dom.js';
 import { DataTable } from '../table/table.js';
 import { FranchiseCell } from '../cell/cell.js';
 import { franchiseById } from '../../data/sim_franchises.js';
-import { record, snapshotDateLabel, EN_DASH } from '../../format/index.js';
+import { record, EN_DASH } from '../../format/index.js';
 import { TIERS } from '../../core/tier.js';
 import { seasonRows, rankLabel, fname } from '../league/season_model.js';
 import { Brackets } from '../league/brackets.js';
+import { standingsLine, resultsLine } from './as_of.js';
 const points=n=>n==null?'Not available':n.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
 const share=n=>n==null?'Not available':n===1?'1.000':n.toFixed(3).slice(1);
 const said=(...text)=>h('p',{class:'muted reading'},...text);
@@ -88,5 +89,5 @@ export function VerifiedStandings(snapshot,viewingId,{view='Overall',more=false,
   return h('section',{class:'lg-real','aria-labelledby':'verified-standings-title',dataset:{tier:TIERS.verified.id}},
     h('h3',{id:'verified-standings-title',class:'sr-only'},'Standings · '+view),
     snapshot.observedAtUtc?said(snapshot.season+' regular season · through Week '+through+' · observed from MFL '+snapshot.observedAtUtc+' · source update time unknown. Not continuously refreshed.'):null,content,
-    snapshot.observedAtUtc?null:h('p',{class:'muted cap'},'Regular season final, Weeks 1 to '+through+' · from MFL as of '+snapshotDateLabel(snapshot.snapshotDate)+(view==='Overall'&&snapshot.seeds?.pairingWeeksChecked?' · seeds match MFL’s playoff pairings':'')));
+    snapshot.observedAtUtc?null:h('p',{class:'muted cap'},(view==='Playoff picture'?resultsLine(snapshot):standingsLine(snapshot))+(view==='Overall'&&snapshot.seeds?.pairingWeeksChecked?' · seeds match MFL’s playoff pairings':'')));
 }

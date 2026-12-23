@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {loadTools,runAxe,THEMES} from './harness.mjs';
 import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {seasonReplay} from '../../src/data/sim_league.js';
+import {simLeague,simSite,SIGN_IN,NOW,ME,OTHER} from './sim_league.mjs';
 const tools=loadTools();
 function sampleData(){
  const teams=seasonReplay().rows.map(r=>r.id).sort(),date='2026-12-20',commit='f'.repeat(40),through=14,at=1797775200;
@@ -66,7 +67,8 @@ test('Players and Market with league data: filters, profile, compare, search, ad
    await panel.getByRole('button',{name:'Recently released (1)'}).click();assert.equal(await market.count(),1);
    await panel.getByRole('button',{name:'Every free agent'}).click();assert.equal(await market.count(),50);await panel.getByRole('button',{name:'Show 10 more'}).click();assert.equal(await market.count(),60);
    await section('My bids');await arrive('market','my-bids');assert.match(await panel.innerText(),/isn’t connected to the league/);assert.doesNotMatch(await panel.innerText(),/sample/i);await clean();
-   await section('Trade war room');await arrive('market','trade-war-room');await panel.locator('#trade-mine').selectOption({index:1});assert.equal(await market.count(),1);assert.match(await panel.innerText(),/deadline was Nov 25, 2026/);
+   await section('Trade war room');await arrive('market','trade-war-room');await panel.locator('#trade-mine').selectOption({index:1});assert.equal(await panel.locator('.market-trade-table tbody tr').count(),1);assert.match(await panel.innerText(),/deadline was Nov 25, 2026/);
+   assert.match(await page.locator('.market-summary').innerText(),/trade deadline[\s\S]*Nov 25, 2026[\s\S]*Passed/);assert.doesNotMatch(await page.locator('.market-summary').innerText(),/bids/i,'no bidding facts on Trades');assert.ok(await panel.locator('#trade-mine-pick').isDisabled(),'picks aren’t in this copy');
    assert.ok(await panel.getByRole('button',{name:'Review offer'}).isDisabled());await clean();
    await section('Results');await arrive('market','results');assert.equal(await market.count(),1);assert.match(await market.first().innerText(),/\$4,000/);await clean();
    await page.goBack();await arrive('market','trade-war-room');assert.equal(await page.locator('#market-heading').innerText(),'Trade war room');
@@ -74,4 +76,64 @@ test('Players and Market with league data: filters, profile, compare, search, ad
   }
   for(const route of ['players','market','market/results']){const {done}=await open(browser,base,route,{width:375});await done();}
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
+});
+
+/** The made-up league that answers (sim_league.mjs), with offers waiting. `refuse` answers those paths the way this site's door does: not offered. */
+export async function connectedMarket(browser,{theme='dark',width=1440,window='fcfs',signedIn=true,refuse=[],offers=true}={}){
+ const L=simLeague();L.window=window;const mine=L.teams[ME].map(p=>p.id),theirs=L.teams[OTHER].map(p=>p.id);
+ if(offers){L.offers.incoming.push({trade_id:'3',from_franchise_id:OTHER,to_franchise_id:ME,will_give_up:theirs[0]+',FP_'+OTHER+'_2027_2,BB_2000',will_receive:'502,DP_0_3',created_at:'2026-12-22T18:30:00Z',message:'private words'});
+  L.offers.outgoing.push({trade_id:'4',from_franchise_id:ME,to_franchise_id:OTHER,will_give_up:'503',will_receive:theirs[1],created_at:'2026-12-21T18:30:00Z'});}
+ const answer=L.answer;L.answer=(method,u,body)=>refuse.includes(u.pathname)?Promise.resolve([403,{ok:false}]):answer(method,u,body);
+ const server=simSite(L).unref();await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
+ const page=await browser.newPage({viewport:{width,height:1000}}),errors=[],outside=[];page.setDefaultTimeout(6000);await page.clock.setSystemTime(NOW);
+ page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base))outside.push(r.url());});
+ await page.addInitScript(t=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme:t,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
+ await page.goto(base+'/'+(signedIn?'#MFL_USER_ID='+encodeURIComponent(SIGN_IN):''));await page.waitForFunction(()=>/updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
+ return {L,page,mine,theirs,panel:page.locator('#market-panel'),box:page.locator('.udlg'),to:r=>page.evaluate(x=>{location.hash='#/'+x;},r),
+  clean:async()=>{assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no sideways scroll');},
+  done:async()=>{assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);await page.close();await new Promise(r=>{server.close(r);server.closeAllConnections();});}};
+}
+const TRADES='market/trade-war-room',changed=L=>L.posts.map(p=>p.path).filter(p=>p!=='/api/trades/compliance-preview');   // that one is the league's own check, asked at review
+test('Trades, first-come adds and profile actions with a league that answers',{skip:!tools},async()=>{
+ const browser=await tools.pw.chromium.launch();
+ try{
+  for(const [theme,width] of [['light',1440],['dark',375]]){
+   const {L,page,mine,theirs,panel,box,to,clean,done}=await connectedMarket(browser,{theme,width}),press=(name,from=panel)=>from.getByRole('button',{name,exact:true}).click();
+   // the offers, both ways; the note's words stay out
+   await to(TRADES+'/offers');await panel.getByRole('heading',{name:'Offers to you (1)'}).waitFor();const words=await panel.innerText();
+   assert.match(words,/Offers you made \(1\)/);assert.match(words,/2027 Round 2 pick/);assert.match(words,/\$2,000 in traded salary/);assert.match(words,/2026 pick 1\.04/);assert.match(words,/has a note\. Read it on MFL/);assert.doesNotMatch(words,/private words/);
+   assert.equal(await panel.getByRole('button',{name:/^(Accept|Counter|Decline) offer from /}).count(),3);assert.equal(await panel.getByRole('button',{name:/^Cancel offer to /}).count(),1);await clean();
+   // a counter starts as their offer
+   await panel.getByRole('button',{name:/^Counter offer from/}).click();await panel.getByRole('heading',{name:/^Your counter to/}).waitFor();assert.match(await panel.innerText(),/1 part of their offer couldn’t be put in here/);
+   assert.equal(await panel.locator('#trade-theirs-salary').inputValue(),'2000');assert.ok(await panel.locator('#trade-partner').isDisabled());await clean();await press('Stop this counter');
+   // the builder: a player, a pick and salary each way, and what it does to both teams
+   await panel.locator('#trade-partner').selectOption(OTHER);await panel.locator('#trade-mine').selectOption(mine[0]);await panel.locator('#trade-theirs').selectOption(theirs[0]);await panel.locator('#trade-theirs-pick').selectOption({index:1});
+   assert.equal(await panel.locator('.market-trade-table tbody tr').count(),3);assert.equal(await panel.locator('#trade-mine optgroup').count()>3,true,'players are grouped by position');
+   await panel.locator('#trade-mine-salary').fill('9000');await press('Review offer');assert.match(await panel.locator('#trade-error').innerText(),/most traded salary you can send is \$2,000/);assert.equal(await page.evaluate(()=>document.activeElement.id),'trade-mine-salary');
+   await panel.locator('#trade-mine-salary').fill('2000');const sums=panel.locator('.market-trade-sums');assert.equal(await sums.count(),2);assert.match(await panel.innerText(),/Active roster: 29 now, 29 after, limit 30/);assert.match(await panel.innerText(),/Everyone can see this note if the trade is accepted/);
+   const room=async label=>Number((await sums.first().getByRole('row',{name:label}).locator('td').first().innerText()).replace(/[^\d]/g,''));assert.equal(await room('Cap room now')-await room('Cap room after'),2000,'the salary sent stays on this cap');await clean();
+   await panel.locator('#trade-note').fill('A made-up note');await press('Review offer');await box.getByText('You send:').waitFor();assert.match(await box.innerText(),/You get:/);await clean();await press('Cancel',box);
+   await to('market/results');await panel.locator('table').waitFor();await to(TRADES);assert.equal(await panel.locator('#trade-note').inputValue(),'A made-up note','the draft is kept for this visit');await press('Clear trade');assert.equal(await panel.locator('.market-trade-table').count(),0);
+   assert.deepEqual(changed(L),[]);
+   // first-come: the league says he can be added now
+   await to('market/free-agents');const add=panel.getByRole('button',{name:'Add Sample Free Agent 1'});await add.waitFor();assert.match(await panel.innerText(),/First-come adds are open/);await add.click();await box.locator('#add-drop').waitFor();
+   assert.match(await box.innerText(),/\$1,000, through this season/);assert.match(await box.locator('option').nth(1).innerText(),/\$5,000 · (no cut penalty|\$[\d,]+ cut penalty)/);await clean();
+   await press('Review add',box);await box.getByText('No one is dropped.').waitFor();await clean();await press('Cancel',box);
+   // the profile: what fits a free agent, my player and another team's
+   await press('Sample Free Agent 1');await box.getByRole('button',{name:'Add Sample Free Agent 1'}).waitFor();await clean();await page.keyboard.press('Escape');
+   await to('players');const find=async name=>{await page.locator('#players-region').getByRole('searchbox').fill(name);await page.locator('#players-region').getByRole('button',{name,exact:true}).click();await box.waitFor();};
+   await find('Sample Extra 502');const own=box.getByRole('group',{name:'Actions for Sample Extra 502'});assert.deepEqual(await own.locator('.ubtn').allInnerTexts(),['Mid-year deal, 2 years','Mid-year deal, 3 years','Cut','Offer in a trade →']);await clean();
+   await own.getByRole('button',{name:'Cut: Sample Extra 502'}).click();await page.getByText('Cap charge:').waitFor();await clean();await box.last().getByRole('button',{name:'Cancel'}).click();await page.keyboard.press('Escape');
+   const other=L.snapshot.rosters.rows.find(p=>p.playerId===theirs[2]);await find(other.name);await box.getByRole('link',{name:'Offer a trade →'}).click();await panel.locator('.market-trade-table').waitFor();
+   assert.equal(new URL(page.url()).hash,'#/'+TRADES+'/'+OTHER+'/'+theirs[2]);assert.equal(await panel.locator('#trade-partner').inputValue(),OTHER);assert.match(await panel.locator('.market-trade-table').innerText(),new RegExp(other.name));
+   assert.deepEqual(changed(L),[],'reviewing sends nothing');await done();
+  }
+  // as this site is today: neither read is offered, so the page says so and still gives a way on
+  for(const [theme,width] of [['dark',1440],['light',375]]){
+   const {page,panel,to,clean,done}=await connectedMarket(browser,{theme,width,refuse:['/api/trades/proposals','/api/waivers/state','/api/waivers/availability']});
+   await to(TRADES+'/offers');await panel.getByText('Your offers can’t be listed here yet').waitFor();assert.equal(await panel.getByRole('link',{name:/^Open MFL/}).count(),1);assert.equal(await panel.getByRole('button',{name:/Accept|Decline/}).count(),0);await clean();
+   await to('market/free-agents');await panel.getByText('can’t be checked here yet').waitFor();assert.ok(await panel.getByRole('button',{name:'Bid on Sample Free Agent 1'}).isEnabled());assert.equal(await panel.getByRole('button',{name:/^Add /}).count(),0);await clean();await done();
+  }
+  const out=await connectedMarket(browser,{signedIn:false});await out.to(TRADES+'/offers');await out.panel.getByText('Sign in to see your offers').waitFor();await out.clean();await out.done();
+ }finally{await browser.close();}
 });

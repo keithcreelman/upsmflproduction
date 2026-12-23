@@ -74,7 +74,7 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
  refresh();
  return [saved?null:presets.node,position.node,
   h('div',{class:'fo-controls player-controls'},h('label',{class:'fo-field player-search',for:'players-search'},'Player search',query),h('label',{class:'fo-field',for:'players-team'},'UPS franchise',team),reset),
-  h('p',{class:'research-context'},'Regular season '+index.season+' · Weeks 1–'+index.through+' · UPS playoff weeks not included',h('span',{class:'muted'},'Ranks are by position among players on UPS active rosters. PPG rank needs '+index.ppgMinimum+' games.')),
+  h('p',{class:'research-context'},'Regular season '+index.season+' · Weeks 1–'+index.regularThrough+' · UPS playoff weeks not included',h('span',{class:'muted'},'Ranks are by position among players on UPS active rosters. PPG rank needs '+index.ppgMinimum+' games.')),
   count,result,more,tray,WeekLegend(),
   h('details',{class:'player-how'},h('summary',null,'How ranks and games work'),Note('G counts weeks with a UPS score. MFL keeps a score only for weeks a player was on a UPS active roster, so weeks as a free agent, on the taxi squad or on injured reserve have none, and a total can be lower than the player’s full season.'),
    Note('Last 4 G is the average of his last four scored games. Recent performers scored in at least '+RECENT_MINIMUM+' of the last four weeks. Filters never change a rank.'),Note('Your watchlist stays in this browser. Compare picks last for this visit.'))].filter(Boolean);

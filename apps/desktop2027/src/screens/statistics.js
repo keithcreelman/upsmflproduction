@@ -8,17 +8,20 @@ import {DataTable} from '../components/table/table.js';
 import {PlayerCell} from '../components/cell/cell.js';
 import {Button,Checkbox} from '../components/controls/controls.js';
 import {Money} from '../components/money/money.js';
-import {POSITIONS,orNotAvailable,plural} from '../format/index.js';
+import {POSITIONS,orNotAvailable,plural,snapshotDateLabel} from '../format/index.js';
 import {rankText,PPG_MINIMUM,SAMPLE_WEEKS} from '../data/sim_players.js';
 import {YEARS} from '../data/sim_roster.js';
 import {STAT_SECTIONS,statisticsPopulation,weeklyFinish,researchRow,displayStatistics} from '../data/sim_statistics.js';
 import {openSamplePlayerProfile,sampleWatchlist,openSampleCompare,WeeklyStrip,weeklyLegend,compareSelection,compareControl,compareTray,syncCompareControls} from './players.js';
 import {PageHead,SectionTabs,sectionFrom,sectionHref} from '../components/kit/kit.js';
 import {StatePanel} from '../components/state/state.js';
-import {playersStamp,toggles,PAGE_SIZE} from '../components/player/browse.js';
+import {toggles,PAGE_SIZE} from '../components/player/browse.js';
+import {resultsLine,weeksText} from '../components/standings/as_of.js';
+import {etClock} from '../live/when.js';
+import {announce} from '../core/announcer.js';
 import {openPlayerProfile} from '../components/player/profile.js';
 import {PlayerButton,TeamMark,TeamName,WeekStrip,WeekLegend,points,rankText as placeText,comparison,COMPARE_LIMIT} from '../components/player/parts.js';
-import {playerIndex,matchesPlayer,playerName} from '../data/player_index.js';
+import {playerIndex,indexForWeeks,matchesPlayer,playerName} from '../data/player_index.js';
 import {SIM_FRANCHISES,franchiseById} from '../data/sim_franchises.js';
 
 // ---------- with league data ----------
@@ -48,10 +51,60 @@ const none=(text='None')=>h('span',{class:'muted'},text);
 const one=v=>v===null?none():v.toFixed(1);
 const signed=v=>v===null?none():h('span',{class:'st-change '+(v>0?'up':v<0?'down':'')},(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1));
 const place=r=>r?placeText(r):none();
-// Filters shared by every section, so moving between them keeps the same players in view.
-const filters={pos:'all',team:'all',query:'',minimum:true};
+// Filters shared by every section, so moving between them keeps the same players in view. Columns and order are kept for each section.
+const filters={pos:'all',team:'all',query:'',minimum:true,period:{kind:'regular'}},choices=new Map();
+const choiceOf=section=>{if(!choices.has(section))choices.set(section,{hidden:new Set(),sort:{key:LEDGERS[section].sort,dir:'desc'}});return choices.get(section);};
+// Positions in lineup order, with the two flex spots as groups. A group only filters: ranks stay by position.
+const FLEX=Object.freeze({'Flex-O':['RB','WR','TE'],'Flex-IDP':['DL','LB','DB']});
+export const POSITION_FILTERS=Object.freeze(['QB','RB','WR','TE','Flex-O','PK','PN','DL','LB','DB','Flex-IDP']);
+export const inPosition=(pos,filter)=>filter==='all'||pos===filter||Boolean(FLEX[filter]?.includes(pos));
+const positionToggles=(value,change)=>toggles('Position',[['all','All'],...POSITION_FILTERS.map(p=>[p,p])],value,change);
+/** The weeks a period covers here, or null when none of them have been played. Season figures are the regular season unless another period is chosen. */
+export function periodWeeks(index,{kind,from,to}){
+ const {through,regularThrough:last}=index;
+ if(kind==='regular')return {from:1,to:last};
+ if(kind==='last4')return {from:Math.max(1,through-3),to:through};
+ if(kind==='playoffs')return through>last?{from:last+1,to:through}:null;
+ if(kind==='all')return through>last?{from:1,to:through}:null;
+ return Number.isInteger(from)&&Number.isInteger(to)&&from>=1&&from<=to&&to<=through?{from,to}:null;
+}
+const PERIODS=Object.freeze([['regular','Regular season'],['last4','Last 4 weeks'],['playoffs','Playoffs'],['all','All weeks'],['range','Choose weeks']]);
+/** "Regular season · Weeks 1–14". Every label says which weeks it covers. */
+export const periodLabel=(index,period)=>{const w=periodWeeks(index,period);return (period.kind==='range'?'':PERIODS.find(p=>p[0]===period.kind)[1]+' · ')+(w?weeksText(w.from,w.to):'not played yet');};
+function PeriodPicker(index,onChange){
+ const now=filters.period,range=now.kind==='range',weeks=periodWeeks(index,now),set=(period,focus)=>{filters.period=period;onChange(focus);};
+ const choose=h('select',{id:'stats-period',class:'field',on:{change:e=>{const kind=e.target.value;set(kind==='range'?{kind,...weeks}:{kind},'stats-period');}}},
+  PERIODS.filter(([kind])=>kind==='range'||periodWeeks(index,{kind})).map(([kind,name])=>h('option',{value:kind,selected:kind===now.kind},kind==='range'?name:periodLabel(index,{kind}))));
+ const week=(id,label,value,change)=>h('label',{class:'fo-field',for:id},label,h('select',{id,class:'field',on:{change:e=>change(Number(e.target.value))}},Array.from({length:index.through},(_,i)=>h('option',{value:i+1,selected:i+1===value},'Week '+(i+1)))));
+ return [h('label',{class:'fo-field',for:'stats-period'},'Weeks',choose),
+  range?week('stats-from','From',now.from,v=>set({kind:'range',from:v,to:Math.max(v,now.to)},'stats-from')):null,range?week('stats-to','To',now.to,v=>set({kind:'range',from:Math.min(v,now.from),to:v},'stats-to')):null];
+}
+// ---- saved views: kept in this browser only
+const VIEW_LIMIT=20,viewKey=id=>'statsViews.'+id;
+const isView=v=>v&&typeof v.name==='string'&&v.name&&Object.hasOwn(LEDGERS,v.section)&&(v.pos==='all'||POSITION_FILTERS.includes(v.pos))&&(['all','free'].includes(v.team)||SIM_FRANCHISES.some(f=>f.id===v.team))&&typeof v.minimum==='boolean'
+ &&PERIODS.some(p=>p[0]===v.period?.kind)&&Array.isArray(v.hidden)&&typeof v.sort?.key==='string'&&['asc','desc'].includes(v.sort.dir);
+/** Saved views for one franchise. Anything unreadable in storage is skipped, never guessed. */
+export const savedViews=(id,from=store)=>{const v=from.get(viewKey(id),[]);return Array.isArray(v)?v.filter(isView):[];};
+/** Saves a view under its name. The same name replaces the earlier one; returns false when the list is full. */
+export function saveView(id,view,to=store){const rest=savedViews(id,to).filter(v=>v.name!==view.name);if(rest.length>=VIEW_LIMIT)return false;to.set(viewKey(id),[...rest,view]);return true;}
+const removeView=(id,name)=>store.set(viewKey(id),savedViews(id).filter(v=>v.name!==name));
+// ---- export
+/** One CSV field. Text a spreadsheet could run as a formula is made plain text. */
+export const csvCell=v=>{if(v===null||v===undefined)return '';if(typeof v==='number')return String(v);const t=/^[=+\-@\t\r]/.test(v)?"'"+v:v;return /[",\r\n]/.test(t)?'"'+t.replaceAll('"','""')+'"':t;};
+export const csvText=rows=>'\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
+const tenths=v=>v===null||v===undefined?null:Math.round(v*10)/10;
+/** The table as rows of text: its as-of lines, its headings, then every matching player in the order shown. */
+export function exportRows({title,asOf,columns,rows}){
+ const shown=columns.filter(c=>c.csv||c.csvColumns),cells=c=>c.csvColumns??[[c.label,c.csv]];
+ return [[title],[asOf],['UPS scoring only. A blank is no UPS score or no rank, never a zero.'],[],shown.flatMap(c=>cells(c).map(x=>x[0])),...rows.map(r=>shown.flatMap(c=>cells(c).map(x=>x[1](r))))];
+}
+function download(name,text){
+ const a=h('a',{href:URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'})),download:name,hidden:true});
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+const menu=(label,...content)=>h('details',{class:'fo-menu st-menu',on:{keydown:e=>{if(e.key==='Escape'&&e.currentTarget.open){e.currentTarget.open=false;e.currentTarget.querySelector('summary').focus();}}}},h('summary',{class:'ubtn'},label),h('div',{class:'fo-menu-box'},content));
 const VALUE={pointsRank:r=>r.p.pointsRank?.rank??null,ppgRank:r=>r.p.ppgRank?.rank??null,name:r=>r.p.name,team:r=>r.p.franchiseId?franchiseById(r.p.franchiseId).name:null,games:r=>r.games||null,points:r=>r.p.points,ppg:r=>r.p.ppg};
-const valueOf=key=>VALUE[key]??(/^w\d+$/.test(key)?r=>r.p.weeks[Number(key.slice(1))-1]:r=>r[key]);
+const valueOf=key=>VALUE[key]??(/^w\d+$/.test(key)?r=>r.p.finishes.find(f=>f.week===Number(key.slice(1)))?.points??null:r=>r[key]);
 /** Unknown values go last either way; ties fall back to the name, then the player number. */
 export function sortLines(lines,{key,dir}){
  const v=valueOf(key),sign=dir==='desc'?-1:1;
@@ -65,17 +118,19 @@ function weekCell(f){
  const tone=f.points===0?'zero':f.points<0?'negative':f.place===null?'lower':f.place<=12?'top':f.place<=24?'middle':'lower';
  return h('span',{class:'st-week '+tone},h('b',null,f.points.toFixed(1)),f.place===null?null:h('small',null,h('span',{class:'sr-only'},'finished '),'#'+f.place));
 }
+const weeksOf=index=>Array.from({length:index.to-index.from+1},(_,i)=>index.from+i),finishIn=(r,week)=>r.p.finishes.find(f=>f.week===week);
+const finishText=f=>f.bye?'Bye':f.place;
 const LEDGERS={
- 'Player stats':{sort:'points',minimum:true,columns:()=>[{key:'high',label:'High',num:true,sortable:true,render:r=>one(r.high)},{key:'low',label:'Low',num:true,sortable:true,render:r=>one(r.low)},{key:'top12',label:'Top 12',num:true,sortable:true,render:r=>String(r.top12)},{key:'top24',label:'Top 24',num:true,sortable:true,render:r=>String(r.top24)},{key:'strip',label:'Weekly finish',render:r=>r.games?WeekStrip(r.p):none('No UPS scores')}],legend:true},
- 'Week by week':{sort:'points',minimum:true,columns:index=>Array.from({length:index.through},(_,i)=>({key:'w'+(i+1),label:'W'+(i+1),num:true,sortable:true,render:r=>weekCell(r.p.finishes[i])})),
+ 'Player stats':{sort:'points',minimum:true,columns:index=>[{key:'high',label:'High',csv:r=>tenths(r.high),num:true,sortable:true,render:r=>one(r.high)},{key:'low',label:'Low',csv:r=>tenths(r.low),num:true,sortable:true,render:r=>one(r.low)},{key:'top12',label:'Top 12',csv:r=>r.top12,num:true,sortable:true,render:r=>String(r.top12)},{key:'top24',label:'Top 24',csv:r=>r.top24,num:true,sortable:true,render:r=>String(r.top24)},{key:'strip',label:'Weekly finish',csvColumns:weeksOf(index).map(w=>['W'+w+' finish',r=>finishText(finishIn(r,w))]),render:r=>r.games?WeekStrip(r.p):none('No UPS scores')}],legend:true},
+ 'Week by week':{sort:'points',minimum:true,columns:index=>weeksOf(index).map(w=>({key:'w'+w,label:'W'+w,csvColumns:[['W'+w+' points',r=>finishIn(r,w).points],['W'+w+' finish',r=>finishText(finishIn(r,w))]],num:true,sortable:true,render:r=>weekCell(finishIn(r,w))})),
   note:'Each box is the points that week, with the finish at the position under it. Shaded boxes are top-12 weeks and outlined boxes are 13th to 24th.'},
- Consistency:{sort:'top12',minimum:true,columns:()=>[{key:'top12',label:'Top-12 weeks',num:true,sortable:true,render:r=>r.top12+' of '+r.games},{key:'top24',label:'Top-24 weeks',num:true,sortable:true,render:r=>r.top24+' of '+r.games},{key:'median',label:'Middle finish',num:true,sortable:true,render:r=>one(r.median)},{key:'low',label:'Low',num:true,sortable:true,render:r=>one(r.low)},{key:'high',label:'High',num:true,sortable:true,render:r=>one(r.high)},{key:'spread',label:'Week-to-week swing',num:true,sortable:true,render:r=>one(r.spread)}],
+ Consistency:{sort:'top12',minimum:true,columns:()=>[{key:'top12',label:'Top-12 weeks',csv:r=>r.top12,num:true,sortable:true,render:r=>r.top12+' of '+r.games},{key:'top24',label:'Top-24 weeks',csv:r=>r.top24,num:true,sortable:true,render:r=>r.top24+' of '+r.games},{key:'median',label:'Middle finish',csv:r=>r.median,num:true,sortable:true,render:r=>one(r.median)},{key:'low',label:'Low',csv:r=>tenths(r.low),num:true,sortable:true,render:r=>one(r.low)},{key:'high',label:'High',csv:r=>tenths(r.high),num:true,sortable:true,render:r=>one(r.high)},{key:'spread',label:'Week-to-week swing',csv:r=>tenths(r.spread),num:true,sortable:true,render:r=>one(r.spread)}],
   note:'Middle finish is a typical week: half were better, half were worse. Swing is the standard deviation of the weekly points, so a smaller number means steadier scoring.'},
- Trends:{sort:'change',keep:r=>r.change!==null,columns:index=>[{key:'before',label:'Weeks '+(index.through-2*TREND_WEEKS+1)+'–'+(index.through-TREND_WEEKS),num:true,sortable:true,render:r=>one(r.before)},{key:'recent',label:'Weeks '+(index.through-TREND_WEEKS+1)+'–'+index.through,num:true,sortable:true,render:r=>one(r.recent)},{key:'change',label:'Change',num:true,sortable:true,render:r=>signed(r.change)}],
+ Trends:{sort:'change',ownWeeks:true,keep:r=>r.change!==null,columns:index=>[{key:'before',label:'Weeks '+(index.through-2*TREND_WEEKS+1)+'–'+(index.through-TREND_WEEKS),csv:r=>tenths(r.before),num:true,sortable:true,render:r=>one(r.before)},{key:'recent',label:'Weeks '+(index.through-TREND_WEEKS+1)+'–'+index.through,csv:r=>tenths(r.recent),num:true,sortable:true,render:r=>one(r.recent)},{key:'change',label:'Change',csv:r=>tenths(r.change),num:true,sortable:true,render:r=>signed(r.change)}],
   note:'Points per game in each four-week stretch. A player needs '+TREND_MINIMUM+' scored games in both. This shows what changed, not why.'},
 };
-function Ledger({snapshot,index,lines,franchiseId,section}){
- const view=LEDGERS[section];let sort={key:view.sort,dir:'desc'},shown=PAGE_SIZE;
+function Ledger({snapshot,index,lines,franchiseId,section,stamp,period,redraw}){
+ const view=LEDGERS[section],choice=choiceOf(section);let shown=PAGE_SIZE,matching=[];
  const out=h('div',{class:'fo-results'}),count=h('p',{role:'status',class:'muted cap',tabindex:'-1'}),more=h('div',{class:'player-more'});
  const picks=comparison(franchiseId),tray=h('div',{class:'research-tray',role:'group','aria-label':'Player comparison'});
  function sync(){
@@ -87,51 +142,86 @@ function Ledger({snapshot,index,lines,franchiseId,section}){
  const pick=r=>h('input',{type:'checkbox','data-pick':r.p.id,'aria-label':'Compare '+playerName(r.p),on:{change:e=>{if(e.target.checked)picks.add(r.p.id);else picks.remove(r.p.id);sync();}}});
  // The profile can change the picks too, so the boxes are refreshed when it closes.
  const open=(p,opener)=>openPlayerProfile(p.id,opener,{snapshot,onClose:sync});
- const lead=()=>[{key:'compare',label:'Cmp',render:pick},{key:'pointsRank',label:'Pts rk',num:true,sortable:true,render:r=>place(r.p.pointsRank)},{key:'ppgRank',label:'PPG rk',num:true,sortable:true,render:r=>place(r.p.ppgRank)},{key:'name',label:'Player',id0:true,sortable:true,render:r=>PlayerButton(r.p,open,{pos:filters.pos==='all'})},{key:'team',label:'UPS',sortable:true,render:r=>TeamMark(r.p)},
-  {key:'games',label:'G',num:true,sortable:true,render:r=>String(r.games)},{key:'points',label:'Pts',num:true,sortable:true,render:r=>points(r.p.points)},{key:'ppg',label:'PPG',num:true,sortable:true,render:r=>r.p.ppg===null?none():points(r.p.ppg)}];
+ const lead=()=>[{key:'compare',label:'Cmp',render:pick},{key:'pointsRank',label:'Pts rk',csv:r=>r.p.pointsRank?.rank??null,num:true,sortable:true,render:r=>place(r.p.pointsRank)},{key:'ppgRank',label:'PPG rk',csv:r=>r.p.ppgRank?.rank??null,num:true,sortable:true,render:r=>place(r.p.ppgRank)},{key:'name',label:'Player',csvColumns:[['Player',r=>playerName(r.p)],['Pos',r=>r.p.pos??r.p.rawPos],['NFL team',r=>r.p.team]],id0:true,sortable:true,render:r=>PlayerButton(r.p,open,{pos:!POSITIONS.includes(filters.pos)})},{key:'team',label:'UPS',csv:r=>r.p.franchiseId?franchiseById(r.p.franchiseId).name:'Free agent',sortable:true,render:r=>TeamMark(r.p)},
+  {key:'games',label:'G',csv:r=>r.games,num:true,sortable:true,render:r=>String(r.games)},{key:'points',label:'Pts',csv:r=>r.p.points,num:true,sortable:true,render:r=>points(r.p.points)},{key:'ppg',label:'PPG',csv:r=>tenths(r.p.ppg),num:true,sortable:true,render:r=>r.p.ppg===null?none():points(r.p.ppg)}];
  const columns=[...lead(),...view.columns(index)].map(c=>c.sortable?{...c,sortValue:()=>0}:c); // Rows arrive sorted across every player, not only the ones on screen.
+ const visible=()=>columns.filter(c=>!choice.hidden.has(c.key));
  function draw(){
-  const list=sortLines(lines.filter(r=>r.games&&(!view.keep||view.keep(r))&&(!view.minimum||!filters.minimum||r.games>=index.ppgMinimum)&&(filters.pos==='all'||r.p.pos===filters.pos)&&(filters.team==='all'||(filters.team==='free'?!r.p.franchiseId:r.p.franchiseId===filters.team))&&matchesPlayer(r.p,filters.query)),sort);
+  const list=matching=sortLines(lines.filter(r=>r.games&&(!view.keep||view.keep(r))&&(!view.minimum||!filters.minimum||r.games>=index.ppgMinimum)&&inPosition(r.p.pos,filters.pos)&&(filters.team==='all'||(filters.team==='free'?!r.p.franchiseId:r.p.franchiseId===filters.team))&&matchesPlayer(r.p,filters.query)),choice.sort);
   const rows=list.slice(0,shown);
   count.textContent=list.length?plural(list.length,'player')+(list.length>rows.length?' · first '+rows.length+' shown':''):'No players match.';
-  out.replaceChildren(...(rows.length?[DataTable({caption:section,tableClass:'st-ledger'+(section==='Week by week'?' st-weeks':''),columns,rows,sort,onSort:s=>{sort=s;shown=PAGE_SIZE;draw();out.querySelector('.sortbtn[data-k="'+s.key+'"]')?.focus();},mineKey:r=>r.p.franchiseId===franchiseId})]:[]));
+  out.replaceChildren(...(rows.length?[DataTable({caption:section,tableClass:'st-ledger'+(section==='Week by week'?' st-weeks':''),columns:visible(),rows,sort:choice.sort,onSort:s=>{choice.sort=s;shown=PAGE_SIZE;draw();out.querySelector('.sortbtn[data-k="'+s.key+'"]')?.focus();},mineKey:r=>r.p.franchiseId===franchiseId})]:[]));
   more.replaceChildren(...(list.length>rows.length?[h('button',{type:'button',class:'ubtn',on:{click:()=>{const from=shown;shown+=PAGE_SIZE;draw();out.querySelectorAll('tbody tr')[from]?.querySelector('.fo-player')?.focus();}}},'Show '+Math.min(PAGE_SIZE,list.length-rows.length)+' more')]:[]));
   sync();
  }
  const set=fn=>v=>{fn(v);shown=PAGE_SIZE;draw();};
- const position=toggles('Position',[['all','All'],...POSITIONS.map(p=>[p,p])],filters.pos,set(v=>{filters.pos=v;}));
+ const position=positionToggles(filters.pos,set(v=>{filters.pos=v;}));
  const enough=lines.filter(r=>r.games>=index.ppgMinimum).length,any=lines.filter(r=>r.games).length;
- const show=view.minimum?toggles('Show',[['yes','At least '+index.ppgMinimum+' games ('+enough+')'],['no','Everyone with a score ('+any+')']],filters.minimum?'yes':'no',set(v=>{filters.minimum=v==='yes';})):null;
+ const show=view.minimum?toggles('Show',[['yes','At least '+plural(index.ppgMinimum,'game')+' ('+enough+')'],['no','Everyone with a score ('+any+')']],filters.minimum?'yes':'no',set(v=>{filters.minimum=v==='yes';})):null;
  const query=h('input',{id:'stats-search',class:'field',type:'search',value:filters.query,on:{input:e=>set(v=>{filters.query=v;})(e.target.value)}});
  const team=h('select',{id:'stats-team',class:'field',on:{change:e=>set(v=>{filters.team=v;})(e.target.value)}},[['all','All teams'],...SIM_FRANCHISES.map(f=>[f.id,f.name]),['free','Free agents']].map(([v,t])=>h('option',{value:v,selected:v===filters.team},t)));
+ const columnMenu=()=>{
+  const label=()=>'Columns'+(choice.hidden.size?' · '+choice.hidden.size+' hidden':''),box=menu(label(),h('div',{class:'st-checks',role:'group','aria-label':'Columns to show'},columns.filter(c=>!['compare','name'].includes(c.key)).map(c=>h('label',{class:'fo-display-option'},h('input',{type:'checkbox',checked:!choice.hidden.has(c.key),on:{change:e=>{
+   if(e.target.checked)choice.hidden.delete(c.key);else choice.hidden.add(c.key);
+   if(choice.hidden.has(choice.sort.key))choice.sort=choice.hidden.has(view.sort)?{key:'name',dir:'asc'}:{key:view.sort,dir:'desc'};   // never ordered by a column nobody can see
+   box.querySelector('summary').textContent=label();draw();
+  }}}),c.label))));return box;};
+ const viewMenu=()=>{
+  const name=h('input',{id:'stats-view-name',class:'field',type:'text',maxlength:'40',autocomplete:'off'}),said=h('p',{class:'muted cap',role:'status'}),list=h('ul',{class:'st-views'}),box=menu('Saved views');
+  const use=v=>{Object.assign(filters,{pos:v.pos,team:v.team,minimum:v.minimum,query:'',period:periodWeeks(index,v.period)?{...v.period}:{kind:'regular'}});choices.set(v.section,{hidden:new Set(v.hidden),sort:{...v.sort}});if(v.section===section)redraw('stats-views');else location.hash=sectionHref('statistics',v.section);};
+  const fill=()=>{const saved=savedViews(franchiseId);list.replaceChildren(...(saved.length?saved.map(v=>h('li',null,h('button',{type:'button',class:'linklike',on:{click:()=>use(v)}},v.name),h('small',{class:'muted'},v.section+' · '+periodLabel(index,v.period)),h('button',{type:'button',class:'ubtn sm','aria-label':'Delete saved view '+v.name,on:{click:()=>{removeView(franchiseId,v.name);fill();said.textContent=v.name+' deleted.';name.focus();}}},'Delete'))):[h('li',{class:'muted'},'None saved yet.')]));};
+  const save=()=>{const title=name.value.trim();if(!title){said.textContent='Give the view a name first.';name.focus();return;}
+   if(!saveView(franchiseId,{name:title,section,pos:filters.pos,team:filters.team,minimum:filters.minimum,period:filters.period,hidden:[...choice.hidden],sort:choice.sort})){said.textContent='You have '+VIEW_LIMIT+' saved views. Delete one first.';return;}
+   name.value='';fill();said.textContent=title+(store.persistent?' saved.':' saved until you close this page.');};
+  name.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save();}});
+  fill();box.querySelector('summary').id='stats-views';box.querySelector('.fo-menu-box').append(list,h('label',{class:'fo-field',for:'stats-view-name'},'Name this view',name),h('button',{type:'button',class:'ubtn',on:{click:save}},'Save this view'),said,h('p',{class:'muted cap'},'Kept in this browser only. Saves the weeks, position, team, columns and order.'));return box;};
+ const save=h('button',{type:'button',class:'ubtn',id:'stats-export',on:{click:()=>{
+  const covers=view.ownWeeks?'Season figures '+periodLabel(index,{kind:'regular'}):periodLabel(index,period);
+  const filtered=[filters.pos==='all'?null:filters.pos,filters.team==='all'?null:filters.team==='free'?'Free agents':franchiseById(filters.team).name,filters.query?'Search: '+filters.query:null,view.minimum&&filters.minimum?'At least '+plural(index.ppgMinimum,'game'):null].filter(Boolean);
+  download('ups-statistics-'+section.toLowerCase().replaceAll(' ','-')+'-weeks-'+index.from+'-'+index.to+'.csv',csvText(exportRows({title:['UPS Statistics',section,index.season,covers,...filtered].join(' · '),asOf:stamp,columns:visible(),rows:matching})));
+  announce('stats-export:'+Date.now(),'Exported '+plural(matching.length,'player')+'.');
+ }}},'Export CSV');
  draw();
- return [h('div',{class:'st-bar'},position.node,show?.node),h('div',{class:'fo-controls'},h('label',{class:'fo-field player-search',for:'stats-search'},'Player',query),h('label',{class:'fo-field',for:'stats-team'},'UPS team',team),count),out,more,tray,view.legend?WeekLegend():null,view.note?Note(view.note):null].filter(Boolean);
+ return [h('div',{class:'st-bar'},position.node,show?.node),h('div',{class:'fo-controls st-controls'},view.ownWeeks?null:PeriodPicker(index,redraw),h('label',{class:'fo-field player-search',for:'stats-search'},'Player',query),h('label',{class:'fo-field',for:'stats-team'},'UPS team',team),h('div',{class:'st-tools'},columnMenu(),viewMenu(),save)),count,out,more,tray,view.legend?WeekLegend():null,view.note?Note(view.note):null,view.ownWeeks?Note('Ranks, G, Pts and PPG are the regular season, '+weeksText(1,index.regularThrough)+'.'):null].filter(Boolean);
 }
 const HIGHS=15;
-function Highs({snapshot,index,franchiseId}){
- let pos='all';const host=h('div',{class:'st-two'});
+function Highs({snapshot,index,franchiseId,period,redraw}){
+ const covers=weeksText(index.from,index.to);const host=h('div',{class:'st-two'});
  const open=(p,opener)=>openPlayerProfile(p.id,opener,{snapshot}),who=r=>PlayerButton(r.p??r,open,{pos:true}),held=l=>l?.franchiseId?h('span',{class:'dr-from'},TeamName(l.franchiseId),h('small',{class:'muted'},l.started?'started':'not started')):none('Not recorded');
  function draw(){
-  const pool=index.players.filter(p=>pos==='all'||p.pos===pos),season=pool.filter(p=>p.points!==null).sort((a,b)=>b.points-a.points||a.id.localeCompare(b.id)).slice(0,HIGHS);
+  const pool=index.players.filter(p=>inPosition(p.pos,filters.pos)),season=pool.filter(p=>p.points!==null).sort((a,b)=>b.points-a.points||a.id.localeCompare(b.id)).slice(0,HIGHS);
   host.replaceChildren(h('section',null,h('h2',{class:'dr-h'},'Best single weeks'),DataTable({caption:'Best single weeks',tableClass:'dt-text dr-wide',rows:bestWeeks(pool,HIGHS),mineKey:r=>r.line?.franchiseId===franchiseId,columns:[{key:'who',label:'Player',id0:true,render:who},{key:'points',label:'Points',num:true,render:r=>r.points.toFixed(1)},{key:'week',label:'Week',num:true},{key:'line',label:'On the roster of',render:r=>held(r.line)}]})),
-   h('section',null,h('h2',{class:'dr-h'},'Most points this season'),DataTable({caption:'Most points this season',tableClass:'dt-text dr-wide',rows:season,mineKey:p=>p.franchiseId===franchiseId,columns:[{key:'who',label:'Player',id0:true,render:who},{key:'points',label:'Points',num:true,render:p=>p.points.toFixed(1)},{key:'games',label:'G',num:true},{key:'team',label:'UPS team now',render:p=>p.franchiseId?TeamName(p.franchiseId):none('Free agent')}]})),
+   h('section',null,h('h2',{class:'dr-h'},'Most points, '+covers),DataTable({caption:'Most points, '+covers,tableClass:'dt-text dr-wide',rows:season,mineKey:p=>p.franchiseId===franchiseId,columns:[{key:'who',label:'Player',id0:true,render:who},{key:'points',label:'Points',num:true,render:p=>p.points.toFixed(1)},{key:'games',label:'G',num:true},{key:'team',label:'UPS team now',render:p=>p.franchiseId?TeamName(p.franchiseId):none('Free agent')}]})),
    h('section',{class:'st-span'},h('h2',{class:'dr-h'},'Each team’s best week from a player'),DataTable({caption:'Each team’s best started and unstarted week',tableClass:'dt-text dr-wide',rows:teamBests(pool,SIM_FRANCHISES.map(f=>f.id)),mineKey:r=>r.franchiseId===franchiseId,columns:[{key:'team',label:'Team',id0:true,render:r=>TeamName(r.franchiseId)},...[['started','Best starter'],['benched','Best on the bench']].map(([k,label])=>({key:k,label,render:r=>r[k]?h('span',{class:'dr-from'},h('span',null,r[k].p.name+' · '+r[k].points.toFixed(1)),h('small',{class:'muted'},'Week '+r[k].week)):none()}))]})));
  }
- const position=toggles('Position',[['all','All'],...POSITIONS.map(p=>[p,p])],pos,v=>{pos=v;draw();});draw();
- return [position.node,host,Note('This season only, Weeks 1–'+index.through+', from players on a UPS active roster that week. These aren’t all-time league records.')];
+ const position=positionToggles(filters.pos,v=>{filters.pos=v;draw();});draw();
+ return [position.node,h('div',{class:'fo-controls st-controls'},PeriodPicker(index,redraw)),host,Note(periodLabel(index,period)+', from players on a UPS active roster that week. These aren’t all-time league records.')];
 }
 const Method=index=>[h('h2',{class:'dr-h'},'How these numbers work'),h('dl',{class:'ut-glossary'},[
-  ['Points','UPS scoring, as MFL recorded it, for Weeks 1–'+index.through+'. The UPS playoff weeks aren’t included.'],
+  ['Points','UPS scoring, as MFL recorded it, for the weeks named above the table. Season figures are the regular season, '+weeksText(1,index.regularThrough)+'. UPS playoff weeks count only when you choose Last 4 weeks, Playoffs, All weeks or your own weeks.'],
   ['Which weeks count','MFL keeps a score only for weeks a player was on a UPS active roster. Weeks as a free agent, on the taxi squad or on injured reserve have none, so a total can be lower than a full season.'],
   ['Games (G)','Weeks with a UPS score. A real zero counts as a game. A missing week doesn’t.'],
-  ['Points per game (PPG)','Points divided by games. A player needs '+index.ppgMinimum+' games for a PPG rank.'],
-  ['Ranks and finishes','Ranked by position among players who had a UPS score. Ties share a place. Filters never change a rank.'],
+  ['Points per game (PPG)','Points divided by games. A PPG rank needs a score in at least half of the chosen weeks: '+index.ppgMinimum+' games for the regular season.'],
+  ['Ranks and finishes','Ranked by position among players who had a UPS score. Ties share a place. Choosing other weeks ranks those weeks again. Filters never change a rank.'],
+  ['Flex-O and Flex-IDP','Running backs, wide receivers and tight ends together, and defensive linemen, linebackers and defensive backs together. Ranks are still by position.'],
   ['Score changes','MFL can correct a score after a game. The date at the top is when these scores were last read.']].map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v)))),
  h('p',{class:'muted'},'Snaps, targets, expected points and past seasons aren’t on this page yet.')];
+export function statisticsStamp(snapshot){
+ const live=snapshot.live;
+ return resultsLine(snapshot,'Scores')+(live?.teams?' · rosters '+etClock(live.teams):live?' · rosters from '+snapshotDateLabel(snapshot.snapshotDate):'');
+}
 export function LeagueStatistics({snapshot,franchise}){
- const section=sectionFrom(STATS_SECTIONS),index=playerIndex(snapshot),args={snapshot,index,franchiseId:franchise.id,section};
- const body=!index?.players.some(p=>p.games)?[StatePanel({kind:'unavailable',title:'Player scores aren’t available right now'})]:section==='Season highs'?Highs(args):section==='How it works'?Method(index):Ledger({...args,lines:index.players.map(statLine)});
- return h('div',{class:'pg research-page statistics-page dr-page st-page'},PageHead({title:'Statistics',stamp:playersStamp(snapshot)}),SectionTabs({area:'statistics',label:'Statistics sections',sections:STATS_SECTIONS,active:section}),h('div',{class:'dr-view'},body));
+ const section=sectionFrom(STATS_SECTIONS),full=playerIndex(snapshot),stamp=statisticsStamp(snapshot),host=h('div',{class:'dr-view'});
+ function draw(focus){
+  const own=LEDGERS[section]?.ownWeeks,ready=full?.players.some(p=>p.games);
+  if(ready&&!periodWeeks(full,filters.period))filters.period={kind:'regular'};   // a saved choice of weeks this copy doesn't have
+  const {from,to}=ready?own?{from:1,to:full.regularThrough}:periodWeeks(full,filters.period):{};
+  const index=!ready?null:own?{...full,from,to}:indexForWeeks(full,from,to),args={snapshot,index,franchiseId:franchise.id,section,stamp,period:filters.period,redraw:draw};
+  host.replaceChildren(...[!ready?[StatePanel({kind:'unavailable',title:'Player scores aren’t available right now'})]:section==='Season highs'?Highs(args):section==='How it works'?Method(full):Ledger({...args,lines:index.players.map(statLine)})].flat().filter(Boolean));
+  if(focus)host.querySelector('#'+focus)?.focus();
+ }
+ draw();
+ return h('div',{class:'pg research-page statistics-page dr-page st-page'},PageHead({title:'Statistics',stamp}),SectionTabs({area:'statistics',label:'Statistics sections',sections:STATS_SECTIONS,active:section}),host);
 }
 
 // ---------- sample build ----------

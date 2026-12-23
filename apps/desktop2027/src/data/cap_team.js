@@ -1,6 +1,7 @@
 // One team's Front Office, worked out from the league data this page was built with. Pure data, no page code; nothing here can send anything.
 //
 // Cap room comes only from cap_room.js. A missing part stays null, never $0.
+import {nowOr,todayOr} from './today.js';
 import {position,nflTeam,contractType,moneyExact,dateLabel} from '../format/index.js';
 import {capRoom} from './cap_room.js';
 import {playerIndex,contractText,ACTIVE_ROSTER_LIMIT} from './player_index.js';
@@ -21,17 +22,19 @@ export const calendarDay=(snapshot,season,key)=>snapshot.calendar?.rows?.find(r=
 const planYears=(snapshot,franchiseId,players)=>commitments(players,snapshot.season,[],3).map((y,k)=>({year:y.year,...capRoom({snapshot,franchiseId,season:y.year}),salary:y.missing?null:y.salary,players:y.count}));
 const cache=new WeakMap();
 export function officeTeam(snapshot,franchiseId){
- if(!cache.has(snapshot))cache.set(snapshot,new Map());
- const made=cache.get(snapshot);
+ // a window can close while the page is open, so the answer is kept for a minute at most
+ const read=snapshot.live?.teams??Date.parse(snapshot.sourceCommitUtc),minute=Math.floor(nowOr(read)/60000);
+ if(cache.get(snapshot)?.minute!==minute)cache.set(snapshot,{minute,teams:new Map()});
+ const made=cache.get(snapshot).teams;
  if(!made.has(franchiseId))made.set(franchiseId,build(snapshot,franchiseId));
  return made.get(franchiseId);
 }
 function build(s,franchiseId){
- const season=s.season,asOf=(s.live?.teams??Date.parse(s.sourceCommitUtc))/1000,today=s.live?.teams?momentDay(asOf):s.snapshotDate,index=playerIndex(s),moves=s.transactions?.rows??null;
+ const season=s.season,read=s.live?.teams??Date.parse(s.sourceCommitUtc),asOf=nowOr(read)/1000,today=todayOr(s.live?.teams?momentDay(read/1000):s.snapshotDate),index=playerIndex(s),moves=s.transactions?.rows??null;
  const contracts=new Map((s.contracts?.rows??[]).map(r=>[r.playerId,r])),drafted=new Map((s.draft?.history??[]).map(d=>[String(d.playerId),d]));
- const startWeeks=moves?contractStartWeeks(moves,season):null,completed=Number.isInteger(s.rosters?.week)?s.rosters.week-1:null,scored=s.playerScores?.throughWeek??null;
+ const startWeeks=moves?contractStartWeeks(moves,season):null,completed=Number.isInteger(s.rosters?.week)?s.rosters.week-1:null,after=s.postseasonLineups?.rows??[],scored=s.playerScores?Math.max(s.playerScores.throughWeek,...after.map(l=>l.week)):null;
  const active=new Map();
- for(const line of s.playerScores?.lineups??[])for(const p of line.players)active.set(p.playerId,(active.has(p.playerId)?active.get(p.playerId):0)+1);
+ for(const line of [...(s.playerScores?.lineups??[]),...after])for(const p of line.players)active.set(p.playerId,(active.has(p.playerId)?active.get(p.playerId):0)+1);
  const auction=calendarDay(s,season,'freeAgentAuction')?.start??null,chargeSeason=cutChargeSeason(season,today,auction);
  const rows=(s.rosters?.rows??[]).filter(r=>r.franchiseId===franchiseId).map(r=>{
   const c=contracts.get(r.playerId)??null,pos=position(r.position),status=STATUS[r.rosterStatus],info=index?.byId.get(r.playerId)??null,ref='p'+r.playerId;
@@ -87,6 +90,7 @@ function actionsFor(row,{s,season,asOf,franchiseId,own}){
   }else if(row.joined?.kind==='trade'&&asOf<row.joined.at+RULES.windowDays*DAY)add('extend','Extend','now','through '+dayLabel(momentDay(row.joined.at+RULES.windowDays*DAY)),priceWords(row,season));
  }
  if(row.status==='taxi')add('callup','Call up from taxi','now',null,'His '+moneyExact(c.currentSalary)+' would count against your cap.');
+ if(row.status==='active'&&/^(IR|Suspended|Holdout)/.test(row.injury?.status??''))add('toir','Place on injured reserve','now',null,'Half of his salary, '+moneyExact(c.currentSalary/2)+', stops counting against your cap, and so does his roster spot.');
  if(row.status==='ir')add('activate','Take off injured reserve','now',null,'The other half of his salary, '+moneyExact(c.currentSalary/2)+', would count against your cap.');
  add('cut','Cut','now',null,row.cut.cost===null?'Cost not available. '+row.cut.why:row.cut.cost===0?'No penalty. '+row.cut.why:moneyExact(row.cut.cost)+' penalty'+(row.chargeSeason?' on your '+row.chargeSeason+' cap':'; which season it is charged to isn’t known')+'. '+row.cut.why);
  if(tag)add('auction','Auction only','later',null,'Tagged in '+season+', so he can’t be extended or tagged again. He goes to the '+next+' auction.');

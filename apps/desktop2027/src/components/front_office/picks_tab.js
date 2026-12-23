@@ -6,6 +6,7 @@ import {FranchiseCell} from '../cell/cell.js';
 import {franchiseById,SIM_FRANCHISES} from '../../data/sim_franchises.js';
 import {plural} from '../../format/index.js';
 import {field,block} from './parts.js';
+import {picksHeld} from '../draft/draft_model.js';
 const team=id=>id&&franchiseById(id)?FranchiseCell({franchise:franchiseById(id)}):h('span',{class:'muted'},'Not identified');
 export function PicksTab(snapshot,franchiseId){
  const all=snapshot.draft?.inventory;
@@ -15,7 +16,7 @@ export function PicksTab(snapshot,franchiseId){
  let who=franchiseId;
  const draw=()=>{
   const rows=all.filter(p=>who==='all'||p.holderFranchiseId===who).sort(order);
-  count.textContent=plural(rows.length,'pick');
+  count.textContent=who==='all'?plural(rows.length,'tradeable pick'):picksHeld(rows.length);
   out.replaceChildren(rows.length?DataTable({caption:year+' picks held',tableClass:'dt-text fo-wide',rows,mineKey:who==='all'?p=>p.holderFranchiseId===franchiseId:null,columns:[
    {key:'round',label:'Round',id0:true,render:p=>'Round '+p.round},{key:'from',label:'Original team',render:p=>team(p.originalFranchiseId)},
    ...(who==='all'?[{key:'holder',label:'Held by',render:p=>team(p.holderFranchiseId)}]:[]),{key:'how',label:'How',render:p=>p.originalFranchiseId===p.holderFranchiseId?'Own pick':'Traded'}]}):h('p',{class:'muted'},'No '+year+' picks.'));

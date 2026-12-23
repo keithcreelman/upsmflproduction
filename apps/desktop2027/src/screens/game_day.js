@@ -1,9 +1,10 @@
 import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
 import {VerifiedGameDay,GAME_DAY_SECTIONS,currentWeek} from '../components/standings/game_day_verified.js';
 import {h} from '../lib/dom.js';
+import {etClock} from '../live/when.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
-import {PageHead,SectionTabs,sectionFrom,sectionHref} from '../components/kit/kit.js';
+import {PageHead,SectionTabs,sectionFrom,sectionHref,viewParts,keepView} from '../components/kit/kit.js';
 import {DataTable} from '../components/table/table.js';
 import {Button} from '../components/controls/controls.js';
 import {PlayerCell,FranchiseCell} from '../components/cell/cell.js';
@@ -19,12 +20,13 @@ const lock=p=>p?h('span',null,h('span',{class:'state '+(p.locked?'replay':'confi
 // With league data in the build, every section is recorded data and the sample lineup is not offered at all.
 function recordedGameDay(snapshot,franchise){
  const active=sectionFrom(GAME_DAY_SECTIONS);let state={week:currentWeek(snapshot),opponent:null,view:'All teams',...chosen.get(franchise.id)};
+ const asked=/^week-(\d+)$/.exec(viewParts()[0]??'')?.[1];if(asked)state.week=Number(asked);
  const heading=h('h2',{id:'gd-heading',tabindex:'-1',class:'sr-only'},active),body=h('section',{class:'fo-panel',id:'gd-body','aria-labelledby':'gd-heading'});
  function draw(){
-  body.replaceChildren(heading,VerifiedGameDay(snapshot,franchise.id,active,state,(change,focus)=>{state={...state,...change};chosen.set(franchise.id,state);draw();if(focus)(body.querySelector('#'+focus+':not([disabled])')??body.querySelector('#gd-week'))?.focus();}));
+  body.replaceChildren(heading,VerifiedGameDay(snapshot,franchise.id,active,state,(change,focus)=>{state={...state,...change};chosen.set(franchise.id,state);if('week' in change)keepView('game-day',active,'week-'+state.week);draw();if(focus)(body.querySelector('#'+focus+':not([disabled])')??body.querySelector('#gd-week'))?.focus();}));
  }
  draw();
- return h('div',{class:'pg research-page gd-page'},PageHead({title:'Game Day',stamp:snapshot.live?.week?'Live · as of '+timeLabel(snapshot.live.week):'Updated '+snapshotDateLabel(snapshot.snapshotDate)}),SectionTabs({area:'game-day',label:'Game Day sections',sections:GAME_DAY_SECTIONS,active}),body);
+ return h('div',{class:'pg research-page gd-page'},PageHead({title:'Game Day',stamp:snapshot.live?.week?(active==='Playoffs'||active==='Lineup'?'This week’s scores as of ':'Live · as of ')+etClock(snapshot.live.week):'Updated '+snapshotDateLabel(snapshot.snapshotDate)}),SectionTabs({area:'game-day',label:'Game Day sections',sections:GAME_DAY_SECTIONS,active}),body);
 }
 export const gameDayScreen=defineScreen({id:'game-day',title:'Game Day',destination:'Game Day',tier: 'simulated',render:({franchise,scenario})=>{
  if(LOCAL_STANDINGS?.playerScores?.lineups)return recordedGameDay(LOCAL_STANDINGS,franchise);

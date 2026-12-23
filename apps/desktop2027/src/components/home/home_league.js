@@ -28,13 +28,13 @@ export function homeFacts(snapshot,id){
  let last=null;
  for(let w=week;w>0&&!last;w--)last=lineupsOf(snapshot,w).find(l=>l.franchiseId===id)??null;   // the newest recorded lineup
  const now=snapshot.liveLineups?.week===week?snapshot.liveLineups.rows.find(l=>l.franchiseId===id)??null:null;   // this week's lineup, when it was read live
- const starters=now?new Set(now.starters):last?new Set(last.players.filter(p=>p.status==='starter').map(p=>p.playerId)):null;
+ const waiting=!now&&Boolean(snapshot.live?.teams),starters=now?new Set(now.starters):waiting?null:last?new Set(last.players.filter(p=>p.status==='starter').map(p=>p.playerId)):null;
  const hurt=snapshot.injuries&&mine?mine.filter(p=>p.injury):null;
  const contracts=snapshot.contracts?.rows.filter(r=>r.franchiseId===id)??null;
  const game=path?.games.find(g=>g.week===week)??null;
  return {week,row,seed:seasonRows(snapshot).find(r=>r.franchiseId===id)?.seed??null,path,game,
   games:allGames(snapshot).filter(g=>g.week===week&&has(g,id)),
-  starterWeek:now?week:last?.week??null,hurtStarters:hurt&&starters?hurt.filter(p=>starters.has(p.id)):null,hurt,
+  starterWeek:now||waiting?week:last?.week??null,noLineup:waiting,hurtStarters:hurt&&starters?hurt.filter(p=>starters.has(p.id)):null,hurt,
   active:mine?mine.filter(p=>p.rosterStatus==='ROSTER').length:null,
   expiring:contracts&&contracts.every(r=>Number.isInteger(r.endSeason))?contracts.filter(r=>r.endSeason===snapshot.season).length:null,
   cap:capRoom({snapshot,franchiseId:id,season:snapshot.season}),capNext:capRoom({snapshot,franchiseId:id,season:snapshot.season+1}),
@@ -66,6 +66,7 @@ export function UpdateCard(snapshot,facts){
  return hurt?.length?h('div',{class:'hupdate'},h('div',null,h('div',{class:'hupdate-h'},h('span',{class:'htag'},'Injury update'),h('b',null,plural(hurt.length,'Week '+facts.starterWeek+' starter')+' on the injury list')),
     h('p',{class:'muted cap'},comma(hurt.map(p=>h('span',null,playerLink(p),' ('+p.injury.status.toLowerCase()+')')))),
     h('p',{class:'muted cap'},'MFL injury list, '+snapshotDateLabel(snapshot.injuries.snapshotDate))),h('a',{class:'ubtn pri',href:'#/game-day/lineup'},'Review lineup'))
+  :hurt===null&&facts.noLineup&&facts.hurt?h('p',null,'Your Week '+facts.starterWeek+' lineup isn’t set on MFL or couldn’t be read, so starters can’t be checked. '+plural(facts.hurt.length,'player')+' on your team '+(facts.hurt.length===1?'is':'are')+' on MFL’s injury list from '+snapshotDateLabel(snapshot.injuries.snapshotDate)+'.')
   :hurt?h('p',null,'None of your Week '+facts.starterWeek+' starters are on MFL’s injury list from '+snapshotDateLabel(snapshot.injuries.snapshotDate)+'.'):h('p',null,'The injury list isn’t available.');
 }
 /** Says plainly which alerts exist. Injury updates need no sign-in; the others are private to the team. */

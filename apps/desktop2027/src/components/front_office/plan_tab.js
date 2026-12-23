@@ -8,13 +8,14 @@ import {offseason,whatIf,allTeams,dayLabel,RULES} from '../../data/cap_team.js';
 import {NEXT_SEASON_LEAVES_OUT} from '../../data/cap_room.js';
 import {plural} from '../../format/index.js';
 import {money,field,block,facts} from './parts.js';
+import {viewParts,keepView,sectionSlug} from '../kit/kit.js';
 const VIEWS=[{id:'offseason',label:'Off-season'},{id:'seasons',label:'Seasons'},{id:'whatif',label:'What if'},{id:'compare',label:'Compare teams'}];
 const later=text=>h('span',{class:'muted'},text);
 export function PlanTab(snapshot,team){
- const state={view:VIEWS[0].id,player:null,move:'cut'};
+ const state={view:VIEWS.find(v=>sectionSlug(v.label)===viewParts()[0])?.id??VIEWS[0].id,player:null,move:'cut'};
  const body=h('div',{class:'fo-plan'}),draw=()=>body.replaceChildren(...{offseason:()=>Offseason(snapshot,team),seasons:()=>Seasons(team),whatif:()=>WhatIf(team,state),compare:()=>Compare(snapshot,team)}[state.view]());
  draw();
- return [h('div',{class:'fo-tools'},Segmented({name:'fo-plan',label:'Cap plan view',options:VIEWS,value:state.view,onChange:v=>{state.view=v;draw();}})),body];
+ return [h('div',{class:'fo-tools'},Segmented({name:'fo-plan',label:'Cap plan view',options:VIEWS,value:state.view,onChange:v=>{state.view=v;keepView('front-office','Cap Plan',sectionSlug(VIEWS.find(x=>x.id===v).label));draw();}})),body];
 }
 function Offseason(snapshot,team){
  const next=team.season+1,y=team.plan[1],ending=team.rows.filter(r=>r.finalYear).length;
@@ -54,7 +55,7 @@ function WhatIf(team,state){
    {key:'p',label:'Penalty',num:true,render:y=>money(y.penalty)},{key:'c',label:'Room now',num:true,render:y=>y.year>team.season+1?later('Not known yet'):money(y.roomBefore)},
    {key:'d',label:'Room after',num:true,render:y=>y.year>team.season+1?later('Not known yet'):h('strong',null,money(y.roomAfter))},
    {key:'e',label:'Change',num:true,render:y=>y.year>team.season+1?later('–'):change(y)===null?money(null):h('span',null,change(y)>0?'+':'',money(change(y)))}]}),
-   h('p',{class:'muted cap'},[...r.notes,(team.season+1)+' is a projection. '+NEXT_SEASON_LEAVES_OUT,'Trying a move changes nothing.'].join(' ')));
+   h('p',{class:'muted cap'},[...r.notes,(team.season+1)+' is a projection. Rookies, new contracts and any other cut aren’t included.','Trying a move changes nothing.'].join(' ')));
  };
  draw();
  return [block('What if',h('div',{class:'fo-controls'},

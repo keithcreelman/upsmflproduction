@@ -79,3 +79,10 @@ test('profile wording: not listed is never healthy, free agents are not covered,
 test('the shared entry points: nothing opens without league data or for an unknown player',()=>{
  assert.equal(openPlayerProfile('10',null,{snapshot:null}),null);assert.equal(openPlayerProfile('no-such',null,{snapshot:fixture()}),null);assert.equal(typeof openSiteSearch,'function');
 });
+test('profile actions are Front Office’s own, open ones only, with the length spelled out',async()=>{
+ const {ownActions}=await import('../src/components/player/profile.js'),{starts}=await import('../src/components/front_office/actions_tab.js'),{officeTeam}=await import('../src/data/cap_team.js');
+ const s=fixture(),row=officeTeam(s,'0001').rows.find(r=>r.id==='10'),open=row.actions.filter(a=>a.state==='now'),mine=ownActions(s,'0001','10');
+ assert.ok(mine.some(x=>x.label==='Cut'&&x.id==='roster_move'&&x.args.move==='drop'));
+ assert.deepEqual(mine.map(x=>[x.id,x.args]),open.flatMap(a=>starts(row,a,2026)).map(x=>[x.id,x.args]));assert.ok(mine.every(x=>!/^\d/.test(x.label)));
+ assert.deepEqual(ownActions(s,'0001','11'),[],'another team’s player has none');assert.deepEqual(ownActions({...s,contracts:undefined},'0001','10'),[]);
+});

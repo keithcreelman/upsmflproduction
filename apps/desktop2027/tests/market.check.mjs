@@ -32,3 +32,10 @@ test('draft preparation requires sample eligibility, positive whole amount and r
     const outcome=validateSampleDraft({...base,...invalid});assert.equal(outcome.canPrepare,false);assert.equal(outcome.canSubmit,false);
   }
 });
+test('menus name the position group, the salary and what a cut costs; a code that isn’t a position is never shown',async()=>{
+  const {optionText,NO_POSITION}=await import('../src/components/market/options.js');
+  const p={name:'Sample One',pos:null,rawPos:'XX',rosterStatus:'TAXI_SQUAD',contract:{currentSalary:5000}};
+  assert.equal(optionText(p),'Sample One · $5,000 · taxi squad');assert.equal(NO_POSITION,'Position not listed');
+  const active={...p,rosterStatus:'ROSTER'};
+  assert.equal(optionText(active,{cost:1500}),'Sample One · $5,000 · $1,500 cut penalty');assert.equal(optionText(active,{cost:0}),'Sample One · $5,000 · no cut penalty');assert.equal(optionText({...active,contract:null},{cost:null}),'Sample One · salary not on file · cut cost not known');
+});

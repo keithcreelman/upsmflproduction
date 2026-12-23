@@ -1,6 +1,7 @@
 // The one player profile. Front Office, Game Day, Players, Market and search all open this same side panel:
 //   openPlayerProfile(playerId, opener)   -> the dialog, or null when there is no league data or no such player (nothing opens)
-// Read-only: the buttons save a star or a comparison pick in this browser, or go to a page. Nothing is sent to the league.
+// The buttons save a star or a comparison pick in this browser, go to a page, or start an action that fits the player through startAction
+// (kit/act.js), which checks it and shows the review. What fits comes from Front Office's own list and the league's answer on free agents, never from here.
 import {h} from '../../lib/dom.js';
 import {franchise as viewingFranchise} from '../../core/app_state.js';
 import {openDialog} from '../dialog/dialog.js';
@@ -12,6 +13,11 @@ import {franchiseById} from '../../data/sim_franchises.js';
 import {playerIndex,playerName,contractText,acquisition,release,moveText,ROSTER_STATUS} from '../../data/player_index.js';
 import {contractType,dateLabel,timeLabel,initialsOf,snapshotDateLabel,nflTeam} from '../../format/index.js';
 import {Note} from '../../screens/shared.js';
+import {startAction,canStart,actionNote} from '../kit/act.js';
+import {officeTeam} from '../../data/cap_team.js';
+import {starts} from '../front_office/actions_tab.js';
+import {AcquireButton,addsLine,watchAdds} from '../market/add.js';
+import {tradeHref} from '../market/trade_math.js';
 import {WeekStrip,WeekLegend,InjuryTag,TeamName,points,rankOf,watchlist,comparison,COMPARE_LIMIT} from './parts.js';
 
 const TABS=['Overview','Performance','Game log','Contract','History'];
@@ -31,7 +37,7 @@ export function coverageLine(p,through){
  return p.gaps+(p.gaps===1?' week has':' weeks have')+' no UPS score, so the total can be lower than his full season. Scores are kept only for weeks a player is on a UPS active roster.';
 }
 function overview(p,index){
- const c=p.contract,line=coverageLine(p,index.through);
+ const c=p.contract,line=coverageLine(p,index.regularThrough);
  const box=(label,value,small)=>h('div',null,h('small',{class:'player-box-label'},label),h('strong',null,value),h('small',{class:'muted'},small));
  return [
   h('p',{class:'player-injury'+(p.injury?' listed':'')},h('b',null,'Injury: '),injuryLine(p,index.snapshotDate)+'.'),
@@ -44,7 +50,7 @@ function overview(p,index){
 }
 function performance(p,index){
  const played=p.finishes.filter(f=>f.points!==null);
- if(!played.length)return [Note(coverageLine(p,index.through))];
+ if(!played.length)return [Note(coverageLine(p,index.regularThrough))];
  const best=played.reduce((a,b)=>b.points>a.points?b:a),worst=played.reduce((a,b)=>b.points<a.points?b:a),top=n=>played.filter(f=>f.place!==null&&f.place<=n).length;
  const week=f=>points(f.points)+' · Week '+f.week,of=n=>n+' of '+played.length+' games';
  return [pairs([['Points per game',points(p.ppg)],['Last 4 games',points(p.lastFour)+(p.lastFourGames<4?' · '+p.lastFourGames+(p.lastFourGames===1?' game':' games'):'')],['Best week',week(best)],['Lowest week',week(worst)],
@@ -59,7 +65,7 @@ function gameLog(p,index){
    {key:'place',label:'Weekly finish',num:true,sortable:true,render:r=>r.place===null?h('span',{class:'muted'},'None'):r.place+' of '+r.of},
    {key:'team',label:'UPS team',render:r=>r.lineup?teamName(r.lineup.franchiseId):h('span',{class:'muted'},'Not on an active roster')},
    {key:'used',label:'Lineup',render:r=>r.lineup?(r.lineup.started?'Started':'Bench'):h('span',{class:'muted'},'None')}
-  ],rows,sort:{key:'week',dir:'desc'},tableClass:'player-log'}),coverageLine(p,index.through)?Note(coverageLine(p,index.through)):null];
+  ],rows,sort:{key:'week',dir:'desc'},tableClass:'player-log'}),coverageLine(p,index.regularThrough)?Note(coverageLine(p,index.regularThrough)):null];
 }
 function contract(p,index){
  const c=p.contract;
@@ -86,6 +92,13 @@ function ownerLine(p,mine){
  const got=acquisition(p);
  return h('div',{class:'player-owner'},TeamName(p.franchiseId),h('span',{class:'muted'},[mine?'your player':null,ROSTER_STATUS[p.rosterStatus]?.toLowerCase(),got?(got.kind==='trade'?'acquired by trade':moveText(got).toLowerCase())+' '+dateLabel(got.at*1000):null].filter(Boolean).join(' · ')));
 }
+const LONG={extend:x=>'Extend '+x.label,mym:x=>'Mid-year deal, '+x.label};
+/** What the viewing team can start for its own player now: Front Office's buttons, with the ones that ask a length spelled out. */
+export function ownActions(snapshot,franchiseId,playerId){
+ if(!snapshot.contracts)return [];
+ const team=officeTeam(snapshot,franchiseId),row=team.rows.find(r=>r.id===String(playerId));
+ return (row?.actions??[]).filter(a=>a.state==='now').flatMap(a=>starts(row,a,team.season).map(x=>({...x,label:LONG[a.key]?.(x)??x.label})));
+}
 export function openPlayerProfile(playerId,opener,{snapshot=LOCAL_STANDINGS,onClose}={}){
  const index=playerIndex(snapshot),p=index?.byId.get(String(playerId));
  if(!p)return null;
@@ -99,7 +112,21 @@ export function openPlayerProfile(playerId,opener,{snapshot=LOCAL_STANDINGS,onCl
   paint();
  }});
  const paint=()=>{const w=watch.has(p.id),c=picks.has(p.id);watchBtn.textContent=w?'★ Watching':'☆ Watch';watchBtn.setAttribute('aria-pressed',String(w));compareBtn.textContent=c?'✓ In Compare':'+ Compare';compareBtn.setAttribute('aria-pressed',String(c));};
- const go=(label,href)=>h('a',{class:'ubtn',href,on:{click:()=>sheet.close('go')}},label+' →');
+ const go=(label,href)=>h('a',{class:'ubtn',href,on:{click:()=>{sheet.close('go');if(location.hash===href){history.replaceState(null,'');dispatchEvent(new HashChangeEvent('hashchange'));}}}},label+' →');
+ const {row:actionRow,note:actionLine}=actionsFor();
+ function actionsFor(){
+  const note=h('p',{class:'muted cap player-action-note',id:'player-action-note'},actionNote(me));let buttons=[];
+  if(mine)buttons=ownActions(snapshot,me,p.id).map(x=>h('button',{type:'button',class:'ubtn','aria-label':x.label+': '+playerName(p),'aria-describedby':note.id,disabled:!canStart(me),on:{click:async e=>{
+   const dialog=await startAction({id:x.id,args:x.args,estimate:x.estimate,opener:e.currentTarget});if(!dialog)return;
+   const close=dialog.close;dialog.close=reason=>{close(reason);if(LOCAL_STANDINGS!==snapshot)sheet.close('go');};   // the league was read again, so what this panel shows is old
+  }}},x.label));
+  else if(!p.franchiseId){
+   const b=AcquireButton({snapshot,franchiseId:me,player:p,describedBy:note.id,className:'ubtn pri'});buttons=[b.node];
+   watchAdds(r=>{b.set(r);note.textContent=[actionNote(me),addsLine(r)].filter(Boolean).join(' ');});
+  }
+  const trade=p.franchiseId?go(mine?'Offer in a trade':'Offer a trade',tradeHref(p.franchiseId,p.id)):null;
+  return {row:h('div',{class:'player-actions',role:'group','aria-label':'Actions for '+playerName(p)},buttons,trade),note:buttons.length?note:null};
+ }
  const panel=h('section',{class:'player-panel'});
  const views={Overview:overview,Performance:performance,'Game log':gameLog,Contract:contract,History:history};
  const tabs=TABS.map(name=>h('button',{type:'button',class:'ubtn','aria-current':name===tab?'page':null,on:{click:()=>{tab=name;tabs.forEach((b,i)=>TABS[i]===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));draw();}}},name));
@@ -107,7 +134,7 @@ export function openPlayerProfile(playerId,opener,{snapshot=LOCAL_STANDINGS,onCl
  paint();draw();
  const pos=p.pos??(p.rawPos?'Position listed as '+p.rawPos:'Position not listed');
  sheet=openDialog({title:playerName(p),returnFocus:opener,size:'large',onClose,actions:[{label:'Close',variant:'pri'}],body:h('div',{class:'player-profile'},ownerLine(p,mine),
-  h('div',{class:'player-actions'},watchBtn,compareBtn,mine?[go('Front Office','#/front-office'),go('Game Day','#/game-day')]:null),status,
+  h('div',{class:'player-actions'},watchBtn,compareBtn,mine?[go('Front Office','#/front-office'),go('Game Day','#/game-day')]:null),actionRow,actionLine,status,
   h('nav',{class:'fo-nav','aria-label':'Player profile sections'},tabs),panel)});
  // The shared dialog draws the title. This puts the initials, the position and NFL team, and a close button around it.
  const head=sheet.dialog.querySelector('.udlg-h'),title=head.firstElementChild;

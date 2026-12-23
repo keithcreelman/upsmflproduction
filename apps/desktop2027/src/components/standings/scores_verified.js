@@ -4,29 +4,33 @@ import { DataTable } from '../table/table.js';
 import { FranchiseCell } from '../cell/cell.js';
 import { franchiseById } from '../../data/sim_franchises.js';
 import { TIERS } from '../../core/tier.js';
-import { snapshotDateLabel, EN_DASH } from '../../format/index.js';
-import { has, otherTeam, pointsOf, resultOf, allGames, lastWeek, isFinal, weekName, bracketGame, fname } from '../league/season_model.js';
+import { EN_DASH } from '../../format/index.js';
+import { resultsLine, liveWeekLine } from './as_of.js';
+import { has, otherTeam, pointsOf, resultOf, allGames, lastWeek, isFinal, scoreSoFar, weekName, weekState, bracketGame, fname } from '../league/season_model.js';
 const team=id=>FranchiseCell({franchise:franchiseById(id)});
 const points=n=>n==null?EN_DASH:n.toFixed(1);
 const chip=r=>r?h('span',{class:'gd-chip gd-'+r.toLowerCase()},{W:'Won',L:'Lost',T:'Tied'}[r]):'Not played yet';
 export function VerifiedScores(snapshot,viewingId,selectedWeek,onWeek){
   const last=lastWeek(snapshot),week=Math.min(Math.max(1,selectedWeek),last),post=week>snapshot.throughWeek,final=isFinal(snapshot,week);
+  // While a week is on, a team that has started shows its score so far; nobody has won yet.
+  const on=g=>weekState(snapshot,g.week)==='on',score=(g,id)=>on(g)?scoreSoFar(snapshot,g.week,id).points?.toFixed(1)??h('span',{class:'muted'},scoreSoFar(snapshot,g.week,id).words):points(pointsOf(g,id));
+  const open=g=>!on(g)?'Not played yet':[g.franchiseA,g.franchiseB].some(id=>scoreSoFar(snapshot,g.week,id).started)?'In progress':'Not started',standing=w=>({final:'',on:' · in progress',open:' · not played yet'})[weekState(snapshot,w)];
   const games=allGames(snapshot).filter(g=>g.week===week).sort((a,b)=>Number(has(b,viewingId))-Number(has(a,viewingId)));
   const season=allGames(snapshot).filter(g=>has(g,viewingId)).sort((a,b)=>a.week-b.week);
   const round=g=>{const f=bracketGame(snapshot,g.week,g.franchiseA,g.franchiseB);return f?f.side.name+' · '+f.name:'Postseason';};
   return h('section',{class:'lg-real','aria-labelledby':'verified-scores-title',dataset:{tier:TIERS.verified.id}},
     snapshot.observedAtUtc?h('p',{class:'muted reading'},snapshot.season+' regular season · through Week '+snapshot.throughWeek+' · observed from MFL '+snapshot.observedAtUtc+' · source update time unknown. Not continuously refreshed.'):null,
     h('div',{class:'gd-weekbar'},h('label',{for:'lg-verified-week',class:'sr-only'},'Week'),
-      h('select',{class:'field',id:'lg-verified-week',on:{change:e=>onWeek(Number(e.target.value))}},Array.from({length:last},(_,i)=>h('option',{value:i+1,selected:week===i+1},'Week '+(i+1)+(i+1>snapshot.throughWeek?' · '+weekName(snapshot,i+1):'')+(isFinal(snapshot,i+1)?'':' · not played yet'))))),
+      h('select',{class:'field',id:'lg-verified-week',on:{change:e=>onWeek(Number(e.target.value))}},Array.from({length:last},(_,i)=>h('option',{value:i+1,selected:week===i+1},'Week '+(i+1)+(i+1>snapshot.throughWeek?' · '+weekName(snapshot,i+1):'')+standing(i+1))))),
     h('div',{class:'lg-two'},
       h('section',null,h('h3',{id:'verified-scores-title'},'Week '+week+' matchups'),games.length?DataTable({caption:'Week '+week+' teams and scores',tableClass:'lg-scoretable',rows:games,mineKey:g=>has(g,viewingId),columns:[
         ...(post?[{key:'round',label:'Game',render:round}]:[]),
-        {key:'franchiseA',label:'Team',id0:true,render:g=>team(g.franchiseA)},{key:'pointsA',label:'Score',num:true,render:g=>points(g.pointsA)},
-        {key:'pointsB',label:'Score',num:true,render:g=>points(g.pointsB)},{key:'franchiseB',label:'Opponent',render:g=>team(g.franchiseB)},
-        {key:'winner',label:'Winner',render:g=>!final?'Not played yet':g.resultA==='T'?'Tie':fname(g.resultA==='W'?g.franchiseA:g.franchiseB)}]}):h('p',{class:'muted'},'No matchups are recorded for this week.'),
+        {key:'franchiseA',label:'Team',id0:true,render:g=>team(g.franchiseA)},{key:'pointsA',label:'Score',num:true,render:g=>score(g,g.franchiseA)},
+        {key:'pointsB',label:'Score',num:true,render:g=>score(g,g.franchiseB)},{key:'franchiseB',label:'Opponent',render:g=>team(g.franchiseB)},
+        {key:'winner',label:'Winner',render:g=>!final?open(g):g.resultA==='T'?'Tie':fname(g.resultA==='W'?g.franchiseA:g.franchiseB)}]}):h('p',{class:'muted'},'No matchups are recorded for this week.'),
         h('p',{class:'muted cap'},post?'Teams with no matchup listed had a bye or no game.':'Most teams play two or three opponents a week. One score counts against each of them.')),
       h('section',null,h('h3',null,fname(viewingId)+' this season'),DataTable({caption:fname(viewingId)+' schedule and results',tableClass:'lg-season',rows:season,mineKey:g=>g.week===week,columns:[
-        {key:'week',label:'Week',num:true},{key:'opponent',label:'Opponent',id0:true,render:g=>team(otherTeam(g,viewingId))},{key:'result',label:'Result',render:g=>chip(resultOf(g,viewingId))},
-        {key:'score',label:'Score',num:true,render:g=>pointsOf(g,viewingId)==null?EN_DASH:points(pointsOf(g,viewingId))+' to '+points(pointsOf(g,otherTeam(g,viewingId)))}]}))),
-    snapshot.observedAtUtc?null:h('p',{class:'muted cap'},'Results from MFL as of '+snapshotDateLabel(snapshot.snapshotDate)));
+        {key:'week',label:'Week',num:true},{key:'opponent',label:'Opponent',id0:true,render:g=>team(otherTeam(g,viewingId))},{key:'result',label:'Result',render:g=>on(g)?open(g):chip(resultOf(g,viewingId))},
+        {key:'score',label:'Score',num:true,render:g=>on(g)?[score(g,viewingId),' to ',score(g,otherTeam(g,viewingId))]:pointsOf(g,viewingId)==null?EN_DASH:points(pointsOf(g,viewingId))+' to '+points(pointsOf(g,otherTeam(g,viewingId)))}]}))),
+    snapshot.observedAtUtc?null:h('p',{class:'muted cap'},[resultsLine(snapshot),liveWeekLine(snapshot)].filter(Boolean).join(' · ')));
 }

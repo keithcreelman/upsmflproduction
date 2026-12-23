@@ -9,6 +9,10 @@
 const MIN = 60 * 1000;
 export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contracts: 5 * MIN, adjustments: 5 * MIN, nextSeason: 10 * MIN, schedule: 6 * 60 * MIN, scores: 5 * MIN,
   liveScores: MIN, standings: 10 * MIN, players: 6 * 60 * MIN, transactions: 5 * MIN, injuries: 5 * MIN, games: 5 * MIN, myBids: 2 * MIN });
+/** Built and tested, but this site's relay doesn't offer them yet, so each answers "unavailable" there. Move a name up to MAX_AGE when the relay does. */
+export const WAITING = Object.freeze({ myOffers: MIN, addsNow: MIN });
+const LIMIT = { ...MAX_AGE, ...WAITING };
+const PERSONAL = ['myBids', 'myOffers'];   // the signed-in owner's own: dropped the moment the sign-in changes
 const CORE = ['league', 'rosters', 'contracts', 'adjustments'];
 const WEEKLY = ['scores', 'liveScores', 'games'];
 export const READS = Object.freeze(Object.keys(MAX_AGE));
@@ -57,15 +61,15 @@ export function createReads({ phone, now = Date.now }) {
   const tell = (name, args) => { const s = snapshot(name, args); for (const fn of listeners) fn(name, s, args); };
 
   function snapshot(name, args = {}) {
-    if (!READS.includes(name)) throw new Error(`Unknown read: ${name}`);
+    if (!Object.hasOwn(LIMIT, name)) throw new Error(`Unknown read: ${name}`);
     const base = { name, data: null, readAt: null, why: '', updating: false };
     if (!phone.connected) return Object.freeze({ ...base, state: 'not_connected', why: 'Not connected to the league.' });
     let r = kept.get(key(name, args));
-    if (name === 'myBids' && r && r.who !== U.submit.token()) { kept.delete('myBids'); r = undefined; }   // one owner's bids are never shown to the next person on this browser
-    if (name === 'myBids' && !U.submit.token()) return Object.freeze({ ...base, state: 'signed_out', why: 'Sign in to see this.' });
+    if (PERSONAL.includes(name) && r && r.who !== U.submit.token()) { kept.delete(name); r = undefined; }   // one owner's bids and offers are never shown to the next person on this browser
+    if (PERSONAL.includes(name) && !U.submit.token()) return Object.freeze({ ...base, state: 'signed_out', why: 'Sign in to see this.' });
     if (!r) return Object.freeze({ ...base, state: 'loading' });
     if (r.data == null) return Object.freeze(r.failed && !r.loading ? { ...base, state: r.failed.state, why: r.failed.why } : { ...base, state: 'loading', updating: r.loading });
-    const old = now() - r.readAt > MAX_AGE[name];
+    const old = now() - r.readAt > LIMIT[name];
     const why = r.outdated ? 'Something was just sent, so this needs to be read again.' : r.failed ? 'The last update didn’t load, so this is an earlier copy.' : old ? 'This may be out of date.' : r.gaps || '';
     return Object.freeze({ ...base, state: r.failed || old || r.outdated ? 'stale' : 'ready', data: r.data, readAt: r.readAt, why, updating: !!r.loading });
   }
@@ -163,13 +167,46 @@ export function createReads({ phone, now = Date.now }) {
     transactions: async (args, force) => shaped(await loader.loadTransactions(force), (d) => ({ rows: arr(d.transactions.transaction).map(plain) })),
     // the owner's own waiver bids, as MFL holds them; null is "couldn't be read", an empty list is "none"
     myBids: async () => { if (!U.submit.token()) return { state: 'error', error: 'signed out' }; const r = await U.submit.waivers.pending(phone.cfg); return r.ok ? shaped({ state: 'ok', data: r.body }, (d) => { const g = U.market.pendRounds(d); return g && { groups: g }; }) : { state: 'error', error: `HTTP ${r.status}` }; },
+    // the offers waiting on this owner and the ones they made. Whose they are is asked, never passed in.
+    myOffers: async () => {
+      if (!U.submit.token()) return { state: 'error', error: 'signed out' };
+      const who = await U.submit.whoami(phone.cfg); if (!who.signedIn) return { state: 'error', error: /^No team found/.test(who.why) ? 'signed out' : who.why };
+      const r = await U.submit.trades.offers(phone.cfg, who.fid);
+      return r.ok ? shaped({ state: 'ok', data: r.body }, (d) => offersOf(d, who.fid)) : { state: 'error', error: `HTTP ${r.status}` };
+    },
+    // what the league says can be done with each free agent right now, by the phone's own rule. Never worked out from the clock.
+    addsNow: async () => {
+      const W = U.submit.waivers; const good = (r) => !!r.ok && !!r.body && r.body.ok !== false; const bad = (r) => ({ state: 'error', error: r.ok ? 'Unexpected answer' : `HTTP ${r.status}` });
+      const st = await W.state(phone.cfg); if (!good(st)) return bad(st);
+      const [av, fa, names] = await Promise.all([W.availability(phone.cfg), W.freeAgents(phone.cfg), loader.loadPlayers()]);
+      if (!good(av)) return bad(av); if (!good(fa)) return bad(fa); if (names.state !== 'ok') return names;
+      return shaped({ state: 'ok', data: st.body }, (d) => {
+        const mode = d.window && text(d.window.mode); const free = U.market.faIds(fa.body); if (!mode || !Object.keys(free).length) return null;
+        const S = { model: null, intel: { players: names }, mk: { ...U.market.fresh(), st: { state: 'ok', data: d }, av: { state: 'ok', data: av.body }, fa: { state: 'ok', data: free } } };
+        return { window: mode, closes: text(d.window.fcfs_closes_label) || null, players: Object.fromEntries(Object.keys(free).map((id) => [id, U.market.action(S, id).kind]).filter(([, kind]) => kind === 'add' || kind === 'bid')) };
+      });
+    },
     injuries: async (args, force) => shaped(await loader.loadStatus(force), (d) => ({ players: d.players })),
   };
+  /** Only what is being traded, with whom and when. A note's words and every name stay behind; the page is told only that there is a note. */
+  function offersOf(d, fid) {
+    if (d.ok === false || !Array.isArray(d.incoming) || !Array.isArray(d.outgoing)) return null;
+    const side = (all) => { const known = all.filter((t) => /^(?:P_\d+|\d+|BB_\d+|DP_\d_\d{1,2}|FP_\d{4}_\d{4}_\d)$/.test(t)); return { known, unread: all.length - known.length }; };   // MFL's own tokens, nothing else
+    const row = (raw, incoming) => {
+      const x = U.trades.offerSides({}, raw, fid); const [from, to] = [pad4(raw.from_franchise_id), pad4(raw.to_franchise_id)];
+      if (!x.tid || from === to || (incoming ? to : from) !== fid) return null;
+      const give = side(x.give), get = side(x.get); const at = Date.parse(text(raw.created_at));
+      return { id: x.tid, incoming, team: x.other, give: give.known, get: get.known, unread: give.unread + get.unread, at: Number.isFinite(at) ? at : null, hasNote: !!text(raw.message || raw.comment) };
+    };
+    const offers = [...d.incoming.map((o) => row(o, true)), ...d.outgoing.map((o) => row(o, false))];
+    return { offers: offers.filter(Boolean), unread: offers.filter((o) => !o).length };
+  }
   function scoresOf(d, w) {
     const W = d.weeklyResults; if (known(W.week) !== null && known(W.week) !== w) return null;
     const side = (f) => {
       const ps = arr(f.player); const any = ps.some((p) => known(p.score) !== null); const n = known(f.score);
-      return { id: pad4(f.id), score: n === 0 && !any ? null : n, result: text(f.result) || null, starters: f.starters || ps.length ? ps.filter((p) => p.status === 'starter').map((p) => ({ id: String(p.id), score: known(p.score) })) : null };
+      return { id: pad4(f.id), score: n === 0 && !any ? null : n, result: text(f.result) || null, starters: f.starters || ps.length ? ps.filter((p) => p.status === 'starter').map((p) => ({ id: String(p.id), score: known(p.score) })) : null,
+        players: f.starters || ps.length ? ps.map((p) => ({ id: String(p.id), score: known(p.score), status: p.status })) : null };
     };
     const games = arr(W.matchup).map((m) => arr(m.franchise).map(side)); const alone = arr(W.franchise).map(side);
     return games.length || alone.length ? { week: w, games, withoutOpponent: alone } : null;
@@ -191,17 +228,17 @@ export function createReads({ phone, now = Date.now }) {
     if (!phone.connected) return Promise.resolve(s);
     if (s.state === 'ready' && !force) return Promise.resolve(s);
     if (CORE.includes(name)) return loadCore().then(() => snapshot(name, args));
-    const k = key(name, args); const r = kept.get(k) || {};   // (an earlier owner's bids were dropped by snapshot() above)
+    const k = key(name, args); const r = kept.get(k) || {};   // (an earlier owner's bids and offers were dropped by snapshot() above)
     if (r.promise) return r.promise;
     const run = settle(RUN[name](args, force || !!r.data || !!r.failed)).then((res) => { if (kept.get(k)?.promise !== run) return snapshot(name, args); keep(k, res); kept.get(k).promise = null; tell(name, args); return snapshot(name, args); });
-    kept.set(k, { ...r, loading: true, promise: run, ...(name === 'myBids' ? { who: U.submit.token() } : {}) }); tell(name, args);
+    kept.set(k, { ...r, loading: true, promise: run, ...(PERSONAL.includes(name) ? { who: U.submit.token() } : {}) }); tell(name, args);
     return run;
   }
 
   return Object.freeze({
     load, snapshot, subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     /** After anything was sent: what is held may no longer be true, so the next use asks again and nothing old is treated as ready. */
-    invalidate: () => { coreGen++; core = null; for (const n of [...CORE, 'nextSeason', 'transactions', 'myBids']) { const r = kept.get(n); if (r) kept.set(n, { ...r, outdated: true, loading: false, promise: null }); } },
+    invalidate: () => { coreGen++; core = null; for (const n of [...CORE, 'nextSeason', 'transactions', 'myBids', 'myOffers', 'addsNow']) { const r = kept.get(n); if (r) kept.set(n, { ...r, outdated: true, loading: false, promise: null }); } },
     /** For src/live/actions.js only: the phone's own model of the last roster read. */
     /** The league's own adjustment entries from the last roster read, for parseTeamRows() in src/data/cap_adjustments.js, which knows the reviewed names.
      *  null before a read; a team's rows are null when its entries didn't load. `explanation` is for matching only and is never drawn. */

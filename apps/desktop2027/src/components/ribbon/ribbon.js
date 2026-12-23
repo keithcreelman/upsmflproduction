@@ -7,12 +7,21 @@ import { etClock } from '../../live/when.js';
 import { requireTier } from '../../core/tier.js';
 import { snapshotDateLabel } from '../../format/index.js';
 
+const PARTS = { teams: 'rosters and contracts', moves: 'moves', injuries: 'injuries', weeks: 'finished weeks', week: 'this week’s scores', lineups: 'lineups', adjustments: 'cap adjustments', pairings: 'next matchups', standings: 'standings' };
+const NO_COPY = ['week', 'lineups', 'adjustments', 'pairings'];   // nothing to fall back on in the saved copy, so no date to give
+/** "Rosters and contracts, moves and injuries updated 3:14 PM ET", then every part this update couldn't use, each with the time or date of what is shown. */
+export function parts(s, at) {
+  const missed = s.notUpdated ?? {}, live = ['teams', 'moves', 'injuries', 'weeks', 'week'].filter((k) => s.live[k] && !missed[k]).map((k) => PARTS[k]);
+  const from = (k) => { const t = k === 'lineups' ? (s.liveLineups?.rows.length ? s.liveLineups.readAt : null) : s.live[k]; return t ? ' (' + etClock(t) + ')' : NO_COPY.includes(k) ? '' : ' (' + snapshotDateLabel(s.snapshotDate) + ')'; };
+  const old = Object.keys(PARTS).filter((k) => missed[k]).map((k) => PARTS[k] + from(k)), line = (live.length > 1 ? live.slice(0, -1).join(', ') + ' and ' : '') + live.at(-1);
+  return line[0].toUpperCase() + line.slice(1) + ' updated ' + etClock(at) + (old.length ? ' · not in the last update: ' + old.join(', ') : '');
+}
 /** How current the page is, in one line. `now` is the live update's own state (src/live/refresh.js). */
 function howCurrent(now, observed) {
   const saved = 'League data from ' + snapshotDateLabel((LOCAL_STANDINGS.live?.teams ? LOCAL_STANDINGS.rosters : LOCAL_STANDINGS).snapshotDate);
   if (now?.updating) return 'Updating…';
   if (now?.state === 'loading') return saved + ' · updating…';
-  if (now?.state === 'ready' || now?.state === 'partly') return (LOCAL_STANDINGS.live?.moves ? 'Rosters, contracts, moves and injuries updated ' : 'Rosters, contracts and injuries updated ') + etClock(now.readAt) + (now.state === 'partly' ? ' · some parts are from ' + snapshotDateLabel(LOCAL_STANDINGS.snapshotDate) : '');
+  if (now?.state === 'ready' || now?.state === 'partly') return parts(LOCAL_STANDINGS, now.readAt);
   if (now?.state === 'stale') return 'Last updated ' + etClock(now.readAt) + ' · the latest try didn’t load';
   if (now?.state === 'failed') return saved + ' · couldn’t update';
   return saved + (observed ? '; standings and scores observed later' : '');

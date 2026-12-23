@@ -9,6 +9,7 @@ import { moneyExact, timeLabel } from '../../format/index.js';
 import { playerIndex, playerName, ACTIVE_ROSTER_LIMIT } from '../../data/player_index.js';
 import { capRoom } from '../../data/cap_room.js';
 import { officeTeam, whatIf } from '../../data/cap_team.js';
+import { dropOptions } from './options.js';
 import { startAction, canStart, actionNote, liveRead, session } from '../kit/act.js';
 export const BID_STEP = 1000, GROUPS = 8;
 const plain = (picks) => picks.map((p) => ({ add: p.add, amount: p.amount, drop: p.drop || '' }));
@@ -48,7 +49,7 @@ export async function openBidSheet({ snapshot, franchiseId, playerId, opener }) 
   if (!held) return openDialog({ title: 'Your bids didn’t load', returnFocus: opener, body: h('p', null, 'A new bid is added to a group, so your current bids are needed first. Try again in a minute.'), actions: [{ label: 'Close', reason: 'cancel' }] });
   const picks = (g) => held.find((x) => x.group === g)?.picks ?? [];
   const amount = h('input', { class: 'field', id: 'bid-amount', type: 'number', min: BID_STEP, step: BID_STEP, value: BID_STEP, inputmode: 'numeric', 'aria-describedby': 'bid-error' });
-  const drop = h('select', { class: 'field', id: 'bid-drop' }, h('option', { value: '' }, full ? 'Choose a player' : 'No one'), mine.map((p) => h('option', { value: p.id }, `${playerName(p)} · ${p.pos ?? p.rawPos}`)));
+  const drop = h('select', { class: 'field', id: 'bid-drop' }, h('option', { value: '' }, full ? 'Choose a player' : 'No one'), dropOptions(snapshot, franchiseId, mine));
   const group = h('select', { class: 'field', id: 'bid-group' }, Array.from({ length: GROUPS }, (_, i) => i + 1).map((g) => { const n = picks(g).length; return h('option', { value: g }, `Group ${g} · ${n ? `${n} bid${n === 1 ? '' : 's'}, this goes last` : 'empty'}`); }));
   const error = h('p', { class: 'bid-error', id: 'bid-error', role: 'alert' });
   const field = (text, node) => h('label', { class: 'fo-field', for: node.id }, text, node);
@@ -91,7 +92,7 @@ function Group(at, { group, picks: saved }) {
       picks.length ? DataTable({ caption: `Bids in group ${group}, in order`, tableClass: 'dt-text', rows: picks.map((p, i) => ({ ...p, i })), columns: [{ key: 'i', label: 'Order', num: true, render: (r) => String(r.i + 1) }, { key: 'add', label: 'Player', id0: true, render: (r) => label(index, r.add) },
         { key: 'amount', label: 'Bid', num: true, render: (r) => moneyExact(r.amount) }, { key: 'drop', label: 'Drops', render: (r) => (r.drop ? label(index, r.drop) : h('span', { class: 'muted' }, 'No one')) },
         { key: 'go', label: 'Change', render: (r) => h('span', { class: 'fo-go' }, act('Up', 'Move up', r.i, (i) => { [picks[i - 1], picks[i]] = [picks[i], picks[i - 1]]; }, r.i === 0), act('Remove', 'Remove', r.i, (i) => { picks.splice(i, 1); })) }] }) : h('p', { class: 'muted' }, 'Nothing left in this group. Review to withdraw it.'),
-      h('div', { class: 'fo-go' }, Button({ label: 'Review changes', variant: 'pri', disabled: !changed, onClick: (e) => reviewGroup(at, group, picks, e.currentTarget) }), changed ? Button({ label: 'Undo changes', onClick: () => { picks = plain(saved); draw('h3'); } }) : Button({ label: 'Withdraw group', onClick: (e) => reviewGroup(index, group, [], e.currentTarget) })));
+      h('div', { class: 'fo-go' }, Button({ label: 'Review changes', variant: 'pri', disabled: !changed, onClick: (e) => reviewGroup(at, group, picks, e.currentTarget) }), changed ? Button({ label: 'Undo changes', onClick: () => { picks = plain(saved); draw('h3'); } }) : Button({ label: 'Withdraw group', onClick: (e) => reviewGroup(at, group, [], e.currentTarget) })));
     if (focus) (host.querySelector(`${focus}:not([disabled])`) ?? host.querySelector('h3')).focus();
   };
   draw(); return host;

@@ -3,6 +3,8 @@ import {ROOKIE_SCHEDULE,rookieSalaryRange,rookieContract,position} from '../../f
 /** Round 6 is for these positions only, and a Round 6 pick can't be traded. */
 export const ROUND_SIX_POSITIONS=Object.freeze(['DL','LB','DB','PK','PN']);
 export const slotLabel=p=>p.round+'.'+String(p.slot).padStart(2,'0');
+/** One phrase everywhere for how many picks a team holds. Every team also has its own Round 6 pick, which can't be traded. */
+export const picksHeld=n=>n?n+(n===1?' tradeable pick':' tradeable picks')+', plus own Round '+ROOKIE_SCHEDULE.rounds:'Own Round '+ROOKIE_SCHEDULE.rounds+' only';
 const byRound=(a,b)=>a.round-b.round||a.originalFranchiseId.localeCompare(b.originalFranchiseId);
 /** The picks one team holds, its own picks that others hold, and what the held picks would cost. */
 export function teamPicks(draft,franchiseId){

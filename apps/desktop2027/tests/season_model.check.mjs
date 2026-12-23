@@ -33,7 +33,7 @@ test('brackets use the recorded pairings; a game that is not set names what feed
  assert.deepEqual(champ.seeds,ids.slice(0,6));assert.deepEqual(hawk.seeds,ids.slice(6));
  assert.deepEqual(g('g4').slots.map(x=>x.franchiseId),['0005','0001']);assert.equal(g('g4').status,'open');assert.ok(g('g4').slots.every(x=>x.points===null&&x.result===null));
  assert.deepEqual(g('final').slots,[{pending:'Winner of game 3'},{pending:'Winner of game 4'}]);assert.equal(g('final').recorded,false);
- assert.equal(bracketGame(s,4,'0004','0006').name,'7th-place game');assert.equal(bracketGame(s,4,'0001','0002'),null);assert.equal(bracketGame(s,1,'0001','0007'),null);
+ assert.equal(bracketGame(s,4,'0004','0006').name,'5th-place game');assert.equal(bracketGame(s,4,'0001','0002'),null);assert.equal(bracketGame(s,1,'0001','0007'),null);
  assert.deepEqual(pathOf(s,'0005').games.map(x=>x.id),['g2','g4']);assert.equal(pathOf(s,'0012').side.name,'Hawktuah Bowl');
  const {seeds,...none}=s;assert.deepEqual(bothSides(none),[]);assert.equal(pathOf(none,'0001'),null);
 });

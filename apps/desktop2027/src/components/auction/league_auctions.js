@@ -61,7 +61,7 @@ function MyResults(snapshot,id,wins){
  let who=id;const out=h('div',{class:'fo-results'});
  function draw(){
   const rows=wins.filter(r=>r.franchiseId===who),t=totals(rows),kept=rows.filter(r=>r.player?.franchiseId===who).length;
-  out.replaceChildren(h('dl',{class:'dr-facts'},fact('Players won',String(t.won)),fact('Winning bids',t.won?Money({value:t.spent}):'None'),fact('Highest',t.top?Money({value:t.top.amount}):'None',t.top?.name),fact('Still on the roster',t.won?kept+' of '+t.won:'None','As of '+snapshotDateLabel(snapshot.snapshotDate))),
+  out.replaceChildren(h('dl',{class:'dr-facts'},fact('Players won',String(t.won)),fact('Winning bids',t.won?Money({value:t.spent}):'None'),fact('Highest',t.top?Money({value:t.top.amount}):'None',t.top?.name),fact('Still on the roster',t.won?kept+' of '+t.won:'None','As of '+snapshotDateLabel(snapshot.rosters?.snapshotDate??snapshot.snapshotDate))),
    rows.length?DataTable({caption:fname(who)+' auction wins',tableClass:'dt-text dr-wide',rows,sort:{key:'amount',dir:'desc'},columns:[{key:'name',label:'Player',id0:true,sortable:true,render:r=>playerCell(r,snapshot)},{key:'at',label:'Won',sortable:true,render:r=>dateLabel(r.at*1000)},
     {key:'amount',label:'Winning bid',num:true,sortable:true,render:r=>Money({value:r.amount})},{key:'now',label:'Held by now',render:nowCell},{key:'contract',label:'Contract now',render:contractCell}]}):h('p',{class:'muted'},fname(who)+' won nobody in this auction.'));
  }
