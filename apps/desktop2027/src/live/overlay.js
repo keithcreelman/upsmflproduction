@@ -2,6 +2,7 @@
 // the earlier copy stays, with its own date, and `live` says which parts are current. Nothing is ever guessed or filled with zero.
 import { parseTeamRows } from '../data/cap_adjustments.js';
 import { parseContract } from '../data/contract_text.js';
+import { moveOf } from '../data/transaction_rows.js';
 import { etDay } from './when.js';
 
 const STATUS = { active: 'ROSTER', ir: 'INJURED_RESERVE', taxi: 'TAXI_SQUAD' };
@@ -82,6 +83,50 @@ function adjustmentsPart(s, read, contracts, raw) {
   }
   return { season: s.season, snapshotDate: etDay(read.readAt), teams };
 }
+/** Moves made since the saved copy. Proof before anything changes: every saved move is still in MFL's log, and undoing the new ones from the live rosters
+ *  gives back exactly the saved rosters. Traded picks move only from the team that held them. */
+function movesPart(saved, now, read) {
+  const s = saved.transactions; need(s && saved.draft, 'saved moves');
+  const ids = new Set(saved.rows.map((r) => r.franchiseId)), dates = saved.calendar.rows.filter((r) => r.season === saved.season && r.basis === 'recorded' && r.end);
+  const winKind = (at) => ['freeAgentAuction', 'expiredRookieAuction'].find((k) => dates.some((r) => r.key === k && etDay(at * 1000) >= r.start && etDay(at * 1000) <= r.end)) ?? 'unlisted';
+  const rows = [], left = new Map(); let bids = 0, others = 0;
+  for (const r of s.rows) if (r.kind !== 'draft') { const k = JSON.stringify(r); left.set(k, left.has(k) ? left.get(k) + 1 : 1); }
+  for (const t of read.data.rows) {
+    const row = moveOf(t, { ids, season: saved.season, winKind });
+    if (row === 'bid') { bids++; continue; }
+    if (!row) continue;
+    if (row.kind === 'unlisted') { others++; continue; }
+    const k = JSON.stringify(row), n = left.get(k);
+    if (n) { if (n === 1) left.delete(k); else left.set(k, n - 1); } else rows.push(row);
+  }
+  need(left.size === 0 && bids >= s.bidsNotListed && others === s.otherAuctionWins, 'earlier moves');
+  need(rows.every((r) => r.at >= s.rows[0].at), 'move order');
+  const order = rows.map((r, i) => [r, i]).sort((a, b) => b[0].at - a[0].at || a[1] - b[1]).map(([r]) => r);
+  const where = new Map(now.rosters.rows.map((p) => [`p${p.playerId}`, { f: p.franchiseId, s: p.rosterStatus }]));
+  for (const r of order) {
+    const F = r.franchiseId;
+    if (r.kind === 'trade') {
+      for (const [from, to, refs] of [[F, r.partnerId, r.removed], [r.partnerId, F, r.added]]) for (const ref of refs) if (ref[0] === 'p') { need(where.get(ref)?.f === to, 'a traded player'); where.set(ref, { f: from, s: '?' }); }
+    } else if (r.kind === 'ir' || r.kind === 'taxi') {
+      const list = r.kind === 'ir' ? 'INJURED_RESERVE' : 'TAXI_SQUAD';
+      for (const [refs, after, before] of [[r.removed, 'ROSTER', list], [r.added, list, 'ROSTER']]) for (const ref of refs) { const c = where.get(ref); need(c?.f === F && [after, '?'].includes(c.s), 'a roster status'); where.set(ref, { f: F, s: before }); }
+    } else {
+      for (const ref of r.added) { need(where.get(ref)?.f === F, 'an added player'); where.delete(ref); }
+      for (const ref of r.removed) { need(!where.has(ref), 'a released player'); where.set(ref, { f: F, s: '?' }); }
+    }
+  }
+  need(where.size === saved.rosters.rows.length && saved.rosters.rows.every((p) => { const c = where.get(`p${p.playerId}`); return c?.f === p.franchiseId && (c.s === '?' || c.s === p.rosterStatus); }), 'the rosters before these moves');
+  const held = new Map(saved.draft.inventory.map((p) => [`f${p.year}-${p.round}-${p.originalFranchiseId}`, p.holderFranchiseId]));
+  for (const r of order.slice().reverse()) if (r.kind === 'trade') for (const [from, to, refs] of [[r.franchiseId, r.partnerId, r.removed], [r.partnerId, r.franchiseId, r.added]]) for (const ref of refs) {
+    need(ref[0] !== 'd', 'a pick from a finished draft');
+    if (ref[0] === 'f') { need(held.get(ref) === from, 'a traded pick'); held.set(ref, to); }
+  }
+  const listed = new Set(s.players.map((p) => p.playerId)), names = new Map([...(saved.market?.rows ?? []), ...saved.rosters.rows, ...now.rosters.rows].map((p) => [p.playerId, p]));
+  const more = [...new Set(order.flatMap((r) => [...r.added, ...r.removed]).filter((x) => x[0] === 'p').map((x) => x.slice(1)))].filter((id) => !listed.has(id)).map((id) => ({ playerId: id, name: names.get(id)?.name ?? null, position: names.get(id)?.position ?? null }));
+  const day = etDay(read.readAt);
+  return { transactions: { ...s, snapshotDate: day, bidsNotListed: bids, players: [...s.players, ...more], rows: [...order, ...s.rows] },
+    draft: { ...saved.draft, snapshotDate: day, inventory: saved.draft.inventory.map((p) => ({ ...p, holderFranchiseId: held.get(`f${p.year}-${p.round}-${p.originalFranchiseId}`) })) } };
+}
 /** This week's games as they stand. Scores appear only for a team whose games have started. */
 function weekPart(s, read) {
   const week = s.postseason?.currentWeek; need(week && read.data.week === week, 'week');
@@ -90,7 +135,7 @@ function weekPart(s, read) {
   return { week, readAt: read.readAt, teams: read.data.games.flat().map((f) => ({ franchiseId: f.id, started: f.started === true, points: f.started ? f.score : null, playing: f.playing, toPlay: f.toPlay })) };
 }
 
-/** overlay(snapshot, reads) → a NEW snapshot. reads: { rosters, contracts, injuries, adjustments, liveScores }, each a snapshot from src/live/reads.js. */
+/** overlay(snapshot, reads) → a NEW snapshot. reads: { rosters, contracts, injuries, adjustments, transactions, liveScores }, each a snapshot from src/live/reads.js. */
 export function overlay(snapshot, reads, { adjustmentRows = null } = {}) {
   let next = { ...snapshot }; const live = {}, kept = {};
   const use = (name, needs, make) => {
@@ -101,6 +146,7 @@ export function overlay(snapshot, reads, { adjustmentRows = null } = {}) {
   use('teams', ['rosters', 'contracts'], (r, c) => teamsPart(next, r, c));
   use('injuries', ['injuries'], (r) => ({ injuries: injuriesPart(next, r, next.rosters.rows) }));
   if (live.teams) { next = { ...next, adjustments: undefined }; use('adjustments', ['adjustments'], (r) => ({ adjustments: adjustmentsPart(next, r, next.contracts, adjustmentRows) })); }
+  if (live.teams && snapshot.transactions) use('moves', ['transactions'], (r) => movesPart(snapshot, next, r));
   use('week', ['liveScores'], (r) => ({ liveWeek: weekPart(next, r) }));
   return Object.freeze({ ...next, live: Object.freeze(live), notUpdated: Object.freeze(kept) });
 }

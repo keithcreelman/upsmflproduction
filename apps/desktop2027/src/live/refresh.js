@@ -2,7 +2,7 @@
 // Never on a timer while hidden. A part that can't be read keeps its earlier copy (overlay.js); a full failure changes nothing.
 import { overlay } from './overlay.js';
 import { BUILT_LEAGUE, LEAGUE, setLeague } from '../data/league_now.js';
-const READS = ['rosters', 'contracts', 'injuries', 'adjustments', 'liveScores'];
+const READS = ['rosters', 'contracts', 'injuries', 'adjustments', 'transactions', 'liveScores'];
 const AGAIN_MS = 5 * 60 * 1000;
 
 export function createRefresh({ live, onChange, doc = document, now = Date.now }) {

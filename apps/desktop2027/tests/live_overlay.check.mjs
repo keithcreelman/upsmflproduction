@@ -57,3 +57,20 @@ test('this week’s starters are kept only for teams MFL has a lineup from', () 
   const next = overlay(saved(), reads(undefined, (r) => { r.rosters.teams[0].starters = ['1', '2']; r.rosters.teams[1].starters = null; }), entries());
   assert.deepEqual(next.liveLineups.rows, [{ franchiseId: '0001', starters: ['1', '2'] }]); assert.equal(next.liveLineups.week, 16); assert.equal(saved().liveLineups, undefined);
 });
+const T0 = 1797900000, move = (at, type, franchise, rest) => ({ type, franchise, timestamp: String(at), ...rest });
+const withMoves = () => ({ ...saved(), draft: { snapshotDate: '2026-12-22', inventory: IDS.map((id) => ({ year: 2027, round: 1, originalFranchiseId: id, holderFranchiseId: id })) },
+  transactions: { snapshotDate: '2026-12-22', bidsNotListed: 0, otherAuctionWins: 0, players: [], rows: [{ at: T0, kind: 'blindBid', franchiseId: '0001', partnerId: null, added: ['p2'], removed: [], amount: 1000, byCommissioner: false }] } });
+const old = move(T0, 'BBID_WAIVER', '0001', { transaction: '2,|1000|' });
+test('new league moves are added only when undoing them gives back the saved rosters', () => {
+  // player 1 and a 2027 pick go from 0001 to 0002; the live rosters already show it
+  const trade = move(T0 + 60, 'TRADE', '0001', { franchise2: '0002', franchise1_gave_up: '1,FP_0001_2027_1,', franchise2_gave_up: ',' });
+  const run = (log, list = people(true)) => overlay(withMoves(), reads(list, (r) => { r.transactions = { rows: log }; }), entries());
+  const good = run([trade, old]);
+  assert.equal(good.notUpdated.moves, undefined); assert.equal(good.live.moves, AT); assert.equal(good.transactions.rows.length, 2); assert.equal(good.transactions.rows[0].kind, 'trade');
+  assert.equal(good.draft.inventory.find((p) => p.originalFranchiseId === '0001').holderFranchiseId, '0002'); assert.equal(good.transactions.players.find((p) => p.playerId === '1').name, 'Made 0-0 Player');
+  // the trade is missing, happened after the rosters were read, lost an old record, sent a pick it didn't hold, or can't be understood
+  const pick = { ...trade, franchise1_gave_up: '1,FP_0005_2027_1,' };
+  for (const [log, list] of [[[old]], [[trade, old], people()], [[trade]], [[pick, old]], [[{ ...trade, type: 'NEW_KIND' }, old]], [[{ ...trade, timestamp: String(T0 - 5) }, old]]]) {
+    const kept = run(log, list); assert.ok(kept.notUpdated.moves, JSON.stringify(log)); assert.equal(kept.transactions.rows.length, 1); assert.equal(kept.draft.inventory[0].holderFranchiseId, '0001'); assert.ok(kept.live.teams, 'the rest still updates');
+  }
+});

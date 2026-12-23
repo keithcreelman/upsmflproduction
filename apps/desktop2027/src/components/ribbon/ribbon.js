@@ -12,7 +12,7 @@ function howCurrent(now, observed) {
   const saved = 'League data from ' + snapshotDateLabel((LOCAL_STANDINGS.live?.teams ? LOCAL_STANDINGS.rosters : LOCAL_STANDINGS).snapshotDate);
   if (now?.updating) return 'Updating…';
   if (now?.state === 'loading') return saved + ' · updating…';
-  if (now?.state === 'ready' || now?.state === 'partly') return 'Rosters, contracts and injuries updated ' + etClock(now.readAt) + (now.state === 'partly' ? ' · some parts are from ' + snapshotDateLabel(LOCAL_STANDINGS.snapshotDate) : '');
+  if (now?.state === 'ready' || now?.state === 'partly') return (LOCAL_STANDINGS.live?.moves ? 'Rosters, contracts, moves and injuries updated ' : 'Rosters, contracts and injuries updated ') + etClock(now.readAt) + (now.state === 'partly' ? ' · some parts are from ' + snapshotDateLabel(LOCAL_STANDINGS.snapshotDate) : '');
   if (now?.state === 'stale') return 'Last updated ' + etClock(now.readAt) + ' · the latest try didn’t load';
   if (now?.state === 'failed') return saved + ' · couldn’t update';
   return saved + (observed ? '; standings and scores observed later' : '');

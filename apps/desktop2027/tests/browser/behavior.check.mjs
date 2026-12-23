@@ -1027,7 +1027,7 @@ test('Identity review: every franchise, slot and theme loads its pinned asset; e
    assert.equal(result.length,108);
    assert.ok(result.every(r=>review?r.art&&r.valid:r.fallback),JSON.stringify(result));
    if(review){
-    assert.match(await pg.locator('.utier').innerText(),/V12 pending/);
+    assert.match(await pg.locator('.utier').innerText(),/Franchise artwork under review/);
     for(const route of ['home','front-office','game-day','league','rookie-draft','auctions']){
      await pg.evaluate(r=>location.hash='#/'+r,route);
      await pg.waitForURL('**/#/'+route);
