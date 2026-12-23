@@ -9,6 +9,7 @@ import {NEXT_SEASON_LEAVES_OUT} from '../../data/cap_room.js';
 import {plural} from '../../format/index.js';
 import {money,field,block,facts} from './parts.js';
 import {PlanBuilder} from './plan_builder.js';
+import {ChargesAhead,Deadlines} from './league_facts.js';
 import {viewParts,keepView,sectionSlug} from '../kit/kit.js';
 const VIEWS=[{id:'offseason',label:'Off-season'},{id:'seasons',label:'Seasons'},{id:'whatif',label:'What if'},{id:'compare',label:'Compare teams'}];
 const later=text=>h('span',{class:'muted'},text);
@@ -31,14 +32,14 @@ function Offseason(snapshot,team){
    ['Loaded contracts',team.loaded.count+' of '+team.loaded.limit,team.loaded.unknown?team.loaded.unknown+' more can’t be told.':'Counting contracts that run into '+next+'.'],
    ['Ending with '+team.season,plural(ending,'contract')],
    ['Roster',team.counts.active+' of '+RULES.rosterMax+' active','The minimum is '+RULES.rosterMin+'.'],
-   ['Cap floor',money(RULES.floor),'Reach it during the auction or by the contract deadline.']])))];
+   ['Cap floor',money(RULES.floor),'Reach it during the auction or by the contract deadline.']]))),ChargesAhead(team),Deadlines(team)];
 }
 function Seasons(team){
  return [block('Seasons ahead',DataTable({caption:'Salaries and room by season',rows:team.plan,columns:[
   {key:'year',label:'Season',id0:true,render:y=>String(y.year)},{key:'players',label:'Players on the cap',num:true,render:y=>String(y.players)},
   {key:'salary',label:'Salaries',num:true,render:y=>money(y.salary)},{key:'adjustments',label:'Adjustments',num:true,render:(y)=>y.projected?later('Not known yet'):money(y.adjustments)},
   {key:'room',label:'Room',num:true,render:y=>y.season>team.season+1?later('Commitments only'):h('span',null,money(y.room),y.projected?' so far':'')}]}),
-  h('p',{class:'muted cap'},(team.season+1)+' uses this season’s limit, which isn’t set for next season yet. '+NEXT_SEASON_LEAVES_OUT))];
+  h('p',{class:'muted cap'},(team.season+1)+' uses this season’s limit, which isn’t set for next season yet. '+NEXT_SEASON_LEAVES_OUT)),ChargesAhead(team)];
 }
 function Compare(snapshot,team){
  const rows=allTeams(snapshot,SIM_FRANCHISES.map(f=>f.id));

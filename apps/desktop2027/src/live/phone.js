@@ -9,6 +9,7 @@
 // This file never logs. The sign-in value lives inside the phone's submit module and in storage; nothing here returns it.
 import { SENDS_ENABLED } from './actions.js';
 import { buildRoster } from './roster_source.js';
+import { createAnswers } from './answers.js';
 import injuryStatus from './phone/injury_status.js';
 import lineupFlex from './phone/lineup_flex.js';
 import format from './phone/format.js';
@@ -104,11 +105,14 @@ export function createPhone({ env, config, connect, now = Date.now }) {
   submit(root);
   const U = root.UPS2027;
   U.submit.setHold(() => SENDS_ENABLED !== true);   // the phone's own second lock
+  const notOffered = (path) => !!(seen[path] && seen[path].refused);
   return Object.freeze({
     U, cfg, connected: typeof connect === 'function' && !!cfg, loader: cfg ? U.data.createLoader(cfg, gate) : null,
+    /** The league's own answers about the signed-in owner's team (answers.js), through the same gate. */
+    answers: createAnswers({ gate, cfg, token: () => U.submit.token(), notOffered, now }),
     statusOf: (path) => (seen[path] ? seen[path].status : undefined),
     /** true when this site's relay does not offer that read, so asking again won't help. */
-    notOffered: (path) => !!(seen[path] && seen[path].refused),
+    notOffered,
     /** Takes a sign-in out of the address again (the page was already open when the link arrived). */
     recapture: () => submit({ ...root, UPS2027: {} }),
   });

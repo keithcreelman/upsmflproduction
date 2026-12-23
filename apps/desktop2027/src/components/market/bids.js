@@ -10,7 +10,7 @@ import { playerIndex, playerName, ACTIVE_ROSTER_LIMIT } from '../../data/player_
 import { capRoom } from '../../data/cap_room.js';
 import { officeTeam, whatIf } from '../../data/cap_team.js';
 import { dropOptions } from './options.js';
-import { startAction, canStart, actionNote, liveRead, session } from '../kit/act.js';
+import { startAction, canStart, actionNote, liveRead, askLeague, session } from '../kit/act.js';
 export const BID_STEP = 1000, GROUPS = 8;
 const plain = (picks) => picks.map((p) => ({ add: p.add, amount: p.amount, drop: p.drop || '' }));
 /** The signed-in owner's bids as this page uses them: [{ group, picks: [{ add, amount, drop }] }], or null when they couldn't be read. */
@@ -23,9 +23,13 @@ export function roomAfterDrop(snapshot, franchiseId, drop) {
   const team = officeTeam(snapshot, franchiseId), row = team.rows.find((r) => r.id === String(drop)), cut = row ? whatIf(team, row, { kind: 'cut' }) : null;
   return cut?.ok ? cut.years[0].roomAfter : null;
 }
+/** A menu of drops, with the league's own cut prices once they are in. The choice already made stays. */
+export function leaguePrices(snapshot, franchiseId, players, menu) {
+  askLeague(franchiseId, 'cutPrices', {}, () => { const chosen = menu.value, [first] = menu.children; menu.replaceChildren(first, ...dropOptions(snapshot, franchiseId, players)); menu.value = chosen; });
+}
 /** Why a bid can't be reviewed yet, or ''. The league's own checks come later, in startAction. */
-export function bidProblem({ amount, drop, room, full, taken }) {
-  if (!Number.isInteger(amount) || amount < BID_STEP || amount % BID_STEP) return `Bid at least ${moneyExact(BID_STEP)}, in whole thousands.`;
+export function bidProblem({ amount, drop, room, full, taken, least = BID_STEP, step = BID_STEP }) {
+  if (!Number.isInteger(amount) || amount < least || amount % step) return `Bid at least ${moneyExact(least)}, in ${step === BID_STEP ? 'whole thousands' : `steps of ${moneyExact(step)}`}.`;
   if (taken) return 'He’s already in that group.';
   if (full && !drop) return 'Your active roster is full. Choose a player to drop.';
   if (!Number.isFinite(room)) return 'Your cap room couldn’t be worked out, so this bid can’t be checked.';
@@ -45,20 +49,21 @@ export async function openBidSheet({ snapshot, franchiseId, playerId, opener }) 
   if (!session().signedIn) return startAction({ id: 'waiver_bids', opener });   // opens the sign-in panel
   const index = playerIndex(snapshot), room = roomAfterDrop(snapshot, franchiseId, ''), at = { snapshot, franchiseId, index };
   const mine = index.players.filter((p) => p.franchiseId === franchiseId && p.rosterStatus === 'ROSTER').sort((a, b) => playerName(a).localeCompare(playerName(b)));
-  const full = mine.length >= ACTIVE_ROSTER_LIMIT, held = bidGroups(await liveRead('myBids'));
+  const full = mine.length >= ACTIVE_ROSTER_LIMIT, [bids, now] = await Promise.all([liveRead('myBids'), liveRead('addsNow')]), held = bidGroups(bids);
+  const { least, step, groups } = now?.data?.limits ?? { least: BID_STEP, step: BID_STEP, groups: GROUPS };   // the league's own, when it can be asked
   if (!held) return openDialog({ title: 'Your bids didn’t load', returnFocus: opener, body: h('p', null, 'A new bid is added to a group, so your current bids are needed first. Try again in a minute.'), actions: [{ label: 'Close', reason: 'cancel' }] });
   const picks = (g) => held.find((x) => x.group === g)?.picks ?? [];
-  const amount = h('input', { class: 'field', id: 'bid-amount', type: 'number', min: BID_STEP, step: BID_STEP, value: BID_STEP, inputmode: 'numeric', 'aria-describedby': 'bid-error' });
+  const amount = h('input', { class: 'field', id: 'bid-amount', type: 'number', min: least, step, value: least, inputmode: 'numeric', 'aria-describedby': 'bid-error' });
   const drop = h('select', { class: 'field', id: 'bid-drop' }, h('option', { value: '' }, full ? 'Choose a player' : 'No one'), dropOptions(snapshot, franchiseId, mine));
-  const group = h('select', { class: 'field', id: 'bid-group' }, Array.from({ length: GROUPS }, (_, i) => i + 1).map((g) => { const n = picks(g).length; return h('option', { value: g }, `Group ${g} · ${n ? `${n} bid${n === 1 ? '' : 's'}, this goes last` : 'empty'}`); }));
-  const error = h('p', { class: 'bid-error', id: 'bid-error', role: 'alert' });
+  const group = h('select', { class: 'field', id: 'bid-group' }, Array.from({ length: groups }, (_, i) => i + 1).map((g) => { const n = picks(g).length; return h('option', { value: g }, `Group ${g} · ${n ? `${n} bid${n === 1 ? '' : 's'}, this goes last` : 'empty'}`); }));
+  const error = h('p', { class: 'bid-error', id: 'bid-error', role: 'alert' }); leaguePrices(snapshot, franchiseId, mine, drop);
   const field = (text, node) => h('label', { class: 'fo-field', for: node.id }, text, node);
   const sheet = openDialog({ title: `Bid on ${label(index, playerId)}`, returnFocus: opener, initial: '#bid-amount', body: h('div', { class: 'bid-sheet' },
     h('p', { class: 'muted' }, `Cap room ${room === null ? 'not available' : moneyExact(room)} · active roster ${mine.length} of ${ACTIVE_ROSTER_LIMIT}`),
     field('Bid', amount), field('Player to drop', drop), field('Bid group', group), h('p', { class: 'muted' }, 'You win at most one player per group. The first one still available wins, not the highest bid.'), error),
   actions: [{ label: 'Cancel', reason: 'cancel' }, { label: 'Review bid', variant: 'pri', keepOpen: true, onClick: () => {
     const g = Number(group.value), bid = { add: String(playerId), amount: Number(amount.value), drop: drop.value };
-    const bad = bidProblem({ ...bid, room: roomAfterDrop(snapshot, franchiseId, bid.drop), full, taken: picks(g).some((p) => p.add === bid.add) });
+    const bad = bidProblem({ ...bid, room: roomAfterDrop(snapshot, franchiseId, bid.drop), full, least, step, taken: picks(g).some((p) => p.add === bid.add) });
     error.textContent = bad; if (bad) return (/drop/.test(bad) ? drop : /group/.test(bad) ? group : amount).focus();
     sheet.close('go'); reviewGroup(at, g, [...picks(g), bid], opener);
   } }] });

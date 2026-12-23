@@ -4,7 +4,9 @@
 // The sign-in travels in a header, never in an address. This file never logs, and no error it gives holds the address or the sign-in.
 const real = typeof window === 'undefined' || typeof window.fetch !== 'function' ? null : window.fetch.bind(window);   // taken before the network guard replaces it
 export const SIGN_IN_HEADER = 'X-UPS-Sign-In';
-const PERSONAL = new Set(['/api/me', '/api/waivers/pending']);   // the only reads that carry a sign-in; the relay refuses one anywhere else
+// the only reads that carry a sign-in; the relay refuses one anywhere else
+const PERSONAL = new Set(['/api/me', '/api/waivers/pending', '/api/read/cut-prices', '/api/read/extension', '/api/read/mid-year', '/api/read/restructures',
+  '/api/read/waivers', '/api/read/trade-offers', '/api/read/next-season-adjustments', '/api/read/windows']);
 const SIGN_IN_NAME = 'MFL_USER_ID', TIMEOUT_MS = 20000;
 const no = (message, code) => { const e = new Error(message); e.local = true; e.code = code; return Promise.reject(e); };
 

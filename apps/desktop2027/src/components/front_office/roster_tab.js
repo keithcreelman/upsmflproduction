@@ -7,6 +7,7 @@ import {GROUPS,RULES} from '../../data/cap_team.js';
 import {matchesPlayer} from '../../data/player_index.js';
 import {money,shortMoney,none,Name,Chip,field} from './parts.js';
 import {NEXT_SEASON_LEAVES_OUT} from '../../data/cap_room.js';
+import {askLeague} from '../kit/act.js';
 const remembered=new Map();   // collapsed groups and the chosen display, kept for this visit
 export function RosterTab(team,{openActions}){
  const {season,plan}=team,order=r=>POSITIONS.indexOf(r.pos)+1||POSITIONS.length+1,rows=team.rows.slice().sort((a,b)=>order(a)-order(b)||(a.rank?.rank??Infinity)-(b.rank?.rank??Infinity)||a.name.localeCompare(b.name)),all=rows.length,has=key=>r=>r.actions.some(a=>a.key===key&&(key!=='extend'||a.state==='now'));
@@ -42,11 +43,13 @@ export function RosterTab(team,{openActions}){
  const pos=field('Position','fo-pos',[['all','All positions'],...POSITIONS.filter(p=>rows.some(r=>r.pos===p)).map(p=>[p,p])],'all',v=>{filters.pos=v;draw();}),status=field('Roster spot','fo-status',[['all','All'],['active','Active'],['ir','Injured reserve'],['taxi','Taxi squad']],'all',v=>{filters.status=v;draw();});
  const reset=()=>{Object.assign(filters,{preset:'all',query:'',pos:'all',status:'all'});search.value='';for(const f of [pos,status])f.querySelector('select').value='all';sync();draw();};
  const menu=(label,...content)=>h('details',{class:'fo-menu'},h('summary',{class:'ubtn'},label),h('div',{class:'fo-menu-box'},content));
- draw();
+ // asked only while cut prices are on the page
+ const prices=()=>{if(view.cut)askLeague(team.franchiseId,'cutPrices',{},()=>draw());};
+ draw();prices();
  return [h('div',{class:'fo-tools'},h('div',{class:'fo-presets',role:'group','aria-label':'Quick filters'},buttons),
    h('div',{class:'fo-tools-end'},search,menu('Filters',pos,status,Button({label:'Clear filters',variant:'sm',onClick:reset})),
     Button({label:'Expand all',onClick:()=>{view.collapsed.clear();draw();}}),Button({label:'Collapse all',onClick:()=>{GROUPS.forEach(g=>view.collapsed.add(g));draw();}}),
-    menu('Display',h('label',{class:'fo-display-option'},h('input',{type:'checkbox',id:'fo-display-cut',checked:view.cut,on:{change:e=>{view.cut=e.target.checked;draw();}}}),'Show cost if cut now')))),
+    menu('Display',h('label',{class:'fo-display-option'},h('input',{type:'checkbox',id:'fo-display-cut',checked:view.cut,on:{change:e=>{view.cut=e.target.checked;draw();prices();}}}),'Show cost if cut now')))),
   count,results,Reconcile(team),
   h('p',{class:'muted cap'},rows.some(r=>r.player?.fullSeason)?'Points count every week MFL scored a player, whoever had him. Ranks compare every player at his position.':'Points count only weeks a player was on a UPS active roster, so a total can be lower than his full season. Ranks compare those points.')];
 }

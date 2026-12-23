@@ -14,6 +14,7 @@ import { buildRoster, averageOf } from '../src/live/roster_source.js';
 import { READ, OUTCOMES } from '../src/components/kit/kit.js';
 import { capRoom } from '../src/data/cap_room.js';
 import { parseTeamRows } from '../src/data/cap_adjustments.js';
+import { deskFrom, NOT_THERE } from './lib/desktop_answers.mjs';
 
 const SERVER = 'https://league.example'; const CONFIG = { workerBase: SERVER, leagueId: '74598', season: '2026' };
 const MADE_UP = 'made+up/value==';
@@ -81,6 +82,10 @@ function league(change = {}) {
     if (L.status[what]) return say(L.status[what], { ok: false });
     if (Object.hasOwn(L.body, what)) return say(200, L.body[what]);
     if (method !== 'GET') { const f = L.posts[u.pathname]; if (!f) throw new Error('no answer'); const [status, body] = f(JSON.parse(opts.body), L); return say(status, body); }
+    if (u.pathname.startsWith('/api/read/')) {   // the owner answers: there only once the league server has them
+      if (!L.desk) return say(...NOT_THERE); if (q.get('MFL_USER_ID') !== L.signIn) return say(401, { ok: false, status: 'refused', reason: 'signed_out', message: 'Sign in.' });
+      return say(200, deskFrom({ fid: L.fid, ask: (p, x) => route[p](x), mine: () => L.rosters[L.fid].map((p) => p.id), offers: () => L.offers, used: L.used })[u.pathname](q));
+    }
     return say(200, type ? mfl[type](q) : route[u.pathname](q));
   };
   L.sent = (p) => L.log.filter((x) => x.method !== 'GET' && (!p || x.path === p));
@@ -291,7 +296,9 @@ test('through the real relay: which reads and reviews work on the private site t
     const connect = createConnect({ server: site, ask: async (at, init) => { const r = await relay.fetch(new Request(`${site}${at}`, { method: init.method, headers: init.headers })); const why = r.headers.get('x-relay-refused'); if (why) refusals.add(`${at.split('?')[0]} ${why}`); return r; } });
     const o = await open(L, { connect }); const who = await o.session.check(); assert.equal(who.fid, '0001', who.why); const states = {};
     for (const r of READS) states[r] = (await o.reads.load(r)).state;
-    const { nextSeason, ...rest } = states; assert.equal(nextSeason, 'unavailable'); assert.deepEqual([...new Set(Object.values(rest))], ['ready'], JSON.stringify(states));
+    const waiting = ['nextSeason', 'myOffers', 'addsNow', 'cutPrices', 'midYear', 'restructures', 'deadlines']; for (const n of waiting) assert.equal(states[n], 'unavailable', n);   // the league server doesn't have them yet
+    assert.equal((await o.reads.load('extensionTerms', { playerId: '100' })).state, 'unavailable');
+    for (const [n, s] of Object.entries(states)) if (n !== 'extensionTerms' && !waiting.includes(n)) assert.equal(s, 'ready', n);
     // every action, signed in, sends off: the ones that reach the review step, and exactly why each of the others stops before it
     const table = {};
     for (const [name, id, args] of [['lineup', 'lineup', { starters: FULL.swap }], ['to_ir', 'roster_move', { playerId: '120', move: 'to_ir' }], ['from_ir', 'roster_move', { playerId: '126', move: 'from_ir' }], ['from_taxi', 'roster_move', { playerId: '127', move: 'from_taxi' }], ['to_taxi', 'roster_move', { playerId: '119', move: 'to_taxi' }], ['drop', 'roster_move', { playerId: '119', move: 'drop' }],
@@ -304,6 +311,36 @@ test('through the real relay: which reads and reviews work on the private site t
     const on = await open(L, { connect, parts }); const plan = await on.actions.prepare('lineup', { starters: FULL.swap }); assert.equal(plan.ok, true, plan.why); assert.notEqual((await on.actions.send(plan)).outcome, 'confirmed');
     assert.equal(L.sent().length, 0); for (const r of refusals) assert.match(r, / not_offered$/, r); without(L.log);
   } finally { globalThis.fetch = before; }
+});
+
+test('through the real relay, once the league server has the owner answers: the same build fills in, says where the league’s number differs, and still sends nothing', async () => {
+  const gone = new Set(['/api/cap-penalty/preview', '/api/waivers/state', '/api/waivers/availability', '/api/trades/proposals', '/api/contracts/extension-options', '/api/contracts/mym-options']);
+  const L = league({ desk: false, offers: { incoming: [{ trade_id: '9', from_franchise_id: '0002', to_franchise_id: '0001', will_give_up: '200', will_receive: '100', comment: 'Deal? [UPS_TWB_META:abc]' }], outgoing: [{ trade_id: null, from_franchise_id: '0001', to_franchise_id: '0002', will_give_up: '101', will_receive: '201' }] } });
+  const before = globalThis.fetch, reached = new Set(); globalThis.fetch = async (href, init) => { const u = new URL(href); reached.add(u.pathname); const r = await L.connect(`${SERVER}${u.pathname}${u.search}`, init); return new Response(await r.text(), { status: r.status }); };
+  try {
+    const connect = createConnect({ server: SERVER, ask: (at, init) => relay.fetch(new Request(`${SERVER}${at}`, { method: init.method, headers: init.headers })) });
+    const o = await open(L, { connect, data: dated() }); await o.session.check(); const plan = (id, args) => o.actions.prepare(id, args); const drop = { playerId: '119', move: 'drop', estimate: 900 };
+    const first = await plan('roster_move', drop); assert.match(first.why, /^This can’t be done here yet: the cut price/, 'before: exactly as today'); assert.doesNotMatch(JSON.stringify(first), /900/);
+    L.desk = true; assert.equal((await plan('roster_move', drop)).ok, false, 'asked again only after a while'); o.clock.t = 11 * 60 * 1000;
+    const lines = async (id, args) => { const p = await plan(id, args); assert.equal(p.ok, true, `${id}: ${p.why}`); assert.equal((await o.actions.send(p)).outcome, 'sending_off'); return p.lines.join(' | '); };
+    assert.match(await lines('roster_move', drop), /Cap charge: \$1,500, 2026 season\. \| This site had worked out \$900\. The league’s price is the one used\./); assert.doesNotMatch(await lines('roster_move', { ...drop, estimate: 1500 }), /worked out/);
+    assert.match(await lines('extension', { playerId: '100', years: 1, estimate: 14000 }), /2027: \$15,000 .*This site had worked out \$14,000 a year/); assert.doesNotMatch(await lines('extension', { playerId: '100', years: 1, estimate: 15000 }), /worked out/);
+    assert.match(await lines('mym', { playerId: '100', years: 2 }), /Mid-year deals used so far: 1 of 4\./); assert.match(await lines('waiver_bids', { group: 1, bids: [{ add: '900', amount: 2000 }] }), /\$2,000/);
+    L.window = 'fcfs'; await lines('add_player', { add: '900', drop: '119' }); L.window = 'bbid';
+    for (const answer of ['accept', 'decline']) await lines('trade_answer', { offerId: '9', answer }); await lines('trade_offer', { to: '0002', give: ['P_100'], get: ['P_200'], counterOf: '9' }); assert.match((await plan('trade_answer', { offerId: '7', answer: 'cancel' })).why, /no longer on MFL’s list/);
+    Object.assign(L.rosters['0001'][0], DEAL); await o.reads.load('rosters', {}, { force: true }); assert.match(await lines('restructure', MOVE), /Restructures used so far: 1 of 3\./); L.used = { restructure: 3 }; assert.match((await plan('restructure', MOVE)).why, /used all 3 of your restructures/);
+    // one that fails is said to have failed; the older address is never tried in its place
+    for (const [path, id, args, why] of [['cut-prices', 'roster_move', drop, /^The cut price didn’t load/], ['extension', 'extension', { playerId: '101', years: 1 }, /^His extension options didn’t load/], ['mid-year', 'mym', { playerId: '101', years: 2 }, /^His MYM options didn’t load/], ['waivers', 'waiver_bids', { group: 1, bids: [] }, /^The bidding window didn’t load/], ['trade-offers', 'trade_answer', { offerId: '9', answer: 'accept' }, /^The list of offers didn’t load/], ['restructures', 'restructure', MOVE, /restructures didn’t load/]]) {
+      L.status[`/api/read/${path}`] = 503; const p = await plan(id, args); assert.equal(p.ok, false, id); assert.match(p.why, why); delete L.status[`/api/read/${path}`];
+    }
+    for (const r of ['nextSeason', 'myOffers', 'addsNow', 'cutPrices', 'midYear', 'restructures', 'deadlines']) assert.equal((await o.reads.load(r, {}, { force: true })).state, 'ready', r); assert.equal(o.reads.snapshot('myOffers').data.offers[0].note, 'Deal?');
+    for (const p of gone) assert.ok(!reached.has(p), p); assert.equal(L.sent().length, 0); without(L.log);
+  } finally { globalThis.fetch = before; }
+});
+test('enabled copy: with the new window answer, bids still need the league’s own word that it is taking them', async () => {
+  const bid = { group: 1, bids: [{ add: '900', amount: 2000 }] }, off = { '/api/waivers/state': () => ({ ok: true, write_enabled: false, window: { mode: 'bbid' }, limits: {} }) };
+  assert.equal((await (await open(league({ desk: true }), { parts })).actions.prepare('waiver_bids', bid)).ok, true);
+  assert.match((await (await open(league({ desk: true, route: off }), { parts })).actions.prepare('waiver_bids', bid)).why, /Bids are off/); assert.match((await (await open(league({ desk: true, down: new Set(['/api/waivers/state']) }), { parts })).actions.prepare('waiver_bids', bid)).why, /Bids are off/);
 });
 
 // ---------------- restructures and tags ----------------

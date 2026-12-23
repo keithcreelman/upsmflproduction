@@ -4,11 +4,10 @@ import {DataTable} from '../table/table.js';
 import {StatePanel} from '../state/state.js';
 import {dayLabel,easternDay} from '../../data/cap_team.js';
 import {cutsAhead} from '../../data/cap_season.js';
-import {liveRead} from '../kit/act.js';
+import {askLeague} from '../kit/act.js';
+import {WORDS,NTH,chargesFor,chargeList} from './league_facts.js';
 import {plural} from '../../format/index.js';
 import {money,signed,block,facts} from './parts.js';
-const WORDS={'Cut Penalty':'Cut penalty','Traded Salary':'Traded salary','FA Auction Fine':'Auction fine',Rounding:'Rounding',Other:'Other'};
-const NTH=['','First','Second','Third','Fourth','Fifth'];
 export function adjustmentWords(item){
  if(item.category==='Cut Penalty')return [item.playerName??'Player not identified',item.cutDate?'cut '+dayLabel(item.cutDate):null].filter(Boolean).join(' · ');
  if(item.category==='Traded Salary')return item.detail?.kind==='three_team'?'Settled in a three-team trade':'Settled in a trade';
@@ -34,11 +33,7 @@ function Ahead(snapshot,team){
  box.append(cuts===null?StatePanel({kind:'unavailable',title:'Not available here yet',body:'A cut made since the '+team.season+' auction is charged to '+next+'.'})
   :h('div',null,h('p',null,h('strong',null,'Total not known. '),cuts.length?'You have made '+plural(cuts.length,'cut')+' since the '+team.season+' auction began. Their penalties are charged to '+next+'; small one-year contracts cost nothing. The amounts aren’t available here yet, so they aren’t in your '+next+' room.':'You have made no cuts since the '+team.season+' auction began. Traded salary and fines for '+next+' aren’t available here yet.'),
    names.length?h('details',{class:'fo-cuts'},h('summary',null,'Players you cut'),h('p',{class:'muted'},names.join(', '))):null));
- liveRead('nextSeason').then(r=>{
-  const mine=r?.data?.season===next&&r.data.teams.find(t=>t.id===team.franchiseId);if(!mine||!box.isConnected)return;
-  const known=Number.isFinite(mine.total),open=mine.waiting||!mine.complete;
-  box.replaceChildren(...[mine.rows?.length?DataTable({caption:next+' cap charges so far',tableClass:'dt-text fo-wide',rows:mine.rows.map(x=>({...x,category:x.kind})),foot:known?{category:'Total so far',amount:signed(mine.total)}:undefined,columns:[{key:'category',label:'Type',render:x=>WORDS[x.kind]??'Other'},{key:'what',label:'Detail',render:x=>[x.playerName,x.cutDate?'cut '+dayLabel(x.cutDate):null].filter(Boolean).join(' · ')||h('span',{class:'muted'},'Not recorded')},{key:'amount',label:'Amount',num:true,render:x=>signed(x.amount)}]})
-    :h('p',null,known&&!open?'Nothing is charged to '+next+' yet.':'Total not known.'),open||!known?h('p',{class:'muted cap'},'More may be added: not every charge has been worked out.'):null].filter(Boolean));
- });
+ const fill=()=>{const mine=chargesFor(team.franchiseId,next);if(mine)box.replaceChildren(...chargeList(mine,next));};
+ fill();askLeague(team.franchiseId,'nextSeason',{},fill);
  return block('Charged to '+next,box);
 }

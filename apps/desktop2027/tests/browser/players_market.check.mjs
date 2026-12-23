@@ -102,9 +102,9 @@ test('Trades, first-come adds and profile actions with a league that answers',{s
  try{
   for(const [theme,width] of [['light',1440],['dark',375]]){
    const {L,page,mine,theirs,panel,box,to,clean,done}=await connectedMarket(browser,{theme,width}),press=(name,from=panel)=>from.getByRole('button',{name,exact:true}).click();
-   // the offers, both ways; the note's words stay out
+   // the offers, both ways, with the note written on an offer this owner is part of
    await to(TRADES+'/offers');await panel.getByRole('heading',{name:'Offers to you (1)'}).waitFor();const words=await panel.innerText();
-   assert.match(words,/Offers you made \(1\)/);assert.match(words,/2027 Round 2 pick/);assert.match(words,/\$2,000 in traded salary/);assert.match(words,/2026 pick 1\.04/);assert.match(words,/has a note\. Read it on MFL/);assert.doesNotMatch(words,/private words/);
+   assert.match(words,/Offers you made \(1\)/);assert.match(words,/2027 Round 2 pick/);assert.match(words,/\$2,000 in traded salary/);assert.match(words,/2026 pick 1\.04/);assert.match(words,/Note: private words/);
    assert.equal(await panel.getByRole('button',{name:/^(Accept|Counter|Decline) offer from /}).count(),3);assert.equal(await panel.getByRole('button',{name:/^Cancel offer to /}).count(),1);await clean();
    // a counter starts as their offer
    await panel.getByRole('button',{name:/^Counter offer from/}).click();await panel.getByRole('heading',{name:/^Your counter to/}).waitFor();assert.match(await panel.innerText(),/1 part of their offer couldn’t be put in here/);
@@ -133,7 +133,7 @@ test('Trades, first-come adds and profile actions with a league that answers',{s
   }
   // as this site is today: neither read is offered, so the page says so and still gives a way on
   for(const [theme,width] of [['dark',1440],['light',375]]){
-   const {page,panel,to,clean,done}=await connectedMarket(browser,{theme,width,refuse:['/api/trades/proposals','/api/waivers/state','/api/waivers/availability']});
+   const {page,panel,to,clean,done}=await connectedMarket(browser,{theme,width,refuse:['/api/read/trade-offers','/api/read/waivers','/api/trades/proposals','/api/waivers/state','/api/waivers/availability']});
    await to(TRADES+'/offers');await panel.getByText('Your offers can’t be listed here yet').waitFor();assert.equal(await panel.getByRole('link',{name:/^Open MFL/}).count(),1);assert.equal(await panel.getByRole('button',{name:/Accept|Decline/}).count(),0);await clean();
    await to('market/free-agents');await panel.getByText('can’t be checked here yet').waitFor();assert.ok(await panel.getByRole('button',{name:'Bid on Sample Free Agent 1'}).isEnabled());assert.equal(await panel.getByRole('button',{name:/^Add /}).count(),0);await clean();await done();
   }

@@ -6,7 +6,8 @@ import {extensionPrice} from '../../data/cap_team.js';
 import {loadedLeast} from '../../data/cap_extension.js';
 import {KINDS,moveEffect,evaluatePlan} from '../../data/plan.js';
 import {moneyExact,plural} from '../../format/index.js';
-import {liveRead} from '../kit/act.js';
+import {askLeague} from '../kit/act.js';
+import {chargesFor} from './league_facts.js';
 import {store} from '../../core/store.js';
 import {money,field,block,facts} from './parts.js';
 import {salaryBox,Checks,RoomTable,plansFor} from './deals.js';
@@ -18,6 +19,7 @@ export function PlanBuilder(team){
  const planned=new Set(saved.all().map(m=>m.id)),list=team.rows.filter(r=>r.contract&&(kindsFor(r).length||planned.has(r.id))).sort((a,b)=>Number(b.nextYears[0]>0)-Number(a.nextYears[0]>0)||(a.nextYears[0]>0?b.nextYears[0]-a.nextYears[0]:b.contract.currentSalary-a.contract.currentSalary));
  if(!list.some(r=>kindsFor(r).length))return [block('What if',h('p',{class:'muted'},'None of your contracts can be changed for '+season+'.'))];
  let row=list.find(r=>kindsFor(r).length),kind=kindsFor(row)[0][0],first=null,to=null,charges=null;
+ let again=()=>{};
  const maker=h('div'),result=h('div'),said=h('p',{role:'status',class:'muted cap'});
  const move=()=>kind==='cut'||kind==='tag'?{id:row.id,kind}:kind==='restructure'?{id:row.id,kind,to:to.slice()}:{id:row.id,kind:'extend',years:kind==='1'?1:2,...(kind==='loaded'?{first}:{})};
  function drawMaker(){
@@ -30,7 +32,7 @@ export function PlanBuilder(team){
    to.slice(0,-1).forEach((v,i)=>extra.push(salaryBox('fo-plan-year-'+i,(season+i)+' salary',v,x=>{to[i]=x;const rest=to.slice(0,-1);to[to.length-1]=rest.includes(null)?null:total-rest.reduce((a,b)=>a+b,0);last.textContent=to.at(-1)===null?'Not known':moneyExact(to.at(-1));show();},'fo-try')));
    extra.push(h('div',{class:'fo-field'},(season+to.length-1)+' salary',last));}
   maker.replaceChildren(h('div',{class:'fo-controls'},field('Player','fo-whatif-player',list.map(r=>[r.id,r.name+' · '+(r.pos??r.rawPos)]),row.id,v=>{row=list.find(r=>r.id===v);drawMaker();maker.querySelector('#fo-whatif-player').focus();}),
-   field('Move','fo-whatif-move',kinds,kind,v=>{kind=v;drawMaker();maker.querySelector('#fo-whatif-move').focus();}),extra),preview);show();
+   field('Move','fo-whatif-move',kinds,kind,v=>{kind=v;drawMaker();maker.querySelector('#fo-whatif-move').focus();}),extra),preview);show();again=show;
  }
  function drawPlan(){
   const moves=saved.all(),p=evaluatePlan(team,moves,{charges}),off=p.items.filter(i=>!i.ok).length;
@@ -45,8 +47,9 @@ export function PlanBuilder(team){
    h('p',{class:'muted cap'},[off?plural(off,'move')+' left out because the rules or your roster changed.':null,'Rookies and auction wins aren’t included.',store.persistent?'Saved in this browser only.':'This browser won’t save it after this visit.','Nothing here is sent.'].filter(Boolean).join(' ')),
    moves.length?Button({label:'Clear the plan',onClick:()=>{saved.clear();said.textContent='Plan cleared.';drawMaker();drawPlan();}}):null));
  }
- drawMaker();drawPlan();
- // Penalties already charged to the planned season, when this copy can ask the league for them.
- liveRead('nextSeason').then(r=>{const mine=r?.data?.season===season&&r.data.teams.find(t=>t.id===team.franchiseId);if(mine&&Number.isFinite(mine.total)&&result.isConnected){charges={total:mine.total,complete:mine.complete===true&&!mine.waiting};drawPlan();}});
+ // Penalties already charged to the planned season, and the league's own cut prices, when this copy can ask for them.
+ const taken=()=>{const mine=chargesFor(team.franchiseId,season);if(mine&&Number.isFinite(mine.total))charges={total:mine.total,complete:mine.complete===true&&!mine.waiting};};
+ taken();drawMaker();drawPlan();
+ askLeague(team.franchiseId,'nextSeason',{},()=>{taken();drawPlan();});askLeague(team.franchiseId,'cutPrices',{},()=>{again();drawPlan();});
  return [block('What if',maker,said),result];
 }

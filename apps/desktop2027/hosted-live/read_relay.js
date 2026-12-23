@@ -47,13 +47,24 @@ const ROUTES = {
   '/api/franchise-assets': { fields: { L: LEAGUE, YEAR: SEASON, fid: TEAM }, need: ['YEAR', 'fid'] },
   '/api/player-weekly-box': { fields: { L: LEAGUE, season: SEASON, mfl_id: PLAYER }, need: ['season', 'mfl_id'] },
   '/api/hot-cold': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'] },
+  // The owner's own answers (worker/src/desktop_reads.js). The league server takes the team from the sign-in, so no team can be named here.
+  // Until that server has them it says 404, which is passed on as it is.
+  '/api/read/cut-prices': { fields: { L: LEAGUE, YEAR: SEASON, player_id: PLAYER }, need: ['YEAR'], personal: true },
+  '/api/read/extension': { fields: { L: LEAGUE, YEAR: SEASON, player_id: PLAYER }, need: ['YEAR', 'player_id'], personal: true },
+  '/api/read/mid-year': { fields: { L: LEAGUE, YEAR: SEASON, player_id: PLAYER }, need: ['YEAR'], personal: true },
+  '/api/read/restructures': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },
+  '/api/read/waivers': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },
+  '/api/read/trade-offers': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true, notes: true },   // notes: what was written with an offer made by or to this owner
+  '/api/read/next-season-adjustments': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },
+  '/api/read/windows': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },
 };
 // Left out on purpose: every route where asking is not purely reading, and every /admin route. Each is refused like any other unlisted path.
 // The reasons, route by route, are in the project's private notes.
 
 const PEOPLE = /^(?:owner_?name|user_?name|real_?name|e_?mail|email_?address|(?:cell|home|work)?_?phone\w*|cell|address|city|zip|comments?|password|cookie|api_?key|mfl_user_id|discord\w*)$/i;
 // "state" is part of an owner's postal address in the league export only; elsewhere it says how something stands (an open or closed trade deadline)
-const withoutPeople = (postal) => (key, value) => (PEOPLE.test(key) || (postal && /^state$/i.test(key)) ? undefined : value);
+// an offer's own note is under "comment", and only that one name is kept, on that one route
+const withoutPeople = (postal, notes) => (key, value) => ((PEOPLE.test(key) && !(notes && key === 'comment')) || (postal && /^state$/i.test(key)) ? undefined : value);
 
 function answer(status, body, refused) {
   const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer' };
@@ -94,7 +105,7 @@ function decide(request) {
   if (held === null || held === '') return { status: 401, why: 'signed_out' };
   let signIn = ''; try { signIn = decodeURIComponent(held); } catch { signIn = ''; }
   if (!/^[\x21-\x7e]{1,512}$/.test(signIn)) return { status: 403, why: 'sign_in_unreadable' };
-  return { path, given, signIn };
+  return { path, given, signIn, notes: route.notes === true };
 }
 
 async function readLimited(res) {
@@ -133,7 +144,7 @@ async function relay(request) {
       text = await readLimited(res);
     } catch { return refuse(504, 'no_answer'); }
     if (text === null) return refuse(502, 'too_large');
-    let body; try { body = JSON.stringify(JSON.parse(text, withoutPeople(new URLSearchParams(d.given).get('TYPE') === 'league'))); } catch { return refuse(502, 'unreadable'); }
+    let body; try { body = JSON.stringify(JSON.parse(text, withoutPeople(new URLSearchParams(d.given).get('TYPE') === 'league', d.notes))); } catch { return refuse(502, 'unreadable'); }
     if (body === undefined) return refuse(502, 'unreadable');
     if (d.signIn && [d.signIn, encodeURIComponent(d.signIn)].some((v) => text.includes(v) || body.includes(JSON.stringify(v).slice(1, -1)))) return refuse(502, 'withheld');
     return answer(res.status, body);

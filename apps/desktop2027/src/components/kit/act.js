@@ -8,18 +8,28 @@ import { StatePanel } from '../state/state.js';
 import { openAction } from './kit.js';
 import { openSignIn } from '../league/sign_in.js';
 import { LEAGUE } from '../../data/league_now.js';
+import { setLeagueAnswers } from '../../data/league_answers.js';
 import { capRoom } from '../../data/cap_room.js';
 import { moneyExact, timeLabel } from '../../format/index.js';
 
 let live = null, reread = null;
 /** l: the page's live session. again: reads the league again and redraws the pages; asked after every send. */
-export const setLive = (l, again = null) => { live = l; reread = again; };
+export const setLive = (l, again = null) => { live = l; reread = again; setLeagueAnswers(l && l.connected ? held : null); };
+/** What was already read under that name, without asking. */
+function held(name, args) { try { return live.reads.snapshot(name, args).data ?? null; } catch { return null; } }
 /** Whether this copy can ask the league at all. */
 export const connected = () => !!live && live.connected;
 export const session = () => (live ? live.session.current() : { state: 'not_connected', signedIn: false, fid: '', why: '' });
 export const canSend = () => !!live && !!live.actions && live.actions.sending();
 /** One live read for a component: { state, data, readAt, why }, or null when this copy isn't connected. */
 export const liveRead = (name, args, opts) => (live && live.connected ? live.reads.load(name, args, opts).catch(() => null) : Promise.resolve(null));
+/** Asks the league for what a view of this owner's own team needs, once, and calls `then` if something new came back. Until then, and when nothing usable
+ *  comes back, the view stays as it is. */
+export function askLeague(franchiseId, name, args, then) {
+  if (!session().signedIn || session().fid !== franchiseId) return;
+  const before = held(name, args);
+  liveRead(name, args).then((r) => { if (r?.data && r.data !== before && r.data.franchiseId === franchiseId) then(r.data); });
+}
 /** The one sentence under any group of action buttons. null when nothing needs saying. */
 export function actionNote(franchiseId) {
   const s = session();

@@ -8,6 +8,7 @@ import { season } from './sample_league.mjs';
 import { createLocalPreview } from '../../scripts/preview_standings.mjs';
 import { HOSTED_HEADERS } from '../../scripts/lib/dist_config.mjs';
 import relay from '../../hosted-live/read_relay.js';
+import { DESK } from '../lib/desktop_answers.mjs';
 const tools = loadTools(), SIGN_IN = 'made+up/value==', ME = '0008', STAMP = "window.__UPS_BUILD__=Object.freeze({buildId:'t1c-test',tier:'hosted-snapshot-candidate',network:'read-only',artwork:'none',builtDate:'2026-12-23'});";
 
 /** The made-up league as the league server would answer it. One of my players now costs $9,000 and is questionable; the saved copy says $5,000 and healthy. */
@@ -104,7 +105,8 @@ test('Connected site: sign in, live updates, reviewed actions, and nothing but p
     const refused = []; for (const [method, u] of [['POST', '/live/api/me'], ['PUT', '/live/api/waivers/pending?L=74598&YEAR=2026'], ['GET', '/live/roster-workbench?L=74598&YEAR=2026'], ['GET', '/live/api/mfl-export?L=74598&YEAR=2026&TYPE=import'], ['GET', '/live/api/mfl-export?L=1&YEAR=2026&TYPE=rosters'], ['GET', '/live/admin/anything']]) refused.push((await page.request.fetch(base + u, { method })).status());
     assert.ok(refused.every((n) => n === 403 || n === 405 || n === 404), refused.join());
     assert.ok(league.log.every((x) => x.method === 'GET')); assert.ok(league.log.length > 10); assert.ok(!league.log.some((x) => /workbench|import|admin/.test(x.what)));
-    assert.deepEqual([...new Set(league.log.filter((x) => x.signIn).map((x) => x.what))].sort(), ['/api/me', '/api/waivers/pending']);
+    const held = [...new Set(league.log.filter((x) => x.signIn).map((x) => x.what))]; assert.deepEqual(held.filter((x) => !DESK.includes(x)).sort(), ['/api/me', '/api/waivers/pending'], 'the sign-in goes with the owner’s own reads and nowhere else'); assert.ok(held.some((x) => DESK.includes(x)));
+    assert.ok(league.log.filter((x) => DESK.includes(x.what)).every((x) => x.signIn));
     assert.ok(asked.filter(([m]) => m !== 'GET').every(([, u]) => u.startsWith(base + '/live/'))); assert.ok(asked.every(([, u]) => u.startsWith(base) || u === 'about:blank'));
     assert.deepEqual(errors, []);
   } catch (e) { const p = browser?.contexts()[0]?.pages()[0]; if (p) console.log('# on failure:', errors, p.url(), await p.locator('#ups-ribbon').innerText().catch(() => ''), await p.evaluate(async () => { const { LEAGUE } = await import('/js/data/league_now.js'); return [LEAGUE.live, LEAGUE.notUpdated]; }).catch(String), [...new Set(league.log.map((x) => x.what))].join(), (await p.locator('.udlg').innerText({ timeout: 200 }).catch(() => '')) || (await p.locator('#ups-main').innerText()).slice(0, 1500)); throw e;

@@ -168,7 +168,8 @@ function Offer({ snapshot, index, offer, onCounter, again }) {
   const act = (label, name, answer, variant) => h('button', { type: 'button', class: `ubtn${variant ? ` ${variant}` : ''}`, 'aria-label': name, on: { click: (e) => start({ id: 'trade_answer', args: { offerId: offer.id, answer }, opener: e.currentTarget }, again) } }, label);
   return h('li', { class: 'market-offer' }, h('h5', null, incoming ? 'From ' : 'To ', team(offer.team), offer.at ? h('small', { class: 'muted' }, ` ${dateLabel(offer.at)}, ${timeLabel(offer.at)}`) : null),
     h('div', { class: 'market-offer-sides' }, list('You send', offer.give), list('You get', offer.get)),
-    offer.hasNote ? h('p', { class: 'muted' }, 'This offer has a note. Read it on MFL.') : null,
+    offer.note ? h('p', { class: 'market-offer-note' }, h('span', { class: 'muted' }, 'Note: '), offer.note) : null,   // the owner's own words, as text
     offer.unread ? h('p', { class: 'bid-error' }, `${plural(offer.unread, 'part')} of this offer couldn’t be read here. Read it on MFL before you answer.`) : null,
-    h('div', { class: 'fo-go' }, incoming ? [offer.unread ? null : act('Accept', `Accept offer from ${who}`, 'accept', 'pri'), h('button', { type: 'button', class: 'ubtn', 'aria-label': `Counter offer from ${who}`, on: { click: () => onCounter(offer) } }, 'Counter'), act('Decline', `Decline offer from ${who}`, 'decline')] : act('Cancel offer', `Cancel offer to ${who}`, 'cancel')));
+    offer.id === null ? h('p', { class: 'muted' }, 'MFL hasn’t listed this offer yet, so it can’t be answered or canceled here. Check back in a few minutes.')
+      : h('div', { class: 'fo-go' }, incoming ? [offer.unread ? null : act('Accept', `Accept offer from ${who}`, 'accept', 'pri'), h('button', { type: 'button', class: 'ubtn', 'aria-label': `Counter offer from ${who}`, on: { click: () => onCounter(offer) } }, 'Counter'), act('Decline', `Decline offer from ${who}`, 'decline')] : act('Cancel offer', `Cancel offer to ${who}`, 'cancel')));
 }

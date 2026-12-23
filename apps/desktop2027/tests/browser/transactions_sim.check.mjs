@@ -130,6 +130,31 @@ const flows = {
     const kept = await room(); await p.reload(); await p.getByRole('button', { name: /^Remove / }).first().waitFor(); assert.equal(await p.getByRole('button', { name: /^Remove / }).count(), 3); assert.equal(await room(), kept);
     await p.getByRole('button', { name: 'Remove Sample Extra 502' }).click(); assert.equal(await p.getByRole('button', { name: /^Remove / }).count(), 2); await p.getByRole('button', { name: 'Clear the plan' }).click(); assert.equal(await room(), start); assert.equal(a.L.posts.length, 0);
   },
+  'the league’s own answers: its prices, limits, charges and dates on the pages, and a note only as text': async (a) => {
+    const p = a.page, one = p.locator('.fo-one'); await a.pick('502'); await one.getByText('This is the league’s price. This site had worked out $2,083.').waitFor(); await one.getByText('You have used 1 of your 4 this season.').waitFor();
+    await one.getByRole('button', { name: 'Cut', exact: true }).click(); await a.says('Cap charge: $1,500, 2027 season.'); await a.says('This site had worked out $2,083. The league’s price is the one used.'); await a.box.getByRole('button', { name: 'Cancel' }).click();
+    await a.to('front-office/contract-actions/extend'); await p.locator('#fo-extend-player').selectOption('500'); await p.getByText('This is the league’s price.').waitFor();
+    await a.to('front-office/contract-actions/restructure'); await p.locator('#fo-restructure-player').selectOption('503'); await p.getByText('Restructures used this season: 1 of 3.').waitFor();
+    for (const route of ['cap-plan', 'adjustments-and-penalties']) { await a.to(`front-office/${route}`); for (const x of [/P201 · cut Sun Sep 20, 2026/, /First missed nomination/, 'Not priced yet, so not in this total: P204.']) await p.locator('#ups-main').getByText(x).first().waitFor(); }
+    await a.to('front-office/cap-plan'); await p.getByText('2026 contract deadlines', { exact: true }).waitFor(); await p.getByText('First used in 2027, by the 2025 class.').waitFor();
+    await a.to('market/trade-war-room/offers'); await p.locator('.market-offer-note').waitFor(); assert.equal(await p.locator('.market-offer-note').innerText(), 'Note: Deal? <b>now</b>'); assert.equal(await p.locator('.market-offer-note b').count(), 0);
+    assert.equal(a.L.posts.length, 0);
+  },
+  'before the league server has the answers: every page as it was, each address asked once, and no review pretends': async (a) => {
+    const p = a.page, main = p.locator('#ups-main'), read = () => main.innerText();
+    for (let i = 0; i < 2; i++) {
+      await a.pick('502'); await p.locator('.fo-one').getByText('how many you have used isn’t available here yet.').waitFor(); await p.locator('.fo-one').getByRole('button', { name: 'Cut', exact: true }).click(); await a.says(/can’t be done here yet: the cut price can’t be read safely|This site’s own|Worked out here/); await a.box.getByRole('button').last().click(); await a.box.waitFor({ state: 'detached' });
+      await a.to('front-office/cap-plan'); await p.locator('.fo-real table').first().waitFor(); assert.doesNotMatch(await read(), /Already charged|2026 contract deadlines/); await a.to('front-office/adjustments-and-penalties'); await main.getByText(/Traded salary and fines for 2027 aren’t available here yet/).waitFor();
+      await a.to('market/free-agents'); await main.getByText('Whether first-come adds are open can’t be checked here yet. If they are, add the player on MFL.').waitFor(); await p.getByRole('button', { name: 'Bid on Sample Free Agent 1' }).waitFor();
+      await a.to('market/trade-war-room/offers'); await main.getByText('Your offers can’t be listed here yet').waitFor(); await a.to('front-office/contract-actions/extend'); await p.locator('#fo-extend-player').selectOption('500'); assert.doesNotMatch(await read(), /league’s price\./);
+    }
+    const asked = a.L.asked.map((x) => x.split('?')[0]).filter((x) => x.startsWith('/api/read/')); assert.ok(asked.length >= 6); assert.equal(new Set(asked).size, asked.length, asked.join()); assert.equal(a.L.posts.length, 0);
+  },
+  'an answer that fails: this site’s own figure stays, and a review says it didn’t load': async (a) => {
+    const p = a.page; await a.pick('502'); await p.locator('.fo-one').getByText('$2,083 penalty on your 2027 cap.').waitFor(); await p.waitForTimeout(300); assert.doesNotMatch(await p.locator('.fo-one').innerText(), /league’s price|\$0 penalty/);
+    await p.locator('.fo-one').getByRole('button', { name: 'Cut', exact: true }).click(); await a.says('The cut price didn’t load. Try again.'); await a.box.getByRole('button').last().click(); await a.box.waitFor({ state: 'detached' });
+    a.L.down.clear(); await p.locator('.fo-one').getByRole('button', { name: 'Cut', exact: true }).click(); await a.says('Cap charge: $1,500, 2027 season.'); assert.equal(a.L.posts.length, 0);
+  },
   'every other send: refused, then no answer, and nothing is called done': async (a) => {
     const p = a.page, review = {
       '/api/contracts/extension': async () => { await a.pick('500', '1 year'); return 'Extend him'; }, '/api/contracts/mym': async () => { await a.pick('502', '2 years'); return 'Make the contract'; },
@@ -150,6 +175,8 @@ const january = (L) => { L.now = Date.parse('2027-01-09T15:00:00Z'); L.sign('503
 const setup = { 'restructure: refused, no answer, then done once, and the cap moves': (L) => { L.deadline('2026-12-30'); L.sign('503', TWO); L.patch = OPEN; }, 'loaded extension: refused, no answer, then done once with both years': (L) => { L.twoYears = true; },
   'tag: refused, no answer, then done once at the price worked out here': (L) => { L.deadline('2026-12-30'); L.asKicker('504'); L.sign('504', { contractYear: '0' }); L.patch = { ...OPEN, '/js/data/tag_baseline_2026.js': [['season:2026,', 'season:2025,'], ["'10266:DT", "'504:PK:5000:v 10266:DT"]] }; },
   'January 9: a restructure, a tag and an extension can be reviewed, and nothing goes out': january, 'the plan: several moves, still there after a reload, removed and cleared, never sent': january,
+  'the league’s own answers: its prices, limits, charges and dates on the pages, and a note only as text': (L) => { L.deadline('2026-12-30'); L.sign('503', TWO); offered(L); L.offers.incoming[0].comment = 'Deal? <b>now</b> [UPS_TWB_META:abc_-9]'; },
+  'before the league server has the answers: every page as it was, each address asked once, and no review pretends': (L) => { L.released = false; }, 'an answer that fails: this site’s own figure stays, and a review says it didn’t load': (L) => { L.down.add('/api/read/cut-prices'); },
   'first-come add with a drop': (L) => { L.window = 'fcfs'; }, 'trade: an offer to me, accepted': offered, 'trade: an offer to me, declined': offered, 'trade: an offer to me, countered': offered,
   'full roster: no one can be activated, called up or added without a drop': (L) => { L.window = 'fcfs'; L.addMine('ROSTER'); } };
 const only = process.env.SIM_ONLY;

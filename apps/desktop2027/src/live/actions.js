@@ -18,6 +18,7 @@ import { offseasonOf, notOpenYet } from '../data/cap_season.js';
 import { restructure as moveSalary, restructuredText, loadedKind, LIMITS } from '../data/restructure.js';
 import { tagBoard, tagEstimate } from '../data/tag_plan.js';
 import { tagSide, tagText } from '../data/tag_prices.js';
+import { penaltyFrom, optionsFrom, waiversFrom } from './answers.js';
 
 const OFF = 'Sending is turned off in this version. Nothing was sent.';
 const PLAN_KEPT_MS = 5 * 60 * 1000;
@@ -68,7 +69,12 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
   const mine = (team, id) => team.players.find((p) => p.id === String(id)) || stop('He isn’t on your roster.');
   const nameOf = (S, id) => S.model.byId[String(id)]?.name || S.intel.players?.data?.byId[String(id)]?.name.split(', ').reverse().join(' ') || 'That player';
   const games = async (S, week) => { const r = await loader.loadMatchups(week, true); usable(r, '/api/lineup-matchups', 'this week’s game times'); S.intel.mu[week] = { state: 'ok', data: r.data, at: r.at }; };
-  const cutPrices = async (S) => { S.penalty = usable(await loader.loadPenalty(), '/api/cap-penalty/preview', 'the cut price'); };
+  /** The league's own answer about this team, asked again for every review; null when this league server doesn't have it yet, and then the older read decides
+   *  exactly as before. One that failed stops here: an older read never stands in for it. */
+  const leagueSays = async (name, args, what) => { const r = await phone.answers.ask(name, args); return r.state === 'ok' ? r.data : r.state === 'absent' ? null : stop(`${what[0].toUpperCase()}${what.slice(1)} didn’t load. Try again.`); };
+  /** When the page had worked out something else, the review says so. */
+  const differs = (own, league) => (Number.isInteger(own) && own >= 0 && own !== league ? [`This site had worked out ${money(own)}. The league’s price is the one used.`] : []);
+  const cutPrices = async (S) => { const said = await leagueSays('cutPrices', {}, 'the cut price'); if (said) { S.penalty = penaltyFrom(said); S.leaguePrices = true; return; } S.penalty = usable(await loader.loadPenalty(), '/api/cap-penalty/preview', 'the cut price'); };
 
   const build = {
     // ---- lineup: { starters: [player id] } ----
@@ -97,7 +103,8 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
     },
 
     // ---- drop, injured reserve, taxi: { playerId, move: drop | to_ir | from_ir | to_taxi | from_taxi } ----
-    async roster_move({ playerId, move }) {
+    // estimate: what the page showed as his cut price, only so the review can say when the league's is different
+    async roster_move({ playerId, move, estimate }) {
       const { S, team, fid, week } = await ready(); const act = Object.hasOwn(MOVES, move) ? MOVES[move] : stop('That move isn’t available.'); const p = mine(team, playerId);
       if (move === 'to_ir') S.intel.status = { ...usable(await loader.loadStatus(true), '/api/player-status', 'the injury list') };
       if (move === 'to_taxi' && p.taxi.used === null) stop('This can’t be done here yet: his taxi eligibility can’t be read safely.');
@@ -106,7 +113,7 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
       if (!offer) stop({ to_ir: 'He isn’t listed on injured reserve, PUP or suspended, so he can’t go on your injured reserve.', from_ir: 'He isn’t on injured reserve.', from_taxi: 'He isn’t on the taxi squad.', to_taxi: 'He isn’t eligible for the taxi squad.' }[move] || 'That move isn’t available.');
       if (!offer.ok) stop(offer.why || 'That move isn’t available.');
       const lines = [];
-      if (move === 'drop') { const d = U.moves.dropCheck(S, p); lines.push(d.exempt || !d.penalty ? 'No cap charge.' : `Cap charge: ${money(d.penalty)}, ${d.season} season.`); }
+      if (move === 'drop') { const d = U.moves.dropCheck(S, p); lines.push(d.exempt || !d.penalty ? 'No cap charge.' : `Cap charge: ${money(d.penalty)}, ${d.season} season.`, ...(S.leaguePrices ? differs(estimate, d.penalty) : [])); }
       if (move === 'to_ir') lines.push('50% of his salary counts while on injured reserve.');
       if (move === 'from_ir') lines.push('His full salary counts again.');
       if (move === 'to_taxi') lines.push('Off the cap while on taxi.');
@@ -118,7 +125,7 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
 
     // ---- extension: { playerId, years: 1 | 2, nextSeason?: dollars for the first added year (a loaded two-year extension) } ----
     // forSeason: the season he'd be in his last year. Until MFL opens it, the league can't price or record it.
-    extension: ({ playerId, years, nextSeason, forSeason }) => contract({ playerId, kind: 'extension', option: nextSeason != null ? 'ext2-loaded' : `ext${years}`, first: nextSeason, forSeason }),
+    extension: ({ playerId, years, nextSeason, forSeason, estimate }) => contract({ playerId, kind: 'extension', option: nextSeason != null ? 'ext2-loaded' : `ext${years}`, first: nextSeason, forSeason, estimate }),
     // ---- restructure: { playerId, season, to: [dollars, one for each year left, starting with season] } ----
     async restructure({ playerId, season, to }) {
       const { S, team, fid } = await ready(); const p = mine(team, playerId); open(S, season);
@@ -132,9 +139,12 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
       if (kind !== '' && count + unread > LIMITS.loaded) stop('Not all of your contracts could be read, so the limit on loaded contracts can’t be checked.');
       const info = restructuredText(p.special, r, season) || stop('His average salary isn’t recorded on MFL, so this can’t be worked out.');
       const type = contractType(r.status);
+      const said = await leagueSays('restructures', {}, 'the league’s count of your restructures'); const used = said?.limit;
+      if (said && !said.open) stop(`The ${season} contract deadline has passed.`);
+      if (used && used.left < 1) stop(`You have used all ${used.max} of your restructures this season.`);
       return { key: `${fid}:player:${p.id}`, fid, title: `Restructure ${p.name}`, confirm: 'Restructure him', danger: true,
         lines: [...r.schedule.map((v, i) => `${season + i}: ${money(v)}${v === from[i] ? '' : `, was ${money(from[i])}`}`), `Total ${money(r.total)}, guaranteed ${money(r.guaranteed)}`, `Contract: ${[type.label, ...type.modifiers.map((m) => m.toLowerCase())].join(', ')}`,
-          `Loaded contracts: ${count} of ${LIMITS.loaded}`, `A team gets ${LIMITS.restructures} restructures a season. How many you have used isn’t known here.`],
+          `Loaded contracts: ${count} of ${LIMITS.loaded}`, used ? `Restructures used so far: ${used.used} of ${used.max}.` : `A team gets ${LIMITS.restructures} restructures a season. How many you have used isn’t known here.`],
         run: () => sendContract(fid, { ...about(p, fid, season), type: 'RESTRUCTURE', submission_kind: 'restructure', salary: r.schedule[0], contract_year: r.schedule.length, contract_status: r.status, contract_info: info, tcv: r.total, aav: c.aavSegments[0], guaranteed: r.guaranteed }) };
     },
 
@@ -290,15 +300,25 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
     return result(r);
   }
 
-  async function contract({ playerId, kind, option, first, forSeason }) {
+  async function contract({ playerId, kind, option, first, forSeason, estimate }) {
     const { S, team, fid } = await ready(); const p = mine(team, playerId); const ext = kind === 'extension';
     if (forSeason > Number(S.model.season)) throw new Early(notOpenYet(forSeason));
     const path = ext ? '/api/contracts/extension-options' : '/api/contracts/mym-options'; const box = ext ? 'ox' : 'om'; const rules = ext ? U.ownerExt : U.ownerMym;
     if (!ext && !U.ownerMym.KEYS.includes(option)) stop('Choose 2 or 3 years.'); if (ext && !['ext1', 'ext2', 'ext2-loaded'].includes(option)) stop('Choose 1 or 2 more years.');
     S[ext ? 'oxOn' : 'omOn'] = true; S[box] = rules.fresh();
-    const C = rules.controller({ S, cfg, submit: U.submit, render() {}, reload() {}, setTimeout: wait });
-    await C.open(p.id);
-    const X = S[box].sheet; const what = ext ? 'extension' : 'MYM';
+    const what = ext ? 'extension' : 'MYM'; const older = ext ? U.submit.extensionOptions : U.submit.mymOptions; let answered = false, limit = null;
+    /** His options from the league's own answer, asked every time the phone's rules ask; the older read only when the league server doesn't have it. */
+    const options = async (c, f, id) => {
+      const said = await leagueSays(ext ? 'extension' : 'midYear', { playerId: id }, `his ${what} options`); if (!said) return older(c, f, id);
+      answered = true; if (!ext) limit = said.limit; const d = ext ? said : said.player;
+      if (!d) stop(`His ${what} options couldn’t be worked out by the league. Try again later.`);
+      if (d.unread) stop('The league couldn’t check whether he already has a request. Try again.');
+      return optionsFrom(d);
+    };
+    let failed = null; const asked = (c, f, id) => options(c, f, id).catch((e) => { failed = e; return { enabled: false }; });
+    const C = rules.controller({ S, cfg, submit: { ...U.submit, [ext ? 'extensionOptions' : 'mymOptions']: asked }, render() {}, reload() {}, setTimeout: wait });
+    await C.open(p.id); if (failed) throw failed;
+    const X = S[box].sheet;
     if (!X) stop(phone.notOffered(path) ? `This can’t be done here yet: his ${what} prices can’t be read safely.` : `His ${what} options didn’t load. Try again.`);
     if (X.step === 'result') stop(X.result.text);
     if (!X.res.eligible) stop(String(X.res.detail || '') || (ext ? 'He can’t be extended now.' : 'He can’t get an MYM contract now.'));
@@ -308,7 +328,8 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
     const season = Number(S.model.season);
     return { key: `${fid}:player:${p.id}`, fid, title: ext ? `Extend ${p.name}` : `MYM contract: ${p.name}`, confirm: ext ? 'Extend him' : 'Make the contract', danger: true,
       terms: Object.freeze({ years: Object.freeze(c.years.map((amount, i) => Object.freeze({ season: season + i, amount }))), total: c.tcv, guaranteed: c.gtd }),
-      lines: [...c.years.map((v, i) => `${season + i}: ${money(v)}`), `Total ${money(c.tcv)}, guaranteed ${money(c.gtd)}`],
+      lines: [...c.years.map((v, i) => `${season + i}: ${money(v)}`), `Total ${money(c.tcv)}, guaranteed ${money(c.gtd)}`, ...(limit ? [`Mid-year deals used so far: ${limit.used} of ${limit.max}.`] : []),
+        ...(answered && ext && option !== 'ext2-loaded' && Number.isInteger(estimate) && estimate !== c.years[1] ? [`This site had worked out ${money(estimate)} a year. The league’s price is the one used.`] : [])],
       async run() {
         let r = await C.confirm();
         if (X.step !== 'result') return say('refused', X.note || 'The price changed. Nothing was changed; review the new terms.');
@@ -327,9 +348,14 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
   async function market() {
     const base = await ready(); const { S, week } = base; const W = U.submit.waivers; const M = U.market;
     if (!week) stop('This week couldn’t be confirmed.');
+    const said = await leagueSays('waivers', {}, 'the bidding window');
     S.mk = M.fresh(); S.dropCheck = U.moves.dropCheck;
     const got = async (ask, take) => { try { const r = await ask; const d = r && r.ok && r.body && r.body.ok !== false ? take(r.body) : null; return d ? { state: 'ok', data: d } : { state: 'error' }; } catch { return { state: 'error' }; } };
-    const [players, st, av, fa, pend, dates] = await Promise.all([loader.loadPlayers(), got(W.state(cfg), (b) => b), got(W.availability(cfg), (b) => b), got(W.freeAgents(cfg), M.faIds), got(W.pending(cfg), M.pendRounds), loader.loadContractCalendar(), games(S, week)]);
+    // The league's one answer covers the window and every free agent's standing. Whether it is taking bids at all is still the older read's to say, so before
+    // anything could be sent that is asked too, and anything but a plain yes means no.
+    const older = said ? [SENDS_ENABLED === true ? got(W.state(cfg), (b) => b) : null, null] : [got(W.state(cfg), (b) => b), got(W.availability(cfg), (b) => b)];
+    let [players, st, av, fa, pend, dates] = await Promise.all([loader.loadPlayers(), ...older, got(W.freeAgents(cfg), M.faIds), got(W.pending(cfg), M.pendRounds), loader.loadContractCalendar(), games(S, week)]);
+    if (said) ({ st, av } = waiversFrom(said, SENDS_ENABLED === true ? st.data?.write_enabled === true : true));
     S.intel.players = usable(players, '/api/mfl-export', 'the player list'); S.intel.lcal = usable(dates, '/api/league-events', 'the league’s dates');
     S.mk.st = usable(st, '/api/waivers/state', 'the bidding window'); S.mk.av = usable(av, '/api/waivers/availability', 'the waiver schedule');
     S.mk.fa = usable(fa, '/api/mfl-export', 'the free agent list'); S.mk.pend = usable(pend, '/api/waivers/pending', 'your current bids');
@@ -341,6 +367,8 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
     return base;
   }
   async function offers(S, fid) {
+    const said = await leagueSays('tradeOffers', {}, 'the list of offers');
+    if (said) return [...said.incoming.map((raw) => [raw, true]), ...said.outgoing.map((raw) => [raw, false])].filter(([raw]) => raw.listed).map(([raw, incoming]) => ({ raw, incoming, id: raw.trade_id.replace(/\D/g, '') }));
     const r = await U.submit.trades.offers(cfg, fid).catch(() => null);
     if (!(r && r.ok && r.body && r.body.ok !== false && Array.isArray(r.body.incoming) && Array.isArray(r.body.outgoing))) usable(null, '/api/trades/proposals', 'the list of offers');
     return [...r.body.incoming.map((raw) => [raw, true]), ...r.body.outgoing.map((raw) => [raw, false])].map(([raw, incoming]) => ({ raw, incoming, id: String(raw.trade_id || raw.proposal_id || '').replace(/\D/g, '') }));

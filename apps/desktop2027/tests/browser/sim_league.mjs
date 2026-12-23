@@ -5,6 +5,7 @@ import http from 'node:http';
 import { season } from './sample_league.mjs';
 import { createLocalPreview } from '../../scripts/preview_standings.mjs';
 import { HOSTED_HEADERS } from '../../scripts/lib/dist_config.mjs';
+import { deskFrom, DESK, OLDER, NOT_THERE } from '../lib/desktop_answers.mjs';
 
 export const SIGN_IN = 'made+up/value==', ME = '0008', OTHER = '0002', NOW = Date.parse('2026-12-23T15:00:00Z');
 const STAMP = "window.__UPS_BUILD__=Object.freeze({buildId:'t1c-sim',tier:'hosted-snapshot-candidate',network:'read-only',artwork:'none',builtDate:'2026-12-23'});";
@@ -28,7 +29,7 @@ export function simLeague() {
   s.transactions.rows = [{ at: at(2), kind: 'freeAgent', franchiseId: ME, partnerId: null, added: ['p502'], removed: [], amount: null, byCommissioner: false }, ...s.transactions.rows.map((r) => ({ ...r, at: at(9) }))];
 
   const kickoff = Math.floor(NOW / 1000) + 3 * 86400, posts = [], mode = {}, gone = new Set();
-  const L = { snapshot: s, posts, mode, now: NOW, patch: {}, bids: [], offers: { incoming: [], outgoing: [] }, window: 'bbid', nextId: 7, down: gone,
+  const L = { snapshot: s, posts, mode, now: NOW, patch: {}, bids: [], offers: { incoming: [], outgoing: [] }, window: 'bbid', nextId: 7, down: gone, used: {}, released: true,
     teams: Object.fromEntries(s.rows.map((r) => [r.franchiseId, s.rosters.rows.filter((p) => p.franchiseId === r.franchiseId).map((p) => {
       const c = s.contracts.rows.find((x) => x.playerId === p.playerId);
       return { id: p.playerId, status: p.rosterStatus, salary: '5000', contractYear: '1', contractStatus: c.contractStatus, contractInfo: 'CL 1| TCV 5K| AAV 5K' };
@@ -92,8 +93,17 @@ export function simLeague() {
       if (verb === 'preview') return { ok: true, compliance, can_accept: true }; if (!o) return { ok: false, error: 'That offer is gone.' };
       for (const k of ['incoming', 'outgoing']) L.offers[k] = L.offers[k].filter((x) => x !== o); if (verb === 'accept') swap(o); if (verb === 'counter') post['/api/trades/proposals']({ ...b.counter_offer }); return { ok: true }; },
   };
+  // The owner answers come from this league's own books, in the shapes the league server really sends. The addresses the site's door refuses are refused here
+  // too, except the one that says whether bids are on, which only a copy that can send ever asks. released: false is the league server before it has them.
+  const desk = deskFrom({ fid: ME, ask: (p, q) => get[p](q), mine: () => L.teams[ME].map((p) => p.id), offers: () => L.offers, used: L.used }), DOOR = OLDER.filter((p) => !/-status$|waivers\/state$/.test(p));
+  L.asked = [];
   /** mode[path]: 'refuse' says no and changes nothing · 'lost' never answers and changes nothing · 'silent' changes it but never answers · 'wrong' says yes but changes nothing */
   L.answer = async (method, u, body) => {
+    if (method === 'GET') {
+      L.asked.push(u.pathname + u.search);
+      if (DOOR.includes(u.pathname) || (!L.released && OLDER.includes(u.pathname))) return [403, { ok: false }, { 'x-relay-refused': 'not_offered' }];
+      if (DESK.includes(u.pathname)) { if (!L.released) return NOT_THERE; if (gone.has(u.pathname)) return [503, { ok: false, status: 'unavailable', reason: 'x', message: 'x' }]; if (u.searchParams.get('MFL_USER_ID') !== SIGN_IN) return [401, { ok: false, status: 'refused', reason: 'signed_out', message: 'Sign in.' }]; return [200, desk[u.pathname](u.searchParams)]; }
+    }
     const type = u.searchParams.get('TYPE'), what = type || u.pathname;
     if (method === 'GET') { if (gone.has(what)) return null; const make = type ? mfl[type] : get[u.pathname]; return make ? [200, make(u.searchParams)] : [404, { ok: false }]; }
     posts.push({ path: u.pathname, body }); const how = mode[u.pathname], run = post[u.pathname];
@@ -120,7 +130,7 @@ export function simSite(L) {
       const parts = []; for await (const c of req) parts.push(c); const text = Buffer.concat(parts).toString();
       const out = await L.answer(req.method, new URL('http://sim' + req.url.slice(4)), text ? JSON.parse(text) : null);
       if (!out) { res.writeHead(599); return res.end(); }   // the page's connection turns this into "no answer"
-      res.writeHead(out[0], { 'content-type': 'application/json' }); return res.end(JSON.stringify(out[1]));
+      res.writeHead(out[0], { 'content-type': 'application/json', ...out[2] }); return res.end(JSON.stringify(out[1]));
     }
     if (path === '/build-info.js') return js(STAMP);
     if (path === '/js/live/connect.js') return js(CONNECT);

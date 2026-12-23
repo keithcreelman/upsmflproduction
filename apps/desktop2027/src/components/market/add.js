@@ -2,10 +2,10 @@
 // available every free agent keeps Bid, and the line under the buttons says so. The add itself starts only through startAction.
 import { h } from '../../lib/dom.js';
 import { openDialog } from '../dialog/dialog.js';
-import { moneyExact } from '../../format/index.js';
+import { moneyExact, dateLabel, timeLabel } from '../../format/index.js';
 import { playerIndex, playerName, ACTIVE_ROSTER_LIMIT } from '../../data/player_index.js';
 import { startAction, canStart, liveRead, session } from '../kit/act.js';
-import { openBidSheet, roomAfterDrop } from './bids.js';
+import { openBidSheet, roomAfterDrop, leaguePrices } from './bids.js';
 import { dropOptions } from './options.js';
 /** What a first-come add costs: a one-year contract at the league minimum (docs/league_context_v1.md §A5). */
 export const ADD_SALARY = 1000;
@@ -16,8 +16,10 @@ export const acquireKind = (read, playerId) => (read?.state === 'ready' ? read.d
 export function addsLine(read) {
   if (!read || read.state === 'loading') return '';
   if (read.state !== 'ready') return 'Whether first-come adds are open can’t be checked here yet. If they are, add the player on MFL.';
-  if (read.data.window === 'fcfs') return `First-come adds are open${read.data.closes ? ` until ${read.data.closes}` : ''}.`;
-  return read.data.window === 'bbid' ? 'Blind bids are open. First-come adds are not.' : 'No bids or adds can be made right now.';
+  const { window, closes, nextRun, unsure } = read.data;
+  if (unsure) return 'The league can’t confirm who can be added or bid on right now. Try again in a few minutes.';
+  if (window === 'fcfs') return `First-come adds are open${closes ? ` until ${dateLabel(closes * 1000)}, ${timeLabel(closes * 1000)}` : ''}.`;
+  return window === 'bbid' ? `Blind bids are open. First-come adds are not.${nextRun ? ` Next: ${nextRun}.` : ''}` : 'No bids or adds can be made right now.';
 }
 /** The one Bid or Add button. set(read) changes it in place when the league answers, so focus stays on it. */
 export function AcquireButton({ snapshot, franchiseId, player, describedBy, className = 'ubtn sm', read = null, onOpen }) {
@@ -47,6 +49,7 @@ export function openAddSheet({ snapshot, franchiseId, playerId, opener }) {
   const mine = index.players.filter((p) => p.franchiseId === franchiseId && p.rosterStatus === 'ROSTER'), full = mine.length >= ACTIVE_ROSTER_LIMIT;
   const drop = h('select', { class: 'field', id: 'add-drop', 'aria-describedby': 'add-error' }, h('option', { value: '' }, full ? 'Choose a player' : 'No one'), dropOptions(snapshot, franchiseId, mine));
   const error = h('p', { class: 'bid-error', id: 'add-error', role: 'alert' });
+  leaguePrices(snapshot, franchiseId, mine, drop);
   const sheet = openDialog({ title: `Add ${name}`, returnFocus: opener, initial: '#add-drop', body: h('div', { class: 'bid-sheet' },
     h('p', null, `He joins your active roster now for ${moneyExact(ADD_SALARY)}, through this season.`),
     h('p', { class: 'muted' }, `Cap room ${room === null ? 'not available' : moneyExact(room)} · active roster ${mine.length} of ${ACTIVE_ROSTER_LIMIT}`),

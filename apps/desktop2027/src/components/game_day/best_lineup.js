@@ -24,7 +24,7 @@ export function bestLineup({slots,draft,players,games,week,projected,injury=()=>
  const team={players:players.filter(p=>was.includes(p.id)||!isOut(p.id)).map(p=>({id:p.id,pos:p.pos,status:'active',nflTeam:p.nflTeam,bye:p.bye}))},byId=Object.fromEntries(team.players.map(p=>[p.id,p]));
  // at: 1 makes the phone's rule treat every kickoff that has passed as started, as this page does.
  const S={model:{week,byId},intel:{mu:{[week]:{state:'ok',data:{games},at:1}}},nowMs:now};
- const value=id=>isOut(id)?(projected(id)??0)-1000:projected(id);
+ const value=id=>{const v=projected(id);return !isOut(id)?v:Number.isFinite(v)?v-1000:-1001;};     // no projection ranks below any projection
  const picked=P.optimal(S,team,Object.fromEntries(P.SLOTS.map((s,i)=>[s.id,draft[slots[i].key]??null])),p=>value(p.id));
  const out=Object.fromEntries(slots.map((s,i)=>[s.key,picked[P.SLOTS[i].id]??null])),ids=Object.values(out).filter(Boolean);
  const best=total(ids,projected),current=total(was,projected),start=ids.filter(id=>!was.includes(id)),sit=was.filter(id=>!ids.includes(id));

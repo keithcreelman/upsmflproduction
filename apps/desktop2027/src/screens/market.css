@@ -133,6 +133,7 @@
 .market-offer h6 { margin:0 0 var(--ups-space-2); font-size:var(--ups-size-caption); color:var(--ups-color-text-secondary); }
 .market-offer-sides { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,32ch),1fr)); gap:var(--ups-space-4) var(--ups-space-6); }
 .market-offer-sides ul { margin:0; padding:0; list-style:none; display:grid; gap:var(--ups-space-2); }
+.market-offer-note { margin:var(--ups-space-4) 0 0; overflow-wrap:anywhere; white-space:pre-line; }
 .market-offer .fo-go { margin-top:var(--ups-space-4); }
 @media (width >= 1024px) {
   .market-summary.trades { grid-template-columns:repeat(3,minmax(0,1fr)); }
