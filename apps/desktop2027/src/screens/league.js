@@ -18,7 +18,7 @@ import {Button} from '../components/controls/controls.js';
 import {FranchiseCell} from '../components/cell/cell.js';
 import {Money} from '../components/money/money.js';
 import {openDialog} from '../components/dialog/dialog.js';
-import {dateTimeLabel,record,orNotAvailable,snapshotDateLabel} from '../format/index.js';
+import {dateTimeLabel,timeLabel,record,orNotAvailable,snapshotDateLabel} from '../format/index.js';
 import {franchiseById} from '../data/sim_franchises.js';
 import {simAt} from '../data/sim_scenarios.js';
 import {SEASON,WEEKS,DIVISIONS,REPORTS,REPORT_CATEGORIES,seasonReplay,sampleBracket,samplePulse,sampleIssue} from '../data/sim_league.js';
@@ -56,7 +56,7 @@ function recordedLeague(snapshot,franchise){
   Calendar:()=>VerifiedCalendar(snapshot.calendar)};
  function draw(){panel.replaceChildren();append(panel,[heading,tabs(),body[active]()]);}
  draw();
- return h('div',{class:'pg research-page lg-page'},PageHead({title:'League',stamp:'Updated '+snapshotDateLabel(snapshot.snapshotDate)}),SectionTabs({area:'league',label:'League sections',sections,active}),panel);
+ return h('div',{class:'pg research-page lg-page'},PageHead({title:'League',stamp:active==='Transactions'&&snapshot.live?.moves?'Live · as of '+timeLabel(snapshot.live.moves):'Updated '+snapshotDateLabel(snapshot.snapshotDate)}),SectionTabs({area:'league',label:'League sections',sections,active}),panel);
 }
 export const leagueScreen=defineScreen({id:'league',title:'League',destination:'League',tier: 'simulated',render:({franchise})=>{
  if(LOCAL_STANDINGS)return recordedLeague(LOCAL_STANDINGS,franchise);

@@ -107,6 +107,6 @@ export function LeagueAuctions({snapshot,franchise}){
   if(kept)panel.querySelector('[data-value="'+kept+'"]')?.focus();
  };
  redraw();
- return h('div',{class:'pg research-page dr-page au-league'},PageHead({title:'Auctions',stamp:'Results and salaries as of '+snapshotDateLabel(snapshot.snapshotDate),right:Identity({franchise:franchiseById(franchise.id),slot:'eventBroadcast',optional:true})}),
+ return h('div',{class:'pg research-page dr-page au-league'},PageHead({title:'Auctions',stamp:'Results and salaries as of '+snapshotDateLabel(snapshot.contracts?.snapshotDate??snapshot.snapshotDate),right:Identity({franchise:franchiseById(franchise.id),slot:'eventBroadcast',optional:true})}),
   SectionTabs({area:'auctions',label:'Auction sections',sections:AUCTION_SECTIONS,active:section}),panel);
 }
