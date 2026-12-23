@@ -106,6 +106,13 @@
     return null;
   }
 
+  // True when the team above came only from the page address or the player-popup cookie, which can name the team last
+  // looked at instead of the viewer's own.
+  function viewerFranchiseIsGuess() {
+    return !(QS.get("franchise_id") || window.UPS_FO_FRANCHISE_ID || window.UPS_RWB_FRANCHISE_ID || window.UPS_HPM_FRANCHISE_ID ||
+      pad4((window.FRANCHISE_ID != null ? window.FRANCHISE_ID : window.franchise_id) || ""));
+  }
+
   // MFL writes a MFLPlayerPopup_{year}_{league}_{franchise} cookie keyed to the
   // logged-in owner's own team. Ported verbatim from roster_workbench.js so the
   // embedded FO knows "who am I" without a ?franchise_id= param.
@@ -4223,7 +4230,7 @@
     // roster, every submit will carry commish_override_flag=1 to the
     // worker (auditable in D1).
     const me = STATE.me || {};
-    const commishOverride = !!me.isAdmin && pad4(me.franchise_id) !== pad4(p.fid);
+    const commishOverride = !!me.isAdmin && actionsViewer(p) === "commish";
     // NFL designation sits right on the name (same badge as the roster row),
     // with the honest unknown/empty variants — a "Place on IR" button in the
     // Actions tab below is only readable if the designation driving it is
@@ -5044,7 +5051,38 @@
   // Keith 2026-05-19: only render rows a player is ELIGIBLE for; hide
   // the rest entirely. Tag is owned by the Tagging tab — only Untag
   // belongs in this modal (and only when currently tagged).
+  // Who is looking at this player's actions. This decides which controls to SHOW; the worker decides what is allowed.
+  //   signed_out  no MFL sign-in on this page. Every request below would go out without one and be refused.
+  //   own         this player's team
+  //   commish     the commissioner, on any team's player
+  //   other       signed in as a different team
+  //   unknown     can't tell which team: keep the controls, so a real owner is never locked out, and let the worker decide
+  function actionsViewer(p) {
+    if (!IS_DRY_RUN && !readCookieValue("MFL_USER_ID") && !resolveApiKey()) return "signed_out";
+    const me = STATE.me || {};
+    const fid = pad4(me.franchise_id);
+    if (!fid) return "unknown";          // checked before isAdmin: with no team, loadMe falls back to the worker's flag, true for everyone
+    if (fid === pad4(p.fid)) return "own";
+    // 0000 is MFL's commissioner sign-in; loadMe asks the worker without a sign-in, so isAdmin can be false for it.
+    if (me.isAdmin || fid === "0000") return "commish";
+    return IS_DRY_RUN || viewerFranchiseIsGuess() ? "unknown" : "other";
+  }
+  // First lines of every confirmation for a player who isn't on the viewer's own team ("" on their own).
+  function otherTeamNotice(p) {
+    const who = actionsViewer(p);
+    if (who === "own") return "";
+    const team = safeStr(p.franchise) || ("Franchise " + pad4(p.fid));
+    return (who === "commish"
+      ? "NOT YOUR PLAYER. You are signed in as the commissioner.\n" + p.name + " is on " + team + ", and this changes " + team + "'s roster."
+      : p.name + " is on " + team + ".") + "\n\n";
+  }
+
   function renderActionsTab(p) {
+    const viewer = actionsViewer(p);
+    if (viewer === "signed_out") return '<div class="fo-form-note">Sign in to MFL to manage your roster.</div>';
+    if (viewer === "other") {
+      return '<div class="fo-form-note">Only ' + escapeHtml(p.franchise || "this player's team") + ' can change this player\'s contract or roster spot.</div>' + tradeActionRow(p);
+    }
     const elig = rosterContractEligibility(p);
     // Worker fields first; client-side §C4.6 synthesis as fallback.
     // Keith 2026-05-19 checkpoint 2: MHJ-class players where worker
@@ -5202,14 +5240,18 @@
         moveBtns.join(" ")));
     }
 
-    rows.push(actionRow("Trade",
-      "Hand off to Trade Hub (no direct submit from FO).",
-      `<button class="btn small" data-action="trade" data-pid="${escapeHtml(p.id)}" data-fid="${escapeHtml(p.fid)}">Open in Trade Hub</button>`));
+    rows.push(tradeActionRow(p));
 
     if (!rows.length) {
       return '<div class="fo-form-note">No contract actions are currently available for this player.</div>';
     }
     return rows.join("");
+  }
+
+  function tradeActionRow(p) {
+    return actionRow("Trade",
+      "Hand off to Trade Hub (no direct submit from FO).",
+      `<button class="btn small" data-action="trade" data-pid="${escapeHtml(p.id)}" data-fid="${escapeHtml(p.fid)}">Open in Trade Hub</button>`);
   }
 
   function actionRow(label, help, ctrlHtml) {
@@ -5332,7 +5374,11 @@
     const body = $("#fo-slideover-body");
     body.innerHTML = renderExtensionForm(p, opt);
     $("#fo-ext-cancel").addEventListener("click", function () { renderSlideoverBody(); });
-    $("#fo-ext-submit").addEventListener("click", function () { submitExtension(p, opt); });
+    $("#fo-ext-submit").addEventListener("click", function () {
+      // The form is the owner's confirmation; the commissioner on someone else's player gets one more.
+      if (actionsViewer(p) === "commish" && !window.confirm(otherTeamNotice(p) + "Submit this extension for " + p.name + "?")) return;
+      submitExtension(p, opt);
+    });
   }
 
   // MYAC flat (Veteran default) — reuses the extension form/submit, but records
@@ -5379,7 +5425,7 @@
     const confirmLines = ["Confirm " + totalYears + "-year MYAC for " + p.name + "?", "", "Status: " + status]
       .concat(yrs.map(function (v, i) { return "Y" + (i + 1) + ": " + fmtUSD(v); }))
       .concat(["TCV: " + fmtUSD(tcv) + " · GTD: " + fmtUSD(gtd)]);
-    if (!window.confirm(confirmLines.join("\n"))) return;
+    if (!window.confirm(otherTeamNotice(p) + confirmLines.join("\n"))) return;
     const url = EP_CONTRACT_UPDATE() + "?L=" + encodeURIComponent(LEAGUE_ID) + "&YEAR=" + encodeURIComponent(SEASON);
     const payload = {
       L: LEAGUE_ID, YEAR: SEASON, type: "MANUAL_CONTRACT_UPDATE", submission_kind: "myac",
@@ -5516,7 +5562,7 @@
     const confirmLines = [(dry ? "[DRY-RUN] " : "") + "Confirm " + totalYears + "-year MYM for " + p.name + "?", "",
       "Sub-type: " + subType, "Per year: " + fmtUSD(perYear) + " (flat — cannot be loaded)",
       "TCV: " + fmtUSD(tcv) + " · GTD: " + fmtUSD(gtd)];
-    if (!window.confirm(confirmLines.join("\n"))) return;
+    if (!window.confirm(otherTeamNotice(p) + confirmLines.join("\n"))) return;
     const url = apiUrl("/offer-mym") + "?L=" + encodeURIComponent(LEAGUE_ID) + "&YEAR=" + encodeURIComponent(SEASON);
     const payload = {
       L: LEAGUE_ID, YEAR: SEASON, type: "MYM", submission_kind: "mym",
@@ -5797,7 +5843,7 @@
       "Y3: " + fmtUSD(y3),
       "TCV: " + fmtUSD(tcv) + " · GTD: " + fmtUSD(gtd)
     ];
-    if (!window.confirm(confirmLines.join("\n"))) return;
+    if (!window.confirm(otherTeamNotice(p) + confirmLines.join("\n"))) return;
 
     const url = EP_CONTRACT_UPDATE() + "?L=" + encodeURIComponent(LEAGUE_ID) + "&YEAR=" + encodeURIComponent(SEASON);
     const payload = {
@@ -9018,7 +9064,7 @@
         : "\n\nCall-ups used: " + used + " of " + max + (pending ? " (+" + pending + " pending)" : "") +
           "\nEach NFL week active on roster burns 1 call-up.";
     }
-    if (!window.confirm("Confirm " + verb + " for " + p.name + "?" + extra)) return;
+    if (!window.confirm(otherTeamNotice(p) + "Confirm " + verb + " for " + p.name + "?" + extra)) return;
 
     flashToast((IS_DRY_RUN ? "[DRY-RUN] " : "") + "Submitting " + verb + " for " + p.name + "…", "ok");
     try {
@@ -9057,7 +9103,7 @@
       "Option Year Salary: " + fmtUSD(optionYearSalary),
       "New Contract Length: 2 years"
     ];
-    if (!window.confirm(confirmLines.join("\n"))) return;
+    if (!window.confirm(otherTeamNotice(p) + confirmLines.join("\n"))) return;
 
     const url = EP_CONTRACT_UPDATE() +
       "?L=" + encodeURIComponent(LEAGUE_ID) +
@@ -9250,7 +9296,7 @@
     if (years >= 3) confirmLines.push("Y3: " + fmtUSD(y3));
     confirmLines.push("TCV: " + fmtUSD(tcv), "AAV: " + (priorAavToken || fmtUSD(aav)), "GTD: " + fmtUSD(gtd),
       "New type: " + newStatus + (loadSuffix ? (loadSuffix === "-FL" ? " (front-loaded)" : " (back-loaded)") : " (flat)"));
-    if (!window.confirm(confirmLines.join("\n"))) return;
+    if (!window.confirm(otherTeamNotice(p) + confirmLines.join("\n"))) return;
 
     const url = EP_RESTRUCTURE() +
       "?L=" + encodeURIComponent(LEAGUE_ID) +
@@ -9316,7 +9362,7 @@
       commish_override_flag: commishOverrideFor(p) ? 1 : 0
     };
     if (IS_DRY_RUN) restorePayload.dry_run = 1;
-    if (!window.confirm(
+    if (!window.confirm(otherTeamNotice(p) +
       "Untag " + p.name + "?\n\n" +
       "Restore: " + restorePayload.contract_status + " at " + fmtUSD(restorePayload.salary) + "\n" +
       "Then remove from roster."
