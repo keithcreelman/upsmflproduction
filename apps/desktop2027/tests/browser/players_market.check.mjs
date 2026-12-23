@@ -64,7 +64,7 @@ test('Players and Market with league data: filters, profile, compare, search, ad
    assert.match(await dialog.locator('h2').innerText(),/^Sample B Player/);await page.keyboard.press('Escape');assert.equal(await dialog.count(),0);
    await page.goto(base+'/#/market');const panel=page.locator('#market-panel'),market=panel.locator('tbody tr');await panel.waitFor();
    assert.match(await page.locator('.market-summary').innerText(),/\$285,500[\s\S]*2 of 30/);assert.equal(await market.count(),2,'only players with a score in the last four weeks');
-   assert.match(await market.first().innerText(),/TE · BUF · bye 7[\s\S]*6\.5[\s\S]*13\.5/,'team, bye, projection and every week he scored');assert.match(await panel.innerText(),/No NFL team/);assert.match(await panel.innerText(),/Projected points are MFL’s estimates for Week 15, read/);
+   assert.match(await market.first().innerText(),/TE · BUF · bye 7[\s\S]*6\.5\s+1 · 9\.5\s+2 · 6\.8\s+TE1\b/,'team, bye, projection, every week he scored and his rank among all players');assert.match(await panel.innerText(),/No NFL team/);assert.match(await panel.innerText(),/Projected points are MFL’s estimates for Week 15, read/);
    assert.match(await panel.innerText(),/1 · 0\.0/,'a scored zero is a score');assert.doesNotMatch(await panel.innerText(),/ID \d|not verified/i);
    for(const b of await panel.getByRole('button',{name:/^Bid on/}).all())assert.ok(await b.isDisabled());await clean();
    await panel.getByRole('button',{name:'Recently released (1)'}).click();assert.equal(await market.count(),1);
