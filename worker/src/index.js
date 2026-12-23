@@ -76,6 +76,7 @@ import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, mark
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { OWNER_USAGE_PATH, ownerUsage } from "./owner_usage.js";
+import { isReadPath, readOnlyEnv, readResponse, handleDesktopRead } from "./desktop_reads.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
 import { submissionKind, isDryRun, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
 import { createCommishEntry, overrideHint, mymFindings, recordCommishEntry, listCommishEntries, HELD_FOR_HISTORY } from "./commish_entry.js";
@@ -9172,6 +9173,11 @@ const upsWorker = {
           });
         }
         env = envForRequest({ request, url: doorUrl, env });   // another league named → no stored MFL credential
+        // GET /api/read/* (desktop_reads.js): reads only, for the whole request — a SELECT-only database handle and no other bindings
+        if (isReadPath(doorUrl.pathname)) {
+          if (request.method !== "GET") return readResponse(405, { ok: false, status: "refused", reason: "method_not_allowed", message: "Method not allowed." }, corsHeaders);
+          env = readOnlyEnv(env);
+        }
       }
 
       // ---------- Hall (League proposals/voting) ----------
@@ -61682,6 +61688,22 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         if ((ouSeasonNamed && ouSeasonNamed !== ouSeason) || String(YEAR) !== ouSeason) return ouOut(400, { ok: false, reason: "wrong_season", message: `The limits are for the ${ouSeason} season.` });
         if (!env.UPS_MFL_DB) return ouOut(503, { ok: false, reason: "store_unavailable", message: "The limits couldn't be read." });
         return ouOut(200, await ownerUsage(env, { leagueId: ouLeague, season: ouSeason, fid: ouFid, nowUnix: Math.floor(Date.now() / 1000) }));
+      }
+
+      // ---------- GET /api/read/*: strictly read-only answers for the signed-in owner's own team (desktop_reads.js) ----------
+      // `env` is already the read-only one (set at the top of this request), so nothing below can write whatever it calls.
+      if (isReadPath(path)) {
+        return await handleDesktopRead({
+          env, url, path, corsHeaders, namedSeason, nowUnix: () => Math.floor(Date.now() / 1000),
+          activeSeason, useSeason: (season) => { YEAR = season; }, tradeCaller,
+          // another public GET of this Worker, asked with no sign-in and no key, on the same read-only env
+          subRequest: async (pathAndQuery) => {
+            const res = await upsWorker.handleFetch(new Request(new URL(pathAndQuery, url.origin), { method: "GET" }), env, ctx);
+            return { status: res.status, json: await res.json().catch(() => null) };
+          },
+          mflExportJson, parseSalariesExportByPlayer, reviewExtensionRequests, resolveContractDeadlineUtc, loadLivePendingProposals,
+          waiverLimits: _wvWaiverLimits, nflWeekFirstKickoffUnix,
+        });
       }
 
       // ---------- Owner MYMs: the server prices, checks and applies an owner's own Mid-Year Multi (owner_mym.js) ----------
