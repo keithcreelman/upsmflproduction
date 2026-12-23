@@ -2538,12 +2538,21 @@
     return "<span>" + text + '</span> <button type="button" class="btn small secondary" data-windows-go="extensions">Extensions</button>' +
       ' <button type="button" class="btn small secondary" data-windows-go="mym">Mid-Year</button>';
   }
+  // The count needs MFL's transaction log AND the Week 1 kickoff (it separates pre-season pickups from in-season ones). Until the kickoffs
+  // answer, waiver pickups can't be placed and the count would come up short, so nothing is said; if either failed, the line says that.
+  function windowsLineState() {
+    if (STATE.liveAcquisitionsOk === false) return "unavailable";
+    if (!STATE.contractDatesSettled) return "waiting";
+    return finiteMsOrNullFO(STATE.weekKickoffs && STATE.weekKickoffs[1]) == null ? "unavailable" : "ready";
+  }
   function renderWindowsLine() {
     const el = $("#fo-windows-line");
     if (!el) return;
-    if (STATE.liveAcquisitionsOk === false) {
+    const state = windowsLineState();
+    if (state === "waiting") { el.hidden = true; return; }
+    if (state === "unavailable") {
       el.hidden = false;
-      el.textContent = "Extension and Mid-Year windows can’t be checked right now: MFL’s transaction log didn’t load. Reload to try again.";
+      el.textContent = "Extension and Mid-Year windows can’t be checked right now. Reload to try again.";
       return;
     }
     const html = windowsLineHtml(openContractWindows(allVisiblePlayers()));
@@ -3934,6 +3943,10 @@
       // null = the server did not answer, which is never "open".
       STATE.contractLadderServer = (data && data.contract_ladder) || null;
     } catch (e) {}
+    // The roster can draw before this answers: redraw what depends on it, so no window count stays short.
+    STATE.contractDatesSettled = true;
+    renderWindowsLine();
+    if (STATE.teams && STATE.teams.length && (STATE.activeTab === "extensions" || STATE.activeTab === "mym")) renderTabByKey(STATE.activeTab);
   }
   function renderContractSummary() {
     const el = $("#fo-contract-summary");

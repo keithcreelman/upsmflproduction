@@ -12,7 +12,7 @@ const sb = {}; vm.createContext(sb);
 vm.runInContext(fs.readFileSync(new URL("../site/shared/contract_windows.js", import.meta.url), "utf8"), sb);
 const CW = sb.UPS_CONTRACT_WINDOWS;
 const { hooks: H } = loadFrontOfficeV2({ UPS_CONTRACT_WINDOWS: CW }, { hooks: ["contractWindowClose", "extensionCloseIsExact", "extensionWindowPassed",
-  "extensionDeadlineForPlayer", "rosterContractEligibility", "openContractWindows", "windowsLineHtml"] });
+  "extensionDeadlineForPlayer", "rosterContractEligibility", "openContractWindows", "windowsLineHtml", "windowsLineState"] });
 const at = (iso) => Date.parse(iso);
 const NOW = at("2026-12-23T16:15:00-05:00"), DAY = 86400000;
 const TRADE = at("2026-11-25T19:58:06-05:00"), CLAIM = at("2026-11-26T09:00:00-05:00");
@@ -55,6 +55,15 @@ test("the Rosters line counts windows closing within 48 hours and names the firs
   t("counts", /48 hours:<\/strong> 1 extension window and 2 Mid-Year Multi windows\. First: Today, 8:15 PM ET\./.test(line), true);
   t("nothing soon: the next one", /Next contract window closes Fri, Jan|Next contract window closes Jan 1, 2027/.test(H.windowsLineHtml([row("mym", 200)], NOW)), true);
   t("none open: no line", H.windowsLineHtml([], NOW), "");
+});
+
+test("the line waits for the kickoffs and never shows a short count", () => {
+  const keep = H.STATE.weekKickoffs; H.STATE.liveAcquisitionsOk = true;
+  H.STATE.contractDatesSettled = false; t("kickoffs still loading", H.windowsLineState(), "waiting");
+  H.STATE.contractDatesSettled = true; t("both read", H.windowsLineState(), "ready");
+  H.STATE.weekKickoffs = { 1: null }; t("kickoffs unreadable", H.windowsLineState(), "unavailable");
+  H.STATE.weekKickoffs = keep; H.STATE.liveAcquisitionsOk = false; t("transaction log unreadable", H.windowsLineState(), "unavailable");
+  H.STATE.liveAcquisitionsOk = true;
 });
 
 test("the Mid-Year closing time is the rule's own instant", () => {
