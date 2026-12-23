@@ -180,7 +180,7 @@ test('Local standings, scores, rosters and player research: verified views, all 
       assert.equal(await panel.count(),0);
       await page.goto(base+'/#/front-office');
       await page.getByRole('button',{name:'Draft Picks',exact:true}).click();
-      assert.equal(await panel.locator('tbody tr').count(),5);
+      assert.equal(await panel.locator('tbody tr').count(),6); // its own five and the one it received in the sample trade
       await panel.getByRole('combobox',{name:'Recorded holder'}).selectOption('all');
       assert.equal(await panel.locator('tbody tr').count(),60);
       await panel.getByRole('combobox',{name:'Round',exact:true}).selectOption('1');
