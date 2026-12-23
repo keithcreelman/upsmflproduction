@@ -3,6 +3,7 @@ import {h} from '../../lib/dom.js';
 import {Button} from '../controls/controls.js';
 import {DataTable} from '../table/table.js';
 import {extensionPrice} from '../../data/cap_team.js';
+import {positionText} from '../../data/player_index.js';
 import {loadedLeast} from '../../data/cap_extension.js';
 import {KINDS,moveEffect,evaluatePlan} from '../../data/plan.js';
 import {moneyExact,plural} from '../../format/index.js';
@@ -31,7 +32,7 @@ export function PlanBuilder(team){
   if(kind==='restructure'){to=row.nextYears.slice();const total=to.reduce((a,b)=>a+b,0),last=h('output',{class:'num fo-last'},moneyExact(to.at(-1)));
    to.slice(0,-1).forEach((v,i)=>extra.push(salaryBox('fo-plan-year-'+i,(season+i)+' salary',v,x=>{to[i]=x;const rest=to.slice(0,-1);to[to.length-1]=rest.includes(null)?null:total-rest.reduce((a,b)=>a+b,0);last.textContent=to.at(-1)===null?'Not known':moneyExact(to.at(-1));show();},'fo-try')));
    extra.push(h('div',{class:'fo-field'},(season+to.length-1)+' salary',last));}
-  maker.replaceChildren(h('div',{class:'fo-controls'},field('Player','fo-whatif-player',list.map(r=>[r.id,r.name+' · '+(r.pos??r.rawPos)]),row.id,v=>{row=list.find(r=>r.id===v);drawMaker();maker.querySelector('#fo-whatif-player').focus();}),
+  maker.replaceChildren(h('div',{class:'fo-controls'},field('Player','fo-whatif-player',list.map(r=>[r.id,r.name+' · '+positionText(r)]),row.id,v=>{row=list.find(r=>r.id===v);drawMaker();maker.querySelector('#fo-whatif-player').focus();}),
    field('Move','fo-whatif-move',kinds,kind,v=>{kind=v;drawMaker();maker.querySelector('#fo-whatif-move').focus();}),extra),preview);show();again=show;
  }
  function drawPlan(){

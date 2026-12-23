@@ -76,7 +76,7 @@ export function Stakes(snapshot,id,games,week){
 }
 // Today's injury listing is left off: these are past weeks. His NFL team is the current one, shown only for players on a UPS roster now.
 export const PlayerCellOf=p=>cell(p);
-const cell=p=>p?h('span',{class:'gd-player'},PositionChip(p.pos??p.rawPos),p.known?PlayerButton({...p,injury:null,bye:null},(x,opener)=>openPlayerProfile(x.id,opener)):p.name):h('span',{class:'muted'},'Empty');
+const cell=p=>p?h('span',{class:'gd-player'},PositionChip(p.pos),p.known?PlayerButton({...p,injury:null,bye:null},(x,opener)=>openPlayerProfile(x.id,opener)):p.name):h('span',{class:'muted'},'Empty');
 const named=(snapshot,row)=>{const index=playerIndex(snapshot);return row.players.map(p=>{const who=index.byId.get(p.playerId);return {...(who??{id:p.playerId,name:'MFL player '+p.playerId,pos:null,rawPos:null,team:null}),known:Boolean(who),points:p.points,status:p.status};});};
 export const slotCell=r=>h('span',null,r.slot,r.note?h('small',{class:'gd-slot-note'},r.note):null);
 /** Both starting lineups side by side; with one lineup it is that lineup alone. */

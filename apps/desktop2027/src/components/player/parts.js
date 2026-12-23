@@ -5,9 +5,9 @@ import {FranchiseCell} from '../cell/cell.js';
 import {Money} from '../money/money.js';
 import {Identity} from '../identity/identity.js';
 import {franchiseById} from '../../data/sim_franchises.js';
-import {playerName,contractText} from '../../data/player_index.js';
-import {snapshotDateLabel} from '../../format/index.js';
-import {etClock,etDay} from '../../live/when.js';
+import {playerName,contractText,positionText} from '../../data/player_index.js';
+import {etClock} from '../../live/when.js';
+import {readText,missingLine} from '../standings/as_of.js';
 
 export const COMPARE_LIMIT=4;
 export const points=v=>v===null?'No score':v.toFixed(1);
@@ -22,20 +22,24 @@ export function projectedTotal(players){
  return {total:known.length?Math.round(known.reduce((n,p)=>n+Math.round(p.projected*10),0))/10:null,without:players.length-known.length};
 }
 export const totalText=({total,without})=>total===null?'–':total.toFixed(1)+(without?' ('+without+' without)':'');
-/** How far free agents' scores go and when they were read. Null in a copy that has only their weeks in UPS lineups. */
-export const freeAgentScores=index=>index?.everyoneThrough?(index.basis==='everyone'?'Scores cover every NFL player':'Free agents’ scores cover every week')+' through Week '+index.everyoneThrough+', on a UPS team or not, read '+snapshotDateLabel(etDay(index.everyoneReadAt))+'.':null;
+/** Which weeks each kind of figure covers, for a page that shows both. */
+export const periodNote=index=>index.through===index.regularThrough?'Points, games, ranks and weekly finishes are Weeks 1–'+index.through+'.':'Points, games and ranks are the regular season, Weeks 1–'+index.regularThrough+'. Weekly finishes and Last 4 run through Week '+index.through+'.';
+/** How far free agents' scores go, when they were read and any finished week that isn't in yet. Null in a copy that has only their weeks in UPS lineups. */
+export const freeAgentScores=index=>index?.everyoneThrough?(index.basis==='everyone'?'Scores cover every NFL player':'Free agents’ scores cover every week')+' through Week '+index.everyoneThrough+', on a UPS team or not'+(index.everyoneReads?(index.everyoneReads.length>1?'. ':', ')+readText(index.everyoneReads):'')+'.'+(index.missing?' '+missingLine(index)+'.':''):null;
 export const rankText=r=>r?String(r.rank):'Not ranked';
 export const rankOf=(r,pos)=>r?r.rank+' of '+r.of+' '+pos:'Not ranked';
 const tone=f=>f.place===null?'missing':f.points===0?'zero':f.points<0?'negative':f.place<=12?'top':f.place<=24?'middle':'lower';
 const cellText=f=>f.bye?'B':f.points===null?'–':f.points===0?'0':f.points<0?'−':f.place===null?'·':String(f.place);
-const cellWords=(f,pos)=>'Week '+f.week+': '+(f.bye?'NFL bye':f.points===null?'no UPS score':f.points.toFixed(1)+' points'+(f.place===null?', not ranked':', '+f.place+' of '+f.of+' '+pos));
+const cellWords=(f,pos)=>'Week '+f.week+': '+(f.bye?'NFL bye':f.points===null?'no score':f.points.toFixed(1)+' points'+(f.place===null?', not ranked':', '+f.place+' of '+f.of+' '+pos));
+/** True when any week through the latest finished one has a score, playoff weeks included. */
+export const hasScore=p=>p.finishes.some(f=>f.points!==null);
 /** One cell a week with the finish printed in it. The whole strip reads as one image so a screen reader hears it once. */
 export function WeekStrip(p){
  const words=p.finishes.map(f=>cellWords(f,p.pos??'players'));
  return h('span',{class:'research-strip',role:'img','aria-label':words.join('; ')},p.finishes.map((f,i)=>h('span',{class:'research-week '+tone(f),title:words[i],'aria-hidden':'true'},cellText(f))));
 }
 const swatch=(kind,text,words)=>h('span',{class:'player-key'},h('span',{class:'research-week '+kind,'aria-hidden':'true'},text),words);
-export const WeekLegend=()=>h('p',{class:'player-legend cap'},swatch('top','5','Top 12 that week'),swatch('middle','18','13–24'),swatch('lower','40','Below 24'),swatch('zero','0','Scored zero'),swatch('missing','B','NFL bye'),swatch('missing','·','Scored, not ranked that week'),swatch('missing','–','No UPS score, not a zero'));
+export const WeekLegend=()=>h('p',{class:'player-legend cap'},swatch('top','5','Top 12 that week'),swatch('middle','18','13–24'),swatch('lower','40','Below 24'),swatch('zero','0','Scored zero'),swatch('missing','B','NFL bye'),swatch('missing','·','Scored, not ranked that week'),swatch('missing','–','No score, not a zero'));
 
 /** MFL's listing, in its own words. Nothing is shown for a player who isn't listed: that is not proof he is healthy. */
 export const InjuryTag=p=>p.injury?h('span',{class:'player-tag',title:[p.injury.status,p.injury.detail].filter(Boolean).join(' · ')},p.injury.status):null;
@@ -52,7 +56,7 @@ export function TeamMark(p){
 export const TeamName=id=>FranchiseCell({franchise:franchiseById(id)});
 export function PlayerButton(p,onOpen,{pos=false}={}){
  return h('span',{class:'player-name'},h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>onOpen(p,e.currentTarget)}},playerName(p)),
-  h('span',{class:'player-sub'},[pos?p.pos??p.rawPos??'Position not listed':null,teamLine(p)].filter(Boolean).join(' · ')),InjuryTag(p));
+  h('span',{class:'player-sub'},[pos?positionText(p):null,teamLine(p)].filter(Boolean).join(' · ')),InjuryTag(p));
 }
 
 // ---------- watchlist and comparison picks ----------

@@ -70,6 +70,7 @@ import './trade_offers.check.mjs';
 import './owner_answers.check.mjs';
 import './season_model.check.mjs';
 import './finished_weeks.check.mjs';
+import './data_labels.check.mjs';
 import './live_refresh.check.mjs';
 import './today.check.mjs';
 import './site_search.check.mjs';

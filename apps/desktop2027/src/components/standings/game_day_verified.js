@@ -2,6 +2,7 @@
 import {h} from '../../lib/dom.js';
 import {TIERS} from '../../core/tier.js';
 import {snapshotDateLabel,timeLabel} from '../../format/index.js';
+import {weekReadDay} from './as_of.js';
 import {LiveLineup} from '../game_day/lineup_live.js';
 import {otherTeam,currentWeek,lastWeek,isFinal,lineupsOf,fname} from '../league/season_model.js';
 import {Brackets} from '../league/brackets.js';
@@ -33,6 +34,6 @@ export function VerifiedGameDay(snapshot,id,area,state,set){
   else content.push(said('No matchup is recorded for your team in Week '+week+'.'),go);
  }
  return h('div',{class:'gd-verified',dataset:{tier:TIERS.verified.id}},content,
-  h('details',{class:'gd-about'},h('summary',null,'About these numbers'),said('Scores, results and starters are the ones MFL recorded, as of '+snapshotDateLabel(snapshot.snapshotDate)+'.'+(snapshot.liveWeek?.week===week&&!isFinal(snapshot,week)?' This week’s scores were read at '+timeLabel(snapshot.liveWeek.readAt)+'.':' This page does not update on its own.')),
+  h('details',{class:'gd-about'},h('summary',null,'About these numbers'),said('Scores, results and starters are the ones MFL recorded'+(isFinal(snapshot,week)?'. Week '+week+' was read '+snapshotDateLabel(weekReadDay(snapshot,week)):'')+'.'+(snapshot.liveWeek?.week===week&&!isFinal(snapshot,week)?' This week’s scores were read at '+timeLabel(snapshot.liveWeek.readAt)+'.':snapshot.live?'':' This page does not update on its own.')),
    area==='My Matchups'||area==='Lineup'?said('MFL records who started, not which slot each player filled. UPS arranges starters into slots, best scores first, for reading. A dash means MFL recorded no score.'):null));
 }

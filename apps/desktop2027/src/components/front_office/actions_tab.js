@@ -7,6 +7,7 @@ import {moneyExact} from '../../format/index.js';
 import {Name,Chip,field,block} from './parts.js';
 import {startAction,canStart,actionNote,askLeague} from '../kit/act.js';
 import {extensionPrice} from '../../data/cap_team.js';
+import {positionText} from '../../data/player_index.js';
 import {Segmented} from '../controls/controls.js';
 import {viewParts,keepView,sectionSlug} from '../kit/kit.js';
 import {RestructureView} from './restructure_view.js';
@@ -74,5 +75,5 @@ function OnePlayer(team,selected,onSelect,open,onAnswer){
   askLeague(team.franchiseId,'cutPrices',{},fill);if(has('extend'))askLeague(team.franchiseId,'extensionTerms',args,fill);if(has('mym'))askLeague(team.franchiseId,'midYear',args,fill);};
  const redraw=()=>{const on=out.contains(document.activeElement)?document.activeElement.textContent:null;draw();if(on)[...out.querySelectorAll('button')].find(b=>b.textContent===on)?.focus({preventScroll:true});};
  draw();ask();
- return block('What you can do now',h('div',{class:'fo-controls'},field('Player','fo-action-player',rows.map(r=>[r.id,r.name+' · '+(r.pos??r.rawPos)]),id,v=>{id=v;onSelect(v);draw();ask();}),h('p',{class:'muted',id:'fo-send-note'},actionNote(team.franchiseId))),out);
+ return block('What you can do now',h('div',{class:'fo-controls'},field('Player','fo-action-player',rows.map(r=>[r.id,r.name+' · '+positionText(r)]),id,v=>{id=v;onSelect(v);draw();ask();}),h('p',{class:'muted',id:'fo-send-note'},actionNote(team.franchiseId))),out);
 }

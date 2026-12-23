@@ -81,6 +81,30 @@ test('Players and Market with league data: filters, profile, compare, search, ad
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 });
 
+test('What each figure covers is said beside it: periods, group totals, a missing position, no NFL team and no injury list',{skip:!tools},async()=>{
+ const s=sampleData(),[odd]=s.rosters.rows,mine=odd.franchiseId,out=process.env.UPS_SCREENSHOT_DIR;odd.position='XX';odd.nflTeam='FA';delete s.injuries;s.contracts.rows.forEach(c=>{const p=s.rosters.rows.find(r=>r.playerId===c.playerId);Object.assign(c,{position:p.position,nflTeam:p.nflTeam});});
+ const [loose,rookie,kicker]=s.rosters.rows.slice(4),over=(p,position,contractStatus)=>{p.position=position;Object.assign(s.contracts.rows.find(c=>c.playerId===p.playerId),{position,contractStatus,remainingYears:1,salarySchedule:[5000,null,null],endSeason:2026});};over(loose,'XX','Vet-FAA');over(rookie,'WR','Rookie-Draft');over(kicker,'PK','Vet-FAA');
+ const server=createLocalPreview(s,{reviewZip:null});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port,browser=await tools.pw.chromium.launch();
+ try{
+  for(const [theme,width] of [['light',1280],['dark',375]]){
+   const {page,done}=await open(browser,base,'players',{theme,width}),region=page.locator('#players-region'),dialog=page.getByRole('dialog'),shot=async name=>{if(out)await page.screenshot({path:out+'/'+name+'-'+width+'.png',fullPage:true});};
+   assert.match(await region.locator('th[data-column="lastFour"]').innerText(),/Last 4 G\s+scored games/);assert.match(await page.locator('.kit-head').innerText(),/Rosters Dec 20, 2026 · scores through Week 14 · read Dec 20, 2026/);
+   await region.getByRole('button',{name:/^Last 4 G/}).press('Enter');assert.match(await region.textContent(),/Sorted by Last 4 G \(/,'the sort is said in words');await shot('players');
+   await region.getByRole('searchbox',{name:'Player search'}).fill('sample a player 1');const name=region.getByRole('button',{name:'Sample A Player 1',exact:true});assert.match(await region.locator('tbody tr').first().innerText(),/Position not listed · No NFL team/);await name.click();
+   const said=await dialog.innerText();assert.match(said,/Position not listed · No NFL team/);assert.match(said,/MFL’s injury list isn’t available/);assert.match(said,/Points, games, ranks and weekly finishes are Weeks 1–14\./);assert.doesNotMatch(said,/\bXX\b|\bFA\b/);await shot('profile');
+   await dialog.getByRole('button',{name:'Performance',exact:true}).click();assert.match(await dialog.innerText(),/Regular season\s*Weeks 1–14[\s\S]*Points per game[\s\S]*PPG rank[\s\S]*Every finished week\s*Weeks 1–14[\s\S]*Last 4 games/);await shot('performance');assert.deepEqual(await runAxe(page,tools.axeSource),[]);await page.keyboard.press('Escape');
+   await page.goto(base+'/#/market');assert.match(await page.locator('.market-ledger th[data-column="recentPPG"]').innerText(),/Recent, Weeks 11–14\s+games · PPG/);await shot('market');
+   await page.evaluate(id=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(id)),mine);await page.goto(base+'/#/front-office/roster-and-contracts');await page.reload();await page.waitForFunction(()=>window.__upsReady===true);
+   const roster=page.locator('.fo-roster'),group=text=>roster.locator('.dt-group').filter({hasText:text});await group('Position not listed').waitFor();
+   assert.match(await group('Quarterbacks').innerText(),/\$2,500[\s\S]*\$7K[\s\S]*without taxi, IR at half in 2026/);assert.match(await group('Receivers').innerText(),/\$5K[\s\S]*without taxi$/);
+   assert.match(await page.locator('main').innerText(),/position ranks are the regular season, Weeks 1–14\./);assert.doesNotMatch(await page.locator('main').innerText(),/\bXX\b/);await shot('roster');
+   await page.evaluate(id=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(id)),loose.franchiseId);await page.goto(base+'/#/front-office/contract-actions/tags');await page.reload();await page.waitForFunction(()=>window.__upsReady===true);
+   const tag=p=>page.locator('main tbody tr').filter({hasText:p.name});await tag(rookie).waitFor();assert.match(await tag(rookie).innerText(),/WR 11[\s\S]*No estimate/,'no estimate, but his rank is his rank');assert.match(await tag(kicker).innerText(),/Not used/);
+   assert.match(await page.locator('main').innerText(),new RegExp('MFL lists no position for '+loose.name+', so no tag price'));await shot('tags');await done();
+  }
+ }finally{await browser.close();await new Promise(r=>server.close(r));}
+});
+
 /** The made-up league that answers (sim_league.mjs), with offers waiting. `refuse` answers those paths the way this site's door does: not offered. */
 export async function connectedMarket(browser,{theme='dark',width=1440,window='fcfs',signedIn=true,refuse=[],offers=true}={}){
  const L=simLeague();L.window=window;const mine=L.teams[ME].map(p=>p.id),theirs=L.teams[OTHER].map(p=>p.id);

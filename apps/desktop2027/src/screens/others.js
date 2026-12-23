@@ -18,6 +18,10 @@ import { DataTable } from '../components/table/table.js';
 import { PageHead } from '../components/kit/kit.js';
 import { snapshotDateLabel } from '../format/index.js';
 import { RULEBOOK } from '../data/rulebook.js';
+import { playerIndex } from '../data/player_index.js';
+import { readText, resultReads, missingLine } from '../components/standings/as_of.js';
+import { lastFinalWeek } from '../components/league/season_model.js';
+import { etClock, etDay } from '../live/when.js';
 
 /** One screen per destination that is not built yet. It says so plainly and names the phase; it never shows fake content. */
 export function plannedScreen(id, title, destination) {
@@ -54,10 +58,13 @@ function LeagueSettings({ state, actions }) {
 }
 /** [what, where it comes from, how current]. A part this version doesn't have is left out, never dated. */
 export function dataSources(s) {
-  const day = snapshotDateLabel, rows = [
-    ['Standings, scores and player points', 'MFL', `Through Week ${s.throughWeek}`],
-    s.postseason && ['Playoff games', 'MFL', day(s.snapshotDate)],
+  const day = snapshotDateLabel, index = playerIndex(s), join = (...parts) => parts.filter(Boolean).join(' · '), rows = [
+    ['Regular-season standings and scores', 'MFL', join(`Through Week ${s.throughWeek}`, 'read ' + day(s.snapshotDate))],
+    s.postseason && ['Weekly results, playoff games included', 'MFL', join(`Through Week ${lastFinalWeek(s)}`, readText(resultReads(s)))],
+    index.everyoneReads && ['Every player’s scores and ranks, free agents included', 'MFL', join(`Through Week ${index.through}`, readText(index.everyoneReads), missingLine(index))],
+    index.projections && ['Projected points', 'MFL’s estimates', join(`Week ${index.projections.week}`, 'read ' + day(etDay(index.projections.readAt)))],
     s.rosters && ['Rosters', 'MFL', day(s.rosters.snapshotDate)],
+    s.market && ['Free agents', 'MFL', day(s.market.snapshotDate)],
     s.contracts && ['Contracts and cap', 'MFL and the league’s contract records', day(s.contracts.snapshotDate)],
     s.injuries && ['Injuries', 'MFL', day(s.injuries.snapshotDate)],
     s.transactions && ['Moves, trades and auction wins', 'MFL’s transaction log', day(s.transactions.snapshotDate)],
@@ -67,7 +74,8 @@ export function dataSources(s) {
     ['Rules', 'The league rulebook', day(RULEBOOK.textDate)]];
   return rows.filter(Boolean).map(([what, from, asOf]) => ({ what, from, asOf }));
 }
-const LeagueData = ({ state }) => h('div', { class: 'pg research-page ut-page ut-help' }, PageHead({ title: 'About this data', stamp: 'League data from ' + snapshotDateLabel(LOCAL_STANDINGS.snapshotDate) }), h('div', { class: 'ut-about ut-rule' },
+const liveTimes = (s) => Object.values(s.live ?? {}).filter(Number.isFinite);
+const LeagueData = ({ state }) => h('div', { class: 'pg research-page ut-page ut-help' }, PageHead({ title: 'About this data', stamp: 'League data from ' + snapshotDateLabel(LOCAL_STANDINGS.snapshotDate) + (liveTimes(LOCAL_STANDINGS).length ? ' · parts of it updated ' + etClock(Math.max(...liveTimes(LOCAL_STANDINGS))) : '') }), h('div', { class: 'ut-about ut-rule' },
   DataTable({ caption: 'Where each part comes from and how current it is', tableClass: 'dt-text ut-table', rows: dataSources(LOCAL_STANDINGS), columns: [{ key: 'what', label: 'What you see', id0: true }, { key: 'from', label: 'Where it comes from' }, { key: 'asOf', label: 'As of' }] }),
   h('section', null, h('h2', null, 'Good to know'), h('ul', { class: 'ut-lines' }, [
     'Pages show the league as of the dates above. A part that reads MFL live shows its own time.',

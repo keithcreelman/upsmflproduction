@@ -2,6 +2,7 @@ import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
 import {VerifiedGameDay,GAME_DAY_SECTIONS,currentWeek} from '../components/standings/game_day_verified.js';
 import {h} from '../lib/dom.js';
 import {etClock} from '../live/when.js';
+import {gamesLine} from '../components/standings/as_of.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
 import {PageHead,SectionTabs,sectionFrom,sectionHref,viewParts,keepView} from '../components/kit/kit.js';
@@ -9,7 +10,7 @@ import {DataTable} from '../components/table/table.js';
 import {Button} from '../components/controls/controls.js';
 import {PlayerCell,FranchiseCell} from '../components/cell/cell.js';
 import {openDialog} from '../components/dialog/dialog.js';
-import {dateTimeLabel,timeLabel,orNotAvailable,snapshotDateLabel} from '../format/index.js';
+import {dateTimeLabel,timeLabel,orNotAvailable} from '../format/index.js';
 import {franchiseById} from '../data/sim_franchises.js';
 import {gameModel,lineupRows,availablePlayers,projection} from '../data/sim_game_day.js';
 const sampleSections=['My Matchups','Lineup','Scoreboard','Playoffs'];
@@ -26,7 +27,7 @@ function recordedGameDay(snapshot,franchise){
   body.replaceChildren(heading,VerifiedGameDay(snapshot,franchise.id,active,state,(change,focus)=>{state={...state,...change};chosen.set(franchise.id,state);if('week' in change)keepView('game-day',active,'week-'+state.week);draw();if(focus)(body.querySelector('#'+focus+':not([disabled])')??body.querySelector('#gd-week'))?.focus();}));
  }
  draw();
- return h('div',{class:'pg research-page gd-page'},PageHead({title:'Game Day',stamp:snapshot.live?.week?(active==='Playoffs'||active==='Lineup'?'This week’s scores as of ':'Live · as of ')+etClock(snapshot.live.week):'Updated '+snapshotDateLabel(snapshot.snapshotDate)}),SectionTabs({area:'game-day',label:'Game Day sections',sections:GAME_DAY_SECTIONS,active}),body);
+ return h('div',{class:'pg research-page gd-page'},PageHead({title:'Game Day',stamp:snapshot.live?.week?(active==='Playoffs'||active==='Lineup'?'This week’s scores as of ':'Live · as of ')+etClock(snapshot.live.week):gamesLine(snapshot)}),SectionTabs({area:'game-day',label:'Game Day sections',sections:GAME_DAY_SECTIONS,active}),body);
 }
 export const gameDayScreen=defineScreen({id:'game-day',title:'Game Day',destination:'Game Day',tier: 'simulated',render:({franchise,scenario})=>{
  if(LOCAL_STANDINGS?.playerScores?.lineups)return recordedGameDay(LOCAL_STANDINGS,franchise);

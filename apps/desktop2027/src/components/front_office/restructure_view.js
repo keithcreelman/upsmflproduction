@@ -2,6 +2,7 @@
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {dayLabel} from '../../data/cap_team.js';
+import {positionText} from '../../data/player_index.js';
 import {restructure,firstYearLeast,LIMITS} from '../../data/restructure.js';
 import {moneyExact} from '../../format/index.js';
 import {money,field,block,facts} from './parts.js';
@@ -34,5 +35,5 @@ export function RestructureView(team,{selected,onSelect}){
  };
  draw();if(season===team.season)askLeague(team.franchiseId,'restructures',{},show);
  return [block('Restructure for '+season,h('p',{class:'muted'},team.off.deadline?'Open through '+dayLabel(team.off.deadline)+'.':'Closes at the '+season+' contract deadline, which isn’t set yet.'),
-  h('div',{class:'fo-controls'},field('Player','fo-restructure-player',list.map(r=>[r.id,r.name+' · '+(r.pos??r.rawPos)+' · '+r.nextYears.map(v=>moneyExact(v)).join(', ')]),row.id,v=>{row=list.find(r=>r.id===v);onSelect(v);draw();})),boxes,out)];
+  h('div',{class:'fo-controls'},field('Player','fo-restructure-player',list.map(r=>[r.id,r.name+' · '+positionText(r)+' · '+r.nextYears.map(v=>moneyExact(v)).join(', ')]),row.id,v=>{row=list.find(r=>r.id===v);onSelect(v);draw();})),boxes,out)];
 }

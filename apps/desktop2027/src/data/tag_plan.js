@@ -45,7 +45,7 @@ export function tagEstimate(board,who){
  // Without a full rank the lowest price at the position is the least it can be; with every week known, no points means he didn't play.
  const atLeast=!kicker&&!ranked&&!board.everyWeek,notes=[];
  if(atLeast)notes.push('His points rank isn’t known here, so the price could be higher.');
- else if(!kicker&&!board.everyWeek&&who.gaps>0)notes.push('Some of his weeks aren’t counted here, so his rank may be off.');
+ else if(!kicker&&!board.everyWeek&&(who.gaps===null||who.gaps>0))notes.push('Some of his weeks aren’t counted here, so his rank may be off.');
  if(who.kind===null)notes.push('MFL no longer lists his old contract, so check that it wasn’t a rookie contract.');
  return {ok:true,price:r.price,atLeast,rank:ranked?.rank??null,group:r.group,band:r.band,bandPrice:r.bandPrice,floor:r.floor||null,from:r.from,average,side,notes,why:reason(r,ranked,kicker,board)};
 }

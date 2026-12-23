@@ -74,7 +74,7 @@ test('presets and sorting: unknown values last in both directions',()=>{
 test('profile wording: not listed is never healthy, free agents are not covered, and gaps are explained',()=>{
  assert.equal(injuryLine(get('10'),'2026-12-20'),'Questionable · Knee · MFL injury list, Dec 20, 2026');
  assert.equal(injuryLine(get('11'),'2026-12-20'),'Not on MFL’s injury list, Dec 20, 2026');assert.match(injuryLine(get('20'),'2026-12-20'),/UPS rosters only/);
- assert.equal(coverageLine(get('10'),14),null);assert.match(coverageLine(get('11'),14),/^10 weeks have no UPS score/);assert.match(coverageLine(get('13'),14),/^No UPS scores/);
+ assert.equal(coverageLine(get('10'),14),null);assert.match(coverageLine(get('11'),14),/^In Weeks 1–14, 10 weeks have no UPS score/);assert.match(coverageLine(get('13'),14),/^No UPS scores/);
 });
 test('the shared entry points: nothing opens without league data or for an unknown player',()=>{
  assert.equal(openPlayerProfile('10',null,{snapshot:null}),null);assert.equal(openPlayerProfile('no-such',null,{snapshot:fixture()}),null);assert.equal(typeof openSiteSearch,'function');

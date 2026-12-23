@@ -2,6 +2,7 @@ import {PageHead,SectionTabs,sectionFrom,sectionHref} from '../components/kit/ki
 import {playerIndex} from '../data/player_index.js';
 import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
 import {VerifiedMarket,MarketSummary,MarketBids,MarketTrades,MarketResults} from '../components/standings/market_verified.js';
+import {scoresLine} from '../components/standings/as_of.js';
 import {h} from '../lib/dom.js';
 import {defineScreen,TIERS} from '../core/tier.js';
 import {Page,PageTitle,Note} from './shared.js';
@@ -36,7 +37,7 @@ function leagueMarket(franchise,snapshot){
   const panel=h('section',{id:'market-panel',class:'fo-panel','aria-labelledby':'market-heading',dataset:{tier:TIERS.verified.id}});
   const build={'Free agents':()=>VerifiedMarket(snapshot,id),'My bids':()=>MarketBids(snapshot,id),'Trade war room':()=>MarketTrades(snapshot,id),Results:()=>MarketResults(snapshot,id)};
   panel.dataset.view=active;panel.append(h('h2',{id:'market-heading',tabindex:'-1',class:'market-subheading'},active),...build[active]());
-  const page=Page(PageHead({title:'Market',stamp:'Free agents and rosters '+snapshotDateLabel(snapshot.market.snapshotDate)+' · scores through Week '+playerIndex(snapshot).through}),
+  const page=Page(PageHead({title:'Market',stamp:'Free agents and rosters '+snapshotDateLabel(snapshot.market.snapshotDate)+' · '+scoresLine(playerIndex(snapshot),'scores')}),
     SectionTabs({area:'market',label:'Market sections',sections,active}),MarketSummary(snapshot,id,capRoom({snapshot,franchiseId:id}),active),panel);
   page.classList.add('research-page','market-page','market-real');return page;
 }

@@ -43,8 +43,8 @@ const regular = (i) => i.players.map((p) => [p.id, p.games, p.points, p.ppg, p.p
 test('a week that isn’t final everywhere changes nothing', () => {
   const s = league(), next = overlay(s, { games: ready({ week: 16, teams: {}, lastCompleteWeek: 15, latestFinalWeek: 16 }), weeks: { 16: ready(answer(16)) } });
   assert.equal(next.postseason, s.postseason); assert.equal(next.postseasonLineups, s.postseasonLineups); assert.equal(next.live.weeks, AT); assert.equal(next.notUpdated.weeks, undefined);
-  assert.equal(isFinal(next, 16), false); assert.equal(playerIndex(next).through, 15); assert.match(resultsLine(next), /final through Week 15 · checked/);
-  for (const bad of [14, null, 'x']) { const kept = overlay(s, { games: complete(bad) }); assert.equal(kept.live.weeks, undefined); assert.ok(kept.notUpdated.weeks); assert.equal(kept.postseason, s.postseason); assert.match(resultsLine(kept), /as of Dec 22/); }
+  assert.equal(isFinal(next, 16), false); assert.equal(playerIndex(next).through, 15); assert.match(resultsLine(next), /final through Week 15 as of .* ET · read Dec 22, 2026$/);
+  for (const bad of [14, null, 'x']) { const kept = overlay(s, { games: complete(bad) }); assert.equal(kept.live.weeks, undefined); assert.ok(kept.notUpdated.weeks); assert.equal(kept.postseason, s.postseason); assert.match(resultsLine(kept), /through Week 15 · read Dec 22, 2026$/); }
 });
 test('a finished week adds its results, its lineups and the next pairings', () => {
   const s = league(), frozen = JSON.stringify(s), next = overlay(s, final16());
@@ -64,7 +64,7 @@ test('a finished playoff week for free agents: used only when it agrees with tha
   assert.equal(playerIndex(next).projections, null, 'Week 16’s projections are gone once Week 16 is final');
   const plain = playerIndex(overlay(league(), final16())), now = playerIndex(next); for (const id of plain.byId.keys()) assert.deepEqual([now.byId.get(id).points, now.byId.get(id).weeks], [plain.byId.get(id).points, plain.byId.get(id).weeks], 'nobody’s recorded weeks change');
   for (const bad of [{ state: 'failed', data: null }, ready({ week: 15, players: scores() }), ready({ week: 16, players: scores({ [pid(0, 0)]: 1 }) }), ready({ week: 16, players: { 900: 31.5 } }), ready({ week: 16, players: scores({ 5000: '3' }) })]) {
-    const x = overlay(s, { ...final16(), allScores: { 16: bad } }); assert.equal(x.everyone, s.everyone); assert.equal(lastFinalWeek(x), 16); assert.equal(x.notUpdated.weeks, undefined); assert.deepEqual([playerIndex(x).byId.get('900').weeks[15], playerIndex(x).everyoneThrough], [null, 15]);
+    const x = overlay(s, { ...final16(), allScores: { 16: bad } }); assert.equal(x.everyone, s.everyone); assert.equal(lastFinalWeek(x), 16); assert.equal(x.notUpdated.weeks, undefined); assert.deepEqual([playerIndex(x).byId.get('900').weeks.length, playerIndex(x).everyoneThrough], [15, 15]);
   }
 });
 test('the last week becomes final, and there is no week after it', () => {
@@ -80,7 +80,7 @@ test('a finished week that is malformed is left out whole, and says so', () => {
     const reads = final16(); change(reads.weeks[16].data); const next = overlay(s, reads);
     assert.match(next.notUpdated.weeks ?? '', /^week 16/, name); assert.equal(next.live.weeks, undefined, name); assert.equal(next.postseason, s.postseason, name); assert.equal(next.postseasonLineups, s.postseasonLineups, name);
   }
-  const lost = overlay(s, { games: complete(16), weeks: {} }); assert.equal(lost.notUpdated.weeks, 'week 16 not read'); assert.match(resultsLine(lost), /through Week 15 · from MFL as of Dec 22, 2026 · Week 16 is final but didn’t load/);
+  const lost = overlay(s, { games: complete(16), weeks: {} }); assert.equal(lost.notUpdated.weeks, 'week 16 not read'); assert.match(resultsLine(lost), /through Week 15 · read Dec 22, 2026 · Week 16 is final but didn’t load/);
   // a bad later week leaves the good one before it
   const reads = { games: complete(17), weeks: { 16: ready(answer(16)), 17: ready(answer(17)) } }; reads.weeks[17].data.games[0][0].score = null; const part = overlay(s, reads);
   assert.equal(lastFinalWeek(part), 16); assert.match(part.notUpdated.weeks, /^week 17/); assert.equal(part.live.weeks, AT);

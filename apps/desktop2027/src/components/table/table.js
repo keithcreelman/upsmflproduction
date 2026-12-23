@@ -1,7 +1,7 @@
 // Data table (CR8, CR-A1, G2-13). Sized to its columns (never stretched), frozen identity column, persistent header, sortable columns,
 // and a scrolling region that is NAMED and focusable so keyboard users can scroll it (WCAG 2.1.1).
 // DataTable({ caption, region, columns, rows, sort?, onSort?, mineKey?, foot?, definitions? })
-//   columns: [{ key, label, num?, id?, id0?, sortable?, render?(row) -> Node|string, sortValue?(row) }]
+//   columns: [{ key, label, sub? (a second, smaller line in the header), num?, id?, id0?, sortable?, render?(row) -> Node|string, sortValue?(row) }]
 //            a missing value renders "Not available", never "0" and never an empty cell
 //   rows: array of objects; mineKey: (row) => boolean  marks the viewing franchise's row
 // Sorting announces its result once (announcer) and keeps focus on the sort button.
@@ -29,6 +29,7 @@ export function DataTable({ caption, region, columns, rows, sort, onSort, mineKe
   };
   const table = h('table', { class: 'dt'+(tableClass?' '+tableClass:'') });
   const live = h('span', { class: 'sr-only dt-sorted' });
+  const labelOf = (c) => (c.sub ? h('span', { class: 'dt-two' }, c.label, h('small', null, c.sub)) : c.label);
   const sortText = () => (state.sort ? `Sorted by ${columns.find((c) => c.key === state.sort.key).label} (${state.sort.dir === 'desc' ? 'high to low' : 'low to high'})` : 'Not sorted');
   function render() {
     clear(table);
@@ -37,8 +38,8 @@ export function DataTable({ caption, region, columns, rows, sort, onSort, mineKe
       const s = state.sort && state.sort.key === c.key ? state.sort : null;
       const th = h('th', { scope: 'col', class: cellClass(c), 'data-column':c.key, 'aria-sort': s ? (s.dir === 'desc' ? 'descending' : 'ascending') : null });
       if (c.sortable) {
-        th.append(h('button', { type: 'button', class: 'sortbtn', dataset: { k: c.key }, on: { click: () => toggle(c) } }, c.label, s ? h('span', { class: 'ind', 'aria-hidden': 'true' }, icon(s.dir === 'desc' ? 'sort-desc' : 'sort-asc')) : null));
-      } else th.append(c.label);
+        th.append(h('button', { type: 'button', class: 'sortbtn', dataset: { k: c.key }, on: { click: () => toggle(c) } }, labelOf(c), s ? h('span', { class: 'ind', 'aria-hidden': 'true' }, icon(s.dir === 'desc' ? 'sort-desc' : 'sort-asc')) : null));
+      } else th.append(labelOf(c));
       return th;
     }))));
     const rowNode = (r) => h('tr', { class: mineKey && mineKey(r) ? 'mine' : null }, columns.map((c) => {

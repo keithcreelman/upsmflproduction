@@ -19,6 +19,8 @@ table.dt thead tr.grp th, table.dt thead tr.grp td { position: static; text-alig
 table.dt thead tr.grp + tr th { top: 0; }
 table.dt .gstart { border-left: var(--ups-border-width-hairline) solid var(--ups-color-border-strong); }
 table.dt th.num, table.dt td.num { text-align: right; }
+.dt-two { display: inline-flex; flex-direction: column; align-items: flex-end; }
+.dt-two small { font-weight: var(--ups-weight-regular); }
 table.dt { --idw: var(--ups-table-frozen-lead-width); }
 table.dt .id0 { left: 0; width: var(--idw); min-width: var(--idw); max-width: var(--idw); border-right: 0 !important; }
 table.dt .id0 ~ .id { left: var(--idw); }

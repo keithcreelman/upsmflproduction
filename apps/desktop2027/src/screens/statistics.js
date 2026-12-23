@@ -16,12 +16,12 @@ import {openSamplePlayerProfile,sampleWatchlist,openSampleCompare,WeeklyStrip,we
 import {PageHead,SectionTabs,sectionFrom,sectionHref} from '../components/kit/kit.js';
 import {StatePanel} from '../components/state/state.js';
 import {toggles,PAGE_SIZE,rankNote} from '../components/player/browse.js';
-import {resultsLine,weeksText} from '../components/standings/as_of.js';
+import {resultsLine,scoresLine,weeksText} from '../components/standings/as_of.js';
 import {etClock} from '../live/when.js';
 import {announce} from '../core/announcer.js';
 import {openPlayerProfile} from '../components/player/profile.js';
 import {PlayerButton,TeamMark,TeamName,WeekStrip,WeekLegend,freeAgentScores,points,rankText as placeText,comparison,COMPARE_LIMIT} from '../components/player/parts.js';
-import {playerIndex,indexForWeeks,matchesPlayer,playerName} from '../data/player_index.js';
+import {playerIndex,indexForWeeks,matchesPlayer,playerName,positionText} from '../data/player_index.js';
 import {SIM_FRANCHISES,franchiseById} from '../data/sim_franchises.js';
 
 // ---------- with league data ----------
@@ -98,7 +98,7 @@ const tenths=v=>v===null||v===undefined?null:Math.round(v*10)/10;
 /** The table as rows of text: its as-of lines, its headings, then every matching player in the order shown. */
 export function exportRows({title,asOf,columns,rows}){
  const shown=columns.filter(c=>c.csv||c.csvColumns),cells=c=>c.csvColumns??[[c.label,c.csv]];
- return [[title],[asOf],['UPS scoring only. A blank is no UPS score or no rank, never a zero.'],[],shown.flatMap(c=>cells(c).map(x=>x[0])),...rows.map(r=>shown.flatMap(c=>cells(c).map(x=>x[1](r))))];
+ return [[title],[asOf],['UPS scoring only. A blank is no score or no rank, never a zero.'],[],shown.flatMap(c=>cells(c).map(x=>x[0])),...rows.map(r=>shown.flatMap(c=>cells(c).map(x=>x[1](r))))];
 }
 function download(name,text){
  const a=h('a',{href:URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'})),download:name,hidden:true});
@@ -116,14 +116,14 @@ export function sortLines(lines,{key,dir}){
 }
 function weekCell(f){
  if(f.bye)return h('span',{class:'st-week missing'},h('b',null,'Bye'));
- if(f.points===null)return h('span',{class:'st-week missing'},h('span',{'aria-hidden':'true'},'–'),h('span',{class:'sr-only'},'No UPS score'));
+ if(f.points===null)return h('span',{class:'st-week missing'},h('span',{'aria-hidden':'true'},'–'),h('span',{class:'sr-only'},'No score'));
  const tone=f.points===0?'zero':f.points<0?'negative':f.place===null?'lower':f.place<=12?'top':f.place<=24?'middle':'lower';
  return h('span',{class:'st-week '+tone},h('b',null,f.points.toFixed(1)),f.place===null?null:h('small',null,h('span',{class:'sr-only'},'finished '),'#'+f.place));
 }
 const weeksOf=index=>Array.from({length:index.to-index.from+1},(_,i)=>index.from+i),finishIn=(r,week)=>r.p.finishes.find(f=>f.week===week);
 const finishText=f=>f.bye?'Bye':f.place;
 const LEDGERS={
- 'Player stats':{sort:'points',minimum:true,columns:index=>[{key:'high',label:'High',csv:r=>tenths(r.high),num:true,sortable:true,render:r=>one(r.high)},{key:'low',label:'Low',csv:r=>tenths(r.low),num:true,sortable:true,render:r=>one(r.low)},{key:'top12',label:'Top 12',csv:r=>r.top12,num:true,sortable:true,render:r=>r.top12===null?none():String(r.top12)},{key:'top24',label:'Top 24',csv:r=>r.top24,num:true,sortable:true,render:r=>r.top24===null?none():String(r.top24)},{key:'strip',label:'Weekly finish',csvColumns:weeksOf(index).map(w=>['W'+w+' finish',r=>finishText(finishIn(r,w))]),render:r=>r.games?WeekStrip(r.p):none('No scores')}],legend:true},
+ 'Player stats':{sort:'points',minimum:true,columns:index=>[{key:'high',label:'High',csv:r=>tenths(r.high),num:true,sortable:true,render:r=>one(r.high)},{key:'low',label:'Low',csv:r=>tenths(r.low),num:true,sortable:true,render:r=>one(r.low)},{key:'top12',label:'Top 12',csv:r=>r.top12,num:true,sortable:true,render:r=>r.top12===null?none():String(r.top12)},{key:'top24',label:'Top 24',csv:r=>r.top24,num:true,sortable:true,render:r=>r.top24===null?none():String(r.top24)},{key:'strip',label:'Weekly finish',csvColumns:weeksOf(index).map(w=>['W'+w+' finish',r=>finishText(finishIn(r,w))]),render:r=>r.games?WeekStrip(r.p):none('No scores in these weeks')}],legend:true},
  'Week by week':{sort:'points',minimum:true,columns:index=>weeksOf(index).map(w=>({key:'w'+w,label:'W'+w,csvColumns:[['W'+w+' points',r=>finishIn(r,w).points],['W'+w+' finish',r=>finishText(finishIn(r,w))]],num:true,sortable:true,render:r=>weekCell(finishIn(r,w))})),
   note:'Each box is the points that week, with the finish at the position under it. Shaded boxes are top-12 weeks and outlined boxes are 13th to 24th.'},
  Consistency:{sort:'top12',minimum:true,columns:()=>[{key:'top12',label:'Top-12 weeks',csv:r=>r.top12,num:true,sortable:true,render:r=>r.top12===null?none('Not ranked'):r.top12+' of '+r.games},{key:'top24',label:'Top-24 weeks',csv:r=>r.top24,num:true,sortable:true,render:r=>r.top24===null?none('Not ranked'):r.top24+' of '+r.games},{key:'median',label:'Middle finish',csv:r=>r.median,num:true,sortable:true,render:r=>one(r.median)},{key:'low',label:'Low',csv:r=>tenths(r.low),num:true,sortable:true,render:r=>one(r.low)},{key:'high',label:'High',csv:r=>tenths(r.high),num:true,sortable:true,render:r=>one(r.high)},{key:'spread',label:'Week-to-week swing',csv:r=>tenths(r.spread),num:true,sortable:true,render:r=>one(r.spread)}],
@@ -144,7 +144,7 @@ function Ledger({snapshot,index,lines,franchiseId,section,stamp,period,redraw}){
  const pick=r=>h('input',{type:'checkbox','data-pick':r.p.id,'aria-label':'Compare '+playerName(r.p),on:{change:e=>{if(e.target.checked)picks.add(r.p.id);else picks.remove(r.p.id);sync();}}});
  // The profile can change the picks too, so the boxes are refreshed when it closes.
  const open=(p,opener)=>openPlayerProfile(p.id,opener,{snapshot,onClose:sync});
- const lead=()=>[{key:'compare',label:'Cmp',render:pick},{key:'pointsRank',label:'Pts rk',csv:r=>r.p.pointsRank?.rank??null,num:true,sortable:true,render:r=>place(r.p.pointsRank)},{key:'ppgRank',label:'PPG rk',csv:r=>r.p.ppgRank?.rank??null,num:true,sortable:true,render:r=>place(r.p.ppgRank)},{key:'name',label:'Player',csvColumns:[['Player',r=>playerName(r.p)],['Pos',r=>r.p.pos??r.p.rawPos],['NFL team',r=>r.p.team]],id0:true,sortable:true,render:r=>PlayerButton(r.p,open,{pos:!POSITIONS.includes(filters.pos)})},{key:'team',label:'UPS',csv:r=>r.p.franchiseId?franchiseById(r.p.franchiseId).name:'Free agent',sortable:true,render:r=>TeamMark(r.p)},
+ const lead=()=>[{key:'compare',label:'Cmp',render:pick},{key:'pointsRank',label:'Pts rk',csv:r=>r.p.pointsRank?.rank??null,num:true,sortable:true,render:r=>place(r.p.pointsRank)},{key:'ppgRank',label:'PPG rk',csv:r=>r.p.ppgRank?.rank??null,num:true,sortable:true,render:r=>place(r.p.ppgRank)},{key:'name',label:'Player',csvColumns:[['Player',r=>playerName(r.p)],['Pos',r=>positionText(r.p)],['NFL team',r=>r.p.team??(r.p.noTeam?'No NFL team':null)]],id0:true,sortable:true,render:r=>PlayerButton(r.p,open,{pos:!POSITIONS.includes(filters.pos)})},{key:'team',label:'UPS',csv:r=>r.p.franchiseId?franchiseById(r.p.franchiseId).name:'Free agent',sortable:true,render:r=>TeamMark(r.p)},
   {key:'games',label:'G',csv:r=>r.games,num:true,sortable:true,render:r=>String(r.games)},{key:'points',label:'Pts',csv:r=>r.p.points,num:true,sortable:true,render:r=>points(r.p.points)},{key:'ppg',label:'PPG',csv:r=>tenths(r.p.ppg),num:true,sortable:true,render:r=>r.p.ppg===null?none():points(r.p.ppg)}];
  const columns=[...lead(),...view.columns(index)].map(c=>c.sortable?{...c,sortValue:()=>0}:c); // Rows arrive sorted across every player, not only the ones on screen.
  const visible=()=>columns.filter(c=>!choice.hidden.has(c.key));
@@ -208,11 +208,11 @@ const Method=index=>[h('h2',{class:'dr-h'},'How these numbers work'),h('dl',{cla
   ['Points per game (PPG)','Points divided by games. A PPG rank needs a score in at least half of the chosen weeks: '+index.ppgMinimum+' games for the regular season.'],
   ['Ranks and finishes',rankNote(index)+' '+(freeAgentScores(index)&&index.basis!=='everyone'?'A free agent’s weeks off UPS rosters aren’t ranked and change nobody’s rank. ':'')+'Ties share a place. Choosing other weeks ranks those weeks again. Filters never change a rank.'],
   ['Flex-O and Flex-IDP','Running backs, wide receivers and tight ends together, and defensive linemen, linebackers and defensive backs together. Ranks are still by position.'],
-  ['Score changes','MFL can correct a score after a game. The date at the top is when these scores were last read.']].map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v)))),
+  ['Score changes','MFL can correct a score after a game. The top of the page says when each week’s scores were read.']].map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v)))),
  h('p',{class:'muted'},'Snaps, targets, expected points and past seasons aren’t on this page yet.')];
 export function statisticsStamp(snapshot){
- const live=snapshot.live;
- return resultsLine(snapshot,'Scores')+(live?.teams?' · rosters '+etClock(live.teams):live?' · rosters from '+snapshotDateLabel(snapshot.snapshotDate):'');
+ const live=snapshot.live,index=playerIndex(snapshot);
+ return (index.everyoneReads?scoresLine(index):resultsLine(snapshot,'Scores'))+(live?.teams?' · rosters '+etClock(live.teams):live?' · rosters from '+snapshotDateLabel(snapshot.snapshotDate):'');
 }
 export function LeagueStatistics({snapshot,franchise}){
  const section=sectionFrom(STATS_SECTIONS),full=playerIndex(snapshot),stamp=statisticsStamp(snapshot),host=h('div',{class:'dr-view'});

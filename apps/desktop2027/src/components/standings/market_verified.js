@@ -11,6 +11,7 @@ import {playerIndex,playerName,matchesPlayer,release,ACTIVE_ROSTER_LIMIT} from '
 import {POSITIONS,snapshotDateLabel,dateLabel,timeLabel,isAmount} from '../../format/index.js';
 import {Note} from '../../screens/shared.js';
 import {openPlayerProfile} from '../player/profile.js';
+import {weeksText} from './as_of.js';
 import {PlayerButton,StarButton,points,projectedCell,projectedNote,freeAgentScores,watchlist} from '../player/parts.js';
 import {toggles} from '../player/browse.js';
 import {actionNote,session} from '../kit/act.js';
@@ -56,16 +57,15 @@ export function VerifiedMarket(snapshot,franchiseId){
  const result=h('div',{class:'fo-results'}),count=h('p',{role:'status',class:'muted cap',tabindex:'-1'}),more=h('div',{class:'player-more'});
  const open=(p,opener)=>openPlayerProfile(p.id,opener,{snapshot,onClose:()=>{result.querySelectorAll('[data-star]').forEach(b=>{const on=watch.has(b.dataset.star);b.textContent=on?'★':'☆';b.setAttribute('aria-pressed',String(on));});}});
  const pair=(games,ppg)=>games?h('span',{class:'market-period'},h('span',{class:'muted'},games+' · '),h('strong',null,points(ppg))):none('None');
- const two=(a,b)=>h('span',{class:'market-two'},a,h('small',null,b));
  const star={key:'watch',label:h('span',{role:'img','aria-label':'Watchlist'},'☆'),render:p=>StarButton(p,watch,()=>{if(view==='watch'){refresh();count.focus();}})};
  const name={key:'name',label:'Player',id0:true,render:p=>PlayerButton(p,open,{pos:true})};
  const action={key:'action',label:'Action',render:p=>{const b=AcquireButton({snapshot,franchiseId,player:p,describedBy:'market-bid-note',read:adds});buttons.push(b);return b.node;}};
  const note=h('p',{class:'market-bid-note',id:'market-bid-note'}),say=()=>{note.textContent=[actionNote(franchiseId),addsLine(adds)].filter(Boolean).join(' ');};
  say();watchAdds(r=>{adds=r;buttons.forEach(b=>b.set(r));say();});
- const recent={key:'recentPPG',label:two('Recent','games · PPG'),num:true,render:p=>pair(p.recentGames,p.recentPPG)},season={key:'ppg',label:two('Regular season','games · PPG'),num:true,render:p=>pair(p.games,p.ppg)};
- const now=index.projections,proj=now?[{key:'projected',label:two('Projected','Week '+now.week),num:true,render:p=>projectedCell(p.projected)}]:[];
- const total=index.everyoneThrough&&index.basis!=='everyone'?{key:'points',label:two('Points','season'),num:true,render:p=>p.points===null?none('None'):points(p.points)}
-  :{key:'rank',label:two('Rank','regular season'),num:true,render:p=>p.pointsRank?p.pos+p.pointsRank.rank:none('No rank')};
+ const recent={key:'recentPPG',label:'Recent, '+weeksText(Math.max(1,index.through-3),index.through),sub:'games · PPG',num:true,render:p=>pair(p.recentGames,p.recentPPG)},season={key:'ppg',label:'Regular season',sub:'games · PPG',num:true,render:p=>pair(p.games,p.ppg)};
+ const now=index.projections,proj=now?[{key:'projected',label:'Projected',sub:'Week '+now.week,num:true,render:p=>projectedCell(p.projected)}]:[];
+ const total=index.everyoneThrough&&index.basis!=='everyone'?{key:'points',label:'Points',sub:'regular season',num:true,render:p=>p.points===null?none('None'):points(p.points)}
+  :{key:'rank',label:'Rank',sub:'regular season',num:true,render:p=>p.pointsRank?p.pos+p.pointsRank.rank:none('No rank')};
  const columns=()=>view==='released'?[star,name,{key:'from',label:'Released by',render:p=>team(releaseOf.get(p.id).franchiseId)},{key:'when',label:'Released',render:p=>{const at=releaseOf.get(p.id).at*1000;return dateLabel(at)+', '+timeLabel(at);}},...proj,recent,season,action]
   :[star,name,...proj,recent,season,total,action];
  function refresh(){

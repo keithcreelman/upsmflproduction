@@ -6,13 +6,13 @@ import {h} from '../../lib/dom.js';
 import {openDialog} from '../dialog/dialog.js';
 import {LEAGUE as LOCAL_STANDINGS} from '../../data/league_now.js';
 import {franchiseById} from '../../data/sim_franchises.js';
-import {playerIndex,searchPlayers,searchKey,playerName} from '../../data/player_index.js';
+import {playerIndex,searchPlayers,searchKey,playerName,positionText} from '../../data/player_index.js';
 import {InjuryTag} from './parts.js';
 import {openPlayerProfile} from './profile.js';
 import {searchRules,topicHref} from '../rules/rulebook.js';
 
 const MINIMUM=2;
-const describe=p=>[p.pos??p.rawPos,p.team,p.franchiseId?franchiseById(p.franchiseId)?.name:'Free agent'].filter(Boolean).join(' · ');
+const describe=p=>[positionText(p),p.team??(p.noTeam?'No NFL team':null),p.franchiseId?franchiseById(p.franchiseId)?.name:'Free agent'].filter(Boolean).join(' · ');
 export const PlayerHit=(p,onPick)=>h('button',{type:'button',class:'player-hit','data-hit':p.id,on:{click:()=>onPick(p)}},h('b',null,playerName(p)),h('span',{class:'muted'},describe(p)),InjuryTag(p));
 /** Arrow keys between a search box and the results under it. */
 export function wireResultKeys(input,results){

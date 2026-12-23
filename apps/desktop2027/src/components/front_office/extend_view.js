@@ -2,6 +2,7 @@
 import {h} from '../../lib/dom.js';
 import {Segmented} from '../controls/controls.js';
 import {extensionPrice,loadedPrice,leagueExtension} from '../../data/cap_team.js';
+import {positionText} from '../../data/player_index.js';
 import {priceNote} from '../../data/league_answers.js';
 import {askLeague} from '../kit/act.js';
 import {loadedLeast} from '../../data/cap_extension.js';
@@ -35,6 +36,6 @@ export function ExtendView(team,{selected,onSelect}){
   show();ask();
  };
  draw();
- return [block('Extend a contract',when,h('div',{class:'fo-controls'},field('Player','fo-extend-player',list.map(r=>[r.id,r.name+' · '+(r.pos??r.rawPos)]),row.id,v=>{row=list.find(r=>r.id===v);onSelect(v);draw();}),
+ return [block('Extend a contract',when,h('div',{class:'fo-controls'},field('Player','fo-extend-player',list.map(r=>[r.id,r.name+' · '+positionText(r)]),row.id,v=>{row=list.find(r=>r.id===v);onSelect(v);draw();}),
   Segmented({name:'fo-extend-shape',label:'Length and shape',options:SHAPES,value:shape,onChange:v=>{shape=v;draw();}})),box,out)];
 }

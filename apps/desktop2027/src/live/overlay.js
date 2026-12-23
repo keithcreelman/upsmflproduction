@@ -67,7 +67,7 @@ function injuriesPart(s, read, people) {
   need(all && Object.keys(all).length >= 100, 'injury coverage');
   for (const p of people) {
     const v = all[p.playerId], said = v?.mfl?.status || v?.roster?.status; if (!said) continue;
-    const status = INJURY[said]; if (!status) continue;   // practice-squad and similar roster words are not injuries
+    const status = INJURY[said] ?? (v.mfl?.status ? said : null); if (!status) continue;   // practice-squad and similar roster words are not injuries; a word on MFL's own injury list always is
     const was = earlier.get(p.playerId), detail = v.mfl?.details || v.report?.injury || (was?.status === status ? was.detail : null) || null;
     rows.push({ playerId: p.playerId, status, detail, expectedReturn: was && was.status === status && was.detail === detail ? was.expectedReturn : null });
   }
@@ -161,6 +161,7 @@ function finishedWeek(s, week, read) {
   if (set.length) need(set.join() === games.map((g) => pairKey(g.franchiseA, g.franchiseB)).sort().join(), `week ${week} pairings`);
   bracketWeek(s, week, games);
   return { postseason: { currentWeek: Math.min(week + 1, s.throughWeek + 3), finalThrough: week, completed: [...s.postseason.completed, ...games], upcoming: s.postseason.upcoming.filter((g) => g.week > week) },
+    resultReads: [...(s.resultReads ?? []), { week, readAt: read.readAt }],
     postseasonLineups: { ...s.postseasonLineups, rows: [...s.postseasonLineups.rows, ...rows.sort((a, b) => (a.franchiseId < b.franchiseId ? -1 : 1))] } };
 }
 /** One more week of every player's scores. Used only for a week the league's own results already gave, and only when every score in those results is
@@ -171,7 +172,7 @@ function everyonePart(s, week, read) {
   for (const line of s.postseasonLineups.rows) if (line.week === week) for (const p of line.players) need((d.players[p.playerId] ?? null) === p.points, `week ${week} scores differ`);
   const known = new Set([...s.rosters.rows, ...s.market.rows, ...s.everyone.rows].map((r) => r.playerId)), had = new Map(s.everyone.rows.map((r) => [r.playerId, r.weeks]));
   const rows = [...known].filter((id) => had.has(id) || Object.hasOwn(d.players, id)).map((id) => ({ playerId: id, weeks: [...(had.get(id) ?? Array(week - 1).fill(null)), d.players[id] ?? null] }));
-  return { everyone: { ...s.everyone, throughWeek: week, rows } };
+  return { everyone: { ...s.everyone, throughWeek: week, later: [...(s.everyone.later ?? []), { week, readAt: read.readAt }], rows } };
 }
 /** MFL's projections, only for the week being played. */
 function projectionsPart(s, read) {

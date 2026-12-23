@@ -4,7 +4,7 @@ import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
 import {VerifiedStandings,STANDINGS_VIEWS} from '../components/standings/standings_verified.js';
 import {etClock} from '../live/when.js';
 import {VerifiedScores} from '../components/standings/scores_verified.js';
-import {standingsLine,resultsLine,liveWeekLine} from '../components/standings/as_of.js';
+import {standingsLine,gamesLine} from '../components/standings/as_of.js';
 import {Champions,ERAS} from '../components/league/champions.js';
 import {FranchiseProfile,FranchiseList,PROFILE_VIEWS} from '../components/league/franchise.js';
 import {currentWeek,lastWeek} from '../components/league/season_model.js';
@@ -60,8 +60,8 @@ function recordedLeague(snapshot,franchise){
   Transactions:()=>state.view==='Traded picks'?VerifiedTradedPicks(snapshot,id):VerifiedMoves(snapshot,id),
   History:()=>Champions(snapshot.champions,snapshot.season,state.era,(era,focus)=>set({era},focus)),
   Calendar:()=>VerifiedCalendar(snapshot.calendar)};
- const stamp=active==='Transactions'&&snapshot.live?.moves?'Live · as of '+etClock(snapshot.live.moves):active==='Standings'&&snapshot.live?.standings?standingsLine(snapshot):active==='Scores & Schedule'&&(snapshot.live?.week||snapshot.live?.weeks)?liveWeekLine(snapshot)??resultsLine(snapshot):'Updated '+snapshotDateLabel(snapshot.snapshotDate);
- function draw(){panel.replaceChildren();append(panel,[heading,tabs(),body[active]()]);}
+ const stamp=h('span'),dated=()=>active==='Transactions'&&snapshot.live?.moves?'Live · as of '+etClock(snapshot.live.moves):active==='Scores & Schedule'||active==='Standings'&&state.view==='Playoff picture'?gamesLine(snapshot):active==='Standings'&&snapshot.live?.standings?standingsLine(snapshot):active==='Franchises'&&snapshot.live?.teams?'Rosters and contracts as of '+etClock(snapshot.live.teams):'Updated '+snapshotDateLabel((active==='Calendar'?snapshot.calendar:active==='Franchises'?snapshot.rosters:snapshot).snapshotDate);
+ function draw(){stamp.textContent=dated();panel.replaceChildren();append(panel,[heading,tabs(),body[active]()]);}
  draw();
  return h('div',{class:'pg research-page lg-page'},PageHead({title:'League',stamp}),SectionTabs({area:'league',label:'League sections',sections,active}),panel);
 }
