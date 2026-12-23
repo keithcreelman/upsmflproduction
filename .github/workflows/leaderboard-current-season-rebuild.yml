@@ -106,7 +106,10 @@ jobs:
       - name: Pick season and alias
         run: |
           SEASON="${IN_SEASON}"
-          [ -n "$SEASON" ] || SEASON="$(date -u +%Y)"
+          # The season the refresh just loaded: nflverse's rule, which moves up on the Thursday after Labor Day.
+          # Never the calendar year: from January 1 that would ask for a season with no games (refused) and leave the
+          # finished season without its Week 17 numbers (#1291).
+          [ -n "$SEASON" ] || SEASON="$(python3 scripts/nfl_stats_season.py)"
           echo "SEASON=$SEASON" >> "$GITHUB_ENV"
 
           # workflow_run and a cron-less dispatch both send no pos input, so
