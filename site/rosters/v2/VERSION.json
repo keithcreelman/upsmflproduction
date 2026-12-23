@@ -1,8 +1,8 @@
 {
   "module": "front_office_v2",
-  "version": "2.2.2",
-  "released": "2026-11-14",
-  "checkpoint": 18,
-  "scope": "Rosters: default order is by position (QB, RB, WR, TE, K, P, DL, LB, DB) with IR then Taxi at the bottom, on both Performance and Contract; a column tap still sorts by that column.",
+  "version": "2.2.3",
+  "released": "2026-12-23",
+  "checkpoint": 19,
+  "scope": "Contracts: extension and Mid-Year windows show the exact closing time (ET) and time left, soonest first; a page left open keeps counting down and drops each window as it closes; Rosters says what closes within 48 hours.",
   "next": "Extend the next-season ledger route to cover 2+ years out if a future need requires it; Full contract-history performance, Trade Hub player preselect, 2027 tag-VALUE projection (parked until season start)"
 }
