@@ -8,7 +8,7 @@ import {sha256,parseManifest} from './lib/dist_manifest.mjs';
 import {HEADERS} from './lib/dist_config.mjs';
 import {PIN} from './deploy_hosted_snapshot.mjs';
 
-export const HOSTS=Object.freeze(['https://ups-desktop2-test.pages.dev','https://7c6985ca.ups-desktop2-test.pages.dev']);
+export const HOSTS=Object.freeze(['https://ups-desktop2-test.pages.dev','https://9d9af2ce.ups-desktop2-test.pages.dev']);
 export const FILES=Object.freeze([['/','index.html'],['/build.json','build.json'],['/js/data/standings_local.js','js/data/standings_local.js'],['/js/app.js','js/app.js']]);
 // Checked in every build that has it. The full UPS Center issues name owners, so a build pinned with them must serve exactly those bytes.
 export const ARTICLES=Object.freeze(['/js/data/center_articles.js','js/data/center_articles.js']);
