@@ -14,13 +14,13 @@ import {checkLoggedOut,SNAPSHOT_PATHS} from './verify_private_deploy.mjs';
 
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const PIN=Object.freeze({
- commit:'a206fee98f5fc5a3535d34b7f3dc07c023d2746f',
- buildId:'t1c-a206fee9-aad29035',
- digest:'aad290353991cfe327ba3219f41b1cb7c060427d551325a1acb7b72aabaee2f0',
- manifest:'1f8b647d1b5165fe85b0953c13edaa3db454508f61f0067da2bd296d23fb9853',
- snapshotSha256:'24c71d34745b27092310733496284a660f2d6e2be72ec254cb477e056bc32de1',
+ commit:'48ebb324e73ec462425165d07998b618abd92f35',
+ buildId:'t1c-48ebb324-70d69724',
+ digest:'70d69724e1acca2f027480566f393094f467b8add81d3e4d65aae4acb39bcce2',
+ manifest:'9104f24057be272f41fedc94ea5f73d91ee8549ca3050ed3e052bd986996a594',
+ snapshotSha256:'90cf289629e598744e9241bf179128756dd3a67a7b4129110b8ecfa10587125c',
  articlesSha256:'4da085ba74ab539b53688d262d0b1251da580a5a841c52a43ae21322c36f22b2',
- sourceDate:'2026-12-22',pass:456
+ sourceDate:'2026-12-22',pass:562,network:'read-only'
 });
 const MAIN='https://ups-desktop2-test.pages.dev';
 const PREVIOUS='https://9d9af2ce.ups-desktop2-test.pages.dev';
