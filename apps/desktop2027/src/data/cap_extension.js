@@ -26,3 +26,14 @@ export function priceExtension(i){
  const tcv=salary+next*i.years,guaranteed=tcv>4000?Math.round(tcv*0.75):Math.max(0,tcv-salary);
  return {ok:true,years:i.years,average,raise,next,salary,schedule:[salary,...Array(i.years).fill(next)],tcv,guaranteed};
 }
+/** The least either added year may be when a two-year extension is loaded: 20% of the two together, up to the next $1,000. */
+export const loadedLeast=price=>Math.max(1000,Math.ceil(price.next*2*20/100/1000)*1000);
+/** A two-year extension with its two added years moved apart. price: a two-year answer from priceExtension. first: dollars for the first added year. */
+export function loadExtension(price,first){
+ const least=loadedLeast(price),second=price.next*2-first,money=n=>'$'+n.toLocaleString('en-US');
+ if(price.years!==2)return {ok:false,reason:'Only a two-year extension can be loaded.'};
+ if(!Number.isInteger(first)||first%1000)return {ok:false,reason:'Use whole thousands.'};
+ if(first<least||second<least)return {ok:false,reason:'Each added year must be at least '+money(least)+', 20% of the '+money(price.next*2)+' total.'};
+ if(first===second)return {ok:false,reason:'Equal years are the even two-year extension.'};
+ return {...price,schedule:[price.salary,first,second],added:[first,second],loaded:first>second?'FL':'BL'};
+}

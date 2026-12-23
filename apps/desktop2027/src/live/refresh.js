@@ -3,6 +3,7 @@
 // with its own time (overlay.js); a full failure changes nothing.
 import { overlay } from './overlay.js';
 import { BUILT_LEAGUE, LEAGUE, setLeague } from '../data/league_now.js';
+import { READS as OFFERED } from './reads.js';
 import { currentWeek, isFinal, lastFinalWeek } from '../components/league/season_model.js';
 const READS = ['rosters', 'contracts', 'injuries', 'adjustments', 'transactions'];
 const AGAIN_MS = 5 * 60 * 1000, LOOK_MS = 30 * 1000, STANDINGS_MS = 30 * 60 * 1000;
@@ -10,8 +11,10 @@ const good = (r) => !!r && r.state === 'ready' && !!r.data;
 
 /** What doesn't change once it is true is asked once a visit: a finished week's results, and the finished regular season's standings.
  *  A later refresh that can't be read never takes a finished week away again. */
-export function createFinished({ built, load, now: clock = Date.now }) {
-  let games = null, standings = null, refused = null; const weeks = {}, pairs = {};
+export function createFinished({ built, load, now: clock = Date.now, offered = OFFERED }) {
+  let games = null, standings = null, refused = null; const weeks = {}, pairs = {}, everyone = {};
+  // Two reads this site can use when it has them. While it doesn't, the saved copy stays, with its own date on the page.
+  const scoresOfAll = !!built.everyone && offered.includes('allScores'), projects = !!built.projections && offered.includes('projections');
   const first = built.postseason ? currentWeek(built) : null, saved = built.postseason ? lastFinalWeek(built) : null, last = built.throughWeek + 3;
   return {
     async read(force) {
@@ -22,24 +25,28 @@ export function createFinished({ built, load, now: clock = Date.now }) {
       const done = games ? Math.min(games.data.lastCompleteWeek, last) : saved, now = Math.min(done + 1, last), use = { ...weeks }, wait = [];
       // force: the lineup for that week may have been read while it was still being played
       for (let w = saved + 1; w <= done; w++) if (!weeks[w]) wait.push(load('scores', { week: w }, { force: true }).then((r) => { use[w] = r; }));
+      const all = { ...everyone }; if (scoresOfAll) for (let w = built.everyone.throughWeek + 1; w <= done; w++) if (!all[w]) wait.push(load('allScores', { week: w }, { force: true }).then((r) => { all[w] = r; }));
+      // not forced: projections change a few times a week, so the read's own age limit decides when to ask again
+      let projections = null; if (projects && now > done) wait.push(load('projections', { week: now }).then((r) => { projections = r; }));
       if (now > first && now > done) wait.push(load('scores', { week: now }, { force }).then((r) => { use[now] = good(r) ? r : pairs[now] ?? r; }));
       const [liveScores, table2] = await Promise.all([now > first ? load('liveScores', { week: now }, { force }) : scores, table, ...wait]);
-      return { games: asked, weeks: use, liveScores, standings: table2 };
+      return { games: asked, weeks: use, liveScores, standings: table2, ...(scoresOfAll ? { allScores: all } : {}), ...(projects ? { projections } : {}) };
     },
     /** Keeps only what the overlay accepted. */
     accept(next, reads) {
       if (next.live.standings) standings = reads.standings; else if (good(reads.standings)) refused = reads.standings;   // a table that differs is asked for again only now and then
       const now = built.postseason && currentWeek(next); if (now > first && reads.weeks?.[now] && !next.notUpdated.pairings) pairs[now] = reads.weeks[now];   // used again only for who plays whom
       for (let w = saved + 1; built.postseason && isFinal(next, w); w++) if (reads.weeks?.[w]) weeks[w] = reads.weeks[w];
+      if (built.everyone) for (let w = built.everyone.throughWeek + 1; w <= next.everyone.throughWeek; w++) if (reads.allScores?.[w]) everyone[w] = reads.allScores[w];
     },
   };
 }
 
-export function createRefresh({ live, onChange, doc = document, now = Date.now, every = setInterval, stop = clearInterval, built = BUILT_LEAGUE }) {
+export function createRefresh({ live, onChange, doc = document, now = Date.now, every = setInterval, stop = clearInterval, built = BUILT_LEAGUE, offered = OFFERED }) {
   let state = Object.freeze({ state: live.connected ? 'loading' : 'not_connected', readAt: null }), running = null, tried = 0;
   const set = (s) => { state = Object.freeze(s); onChange(state); };
   const load = (name, args, opts) => live.reads.load(name, args, opts).catch(() => null);
-  const finished = live.connected && built ? createFinished({ built, load, now }) : null, memory = {};
+  const finished = live.connected && built ? createFinished({ built, load, now, offered }) : null, memory = {};
   function run({ force = false, quiet = false } = {}) {
     if (!live.connected || !built) return Promise.resolve(state);
     if (running) return running;

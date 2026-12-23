@@ -8,16 +8,18 @@ import {POSITIONS,snapshotDateLabel} from '../../format/index.js';
 import {Note} from '../../screens/shared.js';
 import {openPlayerProfile} from './profile.js';
 import {PlayerPicker} from './search.js';
-import {PlayerButton,StarButton,TeamMark,WeekStrip,WeekLegend,SalaryCell,salaryOf,contractOf,points,rankText,rankOf,watchlist,comparison,COMPARE_LIMIT} from './parts.js';
+import {PlayerButton,StarButton,TeamMark,WeekStrip,WeekLegend,SalaryCell,salaryOf,contractOf,points,projectedCell,projectedNote,freeAgentScores,rankText,rankOf,watchlist,comparison,COMPARE_LIMIT} from './parts.js';
 
 export const PAGE_SIZE=50;
+/** Who is ranked, in one sentence, for every page that shows a rank. */
+export const rankNote=index=>index.basis==='everyone'?'Ranks are by position among every player with a score.':'Ranks are by position among players on UPS active rosters.';
 const RECENT_MINIMUM=3;
 export const PRESETS=Object.freeze([['all','All'],['free','Free agents'],['expiring','Expiring'],['recent','Recent performers'],['injured','Injured'],['mine','My roster'],['watch','Watchlist']]);
 /** Which players a preset keeps. Pure, so the counts can be tested without a page. */
 export const inPreset=(p,preset,{franchiseId,season,watched=new Set()}={})=>preset==='free'?!p.franchiseId:preset==='expiring'?p.contract?.endSeason===season:
  preset==='recent'?p.recentGames>=RECENT_MINIMUM:preset==='injured'?p.injury!==null:preset==='mine'?p.franchiseId===franchiseId:preset==='watch'?watched.has(p.id):true;
 const VALUE=Object.freeze({pointsRank:p=>p.pointsRank?.rank??null,ppgRank:p=>p.ppgRank?.rank??null,name:p=>p.name,franchiseId:p=>p.franchiseId?franchiseById(p.franchiseId).name:null,games:p=>p.games||null,
- points:p=>p.points,ppg:p=>p.ppg,lastFour:p=>p.lastFour,salary:salaryOf,contract:p=>p.contract?.remainingYears??null});
+ points:p=>p.points,ppg:p=>p.ppg,lastFour:p=>p.lastFour,recentPPG:p=>p.recentPPG??null,projected:p=>p.projected??null,salary:salaryOf,contract:p=>p.contract?.remainingYears??null});
 /** Unknown values go last in either direction; ties fall back to the name, then the player number, so an order never changes by chance. */
 export function sortPlayers(players,{key,dir}){
  const value=VALUE[key],sign=dir==='desc'?-1:1;
@@ -53,7 +55,7 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
   {key:'name',label:'Player',id0:true,sortable:true,render:p=>PlayerButton(p,open,{pos:filters.pos==='all'})},{key:'franchiseId',label:'UPS',sortable:true,render:TeamMark},
   {key:'games',label:'G',num:true,sortable:true,render:p=>String(p.games)},{key:'points',label:'Pts',num:true,sortable:true,render:p=>points(p.points)},{key:'ppg',label:'PPG',num:true,sortable:true,render:p=>p.ppg===null?h('span',{class:'muted'},'None'):points(p.ppg)},
   {key:'lastFour',label:'Last 4 G',num:true,sortable:true,render:p=>p.lastFour===null?h('span',{class:'muted'},'None'):points(p.lastFour)},{key:'salary',label:index.season+' salary',num:true,sortable:true,render:p=>SalaryCell(p)},
-  {key:'contract',label:'Contract',sortable:true,render:contractOf},{key:'weeks',label:'Weeks 1–'+index.through+' (weekly finish)',render:p=>p.games?WeekStrip(p):h('span',{class:'muted'},'No UPS scores')}
+  {key:'contract',label:'Contract',sortable:true,render:contractOf},{key:'weeks',label:'Weeks 1–'+index.through+' (weekly finish)',render:p=>p.games?WeekStrip(p):h('span',{class:'muted'},p.fullSeason?'No scores':'No UPS scores')}
  ].map(c=>VALUE[c.key]?{...c,sortValue:()=>0}:c); // Rows arrive already sorted across every player, not only the ones on screen.
  function refresh(){
   const watched=watch.ids(),base=saved?index.players.filter(p=>watched.has(p.id)):index.players;
@@ -74,9 +76,10 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
  refresh();
  return [saved?null:presets.node,position.node,
   h('div',{class:'fo-controls player-controls'},h('label',{class:'fo-field player-search',for:'players-search'},'Player search',query),h('label',{class:'fo-field',for:'players-team'},'UPS franchise',team),reset),
-  h('p',{class:'research-context'},'Regular season '+index.season+' · Weeks 1–'+index.regularThrough+' · UPS playoff weeks not included',h('span',{class:'muted'},'Ranks are by position among players on UPS active rosters. PPG rank needs '+index.ppgMinimum+' games.')),
+  h('p',{class:'research-context'},'Regular season '+index.season+' · Weeks 1–'+index.regularThrough+' · UPS playoff weeks not included',h('span',{class:'muted'},rankNote(index)+' PPG rank needs '+index.ppgMinimum+' games.')),
   count,result,more,tray,WeekLegend(),
-  h('details',{class:'player-how'},h('summary',null,'How ranks and games work'),Note('G counts weeks with a UPS score. MFL keeps a score only for weeks a player was on a UPS active roster, so weeks as a free agent, on the taxi squad or on injured reserve have none, and a total can be lower than the player’s full season.'),
+  h('details',{class:'player-how'},h('summary',null,'How ranks and games work'),Note(index.basis==='everyone'?'G counts weeks with a score. Every week MFL scored a player counts, whoever had him that week. A week with no score stays blank.':'G counts weeks with a score. For a player on a UPS roster, only weeks on an active roster count, so weeks as a free agent, on the taxi squad or on injured reserve have none and his total can be lower than his full season.'),
+   freeAgentScores(index)?Note(freeAgentScores(index)+(index.basis==='everyone'?'':' Those extra weeks don’t change anyone’s rank, so most free agents show none.')):null,
    Note('Last 4 G is the average of his last four scored games. Recent performers scored in at least '+RECENT_MINIMUM+' of the last four weeks. Filters never change a rank.'),Note('Your watchlist stays in this browser. Compare picks last for this visit.'))].filter(Boolean);
 }
 export function PlayerCompare({snapshot,franchiseId}){
@@ -84,14 +87,14 @@ export function PlayerCompare({snapshot,franchiseId}){
  function draw(focus){
   const list=picks.ids().map(id=>index.byId.get(id)).filter(Boolean);
   const row=(metric,cell)=>({metric,values:list.map(cell)});
-  const rows=[row('UPS team',p=>p.franchiseId?franchiseById(p.franchiseId).name:'Free agent'),row('Position',p=>p.pos??p.rawPos),row('NFL team',p=>p.team??h('span',{class:'muted'},'Not listed')),row(index.season+' points',p=>points(p.points)),row('Points rank',p=>rankOf(p.pointsRank,p.pos)),
+  const now=index.projections,rows=[row('UPS team',p=>p.franchiseId?franchiseById(p.franchiseId).name:'Free agent'),row('Position',p=>p.pos??p.rawPos),row('NFL team',p=>p.team??h('span',{class:'muted'},p.noTeam?'No NFL team':'Not listed')),now?row('Projected, Week '+now.week,p=>projectedCell(p.projected)):null,row(index.season+' points',p=>points(p.points)),row('Points rank',p=>rankOf(p.pointsRank,p.pos)),
    row('Points per game',p=>points(p.ppg)),row('PPG rank',p=>rankOf(p.ppgRank,p.pos)),row('Games',p=>String(p.games)),row('Last 4 games',p=>points(p.lastFour)),row(index.season+' salary',p=>SalaryCell(p,false)),row('Contract',contractOf),
-   row('Injury',p=>p.injury?p.injury.status:p.franchiseId?'Not listed':h('span',{class:'muted'},'Not recorded')),row('Weekly finish',p=>p.games?WeekStrip(p):h('span',{class:'muted'},'No UPS scores'))];
+   row('Injury',p=>p.injury?p.injury.status:p.franchiseId||p.injuryRead?'Not listed':h('span',{class:'muted'},'Not recorded')),row('Weekly finish',p=>p.games?WeekStrip(p):h('span',{class:'muted'},p.fullSeason?'No scores':'No UPS scores'))].filter(Boolean);
   const add=PlayerPicker({id:'compare-add',label:'Add a player',index,exclude:p=>picks.has(p.id),onPick:p=>{picks.add(p.id);draw(true);}});
   host.replaceChildren(...[picks.full?Note('Compare holds '+COMPARE_LIMIT+' players. Remove one to add another.'):add,
    list.length?h('div',{class:'fo-results'},DataTable({caption:'Player comparison',tableClass:'player-compare-table',columns:[{key:'metric',label:'',id0:true},...list.map((p,i)=>({key:'p'+i,render:r=>r.values[i],
     label:h('span',{class:'player-compare-head'},h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>openPlayerProfile(p.id,e.currentTarget,{snapshot,onClose:()=>draw()})}},playerName(p)),h('button',{type:'button',class:'ubtn sm','aria-label':'Remove '+playerName(p),on:{click:()=>{picks.remove(p.id);draw(true);}}},'Remove'))}))].map(c=>c.key==='metric'?{...c,label:h('span',{class:'sr-only'},'Measure')}:c),rows})):Note('Nobody picked yet. Add players here, or tick Cmp beside players in Browse.'),
-   list.length===1?Note('Add one more player to compare.'):null,Note('Ranks are by position among players on UPS active rosters. Weeks 1–'+index.through+'.')].filter(Boolean));
+   list.length===1?Note('Add one more player to compare.'):null,Note(rankNote(index)+' Weeks 1–'+index.through+'.'),list.length&&now?Note(projectedNote(index)):null,list.some(p=>p.fullSeason)?Note(freeAgentScores(index)):null].filter(Boolean));
   if(focus)(host.querySelector('#compare-add')||host.querySelector('button'))?.focus();
  }
  draw();return [host];

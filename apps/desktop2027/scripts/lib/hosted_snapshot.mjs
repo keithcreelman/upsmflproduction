@@ -21,6 +21,7 @@ import {readTrackedSeeds,readTrackedSeedDetail} from './seeds_snapshot.mjs';
 import {readTrackedCalendar,CALENDAR_KEYS} from './league_calendar_snapshot.mjs';
 import {readTrackedCenter,allowedSection} from './center_snapshot.mjs';
 import {readTrackedTransactions,MOVE_KINDS,REF} from './transactions_snapshot.mjs';
+import {readPinnedEveryone} from './everyone_snapshot.mjs';
 import {readTrackedArticles,validateArticles} from './center_articles.mjs';
 import {PINS} from './source_pins.mjs';
 import {SECRET_PATTERNS,NETWORK_CODE_PATTERNS} from '../deploy_private.mjs';
@@ -42,11 +43,23 @@ const list=(v,n,fields,label)=>{
  if(!Array.isArray(v)||(n!==null&&v.length!==n))refuse('unexpected row count in '+label);
  for(const row of v)obj(row,fields,label);
 };
+// Every player's weekly scores and the current week's projections: exact fields, one row a player, only finite numbers, and the one week they are for.
+const AT=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/;
+function validateEveryone(s){
+ const unique=(rows,label)=>{if(new Set(rows.map(r=>r.playerId)).size!==rows.length||rows.some(r=>!/^\d{1,10}$/.test(r.playerId)))refuse(label);};
+ obj(s.everyone,keys('readAt throughWeek checkedScores rows'),'all player scores');
+ list(s.everyone.rows,null,keys('playerId weeks'),'all player score rows');unique(s.everyone.rows,'all player score rows');
+ const through=s.everyone.throughWeek;
+ if(!AT.test(s.everyone.readAt)||!Number.isInteger(through)||through<s.throughWeek||through>=s.postseason.currentWeek||s.everyone.rows.some(r=>!Array.isArray(r.weeks)||r.weeks.length!==through||r.weeks.some(v=>v!==null&&!Number.isFinite(v))||r.weeks.every(v=>v===null)))refuse('all player scores');
+ obj(s.projections,keys('week readAt rows'),'projections');
+ list(s.projections.rows,null,keys('playerId points'),'projection rows');unique(s.projections.rows,'projection rows');
+ if(!AT.test(s.projections.readAt)||s.projections.week!==through+1||s.projections.rows.some(r=>!Number.isFinite(r.points)))refuse('projections');
+}
 // Exact keys at EVERY object level. Provenance, values and counts are in addition
 // independently reconstructed by the existing pinned Git blob readers below.
 export function validateProjection(s){
  const T=PINS.totals;
- obj(s,keys('snapshotDate season throughWeek sourceCommit sourceCommitUtc rows matchups rosters playerScores contracts market draft postseason injuries seeds calendar center transactions seedDetail postseasonLineups champions'),'root');
+ obj(s,keys('snapshotDate season throughWeek sourceCommit sourceCommitUtc rows matchups rosters playerScores contracts market draft postseason injuries seeds calendar center transactions seedDetail postseasonLineups champions everyone projections'),'root');
  if(s.snapshotDate!==SOURCE.snapshotDate||s.season!==SOURCE.season||s.throughWeek!==SOURCE.throughWeek||s.sourceCommit!==SOURCE.commit||s.sourceCommitUtc!==SOURCE.commitUtc)refuse('snapshot provenance');
  list(s.rows,12,keys('franchiseId wins losses ties pointsFor pointsAgainst'),'standings');
  list(s.matchups,222,keys('week franchiseA franchiseB pointsA pointsB resultA resultB'),'matchups');
@@ -66,8 +79,10 @@ export function validateProjection(s){
   list(row.subtotals,3,keys('status amounts'),'cap subtotals');
   if(row.operativeRoom!==null||![row.gross,...row.subtotals.map(x=>x.amounts)].every(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite)))refuse('cap values');
  }
- obj(s.market,keys('snapshotDate sourceCommit throughWeek directoryAsOf rows identified'),'market');
- list(s.market.rows,T.free,keys('playerId name position nameSource locked scoredWeeks ppg recentWeeks recentPPG'),'market rows');
+ obj(s.market,keys('snapshotDate sourceCommit throughWeek directoryAsOf teamsAt rows identified'),'market');
+ list(s.market.rows,T.free,keys('playerId name position nflTeam nameSource locked scoredWeeks ppg recentWeeks recentPPG'),'market rows');
+ if(s.market.rows.some(r=>r.nflTeam!==null&&!/^[A-Z]{2,3}$/.test(r.nflTeam)))refuse('NFL team');
+ validateEveryone(s);
  obj(s.draft,keys('inventory history snapshotDate inventoryAt olderAt historyAt sourceCommit assetsCommit verifiedSelections olderMismatches'),'draft');
  list(s.draft.inventory,60,keys('year round originalFranchiseId holderFranchiseId olderRecordDiffers'),'draft picks');
  list(s.draft.history,T.history,keys('year round slot franchiseId playerId name position'),'draft history');
@@ -107,7 +122,7 @@ export function validateProjection(s){
  };
  // The schema above covers all deliberately nested objects. Reject object/array
  // substitution into every ordinary scalar field by checking allowed paths.
- const nested=new Set(['rows','matchups','rosters','playerScores','contracts','market','draft','lineups','players','weeks','summaries','subtotals','gross','amounts','aavSegments','salarySchedule','inventory','history','postseason','completed','upcoming','injuries','seeds','calendar','center','issues','sections','transactions','added','removed','seedDetail','postseasonLineups','champions']);
+ const nested=new Set(['rows','matchups','rosters','playerScores','contracts','market','draft','lineups','players','weeks','summaries','subtotals','gross','amounts','aavSegments','salarySchedule','inventory','history','postseason','completed','upcoming','injuries','seeds','calendar','center','issues','sections','transactions','added','removed','seedDetail','postseasonLineups','champions','everyone','projections']);
  const check=(v)=>{
   if(Array.isArray(v)){for(const x of v)check(x);return;}
   if(v&&typeof v==='object'){for(const [k,x] of Object.entries(v)){if(x!==null&&typeof x==='object'&&!nested.has(k))refuse('nested scalar field');check(x);}return;}
@@ -116,7 +131,8 @@ export function validateProjection(s){
  check(s);
  return s;
 }
-export function readPinnedProjection(root){
+/** The daily snapshot's own parts, before the separately captured player exports are put beside them. */
+export function readPinnedBase(root){
  const s={...readTrackedSnapshot(root),rosters:readTrackedRosters(root)};
  s.playerScores=readTrackedPlayerScores(root,s);
  s.contracts=readTrackedContracts(root,s);
@@ -131,7 +147,11 @@ export function readPinnedProjection(root){
  s.calendar=readTrackedCalendar(root);
  s.center=readTrackedCenter(root);
  s.transactions=readTrackedTransactions(root,s);
- return validateProjection(s);
+ return s;
+}
+export function readPinnedProjection(root){
+ const s=readPinnedBase(root);
+ return validateProjection({...s,...readPinnedEveryone(root,s)});
 }
 export const readPinnedArticles=(root,s)=>readTrackedArticles(root,s.center);
 export function candidateHeaders(){

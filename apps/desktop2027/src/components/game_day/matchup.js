@@ -3,7 +3,7 @@ import {h} from '../../lib/dom.js';
 import {Identity} from '../identity/identity.js';
 import {DataTable} from '../table/table.js';
 import {FranchiseCell,PositionChip} from '../cell/cell.js';
-import {PlayerButton} from '../player/parts.js';
+import {PlayerButton,projectedTotal,totalText,projectedNote} from '../player/parts.js';
 import {openPlayerProfile} from '../player/profile.js';
 import {playerIndex} from '../../data/player_index.js';
 import {franchiseById} from '../../data/sim_franchises.js';
@@ -37,6 +37,14 @@ function standing(snapshot,week,id,o){
  const a=liveTeam(snapshot,week,id),b=liveTeam(snapshot,week,o);if(!a?.started||!b?.started||a.points==null||b.points==null)return null;
  const by=Math.round((a.points-b.points)*10)/10;return fname(id)+(by===0?' is level':(by>0?' leads by ':' trails by ')+Math.abs(by).toFixed(1));
 }
+/** A team's projected total for a week still to be played, from the starters MFL has for it. Null when either isn't known. It never stands in for a score. */
+export function projectedFor(snapshot,week,id){
+ const index=playerIndex(snapshot),line=snapshot.liveLineups?.week===week?snapshot.liveLineups.rows.find(r=>r.franchiseId===id):null;
+ if(!line||index.projections?.week!==week||isFinal(snapshot,week))return null;
+ const sum=projectedTotal(line.starters.map(x=>index.byId.get(x)??null));return sum.total===null?null:sum;
+}
+const projectedLine=(snapshot,week,id)=>{const t=projectedFor(snapshot,week,id);return t?h('span',{class:'gd-projected'},'Projected ',h('b',null,totalText(t))):null;};
+export const projectedWhen=(snapshot,week,ids)=>ids.some(id=>projectedFor(snapshot,week,id))?projectedNote(playerIndex(snapshot)):null;
 export function WeekPicker(snapshot,week,last,onWeek){
  const step=(n,label)=>h('button',{type:'button',class:'ubtn sm',id:'gd-week-'+(n<0?'back':'next'),disabled:week+n<1||week+n>last,'aria-label':label,on:{click:()=>onWeek(week+n,'gd-week-'+(n<0?'back':'next'))}},n<0?'‹':'›');
  return h('div',{class:'gd-weekbar'},step(-1,'Previous week'),h('label',{for:'gd-week',class:'sr-only'},'Week'),
@@ -48,7 +56,7 @@ export function ScoreBand(snapshot,id,mine,selected,onOpponent){
   const o=otherTeam(g,id),found=bracketGame(snapshot,week,id,o),pressed=games.length>1&&o===selected;
   const body=[h('span',{class:'gd-game-no'},games.length>1?'Game '+(i+1)+' of '+games.length:found?found.side.name+' · '+found.name:'Your game'),
    h('span',{class:'gd-vs'},Identity({franchise:franchiseById(o),slot:'tableCell'}),h('b',null,'vs '+fname(o))),
-   big(snapshot,week,o,final?pointsOf(g,o):null),
+   big(snapshot,week,o,final?pointsOf(g,o):null),projectedLine(snapshot,week,o),
    final?h('span',{class:'gd-margin'},resultChip(resultOf(g,id)),' ',says(g,id)):standing(snapshot,week,id,o)?h('span',{class:'gd-margin'},standing(snapshot,week,id,o)):null,
    left(liveTeam(snapshot,week,o))?h('span',{class:'muted cap'},left(liveTeam(snapshot,week,o))):null];
   // More than one opponent this week: each card picks whose lineup is shown beside yours.
@@ -57,7 +65,7 @@ export function ScoreBand(snapshot,id,mine,selected,onOpponent){
  const seed=seedLabel(rows,id);
  return h('div',{class:'gd-band',role:'group','aria-label':'Week '+week+' scores'},
   h('div',{class:'gd-card gd-you'},h('span',{class:'gd-game-no'},weekLine(snapshot,week)),h('span',{class:'gd-vs'},Identity({franchise:franchiseById(id),slot:'tableCell'}),h('b',null,fname(id))),
-   mine.points==null&&!games.length?null:big(snapshot,week,id,mine.points),
+   mine.points==null&&!games.length?null:big(snapshot,week,id,mine.points),projectedLine(snapshot,week,id),
    mine.bye||final?h('span',{class:'gd-margin'},mine.bye?'Round 1 bye':games.length?record(w,l,t)+' this week':'No game this week'):null,left(liveTeam(snapshot,week,id))?h('span',{class:'muted cap'},left(liveTeam(snapshot,week,id))):null,seed?h('span',{class:'muted cap'},'Seed '+seed):null),
   games.map(card),
   mine.bye?h('div',{class:'gd-card'},h('span',{class:'gd-game-no'},'Round 1'),h('span',{class:'gd-vs'},h('b',null,'Bye')),h('p',{class:'muted'},'Seeds 1 and 2 on each side skip Round 1 and play in Week '+(week+1)+'.')):null);

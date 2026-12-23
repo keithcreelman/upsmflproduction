@@ -53,8 +53,8 @@ test('Game Day and League: current week, section addresses, slots, brackets, sta
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 });
 /** Stands in for a connected copy: made-up rosters, lineups, game times and scores, handed to the page's own modules. Nothing is requested. */
-export async function connect(page,{mine,fid=mine,games=true}={}){
- await page.evaluate(async({mine,fid,games})=>{
+export async function connect(page,{mine,fid=mine,games=true,projected=false}={}){
+ await page.evaluate(async({mine,fid,games,projected})=>{
   const act=await import('/js/components/kit/act.js'),now=await import('/js/data/league_now.js'),L=now.BUILT_LEAGUE,shape=['QB','RB','RB','WR','WR','TE','RB','WR','QB','PK','PN','DT','DE','LB','LB','CB','S','DB'];
   const ids=L.rows.map(r=>r.franchiseId),teams=ids.map((id,t)=>({id,name:'Sample',players:[...shape,'RB','WR','LB','RB'].map((position,i)=>({id:String(9000+t*50+i),name:'Test '+position+' '+i,position,nflTeam:i%2?'BBB':'AAA',status:i===21?'taxi':'active',bye:null})),starters:shape.map((_,i)=>String(9000+t*50+i))}));
   const at=1797984000,data={rosters:{week:16,teams},games:{week:16,teams:{AAA:{opp:'BBB',isHome:true,kickoff:4102444800,status:'scheduled'},BBB:{opp:'AAA',isHome:false,kickoff:4102444800,status:'scheduled'}}}};
@@ -62,8 +62,11 @@ export async function connect(page,{mine,fid=mine,games=true}={}){
   act.setLive({connected:true,session:{current:()=>({state:'signed_in',signedIn:true,fid}),check:async()=>({signedIn:true,fid})},
    reads:{load:async n=>n==='games'&&!games?{state:'failed',data:null}:{state:'ready',data:data[n],readAt:at*1000}},
    actions:{sending:()=>false,prepare:async(id,args)=>{window.asked.push([id,args]);return {ok:true,title:'Week 16 lineup',confirm:'Submit lineup',lines:['In: Test RB 18']};},send:async()=>({outcome:'sending_off'})}});
-  now.setLeague({...L,liveWeek:{week:16,readAt:at*1000,teams:ids.map((franchiseId,i)=>({franchiseId,started:i%2===0,points:i%2===0?40+i:null,playing:i%2===0?3:0,toPlay:i%2===0?9:18}))}});
- },{mine,fid,games});
+  // projected: the same rosters in the league data, the starters MFL has, and a projection for everyone but one starter
+  const rows=teams.flatMap(t=>t.players.map(p=>({franchiseId:t.id,playerId:p.id,name:p.name,position:p.position,nflTeam:'SEA',rosterStatus:p.status==='taxi'?'TAXI_SQUAD':'ROSTER'})));
+  const extra=projected?{rosters:{...L.rosters,rows},liveLineups:{week:16,rows:teams.map(t=>({franchiseId:t.id,starters:t.starters}))},projections:{week:16,readAt:'2026-12-23T16:00:00Z',rows:rows.filter((r,i)=>i%22!==9).map((r,i)=>({playerId:r.playerId,points:r.name==='Test RB 18'?20:5}))}}:{};
+  now.setLeague({...L,...extra,liveWeek:{week:16,readAt:at*1000,teams:ids.map((franchiseId,i)=>({franchiseId,started:i%2===0,points:i%2===0?40+i:null,playing:i%2===0?3:0,toPlay:i%2===0?9:18}))}});
+ },{mine,fid,games,projected});
 }
 test('Game Day connected: live scores, both lineups, and a lineup change that is staged, checked and stopped before sending',{skip:!tools},async()=>{
  const {s,ids}=season(),server=createLocalPreview(s,{commit});await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -102,6 +105,26 @@ const finishWeek16=page=>page.evaluate(async()=>{
  const out=overlay(s,{games:ready({week:16,teams:{},lastCompleteWeek:16}),weeks:{16:ready({week:16,games,withoutOpponent:[]}),17:ready({week:17,games:[next(0,1),next(2,3),next(6,7),next(8,9)],withoutOpponent:[]})},
   standings:ready({weekly,rows:order.map((franchise_id,i)=>({franchise_id,playoff_seed:i<6?i+1:null}))})});
  now.setLeague(out);return out.notUpdated;
+});
+test('Projections: beside the score and never in its place, a dash where MFL has none, and a suggested lineup that only fills in the draft',{skip:!tools},async()=>{
+ const {s,ids}=season(),server=createLocalPreview(s,{commit});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const base='http://127.0.0.1:'+server.address().port;let browser;
+ try{
+  browser=await tools.pw.chromium.launch().catch(()=>tools.pw.chromium.launch({channel:'chrome'}));
+  for(const theme of THEMES){
+   const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await page.addInitScript(([theme,who])=>{localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'}));localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(who));},[theme,ids[2]]);
+   const clean=async at=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth),0,theme+' '+at);assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[],theme+' '+at);assert.doesNotMatch(await page.locator('main').innerText(),/undefined|NaN/,at);};
+   await page.goto(base+'/#/help');await page.waitForFunction(()=>window.__upsReady===true);await connect(page,{mine:ids[2],projected:true});
+   await page.evaluate(()=>{location.hash='#/game-day';});await page.locator('.gd-now').waitFor();const main=page.locator('main');
+   assert.equal(await page.locator('.gd-projected').count(),2);assert.equal(await page.locator('.gd-projected').first().innerText(),'Projected 85.0 (1 without)');assert.match(await main.innerText(),/42\.0/,'the real score is still there');
+   assert.match(await main.innerText(),/Projected points are MFL’s estimates for Week 16, read .* ET\. They are not scores\./);assert.doesNotMatch(await main.innerText(),/chance|win probability/i);await clean('matchup');
+   await page.getByRole('link',{name:'Lineup',exact:true}).click();await page.locator('.gd-edit').waitFor();assert.match(await page.locator('.gd-edit tfoot').innerText(),/85\.0 \(1 without\)/);
+   assert.match(await page.locator('.gd-best').innerText(),/100\.0 projected, 15\.0 more than this lineup\.[\s\S]*Start: Test RB 18 \(20\.0\)/);assert.match(await page.locator('.gd-staged').innerText(),/No changes yet/,'nothing is chosen for him');await clean('suggestion');
+   await page.click('#gd-best');assert.match(await page.locator('.gd-staged').innerText(),/Test RB 18/);assert.match(await page.locator('.gd-edit tfoot').innerText(),/100\.0/);assert.match(await page.locator('.gd-best').innerText(),/No change to your open slots/);assert.equal((await page.evaluate(()=>window.asked)).length,0,'nothing was sent or checked');await clean('taken');
+   assert.deepEqual(errors,[]);await page.close();
+  }
+ }finally{await browser?.close();await new Promise(r=>server.close(r));}
 });
 test('A finished week arrives live: brackets and scores move on, the standings stay final, and Statistics can show any weeks',{skip:!tools},async()=>{
  const {s,ids}=season(),server=createLocalPreview(s,{commit});await new Promise(r=>server.listen(0,'127.0.0.1',r));

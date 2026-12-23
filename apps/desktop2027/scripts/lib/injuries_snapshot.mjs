@@ -1,15 +1,15 @@
-// MFL injury listings for ROSTERED players only. MFL keeps a lapsed Questionable/Doubtful/Out listing after its game, so a listing is
+// MFL injury listings for players on UPS rosters and UPS free agents. MFL keeps a lapsed Questionable/Doubtful/Out listing after its game, so a listing is
 // never presented as a current game status or as lineup eligibility.
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {PINS} from './source_pins.mjs';
 const refuse=why=>{throw Error('Injury snapshot refused: '+why);};
 export const INJURY_STATUSES=Object.freeze(['Questionable','Doubtful','Out','IR','IR-R','IR-PUP','IR-NFI','Suspended','Holdout','COVID-19','RETIRED']);
-const text=v=>typeof v==='string'&&v.trim()===v&&v.length<=60&&/^[A-Za-z0-9 ,.'()&-]*$/.test(v);
+const text=v=>typeof v==='string'&&v.trim()===v&&v.length<=60&&/^[A-Za-z0-9 ,.'()&+-]*$/.test(v);
 export function reconcileInjuries(raw,snapshot,pins=PINS){
  const list=raw.injuries?.injury;
  if(!Array.isArray(list)||list.length<100)refuse('source coverage');
- const roster=new Set(snapshot.rosters.rows.map(p=>p.playerId)),seen=new Set(),rows=[];
+ const roster=new Set([...snapshot.rosters.rows,...(snapshot.market?.rows??[])].map(p=>p.playerId)),seen=new Set(),rows=[];
  for(const p of list){
   if(typeof p.id!=='string'||!/^\d{1,10}$/.test(p.id)||seen.has(p.id))refuse('invalid or duplicate player');
   seen.add(p.id);

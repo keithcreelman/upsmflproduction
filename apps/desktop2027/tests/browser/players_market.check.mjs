@@ -18,7 +18,9 @@ function sampleData(){
   playerScores:{season:2026,throughWeek:through,snapshotDate:date,sourceCommit:commit,uniquePlayerWeeks:1,teamWeeks:168,
    rows:people.map((p,i)=>{const w=weeks(p,i),s=w.filter(v=>v!==null),points=s.reduce((a,b)=>a+b,0);return {playerId:p.playerId,weeks:w,scoredWeeks:s.length,points:s.length?points:null,ppg:s.length?points/s.length:null};}),
    lineups:[{week:13,franchiseId:teams[1],points:9.5,players:[{playerId:'1000',points:9.5,status:'starter'},{playerId:'1001',points:0,status:'nonstarter'}]}]},
-  market:{snapshotDate:date,sourceCommit:commit,throughWeek:through,identified:2,rows:Array.from({length:60},(_,i)=>({playerId:String(1000+i),name:i===0?'Sample Free Agent':i===1?'Zero Backer':null,position:i===0?'TE':i===1?'LB':null,nameSource:null,locked:true,scoredWeeks:i<2?1:0,ppg:i===0?9.5:i===1?0:null,recentWeeks:i<2?1:0,recentPPG:i===0?9.5:i===1?0:null}))},
+  market:{snapshotDate:date,sourceCommit:commit,throughWeek:through,identified:2,rows:Array.from({length:60},(_,i)=>({playerId:String(1000+i),name:i===0?'Sample Free Agent':i===1?'Zero Backer':null,position:i===0?'TE':i===1?'LB':null,nflTeam:i===0?'BUF':i===1?'FA':null,nameSource:null,locked:true,scoredWeeks:i<2?1:0,ppg:i===0?9.5:i===1?0:null,recentWeeks:i<2?1:0,recentPPG:i===0?9.5:i===1?0:null}))},
+  everyone:{readAt:date+'T16:00:00Z',throughWeek:through,checkedScores:2,rows:[{playerId:'1000',weeks:[4,...Array(11).fill(null),9.5,null]},{playerId:'1001',weeks:[...Array(12).fill(null),0,null]}]},
+  projections:{week:15,readAt:date+'T16:00:00Z',rows:[{playerId:'1',points:14.2},{playerId:'1000',points:6.5}]},
   contracts:{season:2026,snapshotDate:date,sourceCommit:commit,irPercent:50,rows:people.map(p=>({...p,currentSalary:5000,remainingYears:2,term:2,contractStatus:'Vet-Ext2-BL',tcv:12000,aavSegments:[6000],recordedGuarantee:null,guaranteeAmbiguous:false,explicitSchedule:true,salarySchedule:[5000,7000,null],endSeason:2027})),
    summaries:teams.map(franchiseId=>({franchiseId,capSetting:300000,reportedSalary:14500,reportedDifference:285500,operativeRoom:null,gross:[20000,28000,0],subtotals:[]}))},
   injuries:{snapshotDate:date,sourceCommit:commit,rows:[{playerId:'1',status:'Questionable',detail:'Knee',expectedReturn:'Dec 27, 2026'},{playerId:'6',status:'Out',detail:null,expectedReturn:null}]},
@@ -62,6 +64,7 @@ test('Players and Market with league data: filters, profile, compare, search, ad
    assert.match(await dialog.locator('h2').innerText(),/^Sample B Player/);await page.keyboard.press('Escape');assert.equal(await dialog.count(),0);
    await page.goto(base+'/#/market');const panel=page.locator('#market-panel'),market=panel.locator('tbody tr');await panel.waitFor();
    assert.match(await page.locator('.market-summary').innerText(),/\$285,500[\s\S]*2 of 30/);assert.equal(await market.count(),2,'only players with a score in the last four weeks');
+   assert.match(await market.first().innerText(),/TE · BUF · bye 7[\s\S]*6\.5[\s\S]*13\.5/,'team, bye, projection and every week he scored');assert.match(await panel.innerText(),/No NFL team/);assert.match(await panel.innerText(),/Projected points are MFL’s estimates for Week 15, read/);
    assert.match(await panel.innerText(),/1 · 0\.0/,'a scored zero is a score');assert.doesNotMatch(await panel.innerText(),/ID \d|not verified/i);
    for(const b of await panel.getByRole('button',{name:/^Bid on/}).all())assert.ok(await b.isDisabled());await clean();
    await panel.getByRole('button',{name:'Recently released (1)'}).click();assert.equal(await market.count(),1);

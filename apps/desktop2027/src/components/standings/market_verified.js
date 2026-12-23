@@ -11,7 +11,7 @@ import {playerIndex,playerName,matchesPlayer,release,ACTIVE_ROSTER_LIMIT} from '
 import {POSITIONS,snapshotDateLabel,dateLabel,timeLabel,isAmount} from '../../format/index.js';
 import {Note} from '../../screens/shared.js';
 import {openPlayerProfile} from '../player/profile.js';
-import {PlayerButton,StarButton,points,watchlist} from '../player/parts.js';
+import {PlayerButton,StarButton,points,projectedCell,projectedNote,freeAgentScores,watchlist} from '../player/parts.js';
 import {toggles} from '../player/browse.js';
 import {actionNote,session} from '../kit/act.js';
 import {MyBids} from '../market/bids.js';
@@ -63,14 +63,17 @@ export function VerifiedMarket(snapshot,franchiseId){
  const note=h('p',{class:'market-bid-note',id:'market-bid-note'}),say=()=>{note.textContent=[actionNote(franchiseId),addsLine(adds)].filter(Boolean).join(' ');};
  say();watchAdds(r=>{adds=r;buttons.forEach(b=>b.set(r));say();});
  const recent={key:'recentPPG',label:two('Recent','games · PPG'),num:true,render:p=>pair(p.recentGames,p.recentPPG)},season={key:'ppg',label:two('Season','games · PPG'),num:true,render:p=>pair(p.games,p.ppg)};
- const columns=()=>view==='released'?[star,name,{key:'from',label:'Released by',render:p=>team(releaseOf.get(p.id).franchiseId)},{key:'when',label:'Released',render:p=>{const at=releaseOf.get(p.id).at*1000;return dateLabel(at)+', '+timeLabel(at);}},recent,season,action]
-  :[star,name,recent,season,{key:'rank',label:two('Rank','season, position'),num:true,render:p=>p.pointsRank?p.pos+p.pointsRank.rank:none('No rank')},action];
+ const now=index.projections,proj=now?[{key:'projected',label:two('Projected','Week '+now.week),num:true,render:p=>projectedCell(p.projected)}]:[];
+ const total=index.everyoneThrough&&index.basis!=='everyone'?{key:'points',label:two('Points','season'),num:true,render:p=>p.points===null?none('None'):points(p.points)}
+  :{key:'rank',label:two('Rank','season, position'),num:true,render:p=>p.pointsRank?p.pos+p.pointsRank.rank:none('No rank')};
+ const columns=()=>view==='released'?[star,name,{key:'from',label:'Released by',render:p=>team(releaseOf.get(p.id).franchiseId)},{key:'when',label:'Released',render:p=>{const at=releaseOf.get(p.id).at*1000;return dateLabel(at)+', '+timeLabel(at);}},...proj,recent,season,action]
+  :[star,name,...proj,recent,season,total,action];
  function refresh(){
   buttons=[];const list=freeAgentView(index,view,{pos,query,watched:watch.ids(),releases,sort});
   // Releases read newest first unless another order is picked.
   if(view==='released'&&sort==='recentPPG')list.sort((a,b)=>releaseOf.get(b.id).at-releaseOf.get(a.id).at||byName(a,b));
   const rows=list.slice(0,shown),total=index.players.filter(p=>!p.franchiseId).length;
-  count.replaceChildren(h('b',null,list.length.toLocaleString('en-US')+' of '+total.toLocaleString('en-US')),' free agents'+({recent:' with a UPS score in the last four weeks',linebackers:' · linebackers with a UPS score in the last four weeks',kickers:' · kickers and punters with a UPS score in the last four weeks',released:' released by a UPS team in the last '+RELEASE_DAYS+' days',watch:' on your watchlist',every:''}[view])+(list.length>rows.length?' · first '+rows.length+' shown':''));
+  count.replaceChildren(h('b',null,list.length.toLocaleString('en-US')+' of '+total.toLocaleString('en-US')),' free agents'+({recent:' with a score in the last four weeks',linebackers:' · linebackers with a score in the last four weeks',kickers:' · kickers and punters with a score in the last four weeks',released:' released by a UPS team in the last '+RELEASE_DAYS+' days',watch:' on your watchlist',every:''}[view])+(list.length>rows.length?' · first '+rows.length+' shown':''));
   result.replaceChildren(rows.length?DataTable({caption:'Free agent list',tableClass:'market-ledger',columns:columns(),rows}):Note(view==='watch'&&!query?'No free agents saved yet. Use the star next to a player to keep him here.':'No free agents match. Try “Every free agent” to search the whole list.'));
   more.replaceChildren(...(list.length>rows.length?[Button({label:'Show '+Math.min(size,list.length-rows.length)+' more',onClick:()=>{const from=shown;shown+=size;refresh();result.querySelectorAll('tbody tr')[from]?.querySelector('.fo-player')?.focus();}})]:[]));
  }
@@ -80,12 +83,12 @@ export function VerifiedMarket(snapshot,franchiseId){
  const position=toggles('Position',[['all','All'],...POSITIONS.map(p=>[p,p])],'all',change(v=>{pos=v;}));
  // Typing a name searches the whole free-agent list, whichever view is open, so a player without a score can still be found.
  const search=h('input',{class:'field',type:'search',id:'market-search',placeholder:'Any free agent',on:{input:e=>{const v=e.target.value;if(v.trim()&&view!=='every'&&view!=='watch')pickView('every');change(x=>{query=x;})(v);}}});
- const order=h('select',{class:'field',id:'market-sort',on:{change:e=>change(v=>{sort=v;})(e.target.value)}},[['recentPPG','Recent PPG'],['ppg','Season PPG'],['games','Season games'],['points','Season points'],['name','Name']].map(([v,t])=>h('option',{value:v},t)));
+ const order=h('select',{class:'field',id:'market-sort',on:{change:e=>change(v=>{sort=v;})(e.target.value)}},[['recentPPG','Recent PPG'],...(now?[['projected','Projected, Week '+now.week]]:[]),['ppg','Season PPG'],['games','Season games'],['points','Season points'],['name','Name']].map(([v,t])=>h('option',{value:v},t)));
  refresh();
  return [h('div',{class:'market-toolbar'},position.node,h('div',{class:'fo-controls'},h('label',{class:'fo-field player-search',for:'market-search'},'Search',search),h('label',{class:'fo-field',for:'market-sort'},'Sort by',order))),
   note,
   h('div',{class:'market-workspace'},h('aside',{class:'market-side','aria-label':'Saved views'},h('h3',null,'Saved views'),...views,h('p',{class:'muted cap market-preset-note'},'Presets are filters you choose, not recommendations.')),h('div',{class:'market-results'},count,result,more)),
-  Note('Recent is Weeks '+Math.max(1,index.through-3)+'–'+index.through+'. Games and ranks count only weeks a player was on a UPS active roster, so most free agents have none and a missing score is not a zero. NFL teams and injuries aren’t recorded here for free agents.')];
+  Note('Recent is Weeks '+Math.max(1,index.through-3)+'–'+index.through+'. '+(freeAgentScores(index)??'Games and ranks count only weeks a player was on a UPS active roster, so most free agents have none.')+' A missing score is not a zero.'),now?Note(projectedNote(index)):null].filter(Boolean);
 }
 export const MarketBids=(snapshot,franchiseId)=>MyBids(snapshot,franchiseId);
 export {MarketTrades} from '../market/trades.js';

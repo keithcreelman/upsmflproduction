@@ -63,10 +63,11 @@ test('bracket shape: 3v6 and 4v5 first; then seed 1 meets the lowest seed left',
  const side=['a','b','c','d','e','f'],W=new Map([['c','L'],['f','W'],['d','W'],['e','L']]);
  assert.deepEqual(expectedPairs(side).one,['c|f','d|e']);assert.deepEqual(expectedPairs(side,W).two,['a|f','b|d','c|e']);
 });
-test('injuries: rostered players only, exact fields, unknown status or duplicate refuses',()=>{
+test('injuries: players on UPS rosters and UPS free agents only, exact fields, unknown status or duplicate refuses',()=>{
  const snap={rosters:{rows:[{playerId:'1'},{playerId:'2'}]}},raw=()=>({injuries:{injury:Array.from({length:120},(_,i)=>({id:String(i+1),status:'Questionable',details:'Knee',exp_return:'Dec 27, 2026'}))}});
  const out=reconcileInjuries(raw(),snap,P);
  assert.deepEqual(out.rows,[{playerId:'1',status:'Questionable',detail:'Knee',expectedReturn:'Dec 27, 2026'},{playerId:'2',status:'Questionable',detail:'Knee',expectedReturn:'Dec 27, 2026'}]);
+ assert.deepEqual(reconcileInjuries(raw(),{...snap,market:{rows:[{playerId:'7'},{playerId:'900'}]}},P).rows.map(r=>r.playerId),['1','2','7'],'a free agent’s listing is kept; one who isn’t listed gets none');
  for(const mutate of [r=>r.injuries.injury[0].status='Fine',r=>r.injuries.injury[5].id='1',r=>r.injuries.injury[0].details='<b>',r=>r.injuries.injury.length=50]){const r=raw();mutate(r);assert.throws(()=>reconcileInjuries(r,snap,P),/refused/);}
 });
 test('standings view: seed order when seeds exist, franchise order and no ranking claim without them',()=>{

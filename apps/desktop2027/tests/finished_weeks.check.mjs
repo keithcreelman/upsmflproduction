@@ -55,6 +55,18 @@ test('a finished week adds its results, its lineups and the next pairings', () =
   assert.deepEqual(champ.rounds[2].games[0].slots.map((x) => x.franchiseId).sort(), ['0005', '0006']); assert.equal(champ.rounds[2].games[0].status, 'open');
   const p = playerIndex(next).byId.get(pid(0, 0)); assert.equal(p.weeks.length, 16); assert.equal(p.weeks[15], points(16, 0, 0)); assert.equal(p.lineups[15].started, true);
 });
+test('a finished playoff week for free agents: used only when it agrees with that week’s results, and never in the way of them', () => {
+  const s = league({ everyone: { readAt: '2026-12-23T16:00:00Z', throughWeek: 15, checkedScores: 1, rows: [{ playerId: '900', weeks: Array(15).fill(20) }] }, market: { rows: [{ playerId: '900', name: 'Made Free', position: 'QB', nflTeam: 'BUF' }] },
+    projections: { week: 16, readAt: '2026-12-23T16:00:00Z', rows: [{ playerId: '900', points: 9.5 }] } });
+  const scores = (over = {}) => ({ ...Object.fromEntries(Array.from({ length: 900 }, (_, i) => [String(5000 + i), i % 30])), ...Object.fromEntries(IDS.flatMap((_, t) => [0, 1, 2].map((i) => [pid(t, i), points(16, t, i)]))), 900: 31.5, ...over });
+  const next = overlay(s, { ...final16(), allScores: { 16: ready({ week: 16, players: scores() }) } }), p = playerIndex(next).byId.get('900');
+  assert.deepEqual([next.everyone.throughWeek, p.weeks.length, p.weeks[15], playerIndex(next).everyoneThrough], [16, 16, 31.5, 16]);
+  assert.equal(playerIndex(next).projections, null, 'Week 16’s projections are gone once Week 16 is final');
+  const plain = playerIndex(overlay(league(), final16())), now = playerIndex(next); for (const id of plain.byId.keys()) assert.deepEqual([now.byId.get(id).points, now.byId.get(id).weeks], [plain.byId.get(id).points, plain.byId.get(id).weeks], 'nobody’s recorded weeks change');
+  for (const bad of [{ state: 'failed', data: null }, ready({ week: 15, players: scores() }), ready({ week: 16, players: scores({ [pid(0, 0)]: 1 }) }), ready({ week: 16, players: { 900: 31.5 } }), ready({ week: 16, players: scores({ 5000: '3' }) })]) {
+    const x = overlay(s, { ...final16(), allScores: { 16: bad } }); assert.equal(x.everyone, s.everyone); assert.equal(lastFinalWeek(x), 16); assert.equal(x.notUpdated.weeks, undefined); assert.deepEqual([playerIndex(x).byId.get('900').weeks[15], playerIndex(x).everyoneThrough], [null, 15]);
+  }
+});
 test('the last week becomes final, and there is no week after it', () => {
   const next = overlay(league(), { games: complete(17), weeks: { 16: ready(answer(16)), 17: ready(answer(17)) }, liveScores: ready({ week: 17, games: [] }) });
   assert.equal(isFinal(next, 17), true); assert.equal(currentWeek(next), 17); assert.equal(next.postseason.upcoming.length, 0); assert.equal(next.liveWeek, undefined); assert.equal(next.notUpdated.week, undefined);

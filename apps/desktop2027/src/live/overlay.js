@@ -57,14 +57,15 @@ function freeAgents(s, rostered, before, day) {
   const scores = new Map((s.playerScores?.rows || []).map((r) => [r.playerId, r]));
   const dropped = [...before.values()].filter((r) => !rostered.has(r.playerId) && !listed.has(r.playerId)).map((r) => {
     const own = scores.get(r.playerId), last = (own?.weeks || []).slice(-4).filter((v) => v !== null);
-    return { playerId: r.playerId, name: r.name, position: r.position, nameSource: 'MFL rosters', locked: true, scoredWeeks: own ? own.scoredWeeks : 0, ppg: own?.ppg ?? null, recentWeeks: last.length, recentPPG: last.length ? sum(last) / last.length : null };
+    return { playerId: r.playerId, name: r.name, position: r.position, nflTeam: r.nflTeam ?? null, nameSource: 'MFL rosters', locked: true, scoredWeeks: own ? own.scoredWeeks : 0, ppg: own?.ppg ?? null, recentWeeks: last.length, recentPPG: last.length ? sum(last) / last.length : null };
   });
   return { ...s.market, snapshotDate: day, rows: [...kept, ...dropped], identified: s.market.identified === undefined ? undefined : [...kept, ...dropped].filter((r) => r.name).length };
 }
-function injuriesPart(s, read, rosterRows) {
+/** Everyone the pages list: UPS rosters and UPS free agents. */
+function injuriesPart(s, read, people) {
   const all = read.data.players, earlier = new Map((s.injuries?.rows || []).map((r) => [r.playerId, r])), rows = [];
   need(all && Object.keys(all).length >= 100, 'injury coverage');
-  for (const p of rosterRows) {
+  for (const p of people) {
     const v = all[p.playerId], said = v?.mfl?.status || v?.roster?.status; if (!said) continue;
     const status = INJURY[said]; if (!status) continue;   // practice-squad and similar roster words are not injuries
     const was = earlier.get(p.playerId), detail = v.mfl?.details || v.report?.injury || (was?.status === status ? was.detail : null) || null;
@@ -162,6 +163,22 @@ function finishedWeek(s, week, read) {
   return { postseason: { currentWeek: Math.min(week + 1, s.throughWeek + 3), finalThrough: week, completed: [...s.postseason.completed, ...games], upcoming: s.postseason.upcoming.filter((g) => g.week > week) },
     postseasonLineups: { ...s.postseasonLineups, rows: [...s.postseasonLineups.rows, ...rows.sort((a, b) => (a.franchiseId < b.franchiseId ? -1 : 1))] } };
 }
+/** One more week of every player's scores. Used only for a week the league's own results already gave, and only when every score in those results is
+ *  the same here; the saved weeks are never replaced. */
+function everyonePart(s, week, read) {
+  const d = read?.state === 'ready' ? read.data : null; need(d && d.week === week && s.everyone.throughWeek === week - 1, `week ${week} scores of every player`);
+  const ids = Object.keys(d.players); need(ids.length >= 500 && ids.every((id) => tenth(d.players[id])), `week ${week} scores of every player`);
+  for (const line of s.postseasonLineups.rows) if (line.week === week) for (const p of line.players) need((d.players[p.playerId] ?? null) === p.points, `week ${week} scores differ`);
+  const known = new Set([...s.rosters.rows, ...s.market.rows, ...s.everyone.rows].map((r) => r.playerId)), had = new Map(s.everyone.rows.map((r) => [r.playerId, r.weeks]));
+  const rows = [...known].filter((id) => had.has(id) || Object.hasOwn(d.players, id)).map((id) => ({ playerId: id, weeks: [...(had.get(id) ?? Array(week - 1).fill(null)), d.players[id] ?? null] }));
+  return { everyone: { ...s.everyone, throughWeek: week, rows } };
+}
+/** MFL's projections, only for the week being played. */
+function projectionsPart(s, read) {
+  const d = read.data; need(d.week === s.postseason?.currentWeek && !isFinal(s, d.week), 'projections week');
+  const rows = Object.entries(d.players); need(rows.length >= 300 && rows.every(([id, v]) => /^\d{1,7}$/.test(id) && Number.isFinite(v)), 'projections');
+  return { projections: { week: d.week, readAt: read.readAt, rows: rows.map(([playerId, points]) => ({ playerId, points })) } };
+}
 /** Who plays whom next, once the week before it is final. The league's own pairings, checked against the brackets. */
 function pairingsPart(s, read) {
   const week = s.postseason.currentWeek, d = read.data; need(d.week === week && d.games.every((g) => g.length === 2), 'pairings');
@@ -199,6 +216,8 @@ function earlierLineups(s, was) {
 
 /** overlay(snapshot, reads) → a NEW snapshot. reads: { rosters, contracts, injuries, adjustments, transactions, liveScores, games, standings }, each a snapshot from
  *  src/live/reads.js, and weeks: { 16: the `scores` snapshot for Week 16, … } for the weeks after the saved copy.
+ *  Two more are used when they are given: allScores, { 16: the `allScores` snapshot for Week 16, … }, and projections for the week being played. Neither is
+ *  part of the ribbon's list: without them the saved copy stays, with its own week and date on the page.
  *  Always built from the saved copy, so nothing piles up. memory holds the last answers each part accepted; this function fills it. When a part can't be used
  *  now, its last good answer goes through the SAME checks against the data as it is now. If it still holds, the part keeps it, with its own time in `live`,
  *  and `notUpdated` still names the part. If it doesn't, the saved copy stays. */
@@ -228,9 +247,12 @@ export function overlay(snapshot, reads, { adjustmentRows = null, memory = {} } 
     const now = next.postseason.currentWeek;
     if (now > snapshot.postseason.currentWeek && !isFinal(next, now)) { const why = attempt([reads.weeks?.[now]], (r) => pairingsPart(next, r)); if (why) kept.pairings = why; }
   }
+  // Everyone's scores and the projections stand beside the league's results, so they are never what makes an update incomplete.
+  if (next.everyone && reads.allScores) for (let w = next.everyone.throughWeek + 1; isFinal(next, w) && reads.allScores[w]; w++) if (attempt([reads.allScores[w]], (r) => everyonePart(next, w, r))) break;
+  if (reads.projections) for (const r of [reads.projections, memory.projections]) if (r && !attempt([r], (x) => projectionsPart(next, x))) { memory.projections = r; break; }
   if (snapshot.matchups) use('standings', ['standings'], (r) => standingsAgree(next, r));
   use('teams', ['rosters', 'contracts', 'totals'], (r, c, a) => teamsPart(next, r, c, a));
-  use('injuries', ['injuries'], (r) => ({ injuries: injuriesPart(next, r, next.rosters.rows) }));
+  use('injuries', ['injuries'], (r) => ({ injuries: injuriesPart(next, r, [...next.rosters.rows, ...(next.market?.rows ?? [])]) }));
   if (live.teams) {
     next = { ...next, adjustments: undefined };
     const itemized = (r, rows) => ({ adjustments: adjustmentsPart(next, r, next.contracts, rows.data) });

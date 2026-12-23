@@ -81,7 +81,9 @@ test('Home and Front Office with league data: facts, filters, the shared profile
       const section=async name=>{await page.getByRole('navigation',{name:'Front Office sections'}).getByRole('link',{name,exact:true}).click();await page.waitForFunction(n=>document.querySelector('#fo-panel-title')?.textContent===n,name);};
       await section('Contract Actions');
       assert.match(await office.innerText(),/isn’t connected to the league/);
-      for(const b of await office.locator('.fo-one .fo-go button').all())assert.ok(await b.isDisabled());
+      for(const b of await office.locator('.fo-one .fo-go > button').all())assert.ok(await b.isDisabled());   // a button inside [data-view] only opens another view
+      for(const view of ['Restructure','Tags','Extend']){await office.getByRole('radio',{name:view,exact:true}).click();for(const b of await office.getByRole('button',{name:/^Review/}).all())assert.ok(await b.isDisabled(),view);}
+      await office.getByRole('radio',{name:'By player',exact:true}).click();
       await clean();
       await section('Draft Picks');
       assert.equal(await office.locator('tbody tr').count(),6); // its own five and the one it received in the sample trade

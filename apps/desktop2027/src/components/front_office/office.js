@@ -19,7 +19,7 @@ export function FrontOffice(snapshot,franchise){
  const draw={
   [SECTIONS[0]]:()=>RosterTab(team,{openActions}),
   [SECTIONS[1]]:()=>PlanTab(snapshot,team),
-  [SECTIONS[2]]:()=>ActionsTab(team,{selected:picked.get(franchise.id),onSelect:choose}),
+  [SECTIONS[2]]:()=>ActionsTab(snapshot,team,{selected:picked.get(franchise.id),onSelect:choose}),
   [SECTIONS[3]]:()=>PicksTab(snapshot,franchise.id),
   [SECTIONS[4]]:()=>AdjustmentsTab(snapshot,team),
   [SECTIONS[5]]:()=>ActivityTab(snapshot,team)};

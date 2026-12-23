@@ -28,7 +28,7 @@ export function simLeague() {
   s.transactions.rows = [{ at: at(2), kind: 'freeAgent', franchiseId: ME, partnerId: null, added: ['p502'], removed: [], amount: null, byCommissioner: false }, ...s.transactions.rows.map((r) => ({ ...r, at: at(9) }))];
 
   const kickoff = Math.floor(NOW / 1000) + 3 * 86400, posts = [], mode = {}, gone = new Set();
-  const L = { snapshot: s, posts, mode, bids: [], offers: { incoming: [], outgoing: [] }, window: 'bbid', nextId: 7, down: gone,
+  const L = { snapshot: s, posts, mode, now: NOW, patch: {}, bids: [], offers: { incoming: [], outgoing: [] }, window: 'bbid', nextId: 7, down: gone,
     teams: Object.fromEntries(s.rows.map((r) => [r.franchiseId, s.rosters.rows.filter((p) => p.franchiseId === r.franchiseId).map((p) => {
       const c = s.contracts.rows.find((x) => x.playerId === p.playerId);
       return { id: p.playerId, status: p.rosterStatus, salary: '5000', contractYear: '1', contractStatus: c.contractStatus, contractInfo: 'CL 1| TCV 5K| AAV 5K' };
@@ -48,7 +48,11 @@ export function simLeague() {
     transactions: () => ({ transactions: { transaction: L.log } }),
   };
   const terms = (kind, id) => { const p = mine(id), one = Number(p.salary), next = kind === 'mym' ? one : one + 10000; return { contract_info: `CL 2| TCV ${K(one + next)}| AAV ${K(next)}| Y1-${K(one)}, Y2-${K(next)}`, status: kind === 'mym' ? 'Vet-MYM' : 'Vet-Ext1', contract_length: 2, tcv: one + next, gtd: Math.round((one + next) * 0.75), salary_by_year: { 2026: one, 2027: next } }; };
-  const options = (kind, key) => (q) => ({ enabled: true, ok: true, eligible: true, options: [{ key, terms: terms(kind, q.get('player_id')) }] });
+  // two more years: the same terms the league works out, level or with the money moved between the two
+  const two = (id) => { const now = Number(mine(id).salary), next = now + 20000, tcv = now + next * 2, gtd = Math.round(tcv * 0.75);
+    return { contract_info: `CL 3|TCV ${K(tcv)}|AAV ${K(now)}, ${K(next)}|Y1-${K(now)}, Y2-${K(next)}, Y3-${K(next)}|GTD: ${Math.round(gtd / 100) / 10}K`, status: 'Vet-Ext2', contract_length: 3, tcv, gtd, aav_current: now, aav_future: next, salary_year1: now, salary_by_year: { 2026: now, 2027: next, 2028: next } }; };
+  const options = (kind, key) => (q) => { const id = q.get('player_id'), more = kind === 'extension' && L.twoYears ? [{ key: 'ext2', terms: two(id) }, { key: 'ext2-loaded', available: true, constraints: { current_salary: two(id).salary_year1, extension_total: two(id).aav_future * 2, future_aav: two(id).aav_future, min_year: two(id).aav_future * 2 / 5, max_year: two(id).aav_future * 8 / 5 }, loaded_count: 0, loaded_cap: 5 }] : [];
+    return { enabled: true, ok: true, eligible: true, options: [{ key, terms: terms(kind, id) }, ...more] }; };
   const get = {
     '/api/me': (q) => (q.get('MFL_USER_ID') === SIGN_IN ? { ok: true, configured: true, franchise_id: ME, franchise_name: 'Mine' } : { ok: true, configured: false }),
     '/api/current-lineup-week': () => ({ ok: true, week: 16, source: 'live_scoring' }),
@@ -63,7 +67,9 @@ export function simLeague() {
     '/api/contracts/extension-options': options('extension', 'ext1'), '/api/contracts/mym-options': options('mym', 'mym2'),
     '/api/contracts/extension-status': () => ({ ok: true, status: 'unconfirmed' }), '/api/contracts/mym-status': () => ({ ok: true, status: 'unconfirmed' }),
   };
-  const signed = (kind) => (b) => { const t = terms(kind, b.player_id), p = mine(b.player_id); Object.assign(p, { contractYear: '2', contractStatus: t.status, contractInfo: t.contract_info }); return { ok: true, status: 'applied' }; };
+  const signed = (kind) => (b) => { const p = mine(b.player_id);
+    if (b.option === 'ext2-loaded') { const t = two(b.player_id), last = t.aav_future * 2 - b.y2; Object.assign(p, { contractYear: '3', contractStatus: `Vet-Ext2-${b.y2 > last ? 'FL' : 'BL'}`, contractInfo: t.contract_info.replace(/Y2-.*?\|/, `Y2-${K(b.y2)}, Y3-${K(last)}|`) }); return { ok: true, status: 'applied' }; }
+    const t = terms(kind, b.player_id); Object.assign(p, { contractYear: '2', contractStatus: t.status, contractInfo: t.contract_info }); return { ok: true, status: 'applied' }; };
   const compliance = { cap: { status: 'ok' }, loaded_contracts: { status: 'ok', executable: true } };
   const swap = (o) => { const move = (toks, from, to) => String(toks).split(',').filter((x) => /^\d+$/.test(x)).forEach((id) => { const i = L.teams[from].findIndex((p) => p.id === id); L.teams[to].push(...L.teams[from].splice(i, 1)); });
     move(o.will_give_up, o.from_franchise_id, o.to_franchise_id); move(o.will_receive, o.to_franchise_id, o.from_franchise_id); note({ type: 'TRADE', franchise: o.from_franchise_id, franchise2: o.to_franchise_id, franchise1_gave_up: `${o.will_give_up},`, franchise2_gave_up: `${o.will_receive},` }); };
@@ -78,6 +84,7 @@ export function simLeague() {
     '/api/waivers/fcfs': (b) => { L.teams[ME].push({ id: b.add_pid, status: 'ROSTER', salary: '1000', contractYear: '1', contractStatus: 'Vet-WW', contractInfo: 'CL 1| TCV 1K| AAV 1K' }); for (const d of b.drop_pids || []) L.teams[ME].splice(L.teams[ME].findIndex((p) => p.id === d), 1);
       note({ type: 'FREE_AGENT', transaction: `${b.add_pid},|${(b.drop_pids || []).map((x) => `${x},`).join('')}` }); return { ok: true, verified: true }; },
     '/api/contracts/extension': signed('extension'), '/api/contracts/mym': signed('mym'),
+    '/commish-contract-update': (b) => { Object.assign(mine(b.player_id), { salary: String(b.salary), contractYear: String(b.contract_year), contractStatus: b.contract_status, contractInfo: b.contract_info }); return { ok: true, status: 'import_ok' }; },
     '/api/trades/compliance-preview': () => ({ ok: true, compliance }),
     '/api/trades/proposals': (b) => { L.lastOffer = b; const side = (id) => (b.payload?.teams || []).find((t) => String(t.franchise_id).padStart(4, '0') === id), give = side(ME), take = side(b.to_franchise_id);
       L.offers.outgoing.push({ trade_id: String(L.nextId++), from_franchise_id: ME, to_franchise_id: b.to_franchise_id, will_give_up: b.will_give_up ?? tokens(give?.selected_assets), will_receive: b.will_receive ?? tokens(take?.selected_assets) }); return { ok: true }; },
@@ -94,6 +101,11 @@ export function simLeague() {
     if (how === 'lost') return null; if (how === 'wrong') return [200, { ok: true, status: 'applied', week_used: body.week, verification: { ok: true } }];
     const said = run(body); await new Promise((r) => setTimeout(r, 60)); return how === 'silent' ? null : [200, said];
   };
+  /** MFL's own contract for one of my players, before the page opens. */
+  L.sign = (id, terms) => { Object.assign(mine(id), terms); };
+  L.asKicker = (id) => { people.find((p) => p.playerId === id).position = 'PK'; };
+  /** The league data's contract deadline for 2026, so contract moves for MFL's own season can be tried now. */
+  L.deadline = (day) => { s.calendar.rows = [...s.calendar.rows.filter((r) => !(r.season === 2026 && r.key === 'contractDeadline')), { season: 2026, key: 'contractDeadline', basis: 'recorded', start: day, end: null, time: null }]; };
   /** One more player of mine on MFL's side before the page opens; a free agent, so every page can name him. */
   L.addMine = (status) => { L.teams[ME].push({ id: '9002', status, salary: '1000', contractYear: '1', contractStatus: 'Vet-WW', contractInfo: 'CL 1| TCV 1K| AAV 1K' }); L.log.unshift({ type: 'FREE_AGENT', timestamp: String(at(1)), franchise: ME, transaction: '9002,|' }); };
   L.count = (path) => posts.filter((p) => p.path === path).length;
@@ -112,8 +124,10 @@ export function simSite(L) {
     }
     if (path === '/build-info.js') return js(STAMP);
     if (path === '/js/live/connect.js') return js(CONNECT);
-    if (path === '/js/live/actions.js') {   // the one switch, on in this copy only
-      const kept = []; const catcher = Object.create(res, { writeHead: { value: () => catcher }, end: { value: (b) => { kept.push(b); const s = kept.join(''), on = s.replace('export const SENDS_ENABLED = false;', 'export const SENDS_ENABLED = true;'); if (on === s) throw Error('send switch not found'); js(on); } } });
+    // changed in memory, in this copy only: the one switch is on, and what a test names in L.patch: { '/js/…': [[from, to]] }
+    const change = path === '/js/live/actions.js' ? [['export const SENDS_ENABLED = false;', 'export const SENDS_ENABLED = true;']] : L.patch[path];
+    if (change) {
+      const kept = []; const catcher = Object.create(res, { writeHead: { value: () => catcher }, end: { value: (b) => { kept.push(b); js(change.reduce((s, [from, to]) => { if (!s.includes(from)) throw Error('not found: ' + from); return s.replace(from, to); }, kept.join(''))); } } });
       return pages.emit('request', req, catcher);
     }
     const head = res.writeHead.bind(res); res.writeHead = (status, headers) => head(status, { ...headers, ...HOSTED_HEADERS });

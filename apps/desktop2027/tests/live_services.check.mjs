@@ -46,6 +46,8 @@ function league(change = {}) {
     salaryAdjustments: () => ({ salaryAdjustments: { salaryAdjustment: L.adjustments } }),
     nflByeWeeks: () => ({ nflByeWeeks: { team: [{ id: 'AAA', bye_week: '6' }, { id: 'BBB', bye_week: '7' }] } }),
     weeklyResults: (q) => ({ weeklyResults: { week: q.get('W'), matchup: [{ franchise: [{ id: '0001', score: '0', starters: L.starters.join(','), player: L.starters.map((id) => ({ id, status: 'starter', score: '' })) }, { id: '0002', score: '101.5', result: 'W', player: [{ id: '200', status: 'starter', score: '12.5' }] }] }] } }),
+    playerScores: (q) => ({ playerScores: { week: q.get('W'), playerScore: Array.from({ length: 600 }, (_, i) => ({ id: String(100 + i), score: String((i % 30) / 2) })) } }),
+    projectedScores: (q) => ({ projectedScores: { week: q.get('W'), playerScore: [{ id: '100', score: '11.4' }, { id: '200', score: '' }] } }),
     liveScoring: (q) => ({ liveScoring: { week: q.get('W'), matchup: [{ franchise: [{ id: '0001', score: '0', gameSecondsRemaining: '64800', players: { player: [{ id: '100', score: '0', gameSecondsRemaining: '3600' }] } }, { id: '0002', score: '7.5', gameSecondsRemaining: '1000' }] }] } }),
     transactions: () => ({ transactions: { transaction: [{ type: 'TRADE', timestamp: '1', comments: 'private words', franchise: '0001' }] } }),
     schedule: () => ({ schedule: { weeklySchedule: [{ week: '1', matchup: [{ franchise: [{ id: '0001' }, { id: '0002' }] }] }] } }),
@@ -84,10 +86,10 @@ function league(change = {}) {
   L.sent = (p) => L.log.filter((x) => x.method !== 'GET' && (!p || x.path === p));
   return L;
 }
-async function open(L, { signedIn = true, parts = { openSession, createReads, createActions }, connect = L && L.connect, clock = { t: 0 } } = {}) {
+async function open(L, { signedIn = true, parts = { openSession, createReads, createActions }, connect = L && L.connect, clock = { t: 0 }, data } = {}) {
   const b = browser(signedIn ? `https://site.example/#MFL_USER_ID=${encodeURIComponent(MADE_UP)}` : undefined); const now = () => Date.now() + clock.t;
   const session = parts.openSession({ env: b.env, config: CONFIG, connect, now }); const reads = parts.createReads({ phone: session.phone, now });
-  const actions = parts.createActions({ phone: session.phone, session, reads, now, setTimeout: later });
+  const actions = parts.createActions({ phone: session.phone, session, reads, now, setTimeout: later, ...(data ? { league: () => data } : {}) });
   return { b, session, reads, actions, clock };
 }
 const without = (value) => assert.ok(!JSON.stringify(value).includes('made+up') && !JSON.stringify(value).includes('made%2Bup'), 'the sign-in value came out');
@@ -168,7 +170,7 @@ test('reads: the adjustment entries go to the page’s own reader, and missing o
 // ---------------- actions, as shipped ----------------
 const FULL = { swap: SHAPE.map((_, i) => String(i === 1 ? 118 : 100 + i)) };   // running back 118 in, 101 out
 test('actions: sending is off, nothing on the outside turns it on, and a click sends nothing', async () => {
-  assert.equal(SENDS_ENABLED, false); assert.ok(AVAILABLE.length && NOT_AVAILABLE.some((a) => a.id === 'restructure') && NOT_AVAILABLE.some((a) => a.id === 'tag'));
+  assert.equal(SENDS_ENABLED, false); assert.ok(AVAILABLE.length && NOT_AVAILABLE.some((a) => a.id === 'rookie_option'));
   const L = league(); const { b, actions, session } = await open(L); await session.check();
   b.kept.set('SENDS_ENABLED', 'true'); b.go('?SENDS_ENABLED=true&sends=on'); globalThis.SENDS_ENABLED = true; globalThis.UPS2027_CONFIG = { writes: true };
   try {
@@ -205,7 +207,7 @@ test('actions: a wrong team’s player, an expired sign-in, a missing answer and
 
 // ---------------- actions, on a temporary copy with the constant changed ----------------
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'live-on-')); test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
-fs.cpSync(path.join(APP, 'src/live'), path.join(temp, 'live'), { recursive: true }); fs.writeFileSync(path.join(temp, 'package.json'), '{"type":"module"}');
+for (const d of ['live', 'data', 'format']) fs.cpSync(path.join(APP, 'src', d), path.join(temp, d), { recursive: true }); fs.writeFileSync(path.join(temp, 'package.json'), '{"type":"module"}');
 { const f = path.join(temp, 'live/actions.js'); const s = fs.readFileSync(f, 'utf8'); const on = s.replace('export const SENDS_ENABLED = false;', 'export const SENDS_ENABLED = true;'); assert.notEqual(on, s); fs.writeFileSync(f, on); }
 const from = (f) => import(pathToFileURL(path.join(temp, 'live', f)).href);
 const parts = { ...await from('session.js'), ...await from('reads.js'), ...await from('actions.js') };
@@ -275,6 +277,12 @@ test('enabled copy: a trade offer, an accept, and a closed deadline', async () =
 // ---------------- the whole way: page -> connection -> the real relay -> a made-up league server ----------------
 import relay from '../hosted-live/read_relay.js';
 import { createConnect } from '../src/live/connect.js';
+test('projections and every player’s scores: one week each, a blank left out, and a wrong or thin answer refused', async () => {
+  const L = league(), o = await open(L, { fid: null });
+  const p = await o.reads.load('projections', { week: 5 }); assert.equal(p.state, 'ready'); assert.deepEqual(p.data, { week: 5, players: { 100: 11.4 } }, 'no projection is not a zero');
+  const a = await o.reads.load('allScores', { week: 5 }); assert.equal(a.state, 'ready'); assert.equal(a.data.week, 5); assert.equal(Object.keys(a.data.players).length, 600); assert.equal(a.data.players[100], 0, 'a real zero stays a zero');
+  L.down.add('playerScores'); L.down.add('projectedScores'); for (const name of ['projections', 'allScores']) assert.equal((await o.reads.load(name, { week: 6 })).state, 'failed');
+});
 test('through the real relay: which reads and reviews work on the private site today, and nothing is sent', async () => {
   const L = league({ injuries: { 120: { roster: { chip: 'IR', label: 'Injured reserve' } } } }); Object.assign(L.rosters['0001'][26], { status: 'INJURED_RESERVE' }); Object.assign(L.rosters['0001'][27], { status: 'TAXI_SQUAD' }); for (const id of ['128', '129']) { L.players.push({ id, pos: 'WR', club: 'AAA' }); L.rosters['0001'].push({ ...L.rosters['0001'][0], id }); }
   const site = SERVER; const before = globalThis.fetch; const refusals = new Set();
@@ -296,4 +304,49 @@ test('through the real relay: which reads and reviews work on the private site t
     const on = await open(L, { connect, parts }); const plan = await on.actions.prepare('lineup', { starters: FULL.swap }); assert.equal(plan.ok, true, plan.why); assert.notEqual((await on.actions.send(plan)).outcome, 'confirmed');
     assert.equal(L.sent().length, 0); for (const r of refusals) assert.match(r, / not_offered$/, r); without(L.log);
   } finally { globalThis.fetch = before; }
+});
+
+// ---------------- restructures and tags ----------------
+const SOON = '2099-12-31', dated = (over = {}) => ({ season: 2026, calendar: { rows: [{ season: 2026, key: 'contractDeadline', start: SOON }] }, rosters: { rows: [] }, playerScores: null, ...over });
+const DEAL = { salary: '67000', contractYear: '2', contractStatus: 'Vet-Ext1', contractInfo: 'CL 2| TCV 119K| AAV 42K, 52K| Y1-67K, Y2-52K| GTD: 89.3K| Ext: Someone' };
+const withDeal = (change = {}, others = []) => { const L = league(change); Object.assign(L.rosters['0001'][0], DEAL); others.forEach((c, i) => Object.assign(L.rosters['0001'][i + 1], c)); return L; };
+const LOADED = { salary: '4000', contractYear: '2', contractStatus: 'Vet-FAA-BL', contractInfo: 'CL 2| TCV 10K| AAV 5K| Y1-4K, Y2-6K' };
+const MOVE = { playerId: '100', season: 2026, to: [47000, 72000] };
+test('restructure: the review shows every year, the guarantee and the loaded count, and what breaks a rule is stopped there', async () => {
+  const at = async (L, args = MOVE, data = dated()) => (await open(L, { data })).actions.prepare('restructure', args);
+  const p = await at(withDeal()); assert.equal(p.ok, true, p.why); const text = p.lines.join(' | ');
+  assert.match(text, /2026: \$47,000, was \$67,000 \| 2027: \$72,000, was \$52,000 \| Total \$119,000, guaranteed \$89,250 \| Contract: Extension, back-loaded/); assert.match(text, /Loaded contracts: 1 of 5/); assert.match(text, /3 restructures a season\. How many you have used isn’t known here/); assert.doesNotMatch(text, /Vet-|TCV|-BL/);
+  const early = await at(withDeal(), { ...MOVE, season: 2027 }); assert.deepEqual([early.ok, early.early], [false, true]); assert.match(early.why, /can’t record 2027 contracts until MFL opens the 2027 season/); assert.doesNotMatch(early.why, /request|held|saved|commissioner/i);
+  assert.match((await at(withDeal(), MOVE, dated({ calendar: { rows: [{ season: 2026, key: 'contractDeadline', start: '2026-01-01' }] } }))).why, /deadline has passed/); assert.match((await at(withDeal(), MOVE, null)).why, /dates didn’t load/);
+  for (const [to, why] of [[[23000, 96000], /at least \$24,000/], [[47000, 71000], /add up to \$119,000/], [[47500, 71500], /whole thousands/], [[67000, 52000], /his contract now/], [undefined, /whole thousands/]]) assert.match((await at(withDeal(), { ...MOVE, to })).why, why);
+  assert.match((await at(withDeal({}, Array(5).fill(LOADED)))).why, /6 loaded contracts.*most allowed is 5/); assert.equal((await at(withDeal({}, Array(4).fill(LOADED)))).ok, true);
+  assert.match((await at(withDeal({}, [...Array(4).fill(LOADED), { ...LOADED, contractInfo: 'garbled' }]))).why, /couldn’t|Not all of your contracts could be read/);
+  for (const [status, why] of [['Rookie-Draft', /Rookie contracts/], ['Tag', /tagged player/]]) { const L = withDeal(); L.rosters['0001'][0].contractStatus = status; assert.match((await at(L)).why, why); }
+  const taxi = withDeal(); taxi.rosters['0001'][0].status = 'TAXI_SQUAD'; assert.match((await at(taxi)).why, /taxi/); assert.match((await at(withDeal(), { ...MOVE, playerId: '200' })).why, /isn’t on your roster/);
+});
+test('tag: the price is worked out here, one a side, and no price means no tag', async () => {
+  const kicker = (over = {}) => { const L = league(); Object.assign(L.rosters['0001'][9], { contractYear: '0', contractInfo: 'CL 1| TCV 5K| AAV 5K| Y1-5K' }, over); return L; };
+  const at = async (L, args = {}, data = dated()) => (await open(L, { data })).actions.prepare('tag', { playerId: '109', season: 2026, ...args });
+  assert.match((await at(kicker())).why, /averages from the 2025 contract deadline aren’t here/, 'no averages, no price');
+  const early = await at(kicker(), { season: 2027 }); assert.equal(early.early, true); assert.match(early.why, /2027 season/);
+  assert.match((await at(kicker({ contractYear: '1' }))).why, /contract has ended/); assert.match((await at(kicker({ contractStatus: 'Rookie-Draft' }))).why, /rookie contract/); assert.match((await at(kicker({ contractStatus: 'Tag' }))).why, /tagged last time/); assert.match((await at(kicker({ status: 'TAXI_SQUAD' }))).why, /taxi/);
+});
+test('as the site is set up, turning the send switch on still sends no restructure', async () => {
+  const L = withDeal({ posts: { '/commish-contract-update': () => [200, { ok: true, status: 'import_ok' }] } }); const { actions } = await open(L, { parts, data: dated() });
+  const plan = await actions.prepare('restructure', MOVE); assert.equal(plan.ok, true, plan.why); const r = await actions.send(plan); assert.equal(r.outcome, 'refused'); assert.match(r.message, /can’t be sent from this site yet/); assert.equal(L.sent().length, 0);
+});
+test('enabled copy with contract sends unlocked: a restructure is confirmed only when MFL shows it; a held request is never called done', async () => {
+  const far = fs.mkdtempSync(path.join(os.tmpdir(), 'live-contracts-')); test.after(() => fs.rmSync(far, { recursive: true, force: true })); fs.cpSync(temp, far, { recursive: true });
+  { const f = path.join(far, 'live/phone.js'); const s = fs.readFileSync(f, 'utf8'); const on = s.replace('contractWrites: false', 'contractWrites: true'); assert.notEqual(on, s); fs.writeFileSync(f, on); }
+  const load = (f) => import(pathToFileURL(path.join(far, 'live', f)).href); const all = { ...await load('session.js'), ...await load('reads.js'), ...await load('actions.js') };
+  const take = (b, l) => Object.assign(l.rosters['0001'][0], { salary: String(b.salary), contractYear: String(b.contract_year), contractStatus: b.contract_status, contractInfo: b.contract_info });
+  const cases = [['shown by MFL', (b, l) => { take(b, l); return [200, { ok: true, status: 'import_ok' }]; }, 'confirmed'], ['a yes that didn’t take', () => [200, { ok: true, status: 'import_ok' }], 'not_confirmed'],
+    ['refused', () => [400, { ok: false, status: 'rejected', reason: 'No.' }], 'refused'], ['no answer', () => { throw new Error('gone'); }, 'not_confirmed'],
+    ['held', () => [403, { ok: false, status: 'held_for_commissioner', reason: 'Received. The commissioner enters this.' }], 'not_confirmed'], ['held, not saved', () => [403, { ok: false, status: 'held_for_commissioner', reason: 'This request was NOT saved.' }], 'refused']];
+  for (const [name, answer, want] of cases) {
+    const L = withDeal({ posts: { '/commish-contract-update': answer } }); const { actions } = await open(L, { parts: all, data: dated() }); const plan = await actions.prepare('restructure', MOVE); assert.equal(plan.ok, true, plan.why);
+    const [a, b] = await Promise.all([actions.send(plan), actions.send(plan)]); assert.equal(a, b); assert.equal(a.outcome, want, `${name}: ${a.message}`); assert.equal(L.sent().length, 1, `${name}: sent once`);
+    const sent = L.sent()[0].body; assert.deepEqual([sent.type, sent.submission_kind, sent.dry_run, sent.salary, sent.contract_year, sent.contract_status, sent.tcv, sent.aav, sent.guaranteed, sent.franchise_id, sent.commish_override_flag], ['RESTRUCTURE', 'restructure', 0, 47000, 2, 'Vet-Ext1-BL', 119000, 42000, 89250, '0001', 0]);
+    assert.equal(sent.contract_info, 'CL 2| TCV 119K| AAV 42K, 52K| Y1-47K, Y2-72K| GTD: 89.3K| Ext: Someone| Restructured 2026');
+  }
 });

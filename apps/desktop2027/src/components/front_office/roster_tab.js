@@ -48,7 +48,7 @@ export function RosterTab(team,{openActions}){
     Button({label:'Expand all',onClick:()=>{view.collapsed.clear();draw();}}),Button({label:'Collapse all',onClick:()=>{GROUPS.forEach(g=>view.collapsed.add(g));draw();}}),
     menu('Display',h('label',{class:'fo-display-option'},h('input',{type:'checkbox',id:'fo-display-cut',checked:view.cut,on:{change:e=>{view.cut=e.target.checked;draw();}}}),'Show cost if cut now')))),
   count,results,Reconcile(team),
-  h('p',{class:'muted cap'},'Points count only weeks a player was on a UPS active roster, so a total can be lower than his full season. Ranks compare those points.')];
+  h('p',{class:'muted cap'},rows.some(r=>r.player?.fullSeason)?'Points count every week MFL scored a player, whoever had him. Ranks compare every player at his position.':'Points count only weeks a player was on a UPS active roster, so a total can be lower than his full season. Ranks compare those points.')];
 }
 /** How this team's number is built, season by season. */
 function Reconcile(team){

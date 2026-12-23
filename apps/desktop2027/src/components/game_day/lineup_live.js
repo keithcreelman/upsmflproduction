@@ -10,7 +10,8 @@ import {playerIndex} from '../../data/player_index.js';
 import {dateTimeLabel,nflTeam} from '../../format/index.js';
 import {arrangeStarters,SLOT_GROUPS,fname} from '../league/season_model.js';
 import {PlayerCellOf,slotCell} from './matchup.js';
-import {InjuryTag} from '../player/parts.js';
+import {InjuryTag,projectedCell,projectedText,projectedNote,projectedTotal,totalText} from '../player/parts.js';
+import {bestLineup} from './best_lineup.js';
 const GROUP={DE:'DL',DT:'DL',CB:'DB',S:'DB'};
 const drafts=new Map();                             // staged lineups, by franchise and week; dropped when MFL's own lineup changes
 const HAS_BYE='Bye this week';
@@ -44,6 +45,8 @@ const filled=d=>Object.values(d).filter(Boolean);
 const said=(text,attrs={})=>h('p',{class:'muted reading',...attrs},text);
 
 const lineOf=(snapshot,p)=>{const who=playerIndex(snapshot).byId.get(p.id);return {...(who??{id:p.id,name:p.name??'MFL player '+p.id,pos:p.pos,rawPos:p.position,team:p.nflTeam}),known:Boolean(who)};};
+/** MFL's projections, only when this copy has them for this very week. */
+const projections=(snapshot,week)=>{const index=playerIndex(snapshot);return index.projections?.week===week?{note:projectedNote(index),of:id=>index.byId.get(id)?.projected??null}:null;};
 /** Season and last-four averages: what he has scored in UPS, not a projection. */
 const avg=v=>v==null?'–':v.toFixed(1);
 const form=snapshot=>p=>{const l=lineOf(snapshot,p);return {ppg:l.ppg??null,last:l.lastFour??null,injury:l.injury??null};};
@@ -56,8 +59,10 @@ function Lineups({snapshot,ids,read,games,week}){
  const rows=SLOTS.map((s,i)=>({...s,p:sides.map(x=>x?.slots[i].player??null)})),shown=teams.map((t,i)=>({...t,i})).filter(t=>t.players);
  const extra=Math.max(...sides.map(s=>s?s.others.length:0));
  for(let i=0;i<extra;i++)rows.push({key:'o'+i,group:'Other starters',slot:'Starter',note:null,p:sides.map(s=>s?.others[i]??null)});
+ const proj=projections(snapshot,week),sum=t=>totalText(projectedTotal(t.players.filter(p=>p.starting).map(p=>({projected:proj.of(p.id)}))));
  return [DataTable({caption:'Week '+week+' lineups, '+shown.map(t=>fname(t.id)).join(' and '),tableClass:'gd-slots gd-now'+(shown.length>1?'':' gd-solo'),rows,grouping:{groups:[...SLOT_GROUPS,'Other starters'],key:r=>r.group,collapsed:new Set()},
-   columns:[{key:'slot',label:'Slot',id0:true,render:slotCell},...shown.flatMap((t,n)=>[{key:n?'b':'a',label:fname(t.id),render:r=>who(r.p[t.i])},{key:n?'bg':'ag',label:'Game',render:r=>when(r.p[t.i])}])]}),
+   columns:[{key:'slot',label:'Slot',id0:true,render:slotCell},...shown.flatMap((t,n)=>[{key:n?'b':'a',label:fname(t.id),render:r=>who(r.p[t.i])},{key:n?'bg':'ag',label:'Game',render:r=>when(r.p[t.i])},...(proj?[{key:n?'bp':'ap',label:'Projected',num:true,render:r=>r.p[t.i]?projectedCell(proj.of(r.p[t.i].id)):null}]:[])])],
+   ...(proj?{foot:{slot:'Projected',...Object.fromEntries(shown.flatMap((t,n)=>[[n?'b':'a',fname(t.id)],[n?'bp':'ap',sum(t)]]))}}:{})}),proj?said(proj.note):null,
   ...teams.filter(t=>!t.players).map(t=>said('The Week '+week+' lineup for '+fname(t.id)+' isn’t available right now.'))];
 }
 /** The owner's own lineup, slot by slot, with a choice for each slot that is still open. */
@@ -74,19 +79,26 @@ function Editor({snapshot,id,read,games,week,redraw,retry}){
   if(!may)return null;
   if(p&&!gameOf(p,games,week).open)return h('span',{class:'muted'},'Locked');
   const list=choicesFor(s,draft,players,games,week);if(!list.length)return h('span',{class:'muted'},'No one else to start');
-  return h('select',{class:'field sm',id:'gd-slot-'+s.key,'aria-label':'Change '+s.slot+(p?', now '+p.name:', now empty'),on:{change:e=>put(s,e.target.value)}},h('option',{value:p?.id??'',selected:true},p?'Change…':'Choose…'),list.map(x=>{const f=form(snapshot)(x);return h('option',{value:x.id},[x.name,x.pos,f.injury?.status,f.ppg==null?null:avg(f.ppg)+' PPG',gameOf(x,games,week).text].filter(Boolean).join(' · '));}));
+  return h('select',{class:'field sm',id:'gd-slot-'+s.key,'aria-label':'Change '+s.slot+(p?', now '+p.name:', now empty'),on:{change:e=>put(s,e.target.value)}},h('option',{value:p?.id??'',selected:true},p?'Change…':'Choose…'),list.map(x=>{const f=form(snapshot)(x);return h('option',{value:x.id},[x.name,x.pos,f.injury?.status,f.ppg==null?null:avg(f.ppg)+' PPG',proj?.of(x.id)==null?null:'projected '+projectedText(proj.of(x.id)),gameOf(x,games,week).text].filter(Boolean).join(' · '));}));
  };
  const rows=SLOTS.map(s=>({...s,p:byId.get(draft[s.key])??null})),bench=players.filter(p=>!now.has(p.id));
- const names=list=>list.map(x=>byId.get(x)?.name).join(', '),scored=form(snapshot),num=(key,label,k)=>({key,label,num:true,render:r=>{const p=r.key?r.p:r;return p?avg(scored(p)[k]):null;}});
+ const names=list=>list.map(x=>byId.get(x)?.name).join(', '),scored=form(snapshot),proj=projections(snapshot,week),num=(key,label,k)=>({key,label,num:true,render:r=>{const p=r.key?r.p:r;return p?avg(scored(p)[k]):null;}});
+ const projCol=proj?[{key:'proj',label:'Projected',num:true,render:r=>{const p=r.key?r.p:r;return p?projectedCell(proj.of(p.id)):null;}}]:[],total=proj?totalText(projectedTotal(filled(draft).map(x=>({projected:proj.of(x)})))):null;
+ const best=proj&&may?bestLineup({slots:SLOTS,draft,players,games,week,projected:proj.of}):null;
+ const named=list=>list.map(x=>[byId.get(x)?.name,' (',[projectedText(proj.of(x)),form(snapshot)(byId.get(x)).injury?.status].filter(Boolean).join(', '),')'].join('')).join(', ');
+ const suggestion=!proj||!may?null:h('div',{class:'gd-best'},h('h3',null,'Highest projected lineup'),
+  best?[h('p',null,h('b',null,best.total.toFixed(1)),best.gain===null?' projected.':' projected, '+best.gain.toFixed(1)+' more than this lineup.'),h('p',null,h('b',null,'Start: '),named(best.start)),best.sit.length?h('p',null,h('b',null,'Bench: '),named(best.sit)):null,
+   Button({id:'gd-best',label:'Put this in my lineup',variant:'sm',onClick:()=>{if(same(filled(best.slots),filled(base)))drafts.delete(key);else drafts.set(key,{from:filled(base),slots:best.slots});redraw('gd-review');}}),h('p',{class:'muted'},'A suggestion from MFL’s projections only. Check injuries yourself. Nothing is sent until you review it.')]
+   :h('p',null,'No change to your open slots would raise the projected total.'));
  const note=h('p',{class:'muted',id:'gd-lineup-note'},actionNote(id));
  return [moved?said('MFL’s lineup changed since you started, so your earlier changes were cleared.',{role:'status'}):null,
   games?null:h('p',{class:'reading'},'Game times didn’t load, so changes are off. ',Button({label:'Try again',variant:'sm',onClick:retry})),
   h('div',{class:'gd-workspace gd-lineup'},
-   DataTable({caption:'Week '+week+' lineup',tableClass:'gd-slots gd-edit',rows,mineKey:r=>into.includes(draft[r.key]),grouping:{groups:SLOT_GROUPS,key:r=>r.group,collapsed:new Set()},columns:[{key:'slot',label:'Slot',id0:true,render:slotCell},{key:'p',label:'Starter',render:r=>r.p?starterCell(snapshot,r.p):h('span',{class:'muted'},'Empty')},num('ppg','PPG','ppg'),num('last','Last 4','last'),
-     {key:'game',label:'Game',render:r=>r.p?games?gameOf(r.p,games,week).text:'Not available':null},...(may?[{key:'change',label:'Change',render:choice}]:[])]}),
+   DataTable({caption:'Week '+week+' lineup',tableClass:'gd-slots gd-edit',rows,mineKey:r=>into.includes(draft[r.key]),grouping:{groups:SLOT_GROUPS,key:r=>r.group,collapsed:new Set()},columns:[{key:'slot',label:'Slot',id0:true,render:slotCell},{key:'p',label:'Starter',render:r=>r.p?starterCell(snapshot,r.p):h('span',{class:'muted'},'Empty')},...projCol,num('ppg','PPG','ppg'),num('last','Last 4','last'),
+     {key:'game',label:'Game',render:r=>r.p?games?gameOf(r.p,games,week).text:'Not available':null},...(may?[{key:'change',label:'Change',render:choice}]:[])],...(proj?{foot:{slot:'Projected',p:'Total of starters',proj:total}}:{})}),
    h('section',null,h('div',{class:'gd-staged',role:'status'},h('h3',null,into.length||out.length?'Your changes':'No changes yet'),into.length?h('p',null,h('b',null,'Starting: '),names(into)):null,out.length?h('p',null,h('b',null,'To the bench: '),names(out)):null),
-    into.length||out.length?h('div',{class:'gd-actions'},Button({id:'gd-review',label:'Review lineup',variant:'pri',disabled:!may,describedBy:'gd-lineup-note',onClick:e=>startAction({id:'lineup',args:{starters:filled(draft)},opener:e.currentTarget})}),Button({label:'Undo changes',onClick:()=>{drafts.delete(key);redraw('gd-week');}})):null,note,
-    h('h3',null,'Bench · '+bench.length),DataTable({caption:'Bench, Week '+week,tableClass:'gd-bench-list',rows:bench,columns:[{key:'name',label:'Player',render:p=>starterCell(snapshot,p)},num('ppg','PPG','ppg'),num('last','Last 4','last'),{key:'game',label:'Game',render:p=>games?gameOf(p,games,week).text:'Not available'}]})))];
+    into.length||out.length?h('div',{class:'gd-actions'},Button({id:'gd-review',label:'Review lineup',variant:'pri',disabled:!may,describedBy:'gd-lineup-note',onClick:e=>startAction({id:'lineup',args:{starters:filled(draft)},opener:e.currentTarget})}),Button({label:'Undo changes',onClick:()=>{drafts.delete(key);redraw('gd-week');}})):null,note,suggestion,
+    h('h3',null,'Bench · '+bench.length),DataTable({caption:'Bench, Week '+week,tableClass:'gd-bench-list',rows:bench,columns:[{key:'name',label:'Player',render:p=>starterCell(snapshot,p)},...projCol,num('ppg','PPG','ppg'),num('last','Last 4','last'),{key:'game',label:'Game',render:p=>games?gameOf(p,games,week).text:'Not available'}]}))),proj?said(proj.note):null];
 }
 /** A place in the page that fills itself once the league answers. fallback: what this page shows when it isn't connected. */
 export function LiveLineup({snapshot,ids,week,edit=false,fallback}){

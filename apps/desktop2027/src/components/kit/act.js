@@ -40,8 +40,9 @@ export async function startAction({ id, args = {}, opener, estimate = null }) {
   const plan = await live.actions.prepare(id, args);
   if (!wait.dialog.isConnected) return null;   // canceled while checking
   wait.close('go');
-  if (!plan.ok && estimate && /^This can’t be done here yet/.test(plan.why) && !canSend()) return openAction({ title: estimate.title, opener, confirm: estimate.confirm, run: async () => ({ outcome: 'sending_off' }),
-    review: [h('ul', { class: 'kit-lines' }, estimate.lines.map((t) => h('li', null, t))), h('p', { class: 'muted' }, (estimate.source || 'Worked out here from MFL’s contract.') + ' The league checks it again before anything is sent. Sending is switched off in this version.')] });
+  // early: right, but MFL hasn't opened that season. The review shows what it would be; it can't be sent, and nothing says a request would be kept.
+  if (!plan.ok && estimate && (plan.early || (/^This can’t be done here yet/.test(plan.why) && !canSend()))) return openAction({ title: estimate.title, opener, confirm: estimate.confirm, run: async () => (canSend() ? { outcome: 'refused', message: plan.why } : { outcome: 'sending_off' }),
+    review: [h('ul', { class: 'kit-lines' }, estimate.lines.map((t) => h('li', null, t))), plan.early ? h('p', null, h('strong', null, plan.why)) : null, h('p', { class: 'muted' }, (estimate.source || 'Worked out here from MFL’s contract.') + ' The league checks it again before anything is sent.' + (canSend() ? '' : ' Sending is switched off in this version.'))].filter(Boolean) });
   if (!plan.ok) return openDialog({ title: 'This can’t be done now', returnFocus: opener, body: h('p', null, plan.why), actions: [{ label: 'Close', reason: 'cancel' }] });
   return openAction({ title: plan.title, opener, confirm: plan.confirm, run: () => sendAndReport(plan),
     review: [h('ul', { class: 'kit-lines' }, plan.lines.map((t) => h('li', null, t))), canSend() ? null : h('p', { class: 'muted' }, 'Sending is switched off in this version, so the last step changes nothing.')].filter(Boolean) });

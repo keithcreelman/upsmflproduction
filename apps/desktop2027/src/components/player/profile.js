@@ -18,7 +18,7 @@ import {officeTeam} from '../../data/cap_team.js';
 import {starts} from '../front_office/actions_tab.js';
 import {AcquireButton,addsLine,watchAdds} from '../market/add.js';
 import {tradeHref} from '../market/trade_math.js';
-import {WeekStrip,WeekLegend,InjuryTag,TeamName,points,rankOf,watchlist,comparison,COMPARE_LIMIT} from './parts.js';
+import {WeekStrip,WeekLegend,InjuryTag,TeamName,points,rankOf,projectedText,projectedNote,freeAgentScores,watchlist,comparison,COMPARE_LIMIT} from './parts.js';
 
 const TABS=['Overview','Performance','Game log','Contract','History'];
 const pairs=entries=>h('dl',{class:'player-facts'},entries.filter(Boolean).map(([k,v])=>[h('dt',null,k),h('dd',null,v)]));
@@ -28,34 +28,36 @@ const heading=(text,note)=>h('h3',{class:'player-h'},text,note?h('small',{class:
 export function injuryLine(p,date){
  const as=snapshotDateLabel(date);
  if(p.injury)return p.injury.status+' · '+[p.injury.detail??'injury not recorded',p.injury.expectedReturn?'expected back '+p.injury.expectedReturn:null].filter(Boolean).join(' · ')+' · MFL injury list, '+as;
- return p.franchiseId?'Not on MFL’s injury list, '+as:'Injury listings cover players on UPS rosters only';
+ return p.franchiseId||p.injuryRead?'Not on MFL’s injury list, '+as:'Injury listings cover players on UPS rosters only';
 }
 /** Weeks without a score, in words. Null when there is nothing to explain. */
 export function coverageLine(p,through){
+ if(p.fullSeason)return !p.games?'No scores in Weeks 1–'+through+'.':p.gaps?'MFL has no score for him in '+p.gaps+(p.gaps===1?' week':' weeks')+' besides the bye.':null;
  if(!p.games)return 'No UPS scores in Weeks 1–'+through+'. Scores are kept only for weeks a player is on a UPS active roster.';
  if(!p.gaps)return null;
  return p.gaps+(p.gaps===1?' week has':' weeks have')+' no UPS score, so the total can be lower than his full season. Scores are kept only for weeks a player is on a UPS active roster.';
 }
 function overview(p,index){
- const c=p.contract,line=coverageLine(p,index.regularThrough);
+ const c=p.contract,line=coverageLine(p,index.regularThrough),now=index.projections;
  const box=(label,value,small)=>h('div',null,h('small',{class:'player-box-label'},label),h('strong',null,value),h('small',{class:'muted'},small));
  return [
   h('p',{class:'player-injury'+(p.injury?' listed':'')},h('b',null,'Injury: '),injuryLine(p,index.snapshotDate)+'.'),
   h('div',{class:'player-metrics'},
    box(index.season+' points',points(p.points),p.pointsRank?'Points rank '+rankOf(p.pointsRank,p.pos):'Not ranked'),
-   box('Points per game',points(p.ppg),p.ppgRank?'PPG rank '+rankOf(p.ppgRank,p.pos):'PPG rank needs '+index.ppgMinimum+' games'),
-   box('Games',String(p.games),'weeks with a UPS score'),
+   now?box('Projected',projectedText(p.projected),'Week '+now.week+(p.projected==null?' · MFL has none':' · MFL’s estimate')):null,
+   box('Points per game',points(p.ppg),p.ppgRank?'PPG rank '+rankOf(p.ppgRank,p.pos):p.games>=index.ppgMinimum?'Not ranked':'PPG rank needs '+index.ppgMinimum+' games'),
+   box('Games',String(p.games),p.fullSeason?'weeks with a score':'weeks with a UPS score'),
    box(index.season+' salary',c?Money({value:c.currentSalary}):p.franchiseId?Money({value:null}):'None',c?contractText(c)+' · through '+c.endSeason:p.franchiseId?'Contract not recorded':'Free agent')),
-  heading('Weeks 1–'+index.through,p.pos?'weekly finish among '+p.pos+'s who were on a UPS active roster':null),WeekStrip(p),WeekLegend(),line?Note(line):null];
+  heading('Weeks 1–'+index.through,p.pos&&!p.fullSeason?'weekly finish among '+p.pos+'s who were on a UPS active roster':null),WeekStrip(p),WeekLegend(),line?Note(line):null,p.fullSeason?Note(freeAgentScores(index)+(index.basis==='everyone'?'':' Weekly finishes and ranks count only weeks on a UPS active roster.')):null,now?Note(projectedNote(index)):null].filter(Boolean);
 }
 function performance(p,index){
  const played=p.finishes.filter(f=>f.points!==null);
  if(!played.length)return [Note(coverageLine(p,index.regularThrough))];
  const best=played.reduce((a,b)=>b.points>a.points?b:a),worst=played.reduce((a,b)=>b.points<a.points?b:a),top=n=>played.filter(f=>f.place!==null&&f.place<=n).length;
- const week=f=>points(f.points)+' · Week '+f.week,of=n=>n+' of '+played.length+' games';
+ const placed=played.every(f=>f.place!==null),week=f=>points(f.points)+' · Week '+f.week,of=n=>n+' of '+played.length+' games';
  return [pairs([['Points per game',points(p.ppg)],['Last 4 games',points(p.lastFour)+(p.lastFourGames<4?' · '+p.lastFourGames+(p.lastFourGames===1?' game':' games'):'')],['Best week',week(best)],['Lowest week',week(worst)],
-   p.pos?['Top 12 finishes',of(top(12))]:null,p.pos?['Top 24 finishes',of(top(24))]:null,['Points rank',rankOf(p.pointsRank,p.pos)],['PPG rank',p.ppgRank?rankOf(p.ppgRank,p.pos):'Needs '+index.ppgMinimum+' games']]),
-  Note('Ranks compare UPS scores only: players at the position with at least one week on a UPS active roster.')];
+   p.pos&&placed?['Top 12 finishes',of(top(12))]:null,p.pos&&placed?['Top 24 finishes',of(top(24))]:null,['Points rank',rankOf(p.pointsRank,p.pos)],['PPG rank',p.ppgRank?rankOf(p.ppgRank,p.pos):p.games>=index.ppgMinimum?'Not ranked':'Needs '+index.ppgMinimum+' games']]),
+  Note(index.basis==='everyone'?'Ranks compare every player at the position with a score.':'Ranks compare UPS scores only: players at the position with at least one week on a UPS active roster.'+(placed?'':' His other weeks aren’t ranked.'))];
 }
 function gameLog(p,index){
  const rows=p.finishes.map((f,i)=>({...f,lineup:p.lineups[i]}));
@@ -138,7 +140,7 @@ export function openPlayerProfile(playerId,opener,{snapshot=LOCAL_STANDINGS,onCl
   h('nav',{class:'fo-nav','aria-label':'Player profile sections'},tabs),panel)});
  // The shared dialog draws the title. This puts the initials, the position and NFL team, and a close button around it.
  const head=sheet.dialog.querySelector('.udlg-h'),title=head.firstElementChild;
- const who=h('p',{class:'player-who'},[pos,p.team?nflTeam(p.team):p.franchiseId?'NFL team not listed':null,p.bye?'bye Week '+p.bye:null].filter(Boolean).join(' · '),' ',InjuryTag(p));
+ const who=h('p',{class:'player-who'},[pos,p.team?nflTeam(p.team):p.noTeam?'No NFL team':p.franchiseId?'NFL team not listed':null,p.bye?'bye Week '+p.bye:null].filter(Boolean).join(' · '),' ',InjuryTag(p));
  head.replaceChildren(h('span',{class:'player-avatar','aria-hidden':'true'},initialsOf(playerName(p))),h('div',{class:'player-title'},title,who),h('button',{type:'button',class:'player-x','aria-label':'Close player profile',on:{click:()=>sheet.close('close')}},'×'));
  sheet.layer.classList.add('player-sheet-layer','player-real');
  return sheet;

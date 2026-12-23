@@ -10,7 +10,7 @@ import {snapshotDateLabel} from '../../format/index.js';
 const statusNames={ROSTER:'Active roster',INJURED_RESERVE:'Injured reserve',TAXI_SQUAD:'Taxi squad'};
 export function injuryRows(snapshot){
  const players=new Map(snapshot.rosters.rows.map(p=>[p.playerId,p]));
- return snapshot.injuries.rows.map(i=>({...players.get(i.playerId),...i}));
+ return snapshot.injuries.rows.filter(i=>players.has(i.playerId)).map(i=>({...players.get(i.playerId),...i}));   // this page is UPS rosters; a free agent's listing is in Market
 }
 export function VerifiedInjuries(snapshot,viewingId){
  const index=playerIndex(snapshot),rows=injuryRows(snapshot),statuses=[...new Set(rows.map(r=>r.status))].sort();

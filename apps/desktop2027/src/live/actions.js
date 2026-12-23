@@ -10,18 +10,28 @@
 // decision and is not enough by itself: the page's connection (src/live/connect.js) and this site's relay (hosted-live/read_relay.js) pass reads only.
 export const SENDS_ENABLED = false;
 
+import { LEAGUE } from '../data/league_now.js';
+import { etDay } from './when.js';
+import { parseContract } from '../data/contract_text.js';
+import { contractType } from '../format/index.js';
+import { offseasonOf, notOpenYet } from '../data/cap_season.js';
+import { restructure as moveSalary, restructuredText, loadedKind, LIMITS } from '../data/restructure.js';
+import { tagBoard, tagEstimate } from '../data/tag_plan.js';
+import { tagSide, tagText } from '../data/tag_prices.js';
+
 const OFF = 'Sending is turned off in this version. Nothing was sent.';
 const PLAN_KEPT_MS = 5 * 60 * 1000;
 
 export const AVAILABLE = Object.freeze([
   Object.freeze({ id: 'lineup', name: 'Set this week’s lineup' }), Object.freeze({ id: 'roster_move', name: 'Drop, injured reserve and taxi moves' }),
-  Object.freeze({ id: 'extension', name: 'Extend a contract' }), Object.freeze({ id: 'mym', name: 'Make an MYM contract' }),
+  Object.freeze({ id: 'extension', name: 'Extend a contract' }), Object.freeze({ id: 'restructure', name: 'Restructure a contract' }), Object.freeze({ id: 'tag', name: 'Tag a player' }),
+  Object.freeze({ id: 'mym', name: 'Make an MYM contract' }),
   Object.freeze({ id: 'waiver_bids', name: 'Set or withdraw waiver bids' }), Object.freeze({ id: 'add_player', name: 'Add a free agent' }),
   Object.freeze({ id: 'trade_offer', name: 'Offer a trade or counter one' }), Object.freeze({ id: 'trade_answer', name: 'Accept, decline or cancel a trade offer' }),
 ]);
 /** What the phone app can't do either, or what wasn't brought over. Never offered as working. */
 export const NOT_AVAILABLE = Object.freeze([
-  ['restructure', 'Restructure a contract'], ['tag', 'Tag a player'], ['auction_contract', 'Set the years on an auction win'], ['auction_bid', 'Bid or nominate in an auction'],
+  ['rookie_option', 'Choose a rookie option year'], ['auction_contract', 'Set the years on an auction win'], ['auction_bid', 'Bid or nominate in an auction'],
   ['rookie_pick', 'Make a rookie draft pick'], ['future_lineup', 'Set a later week’s lineup'], ['three_team_trade', 'Three-team trades'],
 ].map(([id, name]) => Object.freeze({ id, name, why: 'This can’t be done here yet.' })));
 
@@ -29,7 +39,8 @@ const MOVES = Object.freeze({ drop: 'drop_player', to_ir: 'deactivate_ir', from_
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const ids = (list) => (Array.isArray(list) ? list.map(String) : []);
 
-export function createActions({ phone, session, reads, now = Date.now, setTimeout: wait = globalThis.setTimeout }) {
+/** league: the data the pages read; its dates, deadline averages and season scores decide what a restructure or tag may be. */
+export function createActions({ phone, session, reads, now = Date.now, setTimeout: wait = globalThis.setTimeout, league = () => LEAGUE }) {
   const { U, cfg, loader } = phone;
   const inside = new WeakMap();   // plan → what is needed to send it; a page never sees or changes it
   const busy = new Set();
@@ -37,6 +48,7 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
   const say = (outcome, message, lines) => Object.freeze({ outcome, message, ...(lines && lines.length ? { lines: Object.freeze(lines) } : {}) });
   const money = (n) => U.format.money(n);
   class Stop extends Error {}
+  class Early extends Stop {}   // right, but for a season MFL hasn't opened
   const stop = (why) => { throw new Stop(why); };
   const usable = (r, path, what) => { if (r && r.state === 'ok') return r; return stop(phone.notOffered(path) ? `This can’t be done here yet: ${what} can’t be read safely.` : `${what[0].toUpperCase()}${what.slice(1)} didn’t load. Try again.`); };
 
@@ -105,7 +117,40 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
     },
 
     // ---- extension: { playerId, years: 1 | 2, nextSeason?: dollars for the first added year (a loaded two-year extension) } ----
-    extension: ({ playerId, years, nextSeason }) => contract({ playerId, kind: 'extension', option: nextSeason != null ? 'ext2-loaded' : `ext${years}`, first: nextSeason }),
+    // forSeason: the season he'd be in his last year. Until MFL opens it, the league can't price or record it.
+    extension: ({ playerId, years, nextSeason, forSeason }) => contract({ playerId, kind: 'extension', option: nextSeason != null ? 'ext2-loaded' : `ext${years}`, first: nextSeason, forSeason }),
+    // ---- restructure: { playerId, season, to: [dollars, one for each year left, starting with season] } ----
+    async restructure({ playerId, season, to }) {
+      const { S, team, fid } = await ready(); const p = mine(team, playerId); open(S, season);
+      const c = onBooks(p, S) || stop('His contract on MFL couldn’t be read, so this can’t be worked out.');
+      if (p.status === 'taxi') stop('A player on the taxi squad can’t be restructured.');
+      if (/^(Rookie|Tag)/.test(c.contractStatus)) stop(/^Tag/.test(c.contractStatus) ? 'A tagged player can’t be restructured.' : 'Rookie contracts aren’t restructured here.');
+      const from = c.salarySchedule.slice(0, c.remainingYears); const r = moveSalary({ contractStatus: c.contractStatus, from, to: Array.isArray(to) ? to.map(Number) : [] }); if (!r.ok) stop(r.reason);
+      const others = team.players.filter((x) => x.id !== p.id && x.years !== 0).map((x) => { const b = onBooks(x, S); return b ? loadedKind(b) : null; });
+      const kind = loadedKind({ ...c, contractStatus: r.status, term: from.length, tcv: r.total, salarySchedule: r.schedule }); const count = others.filter(Boolean).length + (kind ? 1 : 0); const unread = others.filter((k) => k === null).length;
+      if (kind !== '' && count > LIMITS.loaded) stop(`This would make ${count} loaded contracts. The most allowed is ${LIMITS.loaded}.`);
+      if (kind !== '' && count + unread > LIMITS.loaded) stop('Not all of your contracts could be read, so the limit on loaded contracts can’t be checked.');
+      const info = restructuredText(p.special, r, season) || stop('His average salary isn’t recorded on MFL, so this can’t be worked out.');
+      const type = contractType(r.status);
+      return { key: `${fid}:player:${p.id}`, fid, title: `Restructure ${p.name}`, confirm: 'Restructure him', danger: true,
+        lines: [...r.schedule.map((v, i) => `${season + i}: ${money(v)}${v === from[i] ? '' : `, was ${money(from[i])}`}`), `Total ${money(r.total)}, guaranteed ${money(r.guaranteed)}`, `Contract: ${[type.label, ...type.modifiers.map((m) => m.toLowerCase())].join(', ')}`,
+          `Loaded contracts: ${count} of ${LIMITS.loaded}`, `A team gets ${LIMITS.restructures} restructures a season. How many you have used isn’t known here.`],
+        run: () => sendContract(fid, { ...about(p, fid, season), type: 'RESTRUCTURE', submission_kind: 'restructure', salary: r.schedule[0], contract_year: r.schedule.length, contract_status: r.status, contract_info: info, tcv: r.total, aav: c.aavSegments[0], guaranteed: r.guaranteed }) };
+    },
+
+    // ---- tag: { playerId, season }. The price is worked out here, never taken from the page. ----
+    async tag({ playerId, season }) {
+      const { S, team, fid } = await ready(); const p = mine(team, playerId); open(S, season);
+      if (p.years > 0) stop('Only a player whose contract has ended can be tagged.'); if (p.status === 'taxi') stop('A player on the taxi squad can’t be tagged.');
+      const s = league(); const board = tagBoard(s, season); const was = board.averages.get(p.id)?.kind; const kind = /^Tag/.test(p.type) || was === 'tag' ? 'tag' : /^Rookie/.test(p.type) ? 'rookie' : /^Vet/.test(p.type) ? 'vet' : was || null;
+      if (!kind) stop('MFL doesn’t say what his last contract was, so his price can’t be worked out.');
+      const t = tagEstimate(board, { id: p.id, position: p.rawPos, kind }); if (!t.ok) stop(t.why); if (t.atLeast) stop('His points rank isn’t here, so his price can’t be worked out.');
+      const side = t.side; if (team.players.some((x) => x.id !== p.id && x.years > 0 && /^Tag/.test(x.type) && tagSide(x.rawPos) === side)) stop(`You have already used your ${side} tag.`);
+      return { key: `${fid}:player:${p.id}`, fid, title: `Tag ${p.name}`, confirm: 'Tag him', danger: true,
+        lines: [`${season}: ${money(t.price)}`, t.why, `Uses your ${side} tag for ${season}.`, 'He can’t be extended after this. He goes to the next auction.'],
+        run: () => sendContract(fid, { ...about(p, fid, season), type: 'MANUAL_CONTRACT_UPDATE', submission_kind: 'tag', side: side.toUpperCase(), tag_side: side.toUpperCase(), salary: t.price, contract_year: 1, contract_status: 'Tag',
+          contract_info: tagText(t) }) };
+    },
     // ---- MYM: { playerId, years: 2 | 3 } ----
     mym: ({ playerId, years }) => contract({ playerId, kind: 'mym', option: `mym${years}` }),
 
@@ -228,8 +273,26 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
   const vague = (r) => U.format.writeOutcome(r).kind === 'unsure';
   const label = (S, assets, capK) => [...assets.map((a) => (a.type === 'PLAYER' ? a.player_name || nameOf(S, a.player_id) : a.description)), ...(capK ? [`${money(capK * 1000)} of cap`] : [])].join(', ');
 
-  async function contract({ playerId, kind, option, first }) {
+  /** A restructure or tag is for one season: the one MFL has open, before that season's contract deadline. Anything unknown stops here. */
+  function open(S, season) {
+    const s = league(); if (!s || !Number.isInteger(season)) stop('The league’s dates didn’t load. Refresh and try again.');
+    if (season > Number(S.model.season)) throw new Early(notOpenYet(season));
+    if (season !== Number(S.model.season) || offseasonOf(s, etDay(now()), now() / 1000).season !== season) stop(`The ${season} contract deadline has passed.`);
+  }
+  /** One of my players' contracts, read strictly from MFL's own text, or null. */
+  const onBooks = (p, S) => { try { return parseContract({ salary: p.salary, contractYear: p.years, contractStatus: p.type, contractInfo: p.special }, Number(S.model.season)); } catch { return null; } };
+  const about = (p, fid, season) => ({ L: cfg.leagueId, YEAR: String(season), leagueId: cfg.leagueId, year: String(season), dry_run: 0, commish_override_flag: 0, player_id: p.id, player_name: p.rawName, franchise_id: fid, franchise_name: p.franchiseName, position: p.rawPos, submitted_at_utc: new Date(now()).toISOString() });
+  /** Restructures and tags go to the league's contract desk. Today it saves an owner's request for the commissioner, which is not a change on MFL. */
+  async function sendContract(fid, payload) {
+    if (cfg.contractWrites === false) return say('refused', 'Restructures and tags can’t be sent from this site yet. Nothing was sent.');
+    const r = await U.submit.extend(cfg, fid, payload);
+    if (r && r.status === 'held_for_commissioner') return say(/^Received/.test(r.reason || '') ? 'not_confirmed' : 'refused', r.reason || 'The commissioner enters this one.');
+    return result(r);
+  }
+
+  async function contract({ playerId, kind, option, first, forSeason }) {
     const { S, team, fid } = await ready(); const p = mine(team, playerId); const ext = kind === 'extension';
+    if (forSeason > Number(S.model.season)) throw new Early(notOpenYet(forSeason));
     const path = ext ? '/api/contracts/extension-options' : '/api/contracts/mym-options'; const box = ext ? 'ox' : 'om'; const rules = ext ? U.ownerExt : U.ownerMym;
     if (!ext && !U.ownerMym.KEYS.includes(option)) stop('Choose 2 or 3 years.'); if (ext && !['ext1', 'ext2', 'ext2-loaded'].includes(option)) stop('Choose 1 or 2 more years.');
     S[ext ? 'oxOn' : 'omOn'] = true; S[box] = rules.fresh();
@@ -298,7 +361,7 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
       const plan = Object.freeze({ ok: true, id, danger: false, ...shown, lines: Object.freeze(lines) });
       inside.set(plan, { key, fid, run, at: now(), answer: null });
       return plan;
-    } catch (e) { return no(e instanceof Stop ? e.message : 'This couldn’t be checked. Try again.'); }
+    } catch (e) { return no(e instanceof Stop ? e.message : 'This couldn’t be checked. Try again.', e instanceof Early ? { early: true } : {}); }
   }
 
   function send(plan) {

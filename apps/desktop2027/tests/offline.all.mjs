@@ -32,6 +32,8 @@ import './rosters_snapshot.check.mjs';
 import './player_scores_snapshot.check.mjs';
 import './contracts_snapshot.check.mjs';
 import './market_snapshot.check.mjs';
+import './everyone_snapshot.check.mjs';
+import './projections.check.mjs';
 import './draft_snapshot.check.mjs';
 import './home_snapshot.check.mjs';
 import './postseason_seeds_injuries.check.mjs';
@@ -69,6 +71,8 @@ import './finished_weeks.check.mjs';
 import './live_refresh.check.mjs';
 import './today.check.mjs';
 import './site_search.check.mjs';
+import './tag_prices.check.mjs';
+import './offseason_tools.check.mjs';
 
 // A test file missing from this list would pass on its own and never run here.
 import test from 'node:test';

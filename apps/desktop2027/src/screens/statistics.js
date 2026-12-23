@@ -15,12 +15,12 @@ import {STAT_SECTIONS,statisticsPopulation,weeklyFinish,researchRow,displayStati
 import {openSamplePlayerProfile,sampleWatchlist,openSampleCompare,WeeklyStrip,weeklyLegend,compareSelection,compareControl,compareTray,syncCompareControls} from './players.js';
 import {PageHead,SectionTabs,sectionFrom,sectionHref} from '../components/kit/kit.js';
 import {StatePanel} from '../components/state/state.js';
-import {toggles,PAGE_SIZE} from '../components/player/browse.js';
+import {toggles,PAGE_SIZE,rankNote} from '../components/player/browse.js';
 import {resultsLine,weeksText} from '../components/standings/as_of.js';
 import {etClock} from '../live/when.js';
 import {announce} from '../core/announcer.js';
 import {openPlayerProfile} from '../components/player/profile.js';
-import {PlayerButton,TeamMark,TeamName,WeekStrip,WeekLegend,points,rankText as placeText,comparison,COMPARE_LIMIT} from '../components/player/parts.js';
+import {PlayerButton,TeamMark,TeamName,WeekStrip,WeekLegend,freeAgentScores,points,rankText as placeText,comparison,COMPARE_LIMIT} from '../components/player/parts.js';
 import {playerIndex,indexForWeeks,matchesPlayer,playerName} from '../data/player_index.js';
 import {SIM_FRANCHISES,franchiseById} from '../data/sim_franchises.js';
 
@@ -32,9 +32,11 @@ const median=list=>{if(!list.length)return null;const s=[...list].sort((a,b)=>a-
 const scored=(p,from,to)=>p.weeks.slice(from,to).filter(v=>v!==null);
 /** The measures behind the Statistics tables for one player. Finishes are ranks among the players who had a UPS score that week. */
 export function statLine(p){
- const got=scored(p),places=p.finishes.filter(f=>f.place!==null).map(f=>f.place),avg=mean(got),n=p.weeks.length;
+ const got=scored(p),places=p.finishes.filter(f=>f.place!==null).map(f=>f.place),ranked=!p.pos||places.length===got.length,avg=mean(got),n=p.weeks.length;
  const last=scored(p,n-TREND_WEEKS,n),before=scored(p,Math.max(0,n-2*TREND_WEEKS),n-TREND_WEEKS),ok=last.length>=TREND_MINIMUM&&before.length>=TREND_MINIMUM;
- return {p,games:p.games,top12:places.filter(x=>x<=12).length,top24:places.filter(x=>x<=24).length,median:median(places),low:got.length?Math.min(...got):null,high:got.length?Math.max(...got):null,
+ return {p,games:p.games,
+  // A free agent's weeks off a UPS roster have no finish, so counting his finishes would undercount him.
+  top12:ranked?places.filter(x=>x<=12).length:null,top24:ranked?places.filter(x=>x<=24).length:null,median:ranked?median(places):null,low:got.length?Math.min(...got):null,high:got.length?Math.max(...got):null,
   spread:got.length>1?Math.sqrt(got.reduce((a,v)=>a+(v-avg)**2,0)/got.length):null,recent:ok?mean(last):null,before:ok?mean(before):null,change:ok?mean(last)-mean(before):null};
 }
 /** The highest single weeks: player, week, points, and the team that had the player and whether it started them. */
@@ -121,10 +123,10 @@ function weekCell(f){
 const weeksOf=index=>Array.from({length:index.to-index.from+1},(_,i)=>index.from+i),finishIn=(r,week)=>r.p.finishes.find(f=>f.week===week);
 const finishText=f=>f.bye?'Bye':f.place;
 const LEDGERS={
- 'Player stats':{sort:'points',minimum:true,columns:index=>[{key:'high',label:'High',csv:r=>tenths(r.high),num:true,sortable:true,render:r=>one(r.high)},{key:'low',label:'Low',csv:r=>tenths(r.low),num:true,sortable:true,render:r=>one(r.low)},{key:'top12',label:'Top 12',csv:r=>r.top12,num:true,sortable:true,render:r=>String(r.top12)},{key:'top24',label:'Top 24',csv:r=>r.top24,num:true,sortable:true,render:r=>String(r.top24)},{key:'strip',label:'Weekly finish',csvColumns:weeksOf(index).map(w=>['W'+w+' finish',r=>finishText(finishIn(r,w))]),render:r=>r.games?WeekStrip(r.p):none('No UPS scores')}],legend:true},
+ 'Player stats':{sort:'points',minimum:true,columns:index=>[{key:'high',label:'High',csv:r=>tenths(r.high),num:true,sortable:true,render:r=>one(r.high)},{key:'low',label:'Low',csv:r=>tenths(r.low),num:true,sortable:true,render:r=>one(r.low)},{key:'top12',label:'Top 12',csv:r=>r.top12,num:true,sortable:true,render:r=>r.top12===null?none():String(r.top12)},{key:'top24',label:'Top 24',csv:r=>r.top24,num:true,sortable:true,render:r=>r.top24===null?none():String(r.top24)},{key:'strip',label:'Weekly finish',csvColumns:weeksOf(index).map(w=>['W'+w+' finish',r=>finishText(finishIn(r,w))]),render:r=>r.games?WeekStrip(r.p):none('No scores')}],legend:true},
  'Week by week':{sort:'points',minimum:true,columns:index=>weeksOf(index).map(w=>({key:'w'+w,label:'W'+w,csvColumns:[['W'+w+' points',r=>finishIn(r,w).points],['W'+w+' finish',r=>finishText(finishIn(r,w))]],num:true,sortable:true,render:r=>weekCell(finishIn(r,w))})),
   note:'Each box is the points that week, with the finish at the position under it. Shaded boxes are top-12 weeks and outlined boxes are 13th to 24th.'},
- Consistency:{sort:'top12',minimum:true,columns:()=>[{key:'top12',label:'Top-12 weeks',csv:r=>r.top12,num:true,sortable:true,render:r=>r.top12+' of '+r.games},{key:'top24',label:'Top-24 weeks',csv:r=>r.top24,num:true,sortable:true,render:r=>r.top24+' of '+r.games},{key:'median',label:'Middle finish',csv:r=>r.median,num:true,sortable:true,render:r=>one(r.median)},{key:'low',label:'Low',csv:r=>tenths(r.low),num:true,sortable:true,render:r=>one(r.low)},{key:'high',label:'High',csv:r=>tenths(r.high),num:true,sortable:true,render:r=>one(r.high)},{key:'spread',label:'Week-to-week swing',csv:r=>tenths(r.spread),num:true,sortable:true,render:r=>one(r.spread)}],
+ Consistency:{sort:'top12',minimum:true,columns:()=>[{key:'top12',label:'Top-12 weeks',csv:r=>r.top12,num:true,sortable:true,render:r=>r.top12===null?none('Not ranked'):r.top12+' of '+r.games},{key:'top24',label:'Top-24 weeks',csv:r=>r.top24,num:true,sortable:true,render:r=>r.top24===null?none('Not ranked'):r.top24+' of '+r.games},{key:'median',label:'Middle finish',csv:r=>r.median,num:true,sortable:true,render:r=>one(r.median)},{key:'low',label:'Low',csv:r=>tenths(r.low),num:true,sortable:true,render:r=>one(r.low)},{key:'high',label:'High',csv:r=>tenths(r.high),num:true,sortable:true,render:r=>one(r.high)},{key:'spread',label:'Week-to-week swing',csv:r=>tenths(r.spread),num:true,sortable:true,render:r=>one(r.spread)}],
   note:'Middle finish is a typical week: half were better, half were worse. Swing is the standard deviation of the weekly points, so a smaller number means steadier scoring.'},
  Trends:{sort:'change',ownWeeks:true,keep:r=>r.change!==null,columns:index=>[{key:'before',label:'Weeks '+(index.through-2*TREND_WEEKS+1)+'–'+(index.through-TREND_WEEKS),csv:r=>tenths(r.before),num:true,sortable:true,render:r=>one(r.before)},{key:'recent',label:'Weeks '+(index.through-TREND_WEEKS+1)+'–'+index.through,csv:r=>tenths(r.recent),num:true,sortable:true,render:r=>one(r.recent)},{key:'change',label:'Change',csv:r=>tenths(r.change),num:true,sortable:true,render:r=>signed(r.change)}],
   note:'Points per game in each four-week stretch. A player needs '+TREND_MINIMUM+' scored games in both. This shows what changed, not why.'},
@@ -149,7 +151,7 @@ function Ledger({snapshot,index,lines,franchiseId,section,stamp,period,redraw}){
  function draw(){
   const list=matching=sortLines(lines.filter(r=>r.games&&(!view.keep||view.keep(r))&&(!view.minimum||!filters.minimum||r.games>=index.ppgMinimum)&&inPosition(r.p.pos,filters.pos)&&(filters.team==='all'||(filters.team==='free'?!r.p.franchiseId:r.p.franchiseId===filters.team))&&matchesPlayer(r.p,filters.query)),choice.sort);
   const rows=list.slice(0,shown);
-  count.textContent=list.length?plural(list.length,'player')+(list.length>rows.length?' · first '+rows.length+' shown':''):'No players match.';
+  count.textContent=list.length?list.length.toLocaleString('en-US')+(list.length===1?' player':' players')+(list.length>rows.length?' · first '+rows.length+' shown':''):'No players match.';
   out.replaceChildren(...(rows.length?[DataTable({caption:section,tableClass:'st-ledger'+(section==='Week by week'?' st-weeks':''),columns:visible(),rows,sort:choice.sort,onSort:s=>{choice.sort=s;shown=PAGE_SIZE;draw();out.querySelector('.sortbtn[data-k="'+s.key+'"]')?.focus();},mineKey:r=>r.p.franchiseId===franchiseId})]:[]));
   more.replaceChildren(...(list.length>rows.length?[h('button',{type:'button',class:'ubtn',on:{click:()=>{const from=shown;shown+=PAGE_SIZE;draw();out.querySelectorAll('tbody tr')[from]?.querySelector('.fo-player')?.focus();}}},'Show '+Math.min(PAGE_SIZE,list.length-rows.length)+' more')]:[]));
   sync();
@@ -178,31 +180,33 @@ function Ledger({snapshot,index,lines,franchiseId,section,stamp,period,redraw}){
  const save=h('button',{type:'button',class:'ubtn',id:'stats-export',on:{click:()=>{
   const covers=view.ownWeeks?'Season figures '+periodLabel(index,{kind:'regular'}):periodLabel(index,period);
   const filtered=[filters.pos==='all'?null:filters.pos,filters.team==='all'?null:filters.team==='free'?'Free agents':franchiseById(filters.team).name,filters.query?'Search: '+filters.query:null,view.minimum&&filters.minimum?'At least '+plural(index.ppgMinimum,'game'):null].filter(Boolean);
-  download('ups-statistics-'+section.toLowerCase().replaceAll(' ','-')+'-weeks-'+index.from+'-'+index.to+'.csv',csvText(exportRows({title:['UPS Statistics',section,index.season,covers,...filtered].join(' · '),asOf:stamp,columns:visible(),rows:matching})));
+  download('ups-statistics-'+section.toLowerCase().replaceAll(' ','-')+'-weeks-'+index.from+'-'+index.to+'.csv',csvText(exportRows({title:['UPS Statistics',section,index.season,covers,...filtered].join(' · '),asOf:[stamp,freeAgentScores(index)].filter(Boolean).join(' · '),columns:visible(),rows:matching})));
   announce('stats-export:'+Date.now(),'Exported '+plural(matching.length,'player')+'.');
  }}},'Export CSV');
  draw();
- return [h('div',{class:'st-bar'},position.node,show?.node),h('div',{class:'fo-controls st-controls'},view.ownWeeks?null:PeriodPicker(index,redraw),h('label',{class:'fo-field player-search',for:'stats-search'},'Player',query),h('label',{class:'fo-field',for:'stats-team'},'UPS team',team),h('div',{class:'st-tools'},columnMenu(),viewMenu(),save)),count,out,more,tray,view.legend?WeekLegend():null,view.note?Note(view.note):null,view.ownWeeks?Note('Ranks, G, Pts and PPG are the regular season, '+weeksText(1,index.regularThrough)+'.'):null].filter(Boolean);
+ return [h('div',{class:'st-bar'},position.node,show?.node),h('div',{class:'fo-controls st-controls'},view.ownWeeks?null:PeriodPicker(index,redraw),h('label',{class:'fo-field player-search',for:'stats-search'},'Player',query),h('label',{class:'fo-field',for:'stats-team'},'UPS team',team),h('div',{class:'st-tools'},columnMenu(),viewMenu(),save)),count,out,more,tray,view.legend?WeekLegend():null,view.note?Note(view.note):null,view.ownWeeks?Note('Ranks, G, Pts and PPG are the regular season, '+weeksText(1,index.regularThrough)+'.'):null,Note([rankNote(index),freeAgentScores(index)].filter(Boolean).join(' '))].filter(Boolean);
 }
 const HIGHS=15;
+/** The same player with only his weeks on a UPS active roster: these lists are the league's own weeks. */
+const onRoster=p=>p.fullSeason?{...p,finishes:p.finishes.filter(f=>p.lineups[f.week-1])}:p;
 function Highs({snapshot,index,franchiseId,period,redraw}){
  const covers=weeksText(index.from,index.to);const host=h('div',{class:'st-two'});
  const open=(p,opener)=>openPlayerProfile(p.id,opener,{snapshot}),who=r=>PlayerButton(r.p??r,open,{pos:true}),held=l=>l?.franchiseId?h('span',{class:'dr-from'},TeamName(l.franchiseId),h('small',{class:'muted'},l.started?'started':'not started')):none('Not recorded');
  function draw(){
   const pool=index.players.filter(p=>inPosition(p.pos,filters.pos)),season=pool.filter(p=>p.points!==null).sort((a,b)=>b.points-a.points||a.id.localeCompare(b.id)).slice(0,HIGHS);
-  host.replaceChildren(h('section',null,h('h2',{class:'dr-h'},'Best single weeks'),DataTable({caption:'Best single weeks',tableClass:'dt-text dr-wide',rows:bestWeeks(pool,HIGHS),mineKey:r=>r.line?.franchiseId===franchiseId,columns:[{key:'who',label:'Player',id0:true,render:who},{key:'points',label:'Points',num:true,render:r=>r.points.toFixed(1)},{key:'week',label:'Week',num:true},{key:'line',label:'On the roster of',render:r=>held(r.line)}]})),
+  host.replaceChildren(h('section',null,h('h2',{class:'dr-h'},'Best single weeks'),DataTable({caption:'Best single weeks',tableClass:'dt-text dr-wide',rows:bestWeeks(pool.map(onRoster),HIGHS),mineKey:r=>r.line?.franchiseId===franchiseId,columns:[{key:'who',label:'Player',id0:true,render:who},{key:'points',label:'Points',num:true,render:r=>r.points.toFixed(1)},{key:'week',label:'Week',num:true},{key:'line',label:'On the roster of',render:r=>held(r.line)}]})),
    h('section',null,h('h2',{class:'dr-h'},'Most points, '+covers),DataTable({caption:'Most points, '+covers,tableClass:'dt-text dr-wide',rows:season,mineKey:p=>p.franchiseId===franchiseId,columns:[{key:'who',label:'Player',id0:true,render:who},{key:'points',label:'Points',num:true,render:p=>p.points.toFixed(1)},{key:'games',label:'G',num:true},{key:'team',label:'UPS team now',render:p=>p.franchiseId?TeamName(p.franchiseId):none('Free agent')}]})),
-   h('section',{class:'st-span'},h('h2',{class:'dr-h'},'Each team’s best week from a player'),DataTable({caption:'Each team’s best started and unstarted week',tableClass:'dt-text dr-wide',rows:teamBests(pool,SIM_FRANCHISES.map(f=>f.id)),mineKey:r=>r.franchiseId===franchiseId,columns:[{key:'team',label:'Team',id0:true,render:r=>TeamName(r.franchiseId)},...[['started','Best starter'],['benched','Best on the bench']].map(([k,label])=>({key:k,label,render:r=>r[k]?h('span',{class:'dr-from'},h('span',null,r[k].p.name+' · '+r[k].points.toFixed(1)),h('small',{class:'muted'},'Week '+r[k].week)):none()}))]})));
+   h('section',{class:'st-span'},h('h2',{class:'dr-h'},'Each team’s best week from a player'),DataTable({caption:'Each team’s best started and unstarted week',tableClass:'dt-text dr-wide',rows:teamBests(pool.map(onRoster),SIM_FRANCHISES.map(f=>f.id)),mineKey:r=>r.franchiseId===franchiseId,columns:[{key:'team',label:'Team',id0:true,render:r=>TeamName(r.franchiseId)},...[['started','Best starter'],['benched','Best on the bench']].map(([k,label])=>({key:k,label,render:r=>r[k]?h('span',{class:'dr-from'},h('span',null,r[k].p.name+' · '+r[k].points.toFixed(1)),h('small',{class:'muted'},'Week '+r[k].week)):none()}))]})));
  }
  const position=positionToggles(filters.pos,v=>{filters.pos=v;draw();});draw();
- return [position.node,h('div',{class:'fo-controls st-controls'},PeriodPicker(index,redraw)),host,Note(periodLabel(index,period)+', from players on a UPS active roster that week. These aren’t all-time league records.')];
+ return [position.node,h('div',{class:'fo-controls st-controls'},PeriodPicker(index,redraw)),host,Note(periodLabel(index,period)+'. Best weeks come from players on a UPS active roster that week. These aren’t all-time league records.'),freeAgentScores(index)?Note(freeAgentScores(index)):null].filter(Boolean);
 }
 const Method=index=>[h('h2',{class:'dr-h'},'How these numbers work'),h('dl',{class:'ut-glossary'},[
   ['Points','UPS scoring, as MFL recorded it, for the weeks named above the table. Season figures are the regular season, '+weeksText(1,index.regularThrough)+'. UPS playoff weeks count only when you choose Last 4 weeks, Playoffs, All weeks or your own weeks.'],
-  ['Which weeks count','MFL keeps a score only for weeks a player was on a UPS active roster. Weeks as a free agent, on the taxi squad or on injured reserve have none, so a total can be lower than a full season.'],
-  ['Games (G)','Weeks with a UPS score. A real zero counts as a game. A missing week doesn’t.'],
+  ['Which weeks count',index.basis==='everyone'?'Every week MFL scored a player counts, whoever had him that week. A week with no score stays blank. '+freeAgentScores(index):'For a player on a UPS roster, only weeks on an active roster count. Weeks as a free agent, on the taxi squad or on injured reserve have none, so his total can be lower than his full season.'+(freeAgentScores(index)?' '+freeAgentScores(index):'')],
+  ['Games (G)','Weeks with a score. A real zero counts as a game. A missing week doesn’t.'],
   ['Points per game (PPG)','Points divided by games. A PPG rank needs a score in at least half of the chosen weeks: '+index.ppgMinimum+' games for the regular season.'],
-  ['Ranks and finishes','Ranked by position among players who had a UPS score. Ties share a place. Choosing other weeks ranks those weeks again. Filters never change a rank.'],
+  ['Ranks and finishes',rankNote(index)+' '+(freeAgentScores(index)&&index.basis!=='everyone'?'A free agent’s weeks off UPS rosters aren’t ranked and change nobody’s rank. ':'')+'Ties share a place. Choosing other weeks ranks those weeks again. Filters never change a rank.'],
   ['Flex-O and Flex-IDP','Running backs, wide receivers and tight ends together, and defensive linemen, linebackers and defensive backs together. Ranks are still by position.'],
   ['Score changes','MFL can correct a score after a game. The date at the top is when these scores were last read.']].map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v)))),
  h('p',{class:'muted'},'Snaps, targets, expected points and past seasons aren’t on this page yet.')];

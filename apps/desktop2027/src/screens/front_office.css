@@ -124,3 +124,16 @@
 @media (width < 600px) { .fo-real .fo-results.fo-roster table.dt,.fo-real table.dt.fo-sums { --idw:var(--ups-table-frozen-lead-min); } .fo-real .fo-roster .player-name { flex-wrap:wrap; } .fo-list > li,.fo-facts > div { grid-template-columns:minmax(0,1fr); } .fo-menu-box { inset-inline:0 auto; } }
 
 .fo-go { display:flex; flex-wrap:wrap; gap:var(--ups-space-2); }
+
+.fo-years { align-items:start; }
+.fo-years .field { inline-size:16ch; }
+.fo-last { min-height:var(--ups-density-control-height); display:flex; align-items:center; font-weight:var(--ups-weight-semibold); }
+.fo-checks { display:grid; gap:var(--ups-space-2); margin:var(--ups-space-4) 0; padding:0; list-style:none; }
+.fo-checks strong { display:inline-block; min-width:10ch; }
+.fo-checks .ok strong { color:var(--ups-color-status-success); }
+.fo-checks .no strong { color:var(--ups-color-status-danger); }
+.fo-checks .open strong { color:var(--ups-color-text-secondary); }
+.fo-cuts summary { cursor:pointer; }
+.fo-whatif .fo-tools-end,.fo-real .fo-list + .fo-tools-end { margin-top:var(--ups-space-5); }
+.fo-whatif .fo-facts { margin-bottom:var(--ups-space-5); }
+.fo-why { display:block; min-inline-size:30ch; }

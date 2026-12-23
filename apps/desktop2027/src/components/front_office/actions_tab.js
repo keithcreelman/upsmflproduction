@@ -7,6 +7,12 @@ import {moneyExact} from '../../format/index.js';
 import {Name,Chip,field,block} from './parts.js';
 import {startAction,canStart,actionNote} from '../kit/act.js';
 import {extensionPrice} from '../../data/cap_team.js';
+import {Segmented} from '../controls/controls.js';
+import {viewParts,keepView,sectionSlug} from '../kit/kit.js';
+import {RestructureView} from './restructure_view.js';
+import {ExtendView} from './extend_view.js';
+import {TagsView,tagLines} from './tags_view.js';
+const VIEWS=[{id:'player',label:'By player'},{id:'restructure',label:'Restructure'},{id:'tags',label:'Tags'},{id:'extend',label:'Extend'}];
 // What each open option starts. An extension or mid-year deal asks for its length, so it gets one button per length.
 /** The buttons one action offers: [{label,id,args,estimate}] for startAction. The player profile uses the same ones. */
 export function starts(r,a,season){
@@ -15,14 +21,24 @@ export function starts(r,a,season){
  if(a.key==='toir')return move('Place on IR','to_ir');
  if(a.key==='activate')return move('Activate','from_ir');
  if(a.key==='callup')return move('Call up','from_taxi');
- if(a.key==='extend')return [1,2].map(years=>{const p=extensionPrice(r,years,season);return p.ok&&{label:years+(years===1?' year':' years'),id:'extension',args:{playerId:r.id,years},estimate:{title:'Extend '+r.name,confirm:'Extend him',lines:Array.from({length:years},(_,i)=>(p.from+i)+': '+moneyExact(p.next))}};}).filter(Boolean);
+ if(a.key==='tag')return r.tag?.ok?[{label:'Tag',id:'tag',args:{playerId:r.id,season:season+1},estimate:tagLines(r,season+1)}]:[];
+ if(a.key==='extend'||a.key==='extendLater')return [1,2].map(years=>{const p=extensionPrice(r,years,season);return p.ok&&{label:(a.key==='extend'?'':'Extend ')+years+(years===1?' year':' years'),id:'extension',args:{playerId:r.id,years,...(a.key==='extend'?{}:{forSeason:season+1})},estimate:{title:'Extend '+r.name,confirm:'Extend him',lines:Array.from({length:years},(_,i)=>(p.from+i)+': '+moneyExact(p.next))}};}).filter(Boolean);
  if(a.key==='mym')return [2,3].map(years=>({label:years+' years',id:'mym',args:{playerId:r.id,years},estimate:{title:'Mid-year deal: '+r.name,confirm:'Make the contract',lines:Array.from({length:years},(_,i)=>(season+i)+': '+moneyExact(r.contract.currentSalary))}}));
  return [];
 }
 const list=(title,entries,empty)=>block(title,entries.length?h('ul',{class:'fo-list'},entries):h('p',{class:'muted'},empty));
 const entry=(label,tone,rows,lines)=>h('li',null,Chip(label,tone),h('div',null,rows.map(r=>h('div',{class:'fo-entry'},Name(r,{pos:true}),h('span',{class:'muted'},lines(r))))));
-export function ActionsTab(team,{selected,onSelect}){
- const {rows,season}=team,next=season+1,of=(key,state)=>rows.filter(r=>r.actions.some(a=>a.key===key&&(!state||a.state===state))),act=(r,key)=>r.actions.find(a=>a.key===key);
+export function ActionsTab(snapshot,team,{selected,onSelect}){
+ let id=selected;const choose=v=>{id=v;onSelect(v);},body=h('div'),state={view:VIEWS.find(v=>sectionSlug(v.label)===viewParts()[0])?.id??VIEWS[0].id},tools=h('div',{class:'fo-tools'});
+ const keep=()=>keepView('front-office','Contract Actions',sectionSlug(VIEWS.find(v=>v.id===state.view).label));
+ const pick=()=>tools.replaceChildren(Segmented({name:'fo-actions',label:'Contract actions view',options:VIEWS,value:state.view,onChange:v=>{state.view=v;keep();draw();}}));
+ const open=(view,player)=>{choose(player);state.view=view;keep();pick();draw();tools.querySelector('[aria-checked="true"]')?.focus();};
+ const draw=()=>body.replaceChildren(...{player:()=>ByPlayer(team,{selected:id,onSelect:choose,open}),restructure:()=>RestructureView(team,{selected:id,onSelect:choose}),tags:()=>TagsView(snapshot,team),extend:()=>ExtendView(team,{selected:id,onSelect:choose})}[state.view]().filter(Boolean));
+ pick();draw();
+ return [tools,body];
+}
+function ByPlayer(team,{selected,onSelect,open}){
+ const {rows,season,off}=team,next=season+1,of=(key,state)=>rows.filter(r=>r.actions.some(a=>a.key===key&&(!state||a.state===state))),act=(r,key)=>r.actions.find(a=>a.key===key);
  const line=key=>r=>[act(r,key).when,act(r,key).detail].filter(Boolean).map(t=>t.charAt(0).toUpperCase()+t.slice(1)).join('. ');
  const group=(label,tone,key,state,text=line(key))=>{const found=of(key,state);return found.length?entry(label,tone,found,text):null;};
  const tags=of('tag').sort((a,b)=>b.contract.currentSalary-a.contract.currentSalary),tagDay=tags[0]?act(tags[0],'tag').when:null;
@@ -32,11 +48,12 @@ export function ActionsTab(team,{selected,onSelect}){
   names('Extend','act',of('extendLater'),'In the last contract year next season. Open through the '+next+' contract deadline; rookie contracts through the '+(next+1)+' rookie deadline.'),
   names('Tag','act',tags,'Optional, '+(tagDay??'date not set')+'. One for offense and one for defense, kickers and punters.'),
   names('Rookie option','act',of('option').filter(r=>r.end===next),'Optional. Decided in '+next+'.'),
-  names('Restructure','act',of('restructure'),'Opens after this season.'),
+  names('Restructure','act',of('restructure'),(off.open?'Open now for ':'Planning for ')+off.season+'. The total stays the same; the years can change.'),
   names('Auction only','warn',of('auction'),'Tagged in '+season+', so they go to the '+next+' auction.')].filter(Boolean);
- return [OnePlayer(team,selected,onSelect),h('div',{class:'fo-two'},list('Open now',now,'No extension or mid-year deal is open for your players right now.'),list('What you can do in '+next,ahead,'Nothing to decide for '+next+'.'))];
+ return [OnePlayer(team,selected,onSelect,open),h('div',{class:'fo-two'},list('Open now',now,'No extension or mid-year deal is open for your players right now.'),list('What you can do in '+next,ahead,'Nothing to decide for '+next+'.'))];
 }
-function OnePlayer(team,selected,onSelect){
+const MORE={restructure:['restructure','Set the years'],extend:['extend','Loaded two years'],extendLater:['extend','See prices'],tag:['tags','Compare tags']};
+function OnePlayer(team,selected,onSelect,open){
  const rows=team.rows.slice().sort((a,b)=>a.name.localeCompare(b.name)),out=h('div',{class:'fo-one'});
  if(!rows.length)return null;
  let id=rows.some(r=>r.id===selected)?selected:(rows.find(r=>r.todo?.tone==='act')??rows[0]).id;
@@ -45,7 +62,7 @@ function OnePlayer(team,selected,onSelect){
   out.replaceChildren(h('p',{class:'fo-one-who'},Name(r,{pos:true}),h('span',{class:'muted'},r.contract?r.words+' · ends after '+r.end:'Contract not available')),
    r.actions.length?DataTable({caption:'What you can do with '+r.name,tableClass:'dt-text fo-wide',rows:r.actions,columns:[
     {key:'label',label:'Move',id0:true,render:a=>h('strong',null,a.label)},{key:'when',label:'When',render:a=>h('span',null,a.state==='now'?'Now':'Later',a.when?h('small',{class:'muted gd-block'},a.when):null)},
-    {key:'detail',label:'What it costs or does'},{key:'go',label:'Action',render:a=>{const go=a.state==='now'?starts(r,a,team.season):[];return go.length?h('span',{class:'fo-go'},go.map(x=>Button({label:x.label,variant:'sm',disabled:!canStart(team.franchiseId),describedBy:'fo-send-note',onClick:e=>startAction({id:x.id,args:x.args,estimate:x.estimate,opener:e.currentTarget})}))):h('span',{class:'muted'},a.state==='now'?'Price not available':'Not open yet');}}]})
+    {key:'detail',label:'What it costs or does'},{key:'go',label:'Action',render:a=>{const go=a.state==='now'?starts(r,a,team.season):[],more=MORE[a.key];return go.length||more?h('span',{class:'fo-go'},go.map(x=>Button({label:x.label,variant:'sm',disabled:!canStart(team.franchiseId),describedBy:'fo-send-note',onClick:e=>startAction({id:x.id,args:x.args,estimate:x.estimate,opener:e.currentTarget})})),more?h('span',{'data-view':more[0]},Button({label:more[1],variant:'sm',onClick:()=>open(more[0],r.id)})):null):h('span',{class:'muted'},a.key==='option'?'Not here yet':a.state==='now'?'Price not available':'Not open yet');}}]})
     :h('p',{class:'muted'},'His contract isn’t available, so his options can’t be listed.'));
  };
  draw();

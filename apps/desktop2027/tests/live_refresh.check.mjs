@@ -6,6 +6,7 @@ import { overlay } from '../src/live/overlay.js';
 import { createRefresh } from '../src/live/refresh.js';
 import { etClock } from '../src/live/when.js';
 import { parts } from '../src/components/ribbon/ribbon.js';
+import { injuryRows } from '../src/components/standings/injuries_verified.js';
 import { capRoom } from '../src/data/cap_room.js';
 import { bracketGame, scoreSoFar } from '../src/components/league/season_model.js';
 const EARLY = Date.now() - 60e3, LATE = Date.now(), IDS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(4, '0')), T0 = 1797900000;
@@ -42,7 +43,8 @@ test('one failed score read keeps the last score with its own time, and says it 
 });
 test('failed injuries keep the last list, for the rosters as they are now, never the Dec 22 one', () => {
   const [, same] = twice({}, {}, down('injuries')); assert.deepEqual(hurtIds(same), ['3']); assert.equal(same.live.injuries, EARLY); assert.equal(same.notUpdated.injuries, 'not read');
-  const list = people({ moved: true, dropped: '205' }), [, gone] = twice({ hurt: ['3', '205'] }, { list, log: [drop, trade, old] }, down('injuries')); assert.deepEqual(hurtIds(gone), ['3'], 'someone dropped since is off the list');
+  const list = people({ moved: true, dropped: '205' }), [, gone] = twice({ hurt: ['3', '205'] }, { list, log: [drop, trade, old] }, down('injuries')); assert.deepEqual(hurtIds(gone), ['3', '205'], 'someone dropped since keeps his listing as a free agent');
+  assert.deepEqual(injuryRows(gone).map((r) => r.playerId), ['3'], 'and is off the list of UPS rosters');
 });
 test('failed moves keep the last log only while it still explains the rosters', () => {
   const [first, same] = twice({}, {}, down('transactions')); assert.equal(first.transactions.rows.length, 2); assert.deepEqual(same.transactions.rows, first.transactions.rows); assert.equal(same.live.moves, EARLY); assert.equal(same.notUpdated.moves, 'not read');

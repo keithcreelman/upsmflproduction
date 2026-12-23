@@ -8,13 +8,13 @@
 // Built on the phone app's loader and roster model; what leaves here is reduced to league data (no owner names, contacts or messages).
 const MIN = 60 * 1000;
 export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contracts: 5 * MIN, adjustments: 5 * MIN, nextSeason: 10 * MIN, schedule: 6 * 60 * MIN, scores: 5 * MIN,
-  liveScores: MIN, standings: 10 * MIN, players: 6 * 60 * MIN, transactions: 5 * MIN, injuries: 5 * MIN, games: 5 * MIN, myBids: 2 * MIN });
+  liveScores: MIN, standings: 10 * MIN, players: 6 * 60 * MIN, transactions: 5 * MIN, injuries: 5 * MIN, games: 5 * MIN, myBids: 2 * MIN, projections: 30 * MIN, allScores: 60 * MIN });
 /** Built and tested, but this site's relay doesn't offer them yet, so each answers "unavailable" there. Move a name up to MAX_AGE when the relay does. */
 export const WAITING = Object.freeze({ myOffers: MIN, addsNow: MIN });
 const LIMIT = { ...MAX_AGE, ...WAITING };
 const PERSONAL = ['myBids', 'myOffers'];   // the signed-in owner's own: dropped the moment the sign-in changes
 const CORE = ['league', 'rosters', 'contracts', 'adjustments'];
-const WEEKLY = ['scores', 'liveScores', 'games'];
+const WEEKLY = ['scores', 'liveScores', 'games', 'projections', 'allScores'];
 export const READS = Object.freeze(Object.keys(MAX_AGE));
 
 const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
@@ -162,6 +162,10 @@ export function createReads({ phone, now = Date.now }) {
     scores: async (args, force) => { const w = await wk(args); return w ? shaped(await loader.loadWeekly(w, force), (d) => scoresOf(d, w)) : noWeek; },
     liveScores: async (args) => { const w = await wk(args); if (!w) return noWeek; const r = await U.submit.trades.liveScoring(phone.cfg, w); return r.ok ? shaped({ state: 'ok', data: r.body }, (d) => liveOf(d, w)) : { state: 'error', error: `HTTP ${r.status}` }; },
     games: async (args, force) => { const w = await wk(args); return w ? shaped(await loader.loadMatchups(w, force), (d) => (Object.keys(d.games).length ? { week: d.week, teams: d.games, lastCompleteWeek: d.lastComplete } : null)) : noWeek; },
+    // MFL's projections for one week: { playerId: points }. A player it leaves out has none, which is not a zero.
+    projections: async (args, force) => { const w = await wk(args); if (!w) return noWeek; return shaped(await loader.weekProjections(w, force), (d) => (Object.keys(d.all ?? {}).length ? { week: w, players: d.all } : null)); },
+    // Every player's score for one week, on a UPS roster or not.
+    allScores: async (args, force) => { const w = await wk(args); if (!w) return noWeek; return shaped(await loader.loadScores(w, force), (d) => (d.week === w && Object.keys(d.scores).length >= 500 && Object.values(d.scores).every(Number.isFinite) ? { week: w, players: d.scores } : null)); },
     standings: async (args, force) => shaped(await loader.loadStandings(force), (d) => (d.rows.length ? plain(d) : null)),
     players: async (args, force) => shaped(await loader.loadPlayers(force), (d) => d),
     transactions: async (args, force) => shaped(await loader.loadTransactions(force), (d) => ({ rows: arr(d.transactions.transaction).map(plain) })),

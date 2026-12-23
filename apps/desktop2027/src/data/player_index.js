@@ -2,8 +2,9 @@
 // and this season's moves. Players, Market, the shared player profile and search all read it, so a player can't differ from page to page.
 // Pure data, no page code. Unknown stays null, never 0.
 //
-// What the scores cover: MFL's weekly results list only players on a UPS ACTIVE roster that week. A week on the taxi squad, on injured reserve
-// or as a free agent has no score here, so a season total can be lower than the player's full season. Every view that ranks says so.
+// What the scores cover: every week MFL scored a player, whoever had him (`everyone` in the league data). Ranks and weekly finishes compare every player
+// at the position with an MFL score: the approved Statistics rule. A copy without `everyone` (basis 'rosters') has only the weeks a player was on a UPS
+// ACTIVE roster, so totals can be lower and ranks compare those weeks; every view then says so. The league's own lineups never change either way.
 //
 // Two different "through" weeks. Season figures (games, points, ppg, ranks, gaps, ppgMinimum) cover the UPS regular season only: `regularThrough`.
 // The weekly list (weeks, finishes, lineups) and the recent averages (lastFour, recentPPG) run through `through`, playoff weeks included.
@@ -15,6 +16,7 @@ export const ACTIVE_ROSTER_LIMIT=30;
 // NFL bye weeks by season (public MFL list; tests/player_profile.check.mjs compares it with the repository's saved copy).
 export const NFL_BYES=Object.freeze({2026:Object.freeze({ARI:14,ATL:11,BAL:13,BUF:7,CAR:5,CHI:10,CIN:6,CLE:11,DAL:14,DEN:10,DET:6,GB:11,HOU:8,IND:13,JAX:7,KC:5,LAC:7,LAR:11,LV:13,MIA:6,MIN:6,NE:11,NO:8,NYG:8,NYJ:13,PHI:10,PIT:9,SEA:11,SF:8,TB:10,TEN:9,WAS:7})});
 export const ROSTER_STATUS=Object.freeze({ROSTER:'Active roster',INJURED_RESERVE:'Injured reserve',TAXI_SQUAD:'Taxi squad'});
+export const RANK_BASIS='everyone';
 const MOVE_WORDS=Object.freeze({trade:['Acquired by trade','Traded away'],blindBid:['Won on a blind bid','Dropped'],freeAgent:['Added as a free agent','Dropped'],
  freeAgentAuction:['Won in the Free Agent Auction','Dropped'],expiredRookieAuction:['Won in the Expired Rookie Auction','Dropped'],draft:['Drafted','Removed'],
  commissioner:['Added by the commissioner','Removed by the commissioner']});
@@ -42,9 +44,25 @@ function lastScoredWeek(s,regular){
 }
 /** The oldest date among the parts a page calls "rosters and injuries", so a mixed update never reads newer than it is. */
 const oldest=s=>[s.rosters,s.injuries,s.contracts].map(x=>x?.snapshotDate).filter(Boolean).sort()[0]??s.snapshotDate??null;
-function build(s){
+/** This week's projections, or null when the copy has none for the week being played. Never a finished week's. */
+function projected(s){
+ const now=s.projections,week=s.postseason?.currentWeek??s.throughWeek+1;
+ return now&&now.week===week&&!(s.postseason?.finalThrough>=week)?{week,readAt:typeof now.readAt==='number'?now.readAt:Date.parse(now.readAt),points:new Map(now.rows.map(r=>[r.playerId,r.points]))}:null;
+}
+const figures=weeks=>{const got=weeks.filter(v=>v!==null);return {games:got.length,points:got.length?sumOf(got):null,ppg:average(got)};};
+/** Places every player by his counted weeks. A player whose shown weeks are not the ones that count gets no season rank: the two wouldn't match. */
+function rankAll(players,from,to,ppgMinimum){
+ const by=new Map(players.map(p=>[p,figures(p.counted.slice(from-1,to))]));
+ rankInto(players,p=>by.get(p).points,'pointsRank');
+ rankInto(players,p=>by.get(p).games>=ppgMinimum?by.get(p).ppg:null,'ppgRank');
+ for(const p of players)if(p.counted!==p.allWeeks&&figures(p.allWeeks.slice(from-1,to)).games!==by.get(p).games){p.pointsRank=null;p.ppgRank=null;}
+}
+export function buildIndex(s,asked=RANK_BASIS){
+ // A copy without everyone's scores can only rank what it has, and says so.
+ const basis=s.everyone?.rows?.length?asked:'rosters';
  const season=s.season,regularThrough=s.playerScores?.throughWeek??s.throughWeek,through=lastScoredWeek(s,regularThrough),byes=NFL_BYES[season]||{};
  const scores=new Map((s.playerScores?.rows||[]).map(r=>[r.playerId,r.weeks]));
+ const every=new Map((s.everyone?.rows||[]).map(r=>[r.playerId,r.weeks])),scoredThrough=s.everyone?.throughWeek??null,proj=projected(s);
  const contracts=new Map((s.contracts?.rows||[]).map(r=>[r.playerId,r])),injuries=new Map((s.injuries?.rows||[]).map(r=>[r.playerId,r]));
  const named=new Map((s.transactions?.players||[]).map(p=>[p.playerId,p]));
  // Free agents aren't in the roster score rows; their recorded weeks come from the lineups they were in.
@@ -65,41 +83,47 @@ function build(s){
   const name=row.name??label?.name??null,rawPos=row.position??label?.position??null;
   // Someone added since the saved copy has no roster score row, only the lineups he was in.
   const listed=lineupWeeks.get(id)??null,own=rostered?scores.get(id):null;
-  const weeks=own?[...own,...Array.from({length:through-regularThrough},(_,i)=>listed?.[regularThrough+i]??null)]:listed;
-  const regular=weeks?weeks.slice(0,regularThrough):[],scored=regular.filter(v=>v!==null),every=weeks?weeks.filter(v=>v!==null):[];
-  const team=rostered&&row.nflTeam?nflTeam(row.nflTeam):null,bye=byes[team]??null;
-  const recent=weeks?weeks.slice(-4).filter(v=>v!==null):[],lastFour=every.slice(-4);
-  return {id,name,pos:position(rawPos),rawPos,team,bye,franchiseId:rostered?row.franchiseId:null,rosterStatus:rostered?row.rosterStatus:null,locked:rostered?false:row.locked===true,
+  const onRosters=(own?[...own,...Array.from({length:through-regularThrough},(_,i)=>listed?.[regularThrough+i]??null)]:listed?.slice())??Array(through).fill(null);
+  // Every week MFL scored him: always for a free agent, and for a rostered player only when ranks count everyone.
+  const full=every.size&&(!rostered||basis==='everyone')?onRosters.map((v,i)=>v??every.get(id)?.[i]??null):null;
+  const weeks=Object.freeze(full??onRosters),counted=basis==='everyone'||!full?weeks:Object.freeze(onRosters);
+  const regular=weeks.slice(0,regularThrough),season=figures(regular),lastFour=weeks.filter(v=>v!==null).slice(-4),recent=weeks.slice(-4).filter(v=>v!==null);
+  // MFL lists a player no NFL team has as "FA". He has no team and no bye.
+  const code=row.nflTeam??null,team=code&&(rostered||code!=='FA')?nflTeam(code):null,bye=byes[team]??null;
+  return {id,name,pos:position(rawPos),rawPos,team,bye,noTeam:!rostered&&code==='FA',franchiseId:rostered?row.franchiseId:null,rosterStatus:rostered?row.rosterStatus:null,locked:rostered?false:row.locked===true,
    // Who had him in a weekly lineup list, and whether he started. Null: he wasn't on a UPS active roster that week.
    lineups:Object.freeze(lineupTeams.get(id)??Array(through).fill(null)),
-   weeks:Object.freeze(weeks?weeks.slice():Array(through).fill(null)),games:scored.length,points:scored.length?sumOf(scored):null,ppg:average(scored),
+   // fullSeason: his weeks are every week MFL scored him, not only the ones on a UPS active roster. injuryRead: MFL's injury list was read for him.
+   weeks,counted,allWeeks:weeks,...season,fullSeason:full!==null,injuryRead:rostered||every.size>0,
+   // MFL's projection for the week being played. Null: it has none for him, which is not a zero.
+   projected:proj&&bye!==proj.week?proj.points.get(id)??null:null,
    lastFour:average(lastFour),lastFourGames:lastFour.length,recentGames:recent.length,recentPPG:average(recent),
    // Regular-season weeks with no score that the bye doesn't explain. Only said for players who have some scores.
-   gaps:scored.length?regular.filter((v,i)=>v===null&&i+1!==bye).length:null,
+   gaps:season.games?regular.filter((v,i)=>v===null&&i+1!==bye).length:null,
    contract:contracts.get(id)||null,injury:injuries.get(id)||null,moves:Object.freeze((moves.get(id)||[]).slice().sort((a,b)=>b.at-a.at)),
    pointsRank:null,ppgRank:null,finishes:null};
  };
  const players=[...(s.rosters?.rows||[]).map(r=>make(r,true)),...(s.market?.rows||[]).map(r=>make(r,false))];
  const ppgMinimum=Math.ceil(regularThrough/2);
- rankInto(players,p=>p.points,'pointsRank');
- rankInto(players,p=>p.games>=ppgMinimum?p.ppg:null,'ppgRank');
- // Weekly finish: place that week among players at the position with a score that week.
- const weekly=Array.from({length:through},(_,i)=>{const at=new Map();for(const pos of POSITIONS){const list=players.filter(p=>p.pos===pos&&p.weeks[i]!==null).map(p=>p.weeks[i]).sort((a,b)=>b-a);at.set(pos,list);}return at;});
+ rankAll(players,1,regularThrough,ppgMinimum);
+ // Weekly finish: place that week among players at the position with a counted score that week.
+ const weekly=Array.from({length:through},(_,i)=>{const at=new Map();for(const pos of POSITIONS){const list=players.filter(p=>p.pos===pos&&p.counted[i]!==null).map(p=>p.counted[i]).sort((a,b)=>b-a);at.set(pos,list);}return at;});
  for(const p of players)p.finishes=Object.freeze(p.weeks.map((v,i)=>{
   if(v===null)return Object.freeze({week:i+1,points:null,place:null,of:null,bye:p.bye===i+1});
-  const list=weekly[i].get(p.pos);
+  const list=p.counted[i]===null?null:weekly[i].get(p.pos);
   return Object.freeze({week:i+1,points:v,place:list?list.indexOf(v)+1:null,of:list?list.length:null,bye:false});
  }));
  const byId=new Map(players.map(p=>[p.id,Object.freeze(p)]));
- return Object.freeze({season,through,regularThrough,ppgMinimum,snapshotDate:oldest(s),players:Object.freeze(players),byId});
+ return Object.freeze({season,through,regularThrough,ppgMinimum,basis,
+  // How far free agents' scores go (null: this copy has only the weeks they were in a UPS lineup), and whose week the projections are for.
+  everyoneThrough:scoredThrough===null?null:Math.min(scoredThrough,through),everyoneReadAt:s.everyone?.readAt?Date.parse(s.everyone.readAt):null,projections:proj?Object.freeze({week:proj.week,readAt:proj.readAt}):null,snapshotDate:oldest(s),players:Object.freeze(players),byId});
 }
 /** The same players with every season figure worked out again for Weeks from..to: games, points, PPG and both ranks. A week's finish never changes. */
 export function indexForWeeks(index,from,to){
  const ppgMinimum=Math.ceil((to-from+1)/2);
- const players=index.players.map(p=>{const weeks=p.weeks.slice(from-1,to),scored=weeks.filter(v=>v!==null);
-  return {...p,weeks,finishes:p.finishes.slice(from-1,to),games:scored.length,points:scored.length?sumOf(scored):null,ppg:average(scored),pointsRank:null,ppgRank:null};});
- rankInto(players,p=>p.points,'pointsRank');
- rankInto(players,p=>p.games>=ppgMinimum?p.ppg:null,'ppgRank');
+ const players=index.players.map(p=>{const weeks=p.allWeeks.slice(from-1,to);
+  return {...p,weeks,finishes:p.finishes.slice(from-1,to),...figures(weeks),pointsRank:null,ppgRank:null};});
+ rankAll(players,from,to,ppgMinimum);
  for(const p of players)Object.freeze(p);
  return Object.freeze({...index,from,to,ppgMinimum,players:Object.freeze(players),byId:new Map(players.map(p=>[p.id,p]))});
 }
@@ -107,7 +131,7 @@ const built=new WeakMap();
 /** The index for a set of league data, built once. */
 export function playerIndex(snapshot){
  if(!snapshot)return null;
- if(!built.has(snapshot))built.set(snapshot,build(snapshot));
+ if(!built.has(snapshot))built.set(snapshot,buildIndex(snapshot));
  return built.get(snapshot);
 }
 export const playerName=p=>p.name??'MFL player '+p.id;
