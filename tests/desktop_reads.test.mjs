@@ -281,6 +281,8 @@ test("trade offers: my sent and received only, the same offers as the proposals 
   t.deepEqual([ref.incoming.map((o) => o.trade_id), ref.outgoing.map((o) => o.trade_id)], [[inn], [out]]);
   t.ok(w.st.exports.filter((e) => e.type === "pendingTrades").every((e) => /tok-O/.test(e.cookie)), "read with the owner's own sign-in, never the stored one");
   w.mfl.restore();
+  const tag = world(); tag.mfl.addPending({ offeringteam: "0001", offeredto: FID, will_give_up: "14056,", will_receive: "15000,", comments: "[UPS_TWB_META:eyJhIjoxfQ]" });
+  t.equal((await tag.read(P.TRADE_OFFERS)).json.received[0].comment, "", "a message that is only the site's tag is no message"); tag.mfl.restore();
   const none = world(); const n = (await none.read(P.TRADE_OFFERS)).json; t.deepEqual([n.sent, n.received], [[], []]); none.mfl.restore();
   const down = world(); down.st.exportFail = { pendingTrades: 503 }; unavailable(await down.read(P.TRADE_OFFERS), "offers_unreadable", "MFL down"); down.mfl.restore();
   const exp = world(); exp.st.exportFail = { pendingTrades: 401 }; t.equal((await exp.read(P.TRADE_OFFERS)).status, 401); exp.mfl.restore();
@@ -295,6 +297,8 @@ test("next season: my rows and total equal the ledger's; unpriced ones are liste
   t.equal(r.next_season, 2027); t.deepEqual(r.rows.map((x) => [x.player_id, x.amount]), [["201", 7000], [null, 3000]], "July's drop is this season's");
   t.equal(r.total, ref.by_fid[FID].total); t.equal(r.total, 10000); t.deepEqual(r.waiting.map((x) => [x.player_id, x.amount]), [["204", null]]); t.equal(r.complete, false); w.mfl.restore();
   const z = world(), rz = (await z.read(P.NEXT_SEASON)).json; t.deepEqual([rz.rows, rz.total, rz.complete], [[], 0, true], "read, and really none"); z.mfl.restore();
+  const h = world(), prep = h.env.UPS_MFL_DB.prepare.bind(h.env.UPS_MFL_DB); h.env.UPS_MFL_DB.prepare = (q) => { if (/week_authority_unresolved'/.test(q) && /posted_to_mfl = 0/.test(q)) throw new Error("no"); return prep(q); };
+  const rh = (await h.read(P.NEXT_SEASON)).json; t.deepEqual([rh.waiting, rh.complete], [[], false], "the unpriced list couldn't be read: never complete"); h.mfl.restore();
   for (const tb of ["ups_drop_events", "ups_faa_nom_penalties"]) { const x = world(); x.raw.exec(`DROP TABLE ${tb}`); unavailable(await x.read(P.NEXT_SEASON), "adjustments_unreadable", tb); x.mfl.restore(); }
   const s = world(); s.raw.exec("DROP TABLE ups_settings"); unavailable(await s.read(P.NEXT_SEASON), "auction_start_unresolved", "settings"); s.mfl.restore();
 });

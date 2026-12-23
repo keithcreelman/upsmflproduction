@@ -340,12 +340,14 @@ async function tradeOffers(d, who) {
   const assets = (v) => (Array.isArray(v) ? v : s(v).split(",")).map(s).filter(Boolean);
   // a team MFL didn't name comes back as its own id: that is not a name
   const team = (id, name) => { const f = pad4(id); return { franchise_id: f, name: s(name) && s(name) !== f ? s(name) : null }; };
+  // the site's own hidden tag is never part of what an owner wrote
+  const note = (v) => s(s(v).replace(/\[UPS_TWB_INTENT_BEGIN\][\s\S]*?\[UPS_TWB_INTENT_END\]/gi, " ").replace(/\s*\[UPS_TWB_META:[^\]]*\]\s*/gi, " "));
   const offer = (o) => ({
     trade_id: s(o.trade_id) || null, status: "pending", in_mfl: o.mfl_present !== false,
     from: team(o.from_franchise_id, o.from_franchise_name), to: team(o.to_franchise_id, o.to_franchise_name),
     created_unix: Number(o.created_ts) || null,
     // MFL's asset codes: player ids, draft picks (DP_, FP_) and traded cap dollars (BB_)
-    from_gives: assets(o.will_give_up), to_gives: assets(o.will_receive), comment: s(o.comment || o.comments),
+    from_gives: assets(o.will_give_up), to_gives: assets(o.will_receive), comment: note(o.comment || o.comments),
   });
   const mine = (rows, side) => list(rows).map(offer).filter((o) => o[side].franchise_id === who.fid);
   const sent = mine(r.outgoing, "from"), received = mine(r.incoming, "to");
@@ -367,7 +369,7 @@ async function nextSeason(d, who) {
     ...mine(v.held_unpriced).map((x) => ({ player_id: s(x.player_id) || null, label: s(x.player), amount: null, date: s(x.dropped_at_iso), reason: "not_priced_yet" })),
     ...mine(v.needs_review).map((x) => ({ player_id: s(x.player_id) || null, label: s(x.player_name), amount: Number(x.penalty_amount) || null, date: "", reason: s(x.reason) || "needs_review" })),
   ];
-  return answer(who, { next_season: v.next_season, rows, total: rows.reduce((a, x) => a + x.amount, 0), waiting, complete: waiting.length === 0 });
+  return answer(who, { next_season: v.next_season, rows, total: rows.reduce((a, x) => a + x.amount, 0), waiting, complete: v.held_unpriced_read === true && waiting.length === 0 });
 }
 
 // ── windows ─────────────────────────────────────────────────────────────────────────────────────────────────────────

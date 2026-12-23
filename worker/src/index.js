@@ -53652,7 +53652,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
 
         // HELD drops: recorded unpriced (an MFL read failed when they were recorded), so not in `rows` — they carry no amount
         // yet. Listed so the next-season ledger never reads as complete while one waits; the scanner prices them.
-        let nsHeld = [];
+        let nsHeld = [], nsHeldRead = true;
         try {
           const hq = await env.UPS_MFL_DB.prepare(
             `SELECT player_id, player_name, franchise_id, franchise_name, ledger_key, dropped_at_iso FROM ups_drop_events
@@ -53662,12 +53662,12 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           nsHeld = ((hq && hq.results) || []).map((h) => ({ player_id: safeStr(h.player_id), player: safeStr(h.player_name),
             franchise_id: padFranchiseId(h.franchise_id), franchise_name: safeStr(h.franchise_name), ledger_key: safeStr(h.ledger_key),
             dropped_at_iso: safeStr(h.dropped_at_iso), amount: null, status: "held_unpriced" }));
-        } catch (_) { nsHeld = []; }
+        } catch (_) { nsHeld = []; nsHeldRead = false; }
         return jsonNoStore(200, {
           ok: true, season: nsSeason, next_season: nsSeasonNum + 1, league_id: nsLeague,
           auction_start_unix: nsStart.unix, auction_start_source: nsStart.source,
           by_fid: byFid, rows: nsRows, needs_review: nsReview,
-          held_unpriced: nsHeld,
+          held_unpriced: nsHeld, held_unpriced_read: nsHeldRead,   // false: the list couldn't be read, so an empty one proves nothing
           grand_total: nsRows.reduce((a, r) => a + r.amount, 0),
         });
       }
