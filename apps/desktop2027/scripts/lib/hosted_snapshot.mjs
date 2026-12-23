@@ -19,6 +19,7 @@ import {readTrackedInjuries} from './injuries_snapshot.mjs';
 import {readTrackedSeeds} from './seeds_snapshot.mjs';
 import {readTrackedCalendar,CALENDAR_KEYS} from './league_calendar_snapshot.mjs';
 import {readTrackedCenter,allowedSection} from './center_snapshot.mjs';
+import {readTrackedTransactions,MOVE_KINDS,REF} from './transactions_snapshot.mjs';
 import {readTrackedArticles,validateArticles} from './center_articles.mjs';
 import {PINS} from './source_pins.mjs';
 import {SECRET_PATTERNS,NETWORK_CODE_PATTERNS} from '../deploy_private.mjs';
@@ -40,7 +41,7 @@ const list=(v,n,fields,label)=>{
 // independently reconstructed by the existing pinned Git blob readers below.
 export function validateProjection(s){
  const T=PINS.totals;
- obj(s,keys('snapshotDate season throughWeek sourceCommit sourceCommitUtc rows matchups rosters playerScores contracts market draft postseason injuries seeds calendar center'),'root');
+ obj(s,keys('snapshotDate season throughWeek sourceCommit sourceCommitUtc rows matchups rosters playerScores contracts market draft postseason injuries seeds calendar center transactions'),'root');
  if(s.snapshotDate!==SOURCE.snapshotDate||s.season!==SOURCE.season||s.throughWeek!==SOURCE.throughWeek||s.sourceCommit!==SOURCE.commit||s.sourceCommitUtc!==SOURCE.commitUtc)refuse('snapshot provenance');
  list(s.rows,12,keys('franchiseId wins losses ties pointsFor pointsAgainst'),'standings');
  list(s.matchups,222,keys('week franchiseA franchiseB pointsA pointsB resultA resultB'),'matchups');
@@ -79,6 +80,12 @@ export function validateProjection(s){
  obj(s.center,keys('snapshotDate issues'),'UPS Center');
  list(s.center.issues,null,keys('id kind week playoffPreviewWeek franchiseId publishedOn updatedOn readMinutes sections sectionsWithheld'),'UPS Center issues');
  if(s.center.issues.some(i=>!Array.isArray(i.sections)||!i.sections.every(allowedSection)))refuse('UPS Center section titles');
+ obj(s.transactions,keys('snapshotDate sourceCommit players rows bidsNotListed otherAuctionWins otherAuctionFrom otherAuctionTo'),'transactions');
+ list(s.transactions.players,null,keys('playerId name position'),'transaction players');
+ list(s.transactions.rows,null,keys('at kind franchiseId partnerId added removed amount byCommissioner'),'transaction rows');
+ const known=new Set(s.transactions.players.map(p=>'p'+p.playerId));
+ if(!s.transactions.rows.length||s.transactions.rows.some(r=>!MOVE_KINDS.includes(r.kind)||!Number.isInteger(r.at)||(r.partnerId!==null)!==(r.kind==='trade')||typeof r.byCommissioner!=='boolean'||
+  [r.added,r.removed].some(a=>!Array.isArray(a)||a.some(x=>typeof x!=='string'||!REF.test(x)||(x[0]==='p'&&!known.has(x))))))refuse('transaction values');
  // No objects are permitted in scalar slots, even inside arrays. Reject email,
  // URL, control characters or markup in string values; never print the values.
  const scalar=(v)=>{
@@ -88,7 +95,7 @@ export function validateProjection(s){
  };
  // The schema above covers all deliberately nested objects. Reject object/array
  // substitution into every ordinary scalar field by checking allowed paths.
- const nested=new Set(['rows','matchups','rosters','playerScores','contracts','market','draft','lineups','players','weeks','summaries','subtotals','gross','amounts','aavSegments','salarySchedule','inventory','history','postseason','completed','upcoming','injuries','seeds','calendar','center','issues','sections']);
+ const nested=new Set(['rows','matchups','rosters','playerScores','contracts','market','draft','lineups','players','weeks','summaries','subtotals','gross','amounts','aavSegments','salarySchedule','inventory','history','postseason','completed','upcoming','injuries','seeds','calendar','center','issues','sections','transactions','added','removed']);
  const check=(v)=>{
   if(Array.isArray(v)){for(const x of v)check(x);return;}
   if(v&&typeof v==='object'){for(const [k,x] of Object.entries(v)){if(x!==null&&typeof x==='object'&&!nested.has(k))refuse('nested scalar field');check(x);}return;}
@@ -108,6 +115,7 @@ export function readPinnedProjection(root){
  s.seeds=readTrackedSeeds(root,s);
  s.calendar=readTrackedCalendar(root);
  s.center=readTrackedCenter(root);
+ s.transactions=readTrackedTransactions(root,s);
  return validateProjection(s);
 }
 export const readPinnedArticles=(root,s)=>readTrackedArticles(root,s.center);

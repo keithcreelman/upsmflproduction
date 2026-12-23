@@ -28,7 +28,7 @@ export function RecordedDraftPicks(draft,viewingId){
   Note(year+' inventory · '+draft.inventory.length+' picks across Rounds 1–5 · source '+draft.snapshotDate),
   h('div',{class:'fo-controls'},field('verified-draft-holder','Recorded holder',teamOptions,v=>{scope=v;refresh();},scope),field('verified-draft-round','Round',[['all','All recorded rounds'],...[1,2,3,4,5].map(r=>[String(r),'Round '+r])],v=>{round=v;refresh();},round)),
   count,result,
-  Note('Source integrity and full round coverage checked; current ownership has not been independently reconciled to raw MFL future-pick transactions. '+draft.olderMismatches+' holders differ from the older April projection. No official slot, Round 6 assignment, forfeiture, trade eligibility or salary is inferred.'),
+  Note('Full round coverage checked, and every holder matches this season’s recorded trades. '+draft.olderMismatches+' holders differ from the older April projection. No official slot, Round 6 assignment, forfeiture, trade eligibility or salary is inferred.'),
   h('details',null,h('summary',null,'Sources'),Note('Franchise asset record '+draft.assetsCommit.slice(0,8)+' generated '+draft.inventoryAt+'; earlier projection '+draft.olderAt+'. Current franchise labels are used for IDs. Local review only.')));
 }
 export function RecordedDraftResults(draft,{historical=false,viewingId}={}){

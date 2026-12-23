@@ -30,6 +30,17 @@
   .center-page .lg-editorial > aside { border-left:0; padding-left:0; }
 }
 
+/* Recorded moves: each move is a short block of words, so its lines wrap and stay with their label. */
+.tx-table td, .tx-table th { vertical-align:top; }
+.tx-move { max-width:60ch; }
+.tx-when { white-space:nowrap; }
+.tx-table small { font-weight:var(--ups-weight-medium); }
+.tx-line { display:grid; grid-template-columns:12ch minmax(0,1fr); gap:var(--ups-space-3); margin-top:var(--ups-space-1); }
+.tx-line ul, .tx-path { list-style:none; margin:0; padding:0; }
+.tx-line li + li, .tx-path li + li { margin-top:var(--ups-space-1); }
+@media (width < 600px) { .tx-line { grid-template-columns:minmax(0,1fr); gap:0; } }
+@media (width < 360px) { .tx-when { white-space:normal; } table.dt.tx-table th, table.dt.tx-table td { padding-inline:var(--ups-space-2); } .tx-table .fc { flex-wrap:wrap; } }
+
 /* One published issue, read in place. */
 .rd { max-width:var(--ups-reading-measure); margin-inline:auto; font-size:var(--ups-size-body); line-height:var(--ups-lh-body); }
 .rd > *, .rd-section > * { min-width:0; overflow-wrap:break-word; }

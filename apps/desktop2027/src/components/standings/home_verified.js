@@ -43,6 +43,7 @@ export function recordedHomeModel(snapshot,id){
    grossSalary:cap?.gross?.[0]??null,reportedSalary:cap?.reportedSalary??null,capRoom:cap?.operativeRoom??null,
    starters:lineup?lineup.players.filter(p=>p.status==='starter').length:null,
    picks:picks===null?null:{total:picks.length,year:snapshot.draft.inventory[0]?.year??null,olderDiffers:picks.filter(p=>p.olderRecordDiffers).length},
+   moves:snapshot.transactions?.rows.filter(r=>r.kind!=='commissioner').length??null,
    freeAgents:market===null?null:market.length,locked:market===null?null:market.filter(p=>p.locked).length};
 }
 // The week MFL has open: who you play, with no score because none is recorded, then your latest postseason result or the week off.
@@ -89,5 +90,5 @@ export function RecordedHomePulse(m){
  return [h('div',{dataset:{tier:TIERS.verified.id},class:'h-recorded'},badge(),
   h('p',{class:'muted cap'},'Other completed Week '+m.recentWeek+' matchups'),
   h('ul',{class:'ulist'},(m.recentGames??m.otherGames).map(g=>h('li',null,h('span',null,team(g.franchiseA),' ',h('b',{class:'num'},points(g.pointsA)),h('small',null,team(g.franchiseB),' ',h('b',{class:'num'},points(g.pointsB)))),h('span',{class:'muted cap'},resultLabel(g.resultA)+' / '+resultLabel(g.resultB))))),
-  h('p',{class:'muted cap'},'League activity and transaction feed not connected.'),link('Open League','league'))];
+  h('p',{class:'muted cap'},m.moves?m.moves.toLocaleString('en-US')+' recorded moves this season are in League, under Transactions.':'League activity and transaction feed not connected.'),link('Open League','league'))];
 }

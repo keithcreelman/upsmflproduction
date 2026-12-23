@@ -27,7 +27,10 @@ const sample=()=>({
  injuries:{snapshotDate,sourceCommit,rows:[{playerId:pid,status:'IR',detail:'Knee',expectedReturn:null}]},
  seeds:{throughWeek,pairingWeeksChecked:2,rows:repeat(12,{franchiseId:fid,seed:'H1',order:7,allPlayWins:1,allPlayLosses:0,allPlayTies:0})},
  calendar:{snapshotDate,rows:[{season,key:'finals',basis:'set',start:'2026-12-31',end:null,time:null},{season:2027,key:'freeAgentAuction',basis:'unset',start:null,end:null,time:null}]},
- center:{snapshotDate,issues:[{id:'2026-wk14-ups-center',kind:'weekly',week:14,playoffPreviewWeek:15,franchiseId:null,publishedOn:'2026-12-15',updatedOn:null,readMinutes:28,sections:['The Big Story'],sectionsWithheld:0}]}
+ center:{snapshotDate,issues:[{id:'2026-wk14-ups-center',kind:'weekly',week:14,playoffPreviewWeek:15,franchiseId:null,publishedOn:'2026-12-15',updatedOn:null,readMinutes:28,sections:['The Big Story'],sectionsWithheld:0}]},
+ transactions:{snapshotDate,sourceCommit,players:[{playerId:pid,name:'Sample Player',position:'QB'}],bidsNotListed:3,otherAuctionWins:0,otherAuctionFrom:null,otherAuctionTo:null,rows:[
+  {at:1797775200,kind:'trade',franchiseId:fid,partnerId:'0002',added:['p1','m2000'],removed:['f2027-4-0001','d2026-1-04'],amount:null,byCommissioner:false},
+  {at:1797775100,kind:'blindBid',franchiseId:fid,partnerId:null,added:['p1'],removed:[],amount:1000,byCommissioner:false}]}
 });
 const commit='a'.repeat(40),tests={commit,artwork:'none',at:'2026-12-21T15:00:00Z',pass:384,fail:0,skipped:0,browser:true,rows:['offline tests','browser: axe, 3 themes, all states','browser: behavior','browser: WebKit phone emulation','browser: local standings preview'].map(label=>({label,pass:1,fail:0,skipped:0}))};
 const options={commit,tests};
@@ -35,7 +38,7 @@ function inTemp(fn){const dir=fs.mkdtempSync(path.join(tmpdir(),'ups-t1-test-'))
 
 test('hosted candidate rejects extra nested fields, unsafe scalar, missing coverage and unverified cap room',()=>{
  assert.ok(validateProjection(sample()));
- for(const mutate of [s=>s.rosters.rows[0].email='sample@example.invalid',s=>s.playerScores.lineups[0].players[0].owner='sample',s=>s.draft.history[0].name='sample@example.invalid',s=>s.market.rows[0].name={name:'sample'},s=>s.contracts.summaries[0].operativeRoom=10,s=>s.market.rows.pop(),s=>s.injuries.rows[0].note='x',s=>s.seeds.rows.pop(),s=>s.calendar.rows[1].start='2027-07-31',s=>s.calendar.rows[0].note='x',s=>s.calendar.rows[0].key='other',s=>s.center.issues[0].sections.push('A section nobody reviewed'),s=>s.center.issues[0].dek='x',s=>s.postseason.upcoming[0].pointsA=1,s=>delete s.injuries]){
+ for(const mutate of [s=>s.rosters.rows[0].email='sample@example.invalid',s=>s.playerScores.lineups[0].players[0].owner='sample',s=>s.draft.history[0].name='sample@example.invalid',s=>s.market.rows[0].name={name:'sample'},s=>s.contracts.summaries[0].operativeRoom=10,s=>s.market.rows.pop(),s=>s.injuries.rows[0].note='x',s=>s.seeds.rows.pop(),s=>s.calendar.rows[1].start='2027-07-31',s=>s.calendar.rows[0].note='x',s=>s.calendar.rows[0].key='other',s=>s.center.issues[0].sections.push('A section nobody reviewed'),s=>s.center.issues[0].dek='x',s=>s.postseason.upcoming[0].pointsA=1,s=>delete s.injuries,s=>s.transactions.rows[0].note='x',s=>s.transactions.rows[0].added.push('p2'),s=>s.transactions.rows[0].added.push('a private message'),s=>s.transactions.rows[1].partnerId='0002',s=>s.transactions.rows[1].kind='losingBid',s=>s.transactions.rows=[]]){
   const s=sample();mutate(s);assert.throws(()=>validateProjection(s),/refused/);
  }
 });

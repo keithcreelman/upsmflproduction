@@ -37,6 +37,12 @@ function sampleSnapshot(){
   snapshot.calendar={snapshotDate:'2026-12-20',rows:[row(2026,'expiredRookieAuction','recorded','2026-05-25','2026-05-29'),row(2026,'tradeDeadline','set','2026-11-25',null,'20:00'),row(2026,'playoffs2','set','2026-12-24'),row(2027,'rookieDraft','rule','2027-05-30'),row(2027,'freeAgentAuction','unset')]};
   const issue=(week,rest={})=>({id:'2026-wk'+String(week).padStart(2,'0')+'-ups-center',kind:'weekly',week,playoffPreviewWeek:null,franchiseId:null,publishedOn:'2026-12-15',updatedOn:null,readMinutes:20,sections:['The Big Story','Elias'],sectionsWithheld:0,...rest});
   snapshot.center={snapshotDate:'2026-12-20',issues:[issue(14,{playoffPreviewWeek:15}),issue(12,{sections:['Heat Check'],sectionsWithheld:1}),{...issue(1),id:'2026-season-forecast',kind:'forecast',week:null},{...issue(1),id:'2026-team-0001',kind:'team',week:null,franchiseId:'0001'},{...issue(1),id:'2026-team-0002',kind:'team',week:null,franchiseId:'0002'}]};
+  const move=(at,kind,franchiseId,added,removed=[],rest={})=>({at,kind,franchiseId,partnerId:null,added,removed,amount:null,byCommissioner:false,...rest});
+  snapshot.transactions={snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),bidsNotListed:5,otherAuctionWins:2,otherAuctionFrom:'2026-07-15',otherAuctionTo:'2026-07-17',
+    players:[{playerId:'1',name:'Sample Player With A Long Name',position:'QB'},{playerId:'2',name:'Sample Release',position:'XX'},{playerId:'3',name:null,position:null}],
+    rows:[move(1797775200,'blindBid','0001',['p1'],['p2'],{amount:4000}),move(1795654686,'trade','0002',['p1','m6000'],['f2027-4-0002'],{partnerId:'0001'}),move(1794654686,'trade','0002',['p3'],[],{partnerId:'0003',byCommissioner:true}),
+      ...Array.from({length:55},(_,i)=>move(1790000000-i*1000,'freeAgent','0004',['p2'])),move(1779700000,'commissioner','0001',['p1'],[],{byCommissioner:true}),move(1779663725,'draft','0003',['p3'],['d2026-1-04']),move(1779663000,'trade','0008',['p1'],['d2026-1-04'],{partnerId:'0003'})]};
+  Object.assign(snapshot.draft.inventory.find(p=>p.originalFranchiseId==='0002'&&p.round===4),{holderFranchiseId:'0001'});
   return snapshot;
 }
 test('Local standings, scores, rosters and player research: verified views, all themes, sorting and no outside requests',{skip:!tools},async()=>{
@@ -339,5 +345,41 @@ test('Calendar and UPS Center show recorded dates and issues, at desktop and pho
       assert.deepEqual(await runAxe(page,tools.axeSource),[]);
       assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);await page.close();
     }
+  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+});
+
+test('League transactions: real moves, filters, both sides of a trade and traded picks, at desktop and phone width, all themes',{skip:!tools},async()=>{
+  const server=createLocalPreview(sampleSnapshot());
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const base='http://127.0.0.1:'+server.address().port;let browser;
+  try{
+    browser=await tools.pw.chromium.launch();
+    const run=async(theme,width)=>{
+      const page=await browser.newPage({viewport:{width,height:900}}),errors=[],outside=[];
+      page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base))outside.push(r.url());});
+      await page.addInitScript(theme=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
+      await page.goto(base+'/#/league');await page.waitForFunction(()=>window.__upsReady===true);
+      const clean=async()=>{assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth||[...document.querySelectorAll('.dt-scroll')].some(e=>e.scrollWidth>e.clientWidth)),false);};
+      const pick=(id,v)=>page.locator('#'+id).selectOption(v),count=page.locator('.fo-panel [role=status]'),rows=page.locator('.tx-table tbody tr');
+      await page.getByRole('button',{name:'Transactions',exact:true}).click();
+      assert.ok(await page.getByRole('heading',{name:'2026 moves · Verified read-only'}).isVisible());
+      assert.equal(await page.getByText('Sample league',{exact:false}).count(),0);
+      // 60 moves: the commissioner entry is counted apart, never mixed in silently.
+      assert.equal(await count.innerText(),'60 moves · 1–50 shown, newest first');assert.equal(await rows.count(),50);await clean();
+      await page.getByRole('button',{name:'Older moves'}).click();assert.equal(await count.innerText(),'60 moves · 51–60 shown, newest first');
+      await pick('verified-move-category','commissioner');assert.equal(await rows.count(),1);
+      await pick('verified-move-category','trade');assert.equal(await rows.count(),3);
+      assert.ok(await rows.nth(1).getByText('Nothing recorded',{exact:true}).isVisible());assert.ok(await rows.nth(1).getByText('Entered by the commissioner',{exact:true}).isVisible());assert.ok(await rows.nth(1).getByText('MFL player 3',{exact:true}).isVisible());
+      await pick('verified-move-team','0001');assert.equal(await rows.count(),1);
+      // Read from the other side: this franchise sent the player and the salary, and received the pick.
+      assert.match((await rows.first().innerText()).replace(/\s+/g,' '),/Trade with .* Received 2027 Round 4 pick \(.*\) Sent QB Sample Player With A Long Name \$6,000 in traded salary/);await clean();
+      await pick('verified-move-team','all');await pick('verified-move-category','all');await page.locator('#verified-move-search').fill('long name');assert.equal(await rows.count(),3);
+      await page.locator('#verified-move-search').fill('nobody at all');assert.equal(await count.innerText(),'No moves match these filters.');
+      await page.getByRole('button',{name:'Traded picks',exact:true}).click();
+      assert.equal(await rows.count(),1);assert.match(await rows.first().innerText(),/Round 4/);await clean();
+      await pick('verified-pick-year','2026');assert.match(await rows.first().innerText(),/Pick 1\.04/);assert.match(await rows.first().innerText(),/Not recorded/);await clean();
+      assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);await page.close();
+    };
+    for(const theme of THEMES)await Promise.all([1440,375,320].map(w=>run(theme,w)));
   }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 });

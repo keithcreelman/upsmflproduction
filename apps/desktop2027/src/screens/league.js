@@ -5,6 +5,7 @@ import {VerifiedStandings} from '../components/standings/standings_verified.js';
 import {VerifiedScores} from '../components/standings/scores_verified.js';
 import {VerifiedRosters} from '../components/standings/rosters_verified.js';
 import {VerifiedCalendar} from '../components/standings/calendar_verified.js';
+import {VerifiedMoves,VerifiedTradedPicks} from '../components/standings/transactions_verified.js';
 import {LatestIssue,IssueArchive,PreviewList,issueTitle,issueDates} from '../components/standings/center_verified.js';
 import {IssueReader,hasArticle,articleFor,issueAt} from '../components/standings/center_reader.js';
 import {defineScreen} from '../core/tier.js';
@@ -20,6 +21,7 @@ import {simAt} from '../data/sim_scenarios.js';
 import {SEASON,WEEKS,DIVISIONS,REPORTS,REPORT_CATEGORIES,seasonReplay,sampleBracket,samplePulse,sampleIssue} from '../data/sim_league.js';
 const groups=['Standings','Scores & Schedule','Franchises','Transactions','History','Calendar'];
 const standingTabs=['Overall','Divisions','All-Play','Weekly','Trends','Playoff picture','Brackets','Forecast history'];
+const moveTabs=['Moves','Traded picks'];
 const historyTabs=['Champions','Owner careers','Records','Rivalries','Division cycles','Season archive','Reports Library'];
 const franchiseTabs=['All franchises','League trackers','Pending and compliance','Compare teams'];
 const fmt=n=>orNotAvailable(n,v=>v.toFixed(1));
@@ -36,7 +38,7 @@ export const leagueScreen=defineScreen({id:'league',title:'League',destination:'
  let [active,sub]=views.get(id)||['Standings','Overall'],optional=false,week=WEEKS,query='',category='All',franchiseId=id,rosterStatus='all';
  const heading=h('h2',{id:'lg-heading',tabindex:'-1'}),panel=h('section',{class:'fo-panel','aria-labelledby':'lg-heading'});
  const nav=groups.map(v=>h('button',{type:'button',class:'ubtn','aria-current':active===v?'page':null,on:{click:()=>go(v)}},v));
- function go(v,s){active=v;sub=s||(v==='Standings'?'Overall':v==='History'?'Champions':v==='Franchises'?'All franchises':'');draw();heading.focus();}
+ function go(v,s){active=v;sub=s||(v==='Standings'?'Overall':v==='History'?'Champions':v==='Franchises'?'All franchises':v==='Transactions'&&LOCAL_STANDINGS?.transactions?'Moves':'');draw();heading.focus();}
  function choose(s){sub=s;draw();heading.focus();}
  function profile(r,opener){openDialog({title:franchiseById(r.id).name,returnFocus:opener,size:'large',body:[Identity({franchise:franchiseById(r.id),slot:'franchiseBanner',optional:true}),team(r.id,'standingsMark'),facts([['Division',r.division],['Sample playoff seed',r.seed],['Record rank',r.recordRank],['All-Play rank',r.allRank],['Record',sampleRecord(r)],['Points scored',fmt(r.pf)],['Average opponent per matchup',fmt(r.avgOpp)],['Owner name and tenure','Withheld · ownership not verified'],['Cap room','Not verified']]),Note('Completed-season rehearsal. No actual financial or ownership data.')],actions:[{label:'Close'},{label:'Open franchise page',keepOpen:true,onClick:api=>{api.close();franchiseId=r.id;go('Franchises','All franchises');}}]});}
  const identityCol={key:'id',label:'Franchise',id0:true,render:r=>h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>profile(r,e.currentTarget)}},team(r.id,'standingsMark'))};
@@ -75,7 +77,7 @@ export const leagueScreen=defineScreen({id:'league',title:'League',destination:'
   if(sub==='Season archive')return [h('h3',null,'Season archive'),Note('2025 official bracket and seeds: Not verified.'),Note('Historical seasons require source records. Current sample replay is not a historical record.'),Button({label:'Return to sample standings',onClick:()=>go('Standings','Overall')})];
   return [Note(sub+' · verified historical results not available. Sample current-season scoring is not used to create historical records or rivalries.')];
  }
- function transactions(){const pulse=samplePulse(id);return [Note('Sample league pulse · same illustrative transactions as Home, not official transaction history.'),DataTable({caption:'Sample league transactions',rows:pulse,columns:[{key:'atMs',label:'When',render:r=>dateTimeLabel(simAt(r.atMs))},{key:'franchiseId',label:'Franchise',id0:true,render:r=>team(r.franchiseId)},{key:'text',label:'Transaction'},{key:'amount',label:'Recorded amount',num:true,render:r=>Money({value:r.amount})}]}),h('h3',null,'Traded pick history'),Note('Original pick, successive owners, compensation and actual selected player require verified records. No missing money or players are invented.')];}
+ function transactions(){if(LOCAL_STANDINGS?.transactions)return [subnav(moveTabs,sub,choose,'Transaction views'),sub==='Traded picks'?VerifiedTradedPicks(LOCAL_STANDINGS,id):VerifiedMoves(LOCAL_STANDINGS,id)];const pulse=samplePulse(id);return [Note('Sample league pulse · same illustrative transactions as Home, not official transaction history.'),DataTable({caption:'Sample league transactions',rows:pulse,columns:[{key:'atMs',label:'When',render:r=>dateTimeLabel(simAt(r.atMs))},{key:'franchiseId',label:'Franchise',id0:true,render:r=>team(r.franchiseId)},{key:'text',label:'Transaction'},{key:'amount',label:'Recorded amount',num:true,render:r=>Money({value:r.amount})}]}),h('h3',null,'Traded pick history'),Note('Original pick, successive owners, compensation and actual selected player require verified records. No missing money or players are invented.')];}
  function draw(){views.set(id,[active,sub]);nav.forEach((b,i)=>groups[i]===active?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));heading.textContent=active;panel.replaceChildren(heading);
  if(active==='Standings')append(panel,[subnav(standingTabs,sub,choose,'Standings views'),standings()]);
  else if(active==='Scores & Schedule')panel.append(...scores());
@@ -83,7 +85,7 @@ export const leagueScreen=defineScreen({id:'league',title:'League',destination:'
  else if(active==='Transactions')panel.append(...transactions());
  else if(active==='History')append(panel,[subnav(historyTabs,sub,choose,'History views'),history()]);
  else panel.append(scheduleNotice());}
- draw();return h('div',{class:'pg research-page lg-page'},PageTitle('League',LOCAL_STANDINGS?.observedLeague?'Observed standings and scores · mixed source dates':LOCAL_STANDINGS?'Snapshot review · other views simulated':SEASON+' · Sample completed-season replay'),Note(LOCAL_STANDINGS?.observedLeague?'Overall and Scores & Schedule use one reconciled MFL observation. Franchise rosters and other verified views retain their recorded snapshot dates; other views remain simulated.':LOCAL_STANDINGS?'Overall standings, Scores & Schedule and All franchises rosters use reconciled snapshots. Other League views remain fictional.':'Independent fictional replay of Weeks 1–14, not the Week 13 Home/Game Day rehearsal.'),h('nav',{class:'fo-nav','aria-label':'League sections'},nav),panel);
+ draw();return h('div',{class:'pg research-page lg-page'},PageTitle('League',LOCAL_STANDINGS?.observedLeague?'Observed standings and scores · mixed source dates':LOCAL_STANDINGS?'Snapshot review · other views simulated':SEASON+' · Sample completed-season replay'),Note(LOCAL_STANDINGS?.observedLeague?'Overall and Scores & Schedule use one reconciled MFL observation. Franchise rosters and other verified views retain their recorded snapshot dates; other views remain simulated.':LOCAL_STANDINGS?''+(LOCAL_STANDINGS.transactions?'Overall standings, Scores & Schedule, All franchises rosters and Transactions':'Overall standings, Scores & Schedule and All franchises rosters')+' use reconciled snapshots. Other League views remain fictional.':'Independent fictional replay of Weeks 1–14, not the Week 13 Home/Game Day rehearsal.'),h('nav',{class:'fo-nav','aria-label':'League sections'},nav),panel);
 }});
 function publishedCenter(center){
  const issue=issueAt(location.hash,center.issues);
