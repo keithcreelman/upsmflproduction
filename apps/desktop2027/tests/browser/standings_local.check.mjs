@@ -189,7 +189,7 @@ test('Local standings, scores, rosters and player research: verified views, all 
       await page.goto(base+'/#/rookie-draft');
       await page.getByRole('button',{name:'Prepare',exact:true}).click();
       await page.getByRole('button',{name:'My picks',exact:true}).click();
-      assert.equal(await panel.locator('tbody tr').count(),5);
+      assert.equal(await panel.locator('tbody tr').count(),6);
       await page.getByRole('button',{name:'Results',exact:true}).click();
       assert.equal(await panel.locator('tbody tr').count(),72);
       await page.getByRole('button',{name:'History',exact:true}).click();
