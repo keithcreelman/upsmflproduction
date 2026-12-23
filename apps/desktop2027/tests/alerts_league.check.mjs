@@ -29,9 +29,9 @@ test('once the season is final the weekly checks no longer apply, and that isnâ€
  const s=league({active:35,starters:3});s.postseason={currentWeek:17,finalThrough:17,completed:[],upcoming:[]};
  const v=leagueAlerts(s,ME);assert.deepEqual([state(v,'lineup'),state(v,'roster')],['off','off']);assert.deepEqual([v.required,v.failed],[[],[]]);
 });
-test('only a date the league has set, within a week, is listed; it is never counted',()=>{
+test('a set date, or one expected by league rule and marked so, is listed within a week; it is never counted',()=>{
  const row=(key,start,basis='set')=>({season:2027,key,basis,start,end:null,time:null});
  const v=leagueAlerts(league({calendar:[row('tagDeadline','2026-12-29'),row('contractDeadline','2026-12-30'),row('mymDeadline','2026-12-24','rule'),row('extensionDeadline',null,'unset'),row('tradeDeadline','2026-12-21'),row('rookieDraft','2026-12-23')]}),ME);
- assert.deepEqual(v.deadlines.map(d=>[d.key,d.left]),[['tagDeadline:2026-12-29',7]]);assert.deepEqual(v.required,[]);assert.equal(leagueCount(v).n,0);
+ assert.deepEqual(v.deadlines.map(d=>[d.key,d.left,d.expected]).sort(),[['mymDeadline:2026-12-24',2,true],['tagDeadline:2026-12-29',7,false]]);assert.deepEqual(v.required,[]);assert.equal(leagueCount(v).n,0);
 });
 test('nobody signed in: no count at all',()=>assert.deepEqual(leagueCount(null),{state:'none',n:0,label:'Alerts'}));

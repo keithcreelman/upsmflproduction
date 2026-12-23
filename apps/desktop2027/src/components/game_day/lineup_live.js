@@ -7,7 +7,7 @@ import {Button} from '../controls/controls.js';
 import {FromRead} from '../kit/kit.js';
 import {liveRead,startAction,actionNote,canStart,connected} from '../kit/act.js';
 import {playerIndex} from '../../data/player_index.js';
-import {dateTimeLabel,nflTeam} from '../../format/index.js';
+import {dateTimeLabel,nflTeam,plural} from '../../format/index.js';
 import {arrangeStarters,SLOT_GROUPS,fname} from '../league/season_model.js';
 import {PlayerCellOf,slotCell} from './matchup.js';
 import {InjuryTag,projectedCell,projectedText,projectedNote,projectedTotal,totalText} from '../player/parts.js';
@@ -84,11 +84,12 @@ function Editor({snapshot,id,read,games,week,redraw,retry}){
  const rows=SLOTS.map(s=>({...s,p:byId.get(draft[s.key])??null})),bench=players.filter(p=>!now.has(p.id));
  const names=list=>list.map(x=>byId.get(x)?.name).join(', '),scored=form(snapshot),proj=projections(snapshot,week),num=(key,label,k)=>({key,label,num:true,render:r=>{const p=r.key?r.p:r;return p?avg(scored(p)[k]):null;}});
  const projCol=proj?[{key:'proj',label:'Projected',num:true,render:r=>{const p=r.key?r.p:r;return p?projectedCell(proj.of(p.id)):null;}}]:[],total=proj?totalText(projectedTotal(filled(draft).map(x=>({projected:proj.of(x)})))):null;
- const best=proj&&may?bestLineup({slots:SLOTS,draft,players,games,week,projected:proj.of}):null;
+ const best=proj&&may?bestLineup({slots:SLOTS,draft,players,games,week,projected:proj.of,injury:id=>form(snapshot)(byId.get(id)).injury?.status??null}):null;
  const named=list=>list.map(x=>[byId.get(x)?.name,' (',[projectedText(proj.of(x)),form(snapshot)(byId.get(x)).injury?.status].filter(Boolean).join(', '),')'].join('')).join(', ');
  const suggestion=!proj||!may?null:h('div',{class:'gd-best'},h('h3',null,'Highest projected lineup'),
-  best?[h('p',null,h('b',null,best.total.toFixed(1)),best.gain===null?' projected.':' projected, '+best.gain.toFixed(1)+' more than this lineup.'),h('p',null,h('b',null,'Start: '),named(best.start)),best.sit.length?h('p',null,h('b',null,'Bench: '),named(best.sit)):null,
-   Button({id:'gd-best',label:'Put this in my lineup',variant:'sm',onClick:()=>{if(same(filled(best.slots),filled(base)))drafts.delete(key);else drafts.set(key,{from:filled(base),slots:best.slots});redraw('gd-review');}}),h('p',{class:'muted'},'A suggestion from MFL’s projections only. Check injuries yourself. Nothing is sent until you review it.')]
+  best?[h('p',null,h('b',null,best.total.toFixed(1)),best.gain===null?' projected.':best.gain>0?' projected, '+best.gain.toFixed(1)+' more than this lineup.':' projected.'),
+   best.fills>0||best.safer>0?h('p',null,[best.fills>0?'Fills '+plural(best.fills,'empty spot')+'.':null,best.safer>0?'Replaces '+plural(best.safer,'starter')+' listed out or doubtful, or on a bye.':null].filter(Boolean).join(' ')):null,h('p',null,h('b',null,'Start: '),named(best.start)),best.sit.length?h('p',null,h('b',null,'Bench: '),named(best.sit)):null,
+   Button({id:'gd-best',label:'Put this in my lineup',variant:'sm',onClick:()=>{if(same(filled(best.slots),filled(base)))drafts.delete(key);else drafts.set(key,{from:filled(base),slots:best.slots});redraw('gd-review');}}),h('p',{class:'muted'},'A suggestion from MFL’s projections. It never starts a player listed out or doubtful. Check late injury news yourself. Nothing is sent until you review it.')]
    :h('p',null,'No change to your open slots would raise the projected total.'));
  const note=h('p',{class:'muted',id:'gd-lineup-note'},actionNote(id));
  return [moved?said('MFL’s lineup changed since you started, so your earlier changes were cleared.',{role:'status'}):null,

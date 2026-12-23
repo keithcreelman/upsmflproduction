@@ -33,12 +33,12 @@ export function leagueAlerts(snapshot,id){
   if(under>0)required.push({key:'roster',title:plural(under,'player')+' short on your active roster',text:'You have '+mine+'. The least allowed is '+RULES.rosterMin+'.',link:['Find players','market']});
   note('roster','Roster size','ran',mine+' active players.');
  }
- // A date is only listed once it is set. Using it is the owner's choice, so it is never counted as required.
+ // A date set by the commissioner, or expected by league rule and marked so. Using it is the owner's choice, so it is never counted as required.
  const deadlines=[];
  if(!snapshot.calendar)note('deadlines','Deadlines','failed','The league calendar isn’t available.');
  else{
   const today=todayOr(snapshot.calendar.snapshotDate);
-  for(const r of calendarGroups(snapshot.calendar).next)if(DEADLINES.includes(r.key)&&r.basis!=='rule'){const left=days(today,r.start);if(left<=DEADLINE_DAYS)deadlines.push({key:r.key+':'+r.start,title:EVENT_NAMES[r.key],row:r,left,link:r.key==='tradeDeadline'?['Open trades','market/trade-war-room']:['Open Contract Actions','front-office/contract-actions']});}
+  for(const r of calendarGroups(snapshot.calendar).next)if(DEADLINES.includes(r.key)){const left=days(today,r.start);if(left<=DEADLINE_DAYS)deadlines.push({key:r.key+':'+r.start,title:EVENT_NAMES[r.key],row:r,left,expected:r.basis==='rule',link:r.key==='tradeDeadline'?['Open trades','market/trade-war-room']:['Open Contract Actions','front-office/contract-actions']});}
   note('deadlines','Deadlines','ran',deadlines.length?plural(deadlines.length,'deadline')+' in the next '+DEADLINE_DAYS+' days.':'None in the next '+DEADLINE_DAYS+' days.');
  }
  const failed=checks.filter(c=>c.state==='failed');

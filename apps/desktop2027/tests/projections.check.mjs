@@ -73,6 +73,17 @@ test('highest projected lineup: legal, better, keeps a started player where he i
  const one=games();one[star.nflTeam].kickoff=NOW/1000-60;const kept=bestLineup({...args,games:one});assert.ok(!kept?.start.includes(star.id));for(const [k,id] of Object.entries(draft))if(kept&&byId.get(id).nflTeam===star.nflTeam)assert.equal(kept.slots[k],id);
  assert.equal(bestLineup({...args,games:null}),null);assert.equal(bestLineup({...args,projected:()=>null}),null,'no projections, no suggestion');
 });
+test('highest projected lineup: fills an empty spot and replaces a starter who is out, even for fewer points; never starts someone out or doubtful',()=>{
+ const players=squad(),draft=start(players),was=Object.values(draft),byId=new Map(players.map(p=>[p.id,p])),bench=players.filter(p=>!was.includes(p.id)),args=(over={})=>({slots:SLOTS,draft,players,games:games(),week:16,projected:id=>was.includes(id)?9:1,now:NOW,...over});
+ assert.equal(bestLineup(args()),null);
+ const db=was.find(id=>byId.get(id).pos==='DB'),swap=bestLineup(args({injury:id=>id===db?'Out':null}));
+ assert.ok(swap.sit.includes(db));assert.equal(swap.safer,1);assert.ok(swap.gain<0,'fewer points, but legal');
+ const others=bench.filter(p=>['DL','LB','DB'].includes(p.pos)).map(p=>p.id),stuck=bestLineup(args({injury:id=>id===db?'Out':others.includes(id)?'Doubtful':null}));
+ assert.ok(!stuck?.start.some(id=>others.includes(id)),'nobody healthy to replace him: no one doubtful is proposed');
+ const key=SLOTS.find(s=>s.allowed.join()==='LB').key,short={...draft,[key]:null},gone=draft[key],full=bestLineup(args({draft:short,projected:id=>id===gone||was.includes(id)?9:null,injury:id=>id===gone?'IR-R':null}));
+ assert.equal(full.fills,1);assert.ok(!full.start.includes(gone));assert.equal(Object.values(full.slots).filter(Boolean).length,SLOTS.length);
+ assert.ok(bestLineup(args({projected:id=>id===bench[0].id?30:was.includes(id)?9:1,injury:()=>'Questionable'})).start.includes(bench[0].id),'questionable players still count');
+});
 // ---------- live ----------
 const ready=data=>({state:'ready',data,readAt:Date.parse('2026-12-29T15:00:00Z')});
 const many=(over={})=>({...Object.fromEntries(Array.from({length:900},(_,i)=>[String(5000+i),i%30])),...over});

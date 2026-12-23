@@ -71,7 +71,7 @@ export function AlertList(snapshot,facts,id){
   ...view.failed.map(c=>h('div',{class:'hupdate halert-failed'},h('p',null,h('strong',null,'Couldn’t check: '+c.name+'.'),' '+c.text),c.link?action(c.link):null)),
   view.clear?h('p',{class:'h-clear'},h('strong',{class:'h-clear-check'},'✓ No actions required'),h('span',{class:'muted cap'},' · '+view.checks.map(c=>c.name+': '+c.text).join(' '))):null,
   h('h3',{class:'hlabel'},'Updates'),
-  ...view.deadlines.map(d=>h('div',{class:'hupdate'},h('div',null,h('div',{class:'hupdate-h'},h('span',{class:'htag'},'Deadline'),h('b',null,d.title+' '+day(d.left))),h('p',{class:'muted cap'},whenLabel(d.row))),action(d.link))),
+  ...view.deadlines.map(d=>h('div',{class:'hupdate'},h('div',null,h('div',{class:'hupdate-h'},h('span',{class:'htag'},'Deadline'),h('b',null,d.title+(d.expected?' expected ':' ')+day(d.left))),h('p',{class:'muted cap'},whenLabel(d.row)+(d.expected?'. By league rule; the commissioner has not confirmed it.':''))),action(d.link))),
   UpdateCard(snapshot,facts),h('p',{class:'muted cap'},alertsNote()));
 }
 /** The one update both Home and the Alerts menu show. */
