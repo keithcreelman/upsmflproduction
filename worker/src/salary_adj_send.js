@@ -9,16 +9,20 @@
 //   3. Send, once.
 //   4. Read the list and record what it shows.
 //
-// Only a refusal MFL stated, with a list that confirms it, gives the claim back after a send. Anything else (a timeout, a
-// 5xx, an OK the list doesn't show yet, a worker that died) leaves the claim: "outcome unknown". Such a charge is recorded
-// as posted when the list shows it, and is never sent again by itself. A person who has checked MFL can name it
-// (`reviewed_ids`) to send it again.
+// Once something was sent, the claim is never given back in the same run. What happens next depends on MFL's answer:
+//   refused          MFL said no, and nothing else. It may still have applied some rows of the batch, and its list can lag, so
+//                    the claim is parked with its send time. A later run may claim it again (the same compare-and-set) once
+//                    RECHECK_WAIT_MS has passed and a list read after that still doesn't show it.
+//   outcome unknown  a timeout, a 5xx, an OK the list doesn't show yet, an OK with an error, a worker that died. Never sent
+//                    again by itself. A person who has checked MFL can name it (`reviewed_ids`) to send it again.
+// Either way, a charge the list does show is recorded as posted.
 //
 // Where a claim lives (no new tables):
 //   cuts        ups_drop_events          posted_to_mfl 0, posted_at_utc = when, posted_explanation "sending|<note>"
+//                                        ("accepted|": MFL said OK, "refused|": MFL said no)
 //   fines       ups_faa_nom_penalties    the same, note in mfl_adj_note
-//   rounding, by-hand rows               ups_deadline_lock_log, details_json {"claim": "sending", ...}
-//   trade cap money                      ups_trade_settlement_sweep, one row per trade
+//   rounding, by-hand rows               ups_deadline_lock_log, details_json {"claim": "sending" | "accepted" | "refused", ...}
+//   trade cap money                      ups_trade_settlement_sweep, one row per trade (status 'refused' = parked)
 // The cut and fine columns are used the same way by the carried-charges sender (carried_charges.js).
 import { mflImportAnswerIsOk } from "./trade_execution.js";
 
@@ -50,19 +54,22 @@ export function idInNote(text) {
 const amountOf = (list, id) => { const m = list.find((x) => x.key === id); return m ? m.amount : 0; };
 
 // What MFL's answer to an import proves.
-//   accepted  its own status OK            refused  it said no, in its own words or with a 4xx
-//   neither   a timeout, a 5xx, a redirect, an empty or unreadable body: it may have been applied
+//   accepted  its own status OK, alone     refused  it said no, in its own words or with a 4xx (403 and 429 included)
+//   neither   a timeout, a 5xx, a redirect, an empty or unreadable body, an OK beside an error (part of a batch): it may have
+//             been applied
+// "Refused" is MFL's word, not proof that nothing was applied: see "parked" above.
 export function importOutcome(ans) {
   const status = Number(ans && ans.status) || 0, text = String((ans && ans.text) || "");
   const ok2xx = status >= 200 && status < 300;
   const accepted = ok2xx && mflImportAnswerIsOk(text);
-  const refused = !accepted && ((status >= 400 && status < 500 && status !== 408) || (ok2xx && /<error\b|"error"\s*:/i.test(text)));
+  const refused = !accepted && ((status >= 400 && status < 500 && status !== 408) || (ok2xx && /<error\b|"error"\s*:/i.test(text) && !/<status\b[^>]*>\s*OK\b|"status"\s*:\s*"OK"/i.test(text)));
   return { status, accepted, refused, error: _s(ans && ans.error), preview: text.slice(0, 300) };
 }
 
 // ── the one sender ──
 //   items      [{ id, adj: [{ franchise_id, amount, explanation }], … }]   one claim each; a claim may cover several rows
-//   claims     { claim(item) → token | null, posted(item, token, list), accepted(item, token), release(item, token) }
+//   claims     { claim(item) → token | null, posted(item, token, list), accepted(item, token), refused(item, token), release(item, token) }
+//              release undoes a claim that sent nothing; refused parks one that did
 //   readList   () → rows or null;  readAfter: the same for the check after the send, when that differs
 //   send       (rows) → { status, text }, or throws. Called at most once
 //   onList     (list, item) → "all" | "some" | "none" of the item's rows are on MFL
@@ -101,7 +108,7 @@ export async function sendOnce({ items, claims, readList, readAfter = readList, 
   for (const x of go) {
     const on = after ? onList(after, x.item) : "";
     if (on === "all") await mark(x, after, out.posted);          // if this write fails the claim stays, and a later run records it
-    else if (on === "none" && out.answer.refused) await giveBack(x, "mfl_refused");
+    else if (on === "none" && out.answer.refused) { await quietly(() => claims.refused(x.item, x.token)); out.not_sent.push({ item: x.item, reason: "mfl_refused" }); }
     else {
       if (out.answer.accepted) await quietly(() => claims.accepted(x.item, x.token));
       out.unknown.push(x.item);
@@ -125,12 +132,18 @@ export const seenRecord = (kind, row) => ({
   at: row.posted_at_utc == null ? null : row.posted_at_utc, note: row[ROWS[kind].note] == null ? null : row[ROWS[kind].note],
   amount: row.posted_amount == null ? null : row.posted_amount, owed: kind === "cut" ? row.penalty_amount : row.amount_k,
 });
-// Where an unposted row stands:  "" never sent | "sending_now" | "outcome_unknown"
-export function claimState(at, nowMs = Date.now()) {
+// Where an unposted charge stands:
+//   ""                 may be sent: never sent, or refused long enough ago (sendOnce still reads the list before it sends)
+//   "sending_now"      being sent, or sent a moment ago      "mfl_refused"  refused, and still inside the wait
+//   "outcome_unknown"  sent, and nobody knows: only a person can release it
+export function claimState(at, refused = false, nowMs = Date.now()) {
   if (!_s(at)) return "";
-  return nowMs - Date.parse(at) < RECHECK_WAIT_MS ? "sending_now" : "outcome_unknown";   // an unreadable time counts as old
+  const age = nowMs - Date.parse(at);
+  if (age < RECHECK_WAIT_MS) return refused ? "mfl_refused" : "sending_now";
+  return refused && age >= RECHECK_WAIT_MS ? "" : "outcome_unknown";   // an unreadable time is unknown, refused or not
 }
-const bareNote = (note) => _s(note).replace(/^(sending|accepted)\|/, "");
+export const rowState = (kind, row) => claimState(row.posted_at_utc, /^refused\|/.test(_s(row[ROWS[kind].note])));
+const bareNote = (note) => _s(note).replace(/^(sending|accepted|refused)\|/, "");
 
 // items carry row_id (the table's own key), adj[0] and seen (seenRecord). `guard`: extra SQL the row must still satisfy.
 export function rowClaims(db, kind, { guard = "", now = () => new Date() } = {}) {
@@ -146,6 +159,7 @@ export function rowClaims(db, kind, { guard = "", now = () => new Date() } = {})
     },
     posted: (item, tok) => set(item, tok.at, { posted: 1, at: now().toISOString(), note: item.adj[0].explanation, amount: item.adj[0].amount }),
     accepted: (item, tok) => set(item, tok.at, { posted: 0, at: tok.at, note: `accepted|${item.adj[0].explanation}`, amount: item.adj[0].amount }),
+    refused: (item, tok) => set(item, tok.at, { posted: 0, at: tok.at, note: `refused|${item.adj[0].explanation}`, amount: item.adj[0].amount }),
     release: (item, tok) => set(item, tok.at, { posted: 0, at: item.seen.at, note: item.seen.note, amount: item.seen.amount }),
   };
 }
@@ -160,18 +174,28 @@ export async function finishRowClaim(db, kind, rowId, seen, list, id) {
 // A cut or fine somebody typed into MFL by hand has no id, so it can't be proven to be this one. It stops the send until a
 // person has looked. The same amount for the same team is NOT enough: two real charges often are. A cut must be named (its
 // player), and a fine must be described as a nomination fine for that day, or for that amount with no other day named.
+// One such row holds every charge it could be: which one it was typed in for isn't written anywhere.
 const OTHER_JOBS = /traded salary settlement|lineup violation/i;
+const NOMINATION_FINE = /nominat|\brule\s*#?\s*2\b/;
+// The words a note must have to name this player, as patterns. Initials are one word however they are written (DJ, D.J., D. J.).
+function nameWords(name) {
+  const parts = _s(name).toLowerCase().split(",").map((p) => p.replace(/(?<![a-z0-9'])([a-z])\.?\s*(?=[a-z](?![a-z0-9']))/g, "$1").split(/[^a-z0-9']+/).filter((w) => w && !/^(jr|sr|ii|iii|iv)$/.test(w)));
+  const all = parts.flat(), long = all.filter((w) => w.length > 1);
+  // A lone letter is a middle initial, which a typed note leaves out, unless it is all there is of the first name.
+  return [...long.map((w) => (/^[a-z]{2,3}$/.test(w) ? w.split("").join("\\.?\\s*") : w)), ...(long.length === 1 ? all.filter((w) => w.length === 1).map((w) => `${w}[a-z.]*`) : [])]
+    .map((w) => new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`));
+}
 export function enteredByHand(kind, row, amount, fid, list) {
-  const words = _s(row.player_name).toLowerCase().split(/[^a-z0-9']+/).filter((w) => w.length > 1 && !/^(jr|sr|ii|iii|iv)$/.test(w));
+  const words = kind === "cut" ? nameWords(row.player_name) : [];
   return list.some((m) => {
     if (m.key || m.franchise_id !== fid || OTHER_JOBS.test(m.text)) return false;
     const text = m.text.toLowerCase();
     if (kind === "fine") {
-      if (!/nominat|rule\s*2/.test(text)) return false;
+      if (!NOMINATION_FINE.test(text)) return false;
       const days = text.match(/\d{4}-\d{2}-\d{2}/g) || [];
       return days.length ? days.includes(_s(row.et_day)) : m.amount === amount;
     }
-    return words.length > 0 && words.every((w) => new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`).test(text)) && (m.amount === amount || /drop|cut|penalt|waiv/.test(text));
+    return words.length > 0 && words.every((w) => w.test(text)) && (m.amount === amount || /drop|cut|penalt|waiv/.test(text));
   });
 }
 
@@ -185,6 +209,8 @@ export async function readLock(db, season, league, key) {
   try { d = JSON.parse(r.details); } catch (_) { d = null; }
   return { at: _s(r.at), details: r.details, claim: d && typeof d === "object" ? _s(d.claim) : "", rows: d && Array.isArray(d.rows) ? d.rows : [] };
 }
+// As claimState. A lock row is always a send, so one without a time is unknown, never free.
+export const lockState = (lock) => (lock ? claimState(lock.at, lock.claim === "refused") || (lock.claim === "refused" && _s(lock.at) ? "" : "outcome_unknown") : "");
 // `final(item)`: the details to leave behind once posted, or undefined to keep the claim row as the record that it was sent.
 // item.lock: the row as read (readLock), when it is being claimed again.
 export function lockClaims(db, season, league, { final, now = () => new Date() } = {}) {
@@ -205,6 +231,7 @@ export function lockClaims(db, season, league, { final, now = () => new Date() }
       return f === undefined ? set(item, tok.details, now().toISOString(), body("posted", item, tok)) : set(item, tok.details, f.at || now().toISOString(), f.details);
     },
     accepted: (item, tok) => set(item, tok.details, tok.at, body("accepted", item, tok)),
+    refused: (item, tok) => set(item, tok.details, tok.at, body("refused", item, tok)),
     release: async (item, tok) => (item.lock ? set(item, tok.details, item.lock.at, item.lock.details)
       : changed(await db.prepare(`DELETE FROM ups_deadline_lock_log WHERE ${LOCK} AND details_json IS ?`).bind(_s(season), _s(league), item.id, tok.details).run())),
   };
@@ -223,6 +250,20 @@ export const identicalRows = (list, r) => list.filter((m) => m.franchise_id === 
 export const byHandKey = (r, n) => `salary_adj|${r.franchise_id}|${r.amount}|${sameNote(r.explanation)}|${n}`;
 export const byIdKey = (id) => `salary_adj|id:${id}`;
 
+// By-hand and import-tool claims whose rows MFL's list now shows are recorded as posted, whichever of the two tools runs next.
+export async function finishLockClaims(db, season, league, list) {
+  return quietly(async () => {
+    const q = await db.prepare("SELECT event_key AS id, details_json AS details FROM ups_deadline_lock_log WHERE season = ? AND league_id = ? AND event_key >= 'salary_adj|' AND event_key < 'salary_adj}'").bind(_s(season), _s(league)).all();
+    for (const { id, details } of (q && q.results) || []) {
+      let d = null; try { d = JSON.parse(details); } catch (_) { d = null; }
+      if (!d || !d.claim || d.claim === "posted" || !Array.isArray(d.rows) || d.rows.length !== 1) continue;
+      const on = id.startsWith("salary_adj|id:") ? list.some((m) => byIdKey(m.key) === id) : identicalRows(list, d.rows[0]) > Number(id.slice(id.lastIndexOf("|") + 1));
+      if (on) await setLock(db, season, league, id, details, new Date().toISOString(), JSON.stringify({ ...d, claim: "posted" }));
+    }
+    return true;
+  });
+}
+
 // ── trade cap money: one claim per trade, shared by the accept, its retry and the settlement sweep ──
 export const TRADE_CLAIMS_DDL = `CREATE TABLE IF NOT EXISTS ups_trade_settlement_sweep (
              id INTEGER PRIMARY KEY AUTOINCREMENT, league_id TEXT NOT NULL, season TEXT NOT NULL, trade_key TEXT NOT NULL,
@@ -231,7 +272,11 @@ export const TRADE_CLAIMS_DDL = `CREATE TABLE IF NOT EXISTS ups_trade_settlement
              UNIQUE (league_id, season, trade_key))`;
 // The sweep keys a trade by MFL's trade time and teams ("<unix>:<a>-<b>"); an accept only knows MFL's trade id
 // ("accept:<id>"). So each looks for the other's claim inside its own INSERT, by trade id, or by the same teams, amount and
-// time when the id is missing or belongs to an identical copy of the offer. Both halves of that look-up are key ranges.
+// time of the trade when the id is missing or belongs to an identical copy of the offer. Every look-up is a key range.
+//
+// Status 'refused' = parked: MFL refused the accept's (or its retry's) import. The retry and the sweep may both take it over,
+// after the wait, by the same compare-and-set on that one row, so only one of them can. A refusal the sweep gets is
+// 'post_failed', which it has already told the commissioner it won't try again: nobody takes that over without a person.
 const MINE = "s.league_id = ? AND s.season = ?";
 const ACCEPT_ROWS = "s.trade_key >= 'accept:' AND s.trade_key < 'accept;'";
 const SWEEP_ROWS = "s.trade_key >= '0' AND s.trade_key < ':'";
@@ -239,19 +284,39 @@ const INSERT_TRADE = `INSERT OR IGNORE INTO ups_trade_settlement_sweep
                (league_id, season, trade_key, traded_at_unix, mfl_trade_id, payer_fid, payee_fid, amount, ref, status, created_at_utc, updated_at_utc)
              SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'claimed', ?, ?`;
 const insertBinds = (c, at) => [c.league, c.season, c.trade_key, c.traded_at_unix, c.mfl_trade_id, c.payer, c.payee, c.amount, c.ref, at, at];
-const iso = (unix) => new Date(unix * 1000).toISOString();
+const parked = (row, nowMs) => row.status === "refused" && claimState(row.updated_at_utc, true, nowMs) === "";
+const takeOver = async (db, c, row, at) => changed(await db.prepare("UPDATE ups_trade_settlement_sweep SET status = 'claimed', detail = NULL, ref = ?, updated_at_utc = ? WHERE league_id = ? AND season = ? AND trade_key = ? AND status = ? AND updated_at_utc = ?")
+  .bind(c.ref, at, c.league, c.season, row.trade_key, row.status, row.updated_at_utc).run());
 
-// The sweep's claim. refsOnList: settlement refs MFL shows, which settled some other trade and so can't be this one's.
-export async function claimForSweep(db, c, refsOnList) {
+// The sweep's claim: { key, at }, or { blocked: reason }. The list it goes by must have been read after nowMs.
+// settledRefs: refs on MFL's list that settled some OTHER trade, so their claims say nothing about this one.
+export async function claimForSweep(db, c, settledRefs, nowMs) {
   const at = new Date().toISOString();
-  return changed(await db.prepare(`${INSERT_TRADE} WHERE NOT EXISTS (SELECT 1 FROM ups_trade_settlement_sweep s WHERE ${MINE} AND ${ACCEPT_ROWS}
-      AND ((? <> '' AND s.mfl_trade_id = ?) OR (s.payer_fid = ? AND s.payee_fid = ? AND s.amount = ? AND s.created_at_utc BETWEEN ? AND ? AND s.ref NOT IN (SELECT value FROM json_each(?)))))`)
-    .bind(...insertBinds(c, at), c.league, c.season, _s(c.mfl_trade_id), _s(c.mfl_trade_id), c.payer, c.payee, c.amount, iso(c.traded_at_unix - 600), iso(c.traded_at_unix + 3600), JSON.stringify(refsOnList)).run());
+  const sameDeal = "s.payer_fid = ? AND s.payee_fid = ? AND s.amount = ? AND s.traded_at_unix BETWEEN ? AND ? AND s.ref NOT IN (SELECT value FROM json_each(?))";
+  const match = `((? <> '' AND s.mfl_trade_id = ?) OR s.ref = ? OR (${sameDeal}))`;
+  const binds = [c.league, c.season, _s(c.mfl_trade_id), _s(c.mfl_trade_id), c.ref, c.payer, c.payee, c.amount, c.traded_at_unix - 600, c.traded_at_unix + 3600, JSON.stringify(settledRefs)];
+  if (changed(await db.prepare(`${INSERT_TRADE} WHERE NOT EXISTS (SELECT 1 FROM ups_trade_settlement_sweep s WHERE ${MINE} AND ${ACCEPT_ROWS} AND ${match})`).bind(...insertBinds(c, at), ...binds).run())) return { key: c.trade_key, at };
+  const cols = "SELECT s.trade_key, s.status, s.updated_at_utc, s.mfl_trade_id, s.ref, s.traded_at_unix FROM ups_trade_settlement_sweep s";
+  const own = await db.prepare(`${cols} WHERE ${MINE} AND s.trade_key = ?`).bind(c.league, c.season, c.trade_key).first();
+  if (own) return { blocked: "sent_before_not_on_mfl_list" };
+  const q = await db.prepare(`${cols} WHERE ${MINE} AND ${ACCEPT_ROWS} AND ${match}`).bind(...binds).all(), rows = (q && q.results) || [];
+  // This trade's own claim decides, if there is one. Otherwise any parked claim for the same teams and amount will do: each
+  // stands for one unsent settlement, and it can be taken once.
+  const mine = rows.filter((r) => (c.mfl_trade_id && r.mfl_trade_id === c.mfl_trade_id) || r.ref === c.ref), near = (r) => Math.abs(r.traded_at_unix - c.traded_at_unix);
+  const free = mine.length ? (mine.every((r) => parked(r, nowMs)) ? mine : []) : rows.filter((r) => parked(r, nowMs)).sort((a, b) => near(a) - near(b));
+  if (free.length && await takeOver(db, c, free[0], at)) return { key: free[0].trade_key, at };
+  return { blocked: !free.length && (mine.length ? mine : rows).every((r) => r.status === "refused") ? "mfl_refused" : "sent_before_not_on_mfl_list" };
 }
-// An accept's claim (and its retry's). `reviewed`: a commissioner checked MFL and wants an unresolved one sent again.
-export function acceptClaims(db, c, { reviewed = false } = {}) {
-  const move = async (tok, status, detail) => changed(await db.prepare("UPDATE ups_trade_settlement_sweep SET status = ?, detail = ?, updated_at_utc = ? WHERE league_id = ? AND season = ? AND trade_key = ? AND status = 'claimed' AND updated_at_utc = ?")
-    .bind(status, detail, new Date().toISOString(), c.league, c.season, c.trade_key, tok.at).run());
+export async function finishSweepClaim(db, c, tok, status, detail) {
+  return changed(await db.prepare("UPDATE ups_trade_settlement_sweep SET status = ?, detail = ?, updated_at_utc = ? WHERE league_id = ? AND season = ? AND trade_key = ? AND status = 'claimed' AND updated_at_utc = ?")
+    .bind(status, detail, new Date().toISOString(), c.league, c.season, tok.key, tok.at).run());
+}
+// An accept's claim (and its retry's).
+//   again     this caller reads MFL's list after claiming, so it may take over a parked claim. A first accept doesn't
+//   reviewed  a commissioner checked MFL and wants an unresolved one sent again
+export function acceptClaims(db, c, { reviewed = false, again = false } = {}) {
+  const move = async (tok, status, detail, at = new Date().toISOString()) => changed(await db.prepare("UPDATE ups_trade_settlement_sweep SET status = ?, detail = ?, updated_at_utc = ? WHERE league_id = ? AND season = ? AND trade_key = ? AND status = 'claimed' AND updated_at_utc = ?")
+    .bind(status, detail, at, c.league, c.season, c.trade_key, tok.at).run());
   return {
     claim: async () => {
       await db.prepare(TRADE_CLAIMS_DDL).run();
@@ -260,16 +325,17 @@ export function acceptClaims(db, c, { reviewed = false } = {}) {
           AND (s.mfl_trade_id = ? OR (COALESCE(s.mfl_trade_id, '') = '' AND s.payer_fid = ? AND s.payee_fid = ? AND s.amount = ? AND s.traded_at_unix BETWEEN ? AND ?)))`)
         .bind(...insertBinds(c, at), c.league, c.season, c.mfl_trade_id, c.payer, c.payee, c.amount, c.traded_at_unix - 3600, c.traded_at_unix + 600).run());
       if (won) return { at };
-      if (!reviewed) return null;
-      const was = await db.prepare("SELECT status, detail, updated_at_utc FROM ups_trade_settlement_sweep WHERE league_id = ? AND season = ? AND trade_key = ?").bind(c.league, c.season, c.trade_key).first();
-      if (!was || was.status === "posted" || claimState(was.updated_at_utc) !== "outcome_unknown") return null;
-      const again = changed(await db.prepare("UPDATE ups_trade_settlement_sweep SET status = 'claimed', updated_at_utc = ? WHERE league_id = ? AND season = ? AND trade_key = ? AND status = ? AND updated_at_utc = ?")
-        .bind(at, c.league, c.season, c.trade_key, was.status, was.updated_at_utc).run());
-      return again ? { at, was } : null;
+      if (!again) return null;
+      const was = await db.prepare("SELECT trade_key, status, detail, ref, updated_at_utc FROM ups_trade_settlement_sweep WHERE league_id = ? AND season = ? AND trade_key = ?").bind(c.league, c.season, c.trade_key).first();
+      // A claim the sweep took over carries the sweep's own ref. Its rows on MFL don't have this trade's, so they'd be missed.
+      if (!was || was.ref !== c.ref) return null;
+      if (!parked(was) && !(reviewed && was.status !== "posted" && was.status !== "refused" && claimState(was.updated_at_utc) === "outcome_unknown")) return null;
+      return (await takeOver(db, c, was, at)) ? { at, was } : null;
     },
     posted: (_, tok) => move(tok, "posted", null),
     accepted: (_, tok) => move(tok, "unverified", "MFL answered OK, but its list doesn't show the rows yet"),
-    release: async (_, tok) => (tok.was ? move(tok, tok.was.status, tok.was.detail)
+    refused: (_, tok) => move(tok, "refused", "MFL refused it. It may be sent again once its list has had time to show it", tok.at),
+    release: async (_, tok) => (tok.was ? move(tok, tok.was.status, tok.was.detail, tok.was.updated_at_utc)
       : changed(await db.prepare("DELETE FROM ups_trade_settlement_sweep WHERE league_id = ? AND season = ? AND trade_key = ? AND status = 'claimed' AND updated_at_utc = ?").bind(c.league, c.season, c.trade_key, tok.at).run())),
   };
 }

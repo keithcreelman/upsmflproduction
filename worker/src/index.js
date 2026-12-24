@@ -10,8 +10,8 @@ import { applyRankPending } from "./rank_pending.js";
 import { playerSeasonsId, readPlayerSeasons } from "./player_seasons.js";
 import { handleFpaRequest } from "./fpa_engine.js";
 import {
-  salaryAdjList, idInNote, sendOnce, rowClaims, seenRecord, claimState, finishRowClaim, enteredByHand, readLock, setLock, lockClaims,
-  identicalRows, byHandKey, byIdKey, TRADE_CLAIMS_DDL, claimForSweep, acceptClaims,
+  salaryAdjList, idInNote, sendOnce, rowClaims, seenRecord, rowState, finishRowClaim, enteredByHand, readLock, lockState, setLock, lockClaims, finishLockClaims,
+  identicalRows, byHandKey, byIdKey, TRADE_CLAIMS_DDL, claimForSweep, finishSweepClaim, acceptClaims,
 } from "./salary_adj_send.js";
 import { handleLineupMatchups } from "./lineup_matchups.js";
 import { mflCookieHeader } from "./mfl_cookie.js";
@@ -33602,7 +33602,8 @@ const mflToSleeper = {};
       const importOk = (o) => !!o && o.status >= 200 && o.status < 300 && !o.refused;
       // Charges that need a person, said out loud on every run until someone settles them.
       const logNeedsCheck = (what, rows) => {
-        const old = rows.filter((r) => r.reason !== "sending_now");
+        const old = rows.filter((r) => !/^(sending_now|mfl_refused)$/.test(r.reason)), refused = rows.filter((r) => r.reason === "mfl_refused");
+        if (refused.length) console.error(`[salary-adj] ${what}: MFL refused ${refused.length} charge(s). They can be sent again ten minutes after they were sent, if MFL's list still doesn't show them: ${JSON.stringify(refused).slice(0, 600)}`);
         if (old.length) console.error(`[salary-adj] ${what}: ${old.length} charge(s) need a person to check MFL's salary adjustments. They will NOT be sent again on their own: ${JSON.stringify(old).slice(0, 600)}`);
       };
 
@@ -37146,6 +37147,8 @@ const mflToSleeper = {};
 
       // Posts a trade's cap money, at most once per trade: the claim (acceptClaims) is shared with the settlement sweep.
       // opts.recheck: read MFL's list before sending. A first accept has no earlier send to look for, a retry does.
+      // opts.executedAtUtc: when MFL executed the TRADE, never when this runs: the sweep's claim for the same trade is found by it.
+      // Without it, or without MFL's trade id (the claim's key and the rows' label), nothing is sent. The sweep settles the trade.
       const applySalaryAdjFromPayload = async (leagueId, season, payload, tradeId, opts = {}) => {
         const rows = buildSalaryAdjRowsFromPayload(payload, tradeId, season);
         if (!rows.length) {
@@ -37155,6 +37158,13 @@ const mflToSleeper = {};
             reason: "no_traded_salary_adjustments",
             rows: [],
           };
+        }
+        const executedMs = Date.parse(safeStr(opts.executedAtUtc));
+        const cantSend = !safeStr(tradeId).replace(/\D/g, "") ? "no_mfl_trade_id" : !Number.isFinite(executedMs) ? "trade_time_unknown" : "";
+        if (cantSend) {
+          console.error(`[salary-adj] trade ${safeStr(tradeId) || "(no id)"}: cap money NOT sent (${cantSend}). It is still owed.`);
+          return { ok: false, request_ok: false, skipped: false, rows, reason: cantSend,
+            error: `the cap money was not sent, because ${cantSend === "no_mfl_trade_id" ? "MFL's trade id is missing" : "the time of the trade isn't on record"}. It is still owed; the settlement sweep settles it from MFL's own trade list` };
         }
         const dataXml = buildSalaryAdjXml(rows);
         try {
@@ -37258,7 +37268,6 @@ const mflToSleeper = {};
         // teams twice, because MFL's list can lag behind an import it has already applied.
         const pay = rows.find((r) => r.amount > 0), get = rows.find((r) => r.amount < 0);
         const claimDb = env.UPS_MFL_DB || env.TWB_OUTBOX_DB || env.TWB_DB || env.DB || null;
-        const executedMs = Date.parse(safeStr(opts.executedAtUtc));
         const onList = (list, item) => {
           const n = item.adj.filter((r) => list.some((m) => m.franchise_id === r.franchise_id && m.amount === r.amount && m.text.includes(ref))).length;
           return n === item.adj.length ? "all" : n ? "some" : "none";
@@ -37267,9 +37276,9 @@ const mflToSleeper = {};
           items: [{ id: safeStr(tradeId), adj: rows }],
           claims: acceptClaims(claimDb, {
             league: safeStr(leagueId), season: safeStr(season), trade_key: `accept:${safeStr(tradeId)}`, mfl_trade_id: safeStr(tradeId),
-            traded_at_unix: Math.floor((Number.isFinite(executedMs) ? executedMs : Date.now()) / 1000),
+            traded_at_unix: Math.floor(executedMs / 1000),
             payer: pay.franchise_id, payee: get.franchise_id, amount: pay.amount, ref: ref.slice(1, -1),
-          }, { reviewed: !!opts.reviewed }),
+          }, { reviewed: !!opts.reviewed, again: !!opts.recheck }),
           recheck: !!opts.recheck, onList,
           readList: () => readSalaryAdjList(season, leagueId),
           send: async () => {
@@ -39723,7 +39732,7 @@ const mflToSleeper = {};
               const ex = await mflExportJson(season, leagueId, "salaryAdjustments", {}, { useCookie: true });
               if (!ex.ok) cantCheck = true;   // never post cap money again on a list that can't be read
               if (ex.ok) {
-                const ref = safeStr(buildTradeAdjustmentRef(season, mflTradeId));
+                const ref = `(${safeStr(buildTradeAdjustmentRef(season, mflTradeId))})`;   // with its brackets: trade 11's label is also the start of trade 116's
                 const rows = collectSalaryAdjustmentExportRows(ex.data?.salaryAdjustments || ex.data?.salaryadjustments || ex.data || {});
                 already = plannedSalaryAdjRows.every((want1) => rows.some((r) =>
                   padFranchiseId(r.franchise_id) === padFranchiseId(want1.franchise_id) && safeInt(r.amount, NaN) === safeInt(want1.amount, NaN) && safeStr(r.explanation).includes(ref)));
@@ -39811,6 +39820,15 @@ const mflToSleeper = {};
         }
       };
 
+      // When MFL executed a recorded trade. mfl_executed_at_utc is that moment only when the accept itself wrote it: a later reconcile
+      // stamps the time of the reconcile, and keeps MFL's own time in the evidence. "" when neither is on record.
+      const tradeExecutedAt = (led) => {
+        const tx = led && led.evidence && led.evidence.transaction;
+        if (!tx) return safeStr(led && led.mfl_executed_at_utc);
+        const unix = Number(tx.timestamp);
+        return unix > 0 ? new Date(unix * 1000).toISOString() : "";
+      };
+
       // Resume ONLY the post-processing that is not yet proven done, for a trade MFL has already executed. Never touches the trade itself.
       const resumePostProcessing = async ({ leagueId, season, mflTradeId, queryParams, staleMs, force }) => {
         const ledger = execLedger(); const key = execKey(leagueId, season, mflTradeId);
@@ -39839,7 +39857,7 @@ const mflToSleeper = {};
         const done = led.steps || {};
         const only = { salary: !(done.salary_adjustments && done.salary_adjustments.ok), extensions: !(done.extensions && done.extensions.ok), taxi: !(done.taxi && done.taxi.ok) };
         const outcome = await runTradePostProcessing({ payload: led.payload, season, leagueId, mflTradeId, offerComment: "", offerMeta: null, queryParams, only, checkExistingSalaryRows: true,
-          capMoney: { executedAtUtc: led.mfl_executed_at_utc || led.created_at_utc, reviewed: !!force },
+          capMoney: { executedAtUtc: tradeExecutedAt(led), reviewed: !!force },
           expectedBefore: force ? null : (prevExt && prevExt.before) || null });
         // steps that were already done stay done
         const merged = {
@@ -42227,13 +42245,14 @@ const mflToSleeper = {};
 
           // MFL has executed the trade (confirmed by its response or found in its ledger). Make that permanent BEFORE anything else can fail.
           let execPersisted = false;
+          const executedNow = new Date().toISOString();   // MFL has just answered this accept
           if (action === "ACCEPT" && execLock && execLock.acquired) {
             try {
               execPersisted = await execLedger().move(execKeyObj, {
                 from: EXEC.EXECUTING, to: EXEC.MFL_EXECUTED, token: execLock.token,
                 set: {
                   mfl_evidence_json: reconciledExecuted ? reconciledExecuted.evidence : { source: "mfl_response", http_status: responseImport.status, response: trimEvidence(responseImport.upstreamPreview), at_utc: new Date().toISOString() },
-                  mfl_executed_at_utc: new Date().toISOString(),
+                  mfl_executed_at_utc: executedNow,
                 },
               });
               if (execPersisted) await execLedger().move(execKeyObj, { from: EXEC.MFL_EXECUTED, to: EXEC.POSTPROCESSING, token: execLock.token });
@@ -42373,7 +42392,8 @@ const mflToSleeper = {};
           let taxiSyncOut = { ok: true, skipped: true, reason: "not_run" };
           let extensionPreparation = null;
           if (action === "ACCEPT") {
-            const pp = await runTradePostProcessing({ payload, season, leagueId, mflTradeId, offerComment, offerMeta, queryParams: url.searchParams });
+            const pp = await runTradePostProcessing({ payload, season, leagueId, mflTradeId, offerComment, offerMeta, queryParams: url.searchParams,
+              capMoney: { executedAtUtc: tradeExecutedAt({ evidence: reconciledExecuted && reconciledExecuted.evidence, mfl_executed_at_utc: executedNow }) } });
             salaryAdjOut = pp.salaryAdjOut; extensionsOut = pp.extensionsOut; taxiSyncOut = pp.taxiSyncOut; extensionPreparation = pp.extensionPreparation; payload = pp.payload;
           }
 
@@ -54243,12 +54263,13 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             const recorded = rDry ? false : await setLock(env.UPS_MFL_DB, rSeason, rLeague, ROUNDING_LOCK, rLock.details, new Date().toISOString(), rDone(rLock.rows.length)).catch(() => false);
             return jsonOut(200, { ok: true, season: rSeason, league_id: rLeague, ...(rDry ? { dry_run: true } : {}), posted: 0, confirmed: rLock.rows.length, recorded, rows: rLock.rows });
           }
-          const rState = claimState(rLock.at);
-          const go = list && rState === "outcome_unknown" && missing.length > 0 && missing.every((r) => rReviewed.has(rKeyOf(r)));
+          // MFL refused it, the wait is over and the list still has none of its rows: it may go again. Some of them there: a person decides.
+          const rFree = lockState(rLock), rState = rFree === "" && missing.length < rLock.rows.length ? "outcome_unknown" : rFree;
+          const go = list && missing.length > 0 && (rState === "" || (rState === "outcome_unknown" && missing.every((r) => rReviewed.has(rKeyOf(r)))));
           if (!go) {
-            const needs = missing.map((r) => ({ ...r, ledger_key: rKeyOf(r), reason: rState, sent_at: rLock.at }));
+            const needs = missing.map((r) => ({ ...r, ledger_key: rKeyOf(r), reason: rState || "mfl_refused", sent_at: rLock.at }));
             logNeedsCheck(`rounding ${rSeason}`, needs);
-            return jsonOut(200, { ok: false, skipped: true, reason: list ? rState : "existing_adjustments_unreadable", season: rSeason, needs_check: needs, ...(rDry ? { dry_run: true } : {}) });
+            return jsonOut(200, { ok: false, skipped: true, reason: list && rState ? rState : "existing_adjustments_unreadable", season: rSeason, needs_check: needs, ...(rDry ? { dry_run: true } : {}) });
           }
         } else if (rLock && !rForce) {
           return jsonOut(200, { ok: true, skipped: true, reason: "already_reconciled", season: rSeason });
@@ -54472,16 +54493,21 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             return jsonOut(200, { ok: false, error: "mfl_cookie_not_commish", would_post: tsPlanOut, results });
           }
         }
+        // Refs on MFL's list that settled a trade of their own. One that fits no trade, or shares its trade with another ref (two equal
+        // trades), may be the settlement of a trade still in the plan, so it doesn't count here.
+        const tsPerTrade = new Map(), tsMatched = tsPlanOut.length ? Object.entries(saladjMatchSettlements(tsPosted, tsTrades).matched).filter(([, m]) => m.trade) : [];
+        for (const [, m] of tsMatched) tsPerTrade.set(m.trade, (tsPerTrade.get(m.trade) || 0) + 1);
+        const tsSettledRefs = tsMatched.filter(([, m]) => tsPerTrade.get(m.trade) === 1).map(([ref]) => ref);
         for (const pl of tsPlanOut) {
           // CLAIM before the MFL write — at most one post per trade, ever.
-          // The trade's own accept may have sent it and still be waiting for MFL's list: that claim blocks this one.
-          const claimed = await claimForSweep(env.UPS_MFL_DB, {
-            league: tsLeague, season: tsSeason, trade_key: pl.trade_key, traded_at_unix: pl.traded_at_unix, mfl_trade_id: pl.mfl_trade_id,
-            payer: pl.payer.franchise_id, payee: pl.payee.franchise_id, amount: pl.amount, ref: pl.ref,
-          }, tsPosted.map((r) => safeStr(r.cls && r.cls.ref)).filter(Boolean));
-          if (!claimed) {
+          // The trade's own accept may have sent it and still be waiting for MFL's list: that claim blocks this one. If MFL refused the
+          // accept's send, its claim is taken over instead, once the wait is over. (tsNow is from before the list was read.)
+          const tsClaimant = { league: tsLeague, season: tsSeason, trade_key: pl.trade_key, traded_at_unix: pl.traded_at_unix, mfl_trade_id: pl.mfl_trade_id,
+            payer: pl.payer.franchise_id, payee: pl.payee.franchise_id, amount: pl.amount, ref: pl.ref };
+          const claimed = await claimForSweep(env.UPS_MFL_DB, tsClaimant, tsSettledRefs, tsNow * 1000);
+          if (claimed.blocked) {
             results.push({ trade_key: pl.trade_key, result: "already_claimed" });
-            logNeedsCheck(`trade settlement ${pl.trade_key}`, [{ trade_key: pl.trade_key, ref: pl.ref, amount: pl.amount, reason: "sent_before_not_on_mfl_list" }]);
+            logNeedsCheck(`trade settlement ${pl.trade_key}`, [{ trade_key: pl.trade_key, ref: pl.ref, amount: pl.amount, reason: claimed.blocked }]);
             continue;
           }
           const imp = await postMflImportForm(tsSeason, { TYPE: "salaryAdj", L: tsLeague, DATA: buildSalaryAdjXml(pl.rows) }, { TYPE: "salaryAdj", L: tsLeague });
@@ -54490,9 +54516,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           const afterRows = after.ok ? tsReadAdj(after) : [];
           const landed = after.ok && pl.rows.every((w) => afterRows.some((r) => r.franchise_id === w.franchise_id && r.amount === w.amount && r.description.includes(`(${pl.ref})`)));
           const status = landed ? "posted" : (imp && imp.ok ? "unverified" : "post_failed");
-          await env.UPS_MFL_DB.prepare(
-            `UPDATE ups_trade_settlement_sweep SET status = ?, detail = ?, updated_at_utc = ? WHERE league_id = ? AND season = ? AND trade_key = ?`
-          ).bind(status, landed ? null : safeStr(imp && (imp.error || imp.upstreamPreview) || "").slice(0, 400), tsStamp(), tsLeague, tsSeason, pl.trade_key).run();
+          await finishSweepClaim(env.UPS_MFL_DB, tsClaimant, claimed, status, landed ? null : safeStr(imp && (imp.error || imp.upstreamPreview) || "").slice(0, 400));
           const teams = `${pl.payer.franchise_name} ↔ ${pl.payee.franchise_name}`;
           const msg = landed
             ? `💸 **Traded salary settled automatically** — ${teams} (trade ${tsEt(pl.traded_at_unix)}, accepted on MFL): ${pl.payer.franchise_name} +$${pl.amount.toLocaleString("en-US")}, ${pl.payee.franchise_name} −$${pl.amount.toLocaleString("en-US")}.`
@@ -54548,6 +54572,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const asDb = env.UPS_MFL_DB;
         if (!asDb) return jsonOut(500, { ok: false, error: "UPS_MFL_DB missing, so a repeat couldn't be ruled out. Nothing was sent." });
         if (!asList) return jsonOut(502, { ok: false, error: "existing_adjustments_unreadable", message: "MFL's salary adjustments couldn't be read, so a duplicate can't be ruled out. Nothing was sent.", posted: [] });
+        await finishLockClaims(asDb, asSeason, asLeague, asList);
         const asRowsPlan = asPlan(asList), asDup = asRowsPlan.filter((x) => x.refused);
         if (asDup.length) {
           return jsonOut(409, { ok: false, error: "identical_adjustment_on_mfl", identical: asPlain(asDup.map((x) => x.r)), posted: [],
@@ -54556,8 +54581,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const asItems = [], asNeeds = [];
         try {
           for (const { r, n } of asRowsPlan) {
-            const id = byHandKey(r, n), lock = await readLock(asDb, asSeason, asLeague, id), st = lock ? claimState(lock.at) : "";
-            if (lock && !(asReviewed.has(id) && st === "outcome_unknown")) asNeeds.push({ id, ...asPlain([r])[0], reason: st, sent_at: lock.at });
+            const id = byHandKey(r, n), lock = await readLock(asDb, asSeason, asLeague, id), st = lockState(lock);
+            if (st && !(asReviewed.has(id) && st === "outcome_unknown")) asNeeds.push({ id, ...asPlain([r])[0], reason: st, sent_at: lock.at });
             else asItems.push({ id, n, adj: asPlain([r]), lock });
           }
         } catch (e) {
@@ -54572,7 +54597,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           readList: () => readSalaryAdjList(asSeason, asLeague), send: (rows) => postSalaryAdjRows(asSeason, asLeague, rows) });
         const asSent = [...asRun.posted, ...asRun.unknown].flatMap((i) => i.adj);
         const asUnknown = asRun.unknown.map((i) => ({ id: i.id, ...i.adj[0], reason: "outcome_unknown" }));
-        logNeedsCheck("by-hand adjustment", asUnknown);
+        logNeedsCheck("by-hand adjustment", [...asUnknown, ...asRun.not_sent.filter((x) => x.reason === "mfl_refused").map((x) => ({ id: x.item.id, ...x.item.adj[0], reason: x.reason }))]);
         const asTotal = await readSalaryAdjList(asSeason, asLeague);
         const asOk = !asRun.not_sent.length && !asRun.marked.length && (!asUnknown.length || asRun.answer.accepted);
         return jsonOut(asOk ? 200 : 502, { ok: asOk, import: asRun.answer ? { ok: importOk(asRun.answer), status: asRun.answer.status, preview: asRun.answer.preview, ...(asRun.answer.error ? { error: asRun.answer.error } : {}) } : null,
@@ -54770,7 +54795,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const skipped = [];
         const reconcileKeys = [];
         // A row with a send time and no "posted" flag was sent by an earlier run (or is being sent now) and isn't confirmed. It is
-        // recorded once MFL's list shows it, and otherwise never sent again until a person names it in reviewed_ids (its ledger key).
+        // recorded once MFL's list shows it. Otherwise it is never sent again until a person names it in reviewed_ids (its ledger key),
+        // unless MFL refused it: then it goes again by itself after the wait (RECHECK_WAIT_MS).
+        const waiting = (state) => state === "sending_now" || state === "mfl_refused";   // not even a person can release these yet
         const seenBy = new Map(), finishClaims = [], needsCheck = [];
         const reviewedIds = (Array.isArray(body?.reviewed_ids) ? body.reviewed_ids : []).map(safeStr).filter(Boolean);
         for (const r of owed) {
@@ -54785,9 +54812,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             else reconcileKeys.push(ledgerKey);
             continue;
           }
-          const sentState = claimState(r.posted_at_utc);
+          const sentState = rowState("cut", r);
           const checkWhy = sentState || (enteredByHand("cut", r, amount, fid, mflList) ? "possible_charge_on_mfl" : "");
-          if (checkWhy && !(reviewedIds.includes(ledgerKey) && sentState !== "sending_now")) {
+          if (checkWhy && !(reviewedIds.includes(ledgerKey) && !waiting(sentState))) {
             needsCheck.push({ ledger_key: ledgerKey, player_name: safeStr(r.player_name), franchise_id: fid, amount, reason: checkWhy, sent_at: safeStr(r.posted_at_utc) });
             continue;
           }
@@ -54868,7 +54895,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         });
         const posted = run.posted.map((i) => ({ ledger_key: i.id, franchise_id: i.adj[0].franchise_id, amount: i.adj[0].amount }));
         const unknownNow = run.unknown.map((i) => ({ ledger_key: i.id, franchise_id: i.adj[0].franchise_id, amount: i.adj[0].amount, reason: "outcome_unknown" }));
-        logNeedsCheck(`drop penalties ${targetSeason}`, unknownNow);
+        logNeedsCheck(`drop penalties ${targetSeason}`, [...unknownNow, ...run.not_sent.filter((x) => x.reason === "mfl_refused").map((x) => ({ ledger_key: x.item.id, ...x.item.adj[0], reason: x.reason }))]);
         needsCheck.push(...unknownNow);
         const importRes = run.answer ? { ok: importOk(run.answer), status: run.answer.status, error: run.answer.error, upstreamPreview: run.answer.preview } : null;
         return jsonOut(200, {
@@ -54962,9 +54989,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           const key = r2Key(pen.penalty_id);
           if (existingKeys.has(key) && safeStr(pen.posted_at_utc)) { r2Finish.push({ penalty_id: pen.penalty_id, key, seen: seenRecord("fine", pen) }); continue; }
           if (existingKeys.has(key)) { reconcile.push({ penalty_id: pen.penalty_id, key }); continue; }
-          const sentState = claimState(pen.posted_at_utc);
+          const sentState = rowState("fine", pen);
           const checkWhy = sentState || (enteredByHand("fine", pen, amount, fid, r2List) ? "possible_charge_on_mfl" : "");
-          if (checkWhy && !(r2Reviewed.includes(key) && sentState !== "sending_now")) {
+          if (checkWhy && !(r2Reviewed.includes(key) && sentState !== "sending_now" && sentState !== "mfl_refused")) {
             r2Needs.push({ penalty_id: pen.penalty_id, id: key, franchise_id: fid, amount, reason: checkWhy, sent_at: safeStr(pen.posted_at_utc) });
             continue;
           }
@@ -55021,7 +55048,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         });
         const r2Posted = r2Run.posted.map((i) => ({ penalty_id: i.row_id, franchise_id: i.adj[0].franchise_id, amount: i.adj[0].amount }));
         const r2Unknown = r2Run.unknown.map((i) => ({ penalty_id: i.row_id, id: i.id, franchise_id: i.adj[0].franchise_id, amount: i.adj[0].amount, reason: "outcome_unknown" }));
-        logNeedsCheck(`RULE 2 fines ${r2Season}`, r2Unknown);
+        logNeedsCheck(`RULE 2 fines ${r2Season}`, [...r2Unknown, ...r2Run.not_sent.filter((x) => x.reason === "mfl_refused").map((x) => ({ id: x.item.id, ...x.item.adj[0], reason: x.reason }))]);
         r2Needs.push(...r2Unknown);
         const r2ImportRes = r2Run.answer || { status: 0, preview: "" };
         return jsonOut(200, {
@@ -56549,6 +56576,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // or sent and hasn't confirmed, isn't sent from here. A charge it doesn't know is claimed in ups_deadline_lock_log.
         if (!env.UPS_MFL_DB) return jsonOut(500, { ok: false, error: "UPS_MFL_DB missing, so a repeat couldn't be ruled out. Nothing was sent." });
         // reviewed_ids: ledger keys of charges sent earlier with no confirmation, that a person has checked are not on MFL.
+        if (!dryRun) await finishLockClaims(env.UPS_MFL_DB, targetSeason, leagueId, salaryAdjList(existingRes));
         const ipSeen = new Map(), ipLocks = new Map(), ipNeeds = [];
         const ipReviewed = new Set((Array.isArray(body?.reviewed_ids) ? body.reviewed_ids : []).map(safeStr).filter(Boolean));
         try {
@@ -56561,7 +56589,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           const taken = new Set();
           for (const r of rowsToPost.splice(0)) {
             const d1 = ipSeen.get(r.ledger_key), lock = d1 ? null : await readLock(env.UPS_MFL_DB, targetSeason, leagueId, byIdKey(r.ledger_key));
-            const why = taken.has(r.ledger_key) ? "twice_in_the_report" : d1 && Number(d1.posted_to_mfl) === 1 ? "recorded_as_posted" : d1 ? claimState(d1.posted_at_utc) : lock ? claimState(lock.at) : "";
+            const why = taken.has(r.ledger_key) ? "twice_in_the_report" : d1 && Number(d1.posted_to_mfl) === 1 ? "recorded_as_posted" : d1 ? rowState("cut", d1) : lockState(lock);
             taken.add(r.ledger_key);
             if (lock) ipLocks.set(r.ledger_key, lock);
             if (!why || (why === "outcome_unknown" && ipReviewed.has(r.ledger_key))) { rowsToPost.push(r); continue; }
@@ -56625,13 +56653,13 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             const d1 = ipSeen.get(r.ledger_key);
             return { id: byIdKey(r.ledger_key), row_id: r.ledger_key, adj: [ipPlain[i]], seen: d1 ? seenRecord("cut", d1) : null, lock: ipLocks.get(r.ledger_key) || null };
           }),
-          claims: { claim: (i) => via(i).claim(i), posted: (i, tok) => via(i).posted(i, tok), accepted: (i, tok) => via(i).accepted(i, tok), release: (i, tok) => via(i).release(i, tok) },
+          claims: { claim: (i) => via(i).claim(i), posted: (i, tok) => via(i).posted(i, tok), accepted: (i, tok) => via(i).accepted(i, tok), refused: (i, tok) => via(i).refused(i, tok), release: (i, tok) => via(i).release(i, tok) },
           readList: () => readSalaryAdjList(targetSeason, leagueId),
           send: (rows) => postSalaryAdjRows(targetSeason, leagueId, rows),
         });
         const ipBrief = (i, reason) => ({ ledger_key: i.row_id, franchise_id: i.adj[0].franchise_id, amount: i.adj[0].amount, reason });
         const ipUnknown = ipRun.unknown.map((i) => ipBrief(i, "outcome_unknown"));
-        logNeedsCheck(`drop penalty import ${targetSeason}`, ipUnknown);
+        logNeedsCheck(`drop penalty import ${targetSeason}`, [...ipUnknown, ...ipRun.not_sent.filter((x) => x.reason === "mfl_refused").map((x) => ipBrief(x.item, x.reason))]);
         const ipOk = !ipRun.not_sent.length && (!ipUnknown.length || ipRun.answer.accepted);
         return jsonOut(ipOk ? 200 : 502, {
           ok: ipOk,
