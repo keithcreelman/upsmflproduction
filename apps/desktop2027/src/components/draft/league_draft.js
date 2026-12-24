@@ -22,6 +22,7 @@ import {MockDraft} from './mock_page.js';
 import {RoundSix} from './round_six_page.js';
 import {PastDrafts,Outcomes,Owners,PickTrades} from './history_page.js';
 import {DraftRoom} from '../../live_rooms/draft_room.js';
+import {earnedName} from './history_model.js';
 import {team,fname,fact,spoken,select,search,heading,quiet,StackTable,teams} from './bits.js';
 
 /** [area, [its pages]]. The area opens its first page. */
@@ -34,7 +35,8 @@ export function draftPage(hash=location.hash){
 }
 const playerCell=(p,snapshot)=>p.player?h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>openPlayerProfile(p.playerId,e.currentTarget,{snapshot})}},p.player.name??spoken(p.name)):spoken(p.name);
 function Results(snapshot,id){
- const earned=new Map((DRAFT_BOOK?.picks??[]).filter(p=>p.year===DRAFT_BOOK.season).map(p=>[p.round+'-'+p.slot,p.earnedBy]));
+ const earned=new Map((DRAFT_BOOK?.picks??[]).filter(p=>p.year===DRAFT_BOOK.season).map(p=>[p.round+'-'+p.slot,p]));
+ const earner=p=>{const e=earned.get(p.round+'-'+p.slot),name=e&&earnedName(DRAFT_BOOK,e);return !name?quiet('Not recorded'):name!==fname(e.earnedBy)?name:e.earnedBy===p.franchiseId?quiet('Same team'):team(e.earnedBy);};
  const index=playerIndex(snapshot),traded=snapshot.transactions?tradedPicks(snapshot.transactions,snapshot.draft):[],{year,rows}=latestResults(snapshot.draft,index,traded);
  let round='1',who='all',pos='all',query='';
  const when=snapshot.transactions?.rows.filter(r=>r.kind==='draft').map(r=>r.at),out=h('div',{class:'fo-results'}),count=h('p',{role:'status',class:'muted cap'});
@@ -44,7 +46,7 @@ function Results(snapshot,id){
   count.textContent=list.length?plural(list.length,'pick'):'No picks match.';
   out.replaceChildren(...(list.length?[StackTable({caption:year+' Rookie Draft results',rows:list,mineKey:p=>p.franchiseId===id,columns:[
    {key:'label',label:'Pick',id0:true},{key:'team',label:'Selected by',render:p=>h('span',{class:'dr-from'},team(p.franchiseId),p.from?h('small',{class:'muted'},'pick from '+fname(p.from)):null)},
-   ...(earned.size?[{key:'earned',label:'Earned by',render:p=>p.round===ROOKIE_SCHEDULE.rounds?quiet('Random draw'):earned.get(p.round+'-'+p.slot)?earned.get(p.round+'-'+p.slot)===p.franchiseId?quiet('Same team'):team(earned.get(p.round+'-'+p.slot)):quiet('Not recorded')}]:[]),
+   ...(earned.size?[{key:'earned',label:'Earned by',render:p=>p.round===ROOKIE_SCHEDULE.rounds?quiet('Random draw'):earner(p)}]:[]),
    {key:'player',label:'Player',render:p=>h('span',{class:'dr-player'},p.pos?PositionChip(p.pos):null,playerCell(p,snapshot))},
    {key:'deal',label:'Rookie contract',render:p=>h('span',null,Money({value:p.deal.salary}),' a year, '+p.deal.years+' years')},
    {key:'option',label:'4th-year option',render:p=>p.deal.option?h('span',null,(year+p.deal.option.year-1)+': ',Money({value:p.deal.option.salary})):h('span',{class:'muted'},'Round 1 only')},

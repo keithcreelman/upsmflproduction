@@ -61,7 +61,7 @@ function LeagueSettings({ state, actions }) {
     h('p', null, h('a', { class: 'ulink', href: '#/settings-privacy' }, 'Privacy and data'), ' · ', h('a', { class: 'ulink', href: '#/build' }, 'About this data'))));
 }
 /** [what, where it comes from, how current]. A part this version doesn't have is left out, never dated. */
-export function dataSources(s) {
+export function dataSources(s, past = LEAGUE_HISTORY) {
   const day = snapshotDateLabel, index = playerIndex(s), join = (...parts) => parts.filter(Boolean).join(' · '), rows = [
     ['Regular-season standings and scores', 'MFL', s.throughWeek < 1 ? 'No week is final yet' : join(`Through Week ${s.throughWeek}`, readText(readsOf(s.throughWeek, s.snapshotDate, (s.regular && s.resultReads || []).filter((r) => r.week <= s.throughWeek))))],
     s.postseason && ['Weekly results, playoff games included', 'MFL', join(`Through Week ${lastFinalWeek(s)}`, readText(resultReads(s)))],
@@ -75,8 +75,8 @@ export function dataSources(s) {
     s.draft && ['Draft picks and results', 'MFL, and the league’s workbook for drafts through 2017', day(s.draft.snapshotDate)],
     s.calendar && ['League dates', 'The league calendar. Dates marked Expected come from league rules', day(s.calendar.snapshotDate)],
     s.center && ['UPS Center', 'Published issues, word for word', day(s.center.snapshotDate)],
-    LEAGUE_HISTORY && ['Past seasons, owners and records', 'MFL’s scores and standings, and the league’s ownership record', `2010 to ${LEAGUE_HISTORY.through}`],
-    LEAGUE_HISTORY?.forecasts?.length && ['Saved forecasts', 'The league’s own season forecast, run on past dates', 'Each shows its date'],
+    past && ['Past seasons, owners and records', 'MFL’s scores and standings, and the league’s ownership record', `2010 to ${past.through}`],
+    past?.forecasts?.saved?.length && ['Saved forecasts', 'The league’s own season forecast, run on past dates', 'Each shows its date'],
     ['Rules', 'The league rulebook', day(RULEBOOK.textDate)]];
   return rows.filter(Boolean).map(([what, from, asOf]) => ({ what, from, asOf }));
 }

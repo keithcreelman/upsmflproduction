@@ -7,7 +7,7 @@ import {execFileSync} from 'node:child_process';
 export const REGISTER_PIN=Object.freeze({commit:'1c501896ca0f0d590e41b715bc7eb4e6c02432fa',path:'data/history/franchise_ownership_register.json',blob:'8ef056a007b7fc5e38b27d3554cbef8fc3359c98'});
 const refuse=why=>{throw Error('Ownership register refused: '+why);};
 export const plainTeamName=v=>String(v??'').replace(/[^\x20-\x7e\u00c0-\u024f]/g,'').replace(/\s+/g,' ').trim();
-/** season: the current one. -> teamName(year,id), todaysTeam(year,id): the franchise that season's owner holds now, or null; champion(year): {franchiseId, teamName}. */
+/** season: the current one. -> teamName(year,id), franchiseNamed(year,name): the one franchise with that team name that season, or null; todaysTeam(year,id): the franchise that season's owner holds now, or null; champion(year): {franchiseId, teamName}. */
 export function ownershipFrom(raw,season){
  if(raw?.schema!==1||!Array.isArray(raw.rows)||!Array.isArray(raw.finals))refuse('format');
  const alias=raw.owner_aliases??{},owner=r=>Object.hasOwn(alias,r.owner)?alias[r.owner]:r.owner,rows=new Map(),now=new Map();
@@ -22,6 +22,7 @@ export function ownershipFrom(raw,season){
  const row=(year,id)=>rows.get(year+'|'+id)??refuse('no owner on record for '+year+' '+id);
  return Object.freeze({
   teamName:(year,id)=>plainTeamName(row(year,id).team_name),
+  franchiseNamed(year,name){const same=raw.rows.filter(r=>r.season===year&&plainTeamName(r.team_name)===plainTeamName(name));return same.length===1?same[0].franchise_id:null;},
   todaysTeam:(year,id)=>now.get(owner(row(year,id)))??null,
   champion(year){
    const found=raw.finals.filter(f=>f.season===year);if(found.length!==1)refuse('champion of '+year);

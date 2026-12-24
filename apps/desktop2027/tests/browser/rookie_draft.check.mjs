@@ -91,6 +91,16 @@ checked('past drafts: every 2018 pick shows that season’s team name and says w
   assert.equal(/owner no longer in UPS/.test(row),p.owner[0]==='x',p.round+'.'+p.slot);if(p.owner[0]==='x')gone++;else if(book.teams[2026][p.owner][0]!==was)assert.ok(row.includes('now '+book.teams[2026][p.owner][0]),p.round+'.'+p.slot);}
  assert.ok(gone>0);await go('pick-trades');assert.match(await page.locator('.dr-trades').innerText(),/Pick 1\.04/);await close();
 });
+checked('who earned a pick shows under that season’s name, a gap in the trades is said, and a trade shows the owner on that day',async()=>{
+ const {page,go,close}=await open('past-drafts',{me:'0006'}),season=page.locator('.dr-page select').first(),row=async label=>(await page.locator('.dr-page table.dt').first().locator('tbody tr').allInnerTexts()).find(r=>r.trimStart().startsWith(label));
+ await season.selectOption('2025');assert.match(await row('1.06'),/The Main Event Mafia/);
+ await season.selectOption('2019');assert.match(await row('1.05'),/how it moved isn’t recorded/);assert.doesNotMatch(await row('1.01'),/isn’t recorded/);
+ await season.selectOption('2018');assert.match(await row('4.05'),/Crystal Blue Persuasion/,'4.05 was the 2017 season’s 0002 pick');assert.match(await page.locator('.dr-page').innerText(),/Round 4 has 11 picks on record/);
+ await go('pick-trades');await page.getByRole('button',{name:'All year'}).click();await page.selectOption('#pt-year','2025');await page.selectOption('#pt-owner','0006');
+ const more=page.getByRole('button',{name:'Show more'});while(await more.count())await more.click();
+ const said=await page.locator('.dr-trades > li').allInnerTexts(),autumn=said.filter(t=>/(Sep|Oct|Nov)\w* \d+, 2024/.test(t));assert.ok(autumn.length>0);assert.ok(autumn.every(t=>t.includes('The Long Haulers')&&!/^The Main Event Mafia$/m.test(t)));
+ await page.selectOption('#pt-owner','all');await page.selectOption('#pt-year','2017');while(await more.count())await more.click();assert.match(await page.locator('.dr-trades').innerText(),/There Can Be Only One or Gride/);await close();
+});
 checked('Front Office: 2028 picks are listed with their cost, and none can be traded yet',async()=>{
  const {page,close}=await open('my-picks');await page.evaluate(()=>{location.hash='#/front-office/draft-picks';});await page.getByText('Your 2028 picks').first().waitFor();const said=await page.locator('main').innerText();
  assert.match(said,/No 2028 pick can be traded until the 2027 season opens/);assert.match(said,/Round 1\s+\$5,000 to \$15,000\s+\$15,000 to \$45,000/);await close();

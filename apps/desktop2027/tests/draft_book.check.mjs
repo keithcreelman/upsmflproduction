@@ -6,10 +6,12 @@ import {readFileSync} from 'node:fs';
 import {APP} from './lib/files.mjs';
 import {itemOf,tradeRow,readPickTrades,pickTradesText,OUTPUT} from '../scripts/build_pick_trades.mjs';
 import {readBookSources,bookFrom,bookModule,seasonOf} from '../scripts/lib/draft_book_snapshot.mjs';
+import {earnersOf} from '../scripts/lib/pick_earners.mjs';
+import {HANDOFFS,changesFrom} from '../scripts/lib/ownership_handoffs.mjs';
 import {readPlayoffHistory} from '../scripts/lib/playoffs_history_snapshot.mjs';
 import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
 import {SECRET_PATTERNS,NETWORK_CODE_PATTERNS} from '../scripts/deploy_private.mjs';
-import {pastPicks,median,byRound,bySlot,ownerRows,ownerByRound,groupCounts,sixOrders,sixPlaces,pickTrades,draftsIn} from '../src/components/draft/history_model.js';
+import {pastPicks,median,byRound,bySlot,ownerRows,ownerByRound,groupCounts,sixOrders,sixPlaces,pickTrades,draftsIn,earnedName} from '../src/components/draft/history_model.js';
 import {DRAFT_BOOK} from '../src/data/draft_book.js';
 const raw=readBookSources(APP),B=bookFrom(raw,2026),snapshot=readPinnedProjection(APP),picks=pastPicks(snapshot.draft.history,B);
 // Who made each 2026 pick, by MFL's official draft results.
@@ -59,17 +61,57 @@ test('points add up: every total is the sum of three recorded seasons, against t
  let n=0;for(const p of picks.filter(p=>p.total!==null)){const r=raw.history.picks.find(x=>x.season===p.year&&x.round===p.round&&x.slot===p.slot);assert.ok(Math.abs(p.total-(r.points_y1+r.points_y2+r.points_y3))<.2,p.year+' '+p.label);n++;}
  assert.ok(n>700);assert.deepEqual([median([]),median([3]),median([1,9,2]),median([1,2,3,10])],[null,3,2,2.5]);
 });
+const PH=readPlayoffHistory(APP),plainName=v=>String(v).replace(/[^\x20-\x7e\u00c0-\u024f]/g,'').replace(/\s+/g,' ').trim(),regName=(y,id)=>plainName(reg.rows.find(r=>r.season===y&&r.franchise_id===id).team_name);
 test('earned by: every pick in Rounds 1 to 5 names the team that earned it, the same one Playoffs names; 1.04 in 2026 is a known chain',()=>{
- const earned=B.picks.filter(p=>p.round<6),playoffs=readPlayoffHistory(APP).seasons.flatMap(s=>(s.draft?.rows??[]).map(r=>[s.season+1,r]));
+ const earned=B.picks.filter(p=>p.round<6),playoffs=PH.seasons.flatMap(s=>(s.draft?.rows??[]).map(r=>[s.season+1,r]));
  assert.deepEqual(earned.filter(p=>!p.earnedBy).map(p=>p.year+' '+p.round+'.'+p.slot),[]);assert.ok(playoffs.length>=12*14);
  for(const [year,r] of playoffs){const p=at(year,1,r.slot);if(p&&r.earnedBy)assert.equal(p.earnedBy,r.earnedBy,year+' 1.'+r.slot);}
- // 49 picks from 2012 to 2019 went through a trade nobody recorded: the earner stands, and the way to the team that picked is said to be missing
- const lost=earned.filter(p=>p.untraced);assert.equal(lost.length,49);assert.ok(lost.every(p=>p.year<2020&&p.moves===null));
+ // 34 picks from 2012 to 2019 went through a trade nobody recorded: the earner stands, and the way to the team that picked is said to be missing
+ const lost=earned.filter(p=>p.untraced);assert.equal(lost.length,34);assert.ok(lost.every(p=>p.year<2020&&p.moves===null));
  assert.deepEqual([at(2026,1,4).earnedBy,at(2026,1,4).franchiseId],['0008',official['1.4']]);assert.notEqual(official['1.4'],'0008');
  for(const p of B.picks.filter(p=>p.year===2026))assert.equal(p.franchiseId,official[p.round+'.'+p.slot]);
  assert.ok(B.picks.filter(p=>p.round===6).every(p=>p.earnedBy===null&&p.moves===null));
  for(const p of B.picks.filter(p=>p.moves)){let who=p.earnedBy;for(const [,from,to] of p.moves){assert.equal(from,who,'given up by its holder');who=to;}assert.equal(who,p.franchiseId,p.year+' '+p.round+'.'+p.slot);}
  assert.ok(B.picks.filter(p=>p.year>=2020&&p.round<6).every(p=>p.earnedBy&&!p.untraced),'every pick since 2020 can be followed');
+});
+test('earned by, in words: every pick shows the team name of the season that earned it, the same words Playoffs shows, never the draft year’s',()=>{
+ let changed=0;
+ for(const p of picks.filter(p=>p.round<6)){
+  assert.equal(earnedName(B,p),regName(p.year-1,p.earnedBy),p.year+' '+p.label);
+  const season=PH.seasons.find(s=>s.season===p.year-1);assert.equal(earnedName(B,p),season.teams[p.earnedBy].name,'Playoffs, '+p.year+' '+p.label);
+  if(p.round===1)assert.equal(earnedName(B,p),season.teams[season.draft.rows.find(r=>r.slot===p.slot).earnedBy].name);
+  if(ownerOf(p.year-1,p.earnedBy)!==ownerOf(p.year,p.earnedBy)){changed++;assert.equal(p.ownerChanged,p.earnedBy===p.franchiseId,p.year+' '+p.label);}else assert.equal(p.ownerChanged,false);
+ }
+ // twelve changes of owner between a season and its draft since 2012, five rounds each
+ assert.equal(changed,60);
+ assert.equal(earnedName(B,picks.find(p=>p.year===2025&&p.round===1&&p.slot===6)),'The Main Event Mafia');
+});
+test('2015 Rounds 2 to 5 and 2018 Round 4 weren’t in the usual order: the dated trades say who earned each pick',()=>{
+ // Read by hand from the trade log. 2015: 0003’s own picks end at the team that used slot 3, 0005’s at the team that used slot 4.
+ for(const round of [2,3,4,5])assert.deepEqual([3,4].map(s=>at(2015,round,s).earnedBy),['0003','0005'],'2015 Round '+round);
+ // 2018 Round 4 has 11 picks and none for 0005, so everyone after it moved up one place.
+ assert.deepEqual([1,2,3,4,5,6,7,8,9,10,11].map(s=>at(2018,4,s).earnedBy),['0003','0010','0008','0011','0002','0007','0001','0004','0009','0012','0006']);
+ assert.ok([...B.picks.filter(p=>p.year===2015&&p.round>1&&[3,4].includes(p.slot)),...B.picks.filter(p=>p.year===2018&&p.round===4)].every(p=>!p.untraced));
+});
+test('a slot order the trades contradict is settled only when they allow exactly one other; otherwise nobody is named',()=>{
+ const order=['0001','0002','0003','0004'],own=(id,to,t=1)=>[t,'f2015-2-'+id,id,to],pick=(slot,usedBy)=>({slot,usedBy}),run=(picks,trades,o=order)=>[...earnersOf({year:2015,round:2,order:o,picks,trades}).values()];
+ const usual=[pick(1,'0001'),pick(2,'0002'),pick(3,'0003'),pick(4,'0004')];
+ assert.deepEqual(run(usual,[]),order);
+ assert.deepEqual(run([pick(1,'0001'),pick(2,'0003'),pick(3,'0002'),pick(4,'0004')],[]),['0001','0003','0002','0004'],'two picks swapped');
+ assert.deepEqual(run([pick(1,'0001'),pick(2,'0009'),pick(3,'0003'),pick(4,'0004')],[]),order,'one trade nobody recorded: the finish still says who earned it');
+ assert.deepEqual(run([pick(1,'0007'),pick(2,'0008'),pick(3,'0008'),pick(4,'0007')],[own('0001','0008'),own('0002','0007'),own('0003','0007'),own('0004','0008')]),[null,null,null,null],'more than one way');
+ assert.deepEqual(run([pick(1,'0001'),pick(2,'0003'),pick(3,'0004')],[]),['0001','0003','0004'],'a missing pick moves the rest up');
+ assert.deepEqual(run([pick(1,'0001'),pick(2,'0009'),pick(3,'0004')],[]),['0001',null,null],'a short round the trades can’t explain');
+});
+test('a pick with no recorded trade path says so on the page, and only that pick',()=>{
+ for(const p of picks)assert.equal(p.untraced,Boolean(at(p.year,p.round,p.slot).untraced));
+ assert.equal(picks.filter(p=>p.untraced).length,34);
+});
+test('Used by: Playoffs and Rookie Draft name the same team for every first-round pick, or both say it isn’t recorded',()=>{
+ let none=0;for(const s of PH.seasons)for(const r of s.draft?.rows??[]){const p=at(s.season+1,1,r.slot);assert.equal(r.usedBy,p.franchiseId,p.year+' 1.'+r.slot);if(!r.usedBy)none++;}
+ assert.equal(none,2,'the two 2017 picks under a team name nobody had that season');
+ const used=(y,slot)=>PH.seasons.find(s=>s.season===y-1).draft.rows.find(r=>r.slot===slot).usedBy;
+ assert.equal(regName(2012,used(2012,10)),'Bad Newz Kennels');assert.equal(regName(2014,used(2014,7)),'Crystal Blue Persuasion');
 });
 test('by round, by spot and by owner all count the same picks',()=>{
  const rounds=byRound(picks);assert.deepEqual(rounds.map(r=>r.round),[1,2,3,4,5,6]);assert.equal(rounds.reduce((n,r)=>n+r.picks,0),picks.length);
@@ -84,12 +126,35 @@ test('Round 6: every team picks once a year since it began in 2018, and one team
  for(const y of six){const teams=y.slots.filter(Boolean).map(p=>p.franchiseId);assert.equal(new Set(teams).size,teams.length,y.year);}
  assert.deepEqual(sixPlaces(picks,'0008')[0],[2026,8]);
 });
-test('pick trades: that season’s team names, draft-day trades by the Eastern date, and what a pick became',()=>{
+// The settled days a team changed hands during or before a season, as the commissioner ruled them. Franchise, moment, and the season whose owner has it from then on.
+const RULED=[['0002','2017-10-31T04:00:00Z',2018],['0005','2019-02-20T02:21:43Z',2019],['0002','2022-08-18T11:31:19Z',2023],['0005','2022-08-18T11:31:19Z',2023],['0006','2023-03-25T23:48:36Z',2023],['0006','2024-08-31T11:29:43Z',2025]];
+/** Who had a franchise at a moment, worked out from the register and those days alone. null: that change of owner has no recorded day. */
+function heldBy(id,at,year,draftDay){
+ for(const [f,when,first] of RULED)if(f===id){const t=Date.parse(when)/1000;if(at>=t&&year===first-1)return first;if(at<t&&year===first)return first-1;}
+ return ownerOf(year,id)!==ownerOf(year-1,id)&&!RULED.some(([f,,first])=>f===id&&first===year)&&draftDay&&new Date(at*1000).toISOString().slice(0,10)<draftDay?null:year;
+}
+test('pick trades: the owner on the day of the trade, draft-day trades by the Eastern date, and what a pick became',()=>{
  const all=pickTrades(B);assert.equal(all.length,raw.trades.trades.length);assert.ok(all.every((t,i)=>!i||all[i-1].at>=t.at));assert.equal(B.days[2026],'2026-05-24');
  const t=all.find(t=>t.draftDay&&t.year===2026&&t.sides.some(s=>s.gave.some(i=>i.kind==='pick'&&i.round===1&&i.slot===4)));
  assert.equal(t.sides[0].gave[0].made.franchiseId,official['1.4']);assert.deepEqual(draftsIn(t),[2026]);
- for(const x of all)for(const s of x.sides)assert.equal(s.name,B.teams[x.year][s.id][0]);
+ let moved=0,unsure=0;
+ for(const x of all)for(const s of x.sides){
+  const season=heldBy(s.id,x.at,x.year,raw.trades.days[x.year]),say=x.date+' '+s.id;
+  if(season===null){unsure++;assert.equal(s.owner,null,say);assert.equal(s.name,regName(x.year-1,s.id)+' or '+regName(x.year,s.id),say);continue;}
+  assert.equal(s.name,regName(season,s.id),say);assert.equal(s.owner,B.teams[season][s.id][1],say);if(season!==x.year)moved++;
+ }
+ assert.equal(moved,28,'3 after the 2017 change, 13 after the two in 2022, 12 after the one in 2024');assert.equal(unsure,9);
+ // Autumn 2024: the owner who came in, not the one whose season it was
+ const autumn=all.filter(x=>x.date>='2024-09-01'&&x.date<='2024-12-31').flatMap(x=>x.sides).filter(s=>s.id==='0006');assert.equal(autumn.length,12);assert.ok(autumn.every(s=>s.owner==='0006'&&s.name==='The Long Haulers'));
+ assert.ok(all.filter(x=>x.date>='2024-01-01'&&x.date<='2024-08-30').flatMap(x=>x.sides).filter(s=>s.id==='0006').every(s=>s.owner[0]==='x'&&s.name==='The Main Event Mafia'));
+ for(const x of all)for(const i of x.sides.flatMap(s=>s.gave).filter(i=>i.kind==='future')){const y=heldBy(i.original,x.at,x.year,raw.trades.days[x.year]);assert.equal(i.originalName,y===null?regName(x.year-1,i.original)+' or '+regName(x.year,i.original):regName(y,i.original));}
  assert.ok(all.flatMap(t=>t.sides.flatMap(s=>s.gave)).filter(i=>i.kind==='player').every(i=>i.name),'every traded player has a name');
+});
+test('changes of owner: a takeover the register records without a day here, or a day that fits no change, stops the build',()=>{
+ const run=(change,list=HANDOFFS)=>{const r=structuredClone(reg);change(r);return ()=>changesFrom(r,raw.trades.days,2026,list);};
+ assert.doesNotThrow(run(()=>{}));assert.throws(run(()=>{},HANDOFFS.filter(x=>x.after!==2025)),/refused/);
+ assert.throws(run(r=>{for(const x of r.rows)if(x.franchise_id==='0006'&&x.season>=2025)x.owner=r.rows.find(y=>y.franchise_id==='0006'&&y.season===2024).owner;}),/refused/);
+ assert.throws(run(()=>{},[...HANDOFFS,{id:'0011',at:1700000000,after:2024}]),/refused/);
 });
 test('the 2026 class: only what MFL and the NFL publish, no other site’s rank, and a player with no average spot has none',()=>{
  assert.equal(B.rookies.rows.length,raw.prospects.prospects.length);

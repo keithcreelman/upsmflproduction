@@ -8,6 +8,8 @@ import {PINS} from './source_pins.mjs';
 import {DRAFT_SOURCES} from './draft_snapshot.mjs';
 import {REGISTER_PIN,ownershipFrom,plainTeamName} from './ownership_register.mjs';
 import {HISTORY_SOURCES} from './playoffs_history_snapshot.mjs';
+import {earnersOf,pickRefs} from './pick_earners.mjs';
+import {changesFrom} from './ownership_handoffs.mjs';
 import {trailOf} from '../../src/data/playoffs_picks.js';
 import {position,nflTeam} from '../../src/format/index.js';
 export const BOOK_PATH='js/data/draft_book.js',FIRST_DRAFT=2012;
@@ -36,17 +38,24 @@ export function bookFrom(raw,season){
  if(!Array.isArray(list)||!list.length)refuse('no past drafts');
  if(!raw.trades?.trades?.length)refuse('no pick trades');
  const moved=raw.trades.trades.flatMap(([t,a,b,gave,got])=>[...gave.map(x=>[t,x,a,b]),...got.map(x=>[t,x,b,a])]);
- const earnedAt=(year,slot)=>Object.entries(raw.finishes?.finishes?.[year-1]??{}).find(([,place])=>SLOT_OF[place]===slot)?.[0]??null;
+ // A pick with no franchise on record is credited only when exactly one franchise had that team name that season.
+ const usedBy=p=>p.franchise_id??own.franchiseNamed(p.season,p.franchise_name),rounds=new Map();
+ const earnedAt=p=>{
+  const k=p.season+'-'+p.round,places=raw.finishes?.finishes?.[p.season-1]??refuse('finishes of '+(p.season-1));
+  if(!rounds.has(k)){
+   const order=Array.from({length:12},(_,i)=>Object.keys(places).find(id=>SLOT_OF[places[id]]===i+1)??refuse('finishes of '+(p.season-1)));
+   rounds.set(k,earnersOf({year:p.season,round:p.round,order,picks:list.filter(x=>x.season===p.season&&x.round===p.round).map(x=>({slot:x.slot,usedBy:usedBy(x)})),trades:moved}));
+  }
+  return rounds.get(k).get(p.slot)??null;
+ };
  const picks=list.map(p=>{
   const k=[p.season,p.round,p.slot].join('-');
   if(!Number.isInteger(p.season)||p.season<FIRST_DRAFT||p.season>season||!(p.round>=1&&p.round<=6)||!(p.slot>=1&&p.slot<=12)||seen.has(k))refuse('pick '+k);seen.add(k);
-  // A pick with no franchise on record is credited only when exactly one franchise had that team name that season.
-  let id=p.franchise_id,matched=false;
-  if(id===null){const same=rows.filter(r=>r.season===p.season&&r.name===plainTeamName(p.franchise_name));if(same.length===1){id=same[0].id;matched=true;}}
+  const id=usedBy(p),matched=id!==null&&p.franchise_id===null;
   if(id!==null&&!TEAM.test(id))refuse('franchise of '+k);
-  // Earned by and used by are two facts. The final standings say who earned a pick, so that team is named even when a trade in between was never recorded.
+  // Earned by and used by are two facts. The finish says who earned a pick, so that team is named even when a trade in between was never recorded.
   // moves: the trades that lead from one to the other, and null when there were none or the trail is broken (untraced).
-  const first=p.round<6?earnedAt(p.season,p.slot):null,moves=trailOf({earnedBy:first,refs:['f'+p.season+'-'+p.round+'-'+first,'d'+p.season+'-'+p.round+'-'+String(p.slot).padStart(2,'0')],usedBy:id,trades:moved});
+  const first=p.round<6?earnedAt(p):null,moves=trailOf({earnedBy:first,refs:pickRefs(p.season,p.round,p.slot,first),usedBy:id,trades:moved});
   return {year:p.season,round:p.round,slot:p.slot,franchiseId:id,matched,earnedBy:first,moves:moves?.length?moves:null,untraced:first!==null&&!moves,owner:id===null?null:ownerOf(p.season,id),seasons:[1,2,3].map(y=>p.season+y-1>through?null:seasonOf(p,y))};
  }).sort((a,b)=>b.year-a.year||a.round-b.round||a.slot-b.slot);
  const meta=raw.prospects?.meta,klass=raw.prospects?.prospects;
@@ -65,7 +74,7 @@ export function bookFrom(raw,season){
  const teams={};for(let y=2010;y<=season;y++)teams[y]=Object.fromEntries(FR.map(id=>[id,[own.teamName(y,id),ownerOf(y,id)]]));
  const times=[raw.results?.draftResults?.draftUnit?.draftPick??[]].flat().map(p=>Number(p.timestamp)).filter(n=>n>0),days={...T.days};
  if(times.length)days[season]=easternDay(Math.min(...times));
- return {season,through,picks,former:Object.fromEntries([...past.values()].map(p=>[p.key,p.teams])),teams,days,
+ return {season,through,picks,former:Object.fromEntries([...past.values()].map(p=>[p.key,p.teams])),teams,days,changes:changesFrom(raw.register,T.days,season),
   rookies:{year:season,asOf:meta.generated_at_utc.slice(0,10),rows:rookies},trades:{through:T.through,players,rows:T.trades}};
 }
 const blob=(cwd,id)=>{const b=execFileSync('git',['cat-file','blob',id],{cwd,maxBuffer:32*1024*1024,stdio:['ignore','pipe','pipe']});
