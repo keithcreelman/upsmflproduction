@@ -85,7 +85,7 @@ async function submit(o, starters) {
     }
     if (T === "nflSchedule") { if (o.mflHang) return new Promise((_, no) => init && init.signal && init.signal.addEventListener("abort", () => no(new Error("aborted")))); return o.mflScheduleDown ? res(500, "x") : res(200, (o.schedule || ((x) => x))(clone(u.searchParams.get("W") === "17" ? FX.mfl17 : FX.mfl16))); }
     if (T === "weeklyResults") return o.lineupDown ? res(500, "x") : res(200, { weeklyResults: { week: "16", matchup: [{ franchise: [{ id: "0010", starters: (o.held || HELD).join(",") + ((o.held || HELD).length ? "," : "") }] }] } });
-    if (T === "players") return o.playersDown ? res(500, "x") : res(200, { players: { player: u.searchParams.get("PLAYERS").split(",").map((id) => ({ id, team: TEAMS[id], name: NAME[id] || "Last" + id + ", First", position: "WR" })) } });
+    if (T === "players") return o.playersDown ? res(500, "x") : res(200, { players: { player: (o.playersList || !u.searchParams.get("PLAYERS") ? Object.keys(TEAMS) : u.searchParams.get("PLAYERS").split(",")).map((id) => ({ id, team: TEAMS[id], name: NAME[id] || "Last" + id + ", First", position: "WR" })) } });
     return res(404, "x");
   };
   const now = o.at * 1000;
@@ -140,9 +140,23 @@ test("reads that fail: ESPN stands in for MFL's schedule; with neither, or witho
 });
 test("a read that never answers is given up, and the page's own week or clock changes nothing", async () => {
   const stuck = async (url, init) => (/nflSchedule/.test(url) ? new Promise((_, no) => init.signal.addEventListener("abort", () => no(new Error("x")))) : { ok: false, json: async () => null });
-  const t0 = RealDate.now(), r = await LK.checkLineupLocks({ season: "2026", leagueId: "74598", week: "16", franchiseId: "0010", starters: HELD }, { fetchImpl: stuck, limitMs: 40 });
+  const t0 = RealDate.now(), r = await LK.checkLineupLocks({ season: "2026", leagueId: "74598", week: "16", franchiseId: "0010", starters: HELD }, { fetchImpl: stuck, limitMs: 40, pausesMs: [1] });
   t.equal(r.code, "locks_unverified"); t.ok(RealDate.now() - t0 < 1500);
   refused(await submit({ at: THU + 60, week: "17" }, swap(HELD[0], 9002)), "players_locked", /Jalen Hurts/);   // the worker's week decides
+});
+test("MFL's \"too many requests\" is waited out: read again, twice at most, and only reads", async () => {
+  const urls = []; let busy = 2;
+  const at = THU + 60, f = async (url) => {
+    urls.push(url); const T = new URL(url).searchParams.get("TYPE"), ok = (j) => ({ ok: true, json: async () => j });
+    if (T === "nflSchedule") return ok(FX.mfl16);
+    if (T === "weeklyResults") return busy-- > 0 ? { ok: false, status: 429 } : ok(FX.weekly16);
+    return ok({ players: { player: Object.keys(TEAMS).map((id) => ({ id, team: TEAMS[id], name: "A, B" })) } });
+  };
+  const go = (starters) => LK.checkLineupLocks({ season: "2026", leagueId: "74598", week: "16", franchiseId: "0010", starters }, { fetchImpl: f, now: () => at * 1000, pausesMs: [1, 1] });
+  t.equal((await go(swap(HELD[5], 9002))).state, "checked"); t.equal(new Set(urls.filter((u) => /weeklyResults/.test(u))).size, 3, "each try a new address, so no kept copy answers");
+  busy = 3; t.equal((await go(swap(HELD[5], 9002))).code, "locks_unverified", "still busy after three tries: refused");
+  busy = 0; urls.length = 0; await go(swap(HELD[5], 9002)); t.equal(urls.length, 3, "schedule, lineup, player list");
+  t.ok(urls.every((u) => /\/export\?/.test(u)));
 });
 test("a later week set ahead isn't held by this week's kickoffs", async () => {
   const l = swap(HELD[0], 9001), r = await submit({ at: THU + 60, week: "17", intent: "future" }, l);

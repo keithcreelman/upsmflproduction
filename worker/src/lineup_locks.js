@@ -109,37 +109,51 @@ export function lockRefusal(j) {
 }
 const unverified = (what) => ({ ok: false, code: "locks_unverified", detail: what, error: "Game locks couldn’t be checked just now. " + NOT_SENT + " Try again in a minute, or set your lineup on MFL." });
 
-const LIMIT_MS = 6000;
+const LIMIT_MS = 6000, PAUSES_MS = [600, 1500, 3000];
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 // One JSON read under one deadline, headers and body both. Any failure is null.
-async function readJson(fetchImpl, url, init, limitMs) {
+async function readOnce(fetchImpl, url, init, limitMs) {
   const ctl = new AbortController(); let timer = null;
-  const late = new Promise((res) => { timer = setTimeout(() => { ctl.abort(); res(null); }, limitMs); });
-  const read = (async () => { const r = await fetchImpl(url, { ...init, signal: ctl.signal }); return r.ok ? await r.json() : null; })().catch(() => null);
+  const late = new Promise((res) => { timer = setTimeout(() => { ctl.abort(); res({ late: true }); }, limitMs); });
+  const read = (async () => { const r = await fetchImpl(url, { ...init, signal: ctl.signal }); return { j: r.ok ? await r.json() : null }; })().catch(() => ({ j: null }));
   try { return await Promise.race([read, late]); } finally { clearTimeout(timer); }
+}
+// Reads (never writes) again after a pause: MFL answers 429 to quick repeat requests from one address, and the worker shares its addresses.
+// `use` turns the answer into what's needed, or null. A read that hung isn't repeated: the owner has waited long enough.
+async function read(fetchImpl, url, init, use, { limitMs, pausesMs }) {
+  for (let i = 0; ; i++) {
+    const a = await readOnce(fetchImpl, url(), init, limitMs), v = a.j ? use(a.j) : null;
+    if (v || a.late || i >= pausesMs.length) return v || null;
+    await pause(pausesMs[i]);
+  }
 }
 
 // The check itself. cookie: the owner's own MFL sign-in header, so MFL answers as that owner. Returns { ok: true, state } or a refusal.
-export async function checkLineupLocks({ season, leagueId, week, franchiseId, starters, cookie }, { fetchImpl = fetch, now = Date.now, limitMs = LIMIT_MS } = {}) {
-  const yr = encodeURIComponent(str(season)), wk = encodeURIComponent(str(week)), lid = encodeURIComponent(str(leagueId));
+// The lineup is always read fresh. The schedule may be a minute old and the player list an hour (Cloudflare's cache, good answers only).
+export async function checkLineupLocks({ season, leagueId, week, franchiseId, starters, cookie }, { fetchImpl = fetch, now = Date.now, limitMs = LIMIT_MS, pausesMs = PAUSES_MS } = {}) {
+  const yr = encodeURIComponent(str(season)), wk = encodeURIComponent(str(week)), lid = encodeURIComponent(str(leagueId)), o = { limitMs, pausesMs };
   if (!/^20\d\d$/.test(yr) || !(Number(week) >= 1)) return unverified("week");
-  const plain = { headers: { "User-Agent": "upsmflproduction-worker", Accept: "application/json" }, cf: { cacheTtl: 0, cacheEverything: false } };
-  const mine = { ...plain, redirect: "manual", headers: { ...plain.headers, ...(cookie ? { Cookie: cookie } : {}) } };
-  const fresh = () => "&_=" + now();
-  let source = "mfl", schedule = scheduleFromMfl(await readJson(fetchImpl, `https://api.myfantasyleague.com/${yr}/export?TYPE=nflSchedule&W=${wk}&JSON=1${fresh()}`, plain, limitMs), season, week);
+  const headers = { "User-Agent": "upsmflproduction-worker", Accept: "application/json" };
+  const kept = (ttl) => ({ headers, cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": ttl, "300-599": -1 } } });
+  const mine = { headers: { ...headers, ...(cookie ? { Cookie: cookie } : {}) }, redirect: "manual", cf: { cacheTtl: 0, cacheEverything: false } };
+  let source = "mfl", schedule = await read(fetchImpl, () => `https://api.myfantasyleague.com/${yr}/export?TYPE=nflSchedule&W=${wk}&JSON=1`, kept(60), (j) => scheduleFromMfl(j, season, week), o);
   if (!schedule) {
     source = "espn";
-    schedule = scheduleFromEspn(await readJson(fetchImpl, espnUrl({ season: yr, week: wk, type: "2" }), plain, limitMs), season, week);
+    schedule = await read(fetchImpl, () => espnUrl({ season: yr, week: wk, type: "2" }), kept(60), (j) => scheduleFromEspn(j, season, week), o);
   }
   if (!schedule) return unverified("schedule");
   const at = () => Math.floor(now() / 1000);
   if (!weekHasLocks(schedule, at())) return { ok: true, state: "no_game_started", source };
-  const host = `https://www48.myfantasyleague.com/${yr}/export?L=${lid}&JSON=1`;
-  const held = heldStarters(await readJson(fetchImpl, `${host}&TYPE=weeklyResults&W=${wk}${fresh()}`, mine, limitMs), week, franchiseId);
+  const host = `https://www48.myfantasyleague.com/${yr}/export?L=${lid}&JSON=1`; let n = 0;
+  const held = await read(fetchImpl, () => `${host}&TYPE=weeklyResults&W=${wk}&_=${now()}${n++}`, mine, (j) => heldStarters(j, week, franchiseId), o);
   if (!held) return unverified("lineup");
   const moved = movedPlayers(starters, held);
   if (!moved.length) return { ok: true, state: "nothing_moved", source };
-  const pj = await readJson(fetchImpl, `${host}&TYPE=players&PLAYERS=${encodeURIComponent(moved.join(","))}`, plain, limitMs);
-  if (!pj || !pj.players) return unverified("players");
-  const j = judgeMoves(moved, playerInfo(pj), schedule, at());
+  const all = (m) => m && moved.every((id) => m[id]) ? m : null;
+  // the whole player list, shared by every owner's save; a player it doesn't have yet is asked for by name
+  let players = await read(fetchImpl, () => `${host}&TYPE=players`, kept(3600), (j) => all(playerInfo(j)), { limitMs, pausesMs: [] });
+  if (!players) players = await read(fetchImpl, () => `${host}&TYPE=players&PLAYERS=${encodeURIComponent(moved.join(","))}`, { headers }, (j) => (j.players ? playerInfo(j) : null), o);
+  if (!players) return unverified("players");
+  const j = judgeMoves(moved, players, schedule, at());
   return j.started.length || j.unknown.length ? lockRefusal(j) : { ok: true, state: "checked", source, moved: moved.length };
 }
