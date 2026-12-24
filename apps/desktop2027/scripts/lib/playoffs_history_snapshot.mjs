@@ -83,7 +83,7 @@ export function historyFrom(raw,season){
   if(format.draft&&(picks.length!==12||picks.some((p,i)=>p.slot!==i+1||p.franchise_id!=null&&!FR.includes(p.franchise_id))))refuse('first round of '+drafted);
   const draft=!format.draft?null:{year:drafted,rows:picks.map(p=>{
    const earnedBy=earned.get(p.slot),moves=trailOf({earnedBy,refs:['f'+drafted+'-'+earnedBy,'d'+drafted+'-'+p.slot],usedBy:p.franchise_id,trades:raw.trades});
-   return {slot:p.slot,earnedBy:moves?earnedBy:null,moves,usedBy:p.franchise_id??null,player:p.franchise_id&&p.player_id?{id:String(p.player_id),name:p.player_name.split(', ').reverse().join(' '),position:p.position}:null};
+   return {slot:p.slot,earnedBy:earnedBy??null,moves,usedBy:p.franchise_id??null,player:p.franchise_id&&p.player_id?{id:String(p.player_id),name:p.player_name.split(', ').reverse().join(' '),position:p.position}:null};
   })};
   const owner=rows.get(year+'|'+f.champion_franchise_id).owner,titles=[...finals].filter(([,x])=>person(x.champion)===person(owner)).map(([y])=>y);
   seasons.push({season:year,weeks,sides:{championship:title,hawktuah:other},teams:teamsOf(year),

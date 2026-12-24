@@ -83,6 +83,11 @@ test('scores that aren’t here are missing, never 0, and a week only counts as 
  const gap=league({through:15,change:(s,ids)=>{s.postseason.completed=s.postseason.completed.filter(g=>![g.franchiseA,g.franchiseB].includes(ids[2]));}}),v=M.currentView(gap.s,gap.ids[0],EARLY);
  assert.equal(v.sides.championship.games.g1.status,'noScores');assert.equal(v.sides.championship.games.g1.winner,null);assert.equal(v.sides.championship.games.g4.status,'wait','the next round isn’t guessed');
 });
+test('a week’s games haven’t begun until its first kickoff on the NFL schedule, not at a set hour',()=>{
+ const {s,ids}=league({through:15}),noon=weekStarts(2026,16)+5*3600,kick=noon+8.25*3600,games={week:16,teams:{PHI:{kickoff:kick},HOU:{kickoff:kick},NEP:{kickoff:kick+3*86400},SEA:{kickoff:0}}},at=(now,g)=>M.currentView(s,ids[0],now,{games:g}).sides.championship.games.g4.status;
+ assert.equal(at(noon+3600,games),'set');assert.equal(at(kick-1,games),'set');assert.equal(at(kick,games),'noScores');
+ assert.equal(at(noon+3600,{...games,week:17}),'noScores','another week’s schedule says nothing');assert.equal(at(noon-1,null),'set');assert.equal(at(noon,null),'noScores');
+});
 test('before the seeds are set there is no bracket, no place and no prize, only All-Play',()=>{
  const {s,ids}=league({through:14,change:s=>{delete s.postseason;s.seeds=null;s.seedDetail=null;}}),v=M.currentView(s,ids[0],EARLY);
  assert.equal(v.moment,'seeds');assert.equal(v.sides,null);assert.ok([...M.firstRoundPlaces(v).values()].every(x=>x.places===null&&x.state==='unknown'));assert.equal(M.sideOf(v,ids[0]),null);assert.deepEqual(M.gamesToWatch(v,ids[0]),[]);
@@ -106,7 +111,9 @@ test('games to watch: only other teams’ unfinished games that move a pick you 
  const first=league({through:14}),bye=M.gamesToWatch(M.currentView(first.s,first.ids[0],EARLY),first.ids[0]);assert.deepEqual(bye.map(x=>x.game.id),['g1','g2']);assert.ok(bye.every(x=>x.opponent));
 });
 test('money follows the season’s own list; a season without a settled list has none, and a disputed amount isn’t chosen',()=>{
- assert.deepEqual(Object.keys(PAYOUTS),['2025','2026']);for(let y=2010;y<2025;y++)assert.equal(payoutsOf(y),null);
+ assert.deepEqual(Object.keys(PAYOUTS),['2022','2023','2024','2025','2026']);for(let y=2010;y<2022;y++)assert.equal(payoutsOf(y),null);
+ // docs/league_context_v1.md, 2022: champion $900, second $450, third $150; the other bracket's new prize has no amount there
+ for(const y of [2022,2023,2024]){const s=H.seasons.find(s=>s.season===y),got=M.payoutRows(M.pastView(s,'0008',H.seasons.find(s=>s.season===y+1).teams));assert.deepEqual(got.map(r=>[r.amount,r.records??null]),[[900,null],[450,null],[150,null],[null,null]]);assert.equal(got[0].team,s.champion.franchiseId);assert.equal(got[1].team,s.runnerUp.franchiseId);assert.match(got[3].why,/don’t give/);}
  const {s,ids}=league({through:14}),v=M.currentView(s,ids[2],EARLY);
  assert.deepEqual(M.prizesFor(v,ids[2]).map(p=>[p.rank,p.amount]),[[1,1080],[2,530],[3,150]]);assert.deepEqual(M.prizesFor(v,ids[8]),[],'nothing this year for the Hawktuah side');
  const out=league({through:15,bits:{championship:[1,0,0,0,0,0,0],hawktuah:[0,0,0,0,0,0,0]}});assert.deepEqual(M.prizesFor(M.currentView(out.s,out.ids[2],EARLY),out.ids[2]),[]);
@@ -124,8 +131,8 @@ test('a past season is seen as the owner who had a team then; formats follow the
  assert.deepEqual([2010,2013,2014,2020,2021,2026].map(n=>formatOf(n).firstWeek),[14,14,14,14,15,15]);assert.equal(M.pastView(y(2012),'0001',next(2012)).sides.hawktuah.kind,'list');
  const v=M.pastView(y(2010),'0008',next(2010));assert.equal(M.draftRows(v).length,0);assert.deepEqual(M.moments(v),[]);assert.equal(v.sides.championship.seeds,null);
 });
-test('a past pick’s holder is read at the chosen moment; when the records can’t say, there is no team at all',()=>{
+test('a past pick’s holder is read at the chosen moment; when the records can’t say who held it, the team that earned it is still named',()=>{
  const v=M.pastView(H.seasons.at(-1),'0008',H.teams),m=Object.fromEntries(M.moments(v).map(x=>[x.id,x.at])),end=M.draftRows(v,m.end),draft=M.draftRows(v,m.draft),before=M.draftRows(v,m.season);
  assert.ok(draft.every(r=>r.holder===r.usedBy));assert.ok(end.some((r,i)=>r.holder!==draft[i].holder),'picks moved between the playoffs and the draft');assert.ok(before.some((r,i)=>r.holder!==end[i].holder));assert.ok(end.some(r=>r.holder!==r.team));
- const old=M.pastView(H.seasons[1],'0008',H.seasons[2].teams),gaps=M.draftRows(old,0).filter(r=>!r.moves);assert.ok(gaps.length>0);assert.ok(gaps.every(r=>r.holder===null&&r.team===null));
+ const old=M.pastView(H.seasons[1],'0008',H.seasons[2].teams),gaps=M.draftRows(old,0).filter(r=>!r.moves);assert.ok(gaps.length>0);assert.ok(gaps.every(r=>r.holder===null&&r.team!==null));assert.equal(new Set(M.draftRows(old,0).map(r=>r.team)).size,12,'each team earned one');
 });

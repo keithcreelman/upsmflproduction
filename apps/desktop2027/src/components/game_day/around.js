@@ -45,6 +45,7 @@ export function Hindsight(model,id,{answered=()=>null,ask=null}={}){
  return Section({id:'hindsight',title:'Best lineup, in hindsight',note:'Uses final scores. Nobody could know this before kickoff.'},h('dl',{class:'gd-facts is-light'},[['Scored',one(r.actual.total)],['Best possible',one(r.best.total)],['Left on the bench',one(r.left)]].map(([a,b])=>h('div',null,h('dt',null,a),h('dd',null,b)))),
   r.start.length?h('div',{class:'gd-pair'},list('Would have started',r.start),list('Would have sat',r.sit)):h('p',null,'This was the best lineup available.'),
   unsettled?h('p',{class:'gd-soft'},unsettled+' The points are the same either way.'):r.empty?h('p',{class:'gd-soft'},plural(r.empty,'spot')+(r.empty===1?' has':' have')+' nobody who could fill '+(r.empty===1?'it':'them')+' that week.'):null,
+  r.actual.allowed?null:h('p',{class:'gd-soft'},'The lineup on record doesn’t keep to that season’s position limits. The best lineup here does.'),
   t.points!==null&&round(t.points)!==round(r.actual.total)?h('p',{class:'gd-soft'},'MFL’s team score for the week is '+one(t.points)+'. These totals add up the players’ own scores.'):null,games.length?h('ul',{class:'gd-either'},games):null);
 }
 /** Players on the field, the best scores, or before kickoff the best projections. */

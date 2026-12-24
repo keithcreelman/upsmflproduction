@@ -210,7 +210,7 @@ export function moveWords(m) {
 export const upsPick = (x) => (x.snapshot.draft?.history ?? []).filter((d) => String(d.playerId) === x.p.id).sort((a, b) => b.year - a.year)[0] ?? null;
 function trail(x) {
   const { p, index } = x, pick = upsPick(x), log = p.moves.map((m) => [day(m.at), `${moveWords(m)}${m.amount ? `, ${exact(m.amount)}` : ''}${m.byCommissioner && m.kind !== 'commissioner' ? ' (entered by the commissioner)' : ''}`]);
-  if (pick) log.push([String(pick.year), `Drafted ${pick.round}.${String(pick.slot).padStart(2, '0')} in the UPS Rookie Draft by ${pick.teamName}`]);
+  if (pick) log.push([String(pick.year), `Drafted ${pick.round}.${String(pick.slot).padStart(2, '0')} in the UPS Rookie Draft${pick.teamName ? ` by ${pick.teamName}` : '. The team isn’t on record'}`]);
   const from = pick && pick.year < index.season ? `${index.season} moves and his UPS draft. Moves ${pick.year === index.season - 1 ? `in ${pick.year}` : `from ${pick.year} to ${index.season - 1}`} aren’t shown.` : `${index.season} moves.`;
   return Section('How he got here', from, log.length ? log.map(([when, what]) => h('div', { class: 'pp-step' }, h('span', { class: 'pp-mu' }, when), h('span', null, what))) : Text(`No moves in ${index.season}.`));
 }

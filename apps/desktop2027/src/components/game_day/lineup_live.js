@@ -1,12 +1,13 @@
 // Small pure helpers for a lineup read from the league: where a player's game stands, a team's active players, and the league's slots.
 // The rules for what may change are in src/live/lineup_rules.js. Nothing unknown is treated as open.
+import {leagueNow} from '../../live/league_clock.js';
 import {dateTimeLabel,nflTeam} from '../../format/index.js';
 import {arrangeStarters} from '../league/season_model.js';
 import {confirmedFinal} from '../../live/live_points.js';
 const GROUP={DE:'DL',DT:'DL',CB:'DB',S:'DB'};
 const HAS_BYE='Bye this week';
 /** Where a player's NFL game stands. open: he can still be moved. */
-export function gameOf(p,games,week,now=Date.now()){
+export function gameOf(p,games,week,now=leagueNow()){
  const g=p.nflTeam?games?.[p.nflTeam]:null;
  if(p.nflTeam==='FA')return {open:false,text:'No NFL team'};
  if(p.bye!=null&&p.bye===week)return {open:true,text:HAS_BYE};

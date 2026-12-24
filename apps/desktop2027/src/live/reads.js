@@ -6,6 +6,7 @@
 // These are exactly the READ states in src/components/kit/kit.js.
 // `readAt` is when the shown data was read (never when a refresh was tried). A value the source left out is null, never 0 and never an empty list.
 // Built on the phone app's loader and roster model; what leaves here is reduced to league data (no owner names, contacts or messages).
+import { syncLeagueClock, onLeagueClock } from './league_clock.js';
 import { waiversFrom } from './answers.js';
 import { seasonGames, pointsAllowed, gameNotes, STAT_GROUPS } from '../data/player_stats.js';
 const MIN = 60 * 1000;
@@ -81,7 +82,7 @@ export function createReads({ phone, now = Date.now }) {
     if (r.data == null) return Object.freeze(r.failed && !r.loading ? { ...base, state: r.failed.state, why: r.failed.why } : { ...base, state: 'loading', updating: r.loading });
     const old = now() - r.readAt > MAX_AGE[name];
     const why = r.outdated ? 'Something was just sent, so this needs to be read again.' : r.failed ? 'The last update didn’t load, so this is an earlier copy.' : old ? 'This may be out of date.' : r.gaps || '';
-    return Object.freeze({ ...base, state: r.failed || old || r.outdated ? 'stale' : 'ready', data: r.data, readAt: r.readAt, why, updating: !!r.loading });
+    return Object.freeze({ ...base, state: r.failed || old || r.outdated ? 'stale' : 'ready', data: r.data, readAt: onLeagueClock(r.readAt), why, updating: !!r.loading });
   }
 
   // one result for one read: an earlier copy is kept, with its own time, when the new answer is no use
@@ -102,6 +103,7 @@ export function createReads({ phone, now = Date.now }) {
     for (const n of CORE) tell(n, {});
     core = loader.loadCore().then((r) => {
       if (g !== coreGen) return;
+      if (r.weekRead?.state === 'ok') syncLeagueClock(r.weekRead.data?.now_unix);   // asked for just now, never a kept answer
       const at = now(); const rw = r.roster.state === 'ok' ? r.roster.data : null;
       const rosterOk = !!rw && rw.ok === true && Array.isArray(rw.teams) && rw.teams.length > 0;
       const leagueOk = r.league.state === 'ok' && !!(r.league.data && r.league.data.league);
@@ -284,6 +286,6 @@ export function createReads({ phone, now = Date.now }) {
       const rows = t.summary && t.summary.salary_adjustment_raw_rows; const franchiseId = pad4(t.franchise_id);
       return { franchiseId, rows: Array.isArray(rows) ? rows.map((r) => ({ amount: r.amount, franchise_id: pad4(r.franchise_id), explanation: text(r.explanation), posted: text(r.timestamp) })) : null };
     })),
-    forActions: () => ({ model: raw.model, week: raw.week, later: raw.later === true, weekly: raw.weekly, leagueKnown: !!raw.league, readAt: raw.at ?? null }),
+    forActions: () => ({ model: raw.model, week: raw.week, later: raw.later === true, weekly: raw.weekly, leagueKnown: !!raw.league, readAt: raw.at == null ? null : onLeagueClock(raw.at) }),
   });
 }

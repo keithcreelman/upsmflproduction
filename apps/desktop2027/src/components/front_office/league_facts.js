@@ -1,5 +1,6 @@
 // What only the league can say for the signed-in owner's own team: charges already on next season's cap, and this season's contract deadlines.
 // Each part draws nothing until the league has answered, so a copy that can't ask shows exactly what it did before.
+import {leagueNow} from '../../live/league_clock.js';
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {dayLabel,easternDay} from '../../data/cap_team.js';
@@ -38,7 +39,7 @@ export function Deadlines(team){
   box.replaceChildren(block(team.season+' contract deadlines',DataTable({caption:'The league’s '+team.season+' contract deadlines',tableClass:'dt-text fo-wide',rows:ROWS.map(([key,label])=>({label,...(d[key]??{}),note:key==='option'?d.optionNote:d.notes?.[key]??''})),columns:[
    {key:'label',label:'What',id0:true,render:r=>h('strong',null,r.label)},
    {key:'day',label:'Last day',render:r=>r.day?h('span',null,dayLabel(r.day),r.timed?h('small',{class:'muted gd-block'},'until '+timeLabel(r.at*1000)):null):h('span',{class:'muted'},r.note||'Date not set')},
-   {key:'passed',label:'Now',render:r=>r.day?r.at*1000<Date.now()||r.passed?h('span',{class:'muted'},'Passed'):'Open':h('span',{class:'muted'},'–')}]})));};
+   {key:'passed',label:'Now',render:r=>r.day?r.at*1000<leagueNow()||r.passed?h('span',{class:'muted'},'Passed'):'Open':h('span',{class:'muted'},'–')}]})));};
  draw();askLeague(team.franchiseId,'deadlines',{},draw);
  return box;
 }

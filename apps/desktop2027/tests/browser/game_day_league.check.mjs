@@ -203,7 +203,7 @@ function regularLeague(through){
  s.rosters.week=week;Object.assign(s.market,{throughWeek:through,rows:[],identified:0});s.calendar.rows=s.calendar.rows.filter(r=>r.key!=='playoffs2');
  const games=()=>s.schedule.games.filter(g=>g.week===week).map(g=>[g.franchiseA,g.franchiseB]),answer=L.answer;L.points=41.5;L.live=0;
  L.answer=(method,u,body)=>{const type=u.searchParams.get('TYPE'),w=u.searchParams.get('W');if(method!=='GET'||w!==null&&w!==String(week))return answer(method,u,body);
-  if(u.pathname==='/api/current-lineup-week')return [200,{ok:true,week,source:'live_scoring'}];
+  if(u.pathname==='/api/current-lineup-week')return [200,{ok:true,week,source:'live_scoring',now_unix:Math.floor(L.now/1000)}];
   if(u.pathname==='/api/lineup-matchups')return [200,{ok:true,week,season:{latestFinalWeek:through,lastCompleteWeek:through},matchups:{NEP:{opp:'SEA',isHome:true,kickoff:Math.floor(L.now/1000)+3*86400,status:'scheduled'}}}];
   if(type==='liveScoring'){L.live++;return [200,{liveScoring:{week:String(week),matchup:games().map(pair=>({franchise:pair.map(id=>({id,score:id===ME?String(L.points):'0',gameSecondsRemaining:'9000',playersCurrentlyPlaying:id===ME?'2':'0',playersYetToPlay:'9',players:{player:id===ME?[{id:L.starters[0],status:'starter',score:String(L.points),gameSecondsRemaining:'1800'}]:[]}}))}))}}];}
   if(type==='weeklyResults')return [200,{weeklyResults:{week:String(week),matchup:games().map(pair=>({franchise:pair.map(id=>({id,score:'0',starters:id===ME?L.starters.join(','):'',player:[]}))}))}}];

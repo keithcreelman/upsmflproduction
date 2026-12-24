@@ -17,8 +17,11 @@ export const FORMATS=Object.freeze([
  {from:2016,to:2020,firstWeek:14,draft:true,note:null,other:null},
  {from:2021,to:2026,firstWeek:15,draft:true,note:null,other:null}].map(Object.freeze));
 export const formatOf=season=>FORMATS.find(f=>season>=f.from&&season<=f.to)??null;
+/** 2022 to 2024: the league's August 12, 2022 change raised the top three to these amounts. It also added a prize in the other bracket, whose amount was never written down. */
+const OVERHAUL=Object.freeze({final:[900,450],third:[150,null],hawktuah:Object.freeze({amount:null,why:'The league’s records don’t give this amount'})});
 /** Money by season. A season that isn't here has no settled payout list. records: amounts the league's records disagree on. */
 export const PAYOUTS=Object.freeze({
  2026:Object.freeze({final:[1080,530],third:[150,null],hawktuah:Object.freeze({amount:0,why:'Gets what’s left in the pot, nothing this year'}),weeklyHigh:Object.freeze({amount:30,through:17})}),
+ 2024:OVERHAUL,2023:OVERHAUL,2022:OVERHAUL,
  2025:Object.freeze({final:[900,450],third:[150,null],hawktuah:Object.freeze({records:[86.58,90],why:'The league’s records disagree on this amount'})})});
 export const payoutsOf=season=>PAYOUTS[season]??null;

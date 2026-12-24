@@ -3,6 +3,7 @@
 // A starter listed Out, or listed Doubtful who then doesn't play, is a lineup violation (docs/league_context_v1.md, G3), and so is an empty spot. So the
 // order of preference is: every spot filled, then the fewest such players, then the most projected points. MFL turns down a lineup with a bye-week
 // starter, so one who can't be replaced leaves his spot empty and the rest is still improved.
+import {lockTime} from '../../live/league_clock.js';
 import {CURRENT_RULES,optimalLineup,suggestionChanges,unlikelyToPlay} from '../../live/lineup_rules.js';
 export {unlikelyToPlay};
 const same=(a,b)=>[...a].sort().join()===[...b].sort().join();
@@ -12,7 +13,7 @@ const same=(a,b)=>[...a].sort().join()===[...b].sort().join();
  * → {slots, total, gain, start, sit, fills, safer, changes, check, unfixed, needsMove}, or null when it can't be worked out or nothing beats the lineup as it stands. gain is null when nobody
  * in the lineup has a projection; it can be 0 or less when the suggestion fills an empty spot (fills) or replaces someone who is out, doubtful or on a bye (safer).
  */
-export function bestLineup({slots,draft,players,games,week,projected,injury=()=>null,now=Date.now(),submitted=null,currentWeek=null,rules=CURRENT_RULES}){
+export function bestLineup({slots,draft,players,games,week,projected,injury=()=>null,now=lockTime(),submitted=null,currentWeek=null,rules=CURRENT_RULES}){
  if(rules.slots.length!==slots.length||rules.slots.some((s,i)=>!same(s.allowed,slots[i].allowed)))return null;
  const own=Object.fromEntries(rules.slots.map((s,i)=>[s.key,draft[slots[i].key]??null])),ctx={players,games,week,currentWeek,now,projected,injury,rules,submitted:submitted??Object.values(own).filter(Boolean)};
  const best=optimalLineup(own,ctx);if(!best?.better)return null;

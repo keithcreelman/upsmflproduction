@@ -86,9 +86,10 @@ export function hindsight({ season, week, final, roster, source = null, recorded
   if (!active.some((p) => !p.starter)) return no('no_roster', `Only the starters are recorded for Week ${week} of ${season}, not the bench.`);
   if (active.some((p) => !Object.hasOwn(rules.ranges, p.pos ?? ''))) return no('position_unknown', 'A player’s position that week isn’t known.');
   if (!active.some((p) => p.points !== null)) return no('no_scores', `Player scores for Week ${week} of ${season} aren’t recorded here.`);
-  // The recorded lineup has to be legal by the same rules and add up to the recorded score. When it doesn't, a position or a rule here is wrong for that week, and so would the answer be.
+  // The recorded lineup has to fit that season's spots and add up to the recorded score. When it doesn't, the record is wrong for that week, and so would the answer be. actual.allowed: whether it kept to the position limits.
   const t = tally(rules); for (const p of started) t.add(p.pos);
-  if (!started.length || started.some((p) => !active.includes(p)) || !t.legal()) return no('record_mismatch', 'The recorded lineup doesn’t match that season’s rules, so a best lineup can’t be worked out.');
+  const allowed = t.legal();   // more starters than spots is two weeks mixed together. The right number in positions the limits don't allow is only a lineup MFL shouldn't have taken
+  if (!started.length || started.some((p) => !active.includes(p)) || (!allowed && started.length > rules.slots.length)) return no('record_mismatch', 'The recorded lineup doesn’t match that season’s rules, so a best lineup can’t be worked out.');
   const actual = sum(started); if (recordedTotal !== null && Math.abs(actual - recordedTotal) > 1e-9) return no('record_mismatch', 'The recorded scores don’t add up to the team’s score.');
   const off = (p) => p.points === null && (p.hadGame === undefined ? p.bye === week : p.hadGame === false), unsure = (p) => p.points === null && (p.hadGame === undefined ? p.bye == null : p.hadGame === null);
   const pick = (list) => bestSet(list, (a, b) => mostFirst(a.points ?? NOTHING, b.points ?? NOTHING) || ((a.points === null) - (b.points === null)) || (Boolean(b.starter) - Boolean(a.starter)) || String(a.id).localeCompare(String(b.id)), { rules });
@@ -96,6 +97,6 @@ export function hindsight({ season, week, final, roster, source = null, recorded
   const most = active.some(unsure) ? pick(active.filter((p) => !off(p))) : best, open = most.filter(unsure).map((p) => p.id);
   if (sum(most) !== sum(best)) return no('bye_unknown', 'The best lineup depends on a player without a score, and whether his team had a game isn’t known.', { unsure: open });
   const played = new Set(started.map((p) => p.id)), chosen = new Set(best.map((p) => p.id)), total = sum(best);
-  return { ok: true, season, week, rules, best: { slots: placeInSlots(best, {}, { rules }).slots, starters: [...chosen], total }, actual: { starters: [...played], total: actual }, left: Math.round((total - actual) * 10) / 10,
+  return { ok: true, season, week, rules, best: { slots: placeInSlots(best, {}, { rules }).slots, starters: [...chosen], total }, actual: { starters: [...played], total: actual, allowed }, left: Math.round((total - actual) * 10) / 10,
     agrees: mflBest === null ? null : Math.abs(total - mflBest) < 0.05, start: [...chosen].filter((id) => !played.has(id)), sit: [...played].filter((id) => !chosen.has(id)), withoutScore: active.filter((p) => p.points === null).map((p) => p.id), onBye: active.filter(off).map((p) => p.id), unsure: open, empty: rules.count - best.length };
 }

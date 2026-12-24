@@ -14,7 +14,7 @@ const DEADLINES=['tagDeadline','contractDeadline','mymDeadline','extensionDeadli
 const days=(from,to)=>Math.round((Date.parse(to)-Date.parse(from))/86400000);
 /** Each check is 'ran', 'failed' or 'off' (it doesn't apply now). -> {required, deadlines, checks, failed, clear} */
 /** rosters, games: the live reads' data when the page has them, so Game Day and this list look at the same lineup. */
-export function leagueAlerts(snapshot,id,{rosters=null,games=null,now=Date.now()}={}){
+export function leagueAlerts(snapshot,id,{rosters=null,games=null,now=null}={}){
  const required=[],checks=[],week=currentWeek(snapshot),inSeason=Number.isInteger(week)&&!isFinal(snapshot,week);
  const note=(key,name,state,text,link)=>checks.push({key,name,state,text,...(link?{link}:{})}),index=playerIndex(snapshot),stale=snapshot.notUpdated??{};
  const lineup=snapshot.liveLineups?.week===week&&!stale.lineups?snapshot.liveLineups.rows.find(l=>l.franchiseId===id)??null:null;
