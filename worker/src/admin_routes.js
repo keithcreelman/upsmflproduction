@@ -105,6 +105,7 @@ export const ADMIN_ROUTES = {
   "/admin/rule-proposals/drafts": ["GET"],
   "/admin/rule-proposals/publish": ["POST"],
   "/admin/rule-proposals/refire-fanout": ["POST"],
+  "/admin/salary-adjustments/unresolved": ["GET"],
   "/admin/salary-change-log": ["GET"],
   "/admin/salary-row-probe": ["GET"],
   "/admin/snapshot-mfl-now": ["*"],

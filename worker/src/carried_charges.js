@@ -243,7 +243,7 @@ export const carriedFines = (fines, season) => fines.map((r) => fineCharge(r, se
 // this player or this nomination. For a carried charge that is enough at any amount, and so is the same amount with no
 // explanation: it goes out once a year, after a season's worth of by-hand notes.
 const OTHER_UPS_ID = /^(\d+_\d{9,}|ups_rule2_.+|ups_drop_rounding_.+)$/, OTHER_JOBS = /traded salary settlement|lineup violation/i;
-function possibleByHand(c, rows) {
+export function possibleByHand(c, rows) {
   const open = rows.filter((m) => m.franchise_id === c.franchise_id && m.key !== c.charge_id && !OTHER_UPS_ID.test(m.key) && !OTHER_JOBS.test(m.text));
   return open.some((m) => (c.amount != null && m.amount === c.amount) || (c.charge_id && m.text.includes(c.charge_id)))
     || enteredByHand(c.type, c.row, 0, c.franchise_id, open.map((m) => ({ ...m, key: "", amount: 0 })));

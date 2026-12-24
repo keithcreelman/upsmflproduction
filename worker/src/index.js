@@ -81,6 +81,7 @@ import { carriesInto, carriedContext, carriedBlocked, carriedHoldNote, readCarri
   lineupSplit, leftOut, leftOutWhy, inTotal, LISTED, sumInTotal, carriedYearText, bookedYearNote } from "./carried_charges.js";
 import { readCapObligations, teamObligations, capMeasures } from "./cap_measures.js";
 import { waivedSettlement } from "./waived_settlements.js";
+import { readUnresolvedCharges } from "./unresolved_charges.js";
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
@@ -58911,6 +58912,17 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             "or pass ?APIKEY=<COMMISH_API_KEY>.",
         });
       };
+
+      // GET /admin/salary-adjustments/unresolved   every cap charge that isn't settled (unresolved_charges.js). Commissioner only, read-only,
+      // this deployment's own league whatever the request names. Never part of a public answer.
+      if (path === "/admin/salary-adjustments/unresolved" && request.method === "GET") {
+        const denied = await commishSettingsGate();
+        if (denied) return denied;
+        const ucLeague = homeLeagueId(env), ucAct = await homeSeason();
+        const ucExport = (season) => mflExportJson(season, ucLeague, "salaryAdjustments", {}, { useCookie: true });
+        return jsonOut(200, { league_id: ucLeague, ...await readUnresolvedCharges(env, { leagueId: ucLeague, active: ucAct.ok ? String(ucAct.season) : "", readExport: ucExport,
+          capItems: async (season, res) => (await capObligations(env, { season, leagueId: ucLeague, adjustments: res })).items }) });
+      }
 
       // GET/POST /admin/commish-settings — read/write commish-configurable
       // settings (per-mechanism Discord routing for now). D1 ups_settings.

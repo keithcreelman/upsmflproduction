@@ -40,6 +40,9 @@ const withHeld = async (L, heldCounts, y = "2027") => {
 };
 
 // ═════════ 1. every step ═════════
+const refuse = async (L, y = "2027") => { for (const p of ["postCuts", "postFines"]) { L.reply = { status: 403, text: "no" }; await L[p](y); } };
+// MFL applied both imports, but every answer was lost and its list didn't show them. L.late: the rows it holds.
+const unknown = async (L, y = "2027") => { L.late = []; for (const p of ["postCuts", "postFines"]) { L.reply = { status: 504, text: "", keep: (rows) => { L.late.push(...rows); return []; } }; await L[p](y); } };
 const STEPS = [
   { name: "owed, 2027 not active yet", o: { season: "2026", dates: "2026", unset: true }, go: async () => {}, mfl: 0, off: "ledger" },
   { name: "on hold", o: { unset: true }, go: async () => {}, mfl: 0, off: "held" },
@@ -50,6 +53,10 @@ const STEPS = [
   { name: "posted", go: send, mfl: 1 },
   { name: "posted, then the release is taken away", go: async (L) => { await send(L); delete L.env.CARRIED_CHARGES_POST_SEASON; }, mfl: 1 },
   { name: "sent long ago, answer never known", go: async (L) => { L.answer = "never arrived"; await L.postCuts("2027"); L.answer = "never arrived"; await L.postFines("2027"); L.age(); }, mfl: 0, off: "unknown" },
+  { name: "sent long ago and never confirmed, and MFL's list has it: no run has recorded it yet", go: async (L) => { await unknown(L); L.age(); const has = L.late; L.adj[2027] = has; }, mfl: 1 },
+  { name: "refused by MFL, inside the wait", go: async (L) => refuse(L), mfl: 0, off: "ledger" },
+  { name: "refused by MFL, and the wait is over", go: async (L) => { await refuse(L); L.age(11); }, mfl: 0, off: "ledger" },
+  { name: "refused by MFL, then the release is taken away", go: async (L) => { await refuse(L); L.age(11); delete L.env.CARRIED_CHARGES_POST_SEASON; }, mfl: 0, off: "held" },
   { name: "posted long ago, gone from MFL's list", go: async (L) => { await send(L); L.adj[2027] = []; L.age(); }, mfl: 0, off: "unknown" },
 ];
 for (const S of STEPS) test(`step: ${S.name}`, async () => {
@@ -132,6 +139,20 @@ test("2026's own charge just posted, and MFL's list lags behind: it still counts
   L.db.exec(`UPDATE ups_drop_events SET posted_to_mfl = 1, posted_at_utc = '${new Date().toISOString()}' WHERE applies_to_season = 2026`);
   let x = (await L.capRoom("2026")).teams["0001"]; t.deepEqual([x.mfl, x.effective], [100000, 96000]);
   L.adj[2026] = has; x = (await L.capRoom("2026")).teams["0001"]; t.deepEqual([x.mfl, x.effective, x.any], [96000, 96000, false]);
+});
+
+test("2026's own charge sent and not confirmed, or refused: deducted once while that is sure, named when it isn't, and never twice", async () => {
+  const own = { ...NONE, "0001": 4000, "0012": 3000 };
+  const see = async (L, mfl, effective, why, what) => { const r = await L.capRoom("2026"); t.deepEqual(fig(r, "mfl"), less(mfl), what); t.deepEqual(fig(r, "effective"), less(effective), what); if (why) t.match(r.teams["0001"].notes.join(" "), why, what); else t.deepEqual(r.teams["0001"].notes, [], what); };
+  let L = make({ unset: true }); await unknown(L, "2026");
+  await see(L, NONE, own, /Owed, not on MFL yet: \$4,000/, "sent a moment ago, not on the list");
+  L.adj[2026] = L.late; await see(L, own, own, null, "sent a moment ago, on the list");
+  L.adj[2026] = []; L.age(); await see(L, NONE, NONE, /Not verified, not deducted: 1 charge, \$4,000 \(sent, MFL's answer isn't known\)/, "never confirmed, not on the list");
+  L.adj[2026] = L.late; await see(L, own, own, null, "never confirmed, on the list");
+  await L.postCuts("2026"); await L.postFines("2026"); await see(L, own, own, null, "recorded"); t.equal(L.adj[2026].length, 2);
+  L = make({ unset: true }); await refuse(L, "2026"); await see(L, NONE, own, /Owed, not on MFL yet: \$4,000/, "refused");
+  t.equal((await L.capRoom("2026")).teams["0001"].confirmed[0].why, "Refused, not charged");
+  L.age(11); await see(L, NONE, own, /Owed/, "refused, the wait is over"); await L.postCuts("2026"); await L.postFines("2026"); await see(L, own, own, null, "sent again");
 });
 
 test("no 2026 figure changes because of a held charge, whichever way the question is answered", async () => {

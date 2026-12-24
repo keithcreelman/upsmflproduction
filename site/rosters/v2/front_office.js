@@ -3112,7 +3112,7 @@
     else if (key === "restructure") renderRestructureTab();
     else if (key === "mym") renderMymTab();
     else if (key === "contractlog") renderContractLogTab();
-    else if (key === "saladj") renderSalaryAdjustmentsTab();
+    else if (key === "saladj") { renderUnresolvedCharges(); renderSalaryAdjustmentsTab(); }
     else if (key === "activity") renderActivityTab();
   }
   // Activate one of the Contracts subviews: its section goes active, the
@@ -10942,6 +10942,60 @@
       sp.hold ? "On hold, not deducted " + money(sp.hold) + sp.holdWhy : "",
       sp.checking ? "Being checked, not deducted " + money(sp.checking) + sp.checkingWhy : "",
     ].filter(Boolean).join(" · ");
+  }
+  // Cap charges that aren't settled: sent and not confirmed, refused by MFL, or possibly on MFL already. Commissioner only: the
+  // worker proves it (GET /admin/salary-adjustments/unresolved), and for anyone else this asks for nothing and shows nothing.
+  // It is read each time the tab opens. If it can't be read it says so; "none" is only ever the worker's own complete answer.
+  const UNRESOLVED_SOURCE = { cuts: "cut penalties", fines: "nomination fines", rounding: "rounding", by_hand: "rows entered by hand", trades: "trade money", active_season: "the active MFL season", everything: "UPS's records" };
+  function unresolvedWhen(iso) {
+    const d = new Date(iso);
+    return Number.isFinite(d.getTime()) ? d.toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) + " ET" : "time not on record";
+  }
+  function unresolvedHtml(got) {
+    const box = function (color, text) { return '<p class="fo-unresolved-note" style="margin:6px 0;color:' + color + ';">' + escapeHtml(text) + "</p>"; };
+    const head = '<div class="fo-card-head"><h2>👑 Unresolved charges</h2><span class="small" style="color:var(--muted);">Only the commissioner sees this. Every season and team, whatever the filters below say.</span></div>';
+    if (got.loading) return head + box("var(--muted)", "Checking…");
+    if (got.status === 401 || got.status === 403) return head + box("var(--warn)", "Not shown: MFL didn't confirm this sign-in as the commissioner.");
+    const d = got.data, items = d && Array.isArray(d.items) && Array.isArray(d.errors) && Array.isArray(d.lists_unread) ? d.items : null;
+    if (!items) return head + box("var(--warn)", "⚠ Unresolved charges couldn't be read, so there may be some. Open this tab again to retry.");
+    const warn = [];
+    if (d.errors.length) warn.push("Couldn't read " + d.errors.map(function (e) { return UNRESOLVED_SOURCE[e] || e; }).join(", ") + ", so there may be more.");
+    if (d.lists_unread.length) warn.push("MFL's " + d.lists_unread.join(" and ") + " list couldn't be read, so every open charge is shown and rows typed in by hand can't be checked.");
+    if (!d.ok && !warn.length) warn.push("This list may not be complete.");
+    const nameByFid = {};
+    (((STATE.saladjData || {}).franchises) || []).forEach(function (x) { nameByFid[pad4(x.franchise_id)] = x.franchise_name; });
+    (STATE.teams || []).forEach(function (x) { nameByFid[pad4(x.fid)] = x.name; });
+    const team = function (fid) { return nameByFid[fid] || (fid ? "Team " + fid : "Team not on record"); };
+    const amt = function (n) { return n == null ? "amount not known" : (n > 0 ? "+" : "") + money(n); };
+    const cards = items.map(function (x) {
+      const color = x.state === "sending_now" ? "var(--muted)" : "var(--warn)";
+      const what = [x.kind_label, x.kind === "trade" ? "with " + team(x.other_franchise_id) + (x.traded_at_unix ? ", " + saladjEtDate(x.traded_at_unix) : "") : x.label].filter(Boolean).join(": ");
+      return '<div class="fo-unresolved" style="border:1px solid var(--border);border-left:3px solid ' + color + ';border-radius:6px;padding:8px 10px;color:var(--text);font-size:12px;overflow-wrap:anywhere;">' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;font-weight:600;"><span>' + escapeHtml(team(x.franchise_id)) + '</span><span style="white-space:nowrap;">' + escapeHtml(amt(x.amount)) + "</span></div>" +
+        "<div>" + escapeHtml(what) + "</div>" +
+        '<div style="color:var(--muted);">' + escapeHtml(x.season + " cap" + (x.recorded_season ? ", from " + x.recorded_season : "") + " · " + (x.sent_at ? "Sent " + unresolvedWhen(x.sent_at) : "Not sent")) + "</div>" +
+        '<div style="color:' + color + ';font-weight:600;margin-top:4px;">' + escapeHtml(x.state_label) + "</div>" +
+        "<div>" + escapeHtml(x.note + (x.amount_now !== undefined && !x.voided ? " The charge is now " + (x.amount_now == null ? "not priced" : money(x.amount_now)) + "." : "")) + "</div>" +
+        '<div style="color:var(--muted);">' + escapeHtml(x.cap_room) + "</div></div>";
+    }).join("");
+    return head + warn.map(function (w) { return box("var(--warn)", "⚠ " + w); }).join("") +
+      (items.length ? box("var(--text)", items.length + " unresolved. Nothing is sent from here.") + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:8px;">' + cards + "</div>"
+        : warn.length ? "" : box("var(--ok)", "✓ None. Nothing UPS sent is waiting for an answer from MFL.")) +
+      '<p class="fo-row-hint">Checked ' + escapeHtml(unresolvedWhen(got.at)) + ".</p>";
+  }
+  async function renderUnresolvedCharges() {
+    const box = $("#fo-saladj-open");
+    if (!box) return;
+    if (!(STATE.me && STATE.me.isAdmin)) { box.innerHTML = ""; return; }
+    const wrap = function (h) { box.innerHTML = '<div class="fo-card">' + h + "</div>"; };
+    wrap(unresolvedHtml({ loading: true }));
+    let got = { status: 0, data: null };
+    try {
+      const r = await fetch(appendViewerSessionQuery(apiUrl("/admin/salary-adjustments/unresolved") + "?L=" + encodeURIComponent(LEAGUE_ID)), { credentials: "omit", cache: "no-store" });
+      got = { status: r.status, data: r.ok ? await r.json() : null };
+    } catch (e) { got = { status: 0, data: null }; }
+    got.at = new Date().toISOString();
+    wrap(unresolvedHtml(got));
   }
   async function renderSalaryAdjustmentsTab() {
     const body = $("#fo-saladj-body");
