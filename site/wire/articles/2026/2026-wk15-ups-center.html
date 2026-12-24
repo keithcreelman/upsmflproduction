@@ -1,0 +1,1312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UPS Center: Week 15 &middot; Four Champions. One Crown.</title>
+<!--wire-meta
+  UPS Center, Week 16 playoff edition. Rebuild the index with: python pipelines/etl/wire/wire.py index
+  familyId: weekly
+  season: 2026
+  week: 15
+  status: live
+  publishedAt: 2026-12-24T12:01:00Z
+  tags: ups-center
+  heroValue:
+  heroLabel:
+  order:
+  featured: no
+  leadTable:
+-->
+<!--wire-provenance
+  pack: 2026-wk15-playoff-edition (editor build, build_wk16.py)
+  packGeneratedAtUtc: 2026-12-24T12:00:57Z
+  engine: ups-center-auto (ups_center_issue.py, story format); claims 5a3667b38946; gaps 1
+-->
+<style data-wire-style="tokens+article" data-wire-style-sha="sha256-dddeb110">
+/* GENERATED - do not edit here.
+   Source: site/wire/wire_tokens.css + site/wire/wire_article.css
+   data-wire-style-sha above is sha256(tokens + LF + article)[:8]; `verify`
+   recomputes it and fails any article whose stamp has gone stale.
+   Regenerate: python pipelines/etl/wire/wire.py restyle */
+/* UPS Wire — design tokens. SINGLE SOURCE OF TRUTH for the Wire's look.
+ *
+ * THE UPS CENTER SET (Keith 2026-09-17: "I'd rather everything the Wire match
+ * UPS Center"), taken from a photo of Stuart Scott and Rich Eisen at the 1990s
+ * SportsCenter desk: sand-tan walls washed with purple light at the edges, a
+ * charcoal logo panel, a brushed-steel desk, Stuart in a dark suit and Rich in
+ * tan. One committed look -- it replaced the dark green/gold almanac palette
+ * ported from docs/design/ups_nfl_comps_reference.html.
+ *
+ * This file + wire_article.css are INLINED into every article at build time
+ * so an article stays self-contained (it renders inside MFL, at its own Pages
+ * URL, and as a Claude Artifact with no network access). Keep this file small
+ * and stable — every byte here is paid for once per article.
+ *
+ * RULES (see site/wire/README.md):
+ *   - No vh/svh/dvh units. Inside an auto-sized iframe 100vh equals the height
+ *     we just set, so the frame grows on every beacon tick, forever. vw is fine.
+ *   - No webfonts. System stack only -- the display stack reaches for a
+ *     condensed face first (Avenir Next Condensed on Apple devices).
+ *
+ * ONE THEME ON PURPOSE. The loader still stamps data-theme="dark" and some
+ * readers' systems prefer dark; the set is a lit studio, so every block below
+ * resolves to the same palette rather than inverting it.
+ *
+ * CONTRAST (measured, WCAG): --gold text on --surface 7.8:1, on --ground 4.9:1;
+ * --on-gold (white) on --gold 8.5:1; --ink-mute on --ground 5.1:1; --cool on
+ * --ground 4.9:1; --brick on --ground 4.7:1; --up on --ground 5.2:1.
+ */
+
+:root {
+  --ground: #DAC2A6;        /* the set wall */
+  --edge: #B793C9;          /* purple light at the wall's edges */
+  --surface: #FAF4EC;       /* lit panels */
+  --surface-2: #EFE3D3;
+  --line: #DCCAB4;
+  --line-2: #C6AD92;
+  --ink: #211A1D;
+  --ink-dim: #3E3438;
+  --ink-mute: #54474C;
+  --gold: #5F3F7A;          /* the accent: purple, for text AND fills */
+  --gold-dim: #9D7FB5;      /* rules, borders, hover edges */
+  --gold-deep: #56396F;
+  --on-gold: #FFFFFF;       /* text on an accent fill -- never --ground (3.8:1) */
+  --brick: #922B25;         /* down / bad */
+  --up: #1B5432;            /* up / good */
+  --cool: #5E4A3C;          /* bronze: the secondary accent */
+  --charcoal: #332C2E;      /* the logo panel */
+  --charcoal-edge: #5B4F52;
+  --on-charcoal: #F6EFE6;   /* 11.9:1 */
+  --on-charcoal-accent: #D2B3E3;  /* lavender on the panel, 7.3:1 */
+  --on-suit-tan: #1F1A1C;   /* Rich's chip, 5.6:1 */
+  --suit-dark: #26252E;     /* Stuart */
+  --suit-tan: #A88E78;      /* Rich */
+  --steel-hi: #F1F3F5;      /* the desk */
+  --steel: #C3C8CE;
+  --steel-lo: #8E959D;
+
+  --display: "Avenir Next Condensed", "Bahnschrift SemiCondensed", "Roboto Condensed", "Arial Narrow",
+             "Helvetica Neue", Arial, sans-serif;
+  --body: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  --maxw: 68rem;
+  /* Article reading column: about 75 characters of 17px sans per line. */
+  --measure: 40rem;
+  color-scheme: light;
+}
+
+/* The same palette, re-stated at the specificity the loader's data-theme stamp
+   and a dark OS preference would otherwise win at. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #DAC2A6; --surface: #FAF4EC; --surface-2: #EFE3D3; --line: #DCCAB4;
+    --ink: #211A1D; --ink-dim: #3E3438; --ink-mute: #54474C;
+    --gold: #5F3F7A; --gold-dim: #9D7FB5; --brick: #922B25; --cool: #5E4A3C;
+  }
+}
+:root[data-theme="dark"], :root[data-theme="light"] {
+  --ground: #DAC2A6; --surface: #FAF4EC; --surface-2: #EFE3D3; --line: #DCCAB4;
+  --ink: #211A1D; --ink-dim: #3E3438; --ink-mute: #54474C;
+  --gold: #5F3F7A; --gold-dim: #9D7FB5; --brick: #922B25; --cool: #5E4A3C;
+  color-scheme: light;
+}
+
+/* The reference put min-height:100vh on .page. Dropped deliberately (see the
+   vh rule above); this fills the viewport standalone without the feedback loop. */
+html { background: var(--ground); }
+
+* { box-sizing: border-box; }
+
+/* UPS Wire — article components.
+ *
+ * Ported from docs/design/ups_nfl_comps_reference.html (lines 51-195), class
+ * names prefixed .wire- so nothing collides with MFL's own stylesheet or with
+ * another hub. Everything is scoped under .wire-page: this file is loaded by
+ * the shell too, and bare `table`/`ul`/`footer` selectors would leak into it.
+ *
+ * INLINED into every article at build time alongside wire_tokens.css. Same
+ * rules apply: no vh/svh/dvh units (vw is fine), no webfonts.
+ *
+ * READING TYPE (2026-09-10). The first published team reviews set 16px body
+ * copy across a 62rem column -- about 125 characters a line -- with ZERO space
+ * between paragraphs, so every article read as one grey slab. Articles now sit
+ * in a --measure column, paragraphs are spaced by the section's flex gap, the
+ * first paragraph after a section heading is set as a lede, and section
+ * headings are real headings rather than 11px labels.
+ *
+ * Labels never go below 0.72rem.
+ */
+
+/* ---------- page frame ---------- */
+.wire-page {
+  background: var(--ground);
+  /* Purple light at the wall's edges, kept inside the page padding (min 1rem)
+     so no text ever sits on it -- small labels on the purple measured 3.2:1. */
+  box-shadow: inset 0.75rem 0 1.1rem -0.55rem var(--edge), inset -0.75rem 0 1.1rem -0.55rem var(--edge);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 1.06rem;
+  line-height: 1.6;
+  padding: clamp(1rem, 4vw, 3rem) clamp(1rem, 5vw, 2rem) 5rem;
+}
+.wire-wrap { max-width: var(--maxw); margin: 0 auto; display: flex; flex-direction: column; gap: 2.5rem; }
+.wire-wrap.wire-article { max-width: var(--measure); gap: 2rem; }
+.wire-page button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* ---------- hero ---------- */
+.wire-hero { display: flex; flex-direction: column; gap: 0.85rem; padding-bottom: 1.25rem; position: relative; }
+.wire-hero::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 0.6rem; border-radius: 3px;
+  background: linear-gradient(var(--steel-hi), var(--steel) 55%, var(--steel-lo));
+}
+.wire-eyebrow {
+  font-family: var(--display);
+  font-size: 0.74rem; font-weight: 700; letter-spacing: 0.16em;
+  text-transform: uppercase; color: var(--gold);
+}
+/* Scoped to the hero: a bare `.wire-page h1` also beat the shell's wordmark. */
+.wire-hero h1 {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(1.85rem, 5.6vw, 2.9rem);
+  line-height: 1.07;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+  margin: 0;
+}
+.wire-dek {
+  font-size: clamp(1.08rem, 2.4vw, 1.22rem);
+  line-height: 1.5;
+  color: var(--ink-dim);
+  max-width: 60ch;
+  margin: 0;
+}
+
+/* An optional hero photo, its OWN block above the eyebrow/title/dek -- not a
+   background behind them. The source art already carries its own "UPS WIRE"
+   title baked in, so overlaying the article's real headline on top of it
+   doubled up two competing titles in the same space and neither read
+   cleanly. A plain image block sidesteps that: nothing needs to stay legible
+   over anything else. */
+.wire-hero-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  margin: 0 0 0.35rem;
+}
+
+/* ---------- key numbers under the dek ---------- */
+.wire-kpis {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(5.6rem, 1fr));
+  gap: 0.9rem 1.1rem; padding: 0.9rem 0; margin-top: 0.35rem;
+  border-block: 1px solid var(--line);
+}
+/* space-between: a label that wraps to two lines must not knock its value out
+   of line with the values beside it. */
+.wire-kpi { display: flex; flex-direction: column; justify-content: space-between; gap: 0.2rem; min-width: 0; }
+.wire-kpi-l {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-mute);
+  line-height: 1.25;
+}
+.wire-kpi-v {
+  font-family: var(--mono); font-size: 1.2rem; line-height: 1.1;
+  color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+@media (max-width: 34rem) { .wire-kpi-v { font-size: 1.05rem; } }
+.wire-kpi-v small { font-size: 0.72rem; color: var(--ink-mute); margin-left: 0.2rem; }
+.wire-kpi-lead .wire-kpi-v { color: var(--gold); }
+
+/* ---------- method / "how this was built" panel ---------- */
+/* Sits at the END of the article, above the footer: it is reference material,
+   and at the top it pushed the first sentence below a phone's first screen. */
+.wire-method {
+  border-left: 3px solid var(--gold-dim); border-radius: 0 10px 10px 0;
+  background: var(--surface);
+  padding: 1rem 1.15rem;
+  display: flex; flex-direction: column; gap: 0.5rem;
+  font-size: 0.92rem;
+  color: var(--ink-dim);
+}
+.wire-method b { color: var(--ink); font-weight: 700; }
+.wire-method .wire-mh {
+  font-family: var(--display); font-size: 0.74rem; font-weight: 700;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold);
+}
+.wire-method summary.wire-mh { cursor: pointer; list-style: none; }
+.wire-method summary.wire-mh::-webkit-details-marker { display: none; }
+.wire-method summary.wire-mh::before {
+  content: "\25B8"; display: inline-block; margin-right: 0.45rem;
+  transition: transform 0.12s ease;
+}
+.wire-method details[open] > summary.wire-mh::before { transform: rotate(90deg); }
+.wire-method summary.wire-mh:hover { color: var(--ink); }
+.wire-method-count { color: var(--ink-mute); font-weight: 400; letter-spacing: 0.08em; }
+.wire-method-body {
+  display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.7rem;
+}
+
+@media print {
+  /* Force the disclosure open on paper -- a caveat nobody can click to is a
+     caveat nobody reads. */
+  .wire-method details > *:not(summary) { display: block !important; }
+  .wire-method-body { display: flex !important; }
+}
+
+/* ---------- tables ---------- */
+/* No min-width: the old 44rem floor made every table about twice the width of
+   a phone. Wide tables carry .wire-stack instead and fold into label/value
+   rows on a narrow screen (see the media query below). */
+.wire-tablewrap { overflow-x: auto; border: 1px solid var(--line-2); background: var(--surface); border-radius: 10px; }
+.wire-page table { border-collapse: collapse; width: 100%; }
+.wire-page th, .wire-page td { padding: 0.55rem 0.75rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+.wire-page td { font-size: 0.93rem; line-height: 1.45; }
+.wire-page th {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ink-mute); background: var(--surface-2);
+}
+.wire-page tbody tr:last-child td { border-bottom: none; }
+.wire-page td.wire-num, .wire-page th.wire-num {
+  font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; font-size: 0.86rem;
+}
+/* Values only: a long numeric HEADER must still be free to wrap. */
+.wire-page td.wire-num { white-space: nowrap; }
+.wire-page td.wire-owner { font-weight: 700; font-family: var(--display); letter-spacing: -0.01em; }
+.wire-page td.wire-comp {
+  font-family: var(--display); font-weight: 700; font-size: 0.8rem;
+  letter-spacing: 0.02em; text-transform: uppercase; color: var(--cool);
+}
+.wire-page td.wire-rings { font-family: var(--mono); color: var(--gold); letter-spacing: 0.1em; text-align: center; }
+.wire-zero { color: var(--ink-mute); }
+/* A sentence-length column keeps a readable width; the wrap scrolls sideways. */
+.wire-page th.wire-long, .wire-page td.wire-long { min-width: 17rem; }
+.wire-page th.wire-longer, .wire-page td.wire-longer { min-width: 30rem; }
+/* stack:"always" -- the phone card layout at every width (short tables of sentences). */
+.wire-stack-all table, .wire-stack-all tbody, .wire-stack-all tr, .wire-stack-all td { display: block; width: 100%; }
+.wire-stack-all thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.wire-stack-all tr { padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--line); }
+.wire-stack-all tbody tr:last-child { border-bottom: none; }
+.wire-page .wire-stack-all td, .wire-page .wire-stack-all td.wire-num, .wire-page .wire-stack-all td.wire-long, .wire-page .wire-stack-all td.wire-longer {
+  display: grid; grid-template-columns: minmax(7rem, 26%) 1fr; gap: 0.8rem;
+  padding: 0.18rem 0; border: none; text-align: left; white-space: normal; min-width: 0;
+}
+.wire-stack-all td::before {
+  content: attr(data-label);
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute);
+  padding-top: 0.12rem;
+}
+
+@media (max-width: 34rem) {
+  .wire-page th, .wire-page td { padding: 0.5rem 0.55rem; }
+  .wire-stack table, .wire-stack tbody, .wire-stack tr, .wire-stack td { display: block; width: 100%; }
+  .wire-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .wire-stack tr { padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--line); }
+  .wire-stack tbody tr:last-child { border-bottom: none; }
+  .wire-page .wire-stack th.wire-long, .wire-page .wire-stack td.wire-long,
+  .wire-page .wire-stack th.wire-longer, .wire-page .wire-stack td.wire-longer { min-width: 0; }
+  .wire-page .wire-stack td, .wire-page .wire-stack td.wire-num {
+    display: grid; grid-template-columns: minmax(5.5rem, 34%) 1fr; gap: 0.7rem;
+    padding: 0.16rem 0; border: none; text-align: left; white-space: normal;
+  }
+  .wire-stack td::before {
+    content: attr(data-label);
+    font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute);
+    padding-top: 0.12rem;
+  }
+}
+
+/* ---------- section headers ---------- */
+.wire-sechead {
+  font-family: var(--display);
+  font-size: clamp(1.35rem, 3.8vw, 1.65rem); font-weight: 800;
+  line-height: 1.15; letter-spacing: -0.012em;
+  color: var(--ink); text-wrap: balance;
+  padding-bottom: 0.55rem; border-bottom: 2px solid var(--gold-dim);
+  margin: 0 0 0.35rem;
+}
+
+/* ---------- cards ---------- */
+.wire-cards { display: flex; flex-direction: column; gap: 1rem; }
+.wire-card {
+  background: var(--surface);
+  border: 1px solid var(--line-2); border-top: 3px solid var(--gold); border-radius: 10px;
+  padding: 1.15rem clamp(1rem, 3vw, 1.5rem) 1.3rem;
+  display: flex; flex-direction: column; gap: 0.8rem;
+}
+.wire-chead { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; }
+.wire-rank {
+  font-family: var(--mono); font-size: 0.95rem; font-weight: 700;
+  color: var(--ink-mute); font-variant-numeric: tabular-nums;
+}
+.wire-cname {
+  font-family: var(--display); font-weight: 800;
+  font-size: clamp(1.15rem, 3.4vw, 1.5rem);
+  letter-spacing: -0.015em; text-transform: uppercase; margin: 0;
+}
+.wire-badge {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--on-gold); background: var(--cool);
+  padding: 0.22rem 0.55rem; white-space: nowrap; border-radius: 3px;
+}
+
+/* ---------- stat strip ---------- */
+.wire-strip { display: flex; flex-wrap: wrap; gap: 1.1rem; padding: 0.55rem 0; border-block: 1px solid var(--line); }
+.wire-stat { display: flex; flex-direction: column; gap: 0.1rem; }
+.wire-slabel {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-mute);
+}
+.wire-sval { font-family: var(--mono); font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.wire-sval.wire-gold { color: var(--gold); }
+.wire-sval.wire-bad { color: var(--brick); }
+
+/* ---------- meter bar (pure CSS, no SVG) ---------- */
+.wire-apbar { flex: 1 1 9rem; min-width: 8rem; display: flex; flex-direction: column; gap: 0.28rem; justify-content: center; }
+.wire-track { height: 5px; background: var(--surface-2); border: 1px solid var(--line); position: relative; }
+.wire-fill { position: absolute; inset: 0 auto 0 0; background: var(--cool); }
+
+/* ---------- prose ---------- */
+.wire-page ul { margin: 0; padding-left: 1.05rem; display: flex; flex-direction: column; gap: 0.42rem; }
+.wire-page li { font-size: 0.98rem; }
+.wire-page li b { color: var(--ink); }
+.wire-page p { margin: 0; }
+.wire-flag { color: var(--brick); font-weight: 700; }
+
+/* The opening paragraph of every section, and an explicit lead, read larger:
+   it is where the eye lands after a page turn. */
+.wire-sechead + p, .wire-page p.wire-lede { font-size: 1.2rem; line-height: 1.55; }
+
+.wire-page blockquote {
+  margin: 0; padding: 0.7rem 0.95rem;
+  background: var(--surface); border: 1px solid var(--line-2); border-left: 4px solid var(--gold); border-radius: 8px;
+  color: var(--ink); font-style: normal; font-size: 1rem;
+}
+.wire-page blockquote span { color: var(--ink-mute); font-style: normal; font-size: 0.88rem; }
+
+/* ---------- superlatives ---------- */
+.wire-supers { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.9rem; }
+.wire-super { background: var(--surface); border: 1px solid var(--line-2); border-top: 3px solid var(--gold); border-radius: 10px; padding: 1rem 1.1rem; }
+.wire-super h3 {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.13em; text-transform: uppercase; color: var(--gold);
+  margin: 0 0 0.45rem;
+}
+.wire-super p { margin: 0; font-size: 0.95rem; color: var(--ink-dim); }
+.wire-super p b { color: var(--ink); }
+
+.wire-page footer { color: var(--ink-mute); font-size: 0.85rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+
+/* ---------- figures (tables and inline SVG charts) ---------- */
+.wire-fig { margin: 0.4rem 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.wire-fig-title {
+  font-family: var(--display); font-size: 0.98rem; font-weight: 700;
+  letter-spacing: -0.005em; color: var(--ink); margin: 0;
+}
+.wire-fig svg { width: 100%; height: auto; display: block; }
+.wire-fig figcaption { font-size: 0.86rem; line-height: 1.5; color: var(--ink-mute); }
+.wire-fig details { font-size: 0.86rem; color: var(--ink-dim); }
+.wire-fig summary { cursor: pointer; color: var(--gold); font-family: var(--display); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; }
+
+/* ---------- section paging ("flip through") ---------- */
+/* Default state is every section visible — that IS the graceful degradation.
+   The runtime adds .wire-paged to <html> only once it has booted, so printing,
+   a JS-less Artifact sandbox, or a broken script all read as one long scroll.
+   Sections are flex columns so the GAP spaces the paragraphs. */
+.wire-sec { display: flex; flex-direction: column; gap: 1.15rem; }
+.wire-paged .wire-sec { display: none; }
+.wire-paged .wire-sec.wire-on { display: flex; }
+
+/* .wire-js gates the rail, .wire-paged gates section visibility. Two classes,
+   not one, so "Read all" can drop paging without hiding the control that turns
+   it back on. ONE ROW, always: pills are numbers (full titles ride in the
+   title/aria-label) because five wrapped titles were five rows on a phone. */
+.wire-rail {
+  display: none; flex-wrap: nowrap; align-items: center; gap: 0.35rem;
+  overflow-x: auto; padding-bottom: 0.8rem; border-bottom: 1px solid var(--line);
+}
+.wire-js .wire-rail { display: flex; }
+/* Inset, because the rail's overflow-x clips anything drawn outside a button. */
+.wire-rail button:focus-visible { outline-offset: -3px; }
+.wire-rail-pill,
+.wire-rail-nav,
+.wire-rail-all {
+  font-family: var(--display); font-size: 0.74rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink-dim); background: var(--surface);
+  border: 1px solid var(--line); padding: 0.45rem 0.6rem; border-radius: 5px;
+  cursor: pointer; line-height: 1; flex: 0 0 auto;
+}
+.wire-rail-pill { min-width: 2.1rem; font-family: var(--mono); letter-spacing: 0; }
+.wire-rail-pill:hover, .wire-rail-nav:hover, .wire-rail-all:hover { color: var(--ink); border-color: var(--gold-dim); }
+.wire-rail-pill[aria-current="true"] { color: var(--on-gold); background: var(--gold); border-color: var(--gold); }
+.wire-rail-nav[disabled] { opacity: 0.35; cursor: default; }
+.wire-rail-nav[disabled]:hover { color: var(--ink-dim); border-color: var(--line); }
+.wire-rail-all { margin-left: auto; color: var(--gold); }
+.wire-rail-named .wire-rail-pill { font-family: var(--display); letter-spacing: 0.06em; padding: 0.5rem 0.75rem; }
+.wire-rail-named .wire-rail-pill b { color: var(--gold); margin-right: 0.35rem; }
+.wire-rail-named .wire-rail-pill[aria-current="true"] b { color: var(--on-gold); }
+.wire-rail-count { font-family: var(--mono); font-size: 0.78rem; color: var(--ink-mute); font-variant-numeric: tabular-nums; }
+
+/* End-of-section pager. A reader who finishes a long section on a phone should
+   not have to scroll back up to the rail to turn the page. */
+.wire-secnav { display: none; }
+.wire-paged .wire-secnav {
+  display: flex; gap: 0.6rem; margin-top: 0.8rem; padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
+}
+.wire-secnav button {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem;
+  text-align: left; font: inherit; color: var(--ink); cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line-2); padding: 0.75rem 0.9rem; border-radius: 8px;
+}
+.wire-secnav button:hover { border-color: var(--gold-dim); }
+.wire-secnav .wire-secnav-fwd { align-items: flex-end; text-align: right; border-color: var(--gold-dim); }
+.wire-secnav small {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold);
+}
+.wire-secnav span { font-family: var(--display); font-weight: 700; font-size: 1rem; line-height: 1.25; }
+
+/* ---------- Top nav. Hidden unless the runtime says we are embedded. ---------- */
+.wire-topbar { display: none; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
+.wire-embedded .wire-topbar { display: flex; }
+.wire-topnav { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.wire-navlink {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--gold); background: var(--surface); border: 1px solid var(--gold-dim);
+  padding: 0.4rem 0.7rem; cursor: pointer; line-height: 1; border-radius: 5px;
+}
+.wire-navlink:hover { color: var(--on-gold); background: var(--gold); }
+.wire-topbar-title { font-family: var(--display); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--on-charcoal); background: var(--charcoal); padding: 0.3rem 0.6rem; border-radius: 4px; margin-left: auto; }
+
+@media (max-width: 34rem) {
+  .wire-strip { gap: 0.85rem; }
+  .wire-apbar { flex-basis: 100%; }
+  /* The arrows duplicate the numbered pills and the end-of-section pager; on
+     a phone they pushed "Read all" off the edge of the rail. And a phone rail
+     WRAPS rather than scrolls, so a long article's "Read all" is never hidden. */
+  .wire-rail > .wire-rail-nav { display: none; }
+  .wire-rail { flex-wrap: wrap; overflow-x: visible; }
+  .wire-secnav span { font-size: 0.94rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wire-page *, .wire-page *::before { transition: none !important; }
+}
+
+/* ---------- play card ---------- */
+/* A callout for a big performance. Deliberately NOT an embedded clip -- see
+   wire_pack.Pack.playcard: nothing maps a (player, week) to a verified video,
+   and a wrong clip asserts a falsehood more convincingly than a wrong sentence.
+   Self-contained markup so the article still works with no network at all. */
+.wire-play {
+  border: 1px solid var(--line-2); border-left: 4px solid var(--gold); border-radius: 10px;
+  background: var(--surface); padding: 0.9rem 1.1rem;
+  display: flex; flex-direction: column; gap: 0.3rem;
+}
+/* Real, hosted assets (MFL's own player-photo archive + franchise logo) --
+   see render_playcard's own comment for why no fake/placeholder video ships
+   here but a real photo does. Keith 2026-09-16: "The Team's Logo is WAYYYYY
+   to small" -- a corner badge over the headshot read as decorative, not an
+   affiliation. The mark now sits beside the photo at real size, its own
+   clearly legible element, not a dot fighting the photo for space. */
+.wire-play-media { display: flex; align-items: flex-start; gap: 0.5rem; flex: 0 0 auto; }
+.wire-play-photo {
+  width: 4.5rem; height: 4.5rem; border-radius: 6px; object-fit: cover;
+  background: var(--surface-2); border: 1px solid var(--line); display: block;
+}
+.wire-play-photo-placeholder {
+  display: flex; align-items: center; justify-content: center;
+}
+.wire-play-photo-placeholder::before {
+  content: "\1F3C8"; font-size: 1.6rem; opacity: 0.5;
+}
+.wire-play-logo {
+  width: 3.5rem; height: 3.5rem; border-radius: 8px; object-fit: contain;
+  background: var(--surface-2); border: 1px solid var(--line); padding: 0.2rem; display: block;
+}
+@media (max-width: 30rem) {
+  .wire-play-photo, .wire-play-logo { width: 3.25rem; height: 3.25rem; }
+}
+.wire-play:has(> .wire-play-media) { flex-direction: row; align-items: flex-start; gap: 0.9rem; }
+.wire-play-body { display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 auto; min-width: 0; }
+.wire-play-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.wire-play-name {
+  font-family: var(--display); font-weight: 800; font-size: 1.05rem;
+  letter-spacing: -0.01em; text-transform: uppercase; color: var(--ink);
+}
+.wire-play-meta, .wire-play-owner {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-mute);
+}
+.wire-play-score {
+  font-family: var(--mono); font-size: 2rem; line-height: 1;
+  color: var(--gold); font-variant-numeric: tabular-nums;
+}
+.wire-play-line { font-size: 0.95rem; color: var(--ink-dim); }
+.wire-play-note {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--cool);
+}
+.wire-play-watch {
+  align-self: flex-start; margin-top: 0.35rem;
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--gold); text-decoration: none;
+  border-bottom: 1px solid var(--gold-dim); padding-bottom: 0.1rem;
+}
+.wire-play-watch:hover { color: var(--ink); border-bottom-color: var(--ink); }
+.wire-play-video { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+.wire-play-vsrc {
+  font-family: var(--display); font-size: 0.66rem; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute);
+}
+
+/* ---------- per-game drilldown ---------- */
+/* The games section reads as a summary at a glance, with any single game
+   openable for the breakdown. Closed by default so covering every result does
+   not produce a wall. */
+.wire-games { display: flex; flex-direction: column; gap: 0.4rem; }
+.wire-game { border: 1px solid var(--line-2); background: var(--surface); border-radius: 8px; }
+.wire-game[open] { border-left: 3px solid var(--gold); }
+.wire-game-sum {
+  cursor: pointer; list-style: none; padding: 0.7rem 0.9rem;
+  display: flex; align-items: baseline; gap: 0.7rem; flex-wrap: wrap;
+}
+.wire-game-sum::-webkit-details-marker { display: none; }
+.wire-game-sum::before {
+  content: "\25B8"; color: var(--gold); transition: transform 0.12s ease;
+}
+.wire-game[open] > .wire-game-sum::before { transform: rotate(90deg); }
+.wire-game-teams {
+  font-family: var(--display); font-weight: 700; font-size: 0.85rem;
+  letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink);
+}
+.wire-game-teams em { color: var(--ink-mute); font-style: normal; font-weight: 400; }
+.wire-game-score {
+  font-family: var(--mono); font-size: 0.85rem; color: var(--gold);
+  font-variant-numeric: tabular-nums; margin-left: auto;
+}
+.wire-game-tag {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--on-gold); background: var(--cool); padding: 0.15rem 0.4rem; border-radius: 3px;
+}
+.wire-game-body {
+  padding: 0 0.9rem 0.8rem; display: flex; flex-direction: column; gap: 0.3rem;
+  border-top: 1px solid var(--line); padding-top: 0.7rem;
+}
+.wire-game-row { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.9rem; }
+.wire-game-row span:first-child {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-mute);
+  padding-top: 0.15rem;
+}
+.wire-game-row span:last-child { color: var(--ink-dim); text-align: right; }
+.wire-game-note { font-size: 0.88rem; color: var(--cool); font-style: italic; padding-top: 0.2rem; }
+
+@media print { .wire-game-body { display: flex !important; } }
+
+/* ---------- game deck (flip through full game pages) ---------- */
+.wire-gamedeck { display: flex; flex-direction: column; gap: 1rem; }
+.wire-gamedeck-rail { display: none; flex-wrap: wrap; align-items: center; gap: 0.35rem;
+  padding-bottom: 0.8rem; border-bottom: 1px solid var(--line); }
+.wire-deck-on .wire-gamedeck-rail { display: flex; }
+/* The bottom copy (same rail, same behavior -- see initGameDeck) sits after
+   the last division and before whatever the article places next, so a
+   border-top instead of border-bottom separates it from the page above. */
+.wire-gamedeck-rail-bottom { border-bottom: none; border-top: 1px solid var(--line);
+  padding-bottom: 0; padding-top: 0.8rem; margin-top: 0.2rem; }
+.wire-gamepill {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-mute); background: var(--surface);
+  border: 1px solid var(--line-2); padding: 0.4rem 0.6rem; cursor: pointer; line-height: 1; border-radius: 5px;
+}
+.wire-gamepill:hover { color: var(--ink); border-color: var(--gold-dim); }
+.wire-gamepill[aria-current="true"] { color: var(--on-gold); background: var(--gold); border-color: var(--gold); }
+
+.wire-gamepage { display: block; }
+.wire-deck-on .wire-gamepage { display: none; }
+.wire-deck-on .wire-gamepage.wire-on { display: block; }
+
+.wire-gamepage-head { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
+.wire-gamepage-kicker {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold);
+}
+.wire-gamepage-score { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.wire-gp-team {
+  font-family: var(--display); font-weight: 800; font-size: clamp(1rem, 2.6vw, 1.35rem);
+  text-transform: uppercase; letter-spacing: -0.01em; color: var(--ink);
+}
+.wire-gp-num {
+  font-family: var(--mono); font-size: clamp(1.1rem, 3vw, 1.6rem);
+  color: var(--gold); font-variant-numeric: tabular-nums;
+}
+.wire-gp-dash { color: var(--ink-mute); }
+.wire-gp-lose { color: var(--ink-mute); }
+
+/* tale of the tape */
+.wire-tott { border: 1px solid var(--line-2); background: var(--surface); margin-bottom: 1rem; border-radius: 8px; overflow: hidden; }
+.wire-tott-head, .wire-tott-row {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  gap: 0.6rem; padding: 0.45rem 0.8rem;
+}
+.wire-tott-head {
+  background: var(--surface-2); border-bottom: 1px solid var(--line);
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-mute);
+}
+.wire-tott-head span:first-child { text-align: left; }
+.wire-tott-head span:last-child { text-align: right; }
+.wire-tott-row { border-bottom: 1px solid var(--line); }
+.wire-tott-row:last-child { border-bottom: none; }
+.wire-tott-v {
+  font-family: var(--mono); font-size: 0.9rem; color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+.wire-tott-row .wire-tott-v:first-child { text-align: left; }
+.wire-tott-row .wire-tott-v:last-child { text-align: right; }
+.wire-tott-win { color: var(--gold); font-weight: 700; }
+.wire-tott-l {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute);
+  white-space: nowrap;
+}
+.wire-gamepage-body { display: flex; flex-direction: column; gap: 0.3rem; }
+
+/* Kicker + division tag on one line above the score. The division tag matters:
+   a reader cannot tell a division rival from a stranger by the owners' names,
+   and four automatic playoff bids are decided inside those groups. */
+.wire-gamepage-tags { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.wire-game-tag-div { background: var(--gold); color: var(--on-gold); }
+
+/* The writer's own paragraph about THIS matchup -- set larger than body copy
+   because on a game page it is the article, not a caption. */
+.wire-game-blurb {
+  font-size: 1.05rem; line-height: 1.62; color: var(--ink-dim);
+  border-left: 2px solid var(--gold-dim); padding-left: 0.9rem; margin-bottom: 1.1rem;
+}
+.wire-game-blurb p { margin: 0 0 0.6rem; }
+.wire-game-blurb p:last-child { margin-bottom: 0; }
+
+/* A card inside a game page sits tighter than one breaking up body copy. */
+.wire-gamepage .wire-play { margin: 1rem 0; }
+.wire-gamepage blockquote { margin-top: 1rem; }
+
+@media print { .wire-deck-on .wire-gamepage { display: block !important; } }
+
+/* Sortable table headers (the article runtime wires these up). */
+th.wire-sortable { cursor: pointer; user-select: none; -webkit-user-select: none; }
+th.wire-sortable:hover,
+th.wire-sortable:focus-visible { color: var(--wire-ink, inherit); text-decoration: underline; }
+th.wire-sortable::after { content: " \2195"; opacity: .28; font-size: .85em; }
+th.wire-sortable[aria-sort="ascending"]::after { content: " \2191"; opacity: .9; }
+th.wire-sortable[aria-sort="descending"]::after { content: " \2193"; opacity: .9; }
+@media (max-width: 700px) { th.wire-sortable::after { content: ""; } }
+
+/* ---------- the desk: two anchors trading the week, plus an occasional guest ---------- */
+/* Keith 2026-09-15: "Stuart: line passes it to Rich." Each line carries its
+   speaker as a generated label; with no CSS it still reads "Stuart: ...".
+   "boomer" added 2026-09-29 for a guest-host segment tossed to and from inside
+   the desk -- same markup, same rule, its own badge color so a reader can tell
+   at a glance the desk handed the mic to someone else. */
+.wire-desk-line { padding: 0.6rem 0.9rem; background: var(--surface); border: 1px solid var(--line-2); border-radius: 8px; }
+.wire-desk-who {
+  display: inline-block; font-family: var(--display); font-weight: 800; font-size: 0.76rem;
+  letter-spacing: 0.12em; text-transform: uppercase; margin-right: 0.5rem;
+  padding: 0.2rem 0.55rem; border-radius: 4px; vertical-align: 0.08em;
+}
+.wire-desk-stuart .wire-desk-who { color: var(--on-charcoal); background: var(--suit-dark); }
+.wire-desk-rich .wire-desk-who { color: var(--on-suit-tan); background: var(--suit-tan); }
+.wire-desk-boomer .wire-desk-who { color: var(--on-gold); background: var(--gold); }
+.wire-sechead + p.wire-desk-line { font-size: 1.12rem; }
+.wire-sec > .wire-desk-line + .wire-desk-line { margin-top: -0.55rem; }
+.wire-pot-desk { border-left: 0; padding-left: 0; }
+.wire-pot-desk .wire-desk-line { margin: 0 0 0.65rem; }
+
+/* ---------- pots: every game a division played, on one page ---------- */
+.wire-pot-banner .wire-gp-team { font-size: clamp(1.2rem, 3.2vw, 1.7rem); }
+.wire-potpage .wire-fig { margin: 0.4rem 0 0.2rem; }
+.wire-pot-lines { display: flex; flex-direction: column; gap: 0.3rem; margin: 0.9rem 0; }
+.wire-pot-line {
+  display: grid; grid-template-columns: 1fr auto auto auto 1fr auto;
+  gap: 0.5rem; align-items: baseline; font-size: 0.95rem;
+}
+.wire-pot-line .wire-gp-num { font-size: 1.05rem; }
+.wire-pot-w { color: var(--ink); font-weight: 700; text-align: right; }
+.wire-pot-l { color: var(--ink-mute); }
+.wire-pot-margin { color: var(--ink-mute); font-size: 0.8rem; font-family: var(--mono); }
+@media (max-width: 520px) {
+  .wire-pot-line { grid-template-columns: 1fr auto auto auto 1fr; }
+  .wire-pot-margin { display: none; }
+}
+
+/* ---------- UPS Center (Keith 2026-09-17) ---------- */
+/* The weekly show's own pieces, scoped under .uc so its short class names
+   (.lt, .card, .play, .division ...) can never reach another article. Ported
+   from the UPS Center mockup; colors are the shared tokens. */
+.uc *{box-sizing:border-box}
+.uc [hidden]{display:none!important}
+.uc button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.uc .mast > *{position:relative}
+.uc .anchors{font-family:var(--display);font-weight:600;font-size:clamp(1.05rem,2.4vw,1.3rem);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);margin:.25rem 0 .2rem}
+.uc .anchors b{color:var(--suit-dark);font-weight:800}
+.uc .anchors i{font-style:normal;color:var(--cool);font-weight:800}
+.uc .editions{font-family:var(--display);font-weight:600;font-size:1.2rem;color:var(--cool);margin:0 0 .9rem}
+.uc .label{font-family:var(--display);font-weight:700;font-size:.82rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin:2.2rem 0 .75rem;display:flex;flex-wrap:wrap;column-gap:.6rem;row-gap:.15rem;align-items:baseline}
+.uc .label small{font:inherit;color:var(--ink-mute);letter-spacing:.1em;flex:1 1 auto}
+.uc .label .seg{color:var(--on-gold);background:var(--gold);border-radius:3px;padding:0 .4rem}
+.uc .desk-lines{display:flex;flex-direction:column;gap:.55rem}
+.uc .lt{display:grid;grid-template-columns:6.2rem minmax(0,1fr);align-items:stretch;background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.uc .lt .who{font-family:var(--display);font-weight:800;font-size:.95rem;letter-spacing:.14em;text-transform:uppercase;display:flex;align-items:flex-start;justify-content:center;padding:.75rem .4rem}
+.uc .lt.stuart .who{background:var(--suit-dark);color:var(--on-charcoal)}
+.uc .lt.rich .who{background:var(--suit-tan);color:var(--on-suit-tan)}
+.uc .lt.boomer .who{background:var(--gold);color:var(--on-gold)}
+.uc .lt.kenny .who{background:var(--cool);color:var(--on-charcoal)}
+.uc a.rcpt{color:inherit;text-decoration:underline dotted var(--gold-dim);text-underline-offset:.18em}
+.uc a.rcpt:hover{text-decoration:underline solid var(--gold)}
+.uc a.rcpt:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:2px}
+.uc .lt p{margin:0;padding:.65rem .95rem;font-size:1.02rem;line-height:1.5}
+.uc .division{background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;padding:clamp(1rem,3vw,1.7rem);display:flex;flex-direction:column;gap:1rem}
+.uc .face{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:clamp(.6rem,2.5vw,1.6rem);padding-bottom:1rem;border-bottom:1px solid var(--line)}
+.uc .side{display:flex;flex-direction:column;gap:.45rem;align-items:center;text-align:center;min-width:0}
+.uc .plate{position:relative;width:100%;max-width:15rem;aspect-ratio:2.8/1;background:var(--charcoal);border:2px solid var(--charcoal-edge);border-radius:10px;overflow:hidden}
+.uc .plate img{position:absolute;inset:.4rem;width:calc(100% - .8rem);height:calc(100% - .8rem);object-fit:contain}
+.uc .side .nm{font-family:var(--display);font-weight:700;font-size:clamp(1.05rem,2.6vw,1.45rem);text-transform:uppercase;letter-spacing:.03em;line-height:1.1}
+.uc .side .rec{font-size:.8rem;color:var(--ink-mute)}
+.uc .final{text-align:center}
+.uc .final .k{font-family:var(--display);font-weight:700;font-size:.78rem;letter-spacing:.14em;color:var(--gold);text-transform:uppercase}
+.uc .final .n{font-family:var(--mono);font-weight:600;font-size:clamp(1.5rem,4.6vw,2.5rem);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.15}
+.uc .final .n .l{color:var(--ink-mute)}
+.uc .final .m{font-size:.8rem;color:var(--ink-dim)}
+.uc .headline{font-family:var(--display);font-weight:800;font-size:clamp(1.35rem,3.4vw,1.9rem);text-transform:uppercase;letter-spacing:.02em;line-height:1.1;margin:0;text-wrap:balance}
+.uc .recnote{color:var(--cool);font-size:.95rem;margin:0;max-width:72ch}
+.uc .standings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
+.uc .st{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:.55rem .7rem;display:flex;gap:.6rem;align-items:center;min-width:0}
+.uc .st img{width:3.6rem;height:1.6rem;object-fit:contain;flex:none}
+.uc .st .t{font-family:var(--display);font-weight:600;font-size:.95rem;line-height:1.1;min-width:0}
+.uc .st .t span{display:block;font-family:var(--mono);font-size:.8rem;color:var(--ink-mute);font-variant-numeric:tabular-nums}
+.uc blockquote.react{margin:0;padding:.8rem 1rem;border-left:3px solid var(--gold);background:var(--surface);border-radius:0 8px 8px 0}
+.uc blockquote.react p{margin:0;font-size:1.05rem;line-height:1.45}
+.uc blockquote.react footer{margin-top:.4rem;font-size:.8rem;color:var(--ink-mute)}
+.uc blockquote.react .ctx{display:block;font-style:italic}
+.uc .reel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}
+.uc .play{background:var(--surface);border:1px solid var(--line-2);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.uc .play .div{font-family:var(--display);font-weight:700;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--on-charcoal);background:var(--charcoal);padding:.25rem .8rem}
+.uc .play .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:.5rem;padding:.8rem .9rem 0;background:linear-gradient(180deg,var(--surface-2),var(--surface-2))}
+.uc .play .head{width:100%;aspect-ratio:600/436;object-fit:contain;object-position:bottom}
+.uc .play .crest{display:flex;flex-direction:column;gap:.5rem;padding-bottom:.8rem}
+.uc .play .crest .plate{max-width:none}
+.uc .play .pts{font-family:var(--mono);font-weight:600;font-size:2.4rem;line-height:1;color:var(--gold)}
+.uc .play .pts small{display:block;font-family:var(--display);font-size:.72rem;letter-spacing:.14em;color:var(--ink-mute)}
+.uc .play .body{padding:.8rem .95rem 1rem;display:flex;flex-direction:column;gap:.45rem;border-top:1px solid var(--line)}
+.uc .play .pname{font-family:var(--display);font-weight:800;font-size:1.6rem;text-transform:uppercase;line-height:1}
+.uc .play .pmeta{font-size:.85rem;color:var(--ink-dim)}
+.uc .play .box{margin:0;font-size:.95rem}
+.uc .clip{margin-top:.3rem;display:flex;align-items:center;gap:.75rem;border:1px solid var(--line-2);border-radius:8px;padding:.45rem;background:var(--surface);color:inherit;text-decoration:none;transition:border-color .15s}
+.uc .clip:hover,.uc .clip:focus-visible{border-color:var(--gold)}
+.uc .clip:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.uc .clip .thumb{position:relative;flex:none;width:7.5rem;aspect-ratio:16/9;border-radius:5px;overflow:hidden;background:var(--charcoal)}
+.uc .clip .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.uc .clip .ct{display:flex;flex-direction:column;gap:.15rem;min-width:0}
+.uc .clip .ct b{font-size:.82rem;font-weight:600;color:var(--ink);line-height:1.3}
+.uc .clip .ct small{font-size:.72rem;color:var(--ink-mute)}
+.uc .clip .tri{position:absolute;left:50%;top:50%;transform:translate(-35%,-50%);width:0;height:0;border-left:1rem solid var(--on-gold);border-top:.62rem solid transparent;border-bottom:.62rem solid transparent;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7))}
+.uc .tablebox{background:var(--surface);border:1px solid var(--line-2);border-radius:12px;overflow-x:auto}
+.uc table{width:100%;border-collapse:collapse;min-width:40rem}
+.uc th{font-family:var(--display);font-weight:700;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--cool);text-align:left;padding:.8rem .9rem;border-bottom:1px solid var(--line-2);white-space:nowrap}
+.uc td{padding:.5rem .9rem;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.uc tr:last-child td{border-bottom:none}
+.uc td.fr{display:flex;align-items:center;gap:.7rem;font-family:var(--display);font-weight:600;font-size:1rem}
+.uc td.fr img{width:4.2rem;height:1.6rem;object-fit:contain}
+.uc td .sub{color:var(--ink-mute);font-size:.82rem;margin-left:.3rem}
+.uc td.num{font-family:var(--mono);font-size:.9rem}
+.uc .up{color:var(--up)}
+.uc .down{color:var(--brick)}
+.uc .caption{color:var(--ink-mute);font-size:.82rem;margin:.6rem .2rem 0;max-width:80ch}
+.uc .prov{font-family:var(--display);font-weight:700;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--on-gold);background:var(--gold);border-radius:3px;padding:.1rem .45rem}
+.uc .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
+.uc .card{background:var(--surface);border:1px solid var(--line-2);border-top:3px solid var(--gold);border-radius:10px;padding:1rem 1.05rem;display:flex;flex-direction:column;gap:.55rem}
+.uc .card h3{margin:0;font-family:var(--display);font-weight:700;font-size:1rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.uc .card .lead{font-family:var(--display);font-weight:700;font-size:1.3rem;line-height:1.15}
+.uc .card dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:.3rem .7rem;font-size:.88rem}
+.uc .card dt{color:var(--ink-mute)}
+.uc .card dd{margin:0}
+.uc .card .src{margin-top:auto;padding-top:.5rem;border-top:1px solid var(--line);font-size:.76rem;color:var(--cool)}
+.uc .bb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.uc .bbl{min-width:0;background:var(--surface);border:1px solid var(--line-2);border-radius:10px;padding:.85rem .95rem}
+.uc .bbl h3{margin:0 0 .5rem;font-family:var(--display);font-weight:800;font-size:1.05rem;letter-spacing:.1em;text-transform:uppercase}
+.uc .bbl ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.uc .bbl li{display:grid;grid-template-columns:3.2rem minmax(0,1fr) auto 3.6rem;gap:.6rem;align-items:center;padding:.42rem 0;border-top:1px solid var(--line)}
+.uc .bbl li:first-child{border-top:none}
+.uc .bbl li img{width:3.2rem;height:1.3rem;object-fit:contain}
+.uc .bbl .bn{min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.uc .bbl .bn b{font-family:var(--display);font-weight:700;font-size:1.02rem;overflow-wrap:anywhere}
+.uc .bbl .bn small{font-size:.76rem;color:var(--ink-mute)}
+.uc .bbl .bp{font-family:var(--mono);font-size:.86rem;color:var(--ink-dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.uc .bbl .bp i{font-style:normal;color:var(--ink-mute)}
+.uc .bbl .bg{font-family:var(--mono);font-weight:600;font-size:.95rem;text-align:right;font-variant-numeric:tabular-nums}
+.uc .bbl td{white-space:normal}
+.uc .bbl .bn .xu{color:var(--cool);font-size:.74rem}
+.uc .bbl h3 .hx{font-family:var(--body);font-weight:500;font-size:.72rem;letter-spacing:.02em;text-transform:none;color:var(--ink-mute);margin-left:.35rem}
+.uc .play .xline{margin:0;font-size:.86rem;color:var(--cool)}
+.uc .card dl.also{padding-top:.5rem;border-top:1px dashed var(--line)}
+@media (max-width:760px){.uc .lt{grid-template-columns:1fr}.uc .lt .who{justify-content:flex-start;padding:.3rem .8rem}.uc .face{grid-template-columns:1fr;gap:.8rem}.uc .face .side{flex-direction:row;justify-content:flex-start;text-align:left;gap:.8rem}.uc .face .plate{max-width:8.5rem;flex:none}.uc .final{text-align:left}.uc .standings,.uc .cards,.uc .reel,.uc .bb{grid-template-columns:1fr}}
+.uc .chat{margin:0 0 0 6.2rem;background:var(--surface);border:1px solid var(--line-2);border-left:4px solid var(--gold);border-radius:8px;padding:.7rem .95rem}
+.uc .chat .meta{font-family:var(--display);font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin-bottom:.25rem}
+.uc .chat .meta b{color:var(--ink);letter-spacing:.04em}
+.uc .chat p{margin:0;font-size:1.08rem;line-height:1.45;font-weight:500}
+.uc .chat a{font-size:.8rem}
+@media (max-width:760px){.uc .chat{margin-left:0}}
+.uc .mast{position:relative;overflow:hidden;background:linear-gradient(90deg,transparent 55%,var(--edge));border-radius:10px 10px 0 0;padding:1.1rem 1rem 1.6rem}
+.uc .mast::before{content:"UPS CENTER\A UPS CENTER\A UPS CENTER\A UPS CENTER\A UPS CENTER";white-space:pre;position:absolute;right:.75rem;top:-.4rem;font-family:var(--display);font-weight:800;font-size:clamp(2.2rem,6vw,3.6rem);line-height:.92;letter-spacing:.02em;color:rgba(255,250,242,.42);text-shadow:1px 1px 0 rgba(94,74,60,.18);transform:skewX(-6deg);pointer-events:none}
+.uc .mast > *{position:relative}
+.uc .mast h1.brand{align-self:flex-start;font-family:var(--display);font-weight:800;font-size:clamp(2.8rem,8.5vw,4.8rem);line-height:.95;letter-spacing:.01em;color:var(--on-charcoal);background:var(--charcoal);padding:.1rem .55rem .2rem;border-radius:4px;box-shadow:inset 0 0 0 2px var(--charcoal-edge),0 2px 0 rgba(0,0,0,.18)}
+.uc .mast h1.brand span{color:var(--on-charcoal-accent)}
+.uc .mast .show{font-family:var(--display);font-weight:700;font-size:clamp(1rem,2.4vw,1.35rem);letter-spacing:.14em;text-transform:uppercase;margin:0;color:var(--cool)}
+.uc .mast .wire-dek{max-width:48ch}
+@media (max-width:760px){.uc .mast::before{opacity:.6}}
+/* the Wire's division tabs page the desk; the set's flex layout must not un-hide a page */
+.uc .wire-deck-on .wire-gamepage:not(.wire-on){display:none}
+.uc .wire-gamedeck-rail{display:none;gap:.5rem;padding:0;border:0}
+.uc .wire-deck-on .wire-gamedeck-rail{display:flex}
+.uc .wire-gamepill{font-size:.9rem;padding:.6rem .8rem;background:var(--surface-2);color:var(--ink);border-color:var(--line-2)}
+.uc .wire-gamepill[aria-current="true"]{background:linear-gradient(var(--gold),var(--gold-deep));color:var(--on-gold);border-color:var(--gold-deep)}
+.uc .wire-rail-count{margin-left:auto}
+.uc .wire-sec{gap:.9rem}
+
+/* trackers and the trade story's pick ranges (Keith 2026-11-18) */
+.uc a.srcl{color:inherit;text-decoration:underline dotted var(--gold-dim);text-underline-offset:.18em}
+.uc a.srcl:hover{text-decoration:underline solid var(--gold)}
+.uc a.srcl:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:2px}
+.uc .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.uc .pickrange{margin:1rem 0;display:flex;flex-direction:column;gap:.55rem}
+.uc .pk-bands,.uc .pk-scale,.uc .pk-strip{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px}
+.uc .pk-bands .pk-band{grid-column:span 6;font-family:var(--display);font-weight:700;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;text-align:center;padding:.2rem .1rem;border-radius:4px 4px 0 0}
+.uc .pk-bands .pk-ht{background:var(--cool);color:var(--on-charcoal)}
+.uc .pk-bands .pk-ch{background:var(--gold);color:var(--on-gold)}
+.uc .pk-scale{font-family:var(--mono);font-size:.7rem;color:var(--ink-mute);text-align:center}
+.uc .pk-scale .pk-lab{display:none}
+.uc .pk-row{display:flex;flex-direction:column;gap:.25rem;padding-top:.35rem}
+.uc .pk-who{font-size:.95rem}
+.uc .pk-dir{color:var(--ink-mute);font-size:.82rem}
+.uc .pk-side{font-size:.82rem;color:var(--ink-dim);font-family:var(--mono);font-variant-numeric:tabular-nums}
+.uc .pk-c{display:flex;align-items:center;justify-content:center;min-height:2rem;border-radius:3px;font-family:var(--mono);font-size:.64rem;font-variant-numeric:tabular-nums;color:var(--ink);background:color-mix(in srgb,var(--gold) calc(var(--h,0)*100%),var(--surface-2))}
+.uc .pk-c.pk-0{background:var(--surface-2);opacity:.55}
+.uc .qb-vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:.6rem;align-items:stretch;margin:1rem 0}
+.uc .qb-side{background:var(--surface);border:1px solid var(--line-2);border-radius:12px;padding:.7rem .6rem;display:flex;flex-direction:column;gap:.5rem;align-items:center;text-align:center;min-width:0}
+.uc .qb-owner{font-family:var(--display);font-weight:800;text-transform:uppercase;letter-spacing:.03em;font-size:1.05rem;line-height:1.1}
+.uc .qb-owner small{display:block;font-family:var(--body);font-weight:400;text-transform:none;letter-spacing:0;color:var(--ink-mute);font-size:.78rem}
+.uc .qb-heads{display:flex;gap:.4rem;justify-content:center;flex-wrap:wrap}
+.uc .qb-fig{margin:0;width:4.6rem}
+.uc .qb-fig figcaption{font-size:.7rem;line-height:1.15;color:var(--ink-dim);margin-top:.2rem}
+.uc .qb-head{display:block;width:100%;aspect-ratio:96/70;object-fit:cover;object-position:top;border-radius:6px;background:var(--surface-2)}
+.uc .qb-head-none{aspect-ratio:96/70;border:1px dashed var(--line-2)}
+.uc .qb-total{font-family:var(--mono);font-weight:600;font-size:1.9rem;line-height:1;color:var(--gold);font-variant-numeric:tabular-nums}
+.uc .qb-total small{display:block;font-family:var(--display);font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-mute);margin-top:.25rem}
+.uc .qb-mid{align-self:center;font-family:var(--display);font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-mute)}
+.uc .qb-events{margin:.2rem 0 .2rem 1.1rem;padding:0;font-size:.92rem;line-height:1.45}
+.uc .qb-events li{margin:.3rem 0}
+.uc .qb-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:8px;margin:.8rem 0}
+.uc .qb-table{border-collapse:collapse;width:100%;min-width:34rem;font-family:var(--mono);font-size:.76rem;font-variant-numeric:tabular-nums}
+.uc .qb-table th,.uc .qb-table td{padding:.3rem .4rem;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.uc .qb-table thead th{font-family:var(--display);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-mute);position:sticky;top:0;background:var(--surface-2)}
+.uc .qb-table tbody th{text-align:left;position:sticky;left:0;background:var(--surface);font-weight:600}
+.uc .qb-table .qb-pair{font-weight:700;border-left:1px solid var(--line)}
+.uc .qb-table .qb-na{color:var(--ink-mute);font-size:.66rem}
+.uc .qb-table .qb-pend td{text-align:left;color:var(--ink-mute);font-style:italic}
+.uc .qb-table .qb-lead{font-weight:700}
+.uc .hos{display:flex;flex-direction:column;gap:.9rem;margin:1rem 0}
+.uc .hos-row{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.6rem .75rem;display:flex;flex-direction:column;gap:.4rem}
+.uc .hos-head{display:flex;justify-content:space-between;gap:.5rem;align-items:baseline;flex-wrap:wrap}
+.uc .hos-name{font-family:var(--display);font-weight:800;text-transform:uppercase;letter-spacing:.03em}
+.uc .hos-state{font-family:var(--display);font-weight:700;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;padding:.1rem .45rem;border-radius:4px;background:var(--surface-2);color:var(--ink-dim)}
+.uc .hos-candidate .hos-state{background:var(--gold);color:var(--on-gold)}
+.uc .hos-safe .hos-state{background:var(--cool);color:var(--on-charcoal)}
+.uc .hos-inducted .hos-state,.uc .hos-locked .hos-state{background:var(--suit-dark);color:var(--on-charcoal)}
+.uc .hos-track{position:relative;height:1.1rem;background:var(--surface-2);border-radius:4px;overflow:hidden}
+.uc .hos-track span{position:absolute;top:0;bottom:0}
+.uc .hos-w{left:0;background:var(--ink-dim)}
+.uc .hos-need{background:repeating-linear-gradient(135deg,var(--gold) 0 4px,transparent 4px 8px);border-left:0}
+.uc .hos-left{background:color-mix(in srgb,var(--cool) 35%,var(--surface-2))}
+.uc .hos-line{width:2px;background:var(--ink);z-index:2}
+.uc .hos-nums{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;font-family:var(--mono);font-size:.78rem;color:var(--ink-dim);font-variant-numeric:tabular-nums}
+@media (max-width:30rem){.uc .qb-vs{grid-template-columns:minmax(0,1fr)}.uc .qb-mid{justify-self:center}.uc .qb-fig{width:4rem}.uc .pk-c{min-height:1.8rem;font-size:.58rem}}
+
+.uc .hos-sub{font-family:var(--display);font-weight:700;font-size:.9rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim);margin:1.6rem 0 .6rem}
+</style>
+</head>
+<body>
+
+<div class="wire-page">
+<div class="wire-wrap uc">
+<div class="wire-topbar">
+    <nav class="wire-topnav" aria-label="Wire sections">
+      <button class="wire-navlink" data-wire-goto="/" type="button">Front Page</button>
+      <button class="wire-navlink" data-wire-goto="/f/weekly" type="button">The Week</button>
+    </nav>
+    <span class="wire-topbar-title">UPS Center</span>
+  </div>
+
+  <header class="wire-hero mast">
+    <div class="wire-eyebrow">After Week 15 &middot; Playoff edition</div>
+    <h1 class="brand">UPS <span>CENTER</span></h1>
+    <p class="show">At the desk: Stuart, Rich &amp; Boomer</p>
+    <p class="wire-dek">Bear, Cutting, Eric Martel and Blake have all won it before. One of them wins it again. The semifinals, the upset and the 5.6-point escape that got us here, and the race for 1.01.</p>
+  </header>
+<nav class="wire-rail" data-wire-rail data-wire-rail-named aria-label="Segments"></nav>
+
+<section class="wire-sec" id="crown" data-title="Four Champions. One Crown."><div class="label"><span class="seg">1</span> The big story <small>&mdash; the semifinals</small></div><h2 class="headline">Four Champions. One Crown.</h2><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Twelve teams started. Four can still win it, and every one of them already has.</p></div><div class="lt rich"><div class="who">Rich</div><p>Shawn Blake in 2011, 2015 and 2023. Bear Dunn in 2016. Eric Martel in 2024. Brian Cutting last season. Six titles among them, including the last three.</p></div></div><div class="chat"><div class="meta"><b>Keith Creelman</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584563291550654636" target="_blank" rel="noopener">Monday, 8:28 a.m.</a></div><p>&ldquo;Last 3 Champions are still alive.&rdquo;</p></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Did anybody sneak in?</p></div><div class="lt rich"><div class="who">Rich</div><p>Nobody. These are the four best All-Play records and the four best scoring averages in the league. Last week they put up the four highest scores, and two of them were on a bye. One of these four has had the top score in 13 of the 15 weeks.</p></div></div><div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,13.5rem),1fr))"><div class="card"><div class="plate" style="max-width:none"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0009.png" alt="C-Town Chivalry logo"></div><div><div class="lead">Bear Dunn</div><small style="color:var(--ink-mute)">No. 1 seed &middot; C-Town Chivalry</small></div><h3>Champion 2016</h3><dl><dt>Playing for</dt><dd><b>a second title, ten years on</b></dd><dt>All-Play</dt><dd><b>134&ndash;31, best in the league</b></dd></dl></div><div class="card"><div class="plate" style="max-width:none"><img src="https://www48.myfantasyleague.com/fflnetdynamic2025/74598_franchise_logo0005.jpg" alt="HammerTime logo"></div><div><div class="lead">Eric Martel</div><small style="color:var(--ink-mute)">No. 2 seed &middot; HammerTime</small></div><h3>Champion 2024</h3><dl><dt>Playing for</dt><dd><b>two titles in three years</b></dd><dt>All-Play</dt><dd><b>122&ndash;43</b></dd></dl></div><div class="card"><div class="plate" style="max-width:none"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0010.png" alt="Blake Bombers logo"></div><div><div class="lead">Shawn Blake</div><small style="color:var(--ink-mute)">No. 3 seed &middot; Blake Bombers</small></div><h3>Champion 2011, 2015, 2023</h3><dl><dt>Playing for</dt><dd><b>the league&rsquo;s first fourth title</b></dd><dt>All-Play</dt><dd><b>112&ndash;53</b></dd></dl></div><div class="card"><div class="plate" style="max-width:none"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0004.png" alt="Pure Greatness logo"></div><div><div class="lead">Brian Cutting</div><small style="color:var(--ink-mute)">No. 4 seed &middot; Pure Greatness</small></div><h3>Champion 2025</h3><dl><dt>Playing for</dt><dd><b>back-to-back titles</b></dd><dt>All-Play</dt><dd><b>110&ndash;55</b></dd></dl></div></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>So nobody gets a first ring.</p></div><div class="lt rich"><div class="who">Rich</div><p>Everybody gets a place in the book, though. A Blake win makes him the first owner with four. Cutting would be the first to repeat since Josh Martel in 2019 and 2020. Eric Martel would have two in three years. And Bear would close a ten-year gap, from the top seed, the same way he won his first.</p></div></div><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.35rem" role="group" aria-label="UPS champions by year"><div style="border-radius:7px;padding:.35rem .3rem;text-align:center;line-height:1.15;background:var(--surface);border:1px solid var(--line-2);color:var(--ink-mute)"><b style="font-family:var(--mono);font-size:.86rem">2010</b><br><span style="font-size:.78rem;">Keith Creelman</span></div><div style="border-radius:7px;padding:.35rem .3rem;text-align:center;line-height:1.15;background:#5b3f8c;color:#fff"><b style="font-family:var(--mono);font-size:.86rem">2011</b><br><span style="font-size:.78rem;font-weight:700">Shawn Blake</span></div><div style="border-radius:7px;padding:.35rem .3rem;text-align:center;line-height:1.15;background:var(--surface);border:1px solid var(--line-2);color:var(--ink-mute)"><b style="font-family:var(--mono);font-size:.86rem">2012</b><br><span style="font-size:.78rem;">Kris Lake</span></div><div style="border-radius:7px;padding:.35rem .3rem;text-align:center;line-height:1.15;background:var(--surface);border:1px solid var(--line-2);color:var(--ink-mute)"><b style="font-family:var(--mono);font-size:.86rem">2013</b><br><span style="font-size:.78rem;">Derrick Whitman</span></div><div style="border-radius:7px;padding:.35rem .3rem;text-align:center;line-height:1.15;background:var(--surface);border:1px solid var(--line-2);color:var(--ink-mute)"><b style="font-family:var(--mono);font-size:.86rem">2014</b><br><span style="font-size:.78rem;">Ryan Bousquet</span></div><div style="border-radius:7px;padding:.35rem .3rem;text-align:center;line-height:1.15;background:#5b3f8c;color:#fff"><b style="font-family:var(--mono);font-size:.86rem">2015</b><br><span style="font-size:.78rem;font-weight:700">Shawn Blake</span></div><div style="border-radius:7px;padding:.35rem .3rem;text-align:center;line-height:1.15;background:#5b3f8c;color:#fff"><b style="font-family:var(--mono);font-size:.86rem">2016</b><br><span style="font-size:.78rem;font-weight:700">Bear Dunn</span></div><div style="border-radius:7px;padding:.35rem .3rem;text-align:center;line-height:1.15;background:var(--surface);border:1px solid var(--line-2);color:var(--ink-mute)"><b style="font-family:var(--mono);font-size:.86rem">2017</b><br><span style="font-size:.78rem;">Steve Bousquet</span></div><div style="border-radius:7px;padding:.35rem .3rem;text-align:center;line-height:1.15;background:var(--surface);border:1px solid var(--line-2);color:var(--ink-mute)"><b style="font-family:var(--mono);font-size:.86rem">2018</b><br><span style="font-size:.78rem;">Steve Bousquet</span></div><div style="border-radius:7px;padding:.35rem .3rem;text-align:center;line-height:1.15;background:var(--surface);border:1px solid var(--line-2);color:var(--ink-mute)"><b style="font-family:var(--mono);font-size:.86rem">2019</b><br><span style="font-size:.78rem;">Josh Martel</span></div><div style="border-radius:7px;padding:.35rem .3rem;text-align:center;line-height:1.15;background:var(--surface);border:1px solid var(--line-2);color:var(--ink-mute)"><b style="font-family:var(--mono);font-size:.86rem">2020</b><br><span style="font-size:.78rem;">Josh Martel</span></div><div style="border-radius:7px;padding:.35rem .3rem;text-align:center;line-height:1.15;background:var(--surface);border:1px solid var(--line-2);color:var(--ink-mute)"><b style="font-family:var(--mono);font-size:.86rem">2021</b><br><span style="font-size:.78rem;">Ryan Bousquet</span></div><div style="border-radius:7px;padding:.35rem .3rem;text-align:center;line-height:1.15;background:var(--surface);border:1px solid var(--line-2);color:var(--ink-mute)"><b style="font-family:var(--mono);font-size:.86rem">2022</b><br><span style="font-size:.78rem;">Matt Gerardi</span></div><div style="border-radius:7px;padding:.35rem .3rem;text-align:center;line-height:1.15;background:#5b3f8c;color:#fff"><b style="font-family:var(--mono);font-size:.86rem">2023</b><br><span style="font-size:.78rem;font-weight:700">Shawn Blake</span></div><div style="border-radius:7px;padding:.35rem .3rem;text-align:center;line-height:1.15;background:#5b3f8c;color:#fff"><b style="font-family:var(--mono);font-size:.86rem">2024</b><br><span style="font-size:.78rem;font-weight:700">Eric Martel</span></div><div style="border-radius:7px;padding:.35rem .3rem;text-align:center;line-height:1.15;background:#5b3f8c;color:#fff"><b style="font-family:var(--mono);font-size:.86rem">2025</b><br><span style="font-size:.78rem;font-weight:700">Brian Cutting</span></div></div><p class="caption">UPS champions, 2010&ndash;2025, by owner of record. Purple: still alive this week.</p></section><section class="wire-sec" id="firstround" data-title="The first round"><div class="label"><span class="seg">2</span> The first round <small>&mdash; four games, one upset</small></div><div class="division"><div class="face"><div class="side"><div class="plate"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0003.png" alt="Gride logo"></div><div><div class="nm">Matt Gerardi</div><div class="rec">No. 5 &middot; Gride</div></div></div><div class="final"><div class="k">Hawk Tuah &middot; upset</div><div class="n">223.5 <span class="l">&ndash; 190.6</span></div><div class="m">Gerardi by 32.9</div></div><div class="side"><div class="plate"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0007.png" alt="Sex Manther logo"></div><div><div class="nm">Josh Martel</div><div class="rec">No. 4 &middot; Sex Manther</div></div></div></div><h2 class="headline">Gerardi gets there</h2><div style="display:flex;flex-wrap:wrap;gap:.9rem 1.3rem;justify-content:center"><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4685720.png&amp;w=350&amp;h=254" alt="Bryce Young" width="96" height="70"><figcaption>Bryce Young<br><small>43.3</small></figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3915416.png&amp;w=350&amp;h=254" alt="D.J. Moore" width="96" height="70"><figcaption>D.J. Moore<br><small>33.5</small></figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4431611.png&amp;w=350&amp;h=254" alt="Caleb Williams" width="96" height="70"><figcaption>Caleb Williams<br><small>36.8</small></figcaption></figure></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>The only upset of the round. No. 5 Matt Gerardi over No. 4 Josh Martel.</p></div><div class="lt rich"><div class="who">Rich</div><p>Josh had beaten him all three times they played this year, and through Saturday he was ahead again, 66.5 to 64.6. They&rsquo;d split one NFL game down the middle: Caleb Williams threw for 391 yards for Josh, and D.J. Moore caught six for 113 and two touchdowns for Gerardi on the other sideline.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>Then came Sunday, 1 p.m.</p></div><div class="lt rich"><div class="who">Rich</div><p>Bryce Young: 23 of 31, 340 yards, four touchdowns, 43.3 points. No rostered player in the league scored more last week.</p></div></div><div class="chat"><div class="meta"><b>Keith Creelman</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584277815543472230" target="_blank" rel="noopener">Sunday, 1:34 p.m.</a></div><p>&ldquo;Have a day Bryce!&rdquo;</p></div><div class="chat"><div class="meta"><b>Josh Martel</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584295234571997207" target="_blank" rel="noopener">Sunday, 2:43 p.m.</a></div><p>&ldquo;Bryce young Burying me&rdquo;</p></div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>Baker Mayfield gave Josh 4.9. But this wasn&rsquo;t a lineup mistake. Josh&rsquo;s best possible lineup scored 221.9, and Gerardi beat that too.</p></div></div></div><div class="division"><div class="face"><div class="side"><div class="plate"><img src="https://www48.myfantasyleague.com/fflnetdynamic2025/74598_franchise_logo0001.png" alt="L.A. Looks logo"></div><div><div class="nm">Ryan Bousquet</div><div class="rec">No. 3 &middot; L.A. Looks</div></div></div><div class="final"><div class="k">Hawk Tuah</div><div class="n">184.2 <span class="l">&ndash; 178.6</span></div><div class="m">Bousquet by 5.6</div></div><div class="side"><div class="plate"><img src="https://www48.myfantasyleague.com/fflnetdynamic2024/74598_franchise_icon0006.jpg" alt="The Long Haulers logo"></div><div><div class="nm">Brian Cross</div><div class="rec">No. 6 &middot; The Long Haulers</div></div></div></div><h2 class="headline">The one that nearly got away twice</h2><div style="display:flex;flex-wrap:wrap;gap:.9rem 1.3rem;justify-content:center"><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4426338.png&amp;w=350&amp;h=254" alt="Bo Nix" width="96" height="70"><figcaption>Bo Nix<br><small>31.6</small></figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4685247.png&amp;w=350&amp;h=254" alt="Braelon Allen" width="96" height="70"><figcaption>Braelon Allen<br><small>21.8</small></figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4837248.png&amp;w=350&amp;h=254" alt="Fernando Mendoza" width="96" height="70"><figcaption>Fernando Mendoza<br><small>33.0, bench</small></figcaption></figure></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Closest game of the week. When the early Sunday games ended, Brian Cross led Ryan Bousquet 115.9 to 71.2.</p></div><div class="lt rich"><div class="who">Rich</div><p>And Bousquet was already making other plans.</p></div></div><div class="chat"><div class="meta"><b>Ryan Bousquet</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584312371600429157" target="_blank" rel="noopener">Sunday, 3:51 p.m.</a></div><p>&ldquo;If I quit fantasy sports, am I still invited to the rookie draft?&rdquo;</p></div><div class="chat"><div class="meta"><b>Bear Dunn</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584312753206726667" target="_blank" rel="noopener">Sunday, 3:53 p.m.</a> &middot; to Bousquet</div><p>&ldquo;Have you tried not sucking?&rdquo;</p></div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>Then the late window happened. Bo Nix 31.6, Braelon Allen 21.8, and in one afternoon a 44.7-point hole became a 26.6-point lead.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>Where was Cross&rsquo;s answer?</p></div><div class="lt rich"><div class="who">Rich</div><p>On his bench. He started Kedon Slovis, who went 7 of 17 and scored 2.8. He sat Fernando Mendoza, who threw for two touchdowns, ran for another and scored 33.0.</p></div></div><div class="chat"><div class="meta"><b>Brian Cross</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584349942397411459" target="_blank" rel="noopener">Sunday, 6:21 p.m.</a></div><p>&ldquo;I so suck at this , thought Mendoza would struggle against Broncos&rdquo;</p></div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>Hindsight, but it&rsquo;s the whole game: with Mendoza, Cross scores 208.8 and he&rsquo;s the one still playing. Instead he needed more than 15.7 from two players on Monday night and got 10.1.</p></div></div><div class="chat"><div class="meta"><b>Brian Cross</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584786370113839135" target="_blank" rel="noopener">Monday, 11:15 p.m.</a></div><p>&ldquo;Congrats LA Looks !&rdquo;</p></div><div class="chat"><div class="meta"><b>Ryan Bousquet</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584789498967883808" target="_blank" rel="noopener">Monday, 11:27 p.m.</a></div><p>&ldquo;Nice scare, Cross.&rdquo;</p></div></div><div class="division"><div class="face"><div class="side"><div class="plate"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0004.png" alt="Pure Greatness logo"></div><div><div class="nm">Brian Cutting</div><div class="rec">No. 4 &middot; Pure Greatness</div></div></div><div class="final"><div class="k">Championship</div><div class="n">280.5 <span class="l">&ndash; 179.1</span></div><div class="m">Cutting by 101.4</div></div><div class="side"><div class="plate"><img src="https://www48.myfantasyleague.com/fflnetdynamic2023/74598_franchise_logo0008.png" alt="Real Deal Creel logo"></div><div><div class="nm">Keith Creelman</div><div class="rec">No. 5 &middot; Real Deal Creel</div></div></div></div><h2 class="headline">From 25.5 to 280.5</h2><div style="display:flex;flex-wrap:wrap;gap:.9rem 1.3rem;justify-content:center"><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4429795.png&amp;w=350&amp;h=254" alt="Jahmyr Gibbs" width="96" height="70"><figcaption>Jahmyr Gibbs<br><small>32.6</small></figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/14012.png&amp;w=350&amp;h=254" alt="Andy Dalton" width="96" height="70"><figcaption>Andy Dalton<br><small>32.5</small></figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/2577417.png&amp;w=350&amp;h=254" alt="Dak Prescott" width="96" height="70"><figcaption>Dak Prescott<br><small>28.6</small></figcaption></figure></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Through Saturday, the defending champion had 25.5 points.</p></div><div class="lt rich"><div class="who">Rich</div><p>He scored 255.0 on Sunday alone and finished with the highest score of the week. He did it without Bucky Irving, who had started 11 games for him. Andy Dalton, claimed ten days earlier, threw for 309 yards and three touchdowns.</p></div></div><div class="chat"><div class="meta"><b>Keith Creelman</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584380255999893586" target="_blank" rel="noopener">Sunday, 8:21 p.m.</a></div><p>&ldquo;Andy Dalton dropping 32.5 pts against me in a playoff game is not something I had on my bingo card going into this yr.&rdquo;</p></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>No Irving, and the team still did that?</p></div></div><div class="chat"><div class="meta"><b>Brian Cutting</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584396695989649520" target="_blank" rel="noopener">Sunday, 9:26 p.m.</a></div><p>&ldquo;They rallied around the red rocket&rdquo;</p></div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>The other quarterback, Dak Prescott, ran for three touchdowns, less than four weeks after Keith traded him to Cutting. He wasn&rsquo;t the whole story, though. Take away all 28.6 of his points and Cutting still wins by 72.8.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>Keith got Tommy DeVito in that trade. On Monday night DeVito led New England past Kansas City, from Keith&rsquo;s bench.</p></div></div><div class="chat"><div class="meta"><b>Keith Creelman</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584904391830405223" target="_blank" rel="noopener">Tuesday, 7:04 a.m.</a></div><p>&ldquo;On a bright note, what a game by Tommy Cutlets!&rdquo;</p></div><div class="chat"><div class="meta"><b>Brian Cutting</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584907254212333683" target="_blank" rel="noopener">Tuesday, 7:15 a.m.</a> &middot; to Keith</div><p>&ldquo;You mean like the game Dalton had against you??&rdquo;</p></div></div><div class="division"><div class="face"><div class="side"><div class="plate"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0010.png" alt="Blake Bombers logo"></div><div><div class="nm">Shawn Blake</div><div class="rec">No. 3 &middot; Blake Bombers</div></div></div><div class="final"><div class="k">Championship</div><div class="n">240.1 <span class="l">&ndash; 186.1</span></div><div class="m">Blake by 54.0</div></div><div class="side"><div class="plate"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0012.png" alt="Hawks logo"></div><div><div class="nm">Chris Klingenberg</div><div class="rec">No. 6 &middot; Hawks</div></div></div></div><h2 class="headline">A 78.6-point head start</h2><div style="display:flex;flex-wrap:wrap;gap:.9rem 1.3rem;justify-content:center"><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3918298.png&amp;w=350&amp;h=254" alt="Josh Allen" width="96" height="70"><figcaption>Josh Allen<br><small>41.6</small></figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4361741.png&amp;w=350&amp;h=254" alt="Brock Purdy" width="96" height="70"><figcaption>Brock Purdy<br><small>32.2</small></figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4429096.png&amp;w=350&amp;h=254" alt="Blake Corum" width="96" height="70"><figcaption>Blake Corum<br><small>26.2</small></figcaption></figure></div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>Chris Klingenberg had beaten Shawn Blake in two of their three games this year. This time he was down 101.7 to 23.1 before Sunday&rsquo;s first kickoff. Brock Purdy threw for 327 yards and three touchdowns on Thursday, Josh Allen for 296 and four on Saturday, and the two of them were worth 73.8.</p></div></div><div class="chat"><div class="meta"><b>Chris Klingenberg</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584224741194211604" target="_blank" rel="noopener">Sunday, 10:03 a.m.</a></div><p>&ldquo;Congrats Blake! Tough to compete with Allen and Purdy as they are probably one and two in the MVP race lol&rdquo;</p></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Josh Martel told him he never had a chance.</p></div></div><div class="chat"><div class="meta"><b>Chris Klingenberg</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584225218749014157" target="_blank" rel="noopener">Sunday, 10:05 a.m.</a> &middot; to Josh</div><p>&ldquo;Better chance than you did! Have you ever heard of the saying a chip and a chair lol&rdquo;</p></div><div class="chat"><div class="meta"><b>Ryan Bousquet</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584226628249325579" target="_blank" rel="noopener">Sunday, 10:11 a.m.</a> &middot; in reply</div><p>&ldquo;I am unfamiliar with that phrase.&rdquo;</p></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>It&rsquo;s a poker saying, Ryan. It means you&rsquo;re not out while you&rsquo;ve still got something to bet.</p></div><div class="lt rich"><div class="who">Rich</div><p>Funny. That was the morning of his own comeback.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>So did Klingenberg have a chip left?</p></div><div class="lt rich"><div class="who">Rich</div><p>Not after the Rams played. He started Kyren Williams, Blake started Blake Corum, and they share a backfield. Corum got 27 carries, 149 yards and a touchdown. Williams got six carries. Blake won the running back spots 72.1 to 30.7.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>And Chris Olave?</p></div><div class="lt rich"><div class="who">Rich</div><p>Three catches, 104 yards and a touchdown, 23.0 points. He and Josiah Trotter, who made 13 tackles, both came from Cutting in the same November trade, and they gave Blake 36.5. That more than covered for Drake London, who left with a concussion and a zero. Klingenberg got 19.0 from Abdul Carter and 17.0 from his punter, Jack Fox. His best possible lineup still loses, 240.1 to 212.7.</p></div></div></div></section><section class="wire-sec" id="legacy" data-title="Legacy on the Line"><div class="label"><span class="seg">3</span> Legacy on the Line <small>&mdash; the four contenders</small></div><div class="division"><div style="display:flex;gap:.9rem;align-items:center"><div class="plate" style="max-width:7.4rem;flex:none"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0009.png" alt="C-Town Chivalry logo"></div><div><div class="label" style="margin:0">Bear Dunn &middot; No.&nbsp;1</div><h2 class="headline">The standard</h2></div></div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>Bear has been the measuring stick all season. He averages 255.6, more than anyone, and he&rsquo;s had the top score in six different weeks. He&rsquo;s finished in the top three 12 times in 15. Nobody else has done it more than eight.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>And that&rsquo;s this year. How about the other ten?</p></div><div class="lt rich"><div class="who">Rich</div><p>This is his eighth semifinal in 11 seasons. In 2016 he was the No. 1 seed and played like it: 187.9 to 127.8 over Cutting in the semifinal, 249.4 to 164.2 in the final. That&rsquo;s the title on his wall, and this team has the same seed and the same opponent.</p></div></div><svg viewBox="0 0 330 112" role="img" aria-label="Bear Dunn weekly scores, Weeks 1 to 15: 190.3, 281.8, 254.8, 289.9, 280.5, 267.3, 277.0, 307.6, 273.9, 308.9, 236.1, 206.6, 158.0, 247.0, 254.7" style="width:100%;height:auto;display:block;background:var(--surface);border:1px solid var(--line-2);border-radius:10px"><g stroke="#dccab4"><line x1="24" x2="310" y1="88.4" y2="88.4"/><line x1="24" x2="310" y1="70.4" y2="70.4"/><line x1="24" x2="310" y1="52.4" y2="52.4"/><line x1="24" x2="310" y1="34.4" y2="34.4"/></g><g font-size="10" fill="#54474c"><text x="3" y="91.4">150</text><text x="3" y="73.4">200</text><text x="3" y="55.4">250</text><text x="3" y="37.4">300</text><text x="26" y="107">Week 1</text><text x="306" y="107" text-anchor="middle">15</text></g><polyline fill="none" stroke="#5b3f8c" stroke-width="2.5" stroke-linejoin="round" points="26,73.9 46,41.0 66,50.7 86,38.0 106,41.4 126,46.2 146,42.7 166,31.7 186,43.8 206,31.2 226,57.4 246,68.0 266,85.5 286,53.5 306,50.7"/><circle cx="206" cy="31.2" r="4" fill="#5b3f8c"/><circle cx="306" cy="50.7" r="4" fill="#5b3f8c"/><text x="206" y="24.2" font-size="12" font-weight="700" text-anchor="middle" fill="#211a1d">308.9</text><text x="326" y="42.7" font-size="12" font-weight="700" text-anchor="end" fill="#211a1d">254.7</text></svg><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>He&rsquo;s been on the wrong side of a few, too.</p></div><div class="lt rich"><div class="who">Rich</div><p>Six, one of them by 3.1 points. That&rsquo;s what happens when you keep building teams good enough to get there. Most of this league would trade for that problem.</p></div></div></div><div class="division"><div style="display:flex;gap:.9rem;align-items:center"><div class="plate" style="max-width:7.4rem;flex:none"><img src="https://www48.myfantasyleague.com/fflnetdynamic2025/74598_franchise_logo0005.jpg" alt="HammerTime logo"></div><div><div class="label" style="margin:0">Eric Martel &middot; No.&nbsp;2</div><h2 class="headline">Four seasons, four semifinals</h2></div></div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>Eric Martel has four seasons of record in this league. He has reached the semifinals in all four.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>And the one he won, he won the hard way.</p></div><div class="lt rich"><div class="who">Rich</div><p>As the No. 4 seed in 2024. He beat Blake, then Bear, then Derrick Whitman in the final, 275.4 to 272.3. Look at who&rsquo;s standing between him and a second one: Blake this week, and maybe Bear after that.</p></div></div><svg viewBox="0 0 330 112" role="img" aria-label="Eric Martel weekly scores, Weeks 1 to 15: 312.8, 208.7, 224.8, 250.2, 190.7, 231.8, 263.6, 243.5, 328.0, 193.3, 207.4, 253.5, 232.2, 214.2, 236.7" style="width:100%;height:auto;display:block;background:var(--surface);border:1px solid var(--line-2);border-radius:10px"><g stroke="#dccab4"><line x1="24" x2="310" y1="88.4" y2="88.4"/><line x1="24" x2="310" y1="70.4" y2="70.4"/><line x1="24" x2="310" y1="52.4" y2="52.4"/><line x1="24" x2="310" y1="34.4" y2="34.4"/></g><g font-size="10" fill="#54474c"><text x="3" y="91.4">150</text><text x="3" y="73.4">200</text><text x="3" y="55.4">250</text><text x="3" y="37.4">300</text><text x="26" y="107">Week 1</text><text x="306" y="107" text-anchor="middle">15</text></g><polyline fill="none" stroke="#5b3f8c" stroke-width="2.5" stroke-linejoin="round" points="26,29.8 46,67.3 66,61.5 86,52.3 106,73.7 126,59.0 146,47.5 166,54.7 186,24.3 206,72.8 226,67.7 246,51.1 266,58.8 286,65.3 306,57.2"/><circle cx="186" cy="24.3" r="4" fill="#5b3f8c"/><circle cx="306" cy="57.2" r="4" fill="#5b3f8c"/><text x="186" y="17.3" font-size="12" font-weight="700" text-anchor="middle" fill="#211a1d">328.0</text><text x="326" y="49.2" font-size="12" font-weight="700" text-anchor="end" fill="#211a1d">236.7</text></svg><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>The ceiling is the highest anyone has shown. His 328.0 in Week 9 is the best score in the league this season, and it came against Bear.</p></div></div></div><div class="division"><div style="display:flex;gap:.9rem;align-items:center"><div class="plate" style="max-width:7.4rem;flex:none"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0010.png" alt="Blake Bombers logo"></div><div><div class="label" style="margin:0">Shawn Blake &middot; No.&nbsp;3</div><h2 class="headline">Three rings, five finals</h2></div></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Keith&rsquo;s bracket post listed the titles left in the field. Next to Blake he wrote &ldquo;2.5.&rdquo;</p></div></div><div class="chat"><div class="meta"><b>Josh Martel</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584563543410212935" target="_blank" rel="noopener">Monday, 8:29 a.m.</a></div><p>&ldquo;2.5!&rdquo;</p></div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>The record book doesn&rsquo;t do halves. It says 2011, 2015 and 2023, more than any other owner. He&rsquo;s also lost two finals, in 2012 and 2014, so this would be his sixth trip.</p></div></div><svg viewBox="0 0 330 112" role="img" aria-label="Shawn Blake weekly scores, Weeks 1 to 15: 180.8, 303.4, 245.9, 250.9, 261.5, 176.7, 194.4, 210.7, 199.5, 266.0, 252.3, 191.5, 230.9, 240.8, 240.1" style="width:100%;height:auto;display:block;background:var(--surface);border:1px solid var(--line-2);border-radius:10px"><g stroke="#dccab4"><line x1="24" x2="310" y1="88.4" y2="88.4"/><line x1="24" x2="310" y1="70.4" y2="70.4"/><line x1="24" x2="310" y1="52.4" y2="52.4"/><line x1="24" x2="310" y1="34.4" y2="34.4"/></g><g font-size="10" fill="#54474c"><text x="3" y="91.4">150</text><text x="3" y="73.4">200</text><text x="3" y="55.4">250</text><text x="3" y="37.4">300</text><text x="26" y="107">Week 1</text><text x="306" y="107" text-anchor="middle">15</text></g><polyline fill="none" stroke="#5b3f8c" stroke-width="2.5" stroke-linejoin="round" points="26,77.3 46,33.2 66,53.9 86,52.1 106,48.3 126,78.8 146,72.4 166,66.5 186,70.6 206,46.6 226,51.6 246,73.5 266,59.3 286,55.7 306,56.0"/><circle cx="46" cy="33.2" r="4" fill="#5b3f8c"/><circle cx="306" cy="56.0" r="4" fill="#5b3f8c"/><text x="46" y="26.2" font-size="12" font-weight="700" text-anchor="middle" fill="#211a1d">303.4</text><text x="326" y="48.0" font-size="12" font-weight="700" text-anchor="end" fill="#211a1d">240.1</text></svg><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>The last title took everything: 259.7 to 256.9 over Bousquet. This year it&rsquo;s Josh Allen and a deep set of running backs, and the team hasn&rsquo;t been under 230 since Week 12.</p></div></div></div><div class="division"><div style="display:flex;gap:.9rem;align-items:center"><div class="plate" style="max-width:7.4rem;flex:none"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0004.png" alt="Pure Greatness logo"></div><div><div class="label" style="margin:0">Brian Cutting &middot; No.&nbsp;4</div><h2 class="headline">The champion who won&rsquo;t sit still</h2></div></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Last year he won it as the No. 1 seed. This year he&rsquo;s the No. 4, and he hasn&rsquo;t stopped changing the roster since November.</p></div><div class="lt rich"><div class="who">Rich</div><p>On November 22 he sent Chris Olave to Blake in a deal that got him Gerardi&rsquo;s first-round pick. Two days later he used that pick to help land Prescott. On December 10 he claimed Dalton and Harrison Wallace for $23,000 combined, and they gave him 52.5 points in a playoff game. Chuba Hubbard, who cost $5,000 in July, had 27.2.</p></div></div><svg viewBox="0 0 330 112" role="img" aria-label="Brian Cutting weekly scores, Weeks 1 to 15: 258.5, 199.6, 212.9, 211.6, 268.4, 212.8, 236.1, 203.9, 225.1, 224.9, 245.9, 327.1, 213.9, 212.0, 280.5" style="width:100%;height:auto;display:block;background:var(--surface);border:1px solid var(--line-2);border-radius:10px"><g stroke="#dccab4"><line x1="24" x2="310" y1="88.4" y2="88.4"/><line x1="24" x2="310" y1="70.4" y2="70.4"/><line x1="24" x2="310" y1="52.4" y2="52.4"/><line x1="24" x2="310" y1="34.4" y2="34.4"/></g><g font-size="10" fill="#54474c"><text x="3" y="91.4">150</text><text x="3" y="73.4">200</text><text x="3" y="55.4">250</text><text x="3" y="37.4">300</text><text x="26" y="107">Week 1</text><text x="306" y="107" text-anchor="middle">15</text></g><polyline fill="none" stroke="#5b3f8c" stroke-width="2.5" stroke-linejoin="round" points="26,49.3 46,70.5 66,65.8 86,66.2 106,45.8 126,65.8 146,57.4 166,69.0 186,61.4 206,61.4 226,53.9 246,24.6 266,65.4 286,66.1 306,41.4"/><circle cx="246" cy="24.6" r="4" fill="#5b3f8c"/><circle cx="306" cy="41.4" r="4" fill="#5b3f8c"/><text x="246" y="17.6" font-size="12" font-weight="700" text-anchor="middle" fill="#211a1d">327.1</text><text x="326" y="33.4" font-size="12" font-weight="700" text-anchor="end" fill="#211a1d">280.5</text></svg><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>The result is the hottest team in the league: 255.9 a week over the last five. He&rsquo;s also won the last two semifinals he&rsquo;s played, in 2022 and 2025.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>So the champ is the underdog, and he&rsquo;s the one nobody wants to see.</p></div></div></div><p class="caption">Charts: weekly scores, Weeks 1&ndash;15, all on the same scale. The season high and last week are marked.</p></section><section class="wire-sec" id="semis" data-title="The semifinals"><div class="label"><span class="seg">4</span> The semifinals <small>&mdash; Bear&ndash;Cutting and Martel&ndash;Blake</small></div><div class="division"><div class="face"><div class="side"><div class="plate"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0009.png" alt="C-Town Chivalry logo"></div><div><div class="nm">Bear Dunn</div><div class="rec">No. 1</div></div></div><div class="final"><div class="k">Week 16</div><div class="n" style="font-size:1.6rem">vs.</div><div class="m">Bear leads the season series 2&ndash;1</div></div><div class="side"><div class="plate"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0004.png" alt="Pure Greatness logo"></div><div><div class="nm">Brian Cutting</div><div class="rec">No. 4</div></div></div></div><h2 class="headline">Bear v. the champ</h2><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Sunday afternoon, Bear was scouting. He didn&rsquo;t think much of Pure Greatness.</p></div></div><div class="chat"><div class="meta"><b>Bear Dunn</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584284910091378732" target="_blank" rel="noopener">Sunday, 2:02 p.m.</a></div><p>&ldquo;PG squad doing everything it can to give Creel a shot. Is Creel just THAT terrible?&rdquo;</p></div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>PG got to 280.5. Now it&rsquo;s Bear&rsquo;s turn.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>What does the model say?</p></div><div class="lt rich"><div class="who">Rich</div><p>Bear, and by a lot: 81.4%. His expected score is 252.2 and Cutting&rsquo;s is 210.1. It isn&rsquo;t the quarterbacks. Each has one in the lineup, Burrow and Prescott, and they project within a point of each other. The gap is at receiver and tight end, where Bear is 31.3 better with Jaxon Smith-Njigba, Tee Higgins and Brock Bowers, and at defensive back, where he&rsquo;s 19.0 better. Cutting is ahead at running back, even without Irving.</p></div></div><div role="img" aria-label="Model estimate: Bear 81.4%, Cutting 18.6%"><div style="display:flex;justify-content:space-between;font-family:var(--display);font-weight:800;font-size:1.05rem;margin-bottom:.25rem"><span style="color:#5b3f8c">Bear 81.4%</span><span style="color:#7a5a24">Cutting 18.6%</span></div><div style="display:flex;height:16px;border-radius:8px;overflow:hidden"><span style="width:81.4%;background:#5b3f8c"></span><span style="flex:1;background:#b58a4c"></span></div></div><div role="img" aria-label="Expected range: Bear Dunn typical 252.2, Brian Cutting typical 210.1" style="background:var(--surface);border:1px solid var(--line-2);border-radius:10px;padding:.5rem .9rem .5rem"><div style="font-size:.84rem;font-weight:700;margin:.35rem 0 .1rem">Bear Dunn &middot; typical 252.2</div><div style="position:relative;height:22px"><div style="position:absolute;left:41.92%;width:calc(86.71% - 41.92%);top:5px;height:12px;border-radius:6px;background:#5b3f8c"></div><div style="position:absolute;left:64.32%;top:0;height:22px;width:3px;background:#1d1b22"></div></div><div style="font-size:.84rem;font-weight:700;margin:.35rem 0 .1rem">Brian Cutting &middot; typical 210.1</div><div style="position:relative;height:22px"><div style="position:absolute;left:19.76%;width:calc(64.55% - 19.76%);top:5px;height:12px;border-radius:6px;background:#b58a4c"></div><div style="position:absolute;left:42.16%;top:0;height:22px;width:3px;background:#1d1b22"></div></div><div style="position:relative;height:18px"><span style="position:absolute;left:10.53%;transform:translateX(-50%);font-size:.75rem;color:var(--ink-mute)">150</span><span style="position:absolute;left:36.84%;transform:translateX(-50%);font-size:.75rem;color:var(--ink-mute)">200</span><span style="position:absolute;left:63.16%;transform:translateX(-50%);font-size:.75rem;color:var(--ink-mute)">250</span><span style="position:absolute;left:89.47%;transform:translateX(-50%);font-size:.75rem;color:var(--ink-mute)">300</span></div></div><div role="img" aria-label="Week 16 projection by position, Bear against Cutting: QB 15.2 to 16.2; RB 49.9 to 55.8; WR/TE 85.4 to 54.1; K/P 13.8 to 12.7; Defense 58.5 to 41.9" style="background:var(--surface);border:1px solid var(--line-2);border-radius:10px;padding:.7rem .75rem"><div style="display:flex;justify-content:space-between;gap:.5rem;font-family:var(--display);font-weight:700;font-size:.9rem;margin-bottom:.3rem"><span style="color:#5b3f8c">Bear</span><span style="color:var(--ink-mute);font-weight:600">projected</span><span style="color:#7a5a24">Cutting</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">15.2</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:17.8%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">QB</b><span style="height:12px;display:flex"><i style="display:block;width:19.0%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">16.2</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">49.9</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:58.4%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">RB</b><span style="height:12px;display:flex"><i style="display:block;width:65.3%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">55.8</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">85.4</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:100.0%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">WR/TE</b><span style="height:12px;display:flex"><i style="display:block;width:63.3%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">54.1</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">13.8</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:16.2%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">K/P</b><span style="height:12px;display:flex"><i style="display:block;width:14.9%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">12.7</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">58.5</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:68.5%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">Defense</b><span style="height:12px;display:flex"><i style="display:block;width:49.1%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">41.9</span></div></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>That&rsquo;s a big number against a team that just scored 280.</p></div><div class="lt rich"><div class="who">Rich</div><p>So here&rsquo;s how much to trust it. A week ago the same model had Cutting at 219.0, and he beat it by 61.5. And there are two real questions in it. MFL has no projection for Derwin James, so he counts as zero, though he <a class="srcl" href="https://www.profootballrumors.com/2026/12/chargers-activate-s-derwin-james-from-ir" target="_blank" rel="noopener">came off injured reserve last week</a> and played. Give him his 7.5 average and it&rsquo;s 76.9%.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>And the other one?</p></div><div class="lt rich"><div class="who">Rich</div><p>Amon-Ra St. Brown&rsquo;s ribs. He doesn&rsquo;t play until Monday night, and <a class="srcl" href="https://www.clickondetroit.com/sports/2026/12/23/amon-ra-st-brown-provides-rib-injury-update-ahead-of-detroit-lions-giants-monday-night-football-game/" target="_blank" rel="noopener">he said it&rsquo;s too early to know if he&rsquo;ll play</a>. Put both together, James in and St. Brown out with Sam LaPorta in his place, and Bear is at 74.3%. Judge each team by its own record against its projections as well, and it&rsquo;s 68.5%. He&rsquo;s the favorite every way we ran it. He isn&rsquo;t safe in any of them.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>What beats him?</p></div><div class="lt rich"><div class="who">Rich</div><p>Another week like the last one. If Cutting scores 280.5 again, Bear has to match it, because the tie goes to the higher seed. He&rsquo;s done that five times in 15 weeks; the model says about 20 in 100 this time. And the last time these two met, in Week 13, Cutting won 213.9 to 158.0. That was Bear&rsquo;s lowest score of the season.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>They&rsquo;ve done this in the playoffs before, too.</p></div><div class="lt rich"><div class="who">Rich</div><p>Three times. Bear in the 2016 semifinal, Cutting in the 2022 semifinal, 277.8 to 233.9, and Bear in a 2023 Hawk Tuah opener. If it&rsquo;s close late, circle Monday night in Detroit: Cutting has Jahmyr Gibbs left, and Bear has four starters in the same game.</p></div></div></div><div class="division"><div class="face"><div class="side"><div class="plate"><img src="https://www48.myfantasyleague.com/fflnetdynamic2025/74598_franchise_logo0005.jpg" alt="HammerTime logo"></div><div><div class="nm">Eric Martel</div><div class="rec">No. 2</div></div></div><div class="final"><div class="k">Week 16</div><div class="n" style="font-size:1.6rem">vs.</div><div class="m">Blake leads the season series 2&ndash;1</div></div><div class="side"><div class="plate"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0010.png" alt="Blake Bombers logo"></div><div><div class="nm">Shawn Blake</div><div class="rec">No. 3</div></div></div></div><h2 class="headline">The coin flip</h2><div class="chat"><div class="meta"><b>Shawn Blake</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1585354550599094293" target="_blank" rel="noopener">Wednesday, 12:52 p.m.</a></div><p>&ldquo;Sorry @Eric Martel I will be ruining your Christmas&rdquo;</p></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Blake is feeling festive.</p></div><div class="lt rich"><div class="who">Rich</div><p>He might be the only person who can call this one. Our expected scores are Blake 243.0, Eric Martel 242.2. Less than a point. The model has it 50.6% to 49.4% for Blake, and Eric owns the tiebreaker as the higher seed.</p></div></div><div role="img" aria-label="Model estimate: Eric Martel 49.4%, Blake 50.6%"><div style="display:flex;justify-content:space-between;font-family:var(--display);font-weight:800;font-size:1.05rem;margin-bottom:.25rem"><span style="color:#5b3f8c">Eric Martel 49.4%</span><span style="color:#7a5a24">Blake 50.6%</span></div><div style="display:flex;height:16px;border-radius:8px;overflow:hidden"><span style="width:49.4%;background:#5b3f8c"></span><span style="flex:1;background:#b58a4c"></span></div></div><div role="img" aria-label="Expected range: Eric Martel typical 242.2, Shawn Blake typical 243.0" style="background:var(--surface);border:1px solid var(--line-2);border-radius:10px;padding:.5rem .9rem .5rem"><div style="font-size:.84rem;font-weight:700;margin:.35rem 0 .1rem">Eric Martel &middot; typical 242.2</div><div style="position:relative;height:22px"><div style="position:absolute;left:36.66%;width:calc(81.45% - 36.66%);top:5px;height:12px;border-radius:6px;background:#5b3f8c"></div><div style="position:absolute;left:59.05%;top:0;height:22px;width:3px;background:#1d1b22"></div></div><div style="font-size:.84rem;font-weight:700;margin:.35rem 0 .1rem">Shawn Blake &middot; typical 243.0</div><div style="position:relative;height:22px"><div style="position:absolute;left:37.08%;width:calc(81.87% - 37.08%);top:5px;height:12px;border-radius:6px;background:#b58a4c"></div><div style="position:absolute;left:59.47%;top:0;height:22px;width:3px;background:#1d1b22"></div></div><div style="position:relative;height:18px"><span style="position:absolute;left:10.53%;transform:translateX(-50%);font-size:.75rem;color:var(--ink-mute)">150</span><span style="position:absolute;left:36.84%;transform:translateX(-50%);font-size:.75rem;color:var(--ink-mute)">200</span><span style="position:absolute;left:63.16%;transform:translateX(-50%);font-size:.75rem;color:var(--ink-mute)">250</span><span style="position:absolute;left:89.47%;transform:translateX(-50%);font-size:.75rem;color:var(--ink-mute)">300</span></div></div><div role="img" aria-label="Week 16 projection by position, Eric Martel against Blake: QB 30.4 to 39.1; RB 47.5 to 63.7; WR/TE 72.9 to 44.8; K/P 12.0 to 12.2; Defense 50.0 to 53.8" style="background:var(--surface);border:1px solid var(--line-2);border-radius:10px;padding:.7rem .75rem"><div style="display:flex;justify-content:space-between;gap:.5rem;font-family:var(--display);font-weight:700;font-size:.9rem;margin-bottom:.3rem"><span style="color:#5b3f8c">Eric Martel</span><span style="color:var(--ink-mute);font-weight:600">projected</span><span style="color:#7a5a24">Blake</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">30.4</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:41.7%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">QB</b><span style="height:12px;display:flex"><i style="display:block;width:53.6%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">39.1</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">47.5</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:65.2%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">RB</b><span style="height:12px;display:flex"><i style="display:block;width:87.4%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">63.7</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">72.9</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:100.0%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">WR/TE</b><span style="height:12px;display:flex"><i style="display:block;width:61.5%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">44.8</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">12.0</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:16.5%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">K/P</b><span style="height:12px;display:flex"><i style="display:block;width:16.7%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">12.2</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">50.0</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:68.6%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">Defense</b><span style="height:12px;display:flex"><i style="display:block;width:73.8%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">53.8</span></div></div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>They get there in opposite ways. Eric is Ja&rsquo;Marr Chase and Trey McBride: 28.1 better at receiver and tight end. Blake is better by 16.2 at running back and 8.7 at quarterback, where Josh Allen projects for 23.4.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>What tips it?</p></div><div class="lt rich"><div class="who">Rich</div><p>One missing number, maybe. Micah Parsons practiced fully on Wednesday, but MFL shows no projection for him, so he counts as zero. Give him his 7.6 average and Eric becomes the favorite at 55.8%. Drake London matters less than you&rsquo;d think. He&rsquo;s in the concussion protocol, and if he sits and DeVonta Smith plays instead, that alone makes Eric 50.5%. Put both together, Parsons in and Smith for London, and Eric is at 56.9%. One catch: Smith plays Thursday night. Blake hadn&rsquo;t submitted a lineup when we checked, so his number uses his best legal one.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>Blake also says it could be decided by Christmas night.</p></div></div><div class="chat"><div class="meta"><b>Shawn Blake</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1585354190056857724" target="_blank" rel="noopener">Wednesday, 12:51 p.m.</a></div><p>&ldquo;Lot of games before Sunday this week. Games may be decided by Christmas night.&rdquo;</p></div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>Tilted, not decided. By the end of Friday, about a third of each team&rsquo;s projected points will be in. But it&rsquo;s the third with Allen, Blake Corum, C.J. Stroud and Josh Jacobs in it.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>And the history?</p></div><div class="lt rich"><div class="who">Rich</div><p>Third playoff meeting in four years. Blake won the 2023 semifinal and then the title. Eric won the 2024 opener and then the title. Whoever got through this game went all the way.</p></div></div></div><p class="caption">Expected scores add 29.4 points to MFL&rsquo;s projections, the amount those projections have run low per team this season. Bars show the middle 80 of every 100 likely scores; the mark is the typical one. Position charts show MFL&rsquo;s own projections, before that adjustment. The spread comes from how far real scores have landed from these projections, about 33 points, not from how much a team&rsquo;s scores swing week to week. Lineups and projections as of 7:00 a.m. Eastern Thursday; owners can still change them.</p></section><section class="wire-sec" id="paths" data-title="Paths to the crown"><div class="label"><span class="seg">5</span> Paths to the crown <small>&mdash; both brackets, two weeks left</small></div><div class="tx-tag" style="font-weight:800;font-size:1.15rem">Championship bracket</div><div role="group" aria-label="Championship bracket" style="display:flex;flex-wrap:wrap;gap:1rem"><div style="flex:1 1 15rem;min-width:0;display:flex;flex-direction:column;gap:.6rem;justify-content:center"><div style="font-family:var(--display);font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:.92rem">Week 15</div><div style="background:var(--surface);border:1px solid var(--line-2);border-radius:10px;overflow:hidden"><div style="font-family:var(--display);font-weight:700;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .5rem;background:var(--surface-2);color:var(--ink-mute)">First round</div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0010.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Shawn Blake <small style="font-weight:500;color:var(--ink-mute)">3</small></span><span style="font-family:var(--mono);font-size:.88rem;font-weight:700">240.1</span></div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;color:var(--ink-mute)"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0012.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Chris Klingenberg <small style="font-weight:500;color:var(--ink-mute)">6</small></span><span style="font-family:var(--mono);font-size:.88rem;">186.1</span></div></div><div style="background:var(--surface);border:1px solid var(--line-2);border-radius:10px;overflow:hidden"><div style="font-family:var(--display);font-weight:700;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .5rem;background:var(--surface-2);color:var(--ink-mute)">First round</div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0004.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Brian Cutting <small style="font-weight:500;color:var(--ink-mute)">4</small></span><span style="font-family:var(--mono);font-size:.88rem;font-weight:700">280.5</span></div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;color:var(--ink-mute)"><img src="https://www48.myfantasyleague.com/fflnetdynamic2023/74598_franchise_logo0008.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Keith Creelman <small style="font-weight:500;color:var(--ink-mute)">5</small></span><span style="font-family:var(--mono);font-size:.88rem;">179.1</span></div></div><div style="background:var(--surface);border:1px solid var(--line-2);border-radius:10px;overflow:hidden"><div style="font-family:var(--display);font-weight:700;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .5rem;background:var(--surface-2);color:var(--ink-mute)">Byes</div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0009.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Bear Dunn <small style="font-weight:500;color:var(--ink-mute)">1</small></span></div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2025/74598_franchise_logo0005.jpg" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Eric Martel <small style="font-weight:500;color:var(--ink-mute)">2</small></span></div></div></div><div style="flex:1 1 15rem;min-width:0;display:flex;flex-direction:column;gap:.6rem;justify-content:center"><div style="font-family:var(--display);font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:.92rem">Week 16 &rarr;</div><div style="background:var(--surface);border:2px solid #5b3f8c;border-radius:10px;overflow:hidden"><div style="font-family:var(--display);font-weight:700;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .5rem;background:#5b3f8c;color:#fff">Semifinal</div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0009.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Bear Dunn <small style="font-weight:500;color:var(--ink-mute)">1</small></span></div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0004.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Brian Cutting <small style="font-weight:500;color:var(--ink-mute)">4</small></span></div></div><div style="background:var(--surface);border:2px solid #5b3f8c;border-radius:10px;overflow:hidden"><div style="font-family:var(--display);font-weight:700;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .5rem;background:#5b3f8c;color:#fff">Semifinal</div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2025/74598_franchise_logo0005.jpg" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Eric Martel <small style="font-weight:500;color:var(--ink-mute)">2</small></span></div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0010.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Shawn Blake <small style="font-weight:500;color:var(--ink-mute)">3</small></span></div></div><div style="background:var(--surface);border:1px solid var(--line-2);border-radius:10px;overflow:hidden"><div style="font-family:var(--display);font-weight:700;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .5rem;background:var(--surface-2);color:var(--ink-mute)">For draft slot 1.07</div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2023/74598_franchise_logo0008.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Keith Creelman <small style="font-weight:500;color:var(--ink-mute)">5</small></span></div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0012.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Chris Klingenberg <small style="font-weight:500;color:var(--ink-mute)">6</small></span></div></div></div><div style="flex:1 1 15rem;min-width:0;display:flex;flex-direction:column;gap:.6rem;justify-content:center"><div style="font-family:var(--display);font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:.92rem">Week 17 &rarr;</div><div style="background:var(--surface);border:2px solid #5b3f8c;border-radius:10px;overflow:hidden"><div style="font-family:var(--display);font-weight:700;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .5rem;background:#5b3f8c;color:#fff">UPS Championship</div><div style="padding:.45rem .6rem;font-size:.92rem;border-top:1px solid var(--line)">Winner, Bear&ndash;Cutting</div><div style="padding:.45rem .6rem;font-size:.92rem;border-top:1px solid var(--line)">Winner, Martel&ndash;Blake</div><div style="padding:.45rem .6rem;font-size:.92rem;border-top:1px solid var(--line)"><b>Champion: $1,080 and draft slot 1.12</b><br>Runner-up: $530 and draft slot 1.11</div></div><div style="background:var(--surface);border:1px solid var(--line-2);border-radius:10px;overflow:hidden"><div style="font-family:var(--display);font-weight:700;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .5rem;background:var(--surface-2);color:var(--ink-mute)">Third-place game</div><div style="padding:.45rem .6rem;font-size:.92rem;border-top:1px solid var(--line)">The two semifinal losers</div><div style="padding:.45rem .6rem;font-size:.92rem;border-top:1px solid var(--line)">Winner: $150 and draft slot 1.10<br>Loser: draft slot 1.09</div></div></div></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Four finals are still possible.</p></div><div class="lt rich"><div class="who">Rich</div><p>And none of them has ever been played as a UPS final. Bear&rsquo;s cleanest road goes through Blake, who hasn&rsquo;t beaten him this year. Eric Martel has beaten Bear twice and Cutting four times, which is a pretty good reason for either of them to pull for Blake this week.</p></div></div><div class="tablebox"><table style="min-width:0"><thead><tr><th style="white-space:normal">Possible final</th><th style="white-space:normal">This season</th><th style="white-space:normal">The story</th></tr></thead><tbody><tr><td style="white-space:normal"><b>Bear v. Eric Martel</b></td><td style="white-space:normal">Eric<br><span style="white-space:nowrap">2&ndash;1</span></td><td style="white-space:normal">Eric knocked out Bear, the No. 1 seed, in the 2024 semifinal</td></tr><tr><td style="white-space:normal"><b>Bear v. Blake</b></td><td style="white-space:normal">Bear<br><span style="white-space:nowrap">3&ndash;0</span></td><td style="white-space:normal">Bear&rsquo;s cleanest matchup, against the owner chasing a fourth</td></tr><tr><td style="white-space:normal"><b>Cutting v. Eric Martel</b></td><td style="white-space:normal">Eric<br><span style="white-space:nowrap">4&ndash;1</span></td><td style="white-space:normal">The last two champions. Cutting won last year&rsquo;s semifinal, 255.2&ndash;196.8</td></tr><tr><td style="white-space:normal"><b>Cutting v. Blake</b></td><td style="white-space:normal">Blake<br><span style="white-space:nowrap">2&ndash;1</span></td><td style="white-space:normal">Olave could face the owner who traded him a month ago</td></tr></tbody></table></div><div class="tx-tag" style="font-weight:800;font-size:1.15rem;margin-top:1rem">Hawk Tuah bracket</div><div role="group" aria-label="Hawk Tuah bracket" style="display:flex;flex-wrap:wrap;gap:1rem"><div style="flex:1 1 15rem;min-width:0;display:flex;flex-direction:column;gap:.6rem;justify-content:center"><div style="font-family:var(--display);font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:.92rem">Week 15</div><div style="background:var(--surface);border:1px solid var(--line-2);border-radius:10px;overflow:hidden"><div style="font-family:var(--display);font-weight:700;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .5rem;background:var(--surface-2);color:var(--ink-mute)">First round</div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2025/74598_franchise_logo0001.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Ryan Bousquet <small style="font-weight:500;color:var(--ink-mute)">3</small></span><span style="font-family:var(--mono);font-size:.88rem;font-weight:700">184.2</span></div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;color:var(--ink-mute)"><img src="https://www48.myfantasyleague.com/fflnetdynamic2024/74598_franchise_icon0006.jpg" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Brian Cross <small style="font-weight:500;color:var(--ink-mute)">6</small></span><span style="font-family:var(--mono);font-size:.88rem;">178.6</span></div></div><div style="background:var(--surface);border:1px solid var(--line-2);border-radius:10px;overflow:hidden"><div style="font-family:var(--display);font-weight:700;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .5rem;background:var(--surface-2);color:var(--ink-mute)">First round</div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0003.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Matt Gerardi <small style="font-weight:500;color:var(--ink-mute)">5</small></span><span style="font-family:var(--mono);font-size:.88rem;font-weight:700">223.5</span></div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;color:var(--ink-mute)"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0007.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Josh Martel <small style="font-weight:500;color:var(--ink-mute)">4</small></span><span style="font-family:var(--mono);font-size:.88rem;">190.6</span></div></div><div style="background:var(--surface);border:1px solid var(--line-2);border-radius:10px;overflow:hidden"><div style="font-family:var(--display);font-weight:700;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .5rem;background:var(--surface-2);color:var(--ink-mute)">Byes</div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2023/74598_franchise_logo0002.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Derrick Whitman <small style="font-weight:500;color:var(--ink-mute)">1</small></span></div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0011.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Eric Mannila <small style="font-weight:500;color:var(--ink-mute)">2</small></span></div></div></div><div style="flex:1 1 15rem;min-width:0;display:flex;flex-direction:column;gap:.6rem;justify-content:center"><div style="font-family:var(--display);font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:.92rem">Week 16 &rarr;</div><div style="background:var(--surface);border:2px solid #5b3f8c;border-radius:10px;overflow:hidden"><div style="font-family:var(--display);font-weight:700;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .5rem;background:#5b3f8c;color:#fff">Semifinal</div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2023/74598_franchise_logo0002.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Derrick Whitman <small style="font-weight:500;color:var(--ink-mute)">1</small></span></div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0003.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Matt Gerardi <small style="font-weight:500;color:var(--ink-mute)">5</small></span></div></div><div style="background:var(--surface);border:2px solid #5b3f8c;border-radius:10px;overflow:hidden"><div style="font-family:var(--display);font-weight:700;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .5rem;background:#5b3f8c;color:#fff">Semifinal</div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0011.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Eric Mannila <small style="font-weight:500;color:var(--ink-mute)">2</small></span></div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2025/74598_franchise_logo0001.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Ryan Bousquet <small style="font-weight:500;color:var(--ink-mute)">3</small></span></div></div><div style="background:var(--surface);border:1px solid var(--line-2);border-radius:10px;overflow:hidden"><div style="font-family:var(--display);font-weight:700;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .5rem;background:var(--surface-2);color:var(--ink-mute)">Hawks Bowl</div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0007.png" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Josh Martel <small style="font-weight:500;color:var(--ink-mute)">4</small></span></div><div style="display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;"><img src="https://www48.myfantasyleague.com/fflnetdynamic2024/74598_franchise_icon0006.jpg" alt="" style="width:3.4rem;height:1.5rem;object-fit:contain;flex:none"><span style="flex:1;min-width:0;font-family:var(--display);font-weight:700;font-size:.98rem;line-height:1.1">Brian Cross <small style="font-weight:500;color:var(--ink-mute)">6</small></span></div></div></div><div style="flex:1 1 15rem;min-width:0;display:flex;flex-direction:column;gap:.6rem;justify-content:center"><div style="font-family:var(--display);font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:.92rem">Week 17 &rarr;</div><div style="background:var(--surface);border:2px solid #5b3f8c;border-radius:10px;overflow:hidden"><div style="font-family:var(--display);font-weight:700;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .5rem;background:#5b3f8c;color:#fff">Hawk Tuah Bowl</div><div style="padding:.45rem .6rem;font-size:.92rem;border-top:1px solid var(--line)">Winner, Whitman&ndash;Gerardi</div><div style="padding:.45rem .6rem;font-size:.92rem;border-top:1px solid var(--line)">Winner, Mannila&ndash;Bousquet</div><div style="padding:.45rem .6rem;font-size:.92rem;border-top:1px solid var(--line)"><b>Winner: draft slot 1.01</b><br>Loser: draft slot 1.02</div></div><div style="background:var(--surface);border:1px solid var(--line-2);border-radius:10px;overflow:hidden"><div style="font-family:var(--display);font-weight:700;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .5rem;background:var(--surface-2);color:var(--ink-mute)">Third-place game</div><div style="padding:.45rem .6rem;font-size:.92rem;border-top:1px solid var(--line)">The two semifinal losers</div><div style="padding:.45rem .6rem;font-size:.92rem;border-top:1px solid var(--line)">Winner: draft slot 1.03<br>Loser: draft slot 1.04</div></div></div></div><p class="caption">Purple boxes lead to a title or to draft slot 1.01. The small number after each name is the seed. A draft slot is what a team&rsquo;s finish earns for its own 2027 first-round pick, and six of those picks have been traded: Gerardi&rsquo;s belongs to Keith, Keith&rsquo;s to Eric Martel, Eric Martel&rsquo;s to Mannila, Bear&rsquo;s to Gerardi, and Blake&rsquo;s and Cutting&rsquo;s to Josh Martel.</p></section><section class="wire-sec" id="hawktuah" data-title="The race for 1.01"><div class="label"><span class="seg">6</span> Hawk Tuah bracket <small>&mdash; the race for 1.01</small></div><h2 class="headline">Champions down here, too</h2><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Don&rsquo;t call this the other bracket. Derrick Whitman won the UPS title in 2013. Bousquet won it in 2014 and 2021. Gerardi won it in 2022.</p></div><div class="lt rich"><div class="who">Rich</div><p>And Eric Mannila owns this place. Four teams, two games, and the first pick in the 2027 rookie draft at the end of it.</p></div></div><div class="division"><div class="face"><div class="side"><div class="plate"><img src="https://www48.myfantasyleague.com/fflnetdynamic2023/74598_franchise_logo0002.png" alt="CBP logo"></div><div><div class="nm">Derrick Whitman</div><div class="rec">No. 1</div></div></div><div class="final"><div class="k">Week 16</div><div class="n" style="font-size:1.6rem">vs.</div><div class="m">Whitman leads the season series 3&ndash;2</div></div><div class="side"><div class="plate"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0003.png" alt="Gride logo"></div><div><div class="nm">Matt Gerardi</div><div class="rec">No. 5</div></div></div></div><h2 class="headline">The long way around</h2><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>Five meetings already this season, and the last one was two weeks ago. Whitman won it, 233.1 to 230.7.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>Gerardi has scored 454 points in two weeks. Where has this team been?</p></div><div class="lt rich"><div class="who">Rich</div><p>He averages 190.8 for the season, so these two weeks look like a different team. No. 5 seeds are 0&ndash;3 in Hawk Tuah semifinals since 2017. But a low seed doesn&rsquo;t scare Gerardi. He won that 2022 title as the No. 6, the lowest seed to do it in that stretch.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>And Whitman?</p></div><div class="lt rich"><div class="who">Rich</div><p>He was one game from a second title two years ago and lost that final by 3.1. He has Jonathan Taylor, D&rsquo;Andre Swift and Jordan Love. The model likes him by six points, 55.2%.</p></div></div><div role="img" aria-label="Model estimate: Whitman 55.2%, Gerardi 44.8%"><div style="display:flex;justify-content:space-between;font-family:var(--display);font-weight:800;font-size:1.05rem;margin-bottom:.25rem"><span style="color:#5b3f8c">Whitman 55.2%</span><span style="color:#7a5a24">Gerardi 44.8%</span></div><div style="display:flex;height:16px;border-radius:8px;overflow:hidden"><span style="width:55.2%;background:#5b3f8c"></span><span style="flex:1;background:#b58a4c"></span></div></div><div role="img" aria-label="Week 16 projection by position, Whitman against Gerardi: QB 30.3 to 32.4; RB 48.3 to 32.9; WR/TE 45.1 to 55.5; K/P 12.0 to 10.5; Defense 52.3 to 50.7" style="background:var(--surface);border:1px solid var(--line-2);border-radius:10px;padding:.7rem .75rem"><div style="display:flex;justify-content:space-between;gap:.5rem;font-family:var(--display);font-weight:700;font-size:.9rem;margin-bottom:.3rem"><span style="color:#5b3f8c">Whitman</span><span style="color:var(--ink-mute);font-weight:600">projected</span><span style="color:#7a5a24">Gerardi</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">30.3</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:54.6%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">QB</b><span style="height:12px;display:flex"><i style="display:block;width:58.4%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">32.4</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">48.3</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:87.0%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">RB</b><span style="height:12px;display:flex"><i style="display:block;width:59.3%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">32.9</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">45.1</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:81.3%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">WR/TE</b><span style="height:12px;display:flex"><i style="display:block;width:100.0%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">55.5</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">12.0</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:21.6%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">K/P</b><span style="height:12px;display:flex"><i style="display:block;width:18.9%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">10.5</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">52.3</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:94.2%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">Defense</b><span style="height:12px;display:flex"><i style="display:block;width:91.4%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">50.7</span></div></div></div><div class="division"><div class="face"><div class="side"><div class="plate"><img src="https://www48.myfantasyleague.com/fflnetdynamic2019/74598_franchise_logo0011.png" alt="Cleon Ca$h logo"></div><div><div class="nm">Eric Mannila</div><div class="rec">No. 2</div></div></div><div class="final"><div class="k">Week 16</div><div class="n" style="font-size:1.6rem">vs.</div><div class="m">Bousquet leads the season series 2&ndash;1</div></div><div class="side"><div class="plate"><img src="https://www48.myfantasyleague.com/fflnetdynamic2025/74598_franchise_logo0001.png" alt="L.A. Looks logo"></div><div><div class="nm">Ryan Bousquet</div><div class="rec">No. 3</div></div></div></div><h2 class="headline">The defending king</h2><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Eric Mannila has won this bracket three times: 2021, 2022 and last year. He was off last week.</p></div><div class="lt rich"><div class="who">Rich</div><p>And he gets a man who tried to retire at halftime. Bousquet has won two of three from Mannila this year, and he won their only Hawk Tuah game, back in 2019. It&rsquo;s 187.7 to 184.8 for Mannila in our numbers, 52.5%. Call it even.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>What decides it?</p></div><div class="lt rich"><div class="who">Rich</div><p>Mannila needs Justin Herbert, Christian Watson and Malik Nabers, because he&rsquo;s thin at running back. Saquon Barkley is out, and Jeremiyah Love is only now working his way back from injured reserve. Bousquet&rsquo;s question is Chase Brown, whose ankle is iffy for Saturday. He has Nix on Friday afternoon and Sam Darnold on Friday night, so he&rsquo;ll know early whether to ask about the rookie draft again.</p></div></div><div role="img" aria-label="Model estimate: Mannila 52.5%, Bousquet 47.5%"><div style="display:flex;justify-content:space-between;font-family:var(--display);font-weight:800;font-size:1.05rem;margin-bottom:.25rem"><span style="color:#5b3f8c">Mannila 52.5%</span><span style="color:#7a5a24">Bousquet 47.5%</span></div><div style="display:flex;height:16px;border-radius:8px;overflow:hidden"><span style="width:52.5%;background:#5b3f8c"></span><span style="flex:1;background:#b58a4c"></span></div></div><div role="img" aria-label="Week 16 projection by position, Mannila against Bousquet: QB 30.2 to 28.3; RB 8.3 to 20.2; WR/TE 59.6 to 43.2; K/P 10.8 to 11.9; Defense 49.4 to 51.8" style="background:var(--surface);border:1px solid var(--line-2);border-radius:10px;padding:.7rem .75rem"><div style="display:flex;justify-content:space-between;gap:.5rem;font-family:var(--display);font-weight:700;font-size:.9rem;margin-bottom:.3rem"><span style="color:#5b3f8c">Mannila</span><span style="color:var(--ink-mute);font-weight:600">projected</span><span style="color:#7a5a24">Bousquet</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">30.2</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:50.7%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">QB</b><span style="height:12px;display:flex"><i style="display:block;width:47.5%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">28.3</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">8.3</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:13.9%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">RB</b><span style="height:12px;display:flex"><i style="display:block;width:33.9%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">20.2</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">59.6</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:100.0%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">WR/TE</b><span style="height:12px;display:flex"><i style="display:block;width:72.5%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">43.2</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">10.8</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:18.1%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">K/P</b><span style="height:12px;display:flex"><i style="display:block;width:20.0%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">11.9</span></div><div style="display:grid;grid-template-columns:2.7rem minmax(0,1fr) 3.7rem minmax(0,1fr) 2.7rem;align-items:center;gap:.3rem;font-size:.86rem;padding:.16rem 0"><span style="font-family:var(--mono);text-align:right">49.4</span><span style="height:12px;display:flex;justify-content:flex-end"><i style="display:block;width:82.9%;background:#5b3f8c;border-radius:3px 0 0 3px"></i></span><b style="text-align:center;font-family:var(--display);font-size:.84rem;line-height:1.1">Defense</b><span style="height:12px;display:flex"><i style="display:block;width:86.9%;background:#b58a4c;border-radius:0 3px 3px 0"></i></span><span style="font-family:var(--mono)">51.8</span></div></div></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>One wrinkle on that first pick.</p></div><div class="lt rich"><div class="who">Rich</div><p>Three of the four are playing for their own. Gerardi&rsquo;s has been traveling. He sent it to Blake in October. Blake sent it to Cutting in the Olave trade, and two days later Cutting sent it to Keith Creelman, the league&rsquo;s commissioner, in the Prescott trade.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>So Gerardi could win the bowl and not get the pick?</p></div><div class="lt rich"><div class="who">Rich</div><p>Right. A loss to Josh would have made it 1.05 or 1.06. Now it&rsquo;s in the top four, and if he wins out, the bowl is Gerardi&rsquo;s and the 1.01 is Keith&rsquo;s. Gerardi does hold a first: Bear&rsquo;s, which lands between 1.09 and 1.12.</p></div></div><p class="caption">Position charts show MFL&rsquo;s projections as of 7:00 a.m. Eastern Thursday, before we add 29.4 points to each team. Gerardi&rsquo;s use his best legal lineup.</p></section><section class="wire-sec" id="stakes" data-title="Picks and payouts"><div class="label"><span class="seg">7</span> Picks and payouts <small>&mdash; what the other games are worth</small></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Two more games this week, both for draft position. Josh Martel and Cross play the Hawks Bowl for 1.05. Keith and Klingenberg play for 1.07.</p></div><div class="lt rich"><div class="who">Rich</div><p>Only Klingenberg has his own pick in that one. Keith&rsquo;s belongs to Eric Martel, who has made his wishes known.</p></div></div><div class="chat"><div class="meta"><b>Eric Martel</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584573790774370396" target="_blank" rel="noopener">Monday, 9:10 a.m.</a> &middot; to Keith</div><p>&ldquo;Go get me 1.7 please&rdquo;</p></div><div class="tablebox"><table style="min-width:0"><thead><tr><th style="white-space:normal">Pick</th><th style="white-space:normal">What decides it, and who holds it</th></tr></thead><tbody><tr><td style="white-space:normal"><b style="white-space:nowrap">1.01&ndash;1.02</b></td><td style="white-space:normal"><b>Hawk Tuah Bowl winner, loser</b><br>Whitman, Mannila and Bousquet own theirs; Gerardi&rsquo;s is Keith&rsquo;s</td></tr><tr><td style="white-space:normal"><b style="white-space:nowrap">1.03&ndash;1.04</b></td><td style="white-space:normal"><b>Hawk Tuah third-place game</b><br>Same four</td></tr><tr><td style="white-space:normal"><b style="white-space:nowrap">1.05&ndash;1.06</b></td><td style="white-space:normal"><b>Hawks Bowl: Josh Martel v. Cross</b><br>Both own theirs</td></tr><tr><td style="white-space:normal"><b style="white-space:nowrap">1.07&ndash;1.08</b></td><td style="white-space:normal"><b>Keith v. Klingenberg</b><br>Keith&rsquo;s is Eric Martel&rsquo;s; Klingenberg owns his</td></tr><tr><td style="white-space:normal"><b style="white-space:nowrap">1.09&ndash;1.10</b></td><td style="white-space:normal"><b>Championship third-place game: loser 1.09, winner 1.10</b><br>Bear&rsquo;s is Gerardi&rsquo;s; Eric Martel&rsquo;s is Mannila&rsquo;s; Blake&rsquo;s and Cutting&rsquo;s are Josh Martel&rsquo;s</td></tr><tr><td style="white-space:normal"><b style="white-space:nowrap">1.11&ndash;1.12</b></td><td style="white-space:normal"><b>Runner-up, champion</b><br>Same four</td></tr></tbody></table></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Who&rsquo;s watching the most screens?</p></div><div class="lt rich"><div class="who">Rich</div><p>Josh. He plays for his own pick and holds Blake&rsquo;s and Cutting&rsquo;s. Every win by either of them pushes a Josh pick toward the bottom of the round. Mannila has the same problem with Eric Martel&rsquo;s.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>And the money?</p></div><div class="lt rich"><div class="who">Rich</div><p>$1,080 to the champion, $530 to the runner-up, $150 for third. The Hawk Tuah Bowl only gets what&rsquo;s left over, and this year that&rsquo;s nothing, so it&rsquo;s all about the pick. And $30 a week for the high score, open to all 12 teams through Week 17. Cutting took last week&rsquo;s.</p></div></div></section><section class="wire-sec" id="locks" data-title="Before kickoff"><div class="label"><span class="seg">8</span> Before kickoff <small>&mdash; who plays when, and who&rsquo;s hurting</small></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Christmas football. Six games before Sunday this week.</p></div><div class="lt rich"><div class="who">Rich</div><p>And most of the big names in both brackets have somebody in them. This is where the lineups stood early Thursday.</p></div></div><div class="tablebox"><table style="min-width:0"><thead><tr><th style="white-space:normal">Kickoff (Eastern)</th><th style="white-space:normal">Who&rsquo;s playing</th></tr></thead><tbody><tr><td style="white-space:normal"><b>Thu 8:15</b><br>Texans&ndash;Eagles</td><td style="white-space:normal"><b>Championship</b><br>E. Martel: Stroud<br>Cutting: Dalton Schultz<br><b style="display:inline-block;margin-top:.35rem">Hawk Tuah</b><br>Whitman: Nico Collins</td></tr><tr><td style="white-space:normal"><b>Fri 1:00</b><br>Packers&ndash;Bears</td><td style="white-space:normal"><b>Championship</b><br>E. Martel: Jacobs, Parsons, Luther Burden<br><b style="display:inline-block;margin-top:.35rem">Hawk Tuah</b><br>Whitman: Love, Swift<br>Gerardi: Matthew Golden, Kyle Monangai<br>Mannila: Watson</td></tr><tr><td style="white-space:normal"><b>Fri 4:30</b><br>Bills&ndash;Broncos</td><td style="white-space:normal"><b>Championship</b><br>Blake: Allen, Jonah Coleman<br>Bear: James Cook<br><b style="display:inline-block;margin-top:.35rem">Hawk Tuah</b><br>Gerardi: Moore<br>Bousquet: Nix<br>Mannila: Khalil Shakir</td></tr><tr><td style="white-space:normal"><b>Fri 8:15</b><br>Rams&ndash;Seahawks</td><td style="white-space:normal"><b>Championship</b><br>Blake: Corum<br>Bear: Smith-Njigba<br>Cutting: Myles Garrett<br><b style="display:inline-block;margin-top:.35rem">Hawk Tuah</b><br>Bousquet: Darnold</td></tr><tr><td style="white-space:normal"><b>Sat 4:30</b><br>Bengals&ndash;Colts</td><td style="white-space:normal"><b>Championship</b><br>Bear: Joe Burrow, Higgins<br>E. Martel: Chase<br><b style="display:inline-block;margin-top:.35rem">Hawk Tuah</b><br>Whitman: Taylor<br>Bousquet: Chase Brown</td></tr><tr><td style="white-space:normal"><b>Sat 8:00</b><br>Commanders&ndash;Vikings</td><td style="white-space:normal"><b>Championship</b><br>Cutting: Justin Jefferson</td></tr><tr><td style="white-space:normal"><b>Mon 8:15</b><br>Giants&ndash;Lions</td><td style="white-space:normal"><b>Championship</b><br>Cutting: Gibbs<br>Bear: Amon-Ra St. Brown<br><b style="display:inline-block;margin-top:.35rem">Hawk Tuah</b><br>Mannila: Nabers<br>Gerardi: Cam Skattebo<br>Bousquet: Isaiah Likely</td></tr></tbody></table></div><div class="tx-tag" style="font-weight:800;font-size:1.1rem">Availability</div><p style="margin:.7rem 0 .15rem;font-weight:800">Out, or not playing</p><ul><li><b>Saquon Barkley</b> (Mannila): injured reserve.</li><li><b>Davante Adams</b> (Cutting): hamstring, <a class="srcl" href="https://www.cbssports.com/nfl/news/nfl-week-16-injuries-rams-davante-adams-ruled-out-2026/" target="_blank" rel="noopener">ruled out for Friday</a>. He wasn&rsquo;t in the submitted lineup.</li><li><b>Drake Maye</b> (Cutting): listed as out by MFL.</li><li><b>Andy Dalton</b> (Cutting): healthy, but <a class="srcl" href="https://sports.yahoo.com/nfl/articles/falcons-injury-report-latest-drake-195302684.html" target="_blank" rel="noopener">benched by Atlanta</a> with Daniel Jones starting. That leaves Prescott as the only quarterback in Cutting&rsquo;s lineup.</li></ul><p style="margin:.7rem 0 .15rem;font-weight:800">Not settled yet</p><ul><li><b>Amon-Ra St. Brown</b> (Bear): ribs. <a class="srcl" href="https://www.nbcsports.com/fantasy/football/player-news/2026-12-22/campbell-arsb-gets-good-injury-news" target="_blank" rel="noopener">His coach called the scans good news</a>, but the Lions hadn&rsquo;t filed a practice report yet. He plays Monday.</li><li><b>Drake London</b> (Blake): in the concussion protocol, <a class="srcl" href="https://dknetwork.draftkings.com/2026/12/22/nfl-injury-report-week-16/" target="_blank" rel="noopener">limited Wednesday</a>. He still needs clearance for Sunday.</li><li><b>Bhayshul Tuten</b> (Blake): ankle and foot, <a class="srcl" href="https://www.fantasypros.com/nfl/news/628807/bhayshul-tuten-anklefoot-limited-practice-wednesday.php" target="_blank" rel="noopener">limited Wednesday</a>.</li><li><b>Trevor Lawrence</b> (Eric Martel): in the protocol but practiced fully Wednesday; <a class="srcl" href="https://www.foxsports.com/articles/nfl/jaguars-expect-qb-trevor-lawrence-to-clear-concussion-protocol-and-play-at-the-cowboys" target="_blank" rel="noopener">Jacksonville expects him to play</a> Sunday night.</li><li><b>Josh Jacobs</b> (Eric Martel): a finger injury and an illness, <a class="srcl" href="https://www.packers.com/news/packers-bears-injury-report-dec-23-2026" target="_blank" rel="noopener">limited Wednesday</a>. He plays Friday at 1:00.</li><li><b>Joe Burrow</b> (Bear): ribs, limited; <a class="srcl" href="https://www.cincyjungle.com/cincinnati-bengals-injuries/209510/bengals-vs-colts-injury-report-joe-burrow-boye-mafe-chase-brown" target="_blank" rel="noopener">his coach expects him to play</a>.</li><li><b>Brock Bowers</b> (Bear): ankle, <a class="srcl" href="https://www.raiders.com/news/raiders-titans-week-16-injury-report" target="_blank" rel="noopener">limited Wednesday</a>.</li><li><b>Bucky Irving</b> (Cutting): doubtful on MFL, and he <a class="srcl" href="https://www.buccaneers.com/news/buccaneers-falcons-injury-report-dec-23-anzalone-and-irving-did-not-participate" target="_blank" rel="noopener">didn&rsquo;t practice Wednesday</a>. He isn&rsquo;t in the submitted lineup.</li><li><b>Kyle Pitts</b> (Whitman): foot, <a class="srcl" href="https://dknetwork.draftkings.com/2026/12/22/nfl-injury-report-week-16/" target="_blank" rel="noopener">limited Wednesday</a>.</li><li><b>Chase Brown</b> (Bousquet): ankle, limited. One report had him <a class="srcl" href="https://www.wlwt.com/article/bengals-colts-chase-brown-injury-ankle-status-week-16/74771419" target="_blank" rel="noopener">in real doubt</a> for Saturday; <a class="srcl" href="https://local12.com/sports/bengals/i-didnt-say-that-zac-taylor-pushes-back-on-report-chase-brown-could-miss-colts-game" target="_blank" rel="noopener">his coach pushed back</a>.</li><li><b>Christian Watson</b> (Mannila): quad, <a class="srcl" href="https://www.cbssports.com/nfl/news/nfl-week-16-injuries-rams-davante-adams-ruled-out-2026/" target="_blank" rel="noopener">limited Wednesday</a>. He plays Friday at 1:00.</li><li><b>Myles Garrett and Kyle Hamilton</b> (Cutting): Garrett (knee) <a class="srcl" href="https://www.cbssports.com/nfl/news/nfl-week-16-injuries-rams-davante-adams-ruled-out-2026/" target="_blank" rel="noopener">missed Tuesday and Wednesday</a> and plays Friday night. Hamilton (groin) missed Wednesday.</li><li><b>Jeremy Chinn</b> (Eric Martel): back, <a class="srcl" href="https://www.cbssports.com/nfl/news/nfl-week-16-injuries-rams-davante-adams-ruled-out-2026/" target="_blank" rel="noopener">missed Wednesday</a>.</li><li><b>Jeremiyah Love</b> (Mannila): Arizona <a class="srcl" href="https://www.espn.com/nfl/story/_/id/50868284/cardinals-confident-rb-jeremiyah-love-activated-thursday" target="_blank" rel="noopener">expected to activate him Thursday</a> but hadn&rsquo;t said he&rsquo;d play Sunday. He&rsquo;s still on Mannila&rsquo;s injured list.</li></ul><p style="margin:.7rem 0 .15rem;font-weight:800">No MFL projection, which isn&rsquo;t the same as out</p><ul><li><b>Micah Parsons</b> (Eric Martel): practiced fully Wednesday.</li><li><b>Derwin James</b> (Cutting): came back last week and scored 5.7. We couldn&rsquo;t find a Week 16 practice report on him.</li></ul><p style="margin:.7rem 0 .15rem;font-weight:800">Lineups not finished</p><ul><li><b>Blake and Gerardi</b> hadn&rsquo;t submitted one, so we show their best legal lineups.</li><li><b>Mannila</b> had filled 17 of 18 spots.</li></ul><p class="caption">Practice reports are from Wednesday, December 23; final designations for Sunday and Monday games come Friday. Lineups as of 7:00 a.m. Eastern Thursday.</p></section><section class="wire-sec" id="boomer" data-title="Boomer's Three-Minute Rundown"><div class="label"><span class="seg">9</span> Boomer&rsquo;s Three-Minute Rundown <small>&mdash; Week 15</small></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>One last look back at Week 15. Boomer, it&rsquo;s all yours.</p></div><div class="lt boomer"><div class="who">Boomer</div><p>Four playoff games, and I&rsquo;m starting with a guy who wasn&rsquo;t in one! Bear Dunn had the week off, and Tetairoa McMillan caught five balls for 171 yards and two touchdowns. That&rsquo;s 39.1 points&hellip; on Bear&rsquo;s bench! He scored 254.7 without it. Christian McCaffrey turned seven catches into 113 yards and a score, and Bear had 31.0 from him. If that&rsquo;s a week off, I&rsquo;d hate to see him clock in!</p></div><div class="lt boomer"><div class="who">Boomer</div><p>Eric Martel, also resting comfortably. Ja&rsquo;Marr Chase, nine for 121 and a touchdown, 30.9. Kenneth Walker, 25 carries, 113 yards, two scores, 27.8. T.J. Watt had three sacks. Whoop! Whoop! Whoop!</p></div><div class="lt boomer"><div class="who">Boomer</div><p>Jahmyr Gibbs, rumblin&rsquo;, bumblin&rsquo;, stumblin&rsquo;! Twenty-six carries, 133 yards, two touchdowns, and Brian Cutting has thirty bucks for the high score.</p></div><div class="lt boomer"><div class="who">Boomer</div><p>Derrick Whitman watched Jordan Love throw two touchdowns, run for another and pile up 34.0. Nobody to play, nothing to win but the thirty, and Whitman still had 221.3. He did it on a bye. Rested, ready, and Matt Gerardi is next.</p></div><div class="lt boomer"><div class="who">Boomer</div><p>Eric Mannila! Khalil Shakir, five catches, 130 yards, 27.8. Justin Herbert threw for 291 and two. And Tommy Tremble, a tight end he claimed for $1,000 on December 3, went for 20.8.</p></div><div class="lt boomer"><div class="who">Boomer</div><p>Keith Creelman got the strangest line of the week. Sonny Styles made 20 tackles and scored a touchdown on a fumble recovery, 27.0 points. Who fumbled it? Bijan Robinson. Keith&rsquo;s running back! He couldn&rsquo;t go&hellip; all&hellip; the&hellip; way! And Joe Milton had 25.7 on his bench.</p></div><div class="lt boomer"><div class="who">Boomer</div><p>Sean Tucker ran for 93 and two for Josh Martel, 22.3 in a loss. Harold Fannin caught seven for 114, 25.7, same story. Jordan Addison caught seven for 91 and a score for Brian Cross, 24.4 in a loss. That&rsquo;s December, folks. You can play well and still be cleaning out your locker on Tuesday.</p></div><div class="lt boomer"><div class="who">Boomer</div><p>And Ryan Bousquet, who won by 5.6, left Audric Estime sitting there: five carries, two touchdowns, 21.5, all of it on the bench. Imagine having to explain that one to yourself if Monday night goes the other way. He survives, he advances, and he can exhale until Friday. Stu, Rich, back to you.</p></div><div class="lt rich"><div class="who">Rich</div><p>Thanks, Boomer. One side bet and one bit of shame to check on.</p></div></div></section><section class="wire-sec" id="qbbet" data-title="The QB bet"><div class="label"><span class="seg">10</span> Side bet <small>&mdash; Cross v. Josh Martel</small></div><div style="display:flex;align-items:baseline;gap:.6rem;margin:.3rem 0 .5rem;padding:.7rem .9rem;border-radius:10px;background:#f7f1e8;border:1px solid #d9c9b2"><span style="font-size:2rem;font-weight:800;line-height:1;color:#5b3f8c">+23.4</span><span style="font-size:.9rem">Brian Cross leads the QB bet, 393.3 to 369.9, with two weeks left</span></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Cross has Jalen Hurts and Trevor Lawrence. Josh Martel has Caleb Williams and Lamar Jackson. Total points, $50.</p></div><div class="lt rich"><div class="who">Rich</div><p>And a 60.2-point lead became 23.4 in one Saturday. Williams had 36.8, and Cross&rsquo;s side had nothing: Lawrence was out and Hurts is done for the year.</p></div></div><div class="chat"><div class="meta"><b>Josh Martel</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1584257816921640965" target="_blank" rel="noopener">Sunday, 12:14 p.m.</a> &middot; to Cross</div><p>&ldquo;QB bet is getting interesting. Think I’m down 23 or so points with two weeks to go&rdquo;</p></div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>He did the math right. If Lawrence is cleared for Sunday night, it&rsquo;s a race again.</p></div></div></section><section class="wire-sec" id="hall" data-title="Hall of Shame watch"><div class="label"><span class="seg">11</span> Hall of Shame watch</div><div style="display:flex;align-items:baseline;gap:.6rem;margin:.3rem 0 .5rem;padding:.7rem .9rem;border-radius:10px;background:#f7f1e8;border:1px solid #d9c9b2"><span style="font-size:2rem;font-weight:800;line-height:1;color:#5b3f8c">2</span><span style="font-size:.9rem">All-Play wins Brian Cross still needs, in 22 games, to stay out of the Hall of Shame</span></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>He needed two last week, too.</p></div><div class="lt rich"><div class="who">Rich</div><p>He finished 12th of 12 and got none. Finish under .200 in All-Play and you&rsquo;re in. It counts all 17 weeks, playoffs included, so that&rsquo;s 187 games and 38 wins is the safe number. One finish of 10th or better in either of the last two weeks does it.</p></div></div><div class="hos"><div class="hos-row hos-candidate"><div class="hos-head"><span class="hos-name">Brian Cross</span><span class="hos-state">Candidate</span></div><div class="hos-track" role="img" aria-label="Brian Cross has 36 All-Play wins; 38 are needed and 22 games remain"><span class="hos-w" style="width:62.07%"></span><span class="hos-need" style="left:62.07%;width:3.45%"></span><span class="hos-left" style="left:65.52%;width:34.48%"></span><span class="hos-line" style="left:65.52%"></span></div><div class="hos-nums"><span>36 wins</span><span>needs 2 more in the last 22 All-Play games</span><span>record 36-129-0</span></div></div></div><h3 class="hos-sub">Previous Hall of Shame seasons</h3><div class="tablebox"><table style="min-width:0"><thead><tr><th style="white-space:normal">Season</th><th style="white-space:normal">Owner of record</th><th style="white-space:normal">All-Play</th></tr></thead><tbody><tr><td style="white-space:normal"><b>2011</b></td><td style="white-space:normal">Eric Mannila</td><td style="white-space:normal">19&ndash;124<br>.133, 13 weeks</td></tr><tr><td style="white-space:normal"><b>2014</b></td><td style="white-space:normal">Chris Klingenberg</td><td style="white-space:normal">28&ndash;115<br>.196, 13 weeks</td></tr><tr><td style="white-space:normal"><b>2018</b></td><td style="white-space:normal">Chris Klingenberg</td><td style="white-space:normal">29&ndash;147<br>.165, 16 weeks</td></tr><tr><td style="white-space:normal"><b>2024</b></td><td style="white-space:normal">Josh Lima&dagger;</td><td style="white-space:normal">20&ndash;167<br>.107, 17 weeks</td></tr></tbody></table></div><p class="caption">Previous seasons below .200, from the league&rsquo;s canonical All-Play record: the regular season through 2016 and the full season from 2017, so each season counts the weeks the league actually counted. Weeks counted = All-Play games divided by eleven. Owner of record = the owner who built the auction roster (league rule).</p><p class="caption">&dagger; 2024: Lima built the roster; Cross took over before Week 1.</p></section>
+</div>
+</div>
+<script data-wire-runtime>
+/* UPS Wire -- article runtime. CANONICAL SOURCE.
+ *
+ * This file is INLINED verbatim into every article by the builder. It is
+ * byte-identical across every article and contains ZERO article prose -- that
+ * is deliberate and load-bearing:
+ *
+ *   scripts/check_inline_js.mjs syntax-checks every inline <script> under
+ *   site/**\/*.html. It exists because one unescaped apostrophe in a tooltip
+ *   string shipped Commish Settings broken for hours. A hub full of league
+ *   prose is exactly the thing that breaks it. So: prose lives in markup and
+ *   in index.json, never in a JS string. Section titles are read from
+ *   data-title attributes and written with textContent, never concatenated
+ *   into HTML.
+ *
+ * Non-ASCII is written as \u escapes (same convention as header_custom_v2.html)
+ * because jsDelivr serves .html as text/plain and the charset round-trip
+ * through fetch() -> srcdoc is not worth trusting. See docs: MFL mojibake.
+ *
+ * Responsibilities (four, and only these):
+ *   1. Flag embedded vs standalone, and apply the theme the loader chose.
+ *   2. Wire the Back bar (embedded: postMessage; standalone: navigate).
+ *   3. Build the chapter rail and the end-of-section pager, and page between
+ *      sections.
+ *   4. Report section changes upward so the MFL hash tracks what you're reading.
+ *
+ * The height beacon is NOT here -- the loader injects one beacon that serves
+ * both the shell and articles, so there is a single implementation.
+ *
+ * Graceful degradation is the default state, not a fallback: without JS every
+ * section is display:block and the article reads as one continuous scroll.
+ * That covers printing, a locked-down Artifact sandbox, and a failed fetch.
+ */
+(function () {
+  "use strict";
+
+  var docEl = document.documentElement;
+
+  var embedded = false;
+  try { embedded = window.parent !== window; } catch (e) { embedded = true; }
+
+  function post(msg) {
+    if (!embedded) return;
+    try { window.parent.postMessage(msg, "*"); } catch (e) {}
+  }
+
+  // 1. Theme -- FALLBACK ONLY. When embedded, the loader already stamped
+  //    data-theme into the injected head, because it has to cover the index
+  //    shell too and the shell does not run this file. This line matters only
+  //    if some other host sets UPS_WIRE_THEME without stamping the attribute.
+  //    Standalone, UPS_WIRE_THEME is absent and prefers-color-scheme wins.
+  var theme = String(window.UPS_WIRE_THEME || "");
+  if (theme === "dark" || theme === "light") docEl.setAttribute("data-theme", theme);
+  if (embedded) docEl.classList.add("wire-embedded");
+
+  // 2. Top nav. Only visible when embedded (CSS: .wire-embedded .wire-topbar).
+  //    Every button carries data-wire-goto with a shell route ("/", "/f/<id>",
+  //    ...) so a reader deep in one article can jump straight to Front Page,
+  //    Previews, or The Week without detouring back through "All stories"
+  //    first. Embedded, the loader owns navigation and already understands
+  //    every route shape the shell does (mfl_hpm_embed_loader.js parseRoute);
+  //    standalone, this file has no router of its own, so it hands off to the
+  //    shell page's own hash-based one.
+  var navBtns = [].slice.call(document.querySelectorAll("[data-wire-goto]"));
+  navBtns.forEach(function (b) {
+    var goto = b.getAttribute("data-wire-goto") || "/";
+    b.addEventListener("click", function () {
+      if (embedded) { post({ type: "wire-route", route: goto }); return; }
+      // Standalone: UPS_WIRE_PAGES_BASE is the one place the Pages path shape
+      // is written down. The relative fallback covers an Artifact or any host
+      // that never set it.
+      var base = String(window.UPS_WIRE_PAGES_BASE || "../../");
+      window.location.href = goto === "/" ? base : base + "#" + goto;
+    });
+  });
+
+  // 3. Paging.
+  var secs = [].slice.call(document.querySelectorAll(".wire-sec"));
+  var rail = document.querySelector("[data-wire-rail]");
+  if (secs.length < 2 || !rail) return;
+
+  function mk(tag, cls, text) {
+    var el = document.createElement(tag);
+    el.className = cls;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
+  var pills = [];
+  var idx = 0;
+
+  function titleOf(i) {
+    // Read from data-title and only ever written with textContent -- a section
+    // title is prose and may contain anything. Falls back to a number so a
+    // missing data-title is visible rather than silently blank.
+    return secs[i].getAttribute("data-title") || ("Section " + (i + 1));
+  }
+
+  // The rail is ONE ROW: numbered pills, with the full title in title and
+  // aria-label. Five wrapped titles made a five-row rail on a phone, and the
+  // section heading right below it already names the page you are on.
+  var prevBtn = mk("button", "wire-rail-nav", "\u2039");
+  var nextBtn = mk("button", "wire-rail-nav", "\u203A");
+  var allBtn = mk("button", "wire-rail-all", "Read all");
+  prevBtn.setAttribute("aria-label", "Previous section");
+  nextBtn.setAttribute("aria-label", "Next section");
+
+  rail.appendChild(prevBtn);
+  // A rail marked data-wire-rail-named shows each title beside its number
+  // (UPS Center's segment buttons); every other rail stays one row of numbers.
+  var named = rail.hasAttribute("data-wire-rail-named");
+  if (named) rail.classList.add("wire-rail-named");
+  secs.forEach(function (sec, i) {
+    var pill = mk("button", "wire-rail-pill", named ? null : String(i + 1));
+    if (named) {
+      pill.appendChild(mk("b", "", String(i + 1)));
+      pill.appendChild(document.createTextNode(titleOf(i)));
+    }
+    pill.setAttribute("type", "button");
+    pill.setAttribute("title", titleOf(i));
+    pill.setAttribute("aria-label", (i + 1) + ". " + titleOf(i));
+    pill.addEventListener("click", function () { show(i, true); });
+    pills.push(pill);
+    rail.appendChild(pill);
+  });
+  rail.appendChild(nextBtn);
+  rail.appendChild(allBtn);
+
+  [prevBtn, nextBtn, allBtn].forEach(function (b) { b.setAttribute("type", "button"); });
+
+  prevBtn.addEventListener("click", function () { show(idx - 1, true); });
+  nextBtn.addEventListener("click", function () { show(idx + 1, true); });
+
+  allBtn.addEventListener("click", function () {
+    var nowPaged = docEl.classList.toggle("wire-paged");
+    allBtn.textContent = nowPaged ? "Read all" : "Page it";
+    if (!nowPaged) return;
+    show(idx, false);
+  });
+
+  // 3b. End-of-section pager: previous / next by name, at the BOTTOM of every
+  //     section, so finishing a long section on a phone does not mean
+  //     scrolling back up to the rail. Hidden by CSS unless paged. The last
+  //     section offers the way out instead of a dead end.
+  function leave() {
+    if (embedded) { post({ type: "wire-route", route: "/" }); return; }
+    window.location.href = String(window.UPS_WIRE_PAGES_BASE || "../../");
+  }
+  // Only where there is somewhere to go back TO: the MFL loader (which sets
+  // UPS_WIRE_ROUTE when it injects the article) or a real web page. A Claude
+  // Artifact is framed too, but nothing is listening, so the button would be dead.
+  var canLeave = embedded ? typeof window.UPS_WIRE_ROUTE === "string"
+                          : /^https?:$/.test(String(window.location.protocol || ""));
+  function navBtn(cls, small, big, onClick) {
+    var b = mk("button", cls, null);
+    b.setAttribute("type", "button");
+    b.appendChild(mk("small", "", small));
+    b.appendChild(mk("span", "", big));
+    b.addEventListener("click", onClick);
+    return b;
+  }
+  secs.forEach(function (sec, i) {
+    var nav = mk("nav", "wire-secnav", null);
+    nav.setAttribute("aria-label", "Section navigation");
+    if (i > 0) {
+      nav.appendChild(navBtn("wire-secnav-back", "\u2039 Previous", titleOf(i - 1),
+        function () { show(i - 1, true); }));
+    }
+    if (i < secs.length - 1) {
+      nav.appendChild(navBtn("wire-secnav-fwd", "Next \u203A", titleOf(i + 1),
+        function () { show(i + 1, true); }));
+    } else if (canLeave) {
+      nav.appendChild(navBtn("wire-secnav-fwd", "Finished", "Back to all stories", leave));
+    }
+    sec.appendChild(nav);
+  });
+
+  function show(i, userInitiated) {
+    if (i < 0 || i >= secs.length) return;
+    idx = i;
+    secs.forEach(function (sec, n) { sec.classList.toggle("wire-on", n === i); });
+    pills.forEach(function (p, n) {
+      if (n === i) p.setAttribute("aria-current", "true");
+      else p.removeAttribute("aria-current");
+    });
+    prevBtn.disabled = i === 0;
+    nextBtn.disabled = i === secs.length - 1;
+
+    if (!userInitiated) return;
+
+    var id = secs[i].id || "";
+    // Where the rail sits in this document. A page turn lands there -- not at
+    // the very top, which would put the headline back between the reader and
+    // the section they asked for.
+    var railTop = 0;
+    try { railTop = rail.getBoundingClientRect().top + (window.pageYOffset || 0); } catch (e) {}
+    // 4. Report upward so the MFL address bar tracks the section. The loader
+    //    composes the full route because it is the thing that knows which
+    //    article is loaded -- the article does not need to know its own id.
+    //    Inside MFL the loader also does the scrolling: that frame is sized to
+    //    its content, so it never scrolls itself.
+    if (embedded) { post({ type: "wire-section", sectionId: id, top: Math.round(railTop) }); }
+    else if (id) {
+      try { history.replaceState(null, "", "#" + id); } catch (e) {}
+    }
+    // Only ever scroll UP to the rail: a reader who clicked a pill is already
+    // looking at it. A no-op inside the auto-sized MFL frame; in a Claude
+    // Artifact -- a fixed-height frame that scrolls itself -- it is the only
+    // thing that moves the reader to the new section.
+    try {
+      var y = Math.max(0, railTop - 8);
+      if (y < (window.pageYOffset || 0)) window.scrollTo(0, y);
+    } catch (e) {}
+  }
+
+
+  // ---- game deck: flip through one full game page at a time ----
+  // The games section carries a page per matchup, ordered so the biggest
+  // billing leads. Showing them all at once is a wall; this pages them the same
+  // way the section rail pages the article.
+  //
+  // MULTIPLE RAILS -- Keith 2026-09-16, twice: "having the divisional click
+  // links the bottom of the article as well as the top." The deck can carry
+  // more than one [data-wire-gamerail] (the renderer puts one before the
+  // pages and one after); every rail found gets its own full set of
+  // pills/prev/next/count, and showGame() keeps them ALL in sync so either
+  // end works identically. A rail change also scrolls the newly-shown page
+  // to the top of the viewport -- jumping from the bottom rail should not
+  // leave the reader staring at content that just changed above them.
+  function initGameDeck() {
+    var deck = document.querySelector("[data-wire-gamedeck]");
+    if (!deck) return;
+    var pages = [].slice.call(deck.querySelectorAll(".wire-gamepage"));
+    var rails = [].slice.call(deck.querySelectorAll("[data-wire-gamerail]"));
+    if (pages.length < 2 || !rails.length) return;
+
+    var gi = 0;
+    var railSets = rails.map(function (rail) {
+      var pills = [];
+      var prev = mk("button", "wire-rail-nav", "\u2039");
+      var next = mk("button", "wire-rail-nav", "\u203A");
+      var count = mk("span", "wire-rail-count", "");
+      [prev, next].forEach(function (b) { b.setAttribute("type", "button"); });
+      rail.appendChild(prev);
+      pages.forEach(function (pg, i) {
+        var p = mk("button", "wire-gamepill", pg.getAttribute("data-title") || ("Game " + (i + 1)));
+        p.setAttribute("type", "button");
+        p.addEventListener("click", function () { showGame(i, true); });
+        pills.push(p);
+        rail.appendChild(p);
+      });
+      rail.appendChild(next);
+      rail.appendChild(count);
+      prev.addEventListener("click", function () { showGame(gi - 1, true); });
+      next.addEventListener("click", function () { showGame(gi + 1, true); });
+      return { prev: prev, next: next, pills: pills, count: count };
+    });
+
+    function showGame(i, userInitiated) {
+      if (i < 0 || i >= pages.length) return;
+      gi = i;
+      pages.forEach(function (pg, n) { pg.classList.toggle("wire-on", n === i); });
+      railSets.forEach(function (rs) {
+        rs.pills.forEach(function (p, n) {
+          if (n === i) p.setAttribute("aria-current", "true");
+          else p.removeAttribute("aria-current");
+        });
+        rs.count.textContent = (i + 1) + " / " + pages.length;
+        rs.prev.disabled = i === 0;
+        rs.next.disabled = i === pages.length - 1;
+      });
+      if (userInitiated && pages[i].scrollIntoView) {
+        pages[i].scrollIntoView({ block: "start" });
+      }
+    }
+    deck.classList.add("wire-deck-on");
+    showGame(0, false);
+  }
+
+  // ---- video: the named link IS the player ----
+  // There is deliberately no inline player anywhere. An article renders in
+  // three places -- a Claude Artifact (CSP blocks every external host), the MFL
+  // hub (sandboxed without allow-same-origin, and sandbox flags pass down to a
+  // player frame) and the standalone page -- and the clips we accept (the NFL's
+  // channel or a team's) are NFL footage that YouTube will not play off
+  // YouTube. Tested 2026-09-16 when Keith asked to play clips in the page: on
+  // www48.myfantasyleague.com, keithcreelman.github.io and localhost, every
+  // NFL-channel and team-channel highlight showed "This video contains content
+  // from NFL, who has blocked it from display on this website or application"
+  // (a non-NFL video played fine in the same frames). An embed would only put a
+  // broken box above a link that works, so the link stays and nothing else.
+
+  docEl.classList.add("wire-js");
+  docEl.classList.add("wire-paged");
+  initGameDeck();
+
+  // Initial section: the loader's choice when embedded, the URL hash when
+  // standalone, first section otherwise. One resolution path, no special cases.
+  var wanted = embedded
+    ? String(window.UPS_WIRE_SECTION || "")
+    : String(window.location.hash || "").replace(/^#/, "");
+
+  // STANDALONE DEEP LINK: take the fragment OFF the URL before the browser can
+  // act on it, then resolve the section ourselves.
+  //
+  // Why not just scroll back to the top: the browser native-scrolls to the
+  // fragment while every section is still visible -- i.e. deep into a very long
+  // document. Paging then collapses that document and the reader is parked in
+  // dead space, looking at a blank page. Chasing it with scrollTo does not work;
+  // the scroll is re-applied asynchronously after load and after layout settles,
+  // so we lost that race repeatedly (landing at 1104px, then 10039px).
+  //
+  // Removing the fragment removes the race entirely: no fragment, no native
+  // scroll. The hash is restored on load via replaceState -- which, unlike
+  // assigning location.hash, never scrolls -- so the address bar still holds a
+  // copyable deep link.
+  var restoreHash = "";
+  if (!embedded && wanted) {
+    restoreHash = "#" + wanted;
+    try {
+      if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    } catch (e) { restoreHash = ""; }
+  }
+
+  var start = 0;
+  for (var n = 0; n < secs.length; n++) { if (secs[n].id && secs[n].id === wanted) { start = n; break; } }
+  show(start, false);
+
+  if (restoreHash) {
+    window.addEventListener("load", function () {
+      try {
+        window.scrollTo(0, 0);
+        history.replaceState(null, "", window.location.pathname + window.location.search + restoreHash);
+      } catch (e) {}
+    });
+  }
+})();
+</script>
+</body>
+</html>
