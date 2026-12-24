@@ -12,6 +12,7 @@ import { money, block, facts } from './parts.js';
 import { ChargesAhead, Deadlines } from './league_facts.js';
 import { ContractsTable, openTeam } from './contracts_table.js';
 import { MyPlan } from './plan_page.js';
+import { Notices } from './plan_panel.js';
 import { Saved } from './scenarios.js';
 import { Compare } from './compare_plans.js';
 import { PlanTrade } from './trade_plan.js';
@@ -42,4 +43,4 @@ function Dates(d) {
   block(`Where you stand for ${next}`, facts([[`${next} salaries`, money(y.salary), `${plural(y.players, 'player')} on the cap, ${team.rows.filter((r) => r.status === 'taxi' && r.years.length > 1).length} on taxi`], ['Room so far', money(y.room), y.room !== null && y.room < 0 ? 'Over. You have until the auction to get under.' : NEXT_SEASON_LEAVES_OUT], ['Loaded contracts', `${team.loaded.count} of ${team.loaded.limit}`, team.loaded.unknown ? `${team.loaded.unknown} more can’t be told.` : `Counting contracts that run into ${next}.`],
     [`Ending with ${team.season}`, plural(ending, 'contract')], ['Roster', `${team.counts.active} of ${RULES.rosterMax} active`, `The minimum is ${RULES.rosterMin}.`], ['Cap floor', money(RULES.floor), 'Reach it during the auction or by the contract deadline.']]))), ChargesAhead(team), Deadlines(team)];
 }
-export const PlanTab = (d, page) => ({ plan: MyPlan, saved: Saved, compare: Compare, trade: PlanTrade, teams: Teams, contracts: (x) => ContractsTable(x, 'league'), dates: Dates })[page](d);
+export const PlanTab = (d, page) => ({ plan: MyPlan, saved: Saved, compare: (x) => [Notices(x), Compare(x)], trade: (x) => [Notices(x), PlanTrade(x)], teams: Teams, contracts: (x) => ContractsTable(x, 'league'), dates: Dates })[page](d);

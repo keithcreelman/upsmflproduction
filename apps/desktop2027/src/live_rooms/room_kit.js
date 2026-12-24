@@ -1,6 +1,8 @@
 // What both rooms share: the replay strip and its clock, times in words, and what an owner keeps privately in this browser.
 import {h} from '../lib/dom.js';
 import {store} from '../core/store.js';
+import {placeFor} from '../core/whose.js';
+import {boardBook} from '../data/draft_board.js';
 import {announce,releaseAnnouncement} from '../core/announcer.js';
 import {etClock,etDay} from '../live/when.js';
 import {weekdayDateLabel} from '../format/index.js';
@@ -61,14 +63,13 @@ export function dayJumps(from,to){
 // ---------- kept in this browser, for one team ----------
 /** Target prices and notes: {player: {target, note}}. Nobody else sees them and they are never sent. */
 export function privatePlan(team){
- const key='auctionplan.'+team,all=()=>{const v=store.get(key,{});return v&&typeof v==='object'&&!Array.isArray(v)?v:{};};
- return {get:id=>all()[id]??null,all,set(id,{target=null,note=''}){const v=all();if(target===null&&!note)delete v[id];else v[id]={target,note};store.set(key,v);}};
+ const place=placeFor(store,team),key=place.key('auctionplan.'+team),all=()=>{const v=place.store.get(key,{});return v&&typeof v==='object'&&!Array.isArray(v)?v:{};};
+ return {get:id=>all()[id]??null,all,set(id,{target=null,note=''}){const v=all();if(target===null&&!note)delete v[id];else v[id]={target,note};place.store.set(key,v);}};
 }
-/** Your own order of rookies. A player who gets taken stays in his place, crossed out. */
-export function privateQueue(team){
- const key='draftqueue.'+team,ids=()=>{const v=store.get(key,[]);return Array.isArray(v)?v.filter(x=>typeof x==='string'):[];};
- return {ids,has:id=>ids().includes(id),add(id){const v=ids();if(!v.includes(id))store.set(key,[...v,id]);},remove(id){store.set(key,ids().filter(x=>x!==id));},
-  move(id,by){const v=ids(),i=v.indexOf(id),j=i+by;if(i<0||j<0||j>=v.length)return;[v[i],v[j]]=[v[j],v[i]];store.set(key,v);}};
+/** Your own queue of rookies, the same one the Prospects page keeps. A player who gets taken stays in his place, crossed out. */
+export function privateQueue(team,year){
+ const b=()=>boardBook(store,team,String(year));
+ return {ids:()=>b().queue,has:id=>b().queued(id),add:id=>b().enqueue(id),remove:id=>b().dequeue(id),move:(id,by)=>b().nudgeQueue(id,by)};
 }
 
 // ---------- a lost connection ----------

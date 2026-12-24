@@ -88,7 +88,8 @@
 .ut-settings-league { display:grid; gap:var(--ups-space-4); align-items:start; }
 .ut-settings-league .srow { flex-wrap:wrap; }
 .ut-about { width:100%; }
-@media (width >= 1200px) { .ut-settings-league { grid-template-columns:minmax(0,3fr) minmax(0,2fr); } .ut-settings-league > #set-appearance { grid-row:1 / span 2; } }
+@media (width >= 1200px) { .ut-settings-league { grid-template-columns:minmax(0,3fr) minmax(0,2fr); } .ut-settings-league > #set-appearance { grid-row:1 / span 2; }
+ .ut-settings-league > #set-account { grid-column:2; grid-row:2 / span 3; } .ut-settings-league > #set-account ~ * { grid-column:1; } }
 @media (width >= 900px) {
  .ut-timeline li,.ut-change-list > li,.ut-glossary > div { grid-template-columns:24ch minmax(0,1fr); }
 }

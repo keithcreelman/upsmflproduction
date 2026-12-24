@@ -6,6 +6,7 @@ import {SIM_FRANCHISES,franchiseById} from '../../data/sim_franchises.js';
 import {playerIndex,playerName,matchesPlayer} from '../../data/player_index.js';
 import {POSITIONS,snapshotDateLabel} from '../../format/index.js';
 import {Note} from '../../screens/shared.js';
+import {SavedLine} from '../kit/saved.js';
 import {openPlayerProfile} from './profile.js';
 import {scoresLine,weeksText} from '../standings/as_of.js';
 import {tablePhotos} from './portrait.js';
@@ -83,6 +84,6 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
   count,result,more,tray,WeekLegend(),
   h('details',{class:'player-how'},h('summary',null,'How ranks and games work'),Note(index.basis==='everyone'?'G counts weeks with a score. Every week MFL scored a player counts, whoever had him that week. A week with no score stays blank.':'G counts weeks with a score. For a player on a UPS roster, only weeks on an active roster count, so weeks as a free agent, on the taxi squad or on injured reserve have none and his total can be lower than his full season.'),
    freeAgentScores(index)?Note(freeAgentScores(index)+(index.basis==='everyone'?'':' Those extra weeks don’t change anyone’s rank, so most free agents show none.')):null,
-   Note('Last 4 G is the average of his last four scored games. Recent performers scored in at least '+RECENT_MINIMUM+' of the last four weeks. Filters never change a rank.'),Note('Your watchlist stays in this browser. Compare picks last for this visit.'))].filter(Boolean);
+   Note('Last 4 G is the average of his last four scored games. Recent performers scored in at least '+RECENT_MINIMUM+' of the last four weeks. Filters never change a rank.'),Note([SavedLine('Your watchlist stays in this browser.',u=>u.kind==='watchlist'),' Compare picks last for this visit.']))].filter(Boolean);
 }
 export const playersStamp=snapshot=>{const i=playerIndex(snapshot);return (i.injuriesDate?'Rosters and injuries ':'Rosters ')+snapshotDateLabel(i.snapshotDate)+' · '+scoresLine(i,'scores');};

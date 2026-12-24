@@ -24,6 +24,8 @@ export const alertsView = () => (state.alertsReady ? buildAlerts({ scenario: sce
 export const alertsHeader = () => headerCount(alertsView());
 
 export function setPrefs(patch) { state.prefs = savePrefs({ ...state.prefs, ...patch }); applyPrefs(state.prefs); notify(); }
+/** The appearance and Home layout of whoever is signed in now, or the newer ones from their account. */
+export function reloadPersonal() { state.prefs = loadPrefs(); state.home = loadHome(); applyPrefs(state.prefs); }
 export function setHome(patch) { state.home = saveHome({ ...state.home, ...patch }); notify(); }
 export function resetHomeLayout() { state.home = resetHome(); notify(); }
 export function setFranchise(id) { if (!franchiseById(id)) return; state.franchiseId = id; store.set('viewingAs', id); notify(); }

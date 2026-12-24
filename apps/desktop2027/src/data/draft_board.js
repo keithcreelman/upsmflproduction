@@ -1,6 +1,7 @@
-// An owner's private draft board: his own order, tiers, notes, stars and a queue, for one list of players. Kept in this browser only. Pure data.
+// An owner's private draft board: their own order, tiers, notes, stars and a queue, for one list of players. Kept in this browser only. Pure data.
 // The list's own rank is never changed here, and a player who is drafted keeps his place, tier and note. Nothing here can make a pick.
 //   { v:1, order:[ids], queue:[ids], info:{ id: { t: tier, n: note, s: true } } }
+import {placeFor} from '../core/whose.js';
 const MOST=400,UNDO=40,isObject=v=>!!v&&typeof v==='object'&&!Array.isArray(v),copy=v=>JSON.parse(JSON.stringify(v)),isId=v=>typeof v==='string'&&/^[a-z]?\d{1,7}$/.test(v);
 const ids=v=>[...new Set((Array.isArray(v)?v:[]).filter(isId))].slice(0,MOST),tierOk=t=>Number.isInteger(t)&&t>=1&&t<=20;
 function read(raw){
@@ -9,8 +10,8 @@ function read(raw){
 }
 const books=new Map();
 /** listId: '2026', 'sample' or 'mine'. The same object for the whole visit, so undo works across the draft pages. */
-export function boardBook(store,franchiseId,listId){
- const key='draftboard.'+franchiseId+'.'+listId;if(books.get(key)?.store===store)return books.get(key);
+export function boardBook(browser,franchiseId,listId){
+ const place=placeFor(browser,franchiseId),{store}=place,key=place.key('draftboard.'+franchiseId+'.'+listId);if(books.get(key)?.store===store)return books.get(key);
  let data=read(store.get(key)),kept=true;const past=[];
  const write=()=>{kept=store.set(key,data);},edit=fn=>{const was=copy(data);fn(data);data=read(data);if(JSON.stringify(was)!==JSON.stringify(data)){past.push(was);if(past.length>UNDO)past.shift();write();}};
  const move=(name,id,to)=>edit(d=>{const from=d[name].indexOf(id);if(from<0)return;d[name].splice(from,1);d[name].splice(Math.max(0,Math.min(to,d[name].length)),0,id);});

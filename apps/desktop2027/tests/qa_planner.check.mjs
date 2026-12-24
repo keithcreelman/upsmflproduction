@@ -86,7 +86,7 @@ test('Undo keeps a saved scenario’s copy as it was, whatever the plan does lat
   const book = planBook(createStore(memory()), MINE, 2090), snap = { team: { 1: { y: [1000] } } }; book.setMoves([cut('1')]); book.keep('Before', { snap, txt: 'x', pk: {}, at: 1 }); snap.team[1].y[0] = 9; book.setMoves([]); book.rename('Other');
   assert.equal(book.saved[0].snap.team[1].y[0], 1000); assert.equal(book.saved[0].n, 'Before'); book.undo(); book.undo(); assert.equal(book.saved.length, 1); assert.deepEqual(book.plan.moves, [cut('1')]); book.undo(); assert.equal(book.saved.length, 0);
 });
-test('Two tabs: a plan made in one tab is still there after the other tab changes something', { todo: 'defect P3: each tab writes back the whole list it read when it opened' }, async () => {
+test('Two tabs: a plan made in one tab is still there after the other tab changes something', async () => {
   const disk = memory(), other = await import('../src/data/plans.js?second-tab'), a = planBook(createStore(disk), MINE, 2091), b = other.planBook(createStore(disk), MINE, 2091);
   a.add(null, 'Made in tab one'); a.setMoves([cut('1')]); b.setMoves([cut('2')]);
   assert.match([...disk.raw.values()].join(), /Made in tab one/, 'the second tab wrote over it, and nothing said so');

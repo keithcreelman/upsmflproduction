@@ -1,6 +1,7 @@
 // The page's one live session. Opened before anything reads the address, so a sign-in in it is taken and removed first.
 import { LIVE_CONFIG, isConnectedBuild } from './config.js';
-import { createConnect } from './connect.js';
+import { createConnect, createSavedDoor } from './connect.js';
+import { createSavedItems } from './saved_items.js';
 import { openSession } from './session.js';
 import { createReads } from './reads.js';
 import { createActions } from './actions.js';
@@ -13,7 +14,9 @@ export function openLive(win = window) {
   const env = { location: win.location, history: win.history, localStorage: win.localStorage, crypto: win.crypto, addEventListener: (...a) => win.addEventListener(...a) };
   const session = openSession({ env, config: connected ? { ...LIVE_CONFIG, workerBase: site } : null, connect: connect || undefined });
   const reads = createReads({ phone: session.phone });
-  return { connected: !!connect, session, reads, actions: createActions({ phone: session.phone, session, reads, extensionOf }) };
+  const door = connected ? createSavedDoor({ server: site, leagueId: LIVE_CONFIG.leagueId, season: LIVE_CONFIG.season }) : null;   // refuses everything while its switch is off
+  const saved = createSavedItems({ door, token: () => session.phone.U.submit.token(), team: () => { const s = session.current(); return s.signedIn ? s.fid : ''; } });
+  return { connected: !!connect, saved, session, reads, actions: createActions({ phone: session.phone, session, reads, extensionOf }) };
 }
 
 /** The bookmark that signs you in: used on the league's MFL page, it opens this site signed in as the same MFL account. The value goes in the

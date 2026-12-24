@@ -1,5 +1,7 @@
 // The private site's own door to the league server. READ ONLY. The page may connect to its own address and nowhere else, so this file, not the page,
 // decides what can be asked. Nothing here can send: any method but GET is refused, and every route is on the list below or it is refused.
+// SAVED_ITEMS_ENABLED, off, would add an owner's own saved plans and nothing else: one read, and two addresses that take a small body. No league
+// business goes through those two, and turning on the page's own switches does not turn this one on.
 //
 //   page  ->  <site>/live/<league server path>?<exact fields>   ->   the one league server   ->   JSON back, never stored
 //
@@ -14,6 +16,8 @@ const SIGN_IN_HEADER = 'x-ups-sign-in';        // the sign-in travels here, neve
 const REFUSED_HEADER = 'x-relay-refused';      // marks this relay's own refusal, so the page can tell it from a league answer
 const TIMEOUT_MS = 25000;
 const MAX_BYTES = 8 * 1024 * 1024;
+const SAVED_ITEMS_ENABLED = false;
+const SAVED_MOST = 260000;                     // bytes: the largest item an owner can save, with room to spare
 
 const is = (re) => (v) => re.test(v);
 const LEAGUE = (v) => v === LEAGUE_ID;
@@ -61,6 +65,14 @@ const ROUTES = {
   '/api/read/next-season-adjustments': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },
   '/api/read/windows': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },
 };
+// The owner's own saved items (worker/src/owner_store.js). Not offered at all while the switch above is off.
+const ITEM = is(/^[A-Za-z0-9_-]{1,40}$/), KIND = is(/^(?:plan|scenario|check|watchlist|columns|settings)$/), PLAN_SEASON = is(/^20\d\d$/);
+const SAVED = {
+  '/api/read/saved': { fields: { L: LEAGUE, YEAR: SEASON, kind: KIND, for_season: PLAN_SEASON, id: ITEM, of: ITEM, data: ONE }, need: ['YEAR'], personal: true },
+  '/api/saved/save': { fields: { L: LEAGUE }, need: ['L'], personal: true, takes: ['kind', 'for_season', 'id', 'of', 'name', 'base_version', 'data'] },
+  '/api/saved/remove': { fields: { L: LEAGUE }, need: ['L'], personal: true, takes: ['kind', 'for_season', 'id', 'of', 'base_version', 'everything', 'confirm'] },
+};
+const routeFor = (path) => (Object.hasOwn(ROUTES, path) ? ROUTES[path] : SAVED_ITEMS_ENABLED === true && Object.hasOwn(SAVED, path) ? SAVED[path] : null);
 // Left out on purpose: every route where asking is not purely reading, and every /admin route. Each is refused like any other unlisted path.
 // The reasons, route by route, are in the project's private notes.
 
@@ -79,17 +91,20 @@ const refuse = (status, why) => answer(status, JSON.stringify({ ok: false, relay
 
 /** What may be asked, or why not. Pure: no request is made here. */
 function decide(request) {
-  if (request.method !== 'GET') return { status: 405, why: 'read_only' };
+  const saving = request.method === 'POST' && SAVED_ITEMS_ENABLED === true;
+  if (request.method !== 'GET' && !saving) return { status: 405, why: 'read_only' };
   let url; try { url = new URL(request.url); } catch { return { status: 403, why: 'address' }; }
   if (url.username || url.password) return { status: 403, why: 'address' };
   // only this site's own page: a browser says where a request came from
   const from = request.headers.get('sec-fetch-site');
   const origin = request.headers.get('origin');
   if ((from !== null && from !== 'same-origin') || (origin !== null && origin !== url.origin)) return { status: 403, why: 'other_site' };
+  if (saving && origin === null) return { status: 403, why: 'other_site' };   // a browser always names the page's site when it sends a body
   if (!url.pathname.startsWith(`${PREFIX}/`)) return { status: 403, why: 'not_offered' };
   const path = url.pathname.slice(PREFIX.length);
-  const route = Object.hasOwn(ROUTES, path) ? ROUTES[path] : null;
-  if (!route) return { status: 403, why: 'not_offered' };
+  const route = routeFor(path);
+  if (saving && !route?.takes) return { status: 405, why: 'read_only' };
+  if (!route || (route.takes && !saving)) return { status: 403, why: 'not_offered' };
 
   const given = [...url.searchParams]; const names = given.map(([k]) => k);
   if (names.some((k) => k.trim().toUpperCase() === 'MFL_USER_ID')) return { status: 400, why: 'sign_in_in_address' };
@@ -108,24 +123,35 @@ function decide(request) {
   if (held === null || held === '') return { status: 401, why: 'signed_out' };
   let signIn = ''; try { signIn = decodeURIComponent(held); } catch { signIn = ''; }
   if (!/^[\x21-\x7e]{1,512}$/.test(signIn)) return { status: 403, why: 'sign_in_unreadable' };
-  return { path, given, signIn, notes: route.notes === true };
+  return { path, given, signIn, notes: route.notes === true, takes: route.takes };
 }
 
-async function readLimited(res) {
+async function readLimited(res, most = MAX_BYTES) {
   const declared = Number(res.headers.get('content-length'));
-  if (declared > MAX_BYTES) return null;
+  if (declared > most) return null;
   if (!res.body) return '';
   const reader = res.body.getReader(); const parts = []; let size = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_BYTES) { await reader.cancel().catch(() => {}); return null; }
+    if (size > most) { await reader.cancel().catch(() => {}); return null; }
     parts.push(value);
   }
   const all = new Uint8Array(size); let at = 0;
   for (const p of parts) { all.set(p, at); at += p.byteLength; }
   return new TextDecoder().decode(all);
+}
+
+/** What an owner saves, read and written out again: a plain JSON object with only the fields that address takes. -> { text } or why not. */
+async function savedBody(request, takes) {
+  if (!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get('content-type') ?? '')) return { status: 415, why: 'not_json' };
+  const text = await readLimited(request, SAVED_MOST).catch(() => '');
+  if (text === null) return { status: 413, why: 'too_large' };
+  let body; try { body = JSON.parse(text); } catch { body = null; }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return { status: 400, why: 'unreadable' };
+  if (Object.entries(body).some(([k, v]) => !takes.includes(k) || (v !== null && typeof v === 'object'))) return { status: 403, why: 'field_not_allowed' };
+  return { text: JSON.stringify(body) };
 }
 
 const PASSED = new Set([200, 400, 401, 403, 404, 409, 429, 503]);
@@ -134,6 +160,8 @@ async function relay(request) {
   try {
     const d = decide(request);
     if (d.status) return refuse(d.status, d.why);
+    const saved = d.takes ? await savedBody(request, d.takes) : null;
+    if (saved?.status) return refuse(saved.status, saved.why);
     const to = new URL(d.path, LEAGUE_SERVER);
     for (const [k, v] of d.given) to.searchParams.set(k, v);
     to.searchParams.set('L', LEAGUE_ID);
@@ -141,9 +169,10 @@ async function relay(request) {
     let res; let text;
     try {
       // a new request with only this header: nothing the browser sent (cookies, access tokens, addresses) goes along
-      res = await fetch(to.href, { method: 'GET', headers: { accept: 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
+      const asked = saved ? { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: saved.text } : { method: 'GET', headers: { accept: 'application/json' } };
+      res = await fetch(to.href, { ...asked, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
       if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) return refuse(502, 'redirected');
-      if (!PASSED.has(res.status)) return refuse(502, 'league_error');
+      if (!PASSED.has(res.status) && !(saved && res.status === 413)) return refuse(502, 'league_error');
       text = await readLimited(res);
     } catch { return refuse(504, 'no_answer'); }
     if (text === null) return refuse(502, 'too_large');

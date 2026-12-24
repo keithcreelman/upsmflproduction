@@ -1,6 +1,7 @@
 // The mock draft: practice, in this browser only. It uses the real rules (order, who holds each pick, salaries, Round 6 positions) and never the real draft.
 // Pure data; no page code. The same start and the same choices always give the same draft, so undo and a saved mock are exact.
 //   mock: { v:1, id, name, at, me, year, list, way, order:[12 ids], drawn:[12 ids for Round 6], given:{ slot number: team }, seed, picks:[player ids], mine:[slot numbers chosen by hand] }
+import {placeFor} from '../../core/whose.js';
 import {ROOKIE_SCHEDULE,rookieContract} from '../../format/index.js';
 import {ROUND_SIX_POSITIONS,draftPosition,slotLabel} from './draft_model.js';
 const PER=ROOKIE_SCHEDULE.picksPerRound,LAST=ROOKIE_SCHEDULE.rounds;export const TOTAL=PER*LAST,MOST_SAVED=6;
@@ -67,8 +68,8 @@ export function readMock(m){
  return {v:1,id:String(m.id),name:String(m.name??'').slice(0,40)||'Mock draft',at:Number.isFinite(m.at)?m.at:null,me:m.me,year:m.year,list:m.list,way:m.way,order:m.order,drawn:m.drawn,given:m.given,seed:m.seed,picks:m.picks,mine:(Array.isArray(m.mine)?m.mine:[]).filter(Number.isInteger)};
 }
 /** The mock in hand and the saved ones, in this browser only. */
-export function mockShelf(store,franchiseId){
- const key='mocks.'+franchiseId,raw=store.get(key);let data={now:readMock(raw?.now),saved:(Array.isArray(raw?.saved)?raw.saved:[]).map(readMock).filter(Boolean).slice(0,MOST_SAVED)};
+export function mockShelf(browser,franchiseId){
+ const place=placeFor(browser,franchiseId),{store}=place,key=place.key('mocks.'+franchiseId),raw=store.get(key);let data={now:readMock(raw?.now),saved:(Array.isArray(raw?.saved)?raw.saved:[]).map(readMock).filter(Boolean).slice(0,MOST_SAVED)};
  const write=()=>store.set(key,data);
  return {get now(){return data.now;},get saved(){return data.saved;},set(m){data={...data,now:m};return write();},
   save(m){if(data.saved.length>=MOST_SAVED&&!data.saved.some(x=>x.id===m.id))return false;data={...data,saved:[m,...data.saved.filter(x=>x.id!==m.id)]};write();return true;},

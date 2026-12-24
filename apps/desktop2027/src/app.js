@@ -48,6 +48,12 @@ import { AlertList, alertsFor, homeFacts } from './components/home/home_league.j
 import { Page } from './screens/shared.js';
 import { StatePanel } from './components/state/state.js';
 import { setLive } from './components/kit/act.js';
+import { SAVED_ITEMS_ENABLED } from './live/saved_switch.js';
+import { LIVE_CONFIG } from './live/config.js';
+import { createAccount } from './data/account.js';
+import { useAccount, savedAccount } from './components/kit/saved.js';
+import { keepApart, onWhose, whose } from './core/whose.js';
+import { store } from './core/store.js';
 import { LEAGUE_LINKS } from './data/league_links.js';
 import { homeScreen } from './screens/home.js';
 import { settingsScreen, reportsScreen, phasesScreen, buildScreen, notFound, plannedScreen } from './screens/others.js';
@@ -85,7 +91,7 @@ const actions = {
   setAlertPrefs: S.setAlertPrefs, setFranchise: (id) => { stopCommissioner(); S.setFranchise(id); }, setScenario: S.setScenario, dismiss: S.dismissAlert, resetDismissed: S.resetDismissed,
   recheck: () => setTimeout(S.recheck, 300), configureAlerts: () => { location.hash = '#/settings'; },
   localKeys: S.localKeys,
-  clearAllLocal: (e) => confirmDialog({ title: 'Clear everything kept on this device?', body: 'This removes your preferences, Home layout, dismissed updates, report drafts and saved reports from this browser. It cannot be undone.', confirm: 'Clear everything', opener: e && e.currentTarget, onConfirm: () => { S.clearLocal(S.localKeys()); location.reload(); } }),
+  clearAllLocal: (e) => confirmDialog({ title: 'Clear everything kept on this device?', body: 'This removes your preferences, Home layout, dismissed updates, saved plans and scenarios, report drafts and saved reports from this browser, for everyone who uses it. It cannot be undone.' + (savedAccount() ? ' What is saved to an account stays there, and comes back when its owner signs in.' : ''), confirm: 'Clear everything', opener: e && e.currentTarget, onConfirm: () => { S.clearLocal(S.localKeys()); location.reload(); } }),
   exportReports: () => {
     const blob = new Blob([exportQueueText()], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -224,6 +230,22 @@ S.subscribe(() => {
   }
 });
 
+/** Redraws once no window is open and nobody is typing on the page. */
+let redrawing = false;
+function redrawSoon() {
+  if (redrawing) return; redrawing = true;
+  const go = () => { if (els.main.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return document.activeElement.addEventListener('blur', () => setTimeout(go), { once: true }); return whenDialogsClose(() => { redrawing = false; if (current.screen) render(); }); };
+  setTimeout(go);
+}
+const LOOK_AGAIN = 5 * 60000;
+function startSaving(client) {
+  keepApart(true);
+  const season = Number(LIVE_CONFIG.season), account = createAccount({ client, store, who: () => whose() || '', seasons: [String(season), String(season + 1)], heard: (body) => toast({ title: 'Your saved work', body, kind: 'info' }), redraw: (what) => { if (what === 'settings') S.reloadPersonal(); redrawSoon(); } });
+  useAccount(account); let seen = 0; const look = () => { seen = Date.now(); account.look(); };
+  onWhose(() => { S.reloadPersonal(); seen = Date.now(); account.person(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && whose() && Date.now() - seen > LOOK_AGAIN) look(); });
+}
+
 async function start() {
   applyPrefs(state.prefs);
   mountAnnouncer(); installToastHost(); installEventRecorder(); resetMessages();
@@ -242,6 +264,8 @@ async function start() {
   document.querySelector('.uskip').addEventListener('click', (e) => { e.preventDefault(); els.main.focus(); });
   // after a send: let a read that began before it finish, then read again
   setLive(live, async () => { if (refresh.current().updating || refresh.current().state === 'loading') await refresh.run(); return refresh.run({ force: true }); });
+  // an owner's own things on their own account as well as in this browser. With the switch off none of this exists and the browser keeps them as it always has
+  if (SAVED_ITEMS_ENABLED && live.saved) startSaving(live.saved);
   startRouter(onRoute);
   if (live.connected) {
     let was = '';

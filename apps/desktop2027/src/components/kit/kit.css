@@ -14,3 +14,17 @@
 /* The viewer's own row is highlighted all the way across, frozen cells included. */
 table.dt tbody tr.mine td.id, table.dt tbody tr.mine td.id0 { background: var(--ups-color-surface-selected); }
 .kit-lines { margin: 0 0 var(--ups-space-4); padding-left: var(--ups-space-6); display: grid; gap: var(--ups-space-2); }
+/* Where an owner's own things are saved, and the choices about them (saved.js). */
+.saved-card { display: grid; gap: var(--ups-space-4); }
+.saved-now, .saved-card .fo-check p { margin: 0; }
+.saved-notes:empty { display: none; }
+.saved-choices li { overflow-wrap: anywhere; }
+.saved-list > li { align-items: center; }
+.saved-list > li > span { min-width: 0; overflow-wrap: anywhere; }
+.saved-both { margin-bottom: var(--ups-space-5); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ups-space-5); }
+.saved-both h3 { margin: 0 0 var(--ups-space-2); font-size: var(--ups-size-body); }
+.saved-both .ukv { grid-template-columns: max-content minmax(0, 1fr); overflow-wrap: anywhere; }
+@media (width < 600px) { .saved-both { grid-template-columns: minmax(0, 1fr); } }
+.saved-window .udlg-f { flex-wrap: wrap; }
+@media (width < 600px) { :is(.saved-window, .saved-card, .saved-notes) :is(.ubtn, .field) { min-height: var(--ups-space-11); } .saved-window .udlg-f .ubtn { flex: 1 1 auto; }
+  .uscrim:has(> .saved-window) { padding-top: calc(var(--ups-space-11) * 2 + var(--ups-space-5)); } }   /* the test ribbon stays on top and is four lines deep here */

@@ -25,13 +25,16 @@ const refused = async (at, init, status, why) => { const n = asked.length; const
 const READS = ['/api/current-lineup-week?YEAR=2026', '/api/lineup-matchups?YEAR=2026&W=15', '/api/player-status?season=2026&L=74598', '/api/league-events?season=2026&from=all', '/api/standings?year=2026', '/api/franchise-assets?L=74598&YEAR=2026&fid=0001', '/api/player-weekly-box?season=2026&mfl_id=12345&L=74598', '/api/hot-cold?YEAR=2026', '/api/player-seasons?mfl_id=12345&L=74598', '/api/position-season-stats?season=2026&through=14&group=WR'];
 const TYPES = ['league', 'rosters', 'salaryAdjustments', 'players', 'weeklyResults', 'playerScores', 'projectedScores', 'liveScoring', 'schedule', 'nflSchedule', 'nflByeWeeks', 'leagueStandings', 'playoffBrackets', 'playoffBracket', 'transactions', 'futureDraftPicks', 'freeAgents'];
 const OWN = DESK.map((p) => `${p}?L=74598&YEAR=2026${p === '/api/read/extension' ? '&player_id=15000' : ''}`);   // the owner's own answers
-const WRITES = ['/api/submit-lineup', '/roster-workbench/action', '/api/trades/proposals', '/api/trades/proposals/action', '/api/trades/compliance-preview', '/api/trades/3way', '/api/trades/3way/cancel', '/api/trades/3way/recheck', '/api/trades/3way/respond', '/api/waivers/bbid-plan', '/api/waivers/fcfs', '/commish-contract-update', '/offer-mym', '/api/contracts/extension', '/api/contracts/mym'];
-const LEFT_OUT = ['/roster-workbench', '/api/cap-penalty/preview', '/api/waivers/availability', '/api/waivers/state', '/api/cap-adjustments/next-season', '/api/contracts/extension-options', '/api/contracts/extension-status', '/api/contracts/mym-options', '/api/contracts/mym-status', '/api/contracts/usage', '/admin/contract-submissions', '/admin/import-rosters', '/', '/api', '/api/mfl-import'];
+const WRITES = ['/api/submit-lineup', '/roster-workbench/action', '/api/trades/proposals', '/api/trades/proposals/action', '/api/trades/compliance-preview', '/api/trades/3way', '/api/trades/3way/cancel', '/api/trades/3way/recheck', '/api/trades/3way/respond', '/api/waivers/bbid-plan', '/api/waivers/fcfs', '/commish-contract-update', '/offer-mym', '/api/contracts/extension', '/api/contracts/mym', '/api/saved/save', '/api/saved/remove'];
+const LEFT_OUT = ['/api/read/saved', '/roster-workbench', '/api/cap-penalty/preview', '/api/waivers/availability', '/api/waivers/state', '/api/cap-adjustments/next-season', '/api/contracts/extension-options', '/api/contracts/extension-status', '/api/contracts/mym-options', '/api/contracts/mym-status', '/api/contracts/usage', '/admin/contract-submissions', '/admin/import-rosters', '/', '/api', '/api/mfl-import'];
 
 test('the relay offers one thing, a request handler, and reaches one server', () => {
   assert.deepEqual(Object.keys(everything), ['default']); assert.deepEqual(Object.keys(relayModule), ['fetch']);
   const text = fs.readFileSync(path.join(APP, 'hosted-live/read_relay.js'), 'utf8');
-  assert.doesNotMatch(text, /^\s*import\b|\benv\b|console\.|caches|POST|PUT|DELETE|PATCH/m); assert.equal(new URL(SERVER).origin, SERVER); assert.ok(!('workerBase' in LIVE_CONFIG), 'the page never learns the league server’s address'); assert.deepEqual([...new Set(text.match(/https?:\/\/[^'"`\s]+/g))], [SERVER]);
+  assert.doesNotMatch(text, /^\s*import\b|\benv\b|console\.|caches|PUT|DELETE|PATCH/m);
+  // the one POST in this file waits behind a switch that is written off, and nothing else in the file can set it (tests/saved_door.check.mjs turns it on in a copy)
+  assert.equal(text.match(/SAVED_ITEMS_ENABLED = /g).length, 1); assert.match(text, /^const SAVED_ITEMS_ENABLED = false;$/m); assert.equal(text.match(/'POST'/g).length, 2); assert.match(text, /request\.method === 'POST' && SAVED_ITEMS_ENABLED === true;/);
+  assert.equal(new URL(SERVER).origin, SERVER); assert.ok(!('workerBase' in LIVE_CONFIG), 'the page never learns the league server’s address'); assert.deepEqual([...new Set(text.match(/https?:\/\/[^'"`\s]+/g))], [SERVER]);
 });
 test('every listed read goes to the one league server, league and season, as a plain GET', async () => {
   for (const at of [...READS, ...TYPES.map((t) => `/api/mfl-export?TYPE=${t}&L=74598&YEAR=2026&JSON=1`)]) {
@@ -74,7 +77,7 @@ test('the sign-in: header only, own reads only, never in an answer, a log or any
 });
 test('the owner answers: exactly eight addresses, and only the fields each one takes', async () => {
   const held = { headers: { [SIGN_IN_HEADER]: encodeURIComponent(SECRET) } }; assert.equal(new Set(DESK).size, 8);
-  const listed = [...fs.readFileSync(path.join(APP, 'hosted-live/read_relay.js'), 'utf8').matchAll(/'(\/api\/read\/[^']+)'/g)].map((m) => m[1]); assert.deepEqual(listed.sort(), [...DESK].sort());
+  const listed = [...fs.readFileSync(path.join(APP, 'hosted-live/read_relay.js'), 'utf8').matchAll(/'(\/api\/read\/[^']+)'/g)].map((m) => m[1]); assert.deepEqual(listed.sort(), [...DESK, '/api/read/saved'].sort()); await refused('/live/api/read/saved?L=74598&YEAR=2026', held, 403, 'not_offered');   // written down, but not offered while its switch is off
   for (const at of OWN) {
     const has = /cut-prices|extension|mid-year/.test(at), bare = at.replace('&player_id=15000', ''); asked = [];
     if (has) { assert.equal((await call(`/live${bare}&player_id=15000`, held)).status, 200); assert.equal(asked[0].url.searchParams.get('player_id'), '15000'); for (const bad of ['x', '1,2', '12345678', '']) await refused(`/live${bare}&player_id=${bad}`, held, 403); } else await refused(`/live${bare}&player_id=15000`, held, 403, 'field_not_allowed');
