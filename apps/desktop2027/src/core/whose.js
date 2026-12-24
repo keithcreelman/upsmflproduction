@@ -38,6 +38,7 @@ const NAMED = /^office\.sets?\./;   // sets of columns an owner named: their wor
 /** For what is only a matter of taste: columns and settings. An owner's own choice wins; the browser's last one is what a page starts with. */
 export const personal = (store) => ({
   get(name, fallback = null) { if (NAMED.test(name)) return ownThings(store).get(name, fallback); const k = mineOf(name), v = k ? store.get(k, NONE) : NONE; return v === NONE ? store.get(name, fallback) : v; },
+  // The browser-wide key written here holds a display taste only (columns, settings), never an owner's work or words.
   set(name, value) { if (NAMED.test(name)) return ownThings(store).set(name, value); const k = mineOf(name); if (k) store.set(k, value); return store.set(name, value); },
   remove(name) { if (NAMED.test(name)) return ownThings(store).remove(name); const k = mineOf(name); if (k) store.remove(k); store.remove(name); },
   /** This owner's own choice, or the browser's when no owner has made one of their own here. undefined: nobody chose. */
