@@ -30,14 +30,14 @@ function byePlan(model,players,weeks){
  return {of:w=>costs.get(w)??null,fill:c=>byeFill({players,week:c.week,average,free:free(),absent:gone(c)}).map(f=>({...f,who:all.get(f.id)}))};
 }
 const costText=b=>b.cost===null?null:'Byes cost '+one(b.cost);
-/** One week's byes: what they cost, and free agents as facts, highest season average first. No advice. */
+/** One week's byes: what they cost, and free agents as facts, in the order said. No advice. */
 function Byes(plan,c){
  const b=plan?.of(c.week);if(!b?.off.length)return null;const list=plan.fill(c);
  return Section({id:'ahead-byes',title:'What the Week '+c.week+' byes cost',note:'Season averages, not projections'},
   h('p',null,b.cost===null?'It can’t be worked out: a player who would start has no average this season.':b.cost===0?'Nothing. The players who are off wouldn’t be in your best lineup on season averages.':[h('b',null,one(b.cost)+' points'),': your best lineup averages '+one(b.full)+' with everyone and '+one(b.without)+' without '+(b.off.length===1?'the player who is':'the '+b.off.length+' players who are')+' off.'],b.empty?' '+plural(b.empty,'spot')+' would be empty.':null),
   h('h4',null,'Free agents who play that week'),list.length?h('ul',{class:'gd-rows gd-bye-fill'},list.map(f=>h('li',null,h('span',{class:'gd-player'},h('span',{class:'gd-who'},h('span',{class:'gd-nm'},h('button',{type:'button',class:'ubtn fo-player','data-player':f.id,on:{click:e=>openPlayerProfile(f.id,e.currentTarget)}},f.who.name??'MFL player '+f.id)),h('small',null,f.pos+' · '+f.who.team))),
    h('span',{class:'gd-num'},h('b',null,one(f.average)),h('small',null,'a game')),h('small',null,[f.fills?'Fills an empty spot':null,f.adds===null?null:(f.fills?'adds ':'Adds ')+one(f.adds)].filter(Boolean).join(', '))))):h('p',{class:'gd-soft'},'No free agent with a ranked average would add points to that week’s lineup.'),
-  h('p',{class:'gd-soft'},'Highest season average first. Adds is the change to that week’s best lineup, on the same averages. Players with too few games, on MFL’s injury list or off that week are left out. ',h('a',{href:'#/market/free-agents'},'All free agents in Market')));
+  h('p',{class:'gd-soft'},'Players who fill an empty spot come first, then highest season average. Adds is the change to that week’s best lineup, on the same averages. Players with too few games, on MFL’s injury list or off that week are left out. ',h('a',{href:'#/market/free-agents'},'All free agents in Market')));
 }
 export function WeeksAhead({model,id,ui,set,lastWeek,size}){
  const t=model.read?.teams?.find(t=>t.id===id),now=model.read?.week,from=now+1;

@@ -246,9 +246,11 @@ div.gd-callout { display:flex; flex-wrap:wrap; align-items:center; justify-conte
 .gd-kick-team { padding-block:var(--ups-space-2); }
 .gd-kick-team p { font-size:var(--ups-size-small); color:var(--ups-color-text-secondary); }
 .gd-two,.gd-pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,42ch),1fr)); gap:0 var(--ups-space-8); }
-.gd-page table.dt.gd-compare { width:100%; --idw:22ch; }
+:is(.gd-page,.po-compare) table.dt.gd-compare { width:100%; --idw:22ch; }
+.po-compare ul { list-style:none; margin:0; padding:0; }
+.po-compare h4 { margin-block:var(--ups-space-4) var(--ups-space-3); }
 /* Phones: both teams' numbers fit beside a label that wraps, so neither column is cut off. */
-@media (width <= 600px) { .gd-page table.dt.gd-compare { --idw:13ch; } .gd-page table.dt.gd-compare th,.gd-page table.dt.gd-compare td { white-space:normal; } }
+@media (width <= 600px) { :is(.gd-page,.po-compare) table.dt.gd-compare { --idw:13ch; } :is(.gd-page,.po-compare) table.dt.gd-compare :is(th,td) { white-space:normal; } }
 .gd-meet li,.gd-either li { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-1) var(--ups-space-4); padding-block:var(--ups-space-3); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
 .gd-either li { justify-content:space-between; }
 .gd-nfl { display:grid; grid-template-columns:repeat(auto-fill,minmax(28ch,1fr)); gap:var(--ups-space-4); margin-top:var(--ups-space-4); }
@@ -276,7 +278,8 @@ div.gd-callout { display:flex; flex-wrap:wrap; align-items:center; justify-conte
 .gd-box-table tbody th { font-weight:var(--ups-weight-semibold); }
 .gd-box-table thead th { white-space:nowrap; font-size:var(--ups-size-small); font-weight:var(--ups-weight-semibold); color:var(--ups-color-text-secondary); }
 .gd-box-table .is-mine > * { background:var(--ups-color-surface-selected); }
-.gd-box-table .gd-team-name { justify-content:flex-end; }
+.gd-box-table.is-ups :is(th,td):last-child { text-align:left; padding-inline:var(--ups-space-6) 0; }
+@media (width < 600px) { .gd-box-table.is-ups :is(th,td):last-child { padding-inline-start:var(--ups-space-3); } .gd-box-table.is-ups .u-ident { display:none; } }
 .gd-box-table .gd-pts { font-size:var(--ups-size-dek); }
 
 /* Prime Time */

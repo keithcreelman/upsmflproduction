@@ -93,7 +93,7 @@ checked('My Stakes covers games left, places, picks, other games and money; who 
 });
 checked('a game opens its details, the keyboard can close it, and focus comes back to the game',async()=>{
  const {page,close}=await open('round2'),card=page.locator('[data-game="championship-g4"]');await card.focus();await page.keyboard.press('Enter');
- const box=page.getByRole('dialog');await box.waitFor();assert.match(await box.innerText(),/Winner goes to[\s\S]*Loser goes to[\s\S]*If it’s tied/);assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+ const box=page.getByRole('dialog');await box.waitFor();assert.match(await box.innerText(),/Winner goes to[\s\S]*Loser goes to[\s\S]*If it’s tied/);assert.match(await box.innerText(),/How the teams compare[\s\S]*Record rank[\s\S]*All-Play[\s\S]*Earlier meetings this season/);assert.ok(await box.locator('.gd-compare').evaluate(t=>t.getBoundingClientRect().right<=t.closest('.udlg').getBoundingClientRect().right),'the comparison fits its window');assert.deepEqual(await runAxe(page,tools.axeSource),[]);
  await page.keyboard.press('Escape');await box.waitFor({state:'detached'});assert.equal(await page.evaluate(()=>document.activeElement.dataset.game),'championship-g4');await close();
 });
 checked('past seasons open from the list and the address, keep their place, and show that season’s champion',async()=>{

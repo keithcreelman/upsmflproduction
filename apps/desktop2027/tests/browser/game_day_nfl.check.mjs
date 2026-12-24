@@ -58,7 +58,7 @@ test('How points were earned: the lines when they add up, plain words when they 
 test('NFL games: scores, records, clocks, who has the ball, your starters, and a box score with UPS points and teams',{skip,timeout:120000},async()=>{
  const browser=await launch();let tagged=0;
  try{
-  for(const [size,theme] of [[DESK,'light'],[DESK,'dark'],[PHONE,'light'],[SMALL,'dark']])await withPage(browser,{stage:'live',opponents:2},{size,theme},async({page,w,game,main,dialog,clean})=>{
+  for(const [size,theme] of [[DESK,'light'],[DESK,'dark'],[PHONE,'light'],[SMALL,'dark']])await withPage(browser,{stage:'live',opponents:2},{size,theme},async({page,w,game,dialog,clean})=>{
    const card=page.locator('.gd-nfl [data-game="'+game.id+'"]');await card.waitFor();let t=await text(card);assert.match(t,/8-2/);assert.match(t,/3-7/);assert.match(t,game.state==='in'?/Q3 5:32/:/Final/);const mine=w.starters.filter(p=>game.teams.some(x=>x.code===nflTeam(p.nflTeam)));for(const p of mine)assert.ok(t.includes(p.name),p.name);
    if(game.state==='in')assert.match(t,/has ball/);
    // his own row: the quarter, and "defending" only for a defender whose opponent has it
@@ -80,12 +80,11 @@ test('NFL games: scores, records, clocks, who has the ball, your starters, and a
 test('Weeks Ahead: what a bye costs on season averages, and free agents as facts',{skip,timeout:60000},async()=>{
  const browser=await launch();
  try{
-  for(const [size,theme] of [[DESK,'light'],[PHONE,'dark'],[SMALL,'light']])await withPage(browser,{opponents:2},{size,theme,hash:'#/game-day/lineup',change:w=>{   // two free agents: made-up kickers, one off in the same week
-   const pk=w.starters.find(p=>p.position==='PK');w.pk=pk;const add=(id,name,nflTeam,each)=>{const weeks=Array.from({length:w.week-1},()=>each);w.s.playerScores.rows.push({playerId:id,weeks,scoredWeeks:weeks.length,points:each*weeks.length,ppg:each});(w.s.playerScores.allScores?.rows??[]).push({playerId:id,weeks});w.fa=[...(w.fa??[]),{id,name,nflTeam}];};
-   add('19001','Free Kickerone','PHI',9);add('19002','Free Kickertwo',pk.nflTeam,12);
+  for(const [size,theme] of [[DESK,'light'],[PHONE,'dark'],[SMALL,'light']])await withPage(browser,{opponents:2},{size,theme,hash:'#/game-day/lineup',change:w=>{   // one made-up free-agent kicker, and everyone's scores so he can be ranked
+   const weeks=Array(w.week-1).fill(9);w.s.market.rows.push({playerId:'19001',name:'Free Kickerone',position:'PK',nflTeam:'PHI'});w.s.everyone={throughWeek:w.week-1,rows:[...w.s.playerScores.rows.map(r=>({playerId:r.playerId,weeks:r.weeks})),{playerId:'19001',weeks}]};
   }},async({page,w,main,clean})=>{
    await page.locator('[data-fk="gd-tab:ahead"]').click();const week=page.locator('[data-fk="gd-ahead:'+(w.week+1)+'"]');assert.match(await text(week),/on a bye\. Byes cost \d+\.\d/);await week.click();const box=page.locator('section[aria-labelledby="gd-h-ahead-byes"]');await box.waitFor();const t=await text(box);
-   assert.match(t,/Season averages, not projections/);assert.match(t,/your best lineup averages \d+\.\d with everyone and \d+\.\d without/);assert.match(t,/spot would be empty/,'the only kicker is off');assert.doesNotMatch(t,/recommend|should|best option|pick up/i);const n=t.match(/([\d.]+) points: your best lineup averages ([\d.]+) with everyone and ([\d.]+) without/);assert.ok(Math.abs(Number(n[2])-Number(n[3])-Number(n[1]))<.06,t);await clean('byes');
+   assert.match(t,/Season averages, not projections/);assert.match(t,/your best lineup averages \d+\.\d with everyone and \d+\.\d without/);assert.match(t,/spot would be empty/,'the only kicker is off');assert.match(t,/Free Kickerone PK · PHI 9\.0 a game Fills an empty spot, adds 9\.0/);assert.doesNotMatch(t,/recommend|should|best option|pick up/i);const n=t.match(/([\d.]+) points: your best lineup averages ([\d.]+) with everyone and ([\d.]+) without/);assert.ok(Math.abs(Number(n[2])-Number(n[3])-Number(n[1]))<.06,t);await clean('byes');
   });
  }finally{await browser.close();}
 });

@@ -309,8 +309,9 @@ table .pp-face { width:var(--ups-player-face-small); height:var(--ups-player-fac
 .pe-lines.is-rules td { white-space:normal; }
 .pe-note { font-size:var(--ups-size-small); color:var(--ups-color-text-secondary); }
 .pe .useg { flex-wrap:wrap; }
-@media (width < 600px) { .pe-open { min-height:var(--ups-space-11); min-width:var(--ups-space-11); } .pe .useg button,.udlg:has(.pe,.gd-box) .ubtn { min-height:var(--ups-space-11); } }
+@media (width < 600px) { .pe-open { min-height:var(--ups-space-11); min-width:var(--ups-space-11); } .pe .useg { display:grid; grid-template-columns:repeat(3,1fr); } .pe .useg button,.udlg:has(.pe,.gd-box) .ubtn { min-height:var(--ups-space-11); } }
 .pp-news { list-style:none; margin:0; padding:0; }
 .pp-news li { padding-block:var(--ups-space-3); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
 .pp-news a { font-weight:var(--ups-weight-semibold); overflow-wrap:anywhere; }
 .pp-news small { display:block; }
+.pp-kick { display:block; }

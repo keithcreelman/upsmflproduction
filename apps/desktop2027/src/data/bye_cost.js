@@ -14,7 +14,7 @@ export function byeCost({players,week,average,absent=[],rules=CURRENT_RULES}){
  return {week,off:off.map(p=>p.id),full:Number.isFinite(a)?tenth(a):null,without:Number.isFinite(b)?tenth(b):null,cost:!off.length?0:Number.isFinite(a)&&Number.isFinite(b)?tenth(a-b):null,empty,unknown:can.filter(p=>average(p.id)===null).map(p=>p.id)};
 }
 /**
- * Free agents with a game that week who would raise that week's best lineup, highest season average first: [{id, pos, average, adds}].
+ * Free agents with a game that week who would raise that week's best lineup: those who fill a spot nobody else can first, then highest season average. [{id, pos, average, adds, fills}].
  * free: [{id, pos, team, bye, average, ranked}]. Left out: no NFL team, off that week, a bye that isn't known, or too few games for his average to be ranked.
  */
 export function byeFill({players,week,average,free,absent=[],most=6,rules=CURRENT_RULES}){
@@ -27,5 +27,5 @@ export function byeFill({players,week,average,free,absent=[],most=6,rules=CURREN
   const adds=known?tenth(come.reduce((n,p)=>n+worth.get(p.id),0)-go.reduce((n,p)=>n+worth.get(p.id),0)):null;
   if(inThen.has(f.id)&&(fills||adds>0))out.push({id:f.id,pos:f.pos,average:f.average,adds,fills});
  }
- return out.slice(0,most);
+ return out.sort((a,b)=>Number(b.fills)-Number(a.fills)||b.average-a.average).slice(0,most);   // so a spot nobody can fill is never pushed off the list by higher averages elsewhere
 }

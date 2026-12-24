@@ -36,6 +36,10 @@ test('free agents: only those who play that week and would add points, in the or
  assert.deepEqual(byeFill({players:p,week:9,average:avgOf(p),free}).map(f=>[f.id,f.adds]),[['9',1],['2',4],['1',3]]);
  const q=squad({11:9});assert.deepEqual(byeFill({players:q,week:9,average:avgOf(q),free:[fa('8','PN',6)]}).map(f=>[f.id,f.adds,f.fills]),[['8',6,true]]);assert.deepEqual(byeFill({players:p,week:9,average:avgOf(p),free:[]}),[]);
 });
+test('whoever fills an empty spot is listed even when many others have a higher average',()=>{
+ const p=squad({11:9}),many=Array.from({length:12},(_,i)=>({id:String(i+1),pos:i%2?'RB':'WR',team:'BUF',bye:5,average:25-i,ranked:true}));
+ const list=byeFill({players:p,week:9,average:avgOf(p),free:[...many,{id:'99',pos:'PN',team:'BUF',bye:5,average:4,ranked:true}]});assert.equal(list.length,6);assert.deepEqual([list[0].id,list[0].adds,list[0].fills],['99',4,true]);assert.deepEqual(list.slice(1).map(f=>f.average),[25,24,23,22,21]);
+});
 test('a free agent who would replace a player without an average is never credited with his whole average',()=>{
  const p=squad({2:9});p[4].avg=null;   // the only healthy RB behind the starter has no average
  assert.deepEqual(byeFill({players:p,week:9,average:avgOf(p),free:[{id:'1',pos:'RB',team:'BUF',bye:5,average:12,ranked:true}]}),[]);
