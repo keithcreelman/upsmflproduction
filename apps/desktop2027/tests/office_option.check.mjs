@@ -41,3 +41,9 @@ test('the review says the price, the last day and what isn’t settled, and it c
  const text=optionLines(r).lines.join(' ');assert.match(text,/2028: \$16,000/);assert.match(text,/Sep 5, 2027/);assert.match(text,/hasn’t settled what is guaranteed/);assert.match(text,/not in the same summer/);   // OPT-09, OPT-A1
  const actions=createActions({phone:{U:{},cfg:{},loader:{}},session:{},reads:{}});const plan=await actions.prepare('rookie_option',go.args);assert.deepEqual([plan.ok,plan.notAvailable],[false,true]);assert.equal((await actions.send(plan)).outcome,'sending_off');
 });
+// Injured reserve, canon B3: an NFL designation is needed, and a team at 27 active can't use it at all.
+test('injured reserve: only with a designation, never from the 27-player floor, and the reason is said',()=>{
+ const ir=(status,active)=>{const s=league([{id:'71',pos:'WR',type:'Vet-FAA',left:[5000],paid:[]},],{filler:active-1});
+  s.injuries={snapshotDate:s.snapshotDate,sourceCommit:s.sourceCommit,rows:[{playerId:'71',status,details:null,expectedReturn:null}]};const t=officeTeam(s,MINE);assert.equal(t.counts.active,active);return t.rows.find(r=>r.id==='71').actions.find(a=>a.key==='toir');};
+ assert.equal(ir('IR',28).state,'now');assert.deepEqual([ir('IR',27).state,ir('IR',27).say],['closed','No room now']);assert.deepEqual([ir('Questionable',28).state,ir('Questionable',28).say],['closed','Not eligible']);
+});

@@ -190,6 +190,8 @@ a.fo-nm,.fo-mv .fo-nm:not([data-player]) { color:var(--ups-color-accent-interact
 }
 /* the small word beside a name (IR, Questionable) stays readable here */
 .fo-real :is(.player-tag,.fo-chip) { font-size:var(--ups-size-caption); } .fo-sc:has(> .fo-acts) { overflow-x:clip; }
+/* what the columns mean */
+.fo-box-d.fo-means { grid-template-columns:minmax(0,1fr) minmax(0,3fr); } .fo-box-d.fo-means dd { text-align:left; font-weight:var(--ups-weight-regular); }
 /* a row of words and one button */
 .fo-top :is(th,td) { vertical-align:top; white-space:normal; } .fo-top td:last-child { white-space:nowrap; }
 /* before and after, in the league's contract record */
