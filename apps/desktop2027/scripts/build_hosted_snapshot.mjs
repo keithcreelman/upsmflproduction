@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {checkedInputs,readPinnedProjection,readPinnedArticles,privateTemp,assertPrivateCandidate,buildCandidate,verifyCandidate,candidateServer} from './lib/hosted_snapshot.mjs';
+import {everyFile,heldMarks,refuseHeld} from './lib/held_names.mjs';
 import {readRooms} from './lib/live_rooms_snapshot.mjs';
 import {readPlayoffHistory} from './lib/playoffs_history_snapshot.mjs';
 import {readDraftBook} from './lib/draft_book_snapshot.mjs';
@@ -22,7 +23,8 @@ try{
  const dir=args.length?assertPrivateCandidate(args[1],options.repo):(created=privateTemp(options.repo));
  if(!args.length)buildCandidate(ROOT,dir,snapshot,options);
  const {stamp,manifestSha256}=verifyCandidate(ROOT,dir,snapshot,options);
- console.log('PRIVATE CANDIDATE ONLY — nothing uploaded.\nFolder: '+dir+'\nBuild: '+stamp.buildId+'\nContent digest: '+stamp.digest+'\nExact manifest SHA-256: '+manifestSha256+'\nSnapshot module SHA-256: '+stamp.snapshotSha256+'\nUPS Center issues SHA-256: '+stamp.articlesSha256+'\nPast playoffs SHA-256: '+stamp.historySha256+'\nPast drafts SHA-256: '+stamp.draftBookSha256+'\nStatistics SHA-256: '+stamp.statisticsSha256+'\nPast seasons SHA-256: '+stamp.leagueHistorySha256+'\n2026 replay SHA-256: '+stamp.roomsSha256+'\nSource date: '+stamp.sourceDate+'\nAll candidate bytes match reconstruction. Separate deployment approval required.');
+ const looked=refuseHeld(everyFile(dir),heldMarks(ROOT));   // a team name that waits for the commissioner, in any file: the build isn't finished
+ console.log('PRIVATE CANDIDATE ONLY — nothing uploaded.\nTeam names that wait: in none of '+looked+' files\nFolder: '+dir+'\nBuild: '+stamp.buildId+'\nContent digest: '+stamp.digest+'\nExact manifest SHA-256: '+manifestSha256+'\nSnapshot module SHA-256: '+stamp.snapshotSha256+'\nUPS Center issues SHA-256: '+stamp.articlesSha256+'\nPast playoffs SHA-256: '+stamp.historySha256+'\nPast drafts SHA-256: '+stamp.draftBookSha256+'\nStatistics SHA-256: '+stamp.statisticsSha256+'\nPast seasons SHA-256: '+stamp.leagueHistorySha256+'\n2026 replay SHA-256: '+stamp.roomsSha256+'\nSource date: '+stamp.sourceDate+'\nAll candidate bytes match reconstruction. Separate deployment approval required.');
  if(args[0]==='--preview'){
   const server=candidateServer(dir);
   server.on('error',e=>{console.error('Candidate preview:',e.message);process.exitCode=1;});

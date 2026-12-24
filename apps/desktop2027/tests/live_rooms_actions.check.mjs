@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {APP} from './lib/files.mjs';
 import {readRooms} from '../scripts/lib/live_rooms_snapshot.mjs';
 import {lineupNeeds,rosterFacts,standing,mostFor,needsText,overCap} from '../src/live_rooms/money.js';
-import {createDesk,STEPS,WORDS,AFTER_STOP} from '../src/live_rooms/requests.js';
+import {createDesk,STEPS,WORDS,AFTER_SEND} from '../src/live_rooms/requests.js';
 import {willing,playOut,withPractice,practiceDesk} from '../src/live_rooms/practice.js';
 import {readAuction,statusFor} from '../src/live_rooms/auction_engine.js';
 import {auctionEvent} from '../src/live_rooms/replay.js';
@@ -75,7 +75,7 @@ test('confirmed only after MFL shows it: a timeout, an error or an unreadable an
 });
 test('checking later settles it from MFL’s list, without sending: made, or not made',async()=>{
  for(const [truth,step] of [['made','confirmed'],['not_made','not_made'],['unknown','not_confirmed']]){
-  let sent=0,answer={state:'unknown'};const desk=createDesk({check:()=>({ok:true}),send:()=>{sent++;},readBack:()=>answer});await desk.submit(REQ);answer={state:truth};
+  let sent=0,answer={state:'unknown'},clock=0;const desk=createDesk({real:()=>clock,check:()=>({ok:true}),send:()=>{sent++;},readBack:()=>answer});await desk.submit(REQ);answer={state:truth};clock+=AFTER_SEND;
   const r=await desk.recheck(REQ.id);assert.equal(r.step,step);assert.equal(sent,1);assert.equal(desk.moneyKnown('0001'),truth!=='unknown');
  }
 });
@@ -122,9 +122,10 @@ test('a practice bid changes only that player; everyone else’s history stays e
  const b=readAuction(high.records,{event:EV,now});assert.equal(b.byPlayer.get(id).amount,win[4],'the 2026 winner’s price is as far as anyone went, and an equal push doesn’t win');assert.deepEqual(b.problems,[]);
 });
 test('the practice desk shows each way it can go, and a silent answer is settled by checking',async()=>{
- const make=how=>{const placed=[];return {placed,desk:practiceDesk({now:()=>1,check:()=>({ok:true}),answer:()=>how,place:r=>placed.push(r.target)})};};
+ let clock=0;const make=how=>{const placed=[];return {placed,desk:practiceDesk({now:()=>1,real:()=>clock,check:()=>({ok:true}),answer:()=>how,place:r=>placed.push(r.target)})};};
  for(const [how,first,then,count] of [['normal','confirmed','confirmed',1],['refused','refused','refused',0],['silent','not_confirmed','confirmed',1],['lost','not_confirmed','not_made',0]]){
-  const {desk,placed}=make(how);assert.equal((await desk.submit(REQ)).step,first,how);assert.equal((await desk.recheck(REQ.id)).step,then,how);assert.equal(placed.length,count,how);}
+  const {desk,placed}=make(how);assert.equal((await desk.submit(REQ)).step,first,how);
+  if(how==='lost')assert.equal((await desk.recheck(REQ.id)).step,'not_confirmed','too soon to say it never arrived');clock+=AFTER_SEND;assert.equal((await desk.recheck(REQ.id)).step,then,how);assert.equal(placed.length,count,how);}
 });
 
 // ---------- the draft, years on a win, and who may be available ----------
@@ -284,19 +285,19 @@ test('a check that never answers is refused with nothing sent, its late answer c
  late({ok:true});await wait(40);assert.deepEqual(sent,['2']);assert.equal(desk.get(REQ.id).step,'refused');assert.deepEqual(desk.holds('0001'),[]);
 });
 test('a send that never answers is Not confirmed and keeps its hold: MFL not having it yet isn’t proof while it may still arrive',async()=>{
- let seen={state:'unknown'},sent=0,finish;const desk=createDesk({...SOON,check:()=>({ok:true}),send:()=>{sent++;return new Promise(r=>finish=r);},readBack:()=>seen});
+ let seen={state:'unknown'},sent=0,finish,clock=0;const desk=createDesk({...SOON,real:()=>clock,check:()=>({ok:true}),send:()=>{sent++;return new Promise(r=>finish=r);},readBack:()=>seen});
  const r=await desk.submit(REQ);assert.equal(r.step,'not_confirmed');assert.equal(desk.holds('0001')[0].amount,REQ.amount);
  seen={state:'not_made'};assert.equal((await desk.recheck(REQ.id)).step,'not_confirmed');assert.equal(desk.holds('0001').length,1);
- // Once the send itself has ended, MFL's list settles it.
- finish({});await wait(1);assert.equal((await desk.recheck(REQ.id)).step,'not_made');assert.deepEqual(desk.holds('0001'),[]);assert.equal(sent,1);
+ // Once the send itself has ended, and the wait after it, MFL's list settles it.
+ finish({});await wait(1);assert.equal((await desk.recheck(REQ.id)).step,'not_confirmed');assert.equal(desk.holds('0001').length,1);clock+=AFTER_SEND;assert.equal((await desk.recheck(REQ.id)).step,'not_made');assert.deepEqual(desk.holds('0001'),[]);assert.equal(sent,1);
  // It did arrive: confirmed, even though the send never answered.
  seen={state:'unknown'};await desk.submit({...REQ,id:'request-again'});seen={state:'made'};assert.equal((await desk.recheck('request-again')).step,'confirmed');
  // Reading back that never answers is no answer either.
  const slow=createDesk({...SOON,check:()=>({ok:true}),send:()=>({}),readBack:never});assert.equal((await slow.submit(REQ)).step,'not_confirmed');assert.equal((await slow.recheck(REQ.id)).step,'not_confirmed');assert.equal(slow.holds('0001').length,1);
 });
-test('MFL saying no to the owner’s own check is final: refused, and the money and spot come back',async()=>{
- let seen={state:'unknown'},sent=0;const desk=createDesk({check:()=>({ok:true}),send:()=>{sent++;return {};},readBack:()=>seen});await desk.submit(REQ);assert.equal(desk.holds('0001').length,1);
- seen={state:'refused',why:'Bid too low'};const r=await desk.recheck(REQ.id);assert.deepEqual([r.step,r.why,r.done],['refused','Bid too low',true]);assert.deepEqual(desk.holds('0001'),[]);assert.equal(desk.moneyKnown('0001'),true);
+test('MFL’s list saying no after the wait is final: refused, and the money and spot come back',async()=>{
+ let seen={state:'unknown'},sent=0,clock=0;const desk=createDesk({real:()=>clock,check:()=>({ok:true}),send:()=>{sent++;return {};},readBack:()=>seen});await desk.submit(REQ);assert.equal(desk.holds('0001').length,1);
+ seen={state:'refused',why:'Bid too low'};clock+=AFTER_SEND;const r=await desk.recheck(REQ.id);assert.deepEqual([r.step,r.why,r.done],['refused','Bid too low',true]);assert.deepEqual(desk.holds('0001'),[]);assert.equal(desk.moneyKnown('0001'),true);
  seen={state:'made'};assert.equal((await desk.submit({...REQ,id:'request-new1'})).step,'confirmed');assert.equal(sent,2);
 });
 test('a practice request that never arrives still marks its team and player: the money, spots and nominations it holds aren’t 2026’s',()=>{
@@ -320,13 +321,13 @@ function hung({stop=true}={}){
 test('while a send may still arrive nothing gives its money back: not a refusal, not a list without it',async()=>{
  for(const state of ['refused','not_made']){
   const w=hung();w.seen={state};assert.equal((await w.desk.submit(REQ)).step,'not_confirmed',state+' at the first read');assert.equal((await w.desk.recheck(REQ.id)).step,'not_confirmed',state);assert.equal(w.desk.holds('0001').length,1);
-  w.finish({});await wait(1);assert.equal((await w.desk.recheck(REQ.id)).step,state);assert.deepEqual(w.desk.holds('0001'),[]);assert.equal(w.sent,1);
+  w.finish({});await wait(1);w.clock+=AFTER_SEND;assert.equal((await w.desk.recheck(REQ.id)).step,state);assert.deepEqual(w.desk.holds('0001'),[]);assert.equal(w.sent,1);
  }
 });
 test('a list that was asked for before the send ended proves nothing, even if it comes back after',async()=>{
  for(const state of ['refused','not_made']){
   const w=hung();await w.desk.submit(REQ);w.seen=async()=>{w.finish({});await wait(5);return {state};};assert.equal((await w.desk.recheck(REQ.id)).step,'not_confirmed',state);assert.equal(w.desk.holds('0001').length,1);
-  w.seen={state};assert.equal((await w.desk.recheck(REQ.id)).step,state);
+  w.seen={state};w.clock+=AFTER_SEND;assert.equal((await w.desk.recheck(REQ.id)).step,state);
  }
 });
 test('a stuck send has a way out: stop it, wait, then MFL’s list decides. It never sends again and time alone never settles it',async()=>{
@@ -334,9 +335,9 @@ test('a stuck send has a way out: stop it, wait, then MFL’s list decides. It n
   const w=hung();assert.equal((await w.desk.submit(REQ)).stuck,true);await wait(60);assert.equal(w.desk.holds('0001').length,1,'time passing releases nothing');w.seen={state};const first=await w.desk.stopAndSettle(REQ.id);
   // stopping ends only this side of it. A list read right after can't say MFL won't still take it; one that shows it can
   assert.deepEqual([first.step,first.stuck],[state==='made'?'confirmed':'not_confirmed',false],state);assert.equal(w.desk.holds('0001').length,state==='made'?0:1);if(state==='made')continue;
-  if(state!=='unknown')assert.match(first.why,/stopped.*MFL may still take it.*stays held/);assert.equal(first.checkAfter,w.clock+AFTER_STOP);
-  w.clock+=AFTER_STOP-1;const reads=w.reads;assert.equal((await w.desk.recheck(REQ.id)).step,'not_confirmed','too soon');assert.equal(w.reads,reads+1);
-  w.clock+=60*AFTER_STOP;await wait(5);assert.equal(w.desk.holds('0001').length,1,'the wait being over releases nothing without a new list');
+  if(state!=='unknown')assert.match(first.why,/stopped.*MFL may still take it.*stays held/);assert.equal(first.checkAfter,w.clock+AFTER_SEND);
+  w.clock+=AFTER_SEND-1;const reads=w.reads;assert.equal((await w.desk.recheck(REQ.id)).step,'not_confirmed','too soon');assert.equal(w.reads,reads+1);
+  w.clock+=60*AFTER_SEND;await wait(5);assert.equal(w.desk.holds('0001').length,1,'the wait being over releases nothing without a new list');
   const r=await w.desk.recheck(REQ.id);assert.equal(r.step,step,state);assert.equal(w.desk.holds('0001').length,step==='not_confirmed'?1:0);assert.equal((await w.desk.stopAndSettle(REQ.id)).step,step,'pressing again changes nothing');assert.equal(w.sent,1);
  }
  assert.equal(await hung().desk.stopAndSettle('request-none'),null);
@@ -357,7 +358,7 @@ test('a list asked for before the wait was over doesn’t count, even if it come
 });
 test('practice can show a stuck send: held until it is stopped, then settled from the list',async()=>{
  let clock=5000;const placed=[],desk=practiceDesk({now:()=>1,real:()=>clock,check:()=>({ok:true}),answer:()=>'stuck',place:r=>placed.push(r.target),sendMs:20}),r=await desk.submit(REQ);assert.deepEqual([r.step,r.stuck],['not_confirmed',true]);
- assert.equal((await desk.recheck(REQ.id)).step,'not_confirmed');assert.equal((await desk.stopAndSettle(REQ.id)).step,'not_confirmed');clock+=AFTER_STOP;assert.equal((await desk.recheck(REQ.id)).step,'not_made');assert.deepEqual([placed,desk.holds('0001')],[[],[]]);
+ assert.equal((await desk.recheck(REQ.id)).step,'not_confirmed');assert.equal((await desk.stopAndSettle(REQ.id)).step,'not_confirmed');clock+=AFTER_SEND;assert.equal((await desk.recheck(REQ.id)).step,'not_made');assert.deepEqual([placed,desk.holds('0001')],[[],[]]);
 });
 test('a team over the cap is told by how much, and is Not valid only when it already is; exactly at the limit is fine',()=>{
  // TEAM is $150,000 with 16 players
@@ -367,4 +368,19 @@ test('a team over the cap is told by how much, and is Not valid only when it alr
  const maybe=at(140000,[{playerId:'1',price:14000,pos:'PN'}]);assert.deepEqual(overCap(maybe),{by:4000,already:false});
  assert.equal(overCap(standing({roster:TEAM})),null,'a missing figure isn’t over, it isn’t known');assert.equal(overCap(null),null);
  const no=mostFor(at(162500),{pos:'WR'});assert.deepEqual([no.code,no.most],['over_cap',0]);assert.match(no.why,/^You’re over the cap by \$12,500\.$/);assert.match(mostFor(maybe,{pos:'WR'}).why,/by \$4,000 if you win everyone you lead/);
+});
+test('no answer, a network error, or an answer that isn’t a refusal: “not changed” only from a list asked for after the wait, and the hold stays until then',async()=>{
+ for(const [how,send] of [['a network error',()=>{throw Error('reset');}],['a late network error',async()=>{await wait(2);throw Error('reset');}],['nothing',()=>undefined],['OK, and the list lacks it',()=>({ok:true})]]){
+  let clock=1000,seen={state:'not_made'},sent=0,reads=0;const desk=createDesk({real:()=>clock,check:()=>({ok:true}),send:r=>{sent++;return send(r);},readBack:()=>{reads++;return seen;}});
+  const r=await desk.submit(REQ);assert.equal(r.step,'not_confirmed',how);assert.equal(r.checkAfter,1000+AFTER_SEND);
+  const soon=await desk.recheck(REQ.id);assert.equal(soon.step,'not_confirmed',how);assert.match(soon.why,/MFL may already have it.*stays held/);assert.equal(desk.holds('0001')[0].amount,REQ.amount);
+  clock+=AFTER_SEND-1;assert.equal((await desk.recheck(REQ.id)).step,'not_confirmed');clock+=5*AFTER_SEND;await wait(3);assert.equal(desk.get(REQ.id).step,'not_confirmed','the wait being over settles nothing');
+  const before=reads;assert.equal((await desk.recheck(REQ.id)).step,'not_made',how);assert.equal(reads,before+1);assert.deepEqual(desk.holds('0001'),[]);assert.equal(sent,1);
+  // MFL had it all along: its list says so at any time, with no wait
+  seen={state:'not_made'};await desk.submit({...REQ,id:'request-more'});seen={state:'made'};assert.equal((await desk.recheck('request-more')).step,'confirmed',how);
+ }
+});
+test('only a refusal from MFL itself skips the wait: at once, or when it comes late',async()=>{
+ const at=createDesk({real:()=>0,check:()=>({ok:true}),send:()=>({refused:true,why:'Bid too low'}),readBack:()=>({state:'unknown'})}),r=await at.submit(REQ);assert.deepEqual([r.step,r.why],['refused','Bid too low']);assert.deepEqual(at.holds('0001'),[]);
+ const w=hung();w.seen={state:'not_made'};assert.equal((await w.desk.submit(REQ)).step,'not_confirmed');w.finish({refused:true,why:'Bid too low'});await wait(1);assert.notEqual((await w.desk.recheck(REQ.id)).step,'not_confirmed');assert.deepEqual(w.desk.holds('0001'),[]);assert.equal(w.sent,1);
 });

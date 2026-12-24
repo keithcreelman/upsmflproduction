@@ -12,6 +12,7 @@ import {LEAGUE_HISTORY_PATH} from './lib/league_history_snapshot.mjs';
 import {ROOMS_PATH} from './lib/live_rooms_snapshot.mjs';
 import {sha256,digestOf,parseManifest} from './lib/dist_manifest.mjs';
 import {reviewFiles,reviewMatches} from './lib/identity_review.mjs';
+import {heldMarks,refuseHeld} from './lib/held_names.mjs';
 import {privateDir,logPath,tokenDeclarationPath,PROJECT} from './lib/paths.mjs';
 import {parseLog,dropsOnDay,formatLine,MAX_DROPS_PER_UTC_DAY} from './lib/private_log.mjs';
 import {MIN_TOKEN_HOURS} from './deploy_private.mjs';
@@ -34,7 +35,7 @@ export const PIN=Object.freeze({
 const MAIN='https://ups-desktop2-test.pages.dev';
 const PREVIOUS='https://eeba6a80.ups-desktop2-test.pages.dev';
 const refuse=m=>{throw Error(m);};
-export function inspect(dir,pin=PIN){
+export function inspect(dir,pin=PIN,marks=heldMarks(ROOT)){
  const files=new Map();
  function walk(d){
   for(const e of fs.readdirSync(d,{withFileTypes:true})){
@@ -46,6 +47,7 @@ export function inspect(dir,pin=PIN){
   }
  }
  walk(dir);
+ refuseHeld(files,marks);   // before anything else: no file holds a team name that waits for the commissioner
  const read=p=>files.get(p)||refuse('missing candidate file');
  const manifest=read('MANIFEST.sha256');
  if(sha256(manifest)!==pin.manifest)refuse('exact approved manifest differs');
