@@ -260,3 +260,8 @@ test('practice picks are told apart from 2026: your pick, the team that got the 
  assert.deepEqual([...marked(new Map([['1.04',{playerId:at(3)[3],at:at(3)[4]-1}]]))],['1.04'],'the same player as in 2026 is still a practice pick');
  const free=DR.prospects.find(id=>!DR.picks.some(p=>p[3]===id));assert.deepEqual([...marked(new Map([['3.08',{playerId:free,at:DR.picks.find(p=>p[0]===3&&p[1]===7)[4]}]]))],['3.08','4.08','5.01']);
 });
+test('a real 2026 win that only practice pushed past 35 says Practice too',()=>{
+ const rows=[[t+50,'B','0001','2',2000,null],[t+90000,'W','0001','2',2000,null]],replay=small({size:34,spare:90000,open:['1','2'],rows}),args={replay,id:'faa',team:'0001',now:(t+90010)*1000,who:names(replay)};
+ assert.equal(auctionAt(args).past.size,0);const m=auctionAt({...args,bids:[{at:t+40,playerId:'1',max:5000}]});
+ assert.deepEqual([m.board.byPlayer.get('1').wonBy,[...m.past]],['0001',['2']]);assert.deepEqual([...m.practiced.players].sort(),['1','2']);
+});
