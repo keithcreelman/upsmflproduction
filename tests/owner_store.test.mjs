@@ -94,7 +94,7 @@ test("the commissioner can't see, change or delete what another owner saved: not
     const r = await RD.runGuardedSql(w.env, q); t.equal(r.ok, false, q); t.match(r.error, /private/); }
   t.equal((await RD.runGuardedSql(w.env, "SELECT COUNT(*) AS n FROM ups_settings")).ok, true, "other tables still can be asked");
   const listed = await RD.executeTool(w.env, "s", { name: "list_tables" }, {}); t.ok(listed.includes("ups_settings") && !listed.includes("owner_private_items"), String(listed).slice(0, 200));
-  t.match(JSON.stringify(await RD.executeTool(w.env, "s", { name: "describe_table", input: { table: "owner_private_items" } }, {})), /private/);
+  for (const table of ["owner_private_items", "OWNER_PRIVATE_ITEMS"]) t.deepEqual(await RD.executeTool(w.env, "s", { name: "describe_table", input: { table } }, {}), { error: "that table is private to its owner" });
   t.equal(JSON.stringify(w.rows()), before); t.equal(is(await w.get(), 200).items.length, 2); w.end();
 });
 test("only this league, and only its active season's sign-in", async () => {
@@ -157,6 +157,15 @@ test("two devices: the second save is refused with what is there now, and nothin
   const both = await Promise.all(["a", "b"].map((n) => w.save(plan({ data: JSON.stringify({ n }), base_version: p })))); t.deepEqual(both.map((x) => x.status).sort(), [200, 409]);
   t.equal(w.rows().find((x) => x.kind === "plan").body, JSON.stringify({ n: both[0].status === 200 ? "a" : "b" }));
   const fresh = await Promise.all(["a", "b"].map((n) => w.save(plan({ id: "new", data: JSON.stringify({ n }) })))); t.deepEqual(fresh.map((x) => x.status).sort(), [200, 409]); w.end();
+});
+test("the other device's save lands between this one's look and its save: it is kept, and this one is told", async () => {
+  const w = world(), v = is(await w.save(settings({ n: 0 })), 200).item.version, prepare = w.db.prepare.bind(w.db); let between = null;
+  w.db.prepare = (sql) => { if (between && /^\s*(INSERT|UPDATE|DELETE)/.test(sql)) { const go = between; between = null; go(); } return prepare(sql); };
+  between = () => w.raw.exec(`UPDATE owner_private_items SET body = '{"n":"theirs"}', version = ${v + 1}`);
+  const r = is(await w.save(settings({ n: "mine" }, v)), 409, "changed_elsewhere"); t.equal(r.current.data, '{"n":"theirs"}'); t.equal(w.rows()[0].body, '{"n":"theirs"}');
+  between = () => w.raw.exec("DELETE FROM owner_private_items"); is(await w.save(settings({ n: "mine" }, v + 1)), 409, "deleted_elsewhere"); t.equal(w.rows().length, 0);
+  const s = is(await w.save(plan()), 200).item.version; between = () => w.raw.exec(`UPDATE owner_private_items SET version = ${s + 1}`);
+  is(await w.remove({ kind: "plan", for_season: "2027", id: "p1", base_version: s }), 409, "changed_elsewhere"); t.equal(w.rows().length, 1); t.equal(between, null); w.end();
 });
 test("deleted on one device: the other's save doesn't bring it back, and an old version number never fits a new item", async () => {
   const w = world(), v = is(await w.save(settings({ a: 1 })), 200).item.version;
