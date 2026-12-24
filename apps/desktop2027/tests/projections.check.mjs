@@ -70,7 +70,10 @@ test('highest projected lineup: legal, better, keeps a started player where he i
  const byId=new Map(players.map(p=>[p.id,p]));for(const s of SLOTS)assert.ok(s.allowed.includes(byId.get(best.slots[s.key]).pos),s.key);assert.equal(new Set(Object.values(best.slots)).size,SLOTS.length);
  assert.equal(bestLineup({...args,draft:best.slots}),null);
  const started=games();for(const g of Object.values(started))g.kickoff=NOW/1000-60;assert.equal(bestLineup({...args,games:started}),null);
- const one=games();one[star.nflTeam].kickoff=NOW/1000-60;const kept=bestLineup({...args,games:one});assert.ok(!kept?.start.includes(star.id));for(const [k,id] of Object.entries(draft))if(kept&&byId.get(id).nflTeam===star.nflTeam)assert.equal(kept.slots[k],id);
+ const one=games();one[star.nflTeam].kickoff=NOW/1000-60;const kept=bestLineup({...args,games:one});assert.ok(!kept?.start.includes(star.id));
+ // MFL locks a player, not a slot (B4): everyone who has started stays a starter, in a spot he fits, and is shown in another one only when that lets a better player in.
+ const lockedIn=Object.entries(draft).filter(([,id])=>byId.get(id).nflTeam===star.nflTeam);assert.ok(kept&&lockedIn.length>5);for(const [,id] of lockedIn){const at=Object.keys(kept.slots).find(k=>kept.slots[k]===id);assert.ok(at&&SLOTS.find(s=>s.key===at).allowed.includes(byId.get(id).pos),id);assert.ok(!kept.sit.includes(id));}
+ assert.deepEqual(lockedIn.filter(([k,id])=>kept.slots[k]!==id).map(([k])=>SLOTS.find(s=>s.key===k).slot),['Def flex'],'one started lineman is shown at DL instead of Def flex, so a better defensive back can start');
  assert.equal(bestLineup({...args,games:null}),null);assert.equal(bestLineup({...args,projected:()=>null}),null,'no projections, no suggestion');
 });
 test('highest projected lineup: fills an empty spot and replaces a starter who is out, even for fewer points; never starts someone out or doubtful',()=>{
