@@ -3,7 +3,7 @@
 import { h } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
 import { announce, releaseAnnouncement } from '../../core/announcer.js';
-import { make, words, known, lo, hi, usd, LIM, CAP } from '../../data/planner.js';
+import { make, planStatus, seasonOf, words, known, lo, hi, usd, LIM, CAP } from '../../data/planner.js';
 import { plannerInputs } from '../../data/planner_inputs.js';
 import { planBook, moveKey, touches } from '../../data/plans.js';
 import { playerIndex, playerName } from '../../data/player_index.js';
@@ -48,14 +48,17 @@ export function openDesk(snapshot, team, draw = () => {}) {
     /** The same team with no moves. */
     get none() { return none ??= E.evaluate({ moves: [] }, { now }); },
     of: (franchiseId) => E.evaluate({ moves: [] }, { f: franchiseId, now }), withMoves,
+    /** What is wrong, left out or not known about one of the plans, in a few words, or null. */
+    statusOf: (plan) => planStatus(plan.id === book.plan.id ? d.x : E.evaluate(plan, { now })),
     terms: (id) => D.x[id] ?? null, player: (id) => index.byId.get(id) ?? null,
     nameOf: (id, was) => { const p = index.byId.get(id); return p ? playerName(p) : D.players.find((q) => q.id === id)?.n ?? was ?? 'Player not named'; },
     teamOf: (id) => D.names[id] ?? 'Another team',
-    /** Changes the plans. -> what else came of it, in words: each move that counted and no longer does, with the reason, and anything that couldn't be kept. */
+    /** Changes the plans. -> what else came of it, in words: each move that counted and no longer does, with the reason, each rule newly broken, and anything that couldn't be kept. */
     alter(fn) {
-      const plan = book.plan.id, before = d.x.items.filter((i) => i.ok), lost = book.lost.slice(); fn(); x = null;
-      const now = plan === book.plan.id ? d.x.items : [], key = (i) => moveKey(i.m), counts = new Set(now.filter((i) => i.ok).map(key)), had = new Set(before.map(key));
+      const plan = book.plan.id, before = d.x.items.filter((i) => i.ok), stops = d.x.stop, lost = book.lost.slice(); fn(); x = null;
+      const same = plan === book.plan.id, now = same ? d.x.items : [], key = (i) => moveKey(i.m), counts = new Set(now.filter((i) => i.ok).map(key)), had = new Set(before.map(key));
       return [...now.filter((i, k) => !i.ok && had.has(key(i)) && !counts.has(key(i)) && now.findIndex((o) => key(o) === key(i)) === k).map((i) => `${i.m.k === 'trade' ? '' : `${d.nameOf(i.m.id, i.m.n)}: `}${moveWords(d, i.m)} no longer counts. ${i.why}`),
+        ...(same ? d.x.stop.filter((t) => !stops.includes(t)).map((t, i) => (i ? t : `This breaks a rule. ${t}`)) : []),
         ...book.lost.filter((t) => !lost.includes(t))].join(' ');
     },
     /** Changes the plans, then says what came of it. */
@@ -91,6 +94,15 @@ export function openDesk(snapshot, team, draw = () => {}) {
 }
 
 // ---------- words ----------
+/** The same words after a comma or a colon. */
+export const midway = (t) => t[0].toLowerCase() + t.slice(1);
+/** A saved scenario in its own season, with the contracts and prices it was saved with, for the words about it. */
+export function savedView(d, s) {
+  const season = seasonOf(s.snap) ?? d.team.season, Y = [0, 1, 2, 3].map((k) => season + k), fixed = (value) => ({ value, enumerable: true });
+  const terms = (id) => { const t = s.snap.team?.[id] ?? s.snap.other?.[id] ?? null; return t && { ...t, tg: t.tag }; };
+  return Object.create(d, { Y: fixed(Y), next: fixed(Y[1]), season: fixed(season), terms: fixed(terms) });
+}
+export const savedOn = (s) => (Number.isFinite(s.at) ? `Saved ${at(s.at)}` : 'The day it was saved wasn’t kept');
 const YEARS = { 1: 'one year', 2: 'two years', 3: 'three years' };
 export const pickWords = (d, key) => { const [year, round, from] = key.split('-'); return `${year} round ${round}${from === d.me ? '' : ` (${d.teamOf(from)})`}`; };
 /** One move in a few words: "Extend two years, $24,000 a year". */
@@ -173,5 +185,11 @@ export function say(text) {
   if (!line?.isConnected) { line = h('p', { class: 'fo-say', hidden: true }); (document.querySelector('#ups-main') ?? document.body).append(line); }
   line.textContent = text; line.hidden = false; clearTimeout(timer); timer = setTimeout(() => { line.hidden = true; }, Math.max(6000, text.length * 70));
   releaseAnnouncement('front-office'); announce('front-office', text);
+}
+/** To another page of the Cap Plan, taking along what was just said: drawing the next page clears this one. */
+export function goTo(href) {
+  if (location.hash === href) return;
+  addEventListener('hashchange', () => setTimeout(() => { if (line && !line.hidden && !line.isConnected) (document.querySelector('#ups-main') ?? document.body).append(line); }, 0), { once: true });
+  location.hash = href;
 }
 export { words, known, lo, hi, usd, LIM, CAP };

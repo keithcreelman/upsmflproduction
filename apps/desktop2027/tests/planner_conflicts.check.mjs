@@ -9,6 +9,7 @@ import {officeTeam} from '../src/data/cap_team.js';
 import {openDesk} from '../src/components/front_office/desk.js';
 import {plansFor} from '../src/components/front_office/deals.js';
 import {deal,league,run,world,MINE,OTHER} from './lib/planner_world.mjs';
+import {onPage} from './lib/planner_page.mjs';
 
 const THIRD='0003',cut=(id,when='end')=>({k:'cut',id,at:when}),ext=(id,years=1,first)=>({k:'ext',id,years,...(first?{first}:{})}),rs=(id,...to)=>({k:'rs',id,to}),tag=id=>({k:'tag',id});
 const swap=(out,get,o={})=>({k:'trade',tid:'t'+(o.fid??OTHER),fid:OTHER,out,in:get,po:[],pi:[],cs:0,cg:0,...o}),mirrored=m=>({...m,fid:MINE,out:m.in,in:m.out,po:m.pi,pi:m.po,cs:m.cg,cg:m.cs});
@@ -71,14 +72,6 @@ test('trade: what one team gains in 2027 room the other gives up, less nothing a
 });
 
 // ---- the page's own add, change, take out and undo ----
-class Piece{constructor(){this.children=[];this.dataset={};this.textContent='';this.isConnected=true;}append(...c){this.children.push(...c);}setAttribute(){}addEventListener(){}}
-/** Runs fn with just enough of a page for desk.js to speak, then puts everything back. said(): the last thing it told the owner. */
-const body=new Piece();   // the page keeps one message box for the whole visit
-function onPage(fn){
- const put={document:{createElement:()=>new Piece(),createTextNode:t=>t,querySelector:()=>null,body},Node:Piece,setTimeout:()=>0,location:{hash:''}},was=Object.keys(put).map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]);
- for(const [k,value] of Object.entries(put))Object.defineProperty(globalThis,k,{value,configurable:true,writable:true});
- try{fn(()=>body.children.at(-1)?.textContent??'');}finally{for(const [k,d] of was)if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
-}
 const PEOPLE=[{id:'1',pos:'WR',type:'Vet-FAA',left:[20000,20000]},{id:'2',pos:'RB',type:'Vet-WW',left:[5000],got:{kind:'blindBid',on:'2026-12-09T09:00:00-05:00'}},{id:'5',pos:'WR',type:'Vet-FAA',left:[9000]},{id:'7',pos:'WR',type:'Vet-FAA',left:[12000,12000],fid:OTHER}];
 const desk=fn=>onPage(said=>{const s=league(PEOPLE),d=openDesk(s,officeTeam(s,MINE));d.change(()=>d.book.setMoves([]));const list=()=>d.x.items.map(i=>[i.m.k,i.ok]);fn({d,said,list,plan:()=>d.book.plan.moves.map(m=>m.k)});});
 test('desk: a move that can’t go with the one already there takes its place, and says which came out',()=>desk(({d,said,plan})=>{

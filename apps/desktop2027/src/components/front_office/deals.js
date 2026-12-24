@@ -6,7 +6,7 @@ import {canStart,startAction,actionNote} from '../kit/act.js';
 import {store} from '../../core/store.js';
 import {evaluatePlan} from '../../data/plan.js';
 import {planBook,fromOlder,moveKey} from '../../data/plans.js';
-import {deskFor,moveWords,say} from './desk.js';
+import {deskFor,midway,moveWords,say} from './desk.js';
 import {LIMITS} from '../../data/restructure.js';
 import {notOpenYet} from '../../data/cap_season.js';
 import {contractType,atMost} from '../../format/index.js';
@@ -22,11 +22,13 @@ const KINDS={cut:'the cut',ext:'the extension',tag:'the tag',mym:'the mid-year d
 export const plansFor=team=>({put:m=>{
  const book=planBook(store,team.franchiseId,team.season+1),d=deskFor(team),[move]=fromOlder([m]),see='See Cap Plan.';
  if(!move)return 'That move couldn’t be added to your plan.';
- const now=book.plan.moves;if(now.some(z=>moveKey(z)===moveKey(move)))return 'Already in your plan. '+see;
+ const now=book.plan.moves;if(now.some(z=>moveKey(z)===moveKey(move))){const s=d?.statusOf(book.plan);return 'Already in your plan. '+see+(s?' Your plan now: '+midway(s.text)+'.':'');}
  const stays=z=>z.k==='trade'||z.id!==move.id||z.k!==move.k&&[z.k,move.k].includes('rs')&&[z.k,move.k].some(k=>k==='ext'||k==='mym'),gone=now.filter(z=>!stays(z)),i=now.findIndex(z=>!stays(z));
  const next=i<0?now.concat(move):now.flatMap((z,k)=>k===i?[move]:stays(z)?[z]:[]),set=()=>book.setMoves(next);
  const also=d?d.alter(set):(set(),''),put=d?.x.items.find(z=>moveKey(z.m)===moveKey(move)),of=gone.length?' in place of: '+gone.map(z=>d?moveWords(d,z):KINDS[z.k]).join('; '):'';
- return [put&&!put.ok?'Added to your plan'+of+', but it isn’t counted. '+put.why:'Added to your plan'+of+'.',also,see,book.kept?'':'This browser won’t keep it after this visit.'].filter(Boolean).join(' ');
+ // what is already wrong with the plan is said too, unless this move is what broke it and that was just said
+ const state=d?.statusOf(book.plan),still=!state||/breaks a rule/.test(also)||put&&!put.ok&&state.key==='out'?'':'Your plan now: '+midway(state.text)+'.';
+ return [put&&!put.ok?'Added to your plan'+of+', but it isn’t counted. '+put.why:'Added to your plan'+of+'.',also,see,still,book.kept?'':'This browser won’t keep it after this visit.'].filter(Boolean).join(' ');
 }});
 /** A salary box. onInput gets whole dollars, or null while what is typed isn't a number. */
 export const salaryBox=(id,label,value,onInput,describedBy)=>h('label',{class:'fo-field',for:id},label,h('input',{id,class:'field num',type:'number',inputmode:'numeric',min:LIMITS.step,step:LIMITS.step,value,'aria-describedby':describedBy||null,on:{input:e=>{const t=e.target.value.trim();onInput(/^\d+$/.test(t)?Number(t):null);}}}));

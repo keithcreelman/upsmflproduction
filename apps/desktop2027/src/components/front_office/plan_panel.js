@@ -4,7 +4,7 @@ import { h, $ } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
 import { openDialog } from '../dialog/dialog.js';
 import { Face } from '../player/portrait.js';
-import { planHref, NameLink, Amount, moveWords, tradeWords, changeWords, countWords, shortWords, button, select, at, words, LIM } from './desk.js';
+import { planHref, NameLink, Amount, moveWords, tradeWords, changeWords, countWords, shortWords, button, select, at, words, midway, LIM } from './desk.js';
 import { keepPlace } from '../../lib/keep_place.js';
 
 // ---------- what the rules say ----------
@@ -33,7 +33,8 @@ export function MoveList(d, { editTrade } = {}) {
       button('×', () => d.takeOut(i), { name: `Remove: ${trade ? '' : `${d.nameOf(m.id, m.n)} `}${moveWords(d, m)}` }));
   }));
 }
-export const PlanSelect = (d, id) => select(id, 'Plan', d.book.plans.map((p) => [p.id, `${p.n} (${p.moves.length})`]), d.book.plan.id, (v) => d.change(() => d.book.open(v), () => `“${d.book.plan.n}” is open.`));
+/** Every plan by name, with its number of moves and what is wrong with it, so one that breaks a rule can't be picked unawares. */
+export const PlanSelect = (d, id) => select(id, 'Plan', d.book.plans.map((p) => { const s = d.statusOf(p); return [p.id, `${p.n} (${p.moves.length})${s ? `, ${midway(s.text)}` : ''}`]; }), d.book.plan.id, (v) => d.change(() => d.book.open(v), () => `“${d.book.plan.n}” is open.`));
 export const UndoRedo = (d) => [button('Undo', d.undo, { disabled: !d.book.canUndo, fk: 'fo-undo' }), button('Redo', d.redo, { disabled: !d.book.canRedo, fk: 'fo-redo' })];
 export const keptWords = (d) => (d.book.kept ? 'Saved in this browser.' : 'This browser won’t keep it after this visit.') + ' Nothing here is sent.';
 
@@ -69,10 +70,10 @@ export function PlanPanel(page, get, { shown }) {
   }
   function draw() {
     if (!shown) { host.replaceChildren(); place(); return; }
-    const d = get(), count = countWords(d.book.plan.moves.length), wrong = d.x.stop.length ? ', breaks a rule' : d.x.blocked.length ? `, ${d.x.blocked.length} not counted` : '';
+    const d = get(), count = countWords(d.book.plan.moves.length), status = d.statusOf(d.book.plan), wrong = status ? `, ${midway(status.text)}` : '';
     state = !besideRoom() ? 'bar' : open() ? 'open' : 'strip';
     keepPlace(host, $('.fo-panel-box', host), () => host.replaceChildren(...(state === 'open' ? [Grip(), h('aside', { class: 'fo-panel-box', 'aria-label': 'My plan' }, Box(d, button('Hide', () => flip(false), { fk: 'fo-hide', name: 'Hide my plan' }), { id: 'fo-cur' }))]
-      : state === 'strip' ? [h('aside', { class: 'fo-strip', 'aria-label': 'My plan' }, h('button', { type: 'button', 'aria-expanded': 'false', on: { click: () => flip(true) } }, h('span', null, `My plan, ${count}`), h('b', null, shortWords(d.x.room[1])), h('span', { class: 'sr-only' }, ' Show my plan')))]
+      : state === 'strip' ? [h('aside', { class: 'fo-strip', 'aria-label': 'My plan' }, h('button', { type: 'button', 'aria-expanded': 'false', on: { click: () => flip(true) } }, h('span', null, `My plan, ${count}${wrong}`), h('b', null, shortWords(d.x.room[1])), h('span', { class: 'sr-only' }, ' Show my plan')))]
         : [h('button', { type: 'button', class: 'fo-bottom', on: { click: (e) => openSheet(e.currentTarget) } }, h('span', null, h('b', null, d.book.plan.n), h('small', null, count + wrong)), h('span', null, h('b', null, shortWords(d.x.room[1])), h('small', null, `room in ${d.next}`)))])));
     place(); if (sheetOpen?.isConnected) fillSheet();
   }
