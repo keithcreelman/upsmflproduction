@@ -14,7 +14,7 @@
  *   ?worker_base=...       worker origin (defaults to prod)
  *   ?franchise_id=0001     viewer franchise (no HPM injection needed)
  *   ?dry_run=1             every submit gets {dry_run: 1}; no MFL writes
- *   ?L=74598 &YEAR=2026    league + season (defaults: 74598, current year)
+ *   ?L=74598 &YEAR=2026    league + season (defaults: 74598, the league's active season)
  */
 (function () {
   "use strict";
@@ -77,7 +77,11 @@
   }
 
   const LEAGUE_ID = QS.get("L") || QS.get("league_id") || "74598";
-  const SEASON    = QS.get("YEAR") || QS.get("year") || String(new Date().getUTCFullYear());
+  // The season: the year in the address when it names one, else the league's active season, read once by readSeason() before
+  // anything else loads. "" until then. Never the calendar year, which turns 2027 on Dec 31, 2026 at 7 PM ET, during UPS
+  // Week 17 (#1291), and never window.UPS_FO_YEAR: that is the MFL page's year, which after a renewal can be a year ahead of
+  // or behind the active season, and falls back to the calendar.
+  let SEASON = (/^\d{4}$/.exec(QS.get("YEAR") || QS.get("year") || "") || [""])[0];
   const IS_DRY_RUN = (function () {
     const q = (QS.get("dry_run") || QS.get("DRY_RUN") || "").toLowerCase();
     if (q === "1" || q === "true" || q === "yes") return true;
@@ -2068,9 +2072,9 @@
   // August. Used below as the MYAC window's LOWER bound.
   //
   // WHY a lower bound is needed: the upper bound (isPastContractDeadlineFO)
-  // FAILS OPEN when the season's contract_deadline event hasn't loaded. SEASON
-  // rolls to the new year on Jan 1, but MFL only clears contractYear on ITS
-  // league-year rollover weeks later — so every un-converted Vet-FAA sits at
+  // FAILS OPEN when the season's contract_deadline event hasn't loaded. MFL only
+  // clears contractYear on ITS league-year rollover, which can come after the
+  // season changes — so every un-converted Vet-FAA sits at
   // cy=1 / CL 1 through that gap and would be re-offered MYAC on an already
   // dead contract. Requiring July-or-later closes that window.
   function currentEtMonthFO() {
@@ -2378,7 +2382,7 @@
   // /commish-contract-update). Computed client-side off SEASON.
   function isPastTagDeadlineFO() {
     try {
-      var yr = parseInt(SEASON, 10) || new Date().getUTCFullYear();
+      var yr = parseInt(SEASON, 10);
       var may31 = new Date(Date.UTC(yr, 4, 31));
       var lastMon = 31 - ((may31.getUTCDay() + 6) % 7);   // last Monday of May
       var dl = new Date(Date.UTC(yr, 4, lastMon));
@@ -2424,7 +2428,7 @@
   //   • Rookie-draft contract → May rookie-extension deadline of (season + cy).
   //   • Veteran final-year → September contract deadline of the season.
   function extensionDeadlineForPlayer(p) {
-    var seasonInt = parseInt(SEASON, 10) || new Date().getUTCFullYear();
+    var seasonInt = parseInt(SEASON, 10);
     var DAY = 86400000;
 
     // ── Pre-season acquisition ladder split (canon ~379/~785) ────────────
@@ -2700,7 +2704,36 @@
   }
 
   // ── Bootstrap ───────────────────────────────────────────────────────
+  // The same season rule as the phone app and the Stats page: the worker's /api/active-season, which decides from MFL. Throws
+  // when it can't tell.
+  async function readSeason() {
+    if (SEASON) return;
+    const j = await fetchJSON(apiUrl("/api/active-season") + "?L=" + encodeURIComponent(LEAGUE_ID), { credentials: "omit" });
+    if (!j || j.ok !== true || !/^\d{4}$/.test(String(j.season || ""))) throw new Error("active season unresolved");
+    SEASON = String(j.season);
+  }
+  // Season unknown: nothing is loaded and no control is wired up, so nothing can be sent under a guessed season.
+  function renderSeasonUnknown() {
+    const banner = $("#fo-season-banner"), retry = $("#fo-season-retry"), tbody = $("#fo-roster-tbody"), meta = $("#fo-meta");
+    if (meta) meta.textContent = "";
+    if (tbody) tbody.innerHTML = '<tr><td colspan="13" class="fo-table-error">Nothing is loaded: couldn’t tell which season is active.</td></tr>';
+    if (banner) banner.hidden = false;
+    if (retry) retry.onclick = function () {
+      if (banner) banner.hidden = true;
+      if (meta) meta.textContent = "Loading…";
+      if (tbody) tbody.innerHTML = '<tr><td colspan="13" class="fo-table-loading">Loading roster…</td></tr>';
+      return init();
+    };
+  }
   async function init() {
+    fetchJSON("VERSION.json?_=" + Date.now())
+      .then(function (v) { STATE.version = v; renderVersionBadge(); })
+      .catch(function () { renderVersionBadge(); });
+    try { await readSeason(); } catch (e) {
+      console.error("[fo] active season unknown:", e);
+      renderSeasonUnknown();
+      return;
+    }
     // Roster view from the Front Office redesign (#1338): fo_data.js (one read per MFL source) uses the same
     // worker, league and season as everything below, and the viewer's session only for the viewer's own reads.
     if (window.UPS_FO_DATA) {
@@ -2729,10 +2762,6 @@
     const optIn = QS.get("activity") === "1";
     const tabBtn = $("#fo-tab-activity");
     if (tabBtn && (isLocal || optIn)) tabBtn.hidden = false;
-
-    fetchJSON("VERSION.json?_=" + Date.now())
-      .then(function (v) { STATE.version = v; renderVersionBadge(); })
-      .catch(function () { renderVersionBadge(); });
 
     await Promise.all([loadMe(), loadRosterData(), loadCapPenaltyPreview()]);
     // Commish Settings moved to its own hub page (MESSAGE19&hub=commish-settings).
@@ -5897,7 +5926,7 @@
     const currentSalary = Math.max(1000, roundToK(safeInt(p.salary, 0)));
     const defaultY2 = futureAav;
     const defaultY3 = futureAav;
-    const baseYear = safeInt(SEASON, 0) || new Date().getUTCFullYear();
+    const baseYear = safeInt(SEASON, 0);
     const y1S = baseYear, y2S = baseYear + 1, y3S = baseYear + 2;
     const body = $("#fo-slideover-body");
     body.innerHTML = `
@@ -6043,7 +6072,7 @@
     const cl  = safeInt(opt.contractLength || opt.contract_length, 0) || yearNums.length ||
                 (Math.max(0, safeInt(p.years, 0)) + addedY);
     const tcv = safeInt(opt.tcv, 0) || yearNums.reduce(function (s, n) { return s + (yv[n] || 0); }, 0);
-    const baseYear = safeInt(SEASON, 0) || new Date().getUTCFullYear();
+    const baseYear = safeInt(SEASON, 0);
     const schedule = (yearNums.length ? yearNums : [1]).map(function (n) {
       const season = baseYear + (n - 1);
       return '<div class="fo-form-row"><span class="lbl">' + season + (n === 1 ? " (current)" : "") +
