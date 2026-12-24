@@ -20,7 +20,7 @@ const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 // Without them an older cut charge or extension that only the table explains stays unexplained; no amount changes.
 // name in src/live/phone → its source. Order does not matter here; src/live/phone.js installs them in dependency order.
 const FILES = {
-  injury_status: [SHARED, 'injury_status.js'], lineup_flex: [SHARED, 'lineup_flex.js'],
+  injury_status: [SHARED, 'injury_status.js'], lineup_flex: [SHARED, 'lineup_flex.js'], live_scoring: [SHARED, 'live_scoring.js'],
   format: [PHONE, 'format.js'], contract: [PHONE, 'contract.js'],
   adjust: [PHONE, 'adjust.js'], model: [PHONE, 'model.js'], roster: [PHONE, 'roster.js'], planner: [PHONE, 'planner.js'], trades: [PHONE, 'trades.js'],
   market: [PHONE, 'market.js'], ownerext: [PHONE, 'ownerext.js'], ownermym: [PHONE, 'ownermym.js'], data: [PHONE, 'data.js'], submit: [PHONE, 'submit.js'],

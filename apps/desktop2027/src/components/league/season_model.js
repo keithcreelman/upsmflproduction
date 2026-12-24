@@ -36,22 +36,55 @@ export function seasonRows(snapshot){
  });
  shared(rows,'recordPct','recordRank');shared(rows,'allPlayPct','allPlayRank');shared(rows,'priorPct','priorRank');shared(rows,'pointsFor','pointsRank');
  for(const r of rows)r.move=through>1?r.priorRank-r.allPlayRank:null;
- for(let i=0;i<through;i++){const best=Math.max(...rows.map(r=>r.weekly[i]??-Infinity));for(const r of rows)(r.highWeeks??=[]).push(r.weekly[i]!=null&&r.weekly[i]===best);}
+ for(const r of rows)r.highWeeks=[];
+ for(let i=0;i<through;i++){const best=Math.max(...rows.map(r=>r.weekly[i]??-Infinity));for(const r of rows)r.highWeeks.push(r.weekly[i]!=null&&r.weekly[i]===best);}
  return rows.sort((a,b)=>(a.order??99)-(b.order??99)||(a.franchiseId<b.franchiseId?-1:1));
 }
 
-export const currentWeek=s=>s.postseason?.currentWeek??s.throughWeek;
-export const allGames=s=>[...s.matchups,...(s.postseason?.completed??[]),...(s.postseason?.upcoming??[])];
+// The regular season's pairings still to come, when the copy was saved with them: schedule {lastRegularWeek, games:[{week, franchiseA, franchiseB}]}.
+// Used only when it is whole: every week from its first to the last regular week, and every team in each of them. Otherwise it is as if there were none.
+const plans=new WeakMap();
+function plan(s){
+ const p=s.schedule;if(!p||typeof p!=='object')return null;
+ if(!plans.has(p))plans.set(p,wholePlan(p,s.rows.map(r=>r.franchiseId)));
+ return plans.get(p);
+}
+function wholePlan(p,ids){
+ const last=p.lastRegularWeek,byWeek=new Map(),known=new Set(ids);
+ if(!Number.isInteger(last)||last<1||last>17||!Array.isArray(p.games))return null;
+ for(const g of p.games){
+  if(!Number.isInteger(g.week)||g.week<1||g.week>last||!known.has(g.franchiseA)||!known.has(g.franchiseB)||g.franchiseA>=g.franchiseB)return null;
+  const list=byWeek.get(g.week)??[];if(list.some(x=>x.franchiseA===g.franchiseA&&x.franchiseB===g.franchiseB))return null;
+  byWeek.set(g.week,[...list,g]);
+ }
+ const weeks=[...byWeek.keys()],first=Math.min(...weeks);
+ return !weeks.length||weeks.length===last-first+1&&[...byWeek.values()].every(list=>new Set(list.flatMap(g=>[g.franchiseA,g.franchiseB])).size===known.size)?{last,byWeek}:null;
+}
+/** True when this copy can move through the regular season on its own: it was saved with the pairings still to come. */
+export const hasSchedule=s=>plan(s)!==null;
+/** One regular-season week's pairings as the league set them; an empty list when they aren't known. Never worked out. */
+export const scheduledGames=(s,week)=>plan(s)?.byWeek.get(week)??[];
+/** The last week of the regular season. */
+export const lastRegular=s=>s.postseason?s.throughWeek:plan(s)?.last??s.throughWeek;
+export const isPostseason=(s,week)=>week>lastRegular(s);
+/** The week being played, or the newest one this copy has. */
+export const currentWeek=s=>{if(s.postseason)return s.postseason.currentWeek;const done=lastFinalWeek(s);return scheduledGames(s,done+1).length?done+1:done;};
+/** The week being played or still to be played; null when the newest week here is already final. */
+export const openWeek=s=>{const w=currentWeek(s);return Number.isInteger(w)&&!isFinal(s,w)?w:null;};
+export const allGames=s=>[...s.matchups,...(s.regular?.games??[]),...(plan(s)?[...plan(s).byWeek].filter(([w])=>!isFinal(s,w)).flatMap(([,list])=>list):[]),...(s.postseason?.completed??[]),...(s.postseason?.upcoming??[])];
 export const lastWeek=s=>Math.max(s.throughWeek,...allGames(s).map(g=>g.week));
 // finalThrough comes with a live update. It is how the season's last week becomes final: there is no later week to move on to.
-export const isFinal=(s,week)=>week<=s.throughWeek||Boolean(s.postseason&&(week<s.postseason.currentWeek||s.postseason.finalThrough>=week));
+// regular: finished regular-season weeks the standings don't have yet. Their results are final; the standings page waits for the league's own table.
+export const isFinal=(s,week)=>week<=s.throughWeek||s.regular?.finalThrough>=week||Boolean(s.postseason&&(week<s.postseason.currentWeek||s.postseason.finalThrough>=week));
 /** The newest week that is final everywhere in this copy. */
 export const lastFinalWeek=s=>{let w=s.throughWeek;while(isFinal(s,w+1))w++;return w;};
-export function weekName(s,week){return ['Round 1','Semifinals and placement games','Finals and 3rd-place games'][week-s.throughWeek-1]??'Regular season';}
+export function weekName(s,week){return ['Round 1','Semifinals and placement games','Finals and 3rd-place games'][week-lastRegular(s)-1]??'Regular season';}
 export const lineupsOf=(s,week)=>[...(s.playerScores?.lineups??[]),...(s.postseasonLineups?.rows??[])].filter(r=>r.week===week);
 
 /** This week's scores while games are on, from the league: {started, points, playing, toPlay}. null when this copy has none for that week. */
 export const liveTeam=(s,week,id)=>!isFinal(s,week)&&s.liveWeek?.week===week?s.liveWeek.teams.find(t=>t.franchiseId===id)??null:null;
+/** One starter's live line this week: {playerId, points, state, secondsLeft, finish} (src/live/live_points.js), or null when this copy has none for him. */
+export const livePlayer=(s,week,franchiseId,playerId)=>liveTeam(s,week,franchiseId)?.players?.find(p=>p.playerId===playerId)??null;
 /** What one team's score reads while its week isn't final: the points so far, or where it stands in words. The same on every page. */
 export const scoreSoFar=(s,week,id)=>{const t=liveTeam(s,week,id),points=t?.started?t.points:null;return {started:Boolean(t?.started),points,words:points!=null?null:!t?'Not played yet':t.started?'Score not available':'Not started'};};
 /** Where a week stands: final, on (at least one team has started) or open. */
@@ -129,5 +162,5 @@ export function arrangeStarters(players){
  return {slots,others:left};
 }
 /** Games between two franchises this season, oldest first. */
-export const meetings=(s,a,b)=>[...s.matchups,...(s.postseason?.completed??[])].filter(g=>has(g,a)&&has(g,b)).sort((x,y)=>x.week-y.week);
+export const meetings=(s,a,b)=>[...s.matchups,...(s.regular?.games??[]),...(s.postseason?.completed??[])].filter(g=>has(g,a)&&has(g,b)).sort((x,y)=>x.week-y.week);
 export {fname};

@@ -17,7 +17,7 @@ export function tagBoard(snapshot,cycle){
 function build(s,cycle){
  const baseline=BASELINES.find(b=>b.season===cycle-1&&b.status==='APPROVED')??null;
  let ranks=null,through=null,everyWeek=false;
- if(s.season===cycle-1&&s.playerScores?.rows?.length){
+ if(s.season===cycle-1&&s.playerScores?.rows?.length&&s.playerScores.throughWeek>0){
   everyWeek=!!s.everyone?.rows?.length&&s.everyone.throughWeek>=Math.min(LAST_WEEK,s.playerScores.throughWeek);
   const from=everyWeek?s.everyone:s.playerScores,people=new Map([...(s.market?.rows??[]),...(s.transactions?.players??[]),...(s.rosters?.rows??[])].map(p=>[p.playerId,p]));
   through=Math.min(LAST_WEEK,from.throughWeek);
