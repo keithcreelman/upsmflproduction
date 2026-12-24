@@ -6,6 +6,10 @@
 .lr-replay-head { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-3); }
 .lr-replay-head strong { font-family:var(--ups-font-display); font-size:var(--ups-display-franchise-line); line-height:var(--ups-lh-tight); }
 .lr-badge { padding:var(--ups-space-1) var(--ups-space-3); border:var(--ups-border-width-hairline) solid currentColor; font-size:var(--ups-size-small); }
+.lr-tag { display:inline-block; padding:0 var(--ups-space-2); border:var(--ups-border-width-hairline) dashed currentColor; font-size:var(--ups-size-caption); font-weight:var(--ups-weight-semibold); white-space:nowrap; }
+.lr-room .dr-player + .lr-tag { margin-inline-start:var(--ups-space-2); }
+.lr-pin-in > .lr-tag { grid-column:1 / -1; justify-self:start; }
+.lr-invalid { font-weight:var(--ups-weight-semibold); }
 .lr-replay-tools,.lr-answers,.lr-tools { display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--ups-space-3); min-width:0; }
 .lr-practice { display:inline-flex; align-items:center; gap:var(--ups-space-2); min-height:var(--ups-space-10); font-weight:var(--ups-weight-semibold); }
 .lr-room .fo-field { min-width:0; }

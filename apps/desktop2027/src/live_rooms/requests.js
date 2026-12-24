@@ -4,6 +4,17 @@
 //   sent once: never tried again by itself, not after an error and not after a timeout
 //   "confirmed" only when MFL was read back and shows it; refused only when MFL or a rule said no; everything else is "Not confirmed"
 //   while something is not confirmed, that team can send nothing more on the same player or pick, and its money can't be confirmed
+//   one team's rules checks run one at a time, and what a request will use is held for that team from its check to its final answer, "Not confirmed" included
+//
+// THE HOLD, in full, because a server has to do the same thing:
+//   1. A team has one line. A request's check starts when the check before it, from the same team, has ended. Other teams never wait. Only checks queue: sending
+//      and reading back can overlap.
+//   2. When its turn comes, first take the team's holds, then read MFL fresh. In that order: a request that becomes final in between is then in both, never in neither.
+//   3. Merge by player, never by adding: a player the team leads and also holds is one spot and the higher amount (teamAt in replay.js). A recorded win ends his hold.
+//   4. If the rules pass, the hold is placed in the same step that ends the turn, before anything is sent. If they don't, or the check fails, nothing is held.
+//   5. The hold ends only with a final answer: confirmed, refused or not made. A timeout, an error or a "Not confirmed" keeps it. Nothing releases it by age.
+//   6. A bid or nomination holds its full maximum and one roster spot; a nomination also holds one of the day's nominations; years on a win hold the higher
+//      first-year salary. An amount that can't be read makes the team's room unknown, and every new request is refused until that one is settled.
 //   an amount lives in memory until the answer is back. record() is what a server may keep, and an amount is never in it
 export const STEPS=Object.freeze({
  checking:['refused','sending'],sending:['confirmed','refused','not_confirmed'],not_confirmed:['confirmed','not_made','not_confirmed'],confirmed:[],refused:[],not_made:[]});
@@ -11,17 +22,22 @@ export const DONE=Object.freeze(['confirmed','refused','not_made']);
 export const WORDS=Object.freeze({checking:'Checking',sending:'Sending',confirmed:'Confirmed',refused:'Not changed',not_confirmed:'Not confirmed',not_made:'Not changed'});
 const KINDS=Object.freeze(['bid','nominate','pick','years']);
 /**
- * check(request) → {ok, why}        the rules, read fresh
+ * check(request, {holds}) → {ok, why}   the rules, read fresh, with what this team's other requests hold: [{id, kind, playerId, amount, schedule, at}]
  * send(request) → anything          goes to MFL once; what it answers is never taken as proof
  * readBack(request) → {state:'made'|'not_made'|'refused'|'unknown', why?, status?}   MFL's own list after the send
  */
 export function createDesk({check,send,readBack,now=Date.now}){
- const byId=new Map(),watchers=new Set();
+ const byId=new Map(),watchers=new Set(),lines=new Map();
  const move=(r,step,more={})=>{if(!STEPS[r.step].includes(step))throw Error('a request can’t go from '+r.step+' to '+step);r.step=step;Object.assign(r,more);r.history.push({at:now(),step});watchers.forEach(fn=>fn(view(r)));return r;};
  const view=r=>Object.freeze({id:r.id,kind:r.kind,team:r.team,target:r.target,step:r.step,word:WORDS[r.step],why:r.why??null,status:r.status??null,at:r.at,history:r.history.slice(),done:DONE.includes(r.step)});
  const open=(team,target=null)=>[...byId.values()].filter(r=>r.team===team&&!DONE.includes(r.step)&&(target===null||r.target===target));
+ // What a team's requests hold right now. It carries private amounts: for the rules check of that same team only, never for an answer, a log or another team.
+ const holds=team=>open(team).filter(r=>r.step!=='checking').map(r=>Object.freeze({id:r.id,kind:r.kind,playerId:r.target,amount:r.amount,schedule:r.schedule,at:r.at}));
+ /** Runs one team's checks one after another. work never fails, so one bad check can't stop the line. */
+ const inLine=(team,work)=>{const turn=(lines.get(team)??Promise.resolve()).then(work);lines.set(team,turn);return turn;};
  async function settle(r){
   let seen;try{seen=await readBack(r);}catch{seen={state:'unknown'};}
+  if(DONE.includes(r.step))return r;   // another check of the same request settled it first
   const why=seen?.why??null,status=seen?.status??null;
   if(seen?.state==='made'){r.amount=undefined;return move(r,'confirmed',{why,status});}
   if(seen?.state==='refused'&&r.step==='sending'){r.amount=undefined;return move(r,'refused',{why:why??'MFL didn’t accept it.'});}
@@ -39,9 +55,12 @@ export function createDesk({check,send,readBack,now=Date.now}){
    if(busy)return Promise.resolve(Object.freeze({id,kind,team,target,step:'refused',word:WORDS.refused,why:busy.step==='not_confirmed'?'Your last one for this isn’t confirmed yet. Check it first.':'Your last one for this is still going through.',done:true}));
    const r={...request,step:'checking',at:now(),history:[{at:now(),step:'checking'}]};byId.set(id,r);
    r.answer=(async()=>{
-    let ok;try{ok=await check(r);}catch{ok={ok:false,why:'The league’s rules couldn’t be checked. Nothing was sent.'};}
-    if(!ok?.ok){r.amount=undefined;return view(move(r,'refused',{why:ok?.why??'This can’t be done now.'}));}
-    move(r,'sending');
+    const passed=await inLine(team,async()=>{
+     let ok;try{ok=await check(r,{holds:holds(team)});}catch{ok={ok:false,why:'The league’s rules couldn’t be checked. Nothing was sent.'};}
+     if(!ok?.ok){r.amount=undefined;move(r,'refused',{why:ok?.why??'This can’t be done now.'});return false;}
+     move(r,'sending');return true;
+    });
+    if(!passed)return view(r);
     let sent;try{sent=await send(r);}catch{sent=null;}
     if(sent?.refused){r.amount=undefined;return view(move(r,'refused',{why:sent.why??'MFL didn’t accept it.'}));}
     return view(await settle(r));
@@ -52,6 +71,7 @@ export function createDesk({check,send,readBack,now=Date.now}){
   async recheck(id){const r=byId.get(id);if(!r)return null;if(r.step!=='not_confirmed')return view(r);return view(await settle(r));},
   get:id=>{const r=byId.get(id);return r?view(r):null;},
   waiting:team=>open(team).map(view),
+  holds,
   /** Whether this team's money can be stated: not while something it sent is unsettled. */
   moneyKnown:team=>!open(team).some(r=>r.kind==='bid'||r.kind==='nominate'),
   record:id=>{const r=byId.get(id);return r?{id:r.id,kind:r.kind,team:r.team,target:r.target,step:r.step,at:r.at,history:r.history.slice()}:null;},

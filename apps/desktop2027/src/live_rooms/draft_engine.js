@@ -6,22 +6,25 @@ export const slotName=(round,pick)=>round+'.'+String(pick).padStart(2,'0');
 /**
  * order: [round, pick, franchise] as MFL has it when the draft opens, in order.
  * picks: [round, pick, franchise, player, at (seconds), byCommissioner]        trades: [at (seconds), team A, team B, A gave [...], B gave [...]]
+ * A Round 6 pick can't be traded (league_context_v1 section A1). If MFL shows one that was, MFL's record still says who holds it, and the slot is flagged.
  * → {slots, current, made, next, clockFrom, trades, problems, taken}   current is null before the draft opens and after the last selection.
  */
 export function readDraft({order,picks=[],trades=[],opensAt=null},now=Infinity){
  const problems=[],until=now/1000,odd=(what,why)=>problems.push(Object.freeze({what,why}));
- const slots=order.map(([round,pick,team],i)=>({index:i,round,pick,label:slotName(round,pick),original:team,holder:team,playerId:null,at:null,byCommissioner:false,owners:[team]})),bySlot=new Map(slots.map(s=>[s.label,s]));
+ const slots=order.map(([round,pick,team],i)=>({index:i,round,pick,label:slotName(round,pick),original:team,holder:team,playerId:null,at:null,byCommissioner:false,owners:[team],sixTraded:false})),bySlot=new Map(slots.map(s=>[s.label,s]));
  const events=[...trades.map((t,i)=>({at:t[0],order:i,trade:t})),...picks.map((p,i)=>({at:p[4],order:trades.length+i,pick:p}))].filter(e=>e.at<=until).sort((a,b)=>a.at-b.at||a.order-b.order);
+ const six=slots.filter(s=>s.round===6).map(s=>s.original);for(const f of new Set(six.filter((f,i)=>six.indexOf(f)!==i)))odd(f,'a team holds more than one Round 6 pick');
  const taken=new Map(),log=[];
  for(const e of events){
   if(e.trade){
    const [at,a,b,gaveA,gaveB]=e.trade;
    for(const [from,to,assets] of [[a,b,gaveA],[b,a,gaveB]])for(const ref of assets){
+    if(/^[df]\d{4}-6-/.test(ref))odd(ref,'a Round 6 pick can’t be traded');
     const m=/^d\d{4}-(\d)-(\d\d)$/.exec(ref);if(!m)continue;const s=bySlot.get(m[1]+'.'+m[2]);
     if(!s){odd(ref,'a traded pick that isn’t in the order');continue;}
     if(s.playerId!==null)odd(ref,'a pick traded after it was used');
     else if(s.holder!==from)odd(ref,'a pick traded by a team that didn’t hold it');
-    s.holder=to;s.owners.push(to);
+    s.holder=to;s.owners.push(to);if(s.round===6)s.sixTraded=true;
    }
    log.push({at:at*1000,a,b,gaveA,gaveB});continue;
   }

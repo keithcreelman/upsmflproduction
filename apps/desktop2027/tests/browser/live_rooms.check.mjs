@@ -43,11 +43,25 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
   await p.locator('[data-fk^="check:"]').click();await p.waitForFunction(()=>/never reached MFL/.test(document.querySelector('.lr-notices').innerText));assert.doesNotMatch(await p.locator('.lr-pin').innerText(),/Not verified/);
   // A lost connection freezes the board, says how old it is and pauses bids; reconnecting catches up.
   const pinned=await p.locator('.lr-main').innerText();await p.click('[data-fk="lr-connection"]');for(let i=0;i<4;i++)await p.click('[data-fk="replay-next"]');assert.equal(await p.locator('.lr-main').innerText(),pinned);assert.match(await p.locator('.lr-notices').innerText(),/Reconnecting.*last read Mon Jul 27.*ago/);
-  await p.locator('.lr-board [data-fk^="bid:"]').first().click();assert.match(await box(p).innerText(),/isn’t up to date/);await p.keyboard.press('Escape');await p.click('[data-fk="lr-connection"]');assert.notEqual(await p.locator('.lr-main').innerText(),pinned);assert.doesNotMatch(await p.locator('.lr-notices').innerText().catch(()=>''),/Reconnecting/);await p.close();
+  await p.locator('.lr-board [data-fk^="bid:"]').first().click();assert.match(await box(p).innerText(),/isn’t up to date/);await p.keyboard.press('Escape');await p.click('[data-fk="lr-connection"]');assert.notEqual(await p.locator('.lr-main').innerText(),pinned);assert.doesNotMatch(await p.locator('.lr-notices').innerText().catch(()=>''),/Reconnecting/);
+  // Whatever practice made says Practice, in words: the badge, the notice, the win, the activity and every team it moved. What 2026 recorded doesn't.
+  const said=async(page,sel)=>page.locator(sel).innerText();
+  assert.match(await said(p,'.lr-badge'),/^Practice, not the 2026 results$/);await p.selectOption('#lr-answer','normal');await p.selectOption('#lr-day',{index:4});await p.waitForTimeout(150);
+  await p.click('[data-fk="lr-view:results"]');const won=await p.locator('.lr-main tbody tr').evaluateAll(rows=>rows.map(r=>r.innerText)),eckley=won.filter(t=>/Ryan Eckley/.test(t));assert.equal(eckley.length,1);assert.match(eckley[0],/Practice/);assert.ok(won.length>10);assert.deepEqual(won.filter(t=>/Practice/.test(t)),eckley);assert.match(await said(p,'.lr-work [role=status]'),/1 from practice, not 2026/);
+  assert.match(await said(p,'.lr-notices'),/Practice: (You won Ryan Eckley|Ryan Eckley went to|You were outbid on Ryan Eckley)/);assert.match(await said(p,'.lr-pin'),/Practice numbers, not 2026/);
+  await p.click('[data-fk="lr-view:activity"]');const feed=await p.locator('.lr-feed li').evaluateAll(rows=>rows.map(r=>r.innerText));assert.ok(feed.some(t=>/Ryan Eckley/.test(t)));for(const t of feed)assert.equal(/Practice/.test(t),/Ryan Eckley/.test(t),t);
+  await p.click('[data-fk="lr-view:teams"]');assert.match(await p.locator('.lr-teams tr',{hasText:'L.A. Looks'}).innerText(),/Practice/);
+  // Off: nothing of it is left, in any view. The only word left is the switch itself.
+  await p.uncheck('#lr-practice');assert.equal(await said(p,'.lr-badge'),'Replay of 2026');
+  for(const v of ['open','results','teams','activity']){await p.click('[data-fk="lr-view:'+v+'"]');const t=await said(p,'.lr-room');assert.deepEqual(t.match(/practice[^\n]*/gi),['Practice bids'],v);}
+  await p.close();
   // The draft stops for this team in practice; only an eligible, untaken player can be picked; the board shows the pick once it is confirmed.
   const d=await open(1440,'rookie-draft/draft-room');await d.check('#lr-practice');await d.selectOption('#lr-day',{index:3});await d.selectOption('#lr-speed','2m');await d.click('[data-fk="replay-play"]');await d.waitForFunction(()=>document.querySelector('.lr-pin-draft.is-turn')&&/on the clock at 3\.08/.test(document.querySelector('.lr-notices').innerText),null,{timeout:60000});
   await d.click('[data-fk="lr-make"]');const who='Aiden Fisher';await d.click('[aria-label="Pick '+who+'"]');await box(d).getByRole('button',{name:'Make practice pick'}).click();await d.waitForTimeout(200);assert.match(await box(d).innerText(),/Practice: Selected/);await d.keyboard.press('Escape');
-  await d.click('[data-fk="lr-dview:board"]');assert.match(await d.locator('.lr-grid').innerText(),new RegExp('3\\.08 · L\\.A\\. Looks\\s+\\w+\\s+'+who));await d.close();
+  await d.click('[data-fk="lr-dview:board"]');assert.match(await d.locator('.lr-grid').innerText(),new RegExp('3\\.08 · L\\.A\\. Looks\\s+\\w+\\s+'+who+'\\s+Practice'));
+  assert.equal(await d.locator('.lr-badge').innerText(),'Practice, not the 2026 results');assert.match(await d.locator('.lr-pin').innerText(),/Practice draft, not 2026/);assert.match(await d.locator('.lr-mine li',{hasText:who}).innerText(),/Practice/);
+  await d.click('[data-fk="lr-dview:activity"]');const picks=await d.locator('.lr-feed li').evaluateAll(rows=>rows.map(r=>r.innerText));for(const t of picks.filter(t=>/ picked /.test(t)))assert.equal(/Practice/.test(t),/^.*3\.08 /s.test(t),t);
+  await d.uncheck('#lr-practice');assert.equal(await d.locator('.lr-badge').innerText(),'Replay of 2026');for(const v of ['board','players','list','activity']){await d.click('[data-fk="lr-dview:'+v+'"]');assert.deepEqual((await d.locator('.lr-room').innerText()).match(/practice[^\n]*/gi),['Practice picks'],v);}await d.close();
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
  assert.deepEqual([...new Set(found)],[]);
 });

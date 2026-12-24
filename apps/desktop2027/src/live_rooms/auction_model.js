@@ -5,18 +5,33 @@ import {auctionEvent,rostersAt,teamAt,cutBlock} from './replay.js';
 import {mostFor} from './money.js';
 import {nominationWindow,windowKey,AUCTION_RULES} from './rules.js';
 const TEAMS=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0'));
-export function auctionAt({replay,id,team,now,bids=[],years=new Map(),who}){
+/** holds: what this team's own requests hold until they are answered (requests.js). They count against its money, its spots and its nominations.
+ *  past: wins that took a team past the roster limit. They are never "Won". practiced: the players and teams whose rows aren't what 2026 recorded. */
+export function auctionAt({replay,id,team,now,bids=[],years=new Map(),who,holds=[]}){
  const event=auctionEvent(replay,id),rules=AUCTION_RULES[id],{records,touched,mine}=withPractice(replay.events[id].rows,{team,bids,event,now}),full=readAuction(records,{event,now}),board=boardFor(full,team);
  const window=nominationWindow(event,now),money=id==='faa'?rostersAt(replay,now,who,{records,touched}):null;
  if(money)money.players=money.players.map(p=>years.has(p.playerId)&&p.team===team?{...p,salary:years.get(p.playerId)[0]}:p);
+ const later=new Map(holds.filter(x=>x.kind==='years').map(x=>[x.playerId,x.schedule?.[0]]));
+ if(money&&later.size)money.players=money.players.map(p=>later.has(p.playerId)&&p.team===team?{...p,salary:p.salary===null||!Number.isFinite(later.get(p.playerId))?null:Math.max(p.salary,later.get(p.playerId))}:p);
+ const sent=holds.filter(x=>x.kind==='bid'||x.kind==='nominate'),past=money?.past??new Set();
  const teams=TEAMS.map(f=>{
-  const used=window.key?nominationsIn(records,f,at=>windowKey(event,at)===window.key).length:0,won=board.settled.filter(p=>p.wonBy===f),leading=board.open.filter(p=>p.leader===f);
-  const stand=money?teamAt(money,full,f,{who,maxima:f===team?mine:new Map()}):null;
+  const named=window.key?nominationsIn(records,f,at=>windowKey(event,at)===window.key).map(n=>n.playerId):[],going=f===team&&window.key?sent.filter(x=>x.kind==='nominate'&&windowKey(event,x.at)===window.key&&!named.includes(x.playerId)):[];
+  const used=named.length+going.length,all=board.settled.filter(p=>p.wonBy===f),won=all.filter(p=>!past.has(p.playerId)),leading=board.open.filter(p=>p.leader===f);
+  const stand=money?teamAt(money,full,f,{who,maxima:f===team?mine:new Map(),holds:f===team?sent:[]}):null;
   // Two a day are required only while the roster can't field a legal lineup. A day in progress is never called a miss.
-  return {team:f,used,left:window.most===Infinity?Infinity:Math.max(0,window.most-used),required:stand&&window.least?(stand.now.total>0?Math.max(0,window.least-used):0):0,won,wonFor:won.reduce((n,p)=>n+p.amount,0),leading,leadingFor:leading.reduce((n,p)=>n+p.price,0),stand};
+  return {team:f,used,left:window.most===Infinity?Infinity:Math.max(0,window.most-used),required:stand&&window.least?(stand.now.total>0?Math.max(0,window.least-used):0):0,won,wonFor:won.reduce((n,p)=>n+p.amount,0),leading,leadingFor:leading.reduce((n,p)=>n+p.price,0),stand,past:all.filter(p=>past.has(p.playerId))};
  });
- const me=teams.find(t=>t.team===team)??null,status=p=>statusFor(p,team);
- return {event,rules,now,board,window,teams,me,mine,touched,records,status,full};
+ const me=teams.find(t=>t.team===team)??null,status=p=>past.has(p.playerId)&&p.wonBy===team?'Not valid':statusFor(p,team);
+ let told=null;
+ return {event,rules,now,board,window,teams,me,mine,touched,records,status,full,past,salaryOf:player=>money?.players.find(p=>p.playerId===player)?.salary??null,
+  /** Worked out the first time it is asked for: a player with a practice bid or practice years, a win only practice
+   *  took past the roster limit, and every team whose numbers differ from 2026 because of them. */
+  get practiced(){
+   if(told)return told;const players=new Set([...touched,...years.keys()]);if(!players.size)return told={players,teams:new Set()};
+   const plain=auctionAt({replay,id,team,now,who}),real=plain.teams,sums=t=>JSON.stringify([t.used,t.won.map(p=>p.playerId),t.wonFor,t.leading.map(p=>p.playerId),t.leadingFor,t.past.length,t.stand&&[t.stand.size,t.stand.available,t.stand.now]]);
+   for(const p of [...past,...plain.past])if(past.has(p)!==plain.past.has(p))players.add(p);
+   return told={players,teams:new Set(teams.filter((t,i)=>sums(t)!==sums(real[i])).map(t=>t.team))};
+  }};
 }
 /** The most this team can bid on this player. The expired rookie auction has no cap ceiling, roster limit or money kept back, so there is no figure for it. */
 export function mostOn(room,player,who){
@@ -51,6 +66,15 @@ export function whyNotNominate(room,{replay,player,who,amount=null}){
   const most=mostOn(room,player,who);if(most&&!most.known)return most.why;if(most?.code)return most.why;if(most&&(amount??room.rules.opening)>most.most)return {why:'That’s more than you can bid on him.',most:most.most};
  }
  return null;
+}
+/** Why these years can't be set on a win, or null. A higher first year takes money a bid may already be using, so it has to fit in what is left. */
+export function whyNotYears(room,{player,schedule}){
+ const p=room.board.byPlayer.get(player);if(p?.wonBy!==room.me.team)return 'You haven’t won him.';
+ if(room.past.has(player))return 'That win isn’t valid. It took you past '+room.rules.rosterMost+' players.';
+ if(!room.me.stand)return null;
+ const more=schedule?.[0]-(room.salaryOf(player)??NaN);if(more<=0)return null;
+ if(room.me.stand.available===null||!Number.isFinite(more))return 'Your room can’t be confirmed right now.';
+ return more>room.me.stand.available?'That first year is more than your room this season.':null;
 }
 /** Players nobody has nominated yet, in the pool for this auction. */
 export function pool(room,{replay,who}){

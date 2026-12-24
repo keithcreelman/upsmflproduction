@@ -9,10 +9,19 @@
 // MFL has the last word: a record that doesn't fit is listed in `problems`, never repaired by a guess.
 import {AUCTION_RULES,RESULT_WAIT} from './rules.js';
 export const recordKey=r=>r.slice(0,5).join('|');
-/** Oldest first, each record once. Records in the same second keep the order they came in. */
+const FIRST=Object.freeze({N:0,B:1,W:2});
+/** Oldest first, each record once. Records in the same second keep the order they came in, except one player's own: his nomination comes before his bids,
+ *  bids go up in price, and a win is last. That is the only order they can have happened in, and a list can arrive in any. */
 export function inOrder(records){
  const seen=new Set(),out=[];records.forEach((r,i)=>{const k=recordKey(r);if(!seen.has(k)){seen.add(k);out.push([r,i]);}});
- return out.sort((a,b)=>a[0][0]-b[0][0]||a[1]-b[1]).map(([r])=>r);
+ const list=out.sort((a,b)=>a[0][0]-b[0][0]||a[1]-b[1]).map(([r])=>r);
+ for(let from=0,to;from<list.length;from=to){
+  for(to=from+1;to<list.length&&list[to][0]===list[from][0];)to++;
+  if(to-from<2)continue;
+  const places=new Map();for(let i=from;i<to;i++){const id=list[i][3];if(!places.has(id))places.set(id,[]);places.get(id).push(i);}
+  for(const at of places.values())if(at.length>1){const own=at.map(i=>list[i]).sort((a,b)=>FIRST[a[1]]-FIRST[b[1]]||a[4]-b[4]);at.forEach((i,n)=>{list[i]=own[n];});}
+ }
+ return list;
 }
 const valid=r=>Array.isArray(r)&&Number.isInteger(r[0])&&['N','B','W'].includes(r[1])&&/^\d{4}$/.test(r[2])&&/^\d{1,10}$/.test(r[3])&&Number.isInteger(r[4])&&r[4]>0;
 export function readAuction(records,{event,now=Infinity}){
@@ -30,8 +39,9 @@ export function readAuction(records,{event,now=Infinity}){
   }
   if(kind==='N'){
    // A second nomination of a player who was never won: MFL dropped the first one. It is kept as history, with no reason made up.
-   const earlier=p&&p.wonAt===null?[...p.earlier,{nominatedBy:p.nominatedBy,nominatedAt:p.nominatedAt,price:p.price,leader:p.leader,endedBy:at}]:[];
-   if(p?.wonAt)odd(r,'nominated after he was won');
+   const earlier=p?[...p.earlier,{nominatedBy:p.nominatedBy,nominatedAt:p.nominatedAt,price:p.price,leader:p.leader,endedBy:at}]:[];
+   // A recorded win stands: he is never won and open at once. What a nomination after it means is for the commissioner.
+   if(p&&p.wonAt!==null){odd(r,'nominated after he was won');continue;}
    p={...start(id,r,at),earlier};byPlayer.set(id,p);
   }else if(!p||p.wonAt!==null){
    odd(r,p?'a bid after he was won':'a bid without a nomination');if(p)continue;
@@ -53,18 +63,20 @@ export function readAuction(records,{event,now=Infinity}){
 }
 /**
  * MFL's auction page has the last word on price, leader and time left. page: Map of player → {price, leader, closesAt}.
- * A difference is taken from the page and marked, so the room can say it is catching up instead of showing two answers.
+ * A difference is taken from the page and marked, so the room can say it is catching up instead of showing two answers. A recorded win stands: a page that
+ * still lists him is behind. Every player is in one list only.
  */
 export function withPage(board,page,{now}){
  const open=[],differs=[];
  for(const [id,seen] of page){
-  const p=board.byPlayer.get(id),was=p??{playerId:id,nominatedBy:null,nominatedAt:null,steps:[],bidders:new Set(),earlier:[],wonBy:null,amount:null,wonAt:null};
-  const same=p&&p.wonAt===null&&p.price===seen.price&&p.leader===seen.leader;if(!same)differs.push(id);
+  const p=board.byPlayer.get(id);if(p&&p.wonAt!==null){differs.push(id);continue;}
+  const was=p??{playerId:id,nominatedBy:null,nominatedAt:null,steps:[],bidders:new Set(),earlier:[],wonBy:null,amount:null,wonAt:null};
+  const same=p&&p.price===seen.price&&p.leader===seen.leader;if(!same)differs.push(id);
   open.push({...was,price:seen.price,leader:seen.leader,closesAt:seen.closesAt??p?.closesAt??null,clock:seen.closesAt?'mfl':'estimate',state:now<(seen.closesAt??p?.closesAt??Infinity)?'open':'closing',behind:!same});
  }
  // Open here but not on MFL's page: it just ended. Its result comes with the next read of the log.
  for(const p of board.open)if(!page.has(p.playerId)){differs.push(p.playerId);open.push({...p,state:'closing',behind:true});}
- return {...board,open:open.sort((a,b)=>(a.closesAt??Infinity)-(b.closesAt??Infinity)),differs};
+ return {...board,open:open.sort((a,b)=>(a.closesAt??Infinity)-(b.closesAt??Infinity)),noResult:board.noResult.filter(p=>!page.has(p.playerId)),byPlayer:new Map([...board.byPlayer,...open.map(p=>[p.playerId,p])]),differs};
 }
 export const STATUS=Object.freeze(['Nominated','Bid placed','Leading','Outbid','Won','Not won','Not confirmed','Not changed']);
 /** One team's place on one player, in the approved words. null when it never bid on him. */
