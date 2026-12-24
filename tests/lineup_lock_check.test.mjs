@@ -107,6 +107,7 @@ test("before the week's first kickoff any lineup goes through, and MFL's lineup 
   const l = swap(HELD[0], 9001), r = await submit({ at: THU - 60 }, l); saved(r, l);
   t.ok(!r.calls.some((c) => /weeklyResults|TYPE players|www48.*players/.test(c)), r.calls.join("\n"));
   saved(await submit({ at: THU - 60, held: [], lineupDown: true }, HELD), HELD);
+  const none = await submit({ at: THU - 60 }, []); t.equal(none.status, 200); t.equal(new URLSearchParams(none.sent[0].body).get("STARTERS"), "", "an empty lineup is still allowed");
 });
 test("after a kickoff: a started starter can't go out, a started bench player can't come in, named", async () => {
   const out = await submit({ at: THU + 60 }, swap(HELD[0], 9002)); refused(out, "players_locked", /^Jalen Hurts can’t be moved: that game has already started/); t.deepEqual(out.json.locked, [{ id: HELD[0], name: "Jalen Hurts", kickoff_unix: THU }]);
@@ -209,6 +210,12 @@ test("MFL too busy to give the week or the team: asked again; then refused in pl
   // 99: MFL never says the live week. Its projections already say 17 once Thursday's game starts; the page says 16.
   refused(await submit({ at: THU + 60, weekBusy: 99 }, l), "week_unverified", /which week is being played/);
   const b = await submit({ at: THU + 60, teamBusy: 99 }, l); t.equal(b.status, 503); t.equal(b.json.code, "mfl_busy"); t.match(b.json.error, /Nothing was sent to MFL/); t.deepEqual(b.sent, []); t.equal(b.calls.filter((c) => /myleagues/.test(c)).length, 3);
+});
+test("an error page kept as a normal answer isn't relied on: the next try is a new address, the player list falls back to asking by name", async () => {
+  const keptAnswers = new Map(), good = fakeMfl(), f = async (u, i) => {   // Cloudflare's cache: the plain addresses hold MFL's error page
+    if (/TYPE=(nflSchedule|players)/.test(u) && !/[&?]_=|PLAYERS=/.test(u)) { keptAnswers.set(u, 1); return { ok: true, json: async () => ({ error: { $t: "Too many requests" } }) }; } return good.f(u, i); };
+  const r = await check({ f }, THU + 60, "0010", swap(HELD[5], 9002)); t.deepEqual([r.ok, r.state, r.source], [true, "checked", "mfl"]); t.equal(keptAnswers.size, 2);
+  t.equal((await check({ f }, THU + 60, "0010", swap(HELD[0], 9002))).code, "players_locked");
 });
 test("the whole check has one time limit, however many reads hang", async () => {
   for (const T of ["nflSchedule", "weeklyResults", "players"]) { const t0 = RealDate.now(), r = await check(fakeMfl({ hang: (x) => x === T || (T === "nflSchedule" && x === null) }), THU + 60, "0010", swap(HELD[5], 9002), { limitMs: 90, totalMs: 120, pausesMs: [60, 60, 60] }); t.equal(r.code, "locks_unverified", T); t.ok(RealDate.now() - t0 < 400, T); }

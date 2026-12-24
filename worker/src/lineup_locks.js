@@ -146,7 +146,7 @@ async function readOnce(fetchImpl, url, init, limitMs) {
 async function read(fetchImpl, url, init, use, { limitMs, pausesMs, left }) {
   for (let i = 0; ; i++) {
     if (left() <= 0) return null;
-    const a = await readOnce(fetchImpl, url(), init, Math.min(limitMs, left())), v = a.j ? use(a.j) : null;
+    const a = await readOnce(fetchImpl, url(i), init, Math.min(limitMs, left())), v = a.j ? use(a.j) : null;
     if (v || a.late || i >= pausesMs.length || pausesMs[i] >= left()) return v || null;
     await pause(pausesMs[i]);
   }
@@ -160,10 +160,12 @@ export async function checkLineupLocks({ season, leagueId, week, franchiseId, st
   const headers = { "User-Agent": "upsmflproduction-worker", Accept: "application/json" };
   const cached = (ttl) => ({ headers, cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": ttl, "300-599": -1 } } });
   const mine = { headers: { ...headers, ...(cookie ? { Cookie: cookie } : {}) }, cf: { cacheTtl: 0, cacheEverything: false } };
-  let source = "mfl", schedule = await read(fetchImpl, () => `https://api.myfantasyleague.com/${yr}/export?TYPE=nflSchedule&W=${wk}&JSON=1`, cached(60), (j) => scheduleFromMfl(j, season, week), { ...o, pausesMs: pausesMs.slice(0, 1) });   // ESPN is the second source, so MFL is asked twice, not four times
+  // A kept answer that can't be used (MFL can send an error page as a normal answer) isn't asked for twice: the second try has its own address.
+  const again = (i) => (i ? `&_=${now()}${i}` : "");
+  let source = "mfl", schedule = await read(fetchImpl, (i) => `https://api.myfantasyleague.com/${yr}/export?TYPE=nflSchedule&W=${wk}&JSON=1${again(i)}`, cached(60), (j) => scheduleFromMfl(j, season, week), { ...o, pausesMs: pausesMs.slice(0, 1) });   // ESPN is the second source, so MFL is asked twice, not four times
   if (!schedule) {
     source = "espn";
-    schedule = await read(fetchImpl, () => espnUrl({ season: yr, week: wk, type: "2" }), cached(60), (j) => scheduleFromEspn(j, season, week), o);
+    schedule = await read(fetchImpl, (i) => espnUrl({ season: yr, week: wk, type: "2" }) + again(i), cached(60), (j) => scheduleFromEspn(j, season, week), o);
   }
   if (!schedule) return unverified("schedule");
   const clock = () => Math.floor(now() / 1000), at = () => clock() + LEAD_SEC;
