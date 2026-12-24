@@ -830,7 +830,7 @@
         '<div class="ups-m-lineup-bar"><div class="ups-m-lineup-bar-fill ' + fillClass + '" style="width:' + pct + '%"></div></div>' +
         errorList +
         '<div class="ups-m-lineup-tools">' +
-          '<button type="button" class="ups-m-lineup-tool" id="ups-m-lu-autofill" title="Fill the highest-projected eligible player into every slot">⚡ Optimal</button>' +
+          '<button type="button" class="ups-m-lineup-tool" id="ups-m-lu-autofill" title="Fills your best lineup by MFL’s projections. Players whose games have started stay where they are.">⚡ Optimal</button>' +
           '<button type="button" class="ups-m-lineup-tool" id="ups-m-lu-clear">Clear all</button>' +
         '</div>' +
         matchupNoteHtml() +
