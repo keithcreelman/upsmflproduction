@@ -31,8 +31,8 @@ const fname=id=>franchiseById(id).name,team=id=>FranchiseCell({franchise:franchi
 const fact=(label,value,note)=>h('div',null,h('dt',null,label),h('dd',null,value),note?h('dd',{class:'muted cap'},note):null);
 const say=why=>typeof why==='string'?why:why.why+(isAmount(why.most)?' The most is '+moneyExact(why.most)+'.':isAmount(why.least)?' The least is '+moneyExact(why.least)+'.':'');
 const STATUS={Leading:['auctionPosition','leading'],Outbid:['auctionPosition','outbid'],Won:['auctionPosition','won'],'Not won':['auctionPosition','notWon']};
-const StatusLabel=s=>s?Label({family:STATUS[s][0],value:STATUS[s][1]}):muted('No bid');
-const KINDS=['faa','era'],WHO=ROOMS_REPLAY?names(ROOMS_REPLAY):new Map();
+const StatusLabel=s=>s===WAITING?Label({family:'auctionSubmission',value:'notConfirmed'}):s?Label({family:STATUS[s][0],value:STATUS[s][1]}):muted('No bid');
+const WAITING='waiting',KINDS=['faa','era'],WHO=ROOMS_REPLAY?names(ROOMS_REPLAY):new Map();
 let shown='faa';
 const rooms=new Map();
 /** One auction's replay and what the reader has chosen in it, kept while moving around the site. */
@@ -79,6 +79,8 @@ function draw(snapshot,teamId,room,nextDate){
  const nameOf=id=>WHO.get(id)?.name??'Name not listed',posOf=id=>WHO.get(id)?.pos??null;
  const Player=(id,{chip=true}={})=>h('span',{class:'dr-player'},chip&&posOf(id)?PositionChip(posOf(id)):null,index.byId.has(id)?h('button',{type:'button',class:'ubtn fo-player','data-fk':'p:'+id,on:{click:e=>openPlayerProfile(id,e.currentTarget,{snapshot})}},nameOf(id)):h('b',null,nameOf(id)));
  const Star=id=>{const b=h('button',{type:'button',class:'research-star','data-fk':'star:'+id,'aria-label':'Watchlist: '+nameOf(id),'aria-pressed':String(watch.has(id)),on:{click:()=>{watch.toggle(id);paint(true);}}},watch.has(id)?'★':'☆');return b;};
+ /** What to show beside a player: while something this team sent on him isn't confirmed, that, and not a standing nobody has confirmed. */
+ const shownStatus=p=>room.practice&&me().desk.waiting(teamId).some(r=>r.target===p.playerId)?WAITING:model.status(p);
  const left=p=>p.state==='open'?spanText(p.closesAt-model.now):p.state==='closing'?'Waiting for MFL':'No result';
  const soon=p=>p.state==='open'&&p.closesAt-model.now<3*3600000;
 
@@ -150,9 +152,9 @@ function draw(snapshot,teamId,room,nextDate){
   const page=list.slice(0,room.shown),more=list.length>page.length?h('div',{class:'player-more'},h('button',{type:'button',class:'ubtn','data-fk':'lr-more',on:{click:()=>{room.shown+=40;paint(true);}}},'Show '+Math.min(40,list.length-page.length)+' more')):null;
   const table=DataTable({caption:'Open players',tableClass:'dt-text dr-wide lr-board',rows:page,mineKey:p=>p.leader===teamId,rowClass:p=>model.status(p)==='Outbid'?'lr-outbid':null,expand:p=>room.more.has(p.playerId)?steps(p):null,columns:[
    {key:'star',label:h('span',{class:'sr-only'},'Watchlist'),render:p=>Star(p.playerId)},{key:'player',label:'Player',id0:true,render:p=>h('span',null,Player(p.playerId),targetOf(p))},{key:'left',label:'Time left',num:true,render:p=>h('span',{class:soon(p)?'lr-soon':null},left(p))},{key:'price',label:'Price',num:true,render:p=>h('b',null,Money({value:p.price}))},
-   {key:'leader',label:'Leader',render:p=>team(p.leader)},{key:'you',label:'You',render:p=>h('span',{class:'lr-you'},StatusLabel(model.status(p)),model.mine.has(p.playerId)?h('small',null,'Your maximum ',Money({value:model.mine.get(p.playerId).max})):null)},{key:'steps',label:'History',render:More},{key:'act',label:h('span',{class:'sr-only'},'Bid'),render:Act}]});
+   {key:'leader',label:'Leader',render:p=>team(p.leader)},{key:'you',label:'You',render:p=>h('span',{class:'lr-you'},StatusLabel(shownStatus(p)),model.mine.has(p.playerId)?h('small',null,'Your maximum ',Money({value:model.mine.get(p.playerId).max})):null)},{key:'steps',label:'History',render:More},{key:'act',label:h('span',{class:'sr-only'},'Bid'),render:Act}]});
   const cards=h('ul',{class:'lr-cards','aria-label':'Open players'},page.map(p=>h('li',{class:p.leader===teamId?'is-mine':model.status(p)==='Outbid'?'is-out':null},h('div',{class:'lr-card-top'},Star(p.playerId),Player(p.playerId),h('b',{class:'lr-price'},Money({value:p.price}))),
-   h('div',{class:'lr-card-mid'},team(p.leader),h('span',{class:soon(p)?'lr-soon':null},left(p))),h('div',{class:'lr-card-end'},h('span',{class:'lr-you'},StatusLabel(model.status(p)),model.mine.has(p.playerId)?h('small',null,'Your maximum ',Money({value:model.mine.get(p.playerId).max})):null,targetOf(p)),More(p),Act(p)),room.more.has(p.playerId)?steps(p):null)));
+   h('div',{class:'lr-card-mid'},team(p.leader),h('span',{class:soon(p)?'lr-soon':null},left(p))),h('div',{class:'lr-card-end'},h('span',{class:'lr-you'},StatusLabel(shownStatus(p)),model.mine.has(p.playerId)?h('small',null,'Your maximum ',Money({value:model.mine.get(p.playerId).max})):null,targetOf(p)),More(p),Act(p)),room.more.has(p.playerId)?steps(p):null)));
   return [table,cards,more].filter(Boolean);
  }
  function Results(){
@@ -196,7 +198,7 @@ function draw(snapshot,teamId,room,nextDate){
     h('details',null,h('summary',null,'Most I can bid, by position'),h('div',{class:'dt-scroll',role:'region',tabindex:'0','aria-label':'Most I can bid, by position'},h('table',{class:'dt lr-most'},h('thead',null,h('tr',null,['Position','Filling to '+model.rules.rosterLeast,'What if '+model.rules.rosterMost].map(x=>h('th',{scope:'col'},x)))),h('tbody',null,POSITIONS.map(pos=>{const a=mostFor(stand,{pos}),b=mostFor(stand,{pos,to:model.rules.rosterMost});return h('tr',null,h('th',{scope:'row'},pos),h('td',{class:'num'},a.code?'Not now':moneyExact(a.most)),h('td',{class:'num'},b.code?'Not now':moneyExact(b.most)));})))),Note('Filling to '+model.rules.rosterLeast+' is the rule. '+model.rules.rosterMost+' is only a what-if.'))];
   return [waiting.length?h('section',{class:'lr-waiting'},h('h2',null,'Not confirmed'),waiting.map(r=>h('div',null,h('span',null,({bid:'Your bid on ',nominate:'Your nomination of ',years:'The years for '})[r.kind]+nameOf(r.target)),h('button',{type:'button',class:'ubtn','data-fk':'check:'+r.id,on:{click:async()=>{const x=await me().desk.recheck(r.id);speak(x.word+'. '+(x.why??''));me().notices.unshift({text:nameOf(r.target)+': '+(x.step==='confirmed'?'confirmed.':x.step==='not_made'?'it never reached MFL. Nothing was changed.':'still not confirmed.')});paint(true);}}},'Check MFL')))):null,
    h('section',null,h('h2',null,'My money'),money),h('section',null,h('h2',null,'My nominations'),h('p',null,nominationsText()),t.required?h('p',{class:'muted'},plural(t.required,'nomination')+' still required today, until your roster can field a lineup.'):null),
-   h('section',null,h('h2',null,'My players'),mine.length?h('ul',{class:'lr-mine'},mine.slice(0,40).map(p=>h('li',null,Player(p.playerId),h('span',{class:'lr-mine-end'},Money({value:p.wonAt?p.amount:p.price}),StatusLabel(model.status(p)),p.wonAt?Years(p):h('small',{class:'muted'},left(p)))))):h('p',{class:'muted'},'You haven’t bid on anyone open here.'))];
+   h('section',null,h('h2',null,'My players'),mine.length?h('ul',{class:'lr-mine'},mine.slice(0,40).map(p=>h('li',null,Player(p.playerId),h('span',{class:'lr-mine-end'},Money({value:p.wonAt?p.amount:p.price}),StatusLabel(shownStatus(p)),p.wonAt?Years(p):h('small',{class:'muted'},left(p)))))):h('p',{class:'muted'},'You haven’t bid on anyone open here.'))];
  }
  function Notices(){return [staleLine(room,replay.clock.at),...me().notices.slice(0,3).map(n=>h('p',{class:'lr-notice'+(n.kind==='outbid'?' is-out':'')},n.text))].filter(Boolean);}
 

@@ -37,7 +37,7 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
   // Practice: each answer reads differently, an unsettled one takes the money figure away and gives it back when checked.
   await p.check('#lr-practice');assert.match(await bid('Ryan Eckley',4000,'Place practice bid'),/Practice: Leading/);
   await p.selectOption('#lr-answer','refused');assert.match(await bid('Alex Wright',3000,'Place practice bid'),/not changed/);
-  await p.selectOption('#lr-answer','lost');assert.match(await bid('Derwin James',4000,'Place practice bid'),/not confirmed/);assert.match(await p.locator('.lr-pin').innerText(),/Not verified/);
+  await p.selectOption('#lr-answer','lost');assert.match(await bid('Derwin James',4000,'Place practice bid'),/not confirmed/);assert.match(await p.locator('.lr-pin').innerText(),/Not verified/);assert.match(await p.locator('.lr-board tr',{hasText:'Derwin James'}).innerText(),/Not confirmed/);
   await p.locator('[data-fk^="check:"]').click();await p.waitForFunction(()=>/never reached MFL/.test(document.querySelector('.lr-notices').innerText));assert.doesNotMatch(await p.locator('.lr-pin').innerText(),/Not verified/);
   // A lost connection freezes the board, says how old it is and pauses bids; reconnecting catches up.
   const pinned=await p.locator('.lr-main').innerText();await p.click('[data-fk="lr-connection"]');for(let i=0;i<4;i++)await p.click('[data-fk="replay-next"]');assert.equal(await p.locator('.lr-main').innerText(),pinned);assert.match(await p.locator('.lr-notices').innerText(),/Reconnecting.*last read Mon Jul 27.*ago/);

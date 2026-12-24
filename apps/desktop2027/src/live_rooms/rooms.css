@@ -10,7 +10,7 @@
 .lr-practice { display:inline-flex; align-items:center; gap:var(--ups-space-2); min-height:var(--ups-space-10); font-weight:var(--ups-weight-semibold); }
 .lr-room .fo-field { min-width:0; }
 .lr-room .fo-field .field { max-width:100%; }
-.lr-pin { position:sticky; top:0; z-index:var(--ups-z-inline-popover); min-width:0; }
+.lr-pin { position:sticky; top:0; z-index:var(--ups-z-header); min-width:0; }
 .lr-pin-in { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) auto; align-items:center; gap:var(--ups-space-3); padding:var(--ups-space-3) var(--ups-space-4); background:var(--ups-color-surface-header); color:var(--ups-color-text-header-primary); }
 .lr-pin-in > div { min-width:0; }
 .lr-pin-in small { display:block; font-size:var(--ups-size-caption); color:var(--ups-color-text-header-secondary); }
@@ -110,3 +110,6 @@
  .lr-pin-draft > div:first-child { grid-column:1 / -1; }
 }
 :is(.lr-room,.lr-coming) :is(small,.pos) { font-size:var(--ups-size-caption); }
+@media (width < 360px) {
+ .lr-pin-in { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
