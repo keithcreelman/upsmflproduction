@@ -27,6 +27,8 @@ export const session = () => (live ? live.session.current() : { state: 'not_conn
 export const canSend = () => !!live && !!live.actions && live.actions.sending();
 /** Checks the sign-in again and, when nobody is signed in, opens the sign-in panel. */
 export const askSignIn = async (opener) => { if (!connected()) return null; const s = await live.session.check(); return s.signedIn ? null : openSignIn({ live, opener }); };
+/** Reads the league again and draws the pages again, when someone presses Try again. */
+export const readAgain = () => (reread ? reread() : Promise.resolve(null));
 /** The same read as it stands now, without asking: null when this copy isn't connected or has never read it. */
 export function heldRead(name, args) { try { return live?.connected ? live.reads.snapshot(name, args) : null; } catch { return null; } }
 /** One live read for a component: { state, data, readAt, why }, or null when this copy isn't connected. */

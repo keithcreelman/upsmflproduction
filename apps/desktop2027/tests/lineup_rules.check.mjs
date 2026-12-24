@@ -74,17 +74,18 @@ test('unknown is never fine: a kickoff, game, status, position, injury list or s
 });
 
 test('Optimal Lineup is the best legal lineup there is: 1,500 made-up teams, every possible lineup tried', () => {
-  let locked = 0, beaten = 0, lost = 0, blind = 0; const kept = [];
+  let locked = 0, beaten = 0, lost = 0, blind = 0, unlike = 0; const kept = [];
   for (let seed = 1; seed <= 1500; seed++) {
     const w = madeUp(seed), on = new Set(ids(w.draft)), was = new Set(w.ctx.submitted);
-    const rows = w.players.map((p) => ({ ...p, points: w.points.get(p.id), risky: RISKY.includes(w.hurt.get(p.id)), must: p.status === 'active' && was.has(p.id) && !w.leaves(p), may: p.status === 'active' && p.bye !== WEEK && (w.free(p) || (was.has(p.id) && w.leaves(p))) && (on.has(p.id) || !RISKY.includes(w.hurt.get(p.id))) }));
+    const unknown = (p) => on.has(p.id) && w.points.get(p.id) === null && p.status === 'active' && ['OPN', 'LAT'].includes(p.nflTeam) && !RISKY.includes(w.hurt.get(p.id));   // his projection isn’t known, and nothing else is wrong: he stays
+    const rows = w.players.map((p) => ({ ...p, points: w.points.get(p.id), risky: RISKY.includes(w.hurt.get(p.id)), must: p.status === 'active' && ((was.has(p.id) && !w.leaves(p)) || unknown(p)), may: p.status === 'active' && p.bye !== WEEK && (w.free(p) || (was.has(p.id) && w.leaves(p))) && (on.has(p.id) || !RISKY.includes(w.hurt.get(p.id))) }));
     const best = L.optimalLineup(w.draft, w.ctx), want = bruteBest(rows), of = (list) => { const s = list.map((id) => rows.find((r) => r.id === id)); return [s.length, -s.filter((r) => r.risky).length, -s.filter((r) => r.points === null).length, round(s.reduce((n, r) => n + (r.points ?? 0), 0))]; };
     assert.ok(want); if (!best) { assert.equal(want[0], -want[2], `seed ${seed}: only when nobody has a projection`); continue; }
     assert.deepEqual(of(best.starters).map((v) => v + 0), want.map((v) => round(v) + 0), `seed ${seed}`);
     assert.deepEqual([...best.starters].sort(), ids(best.slots).sort(), `seed ${seed}: everyone has a spot`); assert.ok(reallyLegal(best.slots, w), `seed ${seed}`); assert.notEqual(best.check.state, 'illegal', `seed ${seed}: ${codes(best.check.problems)}`);
     for (const p of w.players) if (p.status !== 'active') assert.ok(!best.starters.includes(p.id)); if (rows.some((r) => r.must)) locked++;
     // The phone app's rule on the same team, from the lineup MFL has.
-    if (!ids(w.submitted).length) continue;
+    if (!ids(w.submitted).length) continue; if (w.players.some((p) => was.has(p.id) && w.points.get(p.id) === null)) { unlike++; continue; }   // the phone’s rule benches a starter without a projection, so the two are compared only where every starter has one
     const S = { model: { week: WEEK, byId: Object.fromEntries(w.players.map((p) => [p.id, p])) }, intel: { mu: { [WEEK]: { state: 'ok', data: { games: GAMES }, at: 1 } } }, nowMs: NOW }, start = Object.fromEntries(P.SLOTS.map((s, i) => [s.id, w.submitted[SPOT(i)]]));
     const team = { players: w.players.filter((p) => p.nflTeam !== 'TBD' && (was.has(p.id) || !RISKY.includes(w.hurt.get(p.id)))) }, value = (id) => { const v = w.points.get(id); return RISKY.includes(w.hurt.get(id)) ? (v ?? 0) - 1000 : v; };
     if (w.players.some((p) => p.nflTeam === 'TBD' && was.has(p.id))) continue;   // the phone treats an unknown kickoff as open; compared only where both say the same
@@ -92,7 +93,7 @@ test('Optimal Lineup is the best legal lineup there is: 1,500 made-up teams, eve
     const a = of(phone), b = of(mine.starters), d = b.findIndex((v, i) => Math.abs(v - a[i]) > 1e-9); if (d >= 0) { assert.ok(b[d] > a[d], `seed ${seed}: the phone’s rule never beats this one`); beaten++; if (kept.length < 1) kept.push(seed); } if (phone.length < ids(w.submitted).length) lost++;
   }
   if (process.env.SHOW) console.log({ locked, blind, beaten, lost, kept });
-  assert.ok(locked > 800); assert.ok(blind > 700); assert.ok(beaten > 40, `the phone’s rule fell short ${beaten} times of ${blind}`); assert.ok(lost > 0);
+  assert.ok(locked > 800); assert.ok(unlike > 100); assert.ok(blind > 100, String(blind)); assert.ok(beaten > 5, `the phone’s rule fell short ${beaten} times of ${blind}`); assert.ok(lost > 0);
 });
 test('a started player shown at Flex doesn’t block it: he is shown at his own position and the better player starts', () => {
   const set = { 106: { nflTeam: 'STA' }, 102: { nflTeam: 'STA' } }, points = { 113: 25, 105: 4 }, c = ctx({ set, projected: (id) => points[id] ?? 10 }), best = L.optimalLineup(lineup(), c);
@@ -117,6 +118,34 @@ test('Optimal Lineup uses MFL’s whole projection: a questionable or doubtful l
     assert.deepEqual([a?.total, a?.gain, a?.starters.length, a?.better], [b?.total, b?.gain, b?.starters.length, b?.better], `seed ${seed}`); if (a?.starters.some((id) => soft.includes(listed(id)))) seen++;
   }
   assert.ok(seen > 100, `${seen} lineups had one`);
+});
+test('a starter without a projection is not known, never 0: nobody replaces him on points, and a real reason still does', () => {
+  // the review's own case: he has no projection and the bench RB has 0.5
+  const none = (id) => (over) => ctx({ projected: (x) => (x === id ? null : FULL.includes(x) ? 10 : x === '107' ? 0.5 : 0), ...over }), at = none('105');
+  const plain = L.optimalLineup(lineup(), at()); assert.deepEqual([plain.better, plain.start, plain.sit], [false, [], []]); assert.ok(plain.starters.includes('105'));
+  // even a 30-point player at his position takes a projected starter's spot, never his; that gain is known, because he is in both lineups
+  const strong = L.optimalLineup(lineup(), ctx({ projected: (x) => (x === '105' ? null : x === '107' ? 30 : 10) })); assert.ok(strong.starters.includes('105')); assert.deepEqual([strong.start, strong.sit.length, strong.gain], [['107'], 1, 20]);
+  // real reasons: out, a bye, injured reserve, the taxi squad, not on the roster, no NFL team. The reason is named and no gain is claimed, for the change or for the total
+  const cases = [['out', { injury: (x) => (x === '105' ? 'Out' : null) }], ['bye', { set: { 105: { nflTeam: 'BYE', bye: WEEK } } }], ['ineligible', { set: { 105: { status: 'ir' } } }], ['ineligible', { set: { 105: { status: 'taxi' } } }], ['no_team', { set: { 105: { nflTeam: 'FA' } } }]];
+  for (const [why, over] of cases) { const c = at(over), best = L.optimalLineup(lineup(), c), list = L.suggestionChanges(lineup(), best.slots, c), one = list.find((x) => x.out.includes('105')); assert.deepEqual([best.better, best.start, best.gain, one?.why, one?.gain], [true, ['107'], null, why, null], why); assert.equal(L.applyChanges(lineup(), list, list.map((x) => x.id), c).gain, null, why); }
+  const gone = { ...at(), players: team().filter((p) => p.id !== '105') }, best = L.optimalLineup(lineup(), gone); assert.deepEqual([best.gain, L.suggestionChanges(lineup(), best.slots, gone).find((x) => x.out.includes('105')).why], [null, 'ineligible']);
+  // every starter unknown: nothing to suggest, and it isn't "no answer"
+  const all = L.optimalLineup(lineup(), ctx({ projected: (x) => (FULL.includes(x) ? null : 25) })); assert.deepEqual([all.better, all.start, all.gain], [false, [], 0]);
+  // in 1,500 made-up teams nobody without a projection loses his spot for points, and no gain is given where one of the two isn't known
+  let held = 0; for (let seed = 40000; seed < 41500; seed++) { const w = madeUp(seed), b = L.optimalLineup(w.draft, w.ctx); if (!b) continue; for (const id of b.sit) if (w.points.get(id) === null) { const p = w.players.find((x) => x.id === id); assert.ok(p.status !== 'active' || !['OPN', 'LAT'].includes(p.nflTeam) || RISKY.includes(w.hurt.get(id)), `seed ${seed}`); }
+    if (b.starters.some((id) => ids(w.draft).includes(id) && w.points.get(id) === null)) held++; if ([...b.start, ...b.sit].some((id) => w.points.get(id) === null)) assert.equal(b.gain, null, `seed ${seed}`); else assert.equal(b.gain, round(b.start.reduce((n, id) => n + w.points.get(id), 0) - b.sit.reduce((n, id) => n + w.points.get(id), 0)) + 0, `seed ${seed}`); }
+  assert.ok(held > 200, String(held));
+});
+test('the injury list has to be read before anything is suggested, as kickoff times do', () => { const c = { projected: (id) => (id === '107' ? 30 : 10) }; assert.ok(L.optimalLineup(lineup(), ctx(c)).better); assert.equal(L.optimalLineup(lineup(), ctx({ ...c, injuriesKnown: false })), null); });
+test('a starter listed Out is a lineup violation (league rule G3), so that lineup is never called legal, whether or not anyone can replace him', () => {
+  // the only punter is out and nobody else can punt
+  const c = ctx({ injury: (id) => (id === '119' ? 'Out' : null) }), r = L.checkLineup(lineup(), c), best = L.optimalLineup(lineup(), c); assert.equal(r.state, 'violation'); assert.match(r.warnings[0].text, /listed out\. Starting him is a lineup violation/); assert.deepEqual([best.check.state, best.unfixed.map((u) => u.playerId)], ['violation', ['119']]);
+  // MFL still takes it, so it can be sent once the owner accepts that; a doubtful starter is a violation only if he then doesn't play
+  assert.equal(L.checkLineup(lineup(), ctx({ injury: (id) => (id === '119' ? 'Doubtful' : null) })).state, 'legal'); assert.equal(L.checkLineup(lineup({ s6: null }), c).state, 'incomplete');
+});
+test('a holdout counts in both places: Weeks Ahead and Optimal Lineup treat the listing the same way', () => {
+  const holds = (id) => (id === '107' ? 'Holdout' : null), best = L.optimalLineup(lineup(), ctx({ projected: (id) => (id === '107' ? 30 : 10), injury: holds })); assert.deepEqual(best.start, ['107']);
+  assert.equal(L.weekCoverage({ players: team(), week: WEEK, currentWeek: WEEK, injury: (id) => (id === '119' ? 'Holdout' : null) }).state, 'covered'); assert.equal(L.weekCoverage({ players: team(), week: WEEK, currentWeek: WEEK, injury: (id) => (id === '119' ? 'Out' : null) }).state, 'short');
 });
 test('one starter on a bye with nobody to replace him no longer hides every other improvement', () => {
   const set = { 119: { nflTeam: 'BYE', bye: WEEK } }, c = ctx({ set, projected: (id) => (id === '113' ? 30 : 10) }), best = bestLineup({ slots: SLOTS, draft: lineup(), players: c.players, games: GAMES, week: WEEK, projected: c.projected, now: NOW });
