@@ -79,7 +79,9 @@ export function historyFrom(raw,season){
    const [a,c]=g.slots,top=a.points>c.points?a.id:c.id,low=top===a.id?c.id:a.id;
    if(earned.get(PICKS[side][g.id][0])!==top||earned.get(PICKS[side][g.id][1])!==low)refuse('games and finishes disagree in '+year);
   }
-  const drafted=year+1,picks=raw.drafts.picks.filter(p=>p.season===drafted&&p.round===1).sort((a,b)=>a.slot-b.slot);
+  const drafted=year+1,picks=raw.drafts.picks.filter(p=>p.season===drafted&&p.round===1).sort((a,b)=>a.slot-b.slot)
+   // The workbook lists some picks by team name only. It is credited when exactly one team had that name that season, as Rookie Draft does.
+   .map(p=>({...p,franchise_id:p.franchise_id??own.franchiseNamed(drafted,p.franchise_name)}));
   if(format.draft&&(picks.length!==12||picks.some((p,i)=>p.slot!==i+1||p.franchise_id!=null&&!FR.includes(p.franchise_id))))refuse('first round of '+drafted);
   const draft=!format.draft?null:{year:drafted,rows:picks.map(p=>{
    const earnedBy=earned.get(p.slot),moves=trailOf({earnedBy,refs:['f'+drafted+'-'+earnedBy,'d'+drafted+'-'+p.slot],usedBy:p.franchise_id,trades:raw.trades});

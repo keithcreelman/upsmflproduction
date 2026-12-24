@@ -78,12 +78,13 @@ test('the saved pick trades are exactly the ones in the two recorded sources',as
 test('who held a pick: shown only when the recorded trades lead from the team that earned it to the team that used it',()=>{
  let whole=0,unknown=0;const PLACE=[7,8,9,10,11,12,5,6,4,3,2,1],earner=(year,slot)=>IDS.find(id=>raw.finishes.finishes[year][id]===PLACE[slot-1]);
  for(const s of H.seasons)for(const r of s.draft?.rows??[]){
-  const used=raw.drafts.picks.find(p=>p.season===s.season+1&&p.round===1&&p.slot===r.slot);assert.equal(r.usedBy,used.franchise_id??null);
+  const used=raw.drafts.picks.find(p=>p.season===s.season+1&&p.round===1&&p.slot===r.slot);const named=reg.rows.filter(x=>x.season===s.season+1&&plain(x.team_name)===plain(used.franchise_name));
+  assert.equal(r.usedBy,used.franchise_id??(named.length===1?named[0].franchise_id:null),'the team on record, or the only one with that name that season');
   if(!r.moves){unknown++;assert.equal(r.earnedBy,earner(s.season,r.slot),'who earned it is known from the finishes, whoever held it');assert.equal(holderAt(r,Infinity),null);continue;}
   whole++;assert.equal(r.earnedBy,earner(s.season,r.slot));assert.equal(holderAt(r,-Infinity),r.earnedBy);assert.equal(holderAt(r,Infinity),r.usedBy);
   for(const [at,from,to] of r.moves)assert.ok(raw.trades.some(t=>t[0]===at&&t[2]===from&&t[3]===to));
  }
- assert.deepEqual([whole,unknown],[170,10]);assert.ok(H.seasons.filter(s=>s.season>=2019).every(s=>s.draft.rows.every(r=>r.moves)),'2020 draft onward is whole');
+ assert.deepEqual([whole,unknown],[171,9]);assert.ok(H.seasons.filter(s=>s.season>=2019).every(s=>s.draft.rows.every(r=>r.moves)),'2020 draft onward is whole');
 });
 test('a pick’s holder at a moment ignores later trades, and a trail with a gap says nothing',()=>{
  const trades=[[100,'f2020-0001','0001','0002'],[200,'d2020-3','0002','0003']],refs=['f2020-0001','d2020-3'];
