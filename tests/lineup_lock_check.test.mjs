@@ -75,7 +75,9 @@ async function submit(o, starters) {
     if (u.hostname === "site.api.espn.com") return o.espnDown ? res(500, "x") : res(200, FX.espn16);
     if (/\/import$/.test(u.pathname)) { sent.push({ T, m, body: String(init.body) }); return res(200, { status: "OK" }); }
     if (T === "league") return res(200, { league: { id: L, endWeek: "17", history: { league: Array.from({ length: 17 }, (_, i) => ({ year: String(2010 + i) })) } } });
-    if (T === "myleagues") return res(200, { leagues: { league: [{ league_id: L, franchise_id: "0010", name: "UPS" }] } });
+    if (T === "myleagues") { if (o.teamBusy && o.teamBusy-- > 0) return res(429, "x"); } if (T === "myleagues") return res(200, { leagues: { league: [{ league_id: L, franchise_id: "0010", name: "UPS" }] } });
+    if (T === "projectedScores") return res(200, { projectedScores: { week: "17" } });
+    if (T === "liveScoring" && o.weekBusy && o.weekBusy-- > 0) return res(429, "x");
     if (T === "liveScoring") return res(200, { liveScoring: { week: "16" } });
     if (/\/2025\//.test(u.pathname)) {   // last season, over and scored, so the worker finds 2026 active
       if (T === "nflSchedule") return res(200, { nflSchedule: { week: "17", matchup: FX.mfl17.nflSchedule.matchup.map((m) => ({ ...m, kickoff: String(Number(m.kickoff) - 364 * 86400), gameSecondsRemaining: "0" })) } });
@@ -158,6 +160,58 @@ test("MFL's \"too many requests\" is waited out: read again, twice at most, and 
   busy = 3; t.equal((await go(swap(HELD[5], 9002))).code, "locks_unverified", "still busy after three tries: refused");
   busy = 0; urls.length = 0; await go(swap(HELD[5], 9002)); t.equal(urls.length, 3, "schedule, lineup, player list");
   t.ok(urls.every((u) => /\/export\?/.test(u)));
+});
+// A fake MFL for the check alone: the fixture's two real teams (0003 has no lineup), and ten more with made-up player ids so all twelve can ask at once.
+const WEEK = clone(FX.weekly16);
+["0001", "0002", "0004", "0005", "0006", "0007", "0008", "0009", "0011", "0012"].forEach((id, n) => { if (n % 2 === 0) WEEK.weeklyResults.matchup.push({ franchise: [] }); WEEK.weeklyResults.matchup.at(-1).franchise.push({ id, starters: HELD.map((_, i) => String(70000 + n * 100 + i)).join(",") + "," }); });
+const ALL = Object.fromEntries(WEEK.weeklyResults.matchup.flatMap((m) => m.franchise).map((f) => [f.id, String(f.starters || "").split(",").filter(Boolean)]));
+const mem = () => { const m = new Map(); return { m, match: async (k) => (m.has(k) ? new Response(m.get(k)) : undefined), put: async (k, r) => { m.set(k, await r.text()); } }; };
+function fakeMfl({ busy = () => false, hang = () => false, schedule = FX.mfl16 } = {}) {
+  const calls = []; return { calls, f: async (url, init) => {
+    const T = new URL(url).searchParams.get("TYPE"), ok = (j) => ({ ok: true, json: async () => j }); calls.push(T || "ESPN");
+    if (hang(T)) return new Promise((_, no) => init.signal.addEventListener("abort", () => no(new Error("x"))));
+    if (busy(T, calls)) return { ok: false, status: 429 };
+    if (T === "nflSchedule") return ok(schedule); if (T === "weeklyResults") return ok(WEEK); if (T === null) return ok(FX.espn16);
+    return ok({ players: { player: Object.keys(TEAMS).concat(Object.values(ALL).flat()).map((id) => ({ id, team: TEAMS[id] || "BAL", name: "A, B" })) } });
+  } };
+}
+const check = (o, at, fid, starters, more = {}) => LK.checkLineupLocks({ season: "2026", leagueId: "74598", week: "16", franchiseId: fid, starters }, { fetchImpl: o.f, now: () => at * 1000, pausesMs: [1, 1, 1], ...more });
+
+test("a kickoff a few seconds away counts, so none can pass between the check and MFL getting the lineup", async () => {
+  for (const [before, code] of [[LK.LEAD_SEC + 1, undefined], [LK.LEAD_SEC, "players_locked"], [1, "players_locked"], [0, "players_locked"]]) t.equal((await check(fakeMfl(), THU - before, "0010", swap(HELD[0], 9002))).code, code, before + "s before");
+  // the kickoff arrives while MFL is being read: judged at the end, not the start
+  let at = THU - 60; const o = fakeMfl(), slow = { f: async (u, i) => { if (/TYPE=players/.test(u)) at = THU - 2; return o.f(u, i); } };
+  const sat = clone(FX.mfl16); sat.nflSchedule.matchup.find((m) => m.team.some((x) => x.id === "CIN")).kickoff = String(THU - 7200);   // an earlier game, so MFL's lineup is read
+  t.equal((await LK.checkLineupLocks({ season: "2026", leagueId: "74598", week: "16", franchiseId: "0010", starters: swap(HELD[0], 9002) }, { fetchImpl: async (u, i) => (/nflSchedule/.test(u) ? { ok: true, json: async () => sat } : slow.f(u, i)), now: () => at * 1000, pausesMs: [] })).code, "players_locked");
+});
+test("MFL busy: a lineup read made since the last kickoff settles it for every team; the check still refuses a started player", async () => {
+  const store = mem(), good = fakeMfl(); t.equal((await check(good, THU + 60, "0005", ALL["0005"], { store })).state, "nothing_moved"); t.equal(store.m.size, 1);
+  const busy = fakeMfl({ busy: (T) => T === "weeklyResults" }), l = swap(HELD[5], 9002), at = THU + 3600;
+  const r = await check(busy, at, "0010", l, { store }); t.deepEqual([r.ok, r.from], [true, "copy"], "another owner's read covers this one"); t.equal(busy.calls.filter((c) => c === "weeklyResults").length, 2, "MFL asked twice, then the copy");
+  t.equal((await check(busy, at, "0010", swap(HELD[0], 9002), { store })).code, "players_locked"); t.equal((await check(busy, at, "0010", swap(HELD[5], 9001), { store })).code, "players_locked");
+  t.equal((await check(busy, S16.CHI - 6, "0010", l, { store })).ok, true, "until the next kickoff"); const early = mem(); await check(fakeMfl(), THU + 30, "0005", ALL["0005"], { store: early }); t.equal((await check(busy, at, "0010", l, { store: early })).code, "locks_unverified", "a read in the minute after a kickoff may miss a lineup sent just before it"); for (const later of [S16.CHI - LK.LEAD_SEC, S16.CHI, S16.CHI + 9e4]) t.equal((await check(busy, later, "0010", l, { store })).code, "locks_unverified", "a newer kickoff: the copy can't say who started since");
+  t.equal((await check(busy, at, "0010", l, { store: mem() })).code, "locks_unverified", "no copy"); t.equal((await check(busy, at, "0010", l)).code, "locks_unverified");
+  t.equal((await check(busy, at, "0003", ALL["0010"], { store })).code, "locks_unverified", "another team's empty list is not kept as fact");
+  const tbd = clone(FX.mfl16); tbd.nflSchedule.matchup.find((m) => m.team.some((x) => x.id === "DAL")).kickoff = ""; t.equal((await check(fakeMfl({ busy: (T) => T === "weeklyResults", schedule: tbd }), at, "0010", l, { store })).code, "locks_unverified", "a kickoff nobody knows");
+  for (const bad of ["x", "{}", JSON.stringify({ at: 0, held: ALL }), JSON.stringify({ at: at + 999, held: ALL })]) { const s = mem(); s.match = async () => new Response(bad); t.equal((await check(busy, at, "0010", l, { store: s })).code, "locks_unverified", bad.slice(0, 20)); }
+  const broken = { match: async () => { throw new Error("x"); }, put: async () => { throw new Error("x"); } }; t.equal((await check(fakeMfl(), at, "0010", l, { store: broken })).ok, true, "a cache that fails changes nothing");
+  // MFL answers: MFL is believed, not the copy
+  const moved = mem(); await moved.put([...store.m.keys()][0], new Response(JSON.stringify({ at: THU + 60, held: { "0010": swap(HELD[0], 9002) } }))); t.equal((await check(fakeMfl(), at, "0010", l, { store: moved })).from, "mfl"); t.equal((await check(fakeMfl(), at, "0010", swap(HELD[0], 9002), { store: moved })).code, "players_locked");
+});
+test("all twelve owners at once, with MFL refusing most requests: every legal lineup goes through, every illegal one is refused", async () => {
+  const store = mem(); let n = 0; const o = fakeMfl({ busy: (T) => T === "weeklyResults" && n++ % 3 !== 0 }), ids = Object.keys(ALL).filter((id) => ALL[id].length); t.equal(ids.length, 11);
+  const all = await Promise.all(ids.map((id) => check(o, THU + 600, id, ALL[id], { store }))); t.ok(all.every((r) => r.ok), JSON.stringify(all.filter((r) => !r.ok)));
+  const again = await Promise.all(ids.map((id) => check(fakeMfl({ busy: (T) => T === "weeklyResults" }), THU + 900, id, ALL[id], { store }))); t.ok(again.every((r) => r.ok && r.from === "copy"), "then MFL refusing everyone");
+  const bad = await Promise.all(ids.map((id) => check(fakeMfl({ busy: (T) => T === "weeklyResults" }), THU + 900, id, ALL[id].concat("9001"), { store }))); t.ok(bad.every((r) => r.code === "players_locked"));
+});
+test("MFL too busy to give the week or the team: asked again; then refused in plain words, never filed under next week or called a sign-in problem", async () => {
+  const l = swap(HELD[5], 9002); saved(await submit({ at: THU + 60, weekBusy: 2, teamBusy: 2 }, l), l);
+  // 99: MFL never says the live week. Its projections already say 17 once Thursday's game starts; the page says 16.
+  refused(await submit({ at: THU + 60, weekBusy: 99 }, l), "week_unverified", /which week is being played/);
+  const b = await submit({ at: THU + 60, teamBusy: 99 }, l); t.equal(b.status, 503); t.equal(b.json.code, "mfl_busy"); t.match(b.json.error, /Nothing was sent to MFL/); t.deepEqual(b.sent, []); t.equal(b.calls.filter((c) => /myleagues/.test(c)).length, 3);
+});
+test("the whole check has one time limit, however many reads hang", async () => {
+  for (const T of ["nflSchedule", "weeklyResults", "players"]) { const t0 = RealDate.now(), r = await check(fakeMfl({ hang: (x) => x === T || (T === "nflSchedule" && x === null) }), THU + 60, "0010", swap(HELD[5], 9002), { limitMs: 90, totalMs: 120, pausesMs: [60, 60, 60] }); t.equal(r.code, "locks_unverified", T); t.ok(RealDate.now() - t0 < 400, T); }
 });
 test("a later week set ahead isn't held by this week's kickoffs", async () => {
   const l = swap(HELD[0], 9001), r = await submit({ at: THU + 60, week: "17", intent: "future" }, l);
