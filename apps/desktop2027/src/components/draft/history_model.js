@@ -5,14 +5,17 @@ import {draftPosition,slotLabel} from './draft_model.js';
 export const GROUP=Object.freeze({QB:'QB',RB:'RB',WR:'WR',TE:'TE',DL:'DL',LB:'LB',DB:'DB',PK:'PK and PN',PN:'PK and PN'});
 export const GROUPS=Object.freeze(['QB','RB','WR','TE','DL','LB','DB','PK and PN']);
 const keyOf=p=>p.year+'-'+p.round+'-'+p.slot;
+/** The team that earned a pick, under the name it had in the season that earned it: the one before the draft. null when the record can't say. */
+export const earnedName=(book,p)=>p.earnedBy?book.teams[p.year-1][p.earnedBy][0]:null;
 /** The league's recorded picks, each with its owner and its seasons from the longer record. seasons: [[points, weeks scored, weeks started, position finish] | null, x3].
+ *  untraced: the trades on record don't lead from the team that earned it to the team that used it. ownerChanged: the same team used it, under a new owner.
  *  due: how many of its three rookie seasons are over. total: three-season points, only when all three are on record. */
 export function pastPicks(history,book){
  const more=new Map((book?.picks??[]).map(p=>[keyOf(p),p]));
  return history.map(p=>{
   const m=more.get(keyOf(p)),seasons=m?.seasons??[null,null,null],due=book?Math.max(0,Math.min(3,book.through-p.year+1)):0;
   return {...p,label:slotLabel(p),pos:draftPosition(p.position),franchiseId:p.franchiseId??m?.franchiseId??null,teamName:p.teamName??(m?.franchiseId?book.teams[p.year][m.franchiseId][0]:null),owner:m?.owner??p.todaysTeamId??null,
-   earnedBy:m?.earnedBy??null,moves:m?.moves??null,seasons,due,total:seasons.every(Boolean)?Math.round(seasons.reduce((n,s)=>n+s[0],0)*10)/10:null};
+   earnedBy:m?.earnedBy??null,moves:m?.moves??null,untraced:Boolean(m?.untraced),ownerChanged:Boolean(m?.earnedBy)&&m.earnedBy===m.franchiseId&&book.teams[p.year-1][m.earnedBy][1]!==book.teams[p.year][m.earnedBy][1],seasons,due,total:seasons.every(Boolean)?Math.round(seasons.reduce((n,s)=>n+s[0],0)*10)/10:null};
  });
 }
 export function median(list){if(!list.length)return null;const s=[...list].sort((a,b)=>a-b),m=s.length>>1;return s.length%2?s[m]:Math.round((s[m-1]+s[m])*5)/10;}
@@ -43,16 +46,30 @@ export function sixOrders(picks){
 }
 /** Where one team has landed in the Round 6 order: [[year, slot]]. */
 export const sixPlaces=(picks,owner)=>picks.filter(p=>p.round===6&&p.owner===owner).map(p=>[p.year,p.slot]).sort((a,b)=>b[0]-a[0]);
-/** Every recorded trade that moved a pick, newest first: {at, year, draftDay, sides:[{id, name, owner, gave:[item]}]}. item: {kind:'future'|'pick'|'player'|'money', ...} */
+/** Who had a franchise at a moment: the seasons whose owner it could have been. Two only when the day of a change of owner isn't on record. */
+export function seasonsAt(book,id,at,date){
+ const year=+date.slice(0,4);
+ for(const [first,when,sure] of book.changes?.[id]??[]){
+  if(when===null){if(year===first&&date<sure)return [first-1,first];}
+  else if(at>=when&&year===first-1)return [first];else if(at<when&&year===first)return [first-1];
+ }
+ return [year];
+}
+/** {name, owner} of a franchise at a moment. Both names and no owner when the record can't say which. */
+export function heldAt(book,id,at,date){
+ const had=seasonsAt(book,id,at,date).map(y=>book.teams[y]?.[id]??null);
+ return had.some(x=>!x)?{name:null,owner:null}:had.length===1?{name:had[0][0],owner:had[0][1]}:{name:had.map(x=>x[0]).join(' or '),owner:null};
+}
+/** Every recorded trade that moved a pick, newest first: {at, year, draftDay, sides:[{id, name, owner, gave:[item]}]}. Each side is the owner on that day. item: {kind:'future'|'pick'|'player'|'money', ...} */
 export function pickTrades(book){
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}),used=new Map(book.picks.map(p=>[keyOf(p),p]));
- const item=x=>{
-  if(x[0]==='f'){const [,y,r,id]=/^f(\d+)-(\d)-(\d+)$/.exec(x);return {kind:'future',year:+y,round:+r,original:id};}
+ const item=(x,at,date)=>{
+  if(x[0]==='f'){const [,y,r,id]=/^f(\d+)-(\d)-(\d+)$/.exec(x);return {kind:'future',year:+y,round:+r,original:id,originalName:heldAt(book,id,at,date).name};}
   if(x[0]==='d'){const [,y,r,s]=/^d(\d+)-(\d)-(\d+)$/.exec(x);return {kind:'pick',year:+y,round:+r,slot:+s,made:used.get(+y+'-'+r+'-'+ +s)??null};}
   if(x[0]==='m')return {kind:'money',amount:+x.slice(1)};
   const p=book.trades.players[x.slice(1)];return {kind:'player',id:x.slice(1),name:p?.[0]??null,position:p?.[1]??null};
  };
- return book.trades.rows.map(([at,a,b,gave,got])=>{const date=day.format(new Date(at*1000)),year=+date.slice(0,4),who=(id,list)=>({id,name:book.teams[year]?.[id]?.[0]??null,owner:book.teams[year]?.[id]?.[1]??null,gave:list.map(item)});
+ return book.trades.rows.map(([at,a,b,gave,got])=>{const date=day.format(new Date(at*1000)),year=+date.slice(0,4),who=(id,list)=>({id,...heldAt(book,id,at,date),gave:list.map(x=>item(x,at,date))});
   return {at,date,year,draftDay:book.days[year]===date,sides:[who(a,gave),who(b,got)]};}).reverse();
 }
 /** The drafts a trade's picks belong to. */
