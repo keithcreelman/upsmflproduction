@@ -121,6 +121,6 @@ test("an auction fine saved in 2026 for the 2027 cap is picked up for posting on
   t.equal(await ids(2027), "x");
 });
 
-test("the gap above was really exercised", () => { t.equal(gaps.length, 1); t.equal(setup, "control"); });
+test("no known gap is left, and the fine test above really read the table", () => { t.equal(gaps.length, 0); t.equal(setup, "control"); });
 await run("season_boundaries");
 for (const g of gaps) console.log("  gap · " + g);
