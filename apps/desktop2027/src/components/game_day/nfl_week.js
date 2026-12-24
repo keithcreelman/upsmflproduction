@@ -6,12 +6,13 @@ import {StatePanel} from '../state/state.js';
 import {FromRead} from '../kit/kit.js';
 import {liveRead} from '../kit/act.js';
 import {MFL_PAGES} from '../../data/league_links.js';
-import {gameStands,ballTag} from '../../data/nfl_board.js';
+import {gameStands,ballTag,oldGame} from '../../data/nfl_board.js';
 import {etClock} from '../../live/when.js';
 import {fname} from '../league/season_model.js';
 import {nflGames,kickoffText} from './week_model.js';
 import {Section,Points,Mark,minutesLeft,none} from './bits.js';
 const startersIn=(model,id,codes)=>{const t=model.team(id);return (t?.starterIds??[]).map(x=>t.lines.get(x)).filter(p=>p&&codes.includes(p.team)).sort((a,b)=>(b.points??-Infinity)-(a.points??-Infinity));};
+const asOf=at=>at===null?'an earlier score, time not known':'as of '+etClock(at);
 /** Whose starters are in a game: yours by name with their points, the opponent's counted. */
 function Who_(model,ids,codes){
  if(model.final)return null;const [mine,...others]=ids.map(id=>({id,list:startersIn(model,id,codes)}));
@@ -22,7 +23,7 @@ export function NflGames({model,ids,board=null,results=null,all,onAll}){
  const data=board?.data?.week===model.week?board.data:null,fallback=data||model.final?null:nflGames(model,ids,{all});if(!data&&!fallback)return null;
  const every=all||model.final,codes=g=>[g.away.code,g.home.code],has=g=>ids.some(id=>startersIn(model,id,codes(g)).length);
  const side=(g,t)=>h('div',null,h('b',null,t.code),t.record?h('small',null,t.record):null,ballTag(data,{team:t.code,pos:'QB'},model.now)==='has ball'?h('span',{class:'gd-ball'},'has ball'):null,t.score===null||g.state==='pre'?null:h('b',{class:'num'},String(t.score)));
- const card=g=>{const s=gameStands(g),begun=s.state==='final'||s.state==='on';return h('li',{'data-game':g.id},side(g,g.away),side(g,g.home),h('span',{class:'gd-game'+(s.state==='on'?' is-on':'')},[s.words??(g.kickoff===null?'Time not set':kickoffText(g.kickoff)),s.state==='final'?null:g.network].filter(Boolean).join(' · ')),
+ const card=g=>{const s=gameStands(g),begun=s.state==='final'||s.state==='on';return h('li',{'data-game':g.id},side(g,g.away),side(g,g.home),h('span',{class:'gd-game'+(s.state==='on'?' is-on':'')},[s.words??(g.kickoff===null?'Time not set':kickoffText(g.kickoff)),s.state==='final'?null:g.network,oldGame(data,g,model.now)?asOf(data.readAt):null].filter(Boolean).join(' · ')),
   Who_(model,ids,codes(g)),begun?h('button',{type:'button',class:'ubtn sm','data-fk':'gd-box:'+g.id,'aria-label':'Box score, '+g.away.code+' at '+g.home.code,on:{click:e=>openBox({model,ids,game:g,opener:e.currentTarget})}},'Box score'):null);};
  const plain=g=>{const r=results?.byTeam?.[g.home]?.find(x=>x.week===model.week)??null,end=r?.final&&r.us!=null&&r.them!=null?r:null;
   return h('li',null,h('div',null,h('b',null,g.away),end?h('b',{class:'num'},String(end.them)):null),h('div',null,h('b',null,g.home),end?h('b',{class:'num'},String(end.us)):null),

@@ -246,7 +246,7 @@ export function createReads({ phone, now = Date.now }) {
     contractLog: async () => { const r = await phone.read('/api/read/contract-log', { season: phone.cfg.season }).catch(() => null);
       return r?.status === 200 ? shaped({ state: 'ok', data: r.body }, (d) => ({ season: known(d.season), readAt: now(), rows: logRows(d) })) : { state: 'error', error: r ? `HTTP ${r.status}` : 'No answer' }; },
     nflDepth: async (args, force) => (/^[A-Z]{2,3}$/.test(args.team ?? '') ? shaped(await loader.loadNflDepth(args.team, force), (d) => depthFrom(d, args.team)) : noPlayer),   // by the loader's own address: the door refuses this one with a league number in it
-    nflDepthAll: async (args, force) => shaped(await loader.loadNflDepth('ALL', force), (d) => (d?.ok === true && d.teams ? { ok: true, teams: d.teams } : null)),   // every team's, for Home's own list
+    nflDepthAll: async (args, force) => shaped(await loader.loadNflDepth('ALL', force), (d) => (d?.ok === true && d.teams ? { ok: true, at: Number.isFinite(Date.parse(d.fetched_at)) ? Date.parse(d.fetched_at) : null, teams: d.teams } : null)),   // every team's, for Home's own list
     // ESPN's NFL games for one week, and one game's box score.
     nflBoard: async (args, force) => { const w = await wk(args); return w ? shaped(await loader.loadNflBoard(w, force), (d) => boardFrom(d, { season: Number(phone.cfg.season), week: w })) : noWeek; },
     nflGame: async (args, force) => (/^\d{6,12}$/.test(args.event ?? '') ? shaped(await loader.loadNflGame(args.event, force), (d) => boxFrom(d, { season: Number(phone.cfg.season), event: args.event })) : { state: 'error', error: 'No game' }),

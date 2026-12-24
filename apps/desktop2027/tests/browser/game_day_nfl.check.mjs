@@ -74,7 +74,7 @@ test('NFL games: scores, records, clocks, who has the ball, your starters, and a
   });
   assert.ok(tagged>4);
   // an old read never says who has the ball or where a running clock stands
-  await withPage(browser,{stage:'live',opponents:2},{board:{age:600}},async({page})=>{await page.locator('.gd-nfl [data-game]').first().waitFor();const t=await text(page.locator('#gd-body'));assert.doesNotMatch(t,/has ball|defending/);assert.doesNotMatch(await text(page.locator('.gd-slots').first()),/Q3 5:32/);assert.match(await text(page.locator('.gd-slots').first()),/\d+ min left/);});
+  await withPage(browser,{stage:'live',opponents:2},{board:{age:600}},async({page})=>{await page.locator('.gd-nfl [data-game]').first().waitFor();const t=await text(page.locator('#gd-body'));assert.doesNotMatch(t,/has ball|defending/);assert.doesNotMatch(await text(page.locator('.gd-slots').first()),/Q3 5:32/);assert.match(await text(page.locator('.gd-slots').first()),/\d+ min left/);await page.locator('[data-fk="gd-nfl-all"]').click();const on=page.locator('.gd-nfl .gd-game.is-on');assert.ok(await on.count()>0);for(const card of await on.allInnerTexts())assert.match(card,/as of .*\d+:\d\d [AP]M ET/,'an old score says when it was read');});
   // without ESPN: today's view, said plainly, and no box score to open
   await withPage(browser,{stage:'live',opponents:2},{change:w=>{delete w.reads.nflBoard;}},async({page,main})=>{assert.match(await text(main),/ESPN’s scores and box scores aren’t available right now\./);assert.equal(await page.locator('[data-fk^="gd-box:"]').count(),0);assert.ok(await page.locator('.gd-nfl > li').count()>0);});
   await withPage(browser,{stage:'live',opponents:2},{change:w=>{delete w.reads.nflGame;}},async({page,game,dialog})=>{await page.locator('[data-fk="gd-box:'+game.id+'"]').click();await dialog.getByText('Couldn’t load the box score').waitFor();});
@@ -91,4 +91,20 @@ test('Weeks Ahead: what a bye costs on season averages, and free agents as facts
    assert.match(t,/Season averages, not projections/);assert.match(t,/your best lineup averages \d+\.\d with everyone and \d+\.\d without/);assert.match(t,/spot would be empty/,'the only kicker is off');assert.match(t,/Free Kickerone PK · PHI 9\.0 a game Fills an empty spot, adds 9\.0/);assert.doesNotMatch(t,/recommend|should|best option|pick up/i);const n=t.match(/([\d.]+) points: your best lineup averages ([\d.]+) with everyone and ([\d.]+) without/);assert.ok(Math.abs(Number(n[2])-Number(n[3])-Number(n[1]))<.06,t);await clean('byes');
   });
  }finally{await browser.close();}
+});
+
+test('Weeks Ahead: a bye MFL doesn’t give is not known, by name, and never nothing',{skip,timeout:60000},async()=>{
+ const browser=await launch();
+ try{for(const size of [DESK,SMALL])await withPage(browser,{opponents:2},{size,hash:'#/game-day/lineup',change:w=>{w.lost=w.starters.find(p=>p.position==='WR');w.reads.rosters.teams.flatMap(t=>t.players).find(p=>p.id===w.lost.id).bye=null;}},async({page,w,main,clean})=>{
+  await page.locator('[data-fk="gd-tab:ahead"]').click();const week=page.locator('[data-fk="gd-ahead:'+(w.week+1)+'"]');assert.match(await text(week),/Bye not known for 1 player\. Byes cost: not known/);await week.click();
+  const box=page.locator('section[aria-labelledby="gd-h-ahead-byes"]');await box.waitFor();assert.match(await text(box),new RegExp('Not known\\..*'+w.lost.name));assert.doesNotMatch(await text(main),/Byes cost \d|No byes|Nothing/);if(size===DESK)assert.match(await text(main),/\(1 not known\)/);await clean('bye not known');
+ });}finally{await browser.close();}
+});
+
+test('Home: depth charts that can’t be read say so, and Try again reads them',{skip,timeout:60000},async()=>{
+ const browser=await launch();
+ try{for(const size of [DESK,SMALL])await withPage(browser,{opponents:2},{size,change:w=>{w.reads.nflDepthAll={ok:true,at:w.now-3600000,teams:{AAA:[{rows:[{slot:'QB'},{slot:'RB',players:[{name:'Made Up',mfl:''},{name:w.all[1].name,mfl:w.all[1].id}]}]}]}};}},async({page,w,main,clean})=>{
+  await page.evaluate(()=>{window.down=['nflDepthAll'];location.hash='#/home';});const again=page.locator('#h-depth-again');await again.waitFor();assert.match(await text(main),/Depth charts couldn’t be read/);assert.doesNotMatch(await text(main),/Depth charts don’t reach this site/);assert.ok(size===DESK||(await again.boundingBox()).height>=43.5);await clean('depth charts failed');
+  await page.evaluate(()=>{window.down=[];});await again.click();await page.getByText('Behind others on the depth chart').waitFor();assert.match(await text(main),new RegExp(w.all[1].name+' \\(RB 2\\).*ESPN, as of .*ET'));
+ });}finally{await browser.close();}
 });

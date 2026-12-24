@@ -23,6 +23,8 @@ export function clockWords(g){
  if(half)return 'Halftime';const q=g.period<=4?'Q'+g.period:'OT';
  return over?g.period===2?'Halftime':'End of '+q:g.clock?q+' '+g.clock:q;
 }
+/** Shown from a read that isn't recent, while the game has moved on since: it then says when it was read. A finished game stays as it is. */
+export const oldGame=(board,g,now)=>!g.completed&&(g.state==='in'||(g.state==='pre'&&g.kickoff!==null&&g.kickoff<=now))&&!within(board,now,CLOCK_FRESH_MS);
 /** Where a game stands. A clock at 0:00 is never called final: only a game ESPN says is completed is. */
 export function gameStands(g){
  if(g.completed)return {state:'final',words:g.period>4||/OT/.test(g.detail??'')?'Final, overtime':'Final'};
