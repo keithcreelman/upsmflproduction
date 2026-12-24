@@ -371,6 +371,8 @@
       // Cap Summary; we just need the viewer's franchise total here so
       // the cap tile displays the same number FO shows.
       ["salaryAdjustments", fetchJson(mflExportUrl("salaryAdjustments")).catch(function () { return null; })],
+      // Charges UPS has on record that MFL's list doesn't have yet (Effective Cap Room; worker/src/cap_measures.js).
+      ["capRoom", fetchJson(workerUrl("/api/cap-room?L=" + encodeURIComponent(ctx.leagueId) + "&YEAR=" + encodeURIComponent(ctx.year))).then(function (j) { return j && j.teams ? j : null; }).catch(function () { return null; })],
       ["players", fetchJson(mflExportUrl("players", { DETAILS: "1" }))],
       ["transactions", fetchJson(mflExportUrl("transactions", { DAYS: 14 }))],
       ["pendingTrades", fetchJson(mflExportUrl("pendingTrades"))],
@@ -712,9 +714,17 @@
     return getAdjustmentTotals()[pad4(state.viewerFranchiseId || "")] || 0;
   }
   // { fid -> signed adjustment total } for every franchise. Used by both the
-  // viewer's cap tile and the league-wide cap-room ranking.
-  function getAdjustmentTotals() {
+  // viewer's cap tile and the league-wide cap-room ranking. With mflOnly it is
+  // what MFL has; without it, confirmed charges MFL doesn't have yet are added
+  // (both from the worker's one read of MFL's list, so none counts twice).
+  function getAdjustmentTotals(mflOnly) {
     var out = {};
+    var teams = (state.capRoom && state.capRoom.teams) || {};
+    Object.keys(teams).forEach(function (fid) {
+      var t = teams[fid];
+      if (typeof t.mfl_adjustments === "number") out[fid] = t.mfl_adjustments + (mflOnly || !state.capRoom.obligations_ok ? 0 : Number(t.confirmed_total || 0));
+    });
+    if (Object.keys(out).length) return out;
     var root = state.salaryAdjustments && state.salaryAdjustments.salaryAdjustments;
     if (!root) return out;
     asArray(root.salaryAdjustment || root.adjustment).forEach(function (row) {
@@ -827,6 +837,11 @@
     var adjR = roundToK(adjustmentTotal);
     var totalR = salaryR + adjR;
     var remainR = cap - totalR;
+    // Something to say only when a charge is owed, on hold or not verified, or the charges couldn't be read.
+    var cr = state.capRoom, mine = (cr && cr.teams && cr.teams[pad4(state.viewerFranchiseId || "")]) || {};
+    var unread = cr === null || !!(cr && !cr.obligations_ok) || mine.ok === false, notes = asArray(mine.notes);
+    if (unread && !notes.length) notes = ["UPS couldn't read its own list of charges, so Effective Cap Room isn't available."];
+    var mflRemain = cap - salaryR - roundToK(getAdjustmentTotals(true)[pad4(state.viewerFranchiseId || "")] || 0);
 
     var irCount = roster.filter(function (p) { return /ir|injured/i.test(p.status); }).length;
     var taxiCount = roster.filter(function (p) { return /taxi/i.test(p.status); }).length;
@@ -837,6 +852,9 @@
       adj: adjR,
       total: totalR,
       remain: remainR,
+      say: notes.length > 0,
+      unread: unread,
+      lines: (unread || mflRemain !== remainR ? ["MFL Cap Room: " + fmtUsd(mflRemain)] : []).concat(notes),
       pct: cap > 0 ? Math.min(100, Math.round((totalR / cap) * 100)) : 0,
       taxiSalary: taxiSalary,
       irSalary: irSalaryFull,
@@ -848,6 +866,8 @@
       activeCount: roster.length - taxiCount - irCount
     };
   }
+
+  function capRoomText(cap) { return cap.unread ? "Not available" : fmtUsd(cap.remain); }
 
   // Where the viewer's cap room ranks league-wide. Derived from the rosters
   // export (which carries per-franchise salaries) using the SAME cap rules as
@@ -1236,7 +1256,7 @@
       rows.push({
         tone: auction.days <= 7 ? "bad" : "warn",
         title: auction.label + (auction.days <= 0 ? " is open" : " opens " + whenLabel(auction.days)),
-        sub: fmtEventDate(auction.date) + " · " + fmtUsd(cap.remain) + " of cap room to bid with",
+        sub: fmtEventDate(auction.date) + " · " + (cap.say ? "Effective Cap Room to bid with: " + capRoomText(cap) : fmtUsd(cap.remain) + " of cap room to bid with"),
         when: whenLabel(auction.days),
         whenSub: fmtEventDate(auction.date),
         cta: "Auction Hub",
@@ -1250,7 +1270,7 @@
       rows.push({
         tone: "bad",
         title: "You are " + fmtUsd(Math.abs(cap.remain)) + " over the cap",
-        sub: fmtUsd(cap.total) + " committed against a " + fmtUsd(cap.cap) + " cap",
+        sub: fmtUsd(cap.total) + " committed against a " + fmtUsd(cap.cap) + " cap" + (cap.say ? " · " + cap.lines.join(" · ") : ""),
         cta: "Front Office",
         href: mflModuleUrl("MESSAGE7")
       });
@@ -1422,8 +1442,8 @@
 
     var capBar = '<div class="tops-st-bar"><i class="' + (cap.pct >= 90 ? 'is-hot' : '') +
       '" style="width:' + Math.max(0, Math.min(100, cap.pct)) + '%"></i></div>';
-    var capTile = tile("Cap room", fmtUsd(cap.remain),
-      escapeHtml(fmtUsd(cap.total) + " of " + fmtUsd(cap.cap) + " used"),
+    var capTile = tile(cap.say ? "Effective Cap Room" : "Cap room", capRoomText(cap),
+      escapeHtml(fmtUsd(cap.total) + " of " + fmtUsd(cap.cap) + " used") + (cap.say ? "<br>" + cap.lines.map(escapeHtml).join("<br>") : ""),
       cap.remain < 0, capBar);
 
     // ACTIVE-ROSTER BASIS THROUGHOUT — same fix as the "Needs You" card above
@@ -1476,7 +1496,7 @@
         tile("Committed", fmtUsd(cap.total),
              escapeHtml(fmtUsd(cap.salary) + " salary" + (cap.adj ? " · " + fmtUsd(cap.adj) + " adj" : ""))),
         rosterTile,
-        tile("Auction room", fmtUsd(cap.remain),
+        tile("Auction room", capRoomText(cap),
              rank ? escapeHtml(ordinal(rank.rank) + " of " + rank.of + " in room") : "league room unavailable"),
         tile("Lineup-ready", ls.validation.filled + " / " + TOTAL_STARTERS,
              ls.validation.complete ? "can field a legal 18" : "short of a legal 18",
@@ -3010,7 +3030,8 @@
     });
     var over = worst > cap.remain;
     return '<div class="tops-note' + (over ? ' tops-note--warn' : '') + '" id="topsWaiverAdvisory">'
-      + 'Cap room <b>' + escapeHtml(fmtUsd(cap.remain)) + '</b>. '
+      + (cap.say ? 'Effective Cap Room' : 'Cap room') + ' <b>' + escapeHtml(capRoomText(cap)) + '</b>. '
+      + (cap.say ? escapeHtml(cap.lines.join(". ").replace(/\.$/, "")) + '. ' : '')
       + (worst > 0
           ? 'Worst case these claims spend ' + escapeHtml(fmtUsd(worst)) + ' in round ' + worstRound + '. '
           : 'No bids on file. ')
@@ -3072,8 +3093,8 @@
       // minus taxi minus IR). Quoting cap.rosterCount here (which counts taxi
       // and IR) told an owner with 28 active + 3 IR + 7 taxi "38 rostered ·
       // max 30": eight over a limit they are two under. Advisory either way.
-      + '<div><div class="tops-st-k">Cap room</div>'
-      +   '<div class="tops-st-v">' + escapeHtml(fmtUsd(cap.remain)) + '</div>'
+      + '<div><div class="tops-st-k">' + (cap.say ? 'Effective Cap Room' : 'Cap room') + '</div>'
+      +   '<div class="tops-st-v">' + escapeHtml(capRoomText(cap)) + '</div>'
       +   '<div class="tops-st-n">' + escapeHtml(cap.activeCount + " active · max " + rosterCaps().max
             + " (taxi & IR excluded · advisory)") + '</div></div>'
       + '</div>'

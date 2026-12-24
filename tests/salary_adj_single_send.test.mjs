@@ -29,21 +29,24 @@ console.log = () => {}; console.warn = () => {};
 const TABLE = [];
 const count = (sender, what, want) => { TABLE.push([sender, what, want, total()]); return total(); };
 
+// What a person sends back to release a charge: its id and the send they looked at (its needs_check entry). An id alone does nothing.
+const entries = (rows, id, at = "posted_at_utc") => rows.map((r) => ({ id: id(r), sent_at: r[at] || "" }));
+
 // One entry per sender: what is owed, how it is sent, and how many MFL rows that should ever make.
 const SENDERS = {
   cuts: { when: "2026-06-15T16:00:00Z", rows: 3, setup: (db) => { addDrop(db, { player_name: "Alpha, Al" }); addDrop(db, { player_name: "Bravo, Bo", franchise_id: "0002" }); addDrop(db, { player_name: "Charlie, Cy", franchise_id: "0003", penalty_amount: 1234 }); },
-    send: (env, b) => post(env, CUTS, { limit: 20, ...b }), unposted: (db) => drops(db).filter((r) => !r.posted_to_mfl).length, ids: (db) => drops(db).map((r) => r.ledger_key) },
+    send: (env, b) => post(env, CUTS, { limit: 20, ...b }), unposted: (db) => drops(db).filter((r) => !r.posted_to_mfl).length, ids: (db) => entries(drops(db), (r) => r.ledger_key) },
   fines: { when: "2026-07-29T13:00:00Z", rows: 2, setup: (db) => { addFine(db); addFine(db, { fid: "0004", offense_no: 2, amount_k: 7 }); },
-    send: (env, b) => post(env, FINES, b), unposted: (db) => fines(db).filter((r) => !r.posted_to_mfl).length, ids: (db) => fines(db).map((r) => "ups_rule2_" + r.penalty_id.replace(/\|/g, ".")) },
+    send: (env, b) => post(env, FINES, b), unposted: (db) => fines(db).filter((r) => !r.posted_to_mfl).length, ids: (db) => entries(fines(db), (r) => "ups_rule2_" + r.penalty_id.replace(/\|/g, ".")) },
   rounding: { when: "2026-07-23T02:00:00Z", rows: 2, base: 3, setup: () => {
     H.M.byHand("0001", 1234, "UPS drop penalty Alpha, Al 1234 id:1_1"); H.M.byHand("0001", 2100, "UPS drop penalty Bravo, Bo 2100 id:2_2"); H.M.byHand("0002", 5600, "UPS drop penalty Charlie, Cy 5600 id:3_3"); },
-    send: (env, b) => post(env, ROUND, b), unposted: (db) => { const l = locks(db)[0]; return !l || /claim/.test(l.details_json) ? 1 : 0; }, ids: () => ["ups_drop_rounding_0001_2026", "ups_drop_rounding_0002_2026"], force: { force: true } },
+    send: (env, b) => post(env, ROUND, b), unposted: (db) => { const l = locks(db)[0]; return !l || /claim/.test(l.details_json) ? 1 : 0; }, ids: (db) => ["ups_drop_rounding_0001_2026", "ups_drop_rounding_0002_2026"].map((id) => ({ id, sent_at: (locks(db)[0] || {}).completed_at_utc })), force: { force: true } },
   "by hand": { when: "2026-06-15T16:00:00Z", rows: 2, setup: () => {}, send: (env, b) => post(env, BY_HAND, { rows: [{ franchise_id: "0005", amount: 2000, explanation: "Commissioner adjustment A" }, { franchise_id: "0006", amount: -2000, explanation: "Commissioner adjustment A" }], ...b }),
-    unposted: (db) => locks(db).filter((l) => !/"posted"/.test(l.details_json)).length, ids: (db) => locks(db).map((l) => l.event_key), manual: true },
+    unposted: (db) => locks(db).filter((l) => !/"posted"/.test(l.details_json)).length, ids: (db) => entries(locks(db), (l) => l.event_key, "completed_at_utc"), manual: true },
   "import tool": { when: "2026-06-15T16:00:00Z", rows: 2, base: 3, setup: () => {
     H.M.byHand("0007", 9000, "UPS traded salary settlement (trade_20261): net +9K"); H.M.byHand("0008", -9000, "UPS traded salary settlement (trade_20261): net -9K"); H.M.byHand("0001", 3000, "UPS drop penalty Old, Ed 3000 id:50_50");
     H.M.report = [["50_50", "0001", 3000], ["51_51", "0002", 4000], ["52_52", "0003", 2500]].map(([k, f, amount]) => ({ adjustment_type: "DROP_PENALTY_CANDIDATE", import_eligible: true, adjustment_season: 2026, franchise_id: f, amount, ledger_key: k, source_id: k, player_name: "Report, Row" })); },
-    send: (env, b) => post(env, IMPORT, b), unposted: (db) => locks(db).filter((l) => !/"posted"/.test(l.details_json)).length, ids: (db) => locks(db).map((l) => l.event_key.replace("salary_adj|id:", "")), manual: true },
+    send: (env, b) => post(env, IMPORT, b), unposted: (db) => locks(db).filter((l) => !/"posted"/.test(l.details_json)).length, ids: (db) => entries(locks(db), (l) => l.event_key.replace("salary_adj|id:", ""), "completed_at_utc"), manual: true },
 };
 function fresh(name, mfl) {
   const S = SENDERS[name]; at(S.when); newMfl(mfl); ERR.length = 0;
@@ -90,6 +93,34 @@ test("the five-minute run (20 at a time) beside a manual run of everything, 45 c
     t.equal(drops(db).filter((r) => !r.posted_to_mfl).length, 0, "all recorded");
   }
   TABLE.push(["cuts", "cron beside a manual run (45 cuts)", 45, worst]); t.equal(worst, 45);
+});
+
+test("a person's say-so is for the send they looked at: after a newer one it does nothing, and a similar row they weren't shown stops it", async () => {
+  // A row without a UPS id that could be the charge: it names the player or the fine, or is the same amount for the same team.
+  const LIKE = { cuts: ["0001", 5000, "cut Al Alpha"], fines: ["0002", 3000, "nomination fine"], rounding: ["0001", null, "fixed the cents"], "by hand": ["0005", 2000, "Late fee"], "import tool": ["0002", 4000, "cut Report Row"] };
+  for (const name of NAMES) {
+    const never = { apply: false, status: 504, text: "" }, { S, db, env, want } = fresh(name, { onSend: (n) => (n < 3 ? never : {}) }), b = want - S.rows, go = (reviewed_ids) => S.send(env, { reviewed_ids, ...S.force });
+    await S.send(env); minutes(11); const first = S.ids(db); await go(first); t.equal(H.M.sends.length, 2, `${name}: named, so sent again`); minutes(11);
+    const stale = await go(first); t.equal(H.M.sends.length, 2, `${name}: the first say-so again`); t.match(stale.text, /"review":"stale_review"/, name);
+    await go(S.ids(db).map((x) => x.id)); t.equal(H.M.sends.length, 2, `${name}: ids alone`);
+    const [fid, amt, text] = LIKE[name], amount = amt == null ? Number(H.M.sends[0].find((r) => r.franchise_id === fid).amount) : amt; H.M.byHand(fid, amount, text);
+    const shown = await S.send(env, S.force), row = shown.json.needs_check.filter((x) => (x.similar_rows || []).length); t.deepEqual(row.map((x) => x.similar_rows), [[`${amount} ${text}`]], `${name}: the similar row is shown`);
+    const no = await go(S.ids(db)); t.match(no.text, /"review":"similar_row_not_acknowledged"/, name); t.ok(!charged().some((r) => r.startsWith(`${fid} ${amount} `) && !r.endsWith(text)), `${name}: that one isn't sent`);
+    const all = (await S.send(env, S.force)).json.needs_check; await go(all); await S.send(env);
+    t.equal(total(), want + 1, `${name}: acknowledged, each goes once`); t.equal(new Set(charged()).size, want + 1); t.equal(b + S.rows, want);
+  }
+});
+
+test("a similar row typed in while a named charge is being sent: it isn't sent on the old say-so", async () => {
+  const TEXT = { cuts: "cut Al Alpha", fines: "nomination fine", rounding: "fixed the cents", "by hand": "Late fee", "import tool": "cut Report Row" };
+  const CLAIM = /UPDATE ups_(drop_events|faa_nom_penalties) SET posted_to_mfl = \?|UPDATE ups_deadline_lock_log/;   // the claim itself, so after the first look at MFL's list
+  for (const name of NAMES) {
+    const { S, db, env } = fresh(name, { onSend: (n) => (n === 1 ? { apply: false, status: 504, text: "" } : {}) }); await S.send(env); minutes(11);
+    const first = H.M.sends[0][0], ids = S.ids(db); let typed = 0;
+    db.after = (sql) => { if (!typed && CLAIM.test(sql)) { typed = 1; H.M.byHand(first.franchise_id, Number(first.amount), TEXT[name]); } };
+    const r = await S.send(env, { reviewed_ids: ids, ...S.force }); t.equal(typed, 1, name);
+    t.equal(charged().filter((x) => x === `${first.franchise_id} ${first.amount} ${first.description}`).length, 0, `${name}\n${charged().join("\n")}`); t.match(r.text, /possible_charge_on_mfl/, name);
+  }
 });
 
 // Each row: MFL applied it, but this run can't know that.
@@ -364,7 +395,9 @@ test("entered by hand first: the charge waits for a person instead of being adde
   count("cuts", "two of three entered by hand first", 4);
   t.deepEqual(r.json.needs_check.map((x) => [x.ledger_key, x.reason]), [[a, "possible_charge_on_mfl"], [b, "possible_charge_on_mfl"]]); t.equal(r.json.ok, false);
   t.equal(drop(db, c).posted_to_mfl, 1, "another amount, and nothing about a cut"); t.equal(total(), 4);
-  await post(env, CUTS, { reviewed_ids: [a] }); t.equal(total(), 5, "a person says it's a separate charge"); t.equal(drop(db, a).posted_to_mfl, 1); t.equal(drop(db, b).posted_to_mfl, 0);
+  const asShown = r.json.needs_check.filter((x) => x.ledger_key === a); t.deepEqual(asShown[0].similar_rows, ["5000 Cap hit - Al Alpha"], "it says which row");
+  for (const no of [a, { id: a, sent_at: "" }, { ...asShown[0], similar_rows: ["5000 something else"] }]) { const n = await post(env, CUTS, { reviewed_ids: [no] }); t.equal(total(), 4, "the similar row has to be acknowledged"); t.match(n.text, /"review":"(stale_review|similar_row_not_acknowledged)"/); }
+  await post(env, CUTS, { reviewed_ids: asShown }); t.equal(total(), 5, "a person says it's a separate charge"); t.equal(drop(db, a).posted_to_mfl, 1); t.equal(drop(db, b).posted_to_mfl, 0);
   at(SENDERS.fines.when); newMfl(); db = newDb(); env = newEnv(db);
   H.M.byHand("0002", 3000, "Missed nomination 2026-07-28"); H.M.byHand("0004", 7000, "nomination fine"); H.M.byHand("0005", 3000, "Missed nomination 2026-07-26");
   addFine(db); addFine(db, { fid: "0004", offense_no: 2, amount_k: 7 }); addFine(db, { fid: "0005" });
@@ -388,8 +421,9 @@ test("one undated nomination fine typed in by hand, then several real ones of th
   H.M.byHand("0002", 3000, "nomination fine"); addFine(db, { fid: "0003" });
   for (const d of days) { addFine(db, { et_day: d }); minutes(1440); const r = await post(env, FINES); t.ok(r.json.needs_check.some((x) => x.id === id(d) && x.reason === "possible_charge_on_mfl"), r.text.slice(0, 300)); }
   t.equal(total(), 2, "the typed one, and the other team's");
-  await Promise.all([post(env, FINES, { reviewed_ids: [id(days[1])] }), post(env, FINES, { reviewed_ids: [id(days[1])] })]);
-  for (let i = 0; i < 4; i++) { minutes(11); const r = await post(env, FINES, i % 2 ? { reviewed_ids: [id(days[1])] } : {}); t.deepEqual(r.json.needs_check.map((x) => [x.id, x.reason]), [[id(days[0]), "possible_charge_on_mfl"], [id(days[2]), "possible_charge_on_mfl"]]); }
+  const mid = { id: id(days[1]), sent_at: "", similar_rows: ["3000 nomination fine"] };
+  await Promise.all([post(env, FINES, { reviewed_ids: [mid] }), post(env, FINES, { reviewed_ids: [mid] })]);
+  for (let i = 0; i < 4; i++) { minutes(11); const r = await post(env, FINES, i % 2 ? { reviewed_ids: [mid] } : {}); t.deepEqual(r.json.needs_check.map((x) => [x.id, x.reason]), [[id(days[0]), "possible_charge_on_mfl"], [id(days[2]), "possible_charge_on_mfl"]]); }
   t.equal(total(), 3); t.equal(charged().filter((r) => r.endsWith(id(days[1]))).length, 1); t.deepEqual(fines(db).filter((f) => f.fid === "0002").map((f) => f.posted_to_mfl), [0, 1, 0]);
 });
 
@@ -397,8 +431,9 @@ test("two players of the same name cut by one team, one typed in by hand: both a
   at("2026-06-15T16:00:00Z"); newMfl(); const db = newDb(), env = newEnv(db); H.M.byHand("0001", 5000, "drop penalty Mike Same");
   const a = addDrop(db, { player_name: "Same, Mike", player_id: "801" }), b = addDrop(db, { player_name: "Same, Mike", player_id: "802" }), other = addDrop(db, { player_name: "Other, Otto" });
   let r = await post(env, CUTS, { limit: 20 }); t.deepEqual(r.json.needs_check.map((x) => [x.ledger_key, x.reason]), [[a, "possible_charge_on_mfl"], [b, "possible_charge_on_mfl"]]); t.equal(drop(db, other).posted_to_mfl, 1); t.equal(total(), 2);
-  await Promise.all([post(env, CUTS, { reviewed_ids: [b] }), post(env, CUTS, { reviewed_ids: [b] })]);
-  for (let i = 0; i < 4; i++) { minutes(11); r = await post(env, CUTS, i % 2 ? { reviewed_ids: [b] } : {}); t.deepEqual(r.json.needs_check.map((x) => [x.ledger_key, x.reason]), [[a, "possible_charge_on_mfl"]]); }
+  const say = r.json.needs_check.filter((x) => x.ledger_key === b);
+  await Promise.all([post(env, CUTS, { reviewed_ids: say }), post(env, CUTS, { reviewed_ids: say })]);
+  for (let i = 0; i < 4; i++) { minutes(11); r = await post(env, CUTS, i % 2 ? { reviewed_ids: say } : {}); t.deepEqual(r.json.needs_check.map((x) => [x.ledger_key, x.reason]), [[a, "possible_charge_on_mfl"]]); }
   t.equal(total(), 3); t.equal(charged().filter((x) => x.endsWith(`id:${b}`)).length, 1); t.equal(drop(db, b).posted_to_mfl, 1); t.equal(drop(db, a).posted_to_mfl, 0);
 });
 
