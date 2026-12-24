@@ -2,11 +2,11 @@
 // Opening one compares it with today. Only from that comparison can its moves go back into a plan, and one that can't be compared can't. "Check against
 // today" keeps the comparison with its date. None of it ever changes the scenario.
 import { h, $ } from '../../lib/dom.js';
-import { MOST_SCENARIOS } from '../../data/plans.js';
+import { MOST_SCENARIOS, moveKey } from '../../data/plans.js';
 import { missingParts, planStatus, seasonOf, SEASON } from '../../data/planner.js';
 import { officeTeam } from '../../data/cap_team.js';
 import { plural } from '../../format/index.js';
-import { H, Tag, button, select, small, say, words, known, usd, at, table, midway, moveWords, tradeWords, changeWords, signedWords, planHref, goTo, openDesk, savedView, savedOn as savedAt } from './desk.js';
+import { H, Tag, button, select, small, say, words, known, usd, at, table, midway, moveWords, tradeWords, pickWords, changeWords, signedWords, planHref, goTo, openDesk, savedView, savedOn as savedAt } from './desk.js';
 import { cell, seasonTable } from './plan_page.js';
 import { Lost } from './plan_panel.js';
 
@@ -31,13 +31,23 @@ const check = (d, s) => { const found = today(d, s), n = found.found.length; let
   if (!found.res) { open(d, s.id); return say(`${quoted(s.n)}: ${cannot(found)}`); }
   const part = found.gaps.length ? ` ${found.gaps.join(' ')}` : '';
   d.change(() => { id = d.book.check(s.id, found); }, (n ? `${plural(n, 'change')} found. The saved scenario is as it was.` : `Nothing ${part ? 'else ' : ''}has changed since it was saved.`) + part); d.show({ scenario: s.id, check: id }); $('.fo-checked')?.scrollIntoView({ block: 'start' }); };
+/** What the plan just started doesn't have that the scenario did, or has differently, in words. */
+function leftOut(d, s) {
+  const { plan } = d.book, snap = s.snap, left = plan.moves.map(moveKey), differ = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+  const moves = snap.moves.filter((m) => { const i = left.indexOf(moveKey(m)); if (i >= 0) left.splice(i, 1); return i < 0; });
+  return [...moves.map((m) => (m.k === 'trade' ? midway(moveWords(d, m)) : `${d.nameOf(m.id, m.n)}, ${midway(moveWords(d, m))}`)), ...Object.keys(snap.cap).filter((y) => differ(snap.cap[y], plan.cap[y])).map((y) => `the ${y} cap limit you assumed`),
+    ...Object.keys(snap.pk).filter((k) => differ(snap.pk[k], plan.pk[k])).map((k) => `the choice for the ${pickWords(d, k)} pick`), ...(snap.buys.length > plan.buys.length ? [plural(snap.buys.length - plan.buys.length, 'planned auction buy')] : [])];
+}
 /** Its moves in a new plan at today's prices. Compared once more first: shown is the comparison the owner is looking at, and nothing is copied on an older one. */
+let starting = null;   // the scenario being started, until the page has moved on: a second press makes no second plan
 const relive = (d, s, shown) => {
+  if (starting === s.id) return;
   const c = today(d, s), facts = (k) => JSON.stringify([k.found, k.gaps, k.res]);
   if (!c.res) return say(`${quoted(s.n)} wasn’t copied. ${cannot(c)}`);
   if (facts(c) !== facts(shown)) { d.draw(); return say('Something changed just now, so nothing was copied. Look at what is different first.'); }
   if (d.book.plans.length >= d.book.most) return say('Eight plans is the most. Delete one first.');
-  d.change(() => d.book.add({ moves: s.snap.moves.map(({ was, ...m }) => m), pk: s.snap.pk, buys: s.snap.buys, cap: s.snap.cap }, `${s.n}, updated`.slice(0, 40)), () => { const now = d.statusOf(d.book.plan); return `A live plan with the same moves, at today’s prices.${c.found.length ? ` ${plural(c.found.length, 'thing')} changed since it was saved.` : ''}${now ? ` The plan now: ${midway(now.text)}.` : ''}`; });
+  starting = s.id; addEventListener('hashchange', () => { starting = null; }, { once: true });
+  d.change(() => d.book.add({ moves: s.snap.moves.map(({ was, ...m }) => m), pk: s.snap.pk, buys: s.snap.buys, cap: s.snap.cap }, `${s.n}, updated`.slice(0, 40)), () => { const now = d.statusOf(d.book.plan), out = leftOut(d, s); return `${out.length ? `A live plan at today’s prices, without everything that was saved. Left out: ${out.join('; ')}.` : 'A live plan with the same moves, at today’s prices.'}${c.found.length ? ` ${plural(c.found.length, 'thing')} changed since it was saved.` : ''}${now ? ` The plan now: ${midway(now.text)}.` : ''}`; });
   goTo(planHref('plan'));
 };
 const open = (d, id) => { d.show({ scenario: id, check: null }); scrollTo({ top: 0 }); };

@@ -20,6 +20,7 @@ import './planner_properties.check.mjs';
 import './planner_stale.check.mjs';
 import './planner_conflicts.check.mjs';
 import './planner_surfaces.check.mjs';
+import './planner_review.check.mjs';
 import './planner_scenarios.check.mjs';
 import './planner_live_parity.check.mjs';
 import './plans.check.mjs';

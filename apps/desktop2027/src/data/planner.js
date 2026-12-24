@@ -3,7 +3,7 @@
 // An amount is a number when it is known and [least, most] when it isn't. null on either side means nobody knows how far it goes.
 // Unknown is never $0: a missing price leaves the room at "At most ...", never at a number that looks settled.
 //
-//   make(D) -> {evaluate, capture, recheck, terms, held, start, one, pickKey, players}     D comes from planner_inputs.js
+//   make(D) -> {evaluate, across, capture, recheck, terms, held, start, one, pickKey, players}     D comes from planner_inputs.js
 //   planStatus(what evaluate gave back) -> the worst thing to know about a plan, in a few words, or null
 //
 // Seasons are places in a list: 0 is this season, 1 the next one, then 2 and 3. A move is one of:
@@ -14,6 +14,7 @@ import {moneyExact,rookieSalary,rookieSalaryRange} from '../format/index.js';
 import {firstYearLeast,LIMITS as LOADING} from './restructure.js';
 import {RULES as ROSTER} from './cap_team.js';
 import {tagSide} from './tag_prices.js';
+import {goodMove,goodCap,goodPick,goodRow,goodYears} from './plans.js';
 
 // ---------- the season and the limits ----------
 /** The season being played. Every other season here is counted from it. */
@@ -80,7 +81,7 @@ export const DID=Object.freeze({cut:'being cut',ext:'being extended',tag:'being 
 /** What a player may already have had done, earlier in the same plan, for each move still to be allowed. */
 export const AFTER=Object.freeze({cut:['get','up'],ext:['get','up'],tag:['get','up'],mym:['up'],opt:['get','up','rs'],rs:['get','up','ext','mym','opt'],up:['get'],out:['ext','tag','mym','rs','opt','up','get'],get:[]});
 const PLACE={ROSTER:'the active roster',INJURED_RESERVE:'injured reserve',TAXI_SQUAD:'the taxi squad'};
-const LIMIT_WORDS={cap:'The cap limit',floor:'The cap floor',loaded:'The loaded contract limit',three:'The three-year contract limit',mym:'The mid-year deal limit',restructures:'The restructure limit',tags:'The tag limit on each side',min:'The player minimum',max:'The player maximum',taxi:'The taxi limit',qb:'The quarterback limit'};
+const LIMIT_WORDS={cap:'The cap limit',floor:'The cap floor',loaded:'The loaded contract limit',three:'The three-year contract limit',mym:'The mid-year deal limit',restructures:'The restructure limit',tags:'The tag limit on each side',min:'The player minimum',max:'The player maximum',taxi:'The taxi limit',taxiIdp:'The taxi defender minimum',qb:'The quarterback limit'};
 
 // ---------- one contract inside a plan ----------
 // {id, pos, y: salary by season, ld: loaded (1, 0, null can't be told), rk: rookie contract, pickup: rookie contract that didn't come from the Rookie Draft,
@@ -168,9 +169,10 @@ export function planStatus(x){
 const isObject=v=>!!v&&typeof v==='object'&&!Array.isArray(v),listOf=(v,test)=>Array.isArray(v)&&v.every(test),text=v=>typeof v==='string';
 const goodTerms=v=>isObject(v)&&text(v.n)&&Array.isArray(v.y),goodResult=(r,moves)=>isObject(r)&&listOf(r.items,i=>isObject(i)&&isObject(i.m))&&Array.isArray(moves)&&r.items.length===moves.length
  &&['room','after','pen','buy','caps','stop','warn'].every(k=>Array.isArray(r[k]))&&listOf(r.lim,isObject)&&r.lim.length===3&&['room','after','pen','buy','caps'].every(k=>r[k].length===ALL.length)&&isObject(r.lineup)&&r.items.every(i=>!i.ok||Array.isArray(i.d));
-/** Each part of a saved scenario: [name, words, whole?]. A part that is gone is named; it is never filled in. */
-const PARTS=[['moves','its moves',v=>listOf(v,m=>isObject(m)&&text(m.k)&&(m.k!=='trade'?text(m.id):Array.isArray(m.out)&&Array.isArray(m.in)))],['pk','what its picks cost',isObject],['buys','its planned auction spending',v=>listOf(v,isObject)],
- ['cap','the cap limits it assumed',isObject],['team','the roster it was made for',v=>isObject(v)&&Object.values(v).every(goodTerms)],['other','the other teams’ players in it',v=>isObject(v)&&Object.values(v).every(x=>x===null||goodTerms(x))],
+const each=(v,test)=>isObject(v)&&Object.entries(v).every(test);
+/** Each part of a saved scenario: [name, words, whole?]. A part that is gone is named; it is never filled in. What a live plan couldn't hold is damaged here too. */
+const PARTS=[['moves','its moves',v=>listOf(v,goodMove)],['pk','what its picks cost',v=>each(v,goodPick)],['buys','its planned auction spending',v=>listOf(v,b=>goodRow(b)&&(b.years==null||goodYears(b.years)))],
+ ['cap','the cap limits it assumed',v=>each(v,goodCap)],['team','the roster it was made for',v=>isObject(v)&&Object.values(v).every(goodTerms)],['other','the other teams’ players in it',v=>isObject(v)&&Object.values(v).every(x=>x===null||goodTerms(x))],
  ['held','the draft picks held then',v=>listOf(v,text)],['season','the season it was saved for',(v,s)=>seasonOf(s)!==null],['lim','the limits then',isObject],['booked','the penalties already charged then',v=>v!==undefined],['room',`the ${SEASON} room then`,v=>v!==undefined],['res','what it came to',(v,s)=>goodResult(v,s.moves)]];
 /** The parts of a saved scenario that are missing or damaged, in words. Any one of them and it can't be compared. */
 export const missingParts=(s,only=null)=>PARTS.filter(([key,,whole])=>(!only||only.includes(key))&&!whole(s?.[key],isObject(s)?s:{})).map(([,words])=>words);
@@ -333,6 +335,7 @@ export function make(D){
   return null;
  }
  function getProblem(ids,m,c){
+  if(c.sent)return null;   // what the other side of a plan sends was checked there
   for(const id of ids){
    const p=BY.get(id),x=D.x[id],n=p?.n??'A player';
    if(!p||p.fid!==m.fid)return no(`${n} isn’t with ${name(m.fid)} anymore.`,'gone');
@@ -343,10 +346,12 @@ export function make(D){
   }
   return null;
  }
+ /** What the other team brings to a trade: its picks, and a contract. Seen from the other side of a plan, that is what the plan had made of them by then. */
+ const heldBy=(m,c)=>c.sent?.get(m).picks??held(m.fid),contractIn=(id,m,c)=>c.sent?.get(m).players.get(id)??contractOf(BY.get(id));
  function pickProblem(send,get,m,c){
   if([...send,...get].some(k=>k.split('-')[1]==='6'))return no('Round 6 picks can’t be traded.');
   if(!D.picks&&(send.length||get.length))return no('Who holds each pick isn’t known.','unknown');
-  const mine=c.picks.map(pickKey),theirs=held(m.fid).map(pickKey);
+  const mine=c.picks.map(pickKey),theirs=heldBy(m,c).map(pickKey);
   if(send.some(k=>!mine.includes(k)))return no('You don’t hold one of those picks anymore.','gone');
   if(get.some(k=>!theirs.includes(k)))return no(`${name(m.fid)} doesn’t hold one of those picks anymore.`,'gone');
   return null;
@@ -375,20 +380,21 @@ export function make(D){
   if(!out.length&&!po.length)return no('Add a player or a pick you send.');
   if(!get.length&&!pi.length)return no('Add a player or a pick you get.');
   const problem=sendProblem(out,state,c)??getProblem(get,m,c)??pickProblem(po,pi,m,c)
-   ??salaryProblem(cs,salaryLimit(out.map(id=>state.get(id))),'you')??salaryProblem(cg,salaryLimit(get.map(id=>contractOf(BY.get(id)))),'they');
+   ??salaryProblem(cs,salaryLimit(out.map(id=>state.get(id))),'you')??salaryProblem(cg,salaryLimit(get.map(id=>contractIn(id,m,c))),'they');
   if(problem)return problem;
   const tagged=out.some(id=>state.get(id).did.includes('tag')),note=[];
+  c.gave.set(m,{players:new Map(out.map(id=>[id,state.get(id)])),picks:c.picks});
   for(const id of out){
    const r=state.get(id);
    state.delete(id);c.gone.set(id,'out');
    state.set('~'+id,{...r,y:[r.y[0]],ld:0,ghost:1});
   }
   for(const id of get){
-   const p=BY.get(id);
+   const from=contractIn(id,m,c);
    c.got.add(id);
-   state.set(id,contractOf(p,{y:[0,...D.x[id].y.slice(1)],inn:1,taxi:false,ir:false,did:['get']}));
+   state.set(id,contractOf(BY.get(id),{y:[0,...from.y.slice(1)],ld:from.ld,rk:from.rk,pickup:from.pickup&&!from.did.includes('ext'),inn:1,taxi:false,ir:false,did:['get']}));
   }
-  c.picks=[...c.picks.filter(p=>!po.includes(pickKey(p))),...held(m.fid).filter(p=>pi.includes(pickKey(p))).map(p=>({...p,h:c.f,via:m.fid}))];
+  c.picks=[...c.picks.filter(p=>!po.includes(pickKey(p))),...heldBy(m,c).filter(p=>pi.includes(pickKey(p))).map(p=>({...p,h:c.f,via:m.fid}))];
   if(cs||cg)note.push(`Salary can’t be traded before that, so the limit uses ${NEXT} salaries.`);
   if(tagged)note.push('A tagged player can only be traded after the tag is locked. A locked tag can’t be undone.');
   return {ok:true,cash:cs-cg,later:cs||cg?'When the new league year starts':'When trades reopen after the season',ask:[],note};
@@ -494,10 +500,14 @@ export function make(D){
    else out.stop.push(`That is ${n} three-year contracts in ${SEASON+k}. ${most}`);
   }
  }
- function checkRoster({now,down,lim,lim0,n,lineup:L,buys,planned},out){
+ function checkRoster({now,done,down,lim,lim0,n,lineup:L,buys,planned},out){
   const active=lim[0].players,was=lim0[0].players,inSeason=!D.opens?.at||now<D.opens.at;
   if(inSeason&&active<LIM.min&&active<was)out.stop.push(`That leaves ${active} on the active roster this season. A team needs ${LIM.min} all season.`);
   if(inSeason&&active>LIM.max&&active>was)out.stop.push(`That is ${active} on the active roster this season. The most allowed is ${LIM.max}.`);
+  // the taxi squad holds at least one defender (league_context_v1.md §B2). Next season a rookie nobody has drafted yet could be it, so that is only a note
+  const bare=k=>lim[k].taxiIdp<LIM.taxiIdp,needs=`It needs at least ${LIM.taxiIdp}`;
+  if(inSeason&&done.length&&bare(0))out.stop.push(lim0[0].taxiIdp<LIM.taxiIdp?`The taxi squad already had no defender before this plan. ${needs}.`:`That leaves no defender on the taxi squad this season. ${needs}.`);
+  if(done.length&&bare(1))out.warn.push(`No defender is on the taxi squad for ${NEXT} yet. ${needs}, and a rookie you draft could be it.`);
   if(lim[1].taxi>LIM.taxi)out.stop.push(`That is ${lim[1].taxi} on the taxi squad${down?` for ${NEXT}, counting ${down} rookie${down>1?'s':''}`:''}. The most allowed is ${LIM.taxi}.`);
   if(n>LIM.max)out.stop.push(`That is ${n} players for ${NEXT}. The most allowed after the contract deadline is ${LIM.max}.`);
   if(L.n.QB>LIM.qb)out.warn.push(`That is ${L.n.QB} quarterbacks on the ${NEXT} active roster. The most allowed is ${LIM.qb}, checked at the contract deadline in September.`);
@@ -535,10 +545,10 @@ export function make(D){
  }
 
  /** plan: {moves:[...], pk:{pick key:{slot?,taxi?}}, buys:[{amt,years?,pos?}], cap:{season: limit}}. The plan is read, never changed. */
- function evaluate(plan,{f=D.fid,now=D.now}={}){
+ function evaluate(plan,{f=D.fid,now=D.now,sent=null}={}){
   const planned=plan.buys??[],buys=planned.filter(goodBuy),lasts=k=>buys.filter(b=>(b.years??1)>=k);
   const buy=ALL.map(k=>k?sum(lasts(k).map(b=>b.amt)):0),caps=ALL.map(k=>capOf(plan,k));
-  const c={f,now,gone:new Map(),got:new Set(),tags:{offense:0,defense:0},mym:0,rs:0,picks:held(f)};
+  const c={f,now,gone:new Map(),got:new Set(),tags:{offense:0,defense:0},mym:0,rs:0,picks:held(f),sent,gave:new Map()};
   const {state,base,before,items,over,unknown,pen,cash,off,added,room,first}=runMoves(plan,c,caps);
   const done=items.filter(i=>i.ok),blocked=items.filter(i=>!i.ok),mym=countOf(D.used.mym?.[f],c.mym),rs=countOf(D.used.rsNext?.[f],c.rs);
   const picks=pickRows(plan,c),signedPicks=picks.reduce((a,p)=>add(a,p.count),0),rook=D.picks?signedPicks:[lo(signedPicks),null];
@@ -547,16 +557,28 @@ export function make(D){
   lim[1].three+=lasts(3).length;
   const down=picks.filter(p=>p.taxi).length;
   lim[1].taxi+=down;
+  // a pick with no choice between active and taxi is in neither count
+  const unplaced=picks.filter(p=>p.taxi===null).length;
   const L=lineup(state,buys),n=lim[1].players+picks.filter(p=>p.taxi===false).length+buys.length,need=Math.max(0,LIM.min-n),fill=need*1000;
   const out={stop:[],warn:[],asks:[]};
   checkCounts({tags:c.tags,mym,rs},out);
   checkLoaded({state,done,lim,lim0:before},out);
   checkThree({state,over,lim,lim0:before},out);
-  checkRoster({now,down,lim,lim0:before,n,lineup:L,buys:buys.length,planned:planned.length},out);
+  checkRoster({now,done,down,lim,lim0:before,n,lineup:L,buys:buys.length,planned:planned.length},out);
   checkCap({rest,fill,done,first:first[0],caps,buys:buys.length},out);
   carryNotes({done,room,unknown,blanks:unread(f).map(p=>p.n)},out);
   return {items,blocked,room,buy,caps,after:rest,base,added,off,pen,cash,booked:[null,D.booked[f]??null,0,0],rook,picks,lim,lim0:before,tags:c.tags,mym,rs,
-   lineup:L,n,need,fill,stop:out.stop,warn:out.warn,asks:[...new Set(out.asks)],unknown,state};
+   lineup:L,n,unplaced,need,fill,stop:out.stop,warn:out.warn,asks:[...new Set(out.asks)],unknown,state,gave:c.gave};
+ }
+ /**
+  * The other side of a plan: what its counted trades with one team come to for that team, in order, with each contract and pick as the plan had made it by then.
+  * null when any of them can't be worked out there, which is never the same as nothing being wrong.
+  */
+ function across(plan,fid,{f=D.fid,now=D.now}={}){
+  const {items,gave}=evaluate(plan,{f,now}),sent=new Map();
+  for(const {m,ok} of items)if(ok&&m.k==='trade'&&m.fid===fid)sent.set({k:'trade',fid:f,out:m.in,in:m.out,po:m.pi??[],pi:m.po??[],cs:m.cg,cg:m.cs},gave.get(m));
+  const x=evaluate({moves:[...sent.keys()]},{f:fid,now,sent});
+  return x.blocked.length?null:x;
  }
 
  // ---------- saved scenarios ----------
@@ -569,7 +591,7 @@ export function make(D){
    tag:x.tg?{p:x.tg.p??null,al:x.tg.al?1:0}:null,op:x.op??null,mym:closes(p,'mym'),ext:closes(p,'extend')};
  }
  const teamTerms=f=>Object.fromEntries(signed(f).map(p=>[p.id,terms(p.id)]));
- const plain=({state,...result})=>copy(result);
+ const plain=({state,gave,...result})=>copy(result);
  /** The league dates as they stand, and when the off-season opens. null: not set. */
  const datesNow=()=>({...Object.fromEntries(Object.keys(DATE_WORDS).map(k=>[k,D.cal[k]??null])),opens:D.opens?.at??null});
  /** Everything a scenario rested on, and what it came to, as plain data. Nothing in it is ever worked out again. */
@@ -628,6 +650,7 @@ export function make(D){
  }
  function changedLimits(s,put){
   const now={...LIM,cap:CAP};
+  if(text(s.rules)&&s.rules!==RULES)put('rule',`It was saved under “${s.rules}”. Plans now use “${RULES}”, so a move that counted then may not now.`);
   for(const [key,label] of Object.entries(LIMIT_WORDS)){
    const show=v=>['cap','floor'].includes(key)?usd(v):v;
    if(!Number.isFinite(s.lim[key]))continue;   // not kept: gapsIn says so
@@ -642,8 +665,8 @@ export function make(D){
    if(!same(s.cal.opens,today.opens))put('window',`The off-season opening was ${moment(s.cal.opens)}. Now ${moment(today.opens)}.`);
   }
   for(const m of s.moves)for(const [kind,key,label] of [['mym','mym','mid-year window'],['ext','ext','extension window']]){
-   const a=m.k===kind?s.team[m.id]?.[key]:null,b=m.k===kind?terms(m.id)?.[key]:null;
-   if(a!=null&&b!=null&&a!==b)put('window',`${s.team[m.id].n}’s ${label} closed ${when(a)} when you saved. Now ${when(b)}.`);
+   const was=m.k===kind?s.team[m.id]??s.other[m.id]:null,a=was?.[key],b=was?terms(m.id)?.[key]:null;
+   if(a!=null&&b!=null&&a!==b)put('window',`${was.n}’s ${label} closed ${when(a)} when you saved. Now ${when(b)}.`);
   }
  }
  /** Limits the plan passes now and didn't when it was saved, and limits the team itself has passed since, whatever the plan does. */
@@ -661,6 +684,7 @@ export function make(D){
   passed('players',0,LIM.max,'on the active roster this season',/on the active roster this season/);
   const n=r.lim[0].players;
   if(n<LIM.min&&!(s.res.lim[0].players<LIM.min)&&!fresh.some(t=>/on the active roster this season/.test(t)))put('rule',`The team has ${n} on the active roster this season. A team needs ${LIM.min} all season.`);
+  if(r.lim[0].taxiIdp<LIM.taxiIdp&&!(s.res.lim[0].taxiIdp<LIM.taxiIdp)&&!fresh.some(t=>/defender on the taxi squad this season|already had no defender/.test(t)))put('rule',`The team has no defender on the taxi squad. It needs at least ${LIM.taxiIdp}.`);
  }
  /**
   * What has changed since a scenario was saved. The scenario is read, never written.
@@ -679,9 +703,9 @@ export function make(D){
   changedTeam(s,f,put);
   changedLimits(s,put);
   changedStops(s,r,now,put);
-  return {...head,found,gaps:[...missingLimits(s),...(isObject(s.cal)?[]:['The league dates then weren’t kept, so they can’t be compared. Today’s dates are used.'])],res:plain(r)};
+  return {...head,found,gaps:[...missingLimits(s),...(isObject(s.cal)?[]:['The league dates then weren’t kept, so they can’t be compared. Today’s dates are used.']),...(text(s.rules)?[]:['The rules it was saved under weren’t kept, so they can’t be compared.'])],res:plain(r)};
  }
  /** One move on its own, on the roster as it is. */
  const one=(m,o)=>evaluate({moves:[m]},o).items[0];
- return {evaluate,capture,recheck,terms,held,start,one,pickKey,tradable,players:BY};
+ return {evaluate,across,capture,recheck,terms,held,start,one,pickKey,tradable,players:BY};
 }

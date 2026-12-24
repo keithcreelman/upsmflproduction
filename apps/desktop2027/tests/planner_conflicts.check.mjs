@@ -40,7 +40,9 @@ test('conflict: a plan and a trade for the same player, in both orders',()=>{
 });
 
 // Each trade is looked at from both teams, as the trade planner does. "24 hours" is the time the rules give a team a trade put over a contract limit.
-const sides=(people,m,o)=>({mine:run(people,[m],o),theirs:run(people,[mirrored(m)],{...o,f:OTHER})});
+// Each team also has a defender on taxi, which every team needs.
+const GUARDS=[MINE,OTHER].map((fid,i)=>[String(990+i),deal([2000,2000]),{fid,st:'TAXI_SQUAD',pos:'LB'}]);
+const sides=(team,m,o,people=[...team,...GUARDS])=>({mine:run(people,[m],o),theirs:run(people,[mirrored(m)],{...o,f:OTHER})});
 const HAS={fid:OTHER};
 test('trade limits: five loaded contracts is fine and a sixth is a 24-hour warning, for whichever team gets it',()=>{
  const L={ld:1},plain=(id,p)=>[id,deal([5000,5000]),p],full=(n,p)=>squad(100,n,[4000,6000],L,p);

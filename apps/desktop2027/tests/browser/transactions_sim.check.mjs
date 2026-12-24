@@ -7,7 +7,7 @@ import { loadTools, runAxe, THEMES } from './harness.mjs';
 import { simLeague, simSite, SIGN_IN, ME, OTHER } from './sim_league.mjs';
 /** Next season's room on a contract page is the header's, and "At most" while any charge on it is still unknown. */
 const sameRoom = async (p) => { const head = /At most (\$\d{1,3}(?:,\d{3})*)/.exec(await p.locator('.fo-head').innerText())?.[1]; assert.ok(head); const row = await p.locator('.fo-whatif tbody tr').first().innerText(); assert.ok(row.includes(`At most ${head}`), `${head} | ${row}`); };
-const tools = loadTools(), ACTION = '/roster-workbench/action';
+const THIRD = '0003', tools = loadTools(), ACTION = '/roster-workbench/action';
 let browser;
 
 async function open(change = () => {}) {
@@ -164,6 +164,21 @@ const flows = {
     // a trade put in from its own page: what was said is still there on the page it goes to
     await a.to('front-office/cap-plan/trade'); await p.locator('#fo-trade-with').selectOption(OTHER); await main.locator(`[data-fk="fo-t-po-2027-3-${ME}"]`).check(); await main.locator(`[data-fk="fo-t-pi-2027-4-${OTHER}"]`).check(); await main.getByRole('button', { name: 'Put it in the plan' }).click(); await moves.first().waitFor(); await said.getByText(/^The trade is in “/).waitFor(); assert.equal(a.L.posts.length, 0);
   },
+  'the plan: the other team’s limits after an earlier trade, the taxi defender, picks not placed, and a double press': async (a) => {
+    const p = a.page, main = p.locator('#ups-main'), KEY = `ups2.f0.plans.${ME}.2027`, said = p.locator('.fo-say'), text = (l) => l.innerText().then((t) => t.replace(/\s+/g, ' ')), shots = process.env.UPS_SHOTS;
+    const seen = async (name, sel) => { for (const width of [1280, 375, 320]) { await p.setViewportSize({ width, height: 900 }); await p.waitForFunction((q) => { const n = document.querySelector(q); n?.scrollIntoView({ block: 'center' }); return !!n && document.documentElement.scrollWidth <= innerWidth; }, sel); assert.doesNotMatch(await main.innerText(), /undefined|NaN|\[object/); if (shots) await p.screenshot({ path: `${shots}/${name}_${width}.png` }); } await p.setViewportSize({ width: 1440, height: 1000 }); };
+    // a loaded contract from a third team in one trade, on to a team with five of them in the next
+    await a.to('front-office/cap-plan/trade'); const pick = (side, id) => main.locator(`[data-fk="fo-t-${side}-${id}"]`).check(), put = main.getByRole('button', { name: 'Put it in the plan' });
+    await p.locator('#fo-trade-with').selectOption(THIRD); await pick('out', '503'); await pick('in', a.L.chain[6]); await put.click(); await main.locator('.fo-mv > li').first().waitFor();
+    await a.to('front-office/cap-plan/trade'); await p.locator('#fo-trade-with').selectOption(OTHER); await pick('out', a.L.chain[6]); await pick('in', a.L.chain[5]); const news = main.locator('.fo-check.is-bad'); await news.getByText(/^A trade brings them to 6 loaded contracts\. The most allowed is 5, and they would have 24 hours to fix it\.$/).waitFor(); await seen('12_their_limits', '.fo-check.is-bad');
+    // the plan's own list of limits, and picks nobody has placed
+    await a.to('front-office/cap-plan'); const limits = main.locator('.fo-lims'); await limits.waitFor(); assert.match(await text(limits), /at least 1 Defenders on taxi, 2026/i); assert.match(await text(limits), /Defenders on taxi, 2027/i); assert.match(await text(limits), /Players for 2027[^0-9]*(was \d+ )?\d+ picks? not placed/i); assert.match(await text(main), /\d+ picks? not placed, so not in the roster or taxi count/i); await seen('11_limits', '.fo-lims');
+    await p.evaluate(() => [...document.querySelectorAll('#ups-main .fo-check')][0]?.scrollIntoView()); await seen('13_plan_problems', '.fo-check');
+    // two presses in one go, with the page drawn again in between, make one plan; and a scenario saved under other rules says so
+    await main.getByRole('button', { name: 'Save as a scenario' }).click(); await main.getByRole('button', { name: 'Save it' }).click(); await p.evaluate((k) => { const b = JSON.parse(localStorage.getItem(k)); b.saved[0].snap.rules = 'UPS rules read Dec 1, 2026'; localStorage.setItem(k, JSON.stringify(b)); }, KEY); await p.reload(); await p.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
+    await a.to('front-office/cap-plan/saved'); await main.locator('.fo-saved .fo-nm').click(); await main.getByText(/^It was saved under “UPS rules read Dec 1, 2026”\. Plans now use “/).first().waitFor(); await seen('14_other_rules', '.fo-check');
+    const plans = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)).list.length, KEY), had = await plans(); await p.evaluate(() => { const b = () => [...document.querySelectorAll('#ups-main button')].find((n) => n.textContent === 'Start a live plan from it'), first = b(); first.click(); b()?.click(); first.click(); }); await said.getByText(/^A live plan with the same moves/).waitFor(); assert.equal(await plans(), had + 1); assert.equal(a.L.posts.length, 0);
+  },
   'the league’s own answers: its prices, limits, charges and dates on the pages, and a note only as text': async (a) => {
     const p = a.page, one = p.locator('.fo-one'); await a.pick('502'); await one.getByText('This is the league’s price. This site had worked out $2,083.').waitFor(); await one.getByText('You have used 1 of your 4 this season.').waitFor();
     await one.getByRole('button', { name: 'Cut', exact: true }).click(); await a.says('Cap charge: $1,500, 2027 season.'); await a.says('This site had worked out $2,083. The league’s price is the one used.'); await a.box.getByRole('button', { name: 'Cancel' }).click();
@@ -214,7 +229,10 @@ const offered = (L) => { L.offers.incoming.push({ trade_id: '3', from_franchise_
 const OPEN = { '/js/live/phone.js': [['contractWrites: false', 'contractWrites: true']] };   // in this copy only: contract sends unlocked
 const TWO = { salary: '20000', contractYear: '2', contractInfo: 'CL 2| TCV 40K| AAV 20K| Y1-20K, Y2-20K' }, THREE = { salary: '20000', contractYear: '3', contractInfo: 'CL 3| TCV 60K| AAV 20K| Y1-20K, Y2-20K, Y3-20K' };
 const january = (L) => { L.now = Date.parse('2027-01-09T15:00:00Z'); L.sign('503', THREE); L.sign('505', { contractYear: '2', contractInfo: 'CL 2| TCV 10K| AAV 5K| Y1-5K, Y2-5K' }); };
-const setup = { 'charges on record but not counted: named with their amount and reason, and the total is only so far': (L) => { L.used.charges = 'next_season_held'; },
+/** Five loaded contracts and an even one on one team, a loaded one on a third. L.chain names them. */
+const chained = (L) => { const of = (fid, n) => L.teams[fid].filter((q) => q.status === 'ROSTER').slice(0, n), theirs = of(OTHER, 6), [other] = of(THIRD, 1), LOADED = { salary: '8000', contractYear: '2', contractStatus: 'Vet-FAA-BL', contractInfo: 'CL 2| TCV 20K| AAV 10K| Y1-8K, Y2-12K' };
+  L.sign('503', TWO); for (const q of [...theirs.slice(0, 5), other]) Object.assign(q, LOADED); Object.assign(theirs[5], { contractStatus: 'Vet-FAA', ...TWO }); L.chain = [...theirs, other].map((q) => q.id); };
+const setup = { 'the plan: the other team’s limits after an earlier trade, the taxi defender, picks not placed, and a double press': chained, 'charges on record but not counted: named with their amount and reason, and the total is only so far': (L) => { L.used.charges = 'next_season_held'; },
   'restructure: refused, no answer, then done once, and the cap moves': (L) => { L.deadline('2026-12-30'); L.sign('503', TWO); L.patch = OPEN; }, 'loaded extension: refused, no answer, then done once with both years': (L) => { L.twoYears = true; },
   'tag: refused, no answer, then done once at the price worked out here': (L) => { L.deadline('2026-12-30'); L.asKicker('504'); L.sign('504', { contractYear: '0' }); L.patch = { ...OPEN, '/js/data/tag_baseline_2026.js': [['season:2026,', 'season:2025,'], ["'10266:DT", "'504:PK:5000:v 10266:DT"]] }; },
   'January 9: a restructure, a tag and an extension can be reviewed, and nothing goes out': january, 'the plan: several moves, still there after a reload, undone, taken out, and never sent': january, 'the plan: what a change replaced or left out is said on the page, and a damaged scenario opens and says what is missing': january,

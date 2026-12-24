@@ -80,8 +80,8 @@ test('stale: a limit the plan passes now is reported: a contract became loaded, 
  assert.match(lines(none),/The team has 7 three-year contracts in 2026.*The most allowed is 6/,'even when no move in the plan caused it');
 });
 test('stale: 2026 room that changed is reported, and so is a season now over the cap',()=>{
- const team=[['r',deal([3000,3000],{rk:1,cs:'Rookie-Draft'}),{st:'TAXI_SQUAD'}]],r=again(team,D=>{D.room[MINE]=1000;},[{k:'up',id:'r'}]);
- assert.match(lines(r),/2026 room was \$200,000\. Now \$1,000/);assert.match(lines(r),/2026 is \$2,000 over the cap after Player r/);
+ const team=[['9',deal([3000,3000],{rk:1,cs:'Rookie-Draft'}),{st:'TAXI_SQUAD'}]],r=again(team,D=>{D.room[MINE]=1000;},[{k:'up',id:'9'}]);
+ assert.match(lines(r),/2026 room was \$200,000\. Now \$1,000/);assert.match(lines(r),/2026 is \$2,000 over the cap after Player 9/);
  const D=world(team);D.room[MINE]=null;assert.match(make(D).recheck(r.s).found.map(f=>f.x).join(),/2026 room was \$200,000\. Now not known/);
 });
 test('stale: more than ten on taxi, too many or too few players since the save are reported',()=>{

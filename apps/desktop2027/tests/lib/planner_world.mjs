@@ -15,6 +15,8 @@ export const ROOKIE={rk:1,term:3,cs:'Rookie-Draft'};
 export function world(extra=[],o={}){
  const players=[],x={},put=(id,contract,p={})=>{x[id]=contract;players.push({id,n:'Player '+id,pos:'WR',st:'ROSTER',fid:MINE,win:[],...p});};
  for(let i=1;i<=(o.filler??28);i++)put(String(900+i),deal([2000]),{pos:POSITIONS[i%9]});
+ // the taxi squad needs a defender, so there is one unless a test names its own taxi players or says taxi: 0
+ if(o.taxi!==0&&!extra.some(([,,p])=>p?.st==='TAXI_SQUAD'&&(p.fid??MINE)===MINE))put('990',deal([2000,2000],ROOKIE),{pos:'LB',st:'TAXI_SQUAD'});
  extra.forEach(e=>put(...e));
  return {fid:MINE,now:NOW,asOf:NOW,players,x,booked:{[MINE]:0,[OTHER]:0},picks:[],used:{mym:{[MINE]:0,[OTHER]:0},rsNext:{[MINE]:0,[OTHER]:0}},
   cal:{tagDeadline:'2027-05-20',contractDeadline:'2027-09-01',freeAgentAuction:'2027-07-20'},opens:{at:OPENS},names:{[MINE]:'Home Team',[OTHER]:'Away Team'},room:{[MINE]:200000,[OTHER]:200000},...o.D};
@@ -23,11 +25,11 @@ export const run=(extra,moves,o={})=>make(world(extra,o)).evaluate({moves,...o.p
 
 /**
  * A made-up league as the page's own data has it. people: [{id, pos, type, left:[salary from this season], paid?:[earlier years], average?, st?, fid?,
- * got?:{kind, on}, draft?:{year, round}}]. o: {filler, charges, waiting, used, picks, now, dates, adjust, scores: weekly lineups are on record}.
+ * got?:{kind, on}, draft?:{year, round}}]. o: {teams: more teams than the two, filler, charges, waiting, used, picks, now, dates, adjust, scores: weekly lineups are on record}.
  */
 export function league(people,o={}){
- const rows=[],contracts=[],moves=[],history=[],spent={[MINE]:o.adjust??0,[OTHER]:0};
- const all=[...Array.from({length:o.filler??28},(_,i)=>({id:String(901+i),pos:POSITIONS[(i+1)%9],type:'Vet-FAA',left:[2000]})),...people];
+ const rows=[],contracts=[],moves=[],history=[],teams=[MINE,OTHER,...o.teams??[]],spent=Object.fromEntries(teams.map(id=>[id,id===MINE?o.adjust??0:0]));
+ const all=[...Array.from({length:o.filler??28},(_,i)=>({id:String(901+i),pos:POSITIONS[(i+1)%9],type:'Vet-FAA',left:[2000]})),...(o.taxi===0||people.some(p=>p.st==='TAXI_SQUAD'&&!p.fid)?[]:[{id:'990',pos:'LB',type:'Rookie-Draft',left:[2000,2000],paid:[2000],st:'TAXI_SQUAD',draft:{year:2025,round:3}}]),...people];
  for(const p of all){
   const fid=p.fid??MINE,st=p.st??'ROSTER',paid=p.paid??[],every=[...paid,...p.left],tcv=every.reduce((a,b)=>a+b,0);
   rows.push({franchiseId:fid,playerId:p.id,name:'Player '+p.id,position:p.pos,nflTeam:null,rosterStatus:st});
@@ -37,7 +39,7 @@ export function league(people,o={}){
   if(p.draft)history.push({slot:1,franchiseId:fid,playerId:p.id,...p.draft});
  }
  return {season:2026,snapshotDate:'2026-12-15',sourceCommitUtc:'2026-12-15T17:00:00Z',throughWeek:14,rosters:{week:15,rows},
-  contracts:{rows:contracts,summaries:[MINE,OTHER].map(id=>({franchiseId:id,reportedSalary:spent[id],capSetting:300000}))},
+  contracts:{rows:contracts,summaries:teams.map(id=>({franchiseId:id,reportedSalary:spent[id],capSetting:300000}))},
   draft:{inventory:(o.picks??[]).map(([round,holder=MINE,from=holder])=>({year:2027,round,originalFranchiseId:from,holderFranchiseId:holder})),history},
   calendar:{rows:Object.entries({freeAgentAuction:'2026-07-20',contractDeadline:'2026-09-06'}).map(([key,start])=>({season:2026,key,start}))
    .concat(Object.entries({tagDeadline:'2027-05-20',freeAgentAuction:'2027-07-20',contractDeadline:'2027-09-05',...o.dates}).map(([key,start])=>({season:2027,key,start})))},
