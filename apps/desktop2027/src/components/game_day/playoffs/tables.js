@@ -13,7 +13,7 @@ const Unknown=()=>h('span',{class:'po-unknown'},NOT_SAVED);
 /** One strip of twelve places: filled where the team can still land, solid where it has. */
 const Strip=r=>h('span',{class:'po-strip','aria-hidden':'true'},PLACES.map(n=>h('i',{class:r.places?.includes(n)?(r.places.length===1?'is-'+r.state:'is-open'):null})));
 const Lab=text=>h('small',{class:'po-lab'},text);
-const STATE={unknown:['Not known yet','Seeds aren’t set'],settled:['Settled',null],provisional:['Provisional','Until scoring corrections close'],open:['Still possible',null],tied:['Not settled','A tied game, and no rule for it yet']};
+const STATE={unknown:['Not known yet','Seeds aren’t set'],settled:['Settled',null],provisional:['Provisional',null],open:['Still possible',null],tied:['Not settled','A tied game, and no rule for it yet']};
 function Player({player},snapshot){
  if(!player)return Unknown();
  const known=playerIndex(snapshot)?.byId.get(player.id);
@@ -39,7 +39,7 @@ export function DraftTable(view,snapshot){
  const asOf=s?.draft?.inventoryAt?dateLabel(s.live?.moves??s.draft.inventoryAt):null,settled=view.current?draftRows(view).filter(r=>r.state==='settled').length:0;
  return Section({id:'po-draft',title:'The '+year+' rookie draft, Round 1',side:view.current?settled+' of 12 settled':null,children:[
   h('p',{class:'po-lead'},view.current?'The team that finishes in a place earns the pick there. A trade changes who holds it, never where it lands.':'Four different things: who earned the pick, who held it then, who used it, and the player.'),pick,out,
-  Note(view.current?(view.sides?'Every place shown can still be reached under the playoff and reseeding rules. A lead settles nothing.':'Places appear once the seeds are set.')+(asOf?' Holders as of '+asOf+'.':'')+' The official '+year+' order isn’t recorded yet. Rounds 2 to 5 use the same order, and Round 6 is drawn at random.'
+  Note(view.current?(!view.sides?'Places appear once the seeds are set.':[draftRows(view).some(r=>r.state==='open')?'Every place shown can still be reached under the playoff and reseeding rules. A lead settles nothing.':'',draftRows(view).some(r=>r.state==='provisional')?'A provisional place can still change with scoring corrections.':''].filter(Boolean).join(' '))+(asOf?' Holders as of '+asOf+'.':'')+' The official '+year+' order isn’t recorded yet. Rounds 2 to 5 use the same order, and Round 6 is drawn at random.'
    :'Holders come from the league’s recorded trades. A pick reads “'+NOT_SAVED+'” when those trades don’t lead from the team that earned it to the team that used it.')]});
 }
 export function Payouts(view){
@@ -47,8 +47,8 @@ export function Payouts(view){
  if(!rows)return Section({...base,children:StatePanel({kind:'unavailable',title:'Payouts for '+view.season+' aren’t shown',body:'The league’s records don’t have a settled list for that season.'})});
  const status=r=>r.team?h('span',{class:'po-paid'},h('span',null,nameOf(view,r.team),isYou(view,r.team)?[' ',You()]:null),r.official==='provisional'?h('small',null,'Provisional'):null):r.tied?'Tied. The league has no rule for that yet':'Not decided',rule=view.payouts.weeklyHigh;
  const highs=weeklyHighs(view).map(x=>({key:'High score, Week '+x.week,amount:rule.amount,note:x.open?'Open to all 12 teams':x.teams?h('span',{class:'po-paid'},h('span',null,x.teams.map(id=>nameOf(view,id)).join(', ')+', '+f1(x.points)+(x.teams.length>1?' · '+money(x.each)+' each':'')),x.official==='provisional'?h('small',null,'Provisional'):null):'Score not available'}));
- return Section({...base,children:[DataTable({caption:'What each prize pays and who has won it',tableClass:'po-pay',rows:[...rows,...highs],columns:[{key:'key',label:'For',id0:true},
-   {key:'amount',label:'Amount',num:true,render:r=>r.amount!=null?h('b',null,money(r.amount)):h('span',null,h('b',null,r.records.map(money).join(' or ')))},
+ return Section({...base,children:[DataTable({caption:'What each prize pays and who has won it',tableClass:'dt-text po-pay',rows:[...rows,...highs],columns:[{key:'key',label:'For',id0:true},
+   {key:'amount',label:'Amount',num:true,render:r=>r.amount!=null?h('b',null,money(r.amount)):h('b',null,r.records.map(money).join(' or '))},
    {key:'who',label:view.current?'Where it stands':'Winner',render:r=>r.note??(r.why?[status(r),h('small',null,r.why)]:status(r))}]}),
   highs.length?Note('Every team can win a weekly high score, on a bye or not. A tie splits it evenly.'):null]});
 }
@@ -64,7 +64,7 @@ export function Champions(history,shown,open){
 export function AllPlay(view){
  const s=view.snapshot,rows=allPlayOrder(s);
  return Section({id:'po-seeds',title:'All-Play so far',side:'Through Week '+s.throughWeek+', '+snapshotDateLabel(s.snapshotDate),children:[Note('Seeds are set once Week '+(view.weeks[0]-1)+' is final. This isn’t the bracket: division winners get in first, then the best All-Play records.'),
-  DataTable({caption:'Teams by All-Play',tableClass:'po-allplay',rows,mineKey:r=>isYou(view,r.franchiseId),columns:[{key:'team',label:'Team',id0:true,render:r=>Team(view,r.franchiseId)},
+  DataTable({caption:'Teams by All-Play',tableClass:'dt-text po-allplay',rows,mineKey:r=>isYou(view,r.franchiseId),columns:[{key:'team',label:'Team',id0:true,render:r=>Team(view,r.franchiseId)},
    {key:'ap',label:'All-Play',num:true,render:r=>[r.allPlayWins,r.allPlayLosses,...(r.allPlayTies?[r.allPlayTies]:[])].join('–')},{key:'pct',label:'Pct.',num:true,render:r=>orNotAvailable(r.allPlayPct,v=>v.toFixed(3).replace(/^0/,''))},{key:'pf',label:'Points For',num:true,render:r=>orNotAvailable(r.pointsFor,f1)}]})]});
 }
 export {Mark};

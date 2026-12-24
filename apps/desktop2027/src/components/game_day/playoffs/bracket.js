@@ -16,8 +16,8 @@ function Row(view,side,g,x){
  if(!x.id)return h('span',{class:'po-row po-open'},h('span',{class:'po-seed'}),h('span',{class:'po-name'},x.text,x.hint?h('small',null,'Now '+nameOf(view,x.hint)):null));
  const won=g.winner===x.id,tied=g.tied,you=isYou(view,x.id),live=g.status==='live';
  return h('span',{class:'po-row'+(won?' is-won':g.winner?' is-lost':'')+(you?' is-you':''),'data-team':x.id},h('span',{class:'po-seed'},seedText(side,x.id)),Mark(view,x.id),
-  h('span',{class:'po-name'},nameOf(view,x.id),you?[' ',You()]:null,live?h('small',null,!x.started?'Not started':[x.playing!=null?x.playing+' playing':null,x.toPlay!=null?x.toPlay+' to play':null].filter(Boolean).join(' · ')):null),
-  won?h('span',{class:'po-won'},g.id==='final'&&g.official==='official'?(g.side==='championship'?'Champion':'Winner'):'Won'):tied?h('span',{class:'po-won po-tied'},'Tied'):null,
+  h('span',{class:'po-id'},h('span',{class:'po-name'},nameOf(view,x.id),you?[' ',You()]:null,live?h('small',null,!x.started?'Not started':[x.playing!=null?x.playing+' playing':null,x.toPlay!=null?x.toPlay+' to play':null].filter(Boolean).join(' · ')):null),
+   won?h('span',{class:'po-won'},g.id==='final'&&g.official==='official'?(g.side==='championship'?'Champion':'Winner'):'Won'):tied?h('span',{class:'po-won po-tied'},'Tied'):null),
   g.status==='noScores'?h('span',{class:'po-none'},'Not available'):x.points!=null?h('b',{class:'po-score'},f1(x.points)):null);
 }
 function Foot(view,g){

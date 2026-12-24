@@ -13,16 +13,17 @@ const own=(s,change)=>{change?.(s);return {snapshot:s,history};};
 const read=(week,at)=>({week,readAt:T(at)});
 const copies={
  before:own(league({through:14,bits}).s,s=>{s.postseason=null;s.seeds=null;s.seedDetail=null;}),
+ wide:own(league({through:14,bits}).s,s=>{s.postseason=null;s.seeds=null;s.seedDetail=null;s.rows=s.rows.map((r,i)=>({...r,allPlayWins:114-i,allPlayLosses:101+i,pointsFor:3332.7-i}));}),
  live:own(league({through:14,bits}).s,s=>{s.liveWeek={...liveWeek(ids,15,{[ids[2]]:100.4,[ids[5]]:90.2,[ids[3]]:80.1,[ids[4]]:70.3,[ids[8]]:60.5}),readAt:T('2026-12-20T20:10:00Z')};}),
  round2:own(league({through:15,bits}).s,s=>{s.resultReads=[read(15,'2026-12-22T15:00:00Z')];}),
  over:own(league({through:17,bits}).s,s=>{s.resultReads=[read(15,'2027-01-09T15:00:00Z'),read(16,'2027-01-09T15:00:00Z'),read(17,'2027-01-05T15:00:00Z')];}),
  tied:own(league({through:17,bits,scores:(week,seed,won,g)=>g==='final'?111.1:won?120+seed:90+seed}).s,s=>{s.resultReads=[15,16,17].map(w=>read(w,'2027-01-09T15:00:00Z'));}),
  nohistory:{snapshot:league({through:15,bits}).s,history:null}};
-const NOW={before:'2026-12-10T15:00:00Z',live:'2026-12-20T20:12:00Z',round2:'2026-12-23T15:00:00Z',missing:'2026-12-27T20:00:00Z',over:'2027-01-05T16:00:00Z',tied:'2027-01-10T16:00:00Z',nohistory:'2026-12-23T15:00:00Z'};
+const NOW={before:'2026-12-10T15:00:00Z',wide:'2026-12-10T15:00:00Z',late:'2027-01-10T16:00:00Z',live:'2026-12-20T20:12:00Z',round2:'2026-12-23T15:00:00Z',missing:'2026-12-27T20:00:00Z',over:'2027-01-05T16:00:00Z',tied:'2027-01-10T16:00:00Z',nohistory:'2026-12-23T15:00:00Z'};
 const env=playoffsServer(copies);
 let browser,base;
 async function open(state,{part='',width=1440,theme='light',me=ids[2]}={}){
- env.use(state==='missing'?'round2':state);const ctx=await browser.newContext({viewport:{width,height:900}}),page=await ctx.newPage(),errors=[],outside=[];
+ env.use({missing:'round2',late:'over'}[state]??state);const ctx=await browser.newContext({viewport:{width,height:900}}),page=await ctx.newPage(),errors=[],outside=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('request',r=>{if(!r.url().startsWith(base+'/'))outside.push(r.url());});
  await page.clock.setFixedTime(new Date(NOW[state]));
  await page.addInitScript(([theme,who])=>{localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'}));localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(who));},[theme,me]);
@@ -42,17 +43,33 @@ checked('every state in every theme: no accessibility finding, no sideways page 
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),at+' scrolls sideways');
   assert.deepEqual(await small(page),[],at);
   assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.po-row,.po .dt td')].filter(e=>e.scrollHeight>e.clientHeight+1&&e.clientHeight).map(e=>e.textContent.slice(0,40))),[],at+' cuts text off');
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.po .dt-scroll')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.innerText.slice(0,40))),[],at+' hides part of a table');
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.po-name,.po-stands b')].filter(e=>e.getClientRects().length).flatMap(e=>{const t=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),out=[];for(let n;(n=t.nextNode());)for(const m of n.data.matchAll(/(?<!\S)\S{1,14}(?!\S)/g)){const r=document.createRange();r.setStart(n,m.index);r.setEnd(n,m.index+m[0].length);if(new Set([...r.getClientRects()].map(q=>Math.round(q.top))).size>1)out.push(m[0]);}return out;})),[],at+' breaks a word');
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.po-stands b')].filter(e=>e.getClientRects().length>1).map(e=>e.textContent)),[],at+' wraps a place');
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.po td.num,.po-step b,.po-holder small')].filter(e=>e.getClientRects().length&&/\d–\d|\$|By trade|Own pick/.test(e.textContent)).filter(e=>{const r=document.createRange();r.selectNodeContents(e);return new Set([...r.getClientRects()].filter(q=>q.width>1).map(q=>Math.round(q.bottom/6))).size>1;}).map(e=>e.textContent)),[],at+' splits a number or label');
+  if(state==='before')assert.ok(await page.locator('.po-allplay thead').evaluate(e=>e.getBoundingClientRect().height>10),at+' hides the All-Play headings');
   if(width===1440||width===320)assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[],at);
   await close();
  }
+});
+checked('every All-Play column fits a small phone with full-size records and points, whoever is looking',async()=>{
+ for(const me of ids){const {page,close}=await open('wide',{width:320,me});
+  assert.equal(await page.locator('.po-allplay').evaluate(e=>{const box=e.closest('.dt-scroll');return box.scrollWidth-box.clientWidth;}),0,me);await close();}
 });
 checked('provisional and official are different words and different borders; nothing live is called won',async()=>{
  const {page,close}=await open('over'),card=id=>page.locator('[data-game="championship-'+id+'"]');
  assert.match(await card('g1').innerText(),/Official/);assert.match(await card('final').innerText(),/Provisional/);assert.doesNotMatch(await card('final').innerText(),/Champion\n|Official/);
  const border=l=>l.evaluate(e=>getComputedStyle(e).borderBottomStyle);assert.equal(await border(card('g2')),'solid');assert.equal(await border(card('final')),'dashed');
- assert.match(await page.locator('#po-championship').innerText(),/Provisional winner/);assert.match(await page.locator('#po-championship').innerText(),/Week 17 is provisional\. Scoring corrections can change it until Thursday morning/);await close();
+ assert.match(await page.locator('#po-championship').innerText(),/Provisional winner/);assert.match(await page.locator('#po-championship').innerText(),/Week 17 is provisional: scores read Tue Jan 5, and scoring corrections close the morning of Thu Jan 7\./);await close();
+ // Later, with the same old read, it stays provisional: the clock never makes it official, and the sentence no longer says corrections are still to come.
+ const late=await open('late'),said=await late.page.locator('#po-championship').innerText();assert.match(said,/Week 17 is provisional: scores read Tue Jan 5, before scoring corrections closed Thu Jan 7\./);assert.match(said,/Provisional winner/);await late.close();
  const live=await open('live');assert.equal(await live.page.locator('.po-won').count(),0);assert.match(await live.page.locator('.po-top').innerText(),/Week 15 is live\. Nothing is final/);
  assert.match(await live.page.locator('[data-game="hawktuah-g1"]').innerText(),/Not started/);await live.close();
+});
+checked('a past season puts the champion beside your season when there is room, and above it when there isn’t',async()=>{
+ for(const [width,beside] of [[1440,true],[1280,true],[768,false],[375,false]]){const {page,close}=await open('round2',{part:'/2012',width});
+  const [champion,yours]=await page.locator('.po-band.is-past').evaluate(e=>[...e.children].map(c=>{const r=c.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};}));
+  assert.equal(beside?yours.left>=champion.right:yours.top>=champion.bottom,true,width+' wide');await close();}
 });
 checked('a tied title game has no champion and names no rule the league doesn’t have',async()=>{
  const {page,close}=await open('tied');assert.match(await page.locator('[data-game="championship-final"]').innerText(),/Tied[\s\S]*no rule yet/);

@@ -60,7 +60,7 @@ function currentSide(s,key,weeks,now){
 /** now: the moment the page is looked at, in seconds. It only says whether a week has begun; it never makes a result official. */
 export function currentView(s,me,now=Date.now()/1000){
  const first=formatOf(s.season)?.firstWeek??lastRegular(s)+1,weeks=[first,first+1,first+2],ready=s.seeds?.rows?.length===12&&Boolean(s.postseason);
- const base={season:s.season,current:true,snapshot:s,weeks,me,payouts:payoutsOf(s.season),format:formatOf(s.season)};
+ const base={season:s.season,current:true,snapshot:s,now,weeks,me,payouts:payoutsOf(s.season),format:formatOf(s.season)};
  if(!ready)return {...base,moment:'seeds',sides:null,week:null};
  const sides=Object.fromEntries(KEYS.map(k=>[k,currentSide(s,k,weeks,now)])),over=weeks.every(w=>isFinal(s,w));
  return {...base,moment:over?'over':'on',sides,week:over?weeks[2]:currentWeek(s)};

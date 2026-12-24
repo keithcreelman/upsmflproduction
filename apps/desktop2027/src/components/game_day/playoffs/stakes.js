@@ -36,7 +36,8 @@ export function PathBand(view){
  if(!view.me)return h('div',{class:'po-path'},h('div',{class:'po-me'},h('strong',null,'No team that season'),h('p',null,'You didn’t have a team in '+view.season+'.')));
  if(!side)return h('div',{class:'po-path'},h('div',{class:'po-me'},h('span',{class:'po-who'},Mark(view,view.me),nameOf(view,view.me)),h('strong',null,view.sides?'Not in a bracket':'Seeds aren’t set yet'),h('p',null,view.sides?'No playoff game is saved for this team.':'Your path appears once Week '+(view.weeks[0]-1)+' is final.')));
  const seed=seedText(side,view.me);
- return h('div',{class:'po-path'},h('div',{class:'po-me'},h('span',{class:'po-who'},Mark(view,view.me),nameOf(view,view.me)),h('strong',null,headline(view,side)),h('p',null,side.list?view.season+' playoffs':SIDES[side.key].name+(seed?', seed '+seed:''))),
+ const firm=view.current&&!side.list&&possiblePlaces(side).get(view.me).length===1&&firstRoundPlaces(view).get(view.me).state==='provisional';
+ return h('div',{class:'po-path'},h('div',{class:'po-me'},h('span',{class:'po-who'},Mark(view,view.me),nameOf(view,view.me)),h('strong',null,headline(view,side)),h('p',null,side.list?view.season+' playoffs':SIDES[side.key].name+(seed?', seed '+seed:'')+(firm?' · provisional':''))),
   h('ol',{class:'po-steps','aria-label':view.current?'Your path':'Your '+view.season+' playoffs'},pathOf(view,view.me).steps.map((x,i)=>Step(view,side,x,i))));
 }
 
@@ -53,7 +54,7 @@ function gamesLeft(view,side,path){
 }
 function finish(view,side){
  const places=possiblePlaces(side).get(view.me),ranks=ranksOf(places),state=firstRoundPlaces(view).get(view.me).state;
- return Box('Where you can finish',h('strong',{class:'po-big'},ranksText(side.key,places)),h('small',null,state==='tied'?'Your last game is tied, and the league has no rule for that yet.':ranks.length>1?'Every place still possible in the '+SIDES[side.key].name+' bracket, whatever the scores are now.':state==='settled'?'Official.':'Provisional until scoring corrections close.'));
+ return Box(ranks.length>1||state==='tied'?'Where you can finish':'Where you finished',h('strong',{class:'po-big'},ranksText(side.key,places)),h('small',null,state==='tied'?'Your last game is tied, and the league has no rule for that yet.':ranks.length>1?'Every place still possible in the '+SIDES[side.key].name+' bracket, whatever the scores are now.':state==='settled'?'Official.':'Provisional. A scoring correction could still change it.'));
 }
 function picks(view){
  const mine=firstRoundPlaces(view).get(view.me),holder=currentHolder(view.snapshot,view.me),held=picksHeld(view,view.me),rounds=[...new Set(held.map(p=>p.round))],year=view.season+1,where=p=>p.places?placesText(p.places,p.round):'place not known yet';
@@ -65,9 +66,10 @@ function picks(view){
 function prizesBox(view,side){
  const open=prizesFor(view,view.me),highs=weeklyHighs(view),left=highs.filter(x=>x.open),won=highs.filter(x=>x.teams?.includes(view.me)),rule=view.payouts?.weeklyHigh,over=side.games.final.winner&&possiblePlaces(side).get(view.me).length===1;
  if(!view.payouts)return Box('Prize money',Note('The payouts for '+view.season+' aren’t settled in the league’s records.'));
- return Box('Prize money',h('ul',{class:'po-list'},open.map(p=>h('li',null,h('b',null,money(p.amount)),h('small',null,(over?'':'If you finish: ')+rankName(side.key,p.rank)))),
-  won.map(x=>h('li',null,h('b',null,money(x.each)),h('small',null,'Week '+x.week+' high score'+(x.teams.length>1?', shared':'')+(x.official==='official'?'':', provisional')))),
-  left.length?h('li',null,h('b',null,money(rule.amount)+' a week'),h('small',null,'High score in '+(left.length===1?'Week '+left[0].week:'Weeks '+left[0].week+(left.length===2?' and ':' to ')+left.at(-1).week)+'. Every team can win it.')):null),
+ const rows=[...open.map(p=>h('li',null,h('b',null,money(p.amount)),h('small',null,(over?'':'If you finish: ')+rankName(side.key,p.rank)))),
+  ...won.map(x=>h('li',null,h('b',null,money(x.each)),h('small',null,'Week '+x.week+' high score'+(x.teams.length>1?', shared':'')+(x.official==='official'?'':', provisional')))),
+  left.length?h('li',null,h('b',null,money(rule.amount)+' a week'),h('small',null,'High score in '+(left.length===1?'Week '+left[0].week:'Weeks '+left[0].week+(left.length===2?' and ':' to ')+left.at(-1).week)+'. Every team can win it.')):null].filter(Boolean);
+ return Box('Prize money',rows.length?h('ul',{class:'po-list'},rows):null,
   open.length?null:Note(side.key==='hawktuah'&&view.payouts.hawktuah.amount===0?'The Hawktuah Bowl pays what’s left in the pot, which is nothing this year.':'No bracket prize is left for you.'));
 }
 function watch(view){

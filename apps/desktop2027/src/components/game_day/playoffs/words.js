@@ -40,8 +40,9 @@ export function standingLines(view,weeks){
 }
 /** What is known about how firm a week's scores are. Never says official unless the copy was read after corrections closed. */
 export function standingLine(view,week){
- const r=resultStanding(view.snapshot,week),read=r.readAt===null?'':' Scores read '+dateLabel(r.readAt*1000)+'.';
- return r.state==='official'?'Week '+week+' is official.'+read+' Corrections closed '+dateLabel(r.closes*1000)+'.':'Week '+week+' is provisional. Scoring corrections can change it until Thursday morning, '+dateLabel(r.closes*1000)+'.'+read;
+ const r=resultStanding(view.snapshot,week),read=r.readAt===null?'':'scores read '+dateLabel(r.readAt*1000),closes=dateLabel(r.closes*1000);
+ if(r.state==='official')return 'Week '+week+' is official: '+(read?read+', after':'')+' scoring corrections closed '+closes+'.';
+ return 'Week '+week+' is provisional: '+(view.now<r.closes?(read?read+', and ':'')+'scoring corrections close the morning of '+closes+'.':(read?read+', ':'')+'before scoring corrections closed '+closes+'.');
 }
 export const scoreText=(g,id)=>f1(slotOf(g,id).points)+EN_DASH+f1(against(g,id).points);
 export const Section=({id,title,side,children,more=''})=>h('section',{class:('po-sec '+more).trim(),id,'aria-labelledby':id+'-h'},h('div',{class:'po-sec-h'},h('h3',{id:id+'-h'},title),side?h('p',{class:'po-aside'},side):null),children);
