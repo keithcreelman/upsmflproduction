@@ -5,6 +5,7 @@ import http from 'node:http';
 import { season } from './sample_league.mjs';
 import { createLocalPreview } from '../../scripts/preview_standings.mjs';
 import { HOSTED_HEADERS } from '../../scripts/lib/dist_config.mjs';
+import { buildCanonical3Way } from '../../../../worker/src/trade_3way_model.js';
 import { deskFrom, DESK, OLDER, NOT_THERE } from '../lib/desktop_answers.mjs';
 
 export const SIGN_IN = 'made+up/value==', ME = '0008', OTHER = '0002', NOW = Date.parse('2026-12-23T15:00:00Z');
@@ -30,6 +31,8 @@ export function simLeague() {
 
   const kickoff = Math.floor(NOW / 1000) + 3 * 86400, posts = [], mode = {}, gone = new Set();
   const L = { snapshot: s, posts, mode, now: NOW, patch: {}, bids: [], offers: { incoming: [], outgoing: [] }, window: 'bbid', nextId: 7, down: gone, used: {}, released: true,
+    // the trade block and three-team trades. market: false is the site as it is today: its door doesn't pass these two reads.
+    market: false, block: [], blockNotes: [], three: [],
     teams: Object.fromEntries(s.rows.map((r) => [r.franchiseId, s.rosters.rows.filter((p) => p.franchiseId === r.franchiseId).map((p) => {
       const c = s.contracts.rows.find((x) => x.playerId === p.playerId);
       return { id: p.playerId, status: p.rosterStatus, salary: '5000', contractYear: '1', contractStatus: c.contractStatus, contractInfo: 'CL 1| TCV 5K| AAV 5K' };
@@ -68,6 +71,10 @@ export function simLeague() {
     '/api/contracts/extension-options': options('extension', 'ext1'), '/api/contracts/mym-options': options('mym', 'mym2'),
     '/api/contracts/extension-status': () => ({ ok: true, status: 'unconfirmed' }), '/api/contracts/mym-status': () => ({ ok: true, status: 'unconfirmed' }),
   };
+  /** The league server's own function makes the answer, so the page is never tried against a shape written from memory. */
+  const threeView = (row) => buildCanonical3Way(row, { names: Object.fromEntries(s.rows.map((r) => [r.franchiseId, `Team ${r.franchiseId}`])), viewer: { fid: ME, isCommish: false, sessionFid: ME } });
+  mfl.tradeBait = () => ({ tradeBaits: L.block.length ? { tradeBait: L.block.length === 1 ? L.block[0] : L.block } : {} });
+  Object.assign(get, { '/api/trade-bait-notes': () => ({ ok: true, league_id: '74598', season: 2026, franchise_id: null, count: L.blockNotes.length, notes: L.blockNotes }), '/api/trades/3way': () => { const all = L.three.map(threeView); return { ok: true, three_way: all, trades: all }; } });
   const signed = (kind) => (b) => { const p = mine(b.player_id);
     if (b.option === 'ext2-loaded') { const t = two(b.player_id), last = t.aav_future * 2 - b.y2; Object.assign(p, { contractYear: '3', contractStatus: `Vet-Ext2-${b.y2 > last ? 'FL' : 'BL'}`, contractInfo: t.contract_info.replace(/Y2-.*?\|/, `Y2-${K(b.y2)}, Y3-${K(last)}|`) }); return { ok: true, status: 'applied' }; }
     const t = terms(kind, b.player_id); Object.assign(p, { contractYear: '2', contractStatus: t.status, contractInfo: t.contract_info }); return { ok: true, status: 'applied' }; };
@@ -86,6 +93,9 @@ export function simLeague() {
       note({ type: 'FREE_AGENT', transaction: `${b.add_pid},|${(b.drop_pids || []).map((x) => `${x},`).join('')}` }); return { ok: true, verified: true }; },
     '/api/contracts/extension': signed('extension'), '/api/contracts/mym': signed('mym'),
     '/commish-contract-update': (b) => { Object.assign(mine(b.player_id), { salary: String(b.salary), contractYear: String(b.contract_year), contractStatus: b.contract_status, contractInfo: b.contract_info }); return { ok: true, status: 'import_ok' }; },
+    '/api/trades/3way': (b) => { const id = `three-${L.nextId++}`, when = new Date(NOW).toISOString(), row = { id, league_id: '74598', season: '2026', initiator_fid: b.initiator.fid, initiator_name: b.initiator.name, team_b_fid: b.team_b.fid, team_b_name: b.team_b.name, team_b_state: 'pending', team_c_fid: b.team_c.fid, team_c_name: b.team_c.name, team_c_state: 'pending',
+      legs_json: JSON.stringify(b.movements), extension_requests_json: JSON.stringify(b.extension_requests), notes: b.notes, status: 'collecting', created_at_utc: when, updated_at_utc: when }; L.three.push(row); return { ok: true, trade: threeView(row) }; },
+    '/api/trades/3way/cancel': (b) => { const row = L.three.find((x) => x.id === b.id); if (!row) return { ok: false, error: 'Not found.' }; Object.assign(row, { status: 'cancelled', failure_reason: 'cancelled_by_initiator' }); return { ok: true, trade: threeView(row) }; },
     '/api/trades/compliance-preview': () => ({ ok: true, compliance }),
     '/api/trades/proposals': (b) => { L.lastOffer = b; const side = (id) => (b.payload?.teams || []).find((t) => String(t.franchise_id).padStart(4, '0') === id), give = side(ME), take = side(b.to_franchise_id);
       L.offers.outgoing.push({ trade_id: String(L.nextId++), from_franchise_id: ME, to_franchise_id: b.to_franchise_id, will_give_up: b.will_give_up ?? tokens(give?.selected_assets), will_receive: b.will_receive ?? tokens(take?.selected_assets) }); return { ok: true }; },
@@ -102,6 +112,7 @@ export function simLeague() {
     if (method === 'GET') {
       L.asked.push(u.pathname + u.search);
       if (DOOR.includes(u.pathname) || (!L.released && OLDER.includes(u.pathname))) return [403, { ok: false }, { 'x-relay-refused': 'not_offered' }];
+      if (!L.market && (u.searchParams.get('TYPE') === 'tradeBait' || ['/api/trade-bait-notes', '/api/trades/3way'].includes(u.pathname))) return [403, { ok: false }, { 'x-relay-refused': 'not_offered' }];
       if (DESK.includes(u.pathname)) { if (!L.released) return NOT_THERE; if (gone.has(u.pathname)) return [503, { ok: false, status: 'unavailable', reason: 'x', message: 'x' }]; if (u.searchParams.get('MFL_USER_ID') !== SIGN_IN) return [401, { ok: false, status: 'refused', reason: 'signed_out', message: 'Sign in.' }]; return [200, desk[u.pathname](u.searchParams)]; }
     }
     const type = u.searchParams.get('TYPE'), what = type || u.pathname;

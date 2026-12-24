@@ -37,11 +37,13 @@ export const putSalary = (draft, from, to, dollars) => change(draft, (d) => { if
 export const putExtension = (draft, playerId, years) => change(draft, (d) => { if (years) d.ext[playerId] = years; else delete d.ext[playerId]; });
 export const isEmpty = (draft) => draft.teams.every((t) => ['players', 'picks', 'salary'].every((k) => !Object.keys(draft.gives[t][k]).length));
 
+/** Salary nobody put in the trade is a true $0. */
+const sent = (side, to) => (Object.hasOwn(side.salary, to) ? side.salary[to] : 0);
 /** Every hand-over from one team to another: [{ from, to, players, picks, salary }]. Only the ones with something in them. */
 export function legs(draft) {
   return draft.teams.flatMap((from) => draft.teams.filter((to) => to !== from).map((to) => {
     const g = draft.gives[from], going = (kind) => Object.keys(g[kind]).filter((x) => g[kind][x] === to);
-    return { from, to, players: going('players'), picks: going('picks'), salary: g.salary[to] ?? 0 };
+    return { from, to, players: going('players'), picks: going('picks'), salary: sent(g, to) };
   })).filter((l) => l.players.length || l.picks.length || l.salary !== 0);
 }
 
@@ -230,7 +232,7 @@ export { seconds as listed };
 
 // ---------- between the pages ----------
 /** One side of a two-team trade in the older shape: { players, picks, salary }. */
-export const sideFrom = (draft, from) => { const to = draft.teams.find((t) => t !== from), g = draft.gives[from]; return { players: Object.keys(g.players), picks: Object.keys(g.picks), salary: g.salary[to] ?? 0 }; };
+export const sideFrom = (draft, from) => { const to = draft.teams.find((t) => t !== from), g = draft.gives[from]; return { players: Object.keys(g.players), picks: Object.keys(g.picks), salary: sent(g, to) }; };
 export function fromSides(me, partner, { mine, theirs, ...more }) {
   const d = newDraft([me, partner], more), fill = (from, to, s) => { for (const p of s.players) d.gives[from].players[p] = to; for (const p of s.picks) d.gives[from].picks[p] = to; if (s.salary) d.gives[from].salary[to] = s.salary; };
   fill(me, partner, mine); fill(partner, me, theirs); return d;
@@ -242,4 +244,4 @@ export function toPlan(draft) {
   const [me, fid] = draft.teams, a = sideFrom(draft, me), b = sideFrom(draft, fid);
   return { k: 'trade', fid, out: a.players, in: b.players, po: a.picks.map(planKey), pi: b.picks.map(planKey), cs: a.salary, cg: b.salary };
 }
-export const fromPlan = (me, m) => fromSides(me, m.fid, { mine: { players: m.out, picks: (m.po ?? []).map(marketRef), salary: m.cs ?? 0 }, theirs: { players: m.in, picks: (m.pi ?? []).map(marketRef), salary: m.cg ?? 0 } });
+export const fromPlan = (me, m) => fromSides(me, m.fid, { mine: { players: m.out, picks: (m.po ?? []).map(marketRef), salary: m.cs }, theirs: { players: m.in, picks: (m.pi ?? []).map(marketRef), salary: m.cg } });

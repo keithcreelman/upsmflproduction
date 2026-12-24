@@ -20,6 +20,7 @@ import { tagBoard, tagEstimate } from '../data/tag_plan.js';
 import { tagSide, tagText } from '../data/tag_prices.js';
 import { penaltyFrom, optionsFrom, waiversFrom } from './answers.js';
 import { listStarters } from './reads.js';
+import { marketActions } from './market_actions.js';
 
 const OFF = 'Sending is turned off in this version. Nothing was sent.';
 const PLAN_KEPT_MS = 5 * 60 * 1000;
@@ -29,12 +30,13 @@ export const AVAILABLE = Object.freeze([
   Object.freeze({ id: 'extension', name: 'Extend a contract' }), Object.freeze({ id: 'restructure', name: 'Restructure a contract' }), Object.freeze({ id: 'tag', name: 'Tag a player' }),
   Object.freeze({ id: 'mym', name: 'Make an MYM contract' }),
   Object.freeze({ id: 'waiver_bids', name: 'Set or withdraw waiver bids' }), Object.freeze({ id: 'add_player', name: 'Add a free agent' }),
-  Object.freeze({ id: 'trade_offer', name: 'Offer a trade or counter one' }), Object.freeze({ id: 'trade_answer', name: 'Accept, decline or cancel a trade offer' }),
+  Object.freeze({ id: 'trade_offer', name: 'Offer a trade or counter one' }), Object.freeze({ id: 'trade_answer', name: 'Accept, reject or cancel a trade offer' }),
+  Object.freeze({ id: 'three_team_trade', name: 'Offer a three-team trade' }), Object.freeze({ id: 'three_team_cancel', name: 'Call off a three-team trade' }), Object.freeze({ id: 'trade_block', name: 'Change your trade block' }),
 ]);
 /** What the phone app can't do either, or what wasn't brought over. Never offered as working. */
 export const NOT_AVAILABLE = Object.freeze([
   ['rookie_option', 'Choose a rookie option year'], ['auction_contract', 'Set the years on an auction win'], ['auction_bid', 'Bid or nominate in an auction'],
-  ['rookie_pick', 'Make a rookie draft pick'], ['three_team_trade', 'Three-team trades'],
+  ['rookie_pick', 'Make a rookie draft pick'],
 ].map(([id, name]) => Object.freeze({ id, name, why: 'This can’t be done here yet.' })));
 
 const MOVES = Object.freeze({ drop: 'drop_player', to_ir: 'deactivate_ir', from_ir: 'activate_ir', to_taxi: 'demote_taxi', from_taxi: 'promote_taxi' });
@@ -42,7 +44,7 @@ const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const ids = (list) => (Array.isArray(list) ? list.map(String) : []);
 
 /** league: the data the pages read; its dates, deadline averages and season scores decide what a restructure or tag may be. */
-export function createActions({ phone, session, reads, now = Date.now, setTimeout: wait = globalThis.setTimeout, league = () => LEAGUE }) {
+export function createActions({ phone, session, reads, now = Date.now, setTimeout: wait = globalThis.setTimeout, league = () => LEAGUE, extensionOf = null }) {
   const { U, cfg, loader } = phone;
   const inside = new WeakMap();   // plan → what is needed to send it; a page never sees or changes it
   const busy = new Set();
@@ -233,8 +235,9 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
         } };
     },
 
-    // ---- two-team trade: { to, give: ['P_<player>' | 'FP_<team>_<season>_<round>'], get, capGive?, capGet? (thousands), note?, counterOf?, overCapOk? } ----
-    async trade_offer({ to, give, get, capGive = 0, capGet = 0, note = '', counterOf, overCapOk }) {
+    // ---- two-team trade: { to, give: ['P_<player>' | 'FP_<team>_<season>_<round>'], get, capGive?, capGet? (thousands), note?, counterOf?, overCapOk?, ext? } ----
+    // ext: extensions that go with the trade, [{ playerId, from, to, years }] (market_actions.js)
+    async trade_offer({ to, give, get, capGive = 0, capGet = 0, note = '', counterOf, overCapOk, ext = [] }) {
       const { S, fid } = await trading(); const T = U.trades; const other = `0000${String(to || '')}`.slice(-4);
       if (other === fid || !S.model.teams.some((t) => t.id === other)) stop('Choose another team.');
       const gate = T.gate(S, now()); if (!gate.ok) stop(gate.text);
@@ -246,7 +249,8 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
       const B = T.build(S, fid); if (!B.ready) stop('Choose something from each side.');
       if (B.give.length !== new Set(ids(give)).size || B.get.length !== new Set(ids(get)).size) stop('Something in this trade isn’t available from that team.');
       if (B.capGive !== S.tr.d.capGive || B.capGet !== S.tr.d.capGet) stop('That’s more cap money than half the salary being traded.');
-      const lines = [`You send: ${label(S, B.give, B.capGive)}`, `You get: ${label(S, B.get, B.capGet)}`];
+      const more = await forMarket.extensions(S, fid, ext); B.body.payload.extension_requests = more.requests;
+      const lines = [`You send: ${label(S, B.give, B.capGive)}`, `You get: ${label(S, B.get, B.capGet)}`, ...more.lines];
       if (SENDS_ENABLED === true) {   // the league's own cap and contract check is a request the relay does not pass, so it waits for sending
         const r = await U.submit.trades.check(cfg, fid, B.movements).catch(() => null); const c = r && r.ok && r.body && r.body.ok !== false && r.body.compliance;
         if (!c) stop(T.why(r, 'The league couldn’t check this trade.'));
@@ -268,16 +272,16 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
 
     // ---- { offerId, answer: accept | decline | cancel } ----
     async trade_answer({ offerId, answer }) {
-      const { S, fid } = await trading(); const verb = { accept: 'accept', decline: 'reject', cancel: 'revoke' }[answer] || stop('Choose accept, decline or cancel.');
+      const { S, fid } = await trading(); const verb = { accept: 'accept', decline: 'reject', cancel: 'revoke' }[answer] || stop('Choose accept, reject or cancel.');
       const T = U.trades; const o = findOffer(await offers(S, fid), offerId); const x = T.offerSides(S, o.raw, fid);
-      if (o.incoming === (answer === 'cancel')) stop(o.incoming ? 'This offer was made to you. You can accept or decline it.' : 'You made this offer. You can only cancel it.');
+      if (o.incoming === (answer === 'cancel')) stop(o.incoming ? 'This offer was made to you. You can accept or reject it.' : 'You made this offer. You can only cancel it.');
       const side = (toks) => toks.map((t) => T.tokenLabel(S, t)).join(', ') || 'nothing'; const lines = [`You send: ${side(x.give)}`, `You get: ${side(x.get)}`];
       if (verb === 'accept') {
         const gate = T.gate(S, now()); if (!gate.ok) stop(gate.text);
         if (SENDS_ENABLED === true) { const r = T.review(await U.submit.trades.action(cfg, fid, 'preview', o.id, '').catch(() => null)); if (r.state !== 'ok') stop(r.why); if (!r.data.canAccept) stop(r.data.message || 'This trade can’t be accepted now.'); } else lines.push('The league’s cap and contract check hasn’t been run.');
         lines.push('Can’t be undone.');
       }
-      return { key: `${fid}:trades`, fid, title: { accept: 'Accept this trade', decline: 'Decline this trade', cancel: 'Cancel your offer' }[answer], confirm: { accept: 'Accept trade', decline: 'Decline', cancel: 'Cancel offer' }[answer], lines, danger: verb === 'accept',
+      return { key: `${fid}:trades`, fid, title: { accept: 'Accept this trade', decline: 'Reject this offer', cancel: 'Cancel your offer' }[answer], confirm: { accept: 'Accept trade', decline: 'Reject offer', cancel: 'Cancel offer' }[answer], lines, danger: verb === 'accept',
         async run() {
           let r = null; try { r = await U.submit.trades.action(cfg, fid, verb, o.id, ''); } catch (e) { if (e && e.local) throw e; }
           const b = (r && r.body) || {};
@@ -309,7 +313,8 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
     return result(r);
   }
 
-  async function contract({ playerId, kind, option, first, forSeason, estimate }) {
+  /** keep: is given the agreed terms with MFL's contract text, for an extension that goes with a trade. The text never reaches a page. */
+  async function contract({ playerId, kind, option, first, forSeason, estimate }, keep = null) {
     const { S, team, fid } = await ready(); const p = mine(team, playerId); const ext = kind === 'extension';
     if (forSeason > Number(S.model.season)) throw new Early(notOpenYet(forSeason));
     const path = ext ? '/api/contracts/extension-options' : '/api/contracts/mym-options'; const box = ext ? 'ox' : 'om'; const rules = ext ? U.ownerExt : U.ownerMym;
@@ -334,7 +339,7 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
     C.choose(option); if (X.opt !== option) stop('That length isn’t available for him.');
     if (option === 'ext2-loaded') { C.typed(String(first)); const L = X.res.options.find((o) => o.key === option); const pv = rules.loadedPreview(L.constraints, X.y2 == null ? 0 : X.y2); if (pv.error) stop(pv.error); if (pv.y2 !== Number(first)) stop('Use whole thousands.'); }
     C.review(); const c = rules.chosen(X); if (X.step !== 'confirm' || !c) stop('Those terms couldn’t be worked out.');
-    const season = Number(S.model.season);
+    const season = Number(S.model.season); keep?.(c);
     return { key: `${fid}:player:${p.id}`, fid, title: ext ? `Extend ${p.name}` : `MYM contract: ${p.name}`, confirm: ext ? 'Extend him' : 'Make the contract', danger: true,
       terms: Object.freeze({ years: Object.freeze(c.years.map((amount, i) => Object.freeze({ season: season + i, amount }))), total: c.tcv, guaranteed: c.gtd }),
       lines: [...c.years.map((v, i) => `${season + i}: ${money(v)}`), `Total ${money(c.tcv)}, guaranteed ${money(c.gtd)}`, ...(limit ? [`Mid-year deals used so far: ${limit.used} of ${limit.max}.`] : []),
@@ -389,6 +394,9 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
     const text = [r && r.text, r && r.reason].filter(Boolean).join(' ');
     return r && r.state === 'confirmed' ? say('confirmed', text) : r && r.state === 'refused' ? say('refused', text || 'Nothing changed on MFL.') : say('not_confirmed', text || 'Check MFL before trying again.');
   }
+
+  const forMarket = marketActions({ U, cfg, SENDS: SENDS_ENABLED === true, now, reads, league, trading, contract, stop, say, money, nameOf, vague, extensionOf });
+  Object.assign(build, forMarket.builders);
 
   async function prepare(id, args = {}) {
     const missing = NOT_AVAILABLE.find((a) => a.id === id); if (missing) return no(missing.why, { notAvailable: true });

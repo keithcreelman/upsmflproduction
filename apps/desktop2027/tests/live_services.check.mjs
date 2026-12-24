@@ -334,7 +334,7 @@ test('through the real relay: which reads and reviews work on the private site t
     const connect = createConnect({ server: site, ask: async (at, init) => { const r = await relay.fetch(new Request(`${site}${at}`, { method: init.method, headers: init.headers })); const why = r.headers.get('x-relay-refused'); if (why) refusals.add(`${at.split('?')[0]} ${why}`); return r; } });
     const o = await open(L, { connect }); const who = await o.session.check(); assert.equal(who.fid, '0001', who.why); const states = {};
     for (const r of READS) states[r] = (await o.reads.load(r)).state;
-    const waiting = ['nextSeason', 'myOffers', 'addsNow', 'cutPrices', 'midYear', 'restructures', 'deadlines']; for (const n of waiting) assert.equal(states[n], 'unavailable', n);   // the league server doesn't have them yet
+    const waiting = ['nextSeason', 'myOffers', 'addsNow', 'cutPrices', 'midYear', 'restructures', 'deadlines', 'tradeBlock', 'threeTeam']; for (const n of waiting) assert.equal(states[n], 'unavailable', n);   // the league server doesn't have them yet, or this site's door doesn't pass them (the last two)
     assert.equal((await o.reads.load('extensionTerms', { playerId: '100' })).state, 'unavailable');
     const byPlayer = ['playerBio', 'playerBios', 'playerSeasons', 'playerBox', 'positionPool', 'allowed'];   // each needs a player, a position or points allowed; the next test asks them properly
     for (const [n, s] of Object.entries(states)) if (n !== 'extensionTerms' && !waiting.includes(n) && !byPlayer.includes(n)) assert.equal(s, 'ready', n);

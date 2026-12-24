@@ -7,16 +7,18 @@
 // `readAt` is when the shown data was read (never when a refresh was tried). A value the source left out is null, never 0 and never an empty list.
 // Built on the phone app's loader and roster model; what leaves here is reduced to league data (no owner names, contacts or messages).
 import { waiversFrom } from './answers.js';
+import { blockFrom, threeFrom } from './market_reads.js';
 import { seasonGames, pointsAllowed, gameNotes, STAT_GROUPS } from '../data/player_stats.js';
 const MIN = 60 * 1000;
 export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contracts: 5 * MIN, adjustments: 5 * MIN, nextSeason: 10 * MIN, schedule: 6 * 60 * MIN, scores: 5 * MIN,
   laterLineups: 5 * MIN, liveScores: MIN, standings: 10 * MIN, players: 6 * 60 * MIN, transactions: 5 * MIN, injuries: 5 * MIN, games: 5 * MIN, gameNotes: 30 * MIN, myBids: 2 * MIN, projections: 30 * MIN, allScores: 60 * MIN,
+  tradeBlock: 5 * MIN, threeTeam: MIN,   // every team's trade block; the three-team trades this owner is part of
   // the league's own answers (answers.js): "unavailable" until the league server has them, and asked only by the page that needs one
   myOffers: MIN, addsNow: MIN, cutPrices: 5 * MIN, extensionTerms: 5 * MIN, midYear: 5 * MIN, restructures: 5 * MIN, deadlines: 60 * MIN,
   // one player's page: who he is, his earlier seasons, his weekly statistics, everyone's season statistics at his position, the NFL schedule and what defenses allow
   playerBio: 6 * 60 * MIN, playerBios: 6 * 60 * MIN, playerSeasons: 6 * 60 * MIN, playerBox: 30 * MIN, positionPool: 60 * MIN, nflGames: 30 * MIN, allowed: 60 * MIN });
 const OWN = ['myOffers', 'addsNow', 'cutPrices', 'extensionTerms', 'midYear', 'restructures', 'deadlines', 'nextSeason'];
-const PERSONAL = ['myBids', ...OWN];   // the signed-in owner's own: dropped the moment the sign-in changes
+const PERSONAL = ['myBids', 'threeTeam', ...OWN];   // the signed-in owner's own: dropped the moment the sign-in changes
 const CORE = ['league', 'rosters', 'contracts', 'adjustments'];
 const WEEKLY = ['scores', 'laterLineups', 'liveScores', 'games', 'gameNotes', 'projections', 'allScores'];
 /** MFL's lineups with every team's starters as a list of players. When MFL lists no players for a team it can still name its starters in one string, and the phone app's code reads only the list. */
@@ -193,6 +195,13 @@ export function createReads({ phone, now = Date.now }) {
     transactions: async (args, force) => shaped(await loader.loadTransactions(force), (d) => ({ rows: arr(d.transactions.transaction).map(plain) })),
     // the owner's own waiver bids, as MFL holds them; null is "couldn't be read", an empty list is "none"
     myBids: async () => { if (!U.submit.token()) return { state: 'error', error: 'signed out' }; const r = await U.submit.waivers.pending(phone.cfg); return r.ok ? shaped({ state: 'ok', data: r.body }, (d) => { const g = U.market.pendRounds(d); return g && { groups: g }; }) : { state: 'error', error: `HTTP ${r.status}` }; },
+    // Every team's trade block from MFL, with the league's own notes beside the names. Without the notes the block still shows, and says so.
+    tradeBlock: async () => {
+      const bait = await phone.read('/api/mfl-export', { TYPE: 'tradeBait', YEAR: phone.cfg.season, JSON: 1 }).catch(() => null); if (bait?.status !== 200) return { state: 'error', error: bait ? `HTTP ${bait.status}` : 'No answer' };
+      const notes = await phone.read('/api/trade-bait-notes', { year: phone.cfg.season }).catch(() => null);
+      return shaped({ state: 'ok', data: bait.body }, (d) => blockFrom(d, notes?.status === 200 ? notes.body : null, Number(phone.cfg.season)));
+    },
+    threeTeam: async () => { const who = await U.submit.whoami(phone.cfg).catch(() => null), me = who?.signedIn ? who.fid : null; if (!me) return { state: 'error', error: 'signed out' }; const r = await U.submit.trades.threeList(phone.cfg, me); return r.ok ? shaped({ state: 'ok', data: r.body }, (d) => threeFrom(d, me, Number(phone.cfg.season))) : { state: 'error', error: `HTTP ${r.status}` }; },
     // the offers waiting on this owner and the ones they made. Whose they are comes from the sign-in, never from the page.
     myOffers: async (args, force, asked) => shaped(await own('tradeOffers', {}, asked), (d) => offersOf(d, d.franchiseId)),
     // what the league says can be done with each free agent right now, by the phone's own rule. Never worked out from the clock.
@@ -276,7 +285,7 @@ export function createReads({ phone, now = Date.now }) {
   return Object.freeze({
     load, snapshot, subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     /** After anything was sent: what is held may no longer be true, so the next use asks again and nothing old is treated as ready. */
-    invalidate: () => { coreGen++; core = null; for (const [k, r] of [...kept]) if ([...CORE, 'transactions', 'laterLineups', ...PERSONAL].includes(k.split(':')[0])) kept.set(k, { ...r, outdated: true, loading: false, promise: null }); },
+    invalidate: () => { coreGen++; core = null; for (const [k, r] of [...kept]) if ([...CORE, 'transactions', 'laterLineups', 'tradeBlock', ...PERSONAL].includes(k.split(':')[0])) kept.set(k, { ...r, outdated: true, loading: false, promise: null }); },
     /** For src/live/actions.js only: the phone's own model of the last roster read. */
     /** The league's own adjustment entries from the last roster read, for parseTeamRows() in src/data/cap_adjustments.js, which knows the reviewed names.
      *  null before a read; a team's rows are null when its entries didn't load. `explanation` is for matching only and is never drawn. */
