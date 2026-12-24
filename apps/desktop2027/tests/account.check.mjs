@@ -19,7 +19,7 @@ function device(L, { alerts = false, disk = new Map(), at = day(20), token = () 
   /** Lets everything that was going to happen, happen. */
   D.settle = async () => { for (let i = 0, idle = 0; idle < 4 && i < 5000; i++) { if (waits.length) { waits.splice(0).forEach((fn) => fn()); idle = 0; } else idle++; await new Promise((r) => setImmediate(r)); } };
   D.signIn = async () => { const p = D.account.person(); await D.settle(); await p; await D.settle(); }; D.look = async () => { const p = D.account.look(); await D.settle(); await p; await D.settle(); };
-  Object.defineProperty(D, 'book', { get: () => planBook(store, person, 2027) }); D.names = () => D.book.plans.map((p) => p.n).sort(); D.stars = (ids) => store.set('watchlist.' + person, ids); return D;
+  Object.defineProperty(D, 'book', { get: () => planBook(store, person, 2027) }); D.names = () => D.book.plans.map((p) => p.n).sort(); D.stars = (ids) => { const p = ownPlace(store); p.store.set(p.key('watchlist.' + person), ids); }; return D;
 }
 /** Two devices that agree: one plan “Spring”, one scenario with a check, a watch list. */
 async function pair() {
@@ -38,7 +38,7 @@ test('first sign-in: no is remembered, nothing is sent, and it still says this b
   again.account.turn(true); await again.settle(); assert.deepEqual(L.names(), ['Summer']);
 });
 test('first sign-in on a second device: nothing to offer, so the account’s things come in and that is said; the blank plan it started with is not kept', async () => {
-  const { L, a, b } = await pair(); assert.deepEqual(b.names(), ['Spring']); assert.deepEqual(b.book.plan.moves, [cut('1')]); assert.deepEqual([b.book.saved.length, b.book.checks.length], [1, 1]); assert.deepEqual(b.book.saved[0].snap, SNAP); assert.deepEqual([...b.disk.keys()].filter((k) => /watch/.test(k)), ['ups2.f0.watchlist.0001']); assert.equal(b.account.status().state, 'saved');
+  const { L, a, b } = await pair(); assert.deepEqual(b.names(), ['Spring']); assert.deepEqual(b.book.plan.moves, [cut('1')]); assert.deepEqual([b.book.saved.length, b.book.checks.length], [1, 1]); assert.deepEqual(b.book.saved[0].snap, SNAP); assert.deepEqual([...b.disk.keys()].filter((k) => /watch/.test(k)), ['ups2.f0.watchlist.0001.by.0001']); assert.equal(b.account.status().state, 'saved');
   assert.equal(L.saves().length, 0); await b.look(); await a.look(); assert.equal(L.saves().length, 0, 'neither sends anything back');
   const c = device(L); await c.signIn(); assert.match(c.heard.join(), /^Brought in from your account: “Spring”, “As it was”, watchlist\.$/);
 });
@@ -68,7 +68,7 @@ test('eight plans already: no copy can be made, and choosing one changes nothing
 test('a watch list or settings changed on both: put together, keep mine, or take the other', async () => {
   for (const [choice, want] of [['together', ['7', '8', '9']], ['mine', ['7', '9']], ['theirs', ['7', '8']]]) {
     const { a, b } = await pair(); b.stars(['7', '8']); await b.settle(); a.stars(['7', '9']); await a.settle(); const [c] = a.account.choices; assert.equal(c.key, 'watchlist'); a.account.choose('watchlist', choice); await a.settle(); await b.look();
-    for (const d of [a, b]) assert.deepEqual([...d.store.get('watchlist.0001')].sort(), want, choice); assert.equal(a.account.status().state, 'saved');
+    for (const d of [a, b]) assert.deepEqual([...d.store.get('watchlist.0001.by.0001')].sort(), want, choice); assert.equal(a.account.status().state, 'saved');
   }
 });
 test('deleting here deletes it on the account; its checks go with a scenario; undo puts it back', async () => {

@@ -1,6 +1,7 @@
 // App state: the one place that knows who is being viewed, which simulated scenario runs, and what the person dismissed.
 // Everything persisted goes through core/store.js (localStorage only). Subscribers are told after every change.
 import { store } from './store.js';
+import { keysHere } from './whose.js';
 import { loadPrefs, savePrefs, applyPrefs, loadHome, saveHome, resetHome, loadAlertPrefs, saveAlertPrefs } from './prefs.js';
 import { SIM_FRANCHISES, franchiseById, DEFAULT_VIEWING_AS } from '../data/sim_franchises.js';
 import { DEFAULT_SCENARIO, scenarioById } from '../data/sim_scenarios.js';
@@ -36,6 +37,6 @@ export function resetDismissed() { state.dismissed = new Set(); store.remove('di
 export function recheck() { state.attempt += 1; notify(); }
 /** The simulated alert check takes a moment; until it ends the header says "checking", never zero (NA12). */
 export function settleAlerts(ms = 350) { setTimeout(() => { state.alertsReady = true; notify(); }, ms); }
-/** What this browser keeps for the test site, for the Settings "Local work" list. */
-export const localKeys = () => store.keys();
+/** What this browser keeps for the person here now, and what is nobody's: the Settings list, and all that "Clear everything" clears. */
+export const localKeys = () => keysHere(store);
 export function clearLocal(keys) { keys.forEach((k) => store.remove(k)); }

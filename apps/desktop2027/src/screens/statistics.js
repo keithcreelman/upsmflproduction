@@ -100,7 +100,7 @@ const isView=v=>v&&typeof v.name==='string'&&v.name&&Object.hasOwn(LEDGERS,v.sec
  &&PERIODS.some(p=>p[0]===v.period?.kind)&&Array.isArray(v.hidden)&&typeof v.sort?.key==='string'&&['asc','desc'].includes(v.sort.dir)
  &&(v.season==null||Number.isInteger(v.season))&&(v.set===undefined||typeof v.set==='string')&&(v.each===undefined||['total','game'].includes(v.each));   // views saved before these existed don't have them
 /** Saved views for one franchise. Anything unreadable in storage is skipped, never guessed. */
-const viewPlace=(id,from)=>{if(from)return {store:from,key:viewKey(id)};const p=ownPlace(store,id);return {store:p.store,key:p.key(viewKey(id))};};
+const viewPlace=(id,from)=>{if(from)return {store:from,key:viewKey(id)};const p=ownPlace(store);return {store:p.store,key:p.key(viewKey(id))};};
 export const savedViews=(id,from)=>{const p=viewPlace(id,from),v=p.store.get(p.key,[]);return Array.isArray(v)?v.filter(isView):[];};
 /** Saves a view under its name. The same name replaces the earlier one; returns false when the list is full. */
 export function saveView(id,view,to){const rest=savedViews(id,to).filter(v=>v.name!==view.name);if(rest.length>=VIEW_LIMIT)return false;const p=viewPlace(id,to);p.store.set(p.key,[...rest,view]);return true;}

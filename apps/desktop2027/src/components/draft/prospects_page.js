@@ -7,6 +7,7 @@ import {StatePanel} from '../state/state.js';
 import {toggles} from '../player/browse.js';
 import {Note} from '../../screens/shared.js';
 import {store} from '../../core/store.js';
+import {ownThings} from '../../core/whose.js';
 import {announce,releaseAnnouncement} from '../../core/announcer.js';
 import {playerIndex,searchKey} from '../../data/player_index.js';
 import {POSITIONS,plural,snapshotDateLabel} from '../../format/index.js';
@@ -18,13 +19,13 @@ import {slotLabel} from './draft_model.js';
 import {fname,select,search,heading,quiet,button,StackTable,playerName,saveFile,redraw} from './bits.js';
 /** The lists an owner can work from. A list that isn't here is left out, never faked. */
 export function lists(snapshot,franchiseId){
- const year=snapshot.season+1,mine=store.get('draftlist.'+franchiseId+'.'+year),own=mine&&Array.isArray(mine.rows)?mine.rows.filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'):[];
+ const year=snapshot.season+1,mine=ownThings(store).get('draftlist.'+franchiseId+'.'+year),own=mine&&Array.isArray(mine.rows)?mine.rows.filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'):[];
  return [own.length?{id:'mine',label:'My own list',year,real:null,rows:own}:null,
   DRAFT_BOOK?{id:String(DRAFT_BOOK.rookies.year),label:DRAFT_BOOK.rookies.year+' class',year:DRAFT_BOOK.rookies.year,real:true,asOf:DRAFT_BOOK.rookies.asOf,rows:publishedOrder(DRAFT_BOOK.rookies.rows)}:null,
   {id:'sample',label:year+' class (sample players)',year,real:false,rows:sampleClass()}].filter(Boolean);
 }
-export const saveOwnList=(franchiseId,year,rows)=>store.set('draftlist.'+franchiseId+'.'+year,{v:1,rows});
-export const dropOwnList=(franchiseId,year)=>store.remove('draftlist.'+franchiseId+'.'+year);
+export const saveOwnList=(franchiseId,year,rows)=>ownThings(store).set('draftlist.'+franchiseId+'.'+year,{v:1,rows});
+export const dropOwnList=(franchiseId,year)=>ownThings(store).remove('draftlist.'+franchiseId+'.'+year);
 export const nflSpot=p=>p.nfl?'Round '+p.nfl[0]+', pick '+p.nfl[1]:null;
 /** One of the six statuses, and the UPS pick when he was drafted. A list we can't match to MFL is Not verified. */
 export function leagueStatus(p,list,snapshot,index){

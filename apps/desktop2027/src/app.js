@@ -57,6 +57,7 @@ import { store } from './core/store.js';
 import { LEAGUE_LINKS } from './data/league_links.js';
 import { isCommissioner, onCommissioner, useCommissioner } from './components/commissioner/access.js';
 import { itemsNow, useDates } from './components/commissioner/workspace.js';
+import { clearOldDrafts } from './components/market/trade_drafts.js';
 import { homeScreen } from './screens/home.js';
 import { settingsScreen, reportsScreen, phasesScreen, buildScreen, notFound, plannedScreen } from './screens/others.js';
 import { libraryScreen } from './screens/library.js';
@@ -93,7 +94,7 @@ const actions = {
   setAlertPrefs: S.setAlertPrefs, setFranchise: (id) => { stopCommissioner(); S.setFranchise(id); }, setScenario: S.setScenario, dismiss: S.dismissAlert, resetDismissed: S.resetDismissed,
   recheck: () => setTimeout(S.recheck, 300), configureAlerts: () => { location.hash = '#/settings'; },
   localKeys: S.localKeys,
-  clearAllLocal: (e) => confirmDialog({ title: 'Clear everything kept on this device?', body: 'This removes your preferences, Home layout, dismissed updates, saved plans and scenarios, report drafts and saved reports from this browser, for everyone who uses it. It cannot be undone.' + (savedAccount() ? ' What is saved to an account stays there, and comes back when its owner signs in.' : ''), confirm: 'Clear everything', opener: e && e.currentTarget, onConfirm: () => { S.clearLocal(S.localKeys()); location.reload(); } }),
+  clearAllLocal: (e) => confirmDialog({ title: 'Clear everything kept on this device?', body: (whose() === null ? 'This removes your preferences, Home layout, dismissed updates, saved plans and scenarios, report drafts and saved reports from this browser, for everyone who uses it.' : (whose() ? 'This removes your own plans, lists, drafts and reports from this browser, and' : 'This removes') + ' this browser’s own choices, such as its colors. What another owner keeps here stays.') + ' It cannot be undone.' + (savedAccount() ? ' What is saved to an account stays there, and comes back when its owner signs in.' : ''), confirm: 'Clear everything', opener: e && e.currentTarget, onConfirm: () => { clearOldDrafts(); S.clearLocal(S.localKeys()); location.reload(); } }),
   exportReports: () => {
     const blob = new Blob([exportQueueText()], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -268,7 +269,7 @@ async function start() {
   document.querySelector('.uskip').addEventListener('click', (e) => { e.preventDefault(); els.main.focus(); });
   // after a send: let a read that began before it finish, then read again
   setLive(live, async () => { if (refresh.current().updating || refresh.current().state === 'loading') await refresh.run(); return refresh.run({ force: true }); });
-  // an owner's own things on their own account as well as in this browser. With the switch off none of this exists and the browser keeps them as it always has
+  // an owner's own things on their own account as well as in this browser. With the switch off none of this exists and the browser keeps each owner's apart by itself (core/whose.js)
   if (SAVED_ITEMS_ENABLED && live.saved) startSaving(live.saved);
   useCommissioner(live.commissioner ?? null); if (live.commissioner) useDates((season) => live.session.phone.read('/api/league-events', { season, from: 'all', limit: 50 }).then((r) => (r?.status === 200 ? r.body : null)));
   const again = startRouter(onRoute);

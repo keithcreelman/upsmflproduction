@@ -64,7 +64,7 @@ export function PlayerButton(p,onOpen,{pos=false}={}){
 // ---------- watchlist and comparison picks ----------
 /** Players starred in this browser for one franchise. Real players are kept apart from the sample watchlist. */
 export function watchlist(franchiseId){
- const at=()=>{const p=ownPlace(store,franchiseId);return {store:p.store,key:p.key('watchlist.'+franchiseId)};};
+ const at=()=>{const p=ownPlace(store);return {store:p.store,key:p.key('watchlist.'+franchiseId)};};
  const ids=()=>{const p=at(),v=p.store.get(p.key,[]);return new Set(Array.isArray(v)?v.filter(x=>typeof x==='string'):[]);};
  return {ids,has:id=>ids().has(id),toggle(id){const list=ids();if(!list.delete(id))list.add(id);const p=at();p.store.set(p.key,[...list]);return list.has(id);}};
 }

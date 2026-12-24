@@ -42,7 +42,7 @@ export function createAccount({ client, store, who, seasons, now = Date.now, lat
   const record = () => { const r = store.get(recordKey(), null); return { v: 1, on: r?.on, items: isObject(r?.items) ? r.items : {}, gone: isObject(r?.gone) ? r.gone : {}, at: isObject(r?.at) ? r.at : {} }; };
   const note = (fn) => { const r = record(); fn(r); store.set(recordKey(), r); return r; };
   const agree = (key, version, mark) => { note((r) => { r.items[key] = { v: version, m: mark }; delete r.gone[key]; delete r.at[key]; }); stuck.delete(key); choices.delete(key); };
-  const own = () => personal(store), place = () => ownPlace(store, me);
+  const own = () => personal(store), place = () => ownPlace(store);
 
   // ---------- what is in this browser ----------
   const book = (season) => { const b = planBook(store, me, Number(season)); if (!minding.has(b)) { minding.add(b); b.watchDeleted((gone) => { if (b === planBook(store, me, Number(season))) deleted(season, gone); }); } return b; };
@@ -167,7 +167,7 @@ export function createAccount({ client, store, who, seasons, now = Date.now, lat
   const soon = () => { if (record().on !== true || !me) return; if (timer) return; timer = later(() => { timer = null; if (me && who() === me && record().on === true) run(phase === 'on' ? save : look); }, WAIT); };
   /** When each thing was last changed here, for the owner to compare with the account's own time. */
   const stamp = () => { const r = record(); if (r.on !== true) return; const late = [...here(r).values()].filter((u) => r.items[u.key]?.m !== u.mark && r.at[u.key]?.m !== u.mark); if (late.length) note((x) => { for (const u of late) x.at[u.key] = { m: u.mark, t: now() }; }); };
-  store.onSet?.((key) => { if (me && who() === me && !key.startsWith('account.') && (key === `plans.${me}.${seasons[0]}` || key === `plans.${me}.${seasons[1]}` || key === `watchlist.${me}` || key === `statsViews.${me}` || (alerts && key === `alertChoices.by.${me}`) || [...COLUMNS, ...SETTINGS].some((k) => key === `${k}.by.${me}`))) { stamp(); tell(); soon(); } });
+  store.onSet?.((key) => { if (me && who() === me && !key.startsWith('account.') && (key === `plans.${me}.${seasons[0]}` || key === `plans.${me}.${seasons[1]}` || key === `watchlist.${me}.by.${me}` || key === `statsViews.${me}.by.${me}` || (alerts && key === `alertChoices.by.${me}`) || [...COLUMNS, ...SETTINGS].some((k) => key === `${k}.by.${me}`))) { stamp(); tell(); soon(); } });
 
   // ---------- what the owner chose ----------
   async function choose(key, choice) {
