@@ -856,6 +856,32 @@
     return out;
   }
 
+  // How much of the list MFL has, and how much it doesn't. The worker marks each row; one it didn't mark is MFL's own.
+  function adjSplitChips(rows, isFuture) {
+    var sum = { on_mfl: 0, not_on_mfl: 0, checking: 0 }, why = { not_on_mfl: {}, checking: {} };
+    rows.forEach(function (r) {
+      var k = r.split || "on_mfl";
+      sum[k] += r.amount;
+      if (why[k] && r.split_label) why[k][r.split_label] = (why[k][r.split_label] || 0) + r.amount;
+    });
+    var names = function (k) {
+      var n = Object.keys(why[k]);
+      return n.length ? " (" + n.map(function (x) { return n.length > 1 ? x + " " + U.fmtUsd(why[k][x]) : x; }).join(", ") + ")" : "";
+    };
+    var chip = function (text) { return '<span class="chip">' + U.escapeHtml(text) + '</span>'; };
+    return (isFuture ? "" : chip("On MFL " + U.fmtUsd(sum.on_mfl))) + chip("Not on MFL yet " + U.fmtUsd(sum.not_on_mfl) + names("not_on_mfl")) +
+      (sum.checking ? chip("Being checked " + U.fmtUsd(sum.checking) + names("checking")) : "");
+  }
+  function adjLeftText(left) {
+    var by = {};
+    left.forEach(function (r) { (by[r.why] = by[r.why] || []).push(r); });
+    var parts = Object.keys(by).map(function (why) {
+      var xs = by[why], known = xs.every(function (r) { return r.amount != null; });
+      return xs.length + " charge" + (xs.length === 1 ? "" : "s") + " (" + (known ? U.fmtUsd(xs.reduce(function (a, r) { return a + U.safeInt(r.amount, 0); }, 0)) + ", " : "") + why + ")";
+    });
+    return parts.length ? "Not in the total: " + parts.join(", ") : "";
+  }
+
   function renderContractAdjustments(mount) {
     var box = document.createElement("div");
     box.className = "ups-m-adj";
@@ -905,6 +931,9 @@
             (j && j.error ? ' (' + U.escapeHtml(j.error) + ')' : '') + '. Pull to retry.</div></div>';
           return;
         }
+        // Charges carried between seasons: the worker says which rows MFL has (split) and what no total can count (left_out).
+        var left = ((isFuture ? j.left_out : j.carried && j.carried.left_out) || []).filter(function (r) { return !teamFilter || r.franchise_id === teamFilter; });
+        var showSplit = isFuture || !!(j.carried && j.carried.any);
         // Normalize both response shapes (next-season's by_fid/items vs
         // season's flat rows[]) into one common row list before rendering.
         var rows = [];
@@ -917,7 +946,7 @@
                 amount: U.safeInt(it.amount, 0), category: "cap_penalty",
                 label: it.player || ("Player " + it.player_id),
                 detail: it.dropped_at_iso ? U.safeStr(it.dropped_at_iso).slice(0, 10) : "",
-                note: "ledger only — not yet in MFL"
+                note: "ledger only — not yet in MFL", split: it.split || "not_on_mfl", split_label: it.split_label || ""
               });
             });
           });
@@ -936,12 +965,11 @@
             rows.push({
               franchise_id: it.franchise_id, franchise_name: it.franchise_name || ledgerTeam(it.franchise_id),
               amount: U.safeInt(it.amount, 0), category: it.category, label: it.label, detail: "",
-              note: it.state_exception || it.state_reason === "outcome_unknown" ? "being checked" : it.state === "held" ? "on hold" : "not on MFL yet"
+              note: it.split === "checking" ? "being checked" : U.safeStr(it.split_label).toLowerCase(), split: it.split, split_label: it.split_label
             });
           });
         }
-        var carriedWarn = isFuture || !j.carried ? "" : j.carried.ok === false ? "Some of last season's charges couldn't be read, so this list may be short."
-          : j.carried.not_in_total ? j.carried.not_in_total + " of last season's charges isn't counted yet: its amount or status is still being checked.".replace("isn't", j.carried.not_in_total === 1 ? "isn't" : "aren't").replace("its", j.carried.not_in_total === 1 ? "its" : "their") : "";
+        var carriedWarn = (!isFuture && j.carried && j.carried.ok === false ? "Some of last season's charges couldn't be read, so this list may be short. " : "") + adjLeftText(left);
         if (teamFilter) rows = rows.filter(function (r) { return r.franchise_id === teamFilter; });
 
         if (!rows.length) {
@@ -961,6 +989,7 @@
           (tradeSum ? '<span class="chip">Trade ' + U.fmtUsd(tradeSum) + '</span>' : '') +
           (penSum ? '<span class="chip">Penalty ' + U.fmtUsd(penSum) + '</span>' : '') +
           (otherSum ? '<span class="chip">Other ' + U.fmtUsd(otherSum) + '</span>' : '') +
+          (showSplit ? adjSplitChips(rows, isFuture) : '') +
         '</div>';
 
         rows.sort(function (a, b) { return Math.abs(b.amount) - Math.abs(a.amount); });

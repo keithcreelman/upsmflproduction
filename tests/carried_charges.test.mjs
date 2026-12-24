@@ -86,7 +86,7 @@ test("6. no cap year on record: never charged after the switch, and listed for r
   const n = await L.next("2027"), y = (await L.ledger("2027"))[2027];
   t.deepEqual(n.carried.needs_review.map((r) => [r.player_id, r.reason, r.penalty_amount]), [["104", "cap_year_not_on_record", 6000]]);
   t.equal(n.carried.total, 0);
-  t.equal(y.carried.needs_review.length, 1); t.match(y.note, /Not in this total: 1 charge whose amount or cap year isn't known yet/);
+  t.equal(y.carried.needs_review.length, 1); t.deepEqual(y.split.left_out.map((r) => [r.franchise_id, r.amount, r.why]), [["0004", 6000, "cap year not known yet"]]);
 });
 
 test("7. a cut recorded minutes before the switch is charged after it, even before the 2027 dates are saved", async () => {
@@ -137,7 +137,7 @@ test("10. the lists show the same money in 2027 before and after the switch", as
   t.equal(n1.grand_total, 0, "none of it is shown as 2028 money"); t.deepEqual(n1.rows, []);
   t.equal(led[2027].total, 16000); t.equal(led[2027].carried.total, 16000); t.equal(led[2028].total, 0);
   t.ok(led[2027].rows.every((r) => r.in_mfl === false));
-  t.match(led[2027].note, /carried from 2026 that aren't on MFL yet/);
+  t.equal(led[2027].list_label, "not on MFL yet"); t.ok(led[2027].rows.every((r) => r.split === "not_on_mfl"));
   const back = await L.next("2026");
   t.equal(back.ok, true, "2026 can still be looked up after the calendar moves on"); t.equal(back.grand_total, 16000);
   await L.postCuts("2027"); await L.postFines("2027");
@@ -165,7 +165,7 @@ test("12. lineup charges: labeled as posted by hand, never sent by the app, and 
   const n = await L.next("2026");
   t.equal(n.grand_total, 5000); t.deepEqual(n.rows.map((r) => [r.franchise_id, r.amount, r.posted_by_hand, r.in_mfl]), [["0004", 5000, true, false]]);
   t.match(n.rows[0].player, /Lineup violation, Week 9, offense 2 \(posted by hand\)/);
-  t.match((await L.ledger("2026"))[2027].note, /Lineup-violation charges are posted by hand/);
+  t.match((await L.ledger("2026"))[2027].note, /The commissioner posts lineup-violation charges by hand/);
   L.switchTo("2027"); L.calendar("2027");
   await L.postCuts("2027"); await L.postFines("2027");
   t.deepEqual(L.imports, []);
@@ -189,7 +189,7 @@ test("13. a lineup charge that can't be stated is unknown, never $0 and never in
   t.equal(n.grand_total, 0);
   t.deepEqual(n.needs_review.map((r) => [r.franchise_id, r.reason, r.penalty_amount]).sort(), [["0004", "owed_only_if_retained_by_vote", 10000],
     ["0005", "cap_year_not_on_record", 5000], ["0007", "lineup_penalty_not_recorded", null], ["0008", "lineup_penalty_not_recorded", null]]);
-  t.equal(y.needs_review.length, 4); t.match(y.note, /Not in this total: 4 charges/);
+  t.equal(y.needs_review.length, 4); t.deepEqual(y.split.left_out.map((r) => [r.franchise_id, r.why]).sort(), [["0004", "depends on a league vote"], ["0005", "cap year not known yet"], ["0007", "amount not known yet"], ["0008", "amount not known yet"]]);
 });
 
 test("14. a kind of charge that can't be read is named, so a short list never looks complete", async () => {
@@ -198,7 +198,7 @@ test("14. a kind of charge that can't be read is named, so a short list never lo
   L.env.UPS_MFL_DB.opts.beforeRun = (sql) => { if (/ups_lineup_rulings/.test(sql)) throw new Error("D1_ERROR: timeout"); };
   const n = await L.next("2026");
   t.equal(n.ok, false); t.equal(n.error, "lineup_charges_unreadable"); t.equal(n.grand_total, null); t.equal(n.rows.length, 3, "what is known is still listed");
-  t.match((await L.ledger("2026"))[2027].note, /could not be read/);
+  t.match((await L.ledger("2026"))[2027].note, /Some charges couldn't be read, so this total may be short/);
   L.switchTo("2027"); L.calendar("2027");
   const c = (await L.next("2027")).carried;
   t.equal(c.ok, false); t.deepEqual(c.errors, ["lineup_charges_unreadable"]); t.equal(c.rows.length, 3);
@@ -326,18 +326,18 @@ test("23. the hold is said in plain words on the lists, and only while it is tru
   L.ruling("0004", 9, 2, LINEUP);
   const said = /Cuts and nomination fines carried from 2026 are on hold: they are owed, but won't be charged on MFL until the commissioner releases them\./;
   let y = (await L.ledger("2027"))[2027], n = (await L.next("2027")).carried;
-  t.match(y.note, said); t.equal(y.carried.on_hold, true); t.equal(y.total, 16000, "held money still counts as owed");
+  t.match(y.note, /On hold means owed, but not charged on MFL until the commissioner releases it\./); t.equal(y.carried.on_hold, true); t.equal(y.total, 16000, "held money still counts as owed");
   t.match(n.hold_note, said); t.equal(n.on_hold, true);
   t.doesNotMatch(y.note, /CARRIED_CHARGES|carried_posting|enabled|dry.run|null|undefined/);
   L.env.CARRIED_CHARGES_POST_SEASON = "2027";
   y = (await L.ledger("2027"))[2027]; n = (await L.next("2027")).carried;
-  t.doesNotMatch(y.note, /on hold/); t.equal(y.carried.on_hold, false); t.equal(n.on_hold, false); t.equal(n.hold_note, "");
+  t.doesNotMatch(y.note, /on hold/i); t.equal(y.carried.on_hold, false); t.equal(n.on_hold, false); t.equal(n.hold_note, "");
   await L.postCuts("2027"); await L.postFines("2027");
   delete L.env.CARRIED_CHARGES_POST_SEASON;
   y = (await L.ledger("2027"))[2027];
-  t.equal(y.carried.on_hold, false, "only the by-hand lineup charge is left, and it was never part of the hold"); t.doesNotMatch(y.note, /on hold/);
+  t.equal(y.carried.on_hold, false, "only the by-hand lineup charge is left, and it was never part of the hold"); t.doesNotMatch(y.note, /on hold/i);
   const L26 = league({ unset: true }), y26 = await L26.ledger("2026");
-  t.doesNotMatch(y26[2026].note + y26[2027].note, /on hold/); t.match(y26[2027].note, /charged on MFL after the 2027 rollover, once the commissioner releases it\./);
+  t.doesNotMatch(y26[2026].note + y26[2027].note, /on hold/i); t.match(y26[2027].note, /charged on MFL after the 2027 rollover, once the commissioner releases it\./);
 });
 
 test("24. while 2026 is active the switch changes nothing, whatever it says", async () => {

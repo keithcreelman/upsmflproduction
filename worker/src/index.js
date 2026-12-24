@@ -73,7 +73,8 @@ import { runLineupDmSweep, runLineupBooking, runLineupBookingFastPath, runLineup
 import { sendLineupCorrectionDm } from "./lineup_correction.js";
 import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNotice, verifyLineupSanction, verifyInjuryThread, runLineupAutoPublish, alertMassBooking, alertBookingSkips, previewStandingRule } from "./lineup_rulings.js";
 import { carriesInto, carriedContext, carriedBlocked, carriedHoldNote, readCarriedDrops, readCarriedFines, loadCarriedCharges, readLineupCharges, lineupChargeOnMfl, lineupChargeLabel,
-  carriedCuts, carriedFines, carriedStates, carriedQueue, sentIfReleased, sendCarriedCharges, mflAdjustmentRows, carriedNote, cutNote, fineNote, fineChargeId, stateFields, carriedStateMap } from "./carried_charges.js";
+  carriedCuts, carriedFines, carriedStates, carriedQueue, sentIfReleased, sendCarriedCharges, mflAdjustmentRows, carriedNote, cutNote, fineNote, fineChargeId, stateFields, carriedStateMap,
+  lineupSplit, leftOut, leftOutWhy, carriedYearText, bookedYearNote } from "./carried_charges.js";
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
@@ -53682,19 +53683,24 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           }
         }
         const nsName = (fid) => r2FidName[fid] || `Team ${fid}`;
+        // inMfl: true | false from MFL's list, or null when that list wasn't read.
         const nsLineupItem = (c, capSeason, inMfl) => ({
+          ...lineupSplit(inMfl),
           player_id: null, player: lineupChargeLabel(c), franchise_id: c.fid, franchise_name: nsName(c.fid), amount: c.amount,
           applies_to_season: capSeason, dropped_at_iso: "", kind: "Lineup violation (posted by hand)", in_mfl: inMfl, posted_by_hand: true,
         });
         const nsLineupUnknown = (c) => ({ player_id: "", player_name: `Lineup violation, Week ${c.week}, offense ${c.offense_no}`, franchise_id: c.fid, reason: c.reason, penalty_amount: c.amount });
         for (const c of nsLineup.owed) {
-          const item = nsLineupItem(c, nsSeasonNum + 1, c.applied);
+          const item = { ...nsLineupItem(c, nsSeasonNum + 1, c.applied), ...lineupSplit(c.applied ? null : false) };
           nsRows.push(item);
           if (!byFid[c.fid]) byFid[c.fid] = { franchise_id: c.fid, franchise_name: item.franchise_name, total: 0, items: [] };
           byFid[c.fid].total += item.amount;
           byFid[c.fid].items.push(item);
         }
         for (const c of nsLineup.unknown) nsReview.push(nsLineupUnknown(c));
+        // What the next-season total leaves out, in words a list can print.
+        const nsLeft = [...nsReview.filter((r) => r.player_id).map((r) => ({ charge_id: "", franchise_id: r.franchise_id, type: "drop", amount: r.penalty_amount, label: r.player_name, why: leftOutWhy(r.reason) })),
+          ...leftOut([], nsLineup.unknown), ...(nsStates.unpriced || [])];
 
         let nsCarriedOut = null;
         if (carriesInto(nsSeasonNum)) {
@@ -53737,6 +53743,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             ok: !nsCarried.errors.length, errors: nsCarried.errors, season: nsSeasonNum, from_season: cFrom, by_fid: cByFid, rows: cRows,
             total: cRows.reduce((a, r) => a + r.amount, 0),
             // Owed, but not being charged until a person releases it. By-hand lineup rows aren't part of the hold.
+            left_out: leftOut(cStates.charges, nsCarried.lineup.unknown),
             on_hold: cHeld, hold_note: cHeld ? carriedHoldNote(cFrom) : "",
             // Every carried cut and fine with its state, on MFL or not. `rows` and `total` above hold only what MFL's list doesn't
             // have yet, as read for THIS answer. A page that adds this money to its own copy of MFL's list must match by charge_id
@@ -53774,7 +53781,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           return jsonNoStore(200, {
             ok: false, error: nsUndated ? "auction_start_unresolved" : nsLineupError, source: nsStart.source,
             season: nsSeason, league_id: nsLeague, next_season: nsSeasonNum + 1,
-            by_fid: byFid, rows: nsRows, needs_review: nsReview, held_unpriced: nsHeld, grand_total: null,
+            by_fid: byFid, rows: nsRows, needs_review: nsReview, left_out: nsLeft, held_unpriced: nsHeld, grand_total: null,
             ...(nsCarriedOut ? { carried: nsCarriedOut } : {}),
             message: nsUndated
               ? "FA Auction start could not be resolved from the league calendar, so next-season drop penalties cannot be identified."
@@ -53784,7 +53791,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         return jsonNoStore(200, {
           ok: true, season: nsSeason, next_season: nsSeasonNum + 1, league_id: nsLeague,
           auction_start_unix: nsStart.unix, auction_start_source: nsStart.source,
-          by_fid: byFid, rows: nsRows, needs_review: nsReview,
+          by_fid: byFid, rows: nsRows, needs_review: nsReview, left_out: nsLeft,
           held_unpriced: nsHeld,
           grand_total: nsRows.reduce((a, r) => a + r.amount, 0),
           ...(nsCarriedOut ? { carried: nsCarriedOut } : {}),
@@ -54030,7 +54037,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const sjLineupRow = (c, recorded, season, inMfl) => ({
           id: `lineup:${recorded}:${c.fid}:${c.week}`, season, franchise_id: c.fid, franchise_name: sjName(c.fid),
           type: "misc", type_label: sjTypeLabel.misc, amount: c.amount, assessed_unix: 0, assessed_iso: "",
-          description: c.cap_description, source: "d1_ups_lineup_rulings", in_mfl: inMfl, posted_by_hand: true,
+          description: c.cap_description, source: "d1_ups_lineup_rulings", in_mfl: inMfl, posted_by_hand: true, ...lineupSplit(inMfl),
           drop: null, trade: null,
           misc: { kind: "lineup_violation", reason: `Lineup violation — Week ${c.week} of ${recorded} (offense ${c.offense_no}), charged to the ${season} cap. The commissioner posts it on MFL by hand.` },
         });
@@ -54054,7 +54061,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           } catch (_) { sjNextErrors.push("nomination_fines_unreadable"); }
           try {
             const ln = await readLineupCharges(env.UPS_MFL_DB, { season: sjSeasonNum, leagueId: sjLeague, capSeason: sjNext });
-            for (const c of ln.owed) sjNextRows.push(sjLineupRow(c, sjSeasonNum, sjNext, c.applied));
+            for (const c of ln.owed) sjNextRows.push({ ...sjLineupRow(c, sjSeasonNum, sjNext, c.applied), ...lineupSplit(c.applied ? null : false) });
             for (const c of ln.unknown) sjNextReview.push(sjLineupReview(c));
           } catch (_) { sjNextErrors.push("lineup_charges_unreadable"); }
         }
@@ -54080,15 +54087,13 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           for (const r of sjCarried.drops.unpriced) sjCarriedReview.push({ player_id: safeStr(r.player_id), player_name: safeStr(r.player_name), franchise_id: padFranchiseId(r.franchise_id), reason: "amount_not_known_yet", amount: null });
           for (const c of sjCarried.lineup.unknown) sjCarriedReview.push(sjLineupReview(c));
         }
-        // The tab prints each year's note, so what the total leaves out is said there.
-        const sjGaps = (review, errors) =>
-          (review.length ? ` Not in this total: ${review.length} charge${review.length === 1 ? "" : "s"} whose amount or cap year isn't known yet.` : "") +
-          (errors.length ? " Some charges could not be read, so this total may be short." : "");
+        // The tab prints how much of a year's total is on MFL, how much isn't, and what is left out. All of it is worded here.
         const sjHeld = sjStates.charges.some((x) => x.reason === "carried_posting_not_enabled");
-        const sjEx = sjStates.exceptions.length, sjMaybe = sjCarriedReview.filter((r) => r.reason === "possible_charge_on_mfl").length;
-        const sjCheck = (sjMaybe ? ` ${sjMaybe} charge${sjMaybe === 1 ? "" : "s"} may already be on MFL under another note, so ${sjMaybe === 1 ? "it isn't" : "they aren't"} in this total until someone checks.` : "") +
-          (sjEx ? ` ${sjEx} carried charge${sjEx === 1 ? " doesn't" : "s don't"} match MFL's list and need${sjEx === 1 ? "s" : ""} a check.` : "");
-        const sjHand = (rows) => (rows.some((r) => r.posted_by_hand) ? " Lineup-violation charges are posted by hand." : "");
+        const sjCurAll = sjCurRows.concat(sjCarriedRows), sjLeft = leftOut(sjStates.charges, sjCarried.lineup.unknown);
+        const sjText = carriesInto(sjSeasonNum)
+          ? carriedYearText({ season: sjSeasonNum, rows: sjCurAll, states: sjStates, left: sjLeft, errors: sjCarried.errors, listRead: !!sjAdjRes.ok }) : null;
+        const sjNextLeft = [...sjNextReview.map((r) => ({ charge_id: "", franchise_id: r.franchise_id, type: r.player_id ? "drop" : "misc", amount: r.amount, label: r.player_name, why: leftOutWhy(r.reason) })), ...(sjNextStates.unpriced || [])];
+        const sjNextAny = sjNextRows.length + sjNextLeft.length + sjNextErrors.length > 0;
         sjNextRows.sort((a, b) => (a.assessed_unix || 0) - (b.assessed_unix || 0));
 
         const sjTotals = (rows) => {
@@ -54114,10 +54119,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             {
               season: sjSeasonNum, source: "mfl_salary_adjustments", ok: !!sjAdjRes.ok,
               error: sjAdjRes.ok ? "" : "mfl_salary_adjustments_unreadable",
-              note: `Posted on MFL — counts against the ${sjSeasonNum} cap now.` + (carriesInto(sjSeasonNum)
-                ? (sjCarriedRows.length ? ` Rows carried from ${sjSeasonNum - 1} that aren't on MFL yet are marked "Owed", "On hold" or "Released".` : "") + (sjHeld ? ` ${carriedHoldNote(sjSeasonNum - 1)}` : "") + sjHand(sjCarriedRows) + sjCheck + sjGaps(sjCarriedReview.filter((r) => r.reason !== "possible_charge_on_mfl"), sjCarried.errors)
-                : ""),
-              rows: sjCurRows.concat(sjCarriedRows), ...sjTotals(sjCurRows.concat(sjCarriedRows)),
+              note: sjText ? sjText.note : `Posted on MFL — counts against the ${sjSeasonNum} cap now.`,
+              ...(sjText ? { list_label: sjText.list_label, split: { list_read: !!sjAdjRes.ok, left_out: sjLeft } } : {}),
+              rows: sjCurAll, ...sjTotals(sjCurAll),
               ...(carriesInto(sjSeasonNum) ? { carried: {
                 from_season: sjSeasonNum - 1, ok: !sjCarried.errors.length, errors: sjCarried.errors, count: sjCarriedRows.length, on_hold: sjHeld,
                 total: sjCarriedRows.reduce((a, r) => a + r.amount, 0), needs_review: sjCarriedReview,
@@ -54127,7 +54131,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             {
               season: sjNext, source: "ups_next_season_ledger", ok: sjNextOk,
               error: sjNextOk ? "" : "auction_start_unresolved",
-              note: `Booked for ${sjNext} — owed now, charged on MFL after the ${sjNext} rollover, once the commissioner releases it.` + sjHand(sjNextRows) + sjGaps(sjNextReview, sjNextErrors),
+              note: sjNextAny ? bookedYearNote({ season: sjNext, rows: sjNextRows, errors: sjNextErrors }) : `Booked for ${sjNext} — owed now, posts to MFL at the ${sjNext} rollover.`,
+              ...(sjNextAny ? { split: { list_read: null, left_out: sjNextLeft } } : {}),
               rows: sjNextRows, ...sjTotals(sjNextRows), needs_review: sjNextReview, errors: sjNextErrors,
             },
           ],
@@ -54216,10 +54221,10 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           const name = (fid) => csFidName[fid] || `Team ${fid}`;
           const rows = [
             ...st.charges.filter((x) => x.counted === "ledger").map((x) => ({ franchise_id: x.franchise_id, franchise_name: name(x.franchise_id), amount: x.amount, label: x.label, category: x.type === "cut" ? "cap_penalty" : "other", ...stateFields(x) })),
-            ...c.lineup.owed.filter((x) => lineupChargeOnMfl(x, mfl) !== true).map((x) => ({ franchise_id: x.fid, franchise_name: name(x.fid), amount: x.amount, label: lineupChargeLabel(x), category: "other", posted_by_hand: true })),
+            ...c.lineup.owed.filter((x) => lineupChargeOnMfl(x, mfl) !== true).map((x) => ({ franchise_id: x.fid, franchise_name: name(x.fid), amount: x.amount, label: lineupChargeLabel(x), category: "other", posted_by_hand: true, ...lineupSplit(false) })),
           ];
-          const unsure = st.charges.filter((x) => x.counted === "unknown").length + c.lineup.unknown.length;
-          csCarried = { ok: !c.errors.length, errors: c.errors, from_season: csNum - 1, rows, total: rows.reduce((a, r) => a + r.amount, 0), not_in_total: unsure, by_state: st.by_state, exceptions: st.exceptions };
+          const left = leftOut(st.charges, c.lineup.unknown);
+          csCarried = { ok: !c.errors.length, errors: c.errors, from_season: csNum - 1, rows, total: rows.reduce((a, r) => a + r.amount, 0), not_in_total: left.length, left_out: left, any: !!(charges.length || c.lineup.owed.length || left.length || c.errors.length), by_state: st.by_state, exceptions: st.exceptions };
         }
         return jsonNoStore(200, {
           ok: true, season: csSeason, league_id: csLeague,

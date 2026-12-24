@@ -253,7 +253,7 @@ function possibleByHand(c, rows) {
 export const CARRIED_STATE_LABEL = { owed: "Owed", held: "On hold", released: "Released, not on MFL yet", posted: "Sent to MFL", reconciled: "On MFL" };
 // The same state said more exactly, where the plain label would mislead.
 const LABEL_FOR = { outcome_unknown: "Sent, answer unknown", not_on_mfl_list: "Sent, not on MFL's list", charged_more_than_once: "On MFL more than once",
-  team_differs: "On MFL for another team", amount_differs: "On MFL, amount differs", charged_but_voided: "Voided, still on MFL" };
+  team_differs: "On MFL for another team", amount_differs: "On MFL, amount differs", charged_but_voided: "Voided, still on MFL", mfl_list_unreadable: "Released, not sent" };
 const DECIDED = {
   no_charge_id: "It has no charge ID, so a duplicate could not be ruled out.",
   no_team: "No team is on record for it.",
@@ -317,10 +317,68 @@ export function carriedStates(charges, ctx) {
 }
 
 // What a list adds to a row to say where it stands. (Lists keep their own columns; the state is never worked out there.)
-export const stateFields = (st) => ({ charge_id: st.charge_id, state: st.state, state_label: st.state_label, state_reason: st.reason, state_exception: st.exception, state_note: st.decided, mfl_check: st.mfl_check, counted: st.counted });
+export const stateFields = (st) => ({ charge_id: st.charge_id, state: st.state, state_label: st.state_label, state_reason: st.reason, state_exception: st.exception, state_note: st.decided, mfl_check: st.mfl_check, counted: st.counted, ...splitOf(st) });
+
+// ═════════ on MFL, or not? ═════════
+// Which part of a list's total a charge belongs to. Lists add these up and print them; they never work it out themselves.
+//   on_mfl      MFL's own row counts
+//   not_on_mfl  owed, on hold or released, and never sent
+//   checking    sent, but MFL's list doesn't confirm it. Never shown as on MFL, or as simply not on it yet
+//   left_out    can't be counted until something is settled, so it is named beside the total
+const SHORT = { owed: "Owed", held: "On hold", released: "Released" };
+function splitOf(st) {
+  if (st.counted === "mfl") return { split: "on_mfl", split_label: st.state_label };
+  if (st.counted === "unknown") return { split: "left_out", split_label: leftOutWhy(st.reason) };
+  if (st.counted === "none") return { split: "", split_label: "" };
+  if (st.state === "posted" || st.reason === "outcome_unknown") return { split: "checking", split_label: st.state_label };
+  return { split: "not_on_mfl", split_label: SHORT[st.state] };
+}
+// A lineup charge has no state: the commissioner posts it by hand. on: is it on MFL's list? null = the list wasn't read.
+export const lineupSplit = (on) => (on === true ? { split: "on_mfl", split_label: "On MFL" }
+  : on === false ? { split: "not_on_mfl", split_label: "To post by hand" } : { split: "checking", split_label: "By hand, not checked" });
+
+const LEFT_OUT = { amount_not_known_yet: "amount not known yet", lineup_penalty_not_recorded: "amount not known yet", cap_year_not_on_record: "cap year not known yet",
+  auction_start_unresolved: "cap year not known yet", no_charge_id: "no charge ID on record", no_team: "no team on record", owed_only_if_retained_by_vote: "depends on a league vote" };
+export const leftOutWhy = (reason) => LEFT_OUT[reason] || "may already be on MFL, needs a check";
+// Everything a total leaves out, as one list: { charge_id, franchise_id, type, amount|null, label, why }.
+export const leftOut = (charges, lineupUnknown = []) => [
+  ...charges.filter((x) => x.counted === "unknown").map((x) => ({ charge_id: x.charge_id, franchise_id: x.franchise_id, type: x.type === "cut" ? "drop" : "misc", amount: x.amount, label: x.label, why: leftOutWhy(x.reason) })),
+  ...lineupUnknown.map((c) => ({ charge_id: "", franchise_id: c.fid, type: "misc", amount: c.amount, label: lineupChargeLabel(c), why: leftOutWhy(c.reason) })),
+];
+
+const RELIEF = "A + adds to the team's cap, a − is relief.", UNREAD = "Some charges couldn't be read, so this total may be short.", BY_HAND = "The commissioner posts lineup-violation charges by hand.";
+// What a season's list is called, and its note: at most three short sentences, the most important first. null = nothing was
+// carried into the season, and the list keeps its usual words.
+//   rows: every row in the list (`split` on the carried ones). left: leftOut(...). listRead: MFL's list was read.
+export function carriedYearText({ season, rows, states, left, errors, listRead }) {
+  const cs = states.charges, any = (f) => cs.some(f);
+  if (!cs.length && !left.length && !errors.length && !rows.some((r) => r.split)) return null;
+  const n = (k) => rows.filter((r) => (r.split || "on_mfl") === k).length, not = n("not_on_mfl"), checking = n("checking"), on = n("on_mfl");
+  const list_label = !listRead ? "MFL's list couldn't be read" : not ? (on || checking ? "some not on MFL yet" : "not on MFL yet") : checking ? "some being checked"
+    : left.length ? "some not counted yet" : errors.length ? "may not be complete" : "posted on MFL";
+  const note = [
+    errors.length && UNREAD,
+    (checking || states.exceptions.length) && "A person has to check charges marked ⚠; they are never re-sent automatically.",
+    any((x) => x.reason === "active_season_unresolved") && "The active MFL season couldn't be confirmed, so nothing is being sent.",
+    any((x) => x.reason === "not_the_active_season") && `Owed means ${season} isn't the active season on MFL yet.`,
+    any((x) => x.reason === "carried_posting_not_enabled") && "On hold means owed, but not charged on MFL until the commissioner releases it.",
+    any((x) => x.reason === "fines_switch_off") && "Nomination fines stay on hold while fines are switched off.",
+    any((x) => x.reason === "capfree_decision_pending") && "Some cuts wait for the commissioner's cap-free decision.",
+    any((x) => x.reason === "waiting_to_send") && "Released means approved, and waiting to be sent to MFL.",
+    any((x) => x.reason === "mfl_list_unreadable") && "Released charges wait until MFL's list can be read.",
+    rows.some((r) => r.posted_by_hand) && BY_HAND,
+    listRead && !not && !checking && !left.length && !errors.length && `Everything here is on MFL and counts against the ${season} cap now.`,
+    RELIEF,
+  ].filter(Boolean).slice(0, 3).join(" ");
+  return { list_label, note };
+}
+export const bookedYearNote = ({ season, rows, errors }) => [
+  `Booked for ${season} — owed now, charged on MFL after the ${season} rollover, once the commissioner releases it.`,
+  errors.length && UNREAD, rows.some((r) => r.posted_by_hand) && BY_HAND, RELIEF].filter(Boolean).slice(0, 3).join(" ");
 
 // The same for money booked for NEXT season, as a Map by charge id. Next season's MFL list isn't read, so nothing here can be
-// reconciled. If the rows can't be read the map is empty, and a list shows no state rather than a guess.
+// reconciled. If the rows can't be read the map is empty, and a list shows no state rather than a guess. `unpriced` on it
+// lists the cuts with no amount yet, which such a list has no row for.
 export async function carriedStateMap(env, { season, leagueId, resolveActive }) {
   if (!carriesInto(season) || !env.UPS_MFL_DB) return new Map();
   try {
@@ -331,7 +389,8 @@ export async function carriedStateMap(env, { season, leagueId, resolveActive }) 
     // Until the new season starts, a cut with no stored cap year is only waiting for the next poster run to store it, and a list
     // that shows it here has already dated it. After the switch the same gap is a hold (carriedState).
     const dated = (c) => (ctx.active !== "yes" && c.block === "cap_year_not_on_record" ? { ...c, block: "" } : c);
-    return new Map(charges.map((c) => [c.charge_id, stateFields(carriedState(dated(c), ctx))]));
+    const states = charges.map((c) => carriedState(dated(c), ctx));
+    return Object.assign(new Map(states.map((x) => [x.charge_id, stateFields(x)])), { unpriced: leftOut(states.filter((x) => x.reason === "amount_not_known_yet")) });
   } catch (_) { return new Map(); }
 }
 

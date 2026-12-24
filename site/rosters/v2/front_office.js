@@ -1152,6 +1152,7 @@
         byFid: payload.by_fid || {},
         nextSeason: safeInt(payload.next_season, 0) || (safeInt(season, 0) + 1),
         needsReview: payload.needs_review || [],
+        leftOut: payload.left_out || [],
         carried: payload.carried || null,
       };
     } catch (e) {
@@ -1180,7 +1181,10 @@
   function applyCarriedCharges(teams, mflAdj, nextSeasonAdj) {
     const carried = nextSeasonAdj && nextSeasonAdj.carried;
     STATE.carriedUnread = safeInt(SEASON, 0) >= 2027 && (!carried || carried.ok === false);
-    teams.forEach(function (t) { t.summary.carried_owed = 0; t.summary.carried_unsure = 0; });
+    // carriedRows: what is added here, each with the server's word on whether MFL has it (split). carriedAny: this team has
+    // carried charges at all, so its totals say what is on MFL and what isn't.
+    teams.forEach(function (t) { t.carriedRows = []; t.carriedLeft = []; t.carriedAny = false; });
+    STATE.carriedListRead = !!(mflAdj && mflAdj.ok);
     if (!carried) return;
     const listed = !!(mflAdj && mflAdj.ok), notes = (listed && mflAdj.notes) || [];
     const byId = Object.create(null), team = Object.create(null);
@@ -1189,17 +1193,22 @@
     (carried.charges || []).concat(carried.lineup || []).forEach(function (r) {
       const t = team[pad4(r.franchise_id)];
       if (!t || r.counted === "none") return;
+      t.carriedAny = true;
       const on = !listed ? r.in_mfl === true || r.counted === "mfl"
         : r.posted_by_hand ? notes.some(function (n) { return n.fid === t.fid && !!r.mfl_note && n.text.indexOf(r.mfl_note) !== -1; })
         : !!byId[r.charge_id];
       if (on) return;
-      if (r.counted === "unknown" || r.amount == null) { t.summary.carried_unsure += 1; return; }
+      if (r.counted === "unknown" || r.amount == null) return;   // named in left_out, below
       const amt = safeInt(r.amount, 0), key = r.adj_category === "cut" ? "adj_cut" : "adj_other";
       t.summary[key] = safeInt(t.summary[key], 0) + amt;
-      t.summary.carried_owed += amt;
+      t.carriedRows.push({ amount: amt, split: r.split, split_label: r.split_label });
       if (!listed) return;   // no MFL line items to list it with; the category totals already include it
       const g = mflAdj.byFid[t.fid] = mflAdj.byFid[t.fid] || { cut: 0, trade: 0, other: 0, items: [] };
-      g.items.push({ kind: r.adj_category === "cut" ? "Drop" : r.posted_by_hand ? "By hand" : "RULE 2", player: safeStr(r.player), amount: amt, when: safeStr(r.dropped_at_iso).slice(0, 10), carried: r.state_label || "Owed" });
+      g.items.push({ kind: r.adj_category === "cut" ? "Drop" : r.posted_by_hand ? "By hand" : "RULE 2", player: safeStr(r.player), amount: amt, when: safeStr(r.dropped_at_iso).slice(0, 10), carried: r.state_label || r.split_label });
+    });
+    (carried.left_out || []).forEach(function (r) {
+      const t = team[pad4(r.franchise_id)];
+      if (t && !(r.charge_id && byId[r.charge_id])) { t.carriedAny = true; t.carriedLeft.push(r); }
     });
   }
 
@@ -4104,7 +4113,7 @@
     const teams = single ? STATE.teams.filter(function (t) { return t.fid === STATE.selectedTeamId; }) : STATE.teams;
     if (!teams.length) { el.innerHTML = ""; return; }
     const nTeams = teams.length;
-    let activeN = 0, taxiN = 0, irN = 0, salaryCap = 0, irAlloc = 0, loadedN = 0, loadedUnavailableN = 0, threeYrN = 0, adjTotal = 0, carriedOwed = 0, carriedUnsure = 0;
+    let activeN = 0, taxiN = 0, irN = 0, salaryCap = 0, irAlloc = 0, loadedN = 0, loadedUnavailableN = 0, threeYrN = 0, adjTotal = 0;
     const irEligible = [];
     teams.forEach(function (team) {
       (team.players || []).forEach(function (p) {
@@ -4127,7 +4136,6 @@
       // Canon §6: drop penalties (adj_cut) round by the per-franchise SUM to the
       // nearest $1K (half-up), not per-penalty. Trades/other aren't penalties.
       adjTotal += capAdjTotal(s);
-      carriedOwed += safeInt(s.carried_owed, 0); carriedUnsure += safeInt(s.carried_unsure, 0);
     });
     const capAlloc = salaryCap + adjTotal;
     const capSpace = (CAP_CEILING * nTeams) - capAlloc;
@@ -4144,7 +4152,7 @@
       card(activeN + ' <span class="fo-sum-of">of ' + (activeMaxFO() * nTeams) + "</span>", "Active Roster",
         escapeHtml("min " + (ACTIVE_MIN * nTeams) + " · taxi " + taxiN + "/" + (TAXI_MAX * nTeams)), "") +
       card(fmtUSD(capAlloc), "Cap Allocation",
-        "Sal " + escapeHtml(fmtUSD(salaryCap)) + " · Adj " + escapeHtml(fmtUSD(adjTotal)) + escapeHtml(carriedNote(carriedOwed, carriedUnsure)) +
+        "Sal " + escapeHtml(fmtUSD(salaryCap)) + " · Adj " + escapeHtml(fmtUSD(adjTotal)) + escapeHtml(carriedNote(teams)) +
         ' <button type="button" class="fo-adj-info" data-action="adj-popup" title="Cap adjustment detail">?</button>', "") +
       card(fmtUSD(capSpace), "Cap Space", escapeHtml("of " + fmtUSD(CAP_CEILING * nTeams)), capSpace < 0 ? "fo-sum-neg" : "fo-sum-pos") +
       card(irN + ' <span class="fo-sum-of">Players</span>', "Injured Reserve",
@@ -4159,8 +4167,11 @@
   }
 
   // What a cap number says about money carried from last season that MFL doesn't show yet.
-  function carriedNote(owed, unsure) {
-    return (owed ? " (" + fmtUSD(owed) + " owed, not on MFL yet)" : "") +
+  function carriedOf(teams, key) { return teams.reduce(function (a, t) { return a.concat(t[key] || []); }, []); }
+  function carriedNote(teams) {
+    const sp = adjSplit(carriedOf(teams, "carriedRows")), unsure = carriedOf(teams, "carriedLeft").length;
+    const parts = [sp.not ? money(sp.not) + (STATE.carriedListRead ? " not on MFL yet" : " not sent to MFL yet") : "", sp.checking ? money(sp.checking) + " being checked" : ""].filter(Boolean);
+    return (parts.length ? " (" + parts.join(", ") + ")" : "") +
       (unsure ? " · ⚠ " + unsure + " charge" + (unsure === 1 ? "" : "s") + " from last season not counted yet" : "") +
       (STATE.carriedUnread ? " · ⚠ last season's charges couldn't be read" : "");
   }
@@ -4210,13 +4221,15 @@
     });
     out += '<div class="fo-adj-row fo-adj-total"><span>Total — ' + escapeHtml(String(year)) +
       ' cap</span><span class="num">' + escapeHtml(fmtUSD(total)) + "</span></div>";
+    const left = (ns.leftOut || []).filter(function (r) { return !onlyFid || pad4(r.franchise_id) === onlyFid; });
+    if (left.length) out += '<div class="fo-adj-row"><span>' + escapeHtml(adjLeftText(left)) + "</span><span></span></div>";
     return out;
   }
   function showAdjPopup() {
     const single = STATE.selectedTeamId !== "__all__";
     const teams = single ? STATE.teams.filter(function (t) { return t.fid === STATE.selectedTeamId; }) : STATE.teams;
     const byFid = STATE.adjByFid || {};
-    let inner = "", grand = 0;
+    let inner = "", grand = 0, exact = 0;
     teams.forEach(function (team) {
       const s = team.summary || {};
       const cut = safeInt(s.adj_cut, 0), trade = safeInt(s.adj_trade, 0), other = safeInt(s.adj_other, 0);
@@ -4226,7 +4239,7 @@
       // half-up), not per-penalty. Show exact drops, then a single Rounding line.
       const roundedCut = roundToK(cut);
       const roundingDelta = roundedCut - cut;
-      grand += roundedCut + trade + other;
+      grand += roundedCut + trade + other; exact += cut + trade + other;
       inner += '<div class="fo-adj-team">' + escapeHtml(team.name) + "</div>";
       // Itemize the drop penalties (player + amount) from the report; trades/other
       // come from the MFL feed as team totals only.
@@ -4246,22 +4259,34 @@
         inner += '<div class="fo-adj-row fo-adj-rounding" style="font-style:italic;color:var(--muted);"><span>Rounding (drop penalties → nearest $1K)</span><span class="num">' + escapeHtml(signed) + "</span></div>";
       }
     });
+    // With charges carried from last season, the total is shown as its parts: on MFL, not on it yet, and being checked.
+    const carriedAny = teams.some(function (t) { return t.carriedAny; });
+    const sp = adjSplit(carriedOf(teams, "carriedRows")), listRead = STATE.carriedListRead;
+    let splitRows = "";
+    if (carriedAny) {
+      splitRows = '<div class="fo-adj-year">Where the total stands</div>' +
+        adjRow(listRead ? "On MFL" : "From MFL, not rechecked", exact - sp.not - sp.checking) +
+        adjRow((listRead ? "Not on MFL yet" : "Not sent to MFL yet") + sp.notWhy, sp.not) +
+        (sp.checking ? adjRow("Being checked" + sp.checkingWhy, sp.checking) : "") +
+        (grand !== exact ? adjRow("Rounding", grand - exact) : "");
+    }
     if (!inner) inner = '<div class="fo-adj-row"><span>No cap adjustments.</span><span></span></div>';
-    else inner += '<div class="fo-adj-row fo-adj-total"><span>Total — ' + escapeHtml(String(SEASON)) + ' cap</span><span class="num">' + escapeHtml(fmtUSD(grand)) + "</span></div>";
+    else inner += splitRows + '<div class="fo-adj-row fo-adj-total"><span>Total — ' + escapeHtml(String(SEASON)) + ' cap</span><span class="num">' + escapeHtml(fmtUSD(grand)) + "</span></div>";
     // The current-season block above is everything MFL holds. Anything canon
     // assigns to NEXT season is shown separately and never folded into that
     // total — a next-season penalty rendered as a current-season line is the
     // exact bug that put $2K of The Long Haulers' August drops on the 2026 cap.
-    inner = '<div class="fo-adj-year">' + escapeHtml(String(SEASON)) + " cap — " + (teams.some(function (x) { return safeInt(x.summary && x.summary.carried_owed, 0); }) ? "on MFL now, plus last season's charges not on it yet" : "in MFL now") + "</div>" + inner;
-    const unsure = teams.reduce(function (a, x) { return a + safeInt(x.summary && x.summary.carried_unsure, 0); }, 0);
-    if (unsure || STATE.carriedUnread) inner += '<div class="fo-adj-row"><span>' + escapeHtml(carriedNote(0, unsure).replace(/^ · /, "")) + "</span><span></span></div>";
+    inner = '<div class="fo-adj-year">' + escapeHtml(String(SEASON)) + " cap" + (sp.not || sp.checking || !listRead && carriedAny ? "" : " — in MFL now") + "</div>" + inner;
+    const left = carriedOf(teams, "carriedLeft");
+    if (left.length) inner += '<div class="fo-adj-row"><span>⚠ ' + escapeHtml(adjLeftText(left)) + "</span><span></span></div>";
+    if (STATE.carriedUnread) inner += '<div class="fo-adj-row"><span>⚠ Last season\'s charges couldn\'t be read, so this total may be short.</span><span></span></div>';
     inner += renderNextSeasonAdjBlock(single ? STATE.selectedTeamId : null);
     const overlay = document.createElement("div");
     overlay.className = "fo-adj-overlay";
     overlay.innerHTML = '<div class="fo-adj-popup" role="dialog" aria-label="Cap adjustments">' +
       '<div class="fo-adj-head"><span>Cap Adjustments</span><button type="button" class="fo-adj-close" aria-label="Close">×</button></div>' +
       '<div class="fo-adj-body">' + inner + "</div>" +
-      '<div class="fo-adj-foot">Drop / Trade / Other from MFL’s salaryAdjustments feed. Drop penalties round to the nearest $1K by team total; the rounding true-up posts to MFL at the Auction Cut Deadline. Penalties from drops on or after the FA Auction start belong to the FOLLOWING season and stay off MFL until the rollover.</div></div>';
+      '<div class="fo-adj-foot">' + (sp.not || sp.checking ? "Rows that say where they stand (like On hold) come from UPS’s own records; the rest come from MFL’s list." : "Drop / Trade / Other from MFL’s salaryAdjustments feed.") + ' Drop penalties round to the nearest $1K by team total; the rounding true-up posts to MFL at the Auction Cut Deadline. Penalties from drops on or after the FA Auction start belong to the FOLLOWING season and stay off MFL until the rollover.</div></div>';
     overlay.addEventListener("click", function (e) {
       if (e.target === overlay || (e.target.classList && e.target.classList.contains("fo-adj-close"))) {
         if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
@@ -8337,7 +8362,7 @@
     // stays visible rather than getting buried inside one number.
     const noteCy = [];
     if (adjTotal) noteCy.push((adjTotal > 0 ? "+" : "−") + fmtUSD(Math.abs(adjTotal)) + " adj");
-    const carriedText = anyFilter ? "" : carriedNote(safeInt(_adj.carried_owed, 0), safeInt(_adj.carried_unsure, 0)).trim();
+    const carriedText = anyFilter ? "" : carriedNote([team]).trim();
     if (carriedText) noteCy.push(carriedText.replace(/^· /, ""));
     if (previewDropPen && !penNextSeason) noteCy.push("+" + fmtUSD(previewDropPen) + " previewed drop");
     const noteNy = [];
@@ -8372,7 +8397,7 @@
         💡 Click <strong>Ext1 / Ext2 / MYAC2 / MYAC3 / MYAC2-L / MYAC3-L / Drop / Promote / Restr</strong> on any row to preview the impact on team totals (toggle off by clicking again). <strong>MYAC2 / MYAC3</strong> are flat (even-split) auction contracts. <strong>MYAC2-L / MYAC3-L</strong> open an inline editor for a <em>loaded</em> auction contract — the same TCV split front- or back-loaded, so ${yr0} moves too. <strong>Restr</strong> opens an inline editor to re-slot the same contract total across the remaining years. Either editor moves the year totals above as you type — this screen is <strong>planning only</strong> and never writes to MFL; apply a contract on the <strong>Contracts</strong> tab. Taxi players show here too (Promote to preview activating them). Row click opens the slide-over. Click any column header to sort.
       </p>
       <div class="fo-cap-totals">
-        <div><span class="lbl">${yr0} cap</span><span class="val">${fmtUSD(adjustedCy)}</span>${totalsNote(noteCy, totals.cy, "Cap adjustments (drop pen · traded $ · other) from MFL's salaryAdjustments feed, plus any previewed-drop dead cap landing this season. Planning only — not written to MFL.")}</div>
+        <div><span class="lbl">${yr0} cap</span><span class="val">${fmtUSD(adjustedCy)}</span>${totalsNote(noteCy, totals.cy, "Cap adjustments (drop pen · traded $ · other) from MFL's salaryAdjustments feed" + ((team.carriedRows || []).length ? ", last season's charges that aren't on it yet" : "") + ", plus any previewed-drop dead cap landing this season. Planning only — not written to MFL.")}</div>
         <div><span class="lbl">${yr0 + 1}</span><span class="val">${fmtUSD(adjustedNy)}</span>${totalsNote(noteNy, totals.ny, "§D1 — a cut previewed from the auction start through end of season lands on the FOLLOWING season's cap, not this one. Real, already-booked drops and §F RULE 2 missed-nomination fines that land in that window are pulled from D1's next-season ledger — canon §6 — since they're ledger-only until the rollover and won't show in MFL's own feed until then. Planning only — not written to MFL.")}</div>
         <div><span class="lbl">${yr0 + 2}</span><span class="val">${fmtUSD(totals.ny2)}</span></div>
       </div>
@@ -10820,6 +10845,38 @@
     }
     return escapeHtml((r.misc && r.misc.reason) || r.description || "—");
   }
+  // A list's rows added up by whether MFL has them. The server says which (`split`); a row it didn't mark is MFL's own.
+  function adjSplit(rows) {
+    const out = { on: 0, not: 0, checking: 0, notWhy: "", checkingWhy: "" }, why = { not: {}, checking: {} };
+    rows.forEach(function (r) {
+      const k = !r.split || r.split === "on_mfl" ? "on" : r.split === "checking" ? "checking" : "not", amt = safeInt(r.amount, 0);
+      out[k] += amt;
+      if (k !== "on") why[k][r.split_label] = (why[k][r.split_label] || 0) + amt;
+    });
+    ["not", "checking"].forEach(function (k) {
+      const names = Object.keys(why[k]);
+      if (names.length) out[k + "Why"] = " (" + names.map(function (n) { return names.length > 1 ? n + " " + money(why[k][n]) : n; }).join(", ") + ")";
+    });
+    return out;
+  }
+  // What a total leaves out, grouped by the server's reason.
+  function adjLeftText(left) {
+    const by = {};
+    left.forEach(function (r) { (by[r.why] = by[r.why] || []).push(r); });
+    return "Not in the total: " + Object.keys(by).map(function (why) {
+      const xs = by[why], known = xs.every(function (r) { return r.amount != null; });
+      return xs.length + " charge" + (xs.length === 1 ? "" : "s") + " (" + (known ? money(xs.reduce(function (a, r) { return a + safeInt(r.amount, 0); }, 0)) + ", " : "") + why + ")";
+    }).join(", ");
+  }
+  function adjSplitText(rows, info) {
+    const sp = adjSplit(rows), total = sp.on + sp.not + sp.checking;
+    return [
+      info.list_read === false ? "On MFL: couldn't be read" : info.list_read || sp.on ? "On MFL " + money(sp.on) : "",
+      (info.list_read === false ? "Not sent to MFL yet " : "Not on MFL yet ") + money(sp.not) + sp.notWhy,
+      sp.checking ? "Being checked " + money(sp.checking) + sp.checkingWhy : "",
+      info.list_read === false ? "Total not known" : "Total " + money(total),
+    ].filter(Boolean).join(" · ");
+  }
   async function renderSalaryAdjustmentsTab() {
     const body = $("#fo-saladj-body");
     if (!body) return;
@@ -10864,7 +10921,7 @@
       SALADJ_TYPE_ORDER.map(function (k) { return opt(k, SALADJ_TYPE_LABEL[k], f.type === k); }).join("") + "</select>";
     const yearSel = '<select id="fo-saladj-year" style="' + sel + '">' +
       years.slice().sort(function (a, b) { return safeInt(b.season, 0) - safeInt(a.season, 0); }).map(function (y) {
-        const lbl = y.source === "mfl_salary_adjustments" ? y.season + " · posted on MFL" : y.season + " · booked for next season";
+        const lbl = y.source === "mfl_salary_adjustments" ? y.season + " · " + (y.list_label || "posted on MFL") : y.season + " · booked for next season";
         return opt(String(y.season), lbl, String(y.season) === f.year);
       }).join("") + "</select>";
     const clr = (f.team || f.type) ? ' <button type="button" id="fo-saladj-clear" class="btn small secondary">Clear</button>' : "";
@@ -10915,8 +10972,14 @@
       ? '<p class="fo-row-hint" style="color:var(--warn);">⚠️ ' + escapeHtml(yr.error === "auction_start_unresolved"
           ? "The FA Auction start could not be resolved, so next-season penalties cannot be identified."
           : "MFL's salaryAdjustments export could not be read.") + "</p>"
-      : '<p class="fo-row-hint">💡 ' + escapeHtml(yr.note || "") +
+      : yr.split ? "" : '<p class="fo-row-hint">💡 ' + escapeHtml(yr.note || "") +
         " Amounts are MFL's dollars: a + adds to the team's cap, a − is relief. Assessed = when the adjustment was posted (or, next season, booked).</p>";
+    // A year with charges carried between seasons: what is on MFL, what isn't, and what is left out.
+    const left = ((yr.split && yr.split.left_out) || []).filter(function (r) { return (!f.team || r.franchise_id === f.team) && (!f.type || r.type === f.type); });
+    const splitNote = !yr.split ? "" :
+      '<p class="fo-saladj-split" style="margin:4px 0;color:var(--text);font-weight:600;">' + escapeHtml(adjSplitText(rows, yr.split)) + "</p>" +
+      (left.length ? '<p class="fo-saladj-left" style="margin:4px 0;color:var(--warn);">⚠ ' + escapeHtml(adjLeftText(left)) + "</p>" : "") +
+      '<p class="fo-row-hint">💡 ' + escapeHtml(yr.note || "") + "</p>";
     let review = "";
     const unsettled = (data.review && data.review.unsettled_traded_salary) || [];
     if (STATE.me && STATE.me.isAdmin && unsettled.length && String(yr.season) === String(data.season)) {
@@ -10944,8 +11007,8 @@
       '<div style="display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap;"><span class="small" style="color:var(--muted);">Filter</span>' +
         yearSel + teamSel + typeSel + clr +
         '<span class="small" style="color:var(--muted);margin-left:auto;">' + escapeHtml(rows.length + (rows.length === all.length ? "" : " of " + all.length) +
-          " adjustments · " + f.year + " total " + signed(sum(rows)) + " (" + totals + ")") + "</span></div>" +
-      yearNote + review +
+          " adjustments · " + f.year + (yr.split && yr.split.list_read === false ? " total not known" : " total " + signed(sum(rows)) + " (" + totals + ")")) + "</span></div>" +
+      yearNote + splitNote + review +
       '<div class="fo-table-scroll"><table class="fo-table fo-saladj-table" style="color:var(--text);"><thead><tr>' +
         '<th style="white-space:nowrap;">Assessed</th><th>Type</th><th style="text-align:right;">Amount</th><th>Details</th>' +
         "</tr></thead><tbody>" + (groups || '<tr><td colspan="4" class="fo-table-empty">No salary adjustments match.</td></tr>') + "</tbody></table></div>";

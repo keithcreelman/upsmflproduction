@@ -10,7 +10,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { callWorker, quiet } from "./fixtures/worker_harness.mjs";
 import { league, unix } from "./fixtures/carried_league.mjs";
-import { loadFrontOfficeV2 } from "./fixtures/front_office_v2_harness.mjs";
+import { TEAMS, each, frontOffice, phoneCapAdj } from "./fixtures/carried_screens.mjs";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 import { carriedState, carriedCuts, carriedFines, mflAdjustmentRows, CARRIED_STATE_LABEL, REVIEW_WAIT_MS, readCarriedDrops, sendCarriedCharges } from "../worker/src/carried_charges.js";
 import { readAdjustments } from "../worker/src/trade_cap_authority.js";
@@ -227,7 +227,7 @@ test("13. entered on MFL by hand, with or without a recognizable note: held unti
     await K.post(L); t.deepEqual(L.imports, []); t.equal(record(L, K).at, null);
     const y = (await L.ledger("2027"))[2027];
     t.ok(!y.rows.some((x) => x.charge_id === K.id), "not added to the total while it may be there already");
-    t.match(y.note, /may already be on MFL under another note/); t.equal(y.carried.needs_review.filter((x) => x.reason === "possible_charge_on_mfl").length, 1);
+    t.match(y.split.left_out.find((x) => x.charge_id === K.id).why, /may already be on MFL, needs a check/); t.equal(y.carried.needs_review.filter((x) => x.reason === "possible_charge_on_mfl").length, 1);
     await K.post(L, { reviewed_ids: [K.id] }); t.equal(L.imports.length, 1, "a person says it is a different charge: it goes once");
     t.equal(await stateOf(L, K), "reconciled/one_match/");
   }
@@ -319,48 +319,11 @@ test("18. trade money, the commissioner's own rows and 2027's own charges are le
 });
 
 // ═════════ 5. every page counts it once, at every step ═════════
-const PHONE_CAP = fs.readFileSync(path.join(ROOT, "site/m/front_office_cap.js"), "utf8"), PHONE_CONTRACTS = fs.readFileSync(path.join(ROOT, "site/m/views/contracts.js"), "utf8");
-const TEAMS = ["0001", "0002", "0004", "0012"];
-const EXPECT = { "0001": 5000, "0002": 3000, "0004": 5000, "0012": 3000 };
+const PHONE_CAP = fs.readFileSync(path.join(ROOT, "site/m/front_office_cap.js"), "utf8");
+const EXPECT = { "0001": 5000, "0002": 3000, "0004": 5000, "0005": 0, "0012": 3000 };
 const sum = (rows, fid, f = (r) => r.amount) => rows.filter((r) => String(r.franchise_id) === fid).reduce((a, r) => a + Number(f(r)), 0);
-const each = (f) => Object.fromEntries(TEAMS.map((fid) => [fid, f(fid)]));
 
-// The desktop Front Office's own loaders, over the real routes. `between` runs after it has read MFL's list and before it reads
-// the carried charges (or the other way round), which is when a charge can move.
-async function frontOffice(L, { between = null, listFirst = true } = {}) {
-  const boxes = [];
-  const { hooks: H } = loadFrontOfficeV2({ location: { href: "https://example.com/front_office.html?L=74598&YEAR=2027" } }, {
-    hooks: ["loadMflSalaryAdjustments", "loadNextSeasonDropPenalties", "mergeMflSalaryAdjustments", "applyCarriedCharges", "capAdjTotal", "showAdjPopup", "renderCapDetailBody", "carriedNote"],
-    globals: { fetch: async (u, i) => { const x = new URL(String(u)); const r = await callWorker(L.env, "GET", x.pathname + x.search); return new Response(JSON.stringify(r.json), { status: r.status }); } },
-    document: { createElement: () => { const e = { style: {}, classList: { add() {}, contains: () => false }, addEventListener() {}, setAttribute() {}, appendChild() {} }; boxes.push(e); return e; } },
-  });
-  let mfl, next;
-  const list = async () => { mfl = await H.loadMflSalaryAdjustments("2027"); }, carried = async () => { next = await H.loadNextSeasonDropPenalties("2027"); };
-  for (const step of listFirst ? [list, between, carried] : [carried, between, list]) if (step) await step();
-  const teams = TEAMS.map((fid) => ({ fid, name: "Team " + fid, players: [], summary: { adj_cut: 0, adj_trade: 0, adj_other: 0 } }));
-  H.mergeMflSalaryAdjustments(teams, mfl); H.applyCarriedCharges(teams, mfl, next);
-  H.STATE.teams = teams; H.STATE.adjByFid = mfl.byFid; H.STATE.nextSeasonAdj = next; H.STATE.selectedTeamId = "__all__"; H.STATE.tagData = {}; H.STATE.tagPointsData = {};
-  H.showAdjPopup(); const popup = boxes[boxes.length - 1].innerHTML;
-  const plan = (fid) => { try { return H.renderCapDetailBody(teams.find((x) => x.fid === fid)); } catch (e) { return "ERR " + e.message; } };
-  return { totals: each((fid) => H.capAdjTotal(teams.find((x) => x.fid === fid).summary)), popup, plan, teams, H };
-}
-// The phone's Contracts → Cap Adj tab, rendered.
-async function phoneCapAdj(L, fid) {
-  const els = {}; const el = () => ({ innerHTML: "", className: "", addEventListener() {}, appendChild() {}, querySelector(s) { return (els[s] = els[s] || el()); } });
-  let html = "";
-  const body = { set innerHTML(v) { html = v; }, get innerHTML() { return html; } };
-  const box = { ...el(), querySelector: (s) => (s === ".ups-m-adj-body" ? body : el()) };
-  const U = { safeStr: (v) => (v == null ? "" : String(v)), safeInt: (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : d; }, escapeHtml: (s) => String(s), fmtUsd: (n) => "$" + n };
-  const M = { util: U, data: {}, state: { ctx: { year: "2027", leagueId: "74598" }, franchises: [], adjTeamFilter: fid }, api: { workerUrl: (p) => "https://worker.test" + p }, route: { registerView() {} } };
-  const src = PHONE_CONTRACTS.replace(/\}\)\(\);\s*$/, "  window.__adj = renderContractAdjustments;\n})();");
-  const win = { UPS_MOBILE: M, addEventListener() {} };
-  let done; const ready = new Promise((r) => { done = r; });
-  vm.runInNewContext(src, { window: win, document: { createElement: () => box }, console, encodeURIComponent, parseInt, setTimeout,
-    fetch: async (u) => { const x = new URL(String(u)); const r = await callWorker(L.env, "GET", x.pathname + x.search); setTimeout(done, 5); return { json: async () => r.json }; } });
-  win.__adj({ appendChild() {} }); await ready;
-  return html;
-}
-const net = (html) => Number((/Net \$(-?\d+)/.exec(html) || [0, 0])[1]);
+const net = (html) => Number((/Net \$(-?[\d,]+)/.exec(html) || [0, "0"])[1].replace(/,/g, ""));
 
 // Every step a carried charge goes through, and MFL's list at that step.
 const STEPS = [
@@ -413,12 +376,12 @@ test("21. 2026 money is not touched by any of this: the 2026 views before the sw
 test("22. what can't be counted is said, never shown as $0", async () => {
   const L = on27({ unset: true }); L.adj[2027].push({ franchise_id: "0001", amount: "5000", description: "typed by hand" });
   const fo = await frontOffice(L);
-  t.equal(fo.totals["0001"], 5000, "the by-hand row counts; the carried cut waits for someone to check"); t.match(fo.popup, /1 charge from last season not counted yet/);
+  t.equal(fo.totals["0001"], 5000, "the by-hand row counts; the carried cut waits for someone to check"); t.match(fo.popup, /Not in the total: 1 charge \(\$5,000, may already be on MFL, needs a check\)/);
   t.match(fo.plan("0001"), /1 charge from last season not counted yet/);
-  t.match(await phoneCapAdj(L, "0001"), /1 of last season's charges isn't counted yet/);
+  t.match(await phoneCapAdj(L, "0001"), /Not in the total: 1 charge \(\$5,000, may already be on MFL, needs a check\)/);
   t.match(await phoneCapAdj(on27({ unset: true }), "0002"), /· on hold</);
   const D = on27({ unset: true }); D.env.UPS_MFL_DB.opts.beforeRun = (sql) => { if (/ups_faa_nom_penalties/.test(sql)) throw new Error("D1_ERROR: timeout"); };
-  t.match(await phoneCapAdj(D, "0002"), /couldn't be read/); t.match((await frontOffice(D)).popup, /last season(&#39;|')s charges couldn(&#39;|')t be read/);
+  t.match(await phoneCapAdj(D, "0002"), /couldn't be read/); t.match((await frontOffice(D)).popup, /[Ll]ast season(&#39;|')s charges couldn(&#39;|')t be read/);
 });
 
 test("23. the rule itself: no evidence, no progress (every combination)", () => {
