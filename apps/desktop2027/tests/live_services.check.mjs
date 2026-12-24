@@ -45,6 +45,7 @@ function league(change = {}) {
     rosters: (q) => ({ rosters: { franchise: rows(q.get('FRANCHISE')) } }),
     players: () => ({ players: { player: L.players.map((p) => ({ id: p.id, name: `Last${p.id}, First`, position: p.pos, team: p.club })) } }),
     salaryAdjustments: () => ({ salaryAdjustments: { salaryAdjustment: L.adjustments } }),
+    tradeBait: () => ({ tradeBaits: { tradeBait: { franchise_id: '0002', willGiveUp: '200', inExchangeFor: 'A safety', timestamp: '1795641724' } } }),
     nflByeWeeks: () => ({ nflByeWeeks: { team: [{ id: 'AAA', bye_week: '6' }, { id: 'BBB', bye_week: '7' }] } }),
     weeklyResults: (q) => (Number(q.get('W')) > L.week && L.ahead ? L.ahead(q.get('W')) : { weeklyResults: { week: q.get('W'), matchup: [{ franchise: [{ id: '0001', score: '0', starters: L.starters.join(','), player: L.starters.map((id) => ({ id, status: 'starter', score: '' })) }, { id: '0002', score: '101.5', result: 'W', player: [{ id: '200', status: 'starter', score: '12.5' }] }] }] } }),
     playerScores: (q) => ({ playerScores: { week: q.get('W'), playerScore: Array.from({ length: 600 }, (_, i) => ({ id: String(100 + i), score: String((i % 30) / 2) })) } }),
@@ -66,6 +67,7 @@ function league(change = {}) {
     '/api/cap-penalty/preview': () => ({ ok: true, season: '2026', charge: { ok: true, applies_to_season: 2026 }, players: Object.fromEntries(L.players.map((p) => [p.id, { penalty: 1500 }])) }),
     '/api/waivers/state': () => ({ ok: true, write_enabled: true, window: { mode: L.window || 'bbid' }, limits: { known: true, roster_size: 30, max_rounds: 8, bbid_minimum: 1000, bbid_increment: 1000 } }),
     '/api/waivers/availability': () => ({ ok: true, next_run_unix: kickoff, players: { 900: { code: L.window === 'fcfs' ? 'available_now' : 'waivers', badge: 'Waivers', headline: 'On waivers' } } }),
+    '/api/trade-bait-notes': () => ({ ok: true, notes: [{ franchise_id: '0002', player_id: '200', note: 'Make an offer' }] }),
     '/api/waivers/pending': () => ({ ok: true, known: true, rounds: L.bids }),
     '/api/trades/proposals': () => ({ ok: true, ...L.offers }),
     '/api/contracts/extension-options': () => ({ enabled: true, ok: true, eligible: true, options: [{ key: 'ext1', terms: { contract_info: 'CL 2| TCV 20K| AAV 15K| Y1-5K, Y2-15K', status: 'Vet-Ext1', contract_length: 2, tcv: 20000, gtd: 15000, salary_by_year: { 2026: 5000, 2027: 15000 } } }] }),
@@ -334,8 +336,9 @@ test('through the real relay: which reads and reviews work on the private site t
     const connect = createConnect({ server: site, ask: async (at, init) => { const r = await relay.fetch(new Request(`${site}${at}`, { method: init.method, headers: init.headers })); const why = r.headers.get('x-relay-refused'); if (why) refusals.add(`${at.split('?')[0]} ${why}`); return r; } });
     const o = await open(L, { connect }); const who = await o.session.check(); assert.equal(who.fid, '0001', who.why); const states = {};
     for (const r of READS) states[r] = (await o.reads.load(r)).state;
-    const waiting = ['nextSeason', 'myOffers', 'addsNow', 'cutPrices', 'midYear', 'restructures', 'deadlines', 'tradeBlock', 'threeTeam']; for (const n of waiting) assert.equal(states[n], 'unavailable', n);   // the league server doesn't have them yet, or this site's door doesn't pass them (the last two)
-    assert.equal((await o.reads.load('extensionTerms', { playerId: '100' })).state, 'unavailable'); for (const [n, a] of [['pastContracts', { playerId: '100' }], ['nflDepth', { team: 'DAL' }]]) assert.equal((await o.reads.load(n, a)).state, 'unavailable', `${n}: the door doesn't pass it yet`);
+    const waiting = ['nextSeason', 'myOffers', 'addsNow', 'cutPrices', 'midYear', 'restructures', 'deadlines', 'threeTeam']; for (const n of waiting) assert.equal(states[n], 'unavailable', n);   // the league server doesn't have them yet, or this site's door doesn't pass them (the last one)
+    assert.equal((await o.reads.load('extensionTerms', { playerId: '100' })).state, 'unavailable'); assert.equal((await o.reads.load('pastContracts', { playerId: '100' })).state, 'unavailable', "the door doesn't pass it yet");
+    const block = await o.reads.load('tradeBlock'); assert.deepEqual([block.data.teams[0].lookingFor, block.data.teams[0].notes], ['A safety', { 200: 'Make an offer' }], 'the trade block and its notes come through the door');
     const byPlayer = ['playerBio', 'playerBios', 'playerSeasons', 'playerBox', 'positionPool', 'allowed', 'pastContracts', 'nflDepth'];   // each needs a player, a position or points allowed; the next test asks them properly
     for (const [n, s] of Object.entries(states)) if (n !== 'extensionTerms' && !waiting.includes(n) && !byPlayer.includes(n)) assert.equal(s, 'ready', n);
     // every action, signed in, sends off: the ones that reach the review step, and exactly why each of the others stops before it

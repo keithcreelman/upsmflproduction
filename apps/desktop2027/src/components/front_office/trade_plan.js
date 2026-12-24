@@ -1,6 +1,8 @@
 // Plan a trade: both sides, with both teams' room before and after, without leaving the plan. It is only ever a move in a plan: nothing is offered, and the
 // other team never sees it. A trade that can be offered now is built in Market with the same picks, players and traded-salary limits.
 import { h } from '../../lib/dom.js';
+import { store } from '../../core/store.js';
+import { placeFor } from '../../core/whose.js';
 import { newId } from '../../data/plans.js';
 import { pickKey } from '../../data/planner.js';
 import { SIM_FRANCHISES } from '../../data/sim_franchises.js';
@@ -25,7 +27,7 @@ export function startTrade(d, { fid, in: get = [], out = [], edit } = {}) {
   keep(d);
 }
 /** A trade put together in Market, opened here to be added to a plan. move: toPlan() in data/trade_core.js. */
-export function bringTrade(me, move) { const t = { ...move, tid: newId() }; viewOf(me).trade = t; store.set(key({ me }), t); }
+export function bringTrade(me, move) { const d = { me, kept: placeFor(store, me), view: viewOf(me) }; d.view.trade = { ...move, tid: newId() }; keep(d); }
 function Side(d, t, mine, base) {
   const f = mine ? d.me : t.fid, state = mine ? base.state : d.E.start(f), who = mine ? 'out' : 'in', what = mine ? 'po' : 'pi', cash = mine ? 'cs' : 'cg', sel = t[who], picks = t[what], held = mine ? base.picks.map((p) => ({ y: p.y, r: p.r, o: p.o })) : d.E.held(f), name = mine ? 'you' : 'they';
   const flip = (list, v) => { const l = t[list]; if (l.includes(v)) l.splice(l.indexOf(v), 1); else l.push(v); keep(d); d.draw(); }, find = mine ? 'mine' : 'theirs';
