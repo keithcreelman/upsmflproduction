@@ -9,7 +9,7 @@ import {actionNote,liveRead,startAction} from '../kit/act.js';
 import {announce,releaseAnnouncement} from '../../core/announcer.js';
 import {InjuryCode} from '../player/portrait.js';
 import {fname} from '../league/season_model.js';
-import {kickoffText,POSITIONS,SPOTS,leftOutText,projectedPlace,round,weekModel} from './week_model.js';
+import {kickoffText,POSITIONS,SPOTS,leftOutText,finishTotal,projectedPlace,round,weekModel} from './week_model.js';
 import {contextOf} from './draft.js';
 import {Who,noFinish,weekPlace,GameLine,Points,Section,Fold,gameText,one,signed,tone,plural,ordinal} from './bits.js';
 import {allowsOf} from './lineup_table.js';
@@ -110,7 +110,7 @@ function DiscardDialog({edit,opener,redraw}){
  return openDialog({title:'Discard '+plural(edit.changes,'change')+'?',returnFocus:opener,body:h('p',null,'Your draft goes back to the lineup MFL has now. This can’t be undone.'),actions:[{label:'Keep my changes',reason:'cancel'},{label:'Discard',variant:'pri',onClick:()=>{edit.discard();say('Back to the lineup MFL has.');redraw('gd-optimal');}}]});
 }
 export function UnsavedBar({model,id,edit,redraw}){
- if(!edit?.changes)return null;const d=edit.finish.total!==null&&edit.before.total!==null?round(edit.finish.total-edit.before.total):null,by=lockAt(edit,[...edit.change.start,...edit.change.sit]);
+ if(!edit?.changes)return null;const d=edit.finish.total!==null&&edit.before.total!==null&&!edit.news?.submittedChanged?round(edit.finish.total-edit.before.total):null,by=lockAt(edit,[...edit.change.start,...edit.change.sit]);
  return h('div',{class:'gd-unsaved ondark',role:'region','aria-label':'Changes not saved'},h('div',{class:'gd-staged',role:'status'},h('b',null,plural(edit.changes,'change')+' not saved'),h('span',null,[edit.change.start.length?'In: '+names(edit,edit.change.start)+'.':null,edit.change.sit.length?'Out: '+names(edit,edit.change.sit)+'.':null].filter(Boolean).join(' ')),
    h('span',null,['Nothing is sent.',d===null?null:'If saved '+one(edit.finish.total)+' ('+signed(d)+').',by?'Save before '+kickoffText(by)+'.':null].filter(Boolean).join(' '))),
   h('div',{class:'gd-actions'},Button({id:'gd-undo',label:'Undo',disabled:!edit.canUndo,onClick:()=>{edit.undo();say('Undone.');redraw('gd-undo');}}),Button({id:'gd-discard',label:'Discard',onClick:e=>DiscardDialog({edit,opener:e.currentTarget,redraw})}),Button({id:'gd-review',label:'Review',variant:'pri',onClick:e=>ReviewDialog({model,id,edit,opener:e.currentTarget})})));
@@ -122,11 +122,13 @@ async function ReviewDialog({model,id,edit,opener}){
  const fresh=weekModel({snapshot:model.snapshot,week:model.week,rosters:rosters?.data??null,games:games?.data??null}),ctx=contextOf(fresh,id),r=ctx?edit.ready({rosterReadAt:rosters.readAt,gamesReadAt:games?.readAt??null},ctx):null;
  const list=(title,rows,kind)=>rows.length?h('div',{class:'gd-callout '+kind},h('b',null,title),h('ul',null,rows.map(t=>h('li',null,t)))):null;
  const reasons=r?[...new Set(r.reasons.map(x=>x.text))]:['Your roster or lineup didn’t load, so nothing could be checked.'],ok=r?.result==='pass',empty=edit.check.empty.length;
+ // what would really change: this draft against the lineup MFL has at this moment
+ const has=ctx?ctx.submitted:edit.ctx.submitted,inn=edit.ids.filter(x=>!has.includes(x)),out=has.filter(x=>!edit.ids.includes(x)),team=ctx?fresh.team(id):edit.team,was=finishTotal(team,has),then=finishTotal(team,edit.ids);
  return openDialog({title:'Review Week '+model.week+' lineup',returnFocus:opener,size:'large',body:h('div',{class:'gd-dialog'},
-   h('ul',{class:'gd-suggest'},[['Starting',edit.change.start],['To the bench',edit.change.sit]].filter(([,l])=>l.length).map(([t,l])=>h('li',null,h('span',null,h('b',null,t+': '),names(edit,l))))),
-   edit.before.total!==null&&edit.finish.total!==null?h('p',{class:'gd-sum'},h('b',null,one(edit.before.total)),' submitted ',h('b',{class:'gd-projected'},one(edit.finish.total)),' if saved'):null,
+   h('ul',{class:'gd-suggest'},[['Starting',inn],['To the bench',out]].filter(([,l])=>l.length).map(([t,l])=>h('li',null,h('span',null,h('b',null,t+': '),names(edit,l))))),
+   was?.total!=null&&then?.total!=null?h('p',{class:'gd-sum'},'Projected finish ',h('b',null,one(was.total)),' now, ',h('b',{class:'gd-projected'},one(then.total)),' if saved'):null,
    list(r?.result==='unconfirmed'?'Can’t be confirmed yet':'Can’t be saved as it is',ok?[]:reasons,'is-bad'),list('Check these first',r?[...new Set(r.confirm.map(x=>x.text))]:[],'is-warn'),
-   h('h4',null,'The lineup'),h('p',{class:'gd-soft'},SPOTS.map(s=>s.slot+' '+(edit.line(edit.slots[s.key])?.name??'empty')).join(' · ')),h('p',{class:'gd-soft'},'Nothing has been sent.')),
+   h('h3',null,'The lineup'),h('p',{class:'gd-soft'},SPOTS.map(s=>s.slot+' '+(edit.line(edit.slots[s.key])?.name??'empty')).join(' · ')),h('p',{class:'gd-soft'},'Nothing has been sent.')),
   actions:[{label:'Keep editing',reason:'cancel'},...(ok?[{label:empty?'Continue with '+plural(empty,'empty spot'):'Continue',variant:'pri',onClick:()=>startAction({id:'lineup',args:{starters:r.starters},opener})}]:[])]});
 }
 
