@@ -1,4 +1,5 @@
 import { futureLineupWeek } from "./lineup_week.js";
+import { checkLineupLocks } from "./lineup_locks.js";
 import { bbidSendOrder, bbidSimulate, bbidRetrySafe } from "./bbid_queue_order.js";
 import { depthParams, readDepth, readDepthAll, newsParams, readNews, newsCache } from "./nfl_research.js";
 import { scoreboardParams, readScoreboard, gameParams, readGame } from "./nfl_scoreboard.js";
@@ -17486,6 +17487,7 @@ const upsWorker = {
             // Keith 2026-11-28 ("A"): this Worker accepts a checked future-week lineup (POST /api/submit-lineup with intent "future"). A page offers
             // future-week Submit ONLY when it sees this; an older Worker would write the current week instead.
             future_lineups: true,
+            now_unix: Math.floor(Date.now() / 1000),   // this server's clock, so a page never judges a kickoff by the phone's (Keith 2026-12-24)
           });
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e?.message || e) });
@@ -17617,6 +17619,12 @@ const upsWorker = {
             week = futureCheck.week;
             weekDiag.week_used = week;
             weekDiag.week_source = futureCheck.source;
+          }
+          // Keith 2026-12-24: who has started is checked HERE, with this server's clock and a schedule and lineup read now (lineup_locks.js), because
+          // the page may be hours old and its clock wrong. A later week has no started games. Refused before MFL's import is called.
+          if (!futureCheck) {
+            const locks = await checkLineupLocks({ season: year, leagueId, week: week, franchiseId: fidReq, starters, cookie: `MFL_USER_ID=${_rdhMflCookieValue(mflUserId)}` });
+            if (!locks.ok) return jsonOut(409, { ...locks, ...weekDiag, week_used: null });
           }
           // MFL import?TYPE=lineup — owner cookie auth. Target league's home
           // server (www48) directly — api. subdomain 302-redirects league-
