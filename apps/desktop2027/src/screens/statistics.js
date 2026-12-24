@@ -64,8 +64,8 @@ const positionToggles=(value,change)=>toggles('Position',[['all','All'],...POSIT
 /** The weeks a period covers here, or null when none of them have been played. Season figures are the regular season unless another period is chosen. */
 export function periodWeeks(index,{kind,from,to}){
  const {through,regularThrough:last}=index;
- if(kind==='regular')return {from:1,to:last};
- if(kind==='last4')return {from:Math.max(1,through-3),to:through};
+ if(kind==='regular')return last>0?{from:1,to:last}:null;
+ if(kind==='last4')return through<1?null:{from:Math.max(1,through-3),to:through};
  if(kind==='playoffs')return through>last?{from:last+1,to:through}:null;
  if(kind==='all')return through>last?{from:1,to:through}:null;
  return Number.isInteger(from)&&Number.isInteger(to)&&from>=1&&from<=to&&to<=through?{from,to}:null;

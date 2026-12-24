@@ -49,12 +49,13 @@ export function SeasonStrip(snapshot,facts,id){
  const next=snapshot.calendar?nextLeagueDate(snapshot.calendar):null,round=weekName(snapshot,facts.week);
  const opponent=facts.game?.slots.find(s=>s.franchiseId&&s.franchiseId!==id),own=facts.game?.slots.find(s=>s.franchiseId===id);
  const line=facts.game?(own.seed&&opponent?.seed?'No. '+own.seed+' '+name(id)+' at No. '+opponent.seed+' '+name(opponent.franchiseId)
-   :opponent?name(id)+' against '+name(opponent.franchiseId):name(id)+' waits for an opponent'):facts.path?'No game for '+name(id)+' this week':null;
+   :opponent?name(id)+' against '+name(opponent.franchiseId):name(id)+' waits for an opponent'):facts.path?'No game for '+name(id)+' this week':facts.games.length?name(id)+' against '+andList(facts.games.map(g=>name(otherTeam(g,id)))):null;
  return h('div',{class:'hcalendar'},h('strong',null,(facts.path?'Playoffs · ':'')+'Week '+facts.week+(round==='Regular season'?'':' · '+round)),line?h('span',{class:'muted'},line):null,
   next?h('span',{class:'hcalendar-next'},h('span',{class:'muted'},'Next '),next):null);
 }
 
 const playerLink=p=>h('button',{type:'button',class:'btnlink hplayer',on:{click:e=>openPlayerProfile(p.id,e.currentTarget)}},playerName(p));
+const andList=xs=>xs.length>1?xs.slice(0,-1).join(', ')+' and '+xs.at(-1):xs[0];
 const comma=nodes=>nodes.flatMap((n,i)=>i?[', ',n]:[n]);
 /** Alerts on Home: what the team has to do first, then updates. The menu under the header shows the same list. */
 export function HomeUpdates(snapshot,facts,id){
@@ -94,9 +95,10 @@ const box=(g,id,label,now,snapshot)=>h('div',{class:'hpath-game'+(now?' is-now':
   now&&g.status!=='final'&&g.slots.some(s=>liveTeam(snapshot,g.week,s.franchiseId)?.started)?h('p',{class:'muted cap'},'Live · as of '+timeLabel(snapshot.liveWeek.readAt)):null);
 /** My path: games played, this week's game, and what a win or a loss leads to. */
 export function MyPath(snapshot,facts,id){
- const {path,week}=facts;
+ const {path,week}=facts,soFar=(g,x)=>pointsOf(g,x)??(resultOf(g,x)?null:liveTeam(snapshot,week,x)?.points??null);
  if(!path)return h('section',{class:'hsec',id:'spotlight','aria-labelledby':'spotlight-h'},h('h2',{id:'spotlight-h'},'My matchups · Week '+week),
-  h('div',{class:'hpath'},facts.games.map(g=>h('div',{class:'hpath-game is-now'},h('div',{class:'hpath-h'},resultOf(g,id)?RESULT[resultOf(g,id)]:'Week '+week),h('ul',null,[id,otherTeam(g,id)].map(x=>h('li',{class:x===id?'is-mine':''},team(x),points(pointsOf(g,x))?h('span',{class:'num hscore'},points(pointsOf(g,x))):null)))))),link('Open Game Day','game-day'));
+  h('div',{class:'hpath'},facts.games.map(g=>h('div',{class:'hpath-game is-now'},h('div',{class:'hpath-h'},resultOf(g,id)?RESULT[resultOf(g,id)]:'Week '+week),h('ul',null,[id,otherTeam(g,id)].map(x=>h('li',{class:x===id?'is-mine':''},team(x),soFar(g,x)===null?null:h('span',{class:'num hscore'},points(soFar(g,x)))))))),
+   facts.games.some(g=>!resultOf(g,id)&&[id,otherTeam(g,id)].some(x=>liveTeam(snapshot,week,x)?.started))?h('p',{class:'muted cap'},'Live · as of '+timeLabel(snapshot.liveWeek.readAt)):null),link('Open Game Day','game-day'));
  const all=bracketGames(path.side),find=x=>all.find(g=>g.id===x),done=path.games.filter(g=>g.week<week&&g.status==='final'),now=facts.game;
  const after=now&&now.status!=='final'?(['g1','g2'].includes(now.id)?{win:null,lose:find('placement')}:['g3','g4'].includes(now.id)?{win:find('final'),lose:find('third')}:null):null;
  const decided=now&&now.status!=='final'?picksDecided(path.side,now):null,out=!now&&!path.games.some(g=>g.week>=week);

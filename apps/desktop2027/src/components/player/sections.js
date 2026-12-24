@@ -18,7 +18,7 @@ const DASH = '—', one = (v) => (v == null ? DASH : v.toFixed(1)), money = (v) 
 /** "5th most", and plain "the most" for the first. */
 export const mostWords = (n) => (n === 1 ? 'the most' : `${ordinal(n)} most`);
 export const ordinal = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
-const rank = (pos, r) => (r ? pos + r.rank : DASH), weeksText = (a, b) => (a === b ? `Week ${a}` : `Weeks ${a}–${b}`);
+const rank = (pos, r) => (r ? pos + r.rank : DASH), weeksText = (a, b) => (b < a ? 'no finished weeks yet' : a === b ? `Week ${a}` : `Weeks ${a}–${b}`);
 export const teamName = (id) => franchiseById(id)?.name ?? 'A UPS team that isn’t identified';
 const listWords = (w) => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w.at(-1)}`);
 const words = (p) => POSITION_WORDS[p.pos] ?? 'players';
@@ -48,7 +48,7 @@ export function injuryLine(p, date) {
 }
 /** Weeks without a score, in words. Null when there is nothing to explain. */
 export function coverageLine(p, through) {
-  const weeks = `Weeks 1–${through}`;
+  const weeks = through < 1 ? 'the season so far' : weeksText(1, through);
   if (p.fullSeason) return !p.games ? `No scores in ${weeks}.` : p.gaps ? `In ${weeks}, MFL has no score for him in ${p.gaps}${p.gaps === 1 ? ' week' : ' weeks'}${p.bye ? ' besides the bye.' : '. His bye may be one of them.'}` : null;
   if (!p.games) return `No UPS scores in ${weeks}. Scores are kept only for weeks a player is on a UPS active roster.`;
   if (!p.gaps) return null;

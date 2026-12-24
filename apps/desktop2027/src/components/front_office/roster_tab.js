@@ -1,4 +1,5 @@
 // Roster & Contracts: the table everything starts from (contracts_table.js) and how the cap is counted.
+import {weeksText} from '../standings/as_of.js';
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {NEXT_SEASON_LEAVES_OUT} from '../../data/cap_room.js';
@@ -9,7 +10,7 @@ import {planHref,Go} from './desk.js';
 export function RosterTab(d){
  const {team}=d;
  return [ContractsTable(d,'roster'),h('p',{class:'fo-row'},Go('Every contract in the league',planHref('contracts'))),Reconcile(team),
-  h('p',{class:'muted cap'},'Totals by position leave out taxi and count injured reserve at half in '+team.season+'. Points, per game and position ranks are the regular season, Weeks 1–'+team.regularThrough+'. '+(team.rows.some(r=>r.player?.fullSeason)?'Points count every week MFL scored a player, whoever had him. Ranks compare every player at his position.':'Points count only weeks a player was on a UPS active roster, so a total can be lower than his full season. Ranks compare those points.'))];
+  h('p',{class:'muted cap'},'Totals by position leave out taxi and count injured reserve at half in '+team.season+'. Points, per game and position ranks are the regular season, '+weeksText(1,team.regularThrough)+'. '+(team.rows.some(r=>r.player?.fullSeason)?'Points count every week MFL scored a player, whoever had him. Ranks compare every player at his position.':'Points count only weeks a player was on a UPS active roster, so a total can be lower than his full season. Ranks compare those points.'))];
 }
 /** How this team's number is built, season by season. */
 function Reconcile(team){

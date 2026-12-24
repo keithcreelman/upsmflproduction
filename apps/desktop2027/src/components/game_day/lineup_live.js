@@ -11,6 +11,8 @@ import {dateTimeLabel,nflTeam,plural} from '../../format/index.js';
 import {arrangeStarters,SLOT_GROUPS,fname} from '../league/season_model.js';
 import {PlayerCellOf,slotCell} from './matchup.js';
 import {InjuryTag,projectedCell,projectedText,projectedNote,projectedTotal,totalText} from '../player/parts.js';
+import {confirmedFinal} from '../../live/live_points.js';
+import {weeksText} from '../standings/as_of.js';
 import {bestLineup} from './best_lineup.js';
 const GROUP={DE:'DL',DT:'DL',CB:'DB',S:'DB'};
 const drafts=new Map();                             // staged lineups, by franchise and week; dropped when MFL's own lineup changes
@@ -22,7 +24,7 @@ export function gameOf(p,games,week,now=Date.now()){
  if(p.bye!=null&&p.bye===week)return {open:true,text:HAS_BYE};
  if(!g)return {open:false,text:'Game not known'};
  const who=(g.isHome?'vs ':'at ')+nflTeam(g.opp),at=Number.isFinite(g.kickoff)&&g.kickoff>0?g.kickoff*1000:null;
- if(g.status==='final')return {open:false,text:who+' · Final'};
+ if(g.status==='final')return {open:false,text:who+(confirmedFinal(g,now)?' · Final':' · Clock at 0:00')};   // the clock alone doesn't say it's over: overtime looks the same
  if(g.status!=='scheduled'||(at!==null&&at<=now))return {open:false,text:who+' · Started'};
  return {open:true,text:who+' · '+(at===null?'time not set':dateTimeLabel(at).replace(/^(\w{3}) \w{3} \d+, /,(_,day)=>day+' '))};
 }
@@ -52,7 +54,7 @@ const projections=(snapshot,week)=>{const index=playerIndex(snapshot);return ind
 const avg=v=>v==null?'–':v.toFixed(1);
 const form=snapshot=>p=>{const l=lineOf(snapshot,p);return {ppg:l.ppg??null,last:l.lastFour??null,injury:l.injury??null};};
 /** What the PPG and Last 4 columns cover. */
-const formNote=snapshot=>{const i=playerIndex(snapshot);return 'PPG is the regular season, Weeks 1–'+i.regularThrough+'. Last 4 is his last four scored games, through Week '+i.through+'.';};
+const formNote=snapshot=>{const i=playerIndex(snapshot);return i.through<1?'PPG and Last 4 fill in once a week is final.':'PPG is the regular season, '+weeksText(1,i.regularThrough)+'. Last 4 is his last four scored games, through Week '+i.through+'.';};
 const starterCell=(snapshot,p)=>{const l=lineOf(snapshot,p);return h('span',null,PlayerCellOf(l),l.injury?[' ',InjuryTag(l)]:null);};
 /** Both teams' lineups for a week that isn't final: who starts and when he plays. */
 function Lineups({snapshot,ids,read,games,week}){

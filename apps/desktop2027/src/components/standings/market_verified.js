@@ -88,7 +88,7 @@ export function VerifiedMarket(snapshot,franchiseId){
  return [h('div',{class:'market-toolbar'},position.node,h('div',{class:'fo-controls'},h('label',{class:'fo-field player-search',for:'market-search'},'Search',search),h('label',{class:'fo-field',for:'market-sort'},'Sort by',order))),
   note,
   h('div',{class:'market-workspace'},h('aside',{class:'market-side','aria-label':'Saved views'},h('h3',null,'Saved views'),...views,h('p',{class:'muted cap market-preset-note'},'Presets are filters you choose, not recommendations.')),h('div',{class:'market-results'},count,result,more)),
-  Note('Recent is Weeks '+Math.max(1,index.through-3)+'–'+index.through+'. Regular season is Weeks 1–'+index.regularThrough+'. '+(freeAgentScores(index)??'Games and ranks count only weeks a player was on a UPS active roster, so most free agents have none.')+' A missing score is not a zero.'),now?Note(projectedNote(index)):null].filter(Boolean);
+  Note('Recent is '+weeksText(Math.max(1,index.through-3),index.through)+'. Regular season is '+weeksText(1,index.regularThrough)+'. '+(freeAgentScores(index)??'Games and ranks count only weeks a player was on a UPS active roster, so most free agents have none.')+' A missing score is not a zero.'),now?Note(projectedNote(index)):null].filter(Boolean);
 }
 export const MarketBids=(snapshot,franchiseId)=>MyBids(snapshot,franchiseId);
 export {MarketTrades} from '../market/trades.js';

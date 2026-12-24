@@ -1,4 +1,5 @@
 // One franchise's season on one page: standing, roster and contracts, next year's picks, scoring and recent moves. Read-only.
+import {weeksText} from '../standings/as_of.js';
 import {h} from '../../lib/dom.js';
 import {Identity} from '../identity/identity.js';
 import {DataTable} from '../table/table.js';
@@ -47,7 +48,7 @@ export function FranchiseProfile(snapshot,id,view,set){
  const roster=()=>Object.entries(ROSTER_STATUS).map(([k,label])=>{const list=s.roster.filter(p=>p.rosterStatus===k).sort((a,b)=>ORDER.indexOf(a.pos)-ORDER.indexOf(b.pos)||(b.contract?.currentSalary??-1)-(a.contract?.currentSalary??-1));return list.length?[h('h3',null,label+' · '+list.length),DataTable({caption:fname(id)+' '+label.toLowerCase(),tableClass:'lg-roster',rows:list,columns:[
    {key:'pos',label:'Pos.',sortable:true,render:p=>PositionChip(p.pos)},{key:'name',label:'Player',id0:true,sortable:true,render:p=>PlayerButton(p,(x,opener)=>openPlayerProfile(x.id,opener))},
    {key:'salary',label:snapshot.season+' salary',num:true,sortable:true,sortValue:p=>p.contract?.currentSalary,render:p=>SalaryCell(p,false)},{key:'end',label:'Signed through',num:true,sortable:true,sortValue:p=>p.contract?.endSeason,render:p=>p.contract?.endSeason},{key:'contract',label:'Contract',render:contractOf},
-   {key:'points',label:'Points',sub:'Weeks 1–'+playerIndex(snapshot).regularThrough,num:true,sortable:true,render:p=>p.points===null?'No score':p.points.toFixed(1)}]})]:null;});
+   {key:'points',label:'Points',sub:weeksText(1,playerIndex(snapshot).regularThrough),num:true,sortable:true,render:p=>p.points===null?'No score':p.points.toFixed(1)}]})]:null;});
  const weekly=()=>DataTable({caption:fname(id)+' weekly scores',tableClass:'lg-season',rows:me.weekly.map((points,i)=>({week:i+1,points,rank:1+s.rows.filter(r=>r.weekly[i]>points).length,high:me.highWeeks[i]})),columns:[{key:'week',label:'Week',id0:true,sortable:true,render:r=>'Week '+r.week},{key:'points',label:'Score',num:true,sortable:true,render:r=>r.points==null?null:r.points.toFixed(1)},{key:'rank',label:'Rank that week',num:true,sortable:true},{key:'high',label:'High score',render:r=>r.high?'High score of the week':h('span',{class:'muted'},'No')}]});
  const body={
   Overview:()=>h('div',{class:'lg-two'},h('div',null,panel('Roster and contracts','Roster','Full roster',lines([['Players',plural(s.roster.length,'player')+' · '+s.active+' active, '+s.ir+' injured reserve, '+s.taxi+' taxi'],['Contracts ending after '+snapshot.season,s.ending]]),CapLine({cap:capRoom({snapshot,franchiseId:id})})),

@@ -8,7 +8,7 @@ import {franchiseById} from '../../data/sim_franchises.js';
 import {playerName,contractText,positionText} from '../../data/player_index.js';
 import {etClock} from '../../live/when.js';
 import {Face,tablePhotos} from './portrait.js';
-import {readText,missingLine} from '../standings/as_of.js';
+import {readText,missingLine,weeksText} from '../standings/as_of.js';
 
 export const COMPARE_LIMIT=4;
 export const points=v=>v===null?'No score':v.toFixed(1);
@@ -24,7 +24,7 @@ export function projectedTotal(players){
 }
 export const totalText=({total,without})=>total===null?'–':total.toFixed(1)+(without?' ('+without+' without)':'');
 /** Which weeks each kind of figure covers, for a page that shows both. */
-export const periodNote=index=>index.through===index.regularThrough?'Points, games, ranks and weekly finishes are Weeks 1–'+index.through+'.':'Points, games and ranks are the regular season, Weeks 1–'+index.regularThrough+'. Weekly finishes and Last 4 run through Week '+index.through+'.';
+export const periodNote=index=>index.through===index.regularThrough?'Points, games, ranks and weekly finishes are '+weeksText(1,index.through)+'.':'Points, games and ranks are the regular season, '+weeksText(1,index.regularThrough)+'. Weekly finishes and Last 4 run through Week '+index.through+'.';
 /** How far free agents' scores go, when they were read and any finished week that isn't in yet. Null in a copy that has only their weeks in UPS lineups. */
 export const freeAgentScores=index=>index?.everyoneThrough?(index.basis==='everyone'?'Scores cover every NFL player':'Free agents’ scores cover every week')+' through Week '+index.everyoneThrough+', on a UPS team or not'+(index.everyoneReads?(index.everyoneReads.length>1?'. ':', ')+readText(index.everyoneReads):'')+'.'+(index.missing?' '+missingLine(index)+'.':''):null;
 export const rankText=r=>r?String(r.rank):'Not ranked';
