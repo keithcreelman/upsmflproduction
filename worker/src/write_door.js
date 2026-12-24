@@ -20,6 +20,7 @@
 // active one.
 import { safeEqual } from "./trade_authz.js";
 import { homeLeagueId, commishFranchiseIds, presentedKeys, mflSessionValue } from "./admin_authority.js";
+import { ROOMS_WRITES } from "./live_rooms/routes.js";
 
 const POST = ["POST"];
 const rule = (authority, extra) => ({ methods: POST, authority, ...(extra || {}) });
@@ -88,6 +89,7 @@ export const WRITE_ROUTES = Object.freeze({
 // Route families whose handler (a module) owns identity and team binding.
 export const WRITE_PREFIXES = Object.freeze([
   { re: /^\/api\/trades\/(2way|3way)(\/[A-Za-z0-9_-]*)*$/, authority: "handler" },
+  { re: ROOMS_WRITES, authority: "handler" },   // live_rooms/routes.js: off unless switched on; the handler takes the team from the sign-in and accepts no key
 ]);
 const OFF_PATTERNS = [/^\/api\/hall\/proposals\/[^/]+\/respond$/];
 

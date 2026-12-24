@@ -3,41 +3,53 @@
 //
 //   GET  /api/rooms/{faa,era,draft}/board?since=version   the shared board: MFL's public record. The same answer for everyone, sign-in or not
 //   GET  /api/rooms/{event}/mine                          the signed-in owner's own maximums and waiting requests. Never cached
+//   POST /api/rooms/{event}/requests                      {id, kind: bid | nominate | pick, player, amount (dollars) or pick ("1.04")}
+//   GET  /api/rooms/requests/{id}                         the receipt
+//   POST /api/rooms/requests/{id}/check                   reads MFL again; never sends. {amount} only to compare a raised maximum with the owner's own MFL page
 //
 // LIVE_ROOMS = ""         every route is off
 //              "board"    the board, the owner's own view and the commissioner's switch
-//              "actions"  the same, until requests exist
+//              "actions"  requests too, and then only while the commissioner's switch is on and a way to send has been connected (it hasn't: see index.js)
 // The team is always the sign-in's. A team named in the request is refused if it is another one and otherwise ignored.
 import { slotName, readDraft } from "./draft.js";
 import { pushedBy } from "./auction.js";
 import { SQL as BOARD_SQL, keepUp, publicBody, problemsOf, ownPageOf } from "./board.js";
+import { KINDS, WHY, submit, check, getRequest, receipt, openRequests, switchRow, settleFrom, stepNow } from "./requests.js";
 import { commishFranchiseIds, homeLeagueId } from "../admin_authority.js";
 
 export const ROOMS_PREFIX = "/api/rooms/";
 export const isRoomsPath = (path) => String(path || "").startsWith(ROOMS_PREFIX);
 export const roomsLevel = (env) => { const v = String((env && env.LIVE_ROOMS) || "").trim().toLowerCase(); return v === "actions" ? 2 : v === "board" ? 1 : 0; };
-const ROUTE = Object.freeze([
-  [/^\/api\/rooms\/(faa|era|draft)\/board$/, "GET", "board"], [/^\/api\/rooms\/(faa|era|draft)\/mine$/, "GET", "mine"]]);
+const ID = "[A-Za-z0-9_-]{8,64}", ROUTE = Object.freeze([
+  [/^\/api\/rooms\/(faa|era|draft)\/board$/, "GET", "board"], [/^\/api\/rooms\/(faa|era|draft)\/mine$/, "GET", "mine"], [/^\/api\/rooms\/(faa|era|draft)\/requests$/, "POST", "request"],
+  [new RegExp(`^/api/rooms/requests/(${ID})$`), "GET", "receipt"], [new RegExp(`^/api/rooms/requests/(${ID})/check$`), "POST", "check"]]);
+/** What write_door.js lets through to here. Everything else under this prefix that isn't a GET is a 404. */
+export const ROOMS_WRITES = new RegExp(`^/api/rooms/(?:(?:faa|era|draft)/requests|requests/${ID}/check)$`);
+
 const BOARD_KEPT = 5, BODY_KEPT = 3600;   // seconds in the shared cache
 const refuse = (http, reason, message) => ({ http, body: { ok: false, status: "refused", reason, message } });
 const unavailable = (reason, message) => ({ http: 503, body: { ok: false, status: "unavailable", reason, message } });
+const NOTHING_SENT = "Nothing was sent. Try again in a moment.";
+const PLAYER = /^\d{1,10}$/, PICK = /^[1-6]\.(?:0[1-9]|1[0-2])$/;
 
 /**
  * d: {env, request, url, path, nowMs(), cache (or null), memo: Map, waitMs?,
  *     activeSeason(league) → {ok, season}, signedIn() → {league, season, fid} | {refusal},
- *     mfl(season, type, params) → MFL's JSON (reads only, throws when it failed), ownPage(who) → {maximums: Map} from the owner's own MFL page}
+ *     mfl(season, type, params) → MFL's JSON (reads only, throws when it failed), ownPage(who) → {maximums: Map} from the owner's own MFL page,
+ *     send(request) or null}
  */
 export async function handleRooms(d) {
   const level = roomsLevel(d.env);
   if (!level) return refuse(404, "not_enabled", "The live rooms aren’t on.");
   const found = ROUTE.find(([re, method]) => method === d.request.method && re.test(d.path));
   if (!found) return ROUTE.some(([re]) => re.test(d.path)) ? refuse(405, "method_not_allowed", "Method not allowed.") : refuse(404, "not_found", "Not found.");
-  if (!d.env.UPS_MFL_DB) return unavailable("store_unavailable", "The league’s records couldn’t be read. Try again in a moment.");
+  if (!d.env.UPS_MFL_DB) return unavailable("store_unavailable", `The league’s records couldn’t be read. ${NOTHING_SENT}`);
   const what = found[2], arg = found[0].exec(d.path)[1];
-  try { return await ({ board, mine })[what](d, arg, level); }
+  const full = { ...d, onList: (league, season, event, list) => settleFrom(full, league, season, event, list) };
+  try { return await ({ board, mine, request, receipt: oneReceipt, check: oneCheck })[what](full, arg, level); }
   catch (e) {
     console.warn(`[rooms] ${what}: ${e && e.constructor ? e.constructor.name : "error"}`);   // the kind of failure only: a message could repeat what was asked
-    return unavailable("not_read", "This couldn’t be read right now. Try again in a moment.");
+    return unavailable("not_read", what === "request" ? WHY.not_checked : "This couldn’t be read right now. Try again in a moment.");
   }
 }
 
@@ -83,16 +95,58 @@ async function stored(d, who, id) {
   const row = await d.env.UPS_MFL_DB.prepare(BOARD_SQL.board).bind(who.league, who.season, id).first();
   return row ? { version: Number(row.version), body: JSON.parse(row.body) } : null;
 }
-async function mine(d, id) {
+async function actionsState(d, who, level) {
+  if (level < 2) return { on: false, why: WHY.not_connected };
+  const sw = await switchRow(d, who.league);
+  return !sw.on ? { on: false, why: "Bids and picks are paused." } : typeof d.send !== "function" ? { on: false, why: WHY.not_connected } : { on: true, why: null };
+}
+async function mine(d, id, level) {
   const who = await owner(d); if (who.refusal) return who.refusal;
-  const now = d.nowMs(), board = await stored(d, who, id);
-  const body = { ok: true, status: "ok", event: id, season: who.season, league_id: who.league, team: who.fid, version: board ? board.version : 0, asOf: now };
+  const now = d.nowMs(), [board, open, actions] = await Promise.all([stored(d, who, id), openRequests(d, who.league, who.season, id), actionsState(d, who, level)]);
+  const body = { ok: true, status: "ok", event: id, season: who.season, league_id: who.league, team: who.fid, version: board ? board.version : 0, asOf: now, actions,
+    waiting: open.filter((r) => r.by_team === who.fid || r.team === who.fid).map((r) => receipt(r, now)) };
   if (id !== "draft") {
     let page = null; try { page = await ownPageOf(d, who); } catch { page = null; }
     // what couldn't be read is said to be unread, never "you have none"
     Object.assign(body, page ? { maximumsRead: true, maximums: Object.fromEntries(page.maximums) } : { maximumsRead: false, maximums: null });
     body.yourPushes = board ? pushedBy(board.body.records, who.fid) : [];
   }
-  if (who.commissioner) body.commissioner = { problems: board ? problemsOf(id, board.body, now) : [] };
+  if (who.commissioner) body.commissioner = { problems: board ? problemsOf(id, board.body, now) : [], notConfirmed: open.filter((r) => stepNow(r, now).step === "not_confirmed").map((r) => ({ team: r.team, player: r.player_id, target: r.target, kind: r.kind, sentAt: r.sent_at })) };
   return { http: 200, body };
+}
+
+const jsonBody = async (d) => { try { const b = await d.request.json(); return b && typeof b === "object" && !Array.isArray(b) ? b : null; } catch { return null; } };
+const otherTeam = (body, who) => ["team", "franchise", "franchise_id", "franchiseId", "F"].some((k) => body[k] !== undefined && String(body[k]).replace(/\D/g, "").padStart(4, "0") !== who.fid);
+const answerFor = (d, r) => { const { more, ...row } = r, base = receipt(row, d.nowMs(), {}); return { http: 200, body: { ok: true, status: "ok", request: { ...base, why: (more && more.why) || base.why }, ...(more && more.least ? { least: more.least } : {}), ...(more && more.most !== undefined ? { most: more.most } : {}), ...(more && more.waitingFor ? { waitingFor: more.waitingFor } : {}) } }; };
+
+async function request(d, event, level) {
+  const who = await owner(d); if (who.refusal) return who.refusal;
+  if (level < 2) return refuse(403, "actions_off", "Bids and picks can’t be made here. Use MFL.");
+  const b = await jsonBody(d); if (!b) return refuse(400, "bad_request", "That request couldn’t be read. Nothing was sent.");
+  if (otherTeam(b, who)) return refuse(403, "own_team_only", "You can only act for your own team.");
+  const id = typeof b.id === "string" ? b.id : "", kind = typeof b.kind === "string" ? b.kind : "", player = typeof b.player === "string" || typeof b.player === "number" ? String(b.player) : "", pick = typeof b.pick === "string" ? b.pick : "";
+  if (kind === "years") return refuse(409, "not_built", "Contract years can’t be set here.");
+  if (!new RegExp(`^${ID}$`).test(id) || !KINDS[event].includes(kind) || !PLAYER.test(player) || (kind === "pick" ? !PICK.test(pick) : typeof b.amount !== "number")) return refuse(400, "bad_request", "That request isn’t complete. Nothing was sent.");
+  // the commissioner enters picks for other teams: whose it is comes from the board, and is checked again on a fresh read
+  const team = kind === "pick" && who.commissioner ? await holderOf(d, who, pick) || who.fid : who.fid;
+  const asked = { id, event, kind, team, target: kind === "pick" ? pick : player, player_id: player };
+  const r = await submit(d, who, asked, kind === "pick" ? null : b.amount);
+  if (r.event !== event || r.kind !== kind || r.target !== asked.target || r.player_id !== player) return refuse(409, "id_used", "That request number was already used for something else. Nothing was sent.");
+  return answerFor(d, r);
+}
+async function holderOf(d, who, pick) {
+  const b = await stored(d, who, "draft"); if (!b) return null;
+  const s = readDraft({ ...b.body, opensAt: b.body.event.opensAt }, d.nowMs()).slots.find((x) => slotName(x.round, x.pick) === pick);
+  return s ? s.holder : null;
+}
+const NO_REQUEST = () => refuse(404, "no_request", "There’s no request with that number.");
+async function oneReceipt(d, id) {
+  const who = await owner(d); if (who.refusal) return who.refusal;
+  const r = await getRequest(d, who, id);
+  return r ? answerFor(d, r) : NO_REQUEST();
+}
+async function oneCheck(d, id) {
+  const who = await owner(d); if (who.refusal) return who.refusal;
+  const b = (await jsonBody(d)) || {}, r = await getRequest(d, who, id); if (!r) return NO_REQUEST();
+  return answerFor(d, await check(d, who, r, Number.isInteger(b.amount) ? b.amount : null));
 }

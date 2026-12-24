@@ -104,7 +104,7 @@ const count = (w, type) => w.mfl.truth.reads.filter((x) => x === type).length;
 test("off: every route says so before anything is read or written", async () => {
   for (const level of ["", " ", "0", "off", "on", "true"]) {
     const w = world({ level });
-    for (const [m, p] of [["GET", "faa/board"], ["GET", "faa/mine"]]) {
+    for (const [m, p] of [["GET", "faa/board"], ["GET", "faa/mine"], ["POST", "faa/requests"], ["GET", "requests/abcdefgh"], ["POST", "requests/abcdefgh/check"]]) {
       const r = await w.rooms(m, p, { as: "0008", body: {} }); t.equal(r.status, 404); t.equal(r.body.reason, "not_enabled");
     }
     t.equal(w.mfl.truth.reads.length, 0); t.equal(w.db.log.length, 0);
@@ -217,7 +217,7 @@ test("the shared cache answers for everyone, and is named for this address", asy
   t.deepEqual(a.body, b.body); t.equal(w.db.log.length, before, "no database at all"); t.ok([...kept.keys()].every((k) => k.includes("worker.test")));
 });
 test("a bad version, method or path", async () => {
-  const w = world(); t.equal((await w.rooms("GET", "faa/board?since=x")).status, 400); t.equal((await w.rooms("POST", "faa/board")).status, 405); t.equal((await w.rooms("GET", "nfl/board")).status, 404);
+  const w = world(); t.equal((await w.rooms("GET", "faa/board?since=x")).status, 400); t.equal((await w.rooms("POST", "faa/board")).status, 405); t.equal((await w.rooms("GET", "nfl/board")).status, 404); t.equal((await w.rooms("DELETE", "faa/requests")).status, 405);
 });
 test("every question the shared board asks the database uses a primary key or an index", async () => {
   const w = world(); w.mfl.nominate("0001", w.mfl.league.pool.faa[0], 5000); await w.rooms("GET", "faa/board"); w.go(READ_EVERY.day); await w.rooms("GET", "faa/board");

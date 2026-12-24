@@ -62320,6 +62320,12 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             const lots = parseAuctionLotCells(page.html), says = parseAuctionFinancialStatus(page.html);   // the players, and MFL's own totals to check them against
             return { maximums: new Map([...lots].filter(([, x]) => x.my_proxy_dollars !== null).map(([pid, x]) => [pid, x.my_proxy_dollars])), tied: says.funds_allocated_dollars, count: says.high_bidder_on };
           },
+          // ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+          // │ THE CONNECTION TO MFL GOES HERE AND IS NOT WRITTEN. While this is null nothing can be sent, whatever the │
+          // │ switches say. It needs the test-league proofs and Keith's approval first. send(request) would submit one │
+          // │ bid, nomination or pick to MFL once, and may answer {refused: true} only when MFL said no.               │
+          // └──────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+          send: null,
         });
         return readResponse(rooms.http, rooms.body, corsHeaders);
       }

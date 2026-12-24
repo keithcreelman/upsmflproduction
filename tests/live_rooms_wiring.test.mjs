@@ -3,12 +3,13 @@ import fs from "node:fs";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 import { makeWorkerEnv, makeMfl, callWorker, quiet, ADMIN_KEY, NAMES } from "./fixtures/worker_harness.mjs";
 import { applyMigrations } from "./fixtures/d1_sqlite.mjs";
+import { WRITE_PREFIXES } from "../worker/src/write_door.js";
 const { guardSql } = await import("../worker/src/rule_draft_agent.js");   // after the harness, which teaches Node to read the documents it imports
 quiet();
 const NOW = Date.parse("2026-07-26T16:00:00Z"), RealDate = Date;   // a fixed day inside the 2026 auction, so this doesn't depend on when it runs
 globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } };
 const source = (f) => fs.readFileSync(new URL(`../worker/${f}`, import.meta.url), "utf8"), sec = NOW / 1000;
-const ROUTES = [["GET", "faa/board"], ["GET", "era/board"], ["GET", "draft/board"], ["GET", "faa/mine"]];
+const ROUTES = [["GET", "faa/board"], ["GET", "era/board"], ["GET", "draft/board"], ["GET", "faa/mine"], ["POST", "faa/requests"], ["GET", "requests/abcdefgh"], ["POST", "requests/abcdefgh/check"]];
 const PAGE = `<table><tr><th>Player</th><th>High Bidder ($ Left)</th><th>Current Bid</th><th>Time Left</th></tr>
 <tr><td>One, Player</td><td><img id="franchiseicon_0003"> ($50,000)</td><td>$7,000 ($21,000)</td><td>17 hours, 27 minutes</td><td><input name="CMT_15555"></td></tr></table>`;
 const TOTALS = (tied, count) => `<div>YOUR FINANCIAL STATUS Funds Spent: $100,000 Funds Allocated On High Bids: $${tied} Funds Available: $50,000 High Bidder On: ${count}</div>`;
@@ -38,9 +39,35 @@ test("the board: the same for a signed-out visitor and an owner, from MFL's publ
 });
 test("the own view needs an owner's own sign-in, and reads that owner's MFL page with it and nothing else", async () => {
   const w = world("board"); for (const o of [{}, { headers: { "X-Internal-Auth": ADMIN_KEY } }, { headers: { "X-Commish-Api-Key": ADMIN_KEY } }, { as: "tok-x" }, { as: "nobody" }]) t.ok([401, 403].includes((await w.call("GET", "faa/mine", o)).status), JSON.stringify(o)); t.equal(w.pages.length, 0);
-  await w.call("GET", "faa/board"); const r = await w.call("GET", "faa/mine", { as: "tok-O" }); t.equal(r.status, 200); t.equal(r.json.team, "0003"); t.deepEqual(r.json.maximums, { 15555: 21000 });
+  await w.call("GET", "faa/board"); const r = await w.call("GET", "faa/mine", { as: "tok-O" }); t.equal(r.status, 200); t.equal(r.json.team, "0003"); t.deepEqual(r.json.maximums, { 15555: 21000 }); t.equal(r.json.actions.on, false);
   t.ok(w.pages.length > 0 && w.pages.every((p) => p.method === "GET" && /tok-O/.test(p.cookie) && !/COMMISH/.test(p.cookie))); t.deepEqual((await w.call("GET", "faa/mine", { as: "tok-B" })).json.yourPushes.length, 1);
   t.match(r.headers.get("cache-control") || "", /no-store/);
+});
+test("with everything switched on, a request still goes nowhere: the connection to MFL isn't written", async () => {
+  const w = world("actions", { page: PAGE.replace(" ($21,000)", "") + TOTALS("0", 0) }); w.db.raw.prepare("INSERT INTO room_switch VALUES ('74598',1,'[]',1,'0008')").run(); w.mfl.st.positions = { 15555: "WR", 14056: "QB" };
+  w.mfl.st.exportBody = { rosters: { rosters: { franchise: Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1).padStart(4, "0"), player: i ? [] : [{ id: "14056", salary: "5000", status: "ROSTER" }] })) } } };
+  t.equal((await w.call("POST", "faa/requests", { body: { id: "abcdefgh-1", kind: "bid", player: "15555", amount: 9000 } })).status, 401); t.equal((await w.call("POST", "faa/requests", { headers: { "X-Internal-Auth": ADMIN_KEY }, body: { id: "abcdefgh-1", kind: "bid", player: "15555", amount: 9000 } })).status, 401);
+  const r = await w.call("POST", "faa/requests", { as: "tok-B", body: { id: "abcdefgh-1", kind: "bid", player: "15555", amount: 9000 } }); t.equal(r.status, 200); t.equal(r.json.request.step, "refused"); t.equal(r.json.request.code, "not_connected", "every rule passed on what the real worker read, and it stopped at the last step"); t.equal(w.db.raw.prepare("SELECT sent_at FROM room_requests").get().sent_at, null);
+  t.equal(w.mfl.st.imports.length, 0); t.ok(w.pages.every((p) => p.method === "GET")); t.equal(w.mfl.st.discord.length, 0);
+});
+test("one read gone wrong on the real worker, and the bid stops there: MFL's exports, its auction page and the league's own tables", async () => {
+  const ready = () => { const w = world("actions", { page: PAGE.replace(" ($21,000)", "") + TOTALS("0", 0) }); w.db.raw.prepare("INSERT INTO room_switch VALUES ('74598',1,'[]',1,'0008')").run(); w.mfl.st.positions = { 15555: "WR", 14056: "QB" }; w.mfl.st.exportFail = {}; w.mfl.st.exportBody = { rosters: { rosters: { franchise: Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1).padStart(4, "0"), player: i ? [] : [{ id: "14056", salary: "5000", status: "ROSTER" }] })) } } }; return w; };
+  let n = 0; const bid = async (w) => { const r = await w.call("POST", "faa/requests", { as: "tok-B", body: { id: `abcdefgh-${++n}`, kind: "bid", player: "15555", amount: 9000 } }); t.equal(w.mfl.st.imports.length + w.mfl.st.discord.length, 0); t.ok(w.pages.every((p) => p.method === "GET")); return r.json.request ? r.json.request.code : r.status; };
+  t.equal(await bid(ready()), "not_connected", "nothing wrong: every rule passes and it stops at the last step");
+  for (const type of ["transactions", "rosters", "salaryAdjustments", "players"]) {
+    for (const status of [503, 429]) { const w = ready(); w.mfl.st.exportFail[type] = status; t.equal(await bid(w), "not_checked", `${type} ${status}`); }
+    for (const body of [{ error: { $t: "Invalid" } }, {}, { [type]: {} }]) { const w = ready(); w.mfl.st.exportBody[type] = body; t.ok(["not_checked", ...(type === "players" ? ["position_unknown"] : []), ...(type === "transactions" ? ["not_open"] : [])].includes(await bid(w)), `${type} ${JSON.stringify(body)}`); }
+  }
+  { const w = ready(); w.mfl.st.transactions = w.mfl.st.transactions.filter((x) => x.type !== "FREE_AGENT"); t.equal(await bid(w), "not_checked", "no cuts in the log at all"); }
+  const lead = PAGE + TOTALS("21,000", 1), quiet = PAGE.replace(" ($21,000)", "");
+  for (const [what, page] of Object.entries({ "a sign-in page": "<title>UPS Salary Cap Dynasty Login</title>", "MFL's home page": "<title>MyFantasyLeague Home Page</title>", "an empty page": "", "no totals": quiet, "the totals say it leads somebody the rows don't show": quiet + TOTALS("21,000", 1), "a lead MFL's list doesn't have": lead })) { const w = ready(), stub = globalThis.fetch; globalThis.fetch = async (u, i) => (/\/options/.test(String(u)) ? new Response(page, { status: 200 }) : stub(u, i)); t.equal(await bid(w), "not_checked", what); }
+  { const w = ready(), stub = globalThis.fetch; globalThis.fetch = async (u, i) => (/\/options/.test(String(u)) ? new Response("down", { status: 503 }) : stub(u, i)); t.equal(await bid(w), "not_checked"); }
+  for (const table of ["ups_drop_events", "room_switch"]) { const w = ready(); w.db.raw.exec(`DROP TABLE ${table}`); t.equal(await bid(w), "not_checked", table); } { const w = ready(); w.db.raw.exec("UPDATE ups_settings SET value='{broken'"); t.equal(await bid(w), "not_checked"); }
+});
+test("nothing in the rooms' own files can send, and the one place for it is empty", async () => {
+  t.equal((source("src/index.js").match(/^\s*send: null,$/gm) || []).length, 1); t.match(source("src/index.js"), /THE CONNECTION TO MFL GOES HERE AND IS NOT WRITTEN/);
+  for (const f of fs.readdirSync(new URL("../worker/src/live_rooms/", import.meta.url))) { const code = source(`src/live_rooms/${f}`); t.doesNotMatch(code, /\bfetch\s*\(|TYPE=|\/import|discord|MFL_COOKIE|APIKEY/i, f); }
+  t.equal((source("src/live_rooms/requests.js").match(/d\.send\(/g) || []).length, 1); t.ok(WRITE_PREFIXES.some((p) => p.re.test("/api/rooms/faa/requests"))); t.ok(!WRITE_PREFIXES.some((p) => p.re.test("/api/rooms/nfl/requests") || p.re.test("/api/rooms/faa/board")));
 });
 test("the league's question assistant can't read the stored board or anyone's requests", async () => {
   for (const q of ["SELECT * FROM room_requests", "select body from ROOM_BOARD", "WITH x AS (SELECT * FROM \"room_requests\") SELECT * FROM x"]) t.ok(guardSql(q).error); t.ok(guardSql("SELECT 1").ok);
