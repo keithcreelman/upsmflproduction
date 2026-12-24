@@ -12,6 +12,8 @@
 // THE RULES EVERY ROUTE HERE KEEPS
 //   • GET only, and the whole request runs with readOnlyEnv(): a database handle that forwards SELECT and nothing else, and no Discord,
 //     storage, queue or service binding. A statement that isn't a read throws before it reaches the database.
+//   • Over the network it can only read MFL, and it can't store anything in the edge cache (read_only_request.js).
+//   • The same database question is asked once per request, however many shared functions ask it.
 //   • One implementation of each rule: the numbers come from the functions the rest of the Worker already uses. Nothing is priced here.
 //   • The team is the SESSION's team. A franchise_id in the request is only checked against it. No administrator key and no acting for
 //     another team, the commissioner included.
@@ -28,7 +30,9 @@ import { buildAcquisitionIndex, acquisitionFor } from "./acquisition_index.js";
 import { ownerUsage } from "./owner_usage.js";
 import { checkRestructureWindow } from "./restructure_cap.js";
 import { usesThreeYearSpot, threeYearOnRoster, threeYearInFlight, checkThreeYearLimit } from "./three_year_limit.js";
-import { lineupLadderRung } from "./lineup_compliance.js";
+import { readCarriedDrops, readCarriedFines, inTotal, leftOutWhy } from "./carried_charges.js";
+import { getFeatureFlag } from "./feature_flags.js";
+import { readWasRefused } from "./read_only_request.js";
 import { contractDeadlineUnixFromIso } from "./league_events_ladder.js";
 import { leagueIdsInBody } from "./write_door.js";
 import { homeLeagueId } from "./admin_authority.js";
@@ -76,11 +80,23 @@ export function readOnlyDb(db) {
   if (!db) return db;
   const none = { success: true, results: [], meta: { changes: 0, rows_read: 0, rows_written: 0 } };
   const nothing = { bind: () => nothing, first: async () => null, all: async () => none, raw: async () => [], run: async () => none };
-  const reading = (st) => ({ bind: (...a) => reading(st.bind(...a)), first: (...a) => st.first(...a), all: () => st.all(), raw: (...a) => st.raw(...a), run: () => st.all() });
+  // Nothing here can change the data, so a statement already asked with the same values keeps its answer for the rest of the request.
+  // Each caller gets its own copy.
+  const asked = new Map();
+  const once = async (key, ask) => {
+    if (!asked.has(key)) asked.set(key, Promise.resolve().then(ask));
+    return structuredClone(await asked.get(key));
+  };
+  const reading = (sql, args = null) => {   // args null: bind was never called
+    const st = () => (args ? db.prepare(sql).bind(...args) : db.prepare(sql));
+    const key = (how, more) => JSON.stringify([sql, (args || []).map((v) => [typeof v, String(v)]), how, more]);
+    const all = () => once(key("all", []), () => st().all());
+    return { bind: (...a) => reading(sql, a), first: (...a) => once(key("first", a), () => st().first(...a)), all, raw: (...a) => once(key("raw", a), () => st().raw(...a)), run: all };
+  };
   return {
     prepare(sql) {
       const kind = classifySql(sql);
-      if (kind === "read") return reading(db.prepare(sql));
+      if (kind === "read") return reading(sql);
       if (kind === "ensure") return nothing;
       throw refusedSql(sql);
     },
@@ -121,7 +137,7 @@ const couldNotRead = (reason) => /unavailable|unreadable|failed_to_load|guard_er
  *   env (already read-only), url, path, corsHeaders, namedSeason, nowUnix(),
  *   activeSeason(league, env), useSeason(season), tradeCaller(body, fid, opts), subRequest(pathWithQuery) → {status, json},
  *   mflExportJson, parseSalariesExportByPlayer, reviewExtensionRequests, resolveContractDeadlineUtc, tagDeadlineUtc(season),
- *   loadLivePendingProposals, waiverLimits, nflWeekFirstKickoffUnix, unpricedBases, dropCapSeason(row, season, auctionStartUnix) }
+ *   loadLivePendingProposals, waiverLimits, nflWeekFirstKickoffUnix }
  */
 export async function handleDesktopRead(d) {
   const out = (r) => readResponse(r.http, r.body, d.corsHeaders);
@@ -129,7 +145,9 @@ export async function handleDesktopRead(d) {
   if (!route) return out({ http: 404, body: { ok: false, status: "refused", reason: "not_found", message: "Not found." } });
   try {
     const who = await signedInOwner(d);
-    return out(who.refusal ? who.refusal : await route(d, who));
+    const r = who.refusal ? who.refusal : await route(d, who);
+    if (readWasRefused()) throw new Error("something in this read tried to send what a read may not");
+    return out(r);
   } catch (e) {
     console.error(`[desktop-read] ${d.path}: ${s(e && e.message) || e}`);
     return out(unavailable("read_failed", "This couldn't be read right now. Try again in a moment."));
@@ -149,6 +167,7 @@ async function signedInOwner(d) {
   if (!r.ok) return { refusal: refuse(r.http, r.code, r.code === "unauthenticated" ? "Sign in to MFL to see this." : r.message) };
   const c = r.caller;
   if (s(c.leagueId) !== league) return { refusal: refuse(400, "league_mismatch", "That request named two different leagues.") };
+  // a commissioner's own MFL sign-in is an "owner" caller too: he gets his own team, and only that ("admin" is the key, not a person)
   if (c.kind !== "owner" || c.actingAs || !c.sessionFid || (askedFid && askedFid !== c.sessionFid)) return { refusal: refuse(403, "own_team_only", "You can only see your own team.") };
   if (c.sessionFid === "0000") return { refusal: refuse(403, "own_team_only", "That sign-in has no team.") };
   const act = await d.activeSeason(league, d.env);
@@ -214,8 +233,9 @@ async function requestOnRecord({ read, enabled, openStates, terms, live, fid }) 
 }
 
 /**
- * The six three-year contracts, by the check the owner's submit makes (three_year_limit.js). A choice the team has no spot for, or whose
- * count can't be read, moves from `options` to `not_available` with the reason, so `options` is only what could be sent now.
+ * The six three-year contracts, by the check the owner's submit makes (three_year_limit.js). A choice the team has no spot for moves from
+ * `options` to `not_available` with the reason, so `options` is only what could be sent now. A count that can't be read is no answer
+ * about that choice either way: { unread: { reason, detail } }, and the caller says "unavailable".
  */
 async function withThreeYearLimit(d, { league, season, fid, pid }, opts, rosters) {
   const termsFor = (o) => o.terms || (opts.options.find((x) => x.key === "ext2") || {}).terms;   // the loaded choice is the same length
@@ -225,6 +245,7 @@ async function withThreeYearLimit(d, { league, season, fid, pid }, opts, rosters
   const options = [], not_available = [];
   for (const o of opts.options) {
     const v = checkThreeYearLimit(termsFor(o), onRoster, inFlight);
+    if (!v.ok && couldNotRead(v.reason)) return { unread: { reason: v.reason, detail: v.detail } };
     if (v.ok) options.push(o);
     else not_available.push({ key: o.key, label: o.label, reason: v.reason, detail: s(v.detail).replace(/,? ?(so nothing was changed|Nothing was changed)\./, (m) => (m.startsWith(",") ? "." : "")) });
   }
@@ -258,6 +279,7 @@ async function extension(d, who) {
     loaded = { others: rosters ? countLoaded(rosters, fid, pid) : null };
   }
   const opts = await withThreeYearLimit(d, who, buildOptions(review, loaded), rosters);
+  if (opts.unread) return unavailable(opts.unread.reason, opts.unread.detail);
   if (!opts.eligible && couldNotRead(opts.reason)) return unavailable(opts.reason, opts.detail || again);
   const live = rvs[0].rows[0].live || null, enabled = ownerExtensionEnabled(d.env, league);
   return answer(who, { player_id: pid, in_app_requests: enabled, ...opts, current: contractOf(live),
@@ -306,8 +328,9 @@ async function midYearPlayer(d, { league, season, fid, pid }) {
   if (!verdict.ok && verdict.reason === "not_your_player") return NOT_YOURS();
   if (!verdict.ok && verdict.http === 503) return { player_id: pid, status: "unavailable", reason: verdict.reason, detail: verdict.detail };
   const enabled = ownerMymEnabled(d.env, league);
-  return { player_id: pid, status: "ok", in_app_requests: enabled, current: contractOf(live),
-    ...await withThreeYearLimit(d, { league, season, fid, pid }, buildMymOptions(facts, fid), frs ? rosR.data : null),
+  const opts = await withThreeYearLimit(d, { league, season, fid, pid }, buildMymOptions(facts, fid), frs ? rosR.data : null);
+  if (opts.unread) return { player_id: pid, status: "unavailable", reason: opts.unread.reason, detail: opts.unread.detail };
+  return { player_id: pid, status: "ok", in_app_requests: enabled, current: contractOf(live), ...opts,
     record: await requestOnRecord({ read: () => getMymRun(db, key), enabled, openStates: MYM_OPEN, terms: mymPublicTerms, live, fid }) };
 }
 
@@ -360,7 +383,7 @@ async function waivers(d, who) {
 // ── trade offers ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 async function tradeOffers(d, who) {
-  const r = await d.loadLivePendingProposals({ leagueId: who.league, season: who.season, franchiseId: who.fid, includePayload: false, statusFilter: "", limit: 300 });
+  const r = await d.loadLivePendingProposals({ leagueId: who.league, season: who.season, franchiseId: who.fid, includePayload: false, statusFilter: "", limit: 300, mflOnly: true });   // MFL's own list decides
   if (!r || !r.ok) {
     if (r && r.status === 401) return refuse(401, r.code || "session_expired", "Your MFL sign-in expired. Sign in again to see your offers.");
     return unavailable("offers_unreadable", "MFL didn't answer with your trade offers. Try again in a moment.");
@@ -384,58 +407,62 @@ async function tradeOffers(d, who) {
 
 // ── next season's cap adjustments ───────────────────────────────────────────────────────────────────────────────────
 
+/**
+ * The shared next-season ledger's answer (carried_charges.js decides every charge's state, and whether its money is in the total), for my
+ * team only. `rows` is what the total adds up; everything else on record is in `waiting` with its reason. Money the ledger lists as
+ * carried into THIS season (`carried`) is this season's, so it is never part of this answer.
+ */
 async function nextSeason(d, who) {
+  const db = d.env.UPS_MFL_DB, next = Number(who.season) + 1, cannot = (reason) => unavailable(reason, "Next season's cap adjustments couldn't be read right now.");
   const r = await d.subRequest(`/api/cap-adjustments/next-season?${homeQuery(who)}`);
   const v = r.json;
-  if (r.status !== 200 || !v || v.ok !== true || !Array.isArray(v.rows)) {
-    return unavailable(v && v.error === "auction_start_unresolved" ? "auction_start_unresolved" : "adjustments_unreadable", "Next season's cap adjustments couldn't be read right now.");
+  if (r.status !== 200 || !v || v.ok !== true || !Array.isArray(v.rows)) return cannot(["auction_start_unresolved", "lineup_charges_unreadable"].includes(v && v.error) ? v.error : "adjustments_unreadable");
+  if (Number(v.next_season) !== next) return cannot("adjustments_unreadable");
+  // The ledger shows no state, instead of an error, when these two can't be read. Asked the same way it asks them, so they cost nothing more.
+  let cuts, fines;
+  try { [cuts, fines] = await Promise.all([readCarriedDrops(db, { season: next, leagueId: who.league, includePosted: true }), readCarriedFines(db, { season: next, leagueId: who.league, includePosted: true })]); }
+  catch (_) { return cannot("charge_states_unreadable"); }
+  const mine = (rows, key = "franchise_id") => list(rows).filter((x) => pad4(x && x[key]) === who.fid);
+  const pending = new Set(mine([...cuts.pending, ...cuts.review]).filter((x) => s(x.capfree_review_status) === "pending").map((x) => s(x.ledger_key)));
+  const finesOff = mine(fines, "fid").length > 0 && !(await getFeatureFlag(d.env, "AUCTION_FAA_PENALTIES_ENABLED").catch(() => false));
+  const known = (x) => x !== null && x !== undefined && x !== "" && Number.isFinite(Number(x));
+  const state = (x) => ({ charge_id: s(x.charge_id) || null, state: s(x.state) || null, state_label: s(x.split_label || x.state_label) || null, state_reason: s(x.state_reason) || null, posted_by_hand: x.posted_by_hand === true });
+  const line = (x) => ({ player_id: x.player_id || null, label: s(x.player), kind: s(x.kind), date: s(x.dropped_at_iso), in_mfl: x.in_mfl == null ? null : !!x.in_mfl, ...state(x) });
+
+  const rows = [], waiting = [], seen = new Set();
+  const wait = (x) => { if (x.charge_id && seen.has(x.charge_id)) return; if (x.charge_id) seen.add(x.charge_id); waiting.push(x); };
+  let unsure = false;   // something in the total isn't settled yet
+  for (const x of mine(v.rows)) {
+    const unpriced = s(x.state_reason) === "amount_not_known_yet";
+    if (inTotal(x) && !unpriced && known(x.amount)) {
+      if (x.applies_to_season !== next) return cannot("adjustments_unreadable");
+      const id = s(x.charge_id), decision = !!id && pending.has(id), off = finesOff && /^ups_rule2_/.test(id) && !x.in_mfl;
+      if (decision || off || (!x.state && !x.posted_by_hand)) unsure = true;
+      if (id) seen.add(id);
+      rows.push({ ...line(x), amount: Number(x.amount), applies_to_season: x.applies_to_season, decision_pending: decision, switched_off: off });
+    } else wait({ ...line(x), amount: unpriced || !known(x.amount) ? null : Number(x.amount), reason: s(x.state_reason) || "not_checked", why: s(x.split_label) || leftOutWhy(s(x.state_reason)) });
   }
-  const mine = (rows) => list(rows).filter((x) => pad4(x && x.franchise_id) === who.fid);
-  const rows = mine(v.rows).map((x) => ({ player_id: x.player_id || null, label: s(x.player), kind: s(x.kind), amount: Number(x.amount), applies_to_season: x.applies_to_season, date: s(x.dropped_at_iso), in_mfl: !!x.in_mfl }));
   const total = rows.reduce((a, x) => a + x.amount, 0);
-  // the ledger's own total for the team is the authority: if it stops being the plain sum of its rows, say nothing rather than a wrong figure
-  if (!Number.isFinite(total) || total !== (v.by_fid && v.by_fid[who.fid] ? Number(v.by_fid[who.fid].total) : 0)) return unavailable("adjustments_dont_add_up", "Next season's cap adjustments couldn't be added up reliably right now.");
-  const [cuts, lineup] = await Promise.all([undecidedCuts(d, who, v.auction_start_unix), lineupCharges(d, who, v.next_season)]);
-  const undecided = new Set((cuts || []).filter((x) => x.decision_pending).map((x) => `${x.player_id}|${x.date}`));
-  for (const x of rows) x.decision_pending = undecided.has(`${x.player_id}|${x.date}`);
-  // on record, but not in the ledger's total: never folded into it, and an amount nobody knows is null, never $0
-  const waiting = [
-    ...(cuts || []).filter((x) => !x.decision_pending).map(({ decision_pending: _d, ...x }) => x),
-    ...mine(v.needs_review).map((x) => ({ player_id: s(x.player_id) || null, label: s(x.player_name), amount: Number(x.penalty_amount) || null, date: "", reason: s(x.reason) || "needs_review" })),
-    ...(lineup || []),
-  ];
-  return answer(who, { next_season: v.next_season, rows, total, waiting, complete: !!cuts && !!lineup && waiting.length === 0 && !rows.some((x) => x.decision_pending) });
-}
+  // the ledger's own total for the team is the authority: if it stops being the plain sum of its counted rows, say nothing rather than a wrong figure
+  if (total !== (v.by_fid && v.by_fid[who.fid] ? Number(v.by_fid[who.fid].total) : 0)) return unavailable("adjustments_dont_add_up", "Next season's cap adjustments couldn't be added up reliably right now.");
 
-/** My cuts that count (or may count) next season and have no price yet, or whose price waits for the commissioner's cap-free decision. null = unreadable. */
-async function undecidedCuts(d, who, auctionStart) {
-  try {
-    const r = await d.env.UPS_MFL_DB.prepare(`SELECT player_id, player_name, dropped_at_unix, dropped_at_iso, penalty_amount, penalty_basis, penalty_exempt, capfree_review_status
-      FROM ups_drop_events WHERE season = ? AND league_id = ? AND franchise_id IN (?, ?) AND posted_to_mfl = 0`).bind(who.season, who.league, who.fid, String(Number(who.fid))).all();
-    const out = [];
-    for (const x of r.results) {
-      const year = d.dropCapSeason(x, Number(who.season), auctionStart);
-      if (year.ok && Number(year.applies_to_season) === Number(who.season)) continue;   // this season's money
-      const priced = Number(x.penalty_amount) > 0, row = { player_id: s(x.player_id) || null, label: s(x.player_name), date: s(x.dropped_at_iso) };
-      if (!priced && (d.unpricedBases.has(s(x.penalty_basis)) || (x.penalty_amount == null && Number(x.penalty_exempt) !== 1))) out.push({ ...row, amount: null, reason: "not_priced_yet", decision_pending: false });
-      else if (priced && s(x.capfree_review_status) === "pending") out.push({ ...row, decision_pending: true });
-    }
-    return out;
-  } catch (_) { return null; }
-}
-
-/** §G3: a confirmed lineup violation can carry cap money for next season. The commissioner enters it by hand and the ledger above doesn't list it. null = unreadable. */
-async function lineupCharges(d, who, nextYear) {
-  try {
-    const r = await d.env.UPS_MFL_DB.prepare("SELECT week, offense_no, penalty_json FROM ups_lineup_rulings WHERE season = ? AND league_id = ? AND fid = ? AND ruling = 'confirmed' ORDER BY week").bind(Number(who.season), who.league, who.fid).all();
-    const out = [];
-    for (const x of r.results) {
-      const pen = parsed(x.penalty_json), rung = pen ? null : lineupLadderRung(x.offense_no), money = Number(pen && pen.cap_k) || 0;
-      if (pen ? !(money > 0) || (pen.cap_season && Number(pen.cap_season) !== Number(nextYear)) : !!rung && !(rung.cap_k > 0)) continue;   // no cap money, or not next season's
-      out.push({ player_id: null, label: `Lineup violation, Week ${x.week}, offense ${x.offense_no}`, amount: money > 0 ? Math.round(money * 1000) : null, date: "", reason: "lineup_charge_entered_by_hand" });
-    }
-    return out;
-  } catch (_) { return null; }
+  // on record, but with no row in the ledger: a cut with no price yet, a cap year nobody can tell, a lineup charge that can't be stated
+  const cut = new Map(mine([...cuts.unpriced, ...cuts.review, ...cuts.pending]).map((x) => [s(x.ledger_key), x]));
+  const bare = (o) => ({ player_id: null, label: "", kind: "", date: "", in_mfl: null, charge_id: null, state: null, state_label: null, state_reason: null, posted_by_hand: false, amount: null, reason: "not_checked", why: "", ...o });
+  const unpricedCut = (id, label) => { const x = cut.get(id) || {}; return bare({ player_id: s(x.player_id) || null, label, kind: "Drop (next season)", date: s(x.dropped_at_iso), charge_id: id || null, reason: "not_priced_yet", why: leftOutWhy("amount_not_known_yet") }); };
+  const reviewed = mine(v.needs_review);
+  for (const x of reviewed) wait(bare({ player_id: s(x.player_id) || null, label: s(x.player_name), amount: known(x.penalty_amount) ? Number(x.penalty_amount) : null, reason: s(x.reason) || "needs_review", why: leftOutWhy(s(x.reason)), posted_by_hand: !s(x.player_id) }));
+  for (const x of mine(v.left_out)) {
+    const id = s(x.charge_id), of = cut.get(id);
+    // the ledger lists what needs a review a second time here, without an id
+    if (!id && (x.type === "misc" || reviewed.some((y) => s(y.player_name) === s(x.label)))) continue;
+    if (!of || known(x.amount)) wait(bare({ label: s(x.label), charge_id: id || null, amount: known(x.amount) ? Number(x.amount) : null, why: s(x.why), reason: x.amount == null ? "not_priced_yet" : "not_checked" }));
+    else wait(unpricedCut(id, s(x.label)));
+  }
+  for (const x of [...mine(v.held_unpriced).map((y) => [s(y.ledger_key), s(y.player)]), ...mine(cuts.unpriced).map((y) => [s(y.ledger_key), s(y.player_name)])]) wait(unpricedCut(x[0], x[1]));
+  // no lineup table: the ledger reads that as "none ever recorded". Here a table that isn't there is something that couldn't be read.
+  const lineupTable = await db.prepare("PRAGMA table_info(ups_lineup_rulings)").all().then((x) => list(x && x.results).length > 0, () => false);
+  return answer(who, { next_season: next, rows, total, waiting, complete: waiting.length === 0 && !unsure && lineupTable });
 }
 
 // ── windows ─────────────────────────────────────────────────────────────────────────────────────────────────────────

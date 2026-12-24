@@ -87,6 +87,7 @@ import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { OWNER_USAGE_PATH, ownerUsage } from "./owner_usage.js";
 import { isReadPath, readOnlyEnv, readResponse, handleDesktopRead } from "./desktop_reads.js";
+import { runReadOnly, inReadOnlyRequest } from "./read_only_request.js";
 import { threeYearOnRoster } from "./three_year_limit.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
 import { submissionKind, isDryRun, keepUncheckedRequest, notSavedAnswer, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
@@ -9215,6 +9216,9 @@ const upsWorker = {
       if (request.method === "OPTIONS") {
         return new Response("", { headers: corsHeaders });
       }
+
+      // GET /api/read/* runs, from here on, where fetch can only read MFL and the edge cache can't be written (read_only_request.js)
+      if (isReadPath(new URL(request.url).pathname) && !inReadOnlyRequest()) return await runReadOnly(() => upsWorker.handleFetch(request, env, ctx));
 
       // ---------- Replay and retry routes: switched off (server-side, every caller) ----------
       // These re-run a stored trade's follow-up steps (cap adjustments, extensions). MFL's adjustment import appends and a replay
@@ -32894,6 +32898,7 @@ const mflToSleeper = {};
         includePayload,
         statusFilter,
         limit,
+        mflOnly = false,   // true: MFL's own list, without the stored offers file
       }) => {
         if (!viewerCookieHeader) {
           return {
@@ -32933,7 +32938,7 @@ const mflToSleeper = {};
         // on a pendingTrades failure can never leave an unhandled rejection.
         const pendingP = loadPendingTradesExportAsViewer(season, leagueId, franchiseId);
         const leagueP = mflExportJson(season, leagueId, "league").catch(() => null);
-        const storedP = readTradeOffersDoc(leagueId, season).catch(() => null);
+        const storedP = mflOnly ? null : readTradeOffersDoc(leagueId, season).catch(() => null);
         const pendingRes = await pendingP;
         if (!pendingRes.ok) {
           // Surface the error verbatim — no commish fallback, no stored-
@@ -62272,7 +62277,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             return { status: res.status, json: await res.json().catch(() => null) };
           },
           mflExportJson, parseSalariesExportByPlayer, reviewExtensionRequests, resolveContractDeadlineUtc, tagDeadlineUtc: getTagDeadlineUtc,
-          loadLivePendingProposals, waiverLimits: _wvWaiverLimits, nflWeekFirstKickoffUnix, unpricedBases: DROP_UNPRICED_BASES, dropCapSeason: _bucketDropRow,
+          loadLivePendingProposals, waiverLimits: _wvWaiverLimits, nflWeekFirstKickoffUnix,
         });
       }
 

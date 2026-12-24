@@ -1,6 +1,8 @@
 name = "upsmflproduction"
 main = "src/index.js"
 compatibility_date = "2026-02-02"
+# AsyncLocalStorage only: keeps a read-only request (GET /api/read/*) fenced through every await (src/read_only_request.js)
+compatibility_flags = ["nodejs_als"]
 # No per-version preview addresses: each one keeps serving an OLD version of this code with the same secrets.
 preview_urls = false
 
