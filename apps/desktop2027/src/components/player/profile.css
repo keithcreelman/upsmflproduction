@@ -280,3 +280,9 @@ table .pp-face { width:var(--ups-player-face-small); height:var(--ups-player-fac
 @media (max-width:1100px) { .pp .ubtn,.pp-tabs button { min-height:var(--ups-player-tab); } }
 @media (prefers-reduced-motion:no-preference) { .pp-hit { transition:fill var(--ups-duration-fast) var(--ups-ease-standard); } }
 .players-real .fo-display-option { padding:0; background:transparent; }
+
+/* This week's game, in one line (components/game_day/live_line.js) */
+.gd-line { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ups-space-1) var(--ups-space-5); padding:var(--ups-space-3) var(--ups-space-5); background:var(--ups-color-surface-raised); border-inline-start:var(--ups-border-width-rule) solid var(--ups-color-accent-interactive); font-size:var(--ups-size-body); }
+.gd-line b { font-variant-numeric:tabular-nums; }
+.gd-line-on { color:var(--ups-color-status-success); font-weight:var(--ups-weight-semibold); }
+.gd-line small { font-size:var(--ups-size-small); color:var(--ups-color-text-secondary); }

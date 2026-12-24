@@ -28,6 +28,7 @@ import { factsFor, dataOf } from './facts.js';
 import { TABS, body, teamName } from './sections.js';
 export { injuryLine, coverageLine } from './sections.js';
 import { openDock, roomForDock } from './dock.js';
+import { LiveLine } from '../game_day/live_line.js';
 
 const LONG = { extend: (b) => `Extend ${b.label}`, mym: (b) => `Mid-year deal, ${b.label}` };
 const spelled = (row, a, season) => starts(row, a, season).map((b) => ({ ...b, full: LONG[a.key]?.(b) ?? b.label }));
@@ -92,7 +93,7 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
       h('span', { class: 'pp-z' }, full ? steps : null, Menu(p, x, row)), h('span', { class: 'pp-brk' }), fact(owner, status, 'is-owner'),
       fact(p.pointsRank ? p.pos + p.pointsRank.rank : 'No rank', p.games ? `${p.ppg.toFixed(1)} a game` : 'no games'), fact(p.contract ? moneyExact(p.contract.currentSalary) : 'No contract', p.contract ? `through ${p.contract.endSeason}` : ''),
       next ? fact(opponentText(next.game), next.game.kickoff ? dateLabel(next.game.kickoff * 1000) : `Week ${next.game.week}`) : dataOf(facts.games) ? fact('No game', p.team ? 'none left' : 'no NFL team') : null), Tabs(tab_));
-    const sheet = h('div', { class: 'pp-sheet', role: 'tabpanel', id: panelId, 'aria-labelledby': `pp-t-${sectionSlug(tab_)}` }, body(x, tab_), h('p', { class: 'pp-credit' }, 'Photos and team logos: ESPN and MFL. Statistics: nflverse and MFL.'));
+    const sheet = h('div', { class: 'pp-sheet', role: 'tabpanel', id: panelId, 'aria-labelledby': `pp-t-${sectionSlug(tab_)}` }, LiveLine(league, p.id), body(x, tab_), h('p', { class: 'pp-credit' }, 'Photos and team logos: ESPN and MFL. Statistics: nflverse and MFL.'));
     if (full) {
       const stat = (value, small) => h('div', null, h('b', null, value), h('small', null, small));
       root.replaceChildren(...[overview ? Hero(p, bio, { id: nameId, back, about, own: [h('b', null, owner), ` ${status} · ${deal}`], stats: [p.pointsRank ? stat(p.pos + p.pointsRank.rank, 'in points') : null, p.ppgRank ? stat(p.pos + p.ppgRank.rank, 'in points a game') : null, next ? stat(opponentText(next.game), p.projected != null && index.projections?.week === next.game.week ? `${p.projected.toFixed(1)} projected` : `Week ${next.game.week}`) : null] }) : null, bar, overview ? null : h('div', { class: 'pp-sheet pp-backrow' }, back), sheet].filter(Boolean));
