@@ -14,7 +14,7 @@
  *   ?worker_base=...       worker origin (defaults to prod)
  *   ?franchise_id=0001     viewer franchise (no HPM injection needed)
  *   ?dry_run=1             every submit gets {dry_run: 1}; no MFL writes
- *   ?L=74598 &YEAR=2026    league + season (defaults: 74598, current year)
+ *   ?L=74598 &YEAR=2026    league + season (defaults: 74598, the league's active season)
  */
 (function () {
   "use strict";
@@ -77,7 +77,11 @@
   }
 
   const LEAGUE_ID = QS.get("L") || QS.get("league_id") || "74598";
-  const SEASON    = QS.get("YEAR") || QS.get("year") || String(new Date().getUTCFullYear());
+  // The season: the year in the address when it names one, else the league's active season, read once by readSeason() before
+  // anything else loads. "" until then. Never the calendar year, which turns 2027 on Dec 31, 2026 at 7 PM ET, during UPS
+  // Week 17 (#1291), and never window.UPS_FO_YEAR: that is the MFL page's year, which after a renewal can be a year ahead of
+  // or behind the active season, and falls back to the calendar.
+  let SEASON = (/^\d{4}$/.exec(QS.get("YEAR") || QS.get("year") || "") || [""])[0];
   const IS_DRY_RUN = (function () {
     const q = (QS.get("dry_run") || QS.get("DRY_RUN") || "").toLowerCase();
     if (q === "1" || q === "true" || q === "yes") return true;
@@ -1383,8 +1387,10 @@
         encodeURIComponent(LEAGUE_ID) + "&YEAR=" + encodeURIComponent(year) + "&JSON=1");
       const ix = CW.buildAcquisitionIndex(j);
       if (!ix.ok) throw new Error("transactions export unreadable");
+      STATE.liveAcquisitionsOk = true;
       return ix.byKey;
     } catch (e) {
+      STATE.liveAcquisitionsOk = false;
       console.warn("[fo] live acquisition load failed (falling back to static lookup only):", e.message || e);
       return {};
     }
@@ -2066,9 +2072,9 @@
   // August. Used below as the MYAC window's LOWER bound.
   //
   // WHY a lower bound is needed: the upper bound (isPastContractDeadlineFO)
-  // FAILS OPEN when the season's contract_deadline event hasn't loaded. SEASON
-  // rolls to the new year on Jan 1, but MFL only clears contractYear on ITS
-  // league-year rollover weeks later — so every un-converted Vet-FAA sits at
+  // FAILS OPEN when the season's contract_deadline event hasn't loaded. MFL only
+  // clears contractYear on ITS league-year rollover, which can come after the
+  // season changes — so every un-converted Vet-FAA sits at
   // cy=1 / CL 1 through that gap and would be re-offered MYAC on an already
   // dead contract. Requiring July-or-later closes that window.
   function currentEtMonthFO() {
@@ -2336,6 +2342,7 @@
       // pickup, so "Day N of 14" would misreport it. Mirrors mobile's
       // rosterContractEligibility exactly.
       mymDaysSinceAcq: wwClass === "yes" ? null : mymDays,
+      mymClosesMs: wwClass === "yes" ? finiteMsOrNullFO(STATE.weekKickoffs && STATE.weekKickoffs[3]) : (mymWin ? mymWin.closesMs : null),
       // Base candidate: final year (cy=1) or expired rookie, not tag/option/MYAC.
       // extensionEligible additionally requires being inside the §C4 deadline
       // WINDOW (rookie → May of expiry year, veteran → September, WW → days 15–28,
@@ -2375,7 +2382,7 @@
   // /commish-contract-update). Computed client-side off SEASON.
   function isPastTagDeadlineFO() {
     try {
-      var yr = parseInt(SEASON, 10) || new Date().getUTCFullYear();
+      var yr = parseInt(SEASON, 10);
       var may31 = new Date(Date.UTC(yr, 4, 31));
       var lastMon = 31 - ((may31.getUTCDay() + 6) % 7);   // last Monday of May
       var dl = new Date(Date.UTC(yr, 4, lastMon));
@@ -2421,7 +2428,7 @@
   //   • Rookie-draft contract → May rookie-extension deadline of (season + cy).
   //   • Veteran final-year → September contract deadline of the season.
   function extensionDeadlineForPlayer(p) {
-    var seasonInt = parseInt(SEASON, 10) || new Date().getUTCFullYear();
+    var seasonInt = parseInt(SEASON, 10);
     var DAY = 86400000;
 
     // ── Pre-season acquisition ladder split (canon ~379/~785) ────────────
@@ -2480,6 +2487,176 @@
     return result;
   }
 
+  // ── When a contract window closes, as an owner needs to read it ─────────
+  // The in-season clocks (§C3 14 days, §C4 28 days) run in whole 24-hour days from the pickup or the trade (#1533), so they close at a time
+  // of day: a waiver claim at 9:00 AM, a trade at the minute it went through. The date alone reads as "end of that day". A September or May
+  // deadline is a calendar day and keeps its date only. Wording only: eligibility stays with the rules above and the worker.
+  function contractWindowClose(ms, exact, nowMs) {
+    const now = typeof nowMs === "number" ? nowMs : Date.now();
+    if (typeof ms !== "number" || !isFinite(ms)) return { text: "—", left: "—", closed: false, hoursLeft: Infinity };
+    const tz = "America/New_York", d = new Date(ms), gap = ms - now, hours = gap / 3600000;
+    const year = d.toLocaleDateString("en-US", { timeZone: tz, year: "numeric" });
+    const day = function (t) { return new Date(t).toLocaleDateString("en-US", { timeZone: tz, year: "numeric", month: "short", day: "numeric" }); };
+    if (!exact) return { text: day(ms), left: gap < 0 ? "Closed" : Math.ceil(hours / 24) + "d", closed: gap < 0, hoursLeft: hours };
+    const time = d.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }) + " ET";
+    const when = day(ms) === day(now) ? "Today" : (year === safeStr(SEASON)
+      ? d.toLocaleDateString("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric" }) : day(ms));
+    // Rounded down, never up: 23 hours is not "1 day".
+    const mins = Math.floor(gap / 60000);
+    const left = gap < 0 ? "Closed" : hours >= 48 ? Math.floor(hours / 24) + "d"
+      : mins >= 60 ? Math.floor(mins / 60) + "h " + (mins % 60) + "m" : mins + "m";
+    return { text: when + ", " + time, left: left, closed: gap < 0, hoursLeft: hours };
+  }
+  // Is this extension deadline one of the exact in-season clocks (a pickup or a trade) rather than a calendar date?
+  function extensionCloseIsExact(dl) { return !!dl && (!!dl.start || /^Trade-acquired/.test(safeStr(dl.basis))); }
+
+  // Judged on the instant: days_until rounds up, so a window that closed this evening still read "0d" and stayed listed until tomorrow.
+  function extensionWindowPassed(dl, nowMs) {
+    return !!(dl && dl.date) && dl.date.getTime() < (typeof nowMs === "number" ? nowMs : Date.now());
+  }
+
+  // Rosters: the open extension and Mid-Year windows of the teams on screen, one line. Closing within 48 hours is counted; otherwise the next.
+  function openContractWindows(players, nowMs) {
+    const now = typeof nowMs === "number" ? nowMs : Date.now(), out = [];
+    (players || []).forEach(function (p) {
+      let e; try { e = rosterContractEligibility(p); } catch (_) { return; }
+      if (!e) return;
+      if (e.mymEligible && e.mymClosesMs != null && e.mymClosesMs >= now) out.push({ kind: "mym", ms: e.mymClosesMs, pid: safeStr(p.id) });
+      if (e.extensionEligible) {
+        const dl = extensionDeadlineForPlayer(p);
+        if (dl.date && extensionCloseIsExact(dl) && dl.date.getTime() >= now) out.push({ kind: "extension", ms: dl.date.getTime(), pid: safeStr(p.id) });
+      }
+    });
+    return out.sort(function (a, b) { return a.ms - b.ms; });
+  }
+  function windowsLineHtml(list, nowMs) {
+    const now = typeof nowMs === "number" ? nowMs : Date.now();
+    if (!list.length) return "";
+    const soon = list.filter(function (w) { return w.ms - now <= 48 * 3600000; });
+    const n = function (k, one, many) { const c = soon.filter(function (w) { return w.kind === k; }).length; return c ? c + " " + (c === 1 ? one : many) : ""; };
+    const first = contractWindowClose(list[0].ms, true, now).text;
+    const text = soon.length
+      ? "<strong>Closing in the next 48 hours:</strong> " + [n("extension", "extension window", "extension windows"), n("mym", "Mid-Year Multi window", "Mid-Year Multi windows")].filter(Boolean).join(" and ") +
+        ". First: " + escapeHtml(first) + "."
+      : "Next contract window closes " + escapeHtml(first) + ".";
+    return "<span>" + text + '</span> <button type="button" class="btn small secondary" data-windows-go="extensions">Extensions</button>' +
+      ' <button type="button" class="btn small secondary" data-windows-go="mym">Mid-Year</button>';
+  }
+  // The count needs MFL's transaction log AND the Week 1 kickoff (it separates pre-season pickups from in-season ones). Until the kickoffs
+  // answer, waiver pickups can't be placed and the count would come up short, so nothing is said; if either failed, the line says that.
+  function windowsLineState() {
+    if (STATE.liveAcquisitionsOk === false) return "unavailable";
+    if (!STATE.contractDatesSettled) return "waiting";
+    return finiteMsOrNullFO(STATE.weekKickoffs && STATE.weekKickoffs[1]) == null ? "unavailable" : "ready";
+  }
+  function renderWindowsLine() {
+    const el = $("#fo-windows-line");
+    if (!el) return;
+    const state = windowsLineState();
+    if (state === "waiting") { el.hidden = true; return; }
+    if (state === "unavailable") {
+      el.hidden = false;
+      el.textContent = "Extension and Mid-Year windows can’t be checked right now. Reload to try again.";
+      return;
+    }
+    const html = windowsLineHtml(openContractWindows(allVisiblePlayers()));
+    el.hidden = !html;
+    if (el.__foHtml === html && el.innerHTML) return; // the page clock calls this often; keep the buttons (and focus) unless the words changed
+    el.__foHtml = html;
+    el.innerHTML = html;
+    $$("[data-windows-go]", el).forEach(function (b) {
+      b.addEventListener("click", function () {
+        const team = STATE.selectedTeamId && STATE.selectedTeamId !== "__all__" ? findTeamById(STATE.selectedTeamId) : null;
+        STATE.extFilter = { team: team ? safeStr(team.name) || safeStr(team.fid) : "", pos: "" };
+        setRosterSubnav(false);
+        activateContractSubtab(b.getAttribute("data-windows-go"));
+      });
+    });
+  }
+
+  // ── The page clock ────────────────────────────────────────────────────
+  // A page left open has to stay right: time left counts down, a window leaves at its closing instant, and an extension that opens when a
+  // Mid-Year window closes says so. Every 15 seconds, at the next closing instant if that is sooner, and at once when the tab is looked at
+  // again (browsers slow timers in a hidden tab). Redraws from data already on the page: no network read. Offers only; the worker decides.
+  const WINDOW_TICK_MS = 15000;
+  function windowCells(closesMs, opensMs) {
+    const n = function (v) { return typeof v === "number" && isFinite(v); };
+    return (n(closesMs) ? ' data-fo-closes="' + closesMs + '"' : "") + (n(opensMs) ? ' data-fo-opens="' + opensMs + '"' : "");
+  }
+  // From the instants on the page: has one been crossed, and when is the next?
+  function windowClockState(instants, sinceMs, nowMs) {
+    let crossed = false, next = Infinity;
+    (instants || []).forEach(function (ms) {
+      if (typeof ms !== "number" || !isFinite(ms)) return;
+      if (ms < nowMs) { if (ms >= sinceMs) crossed = true; } else if (ms < next) next = ms;
+    });
+    return { crossed: crossed, waitMs: Math.max(250, Math.min(WINDOW_TICK_MS, next - nowMs + 50)) };
+  }
+  // A redraw keeps the filter in use and the sideways scroll of a phone table.
+  function redrawWindowList(body, draw) {
+    const active = document.activeElement, keepId = active && active.id && body.contains(active) ? active.id : "";
+    const left = $$(".fo-table-scroll", body).map(function (x) { return x.scrollLeft; });
+    draw();
+    $$(".fo-table-scroll", body).forEach(function (x, i) { if (left[i]) x.scrollLeft = left[i]; });
+    if (keepId) { const again = document.getElementById(keepId); if (again) again.focus({ preventScroll: true }); }
+  }
+  function refreshOpenPanel() {
+    const body = $("#fo-slideover-body"), was = STATE.slideoverWindows;
+    if (!body || !STATE.slideoverPid || STATE.slideoverSubtab !== "actions" || !was || was.pid !== safeStr(STATE.slideoverPid)) return;
+    const p = findPlayer(STATE.slideoverPid, STATE.slideoverFid);
+    if (!p) return;
+    const e = rosterContractEligibility(p);
+    if (!!e.mymEligible === was.mym && !!e.extensionEligible === was.ext) return;
+    const submit = $("#fo-ext-submit", body) || $("#fo-extl-submit", body);
+    if (submit) {
+      if (!was.ext || e.extensionEligible || submit.disabled) return; // another form, or one already being sent
+      flashToast("The extension window for " + safeStr(p.name) + " has closed.", "warn");
+    } else if (!$(".fo-action-row", body)) return;
+    renderSlideoverBody();
+  }
+  function tickContractWindows() {
+    const now = Date.now(), since = STATE.windowTickAt == null ? now : STATE.windowTickAt, instants = [];
+    STATE.windowTickAt = now;
+    const body = STATE.activeTab === "extensions" ? $("#fo-extensions-body") : STATE.activeTab === "mym" ? $("#fo-mym-body") : null;
+    if (body) {
+      $$("[data-fo-closes],[data-fo-opens]", body).forEach(function (tr) {
+        ["foCloses", "foOpens"].forEach(function (k) { if (tr.dataset[k]) instants.push(Number(tr.dataset[k])); });
+      });
+      if (windowClockState(instants, since, now).crossed) {
+        redrawWindowList(body, STATE.activeTab === "mym" ? function () { renderMymTab(true); } : renderExtensionsTab);
+      } else {
+        $$("[data-fo-closes]", body).forEach(function (tr) {
+          const c = contractWindowClose(Number(tr.dataset.foCloses), true, now), when = $(".fo-win-when", tr), left = $(".fo-win-left", tr);
+          if (when && when.textContent !== c.text) when.textContent = c.text;
+          if (left && left.textContent !== c.left) left.textContent = c.left;
+        });
+      }
+    }
+    if (STATE.activeTab === "roster") {
+      renderWindowsLine();
+      openContractWindows(allVisiblePlayers(), now).forEach(function (w) { instants.push(w.ms); });
+    }
+    const note = $("#fo-slideover-body [data-fo-closes]");
+    if (note) instants.push(Number(note.dataset.foCloses));
+    refreshOpenPanel();
+    return windowClockState(instants, now, now).waitMs;
+  }
+  function startWindowClock() {
+    if (STATE.windowClockOn) return;
+    STATE.windowClockOn = true;
+    let timer = null;
+    const run = function () {
+      clearTimeout(timer);
+      let wait = WINDOW_TICK_MS;
+      try { wait = tickContractWindows(); } catch (e) { console.warn("[fo] window clock:", e.message || e); }
+      timer = setTimeout(run, wait);
+    };
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) run(); });
+    window.addEventListener("focus", run);
+    window.addEventListener("pageshow", run);
+    run();
+  }
+
   function posBucket(p) {
     p = String(p || "").toUpperCase();
     if (["QB", "RB", "WR", "TE"].includes(p)) return p;
@@ -2527,7 +2704,36 @@
   }
 
   // ── Bootstrap ───────────────────────────────────────────────────────
+  // The same season rule as the phone app and the Stats page: the worker's /api/active-season, which decides from MFL. Throws
+  // when it can't tell.
+  async function readSeason() {
+    if (SEASON) return;
+    const j = await fetchJSON(apiUrl("/api/active-season") + "?L=" + encodeURIComponent(LEAGUE_ID), { credentials: "omit" });
+    if (!j || j.ok !== true || !/^\d{4}$/.test(String(j.season || ""))) throw new Error("active season unresolved");
+    SEASON = String(j.season);
+  }
+  // Season unknown: nothing is loaded and no control is wired up, so nothing can be sent under a guessed season.
+  function renderSeasonUnknown() {
+    const banner = $("#fo-season-banner"), retry = $("#fo-season-retry"), tbody = $("#fo-roster-tbody"), meta = $("#fo-meta");
+    if (meta) meta.textContent = "";
+    if (tbody) tbody.innerHTML = '<tr><td colspan="13" class="fo-table-error">Nothing is loaded: couldn’t tell which season is active.</td></tr>';
+    if (banner) banner.hidden = false;
+    if (retry) retry.onclick = function () {
+      if (banner) banner.hidden = true;
+      if (meta) meta.textContent = "Loading…";
+      if (tbody) tbody.innerHTML = '<tr><td colspan="13" class="fo-table-loading">Loading roster…</td></tr>';
+      return init();
+    };
+  }
   async function init() {
+    fetchJSON("VERSION.json?_=" + Date.now())
+      .then(function (v) { STATE.version = v; renderVersionBadge(); })
+      .catch(function () { renderVersionBadge(); });
+    try { await readSeason(); } catch (e) {
+      console.error("[fo] active season unknown:", e);
+      renderSeasonUnknown();
+      return;
+    }
     // Roster view from the Front Office redesign (#1338): fo_data.js (one read per MFL source) uses the same
     // worker, league and season as everything below, and the viewer's session only for the viewer's own reads.
     if (window.UPS_FO_DATA) {
@@ -2557,10 +2763,6 @@
     const tabBtn = $("#fo-tab-activity");
     if (tabBtn && (isLocal || optIn)) tabBtn.hidden = false;
 
-    fetchJSON("VERSION.json?_=" + Date.now())
-      .then(function (v) { STATE.version = v; renderVersionBadge(); })
-      .catch(function () { renderVersionBadge(); });
-
     await Promise.all([loadMe(), loadRosterData(), loadCapPenaltyPreview()]);
     // Commish Settings moved to its own hub page (MESSAGE19&hub=commish-settings).
     renderHeaderMeta();
@@ -2575,6 +2777,7 @@
     setupRosterViews();
     if (window.UPS_FO_HUB && typeof window.UPS_FO_HUB.setupAbout === "function") window.UPS_FO_HUB.setupAbout();
     try { document.dispatchEvent(new CustomEvent("fo:ready")); } catch (e) {}
+    startWindowClock();
     if (STATE.activeTab === "roster" || STATE.activeTab === "bye") fireTab(STATE.activeTab);
     const sumEl = $("#fo-contract-summary");
     if (sumEl) sumEl.addEventListener("click", function (e) {
@@ -3855,6 +4058,10 @@
       // null = the server did not answer, which is never "open".
       STATE.contractLadderServer = (data && data.contract_ladder) || null;
     } catch (e) {}
+    // The roster can draw before this answers: redraw what depends on it, so no window count stays short.
+    STATE.contractDatesSettled = true;
+    renderWindowsLine();
+    if (STATE.teams && STATE.teams.length && (STATE.activeTab === "extensions" || STATE.activeTab === "mym")) renderTabByKey(STATE.activeTab);
   }
   function renderContractSummary() {
     const el = $("#fo-contract-summary");
@@ -4053,6 +4260,7 @@
     STATE.posRankByPid = computePosRankMap();   // league-wide pos ranks for the Pos Rank column
 
     renderContractSummary();
+    renderWindowsLine();
 
     if (summary) {
       summary.textContent = filtered.length === all.length
@@ -4279,7 +4487,11 @@
     const p = findPlayer(STATE.slideoverPid, STATE.slideoverFid);
     if (!p) { body.innerHTML = '<div class="fo-form-note err">Player not found in current data.</div>'; return; }
     switch (STATE.slideoverSubtab) {
-      case "actions":  body.innerHTML = renderActionsTab(p); wireActionsTab(body, p); return;
+      case "actions": {
+        const e = rosterContractEligibility(p);
+        STATE.slideoverWindows = { pid: safeStr(p.id), mym: !!e.mymEligible, ext: !!e.extensionEligible };
+        body.innerHTML = renderActionsTab(p); wireActionsTab(body, p); return;
+      }
       case "bio":      renderBioTab(p); return;
       case "stats":    renderStatsTab(p); return;
       case "gamelog":  renderGameLogTab(p); return;
@@ -5095,8 +5307,8 @@
       // Label is escaped by actionRow() — keep the TEST marker plain text; the
       // rich "dry run" note lives in the (unescaped) help below.
       const testNote = isTestRow ? " — TEST" : "";
-      const dayNote = (elig.mymDaysSinceAcq != null && elig.mymDaysSinceAcq >= 0)
-        ? " Day " + elig.mymDaysSinceAcq + " of 14." : "";
+      const dayNote = elig.mymEligible && elig.mymClosesMs != null
+        ? " <strong" + windowCells(elig.mymClosesMs) + ">Closes " + escapeHtml(contractWindowClose(elig.mymClosesMs, true).text) + ".</strong>" : "";
       const mbtns = [
         `<button class="btn small" data-action="mym" data-total="2">2-Year</button>`,
         `<button class="btn small" data-action="mym" data-total="3">3-Year</button>`
@@ -5115,12 +5327,13 @@
         "RULE-EXT-003: this franchise has already extended this player. Only a different franchise can extend again.",
         `<button class="btn small secondary" disabled>Blocked</button>`));
     } else if (elig.extensionEligible) {
-      const btns = [];
+      const btns = [], extDl = extensionDeadlineForPlayer(p);
       if (has1) btns.push(`<button class="btn small" data-action="extend" data-years="1">+1Y</button>`);
       if (has2) btns.push(`<button class="btn small" data-action="extend" data-years="2">+2Y Flat</button>`);
       if (has2) btns.push(`<button class="btn small" data-action="extend-loaded" data-years="2">+2Y Loaded…</button>`);
       const help = "Extend the contract by 1 or 2 years (§C4). <strong>Loaded</strong> lets you split Y2/Y3 yourself (FL/BL); Y1 stays at current salary."
-        + (synthesized ? " <em>Preview synthesized client-side per §C4.6 escalator.</em>" : "");
+        + (synthesized ? " <em>Preview synthesized client-side per §C4.6 escalator.</em>" : "")
+        + (extDl.date ? " <strong" + windowCells(extDl.date.getTime()) + ">Closes " + escapeHtml(contractWindowClose(extDl.date.getTime(), extensionCloseIsExact(extDl)).text) + ".</strong>" : "");
       rows.push(actionRow("Extension", help, btns.join(" ")));
     }
 
@@ -5713,7 +5926,7 @@
     const currentSalary = Math.max(1000, roundToK(safeInt(p.salary, 0)));
     const defaultY2 = futureAav;
     const defaultY3 = futureAav;
-    const baseYear = safeInt(SEASON, 0) || new Date().getUTCFullYear();
+    const baseYear = safeInt(SEASON, 0);
     const y1S = baseYear, y2S = baseYear + 1, y3S = baseYear + 2;
     const body = $("#fo-slideover-body");
     body.innerHTML = `
@@ -5859,7 +6072,7 @@
     const cl  = safeInt(opt.contractLength || opt.contract_length, 0) || yearNums.length ||
                 (Math.max(0, safeInt(p.years, 0)) + addedY);
     const tcv = safeInt(opt.tcv, 0) || yearNums.reduce(function (s, n) { return s + (yv[n] || 0); }, 0);
-    const baseYear = safeInt(SEASON, 0) || new Date().getUTCFullYear();
+    const baseYear = safeInt(SEASON, 0);
     const schedule = (yearNums.length ? yearNums : [1]).map(function (n) {
       const season = baseYear + (n - 1);
       return '<div class="fo-form-row"><span class="lbl">' + season + (n === 1 ? " (current)" : "") +
@@ -6589,10 +6802,6 @@
     const body = $("#fo-extensions-body");
     const meta = $("#fo-ext-meta");
     if (!body) return;
-    const fmtDt = function (d) {
-      try { return d.toLocaleDateString("en-US", { timeZone: "America/New_York", year: "numeric", month: "short", day: "numeric" }); }
-      catch (_) { return "—"; }
-    };
     let rows = [];
     (STATE.teams || []).forEach(function (t) {
       (t.players || []).forEach(function (p) {
@@ -6600,15 +6809,19 @@
         try { elig = rosterContractEligibility(p); } catch (_) { return; }
         if (!elig || !elig.extensionCandidate) return;
         const dl = extensionDeadlineForPlayer(p);
-        if (dl.days_until != null && dl.days_until < 0) return; // deadline passed — not eligible
+        if (extensionWindowPassed(dl)) return;
+        const close = contractWindowClose(dl.date ? dl.date.getTime() : null, extensionCloseIsExact(dl));
         rows.push({
           pid: safeStr(p.id), fid: safeStr(t.fid),
           name: safeStr(p.name), team: safeStr(t.name) || safeStr(t.fid), pos: safeStr(p.position),
           type: safeStr(p.type), years: safeInt(p.years, 0), salary: safeInt(p.salary, 0),
           deadline_ms: dl.date ? dl.date.getTime() : Infinity,
-          deadline_str: dl.date ? fmtDt(dl.date) : "—",
-          days_until: dl.days_until == null ? Infinity : dl.days_until,
+          deadline_str: close.text, left_str: close.left,
+          days_until: dl.date ? dl.date.getTime() : Infinity, // sorts on the instant, so tonight comes before tomorrow
+          hours_left: close.hoursLeft,
           basis: dl.basis, in_window: dl.in_window,
+          closes_exact: extensionCloseIsExact(dl), opens_ms: !dl.in_window && dl.start ? dl.start.getTime() : null,
+          opens_str: !dl.in_window && dl.start ? contractWindowClose(dl.start.getTime(), true).text : "",
         });
       });
     });
@@ -6643,25 +6856,25 @@
       return '<th data-extsort="' + key + '" style="cursor:pointer;text-align:' + (align || "left") + ';white-space:nowrap;">' + escapeHtml(label) + arrow + "</th>";
     };
     const trs = rows.map(function (r) {
-      const dStr = r.days_until === Infinity ? "—" : r.days_until + "d";
-      const dCol = r.days_until === Infinity ? "var(--muted)" : (r.days_until <= 14 ? "#e67e22" : (r.days_until <= 45 ? "#d4a017" : "#1f8a4c"));
-      return '<tr data-pid="' + escapeHtml(r.pid) + '" data-fid="' + escapeHtml(r.fid) + '" style="cursor:pointer;" title="Open ' + escapeHtml(r.name) + ' — Actions / Extension">' +
+      const dStr = r.left_str;
+      const dCol = r.hours_left === Infinity ? "var(--muted)" : (r.hours_left <= 14 * 24 ? "#e67e22" : (r.hours_left <= 45 * 24 ? "#d4a017" : "#1f8a4c"));
+      return '<tr data-pid="' + escapeHtml(r.pid) + '" data-fid="' + escapeHtml(r.fid) + '"' + windowCells(r.closes_exact ? r.deadline_ms : null, r.opens_ms) + ' style="cursor:pointer;" title="Open ' + escapeHtml(r.name) + ' — Actions / Extension">' +
         "<td>" + escapeHtml(r.name) + "</td>" +
         "<td>" + escapeHtml(r.team) + "</td>" +
         "<td>" + escapeHtml(r.pos) + "</td>" +
         '<td class="small">' + escapeHtml(r.type) + "</td>" +
         '<td style="text-align:center;">' + r.years + "</td>" +
         '<td style="text-align:right;">' + escapeHtml(fmtUSD(r.salary)) + "</td>" +
-        "<td>" + escapeHtml(r.deadline_str) + "</td>" +
-        '<td style="text-align:right;color:' + dCol + ';font-weight:600;">' + dStr + "</td>" +
-        '<td class="small" style="color:var(--muted);">' + escapeHtml(r.basis) + (r.in_window ? "" : " · window not open yet") + "</td>" +
+        '<td class="fo-win-when" style="white-space:nowrap;">' + escapeHtml(r.deadline_str) + "</td>" +
+        '<td class="fo-win-left" style="text-align:right;white-space:nowrap;color:' + dCol + ';font-weight:600;">' + dStr + "</td>" +
+        '<td class="small" style="color:var(--muted);">' + escapeHtml(r.basis) + (r.in_window ? "" : (r.opens_str ? " · opens " + escapeHtml(r.opens_str) : " · window not open yet")) + "</td>" +
         "</tr>";
     }).join("");
     const tableHtml = rows.length
       ? '<div class="fo-table-scroll"><table class="fo-table"><thead><tr>' +
         hdr("name", "Player") + hdr("team", "Team") + hdr("pos", "Pos") + hdr("type", "Type") +
-        hdr("years", "Yrs", "center") + hdr("salary", "Salary", "right") + hdr("deadline_ms", "Deadline") +
-        hdr("days_until", "Days Left", "right") + hdr("basis", "Window / Basis") +
+        hdr("years", "Yrs", "center") + hdr("salary", "Salary", "right") + hdr("deadline_ms", "Closes") +
+        hdr("days_until", "Time Left", "right") + hdr("basis", "Window / Basis") +
         "</tr></thead><tbody>" + trs + "</tbody></table></div>"
       : '<div class="fo-table-loading">No players match the current filter.</div>';
     body.innerHTML = toolbar + tableHtml;
@@ -6688,7 +6901,8 @@
   // opens the slide-over Actions tab, which surfaces the MYM buttons
   // (mymEligible). Also shows this season's submitted MYMs + the 4/team cap,
   // straight from D1 (/admin/contract-submissions — the single source of truth).
-  async function renderMymTab() {
+  // redraw = the page clock: same submissions as the last read, so a page left open never re-reads the server for them.
+  async function renderMymTab(redraw) {
     const body = $("#fo-mym-body");
     const meta = $("#fo-mym-meta");
     if (!body) return;
@@ -6698,17 +6912,22 @@
       (t.players || []).forEach(function (p) {
         let e; try { e = rosterContractEligibility(p); } catch (_) { return; }
         if (!e || !e.mymEligible) return;
+        if (typeof e.mymClosesMs === "number" && e.mymClosesMs < Date.now()) return;
         elig.push({ pid: safeStr(p.id), fid: safeStr(t.fid), name: safeStr(p.name),
           team: safeStr(t.name) || safeStr(t.fid), pos: safeStr(p.position),
-          salary: safeInt(p.salary, 0), days: e.mymDaysSinceAcq });
+          salary: safeInt(p.salary, 0), closesMs: e.mymClosesMs == null ? Infinity : e.mymClosesMs });
       });
     });
+    elig.sort(function (a, b) { return a.closesMs === b.closesMs ? a.team.localeCompare(b.team) : a.closesMs - b.closesMs; }); // closing soonest first
     // This season's submitted MYMs from D1 (kind === "mym"), for the usage cap.
-    let subs = [];
-    try {
-      const data = await fetchJSON(apiUrl("/admin/contract-submissions") + "?L=" + encodeURIComponent(LEAGUE_ID) + "&YEAR=" + encodeURIComponent(SEASON));
-      subs = ((data && data.submissions) || []).filter(function (s) { return s.kind === "mym"; });
-    } catch (_) {}
+    let subs = redraw === true && STATE.mymSubs ? STATE.mymSubs : [];
+    if (!(redraw === true && STATE.mymSubs)) {
+      try {
+        const data = await fetchJSON(apiUrl("/admin/contract-submissions") + "?L=" + encodeURIComponent(LEAGUE_ID) + "&YEAR=" + encodeURIComponent(SEASON));
+        subs = ((data && data.submissions) || []).filter(function (s) { return s.kind === "mym"; });
+        STATE.mymSubs = subs;
+      } catch (_) {}
+    }
     const nameByFid = {};
     (STATE.teams || []).forEach(function (t) { nameByFid[pad4(t.fid)] = t.name; });
     const usage = {};
@@ -6716,12 +6935,14 @@
     if (meta) meta.textContent = elig.length + " eligible now · " + subs.length + " MYM" + (subs.length === 1 ? "" : "s") + " this season · " + SEASON;
     const eligHtml = elig.length
       ? '<div class="fo-table-scroll"><table class="fo-table"><thead><tr>' +
-        '<th>Player</th><th>Team</th><th>Pos</th><th style="text-align:right;">Salary</th><th style="text-align:right;">MYM Day</th><th></th>' +
+        '<th>Player</th><th>Team</th><th>Pos</th><th style="text-align:right;">Salary</th><th>Closes</th><th style="text-align:right;">Time Left</th><th></th>' +
         "</tr></thead><tbody>" + elig.map(function (r) {
-          return '<tr data-pid="' + escapeHtml(r.pid) + '" data-fid="' + escapeHtml(r.fid) + '" style="cursor:pointer;" title="Open Actions / MYM">' +
+          const close = contractWindowClose(r.closesMs, true);
+          return '<tr data-pid="' + escapeHtml(r.pid) + '" data-fid="' + escapeHtml(r.fid) + '"' + windowCells(r.closesMs) + ' style="cursor:pointer;" title="Open Actions / MYM">' +
             "<td>" + escapeHtml(r.name) + "</td><td>" + escapeHtml(r.team) + "</td><td>" + escapeHtml(r.pos) + "</td>" +
             '<td style="text-align:right;">' + escapeHtml(fmtUSD(r.salary)) + "</td>" +
-            '<td style="text-align:right;font-weight:600;color:' + (r.days != null && r.days <= 14 ? "#1f8a4c" : "#e67e22") + ';">' + (r.days != null ? r.days + " / 14" : "—") + "</td>" +
+            '<td class="fo-win-when" style="white-space:nowrap;">' + escapeHtml(close.text) + "</td>" +
+            '<td class="fo-win-left" style="text-align:right;white-space:nowrap;font-weight:600;color:' + (close.hoursLeft <= 48 ? "#e67e22" : "#1f8a4c") + ';">' + close.left + "</td>" +
             '<td class="small" style="color:var(--muted);">click → MYM</td></tr>';
         }).join("") + "</tbody></table></div>"
       : '<div class="fo-table-loading">No players are in an active MYM window right now (in-season WW/FCFS pickups, days 1–14). A MYM converts a pickup to a flat 2- or 3-year deal at the same salary (§C3).' +
@@ -10665,6 +10886,13 @@
           return escapeHtml((u.teams || []).map(function (x) { return x.franchise_name; }).join(" ↔ ") + " (" + saladjEtDate(u.traded_at_iso) + "): " +
             u.posted.franchise_name + " " + signedAmt(u.posted.amount) + " posted; " + u.pending.franchise_name + " " + signedAmt(u.pending.amount) + " pending");
         }).join("; ") + ".</p>";
+    }
+    // The half the commissioner waived: a record for the commish, not something left to do.
+    const waived = (data.review && data.review.waived_traded_salary) || [];
+    if (STATE.me && STATE.me.isAdmin && waived.length && String(yr.season) === String(data.season)) {
+      review += '<p class="fo-row-hint" style="color:var(--muted);">👑 Commish: ' + waived.map(function (u) {
+        return escapeHtml(money(u.waived.amount) + " of traded salary for " + u.waived.franchise_name + " (" + saladjEtDate(u.traded_at_iso) + " trade with " + u.posted.franchise_name + ") was waived by commissioner ruling on " + saladjEtDate(u.waived_on + "T17:00:00Z"));
+      }).join("; ") + ".</p>";
     }
 
     body.innerHTML =

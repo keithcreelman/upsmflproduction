@@ -9,6 +9,7 @@
 // different → the accept is refused before anything is written.
 //
 // Pure functions only. index.js supplies the closures that need MFL / D1 (token building, exports).
+import { storedTerms } from "./extension_pricing.js";
 
 function s(v) { return String(v == null ? "" : v).trim(); }
 function pad4(v) { const d = s(v).replace(/\D/g, ""); return d ? d.padStart(4, "0").slice(-4) : ""; }
@@ -65,19 +66,34 @@ export function extensionKeys(rows) {
   ].join("|")).sort();
 }
 
+/** Does a claimed row state a contract the stored row doesn't? The key above can't see loading or the year-by-year salaries. Only what the claim states is compared. */
+function extensionTermsDiffer(claim, stored) {
+  const c = storedTerms(claim), a = storedTerms(stored);
+  const differs = (x, y) => x != null && !(Array.isArray(x) && !x.length) && JSON.stringify(x) !== JSON.stringify(y);
+  return ["term", "loaded", "status_years", "salary_by_year", "aav_current"].some((k) => differs(c[k], a[k]))
+    || ["cl", "tcv", "tiers"].some((k) => differs(c._info[k], a._info[k]));
+}
+
+/** One claimed list against the stored one: the same rows, the same number of times, with no term changed. */
+function sameExtensions(claimRows, authRows) {
+  if (!sameSet(extensionKeys(claimRows), extensionKeys(authRows))) return false;
+  return claimRows.every((c) => arr(authRows).some((a) => extensionKeys([a])[0] === extensionKeys([c])[0] && !extensionTermsDiffer(c, a)));
+}
+
 // ── client claims ───────────────────────────────────────────────────────────────────
 /** Everything in the request body that purports to describe the trade's contents. */
 export function collectClientClaims(body) {
   const b = body && typeof body === "object" ? body : {};
   const payload = [b.payload, b.offer_payload].find((p) => p && typeof p === "object" && Array.isArray(p.teams) && p.teams.length) || null;
-  const extRows = [];
-  if (Array.isArray(b.offer_extension_requests)) extRows.push(...b.offer_extension_requests);
-  if (payload && Array.isArray(payload.extension_requests)) extRows.push(...payload.extension_requests);
   const meta = b.offer_twb_meta && typeof b.offer_twb_meta === "object" ? b.offer_twb_meta : null;
-  if (meta && Array.isArray(meta.ext)) extRows.push(...meta.ext);
+  // The desktop page states the SAME extension list in more than one of these places. They are kept apart: each is a full
+  // statement of the trade's extensions, to be checked on its own. Added together, one extension would look like two.
+  const extLists = [b.offer_extension_requests, payload && payload.extension_requests, meta && meta.ext]
+    .map((list) => (Array.isArray(list) ? list.filter((r) => r && typeof r === "object") : []))
+    .filter((list) => list.length);
   return {
     payload,
-    extRows: extRows.filter((r) => r && typeof r === "object"),
+    extLists,
     give: s(b.offer_will_give_up || b.will_give_up || b.WILL_GIVE_UP),
     receive: s(b.offer_will_receive || b.will_receive || b.WILL_RECEIVE),
     hash: s(b.payload_hash || b.offer_payload_hash || b.offer_hash),
@@ -87,8 +103,8 @@ export function collectClientClaims(body) {
 /**
  * Compare claims to the authority. Empty claims are "not claiming" (mobile sends none). A non-empty
  * claim must match the authority on everything that IDENTIFIES the trade: which assets each franchise
- * sends, cap money, direction, extension requests, MFL's own will_give_up/will_receive, and the payload
- * hash. Display fields (an asset's salary / contract text / taxi flag, as the client happens to render
+ * sends, cap money, direction, extension requests (every list the client sent, each on its own), MFL's
+ * own will_give_up/will_receive, and the payload hash. Display fields (an asset's salary / contract text / taxi flag, as the client happens to render
  * them) are NOT compared: the server never uses them — cap money is re-derived from live rosters — so
  * they are ignored rather than made a source of false refusals. Returns what differs (empty = ok).
  */
@@ -104,7 +120,7 @@ export function compareClaims({ claims, authLists, authExtRows, from, to, mflGiv
   }
   if (claims.give && !sameSet(tokenSet(claims.give), tokenSet(mflGiveCsv))) diffs.push({ field: "will_give_up", franchise_id: f });
   if (claims.receive && !sameSet(tokenSet(claims.receive), tokenSet(mflReceiveCsv))) diffs.push({ field: "will_receive", franchise_id: t });
-  if (claims.extRows.length && !sameSet(extensionKeys(claims.extRows), extensionKeys(authExtRows))) diffs.push({ field: "extension_requests" });
+  if (claims.extLists.some((list) => !sameExtensions(list, authExtRows))) diffs.push({ field: "extension_requests" });
   if (claims.hash && trailerHash && claims.hash !== s(trailerHash)) diffs.push({ field: "payload_hash", note: "stale_or_altered_offer" });
   return diffs;
 }

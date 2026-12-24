@@ -121,7 +121,7 @@
   // already receives.
   //
   // ctx:
-  //   season               (number|string, required)
+  //   season               (number|string, required; missing = nothing is open)
   //   contractDeadlineYmd  the season's ups_contract_deadline ISO day —
   //     used for the veteran branch ONLY when contractDeadlineDate (below)
   //     isn't supplied; parsed at 21:00 ET (extensionVeteranDeadlineUnixMs),
@@ -141,7 +141,9 @@
   function standardExtensionWindow(player, ctx) {
     ctx = ctx || {};
     var DAY = 86400000;
-    var season = safeInt(ctx.season, 0) || new Date().getUTCFullYear();
+    var season = safeInt(ctx.season, 0);
+    // Season unknown: no window can be placed, so none is open. Never the calendar year.
+    if (!season) return { date: null, start: null, basis: "Season unknown", days_until: null, in_window: false, resolved: false };
     var cy = Math.max(0, safeInt(player && player.years, 0));
     var statusLc = safeStr(player && player.type).toLowerCase();
     var infoLc = safeStr(player && player.special).toLowerCase();
@@ -153,8 +155,11 @@
     var isRookieContract = isRookieLike || expiredRookie;
 
     var acqLabel = safeStr(player && player.acquisitionTypeLabel).toLowerCase();
-    var acqYr = safeStr(player && player.acquisitionDate).slice(0, 4);
-    var acquiredThisSeason = acqYr === String(season);
+    // A season runs past New Year: a pickup or trade in January is in the same season's transaction log as one in
+    // December, and the server (worker/src/extension_eligibility.js) goes by its age alone. So the season's own year or
+    // the next one. An earlier year is an old acquisition and opens nothing.
+    var acqYr = safeInt(safeStr(player && player.acquisitionDate).slice(0, 4), 0);
+    var acquiredThisSeason = acqYr === season || acqYr === season + 1;
     // #1533 (Keith 2026-11-26): "It should be from the time of acquisition."
     // The in-season clocks run from the EXACT instant MFL recorded the claim,
     // add or trade (acquisitionUnix, from buildAcquisitionIndex below) in whole
