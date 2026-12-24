@@ -14,6 +14,8 @@ export const Checks = (d) => {
     asks.length ? h('details', { class: 'fo-check is-ask', open: asks.length < 3 || null }, h('summary', null, asks.length === 1 ? 'One rule isn’t settled' : `${asks.length} rules aren’t settled`), list(asks)) : null,
     warn.length ? h('div', { class: 'fo-check' }, h('b', null, 'Check'), list(warn)) : null];
 };
+/** What was left out or changed when the plans were read back, until the owner has seen it. */
+export const Lost = (d) => (d.book.lost.length ? h('div', { class: 'fo-check fo-lost' }, h('b', null, 'Not everything you saved could be kept'), h('ul', null, d.book.lost.map((t) => h('li', null, t))), button('Got it', () => d.change(() => d.book.seenLost()), { fk: 'fo-lost' })) : null);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** The moves in the plan, in order. editTrade(i): opens a trade to change it. */
 export function MoveList(d, { editTrade } = {}) {
@@ -21,7 +23,7 @@ export function MoveList(d, { editTrade } = {}) {
   if (!items.length) return h('p', { class: 'fo-none' }, 'No moves yet. Open a player and choose Plan next to a cut, extension, tag or restructure.');
   return h('ol', { class: 'fo-mv' }, items.map((z, i) => {
     const { m } = z, trade = m.k === 'trade', p = trade ? null : d.player(m.id), was = z.ok && !trade && m.was && !same(m.was[1], z.d[1]), notes = [typeof z.by === 'number' ? `Closes ${at(z.by)}` : null, z.later, ...[z.note ?? []].flat()].filter(Boolean);
-    const rename = () => d.change(() => d.book.setMoves(d.book.plan.moves.filter((o, j) => j === i || o.k === 'trade' || o.id !== m.id)), 'Changed.');
+    const others = (o, j) => j !== i && o.k !== 'trade' && o.id === m.id, rename = () => { const out = d.book.plan.moves.filter(others).map((o) => moveWords(d, o)); d.change(() => d.book.setMoves(d.book.plan.moves.filter((o, j) => !others(o, j))), `Changed. Taken out: ${out.join('; ')}.`); };
     return h('li', { class: z.ok ? null : 'is-off' }, p ? Face(p) : h('span', { class: 'fo-swap', 'aria-hidden': 'true' }, trade ? '⇄' : ''),
       h('div', null, h('b', null, trade ? moveWords(d, m) : NameLink(d, m.id, m.n)), trade ? h('small', null, tradeWords(d, m)) : h('span', null, moveWords(d, m)),
         z.ok ? (notes.length ? h('small', null, notes.join('. ')) : null) : h('small', { class: 'fo-warn' }, `Not counted. ${z.why}`), was ? h('small', { class: 'fo-warn' }, `Was ${changeWords(m.was[1])} when you added it.`) : null,
@@ -39,7 +41,7 @@ function Box(d, hide, { id }) {
   const { x } = d;
   return [h('div', { class: 'fo-box-h' }, PlanSelect(d, id), hide), h('div', { class: 'fo-box-r' }, h('b', null, words(x.room[1])), h('small', null, `room in ${d.next}`)),
     h('dl', { class: 'fo-box-d' }, h('dt', null, `${d.team.season} room`), h('dd', null, d.team.cap.room === null ? 'Not known' : words(x.room[0])), h('dt', null, `${d.next} after rookies${x.buy[1] ? ' and auction' : ''}`), h('dd', null, words(x.after[1])), h('dt', null, `Players for ${d.next}`), h('dd', null, `${x.n} of ${LIM.min} to ${LIM.max}`)),
-    Checks(d), MoveList(d), h('p', { class: 'fo-row' }, h('a', { class: 'ubtn pri', href: planHref('plan') }, 'Open the plan'), UndoRedo(d)), h('p', { class: 'muted' }, keptWords(d))];
+    Lost(d), Checks(d), MoveList(d), h('p', { class: 'fo-row' }, h('a', { class: 'ubtn pri', href: planHref('plan') }, 'Open the plan'), UndoRedo(d)), h('p', { class: 'muted' }, keptWords(d))];
 }
 
 // ---------- beside the page ----------

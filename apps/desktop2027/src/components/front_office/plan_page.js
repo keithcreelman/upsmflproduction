@@ -7,7 +7,7 @@ import { moneyExact, plural, POSITIONS } from '../../format/index.js';
 import { R1, goodBuy, add, neg } from '../../data/planner.js';
 import { newId } from '../../data/plans.js';
 import { AREA, planHref, H, Tag, NameLink, Go, Amount, words, known, lo, usd, howMany, button, select, small, say, table, typed, byPay, LIM, CAP } from './desk.js';
-import { Checks, MoveList, PlanSelect, UndoRedo, keptWords } from './plan_panel.js';
+import { Checks, Lost, MoveList, PlanSelect, UndoRedo, keptWords } from './plan_panel.js';
 import { startTrade } from './trade_plan.js';
 import { SaveAs } from './scenarios.js';
 
@@ -81,7 +81,7 @@ function Limits(d) {
   const { x, none, next, team } = d, list = [[`Players for ${next}${x.n > x.lim[1].players ? ', counting a rookie' : ''}`, x.n, none.n, `${LIM.min} to ${LIM.max}`, x.n > LIM.max], [`Loaded in ${next}`, x.lim[1].loaded, none.lim[1].loaded, `of ${LIM.loaded}`, x.lim[1].loaded > LIM.loaded, x.lim[1].unknown],
     [`Three years left, ${team.season}`, x.lim[0].three, none.lim[0].three, `of ${LIM.three}`, x.lim[0].three > LIM.three], [`Three years left, ${next}`, x.lim[1].three, none.lim[1].three, `of ${LIM.three}`, x.lim[1].three > LIM.three],
     [`Mid-year deals, ${team.season}`, x.mym, none.mym, `of ${LIM.mym}`, lo(x.mym) > LIM.mym], [`Restructures for ${next}`, x.rs, none.rs, `of ${LIM.restructures}`, lo(x.rs) > LIM.restructures], ['Offense tag', x.tags.offense, none.tags.offense, 'of 1', x.tags.offense > 1], ['Defense tag', x.tags.defense, none.tags.defense, 'of 1', x.tags.defense > 1],
-    ['Taxi squad', x.lim[1].taxi, none.lim[1].taxi, `of ${LIM.taxi}`, x.lim[1].taxi > LIM.taxi], [`Quarterbacks for ${next}`, quarterbacks(x), quarterbacks(none), `of ${LIM.qb}`, quarterbacks(x) > LIM.qb]];
+    [`Taxi squad for ${next}, with rookies you send there`, x.lim[1].taxi, none.lim[1].taxi, `of ${LIM.taxi}`, x.lim[1].taxi > LIM.taxi], [`Quarterbacks for ${next}`, quarterbacks(x), quarterbacks(none), `of ${LIM.qb}`, quarterbacks(x) > LIM.qb]];
   return [H('Limits'), h('div', { class: 'fo-lims' }, list.map(([label, v, was, of, bad, unknown]) => h('div', { class: bad ? 'is-bad' : null }, h('b', null, howMany(v)), ' ', small(of), h('span', null, label, JSON.stringify(was) !== JSON.stringify(v) ? small(` was ${howMany(was)}`) : null, unknown ? small(` ${unknown} not known`) : null)))),
     h('details', { class: 'fo-how' }, h('summary', null, 'How the quarterback limits work'), h('p', null, 'Five quarterbacks at most on the active roster, checked once, at the contract deadline in September. Adding more later in the season is allowed.'),
       h('p', null, `A second limit, checked the same day, is four NFL starting quarterbacks, counting the taxi squad. It isn’t checked here, because who starts for each NFL team in ${next} isn’t known yet.`), h('p', null, 'A lineup can start two quarterbacks at most.'))];
@@ -99,7 +99,7 @@ function Roster(d) {
 export function MyPlan(d) {
   const mine = d.team.rows.slice().sort((a, b) => a.name.localeCompare(b.name));
   const edit = (i) => { startTrade(d, { edit: i }); location.hash = planHref('trade'); };
-  return [PlanBar(d), SaveAs(d), h('p', { class: 'fo-kind' }, Tag('Live plan', 'is-live'), ' Follows today’s rosters, prices and deadlines.'),
+  return [PlanBar(d), SaveAs(d), Lost(d), h('p', { class: 'fo-kind' }, Tag('Live plan', 'is-live'), ' Follows today’s rosters, prices and deadlines.'),
     h('div', { class: 'fo-split' }, h('div', null, H('Moves', small(`${words(d.x.room[1])} room in ${d.next}`)), Checks(d), MoveList(d, { editTrade: edit }),
       h('div', { class: 'fo-row' }, select('fo-plan-player', 'Choose a player to plan a move', [['', 'Choose a player…'], ...mine.map((r) => [r.id, `${r.name}, ${r.pos ?? 'no position'}`])], '', (v, node) => { if (!v) return; openPlayerProfile(v, node, { tab: 'Contract' }); node.value = ''; }), button('Plan a trade', () => { startTrade(d, {}); location.hash = planHref('trade'); })),
       H('Draft picks'), h('p', { class: 'muted' }, 'A round 1 rookie must be on the active roster. Others can go on the taxi squad, where they don’t count.'), PickRows(d), Buys(d), h('p', { class: 'muted' }, keptWords(d))),

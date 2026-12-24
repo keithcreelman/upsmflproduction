@@ -145,6 +145,19 @@ test('cap: over next season, over this season, and too little left to fill the r
  const up=plan([['r',deal([3000,3000],ROOKIE),{st:'TAXI_SQUAD'}]],[{k:'up',id:'r'}],{D:{room:{[MINE]:1000}}});assert.equal(says(up.stop,/2026 is \$2,000 over the cap after Player r/),1);
  assert.equal(says(plan([['a',deal([1000,290000])]],[],{D:{picks:[pick(1)]}}).warn,/could be \$6,000 over the cap/),1);
 });
+test('the cap: a season already over before the plan is said that way, and no player is blamed for it',()=>{
+ const team=[['1',deal([5000,5000],{cut:0,end:3000})],['r',deal([3000,3000],ROOKIE),{st:'TAXI_SQUAD'}]],over={D:{room:{[MINE]:-1000}}},said=(moves,o=over)=>plan(team,moves,o).stop.filter(s=>/2026 (is|was)/.test(s));
+ assert.deepEqual(said([{k:'cut',id:'1',at:'end'}]),['2026 was already $1,000 over the cap before this plan.']);
+ assert.deepEqual(said([{k:'up',id:'r'}]),['2026 was already $1,000 over the cap before this plan. With it, 2026 is $4,000 over.']);
+ assert.deepEqual(said([{k:'cut',id:'1',at:'now'}]),[],'a cut now brings it back under');
+ assert.deepEqual(said([{k:'cut',id:'1',at:'now'},{k:'up',id:'r'}],{D:{room:{[MINE]:-4000}}}),['2026 is $2,000 over the cap after Player r.'],'under first, then over because of the move');
+});
+test('the cap: where the rules don’t say whether a taxi salary counts at once, 2026 is only ever “could be” over',()=>{
+ const taxi=[['r',deal([4000],{...ROOKIE,e1:14000,e2:24000}),{st:'TAXI_SQUAD'}]],go=(room,years=1)=>plan(taxi,[{k:'ext',id:'r',years}],{D:{room:{[MINE]:room}}});
+ const close=go(1000);assert.deepEqual(close.room[0],[-3000,1000]);assert.ok(!close.stop.some(s=>/2026/.test(s)));assert.equal(says(close.warn,/2026 could be \$3,000 over the cap after Player r, if/),1);assert.equal(says(close.asks,/The rules don’t say whether extending a taxi player/),1);
+ const fine=go(4000);assert.ok(![...fine.stop,...fine.warn].some(s=>/2026/.test(s)),'4,000 covers it either way');
+ const sure=go(-500);assert.equal(says(sure.stop,/2026 was already \$500 over the cap before this plan/),1);assert.ok(![...sure.stop,...sure.warn].some(s=>/\$4,500/.test(s)),'the unclear part is not added as a fact');
+});
 test('auction buys: counted for each season they last, never when the amount can’t be bid',()=>{
  const r=plan([],[],{plan:{buys:[{amt:10000,years:3,pos:'RB'},{amt:5000,pos:'QB'},{amt:1500,pos:'WR'}]}});assert.deepEqual(r.buy,[0,15000,10000,10000]);assert.deepEqual(r.after[1],[CAP-15000-1000,CAP-15000],'the round 6 pick may go to taxi');assert.deepEqual([r.n,r.lim[1].three,r.lineup.n],[2,1,{RB:1,QB:1}]);assert.equal(says(r.warn,/isn’t counted/),1);
 });
