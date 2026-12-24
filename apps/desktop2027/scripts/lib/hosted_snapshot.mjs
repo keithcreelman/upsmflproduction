@@ -85,7 +85,8 @@ export function validateProjection(s){
  validateEveryone(s);
  obj(s.draft,keys('inventory history snapshotDate inventoryAt olderAt historyAt sourceCommit assetsCommit verifiedSelections olderMismatches'),'draft');
  list(s.draft.inventory,60,keys('year round originalFranchiseId holderFranchiseId olderRecordDiffers'),'draft picks');
- list(s.draft.history,T.history,keys('year round slot franchiseId playerId name position'),'draft history');
+ list(s.draft.history,T.history,keys('year round slot franchiseId teamName todaysTeamId playerId name position'),'draft history');
+ if(s.draft.history.some(p=>(p.franchiseId===null)!==(p.teamName===null)||p.franchiseId===null&&p.todaysTeamId!==null))refuse('draft history teams');
  if(s.draft.verifiedSelections!==72||s.draft.olderMismatches!==T.olderDiffers)refuse('draft coverage');
  obj(s.postseason,keys('currentWeek completed upcoming'),'postseason');
  list(s.postseason.completed,null,keys('week franchiseA franchiseB pointsA pointsB resultA resultB'),'postseason results');

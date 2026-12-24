@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {loadTools,runAxe,THEMES} from './harness.mjs';
 import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {seasonReplay} from '../../src/data/sim_league.js';
+import {franchiseById} from '../../src/data/sim_franchises.js';
 
 const tools=loadTools();
 const SIX=[['0001','0003'],['0002','0004'],['0005','0006'],['0007','0008'],['0009','0010'],['0011','0012']];
@@ -23,7 +24,7 @@ function sampleSnapshot(){
     rows:Array.from({length:60},(_,i)=>({playerId:String(1000+i),name:i===0?'Sample Free Agent':null,position:i===0?'QB':null,nameSource:i===0?'Historical rookie draft':null,locked:i===0,scoredWeeks:i===0?1:0,ppg:i===0?7:null,recentWeeks:i===0?1:0,recentPPG:i===0?7:null}))};
   snapshot.draft={snapshotDate:'2026-12-20',assetsCommit:'f'.repeat(40),sourceCommit:'f'.repeat(40),inventoryAt:'2026-12-20T15:26:28Z',olderAt:'2026-04-20T21:10:07Z',historyAt:'2026-06-02T13:19:44Z',verifiedSelections:72,olderMismatches:34,
     inventory:snapshot.rows.flatMap(r=>Array.from({length:5},(_,i)=>({year:2027,round:i+1,originalFranchiseId:r.franchiseId,holderFranchiseId:r.franchiseId,olderRecordDiffers:false}))),
-    history:[2026,2025].flatMap(year=>Array.from({length:72},(_,i)=>({year,round:Math.floor(i/12)+1,slot:i%12+1,franchiseId:snapshot.rows[i%12].franchiseId,playerId:String(i+1),name:'Sample Draftee '+i,position:'QB'})))};
+    history:[2026,2025].flatMap(year=>Array.from({length:72},(_,i)=>({year,round:Math.floor(i/12)+1,slot:i%12+1,franchiseId:snapshot.rows[i%12].franchiseId,teamName:year===2025&&i%12===1?'An Earlier Team':franchiseById(snapshot.rows[i%12].franchiseId).name,todaysTeamId:year===2025&&i%12===1?null:snapshot.rows[i%12].franchiseId,playerId:String(i+1),name:'Sample Draftee '+i,position:'QB'})))};
   snapshot.contracts={season:2026,snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),irPercent:50,
     rows:snapshot.rosters.rows.map(p=>({...p,currentSalary:5000,remainingYears:1,term:1,contractStatus:'Vet-WW',tcv:5000,aavSegments:[5000],recordedGuarantee:null,salarySchedule:[5000,null,null],endSeason:2026})),
     summaries:snapshot.rows.map(r=>({franchiseId:r.franchiseId,capSetting:300000,reportedSalary:12000,reportedDifference:288000,operativeRoom:null,gross:[15000,0,0],subtotals:['ROSTER','INJURED_RESERVE','TAXI_SQUAD'].map(status=>({status,amounts:[5000,0,0]}))}))};

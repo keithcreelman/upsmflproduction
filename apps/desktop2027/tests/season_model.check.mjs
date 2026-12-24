@@ -82,8 +82,12 @@ test('playoff lineups: starters must add up to the recorded score and match the 
 });
 test('champions: every season has one, and two records that disagree refuse',()=>{
  const raw=()=>({finishes:{finishes:{2024:{'0001':1,'0002':2},2025:{'0002':1,'0001':2}}},seasons:{seasons:{2024:{franchises:{'0001':{team:'One'}}},2025:{franchises:{'0002':{team:'Two'}}}}},brackets:{brackets:{2025:{seeds:[{final_finish:1,franchise_id:'0002',franchise_name:'Two'}]}}}});
- assert.deepEqual(reconcileChampions(raw(),2026).rows,[{year:2025,franchiseId:'0002',teamName:'Two',sources:2},{year:2024,franchiseId:'0001',teamName:'One',sources:1}]);
- for(const mutate of [r=>r.finishes.finishes[2024]['0002']=1,r=>r.brackets.brackets[2025].seeds[0].franchise_id='0001',r=>{delete r.finishes.finishes[2025];},r=>{delete r.seasons.seasons[2024];}]){const r=raw();mutate(r);assert.throws(()=>reconcileChampions(r,2026),/refused/);}
+ const held=(over={})=>({champion:y=>({...{2025:{franchiseId:'0002',teamName:'Two'},2024:{franchiseId:'0001',teamName:'One'}}[y],...over})});
+ assert.throws(()=>reconcileChampions(raw(),2026),/no ownership register/);
+ assert.throws(()=>reconcileChampions(raw(),2026,held({franchiseId:'0003'})),/ownership register disagrees/);
+ assert.throws(()=>reconcileChampions(raw(),2026,held({teamName:'Today'})),/ownership register disagrees/);
+ assert.deepEqual(reconcileChampions(raw(),2026,held()).rows,[{year:2025,franchiseId:'0002',teamName:'Two',sources:2},{year:2024,franchiseId:'0001',teamName:'One',sources:1}]);
+ for(const mutate of [r=>r.finishes.finishes[2024]['0002']=1,r=>r.brackets.brackets[2025].seeds[0].franchise_id='0001',r=>{delete r.finishes.finishes[2025];},r=>{delete r.seasons.seasons[2024];}]){const r=raw();mutate(r);assert.throws(()=>reconcileChampions(r,2026,held()),/refused/);}
 });
 
 test('live scores: only for the open week they belong to, and a team that has not started has no score',()=>{

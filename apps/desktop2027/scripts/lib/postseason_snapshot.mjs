@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {SIM_FRANCHISES} from '../../src/data/sim_franchises.js';
 import {PINS} from './source_pins.mjs';
+import {readOwnership,plainTeamName} from './ownership_register.mjs';
 const refuse=why=>{throw Error('Postseason snapshot refused: '+why);};
 const IDS=new Set(SIM_FRANCHISES.map(f=>f.id));
 const LAST_WEEK=17;
@@ -89,8 +90,10 @@ const CHAMPION_FILES=Object.freeze({
  finishes:['tests/fixtures/final_finish_history_2010_2025.json','d44660a49e4e7d93262c3368f79f4448488ce7a322c07abe02c8eca7829c8842'],
  brackets:['tests/fixtures/playoff_brackets_recorded.json','1a058a1c580395804a5b7cb13b881920151f231ff073a4d5f4bb6776c296dec8'],
  seasons:['site/standings/allplay_history.json','25e6375a61ff98a962c018f9d526528094613b3f1cdf6f80dbbdb50f6512e24c']});
-const plainName=v=>String(v??'').replace(/[^\x20-\x7e\u00c0-\u024f]/g,'').replace(/\s+/g,' ').trim();
-export function reconcileChampions(raw,season){
+const plainName=plainTeamName;
+// The league's ownership register must name the same champion, under the same team name, for every season.
+export function reconcileChampions(raw,season,ownership){
+ if(!ownership)refuse('no ownership register');
  const years=Object.keys(raw.finishes?.finishes??{}).map(Number).sort((a,b)=>b-a),rows=[];
  if(!years.length||years[0]!==season-1||years.some((y,i)=>i&&years[i-1]-y!==1))refuse('champion seasons');
  for(const year of years){
@@ -100,6 +103,7 @@ export function reconcileChampions(raw,season){
   if(!teamName)refuse('champion team name of '+year);
   const bracket=asList(raw.brackets?.brackets?.[year]?.seeds).filter(s=>s.final_finish===1);
   if(bracket.length>1||(bracket.length&&(bracket[0].franchise_id!==winners[0]||plainName(bracket[0].franchise_name)!==teamName)))refuse('records disagree on the champion of '+year);
+  const recorded=ownership.champion(year);if(recorded.franchiseId!==winners[0]||recorded.teamName!==teamName)refuse('the ownership register disagrees on the champion of '+year);
   rows.push({year,franchiseId:winners[0],teamName,sources:bracket.length?2:1});
  }
  return {rows};
@@ -111,5 +115,5 @@ export function readTrackedChampions(cwd,pins=PINS){
   if(createHash('sha256').update(bytes).digest('hex')!==digest)refuse('champion source digest mismatch: '+key);
   raw[key]=JSON.parse(bytes.toString('utf8'));
  }
- return reconcileChampions(raw,pins.season);
+ return reconcileChampions(raw,pins.season,readOwnership(cwd,pins.season));
 }

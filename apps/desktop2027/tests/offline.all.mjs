@@ -35,6 +35,7 @@ import './market_snapshot.check.mjs';
 import './everyone_snapshot.check.mjs';
 import './projections.check.mjs';
 import './draft_snapshot.check.mjs';
+import './ownership_register.check.mjs';
 import './home_snapshot.check.mjs';
 import './alerts_league.check.mjs';
 import './postseason_seeds_injuries.check.mjs';

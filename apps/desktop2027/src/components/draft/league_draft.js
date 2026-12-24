@@ -15,7 +15,7 @@ import {capRoom,NEXT_SEASON_LEAVES_OUT} from '../../data/cap_room.js';
 import {ROOKIE_SCHEDULE,plural,POSITIONS,snapshotDateLabel,dateLabel,isAmount} from '../../format/index.js';
 import {whenLabel} from '../standings/calendar_verified.js';
 import {tradedPicks} from '../standings/transactions_verified.js';
-import {ROUND_SIX_POSITIONS,picksHeld,teamPicks,ownership,seasonLines,latestResults,slotLabel,draftPosition} from './draft_model.js';
+import {ROUND_SIX_POSITIONS,picksHeld,teamPicks,ownership,seasonLines,latestResults,slotLabel,draftPosition,madeBy,FORMER} from './draft_model.js';
 
 export const DRAFT_SECTIONS=Object.freeze(['My picks','All picks','Results','History']);
 const team=id=>FranchiseCell({franchise:franchiseById(id)}),fname=id=>franchiseById(id).name;
@@ -26,6 +26,12 @@ const spoken=name=>{const [last,first]=String(name).split(', ');return first?fir
 const select=(id,label,options,value,change)=>h('label',{class:'fo-field',for:id},label,h('select',{id,class:'field',on:{change:e=>change(e.target.value)}},options.map(([v,t])=>h('option',{value:v,selected:String(v)===String(value)},t))));
 const search=(id,label,change)=>h('label',{class:'fo-field',for:id},label,h('input',{id,type:'search',class:'field',on:{input:e=>change(searchKey(e.target.value))}}));
 const teams=[['all','All teams'],...SIM_FRANCHISES.map(f=>[f.id,f.name])];
+const pickers=[...teams,[FORMER,'Owners no longer in UPS']];
+function pickedBy(p){
+ if(!p.franchiseId)return h('span',{class:'muted'},'Team not matched');
+ const now=p.todaysTeamId&&fname(p.todaysTeamId);
+ return p.teamName===now?team(p.todaysTeamId):h('span',{class:'dr-from'},p.teamName,h('small',{class:'muted'},now?'now '+now:'owner no longer in UPS'));
+}
 const heading=text=>h('h2',{class:'dr-h'},text);
 
 function MyPicks(snapshot,id){
@@ -94,20 +100,20 @@ function History(snapshot,id){
  const out=h('div',{class:'fo-results'}),title=h('h2',{class:'dr-h',tabindex:'-1'}),count=h('p',{role:'status',class:'muted cap'});
  const everySeason=()=>who!=='all'||query;
  function draw(){
-  const list=history.filter(p=>(everySeason()||p.year===year)&&(who==='all'||p.franchiseId===who)&&(!query||searchKey(spoken(p.name)).includes(query))).sort((a,b)=>b.year-a.year||a.round-b.round||a.slot-b.slot).map(p=>({...p,player:index.byId.get(p.playerId)??null}));
+  const list=history.filter(p=>(everySeason()||p.year===year)&&madeBy(p,who)&&(!query||searchKey(spoken(p.name)).includes(query))).sort((a,b)=>b.year-a.year||a.round-b.round||a.slot-b.slot).map(p=>({...p,player:index.byId.get(p.playerId)??null}));
   title.textContent=everySeason()?'Picks that match, every season':year+' draft';count.textContent=list.length?plural(list.length,'pick'):'No picks match.';
   const shown=list.slice(0,200);if(list.length>shown.length)count.textContent+=' · first '+shown.length+' shown';
-  out.replaceChildren(...(list.length?[DataTable({caption:title.textContent,tableClass:'dt-text dr-wide',rows:shown,mineKey:p=>p.franchiseId===id,columns:[...(everySeason()?[{key:'year',label:'Season'}]:[]),{key:'slot',label:'Pick',id0:true,render:slotLabel},
-   {key:'team',label:'Selected by',render:p=>p.franchiseId?team(p.franchiseId):h('span',{class:'muted'},'Team not matched')},{key:'player',label:'Player',render:p=>playerCell(p,snapshot)},
+  out.replaceChildren(...(list.length?[DataTable({caption:title.textContent,tableClass:'dt-text dr-wide',rows:shown,mineKey:p=>p.todaysTeamId===id,columns:[...(everySeason()?[{key:'year',label:'Season'}]:[]),{key:'slot',label:'Pick',id0:true,render:slotLabel},
+   {key:'team',label:'Selected by',render:pickedBy},{key:'player',label:'Player',render:p=>playerCell(p,snapshot)},
    {key:'pos',label:'Position',render:p=>draftPosition(p.position)?PositionChip(draftPosition(p.position)):h('span',{class:'muted'},'Not recorded')}]})]:[]));
  }
  const note=l=>[l.missing.length?'No record of pick '+l.missing.join(', '):null,l.unmatched?plural(l.unmatched,'pick')+' not matched to a team':null,l.unknown?plural(l.unknown,'position')+' not recorded':null].filter(Boolean).join(' · ');
  const open=l=>h('button',{type:'button',class:'linklike','aria-label':'Show the '+l.year+' draft',on:{click:()=>{year=l.year;who='all';query='';controls.querySelector('select').value='all';controls.querySelector('input').value='';draw();title.focus({preventScroll:true});title.scrollIntoView({block:'nearest'});}}},String(l.year));
- const controls=h('div',{class:'fo-controls'},select('draft-history-team','Team',teams,who,v=>{who=v;draw();}),search('draft-history-search','Player',v=>{query=v;draw();}));
+ const controls=h('div',{class:'fo-controls'},select('draft-history-team','Picks by',pickers,who,v=>{who=v;draw();}),search('draft-history-search','Player',v=>{query=v;draw();}));
  draw();
  return [h('div',{class:'dr-history'},h('section',null,heading('Every season'),DataTable({caption:'Rookie drafts by season',tableClass:'dt-text dr-wide',rows:lines,columns:[{key:'year',label:'Season',id0:true,render:open},{key:'rounds',label:'Rounds',num:true},{key:'picks',label:'Picks',num:true},
     {key:'offense',label:'Offense',num:true},{key:'defense',label:'Defense',num:true},{key:'kicking',label:'PK and PN',num:true},{key:'first',label:'First pick',render:l=>l.first?spoken(l.first.name):'Not recorded'},{key:'note',label:'Gaps',render:l=>note(l)||h('span',{class:'muted'},'None')}]}),
-    Note('Drafts through 2017 come from the league’s own workbook, later ones from MFL. Teams are shown under the name they use today.')),
+    Note('Drafts through 2017 come from the league’s own workbook, later ones from MFL. Each pick shows the team name used that season. Choosing a team shows every pick its current owner made, under any name. Picks by an earlier owner of the same spot are not included.')),
    h('section',null,title,controls,count,out))];
 }
 const NEEDS_HISTORY=['Results','History'];

@@ -31,6 +31,9 @@ export function seasonLines(history){
   return {year,rounds,picks:picks.length,missing,offense:count('offense'),defense:count('defense'),kicking:count('kicking'),unknown:count('unknown'),unmatched:picks.filter(p=>!p.franchiseId).length,first:picks.find(p=>p.round===1&&p.slot===1)??null};
  });
 }
+/** Past picks belong to the owner who made them, never to whoever has the franchise today. who: 'all', a franchise id (its current owner's picks) or FORMER. */
+export const FORMER='former';
+export const madeBy=(p,who)=>who==='all'||(who===FORMER?Boolean(p.franchiseId)&&!p.todaysTeamId:p.todaysTeamId===who);
 /** The latest draft, each pick with the trade it came through (when the season's log has one), its rookie deal and where the player is now. */
 export function latestResults(draft,index,traded=[]){
  const year=Math.max(...draft.history.map(p=>p.year)),via=new Map(traded.filter(p=>p.ref[0]==='d'&&p.year===year).map(p=>[p.ref.slice(6),p.moves.length>1?p.moves.at(-2).to:p.start]));
