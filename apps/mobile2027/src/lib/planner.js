@@ -40,16 +40,30 @@
 
   // Locks: the lineup week's game for his CURRENT club, from the matchups read the Lineup view already has. "scheduled" = not started; any other
   // status (live, final) = started; a club with no game that week is on its bye (no lock, but he cannot start). Unknown = treated as locked, said so.
+  // What time it is, in ms: the UPS server's (S.clock, site/shared/lineup_flex.js lockClock). The phone's own clock is used only while the server
+  // hasn't said the time; Optimal then waits (app.js) and Submit is checked on the server.
+  function lockNow(S) {
+    if (S.nowMs != null) return S.nowMs;
+    var t = S.clock ? S.clock.now() : null;
+    return t == null ? Date.now() : t * 1000;
+  }
+  // When a read was taken, on that same clock: how long ago it was is right even on a phone whose clock is wrong.
+  function readAt(S, rec) { return S.nowMs != null || !S.clock || S.clock.now() == null ? rec.at : lockNow(S) - Math.max(0, Date.now() - rec.at); }
   function lockOf(S, p, wk) {
     var mu = S.intel && S.intel.mu && S.intel.mu[wk];
     if (!mu || mu.state !== "ok" || !mu.data || !mu.data.games) return { locked: true, why: "Game times are not loaded" };
     var c = String(p.nflTeam || "").trim().toUpperCase(), g = c && c !== "FA" ? mu.data.games[c] : null;
     if (!g) return R.onBye(p, wk) ? { locked: false, why: "" } : { locked: true, why: "His game this week is not known" };
     var st = String(g.status || "").toLowerCase();
-    // The matchups read is taken once, so a game that kicks off while the page is open still says "scheduled". Once his kickoff passes, a read
-    // taken before it (or in the five minutes after, while MFL's copy can lag) locks him too, as the current app and Game Day do by kickoff time.
-    var now = S.nowMs != null ? S.nowMs : Date.now(), ko = g.kickoff > 0 ? g.kickoff * 1000 : 0;
-    if (st === "scheduled") return ko && ko <= now && mu.at && mu.at < ko + 5 * 60 * 1000 ? { locked: true, why: "His game has started" } : { locked: false, why: "" };
+    // The matchups read is taken once, so a game that kicks off while the page is open still says "scheduled". Once his kickoff passes on the
+    // server's clock (Keith 2026-12-24), a read taken before it (or in the five minutes after, while MFL's copy can lag) locks him too, as the
+    // current app, Game Day and the server's own check at Submit do by kickoff time.
+    if (st === "scheduled") {
+      var ko = g.kickoff > 1e9 && g.kickoff < 4e9 ? g.kickoff * 1000 : 0;
+      if (ko) return ko <= lockNow(S) && mu.at && readAt(S, mu) < ko + 5 * 60 * 1000 ? { locked: true, why: "His game has started" } : { locked: false, why: "" };
+      // no usable kickoff: this week it is never read as "not started"; a later week's times may simply not be set yet
+      return S.model && wk > S.model.week ? { locked: false, why: "" } : { locked: true, why: "His game time is not known" };
+    }
     return { locked: true, why: st === "final" ? "His game is final" : "His game has started" };
   }
   // Can he be put INTO a starting slot this week? (lineupEligibleRow, plus the lock.)
@@ -207,41 +221,26 @@
     return { ok: problems === 0 && filled === TOTAL, complete: filled === TOTAL, problems: problems, filled: filled, total: TOTAL, errors: errors };
   }
 
-  // F5 (Keith 2026-11-26): "MFL Optimal Starters", the best legal lineup by projected points, as a plan to review and submit. Pure.
-  //   - a starter whose game has started (or whose game is not known: treated as locked) stays in his slot: he can't be moved out;
-  //   - the candidates are the players who can be put into a slot now (startable: active, no bye, game not started);
-  //   - each one-position slot takes the best available player at that position (by exchange, the best at a position always belongs in its
-  //     fixed slot), then the flex slots (OFX, SFX, DFX) are filled by an exact search over the remaining candidates, because SFX can take a QB
-  //     and OFX can't;
-  //   - a player with no projection ranks below any number (worth 0 in the total); a slot no one can fill is left empty.
-  // The slot model itself keeps MFL's ranges (QB 1-2, RB 2-5 ...), so the result passes validate() whenever the roster can fill it.
-  function optimal(S, team, draft, projOf) {
-    var wk = planWeek(S), byId = S.model.byId, out = {}, used = {};
+  // F5 (Keith 2026-11-26): "MFL Optimal Starters", the best legal lineup by projected points, as a plan to review and submit. Pure: nothing is sent.
+  // The choosing is site/shared/lineup_flex.js optimal(), the one engine every UPS lineup screen uses (2026-12-24). A starter whose game has started
+  // (or isn't known: treated as locked) stays a starter, but isn't tied to the slot he is shown in: MFL saves who starts, not slots.
+  // { ok, draft, why }. ok is false, with the reason, when it can't really compare players: without the game times every player reads as locked,
+  // and the screen used to answer "Already your best lineup."
+  function optimal(S, team, draft, projOf, base) {
+    var FX = (typeof globalThis !== "undefined" ? globalThis : {}).UPS_LINEUP_FLEX, wk = planWeek(S), byId = S.model.byId, now = {}, started = [];
+    if (R.gameState(S, wk) !== "ok") return { ok: false, draft: draft, why: "Game times haven’t loaded, so the best lineup can’t be worked out yet." };
+    if (!FX || typeof FX.optimal !== "function") return { ok: false, draft: draft, why: "The best lineup can’t be worked out right now. Reload and try again." };
     SLOTS.forEach(function (s) {
-      var pid = draft[s.id], p = pid ? byId[pid] : null;
-      if (p && lockOf(S, p, wk).locked && !R.onBye(p, wk)) { out[s.id] = pid; used[pid] = 1; }
+      if (draft[s.id]) now[draft[s.id]] = 1;
+      // The lineup MFL holds decides who is already starting: a planned player who was never sent can't come in once his game starts.
+      var pid = (base || draft)[s.id], p = pid ? byId[pid] : null;
+      if (p && lockOf(S, p, wk).locked && !R.onBye(p, wk)) started.push({ id: String(pid), group: p.pos });
     });
-    var val = function (x) { return x.v == null ? -0.001 : x.v; };
-    var pool = team.players.filter(function (p) { return !used[String(p.id)] && startable(S, p, wk).ok; })
-      .map(function (p) { var v = projOf(p); return { id: String(p.id), pos: p.pos, v: typeof v === "number" && isFinite(v) ? v : null }; })
-      .sort(function (a, b) { return val(b) - val(a) || (a.id < b.id ? -1 : 1); });
-    var open = SLOTS.filter(function (s) { return !out[s.id]; });
-    open.filter(function (s) { return s.acc.length === 1; }).forEach(function (s) {
-      for (var i = 0; i < pool.length; i++) if (!used[pool[i].id] && pool[i].pos === s.acc[0]) { out[s.id] = pool[i].id; used[pool[i].id] = 1; return; }
-    });
-    var flex = open.filter(function (s) { return s.acc.length > 1; });
-    var best = { total: -Infinity, pick: [] };
-    (function search(i, total, pick) {
-      if (i === flex.length) { if (total > best.total) best = { total: total, pick: pick.slice() }; return; }
-      var s = flex[i], tried = 0;
-      for (var j = 0; j < pool.length && tried < 6; j++) {
-        var x = pool[j]; if (used[x.id] || s.acc.indexOf(x.pos) < 0) continue;
-        tried++; used[x.id] = 1; pick.push(x.id); search(i + 1, total + val(x), pick); pick.pop(); used[x.id] = 0;
-      }
-      if (!tried) { pick.push(null); search(i + 1, total, pick); pick.pop(); }
-    })(0, 0, []);
-    flex.forEach(function (s, i) { if (best.pick[i]) out[s.id] = best.pick[i]; });
-    return out;
+    var held = {}; started.forEach(function (p) { held[p.id] = 1; });
+    var best = FX.optimal(R.FLEX_SLOTS, team.players.filter(function (p) { return !held[String(p.id)] && startable(S, p, wk).ok; })
+      .map(function (p) { return { id: String(p.id), group: p.pos, value: projOf(p), now: !!now[String(p.id)] }; }), started);
+    if (best.unplaced.length) return { ok: false, draft: draft, why: "Your lineup has more started players at a position than MFL allows, so there’s no best lineup to build around it." };
+    return { ok: true, draft: best.draft, why: "" };
   }
 
   // The plan in the shape the Lineup view already draws (roster.js lineupFor), so its warnings come from the same code (roster.js attention).

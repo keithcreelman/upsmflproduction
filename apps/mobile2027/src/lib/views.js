@@ -499,8 +499,8 @@
     if (!D.ok) return res + '<div class="ex pad">Lineup changes are off for this team: ' + esc(D.why) + ".</div>";
     var who = own ? "" : "You can submit only your own team’s lineup.", fut = PL.isFuture(S), fw = PL.planWeek(S);
     var projOk = !!(S.intel && S.intel.proj && S.model && S.intel.proj[S.model.week] && S.intel.proj[S.model.week].state === "ok");   // this week
-    // F5 (Keith 2026-11-26): fills the best legal lineup by projected points as a plan to review; nothing is sent until Submit Lineup
-    var opt = own && !fut ? '<button class="btn blk" data-act="optimal"' + (projOk && !sending ? "" : " disabled") + ">MFL Optimal Starters</button>" + (projOk ? "" : '<div class="ex">Projections not loaded.</div>') : "";
+    // F5 (Keith 2026-11-26; label 2026-12-24: UPS picks the lineup, MFL supplies the projections): fills the best legal lineup by projected points as a plan to review; nothing is sent until Submit Lineup
+    var opt = own && !fut ? '<button class="btn blk" data-act="optimal"' + (projOk && !sending ? "" : " disabled") + ">Optimal Lineup · MFL projections</button>" + (projOk ? "" : '<div class="ex">Projections not loaded.</div>') : "";
     var note = S.optNote && S.optNote.fid === t.id ? '<div class="ex" role="status">' + esc(S.optNote.text) + "</div>" : "";
     // a future week MFL holds no lineup for starts EMPTY; copying this week's is an option (Keith 2026-11-28), and leaves out players who can't start then
     var copyBtn = own && fut && D.from === "none" && !D.planned ? '<button class="btn blk" data-act="plancopy">Copy Week ' + S.model.week + " lineup</button>" : "";

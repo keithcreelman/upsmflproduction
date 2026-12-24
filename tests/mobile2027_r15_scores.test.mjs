@@ -144,7 +144,7 @@ function boot(opts = {}) {
       return answer(200, { ok: true, week_used: b.week });
     }
     if (T === "weeklyResults" && u.searchParams.get("_") && W.saved) return answer(200, { weeklyResults: { week: u.searchParams.get("W"), matchup: [{ franchise: [{ id: ME, player: W.saved.map((id) => ({ id, status: "starter" })) }] }] } });
-    if (p === "/api/current-lineup-week") return answer(200, W.future ? { ...FX.current_lineup_week, future_lineups: true } : FX.current_lineup_week);
+    if (p === "/api/current-lineup-week") return answer(200, { ...FX.current_lineup_week, now_unix: Math.floor((Date.now() + W.skew) / 1000), ...(W.future ? { future_lineups: true } : {}) });   // now_unix: the server says its own time (2026-12-24)
     if (p === "/api/cap-penalty/preview") return answer(200, FX.cap_penalty);
     if (T === "league") return answer(200, W.league || FX.league);
     if (T === "weeklyResults") { if (W.pastWeekly && Number(u.searchParams.get("W")) === Number(FX.current_lineup_week.week) - 1) return answer(200, W.pastWeekly); if (W.nextWeekly && Number(u.searchParams.get("W")) === Number(FX.current_lineup_week.week) + 1) return answer(200, W.nextWeekly); return answer(200, FX.weekly_results); }
@@ -180,6 +180,7 @@ function boot(opts = {}) {
   ctx.matchMedia = () => ({ matches: false, addEventListener() {} });
   const winL = {}; ctx.addEventListener = (type, fn) => { (winL[type] = winL[type] || []).push(fn); };   // window listeners (popstate), fired by pop()
   vm.runInContext(INJURY_PURE, ctx);
+  vm.runInContext(fs.readFileSync(path.join(HERE, "fixtures/mobile2027/shared/lineup_flex.js"), "utf8"), ctx, { filename: "shared/lineup_flex.js" });   // loaded before app.js, as the built page does
   for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/plcard.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "shared/standings_race.js", "shared/standings_clinch.js", "shared/odds_display.js", "lib/standings_sample.js", "lib/research.js", "lib/finder.js", "lib/calendar.js", "shared/rules_topics.pure.js", "lib/rules.js", "app.js"]) {
     if (f === "app.js" && opts.cx) {
       vm.runInContext(CX_FIX("contract_windows.js"), ctx, { filename: "shared/contract_windows.js" });
@@ -2006,8 +2007,8 @@ test("Team › Lineup: before any starter plays the total is a dash; a failed li
 
 test("Team › Lineup: an unsubmitted change keeps MFL's points and says its projection is with your changes", async () => {
   const a = await boot2(); await openLineup(a);
-  const slot = [...a.html().matchAll(/data-act="plan" data-v="([^"]+)" aria-label="OFX1/g)].map((m) => m[1])[0];
-  t.ok(slot, "OFX1 (Derrick Henry, not yet kicked off) can be changed");
+  const upTo = a.html().slice(a.html().indexOf("Starting lineup")).split("Derrick Henry")[0], slot = [...upTo.matchAll(/data-act="plan" data-v="([^"]+)"/g)].map((m) => m[1]).pop();   // whichever slot he is shown in
+  t.ok(slot, "Derrick Henry, not yet kicked off, can be changed");
   await a.click({ "data-act": "plan", "data-v": slot }); await tick(20); await a.click({ "data-act": "planbench" }); await tick(40);
   t.match(a.html(), /<b aria-label="28\.5 points">28\.5<\/b><small class="mu">Proj [0-9.]+ with your changes/);
 });
