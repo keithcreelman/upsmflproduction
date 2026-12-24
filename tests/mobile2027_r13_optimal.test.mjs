@@ -95,8 +95,8 @@ test("F5: for every team, the optimal lineup is legal, keeps started games, uses
 
 test("F5: the button is on the owner's own lineup, waits for projections, and makes a plan to review (nothing is sent)", async () => {
   const S = await fresh(); S.me = { signedIn: true, fid: S.teamId };
-  t.match(screen(V.app(S)), /data-act="optimal" disabled>MFL Optimal Starters/); t.match(text(screen(V.app(S))), /Projections not loaded\./);
-  withProj(S); t.match(screen(V.app(S)), /<button class="btn blk" data-act="optimal">MFL Optimal Starters<\/button>/);
+  t.match(screen(V.app(S)), /data-act="optimal" disabled>Optimal Lineup · MFL projections</); t.match(text(screen(V.app(S))), /Projections not loaded\./);
+  withProj(S); t.match(screen(V.app(S)), /<button class="btn blk" data-act="optimal">Optimal Lineup · MFL projections<\/button>/);
   S.me = { signedIn: true, fid: "0001" }; t.doesNotMatch(screen(V.app(S)), /data-act="optimal"/, "another team: no button");
   t.match(appJs, /function doOptimal\(checked\) \{[\s\S]{0,260}if \(!t \|\| !P \|\| !mayPlan\(t\) \|\| !S\.submitMode \|\| !S\.intel\.proj/, "own team, test target, projections loaded");
   t.match(appJs, /S\.plans\[t\.id\] = \{ week: wk, base: P\.sig\(D\.base\), draft: next \};/, "it only becomes the plan; Submit Lineup sends it");
