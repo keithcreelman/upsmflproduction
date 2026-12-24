@@ -122,9 +122,11 @@ export function createReads({ phone, now = Date.now }) {
   }
   const rawPlayers = (r) => { const m = new Map(); for (const t of r.roster.teams) for (const p of arr(t.players)) m.set(String(p.id), p); return m; };
   const listed = (r, id) => { const t = r.roster.teams.find((x) => pad4(x.franchise_id) === id); return !!t && Array.isArray(t.players); };
+  /** The starters MFL names for a team when it lists no players for the week: [] when it names none. */
+  const namedStarters = (r, id) => { const f = arr(r.weekly?.weeklyResults?.matchup).flatMap((m) => arr(m && m.franchise)).find((x) => pad4(x.id) === id); return text(f && f.starters).split(',').map((x) => x.trim()).filter(Boolean); };
   function rostersOf(r) {
-    return { week: r.week || null, teams: r.model.teams.map((t) => ({ id: t.id, name: t.name || null, counts: listed(r, t.id) ? { ...t.counts } : null, starters: t.lineup.state === 'ok' ? t.lineup.ids.slice() : null,
-      players: listed(r, t.id) ? t.players.map((p) => ({ id: p.id, name: p.name, position: p.pos, nflTeam: p.nflTeam || null, status: p.status, bye: p.bye, starting: t.lineup.state === 'ok' ? p.starter : null })) : null })) };
+    return { week: r.week || null, teams: r.model.teams.map((t) => { const starters = t.lineup.state !== 'ok' ? null : t.lineup.ids.length ? t.lineup.ids.slice() : namedStarters(r, t.id); return { id: t.id, name: t.name || null, counts: listed(r, t.id) ? { ...t.counts } : null, starters,
+      players: listed(r, t.id) ? t.players.map((p) => ({ id: p.id, name: p.name, position: p.pos, nflTeam: p.nflTeam || null, status: p.status, bye: p.bye, starting: starters ? p.status === 'active' && starters.includes(p.id) : null })) : null }; }) };
   }
   // the contract text without its extension note, which names the owners who extended him
   const termsOf = (s) => text(s).split('|').map((x) => x.trim()).filter((x) => x && !/^Ext\s*:/i.test(x)).join(' | ') || null;

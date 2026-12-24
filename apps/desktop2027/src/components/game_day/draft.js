@@ -24,6 +24,8 @@ export function editing(model,id){
  const seats=placed(team);if(seats.others.length)return {ctx,team,stuck:true,may:false,slots:null,ids:team.starterIds,changes:0,finish:team.finish};
  const base=Object.fromEntries(seats.slots.map(s=>[s.key,s.line?.id??null])),week=model.week;let draft=drafts.get(id,week);
  if(draft&&!R.countChanges(draft)&&!R.canUndo(draft)){drafts.drop(id,week);draft=null;}
+ // MFL has exactly this lineup now, sent from here or anywhere else: nothing is left to save
+ if(draft&&idsOf(draft.slots).sort().join()===[...ctx.submitted].sort().join()){drafts.drop(id,week);draft=null;}
  const news=draft?R.revalidate(draft,ctx):null;
  if(draft&&news.submittedChanged&&!R.countChanges(draft)){drafts.drop(id,week);draft=null;}
  const slots=draft?draft.slots:base,ids=idsOf(slots),change=draft?R.compareDraft(draft):{start:[],sit:[],moved:[],changed:false},n=draft?R.countChanges(draft):0;

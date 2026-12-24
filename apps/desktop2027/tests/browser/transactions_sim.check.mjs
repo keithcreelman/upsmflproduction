@@ -68,9 +68,11 @@ const flows = {
     await a.box.locator('select').first().selectOption('502'); await a.box.getByRole('button', { name: /Review/ }).click(); const r = await a.send('Add player'); assert.match(r, /Done/); assert.match(r, /Cap room: \$152,500 before, \$156,500 now/, '$5,000 leaves and $1,000 arrives'); assert.ok(a.mine('9001')); assert.equal(a.mine('502'), undefined); await a.close();
   },
   'lineup: change one starter': async (a) => {
-    const p = a.page; await a.to('game-day/lineup'); const change = p.locator('main table select').first(); await change.waitFor(); const was = a.L.starters.slice(); await change.selectOption({ index: 1 });
-    await p.getByRole('button', { name: /Review/ }).first().click(); a.L.mode['/api/submit-lineup'] = 'wrong'; assert.match(await a.send('Submit lineup'), /Not confirmed|doesn’t show/i, 'a yes from the league that didn’t take is caught'); await a.close();
-    delete a.L.mode['/api/submit-lineup']; await p.getByRole('button', { name: /Review/ }).first().click(); assert.match(await a.send('Submit lineup'), /Done/); assert.notDeepEqual(a.L.starters.slice().sort(), was.sort()); await a.close();
+    const p = a.page; await a.to('game-day/lineup'); const was = a.L.starters.slice(), changed = () => a.L.starters.filter((x) => !was.includes(x)).length; assert.match(await p.locator('.gd-tools').innerText(), /18 of 18 set/); await p.locator('.gd-pick').first().click(); await a.box.locator('.gd-options button').first().click();
+    const review = async () => { await p.locator('#gd-review').click(); await a.box.getByRole('button', { name: /^Continue/ }).click(); };
+    await review(); a.L.mode['/api/submit-lineup'] = 'wrong'; assert.match(await a.send('Submit lineup'), /Not confirmed|doesn’t show/i, 'a yes from the league that didn’t take is caught'); await a.close();
+    assert.equal(changed(), 0); delete a.L.mode['/api/submit-lineup']; await review(); assert.match(await a.send('Submit lineup'), /Done/); assert.equal(changed(), 1); assert.equal(a.L.starters.length, 18); await a.close();
+    await p.locator('.gd-staged').waitFor({ state: 'detached' }); assert.doesNotMatch(await p.locator('main').innerText(), /changed since you started/, 'what was sent is no longer waiting');
   },
   'trade: offered, then canceled': async (a) => {
     const p = a.page; await a.to('market/trade-war-room'); await p.locator('#trade-partner').selectOption(OTHER); await p.locator('#trade-mine').selectOption('502'); await p.locator('#trade-theirs').selectOption({ index: 1 });
