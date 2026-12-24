@@ -9,16 +9,22 @@
 //   - The STORED cap year decides. A carried cut is never re-dated with the new season's auction date.
 //   - A carried row with no stored cap year is refused and listed for review. It is never assumed.
 //   - An amount or a year we can't tell is reported as unknown, never as $0.
-//   - Read-only: nothing here writes to D1 or MFL.
 //   - Nothing carried is sent to MFL until a person releases it for that season (CARRIED_POST_SWITCH below).
+//   - MFL keeps every row it is sent, so sending twice charges twice. A carried charge is CLAIMED in D1 before it is sent
+//     (sendCarriedCharges), and one whose outcome isn't known is never sent again by itself.
+//   - carriedState() is the ONE place that says where a carried cut or fine stands. The posters, their dry runs, the lists
+//     and the money ledger all use it.
 //
 // A cap year is always the season a row was recorded in, or the one after it (_dropPenaltyCapSeason), so money for cap
 // year T recorded in an earlier season was recorded in T-1. That lets every read below use an existing index.
 import { lineupLadderRung } from "./lineup_compliance.js";
+import { getFeatureFlag } from "./feature_flags.js";
+import { mflImportAnswerIsOk } from "./trade_execution.js";
 
 // 2027 is the first cap year this applies to. Carried money for an earlier cap year was settled before this existed, so an
 // unposted older row is history for a person to look at, not something to start charging. It also means nothing in this
 // file runs while 2026 is the active season.
+const _s = (v) => String(v == null ? "" : v).trim();
 export const FIRST_CARRY_SEASON = 2027;
 export const carriesInto = (season) => Number(season) >= FIRST_CARRY_SEASON;
 
@@ -32,20 +38,29 @@ export function carriedPostingEnabled(env, season) {
   return carriesInto(season) && typeof v === "string" && v === String(Number(season));
 }
 
-// Why carried money can't be sent for `season` right now, or "" when it can.
-//   resolveActive  () => activeSeason(...), only asked once the switch is on
-export async function carriedHoldReason(env, season, resolveActive) {
-  if (!carriedPostingEnabled(env, season)) return "carried_posting_not_enabled";
-  const act = await resolveActive();
-  if (!act || !act.ok) return "active_season_unresolved";
-  return String(act.season) === String(Number(season)) ? "" : "not_the_active_season";
+// What decides a carried charge's state besides the row itself. Read once per request; nothing in it is assumed:
+//   active    "yes" | "no" | "unresolved"   is `season` the active MFL season?
+//   released  the switch above names this season
+//   finesOn   the RULE 2 fines switch (fails closed)
+//   mflRows   MFL's salary-adjustment list for `season` (mflAdjustmentRows), or null when it wasn't or couldn't be read
+export async function carriedContext(env, { season, resolveActive, mflRows = null }) {
+  let act = null;
+  try { act = await resolveActive(); } catch (_) { act = null; }
+  const active = !act || !act.ok ? "unresolved" : String(act.season) === String(Number(season)) ? "yes" : "no";
+  const released = carriedPostingEnabled(env, season);
+  let finesOn = false;                                  // only matters, so only read, once nothing else stops a charge
+  if (released && active === "yes") { try { finesOn = !!(await getFeatureFlag(env, "AUCTION_FAA_PENALTIES_ENABLED")); } catch (_) { finesOn = false; } }
+  return { season: Number(season), released, finesOn, mflRows, active };
 }
+
+// Why carried money as a whole can't be sent right now, or "" when it can.
+export const carriedBlocked = (ctx) => (!ctx.released ? "carried_posting_not_enabled"
+  : ctx.active === "unresolved" ? "active_season_unresolved" : ctx.active === "no" ? "not_the_active_season" : "");
 
 // The same hold in words for a person reading a list.
 export const carriedHoldNote = (fromSeason) =>
   `Cuts and nomination fines carried from ${fromSeason} are on hold: they are owed, but won't be charged on MFL until the commissioner releases them.`;
 
-const _s = (v) => String(v == null ? "" : v).trim();
 const _fid = (v) => { const d = _s(v).replace(/\D/g, ""); return d ? d.padStart(4, "0").slice(-4) : ""; };
 
 // A cut recorded without a price: its amount is unknown, not zero. (The same three bases as DROP_UNPRICED_BASES in index.js.)
@@ -58,7 +73,7 @@ const _unpriced = (r) => UNPRICED_BASES.has(_s(r.penalty_basis)) || (r.penalty_a
 //   pending   the same, but waiting for the commissioner's cap-free decision (never posted until decided)
 //   unpriced  no amount yet
 //   review    priced, but no cap year on record
-//   posted    already on MFL (only read when includePosted)
+//   posted    marked posted (only read when includePosted), or sent at some point and worth $0 now
 export async function readCarriedDrops(db, { season, leagueId, includePosted = false, onlyPid = "" }) {
   const out = { owed: [], pending: [], unpriced: [], review: [], posted: [] };
   if (!carriesInto(season)) return out;
@@ -80,7 +95,7 @@ export async function readCarriedDrops(db, { season, leagueId, includePosted = f
   for (const r of rows) {
     if (Number(r.posted_to_mfl) === 1) out.posted.push(r);
     else if (_unpriced(r)) out.unpriced.push(r);
-    else if (!(Number(r.penalty_amount) > 0)) continue;   // $0, cap-free, or a credit: the poster has never sent these
+    else if (!(Number(r.penalty_amount) > 0)) { if (_s(r.posted_at_utc)) out.posted.push(r); }   // $0, cap-free, or a credit is never sent; one that WAS sent stays visible
     else if (Number(r.applies_to_season) !== Number(season)) out.review.push(r);
     else if (_s(r.capfree_review_status) === "pending") out.pending.push(r);
     else out.owed.push(r);
@@ -88,15 +103,17 @@ export async function readCarriedDrops(db, { season, leagueId, includePosted = f
   return out;
 }
 
-// §F RULE 2 fines recorded in an earlier season for THIS season's cap, not voided, not posted. (applies_to_season is NOT
-// NULL in 0097, so a fine can't lack a cap year.) Index: idx_faa_nom_pen_pending.
-export async function readCarriedFines(db, { season, leagueId }) {
+// §F RULE 2 fines recorded in an earlier season for THIS season's cap. (applies_to_season is NOT NULL in 0097, so a fine
+// can't lack a cap year.) Unposted and not voided; includePosted adds the posted ones, and a voided one that was ever sent.
+// Index: idx_faa_nom_pen_pending.
+export async function readCarriedFines(db, { season, leagueId, includePosted = false }) {
   if (!carriesInto(season)) return [];
+  const which = includePosted ? "posted_to_mfl IN (0, 1) AND voided IN (0, 1)" : "posted_to_mfl = 0 AND voided = 0";
   const sel = await db.prepare(
     `SELECT * FROM ups_faa_nom_penalties
-      WHERE applies_to_season = ? AND posted_to_mfl = 0 AND voided = 0 AND league_id = ? AND season <> ?`
+      WHERE applies_to_season = ? AND ${which} AND league_id = ? AND season <> ?`
   ).bind(Number(season), String(leagueId), Number(season)).all();
-  return (sel && sel.results) || [];
+  return ((sel && sel.results) || []).filter((r) => Number(r.voided) !== 1 || Number(r.posted_to_mfl) === 1 || !!_s(r.posted_at_utc));
 }
 
 // §G3 lineup-violation charges recorded in `season` for cap year `capSeason`. The commissioner posts these on MFL by hand;
@@ -139,7 +156,7 @@ export async function readLineupCharges(db, { season, leagueId, capSeason }) {
 }
 
 // Is this lineup charge on MFL's list? The same three facts verifyLineupSanction checks: team, amount and note.
-// rows: [{ franchise_id, amount, text }], or null when MFL's list couldn't be read. true | false | null (can't tell).
+// rows: mflAdjustmentRows(...), or null when MFL's list couldn't be read. true | false | null (can't tell).
 export function lineupChargeOnMfl(charge, rows) {
   if (!Array.isArray(rows)) return charge.applied ? true : null;
   return rows.some((a) => _fid(a.franchise_id) === charge.fid && Math.round(Number(a.amount)) === charge.amount
@@ -153,9 +170,269 @@ export async function loadCarriedCharges(db, { season, leagueId, includePosted =
   if (!carriesInto(season)) return out;
   const grab = async (what, fn) => { try { return await fn(); } catch (e) { out.errors.push(`${what}_unreadable`); return null; } };
   out.drops = (await grab("carried_cuts", () => readCarriedDrops(db, { season, leagueId, includePosted }))) || out.drops;
-  out.fines = (await grab("carried_fines", () => readCarriedFines(db, { season, leagueId }))) || out.fines;
+  out.fines = (await grab("carried_fines", () => readCarriedFines(db, { season, leagueId, includePosted }))) || out.fines;
   out.lineup = (await grab("lineup_charges", () => readLineupCharges(db, { season: Number(season) - 1, leagueId, capSeason: season }))) || out.lineup;
   return out;
 }
 
 export const lineupChargeLabel = (c) => `Lineup violation, Week ${c.week}, offense ${c.offense_no} (posted by hand)`;
+
+// ═════════ where a carried cut or fine stands ═════════
+//
+//   owed        UPS says the team owes it for the season, and it isn't that season's turn on MFL yet.
+//   held        owed, and something stops it: the commissioner hasn't released it, or the row itself needs a decision.
+//   released    the switch covers it, and it is waiting to be sent; or it was sent and MFL's answer isn't known.
+//   posted      MFL answered OK, or UPS recorded it as sent. Not proof that it is on the list.
+//   reconciled  MFL's list, read now, holds exactly one row with its note, for the right team and amount.
+//
+// No state is further along than the evidence: a list that couldn't be read is "not_checked", and never makes a charge
+// posted or reconciled. Where the list and the record disagree, the row carries a named `exception` instead.
+//
+// `counted` says where its money is in a team's total, so every total counts it once, whatever its state:
+//   "mfl"      MFL's list has its row: count that row, and don't add this one
+//   "ledger"   the list doesn't have it: add this amount
+//   "unknown"  the amount, the year or a possible by-hand copy has to be settled first: name it, don't add it
+
+export const cutChargeId = (r) => _s(r.ledger_key);
+export const fineChargeId = (r) => "ups_rule2_" + _s(r.penalty_id).replace(/\|/g, ".");   // penalty_id's pipes aren't legal in a note's id
+// The exact notes the two posters write. The owner reads them on the MFL cap sheet, so a fine says which rule was broken.
+export const cutNote = (r, amount, id) => `UPS drop penalty ${(_s(r.player_name) || _s(r.player_id)).replace(/[^A-Za-z0-9 ,.'-]/g, "")} ${amount} id:${id}`;
+export const fineNote = (r, id) => `UPS RULE 2 ${_s(r.kind) === "over" ? "extra nomination" : "missed nomination"} ${_s(r.et_day)} offense ${parseInt(r.offense_no, 10) || 0} id:${id}`;
+
+// MFL's list as { franchise_id, amount, text, key }. Amounts are MFL's own dollars, unscaled. `key` is the id the UPS jobs
+// put at the end of a note (or the older [ups_drop_penalty:...] form).
+export function mflAdjustmentRows(data) {
+  const root = (data && (data.salaryAdjustments || data.salaryadjustments)) || data || {};
+  let rows = root.salaryAdjustment || root.salary_adjustment || [];
+  rows = Array.isArray(rows) ? rows : [rows];
+  return rows.filter(Boolean).map((r) => {
+    const text = _s(r.description || r.explanation);
+    const m = text.match(/\bid:([A-Za-z0-9_.:-]+)$/) || text.match(/ups_drop_penalty:([A-Za-z0-9_.:-]+)/);
+    return { franchise_id: _fid(r.franchise_id || r.franchise), amount: Math.round(Number(r.amount) || 0), text, key: m ? m[1] : "" };
+  });
+}
+
+const _sent = (note) => (/^(sending|accepted)\|/.exec(_s(note)) || [])[1] || "";
+const cutCharge = (r, season, block) => ({
+  type: "cut", charge_id: cutChargeId(r), franchise_id: _fid(r.franchise_id), player_id: _s(r.player_id), label: _s(r.player_name) || _s(r.player_id),
+  amount: _unpriced(r) ? null : Number(r.penalty_amount) || 0, recorded_season: _s(r.season), season: Number(season),
+  posted: Number(r.posted_to_mfl) === 1, sent_at: _s(r.posted_at_utc), attempt: _sent(r.posted_explanation), voided: false,
+  block: block || (!cutChargeId(r) ? "no_charge_id" : !_fid(r.franchise_id) ? "no_team" : ""), row: r,
+});
+const fineCharge = (r, season) => ({
+  type: "fine", charge_id: fineChargeId(r), franchise_id: _fid(r.fid), player_id: "", label: `${_s(r.kind) === "over" ? "Extra" : "Missed"} nomination, ${_s(r.et_day)}`,
+  amount: r.amount_k == null ? null : (Number(r.amount_k) || 0) * 1000, recorded_season: _s(r.season), season: Number(season),
+  posted: Number(r.posted_to_mfl) === 1, sent_at: _s(r.posted_at_utc), attempt: _sent(r.mfl_adj_note), voided: Number(r.voided) === 1,
+  block: !_s(r.penalty_id) ? "no_charge_id" : !_fid(r.fid) ? "no_team" : r.amount_k == null ? "amount_not_known_yet" : "", row: r,
+});
+export function carriedCuts(drops, season) {
+  return [...drops.owed.map((r) => cutCharge(r, season)), ...drops.posted.map((r) => cutCharge(r, season)),
+    ...drops.pending.map((r) => cutCharge(r, season, "capfree_decision_pending")),
+    ...drops.unpriced.map((r) => cutCharge(r, season, "amount_not_known_yet")),
+    ...drops.review.map((r) => cutCharge(r, season, "cap_year_not_on_record"))];
+}
+export const carriedFines = (fines, season) => fines.map((r) => fineCharge(r, season)).filter((c) => c.amount !== 0 || c.posted || c.sent_at);
+
+// A charge somebody entered on MFL by hand, or under another job's id, has no matching id. It can't be proven to be this
+// one, so it is never a match, but it stops the send until a person has looked: same team, and the same amount or a note
+// that names the player or the nomination. Rows that are plainly something else don't count.
+const OTHER_UPS_ID = /^(\d+_\d{9,}|ups_rule2_.+|ups_drop_rounding_.+)$/;
+function possibleByHand(c, rows) {
+  const words = c.type === "cut" ? _s(c.row.player_name).toLowerCase().split(/[^a-z0-9']+/).filter((w) => w.length > 1 && !/^(jr|sr|ii|iii|iv)$/.test(w)) : [];
+  return rows.filter((m) => {
+    if (m.franchise_id !== c.franchise_id || m.key === c.charge_id || (m.key && OTHER_UPS_ID.test(m.key))) return false;
+    if (/traded salary settlement|lineup violation/i.test(m.text)) return false;
+    if (c.charge_id && m.text.includes(c.charge_id)) return true;
+    if (c.amount != null && m.amount === c.amount) return true;
+    const text = m.text.toLowerCase();
+    if (c.type === "fine") return /nominat|rule\s*2/.test(text) || (!!_s(c.row.et_day) && text.includes(_s(c.row.et_day)));
+    return words.length > 0 && words.every((w) => new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`).test(text));
+  });
+}
+
+export const CARRIED_STATE_LABEL = { owed: "Owed", held: "On hold", released: "Released, not on MFL yet", posted: "Sent to MFL", reconciled: "On MFL" };
+const DECIDED = {
+  no_charge_id: "It has no charge ID, so a duplicate could not be ruled out.",
+  no_team: "No team is on record for it.",
+  amount_not_known_yet: "Its amount isn't known yet.",
+  cap_year_not_on_record: "No cap year is on record for it.",
+  capfree_decision_pending: "It is waiting for the commissioner's cap-free decision.",
+  not_the_active_season: "Its season isn't the active MFL season yet.",
+  active_season_unresolved: "The active MFL season couldn't be confirmed.",
+  carried_posting_not_enabled: "The commissioner hasn't released last season's charges.",
+  fines_switch_off: "Nomination fines are switched off.",
+  possible_charge_on_mfl: "MFL already shows a similar charge for this team that was not posted by this process. Someone has to check whether it is the same one.",
+  waiting_to_send: "Released, and waiting to be sent.",
+  mfl_list_unreadable: "Released, but not sent: MFL's list couldn't be read, so a duplicate can't be ruled out.",
+  outcome_unknown: "It was sent, but MFL's answer isn't known. It won't be sent again until a person checks.",
+  recorded_as_sent: "UPS recorded it as sent. MFL's list wasn't checked.",
+  one_match: "MFL's list has exactly one matching charge.",
+  charged_more_than_once: "MFL's list has this charge more than once.",
+  team_differs: "MFL's list has this charge on a different team.",
+  amount_differs: "MFL's list has this charge for a different amount.",
+  charged_but_voided: "This fine was voided, but MFL's list still has it.",
+  not_on_mfl_list: "UPS recorded it as sent, but MFL's list doesn't have it.",
+};
+
+export function carriedState(c, ctx) {
+  const rows = Array.isArray(ctx.mflRows) ? ctx.mflRows : null;
+  const tagged = rows && c.charge_id ? rows.filter((m) => m.key === c.charge_id) : [];
+  const similar = rows && !tagged.length ? possibleByHand(c, rows) : [];
+  const out = (state, reason, o = {}) => ({
+    charge_id: c.charge_id, type: c.type, franchise_id: c.franchise_id, player_id: c.player_id, label: c.label, amount: c.amount,
+    recorded_season: c.recorded_season, season: c.season, state, state_label: CARRIED_STATE_LABEL[state], reason, exception: "", decided: DECIDED[reason] || "",
+    mfl_check: rows ? "checked" : "not_checked", mfl_matches: rows ? tagged.length : null, sent_at: c.sent_at,
+    counted: tagged.length ? "mfl" : c.amount == null || c.block === "cap_year_not_on_record" || c.block === "no_charge_id" || c.block === "no_team" || similar.length ? "unknown" : "ledger", ...o,
+  });
+  const wrong = (what) => out("posted", what, { exception: what });
+  if (tagged.length) {
+    if (tagged.length > 1) return wrong("charged_more_than_once");
+    if (c.voided) return wrong("charged_but_voided");
+    if (tagged[0].franchise_id !== c.franchise_id) return wrong("team_differs");
+    if (tagged[0].amount !== c.amount) return wrong("amount_differs");
+    return out("reconciled", "one_match");
+  }
+  if (c.posted || c.attempt === "accepted") return rows ? { ...wrong("not_on_mfl_list"), ...(c.voided ? { counted: "none" } : {}) } : out("posted", "recorded_as_sent", c.voided ? { counted: "none" } : {});
+  if (c.sent_at) return out("released", "outcome_unknown", c.voided ? { counted: "none" } : {});   // a claim with no recorded answer, whatever its note says
+  if (c.block) return out("held", c.block);
+  if (ctx.active !== "yes") return out("owed", ctx.active === "no" ? "not_the_active_season" : "active_season_unresolved");
+  if (similar.length) return out("held", "possible_charge_on_mfl");
+  if (!ctx.released) return out("held", "carried_posting_not_enabled");
+  if (c.type === "fine" && !ctx.finesOn) return out("held", "fines_switch_off");
+  return out("released", rows ? "waiting_to_send" : "mfl_list_unreadable");
+}
+
+// Every charge's state, with counts and dollars per state. An amount that isn't known is counted as unknown, never as $0.
+export function carriedStates(charges, ctx) {
+  // A voided fine that isn't on MFL's list is settled: nobody owes it.
+  const list = charges.map((c) => carriedState(c, ctx)).filter((x) => !(x.counted === "none" && x.reason === "not_on_mfl_list")), by_state = {};
+  for (const k of Object.keys(CARRIED_STATE_LABEL)) {
+    const xs = list.filter((x) => x.state === k);
+    by_state[k] = { count: xs.length, total: xs.reduce((a, x) => a + (x.amount || 0), 0), unknown_amounts: xs.filter((x) => x.amount == null).length };
+  }
+  return { charges: list, by_state, exceptions: list.filter((x) => x.exception) };
+}
+
+// What a list adds to a row to say where it stands. (Lists keep their own columns; the state is never worked out there.)
+export const stateFields = (st) => ({ charge_id: st.charge_id, state: st.state, state_label: st.state_label, state_reason: st.reason, state_exception: st.exception, state_note: st.decided, mfl_check: st.mfl_check, counted: st.counted });
+
+// The same for money booked for NEXT season, as a Map by charge id. Next season's MFL list isn't read, so nothing here can be
+// reconciled. If the rows can't be read the map is empty, and a list shows no state rather than a guess.
+export async function carriedStateMap(env, { season, leagueId, resolveActive }) {
+  if (!carriesInto(season) || !env.UPS_MFL_DB) return new Map();
+  try {
+    const drops = await readCarriedDrops(env.UPS_MFL_DB, { season, leagueId, includePosted: true });
+    const charges = [...carriedCuts(drops, season), ...carriedFines(await readCarriedFines(env.UPS_MFL_DB, { season, leagueId, includePosted: true }), season)];
+    if (!charges.length) return new Map();
+    const ctx = await carriedContext(env, { season, resolveActive });
+    // Until the new season starts, a cut with no stored cap year is only waiting for the next poster run to store it, and a list
+    // that shows it here has already dated it. After the switch the same gap is a hold (carriedState).
+    const dated = (c) => (ctx.active === "no" && c.block === "cap_year_not_on_record" ? { ...c, block: "" } : c);
+    return new Map(charges.map((c) => [c.charge_id, stateFields(carriedState(dated(c), ctx))]));
+  } catch (_) { return new Map(); }
+}
+
+// Would this charge be sent if carried money were released right now? (The dry run's preview while it is on hold.)
+export const sentIfReleased = (c, ctx) => carriedState(c, { ...ctx, active: "yes", released: true, finesOn: true }).reason === "waiting_to_send";
+
+// ═════════ sending ═════════
+const TABLE = {
+  cut: { table: "ups_drop_events", id: "ledger_key", note: "posted_explanation", key: (c) => _s(c.row.ledger_key) },
+  fine: { table: "ups_faa_nom_penalties", id: "penalty_id", note: "mfl_adj_note", key: (c) => _s(c.row.penalty_id) },
+};
+// Writes one row's posting record, only if it still is what we last saw. Two runs can't both win: the second one's
+// comparison fails and changes nothing. true = this run changed it.
+async function setRecord(db, c, seen, next) {
+  const T = TABLE[c.type], amt = c.type === "cut";
+  const res = await db.prepare(
+    `UPDATE ${T.table} SET posted_to_mfl = ?, posted_at_utc = ?, ${T.note} = ?${amt ? ", posted_amount = ?" : ""}
+      WHERE ${T.id} = ? AND posted_to_mfl = ? AND posted_at_utc IS ?`
+  ).bind(next.posted, next.at, next.note, ...(amt ? [next.amount] : []), T.key(c), seen.posted, seen.at).run();
+  return Number(res && res.meta && res.meta.changes) === 1;
+}
+const recordOf = (c) => ({ posted: c.posted ? 1 : 0, at: c.row.posted_at_utc == null ? null : c.row.posted_at_utc, note: c.row[TABLE[c.type].note] == null ? null : c.row[TABLE[c.type].note], amount: c.row.posted_amount == null ? null : c.row.posted_amount });
+
+// A person who has checked MFL can name a charge (`reviewed`) to send it anyway. That covers one whose outcome is unknown,
+// one recorded as sent that MFL doesn't show, and one that only looks like a by-hand charge. It never gets past a charge
+// that IS on MFL's list, a hold, or a send that may still be under way.
+export const REVIEW_WAIT_MS = 10 * 60 * 1000;
+function sendable(c, ctx, reviewed, nowMs) {
+  const st = carriedState(c, ctx);
+  if (st.reason === "waiting_to_send") return true;
+  if (!reviewed.has(c.charge_id) || !ctx.mflRows || st.mfl_matches || c.voided || c.block || !(c.amount > 0)) return false;
+  if (c.sent_at && !(nowMs - Date.parse(c.sent_at) >= REVIEW_WAIT_MS)) return false;
+  return carriedBlocked(ctx) === "" && (c.type !== "fine" || ctx.finesOn);
+}
+
+export function carriedQueue(charges, ctx, { reviewed = [], limit = 0, nowMs = Date.now() } = {}) {
+  const ok = new Set(reviewed.map(_s).filter(Boolean)), q = charges.filter((c) => sendable(c, ctx, ok, nowMs));
+  return limit > 0 ? q.slice(0, limit) : q;
+}
+
+// Sends the carried charges that may go, and records what happened. Used by both posters.
+//   ctx.mflRows  MFL's list, already read. null = nothing is sent.
+//   readList()   reads it again: mflAdjustmentRows(...) or null
+//   send(rows)   one import: { status, text } or throws. status 0 = no answer.
+// The order is what prevents a second charge:
+//   1. Claim the row in D1. No claim (another run has it, or D1 failed) = it isn't sent.
+//   2. Read MFL's list again, in case something posted it in between.
+//   3. Send. 4. Read the list and record the result.
+// If anything fails after the claim, the claim stays and the charge is "outcome unknown": the next run marks it when MFL's
+// list shows it, and otherwise a person decides. Only a refusal MFL stated, with a list that confirms it, frees the row.
+export async function sendCarriedCharges({ db, charges, ctx, limit = 0, reviewed = [], readList, send, now = () => new Date() }) {
+  const out = { attempted: 0, sent: [], marked: [], not_sent: [], unknown: [], mfl_import: null };
+  if (!Array.isArray(ctx.mflRows)) return out;
+  const ok = new Set(reviewed.map(_s).filter(Boolean));
+  const brief = (c, o) => ({ charge_id: c.charge_id, franchise_id: c.franchise_id, amount: c.amount, ...o });
+  const attempt = async (fn) => { try { return await fn(); } catch (_) { return false; } };
+  const hits = (rows, c) => rows.filter((m) => m.key === c.charge_id);
+  const mark = async (c, seen, rows) => attempt(() => setRecord(db, c, seen, { posted: 1, at: now().toISOString(), note: noteOf(c), amount: hits(rows, c)[0].amount }));
+
+  // Already on MFL's list but not marked: an answer or a D1 write was lost, or another job posted it.
+  for (const c of charges) if (!c.posted && hits(ctx.mflRows, c).length && await mark(c, recordOf(c), ctx.mflRows)) out.marked.push(brief(c));
+
+  const queue = carriedQueue(charges, ctx, { reviewed, limit, nowMs: now().getTime() });
+  const claimed = [];
+  for (const c of queue) {
+    const at = now().toISOString(), before = recordOf(c);
+    const won = await attempt(() => setRecord(db, c, before, { posted: 0, at, note: `sending|${noteOf(c)}`, amount: c.amount }));
+    if (won) claimed.push({ c, at, before }); else out.not_sent.push(brief(c, { reason: "not_claimed" }));
+  }
+  if (!claimed.length) return out;
+  const free = (x) => attempt(() => setRecord(db, x.c, { posted: 0, at: x.at }, x.before));
+  const fresh = await readList().catch(() => null);
+  const go = [];
+  for (const x of claimed) {
+    if (fresh && hits(fresh, x.c).length) { if (await mark(x.c, { posted: 0, at: x.at }, fresh)) out.marked.push(brief(x.c)); continue; }
+    if (fresh && (ok.has(x.c.charge_id) || !possibleByHand(x.c, fresh).length)) { go.push(x); continue; }
+    await free(x);
+    out.not_sent.push(brief(x.c, { reason: fresh ? "possible_charge_on_mfl" : "mfl_list_unreadable" }));
+  }
+  if (!go.length) return out;
+
+  out.attempted = go.length;
+  let ans;
+  try { ans = await send(go.map((x) => ({ franchise_id: x.c.franchise_id, amount: x.c.amount, explanation: noteOf(x.c) }))); }
+  catch (e) { ans = { status: 0, text: "", error: `no_answer: ${_s(e && e.message)}` }; }
+  const status = Number(ans && ans.status) || 0, text = String((ans && ans.text) || "");
+  const accepted = status >= 200 && status < 300 && mflImportAnswerIsOk(text);
+  const refused = !accepted && ((status >= 400 && status < 500 && status !== 408) || (status >= 200 && status < 300 && /<error\b|"error"\s*:/i.test(text)));
+  out.mfl_import = { ok: accepted, refused, status, error: _s(ans && ans.error), preview: text.slice(0, 300) };
+  const after = await readList().catch(() => null);
+  for (const x of go) {
+    const seen = { posted: 0, at: x.at };
+    if (after && hits(after, x.c).length) {
+      await mark(x.c, seen, after);                       // a failed write here leaves the claim: the next run marks it
+      out.sent.push(brief(x.c, { matches: hits(after, x.c).length }));
+    } else if (accepted) {
+      await attempt(() => setRecord(db, x.c, seen, { posted: 0, at: x.at, note: `accepted|${noteOf(x.c)}`, amount: x.c.amount }));
+      out.unknown.push(brief(x.c, { reason: after ? "not_on_mfl_list" : "recorded_as_sent" }));
+    } else if (refused && after) {
+      await free(x);
+      out.not_sent.push(brief(x.c, { reason: "mfl_refused" }));
+    } else out.unknown.push(brief(x.c, { reason: "outcome_unknown" }));
+  }
+  return out;
+}
+const noteOf = (c) => (c.type === "cut" ? cutNote(c.row, c.amount, c.charge_id) : fineNote(c.row, c.charge_id));
+export const carriedNote = noteOf;

@@ -147,7 +147,7 @@ test("filters: Team and Type narrow the list; 2027 shows the booked penalties", 
   t.match(h27, /Booked for 2027 — owed now, charged on MFL after the 2027 rollover, once the commissioner releases it\./);
   const jonnu = h27.split('data-saladj-id="').find((x) => x.includes("Jonnu Smith"));
   t.match(jonnu, /Original 3 yrs · TCV \$18,000 · GTD \$13,500 · Earned \$6,000/);
-  t.match(jonnu, />ledger</, "not on MFL yet");
+  t.match(jonnu, />Owed</, "not on MFL yet");
   const levis = h27.split('data-saladj-id="').find((x) => x.includes("Will Levis"));
   t.match(levis, /Earned —/, "no D1 earned figure → a dash, not a number");
   t.equal(fo.fetched.length, 1, "one fetch serves both years and every filter");

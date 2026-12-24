@@ -1092,8 +1092,10 @@
       let rows = payload && payload.salaryAdjustments && payload.salaryAdjustments.salaryAdjustment;
       rows = Array.isArray(rows) ? rows : (rows ? [rows] : []);
       const byFid = Object.create(null);
+      const notes = [];   // every row's team, id and note: how applyCarriedCharges tells what this list already has
       for (let i = 0; i < rows.length; i += 1) {
         const r = rows[i] || {};
+        notes.push({ fid: pad4(r.franchise_id), text: safeStr(r.description), key: (safeStr(r.description).match(/\bid:([A-Za-z0-9_.:-]+)\s*$/) || [])[1] || "" });
         // Skip our own posted rounding line (id:ups_drop_rounding_…) — it's
         // represented by the computed "Rounding" line in showAdjPopup; summing it
         // here would double-count once the deadline true-up has posted it to MFL.
@@ -1120,7 +1122,7 @@
           });
         }
       }
-      return { ok: true, byFid: byFid };
+      return { ok: true, byFid: byFid, notes: notes };
     } catch (e) {
       console.warn("[fo] MFL salaryAdjustments load failed, keeping worker raw sums:", e.message || e);
       return { ok: false, byFid: {} };
@@ -1143,13 +1145,14 @@
         encodeURIComponent(LEAGUE_ID) + "&YEAR=" + encodeURIComponent(season);
       const payload = await fetchJSON(url);
       if (!payload || payload.ok !== true) {
-        return { ok: false, byFid: {}, nextSeason: safeInt(season, 0) + 1, error: (payload && payload.error) || "unavailable" };
+        return { ok: false, byFid: {}, nextSeason: safeInt(season, 0) + 1, error: (payload && payload.error) || "unavailable", carried: (payload && payload.carried) || null };
       }
       return {
         ok: true,
         byFid: payload.by_fid || {},
         nextSeason: safeInt(payload.next_season, 0) || (safeInt(season, 0) + 1),
         needsReview: payload.needs_review || [],
+        carried: payload.carried || null,
       };
     } catch (e) {
       console.warn("[fo] next-season drop penalty ledger unavailable:", e.message || e);
@@ -1168,6 +1171,36 @@
       t.summary.adj_trade = r ? r.trade : 0;
       t.summary.adj_other = r ? r.other : 0;
     }
+  }
+
+  // Cuts and fines recorded LAST season for THIS season's cap (from 2027 on). Until one is on MFL's list it is still owed, so
+  // it is added to the team's adjustments here. "On the list" means the copy of the list THIS page loaded, matched by charge
+  // id, never the server's: the two are read at different moments, and a charge posted in between must still count once.
+  // Which rows can't be counted, and why, comes from the server (worker/src/carried_charges.js); it is not re-decided here.
+  function applyCarriedCharges(teams, mflAdj, nextSeasonAdj) {
+    const carried = nextSeasonAdj && nextSeasonAdj.carried;
+    STATE.carriedUnread = safeInt(SEASON, 0) >= 2027 && (!carried || carried.ok === false);
+    teams.forEach(function (t) { t.summary.carried_owed = 0; t.summary.carried_unsure = 0; });
+    if (!carried) return;
+    const listed = !!(mflAdj && mflAdj.ok), notes = (listed && mflAdj.notes) || [];
+    const byId = Object.create(null), team = Object.create(null);
+    notes.forEach(function (n) { if (n.key) byId[n.key] = true; });
+    teams.forEach(function (t) { team[t.fid] = t; });
+    (carried.charges || []).concat(carried.lineup || []).forEach(function (r) {
+      const t = team[pad4(r.franchise_id)];
+      if (!t || r.counted === "none") return;
+      const on = !listed ? r.in_mfl === true || r.counted === "mfl"
+        : r.posted_by_hand ? notes.some(function (n) { return n.fid === t.fid && !!r.mfl_note && n.text.indexOf(r.mfl_note) !== -1; })
+        : !!byId[r.charge_id];
+      if (on) return;
+      if (r.counted === "unknown" || r.amount == null) { t.summary.carried_unsure += 1; return; }
+      const amt = safeInt(r.amount, 0), key = r.adj_category === "cut" ? "adj_cut" : "adj_other";
+      t.summary[key] = safeInt(t.summary[key], 0) + amt;
+      t.summary.carried_owed += amt;
+      if (!listed) return;   // no MFL line items to list it with; the category totals already include it
+      const g = mflAdj.byFid[t.fid] = mflAdj.byFid[t.fid] || { cut: 0, trade: 0, other: 0, items: [] };
+      g.items.push({ kind: r.adj_category === "cut" ? "Drop" : r.posted_by_hand ? "By hand" : "RULE 2", player: safeStr(r.player), amount: amt, when: safeStr(r.dropped_at_iso).slice(0, 10), carried: r.state_label || "Owed" });
+    });
   }
 
   // §A1.4 rookie pay scale (canon §A1.4):
@@ -2880,6 +2913,7 @@
       // applyAuctionWinOverlay for the guards.
       await applyAuctionWinOverlay(STATE.teams, safeInt(SEASON, 0));
       mergeMflSalaryAdjustments(STATE.teams, mflAdj);
+      applyCarriedCharges(STATE.teams, mflAdj, nextSeasonAdj);
       STATE.adjByFid = mflAdj.byFid || {}; // per-team line items for the Cap Alloc popup
       STATE.nextSeasonAdj = nextSeasonAdj; // ledger-only next-season drop penalties
 
@@ -4070,7 +4104,7 @@
     const teams = single ? STATE.teams.filter(function (t) { return t.fid === STATE.selectedTeamId; }) : STATE.teams;
     if (!teams.length) { el.innerHTML = ""; return; }
     const nTeams = teams.length;
-    let activeN = 0, taxiN = 0, irN = 0, salaryCap = 0, irAlloc = 0, loadedN = 0, loadedUnavailableN = 0, threeYrN = 0, adjTotal = 0;
+    let activeN = 0, taxiN = 0, irN = 0, salaryCap = 0, irAlloc = 0, loadedN = 0, loadedUnavailableN = 0, threeYrN = 0, adjTotal = 0, carriedOwed = 0, carriedUnsure = 0;
     const irEligible = [];
     teams.forEach(function (team) {
       (team.players || []).forEach(function (p) {
@@ -4093,6 +4127,7 @@
       // Canon §6: drop penalties (adj_cut) round by the per-franchise SUM to the
       // nearest $1K (half-up), not per-penalty. Trades/other aren't penalties.
       adjTotal += capAdjTotal(s);
+      carriedOwed += safeInt(s.carried_owed, 0); carriedUnsure += safeInt(s.carried_unsure, 0);
     });
     const capAlloc = salaryCap + adjTotal;
     const capSpace = (CAP_CEILING * nTeams) - capAlloc;
@@ -4109,7 +4144,7 @@
       card(activeN + ' <span class="fo-sum-of">of ' + (activeMaxFO() * nTeams) + "</span>", "Active Roster",
         escapeHtml("min " + (ACTIVE_MIN * nTeams) + " · taxi " + taxiN + "/" + (TAXI_MAX * nTeams)), "") +
       card(fmtUSD(capAlloc), "Cap Allocation",
-        "Sal " + escapeHtml(fmtUSD(salaryCap)) + " · Adj " + escapeHtml(fmtUSD(adjTotal)) +
+        "Sal " + escapeHtml(fmtUSD(salaryCap)) + " · Adj " + escapeHtml(fmtUSD(adjTotal)) + escapeHtml(carriedNote(carriedOwed, carriedUnsure)) +
         ' <button type="button" class="fo-adj-info" data-action="adj-popup" title="Cap adjustment detail">?</button>', "") +
       card(fmtUSD(capSpace), "Cap Space", escapeHtml("of " + fmtUSD(CAP_CEILING * nTeams)), capSpace < 0 ? "fo-sum-neg" : "fo-sum-pos") +
       card(irN + ' <span class="fo-sum-of">Players</span>', "Injured Reserve",
@@ -4121,6 +4156,13 @@
         loadedUnavailableN ? "fo-sum-neg" : (loadedN >= LOADED_MAX * nTeams ? "fo-sum-neg" : "")) +
       card(threeYrN + ' <span class="fo-sum-of">/ ' + (THREEYR_MAX * nTeams) + "</span>", "3-Yr Non-Rookie",
         escapeHtml("max " + (THREEYR_MAX * nTeams)), threeYrN >= THREEYR_MAX * nTeams ? "fo-sum-neg" : "");
+  }
+
+  // What a cap number says about money carried from last season that MFL doesn't show yet.
+  function carriedNote(owed, unsure) {
+    return (owed ? " (" + fmtUSD(owed) + " owed, not on MFL yet)" : "") +
+      (unsure ? " · ⚠ " + unsure + " charge" + (unsure === 1 ? "" : "s") + " from last season not counted yet" : "") +
+      (STATE.carriedUnread ? " · ⚠ last season's charges couldn't be read" : "");
   }
 
   // Cap-adjustment detail popup (the "?" in the Cap Allocation box). Itemizes
@@ -4192,7 +4234,7 @@
         // MFL items already cover every category — show them and skip the
         // per-category subtotal lines below (else they'd double-count).
         items.slice().sort(function (a, b) { return (b.amount || 0) - (a.amount || 0); }).forEach(function (it) {
-          inner += adjRow(it.kind + (it.player ? " · " + it.player : ""), it.amount);
+          inner += adjRow(it.kind + (it.player ? " · " + it.player : "") + (it.carried ? " · " + it.carried : ""), it.amount);
         });
       } else {
         if (cut) inner += adjRow("Drop penalties", cut);
@@ -4210,7 +4252,9 @@
     // assigns to NEXT season is shown separately and never folded into that
     // total — a next-season penalty rendered as a current-season line is the
     // exact bug that put $2K of The Long Haulers' August drops on the 2026 cap.
-    inner = '<div class="fo-adj-year">' + escapeHtml(String(SEASON)) + " cap — in MFL now</div>" + inner;
+    inner = '<div class="fo-adj-year">' + escapeHtml(String(SEASON)) + " cap — " + (teams.some(function (x) { return safeInt(x.summary && x.summary.carried_owed, 0); }) ? "on MFL now, plus last season's charges not on it yet" : "in MFL now") + "</div>" + inner;
+    const unsure = teams.reduce(function (a, x) { return a + safeInt(x.summary && x.summary.carried_unsure, 0); }, 0);
+    if (unsure || STATE.carriedUnread) inner += '<div class="fo-adj-row"><span>' + escapeHtml(carriedNote(0, unsure).replace(/^ · /, "")) + "</span><span></span></div>";
     inner += renderNextSeasonAdjBlock(single ? STATE.selectedTeamId : null);
     const overlay = document.createElement("div");
     overlay.className = "fo-adj-overlay";
@@ -8293,6 +8337,8 @@
     // stays visible rather than getting buried inside one number.
     const noteCy = [];
     if (adjTotal) noteCy.push((adjTotal > 0 ? "+" : "−") + fmtUSD(Math.abs(adjTotal)) + " adj");
+    const carriedText = anyFilter ? "" : carriedNote(safeInt(_adj.carried_owed, 0), safeInt(_adj.carried_unsure, 0)).trim();
+    if (carriedText) noteCy.push(carriedText.replace(/^· /, ""));
     if (previewDropPen && !penNextSeason) noteCy.push("+" + fmtUSD(previewDropPen) + " previewed drop");
     const noteNy = [];
     // "ledgered adjustment", not "drop pen" — nsAdj is a sum across whatever
@@ -10847,14 +10893,19 @@
         escapeHtml(teamName(fid)) + ' <span style="' + amtStyle(sum(list)) + 'margin-left:6px;">' + escapeHtml(signed(sum(list))) + "</span>" +
         ' <span class="small" style="color:var(--muted);font-weight:400;margin-left:8px;">' + escapeHtml(list.length + " adjustment" + (list.length === 1 ? "" : "s") + (split ? " · " + split : "")) + "</span></td></tr>";
       const trs = list.map(function (r) {
-        const flag = r.in_mfl === false ? ' <span class="small" style="color:var(--muted);">ledger</span>' : "";
+        // Where a charge carried from one season to the next stands. The server decides the state and its words.
+        const check = !!r.state_exception || r.state_reason === "outcome_unknown";
+        const flag = r.state && r.state !== "reconciled"
+          ? '<br><span class="small" style="color:' + (check ? "var(--warn)" : "var(--muted)") + ';">' + escapeHtml((check ? "⚠ " : "") + r.state_label) + "</span>"
+          : r.in_mfl === false ? ' <span class="small" style="color:var(--muted);">ledger</span>' : "";
+        const stateNote = check && r.state_note ? '<div style="color:var(--warn);white-space:normal;">' + escapeHtml(r.state_note) + "</div>" : "";
         const tc = SALADJ_TYPE_COLOR[r.type] || "var(--text)";
         return '<tr data-saladj-id="' + escapeHtml(r.id) + '" style="cursor:default;">' +
           '<td style="white-space:nowrap;vertical-align:top;color:var(--text);font-size:11px;">' + escapeHtml(saladjEtDate(r.assessed_unix || r.assessed_iso)) + "</td>" +
           '<td style="white-space:nowrap;vertical-align:top;color:var(--text);"><span style="display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid ' + tc + ";color:" + tc + ';font-size:11px;font-weight:600;">' +
             escapeHtml(r.type_label || SALADJ_TYPE_LABEL[r.type] || r.type) + "</span>" + flag + "</td>" +
           '<td style="white-space:nowrap;vertical-align:top;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;' + amtStyle(r.amount) + '">' + escapeHtml(signed(safeInt(r.amount, 0))) + "</td>" +
-          '<td style="vertical-align:top;color:var(--text);font-size:11px;">' + saladjDetailHtml(r) + "</td></tr>";
+          '<td style="vertical-align:top;color:var(--text);font-size:11px;">' + saladjDetailHtml(r) + stateNote + "</td></tr>";
       }).join("");
       return head + trs;
     }).join("");

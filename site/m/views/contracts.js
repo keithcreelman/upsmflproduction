@@ -930,12 +930,23 @@
               detail: "", note: ""
             });
           });
+          // Charges carried from last season that MFL's list doesn't have yet. The worker matched them against the same read
+          // of the list as the rows above, so nothing is shown or added up twice.
+          ((j.carried && j.carried.rows) || []).forEach(function (it) {
+            rows.push({
+              franchise_id: it.franchise_id, franchise_name: it.franchise_name || ledgerTeam(it.franchise_id),
+              amount: U.safeInt(it.amount, 0), category: it.category, label: it.label, detail: "",
+              note: it.posted_by_hand ? "not on MFL yet" : it.state === "released" ? "released, not on MFL yet" : it.state === "held" ? "on hold, not on MFL yet" : "owed, not on MFL yet"
+            });
+          });
         }
+        var carriedWarn = isFuture || !j.carried ? "" : j.carried.ok === false ? "Some of last season's charges couldn't be read, so this list may be short."
+          : j.carried.not_in_total ? j.carried.not_in_total + " of last season's charges isn't counted yet: its amount or status is still being checked.".replace("isn't", j.carried.not_in_total === 1 ? "isn't" : "aren't").replace("its", j.carried.not_in_total === 1 ? "its" : "their") : "";
         if (teamFilter) rows = rows.filter(function (r) { return r.franchise_id === teamFilter; });
 
         if (!rows.length) {
           bodyEl.innerHTML = '<div class="ups-m-stub"><div>No adjustments for ' + U.escapeHtml(String(year)) +
-            (teamFilter ? " · " + U.escapeHtml(ledgerTeam(teamFilter)) : "") + '.</div></div>';
+            (teamFilter ? " · " + U.escapeHtml(ledgerTeam(teamFilter)) : "") + '.' + (carriedWarn ? " " + U.escapeHtml(carriedWarn) : "") + '</div></div>';
           return;
         }
 
@@ -965,6 +976,7 @@
             '<span class="ups-m-adj-amt' + (r.amount < 0 ? " neg" : "") + '">' + U.fmtUsd(r.amount) + '</span>' +
           '</div>';
         });
+        if (carriedWarn) html += '<div class="ups-m-stub"><div>' + U.escapeHtml(carriedWarn) + '</div></div>';
         bodyEl.innerHTML = html;
       })
       .catch(function (e) {
