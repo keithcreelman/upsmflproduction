@@ -11067,6 +11067,13 @@
             u.posted.franchise_name + " " + signedAmt(u.posted.amount) + " posted; " + u.pending.franchise_name + " " + signedAmt(u.pending.amount) + " pending");
         }).join("; ") + ".</p>";
     }
+    // The half the commissioner waived: a record for the commish, not something left to do.
+    const waived = (data.review && data.review.waived_traded_salary) || [];
+    if (STATE.me && STATE.me.isAdmin && waived.length && String(yr.season) === String(data.season)) {
+      review += '<p class="fo-row-hint" style="color:var(--muted);">👑 Commish: ' + waived.map(function (u) {
+        return escapeHtml(money(u.waived.amount) + " of traded salary for " + u.waived.franchise_name + " (" + saladjEtDate(u.traded_at_iso) + " trade with " + u.posted.franchise_name + ") was waived by commissioner ruling on " + saladjEtDate(u.waived_on + "T17:00:00Z"));
+      }).join("; ") + ".</p>";
+    }
 
     body.innerHTML =
       '<div class="fo-card-head"><h2>Salary Adjustments</h2><span class="small" style="color:var(--muted);">Every cap adjustment by team — traded salary, dropped players, misc.</span></div>' +
