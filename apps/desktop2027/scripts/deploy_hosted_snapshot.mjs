@@ -9,6 +9,7 @@ import {HISTORY_PATH} from './lib/playoffs_history_snapshot.mjs';
 import {BOOK_PATH} from './lib/draft_book_snapshot.mjs';
 import {STATISTICS_PATH} from './lib/statistics_snapshot.mjs';
 import {LEAGUE_HISTORY_PATH} from './lib/league_history_snapshot.mjs';
+import {ROOMS_PATH} from './lib/live_rooms_snapshot.mjs';
 import {sha256,digestOf,parseManifest} from './lib/dist_manifest.mjs';
 import {reviewFiles,reviewMatches} from './lib/identity_review.mjs';
 import {privateDir,logPath,tokenDeclarationPath,PROJECT} from './lib/paths.mjs';
@@ -54,6 +55,7 @@ export function inspect(dir,pin=PIN){
  if(pin.draftBookSha256?sha256(read(BOOK_PATH))!==pin.draftBookSha256:files.has(BOOK_PATH)&&!/DRAFT_BOOK = null;\s*$/.test(read(BOOK_PATH).toString()))refuse('past drafts differ from the approved ones');
  if(pin.statisticsSha256?sha256(read(STATISTICS_PATH))!==pin.statisticsSha256:files.has(STATISTICS_PATH)&&!/STATISTICS_TEXT = null;\s*$/.test(read(STATISTICS_PATH).toString()))refuse('statistics differ from the approved ones');
  if(pin.leagueHistorySha256?sha256(read(LEAGUE_HISTORY_PATH))!==pin.leagueHistorySha256:files.has(LEAGUE_HISTORY_PATH)&&!/LEAGUE_HISTORY = null;\s*$/.test(read(LEAGUE_HISTORY_PATH).toString()))refuse('past seasons differ from the approved ones');
+ if(pin.roomsSha256?sha256(read(ROOMS_PATH))!==pin.roomsSha256:files.has(ROOMS_PATH)&&!/ROOMS_REPLAY = null;\s*$/.test(read(ROOMS_PATH).toString()))refuse('the 2026 replay differs from the approved one');
  if(read('_headers').toString()!==candidateHeaders())refuse('security headers differ');
  if(read(ROUTES_PATH).toString()!==ROUTES_TEXT)refuse('the relay must answer /live/ only');
  const stamp=JSON.parse(read('build.json').toString());

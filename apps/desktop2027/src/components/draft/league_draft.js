@@ -21,6 +21,7 @@ import {Prospects} from './prospects_page.js';
 import {MockDraft} from './mock_page.js';
 import {RoundSix} from './round_six_page.js';
 import {PastDrafts,Outcomes,Owners,PickTrades} from './history_page.js';
+import {DraftRoom} from '../../live_rooms/draft_room.js';
 import {team,fname,fact,spoken,select,search,heading,quiet,StackTable,teams} from './bits.js';
 
 /** [area, [its pages]]. The area opens its first page. */
@@ -30,12 +31,6 @@ export const DRAFT_SECTIONS=Object.freeze(DRAFT_AREAS.flatMap(([,pages])=>pages)
 export function draftPage(hash=location.hash){
  const names=[...new Set([...DRAFT_SECTIONS,...DRAFT_AREAS.map(([a])=>a)])],asked=sectionFrom(names,hash),area=DRAFT_AREAS.find(([a,pages])=>pages.includes(asked)||a===asked);
  return {area:area[0],page:area[1].includes(asked)?asked:area[1][0]};
-}
-/** The room itself is built apart. Until a draft is running this says so, and nothing here can look like one. */
-function DraftRoom(snapshot){
- const year=snapshot.season+1,date=draftDate(snapshot,year);
- return [StatePanel({kind:'empty',title:'The draft isn’t running',body:date?.start?'The '+year+' Rookie Draft: '+whenLabel(date)+(date.basis==='rule'?'. The commissioner hasn’t confirmed it.':'.'):'No date is set for the '+year+' Rookie Draft.'}),
-  h('ul',{class:'dr-links'},[['See your picks','My picks'],['Try a practice draft','Mock draft'],['See the last draft','Results']].map(([t,s])=>h('li',null,h('a',{class:'ulink',href:sectionHref('rookie-draft',s)},t))))];
 }
 const playerCell=(p,snapshot)=>p.player?h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>openPlayerProfile(p.playerId,e.currentTarget,{snapshot})}},p.player.name??spoken(p.name)):spoken(p.name);
 function Results(snapshot,id){

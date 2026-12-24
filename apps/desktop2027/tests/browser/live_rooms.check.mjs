@@ -1,0 +1,53 @@
+// The auction and draft rooms in a real browser, on the 2026 replay: every view at three widths, no sideways scroll, controls big enough on a phone, text never
+// under 12 px, no accessibility finding; a bid stops at "not sent"; practice shows each way a bid can end; nothing leaves the page.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {loadTools,runAxe} from './harness.mjs';
+import {createLocalPreview} from '../../scripts/preview_standings.mjs';
+import {season} from './sample_league.mjs';
+const tools=loadTools();
+test('The auction and draft rooms: usable at every width, nothing is sent, and every outcome is told apart',{skip:!tools,timeout:110000},async()=>{
+ const {s}=season(),server=createLocalPreview(s,{reviewZip:null});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port,found=[];let browser;
+ const open=async(w,hash,theme='light')=>{
+  const p=await browser.newPage({viewport:{width:w,height:900}}),say=t=>found.push(hash+' '+w+' '+theme+': '+t);p.say=say;
+  p.on('pageerror',e=>say(e.message));p.on('request',r=>{if(!r.url().startsWith(base+'/')||r.method()!=='GET')say('asked '+r.method()+' '+r.url());});
+  await p.addInitScript(t=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme:t,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
+  await p.goto(base+'/#/'+hash);await p.waitForFunction(()=>window.__upsReady===true&&document.querySelector('.lr-replay'));return p;
+ };
+ const look=async(p,where)=>{
+  const m=await p.evaluate(()=>({wide:document.documentElement.scrollWidth-innerWidth,small:[...document.querySelectorAll('.lr-room *')].filter(n=>n.childNodes.length&&[...n.childNodes].some(c=>c.nodeType===3&&c.data.trim())&&n.getClientRects().length&&!n.closest('.sr-only,.u-init,[aria-hidden=true]')&&parseFloat(getComputedStyle(n).fontSize)<12).length,
+   low:innerWidth<700?[...document.querySelectorAll(':is(.lr-room,.lr-top) :is(button,select,input:not([type=checkbox]))')].filter(n=>n.getClientRects().length&&!n.closest('.dr-player')&&n.getBoundingClientRect().height<44).map(n=>n.getAttribute('aria-label')??n.textContent.slice(0,30)):[],text:document.querySelector('.lr-room').innerText}));
+  if(m.wide>0)p.say(where+' '+m.wide+'px sideways');if(m.small)p.say(where+' '+m.small+' texts under 12px');if(m.low.length)p.say(where+' small buttons: '+[...new Set(m.low)].slice(0,4));if(/undefined|\bNaN\b|\[object|\b[Ll]ots?\b/.test(m.text))p.say(where+' says something odd');
+  if(!/Replay of 2026/.test(m.text))p.say(where+' has no replay label');for(const v of await runAxe(p,tools.axeSource))p.say(where+' '+v.id+' '+v.nodes[0]);
+ };
+ const box=p=>p.locator('dialog,[role=dialog]').last();
+ try{
+  browser=await tools.pw.chromium.launch();
+  await Promise.all([[1440,'light'],[375,'dark'],[320,'light']].map(async([w,theme])=>{
+   const p=await open(w,'auctions/room',theme);await p.selectOption('#lr-day',{index:3});for(const v of ['open','results','teams','activity']){await p.click('[data-fk="lr-view:'+v+'"]');await look(p,v);}
+   await p.click('[data-fk="lr-event:era"]');await p.selectOption('#lr-day',{index:2});await look(p,'expired rookies');await p.close();
+   const d=await open(w,'rookie-draft/draft-room',theme);await d.selectOption('#lr-day',{index:3});for(const v of ['board','players','list','activity']){await d.click('[data-fk="lr-dview:'+v+'"]');await look(d,v);}await d.close();
+  }));
+  // Who may be available: the same checks for its own controls on a phone.
+  const c=await open(375,'auctions/room');await c.evaluate(()=>{location.hash='#/auctions/prepare';});await c.waitForSelector('.lr-coming');assert.deepEqual(await c.evaluate(()=>[...document.querySelectorAll('.lr-coming :is(button,select,input)')].filter(n=>n.getClientRects().length&&!n.closest('.dr-player')&&n.getBoundingClientRect().height<44).map(n=>n.textContent.slice(0,30))),[]);await c.close();
+  // A bid without practice ends at "nothing was sent", and the board doesn't change.
+  const p=await open(1440,'auctions/room');await p.selectOption('#lr-day',{index:3});const before=await p.locator('.lr-main').innerText();
+  const bid=async(name,amount,press)=>{await p.click('[aria-label="Bid on '+name+'"]');await p.fill('#lr-amount',String(amount));await box(p).getByRole('button',{name:'Review'}).click();await box(p).getByRole('button',{name:press}).click();await p.waitForTimeout(150);const t=await box(p).innerText();await p.keyboard.press('Escape');await p.waitForTimeout(100);return t;};
+  assert.match(await bid('Ryan Eckley',4000,'Place bid'),/Nothing was sent/);assert.equal(await p.locator('.lr-main').innerText(),before);
+  // Too much is refused before the last step, with the most he can bid.
+  await p.click('[aria-label="Bid on Ryan Eckley"]');await p.fill('#lr-amount','290000');await box(p).getByRole('button',{name:'Review'}).click();assert.match(await p.locator('#lr-amount-why').innerText(),/more than you can bid.*The most is/);await p.keyboard.press('Escape');
+  // Practice: each answer reads differently, an unsettled one takes the money figure away and gives it back when checked.
+  await p.check('#lr-practice');assert.match(await bid('Ryan Eckley',4000,'Place practice bid'),/Practice: Leading/);
+  await p.selectOption('#lr-answer','refused');assert.match(await bid('Alex Wright',3000,'Place practice bid'),/not changed/);
+  await p.selectOption('#lr-answer','lost');assert.match(await bid('Derwin James',4000,'Place practice bid'),/not confirmed/);assert.match(await p.locator('.lr-pin').innerText(),/Not verified/);assert.match(await p.locator('.lr-board tr',{hasText:'Derwin James'}).innerText(),/Not confirmed/);
+  await p.locator('[data-fk^="check:"]').click();await p.waitForFunction(()=>/never reached MFL/.test(document.querySelector('.lr-notices').innerText));assert.doesNotMatch(await p.locator('.lr-pin').innerText(),/Not verified/);
+  // A lost connection freezes the board, says how old it is and pauses bids; reconnecting catches up.
+  const pinned=await p.locator('.lr-main').innerText();await p.click('[data-fk="lr-connection"]');for(let i=0;i<4;i++)await p.click('[data-fk="replay-next"]');assert.equal(await p.locator('.lr-main').innerText(),pinned);assert.match(await p.locator('.lr-notices').innerText(),/Reconnecting.*last read Mon Jul 27.*ago/);
+  await p.locator('.lr-board [data-fk^="bid:"]').first().click();assert.match(await box(p).innerText(),/isn’t up to date/);await p.keyboard.press('Escape');await p.click('[data-fk="lr-connection"]');assert.notEqual(await p.locator('.lr-main').innerText(),pinned);assert.doesNotMatch(await p.locator('.lr-notices').innerText().catch(()=>''),/Reconnecting/);await p.close();
+  // The draft stops for this team in practice; only an eligible, untaken player can be picked; the board shows the pick once it is confirmed.
+  const d=await open(1440,'rookie-draft/draft-room');await d.check('#lr-practice');await d.selectOption('#lr-day',{index:3});await d.selectOption('#lr-speed','2m');await d.click('[data-fk="replay-play"]');await d.waitForFunction(()=>document.querySelector('.lr-pin-draft.is-turn')&&/on the clock at 3\.08/.test(document.querySelector('.lr-notices').innerText),null,{timeout:60000});
+  await d.click('[data-fk="lr-make"]');const who='Aiden Fisher';await d.click('[aria-label="Pick '+who+'"]');await box(d).getByRole('button',{name:'Make practice pick'}).click();await d.waitForTimeout(200);assert.match(await box(d).innerText(),/Practice: Selected/);await d.keyboard.press('Escape');
+  await d.click('[data-fk="lr-dview:board"]');assert.match(await d.locator('.lr-grid').innerText(),new RegExp('3\\.08 · L\\.A\\. Looks\\s+\\w+\\s+'+who));await d.close();
+ }finally{await browser?.close();await new Promise(r=>server.close(r));}
+ assert.deepEqual([...new Set(found)],[]);
+});

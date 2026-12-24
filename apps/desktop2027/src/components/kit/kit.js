@@ -68,7 +68,7 @@ export function openAction({ title, review, confirm, run, opener }) {
     buttons.forEach((b) => { b.disabled = true; });
     dlg.setBusy(true); body.replaceChildren(StatePanel({ kind: 'loading', title: 'Sending…', body: 'Keep this open.' }));
     let r; try { r = await run(); } catch { r = { outcome: 'not_confirmed' }; }
-    const o = OUTCOMES[r && r.outcome] || OUTCOMES.not_confirmed;
+    const known = OUTCOMES[r && r.outcome] || OUTCOMES.not_confirmed, o = r && r.title ? { kind: known.kind, title: r.title } : known;   // title: a practice step says so
     dlg.setBusy(false);
     body.replaceChildren(StatePanel({ kind: o.kind, title: o.title, body: (r && r.message) || null }), ...((r && r.lines) || []).map((t) => h('p', null, t)));
     buttons.forEach((b, i) => { if (i === 0) { b.disabled = false; b.textContent = 'Close'; b.focus(); } else b.remove(); });

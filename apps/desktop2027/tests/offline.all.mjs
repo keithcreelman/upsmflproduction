@@ -101,6 +101,8 @@ import './site_search.check.mjs';
 import './tag_prices.check.mjs';
 import './offseason_tools.check.mjs';
 import './playoffs_history.check.mjs';
+import './live_rooms_engine.check.mjs';
+import './live_rooms_actions.check.mjs';
 import './playoffs_model.check.mjs';
 import './league_clock.check.mjs';
 import './qa_planner.check.mjs';
