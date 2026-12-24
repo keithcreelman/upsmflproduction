@@ -11,7 +11,7 @@ const t = (what, got, want) => T.deepEqual(got, want, what);
 const sb = {}; vm.createContext(sb);
 vm.runInContext(fs.readFileSync(new URL("../site/shared/contract_windows.js", import.meta.url), "utf8"), sb);
 const CW = sb.UPS_CONTRACT_WINDOWS;
-const { hooks: H } = loadFrontOfficeV2({ UPS_CONTRACT_WINDOWS: CW }, { hooks: ["contractWindowClose", "extensionCloseIsExact", "extensionWindowPassed",
+const { hooks: H } = loadFrontOfficeV2({ UPS_CONTRACT_WINDOWS: CW, location: { href: "https://example.com/front_office.html?YEAR=2026" } }, { hooks: ["contractWindowClose", "extensionCloseIsExact", "extensionWindowPassed",
   "extensionDeadlineForPlayer", "rosterContractEligibility", "openContractWindows", "windowsLineHtml", "windowsLineState", "windowClockState", "windowCells"] });
 const at = (iso) => Date.parse(iso);
 const NOW = at("2026-12-23T16:15:00-05:00"), DAY = 86400000;

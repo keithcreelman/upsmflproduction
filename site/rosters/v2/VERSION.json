@@ -1,8 +1,8 @@
 {
   "module": "front_office_v2",
-  "version": "2.2.3",
+  "version": "2.2.4",
   "released": "2026-12-23",
-  "checkpoint": 19,
-  "scope": "Contracts: extension and Mid-Year windows show the exact closing time (ET) and time left, soonest first; a page left open keeps counting down and drops each window as it closes; Rosters says what closes within 48 hours.",
+  "checkpoint": 20,
+  "scope": "The page stays on the season being played across New Year. If the active season can't be read, it says so and loads nothing.",
   "next": "Extend the next-season ledger route to cover 2+ years out if a future need requires it; Full contract-history performance, Trade Hub player preselect, 2027 tag-VALUE projection (parked until season start)"
 }
