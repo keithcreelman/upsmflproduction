@@ -45,7 +45,7 @@ import { resolveTradeCaller, isAdminCaller, callerFailureBody, safeEqual } from 
 import { getAllFeatureFlags, getFeatureFlag, setFeatureFlags } from "./feature_flags.js";
 import { parseDropLockSetting, dropsFromTransactions, resolveWaiverAvailability } from "./waiver_availability.js";
 import { AUCTION_CAL_FIELDS, getAuctionCalendar, setAuctionCalendar, buildCalendarEvents, buildLeagueEventRows, normalizeMflCalendar, etWallClockToUnix, deadlineOverridesFromCalendar, productionLeagueId } from "./auction_calendar.js";
-import { resolveActiveSeason, mflSeasonReaders } from "./league_year.js";
+import { resolveActiveSeason, mflSeasonReaders, seasonComplete } from "./league_year.js";
 import { FAA_NOMS_REQUIRED, FAA_NOMS_MAX, etDayKey, etDayBounds, faaWindowAt, faaWindowStateFromCount, faaNomSchedule } from "./auction_windows.js";
 import { buildLeagueEvents, contractLadderStage } from "./league_events_ladder.js";
 import { mflTradeLock, tradeEventWeeks, parseMflIcsStarts } from "./trade_deadline.js";
@@ -4249,6 +4249,20 @@ async function capObligations(env, { season, leagueId, adjustments }) {
 // What a list adds to a team when there is something to say, and nothing at all when there isn't.
 const capChargesField = (obligations, fid) => { const t = teamObligations(obligations, fid); return t.any ? { cap_charges: t } : {}; };
 
+// Is the $300,000 ceiling in force? Canon A1: from the FA Auction start through the end of the fantasy season, and not in
+// the offseason before it. An auction start the calendar doesn't have falls back to canon's own date, the last Saturday of
+// July. The season's end is checked only once it could have come, and one that can't be proven over still counts as on.
+async function capCeilingApplies(env, { season, leagueId, nowMs, league }) {
+  const y = Number(season), start = await _faaAuctionStartUnix(env, season, leagueId);
+  const jul31 = new Date(Date.UTC(y, 6, 31, 4)), from = start.unix ? start.unix * 1000 : jul31.getTime() - ((jul31.getUTCDay() + 1) % 7) * 86400e3;
+  if (nowMs < from) return false;
+  if (nowMs < Date.UTC(y, 11, 28)) return true;
+  const root = (league && league.ok && league.data && league.data.league) || {}, endWeek = Number(root.endWeek) || 0;
+  if (!endWeek) return true;
+  const fetchImpl = (u, ttl) => fetchBounded(u, { headers: { "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: ttl } }, 8000);
+  try { return (await seasonComplete({ year: String(y), endWeek, nowMs, ...mflSeasonReaders({ leagueId, fetchImpl }) })).state !== "complete"; }
+  catch (_) { return true; }
+}
 const _liveDropLeagueYear = (env, leagueId) => activeSeason(leagueId, env);
 // #1237: READ routes the phone and Game Day call without naming a season. A request that names none means the active
 // season, or answers 503 season_unresolved (never a calendar year). WRITE routes resolve it themselves, after their own
@@ -12482,7 +12496,13 @@ const upsWorker = {
             // Confirmed charges that aren't on MFL yet: the ceiling is judged on them too (Effective Cap Room).
             const owed = teamObligations(charges, fid), effectiveSpentK = capSpentK + Math.round(owed.confirmed_total / 1000);
             // §6.A1 ceiling — $300K during auction window
-            if (capSpentK > CAP_CEILING_K) {
+            if (effectiveSpentK > capSpentK && effectiveSpentK > CAP_CEILING_K) {
+              warnings.push({
+                severity: "error",
+                code: "cap_ceiling_breach",
+                message: `Cap spent $${capSpentK}K, plus $${effectiveSpentK - capSpentK}K owed that isn't on MFL yet — exceeds ceiling by $${effectiveSpentK - CAP_CEILING_K}K`,
+              });
+            } else if (capSpentK > CAP_CEILING_K) {
               warnings.push({
                 severity: "error",
                 code: "cap_ceiling_breach",
@@ -12525,7 +12545,7 @@ const upsWorker = {
               cap_floor_k: CAP_FLOOR_K,
               cap_ceiling_k: CAP_CEILING_K,
               cap_floor_status: capSpentK < CAP_FLOOR_K ? "below" : "at_or_above",
-              cap_ceiling_status: capSpentK > CAP_CEILING_K ? "over" : "at_or_below",
+              cap_ceiling_status: effectiveSpentK > CAP_CEILING_K ? "over" : "at_or_below",
               // What is spendable today, and what is spendable if every IR player
               // comes back. Plan against the second one when IR salary is large.
               cap_room_after_ir_k: capRoomAfterIrK,
@@ -39493,7 +39513,15 @@ const mflToSleeper = {};
             // loaded_contracts closed, since none of those read position at all.
             mflExportJson(season, leagueId, "players", { DETAILS: 1 }, opts),
           ]);
-          return evaluateTradeCompliance({ league, rosters, salaries, adjustments, movements, extensionSalary, taxiFlags, players, extensionRequests, conditionalDrops });
+          // Confirmed charges that aren't on MFL's list yet count too, while the cap ceiling applies (Effective Cap Room). The
+          // rest of the year, this check is on MFL's own number, as it always was.
+          let obligations = null;
+          if (adjustments && adjustments.ok && await capCeilingApplies(env, { season, leagueId, league, nowMs: Number(env && env.TWR_TEST_NOW_MS) || Date.now() })) {
+            const o = await capObligations(env, { season, leagueId, adjustments }), byFranchise = {};
+            for (const fid of new Set(o.items.map((x) => x.franchise_id))) byFranchise[fid] = teamObligations(o, fid).confirmed_total;
+            obligations = { applies: true, ok: !o.errors.length, byFranchise };
+          }
+          return evaluateTradeCompliance({ league, rosters, salaries, adjustments, movements, extensionSalary, taxiFlags, players, extensionRequests, conditionalDrops, obligations });
         } catch (e) {
           console.error("[trade-compliance] calculation failed:", e && e.message);
           return evaluateTradeCompliance({ league: null, rosters: null, adjustments: null, movements: [] });
