@@ -16,23 +16,25 @@ const get = async (L, u) => { const x = new URL(String(u)); return (await callWo
 
 // The desktop Front Office's own loaders. `between` runs after it has read MFL's list and before it reads the carried charges
 // (or the other way round), which is when a charge can move. `listDown`: this page's own read of MFL's list fails.
-export async function frontOffice(L, { year = "2027", between = null, listFirst = true, listDown = false, team = "__all__" } = {}) {
-  const boxes = [];
-  const want = ["loadMflSalaryAdjustments", "loadNextSeasonDropPenalties", "mergeMflSalaryAdjustments", "applyCarriedCharges", "capAdjTotal", "showAdjPopup", "renderCapDetailBody", "carriedNote"];
+export async function frontOffice(L, { year = "2027", between = null, listFirst = true, listDown = false, team = "__all__", players = {} } = {}) {
+  const boxes = [], card = { innerHTML: "" };
+  const want = ["loadMflSalaryAdjustments", "loadNextSeasonDropPenalties", "mergeMflSalaryAdjustments", "applyCarriedCharges", "capAdjTotal", "showAdjPopup", "renderCapDetailBody", "carriedNote", "loadCapRoom", "renderContractSummary", "renderCapSummary"];
   const { hooks: H } = loadFrontOfficeV2({ location: { href: `https://example.com/front_office.html?L=74598&YEAR=${year}` } }, {
     hooks: want.filter((k) => read("site/rosters/v2/front_office.js").includes("function " + k)),
     globals: { fetch: async (u) => { if (listDown && /mfl-export/.test(String(u))) return new Response("{}", { status: 503 }); return new Response(JSON.stringify(await get(L, u)), { status: 200 }); } },
-    document: { createElement: () => { const e = { style: {}, classList: { add() {}, contains: () => false }, addEventListener() {}, setAttribute() {}, appendChild() {} }; boxes.push(e); return e; } },
+    document: { querySelector: (s) => (s === "#fo-contract-summary" ? card : null), createElement: () => { const e = { style: {}, classList: { add() {}, contains: () => false }, addEventListener() {}, setAttribute() {}, appendChild() {} }; boxes.push(e); return e; } },
   });
-  let mfl, next;
-  const list = async () => { mfl = await H.loadMflSalaryAdjustments(year); }, carried = async () => { next = await H.loadNextSeasonDropPenalties(year); };
+  let mfl, next, room;
+  const list = async () => { mfl = await H.loadMflSalaryAdjustments(year); }, carried = async () => { next = await H.loadNextSeasonDropPenalties(year); if (H.loadCapRoom) room = await H.loadCapRoom(year); };
   for (const step of listFirst ? [list, between, carried] : [carried, between, list]) if (step) await step();
-  const teams = TEAMS.map((fid) => ({ fid, name: "Team " + fid, players: [], summary: { adj_cut: 0, adj_trade: 0, adj_other: 0 } }));
-  H.mergeMflSalaryAdjustments(teams, mfl); if (H.applyCarriedCharges) H.applyCarriedCharges(teams, mfl, next);
+  const teams = TEAMS.map((fid) => ({ fid, name: "Team " + fid, players: players[fid] || [], summary: { adj_cut: 0, adj_trade: 0, adj_other: 0 } }));
+  H.mergeMflSalaryAdjustments(teams, mfl); if (H.applyCarriedCharges) H.applyCarriedCharges(teams, mfl, next, room);
   Object.assign(H.STATE, { teams, adjByFid: mfl.byFid, nextSeasonAdj: next, selectedTeamId: team, tagData: {}, tagPointsData: {} });
   H.showAdjPopup(); const popup = boxes[boxes.length - 1].innerHTML;
   const plan = (fid) => { try { return H.renderCapDetailBody(teams.find((x) => x.fid === fid)); } catch (e) { return "ERR " + e.message; } };
-  return { totals: each((fid) => H.capAdjTotal(teams.find((x) => x.fid === fid).summary)), popup, plan, teams, H };
+  // The summary cards above every tab, and the Cap Planning table: for the team picked, or for all of them.
+  const cards = (fid = team) => { H.STATE.selectedTeamId = fid; H.renderContractSummary(); return card.innerHTML; };
+  return { cards, table: () => H.renderCapSummary(), totals: each((fid) => H.capAdjTotal(teams.find((x) => x.fid === fid).summary)), popup, plan, teams, H };
 }
 
 // Front Office → Salary Adjustments. `at` is the page's season, `year` the season picked in the filter.

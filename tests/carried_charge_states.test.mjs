@@ -65,10 +65,10 @@ test("2. what stops a held charge is named, and the counts add up", async () => 
   L.cut("104", "0004", "2026-11-02T16:00:00Z", 6000, null);
   L.fine("0012", "2026-07-28", 3, 2027);
   const c = (await L.next("2027")).carried;
-  t.deepEqual(c.charges.map((x) => [x.player_id, x.state, x.state_reason, x.counted]), [["107", "held", "capfree_decision_pending", "ledger"], ["108", "held", "amount_not_known_yet", "unknown"],
-    ["104", "held", "cap_year_not_on_record", "unknown"], [null, "held", "fines_switch_off", "ledger"]]);
+  t.deepEqual(c.charges.map((x) => [x.player_id, x.state, x.state_reason, x.counted]), [["107", "held", "capfree_decision_pending", "unknown"], ["108", "held", "amount_not_known_yet", "unknown"],
+    ["104", "held", "cap_year_not_on_record", "unknown"], [null, "held", "fines_switch_off", "unknown"]]);
   t.deepEqual(c.by_state.held, { count: 4, total: 17000, unknown_amounts: 1 });
-  t.equal(c.total, 11000, "an unknown amount or year is never in the total");
+  t.equal(c.total, 0, "an unknown amount or year, an open decision or a fine that can't be charged is never in the total");
   t.ok(c.charges.every((x) => /\S/.test(x.state_note) && !/_/.test(x.state_note)), "said in words");
   await L.postCuts("2027"); await L.postFines("2027");
   t.deepEqual(L.imports, []);
@@ -341,12 +341,15 @@ test("19. ledger tab, Front Office and the phone's Cap Adj tab: each team's char
     await go(L);
     t.equal(L.adj[2027].length, there ? 3 : 0, step);
     const led = (await L.ledger("2027"))[2027], fo = await frontOffice(L), se = (await callWorker(L.env, "GET", "/api/cap-adjustments/season?L=74598&YEAR=2027")).json;
-    t.deepEqual(each((f) => sum(led.rows, f)), EXPECT, `ledger tab: ${step}`);
-    t.deepEqual(fo.totals, EXPECT, `Front Office totals: ${step}`);
-    t.match(fo.popup, /Total — 2027 cap<\/span><span class="num">\$16,000</, `Front Office popup: ${step}`);
-    t.match(fo.plan("0001"), /2027 cap<\/span><span class="val">\$5,000</, `Front Office Cap Planning: ${step}`);
+    // On hold: listed everywhere, and in no total. The lineup charge is posted by hand, so the release doesn't hold it.
+    const E = step === "on hold" ? { ...each(() => 0), "0004": 5000 } : EXPECT, inTotal = (rows) => rows.filter((r) => r.split !== "on_hold" && r.split !== "checking"), usd = (n) => "\\$" + n.toLocaleString("en-US");
+    t.deepEqual(each((f) => sum(led.rows, f)), EXPECT, `ledger tab lists it: ${step}`); t.deepEqual(each((f) => sum(inTotal(led.rows), f)), E, `ledger tab: ${step}`);
+    t.equal(led.total, Object.values(E).reduce((a, x) => a + x), `ledger total: ${step}`);
+    t.deepEqual(fo.totals, E, `Front Office totals: ${step}`);
+    t.match(fo.popup, new RegExp(`Total — 2027 cap</span><span class="num">${usd(led.total)}<`), `Front Office popup: ${step}`);
+    t.match(fo.plan("0001"), new RegExp(`2027 cap</span><span class="val">${usd(E["0001"])}<`), `Front Office Cap Planning: ${step}`);
     t.deepEqual(each((f) => sum(se.rows, f) + sum(se.carried.rows, f)), EXPECT, `season list: ${step}`);
-    for (const f of TEAMS) t.equal(net(await phoneCapAdj(L, f)), EXPECT[f], `phone Cap Adj ${f}: ${step}`);
+    for (const f of TEAMS) t.equal(net(await phoneCapAdj(L, f)), E[f], `phone Cap Adj ${f}: ${step}`);
     // Pages that show MFL's own list, and the checks that use it: the charge is there once MFL has it, once, and not before.
     const mfl = { salaryAdjustments: { salaryAdjustment: L.adj[2027] } }, ctx = { window: {} }; vm.runInNewContext(PHONE_CAP, ctx);
     const want = there ? { ...EXPECT, "0004": 0 } : each(() => 0);
@@ -377,7 +380,7 @@ test("22. what can't be counted is said, never shown as $0", async () => {
   const L = on27({ unset: true }); L.adj[2027].push({ franchise_id: "0001", amount: "5000", description: "typed by hand" });
   const fo = await frontOffice(L);
   t.equal(fo.totals["0001"], 5000, "the by-hand row counts; the carried cut waits for someone to check"); t.match(fo.popup, /Not in the total: 1 charge \(\$5,000, may already be on MFL, needs a check\)/);
-  t.match(fo.plan("0001"), /1 charge from last season not counted yet/);
+  t.match(fo.plan("0001"), /Not verified, not deducted: 1 charge, \$5,000 \(may already be on MFL, needs a check\)/);
   t.match(await phoneCapAdj(L, "0001"), /Not in the total: 1 charge \(\$5,000, may already be on MFL, needs a check\)/);
   t.match(await phoneCapAdj(on27({ unset: true }), "0002"), /· on hold</);
   const D = on27({ unset: true }); D.env.UPS_MFL_DB.opts.beforeRun = (sql) => { if (/ups_faa_nom_penalties/.test(sql)) throw new Error("D1_ERROR: timeout"); };
@@ -389,19 +392,22 @@ test("23. the rule itself: no evidence, no progress (every combination)", () => 
   const fine = { penalty_id: "2026|74598|0003|2026-07-28|2027", fid: "0003", et_day: "2026-07-28", offense_no: 1, amount_k: 2, season: 2026, kind: "miss", posted_to_mfl: 0, voided: 0 };
   let n = 0;
   for (const type of ["cut", "fine"]) for (const posted of [0, 1]) for (const at of [null, "2027-02-20T00:00:00Z"]) for (const note of [null, "sending|x", "accepted|x"]) for (const active of ["yes", "no", "unresolved"])
-    for (const released of [true, false]) for (const finesOn of [true, false]) for (const copies of [null, 0, 1, 2]) {
+    for (const released of [true, false]) for (const finesOn of [true, false]) for (const copies of [null, 0, 1, 2]) for (const heldCounts of [false, true]) {
       const rec = { posted_to_mfl: posted, posted_at_utc: at, posted_explanation: note, mfl_adj_note: note };
       const c = type === "cut" ? carriedCuts({ owed: [{ ...cut, ...rec }], posted: [], pending: [], unpriced: [], review: [] }, 2027)[0] : carriedFines([{ ...fine, ...rec }], 2027)[0];
       const rows = copies == null ? null : mflAdjustmentRows({ salaryAdjustments: { salaryAdjustment: Array.from({ length: copies }, () => ({ franchise_id: "0003", amount: "2000", description: `x id:${c.charge_id}` })) } });
-      const s = carriedState(c, { season: 2027, active, released, finesOn, mflRows: rows }); n += 1;
+      const s = carriedState(c, { season: 2027, active, released, finesOn, mflRows: rows, heldCounts, nowMs: Date.parse("2027-03-01T00:00:00Z") }); n += 1;
       t.ok(s.state in CARRIED_STATE_LABEL && s.decided, JSON.stringify(s));
       if (s.state === "reconciled") t.equal(copies, 1);
       if (s.state === "posted") t.ok(posted || note === "accepted|x" || copies > 1);
       if (copies == null) t.equal(s.mfl_check, "not_checked");
       if (s.reason === "waiting_to_send") t.ok(!posted && !at && note !== "accepted|x" && copies === 0 && released && active === "yes" && (type === "cut" || finesOn));
-      t.equal(s.counted, copies ? "mfl" : "ledger", "MFL's row, or this one: never both, never neither");
+      // Sent, and the list doesn't show it: nobody knows. Not sent: it counts, unless it is on hold or can't be charged at all.
+      const hold = !heldCounts ? "held" : type === "fine" && !finesOn ? "unknown" : "ledger";
+      t.equal(s.counted, copies ? "mfl" : posted || at || note === "accepted|x" ? "unknown" : active === "no" ? "ledger" : active === "unresolved" ? (released ? "ledger" : hold)
+        : !released ? hold : type === "fine" && !finesOn ? "unknown" : "ledger", JSON.stringify(s));
     }
-  t.equal(n, 1152);
+  t.equal(n, 2304);
 });
 
 test("24. MFL's amounts are read as plain dollars, so a charge under $1,000 still matches", async () => {

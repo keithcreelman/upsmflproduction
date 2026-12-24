@@ -64,6 +64,9 @@ export function league({ season = "2026", dates = "2026", fines = "1", rows = tr
   L.byHand = (y, body) => post("/admin/import-drop-penalties", y, body);
   L.next = async (y) => (await callWorker(env, "GET", `/api/cap-adjustments/next-season?L=74598&YEAR=${y}`)).json;
   L.ledger = async (y) => { const r = (await callWorker(env, "GET", `/api/salary-adjustments/ledger?L=74598&YEAR=${y}`)).json; return Object.fromEntries(r.years.map((x) => [x.season, x])); };
+  // Makes every send look `min` minutes old, so it is past the few minutes a list may lag behind.
+  L.age = (min = 60) => { const at = new Date(Date.now() - min * 60e3).toISOString(); for (const x of ["ups_drop_events", "ups_faa_nom_penalties"]) db.raw.prepare(`UPDATE ${x} SET posted_at_utc = ? WHERE posted_at_utc IS NOT NULL`).run(at); };
+  L.capRoom = async (y) => (await callWorker(env, "GET", `/api/cap-room?L=74598&YEAR=${y}`)).json;
   L.cuts = () => db.raw.prepare("SELECT player_id, applies_to_season, posted_to_mfl, posted_amount FROM ups_drop_events ORDER BY id").all().map((r) => ({ ...r }));
   L.finesDb = () => db.raw.prepare("SELECT penalty_id, posted_to_mfl FROM ups_faa_nom_penalties ORDER BY penalty_id").all().map((r) => ({ ...r }));
   L.dump = () => JSON.stringify(["ups_drop_events", "ups_faa_nom_penalties", "ups_lineup_rulings"].map((x) => db.raw.prepare(`SELECT * FROM ${x}`).all()));

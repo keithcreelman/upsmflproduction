@@ -1578,7 +1578,7 @@
         <td>${escapeHtml(r.franchise_name || franchiseName(r.franchise_id))}</td>
         <td class="num">${usd(r.salary_plus_adjustments_dollars != null ? r.salary_plus_adjustments_dollars : r.cap_total_dollars)}</td>
         <td class="num">${allocCell}</td>
-        <td class="num">${usd(r.available_funds_dollars)}</td>
+        <td class="num">${usd(r.available_funds_dollars)}${r.cap_charges ? `<div class="small" style="opacity:.8;white-space:normal;">${escapeHtml(r.cap_charges.notes.join(" · "))}</div>` : ""}</td>
         <td class="num">${usd(r.scenario_27_max_bid)}</td>
         <td class="num">${usd(r.scenario_35_max_bid)}</td>
       </tr>`;

@@ -112,8 +112,8 @@
             '<div class="val">' + U.fmtUsd(cap.capTotal) + '</div>' +
           '</div>' +
           '<div class="ups-m-cap-kv">' +
-            '<div class="lbl">Cap Room</div>' +
-            '<div class="val ' + capRoomClass + '">' + U.fmtUsd(cap.capRoom) + '</div>' +
+            '<div class="lbl">' + (cap.capSay ? "Effective Cap Room" : "Cap Room") + '</div>' +
+            '<div class="val ' + capRoomClass + '">' + (cap.capUnavailable ? "Not available" : U.fmtUsd(cap.capRoom)) + '</div>' +
           '</div>' +
         '</div>' +
         '<div class="ups-m-cap-bar"><div class="ups-m-cap-bar-fill ' + (overCap ? "over" : "") + '" style="width:' + pct + '%"></div></div>' +
@@ -125,6 +125,7 @@
           (cap.taxiCount ? '<span class="chip">' + cap.taxiCount + ' Taxi · ' + U.fmtUsd(cap.taxiSalary) + ' off-cap</span>' : '') +
           adjLine +
         '</div>' +
+        (cap.capSay ? window.UPS_FRONT_OFFICE_CAP.capLinesHtml(cap) : "") +
       '</div>';
   }
 
@@ -140,8 +141,8 @@
     return '' +
       '<div class="ups-m-cap-card hero">' +
         '<div class="ups-m-cap-hero-room">' +
-          '<div class="lbl">Cap Room</div>' +
-          '<div class="val ' + roomClass + '">' + U.fmtUsd(cap.capRoom) + '</div>' +
+          '<div class="lbl">' + (cap.capSay ? "Effective Cap Room" : "Cap Room") + '</div>' +
+          '<div class="val ' + roomClass + '">' + (cap.capUnavailable ? "Not available" : U.fmtUsd(cap.capRoom)) + '</div>' +
         '</div>' +
         '<div class="ups-m-cap-bar"><div class="ups-m-cap-bar-fill ' + (overCap ? "over" : "") +
           '" style="width:' + Math.min(100, Math.max(0, pct)) + '%"></div></div>' +
@@ -156,6 +157,7 @@
           (cap.taxiCount ? '<span class="chip">' + cap.taxiCount + ' taxi</span>' : '') +
           (cap.irCount ? '<span class="chip">' + cap.irCount + ' IR</span>' : '') +
         '</div>' +
+        (cap.capSay ? window.UPS_FRONT_OFFICE_CAP.capLinesHtml(cap) : "") +
       '</div>';
   }
 
@@ -350,7 +352,7 @@
     var cap = DATA.computeCap(fid);
     if (cap && U.safeInt(cap.capRoom, 0) < 0) {
       items.push({ icon: ic("alert-triangle"), cls: "danger", href: "#myteam/contracts/restructure",
-        text: "Over the cap by " + U.fmtUsd(Math.abs(cap.capRoom)),
+        text: (cap.capSay && !cap.capUnavailable ? "Effective Cap Room is over by " : "Over the cap by ") + U.fmtUsd(Math.abs(cap.capRoom)),
         sub: "Cut or restructure to get compliant" });
     }
 
@@ -858,7 +860,7 @@
 
   // How much of the list MFL has, and how much it doesn't. The worker marks each row; one it didn't mark is MFL's own.
   function adjSplitChips(rows, isFuture) {
-    var sum = { on_mfl: 0, not_on_mfl: 0, checking: 0 }, why = { not_on_mfl: {}, checking: {} };
+    var sum = { on_mfl: 0, not_on_mfl: 0, on_hold: 0, checking: 0 }, why = { not_on_mfl: {}, on_hold: {}, checking: {} };
     rows.forEach(function (r) {
       var k = r.split || "on_mfl";
       sum[k] += r.amount;
@@ -866,11 +868,12 @@
     });
     var names = function (k) {
       var n = Object.keys(why[k]);
-      return n.length ? " (" + n.map(function (x) { return n.length > 1 ? x + " " + U.fmtUsd(why[k][x]) : x; }).join(", ") + ")" : "";
+      return n.length && !(k === "on_hold" && n.join() === "On hold") ? " (" + n.map(function (x) { return n.length > 1 ? x + " " + U.fmtUsd(why[k][x]) : x; }).join(", ") + ")" : "";
     };
     var chip = function (text) { return '<span class="chip">' + U.escapeHtml(text) + '</span>'; };
     return (isFuture ? "" : chip("On MFL " + U.fmtUsd(sum.on_mfl))) + chip("Not on MFL yet " + U.fmtUsd(sum.not_on_mfl) + names("not_on_mfl")) +
-      (sum.checking ? chip("Being checked " + U.fmtUsd(sum.checking) + names("checking")) : "");
+      (sum.on_hold ? chip("On hold, not deducted " + U.fmtUsd(sum.on_hold) + names("on_hold")) : "") +
+      (sum.checking ? chip("Being checked, not deducted " + U.fmtUsd(sum.checking) + names("checking")) : "");
   }
   function adjLeftText(left) {
     var by = {};
@@ -946,7 +949,7 @@
                 amount: U.safeInt(it.amount, 0), category: "cap_penalty",
                 label: it.player || ("Player " + it.player_id),
                 detail: it.dropped_at_iso ? U.safeStr(it.dropped_at_iso).slice(0, 10) : "",
-                note: "ledger only — not yet in MFL", split: it.split || "not_on_mfl", split_label: it.split_label || ""
+                note: "ledger only — not yet in MFL" + (it.split === "on_hold" || it.split === "checking" ? " · " + it.split_label + ", not deducted" : ""), split: it.split || "not_on_mfl", split_label: it.split_label || ""
               });
             });
           });
@@ -978,10 +981,12 @@
           return;
         }
 
-        var grand = rows.reduce(function (s, r) { return s + r.amount; }, 0);
-        var tradeSum = rows.filter(function (r) { return r.category === "traded_salary"; }).reduce(function (s, r) { return s + r.amount; }, 0);
-        var penSum = rows.filter(function (r) { return r.category === "cap_penalty"; }).reduce(function (s, r) { return s + r.amount; }, 0);
-        var otherSum = rows.filter(function (r) { return r.category === "other"; }).reduce(function (s, r) { return s + r.amount; }, 0);
+        // A charge on hold or being checked is listed, but no total has it.
+        var inTotal = rows.filter(function (r) { return r.split !== "on_hold" && r.split !== "checking"; });
+        var grand = inTotal.reduce(function (s, r) { return s + r.amount; }, 0);
+        var tradeSum = inTotal.filter(function (r) { return r.category === "traded_salary"; }).reduce(function (s, r) { return s + r.amount; }, 0);
+        var penSum = inTotal.filter(function (r) { return r.category === "cap_penalty"; }).reduce(function (s, r) { return s + r.amount; }, 0);
+        var otherSum = inTotal.filter(function (r) { return r.category === "other"; }).reduce(function (s, r) { return s + r.amount; }, 0);
 
         var html = '<div class="ups-m-adj-summary">' +
           '<span class="chip">' + rows.length + ' line' + (rows.length === 1 ? "" : "s") + '</span>' +
