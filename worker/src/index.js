@@ -76,6 +76,7 @@ import {
 import { runLineupDmSweep, runLineupBooking, runLineupBookingFastPath, runLineupSaturdayAnnounce, buildLineupCheck } from "./lineup_wiring.js";
 import { sendLineupCorrectionDm } from "./lineup_correction.js";
 import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNotice, verifyLineupSanction, verifyInjuryThread, runLineupAutoPublish, alertMassBooking, alertBookingSkips, previewStandingRule } from "./lineup_rulings.js";
+import { waivedSettlement } from "./waived_settlements.js";
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
@@ -53884,7 +53885,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
               traded_at_unix: m.trade ? m.trade.unix : null, traded_at_iso: m.trade ? sjIso(m.trade.unix) : "",
               three_way: /^3-way\b/i.test(r.cls.ref),
               // Only ONE team's half is on MFL; the other is held (commish-facing detail).
-              partial: m.partial ? { pending_fid: m.partial.pending_fid, pending_name: sjName(m.partial.pending_fid), pending_amount: m.partial.pending_amount } : null,
+              // A half the commissioner waived is not held: nobody owes it.
+              partial: m.partial && !(m.trade && waivedSettlement(sjSeason, m.trade.unix, m.partial)) ? { pending_fid: m.partial.pending_fid, pending_name: sjName(m.partial.pending_fid), pending_amount: m.partial.pending_amount } : null,
               three_way_teams: /^3-way\b/i.test(r.cls.ref)
                 ? Array.from(new Set((m.legs || []).flatMap((lg) => [lg.a, lg.b]))).map((f) => ({ franchise_id: f, franchise_name: sjName(f) }))
                 : [],
@@ -53965,12 +53967,15 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           }
           return out;
         };
-        const sjPartial = Object.values(sjMatched).filter((m) => m.partial && m.trade).map((m) => ({
+        const sjHalf = Object.values(sjMatched).filter((m) => m.partial && m.trade).map((m) => ({
           traded_at_unix: m.trade.unix, traded_at_iso: sjIso(m.trade.unix),
           teams: [m.trade.a, m.trade.b].map((f) => ({ franchise_id: f, franchise_name: sjName(f) })),
           posted: { franchise_id: m.partial.posted_fid, franchise_name: sjName(m.partial.posted_fid), amount: m.partial.posted_amount },
           pending: { franchise_id: m.partial.pending_fid, franchise_name: sjName(m.partial.pending_fid), amount: m.partial.pending_amount },
+          waived_on: (waivedSettlement(sjSeason, m.trade.unix, m.partial) || {}).waived_on || "",
         }));
+        const sjPartial = sjHalf.filter((x) => !x.waived_on).map(({ waived_on, ...x }) => x);
+        const sjWaived = sjHalf.filter((x) => x.waived_on).map(({ pending, ...x }) => ({ ...x, waived: pending }));
         return jsonNoStore(200, {
           ok: true, league_id: sjLeague, season: sjSeasonNum, next_season: sjNext,
           franchises: Object.keys(sjFidName).sort().map((fid) => ({ franchise_id: fid, franchise_name: sjFidName[fid] })),
@@ -53988,7 +53993,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
               rows: sjNextRows, ...sjTotals(sjNextRows), needs_review: sjNextReview,
             },
           ],
-          review: { unsettled_traded_salary: sjUnsettled, partially_settled_traded_salary: sjPartial },
+          review: { unsettled_traded_salary: sjUnsettled, partially_settled_traded_salary: sjPartial, waived_traded_salary: sjWaived },
           sources: {
             mfl_salary_adjustments: !!sjAdjRes.ok, mfl_trades: !!sjTxRes.ok, d1_drop_events: sjDropsOk,
             static_report: sjReportStatus, auction_start_source: sjStart.source || "",
