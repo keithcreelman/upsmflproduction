@@ -2,7 +2,7 @@
 // and whether a new issue leads the page (R02 §12.1). Facts only. A source this copy doesn't have leaves its part out or says so.
 import {h} from '../../lib/dom.js';
 import {icon} from '../icons.js';
-import {plural} from '../../format/index.js';
+import {plural,dateTimeLabel} from '../../format/index.js';
 import {openPlayerProfile} from '../player/profile.js';
 import {playerIndex,playerName} from '../../data/player_index.js';
 import {calendarGroups,EVENT_NAMES,whenLabel} from '../standings/calendar_verified.js';
@@ -15,7 +15,7 @@ import {outside} from '../rules/help_more.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {todayOr,nowOr} from '../../data/today.js';
 import {etParts} from '../../format/index.js';
-import {heldRead,liveRead} from '../kit/act.js';
+import {connected,heldRead,liveRead} from '../kit/act.js';
 const DAY=86400000,days=(from,to)=>Math.round((Date.parse(to)-Date.parse(from))/DAY);
 export const daysLeft=n=>n===0?'Today':n===1?'Tomorrow':'In '+n+' days';
 /** The next dates, soonest first, each with the days left counted from today (Eastern). An auction already under way says so. */
@@ -71,25 +71,31 @@ export function storiesAbout(answer,ids){
  const mine=new Set(ids);
  return answer.items.map(i=>({headline:i.headline,published:i.published,href:espnStory(i.link),players:[...new Set((i.athletes??[]).map(a=>a.mfl).filter(x=>x&&mine.has(x)))]})).filter(i=>i.players.length&&i.headline).sort((a,b)=>a.published<b.published?1:a.published>b.published?-1:0);
 }
+const rowsOf=x=>Array.isArray(x)?x:[];
 /** Each player's best place on his NFL team's depth chart: Map id -> {slot, place}. null when there is no answer; a player it doesn't list is simply absent. */
 export function depthPlaces(answer,ids){
  if(answer?.ok!==true||!answer.teams)return null;
  const mine=new Set(ids),out=new Map();
- for(const groups of Object.values(answer.teams))for(const g of groups)for(const row of g.rows??[])row.players.forEach((p,i)=>{if(mine.has(p.mfl)&&!(out.get(p.mfl)?.place<=i+1))out.set(p.mfl,{slot:row.slot,place:i+1});});
+ for(const groups of Object.values(answer.teams))for(const g of rowsOf(groups))for(const row of rowsOf(g?.rows))rowsOf(row?.players).forEach((p,i)=>{if(p&&mine.has(p.mfl)&&!(out.get(p.mfl)?.place<=i+1))out.set(p.mfl,{slot:row.slot,place:i+1});});
  return out;
 }
 /** The same list, with the depth charts asked for once on the connected site and put in place when they arrive. */
 export function DepthNow(snapshot,id){
- const had=heldRead('nflDepthAll',{})?.data??null;let box=Stories(snapshot,id,{depth:had});
- if(box&&!had)liveRead('nflDepthAll',{}).then(r=>{if(r?.data&&box.isConnected){const next=Stories(snapshot,id,{depth:r.data});box.replaceWith(next);box=next;}}).catch(()=>{});
+ const seen=heldRead('nflDepthAll',{}),had=seen?.data??null,draw=o=>Stories(snapshot,id,{...o,retry:()=>ask(true)});let box=draw({depth:had,depthState:had?seen.state:connected()?'loading':'off'});
+ const swap=o=>{if(!box.isConnected)return;const again=box.contains(document.activeElement),next=draw(o);box.replaceWith(next);box=next;if(again)next.querySelector('#h-depth-again')?.focus();};
+ // a read that fails says so, with a way to try again. It is never "not connected", and never nobody
+ const ask=async force=>{if(force)swap({depthState:'loading'});let r=null;try{r=await liveRead('nflDepthAll',{},force?{force:true}:undefined);}catch{r=null;}swap(r?.data?{depth:r.data,depthState:r.state}:{depthState:'failed'});};
+ if(box&&!had&&connected())ask(false);
  return box;
 }
-export function Stories(snapshot,id,{news=null,depth=null}={}){
+const depthTime=(d,state)=>h('small',null,' ESPN, '+(d.at?'as of '+dateTimeLabel(d.at):'time not known')+(state==='stale'?'. They couldn’t be read again':'')+'.');
+export function Stories(snapshot,id,{news=null,depth=null,depthState='off',retry=null}={}){
  const index=playerIndex(snapshot);if(!index)return null;
  const mine=index.players.filter(p=>p.franchiseId===id),ids=mine.map(p=>p.id),list=storiesAbout(news,ids),places=depthPlaces(depth,ids),named=x=>playerName(index.byId.get(x));
  return h('div',{class:'h-stories'},list===null?h('p',{class:'muted cap'},h('span',{class:'state not-verified'},'Not connected'),' News stories don’t reach this site yet.')
    :list.length?h('ul',{class:'ulist'},list.slice(0,5).map(s=>h('li',null,h('span',null,s.href?outside({href:s.href},s.headline):h('b',null,s.headline),h('small',null,s.players.map(named).join(', ')+' · ESPN')))))
    :h('p',null,'No recent story names one of your players.'),
-  places===null?h('p',{class:'muted cap'},h('span',{class:'state not-verified'},'Not connected'),' Depth charts don’t reach this site yet.')
-   :places.size?h('p',{class:'cap'},h('b',null,'Behind others on the depth chart: '),[...places].filter(([,p])=>p.place>1).map(([x,p])=>named(x)+' ('+p.slot+' '+p.place+')').join(', ')||'nobody'):h('p',{class:'muted cap'},'The depth charts list none of your players.'));
+  places===null?depthState==='loading'?h('p',{class:'muted cap'},'Reading the depth charts…'):depthState==='failed'||depth?h('p',{class:'cap'},'Depth charts couldn’t be read. ',retry?h('button',{type:'button',class:'ubtn sm',id:'h-depth-again',on:{click:retry}},'Try again'):null)
+    :h('p',{class:'muted cap'},h('span',{class:'state not-verified'},'Not connected'),' Depth charts don’t reach this site yet.')
+   :places.size?h('p',{class:'cap'},h('b',null,'Behind others on the depth chart: '),[...places].filter(([,p])=>p.place>1).map(([x,p])=>named(x)+' ('+p.slot+' '+p.place+')').join(', ')||'nobody',depthTime(depth,depthState)):h('p',{class:'muted cap'},'The depth charts list none of your players.',depthTime(depth,depthState)));
 }

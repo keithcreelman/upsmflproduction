@@ -445,7 +445,7 @@ div.gd-callout { display:flex; flex-wrap:wrap; align-items:center; justify-conte
 .gd-verified[data-size="phone"] .gd-nfl { grid-template-columns:minmax(0,1fr); }
 .gd-verified[data-size="phone"] .gd-bye-fill > li { grid-template-columns:minmax(0,1fr) auto; }
 .gd-verified[data-size="phone"] .gd-bye-fill > li > small { grid-column:1 / -1; }
-.gd-verified[data-size="phone"] .gd-nfl .ubtn { min-height:var(--ups-space-11); }
+.gd-verified[data-size="phone"] :is(.gd-nfl,.gd-callout) .ubtn { min-height:var(--ups-space-11); }
 .gd-verified[data-size="phone"] .gd-act { min-width:0; }
 
 .gd-page .bk .state { font-size:var(--ups-size-caption); }

@@ -10,12 +10,12 @@ const same=(a,b)=>[...a].sort().join()===[...b].sort().join();
 /**
  * slots: the page's own slots in lineup order. draft: {slot key: player id}. players: the team's players; anyone whose status isn't active is never put in. projected(id): number or null.
  * injury(id): his MFL listing or null. submitted: the starters MFL has now, when the draft already differs from them, so a player added before his kickoff isn't taken as locked in.
- * → {slots, total, gain, start, sit, fills, safer, changes, check, unfixed, needsMove}, or null when it can't be worked out or nothing beats the lineup as it stands. gain is null when nobody
- * in the lineup has a projection; it can be 0 or less when the suggestion fills an empty spot (fills) or replaces someone who is out or on a bye (safer).
+ * → {slots, total, gain, start, sit, fills, safer, changes, check, unfixed, needsMove}, or null when it can't be worked out or nothing beats the lineup as it stands. gain is null when
+ * anyone who comes in or goes out has no projection; it can be 0 or less when the suggestion fills an empty spot (fills) or replaces someone who is out or on a bye (safer).
  */
-export function bestLineup({slots,draft,players,games,week,projected,injury=()=>null,now=lockTime(),submitted=null,currentWeek=null,rules=CURRENT_RULES}){
+export function bestLineup({slots,draft,players,games,week,projected,injury=()=>null,now=lockTime(),submitted=null,currentWeek=null,rules=CURRENT_RULES,injuriesKnown=true}){
  if(rules.slots.length!==slots.length||rules.slots.some((s,i)=>!same(s.allowed,slots[i].allowed)))return null;
- const own=Object.fromEntries(rules.slots.map((s,i)=>[s.key,draft[slots[i].key]??null])),ctx={players,games,week,currentWeek,now,projected,injury,rules,submitted:submitted??Object.values(own).filter(Boolean)};
+ const own=Object.fromEntries(rules.slots.map((s,i)=>[s.key,draft[slots[i].key]??null])),ctx={players,games,week,currentWeek,now,projected,injury,injuriesKnown,rules,submitted:submitted??Object.values(own).filter(Boolean)};
  const best=optimalLineup(own,ctx);if(!best?.better)return null;
  const {total,gain,start,sit,fills,safer,check,unfixed,needsMove}=best,page=o=>Object.fromEntries(slots.map((s,i)=>[s.key,o[rules.slots[i].key]]));
  return {slots:page(best.slots),total,gain,start,sit,fills,safer,changes:suggestionChanges(own,best.slots,ctx),check,unfixed,needsMove};

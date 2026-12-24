@@ -65,7 +65,7 @@ export async function connect(page,{mine,fid=mine,games=true,projected=false}={}
    actions:{sending:()=>false,prepare:async(id,args)=>{window.asked.push([id,args]);return {ok:true,title:'Week 16 lineup',confirm:'Submit lineup',lines:['In: Test RB 18']};},send:async()=>({outcome:'sending_off'})}});
   // projected: the same rosters in the league data, the starters MFL has, and a projection for everyone but one starter
   const rows=teams.flatMap(t=>t.players.map(p=>({franchiseId:t.id,playerId:p.id,name:p.name,position:p.position,nflTeam:'SEA',rosterStatus:p.status==='taxi'?'TAXI_SQUAD':'ROSTER'})));
-  const extra=projected?{rosters:{...L.rosters,rows},liveLineups:{week:16,rows:teams.map(t=>({franchiseId:t.id,starters:t.starters}))},projections:{week:16,readAt:'2026-12-23T16:00:00Z',rows:rows.filter((r,i)=>i%22!==9).map((r,i)=>({playerId:r.playerId,points:r.name==='Test RB 18'?20:5}))}}:{};
+  const extra=projected?{live:{injuries:at*1000},rosters:{...L.rosters,rows},liveLineups:{week:16,rows:teams.map(t=>({franchiseId:t.id,starters:t.starters}))},projections:{week:16,readAt:'2026-12-23T16:00:00Z',rows:rows.filter((r,i)=>i%22!==9).map((r,i)=>({playerId:r.playerId,points:r.name==='Test RB 18'?20:5}))}}:{};
   now.setLeague({...L,...extra,liveWeek:{week:16,readAt:at*1000,teams:ids.map((franchiseId,i)=>({franchiseId,started:i%2===0,points:i%2===0?40+i:null,playing:i%2===0?3:0,toPlay:i%2===0?9:18}))}});
  },{mine,fid,games,projected});
 }
@@ -122,9 +122,9 @@ test('Projections: beside the score and never in its place, a dash where MFL has
    assert.match(await page.locator('#gd-about').evaluate(e=>e.textContent),/Projected points are MFL’s estimates for Week 16, read .* ET\. They are not scores\./);assert.doesNotMatch(await main.innerText(),/chance|win probability/i);await clean('matchup');
    await page.getByRole('link',{name:'Lineup',exact:true}).click();await page.locator('.gd-edit').waitFor();assert.match(await page.locator('.gd-edit tfoot').innerText(),/42\.0\s+127\.0/);assert.match(await page.locator('#gd-about').evaluate(e=>e.textContent),/Average is the regular season, Weeks 1–14\. Last 4 is the last four scored games, through Week 15\./);
    assert.equal(await page.locator('.gd-staged').count(),0,'nothing is chosen for him');await page.click('#gd-optimal');const dialog=page.getByRole('dialog');
-   assert.match(await dialog.innerText(),/Test RB 18 for Test [\s\S]*\+15\.0 projected with 1 of 1 change[\s\S]*127\.0 now 142\.0[\s\S]*No projection for Test PK 9/);assert.equal(await page.locator('.gd-staged').count(),0,'opening it changes nothing');await clean('suggestion');assert.deepEqual(await runAxe(page,tools.axeSource,'.udlg'),[],theme+' suggestion dialog');
+   assert.match(await dialog.innerText(),/Test RB 18 for Test [\s\S]*\+15\.0 projected with 1 of 1 change[\s\S]*127\.0 now 142\.0[\s\S]*MFL has no projection for Test PK 9, so nobody is suggested in his place/);assert.equal(await page.locator('.gd-staged').count(),0,'opening it changes nothing');await clean('suggestion');assert.deepEqual(await runAxe(page,tools.axeSource,'.udlg'),[],theme+' suggestion dialog');
    await dialog.getByRole('button',{name:'Add 1 change to my draft'}).click();assert.match(await page.locator('.gd-staged').innerText(),/In: Test RB 18/);assert.match(await page.locator('.gd-edit tfoot').innerText(),/42\.0\s+142\.0/);
-   await page.click('#gd-optimal');assert.match(await dialog.innerText(),/already has the highest projection/);await page.keyboard.press('Escape');assert.equal((await page.evaluate(()=>window.asked)).length,0,'nothing was sent or checked');await clean('taken');
+   await page.click('#gd-optimal');assert.match(await dialog.innerText(),/No change to suggest among the players MFL has a projection for\./);await page.keyboard.press('Escape');assert.equal((await page.evaluate(()=>window.asked)).length,0,'nothing was sent or checked');await clean('taken');
    assert.deepEqual(errors,[]);await page.close();
   }
  }finally{await browser?.close();await new Promise(r=>server.close(r));}

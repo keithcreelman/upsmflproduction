@@ -247,7 +247,7 @@ function depthChart(x) {
   if (!chart) return Section(title, null, Text(read.state === 'loading' ? 'Reading the depth chart…' : 'The NFL depth chart isn’t available right now.'));
   const spots = chart.rows.filter((r) => r.players.some((q) => q.id === p.id)); if (!spots.length) return Section(title, `${p.team}, from ESPN`, Text('Not listed on the depth chart.'));
   const person = (q) => (q.id && q.id !== p.id && x.index.byId.get(q.id) ? h('button', { type: 'button', class: 'pp-link', on: { click: () => x.open(q.id) } }, q.name) : q.id === p.id ? h('b', null, q.name) : q.name);
-  return Section(title, `${p.team}, from ESPN${chart.at ? `, ${dateLabel(chart.at)}, ${timeLabel(chart.at)}` : ''}`, spots.map((r) => h('div', { class: 'pp-step' }, h('span', { class: 'pp-mu' }, r.slot), h('span', null, r.players.flatMap((q, i) => [i ? ', ' : '', `${i + 1}. `, person(q), q.injury ? ` (${q.injury})` : ''])))));
+  return Section(title, `${p.team}, from ESPN${chart.at ? `, as of ${dateLabel(chart.at)}, ${timeLabel(chart.at)}` : ', time not known'}${read.state === 'stale' ? '. It couldn’t be read again' : ''}`, spots.map((r) => h('div', { class: 'pp-step' }, h('span', { class: 'pp-mu' }, r.slot), h('span', null, r.players.flatMap((q, i) => [i ? ', ' : '', `${i + 1}. `, person(q), q.injury ? ` (${q.injury})` : ''])))));
 }
 // ---------- other players and other seasons ----------
 function peers(x) {

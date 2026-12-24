@@ -65,5 +65,9 @@ test('news and depth charts use the league server’s real answer, match by MFL 
  for(const bad of [null,{ok:false},{ok:true}])assert.equal(storiesAbout(bad,mine),null);
  const groups=normalizeDepth({depthchart:[{name:'Offense',positions:{rb:{position:{abbreviation:'RB'},athletes:[{id:99,displayName:'A'},{id:11,displayName:'B'}]}}}]},map).groups;
  assert.deepEqual([...depthPlaces({ok:true,teams:{AAA:groups}},mine)],[[mine[0],{slot:'RB',place:2}]]);assert.equal(depthPlaces(null,mine),null);
+ // a row without a list of players, or a team without charts, is passed over and the rest still counts
+ assert.deepEqual([...depthPlaces({ok:true,teams:{AAA:[{rows:[{slot:'QB'},{slot:'WR',players:null},null]},null,...groups],BBB:null,CCC:{}}},mine)],[[mine[0],{slot:'RB',place:2}]]);
+ onPage(()=>{const bad=read(Stories(S,'0008',{depthState:'failed'}));assert.match(bad,/Depth charts couldn’t be read/);assert.doesNotMatch(bad,/Depth charts don’t reach this site/);assert.match(read(Stories(S,'0008',{depthState:'loading'})),/Reading the depth charts/);
+  assert.match(read(Stories(S,'0008',{depth:{ok:true,at:Date.parse('2026-12-24T19:26:00Z'),teams:{AAA:groups}}})),/as of Thu Dec 24, 2:26 PM ET/);});
  onPage(()=>{assert.match(read(Stories(S,'0008')),/Not connected.*News stories.*Not connected.*Depth charts/s);assert.match(read(Stories(S,'0008',{news:{ok:true,items:[]}})),/No recent story names one of your players/);});
 });

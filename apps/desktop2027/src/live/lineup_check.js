@@ -9,10 +9,12 @@ const nameOf = (p, id) => p?.name ?? `Player ${id}`;
 
 /** MFL says out, or doubtful to play. Questionable is not: most of those players do play. */
 export const unlikelyToPlay = (status) => /^(out|doubtful|ir\b|pup|nfi|suspended|holdout|retired|covid)/i.test(status ?? '');
-const isDoubtful = (status) => /^doubtful/i.test(status ?? '');
+const isDoubtful = (status) => /^doubtful/i.test(status ?? ''), isHoldout = (status) => /^holdout/i.test(status ?? '');
 /** Listed as not playing. Starting him is a lineup violation whatever happens (league rules, G3), so Optimal Lineup never does. A doubtful starter is one only if he then doesn't play,
- *  so a doubtful or questionable player competes on MFL's whole projection, with his listing shown beside his name. */
-export const listedOut = (status) => unlikelyToPlay(status) && !isDoubtful(status);
+ *  so a doubtful or questionable player competes on MFL's whole projection, with his listing shown beside his name. A holdout never removes anyone, here or in a later week (lineup_weeks.js). */
+export const listedOut = (status) => unlikelyToPlay(status) && !isDoubtful(status) && !isHoldout(status);
+/** Listed Out in so many words: the listing the league's rules name (G3). */
+export const outViolation = (status) => /^out/i.test(status ?? '');
 
 /**
  * Whether a player can still be moved this week. open: not started. bye: no game, so he can be benched but not started. locked: started.
@@ -60,12 +62,13 @@ const small = (text) => text.replace(/^./, (x) => x.toLowerCase());
 
 /**
  * Everything wrong with a lineup, and everything that can't be confirmed, by slot and player.
- * MFL turns down a lineup with a bye-week starter, so that is a problem and not a warning. It takes one with empty spots.
+ * MFL turns down a lineup with a bye-week starter, so that is a problem and not a warning. It takes one with empty spots, and one with a starter listed Out:
+ * state 'violation', which MFL allows and the league's rules (G3) don't.
  */
 export function checkLineup(slots, ctx) {
   const c = read(ctx), { rules } = c, problems = [], unknowns = [], warnings = [], seen = new Set(), t = tally(rules), lines = Object.fromEntries(rules.slots.map((s) => [s.key, s]));
   const add = (list, code, slot, playerId, text, more = {}) => list.push({ code, slot, playerId, text, ...more });
-  const was = c.submitted ? new Set(c.submitted) : null; let known = true;
+  const was = c.submitted ? new Set(c.submitted) : null; let known = true, violation = false;
   const placed = Object.entries(slots ?? {}).filter(([, id]) => id !== null && id !== undefined && id !== '');
   for (const [key, id] of placed) {
     const s = lines[key], p = c.byId.get(id), who = nameOf(p, id), changed = !was?.has(id);
@@ -80,7 +83,7 @@ export function checkLineup(slots, ctx) {
     if (lock.state === 'bye') add(problems, 'bye', key, id, `${who} is on a bye. MFL won’t take a lineup with a bye-week starter.`);
     else if (lock.state === 'unknown') add(unknowns, lock.code, key, id, `${who} can’t be confirmed: ${small(lock.text)}.`, { changed: was ? changed : true });
     else if (lock.state === 'locked' && was && changed) add(problems, 'locked_in', key, id, `${who} can’t be added. The game has started.`);
-    if (lock.state !== 'bye' && unlikelyToPlay(c.listed(id))) { const d = isDoubtful(c.listed(id)); add(warnings, d ? 'doubtful' : 'out', key, id, `${who} is listed ${String(c.listed(id)).toLowerCase()}.`); }
+    if (lock.state !== 'bye' && unlikelyToPlay(c.listed(id))) { const d = isDoubtful(c.listed(id)); add(warnings, d ? 'doubtful' : 'out', key, id, `${who} is listed ${String(c.listed(id)).toLowerCase()}.${outViolation(c.listed(id)) ? ' Starting him is a lineup violation.' : ''}`); if (outViolation(c.listed(id))) violation = true; }
   }
   if (!was) add(unknowns, 'submitted_unknown', null, null, 'The lineup MFL has now isn’t known, so locked players can’t be confirmed.', { changed: true });
   else for (const id of was) {
@@ -98,13 +101,20 @@ export function checkLineup(slots, ctx) {
   }
   for (const key of empty) add(warnings, 'empty', key, null, `${lines[key].slot} is empty.`);
   const sum = tenths(startersOf(slots).map(c.points));
-  return { state: problems.length ? 'illegal' : unknowns.length ? 'unconfirmed' : empty.length ? 'incomplete' : 'legal', problems, unknowns, warnings, filled: rules.slots.length - empty.length, of: rules.slots.length, empty, ...sum };
+  return { state: problems.length ? 'illegal' : unknowns.length ? 'unconfirmed' : empty.length ? 'incomplete' : violation ? 'violation' : 'legal', problems, unknowns, warnings, filled: rules.slots.length - empty.length, of: rules.slots.length, empty, ...sum };
 }
 /** The projected total of a list of players: {total, without}. total is null when nobody has a projection. */
 export const projectedOf = (ids, ctx) => tenths(ids.map(read(ctx).points));
 
-/** Sorted best first: not listed out, then a known projection before none, then MFL's projection as published, then whoever is in the lineup already, then not doubtful. */
-const order = (c, now) => (a, b) => (c.out(a.id) - c.out(b.id)) || mostFirst(c.points(a.id), c.points(b.id)) || (now.has(b.id) - now.has(a.id)) || (isDoubtful(c.listed(a.id)) - isDoubtful(c.listed(b.id))) || String(a.id).localeCompare(String(b.id));
+/** What changing one set of players for another adds, from those who change alone. null when any of them has no projection: he is not known, never 0. */
+export function gainOf(before, after, ctx) {
+  const c = read(ctx), was = new Set(before), will = new Set(after), sum = (list) => list.reduce((n, id) => (n === null || c.points(id) === null ? null : n + Math.round(c.points(id) * 10)), 0);
+  const come = sum([...will].filter((id) => !was.has(id))), go = sum([...was].filter((id) => !will.has(id))); return come === null || go === null ? null : (come - go) / 10;
+}
+/** A starter MFL has no projection for, with nothing else wrong: he can't be compared with anyone, so nobody is put in his place. */
+const stays = (c, now) => (id) => now.has(id) && c.points(id) === null && !c.out(id) && c.lock(id).code !== 'no_nfl_team';
+/** Sorted best first: a starter without a projection, then not listed out, then a known projection before none, then MFL's projection as published, then whoever is in the lineup already, then not doubtful. */
+const order = (c, now, keep = stays(c, now)) => (a, b) => (keep(b.id) - keep(a.id)) || (c.out(a.id) - c.out(b.id)) || mostFirst(c.points(a.id), c.points(b.id)) || (now.has(b.id) - now.has(a.id)) || (isDoubtful(c.listed(a.id)) - isDoubtful(c.listed(b.id))) || String(a.id).localeCompare(String(b.id));
 /** Who may start, and who must: a submitted starter whose game started, or can't be confirmed, stays. */
 function choice(c, now) {
   const was = c.submitted ? new Set(c.submitted) : now, ok = c.players.filter((p) => barred(c, p.id) === null);
@@ -114,22 +124,23 @@ function choice(c, now) {
 /**
  * The highest-projected legal lineup from the whole roster. Nothing is staged and nothing is sent.
  * Order of preference: the most spots filled by players who have a game, then the fewest listed out, then the most projected points. No listing lowers a projection.
- * null when it can't be worked out: no games, nobody projected, or the locked players alone don't fit the rules.
+ * A starter without a projection keeps his spot unless there is a reason to replace him: listed out, a bye, not able to start, or no NFL team. gain is then null, because it isn't known.
+ * null when it can't be worked out: no games, no injury list, nobody projected, or the locked players alone don't fit the rules.
  */
 export function optimalLineup(slots, ctx) {
-  const c = read(ctx); if (!c.games && !(c.week > c.currentWeek && c.currentWeek != null)) return null;
+  const c = read(ctx); if ((!c.games && !(c.week > c.currentWeek && c.currentWeek != null)) || !c.injuriesKnown || !c.players.some((p) => barred(c, p.id) === null && c.points(p.id) !== null)) return null;
   const now = new Set(startersOf(slots)), { was, forced, free } = choice(c, now);
   const picked = bestSet(free, order(c, now), { rules: c.rules, forced }); if (!picked) return null;
-  const ids = picked.map((p) => p.id), chosen = new Set(ids), best = projectedOf(ids, c); if (best.total === null) return null;
+  const ids = picked.map((p) => p.id), chosen = new Set(ids), best = projectedOf(ids, c);
   const { slots: out } = placeInSlots(picked, slots, { rules: c.rules, pinned: (id) => !benchable(c.lock(id)) });
   const current = [...now], usable = current.filter((id) => barred(c, id) === null && c.lock(id).state !== 'bye' && (was.has(id) || movable(c.lock(id))));
   const before = projectedOf(current, c), bye = current.filter((id) => c.lock(id).state === 'bye').length, outs = (list) => list.filter((id) => c.out(id)).length;
   const start = ids.filter((id) => !now.has(id)), sit = current.filter((id) => !chosen.has(id)), more = ids.length - usable.length, safer = outs(current.filter((id) => c.lock(id).state !== 'bye')) + bye - outs(ids);
-  const gain = before.total === null ? null : Math.round((best.total - before.total) * 10) / 10;
+  const gain = gainOf(current, ids, c);
   const better = start.length > 0 && (more > 0 || (more === 0 && (outs(ids) < outs(usable) || (outs(ids) === outs(usable) && (gain === null || gain > 0)))));
   const needsMove = c.players.filter((p) => ['taxi', 'ir'].includes(p.status) && Object.hasOwn(c.rules.ranges, p.pos ?? '') && c.lock(p.id).state === 'open' && !c.out(p.id) && c.points(p.id) !== null).map((p) => {
     const list = bestSet([...free, p], order(c, now), { rules: c.rules, forced }).map((x) => x.id); if (!list.includes(p.id)) return null;
-    const sum = projectedOf(list, c).total; return { playerId: p.id, status: p.status, gain: Math.round((sum - best.total) * 10) / 10, fills: list.length - ids.length };
+    return { playerId: p.id, status: p.status, gain: gainOf(ids, list, c), fills: list.length - ids.length };
   }).filter((r) => r && (r.fills > 0 || r.gain > 0)).sort((a, b) => b.fills - a.fills || b.gain - a.gain);
   const check = checkLineup(out, c);
   return { slots: out, starters: ids, total: best.total, without: best.without, currentTotal: before.total, gain, start, sit, fills: Math.max(0, ids.length - current.length), safer: Math.max(0, safer), better, check, needsMove,

@@ -123,6 +123,38 @@ test('Optimal Lineup counts a doubtful or questionable player in full, and his l
  }}finally{await browser.close();}
 });
 
+test('Optimal Lineup: a starter MFL has no projection for keeps his spot; a real reason to replace him is shown in place of a gain',{skip},async()=>{
+ const browser=await launch(),drop=(w,id)=>{w.s.projections.rows=w.s.projections.rows.filter(r=>r.playerId!==id);};
+ try{for(const [size,theme] of [[DESK,'light'],[PHONE,'dark'],[[320,700],'light']]){
+  // nobody else is wrong with him: he stays, by name, though a 15.8-point back sits on the bench
+  await withPage(browser,{stage:'before'},{size,theme,hash:'#/game-day/lineup',change:w=>drop(w,w.all[1].id)},async({page,w,clean})=>{
+   await page.click('#gd-optimal');const dialog=page.getByRole('dialog'),t=await text(dialog),who=w.all[1].name;assert.match(t,new RegExp('MFL has no projection for '+who+', so nobody is suggested in his place'));
+   for(const li of await dialog.locator('.gd-suggest li').allInnerTexts())assert.ok(!li.includes(who),li);await clean('kept','.udlg');
+  });
+  // listed out: replaced, and what that adds isn't known
+  await withPage(browser,{stage:'before'},{size,theme,hash:'#/game-day/lineup',change:w=>drop(w,w.out.id)},async({page,w,clean})=>{
+   await page.click('#gd-optimal');const dialog=page.getByRole('dialog'),row=dialog.locator('.gd-suggest li',{hasText:'No projection for '+w.out.name+', so no gain is shown'});assert.match(await text(row),/Replaces a starter listed out/);assert.equal(await row.locator('.gd-num').innerText(),'');
+   assert.match(await text(dialog),new RegExp('can’t be worked out: MFL has no projection for '+w.out.name));assert.doesNotMatch(await text(dialog),/Projected finish [\d.]+ now/);await clean('reason, no gain','.udlg');
+  });
+ }}finally{await browser.close();}
+});
+
+test('Without MFL’s injury list Optimal Lineup is off, says why and can be tried again, this week and later weeks',{skip},async()=>{
+ const browser=await launch();
+ try{for(const [size,theme,hash] of [[DESK,'light','#/game-day/lineup'],[PHONE,'dark','#/game-day/lineup'],[[320,700],'light',AHEAD]])await withPage(browser,{stage:'before',opponents:2},{size,theme,hash,fail:['injuries']},async({page,w,main,k,clean})=>{
+  if(hash===AHEAD)await ahead(page,k,w.week+1);const button=page.locator('#gd-optimal');await page.locator('#gd-injuries').waitFor();assert.equal(await button.isDisabled(),true);assert.match(await text(main),/Injuries not checked\. MFL’s injury list couldn’t be read.*Optimal Lineup is off until it is\./);assert.ok(size===DESK||(await page.locator('#gd-injuries').boundingBox()).height>=43.5,'a finger can press Try again');await clean('held');
+  await page.click('#gd-injuries');await page.waitForFunction(()=>window.readAgain===1);assert.equal(await page.locator('#gd-injuries').isDisabled(),false,'it can be pressed again');
+  await update(page,w);if(hash===AHEAD)await ahead(page,k,w.week+1);assert.equal(await page.locator('#gd-injuries').count(),0);assert.equal(await page.locator('#gd-optimal').isDisabled(),false,'the list came back');
+ });}finally{await browser.close();}
+});
+
+test('A starter listed out whom nobody can replace is called a lineup violation, on the page and in Optimal Lineup',{skip},async()=>{
+ const browser=await launch();
+ try{await withPage(browser,{stage:'before',opponents:2},{size:PHONE,hash:'#/game-day/lineup',change:w=>{w.punter=w.starters.find(p=>p.position==='PN');w.s.injuries.rows.push({playerId:w.punter.id,status:'Out',detail:'Hip',expectedReturn:null});}},async({page,w,main})=>{
+  assert.match(await text(main),new RegExp(w.punter.name+' is listed out\\. Starting him is a lineup violation'));await page.click('#gd-optimal');assert.match(await text(page.getByRole('dialog')),new RegExp(w.punter.name+' stays, listed out, a lineup violation'));
+ });}finally{await browser.close();}
+});
+
 test('Optimal Lineup left open past a kickoff adds nothing and says whose game started',{skip},async()=>{
  const browser=await launch();
  try{await withPage(browser,{stage:'before'},{size:PHONE,hash:'#/game-day/lineup'},async({page})=>{

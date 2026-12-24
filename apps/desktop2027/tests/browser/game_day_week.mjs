@@ -62,13 +62,14 @@ export const update=(page,w,{fid=w.me,fail=[],connected=true}={})=>page.evaluate
  window.asked??=[];window.sends??=0;if(connected)(await import('/js/live/league_clock.js')).syncLeagueClock(Date.now()/1000);   // the server's time, as the real read gives it
  const answer=(n,a={})=>{const own=w.byWeek?.[n]?.[a.week]??w.byPlayer?.[n]?.[a.playerId],data=a.week!=null&&a.week!==w.week&&['games','gameNotes','projections','laterLineups'].includes(n)||a.playerId!=null?own:own??w.reads[n];return fail.includes(n)||window.down?.includes(n)||!data?{state:'failed',data:null,readAt:null,why:''}:window.old?.includes(n)?{state:'stale',data,readAt:w.now-900000,why:''}:{state:'ready',data:window.instead?.[n]??data,readAt:w.now};};   // window.down, window.old (only an earlier copy), window.instead: the next answers change without the page being drawn again
  if(connected)act.setLive({connected:true,session:{current:()=>({state:'signed_in',signedIn:true,fid}),check:async()=>({signedIn:true,fid})},reads:{load:async(n,a)=>answer(n,a),snapshot:(n,a)=>answer(n,a)},
-  actions:{sending:()=>false,prepare:async(id,args)=>{window.asked.push([id,args]);return {ok:true,title:'Week '+w.week+' lineup',confirm:'Submit lineup',lines:['Lineup checked']};},send:async()=>{window.sends++;return {outcome:'sending_off'};}}});
+  actions:{sending:()=>false,prepare:async(id,args)=>{window.asked.push([id,args]);return {ok:true,title:'Week '+w.week+' lineup',confirm:'Submit lineup',lines:['Lineup checked']};},send:async()=>{window.sends++;return {outcome:'sending_off'};}}},async()=>{window.readAgain=(window.readAgain??0)+1;});
  const base=now.BUILT_LEAGUE,memory=window.memory??={};
  if(w.missed&&!memory.week)memory.week=[w.liveRead];
  const out=overlay(base,{liveScores:w.missed?{state:'failed',data:null}:w.liveRead,games:{state:'ready',data:w.reads.games,readAt:w.now},injuries:{state:'failed',data:null}},{memory});
  // the injury list and lineups in the copy count as read today
  const {liveLine}=await import('/js/live/live_points.js'),people=new Map(out.rosters.rows.map(r=>[r.playerId,r])),proj=new Map(out.projections.rows.map(r=>[r.playerId,r.points])),hurt=new Map(out.injuries.rows.map(r=>[r.playerId,r.status]));
  const raw=new Map((w.liveRead.data?.games??[]).flat().flatMap(f=>f.players.map(p=>[p.id,p]))),again=p=>liveLine(raw.get(p.playerId),{nflTeam:people.get(p.playerId)?.nflTeam??null,bye:out.rosters.byes[({JAC:'JAX'})[people.get(p.playerId)?.nflTeam]??people.get(p.playerId)?.nflTeam]??null,projected:proj.get(p.playerId)??null,injury:hurt.get(p.playerId)??''},{games:w.reads.games.teams,week:w.week,at:w.liveRead.readAt});
- now.setLeague(out.liveWeek?{...out,liveWeek:{...out.liveWeek,teams:out.liveWeek.teams.map(t=>({...t,players:t.players.map(again),bench:t.bench.map(again)}))}}:out);
+ const live={live:{...out.live,...(fail.includes('injuries')||window.down?.includes('injuries')?{}:{injuries:w.now})}};   // unless a test says the list couldn't be read
+ now.setLeague(out.liveWeek?{...out,...live,liveWeek:{...out.liveWeek,teams:out.liveWeek.teams.map(t=>({...t,players:t.players.map(again),bench:t.bench.map(again)}))}}:{...out,...live});
  dispatchEvent(new HashChangeEvent('hashchange'));
 },{w,fid,fail,connected});

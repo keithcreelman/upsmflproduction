@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {boardFrom,boxFrom,newsFrom,gameOfTeam,gameStands,clockWords,ballTag,clockFor} from '../src/data/nfl_board.js';
+import {oldGame} from '../src/data/nfl_board.js';
 import {PLAYER_NEWS_ON} from '../src/data/news_switch.js';
 const real=JSON.parse(readFileSync(new URL('./fixtures/nfl_answers.json',import.meta.url),'utf8')),T=Date.parse('2026-12-27T19:00:00Z');
 const done=boardFrom(real.board,{season:2026,week:15}),next=boardFrom(real.nextBoard,{season:2026,week:16});
@@ -47,4 +48,9 @@ test('news is off, and what it would keep is a headline, a time and espn.com’s
  const n=newsFrom({ok:true,team:'SF',fetched_at:'2026-12-24T12:00:00Z',items:[item(1),item(3),item(2,{link:'https://example.com/a'}),item(4,{published:null}),item(5,{headline:''}),item(3)]},'SF');
  assert.deepEqual(n.items.map(i=>i.id),['3','1'],'newest first; no page, time or headline, no item');assert.doesNotMatch(JSON.stringify(n),/story text|espncdn/);assert.deepEqual(n.items[0].players,['100']);
  assert.equal(newsFrom({ok:true,team:'LAC',items:[]},'SF'),null);assert.deepEqual(newsFrom({ok:true,team:'SF',items:[]},'SF').items,[]);
+});
+
+test('a game shown from an old read is marked with its time; a finished one, or one still to come, isn’t',()=>{
+ const now=Date.parse('2026-12-27T19:00:00Z'),board=age=>({readAt:age===null?null:now-age*60000}),on={state:'in',completed:false,kickoff:now-3600000},done={state:'post',completed:true,kickoff:now-9e6},next={state:'pre',completed:false,kickoff:now+3600000},begun={...next,kickoff:now-60000};
+ assert.deepEqual([oldGame(board(1),on,now),oldGame(board(10),on,now),oldGame(board(null),on,now),oldGame(board(10),done,now),oldGame(board(10),next,now),oldGame(board(10),begun,now)],[false,true,true,false,false,true]);
 });
