@@ -48,6 +48,10 @@ test('How points were earned: the lines when they add up, plain words when they 
    await press(w.bad.playerId);t=await text(dialog);assert.match(t,new RegExp('adds up to 1\\.0, but his official points are '+w.bad.points.toFixed(1)));assert.equal(await dialog.locator('.pe-lines').count(),0,'lines that don’t add up aren’t shown');await page.keyboard.press('Escape');
    await press(w.none.playerId);t=await text(dialog);assert.match(t,/Couldn’t load the breakdown/);assert.doesNotMatch(t.replace(w.none.points.toFixed(1),''),/\b0(\.0)?\b/);await dialog.getByRole('button',{name:'Try again'}).waitFor();await clean('failed','.udlg');await page.keyboard.press('Escape');
   });
+  // the scoring rules also open from About these numbers, and closing them goes back there
+  await withPage(browser,{stage:'final',opponents:2},{size:SMALL,change:w=>{w.reads.scoringRules=rulesFrom(saved.rules,2026);}},async({page,dialog,clean})=>{
+   const rules=page.locator('[data-fk="gd-rules"]');await page.locator('#gd-about summary').click();await rules.click();await page.locator('.is-rules').waitFor();assert.match(await text(dialog),/UPS scoring rules/);await clean('rules from About','.udlg');await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>document.activeElement.dataset.fk),'gd-rules');
+  });
   // while his game is on, a report read a moment later isn't called wrong
   await withPage(browser,{stage:'live',opponents:2},{change:w=>{w.on=w.starters.find(p=>{const l=livePoints(w,p.id);return l.points>2&&l.secondsLeft>0&&l.secondsLeft<3600;});w.byPlayer={pointsEarned:{[w.on.id]:report(w.on.id,w.week,[{stat:'5 Rushing Yards',points:.5}])}};}},async({page,w,dialog})=>{
    await page.locator('[data-fk="pe:'+w.on.id+':'+w.week+'"]').first().click();await dialog.locator('.pe-say').waitFor();const t=await text(dialog);assert.match(t,/points so far/);assert.match(t,/read at different moments/);assert.equal(await dialog.locator('.pe-lines').count(),0);await dialog.getByRole('button',{name:'Read it again'}).waitFor();
