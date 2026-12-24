@@ -4,10 +4,11 @@
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {HELD_TEAM} from '../../src/components/league/history_model.js';
+import {plainTeamName} from '../../src/data/past_team_names.js';
 // The register is not a daily snapshot, so it has its own pin. Move it when a corrected or merged register is approved.
 export const REGISTER_PIN=Object.freeze({commit:'1c501896ca0f0d590e41b715bc7eb4e6c02432fa',path:'data/history/franchise_ownership_register.json',blob:'8ef056a007b7fc5e38b27d3554cbef8fc3359c98'});
 const refuse=why=>{throw Error('Ownership register refused: '+why);};
-export const plainTeamName=v=>String(v??'').replace(/[^\x20-\x7e\u00c0-\u024f]/g,'').replace(/\s+/g,' ').trim();
+export {plainTeamName};
 /** Two old team names wait for the commissioner's word before they are shown (ruling of 2026-12-19). Their seasons and numbers stay; only the name is held.
  *  Every builder gets its names from teamName below, so a held name never reaches a built file. Kept as hashes, so the names aren't in this source either. */
 export const HELD_NAMES=Object.freeze(['6ef7464253e8f381d9fab21db56265f3c06b0091ce6e7a81e6a30047a054c6d3','598d7c444276ff433fe8dda13772f3f28abd25243ca5e54c130b57a045dd7127']);

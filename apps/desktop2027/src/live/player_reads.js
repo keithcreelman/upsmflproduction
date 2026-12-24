@@ -1,5 +1,7 @@
 // Two answers about one player in the shapes the player page uses: contracts from earlier seasons, and where the player stands on the NFL team's depth
-// chart. Pure: nothing is asked here. Owners' names in an answer are left behind; a season's team is the name it had that season.
+// chart. Pure: nothing is asked here. Owners' names in an answer are left behind; a season's team is the name this build's own history
+// has for that season, never the answer's own word for it (past_team_names.js).
+import { pastTeamName } from '../data/past_team_names.js';
 const arr = (x) => (Array.isArray(x) ? x : []), text = (x) => (x == null ? '' : String(x).trim());
 const whole = (x) => (Number.isInteger(x) ? x : null), amount = (x) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null);
 
@@ -8,11 +10,11 @@ const whole = (x) => (Number.isInteger(x) ? x : null), amount = (x) => (typeof x
  * -> { seasons: [{ season, team, salary, through, status }] } or null. MFL's contract year is the years left, that season included, so a contract with three
  * left in 2020 ran through 2022. A part that isn't recorded is null, never zero. Season `now` is left out: the page has today's contract.
  */
-export function contractsFrom(body, playerId, now) {
+export function contractsFrom(body, playerId, now, book) {
   if (!body || text(body.player_id) !== String(playerId) || !Array.isArray(body.contract_history)) return null;
   const seen = new Set(), seasons = body.contract_history.map((r) => {
     const season = whole(r?.season), left = whole(r?.contract_year); if (season === null || season >= now || seen.has(season)) return null; seen.add(season);
-    return { season, team: text(r.team_name) || null, salary: amount(r.salary), through: left !== null && left >= 1 && left <= 7 ? season + left - 1 : null, status: text(r.contract_status) || null };
+    return { season, team: pastTeamName({ season, franchiseId: r.franchise_id, name: r.team_name }, book), salary: amount(r.salary), through: left !== null && left >= 1 && left <= 7 ? season + left - 1 : null, status: text(r.contract_status) || null };
   }).filter(Boolean).sort((a, b) => b.season - a.season);
   return { seasons };
 }

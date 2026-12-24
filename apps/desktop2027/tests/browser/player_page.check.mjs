@@ -78,15 +78,19 @@ test('Player page: one missing answer never takes the rest with it, and no pictu
     await full.getByRole('tab', { name: 'Overview' }).click(); await full.locator('.pp-shot .pp-num:not([hidden])').waitFor(); assert.equal(await full.locator('.pp-shot .pp-num').innerText(), '7'); assert.equal(await full.locator('.pp-shot img').count(), 0); await clean(); await done();
   } finally { await browser.close(); }
 });
+/** The private build's own names for past seasons, made up here. 2023's is one it holds back, and 2022 has none. */
+const pastNames = (page) => page.route('**/js/data/draft_book.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const DRAFT_BOOK={season:2026,through:2025,teams:{2025:{'0002':['Old Team Name','a']},2024:{'0002':['Older Team Name','a']},2023:{'0002':['Former name under review','a']}},picks:[],trades:{through:0,rows:[]},former:{},rookies:null};" }));
 test('Player page: contracts from earlier seasons under each season’s team name, the depth chart, and the trade block from the Actions menu', { skip: !tools }, async () => {
   const browser = await tools.pw.chromium.launch();
   try {
     await Promise.all([['light', 1440], ['dark', 375], ['light', 320]].map(async ([theme, width]) => {
-      const { L, page, full, to, clean, done } = await site(browser, { theme, width }), star = L.snapshot.rosters.rows.find((p) => p.franchiseId === ME && p.position === 'RB'), mate = L.snapshot.rosters.rows.find((p) => p.franchiseId !== ME && p.position === 'RB'); L.market = true;
-      L.pastContracts = [{ season: 2025, team_name: 'Old Team Name', salary: 7000, contract_year: 1, contract_status: 'BL' }, { season: 2024, team_name: 'Older Team Name', salary: null, contract_year: 2, contract_status: 'Veteran' }];
+      const { L, page, full, to, clean, done } = await site(browser, { theme, width, before: pastNames }), star = L.snapshot.rosters.rows.find((p) => p.franchiseId === ME && p.position === 'RB'), mate = L.snapshot.rosters.rows.find((p) => p.franchiseId !== ME && p.position === 'RB'); L.market = true;
+      L.pastContracts = [{ season: 2025, franchise_id: '0002', team_name: 'Old Team Name', salary: 7000, contract_year: 1, contract_status: 'BL' }, { season: 2024, team_name: 'Older Team Name', salary: null, contract_year: 2, contract_status: 'Veteran' },
+        { season: 2023, franchise_id: '0002', team_name: 'Name Held Back', salary: 5000, contract_year: 1, contract_status: 'Veteran' }, { season: 2022, team_name: 'Name Nobody Knows', salary: 5000, contract_year: 1, contract_status: 'Veteran' }];
       L.depth = [{ side: 'offense', label: 'Offense', rows: [{ slot: 'RB', pos: 'RB', players: [{ name: mate.name, mfl: mate.playerId, injury: '' }, { name: star.name, mfl: star.playerId, injury: '' }, { name: 'Not Listed Here', mfl: '', injury: 'Out' }] }] }];
       await to(`player/${star.playerId}/contract`); await full.getByText('Old Team Name', { exact: true }).waitFor(); const rows = await full.getByRole('table', { name: /contracts by season/ }).locator('tbody tr').allInnerTexts();
-      assert.match(rows[1], /2025\s+Old Team Name\s+\$7,000\s+2025\s+Back-loaded/); assert.match(rows[2], /2024\s+Older Team Name\s+Not recorded\s+2025\s+Veteran/, 'two years left in 2024 ran through 2025'); await clean();
+      assert.match(rows[1], /2025\s+Old Team Name\s+\$7,000\s+2025\s+Back-loaded/); assert.match(rows[2], /2024\s+Older Team Name\s+Not recorded\s+2025\s+Veteran/, 'two years left in 2024 ran through 2025');
+      assert.match(rows[3], /2023\s+Former name under review\s+\$5,000/); assert.match(rows[4], /2022\s+Former name under review/); assert.doesNotMatch(await page.evaluate(() => document.body.innerHTML), /Name Held Back|Name Nobody Knows/); await clean();
       await full.getByRole('tab', { name: 'Overview', exact: true }).click(); await full.getByText('(Out)').waitFor(); assert.match(await full.innerText(), /1\. .*, 2\. .*, 3\. Not Listed Here \(Out\)/); await clean();
       await full.getByRole('button', { name: 'Actions', exact: true }).click(); await clean(); await full.getByRole('button', { name: /^Put on the trade block/ }).click(); await page.locator('#market-panel').getByRole('button', { name: `Take off ${star.name}` }).waitFor(); await clean(); await done();
     }));
