@@ -453,7 +453,7 @@
       // reads results BY POSITION (r[6]). The first cut of this sat between
       // projectedScores and injuries, which would have shifted injuries off
       // r[5] -- blanking every injury badge.
-      fetchJson(workerUrl("/api/current-lineup-week"))
+      fetchJson(workerUrl("/api/current-lineup-week")).then(function (j) { lockClock.sync(j && j.now_unix); return j; })   // the clock starts when the answer lands
     ]).then(function (r) {
       STATE.league = r[0]; STATE.rosters = r[1]; STATE.salaries = r[2]; STATE.players = r[3];
       STATE.proj = parseProj(r[4]);
@@ -643,9 +643,17 @@
   // lands (loadData()'s .then()), so every row reads unlocked on first paint
   // and the lock appears a beat later -- same progressive-enhancement pattern
   // as STATE.proj/STATE.injuries elsewhere on this page.
+  // On the server's clock (site/shared/lineup_flex.js lockClock). This computer's own is used only while the server hasn't said the time (then
+  // Optimal waits, and Submit is checked there).
+  var lockClock = FLEX ? FLEX.lockClock() : { sync: function () {}, now: function () { return null; }, age: function () { return Infinity; } };
   function isKickedOff(team) {
-    var ko = STATE.kickoffs && STATE.kickoffs[String(team || "").toUpperCase()];
-    return !!(ko && Date.now() / 1000 >= ko);
+    var ko = STATE.kickoffs && STATE.kickoffs[String(team || "").toUpperCase()], now = lockClock.now();
+    return !!(ko && (now == null ? Date.now() / 1000 : now) >= ko);
+  }
+  // He has a game this week whose kickoff isn't known. False while the week's schedule is still loading.
+  function timeUnknown(team) {
+    var ko = STATE.kickoffs;
+    return !!(FLEX && ko && Object.keys(ko).length && FLEX.lockState(team, ko, STATE.byes, lockClock.now()) === "unknown");
   }
   // Only when site/shared/injury_status.js didn't load: MFL's own export token as the same
   // plain designation the resolver shows (Keith 2026-10-15: Q, D, OUT, IR, PUP, SUSP). A player
@@ -717,6 +725,7 @@
       row.bye = isOnBye(row.team);
       row.eligible = eligibleRow(row);
       row.locked = isKickedOff(row.team);
+      row.timeUnknown = timeUnknown(row.team);
       return row;
     });
   }
@@ -740,10 +749,30 @@
     });
   }
   function loadWeekKickoffs() {
-    fetchJson(mflExportUrl("nflSchedule", { W: STATE.liveWeek })).then(function (schedJson) {
-      STATE.kickoffs = LS.parseKickoffs(schedJson);
+    var wk = STATE.liveWeek;
+    fetchJson(mflExportUrl("nflSchedule", { W: wk })).then(function (schedJson) {
+      STATE.kickoffs = LS.parseKickoffs(schedJson, wk); STATE.kickoffsAt = Date.now();
       render();
     });
+  }
+  // Game times and the server's clock, no older than a minute when Optimal is pressed: a page can sit open for hours, the NFL moves games, and this
+  // computer's own clock can be wrong. "" = ready, else what to tell the owner (the lineup on screen stays exactly as it is).
+  var LOCKS_FRESH_MS = 60 * 1000, LOCKS_WAIT_MS = 12 * 1000;
+  function locksFresh() {
+    var a = Date.now() - (STATE.kickoffsAt || 0);
+    return a >= 0 && a < LOCKS_FRESH_MS && lockClock.age() * 1000 < LOCKS_FRESH_MS;
+  }
+  function refreshLocks() {
+    var wk = STATE.lineupWeek, late = new Promise(function (res, rej) { setTimeout(function () { rej(new Error("timeout")); }, LOCKS_WAIT_MS); });
+    return Promise.race([late, Promise.all([
+      fetchJson(workerUrl("/api/current-lineup-week")).then(function (j) { lockClock.sync(j && j.now_unix); return j; }),
+      fetchJson(mflExportUrl("nflSchedule", { W: wk }))])]).then(function (r) {
+      var w = parseInt((r[0] && r[0].week) || 0, 10) || 0, ko = LS.parseKickoffs(r[1], wk);
+      if (w && w !== wk) return "The lineup week changed to Week " + w + ". Reload the page to set it.";
+      if (!Object.keys(ko).length || lockClock.age() * 1000 >= LOCKS_FRESH_MS) throw new Error("unread");
+      STATE.kickoffs = ko; STATE.kickoffsAt = Date.now();
+      return "";
+    }).catch(function () { return "Game times couldn’t be checked, so your lineup wasn’t changed. Try Optimal again in a moment."; });
   }
   // Ask again for whichever read Optimal is missing (each is normally asked once, so a failed one would stay failed).
   function retryOptimalReads() {
@@ -754,7 +783,7 @@
   // this week's projections (MFL's default list rolls to NEXT week once this week's first game starts). "" = ready, else what to tell the owner.
   function optimalNotReady() {
     if (!STATE.lineupWeek || !STATE.liveWeek) return "This week hasn’t loaded yet. Reload the page, then try Optimal again.";
-    if (!STATE.kickoffs || !Object.keys(STATE.kickoffs).length || STATE.liveWeek !== STATE.lineupWeek) return "Game times haven’t loaded, so Optimal can’t tell who is locked. Try again in a moment.";
+    if (!STATE.kickoffs || !Object.keys(STATE.kickoffs).length || STATE.liveWeek !== STATE.lineupWeek || lockClock.now() == null) return "Game times haven’t loaded, so Optimal can’t tell who is locked. Try again in a moment.";
     if (!STATE.proj || !Object.keys(STATE.proj).length || STATE.projWeek !== STATE.lineupWeek) return "Week " + STATE.lineupWeek + " projections haven’t loaded. Try Optimal again in a moment.";
     return "";
   }
@@ -769,8 +798,10 @@
     var rows = buildRows(), byId = {}, now = {};
     rows.forEach(function (r) { byId[r.id] = r; });
     SLOTS.forEach(function (sl) { if (currentDraft && currentDraft[sl.id]) now[currentDraft[sl.id]] = 1; });
-    var started = (STATE.savedStarters || []).filter(function (pid) { return byId[pid] && byId[pid].locked; }).map(function (pid) { return { id: pid, group: posGroup(byId[pid].pos) }; });
-    var best = FLEX.optimal(SLOTS, rows.filter(function (r) { return eligibleRow(r) && !r.locked; }).map(function (r) {
+    // A game whose time isn't known counts as started here: he stays where MFL has him, and Optimal never brings him in.
+    function held(r) { return r.locked || r.timeUnknown; }
+    var started = (STATE.savedStarters || []).filter(function (pid) { return byId[pid] && held(byId[pid]); }).map(function (pid) { return { id: pid, group: posGroup(byId[pid].pos) }; });
+    var best = FLEX.optimal(SLOTS, rows.filter(function (r) { return eligibleRow(r) && !held(r); }).map(function (r) {
       return { id: r.id, group: posGroup(r.pos), value: projFor(r.id), now: !!now[r.id] };
     }), started);
     return best.unplaced.length ? { why: "Your lineup has more started players at a position than MFL allows, so Optimal can’t build around it." } : { draft: best.draft };
@@ -946,14 +977,7 @@
       });
   }
   function muData() { var e = muEntry(); return e && e.d ? e.d : null; }
-  function fmtKick(unix) {
-    if (!unix) return "";
-    try {
-      var d = new Date(unix * 1000), days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-      var h = d.getHours(), m = d.getMinutes(), ap = h >= 12 ? "p" : "a", h12 = h % 12 || 12;
-      return days[d.getDay()] + " " + h12 + (m ? ":" + (m < 10 ? "0" + m : m) : "") + ap;
-    } catch (e) { return ""; }
-  }
+  function fmtKick(unix) { return FLEX ? FLEX.kickoffText(unix) : ""; }   // always Eastern
   function fmtClock(iso) {
     var t = Date.parse(iso || ""); if (isNaN(t)) return "";
     var d = new Date(t), h = d.getHours(), m = d.getMinutes();
@@ -1395,10 +1419,15 @@
     });
     var af = document.getElementById("gd-autofill");
     if (af) af.addEventListener("click", function () {
-      var best = autoFill(draft);
-      if (best.why) { STATE.message = { kind: "info", text: best.why }; retryOptimalReads(); rerender(); return; }   // the lineup on screen stays as it is
-      STATE.slots = best.draft; STATE.slotsEdited = false; STATE.message = null; rerender();
+      if (!STATE.lineupWeek || !STATE.liveWeek || locksFresh()) return suggest(autoFill(draft));
+      if (STATE.checking) return;
+      STATE.checking = true; STATE.message = { kind: "info", text: "Checking game times…" }; rerender();
+      refreshLocks().then(function (why) { STATE.checking = false; suggest(why ? { why: why, asked: true } : autoFill(STATE.slots || {})); });   // the draft as it is now
     });
+    function suggest(best) {
+      if (best.why) { STATE.message = { kind: "info", text: best.why }; if (!best.asked) retryOptimalReads(); rerender(); return; }   // the lineup on screen stays as it is
+      STATE.slots = best.draft; STATE.slotsEdited = false; STATE.message = null; rerender();
+    }
     var clr = document.getElementById("gd-clear");
     // Clear keeps only the LOCKED slots -- wiping one out from under an
     // already-kicked-off player would leave his slot empty with no legal way
@@ -1521,7 +1550,7 @@
           // A failed submit is MORE important to notice than a successful one —
           // silently leaving a stale lineup in for kickoff is the costly case.
           outcome = { kind: "err", title: "Lineup NOT submitted",
-                      body: "MFL rejected it — your lineup is unchanged. Fix the issue below and submit again.",
+                      body: /^(players_locked|locks_unverified)$/.test(String(resp.body && resp.body.code)) ? "Your lineup on MFL is unchanged." : "MFL rejected it — your lineup is unchanged. Fix the issue below and submit again.",
                       detail: String(err) };
         }
       })

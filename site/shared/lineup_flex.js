@@ -182,7 +182,41 @@
     return { draft: draft, unplaced: unplaced };
   }
 
-  var api = { RANGES: RANGES, pickAccepts: pickAccepts, arrange: arrange, rangeProblems: rangeProblems, optimal: optimal };
+  // ---- Who is locked (canon §B4: per player, at his own NFL kickoff). One clock and one rule for every lineup screen (Keith 2026-12-24) ----
+  // The clock is the UPS server's, never the phone's: GET /api/current-lineup-week says what time it is (now_unix), and from there only the time
+  // that has PASSED is counted. Two counters measure it and the larger wins: the page's own timer stops while a phone sleeps, and the phone's clock
+  // can be turned back. now() is null until the server has said the time.
+  function lockClock(wall, timer) {
+    wall = wall || function () { return Date.now(); };
+    timer = timer || function () { return typeof performance !== "undefined" && performance.now ? performance.now() : Date.now(); };
+    var at = null, w0 = 0, t0 = 0;
+    function passed() { return Math.max(0, wall() - w0, timer() - t0) / 1000; }
+    return {
+      sync: function (unix) { var n = Number(unix); if (!(n > 1e9 && n < 4e9)) return false; at = n; w0 = wall(); t0 = timer(); return true; },
+      now: function () { return at == null ? null : at + passed(); },
+      age: function () { return at == null ? Infinity : passed(); }
+    };
+  }
+  // kickoffs: { TEAM: unix seconds, or 0 when he has a game whose time isn't known } for one week. byes: { TEAM: week }.
+  // "started" = his kickoff has passed. "unknown" = his game's time isn't known: never read as "now", and never as free to move.
+  // "open" = not started, or no game to wait for (a bye, or no NFL team).
+  function lockState(team, kickoffs, byes, nowUnix) {
+    var t = String(team == null ? "" : team).trim().toUpperCase();
+    if (!t || t === "FA" || (byes && byes[t])) return "open";
+    var k = kickoffs && Object.prototype.hasOwnProperty.call(kickoffs, t) ? Number(kickoffs[t]) : 0;
+    if (!(k > 0)) return "unknown";
+    return nowUnix >= k ? "started" : "open";
+  }
+  // "Sun 1:00 PM ET": NFL times are always written in Eastern Time, whatever time zone the phone is set to. "" when unknown.
+  function kickoffText(unix) {
+    var n = Number(unix); if (!(n > 1e9 && n < 4e9)) return "";
+    try {
+      var m = {}; new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }).formatToParts(new Date(n * 1000)).forEach(function (p) { m[p.type] = p.value; });
+      return m.weekday + " " + m.hour + ":" + m.minute + " " + m.dayPeriod + " ET";
+    } catch (e) { return ""; }
+  }
+
+  var api = { lockClock: lockClock, lockState: lockState, kickoffText: kickoffText, RANGES: RANGES, pickAccepts: pickAccepts, arrange: arrange, rangeProblems: rangeProblems, optimal: optimal };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.UPS_LINEUP_FLEX = api;
 })(typeof window !== "undefined" ? window : this);

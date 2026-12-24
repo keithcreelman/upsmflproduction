@@ -445,12 +445,15 @@
   // own (NEP, SFO, LAR) -- the same codes the players export uses -- so a
   // starter's p.nfl looks straight up. An unreadable schedule returns {} and
   // callers keep "Yet": this is display-only and never gates anything.
-  function parseKickoffs(json) {
+  // A team whose game has no usable time (blank, 0, or not Unix seconds) is 0: a game is there, its time isn't known. Never "now", never dropped.
+  // `week` (optional): another week's schedule is not an answer, so {}.
+  function parseKickoffs(json, week) {
     var out = {};
     try {
+      if (week && parseInt(json && json.nflSchedule && json.nflSchedule.week, 10) !== parseInt(week, 10)) return out;
       asArray(json && json.nflSchedule && json.nflSchedule.matchup).forEach(function (m) {
-        var k = parseInt(m && m.kickoff, 10);
-        if (!(k > 0)) return;
+        var k = /^\d+$/.test(String(m && m.kickoff)) ? Number(m.kickoff) : 0;
+        if (!(k > 1e9 && k < 4e9)) k = 0;
         asArray(m.team).forEach(function (t) { if (t && t.id) out[String(t.id).toUpperCase()] = k; });
       });
     } catch (e) {}
@@ -473,12 +476,12 @@
     } catch (e) {}
     return out;
   }
-  // "Sun 1:00 PM" in the VIEWER's own time zone; "" when unknown so the caller
+  // "Sun 1:00 PM ET", always Eastern (Keith 2026-12-24; it was the phone's own time zone, unlabeled); "" when unknown so the caller
   // keeps its old label rather than printing something wrong.
   function kickoffLabel(unix) {
     if (!(unix > 0)) return "";
     try {
-      return new Date(unix * 1000).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+      return new Date(unix * 1000).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }) + " ET";
     } catch (e) { return ""; }
   }
 
