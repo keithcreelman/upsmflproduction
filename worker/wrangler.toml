@@ -33,6 +33,10 @@ OWNER_EXTENSION_LEAGUES = "74598"
 # Owner Mid-Year Multis (worker/src/owner_mym.js, #1607): the same for an owner's own MYM (canon §C3). Activation: Keith's
 # go ("Release MYM", 2026-12-04). Rollback: remove 74598 here (does not undo MYMs already applied in MFL).
 OWNER_MYM_LEAGUES = "74598"
+# Live auction and rookie draft rooms (worker/src/live_rooms/). "" = off: every /api/rooms/ route answers "not on". "board" = the shared board, an owner's
+# own view and the commissioner's switch. "actions" = requests too, which still need that switch on and a connection to MFL that isn't written.
+# Needs migration 0185, which isn't applied. Activation: Keith's go. Rollback: empty it; the board and the request record stay and can't be reached.
+LIVE_ROOMS = ""
 # Rule Proposals v2 (2026-07-15). LIVE ships OFF — dark-launch: publishes DM
 # only the commish + run in the test channel until he flips it in Kill Switches.
 RULE_PROPOSALS_ENABLED = "1"

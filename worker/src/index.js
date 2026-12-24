@@ -88,6 +88,7 @@ import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { OWNER_USAGE_PATH, ownerUsage } from "./owner_usage.js";
 import { isReadPath, readOnlyEnv, readResponse, handleDesktopRead } from "./desktop_reads.js";
+import { isRoomsPath, handleRooms } from "./live_rooms/routes.js";
 import { runReadOnly, inReadOnlyRequest } from "./read_only_request.js";
 import { threeYearOnRoster } from "./three_year_limit.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
@@ -4230,6 +4231,7 @@ const _faaAuctionStartUnix = async (env, season, leagueId) => {
 // (Jan 1–5) is recorded as 2026 even if the 2027 league is created early (#1207 switched on the 2027 export alone).
 // Unresolved → { ok: false }: run nothing this tick. Kept per isolate for 10 minutes (1 minute while unresolved); a
 // completed season is remembered for good. Reads are public MFL exports, no cookie, bounded to 8 s each.
+const _roomsMemo = new Map();   // the live rooms: team names, kept for ten minutes per isolate
 const _activeSeasonMemo = new Map(), _seasonCompleteMemo = new Map();
 async function activeSeason(leagueId, env) {
   const pin = String((env && env.YEAR) || "").replace(/\D/g, "");
@@ -62298,6 +62300,20 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           mflExportJson, parseSalariesExportByPlayer, reviewExtensionRequests, resolveContractDeadlineUtc, tagDeadlineUtc: getTagDeadlineUtc,
           loadLivePendingProposals, waiverLimits: _wvWaiverLimits, nflWeekFirstKickoffUnix,
         });
+      }
+
+      // ---------- /api/rooms/*: the live auction and rookie draft rooms (live_rooms/routes.js; off unless LIVE_ROOMS is set) ----------
+      if (isRoomsPath(path)) {
+        const rooms = await handleRooms({
+          env, request, url, path, nowMs: () => Date.now(), memo: _roomsMemo, cache: typeof caches !== "undefined" ? caches.default : null,
+          activeSeason: (league) => activeSeason(league, env),
+          mfl: async (season, type, params) => {   // reads of what MFL shows anyone: no stored sign-in goes with them
+            const r = await mflExportJson(season, homeLeagueId(env), type, params, { useCookie: false });
+            if (!r.ok) throw new Error("mfl_read_failed");
+            return r.data;
+          },
+        });
+        return readResponse(rooms.http, rooms.body, corsHeaders);
       }
 
       // ---------- Owner MYMs: the server prices, checks and applies an owner's own Mid-Year Multi (owner_mym.js) ----------

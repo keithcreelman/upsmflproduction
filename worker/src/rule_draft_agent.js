@@ -55,6 +55,8 @@ const EMPTY_DRAFT = {
 // tells the model to avoid write-verbs in literals and it rewrites). The
 // word boundary means `updated_at` / `created_at_utc` pass untouched: \b
 // fails between the keyword and the following 'd'/'_'.
+// The live rooms' stored board and requests (live_rooms/): the board's own route leaves out whose losing bid raised a price, and a request belongs to its team.
+const ROOM_TABLES = /room_(?:board|requests)/i;
 export function guardSql(raw) {
   let q = safeStr(raw).replace(/;+\s*$/, "");
   if (!q) return { error: "empty query" };
@@ -62,6 +64,7 @@ export function guardSql(raw) {
   if (!/^\s*(select|with)\b/i.test(q)) return { error: "must start with SELECT or WITH" };
   const bad = q.match(/\b(insert|update|delete|drop|alter|create|replace|attach|detach|pragma|vacuum|reindex)\b/i);
   if (bad) return { error: `write/DDL keyword '${bad[1]}' not allowed` };
+  if (ROOM_TABLES.test(q)) return { error: "that table isn't open to queries" };
   if (!/\blimit\s+\d+/i.test(q)) q += ` LIMIT ${SQL_ROW_CAP}`;
   return { ok: true, query: q };
 }
@@ -275,6 +278,7 @@ async function executeTool(env, sessionId, block, state) {
       const table = safeStr(input.table);
       await setStatusText(env, sessionId, `inspecting table ${table}…`);
       if (!/^[A-Za-z0-9_]+$/.test(table)) return { error: "invalid table name" };
+      if (ROOM_TABLES.test(table)) return { error: "that table isn't open to queries" };
       const exists = await env.UPS_MFL_DB.prepare(
         `SELECT name FROM sqlite_master WHERE type='table' AND name = ?`
       ).bind(table).first();
