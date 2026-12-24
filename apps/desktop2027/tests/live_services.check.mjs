@@ -1,5 +1,6 @@
 // The live sign-in, reads and actions, against a made-up league only. No request leaves this file, no real sign-in is used, and no player or owner is real.
 // The enabled path is tested on a temporary copy of src/live whose one constant is changed; the shipped files stay off (the first actions test proves it).
+import { depthPlaces } from '../src/components/home/home_more.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -329,7 +330,7 @@ test('projections and every player’s scores: one week each, a blank left out, 
   L.down.add('playerScores'); L.down.add('projectedScores'); for (const name of ['projections', 'allScores']) assert.equal((await o.reads.load(name, { week: 6 })).state, 'failed');
 });
 test('through the real relay: which reads and reviews work on the private site today, and nothing is sent', async () => {
-  const L = league({ injuries: { 120: { roster: { chip: 'IR', label: 'Injured reserve' } } }, route: { '/api/nfl-scoreboard': () => ({ ok: false }), '/api/scoring-rules': () => ({ ok: false }) } }); Object.assign(L.rosters['0001'][26], { status: 'INJURED_RESERVE' }); Object.assign(L.rosters['0001'][27], { status: 'TAXI_SQUAD' }); for (const id of ['128', '129']) { L.players.push({ id, pos: 'WR', club: 'AAA' }); L.rosters['0001'].push({ ...L.rosters['0001'][0], id }); }
+  const L = league({ injuries: { 120: { roster: { chip: 'IR', label: 'Injured reserve' } } }, route: { '/api/nfl-scoreboard': () => ({ ok: false }), '/api/nfl-depth': () => ({ ok: false }), '/api/scoring-rules': () => ({ ok: false }) } }); Object.assign(L.rosters['0001'][26], { status: 'INJURED_RESERVE' }); Object.assign(L.rosters['0001'][27], { status: 'TAXI_SQUAD' }); for (const id of ['128', '129']) { L.players.push({ id, pos: 'WR', club: 'AAA' }); L.rosters['0001'].push({ ...L.rosters['0001'][0], id }); }
   const site = SERVER; const before = globalThis.fetch; const refusals = new Set();
   globalThis.fetch = async (href, init) => { const u = new URL(href); const r = await L.connect(`${SERVER}${u.pathname}${u.search}`, init); return new Response(await r.text(), { status: r.status }); };
   try {
@@ -339,7 +340,7 @@ test('through the real relay: which reads and reviews work on the private site t
     const waiting = ['contractLog', 'nextSeason', 'myOffers', 'addsNow', 'cutPrices', 'midYear', 'restructures', 'deadlines', 'threeTeam']; for (const n of waiting) assert.equal(states[n], 'unavailable', n);   // the league server doesn't have them yet, or this site's door doesn't pass them (the last one)
     assert.equal((await o.reads.load('extensionTerms', { playerId: '100' })).state, 'unavailable'); assert.equal((await o.reads.load('pastContracts', { playerId: '100' })).state, 'unavailable', "the door doesn't pass it yet");
     const block = await o.reads.load('tradeBlock'); assert.deepEqual([block.data.teams[0].lookingFor, block.data.teams[0].notes], ['A safety', { 200: 'Make an offer' }], 'the trade block and its notes come through the door');
-    const byPlayer = ['playerBio', 'playerBios', 'playerSeasons', 'playerBox', 'positionPool', 'allowed', 'pastContracts', 'nflDepth', 'nflBoard', 'nflGame', 'nflNews', 'pointsEarned', 'scoringRules'];   // each needs a player, a position, a game or its own answer; the next two tests ask them properly
+    const byPlayer = ['playerBio', 'playerBios', 'playerSeasons', 'playerBox', 'positionPool', 'allowed', 'pastContracts', 'nflDepth', 'nflDepthAll', 'nflBoard', 'nflGame', 'nflNews', 'pointsEarned', 'scoringRules'];   // each needs a player, a position, a game or its own answer; the next two tests ask them properly
     for (const [n, s] of Object.entries(states)) if (n !== 'extensionTerms' && !waiting.includes(n) && !byPlayer.includes(n)) assert.equal(s, 'ready', n);
     // every action, signed in, sends off: the ones that reach the review step, and exactly why each of the others stops before it
     const table = {};
@@ -359,7 +360,7 @@ test('NFL games, one game, how points were earned, the scoring settings and dept
   const real = JSON.parse(fs.readFileSync(new URL('./fixtures/nfl_answers.json', import.meta.url), 'utf8')), asked = [], note = (path, q, answer) => { asked.push(`${path}?${q}`); return answer; };
   const L = league({ route: { '/api/nfl-scoreboard': (q) => note('board', q, q.get('week') === '15' ? real.board : real.nextBoard), '/api/nfl-game': (q) => note('game', q, real.game), '/api/scoring-rules': (q) => note('rules', q, real.rules),
     '/api/mfl-detailed': (q) => note('detailed', q, real.earned.find((e) => e.answer.player_id === q.get('P') && e.answer.week === q.get('W'))?.answer ?? { ok: false }), '/api/nfl-news': (q) => note('news', q, { ok: true, team: q.get('team'), items: [] }),
-    '/api/nfl-depth': (q) => note('depth', q, { ok: true, team: q.get('team'), groups: [{ label: 'Offense', rows: [{ slot: 'QB', players: [{ name: `Made Up ${q.get('team')}`, mfl: '1' }] }] }] }) } });
+    '/api/nfl-depth': (q) => note('depth', q, q.get('team') === 'ALL' ? { ok: true, team: 'ALL', teams: { SF: [{ label: 'Offense', rows: [{ slot: 'RB', players: [{ name: 'Made Up', mfl: '9' }, { name: 'Made Up 2', mfl: '1' }] }] }] } } : { ok: true, team: q.get('team'), groups: [{ label: 'Offense', rows: [{ slot: 'QB', players: [{ name: `Made Up ${q.get('team')}`, mfl: '1' }] }] }] }) } });
   const before = globalThis.fetch; globalThis.fetch = async (href, init) => { const u = new URL(href), r = await L.connect(`${SERVER}${u.pathname}${u.search}`, init); return new Response(await r.text(), { status: r.status }); };
   try {
     const refused = [], connect = createConnect({ server: SERVER, ask: async (at, init) => { const r = await relay.fetch(new Request(`${SERVER}${at}`, { method: init.method, headers: init.headers })); if (r.headers.get('x-relay-refused')) refused.push(at); return r; } });
@@ -370,6 +371,7 @@ test('NFL games, one game, how points were earned, the scoring settings and dept
     assert.equal((await get('pointsEarned', { playerId: '15698', week: 8 }))[1].bye, true); assert.equal((await get('pointsEarned', { playerId: '15698', week: 3 }))[0], 'failed', 'no answer is not zero points'); for (const bad of [{}, { playerId: '15698' }, { playerId: '15698', week: 0 }]) assert.equal((await get('pointsEarned', bad))[0], 'failed');
     assert.equal((await get('scoringRules', {}))[1].byPosition.QB.length > 10, true);
     const [sf, kc] = [await get('nflDepth', { team: 'SF' }), await get('nflDepth', { team: 'KC' })]; assert.deepEqual([sf[1].rows[0].players[0].name, kc[1].rows[0].players[0].name], ['Made Up SF', 'Made Up KC'], 'a second team’s chart is its own');
+    const [state, all] = await get('nflDepthAll', {}); assert.deepEqual([state, [...depthPlaces(all, ['1', '7'])]], ['ready', [['1', { slot: 'RB', place: 2 }]]], 'Home’s list: every team’s charts, matched by MFL number only');
     assert.equal((await get('nflNews', { team: 'SF' }))[0], 'unavailable'); assert.ok(!asked.some((x) => x.startsWith('news')), 'news is off, so it is never asked for');
     assert.deepEqual(refused, []); assert.ok(asked.filter((x) => x.startsWith('detailed')).every((x) => /YEAR=2026/.test(x) && /P=\d+/.test(x) && /W=\d+/.test(x))); assert.equal(L.sent().length, 0); without(L.log);
   } finally { globalThis.fetch = before; }

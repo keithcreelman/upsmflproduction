@@ -15,6 +15,7 @@ import {outside} from '../rules/help_more.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {todayOr,nowOr} from '../../data/today.js';
 import {etParts} from '../../format/index.js';
+import {heldRead,liveRead} from '../kit/act.js';
 const DAY=86400000,days=(from,to)=>Math.round((Date.parse(to)-Date.parse(from))/DAY);
 export const daysLeft=n=>n===0?'Today':n===1?'Tomorrow':'In '+n+' days';
 /** The next dates, soonest first, each with the days left counted from today (Eastern). An auction already under way says so. */
@@ -62,8 +63,8 @@ export function leadFacts(snapshot,{week,open,now=nowOr(Date.parse(snapshot.snap
  return issue&&days(issue.publishedOn,today)>=0?{issueAgeHours:days(issue.publishedOn,today)*24,featuredAgeDays:null,nextDueHours:next?Math.max(0,next.left-1)*24:null,liveWithinHours:on?0:null}:null;
 }
 // ---------- NFL news and depth charts ----------
-// Built on the league server's own answers (GET /api/nfl-news and /api/nfl-depth?team=ALL, worker/src/nfl_research.js). This site isn't allowed to read them yet,
-// so without an answer the page says so. Players are matched by MFL id only: a story or a depth spot without one is never matched by name.
+// Built on the league server's own answers (GET /api/nfl-news and /api/nfl-depth?team=ALL, worker/src/nfl_research.js). The connected site reads the depth charts. News is held
+// (news_switch.js), and a dated copy has neither, so without an answer the page says so. Players are matched by MFL id only: a story or a depth spot without one is never matched by name.
 /** Stories tagged with one of these players, newest first: [{headline, published, href, players:[id]}]. null when there is no answer. */
 export function storiesAbout(answer,ids){
  if(answer?.ok!==true||!Array.isArray(answer.items))return null;
@@ -76,6 +77,12 @@ export function depthPlaces(answer,ids){
  const mine=new Set(ids),out=new Map();
  for(const groups of Object.values(answer.teams))for(const g of groups)for(const row of g.rows??[])row.players.forEach((p,i)=>{if(mine.has(p.mfl)&&!(out.get(p.mfl)?.place<=i+1))out.set(p.mfl,{slot:row.slot,place:i+1});});
  return out;
+}
+/** The same list, with the depth charts asked for once on the connected site and put in place when they arrive. */
+export function DepthNow(snapshot,id){
+ const had=heldRead('nflDepthAll',{})?.data??null;let box=Stories(snapshot,id,{depth:had});
+ if(box&&!had)liveRead('nflDepthAll',{}).then(r=>{if(r?.data&&box.isConnected){const next=Stories(snapshot,id,{depth:r.data});box.replaceWith(next);box=next;}}).catch(()=>{});
+ return box;
 }
 export function Stories(snapshot,id,{news=null,depth=null}={}){
  const index=playerIndex(snapshot);if(!index)return null;

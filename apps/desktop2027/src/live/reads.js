@@ -22,7 +22,7 @@ export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contra
   // the league's own answers (answers.js): "unavailable" until the league server has them, and asked only by the page that needs one
   myOffers: MIN, addsNow: MIN, cutPrices: 5 * MIN, extensionTerms: 5 * MIN, midYear: 5 * MIN, restructures: 5 * MIN, deadlines: 60 * MIN, contractLog: 30 * MIN,
   // one player's page: who he is, his earlier seasons, his weekly statistics, everyone's season statistics at his position, the NFL schedule and what defenses allow
-  playerBio: 6 * 60 * MIN, playerBios: 6 * 60 * MIN, playerSeasons: 6 * 60 * MIN, pastContracts: 6 * 60 * MIN, nflDepth: 30 * MIN, playerBox: 30 * MIN, positionPool: 60 * MIN, nflGames: 30 * MIN, allowed: 60 * MIN,
+  playerBio: 6 * 60 * MIN, playerBios: 6 * 60 * MIN, playerSeasons: 6 * 60 * MIN, pastContracts: 6 * 60 * MIN, nflDepth: 30 * MIN, nflDepthAll: 60 * MIN, playerBox: 30 * MIN, positionPool: 60 * MIN, nflGames: 30 * MIN, allowed: 60 * MIN,
   // ESPN's games for one week, one game's box score, its headlines; MFL's report of one player's points in one week; the league's scoring settings
   nflBoard: MIN, nflGame: MIN, nflNews: 10 * MIN, pointsEarned: MIN, scoringRules: 6 * 60 * MIN });
 const OWN = ['myOffers', 'addsNow', 'cutPrices', 'extensionTerms', 'midYear', 'restructures', 'deadlines', 'nextSeason'];
@@ -246,6 +246,7 @@ export function createReads({ phone, now = Date.now }) {
     contractLog: async () => { const r = await phone.read('/api/read/contract-log', { season: phone.cfg.season }).catch(() => null);
       return r?.status === 200 ? shaped({ state: 'ok', data: r.body }, (d) => ({ season: known(d.season), readAt: now(), rows: logRows(d) })) : { state: 'error', error: r ? `HTTP ${r.status}` : 'No answer' }; },
     nflDepth: async (args, force) => (/^[A-Z]{2,3}$/.test(args.team ?? '') ? shaped(await loader.loadNflDepth(args.team, force), (d) => depthFrom(d, args.team)) : noPlayer),   // by the loader's own address: the door refuses this one with a league number in it
+    nflDepthAll: async (args, force) => shaped(await loader.loadNflDepth('ALL', force), (d) => (d?.ok === true && d.teams ? { ok: true, teams: d.teams } : null)),   // every team's, for Home's own list
     // ESPN's NFL games for one week, and one game's box score.
     nflBoard: async (args, force) => { const w = await wk(args); return w ? shaped(await loader.loadNflBoard(w, force), (d) => boardFrom(d, { season: Number(phone.cfg.season), week: w })) : noWeek; },
     nflGame: async (args, force) => (/^\d{6,12}$/.test(args.event ?? '') ? shaped(await loader.loadNflGame(args.event, force), (d) => boxFrom(d, { season: Number(phone.cfg.season), event: args.event })) : { state: 'error', error: 'No game' }),
