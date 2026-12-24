@@ -271,7 +271,7 @@ export function body(x, tab) {
   if (tab === 'Performance') return [statistics(x, true), ...two([career(x)], [peers(x)])];
   if (tab === 'Game log') return [chart(x), gameLog(x)];
   if (tab === 'Contract') return two([contract(x), Choices(x), choices(x)], [terms(x), pastContracts(x), trail(x)]);
-  if (tab === 'Schedule') return x.full ? two([schedule(x)], [next(x)]) : [next(x), schedule(x)];
+  if (tab === 'Schedule') { const parts = schedule(x); return parts.length > 1 ? two([parts[0]], [parts[1]]) : parts; }
   if (tab === 'News') return [news(x)];
   if (tab === 'History') return two([career(x)], [pastContracts(x), trail(x)]);
   const scored = x.p.finishes.some((f) => f.points !== null);
