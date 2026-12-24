@@ -1,4 +1,5 @@
 import { futureLineupWeek } from "./lineup_week.js";
+import { checkLineupLocks } from "./lineup_locks.js";
 import { bbidSendOrder, bbidSimulate, bbidRetrySafe } from "./bbid_queue_order.js";
 import { depthParams, readDepth, readDepthAll, newsParams, readNews, newsCache } from "./nfl_research.js";
 import { scoreboardParams, readScoreboard, gameParams, readGame } from "./nfl_scoreboard.js";
@@ -3140,13 +3141,15 @@ async function leagueEndWeek(season, leagueId) {
   } catch (_) { return 0; }
 }
 
-async function resolveCurrentLineupWeek(season, leagueId) {
+// pausesMs: how long to wait before asking MFL again when it won't answer (it limits how often it can be asked). Submit asks again; reads don't.
+async function resolveCurrentLineupWeek(season, leagueId, { pausesMs = [] } = {}) {
   const yr = String(season || "").replace(/\D/g, "");
   const lid = String(leagueId || "");
   let liveWeek = 0;
-  try {
+  for (let i = 0; i <= pausesMs.length && !liveWeek; i++) try {
+    if (i) await new Promise((ok) => setTimeout(ok, pausesMs[i - 1]));
     const r = await fetch(
-      `https://www48.myfantasyleague.com/${encodeURIComponent(yr)}/export?TYPE=liveScoring&L=${encodeURIComponent(lid)}&JSON=1`,
+      `https://www48.myfantasyleague.com/${encodeURIComponent(yr)}/export?TYPE=liveScoring&L=${encodeURIComponent(lid)}&JSON=1${i ? "&_=" + Date.now() + i : ""}`,
       { headers: { "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 30 } }
     );
     if (r.ok) {
@@ -17486,6 +17489,7 @@ const upsWorker = {
             // Keith 2026-11-28 ("A"): this Worker accepts a checked future-week lineup (POST /api/submit-lineup with intent "future"). A page offers
             // future-week Submit ONLY when it sees this; an older Worker would write the current week instead.
             future_lineups: true,
+            now_unix: Math.floor(Date.now() / 1000),   // this server's clock, so a page never judges a kickoff by the phone's (Keith 2026-12-24)
           });
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e?.message || e) });
@@ -17552,12 +17556,15 @@ const upsWorker = {
           // the NEXT week get set (verified live 2026-09-15: liveScoring still
           // said week=1 at 15:13 UTC, a day after week 1's last game ended).
           let weekCurrent = "";
-          let weekResolveError = "";
+          let weekResolveError = "", weekUnsure = false;
           let weekSourceDetail = "";
           try {
             if (!year) throw new Error("no credentials, so no season was resolved");
-            const resolved = await resolveCurrentLineupWeek(year, leagueId);
-            if (resolved.week > 0) {
+            const resolved = await resolveCurrentLineupWeek(year, leagueId, { pausesMs: [600, 1500] });
+            // The fallback (projections) moves to next week at this week's FIRST kickoff, so on its own it would file this week's lineup under next
+            // week. It counts only when it is the week the owner's page shows.
+            if (resolved.source === "projected_scores_fallback" && String(resolved.week) !== weekRequested) weekUnsure = true;
+            else if (resolved.week > 0) {
               weekCurrent = String(resolved.week);
               weekSourceDetail = resolved.source;
             } else {
@@ -17597,7 +17604,11 @@ const upsWorker = {
           if (!mflUserId) {
             return jsonOut(401, { ok: false, error: "MFL_USER_ID cookie required (sign in to MFL first)", ...weekDiag });
           }
-          const det = await _rdhDetectFranchise(mflUserId);
+          // MFL too busy to say whose team this is isn't a sign-in problem: ask again, then say so.
+          const mflBusy = (d) => !!(d && /^HTTP (429|5\d\d)$/.test(String(d.error || "")));
+          let det = await _rdhDetectFranchise(mflUserId);
+          for (const ms of [600, 1500]) { if (!mflBusy(det)) break; await new Promise((ok) => setTimeout(ok, ms)); det = await _rdhDetectFranchise(mflUserId); }
+          if (mflBusy(det)) return jsonOut(503, { ok: false, code: "mfl_busy", error: "MFL is too busy to confirm your team just now. Nothing was sent to MFL. Try again in a minute, or set your lineup on MFL.", ...weekDiag, week_used: null });
           if (det && det.error) return jsonOut(401, { ok: false, error: det.error, ...weekDiag });
           if (!det || _rdhPadFid(det.franchise_id) !== fidReq) {
             return jsonOut(403, {
@@ -17607,6 +17618,7 @@ const upsWorker = {
               ...weekDiag,
             });
           }
+          if (weekUnsure) return jsonOut(409, { ok: false, code: "week_unverified", error: "MFL couldn’t confirm which week is being played just now. Nothing was sent to MFL. Try again in a minute, or set your lineup on MFL.", ...weekDiag, week_used: null });
           // Keith 2026-11-28 ("A"): a future week, only when asked for explicitly AND confirmed here (lineup_week.js). The normal path above is
           // unchanged; this replaces `week` only after the check passes, and every answer says which week was used.
           const futureCheck = futureLineupWeek({ intent: body.intent, requested: weekRequested, current: weekCurrent,
@@ -17617,6 +17629,13 @@ const upsWorker = {
             week = futureCheck.week;
             weekDiag.week_used = week;
             weekDiag.week_source = futureCheck.source;
+          }
+          // Keith 2026-12-24: who has started is checked HERE, with this server's clock and a schedule and lineup read now (lineup_locks.js), because
+          // the page may be hours old and its clock wrong. A later week has no started games. Refused before MFL's import is called.
+          if (!futureCheck) {
+            const locks = await checkLineupLocks({ season: year, leagueId, week: week, franchiseId: fidReq, starters, cookie: `MFL_USER_ID=${_rdhMflCookieValue(mflUserId)}` },
+              { store: typeof caches !== "undefined" ? caches.default : null });
+            if (!locks.ok) return jsonOut(409, { ...locks, ...weekDiag, week_used: null });
           }
           // MFL import?TYPE=lineup — owner cookie auth. Target league's home
           // server (www48) directly — api. subdomain 302-redirects league-
