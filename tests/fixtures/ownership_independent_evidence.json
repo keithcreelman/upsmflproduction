@@ -4,7 +4,7 @@
  "mfl_finals": "MFL playoffBracket exports: the title game's franchise ids and scores (2011-2013: bracket 6, the game between the two conference winners).",
  "hand_records_note": "Owner win-loss records from the commissioner's hand-kept season sheet, beside MFL's own win-loss record for the franchise id. Season totals can be compared for 2010-2015; the 2016 sheet stops after two weeks. The 2011 sheet counts one extra game for some teams, and one 2012 game is recorded the other way.",
  "forum": "League message board, 2011 season: a post on the standings calls R-11, then on a 2-14 run, 'last yrs champ'.",
- "commissioner_statement": "Keith Creelman, 2026-12-24: Tom Roussin was the 2010 champion; Keith was not.",
+ "commissioner_statement": "Keith Creelman, 2026-12-24: Tom Roussin was the 2010 champion; Keith was not. The same day Keith confirmed every ownership change since 2016 (franchises 0002, 0003, 0005 and 0006).",
  "finals": [
   {"season": 2010, "champion_franchise_id": "0008", "runner_up_franchise_id": "0012", "mfl_champion_team": "R-11", "score": [148.0, 111.4]},
   {"season": 2011, "champion_franchise_id": "0010", "runner_up_franchise_id": "0005", "mfl_champion_team": "Blake Bombers", "score": [164.2, 128.1]},

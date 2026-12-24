@@ -26,8 +26,8 @@ const RUNNERS_UP = {
   2015: "Ryan Bousquet", 2016: "Steve Bousquet", 2017: "Chris Klingenberg", 2018: "Josh Martel", 2019: "Keith Creelman",
   2020: "Steve Bousquet", 2021: "Steve Bousquet", 2022: "Brian Cutting", 2023: "Ryan Bousquet", 2024: "Derrick Whitman", 2025: "Josh Martel",
 };
-// Typed on 2026-12-24: [first season, owner] from 2016 on. MFL's exports leave owner names blank, so this list freezes
-// the approved ownership history; it is not separate proof of it. Change it only on the commissioner's word.
+// Typed on 2026-12-24: [first season, owner] from 2016 on. MFL's exports leave owner names blank, so the evidence here is
+// the commissioner: Keith Creelman confirmed these ownership changes on 2026-12-24. Change this list only on his word.
 const OWNERS_SINCE_2016 = {
   "0001": [[2016, "Ryan Bousquet"]], "0002": [[2016, "Derrick Whitman"], [2018, "AJ Balderelli"], [2023, "Derrick Whitman"]],
   "0003": [[2016, "Kris Lake"], [2017, "Matt Gerardi"]], "0004": [[2016, "Brian Cutting"]],

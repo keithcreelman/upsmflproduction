@@ -18,7 +18,7 @@
   "MFL league and playoff-bracket exports, 2010-2025",
   "Franchise owner and team timeline, 2026-11-22 (approved historical evidence base)",
   "Season records kept by hand by the commissioner, 2010-2016 (2016: first two weeks only)",
-  "docs/league_context_v1.md D.2 (takeover seasons)"
+  "docs/league_context_v1.md D.2 (takeover seasons)", "Commissioner's confirmation of every ownership change since 2016, 2026-12-24"
  ],
  "rows": [
   {"season": 2010, "franchise_id": "0001", "team_name": "D-Town Diddlers", "owner": "Jeff LaChapelle"},
