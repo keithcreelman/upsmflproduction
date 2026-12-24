@@ -7,6 +7,7 @@
 //
 // Runs the REAL worker over the real migrations (in-memory SQLite) and a fake MFL that keeps one salary-adjustment list per
 // season and ADDS imported rows, as MFL does. Every player, team and amount here is made up. No network.
+import fs from "node:fs";
 import { makeWorkerEnv, makeMfl, callWorker, quiet, ADMIN_KEY } from "./fixtures/worker_harness.mjs";
 import { applyMigrations } from "./fixtures/d1_sqlite.mjs";
 import { loadFrontOfficeV2 } from "./fixtures/front_office_v2_harness.mjs";
@@ -17,8 +18,9 @@ const unix = (iso) => Math.floor(Date.parse(iso) / 1000);
 const D26 = "2026-07-25T12:00", D27 = "2027-07-24T12:00";
 
 // One league: `season` is the ACTIVE season (the operator pin the worker reads), `dates` the season box of the League Calendar.
-function league({ season = "2026", dates = "2026", fines = "1", rows = true } = {}) {
-  const env = makeWorkerEnv({ YEAR: season, AUCTION_FAA_PENALTIES_ENABLED: fines, DROP_TRACKER_POST_MFL: "1" });
+// `release` is CARRIED_CHARGES_POST_SEASON: carried money is sent only when it names the active season. `unset` leaves it out, as production is today.
+function league({ season = "2026", dates = "2026", fines = "1", rows = true, release = "2027", unset = false } = {}) {
+  const env = makeWorkerEnv({ YEAR: season, AUCTION_FAA_PENALTIES_ENABLED: fines, DROP_TRACKER_POST_MFL: "1", ...(unset ? {} : { CARRIED_CHARGES_POST_SEASON: release }) });
   const db = env.UPS_MFL_DB;
   applyMigrations(db, ["0056_ups_drop_events.sql", "0125_drop_events_cap_season.sql", "0127_drop_events_capfree_review.sql",
     "0097_faa_nom_compliance.sql", "0128_faa_extra_nomination_ladder.sql", "0171_lineup_rulings.sql"]);
@@ -204,7 +206,9 @@ test("10. the lists show the same money in 2027 before and after the switch", as
 
 test("11. fines switch off: nothing is charged, and the fine stays on the 2027 lists", async () => {
   const L = league({ season: "2027", dates: "2027", fines: "0" });
-  t.equal((await L.postFines("2027")).posted, 0); t.deepEqual(L.imports, []);
+  const f = await L.postFines("2027");
+  t.equal(f.posted, 0); t.deepEqual(L.imports, []);
+  t.equal(f.carried_in.owed, 1, "still reported as owed"); t.equal(f.carried_in.blocked, "fines_switch_off");
   t.ok((await L.next("2027")).carried.rows.some((r) => /RULE 2/.test(r.kind) && r.amount === 3000));
   t.ok((await L.ledger("2027"))[2027].rows.some((r) => r.misc && r.misc.kind === "rule2" && r.amount === 3000));
 });
@@ -318,6 +322,92 @@ test("19. Front Office popup: a lineup charge is not labeled as a drop", () => {
   const html = H.renderNextSeasonAdjBlock(null);
   t.match(html, /<span>Lineup violation, Week 9, offense 2 \(posted by hand\)<\/span>/);
   t.match(html, /<span>Drop · P1<\/span>/); t.match(html, /<span>RULE 2 · Missed nomination<\/span>/);
+});
+
+// ═════════ the release switch: carried money waits for a person ═════════
+const OWN = (L) => L.cut("120", "0009", "2027-03-01T17:00:00Z", 2000, 2027, { season: "2027" });      // 2027's own cut
+test("20. not released (not set, malformed, or another year): nothing carried is sent; it is reported as owed and held; 2027's own cut still posts", async () => {
+  for (const [label, o] of [["not set", { unset: true }], ["empty", { release: "" }], ["0", { release: "0" }], ["1", { release: "1" }], ["last year", { release: "2026" }], ["next year", { release: "2028" }],
+    ["trailing space", { release: "2027 " }], ["a list", { release: "2026,2027" }], ["a decimal", { release: "2027.0" }], ["true", { release: true }], ["a number", { release: 2027 }]]) {
+    const L = league({ season: "2027", dates: "2027", ...o });
+    OWN(L); L.fine("0011", "2027-07-20", 7, 2027, { season: 2027 });
+    for (let i = 0; i < 2; i += 1) {
+      const c = await L.postCuts("2027"), f = await L.postFines("2027");
+      t.deepEqual([c.carried_in.owed, c.carried_in.owed_total, c.carried_in.blocked], [2, 8000, "carried_posting_not_enabled"], label);
+      t.deepEqual(c.carried_in.held.map((r) => [r.player_id, r.amount, r.recorded_season, r.held]), [["102", 5000, "2026", true], ["103", 3000, "2026", true]], label);
+      t.deepEqual([f.carried_in.owed, f.carried_in.owed_total, f.carried_in.blocked, f.carried_in.held.length], [1, 3000, "carried_posting_not_enabled", 1], label);
+      if (i) { t.match(c.message, /2 charge\(s\) carried from last season are ON HOLD, not charged/); t.match(f.message, /1 fine\(s\) carried from last season are ON HOLD/); }
+    }
+    t.deepEqual(amounts(L.adj[2027]), ["0009 2000", "0011 7000"], `${label}: only 2027's own money`);
+    t.deepEqual(L.cuts().filter((r) => r.posted_to_mfl).map((r) => r.player_id), ["120"], label);
+  }
+});
+
+test("21. released for 2027: charged once; the same value does not release 2028", async () => {
+  const L = league({ season: "2027", dates: "2027", unset: true });
+  await L.postCuts("2027"); await L.postFines("2027");
+  t.deepEqual(L.imports, []);
+  L.env.CARRIED_CHARGES_POST_SEASON = "2027";
+  for (let i = 0; i < 2; i += 1) {
+    const c = await L.postCuts("2027"), f = await L.postFines("2027");
+    t.equal(c.carried_in.blocked, ""); t.deepEqual(c.carried_in.held, []); t.equal(f.carried_in.blocked, "");
+  }
+  t.deepEqual(amounts(L.adj[2027]), ["0001 5000", "0002 3000", "0012 3000"]);
+  L.cut("130", "0003", "2027-10-10T16:00:00Z", 6000, 2028, { season: "2027" }); L.fine("0003", "2027-07-28", 3, 2028, { season: 2027 });
+  L.switchTo("2028");
+  t.equal((await L.postCuts("2028")).carried_in.blocked, "carried_posting_not_enabled"); t.equal((await L.postFines("2028")).carried_in.blocked, "carried_posting_not_enabled");
+  t.deepEqual(L.adj[2028], []);
+});
+
+test("22. a dry run on hold shows what a release would send, marked as held and kept out of would_post", async () => {
+  for (const dates of ["2027", null]) {                                     // with and without the 2027 auction date
+    const L = league({ season: "2027", dates, unset: true });
+    L.adj[2027].push({ franchise_id: "0002", amount: "3000", description: `UPS drop penalty P103 3000 id:103_${unix("2027-01-05T17:00:00Z")}` });
+    const before = L.dump(), c = await L.postCuts("2027", { dry_run: true }), f = await L.postFines("2027", { dry_run: true });
+    t.equal(c.ok, true); t.deepEqual(c.would_post, []); t.deepEqual(f.would_post, []);
+    t.deepEqual(c.held_would_post.map((r) => [r.franchise_id, r.amount, r.held]), [["0001", 5000, true]], "not the one already on MFL");
+    t.deepEqual(f.held_would_post.map((r) => [r.franchise_id, r.amount, r.held]), [["0012", 3000, true]]); t.match(f.note, /ON HOLD/);
+    t.deepEqual(L.imports, []); t.equal(L.dump(), before);
+    // The preview is exactly what the release then sends.
+    L.env.CARRIED_CHARGES_POST_SEASON = "2027";
+    await L.postCuts("2027"); await L.postFines("2027");
+    t.deepEqual(L.adj[2027].slice(1).map((r) => r.description), [c.held_would_post[0].explanation, f.held_would_post[0].explanation]);
+  }
+  const D = league({ season: "2027", dates: "2027", unset: true }); D.down = true;
+  for (const r of [await D.postCuts("2027", { dry_run: true }), await D.postFines("2027", { dry_run: true })]) { t.equal(r.error, "existing_adjustments_unreadable"); t.equal(r.carried_in.blocked, "carried_posting_not_enabled"); }
+});
+
+test("23. the hold is said in plain words on the lists, and only while it is true", async () => {
+  const L = league({ season: "2027", dates: "2027", unset: true });
+  L.ruling("0004", 9, 2, LINEUP);
+  const said = /Cuts and nomination fines carried from 2026 are on hold: they are owed, but won't be charged on MFL until the commissioner releases them\./;
+  let y = (await L.ledger("2027"))[2027], n = (await L.next("2027")).carried;
+  t.match(y.note, said); t.equal(y.carried.on_hold, true); t.equal(y.total, 16000, "held money still counts as owed");
+  t.match(n.hold_note, said); t.equal(n.on_hold, true);
+  t.doesNotMatch(y.note, /CARRIED_CHARGES|carried_posting|enabled|dry.run|null|undefined/);
+  L.env.CARRIED_CHARGES_POST_SEASON = "2027";
+  y = (await L.ledger("2027"))[2027]; n = (await L.next("2027")).carried;
+  t.doesNotMatch(y.note, /on hold/); t.equal(y.carried.on_hold, false); t.equal(n.on_hold, false); t.equal(n.hold_note, "");
+  await L.postCuts("2027"); await L.postFines("2027");
+  delete L.env.CARRIED_CHARGES_POST_SEASON;
+  y = (await L.ledger("2027"))[2027];
+  t.equal(y.carried.on_hold, false, "only the by-hand lineup charge is left, and it was never part of the hold"); t.doesNotMatch(y.note, /on hold/);
+  const L26 = league({ unset: true }), y26 = await L26.ledger("2026");
+  t.doesNotMatch(y26[2026].note + y26[2027].note, /on hold/); t.match(y26[2027].note, /charged on MFL after the 2027 rollover, once the commissioner releases it\./);
+});
+
+test("24. while 2026 is active the switch changes nothing, whatever it says", async () => {
+  const seen = [];
+  for (const o of [{ unset: true }, { release: "1" }, { release: "2026" }, { release: "2027" }]) {
+    const L = league(o), out = [await L.postCuts("2026", { dry_run: true }), await L.postCuts("2026"), await L.postFines("2026"), await L.postCuts("2026"), await L.postFines("2026")];
+    seen.push(JSON.stringify([out, L.adj, L.cuts(), L.finesDb()]));
+    t.ok(!/carried_in|held_would_post|ON HOLD/.test(seen.at(-1))); t.deepEqual(amounts(L.adj[2026]), ["0001 4000", "0012 3000"]);
+  }
+  t.equal(new Set(seen).size, 1);
+});
+
+test("25. the switch is not set in the deployed configuration", () => {
+  t.doesNotMatch(fs.readFileSync(new URL("../worker/wrangler.toml", import.meta.url), "utf8"), /CARRIED_CHARGES_POST_SEASON/);
 });
 
 await run("carried_charges");

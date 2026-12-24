@@ -10,6 +10,7 @@
 //   - A carried row with no stored cap year is refused and listed for review. It is never assumed.
 //   - An amount or a year we can't tell is reported as unknown, never as $0.
 //   - Read-only: nothing here writes to D1 or MFL.
+//   - Nothing carried is sent to MFL until a person releases it for that season (CARRIED_POST_SWITCH below).
 //
 // A cap year is always the season a row was recorded in, or the one after it (_dropPenaltyCapSeason), so money for cap
 // year T recorded in an earlier season was recorded in T-1. That lets every read below use an existing index.
@@ -20,6 +21,29 @@ import { lineupLadderRung } from "./lineup_compliance.js";
 // file runs while 2026 is the active season.
 export const FIRST_CARRY_SEASON = 2027;
 export const carriesInto = (season) => Number(season) >= FIRST_CARRY_SEASON;
+
+// THE RELEASE SWITCH. Carried cuts and fines go to MFL only when this variable is exactly the season being charged, such as
+// "2027". Missing, misspelled, "1", or another year's value all mean HOLD: the money is still read, listed and reported as
+// owed, but not sent. Naming the year means last year's release can't approve this year's. It is not in wrangler.toml on
+// purpose: a person sets it after checking the new league. A season's own cuts and fines don't depend on it.
+export const CARRIED_POST_SWITCH = "CARRIED_CHARGES_POST_SEASON";
+export function carriedPostingEnabled(env, season) {
+  const v = env ? env[CARRIED_POST_SWITCH] : undefined;
+  return carriesInto(season) && typeof v === "string" && v === String(Number(season));
+}
+
+// Why carried money can't be sent for `season` right now, or "" when it can.
+//   resolveActive  () => activeSeason(...), only asked once the switch is on
+export async function carriedHoldReason(env, season, resolveActive) {
+  if (!carriedPostingEnabled(env, season)) return "carried_posting_not_enabled";
+  const act = await resolveActive();
+  if (!act || !act.ok) return "active_season_unresolved";
+  return String(act.season) === String(Number(season)) ? "" : "not_the_active_season";
+}
+
+// The same hold in words for a person reading a list.
+export const carriedHoldNote = (fromSeason) =>
+  `Cuts and nomination fines carried from ${fromSeason} are on hold: they are owed, but won't be charged on MFL until the commissioner releases them.`;
 
 const _s = (v) => String(v == null ? "" : v).trim();
 const _fid = (v) => { const d = _s(v).replace(/\D/g, ""); return d ? d.padStart(4, "0").slice(-4) : ""; };

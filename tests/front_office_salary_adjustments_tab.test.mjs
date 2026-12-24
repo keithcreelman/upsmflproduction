@@ -144,7 +144,7 @@ test("filters: Team and Type narrow the list; 2027 shows the booked penalties", 
   await fo.c.render();
   const h27 = fo.body();
   t.equal((h27.match(/data-saladj-id="/g) || []).length, 16);
-  t.match(h27, /Booked for 2027 — owed now, posts to MFL at the 2027 rollover\./);
+  t.match(h27, /Booked for 2027 — owed now, charged on MFL after the 2027 rollover, once the commissioner releases it\./);
   const jonnu = h27.split('data-saladj-id="').find((x) => x.includes("Jonnu Smith"));
   t.match(jonnu, /Original 3 yrs · TCV \$18,000 · GTD \$13,500 · Earned \$6,000/);
   t.match(jonnu, />ledger</, "not on MFL yet");

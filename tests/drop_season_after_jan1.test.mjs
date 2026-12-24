@@ -303,7 +303,7 @@ test("a4. Wed 2027-01-06 (Week 17 complete, before Week 18): the same $20K deal 
 });
 
 // ═════════ c. MFL rolls the league over to 2027 ═════════
-test("c1. Feb 15 2027, MFL creates the 2027 league: the tick runs as 2027 — no 2026 row changes season, nothing re-recorded, and the $5,000 owed on the 2027 cap is charged there", async () => {
+test("c1. Feb 15 2027, MFL creates the 2027 league: the tick runs as 2027 — no 2026 row changes season, nothing re-recorded; the $5,000 owed on the 2027 cap is held until released, then charged once", async () => {
   MFL["2027"] = { state: "ok", leagueState: "ok", history: historyTo(2027), txs: [] };
   MFL["2026"].history = historyTo(2027);                    // renewing lists the new year in every linked year's history
   NOW = RealDate.parse("2027-02-15T15:05:00Z");
@@ -311,6 +311,13 @@ test("c1. Feb 15 2027, MFL creates the 2027 league: the tick runs as 2027 — no
   const k = await tick(envA);
   t.deepEqual(k.drops.map((c) => [c.path, c.year]), DROP_ROUTES.map((p) => [p, "2027"]));
   t.equal(k.of("scan-and-record").status, 200);
+  // The five-minute job must not send carried money on its own: it is held, loudly, until a person releases it for 2027.
+  t.deepEqual([k.of("post-mfl").body.carried_in.owed, k.of("post-mfl").body.carried_in.blocked], [1, "carried_posting_not_enabled"]);
+  t.ok(k.errors.some((e) => /money carried from 2026 ON HOLD, not charged on MFL/.test(e)), "said so: " + k.errors.join(" | ").slice(0, 300));
+  t.deepEqual(IMPORTS, []); t.deepEqual(allRows(dbA), before, "held: the 2026 rows are byte-identical");
+  envA.CARRIED_CHARGES_POST_SEASON = "2027";
+  NOW = RealDate.parse("2027-02-15T15:10:00Z");
+  await tick(envA);
   t.deepEqual(unposted(allRows(dbA)), unposted(before), "the 2026 rows keep everything but their posted marks (season 2026, applies_to_season 2027)");
   t.deepEqual([IMPORTS.length, ADJ["2027"].map((a) => [a.franchise_id, a.amount])], [1, [["0005", "5000"]]], "on the 2027 league's list, not 2026's");
   t.deepEqual(allRows(dbA).map((r) => [r.player_id, r.posted_to_mfl, r.posted_amount]), [["18000", 1, 5000], ["18003", 0, null]]);
@@ -384,7 +391,7 @@ test("d4. the first tick that resolves (MFL has opened 2027 but not renewed the 
 });
 
 // ═════════ e. (#1237) the 2027 league created EARLY: Week 17's drops stay 2026 until Week 17 is provably final ═════════
-const dbE = makeDb({ season: "2026", faaOpen: "2026-07-25T12:00" }), envE = makeEnv(dbE);
+const dbE = makeDb({ season: "2026", faaOpen: "2026-07-25T12:00" }), envE = { ...makeEnv(dbE), CARRIED_CHARGES_POST_SEASON: "2027" };   // released early: still nothing until 2027 is the active season
 const earlyRenewal = () => { MFL["2027"] = { state: "ok", leagueState: "ok", history: historyTo(2027), txs: [] }; MFL["2026"].history = historyTo(2027); MFL["2025"].history = historyTo(2027); };
 const undoRenewal = () => { delete MFL["2027"]; MFL["2026"].history = historyTo(2026); MFL["2025"].history = historyTo(2026); for (const k in POSTPONED) delete POSTPONED[k]; };
 const MNF17 = Number(nflSchedule(17, 2026).nflSchedule.matchup[2].kickoff) * 1000;   // Mon Jan 4 8:15 PM ET = Tue 2027-01-05 01:15 UTC
