@@ -1,32 +1,51 @@
-// The Front Office page with league data: one cap line over six sections. Each section has its own address (see SectionTabs in the shared kit).
-import {h} from '../../lib/dom.js';
-import {Page} from '../../screens/shared.js';
-import {PageHead,CapLine,SectionTabs,sectionFrom,sectionHref} from '../kit/kit.js';
-import {officeTeam,RULES} from '../../data/cap_team.js';
-import {snapshotDateLabel,moneyExact} from '../../format/index.js';
-import {RosterTab} from './roster_tab.js';
-import {PlanTab} from './plan_tab.js';
-import {ActionsTab} from './actions_tab.js';
-import {PicksTab} from './picks_tab.js';
-import {AdjustmentsTab} from './adjustments_tab.js';
-import {ActivityTab} from './activity_tab.js';
-export const AREA='front-office';
-export const SECTIONS=Object.freeze(['Roster & Contracts','Cap Plan','Contract Actions','Draft Picks','Adjustments & Penalties','Activity & History']);
-const picked=new Map();   // the player last chosen under Contract Actions, for this visit
-export function FrontOffice(snapshot,franchise){
- const team=officeTeam(snapshot,franchise.id),active=sectionFrom(SECTIONS),{counts}=team;
- const choose=id=>picked.set(franchise.id,id),openActions=id=>{choose(id);location.hash=sectionHref(AREA,SECTIONS[2]);};
- const draw={
-  [SECTIONS[0]]:()=>RosterTab(team,{openActions}),
-  [SECTIONS[1]]:()=>PlanTab(snapshot,team),
-  [SECTIONS[2]]:()=>ActionsTab(snapshot,team,{selected:picked.get(franchise.id),onSelect:choose}),
-  [SECTIONS[3]]:()=>PicksTab(snapshot,franchise.id),
-  [SECTIONS[4]]:()=>AdjustmentsTab(snapshot,team),
-  [SECTIONS[5]]:()=>ActivityTab(snapshot,team)};
- const spots=[['Roster',counts.active+' of '+RULES.rosterMax+' · IR '+counts.ir+' · taxi '+counts.taxi],['Floor',moneyExact(RULES.floor)]];
- const page=Page(PageHead({title:franchise.name,stamp:'MFL rosters and contracts, '+snapshotDateLabel(snapshot.contracts.snapshotDate)}),
-  CapLine({cap:team.cap,next:team.plan[1],spots}),SectionTabs({area:AREA,label:'Front Office sections',sections:SECTIONS,active}),
-  h('section',{class:'fo-panel','aria-labelledby':'fo-panel-title'},h('h2',{id:'fo-panel-title',class:'sr-only'},active),draw[active]()));
- page.classList.add('fo-page','fo-real');
- return page;
+// The Front Office with league data: one line of cap and limits that stays in view, six sections, and the plan being worked on beside them.
+// Each section and each Cap Plan page has its own address. Redrawing a part never moves the reader.
+import { h } from '../../lib/dom.js';
+import { Page } from '../../screens/shared.js';
+import { keepPlace } from '../../lib/keep_place.js';
+import { SectionTabs, sectionFrom, sectionHref, sectionSlug } from '../kit/kit.js';
+import { askLeague } from '../kit/act.js';
+import { officeTeam } from '../../data/cap_team.js';
+import { snapshotDateLabel } from '../../format/index.js';
+import { openDesk, select } from './desk.js';
+import { CapHead } from './cap_head.js';
+import { PlanPanel } from './plan_panel.js';
+import { RosterTab } from './roster_tab.js';
+import { PlanTab, PlanNav, planPage, IS_PLAN } from './plan_tab.js';
+import { ActionsTab } from './actions_tab.js';
+import { PicksTab } from './picks_tab.js';
+import { AdjustmentsTab } from './adjustments_tab.js';
+import { ActivityTab } from './activity_tab.js';
+
+export const AREA = 'front-office';
+export const SECTIONS = Object.freeze(['Roster & Contracts', 'Cap Plan', 'Contract Actions', 'Draft Picks', 'Adjustments & Penalties', 'Activity & History']);
+const picked = new Map();   // the player last chosen under Contract Actions, for this visit
+const typing = (n) => /^(INPUT|SELECT|TEXTAREA)$/.test(n?.tagName);
+
+export function FrontOffice(snapshot, franchise) {
+  const active = sectionFrom(SECTIONS), planning = active === SECTIONS[1], at = planning ? planPage() : null, me = franchise.id;
+  const head = h('div', { class: 'fo-head' }), body = h('div', { class: 'fo-body' }), title = h('h2', { id: 'fo-panel-title', class: 'sr-only' }, active);
+  const desk = () => openDesk(snapshot, officeTeam(snapshot, me), () => refresh());
+  let d = desk();
+  const draw = { [SECTIONS[0]]: () => RosterTab(d), [SECTIONS[1]]: () => PlanTab(d, at), [SECTIONS[2]]: () => ActionsTab(d, { selected: picked.get(me), onSelect: (id) => picked.set(me, id) }), [SECTIONS[3]]: () => PicksTab(d), [SECTIONS[4]]: () => AdjustmentsTab(d), [SECTIONS[5]]: () => ActivityTab(d) }[active];
+  // pages that show nothing of the plan aren't drawn again when it changes
+  const showsPlan = planning ? !['teams', 'contracts', 'dates'].includes(at) : active !== SECTIONS[5];
+  const drawHead = () => keepPlace(head, null, () => head.replaceChildren(...CapHead(d).filter(Boolean)));
+  const drawBody = () => keepPlace(body, null, () => body.replaceChildren(...[title, planning ? PlanNav(d, at) : null, draw()].flat(4).filter(Boolean)), () => page.querySelector('#ups-h1'));
+  const refresh = ({ plan = false } = {}) => { d = desk(); drawHead(); if (!plan || showsPlan) drawBody(); panel.draw(); };
+
+  const jump = h('div', { class: 'fo-jump' }, select('fo-section', 'Front Office section', SECTIONS.map((s) => [s, s]), active, (s) => { location.hash = sectionHref(AREA, s); }));
+  const page = Page(head, SectionTabs({ area: AREA, label: 'Front Office sections', sections: SECTIONS, active }), jump, h('section', { class: 'fo-panel', 'aria-label': active }, body),
+    h('p', { class: 'muted fo-stamp' }, `MFL rosters and contracts, ${snapshotDateLabel(snapshot.contracts.snapshotDate)}.`));
+  page.classList.add('fo-page', 'fo-real'); page.dataset.section = sectionSlug(active);
+  const panel = PlanPanel(page, () => d, { shown: !(planning && IS_PLAN.includes(at)) }); page.append(panel.host);
+  drawHead(); drawBody(); panel.draw();
+
+  const off = d.book.watch(() => (page.isConnected ? refresh({ plan: true }) : stop()));
+  const keys = (e) => { if (!page.isConnected) return stop(); if (!(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== 'z' || typing(e.target)) return; if (!(e.shiftKey ? d.book.canRedo : d.book.canUndo)) return; e.preventDefault(); (e.shiftKey ? d.redo : d.undo)(); };
+  const stop = () => { off(); document.removeEventListener('keydown', keys); }; document.addEventListener('keydown', keys);
+  // the league's own charges, prices and counts, when this copy can ask; each changes what a plan comes to
+  let waiting = false; const news = () => { if (waiting) return; waiting = true; queueMicrotask(() => { waiting = false; if (page.isConnected) refresh(); }); };
+  for (const name of ['nextSeason', 'midYear', 'cutPrices']) askLeague(me, name, {}, news);
+  return page;
 }

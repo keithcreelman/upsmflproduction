@@ -79,7 +79,7 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
  refresh();
  return [saved?null:presets.node,position.node,
   h('div',{class:'fo-controls player-controls'},h('label',{class:'fo-field player-search',for:'players-search'},'Player search',query),h('label',{class:'fo-field',for:'players-team'},'UPS franchise',team),reset,PhotosOption(refresh)),
-  h('p',{class:'research-context'},'Regular season '+index.season+' · Weeks 1–'+index.regularThrough+' · UPS playoff weeks not included'+(index.through>index.regularThrough?', except in Last 4 G and weekly finishes':''),h('span',{class:'muted'},rankNote(index)+' PPG rank needs '+index.ppgMinimum+' games.')),
+  h('p',{class:'research-context'},'Regular season '+index.season+' · Weeks 1–'+index.regularThrough+' · UPS playoff weeks not included'+(index.through>index.regularThrough?', except in Last 4 G and weekly finishes':''),h('span',{class:'muted'},rankNote(index)+' PPG rank needs '+index.ppgMinimum+' games.'),snapshot.contracts?h('a',{href:'#/front-office/cap-plan/contracts'},'Every contract'):null),
   count,result,more,tray,WeekLegend(),
   h('details',{class:'player-how'},h('summary',null,'How ranks and games work'),Note(index.basis==='everyone'?'G counts weeks with a score. Every week MFL scored a player counts, whoever had him that week. A week with no score stays blank.':'G counts weeks with a score. For a player on a UPS roster, only weeks on an active roster count, so weeks as a free agent, on the taxi squad or on injured reserve have none and his total can be lower than his full season.'),
    freeAgentScores(index)?Note(freeAgentScores(index)+(index.basis==='everyone'?'':' Those extra weeks don’t change anyone’s rank, so most free agents show none.')):null,

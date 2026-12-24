@@ -33,11 +33,11 @@ test('Quick look: beside the page, contract first in Front Office, remembers the
   const browser = await tools.pw.chromium.launch();
   try {
     const { page, quick, dockWidth, focus, to, clean, done } = await site(browser), chosen = () => quick.getByRole('tab', { selected: true }).innerText(), press = (name) => quick.getByRole('button', { name, exact: true }).click();
-    await to('front-office/roster-and-contracts'); const names = page.locator('.fo-roster [data-player]'); await names.first().click(); await quick.waitFor();
+    await to('front-office/roster-and-contracts'); const names = page.locator('.fo-contracts [data-player]'); await names.first().click(); await quick.waitFor();
     assert.equal(await page.getByRole('dialog').count(), 0, 'not a window: the page beside it stays usable'); assert.equal(await chosen(), 'Contract'); const first = await names.nth(0).innerText(), second = await names.nth(1).innerText();
-    assert.equal(await focus(), first); assert.equal(await page.locator('.fo-roster tr.is-shown').count(), 1); assert.ok(await dockWidth() >= 560); await clean();
+    assert.equal(await focus(), first); assert.equal(await page.locator('.fo-contracts tr.is-shown').count(), 1); assert.ok(await dockWidth() >= 560); await clean();
     // the salary and the name stay on the page; anything hidden to make room is named
-    assert.ok(await page.locator('.fo-roster thead th[data-column="name"]').isVisible()); if (await page.locator('.fo-roster th[data-fit]').evaluateAll((l) => l.some((n) => !n.offsetParent))) assert.match(await quick.innerText(), /Table columns hidden to fit: /);
+    assert.ok(await page.locator('.fo-contracts thead th[data-column="name"]').isVisible()); if (await page.locator('.fo-contracts th[data-fit]').evaluateAll((l) => l.some((n) => !n.offsetParent))) assert.match(await quick.innerText(), /Table columns hidden to fit: /);
     await press('Next player'); assert.equal(await quick.locator('h2').innerText(), second); assert.match(await quick.innerText(), /2 of \d+ in this list/); assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Next player');
     // the page's own names still open it, in place
     await names.nth(0).click(); assert.equal(await quick.locator('h2').innerText(), first); assert.equal(await quick.count(), 1);

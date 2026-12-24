@@ -1,4 +1,4 @@
-// Several moves tried together, worked out in order against the season being planned. Pure data: a plan lives in this browser only and is never sent.
+// Several moves tried together, worked out in order against the season being planned. Pure data. The plans an owner keeps are in plans.js and worked out by planner.js; this answers for one move on the Restructure, Extend and Tags pages.
 //
 // A move is {id, kind:'cut'} · {id, kind:'extend', years:1|2, first?} · {id, kind:'tag'} · {id, kind:'restructure', to:[dollars, one per year left]}.
 // One move per player. An amount nobody knows leaves the room unknown from there on; it never counts as $0.
@@ -6,17 +6,6 @@ import {commitments} from './cap_adjustments.js';
 import {extensionPrice,loadedPrice,RULES} from './cap_team.js';
 import {restructure,loadedKind,LIMITS} from './restructure.js';
 export const KINDS=Object.freeze({cut:'Cut',extend:'Extend',tag:'Tag',restructure:'Restructure'});
-const MOST=40,key=(franchiseId,season)=>'plan.'+franchiseId+'.'+season;
-const whole=v=>Number.isInteger(v)&&v>=0&&v<=1e6;
-const good=m=>!!m&&/^\d{1,7}$/.test(m.id)&&Object.hasOwn(KINDS,m.kind)&&(m.kind!=='extend'||[1,2].includes(m.years)&&(m.first===undefined||m.years===2&&whole(m.first)))&&(m.kind!=='restructure'||Array.isArray(m.to)&&[2,3].includes(m.to.length)&&m.to.every(whole));
-/** Saved per franchise and season with the site's own browser storage. Anything that doesn't read as a move is dropped. */
-export function planStore(store,franchiseId,season){
- const k=key(franchiseId,season),read=()=>{const v=store.get(k,[]),seen=new Set();return Array.isArray(v)?v.filter(m=>good(m)&&!seen.has(m.id)&&seen.add(m.id)).slice(0,MOST):[];};
- return {all:read,
-  /** Adds a move, or replaces the one this player already has. false: it couldn't be kept past this visit. */
-  put:m=>{if(!good(m))return false;const list=read(),i=list.findIndex(x=>x.id===m.id);if(i<0)list.push(m);else list[i]=m;return store.set(k,list.slice(0,MOST));},
-  remove:id=>{const list=read().filter(m=>m.id!==id);if(list.length)store.set(k,list);else store.remove(k);},clear:()=>store.remove(k)};
-}
 const dollars=n=>(n<0?'−':'')+'$'+Math.abs(n).toLocaleString('en-US');
 const words={FL:'front-loaded',BL:'back-loaded'};
 /** What one move does to one player: {ok, reason} or {ok, years (from this season on), penalty, loaded, text}. */
@@ -54,7 +43,8 @@ export function evaluatePlan(team,moves,{charges=null}={}){
   const row=team.rows.find(r=>r.id===m.id)??null,e=moveEffect(team,row,m);
   if(e.ok){
    if(m.kind==='cut'){players.delete(m.id);kinds.delete(m.id);if(e.penalty.amount!==0&&e.penalty.season===null)penalties.fill(null);else{const k=e.penalty.season-target;if(k>=0&&k<3)penalties[k]=e.penalty.amount===null||penalties[k]===null?null:penalties[k]+e.penalty.amount;}}
-   else{players.set(m.id,{...players.get(m.id),years:e.years});kinds.set(m.id,e.loaded);}
+   // An extended taxi player moves to the active roster (canon B2), so the added years count.
+   else{const was=players.get(m.id);players.set(m.id,{...was,years:e.years,...(m.kind==='extend'&&was.status==='taxi'&&row.years.length<=ahead?{status:'active'}:{})});kinds.set(m.id,e.loaded);}
   }
   return {move:m,row,...e,room:room(sums())};
  });

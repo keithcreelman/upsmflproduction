@@ -732,5 +732,30 @@
   "menuHeight": "70vh",
   "panelTop": "50px",
   "halo": "3px"
+ },
+ "office": {
+  "bar": "52px",
+  "barSmall": "48px",
+  "barFigure": "25px",
+  "barFigureSmall": "22px",
+  "capColumn": "220px",
+  "stack": "14px",
+  "figure": "44px",
+  "limitFigure": "28px",
+  "limitColumn": "132px",
+  "planLeast": "330px",
+  "planMost": "430px",
+  "stateLine": "5px",
+  "compareColumn": "180px",
+  "compareLabel": "150px",
+  "eventKind": "170px",
+  "listHeight": "336px",
+  "price": "108px",
+  "find": "150px",
+  "menu": "330px",
+  "touch": "44px",
+  "face": "32px",
+  "limitText": "76ch",
+  "toastMost": "560px"
  }
 }

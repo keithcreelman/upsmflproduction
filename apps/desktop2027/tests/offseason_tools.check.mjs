@@ -9,13 +9,14 @@ import {join,dirname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
 import {PINS} from '../scripts/lib/source_pins.mjs';
-import {createStore} from '../src/core/store.js';
 import {parseContract} from '../src/data/contract_text.js';
 import {restructure,restructuredText,loadedKind,firstYearLeast,guaranteeOf,canMove,LIMITS} from '../src/data/restructure.js';
 import {priceExtension,loadExtension,loadedLeast} from '../src/data/cap_extension.js';
 import {offseasonOf,weeksFinished,notOpenYet,cutsAhead,OPENINGS} from '../src/data/cap_season.js';
 import {officeTeam,offseason,easternDay} from '../src/data/cap_team.js';
-import {evaluatePlan,moveEffect,planStore} from '../src/data/plan.js';
+import {make as makePlanner} from '../src/data/planner.js';
+import {plannerInputs} from '../src/data/planner_inputs.js';
+import {evaluatePlan,moveEffect} from '../src/data/plan.js';
 const APP=join(dirname(fileURLToPath(import.meta.url)),'..');
 const git=spec=>execFileSync('git',['show',spec],{cwd:APP,maxBuffer:32*1024*1024,encoding:'utf8',stdio:['ignore','pipe','pipe']});
 const pinned=readPinnedProjection(APP);
@@ -131,11 +132,15 @@ test('plan: a loaded extension uses its own two years',()=>{
   assert.equal(e.ok,true,r.name);assert.equal(e.loaded,'BL');assert.equal(e.years.length,4);assert.equal(e.years[2]+e.years[3],flat.years[2]+flat.years[3]);
  }
 });
-test('plan: saved for one team and season in this browser; bad entries are dropped; it can be cleared',()=>{
- const kept=new Map(),storage={getItem:k=>kept.get(k)??null,setItem:(k,v)=>{kept.set(k,String(v));},removeItem:k=>{kept.delete(k);}},store=createStore(storage),a=planStore(store,'0001',2027),b=planStore(store,'0002',2027);
- assert.equal(a.put({id:'10',kind:'cut'}),true);a.put({id:'11',kind:'extend',years:2,first:9000});a.put({id:'10',kind:'tag'});assert.deepEqual(a.all(),[{id:'10',kind:'tag'},{id:'11',kind:'extend',years:2,first:9000}]);assert.deepEqual(b.all(),[]);assert.deepEqual(planStore(store,'0001',2028).all(),[]);
- assert.deepEqual(planStore(createStore(storage),'0001',2027).all(),a.all(),'still there next visit');
- for(const m of [{id:'x',kind:'cut'},{id:'1',kind:'trade'},{id:'1',kind:'extend',years:3},{id:'1',kind:'restructure',to:[1.5,2]},null])assert.equal(a.put(m),false);
- store.set('plan.0001.2027',[{id:'12',kind:'cut'},{id:'12',kind:'tag'},'junk',{kind:'cut'}]);assert.deepEqual(a.all(),[{id:'12',kind:'cut'}]);
- a.remove('12');assert.deepEqual(a.all(),[]);b.put({id:'9',kind:'cut'});b.clear();assert.deepEqual(b.all(),[]);assert.equal([...kept.keys()].some(k=>/plan\./.test(k)),false);
+test('one answer for one move: the Restructure, Extend and Tags pages and My plan agree on every contract of every team, a taxi player’s extension included',()=>{
+ let compared=0,taxi=0;const differ=[];
+ for(const id of TEAMS){
+  const t=officeTeam(pinned,id),planner=makePlanner(plannerInputs(pinned,t)),now=Date.parse(pinned.sourceCommitUtc);
+  for(const r of t.rows)for(const [old,move] of [[{kind:'cut'},{k:'cut'}],[{kind:'tag'},{k:'tag'}],[{kind:'extend',years:1},{k:'ext',years:1}],[{kind:'extend',years:2},{k:'ext',years:2}]]){
+   const a=evaluatePlan(t,[{id:r.id,...old}]),b=planner.evaluate({moves:[{id:r.id,...move}],pk:{},buys:[],cap:{}},{f:id,now}).items[0];if(!a.items[0].ok||!b.ok)continue;
+   const first=a.years[0];if(first.roomAfter===null||first.roomBefore===null||Array.isArray(b.d[1]))continue;
+   compared++;if(r.status==='taxi'&&old.kind==='extend')taxi++;if(first.roomAfter-first.roomBefore!==b.d[1])differ.push([id,r.id,old.kind,old.years,first.roomAfter-first.roomBefore,b.d[1]]);
+  }
+ }
+ assert.deepEqual(differ,[]);assert.ok(compared>900&&taxi>10,compared+' '+taxi);
 });

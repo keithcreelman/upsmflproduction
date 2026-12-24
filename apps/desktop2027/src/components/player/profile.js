@@ -79,7 +79,7 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
     if (!p) return root.replaceChildren(h('div', { class: 'pp-sheet' }, StatePanel({ kind: 'unavailable', title: 'This player isn’t in the league data right now.' })));
     const tab_ = current(), facts = factsFor(p, index, news, { whole: view.period === 'All weeks' }), bio = facts.who;
     const row = p.franchiseId && league.contracts ? officeTeam(league, p.franchiseId).rows.find((r) => r.id === p.id) : null;
-    const x = { p, index, snapshot: league, me: me(), view, facts, full, redraw, start, tab: (t) => choose(t, true), open: openAnother, starts: (r, a) => spelled(r, a, index.season),
+    const x = { p, index, snapshot: league, me: me(), view, facts, full, redraw, start, tab: (t) => choose(t, true), open: openAnother, starts: (r, a) => spelled(r, a, index.season), leave: go,
       compareTop: (others) => { const picks = comparison(me()); picks.clear(); [p, ...others].forEach((q) => picks.add(q.id)); go(sectionHref('players', 'Compare')); } };
     const next = nextGames(p, dataOf(facts.games), dataOf(facts.allowed), index.through)[0], mine = p.franchiseId === me(), status = p.franchiseId ? (p.rosterStatus === 'ROSTER' ? (mine ? 'your player' : 'active roster') : ROSTER_STATUS[p.rosterStatus]?.toLowerCase()) : 'available';
     const about = [bio?.age != null ? `Age ${bio.age}` : null, bio?.height, bio?.weight ? `${bio.weight} lb` : null, bio?.college, bio?.draft ? `NFL draft: ${bio.draft}` : null].filter(Boolean).join(' · ');

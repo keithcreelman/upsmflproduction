@@ -13,7 +13,8 @@ import {viewParts,keepView,sectionSlug} from '../kit/kit.js';
 import {RestructureView} from './restructure_view.js';
 import {ExtendView} from './extend_view.js';
 import {TagsView,tagLines} from './tags_view.js';
-const VIEWS=[{id:'player',label:'By player'},{id:'restructure',label:'Restructure'},{id:'tags',label:'Tags'},{id:'extend',label:'Extend'}];
+import {AllActions} from './action_states.js';
+const VIEWS=[{id:'all',label:'All actions'},{id:'player',label:'By player'},{id:'restructure',label:'Restructure'},{id:'tags',label:'Tags'},{id:'extend',label:'Extend'}];
 // What each open option starts. An extension or mid-year deal asks for its length, so it gets one button per length.
 /** The buttons one action offers: [{label,id,args,estimate}] for startAction. The player profile uses the same ones. */
 export function starts(r,a,season){
@@ -29,12 +30,13 @@ export function starts(r,a,season){
 }
 const list=(title,entries,empty)=>block(title,entries.length?h('ul',{class:'fo-list'},entries):h('p',{class:'muted'},empty));
 const entry=(label,tone,rows,lines)=>h('li',null,Chip(label,tone),h('div',null,rows.map(r=>h('div',{class:'fo-entry'},Name(r,{pos:true}),h('span',{class:'muted'},lines(r))))));
-export function ActionsTab(snapshot,team,{selected,onSelect}){
+export function ActionsTab(d,{selected,onSelect}){
+ const {snapshot,team}=d;
  let id=selected;const choose=v=>{id=v;onSelect(v);},body=h('div'),state={view:VIEWS.find(v=>sectionSlug(v.label)===viewParts()[0])?.id??VIEWS[0].id},tools=h('div',{class:'fo-tools'});
  const keep=()=>keepView('front-office','Contract Actions',sectionSlug(VIEWS.find(v=>v.id===state.view).label));
  const pick=()=>tools.replaceChildren(Segmented({name:'fo-actions',label:'Contract actions view',options:VIEWS,value:state.view,onChange:v=>{state.view=v;keep();draw();}}));
  const open=(view,player)=>{choose(player);state.view=view;keep();pick();draw();tools.querySelector('[aria-checked="true"]')?.focus();};
- const draw=()=>body.replaceChildren(...{player:()=>ByPlayer(team,{selected:id,onSelect:choose,open}),restructure:()=>RestructureView(team,{selected:id,onSelect:choose}),tags:()=>TagsView(snapshot,team),extend:()=>ExtendView(team,{selected:id,onSelect:choose})}[state.view]().filter(Boolean));
+ const draw=()=>body.replaceChildren(...{all:()=>AllActions(d,{open}),player:()=>ByPlayer(team,{selected:id,onSelect:choose,open}),restructure:()=>RestructureView(team,{selected:id,onSelect:choose}),tags:()=>TagsView(snapshot,team),extend:()=>ExtendView(team,{selected:id,onSelect:choose})}[state.view]().flat(3).filter(Boolean));
  pick();draw();
  return [tools,body];
 }

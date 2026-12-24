@@ -1,11 +1,11 @@
-// Generates the player identity CSS variables from tokens/player-tokens.json: 32 NFL teams' header colors and the sizes only player pages use.
+// Generates the player identity CSS variables from tokens/player-tokens.json: 32 NFL teams' header colors and the sizes only player pages and the Front Office use.
 // Kept apart from ups-tokens.json, whose CSS must stay equal to the reviewed v0.1.4 file. An element gets a team's colors from data-nfl="NE".
 const kebab = (s) => String(s).replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 const NAMES = ['from', 'to', 'text', 'muted', 'stripe', 'ring', 'avatar'];
 const vars = (o, names = NAMES) => names.filter((n) => o[n]).map((n) => `--ups-nfl-${n}: ${o[n]};`).join(' ');
 export function generatePlayerTokensCss(T) {
   const out = [`/* UPS player identity tokens v${T.version} — GENERATED from tokens/player-tokens.json by scripts/lib/player_tokens_css.mjs. Do not edit by hand. */`];
-  out.push(`:root {\n${[...Object.entries(T.size).map(([k, v]) => `--ups-player-${kebab(k)}: ${v};`), `--ups-player-glow: ${T.glow};`, `--ups-injury-bg: ${T.injury.bg};`, `--ups-injury-fg: ${T.injury.fg};`, `--ups-injury-out-bg: ${T.injury.outBg};`].map((l) => `  ${l}`).join('\n')}\n}`);
+  out.push(`:root {\n${[...Object.entries(T.size).map(([k, v]) => `--ups-player-${kebab(k)}: ${v};`), ...Object.entries(T.office).map(([k, v]) => `--ups-office-${kebab(k)}: ${v};`), '--ups-office-rail: 0px;', '--ups-office-top: 0px;', `--ups-player-glow: ${T.glow};`, `--ups-injury-bg: ${T.injury.bg};`, `--ups-injury-fg: ${T.injury.fg};`, `--ups-injury-out-bg: ${T.injury.outBg};`].map((l) => `  ${l}`).join('\n')}\n}`);
   const teams = [['', T.none], ...Object.entries(T.teams)];
   const rule = (scope, code, colors) => `${scope}[data-nfl${code ? `="${code}"` : ''}] { ${vars(colors)} }`;
   for (const [code, c] of teams) out.push(rule('', code, c.light));

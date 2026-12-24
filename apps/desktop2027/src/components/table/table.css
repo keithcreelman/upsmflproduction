@@ -50,5 +50,6 @@ th[aria-sort] .sortbtn { color: var(--ups-color-text-primary); }
 .wkbar i.b { background: transparent; border: var(--ups-border-width-hairline) dashed var(--ups-color-text-tertiary); box-sizing: border-box; }
 .frame-1024 { max-width: calc(var(--ups-min-desktop-width) - 2 * var(--ups-gutter)); }
 
+table.dt .dt-group th.is-free { max-width:0; overflow:visible; white-space:nowrap; } table.dt .dt-group:has(th.is-free) td { background:var(--ups-color-surface-sunken); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); }
 table.dt .dt-group th { background:var(--ups-color-surface-sunken); font-weight:var(--ups-weight-bold); color:var(--ups-color-text-primary); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); }
 .dt-group-toggle { background:transparent; border:0; color:var(--ups-color-accent-interactive); cursor:pointer; font:inherit; font-weight:var(--ups-weight-semibold); margin-left:var(--ups-space-3); }

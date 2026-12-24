@@ -71,9 +71,9 @@ test('Home and Front Office with league data: facts, filters, the shared profile
       await page.waitForTimeout(450);
       assert.equal(await page.evaluate(async()=>(await import('/js/core/app_state.js')).state.alertsReady),false);
       await page.goto(base+'/#/front-office');
-      const office=page.locator('.fo-real'),names=office.locator('.fo-roster tbody .fo-player,.fo-roster tbody .player-name button');
+      const office=page.locator('.fo-real'),names=office.locator('.fo-contracts tbody .player-name button');
       await office.waitFor();
-      assert.match(await page.locator('.kit-cap').innerText(),/2026 cap \$12,000 counted[\s\S]*\$288,000 room[\s\S]*Roster 1 of 30 · IR 1 · taxi 1/);
+      assert.match(await page.locator('.fo-head').evaluate(e=>e.textContent),/\$288,000[\s\S]*Active roster\s*1 of 30[\s\S]*Injured reserve\s*1 of 15[\s\S]*Taxi squad\s*1 of 10/);
       assert.equal(await names.count(),3);
       await clean();
       await names.first().click();
@@ -81,15 +81,15 @@ test('Home and Front Office with league data: facts, filters, the shared profile
       await page.keyboard.press('Escape');
       const section=async name=>{await page.getByRole('navigation',{name:'Front Office sections'}).getByRole('link',{name,exact:true}).click();await page.waitForFunction(n=>document.querySelector('#fo-panel-title')?.textContent===n,name);};
       await section('Contract Actions');
+      await office.getByRole('radio',{name:'By player',exact:true}).click();
       assert.match(await office.innerText(),/isn’t connected to the league/);
       for(const b of await office.locator('.fo-one .fo-go > button').all())assert.ok(await b.isDisabled());   // a button inside [data-view] only opens another view
       for(const view of ['Restructure','Tags','Extend']){await office.getByRole('radio',{name:view,exact:true}).click();for(const b of await office.getByRole('button',{name:/^Review/}).all())assert.ok(await b.isDisabled(),view);}
       await office.getByRole('radio',{name:'By player',exact:true}).click();
       await clean();
       await section('Draft Picks');
-      assert.equal(await office.locator('tbody tr').count(),6); // its own five and the one it received in the sample trade
-      await page.locator('#fo-pick-team').selectOption('all');
-      assert.equal(await office.locator('tbody tr').count(),60);
+      assert.equal(await office.locator('.fo-pick').count(),7); // its own six and the one it received in the sample trade
+      assert.equal(await office.getByRole('region',{name:/^Picks held by each team/}).locator('tbody tr').count(),12);
       await clean();
       await page.goBack();
       await page.waitForFunction(()=>document.querySelector('#fo-panel-title')?.textContent==='Contract Actions');

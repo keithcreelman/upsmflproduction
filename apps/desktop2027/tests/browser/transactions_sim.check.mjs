@@ -13,24 +13,25 @@ async function open(change = () => {}) {
   const server = simSite(L); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}`;
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }), page = await context.newPage(), errors = [], outside = [];
   page.setDefaultTimeout(6000); await page.clock.setSystemTime(L.now);
-  page.on('pageerror', (e) => errors.push(e.stack.slice(0, 400))); page.on('request', (r) => { if (!r.url().startsWith(base) && !/^(about|data|blob):/.test(r.url())) outside.push(r.url()); });
+  page.on('pageerror', (e) => errors.push(e.stack.slice(0, 400))); page.on('request', (r) => { if (!r.url().startsWith(base) && !/^(about|data|blob):/.test(r.url()) && !(r.resourceType() === 'image' && PICTURES.test(r.url()))) outside.push(r.url()); }); await context.route(PICTURES, (r) => r.abort());   // player photos and club logos: the two approved hosts, never really asked here
   await page.goto(`${base}/#MFL_USER_ID=${encodeURIComponent(SIGN_IN)}`); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
   const box = page.locator('.udlg');
   const at = {
     L, page, box, errors,
     to: (route) => page.evaluate((r) => { location.hash = `#/${r}`; }, route),
-    async pick(id, name) { await at.to('front-office/contract-actions'); await page.locator('#fo-action-player').selectOption(id); if (name) await page.locator('.fo-one').getByRole('button', { name, exact: true }).click(); },
+    async pick(id, name) { await at.to('front-office/contract-actions/by-player'); await page.locator('#fo-action-player').selectOption(id); if (name) await page.locator('.fo-one').getByRole('button', { name, exact: true }).click(); },
     says: (text) => box.getByText(text).first().waitFor(),
     /** Presses the confirming button twice in one go, as an impatient double click would, and returns the receipt. */
     async send(label) { await box.getByRole('button', { name: label, exact: true }).evaluate((b) => { b.click(); b.click(); }); await box.getByRole('button', { name: 'Close', exact: true }).last().waitFor(); await page.waitForFunction(() => !/Sending…/.test(document.querySelector('.udlg')?.textContent ?? '')); return box.innerText(); },
     async close() { await box.getByRole('button', { name: 'Close', exact: true }).last().click(); await box.waitFor({ state: 'detached' }); },
-    async room() { await at.to('front-office/roster-and-contracts'); return page.locator('.kit-cap').innerText(); },
+    async room() { await at.to('front-office/roster-and-contracts'); return page.locator('.fo-head').innerText(); },
     mine: (id) => L.teams[ME].find((p) => p.id === id),
   };
   at.end = async () => { assert.deepEqual(errors, []); assert.deepEqual(outside, [], 'nothing leaves this computer'); };
   at.stop = async (failed) => { if (failed) console.log('# on failure:', page.url(), errors, (await page.locator(await box.count() ? '.udlg' : 'main').innerText().catch(() => '')).slice(0, 900).replace(/\n+/g, ' | ')); await context.close(); await new Promise((r) => { server.close(r); server.closeAllConnections(); }); };
   return at;
 }
+const PICTURES = /^https:\/\/(a\.espncdn\.com|www48\.myfantasyleague\.com)\//;
 const flows = {
   'cut: refused, no answer, then done once with the new cap room': async (a) => {
     await a.pick('502', 'Cut'); await a.says('Cap charge: $1,500, 2027 season.'); await a.says('Can’t be undone.'); a.L.mode[ACTION] = 'refuse';
@@ -45,7 +46,7 @@ const flows = {
   },
   'injured reserve and back': async (a) => {
     await a.pick('503', 'Place on IR'); await a.says('50% of his salary counts while on injured reserve.'); let r = await a.send('Move to IR'); assert.match(r, /Done/); assert.match(r, /Cap room: \$[\d,]+ before, \$[\d,]+ now/); assert.match(r, /Injured reserve: 1 before, 2 now/); if (process.env.SIM_SHOT) await a.page.screenshot({ path: process.env.SIM_SHOT }); await a.close();
-    await a.page.locator('.kit-cap').getByText('IR 2').waitFor();   // the page that was behind the receipt is redrawn, without leaving it
+    await a.page.waitForFunction(() => /Injured reserve\s*2 of 15/.test(document.querySelector('.fo-limits')?.textContent));   // the page that was behind the receipt is redrawn, without leaving it
     await a.pick('503', 'Activate'); r = await a.send('Activate from IR'); assert.match(r, /Injured reserve: 2 before, 1 now/); await a.close(); assert.equal(a.L.count(ACTION), 2);
     await a.pick('502'); assert.equal(await a.page.locator('.fo-one').getByRole('button', { name: 'Place on IR' }).count(), 0, 'a healthy player isn’t offered');
   },
@@ -123,20 +124,21 @@ const flows = {
     await a.to('front-office/contract-actions/extend'); await p.locator('#fo-extend-player').selectOption('505'); await p.getByRole('button', { name: 'Review extension' }).click(); await check('Extend him');
     assert.equal(a.L.posts.length, 0, 'nothing was sent');
   },
-  'the plan: several moves, still there after a reload, removed and cleared, never sent': async (a) => {
-    const p = a.page, room = async () => (await p.locator('.fo-facts > div', { hasText: '2027 room' }).innerText()).replace(/\s+/g, ' '); await a.to('front-office/cap-plan/what-if');
-    const add = async (id, move) => { await p.locator('#fo-whatif-player').selectOption(id); if (move) await p.locator('#fo-whatif-move').selectOption(move); await p.getByRole('button', { name: /Add to plan|Replace his move/ }).click(); };
-    const start = await room(); await add('503', 'cut'); await add('502', 'tag'); await add('505', '1'); assert.notEqual(await room(), start); assert.equal(await p.getByRole('button', { name: /^Remove / }).count(), 3);
-    const kept = await room(); await p.reload(); await p.getByRole('button', { name: /^Remove / }).first().waitFor(); assert.equal(await p.getByRole('button', { name: /^Remove / }).count(), 3); assert.equal(await room(), kept);
-    await p.getByRole('button', { name: 'Remove Sample Extra 502' }).click(); assert.equal(await p.getByRole('button', { name: /^Remove / }).count(), 2); await p.getByRole('button', { name: 'Clear the plan' }).click(); assert.equal(await room(), start); assert.equal(a.L.posts.length, 0);
+  'the plan: several moves, still there after a reload, undone, taken out, and never sent': async (a) => {
+    const p = a.page, head = p.locator('.fo-bar .fo-fig').nth(1), room = async () => (await head.innerText()).replace(/\s+/g, ' '), moves = p.locator('.fo-body .fo-mv > li'), quick = p.locator('.fo-choices'); await a.to('front-office/cap-plan'); await head.waitFor();
+    const add = async (id, label) => { await p.locator('#fo-plan-player').selectOption(id); await quick.getByRole('button', { name: `Plan: ${label}, Sample Extra ${id}`, exact: true }).click(); await quick.getByRole('button', { name: `Take out of your plan: ${label}, Sample Extra ${id}`, exact: true }).waitFor(); await p.keyboard.press('Escape'); await quick.waitFor({ state: 'detached' }); };
+    const start = await room(); await add('503', 'Cut now'); await add('502', 'Tag'); await add('505', 'Extend one year'); assert.notEqual(await room(), start); assert.equal(await moves.count(), 3);
+    const kept = await room(); await p.reload(); await moves.first().waitFor(); assert.equal(await moves.count(), 3); assert.equal(await room(), kept);
+    await p.getByRole('button', { name: /^Remove: Sample Extra 502/ }).click(); assert.equal(await moves.count(), 2); await p.getByRole('button', { name: 'Undo', exact: true }).click(); assert.equal(await moves.count(), 3); assert.equal(await room(), kept);
+    for (let i = 3; i; i--) await p.getByRole('button', { name: /^Remove: / }).first().click(); assert.equal(await moves.count(), 0); assert.equal(await room(), start); assert.equal(a.L.posts.length, 0);
   },
   'the league’s own answers: its prices, limits, charges and dates on the pages, and a note only as text': async (a) => {
     const p = a.page, one = p.locator('.fo-one'); await a.pick('502'); await one.getByText('This is the league’s price. This site had worked out $2,083.').waitFor(); await one.getByText('You have used 1 of your 4 this season.').waitFor();
     await one.getByRole('button', { name: 'Cut', exact: true }).click(); await a.says('Cap charge: $1,500, 2027 season.'); await a.says('This site had worked out $2,083. The league’s price is the one used.'); await a.box.getByRole('button', { name: 'Cancel' }).click();
     await a.to('front-office/contract-actions/extend'); await p.locator('#fo-extend-player').selectOption('500'); await p.getByText('This is the league’s price.').waitFor();
     await a.to('front-office/contract-actions/restructure'); await p.locator('#fo-restructure-player').selectOption('503'); await p.getByText('Restructures used this season: 1 of 3.').waitFor();
-    for (const route of ['cap-plan', 'adjustments-and-penalties']) { await a.to(`front-office/${route}`); for (const x of [/P201 · cut Sun Sep 20, 2026/, /First missed nomination/, 'Not priced yet, so not in this total: P204.']) await p.locator('#ups-main').getByText(x).first().waitFor(); }
-    await a.to('front-office/cap-plan'); await p.getByText('2026 contract deadlines', { exact: true }).waitFor(); await p.getByText('First used in 2027, by the 2025 class.').waitFor();
+    for (const route of ['cap-plan/dates', 'adjustments-and-penalties']) { await a.to(`front-office/${route}`); for (const x of [/P201 · cut Sun Sep 20, 2026/, /First missed nomination/, 'Not priced yet, so not in this total: P204.']) await p.locator('#ups-main').getByText(x).first().waitFor(); }
+    await a.to('front-office/cap-plan/dates'); await p.getByText('2026 contract deadlines', { exact: true }).waitFor(); await p.getByText('First used in 2027, by the 2025 class.').waitFor();
     await a.to('market/trade-war-room/offers'); await p.locator('.market-offer-note').waitFor(); assert.equal(await p.locator('.market-offer-note').innerText(), 'Note: Deal? <b>now</b>'); assert.equal(await p.locator('.market-offer-note b').count(), 0);
     assert.equal(a.L.posts.length, 0);
   },
@@ -144,7 +146,7 @@ const flows = {
     const p = a.page, main = p.locator('#ups-main'), read = () => main.innerText();
     for (let i = 0; i < 2; i++) {
       await a.pick('502'); await p.locator('.fo-one').getByText('how many you have used isn’t available here yet.').waitFor(); await p.locator('.fo-one').getByRole('button', { name: 'Cut', exact: true }).click(); await a.says(/can’t be done here yet: the cut price can’t be read safely|This site’s own|Worked out here/); await a.box.getByRole('button').last().click(); await a.box.waitFor({ state: 'detached' });
-      await a.to('front-office/cap-plan'); await p.locator('.fo-real table').first().waitFor(); assert.doesNotMatch(await read(), /Already charged|2026 contract deadlines/); await a.to('front-office/adjustments-and-penalties'); await main.getByText(/Traded salary and fines for 2027 aren’t available here yet/).waitFor();
+      await a.to('front-office/cap-plan/dates'); await p.locator('.fo-body table').first().waitFor(); assert.doesNotMatch(await read(), /Already charged|2026 contract deadlines/); await a.to('front-office/adjustments-and-penalties'); await main.getByText(/Traded salary and fines for 2027 aren’t available here yet/).waitFor();
       await a.to('market/free-agents'); await main.getByText('Whether first-come adds are open can’t be checked here yet. If they are, add the player on MFL.').waitFor(); await p.getByRole('button', { name: 'Bid on Sample Free Agent 1' }).waitFor();
       await a.to('market/trade-war-room/offers'); await main.getByText('Your offers can’t be listed here yet').waitFor(); await a.to('front-office/contract-actions/extend'); await p.locator('#fo-extend-player').selectOption('500'); assert.doesNotMatch(await read(), /league’s price\./);
     }
@@ -174,7 +176,7 @@ const TWO = { salary: '20000', contractYear: '2', contractInfo: 'CL 2| TCV 40K| 
 const january = (L) => { L.now = Date.parse('2027-01-09T15:00:00Z'); L.sign('503', THREE); L.sign('505', { contractYear: '2', contractInfo: 'CL 2| TCV 10K| AAV 5K| Y1-5K, Y2-5K' }); };
 const setup = { 'restructure: refused, no answer, then done once, and the cap moves': (L) => { L.deadline('2026-12-30'); L.sign('503', TWO); L.patch = OPEN; }, 'loaded extension: refused, no answer, then done once with both years': (L) => { L.twoYears = true; },
   'tag: refused, no answer, then done once at the price worked out here': (L) => { L.deadline('2026-12-30'); L.asKicker('504'); L.sign('504', { contractYear: '0' }); L.patch = { ...OPEN, '/js/data/tag_baseline_2026.js': [['season:2026,', 'season:2025,'], ["'10266:DT", "'504:PK:5000:v 10266:DT"]] }; },
-  'January 9: a restructure, a tag and an extension can be reviewed, and nothing goes out': january, 'the plan: several moves, still there after a reload, removed and cleared, never sent': january,
+  'January 9: a restructure, a tag and an extension can be reviewed, and nothing goes out': january, 'the plan: several moves, still there after a reload, undone, taken out, and never sent': january,
   'the league’s own answers: its prices, limits, charges and dates on the pages, and a note only as text': (L) => { L.deadline('2026-12-30'); L.sign('503', TWO); offered(L); L.offers.incoming[0].comment = 'Deal? <b>now</b> [UPS_TWB_META:abc_-9]'; },
   'before the league server has the answers: every page as it was, each address asked once, and no review pretends': (L) => { L.released = false; }, 'an answer that fails: this site’s own figure stays, and a review says it didn’t load': (L) => { L.down.add('/api/read/cut-prices'); },
   'first-come add with a drop': (L) => { L.window = 'fcfs'; }, 'trade: an offer to me, accepted': offered, 'trade: an offer to me, declined': offered, 'trade: an offer to me, countered': offered,
@@ -191,7 +193,7 @@ test('Simulated transactions, start to finish', { skip: !tools, concurrency: 4 }
   } finally { await browser.close(); }
 });
 
-test('Off-season views on January 9: accessible in every theme, no sideways scroll on a phone, and nothing unknown shown as a number', { skip: !tools || !!only, timeout: 85000 }, async () => {
+test('Off-season views on January 9: accessible in every theme, no sideways scroll on a phone, and nothing unknown shown as a number', { skip: !tools || !!only, timeout: 110000 }, async () => {
   const L = simLeague(); january(L); const server = simSite(L); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}`, found = []; const b = await tools.pw.chromium.launch();
   try {
     await Promise.all([...THEMES.map((t) => [t, 1280]), ['light', 375], ['dark', 320]].map(async ([theme, width]) => {
@@ -199,7 +201,7 @@ test('Off-season views on January 9: accessible in every theme, no sideways scro
       await page.addInitScript((t) => localStorage.setItem('ups2.f0.prefs', JSON.stringify({ theme: t, pos: 'vibrant', density: 'comfortable', motion: 'system' })), theme);
       await page.goto(`${base}/#MFL_USER_ID=${encodeURIComponent(SIGN_IN)}`); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
       for (const [route, ready, act] of [['contract-actions/restructure', '#fo-restructure-player', async () => { await page.locator('#fo-restructure-player').selectOption('503'); await page.locator('#fo-year-0').fill('10000'); }], ['contract-actions/tags', '[data-pick]', async () => { await page.getByRole('button', { name: 'Pick Sample Extra 502', exact: true }).click(); }],
-        ['contract-actions/extend', '#fo-extend-player', async () => { await page.locator('#fo-extend-player').selectOption('505'); await page.getByRole('radio', { name: 'Two years, loaded' }).click(); }], ['cap-plan/what-if', '#fo-whatif-player', async () => { await page.getByRole('button', { name: 'Add to plan' }).click(); }], ['cap-plan', '.fo-real table', async () => {}], ['adjustments-and-penalties', '.fo-real', async () => {}]]) {
+        ['contract-actions/extend', '#fo-extend-player', async () => { await page.locator('#fo-extend-player').selectOption('505'); await page.getByRole('radio', { name: 'Two years, loaded' }).click(); }], ['cap-plan', '#fo-plan-player', async () => { await page.locator('#fo-plan-player').selectOption('503'); await page.locator('.fo-choices').getByRole('button', { name: /^Plan: Cut after/ }).click(); await page.keyboard.press('Escape'); }], ...['compare', 'trade', 'teams', 'contracts', 'dates'].map((x) => [`cap-plan/${x}`, '.fo-body table', async () => {}]), ['adjustments-and-penalties', '.fo-real', async () => {}]]) {
         await page.evaluate((r) => { location.hash = `#/front-office/${r}`; }, route); await page.locator(ready).first().waitFor(); await act();
         const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), text = await page.locator('#ups-main').innerText(); if (wide > 0) say(`${route}: ${wide}px sideways`); if (/NaN|undefined|null\b|Vet-|\bTCV\b|\bAAV\b/.test(text)) say(`${route}: a code or a broken value`);
         for (const v of await runAxe(page, tools.axeSource)) say(`${route}: ${v.id} ${v.nodes[0]}`);

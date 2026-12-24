@@ -4,7 +4,7 @@ import { liveRead, connected } from '../kit/act.js';
 import { bioOf } from '../../data/player_stats.js';
 
 const answers = new Map(), waiting = new Set();
-const idOf = (name, args) => `${name}:${args.group ?? args.playerId ?? args.week ?? ''}:${args.through ?? ''}`;
+const idOf = (name, args) => `${name}:${args.group ?? args.playerId ?? args.ids ?? args.week ?? ''}:${args.through ?? ''}`;
 const usable = (r) => r && (r.state === 'ready' || r.state === 'stale') && r.data != null;
 const FRESH = 60 * 1000;   // the reads layer keeps its own ages; this only stops a redraw from asking again at once
 /** ask(name, args) -> the newest answer for it: { state, data?, readAt?, why? }. onNews() is called when a later answer arrives. */

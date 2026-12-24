@@ -4,14 +4,17 @@ import {Button} from '../controls/controls.js';
 import {DataTable} from '../table/table.js';
 import {canStart,startAction,actionNote} from '../kit/act.js';
 import {store} from '../../core/store.js';
-import {evaluatePlan,planStore} from '../../data/plan.js';
+import {evaluatePlan} from '../../data/plan.js';
+import {planBook,fromOlder} from '../../data/plans.js';
 import {LIMITS} from '../../data/restructure.js';
 import {notOpenYet} from '../../data/cap_season.js';
 import {contractType} from '../../format/index.js';
 import {money} from './parts.js';
 import {openingWords} from '../../data/cap_team.js';
 export const typeWords=status=>{const t=contractType(status);return [t.label,...t.modifiers.map(m=>m.toLowerCase())].join(' · ');};
-export const plansFor=team=>planStore(store,team.franchiseId,team.off.season);
+/** Puts a move worked out here into the plan that is open. A player has one of each kind, and only a restructure can go with another move. */
+export const plansFor=team=>({put:m=>{const book=planBook(store,team.franchiseId,team.season+1),[move]=fromOlder([m]);if(!move)return false;
+ book.setMoves(book.plan.moves.filter(z=>z.k==='trade'||z.id!==move.id||z.k!==move.k&&[z.k,move.k].includes('rs')&&[z.k,move.k].some(k=>k==='ext'||k==='mym')).concat(move));return book.kept;}});
 /** A salary box. onInput gets whole dollars, or null while what is typed isn't a number. */
 export const salaryBox=(id,label,value,onInput,describedBy)=>h('label',{class:'fo-field',for:id},label,h('input',{id,class:'field num',type:'number',inputmode:'numeric',min:LIMITS.step,step:LIMITS.step,value,'aria-describedby':describedBy||null,on:{input:e=>{const t=e.target.value.trim();onInput(/^\d+$/.test(t)?Number(t):null);}}}));
 /** checks: [ok (true, false, or null for not known), words]. The result is in words, never color alone. */
@@ -34,5 +37,5 @@ export function Buttons(team,{label,id,args,estimate,move,ready,open=team.off.op
  const said=h('span',{class:'muted',role:'status'}),off=team.off;
  const note=open!==true?'You can plan now. '+(later??(open===null?'The day reviews open isn’t set.':'Reviews open '+openingWords(off)+'.')):[actionNote(team.franchiseId),(args?.season??args?.forSeason)>team.season?notOpenYet(off.season):null].filter(Boolean).join(' ');
  return [h('div',{class:'fo-tools-end'},id?Button({label,variant:'pri',disabled:!ready||open!==true||!canStart(team.franchiseId),describedBy:'fo-deal-note',onClick:e=>startAction({id,args,estimate,opener:e.currentTarget})}):null,
-  Button({label:'Add to Cap Plan',disabled:!ready,onClick:()=>{const kept=plansFor(team).put(move);said.textContent=kept?'Added to your plan. See Cap Plan, What if.':'Added for this visit only: this browser won’t save it.';}}),said),h('p',{class:'muted cap',id:'fo-deal-note'},note)];
+  Button({label:'Add to Cap Plan',disabled:!ready,onClick:()=>{const kept=plansFor(team).put(move);said.textContent=kept?'Added to your plan. See Cap Plan.':'Added for this visit only: this browser won’t save it.';}}),said),h('p',{class:'muted cap',id:'fo-deal-note'},note)];
 }

@@ -11,6 +11,7 @@ import { dateLabel, timeLabel, snapshotDateLabel, moneyExact, contractType } fro
 import { POSITION_WORDS, LOG_COLUMNS, LAST_WEEK, logRows, sumWeeks, sumBoxes, inPool, statRows, signature, nextGames, opponentText, recentForm, payFacts, beside } from '../../data/player_stats.js';
 import { dataOf } from './facts.js';
 import { canStart, actionNote } from '../kit/act.js';
+import { Choices } from '../front_office/choices.js';
 
 export const TABS = Object.freeze(['Overview', 'Performance', 'Game log', 'Contract', 'Schedule', 'History']);
 const DASH = '—', one = (v) => (v == null ? DASH : v.toFixed(1)), money = (v) => Money({ value: v }), exact = (v) => (v < 0 ? '−' : '') + moneyExact(Math.abs(v));
@@ -239,7 +240,7 @@ export function body(x, tab) {
   const two = (a, b) => (x.full ? [h('div', { class: 'pp-two' }, h('div', null, a), h('div', null, b))] : [...a, ...b]);
   if (tab === 'Performance') return [statistics(x, true), ...two([career(x)], [peers(x)])];
   if (tab === 'Game log') return [chart(x), gameLog(x)];
-  if (tab === 'Contract') return two([contract(x), choices(x)], [terms(x), pastContracts(x), trail(x)]);
+  if (tab === 'Contract') return two([contract(x), Choices(x), choices(x)], [terms(x), pastContracts(x), trail(x)]);
   if (tab === 'Schedule') return x.full ? two([schedule(x)], [next(x)]) : [next(x), schedule(x)];
   if (tab === 'History') return two([career(x)], [pastContracts(x), trail(x)]);
   const scored = x.p.finishes.some((f) => f.points !== null);

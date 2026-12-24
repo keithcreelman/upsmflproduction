@@ -77,11 +77,11 @@ test('Connected site: sign in, live updates, reviewed actions, and nothing but p
 
     // the live answer replaced the saved copy everywhere
     assert.match(await page.locator('#home-snapshot').innerText(), /\$204,000 room/, 'limit 300 less 94 in salaries less 2 in adjustments'); assert.match(await page.locator('#spotlight').innerText(), /33\.5/); await page.locator('#home-snapshot').getByText('1 bid in 1 group').waitFor(); await axe();
-    await to('front-office/roster-and-contracts'); assert.match(await page.locator('.kit-cap').innerText(), /\$96,000 counted[\s\S]*\$204,000 room/); assert.match(await page.locator('.fo-page').innerText(), /\$9K/); await axe();
+    await to('front-office/roster-and-contracts'); assert.match(await page.locator('.fo-head').innerText(), /\$204,000\s*2026 room/); assert.match(await page.locator('.fo-page').innerText(), /\$9K/); await axe();
     await to('front-office/adjustments-and-penalties'); assert.match(await page.locator('.fo-page').innerText(), /Cut penalty[\s\S]*\$2,000/); assert.doesNotMatch(await page.locator('.fo-page').innerText(), /Some Name/);
 
     // a cut: checked, reviewed, and stopped at the send
-    await to('front-office/contract-actions'); await page.locator('#fo-action-player').selectOption(league.star.playerId); await page.locator('.fo-one').getByRole('button', { name: 'Cut', exact: true }).click();
+    await to('front-office/contract-actions/by-player'); await page.locator('#fo-action-player').selectOption(league.star.playerId); await page.locator('.fo-one').getByRole('button', { name: 'Cut', exact: true }).click();
     await dialog.getByText('Worked out here').waitFor(); await axe(); await dialog.getByRole('button', { name: 'Cut', exact: true }).click(); await dialog.getByText('Nothing was sent').waitFor(); await finish();
 
     // a bid: each mistake is named, then reviewed, then stopped

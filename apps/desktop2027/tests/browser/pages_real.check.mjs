@@ -7,7 +7,7 @@ import { loadTools, runAxe, THEMES } from './harness.mjs';
 import { createLocalPreview } from '../../scripts/preview_standings.mjs';
 import { season } from './sample_league.mjs';
 const tools = loadTools();
-const PAGES = ['home', ...['roster-and-contracts', 'cap-plan', 'contract-actions', 'draft-picks', 'adjustments-and-penalties', 'activity-and-history', 'contract-actions/restructure', 'contract-actions/tags', 'contract-actions/extend', 'cap-plan/what-if'].map((x) => 'front-office/' + x), 'rookie-draft', 'auctions', 'statistics', 'rules-help', 'ups-center', 'settings', 'about', 'calendar', 'players', 'market', 'game-day', 'league'];
+const PAGES = ['home', ...['roster-and-contracts', 'cap-plan', 'contract-actions', 'draft-picks', 'adjustments-and-penalties', 'activity-and-history', 'contract-actions/restructure', 'contract-actions/tags', 'contract-actions/extend', 'cap-plan/plan', 'cap-plan/saved', 'cap-plan/compare', 'cap-plan/trade', 'cap-plan/teams', 'cap-plan/contracts', 'cap-plan/dates'].map((x) => 'front-office/' + x), 'rookie-draft', 'auctions', 'statistics', 'rules-help', 'ups-center', 'settings', 'about', 'calendar', 'players', 'market', 'game-day', 'league'];
 const BUILD_WORDS = /\b(?:issue #?\d|PR \d|Gate \d|snapshot|verified read-only|simulated|sample scenario|illustrative|TODO|undefined|NaN|\[object)\b/i;
 test('Every page with league data: opens, stays inside the site, accessible in every theme, nothing left from the samples', { skip: !tools, timeout: 110000 }, async () => {
   const { s } = season(), server = createLocalPreview(s, { reviewZip: null }); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + server.address().port, found = []; let browser;

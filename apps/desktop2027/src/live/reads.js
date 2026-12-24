@@ -14,7 +14,7 @@ export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contra
   // the league's own answers (answers.js): "unavailable" until the league server has them, and asked only by the page that needs one
   myOffers: MIN, addsNow: MIN, cutPrices: 5 * MIN, extensionTerms: 5 * MIN, midYear: 5 * MIN, restructures: 5 * MIN, deadlines: 60 * MIN,
   // one player's page: who he is, his earlier seasons, his weekly statistics, everyone's season statistics at his position, the NFL schedule and what defenses allow
-  playerBio: 6 * 60 * MIN, playerSeasons: 6 * 60 * MIN, playerBox: 30 * MIN, positionPool: 60 * MIN, nflGames: 30 * MIN, allowed: 60 * MIN });
+  playerBio: 6 * 60 * MIN, playerBios: 6 * 60 * MIN, playerSeasons: 6 * 60 * MIN, playerBox: 30 * MIN, positionPool: 60 * MIN, nflGames: 30 * MIN, allowed: 60 * MIN });
 const OWN = ['myOffers', 'addsNow', 'cutPrices', 'extensionTerms', 'midYear', 'restructures', 'deadlines', 'nextSeason'];
 const PERSONAL = ['myBids', ...OWN];   // the signed-in owner's own: dropped the moment the sign-in changes
 const CORE = ['league', 'rosters', 'contracts', 'adjustments'];
@@ -193,6 +193,8 @@ export function createReads({ phone, now = Date.now }) {
     },
     // MFL's own page for one player. plain() keeps his details and drops anything about an owner.
     playerBio: async (args, force) => (args.playerId == null ? noPlayer : shaped(await loader.loadBio(args.playerId, force), (d) => ({ ...plain(d), twitter_username: d.twitter_username ?? null }))),
+    // The same details for up to 80 players at once, so a table can show ages: { players: { id: row } }. ids: '1,2,3'.
+    playerBios: async (args) => (!/^\d+(,\d+){0,79}$/.test(args.ids ?? '') ? noPlayer : shaped(await plainRead('bio', args.ids, 'player details'), (d) => ({ players: Object.fromEntries(arr(d.players?.player).map((p) => [String(p.id), plain(p)])) }))),
     // Every finished season on record, both ranks as stored. A rank that is still being checked is left out.
     playerSeasons: async (args) => { const id = known(args.playerId); if (id === null) return noPlayer;
       return shaped(await plainRead('seasons', id, 'past seasons'), (d) => (d.ok !== true || Number(d.mfl_id) !== id ? null : { through: known(d.loaded_through), seasons: arr(d.seasons).map((r) => {

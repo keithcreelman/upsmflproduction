@@ -1,0 +1,591 @@
+// The cap planner's rules, with no page code. Nothing here can send anything.
+//
+// An amount is a number when it is known and [least, most] when it isn't. null on either side means nobody knows how far it goes.
+// Unknown is never $0: a missing price leaves the room at "At most ...", never at a number that looks settled.
+//
+//   make(D) -> {evaluate, capture, recheck, terms, held, start, one, pickKey, players}     D comes from planner_inputs.js
+//
+// Seasons are places in a list: 0 is this season, 1 the next one, then 2 and 3. A move is one of:
+//   {k:'cut', id, at:'now'|'end'}   {k:'ext', id, years:1|2, first?}   {k:'tag', id}   {k:'mym', id, years:2|3}   {k:'opt', id}
+//   {k:'up', id}   {k:'rs', id, to:[dollars, one per year left]}   {k:'trade', fid, out, in, po, pi, cs, cg}
+// po and pi are pick keys you send and get; cs and cg are traded salary you send and get.
+import {moneyExact,rookieSalary,rookieSalaryRange} from '../format/index.js';
+import {firstYearLeast,LIMITS as LOADING} from './restructure.js';
+import {RULES as ROSTER} from './cap_team.js';
+import {tagSide} from './tag_prices.js';
+
+// ---------- the season and the limits ----------
+/** The season being played. Every other season here is counted from it. */
+export const SEASON=2026;
+const NEXT=SEASON+1;
+/** The seasons a plan can change. */
+export const YEARS=Object.freeze([NEXT,NEXT+1,NEXT+2]);
+/** The cap limit. For the seasons after next it is an assumption the owner can change (plan.cap). */
+export const CAP=300000;
+export const LIM=Object.freeze({loaded:LOADING.loaded,three:6,mym:ROSTER.midYearDeals,restructures:LOADING.restructures,tags:1,min:ROSTER.rosterMin,max:ROSTER.rosterMax,taxi:10,floor:ROSTER.floor,qb:5,taxiIdp:1,ir:15});
+/** The rule set these limits came from. A saved scenario keeps this name, so a later change of rules can be pointed out. */
+export const RULES='UPS rules read Dec 24, 2026';
+const DAY=864e5,ALL=[0,1,2,3];
+
+// ---------- amounts ----------
+export const lo=a=>Array.isArray(a)?a[0]:a;
+export const hi=a=>Array.isArray(a)?a[1]:a;
+export const known=a=>!Array.isArray(a)&&a!=null;
+const range=(least,most)=>least!=null&&least===most?least:[least,most];
+const plus=(a,b)=>a==null||b==null?null:a+b;
+const minus=v=>v==null?null:-v;
+const halved=v=>v==null?null:v/2;
+export const add=(a,b)=>range(plus(lo(a),lo(b)),plus(hi(a),hi(b)));
+export const neg=a=>range(minus(hi(a)),minus(lo(a)));
+export const sub=(a,b)=>add(a,neg(b));
+const half=a=>range(halved(lo(a)),halved(hi(a)));
+const sum=list=>list.reduce((a,b)=>a+b,0);
+export const usd=moneyExact;
+/** An amount in words: "$5,000", "$5,000 to $15,000", "At least $5,000", "At most $5,000", "Not known". */
+export function words(a){
+ if(known(a))return usd(a);
+ const least=lo(a),most=hi(a);
+ if(least==null&&most==null)return 'Not known';
+ if(least==null)return 'At most '+usd(most);
+ if(most==null)return 'At least '+usd(least);
+ return usd(least)+' to '+usd(most);
+}
+
+// ---------- words, dates and picks ----------
+const eastern=o=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',...o});
+const MOMENT=eastern({weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),DATE=eastern({month:'short',day:'numeric',year:'numeric'});
+/** Milliseconds -> "Wed, Dec 23, 7:58 PM ET" */
+export const when=ms=>MOMENT.format(new Date(ms))+' ET';
+/** "2027-05-27" -> "May 27, 2027" */
+export const day=d=>DATE.format(new Date(d+'T17:00:00Z'));
+/** Has this day ended, Eastern time? A date nobody has set hasn't passed. Every date here falls in daylight time. */
+const after=(d,now)=>!!d&&now>Date.parse(d+'T23:59:59-04:00');
+export const pickKey=p=>p.y+'-'+p.r+'-'+p.o;
+/** A round 1 salary by its place in the round. */
+export const R1=slot=>rookieSalary({round:1,pick:slot});
+/** What a pick costs each season. Round 1 is a range until its place is known. */
+export function pickCost(round,slot){
+ if(round>1)return rookieSalary({round,pick:1});
+ const {min,max}=rookieSalaryRange(1);
+ return R1(slot)??[min,max];
+}
+/** The least one year of an uneven contract may be: 20% of the total, up to the next $1,000. */
+export const firstLeast=firstYearLeast;
+export const sideOf=tagSide;
+/** A planned auction buy that can be counted: whole thousands, one to three years. */
+export const goodBuy=b=>Number.isInteger(b.amt)&&b.amt>=1000&&b.amt%1000===0&&[1,2,3].includes(b.years??1);
+const DEFENDERS=['DL','LB','DB'];
+export const DID=Object.freeze({cut:'being cut',ext:'being extended',tag:'being tagged',mym:'getting a mid-year deal',opt:'using the rookie option',rs:'being restructured',out:'being traded away',get:'coming in a trade',up:'moving up from taxi'});
+/** What a player may already have had done, earlier in the same plan, for each move still to be allowed. */
+export const AFTER=Object.freeze({cut:['get','up'],ext:['get','up'],tag:['get','up'],mym:['up'],opt:['get','up','rs'],rs:['get','up','ext','mym','opt'],up:['get'],out:['ext','tag','mym','rs','opt','up','get'],get:[]});
+const PLACE={ROSTER:'the active roster',INJURED_RESERVE:'injured reserve',TAXI_SQUAD:'the taxi squad'};
+const LIMIT_WORDS={cap:'The cap limit',floor:'The cap floor',loaded:'The most loaded contracts',three:'The most three-year contracts',mym:'The most mid-year deals',restructures:'The most restructures',tags:'Tags on each side',min:'The fewest players',max:'The most players',taxi:'The most taxi players',qb:'The most quarterbacks'};
+
+// ---------- one contract inside a plan ----------
+// {id, pos, y: salary by season, ld: loaded (1, 0, null can't be told), rk: rookie contract, pickup: rookie contract that didn't come from the Rookie Draft,
+//  taxi, ir, did: what the plan has done so far, up: first season off the taxi squad, inn: came in a trade, ghost: gone after this season}
+// nl, nld and nrk are years left, loaded and rookie for THIS season's limits, which an off-season move never changes.
+/** A season past the end of a contract costs a true $0. */
+const payIn=(r,k)=>r.y[k]==null?0:r.y[k];
+/** On the taxi squad in season k? The added years of an extension are always on the active roster. */
+const onTaxi=(r,k)=>r.taxi&&!(r.up&&k>=r.up);
+/** What a contract counts in season k. For an extended taxi player the rules don't say what happens before the added years, so that is a range. */
+function pay(r,k){
+ const salary=payIn(r,k);
+ if(onTaxi(r,k))return r.up&&r.y[k]!=null?[0,salary]:0;
+ return k===0&&r.ir?half(salary):salary;
+}
+const total=(state,k)=>[...state.values()].reduce((a,r)=>add(a,pay(r,k)),0);
+/** A rookie contract signed at auction or off waivers in the player's NFL rookie season. */
+const isPickup=status=>/^Rookie-(?!Draft|Ext)/.test(status??'');
+/**
+ * Left out of the six three-year contracts? A rookie contract issued in the player's NFL rookie season is, however the player was acquired
+ * (commissioner ruling, December 23, 2026). The contract decides, not the player: once it is extended it counts like any other.
+ */
+const exempt=(r,rookie)=>!!rookie||r.pickup&&!r.did.includes('ext');
+/** How one contract counts in season k, or null when it doesn't. */
+function standing(r,k){
+ if(k===0)return r.nl==null?null:{taxi:r.taxi,loaded:r.nld,left:r.nl,exempt:exempt(r,r.nrk)};
+ return r.y[k]==null||r.ghost?null:{taxi:onTaxi(r,k),loaded:r.ld,left:r.y.length-k,exempt:exempt(r,r.rk)};
+}
+/** Everything a limit is checked against, for one season. A contract counts toward the six only while it has three years left. */
+function limits(state,k){
+ const n={loaded:0,unknown:0,three:0,players:0,taxi:0,taxiIdp:0};
+ for(const r of state.values()){
+  const s=standing(r,k);
+  if(!s)continue;
+  // This season the 27 to 30 is the active roster, and a player on injured reserve isn't on it (league_context_v1.md §B3).
+  if(!s.taxi){if(!(k===0&&r.ir))n.players++;}
+  else{n.taxi++;if(DEFENDERS.includes(r.pos))n.taxiIdp++;}
+  if(s.loaded===1)n.loaded++;
+  else if(s.loaded==null)n.unknown++;
+  if(s.left===3&&!s.exempt)n.three++;
+ }
+ return n;
+}
+
+// ---------- next season's lineup ----------
+const STARTERS={QB:1,RB:2,WR:2,TE:1,PK:1,PN:1,DL:2,LB:2,DB:2},SPOTS=18;
+/** The starting spots the signed players and planned buys can fill next season. */
+function lineup(state,buys){
+ const n={};let none=0;
+ const count=pos=>{if(!pos)none++;else n[pos]=has(pos)+1;};
+ const has=pos=>n[pos]===undefined?0:n[pos];
+ for(const b of buys)count(b.pos);
+ for(const r of state.values())if(r.y[1]!=null&&!onTaxi(r,1))count(r.pos);
+ const extra=pos=>Math.max(0,has(pos)-STARTERS[pos]),short={};
+ for(const [pos,need] of Object.entries(STARTERS))if(has(pos)<need)short[pos]=need-has(pos);
+ // two flex spots (RB, WR, TE), one superflex (those or a QB), one more defender
+ const skill=extra('RB')+extra('WR')+extra('TE');
+ const flex=Math.max(0,2-skill),sf=Math.max(0,1-extra('QB')-Math.max(0,skill-2)),df=Math.max(0,1-extra('DL')-extra('LB')-extra('DB'));
+ return {n,none,need:{...STARTERS},short,flex,sf,df,filled:SPOTS-sum(Object.values(short))-flex-sf-df};
+}
+
+// ---------- small helpers ----------
+const copy=v=>JSON.parse(JSON.stringify(v));
+const same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
+const no=(why,kind='rule')=>({ok:false,why,kind});
+const capOf=(plan,k)=>k===0?CAP:plan.cap?.[SEASON+k]??CAP;
+const playersIn=moves=>new Set(moves.flatMap(m=>m.k==='trade'?[...(m.out??[]),...(m.in??[])]:[m.id]));
+/** A count with nothing known about what was used before this plan is "at least" this many. */
+const countOf=(used,here)=>known(used)?used+here:[here,null];
+
+/**
+ * D: {fid, now, asOf, season, players:[{id,n,pos,st,fid,win:[[kind, closes, opens in words]]}], x:{player id: contract}, booked:{fid: amount, or null},
+ *     picks:[{y,r,o,h}] or null, used:{mym:{fid:n}, rsNext:{fid:n}}, cal:{key:date}, opens:{at}, names:{fid:name}, room:{fid: room this season}}
+ */
+export function make(D){
+ const BY=new Map(D.players.map(p=>[p.id,p])),TEAM=new Map();
+ for(const p of D.players)if(p.fid)TEAM.set(p.fid,[...(TEAM.get(p.fid)??[]),p]);
+ const roster=f=>TEAM.get(f)??[],signed=f=>roster(f).filter(p=>D.x[p.id]);
+ /** Counting against the cap, with no contract on record: what the player costs is unknown, never $0. */
+ const unread=f=>roster(f).filter(p=>!D.x[p.id]);
+ /** One team's counts. A player with no contract on record still fills a spot this season. */
+ const tally=(f,state,k)=>{const n=limits(state,k);if(k===0)n.players+=unread(f).filter(p=>p.st==='ROSTER').length;return n;};
+ const name=f=>D.names[f]??'Another team';
+ /** The picks a team holds. Everyone's own round 6 pick stays with them. */
+ const held=(f,y=NEXT)=>[...(D.picks??[]).filter(p=>p.h===f&&p.y===y).map(p=>({...p})),{y,r:6,o:f,h:f}].sort((a,b)=>a.r-b.r||(a.o===f?-1:1));
+ const contractOf=(p,extra)=>{const x=D.x[p.id];return {id:p.id,pos:p.pos,y:x.y.slice(),ld:x.ld,rk:x.rk,pickup:isPickup(x.cs),taxi:p.st==='TAXI_SQUAD',ir:p.st==='INJURED_RESERVE',did:[],...extra};};
+ /** The contracts a plan starts from. */
+ const start=f=>new Map(signed(f).map(p=>{const x=D.x[p.id];return [p.id,contractOf(p,{nl:x.y.length,nld:x.ld,nrk:x.rk})];}));
+ const windowOf=(p,kind,now)=>{const all=(p.win??[]).filter(w=>w[0]===kind);return {open:all.find(w=>w[1]>now)??null,last:all[0]??null};};
+
+ // ---------- the moves ----------
+ // Each takes {p: player, x: recorded contract, r: contract in the plan, m: move, end: last season, mine: on the roster before this plan}, the plan's
+ // state and its context c. The answer is no(why) with nothing changed, or {ok:true, pen, cash, by, later, ask, note, unknown} with the state changed.
+ const unpriced=p=>'The penalty for cutting '+p.n+' isn’t known.';
+ const penalty=(p,v)=>({ok:true,pen:v??[0,null],unknown:v==null?[unpriced(p)]:[]});
+ function cut({p,x,r,m,end,mine},state,c){
+  if(after(D.cal.freeAgentAuction,c.now))return no('A cut after the auction starts is charged to the season after next. The planner can’t price that yet.','unknown');
+  const atEnd=m.at==='end'||!mine;
+  if(atEnd&&r.y.length<2)return no(`The contract ends with the ${end} season, so there is nothing left to cut.`);
+  state.delete(m.id);c.gone.set(m.id,'cut');
+  if(atEnd){
+   // still here for this season's cap and limits
+   state.set('~'+m.id,{...r,y:[r.y[0]],did:['cut'],ghost:1});
+   return {...penalty(p,x.end),later:'When contracts roll over to '+NEXT,ask:[]};
+  }
+  const pickupWeek=/WW|MYM/.test(x.cs)&&known(x.cut)&&x.cut>0;
+  return {...penalty(p,x.cut),ask:pickupWeek?['The rules disagree on whether the week a player was picked up counts as earned. This counts it.']:[]};
+ }
+ function midYear({p,x,r,m},state,c){
+  const w=windowOf(p,'mym',c.now);
+  if(!x.mym&&!w.last)return no('Only a player picked up in the last 14 days can get a mid-year deal.');
+  if(!w.open)return no(`The mid-year window closed ${w.last?when(w.last[1]):'already'}.`,'closed');
+  if(![2,3].includes(m.years))return no('A mid-year deal is two or three years.');
+  for(let i=1;i<m.years;i++)r.y[i]=r.y[0];
+  r.nl=m.years;r.rk=0;r.did.push('mym');c.mym++;
+  return {ok:true,by:w.open[1]};
+ }
+ /** When an extension has to be done by: {by, later} or a refusal. */
+ function extensionTime({p,r,mine},rookie,now){
+  if(r.y.length===2)return {by:null,later:`In ${NEXT}, the last contract year`};
+  if(rookie)return after(D.cal.tagDeadline,now)?no(`Rookie extensions closed ${day(D.cal.tagDeadline)}.`,'closed'):{by:D.cal.tagDeadline,later:null};
+  if(!mine)return no('The extension window will be over before trades reopen.','closed');
+  const w=windowOf(p,'extend',now);
+  if(!w.open)return no(w.last?`The extension window closed ${when(w.last[1])}.`:'The extension window has closed.','closed');
+  return {by:w.open[1],later:w.open[2]&&now<w.open[1]-14*DAY?'Opens '+w.open[2]+' ET':null};
+ }
+ /** The added years: even, or a two-year extension with its years moved apart. */
+ function addedYears(price,m){
+  if(m.first==null)return {years:Array(m.years).fill(price),loaded:0};
+  const both=price*2,least=firstLeast(both),second=both-m.first;
+  if(m.years!==2)return no('Only a two-year extension can be split unevenly.');
+  if(m.first%1000||m.first<least||second<least)return no(`Each added year must be at least ${usd(least)}, 20% of the ${usd(both)} total.`);
+  return {years:[m.first,second],loaded:m.first!==second?1:0};
+ }
+ function extend(at,state,c){
+  const {x,r,m,end}=at,first=r.y.length,rookie=!!x.rk&&first===1;
+  if(/tag/i.test(x.cs))return no('A tagged player can’t be extended.');
+  if(first>2)return no(`Only a player in the last contract year can be extended. This contract runs through ${end}.`);
+  const time=extensionTime(at,rookie,c.now);
+  if(time.ok===false)return time;
+  const price=x['e'+m.years];
+  if(price==null)return no('The league’s price for this isn’t known, so it can’t be counted.','unknown');
+  const added=addedYears(price,m);
+  if(added.ok===false)return added;
+  const ask=[];
+  if(r.taxi)ask.push(`The rules don’t say whether extending a taxi player moves that player to the active roster right away. If it does, ${words(r.y.at(-1))} counts in ${SEASON+first-1} too.`);
+  if(added.loaded&&!r.rk)ask.push('The rules don’t say whether 20% is measured on the two added years or the whole contract. This uses the two added years.');
+  r.y.push(...added.years);
+  // A veteran extended in the final season is signed now: this season plus the added years. Two added years make it a three-year contract at once
+  // (commissioner ruling, December 23, 2026).
+  if(first===1&&!rookie){r.nl=1+m.years;r.nld=added.loaded;}
+  if(r.taxi)r.up=first;
+  r.ld=added.loaded;r.rk=0;r.did.push('ext');
+  return {ok:true,...time,ask};
+ }
+ function tag({p,x,r,end},state,c){
+  if(/tag/i.test(x.cs))return no('Tagged for this season, so the Free Agent Auction comes next.');
+  if(r.y.length!==1)return no(`Only a player whose contract is ending can be tagged. This contract runs through ${end}.`);
+  if(r.taxi)return no('A taxi squad player can’t be tagged here.');
+  if(!x.tg)return no('This player can’t be tagged.');
+  if(after(D.cal.tagDeadline,c.now))return no(`Tags closed ${day(D.cal.tagDeadline)}.`,'closed');
+  const {p:price,al:atLeast,s}=x.tg,side=s??sideOf(p.pos),unknown=[];
+  if(price==null)unknown.push(`${p.n}’s tag price isn’t known.`);
+  else if(atLeast)unknown.push(`${p.n}’s tag price could be higher than ${usd(price)}.`);
+  r.y[1]=price==null?[0,null]:atLeast?[price,null]:price;
+  r.ld=0;r.did.push('tag');
+  if(side)c.tags[side]++;
+  return {ok:true,by:D.cal.tagDeadline,later:'Off-season',est:1,unknown};
+ }
+ function option({x,r,end},state,c){
+  if(!x.op)return no('Only a first-round pick from 2025 or later has a rookie option.');
+  if(after(D.cal.contractDeadline,c.now)&&end===NEXT)return no('The option deadline has passed.','closed');
+  r.y.push(x.op);r.did.push('opt');
+  return {ok:true,later:`Decided by the ${end} contract deadline`};
+ }
+ function callUp({r}){
+  if(!r.taxi)return no('Already on the active roster.');
+  r.taxi=false;r.did.push('up');
+  return {ok:true};
+ }
+ /** Why these salaries can't replace the ones from next season on, or null. */
+ function restructureProblem(from,to){
+  const t=sum(from),least=firstLeast(t);
+  if(!Array.isArray(to)||to.length!==from.length||to.some(v=>!Number.isInteger(v)||v%1000))return `Use whole thousands for each of the ${from.length} years.`;
+  if(to.some(v=>v<1000))return 'Every year must be at least $1,000.';
+  if(sum(to)!==t)return `The years must still add up to ${usd(t)}. They add up to ${usd(sum(to))}.`;
+  if(to[0]<least)return `${NEXT} must be at least ${usd(least)}, 20% of the ${usd(t)} total.`;
+  return to.every((v,i)=>v===from[i])?'That is the contract now.':null;
+ }
+ function restructure({r,m},state,c){
+  if(r.rk)return no('The rules don’t say whether a rookie contract can be restructured, so this isn’t counted.','unclear');
+  const from=r.y.slice(1),to=m.to;
+  if(from.length<2)return no(`It takes at least two years left in ${NEXT}.`);
+  if(!from.every(known))return no('One of the salaries isn’t known.','unknown');
+  if(after(D.cal.contractDeadline,c.now))return no('Restructures closed at the contract deadline.','closed');
+  const problem=restructureProblem(from,to);
+  if(problem)return no(problem);
+  const even=to.every(v=>v===to[0]),average=to[0]*to.length===sum(to),ask=[`The rules don’t say when off-season restructures open, or which season’s three they use. This counts them toward ${NEXT}.`];
+  if(even)ask.push('The rules don’t say whether an even contract still counts as loaded after a restructure.');
+  else if(average)ask.push('The rules don’t say whether uneven later years make a contract loaded when the first year is the average. This counts it as loaded.');
+  r.ld=even?null:1;
+  to.forEach((v,i)=>{r.y[1+i]=v;});
+  r.did.push('rs');c.rs++;
+  return {ok:true,later:'Off-season',ask};
+ }
+
+ // ---------- trades ----------
+ // Trading is closed for this season, so a trade in a plan happens after it: only later seasons change hands.
+ function sendProblem(ids,state,c){
+  for(const id of ids){
+   const p=BY.get(id),r=state.get(id),n=p?.n??'A player';
+   if(!r)return c.gone.has(id)?no(`${n} is already ${DID[c.gone.get(id)]} in this plan.`,'conflict'):no(`${n} isn’t on your roster anymore.`,'gone');
+   if(r.y.length<2&&!r.rk)return no(`${n}’s contract ends this season, so the player can’t be traded after it. Extend or tag first in this plan.`);
+  }
+  return null;
+ }
+ function getProblem(ids,m,c){
+  for(const id of ids){
+   const p=BY.get(id),x=D.x[id],n=p?.n??'A player';
+   if(!p||p.fid!==m.fid)return no(`${n} isn’t with ${name(m.fid)} anymore.`,'gone');
+   if(c.got.has(id))return no(`${n} is already coming in another trade in this plan.`,'conflict');
+   if(!x)return no(`No contract is recorded for ${n}.`,'unknown');
+   if(x.y.length<2&&!x.rk)return no(`${n}’s contract ends this season, so the player can’t be traded after it.`);
+  }
+  return null;
+ }
+ function pickProblem(send,get,m,c){
+  if([...send,...get].some(k=>k.split('-')[1]==='6'))return no('Round 6 picks can’t be traded.');
+  if(!D.picks&&(send.length||get.length))return no('Who holds each pick isn’t known.','unknown');
+  const mine=c.picks.map(pickKey),theirs=held(m.fid).map(pickKey);
+  if(send.some(k=>!mine.includes(k)))return no('You don’t hold one of those picks anymore.','gone');
+  if(get.some(k=>!theirs.includes(k)))return no(`${name(m.fid)} doesn’t hold one of those picks anymore.`,'gone');
+  return null;
+ }
+ /** The most salary that can go with these players: half of next season's, in whole thousands. {most, withTaxi}, or null when a salary isn't known. */
+ function salaryLimit(contracts){
+  let active=0,taxi=0;
+  for(const r of contracts){
+   const v=payIn(r,1);
+   if(!known(v))return null;
+   if(r.taxi&&!r.up)taxi+=v;else active+=v;
+  }
+  const halfOf=v=>Math.floor(v/2000)*1000;
+  return {most:halfOf(active),withTaxi:halfOf(active+taxi)};
+ }
+ function salaryProblem(amount,limit,who){
+  if(!amount)return null;
+  if(!Number.isInteger(amount)||amount<0||amount%1000)return no('Traded salary must be in whole thousands.');
+  if(!limit)return no('A salary isn’t known, so the most traded salary allowed isn’t known.','unknown');
+  if(amount<=limit.most)return null;
+  if(amount<=limit.withTaxi)return no(`A taxi salary doesn’t count toward the limit on traded salary. The most ${who} can send is ${usd(limit.most)}.`);
+  return no(`The most traded salary ${who} can send is ${usd(limit.most)}, half the ${NEXT} salary of the players going that way.`);
+ }
+ function trade(state,m,c){
+  const {po=[],pi=[],cs=0,cg=0}=m,out=[...new Set(m.out)],get=[...new Set(m.in)];
+  if(!out.length&&!po.length)return no('Add a player or a pick you send.');
+  if(!get.length&&!pi.length)return no('Add a player or a pick you get.');
+  const problem=sendProblem(out,state,c)??getProblem(get,m,c)??pickProblem(po,pi,m,c)
+   ??salaryProblem(cs,salaryLimit(out.map(id=>state.get(id))),'you')??salaryProblem(cg,salaryLimit(get.map(id=>contractOf(BY.get(id)))),'they');
+  if(problem)return problem;
+  const tagged=out.some(id=>state.get(id).did.includes('tag')),note=[];
+  for(const id of out){
+   const r=state.get(id);
+   state.delete(id);c.gone.set(id,'out');
+   state.set('~'+id,{...r,y:[r.y[0]],ld:0,ghost:1});
+  }
+  for(const id of get){
+   const p=BY.get(id);
+   c.got.add(id);
+   state.set(id,contractOf(p,{y:[0,...D.x[id].y.slice(1)],inn:1,taxi:false,ir:false,did:['get']}));
+  }
+  c.picks=[...c.picks.filter(p=>!po.includes(pickKey(p))),...held(m.fid).filter(p=>pi.includes(pickKey(p))).map(p=>({...p,h:c.f,via:m.fid}))];
+  if(cs||cg)note.push(`Salary can’t be traded before that, so the limit uses ${NEXT} salaries.`);
+  if(tagged)note.push('A tagged player can only be traded after the tag is locked. A locked tag can’t be undone.');
+  return {ok:true,cash:cs-cg,later:cs||cg?'When the new league year starts':'When trades reopen after the season',ask:[],note};
+ }
+
+ // ---------- one move at a time ----------
+ const MOVES={cut,ext:extend,tag,mym:midYear,opt:option,up:callUp,rs:restructure};
+ /** Two moves on one player that can't both be counted. */
+ function clash(r,kind){
+  const earlier=r.did.find(k=>!AFTER[kind].includes(k));
+  if(!earlier)return null;
+  if(kind==='cut'&&['ext','tag','mym','opt','rs'].includes(earlier))return no(`The planner can’t price a cut after ${DID[earlier]} yet, so it isn’t counted.`,'conflict');
+  if(kind==='ext'&&earlier==='ext')return no('The rules don’t say whether a player can be extended twice before one season, so the second one isn’t counted.','conflict');
+  if(kind==='ext'&&earlier==='opt')return no(`The option and an extension both start in ${SEASON+r.y.length-1}. Use one or the other.`,'conflict');
+  return no(`Already ${DID[earlier]} in this plan, so only that move counts.`,'conflict');
+ }
+ function apply(state,m,c){
+  if(m.k==='trade')return trade(state,m,c);
+  if(!Object.hasOwn(MOVES,m.k))return no('This move isn’t one the planner knows.');
+  const p=BY.get(m.id),r=state.get(m.id),x=D.x[m.id];
+  if(!p)return no('Not on your roster anymore.','gone');
+  if(!r&&c.gone.has(m.id))return no(`Already ${DID[c.gone.get(m.id)]} in this plan, so only that move counts.`,'conflict');
+  if(!x&&p.fid===c.f)return no('No contract is recorded.','unknown');
+  if(!r)return no(p.fid?`Not on your roster. Now with ${name(p.fid)}.`:'Not on your roster anymore.','gone');
+  return clash(r,m.k)??MOVES[m.k]({p,x,r,m,end:SEASON+r.y.length-1,mine:!r.did.includes('get')},state,c);
+ }
+
+ // ---------- the whole plan ----------
+ /** Every move is tried in order on what the earlier ones left. */
+ function runMoves(plan,c,caps){
+  const f=c.f,state=start(f),base=ALL.map(k=>total(state,k)),before=[0,1,2].map(k=>tally(f,state,k)),blank=unread(f).some(p=>p.st!=='TAXI_SQUAD');
+  const run={state,base,before,items:[],over:[],unknown:[],pen:[0,0,0,0],cash:[0,0,0,0],off:[0,0,0,0],added:[0,0,0,0]};
+  const booked=D.booked[f]??[0,null];   // not known: no less than nothing
+  const roomIn=k=>{
+   if(k===0)return sub(add(D.room[f],base[0]),total(state,0));
+   let v=sub(caps[k],total(state,k));
+   if(k===1)v=sub(sub(sub(v,booked),run.pen[1]),run.cash[1]);
+   return blank?[null,hi(v)]:v;
+  };
+  const counts=()=>new Map([...state].map(([id,r])=>[id,ALL.map(k=>pay(r,k))]));
+  run.room=ALL.map(roomIn);
+  for(const m of plan.moves??[]){
+   const was=counts(),threes=limits(state,0).three,e=apply(state,m,c);
+   if(!e.ok){run.items.push({m,...e,d:null,room:run.room.slice()});continue;}
+   const d=change(was,counts(),e,run),now=limits(state,0).three;
+   if(m.k!=='trade'&&now>LIM.three&&now>threes)run.over.push({m,n:now});
+   run.room=ALL.map(roomIn);
+   run.unknown.push(...(e.unknown??[]));
+   run.items.push({m,...e,d,room:run.room.slice()});
+  }
+  return run;
+ }
+ /** What one move does to the room in each season. Salary off, salary added, penalties and traded salary are kept apart in the run's totals. */
+ function change(was,now,e,run){
+  const ids=[...new Set([...was.keys(),...now.keys()])],at=(map,id,k)=>map.has(id)?map.get(id)[k]:0;
+  return ALL.map(k=>{
+   let saved=0;
+   for(const id of ids){const a=at(was,id,k),b=at(now,id,k);if(!same(a,b))saved=add(saved,sub(a,b));}
+   if(lo(saved)!=null&&lo(saved)>0)run.off[k]=add(run.off[k],saved);
+   else if(!known(saved)||saved!==0)run.added[k]=add(run.added[k],neg(saved));
+   if(k!==1)return saved;
+   let room=saved;
+   if(e.pen!=null){room=sub(room,e.pen);run.pen[1]=add(run.pen[1],e.pen);}
+   if(e.cash){room=sub(room,e.cash);run.cash[1]=add(run.cash[1],e.cash);}
+   return room;
+  });
+ }
+ /** Each pick with its cost, and what counts: a round 1 pick always, a later one unless it goes to the taxi squad. Undecided is a range. */
+ function pickRows(plan,c){
+  return c.picks.map(p=>{
+   const key=pickKey(p),chosen=plan.pk?.[key]??{},cost=pickCost(p.r,p.r===1?chosen.slot:null),taxi=p.r===1?false:chosen.taxi??null;
+   return {...p,key,slot:chosen.slot??null,taxi,cost,count:taxi===null?[0,cost]:taxi?0:cost};
+  });
+ }
+
+ // ---------- what is wrong with a plan ----------
+ // stop: a rule is broken. warn: may be, or has time to be fixed. asks: the rules don't settle it.
+ function checkCounts(x,out){
+  for(const [side,n] of Object.entries(x.tags))if(n>LIM.tags)out.stop.push(`This plan uses ${n} ${side} tags. A team gets one.`);
+  if(lo(x.mym)>LIM.mym)out.stop.push(`That is ${lo(x.mym)} mid-year deals this season. A team gets ${LIM.mym}.`);
+  else if(!known(x.mym)&&lo(x.mym))out.warn.push(`How many mid-year deals this team has already used isn’t known here. A team gets ${LIM.mym} a season.`);
+  if(lo(x.rs)>LIM.restructures)out.stop.push(`This plan has ${lo(x.rs)} restructures. A team gets ${LIM.restructures} a season.`);
+  else if(!known(x.rs)&&lo(x.rs))out.warn.push(`How many ${NEXT} restructures this team has already used isn’t known here. A team gets ${LIM.restructures} a season.`);
+ }
+ function checkLoaded({state,done,lim,lim0},out){
+  if(!done.length)return;
+  for(const k of [0,1]){
+   const {loaded,unknown}=lim[k],came=k===1?[...state.values()].filter(r=>r.inn&&r.ld===1&&r.y[1]!=null).length:0;
+   if(loaded>LIM.loaded&&came&&loaded-came<=LIM.loaded)out.warn.push(`A trade brings you to ${loaded} loaded contracts. The most allowed is ${LIM.loaded}, and you would have 24 hours to fix it.`);
+   else if(loaded>LIM.loaded&&(k===1||loaded>lim0[k].loaded))out.stop.push(`That is ${loaded} loaded contracts in ${SEASON+k}. The most allowed is ${LIM.loaded}.`);
+   else if(k===1&&loaded+unknown>LIM.loaded)out.warn.push(`${unknown} contract${unknown>1?'s':''} can’t be read as loaded or not, so the limit of ${LIM.loaded} may be passed.`);
+  }
+ }
+ /** Three-year contracts: each season on its own, and in the order the moves happen. Only a trade gets 24 hours to fix it. */
+ function checkThree({state,over,lim,lim0},out){
+  const most=`The most allowed is ${LIM.three}, counting deals with three years left and not rookies.`,early=over.filter(o=>o.n>lim[0].three);
+  for(const o of early)out.stop.push(`${BY.get(o.m.id)?.n??'That deal'} would be three-year contract number ${o.n} when it’s signed. ${most} Make room first.`);
+  for(const k of [0,1,2]){
+   const n=lim[k].three;
+   if(n<=lim0[k].three||n<=LIM.three||k===0&&early.length)continue;
+   const came=k?[...state.values()].filter(r=>r.inn&&r.y.length-k===3&&!exempt(r,r.rk)).length:0;
+   if(n-came<=LIM.three)out.warn.push(`A trade brings you to ${n} three-year contracts in ${SEASON+k}. ${most} You would have 24 hours to fix it.`);
+   else out.stop.push(`That is ${n} three-year contracts in ${SEASON+k}. ${most}`);
+  }
+ }
+ function checkRoster({now,lim,lim0,n,lineup:L,buys,planned},out){
+  const active=lim[0].players,was=lim0[0].players,inSeason=!D.opens?.at||now<D.opens.at;
+  if(inSeason&&active<LIM.min&&active<was)out.stop.push(`That leaves ${active} on the active roster this season. A team needs ${LIM.min} all season.`);
+  if(inSeason&&active>LIM.max&&active>was)out.stop.push(`That is ${active} on the active roster this season. The most allowed is ${LIM.max}.`);
+  if(lim[1].taxi>LIM.taxi)out.stop.push(`That is ${lim[1].taxi} on the taxi squad. The most allowed is ${LIM.taxi}.`);
+  if(n>LIM.max)out.stop.push(`That is ${n} players for ${NEXT}. The most allowed after the contract deadline is ${LIM.max}.`);
+  if(L.n.QB>LIM.qb)out.warn.push(`That is ${L.n.QB} quarterbacks on the ${NEXT} active roster. The most allowed is ${LIM.qb}, checked at the contract deadline in September.`);
+  if(buys<planned)out.warn.push('A planned auction buy isn’t counted. Use whole thousands, $1,000 or more.');
+ }
+ function checkCap({room,fill,done},out){
+  const least=lo(room),most=hi(room);
+  if(most!=null&&most<0)out.stop.push(`${NEXT} is ${usd(-most)} over the cap${known(room)?'':' or more'}. The limit applies from the Free Agent Auction, so that much has to go before then.`);
+  else if(least!=null&&least<0)out.warn.push(`Depending on your rookies, ${NEXT} could be ${usd(-least)} over the cap.`);
+  else if(least!=null&&fill>least)out.stop.push(`Reaching ${LIM.min} players takes at least ${usd(fill)}, and this leaves ${usd(least)}.`);
+  const now=done.find(i=>i.d[0]!=null&&lo(i.room[0])<0);
+  if(now)out.stop.push(`${SEASON} is ${usd(-lo(now.room[0]))} over the cap after ${BY.get(now.m.id)?.n??'a trade'}.`);
+ }
+ /** What each counted move left open, and what nobody knows. */
+ function carryNotes({done,room,unknown,blanks},out){
+  for(const i of done){out.asks.push(...(i.ask??[]));out.warn.push(...(i.note??[]));}
+  if(!known(room[1])&&unknown.length)out.warn.push(...unknown);
+  if(blanks.length)out.warn.push(`No contract is recorded for ${blanks.join(', ')}, so what that costs isn’t known.`);
+ }
+
+ /** plan: {moves:[...], pk:{pick key:{slot?,taxi?}}, buys:[{amt,years?,pos?}], cap:{season: limit}}. The plan is read, never changed. */
+ function evaluate(plan,{f=D.fid,now=D.now}={}){
+  const planned=plan.buys??[],buys=planned.filter(goodBuy),lasts=k=>buys.filter(b=>(b.years??1)>=k);
+  const buy=ALL.map(k=>k?sum(lasts(k).map(b=>b.amt)):0),caps=ALL.map(k=>capOf(plan,k));
+  const c={f,now,gone:new Map(),got:new Set(),tags:{offense:0,defense:0},mym:0,rs:0,picks:held(f)};
+  const {state,base,before,items,over,unknown,pen,cash,off,added,room}=runMoves(plan,c,caps);
+  const done=items.filter(i=>i.ok),blocked=items.filter(i=>!i.ok),mym=countOf(D.used.mym?.[f],c.mym),rs=countOf(D.used.rsNext?.[f],c.rs);
+  const picks=pickRows(plan,c),signedPicks=picks.reduce((a,p)=>add(a,p.count),0),rook=D.picks?signedPicks:[lo(signedPicks),null];
+  const rest=ALL.map(k=>k?sub(sub(room[k],rook),buy[k]):room[0]);
+  const lim=[0,1,2].map(k=>tally(f,state,k));
+  lim[1].three+=lasts(3).length;
+  const L=lineup(state,buys),n=lim[1].players+picks.filter(p=>p.taxi===false).length+buys.length,need=Math.max(0,LIM.min-n),fill=need*1000;
+  const out={stop:[],warn:[],asks:[]};
+  checkCounts({tags:c.tags,mym,rs},out);
+  checkLoaded({state,done,lim,lim0:before},out);
+  checkThree({state,over,lim,lim0:before},out);
+  checkRoster({now,lim,lim0:before,n,lineup:L,buys:buys.length,planned:planned.length},out);
+  checkCap({room:rest[1],fill,done},out);
+  carryNotes({done,room,unknown,blanks:unread(f).map(p=>p.n)},out);
+  return {items,blocked,room,buy,caps,after:rest,base,added,off,pen,cash,booked:[null,D.booked[f]??null,0,0],rook,picks,lim,lim0:before,tags:c.tags,mym,rs,
+   lineup:L,n,need,fill,stop:out.stop,warn:out.warn,asks:[...new Set(out.asks)],unknown,state};
+ }
+
+ // ---------- saved scenarios ----------
+ const closes=(p,kind)=>p.win?.find(w=>w[0]===kind)?.[1]??null;
+ /** The facts about one player that a plan rests on. */
+ function terms(id){
+  const p=BY.get(id),x=D.x[id];
+  if(!p||!x)return null;
+  return {n:p.n,pos:p.pos??null,fid:p.fid??null,st:p.st??null,y:x.y.slice(),cut:x.cut??null,end:x.end??null,e1:x.e1??null,e2:x.e2??null,
+   tag:x.tg?{p:x.tg.p??null,al:x.tg.al?1:0}:null,op:x.op??null,mym:closes(p,'mym'),ext:closes(p,'extend')};
+ }
+ const teamTerms=f=>Object.fromEntries(signed(f).map(p=>[p.id,terms(p.id)]));
+ const plain=({state,...result})=>copy(result);
+ /** Everything a scenario rested on, and what it came to, as plain data. Nothing in it is ever worked out again. */
+ function capture(plan,{f=D.fid,now=D.now}={}){
+  const team=teamTerms(f),other={};
+  for(const id of playersIn(plan.moves??[]))if(!team[id])other[id]=terms(id);
+  return {v:1,at:now,data:D.asOf??null,rules:RULES,lim:{...LIM,cap:CAP},moves:copy(plan.moves??[]),pk:copy(plan.pk??{}),buys:copy(plan.buys??[]),cap:copy(plan.cap??{}),
+   team,other,held:held(f).map(pickKey),booked:D.booked[f]??null,room:D.room[f]??null,res:plain(evaluate(plan,{f,now}))};
+ }
+ const byYear=y=>y.map((v,i)=>`${usd(v)} in ${SEASON+i}`).join(', ');
+ const contractChange=(a,b)=>`${a.n}’s contract changed. Then: ${byYear(a.y)}. Now: ${byYear(b.y)}.`;
+ const amount=v=>v==null?'not known':words(v);
+
+ /** Moves that counted when saved and don't now, or the other way round. */
+ function changedMoves(s,r,put){
+  r.items.forEach((i,k)=>{
+   const was=s.res.items[k],n=BY.get(i.m.id)?.n??s.team[i.m.id]?.n;
+   if(was?.ok&&!i.ok)put(i.kind==='closed'?'window':i.kind==='gone'?'roster':'rule',`${i.m.k==='trade'&&i.kind!=='closed'?'A trade':n??'A player'}: ${i.why}`);
+   else if(was&&!was.ok&&i.ok)put('window',`${BY.get(i.m.id)?.n??'A move'}: this move counts now. It didn’t when you saved.`);
+  });
+ }
+ function changedRoster(s,f,put){
+  const now=teamTerms(f);
+  for(const [id,a] of Object.entries(s.team)){
+   const b=now[id],fid=BY.get(id)?.fid;
+   if(!b){put('roster',fid===f?`No contract is recorded for ${a.n} anymore.`:`${a.n} is no longer on your roster${fid?`. Now with ${name(fid)}`:''}.`);continue;}
+   if(a.st!==b.st)put('roster',`${a.n} moved from ${PLACE[a.st]??a.st} to ${PLACE[b.st]??b.st}.`);
+   if(!same(a.y,b.y))put('roster',contractChange(a,b));
+  }
+  for(const [id,b] of Object.entries(now))if(!s.team[id])put('roster',`${b.n} joined your roster: ${byYear(b.y)}.`);
+  for(const [id,a] of Object.entries(s.other)){
+   const b=terms(id);
+   if(!a||!b)continue;
+   if(a.fid!==b.fid)put('roster',`${a.n} is now with ${b.fid?name(b.fid):'no team'}.`);
+   if(!same(a.y,b.y))put('roster',contractChange(a,b));
+  }
+ }
+ const PRICES=[['cut','The cost of a cut now',m=>m.k==='cut'&&m.at!=='end'],['end','The cost of a cut after the season',m=>m.k==='cut'&&m.at==='end'],
+  ['e1','A one-year extension',m=>m.k==='ext'&&m.years===1],['e2','A two-year extension',m=>m.k==='ext'&&m.years===2],['op','The rookie option',m=>m.k==='opt']];
+ const tagAmount=t=>(t?.al?'at least ':'')+amount(t?.p);
+ /** Prices the scenario's own moves used. A price nobody planned on isn't news. */
+ function changedPrices(s,put){
+  for(const id of playersIn(s.moves)){
+   const a=s.team[id]??s.other[id],b=terms(id),uses=test=>s.moves.some(m=>m.id===id&&test(m));
+   if(!a||!b)continue;
+   for(const [key,label,test] of PRICES)if(!same(a[key],b[key])&&uses(test))put('price',`${a.n}: ${label} was ${amount(a[key])}. Now ${amount(b[key])}.`);
+   if(!same(a.tag,b.tag)&&uses(m=>m.k==='tag'))put('price',`${a.n}: the tag was ${tagAmount(a.tag)}. Now ${tagAmount(b.tag)}.`);
+  }
+ }
+ function changedTeam(s,f,put){
+  if(!same(s.booked,D.booked[f]))put('price',`Penalties already charged to ${NEXT} were ${amount(s.booked)}. Now ${amount(D.booked[f])}.`);
+  const now=held(f).map(pickKey),lost=s.held.filter(k=>!now.includes(k)).length,got=now.filter(k=>!s.held.includes(k)).length;
+  if(lost)put('roster',`${lost} of your ${NEXT} picks ${lost>1?'have':'has'} been traded away.`);
+  if(got)put('roster',`You have ${got} more ${NEXT} pick${got>1?'s':''}.`);
+ }
+ function changedLimits(s,put){
+  const now={...LIM,cap:CAP};
+  for(const [key,label] of Object.entries(LIMIT_WORDS)){
+   const show=v=>['cap','floor'].includes(key)?usd(v):v;
+   if(s.lim[key]!==now[key])put('rule',`${label} was ${show(s.lim[key])}. Now ${show(now[key])}.`);
+  }
+ }
+ /** What has changed since a scenario was saved. The scenario is read, never written. -> {at, found:[{t:'window'|'roster'|'price'|'rule', x: words}], res} */
+ function recheck(s,{f=D.fid,now=D.now}={}){
+  const found=[],put=(t,x)=>found.push({t,x}),r=evaluate({moves:copy(s.moves),pk:copy(s.pk),buys:copy(s.buys),cap:copy(s.cap)},{f,now});
+  changedMoves(s,r,put);
+  changedRoster(s,f,put);
+  changedPrices(s,put);
+  changedTeam(s,f,put);
+  changedLimits(s,put);
+  return {v:1,at:now,data:D.asOf??null,rules:RULES,found,res:plain(r)};
+ }
+ /** One move on its own, on the roster as it is. */
+ const one=(m,o)=>evaluate({moves:[m]},o).items[0];
+ return {evaluate,capture,recheck,terms,held,start,one,pickKey,players:BY};
+}

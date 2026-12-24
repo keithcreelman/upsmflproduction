@@ -1,0 +1,163 @@
+// What every Front Office page works from: the planner for this team, its saved plans, and one place that changes a plan.
+// The rules are in data/planner.js and the plans in data/plans.js. Nothing here sends anything.
+import { h } from '../../lib/dom.js';
+import { store } from '../../core/store.js';
+import { announce, releaseAnnouncement } from '../../core/announcer.js';
+import { make, words, known, lo, hi, usd, LIM, CAP } from '../../data/planner.js';
+import { plannerInputs } from '../../data/planner_inputs.js';
+import { planBook, moveKey, touches } from '../../data/plans.js';
+import { playerIndex, playerName } from '../../data/player_index.js';
+import { moneyCompact } from '../../format/index.js';
+import { sectionHref } from '../kit/kit.js';
+import { openPlayerProfile } from '../player/profile.js';
+import { leagueAnswer } from '../../data/league_answers.js';
+
+export const AREA = 'front-office', PLAN = 'Cap Plan';
+export const PLAN_PAGES = Object.freeze([['plan', 'My plan'], ['saved', 'Saved scenarios'], ['compare', 'Compare'], ['trade', 'Plan a trade'], ['teams', 'Teams'], ['contracts', 'Every contract'], ['dates', 'Dates']]);
+export const planHref = (page) => sectionHref(AREA, PLAN) + (page === 'plan' ? '' : `/${page}`);
+export const KIND = Object.freeze({ extend: 'Extension', mym: 'Mid-year deal' });
+const DAY = 864e5;
+
+// ---------- what this visit remembers, one set for each team looked at ----------
+const views = new Map();
+export const viewOf = (franchiseId) => { if (!views.has(franchiseId)) views.set(franchiseId, { edit: null, naming: null, managing: false, scenario: null, check: null, compareOff: null, trade: null, find: { mine: '', theirs: '' }, state: '', kind: '', league: false, used: false, year: null, activity: null, tables: {} }); return views.get(franchiseId); };
+
+const made = new WeakMap();
+/** The planner for one team as the league stands now. Made again when the team is, or when the league says what is already charged to next season. */
+function engineFor(snapshot, team) {
+  // the league's answers the planner reads for itself. One that has just arrived changes a price, so the planner is made again.
+  const me = team.franchiseId, said = ['nextSeason', 'cutPrices', 'midYear'].map((name) => leagueAnswer(me, name)), one = team.rows.filter((r) => r.finalYear).flatMap((r) => ['extensionTerms', 'midYear'].map((name) => leagueAnswer(me, name, { playerId: r.id }))), all = [...said, ...one], had = made.get(team);
+  if (had && had.all.length === all.length && all.every((a, i) => a === had.all[i])) return had;
+  const D = plannerInputs(snapshot, { franchiseId: me, now: Math.round(team.asOf * 1000) }), now = { all, D, E: make(D) };
+  made.set(team, now); return now;
+}
+
+/** draw(): fills the page again when only the view changed. A change to a plan reaches the page, the plan panel and Quick look through book.watch. */
+export function openDesk(snapshot, team, draw = () => {}) {
+  const { D, E } = engineFor(snapshot, team), me = team.franchiseId, book = planBook(store, me, team.season + 1), index = playerIndex(snapshot), view = viewOf(me), now = D.now;
+  const Y = [0, 1, 2, 3].map((k) => team.season + k);
+  let x = null, none = null;
+  const plain = ({ was, n, ...m }) => m;
+  const withMoves = (moves, more = {}) => E.evaluate({ ...book.plan, moves, ...more }, { now });
+  const d = {
+    snapshot, team, D, E, book, index, view, now, me, Y, next: Y[1], draw,
+    /** The plan being worked on, worked out. */
+    get x() { return x ??= E.evaluate(book.plan, { now }); },
+    /** The same team with no moves. */
+    get none() { return none ??= E.evaluate({ moves: [] }, { now }); },
+    of: (franchiseId) => E.evaluate({ moves: [] }, { f: franchiseId, now }), withMoves,
+    terms: (id) => D.x[id] ?? null, player: (id) => index.byId.get(id) ?? null,
+    nameOf: (id, was) => { const p = index.byId.get(id); return p ? playerName(p) : D.players.find((q) => q.id === id)?.n ?? was ?? 'Player not named'; },
+    teamOf: (id) => D.names[id] ?? 'Another team',
+    /** Changes the plans, then says what came of it. */
+    change(fn, said) { fn(); x = null; if (said) say(typeof said === 'function' ? said() : said); },
+    show(change) { Object.assign(view, change); draw(); },
+  };
+  const holds = (m) => book.plan.moves.some((z) => moveKey(z) === moveKey(m));
+  /** Puts a move beside the others. One that can't stand with it is taken out, and the message says so. */
+  const place = (m) => {
+    let next = book.plan.moves.filter((z) => !(z.k === m.k && z.id === m.id)).concat(m), r = withMoves(next).items.at(-1), gone = [];
+    if (!r.ok && r.kind === 'conflict') { gone = next.filter((z) => z !== m && z.k !== 'trade' && z.id === m.id); next = next.filter((z) => !gone.includes(z)); r = withMoves(next).items.at(-1); }
+    return { next, r, gone };
+  };
+  d.holds = holds; d.place = place;
+  d.toggle = (m) => {
+    const who = d.nameOf(m.id);
+    if (holds(m)) return d.change(() => book.setMoves(book.plan.moves.filter((z) => moveKey(z) !== moveKey(m))), `${who}: out of the plan.`);
+    const { next, r, gone } = place(m);
+    if (!r.ok) return say(r.why);
+    // what it came to on the day it was added, so a later change of price can be pointed out
+    return d.change(() => book.setMoves(next.map((z) => (z === m ? { ...m, n: who, was: r.d } : z))), () => `${gone.length ? `${gone.map((g) => moveWords(d, g)).join(' and ')} taken out, because it can’t go with this. ` : ''}In “${book.plan.n}”. ${words(d.x.room[1])} room in ${d.next}.${book.kept ? '' : ' This browser won’t keep it after this visit.'}`);
+  };
+  d.takeOut = (i) => d.change(() => book.setMoves(book.plan.moves.filter((_, j) => j !== i)), () => `Taken out. ${words(d.x.room[1])} room in ${d.next}.`);
+  d.undo = () => d.change(() => book.undo(), 'Undone.'); d.redo = () => d.change(() => book.redo(), 'Done again.');
+  d.inPlan = (id) => book.plan.moves.some((m) => touches(m, id));
+  d.movesOf = (id) => book.plan.moves.filter((m) => m.k !== 'trade' && m.id === id);
+  d.plain = plain; return d;
+}
+
+// ---------- words ----------
+const YEARS = { 1: 'one year', 2: 'two years', 3: 'three years' };
+export const pickWords = (d, key) => { const [year, round, from] = key.split('-'); return `${year} round ${round}${from === d.me ? '' : ` (${d.teamOf(from)})`}`; };
+/** One move in a few words: "Extend two years, $24,000 a year". */
+export function moveWords(d, m) {
+  const x = d.terms(m.id);
+  if (m.k === 'trade') return `Trade with ${d.teamOf(m.fid)}`;
+  if (m.k === 'cut') return m.at === 'end' ? 'Cut after the season' : 'Cut now';
+  if (m.k === 'mym') return `Mid-year deal, ${YEARS[m.years]}${x ? ` at ${usd(x.y[0])}` : ''}`;
+  if (m.k === 'up') return 'Move up from the taxi squad';
+  if (m.k === 'opt') return `Use the rookie option${x?.op ? `, ${usd(x.op)}` : ''}`;
+  if (m.k === 'tag') return `Tag, ${tagPrice(x)}`;
+  if (m.k === 'ext') { const v = x?.[`e${m.years}`]; return `Extend ${YEARS[m.years]}${v == null ? '' : m.first != null ? `, ${usd(m.first)} then ${usd(v * 2 - m.first)}` : `, ${usd(v)}${m.years === 2 ? ' a year' : ''}`}`; }
+  if (m.k === 'rs') return `Restructure, ${(m.to ?? []).map((v, i) => `${usd(v)} in ${d.next + i}`).join(', ')}`;
+  return 'Move';
+}
+export const tagPrice = (x) => (x?.tg?.p == null ? 'price not known' : `${x.tg.al ? 'at least' : 'about'} ${usd(x.tg.p)}`);
+/** "Send … Get …" for one trade. */
+export function tradeWords(d, m) {
+  const side = (ids, picks, cash) => [...ids.map((i) => d.nameOf(i)), ...picks.map((k) => pickWords(d, k)), ...(cash ? [`${usd(cash)} in traded salary`] : [])].join(', ') || 'nothing';
+  return `Send ${side(m.out, m.po, m.cs)}. Get ${side(m.in, m.pi, m.cg)}.`;
+}
+export const signedWords = (v) => (v === 0 ? usd(0) : `${v > 0 ? '+' : ''}${usd(v)}`);
+/** A change in room, with a range or an open end said in words. */
+export const changeWords = (a) => (known(a) ? signedWords(a) : lo(a) != null && hi(a) != null ? `${signedWords(lo(a))} to ${signedWords(hi(a))}` : lo(a) != null ? `${signedWords(lo(a))} or better` : hi(a) != null ? `${signedWords(hi(a))} or worse` : 'Not known');
+const shortOne = (v) => (v < 0 ? '−' : '') + moneyCompact(Math.abs(v));
+/** The same amount in the least room: "$48K", "$48K+", "under $48K". */
+export const shortWords = (a) => (known(a) ? shortOne(a) : lo(a) == null && hi(a) == null ? 'Not known' : hi(a) == null ? `${shortOne(lo(a))}+` : lo(a) == null ? `under ${shortOne(hi(a))}` : `${shortOne(lo(a))} to ${shortOne(hi(a))}`);
+/** Both lengths; the page shows the short one where there is little room. */
+export const Amount = (a) => { const long = words(a), short = shortWords(a); return h('span', { class: 'fo-amt' }, h('span', { class: 'is-long' }, long), h('span', { class: 'is-short', 'aria-hidden': 'true' }, short)); };
+/** A count, or "at least 1" when what was used before this plan isn't known. */
+export const howMany = (n) => (known(n) ? String(n) : lo(n) == null ? 'Not known' : `at least ${lo(n)}`);
+export const countWords = (n) => `${n} ${n === 1 ? 'move' : 'moves'}`;
+
+const clockParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const dayParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
+/** The weekday and time when that says which day; the date when it is further off. */
+const briefParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit' });
+const tidy = (s) => s.replace(/\u202f/g, ' ');
+export const at = (ms) => `${tidy(clockParts.format(new Date(ms)))} ET`, brief = (ms, now) => tidy((ms - now < 6 * DAY ? briefParts : dayParts).format(new Date(ms)));
+export const leftWords = (ms, now) => { const t = ms - now; if (t <= 0) return 'closed'; const hours = Math.floor(t / 36e5); return hours >= 48 ? `${Math.floor(hours / 24)} days left` : hours >= 1 ? `${hours} h ${Math.floor((t % 36e5) / 6e4)} min left` : `${Math.floor(t / 6e4)} min left`; };
+
+// ---------- contract windows: [kind, closes, words for when it opens or null] ----------
+export const opensAt = (w) => (w[2] ? w[1] - 14 * DAY : null);
+/** A player's windows that haven't closed, open ones first. */
+export function windowsOf(d, id) {
+  const p = d.E.players.get(id);
+  return (p?.win ?? []).map((w) => (w[2] && d.now >= opensAt(w) ? [w[0], w[1], null] : w)).filter((w) => w[1] > d.now).sort((a, b) => (a[2] ? 1 : 0) - (b[2] ? 1 : 0) || a[1] - b[1]);
+}
+export const windowWords = (d, id) => windowsOf(d, id).map((w) => (w[2] ? `${KIND[w[0]]} opens ${w[2]} ET and closes ${at(w[1])}` : `${KIND[w[0]]} closes ${at(w[1])}`)).join('. ');
+/** The next windows to close on this roster: [{ kind, closes, ids }]. */
+export function closingNext(d) {
+  const list = d.team.rows.flatMap((r) => windowsOf(d, r.id).filter((w) => !w[2]).map((w) => [r.id, w])).sort((a, b) => a[1][1] - b[1][1]), out = [];
+  for (const [id, w] of list) { const same = out.find((g) => g.kind === w[0] && g.closes === w[1]); if (same) same.ids.push(id); else out.push({ kind: w[0], closes: w[1], ids: [id] }); }
+  return out;
+}
+
+// ---------- small pieces ----------
+/** A player's name that opens Quick look on his contract. */
+export const NameLink = (d, id, was) => (d.player(id) ? h('button', { type: 'button', class: 'fo-nm', 'data-player': id, on: { click: (e) => openPlayerProfile(id, e.currentTarget, { tab: 'Contract' }) } }, d.nameOf(id)) : h('span', null, d.nameOf(id, was)));
+export const Go = (label, href, cls = 'fo-nm') => h('a', { class: cls, href }, label);
+export const H = (title, side = null) => h('h3', { class: 'fo-h' }, h('span', null, title), side);
+export const small = (...x) => h('small', null, ...x);
+export const button = (label, onClick, { variant, pressed, disabled, fk, name, expanded, controls } = {}) => h('button', { type: 'button', class: `ubtn${variant ? ` ${variant}` : ''}`, 'aria-pressed': pressed === undefined ? null : String(pressed), 'aria-expanded': expanded === undefined ? null : String(expanded), 'aria-controls': controls || null, disabled: disabled || null, 'data-fk': fk || null, 'aria-label': name || null, on: { click: onClick } }, label);
+/** Whole dollars from a box: nothing typed, or less than nothing, is none. */
+export const typed = (v) => { const n = Math.round(Number(v)); return n > 0 ? n : 0; };
+/** Highest salary next season first; one that isn't known goes last. */
+export const byPay = (a, b) => (lo(b.y[1]) ?? -1) - (lo(a.y[1]) ?? -1);
+/** options: [[value, words]] */
+export const select = (id, label, options, value, onChange, { hidden = true } = {}) => { const node = h('select', { class: 'field', id, 'aria-label': hidden ? label : null, on: { change: (e) => onChange(e.target.value, e.target) } }, options.map(([v, t]) => h('option', { value: v, selected: v === value || null }, t))); return hidden ? node : h('label', { class: 'fo-inline' }, `${label} `, node); };
+/** head: [label, 'l' for a left column]. rows: arrays of cells, or { class, cells }. */
+export const table = (caption, head, rows, { cls = '', foot = null } = {}) => h('div', { class: 'fo-sc', role: 'region', tabindex: '0', 'aria-label': `${caption}, scrolls sideways` }, h('table', { class: `fo-t ${cls}`.trim() }, h('caption', { class: 'sr-only' }, caption),
+  h('thead', null, h('tr', null, head.map((c) => { const [label, side] = [].concat(c); return h('th', { scope: 'col', class: side || null }, label); }))),
+  h('tbody', null, rows.map((r) => { const { class: c, cells } = Array.isArray(r) ? { cells: r } : r; return h('tr', { class: c || null }, cells.map((v, i) => { const [label, side] = [].concat(head[i] ?? ['']); void label; return h(i === 0 ? 'th' : 'td', { scope: i === 0 ? 'row' : null, class: side || null }, v); })); }), foot)));
+export const Tag = (text, tone) => h('span', { class: `fo-tag${tone ? ` ${tone}` : ''}` }, text);
+export const Choice = (label, options, value, onChange) => h('div', { class: 'useg', role: 'group', 'aria-label': label }, options.map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(v === value), 'data-fk': `${label}:${v}`, on: { click: () => onChange(v) } }, t)));
+
+let line = null, timer = null;
+/** What just happened, on screen for a few seconds and once for a screen reader. */
+export function say(text) {
+  if (!line?.isConnected) { line = h('p', { class: 'fo-say', hidden: true }); (document.querySelector('#ups-main') ?? document.body).append(line); }
+  line.textContent = text; line.hidden = false; clearTimeout(timer); timer = setTimeout(() => { line.hidden = true; }, 6000);
+  releaseAnnouncement('front-office'); announce('front-office', text);
+}
+export { words, known, lo, hi, usd, LIM, CAP };

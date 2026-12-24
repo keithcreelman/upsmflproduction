@@ -299,7 +299,7 @@ test('through the real relay: which reads and reviews work on the private site t
     for (const r of READS) states[r] = (await o.reads.load(r)).state;
     const waiting = ['nextSeason', 'myOffers', 'addsNow', 'cutPrices', 'midYear', 'restructures', 'deadlines']; for (const n of waiting) assert.equal(states[n], 'unavailable', n);   // the league server doesn't have them yet
     assert.equal((await o.reads.load('extensionTerms', { playerId: '100' })).state, 'unavailable');
-    const byPlayer = ['playerBio', 'playerSeasons', 'playerBox', 'positionPool', 'allowed'];   // each needs a player, a position or points allowed; the next test asks them properly
+    const byPlayer = ['playerBio', 'playerBios', 'playerSeasons', 'playerBox', 'positionPool', 'allowed'];   // each needs a player, a position or points allowed; the next test asks them properly
     for (const [n, s] of Object.entries(states)) if (n !== 'extensionTerms' && !waiting.includes(n) && !byPlayer.includes(n)) assert.equal(s, 'ready', n);
     // every action, signed in, sends off: the ones that reach the review step, and exactly why each of the others stops before it
     const table = {};

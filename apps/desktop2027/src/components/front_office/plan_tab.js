@@ -1,52 +1,45 @@
-// Cap Plan: the off-season in date order, the seasons ahead, a one-player what-if and every team side by side.
-import {h} from '../../lib/dom.js';
-import {DataTable} from '../table/table.js';
-import {FranchiseCell} from '../cell/cell.js';
-import {Segmented} from '../controls/controls.js';
-import {SIM_FRANCHISES,franchiseById} from '../../data/sim_franchises.js';
-import {offseason,allTeams,dayLabel,openingWords,RULES} from '../../data/cap_team.js';
-import {NEXT_SEASON_LEAVES_OUT} from '../../data/cap_room.js';
-import {plural} from '../../format/index.js';
-import {money,field,block,facts} from './parts.js';
-import {PlanBuilder} from './plan_builder.js';
-import {ChargesAhead,Deadlines} from './league_facts.js';
-import {viewParts,keepView,sectionSlug} from '../kit/kit.js';
-const VIEWS=[{id:'offseason',label:'Off-season'},{id:'seasons',label:'Seasons'},{id:'whatif',label:'What if'},{id:'compare',label:'Compare teams'}];
-const later=text=>h('span',{class:'muted'},text);
-export function PlanTab(snapshot,team){
- const state={view:VIEWS.find(v=>sectionSlug(v.label)===viewParts()[0])?.id??VIEWS[0].id};
- const body=h('div',{class:'fo-plan'}),draw=()=>body.replaceChildren(...{offseason:()=>Offseason(snapshot,team),seasons:()=>Seasons(team),whatif:()=>PlanBuilder(team),compare:()=>Compare(snapshot,team)}[state.view]());
- draw();
- return [h('div',{class:'fo-tools'},Segmented({name:'fo-plan',label:'Cap plan view',options:VIEWS,value:state.view,onChange:v=>{state.view=v;keepView('front-office','Cap Plan',sectionSlug(VIEWS.find(x=>x.id===v).label));draw();}})),body];
+// Cap Plan and its pages: My plan, Saved scenarios, Compare, Plan a trade, Teams, Every contract and Dates. Each has its own address.
+import { h } from '../../lib/dom.js';
+import { DataTable } from '../table/table.js';
+import { offseason, allTeams, dayLabel, openingWords, RULES } from '../../data/cap_team.js';
+import { add } from '../../data/planner.js';
+import { SIM_FRANCHISES } from '../../data/sim_franchises.js';
+import { NEXT_SEASON_LEAVES_OUT } from '../../data/cap_room.js';
+import { plural } from '../../format/index.js';
+import { Meter } from '../../lib/svg.js';
+import { viewParts } from '../kit/kit.js';
+import { money, block, facts } from './parts.js';
+import { ChargesAhead, Deadlines } from './league_facts.js';
+import { ContractsTable, openTeam } from './contracts_table.js';
+import { MyPlan } from './plan_page.js';
+import { Saved } from './scenarios.js';
+import { Compare } from './compare_plans.js';
+import { PlanTrade } from './trade_plan.js';
+import { PLAN_PAGES, planHref, table, select, small, words, usd, lo, hi, CAP } from './desk.js';
+
+const OLD = { 'what-if': 'plan', 'off-season': 'dates', seasons: 'plan', 'compare-teams': 'teams' };   // addresses from earlier versions of this page
+/** The Cap Plan page named in the address. */
+export const planPage = () => { const asked = viewParts()[0], key = OLD[asked] ?? asked; return PLAN_PAGES.some((p) => p[0] === key) ? key : 'plan'; };
+/** The pages that are the plan itself, so the plan isn't shown again beside them. */
+export const IS_PLAN = Object.freeze(['plan', 'saved', 'compare', 'trade']);
+export const PlanNav = (d, page) => { const label = (k, t) => (k === 'saved' && d.book.saved.length ? `${t} (${d.book.saved.length})` : t); return [h('nav', { class: 'fo-sub', 'aria-label': 'Cap Plan pages' }, PLAN_PAGES.map(([k, t]) => h('a', { href: planHref(k), 'aria-current': k === page ? 'page' : null }, label(k, t)))), h('div', { class: 'fo-sub-menu' }, select('fo-plan-page', 'Cap Plan page', PLAN_PAGES.map(([k, t]) => [k, label(k, t)]), page, (k) => { location.hash = planHref(k); }))]; };
+
+/** The most the room could be, which is the room itself when it is known. */
+const most = (v) => hi(v) ?? lo(v);
+function Teams(d) {
+  const all = allTeams(d.snapshot, SIM_FRANCHISES.map((f) => f.id)).map((t) => ({ t, z: d.of(t.franchiseId) })).sort((a, b) => most(b.z.room[1]) - most(a.z.room[1])), league = (of) => words(all.reduce((a, x) => add(a, of(x)), 0)), count = (of) => String(all.reduce((a, x) => a + of(x), 0));
+  const open = (id) => { openTeam(d, id); location.hash = planHref('contracts'); };
+  return [table('Every team’s cap', [['Team', 'l'], `${d.team.season} room`, `${d.next} room so far`, [h('span', { class: 'sr-only' }, 'Share of the limit left'), 'l'], `Signed for ${d.next}`, `${d.next} salary`, `${d.next} penalties`, 'Rookies', 'Loaded', 'Active', 'IR', 'Taxi'], [...all.map(({ t, z }) => ({ class: t.franchiseId === d.me ? 'is-mine' : null, cells: [h('button', { type: 'button', class: 'fo-nm', 'aria-label': `${d.teamOf(t.franchiseId)}: every contract`, on: { click: () => open(t.franchiseId) } }, d.teamOf(t.franchiseId)), t.cap.room === null ? 'Not known' : usd(t.cap.room), words(z.room[1]), Meter((most(z.room[1]) / CAP) * 100, 'fo-meter'), String(z.lim[1].players), words(z.base[1]), d.D.booked[t.franchiseId] == null ? small('Not known') : words(d.D.booked[t.franchiseId]), small(words(z.rook)), [String(z.lim[1].loaded), z.lim[1].unknown ? small(` +${z.lim[1].unknown} not known`) : null], String(t.counts.active), String(t.counts.ir), String(t.counts.taxi)] })),
+    { class: 'fo-total', cells: ['The whole league', league((x) => x.t.cap.room), league((x) => x.z.room[1]), '', count((x) => x.z.lim[1].players), league((x) => x.z.base[1]), '', '', count((x) => x.z.lim[1].loaded), count((x) => x.t.counts.active), count((x) => x.t.counts.ir), count((x) => x.t.counts.taxi)] }]),
+  h('p', { class: 'muted' }, `Room is before rookies, against today’s ${usd(CAP)} limit. It counts signed contracts and penalties already charged to ${d.next}. The league shows each owner only their own penalties, so another team’s room is the most it could be.`)];
 }
-function Offseason(snapshot,team){
- const next=team.off.season,y=team.plan[team.off.ahead],ending=team.rows.filter(r=>r.finalYear).length;
- return [h('div',{class:'fo-two'},
-  block('Your '+next+' off-season, in date order',DataTable({caption:'Dates for the '+next+' off-season',tableClass:'dt-text fo-wide',rows:offseason(snapshot,team),columns:[
-   {key:'day',label:'When',render:r=>r.day?h('span',null,r.key==='opens'?openingWords(team.off):dayLabel(r.day),h('small',{class:'muted gd-block'},r.basis==='rule'?'From the league’s date rule':'Set')):later('Date not set')},
-   {key:'title',label:'What happens',id0:true,render:r=>h('span',null,h('strong',null,r.title),h('small',{class:'muted gd-block'},r.detail))},
-   {key:'days',label:'Days left',num:true,render:r=>r.days===null?h('span',{class:'muted'},h('span',{'aria-hidden':'true'},'–'),h('span',{class:'sr-only'},'Not known')):r.days<0?later('Passed'):r.days===0?'Today':String(r.days)}]})),
-  block('Where you stand for '+next,facts([
-   [next+' salaries',money(y.salary),plural(y.players,'player')+' on the cap, '+team.rows.filter(r=>r.status==='taxi'&&r.years.length>1).length+' on taxi'],
-   ['Room so far',money(y.room),y.room!==null&&y.room<0?'Over. You have until the auction to get under.':NEXT_SEASON_LEAVES_OUT],
-   ['Loaded contracts',team.loaded.count+' of '+team.loaded.limit,team.loaded.unknown?team.loaded.unknown+' more can’t be told.':'Counting contracts that run into '+next+'.'],
-   ['Ending with '+team.season,plural(ending,'contract')],
-   ['Roster',team.counts.active+' of '+RULES.rosterMax+' active','The minimum is '+RULES.rosterMin+'.'],
-   ['Cap floor',money(RULES.floor),'Reach it during the auction or by the contract deadline.']]))),ChargesAhead(team),Deadlines(team)];
+const later = (text) => h('span', { class: 'muted' }, text);
+function Dates(d) {
+  const { team, snapshot } = d, next = team.off.season, y = team.plan[team.off.ahead], ending = team.rows.filter((r) => r.finalYear).length;
+  return [h('div', { class: 'fo-two' }, block(`Your ${next} off-season, in date order`, DataTable({ caption: `Dates for the ${next} off-season`, tableClass: 'dt-text fo-wide', rows: offseason(snapshot, team), columns: [
+    { key: 'day', label: 'When', render: (r) => (r.day ? h('span', null, r.key === 'opens' ? openingWords(team.off) : dayLabel(r.day), h('small', { class: 'muted gd-block' }, r.basis === 'rule' ? 'From the league’s date rule' : 'Set')) : later('Date not set')) }, { key: 'title', label: 'What happens', id0: true, render: (r) => h('span', null, h('strong', null, r.title), h('small', { class: 'muted gd-block' }, r.detail)) },
+    { key: 'days', label: 'Days left', num: true, render: (r) => (r.days === null ? h('span', { class: 'muted' }, h('span', { 'aria-hidden': 'true' }, '–'), h('span', { class: 'sr-only' }, 'Not known')) : r.days < 0 ? later('Passed') : r.days === 0 ? 'Today' : String(r.days)) }] })),
+  block(`Where you stand for ${next}`, facts([[`${next} salaries`, money(y.salary), `${plural(y.players, 'player')} on the cap, ${team.rows.filter((r) => r.status === 'taxi' && r.years.length > 1).length} on taxi`], ['Room so far', money(y.room), y.room !== null && y.room < 0 ? 'Over. You have until the auction to get under.' : NEXT_SEASON_LEAVES_OUT], ['Loaded contracts', `${team.loaded.count} of ${team.loaded.limit}`, team.loaded.unknown ? `${team.loaded.unknown} more can’t be told.` : `Counting contracts that run into ${next}.`],
+    [`Ending with ${team.season}`, plural(ending, 'contract')], ['Roster', `${team.counts.active} of ${RULES.rosterMax} active`, `The minimum is ${RULES.rosterMin}.`], ['Cap floor', money(RULES.floor), 'Reach it during the auction or by the contract deadline.']]))), ChargesAhead(team), Deadlines(team)];
 }
-function Seasons(team){
- return [block('Seasons ahead',DataTable({caption:'Salaries and room by season',rows:team.plan,columns:[
-  {key:'year',label:'Season',id0:true,render:y=>String(y.year)},{key:'players',label:'Players on the cap',num:true,render:y=>String(y.players)},
-  {key:'salary',label:'Salaries',num:true,render:y=>money(y.salary)},{key:'adjustments',label:'Adjustments',num:true,render:(y)=>y.projected?later('Not known yet'):money(y.adjustments)},
-  {key:'room',label:'Room',num:true,render:y=>y.season>team.season+1?later('Commitments only'):h('span',null,money(y.room),y.projected?' so far':'')}]}),
-  h('p',{class:'muted cap'},(team.season+1)+' uses this season’s limit, which isn’t set for next season yet. '+NEXT_SEASON_LEAVES_OUT)),ChargesAhead(team)];
-}
-function Compare(snapshot,team){
- const rows=allTeams(snapshot,SIM_FRANCHISES.map(f=>f.id));
- return [block('Every team’s cap',DataTable({caption:'Cap by team',tableClass:'fo-wide',rows,mineKey:t=>t.franchiseId===team.franchiseId,sort:{key:'room',dir:'desc'},columns:[
-  {key:'team',label:'Franchise',id0:true,sortable:true,sortValue:t=>franchiseById(t.franchiseId).name,render:t=>FranchiseCell({franchise:franchiseById(t.franchiseId)})},
-  {key:'used',label:team.season+' counted',num:true,sortable:true,sortValue:t=>t.cap.used,render:t=>money(t.cap.used)},{key:'adj',label:'Of that, adjustments',num:true,sortable:true,sortValue:t=>t.cap.adjustments,render:t=>money(t.cap.adjustments)},
-  {key:'room',label:team.season+' room',num:true,sortable:true,sortValue:t=>t.cap.room,render:t=>h('strong',null,money(t.cap.room))},
-  {key:'next',label:(team.season+1)+' salaries',num:true,sortable:true,sortValue:t=>t.plan[1].salary,render:t=>money(t.plan[1].salary)},{key:'nextRoom',label:(team.season+1)+' room so far',num:true,sortable:true,sortValue:t=>t.plan[1].room,render:t=>money(t.plan[1].room)},
-  {key:'active',label:'Active roster',num:true,sortable:true,sortValue:t=>t.counts.active,render:t=>t.counts.active+' of '+RULES.rosterMax}]}))];
-}
+export const PlanTab = (d, page) => ({ plan: MyPlan, saved: Saved, compare: Compare, trade: PlanTrade, teams: Teams, contracts: (x) => ContractsTable(x, 'league'), dates: Dates })[page](d);
