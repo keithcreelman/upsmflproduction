@@ -54767,7 +54767,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // A row with a send time and no "posted" flag was sent by an earlier run (or is being sent now) and isn't confirmed. It is
         // recorded once MFL's list shows it, and otherwise never sent again until a person names it in reviewed_ids (its ledger key).
         const seenBy = new Map(), finishClaims = [], needsCheck = [];
-        const reviewedIds = new Set((Array.isArray(body?.reviewed_ids) ? body.reviewed_ids : []).map(safeStr).filter(Boolean));
+        const reviewedIds = (Array.isArray(body?.reviewed_ids) ? body.reviewed_ids : []).map(safeStr).filter(Boolean);
         for (const r of owed) {
           const fid = padFranchiseId(r.franchise_id);
           const amount = safeInt(r.penalty_amount, 0);
@@ -54782,7 +54782,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           }
           const sentState = claimState(r.posted_at_utc);
           const checkWhy = sentState || (enteredByHand("cut", r, amount, fid, mflList) ? "possible_charge_on_mfl" : "");
-          if (checkWhy && !(reviewedIds.has(ledgerKey) && sentState !== "sending_now")) {
+          if (checkWhy && !(reviewedIds.includes(ledgerKey) && sentState !== "sending_now")) {
             needsCheck.push({ ledger_key: ledgerKey, player_name: safeStr(r.player_name), franchise_id: fid, amount, reason: checkWhy, sent_at: safeStr(r.posted_at_utc) });
             continue;
           }
@@ -54949,7 +54949,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const reconcile = [];
         // Sent earlier and not confirmed, or possibly typed in by hand: as in the drop poster. reviewed_ids takes the "ups_rule2_…" id.
         const r2Finish = [], r2Needs = [], r2Seen = new Map();
-        const r2Reviewed = new Set((Array.isArray(r2Body?.reviewed_ids) ? r2Body.reviewed_ids : []).map(safeStr).filter(Boolean));
+        const r2Reviewed = (Array.isArray(r2Body?.reviewed_ids) ? r2Body.reviewed_ids : []).map(safeStr).filter(Boolean);
         for (const pen of pending) {
           const fid = padFranchiseId(pen.fid);
           const amount = safeInt(pen.amount_k, 0) * 1000;
@@ -54959,7 +54959,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           if (existingKeys.has(key)) { reconcile.push({ penalty_id: pen.penalty_id, key }); continue; }
           const sentState = claimState(pen.posted_at_utc);
           const checkWhy = sentState || (enteredByHand("fine", pen, amount, fid, r2List) ? "possible_charge_on_mfl" : "");
-          if (checkWhy && !(r2Reviewed.has(key) && sentState !== "sending_now")) {
+          if (checkWhy && !(r2Reviewed.includes(key) && sentState !== "sending_now")) {
             r2Needs.push({ penalty_id: pen.penalty_id, id: key, franchise_id: fid, amount, reason: checkWhy, sent_at: safeStr(pen.posted_at_utc) });
             continue;
           }
