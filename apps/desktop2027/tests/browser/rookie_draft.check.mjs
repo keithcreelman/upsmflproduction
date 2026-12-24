@@ -83,10 +83,13 @@ checked('Round 6: not drawn, no date made up, and the practice draw says it is p
  await page.getByRole('button',{name:'Try a practice draw'}).click();assert.match(await page.locator('.dr-draw').innerText(),/A pretend draw\. It isn’t the 2027 order\./);
  await page.getByRole('button',{name:'Show 6.12'}).click();assert.equal(await page.locator('.dr-reveal .is-open').count(),1);await page.getByRole('button',{name:'Show the rest'}).click();assert.equal(new Set(await page.locator('.dr-reveal b').allInnerTexts()).size,12);await close();
 });
-checked('past drafts: that season’s names, an owner who left is never shown as today’s team, and unfinished seasons say so',async()=>{
- const {page,go,close}=await open('past-drafts');await page.selectOption('#dr-year',{label:'2025'}).catch(()=>page.locator('.dr-page select').first().selectOption('2025'));assert.match(await page.locator('.dr-page').innerText(),/Not finished yet/);
- await go('by-owner');const text=await page.locator('.dr-page').innerText();assert.match(text,/Every owner/i);
- const book=readDraftBook(APP);for(const teams of Object.values(book.former))assert.ok(teams.length);await go('pick-trades');assert.match(await page.locator('.dr-trades').innerText(),/Pick 1\.04/);await close();
+checked('past drafts: every 2018 pick shows that season’s team name and says when its owner has left or has another name now; unfinished seasons say so',async()=>{
+ const {page,go,close}=await open('past-drafts'),book=readDraftBook(APP),season=page.locator('.dr-page select').first();
+ await season.selectOption('2025');assert.match(await page.locator('.dr-page').innerText(),/Not finished yet/);
+ await season.selectOption('2018');const rows=await page.locator('.dr-page table.dt').first().locator('tbody tr').allInnerTexts(),made=book.picks.filter(p=>p.year===2018);assert.equal(rows.length,made.length);
+ let gone=0;for(const p of made){const row=rows.find(r=>r.trimStart().startsWith(p.round+'.'+String(p.slot).padStart(2,'0'))),was=book.teams[2018][p.franchiseId][0];assert.ok(row.includes(was),p.round+'.'+p.slot+' '+was);
+  assert.equal(/owner no longer in UPS/.test(row),p.owner[0]==='x',p.round+'.'+p.slot);if(p.owner[0]==='x')gone++;else if(book.teams[2026][p.owner][0]!==was)assert.ok(row.includes('now '+book.teams[2026][p.owner][0]),p.round+'.'+p.slot);}
+ assert.ok(gone>0);await go('pick-trades');assert.match(await page.locator('.dr-trades').innerText(),/Pick 1\.04/);await close();
 });
 checked('Front Office: 2028 picks are listed with their cost, and none can be traded yet',async()=>{
  const {page,close}=await open('my-picks');await page.evaluate(()=>{location.hash='#/front-office/draft-picks';});await page.getByText('Your 2028 picks').first().waitFor();const said=await page.locator('main').innerText();
