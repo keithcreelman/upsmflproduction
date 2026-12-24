@@ -90,6 +90,7 @@ import './live_refresh.check.mjs';
 import './regular_season.check.mjs';
 import './live_points.check.mjs';
 import './game_day_week.check.mjs';
+import './that_week.check.mjs';
 import './today.check.mjs';
 import './site_search.check.mjs';
 import './tag_prices.check.mjs';
