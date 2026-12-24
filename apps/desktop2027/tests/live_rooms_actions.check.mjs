@@ -244,7 +244,9 @@ test('years on a win share the same money: more in the first year than the team 
 });
 test('a win that makes 36 players is never shown as won, and its team is marked over the limit',()=>{
  const rows=['1','2'].flatMap((id,i)=>[[t+50+i,'B','0001',id,2000,null],[t+90000+i,'W','0001',id,2000,null]]),replay=small({size:34,spare:90000,open:['1','2','3'],rows}),m=auctionAt({replay,id:'faa',team:'0001',now:(t+90010)*1000,who:names(replay)});
- assert.deepEqual([...m.past],['2']);assert.equal(m.status(m.board.byPlayer.get('1')),'Won');assert.equal(m.status(m.board.byPlayer.get('2')),'Not valid');assert.deepEqual([m.me.stand.size,m.me.won.map(p=>p.playerId),m.me.wonFor,m.me.past.length],[36,['1'],2000,1]);
+ assert.deepEqual([...m.past],['2']);assert.equal(m.status(m.board.byPlayer.get('1')),'Won');assert.equal(m.status(m.board.byPlayer.get('2')),'Not valid');assert.deepEqual([m.me.stand.size,m.me.won.map(p=>p.playerId).sort(),m.me.wonFor,m.me.past.length],[36,['1','2'],4000,1]);
+ // One rule for the money and the Won total: MFL's record stands until the commissioner settles it, so both count him, marked not valid.
+ const before=auctionAt({replay,id:'faa',team:'0001',now:(t+40)*1000,who:names(replay)});assert.equal(before.me.stand.available-m.me.stand.available,m.me.wonFor);
  assert.match(whyNotYears(m,{player:'2',schedule:[2000]}),/isn’t valid/);
 });
 test('practice is told apart from 2026: every player it touched and every team whose numbers it moved, and nothing when it is off',()=>{
@@ -267,7 +269,7 @@ test('a real 2026 win that only practice pushed past 35 says Practice too',()=>{
 });
 
 // ---------- found in the second review ----------
-const SOON={checkMs:25,sendMs:25,readMs:25},never=()=>new Promise(()=>{});
+const SOON={checkMs:25,sendMs:25,readMs:25,stopMs:25},never=()=>new Promise(()=>{});
 test('an error anywhere in one request never blocks that team’s next one, and a request that broke before sending sent nothing',async()=>{
  // A watcher on the page that throws, at every step.
  let sent=0;const loud=createDesk({check:()=>({ok:true}),send:()=>{sent++;return {};},readBack:()=>({state:'made'})});loud.watch(()=>{throw Error('page');});
@@ -307,4 +309,39 @@ test('rewinding: a later real win that practice takes to 36 is Practice and Not 
  const rows=[[t+50,'B','0001','2',2000,null],[t+90000,'W','0001','2',2000,null]],replay=small({size:34,spare:90000,open:['1','2'],rows}),bids=[{at:t+40,playerId:'1',max:5000}],at=(s,b)=>auctionAt({replay,id:'faa',team:'0001',now:(t+s)*1000,who:names(replay),bids:b});
  assert.equal(at(60,bids).past.size,0);const m=at(90010,bids);assert.equal(m.status(m.board.byPlayer.get('2')),'Not valid');assert.ok(m.practiced.players.has('2'));
  const off=at(90010,[]);assert.equal(off.status(off.board.byPlayer.get('2')),'Won');assert.equal(off.practiced.players.size,0);
+});
+
+// ---------- found in the third review ----------
+/** A send that hangs. stop: whether it ends when it is told to stop. finish() ends it as if it had answered. */
+function hung({stop=true}={}){
+ const w={seen:{state:'unknown'},sent:0,reads:0,finish:null};
+ w.desk=createDesk({...SOON,check:()=>({ok:true}),send:(r,{signal})=>{w.sent++;return new Promise((ok,no)=>{w.finish=ok;if(stop)signal.addEventListener('abort',()=>no(Error('stopped')));});},readBack:()=>{w.reads++;return typeof w.seen==='function'?w.seen():w.seen;}});return w;
+}
+test('while a send may still arrive nothing gives its money back: not a refusal, not a list without it',async()=>{
+ for(const state of ['refused','not_made']){
+  const w=hung();w.seen={state};assert.equal((await w.desk.submit(REQ)).step,'not_confirmed',state+' at the first read');assert.equal((await w.desk.recheck(REQ.id)).step,'not_confirmed',state);assert.equal(w.desk.holds('0001').length,1);
+  w.finish({});await wait(1);assert.equal((await w.desk.recheck(REQ.id)).step,state);assert.deepEqual(w.desk.holds('0001'),[]);assert.equal(w.sent,1);
+ }
+});
+test('a list that was asked for before the send ended proves nothing, even if it comes back after',async()=>{
+ for(const state of ['refused','not_made']){
+  const w=hung();await w.desk.submit(REQ);w.seen=async()=>{w.finish({});await wait(5);return {state};};assert.equal((await w.desk.recheck(REQ.id)).step,'not_confirmed',state);assert.equal(w.desk.holds('0001').length,1);
+  w.seen={state};assert.equal((await w.desk.recheck(REQ.id)).step,state);
+ }
+});
+test('a stuck send has a way out: stop it, then MFL’s list decides. It never sends again and time alone never settles it',async()=>{
+ for(const [state,step] of [['not_made','not_made'],['refused','refused'],['made','confirmed'],['unknown','not_confirmed']]){
+  const w=hung();assert.equal((await w.desk.submit(REQ)).stuck,true);await wait(60);assert.equal(w.desk.holds('0001').length,1,'time passing releases nothing');w.seen={state};const reads=w.reads,r=await w.desk.stopAndSettle(REQ.id);
+  assert.deepEqual([r.step,r.stuck],[step,false],state);assert.equal(w.reads,reads+1);assert.equal(w.sent,1);assert.equal(w.desk.holds('0001').length,step==='not_confirmed'?1:0);assert.equal((await w.desk.stopAndSettle(REQ.id)).step,step,'pressing again changes nothing');assert.equal(w.sent,1);
+ }
+ assert.equal(await hung().desk.stopAndSettle('request-none'),null);
+});
+test('a send that won’t stop is settled only when MFL’s list shows it, or shows it is too late for it to count',async()=>{
+ const w=hung({stop:false});await w.desk.submit(REQ);w.seen={state:'not_made'};const r=await w.desk.stopAndSettle(REQ.id);assert.deepEqual([r.step,r.stuck],['not_confirmed',true]);assert.match(r.why,/may still arrive/);assert.equal(w.desk.holds('0001').length,1);
+ w.seen={state:'unknown',closed:true};assert.equal((await w.desk.stopAndSettle(REQ.id)).step,'not_confirmed','an unread list closes nothing');
+ w.seen={state:'not_made',closed:true};assert.equal((await w.desk.stopAndSettle(REQ.id)).step,'not_made');assert.deepEqual(w.desk.holds('0001'),[]);assert.equal(w.sent,1);
+});
+test('practice can show a stuck send: held until it is stopped, then settled from the list',async()=>{
+ const placed=[],desk=practiceDesk({now:()=>1,check:()=>({ok:true}),answer:()=>'stuck',place:r=>placed.push(r.target),sendMs:20}),r=await desk.submit(REQ);assert.deepEqual([r.step,r.stuck],['not_confirmed',true]);
+ assert.equal((await desk.recheck(REQ.id)).step,'not_confirmed');assert.equal((await desk.stopAndSettle(REQ.id)).step,'not_made');assert.deepEqual([placed,desk.holds('0001')],[[],[]]);
 });

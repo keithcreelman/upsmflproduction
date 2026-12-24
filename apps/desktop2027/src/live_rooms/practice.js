@@ -80,16 +80,17 @@ export function practicePickWhy(draft,mine,label,playerId,who){
  return next.picks.every(p=>!next.swapped.has(slotName(p[0],p[1]))||eligible({round:p[0]},{pos:who.get(p[3])?.pos??null}).ok)?null:'In this practice, a Round 6 team needs him. Pick someone else.';
 }
 /** What can go wrong, to see how the room answers. */
-export const ANSWERS=Object.freeze([['normal','MFL answers'],['silent','It goes through, but MFL doesn’t answer'],['lost','It never arrives, and MFL doesn’t answer'],['refused','MFL says no']]);
+export const ANSWERS=Object.freeze([['normal','MFL answers'],['silent','It goes through, but MFL doesn’t answer'],['lost','It never arrives, and MFL doesn’t answer'],['stuck','It gets stuck on the way'],['refused','MFL says no']]);
 /**
  * The same desk a live bid would use, pointed at the stand-in. world: {bids: [], answer(): one of ANSWERS, now(): ms, check(request)}.
- * After a silent answer the next check of MFL finds the truth, as it would live.
+ * A stuck one never ends until it is stopped. After a silent answer the next check of MFL finds the truth, as it would live.
  */
 export function practiceDesk(world){
  const silent=new Set();
- return createDesk({now:world.now,check:world.check,
-  send:r=>{
+ return createDesk({now:world.now,check:world.check,sendMs:world.sendMs??1500,
+  send:(r,{signal})=>{
    const how=world.answer();if(how==='refused')return {refused:true,why:'MFL didn’t accept it.'};
+   if(how==='stuck')return new Promise((_,end)=>signal.addEventListener('abort',()=>end(Error('stopped'))));
    if(how!=='normal')silent.add(r.id);
    if(how!=='lost'){r.placed=true;world.place(r);}
    return {ok:true};
