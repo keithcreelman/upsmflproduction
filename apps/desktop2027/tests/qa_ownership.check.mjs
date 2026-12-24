@@ -69,7 +69,7 @@ test('the two old team names that wait for the commissioner are in no built file
  const dir=fs.mkdtempSync(path.join(tmpdir(),'ups-held-')),commit='a'.repeat(40);
  try{
   const tests={commit,artwork:'none',at:'2026-12-24T15:00:00Z',pass:1,fail:0,skipped:0,browser:true,rows:REQUIRED_LABELS.map(label=>({label,pass:1,fail:0,skipped:0}))};
-  buildCandidate(APP,dir,S,{commit,tests,articles:readPinnedArticles(APP,S),history:readPlayoffHistory(APP),draftBook:readDraftBook(APP),statistics:readStatistics(APP),leagueHistory:readLeagueHistory(APP),rooms:readRooms(APP)});
+  buildCandidate(APP,dir,S,{commit,tests,articles:readPinnedArticles(APP,S),history:readPlayoffHistory(APP),draftBook:readDraftBook(APP),statistics:readStatistics(APP),leagueHistory:readLeagueHistory(APP),rooms:readRooms(APP),callups:{2026:{1:[1]}}});   // the call-up record exists only after the season; it holds player numbers and weeks
   // The names come from the register, by the same mark that holds them back. A message here names the file, never the team.
   const same=v=>plain(v).toLowerCase(),names=[...new Set(R.rows.map(r=>r.team_name).filter(n=>isHeld(plain(n))).map(same))];assert.equal(names.length,2);
   const files=fs.readdirSync(dir,{recursive:true,withFileTypes:true}).filter(e=>e.isFile()&&/\.(js|json|html|css|txt)$/.test(e.name)).map(e=>path.join(e.parentPath,e.name)),built=f=>path.relative(dir,f);

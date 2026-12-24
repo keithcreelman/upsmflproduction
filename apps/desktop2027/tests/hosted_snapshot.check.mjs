@@ -98,6 +98,12 @@ test('past drafts: they reach one file only, the stamp pins it, and the source c
  assert.deepEqual(verifyCandidate(APP,dir,sample(),{...options,draftBook}),r);assert.throws(()=>verifyCandidate(APP,dir,sample(),options),/differ/);
  assert.match(fs.readFileSync(path.join(APP,'src/data/draft_book.js'),'utf8'),/DRAFT_BOOK = null/);
 }));
+test('last season’s call-ups: one file, pinned by the stamp, nothing from an odd record, and no trace of them when there are none',()=>inTemp(dir=>{
+ const callups={2026:{17120:[1,2]}},r=buildCandidate(APP,dir,sample(),{...options,callups}),at=path.join(dir,'js/data/callup_history.js');
+ assert.equal(fs.readFileSync(at,'utf8'),'export const CALLUP_HISTORY = {"2026":{"17120":[1,2]}};\n');assert.match(r.stamp.callupsSha256,/^[0-9a-f]{64}$/);
+ assert.deepEqual(verifyCandidate(APP,dir,sample(),{...options,callups}),r);assert.throws(()=>verifyCandidate(APP,dir,sample(),options),/differ/);
+ inTemp(d=>{const plain=buildCandidate(APP,d,sample(),options);assert.ok(!('callupsSha256' in plain.stamp));assert.match(fs.readFileSync(path.join(d,'js/data/callup_history.js'),'utf8'),/CALLUP_HISTORY = null;\s*$/);});
+}));
 test('statistics: the saved copy reaches one file only, and the stamp pins it',()=>inTemp(dir=>{
  const statistics={schema:1,season:2026,teams:{2026:{'0001':['Sample Team','Sample Owner']}}},r=buildCandidate(APP,dir,sample(),{...options,statistics});
  assert.match(r.stamp.statisticsSha256,/^[0-9a-f]{64}$/);

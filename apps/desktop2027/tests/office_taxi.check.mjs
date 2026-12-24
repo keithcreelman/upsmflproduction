@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {taxiVerdict,taxiRoom,usedWords,TAXI} from '../src/data/taxi_rule.js';
+import {taxiVerdict,taxiRoom,usedWords,TAXI,countedWeeks,earlierCallups} from '../src/data/taxi_rule.js';
 import {taxiEligible} from '../src/data/cap_cut.js';
 import {activeIn2025,RECORDED_2025} from '../src/data/taxi_2025.js';
 import {readTaxi2025,taxiText,OUTPUT} from '../scripts/build_taxi_2025.mjs';
@@ -88,9 +88,9 @@ test('call-ups add up across seasons, and a season that isn’t on record is nev
 // ---------- on the page: a made-up team ----------
 const rookie=(id,o={})=>({id,pos:'WR',type:'Rookie-Draft',left:[5000,5000,5000],draft:{year:2026,round:2},...o});
 /** weeks: {player id: scoring weeks he was active}. taxiMoves: players with a taxi move this season. */
-function team(people,{weeks={},taxiMoves=people.map(p=>p.id),filler=28}={}){
- const s=league(people,{filler,scores:true,dates:{}});
- s.playerScores.lineups=Array.from({length:14},(_,i)=>({week:i+1,franchiseId:MINE,players:Object.entries(weeks).filter(([,w])=>w.includes(i+1)).map(([playerId])=>({playerId,points:1}))}));
+function team(people,{weeks={},taxiMoves=people.map(p=>p.id),filler=28,points=()=>1,nfl='DEN'}={}){
+ const s=league(people,{filler,scores:true,dates:{}});for(const r of s.rosters.rows)r.nflTeam=nfl;
+ s.playerScores.lineups=Array.from({length:14},(_,i)=>({week:i+1,franchiseId:MINE,players:Object.entries(weeks).filter(([,w])=>w.includes(i+1)).map(([playerId])=>({playerId,points:points(i+1)}))}));
  s.transactions.rows.push(...taxiMoves.map(id=>({at:Date.parse('2026-10-01T12:00:00Z')/1000,kind:'taxi',franchiseId:MINE,partnerId:null,added:[],removed:['p'+id],amount:null})));
  return officeTeam(s,MINE);
 }
@@ -120,11 +120,36 @@ test('calling him up says which call-up it would be, and when it would be perman
 test('the page a season on: last season’s call-ups count, and without them he is never eligible and never free to cut',()=>{
  const at=callups=>{
   const s=league([rookie('71',{draft:{year:2026,round:2},left:[5000,5000],paid:[5000]})],{scores:true,dates:{}});
-  s.season=2027;s.snapshotDate='2027-12-15';s.sourceCommitUtc='2027-12-15T17:00:00Z';s.calendar.rows.push({season:2027,key:'freeAgentAuction',start:'2027-07-31'},{season:2027,key:'contractDeadline',start:'2027-09-05'});
+  for(const r of s.rosters.rows)r.nflTeam='DEN';s.rosters.byes={DEN:9};s.season=2027;s.snapshotDate='2027-12-15';s.sourceCommitUtc='2027-12-15T17:00:00Z';s.calendar.rows.push({season:2027,key:'freeAgentAuction',start:'2027-07-31'},{season:2027,key:'contractDeadline',start:'2027-09-05'});
   s.playerScores.lineups=Array.from({length:14},(_,i)=>({week:i+1,franchiseId:MINE,players:i===1?[{playerId:'71',points:1}]:[]}));if(callups)s.callupHistory=callups;
   return officeTeam(s,MINE).rows.find(r=>r.id==='71');};
  const of=(r,key)=>r.actions.find(a=>a.key===key);
  const four=at({2026:{71:[3,4,9]}});assert.equal(four.taxi.eligible,false);assert.equal(of(four,'totaxi').say,'Not eligible');assert.ok(four.cut.cost>0,'a normal penalty');
  const unknown=at(null);assert.equal(unknown.taxi.eligible,null);assert.equal(of(unknown,'totaxi').say,'Can’t be confirmed');assert.equal(unknown.cut.cost,null);assert.doesNotMatch(of(unknown,'cut').detail,/No penalty/);
- const none=at({2026:{}});assert.equal(none.taxi.eligible,true,'a season on record without him is a season with none');assert.equal(none.cut.cost,0);
+ const none=at({2026:{71:[]}});assert.equal(none.taxi.eligible,true,'on record with no weeks');assert.equal(none.cut.cost,0);
+ for(const history of [{2026:{}},{2026:{71:null}}]){const r=at(history);assert.equal(r.taxi.eligible,null,'not in the record, or held there for review');assert.equal(r.cut.cost,null,'never $0');}
+});
+
+// §B2: a call-up week is one he was active "or on IR"; "Putting a called-up player on IR does NOT avoid burning the week". The lineups never list injured reserve.
+test('injured reserve: a week there counts, so a count that can’t see it is never a yes and never a free cut',()=>{
+ const of=(o,st)=>{const t=team([rookie('71',st?{st}:{})],o);return t.rows.find(r=>r.id==='71');};
+ // on injured reserve now, with no move on record this season: he was there before it began
+ const still=of({weeks:{71:[]},taxiMoves:[]},'INJURED_RESERVE');assert.equal(still.taxi.eligible,null);assert.match(still.taxi.detail,/injured reserve this season. Those weeks count as call-ups too/);assert.equal(still.cut.cost,null,'never $0');
+ // four active weeks settle it whatever else is missing
+ assert.equal(of({weeks:{71:[1,2,3,4]},taxiMoves:[]},'INJURED_RESERVE').taxi.eligible,false);
+});
+// The league's ruling of October 16, 2026, in its own counter: a week his NFL team is off is not an active week.
+test('a bye week uses no call-up, and a bye that isn’t known is never guessed',()=>{
+ assert.deepEqual(countedWeeks([[9,4],[10,null],[11,0]],10),[9,11]);assert.deepEqual(countedWeeks([[10,0]],10),[]);
+ assert.deepEqual(countedWeeks([[10,3.5]],10),[10],'he scored, so he played for another team that week');
+ assert.deepEqual(countedWeeks([],null),[]);assert.equal(countedWeeks([[3,1]],null),null);assert.equal(countedWeeks(null,10),null);
+ const r=(weeks,o={})=>team([rookie('71')],{weeks:{71:weeks},points:w=>w===10?null:1,...o}).rows.find(x=>x.id==='71');
+ const two=r([9,10,11]);assert.match(two.taxi.text,/1 of 3 call-ups left/);assert.deepEqual(two.taxi.weeks,[9,11]);
+ assert.equal(r([8,9,10,11]).taxi.eligible,true,'three call-ups and a bye, not four');assert.equal(r([7,8,9,10,11]).taxi.eligible,false);
+ const none=r([9,11],{nfl:null});assert.equal(none.taxi.eligible,null);assert.equal(none.cut.cost,null);
+});
+test('last season’s record: a player it doesn’t list, or holds for review, isn’t a player who used none',()=>{
+ const at=(history,id='71')=>earlierCallups(history,id,{season:2027,year:2026});
+ assert.equal(at({2026:{71:[3,4]}}),2);assert.equal(at({2026:{71:[]}}),0);for(const h of [null,{},{2026:{}},{2026:{71:null}},{2026:{71:'3,4'}}])assert.equal(at(h),null);
+ assert.equal(earlierCallups({2026:{71:[1]},2027:{71:[2,3]}},'71',{season:2028,year:2026}),3);assert.equal(earlierCallups({2026:{71:[1]}},'71',{season:2028,year:2026}),null);
 });
