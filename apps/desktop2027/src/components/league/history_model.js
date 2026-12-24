@@ -1,9 +1,10 @@
 // What League › History says about past seasons, worked out from the recorded scores, records and finishes. Pure data, no page code.
 // A result belongs to the person who owned the team that season. A season, team or owner that isn't there is an error, never a guess.
+import {HELD_TEAM} from '../../data/past_team_names.js';
 export const REDRAFT=2010;                          // UPS's first season was a redraft auction league; dynasty from the next one.
 export const ERAS=Object.freeze(['All UPS seasons','Dynasty era 2011–']);
 export const HAWKTUAH_FROM=2016;                    // the first season whose other bracket is recorded in today's form
-export const HELD_TEAM='Former name under review';
+export {HELD_TEAM};
 const missing=what=>{throw Error('League history is missing '+what);};
 const sum=xs=>xs.reduce((a,b)=>a+b,0),add=(a,b)=>a.map((v,i)=>v+b[i]);
 /** Share won, a tie counting half. null when nothing was played. */

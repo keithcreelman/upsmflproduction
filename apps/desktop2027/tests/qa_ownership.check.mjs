@@ -20,6 +20,7 @@ import {onPage,read} from './lib/planner_page.mjs';
 import {Champions,ERAS} from '../src/components/league/champions.js';
 import {body} from '../src/components/player/sections.js';
 import {playerIndex} from '../src/data/player_index.js';
+import {contractsFrom} from '../src/live/player_reads.js';
 import {madeBy,FORMER} from '../src/components/draft/draft_model.js';
 const R=JSON.parse(execFileSync('git',['show',REGISTER_PIN.commit+':'+REGISTER_PIN.path],{cwd:APP,encoding:'utf8'}));
 const S=readPinnedProjection(APP),NOW=S.season,plain=v=>String(v).replace(/[^\x20-\x7e\u00c0-\u024f]/g,'').replace(/\s+/g,' ').trim();
@@ -77,6 +78,12 @@ test('the two old team names that wait for the commissioner are in no built file
   assert.deepEqual(files.filter(f=>{const t=same(fs.readFileSync(f,'utf8'));return names.some(n=>t.includes(n));}).map(built),[]);
   for(const f of ['standings_local','draft_book','statistics_book','playoffs_history'])assert.ok(fs.readFileSync(path.join(dir,'js/data',f+'.js'),'utf8').includes(HELD_TEAM),f+' keeps those seasons, under the neutral words');
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+test('player page: the league server’s contracts from earlier seasons, sent under the register’s own names, never show one of the two that wait',()=>{
+ const book=readDraftBook(APP),past=R.rows.filter(r=>r.season<NOW);assert.equal(past.filter(r=>isHeld(plain(r.team_name))).length,9);
+ const said=(r,more)=>contractsFrom({player_id:'5',contract_history:[{season:r.season,franchise_id:r.franchise_id,team_name:r.team_name,...more}]},5,NOW,book).seasons[0].team;
+ // A message here names the season and the team number, never the team.
+ for(const r of past)for(const more of [{},{franchise_id:undefined},{franchise_id:null,team_name:' '+r.team_name.toUpperCase()}])assert.ok(said(r,more)===shown(r.team_name),r.season+' '+r.franchise_id);
 });
 // ---------- the articles in the private build ----------
 const flat=o=>typeof o==='string'?o:o&&typeof o==='object'?Object.values(o).map(flat).join(' '):'';
