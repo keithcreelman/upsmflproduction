@@ -338,7 +338,12 @@ test('through the real relay: which reads and reviews work on the private site t
     const o = await open(L, { connect }); const who = await o.session.check(); assert.equal(who.fid, '0001', who.why); const states = {};
     for (const r of READS) states[r] = (await o.reads.load(r)).state;
     const waiting = ['contractLog', 'nextSeason', 'myOffers', 'addsNow', 'cutPrices', 'midYear', 'restructures', 'deadlines', 'threeTeam']; for (const n of waiting) assert.equal(states[n], 'unavailable', n);   // the league server doesn't have them yet, or this site's door doesn't pass them (the last one)
-    assert.equal((await o.reads.load('extensionTerms', { playerId: '100' })).state, 'unavailable'); assert.equal((await o.reads.load('pastContracts', { playerId: '100' })).state, 'unavailable', "the door doesn't pass it yet");
+    assert.equal((await o.reads.load('extensionTerms', { playerId: '100' })).state, 'unavailable'); 
+    // contracts from earlier seasons come through the door; the league server failing partway is a failure, never "none on record"
+    const bundle = globalThis.fetch, says = (body) => { globalThis.fetch = async (href, init) => (new URL(href).pathname === '/api/player-bundle' ? new Response(JSON.stringify(body)) : bundle(href, init)); };
+    says({ player_id: '100', contract_history: [{ season: 2025, franchise_id: '0001', team_name: 'x', salary: 7000, contract_year: 1, contract_status: 'Rookie' }] });
+    const past = await o.reads.load('pastContracts', { playerId: '100' }); assert.equal(past.state, 'ready'); assert.deepEqual(past.data.seasons.map((s) => [s.season, s.salary, s.through, s.status]), [[2025, 7000, 2025, 'Rookie']]);
+    says({ player_id: '101', contract_history: [], d1_error: 'x' }); assert.equal((await o.reads.load('pastContracts', { playerId: '101' })).state, 'failed'); globalThis.fetch = bundle; assert.ok(refusals.delete('/live/api/player-bundle incomplete'));
     const block = await o.reads.load('tradeBlock'); assert.deepEqual([block.data.teams[0].lookingFor, block.data.teams[0].notes], ['A safety', { 200: 'Make an offer' }], 'the trade block and its notes come through the door');
     const byPlayer = ['playerBio', 'playerBios', 'playerSeasons', 'playerBox', 'positionPool', 'allowed', 'pastContracts', 'nflDepth', 'nflDepthAll', 'nflBoard', 'nflGame', 'nflNews', 'pointsEarned', 'scoringRules'];   // each needs a player, a position, a game or its own answer; the next two tests ask them properly
     for (const [n, s] of Object.entries(states)) if (n !== 'extensionTerms' && !waiting.includes(n) && !byPlayer.includes(n)) assert.equal(s, 'ready', n);

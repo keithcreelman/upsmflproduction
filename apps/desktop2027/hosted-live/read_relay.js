@@ -39,8 +39,19 @@ const EXPORTS = {
   playoffBrackets: {}, playoffBracket: { BRACKET_ID: is(/^\d{1,3}$/) }, transactions: {}, futureDraftPicks: {}, freeAgents: {}, tradeBait: { INCLUDE_DRAFT_PICKS: ONE },
 };
 
+// Contracts from earlier seasons, one row a season. The league server's answer about a player holds far more than the page needs, and names people, so only
+// these fields leave. null, a refusal, when the server couldn't finish it or it is about someone else: an empty list means none on record, nothing less.
+const PAST_CONTRACT = ['season', 'franchise_id', 'salary', 'contract_year', 'contract_length', 'contract_status'];
+const plainOnly = (row, names) => Object.fromEntries(names.filter((k) => Object.hasOwn(row, k) && (row[k] === null || ['string', 'number'].includes(typeof row[k]))).map((k) => [k, row[k]]));
+function pastContracts(body, asked) {
+  const rows = body?.contract_history, id = asked.get('pid');
+  if (!Array.isArray(rows) || String(body.player_id) !== id || Object.hasOwn(body, 'd1_error') || rows.some((r) => !r || typeof r !== 'object')) return null;
+  return { player_id: id, contract_history: rows.map((r) => plainOnly(r, PAST_CONTRACT)) };
+}
+
 // Each route was read in the league server's code (worker/src/index.js on this branch) and follows no path to a table write, a league write or a post.
 // personal: the answer belongs to the signed-in owner. The sign-in is required there and refused everywhere else.
+// keep: makes the answer that may leave, by name. Without it everything passes but what withoutPeople takes out.
 const ROUTES = {
   '/api/me': { fields: { L: LEAGUE }, personal: true },
   '/api/waivers/pending': { fields: { L: LEAGUE, YEAR: SEASON, _: FRESH }, need: ['YEAR'], personal: true },
@@ -55,6 +66,8 @@ const ROUTES = {
   // One player's finished seasons, and every player's season sums at one position (worker/src/player_seasons.js, position_season_stats.js on main). Both only select.
   '/api/player-seasons': { fields: { L: LEAGUE, mfl_id: PLAYER }, need: ['mfl_id'] },
   '/api/position-season-stats': { fields: { L: LEAGUE, season: SEASON, through: WEEK, group: GROUPS }, need: ['season', 'through', 'group'] },
+  // Contracts from earlier seasons (index.js on main, only selects): league-wide, by player. See PAST_CONTRACT for what leaves.
+  '/api/player-bundle': { fields: { L: LEAGUE, pid: PLAYER }, need: ['pid'], keep: pastContracts },
   '/api/hot-cold': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'] },
   // NFL scores, one game, depth charts and news (worker/src/nfl_scoreboard.js, nfl_research.js, nfl_reported.js): public pages, read and passed on. No table is touched.
   '/api/nfl-scoreboard': { fields: { season: SEASON, week: WEEK, type: is(/^[23]$/) }, need: ['season', 'week'] },
@@ -136,7 +149,7 @@ function decide(request) {
   if ((route.need || []).some((k) => !names.includes(k))) return { status: 403, why: 'field_missing' };
 
   const held = request.headers.get(SIGN_IN_HEADER);
-  if (!route.personal) return held === null ? { path, given } : { status: 403, why: 'sign_in_not_wanted' };
+  if (!route.personal) return held === null ? { path, given, keep: route.keep } : { status: 403, why: 'sign_in_not_wanted' };
   if (held === null || held === '') return { status: 401, why: 'signed_out' };
   let signIn = ''; try { signIn = decodeURIComponent(held); } catch { signIn = ''; }
   if (!/^[\x21-\x7e]{1,512}$/.test(signIn)) return { status: 403, why: 'sign_in_unreadable' };
@@ -193,6 +206,10 @@ async function relay(request) {
       text = await readLimited(res);
     } catch { return refuse(504, 'no_answer'); }
     if (text === null) return refuse(502, 'too_large');
+    if (d.keep) {
+      let kept; try { kept = res.status === 200 ? d.keep(JSON.parse(text), new URLSearchParams(d.given)) : { ok: false }; } catch { return refuse(502, 'unreadable'); }
+      return kept ? answer(res.status, JSON.stringify(kept)) : refuse(502, 'incomplete');
+    }
     let body; try { body = JSON.stringify(JSON.parse(text, withoutPeople(new URLSearchParams(d.given).get('TYPE') === 'league', d.notes))); } catch { return refuse(502, 'unreadable'); }
     if (body === undefined) return refuse(502, 'unreadable');
     if (d.signIn && [d.signIn, encodeURIComponent(d.signIn)].some((v) => text.includes(v) || body.includes(JSON.stringify(v).slice(1, -1)))) return refuse(502, 'withheld');

@@ -239,7 +239,7 @@ function pastContracts(x) {
   const now = c ? [cells([[String(index.season)], [teamName(p.franchiseId)], money(c.currentSalary), String(c.endSeason), [contractType(c.contractStatus).label]], { class: 'is-me' })] : [];
   const old = (past?.seasons ?? []).map((r) => cells([[String(r.season)], [r.team ?? missing.cloneNode(true)], r.salary === null ? missing.cloneNode(true) : money(r.salary), r.through === null ? DASH : String(r.through), [typeWords(r.status)]]));
   return Section('Contract history', null, [table(`${playerName(p)}, contracts by season`, [['Season', 1], ['Team', 1], ['Salary'], ['Through'], ['Type', 1]], [...now, ...old]),
-    h('p', { class: 'pp-mu' }, past ? (past.seasons.length ? 'One line a season, as the league recorded it, under the team’s name that season.' : 'The league has no earlier contracts on record.') : read.state === 'loading' ? 'Reading earlier seasons…' : 'Contracts from earlier seasons aren’t connected here yet.')]);
+    h('p', { class: 'pp-mu' }, past ? (past.seasons.length ? 'One line a season, as the league recorded it, under the team’s name that season.' : 'The league has no earlier contracts on record.') : read.state === 'loading' ? 'Reading earlier seasons…' : read.state === 'failed' ? 'Contracts from earlier seasons couldn’t be read right now.' : 'Contracts from earlier seasons aren’t connected here yet.')]);
 }
 /** Where the player stands on the NFL team, from ESPN's depth chart. Everyone at the same spot, in order. */
 function depthChart(x) {

@@ -115,7 +115,7 @@ export function simLeague() {
     if (method === 'GET') {
       L.asked.push(u.pathname + u.search);
       if (DOOR.includes(u.pathname) || (!L.released && OLDER.includes(u.pathname))) return [403, { ok: false }, { 'x-relay-refused': 'not_offered' }];
-      if (!L.market && (u.searchParams.get('TYPE') === 'tradeBait' || ['/api/trade-bait-notes', '/api/trades/3way', '/api/player-bundle', '/api/nfl-depth'].includes(u.pathname))) return [403, { ok: false }, { 'x-relay-refused': 'not_offered' }];
+      if (!L.market && (u.searchParams.get('TYPE') === 'tradeBait' || ['/api/trade-bait-notes', '/api/trades/3way', '/api/nfl-depth'].includes(u.pathname))) return [403, { ok: false }, { 'x-relay-refused': 'not_offered' }];
       if (DESK.includes(u.pathname)) { if (!L.released) return NOT_THERE; if (gone.has(u.pathname)) return [503, { ok: false, status: 'unavailable', reason: 'x', message: 'x' }]; if (u.searchParams.get('MFL_USER_ID') !== SIGN_IN) return [401, { ok: false, status: 'refused', reason: 'signed_out', message: 'Sign in.' }]; return [200, desk[u.pathname](u.searchParams)]; }
     }
     const type = u.searchParams.get('TYPE'), what = type || u.pathname;
