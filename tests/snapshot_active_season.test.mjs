@@ -22,6 +22,17 @@ function fetchStep() {
   return out.join("\n").replace(/\$\{\{ github\.run_id \}\}/g, "1").replace(/\$\{\{ github\.sha \}\}/g, "abc");
 }
 
+// MFL's answers for one league: 12 teams of 25, every player with a full contract.
+const FIELDS = { salary: "1000", contractYear: "1", contractStatus: "Vet-WW", contractInfo: "CL 1| TCV 1K| AAV 1K" };
+function mflAnswers(season) {
+  const teams = Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1).padStart(4, "0"), player: Array.from({ length: 25 }, (_, j) => ({ id: String(10000 + i * 100 + j), status: "ROSTER", ...FIELDS })) }));
+  return { rosters: { rosters: { franchise: teams } }, salaries: { salaries: { leagueUnit: { unit: "LEAGUE", player: teams.flatMap((f) => f.player) } } },
+    league: { league: { id: "74598", franchises: { count: "12", franchise: teams.map((f) => ({ id: f.id })) }, history: { league: [{ year: "2025" }, { year: String(season) }] } } },
+    transactions: { transactions: { transaction: [{ type: "FREE_AGENT", franchise: "0001", timestamp: "1798000000", transaction: "10000,|", comments: "a private note" }] } },
+    injuries: { injuries: { injury: [{ id: "1" }] } }, freeAgents: { freeAgents: { leagueUnit: { player: [{ id: "9" }] } } }, draftResults: { draftResults: {} },
+    weeklyResults: { allWeeklyResults: {} }, schedule: { schedule: {} }, leagueStandings: { leagueStandings: {} } };
+}
+
 function snapshot(fake) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "snap-")), bin = path.join(dir, "bin");
   fs.mkdirSync(bin);
@@ -29,6 +40,7 @@ function snapshot(fake) {
   const sh = (name, body) => fs.writeFileSync(path.join(bin, name), "#!/bin/sh\n" + body, { mode: 0o755 });
   // Should the job also keep MFL's player list, a full-size one (a short list is refused).
   fs.writeFileSync(path.join(dir, "players"), JSON.stringify({ players: { player: Array.from({ length: 1200 }, (_, i) => ({ id: String(i) })) } }));
+  for (const y of [2026, 2027]) for (const [type, doc] of Object.entries({ ...mflAnswers(y), ...(fake.answers || {}) })) fs.writeFileSync(path.join(dir, `${y}-${type}`), typeof doc === "string" ? doc : JSON.stringify(doc));
   const iso = new Date(fake.now).toISOString();
   sh("date", `case "$*" in "-u +%Y-%m-%d") echo ${iso.slice(0, 10)};; "-u +%Y") echo ${iso.slice(0, 4)};; "-u +%Y-%m-%dT%H:%M:%SZ") echo ${iso.slice(0, 19)}Z;; *) exit 9;; esac\n`);
   // curl -f: a 404 (a league year that does not exist) is exit 22
@@ -36,7 +48,10 @@ function snapshot(fake) {
 echo "$url" >> "${dir}/urls"
 case "$url" in */2026/*) ;; */2027/*) [ "${fake.renewed ? 1 : 0}" = 1 ] || exit 22;; *) exit 22;; esac
 case "$url" in *TYPE=players*) cp "${dir}/players" "$out"; exit 0;; esac
-echo "{\\"url\\": \\"$url\\"}" > "$out"\n`);
+type=$(echo "$url" | sed 's/.*TYPE=\\([A-Za-z]*\\).*/\\1/'); y=$(echo "$url" | sed 's#.*com/\\([0-9]*\\)/.*#\\1#')
+if [ "$type" = "${fake.failsOnce || "-"}" ] && [ ! -f "${dir}/failed" ]; then touch "${dir}/failed"; echo '{"error":{"$t":"busy"}}' > "$out"; exit 0; fi
+cp "${dir}/$y-$type" "$out"\n`);
+  sh("sleep", "exit 0\n");
   const r = spawnSync("bash", ["-c", fetchStep()], { cwd: dir, encoding: "utf8", env: { ...process.env, LEAGUE_ID: "74598",
     PATH: bin + path.delimiter + path.dirname(process.execPath) + path.delimiter + process.env.PATH, FAKE_MFL: JSON.stringify(fake), NODE_OPTIONS: `${process.env.NODE_OPTIONS || ""} --import=${PRELOAD}` } });
   const day = path.join(dir, "data/mfl-snapshots", iso.slice(0, 10)), meta = path.join(day, "_snapshot_meta.json");
@@ -78,5 +93,34 @@ for (const [label, down] of [["a network error", "throw"], ["an MFL 500", 500], 
     t.match(r.log, /::error::The active season could not be read from MFL \(league_2027_unreadable/);
   });
 }
+
+// MFL answers many errors with HTTP 200. None of these may end in a commit.
+const league = mflAnswers(2026), clone = (o) => JSON.parse(JSON.stringify(o));
+const less = (type, change) => { const d = clone(league[type]); change(d); return { [type]: d }; };
+for (const [label, answers, why] of [
+  ["an MFL error message with HTTP 200", { rosters: { error: { $t: "API limit" } } }, /rosters: MFL answered with an error/],
+  ["an empty file", { salaries: "" }, /salaries: not readable JSON/],
+  ["an empty roster list", { rosters: { rosters: {} } }, /rosters: 0 teams, expected 12/],
+  ["11 teams", less("rosters", (d) => d.rosters.franchise.pop()), /rosters: 11 teams, expected 12/],
+  ["a team with no players", less("rosters", (d) => { d.rosters.franchise[4].player = []; }), /no players for team 0005/],
+  ["contracts missing for 10 rostered players", less("salaries", (d) => d.salaries.leagueUnit.player.splice(0, 10)), /10 rostered players have no contract row/],
+  ["another league", less("league", (d) => { d.league.id = "25625"; }), /this is league 25625, not 74598/],
+  ["another season", less("league", (d) => { d.league.history.league = [{ year: "2025" }]; }), /isn't the 2026 league/],
+]) test(`${label}: the job fails, so nothing is committed`, () => {
+  const r = snapshot({ now: "2027-01-01T09:05:00Z", answers });
+  t.notEqual(r.code, 0); t.match(r.log, why);
+});
+test("one bad answer is asked for again, and the good one is saved", () => {
+  const r = snapshot({ now: "2027-01-01T09:05:00Z", failsOnce: "rosters" });
+  t.equal(r.code, 0, r.log); t.equal(r.urls.filter((u) => /TYPE=rosters/.test(u)).length, 2);
+});
+test("a saved copy records what was checked", () => {
+  const v = snapshot({ now: "2027-01-01T09:05:00Z" }).meta.verified;
+  t.deepEqual([v.teams, v.rostered_players, v.contract_rows], [12, 300, 300]);
+});
+test("a run that saved nothing can't end green", () => {
+  const step = WF.slice(WF.indexOf("- name: Commit"));
+  t.match(step.slice(step.indexOf("git diff --cached --quiet"), step.indexOf("git commit")), /::error::[^\n]*\n\s*exit 1/);
+});
 
 await run("snapshot_active_season");

@@ -16,7 +16,12 @@ on:
   schedule:
     # 09:05 UTC = 05:05 ET (stay well clear of MFL's own weekly rollover)
     - cron: "5 9 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      accept_large_change:
+        description: "Save even though many players or contracts are gone since the last copy (only if that really happened)"
+        type: boolean
+        default: false
 
 jobs:
   snapshot:
@@ -34,6 +39,7 @@ jobs:
       - name: Fetch MFL exports
         env:
           LEAGUE_ID: ${{ vars.MFL_LEAGUE_ID || '74598' }}
+          ACCEPT_CHANGE: ${{ inputs.accept_large_change && '--accept-change' || '' }}
         run: |
           set -euo pipefail
           DATE=$(date -u +%Y-%m-%d)
@@ -75,7 +81,12 @@ jobs:
             if [ "$t" = "weeklyResults" ]; then EXTRA="&W=YTD"; fi
             URL="$BASE/$YEAR/export?TYPE=$t$LPARAM&JSON=1$EXTRA"
             echo "fetch $t -> $DIR/$t.json"
-            curl -fsSL -A "$UA" "$URL" -o "$DIR/$t.json.tmp"
+            # MFL answers many errors with HTTP 200, so each file is read back; three tries, then the job fails.
+            for try in 1 2 3; do
+              if curl -fsSL -A "$UA" "$URL" -o "$DIR/$t.json.tmp" && python3 pipelines/etl/scripts/verify_mfl_snapshot.py --one "$t" "$DIR/$t.json.tmp"; then break; fi
+              if [ "$try" = 3 ]; then echo "::error::$t could not be saved. Nothing is committed."; exit 1; fi
+              sleep $((try * 20))
+            done
             # Pretty-print so git diff is readable and compresses well
             python3 -c "import json,sys; d=json.load(open(sys.argv[1])); open(sys.argv[1].replace('.tmp',''),'w').write(json.dumps(d, indent=2, sort_keys=True, ensure_ascii=True))" "$DIR/$t.json.tmp"
             rm "$DIR/$t.json.tmp"
@@ -97,6 +108,10 @@ jobs:
           }
           EOF
 
+          # The whole copy: the right league and season, all 12 teams, every rostered player's contract, and nothing lost
+          # since the copy before it. Refused = the job fails and nothing is committed.
+          python3 pipelines/etl/scripts/verify_mfl_snapshot.py "$DIR" --league "$LEAGUE_ID" --season "$YEAR" --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" ${ACCEPT_CHANGE:-}
+
       - name: Commit
         run: |
           set -euo pipefail
@@ -104,8 +119,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/mfl-snapshots
           if git diff --cached --quiet; then
-            echo "No changes today — nothing to commit."
-            exit 0
+            # Every run writes a new time taken, so "no changes" means nothing was saved.
+            echo "::error::Nothing was saved, so there is nothing to commit."
+            exit 1
           fi
           DATE=$(date -u +%Y-%m-%d)
           git commit -m "data(mfl-snapshot): daily pull $DATE
