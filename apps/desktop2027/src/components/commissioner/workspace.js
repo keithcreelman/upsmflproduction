@@ -37,7 +37,7 @@ const WITHHELD=['Blind bids that are waiting: players, amounts, order and drops'
 function Overview(s,items){
  const answers=allAnswers(),blind=notSeen(answers);
  return [h('div',{class:'cm-two'},h('section',null,H(items.length?plural(items.length,'thing')+' to handle':'Nothing found that needs you'),
-   items.length?h('ul',{class:'cm-items'},items.map(i=>h('li',null,h('div',null,h('b',null,i.title),i.note?h('small',{class:'muted'},i.note):null),link(i.section,sectionHref(AREA,i.section))))):h('p',{class:'muted'},'This covers rosters, cap room, contracts and league dates.'),
+   items.length?h('ul',{class:'cm-items'},items.map(i=>h('li',null,h('div',null,h('b',null,i.title),i.note?h('small',{class:'muted cap'},i.note):null),link(i.section,sectionHref(AREA,i.section))))):h('p',{class:'muted'},'This covers rosters, cap room, contracts and league dates.'),
    blind.length?h('div',{class:'cm-blind'},h('b',null,'Not checked here'),h('p',null,'This list can’t include these yet: '+blind.map(b=>ANSWERS[b.name].what+(b.part?' (only part was read)':'')).join(', ')+'.')):null),
   h('section',null,H('Look at a team'),TeamView(s))),
  H('Every tool you have today'),StackTable({caption:'Commissioner tools and where each one is',tableClass:'ut-table',rows:TOOLS,columns:[{key:'tool',label:'Tool',id0:true},{key:'section',label:'Section',render:r=>link(r.section,sectionHref(AREA,r.section))},{key:'state',label:'Where it stands',render:r=>STANDS[r.state]}]}),

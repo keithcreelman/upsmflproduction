@@ -56,7 +56,7 @@ import { keepApart, onWhose, whose } from './core/whose.js';
 import { store } from './core/store.js';
 import { LEAGUE_LINKS } from './data/league_links.js';
 import { isCommissioner, onCommissioner, useCommissioner } from './components/commissioner/access.js';
-import { itemsNow } from './components/commissioner/workspace.js';
+import { itemsNow, useDates } from './components/commissioner/workspace.js';
 import { homeScreen } from './screens/home.js';
 import { settingsScreen, reportsScreen, phasesScreen, buildScreen, notFound, plannedScreen } from './screens/others.js';
 import { libraryScreen } from './screens/library.js';
@@ -270,7 +270,7 @@ async function start() {
   setLive(live, async () => { if (refresh.current().updating || refresh.current().state === 'loading') await refresh.run(); return refresh.run({ force: true }); });
   // an owner's own things on their own account as well as in this browser. With the switch off none of this exists and the browser keeps them as it always has
   if (SAVED_ITEMS_ENABLED && live.saved) startSaving(live.saved);
-  useCommissioner(live.commissioner ?? null);
+  useCommissioner(live.commissioner ?? null); if (live.commissioner) useDates((season) => live.session.phone.read('/api/league-events', { season, from: 'all', limit: 50 }).then((r) => (r?.status === 200 ? r.body : null)));
   const again = startRouter(onRoute);
   onCommissioner(() => { pop.close(false); if (location.hash.startsWith('#/commissioner')) again(); else if (current.screen) renderChrome(); });
   if (live.connected) {
