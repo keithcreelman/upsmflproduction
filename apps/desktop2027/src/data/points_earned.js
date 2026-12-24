@@ -8,12 +8,14 @@ const WORDS = {
   'Interceptions': ['interception thrown', 'interceptions thrown'], 'Sack Yards Lost': ['yard lost on sacks', 'yards lost on sacks'], 'Fumbles Lost (to Opponent)': ['fumble lost', 'fumbles lost'], 'First Downs': ['first down', 'first downs'],
   'Passing Yards': ['passing yard', 'passing yards'], 'Rushing Yards': ['rushing yard', 'rushing yards'], 'Receiving Yards': ['receiving yard', 'receiving yards'], 'Receptions': ['reception', 'receptions'],
   'Tackles': ['tackle', 'tackles'], 'Assists': ['assisted tackle', 'assisted tackles'], 'Tackles for a Loss': ['tackle for a loss', 'tackles for a loss'], 'Sacked a QB': ['sack', 'sacks'], 'QB Hits': ['quarterback hit', 'quarterback hits'], 'Passes Defended': ['pass defended', 'passes defended'],
+  'Had Pass Ints Returned TDs': ['interception returned for a touchdown', 'interceptions returned for touchdowns'], 'Had Lost Fumble Returned TDs': ['lost fumble returned for a touchdown', 'lost fumbles returned for touchdowns'], 'Blocked Field Goal TDs': ['blocked field goal returned for a touchdown', 'blocked field goals returned for touchdowns'],
   'Extra Points': ['extra point', 'extra points'], 'Punts Inside 20': ['punt inside the 20', 'punts inside the 20'], 'Avg Punt Yards': ['yards a punt', 'yards a punt'],
 };
 /** A play's own words after its length: "50 yd Passing TD". */
 const PLAYS = { 'Field Goal': 'field goal', 'Field Goal Miss': 'missed field goal', 'Passing TD': 'passing touchdown', 'Rushing TD': 'rushing touchdown', 'Receiving TD': 'receiving touchdown' };
-/** One stat of the report in plain words, with nothing about it changed. */
-export function statWords(stat) {
+/** One stat of the report in plain words, with nothing about it changed. points: MFL writes a pass thrown to the other team and one caught from it the same way; only the sign tells them apart. */
+export function statWords(stat, points = 0) {
+  const caught = points > 0 && /^(\d+) Interceptions$/.exec(stat); if (caught) return `${caught[1]} ${caught[1] === '1' ? 'interception' : 'interceptions'} caught`;
   const play = /^(-?\d+) yd (.+)$/.exec(stat); if (play) return `${play[1]}-yard ${PLAYS[play[2]] ?? play[2]}`;
   const count = /^(-?[\d.]+) (.+)$/.exec(stat), said = count && WORDS[count[2]]; if (!said) return stat;
   const n = Number(count[1]), shown = Number.isInteger(n) ? n.toLocaleString('en-US') : String(n);
@@ -28,7 +30,7 @@ export function pointsFrom(body, { playerId, week, season }) {
   const rows = body.lines.map((l) => ({ stat: text(l?.stat), points: num(l?.points) })); if (rows.some((l) => !l.stat || l.points === null)) return null;
   const total = num(body.subtotal), seen = new Set(), game = text(body.player?.game), added = rows.reduce((n, l) => n + cents(l.points), 0);
   if (total === null || cents(total) !== added) return null;   // a report that doesn't add up to its own total can't be read
-  const lines = rows.filter((l) => l.points !== 0 || !/^0(\.0+)? /.test(l.stat)).map((l) => { const bonus = / Yards$/.test(l.stat) && seen.has(l.stat); seen.add(l.stat); return { words: bonus ? `Bonus for ${statWords(l.stat)}` : statWords(l.stat), points: l.points, bonus }; });
+  const lines = rows.filter((l) => l.points !== 0 || !/^0(\.0+)? /.test(l.stat)).map((l) => { const bonus = / Yards$/.test(l.stat) && seen.has(l.stat); seen.add(l.stat); return { words: bonus ? `Bonus for ${statWords(l.stat, l.points)}` : statWords(l.stat, l.points), points: l.points, bonus }; });
   return Object.freeze({ playerId: String(playerId), week, lines: Object.freeze(lines), total, bye: /^bye$/i.test(game), game: game || null });
 }
 /**

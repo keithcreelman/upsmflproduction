@@ -10,6 +10,9 @@ import { syncLeagueClock, onLeagueClock } from './league_clock.js';
 import { waiversFrom } from './answers.js';
 import { blockFrom, threeFrom } from './market_reads.js';
 import { contractsFrom, depthFrom } from './player_reads.js';
+import { boardFrom, boxFrom, newsFrom } from '../data/nfl_board.js';
+import { pointsFrom, rulesFrom } from '../data/points_earned.js';
+import { PLAYER_NEWS_ON } from '../data/news_switch.js';
 import { seasonGames, pointsAllowed, gameNotes, STAT_GROUPS } from '../data/player_stats.js';
 const MIN = 60 * 1000;
 export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contracts: 5 * MIN, adjustments: 5 * MIN, nextSeason: 10 * MIN, schedule: 6 * 60 * MIN, scores: 5 * MIN,
@@ -18,11 +21,15 @@ export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contra
   // the league's own answers (answers.js): "unavailable" until the league server has them, and asked only by the page that needs one
   myOffers: MIN, addsNow: MIN, cutPrices: 5 * MIN, extensionTerms: 5 * MIN, midYear: 5 * MIN, restructures: 5 * MIN, deadlines: 60 * MIN,
   // one player's page: who he is, his earlier seasons, his weekly statistics, everyone's season statistics at his position, the NFL schedule and what defenses allow
-  playerBio: 6 * 60 * MIN, playerBios: 6 * 60 * MIN, playerSeasons: 6 * 60 * MIN, pastContracts: 6 * 60 * MIN, nflDepth: 30 * MIN, playerBox: 30 * MIN, positionPool: 60 * MIN, nflGames: 30 * MIN, allowed: 60 * MIN });
+  playerBio: 6 * 60 * MIN, playerBios: 6 * 60 * MIN, playerSeasons: 6 * 60 * MIN, pastContracts: 6 * 60 * MIN, nflDepth: 30 * MIN, playerBox: 30 * MIN, positionPool: 60 * MIN, nflGames: 30 * MIN, allowed: 60 * MIN,
+  // ESPN's games for one week, one game's box score, its headlines; MFL's report of one player's points in one week; the league's scoring settings
+  nflBoard: MIN, nflGame: MIN, nflNews: 10 * MIN, pointsEarned: MIN, scoringRules: 6 * 60 * MIN });
 const OWN = ['myOffers', 'addsNow', 'cutPrices', 'extensionTerms', 'midYear', 'restructures', 'deadlines', 'nextSeason'];
 const PERSONAL = ['myBids', 'threeTeam', ...OWN];   // the signed-in owner's own: dropped the moment the sign-in changes
 const CORE = ['league', 'rosters', 'contracts', 'adjustments'];
-const WEEKLY = ['scores', 'laterLineups', 'liveScores', 'games', 'gameNotes', 'projections', 'allScores'];
+const WEEKLY = ['scores', 'laterLineups', 'liveScores', 'games', 'gameNotes', 'projections', 'allScores', 'nflBoard'];
+// what else a read is about, when one name covers many answers
+const ABOUT = { positionPool: ['group', 'through'], nflDepth: ['team'], nflNews: ['team'], nflGame: ['event'], pointsEarned: ['playerId', 'week'] };
 /** MFL's lineups with every team's starters as a list of players. When MFL lists no players for a team it can still name its starters in one string, and the phone app's code reads only the list. */
 export function listStarters(d) {
   const each = (f) => { if (!f || arr(f.player).length) return f; const ids = text(f.starters).split(',').map((x) => x.trim()).filter(Boolean); return ids.length ? { ...f, player: ids.map((id) => ({ id, status: 'starter', score: '' })) } : f; };
@@ -71,7 +78,7 @@ export function createReads({ phone, now = Date.now }) {
   const kept = new Map();     // key → { data, readAt, failed, loading, promise, gen }
   const listeners = new Set();
   const raw = { roster: null, league: null, model: null, week: null, weekly: null };   // for the actions, which use the phone's own rules on it
-  const key = (name, args) => (name === 'positionPool' ? `${name}:${args.group ?? ''}:${args.through ?? ''}` : WEEKLY.includes(name) ? `${name}:${args.week ?? ''}` : args.playerId != null ? `${name}:${args.playerId}` : name);
+  const key = (name, args) => (ABOUT[name] ? [name, ...ABOUT[name].map((k) => args[k] ?? '')].join(':') : WEEKLY.includes(name) ? `${name}:${args.week ?? ''}` : args.playerId != null ? `${name}:${args.playerId}` : name);
   const tell = (name, args) => { const s = snapshot(name, args); for (const fn of listeners) fn(name, s, args); };
 
   function snapshot(name, args = {}) {
@@ -231,11 +238,19 @@ export function createReads({ phone, now = Date.now }) {
         const held = arr(r.rank_pending?.fields), rank = (k) => { const v = known(r[k]); return held.includes(k) || v === null || v < 1 ? null : v; };
         return { season: known(r.season), games: known(r.games_played), points: known(r.points_total), pointsRank: rank('pos_rank'), averageRank: rank('pos_ppg_rank'), pending: held.length > 0 };
       }).filter((r) => r.season).sort((a, b) => b.season - a.season) })); },
-    // Contracts from earlier seasons, and the NFL team's depth chart. This site's door doesn't pass either yet, so both answer "unavailable" today.
+    // Contracts from earlier seasons, and the NFL team's depth chart. The site's door passes the depth chart; contracts from earlier seasons still answer "unavailable".
     pastContracts: async (args) => { if (!/^\d{1,9}$/.test(args.playerId ?? '')) return noPlayer; const r = await phone.read('/api/player-bundle', { pid: args.playerId }).catch(() => null);
       return r?.status === 200 ? shaped({ state: 'ok', data: r.body }, (d) => contractsFrom(d, args.playerId, Number(phone.cfg.season))) : { state: 'error', error: r ? `HTTP ${r.status}` : 'No answer' }; },
-    nflDepth: async (args) => { if (!/^[A-Z]{2,3}$/.test(args.team ?? '')) return noPlayer; const r = await phone.read('/api/nfl-depth', { team: args.team, season: phone.cfg.season }).catch(() => null);
-      return r?.status === 200 ? shaped({ state: 'ok', data: r.body }, (d) => depthFrom(d, args.team)) : { state: 'error', error: r ? `HTTP ${r.status}` : 'No answer' }; },
+    nflDepth: async (args, force) => (/^[A-Z]{2,3}$/.test(args.team ?? '') ? shaped(await loader.loadNflDepth(args.team, force), (d) => depthFrom(d, args.team)) : noPlayer),   // by the loader's own address: the door refuses this one with a league number in it
+    // ESPN's NFL games for one week, and one game's box score.
+    nflBoard: async (args, force) => { const w = await wk(args); return w ? shaped(await loader.loadNflBoard(w, force), (d) => boardFrom(d, { season: Number(phone.cfg.season), week: w })) : noWeek; },
+    nflGame: async (args, force) => (/^\d{6,12}$/.test(args.event ?? '') ? shaped(await loader.loadNflGame(args.event, force), (d) => boxFrom(d, { season: Number(phone.cfg.season), event: args.event })) : { state: 'error', error: 'No game' }),
+    // Off until news_switch.js says otherwise: nothing is asked.
+    nflNews: async (args, force) => (!PLAYER_NEWS_ON ? { state: 'absent' } : !/^[A-Z]{2,3}$/.test(args.team ?? '') ? noPlayer : shaped(await loader.loadNflNews(args.team, force), (d) => newsFrom(d, args.team))),
+    // MFL's own report of how one player's points were earned in one week of this season. Asked for one player, when an owner opens it.
+    pointsEarned: async (args) => { if (!/^\d{1,9}$/.test(args.playerId ?? '') || !Number.isInteger(args.week) || args.week < 1 || args.week > 18) return noPlayer; const r = await phone.read('/api/mfl-detailed', { YEAR: phone.cfg.season, P: args.playerId, W: args.week }).catch(() => null);
+      return r?.status === 200 ? shaped({ state: 'ok', data: r.body }, (d) => pointsFrom(d, { playerId: args.playerId, week: args.week, season: Number(phone.cfg.season) })) : { state: 'error', error: r ? `HTTP ${r.status}` : 'No answer' }; },
+    scoringRules: async (args, force) => shaped(await loader.loadScoringRules(force), (d) => rulesFrom(d, Number(phone.cfg.season))),
     playerBox: async (args, force) => (args.playerId == null ? noPlayer : shaped(await loader.loadWeeklyBox(args.playerId, force), (d) => ({ through: known(d.box_through_week), weeks: d.weeks.map((w) => ({ week: known(w.week), box: w.box ?? null })) }))),
     // Season sums for every player at one position, through one week: { players: [{ mfl_id, games, s }] }.
     positionPool: async (args, force) => { if (!STAT_GROUPS.includes(args.group) || !Number.isInteger(args.through)) return { state: 'error', error: 'No position' };
