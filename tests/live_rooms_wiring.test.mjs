@@ -1,14 +1,14 @@
 // The live rooms as the real worker serves them (worker/src/index.js): off as shipped, who is let in, and nothing that can reach MFL to change it.
 import fs from "node:fs";
 import { t, test, run } from "./fixtures/mini_test.mjs";
-import { makeWorkerEnv, makeMfl, callWorker, quiet, NAMES } from "./fixtures/worker_harness.mjs";
+import { makeWorkerEnv, makeMfl, callWorker, quiet, ADMIN_KEY, NAMES } from "./fixtures/worker_harness.mjs";
 import { applyMigrations } from "./fixtures/d1_sqlite.mjs";
 const { guardSql } = await import("../worker/src/rule_draft_agent.js");   // after the harness, which teaches Node to read the documents it imports
 quiet();
 const NOW = Date.parse("2026-07-26T16:00:00Z"), RealDate = Date;   // a fixed day inside the 2026 auction, so this doesn't depend on when it runs
 globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } };
 const source = (f) => fs.readFileSync(new URL(`../worker/${f}`, import.meta.url), "utf8"), sec = NOW / 1000;
-const ROUTES = [["GET", "faa/board"], ["GET", "era/board"], ["GET", "draft/board"]];
+const ROUTES = [["GET", "faa/board"], ["GET", "era/board"], ["GET", "draft/board"], ["GET", "faa/mine"]];
 const PAGE = `<table><tr><th>Player</th><th>High Bidder ($ Left)</th><th>Current Bid</th><th>Time Left</th></tr>
 <tr><td>One, Player</td><td><img id="franchiseicon_0003"> ($50,000)</td><td>$7,000 ($21,000)</td><td>17 hours, 27 minutes</td><td><input name="CMT_15555"></td></tr></table>`;
 const TOTALS = (tied, count) => `<div>YOUR FINANCIAL STATUS Funds Spent: $100,000 Funds Allocated On High Bids: $${tied} Funds Available: $50,000 High Bidder On: ${count}</div>`;
@@ -35,6 +35,12 @@ test("the board: the same for a signed-out visitor and an owner, from MFL's publ
   const w = world("board"), out = await w.call("GET", "faa/board"); t.equal(out.status, 200); t.deepEqual(out.json.board.records.map((r) => r.slice(1)), [["N", "0003", "15555", 1000, null], ["B", "0003", "15555", 7000, ""]]);
   t.deepEqual((await w.call("GET", "faa/board", { as: "tok-O" })).json, out.json); t.doesNotMatch(out.text, /private note|L\.A\. Looks|21,?000/);
   const auction = w.mfl.st.exports.filter((x) => /AUCTION/.test(x.params.TRANS_TYPE || "")); t.equal(auction.length, 1); t.equal(auction[0].cookie, ""); t.ok(!("APIKEY" in auction[0].params)); t.equal(w.mfl.st.imports.length, 0);
+});
+test("the own view needs an owner's own sign-in, and reads that owner's MFL page with it and nothing else", async () => {
+  const w = world("board"); for (const o of [{}, { headers: { "X-Internal-Auth": ADMIN_KEY } }, { headers: { "X-Commish-Api-Key": ADMIN_KEY } }, { as: "tok-x" }, { as: "nobody" }]) t.ok([401, 403].includes((await w.call("GET", "faa/mine", o)).status), JSON.stringify(o)); t.equal(w.pages.length, 0);
+  await w.call("GET", "faa/board"); const r = await w.call("GET", "faa/mine", { as: "tok-O" }); t.equal(r.status, 200); t.equal(r.json.team, "0003"); t.deepEqual(r.json.maximums, { 15555: 21000 });
+  t.ok(w.pages.length > 0 && w.pages.every((p) => p.method === "GET" && /tok-O/.test(p.cookie) && !/COMMISH/.test(p.cookie))); t.deepEqual((await w.call("GET", "faa/mine", { as: "tok-B" })).json.yourPushes.length, 1);
+  t.match(r.headers.get("cache-control") || "", /no-store/);
 });
 test("the league's question assistant can't read the stored board or anyone's requests", async () => {
   for (const q of ["SELECT * FROM room_requests", "select body from ROOM_BOARD", "WITH x AS (SELECT * FROM \"room_requests\") SELECT * FROM x"]) t.ok(guardSql(q).error); t.ok(guardSql("SELECT 1").ok);

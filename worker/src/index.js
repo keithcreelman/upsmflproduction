@@ -87,7 +87,7 @@ import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, mark
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { OWNER_USAGE_PATH, ownerUsage } from "./owner_usage.js";
-import { isReadPath, readOnlyEnv, readResponse, handleDesktopRead } from "./desktop_reads.js";
+import { isReadPath, readOnlyEnv, readResponse, handleDesktopRead, signedInOwner } from "./desktop_reads.js";
 import { isRoomsPath, handleRooms } from "./live_rooms/routes.js";
 import { runReadOnly, inReadOnlyRequest } from "./read_only_request.js";
 import { threeYearOnRoster } from "./three_year_limit.js";
@@ -62307,10 +62307,18 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const rooms = await handleRooms({
           env, request, url, path, nowMs: () => Date.now(), memo: _roomsMemo, cache: typeof caches !== "undefined" ? caches.default : null,
           activeSeason: (league) => activeSeason(league, env),
+          signedIn: () => signedInOwner({ env, url, namedSeason, activeSeason, useSeason: () => {}, tradeCaller }),
           mfl: async (season, type, params) => {   // reads of what MFL shows anyone: no stored sign-in goes with them
             const r = await mflExportJson(season, homeLeagueId(env), type, params, { useCookie: false });
             if (!r.ok) throw new Error("mfl_read_failed");
             return r.data;
+          },
+          ownPage: async (who) => {   // the owner's own MFL auction page, with the owner's own sign-in and no other
+            if (!browserCookieHeader) return null;
+            const page = await fetchAuctionPageForCookie(browserCookieHeader, who.season, who.league, who.fid);
+            if (!page.ok) return null;
+            const lots = parseAuctionLotCells(page.html), says = parseAuctionFinancialStatus(page.html);   // the players, and MFL's own totals to check them against
+            return { maximums: new Map([...lots].filter(([, x]) => x.my_proxy_dollars !== null).map(([pid, x]) => [pid, x.my_proxy_dollars])), tied: says.funds_allocated_dollars, count: says.high_bidder_on };
           },
         });
         return readResponse(rooms.http, rooms.body, corsHeaders);

@@ -2,27 +2,30 @@
 // anything is read or written.
 //
 //   GET  /api/rooms/{faa,era,draft}/board?since=version   the shared board: MFL's public record. The same answer for everyone, sign-in or not
+//   GET  /api/rooms/{event}/mine                          the signed-in owner's own maximums and waiting requests. Never cached
 //
 // LIVE_ROOMS = ""         every route is off
-//              "board"    the shared board
+//              "board"    the board, the owner's own view and the commissioner's switch
 //              "actions"  the same, until requests exist
 // The team is always the sign-in's. A team named in the request is refused if it is another one and otherwise ignored.
-import { SQL as BOARD_SQL, keepUp, publicBody } from "./board.js";
-import { homeLeagueId } from "../admin_authority.js";
+import { slotName, readDraft } from "./draft.js";
+import { pushedBy } from "./auction.js";
+import { SQL as BOARD_SQL, keepUp, publicBody, problemsOf, ownPageOf } from "./board.js";
+import { commishFranchiseIds, homeLeagueId } from "../admin_authority.js";
 
 export const ROOMS_PREFIX = "/api/rooms/";
 export const isRoomsPath = (path) => String(path || "").startsWith(ROOMS_PREFIX);
 export const roomsLevel = (env) => { const v = String((env && env.LIVE_ROOMS) || "").trim().toLowerCase(); return v === "actions" ? 2 : v === "board" ? 1 : 0; };
 const ROUTE = Object.freeze([
-  [/^\/api\/rooms\/(faa|era|draft)\/board$/, "GET", "board"]]);
+  [/^\/api\/rooms\/(faa|era|draft)\/board$/, "GET", "board"], [/^\/api\/rooms\/(faa|era|draft)\/mine$/, "GET", "mine"]]);
 const BOARD_KEPT = 5, BODY_KEPT = 3600;   // seconds in the shared cache
 const refuse = (http, reason, message) => ({ http, body: { ok: false, status: "refused", reason, message } });
 const unavailable = (reason, message) => ({ http: 503, body: { ok: false, status: "unavailable", reason, message } });
 
 /**
  * d: {env, request, url, path, nowMs(), cache (or null), memo: Map, waitMs?,
- *     activeSeason(league) → {ok, season},
- *     mfl(season, type, params) → MFL's JSON (reads only, throws when it failed)}
+ *     activeSeason(league) → {ok, season}, signedIn() → {league, season, fid} | {refusal},
+ *     mfl(season, type, params) → MFL's JSON (reads only, throws when it failed), ownPage(who) → {maximums: Map} from the owner's own MFL page}
  */
 export async function handleRooms(d) {
   const level = roomsLevel(d.env);
@@ -31,7 +34,7 @@ export async function handleRooms(d) {
   if (!found) return ROUTE.some(([re]) => re.test(d.path)) ? refuse(405, "method_not_allowed", "Method not allowed.") : refuse(404, "not_found", "Not found.");
   if (!d.env.UPS_MFL_DB) return unavailable("store_unavailable", "The league’s records couldn’t be read. Try again in a moment.");
   const what = found[2], arg = found[0].exec(d.path)[1];
-  try { return await ({ board })[what](d, arg, level); }
+  try { return await ({ board, mine })[what](d, arg, level); }
   catch (e) {
     console.warn(`[rooms] ${what}: ${e && e.constructor ? e.constructor.name : "error"}`);   // the kind of failure only: a message could repeat what was asked
     return unavailable("not_read", "This couldn’t be read right now. Try again in a moment.");
@@ -68,4 +71,28 @@ async function board(d, id) {
   });
   const kept = JSON.parse(text); version = kept.version;
   return { http: 200, body: { ...facts, version, changedAt: kept.changedAt, status: "ok", board: kept.board } };
+}
+
+// ── the signed-in owner ─────────────────────────────────────────────────────────────────────────────────────────────
+async function owner(d) {
+  const who = await d.signedIn();
+  if (who.refusal) return who;
+  return { ...who, commissioner: commishFranchiseIds(d.env).includes(who.fid) };
+}
+async function stored(d, who, id) {
+  const row = await d.env.UPS_MFL_DB.prepare(BOARD_SQL.board).bind(who.league, who.season, id).first();
+  return row ? { version: Number(row.version), body: JSON.parse(row.body) } : null;
+}
+async function mine(d, id) {
+  const who = await owner(d); if (who.refusal) return who.refusal;
+  const now = d.nowMs(), board = await stored(d, who, id);
+  const body = { ok: true, status: "ok", event: id, season: who.season, league_id: who.league, team: who.fid, version: board ? board.version : 0, asOf: now };
+  if (id !== "draft") {
+    let page = null; try { page = await ownPageOf(d, who); } catch { page = null; }
+    // what couldn't be read is said to be unread, never "you have none"
+    Object.assign(body, page ? { maximumsRead: true, maximums: Object.fromEntries(page.maximums) } : { maximumsRead: false, maximums: null });
+    body.yourPushes = board ? pushedBy(board.body.records, who.fid) : [];
+  }
+  if (who.commissioner) body.commissioner = { problems: board ? problemsOf(id, board.body, now) : [] };
+  return { http: 200, body };
 }

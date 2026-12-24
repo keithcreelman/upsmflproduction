@@ -154,7 +154,8 @@ export async function handleDesktopRead(d) {
   }
 }
 
-async function signedInOwner(d) {
+/** The proven owner of one team, or { refusal }. Also used by the live rooms (live_rooms/routes.js). */
+export async function signedInOwner(d) {
   const body = {};
   for (const [k, v] of d.url.searchParams.entries()) if (!/^(MFL_USER_ID|APIKEY)$/i.test(k)) body[k] = v;
   const named = [...new Set([digits(d.url.searchParams.get("L")), ...leagueIdsInBody(body)].map(s).filter(Boolean))];
