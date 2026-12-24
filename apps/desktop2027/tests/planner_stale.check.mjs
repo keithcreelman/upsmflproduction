@@ -43,7 +43,7 @@ test('stale: a price the plan used changed, or isn’t known now',()=>{
 test('stale: a window closed',()=>{const r=later(()=>{},{when:at('2027-01-04T09:00:00-05:00')});leavesOut(r,0,/extension window closed/);assert.deepEqual(r.c.found.map(f=>f.t),['window']);});
 test('stale: charges, picks and limits changed',()=>{
  const r=later(D=>{D.booked[MINE]=4000;D.picks=[{y:2027,r:2,o:MINE,h:MINE}];});assert.match(r.said,/already charged to 2027 were \$0\. Now \$4,000/);assert.match(r.said,/1 more 2027 pick/);
- const s=saved();s.lim.loaded=4;assert.match(make(world(TEAM())).recheck(s).found.map(f=>f.x).join(),/The most loaded contracts was 4\. Now 5/);
+ const s=saved();s.lim.loaded=4;assert.match(make(world(TEAM())).recheck(s).found.map(f=>f.x).join(),/The loaded contract limit was 4\. Now 5/);
 });
 test('stale: the other team’s player in a saved trade was traded, cut or re-signed',()=>{
  const trade=[swap(['3'],['4'])],to=change=>later(change,{moves:trade});

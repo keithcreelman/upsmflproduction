@@ -193,7 +193,7 @@ test('recheck: nothing found when nothing changed; otherwise each change once, i
  D=world(SAVED());D.players.find(p=>p.id==='a').fid=OTHER;assert.deepEqual(find(D).map(f=>f.t),['roster','roster']);assert.match(find(D)[1].x,/Player a is no longer on your roster. Now with Away Team/);
  D=world(SAVED());D.x.a.y[1]=25000;D.booked[MINE]=3000;D.picks=[pick(2)];D.players.find(p=>p.id==='new').st='INJURED_RESERVE';const all=find(D).map(f=>f.x).join('|');
  for(const w of [/contract changed. Then: \$20,000 in 2026, \$20,000 in 2027. Now: \$20,000 in 2026, \$25,000 in 2027/,/already charged to 2027 were \$0. Now \$3,000/,/1 more 2027 pick\b/,/moved from the active roster to injured reserve/])assert.match(all,w);
- const old=structuredClone(s);old.lim.three=5;assert.deepEqual(make(world(SAVED())).recheck(old).found,[{t:'rule',x:'The most three-year contracts was 5. Now 6.'}]);assert.equal(make(world(SAVED())).recheck(s).res.room[1],s.res.room[1]);
+ const old=structuredClone(s);old.lim.three=5;assert.deepEqual(make(world(SAVED())).recheck(old).found,[{t:'rule',x:'The three-year contract limit was 5. Now 6.'}]);assert.equal(make(world(SAVED())).recheck(s).res.room[1],s.res.room[1]);
 });
 
 // ---- what the planner works from ----

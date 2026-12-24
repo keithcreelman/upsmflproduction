@@ -80,7 +80,7 @@ export const DID=Object.freeze({cut:'being cut',ext:'being extended',tag:'being 
 /** What a player may already have had done, earlier in the same plan, for each move still to be allowed. */
 export const AFTER=Object.freeze({cut:['get','up'],ext:['get','up'],tag:['get','up'],mym:['up'],opt:['get','up','rs'],rs:['get','up','ext','mym','opt'],up:['get'],out:['ext','tag','mym','rs','opt','up','get'],get:[]});
 const PLACE={ROSTER:'the active roster',INJURED_RESERVE:'injured reserve',TAXI_SQUAD:'the taxi squad'};
-const LIMIT_WORDS={cap:'The cap limit',floor:'The cap floor',loaded:'The most loaded contracts',three:'The most three-year contracts',mym:'The most mid-year deals',restructures:'The most restructures',tags:'Tags on each side',min:'The fewest players',max:'The most players',taxi:'The most taxi players',qb:'The most quarterbacks'};
+const LIMIT_WORDS={cap:'The cap limit',floor:'The cap floor',loaded:'The loaded contract limit',three:'The three-year contract limit',mym:'The mid-year deal limit',restructures:'The restructure limit',tags:'The tag limit on each side',min:'The player minimum',max:'The player maximum',taxi:'The taxi limit',qb:'The quarterback limit'};
 
 // ---------- one contract inside a plan ----------
 // {id, pos, y: salary by season, ld: loaded (1, 0, null can't be told), rk: rookie contract, pickup: rookie contract that didn't come from the Rookie Draft,
@@ -179,7 +179,7 @@ export const seasonOf=s=>Number.isInteger(s?.season)?s.season:/^\d{4}-/.test(s?.
 /** Dates a plan's moves rest on, in words. */
 const DATE_WORDS={tagDeadline:'The tag deadline',freeAgentAuction:'The Free Agent Auction',contractDeadline:'The contract deadline'};
 /** A single limit that wasn't kept. The rest can still be compared. */
-const missingLimits=s=>Object.entries(LIMIT_WORDS).filter(([key])=>!Number.isFinite(s.lim[key])).map(([,label])=>`${label} then wasn’t kept, so it can’t be compared.`);
+const missingLimits=s=>Object.entries(LIMIT_WORDS).filter(([key])=>!Number.isFinite(s.lim[key])).map(([,label])=>`${label} on that day wasn’t kept, so it can’t be compared.`);
 
 /**
  * D: {fid, now, asOf, season, players:[{id,n,pos,st,fid,win:[[kind, closes, opens in words]]}], x:{player id: contract}, booked:{fid: amount, or null},
