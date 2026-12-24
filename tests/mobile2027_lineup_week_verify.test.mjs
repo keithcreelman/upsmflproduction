@@ -70,7 +70,7 @@ test("app.js: Submit reads the week again first; only an unconfirmed week gets t
   t.equal(after("week_changed").link, undefined, "a rollover has no button"); t.equal(after(undefined).link, undefined);
   t.match(ds, /shows = r\.starters && r\.week === String\(wk\);/); t.match(ds, /if \(!future\) \{ t\.lineup = /);
   t.doesNotMatch(appJs, /\/lineup\?L=/, "no link to MFL's lineup-entry page (MFL's login drops the week; Keith 2026-12-07 link review)");
-  t.match(dataJs, /function loadWeekNow\(\) \{ return settle\(get\(urls\.week, "lineup week check"\)\); \}/, "never cached (get is no-store)");
+  t.match(dataJs, /function loadWeekNow\(\) \{ return readWeek\("lineup week check"\); \}/); t.match(dataJs, /function readWeek\(label\) \{ return settle\(get\(urls\.week, label\)\)/, "never cached (get is no-store)");
 });
 
 test("the result sheet: the title, the body, no MFL button unless one is given; a link (when one is given) is MFL's own page only", () => {

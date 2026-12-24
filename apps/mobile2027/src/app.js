@@ -32,7 +32,9 @@
     if (cfg.data !== "live") return Promise.reject(new Error("Unknown data mode: no request is made"));
     return window.fetch(url, opts);
   }
-  var loader = U.data.createLoader(cfg, guardedFetch);
+  // The server's time for the lineup locks (site/shared/lineup_flex.js lockClock): data.js sets it from every answer about the lineup week.
+  var lockClock = window.UPS_LINEUP_FLEX ? window.UPS_LINEUP_FLEX.lockClock() : { sync: function () {}, now: function () { return null; }, age: function () { return Infinity; } };
+  var loader = U.data.createLoader(Object.assign({}, cfg, { clock: lockClock }), guardedFetch);
   var known = {}; // photo addresses that already loaded this visit
   var gen = 0; // bumped whenever Sample mode changes or a load starts, so a read that finishes late is dropped
   // Site review C-25: the league read is refreshed in the background when the owner comes back after REFRESH_MS. coreGen numbers each league
@@ -43,7 +45,7 @@
   function setPref(k, v) { try { localStorage.setItem("ups2027-p0-" + k, v); } catch (e) { /* private window or blocked storage: the choice just is not remembered */ } }
 
   var S = {
-    model: null, load: { core: "loading", coreNotes: [], error: "" }, penalty: { state: "idle" },
+    clock: lockClock, model: null, load: { core: "loading", coreNotes: [], error: "" }, penalty: { state: "idle" },
     teamId: pref("team", ""), tab: "team", sub: "roster", view: "lineup", open: {}, flags: {},
     wk: null, // the week on screen; null means the current lineup week. Only a past week ever changes it (view-only)
     intel: { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, seasons: {} }, // reads added in R2/R3/PR B, by their own address: injury status, NFL games and team history, weekly lineups, weekly player scores, NFL schedules, MFL’s complete player list (positions, clubs and names)
@@ -1086,11 +1088,38 @@
 
   // F5 (Keith 2026-11-26): MFL Optimal Starters. The best legal lineup by projected points (planner.optimal: started games stay, only startable
   // players, MFL's ranges by the slot model) becomes the plan; the owner reviews it and submits. Own team only, projections loaded.
-  function doOptimal() {
+  // Game times and the server's clock, no older than a minute when Optimal is pressed (Keith 2026-12-24): a page can sit open for hours, the NFL moves
+  // games, and the phone's own clock can be wrong. Resolves to "" when ready, else what to tell the owner; the lineup on screen stays as it is.
+  var LOCKS_FRESH = 60, LOCKS_WAIT = 12 * 1000;
+  function locksFresh(wk) { var mu = S.intel.mu[wk], a = mu && mu.state === "ok" ? Date.now() - mu.at : -1; return a >= 0 && a < LOCKS_FRESH * 1000 && S.clock.age() < LOCKS_FRESH; }
+  function refreshLocks(wk) {
+    var no = "Game times couldn’t be checked, so your lineup wasn’t changed. Try Optimal again in a moment.", mine = gen;
+    var late = new Promise(function (res) { setTimeout(function () { res(null); }, LOCKS_WAIT); });
+    return Promise.race([late, Promise.all([loader.loadWeekNow(), loader.loadMatchups(wk, true)])]).then(function (r) {
+      if (mine !== gen) return "gone";
+      if (!r || r[0].state !== "ok" || r[1].state !== "ok" || S.clock.age() >= LOCKS_FRESH) return no;
+      var w = parseInt(r[0].data && r[0].data.week, 10);
+      if (w > 0 && w !== wk) return "The lineup week changed to Week " + w + ". Reload to set it.";
+      S.intel.mu[wk] = { state: "ok", data: r[1].data, at: r[1].at || Date.now() };
+      return "";
+    }, function () { return no; });
+  }
+  function doOptimal(checked) {
     var t = curTeam(), P = U.planner, wk = S.model && S.model.week;
     if (P && P.isFuture(S)) return;   // Optimal uses this week's projections only
     if (!t || !P || !mayPlan(t) || !S.submitMode || !S.intel.proj || !S.intel.proj[wk] || S.intel.proj[wk].state !== "ok") return;
     var D = P.draftOf(S, t); if (!D.ok) return;
+    if (checked !== true && !locksFresh(wk)) {
+      if (S.optWait) return;
+      S.optWait = true; S.optNote = { fid: t.id, text: "Checking game times…" }; render(true);
+      refreshLocks(wk).then(function (why) {
+        S.optWait = false;
+        if (why === "gone" || curTeam() !== t || S.model.week !== wk) { S.optNote = null; return; }
+        S.optNote = why ? { fid: t.id, text: why } : null;
+        if (why) render(true); else doOptimal(true);
+      });
+      return;
+    }
     var live = U.views.lineupLiveFor(S, t, D);   // the same number each row and swap list shows (parity item 3)
     var best = P.optimal(S, t, D.draft, function (p) { return U.views.rowProj(S, p, wk, live).value; }, D.base);
     if (!best.ok) { S.optNote = { fid: t.id, text: best.why }; render(true); return; }   // the lineup on screen stays as it is

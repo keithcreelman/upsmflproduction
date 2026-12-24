@@ -40,16 +40,30 @@
 
   // Locks: the lineup week's game for his CURRENT club, from the matchups read the Lineup view already has. "scheduled" = not started; any other
   // status (live, final) = started; a club with no game that week is on its bye (no lock, but he cannot start). Unknown = treated as locked, said so.
+  // What time it is, in ms: the UPS server's (S.clock, site/shared/lineup_flex.js lockClock). The phone's own clock is used only while the server
+  // hasn't said the time; Optimal then waits (app.js) and Submit is checked on the server.
+  function lockNow(S) {
+    if (S.nowMs != null) return S.nowMs;
+    var t = S.clock ? S.clock.now() : null;
+    return t == null ? Date.now() : t * 1000;
+  }
+  // When a read was taken, on that same clock: how long ago it was is right even on a phone whose clock is wrong.
+  function readAt(S, rec) { return S.nowMs != null || !S.clock || S.clock.now() == null ? rec.at : lockNow(S) - Math.max(0, Date.now() - rec.at); }
   function lockOf(S, p, wk) {
     var mu = S.intel && S.intel.mu && S.intel.mu[wk];
     if (!mu || mu.state !== "ok" || !mu.data || !mu.data.games) return { locked: true, why: "Game times are not loaded" };
     var c = String(p.nflTeam || "").trim().toUpperCase(), g = c && c !== "FA" ? mu.data.games[c] : null;
     if (!g) return R.onBye(p, wk) ? { locked: false, why: "" } : { locked: true, why: "His game this week is not known" };
     var st = String(g.status || "").toLowerCase();
-    // The matchups read is taken once, so a game that kicks off while the page is open still says "scheduled". Once his kickoff passes, a read
-    // taken before it (or in the five minutes after, while MFL's copy can lag) locks him too, as the current app and Game Day do by kickoff time.
-    var now = S.nowMs != null ? S.nowMs : Date.now(), ko = g.kickoff > 0 ? g.kickoff * 1000 : 0;
-    if (st === "scheduled") return ko && ko <= now && mu.at && mu.at < ko + 5 * 60 * 1000 ? { locked: true, why: "His game has started" } : { locked: false, why: "" };
+    // The matchups read is taken once, so a game that kicks off while the page is open still says "scheduled". Once his kickoff passes on the
+    // server's clock (Keith 2026-12-24), a read taken before it (or in the five minutes after, while MFL's copy can lag) locks him too, as the
+    // current app, Game Day and the server's own check at Submit do by kickoff time.
+    if (st === "scheduled") {
+      var ko = g.kickoff > 1e9 && g.kickoff < 4e9 ? g.kickoff * 1000 : 0;
+      if (ko) return ko <= lockNow(S) && mu.at && readAt(S, mu) < ko + 5 * 60 * 1000 ? { locked: true, why: "His game has started" } : { locked: false, why: "" };
+      // no usable kickoff: this week it is never read as "not started"; a later week's times may simply not be set yet
+      return S.model && wk > S.model.week ? { locked: false, why: "" } : { locked: true, why: "His game time is not known" };
+    }
     return { locked: true, why: st === "final" ? "His game is final" : "His game has started" };
   }
   // Can he be put INTO a starting slot this week? (lineupEligibleRow, plus the lock.)

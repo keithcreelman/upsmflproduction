@@ -317,13 +317,15 @@
     }
 
     // Keith 2026-12-06: the lineup week read again right before a lineup is sent (never cached; lib/submit.js weekCheck judges it).
-    function loadWeekNow() { return settle(get(urls.week, "lineup week check")); }
+    // The week's answer also says what time it is on the server (now_unix); the clock starts when that answer lands (Keith 2026-12-24)
+    function readWeek(label) { return settle(get(urls.week, label)).then(function (r) { if (r.state === "ok" && r.data && cfg.clock) cfg.clock.sync(r.data.now_unix); return r; }); }
+    function loadWeekNow() { return readWeek("lineup week check"); }
 
     function loadCore() {
       clearAll(); // an explicit (re)load starts from nothing
       var rw = settle(get(urls.roster, "roster and contracts"));
       var league = settle(get(urls.league, "league limits"));
-      var weekRead = settle(get(urls.week, "current lineup week"));
+      var weekRead = readWeek("current lineup week");
       return Promise.all([rw, league, weekRead]).then(function (r) {
         var wk = r[2].state === "ok" && r[2].data && r[2].data.ok !== false ? parseInt(r[2].data.week, 10) : NaN;
         var week = isFinite(wk) ? wk : null;
