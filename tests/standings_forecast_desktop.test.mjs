@@ -286,10 +286,11 @@ test("Every place: cells follow the shared policy (no 100 or 0; <1 and >99 at th
   t.equal(off.length, 0, "every cell's text is its label's percentage without the % sign: " + JSON.stringify(off.slice(0, 5)));
   t.match(tx(h), /<1 = under 1%, including never in the simulation; >99 = over 99%/);
 });
-test("the About text states the simulation's actual seeding rules (canon §F.1, corrected 2026-11-25; only a forecast simulated under them is shown)", async () => {
+test("the About text states the simulation's actual seeding rules (canon §F.1, corrected 2026-11-25 and 2026-12-10; only a forecast simulated under them is shown)", async () => {
   const { h } = await page("view=forecast&year=2026");
-  t.match(text(h), /Division winners by MFL’s division tiebreaks \(win %, division win %, head-to-head, points, All-Play %\)\. The two division winners with the best All-Play % get the byes; the two wild cards go by All-Play %, then Points For, then head-to-head; seeds 3–6 by All-Play %, then Points For\. Overall record is not a playoff seeding tiebreaker\. H1–H6 keep their own order: All-Play %, H2H record, Points For\./);
-  t.doesNotMatch(text(h), /then overall record/);
+  t.match(text(h), /Division winners by MFL’s division tiebreaks \(win %, division win %, head-to-head, points, All-Play %\)\. The two division winners with the best All-Play %, then Points For, get the byes; the two wild cards go by All-Play %, then Points For, then head-to-head; seeds 3–6 and H1–H6 by All-Play %, then Points For\. Overall record is not a seeding tiebreaker\./);
+  t.match(text(h), /for example, two division winners on the same All-Play % and the same Points For/);
+  t.doesNotMatch(text(h), /then overall record|H2H record, Points For/);
 });
 
 // ═══ before the Week 6 Wire forecast is published (#1367 not merged) ═══

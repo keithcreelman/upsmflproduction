@@ -1,4 +1,4 @@
 {
-  "build": "2026.12.04.2",
-  "label": "Small update. Contract requests other than extensions still go to the commissioner."
+  "build": "2026.12.10.1",
+  "label": "Small update. Standings tiebreaks: All-Play, then points for."
 }

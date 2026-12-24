@@ -1,21 +1,21 @@
 // UPS playoff seeding: the wild-card, seeds 3-6 and bye ladders, and the modern 4+2 field.
 //
 // docs/league_context_v1.md §F.1 (audited against the original league sources 2026-11-24; Keith's rulings
-// 2026-11-25, PR #1526). Four separate rules, never one ladder for all of them:
+// 2026-11-25, PR #1526, and 2026-12-10, DR-SEEDING-TIEBREAK-01). Four separate rules, never one ladder for all of them:
 //   - Division winners: MFL's season-specific standingsSort (standings_truth.js divisionOrder). Not here.
 //   - Wild cards (§F.1.2): regular-season All-Play %, then regular-season Points For, then head-to-head.
 //     The written rule continues with Power Rank, then a coin flip; this site has neither, so a tie that gets
 //     that far is reported as unresolved, never decided here.
 //   - Seeds 3-6 (§F.1.3): All-Play %, then Points For. Later steps are pending Keith's ruling: unresolved.
-//   - Seeds 1-2 and byes (§F.1.4, 2014-2025 practice): the two division winners with the highest All-Play %.
-//     A tie among them (for a bye, or for the order of seeds 1 and 2) is pending Keith's ruling: unresolved.
-//   - The Hawk Tuah side (H1-H6, outside the field): NOT covered by §F.1 and not part of this correction; it keeps its
-//     earlier order (hawkTuahLadder below) until Keith rules on it.
-// There is no overall-record step in any of the playoff ladders. The 2026-05-15 canon text had one, by analogy to the waiver
+//   - Seeds 1-2 and byes (§F.1.4): the two division winners with the highest All-Play %, then Points For (Keith
+//     2026-12-10; it also decides who gets the second bye). Level on both: no rule yet, reported as unresolved.
+//   - The Hawk Tuah side (H1-H6, outside the field, §F.1.4a): All-Play %, then Points For (Keith 2026-12-10). Level on
+//     both: no rule, reported as unresolved (hawkTuahLadder below).
+// There is no overall-record step in any of these ladders, the Hawk Tuah side included (removed 2026-12-10). The 2026-05-15 canon text had one, by analogy to the waiver
 // tiebreak; it has no league source and the 2017, 2020 and 2021 MFL brackets contradict it (canon §F.1.2-3).
 //
-// Rows: { franchise_id, franchise_name, allplay_pct, pf_total, overall_pct } -- REGULAR-SEASON values only
-//   (overall_pct, the overall record, is read only by the Hawk Tuah order). The current
+// Rows: { franchise_id, franchise_name, allplay_pct, pf_total } -- REGULAR-SEASON values only (no ladder reads the
+//   overall record; rows may still carry overall_pct for display). The current
 //   season's come from standings_truth.js regularSeasonTotals (weekly rows, regular-season weeks only), never
 //   from a stored season total that may include playoff weeks.
 // Games: regular-season, played rows { franchise_id, opponent_franchise_id, team_score, opponent_score }, each
@@ -32,13 +32,14 @@ const pfKey = (v) => Math.round(Number(v || 0) * 10);
 export const SEED_STEPS = ["all_play", "points_for", "head_to_head", "unresolved"];
 
 // What comes after the approved steps (field.unresolved[].why):
-//   pending_ruling        -- no league rule yet (seeds 3-6 after Points For; division winners tied on All-Play)
+//   pending_ruling        -- no league rule yet (seeds 3-6, and division winners for the byes / seeds 1-2, after Points
+//                            For; the Hawk Tuah side after Points For too, hawkTuahLadder)
 //   power_rank_coin_flip  -- the written wild-card rule continues with Power Rank, then a coin flip
 //   head_to_head_3plus    -- three or more teams reached head-to-head; how that step counts is not established
 export const LADDERS = {
   wild_card: { steps: ["all_play", "points_for", "head_to_head"], after: "power_rank_coin_flip" },
   seeds3to6: { steps: ["all_play", "points_for"], after: "pending_ruling" },
-  bye: { steps: ["all_play"], after: "pending_ruling" },
+  bye: { steps: ["all_play", "points_for"], after: "pending_ruling" },
 };
 
 // { wild_card, seeds3to6, bye }: each { cmp, strict, decidingStep, why }.
@@ -110,25 +111,25 @@ export function playoffLadders(rows, games, divisionWinnerIds) {
   };
 }
 
-// The Hawk Tuah side (H1-H6): the six teams outside the field, in the order they had before the 2026-11-25
-// correction: All-Play %, then the overall regular-season record, then Points For, then the games among the teams
-// still level, then name and franchise id. Canon §F.1 covers the playoff field only; no league source for the
-// consolation order was audited, so it is kept as it was until Keith rules on it (ChatGPT review of #1529, item 3).
-// The one difference: head-to-head groups are formed among these six only, never with a team in the field.
-// NOT IN PARITY with the simulator, documented not fixed (Keith 2026-11-25): teams level on All-Play %, overall record AND
-// Points For are ordered here by head-to-head among them, then name, then franchise id; season_sim.py hawk_tuah_order uses
-// franchise id only (as each did before the correction). tests/fixtures/seeding_agreement_cases.json pins both orders.
-export const HAWK_TUAH_STEPS = ["all_play", "overall", "points_for", "head_to_head", "name", "franchise_id"];
+// The Hawk Tuah side (H1-H6): the six teams outside the field, by All-Play %, then Points For (canon §F.1.4a; Keith
+// 2026-12-10, DR-SEEDING-TIEBREAK-01: the overall-record step it used to have is gone). Teams level on both are past
+// every rule: decidingStep says "unresolved" (why: "pending_ruling"), exactly as for the byes. The order they are SHOWN
+// in after that -- the games among them, then name, then franchise id -- is a display fallback, NOT a rule, kept as it
+// was. Head-to-head groups are formed among these six only, never with a team in the field.
+// The simulator (season_sim.py hawk_tuah_order) shows the same unresolved tie in franchise-id order, so the two can list
+// those teams differently; neither display order is claimed to be the league's (tests/fixtures/seeding_agreement_cases.json).
+export const HAWK_TUAH_STEPS = ["all_play", "points_for"];
+// The display-only order after the approved steps (never returned by decidingStep).
+export const HAWK_TUAH_DISPLAY_FALLBACK = ["head_to_head", "name", "franchise_id"];
 function hawkTuahLadder(sideRows, vs) {
-  const ovrKey = (r) => pctKey(r.overall_pct != null ? r.overall_pct : r.h2h_pct);
-  const tieKey = (r) => pctKey(r.allplay_pct) + "|" + ovrKey(r) + "|" + pfKey(r.pf_total);
+  const tieKey = (r) => pctKey(r.allplay_pct) + "|" + pfKey(r.pf_total);
   const groups = new Map();
   for (const r of sideRows || []) {
     const k = tieKey(r);
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(pad4(r.franchise_id));
   }
-  // Each team's record against the OTHER teams of its group; no games among them -> even (.500).
+  // Display fallback only: each team's record against the OTHER teams of its group; no games among them -> even (.500).
   const h2hPct = new Map();
   for (const ids of groups.values()) {
     if (ids.length < 2) continue;
@@ -146,15 +147,17 @@ function hawkTuahLadder(sideRows, vs) {
   const h2h = (r) => (h2hPct.has(pad4(r.franchise_id)) ? h2hPct.get(pad4(r.franchise_id)) : 0.5);
   const steps = [
     (a, b) => pctKey(b.allplay_pct) - pctKey(a.allplay_pct),
-    (a, b) => ovrKey(b) - ovrKey(a),
     (a, b) => pfKey(b.pf_total) - pfKey(a.pf_total),
+  ];
+  const display = [
     (a, b) => h2h(b) - h2h(a),
     (a, b) => String(a.franchise_name || "").localeCompare(String(b.franchise_name || "")),
     (a, b) => pad4(a.franchise_id).localeCompare(pad4(b.franchise_id)),
   ];
-  const cmp = (a, b) => { for (const st of steps) { const d = st(a, b); if (d) return d; } return 0; };
-  const decidingStep = (a, b) => { for (let i = 0; i < steps.length; i++) if (steps[i](a, b)) return HAWK_TUAH_STEPS[i]; return null; };
-  return { cmp, decidingStep };
+  const cmp = (a, b) => { for (const st of steps.concat(display)) { const d = st(a, b); if (d) return d; } return 0; };
+  const decidingStep = (a, b) => { for (let i = 0; i < steps.length; i++) if (steps[i](a, b)) return HAWK_TUAH_STEPS[i]; return "unresolved"; };
+  const why = (a, b) => (decidingStep(a, b) === "unresolved" ? "pending_ruling" : null);
+  return { cmp, decidingStep, why };
 }
 
 // The modern field (4 division winners + 2 wild cards; §F.1.2-§F.1.4):
@@ -163,7 +166,8 @@ function hawkTuahLadder(sideRows, vs) {
 //   seeds3to6  -- the other two division winners and the two wild cards, by the seeds 3-6 ladder
 //   wildCardRace -- everyone else, by the wild-card ladder (the order of the race for the last wild card)
 //   outside    -- the same teams as the Hawk Tuah side, H1-H6, in its own order (hawkTuahLadder)
-//   hawkTuah   -- { cmp, decidingStep } of that order
+//   hawkTuah   -- { cmp, decidingStep, why } of that order (an unresolved pair is NOT listed in `unresolved`: H1-H6
+//                 are not playoff seeds; seed_reason.vs_above says "unresolved" for it)
 //   unresolved -- every tie the approved steps leave open AND that changes a seed or who qualifies:
 //                 [{ pool: "bye" | "seed_1_2_order" | "wild_card" | "seeds3to6", franchise_ids, seeds, why }]
 //                 seeds = the seed numbers whose holder depends on it. The lists still carry a display order.
@@ -188,7 +192,7 @@ export function playoffField(rows, divisionWinnerIds, L) {
   const ids = (list) => list.map((r) => pad4(r.franchise_id));
   const tiedWith = (list, i, lad) => list.filter((r) => lad.decidingStep(r, list[i]) === "unresolved");
   const unresolved = [];
-  // A bye: the 2nd and 3rd division winners level on All-Play. Which one drops to seeds 3-6 also moves the seeds
+  // A bye: the 2nd and 3rd division winners level on All-Play AND Points For. Which one drops to seeds 3-6 also moves the seeds
   // there, so every seed from the first tied place down to 6 depends on it.
   if (winners.length > 2 && L.bye.decidingStep(winners[1], winners[2]) === "unresolved") {
     const g = tiedWith(winners, 1, L.bye);
@@ -210,7 +214,7 @@ export function playoffField(rows, divisionWinnerIds, L) {
     unresolved.push({ pool: "seeds3to6", franchise_ids: ids(g), seeds: [i + 3, i + 4], why: L.seeds3to6.why(g[0], g[1]) });
   }
   // Outside the field: wildCardRace keeps the wild-card ladder's order (who is next in line for the last wild card);
-  // outside is the Hawk Tuah side, H1-H6, in its own unchanged order (hawkTuahLadder).
+  // outside is the Hawk Tuah side, H1-H6, in its own order (hawkTuahLadder: All-Play %, then Points For).
   const wildCardRace = pool.slice(2);
   const hawk = L.hawkTuah(wildCardRace);
   const outside = wildCardRace.slice().sort(hawk.cmp);

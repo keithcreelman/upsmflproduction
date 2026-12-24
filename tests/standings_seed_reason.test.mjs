@@ -23,7 +23,8 @@ test("playoffLadders: each pool names the step that decided a pair, and 'unresol
   const games = [{ franchise_id: "0004", opponent_franchise_id: "0002", team_score: 120, opponent_score: 100 }, { franchise_id: "0002", opponent_franchise_id: "0004", team_score: 100, opponent_score: 120 }];
   const L = playoffLadders(rows, games, new Set(["0001", "0003", "0005", "0007"]));   // the division winners
   const R = Object.fromEntries(rows.map((r) => [r.franchise_id, r]));
-  // 0001/0003: division winners level on All-Play; 0001's better record is not a step (canon §F.1.4: pending ruling)
+  // 0001/0003: division winners level on All-Play AND Points For (780 each); 0001's better record is not a step
+  // (canon §F.1.4, Keith 2026-12-10: All-Play, then Points For; nothing after that is ruled)
   t.equal(L.bye.decidingStep(R["0001"], R["0003"]), "unresolved");
   t.equal(L.bye.why(R["0001"], R["0003"]), "pending_ruling");
   // 0004/0002: level on All-Play and Points For. For a wild card head-to-head decides; inside seeds 3-6 it is not a step.

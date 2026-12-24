@@ -64,8 +64,9 @@ test("race(): seed explanations are the worker's seed_reason, word for word — 
   t.equal(out.weeklyUnreadable, false);
   t.equal(out.projected, true, "season_complete is false");
   const why = (fid) => out.byFranchise[fid].whySeed.text;
-  // canon §F.1.4: Gride and L.A. Looks are division winners level on All-Play (26-2); L.A. Looks' better record is not a
-  // step, so the order of seeds 1 and 2 is not final (pending a ruling). The list keeps a display order (name).
+  // canon §F.1.4: Gride and L.A. Looks are division winners level on All-Play (26-2) AND Points For (780 each); L.A. Looks'
+  // better record is not a step, so the order of seeds 1 and 2 is not final (no rule after Points For). The list keeps a
+  // display order (name).
   t.equal(why("0003"), "Seed 1: in the bye pool (the two best division winners); level with L.A. Looks on every settled tiebreak, so this order is not final (the next tiebreak for this place has not been ruled on yet).");
   t.equal(why("0001"), "Seed 2: behind Gride for now: the two are level on every settled tiebreak, so this order is not final (the next tiebreak for this place has not been ruled on yet).");
   // canon §F.1.3: Pure Greatness and CBP are level on All-Play and Points For inside seeds 3-6; head-to-head is a
@@ -153,7 +154,7 @@ test("desktop: projected status chips, the league ladder note, and the worker's 
   await settle();
   const html = plain(p.html());
   t.match(html, /<span class="status-chip bye projected"[^>]*>BYE<small> proj\.<\/small><\/span>/);
-  t.match(html, /Seeds: byes to the two division winners with the best All-Play %; wild cards All-Play % → season Points For → H2H between the tied teams; seeds 3–6 All-Play % → season Points For \(league rule §F\.1\)/);
+  t.match(html, /Seeds: byes to the two division winners with the best All-Play %, then season Points For; wild cards All-Play % → season Points For → H2H between the tied teams; seeds 3–6 and H1–H6 All-Play % → season Points For \(league rule §F\.1\)/);
   // v3: projected until the REGULAR season ends (race().seedsFinal), not the whole season
   t.match(html, /Seeds and BYE \/ DIV \/ WC are projected \(if the season ended today\) until the regular season ends\./);
   t.match(html, /Seed 4: behind Pure Greatness for now: the two are level on every settled tiebreak, so this order is not final/);
@@ -208,7 +209,9 @@ test("mobile Seeds: rows in the WORKER's seed order, chips marked projected, the
   const D = lastMobile.leagueView.standingsDrawers;
   t.match(plain(D.how()), /Wild cards: the two best other teams by All-Play %, then Points For, then the H2H games between the tied teams\./);
   t.match(plain(D.how()), /Seeds 3–6 are the other two division winners and the two wild cards, by All-Play %, then Points For\. H2H record is not a playoff seeding tiebreak\. Only regular-season weeks count\./);
-  t.match(plain(D.how()), /The Hawk Tuah side \(H1–H6\) keeps its own order: All-Play %, then H2H record, then Points For\./);
+  t.match(plain(D.how()), /The two division winners with the best All-Play % are seeds 1 and 2 and get a first-round bye\. Level on All-Play: more Points For\./);
+  t.match(plain(D.how()), /The Hawk Tuah side \(H1–H6\) is ordered by All-Play %, then Points For\./);
+  t.ok(!/then H2H record/.test(plain(D.how())), "no overall-record step on the Hawk Tuah side (Keith 2026-12-10)");
   t.match(plain(D.how()), /Hawk Tuah Bowl champion \(7th\) 1\.01 .* 5th-place game winner \(5th\) 1\.07 · its loser \(6th\) 1\.08/);
   t.match(plain(D.about(false)), /“proj” = where a team would be if the season ended today\./);
   const why = plain(D.why(await standings(makeLadderSeason())));

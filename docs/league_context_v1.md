@@ -1575,6 +1575,8 @@ Cross-link: full owner-by-owner pair history is in the **Appendix — Divisional
 
 Each week, every franchise's score is compared against **every other franchise's score** in the league. Each pairwise comparison records a win, loss, or tie independent of who that franchise actually played head-to-head.
 
+**All-Play % counts a tie as half a win:** (W + T/2) / (W + L + T). This is MFL's own `all_play_pct`: in every MFL `leagueStandings` export with an All-Play tie (14 team-seasons, 2012–2017) only this formula reproduces the published percentage; for example 2014 franchise 0008, 117-58-1, is .668 (dropping the tie would give .669). The Worker, the forecast simulation and the UPS Center all count an exactly tied weekly score this way (since 2026-12-10 for the last two).
+
 Why we track it:
 
 - **Matchup-luck-neutral.** A team can score the league's 2nd-highest total, lose H2H, and still go 11-1 in all-play that week. All-play measures *how the team scored*, not *who they happened to draw*.
@@ -1744,6 +1746,8 @@ Four separate rules: division winners, wild cards, seeds 3–6, and seeds 1–2 
 
 **All-Play and Points For mean regular-season figures** (Weeks 1–13 through 2020, Weeks 1–14 from 2021), not MFL's season figures, which run through Week 17. Source: Keith, Slack 2021-12-15, correcting the 2021 seeds: *"that always continues through Week 17"*. Regular-season All-Play reproduces every MFL bracket seed from 2014 to 2025. Code computes them from the weekly results, regular-season weeks only (`worker/src/standings_truth.js`), never from a stored season total.
 
+**Bracket pairings (re-seeding).** Week 15: seed 3 plays 6 and 4 plays 5 (1 and 2 have byes). Week 16: seed 1 plays the lowest-ranked seed left and seed 2 plays the other Week 15 winner. The Hawk Tuah side pairs H1–H6 the same way. Source: MFL's archived `playoffBracket` exports for every 6-team side 2014–2025 (Hawk Tuah sides from 2016), pinned in `tests/fixtures/bracket_reseed_vectors.json`.
+
 ### F.1.1 Division winners
 - **Qualify automatically.** Bylaws V2014.1 ch. 8 §1: "Divisional Champs … (2 Per Conference)". All four division winners were in the bracket every season from 2011 to 2025 (MFL `playoffBracket`; for 2011–2013 the second conference's teams come from the archived Week 14 games).
 - **Tiebreakers = MFL `standingsSort` for that season** (MFL `TYPE=league`). It matches the written bylaws:
@@ -1784,13 +1788,13 @@ Four separate rules: division winners, wild cards, seeds 3–6, and seeds 1–2 
   - 2016: wild card Ulterior Warrior (.727) got no bye; division winner Good in Da Hood (.664) did.
   - **Source:** practice, MFL brackets 2014–2025, 12 of 12 seasons. Ranking division winners by record would have changed the byes in 2015, 2019, 2020, 2023, 2024 and 2025. For example, in 2015 Ulterior Warrior (19-7) got no bye; Crystal Blue Persuasion and Good in Da Hood (both 17-9) did.
   - This differs from the 2014 written text (conference-based, Pct first). No written amendment has been found.
-- **PENDING KEITH:** division winners level on All-Play, whether for seed 2 (one gets a bye, one doesn't) or for the order of seeds 1 and 2. It has never happened. Until Keith rules, code reports the tie as unresolved; nothing (Points For, record, the seeds 3–6 or wild-card ladder) decides it.
+- **Ladder: All-Play % → total regular-season Points For** (Keith ruling 2026-12-10, decision DR-SEEDING-TIEBREAK-01; GitHub #1503). It applies wherever division winners are ranked for the byes: who gets the second bye (division winners 2 and 3 level on All-Play) and the order of seeds 1 and 2. No division-winner All-Play tie has happened in any recorded season.
+- **Division winners level on All-Play % AND Points For:** no rule settles it (the ruling stops at Points For). Code reports the tie as unresolved; nothing (record, head-to-head, the seeds 3–6 or wild-card ladder) decides it. The forecast gives the tied teams equal chances (a modeling choice, below), not a league tiebreak.
 
-### F.1.4a The Hawk Tuah side (H1–H6): not audited
-- §F.1 and the 2026-11-25 rulings cover the playoff field only. No league source for the order of the six teams outside it was audited, and nothing here changes it.
-- **The site keeps its earlier order:** All-Play %, then the overall regular-season record, then Points For, then the games among the teams still level. The overall-record step here is that earlier practice, not a §F.1 ladder and not a rule. Which teams are in it follows the corrected qualification (§F.1.2).
-- **Known difference, documented and not fixed (Keith, 2026-11-25):** when Hawk Tuah teams are level on All-Play %, record **and** Points For, the Worker (the Standings pages) orders them by the games between them, then name, then franchise id; the forecast simulation by franchise id only. The two can then show those teams' H1–H6 places in different orders. They are not claimed to match in that case.
-- **PENDING KEITH,** only if he wants the consolation order reviewed.
+### F.1.4a The Hawk Tuah side (H1–H6)
+- **Who:** the six teams outside the playoff field (§F.1.2 decides who qualifies).
+- **Ladder: regular-season All-Play % → total regular-season Points For** (Keith ruling 2026-12-10, DR-SEEDING-TIEBREAK-01, the same ladder as §F.1.4). There is no overall-record step; the site's earlier order (All-Play %, overall record, Points For) is withdrawn.
+- **Level on All-Play % AND Points For:** no rule settles it. Code reports the tie as unresolved (the Standings pages say the order is not final; the UPS Center flags it for the editor). The order the teams are then listed in is a display fallback, not a rule, and the components differ: the Worker lists them by the games between them, then name, then franchise id; the forecast simulation by franchise id; the UPS Center by owner name. None is claimed to be the league's order.
 
 ### F.1.5 Ties in playoff games
 - **The higher seed advances.**
@@ -1811,8 +1815,8 @@ Four separate rules: division winners, wild cards, seeds 3–6, and seeds 1–2 
 | **Division winner** | MFL `standingsSort` for the season; matches the written bylaws (§F.1.1) | 2011: PCT, DIVPCT, PTS, H2H, PWR. 2012–2026: PCT, DIVPCT, H2H, PTS, ALL_PLAY_PCT, PWR, then coin flip (Bylaws V2014.1) |
 | **Wild card** | Bylaws V2014.1 ch. 8 §2; 2017 bracket; Keith 2026-11-25 (§F.1.2) | All-Play % → total PF → H2H → PWR → coin flip |
 | **Seeds 3–6** | MFL brackets 2014–2025; Keith 2026-11-25 (§F.1.3) | All-Play % → total PF → PENDING KEITH |
-| **Seeds 1–2 / byes** | MFL brackets 2014–2025, documented 2026-11-25 (§F.1.4) | The two division winners with the highest All-Play % → PENDING KEITH on a tie |
-| **Hawk Tuah side (H1–H6)** | Not audited; the site's earlier order, unchanged (§F.1.4a) | All-Play % → overall record → PF → H2H among them |
+| **Seeds 1–2 / byes** | MFL brackets 2014–2025, documented 2026-11-25; Keith 2026-12-10 (§F.1.4) | The two division winners with the highest All-Play % → total PF → unresolved (no rule) |
+| **Hawk Tuah side (H1–H6)** | Keith 2026-12-10 (§F.1.4a) | All-Play % → total PF → unresolved (no rule; display order only) |
 | **Standings-page order (current season)** | Display, not a league rule | The worker's seed order: seeds 1–6, then H1–H6 in the Hawk Tuah order. It replaces the 2026-05-17 "Option A" sort (All-Play % → Overall → PF), which copied the unsupported step |
 
 **Schema note: `h2h_pct` is the Overall record.** In `src_standings` the columns `h2h_w / h2h_l / h2h_pct` hold each team's overall regular-season record, not pairwise head-to-head. No playoff ladder reads them.
