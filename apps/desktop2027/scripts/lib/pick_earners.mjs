@@ -17,6 +17,7 @@ export function earnersOf({year,round,order,picks,trades}){
   const fit=order.map(gone=>order.filter(team=>team!==gone)).filter(teams=>list.every((p,i)=>!p.usedBy||fits(teams[i],p)));
   return fit.length===1?new Map(list.map((p,i)=>[p.slot,fit[0][i]])):nobody();
  }
+ // More than six picks don't fit: too many orders to try, and too many gaps for one to prove anything. The finish stands and those picks are marked untraced.
  if(open.length>6)return usual;
  const teams=open.map(p=>usual.get(p.slot)),fit=arrangements(teams).filter(a=>a.every((team,i)=>fits(team,open[i])));
  // None fits: a trade is missing from the record, and the finish still says who earned the pick.
