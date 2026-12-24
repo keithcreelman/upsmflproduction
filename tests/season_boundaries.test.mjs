@@ -104,7 +104,7 @@ test("WRITES: while 2026 is active a request naming 2027 is refused and 2026 is 
   for (const y of ["2026", "2027"]) { const r = await ask(y, { ok: false, reason: "test" }); t.equal(r.allow, false); t.ok(/season_unresolved/.test(JSON.stringify(r.body)), JSON.stringify(r)); }
 });
 
-knownGap("a pickup made in January can be extended (the window reads the pickup's calendar year as its season)", () => {
+test("a pickup made in January can be extended", () => {
   t.equal(extension("2027-01-02T14:00:00Z", "2027-01-20T14:00:00Z", 2026).in_window, true);
 });
 knownGap("an auction fine saved in 2026 for the 2027 cap is picked up for posting once 2027 is the season", async () => {
@@ -121,6 +121,6 @@ knownGap("an auction fine saved in 2026 for the 2027 cap is picked up for postin
   t.equal(await ids(2027), "x");
 });
 
-test("the gaps above were really exercised", () => { t.equal(gaps.length, 2); t.equal(setup, "control"); });
+test("the gap above was really exercised", () => { t.equal(gaps.length, 1); t.equal(setup, "control"); });
 await run("season_boundaries");
 for (const g of gaps) console.log("  gap · " + g);
