@@ -12,7 +12,8 @@ import { callWorker, quiet } from "./fixtures/worker_harness.mjs";
 import { league, unix } from "./fixtures/carried_league.mjs";
 import { TEAMS, each, frontOffice, phoneCapAdj } from "./fixtures/carried_screens.mjs";
 import { t, test, run } from "./fixtures/mini_test.mjs";
-import { carriedState, carriedCuts, carriedFines, mflAdjustmentRows, CARRIED_STATE_LABEL, REVIEW_WAIT_MS, readCarriedDrops, sendCarriedCharges } from "../worker/src/carried_charges.js";
+import { carriedState, carriedCuts, carriedFines, CARRIED_STATE_LABEL, REVIEW_WAIT_MS, readCarriedDrops, sendCarriedCharges } from "../worker/src/carried_charges.js";
+import { salaryAdjList } from "../worker/src/salary_adj_send.js";
 import { readAdjustments } from "../worker/src/trade_cap_authority.js";
 quiet();
 
@@ -186,13 +187,41 @@ test("9. a person who checked can send an unknown one again, once, and not while
   }
 });
 
-test("10. MFL refuses: nothing was charged, so it is free to go again on the next run", async () => {
+test("10. MFL refuses: the charge is parked, and goes once after the wait if MFL's list still doesn't have it", async () => {
   for (const K of KINDS) {
     const L = on27(); L.answer = "refused";
     const r = await K.post(L);
-    t.equal(r.ok, false); t.deepEqual(r.carried_in.run.not_sent.map((x) => x.reason), ["mfl_refused"]);
-    t.deepEqual(record(L, K), { posted: 0, at: null, note: null }); t.equal(await stateOf(L, K), "released/waiting_to_send/");
-    await K.post(L); t.equal(onMfl(L, K), 1);
+    t.equal(r.ok, false); t.deepEqual(r.carried_in.run.not_sent.map((x) => x.reason), ["mfl_refused"]); t.equal(r.needs_check[0].reason, "mfl_refused");
+    const was = record(L, K); t.equal(was.posted, 0); t.match(was.note, /^refused\|/);
+    t.equal(await stateOf(L, K), "released/mfl_refused/");
+    const y = (await L.ledger("2027"))[2027].rows.find((x) => x.charge_id === K.id);
+    t.deepEqual([y.amount, y.split, y.state_label, y.split_label], [K.amount, "not_on_mfl", "Refused by MFL, not charged yet", "Refused, not charged"], "still owed, and it doesn't say it was sent");
+    await K.post(L); await K.post(L, { reviewed_ids: [K.id] }); t.equal(L.imports.length, 1, "inside the wait nobody sends it, a person included"); t.deepEqual(record(L, K), was);
+    L.age(11); L.down = true; await K.post(L); t.equal(L.imports.length, 1, "the wait is over, but the list can't be read");
+    L.down = false; t.equal(await stateOf(L, K), "released/waiting_to_send/");
+    await Promise.all([K.post(L), K.post(L), K.post(L)]); t.equal(onMfl(L, K), 1); t.equal(L.imports.length, 2); t.equal(await stateOf(L, K), "reconciled/one_match/");
+  }
+});
+
+test("10b. an answer that isn't a clear refusal of the whole import is unknown: it waits for a person, however old it gets", async () => {
+  for (const K of KINDS) for (const [status, text] of [[500, "oops"], [200, "<error>Row 1: invalid amount</error>"], [200, "<error>Server busy, try again</error>"], [200, "<status>OK</status><error>one failed</error>"], [408, ""], [302, ""], [200, ""]]) {
+    const L = on27(); L.reply = { status, text }; const r = await K.post(L);
+    t.equal(r.ok, false, `${status} ${text}`); t.equal(r.posted, 0); t.match(record(L, K).note, /^sending\|/); t.equal(r.carried_in.run.mfl_import.ok, false);
+    for (const min of [11, 60, 60 * 24 * 30]) { L.age(min); await K.post(L); }
+    t.equal(L.imports.length, 1); t.equal(await stateOf(L, K), "released/outcome_unknown/");
+  }
+});
+
+test("10c. one charge of a 'refused' import turns up on MFL, at once or later: the others in it wait for a person", async () => {
+  for (const later of [false, true]) {
+    const L = on27(); L.reply = { status: 403, text: "no", keep: (rows) => rows.slice(0, 1), late: later };
+    await L.postCuts("2027");
+    const notes = () => L.db.prepare("SELECT posted_explanation AS n FROM ups_drop_events WHERE applies_to_season = 2027 ORDER BY id").all().map((x) => (x.n || "").split("|")[0]);
+    if (later) { t.deepEqual(notes(), ["refused", "refused"]); L.catchUp(); L.age(11); await L.postCuts("2027"); }
+    t.match(notes()[0], /^UPS drop penalty/); t.equal(notes()[1], "sending", later ? "found by a later run" : "seen at once");
+    for (let i = 0; i < 3; i += 1) { L.age(60); await L.postCuts("2027"); }
+    t.equal(L.imports.length, 1); t.equal(L.adj[2027].length, 1);
+    await L.postCuts("2027", { reviewed_ids: [CUT2] }); t.equal(L.adj[2027].length, 2, "a person releases it, by its own id");
   }
 });
 
@@ -209,7 +238,7 @@ test("12. D1 fails before the send: nothing is sent. D1 fails after it: the next
   for (const K of KINDS) {
     const L = on27(); L.env.UPS_MFL_DB.opts.failWrites = true;
     const r = await K.post(L);
-    t.deepEqual(L.imports, [], "no claim, no send"); t.deepEqual(r.carried_in.run.not_sent.map((x) => x.reason), ["not_claimed"]);
+    t.deepEqual(L.imports, [], "no claim, no send"); t.deepEqual(r.carried_in.run.not_sent.map((x) => x.reason), ["claim_not_recorded"]);
     const M = on27(); M.hook = async (w) => { if (w === "import") M.env.UPS_MFL_DB.opts.failWrites = true; };
     await K.post(M); M.hook = null;
     t.equal(record(M, K).posted, 0); t.match(record(M, K).note, /^sending\|/); t.equal(onMfl(M, K), 1);
@@ -395,7 +424,7 @@ test("23. the rule itself: no evidence, no progress (every combination)", () => 
     for (const released of [true, false]) for (const finesOn of [true, false]) for (const copies of [null, 0, 1, 2]) for (const heldCounts of [false, true]) {
       const rec = { posted_to_mfl: posted, posted_at_utc: at, posted_explanation: note, mfl_adj_note: note };
       const c = type === "cut" ? carriedCuts({ owed: [{ ...cut, ...rec }], posted: [], pending: [], unpriced: [], review: [] }, 2027)[0] : carriedFines([{ ...fine, ...rec }], 2027)[0];
-      const rows = copies == null ? null : mflAdjustmentRows({ salaryAdjustments: { salaryAdjustment: Array.from({ length: copies }, () => ({ franchise_id: "0003", amount: "2000", description: `x id:${c.charge_id}` })) } });
+      const rows = copies == null ? null : salaryAdjList({ ok: true, data: { salaryAdjustments: { salaryAdjustment: Array.from({ length: copies }, () => ({ franchise_id: "0003", amount: "2000", description: `x id:${c.charge_id}` })) } } });
       const s = carriedState(c, { season: 2027, active, released, finesOn, mflRows: rows, heldCounts, nowMs: Date.parse("2027-03-01T00:00:00Z") }); n += 1;
       t.ok(s.state in CARRIED_STATE_LABEL && s.decided, JSON.stringify(s));
       if (s.state === "reconciled") t.equal(copies, 1);

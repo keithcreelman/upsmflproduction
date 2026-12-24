@@ -37,6 +37,15 @@ export function league({ season = "2026", dates = "2026", fines = "1", rows = tr
       if (isImport) {
         // L.answer: what MFL does with the next import. It stores the rows unless it refused or never got them.
         const how = L.answer; L.answer = "";
+        // L.reply: { status, text }, and which rows MFL kept anyway (`keep`, none unless given). late: its list shows them after L.catchUp().
+        if (L.reply) {
+          const { status, text, keep, late } = L.reply; L.reply = null;
+          const before = L.adj[year].slice(); await inner(u, i);
+          const got = L.adj[year].slice(before.length), kept = keep ? keep(got) : [];
+          L.adj[year].splice(before.length, got.length, ...(late ? [] : kept));
+          L.catchUp = () => { L.adj[year].push(...(late ? kept : [])); };
+          return new Response(text, { status });
+        }
         if (how === "refused") return new Response('<?xml version="1.0"?><error>Not allowed</error>', { status: 200 });
         if (how === "never arrived") throw new Error("connection failed");
         await inner(u, i);

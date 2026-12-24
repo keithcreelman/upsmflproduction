@@ -14,7 +14,8 @@ import { NAMES, makeWorkerEnv, makeMfl, callWorker, bindSelf, quiet } from "./fi
 import { league, unix } from "./fixtures/carried_league.mjs";
 import * as F from "./fixtures/trade_3way_fixture.mjs";
 import { readCapObligations, capMeasures } from "../worker/src/cap_measures.js";
-import { HELD_CHARGES_COUNT, mflAdjustmentRows } from "../worker/src/carried_charges.js";
+import { HELD_CHARGES_COUNT } from "../worker/src/carried_charges.js";
+import { salaryAdjList } from "../worker/src/salary_adj_send.js";
 import { evaluateTradeCompliance } from "../worker/src/trade_cap_authority.js";
 quiet();
 for (const fid of ["0001", "0002", "0003", "0004", "0005", "0008", "0012"]) NAMES[fid] = "Sample " + fid;
@@ -31,7 +32,7 @@ const less = (d) => each((f) => CAP - PAID - d[f]), NONE = each(() => 0);
 // The same calculation with the other answer to the open question.
 const withHeld = async (L, heldCounts, y = "2027") => {
   const adjustments = { ok: true, data: { salaryAdjustments: { salaryAdjustment: L.adj[y] } } };
-  const obligations = await readCapObligations(L.env, { season: y, leagueId: "74598", mflRows: mflAdjustmentRows(adjustments.data), heldCounts,
+  const obligations = await readCapObligations(L.env, { season: y, leagueId: "74598", mflRows: salaryAdjList(adjustments), heldCounts,
     resolveActive: async () => ({ ok: true, season: L.env.YEAR }), cutDating: async () => () => ({ ok: true, applies_to_season: Number(y) }) });
   return capMeasures({ league: { ok: true, data: { league: { salaryCapAmount: String(CAP), franchises: { franchise: TEAMS.map((id) => ({ id, name: "Sample " + id })) } } } },
     rosters: { ok: true, data: { rosters: { franchise: TEAMS.map((id) => ({ id, player: L.mfl.st.rosters[id].map((p) => ({ ...p, salary: String(p.salary), contractYear: "2" })) })) } } },

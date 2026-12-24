@@ -51,7 +51,7 @@ async function readOwnCharges(env, { season, leagueId, cutDating, nowMs }) {
   return out;
 }
 
-// Every charge UPS has on record for `season`'s cap, and where its money stands against `mflRows` (mflAdjustmentRows of the
+// Every charge UPS has on record for `season`'s cap, and where its money stands against `mflRows` (salaryAdjList of the
 // SAME answer the MFL figure uses).
 //   { season, errors: [], list_unread, items: [{ charge_id, type, franchise_id, label, amount|null, counted, state, why, ... }] }
 //   counted   "mfl" on MFL's list | "ledger" confirmed, deducted | "held" on hold, not deducted | "unknown" not verified
@@ -64,7 +64,7 @@ export async function readCapObligations(env, { season, leagueId, mflRows, resol
     const f = stateFields(st);
     out.items.push({ charge_id: st.charge_id, type: st.type, franchise_id: st.franchise_id, player_id: st.player_id, label: st.label, amount: st.amount,
       recorded_season: st.recorded_season, counted: st.counted, state: st.state, reason: st.reason, exception: st.exception,
-      why: st.counted === "ledger" && own && !st.sent_at ? "Waiting to post" : st.counted === "ledger" || st.counted === "held" ? f.split_label : st.counted === "mfl" ? st.state_label : leftOutWhy(st.reason) });
+      why: st.counted === "ledger" && own && !st.sent_at && st.reason !== "mfl_refused" ? "Waiting to post" : st.counted === "ledger" || st.counted === "held" ? f.split_label : st.counted === "mfl" ? st.state_label : leftOutWhy(st.reason) });
   };
   const mine = await readOwnCharges(env, { season, leagueId, cutDating, nowMs });
   out.errors.push(...mine.errors);
