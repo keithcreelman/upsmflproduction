@@ -212,13 +212,15 @@
   // (or isn't known: treated as locked) stays a starter, but isn't tied to the slot he is shown in: MFL saves who starts, not slots.
   // { ok, draft, why }. ok is false, with the reason, when it can't really compare players: without the game times every player reads as locked,
   // and the screen used to answer "Already your best lineup."
-  function optimal(S, team, draft, projOf) {
+  function optimal(S, team, draft, projOf, base) {
     var FX = (typeof globalThis !== "undefined" ? globalThis : {}).UPS_LINEUP_FLEX, wk = planWeek(S), byId = S.model.byId, now = {}, started = [];
     if (R.gameState(S, wk) !== "ok") return { ok: false, draft: draft, why: "Game times haven’t loaded, so the best lineup can’t be worked out yet." };
     if (!FX || typeof FX.optimal !== "function") return { ok: false, draft: draft, why: "The best lineup can’t be worked out right now. Reload and try again." };
     SLOTS.forEach(function (s) {
-      var pid = draft[s.id], p = pid ? byId[pid] : null; if (!p) return;
-      now[pid] = 1; if (lockOf(S, p, wk).locked && !R.onBye(p, wk)) started.push({ id: String(pid), group: p.pos });
+      if (draft[s.id]) now[draft[s.id]] = 1;
+      // The lineup MFL holds decides who is already starting: a planned player who was never sent can't come in once his game starts.
+      var pid = (base || draft)[s.id], p = pid ? byId[pid] : null;
+      if (p && lockOf(S, p, wk).locked && !R.onBye(p, wk)) started.push({ id: String(pid), group: p.pos });
     });
     var held = {}; started.forEach(function (p) { held[p.id] = 1; });
     var best = FX.optimal(R.FLEX_SLOTS, team.players.filter(function (p) { return !held[String(p.id)] && startable(S, p, wk).ok; })

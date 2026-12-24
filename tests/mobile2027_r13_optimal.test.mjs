@@ -124,6 +124,21 @@ test("Optimal finds the same best lineup whichever slot a started player is show
   }
   Object.assign(games, JSON.parse(saved)); t.ok(tried >= 5 && moved >= 5, tried + " swaps tried");
 });
+test("the lineup MFL holds decides who has started, not a plan that was never sent", async () => {
+  const S = withProj(await fresh()), wk = S.model.week, games = S.intel.mu[wk].data.games; let tried = 0;
+  Object.values(games).forEach((g) => { g.status = "scheduled"; g.kickoff = 0; }); const before = JSON.stringify(games);
+  for (const tm of S.model.teams) {
+    const Dr = PL.draftOf(S, tm); if (!Dr.ok) continue; const used = new Set(Object.values(Dr.draft));
+    for (const slot of ["RB1", "WR1", "LB1"]) {
+      const out = S.model.byId[Dr.draft[slot]], come = tm.players.find((p) => out && !used.has(String(p.id)) && p.pos === out.pos && PL.startable(S, p, wk).ok && p.nflTeam !== out.nflTeam); if (!come) continue;
+      games[String(out.nflTeam).toUpperCase()].status = games[String(come.nflTeam).toUpperCase()].status = "live"; tried++;
+      const r = PL.optimal(S, tm, { ...Dr.draft, [slot]: String(come.id) }, projOf(S), Dr.base), ids = Object.values(r.draft); t.ok(r.ok, r.why);
+      t.ok(ids.includes(String(out.id)), out.name + " is still starting on MFL"); t.ok(!ids.includes(String(come.id)), come.name + " was never sent, so he can't come in");
+      Object.assign(games, JSON.parse(before));
+    }
+  }
+  t.ok(tried >= 10, tried + " tried"); t.match(appJs, /P\.optimal\(S, t, D\.draft, function \(p\) \{[^}]+\}, D\.base\)/, "the button passes the lineup MFL holds");
+});
 test("without the game times Optimal says so; it never calls an unchecked lineup the best", async () => {
   const S = withProj(await fresh()), tm = teamOf(S), draft = PL.draftOf(S, tm).draft;
   for (const mu of [undefined, { state: "loading" }, { state: "error" }]) { S.intel.mu[S.model.week] = mu; const r = PL.optimal(S, tm, draft, projOf(S)); t.equal(r.ok, false); t.match(r.why, /Game times haven’t loaded/); t.equal(r.draft, draft, "the lineup is left alone"); }
