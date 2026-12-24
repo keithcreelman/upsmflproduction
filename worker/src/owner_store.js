@@ -23,8 +23,8 @@
 //   • The same contents again write nothing. So a page may save on every change, and a retry after a lost answer is safe.
 //   • What couldn't be read is "unavailable", never "nothing saved". A save whose outcome isn't known says so (saved: null).
 //
-// Cost (tests/owner_store.test.mjs; measured on a local D1): a save reads 2 to 3 rows and writes 1. A new item also counts the owner's
-// rows, at most MOST_ITEMS.
+// Cost (rows measured on a local D1; statement counts and plans held by tests/owner_store.test.mjs): changing an item reads 3 rows and
+// writes 1. A new item also counts the owner's rows, at most MOST_ITEMS (239 read for 236 items). Unchanged or refused: 1 read, 0 written.
 
 import { namedTargets } from "./write_door.js";
 

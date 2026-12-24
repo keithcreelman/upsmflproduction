@@ -87,6 +87,8 @@ test("the commissioner can't see, change or delete what another owner saved: not
       t.ok(!r.text.includes(SECRET)); if (r.status === 200) t.equal(r.json.removed, 0);
     }
   }
+  // a key is nobody's sign-in: the same answer as no sign-in at all, on all three routes
+  for (const r of [await w.get(`&data=1${KEY}`, ""), await w.save(plan({ id: "k" }), "", KEY), await callWorker(w.env, "POST", `${REMOVE}?L=${LG}${KEY}`, { body: { everything: true, confirm: OS.CONFIRM_EVERYTHING } })]) is(r, 401);
   // the commissioner's own pages and the other owner answers
   for (const p of [...Object.values(READ_PATHS).filter((x) => x !== READ), "/admin/d1-status"]) for (const q of [`&MFL_USER_ID=${COMMISH}`, KEY]) t.ok(!(await callWorker(w.env, "GET", `${p}?L=${LG}&YEAR=2026&player_id=15000${q}`)).text.includes(SECRET), p);
   // the rules assistant may query the league's tables, and must not see this one however it is written
