@@ -420,6 +420,16 @@ test("no amount an owner typed is ever stored, logged or in a receipt", async ()
   t.doesNotMatch(world().db.raw.prepare("SELECT group_concat(name) n FROM pragma_table_info('room_requests')").get().n, /amount|max|price|bid_/i);
 });
 
+// ── D: the switch ──
+test("switch: the commissioner only; off stops requests and leaves the board, the own view and checks up", async () => {
+  const w = world(), [p1, p2] = league(w).faa; for (const as of [null, "0003"]) { t.ok([401, 403].includes((await w.rooms("GET", "switch", { as })).status)); t.ok([401, 403].includes((await w.rooms("POST", "switch", { as, body: { actions: "off" } })).status)); }
+  t.equal((await w.mine("0003")).actions.on, true); w.mfl.next("never"); const r = await w.nominate("0003", p1); const off = await w.rooms("POST", "switch", { as: "0008", body: { actions: "off" } }); t.equal(off.body.actions, "off"); t.equal(off.body.changedBy, "0008");
+  t.equal((await w.nominate("0001", p2)).code, "switched_off"); t.equal((await w.rooms("GET", "faa/board")).status, 200); t.equal((await w.mine("0003")).actions.on, false); t.equal((await w.check("0003", r.id)).step, "not_confirmed");
+  t.equal((await w.rooms("POST", "switch", { as: "0008", body: { actions: "on", blocked: [p2] } })).body.actions, "on"); t.equal((await w.nominate("0001", p2)).code, "blocked"); await w.rooms("POST", "switch", { as: "0008", body: { actions: "off" } }); t.deepEqual((await w.rooms("GET", "switch", { as: "0008" })).body.blocked, [p2], "turning it off keeps the block list");
+  for (const body of [{}, { actions: "maybe" }, { actions: true }, { blocked: "x" }, { blocked: ["abc"] }]) t.equal((await w.rooms("POST", "switch", { as: "0008", body })).status, 400);
+  const fresh = database(CALENDAR_2027), rooms = roomsWith({ db: fresh, mfl: w.mfl, now: () => w.clock.at }); t.equal((await rooms("GET", "switch", { as: "0008" })).body.actions, "off", "off until someone turns it on"); await rooms("POST", "switch", { as: "0008", body: { blocked: [p1] } }); t.equal((await rooms("GET", "switch", { as: "0008" })).body.actions, "off");
+  t.equal(fresh.raw.prepare("SELECT league_id FROM room_switch").get().league_id, LEAGUE);
+});
 test("every question a request asks the database uses a primary key or an index", async () => {
   const w = world(), [p1] = league(w).faa; w.mfl.next("never"); const r = await w.nominate("0003", p1); w.go(NOT_MADE.after); await w.check("0003", r.id); await w.mine("0008"); const e = world("era"); await e.nominate("0003", league(e).era[0]);
   for (const q of new Set([...w.db.log, ...e.db.log].map((x) => x.sql).filter((x) => /^\s*(SELECT|UPDATE|DELETE)/i.test(x)))) for (const row of w.db.raw.prepare(`EXPLAIN QUERY PLAN ${q}`).all(...Array((q.match(/\?(?!\d)/g) || []).length).fill(1))) t.doesNotMatch(row.detail, /^SCAN(?! CONSTANT)/, `${q}\n${row.detail}`);

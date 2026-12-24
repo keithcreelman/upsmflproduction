@@ -104,7 +104,7 @@ const count = (w, type) => w.mfl.truth.reads.filter((x) => x === type).length;
 test("off: every route says so before anything is read or written", async () => {
   for (const level of ["", " ", "0", "off", "on", "true"]) {
     const w = world({ level });
-    for (const [m, p] of [["GET", "faa/board"], ["GET", "faa/mine"], ["POST", "faa/requests"], ["GET", "requests/abcdefgh"], ["POST", "requests/abcdefgh/check"]]) {
+    for (const [m, p] of [["GET", "faa/board"], ["GET", "faa/mine"], ["POST", "faa/requests"], ["GET", "requests/abcdefgh"], ["POST", "requests/abcdefgh/check"], ["GET", "switch"], ["POST", "switch"]]) {
       const r = await w.rooms(m, p, { as: "0008", body: {} }); t.equal(r.status, 404); t.equal(r.body.reason, "not_enabled");
     }
     t.equal(w.mfl.truth.reads.length, 0); t.equal(w.db.log.length, 0);

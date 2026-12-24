@@ -9,7 +9,7 @@ quiet();
 const NOW = Date.parse("2026-07-26T16:00:00Z"), RealDate = Date;   // a fixed day inside the 2026 auction, so this doesn't depend on when it runs
 globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } };
 const source = (f) => fs.readFileSync(new URL(`../worker/${f}`, import.meta.url), "utf8"), sec = NOW / 1000;
-const ROUTES = [["GET", "faa/board"], ["GET", "era/board"], ["GET", "draft/board"], ["GET", "faa/mine"], ["POST", "faa/requests"], ["GET", "requests/abcdefgh"], ["POST", "requests/abcdefgh/check"]];
+const ROUTES = [["GET", "faa/board"], ["GET", "era/board"], ["GET", "draft/board"], ["GET", "faa/mine"], ["POST", "faa/requests"], ["GET", "requests/abcdefgh"], ["POST", "requests/abcdefgh/check"], ["GET", "switch"], ["POST", "switch"]];
 const PAGE = `<table><tr><th>Player</th><th>High Bidder ($ Left)</th><th>Current Bid</th><th>Time Left</th></tr>
 <tr><td>One, Player</td><td><img id="franchiseicon_0003"> ($50,000)</td><td>$7,000 ($21,000)</td><td>17 hours, 27 minutes</td><td><input name="CMT_15555"></td></tr></table>`;
 const TOTALS = (tied, count) => `<div>YOUR FINANCIAL STATUS Funds Spent: $100,000 Funds Allocated On High Bids: $${tied} Funds Available: $50,000 High Bidder On: ${count}</div>`;
@@ -48,7 +48,7 @@ test("with everything switched on, a request still goes nowhere: the connection 
   w.mfl.st.exportBody = { rosters: { rosters: { franchise: Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1).padStart(4, "0"), player: i ? [] : [{ id: "14056", salary: "5000", status: "ROSTER" }] })) } } };
   t.equal((await w.call("POST", "faa/requests", { body: { id: "abcdefgh-1", kind: "bid", player: "15555", amount: 9000 } })).status, 401); t.equal((await w.call("POST", "faa/requests", { headers: { "X-Internal-Auth": ADMIN_KEY }, body: { id: "abcdefgh-1", kind: "bid", player: "15555", amount: 9000 } })).status, 401);
   const r = await w.call("POST", "faa/requests", { as: "tok-B", body: { id: "abcdefgh-1", kind: "bid", player: "15555", amount: 9000 } }); t.equal(r.status, 200); t.equal(r.json.request.step, "refused"); t.equal(r.json.request.code, "not_connected", "every rule passed on what the real worker read, and it stopped at the last step"); t.equal(w.db.raw.prepare("SELECT sent_at FROM room_requests").get().sent_at, null);
-  t.equal(w.mfl.st.imports.length, 0); t.ok(w.pages.every((p) => p.method === "GET")); t.equal(w.mfl.st.discord.length, 0);
+  t.equal(w.mfl.st.imports.length, 0); t.ok(w.pages.every((p) => p.method === "GET")); t.equal((await w.call("GET", "switch", { as: "tok-A" })).json.sending, "not connected"); t.equal(w.mfl.st.discord.length, 0);
 });
 test("one read gone wrong on the real worker, and the bid stops there: MFL's exports, its auction page and the league's own tables", async () => {
   const ready = () => { const w = world("actions", { page: PAGE.replace(" ($21,000)", "") + TOTALS("0", 0) }); w.db.raw.prepare("INSERT INTO room_switch VALUES ('74598',1,'[]',1,'0008')").run(); w.mfl.st.positions = { 15555: "WR", 14056: "QB" }; w.mfl.st.exportFail = {}; w.mfl.st.exportBody = { rosters: { rosters: { franchise: Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1).padStart(4, "0"), player: i ? [] : [{ id: "14056", salary: "5000", status: "ROSTER" }] })) } } }; return w; };
@@ -63,6 +63,10 @@ test("one read gone wrong on the real worker, and the bid stops there: MFL's exp
   for (const [what, page] of Object.entries({ "a sign-in page": "<title>UPS Salary Cap Dynasty Login</title>", "MFL's home page": "<title>MyFantasyLeague Home Page</title>", "an empty page": "", "no totals": quiet, "the totals say it leads somebody the rows don't show": quiet + TOTALS("21,000", 1), "a lead MFL's list doesn't have": lead })) { const w = ready(), stub = globalThis.fetch; globalThis.fetch = async (u, i) => (/\/options/.test(String(u)) ? new Response(page, { status: 200 }) : stub(u, i)); t.equal(await bid(w), "not_checked", what); }
   { const w = ready(), stub = globalThis.fetch; globalThis.fetch = async (u, i) => (/\/options/.test(String(u)) ? new Response("down", { status: 503 }) : stub(u, i)); t.equal(await bid(w), "not_checked"); }
   for (const table of ["ups_drop_events", "room_switch"]) { const w = ready(); w.db.raw.exec(`DROP TABLE ${table}`); t.equal(await bid(w), "not_checked", table); } { const w = ready(); w.db.raw.exec("UPDATE ups_settings SET value='{broken'"); t.equal(await bid(w), "not_checked"); }
+});
+test("the switch is the commissioner's sign-in only", async () => {
+  const w = world("board"); for (const o of [{}, { as: "tok-O" }, { headers: { "X-Internal-Auth": ADMIN_KEY } }]) t.ok([401, 403].includes((await w.call("POST", "switch", { ...o, body: { actions: "on" } })).status)); t.equal(w.db.raw.prepare("SELECT COUNT(*) n FROM room_switch").get().n, 0);
+  t.equal((await w.call("POST", "switch", { as: "tok-A", body: { actions: "on" } })).json.actions, "on"); t.equal((await w.call("POST", "switch", { as: "tok-A", body: { actions: "off" } })).json.actions, "off");
 });
 test("nothing in the rooms' own files can send, and the one place for it is empty", async () => {
   t.equal((source("src/index.js").match(/^\s*send: null,$/gm) || []).length, 1); t.match(source("src/index.js"), /THE CONNECTION TO MFL GOES HERE AND IS NOT WRITTEN/);

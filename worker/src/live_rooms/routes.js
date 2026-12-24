@@ -6,6 +6,7 @@
 //   POST /api/rooms/{event}/requests                      {id, kind: bid | nominate | pick, player, amount (dollars) or pick ("1.04")}
 //   GET  /api/rooms/requests/{id}                         the receipt
 //   POST /api/rooms/requests/{id}/check                   reads MFL again; never sends. {amount} only to compare a raised maximum with the owner's own MFL page
+//   GET, POST /api/rooms/switch                           the commissioner: {actions: "on" | "off", blocked: [players]}
 //
 // LIVE_ROOMS = ""         every route is off
 //              "board"    the board, the owner's own view and the commissioner's switch
@@ -22,9 +23,9 @@ export const isRoomsPath = (path) => String(path || "").startsWith(ROOMS_PREFIX)
 export const roomsLevel = (env) => { const v = String((env && env.LIVE_ROOMS) || "").trim().toLowerCase(); return v === "actions" ? 2 : v === "board" ? 1 : 0; };
 const ID = "[A-Za-z0-9_-]{8,64}", ROUTE = Object.freeze([
   [/^\/api\/rooms\/(faa|era|draft)\/board$/, "GET", "board"], [/^\/api\/rooms\/(faa|era|draft)\/mine$/, "GET", "mine"], [/^\/api\/rooms\/(faa|era|draft)\/requests$/, "POST", "request"],
-  [new RegExp(`^/api/rooms/requests/(${ID})$`), "GET", "receipt"], [new RegExp(`^/api/rooms/requests/(${ID})/check$`), "POST", "check"]]);
+  [new RegExp(`^/api/rooms/requests/(${ID})$`), "GET", "receipt"], [new RegExp(`^/api/rooms/requests/(${ID})/check$`), "POST", "check"], [/^\/api\/rooms\/(switch)$/, "GET", "switch"], [/^\/api\/rooms\/(switch)$/, "POST", "setSwitch"]]);
 /** What write_door.js lets through to here. Everything else under this prefix that isn't a GET is a 404. */
-export const ROOMS_WRITES = new RegExp(`^/api/rooms/(?:(?:faa|era|draft)/requests|requests/${ID}/check)$`);
+export const ROOMS_WRITES = new RegExp(`^/api/rooms/(?:(?:faa|era|draft)/requests|requests/${ID}/check|switch)$`);
 
 const BOARD_KEPT = 5, BODY_KEPT = 3600;   // seconds in the shared cache
 const refuse = (http, reason, message) => ({ http, body: { ok: false, status: "refused", reason, message } });
@@ -46,7 +47,7 @@ export async function handleRooms(d) {
   if (!d.env.UPS_MFL_DB) return unavailable("store_unavailable", `The league’s records couldn’t be read. ${NOTHING_SENT}`);
   const what = found[2], arg = found[0].exec(d.path)[1];
   const full = { ...d, onList: (league, season, event, list) => settleFrom(full, league, season, event, list) };
-  try { return await ({ board, mine, request, receipt: oneReceipt, check: oneCheck })[what](full, arg, level); }
+  try { return await ({ board, mine, request, receipt: oneReceipt, check: oneCheck, switch: readSwitch, setSwitch })[what](full, arg, level); }
   catch (e) {
     console.warn(`[rooms] ${what}: ${e && e.constructor ? e.constructor.name : "error"}`);   // the kind of failure only: a message could repeat what was asked
     return unavailable("not_read", what === "request" ? WHY.not_checked : "This couldn’t be read right now. Try again in a moment.");
@@ -149,4 +150,27 @@ async function oneCheck(d, id) {
   const who = await owner(d); if (who.refusal) return who.refusal;
   const b = (await jsonBody(d)) || {}, r = await getRequest(d, who, id); if (!r) return NO_REQUEST();
   return answerFor(d, await check(d, who, r, Number.isInteger(b.amount) ? b.amount : null));
+}
+
+// ── the commissioner's switch: actions on or off. The board stays up either way ─────────────────────────────────────
+async function commissioner(d) {
+  const who = await owner(d); if (who.refusal) return who;
+  return who.commissioner ? who : { refusal: refuse(403, "commissioner_only", "Only the commissioner can do that.") };
+}
+const switchAnswer = (sw, level, d) => ({ http: 200, body: { ok: true, status: "ok", actions: sw.on ? "on" : "off", blocked: sw.blocked, changedAt: sw.changedAt, changedBy: sw.changedBy,
+  sending: level < 2 ? "off in this deployment" : typeof d.send === "function" ? "connected" : "not connected" } });
+async function readSwitch(d, _arg, level) {
+  const who = await commissioner(d); if (who.refusal) return who.refusal;
+  return switchAnswer(await switchRow(d, who.league), level, d);
+}
+async function setSwitch(d, _arg, level) {
+  const who = await commissioner(d); if (who.refusal) return who.refusal;
+  const b = await jsonBody(d);
+  const blocked = b && b.blocked !== undefined ? (Array.isArray(b.blocked) && b.blocked.length <= 200 && b.blocked.every((p) => PLAYER.test(String(p))) ? [...new Set(b.blocked.map(String))] : null) : undefined;
+  if (!b || blocked === null || (b.actions !== undefined && !["on", "off"].includes(b.actions)) || (b.actions === undefined && blocked === undefined)) return refuse(400, "bad_request", "Say whether actions are on or off. Nothing was changed.");
+  // one statement, and only the parts that were named: turning actions off never waits for anything else to be read
+  const on = b.actions === undefined ? null : b.actions === "on" ? 1 : 0, list = blocked === undefined ? null : JSON.stringify(blocked);
+  await d.env.UPS_MFL_DB.prepare("INSERT INTO room_switch (league_id, actions, blocked, changed_at, changed_by) VALUES (?1,COALESCE(?2,0),COALESCE(?3,'[]'),?4,?5) ON CONFLICT (league_id) DO UPDATE SET actions=COALESCE(?2,room_switch.actions), blocked=COALESCE(?3,room_switch.blocked), changed_at=?4, changed_by=?5")
+    .bind(who.league, on, list, d.nowMs(), who.fid).run();
+  return switchAnswer(await switchRow(d, who.league), level, d);
 }
