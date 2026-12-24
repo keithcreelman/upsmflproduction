@@ -50,7 +50,7 @@ test('changed on another device only: the newer one comes in, it is said, and un
 });
 test('changed on both: neither is replaced, both are shown with name and time, and nothing says saved', async () => {
   const { L, a, b } = await pair(); b.book.rename('Spring B'); await b.settle(); a.now = day(22); a.book.setMoves([cut('4')]); await a.settle();
-  assert.equal(a.account.choices.length, 1); const [c] = a.account.choices; assert.deepEqual([c.why, c.kind, c.mine, c.theirs.name], ['both', 'plan', { name: 'Spring', at: day(22) }, 'Spring B']); assert.ok(c.theirs.at > 0); assert.equal(a.account.status().state, 'choose');
+  assert.equal(a.account.choices.length, 1); const [c] = a.account.choices; assert.deepEqual([c.why, c.kind, c.mine, c.theirs.name], ['both', 'plan', { name: 'Spring', at: day(22), holds: 1 }, 'Spring B']); assert.ok(c.theirs.at > 0); assert.equal(a.account.status().state, 'choose');
   assert.deepEqual(a.book.plan.moves, [cut('4')]); assert.deepEqual(L.names().includes('Spring B'), true); a.book.setMoves([cut('5')]); await a.settle(); assert.ok(L.names().includes('Spring B'), 'still not replaced by a later change'); await a.look(); assert.equal(a.account.choices.length, 1); assert.match(a.heard.at(-1), /choose/); return part;
 });
 test('changed on both: keep mine as a new copy leaves two, on the account and on both devices', async () => {
@@ -135,4 +135,17 @@ test('a plan nobody has touched isn’t offered or saved, though a scenario besi
 test('deleted here while the account was out of reach, and changed on another device meanwhile: asked, not deleted', async () => {
   const { L, a, b } = await pair(); a.book.add(null, 'Other'); await a.settle(); L.down = true; await a.look(); a.book.open(a.book.plans.find((p) => p.n === 'Spring').id); a.book.remove(); await a.settle(); L.down = false; await b.look(); b.book.open(b.book.plans.find((p) => p.n === 'Spring').id); b.book.setMoves([cut('8')]); await b.settle();
   await a.look(); assert.ok(L.names().includes('Spring')); assert.deepEqual(a.account.choices.map((c) => [c.why, c.name]), [['deletedHere', 'Spring']]);
+});
+test('the very same plan copied from two browsers is kept once; a different plan with the same name is kept', async () => {
+  const L = newLeague(), a = device(L), b = device(L); for (const d of [a, b]) { d.book.rename('Same'); d.book.setMoves([cut('1')]); } b.book.add(null, 'Mine too'); b.book.setMoves([cut('2')]); await a.signIn(); a.account.turn(true); await a.settle(); a.book.add(null, 'Mine too'); await a.settle();
+  await b.signIn(); b.account.turn(true); await b.settle(); assert.deepEqual(L.names(), ['Mine too', 'Mine too', 'Same']); assert.deepEqual(b.names(), ['Mine too', 'Mine too', 'Same']); assert.equal(b.account.status().state, 'saved');
+});
+test('every kind of edit to a plan reaches the account: name, moves, auction spending, cap guess, undo and redo', async () => {
+  const { L, a } = await pair(), row = () => [...L.rows.values()].find((r) => r.kind === 'plan' && r.id === a.book.plan.id), on = () => ({ name: row().name, ...JSON.parse(row().data) }), here = () => { const { id, n, ...x } = a.book.plan; void id; return JSON.parse(JSON.stringify({ name: n, ...x })); };
+  // written into the plan in place, just as the plan page does it
+  const edits = Object.entries({ name: () => a.book.rename('Renamed'), moves: () => a.book.setMoves([cut('3')]), undo: () => a.book.undo(), redo: () => a.book.redo(), buy: () => a.book.edit((_, p) => { p.buys.push({ id: 'b1', pos: '', amt: 1000, years: 1 }); }), amount: () => a.book.edit((_, p) => { p.buys[0] = { ...p.buys[0], amt: 7000 }; }), cap: () => a.book.edit((_, p) => { p.cap[2028] = 310000; }), less: () => a.book.edit((_, p) => { p.buys.splice(0, 1); }) });
+  for (const [what, edit] of edits) { const before = JSON.stringify(here()); edit(); assert.notEqual(JSON.stringify(here()), before, what); await a.settle(); assert.deepEqual(on(), here(), what); }
+});
+test('turning it off while something waits for a choice puts the choice away, and turning it on asks again', async () => {
+  const { a, b } = await pair(); b.book.rename('Spring B'); await b.settle(); a.book.setMoves([cut('4')]); await a.settle(); assert.equal(a.account.choices.length, 1); a.account.turn(false); await a.settle(); assert.equal(a.account.choices.length, 0); assert.deepEqual(a.book.plan.moves, [cut('4')]); a.account.turn(true); await a.settle(); assert.equal(a.account.choices.length, 1);
 });

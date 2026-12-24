@@ -3,6 +3,7 @@
 import {weeksText} from '../standings/as_of.js';
 import { h, $ } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
+import { personal } from '../../core/whose.js';
 import { DataTable } from '../table/table.js';
 import { GROUPS, allTeams, RULES } from '../../data/cap_team.js';
 import { contractStartWeeks, SEASON_WEEKS } from '../../data/cap_cut.js';
@@ -26,11 +27,11 @@ const SETS = {
 // [column, how early it gives way]. 0 always stays.
 const USUAL = { roster: [['name', 0], ['win', 1], ['ppg', 1], ['l4', 2], ['pr', 3], ['y0', 0], ['y1', 0], ['y2', 5], ['end', 4], ['cut', 0]], league: [['name', 0], ['own', 1], ['ppg', 2], ['pr', 3], ['y0', 0], ['y1', 0], ['y2', 2], ['end', 3], ['cut', 1], ['win', 4]] };
 const MORE = { roster: ['cend', 'x1', 'tagv', 'pts', 'nx', 'pj', 'type', 'stat', 'yl', 'aav', 'srk', 'tcv', 'gtd', 'ern', 'epw', 'pcap', 'eff', 'bye', 'age'], league: ['cend', 'x1', 'tagv', 'l4', 'pts', 'pj', 'type', 'stat', 'yl', 'aav', 'srk', 'tcv', 'gtd', 'ern', 'epw', 'pcap', 'eff', 'bye', 'age'] };
-const own = (kind) => { const v = store.get(`office.sets.${kind}`, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
+const mine = personal(store), own = (kind) => { const v = mine.get(`office.sets.${kind}`, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
 const setsOf = (kind) => ({ ...SETS[kind], ...own(kind) });
 
 /** Everything a table is set to, for this visit. The chosen set is kept in this browser. */
-const viewOf = (d, kind) => (d.view.tables[kind] ??= { pos: 'all', who: 'all', query: '', sort: null, collapsed: new Set(), on: store.get(`office.columns.${kind}`, null), set: store.get(`office.set.${kind}`, 'Usual'), open: false, choosing: false });
+const viewOf = (d, kind) => Object.assign(d.view.tables[kind] ??= { pos: 'all', who: 'all', query: '', sort: null, collapsed: new Set(), open: false, choosing: false }, { on: mine.get(`office.columns.${kind}`, null), set: mine.get(`office.set.${kind}`, 'Usual') });
 function chosen(kind, v) {
   const all = setsOf(kind), named = !v.on && all[v.set]; if (named) { const first = named.filter((c) => !['own', 'type', 'win'].includes(c)); return [['name', 0], ...named.map((c, i) => [c, first.indexOf(c) > -1 && first.indexOf(c) < 2 ? 0 : i + 1])]; }
   const usual = USUAL[kind], list = [...usual, ...MORE[kind].map((c) => [c, 8])];
@@ -103,12 +104,12 @@ export function ContractsTable(d, kind) {
     fit = () => fitTo(results, plan, (l) => { away.textContent = l.length ? `Hidden to fit: ${l.join(', ')}.` : ''; }); fit();
   }
   let fit = () => {}; const size = new ResizeObserver(() => { if (results.isConnected) fit(); else size.disconnect(); }); size.observe(results);
-  const choose = (on) => { v.on = on; store.set(`office.columns.${kind}`, on); d.draw(); }, useSet = (name) => { v.on = null; v.set = name; store.set(`office.columns.${kind}`, null); store.set(`office.set.${kind}`, name); d.draw(); };
+  const choose = (on) => { v.on = on; mine.set(`office.columns.${kind}`, on); d.draw(); }, useSet = (name) => { v.on = null; v.set = name; mine.set(`office.columns.${kind}`, null); mine.set(`office.set.${kind}`, name); d.draw(); };
   const names = Object.keys(setsOf(kind)), now = new Set(chosen(kind, v).map((c) => c[0])), labels = columnsFor(d, ids, () => {}), every = [...USUAL[kind], ...MORE[kind].map((c) => [c, 8])];
   const search = h('input', { id: 'fo-search', type: 'search', class: 'field', placeholder: 'Find a player', 'aria-label': 'Find a player', value: v.query, on: { input: (e) => { v.query = e.target.value; draw(); } } });
   const pos = toggles('Position', [['all', 'All'], ...POSITIONS.slice(0, 4).map((p) => [p, p]), ['IDP', 'IDP'], ...POSITIONS.slice(4).map((p) => [p, p])], v.pos, (p) => { v.pos = p; draw(); }); pos.node.id = 'fo-pos';
-  const saveSet = () => { const name = $('#fo-set-name')?.value.trim().slice(0, 24); if (!name || Object.hasOwn(SETS[kind], name)) return; store.set(`office.sets.${kind}`, { ...own(kind), [name]: v.on.filter((c) => c !== 'name') }); useSet(name); };
-  const drop = () => { const { [v.set]: gone, ...rest } = own(kind); void gone; store.set(`office.sets.${kind}`, rest); useSet('Usual'); };
+  const saveSet = () => { const name = $('#fo-set-name')?.value.trim().slice(0, 24); if (!name || Object.hasOwn(SETS[kind], name)) return; mine.set(`office.sets.${kind}`, { ...own(kind), [name]: v.on.filter((c) => c !== 'name') }); useSet(name); };
+  const drop = () => { const { [v.set]: gone, ...rest } = own(kind); void gone; mine.set(`office.sets.${kind}`, rest); useSet('Usual'); };
   const chooser = h('details', { class: 'fo-menu', open: v.choosing || null, on: { toggle: (e) => { v.choosing = e.target.open; } } }, h('summary', { class: 'ubtn' }, 'Change columns'), h('div', { class: 'fo-menu-box fo-columns', role: 'group', 'aria-label': 'Columns' }, every.map(([c, p]) => h('label', { class: 'fo-tick' }, h('input', { type: 'checkbox', checked: now.has(c), disabled: p === 0 || null, 'data-fk': `fo-col-${c}`, on: { change: (e) => { const set = new Set(now); if (e.target.checked) set.add(c); else set.delete(c); choose(every.map((z) => z[0]).filter((z) => set.has(z))); } } }), h('span', null, labels[c].label, p === 0 ? small(' always shown') : null))),
     v.on ? h('div', { class: 'fo-row' }, h('input', { class: 'field', id: 'fo-set-name', maxlength: 24, placeholder: 'Name this set', 'aria-label': 'Name this set of columns' }), button('Save', saveSet)) : null, !v.on && own(kind)[v.set] ? button(`Delete “${v.set}”`, drop) : null, h('b', null, 'Every table'), PhotosOption(draw), v.on ? button('Back to the usual columns', () => useSet('Usual')) : null));
   const active = (v.pos === 'all' ? 0 : 1) + (v.who === 'all' ? 0 : 1);
@@ -118,6 +119,6 @@ export function ContractsTable(d, kind) {
     everyone || v.sort ? (everyone ? null : button('Group by position', () => { v.sort = null; d.draw(); })) : button(v.collapsed.size ? 'Expand all' : 'Collapse all', () => { if (v.collapsed.size) v.collapsed.clear(); else GROUPS.forEach((g) => v.collapsed.add(g)); d.draw(); }, { fk: 'fo-groups' })), count, results];
 }
 /** Opens the roster with the contract columns showing: what each cut would cost. */
-export const showCuts = (d) => { const v = viewOf(d, 'roster'); v.on = null; v.set = 'Contracts'; store.set('office.columns.roster', null); store.set('office.set.roster', 'Contracts'); };
+export const showCuts = (d) => { const v = viewOf(d, 'roster'); v.on = null; v.set = 'Contracts'; mine.set('office.columns.roster', null); mine.set('office.set.roster', 'Contracts'); };
 /** Opens every contract with one team chosen. */
 export const openTeam = (d, id) => { Object.assign(viewOf(d, 'league'), { who: id, pos: 'all', query: '', sort: null }); };

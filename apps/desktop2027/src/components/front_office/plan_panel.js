@@ -4,6 +4,8 @@ import { h, $ } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
 import { openDialog } from '../dialog/dialog.js';
 import { askSignIn, session } from '../kit/act.js';
+import { SavedLine, Elsewhere, savedAccount } from '../kit/saved.js';
+import { whose } from '../../core/whose.js';
 import { Face } from '../player/portrait.js';
 import { planHref, NameLink, Amount, moveWords, tradeWords, changeWords, countWords, shortWords, button, select, at, words, midway, LIM } from './desk.js';
 import { keepPlace } from '../../lib/keep_place.js';
@@ -21,7 +23,9 @@ const Away = (d) => { if (!d.book.away) return null; const s = session(), checki
   h('p', null, `${s.state === 'signed_out' || checking ? '' : `${s.why} `}Plans show only to the person who made them. What you plan now is gone when you close or reload this page.`), checking ? null : button('Sign in with MFL', (e) => askSignIn(e.currentTarget), { fk: 'fo-sign-in' })); };
 const TwoTabs = (d) => (d.book.news.length ? h('div', { class: 'fo-check fo-tabs' }, h('b', null, 'Changed in two tabs'), h('ul', null, d.book.news.map((t) => h('li', null, t))), button('Got it', () => d.book.seenNews(), { fk: 'fo-tabs' })) : null);
 /** What the owner should know about the plans shown here before working in them. */
-export const Notices = (d) => [Away(d), Lost(d), TwoTabs(d)];
+export const Notices = (d) => [Away(d), Lost(d), TwoTabs(d), Elsewhere(inBook(d))];
+/** The things kept in this plan book: only the signed-in owner's own are on the account. */
+const inBook = (d) => (u) => whose() === d.me && u.for_season === String(d.next) && ['plan', 'scenario', 'check'].includes(u.kind);
 const Lost = (d) => (d.book.lost.length ? h('div', { class: 'fo-check fo-lost' }, h('b', null, 'Not everything you saved could be kept'), h('ul', null, d.book.lost.map((t) => h('li', null, t))), button('Got it', () => d.change(() => d.book.seenLost()), { fk: 'fo-lost' })) : null);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** The moves in the plan, in order. editTrade(i): opens a trade to change it. */
@@ -43,7 +47,7 @@ export function MoveList(d, { editTrade } = {}) {
 /** Every plan by name, with its number of moves and what is wrong with it, so one that breaks a rule can't be picked unawares. */
 export const PlanSelect = (d, id) => select(id, 'Plan', d.book.plans.map((p) => { const s = d.statusOf(p); return [p.id, `${p.n} (${p.moves.length})${s ? `, ${midway(s.text)}` : ''}`]; }), d.book.plan.id, (v) => d.change(() => d.book.open(v), () => `“${d.book.plan.n}” is open.`));
 export const UndoRedo = (d) => [button('Undo', d.undo, { disabled: !d.book.canUndo, fk: 'fo-undo' }), button('Redo', d.redo, { disabled: !d.book.canRedo, fk: 'fo-redo' })];
-export const keptWords = (d) => (d.book.kept ? 'Saved in this browser.' : 'This browser won’t keep it after this visit.') + ' Nothing here is sent.';
+export const keptWords = (d) => [SavedLine(d.book.kept ? 'Saved in this browser.' : 'This browser won’t keep it after this visit.', inBook(d)), savedAccount() ? ' None of these moves is sent to MFL.' : ' Nothing here is sent.'];
 
 function Box(d, hide, { id }) {
   const { x } = d;

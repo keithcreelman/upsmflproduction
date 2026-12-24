@@ -3,6 +3,8 @@ import {Identity} from '../components/identity/identity.js';
 import {defineScreen} from '../core/tier.js';
 import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
 import {store} from '../core/store.js';
+import {ownPlace} from '../core/whose.js';
+import {SavedLine} from '../components/kit/saved.js';
 import {Page,PageTitle,Note} from './shared.js';
 import {DataTable} from '../components/table/table.js';
 import {PlayerCell} from '../components/cell/cell.js';
@@ -86,10 +88,11 @@ const VIEW_LIMIT=20,viewKey=id=>'statsViews.'+id;
 const isView=v=>v&&typeof v.name==='string'&&v.name&&Object.hasOwn(LEDGERS,v.section)&&(v.pos==='all'||POSITION_FILTERS.includes(v.pos))&&(['all','free'].includes(v.team)||SIM_FRANCHISES.some(f=>f.id===v.team))&&typeof v.minimum==='boolean'
  &&PERIODS.some(p=>p[0]===v.period?.kind)&&Array.isArray(v.hidden)&&typeof v.sort?.key==='string'&&['asc','desc'].includes(v.sort.dir);
 /** Saved views for one franchise. Anything unreadable in storage is skipped, never guessed. */
-export const savedViews=(id,from=store)=>{const v=from.get(viewKey(id),[]);return Array.isArray(v)?v.filter(isView):[];};
+const viewPlace=(id,from)=>{if(from)return {store:from,key:viewKey(id)};const p=ownPlace(store,id);return {store:p.store,key:p.key(viewKey(id))};};
+export const savedViews=(id,from)=>{const p=viewPlace(id,from),v=p.store.get(p.key,[]);return Array.isArray(v)?v.filter(isView):[];};
 /** Saves a view under its name. The same name replaces the earlier one; returns false when the list is full. */
-export function saveView(id,view,to=store){const rest=savedViews(id,to).filter(v=>v.name!==view.name);if(rest.length>=VIEW_LIMIT)return false;to.set(viewKey(id),[...rest,view]);return true;}
-const removeView=(id,name)=>store.set(viewKey(id),savedViews(id).filter(v=>v.name!==name));
+export function saveView(id,view,to){const rest=savedViews(id,to).filter(v=>v.name!==view.name);if(rest.length>=VIEW_LIMIT)return false;const p=viewPlace(id,to);p.store.set(p.key,[...rest,view]);return true;}
+const removeView=(id,name)=>{const p=viewPlace(id);p.store.set(p.key,savedViews(id).filter(v=>v.name!==name));};
 // ---- export
 /** One CSV field. Text a spreadsheet could run as a formula is made plain text. */
 export const csvCell=v=>{if(v===null||v===undefined)return '';if(typeof v==='number')return String(v);const t=/^[=+\-@\t\r]/.test(v)?"'"+v:v;return /[",\r\n]/.test(t)?'"'+t.replaceAll('"','""')+'"':t;};
@@ -176,7 +179,7 @@ function Ledger({snapshot,index,lines,franchiseId,section,stamp,period,redraw}){
    if(!saveView(franchiseId,{name:title,section,pos:filters.pos,team:filters.team,minimum:filters.minimum,period:filters.period,hidden:[...choice.hidden],sort:choice.sort})){said.textContent='You have '+VIEW_LIMIT+' saved views. Delete one first.';return;}
    name.value='';fill();said.textContent=title+(store.persistent?' saved.':' saved until you close this page.');};
   name.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save();}});
-  fill();box.querySelector('summary').id='stats-views';box.querySelector('.fo-menu-box').append(list,h('label',{class:'fo-field',for:'stats-view-name'},'Name this view',name),h('button',{type:'button',class:'ubtn',on:{click:save}},'Save this view'),said,h('p',{class:'muted cap'},'Kept in this browser only. Saves the weeks, position, team, columns and order.'));return box;};
+  fill();box.querySelector('summary').id='stats-views';box.querySelector('.fo-menu-box').append(list,h('label',{class:'fo-field',for:'stats-view-name'},'Name this view',name),h('button',{type:'button',class:'ubtn',on:{click:save}},'Save this view'),said,h('p',{class:'muted cap'},SavedLine('Kept in this browser only.',u=>u.kind==='columns'),' Saves the weeks, position, team, columns and order.'));return box;};
  const save=h('button',{type:'button',class:'ubtn',id:'stats-export',on:{click:()=>{
   const covers=view.ownWeeks?'Season figures '+periodLabel(index,{kind:'regular'}):periodLabel(index,period);
   const filtered=[filters.pos==='all'?null:filters.pos,filters.team==='all'?null:filters.team==='free'?'Free agents':franchiseById(filters.team).name,filters.query?'Search: '+filters.query:null,view.minimum&&filters.minimum?'At least '+plural(index.ppgMinimum,'game'):null].filter(Boolean);

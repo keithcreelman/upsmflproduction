@@ -7,6 +7,7 @@ import {openPlayerProfile} from '../player/profile.js';
 import {Face,InjuryCode,tablePhotos} from '../player/portrait.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {store} from '../../core/store.js';
+import {personal} from '../../core/whose.js';
 import {nflTeam} from '../../format/index.js';
 import {fname} from '../league/season_model.js';
 import {kickoffText} from './week_model.js';
@@ -18,8 +19,9 @@ export const tone=d=>d>0?'gd-up':d<0?'gd-down':null;
 export const Mark=(id,slot='tableCell')=>Identity({franchise:franchiseById(id),slot});
 export const Team=(id,slot)=>h('span',{class:'gd-team-name'},Mark(id,slot),h('b',null,fname(id)));
 export const none=words=>h('span',{class:'gd-none'},h('span',{'aria-hidden':'true'},'–'),h('span',{class:'sr-only'},words));
+const own=personal(store);
 /** Whether the optional Projected remaining column is on. Off until the owner turns it on; remembered in this browser like the table photos. */
-export const remaining={get on(){return store.get('gameday.remaining',false)===true;},set on(v){store.set('gameday.remaining',v===true);}};
+export const remaining={get on(){return own.get('gameday.remaining',false)===true;},set on(v){own.set('gameday.remaining',v===true);}};
 
 /** A section: one heavy rule, its title, and a short note at the right. */
 export const Section=({id,title,note=null,className=''},...body)=>h('section',{class:('gd-sec '+className).trim(),'aria-labelledby':'gd-h-'+id},h('div',{class:'gd-sec-h'},h('h3',{id:'gd-h-'+id},title),note?h('span',{class:'gd-sec-note'},note):null),body);

@@ -16,6 +16,7 @@ import { loadQueue } from '../feedback/report.js';
 import { Page, PageTitle, Note } from './shared.js';
 import { DataTable } from '../components/table/table.js';
 import { PageHead } from '../components/kit/kit.js';
+import { AccountCard, savedAccount } from '../components/kit/saved.js';
 import { snapshotDateLabel } from '../format/index.js';
 import { RULEBOOK } from '../data/rulebook.js';
 import { playerIndex, readsOf } from '../data/player_index.js';
@@ -38,7 +39,7 @@ export const phasesScreen = defineScreen({ id: 'phases', title: 'Phase list', ti
   Note('Estimates are not shown here: they are a judgment, to be re-set after M0 with measured velocity.')) });
 
 // ---------- with league data ----------
-const STORED = [[/^prefs$/, 'Appearance choices'], [/^home$/, 'Home layout'], [/^watchlist\./, 'Watchlist'], [/^viewingAs$/, 'The team you’re viewing'], [/^plans?\./, 'Saved plans and scenarios'], [/report|queue|draft/i, 'Reports you’ve saved or started']];
+const STORED = [[/^prefs(\.by\.|$)/, 'Appearance choices'], [/^home(\.by\.|$)/, 'Home layout'], [/^account\./, 'What was last saved to an account'], [/^watchlist\./, 'Watchlist'], [/^viewingAs$/, 'The team you’re viewing'], [/^plans?\./, 'Saved plans and scenarios'], [/report|queue|draft/i, 'Reports you’ve saved or started']];
 /** What this browser keeps, in plain words. Anything unnamed is counted, never hidden. */
 export function storedNames(keys) {
   const names = keys.map((k) => (STORED.find(([re]) => re.test(k)) || [])[1]), other = names.filter((n) => !n).length;
@@ -49,11 +50,11 @@ function LeagueSettings({ state, actions }) {
   const names = storedNames(actions.localKeys());
   const team = h('select', { id: 'set-fr', class: 'field', 'data-no-record': '', on: { change: (e) => actions.setFranchise(e.target.value) } }, SIM_FRANCHISES.map((f) => h('option', { value: f.id }, f.name)));
   team.value = state.franchiseId;
-  return h('div', { class: 'pg research-page ut-page ut-settings' }, PageHead({ title: 'Settings', stamp: 'Kept in this browser only' }), h('div', { class: 'ut-settings-league' },
+  return h('div', { class: 'pg research-page ut-page ut-settings' }, PageHead({ title: 'Settings', stamp: savedAccount() ? null : 'Kept in this browser only' }), h('div', { class: 'ut-settings-league' },
     Card({ id: 'set-appearance', title: 'Appearance', children: [seg('theme', 'Theme', THEMES), seg('density', 'Spacing', DENSITIES), seg('pos', 'Position colors', POS_STYLES), seg('motion', 'Motion', MOTIONS),
       Note('Match my device follows your device between Dark and Light. High Contrast stays on until you change it. To make text larger, use your browser’s zoom.')] }),
     Card({ id: 'set-team', title: 'View as another team', children: [h('label', { class: 'fo-field', for: 'set-fr' }, 'Team', team), Note('See the site the way another team would. This isn’t a sign-in, and it can’t change anything in the league.')] }),
-    Card({ id: 'set-local', title: 'Kept in this browser', children: [names.length ? h('ul', { class: 'ulist' }, names.map((n) => h('li', null, h('span', null, n)))) : Note('Nothing yet.'), Button({ label: 'Clear everything kept here', onClick: (e) => actions.clearAllLocal(e) })] }),
+    AccountCard(), Card({ id: 'set-local', title: 'Kept in this browser', children: [names.length ? h('ul', { class: 'ulist' }, names.map((n) => h('li', null, h('span', null, n)))) : Note('Nothing yet.'), Button({ label: 'Clear everything kept here', onClick: (e) => actions.clearAllLocal(e) })] }),
     h('p', null, h('a', { class: 'ulink', href: '#/settings-privacy' }, 'Privacy and data'), ' · ', h('a', { class: 'ulink', href: '#/build' }, 'About this data'))));
 }
 /** [what, where it comes from, how current]. A part this version doesn't have is left out, never dated. */

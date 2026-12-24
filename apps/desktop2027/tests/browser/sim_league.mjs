@@ -9,7 +9,7 @@ import { deskFrom, DESK, OLDER, NOT_THERE } from '../lib/desktop_answers.mjs';
 
 export const SIGN_IN = 'made+up/value==', ME = '0008', OTHER = '0002', NOW = Date.parse('2026-12-23T15:00:00Z');
 const STAMP = "window.__UPS_BUILD__=Object.freeze({buildId:'t1c-sim',tier:'hosted-snapshot-candidate',network:'read-only',artwork:'none',builtDate:'2026-12-23'});";
-const CONNECT = `const real=window.fetch.bind(window);export const SIGN_IN_HEADER='X-UPS-Sign-In';export const relayAddress=()=>null;
+const CONNECT = `const real=window.fetch.bind(window);export const SIGN_IN_HEADER='X-UPS-Sign-In';export const relayAddress=()=>null;export const SAVED_READ='/api/read/saved',SAVED_WRITES=['/api/saved/save','/api/saved/remove'],createSavedDoor=()=>null;
 export const createConnect=({server})=>server?(address,o={})=>{const u=new URL(address);return real('/sim'+u.pathname+u.search,{method:o.method||'GET',headers:o.headers,body:o.body,cache:'no-store'}).then((r)=>{if(r.status===599)throw new TypeError('Failed to fetch');return r;});}:null;`;
 const at = (days) => Math.floor(NOW / 1000 - days * 86400), K = (n) => `${n / 1000}K`;
 const EXTRA = [['500', 'RB', 'Rookie-Draft', 'INJURED_RESERVE'], ['501', 'WR', 'Rookie-Draft', 'ROSTER'], ['502', 'LB', 'Vet-FAA', 'ROSTER'], ['503', 'WR', 'Vet-FAA', 'ROSTER'],
@@ -133,7 +133,8 @@ export function simSite(L) {
       res.writeHead(out[0], { 'content-type': 'application/json', ...out[2] }); return res.end(JSON.stringify(out[1]));
     }
     if (path === '/build-info.js') return js(STAMP);
-    if (path === '/js/live/connect.js') return js(CONNECT);
+    if (path === '/js/live/connect.js' && !L.live) return js(CONNECT);   // L.live: the shipped connection, and /live/ answered by the test (saved_items.check.mjs)
+    if (path.startsWith('/live/') && L.live) return L.live(req, res);
     // changed in memory, in this copy only: the one switch is on, and what a test names in L.patch: { '/js/…': [[from, to]] }
     const change = path === '/js/live/actions.js' ? [['export const SENDS_ENABLED = false;', 'export const SENDS_ENABLED = true;']] : L.patch[path];
     if (change) {

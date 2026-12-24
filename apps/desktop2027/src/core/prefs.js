@@ -1,6 +1,9 @@
 // Appearance and Home preferences (G2-12, T-B1, T-E1..E3). Exactly three themes; Vibrant/Plain is independent of theme.
 // Stored in localStorage only. "Match my device" follows the device between Dark and Light; High Contrast is only ever explicit.
 import { store } from './store.js';
+import { personal } from './whose.js';
+
+const own = personal(store);   // each owner's own choices, once the browser keeps owners apart; otherwise one set, as always
 
 export const THEMES = Object.freeze([
   { id: 'match', label: 'Match my device' },
@@ -22,8 +25,8 @@ export function sanitizePrefs(raw) {
   if (raw && typeof raw === 'object') for (const k of Object.keys(ENUMS)) if (ENUMS[k].includes(raw[k])) out[k] = raw[k];
   return out;
 }
-export const loadPrefs = () => sanitizePrefs(store.get('prefs'));
-export function savePrefs(p) { const clean = sanitizePrefs(p); store.set('prefs', clean); return clean; }
+export const loadPrefs = () => sanitizePrefs(own.get('prefs'));
+export function savePrefs(p) { const clean = sanitizePrefs(p); own.set('prefs', clean); return clean; }
 
 /** Applies preferences to the <html> element. Pure DOM; no I/O. */
 export function applyPrefs(p, root = document.documentElement) {
@@ -52,9 +55,9 @@ export function sanitizeHome(raw) {
   }
   return out;
 }
-export const loadHome = () => sanitizeHome(store.get('home'));
-export const saveHome = (h) => { const c = sanitizeHome(h); store.set('home', c); return c; };
-export const resetHome = () => { store.remove('home'); return { ...DEFAULT_HOME, collapsed: [] }; };
+export const loadHome = () => sanitizeHome(own.get('home'));
+export const saveHome = (h) => { const c = sanitizeHome(h); own.set('home', c); return c; };
+export const resetHome = () => { own.remove('home'); return { ...DEFAULT_HOME, collapsed: [] }; };
 
 // ---- Alerts preferences (NA9: optional updates can be configured; required items cannot be turned off) ----
 export const DEFAULT_ALERT_PREFS = Object.freeze({ injury: true, outbid: true });

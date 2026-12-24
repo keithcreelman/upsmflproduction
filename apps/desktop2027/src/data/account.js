@@ -22,6 +22,8 @@ export function markOf(name, data) {
 }
 const marks = new WeakMap(), markFor = (x, name, data) => { let m = marks.get(x); if (!m || m.name !== name) { m = { name, mark: markOf(name, data()) }; marks.set(x, m); } return m.mark; };
 export const keyOf = (i) => (PART[i.kind] ? [i.kind, i.for_season, ...(i.of ? [i.of] : []), i.id].join(':') : i.kind);
+/** How many moves or players it has, or null when that isn't how it's counted. */
+const holds = (kind, v) => { const l = kind === 'plan' ? v?.moves : kind === 'scenario' ? v?.snap?.moves : kind === 'watchlist' ? v?.ids : null; return Array.isArray(l) ? l.length : null; };
 const parsed = (item) => { try { const v = JSON.parse(item.data); return isObject(v) ? v : null; } catch { return null; } };
 /** The version an item starts from when the account has never had it. */
 const NEW = 0;
@@ -89,7 +91,7 @@ export function createAccount({ client, store, who, seasons, now = Date.now, lat
   const nameOf = (u) => u.name ?? NAMES[u.kind].toLowerCase();
   /** Both were changed, or one was deleted: kept for the owner to decide. mine: here, or null. item: on the account, or null. */
   function ask(key, why, mine, item) {
-    choices.set(key, { key, why, kind: (mine ?? item).kind, name: mine?.name ?? item?.name ?? NAMES[(mine ?? item).kind], mine: mine ? { name: mine.name, at: record().at[key]?.t ?? null } : null, theirs: item ? { name: item.name, at: item.version } : null, item });
+    choices.set(key, { key, why, kind: (mine ?? item).kind, name: mine?.name ?? item?.name ?? NAMES[(mine ?? item).kind], mine: mine ? { name: mine.name, at: record().at[key]?.t ?? null, holds: holds(mine.kind, mine.data()) } : null, theirs: item ? { name: item.name, at: item.version, holds: holds(item.kind, parsed(item)) } : null, item });
   }
   async function send(u, base) {
     const r = await client.save({ ...u, data: JSON.stringify(u.data()) }, base);
@@ -147,7 +149,9 @@ export function createAccount({ client, store, who, seasons, now = Date.now, lat
       if (u && markOf(item.name, data) === markOf(u.name, u.data())) agree(key, item.version, u.mark);
       else if (u && known[key]?.m !== u.mark) ask(key, 'both', u, item); else come.push({ item, data, changed: !!u });
     }
-    if (come.length) { bring(come); const told = come.filter((c) => c.item.kind !== 'check'), list = told.slice(0, FEW).map((c) => (c.item.name ? `“${c.item.name}”` : NAMES[c.item.kind].toLowerCase())); if (told.length) heard(`${told.some((c) => c.changed) ? 'Changed on another device, so now the same here' : 'Brought in from your account'}: ${list.join(', ')}${told.length > FEW ? ` and ${told.length - FEW} more` : ''}.`); }
+    // The very same plan or scenario already on the account under another number (it was copied from two browsers): one of them is enough.
+    const twins = [...mine.values()].filter((u) => !known[u.key] && !there.has(u.key) && ['plan', 'scenario'].includes(u.kind) && !(u.kind === 'scenario' && [...mine.values()].some((c) => c.of === u.id)) && come.some(({ item, data, changed }) => !changed && item.kind === u.kind && item.for_season === u.for_season && markOf(item.name, data) === markOf(u.name, u.data())));
+    if (come.length) { bring(come, twins); const told = come.filter((c) => c.item.kind !== 'check'), list = told.slice(0, FEW).map((c) => (c.item.name ? `“${c.item.name}”` : NAMES[c.item.kind].toLowerCase())); if (told.length) heard(`${told.some((c) => c.changed) ? 'Changed on another device, so now the same here' : 'Brought in from your account'}: ${list.join(', ')}${told.length > FEW ? ` and ${told.length - FEW} more` : ''}.`); }
     if (await push(fid)) phase = 'on';
     const open = choices.size, which = [...choices.keys()].join(); if (open && which !== asked) heard(open === 1 ? `${[...choices.values()][0].name}: this one needs you to choose. It was changed in two places.` : `${open} things were changed in two places and need you to choose.`); asked = which;
   }
@@ -188,7 +192,7 @@ export function createAccount({ client, store, who, seasons, now = Date.now, lat
     /** What the first sign-in would copy, counted by kind. */
     get offer() { const n = {}; if (me) for (const u of here().values()) n[u.kind] = u.kind in n ? n[u.kind] + 1 : 1; return n; }, get already() { return [...there.values()].filter((i) => i.kind !== 'check').length; },
     /** The owner's answer to the offer. No is remembered, and Settings can still turn it on. */
-    turn(on) { if (!me) return Promise.resolve(); note((r) => { r.on = on === true; }); if (on) return run(look); phase = 'browser'; tell(); return Promise.resolve(); },
+    turn(on) { if (!me) return Promise.resolve(); note((r) => { r.on = on === true; }); if (on) return run(look); choices.clear(); stuck.clear(); phase = 'browser'; tell(); return Promise.resolve(); },
     /** How some things stand: { state, text }. which(unit) picks them. Only 'saved' means the account said so. */
     status(which = () => true) {
       if (!me || phase === 'off' || phase === 'checking' || phase === 'asking' || phase === 'browser') return { state: 'browser', text: '' };

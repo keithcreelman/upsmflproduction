@@ -5,6 +5,7 @@
 // loaded, so a missing photo never leaves a hole. Team colors come from tokens/player-tokens.json through data-nfl. Change the look here and nowhere else.
 import { h } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
+import { personal } from '../../core/whose.js';
 import { playerName } from '../../data/player_index.js';
 import { espnPhoto, mflPhoto, teamLogo } from '../../data/league_links.js';
 
@@ -14,8 +15,9 @@ const known = new Map();   // picture address -> true loaded, false failed. Kept
 
 /** Pictures come from ESPN and MFL. Only the signed-in private build may load them; every other copy shows the number instead. */
 export const picturesOn = () => window.__UPS_BUILD__?.tier === 'hosted-snapshot-candidate';
+const own = personal(store);
 /** One setting for every table's small photos. Off until the owner turns it on. */
-export const tablePhotos = { get on() { return store.get('player.tablePhotos', false) === true; }, set on(v) { store.set('player.tablePhotos', v === true); } };
+export const tablePhotos = { get on() { return own.get('player.tablePhotos', false) === true; }, set on(v) { own.set('player.tablePhotos', v === true); } };
 
 
 /** An image that walks its addresses until one loads. done(address) is told which one, or null when none did. */
