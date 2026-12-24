@@ -393,7 +393,7 @@
       });
   }
   function muData() { var e = muEntry(); return e && e.d ? e.d : null; }
-  function fmtKick(unix) { return FLEX ? FLEX.kickoffText(unix) : ""; }   // always Eastern
+  function fmtKick(unix) { return LS && LS.kickoffLabel ? LS.kickoffLabel(unix) : ""; }   // always Eastern
   function fmtClock(iso) {
     var t = Date.parse(iso || ""); if (isNaN(t)) return "";
     var d = new Date(t), h = d.getHours(), m = d.getMinutes();

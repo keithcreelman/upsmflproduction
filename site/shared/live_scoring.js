@@ -450,7 +450,8 @@
   function parseKickoffs(json, week) {
     var out = {};
     try {
-      if (week && parseInt(json && json.nflSchedule && json.nflSchedule.week, 10) !== parseInt(week, 10)) return out;
+      var of = parseInt(json && json.nflSchedule && json.nflSchedule.week, 10);
+      if (week && of > 0 && of !== parseInt(week, 10)) return out;
       asArray(json && json.nflSchedule && json.nflSchedule.matchup).forEach(function (m) {
         var k = /^\d+$/.test(String(m && m.kickoff)) ? Number(m.kickoff) : 0;
         if (!(k > 1e9 && k < 4e9)) k = 0;
@@ -479,7 +480,7 @@
   // "Sun 1:00 PM ET", always Eastern (Keith 2026-12-24; it was the phone's own time zone, unlabeled); "" when unknown so the caller
   // keeps its old label rather than printing something wrong.
   function kickoffLabel(unix) {
-    if (!(unix > 0)) return "";
+    if (!(unix > 1e9 && unix < 4e9)) return "";
     try {
       return new Date(unix * 1000).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }) + " ET";
     } catch (e) { return ""; }

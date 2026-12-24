@@ -161,10 +161,10 @@ test("the clock: the server's time plus the time passed; a sleeping phone or a c
 });
 test("game times read as Eastern in every time zone, and a time that isn't one shows nothing", () => {
   const was = process.env.TZ, thu = Date.parse("2026-12-25T01:15:00Z") / 1000, LS = sandbox(LSJS), P0 = LS.UPSLive;
-  for (const tz of ["America/New_York", "America/Los_Angeles", "Asia/Tokyo", "UTC"]) { process.env.TZ = tz; t.equal(FLEX.kickoffText(thu), "Thu 8:15 PM ET", tz); t.match(P0.kickoffLabel(thu), /^Thu 8:15.PM ET$/, tz); }
+  for (const tz of ["America/New_York", "America/Los_Angeles", "Asia/Tokyo", "UTC"]) { process.env.TZ = tz; t.match(P0.kickoffLabel(thu), /^Thu 8:15.PM ET$/, tz); }
   if (was === undefined) delete process.env.TZ; else process.env.TZ = was;
-  t.equal(FLEX.kickoffText(Date.parse("2026-09-13T17:00:00Z") / 1000), "Sun 1:00 PM ET", "summer time too");
-  for (const bad of [0, "", null, undefined, thu * 1000, "TBD"]) t.equal(FLEX.kickoffText(bad), "");
+  t.match(P0.kickoffLabel(Date.parse("2026-09-13T17:00:00Z") / 1000), /^Sun 1:00.PM ET$/, "summer time too"); for (const src of [MOBILE, GD]) t.match(fnOf(src, "fmtKick"), /LS\.kickoffLabel\(unix\)/, "both screens write it with this");
+  for (const bad of [0, "", null, undefined, thu * 1000, "TBD"]) t.equal(P0.kickoffLabel(bad), "");
   const m = (k) => ({ nflSchedule: { week: "16", matchup: { kickoff: k, team: [{ id: "PHI" }] } } });
   t.equal(P0.parseKickoffs(m(String(thu)), 16).PHI, thu); t.deepEqual(plain(P0.parseKickoffs(m(String(thu)), 17)), {}); for (const bad of ["", "0", undefined, "TBD", String(thu * 1000)]) t.equal(P0.parseKickoffs(m(bad), 16).PHI, 0);
 });
