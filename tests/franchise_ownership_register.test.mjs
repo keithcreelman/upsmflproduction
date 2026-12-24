@@ -93,6 +93,7 @@ test("title games agree with MFL's own brackets", () => {
     const f = finals.get(e.season);
     t.equal(f.champion_franchise_id, e.champion_franchise_id, `${e.season} champion id`);
     t.equal(f.runner_up_franchise_id, e.runner_up_franchise_id, `${e.season} runner-up id`);
+    t.deepEqual(f.score, e.score, `${e.season} score`);
     t.ok(e.score[0] > e.score[1]);
   }
 });
