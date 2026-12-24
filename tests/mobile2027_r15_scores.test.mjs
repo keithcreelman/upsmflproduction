@@ -180,6 +180,7 @@ function boot(opts = {}) {
   ctx.matchMedia = () => ({ matches: false, addEventListener() {} });
   const winL = {}; ctx.addEventListener = (type, fn) => { (winL[type] = winL[type] || []).push(fn); };   // window listeners (popstate), fired by pop()
   vm.runInContext(INJURY_PURE, ctx);
+  vm.runInContext(fs.readFileSync(path.join(HERE, "fixtures/mobile2027/shared/lineup_flex.js"), "utf8"), ctx, { filename: "shared/lineup_flex.js" });   // loaded before app.js, as the built page does
   for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/plcard.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "shared/standings_race.js", "shared/standings_clinch.js", "shared/odds_display.js", "lib/standings_sample.js", "lib/research.js", "lib/finder.js", "lib/calendar.js", "shared/rules_topics.pure.js", "lib/rules.js", "app.js"]) {
     if (f === "app.js" && opts.cx) {
       vm.runInContext(CX_FIX("contract_windows.js"), ctx, { filename: "shared/contract_windows.js" });
