@@ -13,7 +13,9 @@ function world(over) {
   const w = { now: Date.parse(OPEN) + 60e3, calls: [], lose: 0, offline: false, team: "0003", timers: [] };
   w.env = { UPS_MFL_DB: makeD1(), LEAGUE_ID: "74598", OFFSEASON_REQUEST_SEASON: "2027", ...Object.fromEntries(["TAG", "EXTENSION", "RESTRUCTURE", "ROOKIE_OPTION"].flatMap((x) => [[`OFFSEASON_REQUEST_${x}_ENABLED`, "1"], [`OFFSEASON_REQUEST_${x}_OPENS_AT`, OPEN]])), ...(over || {}) };
   const mfl = async (u) => (/myleagues/.test(u) ? Response.json({ leagues: { league: [{ league_id: "74598", franchise_id: w.team }] } }) : Response.json({ rosters: { franchise: [{ id: "0003", player: [{ id: "15000" }] }] } }));
-  w.fetch = async (u, i) => {
+  let open = 0;
+  w.fetch = async (u, i) => { open += 1; try { return await answer(u, i); } finally { open -= 1; } };
+  const answer = async (u, i) => {
     const body = i.body ? JSON.parse(i.body) : null; w.calls.push({ path: new URL(u).pathname, body, credentials: i.credentials });
     if (w.offline) throw new Error("offline");
     const request = new Request(u, { method: i.method, body: i.body }), r = await handleOffseasonRequests({ request, url: new URL(u), env: w.env, activeSeason: async () => ({ ok: true, season: "2026" }), fetchImpl: mfl, nowMs: () => w.now });
@@ -24,7 +26,8 @@ function world(over) {
   const el = { innerHTML: "", isConnected: true, contains: () => false, addEventListener: (k, f) => { on[k] = f; } };
   const window = { crypto: globalThis.crypto };
   vm.runInNewContext(read("site/m/offseason_requests.js"), { window, document: { activeElement: null, getElementById: () => null }, setTimeout: (f, ms) => { w.timers.push({ f, ms }); return 1; }, clearTimeout: () => {}, Promise, Object, Array, String, JSON, Date, Uint8Array, encodeURIComponent });
-  const settle = async () => { for (let i = 0; i < 60; i += 1) await new Promise((r) => setImmediate(r)); };
+  // Settled = no request in flight for 10 turns running: waits on the work itself, so a slow machine gives the same answer.
+  const settle = async () => { for (let quiet = 0; quiet < 10; quiet = open ? 0 : quiet + 1) await new Promise((r) => setImmediate(r)); };
   w.el = el;
   w.page = window.UPS_OFFSEASON_REQUESTS.mount(el, { workerBase: "https://w.test", leagueId: "74598", token: () => "tok-O", players: [{ id: "15000", name: "Sample <b>Player</b>", position: "WR" }], fetch: w.fetch });
   w.set = (f, v) => { const target = { getAttribute: (a) => (a === "data-f" ? f : null), value: v }; on.input({ target }); on.change({ target }); };
