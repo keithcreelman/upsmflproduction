@@ -17,6 +17,7 @@ import {loadedKind} from './restructure.js';
 import {franchiseById} from './sim_franchises.js';
 import {nowOr} from './today.js';
 import {SEASON,when} from './planner.js';
+import {firstEndings} from '../components/draft/order_model.js';
 const NEXT=SEASON+1,DAY=864e5,ADDED=['freeAgent','blindBid'];
 const DATES={tagDeadline:'the tag deadline',freeAgentAuction:'the Free Agent Auction',contractDeadline:'the contract deadline'};
 const orNull=v=>Number.isFinite(v)?v:null;
@@ -111,13 +112,14 @@ function missingFor(D,team,snapshot){
 
 /**
  * now: milliseconds; left out, the clock on a connected page and the data's own time on a saved copy.
- * -> {season, fid, now, asOf, players, x, booked, picks, used, cal, opens, names, room, missing}
+ * firsts: every first round that can still happen (order_model.js), or null before the playoff teams are set.
+ * -> {season, fid, now, asOf, players, x, booked, picks, firsts, used, cal, opens, names, room, missing}
  */
 export function plannerInputs(snapshot,{franchiseId,now,charges,answers}={}){
  const read=snapshot.live?.teams??Date.parse(snapshot.sourceCommitUtc),clock=now??nowOr(read);
  const ids=[...new Set((snapshot.rosters?.rows??[]).map(r=>r.franchiseId))].filter(Boolean).sort(),opens=OPENINGS[NEXT]??null;
  const D={season:snapshot.season,fid:franchiseId,now:clock,asOf:orNull(read),players:[],x:{},booked:chargesOf(charges,franchiseId,ids),
-  picks:snapshot.draft?.inventory?.map(p=>({y:p.year,r:p.round,o:p.originalFranchiseId,h:p.holderFranchiseId}))??null,used:usedOf(answers,franchiseId,ids,opens,clock),
+  picks:snapshot.draft?.inventory?.map(p=>({y:p.year,r:p.round,o:p.originalFranchiseId,h:p.holderFranchiseId}))??null,firsts:snapshot.season===SEASON?firstEndings(snapshot,clock/1000):null,used:usedOf(answers,franchiseId,ids,opens,clock),
   cal:Object.fromEntries((snapshot.calendar?.rows??[]).filter(r=>r.season===NEXT).map(r=>[r.key,r.start??null])),opens,
   names:Object.fromEntries(ids.map(id=>[id,franchiseById(id)?.name]).filter(n=>n[1])),room:Object.fromEntries(ids.map(id=>[id,null])),missing:[]};
  // Every season in the planner is counted from this one. Another season's contracts would land in the wrong years, so none are read.

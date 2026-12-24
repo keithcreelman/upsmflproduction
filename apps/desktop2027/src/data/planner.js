@@ -185,7 +185,7 @@ const missingLimits=s=>Object.entries(LIMIT_WORDS).filter(([key])=>!Number.isFin
 
 /**
  * D: {fid, now, asOf, season, players:[{id,n,pos,st,fid,win:[[kind, closes, opens in words]]}], x:{player id: contract}, booked:{fid: amount, or null},
- *     picks:[{y,r,o,h}] or null, used:{mym:{fid:n}, rsNext:{fid:n}}, cal:{key:date}, opens:{at}, names:{fid:name}, room:{fid: room this season}}
+ *     picks:[{y,r,o,h}] or null, firsts:[every first round a bracket can still give, [{team: spot}]] or null, used:{mym:{fid:n}, rsNext:{fid:n}}, cal:{key:date}, opens:{at}, names:{fid:name}, room:{fid: room this season}}
  */
 export function make(D){
  const BY=new Map(D.players.map(p=>[p.id,p])),TEAM=new Map();
@@ -468,12 +468,38 @@ export function make(D){
    return room;
   });
  }
+ /**
+  * What first-round picks can cost together. Two picks never share a spot, so they are counted as a set. A spot the owner tries out is kept and the
+  * others are worked out around it. D.firsts holds every first round that can still happen; without it any spots could come up.
+  * -> {total, one: pick key -> cost of that pick}. A cost is a number, or [least, most].
+  */
+ function firstRound(picks,plan){
+  const one=new Map(),spotOf=p=>plan.pk?.[pickKey(p)]?.slot??null,span=list=>{const a=Math.min(...list),b=Math.max(...list);return a===b?a:[a,b];};
+  let total=0;
+  const groups=D.firsts?.length?D.firsts.map(ends=>({ends,mine:picks.filter(p=>p.o in ends[0])})):[];
+  const loose=picks.filter(p=>!groups.some(g=>g.mine.includes(p)));
+  for(const {ends,mine} of groups){
+   if(!mine.length)continue;
+   const chosen=mine.filter(spotOf),open=mine.filter(p=>!spotOf(p)),fit=ends.filter(e=>chosen.every(p=>e[p.o]===spotOf(p))),from=fit.length?fit:ends;
+   for(const p of chosen){const v=pickCost(1,spotOf(p));one.set(pickKey(p),v);total=add(total,v);}
+   for(const p of open)one.set(pickKey(p),span(from.map(e=>R1(e[p.o]))));
+   if(open.length)total=add(total,span(from.map(e=>open.reduce((n,p)=>n+R1(e[p.o]),0))));
+  }
+  const taken=loose.map(spotOf).filter(Boolean),left=Array.from({length:12},(_,i)=>i+1).filter(n=>!taken.includes(n)),open=loose.filter(p=>!spotOf(p)),cost=list=>list.reduce((n,s)=>n+R1(s),0);
+  for(const p of loose){const v=pickCost(1,spotOf(p));one.set(pickKey(p),v);if(spotOf(p))total=add(total,v);}
+  if(open.length)total=add(total,open.length>left.length?[lo(pickCost(1))*open.length,hi(pickCost(1))*open.length]:[cost(left.slice(-open.length)),cost(left.slice(0,open.length))]);
+  return {total,one};
+ }
+ /** The spots a first-round pick can still land on, best first, or null while any spot is possible. */
+ const spotsOf=o=>{const ends=D.firsts?.find(e=>o in e[0]);return ends?[...new Set(ends.map(e=>e[o]))].sort((a,b)=>a-b):null;};
  /** Each pick with its cost, and what counts: a round 1 pick always, a later one unless it goes to the taxi squad. Undecided is a range. */
  function pickRows(plan,c){
-  return c.picks.map(p=>{
-   const key=pickKey(p),chosen=plan.pk?.[key]??{},cost=pickCost(p.r,p.r===1?chosen.slot:null),taxi=p.r===1?false:chosen.taxi??null;
+  const first=firstRound(c.picks.filter(p=>p.r===1),plan);
+  const rows=c.picks.map(p=>{
+   const key=pickKey(p),chosen=plan.pk?.[key]??{},cost=p.r===1?first.one.get(key):pickCost(p.r),taxi=p.r===1?false:chosen.taxi??null;
    return {...p,key,slot:chosen.slot??null,taxi,cost,count:taxi===null?[0,cost]:taxi?0:cost};
   });
+  return {rows,total:rows.filter(p=>p.r!==1).reduce((a,p)=>add(a,p.count),first.total)};
  }
 
  // ---------- what is wrong with a plan ----------
@@ -565,7 +591,7 @@ export function make(D){
   const c={f,now,gone:new Map(),got:new Set(),tags:{offense:0,defense:0},mym:0,rs:0,picks:held(f),sent,gave:new Map()};
   const {state,base,before,items,over,overLoaded,overRoster,unknown,pen,cash,off,added,room,first}=runMoves(plan,c,caps);
   const done=items.filter(i=>i.ok),blocked=items.filter(i=>!i.ok),mym=countOf(D.used.mym?.[f],c.mym),rs=countOf(D.used.rsNext?.[f],c.rs);
-  const picks=pickRows(plan,c),signedPicks=picks.reduce((a,p)=>add(a,p.count),0),rook=D.picks?signedPicks:[lo(signedPicks),null];
+  const {rows:picks,total:signedPicks}=pickRows(plan,c),rook=D.picks?signedPicks:[lo(signedPicks),null];
   const rest=ALL.map(k=>k?sub(sub(room[k],rook),buy[k]):room[0]);
   const lim=[0,1,2].map(k=>tally(f,state,k));
   lim[1].three+=lasts(3).length;
@@ -662,6 +688,12 @@ export function make(D){
   if(lost)put('roster',`${lost} of your ${NEXT} picks ${lost>1?'have':'has'} been traded away.`);
   if(got)put('roster',`You have ${got} more ${NEXT} pick${got>1?'s':''}.`);
  }
+ /** What the first-round picks can cost, and a spot the scenario tried that can't happen anymore. The playoffs settle both. */
+ function changedFirsts(s,r,put){
+  const mine=list=>(list??[]).filter(p=>p.r===1&&!p.slot),was=new Map(mine(s.res.picks).map(p=>[p.key,p.cost])),who=p=>p.o===r.f?'Your first-round pick':`${name(p.o)}’s first-round pick`;
+  for(const p of mine(r.picks))if(was.has(p.key)&&!same(was.get(p.key),p.cost))put('price',`${who(p)} could cost ${words(was.get(p.key))} a season. Now ${words(p.cost)}.`);
+  for(const p of r.picks)if(p.r===1&&p.slot&&spotsOf(p.o)?.includes(p.slot)===false)put('price',`${who(p)} can’t land at 1.${String(p.slot).padStart(2,'0')} anymore. This scenario still uses that cost.`);
+ }
  function changedLimits(s,put){
   const now={...LIM,cap:CAP};
   if(text(s.rules)&&s.rules!==RULES)put('rule',`It was saved under “${s.rules}”. Plans now use “${RULES}”, so a move that counted then may not now.`);
@@ -715,11 +747,12 @@ export function make(D){
   changedRoster(s,f,put);
   changedPrices(s,put);
   changedTeam(s,f,put);
+  changedFirsts(s,{f,picks:r.picks},put);
   changedLimits(s,put);
   changedStops(s,r,now,put);
   return {...head,found,gaps:[...missingLimits(s),...(isObject(s.cal)?[]:['The league dates then weren’t kept, so they can’t be compared. Today’s dates are used.']),...(text(s.rules)?[]:['The rules it was saved under weren’t kept, so they can’t be compared.'])],res:plain(r)};
  }
  /** One move on its own, on the roster as it is. */
  const one=(m,o)=>evaluate({moves:[m]},o).items[0];
- return {evaluate,across,capture,recheck,terms,held,start,one,pickKey,tradable,players:BY};
+ return {evaluate,across,capture,recheck,terms,held,start,one,pickKey,spotsOf,tradable,players:BY};
 }
