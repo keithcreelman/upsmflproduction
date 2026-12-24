@@ -127,6 +127,7 @@ import './center_front.check.mjs';
 import './home_utilities.check.mjs';
 import './office_first_round.check.mjs';
 import './office_taxi.check.mjs';
+import './taxi_callups.check.mjs';
 import './office_option.check.mjs';
 import './office_record.check.mjs';
 import './points_earned.check.mjs';

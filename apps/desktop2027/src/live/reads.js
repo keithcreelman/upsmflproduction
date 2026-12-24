@@ -239,10 +239,10 @@ export function createReads({ phone, now = Date.now }) {
         const held = arr(r.rank_pending?.fields), rank = (k) => { const v = known(r[k]); return held.includes(k) || v === null || v < 1 ? null : v; };
         return { season: known(r.season), games: known(r.games_played), points: known(r.points_total), pointsRank: rank('pos_rank'), averageRank: rank('pos_ppg_rank'), pending: held.length > 0 };
       }).filter((r) => r.season).sort((a, b) => b.season - a.season) })); },
-    // Contracts from earlier seasons, and the NFL team's depth chart. The site's door passes the depth chart; contracts from earlier seasons still answer "unavailable".
+    // Contracts from earlier seasons, and the NFL team's depth chart. The site's door passes only the parts of the first that contractsFrom reads.
     pastContracts: async (args) => { if (!/^\d{1,9}$/.test(args.playerId ?? '')) return noPlayer; const r = await phone.read('/api/player-bundle', { pid: args.playerId }).catch(() => null);
       return r?.status === 200 ? shaped({ state: 'ok', data: r.body }, (d) => contractsFrom(d, args.playerId, Number(phone.cfg.season))) : { state: 'error', error: r ? `HTTP ${r.status}` : 'No answer' }; },
-    // The league's record of contract moves. The league server has no owner-readable answer for it yet, so this is "unavailable" today.
+    // The league's record of contract moves. The league server has no address of this name yet, so this is "unavailable" today.
     contractLog: async () => { const r = await phone.read('/api/read/contract-log', { season: phone.cfg.season }).catch(() => null);
       return r?.status === 200 ? shaped({ state: 'ok', data: r.body }, (d) => ({ season: known(d.season), readAt: now(), rows: logRows(d) })) : { state: 'error', error: r ? `HTTP ${r.status}` : 'No answer' }; },
     nflDepth: async (args, force) => (/^[A-Z]{2,3}$/.test(args.team ?? '') ? shaped(await loader.loadNflDepth(args.team, force), (d) => depthFrom(d, args.team)) : noPlayer),   // by the loader's own address: the door refuses this one with a league number in it
