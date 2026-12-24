@@ -156,8 +156,8 @@ export function createReads({ phone, now = Date.now }) {
   const own = (name, { playerId } = {}, asked = false) => phone.answers.ask(name, { playerId }, { force: asked });
   const RUN = {
     // the signed-in owner's own team only: what is already charged to next season's cap, by name
-    nextSeason: async (args, force, asked) => shaped(await own('nextSeason', {}, asked), (d) => ({ franchiseId: d.franchiseId, season: d.next, teams: [{ id: d.franchiseId, total: d.total, complete: d.complete, waiting: d.waiting.length, unpriced: d.waiting.map((r) => r.label).filter(Boolean),
-      rows: d.rows.map((r) => ({ kind: /^Drop/.test(r.kind) ? 'Cut Penalty' : /fine/i.test(r.kind) ? 'FA Auction Fine' : 'Other', amount: r.amount, playerId: r.playerId, playerName: /^Drop/.test(r.kind) ? r.label || null : null, label: r.label, date: r.date, nth: Number(/offense (\d+)$/.exec(r.label)?.[1]) || null })) }] })),
+    nextSeason: async (args, force, asked) => shaped(await own('nextSeason', {}, asked), (d) => ({ franchiseId: d.franchiseId, season: d.next, teams: [{ id: d.franchiseId, total: d.total, complete: d.complete, waiting: d.waiting.length, unpriced: d.waiting.filter((r) => r.amount === null).map((r) => r.label).filter(Boolean), held: d.waiting.filter((r) => r.amount !== null),
+      rows: d.rows.map((r) => ({ kind: /^Drop/.test(r.kind) ? 'Cut Penalty' : /fine/i.test(r.kind) ? 'FA Auction Fine' : 'Other', amount: r.amount, playerId: r.playerId, playerName: /^Drop/.test(r.kind) ? r.label || null : null, label: r.label, date: r.date, open: r.open, nth: Number(/offense (\d+)$/.exec(r.label)?.[1]) || null })) }] })),
     cutPrices: (args, force, asked) => own('cutPrices', {}, asked),
     // the contract text and the names in it stay behind; the pages get numbers
     extensionTerms: async (args, force, asked) => (args.playerId == null ? noPlayer : shaped(await own('extension', args, asked), ({ options, run, ...d }) => ({ ...d, asked: !!run }))),

@@ -34,7 +34,10 @@ function optionsOf(b, keys) {
   must(typeof b.eligible === 'boolean' && Array.isArray(b.options)); const terms = {};
   for (const o of b.options) if (keys.includes(o?.key)) terms[o.key] = termsOf(o);
   must(!b.eligible || Object.keys(terms).length);
-  return { eligible: b.eligible, inApp: b.in_app_requests === true, options: b.options, terms, why: b.eligible ? '' : sentence(b.detail) || 'The league says no.', ...runOf(b.record) };
+  // what he could have asked for, but his team has no spot for now: the length and the league's reason
+  must(b.not_available === undefined || Array.isArray(b.not_available));
+  const full = Object.fromEntries((b.not_available ?? []).map((o) => { must(object(o) && text(o.key)); return [o.key, sentence(o.detail) || 'The league says no.']; }));
+  return { eligible: b.eligible, full, inApp: b.in_app_requests === true, options: b.options, terms, why: b.eligible ? '' : sentence(b.detail) || 'The league says no.', ...runOf(b.record) };
 }
 const MODES = ['fcfs', 'bbid', 'blackout', 'closed'];
 const READ = {
@@ -75,14 +78,17 @@ const READ = {
   nextSeason(b) {
     must(Number.isInteger(b.next_season) && Array.isArray(b.rows) && Array.isArray(b.waiting) && typeof b.complete === 'boolean' && typeof b.total === 'number');
     const line = (r) => { must(object(r)); return { playerId: text(r.player_id) || null, label: text(r.label), date: text(r.date) || null }; };
-    const rows = b.rows.map((r) => { must(typeof r.amount === 'number' && Number.isFinite(r.amount) && r.applies_to_season === b.next_season); return { ...line(r), kind: text(r.kind), amount: r.amount }; });
+    const rows = b.rows.map((r) => { must(typeof r.amount === 'number' && Number.isFinite(r.amount) && r.applies_to_season === b.next_season); return { ...line(r), kind: text(r.kind), amount: r.amount, open: r.decision_pending === true ? 'Waiting for a decision' : r.switched_off === true ? 'Fines are switched off' : '' }; });
     must(rows.reduce((n, r) => n + r.amount, 0) === b.total);
-    return { next: b.next_season, rows, total: b.total, waiting: b.waiting.map(line), complete: b.complete && !b.waiting.length };
+    return { next: b.next_season, rows, total: b.total, complete: b.complete && !b.waiting.length,
+      waiting: b.waiting.map((r) => { must(r?.amount == null || (typeof r.amount === 'number' && Number.isFinite(r.amount))); return { ...line(r), amount: r.amount ?? null, why: sentence(r.why) }; }) };
   },
   deadlines(b) {
     must(object(b.windows)); const w = b.windows;
-    const one = (x) => { if (x == null) return null; must(object(x) && /^\d{4}-\d\d-\d\d$/.test(x.closes_on) && whole(x.closes_unix) && typeof x.deadline_passed === 'boolean'); return { day: x.closes_on, at: x.closes_unix, passed: x.deadline_passed, timed: x.exact_time !== 'unavailable' }; };
-    return { tag: one(w.tag), restructure: one(w.restructure), rookieExtension: one(w.extension_expired_rookie), extension: one(w.extension_final_year), option: one(w.rookie_option), optionNote: sentence(b.notes?.rookie_option) };
+    const one = (x) => { if (x == null) return null; must(object(x) && /^\d{4}-\d\d-\d\d$/.test(x.closes_on) && whole(x.closes_unix) && typeof x.deadline_passed === 'boolean'); return { day: x.closes_on, at: x.closes_unix, passed: x.deadline_passed, timed: x.exact_time === undefined || x.exact_time === 'ok' }; };
+    return { tag: one(w.tag), restructure: one(w.restructure), rookieExtension: one(w.extension_expired_rookie), extension: one(w.extension_final_year), rookieLastYear: one(w.extension_final_year_rookie ?? null), option: one(w.rookie_option), optionNote: sentence(b.notes?.rookie_option),
+      // why a date isn't given, when the league says why
+      notes: { tag: sentence(b.notes?.tag), rookieExtension: sentence(b.notes?.extension_expired_rookie), rookieLastYear: sentence(b.notes?.extension_final_year_rookie) } };
   },
 };
 

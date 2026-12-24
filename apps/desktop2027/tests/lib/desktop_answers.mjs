@@ -23,6 +23,6 @@ export function deskFrom({ fid, ask, mine, offers, used = {} }) {
     '/api/read/waivers': () => { const st = ask('/api/waivers/state', Q()), av = ask('/api/waivers/availability', Q()), first = st.window.mode === 'fcfs', like = body(first ? 'waivers' : 'waivers_bidding'); return { ...like, ...own, window: { ...like.window, next_run_unix: av.next_run_unix }, states: { by_team: {}, no_game: like.states.no_game, players: av.players } }; },
     '/api/read/trade-offers': () => { const o = offers(), like = body('trade_offers').sent[0], row = (x) => ({ ...like, trade_id: x.trade_id ?? null, in_mfl: !!x.trade_id, from: { franchise_id: x.from_franchise_id, name: null }, to: { franchise_id: x.to_franchise_id, name: null }, from_gives: list(x.will_give_up), to_gives: list(x.will_receive), created_unix: x.created_at ? Date.parse(x.created_at) / 1000 : like.created_unix, comment: x.comment ?? x.message ?? '' });
       return body('trade_offers', { ...own, sent: o.outgoing.map(row), received: o.incoming.map(row), counts: { sent: o.outgoing.length, received: o.incoming.length } }); },
-    '/api/read/next-season-adjustments': () => body('next_season', own), '/api/read/windows': () => body('windows', own),
+    '/api/read/next-season-adjustments': () => body(used.charges ?? 'next_season', own), '/api/read/windows': () => body('windows', own),
   };
 }

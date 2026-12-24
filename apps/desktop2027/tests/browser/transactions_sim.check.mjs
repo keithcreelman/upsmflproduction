@@ -144,6 +144,14 @@ const flows = {
     await a.to('market/trade-war-room/offers'); await p.locator('.market-offer-note').waitFor(); assert.equal(await p.locator('.market-offer-note').innerText(), 'Note: Deal? <b>now</b>'); assert.equal(await p.locator('.market-offer-note b').count(), 0);
     assert.equal(a.L.posts.length, 0);
   },
+  'charges on record but not counted: named with their amount and reason, and the total is only so far': async (a) => {
+    const p = a.page, main = p.locator('#ups-main');
+    for (const route of ['cap-plan/dates', 'adjustments-and-penalties']) {
+      await a.to(`front-office/${route}`); const row = main.getByRole('row').filter({ hasText: 'P205' }); await row.waitFor(); assert.match(await row.innerText(), /Waiting for a decision[\s\S]*2,000/);
+      await main.getByText('Not priced yet, so not in this total: P204.').first().waitFor(); assert.match(await main.getByRole('row').filter({ hasText: 'Total so far' }).innerText(), /7,000/);
+    }
+    await a.to('front-office/cap-plan/dates'); await main.getByText('so far.').first().waitFor(); await main.getByRole('row').filter({ hasText: 'Extending a rookie in his last year' }).getByText('Thu May 27, 2027').waitFor(); assert.equal(a.L.posts.length, 0);
+  },
   'before the league server has the answers: every page as it was, each address asked once, and no review pretends': async (a) => {
     const p = a.page, main = p.locator('#ups-main'), read = () => main.innerText();
     for (let i = 0; i < 2; i++) {
@@ -176,7 +184,8 @@ const offered = (L) => { L.offers.incoming.push({ trade_id: '3', from_franchise_
 const OPEN = { '/js/live/phone.js': [['contractWrites: false', 'contractWrites: true']] };   // in this copy only: contract sends unlocked
 const TWO = { salary: '20000', contractYear: '2', contractInfo: 'CL 2| TCV 40K| AAV 20K| Y1-20K, Y2-20K' }, THREE = { salary: '20000', contractYear: '3', contractInfo: 'CL 3| TCV 60K| AAV 20K| Y1-20K, Y2-20K, Y3-20K' };
 const january = (L) => { L.now = Date.parse('2027-01-09T15:00:00Z'); L.sign('503', THREE); L.sign('505', { contractYear: '2', contractInfo: 'CL 2| TCV 10K| AAV 5K| Y1-5K, Y2-5K' }); };
-const setup = { 'restructure: refused, no answer, then done once, and the cap moves': (L) => { L.deadline('2026-12-30'); L.sign('503', TWO); L.patch = OPEN; }, 'loaded extension: refused, no answer, then done once with both years': (L) => { L.twoYears = true; },
+const setup = { 'charges on record but not counted: named with their amount and reason, and the total is only so far': (L) => { L.used.charges = 'next_season_held'; },
+  'restructure: refused, no answer, then done once, and the cap moves': (L) => { L.deadline('2026-12-30'); L.sign('503', TWO); L.patch = OPEN; }, 'loaded extension: refused, no answer, then done once with both years': (L) => { L.twoYears = true; },
   'tag: refused, no answer, then done once at the price worked out here': (L) => { L.deadline('2026-12-30'); L.asKicker('504'); L.sign('504', { contractYear: '0' }); L.patch = { ...OPEN, '/js/data/tag_baseline_2026.js': [['season:2026,', 'season:2025,'], ["'10266:DT", "'504:PK:5000:v 10266:DT"]] }; },
   'January 9: a restructure, a tag and an extension can be reviewed, and nothing goes out': january, 'the plan: several moves, still there after a reload, undone, taken out, and never sent': january,
   'the league’s own answers: its prices, limits, charges and dates on the pages, and a note only as text': (L) => { L.deadline('2026-12-30'); L.sign('503', TWO); offered(L); L.offers.incoming[0].comment = 'Deal? <b>now</b> [UPS_TWB_META:abc_-9]'; },

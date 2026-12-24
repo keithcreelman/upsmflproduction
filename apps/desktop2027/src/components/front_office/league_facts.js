@@ -15,10 +15,11 @@ const what=x=>[x.playerName??(x.kind==='FA Auction Fine'?(x.nth?(NTH[x.nth]??x.n
 export const chargesFor=(franchiseId,season)=>{const d=leagueAnswer(franchiseId,'nextSeason');return d?.season===season?d.teams.find(t=>t.id===franchiseId)??null:null;};
 /** The charges by name, and what still has no amount. */
 export function chargeList(mine,next){
- const open=mine.waiting||!mine.complete,known=Number.isFinite(mine.total),names=mine.unpriced??[];
- return [mine.rows?.length?DataTable({caption:next+' cap charges so far',tableClass:'dt-text fo-wide',rows:mine.rows,foot:known?{category:'Total so far',amount:signed(mine.total)}:undefined,columns:[{key:'category',label:'Type',render:x=>WORDS[x.kind]??'Other'},{key:'what',label:'Detail',render:x=>what(x)||h('span',{class:'muted'},'Not recorded')},{key:'amount',label:'Amount',num:true,render:x=>signed(x.amount)}]})
+ const open=mine.waiting||!mine.complete,known=Number.isFinite(mine.total),names=mine.unpriced??[],held=mine.held??[];
+ return [mine.rows?.length?DataTable({caption:next+' cap charges so far',tableClass:'dt-text fo-wide',rows:mine.rows,foot:known?{category:'Total so far',amount:signed(mine.total)}:undefined,columns:[{key:'category',label:'Type',render:x=>WORDS[x.kind]??'Other'},{key:'what',label:'Detail',render:x=>h('span',null,what(x)||h('span',{class:'muted'},'Not recorded'),x.open?h('small',{class:'muted gd-block'},x.open):null)},{key:'amount',label:'Amount',num:true,render:x=>signed(x.amount)}]})
    :h('p',null,known&&!open?'Nothing is charged to '+next+' yet.':'Total not known.'),
-  open||!known?h('p',{class:'muted cap'},names.length?'Not priced yet, so not in this total: '+names.join(', ')+'.':'More may be added: not every charge has been worked out.'):null].filter(Boolean);
+  held.length?DataTable({caption:'On record for '+next+', not in this total',tableClass:'dt-text fo-wide',rows:held,columns:[{key:'label',label:'Charge',id0:true,render:x=>x.label||h('span',{class:'muted'},'Not recorded')},{key:'why',label:'Why it isn’t counted',render:x=>x.why?x.why[0].toUpperCase()+x.why.slice(1):'Not checked yet'},{key:'amount',label:'Amount',num:true,render:x=>signed(x.amount)}]}):null,
+  (open&&(names.length||!held.length))||!known?h('p',{class:'muted cap'},names.length?'Not priced yet, so not in this total: '+names.join(', ')+'.':'More may be added: not every charge has been worked out.'):null].filter(Boolean);
 }
 /** Cap Plan: what is already on next season's cap, and the room that leaves. */
 export function ChargesAhead(team){
@@ -29,12 +30,12 @@ export function ChargesAhead(team){
  draw();askLeague(team.franchiseId,'nextSeason',{},draw);
  return box;
 }
-const ROWS=[['tag','Tags'],['rookieExtension','Extending a rookie whose contract ended'],['extension','Extending a player in his last year'],['restructure','Restructures'],['option','Rookie options']];
+const ROWS=[['tag','Tags'],['rookieExtension','Extending a rookie whose contract ended'],['extension','Extending a player in his last year'],['rookieLastYear','Extending a rookie in his last year'],['restructure','Restructures'],['option','Rookie options']];
 /** The league's own contract deadlines for the season MFL has open. */
 export function Deadlines(team){
  const box=h('div',{hidden:true}),draw=()=>{const d=leagueAnswer(team.franchiseId,'deadlines');
   if(d?.season!==team.season)return;box.hidden=false;
-  box.replaceChildren(block(team.season+' contract deadlines',DataTable({caption:'The league’s '+team.season+' contract deadlines',tableClass:'dt-text fo-wide',rows:ROWS.map(([key,label])=>({label,...(d[key]??{}),note:key==='option'?d.optionNote:''})),columns:[
+  box.replaceChildren(block(team.season+' contract deadlines',DataTable({caption:'The league’s '+team.season+' contract deadlines',tableClass:'dt-text fo-wide',rows:ROWS.map(([key,label])=>({label,...(d[key]??{}),note:key==='option'?d.optionNote:d.notes?.[key]??''})),columns:[
    {key:'label',label:'What',id0:true,render:r=>h('strong',null,r.label)},
    {key:'day',label:'Last day',render:r=>r.day?h('span',null,dayLabel(r.day),r.timed?h('small',{class:'muted gd-block'},'until '+timeLabel(r.at*1000)):null):h('span',{class:'muted'},r.note||'Date not set')},
    {key:'passed',label:'Now',render:r=>r.day?r.at*1000<Date.now()||r.passed?h('span',{class:'muted'},'Passed'):'Open':h('span',{class:'muted'},'–')}]})));};

@@ -85,8 +85,9 @@ export function loadedCount(rows,ahead=0){
 export const leagueExtension=(row,season)=>{const d=row.contract?.remainingYears===1?leagueAnswer(row.franchiseId,'extensionTerms',{playerId:row.id}):null;return d?.season===season?d:null;};
 /** Price now, or in the next off-season once the contract has rolled into its last year. The league's own terms replace this site's; `own` keeps this site's yearly salary. */
 export function extensionPrice(row,years,season){
- const r=ownExtensionPrice(row,years,season),t=leagueExtension(row,season)?.terms['ext'+years];
- if(!t)return r;
+ const r=ownExtensionPrice(row,years,season),said=leagueExtension(row,season),t=said?.terms['ext'+years],full=said?.full?.['ext'+years];
+ // no spot for it today: the price stays, because a plan can open one first
+ if(!t)return full?{...r,full}:r;
  const next=t.years[1],average=t.average??row.contract.currentSalary;
  return {...r,ok:true,reason:undefined,years,next,average,raise:next-average,salary:t.years[0],schedule:t.years.slice(),tcv:t.total,guaranteed:t.guaranteed,from:season+1,league:true,own:r.ok?r.next:null};
 }
@@ -103,7 +104,7 @@ export function loadedPrice(row,first,season){const r=extensionPrice(row,2,seaso
 const priceWords=(row,season)=>{
  const one=extensionPrice(row,1,season),two=extensionPrice(row,2,season),league=[one,two].filter(p=>p.league),off=league.find(p=>p.own!==null&&p.own!==p.next);
  return (league.length?'The league’s price. ':'')+(one.ok&&two.ok?'One year: '+moneyExact(one.next)+' in '+one.from+'. Two years: '+moneyExact(two.next)+' a year in '+two.from+' and '+(two.from+1)+'.':one.ok||two.ok?[one,two].filter(p=>p.ok).map(p=>(p.years===1?'One year: ':'Two years: ')+moneyExact(p.next)+' a year from '+p.from+'.').join(' '):'Price not available. '+(one.reason??two.reason))
-  +(off?' This site had worked out '+moneyExact(off.own)+' for '+(off.years===1?'one year':'two years')+'.':'');
+  +(off?' This site had worked out '+moneyExact(off.own)+' for '+(off.years===1?'one year':'two years')+'.':'')+[one,two].filter(p=>p.full).map(p=>' Not open now for '+(p.years===1?'one year':'two years')+': '+p.full).join('');
 };
 /** What an owner may do with one player. state: now | later | closed. Sending is a separate thing: nothing here sends. */
 function actionsFor(row,{s,season,asOf,franchiseId,own,off}){

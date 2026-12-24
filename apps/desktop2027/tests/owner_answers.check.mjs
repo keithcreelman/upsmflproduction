@@ -57,6 +57,16 @@ test('a part the league couldn’t work out is unknown, never 0, never "none lef
   const mid = await read('midYear', said('mid_year_player_down'), { playerId: '16000' }); assert.equal(mid.player, null); assert.equal(mid.limit.max, 4); assert.equal((await read('midYear', [200, body('mid_year', { season_limit: { status: 'unavailable' } })])).limit, null);
   const dates = await read('deadlines', said('windows')); assert.equal(dates.option, null); assert.equal(dates.optionNote, 'First used in 2027, by the 2025 class.'); assert.deepEqual([dates.tag.day, dates.tag.passed], ['2026-05-21', true]);
   const next = await read('nextSeason', said('next_season')); assert.deepEqual([next.season, next.teams[0].total, next.teams[0].complete, next.teams[0].unpriced], [2027, 10000, false, ['P204']]); assert.deepEqual(next.teams[0].rows.map((r) => [r.kind, r.amount, r.playerName, r.nth]), [['Cut Penalty', 7000, 'P201', null], ['FA Auction Fine', 3000, null, 1]]);
+  // a charge the league lists but doesn't count: its amount and reason stay with it, and only one with no amount is "not priced"
+  const held = (await read('nextSeason', said('next_season_held'))).teams[0]; assert.deepEqual([held.total, held.complete, held.waiting, held.unpriced], [7000, false, 2, ['P204']]); assert.deepEqual(held.held.map((x) => [x.label, x.amount, x.why]), [['P205', 2000, 'Waiting for a decision']]);
+  // counted, but not settled: the line says so and the total is never called final
+  for (const [name, total, open] of [['next_season_decision_pending', 9000, 'Waiting for a decision'], ['next_season_fines_off', 10000, 'Fines are switched off']]) { const t = (await read('nextSeason', said(name))).teams[0]; assert.deepEqual([t.total, t.complete, t.rows.map((x) => x.open)], [total, false, ['', open]], name); }
+  // a time of day is given only when the league has set one
+  assert.equal((await read('deadlines', said('windows_exact'))).extension.timed, true); assert.deepEqual([dates.rookieLastYear.day, dates.rookieLastYear.passed], ['2027-05-27', false]);
+  const unset = body('windows'); unset.windows.extension_final_year = structuredClone(ANSWERED.windows_not_set.body.windows.extension_final_year); assert.equal((await read('deadlines', [200, unset])).extension.timed, false);
+  const split = body('windows', { notes: { tag: 'The dates don\'t agree.' } }); split.windows.tag = null; const noDate = await read('deadlines', [200, split]); assert.equal(noDate.tag, null); assert.equal(noDate.notes.tag, 'The dates don’t agree.');
+  // a length his team has no spot for is not among the terms, and the reason comes with it
+  const full = await read('extensionTerms', said('extension_two_years_full'), { playerId: '15000' }); assert.deepEqual([full.eligible, Object.keys(full.terms), Object.keys(full.full)], [true, ['ext1'], ['ext2', 'ext2-loaded']]); assert.match(full.full.ext2, /already has 6 three-year contracts/);
   // a price that isn't a number, a total that doesn't add up, or a player who isn't the one asked about: none of it is used
   const bad = structuredClone(body('cut_prices')); bad.players[15000].cut_price = '6176'; for (const [name, answer, args] of [['cutPrices', [200, bad]], ['nextSeason', [200, body('next_season', { total: 1 })]], ['extensionTerms', said('extension'), { playerId: '1' }]]) assert.equal((await open(() => answer).reads.load(name, args)).state, 'failed', name);
 });
@@ -93,6 +103,7 @@ test('Front Office: with no answers every figure is this site’s own; once they
     assert.equal(team.rows.find((r) => r.id === '16650').cut.cost, null, 'the league hasn’t priced him');
     await o.reads.load('extensionTerms', { playerId: '15000' }); const p = extensionPrice(row, 1, 2026), two = extensionPrice(row, 2, 2026); assert.deepEqual([p.league, p.next, p.tcv, p.guaranteed, two.next, two.tcv], [true, 40000, 70000, 52500, 50000, 130000]);
     assert.equal(p.own, ownPrice.ok ? ownPrice.next : null); assert.ok(!extensionPrice(row, 1, 2027).league, 'the league prices only its own season'); assert.ok(!extensionPrice(other, 1, 2026).league);
-    o.session.signOut(); assert.deepEqual(row.cut, ownCut, 'signed out: this site’s own again'); assert.equal(JSON.stringify(row.actions), ownActions);
+    setLeagueAnswers((name) => (name === 'extensionTerms' ? { franchiseId: ME, season: 2026, terms: {}, full: { ext2: 'No spot.' } } : null)); const none = extensionPrice(row, 2, 2026); assert.deepEqual([none.full, none.league], ['No spot.', undefined]); assert.equal(none.next, 50000, 'this site’s own price stays for planning');
+    setLeagueAnswers((name, args) => o.reads.snapshot(name, args).data); o.session.signOut(); assert.deepEqual(row.cut, ownCut, 'signed out: this site’s own again'); assert.equal(JSON.stringify(row.actions), ownActions);
   } finally { setLeagueAnswers(null); }
 });
