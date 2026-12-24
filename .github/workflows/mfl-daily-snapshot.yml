@@ -27,13 +27,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Fetch MFL exports
         env:
           LEAGUE_ID: ${{ vars.MFL_LEAGUE_ID || '74598' }}
         run: |
           set -euo pipefail
           DATE=$(date -u +%Y-%m-%d)
-          YEAR=$(date -u +%Y)
+          TAKEN_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          # The ACTIVE season, never the calendar year: from Jan 1 the next league is a 404 until MFL is renewed.
+          # Unreadable = the job fails here and nothing is committed.
+          YEAR=$(node scripts/active_season.mjs --league "$LEAGUE_ID")
           DIR="data/mfl-snapshots/$DATE"
           mkdir -p "$DIR"
           UA="upsmflproduction-daily-snapshot (github-actions)"
@@ -84,6 +91,7 @@ jobs:
             "snapshot_date_utc": "$DATE",
             "league_id": "$LEAGUE_ID",
             "season_year": "$YEAR",
+            "taken_at_utc": "$TAKEN_AT",
             "ingest_run_id": "${{ github.run_id }}",
             "ingest_sha": "${{ github.sha }}"
           }
