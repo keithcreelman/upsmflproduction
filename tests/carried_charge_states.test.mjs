@@ -551,4 +551,19 @@ test("29. a say-so covers the send that person looked at, not a later one", asyn
   }
 });
 
+test("30. a similar row on the list of the season it was recorded in, without its id, is shown with that season and has to be named too", async () => {
+  for (const K of KINDS) for (const how of ["posted", "accepted", "unknown"]) {
+    const L = left(K, how), rows = () => L.adj[2027].filter((r) => r.description === NOTE[K.id]).length, was = record(L, K);
+    L.adj[2026].push({ franchise_id: K.fid, amount: String(K.amount), description: "dead cap" });
+    const st = (await K.post(L, { dry_run: true })).carried_in.charges.find((x) => x.charge_id === K.id); t.match(st.decided, /MFL also has a similar charge for this team/);
+    const entry = await shown(L, K); t.deepEqual(entry[0].similar_rows, [`${K.amount} dead cap [on MFL's 2026 list]`], how);
+    const r = await K.post(L, { reviewed_ids: [say(L, K)] }); t.equal(rows(), 0, "not acknowledged"); t.equal(r.needs_check.find((x) => (x.id || x.ledger_key) === K.id).review, "similar_row_not_acknowledged"); t.deepEqual(record(L, K), was);
+    await K.post(L, { reviewed_ids: [{ ...say(L, K), similar_rows: [`${K.amount} dead cap`] }] }); t.equal(rows(), 0, "the row has to be named with its season");
+    await K.post(L, { reviewed_ids: entry }); t.equal(rows(), 1, "named: it goes once"); await K.post(L, { reviewed_ids: entry }); t.equal(rows(), 1);
+  }
+  // Another team's row, and a charge that was never sent, change nothing.
+  const L = left(KINDS[0], "posted"); L.adj[2026].push({ franchise_id: "0012", amount: String(KINDS[0].amount), description: "dead cap" }); t.equal((await shown(L, KINDS[0]))[0].similar_rows, undefined);
+  const M = on27(); M.adj[2026].push({ franchise_id: KINDS[0].fid, amount: String(KINDS[0].amount), description: "dead cap" }); await KINDS[0].post(M); t.equal(onMfl(M, KINDS[0]), 1);
+});
+
 await run("carried_charge_states");

@@ -264,6 +264,11 @@ export function similarRows(c, rows) {
     && ((c.amount != null && m.amount === c.amount) || (c.charge_id && m.text.includes(c.charge_id)) || byHandRows(c.type, c.row, 0, c.franchise_id, [{ ...m, key: "", amount: 0 }]).length > 0));
 }
 
+// The same question for a charge that was sent and isn't on this season's list: a similar row may be on the list of the season it was
+// recorded in, where MFL lost or changed the id. Each such row says which list it is on, and is acknowledged like any other.
+export const similarElsewhere = (c, other) => (other ? similarRows(c, other).map((m) => ({ ...m, text: `${m.text} [on MFL's ${c.recorded_season} list]` })) : []);
+const similarAnywhere = (c, rows, ctx) => [...similarRows(c, rows), ...(mayBeElsewhere(c, rows, ctx.nowMs || Date.now()) ? similarElsewhere(c, (ctx.otherLists || {})[c.recorded_season]) : [])];
+
 export const CARRIED_STATE_LABEL = { owed: "Owed", held: "On hold", released: "Released, not on MFL yet", posted: "Sent to MFL", reconciled: "On MFL" };
 // The same state said more exactly, where the plain label would mislead.
 const LABEL_FOR = { outcome_unknown: "Sent, answer unknown", not_on_mfl_list: "Sent, not on MFL's list", on_other_season_list: "Posted on MFL's {year} list", other_season_list_unreadable: "Sent, {year} list not checked", charged_more_than_once: "On MFL more than once",
@@ -301,7 +306,7 @@ const NEVER_BY_NAME = new Set(["on_other_season_list", "other_season_list_unread
 export function carriedState(c, ctx) {
   const rows = Array.isArray(ctx.mflRows) ? ctx.mflRows : null;
   const tagged = rows && c.charge_id ? rows.filter((m) => m.key === c.charge_id) : [];
-  const alike = rows && !tagged.length ? similarRows(c, rows) : [], similar = alike.length > 0, nowMs = ctx.nowMs || Date.now();
+  const alike = rows && !tagged.length ? similarAnywhere(c, rows, ctx) : [], similar = rows && !tagged.length ? similarRows(c, rows).length > 0 : false, nowMs = ctx.nowMs || Date.now();
   const words = (t) => t && t.replace(/\{year\}/g, c.recorded_season).replace(/\{season\}/g, String(c.season));
   // MFL refused it: it isn't charged, so it stands where an unsent charge does, and may go again once the wait is over. (An
   // unreadable send time, or a voided fine, is not this.)
@@ -309,7 +314,7 @@ export function carriedState(c, ctx) {
   const refused = parked !== "outcome_unknown";
   const out = (state, reason, o = {}) => ({
     charge_id: c.charge_id, type: c.type, franchise_id: c.franchise_id, player_id: c.player_id, label: c.label, amount: c.amount,
-    recorded_season: c.recorded_season, season: c.season, state, state_label: words(LABEL_FOR[reason]) || CARRIED_STATE_LABEL[state], reason, exception: "", decided: (words(DECIDED[reason]) || "") + (similar && LOST.has(reason) ? SIMILAR : ""), similar_rows: alike.map(rowText),
+    recorded_season: c.recorded_season, season: c.season, state, state_label: words(LABEL_FOR[reason]) || CARRIED_STATE_LABEL[state], reason, exception: "", decided: (words(DECIDED[reason]) || "") + (alike.length && LOST.has(reason) ? SIMILAR : ""), similar_rows: alike.map(rowText),
     mfl_check: rows ? "checked" : "not_checked", mfl_matches: rows ? tagged.length : null, sent_at: refused ? "" : c.sent_at,
     counted: tagged.length ? "mfl" : c.amount == null || c.block || similar ? "unknown" : COUNTED[reason] || "ledger", ...o,
   });
@@ -457,7 +462,7 @@ function sendable(c, ctx, reviewed, nowMs) {
   if (st.reason === "waiting_to_send") return true;
   if (NEVER_BY_NAME.has(st.reason) || !ctx.mflRows || st.mfl_matches || c.voided || c.block || !(c.amount > 0)) return false;
   if (c.sent_at && claimState(c.sent_at, false, nowMs) !== "outcome_unknown") return false;
-  if (reviewAnswer(reviewed, c.charge_id, c.sent_at, similarRows(c, ctx.mflRows))) return false;
+  if (reviewAnswer(reviewed, c.charge_id, c.sent_at, similarAnywhere(c, ctx.mflRows, ctx))) return false;
   return carriedBlocked(ctx) === "" && (c.type !== "fine" || ctx.finesOn);
 }
 
@@ -493,7 +498,7 @@ export async function sendCarriedCharges({ db, charges, ctx, limit = 0, reviewed
   const run = await sendOnce({
     items: queue.map((c) => ({ id: c.charge_id, row_id: rowId(c), adj: [adjOf(c)], seen: { ...seenRecord(kind, c.row), posted: c.posted ? 1 : 0 }, charge: c })),
     claims: rowClaims(db, kind, { guard, now }), readList, send,
-    blocked: (list, { charge: c }) => { const s = similarRows(c, list); return s.length && reviewAnswer(reviewed, c.charge_id, c.sent_at, s) ? "possible_charge_on_mfl" : ""; },
+    blocked: (list, { charge: c }) => { const s = similarAnywhere(c, list, ctx); return s.length && reviewAnswer(reviewed, c.charge_id, c.sent_at, s) ? "possible_charge_on_mfl" : ""; },
   });
   out.attempted = run.attempted;
   out.sent = run.posted.map((x) => brief(x.charge));
@@ -518,7 +523,7 @@ export function carriedNeedsCheck(charges, ctx, run = null, reviewed = reviewedC
     const sent = unconfirmed.has(c.charge_id) ? "outcome_unknown" : c.sent_at ? claimState(c.sent_at, c.attempt === "refused", nowMs) : "";
     const reason = NEVER_BY_NAME.has(st.reason) || (c.posted && sent !== "sending_now") ? st.reason : sent || (st.reason === "possible_charge_on_mfl" && !carriedBlocked(ctx) ? st.reason : "");
     if (!reason) continue;
-    const similar = similarRows(c, ctx.mflRows || []), answer = NEVER_BY_NAME.has(reason) || sent === "sending_now" || sent === "mfl_refused" ? "" : reviewAnswer(reviewed, c.charge_id, c.sent_at, similar);
+    const similar = similarAnywhere(c, ctx.mflRows || [], ctx), answer = NEVER_BY_NAME.has(reason) || sent === "sending_now" || sent === "mfl_refused" ? "" : reviewAnswer(reviewed, c.charge_id, c.sent_at, similar);
     out.push({ ...(c.type === "cut" ? { ledger_key: c.charge_id, player_name: c.label } : { penalty_id: rowId(c), id: c.charge_id }), franchise_id: c.franchise_id, amount: c.amount, reason, sent_at: c.sent_at, ...reviewFields(similar, answer) });
   }
   return out;

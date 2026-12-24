@@ -15,7 +15,7 @@
 // Left out on purpose: trades MFL shows with no settlement ('needs_review': nothing was sent; the screen already has its own line
 // for them) and a half the commissioner waived (waived_settlements.js).
 import { salaryAdjList, claimState, rowState, byHandRows, sameAmountRows, identicalRows, byIdKey, rowText } from "./salary_adj_send.js";
-import { cutCharge, fineCharge, carriesInto, similarRows, onOtherList, UNPRICED_BASES } from "./carried_charges.js";
+import { cutCharge, fineCharge, carriesInto, similarRows, similarElsewhere, onOtherList, UNPRICED_BASES } from "./carried_charges.js";
 import { rule2FineK, rule2OverFineK } from "./auction_compliance.js";
 import { getFeatureFlag } from "./feature_flags.js";
 import { waivedSettlement } from "./waived_settlements.js";
@@ -77,7 +77,7 @@ export async function readUnresolvedCharges(env, { leagueId, active = "", readEx
     const cap = kind === "cut" ? _s(r.applies_to_season) || _s(r.season) : _s(r.applies_to_season), c = (kind === "cut" ? cutCharge : fineCharge)(r, Number(cap));
     const sent = !!_s(r.posted_at_utc), carried = carriesInto(cap) && _s(r.season) !== cap;
     const isPosted = Number(r.posted_to_mfl) === 1, by = { on: (list) => list.filter((m) => m.key === c.charge_id), similar: (list) => (carried ? similarRows(c, list) : byHandRows(kind, r, c.amount, c.franchise_id, list)),
-      ...(carried && (isPosted || sent) && c.attempt !== "refused" ? { other: _s(r.season), onOther: (list) => onOtherList(c, list) } : {}) };
+      ...(carried && (isPosted || sent) && c.attempt !== "refused" ? { other: _s(r.season), onOther: (list) => onOtherList(c, list), similarOther: (list) => similarElsewhere(c, list) } : {}) };
     if (isPosted) {
       all.push({ kind, season: cap, franchise_id: c.franchise_id, amount: kind === "cut" && r.posted_amount != null ? Number(r.posted_amount) : c.amount, label: c.label, charge_id: c.charge_id, at: _s(r.posted_at_utc), import: "",
         recorded_season: _s(r.season), sent: true, posted: true, voided: c.voided, now: c.voided ? 0 : c.amount, claim: claimState(r.posted_at_utc, false, nowMs) === "sending_now" ? "sending_now" : "posted_missing", ...by });
@@ -133,7 +133,7 @@ export async function readUnresolvedCharges(env, { leagueId, active = "", readEx
   const disproved = new Set(all.filter((x) => x.refused && lists[x.season] && x.on(lists[x.season]).length).map((x) => x.import));
   for (const x of all) {
     const list = listOf(x), on = list ? x.on(list) : [], changed = x.voided || (x.now !== undefined && x.sent && x.now !== x.amount);
-    const similar = list && !on.length ? x.similar(list).map(rowText) : [], other = away(x) ? lists[x.other] : undefined, elsewhere = !!other && x.onOther(other);
+    const other = away(x) ? lists[x.other] : undefined, similar = list && !on.length ? [...x.similar(list), ...(other ? x.similarOther(other) : [])].map(rowText) : [], elsewhere = !!other && x.onOther(other);
     // Recorded as posted: only one the list doesn't have, and that somebody still owes or MFL still holds, is unresolved. When its
     // list can't be read, lists_unread says so; listing every posted charge there is would hide the open ones.
     if (x.posted && !elsewhere && (!list || on.length || x.now === 0)) continue;

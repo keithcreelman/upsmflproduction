@@ -234,6 +234,15 @@ test("posted on the season it was recorded in: an exception on this list, before
   L.hook = async (w, y) => { L.down = y === "2026"; }; const r = await L.open(); t.equal(r.ok, false); t.deepEqual(r.lists_unread, ["2026"]); t.match(r.items[0].note, /MFL's 2026 list couldn't be read, so it may be there/); t.equal(r.items[0].state, "posted_missing");
 });
 
+test("a similar row on the list of the season it was recorded in, without its id: listed with that row and its season", async () => {
+  const L = make(); L.cut("102", "0001", "2026-10-27T16:00:00Z", 5000, 2027); L.fine("0012", "2026-07-28", 3, 2027); await L.postCuts("2027"); await L.postFines("2027"); L.age(60); L.adj[2027] = [];
+  L.adj[2026] = [["0001", "5000"], ["0012", "3000"], ["0003", "5000"]].map(([franchise_id, amount]) => ({ franchise_id, amount, description: "dead cap" }));
+  for (const y of ["2027", "2026"]) {
+    L.switchTo(y); const r = await L.open(); t.deepEqual(r.items.map((x) => [x.franchise_id, x.state, x.similar_rows]), [["0001", "posted_missing", ["5000 dead cap [on MFL's 2026 list]"]], ["0012", "posted_missing", ["3000 dead cap [on MFL's 2026 list]"]]], y);
+    for (const x of r.items) t.match(x.note, /MFL has a similar row/);
+  }
+});
+
 test("the posted part not checked: the answer isn't ok and the screen never says None", async () => {
   const posted = () => { const L = make(); L.cut("201", "0004", "2027-06-01T16:00:00Z", 6000, 2027, { season: "2027" }); return L; };
   const none = async (L, what) => { const r = await L.open(); t.equal(r.ok, false, what); const s = await screen({ isAdmin: true }, json(r)).go(); t.doesNotMatch(s, /None\./, what); t.match(s, /⚠/, what); return r; };
