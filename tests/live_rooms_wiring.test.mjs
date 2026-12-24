@@ -34,7 +34,7 @@ test("as shipped it is off, and every route says so without reading or writing a
 });
 test("the board: the same for a signed-out visitor and an owner, from MFL's public list, read without anybody's sign-in", async () => {
   const w = world("board"), out = await w.call("GET", "faa/board"); t.equal(out.status, 200); t.deepEqual(out.json.board.records.map((r) => r.slice(1)), [["N", "0003", "15555", 1000, null], ["B", "0003", "15555", 7000, ""]]);
-  t.deepEqual((await w.call("GET", "faa/board", { as: "tok-O" })).json, out.json); t.doesNotMatch(out.text, /private note|L\.A\. Looks|21,?000/);
+  const same = ({ readAgain, ...rest }) => (t.ok(readAgain.in > 0), rest); t.deepEqual(same((await w.call("GET", "faa/board", { as: "tok-O" })).json), same(out.json)); t.doesNotMatch(out.text, /private note|L\.A\. Looks|21,?000/);
   const auction = w.mfl.st.exports.filter((x) => /AUCTION/.test(x.params.TRANS_TYPE || "")); t.equal(auction.length, 1); t.equal(auction[0].cookie, ""); t.ok(!("APIKEY" in auction[0].params)); t.equal(w.mfl.st.imports.length, 0);
 });
 test("the own view needs an owner's own sign-in, and reads that owner's MFL page with it and nothing else", async () => {

@@ -2,10 +2,13 @@
 // anything is read or written.
 //
 //   GET  /api/rooms/{faa,era,draft}/board?since=version   the shared board: MFL's public record. The same answer for everyone, sign-in or not
+//                                                        readAgain {in, sooner, soonerFor: {teams, players}}: when to ask again (pace.js). It differs by a few seconds
+//                                                        from page to page, so they don't all come at once; nothing else does
 //   GET  /api/rooms/{event}/mine                          the signed-in owner's own maximums and waiting requests. Never cached
 //   POST /api/rooms/{event}/requests                      {id, kind: bid | nominate | pick, player, amount (dollars) or pick ("1.04")}
 //   GET  /api/rooms/requests/{id}                         the receipt
 //   POST /api/rooms/requests/{id}/check                   reads MFL again; never sends. {amount} only to compare a raised maximum with the owner's own MFL page
+//   The own view, a request, a receipt and a check also carry readAgain {in, id, check} while one of the owner's requests is open, and null when none is
 //   GET, POST /api/rooms/switch                           the commissioner: {actions: "on" | "off", blocked: [players]}
 //
 // LIVE_ROOMS = ""         every route is off
@@ -16,6 +19,7 @@ import { slotName, readDraft } from "./draft.js";
 import { pushedBy } from "./auction.js";
 import { SQL as BOARD_SQL, keepUp, publicBody, problemsOf, ownPageOf } from "./board.js";
 import { KINDS, WHY, submit, check, getRequest, receipt, openRequests, switchRow, settleFrom, stepNow } from "./requests.js";
+import { closeOnes, nextRead, readingNow, readAgain, receiptAgain } from "./pace.js";
 import { commishFranchiseIds, homeLeagueId } from "../admin_authority.js";
 
 export const ROOMS_PREFIX = "/api/rooms/";
@@ -27,7 +31,7 @@ const ID = "[A-Za-z0-9_-]{8,64}", ROUTE = Object.freeze([
 /** What write_door.js lets through to here. Everything else under this prefix that isn't a GET is a 404. */
 export const ROOMS_WRITES = new RegExp(`^/api/rooms/(?:(?:faa|era|draft)/requests|requests/${ID}/check|switch)$`);
 
-const BOARD_KEPT = 5, BODY_KEPT = 3600;   // seconds in the shared cache
+const BOARD_KEPT = 5, BODY_KEPT = 3600;   // the most seconds in the shared cache
 const refuse = (http, reason, message) => ({ http, body: { ok: false, status: "refused", reason, message } });
 const unavailable = (reason, message) => ({ http: 503, body: { ok: false, status: "unavailable", reason, message } });
 const NOTHING_SENT = "Nothing was sent. Try again in a moment.";
@@ -59,9 +63,22 @@ export async function handleRooms(d) {
 const cacheKey = (d, ...parts) => `https://live-rooms.invalid/${[d.url.hostname, ...parts].map(encodeURIComponent).join("/")}`;
 async function cached(d, key, seconds, make) {
   if (d.cache) { const hit = await d.cache.match(key).catch(() => null); if (hit) return hit.text(); }
-  const text = await make();
-  if (d.cache && text !== null) await d.cache.put(key, new Response(text, { headers: { "Cache-Control": `public, max-age=${seconds}` } })).catch(() => {});
+  const text = await make(), keep = typeof seconds === "function" ? seconds(text) : seconds;
+  if (d.cache && text !== null && keep > 0) await d.cache.put(key, new Response(text, { headers: { "Cache-Control": `public, max-age=${keep}` } })).catch(() => {});
   return text;
+}
+/** Kept no longer than the next read of MFL, and not at all while one is under way: a page sent back for it must not be shown the one before. */
+const headKept = (d) => (text) => { const head = JSON.parse(text), now = d.nowMs(); return readingNow(head, now) ? 0 : Math.min(BOARD_KEPT, Math.floor((nextRead(head, now) - now) / 1000)); };
+/** The owner has just acted: the next look at the board, from here, is a fresh one. */
+const lookAgain = async (d, who, event) => { if (d.cache && d.cache.delete) await d.cache.delete(cacheKey(d, who.league, who.season, event, "head")).catch(() => {}); };
+/** Who has something close on this version of the board. Worked out once for each version, then remembered. */
+async function closeOn(d, at, version) {
+  if (!version) return [];
+  const name = `close|${at.join("|")}`, kept = d.memo.get(name); if (kept && kept.version === version) return kept.close;
+  const row = await d.env.UPS_MFL_DB.prepare(BOARD_SQL.board).bind(...at).first(); if (!row) return [];
+  const close = closeOnes(at[2], JSON.parse(row.body), d.nowMs());
+  d.memo.set(name, { version: Number(row.version), close });
+  return close;
 }
 async function board(d, id) {
   const since = d.url.searchParams.get("since");
@@ -69,11 +86,12 @@ async function board(d, id) {
   const league = String(homeLeagueId(d.env)), act = await d.activeSeason(league);
   if (!act.ok) return unavailable("season_unresolved", "Couldn’t tell which season is active from MFL.");
   const season = String(act.season), at = [league, season, id];
-  const head = JSON.parse(await cached(d, cacheKey(d, ...at, "head"), BOARD_KEPT, async () => {
-    const row = await keepUp(d, ...at);
-    return JSON.stringify({ version: row ? Number(row.version) : 0, mflReadAt: row ? row.read_at : null, behind: !!(row && row.doubt) });
+  let led = false;
+  const head = JSON.parse(await cached(d, cacheKey(d, ...at, "head"), headKept(d), async () => {
+    const row = await keepUp(d, ...at), version = row ? Number(row.version) : 0; led = !!(row && row.led);
+    return JSON.stringify({ version, mflReadAt: row ? row.read_at : null, behind: !!(row && row.doubt), claimedAt: row ? Number(row.claimed_at) : d.nowMs(), close: await closeOn(d, at, version) });
   }));
-  const facts = { ok: true, event: id, season, league_id: league, version: head.version, mflReadAt: head.mflReadAt, behind: head.behind, asOf: d.nowMs() };
+  const facts = { ok: true, event: id, season, league_id: league, version: head.version, mflReadAt: head.mflReadAt, behind: head.behind, asOf: d.nowMs(), readAgain: readAgain(head, d.nowMs(), { led, random: (d.random || Math.random)() }) };
   if (!head.version) return { http: 200, body: { ...facts, status: "no_board", message: "Nothing has been read for this event yet." } };
   if (since !== null && Number(since) === head.version) return { http: 200, body: { ...facts, status: "no_change" } };
   // the board of one version never changes, so it can be kept; the version is checked in case it moved on between the two reads
@@ -106,6 +124,7 @@ async function mine(d, id, level) {
   const now = d.nowMs(), [board, open, actions] = await Promise.all([stored(d, who, id), openRequests(d, who.league, who.season, id), actionsState(d, who, level)]);
   const body = { ok: true, status: "ok", event: id, season: who.season, league_id: who.league, team: who.fid, version: board ? board.version : 0, asOf: now, actions,
     waiting: open.filter((r) => r.by_team === who.fid || r.team === who.fid).map((r) => receipt(r, now)) };
+  body.readAgain = receiptAgain(open.filter((r) => r.by_team === who.fid || r.team === who.fid), now, who.fid);
   if (id !== "draft") {
     let page = null; try { page = await ownPageOf(d, who); } catch { page = null; }
     // what couldn't be read is said to be unread, never "you have none"
@@ -118,7 +137,7 @@ async function mine(d, id, level) {
 
 const jsonBody = async (d) => { try { const b = await d.request.json(); return b && typeof b === "object" && !Array.isArray(b) ? b : null; } catch { return null; } };
 const otherTeam = (body, who) => ["team", "franchise", "franchise_id", "franchiseId", "F"].some((k) => body[k] !== undefined && String(body[k]).replace(/\D/g, "").padStart(4, "0") !== who.fid);
-const answerFor = (d, r) => { const { more, ...row } = r, base = receipt(row, d.nowMs(), {}); return { http: 200, body: { ok: true, status: "ok", request: { ...base, why: (more && more.why) || base.why }, ...(more && more.least ? { least: more.least } : {}), ...(more && more.most !== undefined ? { most: more.most } : {}), ...(more && more.waitingFor ? { waitingFor: more.waitingFor } : {}) } }; };
+const answerFor = (d, r) => { const { more, ...row } = r, base = receipt(row, d.nowMs(), {}); return { http: 200, body: { ok: true, status: "ok", readAgain: receiptAgain([row], d.nowMs(), row.by_team), request: { ...base, why: (more && more.why) || base.why }, ...(more && more.least ? { least: more.least } : {}), ...(more && more.most !== undefined ? { most: more.most } : {}), ...(more && more.waitingFor ? { waitingFor: more.waitingFor } : {}) } }; };
 
 async function request(d, event, level) {
   const who = await owner(d); if (who.refusal) return who.refusal;
@@ -131,7 +150,7 @@ async function request(d, event, level) {
   // the commissioner enters picks for other teams: whose it is comes from the board, and is checked again on a fresh read
   const team = kind === "pick" && who.commissioner ? await holderOf(d, who, pick) || who.fid : who.fid;
   const asked = { id, event, kind, team, target: kind === "pick" ? pick : player, player_id: player };
-  const r = await submit(d, who, asked, kind === "pick" ? null : b.amount);
+  const r = await submit(d, who, asked, kind === "pick" ? null : b.amount); await lookAgain(d, who, event);
   if (r.event !== event || r.kind !== kind || r.target !== asked.target || r.player_id !== player) return refuse(409, "id_used", "That request number was already used for something else. Nothing was sent.");
   return answerFor(d, r);
 }
@@ -149,7 +168,8 @@ async function oneReceipt(d, id) {
 async function oneCheck(d, id) {
   const who = await owner(d); if (who.refusal) return who.refusal;
   const b = (await jsonBody(d)) || {}, r = await getRequest(d, who, id); if (!r) return NO_REQUEST();
-  return answerFor(d, await check(d, who, r, Number.isInteger(b.amount) ? b.amount : null));
+  const checked = await check(d, who, r, Number.isInteger(b.amount) ? b.amount : null); await lookAgain(d, who, r.event);
+  return answerFor(d, checked);
 }
 
 // ── the commissioner's switch: actions on or off. The board stays up either way ─────────────────────────────────────

@@ -214,7 +214,7 @@ test("every team's room at most: worked out from public prices, and gone when MF
 test("the shared cache answers for everyone, and is named for this address", async () => {
   const w = world(), kept = new Map(), cache = { match: async (k) => (kept.has(k) ? kept.get(k).clone() : undefined), put: async (k, v) => { kept.set(k, v); } };
   w.mfl.nominate("0001", w.mfl.league.pool.faa[0], 5000); const a = await w.rooms("GET", "faa/board", { cache }), before = w.db.log.length, b = await w.rooms("GET", "faa/board", { cache });
-  t.deepEqual(a.body, b.body); t.equal(w.db.log.length, before, "no database at all"); t.ok([...kept.keys()].every((k) => k.includes("worker.test")));
+  const same = ({ readAgain, ...rest }) => rest; t.deepEqual(same(a.body), same(b.body)); t.equal(w.db.log.length, before, "no database at all"); t.ok([...kept.keys()].every((k) => k.includes("worker.test")));
 });
 test("a bad version, method or path", async () => {
   const w = world(); t.equal((await w.rooms("GET", "faa/board?since=x")).status, 400); t.equal((await w.rooms("POST", "faa/board")).status, 405); t.equal((await w.rooms("GET", "nfl/board")).status, 404); t.equal((await w.rooms("DELETE", "faa/requests")).status, 405);

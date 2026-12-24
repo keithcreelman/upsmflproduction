@@ -185,19 +185,20 @@ export async function readNow(d, league, season, id, event = undefined) {
   if (out.list && d.onList) await d.onList(league, season, times, out.list);
   return { event: times, ...out };
 }
-/** The shared reader: reads MFL if it is time and nobody else is. Never throws: a failed read leaves the board, and its age, as they were. */
+/** The shared reader: reads MFL if it is time and nobody else is. Never throws: a failed read leaves the board, and its age, as they were. led: this call did the reading. */
 export async function keepUp(d, league, season, id) {
   const db = d.env.UPS_MFL_DB, now = d.nowMs(), row = await db.prepare(SQL.reader).bind(league, season, id).first();
   const every = row && row.doubt ? READ_EVERY.day : wait(now);
   if (row && now - Number(row.claimed_at) < every) return row;
   let claimed;
   try { claimed = (await db.prepare(SQL.claim).bind(league, season, id, now, now - every).run()).meta.changes; } catch { return row; }
-  if (!claimed) return row;
+  if (!claimed) return row && { ...row, claimed_at: now };   // somebody else's question took it on, a moment ago
   try {
     const r = await readNow(d, league, season, id);
     if (quiet(r.event, now, r.list)) await db.prepare(SQL.rest).bind(Math.min(now + READ_EVERY.night - every, r.event && now < r.event.opensAt ? r.event.opensAt - every : Infinity), league, season, id).run();
   } catch (e) { console.warn(`[rooms] ${id}: MFL not read (${e instanceof NotRead ? e.message : "store"})`); }
-  return db.prepare(SQL.reader).bind(league, season, id).first();
+  const after = await db.prepare(SQL.reader).bind(league, season, id).first();
+  return after ? { ...after, led: true } : after;
 }
 
 /** What everyone may see of a stored board: MFL's own public record, less the name of any team whose losing bid raised a price. */

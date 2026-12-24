@@ -43,7 +43,7 @@ export function roomsWith(w) {
   return async (method, path, { as = null, body, cache = null } = {}) => {
     const url = new URL(`https://worker.test/api/rooms/${path}`);
     const r = await handleRooms({
-      env: { UPS_MFL_DB: w.db, LIVE_ROOMS: w.level === undefined ? "actions" : w.level, LEAGUE_ID: LEAGUE }, url, path: url.pathname, nowMs: w.now, memo, cache, mflWaitMs: w.mflWaitMs, sendWaitMs: w.sendWaitMs,
+      env: { UPS_MFL_DB: w.db, LIVE_ROOMS: w.level === undefined ? "actions" : w.level, LEAGUE_ID: LEAGUE }, url, path: url.pathname, nowMs: w.now, memo, cache, random: w.random || (() => 0.5), mflWaitMs: w.mflWaitMs, sendWaitMs: w.sendWaitMs,
       request: { method, json: async () => { if (body === undefined) throw new Error("no body"); return typeof body === "string" ? JSON.parse(body) : structuredClone(body); } },
       activeSeason: async () => ({ ok: true, season: w.season || "2027" }),
       signedIn: async () => (as ? { league: LEAGUE, season: w.season || "2027", fid: as } : { refusal: { http: 401, body: { ok: false, status: "refused", reason: "unauthenticated", message: "Sign in to MFL to see this." } } }),
