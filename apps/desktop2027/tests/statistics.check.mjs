@@ -26,7 +26,7 @@ test('research windows and value never fabricate missing scores or salaries',()=
   }
 });
 // ---------- with league data ----------
-import {statLine,bestWeeks,teamBests,sortLines,STATS_SECTIONS} from '../src/screens/statistics.js';
+import {statLine,bestWeeks,teamBests,sortLines,STATS_SECTIONS,MORE_SECTIONS} from '../src/screens/statistics.js';
 const player=(id,weeks,over={})=>({id,name:'P'+id,pos:'RB',franchiseId:'0001',weeks,games:weeks.filter(v=>v!==null).length,points:weeks.reduce((a,v)=>v===null?a:a+v,0),ppg:null,pointsRank:null,ppgRank:null,
  lineups:weeks.map((v,i)=>v===null?null:{franchiseId:'0001',started:i%2===0}),finishes:weeks.map((points,i)=>({week:i+1,points,place:points===null?null:points>10?1:30,of:30,bye:false})),...over});
 test('league statistics: a missing week is never a game, a real zero is, and a trend needs enough games both times',()=>{
@@ -43,5 +43,6 @@ test('league statistics: unknown values sort last both ways, and best weeks keep
  const top=bestWeeks(lines.map(l=>l.p),2);assert.deepEqual(top.map(r=>[r.p.id,r.week,r.points]),[['3',2,30],['3',1,9]]);
  const [mine,other]=teamBests(lines.map(l=>l.p),['0001','0002']);
  assert.equal(mine.started.points,9);assert.equal(mine.benched.points,30);assert.equal(other.started,null);
- assert.deepEqual([...STATS_SECTIONS],['Player stats','Week by week','Consistency','Trends','Season highs','How it works']);
+ assert.deepEqual([...STATS_SECTIONS],['Player stats','Week by week','Consistency','Trends','Value','Records','How it works']);
+ assert.deepEqual([...MORE_SECTIONS],['Points against','Schedule','Pace','Draft prices','Betting lines']);
 });
