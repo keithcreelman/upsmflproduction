@@ -9,32 +9,43 @@ import {DataTable} from '../table/table.js';
 import {StatePanel} from '../state/state.js';
 import {Note} from '../../screens/shared.js';
 import {sectionHref} from '../kit/kit.js';
+import {Votes} from './votes.js';
 import {LEAGUE_LINKS,MFL_PAGES} from '../../data/league_links.js';
+import {finalStep} from '../../live_rooms/room_kit.js';
+import {mine} from '../../core/whose.js';
+import {alertChoices} from '../../data/alert_choices.js';
+import {boardPost,ownerEmail} from '../../data/mfl_messages.js';
 import {SIM_FRANCHISES} from '../../data/sim_franchises.js';
 export const outside=(l,label=l.label)=>h('a',{class:'ulink',href:l.href,target:'_blank',rel:'noopener noreferrer'},label,' ',icon('external'),h('span',{class:'sr-only'},' (opens outside Desktop 2.0)'));
 export const NotConnected=text=>h('p',{class:'ut-off'},h('span',{class:'state not-verified'},'Not connected'),' ',text);
-/** A form that writes text to copy. fields: [{key,label,rows|options,max}]. keep: the store key, or null to hold it for this visit only. */
+/** A form that writes text to copy. fields: [{key,label,rows|options,max}]. keep: the store key, or null to hold it for this visit only.
+ *  send: {label, step(values) -> {title,confirm,lines}}: the last step too, which sends nothing in this version. The text stays either way.
+ *  What a signed-in owner writes is theirs, and is gone from the page once they sign out. */
 const held={};
-function Draft({id,fields,keep,compose,ready,copyLabel}){
- const value=keep?store.get(keep)??{}:held[id]??={},status=h('p',{role:'status',class:'muted cap'}),copy=Button({label:copyLabel,variant:'pri',onClick:run}),clear=Button({label:'Clear',onClick:()=>{for(const [k,el] of inputs){el.value=k==='to'?el.options[0].value:'';delete value[k];}if(keep)store.remove(keep);status.textContent='Cleared.';check();}});
+function Draft({id,fields,keep:name,compose,ready,copyLabel,send=null}){
+ const keep=name&&mine(name);
+ const value=keep?store.get(keep)??{}:held[mine(id)]??={},status=h('p',{role:'status',class:'muted cap'}),copy=Button({label:copyLabel,variant:send?undefined:'pri',onClick:run}),go=send?Button({label:send.label,variant:'pri',onClick:e=>finalStep({...send.step(now()),opener:e.currentTarget})}):null,clear=Button({label:'Clear',onClick:()=>{for(const [k,el] of inputs){el.value=k==='to'?el.options[0].value:'';delete value[k];}if(keep)store.remove(keep);status.textContent='Cleared.';check();}});
  const inputs=new Map(fields.map(f=>{const el=f.options?h('select',{id:id+'-'+f.key,class:'field'},f.options.map(o=>h('option',{value:o},o))):f.rows?h('textarea',{id:id+'-'+f.key,class:'ufield-input',rows:String(f.rows),maxlength:String(f.max)}):h('input',{id:id+'-'+f.key,class:'ufield-input',type:'text',maxlength:String(f.max)});
   el.value=value[f.key]??(f.options?f.options[0]:'');el.dataset.noRecord='';el.addEventListener(f.options?'change':'input',()=>{value[f.key]=el.value;if(keep)store.set(keep,value);check();});return [f.key,el];}));
  const now=()=>Object.fromEntries([...inputs].map(([k,el])=>[k,el.value.trim()]));
- function check(){copy.disabled=!ready(now());}
+ function check(){copy.disabled=!ready(now());if(go)go.disabled=copy.disabled;}
  async function run(){try{await navigator.clipboard.writeText(compose(now()));status.textContent='Copied. It hasn’t been sent. Paste it where you want to post it.';}catch{status.textContent='Couldn’t copy. Select the text and copy it yourself.';}}
- check();return h('div',{class:'ut-draft'},fields.map(f=>h('label',{class:'ufield',for:id+'-'+f.key},f.label,inputs.get(f.key))),h('div',{class:'filters'},copy,clear),status);
+ check();return h('div',{class:'ut-draft'},fields.map(f=>h('label',{class:'ufield',for:id+'-'+f.key},f.label,inputs.get(f.key))),h('div',{class:'filters'},go,copy,clear),status);
 }
 export const proposalText=v=>['Rule proposal: '+v.title,'','What would change:',v.change,...(v.why?['','Why:',v.why]:[])].join('\n');
-export const messageText=v=>'To: '+v.to+'\n\n'+v.text;
-export const Propose=()=>h('div',{class:'ut-propose'},h('section',null,h('h3',null,'Votes in progress'),StatePanel({kind:'unavailable',title:'Votes aren’t connected here',body:'This page can’t see whether a vote is open. Rule votes are held in the league’s Discord. Finished votes are listed below.'})),
+export const messageText=v=>'To: '+v.to+(v.subject?'\nSubject: '+v.subject:'')+'\n\n'+v.text;
+export const Propose=()=>h('div',{class:'ut-propose'},h('section',null,h('h3',null,'Votes in progress'),Votes()),
  h('section',null,h('h3',null,'Suggest a rule change'),NotConnected('Write it here, copy it, and send it to the commissioner yourself. Your draft stays in this browser.'),
   Draft({id:'prop',keep:'ruleProposal',copyLabel:'Copy proposal',ready:v=>v.title&&v.change,compose:proposalText,fields:[{key:'title',label:'Title',max:120},{key:'change',label:'What would change',rows:4,max:2000},{key:'why',label:'Why (optional)',rows:3,max:2000}]})));
 export const Messages=()=>h('div',{class:'ut-changes'},h('h2',{id:'help-heading',tabindex:'-1'},'Messages and polls'),
- h('div',{class:'ut-cards'},h('section',null,h('h3',null,'Message board'),h('p',null,'League posts are on MFL’s message board.'),outside(MFL_PAGES.board)),
+ h('div',{class:'ut-cards'},h('section',null,h('h3',null,'Message board'),h('p',null,'League posts are on MFL’s message board. Read it there; you can write a post below.'),outside(MFL_PAGES.board)),
   h('section',null,h('h3',null,'League polls'),h('p',null,'Polls are held on MFL. Results are there too.'),outside(MFL_PAGES.polls)),
   h('section',null,h('h3',null,'Weekly nominations'),h('p',null,'The weekly nomination and vote feature isn’t part of this site.'))),
+ h('div',{class:'ut-write'},h('section',null,h('h3',null,'Post to the message board'),NotConnected('It isn’t saved or sent. Copy it and paste it on the board.'),
+  Draft({id:'board',keep:null,copyLabel:'Copy post',ready:v=>boardPost({subject:v.subject,body:v.text}),compose:v=>v.subject+'\n\n'+v.text,send:{label:'Review the post',step:v=>({title:'Post this?',confirm:'Post it',lines:['To the league’s message board. Every owner can read it.','Subject: '+v.subject,h('span',{class:'ut-vote-text'},v.text)]})},fields:[{key:'subject',label:'Subject',max:120},{key:'text',label:'Post',rows:5,max:4000}]})),
  h('section',null,h('h3',null,'Write to an owner'),NotConnected('Write it here and copy it. It isn’t saved or sent.'),
-  Draft({id:'msg',keep:null,copyLabel:'Copy message',ready:v=>v.text,compose:messageText,fields:[{key:'to',label:'To',options:['Whole league',...SIM_FRANCHISES.map(f=>f.name)]},{key:'text',label:'Message',rows:5,max:2000}]})));
+  Draft({id:'msg',keep:null,copyLabel:'Copy message',ready:v=>ownerEmail({to:teamNamed(v.to),subject:v.subject,body:v.text}),compose:messageText,send:{label:'Review the message',step:v=>({title:'Send this?',confirm:'Send it',lines:['To: '+v.to+', by email from MFL. Only that owner gets it.','Subject: '+v.subject,h('span',{class:'ut-vote-text'},v.text)]})},fields:[{key:'to',label:'To',options:['Choose an owner',...SIM_FRANCHISES.map(f=>f.name)]},{key:'subject',label:'Subject',max:120},{key:'text',label:'Message',rows:5,max:4000}]}))));
+const teamNamed=name=>SIM_FRANCHISES.find(f=>f.name===name)?.id;
 const site=(area,s)=>sectionHref(area,s);
 /** [job, [steps], [where here, address], the MFL page where it is finished or null]. */
 export const GUIDES=Object.freeze([
@@ -56,10 +67,10 @@ export const classicFor=hash=>MFL_PAGES[[[/^#\/game-day\/lineup/,'lineup'],[/^#\
 // ---------- Settings ----------
 export const ALERT_KINDS=Object.freeze([['transactions','Transactions','Moves and trades'],['draft','Draft activity','Picks and your turn'],['auction','Auction notices','Nominations and being outbid'],['news','Player news','Injuries and status changes'],['league','League activity','Votes, results and dates'],['editorial','UPS Center','New issues']]);
 export function AlertChoices(){
- const saved=store.get('alertChoices')??{};
- return Card({id:'set-alerts',title:'Notification choices',children:[NotConnected('Your choices are kept in this browser. They don’t change any alert yet, here or on Discord.'),
+ const kept=alertChoices(store),saved=kept.get();
+ return Card({id:'set-alerts',title:'Notification choices',children:[NotConnected('Your choices are kept in this browser. They don’t change any alert yet, here or on Discord. The league server has a place for two of them only, Auction notices (being outbid) and Player news (injuries), and saving there is switched off.'),
   h('p',null,h('b',null,'Required actions'),' are always on: an open lineup spot, a roster over the limit and anything else you must do.'),
-  h('div',{class:'ut-alerts',role:'group','aria-label':'Optional notifications on this site'},ALERT_KINDS.map(([key,label,about])=>Checkbox({label,note:about,checked:saved[key]!==false,onChange:v=>{saved[key]=v;store.set('alertChoices',saved);}}))),
+  h('div',{class:'ut-alerts',role:'group','aria-label':'Optional notifications on this site'},ALERT_KINDS.map(([key,label,about])=>Checkbox({label,note:about,checked:saved[key]!==false,onChange:v=>kept.set(key,v)}))),
   Note('Discord messages keep working as they do today.')]});
 }
 export const TeamDetails=()=>Card({id:'set-details',title:'Team name, logo and contact details',children:[h('p',null,'These are changed on MFL, after you sign in there. A new name shows here the next time league data is updated.'),outside(MFL_PAGES.franchise),Note('Team artwork on this site is being reviewed separately.')]});

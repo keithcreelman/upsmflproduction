@@ -8,10 +8,11 @@
 // Only the signed-in owner's own team is kept. Plans they make while looking at another team stay in this browser.
 import { planBook, untouched, newId, MOST_PLANS, MOST_SCENARIOS } from './plans.js';
 import { ownPlace, personal } from '../core/whose.js';
+import { forServer, fromServer } from './alert_choices.js';
 
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v), PART = { plan: 'list', scenario: 'saved', check: 'checks' }, KIND_OF = { list: 'plan', saved: 'scenario', checks: 'check' };
 const COLUMNS = ['roster', 'league'].flatMap((k) => [`office.columns.${k}`, `office.set.${k}`, `office.sets.${k}`]), SETTINGS = ['prefs', 'home', 'gameday.remaining', 'player.tablePhotos'];
-export const NAMES = Object.freeze({ plan: 'Plan', scenario: 'Scenario', check: 'Check', watchlist: 'Watchlist', columns: 'Columns and saved views', settings: 'Settings' });
+export const NAMES = Object.freeze({ plan: 'Plan', scenario: 'Scenario', check: 'Check', watchlist: 'Watchlist', columns: 'Columns and saved views', settings: 'Settings', alerts: 'Alert choices' });
 const inOrder = (v) => (Array.isArray(v) ? v.map(inOrder) : isObject(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, inOrder(v[k])])) : v);
 /** A short mark of some contents, the same whatever order its fields are in. */
 export function markOf(name, data) {
@@ -33,7 +34,7 @@ const WAIT = 1500, BETWEEN = 150, FEW = 3, HERE = ', this device', cutTo = (n, m
  * client: src/live/saved_items.js. store: this browser's. who(): the signed-in owner's own team, or ''. seasons: the ones the account takes.
  * heard(text): something to tell the owner. redraw(what): 'columns' or 'settings' or 'watchlist' came in from the account.
  */
-export function createAccount({ client, store, who, seasons, now = Date.now, later = (fn, ms) => setTimeout(fn, ms), heard = () => {}, redraw = () => {} }) {
+export function createAccount({ client, store, who, seasons, now = Date.now, later = (fn, ms) => setTimeout(fn, ms), heard = () => {}, redraw = () => {}, alerts = false }) {
   let phase = 'checking', me = '', busy = null, again = false, timer = null, there = new Map(), left = 0, asked = ''; const said = new Set(), stuck = new Map(), choices = new Map(), minding = new Set();
   const tell = () => said.forEach((fn) => fn());
   const recordKey = () => `account.${me}`;
@@ -48,6 +49,7 @@ export function createAccount({ client, store, who, seasons, now = Date.now, lat
   const kept = (season, r) => store.keys().some((k) => k === `plans.${me}.${season}` || k === `plan.${me}.${season}`) || Object.keys(r.items).some((k) => k.split(':')[1] === season);
   const single = (kind) => {
     if (kind === 'watchlist') { const ids = place().store.get(place().key(`watchlist.${me}`), null); return Array.isArray(ids) ? { ids } : null; }
+    if (kind === 'alerts') return forServer(store.get(`alertChoices.by.${me}`, null));
     const pick = (keys) => Object.fromEntries(keys.map((k) => [k, own().chosen(k)]).filter(([, v]) => v !== undefined));
     if (kind === 'settings') { const v = pick(SETTINGS); return Object.keys(v).length ? v : null; }
     const v = pick(COLUMNS), views = place().store.get(place().key(`statsViews.${me}`), null); return Object.keys(v).length || Array.isArray(views) ? { ...v, ...(Array.isArray(views) ? { views } : {}) } : null;
@@ -61,7 +63,7 @@ export function createAccount({ client, store, who, seasons, now = Date.now, lat
       for (const s of b.saved) put(unit('scenario', s, s.n || 'Not named', () => ({ at: s.at, from: s.from, snap: s.snap, txt: s.txt, pk: s.pk })));
       for (const c of b.checks) put(unit('check', c, undefined, () => { const { id, of, ...rest } = c; void id; void of; return rest; }, { of: c.of }));
     }
-    for (const kind of ['watchlist', 'columns', 'settings']) { const v = single(kind); if (v && (r.items[kind] || kind !== 'watchlist' || v.ids.length)) put({ kind, mark: markOf('', v), data: () => v }); }
+    for (const kind of ['watchlist', 'columns', 'settings', ...(alerts ? ['alerts'] : [])]) { const v = single(kind); if (v && (r.items[kind] || kind !== 'watchlist' || v.ids.length)) put({ kind, mark: markOf('', v), data: () => v }); }
     return out;
   }
   /** Puts what came from the account into this browser. entries: [{ item, data }] -> the keys that went in. */
@@ -72,6 +74,7 @@ export function createAccount({ client, store, who, seasons, now = Date.now, lat
     for (const [season, change] of by) { change.put.saved.sort((a, b) => b.at - a.at); change.put.checks.sort((a, b) => b.at - a.at); book(season).fromAccount(change); }
     for (const [kind, data] of singles) {
       if (kind === 'watchlist') place().store.set(place().key(`watchlist.${me}`), (Array.isArray(data.ids) ? data.ids : []).filter((x) => typeof x === 'string'));
+      else if (kind === 'alerts') store.set(`alertChoices.by.${me}`, fromServer(store.get(`alertChoices.by.${me}`, null), data));
       else for (const k of kind === 'settings' ? SETTINGS : COLUMNS) if (Object.hasOwn(data, k)) own().set(k, data[k]); else own().remove(k);
       if (kind === 'columns') { const p = place(), k = p.key(`statsViews.${me}`); if (Array.isArray(data.views)) p.store.set(k, data.views); else p.store.remove(k); }
       redraw(kind);
@@ -126,7 +129,7 @@ export function createAccount({ client, store, who, seasons, now = Date.now, lat
   async function look(fid) {
     const r = await client.list(); if (!still(fid)) return;
     if (r.state !== 'ok') return stopped(r);
-    there = new Map(r.items.filter((i) => i.kind !== 'alerts').map((i) => [keyOf(i), i])); const rec = record(), mine = here(rec);
+    there = new Map(r.items.filter((i) => alerts || i.kind !== 'alerts').map((i) => [keyOf(i), i])); const rec = record(), mine = here(rec);
     if (rec.on === false) { phase = 'browser'; return; }
     if (rec.on === undefined) { if (mine.size) { phase = 'asking'; return; } note((x) => { x.on = true; }); }
     phase = 'on'; choices.clear(); stuck.clear();
@@ -164,7 +167,7 @@ export function createAccount({ client, store, who, seasons, now = Date.now, lat
   const soon = () => { if (record().on !== true || !me) return; if (timer) return; timer = later(() => { timer = null; if (me && who() === me && record().on === true) run(phase === 'on' ? save : look); }, WAIT); };
   /** When each thing was last changed here, for the owner to compare with the account's own time. */
   const stamp = () => { const r = record(); if (r.on !== true) return; const late = [...here(r).values()].filter((u) => r.items[u.key]?.m !== u.mark && r.at[u.key]?.m !== u.mark); if (late.length) note((x) => { for (const u of late) x.at[u.key] = { m: u.mark, t: now() }; }); };
-  store.onSet?.((key) => { if (me && who() === me && !key.startsWith('account.') && (key === `plans.${me}.${seasons[0]}` || key === `plans.${me}.${seasons[1]}` || key === `watchlist.${me}` || key === `statsViews.${me}` || [...COLUMNS, ...SETTINGS].some((k) => key === `${k}.by.${me}`))) { stamp(); tell(); soon(); } });
+  store.onSet?.((key) => { if (me && who() === me && !key.startsWith('account.') && (key === `plans.${me}.${seasons[0]}` || key === `plans.${me}.${seasons[1]}` || key === `watchlist.${me}` || key === `statsViews.${me}` || (alerts && key === `alertChoices.by.${me}`) || [...COLUMNS, ...SETTINGS].some((k) => key === `${k}.by.${me}`))) { stamp(); tell(); soon(); } });
 
   // ---------- what the owner chose ----------
   async function choose(key, choice) {

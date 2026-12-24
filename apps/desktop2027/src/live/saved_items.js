@@ -7,7 +7,7 @@
 //   unavailable · off · signed_out   nothing was asked, or nothing can be right now. Nothing was changed
 import { SAVED_READ, SAVED_WRITES } from './connect.js';
 
-const [SAVE, REMOVE] = SAVED_WRITES, FORMAT = 'ups-saved/1', EVERYTHING = 'delete everything I saved', SINGLE = ['watchlist', 'columns', 'settings'];
+const [SAVE, REMOVE] = SAVED_WRITES, FORMAT = 'ups-saved/1', EVERYTHING = 'delete everything I saved', SINGLE = ['watchlist', 'columns', 'settings', 'alerts'];
 const TEXT = { unconfirmed: 'We couldn’t confirm it.', unavailable: 'Your account can’t be reached right now.', off: 'Saving to your account isn’t on.', signed_out: 'Not signed in.' };
 const say = (state, more = {}) => Object.freeze({ state, text: TEXT[state] ?? '', ...more });
 const object = (v) => !!v && typeof v === 'object' && !Array.isArray(v), version = (v) => Number.isSafeInteger(v) && v > 0;
