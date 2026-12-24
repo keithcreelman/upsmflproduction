@@ -82,8 +82,8 @@ const flows = {
   'trade: an offer to me, accepted': async (a) => {
     const p = a.page; await a.to('market/trade-war-room/offers'); await p.getByRole('button', { name: /Accept/ }).first().click(); await a.box.waitFor(); const r = await a.send(await a.box.locator('.pri').last().innerText()); assert.match(r, /Done/); assert.equal(a.mine('502'), undefined); await a.close();
   },
-  'trade: an offer to me, declined': async (a) => {
-    await a.to('market/trade-war-room/offers'); await a.page.getByRole('button', { name: /Decline/ }).first().click(); await a.box.waitFor(); const r = await a.send(await a.box.locator('.pri, .danger').last().innerText()); assert.match(r, /Done/); assert.equal(a.L.offers.incoming.length, 0); assert.ok(a.mine('502')); assert.doesNotMatch(r, /before,/, 'nothing changed, so nothing is listed'); await a.close();
+  'trade: an offer to me, rejected': async (a) => {
+    await a.to('market/trade-war-room/offers'); await a.page.getByRole('button', { name: /Reject/ }).first().click(); await a.box.waitFor(); const r = await a.send(await a.box.locator('.pri, .danger').last().innerText()); assert.match(r, /Done/); assert.equal(a.L.offers.incoming.length, 0); assert.ok(a.mine('502')); assert.doesNotMatch(r, /before,/, 'nothing changed, so nothing is listed'); await a.close();
   },
   'trade: an offer to me, countered': async (a) => {
     await a.to('market/trade-war-room/offers'); await a.page.getByRole('button', { name: /Counter/ }).first().click(); await a.page.locator('#trade-counter').waitFor(); await a.page.locator('#trade-mine').selectOption('504'); await a.page.getByRole('button', { name: 'Review counter' }).click();
@@ -240,7 +240,7 @@ const setup = { 'the plan: the other team’s limits after an earlier trade, the
   'January 9: a restructure, a tag and an extension can be reviewed, and nothing goes out': january, 'the plan: several moves, still there after a reload, undone, taken out, and never sent': january, 'the plan: what a change replaced or left out is said on the page, and a damaged scenario opens and says what is missing': january,
   'the league’s own answers: its prices, limits, charges and dates on the pages, and a note only as text': (L) => { L.deadline('2026-12-30'); L.sign('503', TWO); offered(L); L.offers.incoming[0].comment = 'Deal? <b>now</b> [UPS_TWB_META:abc_-9]'; },
   'before the league server has the answers: every page as it was, each address asked once, and no review pretends': (L) => { L.released = false; }, 'an answer that fails: this site’s own figure stays, and a review says it didn’t load': (L) => { L.down.add('/api/read/cut-prices'); },
-  'first-come add with a drop': (L) => { L.window = 'fcfs'; }, 'trade: an offer to me, accepted': offered, 'trade: an offer to me, declined': offered, 'trade: an offer to me, countered': offered,
+  'first-come add with a drop': (L) => { L.window = 'fcfs'; }, 'trade: an offer to me, accepted': offered, 'trade: an offer to me, rejected': offered, 'trade: an offer to me, countered': offered,
   'full roster: no one can be activated, called up or added without a drop': (L) => { L.window = 'fcfs'; L.addMine('ROSTER'); } };
 const only = process.env.SIM_ONLY;
 test('Simulated transactions, start to finish', { skip: !tools, concurrency: 4 }, async (t) => {

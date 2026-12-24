@@ -16,7 +16,8 @@ const S=readPinnedProjection(APP),NOW=S.season,plain=v=>String(v).replace(/[^\x2
 const person=n=>R.owner_aliases[n]??n,row=(y,id)=>{const f=R.rows.filter(r=>r.season===y&&r.franchise_id===id);assert.equal(f.length,1,y+' '+id);return f[0];},who=(y,id)=>person(row(y,id).owner);
 const IDS=[...new Set(R.rows.map(r=>r.franchise_id))].sort(),teamNow=o=>IDS.find(id=>who(NOW,id)===o)??null,YEARS=[...new Set(R.finals.map(f=>f.season))].sort();
 const titles=o=>R.finals.filter(f=>person(f.champion)===o).map(f=>f.season).sort(),seconds=o=>R.finals.filter(f=>person(f.runner_up)===o).map(f=>f.season).sort();
-const history=id=>onPage(()=>{const index=playerIndex(S),p=index.byId.get(id);return p?read(body({p,index,snapshot:S,facts:{},full:true,open(){},compareTop(){}},'History')):null;});
+const notRead={contracts:()=>({state:'none'}),depth:()=>({state:'none'})};   // signed out: earlier contracts and the depth chart aren’t read
+const history=id=>onPage(()=>{const index=playerIndex(S),p=index.byId.get(id);return p?read(body({p,index,snapshot:S,facts:notRead,full:true,open(){},compareTop(){}},'History')):null;});
 
 test('League history: all 16 champions are that season’s franchise under that season’s name, and nobody else is listed',()=>{
  assert.deepEqual(S.champions.rows.map(r=>r.year).sort(),YEARS);assert.equal(YEARS.length,NOW-2010);

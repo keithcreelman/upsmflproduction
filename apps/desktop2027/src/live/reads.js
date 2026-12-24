@@ -8,16 +8,19 @@
 // Built on the phone app's loader and roster model; what leaves here is reduced to league data (no owner names, contacts or messages).
 import { syncLeagueClock, onLeagueClock } from './league_clock.js';
 import { waiversFrom } from './answers.js';
+import { blockFrom, threeFrom } from './market_reads.js';
+import { contractsFrom, depthFrom } from './player_reads.js';
 import { seasonGames, pointsAllowed, gameNotes, STAT_GROUPS } from '../data/player_stats.js';
 const MIN = 60 * 1000;
 export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contracts: 5 * MIN, adjustments: 5 * MIN, nextSeason: 10 * MIN, schedule: 6 * 60 * MIN, scores: 5 * MIN,
   laterLineups: 5 * MIN, liveScores: MIN, standings: 10 * MIN, players: 6 * 60 * MIN, transactions: 5 * MIN, injuries: 5 * MIN, games: 5 * MIN, gameNotes: 30 * MIN, myBids: 2 * MIN, projections: 30 * MIN, allScores: 60 * MIN,
+  tradeBlock: 5 * MIN, threeTeam: MIN,   // every team's trade block; the three-team trades this owner is part of
   // the league's own answers (answers.js): "unavailable" until the league server has them, and asked only by the page that needs one
   myOffers: MIN, addsNow: MIN, cutPrices: 5 * MIN, extensionTerms: 5 * MIN, midYear: 5 * MIN, restructures: 5 * MIN, deadlines: 60 * MIN,
   // one player's page: who he is, his earlier seasons, his weekly statistics, everyone's season statistics at his position, the NFL schedule and what defenses allow
-  playerBio: 6 * 60 * MIN, playerBios: 6 * 60 * MIN, playerSeasons: 6 * 60 * MIN, playerBox: 30 * MIN, positionPool: 60 * MIN, nflGames: 30 * MIN, allowed: 60 * MIN });
+  playerBio: 6 * 60 * MIN, playerBios: 6 * 60 * MIN, playerSeasons: 6 * 60 * MIN, pastContracts: 6 * 60 * MIN, nflDepth: 30 * MIN, playerBox: 30 * MIN, positionPool: 60 * MIN, nflGames: 30 * MIN, allowed: 60 * MIN });
 const OWN = ['myOffers', 'addsNow', 'cutPrices', 'extensionTerms', 'midYear', 'restructures', 'deadlines', 'nextSeason'];
-const PERSONAL = ['myBids', ...OWN];   // the signed-in owner's own: dropped the moment the sign-in changes
+const PERSONAL = ['myBids', 'threeTeam', ...OWN];   // the signed-in owner's own: dropped the moment the sign-in changes
 const CORE = ['league', 'rosters', 'contracts', 'adjustments'];
 const WEEKLY = ['scores', 'laterLineups', 'liveScores', 'games', 'gameNotes', 'projections', 'allScores'];
 /** MFL's lineups with every team's starters as a list of players. When MFL lists no players for a team it can still name its starters in one string, and the phone app's code reads only the list. */
@@ -195,6 +198,13 @@ export function createReads({ phone, now = Date.now }) {
     transactions: async (args, force) => shaped(await loader.loadTransactions(force), (d) => ({ rows: arr(d.transactions.transaction).map(plain) })),
     // the owner's own waiver bids, as MFL holds them; null is "couldn't be read", an empty list is "none"
     myBids: async () => { if (!U.submit.token()) return { state: 'error', error: 'signed out' }; const r = await U.submit.waivers.pending(phone.cfg); return r.ok ? shaped({ state: 'ok', data: r.body }, (d) => { const g = U.market.pendRounds(d); return g && { groups: g }; }) : { state: 'error', error: `HTTP ${r.status}` }; },
+    // Every team's trade block from MFL, with the league's own notes beside the names. Without the notes the block still shows, and says so.
+    tradeBlock: async () => {
+      const bait = await phone.read('/api/mfl-export', { TYPE: 'tradeBait', YEAR: phone.cfg.season, JSON: 1 }).catch(() => null); if (bait?.status !== 200) return { state: 'error', error: bait ? `HTTP ${bait.status}` : 'No answer' };
+      const notes = await phone.read('/api/trade-bait-notes', { year: phone.cfg.season }).catch(() => null);
+      return shaped({ state: 'ok', data: bait.body }, (d) => blockFrom(d, notes?.status === 200 ? notes.body : null, Number(phone.cfg.season)));
+    },
+    threeTeam: async () => { const who = await U.submit.whoami(phone.cfg).catch(() => null), me = who?.signedIn ? who.fid : null; if (!me) return { state: 'error', error: 'signed out' }; const r = await U.submit.trades.threeList(phone.cfg, me); return r.ok ? shaped({ state: 'ok', data: r.body }, (d) => threeFrom(d, me, Number(phone.cfg.season))) : { state: 'error', error: `HTTP ${r.status}` }; },
     // the offers waiting on this owner and the ones they made. Whose they are comes from the sign-in, never from the page.
     myOffers: async (args, force, asked) => shaped(await own('tradeOffers', {}, asked), (d) => offersOf(d, d.franchiseId)),
     // what the league says can be done with each free agent right now, by the phone's own rule. Never worked out from the clock.
@@ -205,8 +215,10 @@ export function createReads({ phone, now = Date.now }) {
       return shaped(said, (d) => {
         const free = U.market.faIds(fa.body); if (!Object.keys(free).length) return null;
         const S = { model: null, intel: { players: names }, mk: { ...U.market.fresh(), ...waiversFrom(d, true), fa: { state: 'ok', data: free } } };   // bids on: a review may start; sending asks again
-        const players = Object.fromEntries(Object.keys(free).map((id) => [id, U.market.action(S, id).kind]).filter(([, kind]) => kind === 'add' || kind === 'bid'));
-        return { franchiseId: d.franchiseId, window: d.mode, closes: d.closes, nextRun: d.nextRun, limits: d.limits, unsure: !d.sure && !Object.keys(players).length, players };
+        const each = Object.keys(free).map((id) => [id, U.market.action(S, id)]), players = Object.fromEntries(each.filter(([, a]) => a.kind === 'add' || a.kind === 'bid').map(([id, a]) => [id, a.kind]));
+        // everyone else, with the league's reason: locked for now, or not something the league can say
+        const others = Object.fromEntries(each.filter(([id]) => !players[id]).map(([id, a]) => [id, { sure: !/confirm|Checking|Updating/i.test(a.badge), why: text(a.why).replace(/'/g, '’') }]));
+        return { franchiseId: d.franchiseId, window: d.mode, closes: d.closes, nextRun: d.nextRun, nextRunAt: d.nextRunAt, limits: d.limits, unsure: !d.sure && !Object.keys(players).length, players, others };
       });
     },
     // MFL's own page for one player. plain() keeps his details and drops anything about an owner.
@@ -219,6 +231,11 @@ export function createReads({ phone, now = Date.now }) {
         const held = arr(r.rank_pending?.fields), rank = (k) => { const v = known(r[k]); return held.includes(k) || v === null || v < 1 ? null : v; };
         return { season: known(r.season), games: known(r.games_played), points: known(r.points_total), pointsRank: rank('pos_rank'), averageRank: rank('pos_ppg_rank'), pending: held.length > 0 };
       }).filter((r) => r.season).sort((a, b) => b.season - a.season) })); },
+    // Contracts from earlier seasons, and the NFL team's depth chart. This site's door doesn't pass either yet, so both answer "unavailable" today.
+    pastContracts: async (args) => { if (!/^\d{1,9}$/.test(args.playerId ?? '')) return noPlayer; const r = await phone.read('/api/player-bundle', { pid: args.playerId }).catch(() => null);
+      return r?.status === 200 ? shaped({ state: 'ok', data: r.body }, (d) => contractsFrom(d, args.playerId, Number(phone.cfg.season))) : { state: 'error', error: r ? `HTTP ${r.status}` : 'No answer' }; },
+    nflDepth: async (args) => { if (!/^[A-Z]{2,3}$/.test(args.team ?? '')) return noPlayer; const r = await phone.read('/api/nfl-depth', { team: args.team, season: phone.cfg.season }).catch(() => null);
+      return r?.status === 200 ? shaped({ state: 'ok', data: r.body }, (d) => depthFrom(d, args.team)) : { state: 'error', error: r ? `HTTP ${r.status}` : 'No answer' }; },
     playerBox: async (args, force) => (args.playerId == null ? noPlayer : shaped(await loader.loadWeeklyBox(args.playerId, force), (d) => ({ through: known(d.box_through_week), weeks: d.weeks.map((w) => ({ week: known(w.week), box: w.box ?? null })) }))),
     // Season sums for every player at one position, through one week: { players: [{ mfl_id, games, s }] }.
     positionPool: async (args, force) => { if (!STAT_GROUPS.includes(args.group) || !Number.isInteger(args.through)) return { state: 'error', error: 'No position' };
@@ -278,7 +295,7 @@ export function createReads({ phone, now = Date.now }) {
   return Object.freeze({
     load, snapshot, subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     /** After anything was sent: what is held may no longer be true, so the next use asks again and nothing old is treated as ready. */
-    invalidate: () => { coreGen++; core = null; for (const [k, r] of [...kept]) if ([...CORE, 'transactions', 'laterLineups', ...PERSONAL].includes(k.split(':')[0])) kept.set(k, { ...r, outdated: true, loading: false, promise: null }); },
+    invalidate: () => { coreGen++; core = null; for (const [k, r] of [...kept]) if ([...CORE, 'transactions', 'laterLineups', 'tradeBlock', ...PERSONAL].includes(k.split(':')[0])) kept.set(k, { ...r, outdated: true, loading: false, promise: null }); },
     /** For src/live/actions.js only: the phone's own model of the last roster read. */
     /** The league's own adjustment entries from the last roster read, for parseTeamRows() in src/data/cap_adjustments.js, which knows the reviewed names.
      *  null before a read; a team's rows are null when its entries didn't load. `explanation` is for matching only and is never drawn. */

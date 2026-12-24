@@ -214,10 +214,22 @@ function trail(x) {
   const from = pick && pick.year < index.season ? `${index.season} moves and his UPS draft. Moves ${pick.year === index.season - 1 ? `in ${pick.year}` : `from ${pick.year} to ${index.season - 1}`} aren’t shown.` : `${index.season} moves.`;
   return Section('How he got here', from, log.length ? log.map(([when, what]) => h('div', { class: 'pp-step' }, h('span', { class: 'pp-mu' }, when), h('span', null, what))) : Text(`No moves in ${index.season}.`));
 }
+/** The kind of contract in words. Older records say only "BL" or "Veteran". */
+const typeWords = (status) => { if (!status) return DASH; const t = contractType(status); return t.recognized ? t.label : t.modifiers[0] ?? status; };
 function pastContracts(x) {
-  const { p, index } = x, c = p.contract; if (!c) return null;
-  return Section('Contract history', null, [table(`${playerName(p)}, contracts by season`, [['Season', 1], ['Team', 1], ['Salary'], ['Through'], ['Type', 1]], [cells([[String(index.season)], [teamName(p.franchiseId)], money(c.currentSalary), String(c.endSeason), [contractType(c.contractStatus).label]], { class: 'is-me' })]),
-    h('p', { class: 'pp-mu' }, 'Contracts from earlier seasons aren’t loaded here yet.')]);
+  const { p, index } = x, c = p.contract, read = x.facts.contracts(), past = dataOf(read), missing = h('span', { class: 'pp-mu' }, 'Not recorded'); if (!c && !past?.seasons.length) return null;
+  const now = c ? [cells([[String(index.season)], [teamName(p.franchiseId)], money(c.currentSalary), String(c.endSeason), [contractType(c.contractStatus).label]], { class: 'is-me' })] : [];
+  const old = (past?.seasons ?? []).map((r) => cells([[String(r.season)], [r.team ?? missing.cloneNode(true)], r.salary === null ? missing.cloneNode(true) : money(r.salary), r.through === null ? DASH : String(r.through), [typeWords(r.status)]]));
+  return Section('Contract history', null, [table(`${playerName(p)}, contracts by season`, [['Season', 1], ['Team', 1], ['Salary'], ['Through'], ['Type', 1]], [...now, ...old]),
+    h('p', { class: 'pp-mu' }, past ? (past.seasons.length ? 'One line a season, as the league recorded it, under the team’s name that season.' : 'The league has no earlier contracts on record.') : read.state === 'loading' ? 'Reading earlier seasons…' : 'Contracts from earlier seasons aren’t connected here yet.')]);
+}
+/** Where the player stands on the NFL team, from ESPN's depth chart. Everyone at the same spot, in order. */
+function depthChart(x) {
+  const { p } = x; if (!p.team) return null; const read = x.facts.depth(), chart = dataOf(read), title = 'NFL depth chart';
+  if (!chart) return Section(title, null, Text(read.state === 'loading' ? 'Reading the depth chart…' : 'The NFL depth chart isn’t connected here yet.'));
+  const spots = chart.rows.filter((r) => r.players.some((q) => q.id === p.id)); if (!spots.length) return Section(title, `${p.team}, from ESPN`, Text('Not listed on the depth chart.'));
+  const person = (q) => (q.id && q.id !== p.id && x.index.byId.get(q.id) ? h('button', { type: 'button', class: 'pp-link', on: { click: () => x.open(q.id) } }, q.name) : q.id === p.id ? h('b', null, q.name) : q.name);
+  return Section(title, `${p.team}, from ESPN${chart.at ? `, ${dateLabel(chart.at)}, ${timeLabel(chart.at)}` : ''}`, spots.map((r) => h('div', { class: 'pp-step' }, h('span', { class: 'pp-mu' }, r.slot), h('span', null, r.players.flatMap((q, i) => [i ? ', ' : '', `${i + 1}. `, person(q), q.injury ? ` (${q.injury})` : ''])))));
 }
 // ---------- other players and other seasons ----------
 function peers(x) {
@@ -244,5 +256,5 @@ export function body(x, tab) {
   if (tab === 'Schedule') return x.full ? two([schedule(x)], [next(x)]) : [next(x), schedule(x)];
   if (tab === 'History') return two([career(x)], [pastContracts(x), trail(x)]);
   const scored = x.p.finishes.some((f) => f.points !== null);
-  return two([season(x), takes(x), ...(scored ? [chart(x), statistics(x, false)] : [career(x)])], [next(x), contract(x), peers(x), trail(x)]);
+  return two([season(x), takes(x), ...(scored ? [chart(x), statistics(x, false)] : [career(x)])], [next(x), contract(x), peers(x), depthChart(x), trail(x)]);
 }

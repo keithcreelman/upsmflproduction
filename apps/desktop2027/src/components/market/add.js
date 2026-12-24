@@ -1,5 +1,5 @@
 // First-come adds. Only the league's own answer (the `addsNow` read) turns a Bid button into Add; the clock never does. While that read isn't
-// available every free agent keeps Bid, and the line under the buttons says so. The add itself starts only through startAction.
+// there at all every free agent keeps Bid, and the line under the buttons says so; while it is being asked, or when it fails, the button waits. The add itself starts only through startAction.
 import { h } from '../../lib/dom.js';
 import { openDialog } from '../dialog/dialog.js';
 import { moneyExact, dateLabel, timeLabel } from '../../format/index.js';
@@ -12,6 +12,13 @@ export const ADD_SALARY = 1000;
 
 /** 'add', 'bid' or 'no' for one free agent. Until the league has answered, a bid is what an owner can always review. */
 export const acquireKind = (read, playerId) => (read?.state === 'ready' ? read.data.players[playerId] ?? 'no' : 'bid');
+/** The button for one free agent: { kind, label, why }. The words are the approved ones: Bid, Add, Locked (for now) and Not verified (nobody can say). */
+export function acquireState(read, playerId, signedIn = false) {
+  if (signedIn && (!read || read.state === 'loading')) return { kind: 'wait', label: 'Checking…', why: '' };
+  if (signedIn && read.state === 'failed') return { kind: 'no', label: 'Not verified', why: 'The league’s answer didn’t load.' };
+  const kind = acquireKind(read, playerId); if (kind !== 'no') return { kind, label: kind === 'add' ? 'Add' : 'Bid', why: '' };
+  const said = read.data.others?.[playerId]; return said?.sure ? { kind, label: 'Locked', why: said.why } : { kind, label: 'Not verified', why: said?.why || 'The league can’t confirm this player right now.' };
+}
 /** What the league's answer means for the whole list. '' while it is being read. */
 export function addsLine(read) {
   if (!read || read.state === 'loading') return '';
@@ -23,19 +30,20 @@ export function addsLine(read) {
 }
 /** The one Bid or Add button. set(read) changes it in place when the league answers, so focus stays on it. */
 export function AcquireButton({ snapshot, franchiseId, player, describedBy, className = 'ubtn sm', read = null, onOpen }) {
-  let kind = 'bid'; const name = playerName(player);
+  let kind = 'bid'; const name = playerName(player), reason = h('small', { class: 'muted market-why' });
   const node = h('button', { type: 'button', class: className, 'aria-describedby': describedBy, on: { click: (e) => {
     const at = { snapshot, franchiseId, playerId: player.id, opener: e.currentTarget }; if (onOpen) onOpen();
     return kind === 'add' ? openAddSheet(at) : openBidSheet(at);
   } } });
   const set = (r) => {
-    kind = acquireKind(r, player.id); node.textContent = { add: 'Add', bid: 'Bid', no: 'Not now' }[kind];
-    node.setAttribute('aria-label', { add: `Add ${name}`, bid: `Bid on ${name}`, no: `Not available now: ${name}` }[kind]); node.disabled = kind === 'no' || !canStart(franchiseId);
+    const now = acquireState(r, player.id, canStart(franchiseId) && session().signedIn); kind = now.kind; node.textContent = now.label;
+    node.setAttribute('aria-label', { add: `Add ${name}`, bid: `Bid on ${name}`, no: `${now.label}: ${name}`, wait: `${now.label} ${name}` }[kind]); node.disabled = kind === 'no' || kind === 'wait' || !canStart(franchiseId);
+    reason.textContent = now.why; reason.hidden = !now.why;
   };
-  set(read); return { node, set };
+  set(read); return { node, reason, set };
 }
 /** Asks the league once and tells the page. Nothing is asked by a copy that isn't connected. */
-export const watchAdds = (apply) => { liveRead('addsNow').then((r) => { if (r) apply(r); }); };
+export const watchAdds = (apply) => { liveRead('addsNow').then((r) => { if (r) apply(r); else if (session().signedIn) apply({ state: 'failed' }); }); };
 
 /** Why this add can't be reviewed yet, or ''. The league's own checks come later, in startAction. */
 export function addProblem({ drop, room, full }) {
@@ -51,7 +59,7 @@ export function openAddSheet({ snapshot, franchiseId, playerId, opener }) {
   const error = h('p', { class: 'bid-error', id: 'add-error', role: 'alert' });
   leaguePrices(snapshot, franchiseId, mine, drop);
   const sheet = openDialog({ title: `Add ${name}`, returnFocus: opener, initial: '#add-drop', body: h('div', { class: 'bid-sheet' },
-    h('p', null, `He joins your active roster now for ${moneyExact(ADD_SALARY)}, through this season.`),
+    h('p', null, `${name} joins your active roster now for ${moneyExact(ADD_SALARY)}, through this season.`),
     h('p', { class: 'muted' }, `Cap room ${room === null ? 'not available' : moneyExact(room)} · active roster ${mine.length} of ${ACTIVE_ROSTER_LIMIT}`),
     h('label', { class: 'fo-field', for: 'add-drop' }, full ? 'Player to drop (required)' : 'Player to drop (optional)', drop), error),
   actions: [{ label: 'Cancel', reason: 'cancel' }, { label: 'Review add', variant: 'pri', keepOpen: true, onClick: () => {

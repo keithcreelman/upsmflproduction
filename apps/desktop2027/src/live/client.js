@@ -4,6 +4,7 @@ import { createConnect } from './connect.js';
 import { openSession } from './session.js';
 import { createReads } from './reads.js';
 import { createActions } from './actions.js';
+import { extensionOf } from '../data/trade_core.js';
 
 export function openLive(win = window) {
   const connected = isConnectedBuild(win.__UPS_BUILD__);
@@ -12,7 +13,7 @@ export function openLive(win = window) {
   const env = { location: win.location, history: win.history, localStorage: win.localStorage, crypto: win.crypto, addEventListener: (...a) => win.addEventListener(...a) };
   const session = openSession({ env, config: connected ? { ...LIVE_CONFIG, workerBase: site } : null, connect: connect || undefined });
   const reads = createReads({ phone: session.phone });
-  return { connected: !!connect, session, reads, actions: createActions({ phone: session.phone, session, reads }) };
+  return { connected: !!connect, session, reads, actions: createActions({ phone: session.phone, session, reads, extensionOf }) };
 }
 
 /** The bookmark that signs you in: used on the league's MFL page, it opens this site signed in as the same MFL account. The value goes in the

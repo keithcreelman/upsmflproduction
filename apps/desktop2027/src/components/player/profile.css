@@ -78,7 +78,7 @@
 /* ---- Actions ---- */
 .pp-menu { position:relative; }
 .pp-pop { position:absolute; right:0; top:calc(100% + var(--ups-space-3)); z-index:var(--ups-z-header); width:var(--ups-player-menu-width); max-width:calc(var(--ups-player-panel) - var(--ups-space-8)); max-height:var(--ups-player-menu-height); overflow:auto; padding-block:var(--ups-space-4); background:var(--ups-color-surface-page); border:var(--ups-border-width-hairline) solid var(--ups-color-border-control); border-radius:var(--ups-radius-container); box-shadow:var(--ups-elevation-1); }
-.pp-pop h3 { padding:var(--ups-space-4) var(--ups-space-6) var(--ups-space-1); font-size:var(--ups-size-small); font-weight:var(--ups-weight-semibold); color:var(--ups-color-text-tertiary); }
+.pp-pop :is(h2,h3) { padding:var(--ups-space-4) var(--ups-space-6) var(--ups-space-1); font-size:var(--ups-size-small); font-weight:var(--ups-weight-semibold); color:var(--ups-color-text-tertiary); }
 .pp-mi { display:block; box-sizing:border-box; width:100%; min-height:var(--ups-player-face); padding:var(--ups-space-3) var(--ups-space-6); border:0; background:transparent; color:var(--ups-color-text-primary); font:inherit; text-align:left; text-decoration:none; }
 button.pp-mi,a.pp-mi { cursor:pointer; }
 button.pp-mi:hover,a.pp-mi:hover { background:var(--ups-color-surface-hover); }

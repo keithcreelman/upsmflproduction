@@ -110,6 +110,11 @@ export function createPhone({ env, config, connect, now = Date.now }) {
     U, cfg, connected: typeof connect === 'function' && !!cfg, loader: cfg ? U.data.createLoader(cfg, gate) : null,
     /** The league's own answers about the signed-in owner's team (answers.js), through the same gate. */
     answers: createAnswers({ gate, cfg, token: () => U.submit.token(), notOffered, now }),
+    /** One league read the phone app has no helper for, through the same gate: { status, body }. body is null when it can't be read. */
+    read: async (path, fields = {}) => {
+      const u = new URL(path, cfg.workerBase); for (const [k, v] of Object.entries({ L: cfg.leagueId, ...fields })) u.searchParams.set(k, v);
+      const r = await gate(u.href); let body = null; try { body = JSON.parse(await r.text()); } catch { /* said with body: null */ } return { status: r.status, body };
+    },
     statusOf: (path) => (seen[path] ? seen[path].status : undefined),
     /** true when this site's relay does not offer that read, so asking again won't help. */
     notOffered,
