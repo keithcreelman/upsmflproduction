@@ -106,7 +106,7 @@
   {"season": 2016, "franchise_id": "0011", "team_name": "The Baster", "owner": "Eric Mannila"},
   {"season": 2016, "franchise_id": "0012", "team_name": "White Power", "owner": "Chris Klingenberg"},
   {"season": 2017, "franchise_id": "0001", "team_name": "Ulterior Warrior", "owner": "Ryan Bousquet"},
-  {"season": 2017, "franchise_id": "0002", "team_name": "Crystal Blue Persuasian", "owner": "Derrick Whitman", "takeover": {"by": "AJ and Rico Balderelli", "when": "mid-season", "credited_to": "Derrick Whitman", "note": "Whitman left mid-season; he had auctioned the roster."}},
+  {"season": 2017, "franchise_id": "0002", "team_name": "Crystal Blue Persuasion", "owner": "Derrick Whitman", "takeover": {"by": "AJ and Rico Balderelli", "when": "mid-season", "credited_to": "Derrick Whitman", "note": "Whitman left mid-season; he had auctioned the roster."}},
   {"season": 2017, "franchise_id": "0003", "team_name": "Gride", "owner": "Matt Gerardi"},
   {"season": 2017, "franchise_id": "0004", "team_name": "Pure Greatness", "owner": "Brian Cutting"},
   {"season": 2017, "franchise_id": "0005", "team_name": "C'mon Son", "owner": "John Richard, Jarrade Nieber"},

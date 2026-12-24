@@ -21,6 +21,25 @@ const CHAMPIONS = {
   2015: "Shawn Blake", 2016: "Bear Dunn", 2017: "Steve Bousquet", 2018: "Steve Bousquet", 2019: "Josh Martel",
   2020: "Josh Martel", 2021: "Ryan Bousquet", 2022: "Matt Gerardi", 2023: "Shawn Blake", 2024: "Eric Martel", 2025: "Brian Cutting",
 };
+const RUNNERS_UP = {
+  2010: "Matt Witulski", 2011: "Kyle Creelman", 2012: "Shawn Blake", 2013: "Keith Creelman", 2014: "Shawn Blake",
+  2015: "Ryan Bousquet", 2016: "Steve Bousquet", 2017: "Chris Klingenberg", 2018: "Josh Martel", 2019: "Keith Creelman",
+  2020: "Steve Bousquet", 2021: "Steve Bousquet", 2022: "Brian Cutting", 2023: "Ryan Bousquet", 2024: "Derrick Whitman", 2025: "Josh Martel",
+};
+// Typed on 2026-12-24: [first season, owner] from 2016 on. MFL's exports leave owner names blank, so this list freezes
+// the approved ownership history; it is not separate proof of it. Change it only on the commissioner's word.
+const OWNERS_SINCE_2016 = {
+  "0001": [[2016, "Ryan Bousquet"]], "0002": [[2016, "Derrick Whitman"], [2018, "AJ Balderelli"], [2023, "Derrick Whitman"]],
+  "0003": [[2016, "Kris Lake"], [2017, "Matt Gerardi"]], "0004": [[2016, "Brian Cutting"]],
+  "0005": [[2016, "Kyle Creelman"], [2017, "John Richard, Jarrade Nieber"], [2019, "Rico Balderelli"], [2023, "Eric Martel"]],
+  "0006": [[2016, "Steve Bousquet"], [2023, "Josh Lima"], [2025, "Brian Cross"]], "0007": [[2016, "Josh Martel"]],
+  "0008": [[2016, "Keith Creelman"]], "0009": [[2016, "Bear Dunn"]], "0010": [[2016, "Shawn Blake"]],
+  "0011": [[2016, "Eric Mannila"]], "0012": [[2016, "Chris Klingenberg"]],
+};
+// After a takeover MFL shows the new owner's team name. Those seasons keep the name of the owner who auctioned the roster (D.2).
+const TAKEOVER_NAMES = {
+  "2017/0002": "Crystal Blue Persuasion", "2022/0002": "The Bash Bros", "2022/0005": "Run CMC", "2024/0006": "The Main Event Mafia",
+};
 const problems = (champs) => Object.entries(CHAMPIONS).filter(([y, o]) => champs(Number(y)) !== o).map(([y]) => Number(y));
 
 test("Tom Roussin is the 2010 champion and Keith Creelman is not", () => {
@@ -37,6 +56,30 @@ test("Tom Roussin is the 2010 champion and Keith Creelman is not", () => {
 test("every champion, 2010-2025, matches the typed list", () => {
   t.deepEqual(problems((y) => finals.get(y)?.champion), []);
   t.equal(REG.finals.length, 16);
+});
+
+test("every runner-up matches the typed list, and each finalist owned that franchise that season", () => {
+  for (const f of REG.finals) {
+    t.equal(f.runner_up, RUNNERS_UP[f.season], `${f.season} runner-up`);
+    for (const side of ["champion", "runner_up"]) {
+      const r = rows.get(`${f.season}/${f[`${side}_franchise_id`]}`);
+      t.equal(f[side], r.owner, `${f.season} ${side} owner`);
+      t.equal(f[`${side}_team`], r.team_name, `${f.season} ${side} team`);
+    }
+  }
+});
+
+test("team names are the ones MFL shows for that season", () => {
+  t.equal(EV.mfl_team_names.length, 16);
+  for (const { season, names } of EV.mfl_team_names) for (const f in names) {
+    const k = `${season}/${f}`;
+    t.equal(rows.get(k).team_name, TAKEOVER_NAMES[k] || names[f], k);
+  }
+});
+
+test("owners since 2016 match the typed ownership history", () => {
+  for (const f in OWNERS_SINCE_2016) for (let y = 2016; y <= 2026; y++)
+    t.equal(owner(y, f), OWNERS_SINCE_2016[f].filter(([s]) => s <= y).pop()[1], `${y}/${f}`);
 });
 
 test("the check itself fails when today's owner is used for a past season", () => {
@@ -122,9 +165,14 @@ test("Wire articles: a printed list of champions names the owner of each season"
       if (!cells.length) out.push("unreadable champion list");
       for (const [, y, o] of cells) if (alias(o) !== finals.get(Number(y))?.champion) out.push(`${y}: ${o}`);
     }
-    const text = html.replace(/<(style|script)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const prose = html.replace(/aria-label="UPS champions by year">[\s\S]*?<p class="caption"/g, "> . <p "); // the grid is checked above
+    const text = prose.replace(/<(style|script)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     for (const n of names) for (const m of text.matchAll(new RegExp(`${n}[^.]{0,40}(?:won the|won it|champion)[^.]{0,30}\\b(20[12]\\d)\\b`, "g")))
       if (Number(m[1]) < 2026 && /UPS|title|champion/i.test(m[0]) && !/Hawk|division|semifinal/i.test(m[0]) && finals.get(Number(m[1]))?.champion !== n) out.push(m[0]);
+    // "Shawn Blake in 2011, 2015 and 2023 ... titles": a list of seasons with the word title or champion close behind.
+    for (const n of names) for (const m of text.matchAll(new RegExp(`${n} in (20\\d\\d(?:(?:, and |, | and )20\\d\\d)*)\\.(.{0,160})`, "g")))
+      if (/\btitles?\b|champion/i.test(m[2])) for (const y of m[1].match(/20\d\d/g))
+        if (Number(y) < 2026 && finals.get(Number(y))?.champion !== n) out.push(`${n} in ${y}`);
     return out;
   };
   for (const y of fs.readdirSync(dir)) for (const f of fs.readdirSync(new URL(`${y}/`, dir)).filter((x) => x.endsWith(".html")))
@@ -133,6 +181,8 @@ test("Wire articles: a printed list of champions names the owner of each season"
   const cell = (y, o) => `<div aria-label="UPS champions by year"><div><b>${y}</b><br><span>${o}</span></div></div><p class="caption"`;
   t.equal(check(cell(2010, "Keith Creelman")).length, 1);
   t.equal(check(cell(2010, "Tom Roussin")).length, 0);
+  t.equal(check("<p>Keith Creelman in 2010, 2013 and 2019. Three titles.</p>").length, 3);
+  t.equal(check("<p>Shawn Blake in 2011, 2015 and 2023. Bear Dunn in 2016. Four titles.</p>").length, 0);
   t.equal(check("<p>Keith Creelman was the UPS champion in 2010.</p>").length, 1);
 });
 
