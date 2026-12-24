@@ -74,7 +74,7 @@ export function termsOf(body) {
 // A receipt is stored WHOLE or not at all: a request too large to keep in full is not saved (and the owner is told),
 // so the commissioner never reads terms with the deciding part cut off.
 const MAX_FIELDS = 40, MAX_VALUE = 2000, MAX_ALL = 8000;
-const tooLarge = (terms) => Object.keys(terms).length > MAX_FIELDS
+export const tooLarge = (terms) => Object.keys(terms).length > MAX_FIELDS
   || Object.entries(terms).some(([k, v]) => k.length > 60 || v.length > MAX_VALUE) || JSON.stringify(terms).length > MAX_ALL;
 
 async function sha256Hex(text) {
@@ -138,7 +138,7 @@ export async function listContractReceipts(env, leagueId, season) {
     .sort((a, b) => String(a.received_at_utc).localeCompare(String(b.received_at_utc)));
 }
 
-const easternTime = (iso) => new Date(iso).toLocaleString("en-US", {
+export const easternTime = (iso) => new Date(iso).toLocaleString("en-US", {
   timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit",
 }) + " ET";
 

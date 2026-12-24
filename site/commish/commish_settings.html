@@ -2541,11 +2541,13 @@
     host.innerHTML = '<div class="fo-card"><div class="fo-card-head"><h3>Owner requests held for you</h3></div>' +
       '<p class="fo-row-hint">💡 Owner contract requests, with the time each arrived (Eastern). Nothing has been applied: enter the ones you accept. Past a deadline, act on the owner\'s team so the commissioner override applies.</p>' +
       '<div id="cs-cr-held"><div class="fo-table-loading">Loading…</div></div></div>' +
+      '<div id="cs-osr"></div>' +
       '<div class="fo-card"><div class="fo-card-head"><h3>Contract Revert</h3>' +
       '<span class="small" id="cs-cr-meta" style="color:var(--muted);">Loading…</span></div>' +
       '<p class="fo-row-hint">💡 Select recent contract submissions and revert them — restores the prior contract in MFL (tags → untag). Discord is silenced for reverts. A dry-run preview + confirm runs before any write.</p>' +
       '<div id="cs-cr-body"><div class="fo-table-loading">Loading contract submissions…</div></div></div>';
     CS.cr.sel = {};
+    loadOffseasonRequests(myTab);
     Promise.all([
       loadFranchiseMap(),
       fetchJSON(apiUrl("/admin/contract-submissions") + "?L=" + encodeURIComponent(L) + "&YEAR=" + encodeURIComponent(YEAR))
@@ -2590,6 +2592,55 @@
         '<div class="small" style="color:var(--muted);">Asked for: ' + esc(asked) + '</div>' +
         (more ? '<div class="small" style="color:var(--muted);">Also sent: ' + esc(more) + '</div>' : '') + '</div>';
     }).join("") + commishEntriesHtml(resp);
+  }
+
+  // Offseason requests (worker offseason_requests.js): every team's, in the order they arrived. Shown only once a season is
+  // configured. There is no accept action: this list reads, and changes nothing.
+  function loadOffseasonRequests(myTab) {
+    Promise.all([loadFranchiseMap(), fetchJSON(apiUrl("/api/offseason-requests/all") + "?L=" + encodeURIComponent(L))]).then(function (res) {
+      var box = document.getElementById("cs-osr");
+      if (box && CS.tab === myTab) box.innerHTML = offseasonRequestsHtml(res[1] || {});
+    }).catch(function (e) {
+      var box = document.getElementById("cs-osr");
+      if (!box || CS.tab !== myTab || e.message === "HTTP 404") return;   // 404 = a worker without this list
+      box.innerHTML = '<div class="fo-card"><div class="fo-card-head"><h3>Offseason requests</h3></div><p>Couldn\'t read the requests (' + esc(e.message || String(e)) + '). That doesn\'t mean there are none.</p></div>';
+    });
+  }
+  function offseasonRequestsHtml(d) {
+    if (!d.configured) return "";
+    var KIND = { tag: "Tag", untag: "Remove tag", extension: "Extension", restructure: "Restructure", rookie_option: "Rookie option" };
+    var list = d.requests || [];
+    var types = (d.settings && d.settings.types) || [];
+    var on = types.filter(function (t) { return t.on; }).map(function (t) {
+      return t.label + (t.state === "not_open_yet" ? " (opens " + t.opens_at_et + ", closes " + t.closes_at_et + ")" : t.state === "past_closing" ? " (closed " + t.closes_at_et + ")" : " (open until " + t.closes_at_et + ")");
+    });
+    var html = '<div class="fo-card"><div class="fo-card-head"><h3>' + esc(d.target_season) + ' offseason requests</h3><span class="small">' + (list.length - d.withdrawn_count) + ' open, ' + d.withdrawn_count + ' withdrawn</span></div>' +
+      '<p class="fo-row-hint">First received is first. Submitted isn\'t accepted: nothing here changes a contract, and prices and limits haven\'t been checked. ' +
+      (d.settings && d.settings.moved_to ? 'New requests are closed here and sent to: ' + esc(d.settings.moved_to) : 'Switched on: ' + esc(on.join("; ") || "none")) + '</p>';
+    types.filter(function (t) { return t.misdated; }).forEach(function (t) {
+      html += '<p><b>' + esc(t.label) + ' is switched on but closed:</b> its opening or closing time is missing or wrong.</p>';
+    });
+    (d.alerts || []).forEach(function (a) {
+      html += '<p><b>Check with ' + esc(franchiseName(a.franchise_id)) + ':</b> ' + (a.code === "many_open" ? a.open + ' open requests. Nothing was refused.' : 'they sent requests so fast that some may have been turned away.') + '</p>';
+    });
+    if (!list.length) return html + '<div class="fo-table-loading">No requests yet.</div></div>';
+    return html + list.map(function (r, i) {
+      var look = [];
+      if (r.status !== "withdrawn") {
+        if (r.roster_check === "not_on_roster") look.push("MFL didn\'t show this player on this team.");
+        if (r.roster_check === "couldnt_check") look.push("The roster couldn\'t be checked on MFL.");
+        if (r.page_named) look.push("The page named a different team or season (" + [].concat(r.page_named.teams || [], r.page_named.seasons || []).join(", ") + "). It was ignored.");
+        if (r.repeats_open_receipt) look.push("Same request as " + r.repeats_open_receipt + ".");
+      }
+      var asked = Object.keys(r.terms || {}).map(function (k) { return k.replace(/_/g, " ") + ": " + r.terms[k]; }).join(" · ");
+      return '<div style="padding:10px 0;border-top:1px solid rgba(128,128,128,.25);overflow-wrap:anywhere;' + (r.status === "withdrawn" ? 'opacity:.65;' : '') + '">' +
+        '<div><b>' + (i + 1) + '. ' + esc(r.player_name || r.player_id) + '</b> · ' + esc(KIND[r.kind] || r.kind) + '</div>' +
+        '<div class="small">' + esc(franchiseName(r.franchise_id)) + (r.commissioner_own_team ? ' (commissioner\'s own team)' : '') + '</div>' +
+        '<div class="small"><b>' + (r.status === "withdrawn" ? 'Withdrawn ' + esc(r.withdrawn_at_et) : 'Submitted. Not accepted.') + '</b></div>' +
+        '<div class="small">Received ' + esc(r.submitted_at_et) + ' · <span style="white-space:nowrap">Receipt ' + esc(r.receipt) + '</span></div>' +
+        (asked ? '<div class="small">Asked for: ' + esc(asked) + '</div>' : '') +
+        (look.length ? '<div class="small"><b>Check first:</b> ' + look.map(esc).join(" ") + '</div>' : '') + '</div>';
+    }).join("") + '</div>';
   }
 
   // Commissioner entries that passed over a deadline or a limit. Nothing to show = nothing was passed over.

@@ -12,10 +12,12 @@
 //   commish    HERE: the commissioner key, or a proven commissioner session of this deployment's league
 //   read       a POST that changes nothing
 //   public     open to anyone on purpose (bug intake), for this deployment's league only
+//   intake     a request SAVED for the season the server is set to collect for (offseason_requests.js). The handler proves
+//              the owner and ignores any season or team the page names, so none is judged here. Changes no contract.
 //   off        switched off
 //   quiet      switched off, answered as if accepted (fire-and-forget beacons)
 //
-// For every rule except signature / route_key / off / quiet, and unless the commissioner key is presented, every league
+// For every rule except signature / route_key / off / quiet (and, for the season, public / intake), and unless the commissioner key is presented, every league
 // named anywhere in the request must be THIS deployment's league (env.LEAGUE_ID), and every season named must be the
 // active one.
 import { safeEqual } from "./trade_authz.js";
@@ -59,6 +61,8 @@ export const WRITE_ROUTES = Object.freeze({
   "/roster-workbench/action": rule("owner", { needsTeam: true }),
   "/api/contracts/extension": rule("owner", { needsTeam: true }),   // owner_extension.js: the handler also proves the owner and checks its league switch
   "/api/contracts/mym": rule("owner", { needsTeam: true }),         // owner_mym.js: the same, for an owner's own Mid-Year Multi
+  "/api/offseason-requests/submit": rule("intake"),
+  "/api/offseason-requests/withdraw": rule("intake"),
   // Open on purpose: the report widget sends no sign-in, so that no account identifier travels with a report.
   "/bug-report": rule("public"),
 
@@ -182,7 +186,7 @@ export function commishKeyPresented(request, url, env) {
 }
 
 // Whose session is it? MFL's own answer (myleagues), for this deployment's league and the active season.
-async function sessionTeam({ token, env, season, fetchImpl }) {
+export async function sessionTeam({ token, env, season, fetchImpl }) {
   const raw = mflSessionValue(token);
   let res, data;
   try {
@@ -238,7 +242,7 @@ export async function checkWrite({ request, url, env, activeSeason, fetchImpl })
   const named = await namedTargets(request, url);
   const home = homeLeagueId(env);
   if ([...named.leagues].some((l) => l !== home)) return named.leagues.has(home) ? deny(400, "league_mismatch") : deny(403, "league_not_served");
-  if (r.authority === "public") return { allow: true };
+  if (r.authority === "public" || r.authority === "intake") return { allow: true };
 
   const token = callerToken(request, url);
   const needsDoorIdentity = r.authority === "owner" || r.authority === "commish";

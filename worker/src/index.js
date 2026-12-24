@@ -88,6 +88,7 @@ import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getR
 import { OWNER_USAGE_PATH, ownerUsage } from "./owner_usage.js";
 import { threeYearOnRoster } from "./three_year_limit.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
+import { OFFSEASON_PATHS, handleOffseasonRequests, doorRefusal as offseasonDoorRefusal } from "./offseason_requests.js";
 import { submissionKind, isDryRun, keepUncheckedRequest, notSavedAnswer, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
 import { createCommishEntry, overrideHint, mymFindings, recordCommishEntry, listCommishEntries, HELD_FOR_HISTORY } from "./commish_entry.js";
 import { checkRestructureCap, checkRestructureWindow, RESTRUCTURE_MAX_PER_SEASON } from "./restructure_cap.js";
@@ -9241,12 +9242,21 @@ const upsWorker = {
           // A contract request turned away here is saved nowhere: say so, and how to keep its time.
           if (door.body && ["/offer-mym", "/offer-restructure", "/commish-contract-update"].includes(doorUrl.pathname)) door.body = notRecordedBody(door.body);
           if (door.body && door.http === 503 && [OWNER_EXT_PATHS.SUBMIT, OWNER_MYM_PATHS.SUBMIT].includes(doorUrl.pathname)) door.body = notSavedAnswer(door.body);
+          if (door.body && [OFFSEASON_PATHS.SUBMIT, OFFSEASON_PATHS.WITHDRAW].includes(doorUrl.pathname)) door.body = offseasonDoorRefusal(door.body);
           return new Response(door.body ? JSON.stringify(door.body) : null, {
             status: door.http,
             headers: { ...(door.body ? { "content-type": "application/json", "Cache-Control": "no-store" } : {}), ...corsHeaders },
           });
         }
         env = envForRequest({ request, url: doorUrl, env });   // another league named → no stored MFL credential
+      }
+
+      // ---------- Offseason requests (offseason_requests.js) ----------
+      // Receives owners' requests for the season the settings name. Accepts nothing; writes only its own saved requests.
+      {
+        const osr = await handleOffseasonRequests({ request, url: new URL(request.url), env, activeSeason: homeSeason,
+          fetchImpl: (u, i) => fetchBounded(u, i, 6000), nowMs: () => Date.now() });
+        if (osr) return new Response(JSON.stringify(osr.body), { status: osr.http, headers: { "content-type": "application/json", "Cache-Control": "no-store", ...corsHeaders } });
       }
 
       // ---------- Hall (League proposals/voting) ----------
