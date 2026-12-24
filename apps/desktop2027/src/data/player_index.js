@@ -58,13 +58,22 @@ function projected(s){
  const now=s.projections,week=s.postseason||hasSchedule(s)?openWeek(s):s.throughWeek+1;
  return now&&now.week===week?{week,readAt:typeof now.readAt==='number'?now.readAt:Date.parse(now.readAt),points:new Map(now.rows.map(r=>[r.playerId,r.points]))}:null;
 }
-const figures=weeks=>{const got=weeks.filter(v=>v!==null);return {games:got.length,points:got.length?sumOf(got):null,ppg:average(got)};};
+export const figures=weeks=>{const got=weeks.filter(v=>v!==null);return {games:got.length,points:got.length?sumOf(got):null,ppg:average(got)};};
 /** Places every player by his counted weeks. A player whose shown weeks are not the ones that count gets no season rank: the two wouldn't match. */
-function rankAll(players,from,to,ppgMinimum){
+export function rankAll(players,from,to,ppgMinimum){
  const by=new Map(players.map(p=>[p,figures(p.counted.slice(from-1,to))]));
  rankInto(players,p=>by.get(p).points,'pointsRank');
  rankInto(players,p=>by.get(p).games>=ppgMinimum?by.get(p).ppg:null,'ppgRank');
  for(const p of players)if(p.counted!==p.allWeeks&&figures(p.allWeeks.slice(from-1,to)).games!==by.get(p).games){p.pointsRank=null;p.ppgRank=null;}
+}
+/** Weekly finish: place that week among players at the position with a counted score that week. */
+export function placeWeeks(players,through){
+ const weekly=Array.from({length:through},(_,i)=>{const at=new Map();for(const pos of POSITIONS){const list=players.filter(p=>p.pos===pos&&p.counted[i]!==null).map(p=>p.counted[i]).sort((a,b)=>b-a);at.set(pos,list);}return at;});
+ for(const p of players)p.finishes=Object.freeze(p.weeks.map((v,i)=>{
+  if(v===null)return Object.freeze({week:i+1,points:null,place:null,of:null,bye:p.bye===i+1});
+  const list=p.counted[i]===null?null:weekly[i].get(p.pos);
+  return Object.freeze({week:i+1,points:v,place:list?list.indexOf(v)+1:null,of:list?list.length:null,bye:false});
+ }));
 }
 export function buildIndex(s,asked=RANK_BASIS){
  // A copy without everyone's scores can only rank what it has, and says so.
@@ -123,13 +132,7 @@ export function buildIndex(s,asked=RANK_BASIS){
  const players=[...(s.rosters?.rows||[]).map(r=>make(r,true)),...(s.market?.rows||[]).map(r=>make(r,false))];
  const ppgMinimum=Math.ceil(regularThrough/2);
  rankAll(players,1,regularThrough,ppgMinimum);
- // Weekly finish: place that week among players at the position with a counted score that week.
- const weekly=Array.from({length:through},(_,i)=>{const at=new Map();for(const pos of POSITIONS){const list=players.filter(p=>p.pos===pos&&p.counted[i]!==null).map(p=>p.counted[i]).sort((a,b)=>b-a);at.set(pos,list);}return at;});
- for(const p of players)p.finishes=Object.freeze(p.weeks.map((v,i)=>{
-  if(v===null)return Object.freeze({week:i+1,points:null,place:null,of:null,bye:p.bye===i+1});
-  const list=p.counted[i]===null?null:weekly[i].get(p.pos);
-  return Object.freeze({week:i+1,points:v,place:list?list.indexOf(v)+1:null,of:list?list.length:null,bye:false});
- }));
+ placeWeeks(players,through);
  const byId=new Map(players.map(p=>[p.id,Object.freeze(p)]));
  return Object.freeze({season,through,regularThrough,ppgMinimum,basis,
   // How far free agents' scores go (null: this copy has only the weeks they were in a UPS lineup), and whose week the projections are for.

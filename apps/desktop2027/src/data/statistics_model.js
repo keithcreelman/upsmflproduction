@@ -1,0 +1,205 @@
+// What the Statistics section works out from its saved copy (statistics_book.js): past seasons as an index like this season's, NFL box scores for a set of
+// weeks, points given up to each position, the schedule, pace, draft positions and league records. Pure data, no page code and no reads.
+// Unknown stays null, never 0. Ranks are competition ranks (1, 2, 2, 4) on exact values, 1 = the most. Statistics and their minimums are the player page's own
+// (player_stats.js), so a figure can't differ between the two.
+import {STATISTICS_TEXT} from './statistics_book.js';
+import {statRows} from './player_stats.js';
+import {figures,rankAll,placeWeeks} from './player_index.js';
+import {POSITIONS} from '../format/index.js';
+let parsed=null;
+/** The saved copy, read the first time it is asked for. Null when this build has none. */
+export const statisticsBook=()=>STATISTICS_TEXT===null?null:parsed??=JSON.parse(STATISTICS_TEXT);
+const seasonOf=(book,season)=>book?.seasons[season]??null;
+/** Newest first. */
+export const bookSeasons=book=>Object.keys(book?.seasons??{}).map(Number).sort((a,b)=>b-a);
+const sum=list=>list.reduce((a,b)=>a+b,0),tenth=v=>Math.round(v*10)/10;
+/** {rank, of} for each value, in order. A null value gets null. */
+export function ranks(values){
+ const known=values.filter(v=>v!==null);
+ return values.map(v=>v===null?null:{rank:1+known.filter(x=>x>v+1e-9).length,of:known.length});
+}
+
+// ---------- past seasons ----------
+const pastBuilt=new WeakMap();
+/** A finished season in the shape of the season's player index, so the same tables read both. Who has a player NOW comes from `current`; nothing here says who had him then. */
+export function pastIndex(book,season,current){
+ const s=seasonOf(book,season);if(!s||season===book.season)return null;
+ if(!pastBuilt.has(current))pastBuilt.set(current,new Map());
+ const kept=pastBuilt.get(current);if(kept.has(season))return kept.get(season);
+ const ppgMinimum=Math.ceil(s.regular/2),nobody=Object.freeze(Array(s.end).fill(null));
+ const players=s.players.map(([number,group,team,points])=>{
+  const id=String(number),now=current.byId.get(id),weeks=Object.freeze([...points,...Array(s.end-points.length).fill(null)]);
+  return {id,name:book.names[id]??now?.name??null,pos:book.groups[group],rawPos:book.groups[group],team,bye:null,noTeam:team===null,franchiseId:now?.franchiseId??null,known:Boolean(now),
+   rosterStatus:null,locked:false,lineups:nobody,later:[],weeks,counted:weeks,allWeeks:weeks,...figures(weeks.slice(0,s.regular)),fullSeason:true,contract:null,injury:null,moves:[],pointsRank:null,ppgRank:null,finishes:null};
+ });
+ rankAll(players,1,s.regular,ppgMinimum);placeWeeks(players,s.end);
+ for(const p of players)Object.freeze(p);
+ const index=Object.freeze({season,past:true,through:s.end,regularThrough:s.regular,ppgMinimum,basis:'everyone',everyoneThrough:null,everyoneReads:null,missing:null,projections:null,players:Object.freeze(players),byId:new Map(players.map(p=>[p.id,p]))});
+ kept.set(season,index);return index;
+}
+
+// ---------- NFL box scores ----------
+/** The saved copy leaves the zeros at the end of a line off, so a place past the end is a recorded zero, not an unknown. */
+const at=(line,i)=>i<line.length?line[i]:0;
+/** His own sums, in the player page's names. */
+const named=(fields,line)=>Object.fromEntries(fields.map((k,i)=>[k,at(line,i)]));
+/**
+ * Every player's NFL box score sums over some weeks: {through, weeks, byId: Map(id → {games, team, totals})}, or null when they aren't here.
+ * This season has every week. A past season has its whole UPS regular season and nothing smaller, so any other weeks are null rather than a near guess.
+ */
+export function boxTotals(book,season,from,to,positionOf){
+ const s=seasonOf(book,season);if(!s)return null;
+ const byId=new Map();
+ if(season!==book.season){
+  if(from!==1||to!==s.regular)return null;
+  for(const [number,group,team,,line] of s.players)if(line)byId.set(String(number),{games:line[0],team,totals:named(book.fields[book.groups[group]],line.slice(1))});
+  return {through:s.regular,weeks:s.regular,byId};
+ }
+ const last=Math.min(to,s.through);if(from>last)return null;
+ for(const [number,weeks] of s.players){
+  const id=String(number),fields=book.fields[positionOf(id)],mine=weeks.filter(w=>w[0]>=from&&w[0]<=last);if(!fields||!mine.length)continue;
+  const totals=named(fields,[]);for(const w of mine)fields.forEach((k,i)=>{totals[k]=tenth(totals[k]+at(w,i+2));});
+  byId.set(id,{games:mine.length,team:mine.at(-1)[1],totals});
+ }
+ return {through:last,weeks:last-from+1,byId};
+}
+const perGame=box=>Object.fromEntries(Object.entries(box.totals).map(([k,v])=>[k,v/box.games]));
+/** The statistics a set of positions has, in order: [{group, label, key}]. A statistic nobody has a figure for is left out. */
+export function statColumns(positions,book){
+ const out=new Map();
+ for(const pos of positions){const has=new Set(statRows(pos,Object.fromEntries((book.fields[pos]??[]).map(k=>[k,1])),null,1).filter(r=>r.value!==null).map(r=>r.group+'|'+r.label));
+  for(const {group,label} of statRows(pos,null,null,1))if(has.has(group+'|'+label))out.set(group+'|'+label,{group,label});}
+ return [...out.values()].map(c=>({...c,key:'s:'+c.group+':'+c.label}));
+}
+/**
+ * Reads one player's statistics: value(id, column) and rank(id, column).
+ * each: 'total' or 'game'. A total is ranked with the player page's minimums (attempts a week). A per-game figure is ranked among players in at least half the weeks.
+ */
+export function statReader({box,each='total',positionOf}){
+ const pools=new Map(),lines=new Map(),half=Math.ceil(box.weeks/2);
+ const figuresOf=b=>each==='game'?perGame(b):b.totals;
+ const enough=b=>each!=='game'||b.games>=half;
+ const pool=pos=>{if(!pools.has(pos))pools.set(pos,[...box.byId].filter(([id,b])=>positionOf(id)===pos&&enough(b)).map(([,b])=>figuresOf(b)));return pools.get(pos);};
+ const line=(id,ranked)=>{
+  const key=id+(ranked?'r':'');
+  if(!lines.has(key)){const b=box.byId.get(id),pos=positionOf(id);
+   lines.set(key,new Map(b?statRows(pos,figuresOf(b),ranked&&enough(b)?pool(pos):null,each==='game'?1:box.weeks).map(r=>['s:'+r.group+':'+r.label,r]):[]));}
+  return lines.get(key);
+ };
+ return {games:id=>box.byId.get(id)?.games??null,value:(id,key)=>line(id,false).get(key)?.value??null,rank:(id,key)=>line(id,true).get(key)?.rank??null};
+}
+/** How often he was used, from the box score: carries and targets, throws and carries, kicks tried, punts. Defenders are left out: theirs would need snap counts. */
+export function opportunities(pos,totals){
+ const of=(...keys)=>keys.every(k=>typeof totals?.[k]==='number')?sum(keys.map(k=>totals[k])):null;
+ return {QB:()=>of('pass_att','rush_att'),RB:()=>of('rush_att','targets'),WR:()=>of('rush_att','targets'),TE:()=>of('rush_att','targets'),PK:()=>of('fg_att','xp_att'),PN:()=>of('punts')}[pos]?.()??null;
+}
+
+// ---------- points given up ----------
+export const AGAINST_PERIODS=Object.freeze([['regular','Regular season'],['last4','Last 4 weeks'],['playoffs','Playoffs'],['all','All weeks']]);
+/** The weeks a choice covers, or null when none of them have been played. */
+export function againstWeeks(book,season,kind){
+ const s=seasonOf(book,season);if(!s)return null;
+ const last=Math.min(s.regular,s.through);
+ if(kind==='regular')return {from:1,to:last};
+ if(kind==='playoffs')return s.through>s.regular?{from:s.regular+1,to:s.through}:null;
+ if(kind==='all')return s.through>s.regular?{from:1,to:s.through}:null;
+ return season===book.season&&s.through>=4?{from:s.through-3,to:s.through}:null;
+}
+/** What each NFL team gave up: [{team, games, by: {QB: {total, perGame, rank}}}]. For DL, LB and DB it is the offense the defenders faced. */
+export function pointsAgainst(book,season,kind='regular'){
+ const s=seasonOf(book,season),weeks=againstWeeks(book,season,kind);if(!weeks)return null;
+ const parts=season===book.season?x=>x.slice(weeks.from-1,weeks.to):x=>kind==='regular'?[x[0]]:kind==='playoffs'?[x[1]]:x;
+ const rows=Object.entries(s.allowed).map(([team,x])=>{const got=parts(x),games=sum(got.map(w=>w[0]));
+  return {team,games,by:Object.fromEntries(book.groups.map((pos,i)=>{const total=tenth(sum(got.map(w=>w[i+1])));return [pos,{total,perGame:games?total/games:null,rank:null}];}))};});
+ for(const pos of book.groups)ranks(rows.map(r=>r.by[pos].perGame)).forEach((r,i)=>{rows[i].by[pos].rank=r;});
+ return rows;
+}
+
+/** This season's finished games of one NFL team: what it gave up to a position each week, and the players who scored it: [{week, opponent, home, total, players: [{p, points}]}]. */
+export function againstGames(book,index,team,pos){
+ const s=seasonOf(book,book.season),column=book.groups.indexOf(pos)+1,lines=new Map(s.players.map(([id,weeks])=>[String(id),weeks])),group=index.players.filter(p=>p.pos===pos);
+ return s.games.filter(([week,away,home])=>week<=s.through&&(away===team||home===team)).map(([week,away,home])=>{
+  const opponent=away===team?home:away,players=group.filter(p=>typeof p.weeks[week-1]==='number'&&lines.get(p.id)?.some(w=>w[0]===week&&w[1]===opponent)).map(p=>({p,points:p.weeks[week-1]})).sort((a,b)=>b.points-a.points||a.p.id.localeCompare(b.p.id));
+  return {week,opponent,home:home===team,total:s.allowed[team][week-1][column],players};});
+}
+
+// ---------- schedule ----------
+/**
+ * Each NFL team's games this season, for one position. A game still to play carries what the opponent has given up a game this regular season and its rank.
+ * A finished game carries what the opponent gave up to the position that day, never a season rank: the game is part of that rank.
+ *   {left: [week], played: [week], rows: [{team, games: {week: {opponent, home, done, points, allows}}, ahead: {average, games, rank}}]}
+ */
+export function scheduleFor(book,pos,afterWeek){
+ const s=seasonOf(book,book.season),against=new Map(pointsAgainst(book,book.season,'regular').map(r=>[r.team,r.by[pos]])),at=book.groups.indexOf(pos)+1,rows=new Map();
+ for(const [week,away,home,...score] of s.games)for(const [team,opponent] of [[away,home],[home,away]]){
+  if(!rows.has(team))rows.set(team,{team,games:{},ahead:null});
+  const done=score.length===2&&week<=s.through,ahead=!done&&week>afterWeek;
+  rows.get(team).games[week]=Object.freeze({opponent,home:team===home,done,points:done?s.allowed[opponent][week-1][at]:null,allows:ahead?against.get(opponent):null});
+ }
+ const list=[...rows.values()].sort((a,b)=>a.team.localeCompare(b.team)),every=Array.from({length:s.end},(_,i)=>i+1);
+ for(const r of list){const next=Object.values(r.games).filter(g=>g.allows);r.ahead={games:next.length,average:next.length?sum(next.map(g=>g.allows.perGame))/next.length:null,rank:null};}
+ ranks(list.map(r=>r.ahead.average)).forEach((r,i)=>{list[i].ahead.rank=r;});
+ return {left:every.filter(w=>w>afterWeek),played:every.filter(w=>w<=afterWeek),through:Math.min(s.regular,s.through),rows:list};
+}
+
+// ---------- pace ----------
+/** Runs and passes a game: [{team, games, run: {plays, passShare}, faced: {plays, passShare}, opponents}], each with ranks. opponents: what the teams on its schedule run a game. */
+export function paceRows(book,season,kind='regular'){
+ const s=seasonOf(book,season),now=season===book.season,weeks=againstWeeks(book,season,kind);if(!s||!weeks||!now&&kind!=='regular')return null;
+ const line=(games,plays,passes)=>({games,plays:games?plays/games:null,passShare:plays?100*passes/plays:null}),run=new Map(),faced=new Map(),foes=new Map();
+ if(now){
+  const add=(map,team,n,p)=>{const v=map.get(team)??[0,0,0];map.set(team,[v[0]+1,v[1]+n,v[2]+p]);};
+  for(const [week,offense,defense,plays,passes] of s.pace)if(week>=weeks.from&&week<=weeks.to){add(run,offense,plays,passes);add(faced,defense,plays,passes);foes.set(offense,[...(foes.get(offense)??[]),defense]);}
+ }else{
+  s.pace.forEach(([team,...v],i)=>(i%2?faced:run).set(team,v));
+  for(const [team,list] of Object.entries(s.foes))foes.set(team,list.filter(Boolean));
+ }
+ const rows=[...run.keys()].sort().map(team=>({team,run:line(...run.get(team)),faced:line(...(faced.get(team)??[0,0,0]))}));
+ const per=new Map(rows.map(r=>[r.team,r.run.plays]));
+ for(const r of rows){const list=(foes.get(r.team)??[]).map(t=>per.get(t)).filter(v=>v!=null);r.opponents=list.length?sum(list)/list.length:null;}
+ const place=(key,value)=>ranks(rows.map(value)).forEach((r,i)=>{rows[i][key]=r;});
+ place('runRank',r=>r.run.plays);place('facedRank',r=>r.faced.plays);place('opponentsRank',r=>r.opponents);
+ return rows;
+}
+
+// ---------- draft positions ----------
+/** Where MFL drafters took each player that season and where he finished: [{p, id, name, pos, overall, average, earliest, latest, drafts, place, finish, gap}]. */
+export function draftRows(book,season,index){
+ const a=book?.adp?.[season];if(!a||!index)return null;
+ const count={},rows=a.rows.slice().sort((x,y)=>x[1]-y[1]).map(([number,average,drafts,earliest,latest],i)=>{
+  const id=String(number),p=index.byId.get(id)??null,pos=p?.pos??null,place=pos?count[pos]=pos in count?count[pos]+1:1:null,finish=p?.pointsRank??null;
+  return {p,id,name:p?.name??book.names[id]??null,pos,team:p?.team??null,franchiseId:p?.franchiseId??null,overall:i+1,average,drafts,earliest,latest,place,finish,gap:place&&finish?place-finish.rank:null};
+ });
+ return {drafts:a.drafts,period:a.period,rows};
+}
+
+// ---------- league records ----------
+export const RECORD_ROWS=15;
+const byPoints=(a,b)=>b.points-a.points||a.season-b.season||(a.week&&b.week?a.week-b.week:0)||a.id.localeCompare(b.id);
+const holder=(book,season,franchiseId)=>{const t=book.teams?.[season]?.[franchiseId];return t?{franchiseId,team:t[0],now:t[1]?book.teams[book.season][t[1]][0]:null}:null;};
+/** The best single weeks since the first season kept, this season included: [{season, week, id, name, pos, points, held: {franchiseId, team, now, started}|null}]. */
+export function weekRecords(book,index,{positions=POSITIONS,playoffs=false}={}){
+ const old=book.records.weeks.filter(([g,regular])=>positions.includes(book.groups[g])&&Boolean(regular)!==playoffs).map(([g,,points,season,week,id,held])=>({season,week,id:String(id),name:book.names[id]??null,pos:book.groups[g],points,held:held?{...holder(book,season,held[0]),started:held[1]===1}:null}));
+ const now=index.players.filter(p=>positions.includes(p.pos)).flatMap(p=>p.finishes.filter(f=>f.points!==null&&(f.week>index.regularThrough)===playoffs).map(f=>{const l=p.lineups[f.week-1];
+  return {season:index.season,week:f.week,id:p.id,name:p.name,pos:p.pos,points:f.points,held:l?.franchiseId?{...holder(book,index.season,l.franchiseId),started:l.started}:null};}));
+ return cut([...old,...now]);
+}
+/** The best regular seasons: [{season, id, name, pos, points, games, held: [{franchiseId, team, now, weeks, starts}]}]. */
+export function seasonRecords(book,index,{positions=POSITIONS}={}){
+ const old=book.records.seasons.filter(([g])=>positions.includes(book.groups[g])).map(([g,points,season,games,id,held])=>({season,id:String(id),name:book.names[id]??null,pos:book.groups[g],points,games,held:held.map(([f,weeks,starts])=>({...holder(book,season,f),weeks,starts}))}));
+ const now=index.players.filter(p=>positions.includes(p.pos)).map(p=>{const got=p.weeks.slice(0,index.regularThrough),f=figures(got),held=new Map();
+  p.lineups.slice(0,index.regularThrough).forEach(l=>{if(!l?.franchiseId)return;const v=held.get(l.franchiseId)??{weeks:0,starts:0};held.set(l.franchiseId,{weeks:v.weeks+1,starts:v.starts+(l.started?1:0)});});
+  return {season:index.season,id:p.id,name:p.name,pos:p.pos,points:f.points,games:f.games,held:[...held].map(([id,v])=>({...holder(book,index.season,id),...v})).sort((a,b)=>b.weeks-a.weeks)};}).filter(r=>r.points!==null);
+ return cut([...old,...now]);
+}
+/** The first fifteen, and everyone tied with the last of them. */
+function cut(rows){const list=rows.sort(byPoints),last=list[RECORD_ROWS-1]?.points??-Infinity;return list.filter(r=>r.points>=last);}
+
+// ---------- pay and scoring ----------
+/** Players on a UPS roster with a recorded salary and enough games: [{p, salary, ppg, perThousand}] and the middle of each measure. */
+export function valueRows(index,positions){
+ const rows=index.players.filter(p=>p.franchiseId&&positions.includes(p.pos)&&p.contract&&typeof p.contract.currentSalary==='number'&&p.ppg!==null&&p.games>=index.ppgMinimum)
+  .map(p=>({p,salary:p.contract.currentSalary,ppg:p.ppg,perThousand:p.contract.currentSalary>0?p.points/(p.contract.currentSalary/1000):null}));
+ const middle=list=>{if(!list.length)return null;const s=[...list].sort((a,b)=>a-b),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+ return {rows,salary:middle(rows.map(r=>r.salary)),ppg:middle(rows.map(r=>r.ppg))};
+}
