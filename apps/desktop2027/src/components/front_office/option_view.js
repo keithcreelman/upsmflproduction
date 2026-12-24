@@ -33,7 +33,7 @@ export function OptionView(d,{selected,onSelect}){
     {class:held?'is-on':null,cells:['Use the option',o.year+': '+moneyExact(o.salary),'He can be extended after '+o.year+'.']},
     ...(priced?[['Extend one year instead',years(one,1),'The option is gone.'],['Extend two years instead',years(two,2),'The option is gone.']]:[['Extend instead','Priced once he is in his last year or the season before it','The option is gone.']]),
     ['Do neither','Nothing','After '+o.last+' you can still extend or tag him by the '+o.year+' deadlines. If not, he goes to the Expired Rookie Auction.']],{stack:true})),
-   block('Your cap room',table('Your cap room with the option',[['','l'],...d.Y.map(String)],[['Now',...none.room.map(v=>words(v))],['With the option',...result.room.map(v=>words(v))],['Change',...result.room.map((v,i)=>difference(none.room[i],v))]],{stack:true})),
+   block('Your cap room',table('Your cap room with the option',[['Room','l'],...d.Y.map(String)],[['Now',...none.room.map(v=>words(v))],['With the option',...result.room.map(v=>words(v))],['Change',...result.room.map((v,i)=>difference(none.room[i],v))]],{stack:true})),
    h('div',{class:'fo-tools-end'},Button({label:'Review option',variant:'pri',disabled:shut||!open||!canStart(team.franchiseId),describedBy:'fo-option-note',onClick:e=>startAction({id:'rookie_option',args:{playerId:row.id,season:o.last},estimate:optionLines(row),opener:e.currentTarget})}),
     Button({label:held?'Take out of Cap Plan':'Add to Cap Plan',disabled:shut&&!held,onClick:()=>{d.toggle(move);draw();}})),
    h('p',{class:'muted cap',id:'fo-option-note'},shut?'The '+o.last+' contract deadline has passed.':[later,'Nothing is sent from here: option requests are switched off.'].filter(Boolean).join(' ')));
