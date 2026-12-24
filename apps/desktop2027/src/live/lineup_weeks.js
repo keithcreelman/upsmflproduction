@@ -56,12 +56,16 @@ export const weeksAhead = ({ fromWeek, toWeek, ...rest }) => Array.from({ length
 // every row of 2018 to 2025, and 2026 Weeks 1 to 12 against the rosters saved those days. For 2010 to 2017 there is no such roster to check against, but MFL's
 // own best lineups, which can only use players who could start, come to the same points as the best of that list.
 const TOO_MANY = 35;   // no active roster has ever been allowed more
+const NOTHING = 0;     // what a starter without a score adds to MFL's team score
 const no = (code, reason) => ({ ok: false, code, reason });
 const sum = (rows) => rows.filter((p) => p.points !== null).reduce((n, p) => n + Math.round(p.points * 10), 0) / 10;   // MFL's team score is made the same way: a starter without a score adds nothing
 /**
  * The best legal lineup a team could have played in a finished week, from the roster it had that week and that season's rules.
  * roster: that week's recorded list [{id, pos, points, starter, status}]. status is where he was THAT week: 'active', 'taxi' or 'ir'. Leave it out only when
  * the list is MFL's weekly results (source 'weekly_results'), which hold active players only. pos is his position that season.
+ * bye: the week his NFL team was off, null when that isn't known. Leave points null when he has no score, never 0: a player with a score had a game, whatever team he is
+ * listed with now (MFL lists the team he ended up with, and gets its own best lineup wrong that way). Without a score he is out if his team was off, because MFL doesn't take
+ * a player on a bye. Otherwise he was free to start and adds nothing, which still beats a player who scored below zero.
  * recordedTotal: the team's score. mflBest: MFL's own best-lineup points for that week when they were saved; agrees says whether they match.
  * Never pass today's roster. Anything missing gives {ok: false, code, reason}; nothing is filled in.
  */
@@ -82,8 +86,11 @@ export function hindsight({ season, week, final, roster, source = null, recorded
   const t = tally(rules); for (const p of started) t.add(p.pos);
   if (!started.length || started.some((p) => !active.includes(p)) || !t.legal()) return no('record_mismatch', 'The recorded lineup doesn’t match that season’s rules, so a best lineup can’t be worked out.');
   const actual = sum(started); if (recordedTotal !== null && Math.abs(actual - recordedTotal) > 1e-9) return no('record_mismatch', 'The recorded scores don’t add up to the team’s score.');
-  const best = bestSet(active, (a, b) => mostFirst(a.points, b.points) || (Boolean(b.starter) - Boolean(a.starter)) || String(a.id).localeCompare(String(b.id)), { rules });
+  const off = (p) => p.points === null && p.bye === week, unsure = (p) => p.points === null && p.bye == null;
+  const pick = (list) => bestSet(list, (a, b) => mostFirst(a.points ?? NOTHING, b.points ?? NOTHING) || ((a.points === null) - (b.points === null)) || (Boolean(b.starter) - Boolean(a.starter)) || String(a.id).localeCompare(String(b.id)), { rules });
+  const best = pick(active.filter((p) => !off(p) && !unsure(p)));
+  if (active.some(unsure) && sum(pick(active.filter((p) => !off(p)))) !== sum(best)) return no('bye_unknown', 'The best lineup depends on a player without a score, and whether his team had a game isn’t known.');
   const played = new Set(started.map((p) => p.id)), chosen = new Set(best.map((p) => p.id)), total = sum(best);
   return { ok: true, season, week, rules, best: { slots: placeInSlots(best, {}, { rules }).slots, starters: [...chosen], total }, actual: { starters: [...played], total: actual }, left: Math.round((total - actual) * 10) / 10,
-    agrees: mflBest === null ? null : Math.abs(total - mflBest) < 0.05, start: [...chosen].filter((id) => !played.has(id)), sit: [...played].filter((id) => !chosen.has(id)), withoutScore: active.filter((p) => p.points === null).map((p) => p.id) };
+    agrees: mflBest === null ? null : Math.abs(total - mflBest) < 0.05, start: [...chosen].filter((id) => !played.has(id)), sit: [...played].filter((id) => !chosen.has(id)), withoutScore: active.filter((p) => p.points === null).map((p) => p.id), onBye: active.filter(off).map((p) => p.id), empty: rules.count - best.length };
 }

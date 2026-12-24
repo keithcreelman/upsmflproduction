@@ -11,7 +11,7 @@
 
 /** What MFL had set, by season: its position limits, how many start, and how many of them are defenders.
  *  Limits: the league settings saved for each season. Counts: the full lineups recorded each season, 2010 to 2025, and MFL's 2026 settings (18, 7 of them defenders).
- *  With these, the best lineup worked out here equals MFL's own best-lineup points in 98.6% of recorded team weeks, 2010 to 2026. */
+ *  With these, the best lineup worked out here equals MFL's own best-lineup points in 98.9% of recorded team weeks, 2010 to 2026, and MFL is wrong in the rest (tests/hindsight_history.check.mjs). */
 const ERAS = [
   { from: 2010, to: 2010, count: 9, idp: 0, limits: { QB: '1', RB: '2-3', WR: '2-3', TE: '1-2', PK: '1', DEF: '1' } },
   { from: 2011, to: 2014, count: 14, idp: 5, limits: { QB: '1', RB: '1-3', WR: '2-4', TE: '1-3', PK: '1', PN: '1', DL: '1-3', LB: '1-3', DB: '1-3' } },
