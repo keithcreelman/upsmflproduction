@@ -159,6 +159,11 @@ test("the clock: the server's time plus the time passed; a sleeping phone or a c
   t.ok(c.sync(1798160000)); wall += 3e3; timer += 3e3; t.equal(c.now(), 1798160003);
   wall += 7200e3; t.equal(c.now(), 1798167203, "asleep for two hours: the timer stopped"); wall -= 9e9; timer += 7200e3; t.equal(c.now(), 1798167203, "clock turned back: the timer counts");
 });
+test("started or not is judged by the time it is given (the server's), never by this device's own clock", () => {
+  for (const k of [1.2e9, 1798161300, 3.9e9]) { t.equal(FLEX.lockState("PHI", { PHI: k }, {}, k - 1), "open"); t.equal(FLEX.lockState("PHI", { PHI: k }, {}, k), "started"); }
+  for (const bad of [{}, { PHI: 0 }, { PHI: null }, { PHI: "soon" }, null]) t.equal(FLEX.lockState("PHI", bad, {}, 1798161300), "unknown", JSON.stringify(bad));
+  t.equal(FLEX.lockState("PHI", {}, { PHI: 16 }, 1798161300), "open", "a bye"); t.equal(FLEX.lockState("FA", {}, {}, 1798161300), "open", "no NFL team");
+});
 test("game times read as Eastern in every time zone, and a time that isn't one shows nothing", () => {
   const was = process.env.TZ, thu = Date.parse("2026-12-25T01:15:00Z") / 1000, LS = sandbox(LSJS), P0 = LS.UPSLive;
   for (const tz of ["America/New_York", "America/Los_Angeles", "Asia/Tokyo", "UTC"]) { process.env.TZ = tz; t.match(P0.kickoffLabel(thu), /^Thu 8:15.PM ET$/, tz); }
