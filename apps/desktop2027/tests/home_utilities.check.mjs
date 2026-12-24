@@ -11,9 +11,11 @@ import {helpPlace,HELP_TABS} from '../src/components/rules/rulebook.js';
 import {sitePages} from '../src/data/site_pages.js';
 const S=readPinnedProjection(APP),A=readPinnedArticles(APP,S);
 test('league dates: soonest first, days counted by the calendar, expected dates marked, unset dates named and never guessed',()=>{
- // from Dec 22: Dec 24 is 2 days, Dec 31 is 9; May 27 is 9+31+28+31+30+27=156 days
- const {rows,unset}=upcoming(S.calendar);
- assert.deepEqual(rows.map(r=>[r.key,r.left,r.expected]),[['playoffs2',2,false],['finals',9,false],['tagDeadline',156,true],['rookieDraft',159,true]]);
+ // the league's own dates, typed in; days are counted here from whole days, not with the page's code. The copy's date moves every time it is refreshed
+ const at=S.calendar.snapshotDate,days=d=>Math.round((Date.UTC(...d.split('-').map((n,i)=>i===1?n-1:+n))-Date.UTC(...at.split('-').map((n,i)=>i===1?n-1:+n)))/864e5);
+ assert.equal(Date.UTC(2027,4,27)-Date.UTC(2026,11,22),156*864e5,'9+31+28+31+30+27');
+ const {rows,unset}=upcoming(S.calendar),due=[['playoffs2','2026-12-24',false],['finals','2026-12-31',false],['tagDeadline','2027-05-27',true],['rookieDraft','2027-05-30',true]];
+ assert.deepEqual(rows.map(r=>[r.key,r.left,r.expected]),due.filter(([,d])=>d>=at).map(([k,d,e])=>[k,days(d),e]));
  assert.ok(unset.includes('Free Agent Auction'));assert.deepEqual([0,1,5].map(daysLeft),['Today','Tomorrow','In 5 days']);
  const run=upcoming({snapshotDate:'2026-07-27',rows:[{season:2026,key:'freeAgentAuction',basis:'recorded',start:'2026-07-25',end:'2026-08-04',time:null}]});assert.equal(run.rows[0].text,'Under way');
 });
