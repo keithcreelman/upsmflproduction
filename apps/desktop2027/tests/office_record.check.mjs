@@ -28,6 +28,27 @@ test('MFL showing other salaries for the same contract is said; a new contract o
  assert.equal(nowDiffers(rows[0],rows,now()),'');assert.equal(nowDiffers(rows[0],rows,now({salarySchedule:[7000,13000]})),'different');
  assert.equal(nowDiffers(rows[0],rows,now({salarySchedule:[7000,13000],franchiseId:'0004'})),'');assert.equal(nowDiffers(rows[0],rows,now({salarySchedule:[1000],remainingYears:1,contractStatus:'Vet-WW'})),'');
 });
+// The league's log began in mid-May 2026 and never caught up with what the commissioner had already ruled (2026-09-10 and 2026-12-08).
+const mahomes=(info='CL 3| TCV 144K| AAV 48K| Y1-58K, Y2-58K, Y3-28K| GTD: 108K| Restructured 2026',salary=58000)=>entry({submitted_at_utc:'2026-07-27T15:11:42.907Z',player_id:'13116',kind:'restructure',prior:{contract_status:'Vet-FAA',contract_year:3,salary:48000,contract_info:'CL 3|Y1-48K, Y2-48K, Y3-48K'},new:{contract_status:'Vet-FAA-FL',contract_year:3,salary,contract_info:info}});
+test('deals made before the log began are added, and the one the league corrected shows its final years',()=>{
+ const rows=read(mahomes()),of=(id,kind='extension')=>rows.find(r=>r.player===id&&r.kind===kind);
+ assert.deepEqual([of('16150').team,of('16150').now.years,of('16150').was],['0005',[22000],null]);assert.equal(of('16150').more.noTime,true);
+ assert.deepEqual([of('14071').team,of('14071').now.years,of('14071').was.years],['0005',[12000,30000],[12000]]);
+ assert.deepEqual([of('16188').team,of('16188').now.years,of('16188').at],['0004',[18000],1778117113],'extended by the team that traded him');
+ const m=of('13116','restructure');assert.deepEqual([m.now.type,m.now.years,m.more.first],['Vet-FAA-BL',[28000,58000,58000],[58000,58000,28000]]);
+ assert.equal(nowDiffers(m,rows,{franchiseId:'0003',contractStatus:'Vet-FAA-BL',remainingYears:3,salarySchedule:[28000,58000,58000]}),'','MFL and the record agree');
+ for(const r of rows)assert.deepEqual(unpackRow(JSON.parse(JSON.stringify(packRow(r)))),r);
+});
+test('a correction gives way to the log once the log has caught up, and never reaches another log',()=>{
+ const fixed=read(mahomes('CL 3| Y1-28K, Y2-58K, Y3-58K',28000)).find(r=>r.player==='13116');assert.deepEqual([fixed.now.years,fixed.more],[[28000,58000,58000],undefined]);
+ assert.equal(read(mahomes(),entry({player_id:'16150',franchise_id:'0005'})).filter(r=>r.player==='16150').length,1);
+ assert.equal(read(entry()).length,1);assert.equal(logRows({season:2027,submissions:[mahomes()]}).length,1);
+});
+test('the kept record: the corrections are in it, and a tag that never happened isn’t',()=>{
+ const rows=CONTRACT_LOG.rows.map(unpackRow);assert.equal(rows.length,137);for(const id of ['16150','14071','16188'])assert.equal(rows.filter(r=>r.player===id&&r.kind==='extension').length,1,id);
+ // "Hawks never tagged Mahomes, that was test data" (2026-09-10); MFL never showed it
+ assert.equal(rows.some(r=>r.player==='13116'&&r.kind==='tag'),false);
+});
 test('the kept record holds ids, dates and terms only',()=>{
  const text=readFileSync(new URL('../src/data/contract_log_2026.js',import.meta.url),'utf8');assert.doesNotMatch(text,/@|note|owner|email/i);
  const rows=CONTRACT_LOG.rows.map(unpackRow);assert.equal(rows.every(r=>/^\d{4}$/.test(r.team)&&r.now.years.every(v=>Number.isInteger(v)&&v>=0)),true);assert.equal(rows.some(r=>r.team==='0008'&&r.at<Date.UTC(2026,5,6)/1000),false);
