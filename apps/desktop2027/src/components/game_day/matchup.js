@@ -8,7 +8,7 @@ import {openPlayerProfile} from '../player/profile.js';
 import {playerIndex} from '../../data/player_index.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {record,EN_DASH,timeLabel} from '../../format/index.js';
-import {has,otherTeam,pointsOf,resultOf,allGames,isFinal,weekName,lineupsOf,seasonRows,bracketGame,pathOf,stakes,arrangeStarters,meetings,rankLabel,SLOT_GROUPS,fname,liveTeam,weekState} from '../league/season_model.js';
+import {has,otherTeam,pointsOf,resultOf,allGames,isFinal,weekName,lineupsOf,seasonRows,bracketGame,pathOf,stakes,arrangeStarters,meetings,rankLabel,SLOT_GROUPS,fname,liveTeam,weekState,isPostseason} from '../league/season_model.js';
 const score=n=>n==null?EN_DASH:n.toFixed(1);
 const WORD={W:'Won',L:'Lost',T:'Tied'},CHIP={W:'W',L:'L',T:'T'};
 const margin=(g,id)=>Math.abs(Math.round((pointsOf(g,id)-pointsOf(g,otherTeam(g,id)))*10)/10).toFixed(1);
@@ -48,7 +48,7 @@ export const projectedWhen=(snapshot,week,ids)=>ids.some(id=>projectedFor(snapsh
 export function WeekPicker(snapshot,week,last,onWeek){
  const step=(n,label)=>h('button',{type:'button',class:'ubtn sm',id:'gd-week-'+(n<0?'back':'next'),disabled:week+n<1||week+n>last,'aria-label':label,on:{click:()=>onWeek(week+n,'gd-week-'+(n<0?'back':'next'))}},n<0?'‹':'›');
  return h('div',{class:'gd-weekbar'},step(-1,'Previous week'),h('label',{for:'gd-week',class:'sr-only'},'Week'),
-  h('select',{id:'gd-week',class:'field',on:{change:e=>onWeek(Number(e.target.value),'gd-week')}},Array.from({length:last},(_,i)=>h('option',{value:i+1,selected:week===i+1},'Week '+(i+1)+(i+1>snapshot.throughWeek?' · '+weekName(snapshot,i+1):'')+(isFinal(snapshot,i+1)?'':' · '+STATE[weekState(snapshot,i+1)])))),step(1,'Next week'));
+  h('select',{id:'gd-week',class:'field',on:{change:e=>onWeek(Number(e.target.value),'gd-week')}},Array.from({length:last},(_,i)=>h('option',{value:i+1,selected:week===i+1},'Week '+(i+1)+(isPostseason(snapshot,i+1)?' · '+weekName(snapshot,i+1):'')+(isFinal(snapshot,i+1)?'':' · '+STATE[weekState(snapshot,i+1)])))),step(1,'Next week'));
 }
 export function ScoreBand(snapshot,id,mine,selected,onOpponent){
  const {week,games,final}=mine,[w,l,t]=mine.record,rows=seasonRows(snapshot);

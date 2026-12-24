@@ -1,5 +1,6 @@
 // The contracts table: this team's roster, and every contract in the league. One list of columns, four ready-made sets, and sets an owner names and keeps.
 // Columns give way one at a time when the page has no room for them, and the page says which. Salaries open his Contract section.
+import {weeksText} from '../standings/as_of.js';
 import { h, $ } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
 import { DataTable } from '../table/table.js';
@@ -89,7 +90,7 @@ export function ContractsTable(d, kind) {
   const v = viewOf(d, kind), { team } = d, everyone = kind === 'league', order = (r) => POSITIONS.indexOf(r.pos) + 1 || POSITIONS.length + 1;
   const rows = (everyone ? allTeams(d.snapshot, SIM_FRANCHISES.map((f) => f.id)).flatMap((t) => t.rows.filter((r) => r.contract)) : team.rows.slice()).sort((a, b) => order(a) - order(b) || (a.rank?.rank ?? Infinity) - (b.rank?.rank ?? Infinity) || a.name.localeCompare(b.name));
   const ids = rows.map((r) => r.id), filters = filtersFor(d, kind), results = h('div', { class: 'fo-contracts' }), count = h('p', { role: 'status', class: 'fo-count' }), away = h('span', { class: 'fo-hid' }), later = () => { if (results.isConnected) draw(); };
-  const words = (n) => `${plural(n, 'player')}. Points and ranks: Weeks 1–${team.regularThrough}.`;
+  const words = (n) => `${plural(n, 'player')}. Points and ranks: ${weeksText(1, team.regularThrough)}.`;
   function draw() {
     const test = filters.find((f) => f[0] === v.who)?.[2] ?? filters[0][2], q = v.query.trim(), defs = columnsFor(d, ids, later), picked = chosen(kind, v), plan = new Map(picked);
     const shown = rows.filter((r) => test(r) && (v.pos === 'all' || r.pos === v.pos || (v.pos === 'IDP' && ['DL', 'LB', 'DB'].includes(r.pos))) && (!q || (r.player ? matchesPlayer(r.player, q) : r.name.toLowerCase().includes(q.toLowerCase()))));

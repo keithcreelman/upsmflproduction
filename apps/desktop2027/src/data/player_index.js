@@ -12,6 +12,7 @@
 import {position,nflTeam,contractType,POSITIONS} from '../format/index.js';
 import {etDay} from '../live/when.js';
 import {franchiseById} from './sim_franchises.js';
+import {hasSchedule,openWeek} from '../components/league/season_model.js';
 
 // League setting: at most 30 players on the active roster. Taxi squad and injured reserve don't count.
 export const ACTIVE_ROSTER_LIMIT=30;
@@ -46,16 +47,16 @@ function lastScoredWeek(s,regular){
 }
 /** When each week of everyone's scores was read: [{from, to, day}], one entry a day. The saved weeks keep the saved date. */
 export function readsOf(through,day,later=[]){
- const out=[{from:1,to:through-later.length,day}];
- for(const r of later){const d=etDay(r.readAt),last=out.at(-1);if(last.day===d)last.to=r.week;else out.push({from:r.week,to:r.week,day:d});}
+ const out=through>later.length?[{from:1,to:through-later.length,day}]:[];
+ for(const r of later){const d=etDay(r.readAt),last=out.at(-1);if(last?.day===d)last.to=r.week;else out.push({from:r.week,to:r.week,day:d});}
  return out;
 }
 /** The oldest date among the parts a page calls "rosters and injuries", so a mixed update never reads newer than it is. */
 const oldest=s=>[s.rosters,s.injuries,s.contracts].map(x=>x?.snapshotDate).filter(Boolean).sort()[0]??s.snapshotDate??null;
 /** This week's projections, or null when the copy has none for the week being played. Never a finished week's. */
 function projected(s){
- const now=s.projections,week=s.postseason?.currentWeek??s.throughWeek+1;
- return now&&now.week===week&&!(s.postseason?.finalThrough>=week)?{week,readAt:typeof now.readAt==='number'?now.readAt:Date.parse(now.readAt),points:new Map(now.rows.map(r=>[r.playerId,r.points]))}:null;
+ const now=s.projections,week=s.postseason||hasSchedule(s)?openWeek(s):s.throughWeek+1;
+ return now&&now.week===week?{week,readAt:typeof now.readAt==='number'?now.readAt:Date.parse(now.readAt),points:new Map(now.rows.map(r=>[r.playerId,r.points]))}:null;
 }
 const figures=weeks=>{const got=weeks.filter(v=>v!==null);return {games:got.length,points:got.length?sumOf(got):null,ppg:average(got)};};
 /** Places every player by his counted weeks. A player whose shown weeks are not the ones that count gets no season rank: the two wouldn't match. */
@@ -67,10 +68,12 @@ function rankAll(players,from,to,ppgMinimum){
 }
 export function buildIndex(s,asked=RANK_BASIS){
  // A copy without everyone's scores can only rank what it has, and says so.
- const season=s.season,regularThrough=s.playerScores?.throughWeek??s.throughWeek,byes=NFL_BYES[season]||{};
- const whole=s.everyone?.rows?.length&&s.everyone.throughWeek>=regularThrough?s.everyone:null,basis=whole?asked:'rosters';
+ const season=s.season,recorded=s.playerScores?.throughWeek??s.throughWeek,byes=NFL_BYES[season]??s.rosters?.byes??{};
+ // A regular season being played live can be a week ahead of everyone's scores: that week is then left out and named, as a playoff week is, and the ranks still count everyone.
+ const behind=hasSchedule(s)&&s.everyone?.throughWeek>=1,whole=s.everyone?.rows?.length&&(behind||s.everyone.throughWeek>=recorded)?s.everyone:null,basis=whole?asked:'rosters';
+ const regularThrough=behind&&basis==='everyone'?Math.min(recorded,whole.throughWeek):recorded;
  // Ranking everyone stops at the last week everyone's scores cover. A week with only some players' scores is never ranked.
- const finished=lastScoredWeek(s,regularThrough),through=basis==='everyone'?Math.min(finished,whole.throughWeek):finished;
+ const finished=lastScoredWeek(s,recorded),through=basis==='everyone'?Math.min(finished,whole.throughWeek):finished;
  const lost=/^week (\d+) /.exec(s.notUpdated?.weeks??'')?.[1],last=lost?Math.max(finished,Number(lost)):finished;
  const scores=new Map((s.playerScores?.rows||[]).map(r=>[r.playerId,r.weeks]));
  const every=new Map((whole?.rows||[]).map(r=>[r.playerId,r.weeks])),proj=projected(s);
@@ -78,7 +81,7 @@ export function buildIndex(s,asked=RANK_BASIS){
  const named=new Map((s.transactions?.players||[]).map(p=>[p.playerId,p]));
  // Free agents aren't in the roster score rows; their recorded weeks come from the lineups they were in.
  const lineupWeeks=new Map(),lineupTeams=new Map();
- for(const line of [...(s.playerScores?.lineups||[]).filter(l=>l.week<=regularThrough),...(s.postseasonLineups?.rows||[]).filter(l=>l.week>regularThrough)])for(const p of line.players){
+ for(const line of [...(s.playerScores?.lineups||[]).filter(l=>l.week<=recorded),...(s.postseasonLineups?.rows||[]).filter(l=>l.week>recorded)])for(const p of line.players){
   if(line.week<1||line.week>finished)continue;
   if(!lineupWeeks.has(p.playerId)){lineupWeeks.set(p.playerId,Array(finished).fill(null));lineupTeams.set(p.playerId,Array(finished).fill(null));}
   lineupWeeks.get(p.playerId)[line.week-1]=p.points;
@@ -94,7 +97,7 @@ export function buildIndex(s,asked=RANK_BASIS){
   const name=row.name??label?.name??null,rawPos=row.position??label?.position??null;
   // Someone added since the saved copy has no roster score row, only the lineups he was in.
   const listed=lineupWeeks.get(id)??null,own=rostered?scores.get(id):null;
-  const onRosters=(own?[...own,...Array.from({length:through-regularThrough},(_,i)=>listed?.[regularThrough+i]??null)]:listed?.slice(0,through))??Array(through).fill(null);
+  const onRosters=(own?Array.from({length:through},(_,i)=>i<own.length?own[i]:listed?.[i]??null):listed?.slice(0,through))??Array(through).fill(null);
   // Every week MFL scored him: always for a free agent, and for a rostered player only when ranks count everyone.
   const full=every.size&&(!rostered||basis==='everyone')?onRosters.map((v,i)=>v??every.get(id)?.[i]??null):null;
   const weeks=Object.freeze(full??onRosters),counted=basis==='everyone'||!full?weeks:Object.freeze(onRosters);

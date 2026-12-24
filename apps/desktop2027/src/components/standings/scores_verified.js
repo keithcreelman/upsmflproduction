@@ -6,12 +6,12 @@ import { franchiseById } from '../../data/sim_franchises.js';
 import { TIERS } from '../../core/tier.js';
 import { EN_DASH } from '../../format/index.js';
 import { resultsLine, liveWeekLine } from './as_of.js';
-import { has, otherTeam, pointsOf, resultOf, allGames, lastWeek, isFinal, scoreSoFar, weekName, weekState, bracketGame, fname } from '../league/season_model.js';
+import { has, otherTeam, pointsOf, resultOf, allGames, lastWeek, isFinal, scoreSoFar, weekName, weekState, isPostseason, bracketGame, fname } from '../league/season_model.js';
 const team=id=>FranchiseCell({franchise:franchiseById(id)});
 const points=n=>n==null?EN_DASH:n.toFixed(1);
 const chip=r=>r?h('span',{class:'gd-chip gd-'+r.toLowerCase()},{W:'Won',L:'Lost',T:'Tied'}[r]):'Not played yet';
 export function VerifiedScores(snapshot,viewingId,selectedWeek,onWeek){
-  const last=lastWeek(snapshot),week=Math.min(Math.max(1,selectedWeek),last),post=week>snapshot.throughWeek,final=isFinal(snapshot,week);
+  const last=lastWeek(snapshot),week=Math.min(Math.max(1,selectedWeek),last),post=isPostseason(snapshot,week),final=isFinal(snapshot,week);
   // While a week is on, a team that has started shows its score so far; nobody has won yet.
   const on=g=>weekState(snapshot,g.week)==='on',score=(g,id)=>on(g)?scoreSoFar(snapshot,g.week,id).points?.toFixed(1)??h('span',{class:'muted'},scoreSoFar(snapshot,g.week,id).words):points(pointsOf(g,id));
   const open=g=>!on(g)?'Not played yet':[g.franchiseA,g.franchiseB].some(id=>scoreSoFar(snapshot,g.week,id).started)?'In progress':'Not started',standing=w=>({final:'',on:' · in progress',open:' · not played yet'})[weekState(snapshot,w)];
@@ -21,7 +21,7 @@ export function VerifiedScores(snapshot,viewingId,selectedWeek,onWeek){
   return h('section',{class:'lg-real','aria-labelledby':'verified-scores-title',dataset:{tier:TIERS.verified.id}},
     snapshot.observedAtUtc?h('p',{class:'muted reading'},snapshot.season+' regular season · through Week '+snapshot.throughWeek+' · observed from MFL '+snapshot.observedAtUtc+' · source update time unknown. Not continuously refreshed.'):null,
     h('div',{class:'gd-weekbar'},h('label',{for:'lg-verified-week',class:'sr-only'},'Week'),
-      h('select',{class:'field',id:'lg-verified-week',on:{change:e=>onWeek(Number(e.target.value))}},Array.from({length:last},(_,i)=>h('option',{value:i+1,selected:week===i+1},'Week '+(i+1)+(i+1>snapshot.throughWeek?' · '+weekName(snapshot,i+1):'')+standing(i+1))))),
+      h('select',{class:'field',id:'lg-verified-week',on:{change:e=>onWeek(Number(e.target.value))}},Array.from({length:last},(_,i)=>h('option',{value:i+1,selected:week===i+1},'Week '+(i+1)+(isPostseason(snapshot,i+1)?' · '+weekName(snapshot,i+1):'')+standing(i+1))))),
     h('div',{class:'lg-two'},
       h('section',null,h('h3',{id:'verified-scores-title'},'Week '+week+' matchups'),games.length?DataTable({caption:'Week '+week+' teams and scores',tableClass:'lg-scoretable',rows:games,mineKey:g=>has(g,viewingId),columns:[
         ...(post?[{key:'round',label:'Game',render:round}]:[]),

@@ -152,7 +152,7 @@ test('reads: a blank salary, missing adjustments and unplayed scores are never 0
   assert.equal(c.data.teams[0].players[0].salary, null); assert.equal(c.data.teams[0].salaryTotal, null); assert.equal(a.data.teams[1].total, null); assert.equal(a.data.teams[1].rows, null);
   const cap = capRoom({ snapshot: capSnapshot({ contracts: c.data, adjustments: a.data, season: 2026 }), franchiseId: '0001' }); assert.equal(cap.room, null); assert.ok(cap.missing.length);
   const s = await reads.load('scores'); assert.equal(s.data.games[0][0].score, null); assert.equal(s.data.games[0][1].score, 101.5);
-  const live = await reads.load('liveScores'); assert.equal(live.data.games[0][0].score, null); assert.equal(live.data.games[0][1].score, 7.5);
+  const live = await reads.load('liveScores'); assert.equal(live.data.games[0][0].score, null); assert.equal(live.data.games[0][1].score, 7.5); assert.deepEqual(live.data.games[0].map((f) => f.players), [[{ id: '100', starter: false, points: 0, secondsLeft: 3600 }], null]);
   assert.equal(averageOf('CL 3| TCV 9K'), null); assert.equal(averageOf('CL 3| TCV 90K| AAV 22.5K, 40K| Y1-5K'), 22500); assert.equal(buildRoster({ league: {}, rosters: {}, players: {} }), null);
 });
 test('reads: loading, failed, unavailable, stale and signed out are each said, and an earlier copy keeps its own time', async () => {

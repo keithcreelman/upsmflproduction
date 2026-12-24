@@ -236,7 +236,9 @@ export function createReads({ phone, now = Date.now }) {
     const side = (f) => {
       const ps = arr(f.players && f.players.player); const n = known(f.score); const left = known(f.gameSecondsRemaining);
       const begun = (n !== null && n !== 0) || ps.some((p) => { const s = known(p.gameSecondsRemaining); return s !== null && s < 3600; });
-      return { id: pad4(f.id), started: begun, score: begun ? n : null, secondsLeft: left, playing: known(f.playersCurrentlyPlaying), toPlay: known(f.playersYetToPlay) };
+      // each player as MFL sent him; what his clock means is decided in live_points.js, beside this week's NFL games
+      const players = ps.map((p) => ({ id: String(p.id), starter: p.status === 'starter', points: known(p.score), secondsLeft: known(p.gameSecondsRemaining) }));
+      return { id: pad4(f.id), started: begun, score: begun ? n : null, secondsLeft: left, playing: known(f.playersCurrentlyPlaying), toPlay: known(f.playersYetToPlay), players: players.length ? players : null };
     };
     const games = arr(L.matchup).map((m) => arr(m.franchise).map(side));
     return games.length || arr(L.franchise).length ? { week: w, games, withoutOpponent: arr(L.franchise).map(side) } : null;

@@ -1,6 +1,7 @@
 // Compare: up to four players side by side, any positions. Scores use everyone's finished weeks and never change with a page's filters.
 // The best figure is highlighted only when the players share a position, or on a row that already compares each one with his own position.
 // Pay, points for the money and contract rows are never highlighted: cheaper or longer isn't better by itself.
+import {weeksText} from '../standings/as_of.js';
 import { h } from '../../lib/dom.js';
 import { s } from '../../lib/svg.js';
 import { Money } from '../money/money.js';
@@ -50,7 +51,7 @@ export function PlayerCompare({ snapshot, franchiseId }) {
     const add = PlayerPicker({ id: 'compare-add', label: 'Add a player', index, exclude: (p) => picks.has(p.id), onPick: (p) => { picks.add(p.id); draw(true); } });
     const head = h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, h('td', { role: 'cell' }, h('span', { class: 'sr-only' }, 'Measure')), list.map((p) => h('th', { scope: 'col', role: 'columnheader' }, Card(p, bio.get(p.id), { onOpen: open, under: h('small', null, p.franchiseId ? teamName(p.franchiseId) : 'Free agent'),
       end: h('button', { type: 'button', class: 'pp-x', 'aria-label': `Remove ${playerName(p)}`, on: { click: () => { picks.remove(p.id); draw(true); } } }, '×') })))));
-    const weeks = `Weeks 1–${index.regularThrough}`, inWeek = (i) => index.through + 1 + i;
+    const weeks = weeksText(1, index.regularThrough), inWeek = (i) => index.through + 1 + i;
     const table = !list.length ? null : h('div', { class: 'pp-scroll', role: 'region', tabindex: '0', 'aria-label': 'Player comparison' }, h('table', { class: `pp-cmp n${list.length}`, role: 'table' }, h('caption', { class: 'sr-only' }, 'Player comparison'), head,
       group('Production', [row(`Points, ${weeks}`, (p) => (p.games ? p.points : null), one, { under: (p) => (p.games ? `${rankWords(p, p.pointsRank)}, ${p.games} ${p.games === 1 ? 'game' : 'games'}` : null) }), row('Points a game', (p) => (p.games ? p.ppg : null), one, { under: (p) => (p.games ? rankWords(p, p.ppgRank) : null) }),
         row('Against rostered players at his position', (p) => pay.get(p.id).betterThan, (v) => `Better than ${v}%`, { highlight: true }), row('Last 4 games', form, one, { under: (p) => { if (!p.games || form(p) === null) return null; const by = one(Math.abs(form(p) - p.ppg)); return by === '0.0' ? 'Same as his average' : `${form(p) > p.ppg ? '+' : '−'}${by} from his average`; } }), free('Points a game by season', trend)]),
