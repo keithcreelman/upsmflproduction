@@ -41,8 +41,38 @@
   // though the real week arrives moments later — misreading/miswriting a
   // just-submitted lineup as "no_record" on the very next load.
   function projSettled() { return !!(M.state.lineupProj && M.state.lineupProj.loaded); }
-  // Optimal-lineup score: projection (no-projection sorts last).
-  function projScore(r) { var p = projFor(r.id); return p == null ? -1 : p; }
+  // Optimal needs three things for THIS week, or it would suggest a wrong lineup with full confidence: the week itself (the worker's answer), its
+  // kickoffs (without them nobody reads as locked and a player whose game has started would be moved, canon §B4) and its projections (MFL's default
+  // list rolls to NEXT week once this week's first game starts; reconcileProjWeek reads the right one). "" = ready, otherwise what to tell the owner.
+  function optimalNotReady() {
+    var wk = M.state.lineupWeek, ko = M.state.lineupKickoffs;
+    if (!wk || !M.state.lineupWeekFromWorker) return "This week hasn’t loaded yet. Try Optimal again in a moment.";
+    if (!ko || !Object.keys(ko).length || M.state.lineupKickoffsFor !== wk) return "Game times haven’t loaded, so Optimal can’t tell who is locked. Try again in a moment.";
+    if (!projLoaded() || M.state.lineupProjWeek !== wk) return "Week " + wk + " projections haven’t loaded. Try Optimal again in a moment.";
+    return "";
+  }
+  // Ask again for whichever of those reads is missing (each is normally asked once a week, so a failed one would stay failed).
+  function retryOptimalReads() {
+    var wk = M.state.lineupWeek, ko = M.state.lineupKickoffs;
+    if (!wk || !M.state.lineupWeekFromWorker) loadLiveWeek();
+    else if (!ko || !Object.keys(ko).length) { M.state.lineupKickoffsFor = null; loadKickoffs(); }
+    else if (M.state.lineupProj && M.state.lineupProj.loaded) {
+      if (!projLoaded()) { M.state.lineupProj = null; M.state.lineupProjWeekFixedFor = null; loadProjections(); }
+      else { M.state.lineupProjWeekFixedFor = null; reconcileProjWeek(); }
+    }
+  }
+  // The best lineup by projection as a draft to review: { draft } or { why }. site/shared/lineup_flex.js does the choosing. Nothing is sent.
+  function optimalDraft(rows, draft) {
+    var why = FLEX ? optimalNotReady() : "Optimal didn’t load. Reload the page and try again.";
+    if (why) return { why: why };
+    var byId = rowsById(rows), now = {};
+    SLOTS.forEach(function (s) { if (draft[s.id]) now[draft[s.id]] = 1; });
+    var started = Object.keys(now).filter(function (pid) { return byId[pid] && byId[pid].locked; }).map(function (pid) { return byId[pid]; });
+    var best = FLEX.optimal(SLOTS, rows.filter(function (r) { return r.eligible && !r.locked; }).map(function (r) {
+      return { id: r.id, group: r.group, value: projFor(r.id), now: !!now[r.id] };
+    }), started);
+    return best.unplaced.length ? { why: "Your lineup has more started players at a position than MFL allows, so Optimal can’t build around it." } : { draft: best.draft };
+  }
   // League-wide positional rank by projection (cached): { pid: { rank, group } }.
   function posRankMap() {
     if (M.state.lineupProjRank) return M.state.lineupProjRank;
@@ -896,8 +926,15 @@
     }
     var af = document.getElementById("ups-m-lu-autofill");
     if (af) af.addEventListener("click", function () {
-      M.state.lineupSlots = FO.autoFillSlots(rows, projLoaded() ? projScore : null, draft, rowsById(rows));
-      M.state.lineupSeed = projLoaded() ? "proj" : "user";
+      var best = optimalDraft(rows, draft);
+      if (best.why) {   // the lineup on screen stays exactly as it is; a read that failed is asked for again
+        M.state.lineupMessage = { kind: "info", text: best.why };
+        retryOptimalReads();
+        renderRoute();
+        return;
+      }
+      M.state.lineupSlots = best.draft;
+      M.state.lineupSeed = "proj";
       M.state.lineupMessage = null;
       renderRoute();
     });

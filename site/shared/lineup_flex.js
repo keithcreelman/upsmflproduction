@@ -17,6 +17,7 @@
      pickAccepts(slot, group)       may this player GROUP be chosen for this slot? (the slot's own positions, as before)
      arrange(draft, rowOf, kickoffOf, slots)  -> a new draft { slotId: pid }, flex slots holding the latest games
      rangeProblems(draft, rowOf, slots)       -> { errors: [text], count }   MFL's ranges, not slot labels
+     optimal(slots, players, started)         -> { draft, unplaced }   the best lineup by projection; the ONE engine behind every Optimal button
    rowOf(pid) -> a row with .group, or null; kickoffOf(row) -> unix seconds (0 / null = unknown or no game). */
 (function (global) {
   "use strict";
@@ -149,7 +150,39 @@
     return { errors: errors, count: errors.length };
   }
 
-  var api = { RANGES: RANGES, pickAccepts: pickAccepts, arrange: arrange, rangeProblems: rangeProblems };
+  // The best legal lineup by projection: the engine behind Optimal on the phone app, Game Day and UPS 2.0. It only suggests; nothing here sends anything.
+  //   started  the starters whose NFL game has begun: [{ id, group }]. Each one stays a starter (canon §B4). The PLAYER is locked, not the slot he
+  //            is shown in: MFL saves a list of starters, so he moves into his own position's slot when it is free. Holding him in a Flex he didn't
+  //            need left a better bench player out (found 2026-12-24).
+  //   players  everyone who may still be put in: [{ id, group, value, now }]. value = projection, null when there is none (ranked after every known
+  //            number, a negative one included); now = starting at the moment (an exact tie keeps the current starter).
+  // Why this is the best: a position's best player always belongs in that position's own slot, and the Flex slots then take the best of the rest,
+  // the slot that also takes a QB last. tests/lineup_optimal.test.mjs checks it against every legal combination.
+  // unplaced = started players no slot can take (a lineup MFL's ranges don't allow). Never dropped quietly: the caller must not use the draft then.
+  function optimal(slots, players, started) {
+    var draft = {}, used = {}, unplaced = [];
+    var fixed = slots.filter(function (s) { return !s.flex; }), flex = slots.filter(function (s) { return s.flex; });
+    flex = flex.filter(function (s) { return s.accepts.indexOf("QB") === -1; }).concat(flex.filter(function (s) { return s.accepts.indexOf("QB") !== -1; }));
+    var order = fixed.concat(flex);
+    function put(s, id) { draft[s.id] = String(id); used[id] = 1; }
+    (started || []).forEach(function (p) {
+      if (used[p.id]) return;
+      var s = order.filter(function (x) { return !draft[x.id] && x.accepts.indexOf(p.group) !== -1; })[0];
+      if (s) put(s, p.id); else unplaced.push(String(p.id));
+    });
+    function known(p) { return typeof p.value === "number" && isFinite(p.value); }
+    var pool = (players || []).slice().sort(function (a, b) {
+      if (known(a) !== known(b)) return known(a) ? -1 : 1;
+      return (known(a) ? b.value - a.value : 0) || (b.now ? 1 : 0) - (a.now ? 1 : 0) || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
+    });
+    order.forEach(function (s) {
+      if (draft[s.id]) return;
+      for (var i = 0; i < pool.length; i++) if (!used[pool[i].id] && s.accepts.indexOf(pool[i].group) !== -1) { put(s, pool[i].id); return; }
+    });
+    return { draft: draft, unplaced: unplaced };
+  }
+
+  var api = { RANGES: RANGES, pickAccepts: pickAccepts, arrange: arrange, rangeProblems: rangeProblems, optimal: optimal };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.UPS_LINEUP_FLEX = api;
 })(typeof window !== "undefined" ? window : this);

@@ -322,7 +322,7 @@
 <script src="../shared/live_scoring.js"></script>
 <script src="../shared/injury_overrides.js"></script>
 <script src="../shared/injury_status.js?v=2026.10.17.2"></script>
-<script src="../shared/lineup_flex.js?v=2026.11.13.1"></script>
+<script src="../shared/lineup_flex.js?v=2026.12.24.1"></script>
 <script src="../shared/lineup_result_modal.js?v=2026.11.13.1"></script>
 <script>
 (function () {
@@ -479,14 +479,7 @@
       // real week is known, re-fetch ONCE, pinned explicitly to liveWeek, and
       // replace the map -- same fix as the #1112 scoreboard bug, one level
       // up the stack.
-      if (STATE.liveWeek && STATE.projWeek && STATE.projWeek !== STATE.liveWeek) {
-        fetchJson(mflExportUrl("projectedScores", { W: STATE.liveWeek })).then(function (pj) {
-          if (!pj || !pj.projectedScores) return;
-          STATE.proj = parseProj(pj);
-          STATE.projWeek = parseInt((pj.projectedScores && pj.projectedScores.week) || 0, 10) || 0;
-          render();
-        });
-      }
+      if (STATE.liveWeek && STATE.projWeek && STATE.projWeek !== STATE.liveWeek) loadWeekProjections();
       // Per-player kickoff times for THIS week, so the lineup editor can lock
       // a slot the moment its player's own game starts (canon §B4, added
       // 2026-08-15: "Locks are per player, at his own NFL kickoff. Once his
@@ -497,12 +490,7 @@
       // above. LS.parseKickoffs() is the same parser the Live tab already
       // trusts for "Sun 1:00 PM" labels; isKickedOff()/buildRows() below read
       // STATE.kickoffs once it lands.
-      if (STATE.liveWeek) {
-        fetchJson(mflExportUrl("nflSchedule", { W: STATE.liveWeek })).then(function (schedJson) {
-          STATE.kickoffs = LS.parseKickoffs(schedJson);
-          render();
-        });
-      }
+      if (STATE.liveWeek) loadWeekKickoffs();
       // Teams on a BYE in the lineup week (Keith 2026-10-06: Nick Bolton, KCC,
       // sat in a Week 5 slot with no cue, and MFL rejected the whole lineup —
       // "League rules forbid starting players on a Bye week"). MFL's own
@@ -732,8 +720,6 @@
       return row;
     });
   }
-  // Optimal lineup by projection (no-projection sorts last).
-  function optScore(r) { var p = projFor(r.id); return p == null ? -1 : p; }
   // A slot's own draft entry, filtered to the ones LOCKED right now. Shared by
   // Optimal (which must never move a locked player) and Clear (which must
   // never blank one out from under him).
@@ -745,27 +731,45 @@
     });
     return out;
   }
-  // currentDraft/byId let Optimal see who is LOCKED and where: those slots are
-  // seeded first and never touched, and locked players are dropped from every
-  // candidate pool so a locked bench player can't be "optimal-filled" into a
-  // still-open slot either (Keith 2026-09-19: Greg Rousseau, kicked off a full
-  // day earlier, was still freely movable).
+  function loadWeekProjections() {
+    fetchJson(mflExportUrl("projectedScores", { W: STATE.liveWeek })).then(function (pj) {
+      if (!pj || !pj.projectedScores) return;
+      STATE.proj = parseProj(pj);
+      STATE.projWeek = parseInt((pj.projectedScores && pj.projectedScores.week) || 0, 10) || 0;
+      render();
+    });
+  }
+  function loadWeekKickoffs() {
+    fetchJson(mflExportUrl("nflSchedule", { W: STATE.liveWeek })).then(function (schedJson) {
+      STATE.kickoffs = LS.parseKickoffs(schedJson);
+      render();
+    });
+  }
+  // Ask again for whichever read Optimal is missing (each is normally asked once, so a failed one would stay failed).
+  function retryOptimalReads() {
+    if (!STATE.liveWeek) return;
+    if (!STATE.kickoffs || !Object.keys(STATE.kickoffs).length) loadWeekKickoffs(); else loadWeekProjections();
+  }
+  // Optimal needs this week's kickoffs (without them nobody reads as locked, and a player whose game has started would be moved, canon §B4) and
+  // this week's projections (MFL's default list rolls to NEXT week once this week's first game starts). "" = ready, else what to tell the owner.
+  function optimalNotReady() {
+    if (!STATE.lineupWeek || !STATE.liveWeek) return "This week hasn’t loaded yet. Reload the page, then try Optimal again.";
+    if (!STATE.kickoffs || !Object.keys(STATE.kickoffs).length) return "Game times haven’t loaded, so Optimal can’t tell who is locked. Try again in a moment.";
+    if (!STATE.proj || !Object.keys(STATE.proj).length || STATE.projWeek !== STATE.lineupWeek) return "Week " + STATE.lineupWeek + " projections haven’t loaded. Try Optimal again in a moment.";
+    return "";
+  }
+  // The best lineup by projection as a draft to review: { draft } or { why }. site/shared/lineup_flex.js does the choosing, the same engine as the
+  // phone apps: a started player stays a starter but isn't tied to the slot he is shown in. Nothing is sent.
   function autoFill(rows, currentDraft, byId) {
-    currentDraft = currentDraft || {}; byId = byId || {};
-    var byG = {};
-    rows.forEach(function (r) { if (eligibleRow(r) && !r.locked) { var g = posGroup(r.pos); (byG[g] = byG[g] || []).push(r); } });
-    Object.keys(byG).forEach(function (g) { byG[g].sort(function (a, b) { return optScore(b) - optScore(a); }); });
-    var used = {}, draft = {};
-    var locked = lockedDraftEntries(currentDraft, byId);
-    SLOTS.forEach(function (sl) { if (locked[sl.id]) { draft[sl.id] = locked[sl.id]; used[locked[sl.id]] = 1; } });
-    function take(accepts) {
-      var best = null;
-      accepts.forEach(function (g) { (byG[g] || []).forEach(function (r) { if (!used[r.id] && (!best || optScore(r) > optScore(best))) best = r; }); });
-      if (best) { used[best.id] = 1; return best.id; } return "";
-    }
-    SLOTS.forEach(function (sl) { if (!sl.flex && !draft[sl.id]) draft[sl.id] = take(sl.accepts); });
-    SLOTS.forEach(function (sl) { if (sl.flex && !draft[sl.id]) draft[sl.id] = take(sl.accepts); });
-    return draft;
+    var why = FLEX ? optimalNotReady() : "Optimal didn’t load. Reload the page and try again.";
+    if (why) return { why: why };
+    var now = {};
+    SLOTS.forEach(function (sl) { if (currentDraft && currentDraft[sl.id]) now[currentDraft[sl.id]] = 1; });
+    var started = Object.keys(now).filter(function (pid) { return byId[pid] && byId[pid].locked; }).map(function (pid) { return { id: pid, group: posGroup(byId[pid].pos) }; });
+    var best = FLEX.optimal(SLOTS, rows.filter(function (r) { return eligibleRow(r) && !r.locked; }).map(function (r) {
+      return { id: r.id, group: posGroup(r.pos), value: projFor(r.id), now: !!now[r.id] };
+    }), started);
+    return best.unplaced.length ? { why: "Your lineup has more started players at a position than MFL allows, so Optimal can’t build around it." } : { draft: best.draft };
   }
   function validate(draft, byId) {
     draft = draft || {};
@@ -1385,7 +1389,11 @@
       });
     });
     var af = document.getElementById("gd-autofill");
-    if (af) af.addEventListener("click", function () { STATE.slots = autoFill(rows, draft, byId); STATE.slotsEdited = false; STATE.message = null; rerender(); });
+    if (af) af.addEventListener("click", function () {
+      var best = autoFill(rows, draft, byId);
+      if (best.why) { STATE.message = { kind: "info", text: best.why }; retryOptimalReads(); rerender(); return; }   // the lineup on screen stays as it is
+      STATE.slots = best.draft; STATE.slotsEdited = false; STATE.message = null; rerender();
+    });
     var clr = document.getElementById("gd-clear");
     // Clear keeps only the LOCKED slots -- wiping one out from under an
     // already-kicked-off player would leave his slot empty with no legal way
