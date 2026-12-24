@@ -27,6 +27,8 @@ const WEEK = is(/^(?:[1-9]|1[0-8])$/);
 const TEAM = is(/^00(?:0[1-9]|1[0-2])$/);
 const PLAYER = is(/^\d{1,7}$/);
 const PLAYERS = is(/^\d{1,7}(?:,\d{1,7}){0,79}$/);
+const NFL = is(/^[A-Z]{2,3}$/);                // an NFL team's code, or ALL
+const GROUPS = is(/^(?:QB|RB|WR|TE|PK|PN|DL|LB|DB)$/);
 const ONE = is(/^1$/);
 const FRESH = is(/^\d{13}$/);        // the page's own "don't give me a stored copy" stamp
 
@@ -34,7 +36,7 @@ const FRESH = is(/^\d{13}$/);        // the page's own "don't give me a stored c
 const EXPORTS = {
   league: {}, rosters: { FRANCHISE: TEAM, _: FRESH }, salaryAdjustments: {}, players: { DETAILS: ONE, PLAYERS }, weeklyResults: { W: WEEK, _: FRESH }, playerScores: { W: WEEK },
   projectedScores: { W: WEEK }, liveScoring: { W: WEEK, DETAILS: ONE }, schedule: {}, nflSchedule: { W: (v) => v === 'ALL' || WEEK(v) }, nflByeWeeks: {}, leagueStandings: {},
-  playoffBrackets: {}, playoffBracket: { BRACKET_ID: is(/^\d{1,3}$/) }, transactions: {}, futureDraftPicks: {}, freeAgents: {},
+  playoffBrackets: {}, playoffBracket: { BRACKET_ID: is(/^\d{1,3}$/) }, transactions: {}, futureDraftPicks: {}, freeAgents: {}, tradeBait: { INCLUDE_DRAFT_PICKS: ONE },
 };
 
 // Each route was read in the league server's code (worker/src/index.js on this branch) and follows no path to a table write, a league write or a post.
@@ -52,8 +54,23 @@ const ROUTES = {
   '/api/player-weekly-box': { fields: { L: LEAGUE, season: SEASON, mfl_id: PLAYER }, need: ['season', 'mfl_id'] },
   // One player's finished seasons, and every player's season sums at one position (worker/src/player_seasons.js, position_season_stats.js on main). Both only select.
   '/api/player-seasons': { fields: { L: LEAGUE, mfl_id: PLAYER }, need: ['mfl_id'] },
-  '/api/position-season-stats': { fields: { L: LEAGUE, season: SEASON, through: WEEK, group: is(/^(?:QB|RB|WR|TE|PK|PN|DL|LB|DB)$/) }, need: ['season', 'through', 'group'] },
+  '/api/position-season-stats': { fields: { L: LEAGUE, season: SEASON, through: WEEK, group: GROUPS }, need: ['season', 'through', 'group'] },
   '/api/hot-cold': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'] },
+  // NFL scores, one game, depth charts and news (worker/src/nfl_scoreboard.js, nfl_research.js, nfl_reported.js): public pages, read and passed on. No table is touched.
+  '/api/nfl-scoreboard': { fields: { season: SEASON, week: WEEK, type: is(/^[23]$/) }, need: ['season', 'week'] },
+  '/api/nfl-game': { fields: { season: SEASON, event: is(/^\d{6,12}$/) }, need: ['event'] },
+  '/api/nfl-depth': { fields: { season: SEASON, team: NFL }, need: ['season', 'team'] },
+  '/api/nfl-news': { fields: { season: SEASON, team: NFL }, need: ['season'] },
+  '/api/nfl-reported': { fields: { season: SEASON, part: is(/^(?:social|teams)$/) }, need: ['season', 'part'] },
+  // MFL's scoring rules, and MFL's own list of how one player scored in one week (scoring_rules.js; the detailed report, read and passed on).
+  '/api/scoring-rules': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'] },
+  '/api/mfl-detailed': { fields: { L: LEAGUE, YEAR: SEASON, P: PLAYER, W: WEEK }, need: ['YEAR', 'P', 'W'] },
+  // Points allowed by position, one team's detail, and the schedule ahead (fpa_engine.js; only selects).
+  '/api/fantasy-points-against': { fields: { L: LEAGUE, YEAR: SEASON, pos: GROUPS, week_min: WEEK, week_max: WEEK }, need: ['YEAR'] },
+  '/api/fpa-detail': { fields: { L: LEAGUE, YEAR: SEASON, team: NFL, pos: GROUPS, week_min: WEEK, week_max: WEEK }, need: ['YEAR', 'team', 'pos'] },
+  '/api/fantasy-sos': { fields: { L: LEAGUE, season: SEASON, v: is(/^2$/) }, need: ['season', 'v'] },
+  // What each team wrote beside a player on its trade block: league-wide, as today's Trade War Room shows it. Only selects.
+  '/api/trade-bait-notes': { fields: { L: LEAGUE, year: SEASON, franchiseId: TEAM }, need: ['year'] },
   // The owner's own answers (worker/src/desktop_reads.js). The league server takes the team from the sign-in, so no team can be named here.
   // Until that server has them it says 404, which is passed on as it is.
   '/api/read/cut-prices': { fields: { L: LEAGUE, YEAR: SEASON, player_id: PLAYER }, need: ['YEAR'], personal: true },
