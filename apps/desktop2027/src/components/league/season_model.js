@@ -72,6 +72,8 @@ export const currentWeek=s=>{if(s.postseason)return s.postseason.currentWeek;con
 /** The week being played or still to be played; null when the newest week here is already final. */
 export const openWeek=s=>{const w=currentWeek(s);return Number.isInteger(w)&&!isFinal(s,w)?w:null;};
 export const allGames=s=>[...s.matchups,...(s.regular?.games??[]),...(plan(s)?[...plan(s).byWeek].filter(([w])=>!isFinal(s,w)).flatMap(([,list])=>list):[]),...(s.postseason?.completed??[]),...(s.postseason?.upcoming??[])];
+/** One week's games, played or not. */
+export const gamesOf=(s,week)=>allGames(s).filter(g=>g.week===week);
 export const lastWeek=s=>Math.max(s.throughWeek,...allGames(s).map(g=>g.week));
 // finalThrough comes with a live update. It is how the season's last week becomes final: there is no later week to move on to.
 // regular: finished regular-season weeks the standings don't have yet. Their results are final; the standings page waits for the league's own table.

@@ -163,6 +163,14 @@ export function pointsAllowed(answer) {
   const weeks = list(answer.weeksUsed).map(Number).filter(Number.isInteger);
   return { teams: out, prior: answer.priorSeason === true, season: num(answer.ratingYear), from: weeks.length ? Math.min(...weeks) : null, to: weeks.length ? Math.max(...weeks) : null };
 }
+/** Each NFL team's spread (its own line: minus is favored), the game's total and the forecast, by team code. null where the answer has none. */
+export function gameNotes(answer, week) {
+  if (answer?.week != null && Number(answer.week) !== week) return null;
+  const teams = {}, sky = (w) => { if (!w || typeof w !== 'object') return null; if (w.neutral) return null; if (w.dome) return 'Indoors';
+    const temp = num(w.tempF), wind = num(w.windMph), words = typeof w.summary === 'string' && w.summary ? w.summary : null, out = [temp === null ? null : temp + '°F', words, wind === null ? null : 'wind ' + wind + ' mph'].filter(Boolean); return out.length ? out.join(', ') : null; };
+  for (const [team, g] of Object.entries(answer?.matchups ?? {})) teams[nflTeam(team)] = Object.freeze({ spread: num(g?.spread), total: num(g?.total), sky: sky(answer.weather?.[team]) });
+  return Object.keys(teams).length ? { week, teams } : null;
+}
 /** The games he still has in this fantasy season, each with what that defense allows to his position (null when it isn't known). */
 export function nextGames(player, games, allowed, after) {
   if (!player.team || !games) return [];

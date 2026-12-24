@@ -279,7 +279,8 @@ function weekPart(s, read, nfl, injured) {
     const all = f.players?.length ? f.players.map((p) => ({ ...line(p), starter: p.starter })) : null, begun = (p) => ['playing', 'over', 'final'].includes(p.state);
     // a player on a bye has a clock at zero too, so with the players here a team has started only when one of them has, or it has points
     const started = f.started === true && (!all || Boolean(f.score) || all.some(begun));
-    return { franchiseId: f.id, started, points: started ? f.score : null, playing: f.playing, toPlay: f.toPlay, ...(all ? { players: all.filter((p) => p.starter).map(({ starter, ...p }) => p) } : {}) };
+    return { franchiseId: f.id, started, points: started ? f.score : null, playing: f.playing, toPlay: f.toPlay, secondsLeft: f.secondsLeft ?? null,
+      ...(all ? { players: all.filter((p) => p.starter).map(({ starter, ...p }) => p), bench: all.filter((p) => !p.starter).map(({ starter, ...p }) => p) } : {}) };
   }) };
 }
 

@@ -7,10 +7,10 @@
 // `readAt` is when the shown data was read (never when a refresh was tried). A value the source left out is null, never 0 and never an empty list.
 // Built on the phone app's loader and roster model; what leaves here is reduced to league data (no owner names, contacts or messages).
 import { waiversFrom } from './answers.js';
-import { seasonGames, pointsAllowed, STAT_GROUPS } from '../data/player_stats.js';
+import { seasonGames, pointsAllowed, gameNotes, STAT_GROUPS } from '../data/player_stats.js';
 const MIN = 60 * 1000;
 export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contracts: 5 * MIN, adjustments: 5 * MIN, nextSeason: 10 * MIN, schedule: 6 * 60 * MIN, scores: 5 * MIN,
-  liveScores: MIN, standings: 10 * MIN, players: 6 * 60 * MIN, transactions: 5 * MIN, injuries: 5 * MIN, games: 5 * MIN, myBids: 2 * MIN, projections: 30 * MIN, allScores: 60 * MIN,
+  liveScores: MIN, standings: 10 * MIN, players: 6 * 60 * MIN, transactions: 5 * MIN, injuries: 5 * MIN, games: 5 * MIN, gameNotes: 30 * MIN, myBids: 2 * MIN, projections: 30 * MIN, allScores: 60 * MIN,
   // the league's own answers (answers.js): "unavailable" until the league server has them, and asked only by the page that needs one
   myOffers: MIN, addsNow: MIN, cutPrices: 5 * MIN, extensionTerms: 5 * MIN, midYear: 5 * MIN, restructures: 5 * MIN, deadlines: 60 * MIN,
   // one player's page: who he is, his earlier seasons, his weekly statistics, everyone's season statistics at his position, the NFL schedule and what defenses allow
@@ -18,7 +18,7 @@ export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contra
 const OWN = ['myOffers', 'addsNow', 'cutPrices', 'extensionTerms', 'midYear', 'restructures', 'deadlines', 'nextSeason'];
 const PERSONAL = ['myBids', ...OWN];   // the signed-in owner's own: dropped the moment the sign-in changes
 const CORE = ['league', 'rosters', 'contracts', 'adjustments'];
-const WEEKLY = ['scores', 'liveScores', 'games', 'projections', 'allScores'];
+const WEEKLY = ['scores', 'liveScores', 'games', 'gameNotes', 'projections', 'allScores'];
 export const READS = Object.freeze(Object.keys(MAX_AGE));
 
 const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
@@ -168,6 +168,8 @@ export function createReads({ phone, now = Date.now }) {
     scores: async (args, force) => { const w = await wk(args); return w ? shaped(await loader.loadWeekly(w, force), (d) => scoresOf(d, w)) : noWeek; },
     liveScores: async (args) => { const w = await wk(args); if (!w) return noWeek; const r = await U.submit.trades.liveScoring(phone.cfg, w); return r.ok ? shaped({ state: 'ok', data: r.body }, (d) => liveOf(d, w)) : { state: 'error', error: `HTTP ${r.status}` }; },
     games: async (args, force) => { const w = await wk(args); return w ? shaped(await loader.loadMatchups(w, force), (d) => (Object.keys(d.games).length ? { week: d.week, teams: d.games, lastCompleteWeek: d.lastComplete } : null)) : noWeek; },
+    // What surrounds one week's NFL games, from the same answer as their kickoffs: the point spread and game total, and the forecast. Context, never a projection.
+    gameNotes: async (args) => { const w = await wk(args); return w ? shaped(await plainRead('matchups', w, 'NFL game notes'), (d) => gameNotes(d, w)) : noWeek; },
     // MFL's projections for one week: { playerId: points }. A player it leaves out has none, which is not a zero.
     projections: async (args, force) => { const w = await wk(args); if (!w) return noWeek; return shaped(await loader.weekProjections(w, force), (d) => (Object.keys(d.all ?? {}).length ? { week: w, players: d.all } : null)); },
     // Every player's score for one week, on a UPS roster or not.

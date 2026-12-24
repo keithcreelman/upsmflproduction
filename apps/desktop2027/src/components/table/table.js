@@ -4,14 +4,15 @@
 //   columns: [{ key, label, sub? (a second, smaller line in the header), num?, id?, id0?, sortable?, render?(row) -> Node|string, sortValue?(row) }]
 //            fit: 1 or more lets Quick look hide the column when the page has no room for it, highest first. Without it the column always stays
 //            a missing value renders "Not available", never "0" and never an empty cell
-//   rows: array of objects; mineKey: (row) => boolean  marks the viewing franchise's row
+//   rows: array of objects; mineKey: (row) => boolean  marks the viewing franchise's row; rowClass: (row) => string|null  any other state a row shows;
+//         expand: (row) => Node|null  drawn across the whole table under that row (the row's own button says whether it is open)
 // Sorting announces its result once (announcer) and keeps focus on the sort button.
 import { h, clear } from '../../lib/dom.js';
 import { announce, releaseAnnouncement } from '../../core/announcer.js';
 import { icon } from '../icons.js';
 import { STATE } from '../../format/index.js';
 
-export function DataTable({ caption, region, columns, rows, sort, onSort, mineKey, foot, definitions, grouping, tableClass }) {
+export function DataTable({ caption, region, columns, rows, sort, onSort, mineKey, rowClass, expand, foot, definitions, grouping, tableClass }) {
   const state = { sort: sort ? { ...sort } : null };
   const cellClass = (c) => [c.num ? 'num' : '', c.id ? 'id' : '', c.id0 ? 'id id0' : ''].join(' ').trim();
   const sorted = () => {
@@ -43,7 +44,8 @@ export function DataTable({ caption, region, columns, rows, sort, onSort, mineKe
       } else th.append(labelOf(c));
       return th;
     }))));
-    const rowNode = (r) => h('tr', { class: mineKey && mineKey(r) ? 'mine' : null }, columns.map((c) => {
+    const more = (r) => { const node = expand?.(r); return node ? h('tr', { class: 'dt-more' }, h('td', { colspan: columns.length }, node)) : null; };
+    const rowNode = (r) => [rowOf(r), more(r)], rowOf = (r) => h('tr', { class: [mineKey && mineKey(r) ? 'mine' : null, rowClass ? rowClass(r) : null].filter(Boolean).join(' ') || null }, columns.map((c) => {
       const v = c.render ? c.render(r) : r[c.key];
       const content = v == null || v === '' ? STATE.NOT_AVAILABLE : v;
       return h(c.id0 ? 'th' : 'td', { scope: c.id0 ? 'row' : null, class: cellClass(c), 'data-column':c.key }, content);

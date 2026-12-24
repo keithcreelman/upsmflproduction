@@ -21,6 +21,8 @@ function held(name, args) { try { return live.reads.snapshot(name, args).data ??
 export const connected = () => !!live && live.connected;
 export const session = () => (live ? live.session.current() : { state: 'not_connected', signedIn: false, fid: '', why: '' });
 export const canSend = () => !!live && !!live.actions && live.actions.sending();
+/** The same read as it stands now, without asking: null when this copy isn't connected or has never read it. */
+export function heldRead(name, args) { try { return live?.connected ? live.reads.snapshot(name, args) : null; } catch { return null; } }
 /** One live read for a component: { state, data, readAt, why }, or null when this copy isn't connected. */
 export const liveRead = (name, args, opts) => (live && live.connected ? live.reads.load(name, args, opts).catch(() => null) : Promise.resolve(null));
 /** Asks the league for what a view of this owner's own team needs, once, and calls `then` if something new came back. Until then, and when nothing usable
