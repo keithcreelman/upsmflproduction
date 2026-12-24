@@ -24,6 +24,7 @@ import './planner_review.check.mjs';
 import './planner_scenarios.check.mjs';
 import './planner_live_parity.check.mjs';
 import './plans.check.mjs';
+import './plans_private.check.mjs';
 import './statistics.check.mjs';
 import './market.check.mjs';
 import './game_day.check.mjs';

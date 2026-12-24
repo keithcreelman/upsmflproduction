@@ -2,6 +2,7 @@
 // The rules are in data/planner.js and the plans in data/plans.js. Nothing here sends anything.
 import { h } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
+import { whose, placeFor } from '../../core/whose.js';
 import { announce, releaseAnnouncement } from '../../core/announcer.js';
 import { make, planStatus, seasonOf, words, known, lo, hi, usd, LIM, CAP } from '../../data/planner.js';
 import { plannerInputs } from '../../data/planner_inputs.js';
@@ -18,9 +19,9 @@ export const planHref = (page) => sectionHref(AREA, PLAN) + (page === 'plan' ? '
 export const KIND = Object.freeze({ extend: 'Extension', mym: 'Mid-year deal' });
 const DAY = 864e5;
 
-// ---------- what this visit remembers, one set for each team looked at ----------
+// ---------- what this visit remembers, one set for each person and team looked at ----------
 const views = new Map();
-export const viewOf = (franchiseId) => { if (!views.has(franchiseId)) views.set(franchiseId, { edit: null, naming: null, managing: false, scenario: null, check: null, compareOff: null, trade: null, find: { mine: '', theirs: '' }, state: '', kind: '', league: false, used: false, year: null, activity: null, tables: {} }); return views.get(franchiseId); };
+export const viewOf = (franchiseId) => { const key = `${whose()}|${franchiseId}`; if (!views.has(key)) views.set(key, { edit: null, naming: null, managing: false, scenario: null, check: null, compareOff: null, trade: null, find: { mine: '', theirs: '' }, state: '', kind: '', league: false, used: false, year: null, activity: null, tables: {} }); return views.get(key); };
 
 const made = new WeakMap();
 /** The planner for one team as the league stands now. Made again when the team is, or when the league says what is already charged to next season. */
@@ -42,7 +43,7 @@ export function openDesk(snapshot, team, draw = () => {}) {
   const plain = ({ was, n, ...m }) => m;
   const withMoves = (moves, more = {}) => E.evaluate({ ...book.plan, moves, ...more }, { now });
   const d = {
-    snapshot, team, D, E, book, index, view, now, me, Y, next: Y[1], draw,
+    snapshot, team, D, E, book, index, view, now, me, Y, next: Y[1], draw, kept: placeFor(store, me),
     /** The plan being worked on, worked out. */
     get x() { return x ??= E.evaluate(book.plan, { now }); },
     /** The same team with no moves. */
@@ -55,11 +56,11 @@ export function openDesk(snapshot, team, draw = () => {}) {
     teamOf: (id) => D.names[id] ?? 'Another team',
     /** Changes the plans. -> what else came of it, in words: each move that counted and no longer does, with the reason, each rule newly broken, and anything that couldn't be kept. */
     alter(fn) {
-      const plan = book.plan.id, before = d.x.items.filter((i) => i.ok), stops = d.x.stop, lost = book.lost.slice(); fn(); x = null;
+      const plan = book.plan.id, before = d.x.items.filter((i) => i.ok), stops = d.x.stop, lost = [...book.lost, ...book.news]; fn(); x = null;
       const same = plan === book.plan.id, now = same ? d.x.items : [], key = (i) => moveKey(i.m), counts = new Set(now.filter((i) => i.ok).map(key)), had = new Set(before.map(key));
       return [...now.filter((i, k) => !i.ok && had.has(key(i)) && !counts.has(key(i)) && now.findIndex((o) => key(o) === key(i)) === k).map((i) => `${i.m.k === 'trade' ? '' : `${d.nameOf(i.m.id, i.m.n)}: `}${moveWords(d, i.m)} no longer counts. ${i.why}`),
         ...(same ? d.x.stop.filter((t) => !stops.includes(t)).map((t, i) => (i || / already .* before this plan\./.test(t) ? t : `This breaks a rule. ${t}`)) : []),
-        ...book.lost.filter((t) => !lost.includes(t))].join(' ');
+        ...[...book.lost, ...book.news].filter((t) => !lost.includes(t))].join(' ');
     },
     /** Changes the plans, then says what came of it. */
     change(fn, said) { const also = d.alter(fn), text = [typeof said === 'function' ? said() : said, also].filter(Boolean).join(' '); if (text) say(text); },

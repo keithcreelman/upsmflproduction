@@ -3,6 +3,7 @@
 import { h, $ } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
 import { openDialog } from '../dialog/dialog.js';
+import { askSignIn, session } from '../kit/act.js';
 import { Face } from '../player/portrait.js';
 import { planHref, NameLink, Amount, moveWords, tradeWords, changeWords, countWords, shortWords, button, select, at, words, midway, LIM } from './desk.js';
 import { keepPlace } from '../../lib/keep_place.js';
@@ -15,7 +16,13 @@ export const Checks = (d) => {
     warn.length ? h('div', { class: 'fo-check' }, h('b', null, 'Check'), list(warn)) : null];
 };
 /** What was left out or changed when the plans were read back, until the owner has seen it. */
-export const Lost = (d) => (d.book.lost.length ? h('div', { class: 'fo-check fo-lost' }, h('b', null, 'Not everything you saved could be kept'), h('ul', null, d.book.lost.map((t) => h('li', null, t))), button('Got it', () => d.change(() => d.book.seenLost()), { fk: 'fo-lost' })) : null);
+/** Nobody is signed in, so nothing anyone saved is shown. */
+const Away = (d) => { if (!d.book.away) return null; const s = session(), checking = s.state === 'checking'; return h('div', { class: 'fo-check fo-away' }, h('b', null, checking ? 'Checking your sign-in…' : 'Sign in to see your saved plans'),
+  h('p', null, `${s.state === 'signed_out' || checking ? '' : `${s.why} `}Plans show only to the person who made them. What you plan now is gone when you close or reload this page.`), checking ? null : button('Sign in with MFL', (e) => askSignIn(e.currentTarget), { fk: 'fo-sign-in' })); };
+const TwoTabs = (d) => (d.book.news.length ? h('div', { class: 'fo-check fo-tabs' }, h('b', null, 'Changed in two tabs'), h('ul', null, d.book.news.map((t) => h('li', null, t))), button('Got it', () => d.book.seenNews(), { fk: 'fo-tabs' })) : null);
+/** What the owner should know about the plans shown here before working in them. */
+export const Notices = (d) => [Away(d), Lost(d), TwoTabs(d)];
+const Lost = (d) => (d.book.lost.length ? h('div', { class: 'fo-check fo-lost' }, h('b', null, 'Not everything you saved could be kept'), h('ul', null, d.book.lost.map((t) => h('li', null, t))), button('Got it', () => d.change(() => d.book.seenLost()), { fk: 'fo-lost' })) : null);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** The moves in the plan, in order. editTrade(i): opens a trade to change it. */
 export function MoveList(d, { editTrade } = {}) {
@@ -42,7 +49,7 @@ function Box(d, hide, { id }) {
   const { x } = d;
   return [h('div', { class: 'fo-box-h' }, PlanSelect(d, id), hide), h('div', { class: 'fo-box-r' }, h('b', null, words(x.room[1])), h('small', null, `room in ${d.next}`)),
     h('dl', { class: 'fo-box-d' }, h('dt', null, `${d.team.season} room`), h('dd', null, d.team.cap.room === null ? 'Not known' : words(x.room[0])), h('dt', null, `${d.next} after rookies${x.buy[1] ? ' and auction' : ''}`), h('dd', null, words(x.after[1])), h('dt', null, `Players for ${d.next}`), h('dd', null, `${x.n} of ${LIM.min} to ${LIM.max}`)),
-    Lost(d), Checks(d), MoveList(d), h('p', { class: 'fo-row' }, h('a', { class: 'ubtn pri', href: planHref('plan') }, 'Open the plan'), UndoRedo(d)), h('p', { class: 'muted' }, keptWords(d))];
+    Notices(d), Checks(d), MoveList(d), h('p', { class: 'fo-row' }, h('a', { class: 'ubtn pri', href: planHref('plan') }, 'Open the plan'), UndoRedo(d)), h('p', { class: 'muted' }, keptWords(d))];
 }
 
 // ---------- beside the page ----------

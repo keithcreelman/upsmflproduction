@@ -11,6 +11,7 @@ import {money,Name,block} from './parts.js';
 import {canStart,startAction,actionNote} from '../kit/act.js';
 import {RoomTable,planOf,plansFor} from './deals.js';
 import {say} from './desk.js';
+import {whose} from '../../core/whose.js';
 const SIDES=[['offense','Offense','QB, RB, WR and TE'],['defense','Defense, kickers and punters','DL, LB, DB, PK and PN']],picked=new Map();   // this visit's picks, by franchise
 // The rank every page shows. Prices put tied players in name order, so one tied across a price line can be priced a line lower: that is said.
 const unranked=r=>['PK','PN'].includes(r.pos);
@@ -20,7 +21,7 @@ export function TagsView(snapshot,team){
  const {season,ahead,open}=team.off,cycle=team.season+1,board=tagBoard(snapshot,cycle),by=calendarDay(snapshot,cycle,'tagDeadline');
  // Once MFL opens the season, last season's ending contracts are over and MFL lists no terms for them.
  if(!ahead)return [block('Tags for '+season,h('p',{class:'muted'},'MFL no longer lists the contracts that ended, so tag prices can’t be shown here yet.'))];
- const list=team.rows.filter(r=>r.actions.some(a=>a.key==='tag')),unsided=list.filter(r=>!r.tag.side),out=h('div'),picks=picked.get(team.franchiseId)??{};picked.set(team.franchiseId,picks);
+ const list=team.rows.filter(r=>r.actions.some(a=>a.key==='tag')),unsided=list.filter(r=>!r.tag.side),out=h('div'),mine=whose()+'|'+team.franchiseId,picks=picked.get(mine)??{};picked.set(mine,picks);
  for(const [side] of SIDES)if(!list.some(r=>r.id===picks[side]))delete picks[side];
  const table=([side,title,who])=>{
   const rows=list.filter(r=>r.tag.side===side).sort((a,b)=>(b.tag.price??-1)-(a.tag.price??-1)||a.name.localeCompare(b.name));

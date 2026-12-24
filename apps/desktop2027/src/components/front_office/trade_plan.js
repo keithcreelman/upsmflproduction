@@ -1,21 +1,20 @@
 // Plan a trade: both sides, with both teams' room before and after, without leaving the plan. It is only ever a move in a plan: nothing is offered, and the
 // other team never sees it. A trade that can be offered now is built in Market with the same picks, players and traded-salary limits.
 import { h } from '../../lib/dom.js';
-import { store } from '../../core/store.js';
 import { newId } from '../../data/plans.js';
 import { pickKey } from '../../data/planner.js';
 import { SIM_FRANCHISES } from '../../data/sim_franchises.js';
 import { sectionHref } from '../kit/kit.js';
 import { planHref, goTo, H, button, select, small, say, words, lo, usd, table, pickWords, typed, byPay, CAP } from './desk.js';
 
-const key = (d) => `plans.trade.${d.me}`, others = (d) => SIM_FRANCHISES.filter((f) => f.id !== d.me);
+const key = (d) => d.kept.key(`plans.trade.${d.me}`), others = (d) => SIM_FRANCHISES.filter((f) => f.id !== d.me);
 const blank = (d, fid) => ({ k: 'trade', tid: newId(), fid: fid ?? others(d)[0].id, out: [], in: [], po: [], pi: [], cs: 0, cg: 0 });
-/** The trade being put together. Kept in this browser, so leaving the page doesn't lose it. */
+/** The trade being put together. Kept in this browser for the person signed in, so leaving the page doesn't lose it. */
 function current(d) {
-  if (!d.view.trade) { const t = store.get(key(d), null); d.view.trade = t && Array.isArray(t.out) && Array.isArray(t.in) && Array.isArray(t.po) && Array.isArray(t.pi) && others(d).some((f) => f.id === t.fid) ? t : blank(d); }
+  if (!d.view.trade) { const t = d.kept.store.get(key(d), null); d.view.trade = t && Array.isArray(t.out) && Array.isArray(t.in) && Array.isArray(t.po) && Array.isArray(t.pi) && others(d).some((f) => f.id === t.fid) ? t : blank(d); }
   return d.view.trade;
 }
-const keep = (d) => store.set(key(d), d.view.trade);
+const keep = (d) => d.kept.store.set(key(d), d.view.trade);
 /** Opens the builder with something already in it: a player, the other team, or a trade from the plan to change. */
 export function startTrade(d, { fid, in: get = [], out = [], edit } = {}) {
   if (edit !== undefined) d.view.trade = { ...JSON.parse(JSON.stringify(d.book.plan.moves[edit])), edit };

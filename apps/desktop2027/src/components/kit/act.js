@@ -9,18 +9,24 @@ import { openAction } from './kit.js';
 import { openSignIn } from '../league/sign_in.js';
 import { LEAGUE } from '../../data/league_now.js';
 import { setLeagueAnswers } from '../../data/league_answers.js';
+import { setWhose, whoseChanged } from '../../core/whose.js';
 import { capRoom } from '../../data/cap_room.js';
 import { moneyExact, timeLabel } from '../../format/index.js';
 
 let live = null, reread = null;
 /** l: the page's live session. again: reads the league again and redraws the pages; asked after every send. */
-export const setLive = (l, again = null) => { live = l; reread = again; setLeagueAnswers(l && l.connected ? held : null); };
+export const setLive = (l, again = null) => {
+  live = l; reread = again; setLeagueAnswers(l && l.connected ? held : null);
+  setWhose(l?.connected ? () => { const s = l.session.current(); return s.signedIn ? s.fid : ''; } : null); if (l?.connected) l.session.subscribe?.(whoseChanged);
+};
 /** What was already read under that name, without asking. */
 function held(name, args) { try { return live.reads.snapshot(name, args).data ?? null; } catch { return null; } }
 /** Whether this copy can ask the league at all. */
 export const connected = () => !!live && live.connected;
 export const session = () => (live ? live.session.current() : { state: 'not_connected', signedIn: false, fid: '', why: '' });
 export const canSend = () => !!live && !!live.actions && live.actions.sending();
+/** Checks the sign-in again and, when nobody is signed in, opens the sign-in panel. */
+export const askSignIn = async (opener) => { if (!connected()) return null; const s = await live.session.check(); return s.signedIn ? null : openSignIn({ live, opener }); };
 /** The same read as it stands now, without asking: null when this copy isn't connected or has never read it. */
 export function heldRead(name, args) { try { return live?.connected ? live.reads.snapshot(name, args) : null; } catch { return null; } }
 /** One live read for a component: { state, data, readAt, why }, or null when this copy isn't connected. */

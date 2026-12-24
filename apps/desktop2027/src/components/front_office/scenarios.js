@@ -8,7 +8,7 @@ import { officeTeam } from '../../data/cap_team.js';
 import { plural } from '../../format/index.js';
 import { H, Tag, button, select, small, say, words, known, usd, at, table, midway, moveWords, tradeWords, pickWords, changeWords, signedWords, planHref, goTo, openDesk, savedView, savedOn as savedAt } from './desk.js';
 import { cell, seasonTable } from './plan_page.js';
-import { Lost } from './plan_panel.js';
+import { Notices } from './plan_panel.js';
 
 const dayOf = (ms) => at(ms).split(', ').slice(0, 2).join(', '), quoted = (n) => `“${n ?? 'Not named'}”`, savedOn = (s) => `${savedAt(s)}${s.from ? `, from ${quoted(s.from)}` : ''}`;
 /** The one line that asks for a name, on My plan and on Saved scenarios. */
@@ -101,7 +101,7 @@ function One(desk, s) {
 }
 export function Saved(d) {
   const s = d.book.saved.find((z) => z.id === d.view.scenario); if (s) return One(d, s);
-  return [h('div', { class: 'fo-row fo-planbar' }, button(`Save ${quoted(d.book.plan.n)} as a scenario`, () => { d.show({ saving: true }); $('#fo-scenario-name')?.focus(); }, { variant: 'pri', disabled: d.view.saving, fk: 'fo-save-scenario' })), SaveAs(d), Lost(d), h('p', { class: 'muted' }, 'A scenario keeps its moves, prices, date and results exactly as they were, so it isn’t a current plan. Checking it against today never changes it.'),
+  return [h('div', { class: 'fo-row fo-planbar' }, button(`Save ${quoted(d.book.plan.n)} as a scenario`, () => { d.show({ saving: true }); $('#fo-scenario-name')?.focus(); }, { variant: 'pri', disabled: d.view.saving, fk: 'fo-save-scenario' })), SaveAs(d), Notices(d), h('p', { class: 'muted' }, 'A scenario keeps its moves, prices, date and results exactly as they were, so it isn’t a current plan. Checking it against today never changes it.'),
     d.book.saved.length ? h('ul', { class: 'fo-saved' }, d.book.saved.map((z) => { const c = d.book.checksOf(z.id)[0], hurt = missingParts(z.snap).length > 0, past = !hurt && seasonOf(z.snap) !== SEASON, then = hurt ? null : thenWords(z.snap.res); return h('li', null, h('div', null, h('button', { type: 'button', class: 'fo-nm', on: { click: () => open(d, z.id) } }, z.n ?? 'Not named'), small(`${savedOn(z)}. Not a current plan.`)), hurt ? h('div', null, h('small', { class: 'fo-warn' }, 'Part of it is missing')) : h('div', null, h('b', null, words(z.snap.res.room[1])), small(`${savedView(d, z).next} room then`), then ? h('small', { class: 'fo-warn' }, then) : null),
       h('div', null, c ? [Tag(`Checked ${dayOf(c.at)}`), small(c.found.length ? `${plural(c.found.length, 'change')} found` : 'Nothing had changed')] : Tag(hurt || past ? 'Can’t be checked' : 'Not checked since')), past ? button('Open', () => open(d, z.id), { name: `Open: ${z.n ?? 'Not named'}` }) : hurt ? button('See what’s missing', () => open(d, z.id), { name: `See what’s missing: ${z.n ?? 'Not named'}` }) : button('Check against today', () => check(d, z), { name: `Check against today: ${z.n}` })); })) : h('p', null, 'No saved scenarios yet.')];
 }

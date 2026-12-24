@@ -5,6 +5,7 @@ import { Page } from '../../screens/shared.js';
 import { keepPlace } from '../../lib/keep_place.js';
 import { SectionTabs, sectionFrom, sectionHref, sectionSlug } from '../kit/kit.js';
 import { askLeague } from '../kit/act.js';
+import { whose } from '../../core/whose.js';
 import { officeTeam } from '../../data/cap_team.js';
 import { snapshotDateLabel } from '../../format/index.js';
 import { openDesk, select } from './desk.js';
@@ -23,25 +24,26 @@ const picked = new Map();   // the player last chosen under Contract Actions, fo
 const typing = (n) => /^(INPUT|SELECT|TEXTAREA)$/.test(n?.tagName);
 
 export function FrontOffice(snapshot, franchise) {
-  const active = sectionFrom(SECTIONS), planning = active === SECTIONS[1], at = planning ? planPage() : null, me = franchise.id;
+  const active = sectionFrom(SECTIONS), planning = active === SECTIONS[1], at = planning ? planPage() : null, me = franchise.id, chose = () => `${whose()}|${me}`;
   const head = h('div', { class: 'fo-head' }), body = h('div', { class: 'fo-body' }), title = h('h2', { id: 'fo-panel-title', class: 'sr-only' }, active);
   const desk = () => openDesk(snapshot, officeTeam(snapshot, me), () => refresh());
   let d = desk();
-  const draw = { [SECTIONS[0]]: () => RosterTab(d), [SECTIONS[1]]: () => PlanTab(d, at), [SECTIONS[2]]: () => ActionsTab(d, { selected: picked.get(me), onSelect: (id) => picked.set(me, id) }), [SECTIONS[3]]: () => PicksTab(d), [SECTIONS[4]]: () => AdjustmentsTab(d), [SECTIONS[5]]: () => ActivityTab(d) }[active];
+  const draw = { [SECTIONS[0]]: () => RosterTab(d), [SECTIONS[1]]: () => PlanTab(d, at), [SECTIONS[2]]: () => ActionsTab(d, { selected: picked.get(chose()), onSelect: (id) => picked.set(chose(), id) }), [SECTIONS[3]]: () => PicksTab(d), [SECTIONS[4]]: () => AdjustmentsTab(d), [SECTIONS[5]]: () => ActivityTab(d) }[active];
   // pages that show nothing of the plan aren't drawn again when it changes
   const showsPlan = planning ? !['teams', 'contracts', 'dates'].includes(at) : active !== SECTIONS[5];
   const drawHead = () => keepPlace(head, null, () => head.replaceChildren(...CapHead(d).filter(Boolean)));
   const drawBody = () => keepPlace(body, null, () => body.replaceChildren(...[title, planning ? PlanNav(d, at) : null, draw()].flat(4).filter(Boolean)), () => page.querySelector('#ups-h1'));
-  const refresh = ({ plan = false } = {}) => { d = desk(); drawHead(); if (!plan || showsPlan) drawBody(); panel.draw(); };
+  const refresh = ({ plan = false } = {}) => { d = desk(); follow(); drawHead(); if (!plan || showsPlan) drawBody(); panel.draw(); };
 
+  // someone else signing in, or signing out, puts other plans on this page
+  let off = () => {}, book = null; const follow = () => { if (d.book === book) return; off(); const { book: now } = d; book = now; off = now.watch(() => (page.isConnected ? refresh({ plan: true }) : stop())); };
   const jump = h('div', { class: 'fo-jump' }, select('fo-section', 'Front Office section', SECTIONS.map((s) => [s, s]), active, (s) => { location.hash = sectionHref(AREA, s); }));
   const page = Page(head, SectionTabs({ area: AREA, label: 'Front Office sections', sections: SECTIONS, active }), jump, h('section', { class: 'fo-panel', 'aria-label': active }, body),
     h('p', { class: 'muted fo-stamp' }, `MFL rosters and contracts, ${snapshotDateLabel(snapshot.contracts.snapshotDate)}.`));
   page.classList.add('fo-page', 'fo-real'); page.dataset.section = sectionSlug(active);
   const panel = PlanPanel(page, () => d, { shown: !(planning && IS_PLAN.includes(at)) }); page.append(panel.host);
-  drawHead(); drawBody(); panel.draw();
+  drawHead(); drawBody(); panel.draw(); follow();
 
-  const off = d.book.watch(() => (page.isConnected ? refresh({ plan: true }) : stop()));
   const keys = (e) => { if (!page.isConnected) return stop(); if (!(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== 'z' || typing(e.target)) return; if (!(e.shiftKey ? d.book.canRedo : d.book.canUndo)) return; e.preventDefault(); (e.shiftKey ? d.redo : d.undo)(); };
   const stop = () => { off(); document.removeEventListener('keydown', keys); }; document.addEventListener('keydown', keys);
   // the league's own charges, prices and counts, when this copy can ask; each changes what a plan comes to

@@ -20,6 +20,12 @@ export function createStore(storage) {
       mem.set(key, raw); return false;
     },
     remove(key) { if (ok) { try { backing.removeItem(PREFIX + key); } catch { /* ignore */ } } mem.delete(key); },
+    /** fn(cleared) runs when another tab of this browser changes that key, or clears it. */
+    watch(key, fn) {
+      if (typeof addEventListener !== 'function') return () => {};
+      const on = (e) => { if (ok && e.storageArea === backing && (e.key === null || e.key === PREFIX + key)) fn(e.key === null || e.newValue === null); };
+      addEventListener('storage', on); return () => removeEventListener('storage', on);
+    },
     keys() { return ok ? Object.keys(backing).filter((k) => k.startsWith(PREFIX)).map((k) => k.slice(PREFIX.length)) : [...mem.keys()]; },
   };
 }

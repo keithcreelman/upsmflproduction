@@ -85,7 +85,7 @@ const actions = {
   setAlertPrefs: S.setAlertPrefs, setFranchise: (id) => { stopCommissioner(); S.setFranchise(id); }, setScenario: S.setScenario, dismiss: S.dismissAlert, resetDismissed: S.resetDismissed,
   recheck: () => setTimeout(S.recheck, 300), configureAlerts: () => { location.hash = '#/settings'; },
   localKeys: S.localKeys,
-  clearAllLocal: (e) => confirmDialog({ title: 'Clear everything kept on this device?', body: 'This removes your preferences, Home layout, dismissed updates, report drafts and saved reports from this browser. It cannot be undone.', confirm: 'Clear everything', opener: e && e.currentTarget, onConfirm: () => { S.clearLocal(S.localKeys()); location.reload(); } }),
+  clearAllLocal: (e) => confirmDialog({ title: 'Clear everything kept on this device?', body: 'This removes your preferences, Home layout, dismissed updates, saved plans and scenarios, report drafts and saved reports from this browser, for everyone who uses it. It cannot be undone.', confirm: 'Clear everything', opener: e && e.currentTarget, onConfirm: () => { S.clearLocal(S.localKeys()); location.reload(); } }),
   exportReports: () => {
     const blob = new Blob([exportQueueText()], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
