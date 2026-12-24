@@ -101,6 +101,29 @@ test("MFL renewed and Week 17 final: 2027 is active, even from an old /2026/ pag
   t.equal(p.hooks.season(), "2027"); t.deepEqual(years(p), ["2027"]); t.equal(await act(p), "accepted");
 });
 
+test("a page already open across Dec 31, 7 PM ET and midnight stays on 2026, and its moves are still accepted", async () => {
+  const p = await open({ now: at("2026-12-31T18:58:00-05:00") });
+  for (const iso of ["2026-12-31T18:59:59-05:00", "2026-12-31T19:00:00-05:00", "2027-01-01T00:00:01-05:00", "2027-01-04T12:00:00-05:00"]) {
+    p.w.now = at(iso);
+    t.equal(p.hooks.season(), "2026", iso); t.equal(await act(p), "accepted", iso);
+  }
+  t.deepEqual(years(p), ["2026"], "nothing was read or sent under another year");
+  t.equal(p.teams(), 1, "the roster is still there");
+});
+
+// The real change of season happens under an open page: its 2026 moves are refused by the server, never moved to 2027, and a
+// reload is on 2027.
+test("a page open when 2027 becomes active: a move is refused as the wrong season, and a reload works in 2027", async () => {
+  const p = await open({ now: at("2027-02-02T11:00:00-05:00") });
+  t.equal(await act(p), "accepted", "2026 before the change");
+  p.w.worker = { latest: 2027, week17: "final" }; p.w.now = at("2027-02-02T12:00:00-05:00");
+  t.equal(p.hooks.season(), "2026");
+  const refusal = await act(p); t.match(refusal, /season/, "refused as the wrong season, got: " + refusal);
+  t.deepEqual(years(p), ["2026"]);
+  const again = await open({ now: at("2027-02-02T12:01:00-05:00"), worker: { latest: 2027, week17: "final" } });
+  t.equal(again.hooks.season(), "2027"); t.equal(again.teams(), 1); t.equal(await act(again), "accepted");
+});
+
 test("season unknown: says so, loads nothing, sends nothing, and never uses the calendar or the page's year", async () => {
   for (const [name, worker] of [["MFL down", { mfl: "down" }], ["not a year", () => ({ ok: true, season: "" })], ["no worker", () => { throw new Error("offline"); }]]) {
     const p = await open({ now: at("2026-12-31T19:01:00-05:00"), worker, win: { UPS_FO_YEAR: "2027" } });
