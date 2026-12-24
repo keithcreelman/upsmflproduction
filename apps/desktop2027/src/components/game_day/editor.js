@@ -1,0 +1,146 @@
+// Changing a lineup: the tools above it, the choices, Optimal Lineup, who isn't starting, and the bar that waits at the bottom while changes are unsaved.
+// Everything is a draft (draft.js) until the owner reviews it, and the review itself ends before anything is sent.
+import {h} from '../../lib/dom.js';
+import {Button} from '../controls/controls.js';
+import {openDialog} from '../dialog/dialog.js';
+import {StatePanel} from '../state/state.js';
+import {sectionHref} from '../kit/kit.js';
+import {actionNote,liveRead,startAction} from '../kit/act.js';
+import {announce,releaseAnnouncement} from '../../core/announcer.js';
+import {InjuryCode} from '../player/portrait.js';
+import {fname} from '../league/season_model.js';
+import {kickoffText,POSITIONS,SPOTS,leftOutText,projectedPlace,round,weekModel} from './week_model.js';
+import {contextOf} from './draft.js';
+import {Who,noFinish,weekPlace,GameLine,Points,Section,Fold,gameText,one,signed,tone,plural,ordinal} from './bits.js';
+import {allowsOf} from './lineup_table.js';
+import {unlikelyToPlay} from './rules.js';
+const say=text=>{releaseAnnouncement('gd-draft');announce('gd-draft',text);};
+const spotName=key=>SPOTS.find(s=>s.key===key)?.slot??'';
+/** The earliest kickoff among these players that hasn't passed. */
+const lockAt=(edit,ids)=>{const t=ids.map(id=>edit.line(id)).filter(p=>p?.kickoff&&edit.lock(p.id).state==='open').map(p=>p.kickoff);return t.length?Math.min(...t):null;};
+export const nextLock=edit=>lockAt(edit,edit.ids);
+const names=(edit,ids)=>ids.map(id=>edit.line(id)?.name??edit.ctx.players.find(p=>p.id===id)?.name??'MFL player '+id).join(', ');
+
+/** The line above the lineup: how many spots are set, what it adds up to, the next lock, and the two whole-lineup tools. */
+export function Tools({model,edit,redraw}){
+ const {check}=edit,next=nextLock(edit),open=edit.ids.some(id=>['open','bye'].includes(edit.lock(id).state)),best=edit.may&&model.projections?edit.best():null;
+ const facts=[h('b',null,check.filled+' of '+check.of+' set'),edit.before.total===null?h('span',null,model.projections?'Projected finish not available':'Projections aren’t available for this week yet'):h('span',null,'Projected finish ',h('b',{class:'gd-projected'},one(edit.before.total))),
+  edit.changes&&edit.finish.total!==null?h('span',null,'If saved ',h('b',{class:'gd-if-saved'},one(edit.finish.total))):null,next?h('span',null,'Next lock ',h('b',null,kickoffText(next))):model.games&&!check.empty.length?h('span',null,'All starters locked'):null];
+ return h('div',{class:'gd-tools'},h('div',{class:'gd-tool-facts'},facts),edit.may?h('div',{class:'gd-tool-buttons'},
+  Button({id:'gd-optimal',label:'Optimal Lineup',variant:'pri',disabled:!best,onClick:e=>OptimalDialog({model,edit,opener:e.currentTarget,redraw})}),
+  Button({id:'gd-clear',label:'Clear Unlocked',disabled:!open,onClick:()=>{edit.clear();say('Unlocked spots cleared. Undo brings them back. Nothing is sent.');redraw('gd-undo');}})):null);
+}
+/** What has to be fixed, what to watch, and why editing is off when it is. */
+export function Callouts({model,id,edit,retry,redraw}){
+ const {check,news}=edit,fix=[...check.problems.filter(p=>p.code!=='too_few'||check.empty.length===0).map(p=>p.text)],empty=check.empty.length,out=check.warnings.filter(w=>['out','doubtful'].includes(w.code)&&edit.lock(w.playerId).state==='open');
+ const watch=edit.ids.map(x=>edit.line(x)).filter(p=>p?.injury&&!unlikelyToPlay(p.injury)&&['open'].includes(edit.lock(p.id).state)),changed=news?.submittedChanged,late=news?.flags.filter(f=>f.staged&&!fix.includes(f.text)).map(f=>f.text)??[];
+ const none=edit.ctx.submitted.length===0;
+ const bad=[none?'MFL has no lineup from you for Week '+model.week+'.':null,...late,...fix,...out.map(w=>w.text),empty?(empty===1?spotName(check.empty[0])+' is empty.':plural(empty,'spot')+' are empty.'):null].filter(Boolean);
+ return [changed?h('div',{class:'gd-callout is-warn',role:'status'},h('p',null,h('b',null,'MFL’s lineup changed since you started.'),' Your changes are still here, on the earlier lineup.'),h('div',{class:'gd-callout-do'},
+   Button({id:'gd-rebase',label:'Move my changes to the new lineup',variant:'sm',onClick:()=>{const r=edit.rebase();say(r.lost.length?'Moved, except: '+r.lost.map(x=>x.text).join(' '):'Your changes are on the new lineup.');redraw('gd-review');}}),Button({id:'gd-drop',label:'Discard my changes',variant:'sm',onClick:e=>DiscardDialog({edit,opener:e.currentTarget,redraw})}))):null,
+  model.games?null:h('div',{class:'gd-callout is-warn',role:'status'},h('p',null,h('b',null,'Game times didn’t load,'),' so changes are off.'),Button({id:'gd-times',label:'Try again',variant:'sm',onClick:retry})),
+  bad.length&&!edit.stuck?h('p',{class:'gd-callout is-bad'},h('b',null,'Fix before kickoff. '),bad.join(' ')):null,
+  watch.length?h('p',{class:'gd-callout is-warn'},h('b',null,'Watch. '),watch.map(p=>p.name+' is listed '+p.injury.toLowerCase()).join(', ')+'.'):null,
+  model.injuriesKnown?null:h('p',{class:'gd-callout is-warn'},h('b',null,'Injuries not checked.'),' MFL’s injury list isn’t available here.'),
+  edit.may?null:h('p',{class:'gd-soft',id:'gd-lineup-note'},actionNote(id))];
+}
+
+// ---------- one change ----------
+const facts=(model,p,allowed,notes)=>{
+ const who=p.who,a=allowsOf(p,allowed),n=notes?.teams?.[p.team]??null,num=v=>v==null?'–':one(v);
+ const line=[n?.spread==null||n.spread===0?null:n.spread<0?'favored by '+Math.abs(n.spread):'underdog by '+n.spread,n?.total==null?null:'game total '+n.total,n?.total==null||n?.spread==null?null:'implied points '+one((n.total-n.spread)/2),n?.sky??null].filter(Boolean).join(' · ');
+ return [h('small',null,'Average '+num(who?.ppg)+' · last four '+num(who?.lastFour)+' · '+(who?.pointsRank?p.pos+' '+who.pointsRank.rank:'not ranked')+(a?' · opponent allows '+ordinal(a.rank)+' most to '+p.pos:'')),line?h('small',null,line[0].toUpperCase()+line.slice(1)):null];
+};
+const Option=({model,p,base,allowed,notes,label,shifts=null,onPick})=>{const d=p.proj!==null&&base!=null?round(p.proj-base):null;return h('li',null,h('div',{class:'gd-option-who'},h('b',null,p.name),p.injury?[' ',InjuryCode({injury:p.who?.injury??{status:p.injury}})]:null,h('small',null,[p.pos,p.team,gameText(p)].filter(Boolean).join(' · ')),facts(model,p,allowed,notes),shifts),
+  h('div',{class:'gd-num'},p.proj===null?h('span',{class:'gd-none'},'No projection'):[h('b',{class:'gd-proj'},one(p.proj)),h('small',null,'projected, '+p.pos+' '+projectedPlace(model,p))],d===null?null:h('small',{class:tone(d)},signed(d))),
+  h('button',{type:'button',class:'ubtn pri',on:{click:onPick},'aria-label':label+' '+p.name},label));};
+const byProjection=(a,b)=>(b.proj??-1)-(a.proj??-1)||a.name.localeCompare(b.name);
+/** "Replace …" or "Fill …": everyone on the bench who can go in this spot now, best projection first. */
+export function PickDialog({model,edit,slot,line,opener,allowed,notes,redraw}){
+ const list=edit.choices(slot.key).map(c=>({...c,line:edit.line(c.playerId)})).filter(c=>c.line).sort((a,b)=>byProjection(a.line,b.line)),base=line?.proj??null;
+ const use=c=>{const r=edit.put(slot.key,c.playerId);if(!r.ok)return;dlg.close('pick');edit.stage(r.slots,'Start '+c.line.name);say(c.line.name+' is in your draft. Nothing is sent.');redraw('gd-slot-'+slot.key);};
+ const dlg=openDialog({title:line?'Replace '+line.name:'Fill '+slot.slot,returnFocus:opener,size:'large',body:h('div',{class:'gd-dialog'},line?h('p',null,[line.proj===null?'No projection':'Projected '+one(line.proj),gameText(line)].join(' · ')):h('p',null,'This spot takes '+slot.allowed.join(', ')+'.'),
+   list.length?h('ul',{class:'gd-options'},list.map(c=>Option({model,p:c.line,base,allowed,notes,label:'Start',onPick:()=>use(c),shifts:c.shifts.length?h('small',null,names(edit,c.shifts)+' would be shown in another spot.'):null}))):h('p',{class:'gd-soft'},'Nobody on your bench fits here and can still be moved.')),
+  actions:[...(line?[{label:'Leave this spot empty',keepOpen:true,onClick:()=>{const r=edit.put(slot.key,null);if(!r.ok)return;dlg.close('empty');edit.stage(r.slots,'Bench '+line.name);say(slot.slot+' is empty. Nothing is sent.');redraw('gd-slot-'+slot.key);}}]:[]),{label:'Close',reason:'cancel'}]});
+ return dlg;
+}
+/** Start on a bench row: straight into an empty spot that takes him, otherwise "who comes out?" */
+export function StartDialog({model,edit,line,opener,allowed,notes,redraw}){
+ const spots=SPOTS.map(s=>({s,now:edit.line(edit.slots[s.key])??null,r:edit.put(s.key,line.id)})).filter(x=>x.r.ok),done=(x,label)=>{edit.stage(x.r.slots,label);say(line.name+' is in your draft. Nothing is sent.');redraw('gd-slot-'+(Object.keys(x.r.slots).find(k=>x.r.slots[k]===line.id)??x.s.key));};
+ const free=spots.find(x=>!x.now);if(free)return done(free,'Start '+line.name);
+ // the player who leaves is the one missing afterward: a started player keeps his place and is only shown elsewhere
+ const seen=new Set(),out=spots.map(x=>({...x,gone:edit.line(edit.ids.find(id=>!Object.values(x.r.slots).includes(id)))})).filter(x=>x.gone&&!seen.has(x.gone.id)&&seen.add(x.gone.id)).sort((a,b)=>byProjection(b.gone,a.gone));
+ const dlg=openDialog({title:'Start '+line.name,returnFocus:opener,size:'large',body:h('div',{class:'gd-dialog'},h('p',null,[line.proj===null?'No projection':'Projected '+one(line.proj),gameText(line)].join(' · ')+'. Who comes out?'),
+  out.length?h('ul',{class:'gd-options'},out.map(x=>Option({model,p:x.gone,base:null,allowed,notes,label:'Bench',onPick:()=>{dlg.close('pick');done(x,'Start '+line.name);}}))):h('p',{class:'gd-soft'},'Every starter who could make room is locked.')),actions:[{label:'Close',reason:'cancel'}]});
+ return dlg;
+}
+
+// ---------- Optimal Lineup ----------
+const WHY={empty:'Fills an empty spot',out:'Replaces a starter listed out or doubtful',bye:'Replaces a starter on a bye',ineligible:'Replaces a player who can’t start'};
+const changeText=(edit,c)=>{const inn=names(edit,c.in),out=names(edit,c.out);return c.in.length&&c.out.length?[h('b',null,inn),' for ',out]:c.in.length?[h('b',null,inn),' into an empty spot']:[h('b',null,out),' to the bench'];};
+export function OptimalDialog({model,edit,opener,redraw}){
+ const best=edit.best();if(!best)return null;const list=best.better?edit.suggest(best):[],on=new Set(list.map(c=>c.id)),body=h('div',{class:'gd-dialog'});
+ const unprojected=edit.ctx.players.filter(p=>p.status==='active'&&['open'].includes(edit.lock(p.id).state)&&edit.line(p.id)?.proj===null).map(p=>p.id),base=edit.finish.total;
+ const helps=best.needsMove.map(m=>edit.line(m.playerId)?.name+' ('+(m.status==='taxi'?'taxi squad':'injured reserve')+')');
+ let result=null;const finish=h('p',{class:'gd-soft'}),total=h('p',{class:'gd-sum',role:'status'}),problem=h('p',{class:'gd-callout is-bad',hidden:true});
+ const work=()=>{
+  result=edit.apply(list,[...on]);const change=result.gain,bad=result.check.state==='illegal',button=dlg?.dialog.querySelector('.udlg-f .pri');
+  total.replaceChildren(...(change===null?[on.size+' of '+plural(list.length,'change')+' picked. The total isn’t known because a projection is missing.']:[h('b',{class:tone(change)},signed(change)),' projected with '+on.size+' of '+plural(list.length,'change')]));
+  // the finish counts injury listings the way the live scores do, so it can move by a different amount; then both are said
+  const then=round(finishGain());finish.replaceChildren(...(base===null?[]:['Projected finish '+one(base)+' now '+one(round(base+then))+'.',change!==null&&Math.abs(then-change)>=.05?' It counts a questionable player at 75%, a doubtful one at 40% and one listed out at nothing, so it moves by a different amount.':'']));
+  problem.hidden=!bad;if(bad){const more=list.filter(c=>result.needs?.includes(c.id));problem.replaceChildren(h('b',null,'These don’t make a legal lineup on their own. '),more.length?'Also take: '+more.map(c=>names(edit,c.in.length?c.in:c.out)).join('; ')+'.':result.check.problems.map(p=>p.text).join(' '));}
+  if(button){button.disabled=bad||!on.size;button.textContent='Add '+plural(on.size,'change')+' to my draft';}
+ };
+ // the projected finish, from the same lines the page uses, so the dialog and the page never disagree
+ const finishGain=()=>{const now=new Set(edit.ids),next=new Set(result.starters),add=ids=>ids.map(x=>edit.line(x)?.left).filter(Number.isFinite).reduce((n,v)=>n+v,0);return add([...next].filter(x=>!now.has(x)))-add([...now].filter(x=>!next.has(x)));};
+ const rows=list.map(c=>{const by=lockAt(edit,[...c.out,...c.in]),alert=c.in.map(x=>edit.line(x)).filter(p=>p?.injury).map(p=>p.name+' is listed '+p.injury.toLowerCase());
+  return h('li',null,h('label',null,h('input',{type:'checkbox',checked:true,on:{change:e=>{if(e.target.checked)on.add(c.id);else on.delete(c.id);work();}}}),h('span',null,h('span',null,changeText(edit,c)),h('small',null,[WHY[c.why],by?'Save before '+kickoffText(by):null,c.moves.length>1?'These go together':null,...alert].filter(Boolean).join(' · '))),h('b',{class:['gd-num',tone(c.gain)].filter(Boolean).join(' ')},c.gain===null?'–':signed(c.gain))));});
+ const left=best.unfixed.map(u=>u.code==='empty'?spotName(u.slot)+' stays empty':edit.line(u.playerId)?.name+' stays, listed '+(edit.line(u.playerId)?.injury??'out').toLowerCase());
+ body.append(...[h('p',null,'The highest-projected legal lineup from your whole roster, by MFL’s projections. Players whose games have started stay where they are. Nothing is sent.'),
+  list.length?h('ul',{class:'gd-suggest'},rows):h('p',{class:'gd-lead'},'Your lineup already has the highest projection.'),list.length?total:null,list.length?finish:null,problem,
+  left.length?h('p',{class:'gd-callout is-warn'},h('b',null,'Nobody can fix this: '),left.join('; ')+'.'):null,
+  unprojected.length?h('p',{class:'gd-soft'},'No projection for '+names(edit,unprojected)+'. '+(unprojected.length===1?'That counts':'They count')+' as not known, not as 0.'):null,
+  helps.length?h('p',{class:'gd-soft'},'Would help after a roster move in Front Office: '+helps.join(', ')+'.'):null].filter(Boolean));
+ const dlg=openDialog({title:'Optimal Lineup',returnFocus:opener,size:'large',body,actions:[{label:'Close',reason:'cancel'},...(list.length?[{label:'Add to my draft',variant:'pri',keepOpen:true,onClick:()=>{if(!on.size||result.check.state==='illegal')return;const n=on.size,next=result.slots;dlg.close('take');edit.stage(next,'Optimal Lineup');say(plural(n,'change')+' added to your draft. Nothing is sent.');redraw('gd-review');}}]:[])]});
+ if(list.length)work();return dlg;
+}
+
+// ---------- unsaved changes ----------
+function DiscardDialog({edit,opener,redraw}){
+ return openDialog({title:'Discard '+plural(edit.changes,'change')+'?',returnFocus:opener,body:h('p',null,'Your draft goes back to the lineup MFL has now. This can’t be undone.'),actions:[{label:'Keep my changes',reason:'cancel'},{label:'Discard',variant:'pri',onClick:()=>{edit.discard();say('Back to the lineup MFL has.');redraw('gd-optimal');}}]});
+}
+export function UnsavedBar({model,id,edit,redraw}){
+ if(!edit?.changes)return null;const d=edit.finish.total!==null&&edit.before.total!==null?round(edit.finish.total-edit.before.total):null,by=lockAt(edit,[...edit.change.start,...edit.change.sit]);
+ return h('div',{class:'gd-unsaved ondark',role:'region','aria-label':'Changes not saved'},h('div',{class:'gd-staged',role:'status'},h('b',null,plural(edit.changes,'change')+' not saved'),h('span',null,[edit.change.start.length?'In: '+names(edit,edit.change.start)+'.':null,edit.change.sit.length?'Out: '+names(edit,edit.change.sit)+'.':null].filter(Boolean).join(' ')),
+   h('span',null,['Nothing is sent.',d===null?null:'If saved '+one(edit.finish.total)+' ('+signed(d)+').',by?'Save before '+kickoffText(by)+'.':null].filter(Boolean).join(' '))),
+  h('div',{class:'gd-actions'},Button({id:'gd-undo',label:'Undo',disabled:!edit.canUndo,onClick:()=>{edit.undo();say('Undone.');redraw('gd-undo');}}),Button({id:'gd-discard',label:'Discard',onClick:e=>DiscardDialog({edit,opener:e.currentTarget,redraw})}),Button({id:'gd-review',label:'Review',variant:'pri',onClick:e=>ReviewDialog({model,id,edit,opener:e.currentTarget})})));
+}
+/** The review reads rosters and kickoffs again, checks the draft against them, and says exactly what would change. Its last step is the site's one send step, which is off. */
+async function ReviewDialog({model,id,edit,opener}){
+ const wait=openDialog({title:'Review Week '+model.week+' lineup',returnFocus:opener,body:StatePanel({kind:'loading',title:'Checking rosters and kickoffs again…'}),actions:[{label:'Cancel',reason:'cancel'}]});
+ const [rosters,games]=await Promise.all([liveRead('rosters',{},{force:true}),liveRead('games',{week:model.week},{force:true})]);if(!wait.dialog.isConnected)return null;wait.close('go');
+ const fresh=weekModel({snapshot:model.snapshot,week:model.week,rosters:rosters?.data??null,games:games?.data??null}),ctx=contextOf(fresh,id),r=ctx?edit.ready({rosterReadAt:rosters.readAt,gamesReadAt:games?.readAt??null},ctx):null;
+ const list=(title,rows,kind)=>rows.length?h('div',{class:'gd-callout '+kind},h('b',null,title),h('ul',null,rows.map(t=>h('li',null,t)))):null;
+ const reasons=r?[...new Set(r.reasons.map(x=>x.text))]:['Your roster or lineup didn’t load, so nothing could be checked.'],ok=r?.result==='pass',empty=edit.check.empty.length;
+ return openDialog({title:'Review Week '+model.week+' lineup',returnFocus:opener,size:'large',body:h('div',{class:'gd-dialog'},
+   h('ul',{class:'gd-suggest'},[['Starting',edit.change.start],['To the bench',edit.change.sit]].filter(([,l])=>l.length).map(([t,l])=>h('li',null,h('span',null,h('b',null,t+': '),names(edit,l))))),
+   edit.before.total!==null&&edit.finish.total!==null?h('p',{class:'gd-sum'},h('b',null,one(edit.before.total)),' submitted ',h('b',{class:'gd-projected'},one(edit.finish.total)),' if saved'):null,
+   list(r?.result==='unconfirmed'?'Can’t be confirmed yet':'Can’t be saved as it is',ok?[]:reasons,'is-bad'),list('Check these first',r?[...new Set(r.confirm.map(x=>x.text))]:[],'is-warn'),
+   h('h4',null,'The lineup'),h('p',{class:'gd-soft'},SPOTS.map(s=>s.slot+' '+(edit.line(edit.slots[s.key])?.name??'empty')).join(' · ')),h('p',{class:'gd-soft'},'Nothing has been sent.')),
+  actions:[{label:'Keep editing',reason:'cancel'},...(ok?[{label:empty?'Continue with '+plural(empty,'empty spot'):'Continue',variant:'pri',onClick:()=>startAction({id:'lineup',args:{starters:r.starters},opener})}]:[])]});
+}
+
+// ---------- not starting ----------
+/** The bench by position, then taxi and injured reserve. who can still go in has Start; a promotion is a Front Office move. */
+export function NotStarting({model,team,edit,pos,folds,allowed,notes,redraw,theirs=false,extra=null}){
+ const now=new Set(edit?.ids??team.starterIds??[]),order=p=>POSITIONS.indexOf(p.pos)<0?POSITIONS.length:POSITIONS.indexOf(p.pos),best=model.final?p=>p.points??-1:p=>p.proj??-1;
+ const all=team.members.filter(p=>!now.has(p.id)&&(pos==='All'||p.pos===pos)).sort((a,b)=>order(a)-order(b)||best(b)-best(a)||a.name.localeCompare(b.name)),bench=all.filter(p=>p.status==='active'),away=all.filter(p=>p.status!=='active');
+ const control=p=>{
+  if(model.final||!edit)return null;if(p.status==='taxi')return h('a',{class:'ubtn sm',href:sectionHref('front-office','Roster & Contracts'),'aria-label':'Promote '+p.name+' in Front Office'},'Promote');if(p.status!=='active')return h('span',{class:'gd-lock'},'IR');
+  const lock=edit.lock(p.id);if(lock.state!=='open')return h('span',{class:'gd-lock',title:lock.text},{locked:'Locked',bye:'Bye'}[lock.state]??'Can’t confirm');
+  return edit.may?h('button',{type:'button',class:'ubtn sm','data-fk':'gd-start:'+p.id,'aria-label':'Start '+p.name,on:{click:e=>StartDialog({model,edit,line:p,opener:e.currentTarget,allowed,notes,redraw})}},'Start'):null;};
+ const row=(p,i,list)=>h('li',{class:i>0&&list[i-1].pos!==p.pos?'is-first':null},Who(p,{under:model.final?weekPlace(p,model.week):GameLine(p)}),h('span',{class:'gd-num'},p.points!==null||model.final?Points(p):null,model.final||['noGame','over','final'].includes(p.state)||p.finish===null&&p.points!==null?null:h('small',null,p.finish===null?noFinish(p):[p.state==='notStarted'?'Projected ':'Finish ',h('span',{class:'gd-proj'},one(p.finish))])),h('span',{class:'gd-act'},control(p)));
+ const list=l=>l.length?h('ul',{class:'gd-rows gd-bench-rows'},l.map(row)):h('p',{class:'gd-soft'},pos==='All'?'Nobody.':'No '+pos+' here.');
+ return theirs?Fold({id:'their-bench',title:fname(team.id)+' bench',count:bench.length,folds,start:false},list(bench)):Section({id:'bench',title:'Not starting',note:fname(team.id),className:'gd-bench'},Fold({id:'bench',title:'Bench',count:bench.length,folds},list(bench)),extra,model.final?null:Fold({id:'away',title:'Taxi and injured reserve',count:away.length,folds,start:false},list(away)));
+}
+export {leftOutText};
