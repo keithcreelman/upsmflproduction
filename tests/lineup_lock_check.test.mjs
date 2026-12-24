@@ -61,7 +61,7 @@ test("the words: who, why, nothing sent; a long list is shortened", () => {
 // ── the real route, a fake MFL ──
 await import("./fixtures/register_md_loader.mjs");
 const worker = (await import("../worker/src/index.js")).default;
-const RealDate = globalThis.Date, realFetch = globalThis.fetch;
+const RealDate = globalThis.Date, realFetch = globalThis.fetch, realTimeout = globalThis.setTimeout;
 // two of 0010's own starters made to play Thursday; the others and the bench play later
 const TEAMS = {}; HELD.forEach((id, i) => { TEAMS[id] = i < 2 ? "PHI" : i < 4 ? "GBP" : "BAL"; });
 Object.assign(TEAMS, { 9001: "HOU", 9002: "BAL", 9003: "FA", 9004: "DAL" });
@@ -89,12 +89,13 @@ async function submit(o, starters) {
     return res(404, "x");
   };
   const now = o.at * 1000;
+  globalThis.setTimeout = (f, ms, ...a) => realTimeout(f, ms >= 600 && ms <= 3000 ? 1 : ms, ...a);   // the pauses between tries, not waited out here
   globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } };
   try {
     const url = `https://w.test/api/submit-lineup?MFL_USER_ID=tok&L=${L}`;
     const r = await worker.fetch(new Request(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ franchiseId: "0010", week: o.week || "16", starters, ...(o.intent ? { intent: o.intent } : {}) }) }), { LEAGUE_ID: L }, { waitUntil() {}, passThroughOnException() {} });
     return { status: r.status, json: await r.json(), sent, calls };
-  } finally { globalThis.Date = RealDate; globalThis.fetch = realFetch; }
+  } finally { globalThis.Date = RealDate; globalThis.fetch = realFetch; globalThis.setTimeout = realTimeout; }
 }
 const swap = (out, inn) => HELD.map((x) => (x === out ? String(inn) : x));
 const refused = (r, code, re) => { t.equal(r.status, 409, JSON.stringify(r.json)); t.equal(r.json.ok, false); t.equal(r.json.code, code); t.match(r.json.error, re); t.match(r.json.error, /Nothing was sent to MFL/); t.equal(r.json.week_used, null); t.deepEqual(r.sent, [], "nothing reached MFL's import"); };
