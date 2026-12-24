@@ -110,6 +110,19 @@ test('one draft: it survives tabs, sections, weeks and live updates; Undo and Di
  });}finally{await browser.close();}
 });
 
+test('Optimal Lineup counts a doubtful or questionable player in full, and his listing sits beside his name',{skip},async()=>{
+ const browser=await launch(),listed=(w,rows)=>{w.s.injuries.rows=[...w.s.injuries.rows.filter(r=>r.playerId===w.out.id),...rows];},rows=page=>page.getByRole('dialog').locator('.gd-suggest li').evaluateAll(l=>l.map(li=>({in:li.querySelector('b').textContent.replace(/\s+/g,' ').trim(),codes:li.querySelectorAll('.pp-code').length,line:li.innerText.replace(/\s+/g,' '),gain:li.querySelector('.gd-num').textContent})));
+ try{for(const [size,theme] of [[DESK,'light'],[PHONE,'dark'],[[320,700],'light']]){
+  let plain;const other=w=>w.all.find(p=>p.name===plain.map(r=>r.in).find(n=>n!==w.all[19].name));await withPage(browser,{opponents:2},{size,theme,hash:'#/game-day/lineup',change:w=>listed(w,[])},async({page})=>{await page.click('#gd-optimal');plain=await rows(page);assert.equal(plain.length,2);});
+  await withPage(browser,{opponents:2},{size,theme,hash:'#/game-day/lineup',change:w=>listed(w,[{playerId:w.all[19].id,status:'Doubtful',detail:'Knee',expectedReturn:null},{playerId:other(w).id,status:'Questionable',detail:'Hip',expectedReturn:null}])},async({page,w,clean})=>{
+   await page.click('#gd-optimal');const got=await rows(page),dialog=await text(page.getByRole('dialog'));
+   assert.deepEqual(got.map(r=>r.gain).sort(),plain.map(r=>r.gain).sort(),'the listing changes no gain');const row=name=>got.find(r=>r.in.startsWith(name));
+   assert.match(row(w.all[19].name).in,/Doubtful$/);assert.match(row(w.all[19].name).line,/is listed doubtful\. If he doesn’t play, it’s a lineup violation/);assert.match(row(other(w).name).in,/Questionable$/);
+   const replaced=got.find(r=>/Replaces a starter listed out/.test(r.line));assert.ok(replaced.codes>=1,'the starter who comes out shows his listing too');assert.match(dialog,/An injury listing is shown and never lowers a projection/);await clean('Optimal Lineup with listings');
+  });
+ }}finally{await browser.close();}
+});
+
 test('Optimal Lineup left open past a kickoff adds nothing and says whose game started',{skip},async()=>{
  const browser=await launch();
  try{await withPage(browser,{stage:'before'},{size:PHONE,hash:'#/game-day/lineup'},async({page})=>{

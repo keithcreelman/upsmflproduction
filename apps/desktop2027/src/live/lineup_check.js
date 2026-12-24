@@ -10,6 +10,9 @@ const nameOf = (p, id) => p?.name ?? `Player ${id}`;
 /** MFL says out, or doubtful to play. Questionable is not: most of those players do play. */
 export const unlikelyToPlay = (status) => /^(out|doubtful|ir\b|pup|nfi|suspended|holdout|retired|covid)/i.test(status ?? '');
 const isDoubtful = (status) => /^doubtful/i.test(status ?? '');
+/** Listed as not playing. Starting him is a lineup violation whatever happens (league rules, G3), so Optimal Lineup never does. A doubtful starter is one only if he then doesn't play,
+ *  so a doubtful or questionable player competes on MFL's whole projection, with his listing shown beside his name. */
+export const listedOut = (status) => unlikelyToPlay(status) && !isDoubtful(status);
 
 /**
  * Whether a player can still be moved this week. open: not started. bye: no game, so he can be benched but not started. locked: started.
@@ -43,7 +46,7 @@ export function read(ctx) {
   const players = (ctx.players ?? []).map((p) => ({ ...p, pos: groupOf(p.pos ?? p.position) })), byId = new Map(players.map((p) => [p.id, p])), locks = new Map();
   const now = ctx.now === undefined ? lockTime() : ctx.now, projected = ctx.projected ?? (() => null), injury = ctx.injury ?? (() => null);
   return { ...ctx, read: true, players, byId, now, rules: ctx.rules ?? CURRENT_RULES, injuriesKnown: ctx.injuriesKnown !== false, submitted: ctx.submitted ? ctx.submitted.map(String) : null,
-    points: (id) => { const v = projected(id); return typeof v === 'number' && Number.isFinite(v) ? v : null; }, listed: (id) => injury(id) ?? null, out: (id) => unlikelyToPlay(injury(id)),
+    points: (id) => { const v = projected(id); return typeof v === 'number' && Number.isFinite(v) ? v : null; }, listed: (id) => injury(id) ?? null, out: (id) => listedOut(injury(id)),
     lock(id) { if (!locks.has(id)) locks.set(id, playerLock(byId.get(id), { games: ctx.games ?? null, week: ctx.week, currentWeek: ctx.currentWeek ?? null, now })); return locks.get(id); } };
 }
 /** Whether he is on this roster in a place he can start from. null: yes. */
@@ -77,7 +80,7 @@ export function checkLineup(slots, ctx) {
     if (lock.state === 'bye') add(problems, 'bye', key, id, `${who} is on a bye. MFL won’t take a lineup with a bye-week starter.`);
     else if (lock.state === 'unknown') add(unknowns, lock.code, key, id, `${who} can’t be confirmed: ${small(lock.text)}.`, { changed: was ? changed : true });
     else if (lock.state === 'locked' && was && changed) add(problems, 'locked_in', key, id, `${who} can’t be added. The game has started.`);
-    if (lock.state !== 'bye' && c.out(id)) { const d = isDoubtful(c.listed(id)); add(warnings, d ? 'doubtful' : 'out', key, id, `${who} is listed ${String(c.listed(id)).toLowerCase()}.`); }
+    if (lock.state !== 'bye' && unlikelyToPlay(c.listed(id))) { const d = isDoubtful(c.listed(id)); add(warnings, d ? 'doubtful' : 'out', key, id, `${who} is listed ${String(c.listed(id)).toLowerCase()}.`); }
   }
   if (!was) add(unknowns, 'submitted_unknown', null, null, 'The lineup MFL has now isn’t known, so locked players can’t be confirmed.', { changed: true });
   else for (const id of was) {
@@ -100,17 +103,17 @@ export function checkLineup(slots, ctx) {
 /** The projected total of a list of players: {total, without}. total is null when nobody has a projection. */
 export const projectedOf = (ids, ctx) => tenths(ids.map(read(ctx).points));
 
-/** Sorted best first: likely to play, then a known projection before none, then points, then whoever is in the lineup already. */
-const order = (c, now) => (a, b) => (c.out(a.id) - c.out(b.id)) || mostFirst(c.points(a.id), c.points(b.id)) || (now.has(b.id) - now.has(a.id)) || String(a.id).localeCompare(String(b.id));
+/** Sorted best first: not listed out, then a known projection before none, then MFL's projection as published, then whoever is in the lineup already, then not doubtful. */
+const order = (c, now) => (a, b) => (c.out(a.id) - c.out(b.id)) || mostFirst(c.points(a.id), c.points(b.id)) || (now.has(b.id) - now.has(a.id)) || (isDoubtful(c.listed(a.id)) - isDoubtful(c.listed(b.id))) || String(a.id).localeCompare(String(b.id));
 /** Who may start, and who must: a submitted starter whose game started, or can't be confirmed, stays. */
 function choice(c, now) {
   const was = c.submitted ? new Set(c.submitted) : now, ok = c.players.filter((p) => barred(c, p.id) === null);
   return { was, forced: ok.filter((p) => was.has(p.id) && !benchable(c.lock(p.id))),
-    free: ok.filter((p) => (c.lock(p.id).state === 'open' || (was.has(p.id) && c.lock(p.id).code === 'no_nfl_team')) && (now.has(p.id) || !c.out(p.id))) };   // someone out or doubtful is never proposed; one already in this lineup stays only when nobody else can take the spot
+    free: ok.filter((p) => (c.lock(p.id).state === 'open' || (was.has(p.id) && c.lock(p.id).code === 'no_nfl_team')) && (now.has(p.id) || !c.out(p.id))) };   // someone listed out is never proposed; one already in this lineup stays only when nobody else can take the spot
 }
 /**
  * The highest-projected legal lineup from the whole roster. Nothing is staged and nothing is sent.
- * Order of preference: the most spots filled by players who have a game, then the fewest out or doubtful, then the most projected points.
+ * Order of preference: the most spots filled by players who have a game, then the fewest listed out, then the most projected points. No listing lowers a projection.
  * null when it can't be worked out: no games, nobody projected, or the locked players alone don't fit the rules.
  */
 export function optimalLineup(slots, ctx) {
@@ -130,6 +133,6 @@ export function optimalLineup(slots, ctx) {
   }).filter((r) => r && (r.fills > 0 || r.gain > 0)).sort((a, b) => b.fills - a.fills || b.gain - a.gain);
   const check = checkLineup(out, c);
   return { slots: out, starters: ids, total: best.total, without: best.without, currentTotal: before.total, gain, start, sit, fills: Math.max(0, ids.length - current.length), safer: Math.max(0, safer), better, check, needsMove,
-    unfixed: check.warnings.filter((w) => ['empty', 'out', 'doubtful'].includes(w.code)).map(({ code, slot, playerId }) => ({ code, slot, playerId })) };
+    unfixed: check.warnings.filter((w) => ['empty', 'out'].includes(w.code)).map(({ code, slot, playerId }) => ({ code, slot, playerId })) };
 }
 export { barred };

@@ -1,6 +1,6 @@
 // The suggested lineup as changes an owner can take one at a time, and what any choice of them really adds up to. Pure.
 import { positionsFit, placeInSlots } from './lineup_core.js';
-import { read, startersOf, checkLineup, projectedOf, barred, movable, benchable, unlikelyToPlay } from './lineup_check.js';
+import { read, startersOf, checkLineup, projectedOf, barred, movable, benchable, listedOut } from './lineup_check.js';
 
 /** Largest matching of outs to ins, taking each out's options in the order given. → Map out → in */
 function pairUp(outs, options) {
@@ -40,7 +40,7 @@ export function suggestionChanges(slots, suggested, ctx) {
   const spare = [...fill];
   for (const x of bad) { let i = spare.findIndex((y) => pos(y) === pos(x)); if (i < 0) i = spare.findIndex((y) => groupFor(y) === groupFor(x)); if (i < 0 && spare.length) i = 0; pairs.push({ out: x, in: i < 0 ? null : spare.splice(i, 1)[0] }); }
   for (const y of spare) pairs.push({ out: null, in: y });
-  const why = (m) => (m.out === null ? 'empty' : c.lock(m.out).state === 'bye' && barred(c, m.out) === null ? 'bye' : bad.includes(m.out) ? 'ineligible' : unlikelyToPlay(c.listed(m.out)) ? 'out' : 'points');
+  const why = (m) => (m.out === null ? 'empty' : c.lock(m.out).state === 'bye' && barred(c, m.out) === null ? 'bye' : bad.includes(m.out) ? 'ineligible' : listedOut(c.listed(m.out)) ? 'out' : 'points');
   const RANK = ['ineligible', 'bye', 'empty', 'out', 'points'];
   const idOf = (m) => `${m.out ?? ''}>${m.in ?? ''}`, first = pairs.filter((m) => bad.includes(m.out)).map(idOf);
   const tenths = (list) => list.reduce((n, id) => n + Math.round(c.points(id) * 10), 0);
