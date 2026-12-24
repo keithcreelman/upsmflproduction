@@ -69,4 +69,6 @@ test('Rules & Help addresses: topics, tabs, old links and anything unknown',()=>
 test('Settings names what is stored and counts what it can’t name; sources leave out what the build doesn’t have',()=>{
  assert.deepEqual(storedNames(['prefs','watchlist.0001','watchlist.0002','zzz']),['Appearance choices','Watchlist','1 other setting']);
  assert.deepEqual(dataSources({snapshotDate:'2026-12-22',throughWeek:14}).map(r=>r.what),['Regular-season standings and scores','Rules']);
+ const past=n=>dataSources({snapshotDate:'2026-12-22',throughWeek:14},{through:2025,forecasts:n===null?null:{season:2026,saved:Array(n).fill({})}}).map(r=>r.what);
+ assert.ok(past(10).includes('Saved forecasts'));assert.ok(past(10).includes('Past seasons, owners and records'));for(const n of [0,null])assert.ok(!past(n).includes('Saved forecasts'));
 });
