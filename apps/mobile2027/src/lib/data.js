@@ -115,7 +115,7 @@
   }
 
   function createLoader(cfg, fetchImpl) {
-    var log = [];
+    var log = [], self;   // self.clock: the server's time, given by app.js
     function q(o) { return Object.keys(o).map(function (k) { return encodeURIComponent(k) + "=" + encodeURIComponent(o[k]); }).join("&"); }
     var base = String(cfg.workerBase).replace(/\/+$/, "");
     var L = cfg.leagueId, Y = cfg.season;
@@ -318,7 +318,7 @@
 
     // Keith 2026-12-06: the lineup week read again right before a lineup is sent (never cached; lib/submit.js weekCheck judges it).
     // The week's answer also says what time it is on the server (now_unix); the clock starts when that answer lands (Keith 2026-12-24)
-    function readWeek(label) { return settle(get(urls.week, label)).then(function (r) { if (r.state === "ok" && r.data && cfg.clock) cfg.clock.sync(r.data.now_unix); return r; }); }
+    function readWeek(label) { return settle(get(urls.week, label)).then(function (r) { if (r.state === "ok" && r.data && self.clock) self.clock.sync(r.data.now_unix); return r; }); }
     function loadWeekNow() { return readWeek("lineup week check"); }
 
     function loadCore() {
@@ -760,7 +760,7 @@
       return by;
     }
 
-    return { urls: urls, log: log, get: get, loadWeekNow: loadWeekNow, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadBrackets: loadBrackets, loadOffenseIdp: loadOffenseIdp, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadContractLog: loadContractLog, loadFuturePicks: loadFuturePicks, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadContractCalendar: loadContractCalendar, loadLeagueDates: loadLeagueDates, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadNflReported: loadNflReported, loadWeeklyBox: loadWeeklyBox, loadSeasons: loadSeasons, loadBio: loadBio, projections: projections, weekProjections: weekProjections, forgetProjections: forgetProjections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
+    return self = { clock: null, urls: urls, log: log, get: get, loadWeekNow: loadWeekNow, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadBrackets: loadBrackets, loadOffenseIdp: loadOffenseIdp, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadContractLog: loadContractLog, loadFuturePicks: loadFuturePicks, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadContractCalendar: loadContractCalendar, loadLeagueDates: loadLeagueDates, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadNflReported: loadNflReported, loadWeeklyBox: loadWeeklyBox, loadSeasons: loadSeasons, loadBio: loadBio, projections: projections, weekProjections: weekProjections, forgetProjections: forgetProjections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
   }
 
   return { RULES: RULES, rulesFor: rulesFor, check: check, createLoader: createLoader, PROJECTION_IDS: PROJECTION_IDS, POSITION_GROUPS: POSITION_GROUPS, normIds: normIds };

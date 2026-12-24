@@ -34,7 +34,7 @@
   }
   // The server's time for the lineup locks (site/shared/lineup_flex.js lockClock): data.js sets it from every answer about the lineup week.
   var lockClock = window.UPS_LINEUP_FLEX ? window.UPS_LINEUP_FLEX.lockClock() : { sync: function () {}, now: function () { return null; }, age: function () { return Infinity; } };
-  var loader = U.data.createLoader(Object.assign({}, cfg, { clock: lockClock }), guardedFetch);
+  var loader = U.data.createLoader(cfg, guardedFetch); loader.clock = lockClock;
   var known = {}; // photo addresses that already loaded this visit
   var gen = 0; // bumped whenever Sample mode changes or a load starts, so a read that finishes late is dropped
   // Site review C-25: the league read is refreshed in the background when the owner comes back after REFRESH_MS. coreGen numbers each league

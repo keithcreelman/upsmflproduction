@@ -207,16 +207,8 @@
     if (!(k > 0)) return "unknown";
     return nowUnix >= k ? "started" : "open";
   }
-  // "Sun 1:00 PM ET": NFL times are always written in Eastern Time, whatever time zone the phone is set to. "" when unknown.
-  function kickoffText(unix) {
-    var n = Number(unix); if (!(n > 1e9 && n < 4e9)) return "";
-    try {
-      var m = {}; new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }).formatToParts(new Date(n * 1000)).forEach(function (p) { m[p.type] = p.value; });
-      return m.weekday + " " + m.hour + ":" + m.minute + " " + m.dayPeriod + " ET";
-    } catch (e) { return ""; }
-  }
 
-  var api = { lockClock: lockClock, lockState: lockState, kickoffText: kickoffText, RANGES: RANGES, pickAccepts: pickAccepts, arrange: arrange, rangeProblems: rangeProblems, optimal: optimal };
+  var api = { lockClock: lockClock, lockState: lockState, RANGES: RANGES, pickAccepts: pickAccepts, arrange: arrange, rangeProblems: rangeProblems, optimal: optimal };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.UPS_LINEUP_FLEX = api;
 })(typeof window !== "undefined" ? window : this);
