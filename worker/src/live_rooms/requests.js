@@ -61,6 +61,7 @@ export const WHY = Object.freeze({
   draft_over: "Every pick has been made.",
   not_this_pick: "That isn’t the pick on the clock.",
   not_your_pick: "That pick isn’t yours.",
+  pick_moved: "That team doesn’t have this pick now. Look at the board and enter it again.",
   pick_unclear: "MFL’s order and the draft-day trades don’t agree on who has this pick. Nothing was sent.",
   taken: "He’s already been selected.",
   not_a_rookie: "MFL doesn’t list him as a rookie this year.",
@@ -209,7 +210,7 @@ async function pickRules(d, who, r) {
   if (slot.label !== r.target) return no(draft.bySlot.get(r.target) && draft.bySlot.get(r.target).playerId ? "pick_used" : "not_this_pick");
   const shown = list.holders.find(([round, pick]) => round === slot.round && pick === slot.pick);
   if (shown[2] !== slot.holder) return no("pick_unclear");
-  if (r.team !== slot.holder) return no("not_your_pick");
+  if (r.team !== slot.holder) return no(r.team === who.fid ? "not_your_pick" : "pick_moved");
   const player = dir.get(r.player_id), code = whyNotEligible(slot, { pos: player ? player.pos : null, taken: draft.taken.has(r.player_id), held: rosters.has(r.player_id), rookie: !player || !player.rookieYear ? null : player.rookieYear === who.season });
   return code ? no(code) : { ok: true, raised: false, before: "" };
 }
@@ -236,13 +237,13 @@ function sinceSent(r, list) {
   return r.kind === "nominate" ? since.filter((x) => x[1] === "N" && x[2] === r.team) : since.filter((x) => x[1] === "B" && (x[5] === r.team || (x[2] === r.team && !x[5])));
 }
 /**
- * 'made' (a pick: that player at that number, however it got there) | 'other' (it can't have happened) | 'moot' (a raise on a player this team no longer leads, or whose
+ * 'made' (a pick: that player at that number, for that team, however it got there) | 'other' (it can't have happened) | 'moot' (a raise on a player this team no longer leads, or whose
  * auction ended) | 'team' (this team has a bid on him, and the list can't say whether it is this one) | 'absent'
  */
 export function seenIn(r, list) {
   if (r.kind === "pick") {
     const p = list.picks.find(([round, pick]) => `${round}.${String(pick).padStart(2, "0")}` === r.target);
-    return !p ? "absent" : p[3] === r.player_id ? "made" : "other";
+    return !p ? "absent" : p[2] === r.team && p[3] === r.player_id ? "made" : "other";
   }
   if (r.raised) {   // a public price that moved is somebody else's bid, and proves nothing about a new maximum
     const last = list.records.filter((x) => x[3] === r.player_id).at(-1);

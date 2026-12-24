@@ -14,8 +14,8 @@
 // LIVE_ROOMS = ""         every route is off
 //              "board"    the board, the owner's own view and the commissioner's switch
 //              "actions"  requests too, and then only while the commissioner's switch is on and a way to send has been connected (it hasn't: see index.js)
-// The team is always the sign-in's. A team named in the request is refused if it is another one and otherwise ignored.
-import { slotName, readDraft } from "./draft.js";
+// The team is always the sign-in's, and a request that names another one is refused. The one exception: the commissioner enters a pick for the team the request names. Every
+// pick has to name its team, and is refused if that team doesn't have the pick any more.
 import { pushedBy } from "./auction.js";
 import { SQL as BOARD_SQL, keepUp, publicBody, problemsOf, ownPageOf, roomClosed } from "./board.js";
 import { KINDS, WHY, submit, check, getRequest, receipt, openRequests, switchRow, settleFrom, stepNow, NOT_MADE } from "./requests.js";
@@ -145,28 +145,28 @@ async function mine(d, id, level) {
 }
 
 const jsonBody = async (d) => { try { const b = await d.request.json(); return b && typeof b === "object" && !Array.isArray(b) ? b : null; } catch { return null; } };
-const otherTeam = (body, who) => ["team", "franchise", "franchise_id", "franchiseId", "F"].some((k) => body[k] !== undefined && String(body[k]).replace(/\D/g, "").padStart(4, "0") !== who.fid);
+/** Whether the request names, under any of these names, a team that isn't this one. */
+const otherTeam = (body, fid) => ["team", "franchise", "franchise_id", "franchiseId", "F"].some((k) => body[k] !== undefined && String(body[k]).replace(/\D/g, "").padStart(4, "0") !== fid);
+const teamNamed = (v) => ((typeof v === "string" || typeof v === "number") && /^\d{1,4}$/.test(String(v)) ? String(v).padStart(4, "0") : null);
 const answerFor = (d, r) => { const { more, ...row } = r, base = receipt(row, d.nowMs(), {}); return { http: 200, body: { ok: true, status: "ok", readAgain: receiptAgain([row], d.nowMs(), row.by_team), request: { ...base, why: (more && more.why) || base.why }, ...(more && more.least ? { least: more.least } : {}), ...(more && more.most !== undefined ? { most: more.most } : {}), ...(more && more.waitingFor ? { waitingFor: more.waitingFor } : {}) } }; };
 
 async function request(d, event, level) {
   const who = await owner(d); if (who.refusal) return who.refusal;
   if (level < 2) return refuse(403, "actions_off", "Bids and picks can’t be made here. Use MFL.");
   const b = await jsonBody(d); if (!b) return refuse(400, "bad_request", "That request couldn’t be read. Nothing was sent.");
-  if (otherTeam(b, who)) return refuse(403, "own_team_only", "You can only act for your own team.");
+  // Everybody acts for the team of the sign-in. The one exception is a pick, which the commissioner may enter for the team it names. Whose pick it was meant to be is never
+  // worked out here: a pick can be traded between opening it and pressing, so every pick says the team, and it is refused if that team doesn't have it on the fresh read
+  const named = b.kind === "pick" ? teamNamed(b.team) : null, team = b.kind === "pick" && who.commissioner && named ? named : who.fid;
+  if (b.kind === "pick" && who.commissioner && !named) return refuse(400, "team_missing", "Say which team this pick is for. Nothing was sent.");
+  if (otherTeam(b, team)) return refuse(403, "own_team_only", "You can only act for your own team.");
+  if (b.kind === "pick" && !named) return refuse(400, "team_missing", "Say which team this pick is for. Nothing was sent.");
   const id = typeof b.id === "string" ? b.id : "", kind = typeof b.kind === "string" ? b.kind : "", player = typeof b.player === "string" || typeof b.player === "number" ? String(b.player) : "", pick = typeof b.pick === "string" ? b.pick : "";
   if (kind === "years") return refuse(409, "not_built", "Contract years can’t be set here.");
   if (!new RegExp(`^${ID}$`).test(id) || !KINDS[event].includes(kind) || !PLAYER.test(player) || (kind === "pick" ? !PICK.test(pick) : typeof b.amount !== "number")) return refuse(400, "bad_request", "That request isn’t complete. Nothing was sent.");
-  // the commissioner enters picks for other teams: whose it is comes from the board, and is checked again on a fresh read
-  const team = kind === "pick" && who.commissioner ? await holderOf(d, who, pick) || who.fid : who.fid;
   const asked = { id, event, kind, team, target: kind === "pick" ? pick : player, player_id: player };
   const r = await submit(d, who, asked, kind === "pick" ? null : b.amount); await lookAgain(d, who, event);
-  if (r.event !== event || r.kind !== kind || r.target !== asked.target || r.player_id !== player) return refuse(409, "id_used", "That request number was already used for something else. Nothing was sent.");
+  if (r.event !== event || r.kind !== kind || r.team !== team || r.target !== asked.target || r.player_id !== player) return refuse(409, "id_used", "That request number was already used for something else. Nothing was sent.");
   return answerFor(d, r);
-}
-async function holderOf(d, who, pick) {
-  const b = await stored(d, who, "draft"); if (!b) return null;
-  const s = readDraft({ ...b.body, opensAt: b.body.event.opensAt }, d.nowMs()).slots.find((x) => slotName(x.round, x.pick) === pick);
-  return s ? s.holder : null;
 }
 const NO_REQUEST = () => refuse(404, "no_request", "There’s no request with that number.");
 async function oneReceipt(d, id) {

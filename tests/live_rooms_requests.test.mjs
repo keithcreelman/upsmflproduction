@@ -14,7 +14,7 @@ function world(event = "faa", over = {}) {
   w.rooms = w.again(); w.sent = (id) => mfl.truth.arrivals.filter((a) => a.id === id).length;
   const ask = (rooms, as, body) => rooms("POST", `${event}/requests`, { as, body: { id: newId(), ...body } }).then((r) => ({ http: r.status, ...r.body, ...(r.body.request || {}), answer: r.body }));
   w.ask = (as, body, rooms = w.rooms) => ask(rooms, as, body);
-  w.bid = (as, player, amount, more = {}) => w.ask(as, { kind: "bid", player, amount, ...more }); w.nominate = (as, player, amount = 1000, more = {}) => w.ask(as, { kind: "nominate", player, amount, ...more }); w.pick = (as, pick, player, more = {}) => w.ask(as, { kind: "pick", pick, player, ...more });
+  w.bid = (as, player, amount, more = {}) => w.ask(as, { kind: "bid", player, amount, ...more }); w.nominate = (as, player, amount = 1000, more = {}) => w.ask(as, { kind: "nominate", player, amount, ...more }); w.pick = (as, pick, player, more = {}) => w.ask(as, { kind: "pick", pick, player, team: as, ...more });   // the page names the team in every request
   w.receipt = async (as, id) => { const r = await w.rooms("GET", `requests/${id}`, { as }); return { http: r.status, ...(r.body.request || {}) }; };
   w.check = async (as, id, body = {}) => { const r = await w.rooms("POST", `requests/${id}/check`, { as, body }); return { http: r.status, ...(r.body.request || {}) }; };
   w.row = (id) => db.raw.prepare("SELECT * FROM room_requests WHERE id=?").get(id);
@@ -61,8 +61,8 @@ test("the commissioner: the detail comes when the room has closed, and not befor
   t.equal((await world().mine("0008")).commissioner.notConfirmed, null, "no board read yet");
 });
 test("the commissioner entering a pick a team has already sent: told that one was sent, and not whose, on whom or its number", async () => {
-  const w = world("draft"); await w.rooms("GET", "draft/board"); const team = w.mfl.truth.slots[0].team, [a, b] = byPos(w, "draft", ["WR"]); w.mfl.next("never"); const r = await w.pick(team, "1.01", a), c = await w.pick("0008", "1.01", b); t.equal(c.code, "busy");
-  t.equal(c.why, "A pick for this was already sent. It isn’t settled yet."); t.doesNotMatch(JSON.stringify(c.answer), new RegExp(`${r.id}|"${a}"|waitingFor`)); t.equal((await w.pick("0008", "1.01", a)).why, c.why, "the same whoever it was for");
+  const w = world("draft"); await w.rooms("GET", "draft/board"); const team = w.mfl.truth.slots[0].team, [a, b] = byPos(w, "draft", ["WR"]); w.mfl.next("never"); const r = await w.pick(team, "1.01", a), c = await w.pick("0008", "1.01", b, { team }); t.equal(c.code, "busy");
+  t.equal(c.why, "A pick for this was already sent. It isn’t settled yet."); t.doesNotMatch(JSON.stringify(c.answer), new RegExp(`${r.id}|"${a}"|waitingFor`)); t.equal((await w.pick("0008", "1.01", a, { team })).why, c.why, "the same whoever it was for");
 });
 
 // ── C: who, and in what shape ──
@@ -175,9 +175,53 @@ test("draft: a traded pick belongs to its new team at once, and not to the old o
   t.equal((await w.pick(team, "1.01", r[0])).code, "not_your_pick"); t.equal((await w.pick(to, "1.01", r[0])).step, "confirmed");
   w.go(MIN); const own = w.mfl.truth.slots[1].team; w.mfl.trade(own, "0012" === own ? "0011" : "0012", ["DP_0_1"], []); w.mfl.truth.slots[1].team = own; w.go(MIN); t.equal((await w.pick(own, "1.02", r[1])).code, "pick_unclear", "the trade log says one team and MFL's order another");
 });
+// ── a pick is for the team that was named when it was pressed, and for no other ──
+const labelOf = (s) => `${s.round}.${String(s.pick).padStart(2, "0")}`;
+/** The draft with the commissioner's own pick, or another team's, on the clock. */
+function onTheClock(mine) { const w = world("draft"), slots = w.mfl.truth.slots; let n = 0; while ((slots[n].team === "0008") !== mine) { const s = slots[n]; w.mfl.pick(s.team, league(w).draft[60 + n], labelOf(s), s.team); n++; } w.go(MIN); return { w, slot: slots[n], n, label: labelOf(slots[n]), x: byPos(w, "draft", ["WR"])[0] }; }
+const none = (w, id) => { t.equal(w.mfl.truth.arrivals.length, 0, "nothing was sent"); if (id && w.row(id)) t.equal(w.row(id).hold, null); };
+test("the pick was traded between opening it and pressing: refused, whoever pressed and whichever way it went, and the board not having heard of it changes nothing", async () => {
+  for (const seen of [true, false]) {   // whether the board has the trade by then
+    { // the commissioner had it, opened it for itself, and it went to another team: the new holder doesn't get the commissioner's player
+      const { w, slot, n, label, x } = onTheClock(true); await w.rooms("GET", "draft/board"); w.mfl.trade("0008", "0005", [`DP_0_${n}`], []); w.go(30 * SEC); if (seen) await w.rooms("GET", "draft/board");
+      const r = await w.pick("0008", label, x); t.equal(r.step, "refused"); t.equal(r.code, "not_your_pick"); t.equal(slot.player, ""); none(w, r.id);
+    }
+    { // another team had it, the commissioner opened it for that team, and it came to the commissioner's own team, or went to a third
+      for (const to of ["0008", "0011"]) { const { w, slot, n, label, x } = onTheClock(false), had = slot.team; if (had === to) continue; await w.rooms("GET", "draft/board"); w.mfl.trade(had, to, [`DP_0_${n}`], []); w.go(30 * SEC); if (seen) await w.rooms("GET", "draft/board");
+        const r = await w.pick("0008", label, x, { team: had }); t.equal(r.step, "refused"); t.equal(r.code, "pick_moved"); t.match(r.why, /doesn’t have this pick/); t.equal(slot.player, ""); none(w, r.id); t.equal((await w.pick("0008", label, x, { team: to })).step, "confirmed", "named again, for the team that has it"); }
+    }
+    { // two ordinary owners, both ways
+      const { w, slot, n, label, x } = onTheClock(false), had = slot.team, to = ["0001", "0002"].find((z) => z !== had); await w.rooms("GET", "draft/board"); w.mfl.trade(had, to, [`DP_0_${n}`], []); w.go(30 * SEC); if (seen) await w.rooms("GET", "draft/board");
+      const old = await w.pick(had, label, x); t.equal(old.code, "not_your_pick"); none(w, old.id); const now = await w.pick(to, label, x); t.equal(now.step, "confirmed"); t.equal(now.team, to);
+    }
+  }
+});
+test("the pick was made in the meantime: refused, for the owner and for the commissioner, and the next pick isn't used instead", async () => {
+  for (const as of ["holder", "0008"]) {
+    const { w, slot, n, label, x } = onTheClock(false), had = slot.team, next = w.mfl.truth.slots[n + 1]; if (next.team !== had) w.mfl.trade(next.team, had, [`DP_0_${n + 1}`], []); w.go(MIN); await w.rooms("GET", "draft/board"); w.mfl.pick(had, byPos(w, "draft", ["QB"])[0], label, had); w.go(5 * SEC);
+    const r = await w.pick(as === "holder" ? had : as, label, x, { team: had }); t.equal(r.step, "refused"); t.equal(r.code, "pick_used"); none(w, r.id); t.equal(next.player, "");
+  }
+});
+test("the commissioner's entry: no team, a wrong one, two different ones, and the right one", async () => {
+  const { w, slot, label, x } = onTheClock(false), wrong = ["0001", "0002"].find((z) => z !== slot.team); await w.rooms("GET", "draft/board");
+  for (const team of [undefined, null, "", " ", "abcd", "12345", 1.5, {}, ["0001"], true]) { const r = await w.pick("0008", label, x, { team }); t.equal(r.http, 400, JSON.stringify(team)); t.equal(r.answer.reason, "team_missing"); t.match(r.answer.message, /Nothing was sent/); }
+  for (const team of [wrong, "0000", "0099"]) { const r = await w.pick("0008", label, x, { team }); t.equal(r.step, "refused"); t.equal(r.code, "pick_moved"); none(w, r.id); }
+  t.equal((await w.pick("0008", label, x)).code, "not_your_pick", "its own team, which doesn't have it"); t.equal((await w.pick("0008", label, x, { team: slot.team, F: wrong })).answer.reason, "own_team_only", "two teams in one request"); none(w);
+  const r = await w.pick("0008", label, x, { team: slot.team }); t.equal(r.step, "confirmed"); t.equal(r.team, slot.team); t.equal(r.byCommissioner, true); t.equal(w.mfl.truth.slots.find((s) => s.player === x).team, slot.team);
+  t.equal((await w.pick("0008", label, x, { id: r.id, team: slot.team })).step, "confirmed", "the same press again is the same answer"); t.equal((await w.pick("0008", label, x, { id: r.id, team: wrong })).answer.reason, "id_used"); t.equal(w.mfl.truth.arrivals.length, 1);
+});
+test("an owner names another team, or none: refused, for a pick, a bid and a nomination, and the commissioner's exception is for picks only", async () => {
+  const { w, slot, label, x } = onTheClock(false), other = ["0001", "0002"].find((z) => z !== slot.team); await w.rooms("GET", "draft/board");
+  for (const key of ["team", "franchise", "franchise_id", "franchiseId", "F"]) t.equal((await w.pick(other, label, x, { [key]: slot.team })).answer.reason, "own_team_only", key); t.equal((await w.pick(slot.team, label, x, { team: undefined })).answer.reason, "team_missing"); t.equal((await w.pick(slot.team, label, x, { team: "0008" })).answer.reason, "own_team_only"); none(w);
+  for (const event of ["faa", "era"]) { const a = world(event), [p1, p2] = league(a)[event]; a.mfl.nominate("0001", p1, 3000); a.go(MIN); for (const as of ["0008", "0003"]) for (const go of [() => a.bid(as, p1, 9000, { team: "0002" }), () => a.nominate(as, p2, 1000, { team: "0002" })]) t.equal((await go()).answer.reason, "own_team_only"); none(a); const r = await a.bid("0008", p1, 9000, { team: "0008" }); t.equal(r.step, "confirmed"); t.equal(r.team, "0008"); }
+});
+test("a pick is confirmed only for the team it was sent for: the same player there for another team isn't it", async () => {
+  const { w, slot, n, label, x } = onTheClock(false), had = slot.team, to = ["0001", "0002"].find((z) => z !== had); w.mfl.next("never"); const r = await w.pick(had, label, x); t.equal(r.step, "not_confirmed"); w.go(MIN); w.mfl.trade(had, to, [`DP_0_${n}`], []); w.go(SEC); w.mfl.pick(to, x, label, to); w.go(MIN);
+  await w.rooms("GET", "draft/board"); t.notEqual((await w.receipt(had, r.id)).step, "confirmed"); const c = await w.check(had, r.id); t.equal(c.step, "not_made"); t.equal(c.code, "pick_used"); t.equal(w.row(r.id).hold[0], "~");
+});
 test("draft: the commissioner enters another team's pick, and it is that team's", async () => {
   const w = world("draft"); await w.rooms("GET", "draft/board"); const slot = w.mfl.truth.slots.find((s) => s.team !== "0008"); t.equal(slot.pick, 1);
-  const r = await w.pick("0008", "1.01", byPos(w, "draft", ["WR"])[0]); t.equal(r.step, "confirmed"); t.equal(r.team, slot.team); t.equal(r.byCommissioner, true); t.equal(w.row(r.id).by_team, "0008");
+  const r = await w.pick("0008", "1.01", byPos(w, "draft", ["WR"])[0], { team: slot.team }); t.equal(r.step, "confirmed"); t.equal(r.team, slot.team); t.equal(r.byCommissioner, true); t.equal(w.row(r.id).by_team, "0008");
 });
 
 // ── C: once, whatever happens ──
@@ -215,7 +259,7 @@ test("the roster limit is 35 through the contract deadline and 30 after it, and 
 });
 test("owner and commissioner on one pick at the same moment: one send, one pick", async () => {
   for (const order of [0, 1]) {
-    const w = world("draft"); await w.rooms("GET", "draft/board"); const team = w.mfl.truth.slots[0].team, [a, b] = byPos(w, "draft", ["WR"]), go = [() => w.pick(team, "1.01", a), () => w.pick("0008", "1.01", b)]; if (order) go.reverse();
+    const w = world("draft"); await w.rooms("GET", "draft/board"); const team = w.mfl.truth.slots[0].team, [a, b] = byPos(w, "draft", ["WR"]), go = [() => w.pick(team, "1.01", a), () => w.pick("0008", "1.01", b, { team })]; if (order) go.reverse();
     const out = await Promise.all(go.map((f) => f())); t.equal(w.mfl.truth.arrivals.length, 1); t.equal(out.filter((r) => r.step === "confirmed").length, 1); t.match(out.find((r) => r.step === "refused").why, /already sent/); t.equal(w.mfl.truth.slots.filter((s) => s.player).length, 1);
   }
 });
@@ -381,7 +425,7 @@ test("draft: the order, the trades, rosters or players failing, answering with a
     trades: [(type, q) => type === "transactions" && q.TRANS_TYPE === "TRADE", { "a trade missing": () => ({ transactions: {} }) }], rosters: READS.rosters, players: READS.players };
   for (const [name, [mine, shapes]] of Object.entries(cases)) {
     const w = world("draft"), team = w.mfl.truth.slots[0].team, keep = w.mfl.read, to = w.mfl.truth.slots[5].team === "0001" ? "0002" : "0001"; w.wanted = byPos(w, "draft", ["WR"])[0]; w.mfl.trade(w.mfl.truth.slots[5].team, to, ["DP_0_5"], []); await w.rooms("GET", "draft/board"); w.go(MIN);
-    const go = (read) => orHung(w.ask(team, { kind: "pick", pick: "1.01", player: w.wanted }, w.again({ mflWaitMs: 20, read: async (s, type, q) => (mine(type, q) ? read(await keep(type, q)) : keep(type, q)) })));
+    const go = (read) => orHung(w.ask(team, { kind: "pick", team, pick: "1.01", player: w.wanted }, w.again({ mflWaitMs: 20, read: async (s, type, q) => (mine(type, q) ? read(await keep(type, q)) : keep(type, q)) })));
     const wrong = { fails: () => { throw new Error("503"); }, "never answers": () => new Promise(() => {}), ...Object.fromEntries(Object.entries(WRONG).map(([k, v]) => [k, () => v])), ...Object.fromEntries(Object.entries(shapes).filter(([k]) => !/this team|blank/.test(k)).map(([k, f]) => [k, (v) => f(v, w)])) };
     for (const [how, read] of Object.entries(wrong)) { const r = await go(read); t.equal(r.step, "refused", `${name}: ${how}`); t.ok(["not_checked", "rookie_unknown", "not_a_rookie"].includes(r.code), `${name}: ${how}: ${r.code}`); t.equal(w.mfl.truth.arrivals.length, 0); }
     t.equal((await go((v) => v)).step, "confirmed", name);
