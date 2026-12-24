@@ -972,6 +972,18 @@
       });
   }
 
+  // Offseason requests (offseason_requests.js): above the hub's own lists, and empty unless the worker has them open.
+  function mountOffseasonRequests(mount, fid) {
+    if (!window.UPS_OFFSEASON_REQUESTS) return;
+    var slot = document.createElement("div");
+    mount.appendChild(slot);
+    var players = (DATA.getRosterFor(fid) || []).map(function (r) {
+      var p = DATA.playerById(r.id);
+      return { id: r.id, name: nameFor(p) || ("Player " + r.id), position: U.safeStr(p && p.position) };
+    }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    window.UPS_OFFSEASON_REQUESTS.mount(slot, { workerBase: M.api.workerBase(), leagueId: M.state.ctx.leagueId, token: M.api.getStoredMflUserId, players: players }).load();
+  }
+
   function renderContractsHub(mount, action) {
     var fid = M.state.viewerFranchiseId;
     if (!fid) {
@@ -1003,6 +1015,7 @@
       ? renderLadderNote()
       : "";
     mount.innerHTML = actionChips(action) + deadlineNote;
+    mountOffseasonRequests(mount, fid);
     if (action === "tag") {
       // Rich tagging view (slots + tiers), embedded without its own sub-nav.
       if (M.taggingView && M.taggingView.render) {
