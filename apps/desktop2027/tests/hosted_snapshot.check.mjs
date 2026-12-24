@@ -89,6 +89,14 @@ test('past playoffs: owner names reach one file only, and the stamp pins it',()=
  assert.throws(()=>verifyCandidate(APP,dir,sample(),options),/differ/);
  assert.match(fs.readFileSync(path.join(APP,'src/data/playoffs_history.js'),'utf8'),/PLAYOFF_HISTORY = null/);
 }));
+test('past drafts: they reach one file only, the stamp pins it, and the source copy stays empty',()=>inTemp(dir=>{
+ const draftBook={season:2026,through:2025,picks:[],former:{},teams:{2026:{'0001':['Only In The Draft Book','0001']}},days:{},rookies:{year:2026,asOf:snapshotDate,rows:[]},trades:{through:0,players:{},rows:[]}},r=buildCandidate(APP,dir,sample(),{...options,draftBook});
+ assert.match(r.stamp.draftBookSha256,/^[0-9a-f]{64}$/);
+ const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):[path.join(d,e.name)]);
+ assert.deepEqual(walk(dir).filter(f=>fs.readFileSync(f).includes('Only In The Draft Book')).map(f=>path.relative(dir,f)),['js/data/draft_book.js']);
+ assert.deepEqual(verifyCandidate(APP,dir,sample(),{...options,draftBook}),r);assert.throws(()=>verifyCandidate(APP,dir,sample(),options),/differ/);
+ assert.match(fs.readFileSync(path.join(APP,'src/data/draft_book.js'),'utf8'),/DRAFT_BOOK = null/);
+}));
 test('existing A2 deploy refuses candidate even with execute flag; unknown extra files fail reconstruction',()=>inTemp(dir=>{
  const snapshot=sample();buildCandidate(APP,dir,snapshot,options);
  const w=makeWorld();

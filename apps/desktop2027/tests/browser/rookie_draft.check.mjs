@@ -1,0 +1,97 @@
+// Rookie Draft with league data in a real browser: every page in every theme and width, the practice draft from start to finish, an owner's own list and
+// board, and the practice draw. The league is the saved copy of the real one; two made-up leagues cover the start and the end of the playoffs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {loadTools,runAxe,THEMES} from './harness.mjs';
+import {APP} from '../lib/files.mjs';
+import {league} from '../lib/playoffs_league.mjs';
+import {createLocalPreview} from '../../scripts/preview_standings.mjs';
+import {readPinnedProjection} from '../../scripts/lib/hosted_snapshot.mjs';
+import {readDraftBook} from '../../scripts/lib/draft_book_snapshot.mjs';
+const tools=loadTools(),checked=(name,fn)=>test(name,{skip:!tools,timeout:240000},fn);
+const PAGES=['my-picks','all-picks','prospects','mock-draft','round-6-order','draft-room','results','past-drafts','how-picks-turned-out','by-owner','pick-trades'];
+const bits={championship:[0,1,0,0,1,0,0],hawktuah:[1,0,0,1,0,0,1]},servers={};let browser;
+const NOW={real:'2026-12-24T15:00:00Z',before:'2026-12-10T15:00:00Z',over:'2027-01-12T15:00:00Z'};
+test.before(async()=>{if(!tools)return;
+ const made={real:readPinnedProjection(APP),before:league({through:14,bits,change:s=>{s.postseason=null;s.seeds=null;s.seedDetail=null;}}).s,over:league({through:17,bits}).s};
+ for(const [name,s] of Object.entries(made)){const server=createLocalPreview(s,{reviewZip:null});await new Promise(r=>server.listen(0,'127.0.0.1',r));servers[name]={server,base:'http://127.0.0.1:'+server.address().port};}
+ browser=await tools.pw.chromium.launch();});
+test.after(async()=>{await browser?.close();for(const {server} of Object.values(servers))await new Promise(r=>server.close(()=>r()));});
+async function open(part,{state='real',width=1440,theme='light',me='0008'}={}){
+ const {base}=servers[state],ctx=await browser.newContext({viewport:{width,height:900}}),page=await ctx.newPage(),errors=[],outside=[],sent=[];
+ page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('request',r=>{if(!r.url().startsWith(base+'/'))outside.push(r.url());if(r.method()!=='GET')sent.push(r.method()+' '+r.url());});
+ await page.clock.setFixedTime(new Date(NOW[state]));
+ await page.addInitScript(([theme,who])=>{localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'}));localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(who));},[theme,me]);
+ const go=async p=>{await page.evaluate(h=>{location.hash=h;},'#/rookie-draft/'+p);await page.waitForFunction(h=>location.hash===h&&document.querySelector('.dr-page')&&document.querySelector('[aria-current=page][href="'+h+'"]'),'#/rookie-draft/'+p);};
+ await page.goto(base+'/#/rookie-draft/'+part);await page.waitForFunction(()=>window.__upsReady===true);await page.locator('.dr-page').waitFor();
+ return {page,go,close:async()=>{assert.deepEqual([errors,outside,sent],[[],[],[]],state+' '+part);await ctx.close();}};
+}
+// The letters inside a team's stand-in picture (no artwork in a test build) are part of the picture, so their size isn't text size.
+const faults=page=>page.evaluate(()=>{const phone=innerWidth<700,shown=e=>e.getClientRects().length>0,out=[];
+ if(document.documentElement.scrollWidth>innerWidth)out.push('the page scrolls sideways');
+ for(const e of document.querySelectorAll('.dr-page .dt-scroll'))if(e.scrollWidth>e.clientWidth+1)out.push('a table scrolls sideways: '+e.innerText.slice(0,40));
+ for(const e of document.querySelectorAll('.dr-page *'))if(shown(e)&&!e.closest('[class*=u-ident]')&&[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim())&&parseFloat(getComputedStyle(e).fontSize)<12)out.push('small text: '+e.textContent.slice(0,30));
+ if(phone)for(const e of document.querySelectorAll('.dr-page :is(button,select,input,summary,a)'))if(shown(e)&&e.getBoundingClientRect().height<43.5)out.push('short button: '+e.textContent.slice(0,30));
+ const said=document.querySelector('.dr-page').innerText;const word=/\bsnapshot\b|\bundefined\b|\bNaN\b|\bnull\b|Infinity|\[object|\bhit rate\b|\bodds\b|#\d{3,}/i.exec(said);if(word)out.push('says '+word[0]);
+ return [...new Set(out)];});
+checked('every page, three moments of the playoffs, every theme and width: opens, fits, reads, and has no accessibility finding',async()=>{
+ const found=[];
+ await Promise.all(['real','before','over'].map(async state=>{for(const theme of THEMES)for(const width of theme==='hc'?[1440]:[1440,375,320]){
+  if(state!=='real'&&(theme!=='light'||width===375))continue;
+  const {page,go,close}=await open(PAGES[0],{state,theme,width});
+  for(const p of PAGES){await go(p);const at=[state,p,theme,width].join(' ');for(const f of await faults(page))found.push(at+': '+f);if(width!==375)for(const v of await runAxe(page,tools.axeSource,'main'))found.push(at+': '+v.id+' '+v.nodes[0]);}
+  await close();}}));
+ assert.deepEqual(found,[]);
+});
+checked('my picks: a range until the games decide it, one place after, and no place at all before the playoff teams are set',async()=>{
+ const real=await open('my-picks');assert.match(await real.page.locator('.dr-page').innerText(),/It isn’t official until MFL lists it/);await real.close();
+ const before=await open('my-picks',{state:'before',me:'0001'});assert.match(await before.page.locator('.dr-page').innerText(),/Not known yet/);assert.doesNotMatch(await before.page.locator('.dr-page').innerText(),/\b1\.\d\d to\b/);await before.close();
+ const over=await open('all-picks',{state:'over'});const said=await over.page.locator('.dr-page').innerText();assert.match(said,/The playoffs are over\. The order isn’t official until MFL lists it\./);assert.deepEqual(said.replace(/An extra pick after.*/,'').match(/.*\d\.\d\d (?:to|or) \d\.\d\d.*/g),null);await over.close();
+});
+checked('old addresses still open: History opens Past drafts',async()=>{const {page,close}=await open('my-picks');await page.evaluate(()=>{location.hash='#/rookie-draft/history';});await page.locator('#dr-page-none,.dr-sub-link[aria-current]').first().waitFor();await page.waitForFunction(()=>document.querySelector('.dr-sub-link[aria-current]')?.textContent==='Past drafts');await close();});
+checked('practice draft: says Practice, runs to your pick, keeps after a reload, takes back, holds Round 6 to its positions, and sends nothing',async()=>{
+ const {page,close}=await open('mock-draft',{me:'0002'}),fk=k=>page.locator('[data-fk="'+k+'"]');
+ await page.getByRole('button',{name:'Start practice draft'}).click();assert.match(await page.locator('.dr-practice').first().innerText(),/PRACTICE/i);
+ assert.ok(await page.evaluate(()=>document.activeElement?.closest('.dr-clock')),'focus is on who is up');
+ if(await fk('next').count())await fk('next').click();
+ assert.equal(await page.locator('.dr-clock h3').innerText(),'Your pick');assert.match(await page.locator('.dr-tag').first().innerText(),/^Practice pick \d\.\d\d$/);
+ assert.deepEqual([await runAxe(page,tools.axeSource,'main'),await faults(page)],[[],[]]);
+ const first=page.locator('.dr-pool button.pri').first(),name=(await first.getAttribute('aria-label')).replace('Pick ','');await first.click();
+ assert.ok((await page.locator('.dr-got').innerText()).includes(name));assert.equal(await page.locator('.dr-slot.is-now').count(),1);
+ const made=await page.locator('.dr-slot.is-made').count();await page.reload();await page.waitForFunction(()=>window.__upsReady===true);assert.equal(await page.locator('.dr-slot.is-made').count(),made,'kept in this browser');
+ await fk('undo').click();assert.equal(await page.locator('.dr-slot.is-made').count(),made-1);
+ for(let i=0;i<20&&await page.locator('.dr-clock .dr-acts button').count()>1&&!/Round 6|^Practice pick 6/.test(await page.locator('.dr-tag').first().innerText());i++)await (await fk('next').count()?fk('next'):fk('forme')).click();
+ if(/pick 6/.test(await page.locator('.dr-tag').first().innerText())){assert.match(await page.locator('.dr-clock').innerText(),/DL, LB, DB, PK, PN only/);await page.locator('.dr-page').getByRole('button',{name:'WR',exact:true}).click();assert.equal(await page.locator('.dr-pool [data-fk^="pick:"]').count(),0,'no WR can be picked in Round 6');assert.match(await page.locator('.dr-pool').innerText(),/Restricted/);}else assert.fail('never reached Round 6');
+ for(let i=0;i<10&&await page.locator('.dr-slot.is-now').count();i++)await (await fk('next').count()?fk('next'):fk('forme')).click();
+ assert.equal(await page.locator('.dr-slot.is-made').count(),72);assert.equal(await page.locator('.dr-clock h3').innerText(),'The practice draft is over');assert.deepEqual([await runAxe(page,tools.axeSource,'main'),await faults(page)],[[],[]]);await close();
+});
+checked('my own list and board: bring a list, rank, undo, queue, note, keep after a reload; the real class is never changed by it',async()=>{
+ const {page,close}=await open('prospects'),fk=k=>page.locator('[data-fk="'+k+'"]');
+ assert.match(await page.locator('.dr-lede').innerText(),/The 2026 class from MFL, as of May 11, 2026/);
+ await page.getByRole('button',{name:'Bring your own list'}).click();await page.getByRole('button',{name:'Use this list'}).click();assert.match(await page.locator('dialog,[role=dialog]').innerText(),/There are no players to use yet/);
+ await page.fill('#dl-text','name,position,note\nTest One,WR,first\nTest Two,LB,\n,QB,\n');assert.match(await page.locator('dialog,[role=dialog]').innerText(),/2 players ready[\s\S]*Row 4: no name/);await page.getByRole('button',{name:'Use this list'}).click();
+ assert.match(await page.locator('.dr-lede').innerText(),/Your own list for 2027/);await page.getByRole('button',{name:'My board',exact:true}).click();
+ const names=()=>page.locator('.dr-prospects .fo-player').allInnerTexts();assert.deepEqual(await names(),['Test One','Test Two']);
+ await page.getByRole('button',{name:'Move Test Two up'}).click();assert.deepEqual(await names(),['Test Two','Test One']);await fk('undo').click();assert.deepEqual(await names(),['Test One','Test Two']);
+ await page.getByRole('button',{name:'Queue Test Two'}).click();await page.getByRole('button',{name:'Test One',exact:true}).click();assert.equal(await page.inputValue('#pc-note'),'first');await page.fill('#pc-tier','2');await page.getByRole('button',{name:'Save',exact:true}).click();
+ await page.reload();await page.waitForFunction(()=>window.__upsReady===true);await page.getByRole('button',{name:'My queue',exact:true}).click();assert.deepEqual(await names(),['Test Two']);
+ await page.getByRole('button',{name:'Remove my list'}).click();assert.match(await page.locator('.dr-lede').innerText(),/2026 class/);assert.equal((await names())[0],'Jeremiyah Love');
+ await page.selectOption('#dr-list','sample');assert.match(await page.locator('.dr-practice').innerText(),/Nobody here is real/i);assert.ok((await names()).every(n=>n.startsWith('Sample Prospect')));await close();
+});
+checked('Round 6: not drawn, no date made up, and the practice draw says it is pretend',async()=>{
+ const {page,close}=await open('round-6-order');assert.match(await page.locator('.dr-facts').innerText(),/Not drawn yet\s+No date is set/);
+ await page.getByRole('button',{name:'Try a practice draw'}).click();assert.match(await page.locator('.dr-draw').innerText(),/A pretend draw\. It isn’t the 2027 order\./);
+ await page.getByRole('button',{name:'Show 6.12'}).click();assert.equal(await page.locator('.dr-reveal .is-open').count(),1);await page.getByRole('button',{name:'Show the rest'}).click();assert.equal(new Set(await page.locator('.dr-reveal b').allInnerTexts()).size,12);await close();
+});
+checked('past drafts: every 2018 pick shows that season’s team name and says when its owner has left or has another name now; unfinished seasons say so',async()=>{
+ const {page,go,close}=await open('past-drafts'),book=readDraftBook(APP),season=page.locator('.dr-page select').first();
+ await season.selectOption('2025');assert.match(await page.locator('.dr-page').innerText(),/Not finished yet/);
+ await season.selectOption('2018');const rows=await page.locator('.dr-page table.dt').first().locator('tbody tr').allInnerTexts(),made=book.picks.filter(p=>p.year===2018);assert.equal(rows.length,made.length);
+ let gone=0;for(const p of made){const row=rows.find(r=>r.trimStart().startsWith(p.round+'.'+String(p.slot).padStart(2,'0'))),was=book.teams[2018][p.franchiseId][0];assert.ok(row.includes(was),p.round+'.'+p.slot+' '+was);
+  assert.equal(/owner no longer in UPS/.test(row),p.owner[0]==='x',p.round+'.'+p.slot);if(p.owner[0]==='x')gone++;else if(book.teams[2026][p.owner][0]!==was)assert.ok(row.includes('now '+book.teams[2026][p.owner][0]),p.round+'.'+p.slot);}
+ assert.ok(gone>0);await go('pick-trades');assert.match(await page.locator('.dr-trades').innerText(),/Pick 1\.04/);await close();
+});
+checked('Front Office: 2028 picks are listed with their cost, and none can be traded yet',async()=>{
+ const {page,close}=await open('my-picks');await page.evaluate(()=>{location.hash='#/front-office/draft-picks';});await page.getByText('Your 2028 picks').first().waitFor();const said=await page.locator('main').innerText();
+ assert.match(said,/No 2028 pick can be traded until the 2027 season opens/);assert.match(said,/Round 1\s+\$5,000 to \$15,000\s+\$15,000 to \$45,000/);await close();
+});
