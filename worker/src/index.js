@@ -72,6 +72,7 @@ import {
 import { runLineupDmSweep, runLineupBooking, runLineupBookingFastPath, runLineupSaturdayAnnounce, buildLineupCheck } from "./lineup_wiring.js";
 import { sendLineupCorrectionDm } from "./lineup_correction.js";
 import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNotice, verifyLineupSanction, verifyInjuryThread, runLineupAutoPublish, alertMassBooking, alertBookingSkips, previewStandingRule } from "./lineup_rulings.js";
+import { carriesInto, readCarriedDrops, loadCarriedCharges, readLineupCharges, lineupChargeOnMfl, lineupChargeLabel } from "./carried_charges.js";
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
@@ -8052,6 +8053,10 @@ const upsWorker = {
                 if (deferredN || reviewN) {
                   console.log(`[scheduled */5] drop-tracker: ${deferredN} penalty row(s) held for NEXT season's cap, ${reviewN} unresolved cap year(s).`);
                 }
+                const carriedIn = (mflData && mflData.carried_in) || null;
+                if (carriedIn && (carriedIn.blocked || (carriedIn.needs_review || []).length)) {
+                  console.error(`[scheduled */5] drop-tracker: money carried from ${carriedIn.from_season} NOT posted: ${(carriedIn.needs_review || []).length} row(s) with no cap year on record${carriedIn.blocked ? `; ${carriedIn.owed} owed row(s) blocked: ${carriedIn.blocked}` : ""}.`);
+                }
               }
               // SUM-rounding reconciliation (canon §6) — no-ops until the FA Auction
               // Cut Deadline, then posts one per-franchise true-up to the nearest $1K.
@@ -8977,9 +8982,10 @@ const upsWorker = {
     // MFL import — which docs/DISCORD_INVENTORY.md §2 records as a ONE-TIME
     // rollforward that was safe to delete ("safe to delete the whole block").
     //
-    // The /admin/import-drop-penalties ROUTE is deliberately KEPT as a
-    // manual-only endpoint for future rollforwards, per that same decision.
-    // Call it by hand with `?APIKEY=<COMMISH_API_KEY>&L=74598&YEAR=<season>`.
+    // The /admin/import-drop-penalties ROUTE was kept as a manual-only
+    // endpoint. It answers for 2026 only: it re-sends rows MFL already holds,
+    // and MFL's import ADDS rows. Money owed on a later cap is posted by
+    // /admin/drops/post-mfl from each row's stored cap year.
 
     // Deadline reminder sweep on the hourly Cloudflare cron. Previously
     // triggered by GitHub Actions on */15 cron, but GitHub Actions cron
@@ -52025,6 +52031,16 @@ const mflToSleeper = {};
         auctionStartUnix: startUnix,
       });
 
+      // The cap year a LIST shows for a row. Same answer as _bucketDropRow; when this season's auction date can no longer be
+      // read (the League Calendar holds one season, so it moves on), the year already stored on the row answers instead.
+      const _listedCapYear = (row, seasonNum, startUnix) => {
+        const b = _bucketDropRow(row, seasonNum, startUnix);
+        const stored = Number(row && row.applies_to_season) || 0;
+        if (b.ok || b.reason !== "auction_start_unresolved" || !stored) return b;
+        if (stored !== seasonNum && stored !== seasonNum + 1) return { ...b, reason: "stored_cap_year_out_of_range" };
+        return { ok: true, applies_to_season: stored, bucket: "stored_cap_year", reason: "" };
+      };
+
       // ── §D2a LOADED-CONTRACT SETTLEMENT ─────────────────────────────────────
       // A rule the league PASSED 2013-08-18 and which has never existed in code:
       // on a CAP-FREE exit (retirement / jail bird) the owner settles the gap
@@ -53561,19 +53577,10 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         if (!env.UPS_MFL_DB) return jsonNoStore(500, { ok: false, error: "UPS_MFL_DB missing" });
         const nsSeasonNum = Number(nsSeason) || 0;
         const nsStart = await _faaAuctionStartUnix(env, nsSeason);
-        // Unresolved auction start ⇒ we cannot say which year anything belongs
-        // to. Report that instead of rendering a confident (possibly wrong) list.
-        if (!nsStart.unix) {
-          return jsonNoStore(200, {
-            ok: false, error: "auction_start_unresolved", source: nsStart.source,
-            season: nsSeason, league_id: nsLeague, next_season: nsSeasonNum + 1,
-            by_fid: {}, rows: [], needs_review: [],
-            message: "FA Auction start could not be resolved from the league calendar, so next-season drop penalties cannot be identified.",
-          });
-        }
         const nsSel = await env.UPS_MFL_DB.prepare(
           `SELECT player_id, player_name, franchise_id, franchise_name, penalty_amount, penalty_basis,
-                  ledger_key, dropped_at_unix, dropped_at_iso, posted_to_mfl
+                  ledger_key, dropped_at_unix, dropped_at_iso, posted_to_mfl,
+                  ${await _dropEventsHasCapSeasonCols() ? "applies_to_season" : "NULL AS applies_to_season"}
              FROM ups_drop_events
             WHERE season = ? AND league_id = ? AND penalty_amount > 0
             ORDER BY dropped_at_unix ASC`
@@ -53582,7 +53589,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const nsRows = [];
         const nsReview = [];
         for (const r of ((nsSel && nsSel.results) || [])) {
-          const b = _bucketDropRow(r, nsSeasonNum, nsStart.unix);
+          const b = _listedCapYear(r, nsSeasonNum, nsStart.unix);
           const fid = padFranchiseId(r.franchise_id);
           if (!b.ok) {
             nsReview.push({ player_id: safeStr(r.player_id), player_name: safeStr(r.player_name), franchise_id: fid, reason: b.reason, penalty_amount: safeInt(r.penalty_amount, 0) });
@@ -53619,9 +53626,16 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             WHERE season = ? AND league_id = ? AND applies_to_season = ? AND voided = 0`
         ).bind(nsSeasonNum, nsLeague, nsSeasonNum + 1).all();
         const r2Rows = (r2Sel && r2Sel.results) || [];
-        if (r2Rows.length) {
+        // Lineup-violation charges for next season. The commissioner posts these on MFL by hand (canon §G3).
+        let nsLineup = { owed: [], unknown: [] }, nsLineupError = "";
+        try { nsLineup = await readLineupCharges(env.UPS_MFL_DB, { season: nsSeasonNum, leagueId: nsLeague, capSeason: nsSeasonNum + 1 }); }
+        catch (_) { nsLineupError = "lineup_charges_unreadable"; }
+        // Money recorded LAST season for THIS season's cap that isn't on MFL yet. It belongs to this season, so it is its own
+        // section and is never added to the next-season rows or total.
+        const nsCarried = await loadCarriedCharges(env.UPS_MFL_DB, { season: nsSeasonNum, leagueId: nsLeague });
+        const r2FidName = {};
+        if (r2Rows.length || nsLineup.owed.length || nsLineup.unknown.length || nsCarried.fines.length || nsCarried.lineup.owed.length || nsCarried.lineup.unknown.length) {
           const r2LeagueRes = await mflExportJson(nsSeason, nsLeague, "league", {}, { useCookie: true });
-          const r2FidName = {};
           let r2Fl = r2LeagueRes.ok && r2LeagueRes.data?.league?.franchises?.franchise;
           r2Fl = Array.isArray(r2Fl) ? r2Fl : (r2Fl ? [r2Fl] : []);
           for (const f of r2Fl) {
@@ -53645,6 +53659,62 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             byFid[fid].items.push(item);
           }
         }
+        const nsName = (fid) => r2FidName[fid] || `Team ${fid}`;
+        const nsLineupItem = (c, capSeason, inMfl) => ({
+          player_id: null, player: lineupChargeLabel(c), franchise_id: c.fid, franchise_name: nsName(c.fid), amount: c.amount,
+          applies_to_season: capSeason, dropped_at_iso: "", kind: "Lineup violation (posted by hand)", in_mfl: inMfl, posted_by_hand: true,
+        });
+        const nsLineupUnknown = (c) => ({ player_id: "", player_name: `Lineup violation, Week ${c.week}, offense ${c.offense_no}`, franchise_id: c.fid, reason: c.reason, penalty_amount: c.amount });
+        for (const c of nsLineup.owed) {
+          const item = nsLineupItem(c, nsSeasonNum + 1, c.applied);
+          nsRows.push(item);
+          if (!byFid[c.fid]) byFid[c.fid] = { franchise_id: c.fid, franchise_name: item.franchise_name, total: 0, items: [] };
+          byFid[c.fid].total += item.amount;
+          byFid[c.fid].items.push(item);
+        }
+        for (const c of nsLineup.unknown) nsReview.push(nsLineupUnknown(c));
+
+        let nsCarriedOut = null;
+        if (carriesInto(nsSeasonNum)) {
+          // A lineup charge is posted by hand, so only MFL's own list can say whether it is there yet.
+          let cMfl = null;
+          if (nsCarried.lineup.owed.length) {
+            const cRes = await mflExportJson(nsSeason, nsLeague, "salaryAdjustments", {}, { useCookie: true });
+            if (cRes.ok) cMfl = collectSalaryAdjustmentExportRows(cRes.data?.salaryAdjustments || cRes.data?.salaryadjustments || cRes.data || {}).map((r) => ({ franchise_id: r.franchise_id, amount: r.amount, text: r.explanation }));
+          }
+          const cFrom = nsSeasonNum - 1;
+          const cDrop = (r, held) => ({
+            player_id: safeStr(r.player_id), player: safeStr(r.player_name), franchise_id: padFranchiseId(r.franchise_id),
+            franchise_name: safeStr(r.franchise_name), amount: safeInt(r.penalty_amount, 0), applies_to_season: nsSeasonNum,
+            dropped_at_iso: safeStr(r.dropped_at_iso), kind: `Drop (carried from ${cFrom})`, in_mfl: false,
+            ...(held ? { held_pending_capfree_review: true } : {}),
+          });
+          const cRows = [
+            ...nsCarried.drops.owed.map((r) => cDrop(r, false)), ...nsCarried.drops.pending.map((r) => cDrop(r, true)),
+            ...nsCarried.fines.map((r) => ({
+              player_id: null, player: `${safeStr(r.kind) === "over" ? "Extra" : "Missed"} nomination — offense ${safeInt(r.offense_no, 0)}`,
+              franchise_id: padFranchiseId(r.fid), franchise_name: nsName(padFranchiseId(r.fid)), amount: safeInt(r.amount_k, 0) * 1000,
+              applies_to_season: nsSeasonNum, dropped_at_iso: safeStr(r.et_day), kind: `RULE 2 fine (carried from ${cFrom})`, in_mfl: false,
+            })),
+            ...nsCarried.lineup.owed.map((c) => nsLineupItem(c, nsSeasonNum, lineupChargeOnMfl(c, cMfl))).filter((x) => x.in_mfl !== true),
+          ];
+          const cByFid = {};
+          for (const x of cRows) {
+            const g = cByFid[x.franchise_id] = cByFid[x.franchise_id] || { franchise_id: x.franchise_id, franchise_name: x.franchise_name, total: 0, items: [] };
+            g.total += x.amount; g.items.push(x);
+          }
+          nsCarriedOut = {
+            ok: !nsCarried.errors.length, errors: nsCarried.errors, season: nsSeasonNum, from_season: cFrom, by_fid: cByFid, rows: cRows,
+            total: cRows.reduce((a, r) => a + r.amount, 0),
+            needs_review: [
+              ...nsCarried.drops.review.map((r) => ({ player_id: safeStr(r.player_id), player_name: safeStr(r.player_name), franchise_id: padFranchiseId(r.franchise_id), reason: "cap_year_not_on_record", penalty_amount: safeInt(r.penalty_amount, 0) })),
+              ...nsCarried.lineup.unknown.map(nsLineupUnknown),
+            ],
+            held_unpriced: nsCarried.drops.unpriced.map((h) => ({ player_id: safeStr(h.player_id), player: safeStr(h.player_name),
+              franchise_id: padFranchiseId(h.franchise_id), franchise_name: safeStr(h.franchise_name), ledger_key: safeStr(h.ledger_key),
+              dropped_at_iso: safeStr(h.dropped_at_iso), amount: null, status: "held_unpriced" })),
+          };
+        }
 
         // HELD drops: recorded unpriced (an MFL read failed when they were recorded), so not in `rows` — they carry no amount
         // yet. Listed so the next-season ledger never reads as complete while one waits; the scanner prices them.
@@ -53659,12 +53729,27 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             franchise_id: padFranchiseId(h.franchise_id), franchise_name: safeStr(h.franchise_name), ledger_key: safeStr(h.ledger_key),
             dropped_at_iso: safeStr(h.dropped_at_iso), amount: null, status: "held_unpriced" }));
         } catch (_) { nsHeld = []; }
+        // Not every cap year is known (no auction start for this season, and no stored year to go by), or a kind of charge
+        // couldn't be read → say so. What IS known is still listed, but the list is never presented as complete.
+        const nsUndated = !nsStart.unix && (!((nsSel && nsSel.results) || []).length || nsReview.some((r) => r.reason === "auction_start_unresolved"));
+        if (nsUndated || nsLineupError) {
+          return jsonNoStore(200, {
+            ok: false, error: nsUndated ? "auction_start_unresolved" : nsLineupError, source: nsStart.source,
+            season: nsSeason, league_id: nsLeague, next_season: nsSeasonNum + 1,
+            by_fid: byFid, rows: nsRows, needs_review: nsReview, held_unpriced: nsHeld, grand_total: null,
+            ...(nsCarriedOut ? { carried: nsCarriedOut } : {}),
+            message: nsUndated
+              ? "FA Auction start could not be resolved from the league calendar, so next-season drop penalties cannot be identified."
+              : "Lineup-violation charges could not be read, so the next-season total is not complete.",
+          });
+        }
         return jsonNoStore(200, {
           ok: true, season: nsSeason, next_season: nsSeasonNum + 1, league_id: nsLeague,
           auction_start_unix: nsStart.unix, auction_start_source: nsStart.source,
           by_fid: byFid, rows: nsRows, needs_review: nsReview,
           held_unpriced: nsHeld,
           grand_total: nsRows.reduce((a, r) => a + r.amount, 0),
+          ...(nsCarriedOut ? { carried: nsCarriedOut } : {}),
         });
       }
 
@@ -53718,7 +53803,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
                       dropped_at_unix, dropped_at_iso, pre_drop_contract_status, pre_drop_salary,
                       pre_drop_contract_year, pre_drop_contract_length, pre_drop_contract_info,
                       pre_drop_tcv, pre_drop_aav, earned_to_date, guaranteed_amount, penalty_amount,
-                      penalty_basis, penalty_exempt, ledger_key, posted_to_mfl
+                      penalty_basis, penalty_exempt, ledger_key, posted_to_mfl,
+                      ${await _dropEventsHasCapSeasonCols() ? "applies_to_season" : "NULL AS applies_to_season"}
                  FROM ups_drop_events
                 WHERE season = ? AND league_id = ? AND penalty_amount > 0
                 ORDER BY dropped_at_unix ASC`
@@ -53729,6 +53815,12 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         }
         const sjDropByKey = {};
         for (const r of sjDrops) if (safeStr(r.ledger_key)) sjDropByKey[safeStr(r.ledger_key)] = r;
+        // Money recorded LAST season for THIS season's cap: what isn't on MFL yet is listed under this season, and what is
+        // gets its contract details from last season's record.
+        const sjCarried = env.UPS_MFL_DB
+          ? await loadCarriedCharges(env.UPS_MFL_DB, { season: sjSeasonNum, leagueId: sjLeague, includePosted: true })
+          : { errors: carriesInto(sjSeasonNum) ? ["d1_unavailable"] : [], drops: { owed: [], pending: [], unpriced: [], review: [], posted: [] }, fines: [], lineup: { owed: [], unknown: [] } };
+        for (const r of [...sjCarried.drops.owed, ...sjCarried.drops.pending, ...sjCarried.drops.posted]) if (safeStr(r.ledger_key)) sjDropByKey[safeStr(r.ledger_key)] = r;
         const sjDropFromD1 = (r) => ({
           player_id: safeStr(r.player_id), player_name: safeStr(r.player_name),
           position: safeStr(r.position), nfl_team: safeStr(r.nfl_team),
@@ -53867,43 +53959,84 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const sjStart = sjDropsOk ? await _faaAuctionStartUnix(env, sjSeason) : { unix: null, source: "d1_unavailable" };
         const sjNextRows = [];
         const sjNextReview = [];
-        if (sjStart.unix) {
-          for (const r of sjDrops) {
-            const b = _bucketDropRow(r, sjSeasonNum, sjStart.unix);
-            const fid = padFranchiseId(r.franchise_id);
-            if (!b.ok) {
-              sjNextReview.push({ player_id: safeStr(r.player_id), player_name: safeStr(r.player_name), franchise_id: fid, reason: b.reason, amount: safeInt(r.penalty_amount, 0) });
-              continue;
-            }
-            if (b.applies_to_season !== sjNext) continue;
-            sjNextRows.push({
-              id: `d1:${safeStr(r.ledger_key)}`, season: sjNext, franchise_id: fid, franchise_name: sjName(fid),
-              type: "drop", type_label: sjTypeLabel.drop, amount: safeInt(r.penalty_amount, 0),
-              assessed_unix: Number(r.dropped_at_unix) || 0, assessed_iso: safeStr(r.dropped_at_iso),
-              description: "", source: "d1_ups_drop_events", in_mfl: Number(r.posted_to_mfl) === 1,
-              drop: sjDropFromD1(r), trade: null, misc: null,
-            });
+        const sjNextErrors = [];
+        const sjDropRow = (r, season) => {
+          const fid = padFranchiseId(r.franchise_id);
+          return {
+            id: `d1:${safeStr(r.ledger_key)}`, season, franchise_id: fid, franchise_name: sjName(fid),
+            type: "drop", type_label: sjTypeLabel.drop, amount: safeInt(r.penalty_amount, 0),
+            assessed_unix: Number(r.dropped_at_unix) || 0, assessed_iso: safeStr(r.dropped_at_iso),
+            description: "", source: "d1_ups_drop_events", in_mfl: Number(r.posted_to_mfl) === 1,
+            drop: sjDropFromD1(r), trade: null, misc: null,
+          };
+        };
+        const sjFineRow = (r, season) => {
+          const fid = padFranchiseId(r.fid);
+          const day = safeStr(r.et_day);
+          return {
+            id: `rule2:${safeStr(r.penalty_id)}`, season, franchise_id: fid, franchise_name: sjName(fid),
+            type: "misc", type_label: sjTypeLabel.misc, amount: safeInt(r.amount_k, 0) * 1000,
+            assessed_unix: day ? Math.floor(Date.parse(`${day}T12:00:00-04:00`) / 1000) || 0 : 0, assessed_iso: day,
+            description: "", source: "d1_ups_faa_nom_penalties", in_mfl: Number(r.posted_to_mfl) === 1,
+            drop: null, trade: null,
+            misc: { kind: "rule2", reason: `RULE 2 fine — ${safeStr(r.kind) === "over" ? "extra" : "missed"} FA Auction nomination on ${day} (offense ${safeInt(r.offense_no, 0)}), carried into ${season}` },
+          };
+        };
+        const sjLineupRow = (c, recorded, season, inMfl) => ({
+          id: `lineup:${recorded}:${c.fid}:${c.week}`, season, franchise_id: c.fid, franchise_name: sjName(c.fid),
+          type: "misc", type_label: sjTypeLabel.misc, amount: c.amount, assessed_unix: 0, assessed_iso: "",
+          description: c.cap_description, source: "d1_ups_lineup_rulings", in_mfl: inMfl, posted_by_hand: true,
+          drop: null, trade: null,
+          misc: { kind: "lineup_violation", reason: `Lineup violation — Week ${c.week} of ${recorded} (offense ${c.offense_no}), charged to the ${season} cap. The commissioner posts it on MFL by hand.` },
+        });
+        const sjLineupReview = (c) => ({ player_id: "", player_name: `Lineup violation, Week ${c.week}, offense ${c.offense_no}`, franchise_id: c.fid, reason: c.reason, amount: c.amount });
+        for (const r of sjDrops) {
+          const b = _listedCapYear(r, sjSeasonNum, sjStart.unix);
+          if (!b.ok) {
+            sjNextReview.push({ player_id: safeStr(r.player_id), player_name: safeStr(r.player_name), franchise_id: padFranchiseId(r.franchise_id), reason: b.reason, amount: safeInt(r.penalty_amount, 0) });
+            continue;
           }
+          if (b.applies_to_season === sjNext) sjNextRows.push(sjDropRow(r, sjNext));
+        }
+        if (env.UPS_MFL_DB) {
           try {
             const r2Sel = await env.UPS_MFL_DB.prepare(
-              `SELECT penalty_id, fid, et_day, offense_no, amount_k, posted_to_mfl
-                 FROM ups_faa_nom_penalties
+              `SELECT * FROM ups_faa_nom_penalties
                 WHERE season = ? AND league_id = ? AND applies_to_season = ? AND voided = 0`
             ).bind(sjSeasonNum, sjLeague, sjNext).all();
-            for (const r of ((r2Sel && r2Sel.results) || [])) {
-              const fid = padFranchiseId(r.fid);
-              const day = safeStr(r.et_day);
-              sjNextRows.push({
-                id: `rule2:${safeStr(r.penalty_id)}`, season: sjNext, franchise_id: fid, franchise_name: sjName(fid),
-                type: "misc", type_label: sjTypeLabel.misc, amount: safeInt(r.amount_k, 0) * 1000,
-                assessed_unix: day ? Math.floor(Date.parse(`${day}T12:00:00-04:00`) / 1000) || 0 : 0, assessed_iso: day,
-                description: "", source: "d1_ups_faa_nom_penalties", in_mfl: Number(r.posted_to_mfl) === 1,
-                drop: null, trade: null,
-                misc: { kind: "rule2", reason: `RULE 2 fine — missed FA Auction nomination on ${day} (offense ${safeInt(r.offense_no, 0)}), carried into ${sjNext}` },
-              });
-            }
-          } catch (_) {}
+            for (const r of ((r2Sel && r2Sel.results) || [])) sjNextRows.push(sjFineRow(r, sjNext));
+          } catch (_) { sjNextErrors.push("nomination_fines_unreadable"); }
+          try {
+            const ln = await readLineupCharges(env.UPS_MFL_DB, { season: sjSeasonNum, leagueId: sjLeague, capSeason: sjNext });
+            for (const c of ln.owed) sjNextRows.push(sjLineupRow(c, sjSeasonNum, sjNext, c.applied));
+            for (const c of ln.unknown) sjNextReview.push(sjLineupReview(c));
+          } catch (_) { sjNextErrors.push("lineup_charges_unreadable"); }
         }
+        const sjNextOk = !!sjStart.unix || (sjDrops.length > 0 && !sjNextReview.some((r) => r.reason === "auction_start_unresolved"));
+
+        // THIS season: carried money MFL's list doesn't hold yet. MFL's rows are matched by the id: tag the posters write, or
+        // for a by-hand lineup charge by team, amount and note, so a posted charge is listed once.
+        const sjCarriedRows = [], sjCarriedReview = [];
+        if (carriesInto(sjSeasonNum)) {
+          const onMfl = new Set(sjPosted.map((r) => (r.description.match(/\bid:([A-Za-z0-9_.:-]+)\s*$/) || [])[1]).filter(Boolean));
+          const cur = sjSeasonNum, unread = !sjAdjRes.ok;
+          const add = (row, key) => { if (!onMfl.has(key)) sjCarriedRows.push({ ...row, in_mfl: unread ? null : false, carried_from: cur - 1 }); };
+          for (const r of [...sjCarried.drops.owed, ...sjCarried.drops.pending]) add(sjDropRow(r, cur), safeStr(r.ledger_key));
+          for (const r of sjCarried.fines) add(sjFineRow(r, cur), "ups_rule2_" + safeStr(r.penalty_id).replace(/\|/g, "."));
+          const mflRows = unread ? null : sjPosted.map((r) => ({ franchise_id: r.franchise_id, amount: r.amount, text: r.description }));
+          for (const c of sjCarried.lineup.owed) {
+            const on = lineupChargeOnMfl(c, mflRows);
+            if (on !== true) sjCarriedRows.push({ ...sjLineupRow(c, cur - 1, cur, on), carried_from: cur - 1 });
+          }
+          for (const r of sjCarried.drops.review) sjCarriedReview.push({ player_id: safeStr(r.player_id), player_name: safeStr(r.player_name), franchise_id: padFranchiseId(r.franchise_id), reason: "cap_year_not_on_record", amount: safeInt(r.penalty_amount, 0) });
+          for (const r of sjCarried.drops.unpriced) sjCarriedReview.push({ player_id: safeStr(r.player_id), player_name: safeStr(r.player_name), franchise_id: padFranchiseId(r.franchise_id), reason: "amount_not_known_yet", amount: null });
+          for (const c of sjCarried.lineup.unknown) sjCarriedReview.push(sjLineupReview(c));
+        }
+        // The tab prints each year's note, so what the total leaves out is said there.
+        const sjGaps = (review, errors) =>
+          (review.length ? ` Not in this total: ${review.length} charge${review.length === 1 ? "" : "s"} whose amount or cap year isn't known yet.` : "") +
+          (errors.length ? " Some charges could not be read, so this total may be short." : "");
+        const sjHand = (rows) => (rows.some((r) => r.posted_by_hand) ? " Lineup-violation charges are posted by hand." : "");
         sjNextRows.sort((a, b) => (a.assessed_unix || 0) - (b.assessed_unix || 0));
 
         const sjTotals = (rows) => {
@@ -53929,14 +54062,20 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             {
               season: sjSeasonNum, source: "mfl_salary_adjustments", ok: !!sjAdjRes.ok,
               error: sjAdjRes.ok ? "" : "mfl_salary_adjustments_unreadable",
-              note: `Posted on MFL — counts against the ${sjSeasonNum} cap now.`,
-              rows: sjCurRows, ...sjTotals(sjCurRows),
+              note: `Posted on MFL — counts against the ${sjSeasonNum} cap now.` + (carriesInto(sjSeasonNum)
+                ? (sjCarriedRows.length ? ` Rows carried from ${sjSeasonNum - 1} that aren't on MFL yet are marked "ledger".` : "") + sjHand(sjCarriedRows) + sjGaps(sjCarriedReview, sjCarried.errors)
+                : ""),
+              rows: sjCurRows.concat(sjCarriedRows), ...sjTotals(sjCurRows.concat(sjCarriedRows)),
+              ...(carriesInto(sjSeasonNum) ? { carried: {
+                from_season: sjSeasonNum - 1, ok: !sjCarried.errors.length, errors: sjCarried.errors, count: sjCarriedRows.length,
+                total: sjCarriedRows.reduce((a, r) => a + r.amount, 0), needs_review: sjCarriedReview,
+              } } : {}),
             },
             {
-              season: sjNext, source: "ups_next_season_ledger", ok: !!sjStart.unix,
-              error: sjStart.unix ? "" : "auction_start_unresolved",
-              note: `Booked for ${sjNext} — owed now, posts to MFL at the ${sjNext} rollover.`,
-              rows: sjNextRows, ...sjTotals(sjNextRows), needs_review: sjNextReview,
+              season: sjNext, source: "ups_next_season_ledger", ok: sjNextOk,
+              error: sjNextOk ? "" : "auction_start_unresolved",
+              note: `Booked for ${sjNext} — owed now, posts to MFL at the ${sjNext} rollover.` + sjHand(sjNextRows) + sjGaps(sjNextReview, sjNextErrors),
+              rows: sjNextRows, ...sjTotals(sjNextRows), needs_review: sjNextReview, errors: sjNextErrors,
             },
           ],
           review: { unsettled_traded_salary: sjUnsettled, partially_settled_traded_salary: sjPartial },
@@ -54460,7 +54599,29 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         //    auction start must NOT fall back to "current season" — that is the
         //    exact wrong answer for every post-auction drop. Refuse the run.
         const auctionStart = await _faaAuctionStartUnix(env, targetSeason);
-        if (!auctionStart.unix) {
+        // 0b. MONEY CARRIED IN: cuts recorded LAST season whose STORED cap year is this one. They were ledger-only until now.
+        //     The stored year decides — this season's auction date is never used to re-date them, so they don't wait for it
+        //     either. A carried row with no stored cap year is listed for review, never posted. Nothing is read or changed
+        //     here for 2026 (FIRST_CARRY_SEASON), and a carried row is posted only when this IS the active season.
+        const carried = await readCarriedDrops(env.UPS_MFL_DB, { season: targetSeason, leagueId, onlyPid });
+        let carriedBlocked = "";
+        if (carried.owed.length) {
+          const act = await activeSeason(leagueId, env);
+          if (!act.ok) carriedBlocked = "active_season_unresolved";
+          else if (String(act.season) !== String(targetSeason)) carriedBlocked = "not_the_active_season";
+        }
+        const carriedOwed = carriedBlocked ? [] : carried.owed;
+        const carriedBrief = (r) => ({
+          player_id: safeStr(r.player_id), player_name: safeStr(r.player_name),
+          franchise_id: padFranchiseId(r.franchise_id), amount: safeInt(r.penalty_amount, 0),
+          ledger_key: safeStr(r.ledger_key), dropped_at_iso: safeStr(r.dropped_at_iso), recorded_season: safeStr(r.season),
+        });
+        const carriedReport = carriesInto(targetSeason) ? { carried_in: {
+          from_season: String(Number(targetSeason) - 1), owed: carried.owed.length, blocked: carriedBlocked,
+          held_pending_capfree_review: carried.pending.map(carriedBrief),
+          needs_review: carried.review.map((r) => ({ ...carriedBrief(r), reason: "cap_year_not_on_record" })),
+        } } : {};
+        if (!auctionStart.unix && !carriedOwed.length) {
           return jsonOut(200, {
             ok: false,
             error: "auction_start_unresolved",
@@ -54469,6 +54630,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             calendar_read_error: auctionStart.read_error || "",
             stale_unix: auctionStart.stale_unix || null,
             season: targetSeason, league_id: leagueId, posted_count: 0,
+            ...carriedReport,
           });
         }
         const targetSeasonNum = Number(targetSeason) || 0;
@@ -54557,11 +54719,14 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           }
           owed.push(r);
         }
+        owed.unshift(...carriedOwed);
         // Persist the decision so reporting can show it without re-deriving.
         // NOT load-bearing on the money — the split above already happened from
         // dropped_at_unix. If migration 0125 has not been hand-applied yet this
         // is skipped and the response says so.
-        if (!dryRun && await _dropEventsHasCapSeasonCols()) {
+        // Only this season's own rows are stamped, and only with a real auction start: without one every row is "unresolved",
+        // and stamping that would erase the cap years already stored.
+        if (!dryRun && auctionStart.unix && await _dropEventsHasCapSeasonCols()) {
           const nowStamp = new Date().toISOString();
           for (const r of owedAll) {
             const b = _bucketDropRow(r, targetSeasonNum, auctionStart.unix);
@@ -54655,6 +54820,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             deferred_next_season: deferredNextSeason,
             deferred_next_season_total: deferredNextSeason.reduce((a, r) => a + r.amount, 0),
             cap_year_needs_review: bucketNeedsReview,
+            ...carriedReport,
             xml_preview: buildSalaryAdjXml(plain(rowsSliced)),
           });
         }
@@ -54679,6 +54845,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             deferred_next_season: deferredNextSeason,
             deferred_next_season_total: deferredNextSeason.reduce((a, r) => a + r.amount, 0),
             cap_year_needs_review: bucketNeedsReview,
+            ...carriedReport,
             // Rows deliberately NOT charged because they await the commish's
             // cap-free decision. Reported so a hold never reads as "nothing owed".
             held_pending_capfree_review: cfHeldCount,
@@ -54750,6 +54917,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           deferred_next_season: deferredNextSeason,
           deferred_next_season_total: deferredNextSeason.reduce((a, r) => a + r.amount, 0),
           cap_year_needs_review: bucketNeedsReview,
+          ...carriedReport,
           held_unpriced: heldUnpriced,
           mfl_import: {
             ok: !!(importRes && importRes.ok),
@@ -54777,7 +54945,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
       //   - selection is pendingMflPenalties(), which is already gated on
       //     AUCTION_FAA_PENALTIES_ENABLED (dark ⇒ selects nothing ⇒ this
       //     route is inert all test week) and already excludes the
-      //     next-season rows, which cross at the rollover, never before
+      //     next-season rows, which cross at the rollover, never before:
+      //     once the next league IS the active season, each one's stored cap
+      //     year is that season and it posts here once
       //   - MFL's salaryAdj import is ADDITIVE — post ONLY new rows; dedup
       //     against the live export via the id:<key> explanation suffix
       //     (penalty_id's pipes are not legal in that charset ⇒ dots)
@@ -54800,12 +54970,32 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const r2League = safeStr(r2Body?.league_id || r2Body?.L || url.searchParams.get("L") || L || "74598");
         const r2DryRun = !!r2Body?.dry_run || String(url.searchParams.get("dry_run") || "") === "1";
 
-        const pending = await pendingMflPenalties(env, { season: r2Season, leagueId: r2League });
+        const pendingAll = await pendingMflPenalties(env, { season: r2Season, leagueId: r2League });
+        // A fine recorded in an earlier season for this season's cap is posted only when this IS the active season.
+        const r2IsCarried = (p) => String(p.season) !== String(r2Season);
+        let r2CarriedBlocked = "";
+        if (pendingAll.some(r2IsCarried)) {
+          const act = await activeSeason(r2League, env);
+          if (!act.ok) r2CarriedBlocked = "active_season_unresolved";
+          else if (String(act.season) !== String(r2Season)) r2CarriedBlocked = "not_the_active_season";
+        }
+        const pending = r2CarriedBlocked ? pendingAll.filter((p) => !r2IsCarried(p)) : pendingAll;
+        const r2CarriedReport = carriesInto(r2Season) ? { carried_in: { owed: pendingAll.filter(r2IsCarried).length, blocked: r2CarriedBlocked } } : {};
         // penalty_id "2026|74598|0001|2026-07-14|2026" → MFL-legal dedup key
         // (the id: suffix charset is [A-Za-z0-9_.:-]; pipes are not in it).
         const r2Key = (pid) => "ups_rule2_" + safeStr(pid).replace(/\|/g, ".");
 
         const existingRes = await mflExportJson(r2Season, r2League, "salaryAdjustments", {}, { useCookie: true });
+        // FAIL CLOSED, as the drop poster above: this list is the only thing that stops a retry from charging a fine twice.
+        // Unreadable is not empty.
+        if (!existingRes.ok && pending.length) {
+          return jsonOut(200, {
+            ok: false, error: "existing_adjustments_unreadable",
+            message: "Could not read MFL salaryAdjustments, so duplicate fines cannot be ruled out. Nothing was posted; the next run retries.",
+            mfl_status: existingRes.status || 0, season: r2Season, league_id: r2League, pending: pending.length, posted: 0,
+            ...r2CarriedReport,
+          });
+        }
         const existingRows = existingRes.ok
           ? collectSalaryAdjustmentExportRows(existingRes.data?.salaryAdjustments || existingRes.data?.salaryadjustments || existingRes.data || {})
           : [];
@@ -54841,7 +55031,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           return jsonOut(200, {
             ok: true, dry_run: true, season: r2Season, league_id: r2League,
             pending: pending.length, would_post: r2Plain(rowsToPost),
-            already_in_mfl: reconcile.length,
+            already_in_mfl: reconcile.length, ...r2CarriedReport,
             xml_preview: buildSalaryAdjXml(r2Plain(rowsToPost)),
             note: pending.length === 0 ? "Nothing pending — either fines are dark (pendingMflPenalties gates on AUCTION_FAA_PENALTIES_ENABLED) or everything already posted." : "",
           });
@@ -54860,7 +55050,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           ).bind(new Date().toISOString(), "reconciled: pre-existing MFL row", rec.penalty_id).run();
         }
         if (!rowsToPost.length) {
-          return jsonOut(200, { ok: true, season: r2Season, league_id: r2League, posted: 0, reconciled: reconcile.length, message: "No new RULE 2 fines to post." });
+          return jsonOut(200, { ok: true, season: r2Season, league_id: r2League, posted: 0, reconciled: reconcile.length, ...r2CarriedReport, message: "No new RULE 2 fines to post." });
         }
 
         const r2DataXml = buildSalaryAdjXml(r2Plain(rowsToPost));
@@ -54910,7 +55100,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           ok: r2Posted.length === rowsToPost.length,
           season: r2Season, league_id: r2League,
           posted: r2Posted.length, attempted: rowsToPost.length, reconciled: reconcile.length,
-          verified: r2Posted,
+          verified: r2Posted, ...r2CarriedReport,
           mfl_import: { ok: !!r2ImportRes.ok, status: r2ImportRes.status, preview: r2ImportRes.preview },
         });
       }
@@ -56154,6 +56344,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
       }
 
       // POST /admin/import-drop-penalties
+      // 2026 ONLY: any other season is refused before anything is read or sent (see the check in the route).
       // Body: { season, league_id?, dry_run? }
       // Pulls DROP_PENALTY_CANDIDATE rows from the salary_adjustments JSON report
       // for the season, filters to import_eligible entries targeting that season,
@@ -56327,6 +56518,14 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const limit = safeInt(body?.limit, 0);
         if (!targetSeason) return jsonOut(400, { ok: false, error: "Missing season param" });
         if (!leagueId) return jsonOut(400, { ok: false, error: "Missing league_id param" });
+        // 2026 ONLY. This route re-sends the rows MFL already holds, and MFL's import ADDS rows, so on a later league every
+        // existing adjustment would be charged a second time. It also marks nothing as posted.
+        if (targetSeason !== "2026") {
+          return jsonOut(400, {
+            ok: false, error: "season_not_supported", season: targetSeason, posted: 0,
+            message: `This by-hand import works for 2026 only. Nothing was sent for ${targetSeason}. Penalties owed on the ${targetSeason} cap are posted by /admin/drops/post-mfl.`,
+          });
+        }
 
         // Fetch the report JSON from jsDelivr (production-pinned).
         const reportUrl = `https://keithcreelman.github.io/upsmflproduction/reports/salary_adjustments/salary_adjustments_${encodeURIComponent(targetSeason)}.json`;

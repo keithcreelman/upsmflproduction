@@ -4161,7 +4161,7 @@
         // on every row mislabeled the RULE 2 half (Keith 2026-08-16: the
         // Hawks' 2026 miss "should be flowing into '27" — it was, the total
         // already counted it, only the label lied about what it was).
-        const prefix = /rule ?2/i.test(safeStr(it.kind)) ? "RULE 2 · " : "Drop · ";
+        const prefix = it.posted_by_hand ? "" : /rule ?2/i.test(safeStr(it.kind)) ? "RULE 2 · " : "Drop · ";   // a lineup charge names itself
         out += adjRow(prefix + (it.player || it.player_id || "—") +
           (it.dropped_at_iso ? " (" + String(it.dropped_at_iso).slice(0, 10) + ")" : ""), safeInt(it.amount, 0));
       });
