@@ -16,7 +16,7 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
  };
  const look=async(p,where)=>{
   const m=await p.evaluate(()=>({wide:document.documentElement.scrollWidth-innerWidth,small:[...document.querySelectorAll('.lr-room *')].filter(n=>n.childNodes.length&&[...n.childNodes].some(c=>c.nodeType===3&&c.data.trim())&&n.getClientRects().length&&!n.closest('.sr-only,.u-init,[aria-hidden=true]')&&parseFloat(getComputedStyle(n).fontSize)<12).length,
-   low:innerWidth<700?[...document.querySelectorAll('.lr-room :is(button,select,input:not([type=checkbox]))')].filter(n=>n.getClientRects().length&&!n.closest('.dr-player')&&n.getBoundingClientRect().height<44).map(n=>n.getAttribute('aria-label')??n.textContent.slice(0,30)):[],text:document.querySelector('.lr-room').innerText}));
+   low:innerWidth<700?[...document.querySelectorAll(':is(.lr-room,.lr-top) :is(button,select,input:not([type=checkbox]))')].filter(n=>n.getClientRects().length&&!n.closest('.dr-player')&&n.getBoundingClientRect().height<44).map(n=>n.getAttribute('aria-label')??n.textContent.slice(0,30)):[],text:document.querySelector('.lr-room').innerText}));
   if(m.wide>0)p.say(where+' '+m.wide+'px sideways');if(m.small)p.say(where+' '+m.small+' texts under 12px');if(m.low.length)p.say(where+' small buttons: '+[...new Set(m.low)].slice(0,4));if(/undefined|\bNaN\b|\[object|\b[Ll]ots?\b/.test(m.text))p.say(where+' says something odd');
   if(!/Replay of 2026/.test(m.text))p.say(where+' has no replay label');for(const v of await runAxe(p,tools.axeSource))p.say(where+' '+v.id+' '+v.nodes[0]);
  };
@@ -28,6 +28,8 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
    await p.click('[data-fk="lr-event:era"]');await p.selectOption('#lr-day',{index:2});await look(p,'expired rookies');await p.close();
    const d=await open(w,'rookie-draft/room',theme);await d.selectOption('#lr-day',{index:3});for(const v of ['board','players','list','activity']){await d.click('[data-fk="lr-dview:'+v+'"]');await look(d,v);}await d.close();
   }));
+  // Who may be available: the same checks for its own controls on a phone.
+  const c=await open(375,'auctions/room');await c.evaluate(()=>{location.hash='#/auctions/prepare';});await c.waitForSelector('.lr-coming');assert.deepEqual(await c.evaluate(()=>[...document.querySelectorAll('.lr-coming :is(button,select,input)')].filter(n=>n.getClientRects().length&&!n.closest('.dr-player')&&n.getBoundingClientRect().height<44).map(n=>n.textContent.slice(0,30))),[]);await c.close();
   // A bid without practice ends at "nothing was sent", and the board doesn't change.
   const p=await open(1440,'auctions/room');await p.selectOption('#lr-day',{index:3});const before=await p.locator('.lr-main').innerText();
   const bid=async(name,amount,press)=>{await p.click('[aria-label="Bid on '+name+'"]');await p.fill('#lr-amount',String(amount));await box(p).getByRole('button',{name:'Review'}).click();await box(p).getByRole('button',{name:press}).click();await p.waitForTimeout(150);const t=await box(p).innerText();await p.keyboard.press('Escape');await p.waitForTimeout(100);return t;};
