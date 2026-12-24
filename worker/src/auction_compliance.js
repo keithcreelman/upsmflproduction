@@ -39,6 +39,7 @@
 import { getFeatureFlag } from "./feature_flags.js";
 import { etDayBounds, faaNomSchedule } from "./auction_windows.js";
 import { getAuctionCalendar } from "./auction_calendar.js";
+import { carriesInto } from "./carried_charges.js";
 
 // $K per offense. Index 0 = 1st offense. Beyond this array there is no fine —
 // see the 4th-offense note above.
@@ -454,13 +455,26 @@ export async function complianceStandings(env, { season, leagueId }) {
   return out;
 }
 
-// Penalties that are allowed to post to MFL right now: current-season only, not
-// voided, not already posted. The next-season rows are deliberately invisible
-// here — they cross over at the rollover, not before.
+// Penalties that are allowed to post to MFL right now: charged to THIS season's
+// cap, not voided, not already posted. The next-season rows are deliberately
+// invisible here — they cross over at the rollover, not before.
+//
+// From the 2027 cap on, a row qualifies by its stored cap year whichever season
+// it was recorded in: the second half of a 2026 fine is a 2026 row whose
+// applies_to_season is 2027. The poster checks that `season` is the active one
+// before it sends such a row. (Index: idx_faa_nom_pen_pending.)
 export async function pendingMflPenalties(env, { season, leagueId }) {
   const db = env.UPS_MFL_DB;
   if (!db) return [];
   if (!(await getFeatureFlag(env, "AUCTION_FAA_PENALTIES_ENABLED"))) return [];
+  if (carriesInto(season)) {
+    const { results: byCapYear } = await db.prepare(
+      `SELECT * FROM ups_faa_nom_penalties
+        WHERE applies_to_season=? AND posted_to_mfl=0 AND voided=0 AND league_id=?
+        ORDER BY season, et_day, fid`
+    ).bind(Number(season), String(leagueId)).all();
+    return byCapYear || [];
+  }
   const { results } = await db.prepare(
     `SELECT * FROM ups_faa_nom_penalties
       WHERE season=? AND league_id=? AND applies_to_season=?

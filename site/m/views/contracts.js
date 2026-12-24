@@ -112,8 +112,8 @@
             '<div class="val">' + U.fmtUsd(cap.capTotal) + '</div>' +
           '</div>' +
           '<div class="ups-m-cap-kv">' +
-            '<div class="lbl">Cap Room</div>' +
-            '<div class="val ' + capRoomClass + '">' + U.fmtUsd(cap.capRoom) + '</div>' +
+            '<div class="lbl">' + (cap.capSay ? "Effective Cap Room" : "Cap Room") + '</div>' +
+            '<div class="val ' + capRoomClass + '">' + (cap.capUnavailable ? "Not available" : U.fmtUsd(cap.capRoom)) + '</div>' +
           '</div>' +
         '</div>' +
         '<div class="ups-m-cap-bar"><div class="ups-m-cap-bar-fill ' + (overCap ? "over" : "") + '" style="width:' + pct + '%"></div></div>' +
@@ -125,6 +125,7 @@
           (cap.taxiCount ? '<span class="chip">' + cap.taxiCount + ' Taxi · ' + U.fmtUsd(cap.taxiSalary) + ' off-cap</span>' : '') +
           adjLine +
         '</div>' +
+        (cap.capSay ? window.UPS_FRONT_OFFICE_CAP.capLinesHtml(cap) : "") +
       '</div>';
   }
 
@@ -140,8 +141,8 @@
     return '' +
       '<div class="ups-m-cap-card hero">' +
         '<div class="ups-m-cap-hero-room">' +
-          '<div class="lbl">Cap Room</div>' +
-          '<div class="val ' + roomClass + '">' + U.fmtUsd(cap.capRoom) + '</div>' +
+          '<div class="lbl">' + (cap.capSay ? "Effective Cap Room" : "Cap Room") + '</div>' +
+          '<div class="val ' + roomClass + '">' + (cap.capUnavailable ? "Not available" : U.fmtUsd(cap.capRoom)) + '</div>' +
         '</div>' +
         '<div class="ups-m-cap-bar"><div class="ups-m-cap-bar-fill ' + (overCap ? "over" : "") +
           '" style="width:' + Math.min(100, Math.max(0, pct)) + '%"></div></div>' +
@@ -156,6 +157,7 @@
           (cap.taxiCount ? '<span class="chip">' + cap.taxiCount + ' taxi</span>' : '') +
           (cap.irCount ? '<span class="chip">' + cap.irCount + ' IR</span>' : '') +
         '</div>' +
+        (cap.capSay ? window.UPS_FRONT_OFFICE_CAP.capLinesHtml(cap) : "") +
       '</div>';
   }
 
@@ -350,7 +352,7 @@
     var cap = DATA.computeCap(fid);
     if (cap && U.safeInt(cap.capRoom, 0) < 0) {
       items.push({ icon: ic("alert-triangle"), cls: "danger", href: "#myteam/contracts/restructure",
-        text: "Over the cap by " + U.fmtUsd(Math.abs(cap.capRoom)),
+        text: (cap.capSay && !cap.capUnavailable ? "Effective Cap Room is over by " : "Over the cap by ") + U.fmtUsd(Math.abs(cap.capRoom)),
         sub: "Cut or restructure to get compliant" });
     }
 
@@ -856,6 +858,33 @@
     return out;
   }
 
+  // How much of the list MFL has, and how much it doesn't. The worker marks each row; one it didn't mark is MFL's own.
+  function adjSplitChips(rows, isFuture) {
+    var sum = { on_mfl: 0, not_on_mfl: 0, on_hold: 0, checking: 0 }, why = { not_on_mfl: {}, on_hold: {}, checking: {} };
+    rows.forEach(function (r) {
+      var k = r.split || "on_mfl";
+      sum[k] += r.amount;
+      if (why[k] && r.split_label) why[k][r.split_label] = (why[k][r.split_label] || 0) + r.amount;
+    });
+    var names = function (k) {
+      var n = Object.keys(why[k]);
+      return n.length && !(k === "on_hold" && n.join() === "On hold") ? " (" + n.map(function (x) { return n.length > 1 ? x + " " + U.fmtUsd(why[k][x]) : x; }).join(", ") + ")" : "";
+    };
+    var chip = function (text) { return '<span class="chip">' + U.escapeHtml(text) + '</span>'; };
+    return (isFuture ? "" : chip("On MFL " + U.fmtUsd(sum.on_mfl))) + chip("Not on MFL yet " + U.fmtUsd(sum.not_on_mfl) + names("not_on_mfl")) +
+      (sum.on_hold ? chip("On hold, not deducted " + U.fmtUsd(sum.on_hold) + names("on_hold")) : "") +
+      (sum.checking ? chip("Being checked, not deducted " + U.fmtUsd(sum.checking) + names("checking")) : "");
+  }
+  function adjLeftText(left) {
+    var by = {};
+    left.forEach(function (r) { (by[r.why] = by[r.why] || []).push(r); });
+    var parts = Object.keys(by).map(function (why) {
+      var xs = by[why], known = xs.every(function (r) { return r.amount != null; });
+      return xs.length + " charge" + (xs.length === 1 ? "" : "s") + " (" + (known ? U.fmtUsd(xs.reduce(function (a, r) { return a + U.safeInt(r.amount, 0); }, 0)) + ", " : "") + why + ")";
+    });
+    return parts.length ? "Not in the total: " + parts.join(", ") : "";
+  }
+
   function renderContractAdjustments(mount) {
     var box = document.createElement("div");
     box.className = "ups-m-adj";
@@ -905,6 +934,9 @@
             (j && j.error ? ' (' + U.escapeHtml(j.error) + ')' : '') + '. Pull to retry.</div></div>';
           return;
         }
+        // Charges carried between seasons: the worker says which rows MFL has (split) and what no total can count (left_out).
+        var left = ((isFuture ? j.left_out : j.carried && j.carried.left_out) || []).filter(function (r) { return !teamFilter || r.franchise_id === teamFilter; });
+        var showSplit = isFuture || !!(j.carried && j.carried.any);
         // Normalize both response shapes (next-season's by_fid/items vs
         // season's flat rows[]) into one common row list before rendering.
         var rows = [];
@@ -917,7 +949,7 @@
                 amount: U.safeInt(it.amount, 0), category: "cap_penalty",
                 label: it.player || ("Player " + it.player_id),
                 detail: it.dropped_at_iso ? U.safeStr(it.dropped_at_iso).slice(0, 10) : "",
-                note: "ledger only — not yet in MFL"
+                note: "ledger only — not yet in MFL" + (it.split === "on_hold" || it.split === "checking" ? " · " + it.split_label + ", not deducted" : ""), split: it.split || "not_on_mfl", split_label: it.split_label || ""
               });
             });
           });
@@ -930,19 +962,31 @@
               detail: "", note: ""
             });
           });
+          // Charges carried from last season that MFL's list doesn't have yet. The worker matched them against the same read
+          // of the list as the rows above, so nothing is shown or added up twice.
+          ((j.carried && j.carried.rows) || []).forEach(function (it) {
+            rows.push({
+              franchise_id: it.franchise_id, franchise_name: it.franchise_name || ledgerTeam(it.franchise_id),
+              amount: U.safeInt(it.amount, 0), category: it.category, label: it.label, detail: "",
+              note: it.split === "checking" ? "being checked" : U.safeStr(it.split_label).toLowerCase(), split: it.split, split_label: it.split_label
+            });
+          });
         }
+        var carriedWarn = (!isFuture && j.carried && j.carried.ok === false ? "Some of last season's charges couldn't be read, so this list may be short. " : "") + adjLeftText(left);
         if (teamFilter) rows = rows.filter(function (r) { return r.franchise_id === teamFilter; });
 
         if (!rows.length) {
           bodyEl.innerHTML = '<div class="ups-m-stub"><div>No adjustments for ' + U.escapeHtml(String(year)) +
-            (teamFilter ? " · " + U.escapeHtml(ledgerTeam(teamFilter)) : "") + '.</div></div>';
+            (teamFilter ? " · " + U.escapeHtml(ledgerTeam(teamFilter)) : "") + '.' + (carriedWarn ? " " + U.escapeHtml(carriedWarn) : "") + '</div></div>';
           return;
         }
 
-        var grand = rows.reduce(function (s, r) { return s + r.amount; }, 0);
-        var tradeSum = rows.filter(function (r) { return r.category === "traded_salary"; }).reduce(function (s, r) { return s + r.amount; }, 0);
-        var penSum = rows.filter(function (r) { return r.category === "cap_penalty"; }).reduce(function (s, r) { return s + r.amount; }, 0);
-        var otherSum = rows.filter(function (r) { return r.category === "other"; }).reduce(function (s, r) { return s + r.amount; }, 0);
+        // A charge on hold or being checked is listed, but no total has it.
+        var inTotal = rows.filter(function (r) { return r.split !== "on_hold" && r.split !== "checking"; });
+        var grand = inTotal.reduce(function (s, r) { return s + r.amount; }, 0);
+        var tradeSum = inTotal.filter(function (r) { return r.category === "traded_salary"; }).reduce(function (s, r) { return s + r.amount; }, 0);
+        var penSum = inTotal.filter(function (r) { return r.category === "cap_penalty"; }).reduce(function (s, r) { return s + r.amount; }, 0);
+        var otherSum = inTotal.filter(function (r) { return r.category === "other"; }).reduce(function (s, r) { return s + r.amount; }, 0);
 
         var html = '<div class="ups-m-adj-summary">' +
           '<span class="chip">' + rows.length + ' line' + (rows.length === 1 ? "" : "s") + '</span>' +
@@ -950,6 +994,7 @@
           (tradeSum ? '<span class="chip">Trade ' + U.fmtUsd(tradeSum) + '</span>' : '') +
           (penSum ? '<span class="chip">Penalty ' + U.fmtUsd(penSum) + '</span>' : '') +
           (otherSum ? '<span class="chip">Other ' + U.fmtUsd(otherSum) + '</span>' : '') +
+          (showSplit ? adjSplitChips(rows, isFuture) : '') +
         '</div>';
 
         rows.sort(function (a, b) { return Math.abs(b.amount) - Math.abs(a.amount); });
@@ -965,6 +1010,7 @@
             '<span class="ups-m-adj-amt' + (r.amount < 0 ? " neg" : "") + '">' + U.fmtUsd(r.amount) + '</span>' +
           '</div>';
         });
+        if (carriedWarn) html += '<div class="ups-m-stub"><div>' + U.escapeHtml(carriedWarn) + '</div></div>';
         bodyEl.innerHTML = html;
       })
       .catch(function (e) {
