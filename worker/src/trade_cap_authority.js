@@ -127,7 +127,7 @@ export function readAdjustments(res) {
     else return unavailable("adjustments_malformed");
   } else if (Array.isArray(root)) rows = root;
   else return unavailable("adjustments_malformed");
-  const byFranchise = {};
+  const byFranchise = {}, exact = {};   // exact: before each row is rounded to a dollar, as the pages add them up
   for (const r of rows) {
     if (!isObj(r)) return unavailable("adjustments_malformed");
     const fid = pad4(r.franchise_id != null ? r.franchise_id : r.franchise);
@@ -135,12 +135,14 @@ export function readAdjustments(res) {
     if (!fid || !Number.isFinite(amount)) return unavailable("adjustments_malformed");
     if (fid === "0000") continue;
     byFranchise[fid] = (byFranchise[fid] || 0) + amount;
+    exact[fid] = (exact[fid] || 0) + (Number.isFinite(Number(r.amount)) ? Number(r.amount) : amount);
   }
-  return { ok: true, byFranchise };
+  return { ok: true, byFranchise, exact };
 }
 
 /** Re-exported for tests: THE rule lives in cap_math.js. */
 export const capHit = currentCapHit;
+export { currentCapHit };
 
 /** rosters export (+ salaries overlay) → { fid → { pid → player } } for the wanted franchises, or unavailable. */
 function readRosters(res, overlay, wanted) {
@@ -161,6 +163,16 @@ function readRosters(res, overlay, wanted) {
   }
   for (const fid of wanted) if (!out[fid]) return unavailable("franchise_not_in_rosters", fid);
   return { ok: true, byFranchise: out };
+}
+
+/** The same four MFL exports, read the same way, for every team at once (cap_measures.js). A blank salary is left to the caller. */
+export function readCapInputs({ league, rosters, salaries, adjustments }) {
+  const L = readLeague(league); if (!L.ok) return L;
+  const A = readAdjustments(adjustments); if (!A.ok) return A;
+  const O = readSalaryOverlay(salaries); if (!O.ok) return O;
+  const all = new Set(arr(rosters && rosters.data && rosters.data.rosters && (rosters.data.rosters.franchise || rosters.data.rosters.franchises)).map((f) => pad4(f && (f.id || f.franchise_id))).filter(Boolean));
+  const R = readRosters(rosters, O, all); if (!R.ok) return R;
+  return { ok: true, cap: L.cap, names: L.names, adjustments: A.byFranchise, exact: A.exact, rosters: R.byFranchise };
 }
 
 const tokenKind = (t) => (/^\d+$/.test(t) ? "player" : /^BB_/i.test(t) ? "cap" : "pick");

@@ -75,6 +75,7 @@ import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNot
 import { carriesInto, carriedContext, carriedBlocked, carriedHoldNote, readCarriedDrops, readCarriedFines, loadCarriedCharges, readLineupCharges, lineupChargeOnMfl, lineupChargeLabel,
   carriedCuts, carriedFines, carriedStates, carriedQueue, sentIfReleased, sendCarriedCharges, mflAdjustmentRows, carriedNote, cutNote, fineNote, fineChargeId, stateFields, carriedStateMap,
   lineupSplit, leftOut, leftOutWhy, inTotal, LISTED, sumInTotal, carriedYearText, bookedYearNote } from "./carried_charges.js";
+import { readCapObligations, teamObligations, capMeasures } from "./cap_measures.js";
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
@@ -4128,6 +4129,25 @@ const _dropPenaltyCapSeason = ({ season, dropUnix, auctionStartUnix }) => {
   };
 };
 
+// Bucket one ups_drop_events row. `season` is the season the drop was
+// recorded under; the returned applies_to_season is the cap year the money
+// belongs to. Never guesses — see _dropPenaltyCapSeason.
+const _bucketDropRow = (row, seasonNum, startUnix) => _dropPenaltyCapSeason({
+  season: seasonNum,
+  dropUnix: Number(row && row.dropped_at_unix) || 0,
+  auctionStartUnix: startUnix,
+});
+
+// The cap year a LIST shows for a row. Same answer as _bucketDropRow; when this season's auction date can no longer be
+// read (the League Calendar holds one season, so it moves on), the year already stored on the row answers instead.
+const _listedCapYear = (row, seasonNum, startUnix) => {
+  const b = _bucketDropRow(row, seasonNum, startUnix);
+  const stored = Number(row && row.applies_to_season) || 0;
+  if (b.ok || b.reason !== "auction_start_unresolved" || !stored) return b;
+  if (stored !== seasonNum && stored !== seasonNum + 1) return { ...b, reason: "stored_cap_year_out_of_range" };
+  return { ok: true, applies_to_season: stored, bucket: "stored_cap_year", reason: "" };
+};
+
 // ── FA AUCTION START = the drop-penalty cap-year boundary ───────────────
 // Resolved from the SAME commish-maintained source every other gate uses:
 // ups_settings 'auction_calendar' → faa.faa_open_at (see auction_calendar.js).
@@ -4212,6 +4232,23 @@ async function activeSeason(leagueId, env) {
   _activeSeasonMemo.set(lid, { r, at: now, until: now + (r.ok ? 600e3 : 60e3) });
   return r;
 }
+
+// ── EFFECTIVE CAP ROOM (cap_measures.js) ───────────────────────────────────
+// The charges UPS has on record for `season`'s cap, matched against the SAME salaryAdjustments answer the caller's MFL
+// figure comes from. Never throws: a failure is an error in the result, and Effective Cap Room is then "not available".
+async function capObligations(env, { season, leagueId, adjustments }) {
+  try {
+    return await readCapObligations(env, { season, leagueId, mflRows: adjustments && adjustments.ok ? mflAdjustmentRows(adjustments.data) : null,
+      resolveActive: () => activeSeason(leagueId, env),
+      cutDating: async () => { const start = await _faaAuctionStartUnix(env, season, leagueId); return (r) => _listedCapYear(r, Number(season), start.unix); } });
+  } catch (e) {
+    console.error("[cap-room] charges unreadable:", (e && e.message) || String(e));
+    return { season: Number(season), errors: ["charges_unreadable"], items: [] };
+  }
+}
+// What a list adds to a team when there is something to say, and nothing at all when there isn't.
+const capChargesField = (obligations, fid) => { const t = teamObligations(obligations, fid); return t.any ? { cap_charges: t } : {}; };
+
 const _liveDropLeagueYear = (env, leagueId) => activeSeason(leagueId, env);
 // #1237: READ routes the phone and Game Day call without naming a season. A request that names none means the active
 // season, or answers 503 season_unresolved (never a calendar year). WRITE routes resolve it themselves, after their own
@@ -12371,6 +12408,8 @@ const upsWorker = {
             adjByFid[fid] = (adjByFid[fid] || 0) + amt;
           }
 
+          const charges = await capObligations(env, { season: year, leagueId, adjustments: { ok: !!adjRes && typeof adjRes === "object" && "salaryAdjustments" in adjRes, data: adjRes } });
+
           // Rosters → per-franchise cap_spent + active_count
           const franchiseRows = rostersRes?.rosters?.franchise || [];
           const fArr = Array.isArray(franchiseRows) ? franchiseRows : [franchiseRows];
@@ -12440,6 +12479,8 @@ const upsWorker = {
                 message: `Cap room $${capRoomK}K but activating all IR costs $${irReinstateK}K — short $${-capRoomAfterIrK}K. Spending this room strands ${irCount === 1 ? "that player" : "those players"} on IR.`,
               });
             }
+            // Confirmed charges that aren't on MFL yet: the ceiling is judged on them too (Effective Cap Room).
+            const owed = teamObligations(charges, fid), effectiveSpentK = capSpentK + Math.round(owed.confirmed_total / 1000);
             // §6.A1 ceiling — $300K during auction window
             if (capSpentK > CAP_CEILING_K) {
               warnings.push({
@@ -12479,6 +12520,8 @@ const upsWorker = {
               cap_total_k: capTotalK,
               cap_spent_k: capSpentK,
               cap_room_k: capRoomK,
+              // cap_room_k is MFL Cap Room. These appear only when UPS has a charge MFL's list doesn't, or couldn't check.
+              ...(owed.any ? { effective_cap_room_k: owed.ok ? capTotalK - effectiveSpentK : null, cap_charges: owed } : {}),
               cap_floor_k: CAP_FLOOR_K,
               cap_ceiling_k: CAP_CEILING_K,
               cap_floor_status: capSpentK < CAP_FLOOR_K ? "below" : "at_or_above",
@@ -27397,6 +27440,8 @@ const mflToSleeper = {};
           const franchiseCap = safeMoneyInt(team?.available_salary_dollars, null);
           const capLimit = franchiseCap != null && franchiseCap > 0 ? franchiseCap : safeInt(salaryCapDollars, 0);
           const adjustments = safeInt(team?.salary_adjustments_dollars, 0);
+          // Confirmed charges MFL's list doesn't have yet: MFL's own "available" can't know about them either.
+          const owed = safeInt(team?.cap_charges?.confirmed_total, 0);
           const thisPad = padFranchiseId(team.franchise_id);
           // For the VIEWER's own row, MFL's page beats anything we reconstruct:
           // its "Allocated" reserves the viewer's true proxy max per lot, which
@@ -27413,8 +27458,8 @@ const mflToSleeper = {};
             ? mflAlloc
             : safeInt(allocatedByFid[thisPad], 0);
           const availableFunds = mflAvail != null
-            ? Math.max(0, mflAvail)
-            : Math.max(0, capLimit - capSpent - adjustments - allocated);
+            ? Math.max(0, mflAvail - owed)
+            : Math.max(0, capLimit - capSpent - adjustments - owed - allocated);
           const reserve27 = reserveCostForScenario(players, 27);
           const reserve35 = reserveCostForScenario(players, 35);
           const maxBidByPosition = {};
@@ -27437,6 +27482,7 @@ const mflToSleeper = {};
             salary_plus_adjustments_dollars: capSpent + adjustments,
             allocated_to_high_bids_dollars: allocated,
             available_funds_dollars: availableFunds,
+            ...(team?.cap_charges ? { cap_charges: team.cap_charges } : {}),
             // MFL's hint reads "to COMPLETELY FILL your roster, you may bid no
             // more than $X" — that is the FULL-roster (35-man) scenario, so it
             // wins for 35-man only. Applying it to both made the two columns
@@ -27446,7 +27492,7 @@ const mflToSleeper = {};
             // availableFunds rather than our under-counted sum.
             scenario_27_max_bid: Math.max(0, availableFunds - safeInt(reserve27.reserve_cost, 0)),
             scenario_35_max_bid: (isViewerRow && viewerFinancials && viewerFinancials.max_bid_one_player_dollars != null)
-              ? viewerFinancials.max_bid_one_player_dollars
+              ? (owed ? Math.max(0, viewerFinancials.max_bid_one_player_dollars - owed) : viewerFinancials.max_bid_one_player_dollars)
               : Math.max(0, availableFunds - safeInt(reserve35.reserve_cost, 0)),
             // Flag so the UI can say WHERE the number came from.
             from_mfl: isViewerRow && !!(viewerFinancials && viewerFinancials.funds_available_dollars != null),
@@ -27517,6 +27563,7 @@ const mflToSleeper = {};
         // missing rather than quietly overstate everyone's funds again.
         const adjustmentsOk = !!adjRes.ok;
         const adjustmentsByFid = adjustmentsOk ? sumSalaryAdjustmentsByFid(adjRes.data) : {};
+        const charges = await capObligations(env, { season, leagueId, adjustments: adjRes });
         const { rosterAssetsByFranchise, allPlayerIds } = parseRostersExport(rostersRes.data);
         // Same fail-soft posture as adjustmentsOk above, and for the same
         // reason: a flaky export must not take the live board down. But a
@@ -27553,6 +27600,7 @@ const mflToSleeper = {};
             icon_url: fr.icon_url,
             available_salary_dollars: fr.available_salary_dollars,
             salary_adjustments_dollars: adjustmentsOk ? safeInt(adjustmentsByFid[fr.franchise_id], 0) : null,
+            ...capChargesField(charges, fr.franchise_id),
             players,
           };
         });
@@ -46347,6 +46395,12 @@ const mflToSleeper = {};
               const basis = c.ir_percent != null ? `salary adjustments included, IR counted at ${c.ir_percent}%` : "salary adjustments included";
               warnings.push({ code: "CAP_ROOM", message: `${parts.join(" ")} MFL cap room now: ${usd(c.room_now)} (${basis}).` });
             }
+            // MFL awards claims on its own number, so the lines above stay on it. This only adds what UPS knows and MFL doesn't.
+            const owed = teamObligations(await capObligations(env, { season: wvSeason, leagueId: wvLeagueId, adjustments: wvAdjRes }), wvFid);
+            if (owed.any) {
+              warnings.push({ code: "EFFECTIVE_CAP_ROOM", message: `${owed.ok ? `Effective Cap Room: ${usd(c.room_now - owed.confirmed_total)}. MFL Cap Room: ${usd(c.room_now)}. ` : ""}${owed.notes.join(". ").replace(/\.$/, "")}.`,
+                effective_cap_room: owed.ok ? c.room_now - owed.confirmed_total : null, mfl_cap_room: c.room_now });
+            }
           }
         }
 
@@ -49271,6 +49325,7 @@ const mflToSleeper = {};
           ),
           0
         );
+        const charges = await capObligations(env, { season, leagueId, adjustments: salaryAdjustmentsRes });
         const { rosterAssetsByFranchise, allPlayerIds } = parseRostersExport(rostersRes.data);
         const playersById = await fetchPlayersByIdsChunked(season, leagueId, allPlayerIds);
         const salaryByPlayer = salariesRes.ok ? parseSalaryRows(salariesRes.data, allPlayerIds) : {};
@@ -49698,10 +49753,11 @@ const mflToSleeper = {};
               timestamp: safeStr(r?.timestamp || ""),
               category: salaryAdjustmentCategory(r?.explanation),
             }));
-          const compliant = salaryCapDollars > 0 ? capTotal + salaryAdjustmentTotal <= salaryCapDollars : true;
+          const owed = teamObligations(charges, franchiseId), capUsed = capTotal + salaryAdjustmentTotal + owed.confirmed_total;
+          const compliant = salaryCapDollars > 0 ? capUsed <= salaryCapDollars : true;
           const complianceLabel = compliant
             ? "Compliant"
-            : `Over $${Math.max(0, capTotal + salaryAdjustmentTotal - salaryCapDollars).toLocaleString("en-US")}`;
+            : `Over $${Math.max(0, capUsed - salaryCapDollars).toLocaleString("en-US")}`;
 
           return {
             franchise_id: franchiseId,
@@ -49717,6 +49773,7 @@ const mflToSleeper = {};
               salary_adjustment_total_dollars: salaryAdjustmentTotal,
               salary_adjustment_breakdown_dollars: salaryAdjustmentBreakdown,
               salary_adjustment_raw_rows: rawSalaryAdjustmentRows,
+              ...(owed.any ? { cap_charges: owed } : {}),
               compliance: {
                 ok: compliant && !capUnresolved.length,
                 label: capUnresolved.length ? "Unavailable (unresolved cap data)" : complianceLabel,
@@ -52042,25 +52099,6 @@ const mflToSleeper = {};
         return _dropCapColsCache;
       };
 
-      // Bucket one ups_drop_events row. `season` is the season the drop was
-      // recorded under; the returned applies_to_season is the cap year the money
-      // belongs to. Never guesses — see _dropPenaltyCapSeason.
-      const _bucketDropRow = (row, seasonNum, startUnix) => _dropPenaltyCapSeason({
-        season: seasonNum,
-        dropUnix: Number(row && row.dropped_at_unix) || 0,
-        auctionStartUnix: startUnix,
-      });
-
-      // The cap year a LIST shows for a row. Same answer as _bucketDropRow; when this season's auction date can no longer be
-      // read (the League Calendar holds one season, so it moves on), the year already stored on the row answers instead.
-      const _listedCapYear = (row, seasonNum, startUnix) => {
-        const b = _bucketDropRow(row, seasonNum, startUnix);
-        const stored = Number(row && row.applies_to_season) || 0;
-        if (b.ok || b.reason !== "auction_start_unresolved" || !stored) return b;
-        if (stored !== seasonNum && stored !== seasonNum + 1) return { ...b, reason: "stored_cap_year_out_of_range" };
-        return { ok: true, applies_to_season: stored, bucket: "stored_cap_year", reason: "" };
-      };
-
       // ── §D2a LOADED-CONTRACT SETTLEMENT ─────────────────────────────────────
       // A rule the league PASSED 2013-08-18 and which has never existed in code:
       // on a CAP-FREE exit (retirement / jail bird) the owner settles the gap
@@ -53582,6 +53620,17 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           misfiled_total_dollars: out.filter((r) => r.misfiled_on_mfl).reduce((a, r) => a + r.penalty_amount, 0),
           rows: out,
         });
+      }
+
+      // GET /api/cap-room?L=&YEAR=
+      // Every team's cap room for one season: MFL's, Effective (minus confirmed charges MFL's list doesn't have yet), and
+      // the charges on hold or not verified, which are named and not deducted. One read of MFL answers both. cap_measures.js.
+      if (path === "/api/cap-room" && request.method === "GET") {
+        const crSeason = safeStr(url.searchParams.get("YEAR") || YEAR || "2026"), crLeague = safeStr(url.searchParams.get("L") || L || "");
+        if (!crLeague) return jsonNoStore(400, { ok: false, error: "Missing L param" });
+        const [crL, crR, crS, crA] = await Promise.all(["league", "rosters", "salaries", "salaryAdjustments"].map((t) => mflExportJson(crSeason, crLeague, t, {}, { useCookie: true })));
+        const crO = await capObligations(env, { season: crSeason, leagueId: crLeague, adjustments: crA });
+        return jsonNoStore(200, { league_id: crLeague, ...capMeasures({ league: crL, rosters: crR, salaries: crS, adjustments: crA, obligations: crO }) });
       }
 
       // GET /api/cap-adjustments/next-season?L=&YEAR=
@@ -61360,6 +61409,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           ...Object.keys(pickAssetsByFranchise),
         ]);
 
+        const charges = await capObligations(env, { season, leagueId, adjustments: salaryAdjustmentsRes });
         const teams = Array.from(franchiseIds).map((franchiseId) => {
           const meta = franchiseMetaById[franchiseId] || {
             franchise_id: franchiseId,
@@ -61398,6 +61448,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             salary_adjustment_breakdown_dollars: salaryAdjustmentsOk
               ? salaryAdjustmentBreakdownByFranchise[franchiseId] || emptySalaryAdjustmentBreakdown()
               : null,
+            ...capChargesField(charges, franchiseId),
             is_default: !!activeFranchiseId && franchiseId === activeFranchiseId,
             assets: [...playerAssets, ...pickAssets],
           };
