@@ -115,6 +115,14 @@ export function pointsAgainst(book,season,kind='regular'){
  return rows;
 }
 
+/** This season's finished games of one NFL team: what it gave up to a position each week, and the players who scored it: [{week, opponent, home, total, players: [{p, points}]}]. */
+export function againstGames(book,index,team,pos){
+ const s=seasonOf(book,book.season),column=book.groups.indexOf(pos)+1,lines=new Map(s.players.map(([id,weeks])=>[String(id),weeks])),group=index.players.filter(p=>p.pos===pos);
+ return s.games.filter(([week,away,home])=>week<=s.through&&(away===team||home===team)).map(([week,away,home])=>{
+  const opponent=away===team?home:away,players=group.filter(p=>typeof p.weeks[week-1]==='number'&&lines.get(p.id)?.some(w=>w[0]===week&&w[1]===opponent)).map(p=>({p,points:p.weeks[week-1]})).sort((a,b)=>b.points-a.points||a.p.id.localeCompare(b.p.id));
+  return {week,opponent,home:home===team,total:s.allowed[team][week-1][column],players};});
+}
+
 // ---------- schedule ----------
 /**
  * Each NFL team's games this season, for one position. A game still to play carries what the opponent has given up a game this regular season and its rank.

@@ -6,7 +6,7 @@ import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
 import {readStatistics,statisticsModule} from '../scripts/lib/statistics_snapshot.mjs';
 import {playerIndex,indexForWeeks} from '../src/data/player_index.js';
 import {STATISTICS_TEXT} from '../src/data/statistics_book.js';
-import {ranks,bookSeasons,pastIndex,boxTotals,statColumns,statReader,opportunities,againstWeeks,pointsAgainst,scheduleFor,paceRows,draftRows,weekRecords,seasonRecords,valueRows,statisticsBook} from '../src/data/statistics_model.js';
+import {ranks,bookSeasons,pastIndex,boxTotals,statColumns,statReader,opportunities,againstWeeks,pointsAgainst,againstGames,scheduleFor,paceRows,draftRows,weekRecords,seasonRecords,valueRows,statisticsBook} from '../src/data/statistics_model.js';
 import {APP} from './lib/files.mjs';
 const real=readStatistics(APP),index=playerIndex(readPinnedProjection(APP)),positionOf=id=>index.byId.get(id)?.pos,named=n=>index.players.find(p=>p.name===n);
 const near=(a,b,at)=>assert.ok(Math.abs(a-b)<0.051,`${at}: ${a} is not ${b}`);
@@ -107,6 +107,11 @@ test('real copy: every score is given up by exactly one team, and every game has
  }
  for(const y of bookSeasons(real)){const s=real.seasons[y];assert.equal(Object.keys(s.allowed).length,32,String(y));}
  for(let w=1;w<=17;w++){const teams=real.seasons[2026].games.filter(g=>g[0]===w).flatMap(g=>[g[1],g[2]]);assert.equal(new Set(teams).size,teams.length,'Week '+w);assert.ok(teams.length>=26&&teams.length<=32);}
+});
+test('real copy: a team’s games one by one add up to its season, and name the players who faced it',()=>{
+ for(const [team,pos] of [['DAL','QB'],['BAL','WR'],['CHI','LB']]){const games=againstGames(real,index,team,pos).filter(g=>g.week<=14);
+  assert.equal(games.length,13);near(games.reduce((n,g)=>n+g.total,0),pointsAgainst(real,2026,'regular').find(r=>r.team===team).by[pos].total,team+' '+pos);
+  for(const g of games)near(g.players.reduce((n,x)=>n+x.points,0),g.total,team+' '+pos+' Week '+g.week);}
 });
 test('real copy: records name the team and owner of that season, sorted, with ties kept',()=>{
  const weeks=weekRecords(real,index),seasons=seasonRecords(real,index);

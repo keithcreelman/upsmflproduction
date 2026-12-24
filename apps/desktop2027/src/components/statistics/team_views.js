@@ -4,9 +4,9 @@ import {DataTable} from '../table/table.js';
 import {PlayerButton} from '../player/parts.js';
 import {openPlayerProfile} from '../player/profile.js';
 import {weeksText} from '../standings/as_of.js';
-import {AGAINST_PERIODS,againstWeeks,pointsAgainst,scheduleFor,paceRows} from '../../data/statistics_model.js';
+import {AGAINST_PERIODS,againstWeeks,pointsAgainst,againstGames,scheduleFor,paceRows} from '../../data/statistics_model.js';
 import {FULL_POSITIONS,POSITION_NAMES,none,note,ranked,pick,seasonPick,positionPick,boxSource,archiveSource,notHere} from './parts.js';
-const view={season:null,kind:'regular',pos:'all',ahead:'QB',paceSeason:null,paceKind:'regular'},sorts=new Map();
+const view={season:null,kind:'regular',pos:'all',team:null,ahead:'QB',paceSeason:null,paceKind:'regular'},sorts=new Map();
 const one=v=>v===null||v===undefined?null:v.toFixed(1);
 const IDP=['DL','LB','DB'];
 /** A table that keeps its order while the owner changes season, weeks or position. */
@@ -18,18 +18,28 @@ const teamColumn={key:'team',label:'NFL team',id0:true,sortable:true,render:r=>h
 const weeksOf=(book,season,kind)=>{const w=againstWeeks(book,season,kind);return w?weeksText(w.from,w.to):'not played yet';};
 const periods=(book,season,only)=>AGAINST_PERIODS.filter(([k])=>(!only||only.includes(k))&&againstWeeks(book,season,k)).map(([k,t])=>[k,t+' · '+weeksOf(book,season,k)]);
 
-export function PointsAgainst({book,redraw}){
+/** One team's games: what it gave up to the position each week and who scored it. */
+function Games({book,index,snapshot,redraw}){
+ const open=(p,opener)=>openPlayerProfile(p.id,opener,{snapshot}),off=IDP.includes(view.pos),weeks=againstWeeks(book,book.season,view.kind),rows=againstGames(book,index,view.team,view.pos).filter(g=>g.week>=weeks.from&&g.week<=weeks.to);
+ return h('section',{class:'st-games','aria-label':view.team+' game by game'},h('div',{class:'st-bar'},h('h2',{class:'dr-h',id:'stats-games',tabindex:'-1'},view.team+' against '+POSITION_NAMES[view.pos]+', game by game'),h('button',{type:'button',class:'ubtn sm',on:{click:()=>{const was=view.team;view.team=null;redraw('stats-team-'+was);}}},'Close')),
+  DataTable({caption:view.team+' against '+POSITION_NAMES[view.pos]+', game by game',tableClass:'dt-text dr-wide st-gamelist',rows,columns:[{key:'week',label:'Week',num:true},{key:'opponent',label:off?'Against':'Opponent',id0:true,render:g=>(g.home?'vs ':'at ')+g.opponent},{key:'total',label:'Given up',num:true,render:g=>one(g.total)},
+   {key:'players',label:'Who scored',render:g=>h('span',{class:'st-scored'},g.players.filter(x=>x.points!==0).map(x=>h('span',null,PlayerButton({...x.p,bye:null,injury:null,team:null,noTeam:false},open),' ',h('b',null,one(x.points)))))}]}));
+}
+export function PointsAgainst({book,index,snapshot,redraw}){
  if(!book)return notHere('Points against');
  view.season??=book.season;if(!againstWeeks(book,view.season,view.kind))view.kind='regular';
  const rows=pointsAgainst(book,view.season,view.kind),all=view.pos==='all',shown=all?FULL_POSITIONS:[view.pos],recent=!all&&view.season===book.season&&view.kind!=='last4'?new Map((pointsAgainst(book,view.season,'last4')??[]).map(r=>[r.team,r.by[view.pos]])):null;
  const cell=pos=>({key:pos,label:all?pos:'A game',num:true,sortable:true,sortValue:r=>r.by[pos].perGame,render:r=>ranked(one(r.by[pos].perGame),r.by[pos].rank)});
+ if(all||view.season!==book.season)view.team=null;
+ const pickTeam={...teamColumn,render:r=>h('button',{type:'button',class:'ubtn fo-player',id:'stats-team-'+r.team,'aria-label':r.team+', game by game',on:{click:()=>{view.team=r.team;redraw('stats-games');}}},r.team)};
  const columns=all?[teamColumn,...shown.map(cell),{key:'games',label:'G',num:true,sortable:true}]
-  :[teamColumn,cell(view.pos),{key:'total',label:'Total',num:true,sortable:true,sortValue:r=>r.by[view.pos].total,render:r=>one(r.by[view.pos].total)},{key:'games',label:'G',num:true,sortable:true},
+  :[view.season===book.season?pickTeam:teamColumn,cell(view.pos),{key:'total',label:'Total',num:true,sortable:true,sortValue:r=>r.by[view.pos].total,render:r=>one(r.by[view.pos].total)},{key:'games',label:'G',num:true,sortable:true},
    ...(recent?.size?[{key:'recent',label:'Last 4 weeks',num:true,sortable:true,sortValue:r=>recent.get(r.team).perGame,render:r=>ranked(one(recent.get(r.team).perGame),recent.get(r.team).rank)}]:[])];
  return [h('div',{class:'st-bar'},positionPick(view.pos,v=>{view.pos=v;redraw();},{all:true})),
   h('div',{class:'fo-controls st-controls'},seasonPick(book,view.season,v=>{view.season=v;redraw('stats-season');}),pick('stats-against-weeks','Weeks',periods(book,view.season),view.kind,v=>{view.kind=v;redraw('stats-against-weeks');})),
   h('h2',{class:'dr-h'},all?'UPS points given up a game':'UPS points given up a game to '+POSITION_NAMES[view.pos]),
-  Teams({name:all?'against':'against-one',narrow:!all,caption:'UPS points given up a game, '+view.season+', '+weeksOf(book,view.season,view.kind),columns,rows,first:{key:all?'QB':view.pos,dir:'desc'}}),
+  Teams({name:all?'against':'against-one',narrow:!all,caption:'UPS points given up a game, '+view.season+', '+weeksOf(book,view.season,view.kind),columns,rows,first:{key:all?'QB':view.pos,dir:'desc'},mineKey:r=>r.team===view.team}),
+  view.team?Games({book,index,snapshot,redraw}):!all&&view.season===book.season?note('Choose a team to see its games one by one and who scored.'):null,
   note('All UPS points scored against each team by the position, divided by the games it played. #1 gave up the most.',!all&&!IDP.includes(view.pos)?null:' For DL, LB and DB, this is what an offense gave up to the defenders it faced.'),
   note('This is what happened, not a forecast. It isn’t adjusted for who each team played. A player’s points count against the team he faced that day.'),
   note('UPS points from MFL. ',boxSource(book),view.season===book.season?null:' '+archiveSource(book)+' Each season uses its own scoring rules.')].filter(Boolean);
