@@ -16,6 +16,10 @@ export const THREE_YEAR_MAX = 6;
 /** MFL's rosters can lag an applied contract; for this long an applied run counts even if MFL doesn't show it yet. */
 export const SETTLED_LAG_MS = 15 * 60 * 1000;
 
+/** Claim to send, at most. With D1's own time limit on the last write, a stalled request never sends after its claim stopped counting. */
+export const SEND_WITHIN_MS = 45 * 1000;
+export const TOO_SLOW = Object.freeze({ ok: false, http: 503, reason: "took_too_long", detail: "That took too long to check, so nothing was changed. Try again." });
+
 const s = (v) => (v == null ? "" : String(v).trim());
 const digits = (v) => s(v).replace(/\D/g, "");
 const pad4 = (v) => { const d = digits(v); return d ? d.padStart(4, "0").slice(-4) : ""; };

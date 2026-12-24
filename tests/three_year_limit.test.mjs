@@ -160,4 +160,69 @@ test("JUST SENT, NOT IN MFL'S ROSTERS YET: it still counts; an old applied one i
   mfl.restore();
 });
 
+const receipts = (env) => { try { return env.UPS_MFL_DB.raw.prepare("SELECT value FROM ups_settings WHERE key LIKE 'contract_receipt:%' ORDER BY rowid").all().map((r) => JSON.parse(r.value)); } catch (_) { return []; } };
+const announced = () => outbound.filter((c) => /discord\.com|api\.github\.com/.test(c.url)).length;
+const everyRow = (env) => { const raw = env.UPS_MFL_DB.raw; return raw.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all().flatMap(({ name }) => raw.prepare(`SELECT * FROM "${name}"`).all().map((r) => `${name} ${JSON.stringify(r)}`)); };
+
+test("A REFUSAL AT SIX LEAVES NOTHING BEHIND: no MFL write, no announcement, no new row in any table, no Mid-Year Multi used", async () => {
+  for (const [api, pid, option] of [[EX, "15000", "ext2"], [MY, "16000", "mym3"]]) {
+    const { env, mfl } = fresh(three(6));
+    const press = await go(api, env, pid, option);
+    await press();                                   // the first press may create its (empty) table
+    const rows = everyRow(env), contracts = JSON.stringify([mfl.st.salaries, mfl.st.rosters]);
+    outbound = [];
+    const r = await press();
+    t.equal(r.status, 409); t.equal(r.json.reason, "three_year_limit");
+    t.equal(outbound.filter((c) => c.method !== "GET").length, 0, "nothing but reads left the worker"); t.equal(announced(), 0);
+    t.deepEqual(everyRow(env), rows); t.equal(JSON.stringify([mfl.st.salaries, mfl.st.rosters]), contracts);
+    t.deepEqual(receipts(env), [], "a refusal by the rule is not a request waiting for anyone");
+    mfl.restore();
+  }
+});
+
+test("MFL UNREADABLE: nothing is sent, and what was asked and when it arrived is kept for the commissioner; the first time stays on a repeat", async () => {
+  for (const [api, pid, option, kind] of [[EX, "15000", "ext2", "extension"], [EX, "15000", "ext1", "extension"], [MY, "16000", "mym3", "mym"], [MY, "16000", "mym2", "mym"]]) {
+    const { env, mfl } = fresh(three(5));
+    const press = await go(api, env, pid, option);
+    rostersDown = true; outbound = [];
+    const before = Date.now(), r = await press(), after = Date.now();
+    t.equal(r.status, 503, JSON.stringify(r.json)); t.equal(r.json.recorded, true, JSON.stringify(r.json));
+    t.ok(/saved for the commissioner/.test(r.json.message) && /No contract has changed/.test(r.json.message) && !/accepted|extended\./i.test(r.json.message), r.json.message);
+    t.equal(outbound.filter((c) => c.method !== "GET").length, 0); t.equal(announced(), 0);
+    const [k] = receipts(env);
+    t.equal([k.kind, k.franchise_id, k.player_id, k.season, k.terms.option, k.roster_check].join(), [kind, "0003", pid, "2026", option, "unverified"].join());
+    t.ok(/CL/.test(k.terms.expected_contract_info)); t.doesNotMatch(JSON.stringify(k), /tok-O/);
+    const at = Date.parse(k.received_at_utc); t.ok(at >= before && at <= after);
+    const again = await press();
+    t.equal(again.json.received_at_utc, k.received_at_utc); t.equal(receipts(env).length, 1);
+    rostersDown = false;
+    t.equal((await press()).json.status, "applied"); t.equal(sent(), 1);
+    mfl.restore();
+  }
+});
+
+test("NOT SAVED IS SAID PLAINLY: when the record can't be written either, the owner is told and how to keep the time", async () => {
+  const { env, mfl } = fresh(three(5));
+  const press = await go(EX, env, "15000", "ext2");
+  rostersDown = true;
+  env.UPS_MFL_DB.opts.beforeRun = (sql) => { if (/ups_settings/.test(sql)) throw new Error("D1_ERROR: down"); };
+  const r = await press();
+  t.equal(r.json.ok, false); t.equal(r.json.recorded, false, JSON.stringify(r.json)); t.ok(/NOT saved/.test(r.json.message) && /Discord or text/.test(r.json.message), r.json.message);
+  t.equal(sent(), 0);
+  mfl.restore();
+});
+
+test("STALLED BETWEEN CLAIM AND SEND: it is not sent late, and the claim is let go", async () => {
+  const { env, mfl } = fresh(three(5));
+  const press = await go(EX, env, "15000", "ext2");
+  const real = Date.now; let shift = 0;
+  env.UPS_MFL_DB.opts.beforeRun = (sql) => { if (/INSERT INTO ups_owner_extension_runs/i.test(sql)) shift = TY.SEND_WITHIN_MS + 1; };
+  Date.now = () => real() + shift;
+  let r; try { r = await press(); } finally { Date.now = real; env.UPS_MFL_DB.opts.beforeRun = null; }
+  t.equal(r.json.reason, "took_too_long", JSON.stringify(r.json)); t.equal(sent(), 0); t.equal(r.json.recorded, true);
+  t.equal(states(env, "ups_owner_extension_runs")[0].state, "expired");
+  t.ok(TY.SEND_WITHIN_MS + 30000 < OX.CLAIM_STALE_MS, "claim to send, plus D1's own 30-second limit, ends before the claim stops counting");
+  mfl.restore();
+});
+
 await run("three_year_limit");

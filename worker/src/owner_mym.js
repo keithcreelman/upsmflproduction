@@ -39,7 +39,7 @@
 import { salariesXml, classifyImportAnswer, readbackState, READBACK_WAITS_MS, CLAIM_STALE_MS, RELEASE_QUIET_MS } from "./owner_extension.js";
 import { mymFindings } from "./commish_entry.js";
 import { MYM_MAX_PER_SEASON } from "./mym_guard.js";
-import { usesThreeYearSpot, threeYearInFlight, checkThreeYearLimit } from "./three_year_limit.js";
+import { usesThreeYearSpot, threeYearInFlight, checkThreeYearLimit, SEND_WITHIN_MS, TOO_SLOW } from "./three_year_limit.js";
 
 export const OWNER_MYM_PATHS = Object.freeze({
   OPTIONS: "/api/contracts/mym-options",
@@ -357,9 +357,12 @@ export async function submitOwnerMym(deps, input) {
 
   // again now that the claim is visible: of two contracts sent together for the last spot, they can't both pass
   const again = await threeYear();
-  if (!again.ok) {
-    await moveMymRun(deps.db, k, ["claimed"], "expired", { settled_at_utc: nowIso, detail: again.reason }, nowIso).catch(() => false);
-    return refused(again.http, again.reason, again.detail);
+  // the time from claim to send stays well inside CLAIM_STALE_MS: past that, another request would stop counting this claim
+  const slow = limited && deps.nowMs() - Date.parse(nowIso) >= SEND_WITHIN_MS;
+  if (!again.ok || slow) {
+    const why = again.ok ? TOO_SLOW : again;
+    await moveMymRun(deps.db, k, ["claimed"], "expired", { settled_at_utc: nowIso, detail: why.reason }, nowIso).catch(() => false);
+    return refused(why.http, why.reason, why.detail);
   }
   // from here the import may reach MFL: mark it before sending
   if (!(await moveMymRun(deps.db, k, ["claimed"], "sending", { sent_at_utc: nowIso }, nowIso).catch(() => false))) {

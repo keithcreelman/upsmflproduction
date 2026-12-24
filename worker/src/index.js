@@ -78,7 +78,7 @@ import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getR
 import { OWNER_USAGE_PATH, ownerUsage } from "./owner_usage.js";
 import { threeYearOnRoster } from "./three_year_limit.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
-import { submissionKind, isDryRun, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
+import { submissionKind, isDryRun, keepUncheckedRequest, notSavedAnswer, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
 import { createCommishEntry, overrideHint, mymFindings, recordCommishEntry, listCommishEntries, HELD_FOR_HISTORY } from "./commish_entry.js";
 import { checkRestructureCap, checkRestructureWindow, RESTRUCTURE_MAX_PER_SEASON } from "./restructure_cap.js";
 import { computeWeekComplete, computeFinalizedThroughWeek, shouldSkipRebuild, computeMflScoresFingerprint } from "./leaderboard_coverage.js";
@@ -9167,6 +9167,7 @@ const upsWorker = {
         if (!door.allow) {
           // A contract request turned away here is saved nowhere: say so, and how to keep its time.
           if (door.body && ["/offer-mym", "/offer-restructure", "/commish-contract-update"].includes(doorUrl.pathname)) door.body = notRecordedBody(door.body);
+          if (door.body && door.http === 503 && [OWNER_EXT_PATHS.SUBMIT, OWNER_MYM_PATHS.SUBMIT].includes(doorUrl.pathname)) door.body = notSavedAnswer(door.body);
           return new Response(door.body ? JSON.stringify(door.body) : null, {
             status: door.http,
             headers: { ...(door.body ? { "content-type": "application/json", "Cache-Control": "no-store" } : {}), ...corsHeaders },
@@ -61498,6 +61499,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
       // receipt for the commissioner). OPTIONS and STATUS are reads; SUBMIT writes one player's contract to MFL with this
       // deployment's commissioner session after the checks; RESOLVE is the commissioner's release of an unconfirmed claim.
       if (path === OWNER_EXT_PATHS.OPTIONS || path === OWNER_EXT_PATHS.SUBMIT || path === OWNER_EXT_PATHS.STATUS || path === OWNER_EXT_PATHS.RESOLVE) {
+        const oxArrived = Date.now();
         const oxOut = (http, obj) => new Response(JSON.stringify(obj), { status: http, headers: { "content-type": "application/json", "Cache-Control": "no-store", ...corsHeaders } });
         const oxPost = path === OWNER_EXT_PATHS.SUBMIT || path === OWNER_EXT_PATHS.RESOLVE;
         if (request.method !== (oxPost ? "POST" : "GET")) return oxOut(405, { ok: false, status: "refused", reason: "method_not_allowed", message: "Method not allowed." });
@@ -61518,7 +61520,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const oxResolve = path === OWNER_EXT_PATHS.RESOLVE;
         // the caller: an owner proven by their MFL session (own team only); RESOLVE: the commissioner (key or proven session); STATUS: either
         const oxCallerRes = await tradeCaller(oxBody, oxResolve ? "" : oxFid, { allowAdminKey: oxResolve || path === OWNER_EXT_PATHS.STATUS, defaultLeagueId: oxLeague });
-        if (!oxCallerRes.ok) return oxOut(oxCallerRes.http, { ok: false, status: "refused", reason: oxCallerRes.code, message: oxCallerRes.code === "unauthenticated" ? "This page didn't send your MFL sign-in. Reload it and try again; nothing was changed." : oxCallerRes.message });
+        if (!oxCallerRes.ok) return oxOut(oxCallerRes.http, (path === OWNER_EXT_PATHS.SUBMIT && oxCallerRes.http >= 500 ? notSavedAnswer : (b) => b)({ ok: false, status: "refused", reason: oxCallerRes.code, message: oxCallerRes.code === "unauthenticated" ? "This page didn't send your MFL sign-in. Reload it and try again; nothing was changed." : oxCallerRes.message }));
         const oxCaller = oxCallerRes.caller;
         if (String(oxCaller.leagueId || "") !== oxLeague) return oxOut(400, { ok: false, status: "refused", reason: "league_mismatch", message: "That request named two different leagues. Nothing was changed." });
         const oxIsCommish = isAdminCaller(oxCaller);
@@ -61534,7 +61536,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         }
         // the ACTIVE season only; a different one named is refused
         const oxAct = await activeSeason(oxLeague, env);
-        if (!oxAct.ok) return oxOut(503, { ok: false, status: "refused", reason: "season_unresolved", message: "Couldn't tell which season is active from MFL, so nothing was changed. Try again in a moment." });
+        if (!oxAct.ok) return oxOut(503, (path === OWNER_EXT_PATHS.SUBMIT ? notSavedAnswer : (b) => b)({ ok: false, status: "refused", reason: "season_unresolved", message: "Couldn't tell which season is active from MFL, so nothing was changed. Try again in a moment." }));
         const oxSeason = String(oxAct.season);
         const oxSeasonNamed = String(namedSeason || oxBody.YEAR || oxBody.year || oxBody.season || "").replace(/\D/g, "");
         if (oxSeasonNamed && oxSeasonNamed !== oxSeason) return oxOut(400, { ok: false, status: "refused", reason: "wrong_season", message: `Extensions are for the ${oxSeason} season. Reload and try again; nothing was changed.` });
@@ -61658,8 +61660,10 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         }
         // SUBMIT
         const oxFault = String(env.UPS_ENV || "") === "test" && String(env.OWNER_EXT_TEST_FAULTS || "") === "1" ? String(oxBody.test_fault || "") : "";
-        const out = await submitOwnerExtension({ ...oxDeps, review: () => oxReview([String(oxBody.option || "").toLowerCase() === "ext1" ? "1YR" : "2YR"]), loaded: oxLoaded, threeYear: oxThreeYear, postImport: oxPostImport, fault: oxFault === "lose_mfl_answer" ? oxFault : "" },
+        const out = await submitOwnerExtension({ ...oxDeps, review: () => oxReview([String(oxBody.option || "").toLowerCase() === "ext1" ? "1YR" : "2YR"]).catch(() => null), loaded: oxLoaded, threeYear: oxThreeYear, postImport: oxPostImport, fault: oxFault === "lose_mfl_answer" ? oxFault : "" },
           { leagueId: oxLeague, season: oxSeason, franchiseId: oxFid, playerId: oxPid, option: oxBody.option, y2: oxBody.y2, expected: oxBody.expected_contract_info });
+        // couldn't be checked, so nothing was sent: what was asked, and when, is kept for the commissioner
+        if (out.http === 503) out.body = await keepUncheckedRequest(env, out.body, { leagueId: oxLeague, season: oxSeason, franchiseId: oxFid, playerId: oxPid, kind: "extension", path, body: oxBody, nowMs: oxArrived });
         if (oxFault === "lose_reply") return new Response("", { status: 504, headers: { "Cache-Control": "no-store", ...corsHeaders } });   // test deployments only: the work above is done; the answer is dropped
         return oxOut(out.http, { ...out.body, enabled: true });
       }
@@ -61696,6 +61700,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
       // the commissioner). OPTIONS and STATUS are reads; SUBMIT writes one player's contract to MFL with this deployment's
       // commissioner session after the checks; RESOLVE is the commissioner's release of an unconfirmed claim.
       if (path === OWNER_MYM_PATHS.OPTIONS || path === OWNER_MYM_PATHS.SUBMIT || path === OWNER_MYM_PATHS.STATUS || path === OWNER_MYM_PATHS.RESOLVE) {
+        const omArrived = Date.now();
         const omOut = (http, obj) => new Response(JSON.stringify(obj), { status: http, headers: { "content-type": "application/json", "Cache-Control": "no-store", ...corsHeaders } });
         const omPost = path === OWNER_MYM_PATHS.SUBMIT || path === OWNER_MYM_PATHS.RESOLVE;
         if (request.method !== (omPost ? "POST" : "GET")) return omOut(405, { ok: false, status: "refused", reason: "method_not_allowed", message: "Method not allowed." });
@@ -61714,7 +61719,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         if (!omPid) return omOut(400, { ok: false, status: "refused", reason: "bad_request", message: "That request didn't name a player." });
         const omResolve = path === OWNER_MYM_PATHS.RESOLVE;
         const omCallerRes = await tradeCaller(omBody, omResolve ? "" : omFid, { allowAdminKey: omResolve || path === OWNER_MYM_PATHS.STATUS, defaultLeagueId: omLeague });
-        if (!omCallerRes.ok) return omOut(omCallerRes.http, { ok: false, status: "refused", reason: omCallerRes.code, message: omCallerRes.code === "unauthenticated" ? "This page didn't send your MFL sign-in. Reload it and try again; nothing was changed." : omCallerRes.message });
+        if (!omCallerRes.ok) return omOut(omCallerRes.http, (path === OWNER_MYM_PATHS.SUBMIT && omCallerRes.http >= 500 ? notSavedAnswer : (b) => b)({ ok: false, status: "refused", reason: omCallerRes.code, message: omCallerRes.code === "unauthenticated" ? "This page didn't send your MFL sign-in. Reload it and try again; nothing was changed." : omCallerRes.message }));
         const omCaller = omCallerRes.caller;
         if (String(omCaller.leagueId || "") !== omLeague) return omOut(400, { ok: false, status: "refused", reason: "league_mismatch", message: "That request named two different leagues. Nothing was changed." });
         const omIsCommish = isAdminCaller(omCaller);
@@ -61728,7 +61733,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             message: "Mid-Year Multis go to the commissioner for now: send your request and its time is kept." });
         }
         const omAct = await activeSeason(omLeague, env);
-        if (!omAct.ok) return omOut(503, { ok: false, status: "refused", reason: "season_unresolved", message: "Couldn't tell which season is active from MFL, so nothing was changed. Try again in a moment." });
+        if (!omAct.ok) return omOut(503, (path === OWNER_MYM_PATHS.SUBMIT ? notSavedAnswer : (b) => b)({ ok: false, status: "refused", reason: "season_unresolved", message: "Couldn't tell which season is active from MFL, so nothing was changed. Try again in a moment." }));
         const omSeason = String(omAct.season);
         const omSeasonNamed = String(namedSeason || omBody.YEAR || omBody.year || omBody.season || "").replace(/\D/g, "");
         if ((omSeasonNamed && omSeasonNamed !== omSeason) || String(YEAR) !== omSeason) return omOut(400, { ok: false, status: "refused", reason: "wrong_season", message: `Mid-Year Multis are for the ${omSeason} season. Reload and try again; nothing was changed.` });
@@ -61849,11 +61854,12 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             run: st && st.body && st.body.status !== "none" ? { status: st.body.status, terms: st.body.terms || null, requested_at_utc: st.body.requested_at_utc || "" } : null });
         }
         // SUBMIT: another team's run for this player is neither answered nor touched
-        if (omRun === undefined) return omOut(503, { ok: false, status: "refused", reason: "store_unavailable", message: "The Mid-Year Multi couldn't be checked, so nothing was changed. Try again in a moment.", enabled: true });
+        if (omRun === undefined) return omOut(503, notSavedAnswer({ ok: false, status: "refused", reason: "store_unavailable", message: "The Mid-Year Multi couldn't be checked, so nothing was changed. Try again in a moment.", enabled: true }));
         if (omRunIsOthers) return omOut(403, { ok: false, status: "refused", reason: "not_your_player", message: "This player isn't on your team.", enabled: true });
         const omFault = String(env.UPS_ENV || "") === "test" && String(env.OWNER_EXT_TEST_FAULTS || "") === "1" ? String(omBody.test_fault || "") : "";
-        const out = await submitOwnerMym({ ...omDeps, review: omReview, postImport: omPostImport, fault: omFault === "lose_mfl_answer" ? omFault : "" },
+        const out = await submitOwnerMym({ ...omDeps, review: () => omReview().catch(() => null), postImport: omPostImport, fault: omFault === "lose_mfl_answer" ? omFault : "" },
           { leagueId: omLeague, season: omSeason, franchiseId: omFid, playerId: omPid, option: omBody.option, expected: omBody.expected_contract_info });
+        if (out.http === 503) out.body = await keepUncheckedRequest(env, out.body, { leagueId: omLeague, season: omSeason, franchiseId: omFid, playerId: omPid, kind: "mym", path, body: omBody, nowMs: omArrived });
         if (omFault === "lose_reply") return new Response("", { status: 504, headers: { "Cache-Control": "no-store", ...corsHeaders } });   // test deployments only
         return omOut(out.http, { ...out.body, enabled: true });
       }

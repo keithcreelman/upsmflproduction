@@ -35,7 +35,7 @@
 
 import { parseContractInfo } from "./extension_pricing.js";
 import { mflImportAnswerIsOk } from "./trade_execution.js";
-import { usesThreeYearSpot, threeYearInFlight, checkThreeYearLimit } from "./three_year_limit.js";
+import { usesThreeYearSpot, threeYearInFlight, checkThreeYearLimit, SEND_WITHIN_MS, TOO_SLOW } from "./three_year_limit.js";
 
 export const OWNER_EXT_PATHS = Object.freeze({
   OPTIONS: "/api/contracts/extension-options",
@@ -355,9 +355,12 @@ export async function submitOwnerExtension(deps, input) {
   }
   // again now that the claim is visible: of two contracts sent together for the last spot, they can't both pass
   const again = await threeYear();
-  if (!again.ok) {
-    await moveRun(deps.db, k, ["claimed"], "expired", { settled_at_utc: nowIso, detail: again.reason }, nowIso).catch(() => false);
-    return reply(again.http, { ok: false, status: "refused", reason: again.reason, message: again.detail });
+  // the time from claim to send stays well inside CLAIM_STALE_MS: past that, another request would stop counting this claim
+  const slow = limited && deps.nowMs() - Date.parse(nowIso) >= SEND_WITHIN_MS;
+  if (!again.ok || slow) {
+    const why = again.ok ? TOO_SLOW : again;
+    await moveRun(deps.db, k, ["claimed"], "expired", { settled_at_utc: nowIso, detail: why.reason }, nowIso).catch(() => false);
+    return reply(why.http, { ok: false, status: "refused", reason: why.reason, message: why.detail });
   }
   // from here the import may reach MFL: mark it before sending
   if (!(await moveRun(deps.db, k, ["claimed"], "sending", { sent_at_utc: nowIso }, nowIso).catch(() => false))) {
