@@ -2,6 +2,7 @@
 // and a scrolling region that is NAMED and focusable so keyboard users can scroll it (WCAG 2.1.1).
 // DataTable({ caption, region, columns, rows, sort?, onSort?, mineKey?, foot?, definitions? })
 //   columns: [{ key, label, sub? (a second, smaller line in the header), num?, id?, id0?, sortable?, render?(row) -> Node|string, sortValue?(row) }]
+//            fit: 1 or more lets Quick look hide the column when the page has no room for it, highest first. Without it the column always stays
 //            a missing value renders "Not available", never "0" and never an empty cell
 //   rows: array of objects; mineKey: (row) => boolean  marks the viewing franchise's row
 // Sorting announces its result once (announcer) and keeps focus on the sort button.
@@ -36,7 +37,7 @@ export function DataTable({ caption, region, columns, rows, sort, onSort, mineKe
     table.append(h('caption', { class: 'sr-only' }, caption));
     table.append(h('thead', null, h('tr', null, columns.map((c) => {
       const s = state.sort && state.sort.key === c.key ? state.sort : null;
-      const th = h('th', { scope: 'col', class: cellClass(c), 'data-column':c.key, 'aria-sort': s ? (s.dir === 'desc' ? 'descending' : 'ascending') : null });
+      const th = h('th', { scope: 'col', class: cellClass(c), 'data-column':c.key, 'data-fit':c.fit || null, 'aria-sort': s ? (s.dir === 'desc' ? 'descending' : 'ascending') : null });
       if (c.sortable) {
         th.append(h('button', { type: 'button', class: 'sortbtn', dataset: { k: c.key }, on: { click: () => toggle(c) } }, labelOf(c), s ? h('span', { class: 'ind', 'aria-hidden': 'true' }, icon(s.dir === 'desc' ? 'sort-desc' : 'sort-asc')) : null));
       } else th.append(labelOf(c));

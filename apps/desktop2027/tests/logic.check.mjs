@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { APP, srcFiles, read, rel } from './lib/files.mjs';
 import * as tier from '../src/core/tier.js';
+import { CLICKABLE_LINKS } from '../scripts/lib/dist_manifest.mjs';
 import { installNetGuard, NETWORK_ALLOWLIST } from '../src/core/net_guard.js';
 import { LABELS, BANNED_WORDS, labelText } from '../src/components/label/label.js';
 import { MARKERS } from '../src/components/marker/marker.js';
@@ -48,8 +49,8 @@ test('network guard: no request of any kind is allowed; the cross-origin allowli
   assert.deepEqual(calls, [], 'the real fetch was never reached');
   assert.equal(refused.length, 8);
 });
-test('no source file names an outside host or an MFL/Cloudflare/Discord address, except the two league links a person can click (GC-17)', () => {
-  const LINKS = ['https://www48.myfantasyleague.com/2026/home/74598', 'https://ups-2027-beta.pages.dev/'];
+test('no source file names an outside host or an MFL/Cloudflare/Discord address, except the links a person can click and the player pictures, listed one by one (GC-17)', () => {
+  const LINKS = CLICKABLE_LINKS['js/data/league_links.js']; assert.equal(LINKS.length, 9);
   const bad = [];
   for (const f of srcFiles('.js')) for (const m of read(f).matchAll(/https?:\/\/[^\s'"`)]+/g)) if (!/^https?:\/\/(www\.w3\.org)/.test(m[0]) && !(rel(f) === 'src/data/league_links.js' && LINKS.includes(m[0]))) bad.push(`${rel(f)}: ${m[0]}`);
   assert.deepEqual(bad, []);

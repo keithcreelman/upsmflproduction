@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadTools,runAxe,THEMES} from './harness.mjs';
+import {PICTURE_HOSTS} from '../../scripts/lib/dist_config.mjs';
 import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {seasonReplay} from '../../src/data/sim_league.js';
 import {simLeague,simSite,SIGN_IN,NOW,ME,OTHER} from './sim_league.mjs';
@@ -42,7 +43,7 @@ test('Players and Market with league data: filters, profile, compare, search, ad
   browser=await tools.pw.chromium.launch();
   for(const theme of THEMES){
    const {page,done}=await open(browser,base,'players',{theme}),clean=async()=>assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-   const region=page.locator('#players-region'),rows=region.locator('tbody tr'),dialog=page.getByRole('dialog'),arrive=(area,slug)=>page.waitForFunction(([a,x])=>location.hash==='#/'+a+'/'+x&&document.querySelector('#'+a+'-heading')?.textContent.toLowerCase().replaceAll(' ','-')===x,[area,slug]),section=name=>page.locator('.kit-tabs').getByRole('link',{name,exact:true}).click();
+   const region=page.locator('#players-region'),rows=region.locator('tbody tr'),quick=page.locator('.pp-panel'),tab=async t=>{await quick.getByRole('tab',{name:t,exact:true}).click();assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-selected')),'true');},arrive=(area,slug)=>page.waitForFunction(([a,x])=>location.hash==='#/'+a+'/'+x&&document.querySelector('#'+a+'-heading')?.textContent.toLowerCase().replaceAll(' ','-')===x,[area,slug]),section=name=>page.locator('.kit-tabs').getByRole('link',{name,exact:true}).click();
    assert.equal(await rows.count(),50);assert.ok(!(await region.innerText()).includes('Not available'),'no column of missing values');await clean();
    await region.getByRole('button',{name:'Show 50 more'}).click();assert.equal(await rows.count(),100);
    await region.getByRole('group',{name:'Position'}).getByRole('button',{name:'WR',exact:true}).click();assert.equal(await rows.count(),12);
@@ -51,17 +52,18 @@ test('Players and Market with league data: filters, profile, compare, search, ad
    await region.getByRole('searchbox',{name:'Player search'}).fill('nobody here');assert.equal(await rows.count(),0);await region.getByRole('button',{name:'Reset',exact:true}).click();
    await region.getByRole('searchbox',{name:'Player search'}).fill('sample a player');assert.equal(await rows.count(),4);
    const name=region.getByRole('button',{name:'Sample A Player 1',exact:true});await name.click();
-   assert.match(await dialog.innerText(),/Questionable · Knee/);assert.match(await dialog.innerText(),/2 yrs · Extension · back-loaded · through 2027/);await clean();
-   await dialog.getByRole('button',{name:'☆ Watch',exact:true}).click();await dialog.getByRole('button',{name:'+ Compare',exact:true}).click();
-   await dialog.getByRole('button',{name:'Game log',exact:true}).click();assert.equal(await dialog.locator('tbody tr').count(),14);assert.ok(await dialog.getByText('Bye',{exact:true}).isVisible());await clean();
-   await dialog.getByRole('button',{name:'Contract',exact:true}).click();assert.match(await dialog.innerText(),/2027\s+\$7,000[\s\S]*2028\s+No contract/);assert.doesNotMatch(await dialog.innerText(),/Vet-Ext/,'no contract codes');
+   assert.match(await quick.innerText(),/Questionable · Knee/);assert.match(await quick.innerText(),/2 yrs · Extension · back-loaded, through 2027/);assert.match(await quick.innerText(),/need the league connection/,'what isn’t loaded says so');await clean();
+   for(const item of ['Watch','Add to Compare']){if(!await quick.locator('.pp-pop').count())await quick.getByRole('button',{name:'Actions',exact:true}).click();await clean();await quick.getByRole('group',{name:/^Actions for/}).getByRole('button',{name:new RegExp('^'+item)}).click();}
+   await page.keyboard.press('Escape');assert.equal(await quick.locator('.pp-pop').count(),0);assert.equal(await quick.count(),1,'Escape closes the menu first');
+   await tab('Game log');assert.equal(await quick.locator('.pp-log tbody tr').count(),14);assert.ok(await quick.locator('.pp-log').getByText('Bye',{exact:true}).isVisible());await clean();
+   await tab('Contract');assert.match(await quick.innerText(),/\$5,000\s+2026\s+\$7,000\s+2027/);assert.doesNotMatch(await quick.innerText(),/Vet-Ext/,'no contract codes');await clean();
    await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Sample A Player 1','focus returns to the name');
    await region.locator('[data-pick]').nth(0).check();await region.getByRole('button',{name:'Open Compare'}).click();await arrive('players','compare');
-   assert.equal(await region.locator('thead th').count(),3);await clean();
+   assert.equal(await region.locator('.pp-cmp thead th').count(),2);await clean();
    await section('Watchlist');await arrive('players','watchlist');assert.equal(await rows.count(),1);await page.reload();await page.waitForFunction(()=>window.__upsReady===true);assert.equal(await rows.count(),1,'the address and the saved star survive a reload');
    await section('Injuries');await arrive('players','injuries');await region.getByRole('combobox',{name:'UPS franchise'}).selectOption('all');assert.equal(await rows.count(),2);await clean();
    await page.keyboard.press('/');await page.locator('#srch-q').fill('sample b');await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
-   assert.match(await dialog.locator('h2').innerText(),/^Sample B Player/);await page.keyboard.press('Escape');assert.equal(await dialog.count(),0);
+   assert.match(await quick.locator('h2').innerText(),/^Sample B Player/);assert.equal(await quick.getByRole('tab',{selected:true}).innerText(),'Contract','the section stays the one last chosen');await page.keyboard.press('Escape');assert.equal(await quick.count(),0);
    await page.goto(base+'/#/market');const panel=page.locator('#market-panel'),market=panel.locator('tbody tr');await panel.waitFor();
    assert.match(await page.locator('.market-summary').innerText(),/\$285,500[\s\S]*2 of 30/);assert.equal(await market.count(),2,'only players with a score in the last four weeks');
    assert.match(await market.first().innerText(),/TE · BUF · bye 7[\s\S]*6\.5\s+1 · 9\.5\s+2 · 6\.8\s+TE1\b/,'team, bye, projection, every week he scored and his rank among all players');assert.match(await panel.innerText(),/No NFL team/);assert.match(await panel.innerText(),/Recent is Weeks 11–14\. Regular season is Weeks 1–14\./,'both ranges are named');assert.match(await panel.innerText(),/Projected points are MFL’s estimates for Week 15, read/);
@@ -87,12 +89,12 @@ test('What each figure covers is said beside it: periods, group totals, a missin
  const server=createLocalPreview(s,{reviewZip:null});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port,browser=await tools.pw.chromium.launch();
  try{
   for(const [theme,width] of [['light',1280],['dark',375]]){
-   const {page,done}=await open(browser,base,'players',{theme,width}),region=page.locator('#players-region'),dialog=page.getByRole('dialog'),shot=async name=>{if(out)await page.screenshot({path:out+'/'+name+'-'+width+'.png',fullPage:true});};
+   const {page,done}=await open(browser,base,'players',{theme,width}),region=page.locator('#players-region'),quick=page.locator('.pp-panel'),shot=async name=>{if(out)await page.screenshot({path:out+'/'+name+'-'+width+'.png',fullPage:true});};
    assert.match(await region.locator('th[data-column="lastFour"]').innerText(),/Last 4 G\s+scored games/);assert.match(await page.locator('.kit-head').innerText(),/Rosters Dec 20, 2026 · scores through Week 14 · read Dec 20, 2026/);
    await region.getByRole('button',{name:/^Last 4 G/}).press('Enter');assert.match(await region.textContent(),/Sorted by Last 4 G \(/,'the sort is said in words');await shot('players');
    await region.getByRole('searchbox',{name:'Player search'}).fill('sample a player 1');const name=region.getByRole('button',{name:'Sample A Player 1',exact:true});assert.match(await region.locator('tbody tr').first().innerText(),/Position not listed · No NFL team/);await name.click();
-   const said=await dialog.innerText();assert.match(said,/Position not listed · No NFL team/);assert.match(said,/MFL’s injury list isn’t available/);assert.match(said,/Points, games, ranks and weekly finishes are Weeks 1–14\./);assert.doesNotMatch(said,/\bXX\b|\bFA\b/);await shot('profile');
-   await dialog.getByRole('button',{name:'Performance',exact:true}).click();assert.match(await dialog.innerText(),/Regular season\s*Weeks 1–14[\s\S]*Points per game[\s\S]*PPG rank[\s\S]*Every finished week\s*Weeks 1–14[\s\S]*Last 4 games/);await shot('performance');assert.deepEqual(await runAxe(page,tools.axeSource),[]);await page.keyboard.press('Escape');
+   const said=await quick.innerText();assert.match(said,/Position not listed · No NFL team/);assert.match(said,/MFL’s injury list isn’t available/);assert.match(said,/2026 season\s*Weeks 1–14/);assert.doesNotMatch(said,/\bXX\b|\bFA\b/);await shot('profile');
+   await quick.getByRole('tab',{name:'Performance',exact:true}).click();assert.match(await quick.innerText(),/2026 is Weeks 1–14/);await shot('performance');assert.deepEqual(await runAxe(page,tools.axeSource),[]);await page.keyboard.press('Escape');
    await page.goto(base+'/#/market');assert.match(await page.locator('.market-ledger th[data-column="recentPPG"]').innerText(),/Recent, Weeks 11–14\s+games · PPG/);await shot('market');
    await page.evaluate(id=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(id)),mine);await page.goto(base+'/#/front-office/roster-and-contracts');await page.reload();await page.waitForFunction(()=>window.__upsReady===true);
    const roster=page.locator('.fo-roster'),group=text=>roster.locator('.dt-group').filter({hasText:text});await group('Position not listed').waitFor();
@@ -113,7 +115,7 @@ export async function connectedMarket(browser,{theme='dark',width=1440,window='f
  const answer=L.answer;L.answer=(method,u,body)=>refuse.includes(u.pathname)?Promise.resolve([403,{ok:false}]):answer(method,u,body);
  const server=simSite(L).unref();await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
  const page=await browser.newPage({viewport:{width,height:1000}}),errors=[],outside=[];page.setDefaultTimeout(6000);await page.clock.setSystemTime(NOW);
- page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base))outside.push(r.url());});
+ page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base)&&!(r.resourceType()==='image'&&PICTURE_HOSTS.some(x=>r.url().startsWith(x+'/'))))outside.push(r.url());});await page.route(u=>PICTURE_HOSTS.includes(u.origin),r=>r.abort());   // no picture is really fetched in a test
  await page.addInitScript(t=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme:t,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
  await page.goto(base+'/'+(signedIn?'#MFL_USER_ID='+encodeURIComponent(SIGN_IN):''));await page.waitForFunction(()=>/updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
  return {L,page,mine,theirs,panel:page.locator('#market-panel'),box:page.locator('.udlg'),to:r=>page.evaluate(x=>{location.hash='#/'+x;},r),
@@ -147,11 +149,11 @@ test('Trades, first-come adds and profile actions with a league that answers',{s
    assert.match(await box.innerText(),/\$1,000, through this season/);assert.match(await box.locator('option').nth(1).innerText(),/\$5,000 · (no cut penalty|\$[\d,]+ cut penalty)/);await clean();
    await press('Review add',box);await box.getByText('No one is dropped.').waitFor();await clean();await press('Cancel',box);
    // the profile: what fits a free agent, my player and another team's
-   await press('Sample Free Agent 1');await box.getByRole('button',{name:'Add Sample Free Agent 1'}).waitFor();await clean();await page.keyboard.press('Escape');
-   await to('players');const find=async name=>{await page.locator('#players-region').getByRole('searchbox').fill(name);await page.locator('#players-region').getByRole('button',{name,exact:true}).click();await box.waitFor();};
-   await find('Sample Extra 502');const own=box.getByRole('group',{name:'Actions for Sample Extra 502'});assert.deepEqual(await own.locator('.ubtn').allInnerTexts(),['Mid-year deal, 2 years','Mid-year deal, 3 years','Cut','Offer in a trade →']);await clean();
-   await own.getByRole('button',{name:'Cut: Sample Extra 502'}).click();await page.getByText('Cap charge:').waitFor();await clean();await box.last().getByRole('button',{name:'Cancel'}).click();await page.keyboard.press('Escape');
-   const other=L.snapshot.rosters.rows.find(p=>p.playerId===theirs[2]);await find(other.name);await box.getByRole('link',{name:'Offer a trade →'}).click();await panel.locator('.market-trade-table').waitFor();
+   await press('Sample Free Agent 1');const quick=page.locator('.pp-panel'),menu=async()=>{await quick.getByRole('button',{name:'Actions',exact:true}).click();};await menu();await quick.getByRole('button',{name:'Add Sample Free Agent 1'}).waitFor();await clean();await page.keyboard.press('Escape');await page.keyboard.press('Escape');assert.equal(await quick.count(),0);
+   await to('players');const find=async name=>{await page.locator('#players-region').getByRole('searchbox').fill(name);await page.locator('#players-region').getByRole('button',{name,exact:true}).click();await quick.waitFor();await menu();};
+   await find('Sample Extra 502');const own=quick.getByRole('group',{name:'Actions for Sample Extra 502'});assert.deepEqual((await own.locator('button.pp-mi b').allInnerTexts()).slice(0,4),['Mid-year deal, 2 years','Mid-year deal, 3 years','Cut','Offer in a trade']);await clean();
+   await own.getByRole('button',{name:/^Cut/}).click();await page.getByText('Cap charge:').waitFor();await clean();await box.last().getByRole('button',{name:'Cancel'}).click();await page.keyboard.press('Escape');
+   const other=L.snapshot.rosters.rows.find(p=>p.playerId===theirs[2]);await find(other.name);await quick.getByRole('button',{name:/^Offer a trade/}).click();await panel.locator('.market-trade-table').waitFor();
    assert.equal(new URL(page.url()).hash,'#/'+TRADES+'/'+OTHER+'/'+theirs[2]);assert.equal(await panel.locator('#trade-partner').inputValue(),OTHER);assert.match(await panel.locator('.market-trade-table').innerText(),new RegExp(other.name));
    assert.deepEqual(changed(L),[],'reviewing sends nothing');await done();
   }

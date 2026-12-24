@@ -39,7 +39,7 @@ test('Game Day and League: current week, section addresses, slots, brackets, sta
   const games=s.matchups.filter(g=>g.week===14&&[g.franchiseA,g.franchiseB].includes(ids[2]));
   assert.equal(await page.getByText(/^Game \d of \d$/).count(),games.length);
   assert.equal(await page.locator('.gd-slots tbody tr').filter({has:page.locator('.gd-player')}).count(),18);
-  await page.locator('.gd-slots').getByRole('button',{name:/^Sample QB 2 0/}).click();await page.locator('[role="dialog"]').waitFor();await page.keyboard.press('Escape');
+  await page.locator('.gd-slots').getByRole('button',{name:/^Sample QB 2 0/}).click();await page.locator('.pp-dock').waitFor();await page.keyboard.press('Escape');assert.equal(await page.locator('.pp-dock').count(),0);
   await page.getByRole('link',{name:'Playoffs',exact:true}).press('Enter');await page.locator('.bk-side').first().waitFor();
   assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Playoffs');
   assert.equal(await page.locator('.bk-side').count(),2);assert.equal(await page.locator('.bk-mine').count(),2);assert.ok(await page.getByText('Winner of game 3',{exact:true}).first().isVisible());

@@ -9,6 +9,7 @@ import {commitments} from '../../data/cap_adjustments.js';
 import {money,shortMoney,none,Name,Chip,field} from './parts.js';
 import {NEXT_SEASON_LEAVES_OUT} from '../../data/cap_room.js';
 import {askLeague} from '../kit/act.js';
+import {PhotosOption} from '../player/browse.js';
 const remembered=new Map();   // collapsed groups and the chosen display, kept for this visit
 export function RosterTab(team,{openActions}){
  const {season,plan}=team,order=r=>POSITIONS.indexOf(r.pos)+1||POSITIONS.length+1,rows=team.rows.slice().sort((a,b)=>order(a)-order(b)||(a.rank?.rank??Infinity)-(b.rank?.rank??Infinity)||a.name.localeCompare(b.name)),all=rows.length,has=key=>r=>r.actions.some(a=>a.key===key&&(key!=='extend'||a.state==='now'));
@@ -27,13 +28,13 @@ export function RosterTab(team,{openActions}){
   const columns=[
    {key:'name',label:'Player',id0:true,sortable:true,sortValue:r=>r.name,render:r=>Name(r,{pos:true})},
    {key:'status',label:'Status',render:r=>r.status==='active'?h('span',{class:'sr-only'},'Active'):Chip(r.status==='ir'?'IR':'Taxi',r.status)},
-   {key:'points',label:'Points',num:true,sortable:true,render:r=>r.points===null?blank(r,'points'):r.points.toFixed(1)},
-   {key:'ppg',label:'Per game',num:true,sortable:true,render:r=>r.ppg===null?blank(r,'games'):r.ppg.toFixed(1)},
-   {key:'rank',label:'Pos rank',num:true,sortable:true,sortValue:r=>r.rank?.rank??null,render:r=>rank(r)??none('Not ranked')},
-   {key:'end',label:'Contract',sortable:true,render:r=>r.contract?h('span',{class:'fo-contract'+(r.finalYear?' is-final':'')},r.words+' · ends after '+r.end):money(null)},
-   ...plan.map((y,i)=>({key:yearKey(i),label:String(y.year),num:true,sortable:true,sortValue:r=>r.years[i]??null,render:r=>!r.contract?money(null):i<r.years.length?shortMoney(r.years[i]):none('No contract')})),
+   {fit:4,key:'points',label:'Points',num:true,sortable:true,render:r=>r.points===null?blank(r,'points'):r.points.toFixed(1)},
+   {fit:3,key:'ppg',label:'Per game',num:true,sortable:true,render:r=>r.ppg===null?blank(r,'games'):r.ppg.toFixed(1)},
+   {fit:5,key:'rank',label:'Pos rank',num:true,sortable:true,sortValue:r=>r.rank?.rank??null,render:r=>rank(r)??none('Not ranked')},
+   {fit:1,key:'end',label:'Contract',sortable:true,render:r=>r.contract?h('span',{class:'fo-contract'+(r.finalYear?' is-final':'')},r.words+' · ends after '+r.end):money(null)},
+   ...plan.map((y,i)=>({fit:i>1?1+i*3:0,key:yearKey(i),label:String(y.year),num:true,sortable:true,sortValue:r=>r.years[i]??null,render:r=>!r.contract?money(null):i<r.years.length?shortMoney(r.years[i]):none('No contract')})),
    ...(view.cut?[{key:'cut',label:'If cut now',num:true,sortable:true,sortValue:r=>r.cut.cost,render:r=>money(r.cut.cost)}]:[]),
-   {key:'todo',label:'To do',render:r=>!r.todo?h('span',{class:'sr-only'},'Nothing'):r.todo.tone==='quiet'?h('span',{class:'muted'},r.todo.text):h('button',{type:'button',class:'ubtn sm fo-todo '+r.todo.tone,'aria-label':r.todo.text+': '+r.name,on:{click:()=>openActions(r.id)}},r.todo.text)}
+   {fit:2,key:'todo',label:'To do',render:r=>!r.todo?h('span',{class:'sr-only'},'Nothing'):r.todo.tone==='quiet'?h('span',{class:'muted'},r.todo.text):h('button',{type:'button',class:'ubtn sm fo-todo '+r.todo.tone,'aria-label':r.todo.text+': '+r.name,on:{click:()=>openActions(r.id)}},r.todo.text)}
   ];
   results.replaceChildren(shown.length?DataTable({caption:'Roster and contracts',region:'Roster and contracts, scrolls sideways',columns,rows:shown,sort:view.sort,onSort:s=>{view.sort=s;},tableClass:'fo-wide',
    grouping:{groups:GROUPS,key:r=>r.group,collapsed:view.collapsed,summaryFrom:'y0',summary:(c,members)=>c.key[0]==='y'?shortMoney(sumOf(members,Number(c.key.slice(1)))):c.key==='todo'?h('span',{class:'muted'},'without taxi'+(members.some(r=>r.status==='ir')?', IR at half in '+season:'')):''}})
@@ -51,7 +52,7 @@ export function RosterTab(team,{openActions}){
  return [h('div',{class:'fo-tools'},h('div',{class:'fo-presets',role:'group','aria-label':'Quick filters'},buttons),
    h('div',{class:'fo-tools-end'},search,menu('Filters',pos,status,Button({label:'Clear filters',variant:'sm',onClick:reset})),
     Button({label:'Expand all',onClick:()=>{view.collapsed.clear();draw();}}),Button({label:'Collapse all',onClick:()=>{GROUPS.forEach(g=>view.collapsed.add(g));draw();}}),
-    menu('Display',h('label',{class:'fo-display-option'},h('input',{type:'checkbox',id:'fo-display-cut',checked:view.cut,on:{change:e=>{view.cut=e.target.checked;draw();prices();}}}),'Show cost if cut now')))),
+    menu('Display',h('label',{class:'fo-display-option'},h('input',{type:'checkbox',id:'fo-display-cut',checked:view.cut,on:{change:e=>{view.cut=e.target.checked;draw();prices();}}}),'Show cost if cut now'),PhotosOption(draw)))),
   count,results,Reconcile(team),
   h('p',{class:'muted cap'},'Points, per game and position ranks are the regular season, '+weeks+'. '+(rows.some(r=>r.player?.fullSeason)?'Points count every week MFL scored a player, whoever had him. Ranks compare every player at his position.':'Points count only weeks a player was on a UPS active roster, so a total can be lower than his full season. Ranks compare those points.'))];
 }

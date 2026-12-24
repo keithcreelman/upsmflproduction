@@ -7,11 +7,14 @@
 // `readAt` is when the shown data was read (never when a refresh was tried). A value the source left out is null, never 0 and never an empty list.
 // Built on the phone app's loader and roster model; what leaves here is reduced to league data (no owner names, contacts or messages).
 import { waiversFrom } from './answers.js';
+import { seasonGames, pointsAllowed, STAT_GROUPS } from '../data/player_stats.js';
 const MIN = 60 * 1000;
 export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contracts: 5 * MIN, adjustments: 5 * MIN, nextSeason: 10 * MIN, schedule: 6 * 60 * MIN, scores: 5 * MIN,
   liveScores: MIN, standings: 10 * MIN, players: 6 * 60 * MIN, transactions: 5 * MIN, injuries: 5 * MIN, games: 5 * MIN, myBids: 2 * MIN, projections: 30 * MIN, allScores: 60 * MIN,
   // the league's own answers (answers.js): "unavailable" until the league server has them, and asked only by the page that needs one
-  myOffers: MIN, addsNow: MIN, cutPrices: 5 * MIN, extensionTerms: 5 * MIN, midYear: 5 * MIN, restructures: 5 * MIN, deadlines: 60 * MIN });
+  myOffers: MIN, addsNow: MIN, cutPrices: 5 * MIN, extensionTerms: 5 * MIN, midYear: 5 * MIN, restructures: 5 * MIN, deadlines: 60 * MIN,
+  // one player's page: who he is, his earlier seasons, his weekly statistics, everyone's season statistics at his position, the NFL schedule and what defenses allow
+  playerBio: 6 * 60 * MIN, playerSeasons: 6 * 60 * MIN, playerBox: 30 * MIN, positionPool: 60 * MIN, nflGames: 30 * MIN, allowed: 60 * MIN });
 const OWN = ['myOffers', 'addsNow', 'cutPrices', 'extensionTerms', 'midYear', 'restructures', 'deadlines', 'nextSeason'];
 const PERSONAL = ['myBids', ...OWN];   // the signed-in owner's own: dropped the moment the sign-in changes
 const CORE = ['league', 'rosters', 'contracts', 'adjustments'];
@@ -58,7 +61,7 @@ export function createReads({ phone, now = Date.now }) {
   const kept = new Map();     // key → { data, readAt, failed, loading, promise, gen }
   const listeners = new Set();
   const raw = { roster: null, league: null, model: null, week: null, weekly: null };   // for the actions, which use the phone's own rules on it
-  const key = (name, args) => (WEEKLY.includes(name) ? `${name}:${args.week ?? ''}` : args.playerId != null ? `${name}:${args.playerId}` : name);
+  const key = (name, args) => (name === 'positionPool' ? `${name}:${args.group ?? ''}:${args.through ?? ''}` : WEEKLY.includes(name) ? `${name}:${args.week ?? ''}` : args.playerId != null ? `${name}:${args.playerId}` : name);
   const tell = (name, args) => { const s = snapshot(name, args); for (const fn of listeners) fn(name, s, args); };
 
   function snapshot(name, args = {}) {
@@ -148,6 +151,8 @@ export function createReads({ phone, now = Date.now }) {
   // ---- everything else ----
   const wk = async (args) => { if (args.week == null && !raw.model) await loadCore(); const w = known(args.week ?? raw.week); return w && w >= 1 && w <= 18 && Number.isInteger(w) ? w : null; };
   const noWeek = { state: 'error', error: 'Lineup week unknown' }; const noPlayer = { state: 'error', error: 'No player' };
+  // One plain read by the phone loader's own address and its own checks, for answers the loader itself would cut down. 404 is "not available", not an error.
+  const plainRead = (address, arg, label) => { const u = loader.urls[address]; return loader.get(typeof u === 'function' ? u(arg) : u, label).then((data) => ({ state: 'ok', data, at: now() }), (e) => ({ state: /^HTTP 404$/.test(e?.message) ? 'absent' : 'error', error: e?.message })); };
   const own = (name, { playerId } = {}, asked = false) => phone.answers.ask(name, { playerId }, { force: asked });
   const RUN = {
     // the signed-in owner's own team only: what is already charged to next season's cap, by name
@@ -186,6 +191,20 @@ export function createReads({ phone, now = Date.now }) {
         return { franchiseId: d.franchiseId, window: d.mode, closes: d.closes, nextRun: d.nextRun, limits: d.limits, unsure: !d.sure && !Object.keys(players).length, players };
       });
     },
+    // MFL's own page for one player. plain() keeps his details and drops anything about an owner.
+    playerBio: async (args, force) => (args.playerId == null ? noPlayer : shaped(await loader.loadBio(args.playerId, force), (d) => ({ ...plain(d), twitter_username: d.twitter_username ?? null }))),
+    // Every finished season on record, both ranks as stored. A rank that is still being checked is left out.
+    playerSeasons: async (args) => { const id = known(args.playerId); if (id === null) return noPlayer;
+      return shaped(await plainRead('seasons', id, 'past seasons'), (d) => (d.ok !== true || Number(d.mfl_id) !== id ? null : { through: known(d.loaded_through), seasons: arr(d.seasons).map((r) => {
+        const held = arr(r.rank_pending?.fields), rank = (k) => { const v = known(r[k]); return held.includes(k) || v === null || v < 1 ? null : v; };
+        return { season: known(r.season), games: known(r.games_played), points: known(r.points_total), pointsRank: rank('pos_rank'), averageRank: rank('pos_ppg_rank'), pending: held.length > 0 };
+      }).filter((r) => r.season).sort((a, b) => b.season - a.season) })); },
+    playerBox: async (args, force) => (args.playerId == null ? noPlayer : shaped(await loader.loadWeeklyBox(args.playerId, force), (d) => ({ through: known(d.box_through_week), weeks: d.weeks.map((w) => ({ week: known(w.week), box: w.box ?? null })) }))),
+    // Season sums for every player at one position, through one week: { players: [{ mfl_id, games, s }] }.
+    positionPool: async (args, force) => { if (!STAT_GROUPS.includes(args.group) || !Number.isInteger(args.through)) return { state: 'error', error: 'No position' };
+      return shaped(await loader.positionSeasonStats(phone.cfg.season, args.through, args.group, force), (d) => ({ through: args.through, group: args.group, builtAt: text(d.built_utc) || null, players: d.players.map((p) => ({ mfl_id: String(p.mfl_id), games: known(p.games), s: p.s ?? {} })) })); },
+    nflGames: async () => shaped(await plainRead('fullSchedule', null, 'NFL schedule, all weeks'), seasonGames),
+    allowed: async (args) => { const w = await wk(args); return w ? shaped(await plainRead('matchups', w, 'points allowed'), pointsAllowed) : noWeek; },
     injuries: async (args, force) => shaped(await loader.loadStatus(force), (d) => ({ players: d.players })),
   };
   /** What is being traded, with whom, when, and the note written with it. No names. listed: MFL has it, so it can be answered. */

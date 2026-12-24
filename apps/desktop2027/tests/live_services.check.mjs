@@ -52,6 +52,7 @@ function league(change = {}) {
     liveScoring: (q) => ({ liveScoring: { week: q.get('W'), matchup: [{ franchise: [{ id: '0001', score: '0', gameSecondsRemaining: '64800', players: { player: [{ id: '100', score: '0', gameSecondsRemaining: '3600' }] } }, { id: '0002', score: '7.5', gameSecondsRemaining: '1000' }] }] } }),
     transactions: () => ({ transactions: { transaction: [{ type: 'TRADE', timestamp: '1', comments: 'private words', franchise: '0001' }] } }),
     schedule: () => ({ schedule: { weeklySchedule: [{ week: '1', matchup: [{ franchise: [{ id: '0001' }, { id: '0002' }] }] }] } }),
+    nflSchedule: () => ({ fullNflSchedule: { nflSchedule: [{ week: '1', matchup: [{ kickoff: '1', gameSecondsRemaining: '0', team: [{ id: 'AAA', isHome: '1', score: '7' }, { id: 'BBB', isHome: '0', score: '3' }] }] }] } }),
     freeAgents: () => ({ freeAgents: { leagueUnit: { player: [{ id: '900' }] } } }),
   };
   const route = {
@@ -298,7 +299,8 @@ test('through the real relay: which reads and reviews work on the private site t
     for (const r of READS) states[r] = (await o.reads.load(r)).state;
     const waiting = ['nextSeason', 'myOffers', 'addsNow', 'cutPrices', 'midYear', 'restructures', 'deadlines']; for (const n of waiting) assert.equal(states[n], 'unavailable', n);   // the league server doesn't have them yet
     assert.equal((await o.reads.load('extensionTerms', { playerId: '100' })).state, 'unavailable');
-    for (const [n, s] of Object.entries(states)) if (n !== 'extensionTerms' && !waiting.includes(n)) assert.equal(s, 'ready', n);
+    const byPlayer = ['playerBio', 'playerSeasons', 'playerBox', 'positionPool', 'allowed'];   // each needs a player, a position or points allowed; the next test asks them properly
+    for (const [n, s] of Object.entries(states)) if (n !== 'extensionTerms' && !waiting.includes(n) && !byPlayer.includes(n)) assert.equal(s, 'ready', n);
     // every action, signed in, sends off: the ones that reach the review step, and exactly why each of the others stops before it
     const table = {};
     for (const [name, id, args] of [['lineup', 'lineup', { starters: FULL.swap }], ['to_ir', 'roster_move', { playerId: '120', move: 'to_ir' }], ['from_ir', 'roster_move', { playerId: '126', move: 'from_ir' }], ['from_taxi', 'roster_move', { playerId: '127', move: 'from_taxi' }], ['to_taxi', 'roster_move', { playerId: '119', move: 'to_taxi' }], ['drop', 'roster_move', { playerId: '119', move: 'drop' }],
@@ -313,6 +315,26 @@ test('through the real relay: which reads and reviews work on the private site t
   } finally { globalThis.fetch = before; }
 });
 
+test('one player’s page, through the real relay: details, seasons, weekly statistics, everyone at his position, points allowed; each fails by itself', async () => {
+  const box = { season: 2026, week: 5, team: 'LA', targets: 4, receptions: 3 };
+  const L = league({ route: {
+    '/api/player-seasons': (q) => ({ ok: true, mfl_id: q.get('mfl_id'), loaded_through: 2025, seasons: [{ season: 2024, games_played: 3, points_total: 10, pos_rank: 40, pos_ppg_rank: 41, rank_pending: { fields: ['pos_rank'] } }, { season: 2025, games_played: 9, points_total: 119.4, pos_rank: 36, pos_ppg_rank: null }] }),
+    '/api/player-weekly-box': (q) => ({ ok: true, season: 2026, mfl_id: q.get('mfl_id'), box_through_week: 5, weeks: [{ week: 5, box }] }),
+    '/api/position-season-stats': (q) => ({ ok: true, season: 2026, through: Number(q.get('through')), group: q.get('group'), built_utc: '2026-12-22T10:00:00Z', players: [{ mfl_id: 100, games: 5, s: { targets: 4 } }] }) } });
+  const before = globalThis.fetch; globalThis.fetch = async (href, init) => { const u = new URL(href), r = await L.connect(`${SERVER}${u.pathname}${u.search}`, init); return new Response(await r.text(), { status: r.status }); };
+  try {
+    const refused = [], connect = createConnect({ server: SERVER, ask: async (at, init) => { const r = await relay.fetch(new Request(`${SERVER}${at}`, { method: init.method, headers: init.headers })); if (r.headers.get('x-relay-refused') === 'not_offered') refused.push(at); return r; } });
+    const o = await open(L, { connect, signedIn: false }), who = { playerId: '100' };
+    const seasons = await o.reads.load('playerSeasons', who); assert.equal(seasons.state, 'ready', seasons.why); assert.equal(seasons.data.through, 2025);
+    assert.deepEqual(seasons.data.seasons.map((r) => [r.season, r.pointsRank, r.averageRank, r.pending]), [[2025, 36, null, false], [2024, null, 41, true]], 'newest first; a rank still being checked is left out, a missing one stays missing');
+    const weeks = await o.reads.load('playerBox', who); assert.equal(weeks.state, 'ready', weeks.why); assert.deepEqual(weeks.data.weeks.map((w) => [w.week, w.box.receptions]), [[5, 3]]);
+    const pool = await o.reads.load('positionPool', { group: 'WR', through: 5 }); assert.equal(pool.state, 'ready', pool.why); assert.deepEqual(pool.data.players, [{ mfl_id: '100', games: 5, s: { targets: 4 } }]);
+    for (const args of [{ group: 'XX', through: 5 }, { group: 'WR' }]) assert.equal((await o.reads.load('positionPool', args)).state, 'failed');
+    for (const name of ['playerBio', 'playerSeasons', 'playerBox']) assert.notEqual((await o.reads.load(name, {})).state, 'ready', name);
+    L.down.add('/api/player-seasons'); assert.equal((await o.reads.load('playerSeasons', { playerId: '101' })).state, 'failed'); assert.equal((await o.reads.load('playerBox', { playerId: '101' })).state, 'ready', 'one read failing leaves the others alone');
+    assert.deepEqual(refused, []); assert.equal(L.sent().length, 0); without(L.log);
+  } finally { globalThis.fetch = before; }
+});
 test('through the real relay, once the league server has the owner answers: the same build fills in, says where the league’s number differs, and still sends nothing', async () => {
   const gone = new Set(['/api/cap-penalty/preview', '/api/waivers/state', '/api/waivers/availability', '/api/trades/proposals', '/api/contracts/extension-options', '/api/contracts/mym-options']);
   const L = league({ desk: false, offers: { incoming: [{ trade_id: '9', from_franchise_id: '0002', to_franchise_id: '0001', will_give_up: '200', will_receive: '100', comment: 'Deal? [UPS_TWB_META:abc]' }], outgoing: [{ trade_id: null, from_franchise_id: '0001', to_franchise_id: '0002', will_give_up: '101', will_receive: '201' }] } });

@@ -15,7 +15,7 @@ test('CSS: no color literals, no px/rem/em/vh/vw lengths, no raw numeric sizes (
       const l = line.replace(/var\(--[a-z0-9-]+\)/g, 'VAR').replace(/\b1em\b/g, 'EM1'); // 1em = the surrounding text size (icons), not a design value
       if (/#[0-9a-fA-F]{3,8}\b/.test(l)) bad.push(`${rel(f)}:${i + 1} color literal: ${line.trim().slice(0, 90)}`);
       if (/\brgba?\(|\bhsla?\(/.test(l)) bad.push(`${rel(f)}:${i + 1} color function: ${line.trim().slice(0, 90)}`);
-      if (/(^|[^a-z0-9-])-?\d*\.?\d+(px|rem|em|pt|vh|vw|vmin|vmax|ms|s)\b/.test(l.replace(/@media[^{]*/, ''))) bad.push(`${rel(f)}:${i + 1} length/time literal: ${line.trim().slice(0, 90)}`);
+      if (/(^|[^a-z0-9-])-?\d*\.?\d+(px|rem|em|pt|vh|vw|vmin|vmax|ms|s)\b/.test(l.replace(/@(?:media|container)[^{]*/, ''))) bad.push(`${rel(f)}:${i + 1} length/time literal: ${line.trim().slice(0, 90)}`);
     }
   }
   assert.deepEqual(bad, [], 'hard-coded design values in CSS');
@@ -24,7 +24,7 @@ test('CSS: font-size, spacing, border-width, radius and z-index always use a tok
   const bad = [];
   const props = /(font-size|margin[a-z-]*|padding[a-z-]*|gap|row-gap|column-gap|border-radius|border-width|z-index|line-height|width|height|min-width|max-width|min-height|max-height|top|left|right|bottom|inset)\s*:\s*([^;}]+)/g;
   for (const f of srcFiles('.css')) {
-    for (const m of stripCssComments(read(f)).matchAll(props)) {
+    for (const m of stripCssComments(read(f)).replace(/@(?:media|container)[^{]*\{/g, '{').matchAll(props)) {
       const v = m[2].replace(/var\(--[a-z0-9-]+\)/g, 'VAR').replace(/!important/, '').replace(/\*\s*\d+/g, '* N').replace(/\d+%/g, 'PCT').replace(/\b1em\b/g, 'EM1');
       const nums = v.match(/(?<![a-z0-9-])-?\d*\.?\d+(?![a-z0-9]*\()/g) || [];
       for (const n of nums) if (!['0', '1', '100', '2'].includes(n.replace('-', '')) && !/ch\b/.test(v)) bad.push(`${rel(f)} ${m[1]}: ${m[2].trim().slice(0, 60)}`);

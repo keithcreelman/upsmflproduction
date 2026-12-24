@@ -5,7 +5,9 @@ export const CSP = [
   "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'",
 ].join('; ');
 // The private site's build may ask its OWN address only, where the read-only relay answers (hosted-live/read_relay.js). Approved 2026-12-23.
-export const HOSTED_CSP = CSP.replace("connect-src 'none'", "connect-src 'self'");
+// Player photos and NFL team logos come from ESPN and MFL as pictures only: nothing is sent, and no address of this site is passed on (no-referrer).
+export const PICTURE_HOSTS = Object.freeze(['https://a.espncdn.com', 'https://www48.myfantasyleague.com']);
+export const HOSTED_CSP = CSP.replace("connect-src 'none'", "connect-src 'self'").replace("img-src 'self' data:", `img-src 'self' data: ${PICTURE_HOSTS.join(' ')}`);
 export const HEADERS = Object.freeze({
   'Content-Security-Policy': CSP,
   'X-Robots-Tag': 'noindex, nofollow',
@@ -35,5 +37,5 @@ export const CSS_ORDER = Object.freeze([
   'styles/base.css', 'components/header/header.css', 'components/marker/marker.css', 'components/label/label.css', 'components/panel/panel.css',
   'components/banner/banner.css', 'components/controls/controls.css', 'components/dialog/dialog.css', 'components/toast/toast.css', 'components/state/state.css',
   'components/footer/footer.css', 'components/table/table.css', 'components/cell/cell.css', 'components/money/money.css', 'components/calendar/calendar.css',
-  'components/identity/identity.css', 'components/ribbon/ribbon.css', 'components/card/card.css', 'components/kit/kit.css', 'screens/home.css', 'screens/front_office.css', 'screens/players.css', 'screens/market.css', 'screens/game_day.css', 'screens/rookie_draft.css', 'screens/auctions.css', 'screens/league.css', 'screens/utilities.css', 'styles/app.css',
+  'components/identity/identity.css', 'components/ribbon/ribbon.css', 'components/card/card.css', 'components/kit/kit.css', 'screens/home.css', 'screens/front_office.css', 'screens/players.css', 'components/player/profile.css', 'screens/market.css', 'screens/game_day.css', 'screens/rookie_draft.css', 'screens/auctions.css', 'screens/league.css', 'screens/utilities.css', 'styles/app.css',
 ]);

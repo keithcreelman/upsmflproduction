@@ -77,7 +77,7 @@ test('Home and Front Office with league data: facts, filters, the shared profile
       assert.equal(await names.count(),3);
       await clean();
       await names.first().click();
-      assert.match(await page.getByRole('dialog').innerText(),/Overview/);
+      assert.equal(await page.locator('.pp-dock').getByRole('tab',{selected:true}).innerText(),'Contract','Front Office opens the contract first');
       await page.keyboard.press('Escape');
       const section=async name=>{await page.getByRole('navigation',{name:'Front Office sections'}).getByRole('link',{name,exact:true}).click();await page.waitForFunction(n=>document.querySelector('#fo-panel-title')?.textContent===n,name);};
       await section('Contract Actions');

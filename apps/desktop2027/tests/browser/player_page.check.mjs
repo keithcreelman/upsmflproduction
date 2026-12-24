@@ -1,0 +1,93 @@
+// The player page as Quick look, as a window and as a full page, and Compare, with a made-up league that answers. No player, photo or owner here is real.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadTools, runAxe } from './harness.mjs';
+import { PICTURE_HOSTS } from '../../scripts/lib/dist_config.mjs';
+import { simLeague, simSite, SIGN_IN, NOW, ME } from './sim_league.mjs';
+const tools = loadTools();
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+async function site(browser, { theme = 'light', width = 1440, height = 1000, pictures = true, down = [] } = {}) {
+  const L = simLeague(), answer = L.answer, sums = { targets: 60, receptions: 40, rec_yds: 500, rush_att: 90, rush_yds: 400, rush_tds: 3, pass_att: 200, pass_cmp: 120, pass_yds: 1500, def_tackles_total: 40 };
+  L.snapshot.playerScores.rows.forEach((r, i) => { const got = (r.weeks = r.weeks.map((v) => (v === null ? null : v + (i % 7)))).filter((v) => v !== null); if (got.length) { r.points = got.reduce((a, b) => a + b, 0); r.ppg = r.points / got.length; } });   // so that somebody scores more than somebody else
+  L.answer = (method, u, body) => {
+    const id = u.searchParams.get('mfl_id'), only = u.searchParams.get('PLAYERS'), at = u.searchParams.get('TYPE') === 'players' && only ? 'bio' : u.pathname; if (down.includes(at)) return Promise.resolve([500, { ok: false }]);
+    if (at === 'bio') return Promise.resolve([200, { players: { player: [{ id: only, name: 'Last, First', position: 'RB', team: 'SEA', jersey: '7', birthdate: '915148800', height: '72', weight: '210', college: 'Made Up', draft_year: '2021', draft_round: '2', draft_pick: '5', espn_id: '4242' }] } }]);
+    if (at === '/api/player-seasons') return Promise.resolve([200, { ok: true, mfl_id: id, loaded_through: 2025, seasons: [{ season: 2025, games_played: 16, points_total: 160, pos_rank: 12, pos_ppg_rank: 14 }, { season: 2023, games_played: 10, points_total: 50, pos_rank: 60, pos_ppg_rank: 61 }] }]);
+    if (at === '/api/player-weekly-box') return Promise.resolve([200, { ok: true, season: 2026, mfl_id: id, box_through_week: 15, weeks: Array.from({ length: 15 }, (_, i) => ({ week: i + 1, box: { ...sums, week: i + 1, team: 'SEA' } })) }]);
+    if (at === '/api/position-season-stats') return Promise.resolve([200, { ok: true, season: 2026, through: Number(u.searchParams.get('through')), group: u.searchParams.get('group'), built_utc: '2026-12-22T10:00:00Z', players: L.snapshot.rosters.rows.map((p, i) => ({ mfl_id: Number(p.playerId), games: 14, s: { ...sums, rec_yds: 500 + i, rush_yds: 400 + i } })) }]);
+    return answer(method, u, body);
+  };
+  const server = simSite(L).unref(); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + server.address().port, page = await browser.newPage({ viewport: { width, height } }), errors = [], outside = [];
+  page.setDefaultTimeout(6000); await page.clock.setSystemTime(NOW); page.on('pageerror', (e) => errors.push(e.stack.slice(0, 300)));
+  page.on('request', (r) => { if (!r.url().startsWith(base) && !(r.resourceType() === 'image' && PICTURE_HOSTS.some((x) => r.url().startsWith(x + '/')))) outside.push(r.url()); });
+  await page.route((u) => PICTURE_HOSTS.includes(u.origin), (r) => (pictures ? r.fulfill({ contentType: 'image/png', body: PIXEL }) : r.fulfill({ status: 404, body: '' })));
+  await page.addInitScript((t) => localStorage.setItem('ups2.f0.prefs', JSON.stringify({ theme: t, pos: 'vibrant', density: 'comfortable', motion: 'system' })), theme);
+  await page.goto(`${base}/#MFL_USER_ID=${encodeURIComponent(SIGN_IN)}`); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
+  const width_ = () => page.evaluate(() => Math.round(document.querySelector('.pp-dock').getBoundingClientRect().width));
+  return { L, page, base, quick: page.locator('.pp-panel'), full: page.locator('.pp-full'), dockWidth: width_, focus: () => page.evaluate(() => document.activeElement.textContent), to: (r) => page.evaluate((x) => { location.hash = '#/' + x; }, r),
+    clean: async () => { assert.deepEqual(await runAxe(page, tools.axeSource), []); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll'); },
+    done: async () => { assert.deepEqual(errors, []); assert.deepEqual(outside, []); assert.deepEqual(L.posts, []); await page.close(); await new Promise((r) => { server.close(r); server.closeAllConnections(); }); } };
+}
+test('Quick look: beside the page, contract first in Front Office, remembers the section and the width, steps through the list, gives focus back', { skip: !tools }, async () => {
+  const browser = await tools.pw.chromium.launch();
+  try {
+    const { page, quick, dockWidth, focus, to, clean, done } = await site(browser), chosen = () => quick.getByRole('tab', { selected: true }).innerText(), press = (name) => quick.getByRole('button', { name, exact: true }).click();
+    await to('front-office/roster-and-contracts'); const names = page.locator('.fo-roster [data-player]'); await names.first().click(); await quick.waitFor();
+    assert.equal(await page.getByRole('dialog').count(), 0, 'not a window: the page beside it stays usable'); assert.equal(await chosen(), 'Contract'); const first = await names.nth(0).innerText(), second = await names.nth(1).innerText();
+    assert.equal(await focus(), first); assert.equal(await page.locator('.fo-roster tr.is-shown').count(), 1); assert.ok(await dockWidth() >= 560); await clean();
+    // the salary and the name stay on the page; anything hidden to make room is named
+    assert.ok(await page.locator('.fo-roster thead th[data-column="name"]').isVisible()); if (await page.locator('.fo-roster th[data-fit]').evaluateAll((l) => l.some((n) => !n.offsetParent))) assert.match(await quick.innerText(), /Table columns hidden to fit: /);
+    await press('Next player'); assert.equal(await quick.locator('h2').innerText(), second); assert.match(await quick.innerText(), /2 of \d+ in this list/); assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Next player');
+    // the page's own names still open it, in place
+    await names.nth(0).click(); assert.equal(await quick.locator('h2').innerText(), first); assert.equal(await quick.count(), 1);
+    // a chosen section is kept everywhere, and through a reload
+    await quick.getByRole('tab', { name: 'Schedule' }).click(); await page.keyboard.press('ArrowRight'); assert.equal(await chosen(), 'History'); assert.equal(await focus(), 'History');
+    // width: Wider, then the handle by keyboard
+    const auto = await dockWidth(); await press('Wider'); assert.ok(await dockWidth() > auto || auto >= 800); await press('Wider'); const before = await dockWidth(); await page.locator('.pp-grip').focus(); await page.keyboard.press('ArrowRight'); const set = await dockWidth(); assert.ok(set < before);
+    await page.keyboard.press('Escape'); assert.equal(await quick.count(), 0); assert.equal(await focus(), first, 'focus returns to his name'); assert.equal(await page.locator('.is-shown').count(), 0);
+    await page.reload(); await page.waitForFunction(() => window.__upsReady === true); await to('players'); await page.locator('#players-region [data-player]').first().click(); assert.equal(await chosen(), 'History'); assert.equal(await dockWidth(), set, 'the width is remembered');
+    // another page closes it; the same page redrawing does not
+    await page.locator('#players-region').getByRole('button', { name: 'RB', exact: true }).click(); assert.equal(await quick.count(), 1); await to('market'); await quick.waitFor({ state: 'detached' }); await done();
+  } finally { await browser.close(); }
+});
+test('Player page: every section in light, dark and high contrast, at desktop, tablet and phone widths', { skip: !tools }, async () => {
+  const browser = await tools.pw.chromium.launch();
+  try {
+    await Promise.all([['light', 1440], ['dark', 1100], ['hc', 375], ['light', 320]].map(async ([theme, width]) => {
+      const { L, page, quick, full, to, clean, done } = await site(browser, { theme, width }), star = L.snapshot.rosters.rows.find((p) => p.franchiseId === ME && p.position === 'RB');
+      await to(`player/${star.playerId}/overview`); await full.locator('.pp-hero h1').waitFor(); await full.getByText('NFL draft: 2021, round 2, pick 5').waitFor(); await full.locator('.pp-ch').waitFor();
+      assert.equal(await full.locator('h1').count(), 1); assert.match(await full.locator('.pp-hero').innerText(), /#7/); await page.waitForFunction(() => document.querySelector('.pp-hero .pp-shot img:not(.is-waiting)')); await clean();
+      for (const mode of ['Finish', 'UPS team', 'Points']) { await full.getByRole('radio', { name: mode, exact: true }).check({ force: true }); assert.match(await full.locator('.pp-ch').getAttribute('aria-label'), new RegExp('^' + mode)); }
+      for (const [tab, words] of [['Performance', /Statistics[\s\S]*UPS seasons[\s\S]*2025\s+16\s+160\.0\s+RB12\s+10\.0/], ['Game log', /Week by week[\s\S]*UPS team/], ['Contract', /Terms[\s\S]*Contracts from earlier seasons aren’t loaded here yet/], ['Schedule', /Season schedule/], ['History', /One season has no record/]]) {
+        await full.getByRole('tab', { name: tab, exact: true }).click(); assert.match(await full.innerText(), words, tab); assert.deepEqual(await page.evaluate(() => (document.documentElement.scrollWidth > innerWidth ? [`${document.documentElement.scrollWidth} wide`, ...[...document.querySelectorAll('body *')].filter((n) => n.getBoundingClientRect().right > innerWidth + 1).slice(0, 6).map((n) => `${n.tagName} ${n.getAttribute('class')} ${n.textContent.slice(0, 40)}`)] : [])), [], tab); assert.equal(await full.locator('.pp-hero').count(), 0, 'the big header is Overview only'); assert.equal(await full.locator('h1').count(), 1); await clean();
+      }
+      assert.match(page.url(), /\/history$/); await full.getByRole('link', { name: 'Back to Players' }).click(); await page.locator('#players-region [data-player]').first().click(); await quick.waitFor();
+      assert.equal(await page.locator('.pp-dock').count(), width >= 1100 ? 1 : 0); assert.equal(await page.locator('.player-sheet-layer').count(), width >= 1100 ? 0 : 1); await clean();
+      const name = await quick.locator('h2').last().innerText(); await quick.getByRole('button', { name: 'Full page' }).click(); await full.waitFor(); assert.equal(await full.locator('h1').innerText(), name); await full.getByRole('link', { name: 'Back to Players' }).click(); await page.locator('#players-region').waitFor();
+      await to('player/99999999/overview'); await page.getByText('That player isn’t in the league data.').waitFor(); await clean(); await done();
+    }));
+  } finally { await browser.close(); }
+});
+test('Player page: one missing answer never takes the rest with it, and no picture leaves his number', { skip: !tools }, async () => {
+  const browser = await tools.pw.chromium.launch();
+  try {
+    const { L, page, full, to, clean, done } = await site(browser, { theme: 'dark', pictures: false, down: ['/api/player-seasons', '/api/position-season-stats'] }), star = L.snapshot.rosters.rows.find((p) => p.franchiseId === ME && p.position === 'RB');
+    await to(`player/${star.playerId}/performance`); await full.getByText('Couldn’t load earlier seasons.').waitFor(); await full.getByText('Couldn’t load season statistics.').waitFor(); assert.equal(await full.getByRole('button', { name: 'Try again' }).count(), 2);
+    await full.getByRole('tab', { name: 'Overview' }).click(); await full.locator('.pp-shot .pp-num:not([hidden])').waitFor(); assert.equal(await full.locator('.pp-shot .pp-num').innerText(), '7'); assert.equal(await full.locator('.pp-shot img').count(), 0); await clean(); await done();
+  } finally { await browser.close(); }
+});
+test('Compare: four players of different positions, highlights only what compares each with his own position', { skip: !tools }, async () => {
+  const browser = await tools.pw.chromium.launch();
+  try {
+    await Promise.all([['light', 1440], ['dark', 375]].map(async ([theme, width]) => {
+      const { page, to, clean, done } = await site(browser, { theme, width }), region = page.locator('#players-region'); await to('players');
+      const pick = async (n) => { for (let i = 0; i < n; i++) await region.locator('[data-pick]:not(:checked)').nth(i * 15).check(); };
+      await region.getByRole('button', { name: 'RB', exact: true }).click(); await pick(2); await region.getByRole('button', { name: 'Open Compare' }).click(); const table = region.getByRole('table', { name: 'Player comparison' }); await table.waitFor();
+      await table.getByText('’23').first().waitFor(); assert.equal(await table.locator('thead th').count(), 2); assert.ok(await table.locator('.is-best').count() > 1, 'one position: the higher figure stands out'); for (const row of ['Salary, 2026', 'Signed through', 'Points per $1,000']) assert.equal(await table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: row, exact: true }) }).locator('.is-best').count(), 0, row); await clean();
+      await to('players'); await region.getByRole('button', { name: 'WR', exact: true }).click(); await pick(2); await region.getByRole('button', { name: 'Open Compare' }).click(); await table.waitFor(); assert.equal(await table.locator('thead th').count(), 4);
+      const lit = await table.locator('tr:has(.is-best) th[scope=row]').allInnerTexts(); assert.ok(lit.every((t) => t === 'Against rostered players at his position'), lit.join()); assert.match(await region.innerText(), /different positions/); await clean();
+      await table.getByRole('button', { name: /^Remove / }).first().click(); assert.equal(await table.locator('thead th').count(), 3); assert.equal(await page.evaluate(() => document.activeElement.id), 'compare-add'); await done();
+    }));
+  } finally { await browser.close(); }
+});

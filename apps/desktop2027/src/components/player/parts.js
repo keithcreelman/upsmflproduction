@@ -7,6 +7,7 @@ import {Identity} from '../identity/identity.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {playerName,contractText,positionText} from '../../data/player_index.js';
 import {etClock} from '../../live/when.js';
+import {Face,tablePhotos} from './portrait.js';
 import {readText,missingLine} from '../standings/as_of.js';
 
 export const COMPARE_LIMIT=4;
@@ -55,7 +56,7 @@ export function TeamMark(p){
 }
 export const TeamName=id=>FranchiseCell({franchise:franchiseById(id)});
 export function PlayerButton(p,onOpen,{pos=false}={}){
- return h('span',{class:'player-name'},h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>onOpen(p,e.currentTarget)}},playerName(p)),
+ return h('span',{class:'player-name'},tablePhotos.on?Face(p):null,h('button',{type:'button',class:'ubtn fo-player','data-player':p.id,on:{click:e=>onOpen(p,e.currentTarget)}},playerName(p)),
   h('span',{class:'player-sub'},[pos?positionText(p):null,teamLine(p)].filter(Boolean).join(' · ')),InjuryTag(p));
 }
 

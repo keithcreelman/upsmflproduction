@@ -54,7 +54,7 @@ test('exact commit, artwork and full test groups required',()=>{
  for(const t of [{...tests,skipped:1},{...tests,browser:false},{...tests,artwork:'review'},...tests.rows.map((_,i)=>({...tests,rows:tests.rows.filter((_,j)=>j!==i)})),{...tests,rows:tests.rows.map((r,i)=>i===3?{...r,fail:1}:r)}])assert.equal(validTestRecord(t,commit,'none'),false);
 });
 test('candidate no-store headers cover all paths, the page may ask its own address only, and no immutable cache exception',()=>{
- const h=candidateHeaders();assert.match(h,/\/\*\n/);assert.match(h,/! Cache-Control\n  Cache-Control: no-store/);assert.match(h,/connect-src 'self';/);assert.doesNotMatch(h,/https?:|\*;|unsafe/);assert.doesNotMatch(h,/immutable|max-age/);
+ const h=candidateHeaders();assert.match(h,/\/\*\n/);assert.match(h,/! Cache-Control\n  Cache-Control: no-store/);assert.match(h,/connect-src 'self';/);assert.match(h,/img-src 'self' data: https:\/\/a\.espncdn\.com https:\/\/www48\.myfantasyleague\.com;/);assert.doesNotMatch(h.replace(/img-src[^;]*;/,''),/https?:|\*;|unsafe/);assert.doesNotMatch(h,/immutable|max-age/);
 });
 test('candidate contains pinned module, deterministic manifest and distinct tier; normal source stub stays unchanged',()=>inTemp(dir=>{
  const snapshot=sample(),r=buildCandidate(APP,dir,snapshot,options);

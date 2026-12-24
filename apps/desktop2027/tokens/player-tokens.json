@@ -1,0 +1,736 @@
+{
+ "_about": "Player identity: NFL team colors and the sizes only player pages use. Approved with the Player Profile (A+) and Front Office round 3, December 23, 2026. The league's own design tokens stay in ups-tokens.json, unchanged.",
+ "version": "1.0.0",
+ "none": {
+  "light": {
+   "from": "#2a3449",
+   "to": "#151d2d",
+   "text": "#ffffff",
+   "muted": "#dcdee3",
+   "stripe": "#6b7a96",
+   "ring": "#ffffff",
+   "avatar": "#5a677c"
+  },
+  "dark": {
+   "from": "#2a3449",
+   "to": "#151d2d",
+   "text": "#ffffff",
+   "muted": "#dcdee3",
+   "stripe": "#6b7a96",
+   "ring": "#ffffff",
+   "avatar": "#5a677c"
+  }
+ },
+ "highContrast": {
+  "from": "#000000",
+  "to": "#000000",
+  "text": "#ffffff",
+  "muted": "#ffffff",
+  "avatar": "#000000"
+ },
+ "teams": {
+  "ARI": {
+   "light": {
+    "from": "#a40227",
+    "to": "#80021e",
+    "text": "#ffffff",
+    "muted": "#efd1d8",
+    "stripe": "#FFFFFF",
+    "ring": "#FFFFFF",
+    "avatar": "#b32a4a"
+   },
+   "dark": {
+    "from": "#73011b",
+    "to": "#5a0115",
+    "text": "#ffffff",
+    "muted": "#e6d1d6",
+    "stripe": "#FFFFFF",
+    "ring": "#FFFFFF",
+    "avatar": "#892a3f"
+   }
+  },
+  "ATL": {
+   "light": {
+    "from": "#a71930",
+    "to": "#821425",
+    "text": "#ffffff",
+    "muted": "#efd6da",
+    "stripe": "rgba(255,255,255,0.6)",
+    "ring": "#ffffff",
+    "avatar": "#b53e51"
+   },
+   "dark": {
+    "from": "#751222",
+    "to": "#5b0e1b",
+    "text": "#ffffff",
+    "muted": "#e6d4d7",
+    "stripe": "rgba(255,255,255,0.6)",
+    "ring": "#ffffff",
+    "avatar": "#8b3845"
+   }
+  },
+  "BAL": {
+   "light": {
+    "from": "#29126f",
+    "to": "#200e57",
+    "text": "#ffffff",
+    "muted": "#d8d4e5",
+    "stripe": "rgba(255,255,255,0.6)",
+    "ring": "#ffffff",
+    "avatar": "#4b3886"
+   },
+   "dark": {
+    "from": "#1d0d4e",
+    "to": "#170a3d",
+    "text": "#ffffff",
+    "muted": "#d6d3df",
+    "stripe": "rgba(255,255,255,0.6)",
+    "ring": "#ffffff",
+    "avatar": "#41346a"
+   }
+  },
+  "BUF": {
+   "light": {
+    "from": "#00338d",
+    "to": "#00286e",
+    "text": "#ffffff",
+    "muted": "#d1daea",
+    "stripe": "#D50A0A",
+    "ring": "#ffffff",
+    "avatar": "#29549f"
+   },
+   "dark": {
+    "from": "#002463",
+    "to": "#001c4d",
+    "text": "#ffffff",
+    "muted": "#d1d8e3",
+    "stripe": "#D50A0A",
+    "ring": "#ffffff",
+    "avatar": "#29477c"
+   }
+  },
+  "CAR": {
+   "light": {
+    "from": "#0078b6",
+    "to": "#005e8e",
+    "text": "#ffffff",
+    "muted": "#ffffff",
+    "stripe": "rgba(255,255,255,0.6)",
+    "ring": "#000000",
+    "avatar": "#298ec2"
+   },
+   "dark": {
+    "from": "#005d8d",
+    "to": "#00496e",
+    "text": "#ffffff",
+    "muted": "#d1e2ea",
+    "stripe": "rgba(255,255,255,0.6)",
+    "ring": "#ffffff",
+    "avatar": "#29779f"
+   }
+  },
+  "CHI": {
+   "light": {
+    "from": "#0b1c3a",
+    "to": "#09162d",
+    "text": "#ffffff",
+    "muted": "#d3d6dc",
+    "stripe": "#E64100",
+    "ring": "#E64100",
+    "avatar": "#32405a"
+   },
+   "dark": {
+    "from": "#081429",
+    "to": "#061020",
+    "text": "#ffffff",
+    "muted": "#d3d5d8",
+    "stripe": "#E64100",
+    "ring": "#E64100",
+    "avatar": "#303a4b"
+   }
+  },
+  "CIN": {
+   "light": {
+    "from": "#d54311",
+    "to": "#a6340d",
+    "text": "#ffffff",
+    "muted": "#ffffff",
+    "stripe": "rgba(255,255,255,0.6)",
+    "ring": "#000000",
+    "avatar": "#dc6137"
+   },
+   "dark": {
+    "from": "#b0370e",
+    "to": "#892b0b",
+    "text": "#ffffff",
+    "muted": "#f1dbd4",
+    "stripe": "rgba(255,255,255,0.6)",
+    "ring": "#000000",
+    "avatar": "#bd5735"
+   }
+  },
+  "CLE": {
+   "light": {
+    "from": "#472a08",
+    "to": "#372106",
+    "text": "#ffffff",
+    "muted": "#ded9d3",
+    "stripe": "#FF3C00",
+    "ring": "#FF3C00",
+    "avatar": "#644c30"
+   },
+   "dark": {
+    "from": "#321d06",
+    "to": "#271705",
+    "text": "#ffffff",
+    "muted": "#dad6d2",
+    "stripe": "#FF3C00",
+    "ring": "#FF3C00",
+    "avatar": "#53412e"
+   }
+  },
+  "DAL": {
+   "light": {
+    "from": "#002a5c",
+    "to": "#002148",
+    "text": "#ffffff",
+    "muted": "#d1d9e2",
+    "stripe": "#B0B7BC",
+    "ring": "#B0B7BC",
+    "avatar": "#294c76"
+   },
+   "dark": {
+    "from": "#001d40",
+    "to": "#001732",
+    "text": "#ffffff",
+    "muted": "#d1d6dd",
+    "stripe": "#B0B7BC",
+    "ring": "#B0B7BC",
+    "avatar": "#29415f"
+   }
+  },
+  "DEN": {
+   "light": {
+    "from": "#0a2343",
+    "to": "#081b34",
+    "text": "#ffffff",
+    "muted": "#d3d7dd",
+    "stripe": "#FC4C02",
+    "ring": "#FC4C02",
+    "avatar": "#314661"
+   },
+   "dark": {
+    "from": "#07192f",
+    "to": "#051425",
+    "text": "#ffffff",
+    "muted": "#d2d6da",
+    "stripe": "#FC4C02",
+    "ring": "#FC4C02",
+    "avatar": "#2f3e50"
+   }
+  },
+  "DET": {
+   "light": {
+    "from": "#0076b6",
+    "to": "#005c8e",
+    "text": "#ffffff",
+    "muted": "#ffffff",
+    "stripe": "#BBBBBB",
+    "ring": "#ffffff",
+    "avatar": "#298cc2"
+   },
+   "dark": {
+    "from": "#00537f",
+    "to": "#004163",
+    "text": "#ffffff",
+    "muted": "#d1e0e8",
+    "stripe": "#BBBBBB",
+    "ring": "#BBBBBB",
+    "avatar": "#296f93"
+   }
+  },
+  "GB": {
+   "light": {
+    "from": "#204e32",
+    "to": "#193d27",
+    "text": "#ffffff",
+    "muted": "#d7dfda",
+    "stripe": "#FFB612",
+    "ring": "#FFB612",
+    "avatar": "#446a53"
+   },
+   "dark": {
+    "from": "#163723",
+    "to": "#112b1b",
+    "text": "#ffffff",
+    "muted": "#d5dbd7",
+    "stripe": "#FFB612",
+    "ring": "#FFB612",
+    "avatar": "#3b5746"
+   }
+  },
+  "HOU": {
+   "light": {
+    "from": "#021018",
+    "to": "#020c13",
+    "text": "#ffffff",
+    "muted": "#d1d4d5",
+    "stripe": "#EB0028",
+    "ring": "#EB0028",
+    "avatar": "#2a363d"
+   },
+   "dark": {
+    "from": "#010b11",
+    "to": "#01090d",
+    "text": "#ffffff",
+    "muted": "#d1d3d4",
+    "stripe": "#EB0028",
+    "ring": "#EB0028",
+    "avatar": "#2a3237"
+   }
+  },
+  "IND": {
+   "light": {
+    "from": "#003b75",
+    "to": "#002e5b",
+    "text": "#ffffff",
+    "muted": "#d1dce6",
+    "stripe": "#FFFFFF",
+    "ring": "#FFFFFF",
+    "avatar": "#295a8b"
+   },
+   "dark": {
+    "from": "#002952",
+    "to": "#002040",
+    "text": "#ffffff",
+    "muted": "#d1d8e0",
+    "stripe": "#FFFFFF",
+    "ring": "#FFFFFF",
+    "avatar": "#294b6e"
+   }
+  },
+  "JAX": {
+   "light": {
+    "from": "#007487",
+    "to": "#005a69",
+    "text": "#ffffff",
+    "muted": "#ffffff",
+    "stripe": "#D7A22A",
+    "ring": "#ffffff",
+    "avatar": "#298a9a"
+   },
+   "dark": {
+    "from": "#00515f",
+    "to": "#003f4a",
+    "text": "#ffffff",
+    "muted": "#d1e0e2",
+    "stripe": "#D7A22A",
+    "ring": "#D7A22A",
+    "avatar": "#296d79"
+   }
+  },
+  "KC": {
+   "light": {
+    "from": "#e31837",
+    "to": "#b1132b",
+    "text": "#ffffff",
+    "muted": "#ffffff",
+    "stripe": "#FFB612",
+    "ring": "#ffffff",
+    "avatar": "#e73d57"
+   },
+   "dark": {
+    "from": "#9f1127",
+    "to": "#7c0d1e",
+    "text": "#ffffff",
+    "muted": "#eed4d8",
+    "stripe": "#FFB612",
+    "ring": "#FFB612",
+    "avatar": "#ae374a"
+   }
+  },
+  "LAC": {
+   "light": {
+    "from": "#007abc",
+    "to": "#005f93",
+    "text": "#ffffff",
+    "muted": "#ffffff",
+    "stripe": "#FFC20E",
+    "ring": "#ffffff",
+    "avatar": "#298fc7"
+   },
+   "dark": {
+    "from": "#005a8b",
+    "to": "#00466c",
+    "text": "#ffffff",
+    "muted": "#d1e1ea",
+    "stripe": "#FFC20E",
+    "ring": "#FFC20E",
+    "avatar": "#29749e"
+   }
+  },
+  "LAR": {
+   "light": {
+    "from": "#003594",
+    "to": "#002973",
+    "text": "#ffffff",
+    "muted": "#d1dbec",
+    "stripe": "#FFD100",
+    "ring": "#FFD100",
+    "avatar": "#2955a5"
+   },
+   "dark": {
+    "from": "#002568",
+    "to": "#001d51",
+    "text": "#ffffff",
+    "muted": "#d1d8e4",
+    "stripe": "#FFD100",
+    "ring": "#FFD100",
+    "avatar": "#294880"
+   }
+  },
+  "LV": {
+   "light": {
+    "from": "#000000",
+    "to": "#000000",
+    "text": "#ffffff",
+    "muted": "#d1d1d1",
+    "stripe": "#A5ACAF",
+    "ring": "#A5ACAF",
+    "avatar": "#292929"
+   },
+   "dark": {
+    "from": "#000000",
+    "to": "#000000",
+    "text": "#ffffff",
+    "muted": "#d1d1d1",
+    "stripe": "#A5ACAF",
+    "ring": "#A5ACAF",
+    "avatar": "#292929"
+   }
+  },
+  "MIA": {
+   "light": {
+    "from": "#008088",
+    "to": "#00646a",
+    "text": "#ffffff",
+    "muted": "#ffffff",
+    "stripe": "#FC4C02",
+    "ring": "#ffffff",
+    "avatar": "#29949b"
+   },
+   "dark": {
+    "from": "#00636a",
+    "to": "#004d53",
+    "text": "#ffffff",
+    "muted": "#d1e3e4",
+    "stripe": "#FC4C02",
+    "ring": "#ffffff",
+    "avatar": "#297c82"
+   }
+  },
+  "MIN": {
+   "light": {
+    "from": "#4f2683",
+    "to": "#3e1e66",
+    "text": "#ffffff",
+    "muted": "#dfd8e9",
+    "stripe": "#FFC62F",
+    "ring": "#FFC62F",
+    "avatar": "#6b4997"
+   },
+   "dark": {
+    "from": "#371b5c",
+    "to": "#2b1548",
+    "text": "#ffffff",
+    "muted": "#dbd6e2",
+    "stripe": "#FFC62F",
+    "ring": "#FFC62F",
+    "avatar": "#573f76"
+   }
+  },
+  "NE": {
+   "light": {
+    "from": "#002a5c",
+    "to": "#002148",
+    "text": "#ffffff",
+    "muted": "#d1d9e2",
+    "stripe": "#C60C30",
+    "ring": "#ffffff",
+    "avatar": "#294c76"
+   },
+   "dark": {
+    "from": "#001d40",
+    "to": "#001732",
+    "text": "#ffffff",
+    "muted": "#d1d6dd",
+    "stripe": "#C60C30",
+    "ring": "#ffffff",
+    "avatar": "#29415f"
+   }
+  },
+  "NO": {
+   "light": {
+    "from": "#d3bc8d",
+    "to": "#ddcba6",
+    "text": "#0b0f18",
+    "muted": "#2f2e2d",
+    "stripe": "#0b0f18",
+    "ring": "#000000",
+    "avatar": "#b3a07a"
+   },
+   "dark": {
+    "from": "#7f7155",
+    "to": "#635842",
+    "text": "#ffffff",
+    "muted": "#ffffff",
+    "stripe": "rgba(255,255,255,0.6)",
+    "ring": "#000000",
+    "avatar": "#938870"
+   }
+  },
+  "NYG": {
+   "light": {
+    "from": "#003c7f",
+    "to": "#002f63",
+    "text": "#ffffff",
+    "muted": "#d1dce8",
+    "stripe": "#C9243F",
+    "ring": "#ffffff",
+    "avatar": "#295b93"
+   },
+   "dark": {
+    "from": "#002a59",
+    "to": "#002145",
+    "text": "#ffffff",
+    "muted": "#d1d9e1",
+    "stripe": "#C9243F",
+    "ring": "#ffffff",
+    "avatar": "#294c74"
+   }
+  },
+  "NYJ": {
+   "light": {
+    "from": "#115740",
+    "to": "#0d4432",
+    "text": "#ffffff",
+    "muted": "#d4e1dd",
+    "stripe": "#FFFFFF",
+    "ring": "#FFFFFF",
+    "avatar": "#37725f"
+   },
+   "dark": {
+    "from": "#0c3d2d",
+    "to": "#093023",
+    "text": "#ffffff",
+    "muted": "#d3dcd9",
+    "stripe": "#FFFFFF",
+    "ring": "#FFFFFF",
+    "avatar": "#335c4f"
+   }
+  },
+  "PHI": {
+   "light": {
+    "from": "#06424d",
+    "to": "#05333c",
+    "text": "#ffffff",
+    "muted": "#d2dddf",
+    "stripe": "rgba(255,255,255,0.6)",
+    "ring": "#ffffff",
+    "avatar": "#2e6069"
+   },
+   "dark": {
+    "from": "#042e36",
+    "to": "#03242a",
+    "text": "#ffffff",
+    "muted": "#d2d9db",
+    "stripe": "rgba(255,255,255,0.6)",
+    "ring": "#ffffff",
+    "avatar": "#2c4f56"
+   }
+  },
+  "PIT": {
+   "light": {
+    "from": "#000000",
+    "to": "#000000",
+    "text": "#ffffff",
+    "muted": "#d1d1d1",
+    "stripe": "#FFB612",
+    "ring": "#FFB612",
+    "avatar": "#292929"
+   },
+   "dark": {
+    "from": "#000000",
+    "to": "#000000",
+    "text": "#ffffff",
+    "muted": "#d1d1d1",
+    "stripe": "#FFB612",
+    "ring": "#FFB612",
+    "avatar": "#292929"
+   }
+  },
+  "SEA": {
+   "light": {
+    "from": "#002a5c",
+    "to": "#002148",
+    "text": "#ffffff",
+    "muted": "#d1d9e2",
+    "stripe": "#69BE28",
+    "ring": "#69BE28",
+    "avatar": "#294c76"
+   },
+   "dark": {
+    "from": "#001d40",
+    "to": "#001732",
+    "text": "#ffffff",
+    "muted": "#d1d6dd",
+    "stripe": "#69BE28",
+    "ring": "#69BE28",
+    "avatar": "#29415f"
+   }
+  },
+  "SF": {
+   "light": {
+    "from": "#aa0000",
+    "to": "#850000",
+    "text": "#ffffff",
+    "muted": "#f0d1d1",
+    "stripe": "#B3995D",
+    "ring": "#ffffff",
+    "avatar": "#b82929"
+   },
+   "dark": {
+    "from": "#770000",
+    "to": "#5d0000",
+    "text": "#ffffff",
+    "muted": "#e7d1d1",
+    "stripe": "#B3995D",
+    "ring": "#B3995D",
+    "avatar": "#8d2929"
+   }
+  },
+  "TB": {
+   "light": {
+    "from": "#bd1c36",
+    "to": "#93162a",
+    "text": "#ffffff",
+    "muted": "#f3d6db",
+    "stripe": "#3E3A35",
+    "ring": "#ffffff",
+    "avatar": "#c84056"
+   },
+   "dark": {
+    "from": "#841426",
+    "to": "#67101e",
+    "text": "#ffffff",
+    "muted": "#e9d5d8",
+    "stripe": "#3E3A35",
+    "ring": "#ffffff",
+    "avatar": "#983a49"
+   }
+  },
+  "TEN": {
+   "light": {
+    "from": "#3677a8",
+    "to": "#2a5d83",
+    "text": "#ffffff",
+    "muted": "#ffffff",
+    "stripe": "#001532",
+    "ring": "#001532",
+    "avatar": "#568db6"
+   },
+   "dark": {
+    "from": "#306893",
+    "to": "#255173",
+    "text": "#ffffff",
+    "muted": "#dae4ec",
+    "stripe": "#001532",
+    "ring": "#001532",
+    "avatar": "#5180a4"
+   }
+  },
+  "WAS": {
+   "light": {
+    "from": "#5a1414",
+    "to": "#461010",
+    "text": "#ffffff",
+    "muted": "#e1d5d5",
+    "stripe": "#FFB612",
+    "ring": "#FFB612",
+    "avatar": "#743a3a"
+   },
+   "dark": {
+    "from": "#3f0e0e",
+    "to": "#310b0b",
+    "text": "#ffffff",
+    "muted": "#dcd4d4",
+    "stripe": "#FFB612",
+    "ring": "#FFB612",
+    "avatar": "#5e3535"
+   }
+  }
+ },
+ "injury": {
+  "bg": "#ffc24a",
+  "fg": "#16181d",
+  "outBg": "#ff8a80"
+ },
+ "glow": "rgba(255,255,255,0.24)",
+ "size": {
+  "heroName": "82px",
+  "heroNameMid": "62px",
+  "heroNameSmall": "42px",
+  "heroLine": "19px",
+  "heroStat": "62px",
+  "heroStatSmall": "36px",
+  "heroMin": "272px",
+  "heroPhoto": "254px",
+  "heroPhotoMid": "216px",
+  "heroPhotoSmall": "136px",
+  "heroPhotoColumn": "350px",
+  "heroPhotoColumnMid": "300px",
+  "heroPhotoColumnSmall": "132px",
+  "panelName": "40px",
+  "panelMin": "158px",
+  "panelPhoto": "146px",
+  "panelPhotoColumn": "200px",
+  "cardName": "25px",
+  "cardPhoto": "88px",
+  "cardPhotoColumn": "104px",
+  "barName": "27px",
+  "barNameSmall": "23px",
+  "barMin": "60px",
+  "barMinPanel": "48px",
+  "barFace": "46px",
+  "face": "36px",
+  "faceSmall": "32px",
+  "number": "17px",
+  "stripe": "5px",
+  "logo": "34px",
+  "logoSmall": "28px",
+  "watermark": "430px",
+  "watermarkPanel": "250px",
+  "watermarkCard": "130px",
+  "watermarkShift": "-60px",
+  "watermarkShiftSmall": "-22px",
+  "watermarkOpacity": "0.12",
+  "photoRing": "3px",
+  "tab": "44px",
+  "bigNumber": "42px",
+  "sectionTitle": "25px",
+  "sheetMax": "1640px",
+  "sheetPad": "32px",
+  "sheetPadPanel": "16px",
+  "columnGap": "44px",
+  "menuWidth": "400px",
+  "grip": "11px",
+  "meter": "7px",
+  "years": "120px",
+  "compareLabel": "190px",
+  "panel": "560px",
+  "chart": "242px",
+  "menuHeight": "70vh",
+  "panelTop": "50px",
+  "halo": "3px"
+ }
+}

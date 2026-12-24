@@ -1,151 +1,175 @@
-// The one player profile. Front Office, Game Day, Players, Market and search all open this same side panel:
-//   openPlayerProfile(playerId, opener)   -> the dialog, or null when there is no league data or no such player (nothing opens)
-// The buttons save a star or a comparison pick in this browser, go to a page, or start an action that fits the player through startAction
-// (kit/act.js), which checks it and shows the review. What fits comes from Front Office's own list and the league's answer on free agents, never from here.
-import {h} from '../../lib/dom.js';
-import {franchise as viewingFranchise} from '../../core/app_state.js';
-import {openDialog} from '../dialog/dialog.js';
-import {DataTable} from '../table/table.js';
-import {Button} from '../controls/controls.js';
-import {Money} from '../money/money.js';
-import {LEAGUE as LOCAL_STANDINGS} from '../../data/league_now.js';
-import {franchiseById} from '../../data/sim_franchises.js';
-import {playerIndex,playerName,contractText,positionText,acquisition,release,moveText,ROSTER_STATUS} from '../../data/player_index.js';
-import {contractType,dateLabel,timeLabel,initialsOf,snapshotDateLabel,nflTeam} from '../../format/index.js';
-import {Note} from '../../screens/shared.js';
-import {missingLine} from '../standings/as_of.js';
-import {startAction,canStart,actionNote} from '../kit/act.js';
-import {officeTeam} from '../../data/cap_team.js';
-import {starts} from '../front_office/actions_tab.js';
-import {AcquireButton,addsLine,watchAdds} from '../market/add.js';
-import {tradeHref} from '../market/trade_math.js';
-import {WeekStrip,WeekLegend,InjuryTag,TeamName,points,rankOf,projectedText,projectedNote,periodNote,freeAgentScores,watchlist,comparison,COMPARE_LIMIT} from './parts.js';
+// The one player profile. Front Office, Game Day, Players, Market and search all open it the same way:
+//   openPlayerProfile(playerId, opener, { snapshot, onClose, tab })   -> { close(reason) }, or null when there is no league data or no such player
+// It opens as Quick look beside the page, as a window when the screen is narrow or another window is open, and as a full page at #/player/<id>/<section>.
+// The buttons save a star or a comparison pick in this browser, go to a page, or start an action that fits the player through startAction (kit/act.js),
+// which checks it and shows the review. What fits comes from Front Office's own list and the league's answer on free agents, never from here.
+import { h, uid, $, $$ } from '../../lib/dom.js';
+import { store } from '../../core/store.js';
+import { defineScreen } from '../../core/tier.js';
+import { announce, releaseAnnouncement } from '../../core/announcer.js';
+import { franchise as viewingFranchise } from '../../core/app_state.js';
+import { openDialog } from '../dialog/dialog.js';
+import { StatePanel } from '../state/state.js';
+import { LEAGUE as LOCAL_STANDINGS } from '../../data/league_now.js';
+import { playerIndex, playerName, contractText, ROSTER_STATUS } from '../../data/player_index.js';
+import { officeTeam } from '../../data/cap_team.js';
+import { nextGames, opponentText } from '../../data/player_stats.js';
+import { leaguePlayerPage, espnPlayerPage, xProfile, highlightsSearch } from '../../data/league_links.js';
+import { dateLabel, moneyExact } from '../../format/index.js';
+import { Page } from '../../screens/shared.js';
+import { sectionSlug, sectionHref } from '../kit/kit.js';
+import { startAction, canStart, actionNote } from '../kit/act.js';
+import { starts } from '../front_office/actions_tab.js';
+import { AcquireButton, addsLine, watchAdds } from '../market/add.js';
+import { tradeHref } from '../market/trade_math.js';
+import { watchlist, comparison, COMPARE_LIMIT } from './parts.js';
+import { Hero, Panel, Face, InjuryCode, InjuryWords } from './portrait.js';
+import { factsFor, dataOf } from './facts.js';
+import { TABS, body, teamName } from './sections.js';
+export { injuryLine, coverageLine } from './sections.js';
+import { openDock, roomForDock } from './dock.js';
 
-const TABS=['Overview','Performance','Game log','Contract','History'];
-const pairs=entries=>h('dl',{class:'player-facts'},entries.filter(Boolean).map(([k,v])=>[h('dt',null,k),h('dd',null,v)]));
-const teamName=id=>franchiseById(id)?.name??'UPS franchise not identified';
-const heading=(text,note)=>h('h3',{class:'player-h'},text,note?h('small',{class:'muted'},note):null);
-
-export function injuryLine(p,date){
- const as=snapshotDateLabel(date);
- if(p.injury)return p.injury.status+' · '+[p.injury.detail??'injury not recorded',p.injury.expectedReturn?'expected back '+p.injury.expectedReturn:null].filter(Boolean).join(' · ')+' · MFL injury list, '+as;
- if(p.injuryRead===null)return 'MFL’s injury list isn’t available';
- return p.injuryRead?'Not on MFL’s injury list, '+as:'Injury listings cover players on UPS rosters only';
-}
-/** Weeks without a score, in words. Null when there is nothing to explain. */
-export function coverageLine(p,through){
- const weeks='Weeks 1–'+through;
- if(p.fullSeason)return !p.games?'No scores in '+weeks+'.':p.gaps?'In '+weeks+', MFL has no score for him in '+p.gaps+(p.gaps===1?' week':' weeks')+(p.bye?' besides the bye.':'. His bye may be one of them.'):null;
- if(!p.games)return 'No UPS scores in '+weeks+'. Scores are kept only for weeks a player is on a UPS active roster.';
- if(!p.gaps)return null;
- return 'In '+weeks+', '+p.gaps+(p.gaps===1?' week has':' weeks have')+' no UPS score, so the total can be lower than his full season. Scores are kept only for weeks a player is on a UPS active roster.';
-}
-function overview(p,index){
- const c=p.contract,line=coverageLine(p,index.regularThrough),now=index.projections;
- const box=(label,value,small)=>h('div',null,h('small',{class:'player-box-label'},label),h('strong',null,value),h('small',{class:'muted'},small));
- return [
-  h('p',{class:'player-injury'+(p.injury?' listed':'')},h('b',null,'Injury: '),injuryLine(p,index.injuriesDate)+'.'),
-  h('div',{class:'player-metrics'},
-   box(index.season+' points',points(p.points),p.pointsRank?'Points rank '+rankOf(p.pointsRank,p.pos):'Not ranked'),
-   now?box('Projected',projectedText(p.projected),'Week '+now.week+(p.projected==null?' · MFL has none':' · MFL’s estimate')):null,
-   box('Points per game',points(p.ppg),p.ppgRank?'PPG rank '+rankOf(p.ppgRank,p.pos):p.games>=index.ppgMinimum?'Not ranked':'PPG rank needs '+index.ppgMinimum+' games'),
-   box('Games',String(p.games),p.fullSeason?'weeks with a score':'weeks with a UPS score'),
-   box(index.season+' salary',c?Money({value:c.currentSalary}):p.franchiseId?Money({value:null}):'None',c?contractText(c)+' · through '+c.endSeason:p.franchiseId?'Contract not recorded':'Free agent')),
-  h('p',{class:'muted cap'},periodNote(index)),
-  heading('Weeks 1–'+index.through,p.pos&&!p.fullSeason?'weekly finish among '+p.pos+'s who were on a UPS active roster':null),WeekStrip(p),WeekLegend(),line?Note(line):null,p.fullSeason?Note(freeAgentScores(index)+(index.basis==='everyone'?'':' Weekly finishes and ranks count only weeks on a UPS active roster.')):null,now?Note(projectedNote(index)):null].filter(Boolean);
-}
-function performance(p,index){
- const played=p.finishes.filter(f=>f.points!==null);
- if(!played.length)return [Note(coverageLine(p,index.regularThrough))];
- const best=played.reduce((a,b)=>b.points>a.points?b:a),worst=played.reduce((a,b)=>b.points<a.points?b:a),top=n=>played.filter(f=>f.place!==null&&f.place<=n).length;
- const placed=played.every(f=>f.place!==null),weeks='Weeks 1–'+index.through,week=f=>points(f.points)+' · Week '+f.week,of=n=>n+' of '+played.length+' games';
- return [heading('Regular season','Weeks 1–'+index.regularThrough),pairs([['Points per game',points(p.ppg)],['Points rank',rankOf(p.pointsRank,p.pos)],['PPG rank',p.ppgRank?rankOf(p.ppgRank,p.pos):p.games>=index.ppgMinimum?'Not ranked':'Needs '+index.ppgMinimum+' games']]),
-  heading('Every finished week',weeks),pairs([['Last 4 games',points(p.lastFour)+(p.lastFourGames<4?' · '+p.lastFourGames+(p.lastFourGames===1?' game':' games'):'')],['Best week',week(best)],['Lowest week',week(worst)],
-   p.pos&&placed?['Top 12 finishes',of(top(12))]:null,p.pos&&placed?['Top 24 finishes',of(top(24))]:null]),
-  Note(index.basis==='everyone'?'Ranks compare every player at the position with a score.':'Ranks compare UPS scores only: players at the position with at least one week on a UPS active roster.'+(placed?'':' His other weeks aren’t ranked.'))];
-}
-function gameLog(p,index){
- const rows=[...p.finishes.map((f,i)=>({...f,lineup:p.lineups[i]})),...p.later],line=coverageLine(p,index.regularThrough);
- return [DataTable({caption:'Weekly fantasy points for '+playerName(p),columns:[
-   {key:'week',label:'Week',id0:true,num:true,sortable:true},
-   {key:'points',label:'Points',num:true,sortable:true,render:r=>r.bye?'Bye':points(r.points)},
-   {key:'place',label:'Weekly finish',num:true,sortable:true,render:r=>r.place==null?h('span',{class:'muted'},r.later?'Not ranked yet':'None'):r.place+' of '+r.of},
-   {key:'team',label:'UPS team',render:r=>r.lineup?teamName(r.lineup.franchiseId):h('span',{class:'muted'},'Not on an active roster')},
-   {key:'used',label:'Lineup',render:r=>r.lineup?(r.lineup.started?'Started':'Bench'):h('span',{class:'muted'},'None')}
-  ],rows,sort:{key:'week',dir:'desc'},tableClass:'player-log'}),line?Note(line):null,index.missing?Note(missingLine(index)+'.'+(p.later.length?' His own score is shown as his UPS team recorded it.':'')):null];
-}
-function contract(p,index){
- const c=p.contract;
- if(!c)return [Note(p.franchiseId?'MFL has no contract recorded for this player.':'Free agent. No UPS contract.')];
- const type=contractType(c.contractStatus),years=c.salarySchedule.map((salary,i)=>({year:index.season+i,salary}));
- return [DataTable({caption:'Salary by season for '+playerName(p),columns:[{key:'year',label:'Season',id0:true},{key:'salary',label:'Salary',num:true,render:r=>r.salary===null?h('span',{class:'muted'},r.year>c.endSeason?'No contract':'Not recorded'):Money({value:r.salary})}],rows:years}),
-  pairs([['Contract',[type.label,...type.modifiers.map(m=>m.toLowerCase())].join(' · ')],['Years left',String(c.remainingYears)],['Final season',String(c.endSeason)],['Total contract value',Money({value:c.tcv})],
-   ['Average annual value',c.aavSegments.length?h('span',null,c.aavSegments.map((v,i)=>[i?' / ':null,Money({value:v})])):'Not recorded'],
-   ['Guarantee on file',c.guaranteeAmbiguous?'More than one amount is recorded':c.recordedGuarantee===null?'Not recorded':Money({value:c.recordedGuarantee})]]),
-  Note('From MFL, '+snapshotDateLabel(index.contractsDate)+'. The guarantee on file is the original amount, not what a cut would cost today.')];
-}
-function history(p){
- // A trade is logged from the team that entered it: "added" came to that team, "removed" went to its partner.
- const route=m=>m.side==='added'?teamName(m.partnerId)+' to '+teamName(m.franchiseId):teamName(m.franchiseId)+' to '+teamName(m.partnerId);
- const rows=p.moves.map(m=>({at:m.at,what:m.kind==='trade'?'Trade':moveText(m),team:m.kind==='trade'?route(m):teamName(m.franchiseId),amount:m.amount,note:m.byCommissioner&&m.kind!=='commissioner'?'Entered by the commissioner':null}));
- return rows.length?[DataTable({caption:'This season’s moves for '+playerName(p),tableClass:'dt-text',columns:[{key:'at',label:'Date',id0:true,render:r=>[dateLabel(r.at*1000),h('small',{class:'muted gd-block'},timeLabel(r.at*1000))]},{key:'what',label:'Move',render:r=>[r.what,r.note?h('small',{class:'muted gd-block'},r.note):null]},{key:'team',label:'UPS team'},{key:'amount',label:'Amount',num:true,render:r=>r.amount===null?h('span',{class:'muted'},'None listed'):Money({value:r.amount})}],rows}),Note('This season’s moves only.')]
-  :[Note('No moves this season.')];
-}
-function ownerLine(p,mine){
- if(!p.franchiseId){
-  const cut=release(p);
-  return h('div',{class:'player-owner'},h('strong',null,'Free agent'),h('span',{class:'muted'},cut?'released by '+teamName(cut.franchiseId)+' '+dateLabel(cut.at*1000):'not on a UPS roster'));
- }
- const got=acquisition(p);
- return h('div',{class:'player-owner'},TeamName(p.franchiseId),h('span',{class:'muted'},[mine?'your player':null,ROSTER_STATUS[p.rosterStatus]?.toLowerCase(),got?(got.kind==='trade'?'acquired by trade':moveText(got).toLowerCase())+' '+dateLabel(got.at*1000):null].filter(Boolean).join(' · ')));
-}
-const LONG={extend:x=>'Extend '+x.label,mym:x=>'Mid-year deal, '+x.label};
+const LONG = { extend: (b) => `Extend ${b.label}`, mym: (b) => `Mid-year deal, ${b.label}` };
+const spelled = (row, a, season) => starts(row, a, season).map((b) => ({ ...b, full: LONG[a.key]?.(b) ?? b.label }));
 /** What the viewing team can start for its own player now: Front Office's buttons, with the ones that ask a length spelled out. */
-export function ownActions(snapshot,franchiseId,playerId){
- if(!snapshot.contracts)return [];
- const team=officeTeam(snapshot,franchiseId),row=team.rows.find(r=>r.id===String(playerId));
- return (row?.actions??[]).filter(a=>a.state==='now').flatMap(a=>starts(row,a,team.season).map(x=>({...x,label:LONG[a.key]?.(x)??x.label})));
+export function ownActions(snapshot, franchiseId, playerId) {
+  if (!snapshot.contracts) return [];
+  const team = officeTeam(snapshot, franchiseId), row = team.rows.find((r) => r.id === String(playerId));
+  return (row?.actions ?? []).filter((a) => a.state === 'now').flatMap((a) => spelled(row, a, team.season).map(({ full, ...b }) => ({ ...b, label: full })));
 }
-export function openPlayerProfile(playerId,opener,{snapshot=LOCAL_STANDINGS,onClose}={}){
- const index=playerIndex(snapshot),p=index?.byId.get(String(playerId));
- if(!p)return null;
- const me=viewingFranchise().id,mine=p.franchiseId===me,watch=watchlist(me),picks=comparison(me);
- let tab=TABS[0],sheet;
- const status=h('p',{role:'status',class:'muted cap player-status'});
- const watchBtn=Button({label:'',onClick:()=>{watch.toggle(p.id);paint();status.textContent=watch.has(p.id)?'Added to your watchlist in this browser.':'Removed from your watchlist.';}});
- const compareBtn=Button({label:'',onClick:()=>{
-  if(picks.has(p.id)){picks.remove(p.id);status.textContent='Removed from Compare.';}
-  else status.textContent=picks.add(p.id)?'Added to Compare on the Players page.':'Compare holds '+COMPARE_LIMIT+' players. Remove one first.';
-  paint();
- }});
- const paint=()=>{const w=watch.has(p.id),c=picks.has(p.id);watchBtn.textContent=w?'★ Watching':'☆ Watch';watchBtn.setAttribute('aria-pressed',String(w));compareBtn.textContent=c?'✓ In Compare':'+ Compare';compareBtn.setAttribute('aria-pressed',String(c));};
- const go=(label,href)=>h('a',{class:'ubtn',href,on:{click:()=>{sheet.close('go');if(location.hash===href){history.replaceState(null,'');dispatchEvent(new HashChangeEvent('hashchange'));}}}},label+' →');
- const {row:actionRow,note:actionLine}=actionsFor();
- function actionsFor(){
-  const note=h('p',{class:'muted cap player-action-note',id:'player-action-note'},actionNote(me));let buttons=[];
-  if(mine)buttons=ownActions(snapshot,me,p.id).map(x=>h('button',{type:'button',class:'ubtn','aria-label':x.label+': '+playerName(p),'aria-describedby':note.id,disabled:!canStart(me),on:{click:async e=>{
-   const dialog=await startAction({id:x.id,args:x.args,estimate:x.estimate,opener:e.currentTarget});if(!dialog)return;
-   const close=dialog.close;dialog.close=reason=>{close(reason);if(LOCAL_STANDINGS!==snapshot)sheet.close('go');};   // the league was read again, so what this panel shows is old
-  }}},x.label));
-  else if(!p.franchiseId){
-   const b=AcquireButton({snapshot,franchiseId:me,player:p,describedBy:note.id,className:'ubtn pri'});buttons=[b.node];
-   watchAdds(r=>{b.set(r);note.textContent=[actionNote(me),addsLine(r)].filter(Boolean).join(' ');});
+
+// ---------- what is remembered ----------
+const saved = { get tab() { const t = store.get('player.tab'); return TABS.includes(t) ? t : null; }, set tab(t) { store.set('player.tab', t); } };
+const inFrontOffice = () => /^#\/front-office\b/.test(location.hash);
+/** Contract first in Front Office, Overview everywhere else, until the owner picks a section; then that one, everywhere. */
+export const firstTab = (frontOffice = inFrontOffice()) => saved.tab ?? (frontOffice ? 'Contract' : 'Overview');
+const view = { period: 'Regular season', mode: 'Points', week: null };   // the same for every player this visit
+let menuOpen = null;                                                       // the view whose Actions menu is open
+globalThis.document?.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !menuOpen) return; e.stopImmediatePropagation(); e.preventDefault(); menuOpen.toggleMenu(false); }, true);
+globalThis.document?.addEventListener('click', (e) => { if (menuOpen && !e.composedPath().some((n) => n.classList?.contains('pp-menu'))) menuOpen.toggleMenu(false, false); });
+
+/** Redraws inside root and puts focus, open details and the scroll position back where they were. */
+function keepPlace(root, scroller, draw) {
+  const words = (n) => `${n.tagName}|${n.getAttribute('aria-label') ?? n.dataset.fk ?? n.textContent}`, on = root.contains(document.activeElement) ? document.activeElement : null, same = on ? $$(on.tagName, root).filter((n) => words(n) === words(on)) : [];
+  const key = on && words(on), nth = same.indexOf(on), open = $$('details[open] > summary', root).map((n) => n.textContent), at = scroller?.scrollTop;
+  draw();
+  $$('details > summary', root).forEach((n) => { if (open.includes(n.textContent)) n.parentElement.open = true; });
+  if (scroller) scroller.scrollTop = at;
+  if (on) { const again = $$(on.tagName, root).filter((n) => words(n) === key && !n.disabled); (again[Math.min(nth, again.length - 1)] ?? $('.pp-nm[tabindex]', root) ?? root).focus({ preventScroll: true }); }
+}
+
+/** One player's page, drawn into root. kind: 'panel' (Quick look) or 'full'. */
+function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, openAnother, leave, back }) {
+  const root = h('div', { class: `pp pp-${kind}`, tabindex: '-1' }), full = kind === 'full', nameId = full ? 'ups-h1' : uid('pp-name'), panelId = uid('pp-panel');
+  const me = () => viewingFranchise().id, v = { root, id: String(id), tab, menu: false };
+  const snap = () => (snapshot && snapshot !== v.league ? snapshot : LOCAL_STANDINGS); v.league = LOCAL_STANDINGS;
+  const current = () => v.tab ?? firstTab(full ? false : undefined);
+  let queued = false;
+  const news = () => { if (queued) return; queued = true; setTimeout(() => { queued = false; if (root.isConnected) redraw(); }, 40); };
+  const scroller = () => (full ? null : root);
+  const redraw = () => keepPlace(root, scroller(), draw);
+  function go(href) { leave?.('go'); if (location.hash === href) { history.replaceState(null, ''); dispatchEvent(new HashChangeEvent('hashchange')); } else location.hash = href; }
+  async function start(b, opener) {
+    const before = LOCAL_STANDINGS, dialog = await startAction({ id: b.id, args: b.args, estimate: b.estimate, opener }); if (!dialog) return;
+    const close = dialog.close; dialog.close = (reason) => { close(reason); if (LOCAL_STANDINGS !== before) redraw(); };   // the league was read again
   }
-  const trade=p.franchiseId?go(mine?'Offer in a trade':'Offer a trade',tradeHref(p.franchiseId,p.id)):null;
-  return {row:h('div',{class:'player-actions',role:'group','aria-label':'Actions for '+playerName(p)},buttons,trade),note:buttons.length?note:null};
- }
- const panel=h('section',{class:'player-panel'});
- const views={Overview:overview,Performance:performance,'Game log':gameLog,Contract:contract,History:history};
- const tabs=TABS.map(name=>h('button',{type:'button',class:'ubtn','aria-current':name===tab?'page':null,on:{click:()=>{tab=name;tabs.forEach((b,i)=>TABS[i]===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));draw();}}},name));
- const draw=()=>panel.replaceChildren(...[h('h3',{class:'sr-only'},tab),...views[tab](p,index)].filter(Boolean));
- paint();draw();
- sheet=openDialog({title:playerName(p),returnFocus:opener,size:'large',onClose,actions:[{label:'Close',variant:'pri'}],body:h('div',{class:'player-profile'},ownerLine(p,mine),
-  h('div',{class:'player-actions'},watchBtn,compareBtn,mine?[go('Front Office','#/front-office'),go('Game Day','#/game-day')]:null),actionRow,actionLine,status,
-  h('nav',{class:'fo-nav','aria-label':'Player profile sections'},tabs),panel)});
- // The shared dialog draws the title. This puts the initials, the position and NFL team, and a close button around it.
- const head=sheet.dialog.querySelector('.udlg-h'),title=head.firstElementChild;
- const who=h('p',{class:'player-who'},[positionText(p),p.team?nflTeam(p.team):p.noTeam?'No NFL team':p.franchiseId?'NFL team not listed':null,p.bye?'bye Week '+p.bye:null].filter(Boolean).join(' · '),' ',InjuryTag(p));
- head.replaceChildren(h('span',{class:'player-avatar','aria-hidden':'true'},initialsOf(playerName(p))),h('div',{class:'player-title'},title,who),h('button',{type:'button',class:'player-x','aria-label':'Close player profile',on:{click:()=>sheet.close('close')}},'×'));
- sheet.layer.classList.add('player-sheet-layer','player-real');
- return sheet;
+  function choose(t, focus) { v.tab = t; saved.tab = t; onTab?.(t); draw(); const s = scroller(), bar = $('.pp-bar', root); if (s) s.scrollTop = Math.min(s.scrollTop, bar.offsetTop); if (focus) $(`#pp-t-${sectionSlug(t)}`, root)?.focus({ preventScroll: true }); }
+  function draw() {
+    const league = snap(), index = playerIndex(league), p = index?.byId.get(v.id);
+    if (!p) return root.replaceChildren(h('div', { class: 'pp-sheet' }, StatePanel({ kind: 'unavailable', title: 'This player isn’t in the league data right now.' })));
+    const tab_ = current(), facts = factsFor(p, index, news, { whole: view.period === 'All weeks' }), bio = facts.who;
+    const row = p.franchiseId && league.contracts ? officeTeam(league, p.franchiseId).rows.find((r) => r.id === p.id) : null;
+    const x = { p, index, snapshot: league, me: me(), view, facts, full, redraw, start, tab: (t) => choose(t, true), open: openAnother, starts: (r, a) => spelled(r, a, index.season),
+      compareTop: (others) => { const picks = comparison(me()); picks.clear(); [p, ...others].forEach((q) => picks.add(q.id)); go(sectionHref('players', 'Compare')); } };
+    const next = nextGames(p, dataOf(facts.games), dataOf(facts.allowed), index.through)[0], mine = p.franchiseId === me(), status = p.franchiseId ? (p.rosterStatus === 'ROSTER' ? (mine ? 'your player' : 'active roster') : ROSTER_STATUS[p.rosterStatus]?.toLowerCase()) : 'available';
+    const about = [bio?.age != null ? `Age ${bio.age}` : null, bio?.height, bio?.weight ? `${bio.weight} lb` : null, bio?.college, bio?.draft ? `NFL draft: ${bio.draft}` : null].filter(Boolean).join(' · ');
+    const deal = p.contract ? `${moneyExact(p.contract.currentSalary)}, ${contractText(p.contract)}, through ${p.contract.endSeason}` : p.franchiseId ? 'No contract recorded' : 'No UPS contract', owner = p.franchiseId ? teamName(p.franchiseId) : 'Free agent';
+    const fact = (value, small, cls = '') => h('span', { class: `pp-f ${cls}`.trim() }, h('b', null, value), h('small', null, small));
+    const overview = tab_ === 'Overview', list = neighbors(p.id), move = (d) => { const to = list.ids[list.at + d]; if (to) openAnother(to, true); };
+    const stepper = (label, d, text) => h('button', { type: 'button', class: 'ubtn', disabled: !list.ids[list.at + d] || list.at < 0, 'aria-label': label, on: { click: () => move(d) } }, text);
+    const steps = [stepper('Previous player', -1, '‹'), stepper('Next player', 1, '›')];
+    const bar = h('div', { class: 'pp-bar' }, h('div', { class: 'pp-con' }, Face(p, bio), full && !overview ? h('h1', { class: 'pp-nm', id: nameId, tabindex: '-1' }, playerName(p), InjuryCode(p)) : h('span', { class: 'pp-nm' }, playerName(p), InjuryCode(p)), full ? InjuryWords(p) : null,
+      h('span', { class: 'pp-z' }, full ? steps : null, Menu(p, x, row)), h('span', { class: 'pp-brk' }), fact(owner, status, 'is-owner'),
+      fact(p.pointsRank ? p.pos + p.pointsRank.rank : 'No rank', p.games ? `${p.ppg.toFixed(1)} a game` : 'no games'), fact(p.contract ? moneyExact(p.contract.currentSalary) : 'No contract', p.contract ? `through ${p.contract.endSeason}` : ''),
+      next ? fact(opponentText(next.game), next.game.kickoff ? dateLabel(next.game.kickoff * 1000) : `Week ${next.game.week}`) : dataOf(facts.games) ? fact('No game', p.team ? 'none left' : 'no NFL team') : null), Tabs(tab_));
+    const sheet = h('div', { class: 'pp-sheet', role: 'tabpanel', id: panelId, 'aria-labelledby': `pp-t-${sectionSlug(tab_)}` }, body(x, tab_), h('p', { class: 'pp-credit' }, 'Photos and team logos: ESPN and MFL. Statistics: nflverse and MFL.'));
+    if (full) {
+      const stat = (value, small) => h('div', null, h('b', null, value), h('small', null, small));
+      root.replaceChildren(...[overview ? Hero(p, bio, { id: nameId, back, about, own: [h('b', null, owner), ` ${status} · ${deal}`], stats: [p.pointsRank ? stat(p.pos + p.pointsRank.rank, 'in points') : null, p.ppgRank ? stat(p.pos + p.ppgRank.rank, 'in points a game') : null, next ? stat(opponentText(next.game), p.projected != null && index.projections?.week === next.game.week ? `${p.projected.toFixed(1)} projected` : `Week ${next.game.week}`) : null] }) : null, bar, overview ? null : h('div', { class: 'pp-sheet pp-backrow' }, back), sheet].filter(Boolean));
+    } else root.replaceChildren(tools(steps, list), Panel(p, bio, { id: nameId, own: [h('b', null, owner), ` · ${deal}${p.franchiseId && p.rosterStatus !== 'ROSTER' ? ` · ${status}` : ''}`, about ? [h('br'), about] : null] }), bar, sheet);
+    v.name = playerName(p);
+  }
+  function Tabs(now) {
+    const list = h('div', { class: 'pp-tabs', role: 'tablist', 'aria-label': 'Player profile sections' }, TABS.map((t) => h('button', { type: 'button', role: 'tab', id: `pp-t-${sectionSlug(t)}`, 'aria-selected': String(t === now), 'aria-controls': panelId, tabindex: t === now ? '0' : '-1', on: { click: () => choose(t, true) } }, t)));
+    list.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); choose(TABS[(TABS.indexOf(now) + d + TABS.length) % TABS.length], true); });
+    return list;
+  }
+  function Menu(p, x, row) {
+    const button = h('button', { type: 'button', class: 'ubtn pri', 'aria-expanded': String(v.menu), 'data-fk': 'pp-actions', on: { click: () => v.toggleMenu(!v.menu) } }, 'Actions'), box = h('div', { class: 'pp-menu' }, button); if (!v.menu) return box;
+    const picks = comparison(x.me), watch = watchlist(x.me), mine = p.franchiseId === x.me, name = playerName(p), noteId = uid('pp-note'), note = h('small', { id: noteId, class: 'pp-mi' }, actionNote(x.me));
+    const item = (label, under, run, more = {}) => h('button', { type: 'button', class: 'pp-mi', ...more, on: { click: (e) => run(e.currentTarget) } }, h('b', null, label), under ? h('small', null, under) : null);
+    const out = (label, href) => h('a', { class: 'pp-mi', href, target: '_blank', rel: 'noopener noreferrer' }, h('b', null, label, h('span', { class: 'sr-only' }, ' (opens a new tab)')));
+    const now = [], later = [];
+    if (mine) for (const a of row?.actions ?? []) if (a.state === 'now') for (const b of spelled(row, a, x.index.season)) now.push(item(b.full, a.detail, () => { v.toggleMenu(false); start(b, $('[data-fk="pp-actions"]', root)); }, { disabled: !canStart(x.me), 'aria-describedby': noteId })); else later.push(h('div', { class: 'pp-mi' }, h('b', null, a.label), h('small', null, [a.when ? `${a.when[0].toUpperCase()}${a.when.slice(1)}` : null, a.detail].filter(Boolean).join('. '))));
+    if (!p.franchiseId) { const b = AcquireButton({ snapshot: x.snapshot, franchiseId: x.me, player: p, describedBy: noteId, className: 'pp-mi is-main' }); now.push(b.node); watchAdds((r) => { b.set(r); note.textContent = [actionNote(x.me), addsLine(r)].filter(Boolean).join(' '); }); }
+    if (p.franchiseId) now.push(item(mine ? 'Offer in a trade' : 'Offer a trade', 'Opens the trade builder with him in it.', () => go(tradeHref(p.franchiseId, p.id))));
+    const pick = () => { if (picks.has(p.id)) picks.remove(p.id); else if (!picks.add(p.id)) { say(`Compare holds ${COMPARE_LIMIT} players. Remove one first.`); return; } say(picks.has(p.id) ? `${name} added to Compare.` : `${name} removed from Compare.`); redraw(); };
+    box.append(h('div', { class: 'pp-pop', role: 'group', 'aria-label': `Actions for ${name}` }, h('h3', null, 'Now'), now, now.length ? note : null, later.length ? [h('h3', null, 'Later'), later] : null,
+      h('h3', null, 'Research'), item(picks.has(p.id) ? 'Remove from Compare' : 'Add to Compare', picks.size ? `${picks.size} of ${COMPARE_LIMIT} chosen` : null, pick), picks.size ? item('Open Compare', null, () => go(sectionHref('players', 'Compare'))) : null,
+      item(watch.has(p.id) ? 'Stop watching' : 'Watch', 'Your watchlist stays in this browser.', () => { const on = watch.toggle(p.id); say(on ? `${name} added to your watchlist.` : `${name} removed from your watchlist.`); redraw(); }, { 'aria-pressed': String(watch.has(p.id)) }),
+      h('h3', null, 'More'), out('MFL player page', leaguePlayerPage(x.index.season, p.id)), x.facts.who?.espnId ? out('ESPN player page', espnPlayerPage(x.facts.who.espnId)) : null, x.facts.who?.xName ? out('X profile', xProfile(x.facts.who.xName)) : null,
+      out('Highlights on YouTube', highlightsSearch(name)), h('details', { class: 'pp-mi' }, h('summary', null, 'Player numbers'), h('small', null, `MFL ${p.id}${x.facts.who?.espnId ? ` · ESPN ${x.facts.who.espnId}` : ''}`))));
+    return box;
+  }
+  v.toggleMenu = (on, focus = true) => { v.menu = on; if (on) menuOpen = v; else if (menuOpen === v) menuOpen = null; draw(); if (focus) $('[data-fk="pp-actions"]', root)?.focus({ preventScroll: true }); };
+  v.redraw = redraw; v.draw = draw;
+  v.show = (next, { keepTab = true } = {}) => { v.id = String(next); v.menu = false; if (menuOpen === v) menuOpen = null; view.week = null; if (!keepTab) v.tab = null; };
+  draw(); return v;
 }
+const say = (text) => { releaseAnnouncement('player'); announce('player', text); };
+
+// ---------- Quick look ----------
+let open = null;   // the docked one: { view, dock, opener, onClose, api }
+let cameFrom = null, fullList = [];
+const buttonsFor = (id) => $$(`#ups-main [data-player="${CSS.escape(id)}"]`);
+/** The players in the same table on the page, in the order shown. */
+function listOnPage(id) { const t = buttonsFor(id).map((b) => b.closest('table')).find(Boolean); return t ? [...new Set($$('[data-player]', t).filter((b) => b.closest('tbody')).map((b) => b.dataset.player))] : []; }
+const around = (ids, id) => ({ ids, at: ids.indexOf(id) });
+
+export function openPlayerProfile(playerId, opener, { snapshot = LOCAL_STANDINGS, onClose, tab = null } = {}) {
+  const id = String(playerId), index = playerIndex(snapshot); if (!index?.byId.get(id)) return null;
+  const docked = roomForDock(); view.week = null;
+  if (docked && open) { open.changed(); Object.assign(open, { opener, onClose }); open.view.show(id, { keepTab: false }); open.view.tab = TABS.includes(tab) ? tab : null; open.view.draw(); open.view.root.scrollTop = 0; open.dock.mark(); open.dock.node.setAttribute('aria-label', `Quick look: ${open.view.name}`); $('.pp-nm[tabindex]', open.view.root)?.focus({ preventScroll: true }); return open.api; }
+  const state = { opener, onClose, view: null, dock: null, changed() { const fn = state.onClose; state.onClose = null; fn?.('changed'); } };
+  const close = (reason = 'close') => state.api.close(reason);
+  const another = (next, keep) => { state.view.show(next); state.view[keep ? 'redraw' : 'draw'](); state.view.root.scrollTop = keep ? state.view.root.scrollTop : 0; if (!keep) $('.pp-nm[tabindex]', state.view.root)?.focus({ preventScroll: true }); state.dock?.mark(); state.dock?.node.setAttribute('aria-label', `Quick look: ${state.view.name}`); buttonsFor(next)[0]?.closest('tr')?.scrollIntoView({ block: 'nearest' }); };
+  const fullPage = () => { const h1 = $('#ups-h1')?.textContent; cameFrom = { href: location.hash || '#/home', label: h1 || 'the page before' }; fullList = listOnPage(state.view.id); const href = `#/player/${state.view.id}/${sectionSlug(state.view.tab ?? firstTab())}`; close('go'); location.hash = href; };
+  const tools = (steps, list) => {
+    const wide = state.dock ? h('button', { type: 'button', class: 'ubtn', 'aria-pressed': String(state.dock.wide), on: { click: () => { state.dock.setWide(!state.dock.wide); state.view.redraw(); } } }, 'Wider') : null;
+    const bar = h('div', { class: 'pp-tools' }, list.ids.length > 1 ? steps : null, h('span', { class: 'pp-count' }, list.at >= 0 && list.ids.length > 1 ? `${list.at + 1} of ${list.ids.length} in this list` : ''), wide, h('button', { type: 'button', class: 'ubtn', on: { click: fullPage } }, 'Full page'), h('button', { type: 'button', class: 'ubtn', 'aria-label': 'Close player profile', on: { click: () => close('close') } }, '×'),
+      state.dock?.hidden.length ? h('small', { class: 'pp-hid' }, `Table columns hidden to fit: ${state.dock.hidden.join(', ')}.`) : null);
+    bar.addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key], to = d && list.at >= 0 ? list.ids[list.at + d] : null; if (to) { e.preventDefault(); another(to, true); } });
+    return bar;
+  };
+  // the sheet opens before it is drawn, so tools() can ask it things; ids come from the page behind
+  state.view = ProfileView({ kind: 'panel', id, tab: TABS.includes(tab) ? tab : null, snapshot: snapshot === LOCAL_STANDINGS ? null : snapshot, neighbors: (at) => around(docked ? listOnPage(at) : [], at), tools, openAnother: another, leave: (reason) => close(reason) });
+  if (docked) {
+    const here = location.hash.split('/')[1], left = () => { if (location.hash.split('/')[1] !== here) close('go'); };
+    state.api = { close(reason) { if (open !== state) return; open = null; removeEventListener('hashchange', left); if (menuOpen === state.view) menuOpen = null; state.dock.close(); state.changed(); if (reason !== 'go') (buttonsFor(state.view.id)[0] ?? (state.opener?.isConnected ? state.opener : $('#ups-h1')))?.focus({ preventScroll: reason === 'go' }); } };
+    state.dock = openDock({ root: state.view.root, label: `Quick look: ${state.view.name}`, shown: () => state.view.id, onDraw: () => state.view.redraw(), onEscape: () => close('escape') });
+    open = state; let hid = state.dock.hidden.join(); state.dock.onFit = () => { if (state.dock.hidden.join() !== hid) { hid = state.dock.hidden.join(); state.view.redraw(); } };
+    addEventListener('hashchange', left); state.view.draw(); $('.pp-nm[tabindex]', state.view.root)?.focus({ preventScroll: true }); return state.api;
+  }
+  const sheet = openDialog({ title: state.view.name, returnFocus: opener, size: 'large', initial: '.pp-nm[tabindex]', body: state.view.root, onClose: (reason) => { if (menuOpen === state.view) menuOpen = null; onClose?.(reason); } });
+  sheet.layer.classList.add('player-sheet-layer', 'pp-window'); state.api = sheet; return sheet;
+}
+
+// ---------- the full page ----------
+const fullPageParts = () => { const [, , id = '', tab = ''] = location.hash.split('/'); return { id: /^\d{1,9}$/.test(id) ? id : '', tab: TABS.find((t) => sectionSlug(t) === tab.toLowerCase()) ?? null }; };
+export const playerScreen = defineScreen({ id: 'player', title: 'Player', destination: 'Players', tier: 'simulated', render: () => {
+  const { id, tab } = fullPageParts(), index = LOCAL_STANDINGS ? playerIndex(LOCAL_STANDINGS) : null;
+  if (!index?.byId.get(id)) return Page(h('h1', { id: 'ups-h1', tabindex: '-1' }, 'Player'), StatePanel({ kind: 'unavailable', title: index ? 'That player isn’t in the league data.' : 'Player pages need league data, which this copy doesn’t have.', action: h('a', { class: 'ubtn', href: '#/players' }, 'Open Players') }));
+  const from = cameFrom ?? { href: '#/players', label: 'Players' }, back = h('a', { class: 'pp-back', href: from.href }, `Back to ${from.label}`), at = (next, t) => `#/player/${next}/${sectionSlug(t)}`;
+  const page = ProfileView({ kind: 'full', id, tab, neighbors: (x) => around(fullList, x), back, onTab: (t) => history.replaceState(history.state, '', at(id, t)), openAnother: (next) => { location.hash = at(next, page.tab ?? firstTab(false)); } });
+  return page.root;
+} });

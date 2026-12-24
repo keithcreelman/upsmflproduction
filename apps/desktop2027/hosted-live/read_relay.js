@@ -46,6 +46,9 @@ const ROUTES = {
   '/api/standings': { fields: { L: LEAGUE, year: SEASON }, need: ['year'] },
   '/api/franchise-assets': { fields: { L: LEAGUE, YEAR: SEASON, fid: TEAM }, need: ['YEAR', 'fid'] },
   '/api/player-weekly-box': { fields: { L: LEAGUE, season: SEASON, mfl_id: PLAYER }, need: ['season', 'mfl_id'] },
+  // One player's finished seasons, and every player's season sums at one position (worker/src/player_seasons.js, position_season_stats.js on main). Both only select.
+  '/api/player-seasons': { fields: { L: LEAGUE, mfl_id: PLAYER }, need: ['mfl_id'] },
+  '/api/position-season-stats': { fields: { L: LEAGUE, season: SEASON, through: WEEK, group: is(/^(?:QB|RB|WR|TE|PK|PN|DL|LB|DB)$/) }, need: ['season', 'through', 'group'] },
   '/api/hot-cold': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'] },
   // The owner's own answers (worker/src/desktop_reads.js). The league server takes the team from the sign-in, so no team can be named here.
   // Until that server has them it says 404, which is passed on as it is.
