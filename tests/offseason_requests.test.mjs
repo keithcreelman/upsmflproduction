@@ -12,8 +12,9 @@ const { isRosterWrite } = await import("../worker/src/roster_cache.js");
 
 quiet();
 const OPEN = "2027-01-09T01:00:00Z", OPEN_MS = Date.parse(OPEN);          // Friday January 8, 2027, 8:00 PM ET
+const CLOSE = "2027-05-01T00:00:00Z", CLOSE_MS = Date.parse(CLOSE);         // made up for these tests: no closing time is decided
 const TYPES = ["TAG", "EXTENSION", "RESTRUCTURE", "ROOKIE_OPTION"];
-const ALL_ON = Object.fromEntries([["OFFSEASON_REQUEST_SEASON", "2027"], ...TYPES.flatMap((x) => [[`OFFSEASON_REQUEST_${x}_ENABLED`, "1"], [`OFFSEASON_REQUEST_${x}_OPENS_AT`, OPEN]])]);
+const ALL_ON = Object.fromEntries([["OFFSEASON_REQUEST_SEASON", "2027"], ...TYPES.flatMap((x) => [[`OFFSEASON_REQUEST_${x}_ENABLED`, "1"], [`OFFSEASON_REQUEST_${x}_OPENS_AT`, OPEN], [`OFFSEASON_REQUEST_${x}_CLOSES_AT`, CLOSE]])]);
 const realNow = Date.now;
 const at = (ms) => { Date.now = () => ms; };
 const later = (s) => at(Date.now() + s * 1000);
@@ -79,21 +80,23 @@ test("NEVER the calendar year: the same instant saves whatever season the server
 test("SHIPPED SETTINGS: every type off, no season, not moved", () => {
   const toml = fs.readFileSync(new URL("../worker/wrangler.toml", import.meta.url), "utf8");
   const vars = Object.fromEntries([...toml.matchAll(/^(OFFSEASON_REQUEST\w*) = "([^"]*)"$/gm)].map((m) => [m[1], m[2]]));
-  t.equal(Object.keys(vars).length, 10);
+  t.equal(Object.keys(vars).length, 14);
+  for (const x of TYPES) { t.equal(vars[`OFFSEASON_REQUEST_${x}_ENABLED`], "0"); t.equal(vars[`OFFSEASON_REQUEST_${x}_OPENS_AT`], ""); t.equal(vars[`OFFSEASON_REQUEST_${x}_CLOSES_AT`], "", "no closing time is chosen here"); }
   const c = readSettings(vars);
   t.equal(c.season, ""); t.equal(c.movedTo, ""); t.ok(Object.values(c.types).every((x) => !x.on));
 });
-test("A SWITCH is on only as exactly 1 with a real UTC opening instant", () => {
+test("A SWITCH is on only as exactly 1 with a real UTC opening AND closing, the closing after the opening", () => {
   const on = (o) => readSettings({ ...ALL_ON, ...o }).types.tag.on;
   t.ok(on({}));
   for (const v of ["0", "", "true", "yes", "01", undefined]) t.ok(!on({ OFFSEASON_REQUEST_TAG_ENABLED: v }), String(v));
-  for (const v of ["", undefined, "soon", "2027-01-08", "2027-01-08T20:00:00", "2027-01-08T20:00:00-05:00", "2027-02-30T01:00:00Z", "2027-13-01T00:00:00Z"]) t.ok(!on({ OFFSEASON_REQUEST_TAG_OPENS_AT: v }), String(v));
+  for (const v of ["", undefined, "soon", "2027-01-08", "2027-01-08T20:00:00", "2027-01-08T20:00:00-05:00", "2027-02-30T01:00:00Z", "2027-13-01T00:00:00Z"]) for (const end of ["OPENS_AT", "CLOSES_AT"]) t.ok(!on({ [`OFFSEASON_REQUEST_TAG_${end}`]: v }), `${end} ${v}`);
+  for (const [v, ok] of [[OPEN, false], ["2027-01-09T00:59:59Z", false], ["2026-05-01T00:00:00Z", false], ["2027-01-09T01:00:01Z", true]]) t.equal(on({ OFFSEASON_REQUEST_TAG_CLOSES_AT: v }), ok, `closing ${v}`);
 });
 test("EACH TYPE HAS ITS OWN SWITCH AND OPENING: the others stay closed, with no receipt", async () => {
   const kinds = { TAG: ["tag", "untag"], EXTENSION: ["extension"], RESTRUCTURE: ["restructure"], ROOKIE_OPTION: ["rookie_option"] };
   const terms = { extension: { years: "1" }, restructure: { year_salaries: "$20K, $40K" } };
   for (const on of TYPES) {
-    const w = world({ OFFSEASON_REQUEST_SEASON: "2027", [`OFFSEASON_REQUEST_${on}_ENABLED`]: "1", [`OFFSEASON_REQUEST_${on}_OPENS_AT`]: OPEN });
+    const w = world({ OFFSEASON_REQUEST_SEASON: "2027", [`OFFSEASON_REQUEST_${on}_ENABLED`]: "1", [`OFFSEASON_REQUEST_${on}_OPENS_AT`]: OPEN, [`OFFSEASON_REQUEST_${on}_CLOSES_AT`]: CLOSE });
     for (const x of TYPES.filter((y) => y !== on)) for (const k of kinds[x]) refused(w, await submit(w, "tok-O", TAG({ kind: k, terms: terms[k] || {} })), "type_off", `${k} with only ${on} on`);
     for (const k of kinds[on]) t.equal((await submit(w, "tok-O", TAG({ kind: k, terms: terms[k] || {} }))).status, 201, k);
   }
@@ -188,9 +191,6 @@ test("MFL DOWN, so nobody can be identified: not a receipt, said plainly, with h
     refused(w, r, "identity_unavailable", how); t.equal(r.status, 503);
     t.match(r.json.message, /NOT saved/); t.match(r.json.message, /commissioner by Discord or text/); t.match(r.json.message, /counts as when you asked/);
   }
-  const p = world(); p.down.all = true;
-  t.match((await mine(p, "tok-O")).message, /We can't take a request until we can\..*Discord or text/, "the page says so before anyone fills in a form");
-  at(OPEN_MS - 1000); t.doesNotMatch((await mine(p, "tok-O")).message, /Discord/, "but not before the opening");
   const w = world(); w.down.all = true; at(OPEN_MS - 1000);
   refused(w, await submit(w, "tok-O", TAG()), "not_open_yet", "before the opening an outage doesn't earn a time either");
 });
@@ -220,6 +220,71 @@ test("A CHECK THAT COULDN'T BE SAVED leaves the request saved and reads as could
   w.env.UPS_MFL_DB.opts.beforeRun = (sql, args) => { if (/^INSERT/.test(sql) && /^offseason_check/.test(args[0])) throw new Error("D1_ERROR"); };
   const r = await submit(w, "tok-O", TAG());
   t.equal(r.status, 201); t.equal(r.json.roster_check, "couldnt_check");
+});
+
+// ── Closing: judged when the request arrives, and nothing afterwards promises a time ──
+const KEEPS_TIME = /Discord|counts as when you asked|commissioner by/i;
+test("THE CLOSING: one second before and AT the closing instant are in time; one millisecond and one second after are late", async () => {
+  for (const [ms, ok] of [[-1000, true], [0, true], [1, false], [1000, false], [90 * 86400e3, false]]) {
+    const w = world(); at(CLOSE_MS + ms);
+    const r = await submit(w, "tok-O", TAG());
+    if (ok) { t.equal(r.status, 201, `${ms} ${r.text}`); t.equal(r.json.submitted_at_utc, new Date(CLOSE_MS + ms).toISOString()); }
+    else { refused(w, r, "past_closing", String(ms)); t.equal(r.status, 403); t.match(r.json.message, /^Tag or untag requests closed Apr 30, 2027, 8:00 PM ET\. .*nothing was saved/); t.doesNotMatch(r.text, KEEPS_TIME); t.equal(r.json.closes_at_utc, "2027-05-01T00:00:00.000Z"); }
+  }
+});
+test("ARRIVED IN TIME, saved after the closing: slow MFL answers don't make it late, and don't let a late one in", async () => {
+  for (const [arrive, status] of [[CLOSE_MS - 1000, 201], [CLOSE_MS + 1, 403]]) {
+    const w = world(), inner = globalThis.fetch;
+    globalThis.fetch = async (...a) => { later(4); return inner(...a); };
+    at(arrive); const r = await submit(w, "tok-O", TAG());
+    t.equal(r.status, status, r.text); if (status === 201) t.equal(r.json.submitted_at_utc, new Date(arrive).toISOString());
+  }
+});
+test("EACH TYPE CLOSES ON ITS OWN, and a closing with seconds is shown with them", async () => {
+  const w = world({ ...ALL_ON, OFFSEASON_REQUEST_TAG_CLOSES_AT: "2027-02-01T04:59:59Z" }); at(Date.parse("2027-02-01T05:00:00Z"));
+  const r = await submit(w, "tok-O", TAG()); refused(w, r, "past_closing"); t.match(r.json.message, /closed Jan 31, 2027, 11:59:59 PM ET/);
+  t.equal((await submit(w, "tok-O", TAG({ kind: "extension", terms: { years: "1" } }))).status, 201);
+});
+test("AFTER CLOSING: requests stay visible, a withdrawal works, and a retry of a saved one gets its first receipt", async () => {
+  const w = world(), body = TAG(), r = await submit(w, "tok-O", body); at(CLOSE_MS + 60e3);
+  let d = await mine(w, "tok-O"); t.equal(d.visible, true); t.deepEqual(d.requests.map((x) => x.receipt), [r.json.receipt]); t.ok(d.types.every((x) => x.state === "past_closing"));
+  const again = await submit(w, "tok-O", body); t.equal(again.status, 200); t.equal(again.json.receipt, r.json.receipt); t.equal(again.json.submitted_at_utc, r.json.submitted_at_utc);
+  t.equal((await submit(w, "tok-O", TAG())).json.code, "past_closing"); t.equal(requests(w).length, 1);
+  const gone = await withdraw(w, "tok-O", r.json.receipt); t.equal(gone.status, 200); t.equal(gone.json.withdrawn_at_utc, new Date(CLOSE_MS + 60e3).toISOString());
+  const no = await submit(w, "tok-O", TAG()); t.equal(no.json.code, "past_closing", "withdrawing after the closing doesn't make room for a new one");
+  d = await mine(w, "tok-O"); t.equal(d.requests[0].status, "withdrawn"); t.equal((await mine(world(), "tok-O")).visible, true);
+});
+test("LATE, AND WE COULDN'T LOOK for an earlier tap: refused without claiming the earlier one wasn't saved", async () => {
+  for (const how of ["mfl", "db"]) {
+    const w = world(), body = TAG(); await submit(w, "tok-O", body); at(CLOSE_MS + 1000);
+    if (how === "mfl") w.down.all = true; else w.env.UPS_MFL_DB.opts.beforeRun = () => { throw new Error("D1_ERROR"); };
+    const r = await submit(w, "tok-O", body);
+    t.equal(r.json.code, "past_closing", how); t.equal(r.json.earlier_unknown, true); t.match(r.json.message, /couldn't check whether you had already sent it/); t.ok(!r.json.receipt); t.doesNotMatch(r.text, KEEPS_TIME);
+  }
+});
+test("MESSAGE THE COMMISSIONER is said only while that type is open: never before its opening, after its closing, when off or moved", async () => {
+  const say = async (w, breakIt) => { if (breakIt === "mfl") w.down.all = true; else w.env.UPS_MFL_DB.opts.beforeRun = () => { throw new Error("D1_ERROR"); }; return [(await submit(w, "tok-O", TAG())).text, JSON.stringify(await mine(w, "tok-O"))]; };
+  for (const [ms, open] of [[OPEN_MS - 1, false], [OPEN_MS, true], [CLOSE_MS, true], [CLOSE_MS + 1, false]]) for (const how of ["mfl", "db"]) {
+    const w = world(); at(ms); const [sent, list] = await say(w, how);
+    t.equal(KEEPS_TIME.test(sent), open, `submit ${how} ${ms - CLOSE_MS}: ${sent}`);
+    t.equal(KEEPS_TIME.test(list), open && how === "mfl", `page ${how} ${ms - CLOSE_MS}: ${list}`);
+  }
+  for (const o of [{ OFFSEASON_REQUESTS_MOVED_TO: "x" }, Object.fromEntries(TYPES.map((x) => [`OFFSEASON_REQUEST_${x}_ENABLED`, "0"]))]) for (const text of await say(world({ ...ALL_ON, ...o }), "mfl")) t.doesNotMatch(text, KEEPS_TIME);
+  for (const [tok, name] of [["", "signed out"], ["nope", "expired"]]) { const w = world(); at(CLOSE_MS + 1); t.doesNotMatch((await submit(w, tok, TAG())).text, KEEPS_TIME, name); }
+});
+test("MFL DOWN WITH ONE TYPE OPEN AND ONE CLOSED: the advice names the open one only, with its closing, and says when it lapses", async () => {
+  const w = world({ ...ALL_ON, OFFSEASON_REQUEST_TAG_CLOSES_AT: "2027-02-01T01:00:00Z", OFFSEASON_REQUEST_RESTRUCTURE_ENABLED: "0", OFFSEASON_REQUEST_ROOKIE_OPTION_OPENS_AT: "2027-04-01T00:00:00Z" }); at(Date.parse("2027-02-02T00:00:00Z")); w.down.all = true;
+  const d = await mine(w, "tok-O");
+  const every = world(); every.down.all = true; t.match((await mine(every, "tok-O")).while_open, /\(Tag or untag, Extension, Restructure, Rookie option, until Apr 30, 2027, 8:00 PM ET\)/, "one closing time is said once");
+  at(Date.parse("2027-02-02T00:00:00Z"));
+  t.match(d.while_open, /For what is open now \(Extension, until Apr 30, 2027, 8:00 PM ET\)/); t.doesNotMatch(d.while_open, /Tag|Rookie|Restructure/); t.equal(d.while_open_until_utc, "2027-05-01T00:00:00.000Z");
+});
+test("THE COMMISSIONER'S LIST carries each type's times and state, and points out a switch left on without good times", async () => {
+  const w = world({ ...ALL_ON, OFFSEASON_REQUEST_EXTENSION_CLOSES_AT: "" });
+  const types = (await all(w, "&MFL_USER_ID=tok-A")).json.settings.types, by = Object.fromEntries(types.map((x) => [x.type, x]));
+  t.equal(by.tag.state, "open"); t.equal(by.tag.closes_at_et, "Apr 30, 2027, 8:00 PM ET"); t.equal(by.tag.misdated, false);
+  t.equal(by.extension.on, false); t.equal(by.extension.state, "off"); t.equal(by.extension.misdated, true);
+  refused(w, await submit(w, "tok-O", TAG({ kind: "extension", terms: { years: "1" } })), "type_off");
 });
 
 // ── 4, 5. Receipt, time, and "submitted" ──

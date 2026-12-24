@@ -20,7 +20,7 @@ if (process.argv[2] === "one") {                                    // ── on
   const d1 = { prepare: (sql) => { const at = (args) => ({ bind: (...a) => at(a), first: async () => { await nap(); return raw.prepare(sql).get(...args) || null; },
     all: async () => { await nap(); return { results: raw.prepare(sql).all(...args) }; }, run: async () => { await nap(); return { meta: { changes: Number(raw.prepare(sql).run(...args).changes) } }; } }); return at([]); } };
   const { handleOffseasonRequests } = await import(SRC);
-  const env = { UPS_MFL_DB: d1, LEAGUE_ID: "74598", OFFSEASON_REQUEST_SEASON: "2027", OFFSEASON_REQUEST_TAG_ENABLED: "1", OFFSEASON_REQUEST_TAG_OPENS_AT: "2027-01-09T01:00:00Z" };
+  const env = { UPS_MFL_DB: d1, LEAGUE_ID: "74598", OFFSEASON_REQUEST_SEASON: "2027", OFFSEASON_REQUEST_TAG_ENABLED: "1", OFFSEASON_REQUEST_TAG_OPENS_AT: "2027-01-09T01:00:00Z", OFFSEASON_REQUEST_TAG_CLOSES_AT: "2027-05-01T00:00:00Z" };
   const fetchImpl = async (u) => Response.json(/myleagues/.test(u) ? { leagues: { league: [{ league_id: "74598", franchise_id: "0003" }] } } : { rosters: { franchise: [{ id: "0003", player: [{ id: "15000" }] }] } });
   const url = new URL(`https://w.test/api/offseason-requests/${route}?MFL_USER_ID=tok`);
   process.send("ready");

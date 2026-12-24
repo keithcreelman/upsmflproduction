@@ -2610,10 +2610,16 @@
     if (!d.configured) return "";
     var KIND = { tag: "Tag", untag: "Remove tag", extension: "Extension", restructure: "Restructure", rookie_option: "Rookie option" };
     var list = d.requests || [];
-    var on = ((d.settings && d.settings.types) || []).filter(function (t) { return t.on; }).map(function (t) { return t.label; });
+    var types = (d.settings && d.settings.types) || [];
+    var on = types.filter(function (t) { return t.on; }).map(function (t) {
+      return t.label + (t.state === "not_open_yet" ? " (opens " + t.opens_at_et + ", closes " + t.closes_at_et + ")" : t.state === "past_closing" ? " (closed " + t.closes_at_et + ")" : " (open until " + t.closes_at_et + ")");
+    });
     var html = '<div class="fo-card"><div class="fo-card-head"><h3>' + esc(d.target_season) + ' offseason requests</h3><span class="small">' + (list.length - d.withdrawn_count) + ' open, ' + d.withdrawn_count + ' withdrawn</span></div>' +
       '<p class="fo-row-hint">First received is first. Submitted isn\'t accepted: nothing here changes a contract, and prices and limits haven\'t been checked. ' +
-      (d.settings && d.settings.moved_to ? 'New requests are closed here and sent to: ' + esc(d.settings.moved_to) : 'Switched on: ' + esc(on.join(", ") || "none")) + '</p>';
+      (d.settings && d.settings.moved_to ? 'New requests are closed here and sent to: ' + esc(d.settings.moved_to) : 'Switched on: ' + esc(on.join("; ") || "none")) + '</p>';
+    types.filter(function (t) { return t.misdated; }).forEach(function (t) {
+      html += '<p><b>' + esc(t.label) + ' is switched on but closed:</b> its opening or closing time is missing or wrong.</p>';
+    });
     (d.alerts || []).forEach(function (a) {
       html += '<p><b>Check with ' + esc(franchiseName(a.franchise_id)) + ':</b> ' + (a.code === "many_open" ? a.open + ' open requests. Nothing was refused.' : 'they sent requests so fast that some may have been turned away.') + '</p>';
     });

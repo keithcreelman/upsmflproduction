@@ -13,6 +13,9 @@
 //   OFFSEASON_REQUEST_SEASON                    the season the contracts start in, e.g. "2027"
 //   OFFSEASON_REQUEST_<TYPE>_ENABLED            exactly "1" = on. TYPE: TAG | EXTENSION | RESTRUCTURE | ROOKIE_OPTION
 //   OFFSEASON_REQUEST_<TYPE>_OPENS_AT           the opening instant in UTC, "2027-01-09T01:00:00Z"
+//   OFFSEASON_REQUEST_<TYPE>_CLOSES_AT          the closing instant in UTC, after the opening. A type needs both.
+// Both ends count as open: a request that arrives AT the closing instant is in time and one a millisecond later is late, as
+// in the league's other deadline checks (contract_windows.js, mym_guard.js). What counts is when it arrived here.
 //   OFFSEASON_REQUESTS_MOVED_TO                 set (a link or a page name) = closed here, and new requests are sent there
 import { callerToken, commishKeyPresented, namedTargets, sessionTeam } from "./write_door.js";
 import { homeLeagueId } from "./admin_authority.js";
@@ -53,17 +56,24 @@ export function readSettings(env) {
   const types = {};
   for (const type of Object.keys(TYPES)) {
     const name = `OFFSEASON_REQUEST_${type.toUpperCase()}`;
-    const opensAt = instant(e[`${name}_OPENS_AT`]);
-    types[type] = { on: !!season && s(e[`${name}_ENABLED`]) === "1" && opensAt !== null, opensAt };
+    const enabled = s(e[`${name}_ENABLED`]) === "1", opensAt = instant(e[`${name}_OPENS_AT`]), closesAt = instant(e[`${name}_CLOSES_AT`]);
+    const dated = opensAt !== null && closesAt !== null && closesAt > opensAt;
+    types[type] = { on: !!season && enabled && dated, opensAt, closesAt, misdated: enabled && !dated };
   }
   return { season, types, movedTo: s(e.OFFSEASON_REQUESTS_MOVED_TO) };
 }
-const openingTime = (ms) => new Date(ms).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) + " ET";
+/** Where a switched-on type stands at this instant. */
+const phase = (t, atMs) => (atMs < t.opensAt ? "not_open_yet" : atMs <= t.closesAt ? "open" : "past_closing");
+/** "Jan 8, 2027, 8:00 PM ET"; the seconds are shown when there are any, so 11:59:59 PM never reads as 11:59 PM. */
+const clockTime = (ms) => new Date(ms).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", ...(ms % 60000 ? { second: "2-digit" } : {}) }) + " ET";
+const isoOrNull = (ms) => (ms === null ? null : new Date(ms).toISOString());
+const timesOf = (t) => ({ opens_at_utc: isoOrNull(t.opensAt), opens_at_et: t.opensAt === null ? null : clockTime(t.opensAt), closes_at_utc: isoOrNull(t.closesAt), closes_at_et: t.closesAt === null ? null : clockTime(t.closesAt) });
 
 // ── Answers. `accepted` is false in every one of them: there is no accept here. ──
 const refuse = (http, code, message, extra) => ({ http, body: { ok: false, status: "refused", code, saved: false, accepted: false, message, ...(extra || {}) } });
 const NOT_SAVED = "This request was NOT saved.";
-/** Not saved while requests are open: say so, and how the owner keeps their time (the commissioner's 2026-12-01 ruling). */
+/** Not saved while requests are open: say so, and how the owner keeps their time (the commissioner's 2026-12-01 ruling).
+ *  Only while they're open: before the opening or after the closing a message keeps no time, so `closed` always answers first. */
 const lost = (http, code, why, extra) => refuse(http, code, `${why} ${NOT_SAVED} ${MESSAGE_THE_COMMISSIONER}`, extra);
 const NO_SEASON = refuse(403, "closed", "Offseason requests aren't open. Nothing was saved.");
 /** The write door's own refusals, worded for these routes. */
@@ -75,9 +85,14 @@ function closedNow(cfg, type, atMs) {
   if (!cfg.season) return NO_SEASON;
   const t = cfg.types[type];
   if (!t.on) return refuse(403, "type_off", `${TYPES[type]} requests aren't open. Nothing was saved.`);
-  if (atMs < t.opensAt) return refuse(403, "not_open_yet", `${TYPES[type]} requests open ${openingTime(t.opensAt)}. Nothing was saved.`, { opens_at_utc: new Date(t.opensAt).toISOString() });
+  const now = phase(t, atMs);
+  if (now === "not_open_yet") return refuse(403, now, `${TYPES[type]} requests open ${clockTime(t.opensAt)}. Nothing was saved.`, timesOf(t));
+  if (now === "past_closing") return refuse(403, now, `${TYPES[type]} requests closed ${clockTime(t.closesAt)}. This one arrived after that, so nothing was saved.`, timesOf(t));
   return null;
 }
+/** Closed, and we couldn't look for an earlier tap of the same form: that one may be saved, so don't say it isn't. */
+const closedUnchecked = (closed) => (closed.body.code === "not_open_yet" ? closed
+  : { http: closed.http, body: { ...closed.body, earlier_unknown: true, message: `${closed.body.message} We couldn't check whether you had already sent it. If you had, it will be in your list of requests.` } });
 
 // ── Who is asking: MFL's answer about this session, never a team the page names ──
 const WHO_SAYS = {
@@ -238,7 +253,7 @@ async function submit(d, cfg, league, atMs) {
   const type = TYPE_OF[kind], closed = closedNow(cfg, type, atMs);
 
   const who = await whoIs(d);
-  if (!who.ok) return closed || lost(who.http, who.code, WHO_SAYS[who.code] || WHO_SAYS.forbidden);
+  if (!who.ok) return closed ? closedUnchecked(closed) : lost(who.http, who.code, WHO_SAYS[who.code] || WHO_SAYS.forbidden);
   if (!seasonFits(cfg, who.season)) return NO_SEASON;
   if (who.team === "0000") return refuse(403, "no_team", `The commissioner account has no team. ${NOT_SAVED}`);
   const db = d.env.UPS_MFL_DB, prefix = key("request", league, cfg.season, who.team), id = s(b.submission_id);
@@ -251,7 +266,7 @@ async function submit(d, cfg, league, atMs) {
     try {
       const request = await readOne(db, prefix + id);
       entry = request && { request, withdrawal: await readOne(db, key("withdrawal", league, cfg.season, who.team, id)), check: await readOne(db, key("check", league, cfg.season, who.team, id)) };
-    } catch (_) { return closed || lost(503, "not_saved", "Something went wrong on our side."); }
+    } catch (_) { return closed ? closedUnchecked(closed) : lost(503, "not_saved", "Something went wrong on our side."); }
     if (entry && askedKey(entry.request) !== askedKey(asked)) return refuse(409, "submission_id_used", `This form was already used for a different request. ${NOT_SAVED} Start a new request.`);
     if (entry && entry.withdrawal) return refuse(409, "already_withdrawn", `You withdrew this request ${easternTime(entry.withdrawal.withdrawn_at_utc)}. It was NOT submitted again. Start a new request to ask again.`);
     if (entry) return submittedAnswer(entry, false);
@@ -309,6 +324,7 @@ async function withdraw(d, cfg, league, atMs) {
 }
 
 // ── The owner's own list, and whether there is anything to show at all ──
+const typesNow = (cfg, on, atMs) => (cfg.movedTo ? [] : on.map((t) => ({ type: t, label: TYPES[t], state: phase(cfg.types[t], atMs), ...timesOf(cfg.types[t]) })));
 async function mine(d, cfg, league, atMs) {
   const hidden = { http: 200, body: { ok: true, visible: false } };
   if (!cfg.season) return hidden;                                // no MFL call and no database read while nothing is configured
@@ -317,9 +333,13 @@ async function mine(d, cfg, league, atMs) {
   const anything = on.length > 0 || !!cfg.movedTo;
   if (!who.ok && !anything) return hidden;
   if (!who.ok) {
-    const taking = !cfg.movedTo && on.some((t) => atMs >= cfg.types[t].opensAt);
-    const message = `${WHO_SAYS[who.code] || WHO_SAYS.forbidden}${taking && who.http === 503 ? ` We can't take a request until we can. ${MESSAGE_THE_COMMISSIONER}` : ""}`;
-    return { http: who.http, body: { ok: false, visible: true, code: who.code, target_season: cfg.season, message } };
+    const body = { ok: false, visible: true, code: who.code, target_season: cfg.season, message: WHO_SAYS[who.code] || WHO_SAYS.forbidden };
+    // MFL is down: how to keep a time, for the types open right now and no others, and only until the first of them closes.
+    const open = cfg.movedTo || who.http !== 503 ? [] : on.filter((t) => phase(cfg.types[t], atMs) === "open");
+    if (who.http === 503) Object.assign(body, { now_utc: new Date(atMs).toISOString(), types: typesNow(cfg, on, atMs) });
+    if (open.length) Object.assign(body, { while_open_until_utc: isoOrNull(Math.min(...open.map((t) => cfg.types[t].closesAt))),
+      while_open: `We can't take a request until we can. For what is open now (${[...new Set(open.map((t) => cfg.types[t].closesAt))].map((end) => `${open.filter((t) => cfg.types[t].closesAt === end).map((t) => TYPES[t]).join(", ")}, until ${clockTime(end)}`).join("; ")}): ${MESSAGE_THE_COMMISSIONER}` });
+    return { http: who.http, body };
   }
   if (!seasonFits(cfg, who.season) || who.team === "0000") return hidden;
   let requests = null;
@@ -327,7 +347,7 @@ async function mine(d, cfg, league, atMs) {
   catch (e) { console.error("[offseason-request] list:", s(e && e.message)); }
   if (!anything && !(requests && requests.length)) return hidden;
   return { http: 200, body: { ok: true, visible: true, target_season: cfg.season, franchise_id: who.team, moved_to: cfg.movedTo || null, now_utc: new Date(atMs).toISOString(),
-    types: cfg.movedTo ? [] : on.map((t) => ({ type: t, label: TYPES[t], open: atMs >= cfg.types[t].opensAt, opens_at_utc: new Date(cfg.types[t].opensAt).toISOString(), opens_at_et: openingTime(cfg.types[t].opensAt) })),
+    types: typesNow(cfg, on, atMs),
     requests, ...(requests ? {} : { requests_error: "We couldn't read your requests just now. That doesn't mean there are none." }) } };
 }
 
@@ -342,7 +362,7 @@ async function all(d, cfg, league, atMs) {
   }
   try {
     const entries = await readRequests(d.env.UPS_MFL_DB, league, season, "");
-    const settings = { moved_to: cfg.movedTo || null, types: Object.keys(TYPES).map((t) => ({ type: t, label: TYPES[t], on: cfg.types[t].on, opens_at_utc: cfg.types[t].opensAt === null ? null : new Date(cfg.types[t].opensAt).toISOString() })) };
+    const settings = { moved_to: cfg.movedTo || null, types: Object.keys(TYPES).map((t) => ({ type: t, label: TYPES[t], on: cfg.types[t].on, state: cfg.types[t].on ? phase(cfg.types[t], atMs) : "off", misdated: cfg.types[t].misdated, ...timesOf(cfg.types[t]) })) };
     return { http: 200, body: { ok: true, configured: true, settings, ...exportOf(entries, { league, season, atMs }) } };
   } catch (e) {
     console.error("[offseason-request] export:", s(e && e.message));

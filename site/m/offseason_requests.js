@@ -11,6 +11,9 @@
  * One submission ID per filled-in form: a double tap or a retry sends the same ID, so the worker keeps one request. The ID
  * is dropped once the worker has answered for it, or when the form's contents change.
  *
+ * The worker judges every opening and closing. The page follows the worker's clock only to keep what it SAYS true: when a
+ * type closes, its form goes away and no advice about messaging the commissioner stays up, even if the page can't reload.
+ *
  * mount(el, { workerBase, leagueId, token(), players: [{ id, name, position }], fetch?, newId? }) → { load }
  */
 (function () {
@@ -26,7 +29,7 @@
   var SHORT = { tag: "Tag", untag: "Remove tag", extension: "Extension", restructure: "Restructure", rookie_option: "Rookie option" };
   var ASK_COMMISSIONER = "Send it to the commissioner by Discord or text with the player, action and terms.";
   var STYLE = ".osr h4{margin:14px 0 6px;font-size:14px;color:var(--fg)}.osr p{margin:0 0 8px;font-size:13px;line-height:1.45;color:var(--fg-muted);overflow-wrap:anywhere}" +
-    ".osr label{display:block;margin:10px 0 4px;font-size:13px;color:var(--fg)}" +
+    ".osr p.when{margin:0 0 4px}.osr p.when b{color:var(--fg)}.osr label{display:block;margin:10px 0 4px;font-size:13px;color:var(--fg)}" +
     ".osr select,.osr input{width:100%;box-sizing:border-box;min-height:44px;padding:8px 10px;font-size:16px;color:var(--fg);background:var(--bg-elev2);border:1px solid var(--line-soft);border-radius:8px}" +
     ".osr button{min-height:44px;padding:10px 14px;font-size:15px;font-weight:700;border-radius:8px;border:1px solid var(--line-soft);background:var(--bg-elev2);color:var(--fg);cursor:pointer}" +
     ".osr button.go{width:100%;margin-top:14px;background:var(--accent);border-color:var(--accent);color:#0e1320}.osr button:disabled{opacity:.55;cursor:wait}" +
@@ -55,7 +58,7 @@
   function mount(el, o) {
     var call = o.fetch || function (u, i) { return window.fetch(u, i); };
     var newId = o.newId || randomId;
-    var S = { data: null, form: { kind: "", player: "", name: "", years: "", year_salaries: "", note: "" }, id: "", sig: "", busy: false, say: null, confirm: "", writing: false };
+    var S = { data: null, form: { kind: "", player: "", name: "", years: "", year_salaries: "", note: "" }, id: "", sig: "", busy: false, say: null, confirm: "", writing: false, unsure: false, at: 0 };
     var timer = null;
 
     function url(path) {
@@ -71,22 +74,36 @@
         .catch(function () { return null; });
     }
 
+    // The worker's clock now, as far as this page can tell.
+    function clock() { return S.data ? Date.parse(S.data.now_utc) + (Date.now() - S.at) : 0; }
+    function types() { return (S.data && S.data.types) || []; }
+    function phase(x) { var n = clock(); return n < Date.parse(x.opens_at_utc) ? "not_open_yet" : n <= Date.parse(x.closes_at_utc) ? "open" : "past_closing"; }
+    function typeOf(kind) {
+      var k = KINDS.filter(function (x) { return x.kind === kind; })[0];
+      return (k && types().filter(function (x) { return x.type === k.type; })[0]) || null;
+    }
+    function shut(x) { return !!x && phase(x) === "past_closing"; }
+
+    /** Reload when the next opening or closing passes. A phone pauses timers in the background, so also on coming back. */
+    function arm() {
+      if (timer) { clearTimeout(timer); timer = null; }
+      var n = clock(), next = [];
+      types().forEach(function (x) { next.push(Date.parse(x.opens_at_utc), Date.parse(x.closes_at_utc)); });
+      next = next.filter(function (ms) { return ms >= n; }).sort(function (a, b) { return a - b; })[0];
+      if (next === undefined) return;
+      timer = setTimeout(function () { timer = null; if (el.isConnected) return clock() > next ? load() : arm(); }, Math.min(next - n + 500, 21600000));
+    }
     function load() {
       return ask("/api/offseason-requests").then(function (j) {
         // no answer keeps what is on screen; an older worker has no `visible`
-        if (j) S.data = j.visible === true ? j : null;
-        if (timer) { clearTimeout(timer); timer = null; }
-        var now = S.data && Date.parse(S.data.now_utc);
-        var next = ((S.data && S.data.types) || []).filter(function (t) { return !t.open; })
-          .map(function (t) { return Date.parse(t.opens_at_utc) - now; }).sort(function (a, b) { return a - b; })[0];
-        if (next > 0 && next < 86400000) timer = setTimeout(function () { if (el.isConnected) load(); }, next + 500);
-        draw();
+        if (j) { S.data = j.visible === true ? j : null; S.at = Date.now(); }
+        arm(); draw();
       });
     }
 
     function openKinds() {
       var open = {};
-      ((S.data && S.data.types) || []).forEach(function (t) { if (t.open) open[t.type] = true; });
+      types().forEach(function (x) { if (phase(x) === "open") open[x.type] = true; });
       return KINDS.filter(function (k) { return open[k.type]; });
     }
     function request() {
@@ -100,7 +117,7 @@
     function submit() {
       if (S.busy) return Promise.resolve();
       var r = request(), sig = JSON.stringify(r);
-      if (!S.id || S.sig !== sig) { S.id = newId(); S.sig = sig; }
+      if (!S.id || S.sig !== sig) { S.id = newId(); S.sig = sig; S.unsure = false; }
       S.busy = true; S.say = null; draw();
       return ask("/api/offseason-requests/submit", { submission_id: S.id, season: S.data.target_season, kind: r.kind, player_id: r.player_id, player_name: r.player_name, terms: r.terms })
         .then(function (j) {
@@ -110,10 +127,13 @@
             S.id = ""; S.writing = false; S.form = { kind: "", player: "", name: "", years: "", year_salaries: "", note: "" };
             return load();
           }
-          if (!j) S.say = { title: "We don't know if this was saved.", text: "No answer came back. Tap Submit again: it won't count twice. If it keeps failing: " + ASK_COMMISSIONER };
+          // `while`: advice that holds only while this kind of request is open. closing() takes it down.
+          if (!j) { S.unsure = true; S.say = { "while": r.kind, title: "We don't know if this was saved.", text: "No answer came back. Tap Submit again: it won't count twice. If it keeps failing: " + ASK_COMMISSIONER }; }
           else {
+            if (j.code === "not_saved") S.unsure = true;             // it may still have landed; the same ID finds out
             if (j.code === "submission_id_used" || j.code === "already_withdrawn") S.id = "";
-            S.say = { title: "Not saved.", text: s(j.message) || "Something went wrong. " + ASK_COMMISSIONER, link: j.moved_to };
+            S.say = { "while": r.kind, title: j.earlier_unknown ? "This tap wasn't saved." : "Not saved.", text: s(j.message) || "Something went wrong. Tap Submit again.", link: j.moved_to };
+            if (j.code === "past_closing" && !j.earlier_unknown) { S.id = ""; S.unsure = false; S.writing = false; S.say["while"] = ""; return load(); }
           }
           draw();
         });
@@ -127,6 +147,20 @@
           : { title: "Not withdrawn.", text: j ? s(j.message) : "No answer came back. Check the list below, then try again." };
         return load();
       });
+    }
+
+    /** Before every draw: once the kind being asked for has closed, nothing on screen may still say it can be sent. */
+    function closing() {
+      if (S.busy) return;
+      var x = S.writing ? typeOf(S.form.kind) : null, told = S.say && S.say["while"] ? typeOf(S.say["while"]) : null;
+      if (S.say && S.say["while"] && !(told && phase(told) === "open")) S.say = null;
+      if (!shut(x)) return;
+      if (S.unsure && S.id && S.sig === JSON.stringify(request())) {
+        S.say = { title: "We don't know if this was saved.", text: x.label + " requests closed " + x.closes_at_et + ". Tap Check again to see if yours arrived in time." };
+      } else {
+        S.writing = false; S.id = "";
+        S.say = { title: "Not sent.", text: x.label + " requests closed " + x.closes_at_et + ". Nothing was saved." };
+      }
     }
 
     function options(list, value, first) {
@@ -165,16 +199,22 @@
     function draw() {
       var d = S.data;
       if (!d) { el.innerHTML = ""; return; }
+      closing();
       var focus = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : "";
       var html = "<style>" + STYLE + '</style><section class="ups-m-card osr" aria-label="Contract requests">' +
         '<div class="ups-m-card-title">' + esc(d.target_season || "") + " contract requests</div>";
-      if (d.ok !== true) html += "<p>" + esc(d.message) + "</p>";
+      if (d.ok !== true) html += "<p>" + esc(d.message) + "</p>" + (d.while_open && clock() <= Date.parse(d.while_open_until_utc) ? "<p>" + esc(d.while_open) + "</p>" : "");
       else {
-        var kinds = openKinds(), waiting = (d.types || []).filter(function (t) { return !t.open; });
+        var kinds = openKinds(), checking = S.writing && shut(typeOf(S.form.kind));
         if (d.moved_to) html += "<p>Requests have moved. " + linkHtml(d.moved_to) + "</p>";
+        else if (types().length && types().every(shut)) html += "<p>These requests have closed. One you submitted isn't accepted, and no contract changes, until the commissioner decides. You can still withdraw it.</p>";
         else html += "<p>Send the commissioner a contract request. We save what you asked and when. It isn't accepted, and no contract changes, until the commissioner decides.</p>";
-        waiting.forEach(function (t) { html += "<p>" + esc(t.label) + ": opens " + esc(t.opens_at_et) + "</p>"; });
-        if (kinds.length) html += S.writing ? formHtml(kinds) : '<button type="button" class="go" data-a="new">New request</button>';
+        types().forEach(function (x) {
+          var p = phase(x);
+          html += '<p class="when">' + esc(x.label) + ": " + (p === "not_open_yet" ? "opens " + esc(x.opens_at_et) + ", closes " + esc(x.closes_at_et) : p === "open" ? "<b>closes " + esc(x.closes_at_et) + "</b>" : "closed " + esc(x.closes_at_et)) + "</p>";
+        });
+        if (checking) html += '<button type="button" class="go" data-a="submit"' + (S.busy ? " disabled" : "") + ">" + (S.busy ? "Checking…" : "Check again") + "</button>";
+        else if (kinds.length) html += S.writing ? formHtml(kinds) : '<button type="button" class="go" data-a="new">New request</button>';
         if (S.say) html += '<div class="say ' + (S.say.ok ? "ok" : "no") + '" role="status"><b>' + esc(S.say.title) + "</b>" + esc(S.say.text) + (/^https:/.test(s(S.say.link)) ? " " + linkHtml(S.say.link) : "") + "</div>";
         html += "<h4>Your requests</h4>" + (Array.isArray(d.requests)
           ? (d.requests.length ? d.requests.map(requestHtml).join("") : "<p>None yet.</p>")
@@ -194,6 +234,10 @@
       if (a === "confirm") { S.confirm = b.getAttribute("data-r"); draw(); }
       if (a === "keep") { S.confirm = ""; draw(); }
       if (a === "withdraw") withdraw(b.getAttribute("data-r"));
+    });
+    document.addEventListener("visibilitychange", function back() {
+      if (!el.isConnected) return document.removeEventListener("visibilitychange", back);
+      if (document.visibilityState === "visible" && types().some(function (x) { return phase(x) !== x.state; })) load();
     });
     return { load: load };
   }

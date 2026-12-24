@@ -32,19 +32,24 @@ OWNER_EXTENSION_LEAGUES = "74598"
 # go ("Release MYM", 2026-12-04). Rollback: remove 74598 here (does not undo MYMs already applied in MFL).
 OWNER_MYM_LEAGUES = "74598"
 # Offseason requests (worker/src/offseason_requests.js): owners SEND a tag, extension, restructure or rookie-option request
-# for a coming season; it is saved with its time and accepted by nobody. ALL OFF. Each type needs its own go, both lines:
-# ENABLED = "1" and OPENS_AT = an instant in UTC. The planned opening, Friday January 8, 2027, 8:00 PM ET, is
-# "2027-01-09T01:00:00Z". An empty or malformed value keeps it closed. MOVED_TO set (a link or a page name) = new requests
-# are refused here and sent there.
+# for a coming season; it is saved with its time and accepted by nobody. ALL OFF. Each type needs its own go, all three lines:
+# ENABLED = "1", OPENS_AT and CLOSES_AT = instants in UTC, closing after opening. The planned opening, Friday January 8, 2027,
+# 8:00 PM ET, is "2027-01-09T01:00:00Z"; no closing time is decided. An empty or malformed value keeps the type closed. A
+# request that arrives AT the closing instant is in time. MOVED_TO set (a link or a page name) = new requests are refused
+# here and sent there.
 OFFSEASON_REQUEST_SEASON = ""
 OFFSEASON_REQUEST_TAG_ENABLED = "0"
 OFFSEASON_REQUEST_TAG_OPENS_AT = ""
+OFFSEASON_REQUEST_TAG_CLOSES_AT = ""
 OFFSEASON_REQUEST_EXTENSION_ENABLED = "0"
 OFFSEASON_REQUEST_EXTENSION_OPENS_AT = ""
+OFFSEASON_REQUEST_EXTENSION_CLOSES_AT = ""
 OFFSEASON_REQUEST_RESTRUCTURE_ENABLED = "0"
 OFFSEASON_REQUEST_RESTRUCTURE_OPENS_AT = ""
+OFFSEASON_REQUEST_RESTRUCTURE_CLOSES_AT = ""
 OFFSEASON_REQUEST_ROOKIE_OPTION_ENABLED = "0"
 OFFSEASON_REQUEST_ROOKIE_OPTION_OPENS_AT = ""
+OFFSEASON_REQUEST_ROOKIE_OPTION_CLOSES_AT = ""
 OFFSEASON_REQUESTS_MOVED_TO = ""
 # Rule Proposals v2 (2026-07-15). LIVE ships OFF — dark-launch: publishes DM
 # only the commish + run in the test channel until he flips it in Kill Switches.
