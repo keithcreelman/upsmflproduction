@@ -265,3 +265,46 @@ test('a real 2026 win that only practice pushed past 35 says Practice too',()=>{
  assert.equal(auctionAt(args).past.size,0);const m=auctionAt({...args,bids:[{at:t+40,playerId:'1',max:5000}]});
  assert.deepEqual([m.board.byPlayer.get('1').wonBy,[...m.past]],['0001',['2']]);assert.deepEqual([...m.practiced.players].sort(),['1','2']);
 });
+
+// ---------- found in the second review ----------
+const SOON={checkMs:25,sendMs:25,readMs:25},never=()=>new Promise(()=>{});
+test('an error anywhere in one request never blocks that team’s next one, and a request that broke before sending sent nothing',async()=>{
+ // A watcher on the page that throws, at every step.
+ let sent=0;const loud=createDesk({check:()=>({ok:true}),send:()=>{sent++;return {};},readBack:()=>({state:'made'})});loud.watch(()=>{throw Error('page');});
+ assert.deepEqual((await Promise.all(['1','2','3'].map((x,i)=>loud.submit({...REQ,id:'request-loud'+i,target:x})))).map(r=>r.step),['confirmed','confirmed','confirmed']);assert.equal(sent,3);assert.deepEqual(loud.holds('0001'),[]);
+ // A clock that fails once, in the middle of the check.
+ let bad=false,out=0;const clock=createDesk({now:()=>{if(bad){bad=false;throw Error('clock');}return 5;},check:r=>{bad=r.target==='1';return {ok:true};},send:()=>{out++;return {};},readBack:()=>({state:'made'})});
+ const [a,b]=await Promise.all(['1','2'].map((x,i)=>clock.submit({...REQ,id:'request-clock'+i,target:x})));assert.ok(['confirmed','refused'].includes(a.step));assert.equal(b.step,'confirmed');assert.equal(out,a.step==='confirmed'?2:1);assert.deepEqual(clock.waiting('0001'),[]);
+});
+test('a check that never answers is refused with nothing sent, its late answer changes nothing, and the next request goes on',async()=>{
+ const sent=[];let late;const desk=createDesk({...SOON,check:r=>r.target==='1'?new Promise(r=>late=r):{ok:true},send:r=>{sent.push(r.target);return {};},readBack:()=>({state:'made'})});
+ const [a,b]=await Promise.all([desk.submit({...REQ,target:'1'}),desk.submit({...REQ,id:'request-after',target:'2'})]);assert.equal(a.step,'refused');assert.match(a.why,/too long.*Nothing was sent/);assert.equal(b.step,'confirmed');
+ late({ok:true});await wait(40);assert.deepEqual(sent,['2']);assert.equal(desk.get(REQ.id).step,'refused');assert.deepEqual(desk.holds('0001'),[]);
+});
+test('a send that never answers is Not confirmed and keeps its hold: MFL not having it yet isn’t proof while it may still arrive',async()=>{
+ let seen={state:'unknown'},sent=0,finish;const desk=createDesk({...SOON,check:()=>({ok:true}),send:()=>{sent++;return new Promise(r=>finish=r);},readBack:()=>seen});
+ const r=await desk.submit(REQ);assert.equal(r.step,'not_confirmed');assert.equal(desk.holds('0001')[0].amount,REQ.amount);
+ seen={state:'not_made'};assert.equal((await desk.recheck(REQ.id)).step,'not_confirmed');assert.equal(desk.holds('0001').length,1);
+ // Once the send itself has ended, MFL's list settles it.
+ finish({});await wait(1);assert.equal((await desk.recheck(REQ.id)).step,'not_made');assert.deepEqual(desk.holds('0001'),[]);assert.equal(sent,1);
+ // It did arrive: confirmed, even though the send never answered.
+ seen={state:'unknown'};await desk.submit({...REQ,id:'request-again'});seen={state:'made'};assert.equal((await desk.recheck('request-again')).step,'confirmed');
+ // Reading back that never answers is no answer either.
+ const slow=createDesk({...SOON,check:()=>({ok:true}),send:()=>({}),readBack:never});assert.equal((await slow.submit(REQ)).step,'not_confirmed');assert.equal((await slow.recheck(REQ.id)).step,'not_confirmed');assert.equal(slow.holds('0001').length,1);
+});
+test('MFL saying no to the owner’s own check is final: refused, and the money and spot come back',async()=>{
+ let seen={state:'unknown'},sent=0;const desk=createDesk({check:()=>({ok:true}),send:()=>{sent++;return {};},readBack:()=>seen});await desk.submit(REQ);assert.equal(desk.holds('0001').length,1);
+ seen={state:'refused',why:'Bid too low'};const r=await desk.recheck(REQ.id);assert.deepEqual([r.step,r.why,r.done],['refused','Bid too low',true]);assert.deepEqual(desk.holds('0001'),[]);assert.equal(desk.moneyKnown('0001'),true);
+ seen={state:'made'};assert.equal((await desk.submit({...REQ,id:'request-new1'})).step,'confirmed');assert.equal(sent,2);
+});
+test('a practice request that never arrives still marks its team and player: the money, spots and nominations it holds aren’t 2026’s',()=>{
+ const now=(t+30*H)*1000,args={replay:ROOMS,id:'faa',team:'0001',now,who:WHO},plain=auctionAt(args),open=plain.board.open.find(p=>p.leader!=='0001').playerId,free=ROOMS.faa.free.find(id=>!plain.board.byPlayer.has(id));
+ for(const kind of ['bid','nominate']){const id=kind==='bid'?open:free,m=auctionAt({...args,holds:[{kind,playerId:id,amount:4000,at:now}]});
+  assert.equal(plain.me.stand.available-m.me.stand.available,4000);assert.deepEqual([...m.practiced.teams],['0001'],kind);assert.deepEqual([...m.practiced.players],[id],kind);}
+ assert.equal(plain.practiced.teams.size,0);
+});
+test('rewinding: a later real win that practice takes to 36 is Practice and Not valid, and is simply Won with practice off',()=>{
+ const rows=[[t+50,'B','0001','2',2000,null],[t+90000,'W','0001','2',2000,null]],replay=small({size:34,spare:90000,open:['1','2'],rows}),bids=[{at:t+40,playerId:'1',max:5000}],at=(s,b)=>auctionAt({replay,id:'faa',team:'0001',now:(t+s)*1000,who:names(replay),bids:b});
+ assert.equal(at(60,bids).past.size,0);const m=at(90010,bids);assert.equal(m.status(m.board.byPlayer.get('2')),'Not valid');assert.ok(m.practiced.players.has('2'));
+ const off=at(90010,[]);assert.equal(off.status(off.board.byPlayer.get('2')),'Won');assert.equal(off.practiced.players.size,0);
+});
