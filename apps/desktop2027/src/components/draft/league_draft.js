@@ -16,8 +16,9 @@ import {ROOKIE_SCHEDULE,plural,POSITIONS,snapshotDateLabel,dateLabel,isAmount} f
 import {whenLabel} from '../standings/calendar_verified.js';
 import {tradedPicks} from '../standings/transactions_verified.js';
 import {ROUND_SIX_POSITIONS,picksHeld,teamPicks,ownership,seasonLines,latestResults,slotLabel,draftPosition,madeBy,FORMER} from './draft_model.js';
+import {DraftRoom} from '../../live_rooms/draft_room.js';
 
-export const DRAFT_SECTIONS=Object.freeze(['My picks','All picks','Results','History']);
+export const DRAFT_SECTIONS=Object.freeze(['My picks','Room','All picks','Results','History']);
 const team=id=>FranchiseCell({franchise:franchiseById(id)}),fname=id=>franchiseById(id).name;
 const range=r=>r.min===r.max?Money({value:r.min}):h('span',{class:'dr-range'},Money({value:r.min}),' to ',Money({value:r.max}));
 const fact=(label,value,note)=>h('div',null,h('dt',null,label),h('dd',null,value),note?h('dd',{class:'muted cap'},note):null);
@@ -117,7 +118,7 @@ function History(snapshot,id){
    h('section',null,title,controls,count,out))];
 }
 const NEEDS_HISTORY=['Results','History'];
-const VIEW={'My picks':MyPicks,'All picks':AllPicks,Results,History};
+const VIEW={Room:DraftRoom,'My picks':MyPicks,'All picks':AllPicks,Results,History};
 export function LeagueDraft({snapshot,franchise}){
  const section=sectionFrom(DRAFT_SECTIONS),f=franchiseById(franchise.id);
  return h('div',{class:'pg research-page dr-page'},PageHead({title:'Rookie Draft',stamp:'Picks and results as of '+snapshotDateLabel(snapshot.draft.snapshotDate),right:Identity({franchise:f,slot:'eventBroadcast',optional:true})}),

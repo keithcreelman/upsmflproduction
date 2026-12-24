@@ -29,7 +29,7 @@ export const pick=(id,label,options,value,change)=>h('label',{class:'fo-field',f
  * times: every moment something happened (ms). days: the days to jump to. onMove() after the clock moved; onStop() once it stops.
  */
 const LONGEST=1000;   // a hidden tab wakes up late; the replay goes on from where it was instead of jumping
-export function createReplay({name,from,to,speeds,start,times,days}){
+export function createReplay({name,from,to,speeds,start,times,days,jump='Choose a day'}){
  const clock=replayClock({from,to,speed:speeds[start][2],at:from}),listeners=new Set();let last=0,timer=null,drawn=null,speed=speeds[start][0];
  const tell=()=>{for(const fn of [...listeners])if(fn()===false)listeners.delete(fn);if(!listeners.size)stop();paint();};
  const stop=()=>{clearInterval(timer);timer=null;clock.pause();};
@@ -46,7 +46,7 @@ export function createReplay({name,from,to,speeds,start,times,days}){
   drawn={time,button,next};
   const node=h('section',{class:'lr-replay','aria-label':'Replay'},h('div',{class:'lr-replay-head'},h('b',{class:'lr-badge'},'Replay of 2026'),time),
    h('div',{class:'lr-replay-tools'},button,next,pick('lr-speed','Speed',speeds.map(([v,t])=>[v,t]),speed,v=>{speed=v;clock.setSpeed(speeds.find(s=>s[0]===v)[2]);}),
-    days?.length>1?pick('lr-day','Go to',[['','Choose a day'],...days.map(d=>[d.at,d.label])],'',v=>{if(v){pause();go(Number(v));}}):null,more));
+    days?.length>1?pick('lr-day','Go to',[['',jump],...days.map(d=>[d.at,d.label])],'',v=>{if(v){pause();go(Number(v));}}):null,more));
   paint();return node;
  }
  return {name,clock,strip,play,pause,go,watch(fn){listeners.add(fn);return ()=>listeners.delete(fn);}};

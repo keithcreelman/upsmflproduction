@@ -9,7 +9,7 @@ export const STEPS=Object.freeze({
  checking:['refused','sending'],sending:['confirmed','refused','not_confirmed'],not_confirmed:['confirmed','not_made','not_confirmed'],confirmed:[],refused:[],not_made:[]});
 export const DONE=Object.freeze(['confirmed','refused','not_made']);
 export const WORDS=Object.freeze({checking:'Checking',sending:'Sending',confirmed:'Confirmed',refused:'Not changed',not_confirmed:'Not confirmed',not_made:'Not changed'});
-const KINDS=Object.freeze(['bid','nominate','pick']);
+const KINDS=Object.freeze(['bid','nominate','pick','years']);
 /**
  * check(request) → {ok, why}        the rules, read fresh
  * send(request) → anything          goes to MFL once; what it answers is never taken as proof
@@ -30,7 +30,7 @@ export function createDesk({check,send,readBack,now=Date.now}){
   return move(r,'not_confirmed',{why:why??'MFL hasn’t confirmed this. Check before you try again.'});
  }
  return {
-  /** request: {id, kind, team, target: player or pick, amount?}. Resolves with the first answer for that ID, however often it is asked. */
+  /** request: {id, kind, team, target: the player, or for a draft pick its number, amount?, player?}. Resolves with the first answer for that ID, however often it is asked. */
   submit(request){
    const {id,kind,team,target}=request;
    if(typeof id!=='string'||id.length<8||!KINDS.includes(kind)||!team||!target)return Promise.resolve(Object.freeze({id,step:'refused',word:WORDS.refused,why:'That request isn’t complete.',done:true}));
@@ -53,7 +53,7 @@ export function createDesk({check,send,readBack,now=Date.now}){
   get:id=>{const r=byId.get(id);return r?view(r):null;},
   waiting:team=>open(team).map(view),
   /** Whether this team's money can be stated: not while something it sent is unsettled. */
-  moneyKnown:team=>!open(team).some(r=>r.kind!=='pick'),
+  moneyKnown:team=>!open(team).some(r=>r.kind==='bid'||r.kind==='nominate'),
   record:id=>{const r=byId.get(id);return r?{id:r.id,kind:r.kind,team:r.team,target:r.target,step:r.step,at:r.at,history:r.history.slice()}:null;},
   watch(fn){watchers.add(fn);return ()=>watchers.delete(fn);}
  };

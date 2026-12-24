@@ -5,9 +5,10 @@ import {auctionEvent,rostersAt,teamAt,cutBlock} from './replay.js';
 import {mostFor} from './money.js';
 import {nominationWindow,windowKey,AUCTION_RULES} from './rules.js';
 const TEAMS=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0'));
-export function auctionAt({replay,id,team,now,bids=[],who}){
+export function auctionAt({replay,id,team,now,bids=[],years=new Map(),who}){
  const event=auctionEvent(replay,id),rules=AUCTION_RULES[id],{records,touched,mine}=withPractice(replay.events[id].rows,{team,bids,event,now}),full=readAuction(records,{event,now}),board=boardFor(full,team);
  const window=nominationWindow(event,now),money=id==='faa'?rostersAt(replay,now,who,{records,touched}):null;
+ if(money)money.players=money.players.map(p=>years.has(p.playerId)&&p.team===team?{...p,salary:years.get(p.playerId)[0]}:p);
  const teams=TEAMS.map(f=>{
   const used=window.key?nominationsIn(records,f,at=>windowKey(event,at)===window.key).length:0,won=board.settled.filter(p=>p.wonBy===f),leading=board.open.filter(p=>p.leader===f);
   const stand=money?teamAt(money,full,f,{who,maxima:f===team?mine:new Map()}):null;

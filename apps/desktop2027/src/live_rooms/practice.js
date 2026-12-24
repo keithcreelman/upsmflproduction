@@ -4,6 +4,7 @@
 import {inOrder} from './auction_engine.js';
 import {AUCTION_RULES} from './rules.js';
 import {createDesk} from './requests.js';
+import {eligible,slotName} from './draft_engine.js';
 /** What each team was willing to pay on one player, read from the record: [{at, team, max}]. A lead's most is the highest price it was held at, or one step under
  *  the price that took the lead away. A winner's own maximum is never known: only what it paid. */
 export function willing(rows,step=AUCTION_RULES.faa.increment){
@@ -45,6 +46,24 @@ export function withPractice(records,{team,bids,event,now}){
   if(placed.length)mine.set(id,{max:Math.max(...placed.map(b=>b.max)),leading:out.leader===team&&!out.rows.some(r=>r[1]==='W')});
  }
  return {records:inOrder(rows),touched,mine};
+}
+/**
+ * The draft with this team's practice picks in it. mine: Map of pick label → {playerId, at (seconds)}. If another team took that player later in 2026, it gets the
+ * player you passed on, so the rest of the draft can go on. Every other selection stays as MFL has it.
+ */
+export function withPracticePicks(picks,mine){
+ const out=picks.map(p=>[...p]),swapped=new Map(),label=p=>slotName(p[0],p[1]);
+ for(const slot of out){
+  const choice=mine.get(label(slot));if(!choice)continue;
+  const other=out.find(p=>p[3]===choice.playerId&&p!==slot);if(other){other[3]=slot[3];swapped.set(label(other),slot[3]);}
+  slot[3]=choice.playerId;slot[4]=choice.at;slot[5]=false;
+ }
+ return {picks:out,swapped};
+}
+/** Whether the stand-in can go on after this practice pick: a Round 6 team can't be handed a player Round 6 doesn't accept. Returns the reason, or null. */
+export function practicePickWhy(picks,mine,label,playerId,who){
+ const next=withPracticePicks(picks,new Map([...mine,[label,{playerId,at:null}]]));
+ return next.picks.every(p=>!next.swapped.has(slotName(p[0],p[1]))||eligible({round:p[0]},{pos:who.get(p[3])?.pos??null}).ok)?null:'In this practice, a Round 6 team needs him. Pick someone else.';
 }
 /** What can go wrong, to see how the room answers. */
 export const ANSWERS=Object.freeze([['normal','MFL answers'],['silent','It goes through, but MFL doesn’t answer'],['lost','It never arrives, and MFL doesn’t answer'],['refused','MFL says no']]);

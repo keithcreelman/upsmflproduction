@@ -15,6 +15,7 @@ import {NEXT_SEASON_LEAVES_OUT} from '../../data/cap_room.js';
 import {POSITIONS,dateLabel,snapshotDateLabel,weekdayDateLabel,plural,isAmount,moneyExact} from '../../format/index.js';
 import {EVENT_NAMES,whenLabel} from '../standings/calendar_verified.js';
 import {AuctionRoom} from '../../live_rooms/auction_room.js';
+import {ComingUp,NextSpots} from '../../live_rooms/coming_up.js';
 import {AUCTIONS,auctionWins,totals,byTeam,byPosition,byDay,teamStanding} from './auction_model.js';
 
 export const AUCTION_SECTIONS=Object.freeze(['Prepare','Room','My results','League results','Auction summary']);
@@ -50,11 +51,11 @@ function Prepare(snapshot,id){
    fact('Contracts ending',mine.ending===null?'Not available':plural(mine.ending,'player'),'Final year is '+snapshot.season+'. Some can still be extended or tagged.'),fact('Your '+snapshot.season+' room today',amount(mine.now),null)),
   h('div',{class:'dr-two'},h('section',null,heading('Where every team stands for '+season),DataTable({caption:'Where every team stands for '+season,tableClass:'dt-text dr-wide',rows:standing,sort:{key:'next',dir:'desc'},mineKey:s=>s.franchiseId===id,columns:[
      {key:'team',label:'Team',id0:true,sortable:true,sortValue:s=>fname(s.franchiseId),render:s=>team(s.franchiseId)},{key:'next',label:season+' room, projected',num:true,sortable:true,sortValue:s=>room(s.next),render:s=>amount(s.next)},
-     {key:'salary',label:season+' salaries signed',num:true,sortable:true,sortValue:s=>salaries(s.next),render:s=>Money({value:salaries(s.next)})},{key:'signed',label:'Players signed',num:true,sortable:true},{key:'ending',label:'Contracts ending',num:true,sortable:true},
+     {key:'salary',label:season+' salaries signed',num:true,sortable:true,sortValue:s=>salaries(s.next),render:s=>Money({value:salaries(s.next)})},{key:'signed',label:'Players signed',num:true,sortable:true},{key:'ending',label:'Contracts ending',num:true,sortable:true},{key:'spots',label:season+' lineup',render:s=>NextSpots(snapshot,s.franchiseId)},
      {key:'now',label:snapshot.season+' room today',num:true,sortable:true,sortValue:s=>room(s.now),render:s=>amount(s.now)}]}),
     Note('Projected room uses this season’s cap limit and only what is signed today. '+NEXT_SEASON_LEAVES_OUT)),
    h('aside',{class:'dr-aside'},h('h2',null,'Next dates'),snapshot.calendar?h('ul',{class:'au-dates'},rows.map(({key,row,last})=>h('li',null,h('b',null,EVENT_NAMES[key]),h('span',null,row?.start?whenLabel(row):season+' date not set'),row?.basis==='rule'?h('small',{class:'muted'},'Expected by league rule, not confirmed'):!row?.start&&last?.start?h('small',{class:'muted'},snapshot.season+': '+whenLabel(last)):null))):Note('League dates aren’t available right now.'),
-    h('p',null,h('a',{class:'ulink',href:'#/calendar'},'Full league calendar')),h('h3',null,'Get ready'),h('ul',{class:'dr-links'},[['Players and their contracts','#/players'],['Your Cap Plan',sectionHref('front-office','Cap Plan')],['Player statistics','#/statistics'],['Auction rules','#/rules-help/acquiring']].map(([t,href])=>h('li',null,h('a',{class:'ulink',href},t))))))];
+    h('p',null,h('a',{class:'ulink',href:'#/calendar'},'Full league calendar')),h('h3',null,'Get ready'),h('ul',{class:'dr-links'},[['Players and their contracts','#/players'],['Your Cap Plan',sectionHref('front-office','Cap Plan')],['Player statistics','#/statistics'],['Auction rules','#/rules-help/acquiring']].map(([t,href])=>h('li',null,h('a',{class:'ulink',href},t)))))),snapshot.contracts?ComingUp(snapshot,id):null].filter(Boolean);
 }
 const empty=()=>StatePanel({kind:'empty',title:'No wins are recorded for this auction'});
 const when=rows=>{const days=byDay(rows);return days.length?snapshotDateLabel(days[0].date)+' to '+snapshotDateLabel(days.at(-1).date):null;};

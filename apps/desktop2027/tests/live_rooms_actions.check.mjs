@@ -124,3 +124,40 @@ test('the practice desk shows each way it can go, and a silent answer is settled
  for(const [how,first,then,count] of [['normal','confirmed','confirmed',1],['refused','refused','refused',0],['silent','not_confirmed','confirmed',1],['lost','not_confirmed','not_made',0]]){
   const {desk,placed}=make(how);assert.equal((await desk.submit(REQ)).step,first,how);assert.equal((await desk.recheck(REQ.id)).step,then,how);assert.equal(placed.length,count,how);}
 });
+
+// ---------- the draft, years on a win, and who may be available ----------
+const {withPracticePicks,practicePickWhy}=await import('../src/live_rooms/practice.js'),{readDraft}=await import('../src/live_rooms/draft_engine.js'),{names}=await import('../src/live_rooms/replay.js');
+const {yearsOnWin,flat}=await import('../src/live_rooms/win_years.js'),{goesTo,endingContracts,spotsNextSeason}=await import('../src/live_rooms/coming_up.js'),{readPinnedProjection}=await import('../scripts/lib/hosted_snapshot.mjs');
+const DR=ROOMS.draft,WHO=names(ROOMS),LEAGUE=readPinnedProjection(APP);
+test('a practice pick changes that slot; a team that took him later gets the player passed on; everyone else keeps their 2026 pick',()=>{
+ assert.deepEqual(withPracticePicks(DR.picks,new Map()).picks,DR.picks);
+ // 1.04 takes the player who really went at 2.01.
+ const at=i=>DR.picks[i],mine=new Map([['1.04',{playerId:at(12)[3],at:at(3)[4]-1}]]),{picks,swapped}=withPracticePicks(DR.picks,mine);
+ assert.equal(picks[3][3],at(12)[3]);assert.equal(picks[12][3],at(3)[3]);assert.deepEqual([...swapped.keys()],['2.01']);assert.deepEqual(picks.filter((_,i)=>i!==3&&i!==12),DR.picks.filter((_,i)=>i!==3&&i!==12));
+ const d=readDraft({order:DR.order,picks,trades:DR.trades});assert.deepEqual(d.problems,[]);assert.equal(d.done,true);assert.equal(new Set(picks.map(p=>p[3])).size,72);
+ // Someone nobody took: no other slot moves.
+ const free=DR.prospects.find(id=>!DR.picks.some(p=>p[3]===id));assert.equal(withPracticePicks(DR.picks,new Map([['1.04',{playerId:free,at:1}]])).swapped.size,0);
+});
+test('practice can’t hand a Round 6 team a player Round 6 doesn’t accept',()=>{
+ const six=DR.picks.find(p=>p[0]===6),one=DR.picks[0];assert.ok(['QB','RB','WR','TE'].includes(WHO.get(one[3]).pos));assert.ok(['DL','LB','DB','PK','PN'].includes(WHO.get(six[3]).pos));
+ assert.match(practicePickWhy(DR.picks,new Map(),'1.01',six[3],WHO),/Round 6/);assert.equal(practicePickWhy(DR.picks,new Map(),'1.01',DR.picks[1][3],WHO),null);
+});
+test('years on a win: total is the winning bid times the years, first year at least 20%, limits of five loaded and six three-year',()=>{
+ const y=(price,schedule,held=null,taxi)=>yearsOnWin({price,schedule,held,taxi});
+ assert.deepEqual([y(7000,[12000,1000,8000]).ok,y(7000,[12000,1000,8000]).kind,y(7000,[12000,1000,8000]).total],[true,'front',21000]);
+ assert.equal(y(7000,flat(7000,3)).kind,'flat');assert.equal(y(10000,[6000,14000]).kind,'back');assert.equal(y(5000,[5000]).ok,true);
+ assert.match(y(10000,[3000,17000]).why,/\$4,000/);assert.equal(y(10000,[4000,16000]).ok,true);assert.match(y(10000,[10000,9000]).why,/\$20,000.*\$19,000/);
+ for(const bad of [[],[1,2],[20500,-500],[10000,10000,10000,10000],[0,20000]])assert.equal(y(10000,bad).ok,false);assert.equal(y(null,[1000]).ok,false);
+ const full={loaded:5,three:6};assert.match(y(7000,[8000,6000],full).why,/5 loaded/);assert.match(y(7000,flat(7000,3),full).why,/6 three-year/);assert.equal(y(7000,flat(7000,2),full).ok,true);assert.equal(y(7000,[8000,6000],{loaded:4,three:6}).ok,true);
+ assert.equal(y(7000,[8000,6000],null,true).ok,false);assert.deepEqual(y(7000,[12000,1000,8000]).unchecked,['loaded contracts','three-year contracts']);
+});
+test('every 2026 auction win that became a longer contract has the total this rule gives',()=>{
+ const by=new Map(LEAGUE.contracts.rows.map(r=>[r.playerId,r]));let n=0;
+ for(const id of ['faa','era'])for(const w of ROOMS.events[id].rows.filter(r=>r[1]==='W')){const c=by.get(w[3]);if(!c||!c.contractStatus.startsWith('Vet-'+id.toUpperCase())||c.term===1)continue;assert.equal(c.tcv,w[4]*c.term,w[3]);n++;}
+ assert.equal(n,48);
+});
+test('who may be available: every contract that ends this season once, rookie contracts to the expired rookie auction, the rest to the free agent auction',()=>{
+ assert.deepEqual(['Rookie-Draft','Rookie-WW','Rookie-MYM','Vet-FAA','Vet-Ext2-BL','Tag','Rookie-FAA'].map(goesTo),['era','era','era','faa','faa','faa',null]);
+ const list=endingContracts(LEAGUE),ends=LEAGUE.contracts.rows.filter(r=>r.remainingYears===1);assert.equal(list.length,ends.length);assert.equal(new Set(list.map(c=>c.playerId)).size,ends.length);
+ for(const t of ['0001','0008']){const n=spotsNextSeason(LEAGUE,t);assert.ok(n.total>=0&&n.total<=18);}assert.equal(spotsNextSeason({season:2026},'0001'),null);
+});
