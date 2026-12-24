@@ -4,5 +4,5 @@ const parts = (label, file, names) => [...names.map((n) => [`${label}, ${n}`, fi
 export const BROWSER_SUITES = Object.freeze([
   ...parts('behavior', 'behavior', ['^(?:Front Office|Players|Statistics)', '^(?:Research|Market)', '^(?:Game Day|Rookie Draft|Auctions)', '^(?:widths|preferences|Home)']),
   ...parts('axe', 'a11y', [' in dark$', ' in light$']), ['WebKit phone emulation', 'phone', []], ['local standings preview', 'standings_local', []], ['every page, every theme', 'pages_real', []],
-  ['Game Day and League', 'game_day_league', []], ['Game Day screens', 'game_day_screens', []], ['Playoffs', 'playoffs', []], ['Players and Market', 'players_market', []], ['player page', 'player_page', []], ['connected site', 'connected', []], ['simulated transactions', 'transactions_sim', []], ['alerts', 'alerts', []]]);
+  ['Game Day and League', 'game_day_league', []], ['Home, League history and UPS Center', 'home_league_center', []], ['Game Day screens', 'game_day_screens', []], ['Playoffs', 'playoffs', []], ['Players and Market', 'players_market', []], ['player page', 'player_page', []], ['connected site', 'connected', []], ['simulated transactions', 'transactions_sim', []], ['alerts', 'alerts', []]]);
 export const REQUIRED_LABELS = Object.freeze(['offline tests', 'build', ...BROWSER_SUITES.map(([label]) => `browser: ${label}`)]);

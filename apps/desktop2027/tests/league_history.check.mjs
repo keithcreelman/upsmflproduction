@@ -52,6 +52,10 @@ test('records, points and All-Play are MFL’s and the league’s own for every 
  const ap=allPlay(seasonOf(H,2010));assert.deepEqual(ap.get('0008'),[96,47,0]);assert.notDeepEqual(ap.get('0008'),raw.allPlay.seasons[2010].franchises['0008'].ap[12],'the saved file’s 2010 is known to be wrong');
  assert.equal(Math.round(finalTable(seasonOf(H,2010))[0].perWeek*10)/10,144.7,'MFL’s own average');
 });
+test('2010 weekly scores are the right ones where the older archive holds another week’s score',()=>{
+ // the eight corrections in the independent check of 2026-12-24, typed in from its table
+ const s=seasonOf(H,2010);for(const [week,id,score] of [[2,'0008',128],[2,'0012',94.7],[3,'0008',108.2],[4,'0012',63],[5,'0008',110.7],[5,'0012',109.3],[6,'0003',100.2],[6,'0008',117.7]])assert.equal(s.rows.find(r=>r.id===id).scores[week-1],score,week+' '+id);
+});
 test('a missing season, owner, team, score, finish or champion stops everything; nothing falls back',()=>{
  for(const [what,break_] of Object.entries({
   season:r=>delete r.standings[2015],scores:r=>delete r.scores[2019],finishes:r=>delete r.finishes.finishes[2013],allPlay:r=>delete r.allPlay.seasons[2018],

@@ -9,8 +9,9 @@ import {RULEBOOK} from '../../data/rulebook.js';
 import {LEAGUE as LOCAL_STANDINGS} from '../../data/league_now.js';
 import {EVENT_NAMES,whenLabel} from '../standings/calendar_verified.js';
 import {snapshotDateLabel,plural} from '../../format/index.js';
+import {Propose,Guides,Messages,OnMfl} from './help_more.js';
 
-export const HELP_TABS=Object.freeze(['Rulebook','Rule changes','Where did everything go?','Glossary']);
+export const HELP_TABS=Object.freeze(['Rulebook','Proposals and changes','How-to guides','Where did everything go?','Messages and polls','Classic MFL','Glossary']);
 const AREA='rules-help';
 export const topicHref=id=>'#/'+AREA+'/'+id;
 const words=v=>typeof v==='string'?v:Array.isArray(v)?v.map(words).join(' '):v&&typeof v==='object'?Object.values(v).map(words).join(' '):'';
@@ -73,7 +74,7 @@ function proposal(text){
   if(out.at(-1)?.tagName!=='UL')out.push(h('ul',{class:'ut-lines'}));out.at(-1).append(h('li',null,x));}
  return out;
 }
-const Changes=()=>h('div',{class:'ut-changes'},h('h2',{id:'help-heading',tabindex:'-1'},'Rule changes'),
+const Changes=()=>h('div',{class:'ut-changes'},h('h2',{id:'help-heading',tabindex:'-1'},'Proposals and changes'),Propose(),h('h3',null,'Decided so far'),
  h('ol',{class:'ut-change-list'},RULEBOOK.changes.map(c=>h('li',null,
   h('div',{class:'ut-change-when'},h('b',null,snapshotDateLabel(c.date)),h('span',{class:'state '+(c.result==='Rejected'?'error':'confirmed')},c.result+(c.vote?' '+c.vote:''))),
   h('div',null,h('h3',null,c.title),c.affects.length?h('p',{class:'muted cap'},'Affects: '+c.affects.join(', ')):null,c.text.length?h('details',null,h('summary',null,'What was proposed'),proposal(c.text)):null)))),
@@ -84,7 +85,7 @@ export const MOVED=Object.freeze([
  ['Draft picks you hold','Front Office › Draft Picks',sectionHref('front-office','Draft Picks')],['Trade War Room','Market › Trade war room',sectionHref('market','Trade war room')],
  ['Free agents and blind bids','Market › Free agents',sectionHref('market','Free agents')],['Auction research','Auctions › Prepare',sectionHref('auctions','Prepare')],['Auction results','Auctions › League results',sectionHref('auctions','League results')],
  ['Rookie draft results','Rookie Draft › Results',sectionHref('rookie-draft','Results')],['Player research','Players','#/players'],['Stats leaderboards','Statistics','#/statistics'],['Matchups and lineup','Game Day','#/game-day'],
- ['Standings and playoff picture','League › Standings',sectionHref('league','Standings')],['Transaction reports','League › Transactions',sectionHref('league','Transactions')],['Weekly articles and previews','UPS Center','#/ups-center'],['Rulebook','Rules & Help › Rulebook',sectionHref(AREA,'Rulebook')]]);
+ ['Standings and playoff picture','League › Standings',sectionHref('league','Standings')],['Transaction reports','League › Transactions',sectionHref('league','Transactions')],['Weekly articles and previews','UPS Center','#/ups-center'],['Message board and polls','Rules & Help › Messages and polls',sectionHref(AREA,'Messages and polls')],['Champions and past seasons','League › History',sectionHref('league','History')],['Rulebook','Rules & Help › Rulebook',sectionHref(AREA,'Rulebook')]]);
 const Moved=actions=>[h('h2',{id:'help-heading',tabindex:'-1'},'Where did everything go?'),
  DataTable({caption:'Old tools and where they are now',tableClass:'dt-text ut-table',rows:MOVED.map(([old,now,href])=>({old,now,href})),columns:[{key:'old',label:'You used to use',id0:true},{key:'now',label:'It’s here now',render:r=>h('a',{class:'ulink',href:r.href},r.now)}]}),
  h('p',null,'Press / on any page to search for a player or a page. To see the site as another team does, use the team menu at the top right.'),Button({label:'Can’t find something? Report it',onClick:e=>actions.reportIssue(e.currentTarget)})];
@@ -95,10 +96,11 @@ const Glossary=()=>[h('h2',{id:'help-heading',tabindex:'-1'},'Glossary'),h('dl',
 /** Which tab and topic an address means. Old links used ?topic=. */
 export function helpPlace(hash){
  const slug=(/^#\/rules-help\/([a-z0-9-]+)/.exec(hash)||[])[1]??new URLSearchParams(hash.split('?')[1]||'').get('topic'),topic=RULEBOOK.topics.find(t=>t.id===slug);
+ if(slug==='rule-changes')return {topic:RULEBOOK.topics[0],tab:'Proposals and changes'};   // its earlier address
  return {topic:topic??RULEBOOK.topics[0],tab:topic?HELP_TABS[0]:HELP_TABS.find(t=>sectionHref(AREA,t)==='#/'+AREA+'/'+slug)??HELP_TABS[0]};
 }
 export function LeagueHelp({actions}){
  const {tab,topic}=helpPlace(location.hash);
  return h('div',{class:'pg research-page ut-page ut-help'},PageHead({title:'Rules & Help',stamp:'Rulebook text from '+snapshotDateLabel(RULEBOOK.textDate)}),SectionTabs({area:AREA,label:'Rules and help sections',sections:HELP_TABS,active:tab}),
-  h('section',{class:'fo-panel','aria-labelledby':'help-heading'},tab==='Rulebook'?Rulebook(topic):tab==='Rule changes'?Changes():tab==='Glossary'?Glossary():Moved(actions)));
+  h('section',{class:'fo-panel','aria-labelledby':'help-heading'},tab==='Rulebook'?Rulebook(topic):tab==='Proposals and changes'?Changes():tab==='How-to guides'?Guides():tab==='Messages and polls'?Messages():tab==='Classic MFL'?OnMfl():tab==='Glossary'?Glossary():Moved(actions)));
 }

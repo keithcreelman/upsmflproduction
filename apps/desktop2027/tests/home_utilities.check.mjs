@@ -1,0 +1,49 @@
+// Home's dates, starters and news parts, the lead rule on league data, and the utility pages that aren't connected.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {APP,srcFiles,read as readFile} from './lib/files.mjs';
+import {readPinnedProjection,readPinnedArticles} from '../scripts/lib/hosted_snapshot.mjs';
+import {onPage,read} from './lib/planner_page.mjs';
+import {upcoming,daysLeft,myStarters,mentions,leadFacts} from '../src/components/home/home_more.js';
+import {leadRuleHolds} from '../src/screens/home_order.js';
+import {classicFor,proposalText,messageText,GUIDES,ALERT_KINDS,Propose,Messages,OnMfl} from '../src/components/rules/help_more.js';
+import {helpPlace,HELP_TABS} from '../src/components/rules/rulebook.js';
+import {sitePages} from '../src/data/site_pages.js';
+const S=readPinnedProjection(APP),A=readPinnedArticles(APP,S);
+test('league dates: soonest first, days counted by the calendar, expected dates marked, unset dates named and never guessed',()=>{
+ // from Dec 22: Dec 24 is 2 days, Dec 31 is 9; May 27 is 9+31+28+31+30+27=156 days
+ const {rows,unset}=upcoming(S.calendar);
+ assert.deepEqual(rows.map(r=>[r.key,r.left,r.expected]),[['playoffs2',2,false],['finals',9,false],['tagDeadline',156,true],['rookieDraft',159,true]]);
+ assert.ok(unset.includes('Free Agent Auction'));assert.deepEqual([0,1,5].map(daysLeft),['Today','Tomorrow','In 5 days']);
+ const run=upcoming({snapshotDate:'2026-07-27',rows:[{season:2026,key:'freeAgentAuction',basis:'recorded',start:'2026-07-25',end:'2026-08-04',time:null}]});assert.equal(run.rows[0].text,'Under way');
+});
+test('my starters: 18 with this week’s points while games are on, else the newest finished week; a missing score stays missing',()=>{
+ const last=myStarters(S,'0008',16);assert.equal(last.week,15);assert.equal(last.live,false);assert.equal(last.rows.length,18);
+ const total=S.postseason.completed.find(g=>g.week===15&&[g.franchiseA,g.franchiseB].includes('0008')),own=total.franchiseA==='0008'?total.pointsA:total.pointsB;
+ assert.ok(Math.abs(last.rows.reduce((t,p)=>t+p.points,0)-own)<0.051,'the starters add up to the team’s score');
+ const live={...S,liveWeek:{week:16,readAt:1,teams:[{franchiseId:'0008',started:true,playing:1,players:[{playerId:'1',points:7.5,state:'playing'},{playerId:'2',points:null,state:'set'}]}]}};
+ assert.deepEqual(myStarters(live,'0008',16).rows.map(p=>p.points),[7.5,null]);
+});
+test('UPS Center mentions name only sections that really hold the team or its players',()=>{
+ const list=mentions(S,'0008',A);assert.ok(list.length);for(const m of list)assert.ok(JSON.stringify(A.issues.find(a=>a.id===m.issue.id).sections.find(s=>s.title===m.section)).includes(m.names[0].split(' ').at(-1)));
+});
+test('a new issue leads Home only when it is fresh, nothing is due within a day and no game could be on',()=>{
+ const on=(publishedOn,day,open=true)=>({snapshotDate:day,calendar:{snapshotDate:day,rows:[{season:2027,key:'rookieDraft',basis:'rule',start:'2027-05-30',end:null,time:null}]},center:{snapshotDate:day,issues:[{id:'2026-wk14-ups-center',kind:'weekly',week:14,publishedOn,sections:[]}]}}),holds=(s,open=true)=>leadRuleHolds(leadFacts(s,{week:15,open}));
+ assert.equal(holds(on('2026-12-15','2026-12-15')),true);      // Tuesday, the day it came out
+ assert.equal(holds(on('2026-12-15','2026-12-17')),false);     // two days old
+ assert.equal(holds(on('2026-12-10','2026-12-10')),false);     // Thursday of an open week: games may be on
+ assert.equal(holds(on('2026-12-10','2026-12-10'),false),true);// the same day with no week open
+ const due=on('2026-12-15','2026-12-15');due.calendar.rows[0].start='2026-12-16';assert.equal(holds(due),false);
+});
+test('pages that need the league server say so, and nothing in them can send',()=>{
+ onPage(()=>{assert.match(read(Propose()),/Votes aren’t connected here/);assert.match(read(Propose()),/Not connected/);assert.match(read(Messages()),/It isn’t saved or sent/);assert.match(read(OnMfl()),/MFL may ask you to sign in/);});
+ const code=srcFiles('.js').filter(f=>/help_more\.js$|home_more\.js$|center_front\.js$/.test(String(f)));assert.equal(code.length,3);for(const f of code)assert.doesNotMatch(readFile(f),/fetch\(|XMLHttpRequest|sendBeacon|WebSocket/);
+ assert.equal(proposalText({title:'T',change:'C',why:''}),'Rule proposal: T\n\nWhat would change:\nC');assert.equal(messageText({to:'Whole league',text:'Hi'}),'To: Whole league\n\nHi');
+ assert.deepEqual(ALERT_KINDS.map(k=>k[1]),['Transactions','Draft activity','Auction notices','Player news','League activity','UPS Center']);
+});
+test('the footer offers the MFL page for the same job, and guides open pages that exist',()=>{
+ for(const [hash,page] of [['#/game-day/lineup','lineup'],['#/market/free-agents','add_drop'],['#/market/trade-war-room','MODULE=MESSAGE6'],['#/auctions/prepare','O=43'],['#/calendar','O=123']])assert.ok(classicFor(hash).href.includes(page),hash);
+ assert.equal(classicFor('#/home'),null);
+ const pages=new Set(sitePages([]).map(p=>p.href));for(const [job,,[,href]] of GUIDES)assert.ok(pages.has(href),job);
+ assert.equal(helpPlace('#/rules-help/rule-changes').tab,'Proposals and changes');for(const t of HELP_TABS)assert.equal(helpPlace('#/rules-help/'+t.toLowerCase().replace(/[^a-z]+/g,'-').replace(/-$/,'')).tab,t);
+});

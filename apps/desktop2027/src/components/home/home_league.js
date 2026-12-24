@@ -14,6 +14,8 @@ import {currentWeek,seasonRows,pathOf,bracketGames,picksDecided,firstRoundHolder
 import {moveTitle,moveLines,seenBy,pickLabel} from '../standings/transactions_verified.js';
 import {nextLeagueDate,whenLabel} from '../standings/calendar_verified.js';
 import {leagueAlerts} from '../../data/alerts_league.js';
+import {leaguePlayerNews,MFL_PAGES} from '../../data/league_links.js';
+import {outside} from '../rules/help_more.js';
 
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('arrow-right'));
 const name=id=>franchiseById(id)?.name??'Not available';
@@ -142,8 +144,9 @@ export function TeamPanel(snapshot,facts,id){
    ['Contracts',facts.expiring===null?'Not available':facts.expiring+' end after '+snapshot.season],['Active roster',facts.active===null?'Not available':facts.active+' of '+ACTIVE_ROSTER_LIMIT],bidsRow(id)]),h('p',null,link('Open Front Office','front-office')),
   h('section',{class:'hsub'},h('div',{class:'hsec-h'},h('h3',null,'My team news'),link('Players','players')),
    news===null?h('p',null,'The injury list isn’t available.'):news.length?h('ul',{class:'ulist'},news.map(p=>h('li',null,h('span',null,h('b',null,playerLink(p)),' ',h('span',{class:'muted'},[p.pos,p.rosterStatus==='ROSTER'?null:p.rosterStatus==='TAXI_SQUAD'?'taxi squad':'injured reserve'].filter(Boolean).join(' · ')),
-     h('small',null,[p.injury.status,p.injury.detail].filter(Boolean).join(' · ')))))):h('p',null,'Nobody on your roster is on MFL’s injury list.'),
-   facts.hurt?.length>4?h('p',{class:'muted cap'},plural(facts.hurt.length-4,'more player')+' on the injury list'):null),
+     h('small',null,[p.injury.status,p.injury.detail].filter(Boolean).join(' · '))),outside({href:leaguePlayerNews(p.id)},h('span',null,'News',h('span',{class:'sr-only'},' about '+playerName(p))))))):h('p',null,'Nobody on your roster is on MFL’s injury list.'),
+   facts.hurt?.length>4?h('p',{class:'muted cap'},plural(facts.hurt.length-4,'more player')+' on the injury list'):null,
+   h('p',{class:'muted cap'},'Injuries only. News stories and depth chart changes aren’t connected here: ',outside(MFL_PAGES.news,'all player news on MFL'),'.')),
   h('section',{class:'hsub'},h('div',{class:'hsec-h'},h('h3',null,'My latest moves'),link('All moves','league/transactions')),
    own===null?h('p',null,'Moves aren’t available.'):own.length?h('ul',{class:'ulist'},own.map(x=>h('li',null,h('span',null,h('b',null,moveTitle(x)),h('small',null,moveLine(snapshot,x))),h('span',{class:'muted cap'},dateLabel(x.at*1000))))):h('p',null,'No moves this season.'))];
 }

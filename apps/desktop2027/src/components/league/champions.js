@@ -1,4 +1,5 @@
-// The champion of every finished season under the team name used that year. Titles are listed by team name, not by owner: ownership is not verified.
+// The champion of every finished season under the team name used that year. Titles are counted by team name here, because this copy has no owner names.
+// Where the private history file is present, League › History credits each title to that season's owner instead (history.js).
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {TIERS} from '../../core/tier.js';
@@ -23,5 +24,5 @@ export function Champions(champions,season,era,onEra){
    h('ol',{class:'ch-pennants'},rows.map((r,i)=>h('li',{class:(i?'':'ch-reigning')+(r.year===FIRST?' ch-redraft':'')},h('b',null,r.year),h('span',null,r.teamName),r.year===FIRST?h('small',null,'Redraft auction'):i?null:h('small',null,'Reigning champion')))),
    h('dl',{class:'ch-facts'},[[rows.length,'champions, '+(era===ERAS[1]?'dynasty era':'all UPS seasons')],[names.length,'team names with a title'],[top.years.length,'most titles under one name · '+top.teamName+', '+top.years.join(', ')]].map(([n,label])=>h('div',null,h('dt',null,label),h('dd',null,n))))),
   h('div',{class:'ch-two'},h('section',null,h('h3',null,'Every champion'),DataTable({caption:'Every champion',tableClass:'dt-text ch-roll',rows:[...inProgress,...rows],columns:[{key:'year',label:'Season',render:r=>h('b',null,r.year)},{key:'format',label:'Format',render:r=>format(r.year)},{key:'teamName',label:'Champion, team name that year',id0:true,render:r=>r.teamName??h('span',{class:'muted'},'In progress · decided in Week 17')}]})),
-   h('section',null,h('h3',null,'Titles by team name'),h('ul',{class:'lg-lines'},names.map(n=>h('li',null,h('span',null,h('b',{class:'ch-count'},n.years.length),n.teamName),h('span',{class:'muted num'},n.years.join(', '))))),h('p',{class:'muted cap'},'Counted by the name on the title. Owners who changed team names are not combined here, because past ownership is not confirmed yet.'))));
+   h('section',null,h('h3',null,'Titles by team name'),h('ul',{class:'lg-lines'},names.map(n=>h('li',null,h('span',null,h('b',{class:'ch-count'},n.years.length),n.teamName),h('span',{class:'muted num'},n.years.join(', '))))),h('p',{class:'muted cap'},'Counted by the team name on the title.'))));
 }

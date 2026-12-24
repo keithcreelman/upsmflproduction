@@ -22,6 +22,8 @@ import { playerIndex, readsOf } from '../data/player_index.js';
 import { readText, resultReads, missingLine } from '../components/standings/as_of.js';
 import { lastFinalWeek } from '../components/league/season_model.js';
 import { etClock, etDay } from '../live/when.js';
+import { AlertChoices, TeamDetails } from '../components/rules/help_more.js';
+import { LEAGUE_HISTORY } from '../data/league_history.js';
 
 /** One screen per destination that is not built yet. It says so plainly and names the phase; it never shows fake content. */
 export function plannedScreen(id, title, destination) {
@@ -38,7 +40,7 @@ export const phasesScreen = defineScreen({ id: 'phases', title: 'Phase list', ti
   Note('Estimates are not shown here: they are a judgment, to be re-set after M0 with measured velocity.')) });
 
 // ---------- with league data ----------
-const STORED = [[/^prefs$/, 'Appearance choices'], [/^home$/, 'Home layout'], [/^watchlist\./, 'Watchlist'], [/^viewingAs$/, 'The team you’re viewing'], [/report|queue|draft/i, 'Reports you’ve saved or started']];
+const STORED = [[/^prefs$/, 'Appearance choices'], [/^alertChoices$/, 'Notification choices'], [/^ruleProposal$/, 'A rule change you’re writing'], [/^home$/, 'Home layout'], [/^watchlist\./, 'Watchlist'], [/^viewingAs$/, 'The team you’re viewing'], [/report|queue|draft/i, 'Reports you’ve saved or started']];
 /** What this browser keeps, in plain words. Anything unnamed is counted, never hidden. */
 export function storedNames(keys) {
   const names = keys.map((k) => (STORED.find(([re]) => re.test(k)) || [])[1]), other = names.filter((n) => !n).length;
@@ -52,6 +54,7 @@ function LeagueSettings({ state, actions }) {
   return h('div', { class: 'pg research-page ut-page ut-settings' }, PageHead({ title: 'Settings', stamp: 'Kept in this browser only' }), h('div', { class: 'ut-settings-league' },
     Card({ id: 'set-appearance', title: 'Appearance', children: [seg('theme', 'Theme', THEMES), seg('density', 'Spacing', DENSITIES), seg('pos', 'Position colors', POS_STYLES), seg('motion', 'Motion', MOTIONS),
       Note('Match my device follows your device between Dark and Light. High Contrast stays on until you change it. To make text larger, use your browser’s zoom.')] }),
+    AlertChoices(), TeamDetails(),
     Card({ id: 'set-team', title: 'View as another team', children: [h('label', { class: 'fo-field', for: 'set-fr' }, 'Team', team), Note('See the site the way another team would. This isn’t a sign-in, and it can’t change anything in the league.')] }),
     Card({ id: 'set-local', title: 'Kept in this browser', children: [names.length ? h('ul', { class: 'ulist' }, names.map((n) => h('li', null, h('span', null, n)))) : Note('Nothing yet.'), Button({ label: 'Clear everything kept here', onClick: (e) => actions.clearAllLocal(e) })] }),
     h('p', null, h('a', { class: 'ulink', href: '#/settings-privacy' }, 'Privacy and data'), ' · ', h('a', { class: 'ulink', href: '#/build' }, 'About this data'))));
@@ -71,6 +74,8 @@ export function dataSources(s) {
     s.draft && ['Draft picks and results', 'MFL, and the league’s workbook for drafts through 2017', day(s.draft.snapshotDate)],
     s.calendar && ['League dates', 'The league calendar. Dates marked Expected come from league rules', day(s.calendar.snapshotDate)],
     s.center && ['UPS Center', 'Published issues, word for word', day(s.center.snapshotDate)],
+    LEAGUE_HISTORY && ['Past seasons, owners and records', 'MFL’s scores and standings, and the league’s ownership record', `2010 to ${LEAGUE_HISTORY.through}`],
+    LEAGUE_HISTORY?.forecasts?.length && ['Saved forecasts', 'The league’s own season forecast, run on past dates', 'Each shows its date'],
     ['Rules', 'The league rulebook', day(RULEBOOK.textDate)]];
   return rows.filter(Boolean).map(([what, from, asOf]) => ({ what, from, asOf }));
 }
@@ -80,7 +85,7 @@ const LeagueData = ({ state }) => h('div', { class: 'pg research-page ut-page ut
   h('section', null, h('h2', null, 'Good to know'), h('ul', { class: 'ut-lines' }, [
     'Pages show the league as of the dates above. A part that reads MFL live shows its own time.',
     'Not available means the number isn’t known. It never means zero.',
-    'Teams are shown under the name they use today, including in past seasons.',
+    LEAGUE_HISTORY ? 'League history uses each season’s own team names and owners.' : 'Teams are shown under the name they use today.',
     'Nothing on this site changes your roster, contracts, bids or trades in MFL. Keep using the current site for league moves.'].map((x) => h('li', null, x)))),
   h('p', { class: 'muted cap' }, `Version ${state.build.short}`)));
 
@@ -114,7 +119,7 @@ export const settingsScreen = defineScreen({ id: 'settings', title: 'Settings', 
 
 export const reportsScreen = defineScreen({ id: 'reports', title: 'My reports', tier: 'simulated', render(ctx) {
   const q = loadQueue().slice().reverse();
-  return Page(PageTitle('My reports', `${plural(q.length, 'report')} saved on this device`),
+  return h('div', { class: 'pg ut-page' }, PageTitle('My reports', `${plural(q.length, 'report')} saved on this device`),
     Note('Nothing is sent from this site. Export the queue as a file or copy it, and send it yourself.'),
     h('div', { class: 'filters' }, Button({ label: 'Export as a file', onClick: () => ctx.actions.exportReports(), disabled: !q.length }), Button({ label: 'Copy all', onClick: () => ctx.actions.copyReports(), disabled: !q.length }), Button({ label: 'Clear saved reports', onClick: () => ctx.actions.clearReports(), disabled: !q.length })),
     q.length ? h('ul', { class: 'ulist' }, q.map((r) => h('li', null, h('span', null, h('b', null, r.area), ' · ', r.note || '(no note)', h('small', null, LOCAL_STANDINGS ? dateTimeLabel(new Date(r.at)) : `${dateTimeLabel(new Date(r.at))} · build ${r.build} · ${r.theme} · ${r.viewport}`)), Label({ family: 'data', value: r.status === 'shared' ? 'actual' : 'notVerified', text: r.status === 'shared' ? 'Shared' : r.status === 'copied' ? 'Copied' : 'Saved' }))))

@@ -290,3 +290,28 @@
  :is(.lg-page,.center-page,.ut-page) :is(.ubtn,.field,summary,.sortbtn,.ulink,.fr-open),.hs-hits button { min-height:var(--ups-office-touch); }
  :is(.lg-page,.center-page,.ut-page) :is(a.ubtn,.ulink,.sortbtn) { display:inline-flex; align-items:center; }
 }
+
+/* UPS Center front page: every week of the season in one strip, what has been published, and search results. */
+.cf { display:grid; gap:var(--ups-space-5); min-width:0; }
+.cf > * { min-width:0; }
+.cf h3 { font-family:var(--ups-font-display); font-size:var(--ups-size-lede); margin-block:0 var(--ups-space-3); }
+.cf p { margin-block:0; }
+.cf .lg-headline { font-size:var(--ups-display-editorial-headline); }
+.cf-weeks { list-style:none; display:grid; grid-template-columns:repeat(auto-fill,minmax(12ch,1fr)); gap:var(--ups-space-2); margin:0 0 var(--ups-space-3); padding:0; }
+.cf-weeks li { display:grid; border:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); border-top:var(--ups-border-width-rule) solid var(--ups-color-accent-interactive); background:var(--ups-color-surface-raised); }
+.cf-weeks li:not(:has(a)),.cf-weeks a { display:grid; align-content:start; gap:var(--ups-space-1); min-height:var(--ups-office-touch); padding:var(--ups-space-3); color:var(--ups-color-text-primary); text-decoration:none; }
+.cf-weeks a:hover { background:var(--ups-color-surface-hover); }
+.cf-weeks a:focus-visible { outline:var(--ups-focus-width) solid var(--ups-color-border-focus); }
+.cf-weeks .is-none { border-top-style:dashed; border-top-color:var(--ups-color-border-control); background:transparent; }
+.cf small { font-size:var(--ups-size-caption); color:var(--ups-color-text-secondary); }
+.cf-two { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ups-space-5) var(--ups-space-8); }
+.cf-stories,.cf-hits { list-style:none; margin:0; padding:0; }
+.cf-stories li,.cf-hits li { display:grid; gap:var(--ups-space-1); padding-block:var(--ups-space-3); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.cf-hits p { max-width:var(--ups-reading-measure); overflow-wrap:anywhere; }
+.cf-hits mark { background:var(--ups-color-surface-selected); color:inherit; font-weight:var(--ups-weight-bold); }
+.cf #cf-find { max-width:48ch; }
+@media (width >= 1000px) { .cf-two { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (width < 600px) { .cf .lg-headline { font-size:var(--ups-display-stat-big); } }
+@media (width < 600px) { .center-page .rd-contents .linklike { min-height:var(--ups-office-touch); } }
+.cf .lg-reader > * + .ubtn { margin-top:var(--ups-space-3); }
+.center-page small { font-size:var(--ups-size-caption); }

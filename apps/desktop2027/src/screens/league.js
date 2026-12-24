@@ -14,7 +14,8 @@ import {currentWeek,lastWeek} from '../components/league/season_model.js';
 import {PageHead,SectionTabs,sectionFrom,sectionHref,sectionSlug,viewParts,keepView} from '../components/kit/kit.js';
 import {VerifiedCalendar} from '../components/standings/calendar_verified.js';
 import {VerifiedMoves,VerifiedTradedPicks} from '../components/standings/transactions_verified.js';
-import {LatestIssue,IssueArchive,PreviewList,issueTitle,issueDates} from '../components/standings/center_verified.js';
+import {IssueArchive,PreviewList,issueTitle,issueDates} from '../components/standings/center_verified.js';
+import {FrontPage,ArchiveStrip,SearchArchive,AboutCenter} from '../components/standings/center_front.js';
 import {IssueReader,hasArticle,articleFor,issueAt} from '../components/standings/center_reader.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
@@ -126,17 +127,18 @@ export const leagueScreen=defineScreen({id:'league',title:'League',destination:'
  else panel.append(scheduleNotice());}
  draw();return h('div',{class:'pg research-page lg-page'},PageTitle('League',SEASON+' · Sample completed-season replay'),Note('Independent fictional replay of Weeks 1–14, not the Week 13 Home/Game Day rehearsal.'),SectionTabs({area:'league',label:'League sections',sections:groups,active}),panel);
 }});
-function publishedCenter(center){
+function publishedCenter(center,me){
  const issue=issueAt(location.hash,center.issues);
  if(hasArticle(issue)){const weekly=issue.kind==='weekly',group=center.issues.filter(i=>(i.kind==='weekly')===weekly),at=group.indexOf(issue),step=n=>group[at+n]??null;return h('div',{class:'pg research-page center-page'},PageHead({title:'UPS Center',stamp:'Published issues'}),h('div',{class:'fo-panel'},IssueReader({issue,title:weekly?'UPS Center: '+issueTitle(issue):articleFor(issue).headline,dates:issueDates(issue),older:step(weekly?1:-1),newer:step(weekly?-1:1)})));}
- const views={'Latest issue':()=>LatestIssue(center),'Weekly issues':()=>IssueArchive(center),'Preseason previews':()=>PreviewList(center)};
- let view={'#/ups-center/archive':'Weekly issues','#/ups-center/previews':'Preseason previews'}[location.hash]??'Latest issue';
+ const views={'Front page':()=>FrontPage(center,me),'Weekly issues':()=>h('div',{class:'cf'},ArchiveStrip(center),IssueArchive(center)),'Preseason previews':()=>PreviewList(center),'Search issues':()=>SearchArchive(center),'About UPS Center':AboutCenter};
+ const AT={'Weekly issues':'#/ups-center/archive','Preseason previews':'#/ups-center/previews','Search issues':'#/ups-center/search','About UPS Center':'#/ups-center/about'};
+ let view=Object.keys(AT).find(v=>AT[v]===location.hash)??'Front page';
  const heading=h('h2',{id:'center-heading',tabindex:'-1'}),panel=h('section',{'aria-labelledby':'center-heading',class:'fo-panel'});
- function draw(){heading.textContent=view;panel.replaceChildren(heading,subnav(Object.keys(views),view,v=>{view=v;draw();heading.focus();},'UPS Center views'),views[view]());}
+ function draw(){heading.textContent=view;panel.replaceChildren(heading,subnav(Object.keys(views),view,v=>{view=v;const to=AT[v]??'#/ups-center';if(location.hash!==to)history.replaceState(history.state,'',to);draw();heading.focus();},'UPS Center views'),views[view]());}
  draw();return h('div',{class:'pg research-page center-page'},PageHead({title:'UPS Center',stamp:'Published issues'}),panel);
 }
 export const upsCenterScreen=defineScreen({id:'ups-center',title:'UPS Center',destination:null,tier: 'simulated',render:({franchise})=>{
- if(LOCAL_STANDINGS?.center)return publishedCenter(LOCAL_STANDINGS.center);
+ if(LOCAL_STANDINGS?.center)return publishedCenter(LOCAL_STANDINGS.center,franchise.id);
  const issue=sampleIssue(franchise.id);let section=location.hash==='#/ups-center/read'?'Read issue':location.hash==='#/ups-center/archive'?'Earlier issues':'Front page';
  const heading=h('h2',{id:'center-heading',tabindex:'-1'}),panel=h('section',{'aria-labelledby':'center-heading',class:'fo-panel'});
  const tabs=['Front page','Read issue','Earlier issues','UPS Wire coverage'];

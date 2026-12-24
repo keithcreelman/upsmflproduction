@@ -10,11 +10,14 @@ const AREAS = [
   ['Rookie Draft', 'rookie-draft', [['My picks', 'draft'], ['All picks', 'draft board'], ['Results', 'drafted'], ['History', 'past drafts']]],
   ['Auctions', 'auctions', [['Prepare', 'auction dates room'], ['My results', 'auction won'], ['League results', 'auction prices'], ['Auction summary', 'spending']]],
   ['Statistics', 'statistics', [['Player stats', 'points leaders rankings'], ['Week by week', 'weekly'], ['Consistency', ''], ['Trends', ''], ['Season highs', 'records best'], ['How it works', 'scoring method']]],
-  ['League', 'league', [['Standings', 'record seeds divisions all-play playoff picture'], ['Scores & Schedule', 'results matchups'], ['Franchises', 'teams owners'], ['Transactions', 'moves trades'], ['History', 'champions champion past seasons'], ['Calendar', 'dates deadlines']]],
+  ['League', 'league', [['Standings', 'record seeds divisions all-play playoff picture final standings draft order forecast odds'], ['Scores & Schedule', 'results matchups'], ['Franchises', 'teams owners'], ['Transactions', 'moves trades'], ['History', 'champions champion past seasons careers records rivalries reports'], ['Calendar', 'dates deadlines']]],
 ];
 export function sitePages(main) {
   const deep = (label, href, name, also) => ({ label, href, name, also, deep: true });
   return [...main, ...AREAS.flatMap(([area, id, sections]) => sections.map(([s, also]) => deep(`${s} · ${area}`, sectionHref(id, s), s, also))),
     ...SIM_FRANCHISES.map((f) => deep(`${f.name} · Franchise`, `${sectionHref('league', 'Franchises')}/${f.id}`, f.name, `${f.abbrev ?? ''} team`)),
+    ...[['Owner careers', 'all-time record titles owners'], ['Records', 'all-time highest score eras'], ['Rivalries', 'head to head'], ['Division cycles', 'division power'], ['Season archive', 'past seasons standings finishes'], ['Reports Library', 'league reports']].map(([v, also]) => deep(`${v} · History`, `${sectionHref('league', 'History')}/${sectionSlug(v)}`, v, also)),
+    ...[['Weekly issues', 'archive', 'articles wire magazine'], ['Preseason previews', 'previews', 'team previews season forecast'], ['Search issues', 'search', 'find articles']].map(([v, at, also]) => deep(`${v} · UPS Center`, `#/ups-center/${at}`, v, also)),
+    ...[['Rulebook', 'rules'], ['Proposals and changes', 'vote rule proposal'], ['How-to guides', 'help how do I'], ['Messages and polls', 'message board chat email owner poll vote'], ['Classic MFL', 'myfantasyleague'], ['Glossary', 'words meaning']].map(([v, also]) => deep(`${v} · Rules & Help`, sectionHref('rules-help', v), v, also)),
     ...['Off-season', 'Seasons', 'What if', 'Compare teams'].map((v) => deep(`${v} · Cap Plan`, `${sectionHref('front-office', 'Cap Plan')}/${sectionSlug(v)}`, v, ''))];
 }
