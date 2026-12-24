@@ -47,3 +47,15 @@ test('the footer offers the MFL page for the same job, and guides open pages tha
  const pages=new Set(sitePages([]).map(p=>p.href));for(const [job,,[,href]] of GUIDES)assert.ok(pages.has(href),job);
  assert.equal(helpPlace('#/rules-help/rule-changes').tab,'Proposals and changes');for(const t of HELP_TABS)assert.equal(helpPlace('#/rules-help/'+t.toLowerCase().replace(/[^a-z]+/g,'-').replace(/-$/,'')).tab,t);
 });
+test('news and depth charts use the league server’s real answer, match by MFL id only, and say when they aren’t connected',async()=>{
+ const {normalizeNews,normalizeDepth}=await import('../../../worker/src/nfl_research.js'),{storiesAbout,depthPlaces,Stories}=await import('../src/components/home/home_more.js');
+ const mine=S.rosters.rows.filter(r=>r.franchiseId==='0008').slice(0,2).map(r=>r.playerId),map={11:mine[0],22:mine[1]};
+ const art=(id,day,athlete,href)=>({id,type:'HeadlineNews',headline:'Story '+id,published:'2026-12-'+day+'T10:00:00Z',links:{web:{href}},categories:[{type:'athlete',athleteId:athlete,description:'Someone'}]});
+ const items=normalizeNews({articles:[art(1,20,11,'https://www.espn.com/nfl/story/_/id/1'),art(2,22,22,'https://www.espn.com/nfl/story/_/id/2'),art(3,23,99,'https://www.espn.com/nfl/story/_/id/3')]},map),news={ok:true,source:'espn',items};
+ assert.ok(items.length>=2,'the server’s own reducer kept them');
+ assert.deepEqual(storiesAbout(news,mine).map(s=>s.headline),['Story 2','Story 1']);assert.deepEqual(storiesAbout({ok:true,items:[{...items[0],link:'https://evil.example/x',athletes:[{mfl:mine[0]}]}]},mine).map(s=>s.href),[null]);
+ for(const bad of [null,{ok:false},{ok:true}])assert.equal(storiesAbout(bad,mine),null);
+ const groups=normalizeDepth({depthchart:[{name:'Offense',positions:{rb:{position:{abbreviation:'RB'},athletes:[{id:99,displayName:'A'},{id:11,displayName:'B'}]}}}]},map).groups;
+ assert.deepEqual([...depthPlaces({ok:true,teams:{AAA:groups}},mine)],[[mine[0],{slot:'RB',place:2}]]);assert.equal(depthPlaces(null,mine),null);
+ onPage(()=>{assert.match(read(Stories(S,'0008')),/Not connected.*News stories.*Not connected.*Depth charts/s);assert.match(read(Stories(S,'0008',{news:{ok:true,items:[]}})),/No recent story names one of your players/);});
+});

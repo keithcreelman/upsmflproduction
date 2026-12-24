@@ -160,3 +160,4 @@
 @media (width < 600px) { .is-league :is(.hplayer,.ubtn,.ulink,.ucard-toggle) { min-height:var(--ups-office-touch); display:inline-flex; align-items:center; } }
 .h-players .hplayer { min-height:var(--ups-space-8); }
 @media (width < 600px) { .h-players .hplayer { min-height:var(--ups-office-touch); } }
+.is-league .state { font-size:var(--ups-size-caption); }

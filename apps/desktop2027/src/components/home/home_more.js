@@ -10,6 +10,8 @@ import {searchIssues} from '../standings/center_front.js';
 import {latestIssue} from '../standings/center_verified.js';
 import {hasArticle,issueHref} from '../standings/center_reader.js';
 import {lineupsOf,isFinal,liveTeam} from '../league/season_model.js';
+import {espnStory} from '../../data/league_links.js';
+import {outside} from '../rules/help_more.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {todayOr,nowOr} from '../../data/today.js';
 import {etParts} from '../../format/index.js';
@@ -58,4 +60,29 @@ export function leadFacts(snapshot,{week,open,now=nowOr(Date.parse(snapshot.snap
  const issue=snapshot.center&&latestIssue(snapshot.center),today=todayOr(snapshot.snapshotDate),at=etParts(new Date(now)),dow=new Date(Date.UTC(at.y,at.m-1,at.day)).getUTCDay();
  const next=snapshot.calendar?upcoming(snapshot.calendar,1).rows[0]:null,on=open&&(![2,3].includes(dow)||snapshot.liveWeek?.week===week&&snapshot.liveWeek.teams.some(t=>t.playing>0));
  return issue&&days(issue.publishedOn,today)>=0?{issueAgeHours:days(issue.publishedOn,today)*24,featuredAgeDays:null,nextDueHours:next?Math.max(0,next.left-1)*24:null,liveWithinHours:on?0:null}:null;
+}
+// ---------- NFL news and depth charts ----------
+// Built on the league server's own answers (GET /api/nfl-news and /api/nfl-depth?team=ALL, worker/src/nfl_research.js). This site isn't allowed to read them yet,
+// so without an answer the page says so. Players are matched by MFL id only: a story or a depth spot without one is never matched by name.
+/** Stories tagged with one of these players, newest first: [{headline, published, href, players:[id]}]. null when there is no answer. */
+export function storiesAbout(answer,ids){
+ if(answer?.ok!==true||!Array.isArray(answer.items))return null;
+ const mine=new Set(ids);
+ return answer.items.map(i=>({headline:i.headline,published:i.published,href:espnStory(i.link),players:[...new Set((i.athletes??[]).map(a=>a.mfl).filter(x=>x&&mine.has(x)))]})).filter(i=>i.players.length&&i.headline).sort((a,b)=>a.published<b.published?1:a.published>b.published?-1:0);
+}
+/** Each player's best place on his NFL team's depth chart: Map id -> {slot, place}. null when there is no answer; a player it doesn't list is simply absent. */
+export function depthPlaces(answer,ids){
+ if(answer?.ok!==true||!answer.teams)return null;
+ const mine=new Set(ids),out=new Map();
+ for(const groups of Object.values(answer.teams))for(const g of groups)for(const row of g.rows??[])row.players.forEach((p,i)=>{if(mine.has(p.mfl)&&!(out.get(p.mfl)?.place<=i+1))out.set(p.mfl,{slot:row.slot,place:i+1});});
+ return out;
+}
+export function Stories(snapshot,id,{news=null,depth=null}={}){
+ const index=playerIndex(snapshot);if(!index)return null;
+ const mine=index.players.filter(p=>p.franchiseId===id),ids=mine.map(p=>p.id),list=storiesAbout(news,ids),places=depthPlaces(depth,ids),named=x=>playerName(index.byId.get(x));
+ return h('div',{class:'h-stories'},list===null?h('p',{class:'muted cap'},h('span',{class:'state not-verified'},'Not connected'),' News stories don’t reach this site yet.')
+   :list.length?h('ul',{class:'ulist'},list.slice(0,5).map(s=>h('li',null,h('span',null,s.href?outside({href:s.href},s.headline):h('b',null,s.headline),h('small',null,s.players.map(named).join(', ')+' · ESPN')))))
+   :h('p',null,'No recent story names one of your players.'),
+  places===null?h('p',{class:'muted cap'},h('span',{class:'state not-verified'},'Not connected'),' Depth charts don’t reach this site yet.')
+   :places.size?h('p',{class:'cap'},h('b',null,'Behind others on the depth chart: '),[...places].filter(([,p])=>p.place>1).map(([x,p])=>named(x)+' ('+p.slot+' '+p.place+')').join(', ')||'nobody'):h('p',{class:'muted cap'},'The depth charts list none of your players.'));
 }

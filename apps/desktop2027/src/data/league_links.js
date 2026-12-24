@@ -23,6 +23,8 @@ export const MFL_PAGES = Object.freeze({
 });
 /** MFL's news stories about one player. */
 export const leaguePlayerNews = (id) => `https://www48.myfantasyleague.com/2026/news_articles?L=74598&PLAYERS=${id}`;
+/** A story's own address, only when it really is on espn.com. */
+export const espnStory = (link) => { try { const u = new URL(link); return u.protocol === 'https:' && /(^|\.)espn\.com$/.test(u.hostname) ? u.href : null; } catch { return null; } };
 /** Pages about one player, opened in a new tab. */
 export const leaguePlayerPage = (season, id) => `https://www48.myfantasyleague.com/${season}/player?L=74598&P=${id}`;
 export const espnPlayerPage = (id) => `https://www.espn.com/nfl/player/_/id/${id}`;
