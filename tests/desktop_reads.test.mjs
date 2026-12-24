@@ -142,23 +142,32 @@ const REFUSED = [[X + "import?TYPE=salaries&L=74598", { method: "POST", body: "D
   [X + "csetup?L=74598", { method: "DELETE" }], [X + "login?USERNAME=x"], [X + "add_drop?L=74598"], [X + "export/../import?TYPE=salaries"], ["http://www48.myfantasyleague.com/2026/export?TYPE=league"], ["https://www48.myfantasyleague.com.evil.test/2026/export"],
   ["https://evil.test/2026/export"], ["https://x@evil.test/2026/export"], ["https://discord.com/api/v10/channels/1/messages", { method: "POST", body: "{}" }], ["https://discord.com/api/v10/users/@me"], ["https://api.github.com/repos/a/b/contents/c", { method: "PUT", body: "{}" }],
   ["https://keithcreelman.github.io/upsmflproduction/trades/x.json"], ["https://worker.test/admin/drops/scan"], ["https://worker.test/api/read/windows"], ["not an address"]];
-test("inside a read, fetch can only GET or HEAD MFL's export and csetup; anything else never leaves, and the answer is unavailable even when the code swallowed the error", async () => {
-  for (const [u, i] of [[X + "export?TYPE=league"], [new URL(X + "export?TYPE=league")], [new Request("https://api.myfantasyleague.com/2026/export?TYPE=myleagues")], [X + "csetup?L=74598&C=ROSTER", { method: "HEAD" }]]) t.equal(RQ.readMaySend(u, i), true, String(u.url || u));
+// MFL's setup pages are forms: one exact address may be opened, and nothing that could be a form being sent
+const LOCK = X + `csetup?L=${LG}&C=ADDDROP`, SETUP_REFUSED = [[LOCK + "&DROP_LOCK=1&SUBMIT=1"], [LOCK + "&SUBMIT="], [LOCK + "&C=ADDDROP"], [LOCK + "&C=TRADES"], [LOCK + `&L=${LG}`], [LOCK + ";SUBMIT=1"], [X + `csetup?L=${LG}&C=TRADES`], [X + `csetup?L=${LG}&C=adddrop`], [X + `csetup?L=${LG}&c=ADDDROP`],
+  [X + `csetup?L=${LG}`], [X + "csetup?C=ADDDROP"], [X + "csetup"], [X + "csetup?L=99999&C=ADDDROP"], [X + "csetup?L=&C=ADDDROP"], [LOCK.replace("csetup", "CSETUP")], [LOCK.replace("csetup", "csetup/")], [LOCK.replace("csetup", "%63setup")], [LOCK.replace("/2026/", "/")], [LOCK.replace("https:", "http:")],
+  [LOCK.replace("https://", "https://x@")], [LOCK.replace("https://", "https://:x@")], [LOCK.replace("https://www48.myfantasyleague.com", "https://www48.myfantasyleague.com@evil.test")], [LOCK.replace(".com/", ".com:8443/")], [LOCK.replace(".com/", ".com.evil.test/")], [LOCK.replace("www48", "api")],
+  [LOCK, { method: "POST" }], [LOCK, { method: "POST", body: "SUBMIT=1" }], [new Request(LOCK, { method: "POST", body: "x" })], [LOCK, { method: "PUT" }], [LOCK, { method: "HEAD" }]];
+test("inside a read, fetch can only GET or HEAD MFL's export and open one exact setup page; anything else never leaves, and the answer is unavailable even when the code swallowed the error", async () => {
+  for (const [u, i] of [[X + "export?TYPE=league"], [new URL(X + "export?TYPE=league")], [new Request("https://api.myfantasyleague.com/2026/export?TYPE=myleagues")], [X + "export?TYPE=league", { method: "HEAD" }], [LOCK], [new URL(LOCK)], [new Request(LOCK)], [X + `csetup?C=ADDDROP&L=${LG}`]]) t.equal(RQ.readMaySend(u, i, LG), true, String(u.url || u));
   const w = world(), harness = globalThis.fetch; let reached = [];
   globalThis.fetch = async (u, i) => { reached.push(`${(i && i.method) || (u && u.method) || "GET"} ${u && u.url ? u.url : u}`); return harness(u, i); };
   const prep = w.env.UPS_MFL_DB.prepare; let sneak = null, tried = 0;
   // stands for any code a later change might add below a read: it sends something, and hides that it failed
   w.env.UPS_MFL_DB.prepare = (q) => { if (sneak) { const [u, i] = sneak; tried += 1; globalThis.fetch(u instanceof Request ? u.clone() : u, i).catch(() => {}); } return prep(q); };
   t.equal((await w.read(P.WINDOWS)).status, 200);
-  for (const s of REFUSED) {
+  t.equal(RQ.readMaySend(LOCK), false, "no league, no setup page");
+  for (const s of [...REFUSED, ...SETUP_REFUSED]) {
     const name = `${(s[1] && s[1].method) || s[0].method || "GET"} ${s[0].url || s[0]}`;
-    t.equal(RQ.readMaySend(...s), false, name); sneak = s; reached = []; tried = 0;
+    t.equal(RQ.readMaySend(s[0], s[1], LG), false, name); sneak = s; reached = []; tried = 0;
     const r = await w.read(P.WINDOWS); unavailable(r, "read_failed", name); t.ok(tried > 0, name); t.ok(!reached.some((x) => x === name) && reached.every((x) => /^GET https:\/\/(api|www\d*)\.myfantasyleague\.com\/\d{4}\/export/.test(x)), name + " → " + reached.join(" , "));
     t.doesNotMatch(r.text, /myfantasyleague|github|discord|evil/, name);
   }
   // and on every route, not only one
   sneak = REFUSED[0]; for (const [path, q = ""] of EVERY) if (path !== P.TRADE_OFFERS) unavailable(await w.read(path, q), "read_failed", path);
-  sneak = [X + "export?TYPE=league"]; t.equal((await w.read(P.WINDOWS)).status, 200, "a read of MFL is let through"); sneak = null;
+  sneak = [X + "export?TYPE=league"]; t.equal((await w.read(P.WINDOWS)).status, 200, "a read of MFL is let through");
+  // the setup page in its exact form, with the cookie and headers it needs
+  sneak = [LOCK, { headers: { Cookie: "MFL_IS_COMMISH=x", Accept: "text/html" }, redirect: "follow" }]; reached = []; t.equal((await w.read(P.WINDOWS)).status, 200, "the exact setup page is let through");
+  t.ok(reached.includes(`GET ${LOCK}`)); t.ok(w.sent.filter((x) => x.url === LOCK).length > 0 && w.sent.filter((x) => x.url === LOCK).every((x) => x.cookie === "MFL_IS_COMMISH=x")); sneak = null;
   w.mfl.restore();
 });
 test("the fence is per request: a write running at the same time is untouched, and work a read leaves for later is still fenced", async () => {
@@ -413,6 +422,13 @@ test("waivers: the window, the limits and who can be added first-come now, equal
   t.deepEqual(r.bid_limits, { status: "ok", minimum: 1000, increment: 1000, max_rounds: 8 });
   t.deepEqual(r.first_come_now, { complete: true, nfl_teams: ["BUF", "MIA", "NYG", "TST"], no_team_or_bye: true, dropped_players: [], dropped_players_not_yet: ["16614"] }, "Thursday's teams are locked; Saturday's drop waits for a later run");
   NOW = RealDate.parse("2026-10-20T16:00:00Z"); const tue = (await w.read(P.WAIVERS)).json; t.equal(tue.window.blind_bids_open, true); t.deepEqual(tue.first_come_now.nfl_teams, []); w.mfl.restore();
+});
+test("waivers: a read never asks MFL for the lock setting itself; with the stored one old or missing it answers from what it has", async () => {
+  for (const age of [7 * 3600, null]) {
+    const w = world({ now: SUNDAY }), key = `drop_lock_rule:${LG}:2026`;
+    if (age) w.set(key, { known: true, mode: "first_run_after", days: 1, prevent_gametime_moves: true, text: "x", read_at_unix: unix(SUNDAY) - age }); else w.raw.prepare("DELETE FROM ups_settings WHERE key = ?").run(key);
+    const r = await w.read(P.WAIVERS); t.equal(r.status, 200); t.equal(r.json.first_come_now.complete, !!age); t.ok(w.sent.length > 0 && w.sent.every((x) => /\/export\?/.test(x.url))); w.mfl.restore();
+  }
 });
 test("waivers: calendar unreadable is unavailable; an unreadable log or lock rule makes the first-come list incomplete, never 'open'", async () => {
   const a = world({ now: SUNDAY }); a.st.exportFail = { calendar: 503 }; unavailable(await a.read(P.WAIVERS), "waiver_calendar_unreadable", "calendar"); a.mfl.restore();

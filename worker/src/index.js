@@ -9218,7 +9218,7 @@ const upsWorker = {
       }
 
       // GET /api/read/* runs, from here on, where fetch can only read MFL and the edge cache can't be written (read_only_request.js)
-      if (isReadPath(new URL(request.url).pathname) && !inReadOnlyRequest()) return await runReadOnly(() => upsWorker.handleFetch(request, env, ctx));
+      if (isReadPath(new URL(request.url).pathname) && !inReadOnlyRequest()) return await runReadOnly(() => upsWorker.handleFetch(request, env, ctx), homeLeagueId(env));
 
       // ---------- Replay and retry routes: switched off (server-side, every caller) ----------
       // These re-run a stored trade's follow-up steps (cap adjustments, extensions). MFL's adjustment import appends and a replay
