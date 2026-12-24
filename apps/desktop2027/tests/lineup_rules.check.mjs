@@ -143,7 +143,19 @@ test('a starter listed Out is a lineup violation (league rule G3), so that lineu
   // MFL still takes it, so it can be sent once the owner accepts that; a doubtful starter is a violation only if he then doesn't play
   assert.equal(L.checkLineup(lineup(), ctx({ injury: (id) => (id === '119' ? 'Doubtful' : null) })).state, 'legal'); assert.equal(L.checkLineup(lineup({ s6: null }), c).state, 'incomplete');
 });
+test('league rule G3, listing by listing: Out and injured reserve are violations, doubtful is one only if he doesn’t play, and nothing else is called one', () => {
+  const as = (status) => { const c = ctx({ injury: (id) => (id === '119' ? status : null) }), r = L.checkLineup(lineup(), c); return [r.state, r.warnings.map((w) => w.code).join(), r.warnings[0]?.text.replace(/^.*? is /, '') ?? null, L.outViolation(status), L.optimalLineup(lineup(), c).check.state]; };
+  assert.deepEqual(as('Out'), ['violation', 'out', 'listed out. Starting him is a lineup violation.', true, 'violation']);
+  for (const ir of ['IR', 'IR-R', 'IR-PUP', 'IR-NFI']) assert.deepEqual(as(ir), ['violation', 'out', 'listed on injured reserve. Starting him is a lineup violation.', true, 'violation'], ir);   // every kind of injured reserve MFL lists
+  assert.deepEqual(as('Doubtful'), ['legal', 'doubtful', 'listed doubtful. If he doesn’t play, it’s a lineup violation.', false, 'legal']);
+  for (const fine of ['Questionable', 'Holdout', '', null]) assert.deepEqual(as(fine), ['legal', '', null, false, 'legal'], String(fine));
+  // the rule doesn't name a suspended player: he is flagged, as before, and not called a violation
+  assert.deepEqual(as('Suspended'), ['legal', 'out', 'listed suspended.', false, 'legal']);
+  // on injured reserve and somebody can replace him: he is replaced for that reason, as when he is out
+  const c = ctx({ injury: (id) => (id === '105' ? 'IR-R' : null), projected: (id) => (FULL.includes(id) ? 10 : 1) }), best = L.optimalLineup(lineup(), c); assert.ok(best.sit.includes('105')); assert.equal(L.suggestionChanges(lineup(), best.slots, c).find((x) => x.out.includes('105')).why, 'out');
+});
 test('a holdout counts in both places: Weeks Ahead and Optimal Lineup treat the listing the same way', () => {
+  assert.deepEqual([L.unlikelyToPlay('Holdout'), L.listedOut('Holdout'), L.listingText('Holdout')], [false, false, 'as a holdout']);
   const holds = (id) => (id === '107' ? 'Holdout' : null), best = L.optimalLineup(lineup(), ctx({ projected: (id) => (id === '107' ? 30 : 10), injury: holds })); assert.deepEqual(best.start, ['107']);
   assert.equal(L.weekCoverage({ players: team(), week: WEEK, currentWeek: WEEK, injury: (id) => (id === '119' ? 'Holdout' : null) }).state, 'covered'); assert.equal(L.weekCoverage({ players: team(), week: WEEK, currentWeek: WEEK, injury: (id) => (id === '119' ? 'Out' : null) }).state, 'short');
 });

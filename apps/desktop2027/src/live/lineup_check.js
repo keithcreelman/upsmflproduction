@@ -7,14 +7,18 @@ const tenths = (list) => { const known = list.filter(Number.isFinite); return { 
 export const startersOf = (slots) => Object.values(slots ?? {}).filter((id) => id !== null && id !== undefined && id !== '');
 const nameOf = (p, id) => p?.name ?? `Player ${id}`;
 
-/** MFL says out, or doubtful to play. Questionable is not: most of those players do play. */
-export const unlikelyToPlay = (status) => /^(out|doubtful|ir\b|pup|nfi|suspended|holdout|retired|covid)/i.test(status ?? '');
-const isDoubtful = (status) => /^doubtful/i.test(status ?? ''), isHoldout = (status) => /^holdout/i.test(status ?? '');
+/** MFL says out, or doubtful to play. Questionable is not: most of those players do play. Nor is a holdout: he never removes anyone, here or in a later week (lineup_weeks.js). */
+export const unlikelyToPlay = (status) => /^(out|doubtful|ir\b|pup|nfi|suspended|retired|covid)/i.test(status ?? '');
+const isDoubtful = (status) => /^doubtful/i.test(status ?? '');
 /** Listed as not playing. Starting him is a lineup violation whatever happens (league rules, G3), so Optimal Lineup never does. A doubtful starter is one only if he then doesn't play,
- *  so a doubtful or questionable player competes on MFL's whole projection, with his listing shown beside his name. A holdout never removes anyone, here or in a later week (lineup_weeks.js). */
-export const listedOut = (status) => unlikelyToPlay(status) && !isDoubtful(status) && !isHoldout(status);
-/** Listed Out in so many words: the listing the league's rules name (G3). */
-export const outViolation = (status) => /^out/i.test(status ?? '');
+ *  so a doubtful or questionable player competes on MFL's whole projection, with his listing shown beside his name. */
+export const listedOut = (status) => unlikelyToPlay(status) && !isDoubtful(status);
+/** The listings that make starting him a lineup violation by themselves (G3): Out, and injured reserve of any kind. The rule doesn't name any other. Doubtful is one only if he then doesn't play. */
+export const outViolation = (status) => /^(out|ir)\b/i.test(status ?? '');
+/** The listing in words, to follow "listed". */
+export const listingText = (status) => (/^ir\b/i.test(status ?? '') ? 'on injured reserve' : /^holdout/i.test(status ?? '') ? 'as a holdout' : String(status ?? '').toLowerCase());
+/** What the league's rules say about starting him, after "He is listed …". Empty when they say nothing. */
+export const listingRule = (status) => (outViolation(status) ? ' Starting him is a lineup violation.' : isDoubtful(status) ? ' If he doesn’t play, it’s a lineup violation.' : '');
 
 /**
  * Whether a player can still be moved this week. open: not started. bye: no game, so he can be benched but not started. locked: started.
@@ -62,7 +66,7 @@ const small = (text) => text.replace(/^./, (x) => x.toLowerCase());
 
 /**
  * Everything wrong with a lineup, and everything that can't be confirmed, by slot and player.
- * MFL turns down a lineup with a bye-week starter, so that is a problem and not a warning. It takes one with empty spots, and one with a starter listed Out:
+ * MFL turns down a lineup with a bye-week starter, so that is a problem and not a warning. It takes one with empty spots, and one with a starter listed Out or on injured reserve:
  * state 'violation', which MFL allows and the league's rules (G3) don't.
  */
 export function checkLineup(slots, ctx) {
@@ -83,7 +87,7 @@ export function checkLineup(slots, ctx) {
     if (lock.state === 'bye') add(problems, 'bye', key, id, `${who} is on a bye. MFL won’t take a lineup with a bye-week starter.`);
     else if (lock.state === 'unknown') add(unknowns, lock.code, key, id, `${who} can’t be confirmed: ${small(lock.text)}.`, { changed: was ? changed : true });
     else if (lock.state === 'locked' && was && changed) add(problems, 'locked_in', key, id, `${who} can’t be added. The game has started.`);
-    if (lock.state !== 'bye' && unlikelyToPlay(c.listed(id))) { const d = isDoubtful(c.listed(id)); add(warnings, d ? 'doubtful' : 'out', key, id, `${who} is listed ${String(c.listed(id)).toLowerCase()}.${outViolation(c.listed(id)) ? ' Starting him is a lineup violation.' : ''}`); if (outViolation(c.listed(id))) violation = true; }
+    if (lock.state !== 'bye' && unlikelyToPlay(c.listed(id))) { const d = isDoubtful(c.listed(id)); add(warnings, d ? 'doubtful' : 'out', key, id, `${who} is listed ${listingText(c.listed(id))}.${listingRule(c.listed(id))}`); if (outViolation(c.listed(id))) violation = true; }
   }
   if (!was) add(unknowns, 'submitted_unknown', null, null, 'The lineup MFL has now isn’t known, so locked players can’t be confirmed.', { changed: true });
   else for (const id of was) {

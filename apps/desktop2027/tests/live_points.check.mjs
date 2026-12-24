@@ -20,6 +20,7 @@ test('where his game stands comes from his clock and the NFL schedule together',
 });
 test('what is left of a projection runs down with his clock; ruled out leaves none, and unknown is never a zero', () => {
   const f = (over) => finishOf({ points: 6, secondsLeft: 1800, state: 'playing', projected: 12, injury: '', ...over });
+  assert.equal(f({ injury: 'Holdout' }), 12, 'a holdout counts in full'); assert.equal(f({ injury: 'Out' }), 6); assert.equal(f({ injury: 'IR-R' }), 6);
   assert.equal(f(), 12); assert.equal(f({ injury: 'Out' }), 6, 'out during his game: what he has, and no more'); assert.equal(f({ injury: 'IR' }), 6); assert.equal(f({ injury: 'Questionable' }), 10.5, 'the phone app’s own share');
   assert.equal(f({ points: null }), null); assert.equal(f({ projected: null }), null); assert.equal(f({ injury: null }), null, 'the injury list wasn’t read');
   assert.equal(f({ state: 'notStarted', points: null, secondsLeft: 3600 }), 12); assert.equal(f({ state: 'notStarted', points: null, secondsLeft: 3600, injury: 'Out' }), null);

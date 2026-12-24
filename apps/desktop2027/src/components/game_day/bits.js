@@ -54,7 +54,7 @@ export function Points(p){
  return {notStarted:()=>none('Not started'),noGame:()=>h('span',{class:'gd-none'},'Bye'),final:()=>none('No score recorded')}[p.state]?.()??h('span',{class:'gd-none'},'Not available');
 }
 /** Why there is no projected finish for him, in words. */
-export const noFinish=p=>p.state==='noGame'?'Bye':p.state==='unknown'||p.state==='ended'||p.state==='playing'&&p.points===null?'Not available':p.proj===null?'No projection':'Listed out';
+export const noFinish=p=>p.state==='noGame'?'Bye':p.state==='unknown'||p.state==='ended'||p.state==='playing'&&p.points===null?'Not available':p.proj===null?'No projection':/^ir\b/i.test(p.injury??'')?'Injured reserve':'Listed out';
 /** What he is on course for. Before his game it is his projection; once it is over it is what he scored. */
 export const Finish=p=>p.finish!==null?h('span',{class:'gd-proj'+(['over','final'].includes(p.state)?' is-done':'')},one(p.finish)):h('span',{class:'gd-none'},noFinish(p));
 export const Left=p=>p.left!==null?h('span',{class:'gd-proj'},one(p.left)):['over','final'].includes(p.state)?h('span',{class:'gd-none'},'Done'):h('span',{class:'gd-none'},noFinish(p));
