@@ -5,6 +5,7 @@
 // The proof of "read-only" is mechanical. While a /api/read/* request runs, the database handle UNDER the worker throws on any statement
 // that isn't a SELECT, fetch throws on any method that isn't GET, every other binding throws when touched, and every one of those
 // attempts is recorded: a test fails if one was made even when the code swallowed the error. The whole database is compared before and after.
+import fs from "node:fs";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 import { makeWorkerEnv, makeMfl, callWorker, quiet, ADMIN_KEY } from "./fixtures/worker_harness.mjs";
 const { applyMigrations } = await import("./fixtures/d1_sqlite.mjs");
@@ -22,10 +23,11 @@ globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.lengt
 const unix = (iso) => Math.floor(RealDate.parse(iso) / 1000);
 const JULY = "2026-07-10T16:00:00Z";       // off-season: after the tag deadline, before the contract deadline (Sep 6)
 const SUNDAY = "2026-10-18T15:00:00Z";     // Week 6 Sunday, 11 AM ET: the 9 AM run is done, no 1 PM kickoff yet
+const JANUARY = "2027-01-06T15:00:00Z";    // after New Year, 2026 still the active season
 
 // The drop-event and taxi tables come from their own migrations; two columns production has from hand-applied additions are added below.
 const MIGS = ["0026_league_events.sql", "0029_tag_submissions.sql", "0034_extension_submissions.sql", "0037_extension_evidence_grade.sql", "0048_taxi_callups.sql", "0049_taxi_callups_pending.sql",
-  "0056_ups_drop_events.sql", "0074_mym_submissions.sql", "0097_faa_nom_compliance.sql", "0174_owner_mym_runs.sql"];
+  "0056_ups_drop_events.sql", "0074_mym_submissions.sql", "0097_faa_nom_compliance.sql", "0125_drop_events_cap_season.sql", "0127_drop_events_capfree_review.sql", "0171_lineup_rulings.sql", "0174_owner_mym_runs.sql"];
 
 const kick = (w) => { const s = (d, h, m) => String(RealDate.UTC(2026, 8, d + 7 * (w - 1), h, m) / 1000);
   return { nflSchedule: { week: String(w), matchup: [{ kickoff: s(11, 0, 20), team: [{ id: "KCC" }, { id: "BAL" }] }, { kickoff: s(13, 17, 0), team: [{ id: "BUF" }, { id: "MIA" }] }, { kickoff: s(15, 0, 15), team: [{ id: "NYG" }, { id: "TST" }] }] } }; };
@@ -74,7 +76,7 @@ const world = (opts = {}) => {
   };
   // the database under the worker, during a read: SELECT or an error
   const sql = [], prepare = db.prepare.bind(db), batch = db.batch.bind(db), exec = db.exec.bind(db);
-  db.prepare = (q) => { if (strict) { sql.push(String(q)); if (!/^\s*(SELECT|WITH)\b/i.test(q)) { bad.push(q); throw new Error("TEST: a read tried to run " + q); } } return prepare(q); };
+  db.prepare = (q) => { if (strict) { sql.push(String(q)); if (!/^\s*(SELECT|WITH)\b|^PRAGMA table_info\(\w+\)$/i.test(q)) { bad.push(q); throw new Error("TEST: a read tried to run " + q); } } return prepare(q); };
   db.batch = (x) => { if (strict) { bad.push("batch"); throw new Error("TEST: batch"); } return batch(x); };
   db.exec = (x) => { if (strict) { bad.push("exec " + x); throw new Error("TEST: exec"); } return exec(x); };
   const trap = (name) => new Proxy({}, { get(_, k) { if (strict) { bad.push(`${name}.${String(k)}`); throw new Error(`TEST: a read touched ${name}`); } return undefined; } });
@@ -102,6 +104,15 @@ test("the database handle forwards SELECT only; CREATE IF NOT EXISTS is never se
   for (const q of ["INSERT INTO x VALUES (1)", "UPDATE x SET a=1", "DELETE FROM x", "REPLACE INTO x VALUES (1)", "ALTER TABLE x ADD b", "DROP TABLE x", "CREATE TABLE x (a)", "PRAGMA user_version=2", "SELECT 1; DELETE FROM x",
     "WITH a AS (SELECT 1) DELETE FROM x", "/* SELECT */ DELETE FROM x", "ATTACH 'x' AS y", ""]) t.equal(DR.classifySql(q), "refused", q);
   const w = world(), ro = DR.readOnlyDb(w.db);
+  // every way we know to smuggle a write past the check, tried on the real database under it: all refused, nothing changed
+  const rows = () => w.raw.prepare("SELECT COUNT(*) AS n FROM league_events").get().n, before = rows(), D = "DELETE FROM league_events", I = "INSERT INTO league_events (event, date, nfl_season) VALUES ('x', 'x', 'x')";
+  for (const q of [D, I, `SELECT 1; ${D}`, `SELECT '/*'; ${D} --*/'`, `SELECT '--'; ${D}`, `SELECT "a;b"; ${D}`, `SELECT 1 /* ; */ ; ${D}`, `-- SELECT\n${D}`, `WITH a AS (SELECT 1) ${I}`, `WITH a AS (SELECT 1) ${D}`,
+    `WITH a AS (SELECT 1)/**/UPDATE league_events SET date = 'x'`, "PRAGMA writable_schema = 1", "PRAGMA user_version", "PRAGMA user_version(5)", "PRAGMA table_info(a); PRAGMA user_version = 5", "PRAGMA main.table_info(a)", "PRAGMA journal_mode(DELETE)", "PRAGMA table_info = 5", `EXPLAIN ${D}`, "VACUUM", "REINDEX", "BEGIN", "SAVEPOINT a", "SELECT 'open",
+    `CREATE TABLE IF NOT EXISTS a (b); ${D}`, "CREATE TABLE a AS SELECT 1", "CREATE TEMP TABLE IF NOT EXISTS a (b)", "CREATE TRIGGER IF NOT EXISTS a AFTER INSERT ON league_events BEGIN SELECT 1; END", "CREATE VIEW IF NOT EXISTS a AS SELECT 1", "DROP TABLE IF EXISTS league_events"]) t.throws(() => ro.prepare(q), /read_only/, q);
+  for (const q of ["SELECT 'a;b' AS x", "SELECT 'DELETE' AS x", "SELECT 'it''s; fine' AS x"]) t.ok((await ro.prepare(q).all()).results.length === 1, q);
+  t.ok((await ro.prepare("PRAGMA table_info(league_events)").all()).results.some((c) => c.name === "nfl_season"), "column names can be read");
+  t.deepEqual(Object.keys(ro).sort(), ["batch", "exec", "prepare"], "no session, dump or raw handle to reach around it");
+  t.deepEqual(Object.keys(ro.prepare("SELECT ?").bind(1)).sort(), ["all", "bind", "first", "raw", "run"]); t.equal(rows(), before);
   await ro.prepare("CREATE TABLE IF NOT EXISTS brand_new (a)").run();
   t.equal(w.raw.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'brand_new'").get().n, 0);
   t.throws(() => ro.prepare("DELETE FROM league_events"), /read_only/);
@@ -110,7 +121,7 @@ test("the database handle forwards SELECT only; CREATE IF NOT EXISTS is never se
   w.mfl.restore();
 });
 test("the environment keeps settings and drops keys, tokens and every other binding", () => {
-  const e = DR.readOnlyEnv({ LEAGUE_ID: "1", MFL_COOKIE: "c", MFL_APIKEY: "k", COMMISH_API_KEY: "x", TEST_SYNC_API_KEY: "x", DISCORD_BOT_TOKEN: "x", A_WEBHOOK_URL: "x", UPS_MFL_DB: { prepare() {} }, UPS_MFL_BACKUPS: {}, SELF: { fetch() {} }, TWB_OUTBOX_DB: {}, FPA_STORE: { fetch() {} } });
+  const e = DR.readOnlyEnv({ LEAGUE_ID: "1", MFL_COOKIE: "c", MFL_APIKEY: "k", COMMISH_API_KEY: "x", TEST_SYNC_API_KEY: "x", DISCORD_BOT_TOKEN: "x", DISCORD_BOT: "x", GITHUB_PAT: "x", MFLTEST_COMMISHCOOKIE: "x", ANTHROPIC_API_KEY: "x", A_WEBHOOK_URL: "x", UPS_MFL_DB: { prepare() {} }, UPS_MFL_BACKUPS: {}, SELF: { fetch() {} }, TWB_OUTBOX_DB: {}, FPA_STORE: { fetch() {} } });
   t.deepEqual(Object.keys(e).sort(), ["FPA_STORE", "LEAGUE_ID", "MFL_APIKEY", "MFL_COOKIE", "UPS_MFL_DB"]);
 });
 
@@ -138,7 +149,22 @@ test("every route: signed out 401; expired 401; another team's id, another leagu
 test("MFL can't say who is signed in: 503, not a refusal and not an answer", async () => {
   const w = world(), inner = globalThis.fetch;
   globalThis.fetch = async (u, i) => (/TYPE=myleagues/.test(String(u)) ? new Response("{}", { status: 503 }) : inner(u, i));
-  for (const [path, q = ""] of EVERY) t.equal((await w.read(path, q)).status, 503, path);
+  for (const [path, q = ""] of EVERY) unavailable(await w.read(path, q), "identity_unavailable", path);
+  w.mfl.restore();
+});
+test("the active season can't be read: unavailable everywhere, never the calendar year", async () => {
+  const w = world({ now: JANUARY, env: { YEAR: "" } }); w.st.exportFail = { league: 503 };
+  for (const [path, q = ""] of EVERY) unavailable(await w.read(path, q), "", path);
+  w.mfl.restore();
+});
+test("an error's own words stay in the log: no SQL, address or key in any answer, whatever breaks", async () => {
+  const w = world({ now: SUNDAY }), prep = w.env.UPS_MFL_DB.prepare;
+  w.env.UPS_MFL_DB.prepare = () => { throw new Error("D1_ERROR: SECRET-DETAIL near SELECT at https://x/?APIKEY=1"); };
+  for (const [path, q = ""] of EVERY) { const r = await w.read(path, q); t.doesNotMatch(r.text, /SECRET-DETAIL|D1_ERROR|SELECT|https?:|APIKEY/, path); t.equal(r.headers.get("cache-control"), "private, no-store", path); }
+  w.env.UPS_MFL_DB.prepare = prep;
+  // even a failure before the route is reached
+  Object.defineProperty(w.env, "BROKEN", { enumerable: true, configurable: true, get() { throw new Error("SECRET-DETAIL"); } });
+  for (const [path, q = ""] of EVERY) { const r = await w.read(path, q); unavailable(r, "read_failed", path); t.doesNotMatch(r.text, /SECRET-DETAIL/); t.equal(r.headers.get("cache-control"), "private, no-store", path); }
   w.mfl.restore();
 });
 test("every success is private and carries no e-mail address or other team's contact detail", async () => {
@@ -213,10 +239,54 @@ test("extension: any missing authority is unavailable; a missing request table i
   const f = await off.read(P.EXTENSION, "&player_id=15000"); t.equal(f.json.record.status, "not_in_use"); t.equal(f.json.in_app_requests, false); off.mfl.restore();
 });
 
+// ── the six three-year contracts (#1769) ──
+const threes = (w, n, over = {}) => { Object.assign(w.st.rosters[FID].find((p) => p.id === "16650"), { salary: 1000, contractYear: 1, contractStatus: "Vet-WW" }); for (let i = 0; i < n; i += 1) w.st.rosters[FID].push({ id: `2000${i}`, salary: 10000, contractYear: 3, contractStatus: "Vet-FAA", contractInfo: "CL 3| TCV 30K| AAV 10K| Y1-10K, Y2-10K, Y3-10K| GTD: 22.5K", ...over }); };
+const keys = (o) => o.options.map((x) => x.key), blocked = (o) => o.not_available.map((x) => [x.key, x.reason]);
+test("three-year limit: a choice the owner's own submit would refuse is never offered; a contract with two years left doesn't count", async () => {
+  // his own roster already holds one with three years left (16181)
+  const five = world(); threes(five, 4); threes(five, 3, { contractYear: 2 }); threes(five, 3, { contractStatus: "Rookie" });
+  const r5 = (await five.read(P.EXTENSION, "&player_id=15000")).json; t.deepEqual([keys(r5), r5.not_available], [["ext1", "ext2", "ext2-loaded"], []], "five of six"); five.mfl.restore();
+  const six = world(); threes(six, 5);
+  const r6 = (await six.read(P.EXTENSION, "&player_id=15000")).json;
+  t.equal(r6.eligible, true); t.deepEqual(keys(r6), ["ext1"]); t.deepEqual(blocked(r6), [["ext2", "three_year_limit"], ["ext2-loaded", "three_year_limit"]]);
+  t.equal(r6.not_available[0].detail, "Your team already has 6 three-year contracts (the limit is 6). A shorter deal doesn't use a spot.");
+  const ref = (await six.existing(OX.OWNER_EXT_PATHS.OPTIONS, "&franchise_id=0003&player_id=15000&MFL_USER_ID=tok-O")).json;
+  const sent = await callWorker(six.env, "POST", `${OX.OWNER_EXT_PATHS.SUBMIT}?L=${LG}&YEAR=2026&MFL_USER_ID=tok-O`, { body: { league_id: LG, season: "2026", franchise_id: FID, player_id: "15000", option: "ext2", expected_contract_info: ref.options[1].terms.contract_info } });
+  t.equal(sent.status, 409, sent.text); t.equal(sent.json.reason, "three_year_limit", "the submit refuses for the same reason"); t.equal(six.mfl.writes().length, 0); six.mfl.restore();
+  // one just sent, which MFL may not show yet, counts; the count unreadable, or a blank contract that could be the sixth, takes the choice away
+  const sending = world(); threes(sending, 4); mymRow(sending.raw, "sending", { contract_year: 3, status: "Vet-MYM" }); t.deepEqual(blocked((await sending.read(P.EXTENSION, "&player_id=15000")).json)[0], ["ext2", "three_year_limit"]); sending.mfl.restore();
+  const blank = world(); threes(blank, 4); delete blank.st.rosters[FID].find((p) => p.id === "16650").contractYear; t.deepEqual(blocked((await blank.read(P.EXTENSION, "&player_id=15000")).json)[0], ["ext2", "three_year_count_unreadable"]); blank.mfl.restore();
+});
+test("three-year limit: a veteran's three-year Mid-Year Multi needs a spot, his two-year one doesn't, a rookie's never does", async () => {
+  const w = world({ now: SUNDAY }); threes(w, 5);
+  const p = (await w.read(P.MID_YEAR, "&player_id=16000")).json.player; t.equal(p.eligible, true); t.deepEqual(keys(p), ["mym2"]); t.deepEqual(blocked(p), [["mym3", "three_year_limit"]]); w.mfl.restore();
+  const k = world({ now: SUNDAY }); threes(k, 5); k.st.exportBody.players = { players: { player: { id: "16000", status: "R", position: "RB" } } };
+  t.deepEqual(keys((await k.read(P.MID_YEAR, "&player_id=16000")).json.player), ["mym2", "mym3"]); k.mfl.restore();
+});
+
+// ── New Year: the 2026 season is still the active one ──
+test("January: pickups and trades keep their four-week window, a cut is charged to 2027, and every answer equals the live route's", async () => {
+  const w = world({ now: JANUARY });
+  w.st.transactions = [bbid(FID, "16000", "2026-12-20T14:00:00Z"), { type: "TRADE", franchise: "0001", franchise2: FID, franchise1_gave_up: "15000,", franchise2_gave_up: "13100,", timestamp: String(unix("2027-01-02T15:00:00Z")) }];
+  for (const pid of ["16000", "15000"]) {
+    const r = (await w.read(P.EXTENSION, `&player_id=${pid}`)).json, ref = (await w.existing(OX.OWNER_EXT_PATHS.OPTIONS, `&franchise_id=0003&player_id=${pid}&MFL_USER_ID=tok-O`)).json;
+    t.equal(r.season, "2026"); t.equal(r.eligible, true, pid + JSON.stringify(r)); t.deepEqual(r.options, ref.options);
+  }
+  const cut = (await w.read(P.CUT_PRICES)).json, pv = (await w.existing("/api/cap-penalty/preview")).json;
+  t.deepEqual(cut.charged_to, { status: "ok", season: 2027 }); t.equal(cut.players["16181"].cut_price, pv.players["16181"].needs_review ? null : pv.players["16181"].penalty);
+  t.equal((await w.read(P.RESTRUCTURES)).json.window.open, false);
+  const win = (await w.read(P.WINDOWS)).json.windows; t.equal(win.extension_final_year.deadline_passed, true); t.equal(win.extension_final_year_rookie.deadline_passed, false);
+  t.equal((await w.read(P.WINDOWS, "&YEAR=2027")).json.reason, "wrong_season"); w.mfl.restore();
+  // picked up on New Year's Day: his Mid-Year Multi window, by the live route's own answer
+  const m = world({ now: JANUARY }); m.st.transactions = [bbid(FID, "16000", "2027-01-01T14:00:00Z")];
+  const rm = (await m.read(P.MID_YEAR, "&player_id=16000")).json.player, refm = (await m.existing(OM.OWNER_MYM_PATHS.OPTIONS, "&franchise_id=0003&player_id=16000&MFL_USER_ID=tok-O")).json;
+  t.deepEqual([rm.eligible, rm.options, rm.reason, rm.window_closes_unix], [refm.eligible, refm.options, refm.reason, refm.window_closes_unix]); m.mfl.restore();
+});
+
 // ── Mid-Year Multis ──────────────────────────────────────────────────────────────────────────────────────────────────
 const mymUsed = (raw, n, fid = FID) => { for (let i = 0; i < n; i += 1) raw.prepare("INSERT INTO ups_mym_submissions (league_id, season, franchise_id, player_id, submitted_at_utc, dry_run) VALUES (?, '2026', ?, ?, '2026-10-01T00:00:00Z', 0)").run(LG, fid, `9${i}`); };
-const mymRow = (raw, state) => raw.prepare(`INSERT INTO ups_owner_mym_runs (league_id, season, player_id, franchise_id, option_key, request_hash, terms_json, prior_json, state, requested_at_utc, updated_at_utc)
-  VALUES (?, '2026', '16000', '0003', 'mym2', 'h', ?, '{}', ?, 'x', 'x')`).run(LG, JSON.stringify({ salary_year1: 1000, contract_year: 1, status: "Vet-WW", contract_info: "CL 1| TCV 1K| AAV 1K" }), state);
+const mymRow = (raw, state, terms = {}) => raw.prepare(`INSERT INTO ups_owner_mym_runs (league_id, season, player_id, franchise_id, option_key, request_hash, terms_json, prior_json, state, requested_at_utc, updated_at_utc)
+  VALUES (?, '2026', '16000', '0003', 'mym2', 'h', ?, '{}', ?, 'x', 'x')`).run(LG, JSON.stringify({ salary_year1: 1000, contract_year: 1, status: "Vet-WW", contract_info: "CL 1| TCV 1K| AAV 1K", ...terms }), state);
 test("mid-year: used of four and the options, equal to the owner route and the usage route", async () => {
   const w = world({ now: SUNDAY }); mymUsed(w.raw, 2); mymUsed(w.raw, 3, "0001");
   t.deepEqual((await w.read(P.MID_YEAR)).json.season_limit, { status: "ok", used: 2, max: 4, left: 2 });
@@ -297,10 +367,27 @@ test("next season: my rows and total equal the ledger's; unpriced ones are liste
   t.equal(r.next_season, 2027); t.deepEqual(r.rows.map((x) => [x.player_id, x.amount]), [["201", 7000], [null, 3000]], "July's drop is this season's");
   t.equal(r.total, ref.by_fid[FID].total); t.equal(r.total, 10000); t.deepEqual(r.waiting.map((x) => [x.player_id, x.amount]), [["204", null]]); t.equal(r.complete, false); w.mfl.restore();
   const z = world(), rz = (await z.read(P.NEXT_SEASON)).json; t.deepEqual([rz.rows, rz.total, rz.complete], [[], 0, true], "read, and really none"); z.mfl.restore();
-  const h = world(), prep = h.env.UPS_MFL_DB.prepare.bind(h.env.UPS_MFL_DB); h.env.UPS_MFL_DB.prepare = (q) => { if (/week_authority_unresolved'/.test(q) && /posted_to_mfl = 0/.test(q)) throw new Error("no"); return prep(q); };
+  const h = world(), prep = h.env.UPS_MFL_DB.prepare.bind(h.env.UPS_MFL_DB); h.env.UPS_MFL_DB.prepare = (q) => { if (/capfree_review_status/.test(q)) throw new Error("no"); return prep(q); };
   const rh = (await h.read(P.NEXT_SEASON)).json; t.deepEqual([rh.waiting, rh.complete], [[], false], "the unpriced list couldn't be read: never complete"); h.mfl.restore();
   for (const tb of ["ups_drop_events", "ups_faa_nom_penalties"]) { const x = world(); x.raw.exec(`DROP TABLE ${tb}`); unavailable(await x.read(P.NEXT_SEASON), "adjustments_unreadable", tb); x.mfl.restore(); }
   const s = world(); s.raw.exec("DROP TABLE ups_settings"); unavailable(await s.read(P.NEXT_SEASON), "auction_start_unresolved", "settings"); s.mfl.restore();
+});
+
+test("next season: nothing is complete while a cut has no price, a cap-free decision is open, or a lineup charge waits to be entered", async () => {
+  const cut = (w, id, extra, amount = null, iso = "2026-09-20T16:00:00Z") => drop(w.raw, id, FID, String(id), amount, iso, extra), ask = async (w) => (await w.read(P.NEXT_SEASON)).json;
+  // each kind of cut the league hasn't priced, a $0 written beside one included; a July one is this season's, and a true $0 is just $0
+  for (const basis of ["no_pre_drop_contract", "contract_unstamped_needs_review", "week_authority_unresolved"]) for (const amount of [null, 0]) {
+    const w = world({ now: SUNDAY }); cut(w, 301, { basis }, amount); const r = await ask(w);
+    t.deepEqual([r.rows, r.total, r.waiting.map((x) => [x.label, x.amount, x.reason]), r.complete], [[], 0, [["P301", null, "not_priced_yet"]], false], basis); w.mfl.restore();
+  }
+  const o = world({ now: SUNDAY }); cut(o, 302, { basis: "contract_unstamped_needs_review" }, null, "2026-07-01T16:00:00Z"); cut(o, 303, { basis: "ww_under_5k_exempt" }, 0); drop(o.raw, 304, "0001", "304", null, "2026-09-20T16:00:00Z", { basis: "no_pre_drop_contract" });
+  const ro = await ask(o); t.deepEqual([ro.waiting, ro.complete], [[], true]); o.mfl.restore();
+  const p = world({ now: SUNDAY }); cut(p, 305, {}, 7000); cut(p, 306, {}, 2000); p.raw.exec("UPDATE ups_drop_events SET capfree_review_status = 'pending' WHERE player_id = '305'");
+  const rp = await ask(p); t.deepEqual([rp.total, rp.rows.map((x) => [x.player_id, x.decision_pending]), rp.waiting, rp.complete], [9000, [["305", true], ["306", false]], [], false]); p.mfl.restore();
+  const rule = (w, week, offense, pen, fid = FID, ruling = "confirmed") => w.raw.prepare("INSERT INTO ups_lineup_rulings (season, league_id, fid, week, ruling, offense_no, penalty_json, ruled_by, ruled_at_utc) VALUES (2026, ?, ?, ?, ?, ?, ?, 'x', 'x')").run(LG, fid, week, ruling, offense, pen && JSON.stringify(pen));
+  const l = world({ now: SUNDAY }); rule(l, 3, 1, { cap_k: 0, cap_season: null }); rule(l, 4, 3, { cap_k: 10, cap_season: 2027 }); rule(l, 5, 3, { cap_k: 10, cap_season: 2026 }); rule(l, 6, 4, null); rule(l, 4, 3, { cap_k: 10, cap_season: 2027 }, "0001"); rule(l, 2, 3, { cap_k: 10, cap_season: 2027 }, FID, "excused");
+  const rl = await ask(l); t.deepEqual(rl.waiting.map((x) => [x.label, x.amount]), [["Lineup violation, Week 4, offense 3", 10000], ["Lineup violation, Week 6, offense 4", null]]); t.deepEqual([rl.total, rl.complete], [0, false]);
+  l.raw.exec("DROP TABLE ups_lineup_rulings"); const rx = await ask(l); t.deepEqual([rx.waiting, rx.complete], [[], false], "unreadable is not none"); l.mfl.restore();
 });
 
 // ── windows ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -310,10 +397,16 @@ test("windows: the calendar's own rows; a missing row is null; a missing table i
   t.equal(r.restructure.deadline_passed, false); t.equal(r.restructure.closes_unix, (await RC.checkRestructureWindow(w.env, { season: "2026" })).deadline_unix);
   t.equal(r.extension_expired_rookie.closes_on, "2026-05-21"); t.equal(r.extension_final_year.closes_on, "2026-09-06"); t.equal(r.extension_final_year.closes_unix, unix("2026-09-07T01:00:00Z"), "the exact time the extension check uses");
   t.equal(r.rookie_option, null);
+  // a rookie contract in its final year runs to the NEXT season's rookie deadline, by the live check's own date (extension_eligibility.js)
+  t.deepEqual(r.extension_final_year_rookie, { closes_on: "2027-05-27", closes_unix: unix("2027-05-28T03:59:59Z"), deadline_passed: false, calendar_event: null });
   w.raw.exec("DELETE FROM league_events WHERE nfl_season = '2026' AND event = 'ups_tag_deadline'"); t.equal((await w.read(P.WINDOWS)).json.windows.tag, null);
   w.raw.exec("DELETE FROM league_events WHERE nfl_season = '2026' AND event = 'ups_contract_deadline'");
   const m = (await w.read(P.WINDOWS)).json.windows; t.deepEqual([m.restructure, m.extension_final_year, m.rookie_option], [null, null, null]);
   w.raw.exec("DROP TABLE league_events"); unavailable(await w.read(P.WINDOWS), "league_calendar_unreadable", "no table"); w.mfl.restore();
+  // the calendar says one day and the live check enforces another: no date, and why
+  const c = world(); c.raw.exec("UPDATE league_events SET date = '2026-05-28' WHERE nfl_season = '2026' AND event = 'ups_tag_deadline'"); c.raw.exec("INSERT INTO league_events (event, date, nfl_season) VALUES ('ups_rookieextension_deadline', '2027-05-20', '2027')");
+  const rc = (await c.read(P.WINDOWS)).json; t.deepEqual([rc.windows.tag, rc.windows.extension_final_year_rookie], [null, null]); t.match(rc.notes.tag, /don't agree/); t.match(rc.notes.extension_final_year_rookie, /don't agree/); t.equal(rc.windows.extension_expired_rookie.closes_on, "2026-05-21");
+  c.raw.exec("UPDATE league_events SET date = '2027-05-27' WHERE nfl_season = '2027' AND event = 'ups_rookieextension_deadline'"); t.equal((await c.read(P.WINDOWS)).json.windows.extension_final_year_rookie.calendar_event, "ups_rookieextension_deadline"); c.mfl.restore();
   const y = world({ env: { YEAR: "2027" } }); y.raw.exec("INSERT INTO league_events (event, date, nfl_season) VALUES ('ups_contract_deadline', '2027-09-05', '2027')");
   t.equal((await y.read(P.WINDOWS)).json.windows.rookie_option.closes_on, "2027-09-05"); y.mfl.restore();
 });
@@ -321,9 +414,12 @@ test("windows: the calendar's own rows; a missing row is null; a missing table i
 // ── cost ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 test("cost: every statement searches an index (no table scan), and each route's statement count is fixed", async () => {
   const w = world({ now: SUNDAY }), seen = {};
-  for (const [path, q = ""] of EVERY) {
+  drop(w.raw, 1, FID, "201", 7000, "2026-09-20T16:00:00Z");
+  const july = [P.EXTENSION, "&player_id=15000", JULY];   // offered in July: the three-year count adds two statements
+  for (const [path, q = "", at = SUNDAY] of [...EVERY, july]) {
+    NOW = RealDate.parse(at);
     await w.read(path, q);
-    seen[path + q] = w.sql.length;
+    seen[path + q + at] = w.sql.length;
     for (const text of new Set(w.sql)) {
       const plan = w.raw.prepare("EXPLAIN QUERY PLAN " + text).all(...Array((text.match(/\?/g) || []).length).fill("1")).map((x) => x.detail);
       if (process.env.SHOW_PLANS) process.stdout.write(`${path}${q} :: ${text.replace(/\s+/g, " ").slice(0, 110)} → ${plan.join(" | ")}\n`);
@@ -331,7 +427,22 @@ test("cost: every statement searches an index (no table scan), and each route's 
     }
   }
   if (process.env.SHOW_PLANS) process.stdout.write(JSON.stringify(seen, null, 1) + "\n");
-  t.deepEqual(Object.values(seen), [2, 9, 3, 7, 4, 1, 0, 4, 2], JSON.stringify(seen));   // in EVERY's order; a change here is a change in cost
+  t.deepEqual(Object.values(seen), [2, 9, 3, 9, 4, 1, 0, 6, 2, 11], JSON.stringify(seen));   // in EVERY's order; a change here is a change in cost
+  w.mfl.restore();
+});
+
+// Last: MFL's season schedule served here stays in the worker's memory for the rest of the process.
+test("January with no season pinned: MFL still has 2026 open and no 2027 league, so every answer is about 2026", async () => {
+  const w = world({ now: "2027-01-06T18:00:00Z", env: { YEAR: "" } }), inner = globalThis.fetch;   // hours after the test above: its unresolved season is remembered for a minute
+  Object.assign(w.st.league, { id: LG, endWeek: "17", history: { league: Array.from({ length: 17 }, (_, i) => ({ year: String(2010 + i) })) } });
+  const wk17 = JSON.parse(fs.readFileSync(new URL("./fixtures/nfl_schedule_2026_wk17.json", import.meta.url), "utf8")).games;
+  globalThis.fetch = async (u, i) => {
+    const x = new URL(String(u && u.url ? u.url : u)), y = Number((/^\/(\d{4})\/export/.exec(x.pathname) || [])[1]);
+    if (y > 2026) return new Response("<H1>Not Found</H1>", { status: 404 });
+    if (y && x.searchParams.get("TYPE") === "nflSchedule") { const back = (2026 - y) * 364 * 86400; return new Response(JSON.stringify({ nflSchedule: { week: "17", matchup: wk17.map((g) => ({ kickoff: String(g.kickoff - back), gameSecondsRemaining: "0", team: g.teams.map((id) => ({ id, hasPossession: "0" })) })) } })); }
+    return inner(u, i);
+  };
+  for (const [path, q = ""] of EVERY) { const r = await w.read(path, q); t.equal(r.status, 200, path + r.text.slice(0, 200)); t.equal(r.json.season, "2026", path); }
   w.mfl.restore();
 });
 

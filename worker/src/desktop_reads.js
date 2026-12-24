@@ -21,12 +21,14 @@
 //
 // Expected database cost is asserted in tests/desktop_reads.test.mjs (every statement uses an index).
 
-import { buildOptions, countLoaded, getRun, ownerExtensionEnabled, publicTerms as extensionTerms, readbackState, OPEN_STATES as EXT_OPEN } from "./owner_extension.js";
+import { buildOptions, countLoaded, getRun, ownerExtensionEnabled, publicTerms as extensionTerms, readbackState, OPEN_STATES as EXT_OPEN, CLAIM_STALE_MS } from "./owner_extension.js";
 import { evaluateOwnerMym, buildMymOptions, getMymRun, ownerMymEnabled, publicTerms as mymPublicTerms, teamMymCount, OPEN_STATES as MYM_OPEN } from "./owner_mym.js";
 import { checkMymEligibility } from "./mym_guard.js";
 import { buildAcquisitionIndex, acquisitionFor } from "./acquisition_index.js";
 import { ownerUsage } from "./owner_usage.js";
 import { checkRestructureWindow } from "./restructure_cap.js";
+import { usesThreeYearSpot, threeYearOnRoster, threeYearInFlight, checkThreeYearLimit } from "./three_year_limit.js";
+import { lineupLadderRung } from "./lineup_compliance.js";
 import { contractDeadlineUnixFromIso } from "./league_events_ladder.js";
 import { leagueIdsInBody } from "./write_door.js";
 import { homeLeagueId } from "./admin_authority.js";
@@ -51,17 +53,20 @@ const list = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 
 // ── the read-only environment ───────────────────────────────────────────────────────────────────────────────────────
 
-const stripSqlComments = (sql) => String(sql == null ? "" : sql).replace(/\/\*[\s\S]*?\*\//g, " ").replace(/--[^\n]*/g, " ").trim();
+// Quoted text and comments out, read left to right as SQLite does, so neither can hide a statement from the check below.
+const SQL_QUOTED = /'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|\/\*[\s\S]*?(?:\*\/|$)|--[^\n]*/g;
+const bareSql = (sql) => String(sql == null ? "" : sql).replace(SQL_QUOTED, (m) => (/^(\/\*|--)/.test(m) ? " " : " _ ")).trim();
 /** "read" | "ensure" (CREATE … IF NOT EXISTS, which is never sent) | "refused" */
 export function classifySql(sql) {
-  const q = stripSqlComments(sql).replace(/;\s*$/, "");
-  if (q.includes(";")) return "refused";
+  const q = bareSql(sql).replace(/;\s*$/, "");
+  if (/[;'"`]/.test(q)) return "refused";   // a second statement, or a quote that never closes
   if (/^SELECT\b/i.test(q)) return "read";
+  if (/^PRAGMA\s+table_info\s*\(\s*\w+\s*\)$/i.test(q)) return "read";   // a table's column names; every other PRAGMA is refused
   if (/^WITH\b/i.test(q)) return /\b(INSERT|UPDATE|DELETE|REPLACE)\b/i.test(q) ? "refused" : "read";
   if (/^CREATE\s+(TABLE|(UNIQUE\s+)?INDEX)\s+IF\s+NOT\s+EXISTS\b/i.test(q)) return "ensure";
   return "refused";
 }
-const refusedSql = (sql) => new Error(`read_only: refused a statement that is not a SELECT (${stripSqlComments(sql).slice(0, 24)}…)`);
+const refusedSql = (sql) => new Error(`read_only: refused a statement that is not a SELECT (${bareSql(sql).slice(0, 24)}…)`);
 
 /**
  * A D1 handle that can only read. SELECT is forwarded. "CREATE … IF NOT EXISTS" answers without being sent, so a table that isn't there
@@ -84,8 +89,9 @@ export function readOnlyDb(db) {
   };
 }
 
-// Settings a read never needs: message, webhook and AI credentials, and the administrator keys (so no key can widen an answer here).
-const DROPPED_SETTINGS = /TOKEN|WEBHOOK|SECRET|API_KEY$/i;
+// Settings a read never needs: message, webhook, repository and AI credentials, the test league's sign-in, and the administrator keys
+// (so no key can widen an answer here). DISCORD_BOT is the bot token's older name.
+const DROPPED_SETTINGS = /TOKEN|WEBHOOK|SECRET|PASSWORD|API_KEY$|_PAT$|^DISCORD_BOT$|^MFLTEST_/i;
 /** The same settings, with the database read-only and every other binding gone except the static asset store. */
 export function readOnlyEnv(env) {
   const out = {};
@@ -114,8 +120,8 @@ const couldNotRead = (reason) => /unavailable|unreadable|failed_to_load|guard_er
  * @param d {
  *   env (already read-only), url, path, corsHeaders, namedSeason, nowUnix(),
  *   activeSeason(league, env), useSeason(season), tradeCaller(body, fid, opts), subRequest(pathWithQuery) → {status, json},
- *   mflExportJson, parseSalariesExportByPlayer, reviewExtensionRequests, resolveContractDeadlineUtc, loadLivePendingProposals,
- *   waiverLimits, nflWeekFirstKickoffUnix }
+ *   mflExportJson, parseSalariesExportByPlayer, reviewExtensionRequests, resolveContractDeadlineUtc, tagDeadlineUtc(season),
+ *   loadLivePendingProposals, waiverLimits, nflWeekFirstKickoffUnix, unpricedBases, dropCapSeason(row, season, auctionStartUnix) }
  */
 export async function handleDesktopRead(d) {
   const out = (r) => readResponse(r.http, r.body, d.corsHeaders);
@@ -139,6 +145,7 @@ async function signedInOwner(d) {
   if (league !== s(homeLeagueId(d.env))) return { refusal: refuse(403, "league_not_served", "This service doesn't answer for that league.") };
   const askedFid = pad4(body.franchise_id || body.franchiseId || "");
   const r = await d.tradeCaller(body, askedFid, { allowAdminKey: false, defaultLeagueId: league });
+  if (!r.ok && r.http >= 500) return { refusal: unavailable(r.code, r.message) };
   if (!r.ok) return { refusal: refuse(r.http, r.code, r.code === "unauthenticated" ? "Sign in to MFL to see this." : r.message) };
   const c = r.caller;
   if (s(c.leagueId) !== league) return { refusal: refuse(400, "league_mismatch", "That request named two different leagues.") };
@@ -206,6 +213,25 @@ async function requestOnRecord({ read, enabled, openStates, terms, live, fid }) 
     ...(open || state === "released" ? { mfl_shows: t ? readbackState(live, t, parsed(row.prior_json)) : "unreadable" } : {}) };
 }
 
+/**
+ * The six three-year contracts, by the check the owner's submit makes (three_year_limit.js). A choice the team has no spot for, or whose
+ * count can't be read, moves from `options` to `not_available` with the reason, so `options` is only what could be sent now.
+ */
+async function withThreeYearLimit(d, { league, season, fid, pid }, opts, rosters) {
+  const termsFor = (o) => o.terms || (opts.options.find((x) => x.key === "ext2") || {}).terms;   // the loaded choice is the same length
+  if (!opts.options.some((o) => usesThreeYearSpot(termsFor(o)))) return { ...opts, not_available: [] };
+  const onRoster = rosters ? threeYearOnRoster(rosters, fid, pid) : null;
+  const inFlight = await threeYearInFlight(d.env.UPS_MFL_DB, { leagueId: league, season, playerId: pid }, fid, d.nowUnix() * 1000, CLAIM_STALE_MS).catch(() => null);
+  const options = [], not_available = [];
+  for (const o of opts.options) {
+    const v = checkThreeYearLimit(termsFor(o), onRoster, inFlight);
+    if (v.ok) options.push(o);
+    else not_available.push({ key: o.key, label: o.label, reason: v.reason, detail: s(v.detail).replace(/,? ?(so nothing was changed|Nothing was changed)\./, (m) => (m.startsWith(",") ? "." : "")) });
+  }
+  const why = options.length ? null : not_available[0];
+  return { ...opts, eligible: options.length > 0, options, not_available, ...(why ? { reason: why.reason, detail: why.detail } : {}) };
+}
+
 async function extension(d, who) {
   if (!who.pid) return refuse(400, "bad_request", "That request didn't name a player.");
   const { league, season, fid, pid } = who, at = new Date(d.nowUnix() * 1000).toISOString();
@@ -225,12 +251,13 @@ async function extension(d, who) {
     review[term] = canonical && canonical.term === term ? { canonical, eligibility: row.eligibility }
       : { canonical: null, reason: (row.pricing && row.pricing.reason) || "extension_pricing_unavailable", detail: row.pricing && row.pricing.detail };
   }
-  let loaded = null;
+  let loaded = null, rosters = null;   // one read for both team limits
   if (review["2YR"] && review["2YR"].canonical) {
     const r = await d.mflExportJson(season, league, "rosters", {}, { includeApiKey: true, useCookie: true }).catch(() => null);
-    loaded = { others: r && r.ok ? countLoaded(r.data, fid, pid) : null };
+    rosters = r && r.ok ? r.data : null;
+    loaded = { others: rosters ? countLoaded(rosters, fid, pid) : null };
   }
-  const opts = buildOptions(review, loaded);
+  const opts = await withThreeYearLimit(d, who, buildOptions(review, loaded), rosters);
   if (!opts.eligible && couldNotRead(opts.reason)) return unavailable(opts.reason, opts.detail || again);
   const live = rvs[0].rows[0].live || null, enabled = ownerExtensionEnabled(d.env, league);
   return answer(who, { player_id: pid, in_app_requests: enabled, ...opts, current: contractOf(live),
@@ -279,7 +306,8 @@ async function midYearPlayer(d, { league, season, fid, pid }) {
   if (!verdict.ok && verdict.reason === "not_your_player") return NOT_YOURS();
   if (!verdict.ok && verdict.http === 503) return { player_id: pid, status: "unavailable", reason: verdict.reason, detail: verdict.detail };
   const enabled = ownerMymEnabled(d.env, league);
-  return { player_id: pid, status: "ok", in_app_requests: enabled, ...buildMymOptions(facts, fid), current: contractOf(live),
+  return { player_id: pid, status: "ok", in_app_requests: enabled, current: contractOf(live),
+    ...await withThreeYearLimit(d, { league, season, fid, pid }, buildMymOptions(facts, fid), frs ? rosR.data : null),
     record: await requestOnRecord({ read: () => getMymRun(db, key), enabled, openStates: MYM_OPEN, terms: mymPublicTerms, live, fid }) };
 }
 
@@ -364,12 +392,50 @@ async function nextSeason(d, who) {
   }
   const mine = (rows) => list(rows).filter((x) => pad4(x && x.franchise_id) === who.fid);
   const rows = mine(v.rows).map((x) => ({ player_id: x.player_id || null, label: s(x.player), kind: s(x.kind), amount: Number(x.amount), applies_to_season: x.applies_to_season, date: s(x.dropped_at_iso), in_mfl: !!x.in_mfl }));
-  // recorded but not yet priced or placed: never folded into the total
+  const total = rows.reduce((a, x) => a + x.amount, 0);
+  // the ledger's own total for the team is the authority: if it stops being the plain sum of its rows, say nothing rather than a wrong figure
+  if (!Number.isFinite(total) || total !== (v.by_fid && v.by_fid[who.fid] ? Number(v.by_fid[who.fid].total) : 0)) return unavailable("adjustments_dont_add_up", "Next season's cap adjustments couldn't be added up reliably right now.");
+  const [cuts, lineup] = await Promise.all([undecidedCuts(d, who, v.auction_start_unix), lineupCharges(d, who, v.next_season)]);
+  const undecided = new Set((cuts || []).filter((x) => x.decision_pending).map((x) => `${x.player_id}|${x.date}`));
+  for (const x of rows) x.decision_pending = undecided.has(`${x.player_id}|${x.date}`);
+  // on record, but not in the ledger's total: never folded into it, and an amount nobody knows is null, never $0
   const waiting = [
-    ...mine(v.held_unpriced).map((x) => ({ player_id: s(x.player_id) || null, label: s(x.player), amount: null, date: s(x.dropped_at_iso), reason: "not_priced_yet" })),
+    ...(cuts || []).filter((x) => !x.decision_pending).map(({ decision_pending: _d, ...x }) => x),
     ...mine(v.needs_review).map((x) => ({ player_id: s(x.player_id) || null, label: s(x.player_name), amount: Number(x.penalty_amount) || null, date: "", reason: s(x.reason) || "needs_review" })),
+    ...(lineup || []),
   ];
-  return answer(who, { next_season: v.next_season, rows, total: rows.reduce((a, x) => a + x.amount, 0), waiting, complete: v.held_unpriced_read === true && waiting.length === 0 });
+  return answer(who, { next_season: v.next_season, rows, total, waiting, complete: !!cuts && !!lineup && waiting.length === 0 && !rows.some((x) => x.decision_pending) });
+}
+
+/** My cuts that count (or may count) next season and have no price yet, or whose price waits for the commissioner's cap-free decision. null = unreadable. */
+async function undecidedCuts(d, who, auctionStart) {
+  try {
+    const r = await d.env.UPS_MFL_DB.prepare(`SELECT player_id, player_name, dropped_at_unix, dropped_at_iso, penalty_amount, penalty_basis, penalty_exempt, capfree_review_status
+      FROM ups_drop_events WHERE season = ? AND league_id = ? AND franchise_id IN (?, ?) AND posted_to_mfl = 0`).bind(who.season, who.league, who.fid, String(Number(who.fid))).all();
+    const out = [];
+    for (const x of r.results) {
+      const year = d.dropCapSeason(x, Number(who.season), auctionStart);
+      if (year.ok && Number(year.applies_to_season) === Number(who.season)) continue;   // this season's money
+      const priced = Number(x.penalty_amount) > 0, row = { player_id: s(x.player_id) || null, label: s(x.player_name), date: s(x.dropped_at_iso) };
+      if (!priced && (d.unpricedBases.has(s(x.penalty_basis)) || (x.penalty_amount == null && Number(x.penalty_exempt) !== 1))) out.push({ ...row, amount: null, reason: "not_priced_yet", decision_pending: false });
+      else if (priced && s(x.capfree_review_status) === "pending") out.push({ ...row, decision_pending: true });
+    }
+    return out;
+  } catch (_) { return null; }
+}
+
+/** §G3: a confirmed lineup violation can carry cap money for next season. The commissioner enters it by hand and the ledger above doesn't list it. null = unreadable. */
+async function lineupCharges(d, who, nextYear) {
+  try {
+    const r = await d.env.UPS_MFL_DB.prepare("SELECT week, offense_no, penalty_json FROM ups_lineup_rulings WHERE season = ? AND league_id = ? AND fid = ? AND ruling = 'confirmed' ORDER BY week").bind(Number(who.season), who.league, who.fid).all();
+    const out = [];
+    for (const x of r.results) {
+      const pen = parsed(x.penalty_json), rung = pen ? null : lineupLadderRung(x.offense_no), money = Number(pen && pen.cap_k) || 0;
+      if (pen ? !(money > 0) || (pen.cap_season && Number(pen.cap_season) !== Number(nextYear)) : !!rung && !(rung.cap_k > 0)) continue;   // no cap money, or not next season's
+      out.push({ player_id: null, label: `Lineup violation, Week ${x.week}, offense ${x.offense_no}`, amount: money > 0 ? Math.round(money * 1000) : null, date: "", reason: "lineup_charge_entered_by_hand" });
+    }
+    return out;
+  } catch (_) { return null; }
 }
 
 // ── windows ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -379,27 +445,41 @@ async function nextSeason(d, who) {
 export const OPTION_FIRST_SEASON = 2027;
 const EVENTS = Object.freeze({ tag: "ups_tag_deadline", rookie: "ups_rookieextension_deadline", contract: "ups_contract_deadline" });
 
+const NO_AGREEMENT = "The league calendar and the date the league enforces don't agree, so no date is given.";
+
 async function windows(d, who) {
+  const next = String(Number(who.season) + 1);
   let rows;
   try {
-    const r = await d.env.UPS_MFL_DB.prepare("SELECT event, date FROM league_events WHERE nfl_season = ? AND event IN (?, ?, ?)").bind(who.season, EVENTS.tag, EVENTS.rookie, EVENTS.contract).all();
+    const r = await d.env.UPS_MFL_DB.prepare("SELECT event, date, nfl_season FROM league_events WHERE nfl_season IN (?, ?) AND event IN (?, ?, ?)").bind(who.season, next, EVENTS.tag, EVENTS.rookie, EVENTS.contract).all();
     rows = r && Array.isArray(r.results) ? r.results : null;
   } catch (_) { rows = null; }
   if (!rows) return unavailable("league_calendar_unreadable", "The league calendar couldn't be read. Try again in a moment.");
-  const now = d.nowUnix();
+  const now = d.nowUnix(), notes = {};
+  const window = (day, closes, event) => ({ closes_on: day, closes_unix: closes, deadline_passed: now > closes, calendar_event: event });
   // The calendar stores the last DAY of each window (through the end of that day, ET). It has no opening dates, so none is given.
-  const from = (event) => {
-    const day = s((rows.find((x) => x.event === event) || {}).date).slice(0, 10), closes = contractDeadlineUnixFromIso(day);
-    return closes ? { closes_on: day, closes_unix: closes, deadline_passed: now > closes, calendar_event: event } : null;
+  const from = (event, season = who.season) => {
+    const day = s((rows.find((x) => x.event === event && s(x.nfl_season) === season) || {}).date).slice(0, 10), closes = contractDeadlineUnixFromIso(day);
+    return closes ? window(day, closes, event) : null;
   };
+  // The tag and rookie-extension checks lock at the first second of the next day, worked out from Memorial Day. A calendar row that says
+  // otherwise can't be shown as the deadline: no date is given.
+  const locks = (season) => { const t = d.tagDeadlineUtc(season); return t && Number.isFinite(t.getTime()) ? Math.floor(t.getTime() / 1000) - 1 : null; };
+  const agreed = (key, w, season) => { if (!w || w.closes_unix === locks(season)) return w; notes[key] = NO_AGREEMENT; return null; };
+  // A rookie contract in its final year stays extendable past September, to the NEXT season's rookie deadline (extension_eligibility.js R6).
+  const lastDay = locks(next), listed = from(EVENTS.rookie, next);
+  const finalYearRookie = listed ? agreed("extension_final_year_rookie", listed, next)
+    : lastDay ? window(new Date(lastDay * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" }), lastDay, null) : null;
   const contract = from(EVENTS.contract);
   return answer(who, { now_unix: now, windows: {
-    tag: from(EVENTS.tag),
+    tag: agreed("tag", from(EVENTS.tag), who.season),
     restructure: contract,
-    extension_expired_rookie: from(EVENTS.rookie),
+    extension_expired_rookie: agreed("extension_expired_rookie", from(EVENTS.rookie), who.season),
+    // every other player in his final year: a pickup or trade after this date opens its own four-week window (the extension answer decides)
     extension_final_year: contract && await enforcedExtensionDeadline(d, who, contract, now),
+    extension_final_year_rookie: finalYearRookie,
     rookie_option: Number(who.season) >= OPTION_FIRST_SEASON ? contract : null,
-  }, notes: { rookie_option: Number(who.season) >= OPTION_FIRST_SEASON ? "Due by the contract deadline." : `First used in ${OPTION_FIRST_SEASON}, by the 2025 class.` } });
+  }, notes: { ...notes, rookie_option: Number(who.season) >= OPTION_FIRST_SEASON ? "Due by the contract deadline." : `First used in ${OPTION_FIRST_SEASON}, by the 2025 class.` } });
 }
 
 /** The final-year extension check uses an exact time on that day when the commissioner has set one: show it, so the two agree. */

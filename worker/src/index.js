@@ -53725,7 +53725,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
 
         // HELD drops: recorded unpriced (an MFL read failed when they were recorded), so not in `rows` — they carry no amount
         // yet. Listed so the next-season ledger never reads as complete while one waits; the scanner prices them.
-        let nsHeld = [], nsHeldRead = true;
+        let nsHeld = [];
         try {
           const hq = await env.UPS_MFL_DB.prepare(
             `SELECT player_id, player_name, franchise_id, franchise_name, ledger_key, dropped_at_iso FROM ups_drop_events
@@ -53735,12 +53735,12 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           nsHeld = ((hq && hq.results) || []).map((h) => ({ player_id: safeStr(h.player_id), player: safeStr(h.player_name),
             franchise_id: padFranchiseId(h.franchise_id), franchise_name: safeStr(h.franchise_name), ledger_key: safeStr(h.ledger_key),
             dropped_at_iso: safeStr(h.dropped_at_iso), amount: null, status: "held_unpriced" }));
-        } catch (_) { nsHeld = []; nsHeldRead = false; }
+        } catch (_) { nsHeld = []; }
         return jsonNoStore(200, {
           ok: true, season: nsSeason, next_season: nsSeasonNum + 1, league_id: nsLeague,
           auction_start_unix: nsStart.unix, auction_start_source: nsStart.source,
           by_fid: byFid, rows: nsRows, needs_review: nsReview,
-          held_unpriced: nsHeld, held_unpriced_read: nsHeldRead,   // false: the list couldn't be read, so an empty one proves nothing
+          held_unpriced: nsHeld,
           grand_total: nsRows.reduce((a, r) => a + r.amount, 0),
         });
       }
@@ -61846,8 +61846,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             const res = await upsWorker.handleFetch(new Request(new URL(pathAndQuery, url.origin), { method: "GET" }), env, ctx);
             return { status: res.status, json: await res.json().catch(() => null) };
           },
-          mflExportJson, parseSalariesExportByPlayer, reviewExtensionRequests, resolveContractDeadlineUtc, loadLivePendingProposals,
-          waiverLimits: _wvWaiverLimits, nflWeekFirstKickoffUnix,
+          mflExportJson, parseSalariesExportByPlayer, reviewExtensionRequests, resolveContractDeadlineUtc, tagDeadlineUtc: getTagDeadlineUtc,
+          loadLivePendingProposals, waiverLimits: _wvWaiverLimits, nflWeekFirstKickoffUnix, unpricedBases: DROP_UNPRICED_BASES, dropCapSeason: _bucketDropRow,
         });
       }
 
@@ -63878,6 +63878,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
       try {
         console.warn("[worker.fetch outer catch]", e?.stack || e?.message || String(e));
       } catch (_) {}
+      // GET /api/read/* says only that it couldn't be read, and is never cached
+      if (isReadPath(new URL(request.url).pathname)) return readResponse(503, { ok: false, status: "unavailable", reason: "read_failed", message: "This couldn't be read right now. Try again in a moment." }, { "Access-Control-Allow-Origin": "*" });
       return new Response(
         JSON.stringify({
           ok: false,
