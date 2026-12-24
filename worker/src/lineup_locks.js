@@ -13,6 +13,7 @@
 //   - his NFL team has no game, or he has no team -> no lock (a bye or a free agent; MFL itself refuses a bye-week starter)
 //   - schedule, MFL's lineup or his team can't be read once games have started -> refused: "couldn't be checked"
 // The schedule is MFL's (it follows the NFL's changes); ESPN's is used only when MFL's can't be read. Nothing here writes anything.
+import { credentialSafeFetch as fetch } from "./mfl_session_guard.js";   // the owner's sign-in goes to MFL and nowhere else
 import { espnUrl, normalizeScoreboard } from "./nfl_scoreboard.js";
 
 const str = (v) => (v == null ? "" : String(v)).trim();
@@ -129,13 +130,13 @@ async function read(fetchImpl, url, init, use, { limitMs, pausesMs }) {
 }
 
 // The check itself. cookie: the owner's own MFL sign-in header, so MFL answers as that owner. Returns { ok: true, state } or a refusal.
-// The lineup is always read fresh. The schedule may be a minute old and the player list an hour (Cloudflare's cache, good answers only).
+// `fetch` is the guarded one, so the sign-in only ever reaches MFL. The lineup is always read fresh. The schedule may be a minute old and the player list an hour (Cloudflare's cache, good answers only).
 export async function checkLineupLocks({ season, leagueId, week, franchiseId, starters, cookie }, { fetchImpl = fetch, now = Date.now, limitMs = LIMIT_MS, pausesMs = PAUSES_MS } = {}) {
   const yr = encodeURIComponent(str(season)), wk = encodeURIComponent(str(week)), lid = encodeURIComponent(str(leagueId)), o = { limitMs, pausesMs };
   if (!/^20\d\d$/.test(yr) || !(Number(week) >= 1)) return unverified("week");
   const headers = { "User-Agent": "upsmflproduction-worker", Accept: "application/json" };
   const kept = (ttl) => ({ headers, cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": ttl, "300-599": -1 } } });
-  const mine = { headers: { ...headers, ...(cookie ? { Cookie: cookie } : {}) }, redirect: "manual", cf: { cacheTtl: 0, cacheEverything: false } };
+  const mine = { headers: { ...headers, ...(cookie ? { Cookie: cookie } : {}) }, cf: { cacheTtl: 0, cacheEverything: false } };
   let source = "mfl", schedule = await read(fetchImpl, () => `https://api.myfantasyleague.com/${yr}/export?TYPE=nflSchedule&W=${wk}&JSON=1`, kept(60), (j) => scheduleFromMfl(j, season, week), o);
   if (!schedule) {
     source = "espn";
