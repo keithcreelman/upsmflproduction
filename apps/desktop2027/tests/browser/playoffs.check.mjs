@@ -1,0 +1,113 @@
+// The Playoffs tab in a real browser, with the switch-on lines applied. This season is a made-up league; past seasons are read from the league's saved
+// records at test time and never written down here.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {loadTools,runAxe,THEMES} from './harness.mjs';
+import {playoffsServer} from '../lib/playoffs_server.mjs';
+import {league,liveWeek} from '../lib/playoffs_league.mjs';
+import {readPlayoffHistory} from '../../scripts/lib/playoffs_history_snapshot.mjs';
+import {APP} from '../lib/files.mjs';
+const tools=loadTools(),history=readPlayoffHistory(APP),T=Date.parse;
+const bits={championship:[0,1,0,0,1,0,0],hawktuah:[1,0,0,1,0,0,1]},{ids}=league();
+const own=(s,change)=>{change?.(s);return {snapshot:s,history};};
+const read=(week,at)=>({week,readAt:T(at)});
+const copies={
+ before:own(league({through:14,bits}).s,s=>{s.postseason=null;s.seeds=null;s.seedDetail=null;}),
+ live:own(league({through:14,bits}).s,s=>{s.liveWeek={...liveWeek(ids,15,{[ids[2]]:100.4,[ids[5]]:90.2,[ids[3]]:80.1,[ids[4]]:70.3,[ids[8]]:60.5}),readAt:T('2026-12-20T20:10:00Z')};}),
+ round2:own(league({through:15,bits}).s,s=>{s.resultReads=[read(15,'2026-12-22T15:00:00Z')];}),
+ over:own(league({through:17,bits}).s,s=>{s.resultReads=[read(15,'2027-01-09T15:00:00Z'),read(16,'2027-01-09T15:00:00Z'),read(17,'2027-01-05T15:00:00Z')];}),
+ tied:own(league({through:17,bits,scores:(week,seed,won,g)=>g==='final'?111.1:won?120+seed:90+seed}).s,s=>{s.resultReads=[15,16,17].map(w=>read(w,'2027-01-09T15:00:00Z'));}),
+ nohistory:{snapshot:league({through:15,bits}).s,history:null}};
+const NOW={before:'2026-12-10T15:00:00Z',live:'2026-12-20T20:12:00Z',round2:'2026-12-23T15:00:00Z',missing:'2026-12-27T20:00:00Z',over:'2027-01-05T16:00:00Z',tied:'2027-01-10T16:00:00Z',nohistory:'2026-12-23T15:00:00Z'};
+const env=playoffsServer(copies);
+let browser,base;
+async function open(state,{part='',width=1440,theme='light',me=ids[2]}={}){
+ env.use(state==='missing'?'round2':state);const ctx=await browser.newContext({viewport:{width,height:900}}),page=await ctx.newPage(),errors=[],outside=[];
+ page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('request',r=>{if(!r.url().startsWith(base+'/'))outside.push(r.url());});
+ await page.clock.setFixedTime(new Date(NOW[state]));
+ await page.addInitScript(([theme,who])=>{localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'}));localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(who));},[theme,me]);
+ await page.goto(base+'/#/game-day/playoffs'+part);await page.waitForFunction(()=>window.__upsReady===true);await page.locator('.po').waitFor();
+ return {page,close:async()=>{assert.deepEqual([errors,outside],[[],[]],state+part);await ctx.close();}};
+}
+const checked=(name,fn)=>test(name,{skip:!tools},fn);
+test.before(async()=>{if(!tools)return;await new Promise(r=>env.server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+env.server.address().port;browser=await tools.pw.chromium.launch();});
+test.after(async()=>{await browser?.close();await new Promise(r=>env.server.close(()=>r()));});
+const STATES=[['before'],['live'],['round2'],['missing'],['over'],['tied'],['nohistory'],['round2','/2025'],['round2','/2010'],['round2','/2012']];
+const small=page=>page.evaluate(()=>[...document.querySelectorAll('.po *')].filter(e=>[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim())&&e.getClientRects().length&&parseFloat(getComputedStyle(e).fontSize)<12).map(e=>e.className+': '+e.textContent.slice(0,30)));
+
+checked('every state in every theme: no accessibility finding, no sideways page scroll, no text under 12 px, no build word',async()=>{
+ for(const [state,part=''] of STATES)for(const theme of THEMES)for(const width of theme==='hc'?[1280]:[1440,768,375,320]){
+  const {page,close}=await open(state,{part,theme,width}),at=[state+part,theme,width].join(' '),text=await page.locator('.po').innerText();
+  assert.doesNotMatch(text,/\bverified\b|\bsnapshot\b|\bundefined\b|\bNaN\b|\bnull\b|Infinity|\[object|\bodds\b|\bchances?\b|#\d{3,}/i,at);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),at+' scrolls sideways');
+  assert.deepEqual(await small(page),[],at);
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.po-row,.po .dt td')].filter(e=>e.scrollHeight>e.clientHeight+1&&e.clientHeight).map(e=>e.textContent.slice(0,40))),[],at+' cuts text off');
+  if(width===1440||width===320)assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[],at);
+  await close();
+ }
+});
+checked('provisional and official are different words and different borders; nothing live is called won',async()=>{
+ const {page,close}=await open('over'),card=id=>page.locator('[data-game="championship-'+id+'"]');
+ assert.match(await card('g1').innerText(),/Official/);assert.match(await card('final').innerText(),/Provisional/);assert.doesNotMatch(await card('final').innerText(),/Champion\n|Official/);
+ const border=l=>l.evaluate(e=>getComputedStyle(e).borderBottomStyle);assert.equal(await border(card('g2')),'solid');assert.equal(await border(card('final')),'dashed');
+ assert.match(await page.locator('#po-championship').innerText(),/Provisional winner/);assert.match(await page.locator('#po-championship').innerText(),/Week 17 is provisional\. Scoring corrections can change it until Thursday morning/);await close();
+ const live=await open('live');assert.equal(await live.page.locator('.po-won').count(),0);assert.match(await live.page.locator('.po-top').innerText(),/Week 15 is live\. Nothing is final/);
+ assert.match(await live.page.locator('[data-game="hawktuah-g1"]').innerText(),/Not started/);await live.close();
+});
+checked('a tied title game has no champion and names no rule the league doesn’t have',async()=>{
+ const {page,close}=await open('tied');assert.match(await page.locator('[data-game="championship-final"]').innerText(),/Tied[\s\S]*no rule yet/);
+ assert.equal(await page.locator('[data-game="championship-final"] .is-won').count(),0);assert.match(await page.locator('#po-payouts').innerText(),/UPS champion[\s\S]*?Tied\. The league has no rule for that yet/);await close();
+});
+checked('missing scores show as not available, never as zero, and no line or winner follows',async()=>{
+ const {page,close}=await open('missing'),semi=page.locator('[data-game="championship-g4"]');assert.match(await semi.innerText(),/Scores not available/);assert.equal(await semi.locator('.po-score').count(),0);
+ assert.match(await page.locator('.po').innerText(),/Scores aren’t available for some games/);assert.match(await page.locator('[data-game="championship-final"]').innerText(),/Semifinal winner/);await close();
+});
+checked('lines join each winner’s row to the next game, and yours is the heavier one',async()=>{
+ const {page,close}=await open('over'),lines=await page.evaluate(()=>{const box=document.querySelector('#po-championship .po-rounds'),B=box.getBoundingClientRect();return {all:[...box.querySelectorAll('.po-line')].map(p=>{const a=p.getPointAtLength(0),b=p.getPointAtLength(p.getTotalLength());return [a,b].map(q=>({x:q.x+B.left,y:q.y+B.top}));}),mine:box.querySelectorAll('.po-line.is-mine').length,rows:[...box.querySelectorAll('[data-team]')].map(r=>{const q=r.getBoundingClientRect();return {team:r.dataset.team,top:q.top,bottom:q.bottom,left:q.left,right:q.right};})};});
+ assert.equal(lines.all.length,6);assert.ok(lines.mine>0);
+ for(const [a,b] of lines.all){const from=lines.rows.find(r=>a.y>r.top&&a.y<r.bottom&&Math.abs(a.x-r.right)<8),to=lines.rows.find(r=>b.y>r.top&&b.y<r.bottom&&Math.abs(b.x-r.left)<8);assert.ok(from&&to,'a line starts or ends away from a team');assert.equal(from.team,to.team);}
+ await close();
+});
+checked('My Stakes covers games left, places, picks, other games and money; who earned a pick and who holds it are separate',async()=>{
+ const {page,close}=await open('round2'),text=await page.locator('#po-stakes').innerText();
+ for(const word of ['Games left','Where you can finish','Prize money','rookie picks','Other games that matter to you','You earn (your own first)','You hold (Round 1)'])assert.ok(text.includes(word),word);
+ const heads=await page.locator('#po-draft th').allInnerTexts();assert.ok(heads.some(t=>t.trim()==='Earned by')&&heads.some(t=>t.trim()==='Held by'));await close();
+});
+checked('a game opens its details, the keyboard can close it, and focus comes back to the game',async()=>{
+ const {page,close}=await open('round2'),card=page.locator('[data-game="championship-g4"]');await card.focus();await page.keyboard.press('Enter');
+ const box=page.getByRole('dialog');await box.waitFor();assert.match(await box.innerText(),/Winner goes to[\s\S]*Loser goes to[\s\S]*If it’s tied/);assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+ await page.keyboard.press('Escape');await box.waitFor({state:'detached'});assert.equal(await page.evaluate(()=>document.activeElement.dataset.game),'championship-g4');await close();
+});
+checked('past seasons open from the list and the address, keep their place, and show that season’s champion',async()=>{
+ const {page,close}=await open('round2');await page.locator('[data-fk="po:season"]').selectOption('2010');assert.match(page.url(),/#\/game-day\/playoffs\/2010$/);
+ const first=history.seasons[0];let hero=await page.locator('.po-hero').innerText();assert.ok(hero.includes(first.champion.owner)&&hero.includes(first.teams[first.champion.franchiseId].name));
+ assert.equal(await page.evaluate(()=>document.activeElement.dataset.fk),'po:season');
+ await page.reload();await page.waitForFunction(()=>window.__upsReady===true);assert.equal(await page.locator('[data-fk="po:season"]').inputValue(),'2010');
+ assert.equal(await page.locator('#po-champions tbody tr').count(),16);
+ for(const s of history.seasons){await page.locator('[data-fk="po:season"]').selectOption(String(s.season));hero=await page.locator('.po-hero').innerText();assert.ok(hero.includes(s.champion.owner)&&hero.includes(s.teams[s.champion.franchiseId].name),String(s.season));}
+ await page.locator('[data-fk="po:season"]').selectOption('2026');assert.match(page.url(),/#\/game-day\/playoffs$/);await close();
+});
+checked('without the past seasons file the tab says so and still shows this season',async()=>{
+ const {page,close}=await open('nohistory');assert.match(await page.locator('#po-champions').innerText(),/Past seasons aren’t available here/);assert.equal(await page.locator('[data-fk="po:season"] option').count(),1);assert.equal(await page.locator('.po-side').count(),2);await close();
+});
+checked('the holder list changes with the point in time picked, and an unproven holder reads as not saved',async()=>{
+ const {page,close}=await open('round2',{part:'/2025'}),held=()=>page.locator('#po-draft [data-column="holder"]').allInnerTexts(),end=await held();
+ await page.locator('[data-fk="po:moment"]').selectOption({label:'When the pick was made'});const made=await held();assert.notDeepEqual(made,end);
+ await page.locator('[data-fk="po:season"]').selectOption('2012');assert.ok((await held()).some(t=>/Not in the saved records/.test(t)));await close();
+});
+checked('a player opens the shared Player Profile from a game and from a past draft, and focus comes back',async()=>{
+ const {s}=league({through:15,bits}),week=s.postseasonLineups.rows.find(r=>r.week===15&&r.franchiseId===ids[2]),other=s.postseasonLineups.rows.find(r=>r.week===15&&r.franchiseId===ids[5]);
+ for(const r of [week,other])r.players=s.rosters.rows.filter(p=>p.franchiseId===r.franchiseId).slice(0,4).map((p,i)=>({playerId:p.playerId,points:r.points/(i+2),status:'starter'}));
+ const drafted=history.seasons.at(-1).draft.rows[0].player,row=s.rosters.rows.find(p=>p.franchiseId===ids[9]);s.rosters.rows.push({...row,playerId:drafted.id,name:'Sample Rookie'});
+ copies.round2.snapshot=s;
+ const {page,close}=await open('round2'),profile=page.locator('.pp-nm').first();
+ await page.locator('[data-game="championship-g1"]').click();const player=page.getByRole('dialog').locator('[data-player]').first();const name=await player.innerText();await player.click();await profile.waitFor();assert.ok((await profile.innerText()).includes(name.split(' ').at(-1)));
+ await page.keyboard.press('Escape');await page.keyboard.press('Escape');await page.getByRole('dialog').first().waitFor({state:'detached'});
+ await page.locator('[data-fk="po:season"]').selectOption('2025');const pick=page.locator('#po-draft [data-player]').first();await pick.click();await profile.waitFor();await page.keyboard.press('Escape');
+ assert.equal(await page.evaluate(()=>document.activeElement.dataset.player),drafted.id);await close();
+});
+checked('on a phone one bracket shows at a time, yours first, and the buttons are 44 px or taller',async()=>{
+ const {page,close}=await open('round2',{width:375,me:ids[8]}),seen=()=>page.evaluate(()=>[...document.querySelectorAll('.po-side')].filter(e=>e.getClientRects().length).map(e=>e.id));
+ assert.deepEqual(await seen(),['po-hawktuah']);await page.getByRole('button',{name:'UPS Championship',exact:true}).click();assert.deepEqual(await seen(),['po-championship']);
+ assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.po button,.po select,.po summary')].filter(e=>e.getClientRects().length&&e.getBoundingClientRect().height<43.5).map(e=>e.textContent.slice(0,30))),[]);await close();
+});
