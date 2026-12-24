@@ -26,13 +26,15 @@ export const choice=(label,name,options,value,change,{hide=false}={})=>h('div',{
  options.map(([v,t])=>h('button',{type:'button',class:'ubtn sm','aria-pressed':String(v===value),'data-fk':name+':'+v,on:{click:()=>change(v)}},t)));
 export const pick=(id,label,options,value,change)=>h('label',{class:'fo-field',for:id},label,h('select',{id,class:'field',on:{change:e=>change(e.target.value)}},options.map(([v,t])=>h('option',{value:v,selected:String(v)===String(value)},t))));
 
+/** On every row, total and dialog that practice made or changed. Words, not a color, so it can't be taken for a 2026 result. */
+export const practiceTag=(text='Practice')=>h('b',{class:'lr-tag'},text);
 /**
  * The strip that says this is a replay, always in view of what it drives, with its clock.
  * times: every moment something happened (ms). days: the days to jump to. onMove() after the clock moved; onStop() once it stops.
  */
 const LONGEST=1000;   // a hidden tab wakes up late; the replay goes on from where it was instead of jumping
 export function createReplay({name,from,to,speeds,start,times,days,jump='Choose a day'}){
- const clock=replayClock({from,to,speed:speeds[start][2],at:from}),listeners=new Set();let last=0,timer=null,drawn=null,speed=speeds[start][0];
+ const clock=replayClock({from,to,speed:speeds[start][2],at:from}),listeners=new Set();let last=0,timer=null,drawn=null,practicing=false,speed=speeds[start][0];
  const tell=()=>{for(const fn of [...listeners])if(fn()===false)listeners.delete(fn);if(!listeners.size)stop();paint();};
  const stop=()=>{clearInterval(timer);timer=null;clock.pause();};
  const run=()=>{const now=Date.now(),past=Math.min(LONGEST,now-last);last=now;if(document.hidden)return;clock.tick(past);tell();if(!clock.playing)stop();};
@@ -40,18 +42,17 @@ export function createReplay({name,from,to,speeds,start,times,days,jump='Choose 
  const pause=()=>{stop();paint();};
  const go=ms=>{clock.go(ms);tell();};
  function paint(){
-  if(!drawn)return;const {time,button,next}=drawn;time.textContent=when(clock.at);button.textContent=clock.playing?'Pause':clock.ended?'Start over':'Play';next.disabled=clock.ended;
+  if(!drawn)return;const {time,button,next,badge,node}=drawn;badge.textContent=practicing?'Practice, not the 2026 results':'Replay of 2026';node.setAttribute('aria-label',practicing?'Practice':'Replay');time.textContent=when(clock.at);button.textContent=clock.playing?'Pause':clock.ended?'Start over':'Play';next.disabled=clock.ended;
  }
  function strip(...more){
   const time=h('strong',{class:'num'}),button=h('button',{type:'button',class:'ubtn pri','data-fk':'replay-play',on:{click:()=>clock.playing?pause():clock.ended?(go(from),play()):play()}}),
    next=h('button',{type:'button',class:'ubtn','data-fk':'replay-next',on:{click:()=>{const t=nextMoment(times,clock.at);pause();go(t??to);}}},'Next event');
-  drawn={time,button,next};
-  const node=h('section',{class:'lr-replay','aria-label':'Replay'},h('div',{class:'lr-replay-head'},h('b',{class:'lr-badge'},'Replay of 2026'),time),
+  const badge=h('b',{class:'lr-badge'}),node=h('section',{class:'lr-replay'},h('div',{class:'lr-replay-head'},badge,time),
    h('div',{class:'lr-replay-tools'},button,next,pick('lr-speed','Speed',speeds.map(([v,t])=>[v,t]),speed,v=>{speed=v;clock.setSpeed(speeds.find(s=>s[0]===v)[2]);}),
     days?.length>1?pick('lr-day','Go to',[['',jump],...days.map(d=>[d.at,d.label])],'',v=>{if(v){pause();go(Number(v));}}):null,more));
-  paint();return node;
+  drawn={time,button,next,badge,node};paint();return node;
  }
- return {name,clock,strip,play,pause,go,watch(fn){listeners.add(fn);return ()=>listeners.delete(fn);}};
+ return {name,clock,strip,play,pause,go,practice(on){practicing=on;paint();},watch(fn){listeners.add(fn);return ()=>listeners.delete(fn);}};
 }
 /** Places to jump to: the opening, then 8 AM Eastern on each later day. */
 export function dayJumps(from,to){
@@ -89,7 +90,7 @@ const OUTCOME={confirmed:'confirmed',refused:'refused',not_confirmed:'not_confir
 const PRACTICE='Practice only. Nothing went to MFL.';
 /** Review, one press, a receipt: the app's one action window. practice(): sends to the stand-in; without it the last step says that sending is off. */
 export function finalStep({title,lines,confirm,opener,practice=null,after}){
- return openAction({title,confirm,opener,review:[h('ul',{class:'kit-lines'},lines.map(t=>h('li',null,t))),h('p',{class:'muted'},practice?'This is a practice step. Nothing goes to MFL.':'Sending is switched off in this version, so the last step changes nothing.')],
+ return openAction({title:practice?'Practice: '+title:title,confirm,opener,review:[h('ul',{class:'kit-lines'},lines.map(t=>h('li',null,t))),h('p',{class:'muted'},practice?'This is a practice step. Nothing goes to MFL.':'Sending is switched off in this version, so the last step changes nothing.')],
   run:async()=>{
    if(!practice)return {outcome:canSend()?'refused':'sending_off'};
    const r=await practice();after?.(r);
