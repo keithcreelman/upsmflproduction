@@ -18,6 +18,7 @@
 //   3. budget-exhaustion wrap-up call with tool_choice "none" — a tool-happy
 //      model can never loop past the turn budget without producing a reply.
 import leagueContextMd from "../../docs/league_context_v1.md";
+import { PRIVATE_TABLE } from "./owner_store.js";
 
 const LEAGUE_CONTEXT_TEXT = String(leagueContextMd || "");
 
@@ -47,6 +48,10 @@ const EMPTY_DRAFT = {
   pass_yes_count: 7, deadline_utc: "", category: "rules",
 };
 
+// Owners' private saved items (owner_store.js). SQL has no way to read a table without writing its name, so a query that names it anywhere is
+// refused, and the table is never listed or described.
+const isPrivateTable = (text) => safeStr(text).toLowerCase().includes(PRIVATE_TABLE);
+
 // ── SQL guard ───────────────────────────────────────────────────────────
 // Exported for the sql-test harness. SELECT/WITH first token is NOT enough:
 // SQLite allows `WITH x AS (...) DELETE FROM ...`, so write/DDL keywords are
@@ -62,6 +67,7 @@ export function guardSql(raw) {
   if (!/^\s*(select|with)\b/i.test(q)) return { error: "must start with SELECT or WITH" };
   const bad = q.match(/\b(insert|update|delete|drop|alter|create|replace|attach|detach|pragma|vacuum|reindex)\b/i);
   if (bad) return { error: `write/DDL keyword '${bad[1]}' not allowed` };
+  if (isPrivateTable(q)) return { error: "that table is private to its owner" };
   if (!/\blimit\s+\d+/i.test(q)) q += ` LIMIT ${SQL_ROW_CAP}`;
   return { ok: true, query: q };
 }
@@ -258,7 +264,7 @@ async function callModel(env, model, body, remainingMs) {
 }
 
 // ── Tool execution ──────────────────────────────────────────────────────
-async function executeTool(env, sessionId, block, state) {
+export async function executeTool(env, sessionId, block, state) {
   const name = safeStr(block.name);
   const input = block.input || {};
   try {
@@ -269,12 +275,13 @@ async function executeTool(env, sessionId, block, state) {
            AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf%' AND name NOT LIKE 'd1_%'
          ORDER BY name`
       ).all();
-      return JSON.stringify((results || []).map((r) => r.name));
+      return JSON.stringify((results || []).map((r) => r.name).filter((n) => !isPrivateTable(n)));
     }
     if (name === "describe_table") {
       const table = safeStr(input.table);
       await setStatusText(env, sessionId, `inspecting table ${table}…`);
       if (!/^[A-Za-z0-9_]+$/.test(table)) return { error: "invalid table name" };
+      if (isPrivateTable(table)) return { error: "that table is private to its owner" };
       const exists = await env.UPS_MFL_DB.prepare(
         `SELECT name FROM sqlite_master WHERE type='table' AND name = ?`
       ).bind(table).first();
