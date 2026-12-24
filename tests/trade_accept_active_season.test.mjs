@@ -58,8 +58,8 @@ const payload = ({ season = "2026", ext, tagged } = {}) => ({
 const post = (env, path, tok, body) => callWorker(env, "POST", `${path}?MFL_USER_ID=${tok}`, { body });
 const offer = (env, p, q) => post(env, "/trade-offers" + (q || ""), "tok-B", { league_id: "74598", season: p.season, from_franchise_id: "0001", to_franchise_id: "0002", message: "", payload: p });
 // Accept bodies, none with ?YEAR= in the URL: desktop, phone, and the draft hub (which names no season at all).
-// NOT the desktop's exact body for a trade with an extension: trade_workbench.js also repeats the extension list in
-// offer_extension_requests, and the worker refuses the doubled list (409 payload_mismatch) on ANY date. The KNOWN test below pins that.
+// The desktop's exact body also repeats the extension list in offer_extension_requests: tests/trade_accept_repeated_extension.test.mjs
+// drives the real page, and the test below checks it on both sides of New Year.
 const accepts = {
   desktop: (env, id, p) => post(env, "/trade-offers/action", "tok-C", { league_id: "74598", season: p.season, offer_id: id, proposal_id: id, trade_id: id, action: "ACCEPT", acting_franchise_id: "0002", payload: p,
     offer_from_franchise_id: "0001", offer_to_franchise_id: "0002", direct_mfl: true }),
@@ -131,12 +131,16 @@ for (const [label, w] of DAYS) {
     const { env } = world(w), r = await compliance(env, named, { extension_requests: EXT("2027") });
     t.deepEqual(r.json.compliance.extension_skipped, [{ player_id: "14056", reason: "wrong_season" }]);
   });
-  test("KNOWN, not a season problem: the desktop's doubled extension list is refused as payload_mismatch, in August too", async () => {
+  test("the desktop's own accept, which states the extension list twice, goes through and the extension is applied once, in August too", async () => {
     for (const now of [w.now, "2026-08-20T16:00:00Z"]) {
       const { env, mfl } = world({ now }), p = payload({ ext: true });
       const sent = await offer(env, p); t.ok(sent.status < 300, sent.text.slice(0, 300));
-      const r = await post(env, "/trade-offers/action", "tok-C", { league_id: "74598", season: "2026", trade_id: lastId(mfl), action: "ACCEPT", acting_franchise_id: "0002", payload: p, offer_extension_requests: p.extension_requests });
-      t.deepEqual([r.status, r.json.code], [409, "payload_mismatch"], now); t.equal(mfl.st.done.length, 0);
+      const body = { league_id: "74598", season: "2026", trade_id: lastId(mfl), action: "ACCEPT", acting_franchise_id: "0002", payload: p, offer_extension_requests: p.extension_requests };
+      const changed = await post(env, "/trade-offers/action", "tok-C", { ...body, offer_extension_requests: [{ ...p.extension_requests[0], new_TCV: 40000 }] });
+      t.deepEqual([changed.status, changed.json.code, mfl.st.done.length], [409, "payload_mismatch", 0], "a second list that differs is still refused");
+      const r = await post(env, "/trade-offers/action", "tok-C", body);
+      t.equal(r.status, 200, r.text.slice(0, 400)); t.deepEqual([mfl.st.done.length, mfl.writes("salaries").length], [1, 1], now);
+      t.equal(mfl.st.salaries[0].contractYear, "3", "the extension reached MFL");
     }
   });
   test("MFL can't say which season is active: the extension is refused, and an offer or accept answers 503 and sends nothing", async () => {
