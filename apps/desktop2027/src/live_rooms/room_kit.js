@@ -98,5 +98,13 @@ export function finalStep({title,lines,confirm,opener,practice=null,after}){
    return {outcome:OUTCOME[r.step],title,message:r.why??PRACTICE,lines:r.why?[PRACTICE]:[]};
   }});
 }
+/** What a check found, in words. x: the request after it. */
+const FOUND={confirmed:'confirmed.',not_made:'it never reached MFL. Nothing was changed.',refused:'MFL didn’t accept it. Nothing was changed.'};
+/** The buttons beside something that isn't confirmed: check MFL again and, when the send itself never ended, stop it first. Neither ever sends. done(x, text) after. */
+export function settleButtons(r,desk,done){
+ const go=run=>async()=>{const x=await run(r.id);done(x,FOUND[x.step]??(x.stuck?'still not confirmed. It may still arrive.':'still not confirmed.'));};
+ return h('span',{class:'lr-queue-act'},h('button',{type:'button',class:'ubtn','data-fk':'check:'+r.id,on:{click:go(desk.recheck)}},'Check MFL'),
+  r.stuck?h('button',{type:'button',class:'ubtn','data-fk':'stop:'+r.id,on:{click:go(desk.stopAndSettle)}},'Stop it and check MFL'):null);
+}
 export const refuse=(title,why,opener)=>openDialog({title,returnFocus:opener,body:h('p',null,why),actions:[{label:'Close',reason:'cancel'}]});
 export const speak=text=>{releaseAnnouncement('live-room');announce('live-room',text);};

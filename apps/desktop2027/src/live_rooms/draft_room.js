@@ -20,7 +20,7 @@ import {sectionHref} from '../components/kit/kit.js';
 import {names,SPEEDS} from './replay.js';
 import {readDraft,eligible,contractFor,untilNext,slotName} from './draft_engine.js';
 import {practiceDesk,withPracticePicks,practicePickWhy,practiceSlots,ANSWERS} from './practice.js';
-import {createReplay,clockText,when,choice,pick,privateQueue,finalStep,refuse,requestId,speak,spanText,STALE,staleLine,connectionButton,practiceTag} from './room_kit.js';
+import {createReplay,clockText,when,choice,pick,privateQueue,finalStep,refuse,requestId,speak,spanText,STALE,staleLine,connectionButton,practiceTag,settleButtons} from './room_kit.js';
 
 const fname=id=>franchiseById(id).name;
 const STATUS={Available:'available',Selected:'selected','Selection pending':'pending','On a UPS roster':'rostered',Restricted:'restricted','Not verified':'notVerified'};
@@ -132,7 +132,7 @@ export function DraftRoom(snapshot,teamId){
  function Rail(){
   const mine=draft.slots.filter(s=>s.holder===teamId),spend=mine.filter(s=>s.playerId).reduce((n,s)=>n+contractFor(s).salary,0),u=unsent(),wait=waiting();
   return [u&&!wait.length?h('section',{class:'lr-waiting'},h('h2',null,u.practice?'Practice: not sent yet':'Not sent yet'),h('div',null,h('span',null,nameOf(u.player)+' at '+u.slot),h('span',{class:'lr-queue-act'},h('button',{type:'button',class:'ubtn pri','data-fk':'unsent',on:{click:e=>take(u.player,e.currentTarget)}},'Review'),h('button',{type:'button',class:'ubtn','data-fk':'unsent-off',on:{click:()=>{mine.store.set(unsentKey,null);paint(true);}}},'Discard')))):null,
-   wait.length?h('section',{class:'lr-waiting'},h('h2',null,'Practice: not confirmed'),wait.map(r=>h('div',null,h('span',null,'Your selection at '+r.target),h('button',{type:'button',class:'ubtn','data-fk':'check:'+r.id,on:{click:async()=>{const x=await me().desk.recheck(r.id);if(x.step==='confirmed')mine.store.set(unsentKey,null);const text='Practice: your selection at '+r.target+': '+(x.step==='confirmed'?'confirmed.':x.step==='not_made'?'it never reached MFL. Nothing was changed.':x.step==='refused'?'MFL didn’t accept it. Nothing was changed.':'still not confirmed.');me().notices.unshift(text);speak(text);paint(true);}}},'Check MFL')))):null,
+   wait.length?h('section',{class:'lr-waiting'},h('h2',null,'Practice: not confirmed'),wait.map(r=>h('div',null,h('span',null,'Your selection at '+r.target),settleButtons(r,me().desk,(x,found)=>{if(x.step==='confirmed')mine.store.set(unsentKey,null);const text='Practice: your selection at '+r.target+': '+found;me().notices.unshift(text);speak(text);paint(true);})))):null,
    h('section',null,h('h2',null,'My picks'),mine.length?h('ul',{class:'lr-mine'},mine.map(s=>h('li',null,h('span',{class:'dr-player'},h('b',{class:'num'},s.label),s.playerId&&!pending(s.label)?Player(s.playerId):h('span',{class:'muted'},pending(s.label)?'Selection pending':s===draft.current?'On the clock':'Not picked yet'),Mark(s)),h('span',{class:'lr-mine-end'},Money({value:contractFor(s).salary}),h('small',{class:'muted'},'a year'))))):h('p',{class:'muted'},'You hold no picks in this draft.'),
      Note('Salaries come from the league’s rookie scale. '+(spend?(mine.some(s=>changed.slots.has(s.label))?'Practice total, your selections so far: ':'Your selections so far: ')+moneyExact(spend)+' a year.':''))),
    h('section',null,h('h2',null,'Up next'),h('ol',{class:'lr-next'},draft.next.slice(0,6).map(s=>h('li',null,h('b',{class:'num'},s.label),' ',fname(s.holder),' ',Mark(s)))),draft.next.length?null:h('p',{class:'muted'},'No picks left.')),

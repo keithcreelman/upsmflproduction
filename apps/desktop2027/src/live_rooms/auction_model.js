@@ -6,7 +6,8 @@ import {mostFor} from './money.js';
 import {nominationWindow,windowKey,AUCTION_RULES} from './rules.js';
 const TEAMS=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0'));
 /** holds: what this team's own requests hold until they are answered (requests.js). They count against its money, its spots and its nominations.
- *  past: wins that took a team past the roster limit. They are never "Won". practiced: the players and teams whose rows aren't what 2026 recorded. */
+ *  past: wins that took a team past the roster limit. They are never "Won". MFL's record has them until the commissioner settles it, so one rule for
+ *  every total: the salary, the roster spot and the Won total all count them, and each says how many aren't valid. practiced: the players and teams whose rows aren't what 2026 recorded. */
 export function auctionAt({replay,id,team,now,bids=[],years=new Map(),who,holds=[]}){
  const event=auctionEvent(replay,id),rules=AUCTION_RULES[id],{records,touched,mine}=withPractice(replay.events[id].rows,{team,bids,event,now}),full=readAuction(records,{event,now}),board=boardFor(full,team);
  const window=nominationWindow(event,now),money=id==='faa'?rostersAt(replay,now,who,{records,touched}):null;
@@ -16,10 +17,10 @@ export function auctionAt({replay,id,team,now,bids=[],years=new Map(),who,holds=
  const sent=holds.filter(x=>x.kind==='bid'||x.kind==='nominate'),past=money?.past??new Set();
  const teams=TEAMS.map(f=>{
   const named=window.key?nominationsIn(records,f,at=>windowKey(event,at)===window.key).map(n=>n.playerId):[],going=f===team&&window.key?sent.filter(x=>x.kind==='nominate'&&windowKey(event,x.at)===window.key&&!named.includes(x.playerId)):[];
-  const used=named.length+going.length,all=board.settled.filter(p=>p.wonBy===f),won=all.filter(p=>!past.has(p.playerId)),leading=board.open.filter(p=>p.leader===f);
+  const used=named.length+going.length,won=board.settled.filter(p=>p.wonBy===f),leading=board.open.filter(p=>p.leader===f);
   const stand=money?teamAt(money,full,f,{who,maxima:f===team?mine:new Map(),holds:f===team?sent:[]}):null;
   // Two a day are required only while the roster can't field a legal lineup. A day in progress is never called a miss.
-  return {team:f,used,left:window.most===Infinity?Infinity:Math.max(0,window.most-used),required:stand&&window.least?(stand.now.total>0?Math.max(0,window.least-used):0):0,won,wonFor:won.reduce((n,p)=>n+p.amount,0),leading,leadingFor:leading.reduce((n,p)=>n+p.price,0),stand,past:all.filter(p=>past.has(p.playerId))};
+  return {team:f,used,left:window.most===Infinity?Infinity:Math.max(0,window.most-used),required:stand&&window.least?(stand.now.total>0?Math.max(0,window.least-used):0):0,won,wonFor:won.reduce((n,p)=>n+p.amount,0),leading,leadingFor:leading.reduce((n,p)=>n+p.price,0),stand,past:won.filter(p=>past.has(p.playerId))};
  });
  const me=teams.find(t=>t.team===team)??null,status=p=>past.has(p.playerId)&&p.wonBy===team?'Not valid':statusFor(p,team);
  let told=null;
