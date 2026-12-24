@@ -23,6 +23,7 @@ import {readTrackedCenter,allowedSection} from './center_snapshot.mjs';
 import {readTrackedTransactions,MOVE_KINDS,REF} from './transactions_snapshot.mjs';
 import {readPinnedEveryone} from './everyone_snapshot.mjs';
 import {readTrackedArticles,validateArticles} from './center_articles.mjs';
+import {STATISTICS_PATH,statisticsModule} from './statistics_snapshot.mjs';
 import {HISTORY_PATH,historyModule} from './playoffs_history_snapshot.mjs';   // past playoffs name owners too: same rules as the issues
 import {PINS} from './source_pins.mjs';
 import {SECRET_PATTERNS,NETWORK_CODE_PATTERNS} from '../deploy_private.mjs';
@@ -187,7 +188,7 @@ export function validTestRecord(record,commit,artwork){
  return record?.commit===commit&&record.artwork===artwork&&record.browser===true&&record.fail===0&&record.skipped===0&&Number.isInteger(record.pass)&&record.pass>0&&Number.isFinite(Date.parse(record.at))&&
  Array.isArray(record.rows)&&REQUIRED_LABELS.every(label=>record.rows.some(r=>r.label===label&&r.pass>0&&r.fail===0&&r.skipped===0));
 }
-export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,articles=null,history=null}){
+export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,articles=null,history=null,statistics=null}){
  const artwork=reviewZip?'review':'none';
  if(!/^[0-9a-f]{40}$/.test(commit)||!validTestRecord(tests,commit,artwork))refuse('passing complete Mac test record for exact commit and artwork required');
  validateProjection(snapshot);if(articles)validateArticles(articles);
@@ -197,6 +198,7 @@ export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,ar
  write(dir,DATA_PATH,'export const LOCAL_STANDINGS = '+JSON.stringify(snapshot)+';\n');
  if(articles)write(dir,ARTICLES_PATH,'export const CENTER_ARTICLES = '+JSON.stringify(articles)+';\n');
  if(history)write(dir,HISTORY_PATH,historyModule(history));
+ if(statistics)write(dir,STATISTICS_PATH,statisticsModule(statistics));
  write(dir,RELAY_PATH,fs.readFileSync(path.join(root,RELAY_SOURCE),'utf8'));write(dir,ROUTES_PATH,ROUTES_TEXT);
  write(dir,'_headers',candidateHeaders());write(dir,'robots.txt',ROBOTS_TXT);
  const core=filesAt(dir),read=p=>core.get(p);
@@ -211,7 +213,7 @@ export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,ar
  const digest=digestOf(hashes(core));
  const stamp={kind:'snapshot-candidate',tier:TIER,buildId:'t1c-'+commit.slice(0,8)+'-'+digest.slice(0,8),commit,digest,
   builtAt:tests.at,builtDate:tests.at.slice(0,10),validatedAt:tests.at,sourceDate:SOURCE.snapshotDate,network:'read-only',artwork,
-  snapshotSha256:sha256(read(DATA_PATH)),articlesSha256:articles?sha256(read(ARTICLES_PATH)):null,historySha256:history?sha256(read(HISTORY_PATH)):null,files:core.size,tests:{pass:tests.pass,fail:0,skipped:0,browser:true}};
+  snapshotSha256:sha256(read(DATA_PATH)),articlesSha256:articles?sha256(read(ARTICLES_PATH)):null,historySha256:history?sha256(read(HISTORY_PATH)):null,statisticsSha256:statistics?sha256(read(STATISTICS_PATH)):null,files:core.size,tests:{pass:tests.pass,fail:0,skipped:0,browser:true}};
  write(dir,'build.json',JSON.stringify(stamp,null,2)+'\n');
  write(dir,'build-info.js','window.__UPS_BUILD__ = Object.freeze('+JSON.stringify(stamp)+');\n');
  write(dir,'MANIFEST.sha256',manifest(filesAt(dir)));
