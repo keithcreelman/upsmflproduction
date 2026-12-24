@@ -14,6 +14,8 @@ import {Note} from '../screens/shared.js';
 import {franchiseById} from '../data/sim_franchises.js';
 import {playerIndex,searchKey} from '../data/player_index.js';
 import {ROOMS_REPLAY} from '../data/live_rooms_replay.js';
+import {ROOMS_SERVER} from './connection.js';
+import {createFeed} from './server_feed.js';
 import {POSITIONS,plural,isAmount,moneyExact} from '../format/index.js';
 import {EVENT_NAMES,whenLabel} from '../components/standings/calendar_verified.js';
 import {sectionHref} from '../components/kit/kit.js';
@@ -24,19 +26,26 @@ import {needsText,mostFor} from './money.js';
 import {practiceDesk,ANSWERS} from './practice.js';
 import {flat,yearsOnWin,THREE_YEAR_MOST} from './win_years.js';
 import {LIMITS} from '../data/restructure.js';
-import {auctionAt,mostOn,whyNotBid,whyNotNominate,whyNotYears,pool,noticesBetween} from './auction_model.js';
-import {createReplay,dayJumps,spanText,when,choice,pick,privatePlan,finalStep,refuse,requestId,speak,STALE,staleLine,connectionButton,practiceTag,settleButtons} from './room_kit.js';
+import {auctionAt,auctionFrom,mostOn,whyNotBid,whyNotNominate,whyNotYears,pool,noticesBetween} from './auction_model.js';
+import {createReplay,createLive,endedAs,lookOnReturn,behindLine,sentHere,dayJumps,spanText,when,choice,pick,privatePlan,finalStep,refuse,requestId,speak,STALE,staleLine,connectionButton,practiceTag,settleButtons} from './room_kit.js';
 
 const fname=id=>franchiseById(id).name,team=id=>FranchiseCell({franchise:franchiseById(id)}),muted=t=>h('span',{class:'muted'},t);
 const fact=(label,value,note)=>h('div',null,h('dt',null,label),h('dd',null,value),note?h('dd',{class:'muted cap'},note):null);
 const say=why=>typeof why==='string'?why:why.why+(isAmount(why.most)?' The most is '+moneyExact(why.most)+'.':isAmount(why.least)?' The least is '+moneyExact(why.least)+'.':'');
 const STATUS={Leading:['auctionPosition','leading'],Outbid:['auctionPosition','outbid'],Won:['auctionPosition','won'],'Not won':['auctionPosition','notWon']};
 const StatusLabel=s=>s==='Not valid'?h('b',{class:'lr-invalid'},'Not valid: past '+AUCTION_RULES.faa.rosterMost+' players'):s===WAITING?Label({family:'auctionSubmission',value:'notConfirmed'}):s?Label({family:STATUS[s][0],value:STATUS[s][1]}):muted('No bid');
-const WAITING='waiting',KINDS=['faa','era'],WHO=ROOMS_REPLAY?names(ROOMS_REPLAY):new Map();
+const WAITING='waiting',KINDS=['faa','era'];
+// Where the board comes from: the 2026 record played back in this page or, in a practice event on one Mac, the room server. The screens are the same.
+const LIVE=ROOMS_SERVER?.practice===true?ROOMS_SERVER:null,DATA=LIVE?LIVE.league:ROOMS_REPLAY,WHO=DATA?names(DATA):new Map();
 let shown='faa';
 const rooms=new Map();
+if(LIVE)lookOnReturn(()=>[...rooms.values()].map(r=>r.feed));
 /** One auction's replay and what the reader has chosen in it, kept while moving around the site. */
 function roomOf(id){
+ if(!rooms.has(id)&&LIVE){
+  const feed=createFeed({server:LIVE,id,keepIn:team=>sentHere(team,id),hidden:()=>document.hidden});
+  rooms.set(id,{id,feed,replay:createLive(feed),view:'open',filter:'all',pos:'all',query:'',practice:true,get lostAt(){return feed.lostAt;},mine:new Map(),more:new Set(),shown:40});
+ }
  if(!rooms.has(id)){
   const rows=ROOMS_REPLAY.events[id].rows,event=auctionEvent(ROOMS_REPLAY,id),to=rows.at(-1)[0]*1000+60000;
   rooms.set(id,{id,event,replay:createReplay({name:id,from:event.opensAt,to,speeds:SPEEDS.auction,start:1,times:rows.map(r=>r[0]*1000),days:dayJumps(event.opensAt,to)}),
@@ -47,23 +56,29 @@ function roomOf(id){
 /** Practice for one team in one auction: its bids, its request desk, its notices. */
 function practiceOf(room,teamId){
  if(!room.mine.has(teamId)){
-  const p={bids:[],years:new Map(),notices:[],waiting:[]};
+  const p={bids:[],years:new Map(),notices:[],waiting:[]};room.mine.set(teamId,p);
+  if(room.feed){p.desk=room.feed.desk;return p;}
   p.desk=practiceDesk({now:()=>room.replay.clock.at,answer:()=>room.answer,check:(r,{holds})=>{if(room.lostAt!==null)return {ok:false,why:STALE};const m=modelOf(room,teamId,undefined,holds),x={replay:ROOMS_REPLAY,player:r.target,amount:r.amount,who:WHO},why=r.kind==='years'?whyNotYears(m,{player:r.target,schedule:r.schedule}):r.kind==='bid'?whyNotBid(m,x):whyNotNominate(m,x);return why?{ok:false,why:say(why)}:{ok:true};},place:r=>r.kind==='years'?p.years.set(r.target,r.schedule):p.bids.push({at:Math.floor(room.replay.clock.at/1000),playerId:r.target,max:r.amount}),
    statusOf:r=>{if(r.kind==='years')return 'years set';const b=modelOf(room,teamId).board.byPlayer.get(r.target);return b?.leader===teamId?'Leading':b?'Outbid':null;}});
-  room.mine.set(teamId,p);
  }
  return room.mine.get(teamId);
 }
 /** holds: what this team's own requests hold; the desk gives them to its rules check, and the page shows the same money the check will use. */
-const modelOf=(room,teamId,now=room.lostAt??room.replay.clock.at,holds=null)=>{const p=room.practice?practiceOf(room,teamId):null;return auctionAt({replay:ROOMS_REPLAY,id:room.id,team:teamId,now,who:WHO,...(p?{bids:p.bids,years:p.years,holds:holds??p.desk.holds(teamId)}:{})});};
+const modelOf=(room,teamId,now=room.lostAt??room.replay.clock.at,holds=null)=>{if(room.feed)return auctionFrom({board:room.feed.board,own:room.feed.own(teamId),team:teamId,now,who:WHO,holds:room.feed.desk.holds(teamId)});const p=room.practice?practiceOf(room,teamId):null;return auctionAt({replay:ROOMS_REPLAY,id:room.id,team:teamId,now,who:WHO,...(p?{bids:p.bids,years:p.years,holds:holds??p.desk.holds(teamId)}:{})});};
 
 export function AuctionRoom(snapshot,teamId){
  const kinds=choice('Auction','lr-event',KINDS.map(k=>[k,AUCTION_RULES[k].name]),shown,v=>{shown=v;redrawAll();},{hide:true}),page=h('div',{class:'lr-room'}),dates=nextDates(snapshot);
  let leave=()=>{};
  function redrawAll(){
   leave();for(const b of kinds.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.fk==='lr-event:'+shown));
-  if(!ROOMS_REPLAY)return page.replaceChildren(StatePanel({kind:'empty',title:'No auction is running',body:dates[shown]}),h('p',null,h('a',{class:'ulink',href:sectionHref('auctions','Prepare')},'Get ready for the next one')));
-  const made=draw(snapshot,teamId,roomOf(shown),dates[shown]);leave=made.leave;page.replaceChildren(...made.nodes);
+  if(!DATA)return page.replaceChildren(StatePanel({kind:'empty',title:'No auction is running',body:dates[shown]}),h('p',null,h('a',{class:'ulink',href:sectionHref('auctions','Prepare')},'Get ready for the next one')));
+  const room=roomOf(shown);if(room.feed&&!room.feed.board)return waitFor(room);
+  const made=draw(snapshot,teamId,room,dates[shown]);leave=made.leave;page.replaceChildren(...made.nodes);
+ }
+ /** Until the server has given a board there is nothing to draw. The page looks again by itself. */
+ function waitFor(room){
+  const say=h('div',null),tell=()=>{const f=room.feed;say.replaceChildren(StatePanel(f.note?{kind:'empty',title:'There’s no board yet',body:f.note}:f.lostAt!==null?{kind:'error',title:'The board couldn’t be read',body:'This page keeps trying.'}:{kind:'loading',title:'Reading the board…'}));};tell();
+  page.replaceChildren(room.replay.strip(),say);let on=true;leave=room.replay.watch(()=>{if(!on||!say.isConnected)return false;if(room.feed.board){on=false;redrawAll();return false;}tell();return true;});
  }
  redrawAll();
  return [h('div',{class:'lr-top'},kinds),page];
@@ -74,7 +89,7 @@ function nextDates(snapshot){
 }
 
 function draw(snapshot,teamId,room,nextDate){
- const {replay}=room,season=ROOMS_REPLAY.season,faa=room.id==='faa',index=playerIndex(snapshot),watch=watchlist(teamId),plan=privatePlan(teamId),me=()=>practiceOf(room,teamId);
+ const {replay,feed=null}=room,season=DATA.season,faa=room.id==='faa',index=playerIndex(snapshot),watch=watchlist(teamId),plan=privatePlan(teamId),me=()=>practiceOf(room,teamId);
  const pinned=h('div',{class:'lr-pin'}),notices=h('div',{class:'lr-notices'}),body=h('div',{class:'lr-main'}),rail=h('aside',{class:'lr-rail','aria-label':'My auction'}),tools=h('div',{class:'lr-tools'}),count=h('p',{role:'status',class:'muted cap'});
  let model=modelOf(room,teamId),drawnAt=0,signature='';
  const nameOf=id=>WHO.get(id)?.name??'Name not listed',posOf=id=>WHO.get(id)?.pos??null;
@@ -104,24 +119,33 @@ function draw(snapshot,teamId,room,nextDate){
    room.practice?practiceTag('Practice. Nothing goes to MFL.'):null,h('dl',{class:'dr-facts lr-facts'},nominate?fact('Opening price',Money({value:model.rules.opening})):fact('Price now',Money({value:p.price})),nominate?null:fact('Leader',team(p.leader)),nominate?null:fact('Time left',left(p),'League estimate. MFL runs the clock.'),held?fact('Your practice maximum',Money({value:held.max}),'Only you see it'):null),
    h('div',{class:'au-bid-field'},h('label',{for:'lr-amount'},'Your maximum'),input,h('p',{class:'muted cap'},'Only you see it. You pay just enough to stay in front.'+(nominate?' He opens at '+moneyExact(model.rules.opening)+'.':'')),error),money,
    h('details',{class:'lr-plan'},h('summary',null,'My private notes'),h('div',{class:'au-bid-field'},h('label',{for:'lr-target'},'My target price'),target),h('div',{class:'au-bid-field'},h('label',{for:'lr-note'},'Note'),note),h('p',{class:'muted cap'},'Kept in this browser only.'))].filter(Boolean),
-   actions:[{label:'Cancel',reason:'cancel'},{label:'Review',variant:'pri',keepOpen:true,onClick:api=>{const amount=Number(input.value),why=nominate?whyNotNominate(model,{replay:ROOMS_REPLAY,player:id,who:WHO,amount}):whyNotBid(model,{replay:ROOMS_REPLAY,player:id,amount,who:WHO});
+   actions:[{label:'Cancel',reason:'cancel'},{label:'Review',variant:'pri',keepOpen:true,onClick:api=>{const amount=Number(input.value),why=nominate?whyNotNominate(model,{replay:DATA,player:id,who:WHO,amount}):whyNotBid(model,{replay:DATA,player:id,amount,who:WHO});
     if(why){error.textContent=say(why);input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby','lr-amount-why');input.focus();return;}
     api.close('go');review(amount);}}]});
  }
- const send=(kind,id,amount)=>()=>me().desk.submit({id:requestId(),kind,team:teamId,target:id,amount});
+ /** The server version only: what has to be true before a bid can even be started. The owner's own view is read again first. Returns why not, or null. */
+ async function notReady(){
+  if(!feed||room.lostAt!==null)return null;await feed.readOwn();const own=feed.own(teamId);paint(true);
+  if(!own)return ['Sign in as this team',feed.signedInAs()?'You’re signed in as '+fname(feed.signedInAs())+'. You can only act for your own team.':feed.why??'Your own team couldn’t be read. Try again in a moment.'];
+  if(!own.actions.on)return ['Bids are paused',own.actions.why];
+  return me().desk.waiting(teamId).length?['Not confirmed yet','Your last one isn’t confirmed. Check it before you bid or nominate again.']:null;
+ }
+ const send=(kind,id,amount)=>()=>me().desk.submit({id:requestId(),kind,team:teamId,target:id,amount}).then(r=>feed&&r.why?{...r,why:say(r)}:r);
  const after=r=>{if(r.step==='not_confirmed')me().waiting.push(r);paint(true);};
- function bid(id,opener){
+ async function bid(id,opener){
+  const early=await notReady();if(early)return refuse(...early,opener);
   replay.pause();if(room.lostAt!==null)return refuse('The board isn’t up to date',STALE,opener);const p=model.board.byPlayer.get(id),held=model.mine.get(id),leads=p.leader===teamId,open=room.practice?me().desk.waiting(teamId).find(r=>r.target===id):null;
   if(open)return refuse('Not confirmed yet','Your last one for '+nameOf(id)+' isn’t confirmed. Check it before you bid again.',opener);
-  const least=(leads&&held?held.max:p.price)+model.rules.increment,first=whyNotBid(model,{replay:ROOMS_REPLAY,player:id,amount:least,who:WHO});if(first)return refuse('You can’t bid on him now',say(first),opener);
+  const least=(leads&&held?held.max:p.price)+model.rules.increment,first=whyNotBid(model,{replay:DATA,player:id,amount:least,who:WHO});if(first)return refuse('You can’t bid on him now',say(first),opener);
   amountForm({id,title:(leads?'Raise your maximum · ':'Bid · ')+nameOf(id),least,opener,nominate:false,review:amount=>finalStep({title:'Bid on '+nameOf(id),confirm:room.practice?'Place practice bid':'Place bid',opener,after,practice:room.practice?send('bid',id,amount):null,
    lines:['Your maximum: '+moneyExact(amount)+'. Only you see it.','Price now: '+moneyExact(p.price)+'. '+(leads?'You lead.':'Leader: '+fname(p.leader)+'.'),held?'This replaces your practice maximum of '+moneyExact(held.max)+'.':null,'If someone else’s maximum is the same or higher, you’re outbid right away.',...moneyLines(id,amount)].filter(Boolean)})});
  }
- function nominate(opener,id=null){
-  replay.pause();if(room.lostAt!==null)return refuse('The board isn’t up to date',STALE,opener);const why=whyNotNominate(model,{replay:ROOMS_REPLAY,player:id,who:WHO});if(why)return refuse('You can’t nominate now',say(why),opener);
+ async function nominate(opener,id=null){
+  const early=await notReady();if(early)return refuse(...early,opener);
+  replay.pause();if(room.lostAt!==null)return refuse('The board isn’t up to date',STALE,opener);const why=whyNotNominate(model,{replay:DATA,player:id,who:WHO});if(why)return refuse('You can’t nominate now',say(why),opener);
   if(id)return amountForm({id,title:'Nominate · '+nameOf(id),least:model.rules.opening,opener,nominate:true,review:amount=>finalStep({title:'Nominate '+nameOf(id),confirm:room.practice?'Practice nomination':'Nominate',opener,after,practice:room.practice?send('nominate',id,amount):null,
    lines:['He opens at '+moneyExact(model.rules.opening)+' with you in the lead.','Your maximum: '+moneyExact(amount)+'. Only you see it.',model.me.left===Infinity?'Last day to nominate: there is no limit today.':'You have '+plural(model.me.left,'nomination')+' left '+(faa?'today':'in this window')+'.','He stays open for '+model.rules.clock/3600000+' hours after the last change of leader.',...moneyLines(id,amount)]})});
-  const list=pool(model,{replay:ROOMS_REPLAY,who:WHO}),out=h('ul',{class:'lr-pool'}),found=h('p',{role:'status',class:'muted cap'});let pos='all',query='';
+  const list=pool(model,{replay:DATA,who:WHO}),out=h('ul',{class:'lr-pool'}),found=h('p',{role:'status',class:'muted cap'});let pos='all',query='';
   const search=h('input',{id:'lr-find',type:'search',class:'field',autocomplete:'off',on:{input:e=>{query=searchKey(e.target.value);fill();}}});
   const fill=()=>{const rows=list.filter(p=>(pos==='all'||p.pos===pos)&&(!query||searchKey(p.name).includes(query))).sort((a,b)=>watch.has(b.id)-watch.has(a.id)||a.name.localeCompare(b.name));found.textContent=rows.length?plural(rows.length,'player')+(rows.length>25?' · first 25 shown':''):'No players match.';
    out.replaceChildren(...rows.slice(0,25).map(p=>h('li',null,h('span',{class:'dr-player'},p.pos?PositionChip(p.pos):null,h('b',null,p.name),watch.has(p.id)?h('span',{class:'muted'},'On your watchlist'):null),h('button',{type:'button',class:'ubtn','aria-label':'Nominate '+p.name,on:{click:()=>{dlg.close('go');nominate(opener,p.id);}}},'Nominate'))));};
@@ -140,7 +164,7 @@ function draw(snapshot,teamId,room,nextDate){
     finalStep({title:'Set the years for '+nameOf(id),confirm:room.practice?'Set practice years':'Set years',opener,after,practice:room.practice?()=>me().desk.submit({id:requestId(),kind:'years',team:teamId,target:id,schedule:r.schedule}):null,
      lines:[plural(r.schedule.length,'year')+', '+(r.kind==='flat'?'the same every year':r.kind==='front'?'more money in the first year':'less money in the first year')+'.',...r.schedule.map((v,i)=>(season+i)+': '+moneyExact(v)),'Total: '+moneyExact(r.total)+'.',...r.unchecked.map(x=>'How many '+x+' you already have isn’t checked in this replay.')]});}}]});
  }
- const Years=p=>{if(p.wonBy!==teamId||model.past.has(p.playerId))return null;const set=room.practice?me().years.get(p.playerId):null,text=set?'Practice: '+plural(set.length,'year'):'Set years';return h('button',{type:'button',class:'ubtn','data-fk':'years:'+p.playerId,'aria-label':text+': '+nameOf(p.playerId),on:{click:e=>setYears(p.playerId,e.currentTarget)}},text);};
+ const Years=p=>{if(p.wonBy!==teamId||model.past.has(p.playerId))return null;const set=room.practice?me().years.get(p.playerId):null;if(feed)return null;const text=set?'Practice: '+plural(set.length,'year'):'Set years';return h('button',{type:'button',class:'ubtn','data-fk':'years:'+p.playerId,'aria-label':text+': '+nameOf(p.playerId),on:{click:e=>setYears(p.playerId,e.currentTarget)}},text);};
 
  // ---------- the board ----------
  const Act=p=>{const s=model.status(p);return p.state==='open'?h('button',{type:'button',class:'ubtn'+(s==='Outbid'?' pri':''),'data-fk':'bid:'+p.playerId,'aria-label':(s==='Leading'?'Raise your maximum on ':'Bid on ')+nameOf(p.playerId),on:{click:e=>bid(p.playerId,e.currentTarget)}},s==='Leading'?'Raise':'Bid'):null;};
@@ -169,9 +193,9 @@ function draw(snapshot,teamId,room,nextDate){
  }
  function Teams(){
   const w=model.window,used=t=>w.phase==='before'||w.phase==='over'?muted('Closed'):faa?t.used+(w.most===Infinity?'':' of '+w.most):t.used?'Used':'Not used';count.textContent=faa?w.phase==='over'?'Nominations are closed':'Nominations reset at midnight ET':'One nomination each in every 12-hour window. None is required.';
-  const most=t=>t.stand?.available===null?null:Math.max(0,t.stand.available),need=t=>t.stand.now.total?h('span',{class:'lr-needs'},t.stand.now.total+' to fill',h('small',{class:'lr-sub'},needsText(t.stand.now.needs).join(' · '))):'Can field a lineup';
+  const most=t=>known2(t.stand)?Math.max(0,t.stand.available):null,need=t=>!t.stand?muted('Not available'):t.stand.now.total?h('span',{class:'lr-needs'},t.stand.now.total+' to fill',h('small',{class:'lr-sub'},needsText(t.stand.now.needs).join(' · '))):'Can field a lineup';
   return [DataTable({caption:'Where every team stands',tableClass:'dt-text dr-wide lr-teams',rows:model.teams,sort:faa?{key:'room',dir:'desc'}:{key:'won',dir:'desc'},mineKey:t=>t.team===teamId,columns:[{key:'team',label:'Team',id0:true,sortable:true,sortValue:t=>fname(t.team),render:t=>h('span',null,team(t.team),TeamMark(t.team))},
-   {key:'used',label:faa?'Nominated today':'This window',num:true,sortable:true,render:used},...(faa?[{key:'room',label:'Room left, at most',num:true,sortable:true,sortValue:most,render:t=>Money({value:most(t)})},{key:'lead',label:'Leading for',num:true,sortable:true,sortValue:t=>t.leadingFor,render:t=>h('span',null,Money({value:t.leadingFor}),h('small',{class:'lr-sub'},plural(t.leading.length,'player')))},{key:'size',label:'Roster',num:true,sortable:true,sortValue:t=>t.stand.size,render:t=>t.stand.size>model.rules.rosterMost?h('b',{class:'lr-invalid'},t.stand.size+', over '+model.rules.rosterMost):t.stand.size+' of '+model.rules.rosterMost},{key:'need',label:'Lineup spots',sortable:true,sortValue:t=>t.stand.now.total,render:need}]:[{key:'lead',label:'Leading for',num:true,sortable:true,sortValue:t=>t.leadingFor,render:t=>h('span',null,Money({value:t.leadingFor}),h('small',{class:'lr-sub'},plural(t.leading.length,'player')))}]),
+   {key:'used',label:faa?'Nominated today':'This window',num:true,sortable:true,render:used},...(faa?[{key:'room',label:'Room left, at most',num:true,sortable:true,sortValue:most,render:t=>Money({value:most(t)})},{key:'lead',label:'Leading for',num:true,sortable:true,sortValue:t=>t.leadingFor,render:t=>h('span',null,Money({value:t.leadingFor}),h('small',{class:'lr-sub'},plural(t.leading.length,'player')))},{key:'size',label:'Roster',num:true,sortable:true,sortValue:t=>t.stand?.size??null,render:t=>!t.stand?muted('Not available'):t.stand.size>model.rules.rosterMost?h('b',{class:'lr-invalid'},t.stand.size+', over '+model.rules.rosterMost):t.stand.size+' of '+model.rules.rosterMost},{key:'need',label:'Lineup spots',sortable:true,sortValue:t=>t.stand?.now.total??null,render:need}]:[{key:'lead',label:'Leading for',num:true,sortable:true,sortValue:t=>t.leadingFor,render:t=>h('span',null,Money({value:t.leadingFor}),h('small',{class:'lr-sub'},plural(t.leading.length,'player')))}]),
    {key:'won',label:'Won',num:true,sortable:true,sortValue:t=>t.wonFor,render:t=>h('span',null,Money({value:t.wonFor}),h('small',{class:'lr-sub'},plural(t.won.length,'player')),t.past.length?h('small',{class:'lr-sub'},t.past.length+' of them not valid'):null)}]}),
    model.practiced.teams.size?Note('Practice marks a team whose numbers differ from 2026 because of your practice.'):null,
    faa?Note('Room left counts each team’s leading bids at the price everyone can see. Private maximums are never shown, so a team can have less than this. Two nominations a day are required only until a team can field a full lineup.'):null].filter(Boolean);
@@ -191,9 +215,9 @@ function draw(snapshot,teamId,room,nextDate){
  function pin(){
   const lead=model.me.leading,next=lead[0],out=model.board.open.filter(p=>model.status(p)==='Outbid').length,stand=model.me.stand;
   const cell=(label,value,cls)=>h('div',{class:cls??null},h('small',null,label),h('strong',{class:'num'},value));
-  return h('div',{class:'lr-pin-in'},teamPractice(teamId)?practiceTag('Practice numbers, not 2026'):null,faa?cell('Room left, at most',known(stand)?moneyExact(Math.max(0,stand.available)):'Not verified'):cell('Leading for',moneyExact(model.me.leadingFor)),cell('Leading',String(lead.length)),cell('Outbid',String(out),out?'is-out':null),cell('My next finish',next?left(next):'None'),h('button',{type:'button',class:'ubtn pri','data-fk':'lr-nominate',on:{click:e=>nominate(e.currentTarget)}},'Nominate'));
+  return h('div',{class:'lr-pin-in'},feed?practiceTag():teamPractice(teamId)?practiceTag('Practice numbers, not 2026'):null,faa?cell('Room left, at most',known(stand)?moneyExact(Math.max(0,stand.available)):'Not verified'):cell('Leading for',moneyExact(model.me.leadingFor)),cell('Leading',String(lead.length)),cell('Outbid',String(out),out?'is-out':null),cell('My next finish',next?left(next):'None'),h('button',{type:'button',class:'ubtn pri','data-fk':'lr-nominate',on:{click:e=>nominate(e.currentTarget)}},'Nominate'));
  }
- const known=stand=>stand?.available!==null&&(!room.practice||me().desk.moneyKnown(teamId));
+ const known2=stand=>!!stand&&stand.available!==null,known=stand=>known2(stand)&&(!room.practice||me().desk.moneyKnown(teamId));
  function Rail(){
   const t=model.me,stand=t.stand,mine=[...t.leading,...model.board.open.filter(p=>model.status(p)==='Outbid'),...model.board.settled.filter(p=>p.wonBy===teamId)],waiting=room.practice?me().desk.waiting(teamId):[];
   const money=!faa?[h('dl',{class:'lr-kv'},fact('Won so far',Money({value:t.wonFor}),plural(t.won.length,'player')),fact('Leading for',Money({value:t.leadingFor}))),Note('This auction has no cap ceiling or roster limit. What you win counts on this season’s cap.')]:
@@ -205,35 +229,36 @@ function draw(snapshot,teamId,room,nextDate){
    h('section',null,h('h2',null,'My money'),TeamMark(teamId),money),h('section',null,h('h2',null,'My nominations'),TeamMark(teamId),h('p',null,nominationsText()),t.required?h('p',{class:'muted'},plural(t.required,'nomination')+' still required today, until your roster can field a lineup.'):null),
    h('section',null,h('h2',null,'My players'),mine.length?h('ul',{class:'lr-mine'},mine.slice(0,40).map(p=>h('li',null,h('span',null,Player(p.playerId),Mark(p.playerId)),h('span',{class:'lr-mine-end'},Money({value:p.wonAt?p.amount:p.price}),StatusLabel(shownStatus(p)),p.wonAt?Years(p):h('small',{class:'muted'},left(p)))))):h('p',{class:'muted'},'You haven’t bid on anyone open here.'))];
  }
- function Notices(){return [staleLine(room,replay.clock.at),...me().notices.filter(n=>!n.practice||room.practice).slice(0,3).map(n=>h('p',{class:'lr-notice'+(n.kind==='outbid'?' is-out':'')},n.text))].filter(Boolean);}
+ function Notices(){return [staleLine(room,replay.clock.at),feed?behindLine(feed,replay.clock.at):null,feed&&feed.own(teamId)?.actions.on===false?h('p',{class:'lr-notice is-out'},feed.own(teamId).actions.why):null,...me().notices.filter(n=>!n.practice||room.practice).slice(0,3).map(n=>h('p',{class:'lr-notice'+(n.kind==='outbid'?' is-out':'')},n.text))].filter(Boolean);}
 
  // ---------- redraw only what moved ----------
  function paint(force=false){
-  const before=model;
+  const before=model;if(feed)for(const x of feed.news()){const text='Practice: '+({bid:'your bid on ',nominate:'your nomination of '})[x.kind]+nameOf(x.target)+': '+endedAs(x);me().notices.unshift({practice:true,text});speak(text);force=true;}
   if(!force&&replay.clock.playing&&Date.now()-drawnAt<450)return;
   model=modelOf(room,teamId);const now=model.now;
   if(now<before.now)me().notices=[];let news=null;
   if(now>before.now)for(const n of noticesBetween(before.board,model.board,teamId)){
-   const name=nameOf(n.playerId),made=inPractice(n.playerId),text=(made?'Practice: ':'')+(model.past.has(n.playerId)&&n.kind==='won'?name+' would be past '+model.rules.rosterMost+' players on your roster, so that win isn’t valid.':n.kind==='outbid'?'You were outbid on '+name+'. The price is '+moneyExact(n.amount)+'.':n.kind==='won'?'You won '+name+' for '+moneyExact(n.amount)+'.':name+' went to '+fname(n.by)+' for '+moneyExact(n.amount)+'.');
+   const name=nameOf(n.playerId),made=!!feed||inPractice(n.playerId),text=(made?'Practice: ':'')+(model.past.has(n.playerId)&&n.kind==='won'?name+' would be past '+model.rules.rosterMost+' players on your roster, so that win isn’t valid.':n.kind==='outbid'?'You were outbid on '+name+'. The price is '+moneyExact(n.amount)+'.':n.kind==='won'?'You won '+name+' for '+moneyExact(n.amount)+'.':name+' went to '+fname(n.by)+' for '+moneyExact(n.amount)+'.');
    me().notices.unshift({...n,practice:made,text});news=text;
   }
   if(news)speak(news);
-  const sign=[model.board.feed.length,model.board.open.map(p=>left(p)).join(),nominationsText(),room.lostAt===null?'':spanText(replay.clock.at-room.lostAt)].join('|');if(!force&&sign===signature)return;
+  const sign=[feed?[feed.version,feed.behind,JSON.stringify(feed.own(teamId)),waitingText()].join():'',model.board.feed.length,model.board.open.map(p=>left(p)).join(),nominationsText(),room.lostAt===null?'':spanText(replay.clock.at-room.lostAt)].join('|');if(!force&&sign===signature)return;
   signature=sign;drawnAt=Date.now();
   keepPlace(layout,null,()=>{pinned.replaceChildren(pin());notices.replaceChildren(...Notices());body.replaceChildren(...VIEW[room.view]());rail.replaceChildren(...Rail().filter(Boolean));});
  }
+ const waitingText=()=>me().desk.waiting(teamId).map(r=>r.id+r.step+r.why).join();
  function Tools(){
   const again=fn=>v=>{fn(v);room.shown=40;Tools();paint(true);tools.querySelector('[data-fk="'+last+'"]')?.focus();};let last='';
   const set=(name,key)=>again(v=>{room[key]=v;last=name+':'+v;});
   tools.replaceChildren(choice('Show','lr-view',[['open','Open players'],['results','Won so far'],['teams','Teams'],['activity','Activity']],room.view,set('lr-view','view'),{hide:true}),
    ...(room.view==='open'?[choice('Filter','lr-filter',[['all','All players'],['leading','Leading'],['outbid','Outbid'],['watch','Watchlist']],room.filter,set('lr-filter','filter'),{hide:true}),h('div',{class:'fo-controls'},h('label',{class:'fo-field',for:'lr-search'},'Player',h('input',{id:'lr-search',type:'search',class:'field',value:room.query,on:{input:e=>{room.query=searchKey(e.target.value);paint(true);}}})),pick('lr-pos','Position',[['all','All'],...POSITIONS.map(p=>[p,p])],room.pos,v=>{room.pos=v;paint(true);}))]:[]));
  }
- const answers=h('div',{class:'lr-answers'}),Answers=()=>answers.replaceChildren(...(room.practice?[pick('lr-answer','When I send',ANSWERS,room.answer,v=>{room.answer=v;}),h('button',{type:'button',class:'ubtn','data-fk':'lr-clear',on:{click:()=>{room.mine.delete(teamId);fresh();speak('Your practice bids are cleared.');paint(true);}}},'Clear my practice bids'),connectionButton(room,()=>paint(true))]:[]));
+ const answers=h('div',{class:'lr-answers'}),Answers=()=>answers.replaceChildren(...(room.practice&&!feed?[pick('lr-answer','When I send',ANSWERS,room.answer,v=>{room.answer=v;}),h('button',{type:'button',class:'ubtn','data-fk':'lr-clear',on:{click:()=>{room.mine.delete(teamId);fresh();speak('Your practice bids are cleared.');paint(true);}}},'Clear my practice bids'),connectionButton(room,()=>paint(true))]:[]));
  const practice=h('label',{class:'lr-practice'},h('input',{type:'checkbox',id:'lr-practice',checked:room.practice,on:{change:e=>{room.practice=e.target.checked;room.lostAt=null;fresh();Answers();explain();paint(true);}}}),'Practice bids');
- const about=h('p',{class:'muted cap lr-about'}),explain=()=>{replay.practice(room.practice);about.textContent=room.practice?'Practice: your bids are played against how far the other teams really went in 2026. Anything marked Practice isn’t a 2026 result. Nothing goes to MFL.':'These are the real 2026 bids and results. Nothing here is live, and nothing is sent.';};
+ const about=h('p',{class:'muted cap lr-about'}),explain=()=>{replay.practice(room.practice);about.textContent=feed?'Practice: a made-up auction with made-up players. Nothing goes to MFL.':room.practice?'Practice: your bids are played against how far the other teams really went in 2026. Anything marked Practice isn’t a 2026 result. Nothing goes to MFL.':'These are the real 2026 bids and results. Nothing here is live, and nothing is sent.';};
  const layout=h('div',{class:'lr-layout'},h('div',{class:'lr-work'},tools,count,body),rail);
  Tools();Answers();explain();
- const strip=replay.strip(practice,answers);paint(true);
+ const strip=feed?replay.strip():replay.strip(practice,answers);paint(true);
  const stop=replay.watch(()=>{if(!layout.isConnected)return false;paint();return true;});
- return {nodes:[h('p',{class:'lr-off'},h('b',null,'No auction is running now. '),nextDate),strip,about,pinned,notices,layout],leave:stop};
+ return {nodes:[feed?null:h('p',{class:'lr-off'},h('b',null,'No auction is running now. '),nextDate),strip,about,pinned,notices,layout].filter(Boolean),leave:stop};
 }

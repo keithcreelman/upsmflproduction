@@ -84,7 +84,7 @@ export function createDesk({check,send,readBack,now=Date.now,checkMs=15000,sendM
   },
   /** The owner's own check of something that isn't confirmed: reads MFL again and never sends. */
   async recheck(id){const r=byId.get(id);if(!r)return null;if(r.step!=='not_confirmed')return view(r);return view(await settle(r));},
-  /** The way out for a send that never ended, when the owner or the commissioner asks: stop it, then let MFL's list decide. Never sends. */
+  /** The way out for a send that never ended, when the owner asks: stop it, then let MFL's list decide. Never sends. */
   async stopAndSettle(id){
    const r=byId.get(id);if(!r)return null;if(r.step!=='not_confirmed')return view(r);
    r.stop?.abort();await within(Promise.resolve(r.ended),stopMs,null);return view(await settle(r));

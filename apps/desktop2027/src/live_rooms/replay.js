@@ -43,12 +43,15 @@ export function rostersAt(replay,now,who=names(replay),{records=replay.events.fa
  * it is the same spot and the higher of the two amounts, so a bid that is both held and on the board counts once. Once his win is recorded, the win counts.
  * A hold with no readable amount makes the room unknown.
  */
-export function teamAt({players,adjustments},board,team,{maxima=new Map(),who=new Map(),holds=[]}={}){
+export function teamAt({players,adjustments},board,team,more={}){
+ return standing({roster:players.filter(p=>p.team===team),adjustments:adjustments[team]??null,limit:AUCTION_RULES.faa.capLimit,leading:leadingOf(board,team,more)});
+}
+/** What a team's leading bids and waiting requests hold, one line for each player. */
+export function leadingOf(board,team,{maxima=new Map(),who=new Map(),holds=[]}={}){
  const pos=id=>who.get(id)?.pos??null,waiting=new Map();for(const x of holds)if((board.byPlayer.get(x.playerId)?.wonAt??null)===null)waiting.set(x.playerId,Number.isFinite(x.amount)?x.amount:NaN);
  const leads=board.open.filter(p=>p.leader===team),own=p=>maxima.get(p.playerId)?.leading?maxima.get(p.playerId).max:undefined;
- return standing({roster:players.filter(p=>p.team===team),adjustments:adjustments[team]??null,limit:AUCTION_RULES.faa.capLimit,
-  leading:[...leads.map(p=>({playerId:p.playerId,price:p.price,max:waiting.has(p.playerId)?Math.max(own(p)??p.price,waiting.get(p.playerId)):own(p),pos:pos(p.playerId)})),
-   ...[...waiting].filter(([id])=>!leads.some(p=>p.playerId===id)).map(([id,max])=>({playerId:id,price:null,max,pos:pos(id),held:true}))]});
+ return [...leads.map(p=>({playerId:p.playerId,price:p.price,max:waiting.has(p.playerId)?Math.max(own(p)??p.price,waiting.get(p.playerId)):own(p),pos:pos(p.playerId)})),
+   ...[...waiting].filter(([id])=>!leads.some(p=>p.playerId===id)).map(([id,max])=>({playerId:id,price:null,max,pos:pos(id),held:true}))];
 }
 /** Whether this league gave him a contract this year before `at` (seconds): drafted, or won in the Expired Rookie Auction. It goes with him in a trade. */
 const signedBefore=(replay,id,at)=>(replay.draft?.picks??[]).some(p=>p[3]===id&&p[4]<at)||replay.events.era.rows.some(r=>r[1]==='W'&&r[3]===id&&r[0]<at);

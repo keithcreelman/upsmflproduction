@@ -1,6 +1,6 @@
 // What a team can still spend and which spots it still has to fill, under the Free Agent Auction rules. Plain arithmetic on a roster and a price list.
 // The answer is only as good as what goes in: any part that isn't known makes the answer unknown, never a number.
-import {AUCTION_RULES,LINEUP} from './rules.js';
+import {AUCTION_RULES,LINEUP,couldHave} from './rules.js';
 import {POSITIONS} from '../format/index.js';
 const NONE=Object.freeze(Object.fromEntries(POSITIONS.map(p=>[p,0])));   // a count starts at nobody
 const over=(n,least)=>Math.max(0,n-least),short=(n,least)=>Math.max(0,least-n);
@@ -32,8 +32,10 @@ export function rosterFacts(roster){
  * Where a team stands. committed: what its leading bids hold: for the team itself its own maximums, for anyone else the prices everyone can see.
  * → {size, spots, needs, committed, spent, available, floorLeft}   available is null when a part is missing.
  */
-export function standing({roster,adjustments=null,leading=[],limit=AUCTION_RULES.faa.capLimit}){
- const facts=rosterFacts(roster),lead=leading.map(l=>({...l,holds:l.max??l.price})),committed=lead.some(l=>!Number.isFinite(l.holds))?null:lead.reduce((n,l)=>n+l.holds,0);
+export const standing=({roster,...rest})=>standingOf(rosterFacts(roster),rest);
+/** The same from a roster already counted: {counts, size, taxi, ir, unknown, salary}. The room server sends that for every team, not each team's players. */
+export function standingOf(facts,{adjustments=null,leading=[],limit=AUCTION_RULES.faa.capLimit}){
+ const lead=leading.map(l=>({...l,holds:l.max??l.price})),committed=lead.some(l=>!Number.isFinite(l.holds))?null:lead.reduce((n,l)=>n+l.holds,0);
  const spent=facts.salary===null||adjustments===null?null:facts.salary+adjustments,available=spent===null||committed===null?null:limit-spent-committed;
  const counts={...facts.counts};for(const l of lead)if(POSITIONS.includes(l.pos))counts[l.pos]++;
  return {...facts,adjustments,leading:lead,committed,spent,available,limit,size:facts.size,withLeads:facts.size+lead.length,openSpots:AUCTION_RULES.faa.rosterMost-facts.size-lead.length,now:lineupNeeds(facts.counts),ifAllWon:lineupNeeds(counts),countsIfWon:counts,
@@ -53,8 +55,8 @@ export function mostFor(team,{pos,current=0,leads=false,to=AUCTION_RULES.faa.ros
  if(team.size>=rules.rosterMost)return no('roster_full','Your roster is full at '+rules.rosterMost+'. Release someone first.');
  const plus=(counts,n)=>({...counts,[pos]:counts[pos]+n}),alone=lineupNeeds(plus(team.counts,1)),spots=rules.rosterMost-team.size-1;
  if(alone.total>spots)return no('spots_needed','Every spot you have left is needed for '+needsText(alone.needs).join(' and ')+'.',alone.needs);
- const size=team.withLeads+(leads?0:1),after=lineupNeeds(plus(team.countsIfWon,leads?0:1)),keep=Math.max(0,to-size,after.total),reserve=keep*rules.reserve;
- if(!leads&&size>rules.rosterMost)return no('over_if_all_won','If you won him and everyone you lead or have a bid waiting on, you’d have '+size+' players. The most is '+rules.rosterMost+'.');
+ const size=team.withLeads+(leads?0:1),possible=couldHave(team,leads),after=lineupNeeds(plus(team.countsIfWon,leads?0:1)),keep=Math.max(0,to-size,after.total),reserve=keep*rules.reserve;
+ if(!leads&&possible>rules.rosterMost)return no('over_if_all_won','If you won him and everyone you lead or have a bid waiting on, you’d have '+possible+' players. The most is '+rules.rosterMost+'.');
  const warn=size>rules.rosterMost?'If you win everyone you lead, you’d have '+size+' players. The most is '+rules.rosterMost+'.':after.total>rules.rosterMost-size?'If you win everyone you lead, you’d run out of spots for '+needsText(after.needs).join(' and ')+'.':null;
  return {known:true,most:Math.max(0,team.available+current-reserve),keep,reserve,needs:after.needs,code:null,why:null,warn};
 }
