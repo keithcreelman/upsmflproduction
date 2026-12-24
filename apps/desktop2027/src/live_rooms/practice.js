@@ -87,7 +87,7 @@ export const ANSWERS=Object.freeze([['normal','MFL answers'],['silent','It goes 
  */
 export function practiceDesk(world){
  const silent=new Set();
- return createDesk({now:world.now,check:world.check,sendMs:world.sendMs??1500,
+ return createDesk({now:world.now,...(world.real?{real:world.real}:{}),check:world.check,sendMs:world.sendMs??1500,
   send:(r,{signal})=>{
    const how=world.answer();if(how==='refused')return {refused:true,why:'MFL didn’t accept it.'};
    if(how==='stuck')return new Promise((_,end)=>signal.addEventListener('abort',()=>end(Error('stopped'))));
