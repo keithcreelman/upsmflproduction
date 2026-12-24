@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-23T16:52:10.361216+00:00",
+    "generated_at_utc": "2026-12-24T16:51:19.442644+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -93,6 +93,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_14871",
+          "display": "Colby Parkinson",
+          "player_id": "14871",
+          "position": "TE",
+          "nfl_team": "LAR",
+          "salary": 11000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_16169",
           "display": "Zach Charbonnet",
           "player_id": "16169",
@@ -177,6 +189,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_15681",
+          "display": "Christian Elliss",
+          "player_id": "15681",
+          "position": "LB",
+          "nfl_team": "NEP",
+          "salary": 4000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_13164",
           "display": "Cooper Kupp",
           "player_id": "13164",
@@ -225,11 +249,11 @@
           "taxi": false
         },
         {
-          "asset_id": "P_17034",
-          "display": "Quinn Ewers",
-          "player_id": "17034",
-          "position": "QB",
-          "nfl_team": "JAC",
+          "asset_id": "P_17077",
+          "display": "Xavier Restrepo",
+          "player_id": "17077",
+          "position": "WR",
+          "nfl_team": "TEN",
           "salary": 4000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
@@ -353,7 +377,7 @@
           "salary": 1000,
           "contract_year": 2,
           "contract_status": "Vet-MYM",
-          "roster_status": "ROSTER",
+          "roster_status": "INJURED_RESERVE",
           "taxi": false
         },
         {
@@ -389,18 +413,6 @@
           "salary": 1000,
           "contract_year": 2,
           "contract_status": "Rookie-Draft",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_16710",
-          "display": "Ty'Ron Hopper",
-          "player_id": "16710",
-          "position": "LB",
-          "nfl_team": "GBP",
-          "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -1887,6 +1899,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_12688",
+          "display": "DeForest Buckner",
+          "player_id": "12688",
+          "position": "DT",
+          "nfl_team": "SFO",
+          "salary": 1000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_16342",
           "display": "Demario Douglas",
           "player_id": "16342",
@@ -1988,18 +2012,6 @@
           "player_id": "14983",
           "position": "PK",
           "nfl_team": "BUF",
-          "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_14908",
-          "display": "Xavier McKinney",
-          "player_id": "14908",
-          "position": "S",
-          "nfl_team": "GBP",
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
@@ -2891,11 +2903,11 @@
           "taxi": false
         },
         {
-          "asset_id": "P_16233",
-          "display": "Jalen Carter",
-          "player_id": "16233",
+          "asset_id": "P_12741",
+          "display": "Chris Jones",
+          "player_id": "12741",
           "position": "DT",
-          "nfl_team": "PHI",
+          "nfl_team": "KCC",
           "salary": 4000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
@@ -4090,6 +4102,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_17526",
+          "display": "Reggie Virgil",
+          "player_id": "17526",
+          "position": "WR",
+          "nfl_team": "ARI",
+          "salary": 5000,
+          "contract_year": 1,
+          "contract_status": "Rookie-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_14985",
           "display": "Braden Mann",
           "player_id": "14985",
@@ -4102,35 +4126,11 @@
           "taxi": false
         },
         {
-          "asset_id": "P_14947",
-          "display": "D.J. Wonnum",
-          "player_id": "14947",
-          "position": "DE",
-          "nfl_team": "DET",
-          "salary": 4000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
           "asset_id": "P_14168",
           "display": "Devin White",
           "player_id": "14168",
           "position": "LB",
           "nfl_team": "DET",
-          "salary": 4000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_15368",
-          "display": "Evan McPherson",
-          "player_id": "15368",
-          "position": "PK",
-          "nfl_team": "CIN",
           "salary": 4000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
@@ -4234,6 +4234,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_13163",
+          "display": "Chris Godwin",
+          "player_id": "13163",
+          "position": "WR",
+          "nfl_team": "TBB",
+          "salary": 1000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_15346",
           "display": "Gregory Rousseau",
           "player_id": "15346",
@@ -4254,6 +4266,18 @@
           "salary": 1000,
           "contract_year": 3,
           "contract_status": "Vet-MYM",
+          "roster_status": "INJURED_RESERVE",
+          "taxi": false
+        },
+        {
+          "asset_id": "P_14056",
+          "display": "Kyler Murray",
+          "player_id": "14056",
+          "position": "QB",
+          "nfl_team": "MIN",
+          "salary": 1000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -4490,6 +4514,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_12221",
+          "display": "Danielle Hunter",
+          "player_id": "12221",
+          "position": "DE",
+          "nfl_team": "HOU",
+          "salary": 3000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_16778",
           "display": "Ryan Flournoy",
           "player_id": "16778",
@@ -4711,18 +4747,6 @@
           "player_id": "15890",
           "position": "LB",
           "nfl_team": "NYG",
-          "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_15861",
-          "display": "Nik Bonitto",
-          "player_id": "15861",
-          "position": "DE",
-          "nfl_team": "DEN",
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
@@ -5076,6 +5100,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_17082",
+          "display": "Pat Bryant",
+          "player_id": "17082",
+          "position": "WR",
+          "nfl_team": "DEN",
+          "salary": 2000,
+          "contract_year": 2,
+          "contract_status": "Rookie-Draft",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_16723",
           "display": "AJ Barner",
           "player_id": "16723",
@@ -5088,14 +5124,14 @@
           "taxi": false
         },
         {
-          "asset_id": "P_16667",
-          "display": "Cedric Gray",
-          "player_id": "16667",
+          "asset_id": "P_17629",
+          "display": "Bryce Boettcher",
+          "player_id": "17629",
           "position": "LB",
-          "nfl_team": "TEN",
+          "nfl_team": "IND",
           "salary": 1000,
           "contract_year": 1,
-          "contract_status": "Vet-WW",
+          "contract_status": "Rookie-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -5120,6 +5156,18 @@
           "salary": 1000,
           "contract_year": 3,
           "contract_status": "Vet-FAA",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
+          "asset_id": "P_13791",
+          "display": "J.K. Scott",
+          "player_id": "13791",
+          "position": "PN",
+          "nfl_team": "LAC",
+          "salary": 1000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -5153,18 +5201,6 @@
           "player_id": "14157",
           "position": "DT",
           "nfl_team": "DAL",
-          "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_11383",
-          "display": "Sam Martin",
-          "player_id": "11383",
-          "position": "PN",
-          "nfl_team": "CAR",
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
@@ -5239,18 +5275,6 @@
           "nfl_team": "LAR",
           "salary": 5000,
           "contract_year": 3,
-          "contract_status": "Rookie-Draft",
-          "roster_status": "TAXI_SQUAD",
-          "taxi": true
-        },
-        {
-          "asset_id": "P_17082",
-          "display": "Pat Bryant",
-          "player_id": "17082",
-          "position": "WR",
-          "nfl_team": "DEN",
-          "salary": 2000,
-          "contract_year": 2,
           "contract_status": "Rookie-Draft",
           "roster_status": "TAXI_SQUAD",
           "taxi": true
@@ -5334,7 +5358,7 @@
           "salary": 45000,
           "contract_year": 1,
           "contract_status": "Vet-FAA",
-          "roster_status": "ROSTER",
+          "roster_status": "INJURED_RESERVE",
           "taxi": false
         },
         {
