@@ -69,8 +69,10 @@ export function finishTotal(team,ids){
   else if(p.proj===null)out.unprojected.push(p.id);
   else out.out.push(p.id);
  }
- const scoreMissing=team.started&&team.points===null,total=scoreMissing||(!team.started&&!left.length)?null:round((team.started?team.points:0)+add(left));
- return {total,left:left.length?round(add(left)):scoreMissing?null:0,...out,without:out.unprojected.length+out.unknown.length};
+ const scoreMissing=team.started&&team.points===null,without=out.unprojected.length+out.unknown.length;
+ // nobody still to play has a projection: the score so far is not a projected finish
+ const total=scoreMissing||(!left.length&&(!team.started||without>0))?null:round((team.started?team.points:0)+add(left));
+ return {total,left:left.length?round(add(left)):scoreMissing?null:0,...out,without};
 }
 const plural=(n,one)=>n+' '+one+(n===1?'':'s');
 /** What a projected finish leaves out, in words; null when it leaves out nothing. */
@@ -114,8 +116,8 @@ export function sums(lines){
  const gap=lines.some(p=>p&&p.points===null&&(p.state==='unknown'||p.state==='ended'||p.state==='playing'));
  return {points:gap?null:known('points'),finish:gap?null:known('finish'),left:gap?null:known('left')};
 }
-/** A player's place among everyone at his position by MFL's projection for this week, or null. */
 const places=new WeakMap();
+/** A player's place among everyone at his position by MFL's projection for this week, or null. */
 export function projectedPlace(model,p){
  if(!model.projections||p.proj===null||!p.pos||!model.index)return null;
  let at=places.get(model.index);if(!at){at=new Map();for(const x of model.index.byId.values())if(Number.isFinite(x.projected))at.set(x.pos,[...(at.get(x.pos)??[]),x.projected]);places.set(model.index,at);}

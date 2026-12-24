@@ -49,7 +49,7 @@ export function VerifiedGameDay(snapshot,id,area,state,set){
  let state_of=null;
  const ask=async(force=false)=>{
   const before=loaded(),answers=await Promise.all(needs.map(([n,a])=>liveRead(n,a,force?{force}:undefined)));
-  needs.forEach(([n,a],i)=>{if(answers[i]?.data)kept.set(keyOf(n,a),answers[i]);});state_of=answers[needs.findIndex(([n])=>n==='rosters')]??null;asked=true;
+  needs.forEach(([n,a],i)=>{if(answers[i])kept.set(keyOf(n,a),answers[i]);});   // even an answer with nothing in it: the reads themselves already keep an earlier copy when an update failsstate_of=answers[needs.findIndex(([n])=>n==='rosters')]??null;asked=true;
   const after=loaded();if(host.isConnected&&(first||force||after.some((v,i)=>v!==before[i])))whenDialogsClose(()=>{if(host.isConnected)draw();});first=false;
  };
  let asked=!connected(),first=!final;

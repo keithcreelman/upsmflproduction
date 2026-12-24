@@ -58,7 +58,7 @@ export async function connect(page,{mine,fid=mine,games=true,projected=false}={}
  await page.evaluate(async({mine,fid,games,projected})=>{
   const act=await import('/js/components/kit/act.js'),now=await import('/js/data/league_now.js'),L=now.BUILT_LEAGUE,shape=['QB','RB','RB','WR','WR','TE','RB','WR','QB','PK','PN','DT','DE','LB','LB','CB','S','DB'];
   const ids=L.rows.map(r=>r.franchiseId),teams=ids.map((id,t)=>({id,name:'Sample',players:[...shape,'RB','WR','LB','RB'].map((position,i)=>({id:String(9000+t*50+i),name:'Test '+position+' '+i,position,nflTeam:i%2?'BBB':'AAA',status:i===21?'taxi':'active',bye:null})),starters:shape.map((_,i)=>String(9000+t*50+i))}));
-  const at=1797984000,data={rosters:{week:16,teams},games:{week:16,teams:{AAA:{opp:'BBB',isHome:true,kickoff:4102444800,status:'scheduled'},BBB:{opp:'AAA',isHome:false,kickoff:4102444800,status:'scheduled'}}}};
+  const at=Math.floor(Date.now()/1000),data={rosters:{week:16,teams},games:{week:16,teams:{AAA:{opp:'BBB',isHome:true,kickoff:4102444800,status:'scheduled'},BBB:{opp:'AAA',isHome:false,kickoff:4102444800,status:'scheduled'}}}};
   window.asked=[];
   act.setLive({connected:true,session:{current:()=>({state:'signed_in',signedIn:true,fid}),check:async()=>({signedIn:true,fid})},
    reads:{load:async n=>n==='games'&&!games?{state:'failed',data:null}:{state:'ready',data:data[n],readAt:at*1000}},
@@ -81,17 +81,17 @@ test('Game Day connected: live scores, both lineups, and a lineup change that is
    await page.goto(base+'/#/help');await page.waitForFunction(()=>window.__upsReady===true);await connect(page,{mine:ids[2]});
    await page.evaluate(()=>{location.hash='#/game-day';});await page.locator('.gd-now').waitFor();
    assert.match(await page.locator('main').innerText(),/42\.0/);assert.match(await page.locator('main').innerText(),/Not started/);assert.equal(await page.locator('.gd-now tbody tr').filter({has:page.locator('.gd-player')}).count(),18);await clean('matchup');
-   await page.getByRole('link',{name:'Scoreboard',exact:true}).click();await page.locator('#gd-view-0').waitFor();assert.match(await page.locator('main').innerText(),/scores read at/);await clean('scoreboard');
-   await page.click('#gd-view-1');await clean('by game');
+   await page.getByRole('link',{name:'Scoreboard',exact:true}).click();await page.locator('[data-fk="gd-board:All teams"]').waitFor();assert.match(await page.locator('main').innerText(),/scores read at/);await clean('scoreboard');
+   await page.locator('[data-fk="gd-board:By game"]').click();await clean('by game');
    await page.getByRole('link',{name:'Lineup',exact:true}).click();await page.locator('.gd-edit').waitFor();assert.equal(await page.locator('#gd-review').count(),0,'nothing to review before a change');await clean('lineup');
-   const pick=page.getByRole('combobox',{name:/^Change RB/}).first();assert.doesNotMatch((await pick.innerText()),/RB 21/,'a taxi player is never offered');
-   const id=await pick.getAttribute('id');await pick.selectOption({label:(await pick.locator('option').allInnerTexts()).find(t=>/RB 18/.test(t))});
+   const pick=page.getByRole('button',{name:/^Change .*Test RB/}).first(),id=await pick.getAttribute('id');await pick.click();const choices=page.getByRole('dialog');await choices.locator('.gd-options').waitFor();
+   assert.doesNotMatch(await choices.innerText(),/RB 21/,'a taxi player is never offered');assert.deepEqual(await runAxe(page,tools.axeSource,'.udlg'),[],theme+' choices');await choices.getByRole('button',{name:'Start Test RB 18'}).click();
    assert.equal(await page.evaluate(()=>document.activeElement.id),id,'focus stays on the slot');assert.match(await page.locator('.gd-staged').innerText(),/Test RB 18/);await clean('staged');
-   await page.click('#gd-review');await page.getByRole('button',{name:'Submit lineup'}).click();await page.getByText('Sending is turned off in this version. Nothing was sent.').first().waitFor();
+   await page.click('#gd-review');await page.getByRole('button',{name:/^Continue/}).click();await page.getByRole('button',{name:'Submit lineup'}).click();await page.getByText('Sending is turned off in this version. Nothing was sent.').first().waitFor();
    const [[action,args]]=await page.evaluate(()=>window.asked);assert.equal(action,'lineup');assert.equal(new Set(args.starters).size,18);assert.ok(args.starters.includes('9118'));
-   await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).last().click();await page.getByRole('button',{name:'Undo changes'}).click();assert.match(await page.locator('.gd-staged').innerText(),/No changes yet/);
-   await connect(page,{mine:ids[2],games:false});await page.evaluate(()=>{location.hash='#/help';});await page.locator('#gd-body').waitFor({state:'detached'});await page.evaluate(()=>{location.hash='#/game-day/lineup';});await page.getByText(/Game times didn’t load/).waitFor();assert.equal(await page.locator('.gd-edit select').count(),0,'no change without game times');
-   await connect(page,{mine:ids[2],fid:ids[0]});await page.evaluate(()=>{location.hash='#/help';});await page.locator('#gd-body').waitFor({state:'detached'});await page.evaluate(()=>{location.hash='#/game-day/lineup';});await page.getByText(/looking at another team/).waitFor();assert.equal(await page.locator('.gd-edit select').count(),0);
+   await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).last().click();await page.click('#gd-undo');assert.equal(await page.locator('.gd-staged').count(),0,'back to no changes');
+   await connect(page,{mine:ids[2],games:false});await page.evaluate(()=>{location.hash='#/help';});await page.locator('#gd-body').waitFor({state:'detached'});await page.evaluate(()=>{location.hash='#/game-day/lineup';});await page.getByText(/Game times didn’t load/).waitFor();assert.equal(await page.locator('.gd-pick').count(),0,'no change without game times');
+   await connect(page,{mine:ids[2],fid:ids[0]});await page.evaluate(()=>{location.hash='#/help';});await page.locator('#gd-body').waitFor({state:'detached'});await page.evaluate(()=>{location.hash='#/game-day/lineup';});await page.getByText(/looking at another team/).waitFor();assert.equal(await page.locator('.gd-pick').count(),0);
    assert.deepEqual(errors,[]);await page.close();
   }
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
@@ -118,11 +118,13 @@ test('Projections: beside the score and never in its place, a dash where MFL has
    const clean=async at=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth),0,theme+' '+at);assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[],theme+' '+at);assert.doesNotMatch(await page.locator('main').innerText(),/undefined|NaN/,at);};
    await page.goto(base+'/#/help');await page.waitForFunction(()=>window.__upsReady===true);await connect(page,{mine:ids[2],projected:true});
    await page.evaluate(()=>{location.hash='#/game-day';});await page.locator('.gd-now').waitFor();const main=page.locator('main');
-   assert.equal(await page.locator('.gd-projected').count(),2);assert.equal(await page.locator('.gd-projected').first().innerText(),'Projected 85.0 (1 without)');assert.match(await main.innerText(),/42\.0/,'the real score is still there');
-   assert.match(await main.innerText(),/Projected points are MFL’s estimates for Week 16, read .* ET\. They are not scores\./);assert.doesNotMatch(await main.innerText(),/chance|win probability/i);await clean('matchup');
-   await page.getByRole('link',{name:'Lineup',exact:true}).click();await page.locator('.gd-edit').waitFor();assert.match(await page.locator('.gd-edit tfoot').innerText(),/85\.0 \(1 without\)/);assert.match(await main.innerText(),/PPG is the regular season, Weeks 1–14\. Last 4 is his last four scored games, through Week 15\./);
-   assert.match(await page.locator('.gd-best').innerText(),/100\.0 projected, 15\.0 more than this lineup\.[\s\S]*Start: Test RB 18 \(20\.0\)/);assert.match(await page.locator('.gd-staged').innerText(),/No changes yet/,'nothing is chosen for him');await clean('suggestion');
-   await page.click('#gd-best');assert.match(await page.locator('.gd-staged').innerText(),/Test RB 18/);assert.match(await page.locator('.gd-edit tfoot').innerText(),/100\.0/);assert.match(await page.locator('.gd-best').innerText(),/No change to your open slots/);assert.equal((await page.evaluate(()=>window.asked)).length,0,'nothing was sent or checked');await clean('taken');
+   const band=page.locator('#gd-band');assert.deepEqual(await band.locator('.gd-projected').allInnerTexts(),['127.0','85.0'],'42.0 scored and 17 starters at 5.0; the other team has 17 at 5.0 and no score');assert.match(await band.innerText(),/1 starter has no projection/);assert.match(await main.innerText(),/42\.0/,'the real score is still there');
+   assert.match(await page.locator('#gd-about').evaluate(e=>e.textContent),/Projected points are MFL’s estimates for Week 16, read .* ET\. They are not scores\./);assert.doesNotMatch(await main.innerText(),/chance|win probability/i);await clean('matchup');
+   await page.getByRole('link',{name:'Lineup',exact:true}).click();await page.locator('.gd-edit').waitFor();assert.match(await page.locator('.gd-edit tfoot').innerText(),/42\.0\s+127\.0/);assert.match(await page.locator('#gd-about').evaluate(e=>e.textContent),/Average is the regular season, Weeks 1–14\. Last 4 is the last four scored games, through Week 15\./);
+   assert.equal(await page.locator('.gd-staged').count(),0,'nothing is chosen for him');await page.click('#gd-optimal');const dialog=page.getByRole('dialog');
+   assert.match(await dialog.innerText(),/Test RB 18 for Test [\s\S]*\+15\.0 projected with 1 of 1 change[\s\S]*127\.0 now 142\.0[\s\S]*No projection for Test PK 9/);assert.equal(await page.locator('.gd-staged').count(),0,'opening it changes nothing');await clean('suggestion');assert.deepEqual(await runAxe(page,tools.axeSource,'.udlg'),[],theme+' suggestion dialog');
+   await dialog.getByRole('button',{name:'Add 1 change to my draft'}).click();assert.match(await page.locator('.gd-staged').innerText(),/In: Test RB 18/);assert.match(await page.locator('.gd-edit tfoot').innerText(),/42\.0\s+142\.0/);
+   await page.click('#gd-optimal');assert.match(await dialog.innerText(),/already has the highest projection/);await page.keyboard.press('Escape');assert.equal((await page.evaluate(()=>window.asked)).length,0,'nothing was sent or checked');await clean('taken');
    assert.deepEqual(errors,[]);await page.close();
   }
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
@@ -217,9 +219,9 @@ test('Regular season connected: this week’s scores on every page that has them
    for(const hash of ['#/home',...PAGES,'#/statistics','#/players','#/front-office','#/help']){const text=await to(hash);assert.doesNotMatch(text,/Round 1|undefined|NaN|Week 0|Weeks 1–0|Weeks 1 to 0/,week+' '+hash);assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[],week+' '+hash);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),week+' '+hash);}
    const home=await to('#/home');assert.match(home,new RegExp('Week '+week));assert.match(home,/41\.5/);assert.match(home,/Live · as of/);assert.match(await to('#/game-day'),/41\.5/);assert.equal(await page.locator('#gd-week').inputValue(),String(week));
    // a starter changed but not sent, then half a minute goes by and the score moves
-   await to('#/game-day/lineup');const pick=page.locator('.gd-edit select').first();await pick.waitFor();const slot=await pick.getAttribute('id');await pick.selectOption({index:1});await page.locator('#gd-review').waitFor();const staged=await page.locator('.gd-staged').innerText();assert.match(staged,/Starting: /);
+   await to('#/game-day/lineup');const pick=page.locator('.gd-pick').first();await pick.waitFor();const slot=await pick.getAttribute('id');await pick.click();await page.locator('.gd-options button').first().click();await page.locator('#gd-review').waitFor();const staged=await page.locator('.gd-staged').innerText();assert.match(staged,/In: /);
    await page.evaluate(()=>document.activeElement?.blur());const before=L.live;L.points=55.5;await page.clock.runFor(31000);await page.waitForFunction(async()=>(await import('/js/data/league_now.js')).LEAGUE.liveWeek.teams.some(t=>t.points===55.5));assert.equal(L.live,before+1);
-   await page.locator('#'+slot).waitFor();assert.equal(await page.locator('.gd-staged').innerText(),staged,'the change is still staged');assert.match(await to('#/game-day'),/55\.5/);assert.match(await to('#/game-day/lineup'),/Starting: /);assert.deepEqual(L.posts,[]);
+   await page.locator('#'+slot).waitFor();assert.equal(await page.locator('.gd-staged').innerText(),staged,'the change is still staged');assert.match(await to('#/game-day'),/55\.5/);assert.match(await to('#/game-day/lineup'),/In: /);assert.deepEqual(L.posts,[]);
    assert.deepEqual(errors,[]);await page.close();
   }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
  }}finally{await browser.close();}
