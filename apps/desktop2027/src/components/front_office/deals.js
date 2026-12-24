@@ -8,7 +8,8 @@ import {evaluatePlan} from '../../data/plan.js';
 import {planBook,fromOlder} from '../../data/plans.js';
 import {LIMITS} from '../../data/restructure.js';
 import {notOpenYet} from '../../data/cap_season.js';
-import {contractType} from '../../format/index.js';
+import {contractType,atMost} from '../../format/index.js';
+import {chargesFor} from './league_facts.js';
 import {money} from './parts.js';
 import {openingWords} from '../../data/cap_team.js';
 export const typeWords=status=>{const t=contractType(status);return [t.label,...t.modifiers.map(m=>m.toLowerCase())].join(' · ');};
@@ -23,15 +24,18 @@ export function loadedCheck(plan){
  const {after,limit,unknown}=plan.loaded,over=after>limit&&plan.problems.some(p=>/loaded contracts/.test(p));
  return [over?false:unknown&&after+unknown>limit?null:true,'Loaded contracts after this: '+after+' of '+limit+(unknown?', and '+unknown+' that can’t be told':'')+'.'];
 }
-/** The cap by season before and after. Only the planned season has a room; later limits aren't set. */
+/** The cap by season before and after. Only the planned season has a room; later limits aren't set. Until every charge on it is known, that room is the most it could be. */
 export function RoomTable(plan,caption='Your cap before and after'){
- const later=()=>h('span',{class:'muted'},'Limit not set'),change=y=>y.roomAfter===null||y.roomBefore===null?null:y.roomAfter-y.roomBefore;
+ const most=v=>plan.upTo&&v!==null?atMost(v):money(v),later=()=>h('span',{class:'muted'},'Limit not set'),change=y=>y.roomAfter===null||y.roomBefore===null?null:y.roomAfter-y.roomBefore;
  return DataTable({caption,rows:plan.years,columns:[{key:'year',label:'Season',id0:true,render:y=>String(y.year)},
   {key:'a',label:'Salaries now',num:true,render:y=>money(y.salaryBefore)},{key:'b',label:'Salaries after',num:true,render:y=>money(y.salaryAfter)},{key:'p',label:'Cut penalties',num:true,render:y=>money(y.penalty)},
-  {key:'c',label:'Room now',num:true,render:(y)=>y.year>plan.season?later():money(y.roomBefore)},{key:'d',label:'Room after',num:true,render:y=>y.year>plan.season?later():h('strong',null,money(y.roomAfter))},
+  {key:'c',label:'Room now',num:true,render:(y)=>y.year>plan.season?later():most(y.roomBefore)},{key:'d',label:'Room after',num:true,render:y=>y.year>plan.season?later():h('strong',null,most(y.roomAfter))},
   {key:'e',label:'Change',num:true,render:y=>y.year>plan.season?h('span',{class:'muted'},'–'):change(y)===null?money(null):h('span',null,change(y)>0?'+':'',money(change(y)))}]});
 }
-export const planOf=(team,moves,options)=>evaluatePlan(team,moves,options);
+export function planOf(team,moves){
+ const next=team.off.ahead>0,charges=next?chargesFor(team.franchiseId,team.off.season):null,plan=evaluatePlan(team,moves,{charges});
+ return {...plan,upTo:next&&!(plan.chargesComplete&&!charges.waiting)};
+}
 /** open: whether this move's own window is open; an extension can be open before the off-season is. The review button (it starts the shared review) and a button that keeps the move in the Cap Plan. ready: every rule passes. */
 export function Buttons(team,{label,id,args,estimate,move,ready,open=team.off.open,later=null}){
  const said=h('span',{class:'muted',role:'status'}),off=team.off;

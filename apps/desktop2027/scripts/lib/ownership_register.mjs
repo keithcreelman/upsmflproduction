@@ -4,7 +4,7 @@
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 // The register is not a daily snapshot, so it has its own pin. Move it when a corrected or merged register is approved.
-export const REGISTER_PIN=Object.freeze({commit:'52a8868a531e30dcfc76166628c3a0859769d94c',path:'data/history/franchise_ownership_register.json',blob:'e5c8e0b68b5452b792a8bc0333b1844b0b8ac0d7'});
+export const REGISTER_PIN=Object.freeze({commit:'1c501896ca0f0d590e41b715bc7eb4e6c02432fa',path:'data/history/franchise_ownership_register.json',blob:'8ef056a007b7fc5e38b27d3554cbef8fc3359c98'});
 const refuse=why=>{throw Error('Ownership register refused: '+why);};
 export const plainTeamName=v=>String(v??'').replace(/[^\x20-\x7e\u00c0-\u024f]/g,'').replace(/\s+/g,' ').trim();
 /** season: the current one. -> teamName(year,id), todaysTeam(year,id): the franchise that season's owner holds now, or null; champion(year): {franchiseId, teamName}. */

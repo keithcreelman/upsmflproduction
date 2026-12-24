@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { loadTools, runAxe, THEMES } from './harness.mjs';
 import { simLeague, simSite, SIGN_IN, ME, OTHER } from './sim_league.mjs';
+/** Next season's room on a contract page is the header's, and "At most" while any charge on it is still unknown. */
+const sameRoom = async (p) => { const head = /At most (\$\d{1,3}(?:,\d{3})*)/.exec(await p.locator('.fo-head').innerText())?.[1]; assert.ok(head); const row = await p.locator('.fo-whatif tbody tr').first().innerText(); assert.ok(row.includes(`At most ${head}`), `${head} | ${row}`); };
 const tools = loadTools(), ACTION = '/roster-workbench/action';
 let browser;
 
@@ -148,7 +150,7 @@ const flows = {
       await a.pick('502'); await p.locator('.fo-one').getByText('how many you have used isn’t available here yet.').waitFor(); await p.locator('.fo-one').getByRole('button', { name: 'Cut', exact: true }).click(); await a.says(/can’t be done here yet: the cut price can’t be read safely|This site’s own|Worked out here/); await a.box.getByRole('button').last().click(); await a.box.waitFor({ state: 'detached' });
       await a.to('front-office/cap-plan/dates'); await p.locator('.fo-body table').first().waitFor(); assert.doesNotMatch(await read(), /Already charged|2026 contract deadlines/); await a.to('front-office/adjustments-and-penalties'); await main.getByText(/Traded salary and fines for 2027 aren’t available here yet/).waitFor();
       await a.to('market/free-agents'); await main.getByText('Whether first-come adds are open can’t be checked here yet. If they are, add the player on MFL.').waitFor(); await p.getByRole('button', { name: 'Bid on Sample Free Agent 1' }).waitFor();
-      await a.to('market/trade-war-room/offers'); await main.getByText('Your offers can’t be listed here yet').waitFor(); await a.to('front-office/contract-actions/extend'); await p.locator('#fo-extend-player').selectOption('500'); assert.doesNotMatch(await read(), /league’s price\./);
+      await a.to('market/trade-war-room/offers'); await main.getByText('Your offers can’t be listed here yet').waitFor(); await a.to('front-office/contract-actions/extend'); await p.locator('#fo-extend-player').selectOption('500'); assert.doesNotMatch(await read(), /league’s price\./); await sameRoom(p);
     }
     const asked = a.L.asked.map((x) => x.split('?')[0]).filter((x) => x.startsWith('/api/read/')); assert.ok(asked.length >= 6); assert.equal(new Set(asked).size, asked.length, asked.join()); assert.equal(a.L.posts.length, 0);
   },
