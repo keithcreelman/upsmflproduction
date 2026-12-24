@@ -79,13 +79,15 @@ export function depthPlaces(answer,ids){
  for(const groups of Object.values(answer.teams))for(const g of rowsOf(groups))for(const row of rowsOf(g?.rows))rowsOf(row?.players).forEach((p,i)=>{if(p&&mine.has(p.mfl)&&!(out.get(p.mfl)?.place<=i+1))out.set(p.mfl,{slot:row.slot,place:i+1});});
  return out;
 }
-/** The same list, with the depth charts asked for once on the connected site and put in place when they arrive. */
+/** The same list, with the depth charts asked for once on the connected site and put in place when they arrive. Home is drawn often: a read that just failed isn't asked for again on its own. */
+const ASK_AGAIN_MS=5*60000;let failedAt=null;
 export function DepthNow(snapshot,id){
- const seen=heldRead('nflDepthAll',{}),had=seen?.data??null,draw=o=>Stories(snapshot,id,{...o,retry:()=>ask(true)});let box=draw({depth:had,depthState:had?seen.state:connected()?'loading':'off'});
+ const justFailed=()=>failedAt!==null&&Date.now()-failedAt<ASK_AGAIN_MS;
+ const seen=heldRead('nflDepthAll',{}),had=seen?.data??null,draw=o=>Stories(snapshot,id,{...o,retry:()=>ask(true)});let box=draw({depth:had,depthState:had?seen.state:!connected()?'off':justFailed()?'failed':'loading'});
  const swap=o=>{if(!box.isConnected)return;const again=box.contains(document.activeElement),next=draw(o);box.replaceWith(next);box=next;if(again)next.querySelector('#h-depth-again')?.focus();};
  // a read that fails says so, with a way to try again. It is never "not connected", and never nobody
- const ask=async force=>{if(force)swap({depthState:'loading'});let r=null;try{r=await liveRead('nflDepthAll',{},force?{force:true}:undefined);}catch{r=null;}swap(r?.data?{depth:r.data,depthState:r.state}:{depthState:'failed'});};
- if(box&&!had&&connected())ask(false);
+ const ask=async force=>{if(force)swap({depthState:'loading'});let r=null;try{r=await liveRead('nflDepthAll',{},force?{force:true}:undefined);}catch{r=null;}failedAt=r?.data||r?.state==='signed_out'?null:Date.now();swap(r?.data?{depth:r.data,depthState:r.state}:{depthState:'failed'});};
+ if(box&&!had&&connected()&&!justFailed())ask(false);
  return box;
 }
 const depthTime=(d,state)=>h('small',null,' ESPN, '+(d.at?'as of '+dateTimeLabel(d.at):'time not known')+(state==='stale'?'. They couldn’t be read again':'')+'.');
