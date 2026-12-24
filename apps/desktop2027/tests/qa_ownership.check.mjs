@@ -3,9 +3,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import {tmpdir} from 'node:os';
 import {APP} from './lib/files.mjs';
-import {REGISTER_PIN} from '../scripts/lib/ownership_register.mjs';
-import {readPinnedProjection,readPinnedArticles} from '../scripts/lib/hosted_snapshot.mjs';
+import {REGISTER_PIN,isHeld} from '../scripts/lib/ownership_register.mjs';
+import {readPinnedProjection,readPinnedArticles,buildCandidate} from '../scripts/lib/hosted_snapshot.mjs';
+import {REQUIRED_LABELS} from '../scripts/lib/test_suites.mjs';
+import {readPlayoffHistory} from '../scripts/lib/playoffs_history_snapshot.mjs';
+import {readDraftBook} from '../scripts/lib/draft_book_snapshot.mjs';
+import {readStatistics} from '../scripts/lib/statistics_snapshot.mjs';
+import {readLeagueHistory} from '../scripts/lib/league_history_snapshot.mjs';
+import {readRooms} from '../scripts/lib/live_rooms_snapshot.mjs';
+import {HELD_TEAM} from '../src/components/league/history_model.js';
 import {onPage,read} from './lib/planner_page.mjs';
 import {Champions,ERAS} from '../src/components/league/champions.js';
 import {body} from '../src/components/player/sections.js';
@@ -13,6 +23,7 @@ import {playerIndex} from '../src/data/player_index.js';
 import {madeBy,FORMER} from '../src/components/draft/draft_model.js';
 const R=JSON.parse(execFileSync('git',['show',REGISTER_PIN.commit+':'+REGISTER_PIN.path],{cwd:APP,encoding:'utf8'}));
 const S=readPinnedProjection(APP),NOW=S.season,plain=v=>String(v).replace(/[^\x20-\x7e\u00c0-\u024f]/g,'').replace(/\s+/g,' ').trim();
+const shown=v=>isHeld(plain(v))?HELD_TEAM:plain(v);
 const person=n=>R.owner_aliases[n]??n,row=(y,id)=>{const f=R.rows.filter(r=>r.season===y&&r.franchise_id===id);assert.equal(f.length,1,y+' '+id);return f[0];},who=(y,id)=>person(row(y,id).owner);
 const IDS=[...new Set(R.rows.map(r=>r.franchise_id))].sort(),teamNow=o=>IDS.find(id=>who(NOW,id)===o)??null,YEARS=[...new Set(R.finals.map(f=>f.season))].sort();
 const titles=o=>R.finals.filter(f=>person(f.champion)===o).map(f=>f.season).sort(),seconds=o=>R.finals.filter(f=>person(f.runner_up)===o).map(f=>f.season).sort();
@@ -21,7 +32,7 @@ const history=id=>onPage(()=>{const index=playerIndex(S),p=index.byId.get(id);re
 
 test('League history: all 16 champions are that season’s franchise under that season’s name, and nobody else is listed',()=>{
  assert.deepEqual(S.champions.rows.map(r=>r.year).sort(),YEARS);assert.equal(YEARS.length,NOW-2010);
- for(const c of S.champions.rows){const f=R.finals.find(f=>f.season===c.year);assert.equal(c.franchiseId,f.champion_franchise_id);assert.equal(c.teamName,plain(row(c.year,c.franchiseId).team_name));assert.equal(person(f.champion),who(c.year,c.franchiseId));}
+ for(const c of S.champions.rows){const f=R.finals.find(f=>f.season===c.year);assert.equal(c.franchiseId,f.champion_franchise_id);assert.equal(c.teamName,shown(row(c.year,c.franchiseId).team_name));assert.equal(person(f.champion),who(c.year,c.franchiseId));}
  for(const era of ERAS)onPage(()=>{const text=read(Champions(S.champions,NOW,era,()=>{}));for(const c of S.champions.rows)if(c.year>2010||era===ERAS[0])assert.ok(text.includes(c.year+c.teamName),c.year+' shown');});
 });
 test('League history: counting titles by team name gives every owner the right number, because no two owners share a name and no champion changed names',()=>{
@@ -33,7 +44,7 @@ test('Rookie Draft: every recorded pick since 2012 has that season’s team name
  let matched=0,moved=0;
  for(const d of S.draft.history){
   if(!d.franchiseId){assert.equal(d.teamName,null);assert.equal(d.todaysTeamId,null);continue;}
-  matched++;assert.equal(d.teamName,plain(row(d.year,d.franchiseId).team_name),d.year+' '+d.round+'.'+d.slot);assert.equal(d.todaysTeamId,teamNow(who(d.year,d.franchiseId)));if(d.todaysTeamId!==d.franchiseId)moved++;
+  matched++;assert.equal(d.teamName,shown(row(d.year,d.franchiseId).team_name),d.year+' '+d.round+'.'+d.slot);assert.equal(d.todaysTeamId,teamNow(who(d.year,d.franchiseId)));if(d.todaysTeamId!==d.franchiseId)moved++;
  }
  assert.ok(matched>900&&moved>100,'the changes of owner are really in the list');
 });
@@ -52,6 +63,20 @@ test('player page: a pick whose team isn’t on record says so',()=>{
 });
 test('League history doesn’t say past ownership is unconfirmed',()=>{
  onPage(()=>assert.doesNotMatch(read(Champions(S.champions,NOW,ERAS[0],()=>{})),/not confirmed/));
+});
+test('the two old team names that wait for the commissioner are in no built file: every data file of the whole private build is read',()=>{
+ const dir=fs.mkdtempSync(path.join(tmpdir(),'ups-held-')),commit='a'.repeat(40);
+ try{
+  const tests={commit,artwork:'none',at:'2026-12-24T15:00:00Z',pass:1,fail:0,skipped:0,browser:true,rows:REQUIRED_LABELS.map(label=>({label,pass:1,fail:0,skipped:0}))};
+  buildCandidate(APP,dir,S,{commit,tests,articles:readPinnedArticles(APP,S),history:readPlayoffHistory(APP),draftBook:readDraftBook(APP),statistics:readStatistics(APP),leagueHistory:readLeagueHistory(APP),rooms:readRooms(APP)});
+  // The names come from the register, by the same mark that holds them back. A message here names the file, never the team.
+  const same=v=>plain(v).toLowerCase(),names=[...new Set(R.rows.map(r=>r.team_name).filter(n=>isHeld(plain(n))).map(same))];assert.equal(names.length,2);
+  const files=fs.readdirSync(dir,{recursive:true,withFileTypes:true}).filter(e=>e.isFile()&&/\.(js|json|html|css|txt)$/.test(e.name)).map(e=>path.join(e.parentPath,e.name)),built=f=>path.relative(dir,f);
+  // Every data file the build fills in is really filled in, so none is passed over because it is empty.
+  const empty=files.filter(f=>built(f).startsWith('js/data/')&&/^export const [A-Z_]+ ?= ?null;$/m.test(fs.readFileSync(f,'utf8'))).map(built);assert.deepEqual(empty,[]);
+  assert.deepEqual(files.filter(f=>{const t=same(fs.readFileSync(f,'utf8'));return names.some(n=>t.includes(n));}).map(built),[]);
+  for(const f of ['standings_local','draft_book','statistics_book','playoffs_history'])assert.ok(fs.readFileSync(path.join(dir,'js/data',f+'.js'),'utf8').includes(HELD_TEAM),f+' keeps those seasons, under the neutral words');
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
 // ---------- the articles in the private build ----------
 const flat=o=>typeof o==='string'?o:o&&typeof o==='object'?Object.values(o).map(flat).join(' '):'';

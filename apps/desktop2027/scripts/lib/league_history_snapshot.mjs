@@ -6,15 +6,13 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {PINS} from './source_pins.mjs';
 import {ownershipFrom,plainTeamName} from './ownership_register.mjs';
+import {HELD_TEAM} from '../../src/components/league/history_model.js';
 import {HISTORY_SOURCES,FIRST_SEASON} from './playoffs_history_snapshot.mjs';
 import {readForecasts} from './forecast_snapshot.mjs';
 export const LEAGUE_HISTORY_PATH='js/data/league_history.js';
 /** MFL's saved standings for each season, by the hash of its content. */
 export const SEASON_SOURCES=Object.freeze({2010:'3cfd65e776ba93fb15c3bc478837bbcfbfc9089a',2011:'67573a6f0d1a468071a984d2123cf9241f6b1494',2012:'15723056e4e2c284435ef623f27b6e9b2fde1f41',2013:'a5ba4af3e03772129f2375b200c557438b1de07d',2014:'1dbb34a45b78d32625fa5faf4c11df9f2df77168',2015:'25b6f5641e7f68a0dda441045a081f24c4fcb853',2016:'5337921f3659cf66d3796552f501521425df46e4',2017:'e20baee7db92906fabcb984ad6ffae6d0b477f7a',2018:'b9a2fe3e96efe88fc5432781c7779b17f5bcc0c2',2019:'e7300461aaa58f5be90e588969962863e7ff194e',2020:'1c4e63e7dba9ec3e4d000875e3d959340619726b',2021:'b9907c7f5d8a68977742ab9c4b9f2826e3ff9843',2022:'d254e6806200558f61a0caa6058727b264efd828',2023:'dbfbeb29617cd93af1cf5a1f0dd3293d2a61905c',2024:'3b20697c05ac4af9b20b63387818b4175652e237',2025:'52aec6a6a7ffcb1559318634498a4898c7737f3c'});
 export const ALL_PLAY_SOURCE='4b011f3402f76864b39e7d216ebebd78dd105d66';   // site/standings/allplay_history.json
-/** Two old team names wait for the commissioner's word before they are shown (ruling of 2026-12-19). Their seasons and numbers stay; only the name is held. */
-export const HELD_NAMES=Object.freeze(['6ef7464253e8f381d9fab21db56265f3c06b0091ce6e7a81e6a30047a054c6d3','598d7c444276ff433fe8dda13772f3f28abd25243ca5e54c130b57a045dd7127']);
-export const isHeld=name=>HELD_NAMES.includes(createHash('sha256').update(name.toLowerCase()).digest('hex'));
 const refuse=why=>{throw Error('League history refused: '+why);};
 export const FRANCHISES=Object.freeze(Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0')));
 const cents=v=>Math.round(v*10);
@@ -56,7 +54,7 @@ export function leagueHistoryFrom(raw,season){
    if(!record.every(Number.isInteger)||!/^0[0-3]$/.test(r.division))refuse('record of '+year+' '+id);
    if(paired&&tally[id].join()!==record.join())refuse('record and pairings disagree in '+year);
    divisions[r.division]=plainTeamName(r.division_name);
-   return {id,team:isHeld(name)?null:name,owner:ownerOf(year,id),record,division:r.division,finish:places[id],seed:seedOf.get(id)??null,scores:[...scores[id]]};
+   return {id,team:name===HELD_TEAM?null:name,owner:ownerOf(year,id),record,division:r.division,finish:places[id],seed:seedOf.get(id)??null,scores:[...scores[id]]};
   });
   const size=year<2011?6:3;if(Object.keys(divisions).some(d=>list.filter(r=>r.division===d).length!==size)||Object.keys(divisions).length!==12/size)refuse('divisions of '+year);
   // The two 2010 division names are crude, so they wait with the held team names and the divisions are only numbered.
