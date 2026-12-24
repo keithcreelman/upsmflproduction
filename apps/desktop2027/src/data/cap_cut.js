@@ -4,6 +4,7 @@
 // rules in worker/src/fcfs_contract.js, the taxi rule in worker/src/taxi_rule.js, and _nflWeekForUnix / _acquisitionWeekMapFromTxs for the week a
 // contract began. tests/front_office_real.check.mjs runs the original beside this copy for every contract on every roster.
 // The recorded contract arrives already read (scripts/lib/contracts_snapshot.mjs), so this copy starts from its fields instead of its text.
+import {carried,atLeast} from './taxi_rule.js';
 export const SEASON_WEEKS=17;
 const DAY=86400,WEEK1=Object.freeze({2026:'2026-09-09'});
 /** The day Week 1 starts: the league's recorded date, otherwise the Thursday after Labor Day. */
@@ -33,16 +34,15 @@ export function contractStartWeeks(moves,season){
 }
 const ENTRY=/^rookie(-draft)?$/i;
 /** May this player still go back to the taxi squad? true / false, or null when it can't be known. A cut is free while he can. */
-export function taxiEligible({contractStatus,onTaxi,season,draftYear,draftRound,weeksActive,unscoredWeeks=0,sawInjuredReserve,active2025=null}){
+export function taxiEligible({contractStatus,onTaxi,season,draftYear,draftRound,weeksActive,earlier,unscoredWeeks=0,sawInjuredReserve,active2025=null}){
  if(!ENTRY.test(contractStatus))return false;
  if(!draftYear||!draftRound)return null;
  if(draftRound===1||season-draftYear>=3)return false;
- if(weeksActive>=4)return false;                         // a fourth active week ends it for good
- // This season's picks have no earlier season to check. A finished week that isn't scored here yet is counted against him.
- if(draftYear===season&&onTaxi&&!sawInjuredReserve&&weeksActive!==null&&weeksActive+unscoredWeeks<=3)return true;
+ const past=carried(earlier,season,draftYear),used=atLeast(weeksActive,past);
+ if(used>=4)return false;                                // a fourth active week ends it for good, in whichever seasons they were
  if(draftYear<=2025&&active2025===true)return false;       // active or on injured reserve in 2025 is permanent
- // On the active roster with three weeks used, the week under way could already be the fourth, so only two leave no doubt.
- if((draftYear===season||active2025===false)&&!sawInjuredReserve&&weeksActive!==null&&weeksActive+unscoredWeeks<=(onTaxi?3:2))return true;
+ // A finished week that isn't scored here yet is counted against him. On the active roster with three weeks used, the week under way could already be the fourth, so only two leave no doubt.
+ if((draftYear>2025||active2025===false)&&past!==null&&!sawInjuredReserve&&weeksActive!==null&&used+unscoredWeeks<=(onTaxi?3:2))return true;
  return null;
 }
 const known=v=>Number.isFinite(v);

@@ -13,7 +13,7 @@ import {offseasonOf,weeksFinished} from './cap_season.js';
 import {canMove,loadedKind,LIMITS} from './restructure.js';
 import {tagBoard,tagEstimate} from './tag_plan.js';
 import {leagueAnswer,leagueCut} from './league_answers.js';
-import {TAXI,DEFENSE,taxiVerdict,taxiRoom,usedWords,nth} from './taxi_rule.js';
+import {TAXI,DEFENSE,taxiVerdict,earlierCallups,taxiRoom,usedWords,nth} from './taxi_rule.js';
 import {activeIn2025} from './taxi_2025.js';
 // League rules (docs/league_context_v1.md): roster 27 to 30 once the contract deadline has passed (roster_limit.js has today's limit), floor $260,000, four mid-year deals a season, option pays $5,000 over the third year.
 export const RULES=Object.freeze({rosterMin:27,rosterMax:SEASON_LIMIT,floor:260000,midYearDeals:4,midYearDays:14,windowDays:28,optionRaise:5000,optionFrom:2025,smallCut:5000});
@@ -56,9 +56,11 @@ function build(s,franchiseId){
   const pick=drafted.get(r.playerId)??null;
   const years=c?c.salarySchedule.slice(0,c.remainingYears):[];
   const weeksActive=scored===null||completed===null?null:[...(active.get(r.playerId)??[])].sort((a,b)=>a-b),unscoredWeeks=weeksActive&&Math.max(0,completed-scored),sawInjuredReserve=!own||own.some(m=>m.kind==='ir');
-  const taxi=c?taxiEligible({contractStatus:c.contractStatus,onTaxi:status==='taxi',season,draftYear:pick?.year,draftRound:pick?.round,weeksActive:weeksActive&&weeksActive.length,unscoredWeeks,sawInjuredReserve,active2025:activeIn2025(r.playerId)}):null;
+  // earlier seasons' call-ups count too; no build carries them yet, so from 2027 on they are "not on record" until one does
+  const earlier=pick?earlierCallups(s.callupHistory,r.playerId,{season,year:pick.year}):null;
+  const taxi=c?taxiEligible({earlier,contractStatus:c.contractStatus,onTaxi:status==='taxi',season,draftYear:pick?.year,draftRound:pick?.round,weeksActive:weeksActive&&weeksActive.length,unscoredWeeks,sawInjuredReserve,active2025:activeIn2025(r.playerId)}):null;
   // the taxi squad: whether he may be there, and the call-ups this season's lineups show
-  const seat=taxiVerdict({season,round:pick?.round,year:pick?.year,contractStatus:c?.contractStatus,weeks:weeksActive,unscored:unscoredWeeks,sawInjuredReserve,active2025:activeIn2025(r.playerId),draftKnown:Boolean(s.draft?.history),
+  const seat=taxiVerdict({season,earlier,round:pick?.round,year:pick?.year,contractStatus:c?.contractStatus,weeks:weeksActive,unscored:unscoredWeeks,sawInjuredReserve,active2025:activeIn2025(r.playerId),draftKnown:Boolean(s.draft?.history),
    firstTime:status==='active'&&pick?.year===season&&Boolean(deadline&&today>deadline)&&!own?.some(m=>m.kind==='taxi')});
   // Without this season's moves nobody can say when a contract began, so only a contract from an earlier season can be priced.
   const cut=!c?cutCost(null):!moves&&c.term===c.remainingYears?{cost:null,rule:'unknown',why:'This season’s moves aren’t available here yet, so when his contract began isn’t known.'}
