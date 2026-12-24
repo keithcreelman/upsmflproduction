@@ -37,6 +37,8 @@ export const goodYears = (y) => [1, 2, 3].includes(y), goodRow = (b) => isObject
 const planFrom = (p, fallback) => ({ id: text(p.id, 20) || newId(), n: text(p.n, 40) || fallback, moves: (Array.isArray(p.moves) ? p.moves : []).filter(goodMove).slice(0, MOST_MOVES),
   pk: isObject(p.pk) ? Object.fromEntries(Object.entries(p.pk).filter(goodPick)) : {}, buys: (Array.isArray(p.buys) ? p.buys : []).filter(goodRow).slice(0, MOST_BUYS).map((b) => ({ id: text(b.id, 20) || newId(), pos: text(b.pos, 2), amt: b.amt, years: goodYears(b.years) ? b.years : 1 })),
   cap: isObject(p.cap) ? Object.fromEntries(Object.entries(p.cap).filter(goodCap)) : {} });
+/** A plan nobody has put anything in or named. */
+export const untouched = (p) => p.n === 'My plan' && !p.moves.length && !p.buys.length && !Object.keys(p.pk).length && !Object.keys(p.cap).length;
 export const blankPlan = (n = 'My plan') => planFrom({}, n);
 const START = () => { const first = blankPlan(); return { v: 1, cur: first.id, list: [first], saved: [], checks: [] }; };
 
@@ -74,28 +76,37 @@ function together(before, mine, theirs, twice) {
   return { rows: twice ? [...rows, ...added] : [...added, ...rows], came, gone, news };   // plans in the order made; scenarios and checks newest first
 }
 
-const books = new Map();
-onWhose(() => { for (const book of [...books.values()]) book.tell(); });   // someone else signed in, or nobody is: the pages ask again whose plans to show
+const books = new Map();   // for each place things are kept: its books by name
+onWhose(() => { for (const shelf of [...books.values()]) for (const book of [...shelf.values()]) book.tell(); });   // someone else signed in, or nobody is: the pages ask again whose plans to show
 /** One person's plans for one franchise and the season being planned. The same object for the whole visit, so undo works across pages. */
 export function planBook(browser, franchiseId, season) {
   const place = placeFor(browser, franchiseId), { store } = place, key = place.key(`plans.${franchiseId}.${season}`);
-  const held = `${place.away ? 'away ' : ''}${key}`; if (books.has(held) && books.get(held).store === store) return books.get(held);
+  if (!books.has(store)) books.set(store, new Map()); const shelf = books.get(store); if (shelf.has(key)) return shelf.get(key);
   let lost = [], news = []; const lose = (words) => { if (!lost.includes(words)) lost.push(words); }, heard = (words) => { if (!news.includes(words)) news.push(words); };
   const raw = store.get(key); if (!isObject(raw) && (raw !== null || store.keys?.().includes(key))) lose('Your saved plans couldn’t be read, so this is a new plan.');
-  let data = read(raw, store.get(place.key(`plan.${franchiseId}.${season}`)), lose), kept = !place.away, base = copy(data), seen = JSON.stringify(raw); const past = [], next = [], told = new Set();
+  let data = read(raw, store.get(place.key(`plan.${franchiseId}.${season}`)), lose), kept = !place.away, base = copy(data), seen = JSON.stringify(raw); const past = [], next = [], told = new Set(), heeded = new Set();
   const tell = () => told.forEach((fn) => fn());
+  const join = (d, rows) => { for (const p of PARTS) d[p] = rows(p); if (!d.list.length) d.list = [blankPlan()]; if (!d.list.some((x) => x.id === d.cur)) d.cur = d.list[0].id; return d; };
+  /** parts: { list, saved, checks }, each { came, gone } from somewhere else. The steps to undo take those in, so undoing takes back only what was done here. */
+  const take = (parts, s) => join(s, (p) => {
+    const { came, gone } = parts[p], C = byId(came), have = byId(s[p]), old = s[p].filter((x) => !gone.includes(x.id)).map((x) => C.get(x.id) ?? x), added = came.filter((x) => !have.has(x.id));
+    return p === 'list' ? [...old, ...added] : [...added, ...old];
+  });
+  const steps = (parts, list, next) => { const out = list.map((s) => take(parts, s)); return out.filter((s, i) => !same(PARTS.map((p) => s[p]), PARTS.map((p) => (out[i + 1] ?? next)[p]))); };
   /** Brings in what another tab wrote since this one last looked. Steps to undo keep only this tab's own changes. -> whether anything here is different. */
   const bringIn = (cleared = false) => {
     const now = store.get(key), theirs = isObject(now) ? now : cleared ? {} : null, text = JSON.stringify(now); if (!theirs || text === seen) return false; seen = text;
     const other = isObject(now) ? read(now, null, lose) : { ...START(), list: [] }, had = JSON.stringify(PARTS.map((p) => data[p])), parts = Object.fromEntries(PARTS.map((p) => [p, together(base[p], data[p], other[p], p === 'list' ? (t) => ({ ...copy(t), id: newId(), n: secondName(t.n) }) : null)]));
-    const join = (d, rows) => { for (const p of PARTS) d[p] = rows(p); if (!d.list.length) d.list = [blankPlan()]; if (!d.list.some((x) => x.id === d.cur)) d.cur = d.list[0].id; return d; };
-    const steps = (list, next) => { const out = list.map((s) => join(s, (p) => { const { came, gone } = parts[p], C = byId(came), have = byId(s[p]); const old = s[p].filter((x) => !gone.includes(x.id)).map((x) => C.get(x.id) ?? x), added = came.filter((x) => !have.has(x.id)); return p === 'list' ? [...old, ...added] : [...added, ...old]; })); return out.filter((s, i) => !same(PARTS.map((p) => s[p]), PARTS.map((p) => (out[i + 1] ?? next)[p]))); };
     for (const t of parts.list.came) if (t.n.endsWith(BOTH) && !parts.list.news.length) heard(`A plan was changed in two tabs. Both are kept, and the other one is “${t.n}”.`);
     for (const p of PARTS) parts[p].news.forEach(heard);
-    join(data, (p) => parts[p].rows); base = copy(other); if (cleared) { past.length = next.length = 0; } else for (const l of [past, next]) l.splice(0, l.length, ...steps(l, data));
+    join(data, (p) => parts[p].rows); base = copy(other); if (cleared) { past.length = next.length = 0; } else for (const l of [past, next]) l.splice(0, l.length, ...steps(parts, l, data));
     return JSON.stringify(PARTS.map((p) => data[p])) !== had;
   };
-  const write = () => { bringIn(); kept = store.set(key, data); base = copy(data); seen = JSON.stringify(data); tell(); };
+  /** Keeps the plans, and tells who asked (watchDeleted) what this person has just deleted here. */
+  const write = () => {
+    bringIn(); const gone = PARTS.flatMap((p) => { const left = new Set(data[p].map((x) => x.id)); return base[p].filter((x) => !left.has(x.id)).map((x) => ({ part: p, id: x.id, of: x.of })); });
+    base = copy(data); seen = JSON.stringify(data); if (gone.length) heeded.forEach((fn) => fn(gone)); kept = store.set(key, data); tell();
+  };
   const book = {
     store, season, franchiseId, most: MOST_PLANS,
     get plans() { return data.list; }, get plan() { return data.list.find((p) => p.id === data.cur) ?? data.list[0]; }, get saved() { return data.saved; },
@@ -109,6 +120,14 @@ export function planBook(browser, franchiseId, season) {
     get news() { return news; }, seenNews() { news = []; tell(); },
     get canUndo() { return past.length > 0; }, get canRedo() { return next.length > 0; },
     checksOf: (id) => data.checks.filter((c) => c.of === id),
+    get checks() { return data.checks; }, watchDeleted(fn) { heeded.add(fn); return () => heeded.delete(fn); },
+    /** Takes in what came from this person's account: put and drop are { list, saved, checks }. It isn't a step to undo, and undo leaves it alone. */
+    fromAccount({ put = {}, drop = {} }) {
+      bringIn(); const got = read({ v: 1, list: [], ...put }, null, lose), nothingYet = seen === 'null' && data.list.length === 1 && untouched(data.list[0]) ? [data.list[0].id] : [];
+      const parts = { list: { came: put.list?.length ? got.list : [], gone: [...(drop.list ?? []), ...(put.list?.length ? nothingYet : [])] }, saved: { came: got.saved, gone: drop.saved ?? [] }, checks: { came: (put.checks ?? []).filter(goodCheck), gone: [...(drop.checks ?? []), ...data.checks.filter((c) => drop.saved?.includes(c.of)).map((c) => c.id)] } };
+      take(parts, data); for (const l of [past, next]) l.splice(0, l.length, ...steps(parts, l, data));
+      base = copy(data); seen = JSON.stringify(data); kept = store.set(key, data); tell();
+    },
     /** Every change goes through here, so every change can be undone. */
     edit(fn) { past.push(copy(data)); if (past.length > UNDO_STEPS) past.shift(); next.length = 0; fn(data, book.plan); data = read(data, null, lose); write(); },
     undo() { if (!past.length) return false; next.push(copy(data)); data = past.pop(); write(); return true; },
@@ -131,7 +150,7 @@ export function planBook(browser, franchiseId, season) {
     setMoves(moves) { book.edit((_, p) => { p.moves = moves; }); },
   };
   store.watch?.(key, (cleared) => { if (bringIn(cleared)) tell(); });
-  books.set(held, book); return book;
+  shelf.set(key, book); return book;
 }
 /** Two moves that ask for the same thing, whatever else they carry. */
 export const moveKey = (m) => (m.k === 'trade' ? JSON.stringify([m.k, m.fid, [...m.out].sort(), [...m.in].sort(), [...m.po].sort(), [...m.pi].sort(), m.cs, m.cg]) : JSON.stringify([m.k, m.id, m.years ?? null, m.first ?? null, m.at ?? null, m.to ?? null]));

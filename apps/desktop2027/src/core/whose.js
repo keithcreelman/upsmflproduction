@@ -13,6 +13,23 @@ export const whose = () => (ask ? ask() || '' : null);
 export function setWhose(f) { ask = f; whoseChanged(); }
 /** Asked after every sign-in or sign-out. Tells the pages only when the person is a different one. */
 export function whoseChanged() { const now = whose(); if (now === was) return; was = now; visit = null; told.forEach((fn) => fn(now)); }
+/**
+ * Set once, when this copy can keep things on an owner's account (src/data/account.js): then the watch list, saved views, columns and settings of two
+ * owners who share a browser are kept apart too. Off, they are kept as they always were, one set for the browser.
+ */
+let apart = false;
+export const keepApart = (on) => { apart = on === true; };
+/** For what only its owner should see: the watch list and saved views. Kept apart exactly as plans are, once things are kept apart at all. */
+export const ownPlace = (store, team) => (apart ? placeFor(store, team) : { store, key: (name) => name, away: false });
+const NONE = {}, mineOf = (name) => (apart && whose() ? `${name}.by.${whose()}` : null);
+/** For what is only a matter of taste: columns and settings. An owner's own choice wins; the browser's last one is what a page starts with. */
+export const personal = (store) => ({
+  get(name, fallback = null) { const k = mineOf(name), v = k ? store.get(k, NONE) : NONE; return v === NONE ? store.get(name, fallback) : v; },
+  set(name, value) { const k = mineOf(name); if (k) store.set(k, value); return store.set(name, value); },
+  remove(name) { const k = mineOf(name); if (k) store.remove(k); store.remove(name); },
+  /** This owner's own choice, or the browser's when no owner has made one of their own here. undefined: nobody chose. */
+  chosen(name) { const k = mineOf(name), v = k ? store.get(k, NONE) : NONE; if (v !== NONE) return v; const b = store.keys().some((x) => x.startsWith(`${name}.by.`)) ? NONE : store.get(name, NONE); return b === NONE ? undefined : b; },
+});
 export const onWhose = (fn) => { told.add(fn); return () => told.delete(fn); };
 /** Where this person's work about `team` is kept: { store, key(name), away }. away: nobody is signed in, so nothing kept is shown. */
 export function placeFor(store, team) {

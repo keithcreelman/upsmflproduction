@@ -81,6 +81,7 @@ import './live_connect.check.mjs';
 import './live_phone_copy.check.mjs';
 import './live_relay.check.mjs';
 import './saved_door.check.mjs';
+import './account.check.mjs';
 import './live_services.check.mjs';
 import './live_overlay.check.mjs';
 import './trade_offers.check.mjs';

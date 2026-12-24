@@ -3,7 +3,7 @@
 const PREFIX = 'ups2.f0.';
 export function createStore(storage) {
   let ok = true;
-  const mem = new Map();
+  const mem = new Map(), told = new Set();
   let backing = storage;
   try { backing = backing || window.localStorage; backing.setItem(PREFIX + '_probe', '1'); backing.removeItem(PREFIX + '_probe'); } catch { ok = false; backing = null; }
   return {
@@ -15,11 +15,14 @@ export function createStore(storage) {
       } catch { return fallback; }
     },
     set(key, value) {
-      const raw = JSON.stringify(value);
-      if (ok) { try { backing.setItem(PREFIX + key, raw); return true; } catch { ok = false; } }
-      mem.set(key, raw); return false;
+      const raw = JSON.stringify(value); let kept = false;
+      if (ok) { try { backing.setItem(PREFIX + key, raw); kept = true; } catch { ok = false; } }
+      if (!kept) mem.set(key, raw);
+      told.forEach((fn) => fn(key)); return kept;
     },
     remove(key) { if (ok) { try { backing.removeItem(PREFIX + key); } catch { /* ignore */ } } mem.delete(key); },
+    /** fn(key) after this tab keeps something. */
+    onSet(fn) { told.add(fn); return () => told.delete(fn); },
     /** fn(cleared) runs when another tab of this browser changes that key, or clears it. */
     watch(key, fn) {
       if (typeof addEventListener !== 'function') return () => {};
