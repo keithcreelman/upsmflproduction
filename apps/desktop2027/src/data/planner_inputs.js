@@ -16,6 +16,7 @@ import {playerIndex} from './player_index.js';
 import {loadedKind} from './restructure.js';
 import {franchiseById} from './sim_franchises.js';
 import {nowOr} from './today.js';
+import {rosterLimit} from './roster_limit.js';
 import {SEASON,when} from './planner.js';
 const NEXT=SEASON+1,DAY=864e5,ADDED=['freeAgent','blindBid'];
 const DATES={tagDeadline:'the tag deadline',freeAgentAuction:'the Free Agent Auction',contractDeadline:'the contract deadline'};
@@ -90,6 +91,7 @@ function missingFor(D,team,snapshot){
  const say=(who,one)=>{if(who.length)out.push((one+' '+listed(who)).replace(/\.$/,'')+'.');};
  const booked=D.booked[D.fid],unset=Object.keys(DATES).filter(k=>!D.cal[k]),charged=mine[0]?.chargeSeason??null;
  if(D.room[D.fid]===null)out.push(SEASON+' cap room isn’t known.');
+ if(D.most===null)out.push('Today’s active roster limit, 35 before the contract deadline and 30 after it, can’t be confirmed, so this season is held to 30.');
  if(booked===null)out.push('Penalties already charged to '+NEXT+' aren’t known, so '+NEXT+' room is the most it could be.');
  else if(Array.isArray(booked))out.push('Not every penalty headed to '+NEXT+' has been priced, so '+NEXT+' room could be lower.');
  if(D.used.mym[D.fid]===undefined)out.push('How many mid-year deals this team has used this season isn’t known.');
@@ -111,7 +113,7 @@ function missingFor(D,team,snapshot){
 
 /**
  * now: milliseconds; left out, the clock on a connected page and the data's own time on a saved copy.
- * -> {season, fid, now, asOf, players, x, booked, picks, used, cal, opens, names, room, missing}
+ * -> {season, fid, now, asOf, players, x, booked, picks, used, cal, opens, names, room, most, missing}     most: active players allowed today, or null
  */
 export function plannerInputs(snapshot,{franchiseId,now,charges,answers}={}){
  const read=snapshot.live?.teams??Date.parse(snapshot.sourceCommitUtc),clock=now??nowOr(read);
@@ -119,7 +121,7 @@ export function plannerInputs(snapshot,{franchiseId,now,charges,answers}={}){
  const D={season:snapshot.season,fid:franchiseId,now:clock,asOf:orNull(read),players:[],x:{},booked:chargesOf(charges,franchiseId,ids),
   picks:snapshot.draft?.inventory?.map(p=>({y:p.year,r:p.round,o:p.originalFranchiseId,h:p.holderFranchiseId}))??null,used:usedOf(answers,franchiseId,ids,opens,clock),
   cal:Object.fromEntries((snapshot.calendar?.rows??[]).filter(r=>r.season===NEXT).map(r=>[r.key,r.start??null])),opens,
-  names:Object.fromEntries(ids.map(id=>[id,franchiseById(id)?.name]).filter(n=>n[1])),room:Object.fromEntries(ids.map(id=>[id,null])),missing:[]};
+  names:Object.fromEntries(ids.map(id=>[id,franchiseById(id)?.name]).filter(n=>n[1])),room:Object.fromEntries(ids.map(id=>[id,null])),most:rosterLimit(snapshot,now===undefined?{}:{at:now}).limit,missing:[]};
  // Every season in the planner is counted from this one. Another season's contracts would land in the wrong years, so none are read.
  if(snapshot.season!==SEASON){D.missing.push('The league data is for '+snapshot.season+' and this planner is for '+SEASON+' and '+NEXT+', so no contract is shown.');return D;}
  const teams=new Map(ids.map(id=>[id,officeTeam(snapshot,id)])),startWeeks=snapshot.transactions?contractStartWeeks(snapshot.transactions.rows,SEASON):null,rows=new Map();

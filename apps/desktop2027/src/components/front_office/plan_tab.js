@@ -5,6 +5,7 @@ import { offseason, allTeams, dayLabel, openingWords, RULES } from '../../data/c
 import { add } from '../../data/planner.js';
 import { SIM_FRANCHISES } from '../../data/sim_franchises.js';
 import { NEXT_SEASON_LEAVES_OUT } from '../../data/cap_room.js';
+import { rosterLimit, ofLimit } from '../../data/roster_limit.js';
 import { plural } from '../../format/index.js';
 import { Meter } from '../../lib/svg.js';
 import { viewParts } from '../kit/kit.js';
@@ -36,11 +37,11 @@ function Teams(d) {
 }
 const later = (text) => h('span', { class: 'muted' }, text);
 function Dates(d) {
-  const { team, snapshot } = d, next = team.off.season, y = team.plan[team.off.ahead], ending = team.rows.filter((r) => r.finalYear).length;
+  const { team, snapshot } = d, next = team.off.season, y = team.plan[team.off.ahead], ending = team.rows.filter((r) => r.finalYear).length, active = ofLimit(team.counts.active, rosterLimit(snapshot));
   return [h('div', { class: 'fo-two' }, block(`Your ${next} off-season, in date order`, DataTable({ caption: `Dates for the ${next} off-season`, tableClass: 'dt-text fo-wide', rows: offseason(snapshot, team), columns: [
     { key: 'day', label: 'When', render: (r) => (r.day ? h('span', null, r.key === 'opens' ? openingWords(team.off) : dayLabel(r.day), h('small', { class: 'muted gd-block' }, r.basis === 'rule' ? 'From the league’s date rule' : 'Set')) : later('Date not set')) }, { key: 'title', label: 'What happens', id0: true, render: (r) => h('span', null, h('strong', null, r.title), h('small', { class: 'muted gd-block' }, r.detail)) },
     { key: 'days', label: 'Days left', num: true, render: (r) => (r.days === null ? h('span', { class: 'muted' }, h('span', { 'aria-hidden': 'true' }, '–'), h('span', { class: 'sr-only' }, 'Not known')) : r.days < 0 ? later('Passed') : r.days === 0 ? 'Today' : String(r.days)) }] })),
   block(`Where you stand for ${next}`, facts([[`${next} salaries`, money(y.salary), `${plural(y.players, 'player')} on the cap, ${team.rows.filter((r) => r.status === 'taxi' && r.years.length > 1).length} on taxi`], ['Room so far', money(y.room), y.room !== null && y.room < 0 ? 'Over. You have until the auction to get under.' : NEXT_SEASON_LEAVES_OUT], ['Loaded contracts', `${team.loaded.count} of ${team.loaded.limit}`, team.loaded.unknown ? `${team.loaded.unknown} more can’t be told.` : `Counting contracts that run into ${next}.`],
-    [`Ending with ${team.season}`, plural(ending, 'contract')], ['Roster', `${team.counts.active} of ${RULES.rosterMax} active`, `The minimum is ${RULES.rosterMin}.`], ['Cap floor', money(RULES.floor), 'Reach it during the auction or by the contract deadline.']]))), ChargesAhead(team), Deadlines(team)];
+    [`Ending with ${team.season}`, plural(ending, 'contract')], ['Roster', `${active} active`, `The minimum is ${RULES.rosterMin}.`], ['Cap floor', money(RULES.floor), 'Reach it during the auction or by the contract deadline.']]))), ChargesAhead(team), Deadlines(team)];
 }
 export const PlanTab = (d, page) => ({ plan: MyPlan, saved: Saved, compare: (x) => [Notices(x), Compare(x)], trade: (x) => [Notices(x), PlanTrade(x)], teams: Teams, contracts: (x) => ContractsTable(x, 'league'), dates: Dates })[page](d);

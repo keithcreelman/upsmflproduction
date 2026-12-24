@@ -4,7 +4,8 @@
 import {nowOr,todayOr} from './today.js';
 import {position,contractType,moneyExact,dateLabel,timeLabel} from '../format/index.js';
 import {capRoom} from './cap_room.js';
-import {playerIndex,playerName,contractText,NO_POSITION,ACTIVE_ROSTER_LIMIT} from './player_index.js';
+import {playerIndex,playerName,contractText,NO_POSITION} from './player_index.js';
+import {SEASON_LIMIT} from './roster_limit.js';
 import {commitments} from './cap_adjustments.js';
 import {cutCost,cutChargeSeason,contractStartWeeks,taxiEligible,weekOf,PICKUPS} from './cap_cut.js';
 import {priceExtension,loadExtension} from './cap_extension.js';
@@ -12,8 +13,8 @@ import {offseasonOf,weeksFinished} from './cap_season.js';
 import {canMove,loadedKind,LIMITS} from './restructure.js';
 import {tagBoard,tagEstimate} from './tag_plan.js';
 import {leagueAnswer,leagueCut} from './league_answers.js';
-// League rules (docs/league_context_v1.md): roster 27 to 30, floor $260,000, four mid-year deals a season, option pays $5,000 over the third year.
-export const RULES=Object.freeze({rosterMin:27,rosterMax:ACTIVE_ROSTER_LIMIT,floor:260000,midYearDeals:4,midYearDays:14,windowDays:28,optionRaise:5000,optionFrom:2025,smallCut:5000});
+// League rules (docs/league_context_v1.md): roster 27 to 30 once the contract deadline has passed (roster_limit.js has today's limit), floor $260,000, four mid-year deals a season, option pays $5,000 over the third year.
+export const RULES=Object.freeze({rosterMin:27,rosterMax:SEASON_LIMIT,floor:260000,midYearDeals:4,midYearDays:14,windowDays:28,optionRaise:5000,optionFrom:2025,smallCut:5000});
 export const GROUPS=Object.freeze(['Quarterbacks','Running backs','Receivers','Tight ends','Kicker · punter','Defense',NO_POSITION]);
 const GROUP_OF={QB:0,RB:1,WR:2,TE:3,PK:4,PN:4,DL:5,LB:5,DB:5};
 const STATUS={ROSTER:'active',INJURED_RESERVE:'ir',TAXI_SQUAD:'taxi'};

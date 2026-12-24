@@ -3,6 +3,7 @@
 // a check that couldn't run is named and never reads as clear. League rules: docs/league_context_v1.md, B1 (27 to 30 active in season) and B4 (18 starters every week).
 import {playerIndex} from './player_index.js';
 import {RULES} from './cap_team.js';
+import {rosterLimit,AUCTION_LIMIT} from './roster_limit.js';
 import {lineupToFix} from '../components/game_day/lineup_state.js';
 import {currentWeek,isFinal} from '../components/league/season_model.js';
 import {EVENT_NAMES,calendarGroups} from '../components/standings/calendar_verified.js';
@@ -33,10 +34,11 @@ export function leagueAlerts(snapshot,id,{rosters=null,games=null,now=null}={}){
  if(!inSeason)note('roster','Roster size','off','The '+RULES.rosterMin+' to '+RULES.rosterMax+' limit applies during the season.');
  else if(!snapshot.live?.teams||stale.teams||mine===null)note('roster','Roster size','failed','Your roster couldn’t be read.');
  else{
-  const over=mine-RULES.rosterMax,under=RULES.rosterMin-mine;
-  if(over>0)required.push({key:'roster',title:plural(over,'player')+' over the active roster limit',text:'You have '+mine+'. The limit is '+RULES.rosterMax+'.',link:['Open roster','front-office/roster-and-contracts']});
+  const most=rosterLimit(snapshot),unsure=most.limit===null&&mine>most.hold&&mine<=AUCTION_LIMIT,over=unsure?0:mine-(most.limit??AUCTION_LIMIT),under=RULES.rosterMin-mine;
+  if(over>0)required.push({key:'roster',title:plural(over,'player')+' over the active roster limit',text:'You have '+mine+'. The limit is '+(most.limit??AUCTION_LIMIT)+'.',link:['Open roster','front-office/roster-and-contracts']});
   if(under>0)required.push({key:'roster',title:plural(under,'player')+' short on your active roster',text:'You have '+mine+'. The least allowed is '+RULES.rosterMin+'.',link:['Find players','market']});
-  note('roster','Roster size','ran',mine+' active players.');
+  if(unsure)note('roster','Roster size','failed','You have '+mine+' active players. '+most.why);
+  else note('roster','Roster size','ran',mine+' active players.');
  }
  // A date set by the commissioner, or expected by league rule and marked so. Using it is the owner's choice, so it is never counted as required.
  const deadlines=[];

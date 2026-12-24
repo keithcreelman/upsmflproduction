@@ -3,7 +3,8 @@
 import { h } from '../../lib/dom.js';
 import { openDialog } from '../dialog/dialog.js';
 import { moneyExact, dateLabel, timeLabel } from '../../format/index.js';
-import { playerIndex, playerName, ACTIVE_ROSTER_LIMIT } from '../../data/player_index.js';
+import { playerIndex, playerName } from '../../data/player_index.js';
+import { rosterLimit, needsDrop, dropText, ofLimit } from '../../data/roster_limit.js';
 import { startAction, canStart, liveRead, session } from '../kit/act.js';
 import { openBidSheet, roomAfterDrop, leaguePrices } from './bids.js';
 import { dropOptions } from './options.js';
@@ -45,22 +46,22 @@ export function AcquireButton({ snapshot, franchiseId, player, describedBy, clas
 /** Asks the league once and tells the page. Nothing is asked by a copy that isn't connected. */
 export const watchAdds = (apply) => { liveRead('addsNow').then((r) => { if (r) apply(r); else if (session().signedIn) apply({ state: 'failed' }); }); };
 
-/** Why this add can't be reviewed yet, or ''. The league's own checks come later, in startAction. */
+/** Why this add can't be reviewed yet, or ''. full: what needsDrop() said. The league's own checks come later, in startAction. */
 export function addProblem({ drop, room, full }) {
-  if (full && !drop) return 'Your active roster is full. Choose a player to drop.';
+  if (full && !drop) return dropText(full);
   if (!Number.isFinite(room)) return 'Your cap room couldn’t be worked out, so this add can’t be checked.';
   return room < ADD_SALARY ? `You don’t have ${moneyExact(ADD_SALARY)} of cap room${drop ? ', even with this drop' : '. Choose a player to drop'}.` : '';
 }
 export function openAddSheet({ snapshot, franchiseId, playerId, opener }) {
   if (!session().signedIn) return startAction({ id: 'add_player', opener });   // opens the sign-in panel
   const index = playerIndex(snapshot), name = playerName(index.byId.get(String(playerId))), room = roomAfterDrop(snapshot, franchiseId, '');
-  const mine = index.players.filter((p) => p.franchiseId === franchiseId && p.rosterStatus === 'ROSTER'), full = mine.length >= ACTIVE_ROSTER_LIMIT;
+  const mine = index.players.filter((p) => p.franchiseId === franchiseId && p.rosterStatus === 'ROSTER'), most = rosterLimit(snapshot), full = needsDrop(mine.length, most);
   const drop = h('select', { class: 'field', id: 'add-drop', 'aria-describedby': 'add-error' }, h('option', { value: '' }, full ? 'Choose a player' : 'No one'), dropOptions(snapshot, franchiseId, mine));
   const error = h('p', { class: 'bid-error', id: 'add-error', role: 'alert' });
   leaguePrices(snapshot, franchiseId, mine, drop);
   const sheet = openDialog({ title: `Add ${name}`, returnFocus: opener, initial: '#add-drop', body: h('div', { class: 'bid-sheet' },
     h('p', null, `${name} joins your active roster now for ${moneyExact(ADD_SALARY)}, through this season.`),
-    h('p', { class: 'muted' }, `Cap room ${room === null ? 'not available' : moneyExact(room)} · active roster ${mine.length} of ${ACTIVE_ROSTER_LIMIT}`),
+    h('p', { class: 'muted' }, `Cap room ${room === null ? 'not available' : moneyExact(room)} · active roster ${ofLimit(mine.length, most)}`),
     h('label', { class: 'fo-field', for: 'add-drop' }, full ? 'Player to drop (required)' : 'Player to drop (optional)', drop), error),
   actions: [{ label: 'Cancel', reason: 'cancel' }, { label: 'Review add', variant: 'pri', keepOpen: true, onClick: () => {
     const bad = addProblem({ drop: drop.value, room: roomAfterDrop(snapshot, franchiseId, drop.value), full }); error.textContent = bad; if (bad) return drop.focus();

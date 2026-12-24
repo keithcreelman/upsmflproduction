@@ -10,7 +10,7 @@ import { capRoom, contractYears } from './cap_room.js';
 import { commitments } from './cap_adjustments.js';
 import { officeTeam, extensionPrice } from './cap_team.js';
 import { loadedKind, LIMITS } from './restructure.js';
-import { ACTIVE_ROSTER_LIMIT } from './player_index.js';
+import { rosterLimit, AUCTION_LIMIT } from './roster_limit.js';
 import { nowOr } from './today.js';
 import { moneyExact } from '../format/index.js';
 
@@ -206,7 +206,8 @@ export function checks(snapshot, draft, { me, name = (f) => f, player = (id) => 
     if (!p) add('extension', 'stop', `${player(id)} can’t be extended${e.ok ? ` by ${years} years` : ''}. ${e.why ?? ''}`.trim(), App, { side: from, field: 'extension', playerId: id });
     else add('extension', p.league ? 'ok' : 'unknown', `${player(id)}: ${years === 1 ? 'one more year' : 'two more years'} at ${moneyExact(p.next)}. ${p.league ? 'The league confirmed the price and the window.' : from === me ? 'The league checks the price when you review.' : `The league checks it with ${name(from)}’s own contract when they answer.`}`, App, { side: from, field: 'extension', playerId: id });
   }
-  // every team's cap, contracts and roster
+  // every team's cap, contracts and roster. A trade that has to wait for the off-season lands when there is no roster limit (league_context_v1.md §G4)
+  const most = rosterLimit(snapshot, now === undefined ? {} : { at: now }), off = window.ahead === 1 || most.applies === false;
   if (!isEmpty(draft)) for (const [t, e] of Object.entries(effects(snapshot, draft, { ahead: window.ahead }))) {
     const room = e.years[0].roomAfter, who = t === me ? 'You' : name(t), be = t === me ? 'are' : 'is', limit = (n, most, what) => `${who} would have ${n} ${what}. The most allowed is ${most}.`;
     if (room === null) add('cap', 'unknown', `${who === 'You' ? 'Your' : `${who}’s`} cap room after this isn’t known. ${e.why ?? ''}`.trim(), App, { team: t });
@@ -218,7 +219,8 @@ export function checks(snapshot, draft, { me, name = (f) => f, player = (id) => 
       else if (after.loaded + after.unread > LIMITS.loaded && after.unread && after.loaded + after.unread > before.loaded + before.unread) add('loaded', 'unknown', `Whether ${who === 'You' ? 'you stay' : `${who} stays`} within ${LIMITS.loaded} loaded contracts can’t be told here.`, App, { team: t });
       if (after.three > THREE_YEAR_LIMIT && after.three > before.three) add('three', 'warn', `${limit(after.three, THREE_YEAR_LIMIT, 'three-year contracts')} There would be 24 hours to fix it.`, League, { team: t });
     }
-    if (e.roster.after > ACTIVE_ROSTER_LIMIT && e.roster.after > e.roster.before) add('roster', 'warn', `${who} would have ${e.roster.after} active players, ${e.roster.after - ACTIVE_ROSTER_LIMIT} too many. The trade can still go through; someone has to go after it.`, MFL, { team: t });
+    const { after: size, before: had } = e.roster, would = `${who} would have ${size} active players`, unsure = most.limit === null && size <= AUCTION_LIMIT;
+    if (size > most.hold && size > had) add('roster', unsure && !off ? 'unknown' : 'warn', off ? `${would}, more than the limit of ${most.hold}. That limit doesn’t apply in the off-season.` : unsure ? `${would}. ${most.why}` : `${would}, ${size - (most.limit ?? AUCTION_LIMIT)} too many. The trade can still go through; someone has to go after it.`, MFL, { team: t });
     else if (e.roster.after < 27 && e.roster.after < e.roster.before) add('roster', 'warn', `${who} would have ${e.roster.after} active players. The least allowed is 27.`, MFL, { team: t });
   }
   // when

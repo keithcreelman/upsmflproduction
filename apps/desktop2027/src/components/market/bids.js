@@ -7,7 +7,8 @@ import { StatePanel } from '../state/state.js';
 import { Button } from '../controls/controls.js';
 import { Money } from '../money/money.js';
 import { moneyExact, timeLabel } from '../../format/index.js';
-import { playerIndex, playerName, ACTIVE_ROSTER_LIMIT } from '../../data/player_index.js';
+import { playerIndex, playerName } from '../../data/player_index.js';
+import { rosterLimit, needsDrop, dropText, ofLimit } from '../../data/roster_limit.js';
 import { capRoom } from '../../data/cap_room.js';
 import { officeTeam, whatIf } from '../../data/cap_team.js';
 import { bidRange, chosenResult, sharedDrops } from '../../data/bid_outcomes.js';
@@ -33,11 +34,11 @@ export function roomAfterDrop(snapshot, franchiseId, drop) {
 export function leaguePrices(snapshot, franchiseId, players, menu) {
   askLeague(franchiseId, 'cutPrices', {}, () => { const chosen = menu.value, [first] = menu.children; menu.replaceChildren(first, ...dropOptions(snapshot, franchiseId, players)); menu.value = chosen; });
 }
-/** Why a bid can't be reviewed yet, or ''. The league's own checks come later, in startAction. */
+/** Why a bid can't be reviewed yet, or ''. full: what needsDrop() said. The league's own checks come later, in startAction. */
 export function bidProblem({ amount, drop, room, full, taken, least = BID_STEP, step = BID_STEP }) {
   if (!Number.isInteger(amount) || amount < least || amount % step) return `Bid at least ${moneyExact(least)}, in ${step === BID_STEP ? 'whole thousands' : `steps of ${moneyExact(step)}`}.`;
   if (taken) return 'This player is already in that group.';
-  if (full && !drop) return 'Your active roster is full. Choose a player to drop.';
+  if (full && !drop) return dropText(full);
   if (!Number.isFinite(room)) return 'Your cap room couldn’t be worked out, so this bid can’t be checked.';
   if (amount > room) return room < BID_STEP ? `You have no cap room for a bid${drop ? ', even with this drop' : '. Choose a player to drop'}.` : `That’s more than your cap room. The most you can bid${drop ? ' with this drop' : ''} is ${moneyExact(Math.floor(room / BID_STEP) * BID_STEP)}.`;
   return '';
@@ -53,12 +54,12 @@ function reviewGroup({ snapshot, franchiseId, index }, group, picks, opener, bas
 }
 /** The amount and drop fields with their checks, shared by a new bid and a change to one. */
 function bidFields({ snapshot, franchiseId, index }, { least, step }, { amount: first, drop: held }) {
-  const mine = index.players.filter((p) => p.franchiseId === franchiseId && p.rosterStatus === 'ROSTER').sort((a, b) => playerName(a).localeCompare(playerName(b))), full = mine.length >= ACTIVE_ROSTER_LIMIT, room = roomAfterDrop(snapshot, franchiseId, '');
+  const mine = index.players.filter((p) => p.franchiseId === franchiseId && p.rosterStatus === 'ROSTER').sort((a, b) => playerName(a).localeCompare(playerName(b))), most = rosterLimit(snapshot), full = needsDrop(mine.length, most), room = roomAfterDrop(snapshot, franchiseId, '');
   const amount = h('input', { class: 'field', id: 'bid-amount', type: 'number', min: least, step, value: first, inputmode: 'numeric', 'aria-describedby': 'bid-error' });
   const drop = h('select', { class: 'field', id: 'bid-drop' }, h('option', { value: '' }, full ? 'Choose a player' : 'No one'), dropOptions(snapshot, franchiseId, mine)), error = h('p', { class: 'bid-error', id: 'bid-error', role: 'alert' });
   const gone = held && !mine.some((p) => p.id === held); if (held && !gone) drop.value = held; leaguePrices(snapshot, franchiseId, mine, drop);
   const field = (text, node) => h('label', { class: 'fo-field', for: node.id }, text, node);
-  return { error, field, top: [h('p', { class: 'muted' }, `Cap room ${room === null ? 'not available' : moneyExact(room)} · active roster ${mine.length} of ${ACTIVE_ROSTER_LIMIT}`), gone ? h('p', null, `${label(index, held)} is no longer on your active roster. Choose another drop.`) : null, field('Bid', amount), field('Player to drop', drop)],
+  return { error, field, top: [h('p', { class: 'muted' }, `Cap room ${room === null ? 'not available' : moneyExact(room)} · active roster ${ofLimit(mine.length, most)}`), gone ? h('p', null, `${label(index, held)} is no longer on your active roster. Choose another drop.`) : null, field('Bid', amount), field('Player to drop', drop)],
     value: () => ({ amount: Number(amount.value), drop: drop.value }),
     /** Shows the problem and puts the cursor on it. '' when there is none. */
     check(taken, group) { const v = this.value(), bad = bidProblem({ ...v, room: roomAfterDrop(snapshot, franchiseId, v.drop), full, least, step, taken }); error.textContent = bad; if (bad) (/drop/.test(bad) ? drop : /group/.test(bad) && group ? group : amount).focus(); return bad; } };
@@ -123,12 +124,12 @@ function Outlook({ snapshot, franchiseId, index }, saved) {
   const table = () => {
     const live = groups.filter((g) => g.picks.length), range = bidRange(live, state), mine = chosenResult(live, chosen, state), rows = [];
     if (range.ok) rows.push({ what: 'Least cap room', ...range.lowest }, { what: 'Most cap room', ...range.highest }, ...(range.most.players > range.lowest.players ? [{ what: 'Most players', ...range.most }] : [])); if (!mine.clash) rows.push({ what: 'The result you pick', ...mine });
-    const over = range.ok && range.lowest.room < 0, crowd = range.ok && range.most.players > ACTIVE_ROSTER_LIMIT;
+    const most = rosterLimit(snapshot), over = range.ok && range.lowest.room < 0, crowd = range.ok && range.most.players > most.hold;
     out.replaceChildren(...[range.ok ? null : h('p', null, range.reason === 'many' ? 'There are too many ways these bids can end to work out the range. Pick a result below.' : 'Your cap room or the cost of a drop isn’t known, so the range can’t be worked out.'),
       mine.clash ? h('p', { class: 'bid-error' }, mine.clash.kind === 'add' ? `${name(mine.clash.id)} can be won only once. Pick someone else in one of the groups.` : `${name(mine.clash.id)} can be dropped only once, so only one of these bids can win.`) : null,
       rows.length ? DataTable({ caption: 'Ways your bids can end', tableClass: 'dt-text', rows, columns: [{ key: 'what', label: 'Result', id0: true, render: (r) => h('strong', null, r.what) }, { key: 'who', label: 'You win', render: who }, { key: 'room', label: `${snapshot.season} cap room`, num: true, render: (r) => (r.room === null ? h('span', { class: 'muted' }, 'Not known') : r.room < 0 ? h('strong', null, `${moneyExact(-r.room)} over`) : Money({ value: r.room })) },
-        { key: 'players', label: 'Active players', num: true, render: (r) => `${r.players} of ${ACTIVE_ROSTER_LIMIT}` }, { key: 'cost', label: 'Cut penalties', render: charges }] }) : null,
-      over ? h('p', null, h('strong', null, 'Together these bids can come to more than your cap room.'), ' MFL doesn’t award a bid you can’t fit, so not all of them could win.') : null, crowd ? h('p', null, h('strong', null, `Together these bids can take you past ${ACTIVE_ROSTER_LIMIT} active players.`), ' Add a drop to a bid.') : null,
+        { key: 'players', label: 'Active players', num: true, render: (r) => ofLimit(r.players, most) }, { key: 'cost', label: 'Cut penalties', render: charges }] }) : null,
+      over ? h('p', null, h('strong', null, 'Together these bids can come to more than your cap room.'), ' MFL doesn’t award a bid you can’t fit, so not all of them could win.') : null, crowd ? h('p', null, h('strong', null, `Together these bids can take you past ${most.hold} active players.`), ` ${most.limit === null ? `${most.why} ` : ''}Add a drop to a bid.`) : null,
       ...sharedDrops(live).map((s) => h('p', { class: 'muted' }, `${name(s.id)} is the drop for ${s.bids.map((b) => `${name(b.add)} (group ${b.group})`).join(' and ')}. A player can be dropped only once, so when one of these wins, the rest are skipped.`))].filter(Boolean));
   };
   const draw = () => {

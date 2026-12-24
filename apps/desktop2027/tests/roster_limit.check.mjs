@@ -1,0 +1,83 @@
+// How many active players a team may have, by date. The rule, docs/league_context_v1.md:
+//   §B1 "It is 35 until the September contract deadline, then 30."  §G4 "Offseason, before the FA Auction: there is no cap ceiling and no roster limit at all."
+// Every expected answer is worked out by hand from those two lines. A date or a time that isn't known is said, never guessed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { rosterLimit, rosterFull, ofLimit, needsDrop, SEASON_LIMIT, AUCTION_LIMIT } from '../src/data/roster_limit.js';
+import { checks, effects, newDraft, put } from '../src/data/trade_core.js';
+import { leagueAlerts } from '../src/data/alerts_league.js';
+import { make } from '../src/data/planner.js';
+import { plannerInputs } from '../src/data/planner_inputs.js';
+import { addProblem } from '../src/components/market/add.js';
+import { bidProblem } from '../src/components/market/bids.js';
+import { syncLeagueClock, clearLeagueClock } from '../src/live/league_clock.js';
+
+const [A, B] = ['0001', '0002'];
+/** A team of `n` active players at $1,000 each on both sides, on the league's own 2026 dates. */
+function league({ now, n = 30, deadline = { start: '2026-09-06', time: '23:59' }, auction = '2026-07-25', finals = '2026-12-31', week = null } = {}) {
+  const people = [A, B].flatMap((franchiseId, t) => Array.from({ length: n }, (_, i) => ({ franchiseId, playerId: String(1000 * (t + 1) + i), name: `Player, ${t}-${i}`, position: 'WR', rosterStatus: 'ROSTER' })));
+  const row = (key, start, more = {}) => ({ season: 2026, key, basis: 'set', start, ...more });
+  return { season: 2026, snapshotDate: now.slice(0, 10), sourceCommitUtc: now, throughWeek: 0, rows: [A, B].map((franchiseId) => ({ franchiseId })), rosters: { week, rows: people }, transactions: { rows: [], players: [] }, playerScores: { throughWeek: 0, rows: [], lineups: [] },
+    contracts: { unread: [], rows: people.map((p) => ({ playerId: p.playerId, franchiseId: p.franchiseId, rosterStatus: 'ROSTER', contractStatus: 'Vet-FAA', currentSalary: 1000, remainingYears: 2, term: 2, tcv: 2000, salarySchedule: [1000, 1000], aavSegments: [1000] })), summaries: [A, B].map((franchiseId) => ({ franchiseId, capSetting: 300000, reportedSalary: n * 1000 })) },
+    draft: { history: [], inventory: [] }, calendar: { snapshotDate: now.slice(0, 10), rows: [row('freeAgentAuction', auction), ...(deadline ? [row('contractDeadline', deadline.start, { time: deadline.time ?? null })] : []), row('tradeDeadline', '2026-11-25', { time: '20:00' }), row('finals', finals)] } };
+}
+const limit = (now, more) => rosterLimit(league({ now, ...more }));
+const connected = (fn) => { const was = globalThis.__UPS_BUILD__; globalThis.__UPS_BUILD__ = { network: 'read-only' }; try { return fn(); } finally { clearLeagueClock(); if (was === undefined) delete globalThis.__UPS_BUILD__; else globalThis.__UPS_BUILD__ = was; } };
+
+test('35 until the contract deadline, then 30, to the minute the calendar gives', () => {
+  assert.equal(limit('2026-08-20T16:00:00Z').limit, 35); assert.equal(limit('2026-09-06T16:00:00Z').limit, 35, 'noon on the last day');
+  assert.equal(limit('2026-09-07T03:58:00Z').limit, 35, '11:58 PM Eastern on September 6'); assert.equal(limit('2026-09-07T03:59:00Z').limit, 30, '11:59 PM'); assert.equal(limit('2026-12-24T17:00:00Z').limit, 30);
+  assert.deepEqual([AUCTION_LIMIT, SEASON_LIMIT], [35, 30]);
+});
+test('a finished week proves the deadline has passed, even without its date', () => {
+  const s = league({ now: '2026-10-01T16:00:00Z', deadline: null }); assert.equal(rosterLimit(s).limit, null); s.throughWeek = 3; assert.equal(rosterLimit(s).limit, 30, 'the deadline is the last Sunday before Week 1 (§C2)');
+  assert.equal(rosterLimit(s, { at: Date.parse('2026-08-20T16:00:00Z') }).limit, null, 'it says nothing about an earlier moment');
+});
+test('a deadline with no time, or no deadline at all, is not confirmed, and a move is held to the smaller number', () => {
+  const bare = { deadline: { start: '2026-09-06' } }; assert.equal(limit('2026-09-06T03:59:00Z', bare).limit, 35, 'the night before'); assert.equal(limit('2026-09-07T04:00:00Z', bare).limit, 30, 'the day after');
+  for (const l of [limit('2026-09-06T16:00:00Z', bare), limit('2026-08-20T16:00:00Z', { deadline: null })]) { assert.equal(l.limit, null); assert.equal(l.hold, 30); assert.match(l.why, /can’t be confirmed/); }
+  const l = limit('2026-08-20T16:00:00Z', { deadline: null }); assert.deepEqual([29, 30, 34, 35].map((n) => rosterFull(n, l)), [false, true, true, true]); assert.equal(ofLimit(31, l), '31, limit not confirmed'); assert.equal(ofLimit(31, limit('2026-08-20T16:00:00Z')), '31 of 35');
+  assert.equal(rosterLimit(null).limit, null); assert.equal(rosterLimit({ season: 2026, snapshotDate: '2026-08-20' }).limit, null);
+});
+test('the limit applies from the first day of the auction to the end of the title game’s week, and not in the off-season', () => {
+  assert.deepEqual(['2026-07-24', '2026-07-25', '2026-12-24', '2027-01-04', '2027-01-05'].map((d) => limit(`${d}T17:00:00Z`).applies), [false, true, true, true, false]);
+  assert.equal(limit('2026-08-20T17:00:00Z', { auction: null }).applies, null, 'an unknown date is not a yes or a no');
+});
+test('the connected site goes by the league’s clock, never by this computer’s', () => connected(() => {
+  const s = league({ now: '2026-09-01T16:00:00Z' }), at = (iso) => { syncLeagueClock(Date.parse(iso) / 1000); return rosterLimit(s).limit; };
+  clearLeagueClock(); assert.equal(rosterLimit(s).limit, null, 'the league hasn’t said the time, and the copy is from before the deadline');
+  assert.equal(rosterLimit(league({ now: '2026-10-01T16:00:00Z' })).limit, 30, 'a copy from after the deadline settles it: time only goes forward');
+  assert.equal(at('2026-09-06T16:00:00Z'), 35); assert.equal(at('2026-09-07T04:30:00Z'), 30);
+}));
+test('Market: a full roster needs a drop at 35 in August and at 30 after the deadline', () => {
+  for (const [now, n, full] of [['2026-08-20T16:00:00Z', 30, false], ['2026-08-20T16:00:00Z', 34, false], ['2026-08-20T16:00:00Z', 35, true], ['2026-10-01T16:00:00Z', 29, false], ['2026-10-01T16:00:00Z', 30, true]]) {
+    const need = needsDrop(n, limit(now)); assert.equal(Boolean(need), full, `${n} on ${now}`);
+    assert.equal(/roster is full/.test(addProblem({ drop: '', room: 50000, full: need })), full); assert.equal(/roster is full/.test(bidProblem({ amount: 1000, drop: '', room: 50000, full: need, taken: false })), full);
+  }
+  const unsure = needsDrop(31, limit('2026-08-20T16:00:00Z', { deadline: null })); for (const say of [addProblem({ drop: '', room: 50000, full: unsure }), bidProblem({ amount: 1000, drop: '', room: 50000, full: unsure, taken: false })]) { assert.match(say, /can’t be confirmed/); assert.match(say, /drop/); }
+  assert.equal(addProblem({ drop: '1', room: 50000, full: unsure }), '', 'with a drop nothing is in doubt');
+});
+test('trades: 31 is fine in August and one too many in October; in the off-season it is said but the limit doesn’t apply', () => {
+  // A sends one player and gets two
+  const say = (now, n, more) => { const s = league({ now, n, ...more }); let d = put(newDraft([A, B]), A, 'players', '1000', B); d = put(put(d, B, 'players', '2000', A), B, 'players', '2001', A); assert.equal(effects(s, d)[A].roster.after, n + 1); return checks(s, d, { me: A, name: (t) => `Team ${t}` }).filter((c) => c.id === 'roster' && c.team === A); };
+  assert.deepEqual(say('2026-08-20T16:00:00Z', 30), []); assert.match(say('2026-08-20T16:00:00Z', 35)[0].text, /36 active players, 1 too many/);
+  assert.match(say('2026-10-01T16:00:00Z', 30)[0].text, /31 active players, 1 too many/);
+  const [x] = say('2026-08-20T16:00:00Z', 30, { deadline: null }); assert.equal(x.state, 'unknown'); assert.match(x.text, /can’t be confirmed/);
+  const [off] = say('2027-01-10T16:00:00Z', 30); assert.equal(off.state, 'warn'); assert.match(off.text, /doesn’t apply in the off-season/); assert.doesNotMatch(off.text, /has to go/);
+});
+test('alerts and the plan: nobody is told to cut to 30 before the deadline', () => {
+  const alerts = (now, n, more) => { const v = leagueAlerts({ ...league({ now, n, week: 1, ...more }), matchups: [], postseason: { currentWeek: 1, completed: [], upcoming: [] }, live: { teams: Date.parse(now) }, notUpdated: {} }, A); return [v.required.find((x) => x.key === 'roster')?.title ?? null, v.checks.find((c) => c.key === 'roster').state]; };
+  assert.deepEqual(alerts('2026-08-20T16:00:00Z', 35), [null, 'ran']); assert.deepEqual(alerts('2026-08-20T16:00:00Z', 36), ['1 player over the active roster limit', 'ran']); assert.deepEqual(alerts('2026-10-01T16:00:00Z', 31), ['1 player over the active roster limit', 'ran']);
+  assert.deepEqual(alerts('2026-08-20T16:00:00Z', 31, { deadline: null }), [null, 'failed'], 'not confirmed never reads as clear'); assert.deepEqual(alerts('2026-08-20T16:00:00Z', 36, { deadline: null }), ['1 player over the active roster limit', 'ran'], '36 is too many either way');
+  const room = (now, more) => plannerInputs(league({ now, n: 33, ...more }), { franchiseId: A }).most;
+  assert.deepEqual([room('2026-08-20T16:00:00Z'), room('2026-10-01T16:00:00Z'), room('2026-08-20T16:00:00Z', { deadline: null })], [35, 30, null]);
+  const D = plannerInputs(league({ now: '2026-08-20T16:00:00Z', deadline: null }), { franchiseId: A }); assert.ok(D.missing.some((t) => /active roster limit/.test(t)));
+  // calling a taxi player up takes 32 to 33: fine at 35, refused at 30 and while nobody can say which it is
+  const callUp = (now, more) => { const s = league({ now, n: 32, ...more }); s.rosters.rows.push({ franchiseId: A, playerId: '9001', name: 'Taxi, T', position: 'LB', rosterStatus: 'TAXI_SQUAD' }); s.contracts.rows.push({ ...s.contracts.rows[0], playerId: '9001', rosterStatus: 'TAXI_SQUAD', contractStatus: 'Rookie-Draft' }); return make(plannerInputs(s, { franchiseId: A })).evaluate({ moves: [{ k: 'up', id: '9001' }] }).stop.filter((t) => /The most allowed is/.test(t) && /active roster/.test(t)); };
+  assert.deepEqual(callUp('2026-08-20T16:00:00Z'), []); for (const x of [callUp('2026-10-01T16:00:00Z'), callUp('2026-08-20T16:00:00Z', { deadline: null })]) assert.match(x[0], /33 on the active roster this season\. The most allowed is 30/);
+});
+test('no page keeps its own number: 30 and 35 are written once', () => {
+  const root = new URL('../src/', import.meta.url), files = readdirSync(root, { recursive: true }).filter((f) => f.endsWith('.js') && !/^(live\/phone|live_rooms)\//.test(f));
+  assert.deepEqual(files.filter((f) => /ACTIVE_ROSTER_LIMIT/.test(readFileSync(new URL(f, root), 'utf8'))), []);
+});
