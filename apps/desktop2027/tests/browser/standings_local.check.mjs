@@ -74,6 +74,7 @@ test('Home and Front Office with league data: facts, filters, the shared profile
       const office=page.locator('.fo-real'),names=office.locator('.fo-contracts tbody .player-name button');
       await office.waitFor();
       assert.match(await page.locator('.fo-head').evaluate(e=>e.textContent),/\$288,000[\s\S]*Active roster\s*1 of 30[\s\S]*Injured reserve\s*1 of 15[\s\S]*Taxi squad\s*1 of 10/);
+      assert.match(await page.locator('#fo-reconciliation').innerText(),/Active salaries\s+\$5,000[\s\S]*Injured reserve\s+\$2,500[\s\S]*Taxi squad\s+\$0[\s\S]*Adjustments\s+\$4,500\s+Not known yet[\s\S]*Counted\s+\$12,000\s+Not known yet[\s\S]*Cap room\s+\$288,000\s+At most \$300,000\s+Not known yet/);
       assert.equal(await names.count(),3);
       await clean();
       await names.first().click();
@@ -89,7 +90,7 @@ test('Home and Front Office with league data: facts, filters, the shared profile
       await clean();
       await section('Draft Picks');
       assert.equal(await office.locator('.fo-pick').count(),7); // its own six and the one it received in the sample trade
-      assert.equal(await office.getByRole('region',{name:/^Picks held by each team/}).locator('tbody tr').count(),12);
+      assert.equal(await office.getByRole('region',{name:/^Picks held by each team/}).locator('tbody tr').count(),12);{const all=await office.getByRole('region',{name:/^Picks held by each team/}).innerText();assert.equal(all.match(/\bOwn\b/g).length,59,'60 picks: 59 with their own team');assert.match(all,/L\.A\. Looks[\s\S]*?Own\s+CBP[\s\S]*?CBP[\s\S]*?–/,'and the traded one with its new team, gone from its old one');}
       await clean();
       await page.goBack();
       await page.waitForFunction(()=>document.querySelector('#fo-panel-title')?.textContent==='Contract Actions');
