@@ -8,6 +8,7 @@ import path from 'node:path';
 import {tmpdir} from 'node:os';
 import {APP} from './lib/files.mjs';
 import {REGISTER_PIN,isHeld} from '../scripts/lib/ownership_register.mjs';
+import {everyFile,heldMarks,heldIn} from '../scripts/lib/held_names.mjs';
 import {readPinnedProjection,readPinnedArticles,buildCandidate} from '../scripts/lib/hosted_snapshot.mjs';
 import {REQUIRED_LABELS} from '../scripts/lib/test_suites.mjs';
 import {readPlayoffHistory} from '../scripts/lib/playoffs_history_snapshot.mjs';
@@ -70,12 +71,12 @@ test('the two old team names that wait for the commissioner are in no built file
  try{
   const tests={commit,artwork:'none',at:'2026-12-24T15:00:00Z',pass:1,fail:0,skipped:0,browser:true,rows:REQUIRED_LABELS.map(label=>({label,pass:1,fail:0,skipped:0}))};
   buildCandidate(APP,dir,S,{commit,tests,articles:readPinnedArticles(APP,S),history:readPlayoffHistory(APP),draftBook:readDraftBook(APP),statistics:readStatistics(APP),leagueHistory:readLeagueHistory(APP),rooms:readRooms(APP)});
-  // The names come from the register, by the same mark that holds them back. A message here names the file, never the team.
-  const same=v=>plain(v).toLowerCase(),names=[...new Set(R.rows.map(r=>r.team_name).filter(n=>isHeld(plain(n))).map(same))];assert.equal(names.length,2);
-  const files=fs.readdirSync(dir,{recursive:true,withFileTypes:true}).filter(e=>e.isFile()&&/\.(js|json|html|css|txt)$/.test(e.name)).map(e=>path.join(e.parentPath,e.name)),built=f=>path.relative(dir,f);
+  const files=everyFile(dir),built=f=>f.startsWith('js/data/');assert.ok(['_headers','MANIFEST.sha256','robots.txt','index.html'].every(f=>files.has(f)),'every type of file is read');
   // Every data file the build fills in is really filled in, so none is passed over because it is empty.
-  const empty=files.filter(f=>built(f).startsWith('js/data/')&&/^export const [A-Z_]+ ?= ?null;$/m.test(fs.readFileSync(f,'utf8'))).map(built);assert.deepEqual(empty,[]);
-  assert.deepEqual(files.filter(f=>{const t=same(fs.readFileSync(f,'utf8'));return names.some(n=>t.includes(n));}).map(built),[]);
+  assert.deepEqual([...files].filter(([f,b])=>built(f)&&/^export const [A-Z_]+ ?= ?null;$/m.test(b.toString())).map(([f])=>f),[]);
+  // The names come from the register, by the same mark that holds them back. A message here names the file and the season, never the team.
+  const marks=heldMarks(APP);assert.deepEqual(marks.map(m=>m.seasons),[[2010],[2011,2012,2013,2014,2015,2016,2017,2018]]);
+  assert.deepEqual(heldIn(files,marks),[]);
   for(const f of ['standings_local','draft_book','statistics_book','playoffs_history'])assert.ok(fs.readFileSync(path.join(dir,'js/data',f+'.js'),'utf8').includes(HELD_TEAM),f+' keeps those seasons, under the neutral words');
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
