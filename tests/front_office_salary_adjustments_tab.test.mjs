@@ -76,7 +76,7 @@ const H26 = fo.body();
 test("wired: a 'Salary Adjustments' tab, its section, the dispatcher, and a new FO stamp", () => {
   t.match(FO_HTML, /<button data-tab="saladj">Salary Adjustments<\/button>/);
   t.match(FO_HTML, /<section class="fo-section" data-section="saladj">[\s\S]*?<div id="fo-saladj-body"><\/div>/);
-  t.match(FO_SRC, /else if \(key === "saladj"\) renderSalaryAdjustmentsTab\(\);/);
+  t.match(FO_SRC, /else if \(key === "saladj"\) \{ renderUnresolvedCharges\(\); renderSalaryAdjustmentsTab\(\); \}/);
   // the tab shipped in v1.40.0; any later FO stamp still carries it
   const stamp = /front_office\.js\?v=(\d{4})\.(\d\d)\.(\d\d)\.v1\.(\d+)\.(\d+)/.exec(FO_HTML);
   t.ok(stamp && (Number(stamp[4]) > 40 || (Number(stamp[4]) === 40 && Number(stamp[5]) >= 0)) && `${stamp[1]}${stamp[2]}${stamp[3]}` >= "20261006", "FO stamp at or after 2026.10.06.v1.40.0");

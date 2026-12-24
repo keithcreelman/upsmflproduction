@@ -146,6 +146,7 @@ test("commissioner only: nobody else gets it here, whatever they send, and no pu
   }
   const c = await L.ask("MFL_USER_ID=tok-commish"); t.equal(c.status, 200); t.equal(c.json.items.length, 9);
   const other = await callWorker(L.env, "GET", `${ROUTE}?L=99999&MFL_USER_ID=tok-commish`); t.ok(other.status === 403 || other.json.league_id === "74598", "always this deployment's own league");
+  const asked = (await callWorker(L.env, "GET", `${ROUTE}?L=99999&APIKEY=${ADMIN_KEY}`)).json; t.ok(!asked.items || (asked.league_id === "74598" && asked.items.length === 9), "naming another league changes nothing");
   t.equal((await callWorker(L.env, "POST", `${ROUTE}?L=74598&APIKEY=${ADMIN_KEY}`, { body: {} })).status, 404);
   for (const p of ["/api/salary-adjustments/ledger", "/api/cap-adjustments/season", "/api/cap-adjustments/next-season", "/api/cap-room"]) for (const y of ["2026", "2027"]) {
     const r = await callWorker(L.env, "GET", `${p}?L=74598&YEAR=${y}`);

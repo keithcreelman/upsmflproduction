@@ -155,6 +155,12 @@ test("2026's own charge sent and not confirmed, or refused: deducted once while 
   L.age(11); await see(L, NONE, own, /Owed/, "refused, the wait is over"); await L.postCuts("2026"); await L.postFines("2026"); await see(L, own, own, null, "sent again");
 });
 
+test("a fine MFL refused, voided since: nobody owes it, so it isn't deducted", async () => {
+  const L = in27(); await refuse(L); t.equal((await L.capRoom("2027")).teams["0012"].confirmed_total, DUE["0012"]);
+  L.db.exec("UPDATE ups_faa_nom_penalties SET voided = 1");
+  for (const min of [0, 11]) { L.age(min); const x = (await L.capRoom("2027")).teams["0012"]; t.deepEqual([x.mfl, x.effective, x.confirmed_total], [100000, 100000, 0]); }
+});
+
 test("no 2026 figure changes because of a held charge, whichever way the question is answered", async () => {
   const L = make({ unset: true }); await L.postCuts("2026"); await L.postFines("2026");
   t.deepEqual((await withHeld(L, true, "2026")).teams, (await withHeld(L, false, "2026")).teams);

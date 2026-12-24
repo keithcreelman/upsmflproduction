@@ -10981,7 +10981,7 @@
     return head + warn.map(function (w) { return box("var(--warn)", "⚠ " + w); }).join("") +
       (items.length ? box("var(--text)", items.length + " unresolved. Nothing is sent from here.") + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:8px;">' + cards + "</div>"
         : warn.length ? "" : box("var(--ok)", "✓ None. Nothing UPS sent is waiting for an answer from MFL.")) +
-      '<p class="fo-row-hint">Checked ' + escapeHtml(unresolvedWhen(got.at)) + ".</p>";
+      '<p class="fo-row-hint" style="margin-top:10px;">Checked ' + escapeHtml(unresolvedWhen(got.at)) + ".</p>";
   }
   async function renderUnresolvedCharges() {
     const box = $("#fo-saladj-open");

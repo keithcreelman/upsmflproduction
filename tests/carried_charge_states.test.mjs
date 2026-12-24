@@ -135,6 +135,7 @@ test("6b. the sender itself: no list, no send", async () => {
   const calls = []; const o = { db: L.env.UPS_MFL_DB, charges, readList: async () => [], send: async (r) => { calls.push(r); return { status: 200, text: "" }; } };
   const r = await sendCarriedCharges({ ...o, ctx: { season: 2027, active: "yes", released: true, finesOn: true, mflRows: null } });
   t.equal(r.attempted, 0); t.equal(calls.length, 0);
+  t.match(await sendCarriedCharges({ ...o, charges: [charges[0], { ...charges[0], type: "fine" }], ctx: { season: 2027, active: "yes", released: true, finesOn: true, mflRows: [] } }).then(() => "", (e) => e.message), /send them separately/); t.equal(calls.length, 0);
   // The list is lost between the first read and the send: the claim is let go.
   const r2 = await sendCarriedCharges({ ...o, readList: async () => null, ctx: { season: 2027, active: "yes", released: true, finesOn: true, mflRows: [] } });
   t.equal(calls.length, 0); t.deepEqual(r2.not_sent.map((x) => x.reason), ["mfl_list_unreadable", "mfl_list_unreadable"]); t.ok(L.db.prepare("SELECT posted_at_utc AS a FROM ups_drop_events").all().every((x) => x.a === null));
@@ -182,6 +183,10 @@ test("9. a person who checked can send an unknown one again, once, and not while
     L.db.prepare(`UPDATE ${K.table} SET posted_at_utc = ? WHERE ${K.where}`).run(old);
     const was = record(L, K);
     await K.post(L, { reviewed_ids: [K.id] }); t.equal(L.imports.length, 2, "naming it never gets past a charge that is on the list"); t.deepEqual(record(L, K), was);
+    // Recorded as sent, and MFL's list lost it: a person can send it again, once, and a change in between stops it.
+    const G = on27(); await K.post(G); G.adj[2027] = []; G.db.prepare(`UPDATE ${K.table} SET posted_at_utc = ? WHERE ${K.where}`).run(old); t.equal(record(G, K).posted, 1);
+    await K.post(G); t.equal(G.imports.length, 1, "never by itself");
+    await Promise.all([K.post(G, { reviewed_ids: [K.id] }), K.post(G, { reviewed_ids: [K.id] })]); t.equal(onMfl(G, K), 1); t.equal(G.imports.length, 2); t.equal(record(G, K).posted, 1);
     // On hold, naming it does nothing.
     const H = on27({ unset: true }); await K.post(H, { reviewed_ids: [K.id] }); t.deepEqual(H.imports, []);
   }
@@ -201,6 +206,15 @@ test("10. MFL refuses: the charge is parked, and goes once after the wait if MFL
     L.down = false; t.equal(await stateOf(L, K), "released/waiting_to_send/");
     await Promise.all([K.post(L), K.post(L), K.post(L)]); t.equal(onMfl(L, K), 1); t.equal(L.imports.length, 2); t.equal(await stateOf(L, K), "reconciled/one_match/");
   }
+});
+
+test("10a. a refused fine that is voided isn't owed or sent again; a refused charge has no send time to show", async () => {
+  const L = on27(), K = KINDS[1]; L.answer = "refused"; await K.post(L);
+  const dry = (await K.post(L, { dry_run: true })).carried_in.charges.find((x) => x.charge_id === K.id);
+  t.deepEqual([dry.sent_at, dry.counted], ["", "ledger"]);
+  L.db.exec("UPDATE ups_faa_nom_penalties SET voided = 1");
+  for (const min of [0, 11, 60]) { L.age(min); await K.post(L); await K.post(L, { reviewed_ids: [K.id] }); }
+  t.equal(L.imports.length, 1);
 });
 
 test("10b. an answer that isn't a clear refusal of the whole import is unknown: it waits for a person, however old it gets", async () => {
