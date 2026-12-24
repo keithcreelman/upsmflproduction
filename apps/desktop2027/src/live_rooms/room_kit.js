@@ -71,6 +71,16 @@ export function privateQueue(team){
   move(id,by){const v=ids(),i=v.indexOf(id),j=i+by;if(i<0||j<0||j>=v.length)return;[v[i],v[j]]=[v[j],v[i]];store.set(key,v);}};
 }
 
+// ---------- a lost connection ----------
+// The board stays as it was last read and says so, and nothing can be sent until it has been read again. room.lostAt: when it was last read, or null.
+export const STALE='Actions are paused until the board is up to date again.';
+export const staleLine=(room,now)=>room.lostAt===null?null:h('p',{class:'lr-notice is-out'},'Reconnecting. The board was last read '+when(room.lostAt)+', '+spanText(now-room.lostAt)+' ago. '+STALE);
+/** Practice only: lets an owner see what a lost connection looks like, and the board catch up. */
+export function connectionButton(room,redraw){
+ const text=()=>room.lostAt===null?'Lose the connection':'Reconnect',b=h('button',{type:'button',class:'ubtn','data-fk':'lr-connection',on:{click:()=>{room.lostAt=room.lostAt===null?room.replay.clock.at:null;b.textContent=text();speak(room.lostAt===null?'The board is up to date.':'Reconnecting. '+STALE);redraw();}}},text());
+ return b;
+}
+
 // ---------- the last step ----------
 let n=0;
 export const requestId=()=>'room-'+Date.now().toString(36)+'-'+(++n).toString(36).padStart(4,'0');
