@@ -176,4 +176,15 @@ test("a half-posted settlement: owners see the posted row; the held half is a co
   t.match(admin.body(), /👑 Commish: 1 trade settlement is half-posted — L\.A\. Looks ↔ Gride \(Jul 22, 2026\): Gride -\$10,000 posted; L\.A\. Looks \+\$10,000 pending\./);
 });
 
+test("a waived half: a commish-only record, not something pending", async () => {
+  const L = JSON.parse(JSON.stringify(LEDGER));
+  Object.assign(L.review, { unsettled_traded_salary: [], partially_settled_traded_salary: [], waived_traded_salary: [{ traded_at_iso: "2026-07-22T18:52:47.000Z", waived_on: "2026-12-23",
+    posted: { franchise_id: "0003", franchise_name: "Gride", amount: -10000 }, waived: { franchise_id: "0001", franchise_name: "L.A. Looks", amount: 10000 } }] });
+  const owner = makeFo(null); owner.c.STATE.saladjData = L; await owner.c.render();
+  t.ok(!/waived|Commish/.test(owner.body()), "an owner sees no note");
+  const admin = makeFo({ isAdmin: true, configured: true, franchise_id: "0000" }); admin.c.STATE.saladjData = L; await admin.c.render();
+  t.match(admin.body(), /👑 Commish: \$10,000 of traded salary for L\.A\. Looks \(Jul 22, 2026 trade with Gride\) was waived by commissioner ruling on Dec 23, 2026\./);
+  t.ok(!/pending|half-posted/.test(admin.body()));
+});
+
 await run("front_office_salary_adjustments_tab");

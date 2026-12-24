@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { WAIVED_SETTLEMENTS } from "../worker/src/waived_settlements.js";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -86,9 +87,15 @@ test("the cap-adjustment audit log: well-formed, and the trade rulings are recor
   t.ok(pre2026.every((e) => e.status === "missed_recorded" && e.mfl_action === "none"), "2025 and before: recorded, MFL unchanged");
   t.ok(pre2026.every((e) => /2025 and before was all manual/.test(e.ruling.text)));
   const a01 = LOG.entries.find((e) => e.id === "A01");
-  t.equal(a01.status, "partially_posted");
+  t.equal(a01.status, "waived");
+  t.match(a01.ruling.text, /not a blanket waiver of other held charges or a change to league policy/);
+  t.match(a01.ruling_history[0].text, /Add L\.A\. Looks' half later/, "the October ruling is kept");
+  t.equal(a01.amount, 10000, "the amount that was owed is kept");
+  t.equal(LOG.entries.filter((e) => e.status === "waived").map((e) => e.id).join(), "A01", "one waiver, not a policy");
+  t.equal(JSON.stringify(WAIVED_SETTLEMENTS.map((w) => [w.audit_id, w.season, w.franchise_id, w.amount, w.waived_on])),
+    JSON.stringify([["A01", a01.cap_season, a01.should_have_posted[0].franchise_id, a01.should_have_posted[0].amount, a01.ruling.at]]), "the app's waiver is this ruling, exactly");
   t.match(a01.mfl_action, /Gride -\$10,000 posted 2026-10-06 \(2026 salaryAdjustment id 61/);
-  t.match(a01.mfl_action, /L\.A\. Looks \+\$10,000 PENDING/);
+  t.match(a01.mfl_action, /L\.A\. Looks \+\$10,000 WAIVED 2026-12-23: never posted, and not to be posted\./);
   t.equal(LOG.entries.find((e) => e.id === "R01").status, "closed", "Cooper closed");
   t.equal(LOG.entries.filter((e) => e.status === "open").length, 0, "every audit item is ruled");
   for (const id of ["A11", "A12"]) {
