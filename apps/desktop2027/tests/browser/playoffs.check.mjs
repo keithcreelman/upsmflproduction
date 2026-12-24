@@ -122,7 +122,8 @@ checked('a player opens the shared Player Profile from a game and from a past dr
  await page.locator('[data-game="championship-g1"]').click();const player=page.getByRole('dialog').locator('[data-player]').first();const name=await player.innerText();await player.click();await profile.waitFor();assert.ok((await profile.innerText()).includes(name.split(' ').at(-1)));
  await page.keyboard.press('Escape');await page.keyboard.press('Escape');await page.getByRole('dialog').first().waitFor({state:'detached'});
  await page.locator('[data-fk="po:season"]').selectOption('2025');const pick=page.locator('#po-draft [data-player]').first();await pick.click();await profile.waitFor();await page.keyboard.press('Escape');
- assert.equal(await page.evaluate(()=>document.activeElement.dataset.player),drafted.id);await close();
+ // the panel closes a moment after Escape; focus must then be back on the same player, and stay there
+ await profile.waitFor({state:'detached'});await page.waitForFunction(id=>document.activeElement.dataset.player===id,drafted.id,{timeout:3000});await page.waitForTimeout(200);assert.equal(await page.evaluate(()=>document.activeElement.dataset.player),drafted.id);await close();
 });
 checked('on a phone one bracket shows at a time, yours first, and the buttons are 44 px or taller',async()=>{
  const {page,close}=await open('round2',{width:375,me:ids[8]}),seen=()=>page.evaluate(()=>[...document.querySelectorAll('.po-side')].filter(e=>e.getClientRects().length).map(e=>e.id));

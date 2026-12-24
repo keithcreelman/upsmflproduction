@@ -8,6 +8,7 @@ import {weekReadDay,weeksText} from './as_of.js';
 import {FromRead,sectionHref} from '../kit/kit.js';
 import {connected,heldRead,liveRead} from '../kit/act.js';
 import {whenDialogsClose} from '../dialog/dialog.js';
+import {keepPlace} from '../../lib/keep_place.js';
 import {Segmented} from '../controls/controls.js';
 import {PhotosOption} from '../player/browse.js';
 import {projectedNote} from '../player/parts.js';
@@ -40,11 +41,11 @@ export function VerifiedGameDay(snapshot,id,area,state,set){
  size??=sizeOf(globalThis.innerWidth??1440);
  const needs=area==='Playoffs'?[]:[...(final?[]:[['rosters',{}],['games',{week}]]),...(area==='Scoreboard'?[['league',{}]]:area==='My Matchups'||!final?[['nflGames',{}],['allowed',{}],...(final?[]:[['gameNotes',{week}]])]:[])];
  const loaded=()=>needs.map(([n,a])=>read(n,a)?.data??null);
- const keyed=el=>el&&host.contains(el)?el.id||el.dataset.fk||null:null;
  function draw(focus=null){
   if(alarm)clearTimeout(alarm);
-  const key=focus??keyed(document.activeElement),body=view();host.replaceChildren(...[body].flat(Infinity).filter(Boolean));host.dataset.size=size;
-  if(key)(find(key)??find('gd-week'))?.focus({preventScroll:focus===null});
+  const fill=()=>{host.replaceChildren(...[view()].flat(Infinity).filter(Boolean));host.dataset.size=size;};
+  if(focus===null)return keepPlace(host,null,fill,()=>find('gd-week'));   // whatever had focus has it again, a player's name too, and open notes stay open
+  fill();(find(focus)??find('gd-week'))?.focus();
  }
  const find=key=>host.querySelector('[id="'+CSS.escape(key)+'"]:not([disabled]),[data-fk="'+CSS.escape(key)+'"]:not([disabled])');
  let state_of=null;
@@ -131,7 +132,8 @@ export function VerifiedGameDay(snapshot,id,area,state,set){
    model&&(area==='My Matchups'||area==='Lineup')?[said(final?'MFL records who started, not which spot each player filled. UPS arranges starters into spots, best scores first, for reading. A dash means MFL recorded no score.':'MFL records who started, not which spot each player fills. UPS puts the earliest kickoffs in the one-position spots and keeps Flex and Superflex for later games.'),
     index&&!final?said(index.through<1?'Averages fill in once a week is final.':'Average is the regular season, '+weeksText(1,index.regularThrough)+'. Last 4 is the last four scored games, through Week '+index.through+'.'+(facts?.allowed?.from?' Opponent allows is '+(facts.allowed.prior?'the '+facts.allowed.season+' season, ':'')+weeksText(facts.allowed.from,facts.allowed.to)+'. 1st gives up the most to that position.':'')):null]:null);
  }
- if(typeof ResizeObserver!=='undefined'){const eye=new ResizeObserver(([e])=>{const w=e.contentRect.width,next=w?sizeOf(w):size;if(next!==size){size=next;if(host.isConnected)whenDialogsClose(()=>{if(host.isConnected)draw();});}});eye.observe(host);}
+ if(typeof ResizeObserver!=='undefined'){const eye=new ResizeObserver(([e])=>{const w=e.contentRect.width,next=w?sizeOf(w):size;if(next!==size){size=next;if(area==='Playoffs')host.dataset.size=size;   // its own styles do the rest
+  else if(host.isConnected)whenDialogsClose(()=>{if(host.isConnected)draw();});}});eye.observe(host);}
  draw();if(needs.length&&connected())ask();
  return host;
 }

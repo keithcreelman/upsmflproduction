@@ -39,6 +39,14 @@ test('Every Game Day view in every state of a week, at five widths, in light and
  }finally{await browser.close();}
 });
 
+test('Closing a player’s panel puts focus back on his name, though the page is drawn again as it widens',{skip},async()=>{
+ const browser=await launch();
+ try{await Promise.all([DESK,[1280,900],[1024,800],PHONE].map(size=>withPage(browser,{},{size},async({page,at})=>{
+  const name=page.locator('main button[data-player]').nth(2),who=await name.innerText();await name.click();await page.locator('.pp-nm').first().waitFor();await page.waitForTimeout(300);await page.keyboard.press('Escape');
+  await page.locator('.pp-nm').first().waitFor({state:'detached'});await page.waitForTimeout(400);assert.equal(await page.evaluate(()=>document.activeElement.innerText),who,at);
+ })));}finally{await browser.close();}
+});
+
 test('My Matchups shows your score once, every opponent beside it, and each kind of number by its own name',{skip},async()=>{
  const browser=await launch();
  try{
