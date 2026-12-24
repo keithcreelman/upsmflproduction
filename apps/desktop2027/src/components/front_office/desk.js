@@ -58,7 +58,7 @@ export function openDesk(snapshot, team, draw = () => {}) {
       const plan = book.plan.id, before = d.x.items.filter((i) => i.ok), stops = d.x.stop, lost = book.lost.slice(); fn(); x = null;
       const same = plan === book.plan.id, now = same ? d.x.items : [], key = (i) => moveKey(i.m), counts = new Set(now.filter((i) => i.ok).map(key)), had = new Set(before.map(key));
       return [...now.filter((i, k) => !i.ok && had.has(key(i)) && !counts.has(key(i)) && now.findIndex((o) => key(o) === key(i)) === k).map((i) => `${i.m.k === 'trade' ? '' : `${d.nameOf(i.m.id, i.m.n)}: `}${moveWords(d, i.m)} no longer counts. ${i.why}`),
-        ...(same ? d.x.stop.filter((t) => !stops.includes(t)).map((t, i) => (i ? t : `This breaks a rule. ${t}`)) : []),
+        ...(same ? d.x.stop.filter((t) => !stops.includes(t)).map((t, i) => (i || / already .* before this plan\./.test(t) ? t : `This breaks a rule. ${t}`)) : []),
         ...book.lost.filter((t) => !lost.includes(t))].join(' ');
     },
     /** Changes the plans, then says what came of it. */

@@ -115,7 +115,7 @@ export const CASES=[
  // roster size
  {id:'ROS-01',where:'§1.B1',quote:'Size: 27 (min) – 30 (max, after contract deadline).',math:'28 active, one cut: 27 is enough',team:[],moves:[cut('901','now')],want:{ok:[true],lim:{players:[27,0,0]},stop:[]}},
  {id:'ROS-02',where:'§1.B1',quote:'Size: 27 (min) – 30 (max, after contract deadline).',math:'28 active, two cut: 26 is one short',team:[],moves:[cut('901','now'),cut('902','now')],want:{lim:{players:[26,0,0]},stop:[/leaves 26 on the active roster/]}},
- {id:'ROS-03',where:'§1.B1',quote:'Size: 27 (min) – 30 (max, after contract deadline).',math:'29 active and one called up: 30 is allowed',team:[rookie('1',[1],{st:'TAXI_SQUAD'})],o:{filler:29},moves:[up('1')],want:{lim:{players:[30,0,0]},stop:[]}},
+ {id:'ROS-03',where:'§1.B1',quote:'Size: 27 (min) – 30 (max, after contract deadline).',math:'29 active and one called up: 30 is allowed',team:[rookie('1',[1],{st:'TAXI_SQUAD'}),rookie('2',[1,1],{st:'TAXI_SQUAD',pos:'LB'})],o:{filler:29},moves:[up('1')],want:{lim:{players:[30,0,0]},stop:[]}},
  {id:'ROS-04',where:'§1.B1',quote:'Size: 27 (min) – 30 (max, after contract deadline).',math:'30 active and one called up: 31',team:[rookie('1',[1],{st:'TAXI_SQUAD'})],o:{filler:30},moves:[up('1')],want:{stop:[/31 on the active roster/]}},
  {id:'ROS-05',where:'§1.B3',quote:'IR players do NOT count against active roster max — and do NOT count toward the 27 minimum either',math:'27 active and one on injured reserve: a cut leaves 26',team:[vet('1',[2],{st:'INJURED_RESERVE'})],o:{filler:27},moves:[cut('901','now')],want:{lim:{players:[26,0,0]},stop:[/leaves 26/]}},
  {id:'ROS-06',where:'§1.B1',quote:'Size: 27 (min) – 30 (max, after contract deadline).',math:'30 signed for 2027 is allowed',team:many(30,id=>vet(id,[1,1])),o:{filler:0},pk:{'2027-6-0001':{taxi:true}},moves:[],want:{lim:{players:[30,30,0]},stop:[]}},
@@ -128,6 +128,8 @@ export const CASES=[
 
  {id:'TAXI-04',where:'§1.B2',quote:'Size: Max 10 players, min 1 IDP.',math:'ten and a round 2 pick sent to taxi: eleven',team:many(10,id=>rookie(id,[2,2],{st:'TAXI_SQUAD',pos:'LB'})),o:{picks:[[2]]},pk:{'2027-2-0001':{taxi:true},'2027-6-0001':{taxi:false}},moves:[],want:{lim:{taxi:[10,11,0]},stop:[/11 on the taxi squad for 2027, counting 1 rookie/]}},
  {id:'TAXI-05',where:'§1.B2',quote:'Size: Max 10 players, min 1 IDP.',math:'nine and one pick sent to taxi: ten is allowed',team:many(9,id=>rookie(id,[2,2],{st:'TAXI_SQUAD',pos:'LB'})),o:{picks:[[2]]},pk:{'2027-2-0001':{taxi:true},'2027-6-0001':{taxi:false}},moves:[],want:{lim:{taxi:[9,10,0]},stop:[]}},
+ {id:'TAXI-06',where:'§1.B2',quote:'Size: Max 10 players, min 1 IDP.',math:'one defender and one receiver on taxi, the defender called up: none left',team:[rookie('1',[2,2],{st:'TAXI_SQUAD',pos:'DL'}),rookie('2',[2,2],{st:'TAXI_SQUAD'})],o:{filler:27},moves:[up('1')],want:{ok:[true],lim:{taxiIdp:[0,0,0]},stop:[/leaves no defender on the taxi squad this season/]}},
+ {id:'TAXI-07',where:'§1.B2',quote:'Size: Max 10 players, min 1 IDP.',math:'two defenders, one called up: one is enough',team:[rookie('1',[2,2],{st:'TAXI_SQUAD',pos:'DL'}),rookie('2',[2,2],{st:'TAXI_SQUAD',pos:'DB'})],moves:[up('1')],want:{ok:[true],lim:{taxiIdp:[1,1,0]},stop:[]}},
 
  // loaded contracts
  {id:'LOAD-01',where:'§2.G4',quote:'Loaded contracts on roster ≤ 5 at all times (front + back combined).',math:'four and this one: five is allowed',team:[...many(4,id=>vet(id,[8,12],{type:'Vet-FAA-BL',average:10000})),vet('1',[5],{...TRADED,paid:[5]})],moves:[ext('1',2,20000)],want:{ok:[true],lim:{loaded:[5,5,1]},stop:[]}},

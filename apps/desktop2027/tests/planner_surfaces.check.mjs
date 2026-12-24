@@ -45,11 +45,11 @@ function crowded(seed){
  return {people,filler,plan:{moves:list,pk,buys},o:{filler,picks},used,charges,theme};
 }
 /**
- * The limits, counted by hand: 27 to 30 players, ten on taxi, five loaded, six with three years left, four mid-year deals, three restructures, one tag a side,
+ * The limits, counted by hand: 27 to 30 players, ten on taxi and one of them a defender, five loaded, six with three years left, four mid-year deals, three restructures, one tag a side,
  * and $300,000. counted: the moves that count. A cut's own price is the planner's; everything else comes from the contracts. -> the limits it breaks, in words.
  */
 function broken({people,filler,plan,used,charges},items){
- const at=new Map(people.filter(p=>!p.fid).map(p=>[p.id,{now:[...p.left],y:[...p.left],loaded:p.loaded?1:0,was:p.loaded?1:0,rookie:p.rookie,taxi:p.st==='TAXI_SQUAD'}])),out=[],tags={offense:0,defense:0};
+ const at=new Map(people.filter(p=>!p.fid).map(p=>[p.id,{now:[...p.left],y:[...p.left],loaded:p.loaded?1:0,was:p.loaded?1:0,rookie:p.rookie,taxi:p.st==='TAXI_SQUAD',guard:p.st==='TAXI_SQUAD'&&['DL','LB','DB'].includes(p.pos)}])),out=[],tags={offense:0,defense:0};
  for(let i=0;i<filler;i++)at.set(String(901+i),{now:[2000],y:[2000],loaded:0,was:0});
  let mym=used,rs=0,active=filler+people.filter(p=>!p.fid&&!p.st).length,charge=charges,hidden=false,spent=filler*2000+people.reduce((a,p)=>a+(p.fid||p.st?0:p.left[0]),0),over=false;const posOf=id=>people.find(p=>p.id===id)?.pos??['QB','RB','WR','TE','PK','PN','DL','LB','DB'][(Number(id)-900)%9];
  for(const {m,ok,pen,d} of items){
@@ -68,7 +68,7 @@ function broken({people,filler,plan,used,charges},items){
  say(count(all,c=>!c.came&&!c.rookie&&(c.left??c.now.length)===3)>6||count(on,c=>!c.rookie&&c.y.length===4)>6,'three-year contracts');
  say(tags.offense>1||tags.defense>1,'tags');say(mym>4,'mid-year deals');say(over&&spent>CAP,'cap in 2026');say(rs>3,'restructures');say(active<27||active>30,'active roster now');
  const down=Object.entries(plan.pk).filter(([,v])=>v.taxi===true).length,up=Object.values(plan.pk).length-down;
- say(count(on,c=>c.taxi)+down>10,'taxi squad');say(count(on,c=>!c.taxi)+up+plan.buys.length>30,'players for 2027');
+ say(count(on,c=>c.taxi)+down>10,'taxi squad');say(plan.moves.length&&!count(all,c=>c.taxi&&c.guard),'no taxi defender');say(count(on,c=>!c.taxi)+up+plan.buys.length>30,'players for 2027');
  say(count([...at],([id,c])=>c.y.length>1&&!c.taxi&&posOf(id)==='QB')>5,'quarterbacks');
  const pays=k=>on.reduce((a,c)=>a+(c.taxi?0:c.y[k]??0),0),cost=Object.entries(plan.pk).reduce((a,[key,v])=>{const r=Number(key.split('-')[1]);return a+(r===1?K(Math.max(5,16-v.slot)):v.taxi?0:K({2:5,3:2,4:2,5:2,6:1}[r]));},0),buy=k=>plan.buys.filter(b=>b.years>=k).reduce((a,b)=>a+b.amt,0);
  for(const k of [1,2,3])say(CAP-pays(k)-cost-buy(k)-(k===1?charge:0)<0,'cap in '+(SEASON+k));
@@ -111,7 +111,7 @@ test('surfaces: a plan over any limit is never shown as fine, on every made-up t
   for(const [name,text] of Object.entries(surfaces(d,team)))if(!BAD.test(text))(missed[name]??=[]).push(`${where}. It says: ${text.slice(0,300)}`);
  });
  assert.deepEqual(first(missed),{},'shown with no word of what is wrong');
- if(!ONLY){assert.ok(fine.broken>60&&fine.clean>5,JSON.stringify(fine));for(const w of ['loaded contracts','three-year contracts','tags','mid-year deals','restructures','active roster now','taxi squad','players for 2027','cap in 2026','cap in 2027','cap in 2028'])assert.ok(hit[w]>=2,`${w}: only ${hit[w]??0} made-up plans break it. ${JSON.stringify(hit)}`);}
+ if(!ONLY){assert.ok(fine.broken>60&&fine.clean>5,JSON.stringify(fine));for(const w of ['loaded contracts','three-year contracts','tags','mid-year deals','restructures','active roster now','taxi squad','no taxi defender','players for 2027','cap in 2026','cap in 2027','cap in 2028'])assert.ok(hit[w]>=2,`${w}: only ${hit[w]??0} made-up plans break it. ${JSON.stringify(hit)}`);}
 });
 test('surfaces: a plan with something nobody knows reads as not known, never as fine',()=>{
  const missed={};

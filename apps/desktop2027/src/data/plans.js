@@ -9,7 +9,8 @@ export const MOST_PLANS = 8, MOST_SCENARIOS = 30, UNDO_STEPS = 60;
 const MOST_MOVES = 60, KINDS = ['cut', 'ext', 'tag', 'mym', 'opt', 'rs', 'up'];
 const isId = (v) => typeof v === 'string' && /^\d{1,7}$/.test(v), whole = (v) => Number.isInteger(v) && v >= 0 && v <= 1e6, isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v), copy = (v) => JSON.parse(JSON.stringify(v));
 const isPick = (v) => typeof v === 'string' && /^\d{4}-\d-\d{4}$/.test(v), listOf = (v, test) => Array.isArray(v) && v.length <= 60 && v.every(test);
-const goodMove = (m) => isObject(m) && (m.k === 'trade' ? /^\d{4}$/.test(m.fid) && listOf(m.out, isId) && listOf(m.in, isId) && listOf(m.po, isPick) && listOf(m.pi, isPick) && whole(m.cs) && whole(m.cg)
+/** What a live plan can hold. A saved scenario is read by the same tests, so nothing in one can be dropped on its way into a plan. */
+export const goodMove = (m) => isObject(m) && (m.k === 'trade' ? /^\d{4}$/.test(m.fid) && listOf(m.out, isId) && listOf(m.in, isId) && listOf(m.po, isPick) && listOf(m.pi, isPick) && whole(m.cs) && whole(m.cg)
   : KINDS.includes(m.k) && isId(m.id) && (m.k !== 'ext' || ([1, 2].includes(m.years) && (m.first == null || (m.years === 2 && whole(m.first))))) && (m.k !== 'mym' || [2, 3].includes(m.years)) && (m.k !== 'rs' || (listOf(m.to, whole) && [2, 3].includes(m.to.length))));
 const text = (v, most) => (typeof v === 'string' ? v.trim().slice(0, most) : '');
 export const newId = () => Math.random().toString(36).slice(2, 10);
@@ -29,7 +30,7 @@ function lostFrom(p, n) {
   }
   return out;
 }
-const goodRow = (b) => isObject(b) && whole(b.amt), goodYears = (y) => [1, 2, 3].includes(y), goodPick = ([k, v]) => isPick(k) && isObject(v), goodCap = ([y, v]) => /^\d{4}$/.test(y) && whole(v);
+export const goodYears = (y) => [1, 2, 3].includes(y), goodRow = (b) => isObject(b) && whole(b.amt), goodPick = ([k, v]) => isPick(k) && isObject(v), goodCap = ([y, v]) => /^\d{4}$/.test(y) && whole(v);
 const planFrom = (p, fallback) => ({ id: text(p.id, 20) || newId(), n: text(p.n, 40) || fallback, moves: (Array.isArray(p.moves) ? p.moves : []).filter(goodMove).slice(0, MOST_MOVES),
   pk: isObject(p.pk) ? Object.fromEntries(Object.entries(p.pk).filter(goodPick)) : {}, buys: (Array.isArray(p.buys) ? p.buys : []).filter(goodRow).slice(0, MOST_BUYS).map((b) => ({ id: text(b.id, 20) || newId(), pos: text(b.pos, 2), amt: b.amt, years: goodYears(b.years) ? b.years : 1 })),
   cap: isObject(p.cap) ? Object.fromEntries(Object.entries(p.cap).filter(goodCap)) : {} });
