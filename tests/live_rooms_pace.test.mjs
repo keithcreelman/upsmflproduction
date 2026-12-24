@@ -161,9 +161,9 @@ test("an owner who has just acted sees it on the next look, whatever the cache w
   const w = world(), [p1] = w.mfl.league.pool.faa, cache = cacheOn(w.clock); w.mfl.nominate("0001", p1, 3000); const v = (await w.rooms("GET", "faa/board", { cache })).body.version; w.go(1000);
   const r = await w.rooms("POST", "faa/requests", { as: "0003", cache, body: { id: "my-bid-0001", kind: "bid", player: p1, amount: 9000 } }); t.equal(r.body.request.step, "confirmed"); t.equal(r.body.readAgain, null);
   const next = (await w.rooms("GET", `faa/board?since=${v}`, { cache })).body; t.equal(next.version, v + 1); t.equal(next.board.records.at(-1)[2], "0003");
-  // and after a check that finds it
+  // and after a check
   w.mfl.next("delayed"); w.go(1000); const d = await w.rooms("POST", "faa/requests", { as: "0004", cache, body: { id: "my-bid-0002", kind: "bid", player: p1, amount: 19000 } }); t.equal(d.body.request.step, "not_confirmed");
-  const v2 = (await w.rooms("GET", "faa/board", { cache })).body.version; w.go(500); w.mfl.deliver(); const c = await w.rooms("POST", "requests/my-bid-0002/check", { as: "0004", cache, body: {} }); t.equal(c.body.request.step, "confirmed");
+  const v2 = (await w.rooms("GET", "faa/board", { cache })).body.version; w.go(500); w.mfl.deliver(); const c = await w.rooms("POST", "requests/my-bid-0002/check", { as: "0004", cache, body: {} }); t.equal(c.body.request.code, "team_bid_seen");
   t.equal((await w.rooms("GET", `faa/board?since=${v2}`, { cache })).body.status, "ok");
 });
 test("a request that is open: its own team is told to look again soon, nobody else is told anything", async () => {
@@ -180,9 +180,9 @@ test("which of a team's open requests to look at next, and how", () => {
   const row = { id: "a", by_team: "0003", team: "0003", step: "not_confirmed", code: "unclear", raised: 0, made_at: 0, sent_at: 1000, clear_at: null }, at = (now, ...rows) => receiptAgain(rows, now, "0003");
   t.deepEqual(at(5000, row), { in: 10000, id: "a", check: false }); t.deepEqual(at(115000, row), { in: 6000, id: "a", check: true }); t.deepEqual(at(121000, { ...row, clear_at: 121000 }), { in: 10000, id: "a", check: false }); t.deepEqual(at(136000, { ...row, clear_at: 121000 }), { in: 5000, id: "a", check: true });
   t.deepEqual(at(121000, row), { in: 10000, id: "a", check: true }); t.deepEqual(at(10 * MIN, row), { in: MIN, id: "a", check: true }, "one nobody can settle isn't asked about every ten seconds for ever");
-  t.deepEqual(at(5000, { ...row, raised: 1 }), { in: 10000, id: "a", check: true }, "only the owner's own page shows a raise"); t.deepEqual(at(5000, { ...row, code: "refused_unread" }), { in: 10000, id: "a", check: true });
+  t.deepEqual(at(5000, { ...row, raised: 1 }), { in: 10000, id: "a", check: false }); t.deepEqual(at(5000, { ...row, code: "refused_unread" }), { in: 10000, id: "a", check: true });
   t.deepEqual(at(5000, { ...row, step: "sending" }), { in: 10000, id: "a", check: false }); t.deepEqual(at(5000, { ...row, by_team: "0008" }), { in: 10000, id: null, check: false }, "the commissioner's, for this team");
-  for (const step of ["confirmed", "refused", "not_made"]) t.equal(at(5000, { ...row, step }), null); t.equal(at(61000, { ...row, step: "checking", sent_at: null }), null, "it stopped, and nothing was sent"); t.equal(at(5000), null);
+  for (const step of ["confirmed", "refused", "not_made", "on_mfl"]) t.equal(at(5000, { ...row, step }), null); t.equal(at(61000, { ...row, step: "checking", sent_at: null }), null, "it stopped, and nothing was sent"); t.equal(at(5000), null);
   t.deepEqual(at(115000, { ...row, id: "b", sent_at: 110000 }, row).id, "a");
 });
 test("only added to: every field the pages already read is still there, and the time says nothing the board doesn't", async () => {

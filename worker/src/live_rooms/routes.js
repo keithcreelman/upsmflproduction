@@ -7,7 +7,7 @@
 //   GET  /api/rooms/{event}/mine                          the signed-in owner's own maximums and waiting requests. Never cached
 //   POST /api/rooms/{event}/requests                      {id, kind: bid | nominate | pick, player, amount (dollars) or pick ("1.04")}
 //   GET  /api/rooms/requests/{id}                         the receipt
-//   POST /api/rooms/requests/{id}/check                   reads MFL again; never sends. {amount} only to compare a raised maximum with the owner's own MFL page
+//   POST /api/rooms/requests/{id}/check                   reads MFL again; never sends, and takes nothing the owner says as proof
 //   The own view, a request, a receipt and a check also carry readAgain {in, id, check} while one of the owner's requests is open, and null when none is
 //   GET, POST /api/rooms/switch                           the commissioner: {actions: "on" | "off", blocked: [players]}
 //
@@ -17,8 +17,8 @@
 // The team is always the sign-in's. A team named in the request is refused if it is another one and otherwise ignored.
 import { slotName, readDraft } from "./draft.js";
 import { pushedBy } from "./auction.js";
-import { SQL as BOARD_SQL, keepUp, publicBody, problemsOf, ownPageOf } from "./board.js";
-import { KINDS, WHY, submit, check, getRequest, receipt, openRequests, switchRow, settleFrom, stepNow } from "./requests.js";
+import { SQL as BOARD_SQL, keepUp, publicBody, problemsOf, ownPageOf, roomClosed } from "./board.js";
+import { KINDS, WHY, submit, check, getRequest, receipt, openRequests, switchRow, settleFrom, stepNow, NOT_MADE } from "./requests.js";
 import { closeOnes, nextRead, readingNow, readAgain, receiptAgain } from "./pace.js";
 import { commishFranchiseIds, homeLeagueId } from "../admin_authority.js";
 
@@ -50,7 +50,7 @@ export async function handleRooms(d) {
   if (!found) return ROUTE.some(([re]) => re.test(d.path)) ? refuse(405, "method_not_allowed", "Method not allowed.") : refuse(404, "not_found", "Not found.");
   if (!d.env.UPS_MFL_DB) return unavailable("store_unavailable", `The league’s records couldn’t be read. ${NOTHING_SENT}`);
   const what = found[2], arg = found[0].exec(d.path)[1];
-  const full = { ...d, onList: (league, season, event, list) => settleFrom(full, league, season, event, list) };
+  const full = { ...d, onList: (league, season, event, list, asked) => settleFrom(full, league, season, event, list, asked) };
   try { return await ({ board, mine, request, receipt: oneReceipt, check: oneCheck, switch: readSwitch, setSwitch })[what](full, arg, level); }
   catch (e) {
     console.warn(`[rooms] ${what}: ${e && e.constructor ? e.constructor.name : "error"}`);   // the kind of failure only: a message could repeat what was asked
@@ -119,6 +119,15 @@ async function actionsState(d, who, level) {
   const sw = await switchRow(d, who.league);
   return !sw.on ? { on: false, why: "Bids and picks are paused." } : typeof d.send !== "function" ? { on: false, why: WHY.not_connected } : { on: true, why: null };
 }
+/**
+ * What the commissioner may know of other teams' requests that aren't settled. The commissioner bids too, so while the room is open it is only how many need attention:
+ * no team, player or kind, not in the moment it happens, and a raise isn't counted at all, because that a team raised its hidden maximum is as private as the maximum.
+ * The detail comes once the room is known to be over.
+ */
+function unsettled(rows, closed, now) {
+  const stuck = rows.filter((r) => stepNow(r, now).step === "not_confirmed" && now - r.sent_at >= NOT_MADE.after), counted = closed ? stuck : stuck.filter((r) => !r.raised);
+  return { notConfirmedCount: counted.length, notConfirmed: closed ? stuck.map((r) => ({ team: r.team, player: r.player_id, target: r.target, kind: r.kind, sentAt: r.sent_at })) : null };
+}
 async function mine(d, id, level) {
   const who = await owner(d); if (who.refusal) return who.refusal;
   const now = d.nowMs(), [board, open, actions] = await Promise.all([stored(d, who, id), openRequests(d, who.league, who.season, id), actionsState(d, who, level)]);
@@ -131,7 +140,7 @@ async function mine(d, id, level) {
     Object.assign(body, page ? { maximumsRead: true, maximums: Object.fromEntries(page.maximums) } : { maximumsRead: false, maximums: null });
     body.yourPushes = board ? pushedBy(board.body.records, who.fid) : [];
   }
-  if (who.commissioner) body.commissioner = { problems: board ? problemsOf(id, board.body, now) : [], notConfirmed: open.filter((r) => stepNow(r, now).step === "not_confirmed").map((r) => ({ team: r.team, player: r.player_id, target: r.target, kind: r.kind, sentAt: r.sent_at })) };
+  if (who.commissioner) body.commissioner = { problems: board ? problemsOf(id, board.body, now) : [], ...unsettled(open.filter((r) => r.by_team !== who.fid && r.team !== who.fid), board && roomClosed(id, board.body, now), now) };
   return { http: 200, body };
 }
 
@@ -167,8 +176,9 @@ async function oneReceipt(d, id) {
 }
 async function oneCheck(d, id) {
   const who = await owner(d); if (who.refusal) return who.refusal;
-  const b = (await jsonBody(d)) || {}, r = await getRequest(d, who, id); if (!r) return NO_REQUEST();
-  const checked = await check(d, who, r, Number.isInteger(b.amount) ? b.amount : null); await lookAgain(d, who, r.event);
+  const r = await getRequest(d, who, id); if (!r) return NO_REQUEST();
+  const checked = await check(d, who, r);   // nothing in the body is used: what an owner says it sent proves nothing
+  await lookAgain(d, who, r.event);
   return answerFor(d, checked);
 }
 

@@ -4,6 +4,7 @@ import { t, test, run } from "./fixtures/mini_test.mjs";
 import { makeWorkerEnv, makeMfl, callWorker, quiet, ADMIN_KEY, NAMES } from "./fixtures/worker_harness.mjs";
 import { applyMigrations } from "./fixtures/d1_sqlite.mjs";
 import { WRITE_PREFIXES } from "../worker/src/write_door.js";
+import { isRosterWrite, lastPurge, _resetRosterCacheMemory } from "../worker/src/roster_cache.js";
 const { guardSql } = await import("../worker/src/rule_draft_agent.js");   // after the harness, which teaches Node to read the documents it imports
 quiet();
 const NOW = Date.parse("2026-07-26T16:00:00Z"), RealDate = Date;   // a fixed day inside the 2026 auction, so this doesn't depend on when it runs
@@ -28,9 +29,27 @@ test("as shipped it is off, and every route says so without reading or writing a
   t.match(source("wrangler.toml"), /^LIVE_ROOMS = ""$/m); t.equal((source("wrangler.toml").match(/LIVE_ROOMS\s*=/g) || []).length, 1);
   for (const level of [undefined, "", "1", "true"]) {
     const w = world(level, { migrated: false }), log = w.db.log.length;
-    for (const [m, p] of ROUTES) for (const as of [undefined, "tok-O", "tok-A"]) { const r = await w.call(m, p, { as }); t.equal(r.status, 404, `${m} ${p}`); t.equal(r.json.reason, "not_enabled"); }
+    for (const [m, p] of ROUTES) for (const as of [undefined, "tok-O", "tok-A"]) { const r = await w.call(m, p, { as }); t.equal(r.status === 200 && r.json && r.json.ok === true, false, `${m} ${p}`); if (m === "POST") t.deepEqual([r.status, r.json], [404, { ok: false, error: "not_found" }]); }
     t.equal(w.mfl.st.imports.length + w.pages.length, 0); t.equal(w.db.log.slice(log).filter((x) => /room_/.test(x.sql)).length, 0);
   }
+});
+const everything = (w) => ({ imports: w.mfl.st.imports.length, exports: w.mfl.st.exports.length, pages: w.pages.length, discord: w.mfl.st.discord.length, db: w.db.log.length });
+test("off is as if none of this were here: every method, with and without a sign-in, answers and reads exactly what any address the worker doesn't know does", async () => {
+  const other = (p) => p.replace(/^faa|^era|^draft|^requests|^switch/, (x) => `${x}x`);
+  for (const as of [undefined, "tok-O", "tok-A", "nobody"]) for (const [m, p] of ROUTES) for (const year of ["", "&YEAR=2026", "&YEAR=2019"]) for (const body of m === "POST" ? [{}, { season: "2019", L: "11111" }, "{broken"] : [undefined]) {
+    const go = async (path) => { const w = world("", { migrated: false }), r = await callWorker(w.env, m, `/api/rooms/${path}?L=74598${year}${as ? `&MFL_USER_ID=${as}` : ""}`, body === undefined ? {} : { body }); return { status: r.status, text: r.text, headers: [...r.headers], ...everything(w) }; };
+    const rooms = await go(p), unknown = await go(other(p)); t.deepEqual({ ...rooms, text: rooms.text.replaceAll(p, "") }, { ...unknown, text: unknown.text.replaceAll(other(p), "") }, `${m} ${p} ${as} ${year}`); if (m === "POST") { t.equal(rooms.status, 404); t.equal(rooms.exports + rooms.db, 0); }
+  }
+});
+test("nothing under /api/rooms/ throws away the stored roster copies, off or on, signed in or not; a real roster write still does", async () => {
+  const touched = [], store = { match: async () => undefined, put: async (k) => { touched.push(k.url || String(k)); }, delete: async (k) => { touched.push(k.url || String(k)); return false; } }, had = Object.getOwnPropertyDescriptor(globalThis, "caches"); Object.defineProperty(globalThis, "caches", { value: { default: store }, configurable: true });
+  const roster = () => touched.filter((u) => !/live-rooms\.invalid/.test(u));
+  try {
+    for (const level of ["", "board", "actions"]) for (const as of [undefined, "tok-O", "tok-A"]) for (const [m, p] of ROUTES) {
+      const w = world(level); await w.call(m, p, { as, body: { id: "abcdefgh-1", kind: "bid", player: "15555", amount: 9000, season: "2026" } }); t.deepEqual(roster(), [], `${level || "off"} ${m} ${p}`); t.equal(isRosterWrite(m, `/api/rooms/${p}`), false); t.equal(await lastPurge(null, "74598", "2026"), 0, "nor in memory");
+    }
+    const w = world(""); await callWorker(w.env, "POST", "/offer-mym?L=74598&YEAR=2026", { body: {} }); t.ok(roster().length > 0, "this test would see one");
+  } finally { if (had) Object.defineProperty(globalThis, "caches", had); else delete globalThis.caches; _resetRosterCacheMemory(); }
 });
 test("the board: the same for a signed-out visitor and an owner, from MFL's public list, read without anybody's sign-in", async () => {
   const w = world("board"), out = await w.call("GET", "faa/board"); t.equal(out.status, 200); t.deepEqual(out.json.board.records.map((r) => r.slice(1)), [["N", "0003", "15555", 1000, null], ["B", "0003", "15555", 7000, ""]]);
@@ -71,7 +90,7 @@ test("the switch is the commissioner's sign-in only", async () => {
 test("nothing in the rooms' own files can send, and the one place for it is empty", async () => {
   t.equal((source("src/index.js").match(/^\s*send: null,$/gm) || []).length, 1); t.match(source("src/index.js"), /THE CONNECTION TO MFL GOES HERE AND IS NOT WRITTEN/);
   for (const f of fs.readdirSync(new URL("../worker/src/live_rooms/", import.meta.url))) { const code = source(`src/live_rooms/${f}`); t.doesNotMatch(code, /\bfetch\s*\(|TYPE=|\/import|discord|MFL_COOKIE|APIKEY/i, f); }
-  t.equal((source("src/live_rooms/requests.js").match(/d\.send\(/g) || []).length, 1); t.ok(WRITE_PREFIXES.some((p) => p.re.test("/api/rooms/faa/requests"))); t.ok(!WRITE_PREFIXES.some((p) => p.re.test("/api/rooms/nfl/requests") || p.re.test("/api/rooms/faa/board")));
+  t.equal((source("src/live_rooms/requests.js").match(/d\.send\(/g) || []).length, 1); t.ok(!WRITE_PREFIXES.some((p) => ROUTES.some(([, r]) => p.re.test(`/api/rooms/${r}`)))); for (const p of ["nfl/requests", "faa/board", "requests/short/check", "switch/x"]) t.equal((await world("actions").call("POST", p)).status, 404, p);
 });
 test("the league's question assistant can't read the stored board or anyone's requests", async () => {
   for (const q of ["SELECT * FROM room_requests", "select body from ROOM_BOARD", "WITH x AS (SELECT * FROM \"room_requests\") SELECT * FROM x"]) t.ok(guardSql(q).error); t.ok(guardSql("SELECT 1").ok);

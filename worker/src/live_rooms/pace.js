@@ -53,14 +53,14 @@ export function readAgain(head, now, { led = false, random = 0.5 } = {}) {
 /**
  * For the open requests an owner can see: which to look at next, when, and whether a check could settle it then. Null when none is open. rows: as they are saved.
  * → {in, id, check}. id is null for one somebody else made for this team: read the own view again. check true: POST its check, which reads MFL and never sends;
- * false: read its receipt. Only a check can say "not made", from two minutes on, so before that the receipt is enough: any read of MFL's list confirms it.
+ * false: read its receipt. Only a check can say "not made", from two minutes on, so before that the receipt is enough: any read of MFL's list settles the rest.
  */
 export function receiptAgain(rows, now, who) {
   const next = rows.map((r) => {
     const { step } = stepNow(r, now); if (!["checking", "sending", "not_confirmed"].includes(step)) return null;
     const own = r.by_team === who, wait = now - (r.sent_at || r.made_at) < PACE.requestOld ? PACE.request : PACE.oldRequest;
     if (!own || step !== "not_confirmed") return { in: wait, id: own ? r.id : null, check: false };
-    if (r.raised || r.code === "refused_unread") return { in: wait, id: r.id, check: true };
+    if (r.code === "refused_unread") return { in: wait, id: r.id, check: true };
     const counts = Math.max(r.sent_at + NOT_MADE.after, r.clear_at == null ? 0 : r.clear_at + NOT_MADE.apart) - now;   // from when a check counts
     return { in: Math.max(PACE.least, counts > 0 ? Math.min(counts, wait) : wait), id: r.id, check: counts <= wait };
   }).filter(Boolean);

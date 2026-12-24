@@ -54,25 +54,28 @@ function honest(w) {
   const by = new Map(); for (const a of w.mfl.truth.arrivals) { t.ok(!by.has(a.id), `sent twice: ${a.id}`); by.set(a.id, a); }
   for (const x of w.asked) {
     const row = rowOf(w, x), hit = by.get(x.id); if (!row) { t.ok(!hit, `sent and never saved: ${x.id}`); continue; }
-    // MFL's list says who and whom, not which press: two of the same thing from one team can't be told apart, so one of them has to have arrived since this was sent
-    if (row.step === "confirmed") t.ok((hit && hit.done) || w.mfl.truth.arrivals.some((a) => a.done && a.team === row.team && a.player === row.player_id && a.kind === row.kind && a.at >= row.sent_at), `confirmed, and MFL doesn't have it: ${x.id}`);
+    // MFL's list says who and whom, not which press
+    // "confirmed" is this very one, or a twin of it: the same team, player and amount. "On MFL" is any of theirs that MFL took since, and never says which
+    const theirs = w.mfl.truth.arrivals.filter((a) => a.done && a.team === row.team && a.player === row.player_id && (a.kind === row.kind || row.raised) && a.at >= row.sent_at);
+    if (row.step === "confirmed") t.ok((hit && hit.done) || theirs.some((a) => (w.asked.find((y) => y.id === a.id) || {}).amount === x.amount), `confirmed, and MFL doesn't have it: ${x.id}`);
+    else if (row.step === "on_mfl") t.ok(row.hold === null && (row.raised || theirs.length > 0), `on MFL, and nothing of theirs is: ${x.id}`);
     else if (row.step === "refused" || row.step === "not_made") {
       // a raise nobody can see any more, and an older one the same team has since asked for again, are the two that MFL's public list can't tell apart
-      const replaced = w.asked.some((y) => y !== x && y.as === x.as && y.player === x.player && y.kind === x.kind && y.pick === x.pick && w.asked.indexOf(y) > w.asked.indexOf(x) && (by.has(y.id) || (rowOf(w, y) || {}).step === "confirmed"));
+      const replaced = w.asked.some((y) => y !== x && y.as === x.as && y.player === x.player && y.kind === x.kind && y.pick === x.pick && w.asked.indexOf(y) > w.asked.indexOf(x) && (by.has(y.id) || ["confirmed", "on_mfl"].includes((rowOf(w, y) || {}).step)));
       if (row.code !== "raise_moot" && !replaced && !(row.raised && w.tooLate.has(x.id))) t.ok(!(hit && hit.done), `${row.step}, and MFL has it: ${x.id} ${row.code}`);
     }
     else t.ok(row.hold && row.hold[0] === "!", `unsettled and not locked: ${x.id}`);
   }
   // a lock is only ever held by something unsettled
-  t.equal(w.db.raw.prepare("SELECT COUNT(*) n FROM room_requests WHERE hold LIKE '!%' AND step IN ('confirmed','refused','not_made')").get().n, 0);
+  t.equal(w.db.raw.prepare("SELECT COUNT(*) n FROM room_requests WHERE hold LIKE '!%' AND step IN ('confirmed','refused','not_made','on_mfl')").get().n, 0);
 }
-function money(w) { for (const team of TEAMS) { const b = books(w.mfl, team, w.clock.at); if (![...w.tooLate.values()].some((r) => r.team === team)) t.ok(b.spare >= 0, `${team} is over by ${-b.spare}`); } }
+function money(w) { for (const team of TEAMS) { const b = books(w.mfl, team, w.clock.at); if (![...w.tooLate.values()].some((r) => r.team === team)) { t.ok(b.spare >= 0, `${team} is over by ${-b.spare}`); if (w.event === "faa") t.ok(b.size + b.leads <= 35, `${team} could have ${b.size + b.leads} players`); } } }
 function publicMoney(w, answer) { if (!answer.board || !answer.board.teams || answer.behind) return; for (const x of answer.board.teams) { const b = books(w.mfl, x.team, w.clock.at); t.equal(x.roomAtMost, b.atMost, `${x.team} at most`); t.equal(x.size, b.size, `${x.team} roster`); } }
 /** Owners check what isn't settled, the way a page would, until it is. */
 async function settleAll(w, rounds = 6) {
   for (let i = 0; i < rounds; i++) {
     const open = w.asked.filter((x) => { const row = rowOf(w, x); return row && ["checking", "sending", "not_confirmed"].includes(row.step); }); if (!open.length) return;
-    w.clock.at += Math.max(STOPPED_MS, NOT_MADE.after); w.mfl.tick(); for (const x of open) await w.rooms("POST", `requests/${x.id}/check`, { as: x.as, body: x.amount ? { amount: x.amount } : {} });
+    w.clock.at += Math.max(STOPPED_MS, NOT_MADE.after); w.mfl.tick(); for (const x of open) await w.rooms("POST", `requests/${x.id}/check`, { as: x.as, body: {} });
   }
 }
 /** One thing going wrong for a while, or nothing. */
@@ -118,7 +121,7 @@ for (const seed of leagues("faa", [1, 2])) test(`a whole Free Agent Auction, mad
   const wins = mfl.truth.log.filter((x) => x.type === "AUCTION_WON").map((x) => [x.franchise, ...x.transaction.split("|").slice(0, 2)].join("|")).sort(), board = end.board.records.filter((r) => r[1] === "W").map((r) => [r[2], r[3], `${r[4]}.00`].join("|")).sort();
   t.deepEqual(board, wins); t.ok(wins.length > 80, `${wins.length} players won`); for (const r of end.board.records.filter((x) => x[1] === "W")) t.deepEqual([mfl.truth.rosters.get(r[3]).team, mfl.truth.rosters.get(r[3]).salary], [r[2], r[4]]);
   const days = {}; for (const r of end.board.records) if (r[1] === "N" && r[0] * 1000 < ET("2027-08-09T00:00") && ![...w.tooLate.values()].some((x) => x.kind === "nominate" && x.team === r[2] && x.player === r[3])) { const k = `${r[2]}|${new Date(r[0] * 1000 - 4 * HOUR).toISOString().slice(0, 10)}`; days[k] = (days[k] || 0) + 1; } t.ok(Object.values(days).every((n) => n <= 2), "never more than two nominations a day");
-  t.ok(compared > 5, `${compared} most-you-can-bid figures compared`); t.ok(sameSecond > 40); t.ok(manyAtOnce > 10); for (const step of ["confirmed", "refused", "not_confirmed"]) t.ok(w.tally[step] > 3, `${step}: ${w.tally[step]}`);
+  t.ok(compared > 5, `${compared} most-you-can-bid figures compared`); t.ok(sameSecond > 40); t.ok(manyAtOnce > 10); for (const step of ["confirmed", "refused", "not_confirmed"]) t.ok(w.tally[step] > 3, `${step}: ${w.tally[step]}`); t.ok(w.asked.some((x) => (rowOf(w, x) || {}).step === "on_mfl"));
   t.equal(w.db.raw.prepare("SELECT COUNT(*) n FROM room_requests WHERE step IN ('checking','sending','not_confirmed')").get().n, 0);
   if (process.env.ROOMS_TALLY) console.log("       ", JSON.stringify({ requests: w.asked.length, ...w.tally, wins: wins.length, compared }));
 });

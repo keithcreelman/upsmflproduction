@@ -20,7 +20,7 @@
 // active one.
 import { safeEqual } from "./trade_authz.js";
 import { homeLeagueId, commishFranchiseIds, presentedKeys, mflSessionValue } from "./admin_authority.js";
-import { ROOMS_WRITES } from "./live_rooms/routes.js";
+import { ROOMS_WRITES, roomsLevel } from "./live_rooms/routes.js";
 
 const POST = ["POST"];
 const rule = (authority, extra) => ({ methods: POST, authority, ...(extra || {}) });
@@ -89,7 +89,6 @@ export const WRITE_ROUTES = Object.freeze({
 // Route families whose handler (a module) owns identity and team binding.
 export const WRITE_PREFIXES = Object.freeze([
   { re: /^\/api\/trades\/(2way|3way)(\/[A-Za-z0-9_-]*)*$/, authority: "handler" },
-  { re: ROOMS_WRITES, authority: "handler" },   // live_rooms/routes.js: off unless switched on; the handler takes the team from the sign-in and accepts no key
 ]);
 const OFF_PATTERNS = [/^\/api\/hall\/proposals\/[^/]+\/respond$/];
 
@@ -225,7 +224,9 @@ export async function checkWrite({ request, url, env, activeSeason, fetchImpl })
   const method = request.method;
   if (method === "OPTIONS") return { allow: true };
   if (path === "/admin" || path.startsWith("/admin/")) return { allow: true };   // the admin front door
-  const r = writeRuleFor(path);
+  // The live rooms (live_rooms/routes.js), only while they are switched on: off, they are an address nobody knows. Kept out of the lists above, because everything there
+  // counts as a roster write (roster_cache.js) and a bid or a pick changes no roster. The handler takes the team from the sign-in and accepts no key.
+  const r = writeRuleFor(path) || (roomsLevel(env) && ROOMS_WRITES.test(path) ? { methods: POST, authority: "handler" } : null);
   if (method === "GET" || method === "HEAD") {
     if (!r || !r.methods.includes("GET")) return { allow: true };               // a read
   } else if (!r || !r.methods.includes(method)) {

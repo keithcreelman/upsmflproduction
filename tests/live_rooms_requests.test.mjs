@@ -5,7 +5,7 @@ import { madeUpMfl, madeUpLeague } from "./fixtures/made_up_mfl.mjs";
 import { database, roomsWith, switchOn, poolAdd, dropAdd, ET, CALENDAR_2027, LEAGUE } from "./fixtures/live_rooms_kit.mjs";
 import { STOPPED_MS, NOT_MADE } from "../worker/src/live_rooms/requests.js";
 console.warn = () => {};
-const MIN = 60000, HOUR = 60 * MIN, AT = { faa: ET("2027-07-31T12:01"), era: ET("2027-05-31T06:01"), draft: ET("2027-05-30T12:01") };
+const SEC = 1000, READ = 20 * SEC, MIN = 60 * SEC, HOUR = 60 * MIN, AT = { faa: ET("2027-07-31T12:01"), era: ET("2027-05-31T06:01"), draft: ET("2027-05-30T12:01") };
 let serial = 0; const newId = () => `request-${String(++serial).padStart(6, "0")}`;
 function world(event = "faa", over = {}) {
   const clock = { at: AT[event] }, mfl = madeUpMfl({ now: () => clock.at, league: madeUpLeague({ seed: 11, ...(over.make || {}) }) }), db = database(CALENDAR_2027);
@@ -37,10 +37,32 @@ test("mine: signed in only, own maximums only, and never from a team named in th
 test("mine: a page that can't be read is said to be unread, never empty", async () => {
   const w = world(); for (const ownPage of [async () => null, async () => { throw new Error("x"); }, async () => ({})]) { const r = await w.again({ ownPage })("GET", "faa/mine", { as: "0003" }); t.equal(r.body.maximumsRead, false); t.equal(r.body.maximums, null); }
 });
-test("the commissioner sees that a request isn't settled, and never an amount or a maximum", async () => {
-  const w = world(), [p1] = league(w).faa; w.mfl.nominate("0001", p1, 9000); w.mfl.next("never"); const r = await w.bid("0003", p1, 47000); t.equal(r.step, "not_confirmed");
-  const c = await w.mine("0008"); t.equal(c.commissioner.notConfirmed.length, 1); t.equal(c.commissioner.notConfirmed[0].team, "0003"); t.equal(c.commissioner.notConfirmed[0].player, p1); t.doesNotMatch(JSON.stringify(c), /47000|9000/);
-  t.equal("commissioner" in (await w.mine("0003")), false); t.equal((await w.mine("0001")).waiting.length, 0); t.equal((await w.mine("0003")).waiting.length, 1);
+test("the commissioner bids too: while a room is open, how many aren't settled and nothing about whose; a raise isn't even counted", async () => {
+  const w = world(), [p1, p2] = league(w).faa, view = async () => { const { commissioner, ...rest } = await w.mine("0008"); return { c: commissioner, all: JSON.stringify({ commissioner, ...rest }) }; };
+  await w.nominate("0001", p1, 9000); w.go(1000); await w.rooms("GET", "faa/board"); const before = await view(); t.deepEqual(before.c, { problems: [], notConfirmedCount: 0, notConfirmed: null });
+  // a team that already leads raises its hidden maximum, and nobody can say whether it arrived
+  w.mfl.next("never"); const up = await w.bid("0001", p1, 47000); t.equal(up.step, "not_confirmed");
+  for (const wait of [0, MIN, 90 * SEC, 5 * HOUR]) { w.go(wait); const now = await view(); t.deepEqual(now.c, before.c, "nothing changes in the commissioner's view"); t.doesNotMatch(now.all, new RegExp(`47000|9000|${up.id}`)); }
+  // a bid by a team that doesn't lead: counted once it needs somebody's attention, and never whose, on whom or what kind
+  w.mfl.next("never"); const r = await w.bid("0003", p1, 48000); t.equal(r.step, "not_confirmed"); t.equal((await view()).c.notConfirmedCount, 0, "not in the moment it happens"); w.go(NOT_MADE.after); const seen = await view(); t.deepEqual(seen.c, { problems: [], notConfirmedCount: 1, notConfirmed: null });
+  t.doesNotMatch(seen.all, new RegExp(`48000|"0003"|${r.id}|${r.madeAt}|${r.sentAt}|"kind"`));
+  t.equal((await w.mine("0008")).waiting.length, 0); t.equal((await w.receipt("0008", r.id)).http, 404); t.equal((await w.check("0008", r.id)).http, 404);
+  // its own is in its own list, and not in the count
+  w.mfl.next("never"); await w.nominate("0008", p2); w.go(NOT_MADE.after); const own = await w.mine("0008"); t.equal(own.waiting.length, 1); t.equal(own.commissioner.notConfirmedCount, 1);
+  t.equal("commissioner" in (await w.mine("0003")), false); t.equal((await w.mine("0001")).waiting.length <= 1, true); t.equal((await w.mine("0002")).waiting.length, 0);
+});
+test("the commissioner: the detail comes when the room has closed, and not before; an amount or a maximum never does", async () => {
+  const w = world(), [p1, p2] = league(w).faa; w.mfl.nominate("0001", p1, 9000); w.mfl.next("never"); const r = await w.bid("0003", p1, 47000); t.equal(r.step, "not_confirmed"); const look = async () => { await w.rooms("GET", "faa/board"); return (await w.mine("0008")).commissioner; };
+  w.clock.at = ET("2027-08-09T20:00"); w.mfl.tick(); w.mfl.nominate("0002", p2, 3000); t.equal((await look()).notConfirmed, null, "the last nomination day"); w.clock.at = ET("2027-08-10T09:00"); t.equal((await look()).notConfirmed, null, "somebody can still be bid on");
+  w.db.raw.prepare("UPDATE ups_settings SET value=?").run(JSON.stringify({ season: "2027", faa: { ...CALENDAR_2027, faa_nom_deadline_at: "" } })); w.clock.at = ET("2027-08-10T21:00"); w.mfl.tick(); t.equal((await look()).notConfirmed, null, "nobody knows the last nomination day, so it isn't known to be over");
+  w.db.raw.prepare("UPDATE ups_settings SET value=?").run(JSON.stringify({ season: "2027", faa: CALENDAR_2027 })); w.go(10 * MIN); const end = await look(); t.equal(end.notConfirmed.length, 1); t.deepEqual(Object.keys(end.notConfirmed[0]).sort(), ["kind", "player", "sentAt", "target", "team"]); t.equal(end.notConfirmed[0].team, "0003"); t.doesNotMatch(JSON.stringify(end), /47000/);
+  const e = world("era"); e.clock.at = ET("2027-06-03T05:59"); t.equal((await (await e.rooms("GET", "era/board"), e.mine("0008"))).commissioner.notConfirmed, null); e.clock.at = ET("2027-06-03T06:10"); await e.rooms("GET", "era/board"); t.deepEqual((await e.mine("0008")).commissioner.notConfirmed, []);
+  const d = world("draft"); await d.rooms("GET", "draft/board"); t.equal((await d.mine("0008")).commissioner.notConfirmed, null); d.mfl.truth.slots.forEach((x, n) => d.mfl.pick(x.team, league(d).draft[n], `${x.round}.${String(x.pick).padStart(2, "0")}`, x.team)); d.go(6 * MIN); await d.rooms("GET", "draft/board"); t.deepEqual((await d.mine("0008")).commissioner.notConfirmed, []);
+  t.equal((await world().mine("0008")).commissioner.notConfirmed, null, "no board read yet");
+});
+test("the commissioner entering a pick a team has already sent: told that one was sent, and not whose, on whom or its number", async () => {
+  const w = world("draft"); await w.rooms("GET", "draft/board"); const team = w.mfl.truth.slots[0].team, [a, b] = byPos(w, "draft", ["WR"]); w.mfl.next("never"); const r = await w.pick(team, "1.01", a), c = await w.pick("0008", "1.01", b); t.equal(c.code, "busy");
+  t.equal(c.why, "A pick for this was already sent. It isn’t settled yet."); t.doesNotMatch(JSON.stringify(c.answer), new RegExp(`${r.id}|"${a}"|waitingFor`)); t.equal((await w.pick("0008", "1.01", a)).why, c.why, "the same whoever it was for");
 });
 
 // ── C: who, and in what shape ──
@@ -96,6 +118,18 @@ test("a player this team released under contract: never, tagged: yes, not on rec
   t.equal((await w.nominate("0003", ids[0])).code, "own_cut"); t.equal((await w.nominate("0003", ids[2])).code, "own_cut_unknown"); t.equal((await w.nominate("0003", ids[1])).step, "confirmed"); t.equal((await w.nominate("0003", ids[3])).step, "confirmed");
   t.equal((await w.nominate("0001", ids[0])).step, "confirmed"); t.equal((await w.bid("0003", ids[0], 5000)).code, "own_cut");
   const mine = [...w.mfl.truth.rosters].find(([, p]) => p.team === "0005" && p.status === "ROSTER")[0]; w.mfl.release("0005", mine); w.go(1000); t.equal((await w.nominate("0005", mine)).code, "own_cut_unknown", "MFL's log shows it and the league's record doesn't");
+});
+test("released under contract at any time in the offseason, months or minutes before the auction: no reset (ruled December 18, 2026)", async () => {
+  // canon §A2 as corrected by that ruling: a player who entered the offseason under contract can't be bid on by the team that then cuts him, whenever it does. Tagged players are the exception
+  for (const at of ["2027-03-01T12:00", "2027-07-28T12:00", "2027-07-29T11:59", "2027-07-29T12:01", "2027-07-31T11:59"]) for (const [status, want] of [["Veteran", "own_cut"], ["Tag", null]]) {
+    const w = world(), [p1, p2] = league(w).faa; dropAdd(w.db, "2027", "0003", p1, status, 2); w.db.raw.prepare("UPDATE ups_drop_events SET dropped_at_unix=?").run(ET(at) / 1000); dropAdd(w.db, "2027", "0003", p2, status, 1); w.mfl.nominate("0001", p2, 1000); w.go(1000);
+    const n = await w.nominate("0003", p1), b = await w.bid("0003", p2, 5000); for (const r of [n, b]) if (want) t.equal(r.code, want, `${status} ${at}`); else t.equal(r.step, "confirmed", `${status} ${at}`); t.equal(w.mfl.truth.arrivals.length, want ? 0 : 2);
+  }
+});
+test("35 players, counting everyone it leads and the one it asks for (a ruling is pending: money.js rosterIfWon)", async () => {
+  const w = world("faa", { make: { kept: 33, free: 400 } }), ids = byPos(w, "faa", ["WR", "RB"]); for (const p of w.mfl.truth.rosters.values()) if (p.team === "0003") p.salary = 1000; for (const id of ids.slice(0, 4)) w.mfl.nominate("0001", id, 1000); w.go(1000);
+  t.equal((await w.bid("0003", ids[0], 5000)).step, "confirmed", "33 and one it leads"); t.equal((await w.bid("0003", ids[1], 5000)).step, "confirmed", "33 and two: 35"); const over = await w.bid("0003", ids[2], 5000); t.equal(over.code, "roster_full"); t.match(over.why, /leading/); t.equal((await w.nominate("0003", ids[5])).code, "roster_full");
+  t.equal(w.mfl.truth.arrivals.length, 2); t.equal((await w.bid("0003", ids[1], 9000)).step, "confirmed", "a raise adds nobody"); w.go(1000); await w.bid("0002", ids[0], 20000); w.go(1000); t.equal((await w.bid("0003", ids[2], 5000)).step, "confirmed", "outbid on one, so there is room again");
 });
 test("money: over the most is refused with the most; full roster and needed spots; blanks are unknown", async () => {
   const w = world(), [p1, p2] = league(w).faa, big = await w.nominate("0003", p1, 299000); t.equal(big.code, "too_high"); t.equal((await w.nominate("0003", p1, big.answer.most + 1000)).code, "too_high");
@@ -218,21 +252,58 @@ test("asked for again after it was found not made: MFL's list is about the new o
 });
 test("found not made, asked for again, MFL says no to the second, and then the first turns up: the first is put right", async () => {
   const w = world("era"), [p1] = league(w).era; w.mfl.nominate("0001", p1, 3000); w.go(1000); w.mfl.next("delayed"); const old = await w.bid("0003", p1, 5000); w.go(NOT_MADE.after); await w.check("0003", old.id); w.go(NOT_MADE.apart); t.equal((await w.check("0003", old.id)).step, "not_made");
-  w.mfl.next("refused"); const next = await w.bid("0003", p1, 6000); t.equal(next.step, "refused"); w.mfl.deliver(); w.go(6 * MIN); await w.rooms("GET", "era/board"); t.equal((await w.receipt("0003", old.id)).step, "confirmed"); t.equal((await w.receipt("0003", next.id)).step, "refused");
+  w.mfl.next("refused"); const next = await w.bid("0003", p1, 6000); t.equal(next.step, "refused"); w.mfl.deliver(); w.go(6 * MIN); await w.rooms("GET", "era/board"); t.equal((await w.receipt("0003", old.id)).step, "on_mfl"); t.equal((await w.receipt("0003", next.id)).step, "refused");
 });
 test("the first turns up before the second is sent, and the store fails as it is put right: it is still put right while the second is open", async () => {
   const w = world("era"), [p1] = league(w).era; w.mfl.nominate("0001", p1, 3000); w.go(1000); w.mfl.next("delayed"); const old = await w.bid("0003", p1, 5000); w.go(NOT_MADE.after); await w.check("0003", old.id); w.go(NOT_MADE.apart); t.equal((await w.check("0003", old.id)).step, "not_made");
-  w.mfl.deliver(); w.go(1000); let failed = 0; w.db.opts.beforeRun = (sql) => { if (/code='late'/.test(sql)) { failed++; throw new Error("D1"); } }; w.mfl.next("never"); const next = await w.bid("0003", p1, 9000); w.db.opts.beforeRun = null;
-  t.equal(failed > 0, true); t.equal(next.step, "not_confirmed"); w.go(6 * MIN); await w.rooms("GET", "era/board"); t.equal(w.row(old.id).step, "confirmed"); t.equal(w.row(next.id).step, "not_confirmed"); t.equal(w.sent(next.id), 0);
+  w.mfl.deliver(); w.go(1000); let failed = 0; w.db.opts.beforeRun = (sql) => { if (/SET step=\?, code=\?, hold=NULL/.test(sql)) { failed++; throw new Error("D1"); } }; w.mfl.next("never"); const next = await w.bid("0003", p1, 9000); w.db.opts.beforeRun = null;
+  t.equal(failed > 0, true); t.equal(next.step, "not_confirmed"); w.go(6 * MIN); await w.rooms("GET", "era/board"); t.equal(w.row(old.id).step, "on_mfl"); t.equal(w.row(next.id).step, "not_confirmed"); t.equal(w.sent(next.id), 0);
 });
 test("two found not made and one turns up: one is put right, not both", async () => {
   const w = world("era"), [p1] = league(w).era; w.mfl.nominate("0001", p1, 3000); w.go(1000); const ids = []; for (const way of ["delayed", "never"]) { w.mfl.next(way); const r = await w.bid("0003", p1, 5000); ids.push(r.id); w.go(NOT_MADE.after); await w.check("0003", r.id); w.go(NOT_MADE.apart); t.equal((await w.check("0003", r.id)).step, "not_made"); }
-  w.mfl.deliver(); for (let i = 0; i < 3; i++) { w.go(6 * MIN); await w.rooms("GET", "era/board"); } t.deepEqual(ids.map((id) => w.row(id).step).sort(), ["confirmed", "not_made"]);
+  w.mfl.deliver(); for (let i = 0; i < 3; i++) { w.go(6 * MIN); await w.rooms("GET", "era/board"); } t.deepEqual(ids.map((id) => w.row(id).step).sort(), ["not_made", "on_mfl"]);
 });
 test("it turns up after it was found not made: the record is put right", async () => {
   const w = world(), [p1] = league(w).faa; w.mfl.next("delayed"); const r = await w.nominate("0003", p1, 5000); w.go(NOT_MADE.after); await w.check("0003", r.id); w.go(NOT_MADE.apart); t.equal((await w.check("0003", r.id)).step, "not_made");
-  w.mfl.deliver(); w.go(MIN); await w.rooms("GET", "faa/board"); const now = await w.receipt("0003", r.id); t.equal(now.step, "confirmed"); t.equal(w.sent(r.id), 1);
+  w.mfl.deliver(); w.go(MIN); await w.rooms("GET", "faa/board"); const now = await w.receipt("0003", r.id); t.equal(now.step, "on_mfl"); t.match(now.why, /A bid by your team on him is on MFL/); t.equal(w.sent(r.id), 1);
+  // a pick is that player at that number, however it got there, so it can be confirmed
+  const d = world("draft"), team = d.mfl.truth.slots[0].team, x = byPos(d, "draft", ["WR"])[0]; d.mfl.next("delayed"); const p = await d.pick(team, "1.01", x); d.go(NOT_MADE.after); await d.check(team, p.id); d.go(NOT_MADE.apart); t.equal((await d.check(team, p.id)).step, "not_made"); d.mfl.deliver(); d.go(MIN); await d.rooms("GET", "draft/board"); t.equal((await d.receipt(team, p.id)).step, "confirmed");
 });
+// ── whose bid is it? MFL's list says who and whom, never which press ──
+/** One request whose own send never arrives, with something the same team did on MFL itself in the meantime. */
+async function meanwhile(event, ask, onMfl, { before = () => {}, send = "never" } = {}) {
+  const w = world(event), [p1] = league(w)[event]; if (event === "era") w.go(3 * HOUR); before(w, p1); w.go(1000); let first = true;
+  const r = await w.ask("0003", { player: p1, ...ask }, w.again({ send: async (x) => { if (send === "never") { if (first) onMfl(w, p1); first = false; throw new Error("no answer"); } onMfl(w, p1); return w.mfl.send(x); } })); return { w, p1, r };
+}
+const nominated = (w, p1) => w.mfl.nominate("0001", p1, 3000);
+test("a bid the team made on MFL itself doesn't confirm a request that was lost: it says a bid is on MFL, and stays locked until nothing more can arrive", async () => {
+  for (const [event, ask, onMfl, before] of [["faa", { kind: "bid", amount: 47000 }, (w, p) => w.mfl.bid("0003", p, 20000), nominated], ["era", { kind: "bid", amount: 47000 }, (w, p) => w.mfl.bid("0003", p, 20000), nominated],
+    ["faa", { kind: "nominate", amount: 9000 }, (w, p) => w.mfl.nominate("0003", p, 1000)], ["faa", { kind: "bid", amount: 5000 }, (w, p) => w.mfl.bid("0003", p, 4000), (w, p) => w.mfl.nominate("0001", p, 30000)]]) {
+    const { w, p1, r } = await meanwhile(event, ask, onMfl, { before }), other = league(w)[event][1], what = `${event} ${ask.kind} ${ask.amount}`; t.equal(r.step, "not_confirmed", what); t.equal(r.code, "team_bid_seen"); t.match(r.why, /A bid by your team on him is on MFL/); t.equal(w.mfl.truth.arrivals.length, 0);
+    for (let i = 0; i < 5; i++) { w.go(READ); await w.rooms("GET", `${event}/board`); const now = await w.check("0003", r.id); t.equal(now.step, "not_confirmed", what); t.equal((await w.nominate("0003", other)).code, "busy"); }
+    w.go(NOT_MADE.after); await w.rooms("GET", `${event}/board`); w.go(NOT_MADE.apart); await w.rooms("GET", `${event}/board`); const end = await w.receipt("0003", r.id); t.equal(end.step, "on_mfl", what); t.equal(end.word, "On MFL"); t.equal(end.done, true); t.equal(end.code, "team_bid_seen"); t.equal(w.row(r.id).hold, null);
+    if (event === "faa") t.notEqual((await w.nominate("0003", other)).code, "busy", "its money is free again"); t.equal(w.sent(r.id), 0); t.doesNotMatch(JSON.stringify(w.row(r.id)), /47000|9000|20000|5000/);
+  }
+});
+test("a bid the team made on MFL later, once the request's own send was lost: never 'confirmed' either", async () => {
+  const w = world(), [p1] = league(w).faa; w.mfl.nominate("0001", p1, 3000); w.go(1000); w.mfl.next("never"); const r = await w.bid("0003", p1, 47000); t.equal(r.code, "unclear"); w.go(MIN); w.mfl.bid("0003", p1, 20000); w.go(1000); await w.rooms("GET", "faa/board");
+  const now = await w.receipt("0003", r.id); t.equal(now.step, "not_confirmed"); t.equal(now.code, "team_bid_seen"); for (let i = 0; i < 9; i++) { w.go(READ); await w.rooms("GET", "faa/board"); } t.equal((await w.receipt("0003", r.id)).step, "on_mfl");
+  // and one found not made, with a bid of the team's own turning up long after
+  const z = world(), [q1] = league(z).faa; z.mfl.nominate("0001", q1, 3000); z.go(1000); z.mfl.next("never"); const o = await z.bid("0003", q1, 47000); z.go(NOT_MADE.after); await z.check("0003", o.id); z.go(NOT_MADE.apart); t.equal((await z.check("0003", o.id)).step, "not_made"); z.go(HOUR); z.mfl.bid("0003", q1, 20000); z.go(MIN); await z.rooms("GET", "faa/board"); t.equal((await z.receipt("0003", o.id)).step, "on_mfl");
+});
+test("confirmed when what MFL has is exactly what was asked for: the same maximum on the owner's own page, or a losing bid that moved the price to it", async () => {
+  const lead = await meanwhile("faa", { kind: "bid", amount: 20000 }, () => {}, { before: nominated, send: "normal" }); t.equal(lead.r.step, "confirmed"); t.equal(lead.r.code, null);
+  const push = await meanwhile("faa", { kind: "bid", amount: 5000 }, () => {}, { before: (w, p) => w.mfl.nominate("0001", p, 30000), send: "normal" }); t.equal(push.r.step, "confirmed");
+  const lost = world(), [p1] = league(lost).faa; nominated(lost, p1); lost.go(1000); lost.mfl.next("lost"); t.equal((await lost.bid("0003", p1, 20000)).step, "confirmed", "no answer came back, and the owner's own page has that maximum");
+  // the page can't be read just then: MFL has a bid of the team's, and nobody can say which
+  const blind = world(), [q1] = league(blind).faa; nominated(blind, q1); blind.go(1000); let n = 0; const r = await blind.ask("0003", { kind: "bid", player: q1, amount: 20000 }, blind.again({ ownPage: async (who) => (n++ ? null : blind.mfl.ownPage(who.fid)) })); t.equal(r.step, "not_confirmed"); t.equal(r.code, "team_bid_seen");
+  // it led for a moment and was outbid before anyone looked: MFL said yes to it, and a bid of the team's at no more than that is there
+  const quick = world(), [z1] = league(quick).faa; nominated(quick, z1); quick.go(1000); const q = await quick.ask("0003", { kind: "bid", player: z1, amount: 9000 }, quick.again({ send: async (x) => { const v = await quick.mfl.send(x); quick.mfl.bid("0002", z1, 40000); return v; } })); t.equal(q.step, "confirmed");
+  const unsaid = world(), [y1] = league(unsaid).faa; nominated(unsaid, y1); unsaid.go(1000); const u = await unsaid.ask("0003", { kind: "bid", player: y1, amount: 9000 }, unsaid.again({ send: async () => { unsaid.mfl.bid("0003", y1, 6000); unsaid.mfl.bid("0002", y1, 40000); throw new Error("no answer"); } })); t.equal(u.code, "team_bid_seen", "nothing was answered, so it can't be told apart");
+  // hours old by MFL's own time isn't this one, whatever the list says is new
+  const old = world(), [x1] = league(old).faa; old.mfl.nominate("0001", x1, 30000); old.go(1000); const o = await old.ask("0003", { kind: "bid", player: x1, amount: 5000 }, old.again({ send: async () => { const at = old.clock.at; old.clock.at = at - HOUR; old.mfl.bid("0003", x1, 5000); old.clock.at = at; throw new Error("no answer"); } })); t.notEqual(o.step, "confirmed");
+});
+
 // ── four rules the rehearsals and the practice room's review asked for ──
 const orHung = (work) => Promise.race([work, new Promise((ok) => setTimeout(() => ok({ step: "hung" }), 1500))]);
 test("one at a time for each team, whatever the player, in the Expired Rookie Auction too; other teams don't wait", async () => {
@@ -274,7 +345,7 @@ test("MFL said no and its list couldn't be read: the first recheck that reads th
     const c = await w.check("0003", r.id); t.equal(c.step, "not_made", kind); t.equal(c.code, "mfl_refused"); t.equal(c.why, "MFL didn’t accept it."); t.equal(w.row(r.id).hold[0], "~"); t.equal((await w.bid("0003", p3, 5000)).step, "confirmed", "the money is free again"); t.equal(w.sent(r.id), 0);
   }
   // MFL said no, and its own list has it: the list is what counts
-  const w = world(), [p1] = league(w).faa; let after = false; const r = await w.ask("0003", { kind: "nominate", player: p1, amount: 5000 }, w.again({ send: async (x) => { after = true; await w.mfl.send(x); return { refused: true }; }, read: (s, a, b) => { if (after) throw new Error("down"); return w.mfl.read(a, b); } })); t.equal((await w.check("0003", r.id)).step, "confirmed");
+  const w = world(), [p1] = league(w).faa; let after = false; const r = await w.ask("0003", { kind: "nominate", player: p1, amount: 5000 }, w.again({ send: async (x) => { after = true; await w.mfl.send(x); return { refused: true }; }, read: (s, a, b) => { if (after) throw new Error("down"); return w.mfl.read(a, b); } })); t.equal((await w.check("0003", r.id)).code, "team_bid_seen"); w.go(NOT_MADE.after); await w.check("0003", r.id); w.go(NOT_MADE.apart); t.equal((await w.check("0003", r.id)).step, "on_mfl");
 });
 // ── every read a rule depends on, gone wrong in every way: refused, and nothing sent ──
 const WRONG = { "MFL's error body": { version: "1.0", encoding: "utf-8", error: { $t: "Invalid league ID" } }, "nothing in it": {} }, isList = (q) => /AUCTION_INIT/.test(q.TRANS_TYPE || ""), isCuts = (q) => q.TRANS_TYPE === "FREE_AGENT";
@@ -361,13 +432,26 @@ test("cut him, then go after him again: refused from the moment MFL shows the cu
 test("MFL's own page is ahead of its list: not taken for 'it never arrived'", async () => {
   const w = world(), [p1] = league(w).faa; w.mfl.nominate("0001", p1, 3000); w.go(1000); const keep = w.mfl.read, list = await keep("transactions", { TRANS_TYPE: "AUCTION_INIT,AUCTION_BID,AUCTION_WON" });
   const rooms = w.again({ read: async (s, a, b) => (a === "transactions" && /BID/.test(b.TRANS_TYPE) ? structuredClone(list) : keep(a, b)) }), r = await w.ask("0003", { kind: "bid", player: p1, amount: 8000 }, rooms); t.equal(r.step, "not_confirmed");
-  for (let i = 0; i < 4; i++) { w.go(NOT_MADE.after); t.equal((await rooms("POST", `requests/${r.id}/check`, { as: "0003", body: {} })).body.request.step, "not_confirmed"); } t.equal((await w.check("0003", r.id)).step, "confirmed");
+  for (let i = 0; i < 4; i++) { w.go(NOT_MADE.after); t.equal((await rooms("POST", `requests/${r.id}/check`, { as: "0003", body: {} })).body.request.step, "not_confirmed"); } t.equal(w.row(r.id).clear_reads, 0); await w.check("0003", r.id); w.go(NOT_MADE.apart); t.equal((await w.check("0003", r.id)).step, "on_mfl");
 });
-test("a raise that isn't confirmed: only the owner's own page, compared with the amount typed again, can settle it", async () => {
-  const w = world(), [p1] = league(w).faa; await w.nominate("0003", p1, 5000); w.go(1000); w.mfl.next("lost"); const up = await w.ask("0003", { kind: "bid", player: p1, amount: 9000 }, w.again({ ownPage: ((n) => async (who) => { if (n++ === 1) return null; return w.mfl.ownPage(who.fid); })(0) })); t.equal(up.step, "not_confirmed"); t.match(up.why, /amount you sent/);
-  w.go(MIN); w.mfl.bid("0001", p1, 7000); await w.rooms("GET", "faa/board"); t.equal((await w.receipt("0003", up.id)).step, "not_confirmed", "somebody else's push proves nothing"); w.go(NOT_MADE.after); t.equal((await w.check("0003", up.id)).step, "not_confirmed"); t.equal((await w.check("0003", up.id, { amount: 9000 })).step, "confirmed"); t.equal(w.sent(up.id), 1);
-  w.mfl.next("never"); const no = await w.bid("0003", p1, 12000); t.equal(no.step, "not_confirmed"); w.go(NOT_MADE.after); await w.check("0003", no.id, { amount: 12000 }); w.go(NOT_MADE.apart); t.equal((await w.check("0003", no.id, { amount: 12000 })).step, "not_made");
-  w.mfl.next("never"); const gone = await w.bid("0003", p1, 12000); w.go(MIN); w.mfl.bid("0002", p1, 30000); w.go(MIN); await w.rooms("GET", "faa/board"); const g = await w.receipt("0003", gone.id); t.equal(g.step, "not_made"); t.equal(g.code, "raise_moot"); t.equal(w.row(gone.id).hold === null || w.row(gone.id).hold[0] === "~", true);
+test("a raise that isn't confirmed: nothing the owner types settles it. It is let go when nothing more can arrive, and what MFL has is what counts", async () => {
+  const w = world(), [p1, p2] = league(w).faa; await w.nominate("0003", p1, 5000); w.go(1000); w.mfl.next("delayed"); const up = await w.bid("0003", p1, 9000); t.equal(up.step, "not_confirmed"); t.equal(up.code, "raise_unclear"); t.doesNotMatch(up.why, /amount/);
+  for (const amount of [5000, 9000, 4000, 1]) { const c = await w.check("0003", up.id, { amount }); t.equal(c.step, "not_confirmed", `typed ${amount}`); t.equal((await w.nominate("0003", p2)).code, "busy", "its money is still held"); }
+  w.go(MIN); w.mfl.bid("0001", p1, 4000); await w.rooms("GET", "faa/board"); t.equal((await w.receipt("0003", up.id)).step, "not_confirmed", "somebody else's push proves nothing"); w.go(NOT_MADE.after); await w.check("0003", up.id, { amount: 5000 }); t.equal((await w.receipt("0003", up.id)).step, "not_confirmed"); w.go(NOT_MADE.apart); const end = await w.check("0003", up.id, { amount: 5000 });
+  t.equal(end.step, "on_mfl"); t.equal(end.code, "raise_unknown"); t.match(end.why, /Your maximum on MFL/); t.equal(w.row(up.id).hold, null); t.deepEqual((await w.mine("0003")).maximums, { [p1]: 5000 }, "read from MFL's own page"); t.equal((await w.nominate("0003", p2)).step, "confirmed");
+  // confirmed at once when the owner's own page shows it, answer or no answer
+  w.mfl.next("lost"); t.equal((await w.bid("0003", p1, 12000)).step, "confirmed"); w.mfl.next("never"); const gone = await w.bid("0003", p1, 15000); w.go(MIN); w.mfl.bid("0002", p1, 30000); w.go(MIN); await w.rooms("GET", "faa/board"); const g = await w.receipt("0003", gone.id); t.equal(g.step, "not_made"); t.equal(g.code, "raise_moot");
+  t.equal(w.db.raw.prepare("SELECT COUNT(*) n FROM room_requests WHERE hold LIKE '!%'").get().n, 0);
+});
+test("the server stops while sending a raise: the shared reader lets it go by itself, and never as confirmed", async () => {
+  const w = world(), [p1, p2] = league(w).faa, id = newId(); await w.nominate("0003", p1, 5000); w.go(1000); let down = false; w.db.opts.beforeRun = () => { if (down) throw new Error("D1 down"); };
+  await w.ask("0003", { id, kind: "bid", player: p1, amount: 9000 }, w.again({ send: async (x) => { down = true; return w.mfl.send(x); } })); down = false; t.equal(w.row(id).step, "sending"); t.equal(w.row(id).raised, 1);
+  w.go(NOT_MADE.after); await w.rooms("GET", "faa/board"); t.equal(w.row(id).step, "not_confirmed"); t.equal((await w.nominate("0003", p2)).code, "busy"); w.go(READ); await w.rooms("GET", "faa/board"); t.equal(w.row(id).step, "on_mfl"); t.equal(w.row(id).code, "raise_unknown"); t.equal(w.sent(id), 1);
+});
+test("a raise MFL refused is never called 'on MFL' later just because the team still leads", async () => {
+  const w = world(), [p1] = league(w).faa; await w.nominate("0003", p1, 5000); w.go(1000); let after = false; w.mfl.next("refused");
+  const r = await w.ask("0003", { kind: "bid", player: p1, amount: 9000 }, w.again({ send: (x) => { after = true; return w.mfl.send(x); }, read: (s, a, b) => { if (after) throw new Error("down"); return w.mfl.read(a, b); } })); t.equal(r.code, "refused_unread"); t.equal((await w.check("0003", r.id)).code, "mfl_refused");
+  for (let i = 0; i < 12; i++) { w.go(READ); await w.rooms("GET", "faa/board"); } t.equal((await w.receipt("0003", r.id)).step, "not_made");
 });
 
 // ── C: a server that stops, and a database that does ──
@@ -391,8 +475,8 @@ for (const [arrived, way] of [[true, "normal"], [false, "never"]]) test(`the ser
   const r = await w.ask("0003", { id, kind: "nominate", player: p1, amount: 5000 }, w.again({ send: async (x) => { dead = true; return w.mfl.send(x); }, read: (s, a, b) => { if (dead) throw new Error("stopped"); return w.mfl.read(a, b); } }));
   w.db.raw.prepare("UPDATE room_requests SET step='sending', code=NULL WHERE id=?").run(id); t.equal(r.step, "not_confirmed");   // the row as a server that stopped leaves it
   t.equal((await w.receipt("0003", id)).step, "sending"); w.go(STOPPED_MS + 1); t.equal((await w.receipt("0003", id)).step, "not_confirmed"); t.match((await w.nominate("0003", p2)).why, /isn’t confirmed yet/); t.equal((await w.nominate("0003", p1, 5000, { id })).step, "not_confirmed");
-  let c = await w.check("0003", id); if (!arrived) { t.equal(c.step, "not_confirmed"); w.go(NOT_MADE.after); await w.check("0003", id); w.go(NOT_MADE.apart); c = await w.check("0003", id); }
-  t.equal(c.step, arrived ? "confirmed" : "not_made"); t.equal(w.sent(id), arrived ? 1 : 0); t.equal(w.mfl.truth.lots.has(p1), arrived);
+  let c = await w.check("0003", id); t.equal(c.step, "not_confirmed"); t.equal(c.code, arrived ? "team_bid_seen" : "unclear"); w.go(NOT_MADE.after); await w.check("0003", id); w.go(NOT_MADE.apart); c = await w.check("0003", id);
+  t.equal(c.step, arrived ? "on_mfl" : "not_made"); t.equal(w.sent(id), arrived ? 1 : 0); t.equal(w.mfl.truth.lots.has(p1), arrived);
 });
 test("the server stops after confirming: the same number gives the same answer, and nothing is sent", async () => {
   const w = world(), [p1] = league(w).faa, id = newId(); await w.nominate("0003", p1, 5000, { id }); const r = await w.again()("POST", "faa/requests", { as: "0003", body: { id, kind: "nominate", player: p1, amount: 5000 } }); t.equal(r.body.request.step, "confirmed"); t.equal(w.sent(id), 1);
@@ -400,14 +484,14 @@ test("the server stops after confirming: the same number gives the same answer, 
 test("the database goes down right after the send: the answer says not confirmed, and the list settles it later", async () => {
   const w = world(), [p1] = league(w).faa, id = newId(); let down = false; w.db.opts.beforeRun = () => { if (down) throw new Error("D1 down"); };
   const r = await w.ask("0003", { id, kind: "nominate", player: p1, amount: 5000 }, w.again({ send: async (x) => { down = true; return w.mfl.send(x); } })); t.equal(r.http, 200); t.equal(r.step, "not_confirmed"); t.equal((await w.nominate("0003", p1, 5000)).http, 503); t.equal((await w.receipt("0003", id)).http, 503);
-  down = false; t.equal(w.row(id).step, "sending"); w.go(MIN * 2); await w.rooms("GET", "faa/board"); t.equal((await w.receipt("0003", id)).step, "confirmed", "the shared reader settles it by itself"); t.equal(w.sent(id), 1);
+  down = false; t.equal(w.row(id).step, "sending"); w.go(MIN * 2); await w.rooms("GET", "faa/board"); w.go(READ); await w.rooms("GET", "faa/board"); t.equal((await w.receipt("0003", id)).step, "on_mfl", "the shared reader settles it by itself"); t.equal(w.sent(id), 1);
 });
 test("the database fails at any one statement: never two sends, and never 'confirmed' without MFL", async () => {
   const total = (() => { const w = world(); return w.nominate("0003", league(w).faa[0], 5000).then(() => w.db.log.length); })();
   for (let stop = 0, n = await total; stop < n; stop++) {
     const w = world(), [p1] = league(w).faa, id = newId(); let i = 0; w.db.opts.beforeRun = () => { if (i++ === stop) throw new Error("D1"); }; const r = await w.nominate("0003", p1, 5000, { id }); w.db.opts.beforeRun = null;
     t.ok(w.sent(id) <= 1); if (r.step === "confirmed") t.ok(w.mfl.truth.lots.has(p1)); if (r.step === "refused" || r.http === 503) t.equal(w.sent(id), 0, `statement ${stop}: said nothing was sent`);
-    w.go(STOPPED_MS + 1); await w.nominate("0003", p1, 5000, { id }); await w.check("0003", id); w.go(NOT_MADE.after); await w.check("0003", id); w.go(NOT_MADE.apart); const end = await w.check("0003", id); t.ok(w.sent(id) <= 1); if (end.http === 200) t.equal(end.step === "confirmed", w.mfl.truth.lots.has(p1), `statement ${stop}: ${end.step}`);
+    w.go(STOPPED_MS + 1); await w.nominate("0003", p1, 5000, { id }); await w.check("0003", id); w.go(NOT_MADE.after); await w.check("0003", id); w.go(NOT_MADE.apart); const end = await w.check("0003", id); t.ok(w.sent(id) <= 1); if (end.http === 200) t.equal(["confirmed", "on_mfl"].includes(end.step), w.mfl.truth.lots.has(p1), `statement ${stop}: ${end.step}`);
   }
 });
 test("no amount an owner typed is ever stored, logged or in a receipt", async () => {

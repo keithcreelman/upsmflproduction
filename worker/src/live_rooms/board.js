@@ -6,7 +6,7 @@
 //     says it is behind, and takes the shorter list only after MFL has kept showing it (the commissioner took something back). An auction's list that has gone empty,
 //     or lost many records at once, is never taken: that is a list that didn't come back whole.
 //   • Every write names the version it started from, so a slower read can't put an older board over a newer one.
-import { EVENTS, HOUR, AUCTION_RULES, etDay, etHour } from "./rules.js";
+import { EVENTS, HOUR, AUCTION_RULES, etDay, etHour, nominationWindow } from "./rules.js";
 import { readAuction, publicRecords, recordKey, ofThisEvent, stillOpen } from "./auction.js";
 import { readDraft, openingOrder } from "./draft.js";
 import { standing } from "./money.js";
@@ -182,7 +182,7 @@ export async function readNow(d, league, season, id, event = undefined) {
   if (!times) return { event: null, state: "not_scheduled" };
   const asked = d.nowMs(), out = await store(d, league, season, times, await readList(d, league, season, times), asked);
   // also when nothing is new: the read that first saw a change may have stopped before it settled what the change settles
-  if (out.list && d.onList) await d.onList(league, season, times, out.list);
+  if (out.list && d.onList) await d.onList(league, season, times, out.list, asked);
   return { event: times, ...out };
 }
 /** The shared reader: reads MFL if it is time and nobody else is. Never throws: a failed read leaves the board, and its age, as they were. led: this call did the reading. */
@@ -205,6 +205,13 @@ export async function keepUp(d, league, season, id) {
 export function publicBody(id, body) {
   if (id === "draft") return { event: body.event, order: body.order, holders: body.holders, picks: body.picks, trades: body.trades };
   return { event: body.event, records: publicRecords(body.records), teams: body.teams || null, teamsReadAt: body.teamsAt || null };
+}
+/** Whether a room is known to be over: nothing left to nominate, to win or to pick. A last nomination day nobody has set is not "over". */
+export function roomClosed(id, body, now) {
+  if (!body || !body.event || now < body.event.opensAt) return false;
+  if (id === "draft") return readDraft({ ...body, opensAt: body.event.opensAt }, now).done || now > body.event.until;
+  if (readAuction(body.records, { event: body.event, now }).open.length) return false;
+  return now > body.event.until || ((id !== "faa" || !!body.event.lastNominationDay) && nominationWindow(body.event, now).phase === "over");
 }
 /** The records that don't fit, for the commissioner. */
 export function problemsOf(id, body, now) {

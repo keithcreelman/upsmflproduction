@@ -88,7 +88,7 @@ import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { OWNER_USAGE_PATH, ownerUsage } from "./owner_usage.js";
 import { isReadPath, readOnlyEnv, readResponse, handleDesktopRead, signedInOwner } from "./desktop_reads.js";
-import { isRoomsPath, handleRooms } from "./live_rooms/routes.js";
+import { isRoomsPath, roomsLevel, handleRooms } from "./live_rooms/routes.js";
 import { runReadOnly, inReadOnlyRequest } from "./read_only_request.js";
 import { threeYearOnRoster } from "./three_year_limit.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
@@ -62303,7 +62303,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
       }
 
       // ---------- /api/rooms/*: the live auction and rookie draft rooms (live_rooms/routes.js; off unless LIVE_ROOMS is set) ----------
-      if (isRoomsPath(path)) {
+      if (isRoomsPath(path) && roomsLevel(env)) {
         const rooms = await handleRooms({
           env, request, url, path, nowMs: () => Date.now(), memo: _roomsMemo, cache: typeof caches !== "undefined" ? caches.default : null,
           activeSeason: (league) => activeSeason(league, env),

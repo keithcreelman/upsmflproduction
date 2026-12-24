@@ -1,16 +1,18 @@
 // What happens to a bid, a nomination or a pick from the moment it arrives.
 //
-//   checking ─► refused | sending          sending ─► confirmed | refused | not_confirmed          not_confirmed ─► confirmed | not_made | not_confirmed
+//   checking ─► refused | sending          sending ─► confirmed | refused | not_confirmed          not_confirmed ─► confirmed | not_made | on_mfl | not_confirmed
 //
 //   • Saved first, then sent, once. Nothing here ever sends again: not after an error, a timeout, a restart or a check.
-//   • "confirmed" only when MFL's own list (or, for a raise, the owner's own MFL page) shows it. What MFL answers to the send is never proof.
+//   • "confirmed" only when MFL shows exactly what was asked for: the pick, the same maximum on the owner's own MFL page, or a losing bid that moved the price to it.
+//     What MFL answers to the send is never proof by itself. MFL's list says who and whom, not which press, and a team can bid on MFL too. So a bid of the team's that
+//     can't be told apart from this one is "on MFL": said as it is, locked for as long as this one could still arrive, and then let go.
 //   • Every rule is checked against MFL as it is now. Anything that couldn't be read is a refusal, and nothing is sent.
 //   • One at a time. While a request isn't settled it holds a lock: in an auction the whole team, whatever the player, and in the draft the pick. It is held from before
 //     the first check until the final answer, however long that takes, so two bids can't both be checked against the same dollars. The lock is a unique key: two at the
 //     same moment can't both have it. Nobody waits in a line: the second is told the first isn't settled. A check that fails, or runs out of time, lets go at once.
 //   • Claimed just before it is sent. Once an owner may have been told that a request stopped, no server can send it, however late it wakes up.
 //   • How old something is counts from when MFL was asked, never from when it answered.
-//   • An amount lives in memory until the answer is back. It is never saved, logged or put in a receipt.
+//   • An amount lives in memory until the answer is back. It is never saved, logged or put in a receipt, and nothing typed later stands in for it.
 import { AUCTION_RULES, nominationWindow, rosterMost, windowKey } from "./rules.js";
 import { readAuction, nominationsIn, recordKey } from "./auction.js";
 import { readDraft, whyNotEligible } from "./draft.js";
@@ -19,7 +21,7 @@ import { NotRead, rosterMap, directory, releasedBy } from "./read_mfl.js";
 import { reader, readNow, readTeams, teamStanding, ownPageOf } from "./board.js";
 
 export const KINDS = Object.freeze({ faa: ["bid", "nominate"], era: ["bid", "nominate"], draft: ["pick"] });
-export const STEP_WORDS = Object.freeze({ checking: "Checking", sending: "Sending", confirmed: "Confirmed", refused: "Not changed", not_confirmed: "Not confirmed", not_made: "Not changed" });
+export const STEP_WORDS = Object.freeze({ checking: "Checking", sending: "Sending", confirmed: "Confirmed", refused: "Not changed", not_confirmed: "Not confirmed", not_made: "Not changed", on_mfl: "On MFL" });
 /** Past this long, a request that says it is checking or sending belongs to a server that stopped. */
 export const STOPPED_MS = 60000;
 /** Nothing leaves later than this after it was saved: well before anyone could be told it stopped. */
@@ -42,7 +44,7 @@ export const WHY = Object.freeze({
   too_low: "It has to be at least one step over the price now.",
   raise_too_low: "You already lead. A new maximum has to be higher than yours now.",
   too_high: "That’s more than you can bid on him.",
-  roster_full: "Your roster is full. Release someone first.",
+  roster_full: "Your roster would be over its limit, counting everyone you’re leading on.",
   spots_needed: "Every spot you have left is needed for a legal lineup.",
   roster_limit_unknown: "The contract deadline isn’t on the calendar, so your roster limit can’t be confirmed. Nothing was sent.",
   money_unknown: "Your room can’t be confirmed right now. Nothing was sent.",
@@ -70,10 +72,11 @@ export const WHY = Object.freeze({
   pick_used: "That pick was already made.",
   busy: "Your last one for this wasn’t settled yet. Nothing was sent.",
   unclear: "MFL hasn’t confirmed this. Check before you try again.",
-  raise_unclear: "MFL’s public list doesn’t show a new maximum. Check again with the amount you sent, or look at your MFL auction page.",
+  raise_unclear: "MFL’s public list doesn’t show a new maximum. Your MFL auction page does.",
+  raise_unknown: "We can’t tell whether this raise reached MFL. Your maximum on MFL’s auction page is the one that counts.",
+  team_bid_seen: "A bid by your team on him is on MFL. We can’t tell whether it’s this one. Your maximum on MFL’s auction page is the one that counts.",
   not_made: "MFL doesn’t have it. Nothing was changed.",
   raise_moot: "You don’t lead him now, or his auction has ended, so that maximum no longer matters.",
-  raise_replaced: "Your maximum on MFL is higher than that now.",
 });
 const no = (code, more = {}) => ({ ok: false, code, ...more });
 
@@ -90,8 +93,8 @@ export const SQL = Object.freeze({
   refuse: `UPDATE room_requests SET step='refused', code=?, hold=NULL, done_at=? WHERE ${PK} AND step='checking'`,
   finish: `UPDATE room_requests SET step=?, code=?, hold=?, done_at=? WHERE ${PK} AND step IN ('sending','not_confirmed')`,
   clear: `UPDATE room_requests SET clear_reads=clear_reads+1, clear_at=? WHERE ${PK} AND step='not_confirmed'`,
-  late: `UPDATE room_requests SET step='confirmed', code='late', hold=NULL, done_at=? WHERE ${PK} AND step='not_made' AND hold IS NOT NULL`,
-  forget: "UPDATE room_requests SET hold=NULL WHERE league_id=? AND season=? AND event=? AND hold>=? AND hold<? AND kind=? AND target=? AND player_id=? AND EXISTS (SELECT 1 FROM room_requests AS newer WHERE newer.league_id=? AND newer.season=? AND newer.by_team=? AND newer.id=? AND newer.step='confirmed')",
+  late: `UPDATE room_requests SET step=?, code=?, hold=NULL, done_at=? WHERE ${PK} AND step='not_made' AND hold IS NOT NULL`,
+  forget: "UPDATE room_requests SET hold=NULL WHERE league_id=? AND season=? AND event=? AND hold>=? AND hold<? AND kind=? AND target=? AND player_id=? AND EXISTS (SELECT 1 FROM room_requests AS newer WHERE newer.league_id=? AND newer.season=? AND newer.by_team=? AND newer.id=? AND newer.step IN ('confirmed','on_mfl'))",
 });
 // A hold that starts with '!' locks. One that starts with '~' locks nothing: the request was found not made, and is still watched in case MFL shows it late.
 const END = "\uffff", lockFor = (r) => (r.kind === "pick" ? `!pick|${r.target}` : `!team|${r.team}`);
@@ -110,7 +113,7 @@ export function stepNow(r, now) {
 export function receipt(r, now, more = {}) {
   const { step, code } = stepNow(r, now);
   return { id: r.id, event: r.event, kind: r.kind, team: r.team, target: r.target, player: r.player_id, step, word: STEP_WORDS[step], why: code === "late" ? null : WHY[code] || null, code: code || null,
-    done: ["confirmed", "refused", "not_made"].includes(step), madeAt: r.made_at, sentAt: r.sent_at, doneAt: r.done_at, byCommissioner: r.by_team !== r.team, ...more };
+    done: ["confirmed", "refused", "not_made", "on_mfl"].includes(step), madeAt: r.made_at, sentAt: r.sent_at, doneAt: r.done_at, byCommissioner: r.by_team !== r.team, ...more };
 }
 
 // ── the rules, on a fresh read ──────────────────────────────────────────────────────────────────────────────────────
@@ -142,7 +145,10 @@ function wholeRoster(who, board, rosters, log, now) {
   if (![...rosters.values()].some((p) => p.team === who.fid)) throw new NotRead("rosters");
   for (const p of board.settled) if (p.wonBy === who.fid && now - p.wonAt < WON_LATELY && !rosters.has(p.playerId) && !log.has(p.playerId)) throw new NotRead("rosters");
 }
-/** Whether this team released him while he was under contract. log: everyone it released this league year, from MFL. */
+/**
+ * Whether this team released him while he was under contract. It holds whenever in the offseason the cut was made, with no reset before the auction, as ruled on
+ * December 18, 2026. Canon §A2 still carries the older reset and its cut deadline. log: everyone it released this league year, from MFL.
+ */
 async function ownCut(d, who, player, log) {
   const rows = await db(d).prepare("SELECT franchise_id, pre_drop_contract_status AS status, pre_drop_contract_year AS years FROM ups_drop_events WHERE season=? AND league_id=? AND player_id=?").bind(who.season, who.league, player).all();
   const mine = rows.results.filter((r) => String(r.franchise_id).replace(/\D/g, "").padStart(4, "0") === who.fid);
@@ -224,7 +230,15 @@ function after(records, before) {
   const i = records.findIndex((x) => recordKey(x) === before);
   return i >= 0 ? records.slice(i + 1) : records.filter((x) => x[0] >= Number(before.split("|")[0]));
 }
-/** 'made' | 'other' (it can't have happened) | 'moot' (a raise on a player this team no longer leads, or whose auction ended) | 'absent' */
+/** What MFL has had from this team on this player since the request was checked: nominations, bids that took the lead, and losing bids that raised the price. */
+function sinceSent(r, list) {
+  const since = after(list.records.filter((x) => x[3] === r.player_id), r.before_key);
+  return r.kind === "nominate" ? since.filter((x) => x[1] === "N" && x[2] === r.team) : since.filter((x) => x[1] === "B" && (x[5] === r.team || (x[2] === r.team && !x[5])));
+}
+/**
+ * 'made' (a pick: that player at that number, however it got there) | 'other' (it can't have happened) | 'moot' (a raise on a player this team no longer leads, or whose
+ * auction ended) | 'team' (this team has a bid on him, and the list can't say whether it is this one) | 'absent'
+ */
 export function seenIn(r, list) {
   if (r.kind === "pick") {
     const p = list.picks.find(([round, pick]) => `${round}.${String(pick).padStart(2, "0")}` === r.target);
@@ -232,59 +246,88 @@ export function seenIn(r, list) {
   }
   if (r.raised) {   // a public price that moved is somebody else's bid, and proves nothing about a new maximum
     const last = list.records.filter((x) => x[3] === r.player_id).at(-1);
-    return last && (last[1] === "W" || last[2] !== r.team) ? "moot" : "absent";
+    return !last ? "absent" : last[1] === "W" || last[2] !== r.team ? "moot" : "team";
   }
-  const since = after(list.records.filter((x) => x[3] === r.player_id), r.before_key);
-  if (r.kind === "nominate") return since.some((x) => x[1] === "N" && x[2] === r.team) ? "made" : "absent";
-  return since.some((x) => x[1] === "B" && (x[2] === r.team || x[5] === r.team)) ? "made" : "absent";
+  return sinceSent(r, list).length ? "team" : "absent";
+}
+/** How far from the moment it was sent MFL's own time on a bid can be, for the bid to be this one. */
+const THIS_ONE = Object.freeze({ before: 10000, after: 60000 });
+/**
+ * Right after the send, with the amount still in memory: whether MFL has exactly what was asked for. While the team leads, only its own MFL page can say so, by showing
+ * that maximum. A losing bid moves the price to exactly what was bid. One that led and was outbid before anyone looked counts only if MFL also said yes to the send.
+ * Two bids for the same amount are the same bid to MFL, so it doesn't matter where it was pressed.
+ */
+async function isThis(d, who, r, list, amount, answered) {
+  if (amount === null) return false;
+  const leads = () => { const last = list.records.filter((x) => x[3] === r.player_id).at(-1); return !!last && last[1] !== "W" && last[2] === r.team; };
+  if (leads()) {
+    if (!r.raised && !sinceSent(r, list).length) return false;
+    try { return (await ownPageOf(d, who)).maximums.get(r.player_id) === amount; } catch { return false; }
+  }
+  if (r.raised) return false;
+  return sinceSent(r, list).some((x) => x[0] * 1000 >= r.sent_at - THIS_ONE.before && x[0] * 1000 <= r.sent_at + THIS_ONE.after
+    && (x[5] === r.team ? x[4] === amount : !!answered && answered.ok === true && x[4] <= amount));
 }
 /**
- * MFL's list says who and whom, not which press. When one is confirmed, older ones for the same thing that were found not made stop being watched for, or the next read
- * would confirm them too. In the same transaction, so a store that fails can't do one without the other. While the newer one isn't confirmed the older ones stay
- * watched: if MFL turns the newer one down, the older one can still turn up.
+ * When one is settled by MFL's list, older ones for the same thing that were found not made stop being watched for, or the next read would settle them by the same
+ * record. In the same transaction, so a store that fails can't do one without the other. While the newer one isn't settled the older ones stay watched: if MFL turns
+ * the newer one down, the older one can still turn up.
  */
 async function credit(d, who, r, step, write) {
-  if (step !== "confirmed") return write.run();
+  if (step !== "confirmed" && step !== "on_mfl") return write.run();
   return (await db(d).batch([write, db(d).prepare(SQL.forget).bind(who.league, who.season, r.event, `~${r.team}|`, `~${r.team}|${END}`, r.kind, r.target, r.player_id, ...rowKey(who, r))]))[0];
 }
 async function finish(d, who, r, step, code) {
-  const done = step === "confirmed" || step === "refused" || step === "not_made", now = d.nowMs(), hold = step === "not_confirmed" ? r.hold : step === "not_made" ? lateHold(r) : null;
+  const done = ["confirmed", "refused", "not_made", "on_mfl"].includes(step), now = d.nowMs(), hold = step === "not_confirmed" ? r.hold : step === "not_made" ? lateHold(r) : null;
   const w = await credit(d, who, r, step, db(d).prepare(SQL.finish).bind(step, code, hold, done ? now : null, ...rowKey(who, r)));
   return w.meta.changes ? { ...r, step, code, hold, done_at: done ? now : null } : db(d).prepare(SQL.get).bind(...rowKey(who, r)).first();
 }
+/** Whether nothing more can be on its way: long enough after sending, on enough whole reads of MFL's list, far enough apart. Counts this read. asked: when MFL was asked. */
+async function waitedOut(d, who, r, asked) {
+  if (asked - r.sent_at < NOT_MADE.after || (r.clear_at !== null && asked - r.clear_at < NOT_MADE.apart)) return false;
+  if (Number(r.clear_reads) + 1 >= NOT_MADE.reads) return true;
+  await db(d).prepare(SQL.clear).bind(asked, ...rowKey(who, r)).run();
+  return false;
+}
 /**
- * Every time MFL's list is read, whoever read it: anything still open that the list shows is confirmed, and a request that was found not made and has turned up
- * after all is put right. So the record and MFL's list can't drift apart. A failure here changes nothing and is tried again on the next read.
+ * Every time MFL's list is read, whoever read it: a pick the list shows is confirmed, a bid of the team's that may be this one is said to be there, and a request that was
+ * found not made and has turned up after all is put right. So the record and MFL's list can't drift apart. A failure here changes nothing and is tried again on the next
+ * read. asked: when MFL was asked for the list.
  */
-export async function settleFrom(d, league, season, event, list) {
+export async function settleFrom(d, league, season, event, list, asked) {
   const who = { league, season };
   try {
-    const rows = (await db(d).prepare(SQL.open).bind(league, season, event.id, "!", `~${END}`).all()).results;
-    for (const r of rows.sort((a, b) => Number(b.sent_at) - Number(a.sent_at))) {   // the newest first: once it has the credit, credit() has let the older ones go and "late" no longer finds them
-      const seen = r.step === "checking" ? null : seenIn(r, list);
+    const rows = (await db(d).prepare(SQL.open).bind(league, season, event.id, "!", `~${END}`).all()).results, taken = new Set();
+    for (const r of rows.sort((a, b) => Number(b.sent_at) - Number(a.sent_at))) {   // the newest first: what MFL shows is put down to it, and only then to an older one
+      const seen = r.step === "checking" ? null : seenIn(r, list), late = r.step === "not_made";
       if (seen === "moot" && r.step === "not_confirmed") await finish(d, who, r, "not_made", "raise_moot");
-      if (seen !== "made") continue;
-      if (r.step === "not_made") await credit(d, who, r, "confirmed", db(d).prepare(SQL.late).bind(d.nowMs(), ...rowKey(who, r))); else await finish(d, who, r, "confirmed", null);
+      if (seen === "made") { if (late) await credit(d, who, r, "confirmed", db(d).prepare(SQL.late).bind("confirmed", "late", d.nowMs(), ...rowKey(who, r))); else await finish(d, who, r, "confirmed", null); }
+      if (seen !== "team") continue;
+      const thing = `${r.team}|${r.kind}|${r.player_id}`;
+      if (!r.raised) { if (taken.has(thing)) continue; taken.add(thing); }
+      if (late) { if (!r.raised) await credit(d, who, r, "on_mfl", db(d).prepare(SQL.late).bind("on_mfl", "team_bid_seen", d.nowMs(), ...rowKey(who, r))); continue; }
+      if (stepNow(r, asked).step !== "not_confirmed") continue;   // the server that sent it is still looking
+      if (r.raised && r.code === "refused_unread") continue;   // MFL turned it down, and leading him says nothing about a new maximum: the owner's check settles it
+      const code = r.raised ? "raise_unclear" : "team_bid_seen";
+      if (r.step === "sending" || r.code !== code) await finish(d, who, r, "not_confirmed", code);   // the server that sent it stopped, or his name has just turned up
+      if (await waitedOut(d, who, r, asked)) await finish(d, who, r, "on_mfl", r.raised ? "raise_unknown" : code);
     }
   } catch { console.warn(`[rooms] ${event.id}: open requests not settled this time`); }
 }
 
-/** After the send. amount is still in memory here, so a raise can be compared with the owner's own page. */
+/** After the send. amount is still in memory here, and nowhere else: what MFL shows can be compared with it now, and never again. */
 async function readBack(d, who, r, amount, answered) {
-  let list = null, own = null;
+  let list = null, seen = null;
   try { list = (await freshList(d, who, r.event)).list; } catch { list = null; }
   if (list) {
-    const seen = seenIn(r, list);
-    if (seen === "made") return finish(d, who, r, "confirmed", null);
+    seen = seenIn(r, list);
+    if (seen === "made" || (seen === "team" && await isThis(d, who, r, list, amount, answered))) return finish(d, who, r, "confirmed", null);
     if (seen === "other") return finish(d, who, r, "refused", "pick_used");
   }
-  if (r.raised && amount !== null) {
-    try { own = await ownPageOf(d, who); } catch { own = null; }
-    if (own && own.maximums.get(r.player_id) === amount) return finish(d, who, r, "confirmed", null);
-  }
+  const there = seen === "team" && !r.raised;   // a bid of the team's that isn't, or may not be, this one
   // MFL's own "no" counts only while its list doesn't show it. If the list can't be read the "no" is kept, and the first check that reads the list settles it
-  if (answered && answered.refused === true) return list ? finish(d, who, r, "refused", "mfl_refused") : finish(d, who, r, "not_confirmed", "refused_unread");
-  return finish(d, who, r, "not_confirmed", r.raised ? "raise_unclear" : "unclear");
+  if (answered && answered.refused === true && !there) return list ? finish(d, who, r, "refused", "mfl_refused") : finish(d, who, r, "not_confirmed", "refused_unread");
+  return finish(d, who, r, "not_confirmed", there ? "team_bid_seen" : r.raised ? "raise_unclear" : "unclear");
 }
 
 // ── the three things an owner can do ────────────────────────────────────────────────────────────────────────────────
@@ -327,7 +370,7 @@ const busyWhy = (r, now) => (stepNow(r, now).step === "not_confirmed" ? "Your la
 async function busyWith(d, who, row) {
   const held = (await openRequests(d, who.league, who.season, row.event)).find((x) => x.hold === row.hold);
   if (!held) return { why: "Something changed at the same moment. Look at the board and try again." };
-  if (held.by_team !== who.fid) return { why: held.by_team === held.team ? "The team has already sent a pick for this. It isn’t settled yet." : "The commissioner has already sent this pick. It isn’t settled yet." };
+  if (held.by_team !== who.fid) return { why: "A pick for this was already sent. It isn’t settled yet." };   // not by whom, or for whom
   return { why: busyWhy(held, d.nowMs()), waitingFor: held.id };
 }
 /** Before a new request: a lock left by a server that stopped while checking is let go. Nothing had left. */
@@ -336,33 +379,24 @@ async function freeStopped(d, who, row) {
   if (held && held.step === "checking" && now - held.made_at > STOPPED_MS) await db(d).prepare(SQL.refuse).bind("stopped_before", now, ...rowKey(who, held)).run();
 }
 export const getRequest = (d, who, id) => db(d).prepare(SQL.get).bind(...key(who, id)).first();
-/** The owner's own check of something that isn't settled. Reads MFL, never sends. amount: what the owner says it sent, to compare a raise with its own MFL page. */
-export async function check(d, who, r, amount = null) {
+/** The owner's own check of something that isn't settled. Reads MFL, never sends. */
+export async function check(d, who, r) {
   const now = d.nowMs(), { step } = stepNow(r, now);   // before MFL is asked, so a slow answer never makes the list look newer than it is
   if (r.step === "checking" && step === "refused") { await db(d).prepare(SQL.refuse).bind("stopped_before", now, ...rowKey(who, r)).run(); return getRequest(d, who, r.id); }
   if (step !== "not_confirmed") return r;
   if (r.step === "sending") { r = await finish(d, who, r, "not_confirmed", r.raised ? "raise_unclear" : "unclear"); if (r.step !== "not_confirmed") return r; }
   let list; try { list = (await freshList(d, who, r.event)).list; } catch { return r; }
   const again = await getRequest(d, who, r.id); if (again.step !== "not_confirmed") return again;   // reading the list may have settled it
-  const seen = seenIn(r, list);
-  if (seen === "made") return finish(d, who, r, "confirmed", null);
-  if (seen === "other") return finish(d, who, r, "not_made", "pick_used");
-  if (seen === "moot") return finish(d, who, r, "not_made", "raise_moot");
-  const toldNo = r.code === "refused_unread";
-  if (r.raised) {
-    let own; try { own = await ownPageOf(d, who); } catch { return r; }
-    const max = own.maximums.get(r.player_id);
-    if (toldNo && max !== undefined && max !== amount) return finish(d, who, r, "not_made", "mfl_refused");
-    if (max === undefined || amount === null) return r;
-    if (max === amount) return finish(d, who, r, "confirmed", null);
-    if (max > amount) return finish(d, who, r, "not_made", "raise_replaced");
-  } else if (r.kind !== "pick") {
-    // MFL's page can be ahead of its list: a maximum of ours on him there means it did arrive
-    let own; try { own = await ownPageOf(d, who); } catch { return r; }
-    if (own.maximums.has(r.player_id)) return r;
+  const seen = seenIn(again, list), toldNo = again.code === "refused_unread";
+  if (seen === "made") return finish(d, who, again, "confirmed", null);
+  if (seen === "other") return finish(d, who, again, "not_made", "pick_used");
+  if (seen === "moot") return finish(d, who, again, "not_made", "raise_moot");
+  if (seen === "team") return again.raised && toldNo ? finish(d, who, again, "not_made", "mfl_refused") : again;   // settleFrom has just counted this read
+  if (again.kind !== "pick") {
+    // MFL's page can be ahead of its list: a maximum of ours on him there means something did arrive
+    let own; try { own = await ownPageOf(d, who); } catch { return again; }
+    if (own.maximums.has(again.player_id)) return again;
   }
-  if (toldNo) return finish(d, who, r, "not_made", "mfl_refused");
-  if (now - r.sent_at < NOT_MADE.after || (r.clear_at !== null && now - r.clear_at < NOT_MADE.apart)) return r;
-  if (Number(r.clear_reads) + 1 < NOT_MADE.reads) { await db(d).prepare(SQL.clear).bind(now, ...rowKey(who, r)).run(); return getRequest(d, who, r.id); }
-  return finish(d, who, r, "not_made", "not_made");
+  if (toldNo) return finish(d, who, again, "not_made", "mfl_refused");
+  return await waitedOut(d, who, again, now) ? finish(d, who, again, "not_made", "not_made") : getRequest(d, who, again.id);
 }

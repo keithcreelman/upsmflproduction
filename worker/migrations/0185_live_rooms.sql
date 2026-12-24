@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS room_requests (
   team         TEXT NOT NULL,            -- whose bid or pick it is (the commissioner may enter another team's pick)
   target       TEXT NOT NULL,            -- the player; for a pick, its number (1.04)
   player_id    TEXT NOT NULL,
-  step         TEXT NOT NULL CHECK (step IN ('checking','sending','confirmed','refused','not_confirmed','not_made')),
+  step         TEXT NOT NULL CHECK (step IN ('checking','sending','confirmed','refused','not_confirmed','not_made','on_mfl')),
   code         TEXT,                     -- why, as a code. Never text from MFL and never an amount
   raised       INTEGER NOT NULL DEFAULT 0, -- 1: a raise of a maximum the team already held, which MFL's public list can't show
   before_key   TEXT,                     -- the last public record MFL had on this player when it was sent
