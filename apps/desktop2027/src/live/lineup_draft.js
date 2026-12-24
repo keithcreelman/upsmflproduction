@@ -1,5 +1,5 @@
 // One set of staged lineup changes per team and week, for every page that shows them. Pure: kept in memory, never saved, never sent.
-import { read, startersOf, checkLineup, movable, barred } from './lineup_check.js';
+import { read, startersOf, checkLineup, movable, benchable, barred } from './lineup_check.js';
 import { seatAll } from './lineup_changes.js';
 import { arrangeByKickoff } from './lineup_core.js';
 
@@ -40,14 +40,14 @@ export function createDrafts() {
 /** Empties the spots of everyone who can still be moved. A player whose game started, or can't be confirmed, stays. */
 export function clearUnlocked(slots, ctx) {
   const c = read(ctx), was = c.submitted ? new Set(c.submitted) : new Set(startersOf(slots));
-  return Object.fromEntries(c.rules.slots.map((s) => { const id = slots?.[s.key] ?? null; return [s.key, id !== null && was.has(id) && !movable(c.lock(id)) ? id : null]; }));
+  return Object.fromEntries(c.rules.slots.map((s) => { const id = slots?.[s.key] ?? null; return [s.key, id !== null && was.has(id) && !benchable(c.lock(id)) ? id : null]; }));
 }
 /** Can this player be put in, or taken out, right now? null: yes. */
 function hold(c, id, was, coming) {
   const bar = coming ? barred(c, id) : null, lock = c.lock(id);
   if (bar) return bar;
   if (coming && lock.state === 'bye') return 'bye';
-  if (!movable(lock) && was.has(id) !== coming) return lock.state === 'locked' ? 'kicked_off' : lock.code;
+  if (!(coming ? movable : benchable)(lock) && was.has(id) !== coming) return lock.state === 'locked' ? 'kicked_off' : lock.code;
   return null;
 }
 const SAID = { not_on_roster: 'Not on this roster', taxi: 'On the taxi squad', ir: 'On injured reserve', status_unknown: 'Roster status not known', position_unknown: 'Position not known', bye: 'Bye this week', kicked_off: 'Game started',
@@ -104,7 +104,7 @@ export function revalidate(draft, ctx) {
     if (inDraft.has(id)) continue; const gone = !c.byId.has(id), lock = c.lock(id);
     if (gone) { if (mine.sit.includes(id)) flag(id, 'gone', `${who(id)}, who you were benching, isn’t on this roster anymore.`, false); }
     else if (was.has(id) && c.byId.get(id).status === 'active' && lock.state === 'locked') flag(id, 'kicked_off', `${who(id)} can’t be benched now. The game has started.`, true);
-    else if (was.has(id) && c.byId.get(id).status === 'active' && lock.state === 'unknown') flag(id, lock.code, `${who(id)} may not be free to bench: ${lock.text.replace(/^./, (x) => x.toLowerCase())}.`, true);
+    else if (was.has(id) && c.byId.get(id).status === 'active' && !benchable(lock)) flag(id, lock.code, `${who(id)} may not be free to bench: ${lock.text.replace(/^./, (x) => x.toLowerCase())}.`, true);
   }
   const before = startersOf(draft.submitted), submittedChanged = fresh && !sameSet(before, fresh) ? { added: fresh.filter((id) => !before.includes(id)), removed: before.filter((id) => !fresh.includes(id)) } : null;
   const check = checkLineup(draft.slots, c);

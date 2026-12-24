@@ -102,6 +102,15 @@ test('one draft: it survives tabs, sections, weeks and live updates; Undo and Di
  });}finally{await browser.close();}
 });
 
+test('Optimal Lineup left open past a kickoff adds nothing and says whose game started',{skip},async()=>{
+ const browser=await launch();
+ try{await withPage(browser,{stage:'before'},{size:PHONE,hash:'#/game-day/lineup'},async({page})=>{
+  await page.click('#gd-optimal');const dialog=page.getByRole('dialog');await page.evaluate(()=>{const was=Date.now;window.__was=was;Date.now=()=>was()+9*86400000;});
+  await dialog.getByRole('button',{name:/^Add \d changes? to my draft$/}).click();assert.match(await text(dialog),/Nothing was added\. A game has started since you opened this: .+\. Close it and open Optimal Lineup again\./);assert.equal(await page.locator('.gd-staged').count(),0);
+  await page.evaluate(()=>{Date.now=window.__was;});await dialog.getByRole('button',{name:/^Add \d changes? to my draft$/}).click();assert.equal(await page.locator('.gd-staged').count(),1,'nothing had started: it is added');
+ });}finally{await browser.close();}
+});
+
 test('MFL’s lineup changes during a draft: the changes are kept, the page says so, and they move onto the new lineup',{skip},async()=>{
  const browser=await launch();
  try{await withPage(browser,{stage:'before'},{hash:'#/game-day/lineup'},async({page,w,main,clean})=>{

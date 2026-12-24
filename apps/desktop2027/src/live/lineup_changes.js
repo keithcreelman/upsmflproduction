@@ -1,6 +1,6 @@
 // The suggested lineup as changes an owner can take one at a time, and what any choice of them really adds up to. Pure.
 import { positionsFit, placeInSlots } from './lineup_core.js';
-import { read, startersOf, checkLineup, projectedOf, barred, movable, unlikelyToPlay } from './lineup_check.js';
+import { read, startersOf, checkLineup, projectedOf, barred, movable, benchable, unlikelyToPlay } from './lineup_check.js';
 
 /** Largest matching of outs to ins, taking each out's options in the order given. → Map out → in */
 function pairUp(outs, options) {
@@ -72,7 +72,7 @@ function result(slots, taken, c) {
 export function seatAll(slots, ids, c) {
   const want = new Set(ids), known = ids.filter((id) => c.byId.has(id)).map((id) => c.byId.get(id)), odd = Object.entries(slots ?? {}).filter(([key, id]) => want.has(id) && !(c.byId.has(id) && c.rules.slots.find((s) => s.key === key)?.allowed.includes(c.byId.get(id).pos)));
   const held = new Set(odd.map(([key]) => key)), stuck = new Set(odd.map(([, id]) => id)), rules = held.size ? { ...c.rules, slots: c.rules.slots.filter((s) => !held.has(s.key)) } : c.rules;
-  const placed = placeInSlots(known.filter((p) => !stuck.has(p.id)), slots, { rules, pinned: (id) => !movable(c.lock(id)) });
+  const placed = placeInSlots(known.filter((p) => !stuck.has(p.id)), slots, { rules, pinned: (id) => !benchable(c.lock(id)) });
   return { slots: { ...Object.fromEntries(c.rules.slots.map((s) => [s.key, null])), ...placed.slots, ...Object.fromEntries(odd) }, lost: [...placed.unplaced, ...ids.filter((id) => !c.byId.has(id) && !stuck.has(id))] };
 }
 /** A lineup check with the players who found no spot added as problems, so they are never left out quietly. */

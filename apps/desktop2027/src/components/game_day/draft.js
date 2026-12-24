@@ -32,7 +32,7 @@ export function editing(model,id,{canSetLater=false}={}){
  const slots=draft?draft.slots:base,ids=idsOf(slots),change=draft?R.compareDraft(draft):{start:[],sit:[],moved:[],changed:false},n=draft?R.countChanges(draft):0;
  const key=id+':'+week;if(!draft)copies.delete(key);const put=(next,label)=>drafts.set(R.stage(drafts.get(id,week)??R.startDraft({franchiseId:id,week,slots:base}),next,label));
  return {ctx,team,stuck:false,may:canStart(id)&&(model.later?canSetLater:Boolean(model.games)),later:model.later,draft,base,slots,ids,change,changes:n,news:n?news:null,check:R.checkLineup(slots,ctx),
-  finish:finishTotal(team,ids),before:finishTotal(team,idsOf(base)),lock:x=>R.playerLock(ctx.players.find(p=>p.id===x),ctx),line:x=>team.lines.get(x)??null,
+  finish:finishTotal(team,ids),before:finishTotal(team,idsOf(base)),lock:x=>R.playerLock(ctx.players.find(p=>p.id===x),ctx),lockNow:x=>R.playerLock(ctx.players.find(p=>p.id===x),{...ctx,now:Date.now()}),line:x=>team.lines.get(x)??null,
   stage:put,clear:()=>put(R.clearUnlocked(slots,ctx),'Clear Unlocked'),undo:()=>{if(draft.history.at(-1)?.label.startsWith(COPY))copies.delete(key);drafts.set(R.undo(draft));},discard:()=>drafts.drop(id,week),canUndo:Boolean(draft)&&R.canUndo(draft),
   choices:key=>R.choicesForSlot(slots,key,ctx),put:(key,playerId)=>R.putPlayer(slots,key,playerId,ctx),
   /** Puts another week's starters in this week's draft, only when the owner asks. Whoever can't start this week is left out and named. */

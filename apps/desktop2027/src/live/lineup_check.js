@@ -32,6 +32,8 @@ export function playerLock(p, { games = null, week, currentWeek = null, now = Da
   return at === null ? said('unknown', 'kickoff_unknown', 'Kickoff time not known') : said('open', 'scheduled', 'Not started');
 }
 export const movable = (lock) => lock.state === 'open' || lock.state === 'bye';
+/** Can a starter come out? A player with no NFL team has no game to lock him, so he can always be benched, though starting him is never confirmed. */
+export const benchable = (lock) => movable(lock) || lock.code === 'no_nfl_team';
 
 /** ctx with its lookups made once. */
 export function read(ctx) {
@@ -80,7 +82,7 @@ export function checkLineup(slots, ctx) {
     if (seen.has(id) || !c.byId.has(id) || c.byId.get(id).status !== 'active') continue;
     const lock = c.lock(id), who = nameOf(c.byId.get(id), id);
     if (lock.state === 'locked') add(problems, 'locked_out', null, id, `${who} can’t be benched. The game has started.`);
-    else if (lock.state === 'unknown') add(unknowns, lock.code, null, id, `${who} may not be free to bench: ${small(lock.text)}.`, { changed: true });
+    else if (!benchable(lock)) add(unknowns, lock.code, null, id, `${who} may not be free to bench: ${small(lock.text)}.`, { changed: true });
   }
   if (!c.injuriesKnown) add(unknowns, 'injuries_unknown', null, null, 'The injury list didn’t load, so nobody’s status is confirmed.', { changed: false });
   const empty = rules.slots.filter((s) => (slots?.[s.key] ?? null) === null || slots[s.key] === '').map((s) => s.key);
@@ -101,8 +103,8 @@ const order = (c, now) => (a, b) => (c.out(a.id) - c.out(b.id)) || mostFirst(c.p
 /** Who may start, and who must: a submitted starter whose game started, or can't be confirmed, stays. */
 function choice(c, now) {
   const was = c.submitted ? new Set(c.submitted) : now, ok = c.players.filter((p) => barred(c, p.id) === null);
-  return { was, forced: ok.filter((p) => was.has(p.id) && !movable(c.lock(p.id))),
-    free: ok.filter((p) => c.lock(p.id).state === 'open' && (now.has(p.id) || !c.out(p.id))) };   // someone out or doubtful is never proposed; one already in this lineup stays only when nobody else can take the spot
+  return { was, forced: ok.filter((p) => was.has(p.id) && !benchable(c.lock(p.id))),
+    free: ok.filter((p) => (c.lock(p.id).state === 'open' || (was.has(p.id) && c.lock(p.id).code === 'no_nfl_team')) && (now.has(p.id) || !c.out(p.id))) };   // someone out or doubtful is never proposed; one already in this lineup stays only when nobody else can take the spot
 }
 /**
  * The highest-projected legal lineup from the whole roster. Nothing is staged and nothing is sent.
@@ -114,7 +116,7 @@ export function optimalLineup(slots, ctx) {
   const now = new Set(startersOf(slots)), { was, forced, free } = choice(c, now);
   const picked = bestSet(free, order(c, now), { rules: c.rules, forced }); if (!picked) return null;
   const ids = picked.map((p) => p.id), chosen = new Set(ids), best = projectedOf(ids, c); if (best.total === null) return null;
-  const { slots: out } = placeInSlots(picked, slots, { rules: c.rules, pinned: (id) => !movable(c.lock(id)) });
+  const { slots: out } = placeInSlots(picked, slots, { rules: c.rules, pinned: (id) => !benchable(c.lock(id)) });
   const current = [...now], usable = current.filter((id) => barred(c, id) === null && c.lock(id).state !== 'bye' && (was.has(id) || movable(c.lock(id))));
   const before = projectedOf(current, c), bye = current.filter((id) => c.lock(id).state === 'bye').length, outs = (list) => list.filter((id) => c.out(id)).length;
   const start = ids.filter((id) => !now.has(id)), sit = current.filter((id) => !chosen.has(id)), more = ids.length - usable.length, safer = outs(current.filter((id) => c.lock(id).state !== 'bye')) + bye - outs(ids);

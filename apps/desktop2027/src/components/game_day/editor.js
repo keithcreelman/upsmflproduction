@@ -108,7 +108,11 @@ export function OptimalDialog({model,edit,opener,redraw}){
   left.length?h('p',{class:'gd-callout is-warn'},h('b',null,'Nobody can fix this: '),left.join('; ')+'.'):null,
   unprojected.length?h('p',{class:'gd-soft'},'No projection for '+names(edit,unprojected)+'. '+(unprojected.length===1?'That counts':'They count')+' as not known, not as 0.'):null,
   helps.length?h('p',{class:'gd-soft'},'Would help after a roster move in Front Office: '+helps.join(', ')+'.'):null].filter(Boolean));
- const dlg=openDialog({title:'Optimal Lineup',returnFocus:opener,size:'large',body,actions:[{label:'Close',reason:'cancel'},...(list.length?[{label:'Add to my draft',variant:'pri',keepOpen:true,onClick:()=>{if(!on.size||result.check.state==='illegal')return;const n=on.size,next=result.slots;dlg.close('take');edit.stage(next,'Optimal Lineup');say(plural(n,'change')+' added to your draft. Nothing is sent.');redraw('gd-review');}}]:[])]});
+ const dlg=openDialog({title:'Optimal Lineup',returnFocus:opener,size:'large',body,actions:[{label:'Close',reason:'cancel'},...(list.length?[{label:'Add to my draft',variant:'pri',keepOpen:true,onClick:()=>{if(!on.size||result.check.state==='illegal')return;
+  // a game may have started while this was open: then nothing is added, and it says so here
+  const late=list.filter(c=>on.has(c.id)).flatMap(c=>[...c.out,...c.in]).filter(x=>edit.lock(x).state==='open'&&edit.lockNow(x).state!=='open');
+  if(late.length){problem.hidden=false;problem.replaceChildren(h('b',null,'Nothing was added. '),'A game has started since you opened this: '+names(edit,late)+'. Close it and open Optimal Lineup again.');return;}
+  const n=on.size,next=result.slots;dlg.close('take');edit.stage(next,'Optimal Lineup');say(plural(n,'change')+' added to your draft. Nothing is sent.');redraw('gd-review');}}]:[])]});
  if(list.length)work();return dlg;
 }
 

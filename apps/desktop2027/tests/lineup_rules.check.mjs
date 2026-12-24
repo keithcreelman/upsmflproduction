@@ -77,7 +77,7 @@ test('Optimal Lineup is the best legal lineup there is: 1,500 made-up teams, eve
   let locked = 0, beaten = 0, lost = 0, blind = 0; const kept = [];
   for (let seed = 1; seed <= 1500; seed++) {
     const w = madeUp(seed), on = new Set(ids(w.draft)), was = new Set(w.ctx.submitted);
-    const rows = w.players.map((p) => ({ ...p, points: w.points.get(p.id), risky: RISKY.includes(w.hurt.get(p.id)), must: p.status === 'active' && was.has(p.id) && !w.free(p), may: p.status === 'active' && p.bye !== WEEK && w.free(p) && (on.has(p.id) || !RISKY.includes(w.hurt.get(p.id))) }));
+    const rows = w.players.map((p) => ({ ...p, points: w.points.get(p.id), risky: RISKY.includes(w.hurt.get(p.id)), must: p.status === 'active' && was.has(p.id) && !w.leaves(p), may: p.status === 'active' && p.bye !== WEEK && (w.free(p) || (was.has(p.id) && w.leaves(p))) && (on.has(p.id) || !RISKY.includes(w.hurt.get(p.id))) }));
     const best = L.optimalLineup(w.draft, w.ctx), want = bruteBest(rows), of = (list) => { const s = list.map((id) => rows.find((r) => r.id === id)); return [s.length, -s.filter((r) => r.risky).length, -s.filter((r) => r.points === null).length, round(s.reduce((n, r) => n + (r.points ?? 0), 0))]; };
     assert.ok(want); if (!best) { assert.equal(want[0], -want[2], `seed ${seed}: only when nobody has a projection`); continue; }
     assert.deepEqual(of(best.starters).map((v) => v + 0), want.map((v) => round(v) + 0), `seed ${seed}`);
@@ -137,6 +137,15 @@ test('accepting any part of the suggestion: every subset on 700 made-up teams is
   if (process.env.SHOW) console.log({ subsets, sizes, tied });
   assert.ok(subsets > 8000, String(subsets)); assert.ok(sizes >= 8); assert.ok(tied > 100);
 });
+test('a starter with no NFL team can always be benched, and is never put in as if he had a game (TEST ENV, Dec 24)', () => {
+  const c = ctx({ set: { 106: { nflTeam: 'FA' } }, projected: (id) => (id === '106' ? 0 : id === '107' ? 12 : 10) }), was = lineup();
+  const swap = L.putPlayer(was, 's6', '107', c); assert.deepEqual([swap.ok, swap.slots.s6], [true, '107']); const out = L.putPlayer(was, 's6', null, c); assert.deepEqual([out.ok, out.slots.s6], [true, null]);
+  assert.equal(L.checkLineup(swap.slots, c).state, 'legal'); assert.equal(L.checkLineup(was, c).state, 'unconfirmed', 'leaving him in is still said');
+  const best = L.optimalLineup(was, c); assert.ok(!best.starters.includes('106') && best.starters.includes('107')); assert.equal(best.gain, 12); assert.equal(L.clearUnlocked(was, c).s6, null);
+  const d = L.stage(L.startDraft({ franchiseId: '0001', week: WEEK, slots: was }), swap.slots); assert.equal(L.revalidate(d, c).state, 'ok');
+  const add = ctx({ set: { 107: { nflTeam: 'FA' } }, projected: (id) => (id === '107' ? 99 : 10) }); assert.equal(L.putPlayer(was, 's6', '107', add).ok, false); assert.ok(!L.optimalLineup(was, add).starters.includes('107'));
+  const lost = ctx({ set: { 106: { nflTeam: 'NOG' } } }); assert.equal(L.putPlayer(was, 's6', null, lost).ok, false, 'a team missing from the games read is still held');
+});
 test('a change that needs another says so', () => {
   // The draft holds a player since moved to the taxi squad. Taking only the other change leaves him in, so it isn't legal, and the change that removes him is named.
   const c = ctx({ set: { 114: { status: 'taxi' } }, projected: (id) => (id === '113' ? 30 : 10) }), best = L.optimalLineup(lineup(), c), changes = L.suggestionChanges(lineup(), best.slots, c), fix = changes.find((x) => x.out.includes('114')), other = changes.find((x) => x.in.includes('113'));
@@ -160,7 +169,7 @@ test('picking a player for a slot: only what the rules allow, on 400 made-up tea
     const w = madeUp(seed), key = SPOT(Math.floor(w.r() * 18)), before = JSON.stringify(w.draft), here = w.draft[key], was = new Set(w.ctx.submitted), byId = new Map(w.players.map((p) => [p.id, p])), startedLegal = reallyLegal(w.draft, w);
     const list = L.choicesForSlot(w.draft, key, w.ctx); assert.equal(new Set(list.map((x) => x.playerId)).size, list.length);
     for (const p of w.players) {
-      if (ids(w.draft).includes(p.id)) continue; const r = L.putPlayer(w.draft, key, p.id, w.ctx), hereOpen = !here || w.free(byId.get(here)) || !was.has(here), next = [...ids(w.draft).filter((id) => id !== here || !hereOpen), p.id];
+      if (ids(w.draft).includes(p.id)) continue; const r = L.putPlayer(w.draft, key, p.id, w.ctx), hereOpen = !here || w.leaves(byId.get(here)) || !was.has(here), next = [...ids(w.draft).filter((id) => id !== here || !hereOpen), p.id];
       const can = p.status === 'active' && p.bye !== WEEK && (w.free(p) || was.has(p.id)) && seatable(next.map((id) => byId.get(id).pos)); assert.equal(r.ok, can, `seed ${seed} ${key} ${p.id} ${r.code}`); assert.equal(list.some((x) => x.playerId === p.id), can);
       if (!r.ok) { assert.deepEqual(r.slots, w.draft); assert.ok(r.why); continue; } assert.deepEqual(ids(r.slots).sort(), next.sort()); if (r.shifted.length) shifted++; else direct++; if (startedLegal) assert.ok(reallyLegal(r.slots, w), `seed ${seed}`);
     }

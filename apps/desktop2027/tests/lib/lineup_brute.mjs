@@ -50,5 +50,7 @@ export function madeUp(seed, { small = false } = {}) {
   const submitted = randomLineup(players.filter((p) => p.status === 'active'), r), free = (p) => p.bye === WEEK || ['OPN', 'LAT'].includes(p.nflTeam);
   // sometimes the owner has changes staged already: a few open spots given to other open players, or emptied
   const draft = { ...submitted }; if (r() < 0.5) for (const k of Object.keys(draft)) if (r() < 0.25) { const old = players.find((p) => p.id === draft[k]); if (old && !free(old)) continue; const used = Object.values(draft); const next = players.filter((p) => p.status === 'active' && p.bye !== WEEK && free(p) && !used.includes(p.id) && B4[Number(k.slice(1))].includes(p.pos)); draft[k] = pick([...next, { id: null }]).id; }
-  return { r, players, points, hurt, submitted, draft, free, ctx: { players, games: GAMES, week: WEEK, now: NOW, submitted: Object.values(submitted).filter(Boolean), projected: (id) => points.get(id) ?? null, injury: (id) => hurt.get(id) } };
+  // a player with no NFL team has no game to lock him: he can come out, though nobody can confirm he may go in
+  const leaves = (p) => free(p) || p.nflTeam === 'FA';
+  return { r, players, points, hurt, submitted, draft, free, leaves, ctx: { players, games: GAMES, week: WEEK, now: NOW, submitted: Object.values(submitted).filter(Boolean), projected: (id) => points.get(id) ?? null, injury: (id) => hurt.get(id) } };
 }

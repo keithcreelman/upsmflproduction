@@ -70,7 +70,7 @@ export function VerifiedGameDay(snapshot,id,area,state,set){
   const lastPlayed=[...Array(last)].map((_,i)=>last-i).find(w=>w!==week&&lineupsOf(snapshot,w).some(r=>r.franchiseId===id)),go=lastPlayed?h('button',{type:'button',class:'ubtn',id:'gd-last',on:{click:()=>set({week:lastPlayed,opponent:null},'gd-week')}},'See your Week '+lastPlayed+' lineup'):null;
   // draw again when the next kickoff passes, so a lock never waits for the next refresh
   const kicks=Object.values(model.games??{}).map(g=>g.kickoff*1000).filter(k=>k>model.now),wait=kicks.length?Math.min(...kicks)-model.now:null;
-  if(wait!==null&&wait<21600000)alarm=setTimeout(()=>{if(host.isConnected)whenDialogsClose(()=>{if(host.isConnected)draw();});},wait+1000);
+  if(wait!==null)alarm=setTimeout(()=>{if(host.isConnected)whenDialogsClose(()=>{if(host.isConnected)draw();});},Math.min(wait+1000,21600000));   // a kickoff more than 6 hours off: drawn again then, which sets the next one
   const now=rosters?.data?.week??null,goWeek=w=>{const change=w===now?{tab:'week',week:w,opponent:null}:{tab:'ahead',ahead:w};if(area==='Lineup')set(change,w===now?'gd-tab:week':'gd-ahead:'+w);else{set(change);location.hash=sectionHref('game-day','Lineup');}};
   const toWeek=(w,label)=>h('button',{type:'button',class:'ubtn pri',id:'gd-to-week',on:{click:()=>goWeek(w)}},label);
   /** Why there is no lineup here, when there isn't one. */
