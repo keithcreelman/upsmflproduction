@@ -10,7 +10,7 @@ import {playerIndex,searchKey} from '../../data/player_index.js';
 import {DRAFT_BOOK} from '../../data/draft_book.js';
 import {ROOKIE_SCHEDULE,plural,POSITIONS,snapshotDateLabel,timeLabel} from '../../format/index.js';
 import {seasonLines,slotLabel} from './draft_model.js';
-import {pastPicks,byRound,bySlot,ownerRows,ownerByRound,pickTrades,draftsIn,earnedName,GROUPS} from './history_model.js';
+import {pastPicks,byRound,bySlot,ownerRows,ownerByRound,pickTrades,draftsIn,earnedName,earnerOf,GROUPS} from './history_model.js';
 import {team,fname,fact,spoken,select,search,heading,quiet,button,StackTable,madeByCell,playerName,ownerName} from './bits.js';
 const f1=n=>n==null?null:n.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
 const chip=pos=>pos?PositionChip(pos):null;
@@ -24,9 +24,9 @@ const totalCell=p=>p.total!==null?h('b',null,f1(p.total)):quiet(p.due<3?'Not fin
 const how=()=>h('details',{class:'player-how'},h('summary',null,'How these numbers work'),Note('Points are MFL’s, by UPS scoring, for the player’s first three NFL seasons after the draft, whatever team had the player. They cover the regular season and the UPS playoffs, and add up only the weeks above zero.'),Note('A game is a week above zero. RB6 means only five backs had more points that season. A UPS start is a week any UPS team had the player in its lineup, even with no NFL game played.'),Note('The middle total is the one with half the picks above it and half below. A spot has at most one pick a year, so a few players move it a lot.'));
 const spots=p=>slotLabel(p);
 /** Who earned a pick, under that season's name, and whether the trades on record explain how it got to the team that used it. */
-const earnedCell=p=>p.round===ROOKIE_SCHEDULE.rounds?quiet('Random draw'):!p.earnedBy?quiet('Not recorded'):h('span',{class:'dr-from'},p.earnedBy===p.franchiseId&&!p.ownerChanged?quiet('Same team'):earnedName(DRAFT_BOOK,p),
+const earnedCell=p=>p.round===ROOKIE_SCHEDULE.rounds?quiet('Random draw'):!earnerOf(DRAFT_BOOK,p)?quiet('Not recorded'):h('span',{class:'dr-from'},p.earnedBy===p.franchiseId&&!p.ownerChanged?quiet('Same team'):earnedName(DRAFT_BOOK,p),
  p.ownerChanged?h('small',{class:'muted'},'same team, earlier owner'):null,p.untraced?h('small',{class:'muted'},'how it moved isn’t recorded'):null);
-const cameFrom=p=>!p.earnedBy?quiet('Not recorded'):h('span',{class:'dr-from'},p.ownerChanged?'Came with the team':p.earnedBy===p.franchiseId?'Their own':'From '+earnedName(DRAFT_BOOK,p),
+const cameFrom=p=>!earnerOf(DRAFT_BOOK,p)?quiet('Not recorded'):h('span',{class:'dr-from'},p.ownerChanged?'Came with the team':p.earnedBy===p.franchiseId?'Their own':'From '+earnedName(DRAFT_BOOK,p),
  p.ownerChanged?h('small',{class:'muted'},'earned as '+earnedName(DRAFT_BOOK,p)):null,p.untraced?h('small',{class:'muted'},'how it moved isn’t recorded'):null);
 export function PastDrafts(snapshot,id){
  const history=pastPicks(snapshot.draft.history,DRAFT_BOOK),lines=seasonLines(snapshot.draft.history),index=playerIndex(snapshot),owners=ownerRows(history,DRAFT_BOOK??{former:{}});let year=(lines.find(l=>DRAFT_BOOK&&l.year<=DRAFT_BOOK.through-2)??lines[1]??lines[0]).year,who='all',pos='all',query='',shown=72;

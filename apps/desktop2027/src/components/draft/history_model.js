@@ -6,7 +6,12 @@ export const GROUP=Object.freeze({QB:'QB',RB:'RB',WR:'WR',TE:'TE',DL:'DL',LB:'LB
 export const GROUPS=Object.freeze(['QB','RB','WR','TE','DL','LB','DB','PK and PN']);
 const keyOf=p=>p.year+'-'+p.round+'-'+p.slot;
 /** The team that earned a pick, under the name it had in the season that earned it: the one before the draft. null when the record can't say. */
-export const earnedName=(book,p)=>p.earnedBy?book.teams[p.year-1][p.earnedBy][0]:null;
+export const earnedName=(book,p)=>p.earnedBy?book?.teams?.[p.year-1]?.[p.earnedBy]?.[0]??null:null;
+/** {name, kept}: that name, and whether the same owner still had the team at the draft, told by owner and never by comparing names. null when either season isn't on record. */
+export function earnerOf(book,p){
+ const name=earnedName(book,p),was=book?.teams?.[p.year-1]?.[p.earnedBy]?.[1],then=book?.teams?.[p.year]?.[p.earnedBy]?.[1];
+ return name&&was&&then?{name,kept:was===then}:null;
+}
 /** The league's recorded picks, each with its owner and its seasons from the longer record. seasons: [[points, weeks scored, weeks started, position finish] | null, x3].
  *  untraced: the trades on record don't lead from the team that earned it to the team that used it. ownerChanged: the same team used it, under a new owner.
  *  due: how many of its three rookie seasons are over. total: three-season points, only when all three are on record. */
@@ -14,8 +19,8 @@ export function pastPicks(history,book){
  const more=new Map((book?.picks??[]).map(p=>[keyOf(p),p]));
  return history.map(p=>{
   const m=more.get(keyOf(p)),seasons=m?.seasons??[null,null,null],due=book?Math.max(0,Math.min(3,book.through-p.year+1)):0;
-  return {...p,label:slotLabel(p),pos:draftPosition(p.position),franchiseId:p.franchiseId??m?.franchiseId??null,teamName:p.teamName??(m?.franchiseId?book.teams[p.year][m.franchiseId][0]:null),owner:m?.owner??p.todaysTeamId??null,
-   earnedBy:m?.earnedBy??null,moves:m?.moves??null,untraced:Boolean(m?.untraced),ownerChanged:Boolean(m?.earnedBy)&&m.earnedBy===m.franchiseId&&book.teams[p.year-1][m.earnedBy][1]!==book.teams[p.year][m.earnedBy][1],seasons,due,total:seasons.every(Boolean)?Math.round(seasons.reduce((n,s)=>n+s[0],0)*10)/10:null};
+  return {...p,label:slotLabel(p),pos:draftPosition(p.position),franchiseId:p.franchiseId??m?.franchiseId??null,teamName:p.teamName??(m?.franchiseId?book.teams[p.year]?.[m.franchiseId]?.[0]??null:null),owner:m?.owner??p.todaysTeamId??null,
+   earnedBy:m?.earnedBy??null,moves:m?.moves??null,untraced:Boolean(m?.untraced),ownerChanged:Boolean(m?.earnedBy)&&m.earnedBy===m.franchiseId&&earnerOf(book,m)?.kept===false,seasons,due,total:seasons.every(Boolean)?Math.round(seasons.reduce((n,s)=>n+s[0],0)*10)/10:null};
  });
 }
 export function median(list){if(!list.length)return null;const s=[...list].sort((a,b)=>a-b),m=s.length>>1;return s.length%2?s[m]:Math.round((s[m-1]+s[m])*5)/10;}
