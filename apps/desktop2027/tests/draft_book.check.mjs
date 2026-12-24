@@ -6,12 +6,14 @@ import {readFileSync} from 'node:fs';
 import {APP} from './lib/files.mjs';
 import {itemOf,tradeRow,readPickTrades,pickTradesText,OUTPUT} from '../scripts/build_pick_trades.mjs';
 import {readBookSources,bookFrom,bookModule,seasonOf} from '../scripts/lib/draft_book_snapshot.mjs';
+import {isHeld} from '../scripts/lib/ownership_register.mjs';
+import {HELD_TEAM} from '../src/components/league/history_model.js';
 import {earnersOf} from '../scripts/lib/pick_earners.mjs';
 import {HANDOFFS,changesFrom} from '../scripts/lib/ownership_handoffs.mjs';
 import {readPlayoffHistory} from '../scripts/lib/playoffs_history_snapshot.mjs';
 import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
 import {SECRET_PATTERNS,NETWORK_CODE_PATTERNS} from '../scripts/deploy_private.mjs';
-import {pastPicks,median,byRound,bySlot,ownerRows,ownerByRound,groupCounts,sixOrders,sixPlaces,pickTrades,draftsIn,earnedName} from '../src/components/draft/history_model.js';
+import {pastPicks,median,byRound,bySlot,ownerRows,ownerByRound,groupCounts,sixOrders,sixPlaces,pickTrades,draftsIn,earnedName,earnerOf} from '../src/components/draft/history_model.js';
 import {DRAFT_BOOK} from '../src/data/draft_book.js';
 const raw=readBookSources(APP),B=bookFrom(raw,2026),snapshot=readPinnedProjection(APP),picks=pastPicks(snapshot.draft.history,B);
 // Who made each 2026 pick, by MFL's official draft results.
@@ -61,7 +63,7 @@ test('points add up: every total is the sum of three recorded seasons, against t
  let n=0;for(const p of picks.filter(p=>p.total!==null)){const r=raw.history.picks.find(x=>x.season===p.year&&x.round===p.round&&x.slot===p.slot);assert.ok(Math.abs(p.total-(r.points_y1+r.points_y2+r.points_y3))<.2,p.year+' '+p.label);n++;}
  assert.ok(n>700);assert.deepEqual([median([]),median([3]),median([1,9,2]),median([1,2,3,10])],[null,3,2,2.5]);
 });
-const PH=readPlayoffHistory(APP),plainName=v=>String(v).replace(/[^\x20-\x7e\u00c0-\u024f]/g,'').replace(/\s+/g,' ').trim(),regName=(y,id)=>plainName(reg.rows.find(r=>r.season===y&&r.franchise_id===id).team_name);
+const PH=readPlayoffHistory(APP),plainName=v=>String(v).replace(/[^\x20-\x7e\u00c0-\u024f]/g,'').replace(/\s+/g,' ').trim(),regName=(y,id)=>{const n=plainName(reg.rows.find(r=>r.season===y&&r.franchise_id===id).team_name);return isHeld(n)?HELD_TEAM:n;};
 test('earned by: every pick in Rounds 1 to 5 names the team that earned it, the same one Playoffs names; 1.04 in 2026 is a known chain',()=>{
  const earned=B.picks.filter(p=>p.round<6),playoffs=PH.seasons.flatMap(s=>(s.draft?.rows??[]).map(r=>[s.season+1,r]));
  assert.deepEqual(earned.filter(p=>!p.earnedBy).map(p=>p.year+' '+p.round+'.'+p.slot),[]);assert.ok(playoffs.length>=12*14);
@@ -85,6 +87,12 @@ test('earned by, in words: every pick shows the team name of the season that ear
  // twelve changes of owner between a season and its draft since 2012, five rounds each
  assert.equal(changed,60);
  assert.equal(earnedName(B,picks.find(p=>p.year===2025&&p.round===1&&p.slot===6)),'The Main Event Mafia');
+});
+test('earned by with a season or a team missing from the book is not recorded, never an error and never today’s name',()=>{
+ const p={year:2025,earnedBy:'0006',franchiseId:'0010'};assert.deepEqual(earnerOf(B,p),{name:'The Main Event Mafia',kept:false});assert.equal(earnerOf(B,{...p,earnedBy:'0010'}).kept,true);
+ for(const cut of [t=>delete t[2024],t=>delete t[2025],t=>delete t[2024]['0006'],t=>delete t[2025]['0006']]){const b=structuredClone(B);cut(b.teams);assert.equal(earnerOf(b,p),null);}
+ assert.equal(earnerOf(null,p),null);assert.equal(earnerOf(B,{...p,earnedBy:null}),null);
+ const b=structuredClone(B);delete b.teams[2024];assert.ok(pastPicks(snapshot.draft.history,b).filter(p=>p.year===2025).every(p=>p.ownerChanged===false));
 });
 test('2015 Rounds 2 to 5 and 2018 Round 4 weren’t in the usual order: the dated trades say who earned each pick',()=>{
  // Read by hand from the trade log. 2015: 0003’s own picks end at the team that used slot 3, 0005’s at the team that used slot 4.

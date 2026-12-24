@@ -8,10 +8,14 @@ import {APP,srcFiles,read} from './lib/files.mjs';
 import {readHistorySources,historyFrom,historyModule,HISTORY_SOURCES} from '../scripts/lib/playoffs_history_snapshot.mjs';
 import {readTrades} from '../scripts/build_first_round_trades.mjs';
 import {holderAt,trailOf,weekEnds,weekStarts} from '../src/data/playoffs_picks.js';
+import {isHeld} from '../scripts/lib/ownership_register.mjs';
+import {HELD_TEAM} from '../src/components/league/history_model.js';
 import {PLAYOFF_HISTORY} from '../src/data/playoffs_history.js';
 const raw=readHistorySources(APP),SEASON=2026,H=historyFrom(raw,SEASON),IDS=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0')),YEARS=Array.from({length:16},(_,i)=>2010+i);
 const reg=raw.register,alias=n=>reg.owner_aliases[n]??n,ownerOf=(year,id)=>{const r=reg.rows.filter(r=>r.season===year&&r.franchise_id===id);assert.equal(r.length,1,year+' '+id+' has one owner');return alias(r[0].owner);};
 const of=year=>H.seasons.find(s=>s.season===year),plain=s=>s.replace(/[^\x20-\x7e\u00c0-\u024f]/g,'').replace(/\s+/g,' ').trim(),copy=()=>structuredClone(raw);
+// Two old names wait for the commissioner's word: neutral words stand in for them.
+const shown=v=>isHeld(plain(v))?HELD_TEAM:plain(v);
 
 test('every season 2010 to 2025 has exactly one champion and one runner-up, and both match the register',()=>{
  assert.deepEqual(H.seasons.map(s=>s.season),YEARS);assert.equal(reg.finals.length,YEARS.length);
@@ -19,7 +23,7 @@ test('every season 2010 to 2025 has exactly one champion and one runner-up, and 
   const s=of(year),f=reg.finals.filter(f=>f.season===year);assert.equal(f.length,1);
   assert.equal(s.champion.franchiseId,f[0].champion_franchise_id);assert.equal(s.champion.owner,f[0].champion);assert.equal(alias(s.champion.owner),ownerOf(year,s.champion.franchiseId));
   assert.equal(s.runnerUp.franchiseId,f[0].runner_up_franchise_id);assert.equal(alias(f[0].runner_up),ownerOf(year,s.runnerUp.franchiseId));
-  assert.equal(s.teams[s.champion.franchiseId].name,plain(f[0].champion_team));assert.equal(s.teams[s.runnerUp.franchiseId].name,plain(f[0].runner_up_team));
+  assert.equal(s.teams[s.champion.franchiseId].name,shown(f[0].champion_team));assert.equal(s.teams[s.runnerUp.franchiseId].name,shown(f[0].runner_up_team));
   assert.deepEqual(s.score,f[0].score);
   const final=s.sides.championship.games.find(g=>g.id==='final');assert.deepEqual(final.slots.map(x=>x.id).sort(),[s.champion.franchiseId,s.runnerUp.franchiseId].sort());
   assert.equal(final.slots.find(x=>x.id===s.champion.franchiseId).points,f[0].score[0]);
@@ -38,7 +42,7 @@ test('every franchise has an owner, a team name and a link to today’s team by 
  for(const year of [...YEARS,SEASON]){
   const teams=year===SEASON?H.teams:of(year).teams;assert.deepEqual(Object.keys(teams).sort(),IDS);
   for(const id of IDS){const who=ownerOf(year,id),row=reg.rows.find(r=>r.season===year&&r.franchise_id===id);
-   assert.equal(teams[id].name,plain(row.team_name));assert.equal(teams[id].today,IDS.find(x=>ownerOf(SEASON,x)===who)??null,year+' '+id);}
+   assert.equal(teams[id].name,shown(row.team_name));assert.equal(teams[id].today,IDS.find(x=>ownerOf(SEASON,x)===who)??null,year+' '+id);}
  }
 });
 test('every change of owner is covered: before it the franchise belongs to its earlier owner, never to today’s',()=>{

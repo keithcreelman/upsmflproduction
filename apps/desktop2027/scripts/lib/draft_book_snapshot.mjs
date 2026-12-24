@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {PINS} from './source_pins.mjs';
 import {DRAFT_SOURCES} from './draft_snapshot.mjs';
-import {REGISTER_PIN,ownershipFrom,plainTeamName} from './ownership_register.mjs';
+import {REGISTER_PIN,ownershipFrom,shownTeamName} from './ownership_register.mjs';
 import {HISTORY_SOURCES} from './playoffs_history_snapshot.mjs';
 import {earnersOf,pickRefs} from './pick_earners.mjs';
 import {changesFrom} from './ownership_handoffs.mjs';
@@ -29,7 +29,7 @@ const SLOT_OF={1:12,2:11,3:10,4:9,5:7,6:8,7:1,8:2,9:3,10:4,11:5,12:6};
 /** raw: {history, prospects, register, trades, results, finishes}. season: the one being played. */
 export function bookFrom(raw,season){
  const own=ownershipFrom(raw.register,season),alias=raw.register.owner_aliases??{},person=n=>Object.hasOwn(alias,n)?alias[n]:n;
- const rows=raw.register.rows.map(r=>({season:r.season,id:r.franchise_id,name:plainTeamName(r.team_name),who:person(r.owner)})),at=new Map(rows.map(r=>[r.season+'|'+r.id,r])),FR=[...new Set(rows.map(r=>r.id))].sort();
+ const rows=raw.register.rows.map(r=>({season:r.season,id:r.franchise_id,name:shownTeamName(r.team_name),who:person(r.owner)})),at=new Map(rows.map(r=>[r.season+'|'+r.id,r])),FR=[...new Set(rows.map(r=>r.id))].sort();
  // Owners who have left: x1, x2 ... in the order they joined, with every season and team name they had.
  const past=new Map();
  for(const r of [...rows].sort((a,b)=>a.season-b.season||a.id.localeCompare(b.id)))if(!own.todaysTeam(r.season,r.id)){if(!past.has(r.who))past.set(r.who,{key:'x'+(past.size+1),teams:[]});past.get(r.who).teams.push([r.season,r.id,r.name]);}

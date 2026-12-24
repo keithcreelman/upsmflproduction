@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {SIM_FRANCHISES} from '../../src/data/sim_franchises.js';
 import {PINS} from './source_pins.mjs';
-import {readOwnership,plainTeamName} from './ownership_register.mjs';
+import {readOwnership,plainTeamName,shownTeamName} from './ownership_register.mjs';
 const refuse=why=>{throw Error('Postseason snapshot refused: '+why);};
 const IDS=new Set(SIM_FRANCHISES.map(f=>f.id));
 const LAST_WEEK=17;
@@ -103,8 +103,8 @@ export function reconcileChampions(raw,season,ownership){
   if(!teamName)refuse('champion team name of '+year);
   const bracket=asList(raw.brackets?.brackets?.[year]?.seeds).filter(s=>s.final_finish===1);
   if(bracket.length>1||(bracket.length&&(bracket[0].franchise_id!==winners[0]||plainName(bracket[0].franchise_name)!==teamName)))refuse('records disagree on the champion of '+year);
-  const recorded=ownership.champion(year);if(recorded.franchiseId!==winners[0]||recorded.teamName!==teamName)refuse('the ownership register disagrees on the champion of '+year);
-  rows.push({year,franchiseId:winners[0],teamName,sources:bracket.length?2:1});
+  const recorded=ownership.champion(year);if(recorded.franchiseId!==winners[0]||recorded.teamName!==shownTeamName(teamName))refuse('the ownership register disagrees on the champion of '+year);
+  rows.push({year,franchiseId:winners[0],teamName:shownTeamName(teamName),sources:bracket.length?2:1});
  }
  return {rows};
 }
