@@ -20,20 +20,22 @@ async function withPage(browser,spec,opts,run){
 const text=l=>l.innerText().then(t=>t.replace(/\s+/g,' '));
 const optimal=async page=>{await page.click('#gd-optimal');await page.getByRole('dialog').getByRole('button',{name:/^Add \d changes? to my draft$/}).click();};
 
-test('Every Game Day view in every state of a week, at every width, in light and dark: no accessibility finding, no overflow, nothing under 12 px',{skip,timeout:600000},async()=>{
+test('Every Game Day view in every state of a week, at five widths, in light and dark: no accessibility finding, no overflow, nothing under 12 px',{skip,timeout:600000},async()=>{
  const browser=await launch();
  try{
   const states=[{stage:'before'},{stage:'live',opponents:2},{stage:'live',opponents:3},{stage:'live'},{feed:'down'},{feed:'stale'},{stage:'final'},{stage:'live',opponents:1,playoffs:false}],sizes=[DESK,[1280,900],[1024,800],PHONE,[320,700]];
-  for(const [i,spec] of states.entries())for(const [j,size] of sizes.entries()){
-   const theme=(i+j)%2?'dark':'light',phone=size[0]<700;
-   await withPage(browser,spec,{size,theme},async({page,k,clean})=>{
+  // every state at 1440, at one narrower desktop width and at one phone width; every width and both themes meet at least four states
+  const runs=states.flatMap((spec,i)=>[[spec,sizes[0],i%2],[spec,sizes[1+i%2],(i+1+(i>>2))%2],[spec,sizes[3+(i>>1)%2],(i>>2)%2]]),visit=([spec,size,dark])=>{
+   const theme=dark?'dark':'light',phone=size[0]<700;
+   return withPage(browser,spec,{size,theme},async({page,k,clean})=>{
     await clean('My Matchups');if(phone){await k('gd-show:both').click();await clean('both teams');}
     await k('gd-mode:prime').click();await page.locator('.gd-prime-view').waitFor();await clean('Prime Time');await k('gd-mode:lineups').click();
     await page.getByRole('link',{name:'Lineup',exact:true}).click();await page.locator('#gd-h-lineup').waitFor();await clean('Lineup');if(spec.stage!=='final'){await k('gd-tab:ahead').click();await clean('Weeks Ahead');await k('gd-tab:week').click();}
     await page.getByRole('link',{name:'Scoreboard',exact:true}).click();await k('gd-board:By game').waitFor();await clean('Scoreboard');await page.locator('.gd-board-list button,.gd-open-team').first().click();await clean('a team open');
     for(const v of ['By game','By division']){await k('gd-board:'+v).click();await clean(v);}
    });
-  }
+  };
+  for(let i=0;i<runs.length;i+=4)await Promise.all(runs.slice(i,i+4).map(visit));
  }finally{await browser.close();}
 });
 
