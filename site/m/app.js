@@ -11,7 +11,7 @@
   // and the ?v= cache-buster in index.html — bump all three together on each
   // ship. The boot-time checkForUpdate() compares this to the DEPLOYED
   // version.json and surfaces a reload banner when a stale cache is detected.
-  var BUILD = "2026.12.23.1";
+  var BUILD = "2026.12.23.2";
   var WORKER_BASE_DEFAULT = "https://upsmflproduction.keith-creelman.workers.dev";
   var LEAGUE_ID_DEFAULT = "74598";
 
@@ -276,6 +276,7 @@
     rosters: null,
     salaries: null,
     salaryAdjustments: null,
+    capRoom: undefined,       // /api/cap-room: charges MFL doesn't have yet; undefined = not asked yet, null = couldn't be read
     players: null,
     tradeBait: null,
     tradeBaitNotes: null,     // { [pid]: "note text" } for viewer's franchise
@@ -1404,12 +1405,17 @@
       fetchJson(mflExportUrl("playerScores", { W: "ALL" })).catch(function () { return null; }),
       fetch(workerUrl("/api/current-lineup-week"), { mode: "cors", credentials: "omit" })
         .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; }),
+      // [25] every team's confirmed, on-hold and not-verified charges (Effective Cap Room; front_office_cap.js).
+      fetch(workerUrl("/api/cap-room") + "?L=" + encodeURIComponent(state.ctx.leagueId) + "&YEAR=" + encodeURIComponent(state.ctx.year), { mode: "cors", credentials: "omit" })
+        .then(function (r) { return r.ok ? r.json() : null; })
         .catch(function () { return null; })
     ]); }).then(function (results) {
       state.league = results[0];
       state.rosters = results[1];
       state.salaries = results[2];
       state.salaryAdjustments = results[3];
+      state.capRoom = results[25] && results[25].teams ? results[25] : null;
       state.players = results[4];
       // Taxi-contract fallback (mirror of
       // site/rosters/roster_workbench.js repairTaxiContractFallbacks).

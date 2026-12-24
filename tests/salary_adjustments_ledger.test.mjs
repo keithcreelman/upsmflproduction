@@ -19,6 +19,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { makeD1 } from "./fixtures/d1_sqlite.mjs";
+import { waivedSettlement } from "../worker/src/waived_settlements.js";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 await import("./fixtures/register_md_loader.mjs");
 const worker = (await import("../worker/src/index.js")).default;
@@ -182,7 +183,7 @@ test("review: a trade that moved cap dollars with no settlement on MFL is report
   t.equal(u[0].traded_salary.join(), "$10K traded salary");
 });
 
-test("a half-posted settlement (Gride's −$10K, L.A. Looks' +$10K held) finds its trade and names the held half", async () => {
+test("a half-posted settlement (Gride's −$10K) finds its trade; L.A. Looks' waived +$10K is recorded as waived, never pending", async () => {
   ADJ_PAYLOAD = withGrideHalf();
   try {
     const { body: b2 } = await ledger();
@@ -194,14 +195,34 @@ test("a half-posted settlement (Gride's −$10K, L.A. Looks' +$10K held) finds i
     t.equal(g.trade.counterparty_name, "L.A. Looks");
     t.equal(g.trade.traded_at_iso, "2026-07-22T18:52:47.000Z");
     t.ok(g.trade.legs.find((l) => l.to_fid === "0003").assets.some((a) => a.label === "$10K traded salary"), "Gride received the $10K");
-    t.equal(JSON.stringify(g.trade.partial), JSON.stringify({ pending_fid: "0001", pending_name: "L.A. Looks", pending_amount: 10000 }));
+    t.equal(g.trade.partial, null, "nothing is held on it");
     t.equal(b2.review.unsettled_traded_salary.length, 0, "no longer 'never settled'");
     const p = b2.review.partially_settled_traded_salary;
-    t.equal(p.length, 1);
-    t.equal(p[0].posted.franchise_name, "Gride"); t.equal(p[0].posted.amount, -10000);
-    t.equal(p[0].pending.franchise_name, "L.A. Looks"); t.equal(p[0].pending.amount, 10000);
+    t.equal(p.length, 0, "not pending");
+    const w = b2.review.waived_traded_salary;
+    t.equal(w.length, 1);
+    t.equal(w[0].posted.franchise_name, "Gride"); t.equal(w[0].posted.amount, -10000);
+    t.equal(w[0].waived.franchise_name, "L.A. Looks"); t.equal(w[0].waived.amount, 10000); t.equal(w[0].waived_on, "2026-12-23");
+    t.equal(y.by_fid["0001"].trade, 0, "no charge to L.A. Looks");
     const others = y.rows.filter((r) => r.type === "trade" && r.id !== "mfl:61");
     t.ok(others.every((r) => r.trade.matched && !r.trade.partial), "the 8 two-sided settlements are untouched");
+  } finally { ADJ_PAYLOAD = FX.salaryAdjustments; }
+});
+
+test("the waiver covers one trade only: any other half-posted settlement is still pending", async () => {
+  const half = { pending_fid: "0001", pending_amount: 10000 };
+  t.equal(waivedSettlement("2026", 1784746367, half).audit_id, "A01");
+  for (const [s, u, h] of [[2027, 1784746367, half], [2026, 1784746368, half], [2026, 1784746367, { ...half, pending_fid: "0003" }], [2026, 1784746367, { ...half, pending_amount: 9000 }], [2026, 1784746367, null]])
+    t.equal(waivedSettlement(s, u, h), null, JSON.stringify([s, u, h]));
+  // drop one side of a different, fully settled trade: it is reported as pending, not waived
+  const src = FX.salaryAdjustments.salaryAdjustments, rows = src.salaryAdjustment;
+  const cut = rows.find((r) => /\(trade_20261174\)/.test(r.description) && Number(r.amount) > 0);
+  ADJ_PAYLOAD = { ...FX.salaryAdjustments, salaryAdjustments: { ...src, salaryAdjustment: rows.filter((r) => r !== cut) } };
+  try {
+    const { body: b } = await ledger();
+    const p = b.review.partially_settled_traded_salary;
+    t.equal(p.length, 1); t.equal(p[0].pending.amount, Number(cut.amount)); t.ok(!("waived_on" in p[0]), "same shape as before");
+    t.equal(b.review.waived_traded_salary.length, 0);
   } finally { ADJ_PAYLOAD = FX.salaryAdjustments; }
 });
 

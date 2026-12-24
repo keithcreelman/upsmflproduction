@@ -107,7 +107,7 @@ test("WRITES: while 2026 is active a request naming 2027 is refused and 2026 is 
 test("a pickup made in January can be extended", () => {
   t.equal(extension("2027-01-02T14:00:00Z", "2027-01-20T14:00:00Z", 2026).in_window, true);
 });
-knownGap("an auction fine saved in 2026 for the 2027 cap is picked up for posting once 2027 is the season", async () => {
+test("an auction fine saved in 2026 for the 2027 cap is picked up for posting once 2027 is the season", async () => {
   const db = makeD1(); applyMigrations(db, ["0097_faa_nom_compliance.sql"]);
   const cols = { penalty_id: "x", season: 2026, league_id: "74598", fid: "0001", et_day: "2026-07-26", offense_no: 1, amount_k: 3, applies_to_season: 2027 };
   const need = db.raw.prepare("PRAGMA table_info(ups_faa_nom_penalties)").all().filter((c) => c.notnull && c.dflt_value == null && !(c.name in cols));
@@ -121,6 +121,6 @@ knownGap("an auction fine saved in 2026 for the 2027 cap is picked up for postin
   t.equal(await ids(2027), "x");
 });
 
-test("the gap above was really exercised", () => { t.equal(gaps.length, 1); t.equal(setup, "control"); });
+test("no known gap is left, and the fine test above really read the table", () => { t.equal(gaps.length, 0); t.equal(setup, "control"); });
 await run("season_boundaries");
 for (const g of gaps) console.log("  gap · " + g);
