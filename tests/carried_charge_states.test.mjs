@@ -12,7 +12,7 @@ import { callWorker, quiet } from "./fixtures/worker_harness.mjs";
 import { league, unix } from "./fixtures/carried_league.mjs";
 import { TEAMS, each, frontOffice, phoneCapAdj } from "./fixtures/carried_screens.mjs";
 import { t, test, run } from "./fixtures/mini_test.mjs";
-import { carriedState, carriedCuts, carriedFines, CARRIED_STATE_LABEL, REVIEW_WAIT_MS, readCarriedDrops, sendCarriedCharges } from "../worker/src/carried_charges.js";
+import { withOtherLists, carriedState, carriedCuts, carriedFines, CARRIED_STATE_LABEL, REVIEW_WAIT_MS, readCarriedDrops, sendCarriedCharges } from "../worker/src/carried_charges.js";
 import { salaryAdjList } from "../worker/src/salary_adj_send.js";
 import { readAdjustments } from "../worker/src/trade_cap_authority.js";
 quiet();
@@ -28,6 +28,9 @@ const KINDS = [
   { name: "fine", post: (L, b) => L.postFines("2027", b), id: FINE, fid: "0012", amount: 3000, col: "mfl_adj_note", table: "ups_faa_nom_penalties", where: "penalty_id = '2026|74598|0012|2026-07-28|2027'" },
 ];
 const record = (L, K) => ({ ...L.db.prepare(`SELECT posted_to_mfl AS posted, posted_at_utc AS at, ${K.col} AS note FROM ${K.table} WHERE ${K.where}`).get() });
+// Naming a charge the way a person does: the needs_check entry they were shown, sent back.
+const shown = async (L, K) => (await K.post(L, { dry_run: true })).needs_check.filter((x) => (x.id || x.ledger_key) === K.id);
+const say = (L, K) => ({ id: K.id, sent_at: record(L, K).at || "" });
 const onMfl = (L, K) => L.adj[2027].filter((r) => r.franchise_id === K.fid && Number(r.amount) === K.amount).length;
 // The state, as each of the places that show it says it: the poster's dry run, the next-season list, the ledger tab's route
 // and the season list. They must agree, so this returns one answer or fails.
@@ -174,21 +177,22 @@ test("8. a lost answer: if MFL has it, the next run records it; if not, nobody r
 test("9. a person who checked can send an unknown one again, once, and not while the first send may still be running", async () => {
   for (const K of KINDS) {
     const L = on27(); L.answer = "never arrived"; await K.post(L);
-    await K.post(L, { reviewed_ids: [K.id] }); t.equal(L.imports.length, 1, "too soon");
+    await K.post(L, { reviewed_ids: [say(L, K)] }); t.equal(L.imports.length, 1, "too soon");
     const old = new Date(Date.now() - REVIEW_WAIT_MS - 1000).toISOString();
     L.db.prepare(`UPDATE ${K.table} SET posted_at_utc = ? WHERE ${K.where}`).run(old);
     await K.post(L, { reviewed_ids: ["something-else"] }); t.equal(L.imports.length, 1);
-    await Promise.all([K.post(L, { reviewed_ids: [K.id] }), K.post(L, { reviewed_ids: [K.id] })]);
+    await Promise.all([K.post(L, { reviewed_ids: [say(L, K)] }), K.post(L, { reviewed_ids: [say(L, K)] })]);
     t.equal(onMfl(L, K), 1); t.equal(L.imports.length, 2); t.equal(await stateOf(L, K), "reconciled/one_match/");
     L.db.prepare(`UPDATE ${K.table} SET posted_at_utc = ? WHERE ${K.where}`).run(old);
     const was = record(L, K);
-    await K.post(L, { reviewed_ids: [K.id] }); t.equal(L.imports.length, 2, "naming it never gets past a charge that is on the list"); t.deepEqual(record(L, K), was);
+    await K.post(L, { reviewed_ids: [say(L, K)] }); t.equal(L.imports.length, 2, "naming it never gets past a charge that is on the list"); t.deepEqual(record(L, K), was);
     // Recorded as sent, and MFL's list lost it: a person can send it again, once, and a change in between stops it.
     const G = on27(); await K.post(G); G.adj[2027] = []; G.db.prepare(`UPDATE ${K.table} SET posted_at_utc = ? WHERE ${K.where}`).run(old); t.equal(record(G, K).posted, 1);
     await K.post(G); t.equal(G.imports.length, 1, "never by itself");
-    await Promise.all([K.post(G, { reviewed_ids: [K.id] }), K.post(G, { reviewed_ids: [K.id] })]); t.equal(onMfl(G, K), 1); t.equal(G.imports.length, 2); t.equal(record(G, K).posted, 1);
+    const lost = await shown(G, K); t.deepEqual(lost.map((x) => x.reason), ["not_on_mfl_list"], "a dry run lists it, ready to send back");
+    await Promise.all([K.post(G, { reviewed_ids: lost }), K.post(G, { reviewed_ids: lost })]); t.equal(onMfl(G, K), 1); t.equal(G.imports.length, 2); t.equal(record(G, K).posted, 1);
     // On hold, naming it does nothing.
-    const H = on27({ unset: true }); await K.post(H, { reviewed_ids: [K.id] }); t.deepEqual(H.imports, []);
+    const H = on27({ unset: true }); await K.post(H, { reviewed_ids: [say(H, K)] }); t.deepEqual(H.imports, []);
   }
 });
 
@@ -201,7 +205,7 @@ test("10. MFL refuses: the charge is parked, and goes once after the wait if MFL
     t.equal(await stateOf(L, K), "released/mfl_refused/");
     const y = (await L.ledger("2027"))[2027].rows.find((x) => x.charge_id === K.id);
     t.deepEqual([y.amount, y.split, y.state_label, y.split_label], [K.amount, "not_on_mfl", "Refused by MFL, not charged yet", "Refused, not charged"], "still owed, and it doesn't say it was sent");
-    await K.post(L); await K.post(L, { reviewed_ids: [K.id] }); t.equal(L.imports.length, 1, "inside the wait nobody sends it, a person included"); t.deepEqual(record(L, K), was);
+    await K.post(L); await K.post(L, { reviewed_ids: [say(L, K)] }); t.equal(L.imports.length, 1, "inside the wait nobody sends it, a person included"); t.deepEqual(record(L, K), was);
     L.age(11); L.down = true; await K.post(L); t.equal(L.imports.length, 1, "the wait is over, but the list can't be read");
     L.down = false; t.equal(await stateOf(L, K), "released/waiting_to_send/");
     await Promise.all([K.post(L), K.post(L), K.post(L)]); t.equal(onMfl(L, K), 1); t.equal(L.imports.length, 2); t.equal(await stateOf(L, K), "reconciled/one_match/");
@@ -213,7 +217,7 @@ test("10a. a refused fine that is voided isn't owed or sent again; a refused cha
   const dry = (await K.post(L, { dry_run: true })).carried_in.charges.find((x) => x.charge_id === K.id);
   t.deepEqual([dry.sent_at, dry.counted], ["", "ledger"]);
   L.db.exec("UPDATE ups_faa_nom_penalties SET voided = 1");
-  for (const min of [0, 11, 60]) { L.age(min); await K.post(L); await K.post(L, { reviewed_ids: [K.id] }); }
+  for (const min of [0, 11, 60]) { L.age(min); await K.post(L); await K.post(L, { reviewed_ids: [say(L, K)] }); }
   t.equal(L.imports.length, 1);
 });
 
@@ -235,7 +239,7 @@ test("10c. one charge of a 'refused' import turns up on MFL, at once or later: t
     t.match(notes()[0], /^UPS drop penalty/); t.equal(notes()[1], "sending", later ? "found by a later run" : "seen at once");
     for (let i = 0; i < 3; i += 1) { L.age(60); await L.postCuts("2027"); }
     t.equal(L.imports.length, 1); t.equal(L.adj[2027].length, 1);
-    await L.postCuts("2027", { reviewed_ids: [CUT2] }); t.equal(L.adj[2027].length, 2, "a person releases it, by its own id");
+    await L.postCuts("2027", { reviewed_ids: (await L.postCuts("2027", { dry_run: true })).needs_check }); t.equal(L.adj[2027].length, 2, "a person releases it, by its own id");
   }
 });
 
@@ -271,7 +275,9 @@ test("13. entered on MFL by hand, with or without a recognizable note: held unti
     const y = (await L.ledger("2027"))[2027];
     t.ok(!y.rows.some((x) => x.charge_id === K.id), "not added to the total while it may be there already");
     t.match(y.split.left_out.find((x) => x.charge_id === K.id).why, /may already be on MFL, needs a check/); t.equal(y.carried.needs_review.filter((x) => x.reason === "possible_charge_on_mfl").length, 1);
-    await K.post(L, { reviewed_ids: [K.id] }); t.equal(L.imports.length, 1, "a person says it is a different charge: it goes once");
+    await K.post(L, { reviewed_ids: [say(L, K)] }); t.deepEqual(L.imports, [], "the similar row has to be acknowledged");
+    const seen = await shown(L, K); t.deepEqual(seen[0].similar_rows, [`${K.amount} ${description}`]);
+    await K.post(L, { reviewed_ids: seen }); t.equal(L.imports.length, 1, "a person says it is a different charge: it goes once");
     t.equal(await stateOf(L, K), "reconciled/one_match/");
   }
   // By hand for a different amount, but it names the player.
@@ -435,14 +441,16 @@ test("23. the rule itself: no evidence, no progress (every combination)", () => 
   const fine = { penalty_id: "2026|74598|0003|2026-07-28|2027", fid: "0003", et_day: "2026-07-28", offense_no: 1, amount_k: 2, season: 2026, kind: "miss", posted_to_mfl: 0, voided: 0 };
   let n = 0;
   for (const type of ["cut", "fine"]) for (const posted of [0, 1]) for (const at of [null, "2027-02-20T00:00:00Z"]) for (const note of [null, "sending|x", "accepted|x"]) for (const active of ["yes", "no", "unresolved"])
-    for (const released of [true, false]) for (const finesOn of [true, false]) for (const copies of [null, 0, 1, 2]) for (const heldCounts of [false, true]) {
+    for (const released of [true, false]) for (const finesOn of [true, false]) for (const copies of [null, 0, 1, 2]) for (const heldCounts of [false, true]) for (const there of ["not read", null, 0, 1]) {
       const rec = { posted_to_mfl: posted, posted_at_utc: at, posted_explanation: note, mfl_adj_note: note };
       const c = type === "cut" ? carriedCuts({ owed: [{ ...cut, ...rec }], posted: [], pending: [], unpriced: [], review: [] }, 2027)[0] : carriedFines([{ ...fine, ...rec }], 2027)[0];
       const rows = copies == null ? null : salaryAdjList({ ok: true, data: { salaryAdjustments: { salaryAdjustment: Array.from({ length: copies }, () => ({ franchise_id: "0003", amount: "2000", description: `x id:${c.charge_id}` })) } } });
-      const s = carriedState(c, { season: 2027, active, released, finesOn, mflRows: rows, heldCounts, nowMs: Date.parse("2027-03-01T00:00:00Z") }); n += 1;
+      const s = carriedState(c, { season: 2027, active, released, finesOn, mflRows: rows, heldCounts, ...(there === "not read" ? {} : { otherLists: { 2026: there === null ? null : there ? [{ franchise_id: "0003", amount: 2000, text: "x", key: c.charge_id }] : [] } }), nowMs: Date.parse("2027-03-01T00:00:00Z") }); n += 1;
       t.ok(s.state in CARRIED_STATE_LABEL && s.decided, JSON.stringify(s));
       if (s.state === "reconciled") t.equal(copies, 1);
-      if (s.state === "posted") t.ok(posted || note === "accepted|x" || copies > 1);
+      const lost = copies === 0 && (posted || at);
+      if (s.state === "posted") t.ok(posted || note === "accepted|x" || copies > 1 || (lost && there === 1));
+      t.equal(s.reason === "on_other_season_list", !!lost && there === 1); t.equal(s.reason === "other_season_list_unreadable", !!lost && (there === null || there === "not read"));
       if (copies == null) t.equal(s.mfl_check, "not_checked");
       if (s.reason === "waiting_to_send") t.ok(!posted && !at && note !== "accepted|x" && copies === 0 && released && active === "yes" && (type === "cut" || finesOn));
       // Sent, and the list doesn't show it: nobody knows. Not sent: it counts, unless it is on hold or can't be charged at all.
@@ -450,13 +458,97 @@ test("23. the rule itself: no evidence, no progress (every combination)", () => 
       t.equal(s.counted, copies ? "mfl" : posted || at || note === "accepted|x" ? "unknown" : active === "no" ? "ledger" : active === "unresolved" ? (released ? "ledger" : hold)
         : !released ? hold : type === "fine" && !finesOn ? "unknown" : "ledger", JSON.stringify(s));
     }
-  t.equal(n, 2304);
+  t.equal(n, 9216);
 });
 
 test("24. MFL's amounts are read as plain dollars, so a charge under $1,000 still matches", async () => {
   const L = on27({ rows: false }); L.cut("140", "0006", "2026-11-02T16:00:00Z", 750, 2027);
   await L.postCuts("2027");
   t.deepEqual((await L.next("2027")).carried.charges.map((x) => [x.amount, x.state]), [[750, "reconciled"]]);
+});
+
+// ═════════ posted on the wrong season's list, similar rows, and what a person's say-so covers ═════════
+const OLD = new Date(Date.now() - 3 * 3600e3).toISOString();
+// The charge as an earlier run left it, and which season's list has it.
+const left = (K, how, on) => {
+  const L = on27(), note = NOTE[K.id], [posted, text] = { posted: [1, note], accepted: [0, `accepted|${note}`], unknown: [0, `sending|${note}`] }[how];
+  L.db.prepare(`UPDATE ${K.table} SET posted_to_mfl = ?, posted_at_utc = ?, ${K.col} = ? WHERE ${K.where}`).run(posted, OLD, text);
+  if (on) L.adj[on].push({ franchise_id: K.fid, amount: String(K.amount), description: note });
+  return L;
+};
+const only26Down = (L) => { L.hook = async (w, y) => { L.down = y === "2026"; }; };
+
+test("25. sent, and it is on the list of the season it was recorded in: its own state, never owed again, and naming it sends nothing", async () => {
+  for (const K of KINDS) for (const how of ["posted", "accepted", "unknown"]) {
+    const L = left(K, how, 2026), was = record(L, K);
+    t.equal(await stateOf(L, K), "posted/on_other_season_list/on_other_season_list", how);
+    const dry = await K.post(L, { dry_run: true }), st = dry.carried_in.charges.find((x) => x.charge_id === K.id);
+    t.deepEqual([st.state_label, st.counted], ["Posted on MFL's 2026 list", "unknown"]); t.match(st.decided, /MFL's 2026 list has it, and 2027's doesn't\. It isn't deducted here and can't be sent again/);
+    t.ok(dry.carried_in.exceptions.some((x) => x.charge_id === K.id)); t.ok(!dry.would_post.some((x) => x.explanation === NOTE[K.id]));
+    const y = (await L.ledger("2027"))[2027], row = y.rows.find((x) => x.charge_id === K.id); t.equal(row.split, "checking"); t.ok(y.carried.exceptions.some((x) => x.charge_id === K.id));
+    const s = (await callWorker(L.env, "GET", "/api/cap-adjustments/season?L=74598&YEAR=2027")).json.carried; t.ok(s.exceptions.some((x) => x.charge_id === K.id)); t.equal(s.rows.find((x) => x.charge_id === K.id).split, "checking");
+    const entry = await shown(L, K); t.deepEqual(entry.map((x) => x.reason), ["on_other_season_list"]);
+    for (const say2 of [entry[0], say(L, K), K.id]) { await K.post(L, { reviewed_ids: [say2] }); t.equal(onMfl(L, K), 0, "never charged a second time"); }
+    t.deepEqual(record(L, K), was);
+  }
+  // The older form of our note, and the two kinds of row that only look like it.
+  const L = left(KINDS[0], "posted"); L.adj[2026].push({ franchise_id: "0001", amount: "5000", description: `UPS drop penalty P102 [ups_drop_penalty:${CUT}]` }); t.match(await stateOf(L, KINDS[0]), /on_other_season_list/);
+  const M = left(KINDS[0], "posted"); M.adj[2026].push({ franchise_id: "0001", amount: "5000", description: `UPS drop penalty P102 5000 id:${CUT}9` }, { franchise_id: "0001", amount: "5000", description: "dead cap" }); t.match(await stateOf(M, KINDS[0]), /not_on_mfl_list/);
+});
+
+test("26. the recorded season's list can't be read: naming it sends nothing, with its own reason, until that list is read", async () => {
+  for (const K of KINDS) for (const how of ["posted", "accepted", "unknown"]) {
+    const L = left(K, how); only26Down(L);
+    t.match(await stateOf(L, K), /^(posted|released)\/other_season_list_unreadable\/other_season_list_unreadable$/);
+    const entry = await shown(L, K); t.deepEqual(entry.map((x) => x.reason), ["other_season_list_unreadable"]);
+    const st = (await K.post(L, { dry_run: true })).carried_in.charges.find((x) => x.charge_id === K.id); t.deepEqual([st.state_label, st.counted], ["Sent, 2026 list not checked", "unknown"]); t.match(st.decided, /The 2026 list couldn't be read, so it may be there/);
+    await K.post(L, { reviewed_ids: entry }); t.equal(onMfl(L, K), 0);
+    L.hook = null; L.down = false; await K.post(L, { reviewed_ids: entry }); t.equal(onMfl(L, K), 1, "read, and not there: the same say-so sends it once");
+  }
+  // A read that throws is one that failed, never an empty list.
+  const lost = carriedCuts({ owed: [{ ledger_key: "9_1790000000", franchise_id: "0003", player_id: "9", player_name: "Sam Sample", penalty_amount: 2000, season: "2026", applies_to_season: 2027, posted_to_mfl: 1, posted_at_utc: OLD }], posted: [], pending: [], unpriced: [], review: [] }, 2027);
+  t.deepEqual((await withOtherLists({ mflRows: [] }, lost, async () => { throw new Error("MFL is down"); })).otherLists, { 2026: null });
+  // A caller that never looked is the same as a list that couldn't be read.
+  const c = carriedCuts({ owed: [{ ledger_key: "9_1790000000", franchise_id: "0003", player_id: "9", player_name: "Sam Sample", penalty_amount: 2000, season: "2026", applies_to_season: 2027, posted_to_mfl: 1, posted_at_utc: OLD }], posted: [], pending: [], unpriced: [], review: [] }, 2027)[0];
+  t.equal(carriedState(c, { season: 2027, active: "yes", released: true, finesOn: true, mflRows: [] }).reason, "other_season_list_unreadable");
+});
+
+test("27. the other season's list is read only when a sent charge is missing from this one's", async () => {
+  const asked = async (L, go) => { const ys = []; L.hook = async (w, y) => { if (w === "list") ys.push(y); }; await go(); L.hook = null; return ys.filter((y) => y === "2026").length; };
+  const pages = async (L) => { await L.next("2027"); await L.capRoom("2027"); await callWorker(L.env, "GET", "/api/cap-adjustments/season?L=74598&YEAR=2027"); };
+  const runs = async (L) => { await L.postCuts("2027", { dry_run: true }); await L.postFines("2027", { dry_run: true }); };
+  const L = on27(); t.equal(await asked(L, () => pages(L)), 0, "never sent"); t.equal(await asked(L, () => runs(L)), 0);
+  await L.postCuts("2027"); await L.postFines("2027"); t.equal(await asked(L, () => pages(L)), 0, "all on this season's list"); t.equal(await asked(L, () => runs(L)), 0);
+  L.adj[2027] = []; L.age(); t.equal(await asked(L, () => pages(L)), 3, "once a page"); t.equal(await asked(L, () => L.postCuts("2027", { dry_run: true })), 2, "two missing cuts, one read (with the sign-in it is two requests: the fake MFL redirects once)");
+  const R = on27(); R.answer = "refused"; await R.postCuts("2027"); t.equal(await asked(R, () => pages(R)), 0, "MFL refused it, so it isn't anywhere");
+});
+
+test("28. a similar row is shown for a charge recorded as posted, and naming the charge has to name that row too", async () => {
+  for (const K of KINDS) {
+    const hand = (L, text) => L.adj[2027].push({ franchise_id: K.fid, amount: String(K.amount), description: text }), rows = (L) => L.adj[2027].filter((r) => r.description === NOTE[K.id]).length;
+    const L = left(K, "posted"); hand(L, "dead cap");
+    t.equal(await stateOf(L, K), "posted/not_on_mfl_list/not_on_mfl_list");
+    t.match((await L.ledger("2027"))[2027].rows.find((x) => x.charge_id === K.id).state_note, /MFL also has a similar charge for this team/, "on the screen");
+    const entry = await shown(L, K); t.deepEqual(entry[0].similar_rows, [`${K.amount} dead cap`]);
+    t.ok(!(await K.post(L, { dry_run: true, reviewed_ids: [say(L, K)] })).would_post.some((x) => x.explanation === NOTE[K.id]), "not even planned");
+    t.ok((await K.post(L, { dry_run: true, reviewed_ids: entry })).would_post.some((x) => x.explanation === NOTE[K.id]), "planned once it is acknowledged");
+    const r = await K.post(L, { reviewed_ids: [say(L, K)] }); t.equal(rows(L), 0, "not acknowledged"); t.equal(r.needs_check.find((x) => (x.id || x.ledger_key) === K.id).review, "similar_row_not_acknowledged");
+    hand(L, "dead cap"); await K.post(L, { reviewed_ids: entry }); t.equal(rows(L), 0, "a second one like it has turned up since");
+    L.adj[2027].pop();
+    L.hook = async (w, y) => { if (y === "2027" && /^sending/.test(record(L, K).note)) { L.hook = null; hand(L, "typed in just now"); } };
+    const late = await K.post(L, { reviewed_ids: entry }); L.hook = null; t.equal(rows(L), 0, "or turns up while it is being sent"); t.ok(late.carried_in.run.not_sent.some((x) => x.reason === "possible_charge_on_mfl"));
+    await K.post(L, { reviewed_ids: await shown(L, K) }); t.equal(rows(L), 1, "all of them named: it goes once"); t.equal(record(L, K).posted, 1);
+  }
+});
+
+test("29. a say-so covers the send that person looked at, not a later one", async () => {
+  for (const K of KINDS) {
+    const L = on27(); L.answer = "never arrived"; await K.post(L); L.age(20); const first = await shown(L, K);
+    L.answer = "never arrived"; await K.post(L, { reviewed_ids: first }); t.equal(L.imports.length, 2); L.age(15);
+    const r = await K.post(L, { reviewed_ids: first }); t.equal(L.imports.length, 2, "the old say-so, after a newer send"); t.equal(r.needs_check.find((x) => (x.id || x.ledger_key) === K.id).review, "stale_review");
+    for (const bad of [K.id, { id: K.id }, { id: K.id, sent_at: "" }, { id: K.id, sent_at: null }]) { await K.post(L, { reviewed_ids: [bad] }); t.equal(L.imports.length, 2, "an id with no send named"); }
+    await K.post(L, { reviewed_ids: await shown(L, K) }); t.equal(L.imports.length, 3); t.equal(onMfl(L, K), 1);
+  }
 });
 
 await run("carried_charge_states");

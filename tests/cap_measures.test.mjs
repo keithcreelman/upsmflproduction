@@ -121,7 +121,30 @@ test("an obligation counts only in its own season, and 2026 is unchanged for a t
   const next = await L.capRoom("2027");
   t.deepEqual(fig(next, "confirmed_total"), { ...DUE, "0004": 5000 }, "it is in 2027's");
   // …and 2027's charges never reach 2028's.
-  t.deepEqual(fig(await L.capRoom("2028"), "confirmed_total"), NONE);
+  L.switchTo("2027"); t.deepEqual(fig(await L.capRoom("2028"), "confirmed_total"), NONE);
+});
+
+test("a charge posted on the season it was recorded in is never deducted from the next one as well, whether that list can be read or not", async () => {
+  for (const [what, down, why] of [["on 2026's list", false, "posted on another season's MFL list"], ["2026's list can't be read", true, "sent, another season's MFL list couldn't be read"]]) {
+    const L = in27(); await send(L); L.adj[2026] = L.adj[2027].splice(0); L.age(60);
+    L.hook = async (w, y) => { L.down = down && y === "2026"; };
+    const r = await L.capRoom("2027"); t.equal(r.obligations_ok, true, what);
+    t.deepEqual(fig(r, "confirmed_total"), NONE, what); t.deepEqual(fig(r, "effective"), fig(r, "mfl"), what);
+    for (const f of ["0001", "0002", "0012"]) { t.deepEqual(r.teams[f].unverified.map((x) => x.why), [why], what); t.match(r.teams[f].notes.join(), /Not verified, not deducted: 1 charge, /); }
+  }
+  // Just posted there, and the deduction would otherwise still be running: it is on that list, so it isn't added.
+  const M = in27(); await send(M); M.adj[2026] = M.adj[2027].splice(0); t.deepEqual(fig(await M.capRoom("2027"), "confirmed_total"), NONE);
+});
+
+test("the cap room route answers for this league and its own seasons only, and refuses the rest before it reads anything", async () => {
+  const L = in27(); let asked = 0; const real = globalThis.fetch; globalThis.fetch = async (...a) => { asked += 1; return real(...a); };
+  try {
+    const get = async (q) => { L.log.length = 0; asked = 0; const r = await callWorker(L.env, "GET", `/api/cap-room${q}`); return [r.status, r.json.error || r.json.code || "", asked > 0, L.log.length > 0]; };
+    for (const l of ["99999", "25625", "74598x", "074598", "74598,1"]) t.deepEqual(await get(`?L=${l}&YEAR=2027`), [403, "league_not_served", false, false], l);
+    for (const y of ["2016", "2099", "1", "20270", "2027/x", "../2027", "NaN", "2027.0", "-2027"]) t.deepEqual(await get(`?L=74598&YEAR=${encodeURIComponent(y)}`), [400, "season_not_served", false, false], y);
+    for (const y of ["2017", "2025", "2026", "2027", "2028"]) t.deepEqual((await get(`?L=74598&YEAR=${y}`)).slice(0, 3), [200, "", true], y);
+    L.env.LEAGUE_ID = "25625"; t.equal((await get("?L=74598&YEAR=2027"))[0], 403, "a test deployment answers for its own league"); t.equal((await get("?L=25625&YEAR=2027"))[0], 200);
+  } finally { globalThis.fetch = real; }
 });
 
 test("2026's own charge that isn't on MFL yet: Effective is lower until it posts, then the two agree", async () => {

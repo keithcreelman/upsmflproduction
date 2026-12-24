@@ -10,7 +10,7 @@ import { applyRankPending } from "./rank_pending.js";
 import { playerSeasonsId, readPlayerSeasons } from "./player_seasons.js";
 import { handleFpaRequest } from "./fpa_engine.js";
 import {
-  salaryAdjList, idInNote, sendOnce, importOutcome, rowClaims, seenRecord, rowState, finishRowClaim, enteredByHand, readLock, lockState, setLock, lockClaims, finishLockClaims,
+  salaryAdjList, idInNote, sendOnce, importOutcome, rowClaims, seenRecord, rowState, finishRowClaim, byHandRows, sameAmountRows, reviewedCharges, reviewAnswer, reviewFields, readLock, lockState, setLock, lockClaims, finishLockClaims,
   identicalRows, byHandKey, byIdKey, TRADE_CLAIMS_DDL, claimForSweep, finishSweepClaim, acceptClaims,
 } from "./salary_adj_send.js";
 import { handleLineupMatchups } from "./lineup_matchups.js";
@@ -76,7 +76,7 @@ import {
 import { runLineupDmSweep, runLineupBooking, runLineupBookingFastPath, runLineupSaturdayAnnounce, buildLineupCheck } from "./lineup_wiring.js";
 import { sendLineupCorrectionDm } from "./lineup_correction.js";
 import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNotice, verifyLineupSanction, verifyInjuryThread, runLineupAutoPublish, alertMassBooking, alertBookingSkips, previewStandingRule } from "./lineup_rulings.js";
-import { carriesInto, carriedContext, carriedBlocked, carriedHoldNote, readCarriedDrops, readCarriedFines, loadCarriedCharges, readLineupCharges, lineupChargeOnMfl, lineupChargeLabel,
+import { carriesInto, carriedContext, withOtherLists, carriedBlocked, carriedHoldNote, readCarriedDrops, readCarriedFines, loadCarriedCharges, readLineupCharges, lineupChargeOnMfl, lineupChargeLabel,
   carriedCuts, carriedFines, carriedStates, carriedQueue, sentIfReleased, sendCarriedCharges, carriedNeedsCheck, carriedNote, cutNote, fineNote, fineChargeId, stateFields, carriedStateMap,
   lineupSplit, leftOut, leftOutWhy, inTotal, LISTED, sumInTotal, carriedYearText, bookedYearNote } from "./carried_charges.js";
 import { readCapObligations, teamObligations, capMeasures } from "./cap_measures.js";
@@ -4239,6 +4239,9 @@ async function activeSeason(leagueId, env) {
   return r;
 }
 
+// This league has had one MFL league id since 2017. Earlier seasons are other leagues on MFL.
+const FIRST_LEAGUE_SEASON = 2017;
+
 // ── EFFECTIVE CAP ROOM (cap_measures.js) ───────────────────────────────────
 // The charges UPS has on record for `season`'s cap, matched against the SAME salaryAdjustments answer the caller's MFL
 // figure comes from. Never throws: a failure is an error in the result, and Effective Cap Room is then "not available".
@@ -4246,6 +4249,8 @@ async function capObligations(env, { season, leagueId, adjustments }) {
   try {
     return await readCapObligations(env, { season, leagueId, mflRows: salaryAdjList(adjustments),
       resolveActive: () => activeSeason(leagueId, env),
+      // Another season's list, asked for only when a charge carried from it may have been posted there. MFL serves it to anyone.
+      readOther: async (y) => { const r = await fetchBounded(`https://api.myfantasyleague.com/${encodeURIComponent(y)}/export?TYPE=salaryAdjustments&L=${encodeURIComponent(leagueId)}&JSON=1&_=${Date.now()}`, { headers: { "User-Agent": "upsmflproduction-worker" } }, 8000); return salaryAdjList({ ok: r.ok, data: await r.json() }); },
       cutDating: async () => { const start = await _faaAuctionStartUnix(env, season, leagueId); return (r) => _listedCapYear(r, Number(season), start.unix); } });
   } catch (e) {
     console.error("[cap-room] charges unreadable:", (e && e.message) || String(e));
@@ -53710,9 +53715,13 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
       // GET /api/cap-room?L=&YEAR=
       // Every team's cap room for one season: MFL's, Effective (minus confirmed charges MFL's list doesn't have yet), and
       // the charges on hold or not verified, which are named and not deducted. One read of MFL answers both. cap_measures.js.
+      // Only this deployment's own league, and only seasons it has had: anything else is refused before MFL or D1 is read.
       if (path === "/api/cap-room" && request.method === "GET") {
         const crSeason = safeStr(url.searchParams.get("YEAR") || YEAR || "2026"), crLeague = safeStr(url.searchParams.get("L") || L || "");
         if (!crLeague) return jsonNoStore(400, { ok: false, error: "Missing L param" });
+        if (crLeague !== homeLeagueId(env)) return jsonNoStore(403, { ok: false, error: "league_not_served" });
+        const crLast = Math.max(new Date().getUTCFullYear(), Number(env.YEAR) || 0) + 1;   // next season is as far as any page goes
+        if (!/^\d{4}$/.test(crSeason) || Number(crSeason) < FIRST_LEAGUE_SEASON || Number(crSeason) > crLast) return jsonNoStore(400, { ok: false, error: "season_not_served" });
         const [crL, crR, crS, crA] = await Promise.all(["league", "rosters", "salaries", "salaryAdjustments"].map((t) => mflExportJson(crSeason, crLeague, t, {}, { useCookie: true })));
         const crO = await capObligations(env, { season: crSeason, leagueId: crLeague, adjustments: crA });
         return jsonNoStore(200, { league_id: crLeague, ...capMeasures({ league: crL, rosters: crR, salaries: crS, adjustments: crA, obligations: crO }) });
@@ -53844,7 +53853,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           if (cCharges.length || nsCarried.lineup.owed.length) {
             cMfl = salaryAdjList(await mflExportJson(nsSeason, nsLeague, "salaryAdjustments", {}, { useCookie: true }));
           }
-          const cCtx = cCharges.length ? await carriedContext(env, { season: nsSeasonNum, resolveActive: () => activeSeason(nsLeague, env), mflRows: cMfl }) : {};
+          const cCtx = cCharges.length ? await withOtherLists(await carriedContext(env, { season: nsSeasonNum, resolveActive: () => activeSeason(nsLeague, env), mflRows: cMfl }), cCharges, (y) => readSalaryAdjList(y, nsLeague)) : {};
           const cStates = carriedStates(cCharges, cCtx);
           const cById = new Map(cCharges.map((c) => [c.charge_id, c]));
           const cFrom = nsSeasonNum - 1;
@@ -54001,7 +54010,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           : { errors: carriesInto(sjSeasonNum) ? ["d1_unavailable"] : [], drops: { owed: [], pending: [], unpriced: [], review: [], posted: [] }, fines: [], lineup: { owed: [], unknown: [] } };
         const sjCharges = [...carriedCuts(sjCarried.drops, sjSeasonNum), ...carriedFines(sjCarried.fines, sjSeasonNum)];
         const sjActive = () => activeSeason(sjLeague, env);
-        const sjCtx = sjCharges.length ? await carriedContext(env, { season: sjSeasonNum, resolveActive: sjActive, mflRows: salaryAdjList(sjAdjRes) }) : {};
+        const sjCtx = sjCharges.length ? await withOtherLists(await carriedContext(env, { season: sjSeasonNum, resolveActive: sjActive, mflRows: salaryAdjList(sjAdjRes) }), sjCharges, (y) => readSalaryAdjList(y, sjLeague)) : {};
         const sjStates = carriedStates(sjCharges, sjCtx);
         const sjStateById = new Map(sjStates.charges.map((x) => [x.charge_id, x]));
         for (const r of [...sjCarried.drops.owed, ...sjCarried.drops.pending, ...sjCarried.drops.posted]) if (safeStr(r.ledger_key)) sjDropByKey[safeStr(r.ledger_key)] = r;
@@ -54355,7 +54364,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         if (carriesInto(csNum) && env.UPS_MFL_DB) {
           const c = await loadCarriedCharges(env.UPS_MFL_DB, { season: csNum, leagueId: csLeague, includePosted: true });
           const charges = [...carriedCuts(c.drops, csNum), ...carriedFines(c.fines, csNum)], mfl = salaryAdjList(csRes);
-          const st = carriedStates(charges, charges.length ? await carriedContext(env, { season: csNum, resolveActive: () => activeSeason(csLeague, env), mflRows: mfl }) : {});
+          const st = carriedStates(charges, charges.length ? await withOtherLists(await carriedContext(env, { season: csNum, resolveActive: () => activeSeason(csLeague, env), mflRows: mfl }), charges, (y) => readSalaryAdjList(y, csLeague)) : {});
           const name = (fid) => csFidName[fid] || `Team ${fid}`;
           const rows = [
             ...st.charges.filter((x) => LISTED.has(stateFields(x).split)).map((x) => ({ franchise_id: x.franchise_id, franchise_name: name(x.franchise_id), amount: x.amount, label: x.label, category: x.type === "cut" ? "cap_penalty" : "other", ...stateFields(x) })),
@@ -54530,11 +54539,12 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         }
         if (rLockError && !rForce) return rLockError();
         const rDone = (n) => JSON.stringify(JSON.stringify({ posted: n }));   // what _markDeadlineLockFired has always stored here
-        const rReviewed = new Set((Array.isArray(rbody.reviewed_ids) ? rbody.reviewed_ids : []).map(safeStr));
-        const rKeyOf = (r) => idInNote(r.explanation);
+        const rReviewed = reviewedCharges(rbody.reviewed_ids);
+        const rKeyOf = (r) => idInNote(r.explanation), rAlike = (r, list) => sameAmountRows(list || [], r.franchise_id, r.amount);
+        let rNamed = null;   // set when a person's say-so is what lets this go: (list) → does it still cover what the list shows?
         if (rLock && rLock.claim) {
           // An earlier run sent this and never confirmed it. Finish it from MFL's list, or leave it for a person. A person who has
-          // checked MFL names every missing row in reviewed_ids; then the missing rows are sent again.
+          // checked MFL names every missing row in reviewed_ids (reviewedCharges); then the missing rows are sent again.
           const list = await readSalaryAdjList(rSeason, rLeague);
           const missing = list ? rLock.rows.filter((r) => !list.some((m) => m.key === rKeyOf(r))) : rLock.rows;
           if (list && rLock.rows.length && !missing.length) {
@@ -54543,9 +54553,11 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           }
           // MFL refused it, the wait is over and the list still has none of its rows: it may go again. Some of them there: a person decides.
           const rFree = lockState(rLock), rState = rFree === "" && missing.length < rLock.rows.length ? "outcome_unknown" : rFree;
-          const go = list && missing.length > 0 && (rState === "" || (rState === "outcome_unknown" && missing.every((r) => rReviewed.has(rKeyOf(r)))));
+          const rAnswer = (r, on) => reviewAnswer(rReviewed, rKeyOf(r), rLock.at, rAlike(r, on));
+          if (list && rState === "outcome_unknown") rNamed = (on) => missing.every((r) => !rAnswer(r, on));
+          const go = list && missing.length > 0 && (rState === "" || (rNamed && rNamed(list)));
           if (!go) {
-            const needs = missing.map((r) => ({ ...r, ledger_key: rKeyOf(r), reason: rState || "mfl_refused", sent_at: rLock.at }));
+            const needs = missing.map((r) => ({ ...r, ledger_key: rKeyOf(r), reason: rState || "mfl_refused", sent_at: rLock.at, ...reviewFields(rAlike(r, list), rNamed ? rAnswer(r, list) : "") }));
             logNeedsCheck(`rounding ${rSeason}`, needs);
             return jsonOut(200, { ok: false, skipped: true, reason: list && rState ? rState : "existing_adjustments_unreadable", season: rSeason, needs_check: needs, ...(rDry ? { dry_run: true } : {}) });
           }
@@ -54612,7 +54624,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           claims: lockClaims(env.UPS_MFL_DB, rSeason, rLeague, { final: () => rFinal }),
           readList: async () => { rNow = await rPlan(); return rNow && rNow.list; },
           readAfter: () => readSalaryAdjList(rSeason, rLeague),
-          blocked: () => (JSON.stringify(rNow.rows) === JSON.stringify(rowsToPost) ? "" : "totals_changed"),
+          blocked: () => (JSON.stringify(rNow.rows) === JSON.stringify(rowsToPost) ? (rNamed && !rNamed(rNow.list) ? "possible_charge_on_mfl" : "") : "totals_changed"),
           send: (rows) => postSalaryAdjRows(rSeason, rLeague, rows),
         });
         const rWhy = rRun.not_sent.length ? rRun.not_sent[0].reason : "";
@@ -54817,9 +54829,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const asLeague = safeStr(asBody?.league_id || url.searchParams.get("L") || L || "74598");
         const asRows = Array.isArray(asBody?.rows) ? asBody.rows : [];
         // MFL adds whatever it is sent, so a row it already shows (same team, amount and note) is refused. To charge it a second time
-        // on purpose, say so: separate_charge: true, on the request or on the row. reviewed_ids: claim ids (from needs_check) of rows
-        // sent earlier with no confirmation, that a person has checked are NOT on MFL.
-        const asReviewed = new Set((Array.isArray(asBody?.reviewed_ids) ? asBody.reviewed_ids : []).map(safeStr));
+        // on purpose, say so: separate_charge: true, on the request or on the row. reviewed_ids: needs_check entries (reviewedCharges)
+        // of rows sent earlier with no confirmation, that a person has checked are NOT on MFL.
+        const asReviewed = reviewedCharges(asBody?.reviewed_ids), asAlike = (r, list) => sameAmountRows(list, r.franchise_id, r.amount, r.explanation);
         const asDry = !!asBody?.dry_run;
         if (!asRows.length) return jsonOut(400, { ok: false, error: "rows[] required (each { franchise_id, amount (dollars, +/-), explanation })" });
         const clean = [];
@@ -54864,18 +54876,20 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         try {
           for (const { r, n } of asRowsPlan) {
             const id = byHandKey(r, n), lock = await readLock(asDb, asSeason, asLeague, id), st = lockState(lock);
-            if (st && !(asReviewed.has(id) && st === "outcome_unknown")) asNeeds.push({ id, ...asPlain([r])[0], reason: st, sent_at: lock.at });
-            else asItems.push({ id, n, adj: asPlain([r]), lock });
+            const alike = st ? asAlike(r, asList) : [], answer = st === "outcome_unknown" ? reviewAnswer(asReviewed, id, lock.at, alike) : "";
+            if (st && (st !== "outcome_unknown" || answer)) asNeeds.push({ id, ...asPlain([r])[0], reason: st, sent_at: lock.at, ...reviewFields(alike, answer) });
+            else asItems.push({ id, n, adj: asPlain([r]), lock, named: !!st });
           }
         } catch (e) {
           return jsonOut(502, { ok: false, error: "claims_unreadable", message: "The record of earlier sends couldn't be read. Nothing was sent.", posted: [] });
         }
         if (asNeeds.length) {
           return jsonOut(409, { ok: false, error: "sent_before_not_on_mfl_list", needs_check: asNeeds, posted: [],
-            message: "This same row was sent before and MFL's list doesn't show it. It may still appear. Nothing was sent. If you have checked MFL and it isn't there, send it again with its id in reviewed_ids (ten minutes after it was sent, at the earliest)." });
+            message: "This same row was sent before and MFL's list doesn't show it. It may still appear. Nothing was sent. If you have checked MFL and it isn't there, send it again with its needs_check entry in reviewed_ids (ten minutes after it was sent, at the earliest)." });
         }
         const asOn = (list, item) => (identicalRows(list, { ...item.adj[0] }) > item.n ? "all" : "none");
         const asRun = await sendOnce({ items: asItems, claims: lockClaims(asDb, asSeason, asLeague), onList: asOn,
+          blocked: (list, i) => (i.named && reviewAnswer(asReviewed, i.id, i.lock.at, asAlike(i.adj[0], list)) ? "possible_charge_on_mfl" : ""),
           readList: () => readSalaryAdjList(asSeason, asLeague), send: (rows) => postSalaryAdjRows(asSeason, asLeague, rows) });
         const asSent = [...asRun.posted, ...(asRun.answer && asRun.answer.said_error ? [] : asRun.unknown)].flatMap((i) => i.adj);
         const asUnknown = asRun.unknown.map((i) => ({ id: i.id, ...i.adj[0], reason: "outcome_unknown" }));
@@ -54921,13 +54935,14 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         //     here for 2026 (FIRST_CARRY_SEASON). A carried row is posted only when a person has released carried money for this
         //     season (CARRIED_CHARGES_POST_SEASON) AND this is the active season. Otherwise it is HELD: reported as owed, not sent.
         //     Where each one stands (owed, held, released, posted, reconciled) is decided in ONE place: carriedState, carried_charges.js.
-        //     reviewed_ids: charge ids a person has checked on MFL and wants sent anyway (see `sendable` there). The cron never passes it.
-        const reviewedIds = (Array.isArray(body?.reviewed_ids) ? body.reviewed_ids : []).map(safeStr).filter(Boolean);
-        const carried = await readCarriedDrops(env.UPS_MFL_DB, { season: targetSeason, leagueId, onlyPid, includePosted: dryRun || reviewedIds.length > 0 });
+        //     reviewed_ids: needs_check entries of charges a person has checked on MFL and wants sent anyway (reviewedCharges,
+        //     salary_adj_send.js, and `sendable` there). The cron never passes it.
+        const reviewed = reviewedCharges(body?.reviewed_ids);
+        const carried = await readCarriedDrops(env.UPS_MFL_DB, { season: targetSeason, leagueId, onlyPid, includePosted: dryRun || reviewed.size > 0 });
         const carriedCharges = carriedCuts(carried, targetSeason);
-        const carriedCtx = carriedCharges.length ? await carriedContext(env, { season: targetSeason, resolveActive: () => activeSeason(leagueId, env) }) : null;
+        let carriedCtx = carriedCharges.length ? await carriedContext(env, { season: targetSeason, resolveActive: () => activeSeason(leagueId, env) }) : null;
         const carriedHold = carried.owed.length ? carriedBlocked(carriedCtx) : "";
-        const carriedCanGo = !carriedHold && (carried.owed.length > 0 || reviewedIds.length > 0);
+        const carriedCanGo = !carriedHold && (carried.owed.length > 0 || reviewed.size > 0);
         const carriedBrief = (r) => ({
           player_id: safeStr(r.player_id), player_name: safeStr(r.player_name),
           franchise_id: padFranchiseId(r.franchise_id), amount: safeInt(r.penalty_amount, 0),
@@ -55097,8 +55112,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const existingRows = collectSalaryAdjustmentExportRows(
           existingRes.data?.salaryAdjustments || existingRes.data?.salaryadjustments || existingRes.data || {}
         );
-        if (carriedCtx) carriedCtx.mflRows = mflList;
-        const carriedNeeds = () => carriedNeedsCheck(carriedCharges, carriedCtx);
+        const otherList = (y) => readSalaryAdjList(y, leagueId);
+        if (carriedCtx) carriedCtx = await withOtherLists({ ...carriedCtx, mflRows: mflList }, carriedCharges, otherList);
+        const carriedNeeds = () => carriedNeedsCheck(carriedCharges, carriedCtx, null, reviewed);
         const existingKeys = new Set();
         for (const ex of existingRows) {
           const m = safeStr(ex.explanation).match(/\bid:([A-Za-z0-9_.:-]+)\s*$/);
@@ -55111,10 +55127,10 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const reconcileKeys = [];
         for (const c of carriedCharges) if (!c.posted && existingKeys.has(c.charge_id)) skipped.push({ ledger_key: c.charge_id, reason: "already_in_mfl" });
         // A row with a send time and no "posted" flag was sent by an earlier run (or is being sent now) and isn't confirmed. It is
-        // recorded once MFL's list shows it. Otherwise it is never sent again until a person names it in reviewed_ids (its ledger key),
+        // recorded once MFL's list shows it. Otherwise it is never sent again until a person names it in reviewed_ids,
         // unless MFL refused it: then it goes again by itself after the wait (RECHECK_WAIT_MS).
         const waiting = (state) => state === "sending_now" || state === "mfl_refused";   // not even a person can release these yet
-        const seenBy = new Map(), finishClaims = [], needsCheck = [];
+        const seenBy = new Map(), rowBy = new Map(), finishClaims = [], needsCheck = [];
         for (const r of owed) {
           const fid = padFranchiseId(r.franchise_id);
           const amount = safeInt(r.penalty_amount, 0);
@@ -55128,17 +55144,18 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             continue;
           }
           const sentState = rowState("cut", r);
-          const checkWhy = sentState || (enteredByHand("cut", r, amount, fid, mflList) ? "possible_charge_on_mfl" : "");
-          if (checkWhy && !(reviewedIds.includes(ledgerKey) && !waiting(sentState))) {
-            needsCheck.push({ ledger_key: ledgerKey, player_name: safeStr(r.player_name), franchise_id: fid, amount, reason: checkWhy, sent_at: safeStr(r.posted_at_utc) });
+          const similar = byHandRows("cut", r, amount, fid, mflList), checkWhy = sentState || (similar.length ? "possible_charge_on_mfl" : "");
+          const answer = waiting(sentState) ? "not_named" : reviewAnswer(reviewed, ledgerKey, r.posted_at_utc, similar);
+          if (checkWhy && answer) {
+            needsCheck.push({ ledger_key: ledgerKey, player_name: safeStr(r.player_name), franchise_id: fid, amount, reason: checkWhy, sent_at: safeStr(r.posted_at_utc), ...reviewFields(similar, answer) });
             continue;
           }
-          seenBy.set(ledgerKey, seenRecord("cut", r));
+          seenBy.set(ledgerKey, seenRecord("cut", r)); rowBy.set(ledgerKey, r);
           const explanation = cutNote(r, amount, ledgerKey);
           rowsToPost.push({ franchise_id: fid, amount, explanation, ledger_key: ledgerKey });
         }
         // Carried rows go first, in their own import (sendCarriedCharges); `limit` covers both.
-        const carriedQueued = carriedCtx ? carriedQueue(carriedCharges, carriedCtx, { reviewed: reviewedIds, limit }) : [];
+        const carriedQueued = carriedCtx ? carriedQueue(carriedCharges, carriedCtx, { reviewed, limit }) : [];
         const rowsSliced = limit > 0 ? rowsToPost.slice(0, Math.max(0, limit - carriedQueued.length)) : rowsToPost;
         const carriedRow = (c) => ({ franchise_id: c.franchise_id, amount: c.amount, explanation: carriedNote(c), ledger_key: c.charge_id });
         const owedUnposted = owed.length + (carriedHold ? 0 : carried.owed.length);
@@ -55174,14 +55191,14 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           return jsonOut(403, { ok: false, error: "MFL_COOKIE lacks commissioner privileges for salary adjustments", admin_state: adminState, would_post: rowsSliced });
         }
 
-        const cSent = carriedCtx ? await sendCarriedCharges({ db: env.UPS_MFL_DB, charges: carriedCharges, ctx: carriedCtx, limit, reviewed: reviewedIds, readList: () => readSalaryAdjList(targetSeason, leagueId), send: (rows) => postSalaryAdjRows(targetSeason, leagueId, rows) }) : null;
+        const cSent = carriedCtx ? await sendCarriedCharges({ db: env.UPS_MFL_DB, charges: carriedCharges, ctx: carriedCtx, limit, reviewed, readList: () => readSalaryAdjList(targetSeason, leagueId), send: (rows) => postSalaryAdjRows(targetSeason, leagueId, rows) }) : null;
         const cPosted = cSent ? cSent.sent.map((x) => ({ ledger_key: x.charge_id, franchise_id: x.franchise_id, amount: x.amount })) : [];
         const cMarked = cSent ? cSent.marked.length : 0;
         // What the answer says about carried money is read again after a send, never inferred from it.
         let carriedNow = carriedReport(), cNeeds = carriedNeeds();
         if (cSent && (cSent.attempted || cMarked)) {
           const again = carriedCuts(await readCarriedDrops(env.UPS_MFL_DB, { season: targetSeason, leagueId, onlyPid, includePosted: true }), targetSeason);
-          const ctxNow = { ...carriedCtx, mflRows: await readSalaryAdjList(targetSeason, leagueId) };
+          const ctxNow = await withOtherLists({ ...carriedCtx, mflRows: await readSalaryAdjList(targetSeason, leagueId) }, again, otherList);
           carriedNow = carriedReport(again, ctxNow); cNeeds = carriedNeedsCheck(again, ctxNow, cSent);
         }
         const cOk = !cNeeds.some((x) => x.reason !== "sending_now") && (!cSent || cSent.not_sent.every((x) => x.reason === "claimed_by_another_run"));
@@ -55228,6 +55245,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           items: rowsSliced.map((r) => ({ id: r.ledger_key, row_id: r.ledger_key, adj: plain([r]), seen: seenBy.get(r.ledger_key) })),
           claims: rowClaims(env.UPS_MFL_DB, "cut", { guard: cfHoldClause }),
           readList: () => readSalaryAdjList(targetSeason, leagueId),
+          blocked: (list, i) => { const s = byHandRows("cut", rowBy.get(i.id), i.adj[0].amount, i.adj[0].franchise_id, list); return s.length && reviewAnswer(reviewed, i.id, i.seen.at, s) ? "possible_charge_on_mfl" : ""; },
           send: (rows) => postSalaryAdjRows(targetSeason, leagueId, rows),
         });
         const posted = run.posted.map((i) => ({ ledger_key: i.id, franchise_id: i.adj[0].franchise_id, amount: i.adj[0].amount }));
@@ -55306,10 +55324,10 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // money for this season AND this is the active season. Held fines are counted from the table itself, so they are
         // reported as owed even while the fines switch is off (pendingMflPenalties returns nothing then).
         const r2IsCarried = (p) => String(p.season) !== String(r2Season);
-        const r2Reviewed = (Array.isArray(r2Body?.reviewed_ids) ? r2Body.reviewed_ids : []).map(safeStr).filter(Boolean);   // as in the drop poster
-        const r2CarriedAll = carriedFines(await readCarriedFines(env.UPS_MFL_DB, { season: r2Season, leagueId: r2League, includePosted: r2DryRun || r2Reviewed.length > 0 }), r2Season);
+        const r2Reviewed = reviewedCharges(r2Body?.reviewed_ids);   // as in the drop poster
+        const r2CarriedAll = carriedFines(await readCarriedFines(env.UPS_MFL_DB, { season: r2Season, leagueId: r2League, includePosted: r2DryRun || r2Reviewed.size > 0 }), r2Season);
         const r2Carried = r2CarriedAll.filter((c) => !c.posted && !c.voided);
-        const r2Ctx = r2CarriedAll.length ? await carriedContext(env, { season: r2Season, resolveActive: () => activeSeason(r2League, env) }) : null;
+        let r2Ctx = r2CarriedAll.length ? await carriedContext(env, { season: r2Season, resolveActive: () => activeSeason(r2League, env) }) : null;
         const r2Hold = r2Carried.length ? carriedBlocked(r2Ctx) || (r2Ctx.finesOn ? "" : "fines_switch_off") : "";
         const pending = pendingAll.filter((p) => !r2IsCarried(p));
         const r2CarriedReport = (charges = r2CarriedAll, ctx = r2Ctx) => (carriesInto(r2Season) ? { carried_in: {
@@ -55332,8 +55350,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             ...r2CarriedReport(),
           });
         }
-        if (r2Ctx) r2Ctx.mflRows = r2List;
-        const r2cNeeds = () => carriedNeedsCheck(r2CarriedAll, r2Ctx);
+        const r2Other = (y) => readSalaryAdjList(y, r2League);
+        if (r2Ctx) r2Ctx = await withOtherLists({ ...r2Ctx, mflRows: r2List }, r2CarriedAll, r2Other);
+        const r2cNeeds = () => carriedNeedsCheck(r2CarriedAll, r2Ctx, null, r2Reviewed);
         const existingKeys = new Set((r2List || []).map((m) => m.key).filter(Boolean));
 
         const rowsToPost = [];
@@ -55343,8 +55362,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // they broke — "missed nomination" on an extra-nomination fine
         // would be an unarguable-looking charge for a thing they didn't do.
         // (fineNote, carried_charges.js: the carried half uses the same words.)
-        // Sent earlier and not confirmed, or possibly typed in by hand: as in the drop poster. reviewed_ids takes the "ups_rule2_…" id.
-        const r2Finish = [], r2Needs = [], r2Seen = new Map();
+        // Sent earlier and not confirmed, or possibly typed in by hand: as in the drop poster.
+        const r2Finish = [], r2Needs = [], r2Seen = new Map(), r2Row = new Map();
         for (const pen of pending) {
           const fid = padFranchiseId(pen.fid);
           const amount = safeInt(pen.amount_k, 0) * 1000;
@@ -55353,12 +55372,13 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           if (existingKeys.has(key) && safeStr(pen.posted_at_utc)) { r2Finish.push({ penalty_id: pen.penalty_id, key, seen: seenRecord("fine", pen) }); continue; }
           if (existingKeys.has(key)) { reconcile.push({ penalty_id: pen.penalty_id, key }); continue; }
           const sentState = rowState("fine", pen);
-          const checkWhy = sentState || (enteredByHand("fine", pen, amount, fid, r2List) ? "possible_charge_on_mfl" : "");
-          if (checkWhy && !(r2Reviewed.includes(key) && sentState !== "sending_now" && sentState !== "mfl_refused")) {
-            r2Needs.push({ penalty_id: pen.penalty_id, id: key, franchise_id: fid, amount, reason: checkWhy, sent_at: safeStr(pen.posted_at_utc) });
+          const similar = byHandRows("fine", pen, amount, fid, r2List), checkWhy = sentState || (similar.length ? "possible_charge_on_mfl" : "");
+          const answer = sentState === "sending_now" || sentState === "mfl_refused" ? "not_named" : reviewAnswer(r2Reviewed, key, pen.posted_at_utc, similar);
+          if (checkWhy && answer) {
+            r2Needs.push({ penalty_id: pen.penalty_id, id: key, franchise_id: fid, amount, reason: checkWhy, sent_at: safeStr(pen.posted_at_utc), ...reviewFields(similar, answer) });
             continue;
           }
-          r2Seen.set(key, seenRecord("fine", pen));
+          r2Seen.set(key, seenRecord("fine", pen)); r2Row.set(key, pen);
           rowsToPost.push({
             franchise_id: fid,
             amount,
@@ -55396,7 +55416,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         let r2CarriedNow = r2CarriedReport(), r2cNeed = r2cNeeds();
         if (r2Sent && (r2Sent.attempted || r2cMarked)) {
           const again = carriedFines(await readCarriedFines(env.UPS_MFL_DB, { season: r2Season, leagueId: r2League, includePosted: true }), r2Season);
-          const ctxNow = { ...r2Ctx, mflRows: await readSalaryAdjList(r2Season, r2League) };
+          const ctxNow = await withOtherLists({ ...r2Ctx, mflRows: await readSalaryAdjList(r2Season, r2League) }, again, r2Other);
           r2CarriedNow = r2CarriedReport(again, ctxNow); r2cNeed = carriedNeedsCheck(again, ctxNow, r2Sent);
         }
         if (r2Sent && r2CarriedNow.carried_in) r2CarriedNow.carried_in.run = r2Sent;
@@ -55421,6 +55441,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           items: rowsToPost.map((r) => ({ id: r.key, row_id: r.penalty_id, adj: r2Plain([r]), seen: r2Seen.get(r.key) })),
           claims: rowClaims(env.UPS_MFL_DB, "fine"),
           readList: () => readSalaryAdjList(r2Season, r2League),
+          blocked: (list, i) => { const s = byHandRows("fine", r2Row.get(i.id), i.adj[0].amount, i.adj[0].franchise_id, list); return s.length && reviewAnswer(r2Reviewed, i.id, i.seen.at, s) ? "possible_charge_on_mfl" : ""; },
           send: (rows) => postSalaryAdjRows(r2Season, r2League, rows),
         });
         const r2Posted = r2Run.posted.map((i) => ({ penalty_id: i.row_id, franchise_id: i.adj[0].franchise_id, amount: i.adj[0].amount }));
@@ -56936,6 +56957,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // Build salary adjustment rows for MFL
         const rowsToPost = [];
         const skipped = [];
+        const ipName = new Map();
         for (const row of eligible) {
           const fid = padFranchiseId(row.franchise_id);
           if (!fid) { skipped.push({ row, reason: "missing_franchise_id" }); continue; }
@@ -56947,6 +56969,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             continue;
           }
           const playerName = safeStr(row.player_name) || safeStr(row.player_id);
+          ipName.set(ledgerKey, safeStr(row.player_name));
           // Simple explanation without special characters that MFL may reject.
           // Idempotency key embedded via the tail `id:KEY` suffix.
           const safeExplanation = `UPS drop penalty ${playerName.replace(/[^A-Za-z0-9 ,.'-]/g, '')} ${amount} id:${ledgerKey}`;
@@ -56961,10 +56984,11 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // The drop tracker may have this charge too (same ledger key). Its row is then the claim, for both. A row it recorded as posted,
         // or sent and hasn't confirmed, isn't sent from here. A charge it doesn't know is claimed in ups_deadline_lock_log.
         if (!env.UPS_MFL_DB) return jsonOut(500, { ok: false, error: "UPS_MFL_DB missing, so a repeat couldn't be ruled out. Nothing was sent." });
-        // reviewed_ids: ledger keys of charges sent earlier with no confirmation, that a person has checked are not on MFL.
+        // reviewed_ids: needs_check entries (reviewedCharges) of charges sent earlier with no confirmation, that a person has checked are not on MFL.
+        const ipList = salaryAdjList(existingRes) || [], ipAlike = (key, r, list) => byHandRows("cut", { player_name: ipName.get(key) }, r.amount, r.franchise_id, list);
         if (!dryRun) await finishLockClaims(env.UPS_MFL_DB, targetSeason, leagueId, salaryAdjList(existingRes));
         const ipSeen = new Map(), ipLocks = new Map(), ipNeeds = [];
-        const ipReviewed = new Set((Array.isArray(body?.reviewed_ids) ? body.reviewed_ids : []).map(safeStr).filter(Boolean));
+        const ipReviewed = reviewedCharges(body?.reviewed_ids), ipNamed = new Map();   // ledger key → the sent_at its approval is for
         try {
           const keys = [...new Set(rowsToPost.map((r) => r.ledger_key))];
           for (let i = 0; i < keys.length; i += 50) {
@@ -56978,9 +57002,11 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             const why = taken.has(r.ledger_key) ? "twice_in_the_report" : d1 && Number(d1.posted_to_mfl) === 1 ? "recorded_as_posted" : d1 ? rowState("cut", d1) : lockState(lock);
             taken.add(r.ledger_key);
             if (lock) ipLocks.set(r.ledger_key, lock);
-            if (!why || (why === "outcome_unknown" && ipReviewed.has(r.ledger_key))) { rowsToPost.push(r); continue; }
+            const sentAt = safeStr(d1 ? d1.posted_at_utc : lock && lock.at), alike = why ? ipAlike(r.ledger_key, r, ipList) : [], answer = why === "outcome_unknown" ? reviewAnswer(ipReviewed, r.ledger_key, sentAt, alike) : "";
+            if (why === "outcome_unknown" && !answer) ipNamed.set(r.ledger_key, sentAt);
+            if (!why || ipNamed.has(r.ledger_key)) { rowsToPost.push(r); continue; }
             skipped.push({ ledger_key: r.ledger_key, reason: why });
-            if (why !== "twice_in_the_report") ipNeeds.push({ ledger_key: r.ledger_key, franchise_id: r.franchise_id, amount: r.amount, reason: why });
+            if (why !== "twice_in_the_report") ipNeeds.push({ ledger_key: r.ledger_key, franchise_id: r.franchise_id, amount: r.amount, reason: why, sent_at: sentAt, ...reviewFields(alike, answer) });
           }
         } catch (e) {
           return jsonOut(200, { ok: false, error: "claims_unreadable", message: "The record of earlier sends couldn't be read, so duplicates can't be ruled out. Nothing was posted.", posted_count: 0 });
@@ -57040,6 +57066,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             return { id: byIdKey(r.ledger_key), row_id: r.ledger_key, adj: [ipPlain[i]], seen: d1 ? seenRecord("cut", d1) : null, lock: ipLocks.get(r.ledger_key) || null };
           }),
           claims: { claim: (i) => via(i).claim(i), posted: (i, tok) => via(i).posted(i, tok), accepted: (i, tok) => via(i).accepted(i, tok), refused: (i, tok) => via(i).refused(i, tok), release: (i, tok) => via(i).release(i, tok) },
+          blocked: (list, i) => (ipNamed.has(i.row_id) && reviewAnswer(ipReviewed, i.row_id, ipNamed.get(i.row_id), ipAlike(i.row_id, i.adj[0], list)) ? "possible_charge_on_mfl" : ""),
           readList: () => readSalaryAdjList(targetSeason, leagueId),
           send: (rows) => postSalaryAdjRows(targetSeason, leagueId, rows),
         });

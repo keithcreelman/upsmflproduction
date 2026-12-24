@@ -16,7 +16,7 @@
 // Charges come from the UPS ledgers below and nowhere else. A traded-salary settlement isn't one of them: only what MFL's
 // own list holds of a settlement counts, and a half that isn't there is never read as a charge.
 import { readCapInputs, currentCapHit } from "./trade_cap_authority.js";
-import { loadCarriedCharges, carriedCuts, carriedFines, carriedContext, carriedState, stateFields, leftOutWhy, cutCharge, fineCharge,
+import { loadCarriedCharges, carriedCuts, carriedFines, carriedContext, withOtherLists, carriedState, stateFields, leftOutWhy, cutCharge, fineCharge,
   lineupChargeOnMfl, lineupChargeLabel, REVIEW_WAIT_MS, UNPRICED_BASES, HELD_CHARGES_COUNT } from "./carried_charges.js";
 import { getFeatureFlag } from "./feature_flags.js";
 
@@ -54,8 +54,9 @@ async function readOwnCharges(env, { season, leagueId, cutDating, nowMs }) {
 // Every charge UPS has on record for `season`'s cap, and where its money stands against `mflRows` (salaryAdjList of the
 // SAME answer the MFL figure uses).
 //   { season, errors: [], list_unread, items: [{ charge_id, type, franchise_id, label, amount|null, counted, state, why, ... }] }
+//   readOther(season) → another season's list, or null: asked for only when a carried charge may be on it (withOtherLists)
 //   counted   "mfl" on MFL's list | "ledger" confirmed, deducted | "held" on hold, not deducted | "unknown" not verified
-export async function readCapObligations(env, { season, leagueId, mflRows, resolveActive, cutDating, nowMs = Date.now(), heldCounts = HELD_CHARGES_COUNT }) {
+export async function readCapObligations(env, { season, leagueId, mflRows, resolveActive, cutDating, readOther = async () => null, nowMs = Date.now(), heldCounts = HELD_CHARGES_COUNT }) {
   const out = { season: Number(season), errors: [], list_unread: !Array.isArray(mflRows), items: [] };
   if (!env.UPS_MFL_DB) { out.errors.push("d1_unavailable"); return out; }
   const add = (c, st, own) => {
@@ -79,7 +80,7 @@ export async function readCapObligations(env, { season, leagueId, mflRows, resol
   out.errors.push(...carried.errors);
   const charges = [...carriedCuts(carried.drops, season), ...carriedFines(carried.fines, season)];
   if (charges.length) {
-    const ctx = { ...await carriedContext(env, { season, resolveActive, mflRows, heldCounts }), nowMs };
+    const ctx = await withOtherLists({ ...await carriedContext(env, { season, resolveActive, mflRows, heldCounts }), nowMs }, charges, readOther);
     for (const c of charges) add(c, carriedState(c, ctx));
   }
   const line = (c, counted, why) => out.items.push({ charge_id: "", type: "lineup", franchise_id: c.fid, player_id: "", label: lineupChargeLabel(c), amount: c.amount,

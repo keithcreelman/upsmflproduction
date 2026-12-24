@@ -10946,7 +10946,7 @@
   // Cap charges that aren't settled: sent and not confirmed, refused by MFL, or possibly on MFL already. Commissioner only: the
   // worker proves it (GET /admin/salary-adjustments/unresolved), and for anyone else this asks for nothing and shows nothing.
   // It is read each time the tab opens. If it can't be read it says so; "none" is only ever the worker's own complete answer.
-  const UNRESOLVED_SOURCE = { cuts: "cut penalties", fines: "nomination fines", rounding: "rounding", by_hand: "rows entered by hand", trades: "trade money", active_season: "the active MFL season", everything: "UPS's records" };
+  const UNRESOLVED_SOURCE = { cuts: "cut penalties", fines: "nomination fines", rounding: "rounding", by_hand: "rows entered by hand", trades: "trade money", active_season: "the active MFL season", posted_cuts: "cuts already recorded as posted", posted_fines: "fines already recorded as posted", everything: "UPS's records" };
   function unresolvedWhen(iso) {
     const d = new Date(iso);
     return Number.isFinite(d.getTime()) ? d.toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) + " ET" : "time not on record";
@@ -10960,8 +10960,9 @@
     if (!items) return head + box("var(--warn)", "⚠ Unresolved charges couldn't be read, so there may be some. Open this tab again to retry.");
     const warn = [];
     if (d.errors.length) warn.push("Couldn't read " + d.errors.map(function (e) { return UNRESOLVED_SOURCE[e] || e; }).join(", ") + ", so there may be more.");
-    if (d.lists_unread.length) warn.push("MFL's " + d.lists_unread.join(" and ") + " list couldn't be read, so every open charge is shown and rows typed in by hand can't be checked.");
-    if (!d.ok && !warn.length) warn.push("This list may not be complete.");
+    if (d.lists_unread.length) warn.push("MFL's " + d.lists_unread.join(" and ") + " list couldn't be read, so every open charge is shown. Rows typed in by hand and charges recorded as posted can't be checked.");
+    const checked = Array.isArray(d.posted_checked) ? d.posted_checked : [];
+    if ((!d.ok || !checked.length) && !warn.length) warn.push("This list may not be complete.");
     const nameByFid = {};
     (((STATE.saladjData || {}).franchises) || []).forEach(function (x) { nameByFid[pad4(x.franchise_id)] = x.franchise_name; });
     (STATE.teams || []).forEach(function (x) { nameByFid[pad4(x.fid)] = x.name; });
@@ -10980,7 +10981,7 @@
     }).join("");
     return head + warn.map(function (w) { return box("var(--warn)", "⚠ " + w); }).join("") +
       (items.length ? box("var(--text)", items.length + " unresolved. Nothing is sent from here.") + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:8px;">' + cards + "</div>"
-        : warn.length ? "" : box("var(--ok)", "✓ None. Nothing UPS sent is waiting for an answer from MFL.")) +
+        : warn.length ? "" : box("var(--ok)", "✓ None. Nothing UPS sent is waiting for an answer from MFL, and no " + checked.join(" or ") + " cut or fine recorded as posted is missing from MFL's list.")) +
       '<p class="fo-row-hint" style="margin-top:10px;">Checked ' + escapeHtml(unresolvedWhen(got.at)) + ".</p>";
   }
   async function renderUnresolvedCharges() {

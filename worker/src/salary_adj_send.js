@@ -14,7 +14,7 @@
 //                    That list can lag, so the claim is parked with its send time. A later run may claim it again (the same
 //                    compare-and-set) once RECHECK_WAIT_MS has passed and a list read after that still doesn't show it.
 //   outcome unknown  everything else: a timeout, a 5xx, an OK the list doesn't show yet, any other error, a worker that died.
-//                    Never sent again by itself. A person who has checked MFL can name it (`reviewed_ids`) to send it again.
+//                    Never sent again by itself. A person who has checked MFL can name it (reviewedCharges below) to send it again.
 // One row of an import on the list disproves a refusal of the whole of it, so the rest of that import is unknown, not refused.
 // That also holds when the row only shows up in a later run (see `at` in rowClaims and lockClaims).
 // Either way, a charge the list does show is recorded as posted.
@@ -205,9 +205,10 @@ function nameWords(name) {
   return [...long.map((w) => (/^[a-z]{2,3}$/.test(w) ? w.split("").join("\\.?\\s*") : w)), ...(long.length === 1 ? all.filter((w) => w.length === 1).map((w) => `${w}[a-z.]*`) : [])]
     .map((w) => new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`));
 }
-export function enteredByHand(kind, row, amount, fid, list) {
+export const enteredByHand = (...a) => byHandRows(...a).length > 0;
+export function byHandRows(kind, row, amount, fid, list) {
   const words = kind === "cut" ? nameWords(row.player_name) : [];
-  return list.some((m) => {
+  return list.filter((m) => {
     if (m.key || m.franchise_id !== fid || OTHER_JOBS.test(m.text)) return false;
     const text = m.text.toLowerCase();
     if (kind === "fine") {
@@ -218,6 +219,33 @@ export function enteredByHand(kind, row, amount, fid, list) {
     return words.length > 0 && words.every((w) => w.test(text)) && (m.amount === amount || /drop|cut|penalt|waiv/.test(text));
   });
 }
+
+// For the other kinds, which have no player or nomination to name: any row without a UPS id for the same team and amount.
+export const sameAmountRows = (list, fid, amount, note = "") => list.filter((m) => m.franchise_id === fid && m.amount === amount && !m.key && !(note && sameNote(m.text) === sameNote(note)));
+
+// ── a person's say-so ──
+// `reviewed_ids` names charges a person has checked on MFL and wants sent again. Each entry is the charge's own needs_check entry
+// sent back: { id (or ledger_key), sent_at, similar_rows }. It approves what that person looked at and nothing later: another
+// send since then has another sent_at, and a similar row they weren't shown isn't in similar_rows. An id alone approves nothing.
+export const rowText = (m) => `${m.amount} ${m.text}`;
+export function reviewedCharges(list) {
+  const out = new Map();
+  for (const x of Array.isArray(list) ? list : []) {
+    const o = x && typeof x === "object" ? x : { id: x }, id = _s(o.id) || _s(o.ledger_key) || _s(o.charge_id);
+    if (id) out.set(id, { sent_at: typeof o.sent_at === "string" ? o.sent_at.trim() : null, similar_rows: Array.isArray(o.similar_rows) ? o.similar_rows.map(String) : [] });
+  }
+  return out;
+}
+// "" = this charge, last sent at `sentAt`, with these similar rows on MFL's list, is approved. Otherwise why it isn't.
+export function reviewAnswer(reviewed, id, sentAt, similar = []) {
+  const r = reviewed.get(_s(id));
+  if (!r) return "not_named";
+  if (r.sent_at !== _s(sentAt)) return "stale_review";
+  const left = r.similar_rows.slice();
+  return similar.every((m) => { const i = left.indexOf(rowText(m)); if (i >= 0) left.splice(i, 1); return i >= 0; }) ? "" : "similar_row_not_acknowledged";
+}
+// What needs_check adds to an entry: the similar rows to acknowledge, and why naming it wasn't enough this time.
+export const reviewFields = (similar, answer = "") => ({ ...(similar.length ? { similar_rows: similar.map(rowText) } : {}), ...(answer && answer !== "not_named" ? { review: answer } : {}) });
 
 // ── rounding and by-hand rows: the claim is a row in ups_deadline_lock_log ──
 // Its key is unique per season and league, and claiming is an insert that does nothing when the key exists.

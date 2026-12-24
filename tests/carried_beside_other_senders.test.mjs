@@ -40,7 +40,8 @@ const cuts = (env, b) => post(env, CUTS, S27({ limit: 20, ...b })), fine = (env,
 const both = async (env, b) => { await cuts(env, b); await fine(env, b); };
 const once = (what) => t.equal(new Set(charged()).size, total(), `${what}: no row twice\n${charged().join("\n")}`);
 const unposted = (db) => [...drops(db), ...fines(db)].filter((r) => !r.posted_to_mfl).length;
-const ids = (db) => [...drops(db).map((r) => r.ledger_key), ...fines(db).map((r) => "ups_rule2_" + r.penalty_id.replace(/\|/g, "."))];
+// Every charge as a person would send it back: its id, and the send they looked at.
+const ids = (db) => [...drops(db).map((r) => ({ id: r.ledger_key, sent_at: r.posted_at_utc || "" })), ...fines(db).map((r) => ({ id: "ups_rule2_" + r.penalty_id.replace(/\|/g, "."), sent_at: r.posted_at_utc || "" }))];
 const open = async (env) => { const r = await H.worker.fetch(new Request("https://w.test/admin/salary-adjustments/unresolved?L=74598&APIKEY=admin"), env, { waitUntil() {}, passThroughOnException() {} }); return r.json(); };
 
 test("one run of each: carried and own charges each post once, in their own imports, and are recorded", async () => {

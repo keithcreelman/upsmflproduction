@@ -124,7 +124,7 @@ test("anything that can't be read is said, and the answer is never a clean 'none
   for (const [what, sql] of [["cuts", /FROM ups_drop_events/], ["fines", /FROM ups_faa_nom_penalties/], ["rounding", /event_key = \?/], ["by_hand", /event_key >= 'salary_adj/], ["trades", /FROM ups_trade_settlement_sweep/]]) {
     const L = make(), db = L.env.UPS_MFL_DB, real = db.prepare.bind(db);
     db.prepare = (q) => { if (sql.test(q)) throw new Error("D1 is down"); return real(q); };
-    const r = await L.open(); t.equal(r.ok, false, what); t.deepEqual(r.errors, [what]);
+    const r = await L.open(); t.equal(r.ok, false, what); t.deepEqual(r.errors, what === "cuts" || what === "fines" ? [what, "posted_" + what] : [what]);
   }
   const L = await everything(); const n = (await L.open()).items.length; L.down = true;
   const r = await L.open(); t.equal(r.ok, false); t.deepEqual(r.lists_unread.sort(), ["2026", "2027"]); t.equal(r.items.length, n, "MFL's list is down: every open claim is still shown");
@@ -159,8 +159,8 @@ test("it writes nothing and sends nothing, and reads MFL's list once for each se
   L.log.length = 0; let lists = 0; L.hook = async (w) => { if (w === "list") lists += 1; };
   await L.open();
   t.equal(L.dump() + JSON.stringify(L.db.prepare("SELECT * FROM ups_deadline_lock_log").all()), before); t.equal(L.imports.length, sent); t.equal(L.other.length, other, "no Discord, nothing else");
-  t.ok(lists <= 4, `${lists} list requests (a read is two)`);
-  const N = make(); let none = 0; N.hook = async (w) => { if (w === "list") none += 1; }; t.deepEqual(await N.open(), { league_id: "74598", ok: true, items: [], errors: [], lists_unread: [] }); t.equal(none, 0);
+  t.equal(lists, 5, "2026 and 2027 once each (a read through the worker is two requests), and 2026 once more for the cap figures");
+  const N = make(); let none = 0; N.hook = async (w) => { if (w === "list") none += 1; }; t.deepEqual(await N.open(), { league_id: "74598", ok: true, items: [], errors: [], lists_unread: [], posted_checked: ["2026", "2027"] }); t.equal(none, 0);
 });
 
 test("a waived half of a settlement is never listed, and its other half still is", async () => {
@@ -172,7 +172,7 @@ test("a waived half of a settlement is never listed, and its other half still is
 test("the reads are index searches, and cheap", async () => {
   const L = await everything(); const seen = [], db = L.env.UPS_MFL_DB, real = db.prepare.bind(db);
   db.prepare = (q) => { seen.push(q); return real(q); }; await L.open(); db.prepare = real;
-  const mine = seen.filter((q) => /posted_at_utc IS NOT NULL OR|ups_deadline_lock_log|settlement_sweep/.test(q)); t.equal(mine.length, 5);
+  const mine = seen.filter((q) => /posted_at_utc IS NOT NULL OR|ups_deadline_lock_log|settlement_sweep/.test(q)); t.equal(mine.length, 5); const posted = seen.filter((q) => /posted_to_mfl = 1 AND/.test(q)); t.equal(posted.length, 2); t.ok(posted.every((q) => /LIMIT 1001$/.test(q))); mine.push(...posted);
   for (const q of mine) { const plan = L.db.prepare("EXPLAIN QUERY PLAN " + q).all(...Array((q.match(/\?/g) || []).length).fill("2026")).map((x) => x.detail).join("; "); t.match(plan, /SEARCH \w+ USING INDEX/, q); t.doesNotMatch(plan, /SCAN/); }
 });
 
@@ -191,13 +191,61 @@ test("the screen: every charge with its words; none; can't be read; and nothing 
   const L = await everything(), full = (await L.open()), S = screen({ isAdmin: true }, json(full)), text = await S.go();
   t.equal((S.box.innerHTML.match(/class="fo-unresolved"/g) || []).length, 9); t.match(text, /9 unresolved\. Nothing is sent from here/); t.match(text, /Sample One \+\$5,000 Cut penalty: P102 2027 cap, from 2026 · Sent \w+ \d+, 20\d\d, .* ET Sent, not confirmed MFL's list doesn't show it/);
   t.match(text, /Trade money: with Team 0005/); t.doesNotMatch(S.box.innerHTML, /<button|<a /); t.equal(S.asked[0][1].credentials, "omit"); t.match(S.asked[0][0], /MFL_USER_ID=me/);
-  t.match(await screen({ isAdmin: true }, json({ ok: true, items: [], errors: [], lists_unread: [] })).go(), /None\. Nothing UPS sent is waiting/);
+  t.match(await screen({ isAdmin: true }, json({ ok: true, items: [], errors: [], lists_unread: [], posted_checked: ["2026", "2027"] })).go(), /None\. Nothing UPS sent is waiting for an answer from MFL, and no 2026 or 2027 cut or fine recorded as posted is missing/);
+  for (const posted_checked of [undefined, []]) t.doesNotMatch(await screen({ isAdmin: true }, json({ ok: true, items: [], errors: [], lists_unread: [], posted_checked })).go(), /None\./);
   for (const a of [json({}, 500), json({}, 404), () => { throw new Error("offline"); }, () => new Response("<html>", { status: 200 }), json({ ok: true }), json(null)]) { const x = await screen({ isAdmin: true }, a).go(); t.match(x, /couldn't be read, so there may be some/); t.doesNotMatch(x, /None\./); }
   t.match(await screen({ isAdmin: true }, json({}, 403)).go(), /didn't confirm this sign-in as the commissioner/);
   const part = await screen({ isAdmin: true }, json({ ok: false, items: [], errors: ["cuts", "active_season"], lists_unread: ["2027"] })).go(); t.match(part, /Couldn't read cut penalties, the active MFL season, so there may be more/); t.match(part, /MFL's 2027 list couldn't be read/); t.doesNotMatch(part, /None\./);
   t.doesNotMatch(await screen({ isAdmin: true }, json({ ok: false, items: [], errors: [], lists_unread: [] })).go(), /None\./);
   for (const me of [null, { isAdmin: false }, { franchise_id: "0008" }]) { const O = screen(me, json(full)); t.equal(await O.go(), ""); t.equal(O.asked.length, 0, "not even asked for"); }
   const x = { ...full.items[0], label: "<img src=x onerror=1>" }; t.doesNotMatch((await (async () => { const E = screen({ isAdmin: true }, json({ ...full, items: [x] })); await E.go(); return E.box.innerHTML; })()), /<img/);
+});
+
+const NOTE102 = `UPS drop penalty P102 5000 id:102_${unix("2026-10-27T16:00:00Z")}`;
+test("recorded as posted, and not on MFL's list: listed, whichever season it is for, and never a clean 'none'", async () => {
+  // This season's own cut and fine, last season's, and ones carried in. All were posted, and then MFL's lists lost them.
+  const L = make(); L.cut("201", "0004", "2027-06-01T16:00:00Z", 6000, 2027, { season: "2027" }); L.cut("102", "0001", "2026-10-27T16:00:00Z", 5000, 2027); L.cut("101", "0002", "2026-06-10T16:00:00Z", 4000, 2026);
+  L.fine("0012", "2026-07-28", 3, 2027); L.fine("0005", "2026-07-28", 3, 2026);
+  await L.postCuts("2027"); await L.postFines("2027"); L.switchTo("2026"); L.calendar("2026"); await L.postCuts("2026"); await L.postFines("2026"); L.switchTo("2027"); L.calendar("2027"); L.age(60);
+  let r = await L.open(); t.deepEqual(r, { league_id: "74598", ok: true, items: [], errors: [], lists_unread: [], posted_checked: ["2026", "2027"] }, "all there");
+  const kept = [L.adj[2026], L.adj[2027]]; L.adj[2026] = []; L.adj[2027] = [];
+  r = await L.open(); t.deepEqual(say(r).sort(), [["cut", "0001", 5000, "2027", "posted_missing"], ["cut", "0002", 4000, "2026", "posted_missing"], ["cut", "0004", 6000, "2027", "posted_missing"], ["fine", "0005", 3000, "2026", "posted_missing"], ["fine", "0012", 3000, "2027", "posted_missing"]]);
+  for (const x of r.items) { t.equal(x.state_label, "Recorded as posted, not on MFL's list"); t.match(x.note, /won't be sent again by itself/); t.equal(x.cap_room, "Not deducted from Effective Cap Room."); }
+  t.match(await screen({ isAdmin: true }, json(r)).go(), /5 unresolved.*Recorded as posted, not on MFL's list/);
+  L.adj[2027].push({ franchise_id: "0004", amount: "6000", description: "P201 cut" }); const s = (await L.open()).items.find((x) => x.franchise_id === "0004"); t.match(s.note, /MFL has a similar row/); t.deepEqual(s.similar_rows, ["6000 P201 cut"]);
+  // Voided, or worth nothing now, and gone from MFL: nobody owes it.
+  L.db.exec("UPDATE ups_faa_nom_penalties SET voided = 1; UPDATE ups_drop_events SET penalty_amount = 0"); t.deepEqual((await L.open()).items, []);
+  // A few minutes old: the list may only be late.
+  const N = make(); N.cut("201", "0004", "2027-06-01T16:00:00Z", 6000, 2027, { season: "2027" }); await N.postCuts("2027"); N.adj[2027] = []; t.deepEqual(say(await N.open()), [["cut", "0004", 6000, "2027", "sending_now"]]);
+  void kept;
+});
+
+test("posted on the season it was recorded in: an exception on this list, before and after the new season starts", async () => {
+  const L = make(); L.cut("102", "0001", "2026-10-27T16:00:00Z", 5000, 2027); L.fine("0012", "2026-07-28", 3, 2027); await L.postCuts("2027"); await L.postFines("2027"); L.age(60); L.adj[2026] = L.adj[2027].splice(0);
+  for (const y of ["2027", "2026"]) {
+    L.switchTo(y); const r = await L.open(); t.deepEqual(say(r), [["cut", "0001", 5000, "2027", "on_other_season"], ["fine", "0012", 3000, "2027", "on_other_season"]], y); t.equal(r.ok, true);
+    t.match(r.items[0].note, /MFL's 2026 list has it, but it is for 2027\. It can't be sent again from here/); t.equal(r.items[0].cap_room, "Not deducted from Effective Cap Room.");
+  }
+  // Before 2027 starts there may be no 2027 list at all, and that isn't a list that couldn't be read.
+  L.switchTo("2026"); L.hook = async (w, y) => { L.down = y === "2027"; }; const pre = await L.open(); t.deepEqual([pre.ok, pre.lists_unread, pre.items.length], [true, [], 2]); L.hook = null; L.down = false;
+  // One that was sent and never confirmed, the same; and a voided fine that 2026's list still has.
+  L.switchTo("2027"); L.db.exec(`UPDATE ups_drop_events SET posted_to_mfl = 0, posted_explanation = 'sending|${NOTE102}'; UPDATE ups_faa_nom_penalties SET voided = 1`); t.deepEqual((await L.open()).items.map((x) => [x.state, !!x.voided]), [["on_other_season", false], ["on_other_season", true]]);
+  L.db.exec("UPDATE ups_drop_events SET posted_to_mfl = 1");
+  L.hook = async (w, y) => { L.down = y === "2026"; }; const r = await L.open(); t.equal(r.ok, false); t.deepEqual(r.lists_unread, ["2026"]); t.match(r.items[0].note, /MFL's 2026 list couldn't be read, so it may be there/); t.equal(r.items[0].state, "posted_missing");
+});
+
+test("the posted part not checked: the answer isn't ok and the screen never says None", async () => {
+  const posted = () => { const L = make(); L.cut("201", "0004", "2027-06-01T16:00:00Z", 6000, 2027, { season: "2027" }); return L; };
+  const none = async (L, what) => { const r = await L.open(); t.equal(r.ok, false, what); const s = await screen({ isAdmin: true }, json(r)).go(); t.doesNotMatch(s, /None\./, what); t.match(s, /⚠/, what); return r; };
+  for (const [table, name] of [["ups_drop_events", "posted_cuts"], ["ups_faa_nom_penalties", "posted_fines"]]) {
+    const L = posted(), db = L.env.UPS_MFL_DB, real = db.prepare.bind(db); db.prepare = (q) => { if (/posted_to_mfl = 1 AND/.test(q) && q.includes(table)) throw new Error("D1 is down"); return real(q); };
+    const r = await none(L, name); t.deepEqual([r.errors, r.posted_checked], [[name], []]);
+  }
+  const D = posted(); await D.postCuts("2027"); D.age(60); D.down = true; const d = await none(D, "MFL's list is down"); t.deepEqual([d.lists_unread, d.items], [["2027"], []], "posted charges aren't all listed as open for that");
+  const A = make(); A.env.YEAR = ""; const real = globalThis.fetch; globalThis.fetch = async () => new Response("no", { status: 503 }); try { const a = await none(A, "the active season isn't known"); t.deepEqual([a.errors, a.posted_checked], [["active_season"], []]); } finally { globalThis.fetch = real; }
+  // More posted rows than are read in one go is said, not cut short.
+  const M = make(), add = M.db.prepare("INSERT INTO ups_drop_events (season, league_id, player_id, player_name, franchise_id, dropped_at_unix, dropped_at_iso, penalty_amount, penalty_basis, ledger_key, applies_to_season, posted_to_mfl, posted_at_utc, detected_at_utc) VALUES ('2027','74598',?,'x','0001',1,'x',0,'x',?,2027,1,?, 'x')");
+  for (let i = 0; i < 1001; i += 1) add.run(String(i), `k_${i}`, ago(60)); t.deepEqual((await none(M, "too many")).errors, ["posted_cuts"]);
 });
 
 await run("unresolved_charges");
