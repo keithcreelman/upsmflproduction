@@ -30,7 +30,7 @@ export function simLeague() {
   s.transactions.rows = [{ at: at(2), kind: 'freeAgent', franchiseId: ME, partnerId: null, added: ['p502'], removed: [], amount: null, byCommissioner: false }, ...s.transactions.rows.map((r) => ({ ...r, at: at(9) }))];
 
   const kickoff = Math.floor(NOW / 1000) + 3 * 86400, posts = [], mode = {}, gone = new Set();
-  const L = { snapshot: s, posts, mode, now: NOW, patch: {}, bids: [], offers: { incoming: [], outgoing: [] }, window: 'bbid', nextId: 7, down: gone, used: {}, released: true,
+  const L = { people: {}, snapshot: s, posts, mode, now: NOW, patch: {}, bids: [], offers: { incoming: [], outgoing: [] }, window: 'bbid', nextId: 7, down: gone, used: {}, released: true,
     // the trade block and three-team trades. market: false is the site as it is today: its door doesn't pass these two reads.
     market: false, block: [], blockNotes: [], three: [],
     teams: Object.fromEntries(s.rows.map((r) => [r.franchiseId, s.rosters.rows.filter((p) => p.franchiseId === r.franchiseId).map((p) => {
@@ -58,7 +58,8 @@ export function simLeague() {
   const options = (kind, key) => (q) => { const id = q.get('player_id'), more = kind === 'extension' && L.twoYears ? [{ key: 'ext2', terms: two(id) }, { key: 'ext2-loaded', available: true, constraints: { current_salary: two(id).salary_year1, extension_total: two(id).aav_future * 2, future_aav: two(id).aav_future, min_year: two(id).aav_future * 2 / 5, max_year: two(id).aav_future * 8 / 5 }, loaded_count: 0, loaded_cap: 5 }] : [];
     return { enabled: true, ok: true, eligible: true, options: [{ key, terms: terms(kind, id) }, ...more] }; };
   const get = {
-    '/api/me': (q) => (q.get('MFL_USER_ID') === SIGN_IN ? { ok: true, configured: true, franchise_id: ME, franchise_name: 'Mine' } : { ok: true, configured: false }),
+    // L.people: more made-up sign-ins, each with the league's own answer about it
+    '/api/me': (q) => L.people[q.get('MFL_USER_ID')] ?? (q.get('MFL_USER_ID') === SIGN_IN ? { ok: true, configured: true, franchise_id: ME, franchise_name: 'Mine' } : { ok: true, configured: false }),
     '/api/current-lineup-week': () => ({ ok: true, week: 16, source: 'live_scoring', now_unix: Math.floor(L.now / 1000) }),
     '/api/player-status': () => ({ ok: true, season: 2026, players: Object.fromEntries(people.map((p) => [p.playerId, p.playerId === '503' ? { mfl: { status: 'IR', details: 'Made-up knee' }, roster: { chip: 'IR', label: 'Injured reserve' } } : { roster: { status: '' } }])), mapped_mfl_ids: [], report_feed: {}, roster_feed: { ok: true }, mfl_feed: {} }),
     '/api/lineup-matchups': (q) => ({ ok: true, week: Number(q.get('W')), season: { latestFinalWeek: 15, lastCompleteWeek: 15 }, matchups: { NEP: { opp: 'SEA', isHome: true, kickoff, status: 'scheduled' } } }),
@@ -148,8 +149,8 @@ export function simSite(L) {
     if (path === '/build-info.js') return js(STAMP);
     if (path === '/js/live/connect.js' && !L.live) return js(CONNECT);   // L.live: the shipped connection, and /live/ answered by the test (saved_items.check.mjs)
     if (path.startsWith('/live/') && L.live) return L.live(req, res);
-    // changed in memory, in this copy only: the one switch is on, and what a test names in L.patch: { '/js/…': [[from, to]] }
-    const change = path === '/js/live/actions.js' ? [['export const SENDS_ENABLED = false;', 'export const SENDS_ENABLED = true;']] : L.patch[path];
+    // changed in memory, in this copy only: the one switch is on (L.off leaves it as shipped), and what a test names in L.patch: { '/js/…': [[from, to]] }
+    const change = path === '/js/live/actions.js' && !L.off ? [['export const SENDS_ENABLED = false;', 'export const SENDS_ENABLED = true;']] : L.patch[path];
     if (change) {
       const kept = []; const catcher = Object.create(res, { writeHead: { value: () => catcher }, end: { value: (b) => { kept.push(b); js(change.reduce((s, [from, to]) => { if (!s.includes(from)) throw Error('not found: ' + from); return s.replace(from, to); }, kept.join(''))); } } });
       return pages.emit('request', req, catcher);

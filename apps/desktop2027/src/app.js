@@ -48,13 +48,15 @@ import { AlertList, alertsFor, homeFacts } from './components/home/home_league.j
 import { Page } from './screens/shared.js';
 import { StatePanel } from './components/state/state.js';
 import { setLive } from './components/kit/act.js';
-import { SAVED_ITEMS_ENABLED } from './live/saved_switch.js';
+import { SAVED_ITEMS_ENABLED, ALERTS_SAVED_ENABLED } from './live/saved_switch.js';
 import { LIVE_CONFIG } from './live/config.js';
 import { createAccount } from './data/account.js';
 import { useAccount, savedAccount } from './components/kit/saved.js';
 import { keepApart, onWhose, whose } from './core/whose.js';
 import { store } from './core/store.js';
 import { LEAGUE_LINKS } from './data/league_links.js';
+import { isCommissioner, onCommissioner, useCommissioner } from './components/commissioner/access.js';
+import { itemsNow } from './components/commissioner/workspace.js';
 import { homeScreen } from './screens/home.js';
 import { settingsScreen, reportsScreen, phasesScreen, buildScreen, notFound, plannedScreen } from './screens/others.js';
 import { libraryScreen } from './screens/library.js';
@@ -153,6 +155,7 @@ const headerHandlers = {
         { label: s.signedIn ? sessionLine(s) : 'Sign in with MFL', onSelect: () => { pop.close(false); openSignIn({ live, opener: btn }); } },
         s.signedIn && !mine ? { label: 'Back to my team', onSelect: () => { pop.close(true); S.setFranchise(s.fid); } } : null,
         { label: 'View another team', onSelect: () => { pop.close(false); openFranchisePicker(btn); } }, 'sep',
+        isCommissioner() ? { label: 'Commissioner', href: '#/commissioner', onSelect: closeAfterNav } : null,
         { label: 'Settings', href: '#/settings', onSelect: closeAfterNav }, { label: 'My reports', href: '#/reports', onSelect: closeAfterNav },
         { label: 'Report an issue', onSelect: () => { pop.close(false); reportIssue(btn); } },
       ].filter(Boolean) }), btn, { label: 'Account menu' });
@@ -169,7 +172,7 @@ function reportIssue(opener) {
 function renderChrome() {
   const sc = S.scenario();
   const markers = {}; for (const [k, v] of Object.entries(LOCAL_STANDINGS?{}:sc.markers)) markers[k] = v;
-  renderHeader(els.bar, { destinations: DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', markers, utilities: UTILITIES, franchise: S.franchise(), alerts: LOCAL_STANDINGS?leagueCount(alertsFor(LOCAL_STANDINGS,S.franchise().id)):S.alertsHeader(), commissioner: current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
+  renderHeader(els.bar, { destinations: DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', markers, utilities: UTILITIES, franchise: S.franchise(), alerts: LOCAL_STANDINGS?leagueCount(alertsFor(LOCAL_STANDINGS,S.franchise().id)):S.alertsHeader(), commissioner: LOCAL_STANDINGS?(isCommissioner()?{n:itemsNow().length}:null):current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
     alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct') });
   els.footer.replaceChildren(Footer({ build: state.build, messageCount: getMessages().length, onMessages: openMessages, onReport: reportIssue }));
 }
@@ -205,6 +208,7 @@ function render() {
 }
 
 function onRoute(screen, id) {
+  if (LOCAL_STANDINGS && id === 'commissioner') screen = isCommissioner() ? { ...screen, title: 'Commissioner' } : notFound;   // for anyone else the address is like any that doesn't exist
   const first = !current.screen, sameScreen = !first && current.id === id;
   if(id!=='commissioner')stopCommissioner();
   current = { screen, id };
@@ -240,7 +244,7 @@ function redrawSoon() {
 const LOOK_AGAIN = 5 * 60000;
 function startSaving(client) {
   keepApart(true);
-  const season = Number(LIVE_CONFIG.season), account = createAccount({ client, store, who: () => whose() || '', seasons: [String(season), String(season + 1)], heard: (body) => toast({ title: 'Your saved work', body, kind: 'info' }), redraw: (what) => { if (what === 'settings') S.reloadPersonal(); redrawSoon(); } });
+  const season = Number(LIVE_CONFIG.season), account = createAccount({ client, alerts: ALERTS_SAVED_ENABLED, store, who: () => whose() || '', seasons: [String(season), String(season + 1)], heard: (body) => toast({ title: 'Your saved work', body, kind: 'info' }), redraw: (what) => { if (what === 'settings') S.reloadPersonal(); redrawSoon(); } });
   useAccount(account); let seen = 0; const look = () => { seen = Date.now(); account.look(); };
   onWhose(() => { S.reloadPersonal(); seen = Date.now(); account.person(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && whose() && Date.now() - seen > LOOK_AGAIN) look(); });
@@ -266,10 +270,14 @@ async function start() {
   setLive(live, async () => { if (refresh.current().updating || refresh.current().state === 'loading') await refresh.run(); return refresh.run({ force: true }); });
   // an owner's own things on their own account as well as in this browser. With the switch off none of this exists and the browser keeps them as it always has
   if (SAVED_ITEMS_ENABLED && live.saved) startSaving(live.saved);
-  startRouter(onRoute);
+  useCommissioner(live.commissioner ?? null);
+  const again = startRouter(onRoute);
+  onCommissioner(() => { pop.close(false); if (location.hash.startsWith('#/commissioner')) again(); else if (current.screen) renderChrome(); });
   if (live.connected) {
     let was = '';
     live.session.subscribe((s) => { if (s.signedIn && was !== s.fid) { was = s.fid; S.setFranchise(s.fid); announce('signed-in', sessionLine(s)); } else if (!s.signedIn) was = ''; if (s.state === 'no_team' || s.state === 'check_failed') toast({ title: 'Not signed in', body: s.why, kind: 'warn' }); });
+    let here = '';   // signed out: the page is drawn again at once, so nothing that was theirs stays on the screen
+    live.session.subscribe((s) => { if (s.signedIn) here = s.fid; else if (here && s.state !== 'checking') { here = ''; pop.close(false); render(); } });
     live.session.check();
     refresh.run();
   }

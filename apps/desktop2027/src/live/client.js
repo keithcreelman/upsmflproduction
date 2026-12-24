@@ -5,6 +5,7 @@ import { createSavedItems } from './saved_items.js';
 import { openSession } from './session.js';
 import { createReads } from './reads.js';
 import { createActions } from './actions.js';
+import { createCommissioner } from './commissioner.js';
 import { extensionOf } from '../data/trade_core.js';
 
 export function openLive(win = window) {
@@ -16,7 +17,9 @@ export function openLive(win = window) {
   const reads = createReads({ phone: session.phone });
   const door = connected ? createSavedDoor({ server: site, leagueId: LIVE_CONFIG.leagueId, season: LIVE_CONFIG.season }) : null;   // refuses everything while its switch is off
   const saved = createSavedItems({ door, token: () => session.phone.U.submit.token(), team: () => { const s = session.current(); return s.signedIn ? s.fid : ''; } });
-  return { connected: !!connect, saved, session, reads, actions: createActions({ phone: session.phone, session, reads, extensionOf }) };
+  // the league's own answer about this sign-in, asked with the sign-in and no team, so a chosen team can never stand in for it
+  const commissioner = connected ? createCommissioner({ session, ask: () => session.phone.read('/api/me', { MFL_USER_ID: session.phone.U.submit.token() }), listen: env.addEventListener }) : null;
+  return { connected: !!connect, commissioner, saved, session, reads, actions: createActions({ phone: session.phone, session, reads, extensionOf }) };
 }
 
 /** The bookmark that signs you in: used on the league's MFL page, it opens this site signed in as the same MFL account. The value goes in the

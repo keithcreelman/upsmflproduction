@@ -11,6 +11,8 @@ import {dateTimeLabel} from '../format/index.js';
 import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
 import {LeagueHelp} from '../components/rules/rulebook.js';
 import {PageHead} from '../components/kit/kit.js';
+import {CommissionerPage} from '../components/commissioner/workspace.js';
+import {notFound} from './others.js';
 import {SIM_FRANCHISES,franchiseById} from '../data/sim_franchises.js';
 import {COMMISSIONER_SECTIONS,ACCESS_REASONS,RULE_TOPICS,rookieRuleExample,commissionerActive,startCommissioner,stopCommissioner,commissionerItems,openFranchiseSample,excuseSample,ownerAccessHistory,commissionerHistory} from '../data/sim_utilities.js';
 const link=(label,route)=>h('a',{class:'ulink',href:'#/'+route},label);
@@ -53,7 +55,7 @@ const leaguePrivacy=()=>h('div',{class:'pg research-page ut-page'},PageHead({tit
 export const privacyScreen=defineScreen({id:'settings-privacy',title:'Privacy and data',destination:null,tier: 'simulated',render:({franchise})=>LOCAL_STANDINGS?leaguePrivacy():h('div',{class:'pg research-page ut-page'},PageTitle('Privacy and data',franchise.name+' · Sample'),link('Back to Settings','settings'),h('div',{class:'ut-split ut-privacy-layout'},h('section',{class:'ut-privacy-main'},h('h2',null,'Privacy protections'),DataTable({caption:'Privacy protections and evidence',rows:['Permission-aware search','Private bid protection','Private notes and watchlists','Read-only commissioner viewing','Access history','Session recovery'].map(name=>({name,status:'Designed · not verified'})),columns:[{key:'name',label:'Protection',id0:true},{key:'status',label:'Evidence'}]}),h('h2',null,'Access history'),Note('Only this selected sample franchise’s entries are listed. Records are in-memory rehearsal events, not a secure or persistent audit log.'),auditTable(ownerAccessHistory(franchise.id),'My sample access history')),h('aside',{class:'ut-context'},h('h2',null,'On this device'),Note('Preferences and reports are kept in this browser. UI event capture excludes typed values. The simulation does not authenticate owners or prove server-side privacy.'),link('About this build','build'))))});
 const cmViews=new Map();
 export const commissionerScreen=defineScreen({id:'commissioner',title:'Commissioner rehearsal',destination:null,tier: 'simulated',render:ctx=>{
- if(LOCAL_STANDINGS)return h('div',{class:'pg research-page ut-page'},PageHead({title:'Commissioner tools'}),Note('Commissioner tools aren’t on this site yet. Keep using the current site for them.'),h('p',null,link('Go to Home','home')));
+ if(LOCAL_STANDINGS)return CommissionerPage()??notFound.render();
  const actor=ctx.franchise.id;
  const heading=h('h2',{id:'cm-heading',tabindex:'-1'}),panel=h('section',{class:'fo-panel','aria-labelledby':'cm-heading'}),rail=h('nav',{class:'ut-rail','aria-label':'Commissioner sections'});
  let section=cmViews.get(actor)||'Overview',view=null,msg='';
