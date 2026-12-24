@@ -12,6 +12,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(HERE, "..", "apps", "mobile2027", "src");
 const FIX = path.join(HERE, "fixtures", "mobile2027", "shared");
 const require = createRequire(import.meta.url);
+globalThis.UPS_LINEUP_FLEX = require(path.join(FIX, "lineup_flex.js"));   // the shared lineup rules and the Optimal engine, as the built page loads them
 const M = require(path.join(SRC, "lib/model.js")), D = require(path.join(SRC, "lib/data.js")), RC = require(path.join(SRC, "lib/recorded.js"));
 const PL = require(path.join(SRC, "lib/planner.js")), V = require(path.join(SRC, "lib/views.js")), R = require(path.join(SRC, "lib/roster.js"));
 const ld = (f) => { const c = vm.createContext({}); c.window = c; vm.runInContext(fs.readFileSync(path.join(SRC, f), "utf8"), c); return JSON.parse(JSON.stringify(c.UPS2027_RECORDED || c.UPS2027_CONFIG)); };
@@ -74,11 +75,11 @@ test("F5: for every team, the optimal lineup is legal, keeps started games, uses
   let teams = 0, filled = 0;
   for (const tm of S.model.teams) {
     const Dr = PL.draftOf(S, tm); if (!Dr.ok) continue; teams++;
-    const out = PL.optimal(S, tm, Dr.draft, projOf(S));
+    const best = PL.optimal(S, tm, Dr.draft, projOf(S)); t.ok(best.ok, tm.name + ": " + best.why); const out = best.draft;
     const v = PL.validate(S, tm, out); t.equal(v.problems, 0, tm.name + ": " + v.errors.join(" · "));
     const ids = Object.values(out); t.equal(new Set(ids).size, ids.length, tm.name + ": one slot each");
-    PL.SLOTS.forEach((s) => { const pid = Dr.draft[s.id], p = pid && S.model.byId[pid]; if (p && PL.lockOf(S, p, wk).locked && !R.onBye(p, wk)) t.equal(out[s.id], pid, tm.name + ": " + p.name + " (game started) stays in " + s.id); });
-    Object.entries(out).forEach(([sid, pid]) => { const p = S.model.byId[pid]; if (Dr.draft[sid] !== pid || !PL.lockOf(S, p, wk).locked) t.ok(PL.startable(S, p, wk).ok || Dr.draft[sid] === pid, tm.name + ": " + p.name + " can start"); });
+    PL.SLOTS.forEach((s) => { const pid = Dr.draft[s.id], p = pid && S.model.byId[pid]; if (p && PL.lockOf(S, p, wk).locked && !R.onBye(p, wk)) t.ok(ids.includes(String(pid)), tm.name + ": " + p.name + " (game started) stays a starter"); });
+    Object.entries(out).forEach(([sid, pid]) => { const p = S.model.byId[pid]; t.ok(p && PL.SLOTS.find((x) => x.id === sid).acc.includes(p.pos), tm.name + ": " + sid + " takes him"); if (!Object.values(Dr.draft).includes(pid) || !PL.lockOf(S, p, wk).locked) t.ok(PL.startable(S, p, wk).ok || Dr.draft[sid] === pid, tm.name + ": " + p.name + " can start"); });
     // no unused startable player who fits a slot beats that slot's (unlocked) occupant
     const usedSet = new Set(ids);
     PL.SLOTS.forEach((s) => {
@@ -100,6 +101,33 @@ test("F5: the button is on the owner's own lineup, waits for projections, and ma
   t.match(appJs, /function doOptimal\(\) \{[\s\S]{0,260}if \(!t \|\| !P \|\| !mayPlan\(t\) \|\| !S\.submitMode \|\| !S\.intel\.proj/, "own team, test target, projections loaded");
   t.match(appJs, /S\.plans\[t\.id\] = \{ week: wk, base: P\.sig\(D\.base\), draft: next \};/, "it only becomes the plan; Submit Lineup sends it");
   t.doesNotMatch(appJs.slice(appJs.indexOf("function doOptimal"), appJs.indexOf("function doOptimal") + 1200), /U\.submit\.lineup|doSubmit/, "optimal never submits");
+});
+
+// 2026-12-24: the PLAYER is locked, not the slot he is shown in. An owner may leave a Thursday receiver in OFX; once that game starts, the best
+// lineup must be the same as if he were shown at WR (it used to keep a better bench player out).
+test("Optimal finds the same best lineup whichever slot a started player is shown in", async () => {
+  const S = withProj(await fresh()), wk = S.model.week, games = S.intel.mu[wk].data.games, saved = JSON.stringify(games); let tried = 0, moved = 0;
+  Object.values(games).forEach((g) => { g.status = "scheduled"; g.kickoff = 0; });
+  const before = JSON.stringify(games), total = (d) => Object.values(d).reduce((s, id) => s + (projOf(S)(S.model.byId[id]) || 0), 0);
+  for (const tm of S.model.teams) {
+    const Dr = PL.draftOf(S, tm); if (!Dr.ok) continue;
+    for (const [flex, own] of [["OFX1", "WR1"], ["OFX2", "RB1"], ["SFX", "WR2"], ["DFX", "LB1"], ["DFX", "DL1"], ["OFX1", "TE1"]]) {
+      const a = S.model.byId[Dr.draft[own]], b = S.model.byId[Dr.draft[flex]]; if (!a || !b || a.pos !== b.pos || a.nflTeam === b.nflTeam) continue;
+      const g = games[String(a.nflTeam).toUpperCase()]; if (!g) continue;
+      g.status = "live"; tried++;
+      const plain = PL.optimal(S, tm, Dr.draft, projOf(S)), swapped = PL.optimal(S, tm, { ...Dr.draft, [flex]: String(a.id), [own]: String(b.id) }, projOf(S));
+      t.ok(plain.ok && swapped.ok); t.ok(Object.values(swapped.draft).includes(String(a.id)), a.name + " stays a starter");
+      t.ok(Math.abs(total(plain.draft) - total(swapped.draft)) < 1e-9, tm.name + ": " + a.name + " shown in " + flex); t.equal(PL.validate(S, tm, swapped.draft).problems, 0);
+      if (JSON.stringify(plain.draft) !== JSON.stringify(Dr.draft)) moved++;
+      Object.assign(games, JSON.parse(before));
+    }
+  }
+  Object.assign(games, JSON.parse(saved)); t.ok(tried >= 5 && moved >= 5, tried + " swaps tried");
+});
+test("without the game times Optimal says so; it never calls an unchecked lineup the best", async () => {
+  const S = withProj(await fresh()), tm = teamOf(S), draft = PL.draftOf(S, tm).draft;
+  for (const mu of [undefined, { state: "loading" }, { state: "error" }]) { S.intel.mu[S.model.week] = mu; const r = PL.optimal(S, tm, draft, projOf(S)); t.equal(r.ok, false); t.match(r.why, /Game times haven’t loaded/); t.equal(r.draft, draft, "the lineup is left alone"); }
+  t.match(appJs, /if \(!best\.ok\) \{ S\.optNote = \{ fid: t\.id, text: best\.why \}; render\(true\); return; \}/, "the screen shows the reason and changes nothing");
 });
 
 await run("mobile2027_r13_optimal");

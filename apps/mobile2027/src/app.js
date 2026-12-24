@@ -1092,7 +1092,9 @@
     if (!t || !P || !mayPlan(t) || !S.submitMode || !S.intel.proj || !S.intel.proj[wk] || S.intel.proj[wk].state !== "ok") return;
     var D = P.draftOf(S, t); if (!D.ok) return;
     var live = U.views.lineupLiveFor(S, t, D);   // the same number each row and swap list shows (parity item 3)
-    var next = P.arrange(S, P.optimal(S, t, D.draft, function (p) { return U.views.rowProj(S, p, wk, live).value; }));
+    var best = P.optimal(S, t, D.draft, function (p) { return U.views.rowProj(S, p, wk, live).value; });
+    if (!best.ok) { S.optNote = { fid: t.id, text: best.why }; render(true); return; }   // the lineup on screen stays as it is
+    var next = P.arrange(S, best.draft);
     if (!P.playerChanges(D.base, next)) { delete S.plans[t.id]; S.optNote = { fid: t.id, text: "Already your best lineup." }; }
     else { S.plans[t.id] = { week: wk, base: P.sig(D.base), draft: next }; S.optNote = P.sig(next) === P.sig(D.draft) ? { fid: t.id, text: "Already your best lineup." } : null; }
     render(true);
