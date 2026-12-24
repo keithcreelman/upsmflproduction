@@ -41,6 +41,11 @@ test('pages that need the league server say so, and nothing in them can send',()
  assert.equal(proposalText({title:'T',change:'C',why:''}),'Rule proposal: T\n\nWhat would change:\nC');assert.equal(messageText({to:'Whole league',text:'Hi'}),'To: Whole league\n\nHi');
  assert.deepEqual(ALERT_KINDS.map(k=>k[1]),['Transactions','Draft activity','Auction notices','Player news','League activity','UPS Center']);
 });
+test('trade offers on Home: only offers made to me are counted, and one that can’t be read is never “none”',async()=>{
+ const {offersText}=await import('../src/components/home/home_league.js'),of=(offers,unread=0)=>offersText({state:'ready',data:{offers,unread}}),to={incoming:true},from={incoming:false};
+ assert.equal(of([to,from]),'1 offer waiting for your answer');assert.equal(of([from]),'None waiting');assert.equal(of([],1),'1 offer couldn’t be read. Check MFL');assert.equal(of([to,to],1),'2 offers waiting for your answer, and 1 offer couldn’t be read. Check MFL');
+ for(const r of [null,{state:'unavailable',data:null},{state:'failed'}])assert.equal(offersText(r),'Not available');
+});
 test('the footer offers the MFL page for the same job, and guides open pages that exist',()=>{
  for(const [hash,page] of [['#/game-day/lineup','lineup'],['#/market/free-agents','add_drop'],['#/market/trade-war-room','MODULE=MESSAGE6'],['#/auctions/prepare','O=43'],['#/calendar','O=123']])assert.ok(classicFor(hash).href.includes(page),hash);
  assert.equal(classicFor('#/home'),null);
