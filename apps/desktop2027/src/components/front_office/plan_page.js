@@ -31,9 +31,9 @@ function PlanBar(d) {
 /** Each pick with its cost in the plan. A round 1 cost depends on the spot, which nobody knows yet, so the owner may try one. */
 export const PickRows = (d) => d.x.picks.map((p) => {
   const set = (more) => d.change(() => d.book.edit((_, plan) => { plan.pk = { ...plan.pk, [p.key]: more }; })), from = p.via ? `from ${d.teamOf(p.via)}, in this plan` : p.o === d.me ? 'your own' : `from ${d.teamOf(p.o)}`;
-  const spot = (n) => `1.${String(n).padStart(2, '0')}`;
+  const spot = (n) => `1.${String(n).padStart(2, '0')}`, can = p.r === 1 ? d.E.spotsOf(p.o) : null, spots = can ?? Array.from({ length: 12 }, (_, i) => i + 1), lost = p.slot && !spots.includes(p.slot);
   return h('div', { class: 'fo-pick' }, h('span', null, h('b', null, `Round ${p.r}`), ' ', small(from)), p.r === 1
-    ? select(`fo-slot-${p.key}`, `Where in round 1, ${from}`, [['', 'Spot not set'], ...Array.from({ length: 12 }, (_, i) => [String(i + 1), `If ${spot(i + 1)}, ${usd(R1(i + 1))}`])], p.slot ? String(p.slot) : '', (v) => set(v ? { slot: Number(v) } : {}))
+    ? select(`fo-slot-${p.key}`, `Where in round 1, ${from}`, [['', 'Spot not set'], ...(lost ? [[String(p.slot), `${spot(p.slot)}, not possible now`]] : []), ...spots.map((n) => [String(n), `If ${spot(n)}, ${usd(R1(n))}`])], p.slot ? String(p.slot) : '', (v) => set(v ? { slot: Number(v) } : {}))
     : select(`fo-taxi-${p.key}`, `Active or taxi, round ${p.r}, ${from}`, [['', 'Active or taxi'], ['n', 'Active roster'], ['y', 'Taxi squad']], p.taxi === false ? 'n' : p.taxi === true ? 'y' : '', (v) => set(v ? { taxi: v === 'y' } : {})), h('b', null, words(p.count)));
 });
 function Buys(d) {
@@ -96,7 +96,7 @@ function Roster(d) {
   const who = (l) => (l.length ? l.sort(byPay).map((r, i) => [i ? ', ' : '', NameLink(d, r.id), ' ', small(r.did.length && !r.did.includes('up') ? 'plan' : words(r.y[1]))]) : small('Nobody signed'));
   const row = (label, l, need) => [label, String(l.length), l.length ? words(sum(l)) : usd(0), small(need), who(l)], unlisted = on.filter((r) => !r.pos);
   return [H(`Roster for ${next}`), h('p', null, missing.length ? ['Fills ', h('b', null, `${lineup.filled} of 18`), ` starting spots. Still needed: ${missing.join(', ')}.`] : 'A full starting lineup is signed.'),
-    table(`Players signed for ${next}, by position`, [['Position', 'l'], 'Signed', `${next} salary`, ['Starters needed', 'l'], ['Who', 'l wrap']], [...POSITIONS.map((q) => row(q, on.filter((r) => r.pos === q), STARTERS[q])), ...(unlisted.length ? [row('Not listed', unlisted, '')] : [])])];
+    table(`Players signed for ${next}, by position`, [['Position', 'l'], 'Signed', `${next} salary`, ['Starters needed', 'l'], ['Who', 'l wrap']], [...POSITIONS.map((q) => row(q, on.filter((r) => r.pos === q), STARTERS[q])), ...(unlisted.length ? [row('Not listed', unlisted, '')] : [])], { stack: true })];
 }
 
 export function MyPlan(d) {

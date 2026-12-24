@@ -265,6 +265,8 @@ test('Off-season views on January 9: accessible in every theme, no sideways scro
         ['contract-actions/extend', '#fo-extend-player', async () => { await page.locator('#fo-extend-player').selectOption('505'); await page.getByRole('radio', { name: 'Two years, loaded' }).click(); }], ['cap-plan', '#fo-plan-player', async () => { await page.locator('#fo-plan-player').selectOption('503'); await page.locator('.fo-choices').getByRole('button', { name: /^Plan: Cut after/ }).click(); await page.keyboard.press('Escape'); }], ...['compare', 'trade', 'teams', 'contracts', 'dates'].map((x) => [`cap-plan/${x}`, '.fo-body table', async () => {}]), ['adjustments-and-penalties', '.fo-real', async () => {}]]) {
         await page.evaluate((r) => { location.hash = `#/front-office/${r}`; }, route); await page.locator(ready).first().waitFor(); await act();
         const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), text = await page.locator('#ups-main').innerText(); if (wide > 0) say(`${route}: ${wide}px sideways`); if (/NaN|undefined|null\b|Vet-|\bTCV\b|\bAAV\b/.test(text)) say(`${route}: a code or a broken value`);
+        // from the top: part-way down, a row that happens to sit under the fixed team bar reads as covered
+        await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
         for (const v of await runAxe(page, tools.axeSource)) say(`${route}: ${v.id} ${v.nodes[0]}`);
       }
       await page.close();

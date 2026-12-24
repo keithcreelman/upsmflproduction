@@ -3,7 +3,7 @@
 import { sectionHref, sectionSlug } from '../components/kit/kit.js';
 import { SIM_FRANCHISES } from './sim_franchises.js';
 const AREAS = [
-  ['Front Office', 'front-office', [['Roster & Contracts', 'salary salaries cap'], ['Cap Plan', 'cap room what if off-season seasons compare teams'], ['Contract Actions', 'cut drop extend extension mid-year MYM tag IR injured reserve taxi call up'], ['Draft Picks', 'traded picks'], ['Adjustments & Penalties', 'dead money cut penalty fines'], ['Activity & History', 'moves transactions']]],
+  ['Front Office', 'front-office', [['Roster & Contracts', 'salary salaries cap bye byes'], ['Cap Plan', 'cap room what if off-season seasons compare teams spending by position'], ['Contract Actions', 'cut drop extend extension mid-year MYM tag IR injured reserve taxi call up rookie option'], ['Draft Picks', 'traded picks'], ['Adjustments & Penalties', 'dead money cut penalty fines rulings owed picks'], ['Activity & History', 'moves transactions contract log submissions']]],
   ['Game Day', 'game-day', [['My Matchups', 'matchup score opponent'], ['Lineup', 'starters bench set lineup'], ['Scoreboard', 'scores live'], ['Playoffs', 'bracket championship champion Hawktuah Bowl']]],
   ['Players', 'players', [['Browse', 'all players'], ['Watchlist', 'watched'], ['Compare', 'side by side'], ['Injuries', 'injury list hurt IR']]],
   ['Market', 'market', [['Free agents', 'waivers add bid pickup'], ['My bids', 'blind bids waivers'], ['Trade war room', 'trade offer offers'], ['Results', 'waiver results winning bids adds']]],

@@ -2,27 +2,30 @@
 // Every button goes through startAction (kit/act.js): it checks, shows the review, and holds the only way to send.
 import {h} from '../../lib/dom.js';
 import {Button} from '../controls/controls.js';
-import {DataTable} from '../table/table.js';
+import {table} from './desk.js';
 import {moneyExact} from '../../format/index.js';
 import {Name,Chip,field,block} from './parts.js';
 import {startAction,canStart,actionNote,askLeague} from '../kit/act.js';
-import {extensionPrice} from '../../data/cap_team.js';
+import {extensionPrice,RULES} from '../../data/cap_team.js';
 import {positionText} from '../../data/player_index.js';
 import {Segmented} from '../controls/controls.js';
 import {viewParts,keepView,sectionSlug} from '../kit/kit.js';
 import {RestructureView} from './restructure_view.js';
 import {ExtendView} from './extend_view.js';
 import {TagsView,tagLines} from './tags_view.js';
+import {OptionView,optionLines} from './option_view.js';
 import {AllActions} from './action_states.js';
-const VIEWS=[{id:'all',label:'All actions'},{id:'player',label:'By player'},{id:'restructure',label:'Restructure'},{id:'tags',label:'Tags'},{id:'extend',label:'Extend'}];
+const VIEWS=[{id:'all',label:'All actions'},{id:'player',label:'By player'},{id:'restructure',label:'Restructure'},{id:'tags',label:'Tags'},{id:'extend',label:'Extend'},{id:'option',label:'Rookie options'}];
 // What each open option starts. An extension or mid-year deal asks for its length, so it gets one button per length.
 /** The buttons one action offers: [{label,id,args,estimate}] for startAction. The player profile uses the same ones. */
 export function starts(r,a,season){
- const move=(label,move,confirm=label,more={})=>[{label,id:'roster_move',args:{playerId:r.id,move,...more},estimate:{title:label+': '+r.name,lines:[a.detail],confirm}}];
+ const move=(label,move,confirm=label,more={})=>[{label,id:'roster_move',args:{playerId:r.id,move,...more},estimate:{title:label+': '+r.name,lines:a.lines??[a.detail],confirm}}];
  if(a.key==='cut')return move('Cut','drop','Cut',{estimate:r.cut.own??r.cut.cost});   // this site's own figure, so the review can say when the league's differs
  if(a.key==='toir')return move('Place on IR','to_ir');
  if(a.key==='activate')return move('Activate','from_ir');
  if(a.key==='callup')return move('Call up','from_taxi');
+ if(a.key==='totaxi')return move('Send to taxi','to_taxi');
+ if(a.key==='option')return [{label:'Use the option',id:'rookie_option',args:{playerId:r.id,season:r.end},estimate:optionLines(r)}];
  if(a.key==='tag')return r.tag?.ok?[{label:'Tag',id:'tag',args:{playerId:r.id,season:season+1},estimate:tagLines(r,season+1)}]:[];
  if(a.key==='extend'||a.key==='extendLater')return [1,2].map(years=>{const p=extensionPrice(r,years,season);return p.ok&&{label:(a.key==='extend'?'':'Extend ')+years+(years===1?' year':' years'),id:'extension',args:{playerId:r.id,years,...(a.key==='extend'?{estimate:p.league?p.own:p.next}:{forSeason:season+1})},estimate:{title:'Extend '+r.name,confirm:'Extend him',lines:Array.from({length:years},(_,i)=>(p.from+i)+': '+moneyExact(p.next))}};}).filter(Boolean);
  if(a.key==='mym')return [2,3].map(years=>({label:years+' years',id:'mym',args:{playerId:r.id,years},estimate:{title:'Mid-year deal: '+r.name,confirm:'Make the contract',lines:Array.from({length:years},(_,i)=>(season+i)+': '+moneyExact(r.contract.currentSalary))}}));
@@ -36,7 +39,7 @@ export function ActionsTab(d,{selected,onSelect}){
  const keep=()=>keepView('front-office','Contract Actions',sectionSlug(VIEWS.find(v=>v.id===state.view).label));
  const pick=()=>tools.replaceChildren(Segmented({name:'fo-actions',label:'Contract actions view',options:VIEWS,value:state.view,onChange:v=>{state.view=v;keep();draw();}}));
  const open=(view,player)=>{choose(player);state.view=view;keep();pick();draw();tools.querySelector('[aria-checked="true"]')?.focus();};
- const draw=()=>body.replaceChildren(...{all:()=>AllActions(d,{open}),player:()=>ByPlayer(team,{selected:id,onSelect:choose,open}),restructure:()=>RestructureView(team,{selected:id,onSelect:choose}),tags:()=>TagsView(snapshot,team),extend:()=>ExtendView(team,{selected:id,onSelect:choose})}[state.view]().flat(3).filter(Boolean));
+ const draw=()=>body.replaceChildren(...{all:()=>AllActions(d,{open}),player:()=>ByPlayer(team,{selected:id,onSelect:choose,open}),restructure:()=>RestructureView(team,{selected:id,onSelect:choose}),tags:()=>TagsView(snapshot,team),extend:()=>ExtendView(team,{selected:id,onSelect:choose}),option:()=>OptionView(d,{selected:id,onSelect:choose})}[state.view]().flat(3).filter(Boolean));
  pick();draw();
  return [tools,body];
 }
@@ -50,7 +53,7 @@ function Lists(team){
  const ahead=[
   names('Extend','act',of('extendLater'),'In the last contract year next season. Open through the '+next+' contract deadline; rookie contracts through the '+(next+1)+' rookie deadline.'),
   names('Tag','act',tags,'Optional, '+(tagDay??'date not set')+'. One for offense and one for defense, kickers and punters.'),
-  names('Rookie option','act',of('option').filter(r=>r.end===next),'Optional. Decided in '+next+'.'),
+  names('Rookie option','act',of('option').filter(r=>r.end===next),'Optional. Adds a fourth year at the third-year salary plus '+moneyExact(RULES.optionRaise)+', by the '+next+' contract deadline.'),
   names('Restructure','act',of('restructure'),(off.open?'Open now for ':'Planning for ')+off.season+'. The total stays the same; the years can change.'),
   names('Auction only','warn',of('auction'),'Tagged in '+season+', so they go to the '+next+' auction.')].filter(Boolean);
  return h('div',{class:'fo-two'},list('Open now',now,'No extension or mid-year deal is open for your players right now.'),list('What you can do in '+next,ahead,'Nothing to decide for '+next+'.'));
@@ -59,17 +62,16 @@ function ByPlayer(team,{selected,onSelect,open}){
  let lists=Lists(team);
  return [OnePlayer(team,selected,onSelect,open,()=>{const fresh=Lists(team);lists.replaceWith(fresh);lists=fresh;}),lists];
 }
-const MORE={restructure:['restructure','Set the years'],extend:['extend','Loaded two years'],extendLater:['extend','See prices'],tag:['tags','Compare tags']};
+const MORE={restructure:['restructure','Set the years'],extend:['extend','Loaded two years'],extendLater:['extend','See prices'],tag:['tags','Compare tags'],option:['option','See the option']};
 function OnePlayer(team,selected,onSelect,open,onAnswer){
  const rows=team.rows.slice().sort((a,b)=>a.name.localeCompare(b.name)),out=h('div',{class:'fo-one'});
  if(!rows.length)return null;
  let id=rows.some(r=>r.id===selected)?selected:(rows.find(r=>r.todo?.tone==='act')??rows[0]).id;
  const draw=()=>{
   const r=rows.find(x=>x.id===id);
+  const actionCell=a=>{const go=a.state==='now'?starts(r,a,team.season):[],more=a.state==='closed'?null:MORE[a.key];return go.length||more?h('span',{class:'fo-go'},go.map(x=>Button({label:x.label,variant:'sm',disabled:!canStart(team.franchiseId),describedBy:'fo-send-note',onClick:e=>startAction({id:x.id,args:x.args,estimate:x.estimate,opener:e.currentTarget})})),more?h('span',{'data-view':more[0]},Button({label:more[1],variant:'sm',onClick:()=>open(more[0],r.id)})):null):h('span',{class:'muted'},a.say?a.say:a.state==='closed'?'The league says no':a.state==='now'?'Price not available':'Not open yet');};
   out.replaceChildren(h('p',{class:'fo-one-who'},Name(r,{pos:true}),h('span',{class:'muted'},r.contract?r.words+' · ends after '+r.end:'Contract not available')),
-   r.actions.length?DataTable({caption:'What you can do with '+r.name,tableClass:'dt-text fo-wide',rows:r.actions,columns:[
-    {key:'label',label:'Move',id0:true,render:a=>h('strong',null,a.label)},{key:'when',label:'When',render:a=>h('span',null,a.state==='now'?'Now':a.state==='closed'?'Not open now':'Later',a.when?h('small',{class:'muted gd-block'},a.when):null)},
-    {key:'detail',label:'What it costs or does'},{key:'go',label:'Action',render:a=>{const go=a.state==='now'?starts(r,a,team.season):[],more=a.state==='closed'?null:MORE[a.key];return go.length||more?h('span',{class:'fo-go'},go.map(x=>Button({label:x.label,variant:'sm',disabled:!canStart(team.franchiseId),describedBy:'fo-send-note',onClick:e=>startAction({id:x.id,args:x.args,estimate:x.estimate,opener:e.currentTarget})})),more?h('span',{'data-view':more[0]},Button({label:more[1],variant:'sm',onClick:()=>open(more[0],r.id)})):null):h('span',{class:'muted'},a.key==='option'?'Not here yet':a.state==='closed'?'The league says no':a.state==='now'?'Price not available':'Not open yet');}}]})
+   r.actions.length?table('What you can do with '+r.name,[['Move','l'],['When','l'],['What it costs or does','l wrap'],['Action','l']],r.actions.map(a=>[h('strong',null,a.label),[a.state==='now'?'Now':a.state==='closed'?'Not open now':'Later',a.when?h('small',{class:'gd-block'},a.when):null],a.detail,actionCell(a)]),{stack:true,cls:'fo-top'})
     :h('p',{class:'muted'},'His contract isn’t available, so his options can’t be listed.'));
  };
  // the league's own prices and limits, for the player being looked at

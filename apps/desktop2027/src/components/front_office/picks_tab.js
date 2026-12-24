@@ -23,7 +23,7 @@ export function PicksTab(d) {
     ...firsts.map((p) => h('p', null, `${p.own ? 'Your own' : `${d.teamOf(p.originalFranchiseId)}’s`} first can ${p.places.length > 1 ? 'still land' : 'only land'} at ${placesText(p.places)}, which costs ${span(p.range, 1)} a season.`)),
     h('p', null, Go('Where every pick can land', sectionHref('rookie-draft', 'All picks'))),
     H('Traded away'), gone.length ? table('Your picks held by other teams', [['Pick', 'l'], ['Held by', 'l']], gone.map((p) => [`Round ${p.round}`, d.teamOf(p.holderFranchiseId)])) : h('p', { class: 'muted' }, 'None. You still have all of your own picks.'),
-    H('Every team', small(`who holds each ${next} pick`)), table('Picks held by each team', [['Team', 'l'], ...ROUNDS.map((r) => [`Round ${r}`, 'l'])], SIM_FRANCHISES.map((f) => ({ class: f.id === me ? 'is-mine' : null, cells: [f.name, ...ROUNDS.map((r) => holds(f.id, r))] }))),
+    H('Every team', small(`who holds each ${next} pick`)), table('Picks held by each team', [['Team', 'l'], ...ROUNDS.map((r) => [`Round ${r}`, 'l'])], SIM_FRANCHISES.map((f) => ({ class: f.id === me ? 'is-mine' : null, cells: [f.name, ...ROUNDS.map((r) => holds(f.id, r))] })), { stack: true }),
     h('p', { class: 'muted' }, `Every team also has its own round 6 pick, which can’t be traded.`),
     H(`Your ${next + 1} picks`, small('all your own')), table(`Your ${next + 1} picks`, [['Pick', 'l'], 'A season', 'Three seasons'], laterPicks(d.snapshot.season).map((p) => [`Round ${p.round}`, span(p.range, 1), span(p.range, 3)])),
     h('p', { class: 'muted' }, `No ${next + 1} pick can be traded until the ${next} season opens, so every team still has its own. A pick given up as a penalty isn’t taken off here.`)),

@@ -1,0 +1,52 @@
+// Who may be on the taxi squad. League rules: docs/league_context_v1.md, B2, T2.4 and G14. The reasons and their order are the league's own
+// (worker/src/taxi_rule.js); tests/office_taxi.check.mjs asks both the same questions. Pure: nothing here sends anything.
+//
+//   Round 2 or later of a UPS Rookie Draft, Round 6 included, in the first three league years, on the original rookie contract.
+//   From 2026 a call-up is a scoring week he is active or on injured reserve. After the first, second and third he can go back. The fourth is permanent.
+//   Anyone active or on injured reserve in any scoring week of 2025 is permanent: call-ups weren't tracked that year (taxi_2025.js).
+//
+// Whatever isn't known is an answer of null, never a yes.
+export const TAXI=Object.freeze({callups:3,years:3,max:10,trackedFrom:2026,legacy:2025,rosterMin:27});
+export const DEFENSE=Object.freeze(['DL','LB','DB']);
+const ORIGINAL=/^rookie(-draft)?$/i;
+const NTH=['','first','second','third','fourth'];
+export const nth=n=>NTH[n]??n+'th';
+export const weekWords=weeks=>weeks.length?(weeks.length>1?'Weeks ':'Week ')+(weeks.length>1?weeks.slice(0,-1).join(', ')+' and '+weeks.at(-1):weeks[0]):'';
+/**
+ * o: {season, round, year, contractStatus, weeks: scoring weeks he was active in this season's lineups, or null, unscored: finished weeks whose lineups
+ *     aren't here, sawInjuredReserve: a week on injured reserve may be missing from weeks, active2025: true | false | null, draftKnown,
+ *     firstTime: a rookie who has never been on the taxi squad, after the contract deadline}
+ * -> {eligible: true | false | null, reason, text, detail, least, most}. least and most: call-ups used, between the two. least is null without this season's lineups, most when it can't be said.
+ */
+export function taxiVerdict(o){
+ const {season,round,year}=o,weeks=o.weeks??null,least=weeks?weeks.length:null,most=!weeks||o.sawInjuredReserve||!Number.isInteger(o.unscored)?null:least+o.unscored,used={least,most};
+ const no=(reason,text,detail='')=>({eligible:false,reason,text:'Not eligible · '+text,detail,...used}),unknown=(reason,detail)=>({eligible:null,reason,text:'Eligibility can’t be confirmed',detail,...used});
+ if(o.draftKnown===false)return unknown('draft_unreadable','The UPS Rookie Draft record isn’t available here.');
+ if(!round||!year)return no('not_ups_pick','not a UPS Rookie Draft pick');
+ if(round===1)return no('round_1','Round 1 selection','First-round picks stay on the active roster.');
+ if(season-year>=TAXI.years)return no('window_ended','taxi window ended','Drafted in '+year+'. A pick can be on the taxi squad in his first three league years.');
+ if(!o.contractStatus)return unknown('contract_unreadable','His contract isn’t available here.');
+ if(!ORIGINAL.test(o.contractStatus))return no('released','released','He was let go after the draft or signed a new deal. Picking him up again doesn’t bring it back.');
+ const before=year<=TAXI.legacy?o.active2025??null:false;
+ if(before===true)return no('legacy_2025','active during 2025 (legacy promotion)','He was active or on injured reserve in a 2025 scoring week, before call-ups were tracked. That counts as permanent.');
+ if(least>TAXI.callups)return no('permanently_promoted','permanently promoted after three temporary call-ups','Active in '+least+' scoring weeks this season. The fourth one was permanent.');
+ if(before===null)return unknown('legacy_unreadable','Whether he was active during 2025 isn’t on record here.');
+ if(!weeks)return unknown('callups_unreadable','His call-ups this season aren’t available here.');
+ if(o.sawInjuredReserve)return unknown('ir_weeks','He has been on injured reserve this season. Those weeks count as call-ups too, and which ones they were isn’t on record here.');
+ if(most===null||most>TAXI.callups)return unknown('unscored','A finished week’s lineups aren’t here yet, and it could be his fourth call-up.');
+ if(o.firstTime)return unknown('first_time_late','He has never been on the taxi squad this season. The league hasn’t settled whether a rookie can go there for the first time after the contract deadline.');
+ return {eligible:true,reason:'eligible',text:'Eligible · '+(TAXI.callups-most)+' of '+TAXI.callups+' call-ups left',detail:'',...used};
+}
+/** Call-ups used in words: "2 of 3 call-ups used (Weeks 11 and 12)", or null when it can't be said. */
+export const usedWords=(v,weeks)=>v.most===null||v.most!==v.least||v.least>TAXI.callups?null:v.least+' of '+TAXI.callups+' call-ups used'+(weeks?.length?' ('+weekWords(weeks)+')':'');
+/**
+ * Whether there is room for him, apart from whether he is eligible. squad: {active, taxi, defenders: on the taxi squad now}.
+ * -> {ok, why, note}. The taxi squad holds ten at most, at least one of them a defender; the active roster needs 27.
+ */
+export function taxiRoom(squad,pos){
+ const after=squad.taxi+1,defended=squad.defenders>0||DEFENSE.includes(pos);
+ if(squad.taxi>=TAXI.max)return {ok:false,why:'Your taxi squad is full: '+squad.taxi+' of '+TAXI.max+'.'};
+ if(squad.active<=TAXI.rosterMin)return {ok:false,why:'You have '+squad.active+' active players, and '+TAXI.rosterMin+' is the fewest allowed.'};
+ if(after>=TAXI.max&&!defended)return {ok:false,why:'He would be the tenth player on your taxi squad with no defender there. One of the ten has to be a defensive player; kickers and punters don’t count.'};
+ return {ok:true,why:'',note:defended?'':'Your taxi squad needs a defensive player too. It has none.'};
+}

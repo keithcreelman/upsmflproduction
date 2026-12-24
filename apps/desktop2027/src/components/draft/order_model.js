@@ -30,6 +30,13 @@ export function oneOrder(view,choose){
  const at=new Map(KEYS.flatMap(k=>[...playOut(view.sides[k],choose)].map(([id,place])=>[place,id])));
  return Array.from({length:ROOKIE_SCHEDULE.picksPerRound},(_,i)=>at.get(i+1));
 }
+/** Every first round that can still happen, for the cap planner: one list for each bracket, each entry {team id: place}. The two brackets don't affect
+ *  each other. null until the playoff teams are set, and when the bracket can't be read. */
+export function firstEndings(snapshot,now){
+ if(snapshot?.seeds?.rows?.length!==12||!snapshot.postseason||!snapshot.rows)return null;
+ const view=currentView(snapshot,null,now);
+ return view.sides?KEYS.map(k=>allEndings(view.sides[k]).map(end=>Object.fromEntries(end))):null;
+}
 /** The lowest and highest salary a set of first-round picks can come to together. Two picks never land on the same place. */
 export function firstRoundCost(view,originals){
  const total=list=>list.reduce((n,slot)=>n+rookieSalary({round:1,pick:slot}),0);

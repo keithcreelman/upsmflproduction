@@ -1,0 +1,56 @@
+// The newest Front Office pieces in a real browser: sending a player to the taxi squad up to the switched-off send, the rookie option, spending by position,
+// rulings, byes, and every wide table at 320 pixels with each column's name still beside its value. Made-up league; the sign-in is a stand-in that can't send.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadTools, runAxe } from './harness.mjs';
+import { createLocalPreview } from '../../scripts/preview_standings.mjs';
+import { season } from './sample_league.mjs';
+const tools = loadTools(), ME = '0001';
+
+test('Front Office extras: taxi review, rookie option, league tables and a phone without sideways scrolling', { skip: !tools, timeout: 110000 }, async () => {
+  const { s } = season(), mine = s.rosters.rows.filter((p) => p.franchiseId === ME), rookie = mine.find((p) => p.position === 'LB'), first = mine.find((p) => p.position === 'WR');
+  s.contracts.rows = s.contracts.rows.map((c) => (c.playerId === rookie.playerId ? { ...c, contractStatus: 'Rookie-Draft', remainingYears: 3, term: 3, salarySchedule: [2000, 2000, 2000], currentSalary: 2000, tcv: 6000 } : c.playerId === first.playerId ? { ...c, contractStatus: 'Rookie-Draft', remainingYears: 2, term: 3, salarySchedule: [11000, 11000], currentSalary: 11000, tcv: 33000 } : c));
+  s.draft.history = [[rookie, 2026, 3], [first, 2025, 1]].map(([p, year, round]) => ({ year, round, slot: 1, playerId: p.playerId, name: p.name, position: p.position, franchiseId: ME, teamName: 'Sample Team' }));
+  // ten more on the active roster: a team can't go below 27, so with 18 he would have to stay
+  const like = s.contracts.rows.find((c) => c.playerId === mine[0].playerId);
+  for (let i = 0; i < 10; i++) { s.rosters.rows.push({ ...mine[0], playerId: `9${i}00`, name: `Sample Extra ${i}` }); s.contracts.rows.push({ ...like, playerId: `9${i}00` }); }
+  // he was active for two weeks only, so two of his three call-ups are used
+  for (const l of [...s.playerScores.lineups, ...s.postseasonLineups.rows]) if (l.week > 2) l.players = l.players.filter((p) => p.playerId !== rookie.playerId);
+  const server = createLocalPreview(s, { reviewZip: null }); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + server.address().port, errors = [], asked = []; let browser;
+  try {
+    browser = await tools.pw.chromium.launch();
+    const open = async (width) => {
+      const page = await browser.newPage({ viewport: { width, height: 900 } }); page.on('pageerror', (e) => errors.push(e.message)); page.on('request', (r) => { if (!r.url().startsWith(base + '/') || r.method() !== 'GET') asked.push(r.url()); });
+      await page.addInitScript((f) => localStorage.setItem('ups2.f0.viewingAs', JSON.stringify(f)), ME); await page.goto(base + '/'); await page.waitForFunction(() => window.__upsReady === true);
+      const to = async (at) => { await page.evaluate((r) => { location.hash = '#/front-office/' + r; }, at); await page.waitForFunction((r) => location.hash === '#/front-office/' + r && document.querySelector('.fo-body'), at); };
+      return { page, to, office: page.locator('.fo-real'), axe: async () => assert.deepEqual(await runAxe(page, tools.axeSource), []) };
+    };
+    const { page, to, office, axe } = await open(1280);
+    await to('contract-actions/rookie-options'); const text = await office.innerText();
+    assert.match(text, /\$16,000 in 2028/, '$11,000 plus $5,000'); assert.match(text, /By the 2027 contract deadline/); assert.match(text, /option requests are switched off/); assert.ok(await office.getByRole('button', { name: 'Review option' }).isDisabled(), 'decided in 2027'); await axe();
+    await office.getByRole('button', { name: 'Add to Cap Plan' }).click(); await office.getByRole('button', { name: 'Take out of Cap Plan' }).waitFor(); await office.getByRole('button', { name: 'Take out of Cap Plan' }).click();
+
+    // what the shared actions answer today for a move to taxi, with a signed-in owner and sending off
+    await page.evaluate(async (fid) => { const { setLive } = await import('/js/components/kit/act.js'); const none = { state: 'unavailable', data: null };
+      setLive({ connected: true, session: { current: () => ({ signedIn: true, fid, why: '', state: 'signed_in' }), check: async () => ({ signedIn: true, fid }), subscribe: () => () => {} }, reads: { snapshot: () => none, load: async () => none, subscribe: () => () => {} },
+        actions: { sending: () => false, prepare: async () => ({ ok: false, why: 'This can’t be done here yet: his taxi eligibility can’t be read safely.' }), send: async () => ({ outcome: 'sending_off' }) } }); }, ME);
+    await to('contract-actions/by-player'); await page.locator('#fo-action-player').selectOption(rookie.playerId); const row = office.locator('.fo-one tr', { hasText: 'Send to taxi squad' }); assert.match(await row.innerText(), /\$2,000 stops counting against your cap[\s\S]*2 of 3 call-ups used/);
+    await row.getByRole('button', { name: 'Send to taxi' }).click(); const dialog = page.locator('.udlg'); await dialog.waitFor(); assert.match(await dialog.innerText(), /2 of 3 call-ups used/); await axe();
+    await dialog.getByRole('button', { name: 'Send to taxi', exact: true }).click(); await dialog.getByText('Nothing was sent').waitFor(); await page.keyboard.press('Escape');
+
+    await to('cap-plan/teams'); await office.getByRole('button', { name: 'By position' }).click(); const spend = office.getByRole('region', { name: /^Spending by position/ }); assert.equal(await spend.locator('tbody tr').count(), 12); await axe();
+    await office.getByRole('button', { name: 'By contract length' }).click(); assert.equal(await office.getByRole('region', { name: /^Contracts by when they end/ }).locator('tbody tr').count(), 12);
+    await to('adjustments-and-penalties'); assert.match(await office.innerText(), /MFL lists all 5 picks you started with for 2027/); assert.match(await office.innerText(), /can’t tell you that you owe nothing/);
+    await to('activity-and-history'); assert.match(await office.innerText(), /contract record isn’t available here/, 'the kept record is another league’s'); await to('roster-and-contracts'); assert.match(await page.locator('#fo-byes').innerText(), /Byes/);
+    await page.close();
+
+    const phone = await open(320);
+    for (const [at, press] of [['cap-plan/teams'], ['cap-plan/teams', 'By position'], ['cap-plan/teams', 'By contract length'], ['adjustments-and-penalties', 'Whole league'], ['draft-picks'], ['roster-and-contracts'], ['contract-actions'], ['contract-actions/by-player'], ['contract-actions/rookie-options'], ['cap-plan'], ['activity-and-history']]) {
+      await phone.to(at); if (press) await phone.office.getByRole('button', { name: press, exact: true }).click();
+      const seen = await phone.page.evaluate(() => ({ page: document.documentElement.scrollWidth - innerWidth, boxes: [...document.querySelectorAll('.fo-body *')].filter((e) => ['auto', 'scroll'].includes(getComputedStyle(e).overflowX) && e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1).map((e) => e.getAttribute('aria-label') ?? e.className),
+        unnamed: [...document.querySelectorAll('.fo-aslist')].flatMap((t) => { const heads = [...t.querySelectorAll('thead th')].map((x) => x.textContent); return [...t.querySelectorAll('tbody tr')].flatMap((r) => [...r.children].slice(1).filter((c, i) => c.textContent.trim() && heads[i + 1] !== '' && c.dataset.label !== undefined && c.dataset.label !== heads[i + 1]).map((c) => c.textContent)); }) }));
+      assert.deepEqual(seen, { page: 0, boxes: [], unnamed: [] }, `${at} ${press ?? ''}`);
+    }
+    await phone.axe(); assert.deepEqual(errors, []); assert.deepEqual(asked, []);
+  } finally { await browser?.close(); await new Promise((r) => server.close(r)); }
+});

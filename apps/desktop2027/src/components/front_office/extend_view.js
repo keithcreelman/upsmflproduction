@@ -18,7 +18,7 @@ export function ExtendView(team,{selected,onSelect}){
  const show=()=>{
   const a=find(row),shut=a.state==='closed',even=extensionPrice(row,shape==='1'?1:2,team.season),p=shape!=='loaded'||!even.ok?even:first===null?{ok:false,reason:'Enter the first added year.'}:loadedPrice(row,first,team.season);
   const move={id:row.id,kind:'extend',years:shape==='1'?1:2,...(shape==='loaded'?{first}:{})},plan=planOf(team,p.ok?[move]:[]),added=p.ok?p.added??Array(p.years).fill(p.next):[],loaded=p.loaded&&loadedCheck(plan);
-  when.textContent=shut?'Not open now. '+a.detail:(a.state==='now'?'Open now: ':'Opens later: ')+a.when+'.';
+  when.textContent=shut?'Not open now. '+a.detail:(a.state==='now'?'Open now: ':'Opens later: ')+a.when+'.'+(a.because?' '+a.because:'');
   // Until MFL opens the season he'd be in his last year, the league has no price for him; the review says so.
   const forSeason=a.key==='extendLater'?team.season+1:undefined;
   out.replaceChildren(...[p.ok?null:Checks([[false,p.reason]],'fo-extend-checks'),
