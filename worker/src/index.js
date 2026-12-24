@@ -76,6 +76,7 @@ import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, mark
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { OWNER_USAGE_PATH, ownerUsage } from "./owner_usage.js";
+import { threeYearOnRoster } from "./three_year_limit.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
 import { submissionKind, isDryRun, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
 import { createCommishEntry, overrideHint, mymFindings, recordCommishEntry, listCommishEntries, HELD_FOR_HISTORY } from "./commish_entry.js";
@@ -61634,9 +61635,15 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           const liveRow = rvs[0].rows[0].live;
           return { ok: true, review, ownerFid: owners[0] || "", live: liveRow || null };
         };
+        let oxRostersRead = null;   // one read for both team limits (MFL rate-limits bursts)
+        const oxRosters = () => (oxRostersRead = oxRostersRead || mflExportJson(oxSeason, oxLeague, "rosters", {}, { includeApiKey: true, useCookie: true }).catch(() => null));
         const oxLoaded = async () => {
-          const r = await mflExportJson(oxSeason, oxLeague, "rosters", {}, { includeApiKey: true, useCookie: true }).catch(() => null);
+          const r = await oxRosters();
           return { others: r && r.ok ? countLoaded(r.data, oxFid, oxPid) : null };
+        };
+        const oxThreeYear = async () => {
+          const r = await oxRosters();
+          return r && r.ok ? threeYearOnRoster(r.data, oxFid, oxPid) : null;
         };
         if (path === OWNER_EXT_PATHS.OPTIONS) {
           const rv = await oxReview();
@@ -61651,7 +61658,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         }
         // SUBMIT
         const oxFault = String(env.UPS_ENV || "") === "test" && String(env.OWNER_EXT_TEST_FAULTS || "") === "1" ? String(oxBody.test_fault || "") : "";
-        const out = await submitOwnerExtension({ ...oxDeps, review: () => oxReview([String(oxBody.option || "").toLowerCase() === "ext1" ? "1YR" : "2YR"]), loaded: oxLoaded, postImport: oxPostImport, fault: oxFault === "lose_mfl_answer" ? oxFault : "" },
+        const out = await submitOwnerExtension({ ...oxDeps, review: () => oxReview([String(oxBody.option || "").toLowerCase() === "ext1" ? "1YR" : "2YR"]), loaded: oxLoaded, threeYear: oxThreeYear, postImport: oxPostImport, fault: oxFault === "lose_mfl_answer" ? oxFault : "" },
           { leagueId: oxLeague, season: oxSeason, franchiseId: oxFid, playerId: oxPid, option: oxBody.option, y2: oxBody.y2, expected: oxBody.expected_contract_info });
         if (oxFault === "lose_reply") return new Response("", { status: 504, headers: { "Cache-Control": "no-store", ...corsHeaders } });   // test deployments only: the work above is done; the answer is dropped
         return oxOut(out.http, { ...out.body, enabled: true });
@@ -61830,7 +61837,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             .catch((e) => { console.error(`[owner-mym] guard error: ${String(e && e.message || e)}`); return { allowed: false, reason: "guard_error" }; });
           // the team's four, counting its owner MYMs still being confirmed (no runs table yet = none of those)
           const teamCount = await teamMymCount(omDb, omKey, omFid).catch((e) => (/no such table/i.test(String(e && e.message)) && guard && guard.cap && Number.isInteger(guard.cap.used) ? guard.cap.used : null));
-          return { ownerFid, rosterStatus, live, isRookie, guard, acquisition, tagged, week1KickoffUnix: wk1, teamCount };
+          return { ownerFid, rosterStatus, live, isRookie, guard, acquisition, tagged, week1KickoffUnix: wk1, teamCount,
+            threeYear: rosR && rosR.ok ? threeYearOnRoster(rosR.data, omFid, omPid) : null };
         };
         if (path === OWNER_MYM_PATHS.OPTIONS) {
           const rv = await omReview();
