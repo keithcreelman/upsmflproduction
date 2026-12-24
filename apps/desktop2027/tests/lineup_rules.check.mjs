@@ -10,6 +10,7 @@ import installRoster from '../src/live/phone/roster.js';
 import installPlanner from '../src/live/phone/planner.js';
 import { B4, SPOT, seatable, bruteBest, madeUp, randomLineup, rng, GAMES, NOW, WEEK } from './lib/lineup_brute.mjs';
 
+const EARLY = NOW - 3 * 864e5;   // three days before the games: everyone's notice deadline is still ahead
 const ids = (slots) => Object.values(slots).filter(Boolean), box = { UPS2027: {} }; for (const f of [installFormat, installRoster, installPlanner]) f(box);
 const P = box.UPS2027.planner, RISKY = ['Out', 'IR'], round = (v) => Math.round(v * 10) / 10;
 /** A plain team: enough of everyone, all games open. set: changes by id. */
@@ -139,12 +140,14 @@ test('a starter without a projection is not known, never 0: nobody replaces him 
 test('the injury list has to be read before anything is suggested, as kickoff times do', () => { const c = { projected: (id) => (id === '107' ? 30 : 10) }; assert.ok(L.optimalLineup(lineup(), ctx(c)).better); assert.equal(L.optimalLineup(lineup(), ctx({ ...c, injuriesKnown: false })), null); });
 test('a starter listed Out is a lineup violation (league rule G3), so that lineup is never called legal, whether or not anyone can replace him', () => {
   // the only punter is out and nobody else can punt
-  const c = ctx({ injury: (id) => (id === '119' ? 'Out' : null) }), r = L.checkLineup(lineup(), c), best = L.optimalLineup(lineup(), c); assert.equal(r.state, 'violation'); assert.match(r.warnings[0].text, /listed out\. Starting him is a lineup violation/); assert.deepEqual([best.check.state, best.unfixed.map((u) => u.playerId)], ['violation', ['119']]);
+  const c = ctx({ now: EARLY, injury: (id) => (id === '119' ? 'Out' : null) }), r = L.checkLineup(lineup(), c), best = L.optimalLineup(lineup(), c); assert.equal(r.state, 'violation'); assert.match(r.warnings[0].text, /listed out\. Starting him is a lineup violation/); assert.deepEqual([best.check.state, best.unfixed.map((u) => u.playerId)], ['violation', ['119']]);
   // MFL still takes it, so it can be sent once the owner accepts that; a doubtful starter is a violation only if he then doesn't play
+  // past his notice deadline (Saturday 4 PM for this Sunday 4 PM game) it depends on when he was listed, so it is called neither a violation nor legal
+  const late = L.checkLineup(lineup(), ctx({ injury: (id) => (id === '119' ? 'Out' : null) })); assert.equal(late.state, 'may_be_violation'); assert.match(late.warnings[0].text, /listed out\. It’s a lineup violation if he was listed out or doubtful by Sat 4:00 PM ET; later news isn’t\.$/);
   assert.equal(L.checkLineup(lineup(), ctx({ injury: (id) => (id === '119' ? 'Doubtful' : null) })).state, 'legal'); assert.equal(L.checkLineup(lineup({ s6: null }), c).state, 'incomplete');
 });
 test('league rule G3, listing by listing: Out and injured reserve are violations, doubtful is one only if he doesn’t play, and nothing else is called one', () => {
-  const as = (status) => { const c = ctx({ injury: (id) => (id === '119' ? status : null) }), r = L.checkLineup(lineup(), c); return [r.state, r.warnings.map((w) => w.code).join(), r.warnings[0]?.text.replace(/^.*? is /, '') ?? null, L.outViolation(status), L.optimalLineup(lineup(), c).check.state]; };
+  const as = (status) => { const c = ctx({ now: EARLY, injury: (id) => (id === '119' ? status : null) }), r = L.checkLineup(lineup(), c); return [r.state, r.warnings.map((w) => w.code).join(), r.warnings[0]?.text.replace(/^.*? is /, '') ?? null, L.outViolation(status), L.optimalLineup(lineup(), c).check.state]; };
   assert.deepEqual(as('Out'), ['violation', 'out', 'listed out. Starting him is a lineup violation.', true, 'violation']);
   for (const ir of ['IR', 'IR-R', 'IR-PUP', 'IR-NFI']) assert.deepEqual(as(ir), ['violation', 'out', 'listed on injured reserve. Starting him is a lineup violation.', true, 'violation'], ir);   // every kind of injured reserve MFL lists
   assert.deepEqual(as('Doubtful'), ['legal', 'doubtful', 'listed doubtful. If he doesn’t play, it’s a lineup violation.', false, 'legal']);

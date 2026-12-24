@@ -151,7 +151,7 @@ test('Without MFL’s injury list Optimal Lineup is off, says why and can be tri
 test('A starter listed out whom nobody can replace is called a lineup violation, on the page and in Optimal Lineup',{skip},async()=>{
  const browser=await launch();
  try{await withPage(browser,{stage:'before',opponents:2},{size:PHONE,hash:'#/game-day/lineup',change:w=>{w.punter=w.starters.find(p=>p.position==='PN');w.s.injuries.rows.push({playerId:w.punter.id,status:'Out',detail:'Hip',expectedReturn:null});}},async({page,w,main})=>{
-  assert.match(await text(main),new RegExp(w.punter.name+' is listed out\\. Starting him is a lineup violation'));await page.click('#gd-optimal');assert.match(await text(page.getByRole('dialog')),new RegExp(w.punter.name+' stays, listed out, a lineup violation'));
+  assert.match(await text(main),new RegExp(w.punter.name+' is listed out\\. Starting him is a lineup violation'));await page.click('#gd-optimal');assert.match(await text(page.getByRole('dialog')),new RegExp(w.punter.name+' stays, listed out\\. Starting him is a lineup violation'));
  });}finally{await browser.close();}
 });
 
@@ -159,8 +159,18 @@ test('Injured reserve is called a lineup violation; a holdout counts, with his s
  const browser=await launch(),list=(w,id,status)=>w.s.injuries.rows.push({playerId:id,status,detail:null,expectedReturn:null});
  try{for(const [size,theme] of [[DESK,'light'],[PHONE,'dark'],[[320,700],'light']])await withPage(browser,{stage:'before'},{size,theme,hash:'#/game-day/lineup',change:w=>{w.punter=w.starters.find(p=>p.position==='PN');w.hold=w.starters[1];list(w,w.punter.id,'IR-R');list(w,w.hold.id,'Holdout');}},async({page,w,main,clean})=>{
   const bad=await text(page.locator('.gd-callout.is-bad'));assert.match(bad,new RegExp(w.punter.name+' is listed on injured reserve\\. Starting him is a lineup violation'));assert.ok(!bad.includes(w.hold.name),bad);assert.match(await text(main),new RegExp('Watch\\..*'+w.hold.name+' is listed as a holdout'));await clean('listings');
-  await page.click('#gd-optimal');const t=await text(page.getByRole('dialog'));assert.match(t,new RegExp(w.punter.name+' stays, listed on injured reserve, a lineup violation'));assert.match(t,new RegExp(w.hold.name+'.{0,20} listed as a holdout'));assert.doesNotMatch(t,/holding out at nothing/);await page.keyboard.press('Escape');
+  await page.click('#gd-optimal');const t=await text(page.getByRole('dialog'));assert.match(t,new RegExp(w.punter.name+' stays, listed on injured reserve\\. Starting him is a lineup violation'));assert.match(t,new RegExp(w.hold.name+'.{0,20} listed as a holdout'));assert.doesNotMatch(t,/holding out at nothing/);await page.keyboard.press('Escape');
   await page.evaluate(()=>{location.hash='#/game-day';});const who=main.locator('[data-player="'+w.hold.id+'"]').first();await page.locator('#gd-band').waitFor();await who.waitFor();const own=(await who.evaluate(e=>e.closest('tr,li').innerText)).replace(/\s+/g,' ');assert.ok(own.includes(w.hold.projected.toFixed(1)),own);assert.doesNotMatch(own,/Listed out/);assert.match(await page.locator('#gd-about').evaluate(e=>e.textContent),/A holdout’s counts in full/);
+ });}finally{await browser.close();}
+});
+
+test('After a player’s notice deadline the page says it depends on when he was listed, with the deadline’s day and time',{skip},async()=>{
+ const browser=await launch();   // Sunday afternoon: 4:25 PM games had a Saturday 4:25 PM deadline, Sunday and Monday night games Saturday 8 PM
+ try{for(const [size,theme] of [[DESK,'light'],[PHONE,'dark'],[[320,700],'light']])await withPage(browser,{stage:'live'},{size,theme,hash:'#/game-day/lineup'},async({page,w,clean})=>{
+  const hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(w.reads.games.teams[w.out.nflTeam].kickoff*1000)),by=hour===16?'4:25':'8:00',bad=await text(page.locator('.gd-callout.is-bad'));
+  assert.match(bad,new RegExp('^Fix before kickoff\\. '+w.out.name+' is listed out\\. It’s a lineup violation if he was listed out or doubtful by Sat '+by+' PM ET; later news isn’t\\.'));assert.doesNotMatch(bad,/Starting him is/);await clean('after the deadline');
+  await page.click('#gd-optimal');assert.match(await text(page.getByRole('dialog')),/Replaces a starter listed out/,'replacing him is still advised');
+  if(process.env.NOTICE_SHOTS){await page.keyboard.press('Escape');await page.screenshot({path:process.env.NOTICE_SHOTS+'/notice_'+size[0]+'.png'});}
  });}finally{await browser.close();}
 });
 
