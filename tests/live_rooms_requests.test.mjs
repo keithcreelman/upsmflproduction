@@ -281,7 +281,7 @@ test("a bid the team made on MFL itself doesn't confirm a request that was lost:
     ["faa", { kind: "nominate", amount: 9000 }, (w, p) => w.mfl.nominate("0003", p, 1000)], ["faa", { kind: "bid", amount: 5000 }, (w, p) => w.mfl.bid("0003", p, 4000), (w, p) => w.mfl.nominate("0001", p, 30000)]]) {
     const { w, p1, r } = await meanwhile(event, ask, onMfl, { before }), other = league(w)[event][1], what = `${event} ${ask.kind} ${ask.amount}`; t.equal(r.step, "not_confirmed", what); t.equal(r.code, "team_bid_seen"); t.match(r.why, /A bid by your team on him is on MFL/); t.equal(w.mfl.truth.arrivals.length, 0);
     for (let i = 0; i < 5; i++) { w.go(READ); await w.rooms("GET", `${event}/board`); const now = await w.check("0003", r.id); t.equal(now.step, "not_confirmed", what); t.equal((await w.nominate("0003", other)).code, "busy"); }
-    w.go(NOT_MADE.after); await w.rooms("GET", `${event}/board`); w.go(NOT_MADE.apart); await w.rooms("GET", `${event}/board`); const end = await w.receipt("0003", r.id); t.equal(end.step, "on_mfl", what); t.equal(end.word, "On MFL"); t.equal(end.done, true); t.equal(end.code, "team_bid_seen"); t.equal(w.row(r.id).hold, null);
+    w.go(NOT_MADE.after); await w.rooms("GET", `${event}/board`); w.go(NOT_MADE.apart); await w.rooms("GET", `${event}/board`); const end = await w.receipt("0003", r.id); t.equal(end.step, "on_mfl", what); t.equal(end.word, "On MFL"); t.equal(end.done, true); t.equal(end.doneAt, w.clock.at); t.equal(end.code, "team_bid_seen"); t.equal(w.row(r.id).hold, null);
     if (event === "faa") t.notEqual((await w.nominate("0003", other)).code, "busy", "its money is free again"); t.equal(w.sent(r.id), 0); t.doesNotMatch(JSON.stringify(w.row(r.id)), /47000|9000|20000|5000/);
   }
 });
@@ -301,7 +301,7 @@ test("confirmed when what MFL has is exactly what was asked for: the same maximu
   const quick = world(), [z1] = league(quick).faa; nominated(quick, z1); quick.go(1000); const q = await quick.ask("0003", { kind: "bid", player: z1, amount: 9000 }, quick.again({ send: async (x) => { const v = await quick.mfl.send(x); quick.mfl.bid("0002", z1, 40000); return v; } })); t.equal(q.step, "confirmed");
   const unsaid = world(), [y1] = league(unsaid).faa; nominated(unsaid, y1); unsaid.go(1000); const u = await unsaid.ask("0003", { kind: "bid", player: y1, amount: 9000 }, unsaid.again({ send: async () => { unsaid.mfl.bid("0003", y1, 6000); unsaid.mfl.bid("0002", y1, 40000); throw new Error("no answer"); } })); t.equal(u.code, "team_bid_seen", "nothing was answered, so it can't be told apart");
   // hours old by MFL's own time isn't this one, whatever the list says is new
-  const old = world(), [x1] = league(old).faa; old.mfl.nominate("0001", x1, 30000); old.go(1000); const o = await old.ask("0003", { kind: "bid", player: x1, amount: 5000 }, old.again({ send: async () => { const at = old.clock.at; old.clock.at = at - HOUR; old.mfl.bid("0003", x1, 5000); old.clock.at = at; throw new Error("no answer"); } })); t.notEqual(o.step, "confirmed");
+  const old = world(), [x1] = league(old).faa; old.mfl.nominate("0001", x1, 30000); old.go(2 * HOUR); const o = await old.ask("0003", { kind: "bid", player: x1, amount: 5000 }, old.again({ send: async () => { const at = old.clock.at; old.clock.at = at - HOUR; old.mfl.bid("0003", x1, 5000); old.clock.at = at; throw new Error("no answer"); } })); t.equal(o.code, "team_bid_seen");
 });
 
 // ── four rules the rehearsals and the practice room's review asked for ──

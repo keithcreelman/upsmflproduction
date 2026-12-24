@@ -35,10 +35,9 @@ test("as shipped it is off, and every route says so without reading or writing a
 });
 const everything = (w) => ({ imports: w.mfl.st.imports.length, exports: w.mfl.st.exports.length, pages: w.pages.length, discord: w.mfl.st.discord.length, db: w.db.log.length });
 test("off is as if none of this were here: every method, with and without a sign-in, answers and reads exactly what any address the worker doesn't know does", async () => {
-  const other = (p) => p.replace(/^faa|^era|^draft|^requests|^switch/, (x) => `${x}x`);
   for (const as of [undefined, "tok-O", "tok-A", "nobody"]) for (const [m, p] of ROUTES) for (const year of ["", "&YEAR=2026", "&YEAR=2019"]) for (const body of m === "POST" ? [{}, { season: "2019", L: "11111" }, "{broken"] : [undefined]) {
-    const go = async (path) => { const w = world("", { migrated: false }), r = await callWorker(w.env, m, `/api/rooms/${path}?L=74598${year}${as ? `&MFL_USER_ID=${as}` : ""}`, body === undefined ? {} : { body }); return { status: r.status, text: r.text, headers: [...r.headers], ...everything(w) }; };
-    const rooms = await go(p), unknown = await go(other(p)); t.deepEqual({ ...rooms, text: rooms.text.replaceAll(p, "") }, { ...unknown, text: unknown.text.replaceAll(other(p), "") }, `${m} ${p} ${as} ${year}`); if (m === "POST") { t.equal(rooms.status, 404); t.equal(rooms.exports + rooms.db, 0); }
+    const go = async (path) => { const w = world("", { migrated: false }), r = await callWorker(w.env, m, `${path}?L=74598${year}${as ? `&MFL_USER_ID=${as}` : ""}`, body === undefined ? {} : { body }); return { status: r.status, text: r.text, headers: [...r.headers], ...everything(w) }; };
+    const rooms = await go(`/api/rooms/${p}`), unknown = await go(`/api/nothing-here/${p}`); t.deepEqual(rooms, unknown, `${m} ${p} ${as} ${year}`); if (m === "POST") { t.equal(rooms.status, 404); t.equal(rooms.exports + rooms.db, 0); }
   }
 });
 test("nothing under /api/rooms/ throws away the stored roster copies, off or on, signed in or not; a real roster write still does", async () => {
