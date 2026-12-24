@@ -127,14 +127,14 @@ const FOUND={confirmed:'confirmed.',not_made:'it never reached MFL. Nothing was 
 /** What became of a request that ended while nobody was looking. */
 export const endedAs=x=>x.notMatched?lower(x.word)+'. It can’t be matched to this one.':x.step==='confirmed'?'confirmed.':'not changed. '+(x.why??'');
 export function settleButtons(r,desk,done){
- const tell=x=>done(x,x.notMatched||x.step==='confirmed'?endedAs(x):x.fromServer&&x.why?(x.done?'not changed. ':'still not confirmed. ')+x.why:FOUND[x.step]??(x.stuck?'still not confirmed. It may still arrive.':'still not confirmed.'));
+ const tell=x=>done(x,x.notMatched||x.step==='confirmed'?endedAs(x):x.fromServer&&x.why?(x.done?'not changed. ':'still not confirmed. ')+x.why:FOUND[x.step]??(x.stuck?'still not confirmed. It may still arrive.':'still not confirmed.'+(x.checkAfter?' '+x.why:'')));
  const go=run=>async()=>tell(await run(r.id));
  if(r.byCommissioner)return h('span',{class:'muted'},'Sent by the commissioner');
  // MFL's public list never shows a new maximum, and this page doesn't keep amounts, so after a reload the owner says what it was
  if(r.needsAmount)return h('button',{type:'button',class:'ubtn','data-fk':'check:'+r.id,on:{click:e=>{const input=h('input',{id:'lr-sent',class:'field',type:'number',inputmode:'numeric',min:1000,step:1000,autocomplete:'off','data-no-record':''});
   openDialog({title:'What maximum did you send?',returnFocus:e.currentTarget,initial:'#lr-sent',body:h('div',{class:'au-bid-field'},h('label',{for:'lr-sent'},'The maximum you sent'),input,h('p',{class:'muted cap'},'It’s only compared with your own MFL page. Nothing is sent.')),
    actions:[{label:'Cancel',reason:'cancel'},{label:'Check MFL',variant:'pri',onClick:async()=>{const v=Number(input.value);tell(await desk.recheck(r.id,Number.isInteger(v)&&v>0?v:null));}}]});}}},'Check MFL');
- return h('span',{class:'lr-queue-act'},h('button',{type:'button',class:'ubtn','data-fk':'check:'+r.id,on:{click:go(desk.recheck)}},'Check MFL'),
+ return h('span',{class:'lr-queue-act'},r.checkAfter?h('small',{class:'muted'},r.why):null,h('button',{type:'button',class:'ubtn','data-fk':'check:'+r.id,on:{click:go(desk.recheck)}},'Check MFL'),
   r.stuck?h('button',{type:'button',class:'ubtn','data-fk':'stop:'+r.id,on:{click:go(desk.stopAndSettle)}},'Stop it and check MFL'):null);
 }
 export const refuse=(title,why,opener)=>openDialog({title,returnFocus:opener,body:h('p',null,why),actions:[{label:'Close',reason:'cancel'}]});

@@ -41,6 +41,12 @@ export function standingOf(facts,{adjustments=null,leading=[],limit=AUCTION_RULE
  return {...facts,adjustments,leading:lead,committed,spent,available,limit,size:facts.size,withLeads:facts.size+lead.length,openSpots:AUCTION_RULES.faa.rosterMost-facts.size-lead.length,now:lineupNeeds(facts.counts),ifAllWon:lineupNeeds(counts),countsIfWon:counts,
   floorLeft:spent===null?null:Math.max(0,AUCTION_RULES.faa.capFloor-spent)};
 }
+const usd=n=>'$'+n.toLocaleString('en-US');
+/**
+ * Over the cap: by how much, and whether it already is (its salaries and adjustments alone) or would be only if it won everyone it leads. null when it isn't, or
+ * when a figure is missing. The limit applies from the start of the Free Agent Auction, so a team already over it isn't valid; a leading bid can still be lost.
+ */
+export const overCap=stand=>stand&&stand.available!==null&&stand.available<0?{by:-stand.available,already:stand.spent>stand.limit}:null;
 /**
  * The most this team can bid on this player now, and why. Money kept back is $1,000 for every spot it would still have to fill afterward, up to 27 players
  * and a legal lineup. current: what this team already holds on him (its own maximum), because a raise replaces it and never counts twice.
@@ -52,6 +58,7 @@ export function mostFor(team,{pos,current=0,leads=false,to=AUCTION_RULES.faa.ros
  const rules=AUCTION_RULES.faa,no=(code,why,needs=null)=>({known:true,most:0,keep:null,reserve:null,needs,code,why,warn:null});
  if(team.available===null)return {known:false,code:'unknown',why:'Your room can’t be confirmed right now.',warn:null};
  if(!POSITIONS.includes(pos))return {known:false,code:'unknown',why:'His position isn’t listed.',warn:null};
+ if(team.available+current<0)return no('over_cap','You’re over the cap by '+usd(-team.available)+(team.spent>team.limit?'.':' if you win everyone you lead.'));
  if(team.size>=rules.rosterMost)return no('roster_full','Your roster is full at '+rules.rosterMost+'. Release someone first.');
  const plus=(counts,n)=>({...counts,[pos]:counts[pos]+n}),alone=lineupNeeds(plus(team.counts,1)),spots=rules.rosterMost-team.size-1;
  if(alone.total>spots)return no('spots_needed','Every spot you have left is needed for '+needsText(alone.needs).join(' and ')+'.',alone.needs);

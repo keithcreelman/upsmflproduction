@@ -28,7 +28,7 @@ test('MFL showing other salaries for the same contract is said; a new contract o
  assert.equal(nowDiffers(rows[0],rows,now()),'');assert.equal(nowDiffers(rows[0],rows,now({salarySchedule:[7000,13000]})),'different');
  assert.equal(nowDiffers(rows[0],rows,now({salarySchedule:[7000,13000],franchiseId:'0004'})),'');assert.equal(nowDiffers(rows[0],rows,now({salarySchedule:[1000],remainingYears:1,contractStatus:'Vet-WW'})),'');
 });
-// The league's log began in mid-May 2026 and never caught up with what the commissioner had already ruled (2026-09-10 and 2026-12-08).
+// The league's log began in mid-May 2026 and never caught up with what the commissioner had already ruled (2026-11-22 and 2026-12-08).
 const mahomes=(info='CL 3| TCV 144K| AAV 48K| Y1-58K, Y2-58K, Y3-28K| GTD: 108K| Restructured 2026',salary=58000)=>entry({submitted_at_utc:'2026-07-27T15:11:42.907Z',player_id:'13116',kind:'restructure',prior:{contract_status:'Vet-FAA',contract_year:3,salary:48000,contract_info:'CL 3|Y1-48K, Y2-48K, Y3-48K'},new:{contract_status:'Vet-FAA-FL',contract_year:3,salary,contract_info:info}});
 test('deals made before the log began are added, and the one the league corrected shows its final years',()=>{
  const rows=read(mahomes()),of=(id,kind='extension')=>rows.find(r=>r.player===id&&r.kind===kind);
@@ -46,7 +46,7 @@ test('a correction gives way to the log once the log has caught up, and never re
 });
 test('the kept record: the corrections are in it, and a tag that never happened isn’t',()=>{
  const rows=CONTRACT_LOG.rows.map(unpackRow);assert.equal(rows.length,137);for(const id of ['16150','14071','16188'])assert.equal(rows.filter(r=>r.player===id&&r.kind==='extension').length,1,id);
- // "Hawks never tagged Mahomes, that was test data" (2026-09-10); MFL never showed it
+ // both entries of that tag were tests (DR-MAHOMES-02, 2026-11-22); MFL never showed it
  assert.equal(rows.some(r=>r.player==='13116'&&r.kind==='tag'),false);
 });
 test('the kept record holds ids, dates and terms only',()=>{

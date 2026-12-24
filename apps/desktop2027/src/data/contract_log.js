@@ -9,7 +9,7 @@ const TESTS={season:2026,franchiseId:'0008',before:Date.parse('2026-06-06T00:00:
  * even when the league corrected it. Each one was checked against MFL's own daily record, and gives way as soon as the log itself says it.
  *   corrected  the 07-27 restructure, ruled on 2026-12-08: the final years, with what was first sent in
  *   added      16150: ruled on 2026-12-08. 14071 and 16188: found 2026-12-24 by the same check; MFL has carried both since, and 16188's is in MFL's own trade
- * A tag for 13116 on 2026-05-19 is in an older activity file. It was a test and never reached MFL (ruled 2026-09-10), so it is not added.
+ * A tag for 13116 on 2026-05-19 is in an older activity file. It was a test, not a real tag (DR-MAHOMES-02, ruled 2026-11-22), so it is not added and its price is not a tag price.
  */
 const at=text=>Date.parse(text)/1000;
 const REVIEWED={season:2026,

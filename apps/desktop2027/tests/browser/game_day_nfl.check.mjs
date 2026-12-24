@@ -105,6 +105,7 @@ test('Home: depth charts that can’t be read say so, and Try again reads them',
  const browser=await launch();
  try{for(const size of [DESK,SMALL])await withPage(browser,{opponents:2},{size,change:w=>{w.reads.nflDepthAll={ok:true,at:w.now-3600000,teams:{AAA:[{rows:[{slot:'QB'},{slot:'RB',players:[{name:'Made Up',mfl:''},{name:w.all[1].name,mfl:w.all[1].id}]}]}]}};}},async({page,w,main,clean})=>{
   await page.evaluate(()=>{window.down=['nflDepthAll'];location.hash='#/home';});const again=page.locator('#h-depth-again');await again.waitFor();assert.match(await text(main),/Depth charts couldn’t be read/);assert.doesNotMatch(await text(main),/Depth charts don’t reach this site/);assert.ok(size===DESK||(await again.boundingBox()).height>=43.5);await clean('depth charts failed');
+  const asked=()=>page.evaluate(()=>window.asks.filter(n=>n==='nflDepthAll').length),first=await asked();for(let i=0;i<3;i++){await page.evaluate(()=>{location.hash='#/settings';});await again.waitFor({state:'detached'});await page.evaluate(()=>{location.hash='#/home';});await again.waitFor();}assert.equal(await asked(),first,'a read that just failed isn’t asked for again on its own');
   await page.evaluate(()=>{window.down=[];});await again.click();await page.getByText('Behind others on the depth chart').waitFor();assert.match(await text(main),new RegExp(w.all[1].name+' \\(RB 2\\).*ESPN, as of .*ET'));
  });}finally{await browser.close();}
 });

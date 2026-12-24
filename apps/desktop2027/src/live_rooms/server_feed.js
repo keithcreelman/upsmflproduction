@@ -122,7 +122,7 @@ export function createFeed({server,id,keepIn=null,real=()=>Date.now(),hidden=()=
   const busy=waiting()[0];if(busy)return no('Your last one isn’t settled yet. Check it first. Nothing was sent.');
   const r={id:number,kind,team,target,amount:request.amount,at:now(),step:'sending',why:SENDING,going:true};sent.set(number,r);remember(r,true);tell();
   r.answer=(async()=>{
-   let a=null;try{a=await ask('POST',id+'/requests',{id:number,kind,player:kind==='pick'?request.player:target,...(kind==='pick'?{pick:target}:{amount:request.amount})},server.sendMs??75000);}catch{a=null;}
+   let a=null;try{a=await ask('POST',id+'/requests',{id:number,kind,team,player:kind==='pick'?request.player:target,...(kind==='pick'?{pick:target}:{amount:request.amount})},server.sendMs??75000);}catch{a=null;}
    r.going=false;r.over=now();const b=said(a,200),refused=refusal(a);
    if(b?.request?.id===number)take(r,b.request,b);
    else if(refused)take(r,{step:'refused',why:refused.message,code:refused.reason});   // refused before it was saved

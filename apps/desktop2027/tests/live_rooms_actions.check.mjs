@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {APP} from './lib/files.mjs';
 import {readRooms} from '../scripts/lib/live_rooms_snapshot.mjs';
-import {lineupNeeds,rosterFacts,standing,mostFor,needsText} from '../src/live_rooms/money.js';
-import {createDesk,STEPS,WORDS} from '../src/live_rooms/requests.js';
+import {lineupNeeds,rosterFacts,standing,mostFor,needsText,overCap} from '../src/live_rooms/money.js';
+import {createDesk,STEPS,WORDS,AFTER_STOP} from '../src/live_rooms/requests.js';
 import {willing,playOut,withPractice,practiceDesk} from '../src/live_rooms/practice.js';
 import {readAuction,statusFor} from '../src/live_rooms/auction_engine.js';
 import {auctionEvent} from '../src/live_rooms/replay.js';
@@ -314,8 +314,8 @@ test('rewinding: a later real win that practice takes to 36 is Practice and Not 
 // ---------- found in the third review ----------
 /** A send that hangs. stop: whether it ends when it is told to stop. finish() ends it as if it had answered. */
 function hung({stop=true}={}){
- const w={seen:{state:'unknown'},sent:0,reads:0,finish:null};
- w.desk=createDesk({...SOON,check:()=>({ok:true}),send:(r,{signal})=>{w.sent++;return new Promise((ok,no)=>{w.finish=ok;if(stop)signal.addEventListener('abort',()=>no(Error('stopped')));});},readBack:()=>{w.reads++;return typeof w.seen==='function'?w.seen():w.seen;}});return w;
+ const w={seen:{state:'unknown'},sent:0,reads:0,finish:null,clock:1000};
+ w.desk=createDesk({...SOON,real:()=>w.clock,check:()=>({ok:true}),send:(r,{signal})=>{w.sent++;return new Promise((ok,no)=>{w.finish=ok;if(stop)signal.addEventListener('abort',()=>no(Error('stopped')));});},readBack:()=>{w.reads++;return typeof w.seen==='function'?w.seen():w.seen;}});return w;
 }
 test('while a send may still arrive nothing gives its money back: not a refusal, not a list without it',async()=>{
  for(const state of ['refused','not_made']){
@@ -329,10 +329,15 @@ test('a list that was asked for before the send ended proves nothing, even if it
   w.seen={state};assert.equal((await w.desk.recheck(REQ.id)).step,state);
  }
 });
-test('a stuck send has a way out: stop it, then MFL’s list decides. It never sends again and time alone never settles it',async()=>{
+test('a stuck send has a way out: stop it, wait, then MFL’s list decides. It never sends again and time alone never settles it',async()=>{
  for(const [state,step] of [['not_made','not_made'],['refused','refused'],['made','confirmed'],['unknown','not_confirmed']]){
-  const w=hung();assert.equal((await w.desk.submit(REQ)).stuck,true);await wait(60);assert.equal(w.desk.holds('0001').length,1,'time passing releases nothing');w.seen={state};const reads=w.reads,r=await w.desk.stopAndSettle(REQ.id);
-  assert.deepEqual([r.step,r.stuck],[step,false],state);assert.equal(w.reads,reads+1);assert.equal(w.sent,1);assert.equal(w.desk.holds('0001').length,step==='not_confirmed'?1:0);assert.equal((await w.desk.stopAndSettle(REQ.id)).step,step,'pressing again changes nothing');assert.equal(w.sent,1);
+  const w=hung();assert.equal((await w.desk.submit(REQ)).stuck,true);await wait(60);assert.equal(w.desk.holds('0001').length,1,'time passing releases nothing');w.seen={state};const first=await w.desk.stopAndSettle(REQ.id);
+  // stopping ends only this side of it. A list read right after can't say MFL won't still take it; one that shows it can
+  assert.deepEqual([first.step,first.stuck],[state==='made'?'confirmed':'not_confirmed',false],state);assert.equal(w.desk.holds('0001').length,state==='made'?0:1);if(state==='made')continue;
+  if(state!=='unknown')assert.match(first.why,/stopped.*MFL may still take it.*stays held/);assert.equal(first.checkAfter,w.clock+AFTER_STOP);
+  w.clock+=AFTER_STOP-1;const reads=w.reads;assert.equal((await w.desk.recheck(REQ.id)).step,'not_confirmed','too soon');assert.equal(w.reads,reads+1);
+  w.clock+=60*AFTER_STOP;await wait(5);assert.equal(w.desk.holds('0001').length,1,'the wait being over releases nothing without a new list');
+  const r=await w.desk.recheck(REQ.id);assert.equal(r.step,step,state);assert.equal(w.desk.holds('0001').length,step==='not_confirmed'?1:0);assert.equal((await w.desk.stopAndSettle(REQ.id)).step,step,'pressing again changes nothing');assert.equal(w.sent,1);
  }
  assert.equal(await hung().desk.stopAndSettle('request-none'),null);
 });
@@ -341,7 +346,25 @@ test('a send that won’t stop is settled only when MFL’s list shows it, or sh
  w.seen={state:'unknown',closed:true};assert.equal((await w.desk.stopAndSettle(REQ.id)).step,'not_confirmed','an unread list closes nothing');
  w.seen={state:'not_made',closed:true};assert.equal((await w.desk.stopAndSettle(REQ.id)).step,'not_made');assert.deepEqual(w.desk.holds('0001'),[]);assert.equal(w.sent,1);
 });
+test('the bid lands just after it was stopped, and after a list without it was read: the hold is still there, and the later list confirms it',async()=>{
+ const w=hung();await w.desk.submit(REQ);w.seen={state:'not_made'};assert.equal((await w.desk.stopAndSettle(REQ.id)).step,'not_confirmed');assert.equal(w.desk.holds('0001')[0].amount,REQ.amount);assert.equal(w.desk.moneyKnown('0001'),false);
+ assert.equal((await w.desk.submit({...REQ,id:'request-after'})).step,'refused','nothing more on him meanwhile');
+ w.seen={state:'made'};assert.equal((await w.desk.recheck(REQ.id)).step,'confirmed');assert.equal(w.sent,1);
+});
+test('a list asked for before the wait was over doesn’t count, even if it comes back after; pressing Stop again starts no new wait',async()=>{
+ const w=hung();await w.desk.submit(REQ);w.seen={state:'not_made'};const until=(await w.desk.stopAndSettle(REQ.id)).checkAfter;w.clock+=1000;assert.equal((await w.desk.stopAndSettle(REQ.id)).checkAfter,until);
+ w.clock=until-1;w.seen=()=>{w.clock=until+5000;return {state:'not_made'};};assert.equal((await w.desk.recheck(REQ.id)).step,'not_confirmed');w.seen={state:'not_made'};assert.equal((await w.desk.recheck(REQ.id)).step,'not_made');
+});
 test('practice can show a stuck send: held until it is stopped, then settled from the list',async()=>{
- const placed=[],desk=practiceDesk({now:()=>1,check:()=>({ok:true}),answer:()=>'stuck',place:r=>placed.push(r.target),sendMs:20}),r=await desk.submit(REQ);assert.deepEqual([r.step,r.stuck],['not_confirmed',true]);
- assert.equal((await desk.recheck(REQ.id)).step,'not_confirmed');assert.equal((await desk.stopAndSettle(REQ.id)).step,'not_made');assert.deepEqual([placed,desk.holds('0001')],[[],[]]);
+ let clock=5000;const placed=[],desk=practiceDesk({now:()=>1,real:()=>clock,check:()=>({ok:true}),answer:()=>'stuck',place:r=>placed.push(r.target),sendMs:20}),r=await desk.submit(REQ);assert.deepEqual([r.step,r.stuck],['not_confirmed',true]);
+ assert.equal((await desk.recheck(REQ.id)).step,'not_confirmed');assert.equal((await desk.stopAndSettle(REQ.id)).step,'not_confirmed');clock+=AFTER_STOP;assert.equal((await desk.recheck(REQ.id)).step,'not_made');assert.deepEqual([placed,desk.holds('0001')],[[],[]]);
+});
+test('a team over the cap is told by how much, and is Not valid only when it already is; exactly at the limit is fine',()=>{
+ // TEAM is $150,000 with 16 players
+ const at=(adjustments,leading=[])=>standing({roster:TEAM,adjustments,leading});
+ assert.equal(overCap(at(149999)),null);assert.equal(overCap(at(150000)),null);assert.deepEqual(overCap(at(150001)),{by:1,already:true});assert.deepEqual(overCap(at(162500)),{by:12500,already:true});
+ // $290,000 spent and leading for $14,000: over only if it wins him, and a leading bid can still be lost
+ const maybe=at(140000,[{playerId:'1',price:14000,pos:'PN'}]);assert.deepEqual(overCap(maybe),{by:4000,already:false});
+ assert.equal(overCap(standing({roster:TEAM})),null,'a missing figure isn’t over, it isn’t known');assert.equal(overCap(null),null);
+ const no=mostFor(at(162500),{pos:'WR'});assert.deepEqual([no.code,no.most],['over_cap',0]);assert.match(no.why,/^You’re over the cap by \$12,500\.$/);assert.match(mostFor(maybe,{pos:'WR'}).why,/by \$4,000 if you win everyone you lead/);
 });

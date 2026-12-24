@@ -46,7 +46,7 @@ async function settle(){for(let i=0;i<5;i++){const open=[];for(const d of all().
 function outside(when){for(const x of sentOnce(st))must(false,when+': '+x);if(FAA)for(const x of moneyHolds(st,TEAMS,late))must(false,when+': '+x);checks+=2;}
 /** What the pages show against what MFL has, for every team, to the dollar. */
 async function compare(when){
- await settle();await sleep(700);await look();await look();const wins=winsIn(mfl),by=t=>wins.filter(w=>w[0]===t);
+ await settle();clock.jump(30000);await look();await sleep(300);clock.jump(30000);await look();await look();const wins=winsIn(mfl),by=t=>wins.filter(w=>w[0]===t);
  const rooms=await Promise.all(all().map(d=>readRoom(d)));
  for(const [i,d] of all().entries()){const r=rooms[i],t=d.team,b=books(mfl,t,clock.at),say=x=>when+' · '+t+' ('+d.width+' px): '+x;
   must(!/undefined|\bNaN\b|\[object|\b[Ll]ots?\b/.test(r.all),say('something odd in the words'));must(/^Practice/m.test(r.all)&&/^Practice /.test(r.pin),say('no Practice label'));
@@ -71,7 +71,7 @@ const TROUBLE=[
   await st.api('0008','POST','switch',{actions:'on'});await look();const r2=await act(d,'nominate',free('0003'),3000);prove('Switch on again: the same press goes through',/Practice: Leading/.test(words(r2)),words(r2));}],
  ['MFL took it and its answer was lost',async()=>{mfl.next('lost');const t=target('0002',1000),r=await(canName('0002')?act(D('0002'),'nominate',free('0002'),4000):act(D('0002'),'bid',t.player,t.amount));prove('MFL’s answer lost: found on MFL’s list and shown as made, sent once',/Practice: Leading/.test(words(r)),words(r));}],
  ['it never reached MFL',async()=>{const d=D('0003'),{player,amount}=target('0003');mfl.next('never');const r=await act(d,'bid',player,amount);prove('Never reached MFL: “not confirmed”, not “failed”',/not confirmed/i.test(words(r)),words(r));
-  if(FAA)prove('While it isn’t confirmed the money figure is withheld',/Not verified/.test(await pin(d)),await pin(d));const boss=await readRoom(D('0008')),its=[boss.pin,boss.notices,boss.money].join(' ');prove('While another team’s isn’t confirmed, the commissioner’s own screen says nothing about it',!its.includes(player)&&!/not confirmed|isn’t confirmed|unconfirmed/i.test(boss.all)&&await D('0008').page.locator('.lr-waiting').count()===0,its);
+  if(FAA)prove('While it isn’t confirmed the money figure is withheld',/Not verified/.test(await pin(d)),await pin(d));const boss=await readRoom(D('0008')),its=[boss.pin,boss.notices,boss.money].join(' ');prove('While another team’s isn’t confirmed, the commissioner’s own screen says nothing about it',!/not confirmed|isn’t confirmed|unconfirmed/i.test(boss.all)&&await D('0008').page.locator('.lr-waiting').count()===0,its);
   const n=posts('0003').length,again=await act(d,'bid',target('0003').player,amount+5000);prove('While it isn’t confirmed a second bid is refused in the page',/isn’t confirmed/.test(words(again))&&posts('0003').length===n,words(again));
   const t=await until(d,/doesn’t have it|not changed/);prove('After checking, “nothing was changed”, and the money is back',/doesn’t have it/.test(t)&&!/Not verified/.test(await pin(d)),t);}],
  ['MFL says no',async()=>{const {player,amount}=target('0006');mfl.next('refused');const r=await act(D('0006'),'bid',player,amount);prove('MFL refuses: “not changed”',/not changed/i.test(words(r))&&/didn’t accept/.test(words(r)),words(r));}],

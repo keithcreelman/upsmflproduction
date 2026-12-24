@@ -116,7 +116,7 @@ const flows = {
   },
   'tag: refused, no answer, then done once at the price worked out here': async (a) => {
     // MFL's season has rolled over for this one: his contract is over. The page can't list such players yet, so the same review is started directly.
-    const PATH = '/commish-contract-update', review = () => a.page.evaluate(async () => { const { startAction } = await import('/js/components/kit/act.js'); startAction({ id: 'tag', args: { playerId: '504', season: 2026 }, opener: document.body }); });
+    const PATH = '/commish-contract-update', review = () => a.page.evaluate(() => { import('/js/components/kit/act.js').then((m) => m.startAction({ id: 'tag', args: { playerId: '504', season: 2026 }, opener: document.body })); });   // not waited for: under load Chrome can drop the step it was asked to wait for ("Promise was collected"), which reads as a page reload. An error in it still fails the test, as a page error
     for (const how of ['refuse', 'lost']) { a.L.mode[PATH] = how; await review(); await a.says('2026: $6,000'); await a.says('Uses your defense tag for 2026.'); assert.doesNotMatch(await a.send('Tag him'), /^Done/m, how); assert.equal(a.mine('504').contractYear, '0'); await a.close(); }
     delete a.L.mode[PATH]; const n = a.L.count(PATH); await review(); const r = await a.send('Tag him'); assert.match(r, /Done/); assert.match(r, /Cap room: not available before, \$[\d,]+ now/, 'a contract that ended has no salary to count'); assert.equal(a.L.count(PATH), n + 1); assert.deepEqual([a.mine('504').contractStatus, a.mine('504').salary, a.mine('504').contractYear], ['Tag', '6000', '1']); await a.close();
   },
