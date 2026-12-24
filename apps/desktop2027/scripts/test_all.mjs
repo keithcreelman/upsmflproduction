@@ -26,6 +26,8 @@ function report(label, status, out) {
   const num = (k) => Number((new RegExp(`^# ${k} (\\d+)`, 'm').exec(out) || [0, 0])[1]);
   const row = { label, pass: num('pass'), fail: num('fail') || (status === 0 ? 0 : 1), skipped: num('skipped'), status };   // a suite that stopped without counting is a failure
   if (status !== 0) console.log(out.split('\n').filter((l) => /^not ok|^\s+error:|^\s{4}\S/.test(l)).slice(0, 60).join('\n'));
+  // every named test passed and the file still failed: something stopped it from outside, so its last words are the only evidence
+  if (status !== 0 && !/^\s*not ok \d+ - (?!tests\/)/m.test(out)) console.log(out.split('\n').slice(-40).join('\n'));
   console.log(`${label.padEnd(34)} pass ${row.pass}  fail ${row.fail}  skipped ${row.skipped}`);
   return row;
 }
