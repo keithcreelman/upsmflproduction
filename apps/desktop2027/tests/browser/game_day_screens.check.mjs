@@ -155,6 +155,15 @@ test('A starter listed out whom nobody can replace is called a lineup violation,
  });}finally{await browser.close();}
 });
 
+test('Injured reserve is called a lineup violation; a holdout counts, with his status shown and never as listed out',{skip},async()=>{
+ const browser=await launch(),list=(w,id,status)=>w.s.injuries.rows.push({playerId:id,status,detail:null,expectedReturn:null});
+ try{for(const [size,theme] of [[DESK,'light'],[PHONE,'dark'],[[320,700],'light']])await withPage(browser,{stage:'before'},{size,theme,hash:'#/game-day/lineup',change:w=>{w.punter=w.starters.find(p=>p.position==='PN');w.hold=w.starters[1];list(w,w.punter.id,'IR-R');list(w,w.hold.id,'Holdout');}},async({page,w,main,clean})=>{
+  const bad=await text(page.locator('.gd-callout.is-bad'));assert.match(bad,new RegExp(w.punter.name+' is listed on injured reserve\\. Starting him is a lineup violation'));assert.ok(!bad.includes(w.hold.name),bad);assert.match(await text(main),new RegExp('Watch\\..*'+w.hold.name+' is listed as a holdout'));await clean('listings');
+  await page.click('#gd-optimal');const t=await text(page.getByRole('dialog'));assert.match(t,new RegExp(w.punter.name+' stays, listed on injured reserve, a lineup violation'));assert.match(t,new RegExp(w.hold.name+'.{0,20} listed as a holdout'));assert.doesNotMatch(t,/holding out at nothing/);await page.keyboard.press('Escape');
+  await page.evaluate(()=>{location.hash='#/game-day';});const who=main.locator('[data-player="'+w.hold.id+'"]').first();await page.locator('#gd-band').waitFor();await who.waitFor();const own=(await who.evaluate(e=>e.closest('tr,li').innerText)).replace(/\s+/g,' ');assert.ok(own.includes(w.hold.projected.toFixed(1)),own);assert.doesNotMatch(own,/Listed out/);assert.match(await page.locator('#gd-about').evaluate(e=>e.textContent),/A holdout’s counts in full/);
+ });}finally{await browser.close();}
+});
+
 test('Optimal Lineup left open past a kickoff adds nothing and says whose game started',{skip},async()=>{
  const browser=await launch();
  try{await withPage(browser,{stage:'before'},{size:PHONE,hash:'#/game-day/lineup'},async({page})=>{

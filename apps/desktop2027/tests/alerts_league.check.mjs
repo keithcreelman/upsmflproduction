@@ -26,6 +26,9 @@ const hurt=(...rows)=>({injuries:{snapshotDate:'2026-12-22',rows:rows.map(([play
 test('starters listed Out or Doubtful are required, by name; questionable ones and bench players aren’t',()=>{
  const v=leagueAlerts(league({over:hurt(['3','Out'],['5','Doubtful'],['7','Questionable'],['25','Out'])}),ME);
  assert.deepEqual(v.required.map(a=>[a.key,a.title,a.text]),[['out:16','2 starters listed out or doubtful in Week 16','Player 3 (out), Player 5 (doubtful).']]);assert.equal(v.clear,false);assert.equal(leagueCount(v).n,1);assert.equal('#/'+v.required[0].link[1],sectionHref('game-day','Lineup'));
+ // injured reserve is the same as Out; a holdout counts, so he isn't something to fix
+ const ir=leagueAlerts(league({over:hurt(['3','IR'],['5','IR-R'],['7','Holdout'])}),ME);assert.deepEqual(ir.required.map(a=>[a.title,a.text]),[['2 starters listed on injured reserve in Week 16','Player 3 (on injured reserve), Player 5 (on injured reserve).']]);
+ assert.equal(leagueAlerts(league({over:hurt(['7','Holdout'])}),ME).required.length,0);
  // once his game has started there is nothing left to change
  const games=status=>({week:16,teams:{BUF:{opp:'NEP',isHome:true,kickoff:1000,status}}}),at=t=>leagueAlerts(league({over:hurt(['3','Out'])}),ME,{games:games('scheduled'),now:t}).required.length;assert.deepEqual([at(999000),at(1001000)],[1,0]);
 });

@@ -16,7 +16,7 @@ import {dateTimeLabel} from '../../format/index.js';
 import {etClock} from '../../live/when.js';
 import {Who,noFinish,weekPlace,GameLine,Points,Section,Fold,gameText,one,signed,tone,plural,ordinal} from './bits.js';
 import {allowsOf} from './lineup_table.js';
-import {unlikelyToPlay,listedOut,outViolation} from './rules.js';
+import {unlikelyToPlay,listedOut,outViolation,listingText,listingRule} from './rules.js';
 const say=text=>{releaseAnnouncement('gd-draft');announce('gd-draft',text);};
 const spotName=key=>SPOTS.find(s=>s.key===key)?.slot??'';
 /** The earliest kickoff among these players that hasn't passed. */
@@ -50,12 +50,12 @@ export function Callouts({model,id,edit,retry,redraw}){
  const {check,news}=edit,look=lineupAttention(edit.ids,edit.ctx),fix=[...check.problems.filter(p=>p.code!=='bye'&&(p.code!=='too_few'||check.empty.length===0)).map(p=>p.text),...look.bye.map(p=>p.name+' is on a bye. MFL won’t take a lineup with a bye-week starter.')],empty=look.empty;
  const watch=edit.ids.map(x=>edit.line(x)).filter(p=>p?.injury&&!unlikelyToPlay(p.injury)&&['open'].includes(edit.lock(p.id).state)),changed=news?.submittedChanged,late=news?.flags.filter(f=>f.staged&&!fix.includes(f.text)).map(f=>f.text)??[];
  const none=edit.ctx.submitted.length===0&&!edit.later;
- const bad=[none?'MFL shows no lineup from you for Week '+model.week+'.':null,...late,...fix,...look.out.map(p=>p.name+' is listed '+p.listed+'.'+(p.violation?' Starting him is a lineup violation.':'')),empty&&!edit.later?(empty===1?spotName(check.empty[0])+' is empty.':plural(empty,'spot')+' are empty.'):null].filter(Boolean);
+ const bad=[none?'MFL shows no lineup from you for Week '+model.week+'.':null,...late,...fix,...look.out.map(p=>p.name+' is listed '+p.listed+'.'+p.rule),empty&&!edit.later?(empty===1?spotName(check.empty[0])+' is empty.':plural(empty,'spot')+' are empty.'):null].filter(Boolean);
  return [changed?h('div',{class:'gd-callout is-warn',role:'status'},h('p',null,h('b',null,'MFL’s lineup changed since you started.'),' Your changes are still here, on the earlier lineup.'),h('div',{class:'gd-callout-do'},
    Button({id:'gd-rebase',label:'Move my changes to the new lineup',variant:'sm',onClick:()=>{const r=edit.rebase();say(r.lost.length?'Moved, except: '+r.lost.map(x=>x.text).join(' '):'Your changes are on the new lineup.');redraw('gd-review');}}),Button({id:'gd-drop',label:'Discard my changes',variant:'sm',onClick:e=>DiscardDialog({edit,opener:e.currentTarget,redraw})}))):null,
   model.games||edit.later?null:h('div',{class:'gd-callout is-warn',role:'status'},h('p',null,h('b',null,'Game times didn’t load,'),' so changes are off.'),Button({id:'gd-times',label:'Try again',variant:'sm',onClick:retry})),
   bad.length&&!edit.stuck?h('p',{class:'gd-callout is-bad'},h('b',null,'Fix before kickoff. '),bad.join(' ')):null,
-  watch.length?h('p',{class:'gd-callout is-warn'},h('b',null,'Watch. '),watch.map(p=>p.name+' is listed '+p.injury.toLowerCase()).join(', ')+'.'):null,
+  watch.length?h('p',{class:'gd-callout is-warn'},h('b',null,'Watch. '),watch.map(p=>p.name+' is listed '+listingText(p.injury)).join(', ')+'.'):null,
   model.injuriesRead?null:edit.may?InjuriesHeld(model):h('p',{class:'gd-callout is-warn'},h('b',null,'Injuries not checked.'),' MFL’s injury list isn’t available here.'),
   edit.may||edit.later?null:h('p',{class:'gd-soft',id:'gd-lineup-note'},actionNote(id))];
 }
@@ -91,7 +91,7 @@ export function StartDialog({model,edit,line,opener,allowed,notes,redraw}){
 }
 
 // ---------- Optimal Lineup ----------
-const WHY={empty:'Fills an empty spot',out:'Replaces a starter listed out',bye:'Replaces a starter on a bye',ineligible:'Replaces a player who can’t start',no_team:'Replaces a player with no NFL team'};
+const WHY={empty:'Fills an empty spot',bye:'Replaces a starter on a bye',ineligible:'Replaces a player who can’t start',no_team:'Replaces a player with no NFL team'};
 /** His MFL listing beside his name, wherever Optimal Lineup names him. */
 const status=p=>p?.injury??p?.today??null;
 const named=(edit,ids)=>ids.flatMap((id,i)=>{const p=edit.line(id),s=status(p);return [i?', ':null,names(edit,[id]),s?[' ',InjuryCode({injury:p.who?.injury??{status:s}})]:null];});
@@ -106,24 +106,24 @@ export function OptimalDialog({model,edit,opener,redraw}){
   result=edit.apply(list,[...on]);const change=result.gain,bad=result.check.state==='illegal',button=dlg?.dialog.querySelector('.udlg-f .pri');
   total.replaceChildren(...(change===null?[on.size+' of '+plural(list.length,'change')+' picked. What '+(on.size===1?'it adds':'they add')+' can’t be worked out: MFL has no projection for '+names(edit,blank(on))+'.']:[h('b',{class:tone(change)},signed(change)),' projected with '+on.size+' of '+plural(list.length,'change')]));
   // the finish counts injury listings the way the live scores do, so it can move by a different amount; then both are said
-  const then=round(finishGain());finish.replaceChildren(...(base===null||change===null?[]:['Projected finish '+one(base)+' now '+one(round(base+then))+'.',change!==null&&Math.abs(then-change)>=.05?' It counts a questionable player at 75%, a doubtful one at 40% and one listed out or holding out at nothing, so it moves by a different amount.':'']));
+  const then=round(finishGain());finish.replaceChildren(...(base===null||change===null?[]:['Projected finish '+one(base)+' now '+one(round(base+then))+'.',change!==null&&Math.abs(then-change)>=.05?' It counts a questionable player at 75%, a doubtful one at 40% and one listed out at nothing, so it moves by a different amount.':'']));
   problem.hidden=!bad;if(bad){const more=list.filter(c=>result.needs?.includes(c.id));problem.replaceChildren(h('b',null,'These don’t make a legal lineup on their own. '),more.length?'Also take: '+more.map(c=>names(edit,c.in.length?c.in:c.out)).join('; ')+'.':result.check.problems.map(p=>p.text).join(' '));}
   if(button){button.disabled=bad||!on.size;button.textContent='Add '+plural(on.size,'change')+' to my draft';}
  };
  // the projected finish, from the same lines the page uses, so the dialog and the page never disagree
  const finishGain=()=>{const now=new Set(edit.ids),next=new Set(result.starters),add=ids=>ids.map(x=>edit.line(x)?.left).filter(Number.isFinite).reduce((n,v)=>n+v,0);return add([...next].filter(x=>!now.has(x)))-add([...now].filter(x=>!next.has(x)));};
- const rows=list.map(c=>{const by=lockAt(edit,[...c.out,...c.in]),alert=c.in.map(x=>edit.line(x)).filter(status).map(p=>p.name+' is listed '+status(p).toLowerCase()+(/^doubtful/i.test(p.injury??'')?'. If he doesn’t play, it’s a lineup violation':''));
-  return h('li',null,h('label',null,h('input',{type:'checkbox',checked:true,on:{change:e=>{if(e.target.checked)on.add(c.id);else on.delete(c.id);work();}}}),h('span',null,h('span',null,changeText(edit,c)),h('small',null,[WHY[c.why],by?'Save before '+kickText(edit,by):null,c.moves.length>1?'These go together':null,c.gain===null&&c.in.length&&c.out.length?'No projection for '+names(edit,[...c.out,...c.in].filter(x=>(edit.line(x)?.proj??null)===null))+', so no gain is shown':null,...alert].filter(Boolean).join(' · '))),h('b',{class:['gd-num',tone(c.gain)].filter(Boolean).join(' ')},c.gain===null?null:signed(c.gain))));});
+ const rows=list.map(c=>{const by=lockAt(edit,[...c.out,...c.in]),alert=c.in.map(x=>edit.line(x)).filter(status).map(p=>p.name+' is listed '+listingText(status(p))+(/^doubtful/i.test(p.injury??'')?'. If he doesn’t play, it’s a lineup violation':''));
+  return h('li',null,h('label',null,h('input',{type:'checkbox',checked:true,on:{change:e=>{if(e.target.checked)on.add(c.id);else on.delete(c.id);work();}}}),h('span',null,h('span',null,changeText(edit,c)),h('small',null,[c.why==='out'?'Replaces a starter listed '+listingText(c.out.map(x=>edit.line(x)?.injury).find(listedOut)??'out'):WHY[c.why],by?'Save before '+kickText(edit,by):null,c.moves.length>1?'These go together':null,c.gain===null&&c.in.length&&c.out.length?'No projection for '+names(edit,[...c.out,...c.in].filter(x=>(edit.line(x)?.proj??null)===null))+', so no gain is shown':null,...alert].filter(Boolean).join(' · '))),h('b',{class:['gd-num',tone(c.gain)].filter(Boolean).join(' ')},c.gain===null?null:signed(c.gain))));});
  // everyone else the lineup starts who can still be moved and is listed, and anyone MFL projects who is left out because he is listed out
  const inn=new Set(list.flatMap(c=>c.in)),stays=best.starters.filter(x=>!inn.has(x)&&edit.lock(x).state==='open'&&status(edit.line(x))&&!listedOut(edit.line(x).injury)),
   leftOut=edit.ctx.players.filter(p=>p.status==='active'&&edit.lock(p.id).state==='open'&&!best.starters.includes(p.id)&&!best.sit.includes(p.id)&&listedOut(edit.line(p.id)?.injury)&&edit.line(p.id).proj>0).map(p=>p.id);
  const keeps=best.starters.filter(x=>edit.ids.includes(x)&&edit.lock(x).state==='open'&&edit.line(x)?.proj===null&&!listedOut(edit.line(x).injury));   // nobody is put in place of a starter MFL has no projection for
- const left=best.unfixed.map(u=>u.code==='empty'?spotName(u.slot)+' stays empty':edit.line(u.playerId)?.name+' stays, listed '+(edit.line(u.playerId)?.injury??'out').toLowerCase()+(outViolation(edit.line(u.playerId)?.injury)?', a lineup violation':''));
+ const left=best.unfixed.map(u=>u.code==='empty'?spotName(u.slot)+' stays empty':edit.line(u.playerId)?.name+' stays, listed '+listingText(edit.line(u.playerId)?.injury??'out')+(outViolation(edit.line(u.playerId)?.injury)?', a lineup violation':''));
  body.append(...[h('p',null,'The highest-projected legal lineup from your whole roster, by MFL’s '+(edit.later?'Week '+model.week+' projections. ':'projections. An injury listing is shown and never lowers a projection. Players whose games have started stay where they are. ')+'Nothing is sent.'),
   list.length?h('ul',{class:'gd-suggest'},rows):h('p',{class:'gd-lead'},left.length?'No change would help.':keeps.length?'No change to suggest among the players MFL has a projection for.':'Your lineup already has the highest projection.'),list.length?total:null,list.length?finish:null,problem,
   left.length?h('p',{class:'gd-callout is-warn'},h('b',null,'Nobody can fix this: '),left.join('; ')+'.'):null,
-  stays.length?h('p',{class:'gd-soft'},'Staying in this lineup: ',stays.map((x,i)=>[i?', ':null,named(edit,[x]),' listed '+status(edit.line(x)).toLowerCase()]),'.'):null,
-  leftOut.length?h('p',{class:'gd-soft'},'Not suggested: ',leftOut.map((x,i)=>[i?', ':null,named(edit,[x]),' listed '+status(edit.line(x)).toLowerCase()+', projected '+one(edit.line(x).proj)]),'. Starting a player listed out is a lineup violation.'):null,
+  stays.length?h('p',{class:'gd-soft'},'Staying in this lineup: ',stays.map((x,i)=>[i?', ':null,named(edit,[x]),' listed '+listingText(status(edit.line(x)))]),'.'):null,
+  leftOut.length?h('p',{class:'gd-soft'},'Not suggested: ',leftOut.map((x,i)=>[i?', ':null,named(edit,[x]),' listed '+listingText(status(edit.line(x)))+', projected '+one(edit.line(x).proj)]),'.'+(leftOut.some(x=>outViolation(status(edit.line(x))))?' Starting a player listed out or on injured reserve is a lineup violation.':'')):null,
   model.injuriesAt?h('p',{class:'gd-soft'},'Injury list as of '+etClock(model.injuriesAt)+'. It couldn’t be read again since.'):null,
   keeps.length?h('p',{class:'gd-soft'},'MFL has no projection for '+names(edit,keeps)+', so nobody is suggested in '+(keeps.length===1?'his place.':'their places.')):null,
   unprojected.length?h('p',{class:'gd-soft'},'No projection for '+names(edit,unprojected)+'. '+(unprojected.length===1?'That counts':'They count')+' as not known, not as 0.'):null,

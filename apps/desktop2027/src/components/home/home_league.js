@@ -18,6 +18,7 @@ import {leagueAlerts} from '../../data/alerts_league.js';
 import {leaguePlayerNews,MFL_PAGES} from '../../data/league_links.js';
 import {outside} from '../rules/help_more.js';
 import {DepthNow} from './home_more.js';
+import {listingText} from '../../live/lineup_rules.js';
 
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('arrow-right'));
 const name=id=>franchiseById(id)?.name??'Not available';
@@ -83,7 +84,7 @@ export function AlertList(snapshot,facts,id){
 export function UpdateCard(snapshot,facts){
  const hurt=facts.hurtStarters;
  return hurt?.length?h('div',{class:'hupdate'},h('div',null,h('div',{class:'hupdate-h'},h('span',{class:'htag'},'Injury update'),h('b',null,plural(hurt.length,'Week '+facts.starterWeek+' starter')+' on the injury list')),
-    h('p',{class:'muted cap'},comma(hurt.map(p=>h('span',null,playerLink(p),' ('+p.injury.status.toLowerCase()+')')))),
+    h('p',{class:'muted cap'},comma(hurt.map(p=>h('span',null,playerLink(p),' ('+listingText(p.injury.status)+')')))),
     h('p',{class:'muted cap'},'MFL injury list, '+snapshotDateLabel(snapshot.injuries.snapshotDate))),h('a',{class:'ubtn pri',href:'#/game-day/lineup'},'Review lineup'))
   :hurt===null&&facts.noLineup&&facts.hurt?h('p',null,'Your Week '+facts.starterWeek+' lineup isn’t set on MFL or couldn’t be read, so starters can’t be checked. '+plural(facts.hurt.length,'player')+' on your team '+(facts.hurt.length===1?'is':'are')+' on MFL’s injury list from '+snapshotDateLabel(snapshot.injuries.snapshotDate)+'.')
   :hurt?h('p',null,'None of your Week '+facts.starterWeek+' starters are on MFL’s injury list from '+snapshotDateLabel(snapshot.injuries.snapshotDate)+'.'):h('p',null,'The injury list isn’t available.');
