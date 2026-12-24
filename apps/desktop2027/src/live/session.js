@@ -1,7 +1,7 @@
 // Who is signed in. The sign-in arrives in the address FRAGMENT (after the #), which a browser never sends to a server. It is taken once, kept the way
 // the phone keeps it, and removed from the address before the page draws anything. The value is never returned, shown, logged or put in an error.
 // openSession() must run before anything reads the address (the router, the report form).
-import { createPhone, SIGN_IN_NAME } from './phone.js';
+import { createPhone, SIGN_IN_KEY, SIGN_IN_NAME } from './phone.js';
 
 const TEXT = Object.freeze({
   not_connected: 'Not connected to the league.', signed_out: 'Not signed in.', checking: 'Checking your sign-in…', signed_in: '',
@@ -65,6 +65,13 @@ export function openSession({ env, config, connect, now = Date.now }) {
     phone.recapture();
     addressClean = scrub(env, 'fragment') && addressClean;
     gen++; inFlight = null; check();
+  });
+
+  // signed out, or signed in as someone else, in another tab of this browser: this tab follows. Before, it kept its own copy and stayed signed in
+  if (typeof env.addEventListener === 'function') env.addEventListener('storage', (e) => {
+    if (e.key !== SIGN_IN_KEY && e.key !== null) return;
+    if (!e.newValue) { signOut(); return; }
+    phone.recapture(); gen++; inFlight = null; check();
   });
 
   return Object.freeze({

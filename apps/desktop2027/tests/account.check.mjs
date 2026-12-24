@@ -7,14 +7,15 @@ import { setWhose, keepApart, personal, ownPlace } from '../src/core/whose.js';
 import { createAccount, markOf } from '../src/data/account.js';
 import { createSavedItems } from '../src/live/saved_items.js';
 import { planBook } from '../src/data/plans.js';
+import { alertChoices } from '../src/data/alert_choices.js';
 import { fakeAccount } from './lib/fake_account.mjs';
 
 const ME = '0001', YOU = '0002', cut = (id) => ({ k: 'cut', id }), part = {}, SNAP = { moves: [], pk: {}, buys: [], cap: {}, team: { 1: { y: [1000] } }, other: {}, held: [], season: 2026, lim: {}, booked: 0, room: 1000, res: { room: [1, 2, 3, 4] } }, day = (n) => Date.UTC(2026, 11, n);
 let person = ME; beforeEach(() => { person = ME; setWhose(() => person); keepApart(true); }); afterEach(() => { setWhose(null); keepApart(false); });
 const newLeague = (o) => { const L = fakeAccount({ people: { mine: ME, yours: YOU }, ...o }); L.saves = () => L.log.filter((x) => x.method === 'POST'); L.names = (fid = ME) => [...L.rows].filter(([k]) => k.startsWith(fid)).map(([, r]) => r.name || r.kind).sort(); return L; };
-function device(L, { disk = new Map(), at = day(20), token = () => (person === ME ? 'mine' : person === YOU ? 'yours' : '') } = {}) {
+function device(L, { alerts = false, disk = new Map(), at = day(20), token = () => (person === ME ? 'mine' : person === YOU ? 'yours' : '') } = {}) {
   const store = createStore({ getItem: (k) => disk.get(k) ?? null, setItem: (k, v) => { disk.set(k, String(v)); }, removeItem: (k) => { disk.delete(k); } }), base = store.keys; store.keys = () => (void base, [...disk.keys()].map((k) => k.replace('ups2.f0.', ''))); const waits = [], heard = [], D = { store, disk, heard, now: at };
-  D.account = createAccount({ client: createSavedItems({ door: L.door(), token, team: () => person }), store, who: () => person, seasons: ['2026', '2027'], now: () => D.now, later: (fn) => { waits.push(fn); return 1; }, heard: (t) => heard.push(t) });
+  D.account = createAccount({ alerts, client: createSavedItems({ door: L.door(), token, team: () => person }), store, who: () => person, seasons: ['2026', '2027'], now: () => D.now, later: (fn) => { waits.push(fn); return 1; }, heard: (t) => heard.push(t) });
   /** Lets everything that was going to happen, happen. */
   D.settle = async () => { for (let i = 0, idle = 0; idle < 4 && i < 5000; i++) { if (waits.length) { waits.splice(0).forEach((fn) => fn()); idle = 0; } else idle++; await new Promise((r) => setImmediate(r)); } };
   D.signIn = async () => { const p = D.account.person(); await D.settle(); await p; await D.settle(); }; D.look = async () => { const p = D.account.look(); await D.settle(); await p; await D.settle(); };
@@ -148,4 +149,10 @@ test('every kind of edit to a plan reaches the account: name, moves, auction spe
 });
 test('turning it off while something waits for a choice puts the choice away, and turning it on asks again', async () => {
   const { a, b } = await pair(); b.book.rename('Spring B'); await b.settle(); a.book.setMoves([cut('4')]); await a.settle(); assert.equal(a.account.choices.length, 1); a.account.turn(false); await a.settle(); assert.equal(a.account.choices.length, 0); assert.deepEqual(a.book.plan.moves, [cut('4')]); a.account.turn(true); await a.settle(); assert.equal(a.account.choices.length, 1);
+});
+test('alert choices: their own switch; only the server’s two are sent, they reach the owner’s other device, and the other four stay in this browser', async () => {
+  const L = newLeague(), a = device(L, { alerts: true }), b = device(L, { alerts: true, at: day(21) }), off = device(L); await a.signIn(); await b.signIn(); await off.signIn(); alertChoices(off.store).set('news', false); await off.settle(); assert.deepEqual(L.names(), [], 'with the switch off nothing goes');
+  alertChoices(a.store).set('news', false); alertChoices(a.store).set('editorial', false); await a.settle(); assert.deepEqual(L.names(), ['alerts']); assert.deepEqual([...L.rows.values()].map((r) => JSON.parse(r.data)), [{ injury: false }]);
+  alertChoices(b.store).set('editorial', true); await b.look(); assert.deepEqual(alertChoices(b.store).get(), { editorial: true, news: false }); assert.equal(b.account.status().state, 'saved');
+  person = YOU; assert.deepEqual(alertChoices(a.store).get(), {}, 'another owner on the same browser sees none of it');
 });

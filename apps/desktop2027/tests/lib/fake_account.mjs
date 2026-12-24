@@ -1,6 +1,6 @@
 // A made-up league server for saved items, in memory, with the answers worker/src/owner_store.js gives (branch claude/owner-saved-items). Tests only.
 // It is written from that file's header and rules, so a page test here is a test against those rules and not against the page's own idea of them.
-const KINDS = { plan: { seasonal: 1, most: 8, bytes: 40000, named: 1 }, scenario: { seasonal: 1, most: 30, bytes: 120000, named: 1, fixed: 1 }, check: { seasonal: 1, most: 200, bytes: 40000, fixed: 1, of: 1 }, watchlist: { bytes: 20000 }, columns: { bytes: 40000 }, settings: { bytes: 20000 } };
+const KINDS = { plan: { seasonal: 1, most: 8, bytes: 40000, named: 1 }, scenario: { seasonal: 1, most: 30, bytes: 120000, named: 1, fixed: 1 }, check: { seasonal: 1, most: 200, bytes: 40000, fixed: 1, of: 1 }, alerts: { bytes: 1000 }, watchlist: { bytes: 20000 }, columns: { bytes: 40000 }, settings: { bytes: 20000 } };
 const PARTS = ['moves', 'pk', 'buys', 'cap', 'team', 'other', 'held', 'season', 'lim', 'booked', 'room', 'res'];
 export function fakeAccount({ people, season = '2026', clock = () => Date.now(), on = true } = {}) {
   const rows = new Map(), log = [], S = { on, down: false, lose: 0, rows, log, tamper: null, at: 0 };
@@ -9,6 +9,7 @@ export function fakeAccount({ people, season = '2026', clock = () => Date.now(),
   const mine = (fid) => [...rows.entries()].filter(([k]) => k.startsWith(fid + '|')).map(([, r]) => r);
   function save(fid, b) {
     const k = KINDS[b.kind]; if (!k || typeof b.data !== 'string') return no(400, 'bad_request'); if (b.data.length > k.bytes) return no(413, 'too_large'); if (k.seasonal && ![0, 1].includes(b.for_season - season)) return no(400, 'wrong_season'); if (k.named && !b.name) return no(400, 'bad_request');
+    if (b.kind === 'alerts' && !Object.entries(JSON.parse(b.data)).every(([c, x]) => ['injury', 'outbid'].includes(c) && typeof x === 'boolean')) return no(400, 'bad_contents');
     if (b.kind === 'scenario') { const v = JSON.parse(b.data); if (!Number.isFinite(v.at) || PARTS.some((p) => !(p in (v.snap ?? {})))) return no(400, 'bad_contents'); }
     const id = key(fid, b), had = rows.get(id), done = (r, changed) => [200, { ok: true, status: 'saved', saved: true, changed, item: view(r) }];
     if (had && had.data === b.data && had.name === (b.name ?? '')) return done(had, false); if (had && k.fixed) return no(409, 'never_changes', { current: view(had, true) });

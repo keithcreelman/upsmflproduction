@@ -78,7 +78,7 @@ const Changes=()=>h('div',{class:'ut-changes'},h('h2',{id:'help-heading',tabinde
  h('ol',{class:'ut-change-list'},RULEBOOK.changes.map(c=>h('li',null,
   h('div',{class:'ut-change-when'},h('b',null,snapshotDateLabel(c.date)),h('span',{class:'state '+(c.result==='Rejected'?'error':'confirmed')},c.result+(c.vote?' '+c.vote:''))),
   h('div',null,h('h3',null,c.title),c.affects.length?h('p',{class:'muted cap'},'Affects: '+c.affects.join(', ')):null,c.text.length?h('details',null,h('summary',null,'What was proposed'),proposal(c.text)):null)))),
- Note('Changes recorded since '+snapshotDateLabel(RULEBOOK.changes.at(-1).date)+'. Votes in progress aren’t listed here.'));
+ Note('Changes recorded since '+snapshotDateLabel(RULEBOOK.changes.at(-1).date)+'.'));
 /** [old tool, where it is now, address]. Only places that exist in this version. */
 export const MOVED=Object.freeze([
  ['Roster Workbench','Front Office › Roster & Contracts',sectionHref('front-office','Roster & Contracts')],['Contract actions and cap planning','Front Office › Cap Plan',sectionHref('front-office','Cap Plan')],

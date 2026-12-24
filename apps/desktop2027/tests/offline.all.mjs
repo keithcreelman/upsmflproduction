@@ -118,6 +118,7 @@ import './mock_draft.check.mjs';
 import './draft_class.check.mjs';
 import './private_drafts.check.mjs';
 import './names.check.mjs';
+import './commissioner.check.mjs';
 import './draft_book.check.mjs';
 import './statistics_book.check.mjs';
 import './league_history.check.mjs';

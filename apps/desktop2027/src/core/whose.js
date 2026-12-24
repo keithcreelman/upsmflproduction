@@ -30,6 +30,8 @@ export const personal = (store) => ({
   /** This owner's own choice, or the browser's when no owner has made one of their own here. undefined: nobody chose. */
   chosen(name) { const k = mineOf(name), v = k ? store.get(k, NONE) : NONE; if (v !== NONE) return v; const b = store.keys().some((x) => x.startsWith(`${name}.by.`)) ? NONE : store.get(name, NONE); return b === NONE ? undefined : b; },
 });
+/** The name for something of the signed-in owner's own that isn't about a team: a draft, a report, an alert choice. With nobody signed in it is the browser's. */
+export const mine = (name) => (whose() ? `${name}.by.${whose()}` : name);
 export const onWhose = (fn) => { told.add(fn); return () => told.delete(fn); };
 /** Where this person's work about `team` is kept: { store, key(name), away }. away: nobody is signed in, so nothing kept is shown. */
 export function placeFor(store, team) {

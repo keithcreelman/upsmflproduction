@@ -41,7 +41,7 @@ export const phasesScreen = defineScreen({ id: 'phases', title: 'Phase list', ti
   Note('Estimates are not shown here: they are a judgment, to be re-set after M0 with measured velocity.')) });
 
 // ---------- with league data ----------
-const STORED = [[/^prefs(\.by\.|$)/, 'Appearance choices'], [/^alertChoices$/, 'Notification choices'], [/^ruleProposal$/, 'A rule change you’re writing'], [/^home(\.by\.|$)/, 'Home layout'], [/^account\./, 'What was last saved to an account'], [/^watchlist\./, 'Watchlist'], [/^viewingAs$/, 'The team you’re viewing'], [/^plans?\./, 'Saved plans and scenarios'], [/^draftboard\./, 'Your draft board and list'], [/^mocks\./, 'Practice drafts'], [/^draftpick\./, 'A draft pick you started'], [/^auctionplan\./, 'Auction target prices and notes'], [/report|queue|draft/i, 'Reports you’ve saved or started']];
+const STORED = [[/^prefs(\.by\.|$)/, 'Appearance choices'], [/^alertChoices(\.by\.|$)/, 'Notification choices'], [/^ruleProposal(\.by\.|$)/, 'A rule change you’re writing'], [/^home(\.by\.|$)/, 'Home layout'], [/^account\./, 'What was last saved to an account'], [/^watchlist\./, 'Watchlist'], [/^viewingAs$/, 'The team you’re viewing'], [/^plans?\./, 'Saved plans and scenarios'], [/^draftboard\./, 'Your draft board and list'], [/^mocks\./, 'Practice drafts'], [/^draftpick\./, 'A draft pick you started'], [/^auctionplan\./, 'Auction target prices and notes'], [/report|queue|draft/i, 'Reports you’ve saved or started']];
 /** What this browser keeps, in plain words. Anything unnamed is counted, never hidden. */
 export function storedNames(keys) {
   const names = keys.map((k) => (STORED.find(([re]) => re.test(k)) || [])[1]), other = names.filter((n) => !n).length;
