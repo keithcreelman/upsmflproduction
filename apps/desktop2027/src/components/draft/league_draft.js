@@ -36,7 +36,9 @@ export function draftPage(hash=location.hash){
 const playerCell=(p,snapshot)=>p.player?h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>openPlayerProfile(p.playerId,e.currentTarget,{snapshot})}},p.player.name??spoken(p.name)):spoken(p.name);
 function Results(snapshot,id){
  const earned=new Map((DRAFT_BOOK?.picks??[]).filter(p=>p.year===DRAFT_BOOK.season).map(p=>[p.round+'-'+p.slot,p]));
- const earner=p=>{const e=earned.get(p.round+'-'+p.slot),name=e&&earnedName(DRAFT_BOOK,e);return !name?quiet('Not recorded'):name!==fname(e.earnedBy)?name:e.earnedBy===p.franchiseId?quiet('Same team'):team(e.earnedBy);};
+ const earner=p=>{const e=earned.get(p.round+'-'+p.slot),name=e&&earnedName(DRAFT_BOOK,e);if(!name)return quiet('Not recorded');
+  // the same owner is told by the ownership record, never by comparing names: a team can be renamed
+  const kept=DRAFT_BOOK.teams[e.year-1][e.earnedBy][1]===DRAFT_BOOK.teams[e.year][e.earnedBy][1];return !kept?name:e.earnedBy===p.franchiseId?quiet('Same team'):team(e.earnedBy);};
  const index=playerIndex(snapshot),traded=snapshot.transactions?tradedPicks(snapshot.transactions,snapshot.draft):[],{year,rows}=latestResults(snapshot.draft,index,traded);
  let round='1',who='all',pos='all',query='';
  const when=snapshot.transactions?.rows.filter(r=>r.kind==='draft').map(r=>r.at),out=h('div',{class:'fo-results'}),count=h('p',{role:'status',class:'muted cap'});

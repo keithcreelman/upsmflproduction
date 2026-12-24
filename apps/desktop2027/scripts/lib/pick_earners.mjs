@@ -1,6 +1,7 @@
 // Which team earned each pick of one round. A team's finish sets its place in the order, the same in Rounds 1 to 5. Twice the league's own draft didn't
 // follow that order: 2015 Rounds 2 to 5 had places 3 and 4 the other way round, and 2018 Round 4 had only 11 picks. So the order is checked against the
-// dated trades. Where they contradict it, another order counts only when it is the one order every trade fits. Otherwise nobody is named.
+// dated trades. Where they contradict it, another order counts only when it is the one order every trade fits. When several fit, nobody is named.
+// When none fits, a trade is missing from the record: the finish still names the earner, and the pick is marked untraced.
 import {trailOf} from '../../src/data/playoffs_picks.js';
 export const pickRefs=(year,round,slot,earner)=>['f'+year+'-'+round+'-'+earner,'d'+year+'-'+round+'-'+String(slot).padStart(2,'0')];
 function arrangements(list){return list.length<2?[list]:list.flatMap((x,i)=>arrangements([...list.slice(0,i),...list.slice(i+1)]).map(rest=>[x,...rest]));}
