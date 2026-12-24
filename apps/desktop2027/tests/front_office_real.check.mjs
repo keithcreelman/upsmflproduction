@@ -127,7 +127,7 @@ test('all twelve teams add up to MFL’s own total, and no contract code reaches
  for(const f of SIM_FRANCHISES){
   const t=officeTeam(snapshot,f.id),c=t.cap,sum=snapshot.contracts.summaries.find(s=>s.franchiseId===f.id);
   assert.equal(c.active+c.ir+c.adjustments,sum.reportedSalary);assert.equal(c.room,sum.capSetting-sum.reportedSalary);assert.deepEqual(c.missing,[]);
-  assert.equal(t.rows.length,snapshot.rosters.rows.filter(r=>r.franchiseId===f.id).length);assert.deepEqual(offseason(snapshot,t).map(r=>r.key).sort(),['contractDeadline','expiredRookieAuction','freeAgentAuction','opens','rollForward','rookieDraft','tagDeadline']);
+  assert.equal(t.rows.length,snapshot.rosters.rows.filter(r=>r.franchiseId===f.id).length);assert.deepEqual(offseason(snapshot,t).map(r=>r.key).sort(),['contractDeadline','cutDeadline','expiredRookieAuction','freeAgentAuction','opens','rollForward','rookieDraft','tagDeadline']);
   for(const r of t.rows){
    assert.ok(r.player&&r.contract&&r.words,r.name);assert.ok(r.actions.some(a=>a.key==='cut'));
    for(const a of r.actions)assert.doesNotMatch([a.label,a.when,a.detail].join(' '),/undefined|NaN|null|Vet-|-FL|-BL|\bTCV\b|\bAAV\b|snapshot|this build/,r.name);
