@@ -1,4 +1,5 @@
 import { LEAGUE as LOCAL_STANDINGS } from '../data/league_now.js';
+import {ComingUp,MyPlayers,Mentions,leadFacts} from '../components/home/home_more.js';
 import {homeFacts,SeasonStrip,HomeUpdates,MyPath,TeamPanel,PulseList} from '../components/home/home_league.js';
 // Home (R02, approved structure; F0 shows it on SIMULATED data). Five sections in the approved order, reordered only by the editorial
 // lead rule and the owner's single pin. The first section is "Alerts" (NV1-T renamed Needs You; see OPEN_QUESTIONS OQ-1).
@@ -21,6 +22,7 @@ import { SCENARIOS, homeFixtures, simAt, SIM_NOW } from '../data/sim_scenarios.j
 import { homeOrder, leadRuleHolds } from './home_order.js';
 import { Page, PageTitle } from './shared.js';
 import { LatestIssue, latestIssue } from '../components/standings/center_verified.js';
+import { isFinal } from '../components/league/season_model.js';
 import { nextLeagueDate } from '../components/standings/calendar_verified.js';
 
 const TITLES = { center: 'UPS Center', snapshot: 'My snapshot', pulse: 'League pulse' };
@@ -86,6 +88,11 @@ function pulse(ctx, fx) {
 }
 
 // Home on league data: the approved board, in one fixed order (the pin moves one optional section up under My path).
+/** My snapshot: the team's own numbers, then what is coming up, then its news and moves. */
+function teamPanel(snapshot, facts, id) {
+  const [numbers, more, ...rest] = TeamPanel(snapshot, facts, id);
+  return [numbers, more, h('section', { class: 'hsub', 'aria-labelledby': 'home-dates-h' }, h('div', { class: 'hsec-h' }, h('h3', { id: 'home-dates-h' }, 'Coming up'), link('Calendar', 'calendar')), ComingUp(snapshot.calendar)), ...rest];
+}
 function leagueHome({ state, actions, franchise }, snapshot) {
   const id = franchise.id, facts = homeFacts(snapshot, id);
   const optional = (key, title, children) => {
@@ -94,11 +101,13 @@ function leagueHome({ state, actions, franchise }, snapshot) {
       right: h('button', { type: 'button', class: 'ucard-toggle', 'aria-pressed': String(pinned), 'data-fk': `home-${key}-pin`, 'aria-label': `${pinned ? 'Unpin' : 'Pin'} ${title}`, on: { click: () => actions.setHome({ pinned: pinned ? null : key }) } }, pinned ? 'Unpin' : 'Pin'),
       collapse: { collapsed, onToggle: (c) => actions.setHome({ collapsed: c ? [...new Set([...state.home.collapsed, key])] : state.home.collapsed.filter((x) => x !== key) }) } });
   };
+  const lead = leadFacts(snapshot, { week: facts.week, open: Boolean(facts.week) && !isFinal(snapshot, facts.week) }), first = leadRuleHolds(lead);
   const page = h('div', { class: 'pg home-page is-league' }, h('h1', { id: 'ups-h1', tabindex: '-1', class: 'sr-only' }, 'Home'), SeasonStrip(snapshot, facts, id),
-    h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}` }, HomeUpdates(snapshot, facts, id), MyPath(snapshot, facts, id),
-      optional('center', TITLES.center, snapshot.center && latestIssue(snapshot.center) ? [LatestIssue(snapshot.center, { home: true, actions: h('div', { class: 'hreader-links' }, link('Earlier issues', 'ups-center/archive')) })] : [h('p', null, 'No issue is available.')]),
-      optional('snapshot', TITLES.snapshot, TeamPanel(snapshot, facts, id)), optional('pulse', TITLES.pulse, PulseList(snapshot, facts, id))));
-  if (state.home.pinned) { const pin = page.querySelector(`#home-${state.home.pinned}`), path = page.querySelector('#spotlight'); if (pin && path) path.after(pin); }
+    h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}${first ? ' h-editorial-first' : ''}` }, HomeUpdates(snapshot, facts, id), h('div', { id: 'home-lead', class: 'h-lead' }, MyPath(snapshot, facts, id), MyPlayers(snapshot, id, facts.week)),
+      optional('center', TITLES.center, snapshot.center && latestIssue(snapshot.center) ? [Mentions(snapshot, id), LatestIssue(snapshot.center, { home: true, actions: h('div', { class: 'hreader-links' }, link('Earlier issues', 'ups-center/archive')) })] : [h('p', null, 'No issue is available.')]),
+      optional('snapshot', TITLES.snapshot, teamPanel(snapshot, facts, id)), optional('pulse', TITLES.pulse, PulseList(snapshot, facts, id))));
+  const box = page.querySelector('.hsections'), at = { alerts: 'home-alerts', spotlight: 'home-lead', center: 'home-center', snapshot: 'home-snapshot', pulse: 'home-pulse' };
+  box.append(...homeOrder({ lead, pinned: state.home.pinned }).map((k) => page.querySelector(`#${at[k]}`)));
   return page;
 }
 

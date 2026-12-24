@@ -114,6 +114,8 @@ a.fo-nm,.fo-mv .fo-nm:not([data-player]) { color:var(--ups-color-accent-interact
 .fo-saved small { display:block; } .fo-checked { margin-top:var(--ups-space-8); border-top:var(--ups-border-width-indicator) solid var(--ups-color-accent-interactive); } .fo-checked h4 { margin:var(--ups-space-3) 0 0; }
 .fo-cmp { table-layout:fixed; width:auto; } .fo-cmp :is(th,td) { width:var(--ups-office-compare-column); white-space:normal; vertical-align:top; } .fo-cmp thead small { display:block; }
 .fo-cmp :is(th,td):first-child { position:sticky; left:0; z-index:var(--ups-z-raised); width:var(--ups-office-compare-label); background:var(--ups-color-surface-page); } .fo-cmp .fo-total th:first-child { background:var(--ups-color-surface-raised); }
+.fo-cmp th .fo-nm { min-height:var(--ups-space-8); }
+@media (width < 820px) { .fo-cmp th .fo-nm { min-height:var(--ups-office-touch); min-width:var(--ups-office-touch); } }
 .fo-cml { list-style:none; margin:0; padding:0; } .fo-cml li { padding-block:var(--ups-space-2); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
 
 /* ---- planning a trade ---- */

@@ -49,7 +49,7 @@ test('player page: a pick whose team isn’t on record says so',()=>{
  const seen=S.draft.history.filter(d=>!d.franchiseId&&playerIndex(S).byId.has(d.playerId));assert.ok(seen.length,'there are such players in the league now');
  for(const d of seen)assert.doesNotMatch(history(d.playerId),/\bnull\b/,d.year+' '+d.round+'.'+d.slot);
 });
-test('League history doesn’t say past ownership is unconfirmed',{todo:'O2: the register is the league’s one source for past owners, and Game Day · Playoffs already shows them'},()=>{
+test('League history doesn’t say past ownership is unconfirmed',()=>{
  onPage(()=>assert.doesNotMatch(read(Champions(S.champions,NOW,ERAS[0],()=>{})),/not confirmed/));
 });
 // ---------- the articles in the private build ----------

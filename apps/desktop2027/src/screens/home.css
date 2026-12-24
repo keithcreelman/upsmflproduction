@@ -63,7 +63,7 @@
   .home-page .hsections:not(.h-pinned) { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); grid-template-areas: "alerts snapshot" "spotlight snapshot" "center snapshot" "pulse snapshot"; align-items: start; }
   .home-page .hsections.h-editorial-first:not(.h-pinned) { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "pulse snapshot"; }
   .home-page .hsections:not(.h-pinned) #home-alerts { grid-area: alerts; }
-  .home-page .hsections:not(.h-pinned) #spotlight { grid-area: spotlight; }
+  .home-page .hsections:not(.h-pinned) :is(#home-lead,:not(.h-lead) > #spotlight) { grid-area: spotlight; }
   .home-page .hsections:not(.h-pinned) #home-center { grid-area: center; }
   .home-page .hsections:not(.h-pinned) #home-snapshot { grid-area: snapshot; }
   .home-page .hsections:not(.h-pinned) #home-pulse { grid-area: pulse; }
@@ -149,3 +149,15 @@
 .halerts > .hlabel:not(:first-child) { margin-top:var(--ups-space-3); }
 .hupdate.is-required { border-color:var(--ups-color-status-warning); }
 .htag.is-required,.halert-failed strong { color:var(--ups-color-status-warning); }
+
+/* Home with league data: the days left before each date, and your starters with their points. */
+.h-lead,.h-lead > * { min-width:0; }
+.h-dates .h-left { font-family:var(--ups-font-display); font-weight:var(--ups-weight-bold); white-space:nowrap; font-variant-numeric:var(--ups-font-numeric); }
+.h-dates .h-left.is-soon { color:var(--ups-color-accent-interactive); }
+.h-players { list-style:none; margin:0; padding:0; columns:2 26ch; column-gap:var(--ups-space-7); }
+.h-players li { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:var(--ups-space-3); min-height:var(--ups-space-7); break-inside:avoid; border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.is-league :is(small,.hstate) { font-size:var(--ups-size-caption); }
+@media (width < 600px) { .is-league :is(.hplayer,.ubtn,.ulink,.ucard-toggle) { min-height:var(--ups-office-touch); display:inline-flex; align-items:center; } }
+.h-players .hplayer { min-height:var(--ups-space-8); }
+@media (width < 600px) { .h-players .hplayer { min-height:var(--ups-office-touch); } }
+.is-league .state { font-size:var(--ups-size-caption); }

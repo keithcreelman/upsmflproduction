@@ -14,6 +14,9 @@ import {currentWeek,seasonRows,pathOf,bracketGames,picksDecided,firstRoundHolder
 import {moveTitle,moveLines,seenBy,pickLabel} from '../standings/transactions_verified.js';
 import {nextLeagueDate,whenLabel} from '../standings/calendar_verified.js';
 import {leagueAlerts} from '../../data/alerts_league.js';
+import {leaguePlayerNews,MFL_PAGES} from '../../data/league_links.js';
+import {outside} from '../rules/help_more.js';
+import {Stories} from './home_more.js';
 
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('arrow-right'));
 const name=id=>franchiseById(id)?.name??'Not available';
@@ -85,7 +88,7 @@ export function UpdateCard(snapshot,facts){
   :hurt?h('p',null,'None of your Week '+facts.starterWeek+' starters are on MFL’s injury list from '+snapshotDateLabel(snapshot.injuries.snapshotDate)+'.'):h('p',null,'The injury list isn’t available.');
 }
 /** Says plainly which alerts exist. Injury updates need no sign-in; the others are private to the team. */
-export const alertsNote=()=>session().signedIn?'Bid and trade offer alerts aren’t ready yet.':'Sign in to see lineup, roster and deadline alerts for your team.';
+export const alertsNote=()=>session().signedIn?'Your bids and trade offers show on Home. They don’t raise an alert yet.':'Sign in to see lineup, roster and deadline alerts for your team.';
 
 /** This week's score as it stands, or null when the team hasn't started or nothing live was read. */
 export const liveTeam=(snapshot,week,id)=>(snapshot.liveWeek?.week===week&&snapshot.liveWeek.teams.find(t=>t.franchiseId===id))||null;
@@ -126,6 +129,18 @@ function bidsRow(id){
  liveRead('myBids').then(r=>{const g=bidGroups(r),n=g?.reduce((t,x)=>t+x.picks.length,0);out.replaceChildren(!g?'Not available':n?link(plural(n,'bid')+' in '+plural(g.length,'group'),'market/my-bids'):'None in');});
  return ['My bids',out];
 }
+/** Offers waiting for this owner's answer, from the owner's own read. An offer that couldn't be read is never counted as none. */
+export function offersText(r){
+ if(!Array.isArray(r?.data?.offers))return 'Not available';
+ const n=r.data.offers.filter(o=>o.incoming).length,more=r.data.unread;
+ return (n?plural(n,'offer')+' waiting for your answer':more?'':'None waiting')+(more?(n?', and ':'')+plural(more,'offer')+' couldn’t be read. Check MFL':'');
+}
+function offersRow(id){
+ if(!session().signedIn||session().fid!==id)return null;
+ const out=h('span',{class:'muted'},'Reading…');
+ liveRead('myOffers',{}).then(r=>{const said=offersText(r);out.replaceChildren(r?.data?.offers?.some(o=>o.incoming)?link(said,'market/trade-war-room'):said);});
+ return ['Trade offers',out];
+}
 export const capText=c=>{
  if(!c||!isAmount(c.room)||c.missing.length)return h('span',{class:'muted'},'Not available');
  return h('span',{class:'num'},moneyExact(Math.abs(c.room)),c.room<0?' over':' room',c.projected?h('small',{class:'muted'},' provisional'):null);
@@ -139,11 +154,12 @@ function moveLine(snapshot,row){
 export function TeamPanel(snapshot,facts,id){
  const r=facts.row,own=facts.moves?.filter(x=>x.franchiseId===id||x.partnerId===id).slice(0,3).map(x=>seenBy(x,id))??null,news=facts.hurt?.slice(0,4)??null;
  return [kv([['Record',r?record(r.wins,r.losses,r.ties)+(facts.path?' · '+(facts.path.side.key==='championship'?'':facts.path.side.name+' ')+'seed '+facts.path.seed:''):'Not available'],['Cap '+snapshot.season,capText(facts.cap)],['Cap '+(snapshot.season+1),capText(facts.capNext)],
-   ['Contracts',facts.expiring===null?'Not available':facts.expiring+' end after '+snapshot.season],['Active roster',facts.active===null?'Not available':facts.active+' of '+ACTIVE_ROSTER_LIMIT],bidsRow(id)]),h('p',null,link('Open Front Office','front-office')),
+   ['Contracts',facts.expiring===null?'Not available':facts.expiring+' end after '+snapshot.season],['Active roster',facts.active===null?'Not available':facts.active+' of '+ACTIVE_ROSTER_LIMIT],bidsRow(id),offersRow(id)]),h('p',null,link('Open Front Office','front-office')),
   h('section',{class:'hsub'},h('div',{class:'hsec-h'},h('h3',null,'My team news'),link('Players','players')),
    news===null?h('p',null,'The injury list isn’t available.'):news.length?h('ul',{class:'ulist'},news.map(p=>h('li',null,h('span',null,h('b',null,playerLink(p)),' ',h('span',{class:'muted'},[p.pos,p.rosterStatus==='ROSTER'?null:p.rosterStatus==='TAXI_SQUAD'?'taxi squad':'injured reserve'].filter(Boolean).join(' · ')),
-     h('small',null,[p.injury.status,p.injury.detail].filter(Boolean).join(' · ')))))):h('p',null,'Nobody on your roster is on MFL’s injury list.'),
-   facts.hurt?.length>4?h('p',{class:'muted cap'},plural(facts.hurt.length-4,'more player')+' on the injury list'):null),
+     h('small',null,[p.injury.status,p.injury.detail].filter(Boolean).join(' · '))),outside({href:leaguePlayerNews(p.id)},h('span',null,'News',h('span',{class:'sr-only'},' about '+playerName(p))))))):h('p',null,'Nobody on your roster is on MFL’s injury list.'),
+   facts.hurt?.length>4?h('p',{class:'muted cap'},plural(facts.hurt.length-4,'more player')+' on the injury list'):null,
+   Stories(snapshot,id,{news:heldRead('nflNews',{})?.data??null,depth:heldRead('nflDepth',{})?.data??null}),h('p',{class:'muted cap'},outside(MFL_PAGES.news,'All player news on MFL'))),
   h('section',{class:'hsub'},h('div',{class:'hsec-h'},h('h3',null,'My latest moves'),link('All moves','league/transactions')),
    own===null?h('p',null,'Moves aren’t available.'):own.length?h('ul',{class:'ulist'},own.map(x=>h('li',null,h('span',null,h('b',null,moveTitle(x)),h('small',null,moveLine(snapshot,x))),h('span',{class:'muted cap'},dateLabel(x.at*1000))))):h('p',null,'No moves this season.'))];
 }

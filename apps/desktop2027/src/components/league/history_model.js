@@ -1,0 +1,109 @@
+// What League › History says about past seasons, worked out from the recorded scores, records and finishes. Pure data, no page code.
+// A result belongs to the person who owned the team that season. A season, team or owner that isn't there is an error, never a guess.
+export const REDRAFT=2010;                          // UPS's first season was a redraft auction league; dynasty from the next one.
+export const ERAS=Object.freeze(['All UPS seasons','Dynasty era 2011–']);
+export const HAWKTUAH_FROM=2016;                    // the first season whose other bracket is recorded in today's form
+export const HELD_TEAM='Former name under review';
+const missing=what=>{throw Error('League history is missing '+what);};
+const sum=xs=>xs.reduce((a,b)=>a+b,0),add=(a,b)=>a.map((v,i)=>v+b[i]);
+/** Share won, a tie counting half. null when nothing was played. */
+export const pct=([w,l,t])=>w+l+t?(w+t/2)/(w+l+t):null;
+export const teamLabel=r=>r.team??HELD_TEAM;
+export const seasonOf=(history,year)=>history.seasons.find(s=>s.season===year)??missing('the '+year+' season');
+export const ownerOf=(history,id)=>history.owners.find(o=>o.id===id)??missing('an owner');
+export const eraSeasons=(history,era)=>history.seasons.filter(s=>era!==ERAS[1]||s.season>REDRAFT);
+const rowOf=(season,id)=>season.rows.find(r=>r.id===id)??missing('team '+id+' in '+season.season);
+/** All-Play for one season: every team's score against every other team's score, each regular-season week. Map id -> [won, lost, tied]. */
+const allPlays=new WeakMap();
+export function allPlay(season){
+ if(!allPlays.has(season)){
+  const out=new Map(season.rows.map(r=>[r.id,[0,0,0]]));
+  for(const a of season.rows)for(const b of season.rows)if(a!==b)a.scores.forEach((v,w)=>out.get(a.id)[v>b.scores[w]?0:v<b.scores[w]?1:2]++);
+  allPlays.set(season,out);
+ }
+ return allPlays.get(season);
+}
+/** One season's twelve teams in order of finish. opponent: the average score of the opponents faced, only where every pairing is recorded. */
+export function finalTable(season){
+ const ap=allPlay(season),best=Array.from({length:season.weeks},(_,w)=>Math.max(...season.rows.map(r=>r.scores[w])));
+ return season.rows.map(r=>{
+  const points=sum(r.scores),faced=season.pairings?.filter(g=>g[1]===r.id||g[2]===r.id).map(g=>rowOf(season,g[1]===r.id?g[2]:g[1]).scores[g[0]-1])??null;
+  return {...r,season:season.season,label:teamLabel(r),points,perWeek:points/season.weeks,allPlay:ap.get(r.id),allPlayPct:pct(ap.get(r.id)),recordPct:pct(r.record),opponent:faced?sum(faced)/faced.length:null,highs:r.scores.filter((v,w)=>v===best[w]).length};
+ }).sort((a,b)=>a.finish-b.finish);
+}
+/** A run of seasons under one team name: [{label, from, to}]. */
+export function nameRuns(rows){
+ const out=[];for(const r of rows){const last=out.at(-1);if(last&&last.team===r.team&&last.to===r.season-1)last.to=r.season;else out.push({team:r.team,label:teamLabel(r),from:r.season,to:r.season});}
+ return out;
+}
+/** One person's seasons, wherever they were played: titles, finishes, records. Owners with no season in the era are left out. */
+export function careers(history,era=ERAS[0]){
+ const rows=eraSeasons(history,era).flatMap(finalTable);
+ return history.owners.map(owner=>{
+  const own=rows.filter(r=>r.owner===owner.id).sort((a,b)=>a.season-b.season);if(!own.length)return null;
+  const record=own.map(r=>r.record).reduce(add),ap=own.map(r=>r.allPlay).reduce(add),best=own.reduce((a,b)=>b.finish<a.finish?b:a);
+  return {owner,rows:own,names:nameRuns(own),seasons:own.length,from:own[0].season,to:own.at(-1).season,titles:own.filter(r=>r.finish===1).map(r=>r.season),runnerUps:own.filter(r=>r.finish===2).map(r=>r.season),
+   topThree:own.filter(r=>r.finish<=3).length,bracket:own.filter(r=>r.finish<=6).length,hawktuahWins:own.filter(r=>r.season>=HAWKTUAH_FROM&&r.finish===7).map(r=>r.season),
+   record,recordPct:pct(record),allPlay:ap,allPlayPct:pct(ap),average:sum(own.map(r=>r.finish))/own.length,best};
+ }).filter(Boolean).sort((a,b)=>b.titles.length-a.titles.length||b.allPlayPct-a.allPlayPct);
+}
+/** Every champion, newest first, with which title it was for that person. */
+export function champions(history,era=ERAS[0]){
+ const tables=eraSeasons(history,era).map(finalTable);
+ return tables.map(([won,second],i)=>({...won,nth:tables.slice(0,i+1).filter(t=>t[0].owner===won.owner).length,owner:ownerOf(history,won.owner),runnerUp:{...second,owner:ownerOf(history,second.owner)}})).reverse();
+}
+/** [{owner, years, names}] for everyone with a title, most first, then the latest title. */
+export function titleCounts(rows){
+ const by=new Map();for(const r of rows)by.set(r.owner.id,[...(by.get(r.owner.id)??[]),r]);
+ return [...by.values()].map(list=>({owner:list[0].owner,years:list.map(r=>r.season).sort((a,b)=>a-b),names:[...new Set(list.map(r=>r.label))]})).sort((a,b)=>b.years.length-a.years.length||b.years.at(-1)-a.years.at(-1));
+}
+const top=(rows,by,n)=>{const list=[...rows].sort(by),edge=list[n-1];return edge?list.filter((r,i)=>i<n||by(edge,r)===0):list;};
+/** Best and hardest regular seasons, and single weeks. Level marks are all listed. */
+export function records(history,era=ERAS[0],n=5){
+ const seasons=eraSeasons(history,era),rows=seasons.flatMap(finalTable),weeks=rows.flatMap(r=>r.scores.map((score,i)=>({...r,score,week:i+1})));
+ return {best:top(rows,(a,b)=>b.allPlayPct-a.allPlayPct,n),worst:top(rows,(a,b)=>a.allPlayPct-b.allPlayPct,n),wins:top(rows.filter(r=>r.season>REDRAFT),(a,b)=>b.recordPct-a.recordPct,n),
+  high:top(weeks,(a,b)=>b.score-a.score,n),low:top(weeks,(a,b)=>a.score-b.score,n),highs:top(rows,(a,b)=>b.highs-a.highs,n)};
+}
+/** One person against everyone else. Regular-season games count only where the pairings are recorded; every playoff game is. */
+export function rivalries(history,ownerId,era=ERAS[0]){
+ const out=new Map(),seasons=eraSeasons(history,era);
+ for(const s of seasons){
+  const mine=s.rows.find(r=>r.owner===ownerId);if(!mine)continue;
+  const meet=(week,otherId,x,y,playoff)=>{
+   const other=rowOf(s,otherId);if(!out.has(other.owner))out.set(other.owner,{owner:ownerOf(history,other.owner),regular:[0,0,0],playoff:[0,0,0],games:[]});
+   const r=out.get(other.owner);r[playoff?'playoff':'regular'][x>y?0:x<y?1:2]++;r.games.push({season:s.season,week,mine:teamLabel(mine),theirs:teamLabel(other),x,y,playoff});
+  };
+  for(const [week,a,b] of s.pairings??[])if(a===mine.id||b===mine.id){const them=a===mine.id?b:a;meet(week,them,mine.scores[week-1],rowOf(s,them).scores[week-1],false);}
+  for(const [week,a,b,x,y] of s.playoffs)if(a===mine.id||b===mine.id)a===mine.id?meet(week,b,x,y,true):meet(week,a,y,x,true);
+ }
+ return [...out.values()].map(r=>{const total=add(r.regular,r.playoff);return {...r,total,count:sum(total),seasons:[...new Set(r.games.map(g=>g.season))],mine:[...new Set(r.games.map(g=>g.mine))],theirs:[...new Set(r.games.map(g=>g.theirs))]};})
+  .sort((a,b)=>b.count-a.count||b.games.at(-1).season-a.games.at(-1).season);
+}
+export const pairedSeasons=(history,era=ERAS[0])=>eraSeasons(history,era).filter(s=>s.pairings).map(s=>s.season);
+/** "2012 and 2020–2025" */
+export function yearsText(years){
+ const runs=[];for(const y of [...years].sort((a,b)=>a-b)){const last=runs.at(-1);if(last&&last[1]===y-1)last[1]=y;else runs.push([y,y]);}
+ const parts=runs.map(([a,b])=>a===b?String(a):a+'–'+b);return parts.length>1?parts.slice(0,-1).join(', ')+' and '+parts.at(-1):parts[0]??'';
+}
+export const cycleStart=season=>Math.floor((season-2011)/3)*3+2011;
+/** Divisions are set for three seasons at a time. Strength is the combined All-Play of the division's three teams. */
+export function divisionSeasons(history){
+ return history.seasons.filter(s=>s.divisions).flatMap(s=>{const table=finalTable(s);return Object.entries(s.divisions).map(([id,name])=>{
+  const teams=table.filter(r=>r.division===id).sort((a,b)=>b.allPlayPct-a.allPlayPct),ap=teams.map(r=>r.allPlay).reduce(add);
+  return {season:s.season,id,name,teams,allPlay:ap,strength:pct(ap),points:sum(teams.map(r=>r.points)),champion:teams.find(r=>r.finish===1)??null};
+ });});
+}
+export const byStrength=(a,b)=>b.strength-a.strength||b.allPlay[0]-a.allPlay[0]||b.points-a.points;
+/** One division cycle: each division over its seasons, and every owner's combined three seasons. */
+export function divisionCycle(history,start){
+ const seasons=history.seasons.filter(s=>s.divisions&&cycleStart(s.season)===start),rows=divisionSeasons({...history,seasons});if(!seasons.length)missing('the division cycle from '+start);
+ const names=[...new Set(rows.map(r=>r.id))].sort().map(id=>{const own=rows.filter(r=>r.id===id),ap=own.map(r=>r.allPlay).reduce(add);return {id,name:own.at(-1).name,seasons:own,allPlay:ap,strength:pct(ap),points:sum(own.map(r=>r.points)),titles:own.filter(r=>r.champion).map(r=>r.season)};}).sort(byStrength);
+ return {start,end:start+2,through:seasons.at(-1).season,divisions:names,owners:careers({...history,seasons}).sort((a,b)=>b.allPlayPct-a.allPlayPct)};
+}
+export const cycleStarts=history=>[...new Set(history.seasons.filter(s=>s.divisions).map(s=>cycleStart(s.season)))].sort((a,b)=>b-a);
+const plain=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+/** Finds people by their own name or by any team name they used. A held name is never matched. */
+export function searchOwners(list,text){
+ const q=plain(text).trim();if(!q)return list;
+ return list.filter(c=>plain(c.owner.name).includes(q)||c.names.some(n=>n.team&&plain(n.team).includes(q)));
+}

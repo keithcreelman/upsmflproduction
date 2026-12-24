@@ -15,6 +15,7 @@ import { digestOf,sha256 } from './lib/dist_manifest.mjs';
 import { HISTORY_PATH,historyModule,readPlayoffHistory } from './lib/playoffs_history_snapshot.mjs';
 import { BOOK_PATH,bookModule,readDraftBook } from './lib/draft_book_snapshot.mjs';
 import { STATISTICS_PATH,statisticsModule,readStatistics } from './lib/statistics_snapshot.mjs';
+import { LEAGUE_HISTORY_PATH,leagueHistoryModule,readLeagueHistory } from './lib/league_history_snapshot.mjs';
 
 const ROOT=join(dirname(fileURLToPath(import.meta.url)),'..');
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'};
@@ -35,6 +36,7 @@ export function createLocalPreview(snapshot,{commit='unknown',reviewZip=null,obs
   files.set(module,Buffer.from('export const LOCAL_STANDINGS = '+JSON.stringify(data)+';\n'));
   files.set('/'+HISTORY_PATH,Buffer.from(historyModule(readPlayoffHistory(ROOT))));
   files.set('/'+BOOK_PATH,Buffer.from(bookModule(readDraftBook(ROOT))));
+  files.set('/'+LEAGUE_HISTORY_PATH,Buffer.from(leagueHistoryModule(readLeagueHistory(ROOT))));
   if(articles)files.set('/js/data/center_articles.js',Buffer.from('export const CENTER_ARTICLES = '+JSON.stringify(articles)+';\n'));
   if(statistics)files.set('/'+STATISTICS_PATH,Buffer.from(statisticsModule(statistics)));
   const digest=digestOf([...files].map(([path,b])=>({path:path.slice(1),sha256:sha256(b)})));
