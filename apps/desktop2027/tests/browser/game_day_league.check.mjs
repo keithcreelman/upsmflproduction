@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {loadTools,runAxe,THEMES} from './harness.mjs';
 import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {season} from './sample_league.mjs';
+import {simLeague,simSite,SIGN_IN,ME} from './sim_league.mjs';
 const tools=loadTools(),commit='f'.repeat(40);
 const PAGES=['#/game-day','#/game-day/lineup','#/game-day/scoreboard','#/game-day/playoffs','#/league/standings','#/league/standings/divisions','#/league/standings/all-play','#/league/standings/weekly','#/league/standings/playoff-picture','#/league/scores-and-schedule','#/league/franchises','#/league/history','#/league/calendar'];
 test('Game Day and League: every section in every theme has no accessibility finding, page overflow, build word or outside request',{skip:!tools},async()=>{
@@ -186,4 +187,40 @@ test('A game being played reads the same on Game Day, League scores and the brac
    assert.deepEqual(errors,[]);await page.close();
   }
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
+});
+/** The made-up league in the middle of its regular season: `through` weeks finished, the rest of the pairings saved, some games of this week on. */
+function regularLeague(through){
+ const L=simLeague(),s=L.snapshot,week=through+1,later=s.matchups.filter(g=>g.week>through),sorted=g=>[g.franchiseA,g.franchiseB].sort();
+ s.throughWeek=through;s.schedule={lastRegularWeek:14,games:later.map(g=>({week:g.week,franchiseA:sorted(g)[0],franchiseB:sorted(g)[1]}))};s.matchups=s.matchups.filter(g=>g.week<=through);
+ for(const k of ['seeds','seedDetail','postseason','postseasonLineups'])delete s[k];
+ for(const r of s.rows){const own=s.matchups.filter(g=>[g.franchiseA,g.franchiseB].includes(r.franchiseId)),n=x=>own.filter(g=>(g.franchiseA===r.franchiseId?g.resultA:g.resultB)===x).length,pts=new Map(own.map(g=>[g.week,g.franchiseA===r.franchiseId?g.pointsA:g.pointsB]));Object.assign(r,{wins:n('W'),losses:n('L'),ties:n('T'),pointsFor:[...pts.values()].reduce((a,b)=>a+b,0),pointsAgainst:through?100:null});}
+ Object.assign(s.playerScores,{throughWeek:through,lineups:s.playerScores.lineups.filter(l=>l.week<=through)});for(const r of s.playerScores.rows)Object.assign(r,{weeks:r.weeks.slice(0,through),scoredWeeks:through,points:through||null,ppg:through?1:null});
+ s.rosters.week=week;Object.assign(s.market,{throughWeek:through,rows:[],identified:0});s.calendar.rows=s.calendar.rows.filter(r=>r.key!=='playoffs2');
+ const games=()=>s.schedule.games.filter(g=>g.week===week).map(g=>[g.franchiseA,g.franchiseB]),answer=L.answer;L.points=41.5;L.live=0;
+ L.answer=(method,u,body)=>{const type=u.searchParams.get('TYPE'),w=u.searchParams.get('W');if(method!=='GET'||w!==null&&w!==String(week))return answer(method,u,body);
+  if(u.pathname==='/api/current-lineup-week')return [200,{ok:true,week,source:'live_scoring'}];
+  if(u.pathname==='/api/lineup-matchups')return [200,{ok:true,week,season:{latestFinalWeek:through,lastCompleteWeek:through},matchups:{NEP:{opp:'SEA',isHome:true,kickoff:Math.floor(L.now/1000)+3*86400,status:'scheduled'}}}];
+  if(type==='liveScoring'){L.live++;return [200,{liveScoring:{week:String(week),matchup:games().map(pair=>({franchise:pair.map(id=>({id,score:id===ME?String(L.points):'0',gameSecondsRemaining:'9000',playersCurrentlyPlaying:id===ME?'2':'0',playersYetToPlay:'9',players:{player:id===ME?[{id:L.starters[0],status:'starter',score:String(L.points),gameSecondsRemaining:'1800'}]:[]}}))}))}}];}
+  if(type==='weeklyResults')return [200,{weeklyResults:{week:String(week),matchup:games().map(pair=>({franchise:pair.map(id=>({id,score:'0',starters:id===ME?L.starters.join(','):'',player:[]}))}))}}];
+  return answer(method,u,body);};
+ return {L,week};
+}
+test('Regular season connected: this week’s scores on every page that has them, never a playoff round, and a staged lineup that outlives a score update',{skip:!tools},async()=>{
+ const browser=await tools.pw.chromium.launch().catch(()=>tools.pw.chromium.launch({channel:'chrome'}));
+ try{for(const [through,theme] of [[4,'dark'],[0,'light']]){
+  const {L,week}=regularLeague(through),server=simSite(L);await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
+  try{
+   const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(6000);await page.clock.install({time:L.now});
+   await page.addInitScript(t=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme:t,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
+   await page.goto(base+'/#MFL_USER_ID='+encodeURIComponent(SIGN_IN));await page.waitForFunction(()=>/updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
+   const to=async hash=>{await page.evaluate(x=>{location.hash=x;},hash);await page.waitForFunction(()=>window.__upsReady===true);return page.locator('main').innerText();};
+   for(const hash of ['#/home',...PAGES,'#/statistics','#/players','#/front-office','#/help']){const text=await to(hash);assert.doesNotMatch(text,/Round 1|undefined|NaN|Week 0|Weeks 1–0|Weeks 1 to 0/,week+' '+hash);assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[],week+' '+hash);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),week+' '+hash);}
+   const home=await to('#/home');assert.match(home,new RegExp('Week '+week));assert.match(home,/41\.5/);assert.match(home,/Live · as of/);assert.match(await to('#/game-day'),/41\.5/);assert.equal(await page.locator('#gd-week').inputValue(),String(week));
+   // a starter changed but not sent, then half a minute goes by and the score moves
+   await to('#/game-day/lineup');const pick=page.locator('.gd-edit select').first();await pick.waitFor();const slot=await pick.getAttribute('id');await pick.selectOption({index:1});await page.locator('#gd-review').waitFor();const staged=await page.locator('.gd-staged').innerText();assert.match(staged,/Starting: /);
+   await page.evaluate(()=>document.activeElement?.blur());const before=L.live;L.points=55.5;await page.clock.runFor(31000);await page.waitForFunction(async()=>(await import('/js/data/league_now.js')).LEAGUE.liveWeek.teams.some(t=>t.points===55.5));assert.equal(L.live,before+1);
+   await page.locator('#'+slot).waitFor();assert.equal(await page.locator('.gd-staged').innerText(),staged,'the change is still staged');assert.match(await to('#/game-day'),/55\.5/);assert.match(await to('#/game-day/lineup'),/Starting: /);assert.deepEqual(L.posts,[]);
+   assert.deepEqual(errors,[]);await page.close();
+  }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
+ }}finally{await browser.close();}
 });
