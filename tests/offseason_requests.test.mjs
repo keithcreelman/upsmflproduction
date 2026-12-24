@@ -207,7 +207,9 @@ test("DATABASE DOWN: never says saved, whichever step fails", async () => {
     const w = world(); await submit(w, "tok-B", TAG());                // the table exists
     w.env.UPS_MFL_DB.opts.beforeRun = (sql) => { if (fail.test(sql.trim())) throw new Error("D1_ERROR: down"); };
     const r = await submit(w, "tok-O", TAG());
-    t.equal(r.status, 503, r.text); t.equal(r.json.code, "not_saved"); t.equal(r.json.saved, false); t.ok(!r.json.receipt); t.match(r.json.message, /NOT saved.*Discord or text/);
+    // a save that was sent and failed may still land, so only a tap that sent nothing is called not saved
+    const sent = String(fail) === "/^INSERT/i";
+    t.equal(r.status, 503, r.text); t.equal(r.json.ok, false); t.equal(r.json.code, sent ? "not_confirmed" : "not_saved"); t.equal(r.json.saved, sent ? null : false); t.ok(!r.json.receipt); t.match(r.json.message, sent ? /couldn't confirm.*Discord or text/ : /NOT saved.*Discord or text/);
     const list = await mine(w, "tok-O"), every = await all(w, "&MFL_USER_ID=tok-A");
     if (String(fail) !== "/^INSERT/i") { t.equal(list.requests, null); t.match(list.requests_error, /doesn't mean there are none/); t.equal(every.status, 503); t.equal(every.json.requests, undefined); }
     w.env.UPS_MFL_DB.opts.beforeRun = null;
@@ -245,6 +247,22 @@ test("SENT AND NOT READ BACK: never told saved or not saved, whether or not it l
     const again = await submit(w, "tok-O", body);
     t.equal(again.status, lands ? 200 : 201, again.text); t.equal(again.json.already_received, lands); t.equal(requests(w).filter((x) => x.franchise_id === "0003").length, 1);
   }
+});
+test("A SAVE THAT LANDS AFTER THE READ-BACK: never called not saved, and the next tap finds it", async () => {
+  for (const what of ["request", "withdrawal"]) {
+    const w = world(), body = TAG(); let q = null; await submit(w, "tok-B", TAG()); if (what === "withdrawal") q = await submit(w, "tok-O", body);
+    const db = w.env.UPS_MFL_DB, real = db.prepare.bind(db); let land = null;
+    db.prepare = (sql) => ({ bind: (...a) => (/^INSERT/.test(sql) && String(a[0]).startsWith(`offseason_${what}:`) ? { run: async () => { land = () => real(sql).bind(...a).run(); throw new Error("D1_ERROR: timeout"); } } : real(sql).bind(...a)) });
+    const go = () => (q ? withdraw(w, "tok-O", q.json.receipt) : submit(w, "tok-O", body)), r = await go();
+    t.equal(r.json.code, "not_confirmed", r.text); t.doesNotMatch(r.json.message, /NOT/);
+    db.prepare = real; await land(); later(9);
+    const again = await go(); t.equal(again.json.status, q ? "withdrawn" : "submitted", again.text); if (!q) t.equal(again.json.already_received, true);
+    t.equal(rows(w, `offseason_${what}:74598:2027:0003:%`).length, 1);
+  }
+});
+test("NO TABLE AND NONE CAN BE MADE: nothing was sent, so it says not saved", async () => {
+  const w = world(); w.env.UPS_MFL_DB.opts.beforeRun = (sql) => { if (/^CREATE/.test(sql)) throw new Error("D1_ERROR"); };
+  refused(w, await submit(w, "tok-O", TAG()), "not_saved");
 });
 test("A FIRST-EVER SAVE whose answer is lost is unconfirmed too, not \"not saved\"", async () => {
   const w = world(), db = w.env.UPS_MFL_DB, real = db.prepare.bind(db); let made = false;
@@ -405,7 +423,9 @@ test("WITHDRAWING: twice keeps the first time; only your own team's; allowed wit
   const one = await withdraw(w, "tok-O", r.json.receipt); later(60); const two = await withdraw(w, "tok-O", r.json.receipt);
   t.equal(one.status, 200, one.text); t.equal(two.json.withdrawn_at_utc, one.json.withdrawn_at_utc); t.equal(rows(w, "offseason_withdrawal:%").length, 1);
   const d = world(), q = await submit(d, "tok-O", TAG()); d.env.UPS_MFL_DB.opts.beforeRun = (sql) => { if (/^INSERT/.test(sql)) throw new Error("D1_ERROR"); };
-  const no = await withdraw(d, "tok-O", q.json.receipt); t.equal(no.status, 503); t.match(no.json.message, /NOT withdrawn/); t.equal(no.json.ok, false);
+  const no = await withdraw(d, "tok-O", q.json.receipt); t.equal(no.status, 503); t.equal(no.json.code, "not_confirmed"); t.equal(no.json.saved, null); t.equal(no.json.ok, false); t.equal(rows(d, "offseason_withdrawal:%").length, 0);
+  const e = world(), f = await submit(e, "tok-O", TAG()); e.env.UPS_MFL_DB.opts.beforeRun = () => { throw new Error("D1_ERROR"); };
+  const none = await withdraw(e, "tok-O", f.json.receipt); t.equal(none.json.code, "not_saved"); t.match(none.json.message, /This tap did NOT withdraw it/);
 });
 
 // ── 6. Protection that isn't a league limit ──

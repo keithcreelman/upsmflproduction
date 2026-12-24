@@ -58,7 +58,7 @@
   function mount(el, o) {
     var call = o.fetch || function (u, i) { return window.fetch(u, i); };
     var newId = o.newId || randomId;
-    var S = { data: null, form: { kind: "", player: "", name: "", years: "", year_salaries: "", note: "" }, id: "", sig: "", busy: false, say: null, confirm: "", writing: false, unsure: false, at: 0 };
+    var S = { data: null, form: { kind: "", player: "", name: "", years: "", year_salaries: "", note: "" }, id: "", sig: "", busy: false, say: null, confirm: "", writing: false, unsure: false, loose: [], at: 0 };
     var timer = null;
 
     function url(path) {
@@ -97,6 +97,7 @@
       return ask("/api/offseason-requests").then(function (j) {
         // no answer keeps what is on screen; an older worker has no `visible`
         if (j) { S.data = j.visible === true ? j : null; S.at = Date.now(); }
+        if (S.data && Array.isArray(S.data.requests)) S.loose = S.loose.filter(function (id) { return !S.data.requests.some(function (r) { return r.submission_id === id; }); });
         arm(); draw();
       });
     }
@@ -114,10 +115,12 @@
       return { kind: f.kind, player_id: listed ? String(listed.id) : "", player_name: listed ? s(listed.name) : s(f.name), terms: terms };
     }
 
+    /** A form that is changed or closed after an unanswered tap: that tap's request may still be on file. Remembered until the list shows it. */
+    function setAside() { if (S.unsure && S.id) S.loose.push(S.id); S.unsure = false; S.id = ""; }
     function submit() {
       if (S.busy) return Promise.resolve();
       var r = request(), sig = JSON.stringify(r);
-      if (!S.id || S.sig !== sig) { S.id = newId(); S.sig = sig; S.unsure = false; }
+      if (!S.id || S.sig !== sig) { setAside(); S.id = newId(); S.sig = sig; }
       S.busy = true; S.say = null; draw();
       return ask("/api/offseason-requests/submit", { submission_id: S.id, season: S.data.target_season, kind: r.kind, player_id: r.player_id, player_name: r.player_name, terms: r.terms })
         .then(function (j) {
@@ -159,8 +162,8 @@
       if (S.unsure && S.id && S.sig === JSON.stringify(request())) {
         S.say = { title: "We don't know if this was saved.", text: x.label + " requests closed " + x.closes_at_et + ". Tap Check again to see if yours arrived in time." };
       } else {
-        S.writing = false; S.id = "";
-        S.say = { title: "Not sent.", text: x.label + " requests closed " + x.closes_at_et + ". Nothing was saved." };
+        setAside(); S.writing = false;
+        S.say = S.loose.length ? { title: "This form is closed.", text: x.label + " requests closed " + x.closes_at_et + "." } : { title: "Not sent.", text: x.label + " requests closed " + x.closes_at_et + ". Nothing was saved." };
       }
     }
 
@@ -217,6 +220,7 @@
         if (checking) html += '<button type="button" class="go" data-a="submit"' + (S.busy ? " disabled" : "") + ">" + (S.busy ? "Checking…" : "Check again") + "</button>";
         else if (kinds.length) html += S.writing ? formHtml(kinds) : '<button type="button" class="go" data-a="new">New request</button>';
         if (S.say) html += '<div class="say ' + (S.say.ok ? "ok" : "no") + '" role="status"><b>' + esc(S.say.title) + "</b>" + esc(S.say.text) + (/^https:/.test(s(S.say.link)) ? " " + linkHtml(S.say.link) : "") + "</div>";
+        if (S.loose.length) html += '<div class="say no" role="status"><b>We don\'t know if an earlier tap arrived.</b>If it did, it will be in your list below.</div>';
         html += "<h4>Your requests</h4>" + (Array.isArray(d.requests)
           ? (d.requests.length ? d.requests.map(requestHtml).join("") : "<p>None yet.</p>")
           : "<p>" + esc(d.requests_error) + "</p>");

@@ -153,7 +153,7 @@ async function receiptFor(k, season) {
 }
 
 /** Save one request. Answers { saved } only with the row read back; { limit } when the team is sending too fast; { unknown } when a save was sent and
- *  couldn't be read back. Throws only when it is certain that nothing was saved: the save failed and the read-back found no row. */
+ *  couldn't be found: a save that timed out can still land after the read-back. Throws only when nothing was sent (no table could be made). */
 async function saveRequest(db, k, prefix, record, atMs) {
   const [lo, hi] = range(prefix);
   const ago = (ms) => new Date(atMs - ms).toISOString();
@@ -174,14 +174,18 @@ async function saveRequest(db, k, prefix, record, atMs) {
   try { row = await readOne(db, k); }
   catch (e) { console.error("[offseason-request] read-back:", s(e && e.message)); return { unknown: true }; }
   if (row) return { saved: row };
-  if (failed) throw failed;
-  return { limit: true };
+  if (failed) { console.error("[offseason-request] save:", s(failed && failed.message)); return { unknown: true }; }
+  return { limit: true };                                        // the save ran, and its own counts kept the row out
 }
 
+/** Answers the row. Throws when it can't tell: a save that failed may still land after this read. */
 const insertOnce = async (db, k, value, atIso) => {
+  let failed = null;
   try { await db.prepare("INSERT INTO ups_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING").bind(k, JSON.stringify(value), atIso).run(); }
-  catch (e) { console.error("[offseason-request] insert:", s(e && e.message)); }   // the caller reads it back
-  return readOne(db, k);
+  catch (e) { console.error("[offseason-request] insert:", s(e && e.message)); failed = e; }
+  const row = await readOne(db, k);
+  if (!row && failed) throw failed;
+  return row;
 };
 
 // ── What the pages and the export show ──

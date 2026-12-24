@@ -85,6 +85,20 @@ test("COULDN'T CONFIRM is never shown as saved or not saved, and the next tap se
   db.prepare = real; await w.click("submit");
   const ids = w.calls.filter((c) => c.body).map((c) => c.body.submission_id); t.equal(ids[0], ids[1]); t.equal(w.rows(), 1); t.match(w.text(), /Submitted\. Not accepted\./);
 });
+test("CHANGED AFTER AN UNANSWERED TAP: the first one is never called not saved, whatever happens to the form, until the list shows it", async () => {
+  const UNSURE = /We don't know if an earlier tap arrived\. ?If it did, it will be in your list below/;
+  for (const landed of [true, false]) for (const then of ["close", "send"]) {
+    const w = world(); w.now = CLOSE_MS - 5000; await w.page.load(); await w.fill(); w.lose = landed ? 1 : 0; w.offline = !landed; await w.click("submit"); w.offline = false;
+    w.set("note", "changed");
+    if (then === "close") {
+      w.offline = true; await w.tick(); t.match(w.text(), UNSURE); t.doesNotMatch(w.text(), /Nothing was saved|Not sent/); t.match(w.text(), /This form is closed\. ?Tag or untag requests closed/);
+      w.offline = false; await w.page.load();
+    } else { w.now = CLOSE_MS + 1; await w.click("submit"); }
+    if (landed) { t.doesNotMatch(w.text(), UNSURE, "the list shows it now"); t.match(w.text(), /Received Jan 10, 2027, 7:59:55 PM ET/); } else t.match(w.text(), UNSURE);
+    if (landed) t.equal(w.rows(), 1);
+  }
+  const clean = world(); clean.now = CLOSE_MS - 5000; await clean.page.load(); await clean.fill(); await clean.tick(); t.match(clean.text(), /Not sent\./); t.doesNotMatch(clean.text(), UNSURE, "nothing was ever sent");
+});
 test("WITHDRAW asks first; the same request again is new and shows as open above the withdrawn one", async () => {
   const w = world(); await w.page.load(); await w.fill(); await w.click("submit");
   const receipt = /UPS27-\w{5}-\w{5}/.exec(w.el.innerHTML)[0];
