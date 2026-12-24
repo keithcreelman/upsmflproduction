@@ -20,7 +20,8 @@ import {ScoreBand,PinnedScores,ScoresNotice} from '../game_day/score_band.js';
 import {Lineup} from '../game_day/lineup_table.js';
 import {editing,changesFor} from '../game_day/draft.js';
 import {Tools,Callouts,NotStarting,PickDialog,UnsavedBar,nextLock} from '../game_day/editor.js';
-import {StillToPlay,Compare,NflGames,Hindsight} from '../game_day/around.js';
+import {StillToPlay,Compare,Hindsight} from '../game_day/around.js';
+import {NflGames} from '../game_day/nfl_week.js';
 import {PrimeTime} from '../game_day/prime_time.js';
 import {Scoreboard} from '../game_day/scoreboard.js';
 import {WeeksAhead,laterWeeks} from '../game_day/weeks_ahead.js';
@@ -30,7 +31,7 @@ export {currentWeek};
 export const GAME_DAY_SECTIONS=Object.freeze(['My Matchups','Lineup','Scoreboard','Playoffs']);
 const said=text=>h('p',{class:'gd-soft'},text);
 const folds={},folded=new Set();                      // which blocks are folded; kept for the visit
-const kept=new Map(),keyOf=(name,args)=>name+':'+(args.week??args.playerId??'');   // the newest answer to each read, for a page that is drawn again before it asks
+const kept=new Map(),keyOf=(name,args)=>[name,args.playerId,args.week].join(':');   // the newest answer to each read, for a page that is drawn again before it asks
 const read=(name,args={})=>{if(!connected())return null;const now=heldRead(name,args);return now?.data?now:kept.get(keyOf(name,args))??now;};
 // Room for the page itself, not the window: an open player panel narrows it.
 const sizeOf=w=>w<700?'phone':w<1120?'compact':'wide';
@@ -39,7 +40,7 @@ let size=null,alarm=null;
 export function VerifiedGameDay(snapshot,id,area,state,set){
  const host=h('div',{class:'gd-verified',dataset:{tier:TIERS.verified.id}}),last=lastWeek(snapshot),week=Math.min(Math.max(1,state.week??currentWeek(snapshot)),last),final=isFinal(snapshot,week);
  size??=sizeOf(globalThis.innerWidth??1440);
- const needs=area==='Playoffs'?([['games',{week:currentWeek(snapshot)}]]):[...(final?[]:[['rosters',{}],['games',{week}]]),...(area==='Scoreboard'?[['league',{}]]:area==='My Matchups'||!final?[['nflGames',{}],['allowed',{}],...(final?[]:[['gameNotes',{week}]])]:[])];
+ const needs=area==='Playoffs'?([['games',{week:currentWeek(snapshot)}]]):[...(final?[]:[['rosters',{}],['games',{week}]]),...(area==='Scoreboard'?[['league',{}]]:area==='My Matchups'||!final?[['nflGames',{}],['allowed',{}],...(final?[]:[['gameNotes',{week}]])]:[]),...(area==='My Matchups'||area==='Lineup'&&!final?[['nflBoard',{week}]]:[])];
  const loaded=()=>needs.map(([n,a])=>read(n,a)?.data??null);
  function draw(focus=null){
   if(alarm)clearTimeout(alarm);
@@ -65,7 +66,7 @@ export function VerifiedGameDay(snapshot,id,area,state,set){
  const answered=(n,a)=>extra.get(keyOf(n,a))??(extra.has(keyOf(n,a))?read(n,a):null);
  function view(){
   if(area==='Playoffs')return [Playoffs(snapshot,id,{games:read('games',{week:currentWeek(snapshot)})?.data??null}),About(null)];
-  const rosters=read('rosters'),games=read('games',{week}),model=weekModel({snapshot,week,rosters:rosters?.data??null,games:games?.data??null}),mine=teamWeek(snapshot,id,week),me=model.team(id);
+  const rosters=read('rosters'),games=read('games',{week}),board=read('nflBoard',{week}),model=weekModel({snapshot,week,rosters:rosters?.data??null,games:games?.data??null,board:board?.data??null}),mine=teamWeek(snapshot,id,week),me=model.team(id);
   const opponents=model.opponents(id),opponent=opponents.includes(state.opponent)?state.opponent:opponents[0]??null,facts={allowed:read('allowed')?.data??null,notes:read('gameNotes',{week})?.data??null};
   const picker=WeekPicker(snapshot,week,last,(w,focus)=>set({week:w,opponent:null,open:null},focus),model.scores.state==='none'),redraw=focus=>draw(focus);
   const lastPlayed=[...Array(last)].map((_,i)=>last-i).find(w=>w!==week&&lineupsOf(snapshot,w).some(r=>r.franchiseId===id)),go=lastPlayed?h('button',{type:'button',class:'ubtn',id:'gd-last',on:{click:()=>set({week:lastPlayed,opponent:null},'gd-week')}},'See your Week '+lastPlayed+' lineup'):null;
@@ -120,7 +121,7 @@ export function VerifiedGameDay(snapshot,id,area,state,set){
   }
   const top=h('div',{class:'gd-top'},picker,seg('gd-mode','My Matchups view',[['lineups','Lineups'],['prime','Prime Time']],prime?'prime':'lineups',v=>set({mode:v},'gd-mode:'+v)),options);
   const stakes=Stakes(snapshot,id,mine.games,week),still=me.known||both?StillToPlay(model,[id,opponent].filter(Boolean)):null,sides=[id,opponent].filter(Boolean);
-  const under=[opponent?Compare(model,id,opponent):null,final?null:NflGames({model,ids:sides,results:read('nflGames')?.data??null,all:Boolean(state.allGames),onAll:()=>set({allGames:!state.allGames},'gd-nfl-all')})];
+  const under=[opponent?Compare(model,id,opponent):null,NflGames({model,ids:sides,board,results:read('nflGames')?.data??null,all:Boolean(state.allGames),onAll:()=>set({allGames:!state.allGames},'gd-nfl-all')})];
   if(prime)return [top,ScoresNotice(model),band,pin,stakes,!me.known&&!both?missing():null,...under,About(model),bar];
   return [top,OtherWeeks({id,shown:week,go:goWeek}),band,pin,ScoresNotice(model),stakes,Section({id:'lineups',title:opponent?'Lineups':'Your lineup',note:opponent?fname(id)+' and '+fname(opponent):null},lineup()),bench(),
    still?Section({id:'still',title:'Still to play',note:'Starters, by kickoff'},still):null,Hindsight(model,id,{answered,ask:connected()?askFor:null}),...under,About(model),bar];

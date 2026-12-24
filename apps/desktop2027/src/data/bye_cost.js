@@ -19,9 +19,9 @@ export function byeCost({players,week,average,absent=[],rules=CURRENT_RULES}){
  */
 export function byeFill({players,week,average,free,absent=[],most=6,rules=CURRENT_RULES}){
  const gone=new Set(absent),here=players.filter(p=>p.status==='active'&&!gone.has(p.id)&&p.bye!==week&&Object.hasOwn(rules.ranges,p.pos??'')),worth=new Map(here.map(p=>[p.id,average(p.id)]));
- const order=(a,b)=>mostFirst(worth.get(a.id)??null,worth.get(b.id)??null)||String(a.id).localeCompare(String(b.id)),best=list=>bestSet(list,order,{rules}),now=best(here),out=[],asked={};
+ const order=(a,b)=>mostFirst(worth.get(a.id)??null,worth.get(b.id)??null)||String(a.id).localeCompare(String(b.id)),best=list=>bestSet(list,order,{rules}),now=best(here),out=[],asked=[];
  for(const f of [...free].filter(f=>f.team&&f.ranked&&f.average!==null&&f.bye!==null&&f.bye!==week&&Object.hasOwn(rules.ranges,f.pos??'')).sort((a,b)=>b.average-a.average||String(a.id).localeCompare(String(b.id)))){
-  if((asked[f.pos]=(asked[f.pos]??0)+1)>most)continue;   // the rest at his position have lower averages
+  asked.push(f.pos);if(asked.filter(p=>p===f.pos).length>most)continue;   // the rest at his position have lower averages
   worth.set(f.id,f.average);const then=best([...here,f]),inNow=new Set(now.map(p=>p.id)),inThen=new Set(then.map(p=>p.id)),fills=then.length>now.length;
   const come=then.filter(p=>!inNow.has(p.id)),go=now.filter(p=>!inThen.has(p.id)),known=[...come,...go].every(p=>worth.get(p.id)!==null);   // he takes the place of someone without an average: what he adds isn't known
   const adds=known?tenth(come.reduce((n,p)=>n+worth.get(p.id),0)-go.reduce((n,p)=>n+worth.get(p.id),0)):null;

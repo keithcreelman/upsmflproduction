@@ -6,6 +6,7 @@ import {sectionHref} from '../../kit/kit.js';
 import {openPlayerProfile} from '../../player/profile.js';
 import {playerIndex,playerName} from '../../../data/player_index.js';
 import {lineupsOf} from '../../league/season_model.js';
+import {HeadToHead} from '../matchup.js';
 import {PICKS,SIDES} from '../../../data/playoffs_rules.js';
 import {seedText,inGame,ifResult,currentHolder,firstRoundPlaces,pickLabel,draftRows} from './model.js';
 import {Mark,You,Status,Section,Note,nameOf,isYou,f1,money,gameName,placesText,standingLine,standingLines,NOT_SAVED} from './words.js';
@@ -90,6 +91,6 @@ function openGame(view,side,g,opener){
  }else if(terminal(g))for(const x of g.slots){const r=draftRows(view).find(r=>r.team===x.id);if(r)facts.push([nameOf(view,x.id)+'’s '+view.draft.year+' first',['Landed at '+placesText(r.places)+'.',h('small',null,'Used by '+(view.nextTeams?.[r.usedBy]?.name??NOT_SAVED.toLowerCase()))]]);}
  const goTo=mine=>()=>{location.hash=sectionHref('game-day',mine?'My Matchups':'Scoreboard')+'/week-'+g.week;},mine=inGame(g,view.me);
  return openDialog({title:gameName(g)+', Week '+g.week,returnFocus:opener,size:'large',body:h('div',{class:'po-dialog'},h('div',{class:'po-game po-g-'+g.status+(past?' po-is-'+g.official:'')},h('span',{class:'po-game-h'},h('span',null,SIDES[g.side].name),Status(view,g)),g.slots.map(x=>Row(view,side,g,x))),
-   view.current&&past?Note(standingLine(view,g.week)):g.status==='noScores'?Note('This page doesn’t have the scores for this game. Nothing is shown in their place.'):null,h('dl',{class:'po-facts'},facts.map(([a,b])=>Fact(a,b))),scorers(view,g)),
+   view.current&&past?Note(standingLine(view,g.week)):g.status==='noScores'?Note('This page doesn’t have the scores for this game. Nothing is shown in their place.'):null,h('dl',{class:'po-facts'},facts.map(([a,b])=>Fact(a,b))),scorers(view,g),view.current&&known?h('section',{class:'po-compare'},h('h3',null,'How the teams compare'),HeadToHead(view.snapshot,...(mine&&g.slots[1].id===view.me?[g.slots[1].id,g.slots[0].id]:g.slots.map(x=>x.id)))):null),
   actions:[...(view.current&&known?[{label:mine?'Open this matchup':'Open the scoreboard',variant:'pri',reason:'go',onClick:goTo(mine)}]:[]),{label:'Close',reason:'cancel'}]});
 }
