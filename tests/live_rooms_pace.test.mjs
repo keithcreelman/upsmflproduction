@@ -125,6 +125,9 @@ test("the event opens, and the draft ends: nobody is sent past the opening, and 
     const w = world({ event, at: opens }), open = w.clock.at;
     for (const before of [30 * HOUR, 3 * HOUR, 62 * MIN, 8 * MIN, 100 * SEC, 30 * SEC, 3 * SEC]) { w.clock.at = open - before; const r = (await w.rooms("GET", `${event}/board`)).body.readAgain; t.ok(r.in <= READ_EVERY.night + 6 * SEC); if (before <= 100 * SEC) t.ok(w.clock.at + r.in <= Math.max(open, w.clock.at) + (event === "era" ? READ_EVERY.night : 50 * SEC)); }
   }
+  for (const [event, opens] of [["draft", "2027-05-30T12:00"], ["faa", "2027-07-31T12:00"]]) {   // at rest, until an hour before: everybody is back for the next read, five minutes on, not the one after
+    const w = world({ event, at: opens }); w.go(-70 * MIN); const at = w.clock.at; await w.rooms("GET", `${event}/board`); w.go(100 * SEC); const r = (await w.rooms("GET", `${event}/board`)).body.readAgain, due = w.clock.at + r.in - at - READ_EVERY.night; t.equal(r.in, r.sooner); t.ok(due >= 0 && due <= 5 * SEC, `${event}: ${due / SEC}`);
+  }
   const w = world({ at: "2027-05-30T12:00", event: "draft" }), rookies = w.mfl.league.pool.draft;
   t.deepEqual((await w.rooms("GET", "draft/board")).body.readAgain.soonerFor.teams, [...new Set(w.mfl.truth.slots.slice(0, 3).map((s) => s.team))].sort());
   w.mfl.truth.slots.forEach((s, i) => w.mfl.pick(s.team, rookies[i], `${s.round}.${String(s.pick).padStart(2, "0")}`, s.team)); w.go(MIN);
@@ -156,6 +159,12 @@ test("a page that comes back hours late, after the clock ran out: the first answ
   const bid = (player, amount, id) => w.rooms("POST", "faa/requests", { as: "0003", cache, body: { id, kind: "bid", player, amount } });
   const gone = await bid(p1, 9000, "late-bid-1"); t.equal(gone.body.request.step, "refused"); const low = await bid(p2, 2000, "late-bid-2"); t.equal(low.body.request.step, "refused"); t.equal(w.mfl.truth.arrivals.length, sent, "nothing left");
   const now = (await w.rooms("GET", `faa/board?since=${old.version}`, { cache })).body; t.equal(now.status, "ok"); t.deepEqual(now.board.records.filter((r) => r[1] === "W").map((r) => [r[2], r[3]]), [["0001", p1]]); t.equal(now.mflReadAt <= w.clock.at && w.clock.at - now.mflReadAt < READ_EVERY.day, true);
+});
+test("the shared cache never holds an answer past the next read, or one from before a read that has just finished somewhere else", async () => {
+  const w = world(), [p1, p2] = w.mfl.league.pool.faa, cache = cacheOn(w.clock); await w.rooms("GET", "faa/board", { cache }); w.mfl.nominate("0001", p1, 5000); w.go(READ_EVERY.day - 2 * SEC); t.equal((await w.rooms("GET", "faa/board", { cache })).body.version, 1); w.go(2 * SEC + 100); t.equal((await w.rooms("GET", "faa/board", { cache })).body.version, 2, "the read was due");
+  // a read under way in another city, with a cache of its own
+  w.mfl.nominate("0002", p2, 5000); w.go(READ_EVERY.day); let let_go; const held = new Promise((ok) => { let_go = ok; }), away = w.again({ read: async (s, a, b) => { if (a === "transactions") await held; return w.mfl.read(a, b); } })("GET", "faa/board", { cache: cacheOn(w.clock) });
+  await new Promise((ok) => setTimeout(ok, 20)); w.go(500); t.equal((await w.rooms("GET", "faa/board", { cache })).body.version, 2); let_go(); await away; w.go(SEC); t.equal((await w.rooms("GET", "faa/board", { cache })).body.version, 3, "the one before was not kept");
 });
 test("an owner who has just acted sees it on the next look, whatever the cache was holding", async () => {
   const w = world(), [p1] = w.mfl.league.pool.faa, cache = cacheOn(w.clock); w.mfl.nominate("0001", p1, 3000); const v = (await w.rooms("GET", "faa/board", { cache })).body.version; w.go(1000);
