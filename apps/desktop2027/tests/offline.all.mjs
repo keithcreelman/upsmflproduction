@@ -100,10 +100,15 @@ import './tag_prices.check.mjs';
 import './offseason_tools.check.mjs';
 import './playoffs_history.check.mjs';
 import './playoffs_model.check.mjs';
+import './league_clock.check.mjs';
 import './qa_planner.check.mjs';
 import './qa_lineups.check.mjs';
 import './qa_hindsight_gaps.check.mjs';
 import './qa_ownership.check.mjs';
+import './draft_order.check.mjs';
+import './mock_draft.check.mjs';
+import './draft_class.check.mjs';
+import './draft_book.check.mjs';
 
 // A test file missing from this list would pass on its own and never run here.
 import test from 'node:test';

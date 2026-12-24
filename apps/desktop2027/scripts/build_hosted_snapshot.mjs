@@ -5,17 +5,18 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {checkedInputs,readPinnedProjection,readPinnedArticles,privateTemp,assertPrivateCandidate,buildCandidate,verifyCandidate,candidateServer} from './lib/hosted_snapshot.mjs';
 import {readPlayoffHistory} from './lib/playoffs_history_snapshot.mjs';
+import {readDraftBook} from './lib/draft_book_snapshot.mjs';
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 let created;
 try{
  const args=process.argv.slice(2);
  if(args.length&&!(args.length===2&&['--verify','--preview'].includes(args[0])))throw Error('Use no arguments to build or --verify <private candidate folder> to compare every byte, or --preview <folder> to view locally. No upload option.');
  const options=checkedInputs(ROOT);
- const snapshot=readPinnedProjection(ROOT);options.articles=readPinnedArticles(ROOT,snapshot);options.history=readPlayoffHistory(ROOT);
+ const snapshot=readPinnedProjection(ROOT);options.articles=readPinnedArticles(ROOT,snapshot);options.history=readPlayoffHistory(ROOT);options.draftBook=readDraftBook(ROOT);
  const dir=args.length?assertPrivateCandidate(args[1],options.repo):(created=privateTemp(options.repo));
  if(!args.length)buildCandidate(ROOT,dir,snapshot,options);
  const {stamp,manifestSha256}=verifyCandidate(ROOT,dir,snapshot,options);
- console.log('PRIVATE CANDIDATE ONLY — nothing uploaded.\nFolder: '+dir+'\nBuild: '+stamp.buildId+'\nContent digest: '+stamp.digest+'\nExact manifest SHA-256: '+manifestSha256+'\nSnapshot module SHA-256: '+stamp.snapshotSha256+'\nUPS Center issues SHA-256: '+stamp.articlesSha256+'\nPast playoffs SHA-256: '+stamp.historySha256+'\nSource date: '+stamp.sourceDate+'\nAll candidate bytes match reconstruction. Separate deployment approval required.');
+ console.log('PRIVATE CANDIDATE ONLY — nothing uploaded.\nFolder: '+dir+'\nBuild: '+stamp.buildId+'\nContent digest: '+stamp.digest+'\nExact manifest SHA-256: '+manifestSha256+'\nSnapshot module SHA-256: '+stamp.snapshotSha256+'\nUPS Center issues SHA-256: '+stamp.articlesSha256+'\nPast playoffs SHA-256: '+stamp.historySha256+'\nPast drafts SHA-256: '+stamp.draftBookSha256+'\nSource date: '+stamp.sourceDate+'\nAll candidate bytes match reconstruction. Separate deployment approval required.');
  if(args[0]==='--preview'){
   const server=candidateServer(dir);
   server.on('error',e=>{console.error('Candidate preview:',e.message);process.exitCode=1;});

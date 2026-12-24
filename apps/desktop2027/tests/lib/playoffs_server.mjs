@@ -13,7 +13,7 @@ import {HISTORY_PATH,historyModule} from '../../scripts/lib/playoffs_history_sna
 export const CSS_FILE='components/game_day/playoffs/playoffs.css';
 export const SWITCH_ON=Object.freeze({file:'components/standings/game_day_verified.js',lines:Object.freeze([
  ["import {Brackets} from '../league/brackets.js';","import {Playoffs} from '../game_day/playoffs/playoffs.js';"],
- ["return [Brackets(snapshot,id),About(null)];","return [Playoffs(snapshot,id),About(null)];"]].map(Object.freeze))});
+ ["return [Brackets(snapshot,id),About(null)];","return [Playoffs(snapshot,id,{games:"]].map(Object.freeze))});
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'};
 /** copies: {name: {snapshot, history}}. /?copy=name picks one; the first is used otherwise. */
 export function playoffsServer(copies,{reviewZip=null}={}){

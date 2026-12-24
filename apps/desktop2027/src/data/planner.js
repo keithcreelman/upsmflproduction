@@ -425,8 +425,8 @@ export function make(D){
  // ---------- the whole plan ----------
  /** Every move is tried in order on what the earlier ones left. */
  function runMoves(plan,c,caps){
-  const f=c.f,state=start(f),base=ALL.map(k=>total(state,k)),before=[0,1,2].map(k=>tally(f,state,k)),blank=unread(f).some(p=>p.st!=='TAXI_SQUAD');
-  const run={state,base,before,items:[],over:[],unknown:[],pen:[0,0,0,0],cash:[0,0,0,0],off:[0,0,0,0],added:[0,0,0,0]};
+  const f=c.f,state=start(f),extra=tally(f,state,0).players-limits(state,0).players,base=ALL.map(k=>total(state,k)),before=[0,1,2].map(k=>tally(f,state,k)),blank=unread(f).some(p=>p.st!=='TAXI_SQUAD');
+  const run={state,base,before,items:[],over:[],overLoaded:[],overRoster:[],unknown:[],pen:[0,0,0,0],cash:[0,0,0,0],off:[0,0,0,0],added:[0,0,0,0]};
   const booked=D.booked[f]??[0,null];   // not known: no less than nothing
   const roomIn=k=>{
    if(k===0)return sub(add(D.room[f],base[0]),total(state,0));
@@ -437,10 +437,16 @@ export function make(D){
   const counts=()=>new Map([...state].map(([id,r])=>[id,ALL.map(k=>pay(r,k))]));
   run.room=ALL.map(roomIn);run.first=run.room.slice();
   for(const m of plan.moves??[]){
-   const was=counts(),threes=limits(state,0).three,e=apply(state,m,c);
+   const was=counts(),then=limits(state,0),loaded=[0,1].map(k=>limits(state,k).loaded),inSeason=!D.opens?.at||c.now<D.opens.at,e=apply(state,m,c);
    if(!e.ok){run.items.push({m,...e,d:null,room:run.room.slice()});continue;}
-   const d=change(was,counts(),e,run),now=limits(state,0).three;
-   if(m.k!=='trade'&&now>LIM.three&&now>threes)run.over.push({m,n:now});
+   const d=change(was,counts(),e,run),now=limits(state,0);
+   if(m.k!=='trade'&&now.three>LIM.three&&now.three>then.three)run.over.push({m,n:now.three});
+   // signed while five are already loaded: refused at the signing (league_context_v1.md §C2), whatever is cut afterward. Only a trade gets 24 hours
+   const sixth=m.k==='trade'?undefined:[0,1].map(k=>limits(state,k).loaded).find((n,k)=>n>LIM.loaded&&n>loaded[k]);
+   if(sixth)run.overLoaded.push({m,n:sixth});
+   // MFL turns down the drop below 27 and the add over 30 when it is made (§B1), whatever comes next
+   const had=then.players+extra,has=now.players+extra;
+   if(inSeason&&(has<LIM.min&&has<had||has>LIM.max&&has>had))run.overRoster.push({m,n:has});
    run.room=ALL.map(roomIn);
    run.unknown.push(...(e.unknown??[]));
    run.items.push({m,...e,d,room:run.room.slice()});
@@ -479,14 +485,17 @@ export function make(D){
   if(lo(x.rs)>LIM.restructures)out.stop.push(`This plan has ${lo(x.rs)} restructures. A team gets ${LIM.restructures} a season.`);
   else if(!known(x.rs)&&lo(x.rs))out.warn.push(`How many ${NEXT} restructures this team has already used isn’t known here. A team gets ${LIM.restructures} a season.`);
  }
- function checkLoaded({state,done,lim,lim0},out){
+ function checkLoaded({state,done,overLoaded,lim,lim0},out){
   if(!done.length)return;
+  const already=out.stop.length;
   for(const k of [0,1]){
    const {loaded,unknown}=lim[k],came=k===1?[...state.values()].filter(r=>r.inn&&r.ld===1&&r.y[1]!=null).length:0;
    if(loaded>LIM.loaded&&came&&loaded-came<=LIM.loaded)out.warn.push(`A trade brings you to ${loaded} loaded contracts. The most allowed is ${LIM.loaded}, and you would have 24 hours to fix it.`);
    else if(loaded>LIM.loaded&&(k===1||loaded>lim0[k].loaded))out.stop.push(`That is ${loaded} loaded contracts in ${SEASON+k}. The most allowed is ${LIM.loaded}.`);
    else if(k===1&&loaded+unknown>LIM.loaded)out.warn.push(`${unknown} contract${unknown>1?'s':''} can’t be read as loaded or not, so the limit of ${LIM.loaded} may be passed.`);
   }
+  const [first]=overLoaded;
+  if(first&&out.stop.length===already)out.stop.push(`${BY.get(first.m.id)?.n??'That deal'} would be loaded contract number ${first.n} when it’s signed. The most allowed is ${LIM.loaded}. Make room first.`);
  }
  /** Three-year contracts: each season on its own, and in the order the moves happen. Only a trade gets 24 hours to fix it. */
  function checkThree({state,over,lim,lim0},out){
@@ -500,10 +509,15 @@ export function make(D){
    else out.stop.push(`That is ${n} three-year contracts in ${SEASON+k}. ${most}`);
   }
  }
- function checkRoster({now,done,down,lim,lim0,n,lineup:L,buys,planned},out){
+ function checkRoster({now,done,overRoster,down,lim,lim0,n,lineup:L,buys,planned},out){
   const active=lim[0].players,was=lim0[0].players,inSeason=!D.opens?.at||now<D.opens.at;
   if(inSeason&&active<LIM.min&&active<was)out.stop.push(`That leaves ${active} on the active roster this season. A team needs ${LIM.min} all season.`);
   if(inSeason&&active>LIM.max&&active>was)out.stop.push(`That is ${active} on the active roster this season. The most allowed is ${LIM.max}.`);
+  for(const low of [true,false]){
+   const i=overRoster.find(o=>low?o.n<LIM.min:o.n>LIM.max);if(!i||(low?active<LIM.min:active>LIM.max))continue;
+   const who=BY.get(i.m.id)?.n??'The trade';
+   out.stop.push(low?`${who} would leave ${i.n} on the active roster when that move is made. A team needs ${LIM.min} all season, so add a player first.`:`${who} would make ${i.n} on the active roster when that move is made. The most allowed is ${LIM.max}, so make room first.`);
+  }
   // the taxi squad holds at least one defender (league_context_v1.md §B2). Next season a rookie nobody has drafted yet could be it, so that is only a note
   const bare=k=>lim[k].taxiIdp<LIM.taxiIdp,needs=`It needs at least ${LIM.taxiIdp}`;
   if(inSeason&&done.length&&bare(0))out.stop.push(lim0[0].taxiIdp<LIM.taxiIdp?`The taxi squad already had no defender before this plan. ${needs}.`:`That leaves no defender on the taxi squad this season. ${needs}.`);
@@ -549,7 +563,7 @@ export function make(D){
   const planned=plan.buys??[],buys=planned.filter(goodBuy),lasts=k=>buys.filter(b=>(b.years??1)>=k);
   const buy=ALL.map(k=>k?sum(lasts(k).map(b=>b.amt)):0),caps=ALL.map(k=>capOf(plan,k));
   const c={f,now,gone:new Map(),got:new Set(),tags:{offense:0,defense:0},mym:0,rs:0,picks:held(f),sent,gave:new Map()};
-  const {state,base,before,items,over,unknown,pen,cash,off,added,room,first}=runMoves(plan,c,caps);
+  const {state,base,before,items,over,overLoaded,overRoster,unknown,pen,cash,off,added,room,first}=runMoves(plan,c,caps);
   const done=items.filter(i=>i.ok),blocked=items.filter(i=>!i.ok),mym=countOf(D.used.mym?.[f],c.mym),rs=countOf(D.used.rsNext?.[f],c.rs);
   const picks=pickRows(plan,c),signedPicks=picks.reduce((a,p)=>add(a,p.count),0),rook=D.picks?signedPicks:[lo(signedPicks),null];
   const rest=ALL.map(k=>k?sub(sub(room[k],rook),buy[k]):room[0]);
@@ -562,9 +576,9 @@ export function make(D){
   const L=lineup(state,buys),n=lim[1].players+picks.filter(p=>p.taxi===false).length+buys.length,need=Math.max(0,LIM.min-n),fill=need*1000;
   const out={stop:[],warn:[],asks:[]};
   checkCounts({tags:c.tags,mym,rs},out);
-  checkLoaded({state,done,lim,lim0:before},out);
+  checkLoaded({state,done,overLoaded,lim,lim0:before},out);
   checkThree({state,over,lim,lim0:before},out);
-  checkRoster({now,done,down,lim,lim0:before,n,lineup:L,buys:buys.length,planned:planned.length},out);
+  checkRoster({now,done,overRoster,down,lim,lim0:before,n,lineup:L,buys:buys.length,planned:planned.length},out);
   checkCap({rest,fill,done,first:first[0],caps,buys:buys.length},out);
   carryNotes({done,room,unknown,blanks:unread(f).map(p=>p.n)},out);
   return {items,blocked,room,buy,caps,after:rest,base,added,off,pen,cash,booked:[null,D.booked[f]??null,0,0],rook,picks,lim,lim0:before,tags:c.tags,mym,rs,

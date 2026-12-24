@@ -1,6 +1,7 @@
 // Keeps the pages current on a connected build: once when the site opens, about every five minutes while the tab is in view, when it comes back, and when
 // asked. While a starter's NFL game is on, this week's scores alone are asked for about every 30 seconds, as the phone app does. Nothing runs while the tab is hidden, while something is being sent, or while someone is typing. A part that can't be read keeps its earlier copy,
 // with its own time (overlay.js); a full failure changes nothing.
+import { leagueNow } from './league_clock.js';
 import { overlay } from './overlay.js';
 import { BUILT_LEAGUE, LEAGUE, setLeague } from '../data/league_now.js';
 import { READS as OFFERED } from './reads.js';
@@ -13,7 +14,7 @@ const good = (r) => !!r && r.state === 'ready' && !!r.data;
 
 /** What doesn't change once it is true is asked once a visit: a finished week's results, and a standings table that already has every finished week.
  *  A later refresh that can't be read never takes a finished week away again. */
-export function createFinished({ built, load, now: clock = Date.now, offered = OFFERED }) {
+export function createFinished({ built, load, now: clock = leagueNow, offered = OFFERED }) {
   let games = null, standings = null, covers = null, refused = null, recheck = false; const weeks = {}, pairs = {}, everyone = {};
   const playoffs = !!built.postseason, runs = playoffs || hasSchedule(built), regular = lastRegular(built);
   // Two reads this site can use when it has them. While it doesn't, the saved copy stays, with its own date on the page.
@@ -58,7 +59,7 @@ export function createFinished({ built, load, now: clock = Date.now, offered = O
   };
 }
 
-export function createRefresh({ live, onChange, doc = document, now = Date.now, every = setInterval, stop = clearInterval, built = BUILT_LEAGUE, offered = OFFERED, put = setLeague }) {
+export function createRefresh({ live, onChange, doc = document, now = leagueNow, every = setInterval, stop = clearInterval, built = BUILT_LEAGUE, offered = OFFERED, put = setLeague }) {
   let state = Object.freeze({ state: live.connected ? 'loading' : 'not_connected', readAt: null }), running = null, scoring = null, tried = 0, scoredAt = 0, missed = false, held = 0, reads = null, shown = null;
   const set = (s) => { state = Object.freeze(s); onChange(state); };
   const load = (name, args, opts) => live.reads.load(name, args, opts).catch(() => null);

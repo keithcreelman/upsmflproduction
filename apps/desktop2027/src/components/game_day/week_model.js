@@ -2,6 +2,7 @@
 // Pure: no page code and nothing is asked. What isn't known stays null and is counted, so a total always says what it is missing. It is never filled with 0.
 //   points     scored so far, as MFL has it            finish   points so far plus what is left of his projection (src/live/live_points.js)
 //   left       the part of the finish still to come    proj     MFL's projection for the whole game
+import {leagueNow,lockTime} from '../../live/league_clock.js';
 import {playerIndex} from '../../data/player_index.js';
 import {position,nflTeam,dateTimeLabel} from '../../format/index.js';
 import {finishOf,confirmedFinal} from '../../live/live_points.js';
@@ -21,7 +22,8 @@ const FULL=3600,STALE_MS=3*60*1000;
  * A week that hasn't come yet: ahead {id, starters, projections} for one team. starters is what MFL lists for that week (empty when it lists none), never this week's lineup, and
  * projections is that week's own read ({week, players}) or null, never this week's numbers. An out, doubtful or questionable listing is about this week, so it takes nothing away there.
  */
-export function weekModel({snapshot,week,rosters=null,games=null,ahead=null,now=Date.now()}){
+export function weekModel({snapshot,week,rosters=null,games=null,ahead=null,now:said=null}){
+ const now=said??leagueNow(),lockNow=said??lockTime();
  const index=playerIndex(snapshot),final=isFinal(snapshot,week),later=!final&&ahead!==null&&Number.isInteger(rosters?.week)&&week>rosters.week,open=openWeek(snapshot)===week&&!later,read=!final&&(rosters?.week===week||later)?rosters:null;
  const own=later&&ahead.projections?.week===week?ahead.projections.players:null,clubs=!final&&games?.week===week?games.teams:null,projected=later?own&&(id=>own[id]??null):index?.projections?.week===week?id=>index.byId.get(id)?.projected??null:null;
  const known=Boolean(snapshot.injuries?.rows),ids=snapshot.rows.map(r=>r.franchiseId),kickoffOf=club=>{const g=club?clubs?.[club]:null;return g&&Number.isFinite(g.kickoff)&&g.kickoff>0?g.kickoff*1000:null;};
@@ -53,7 +55,7 @@ export function weekModel({snapshot,week,rosters=null,games=null,ahead=null,now=
  }).map(t=>({...t,finish:final?null:finishTotal(t,t.starterIds)}));
  const byId=new Map(teams.map(t=>[t.id,t])),started=teams.some(t=>t.started),playing=teams.some(t=>t.playing>0),readAt=snapshot.liveWeek?.week===week&&!final?snapshot.live?.week??snapshot.liveWeek.readAt??null:null;
  const missed=Boolean(snapshot.live&&snapshot.notUpdated?.week);
- return {week,final,later,ahead:later?ahead:null,projectionsOf:later?own:null,index,snapshot,games:clubs,read,now,teams,projections:Boolean(projected),injuriesKnown:known,state:final?'final':!open?'later':started?'live':'before',
+ return {week,final,later,ahead:later?ahead:null,projectionsOf:later?own:null,index,snapshot,games:clubs,read,now,lockNow,teams,projections:Boolean(projected),injuriesKnown:known,state:final?'final':!open?'later':started?'live':'before',
   team:id=>byId.get(id)??null,opponents:id=>allGames(snapshot).filter(g=>g.week===week&&has(g,id)).map(g=>otherTeam(g,id)),
   // fresh: read a moment ago.  old: the last good scores, kept with their time.  none: games have started and MFL's scores can't be read.
   scores:final?{state:'final',readAt:null}:readAt===null?{state:started?'none':'before',readAt:null}:{state:missed||(playing&&now-readAt>STALE_MS)?'old':'fresh',readAt}};

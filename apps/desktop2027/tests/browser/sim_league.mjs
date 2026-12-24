@@ -56,7 +56,7 @@ export function simLeague() {
     return { enabled: true, ok: true, eligible: true, options: [{ key, terms: terms(kind, id) }, ...more] }; };
   const get = {
     '/api/me': (q) => (q.get('MFL_USER_ID') === SIGN_IN ? { ok: true, configured: true, franchise_id: ME, franchise_name: 'Mine' } : { ok: true, configured: false }),
-    '/api/current-lineup-week': () => ({ ok: true, week: 16, source: 'live_scoring' }),
+    '/api/current-lineup-week': () => ({ ok: true, week: 16, source: 'live_scoring', now_unix: Math.floor(L.now / 1000) }),
     '/api/player-status': () => ({ ok: true, season: 2026, players: Object.fromEntries(people.map((p) => [p.playerId, p.playerId === '503' ? { mfl: { status: 'IR', details: 'Made-up knee' }, roster: { chip: 'IR', label: 'Injured reserve' } } : { roster: { status: '' } }])), mapped_mfl_ids: [], report_feed: {}, roster_feed: { ok: true }, mfl_feed: {} }),
     '/api/lineup-matchups': (q) => ({ ok: true, week: Number(q.get('W')), season: { latestFinalWeek: 15, lastCompleteWeek: 15 }, matchups: { NEP: { opp: 'SEA', isHome: true, kickoff, status: 'scheduled' } } }),
     '/api/league-events': () => ({ ok: true, events: [], trade_lock: { state: 'none' } }),

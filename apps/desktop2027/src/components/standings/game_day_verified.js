@@ -39,7 +39,7 @@ let size=null,alarm=null;
 export function VerifiedGameDay(snapshot,id,area,state,set){
  const host=h('div',{class:'gd-verified',dataset:{tier:TIERS.verified.id}}),last=lastWeek(snapshot),week=Math.min(Math.max(1,state.week??currentWeek(snapshot)),last),final=isFinal(snapshot,week);
  size??=sizeOf(globalThis.innerWidth??1440);
- const needs=area==='Playoffs'?[]:[...(final?[]:[['rosters',{}],['games',{week}]]),...(area==='Scoreboard'?[['league',{}]]:area==='My Matchups'||!final?[['nflGames',{}],['allowed',{}],...(final?[]:[['gameNotes',{week}]])]:[])];
+ const needs=area==='Playoffs'?([['games',{week:currentWeek(snapshot)}]]):[...(final?[]:[['rosters',{}],['games',{week}]]),...(area==='Scoreboard'?[['league',{}]]:area==='My Matchups'||!final?[['nflGames',{}],['allowed',{}],...(final?[]:[['gameNotes',{week}]])]:[])];
  const loaded=()=>needs.map(([n,a])=>read(n,a)?.data??null);
  function draw(focus=null){
   if(alarm)clearTimeout(alarm);
@@ -64,7 +64,7 @@ export function VerifiedGameDay(snapshot,id,area,state,set){
  };
  const answered=(n,a)=>extra.get(keyOf(n,a))??(extra.has(keyOf(n,a))?read(n,a):null);
  function view(){
-  if(area==='Playoffs')return [Playoffs(snapshot,id),About(null)];
+  if(area==='Playoffs')return [Playoffs(snapshot,id,{games:read('games',{week:currentWeek(snapshot)})?.data??null}),About(null)];
   const rosters=read('rosters'),games=read('games',{week}),model=weekModel({snapshot,week,rosters:rosters?.data??null,games:games?.data??null}),mine=teamWeek(snapshot,id,week),me=model.team(id);
   const opponents=model.opponents(id),opponent=opponents.includes(state.opponent)?state.opponent:opponents[0]??null,facts={allowed:read('allowed')?.data??null,notes:read('gameNotes',{week})?.data??null};
   const picker=WeekPicker(snapshot,week,last,(w,focus)=>set({week:w,opponent:null,open:null},focus),model.scores.state==='none'),redraw=focus=>draw(focus);

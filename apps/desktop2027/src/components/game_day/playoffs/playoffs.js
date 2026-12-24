@@ -1,5 +1,6 @@
 // Game Day › Playoffs. One entry point: Playoffs(snapshot, viewingId) returns the whole tab and keeps the chosen season in the address
 // (#/game-day/playoffs/2010). Past seasons come from a file only the private build has; without it the tab shows this season and says so.
+import {leagueNow} from '../../../live/league_clock.js';
 import {h} from '../../../lib/dom.js';
 import {viewParts,keepView} from '../../kit/kit.js';
 import {StatePanel} from '../../state/state.js';
@@ -25,10 +26,10 @@ function status(view){
  return (last?'Week '+(view.week-1)+' final on MFL. ':'')+'Week '+view.week+' hasn’t started.';
 }
 /** history, now: for tests and pictures; the page itself never passes them. */
-export function Playoffs(snapshot,viewingId,{history=PLAYOFF_HISTORY,now=Date.now()/1000}={}){
+export function Playoffs(snapshot,viewingId,{history=PLAYOFF_HISTORY,now=leagueNow()/1000,games=null}={}){
  const seasons=[snapshot.season,...(history?.seasons??[]).map(s=>s.season).filter(y=>y<snapshot.season).reverse()],asked=Number(viewParts()[0]),root=h('div',{class:'po'});
  let year=seasons.includes(asked)?asked:snapshot.season,side=null;
- const viewOf=y=>{const at=history?.seasons.findIndex(s=>s.season===y)??-1;return y===snapshot.season||at<0?currentView(snapshot,viewingId,now):pastView(history.seasons[at],viewingId,history.seasons[at+1]?.teams??history.teams);};
+ const viewOf=y=>{const at=history?.seasons.findIndex(s=>s.season===y)??-1;return y===snapshot.season||at<0?currentView(snapshot,viewingId,now,{games}):pastView(history.seasons[at],viewingId,history.seasons[at+1]?.teams??history.teams);};
  function open(y,top=false){year=y;side=null;keepView('game-day','Playoffs',y===snapshot.season?null:String(y));draw();const pick=root.querySelector('select[data-fk="po:season"]');pick?.focus({preventScroll:!top});if(top)root.scrollIntoView?.({block:'start'});}
  function draw(){
   const view=viewOf(year),own=sideOf(view,view.me)?.key??'championship',shown=side??own;

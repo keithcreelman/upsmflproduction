@@ -100,8 +100,8 @@ test('property: moves on different players come to the same totals in any order'
  each(t=>{
   const p=make(t.D),a=p.evaluate(t.plan),b=p.evaluate({...t.plan,moves:t.d.shuffle(t.moves)});
   for(const key of ['room','after','pen','off','added','lim','tags','mym','rs','rook','n','fill'])assert.deepEqual(b[key],a[key],key);
-  const settled=r=>r.stop.filter(s=>!/when it’s signed|over the cap after/.test(s)).sort();   // those two are about the order, and say so
-  if(![...a.stop,...b.stop].some(s=>/when it’s signed/.test(s)))assert.deepEqual(settled(b),settled(a));
+  const settled=r=>r.stop.filter(s=>!/when it’s signed|when that move is made|over the cap after/.test(s)).sort();   // those three are about the order, and say so
+  if(![...a.stop,...b.stop].some(s=>/when it’s signed|when that move is made/.test(s)))assert.deepEqual(settled(b),settled(a));
  });
 });
 test('property: a plan is only read, and the same plan always comes to the same answer',()=>{

@@ -48,7 +48,7 @@ export function Payouts(view){
  const status=r=>r.team?h('span',{class:'po-paid'},h('span',null,nameOf(view,r.team),isYou(view,r.team)?[' ',You()]:null),r.official==='provisional'?h('small',null,'Provisional'):null):r.tied?'Tied. The league has no rule for that yet':'Not decided',rule=view.payouts.weeklyHigh;
  const highs=weeklyHighs(view).map(x=>({key:'High score, Week '+x.week,amount:rule.amount,note:x.open?'Open to all 12 teams':x.teams?h('span',{class:'po-paid'},h('span',null,x.teams.map(id=>nameOf(view,id)).join(', ')+', '+f1(x.points)+(x.teams.length>1?' · '+money(x.each)+' each':'')),x.official==='provisional'?h('small',null,'Provisional'):null):'Score not available'}));
  return Section({...base,children:[DataTable({caption:'What each prize pays and who has won it',tableClass:'dt-text po-pay',rows:[...rows,...highs],columns:[{key:'key',label:'For',id0:true},
-   {key:'amount',label:'Amount',num:true,render:r=>r.amount!=null?h('b',null,money(r.amount)):h('b',null,r.records.map(money).join(' or '))},
+   {key:'amount',label:'Amount',num:true,render:r=>r.amount!=null?h('b',null,money(r.amount)):r.records?h('b',null,r.records.map(money).join(' or ')):Unknown()},
    {key:'who',label:view.current?'Where it stands':'Winner',render:r=>r.note??(r.why?[status(r),h('small',null,r.why)]:status(r))}]}),
   highs.length?Note('Every team can win a weekly high score, on a bye or not. A tie splits it evenly.'):null]});
 }

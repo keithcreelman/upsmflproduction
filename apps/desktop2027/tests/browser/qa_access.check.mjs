@@ -74,7 +74,7 @@ test('Two owners: a saved plan is not shown to another signed-in team', { skip: 
   await cutOne(p); await p.signIn(SECOND, OTHER); assert.doesNotMatch(await p.to('front-office/cap-plan'), /Secret rebuild/); await p.view(ME);
   for (const route of ['front-office/cap-plan', 'front-office/cap-plan/compare', 'front-office/roster-and-contracts']) assert.doesNotMatch(await p.to(route), /Secret rebuild/, route);
 }));
-test('Two owners: an unsaved lineup is not shown to another signed-in team', { skip: !tools, todo: 'defect A2: lineup drafts are kept by team, never by who is signed in' }, () => household(async (p) => {
+test('Two owners: an unsaved lineup is not shown to another signed-in team', { skip: !tools }, () => household(async (p) => {
   await stageOne(p); await p.signIn(SECOND, OTHER); await p.view(ME); await p.to('home'); await p.to('game-day/lineup');
   assert.equal(await p.page.locator('.gd-staged').count(), 0, 'the first team’s unsaved change is on the second team’s screen');
 }));

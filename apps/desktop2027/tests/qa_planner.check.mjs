@@ -30,13 +30,13 @@ test('Five loaded: a trade that brings the sixth is a 24-hour warning, not a ref
   const r = run([...squad(5, three, LOADED), ['2', deal([5000, 5000])], ['3', deal(three, LOADED), { fid: OTHER }]], [swap(['2'], ['3'])]); all(r); assert.ok(!stops(r, /loaded/)); assert.ok(r.warn.some((t) => /24 hours/.test(t)));
 });
 const ORDER = 'defect P1: loaded contracts are counted at the end, not when each one is signed';
-test('Loaded in order: signing the sixth and cutting one afterward is still refused at the signing', { todo: ORDER }, () => {
+test('Loaded in order: signing the sixth and cutting one afterward is still refused at the signing', () => {
   const r = run([...squad(5, [3000, 2000], LOADED), ending('1')], [ext('1', 2, 20000), cut('100', 'now')]); all(r); assert.ok(stops(r, /loaded/), 'five are on the roster when it is signed');
 });
-test('Loaded in order: a restructure to a sixth, then a trade that sends one away, is refused at the restructure', { todo: ORDER }, () => {
+test('Loaded in order: a restructure to a sixth, then a trade that sends one away, is refused at the restructure', () => {
   const r = run([...squad(5, three, LOADED), ['1', flat], ['2', deal([5000, 5000]), { fid: OTHER }]], [rs('1', 8000, 12000), swap(['100'], ['2'])]); all(r); assert.ok(stops(r, /loaded/));
 });
-test('Loaded in order: a trade brings the fifth, then an own restructure makes a sixth: that one is refused, there are no 24 hours', { todo: ORDER }, () => {
+test('Loaded in order: a trade brings the fifth, then an own restructure makes a sixth: that one is refused, there are no 24 hours', () => {
   const r = run([...squad(4, three, LOADED), ['1', flat], ['2', deal([5000, 5000])], ['3', deal(three, LOADED), { fid: OTHER }]], [swap(['2'], ['3']), rs('1', 8000, 12000)]); all(r); assert.ok(stops(r, /loaded/), JSON.stringify(r.warn));
 });
 
@@ -48,10 +48,10 @@ test('Roster in order: in season 26 and 31 are named when the plan ends there; a
   assert.ok(!stops(run(squad(3, [3000, 3000]), [cut('100'), cut('101')], { filler: 24 }), /26|25/), 'cut after the season');
 });
 const ROSTER = 'defect P2: active players are counted at the end, not after each move';
-test('Roster in order: two cuts to 26 and then a call-up: MFL blocks the second cut', { todo: ROSTER }, () => {
+test('Roster in order: two cuts to 26 and then a call-up: MFL blocks the second cut', () => {
   const r = run([taxi('1'), taxi('2')], [cut('901', 'now'), cut('902', 'now'), up('1')]); all(r); assert.ok(stops(r, /26|active roster/), 'the owner has to call up first');
 });
-test('Roster in order: a call-up to 31 and then a cut: MFL blocks the call-up', { todo: ROSTER }, () => {
+test('Roster in order: a call-up to 31 and then a cut: MFL blocks the call-up', () => {
   const r = run([taxi('1'), taxi('2')], [up('1'), cut('901', 'now')], { filler: 30 }); all(r); assert.ok(stops(r, /31|active roster/), 'the owner has to cut first');
 });
 test('Roster in order: the same moves the right way round pass', () => {

@@ -10,6 +10,7 @@
 // decision and is not enough by itself: the page's connection (src/live/connect.js) and this site's relay (hosted-live/read_relay.js) pass reads only.
 export const SENDS_ENABLED = false;
 
+import { leagueNow } from './league_clock.js';
 import { LEAGUE } from '../data/league_now.js';
 import { etDay } from './when.js';
 import { parseContract } from '../data/contract_text.js';
@@ -42,7 +43,7 @@ const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const ids = (list) => (Array.isArray(list) ? list.map(String) : []);
 
 /** league: the data the pages read; its dates, deadline averages and season scores decide what a restructure or tag may be. */
-export function createActions({ phone, session, reads, now = Date.now, setTimeout: wait = globalThis.setTimeout, league = () => LEAGUE }) {
+export function createActions({ phone, session, reads, now = leagueNow, setTimeout: wait = globalThis.setTimeout, league = () => LEAGUE }) {
   const { U, cfg, loader } = phone;
   const inside = new WeakMap();   // plan → what is needed to send it; a page never sees or changes it
   const busy = new Set();

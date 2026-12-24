@@ -27,7 +27,7 @@ function leagueServer(s) {
   };
   const route = {
     '/api/me': (q) => (q.get('MFL_USER_ID') === SIGN_IN ? { ok: true, configured: true, franchise_id: ME, franchise_name: 'Mine' } : { ok: true, configured: false }),
-    '/api/current-lineup-week': () => ({ ok: true, week: 16, source: 'live_scoring' }),
+    '/api/current-lineup-week': () => ({ ok: true, week: 16, source: 'live_scoring', now_unix: Math.floor(Date.now() / 1000) }),
     '/api/player-status': () => ({ ok: true, season: 2026, players: Object.fromEntries(s.rosters.rows.map((p) => [p.playerId, p === star ? { mfl: { status: 'Questionable', details: 'Made-up knee' } } : { roster: { status: '' } }])), mapped_mfl_ids: [], report_feed: { ok: true }, roster_feed: { ok: true }, mfl_feed: { ok: true } }),
     '/api/lineup-matchups': (q) => ({ ok: true, week: Number(q.get('W')), season: { latestFinalWeek: 15, lastCompleteWeek: 15 }, matchups: { NEP: { opp: 'SEA', isHome: true, kickoff: Math.floor(Date.now() / 1000) + 86400, status: 'scheduled' } } }),
     '/api/league-events': () => ({ ok: true, events: [], trade_lock: { state: 'none' } }),

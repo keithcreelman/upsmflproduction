@@ -1,4 +1,5 @@
 // Checking one lineup, and the best legal one. Pure. The shared input (ctx) is described in lineup_rules.js.
+import { lockTime } from './league_clock.js';
 import { CURRENT_RULES, groupOf, tally, bestSet, placeInSlots, mostFirst } from './lineup_core.js';
 
 const teamOf = (p) => String(p?.nflTeam ?? '').trim().toUpperCase();
@@ -15,7 +16,7 @@ const isDoubtful = (status) => /^doubtful/i.test(status ?? '');
  * unknown: it can't be confirmed, so he is treated as one who can't be moved, and it is said.
  * currentWeek: when the week asked about is later than it, nobody has started.
  */
-export function playerLock(p, { games = null, week, currentWeek = null, now = Date.now() } = {}) {
+export function playerLock(p, { games = null, week, currentWeek = null, now = lockTime() } = {}) {
   const said = (state, code, text) => ({ state, code, text });
   const team = teamOf(p), g = team && Object.hasOwn(games ?? {}, team) ? games[team] : null, bye = p?.bye != null && p.bye === week;
   if (bye && !g) return said('bye', 'bye', 'Bye this week');
@@ -25,10 +26,11 @@ export function playerLock(p, { games = null, week, currentWeek = null, now = Da
   if (!g) return said('unknown', 'game_unknown', 'Game not known');
   const status = String(g.status ?? '').toLowerCase(), at = Number.isFinite(g.kickoff) && g.kickoff > 0 ? g.kickoff * 1000 : null;
   if (status === 'final') return said('locked', 'final', 'Game over');
-  if (at !== null && at <= now) return said('locked', 'started', 'Game started');
+  if (at !== null && now !== null && at <= now) return said('locked', 'started', 'Game started');
   if (/^(live|in_?progress|halftime)/.test(status)) return said('locked', 'started', 'Game started');
   if (status !== 'scheduled') return said('unknown', 'game_unknown', 'Game not known');
   if (bye) return said('unknown', 'game_unknown', 'Listed on a bye and with a game');
+  if (at !== null && now === null) return said('unknown', 'time_unknown', 'The time couldn’t be confirmed');
   return at === null ? said('unknown', 'kickoff_unknown', 'Kickoff time not known') : said('open', 'scheduled', 'Not started');
 }
 export const movable = (lock) => lock.state === 'open' || lock.state === 'bye';
@@ -39,7 +41,7 @@ export const benchable = (lock) => movable(lock) || lock.code === 'no_nfl_team';
 export function read(ctx) {
   if (ctx?.read === true) return ctx;
   const players = (ctx.players ?? []).map((p) => ({ ...p, pos: groupOf(p.pos ?? p.position) })), byId = new Map(players.map((p) => [p.id, p])), locks = new Map();
-  const now = ctx.now ?? Date.now(), projected = ctx.projected ?? (() => null), injury = ctx.injury ?? (() => null);
+  const now = ctx.now === undefined ? lockTime() : ctx.now, projected = ctx.projected ?? (() => null), injury = ctx.injury ?? (() => null);
   return { ...ctx, read: true, players, byId, now, rules: ctx.rules ?? CURRENT_RULES, injuriesKnown: ctx.injuriesKnown !== false, submitted: ctx.submitted ? ctx.submitted.map(String) : null,
     points: (id) => { const v = projected(id); return typeof v === 'number' && Number.isFinite(v) ? v : null; }, listed: (id) => injury(id) ?? null, out: (id) => unlikelyToPlay(injury(id)),
     lock(id) { if (!locks.has(id)) locks.set(id, playerLock(byId.get(id), { games: ctx.games ?? null, week: ctx.week, currentWeek: ctx.currentWeek ?? null, now })); return locks.get(id); } };

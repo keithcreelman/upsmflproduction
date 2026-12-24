@@ -24,7 +24,7 @@ test('the nine turned away: seven come to MFL’s points, and in two MFL fills a
     assert.deepEqual([best.total, d.mfl, best.filled], SHORT[k], k); assert.equal(mflWay(d.season, d.week, d.players), d.mfl, `${k}: MFL’s own way gives its number`);
   }
 });
-test('the nine are answered, with the recorded lineup named as one the rules don’t allow', { todo: 'defect H1: all nine say only that the record doesn’t match, though the best lineup doesn’t depend on what was started' }, () => {
+test('the nine are answered, with the recorded lineup named as one the rules don’t allow', () => {
   for (const k of NINE) { const d = BY.get(k), r = run(d); assert.equal(r.best?.total, bestByMix(d.season, couldPlay(d)).total, k); }
 });
 // 2010 to 2025 only: a finished season has one listed team. The 2026 byes in the file are from October, before players moved, so they aren’t what MFL lists now.

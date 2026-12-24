@@ -45,7 +45,7 @@ test('player page: a pick with a recorded team is credited to that season’s te
  const seen=S.draft.history.filter(d=>d.franchiseId&&playerIndex(S).byId.has(d.playerId));assert.ok(seen.length>200);
  for(const d of seen.filter((_,i)=>i%7===0))assert.ok(history(d.playerId).includes('in the UPS Rookie Draft by '+d.teamName),d.year+' '+d.playerId);
 });
-test('player page: a pick whose team isn’t on record says so',{todo:'O1: the page reads “Drafted 1.09 in the UPS Rookie Draft by null”'},()=>{
+test('player page: a pick whose team isn’t on record says so',()=>{
  const seen=S.draft.history.filter(d=>!d.franchiseId&&playerIndex(S).byId.has(d.playerId));assert.ok(seen.length,'there are such players in the league now');
  for(const d of seen)assert.doesNotMatch(history(d.playerId),/\bnull\b/,d.year+' '+d.round+'.'+d.slot);
 });
