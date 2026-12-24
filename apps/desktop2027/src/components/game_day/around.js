@@ -29,15 +29,18 @@ export function NflGames({model,ids,results,all,onAll}){
  return Section({id:'nfl',title:'NFL games',note:h('button',{type:'button',class:'ubtn sm','data-fk':'gd-nfl-all','aria-pressed':String(all),on:{click:onAll}},'All games')},list.length?h('ul',{class:'gd-nfl'},list.map(said)):h('p',{class:'gd-soft'},'No starters in this week’s NFL games.'),
   h('p',{class:'gd-soft'},h('a',{href:LEAGUE_LINKS.classic.href,target:'_blank',rel:'noopener noreferrer'},'Classic MFL',h('span',{class:'sr-only'},' (opens a new tab)')),' has its own live scoring page.'));
 }
-/** The best lineup a finished week allowed, from that week's own roster and rules. When that can't be known, it says why. */
+/** The best lineup a finished week allowed, from that week's own roster and rules. When that can't be known, it says why.
+ *  bye: his NFL team's week off, from the team he is on today; the recorded week doesn't say which team he was on then. */
 export function Hindsight(model,id){
  const t=model.team(id);if(!model.final||!t?.known)return null;
- const r=hindsight({season:model.snapshot.season,week:model.week,final:true,source:'weekly_results',recordedTotal:t.points,roster:t.members.map(p=>({id:p.id,pos:p.pos,points:p.points,starter:p.starting}))}),line=x=>t.lines.get(x);
+ const r=hindsight({season:model.snapshot.season,week:model.week,final:true,source:'weekly_results',roster:t.members.map(p=>({id:p.id,pos:p.pos,points:p.points,bye:p.who?.bye??null,starter:p.starting}))}),line=x=>t.lines.get(x);
  if(!r.ok)return Section({id:'hindsight',title:'Best lineup, in hindsight'},h('p',{class:'gd-soft'},'Not available. '+r.reason));
  const list=(title,ids)=>ids.length?h('div',null,h('h4',null,title),h('ul',{class:'gd-rows'},ids.map(line).sort((a,b)=>(b.points??-Infinity)-(a.points??-Infinity)).map(p=>h('li',null,Who(p),h('span',{class:'gd-num'},p.points===null?none('No score recorded'):h('span',{class:'gd-pts'},one(p.points))))))):null;
- const games=model.opponents(id).map(o=>{const x=model.team(o)?.points;if(x==null)return null;const was=Math.sign(round(r.actual.total-x)),now=Math.sign(round(r.best.total-x));return h('li',null,h('span',null,'vs '+fname(o)),h('span',null,chip(was,true),was===now?' either way':[' becomes ',chip(now,true)]));}).filter(Boolean);
+ const games=model.opponents(id).map(o=>{const x=model.team(o)?.points;if(x==null)return null;const was=Math.sign(round((t.points??r.actual.total)-x)),now=Math.sign(round(r.best.total-x));return h('li',null,h('span',null,'vs '+fname(o)),h('span',null,chip(was,true),was===now?' either way':[' becomes ',chip(now,true)]));}).filter(Boolean);
  return Section({id:'hindsight',title:'Best lineup, in hindsight',note:'Uses final scores. Nobody could know this before kickoff.'},h('dl',{class:'gd-facts is-light'},[['Scored',one(r.actual.total)],['Best possible',one(r.best.total)],['Left on the bench',one(r.left)]].map(([a,b])=>h('div',null,h('dt',null,a),h('dd',null,b)))),
-  r.start.length?h('div',{class:'gd-pair'},list('Would have started',r.start),list('Would have sat',r.sit)):h('p',null,'This was the best lineup available.'),games.length?h('ul',{class:'gd-either'},games):null);
+  r.start.length?h('div',{class:'gd-pair'},list('Would have started',r.start),list('Would have sat',r.sit)):h('p',null,'This was the best lineup available.'),
+  r.empty?h('p',{class:'gd-soft'},plural(r.empty,'spot')+(r.empty===1?' has':' have')+' nobody who could fill '+(r.empty===1?'it':'them')+' that week.'):null,
+  t.points!==null&&round(t.points)!==round(r.actual.total)?h('p',{class:'gd-soft'},'MFL’s team score for the week is '+one(t.points)+'. These totals add up the players’ own scores.'):null,games.length?h('ul',{class:'gd-either'},games):null);
 }
 /** Players on the field, the best scores, or before kickoff the best projections. */
 export function lead(model,t){
