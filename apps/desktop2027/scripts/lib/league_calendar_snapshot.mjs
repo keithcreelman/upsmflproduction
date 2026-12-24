@@ -2,12 +2,13 @@
 //   recorded = MFL's own log of what happened; set = the date the league calendar and its sent reminders used;
 //   rule = worked out from a league rule, not yet set by the commissioner; unset = no date exists, so none is shown.
 import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {PINS} from './source_pins.mjs';
 const refuse=why=>{throw Error('League calendar refused: '+why);};
 export const CALENDAR_SOURCES=Object.freeze({events:'worker/migrations/0026_league_events.sql',correction:'worker/migrations/0126_league_events_2026_extension_deadline.sql',
  reminders:'site/rosters/contract_submissions/deadline_reminders_2026.json',rules:'docs/league_context_v1.md'});
-export const CALENDAR_KEYS=Object.freeze(['tagDeadline','rookieDraft','expiredRookieAuction','freeAgentAuction','contractDeadline','mymDeadline','extensionDeadline','tradeDeadline','playoffs1','playoffs2','finals']);
+export const CALENDAR_KEYS=Object.freeze(['tagDeadline','rookieDraft','expiredRookieAuction','cutDeadline','freeAgentAuction','contractDeadline','mymDeadline','extensionDeadline','tradeDeadline','playoffs1','playoffs2','finals']);
 const DAY=/^\d{4}-\d\d-\d\d$/;
 const ET=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export function easternParts(ms){const p=Object.fromEntries(ET.formatToParts(new Date(ms)).map(x=>[x.type,x.value]));return {day:p.year+'-'+p.month+'-'+p.day,time:p.hour+':'+p.minute};}
@@ -18,8 +19,18 @@ function plannedDates(sql,season){
  for(const m of sql.matchAll(/^INSERT(?: OR REPLACE)? INTO league_events \([^)]*\) VALUES \('([a-z_]+)',\s*'(\d{4}-\d\d-\d\d)',\s*'(\d{4})'/gm))if(Number(m[3])===season){if(out.has(m[1]))refuse('repeated league event');out.set(m[1],m[2]);}
  return out;
 }
+/** Next season's dates, as the league server lists them. They must fit the league rules: tags close four days before Memorial Day, the rookie draft is the day before it,
+ rookie nominations open on it, and cuts close exactly 48 hours before the Free Agent Auction opens. */
+function comingDates(list,season){
+ const d=list?.dates??{},t=list?.times??{},ms=k=>Date.parse(d[k]+'T'+t[k]+':00Z');
+ if(list?.season!==season||!Number.isFinite(Date.parse(list.readAt))||!Object.values(d).every(v=>DAY.test(v)&&v.startsWith(String(season)))||!Object.values(t).every(v=>/^\d\d:\d\d$/.test(v)))refuse('next season’s dates');
+ if(d.ups_tag_deadline!==memorialDayMinus(season,4)||d.ups_rookieextension_deadline!==d.ups_tag_deadline||d.ups_rookie_draft!==memorialDayMinus(season,1)||d.ups_expired_rookie_auction_start!==memorialDayMinus(season,0))refuse('next season’s dates differ from the Memorial Day rules');
+ if(ms('ups_fa_auction_start')-ms('ups_last_day_for_cuts')!==48*3600e3)refuse('next season’s last cuts are not 48 hours before the auction');
+ if(!d.ups_contract_deadline||d.ups_contract_deadline<=d.ups_fa_auction_start)refuse('next season’s contract deadline');
+ return {on:k=>d[k],at:k=>t[k]??null};
+}
 export function reconcileCalendar(raw,pins=PINS){
- const {season}=pins,planned=plannedDates(raw.events,season);
+ const {season}=pins,coming=comingDates(raw.next,season+1),planned=plannedDates(raw.events,season);
  const fix=/^UPDATE league_events\s+SET date\s*=\s*'(\d{4}-\d\d-\d\d)'[\s\S]*?WHERE event\s*=\s*'preseason_extensiondeadline'\s+AND nfl_season = '(\d{4})'\s+AND date\s*=\s*'(\d{4}-\d\d-\d\d)';/m.exec(raw.correction);
  if(!fix||Number(fix[2])!==season||planned.get('preseason_extensiondeadline')!==fix[3])refuse('extension deadline correction');
  planned.set('preseason_extensiondeadline',fix[1]);
@@ -54,8 +65,8 @@ export function reconcileCalendar(raw,pins=PINS){
   row(season,'freeAgentAuction','recorded',free.start,free.end),row(season,'contractDeadline','set',contract.day,null,contract.time),
   row(season,'mymDeadline','set',planned.get('preseason_mymdeadline')??refuse('MYM deadline')),row(season,'extensionDeadline','set',planned.get('preseason_extensiondeadline')),
   row(season,'tradeDeadline','set',trade.day,null,trade.time),row(season,'playoffs1','set',week(15)),row(season,'playoffs2','set',week(16)),row(season,'finals','set',week(17)),
-  row(next,'tagDeadline','rule',memorialDayMinus(next,4)),row(next,'rookieDraft','rule',memorialDayMinus(next,1)),
-  ...['expiredRookieAuction','freeAgentAuction','contractDeadline','tradeDeadline'].map(k=>row(next,k,'unset'))];
+  ...[['tagDeadline','ups_tag_deadline'],['rookieDraft','ups_rookie_draft'],['expiredRookieAuction','ups_expired_rookie_auction_start'],['cutDeadline','ups_last_day_for_cuts'],['freeAgentAuction','ups_fa_auction_start'],['contractDeadline','ups_contract_deadline']]
+   .map(([k,e])=>row(next,k,'set',coming.on(e),null,coming.at(e))),row(next,'tradeDeadline','unset')];
  const dated=rows.filter(r=>r.start);
  if(dated.some((r,i)=>i&&r.start<dated[i-1].start)||dated.some(r=>r.end&&r.end<r.start))refuse('dates out of order');
  return {snapshotDate:pins.snapshotDate,rows};
@@ -67,5 +78,5 @@ export function readPinnedFile(cwd,pins,path,expected){
 }
 export function readTrackedCalendar(cwd,pins=PINS){
  const text=k=>readPinnedFile(cwd,pins,CALENDAR_SOURCES[k],pins.league[k]),snap=k=>JSON.parse(readPinnedFile(cwd,pins,pins.folder+'/'+k+'.json',pins.digests[k]));
- return reconcileCalendar({events:text('events'),correction:text('correction'),rules:text('rules'),reminders:JSON.parse(text('reminders')),transactions:snap('transactions'),draftResults:snap('draftResults')},pins);
+ return reconcileCalendar({next:JSON.parse(readFileSync(new URL('./next_season_dates.json',import.meta.url),'utf8')),events:text('events'),correction:text('correction'),rules:text('rules'),reminders:JSON.parse(text('reminders')),transactions:snap('transactions'),draftResults:snap('draftResults')},pins);
 }

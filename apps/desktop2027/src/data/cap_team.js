@@ -200,6 +200,7 @@ export function offseason(snapshot,team){
   tagDeadline:['Tag and rookie extension deadline',(!ahead?'Tags are optional: one for offense and one for defense, kickers and punters.':expiring.length?'Tags are optional: '+expiring.length+' of your expiring contracts can be tagged.':'None of your expiring contracts can be tagged.')+(rookies.length?' Rookie contracts you can extend until then: '+names(rookies).join(', ')+'.':'')],
   rookieDraft:['Rookie Draft',snapshot.draft?(picks.length?'Your picks: '+rounds.join(', ')+'.':'You hold no '+next+' picks.'):'Your picks aren’t available here yet.'],
   expiredRookieAuction:['Expired Rookie Auction','Rookie contracts that ran out and weren’t extended or tagged go here.'],
+  cutDeadline:['Last cuts before the auction','Cuts close 48 hours before the Free Agent Auction opens.'],
   freeAgentAuction:['Free Agent Auction','The cap limit applies again from here. A cut before it starts is charged to '+next+'; after it starts, to '+(next+1)+'.'],
   contractDeadline:['Contract deadline','Extensions, restructures and rookie options close.'+(later.length?' '+later.length+' of your players could use one.':'')]};
  const row=(key,title,detail,day,basis,time=null)=>({key,title,detail,day,basis:day?basis:'unset',time,days:day?days(day):null});

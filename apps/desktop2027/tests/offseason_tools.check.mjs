@@ -78,7 +78,7 @@ test('January 9: nothing dated is made up, days are counted, and next season’s
  for(const id of TEAMS){
   const t=officeTeam(s,id),rows=offseason(s,t);
   for(const r of rows)assert.equal(r.days,r.day?Math.round((Date.parse(r.day)-Date.parse(JAN))/864e5):null,r.key);
-  assert.equal(rows.find(r=>r.key==='rollForward').day,null);assert.equal(rows.find(r=>r.key==='contractDeadline').day,null);assert.equal(rows.find(r=>r.key==='opens').days,-1);
+  assert.equal(rows.find(r=>r.key==='rollForward').day,null);assert.equal(rows.find(r=>r.key==='contractDeadline').day,'2027-09-05','on the league calendar');assert.equal(rows.find(r=>r.key==='opens').days,-1);
   for(const r of t.rows){
    const has=k=>r.actions.find(a=>a.key===k);
    if(has('restructure')){restructures++;assert.equal(has('restructure').state,'now');assert.deepEqual(r.nextYears,r.years.slice(1));assert.ok(r.nextYears.length>=2&&r.status!=='taxi');assert.doesNotMatch(r.contract.contractStatus,/^(Rookie|Tag)/);}

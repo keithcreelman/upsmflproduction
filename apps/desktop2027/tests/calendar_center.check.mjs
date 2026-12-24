@@ -12,7 +12,8 @@ function raw(){
  const planned={ups_rookieextension_deadline:'2026-05-21',ups_contract_deadline:'2026-09-06',preseason_mymdeadline:'2026-09-24',preseason_extensiondeadline:'2026-10-07',ups_tag_deadline:'2026-05-21',ups_rookie_draft:'2026-05-24'};
  const sent=(event_key,deadline_date_et,deadline_time_et)=>({season:2026,league_id:'74598',test_flag:0,event_key,deadline_date_et,deadline_time_et});
  const tx=(type,when)=>({type,timestamp:at(when)});
- return {events:Object.entries(planned).map(([k,d])=>`INSERT INTO league_events (event, date, nfl_season) VALUES ('${k}', '${d}', '2026');`).join('\n'),
+ return {next:{season:2027,readAt:'2026-12-24T20:50:00Z',dates:{ups_rookieextension_deadline:'2027-05-27',ups_tag_deadline:'2027-05-27',ups_rookie_draft:'2027-05-30',ups_expired_rookie_auction_start:'2027-05-31',ups_last_day_for_cuts:'2027-07-29',ups_fa_auction_start:'2027-07-31',ups_contract_deadline:'2027-09-05'},times:{ups_expired_rookie_auction_start:'06:00',ups_last_day_for_cuts:'12:00',ups_fa_auction_start:'12:00'}},
+  events:Object.entries(planned).map(([k,d])=>`INSERT INTO league_events (event, date, nfl_season) VALUES ('${k}', '${d}', '2026');`).join('\n'),
   correction:"UPDATE league_events\n   SET date        = '2026-10-08',\n       source = 'x'\n WHERE event      = 'preseason_extensiondeadline'\n   AND nfl_season = '2026'\n   AND date       = '2026-10-07';",
   reminders:{reminders:[sent('rookie_extensions_and_tags','2026-05-21','23:59'),sent('contract_deadline','2026-09-06','23:59'),sent('trade_deadline','2026-11-25','20:00')]},
   rules:'| 15 | Thu | **2026-12-17** (x) |\n| 16 | Thu | **2026-12-24** (x) |\n| 17 | Thu | **2026-12-31** (x) |',
@@ -25,13 +26,15 @@ test('calendar: recorded auctions, sent deadlines, rule dates and dates nobody h
  assert.deepEqual(find(2026,'expiredRookieAuction'),{season:2026,key:'expiredRookieAuction',basis:'recorded',start:'2026-05-25',end:'2026-05-29',time:null});
  assert.deepEqual([find(2026,'freeAgentAuction').start,find(2026,'freeAgentAuction').end],['2026-07-25','2026-08-04']);
  assert.equal(find(2026,'extensionDeadline').start,'2026-10-08');assert.equal(find(2026,'tradeDeadline').time,'20:00');
- assert.deepEqual([find(2027,'tagDeadline').start,find(2027,'rookieDraft').start,find(2027,'rookieDraft').basis],['2027-05-27','2027-05-30','rule']);
- assert.ok(['expiredRookieAuction','freeAgentAuction','contractDeadline','tradeDeadline'].every(k=>find(2027,k).basis==='unset'&&find(2027,k).start===null));
+ assert.deepEqual([find(2027,'tagDeadline').start,find(2027,'rookieDraft').start,find(2027,'rookieDraft').basis],['2027-05-27','2027-05-30','set']);
+ assert.deepEqual(['expiredRookieAuction','cutDeadline','freeAgentAuction','contractDeadline'].map(k=>[find(2027,k).start,find(2027,k).time]),[['2027-05-31','06:00'],['2027-07-29','12:00'],['2027-07-31','12:00'],['2027-09-05',null]]);
+ assert.deepEqual([find(2027,'tradeDeadline').basis,find(2027,'tradeDeadline').start],['unset',null]);assert.equal(find(2026,'cutDeadline'),undefined);
 });
 test('calendar refuses sources that disagree instead of choosing one',()=>{
  for(const mutate of [r=>r.reminders.reminders[1].deadline_date_et='2026-09-05',r=>r.reminders.reminders.push({...r.reminders.reminders[2],deadline_time_et:'12:00'}),r=>r.reminders.reminders.pop(),r=>r.correction='',
   r=>r.draftResults.draftResults.draftUnit.draftPick[0].timestamp=at('2026-05-23T22:00:00Z'),r=>r.transactions.transactions.transaction.push({type:'TRADE',timestamp:at('2026-11-26T01:01:00Z')}),
-  r=>r.transactions.transactions.transaction.splice(0,2),r=>r.rules=r.rules.replace('2026-12-24','unknown')]){const r=raw();mutate(r);assert.throws(()=>reconcileCalendar(r,P),/refused/);}
+  r=>r.transactions.transactions.transaction.splice(0,2),r=>r.rules=r.rules.replace('2026-12-24','unknown'),r=>delete r.next,r=>r.next.season=2026,r=>r.next.dates.ups_expired_rookie_auction_start='2027-05-29',r=>r.next.dates.ups_last_day_for_cuts='2027-07-28',r=>r.next.times.ups_fa_auction_start='13:00',
+  r=>r.next.dates.ups_tag_deadline='2027-05-26',r=>r.next.dates.ups_contract_deadline='2027-07-30']){const r=raw();mutate(r);assert.throws(()=>reconcileCalendar(r,P),/refused/);}
 });
 test('Memorial Day rule and Eastern dates',()=>{
  assert.equal(memorialDayMinus(2026,0),'2026-05-25');assert.equal(memorialDayMinus(2027,0),'2027-05-31');assert.equal(memorialDayMinus(2028,1),'2028-05-28');
@@ -41,7 +44,7 @@ test('Memorial Day rule and Eastern dates',()=>{
 });
 test('calendar view: grouped against the snapshot date; an event that day is still coming up',()=>{
  const c=reconcileCalendar(raw(),P),g=calendarGroups(c);
- assert.deepEqual(g.next.map(r=>r.key),['playoffs2','finals','tagDeadline','rookieDraft']);assert.equal(g.unset.length,4);assert.equal(g.past[0].key,'playoffs1');
+ assert.deepEqual(g.next.map(r=>r.key),['playoffs2','finals','tagDeadline','rookieDraft','expiredRookieAuction','cutDeadline','freeAgentAuction','contractDeadline']);assert.deepEqual(g.unset.map(r=>r.key),['tradeDeadline']);assert.equal(g.past[0].key,'playoffs1');
  assert.equal(calendarGroups({...c,snapshotDate:'2026-12-24'}).next[0].key,'playoffs2');
  assert.match(nextLeagueDate(c),/round 2.*Thu, Dec 24, 2026$/);assert.equal(nextLeagueDate(undefined),null);assert.equal(whenLabel(g.unset[0]),'Not set');
 });

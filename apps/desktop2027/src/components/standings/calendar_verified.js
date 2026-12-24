@@ -3,7 +3,7 @@ import {h} from '../../lib/dom.js';
 import {todayOr} from '../../data/today.js';
 import {TIERS} from '../../core/tier.js';
 import {snapshotDateLabel,weekdayDateLabel,easternTimeLabel,etParts,DAYS} from '../../format/index.js';
-export const EVENT_NAMES=Object.freeze({tagDeadline:'Tag and rookie extension deadline',rookieDraft:'Rookie Draft',expiredRookieAuction:'Expired Rookie Auction',freeAgentAuction:'Free Agent Auction',contractDeadline:'Contract deadline',mymDeadline:'Preseason MYM deadline',extensionDeadline:'Preseason extension deadline',tradeDeadline:'Trade deadline',playoffs1:'Playoffs, round 1 · Week 15 begins',playoffs2:'Playoffs, round 2 · Week 16 begins',finals:'Bracket finals · Week 17 begins'});
+export const EVENT_NAMES=Object.freeze({tagDeadline:'Tag and rookie extension deadline',rookieDraft:'Rookie Draft',expiredRookieAuction:'Expired Rookie Auction',cutDeadline:'Last cuts before the Free Agent Auction',freeAgentAuction:'Free Agent Auction',contractDeadline:'Contract deadline',mymDeadline:'Preseason MYM deadline',extensionDeadline:'Preseason extension deadline',tradeDeadline:'Trade deadline',playoffs1:'Playoffs, round 1 · Week 15 begins',playoffs2:'Playoffs, round 2 · Week 16 begins',finals:'Bracket finals · Week 17 begins'});
 const RULES={expiredRookieAuction:'Around Memorial Day weekend',freeAgentAuction:'Usually the last weekend of July',contractDeadline:'Last Sunday before NFL Week 1',tradeDeadline:'Set on the MFL league calendar'};
 export function whenLabel(r){
  if(!r.start)return 'Not set';

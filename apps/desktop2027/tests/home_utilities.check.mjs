@@ -14,9 +14,10 @@ test('league dates: soonest first, days counted by the calendar, expected dates 
  // the league's own dates, typed in; days are counted here from whole days, not with the page's code. The copy's date moves every time it is refreshed
  const at=S.calendar.snapshotDate,days=d=>Math.round((Date.UTC(...d.split('-').map((n,i)=>i===1?n-1:+n))-Date.UTC(...at.split('-').map((n,i)=>i===1?n-1:+n)))/864e5);
  assert.equal(Date.UTC(2027,4,27)-Date.UTC(2026,11,22),156*864e5,'9+31+28+31+30+27');
- const {rows,unset}=upcoming(S.calendar),due=[['playoffs2','2026-12-24',false],['finals','2026-12-31',false],['tagDeadline','2027-05-27',true],['rookieDraft','2027-05-30',true]];
- assert.deepEqual(rows.map(r=>[r.key,r.left,r.expected]),due.filter(([,d])=>d>=at).map(([k,d,e])=>[k,days(d),e]));
- assert.ok(unset.includes('Free Agent Auction'));assert.deepEqual([0,1,5].map(daysLeft),['Today','Tomorrow','In 5 days']);
+ const {rows,unset}=upcoming(S.calendar),due=[['playoffs2','2026-12-24',false],['finals','2026-12-31',false],['tagDeadline','2027-05-27',false],['rookieDraft','2027-05-30',false],['expiredRookieAuction','2027-05-31',false],['cutDeadline','2027-07-29',false]];
+ assert.deepEqual(rows.map(r=>[r.key,r.left,r.expected]),due.filter(([,d])=>d>=at).slice(0,4).map(([k,d,e])=>[k,days(d),e]));
+ const guess=upcoming({snapshotDate:at,rows:[{season:2028,key:'rookieDraft',basis:'rule',start:'2028-05-28',end:null,time:null}]});assert.equal(guess.rows[0].expected,true,'a date from the rule alone is marked expected');
+ assert.deepEqual(unset,['Trade deadline']);assert.deepEqual([0,1,5].map(daysLeft),['Today','Tomorrow','In 5 days']);
  const run=upcoming({snapshotDate:'2026-07-27',rows:[{season:2026,key:'freeAgentAuction',basis:'recorded',start:'2026-07-25',end:'2026-08-04',time:null}]});assert.equal(run.rows[0].text,'Under way');
 });
 test('my starters: 18 with this week’s points while games are on, else the newest finished week; a missing score stays missing',()=>{

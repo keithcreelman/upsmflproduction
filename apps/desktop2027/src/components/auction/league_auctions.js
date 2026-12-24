@@ -41,7 +41,7 @@ const playerCell=(r,snapshot)=>h('span',{class:'dr-player'},r.pos?PositionChip(r
 const nowCell=r=>!r.player?none('Not listed'):!r.player.franchiseId?none('Free agent'):r.player.franchiseId===r.franchiseId?'Same team':team(r.player.franchiseId);
 const contractCell=r=>r.player?.franchiseId?contractText(r.player.contract):none('None');
 
-const DATES=['tagDeadline','rookieDraft','expiredRookieAuction','freeAgentAuction','contractDeadline'];
+const DATES=['tagDeadline','rookieDraft','expiredRookieAuction','cutDeadline','freeAgentAuction','contractDeadline'];
 function Prepare(snapshot,id){
  const season=snapshot.season+1,rows=DATES.map(key=>({key,row:snapshot.calendar?.rows.find(r=>r.season===season&&r.key===key)??null,last:snapshot.calendar?.rows.find(r=>r.season===snapshot.season&&r.key===key)??null}));
  const standing=ids.map(f=>teamStanding(snapshot,f)),mine=standing.find(s=>s.franchiseId===id),room=c=>isAmount(c.room)&&!c.missing.length?c.room:null;
