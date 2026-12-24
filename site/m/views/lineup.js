@@ -62,12 +62,15 @@
     }
   }
   // The best lineup by projection as a draft to review: { draft } or { why }. site/shared/lineup_flex.js does the choosing. Nothing is sent.
-  function optimalDraft(rows, draft) {
+  // Who has started is worked out at the tap, never taken from the rows on screen: nothing redraws this screen at a kickoff. And it is the lineup
+  // MFL holds that counts (lineupBaseSig): a player added here but never sent can't come in once his game starts, and one taken out here but
+  // never sent is still starting.
+  function optimalDraft(draft) {
     var why = FLEX ? optimalNotReady() : "Optimal didn’t load. Reload the page and try again.";
     if (why) return { why: why };
-    var byId = rowsById(rows), now = {};
+    var rows = buildRows(), byId = rowsById(rows), now = {};
     SLOTS.forEach(function (s) { if (draft[s.id]) now[draft[s.id]] = 1; });
-    var started = Object.keys(now).filter(function (pid) { return byId[pid] && byId[pid].locked; }).map(function (pid) { return byId[pid]; });
+    var started = String(M.state.lineupBaseSig || "").split(",").filter(function (pid) { return byId[pid] && byId[pid].locked; }).map(function (pid) { return byId[pid]; });
     var best = FLEX.optimal(SLOTS, rows.filter(function (r) { return r.eligible && !r.locked; }).map(function (r) {
       return { id: r.id, group: r.group, value: projFor(r.id), now: !!now[r.id] };
     }), started);
@@ -615,6 +618,7 @@
     var wk = M.state.lineupWeek;
     if (!wk || M.state.lineupKickoffsFor === wk) return;
     M.state.lineupKickoffsFor = wk;
+    M.state.lineupKickoffs = null;   // another week's times would read everyone as locked
     fetch(API.mflExportUrl("nflSchedule", { W: wk }), { mode: "cors", credentials: "omit" })
       .then(function (r) { return r.json(); })
       .then(function (j) { if (M.state.lineupKickoffsFor !== wk) return; M.state.lineupKickoffs = (LS && LS.parseKickoffs(j)) || {}; renderRoute(); })
@@ -926,7 +930,7 @@
     }
     var af = document.getElementById("ups-m-lu-autofill");
     if (af) af.addEventListener("click", function () {
-      var best = optimalDraft(rows, draft);
+      var best = optimalDraft(draft);
       if (best.why) {   // the lineup on screen stays exactly as it is; a read that failed is asked for again
         M.state.lineupMessage = { kind: "info", text: best.why };
         retryOptimalReads();
@@ -943,7 +947,7 @@
     // already-kicked-off player would leave his slot empty with no legal way
     // to refill it (canon §B4).
     if (clr) clr.addEventListener("click", function () {
-      M.state.lineupSlots = FO.lockedDraftEntries(draft, rowsById(rows));
+      M.state.lineupSlots = FO.lockedDraftEntries(draft, rowsById(buildRows()));   // who is locked now, not when the screen was drawn
       M.state.lineupSeed = "user";
       M.state.lineupMessage = null;
       renderRoute();

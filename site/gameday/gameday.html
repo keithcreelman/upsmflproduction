@@ -754,18 +754,22 @@
   // this week's projections (MFL's default list rolls to NEXT week once this week's first game starts). "" = ready, else what to tell the owner.
   function optimalNotReady() {
     if (!STATE.lineupWeek || !STATE.liveWeek) return "This week hasn’t loaded yet. Reload the page, then try Optimal again.";
-    if (!STATE.kickoffs || !Object.keys(STATE.kickoffs).length) return "Game times haven’t loaded, so Optimal can’t tell who is locked. Try again in a moment.";
+    if (!STATE.kickoffs || !Object.keys(STATE.kickoffs).length || STATE.liveWeek !== STATE.lineupWeek) return "Game times haven’t loaded, so Optimal can’t tell who is locked. Try again in a moment.";
     if (!STATE.proj || !Object.keys(STATE.proj).length || STATE.projWeek !== STATE.lineupWeek) return "Week " + STATE.lineupWeek + " projections haven’t loaded. Try Optimal again in a moment.";
     return "";
   }
   // The best lineup by projection as a draft to review: { draft } or { why }. site/shared/lineup_flex.js does the choosing, the same engine as the
   // phone apps: a started player stays a starter but isn't tied to the slot he is shown in. Nothing is sent.
-  function autoFill(rows, currentDraft, byId) {
+  // Who has started is worked out at the tap, never taken from the rows on screen: nothing redraws the lineup at a kickoff. And it is the lineup MFL
+  // holds that counts (STATE.savedStarters): a player added here but never sent can't come in once his game starts, and one taken out here but
+  // never sent is still starting.
+  function autoFill(currentDraft) {
     var why = FLEX ? optimalNotReady() : "Optimal didn’t load. Reload the page and try again.";
     if (why) return { why: why };
-    var now = {};
+    var rows = buildRows(), byId = {}, now = {};
+    rows.forEach(function (r) { byId[r.id] = r; });
     SLOTS.forEach(function (sl) { if (currentDraft && currentDraft[sl.id]) now[currentDraft[sl.id]] = 1; });
-    var started = Object.keys(now).filter(function (pid) { return byId[pid] && byId[pid].locked; }).map(function (pid) { return { id: pid, group: posGroup(byId[pid].pos) }; });
+    var started = (STATE.savedStarters || []).filter(function (pid) { return byId[pid] && byId[pid].locked; }).map(function (pid) { return { id: pid, group: posGroup(byId[pid].pos) }; });
     var best = FLEX.optimal(SLOTS, rows.filter(function (r) { return eligibleRow(r) && !r.locked; }).map(function (r) {
       return { id: r.id, group: posGroup(r.pos), value: projFor(r.id), now: !!now[r.id] };
     }), started);
@@ -1180,6 +1184,7 @@
       .then(function (j) {
         if (j && j.known === true && Object.prototype.toString.call(j.starters) === "[object Array]" && j.starters.length) {
           STATE.slots = slotsFromStarters(rows, j.starters); STATE.slotsEdited = false;
+          STATE.savedStarters = SLOTS.map(function (sl) { return STATE.slots[sl.id]; }).filter(Boolean);
           STATE.lineupRead = "ok";
           // Which source answered — "mfl_player_status" (the lineup MFL is
           // holding, however it was set) or "ledger" (our echo of what THIS app
@@ -1190,7 +1195,7 @@
         } else if (j && j.state === "no_record") {
           // MFL itself reports no lineup submitted for this week (all R). Still
           // no auto-fill: Optimal stays an explicit choice, never a default.
-          STATE.lineupRead = "norecord";
+          STATE.lineupRead = "norecord"; STATE.savedStarters = [];
           STATE.lineupSource = (j && j.source) || "";
           // MFL says there is no lineup, yet WE have a record of submitting one
           // for this week. Worth saying out loud instead of dropping: it means
@@ -1390,7 +1395,7 @@
     });
     var af = document.getElementById("gd-autofill");
     if (af) af.addEventListener("click", function () {
-      var best = autoFill(rows, draft, byId);
+      var best = autoFill(draft);
       if (best.why) { STATE.message = { kind: "info", text: best.why }; retryOptimalReads(); rerender(); return; }   // the lineup on screen stays as it is
       STATE.slots = best.draft; STATE.slotsEdited = false; STATE.message = null; rerender();
     });
@@ -1398,7 +1403,7 @@
     // Clear keeps only the LOCKED slots -- wiping one out from under an
     // already-kicked-off player would leave his slot empty with no legal way
     // to refill it (canon §B4: he can't come back OR be replaced).
-    if (clr) clr.addEventListener("click", function () { STATE.slots = lockedDraftEntries(draft, byId); STATE.slotsEdited = false; STATE.message = null; rerender(); });
+    if (clr) clr.addEventListener("click", function () { var nowBy = {}; buildRows().forEach(function (r) { nowBy[r.id] = r; }); STATE.slots = lockedDraftEntries(draft, nowBy); STATE.slotsEdited = false; STATE.message = null; rerender(); });
     var sub = document.getElementById("gd-submit");
     if (sub) sub.addEventListener("click", submitLineup);
   }
@@ -1490,6 +1495,7 @@
       .then(function (resp) {
         if (resp.body && resp.body.ok) {
           STATE.message = { kind: "ok", text: "Lineup saved to MFL ✓" };
+          STATE.savedStarters = starters;
           // What's on screen IS now the submitted lineup — say so, instead of
           // leaving the "nothing pre-filled" note contradicting the ✓.
           STATE.lineupRead = "ok";

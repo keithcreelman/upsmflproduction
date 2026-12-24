@@ -81,33 +81,66 @@ test("no projection ranks after every known number, a negative one too; a positi
 });
 
 // ── the two screens' own code ──
-const TEAM = Object.fromEntries(FULL.map((p) => [p.id, p.id.toUpperCase()])), BEFORE = Date.now() / 1000 - 3600, LATER = BEFORE + 9e5;
 const DRAFT = { QB1: "q1", RB1: "r1", RB2: "r2", WR1: "w2", WR2: "w3", TE1: "t1", OF1: "r3", OF2: "w1", SF1: "q2", PK1: "k1", PN1: "p1", DL1: "d1", DL2: "d2", LB1: "l1", LB2: "l2", DB1: "b1", DB2: "b2", DF1: "b3" };
-const rowsFor = () => FULL.map((p) => ({ id: p.id, name: p.id, pos: p.group, group: p.group, team: TEAM[p.id], eligible: true, locked: p.id === "w1" })).concat([{ id: "late", name: "late", pos: "RB", group: "RB", team: "LATE", eligible: true, locked: true }]);   // "late": a bench RB whose game has started, the best number of all
-const kicks = Object.fromEntries(FULL.map((p) => [TEAM[p.id], p.id === "w1" ? BEFORE : LATER])), proj = { ...Object.fromEntries(FULL.map((p) => [p.id, p.value])), late: 40 };
+// The screen's own rows, lock check and button code, over a made-up roster and a clock the test can move. "late": a bench RB whose game has started, the best number of all.
+const ROSTER = FULL.concat([{ id: "late", group: "RB" }]), NOW = Date.now() / 1000, BEFORE = NOW - 3600, LATER = NOW + 9e5, SAVED = Object.values(DRAFT);
+const teamOf = (id) => id.toUpperCase(), kicks = { ...Object.fromEntries(FULL.map((p) => [teamOf(p.id), p.id === "w1" ? BEFORE : LATER])), LATE: BEFORE }, proj = { ...Object.fromEntries(FULL.map((p) => [p.id, p.value])), late: 40 };
+const player = (id) => ({ id, name: id, position: ROSTER.find((p) => p.id === id).group, team: teamOf(id) }), roster = () => ROSTER.map((p) => ({ id: p.id, status: "ROSTER", contractYear: "2" }));
+const buttonOf = (src, id) => { const at = src.indexOf('getElementById("' + id + '")'); return src.slice(at, src.indexOf("var clr", at)); };
+function screenOf(src, id, names, state, api) {
+  const c = sandbox(FLEX_JS, read("site/m/front_office_lineup.js")); Object.assign(c, { SLOTS, FLEX: c.UPS_LINEUP_FLEX, FO: c.UPS_FRONT_OFFICE_LINEUP, CLOCK: NOW * 1000, sent: [], ...api(c) });
+  c.document = { getElementById: () => ({ addEventListener: (e, f) => { c.TAP = f; } }) };
+  vm.runInContext("Date.now = function(){ return CLOCK; }; function s(v){return v==null?'':String(v).trim();}" + names.map((n) => fnOf(src, n)).join("\n"), c);
+  const st = c.STATE || c.M.state; Object.assign(st, state);
+  // open(draft): draw the screen, as the page does; tap(): the button, any time after
+  return { set: (o) => Object.assign(st, o), at: (sec) => { c.CLOCK = sec * 1000; }, state: st, open(draft = DRAFT) { c.draft = { ...draft }; c.rows = c.buildRows(); c.byId = byId(c.rows); vm.runInContext("var af = document." + buttonOf(src, id), c); return this; },
+    tap() { c.TAP(); const r = st.lineupSlots || st.slots, m = st.lineupMessage || st.message; return plain({ draft: r, why: m ? m.text : "" }); } };
+}
 const byId = (rows) => Object.fromEntries(rows.map((r) => [r.id, r]));
-const phone = () => { const c = sandbox(FLEX_JS); c.SLOTS = SLOTS; c.FLEX = c.UPS_LINEUP_FLEX; c.M = { state: { lineupWeek: 16, lineupWeekFromWorker: true, lineupKickoffs: kicks, lineupKickoffsFor: 16, lineupProjWeek: 16, proj } };
-  vm.runInContext("function projFor(id){var v=M.state.proj[id];return v==null?null:v;} function projLoaded(){return Object.keys(M.state.proj).length>0;}" + ["rowsById", "optimalNotReady", "optimalDraft"].map((n) => fnOf(MOBILE, n)).join("\n"), c); return { set: (o) => Object.assign(c.M.state, o), go: () => { const r = rowsFor(); return plain(c.optimalDraft(r, DRAFT)); } }; };
-const gameDay = () => { const c = sandbox(FLEX_JS); c.SLOTS = SLOTS; c.FLEX = c.UPS_LINEUP_FLEX; c.STATE = { lineupWeek: 16, liveWeek: 16, kickoffs: kicks, projWeek: 16, proj };
-  vm.runInContext("function s(v){return v==null?'':String(v).trim();}" + ["projFor", "posGroup", "eligibleRow", "optimalNotReady", "autoFill"].map((n) => fnOf(GD, n)).join("\n"), c); return { set: (o) => Object.assign(c.STATE, o), go: () => { const r = rowsFor(); return plain(c.autoFill(r, DRAFT, byId(r))); } }; };
+const phone = () => screenOf(MOBILE, "ups-m-lu-autofill", ["rowsById", "isKickedOff", "buildRows", "optimalNotReady", "optimalDraft"],
+  { viewerFranchiseId: "0001", lineupWeek: 16, lineupWeekFromWorker: true, lineupKickoffs: kicks, lineupKickoffsFor: 16, lineupProjWeek: 16, proj, lineupBaseSig: SAVED.slice().sort().join(",") },
+  (c) => ({ M: { state: {} }, U: { safeStr: (v) => (v == null ? "" : String(v)) }, DATA: { getRosterFor: roster, playerById: player }, nameFor: (p) => p.name, byeWeekFor: () => 0, renderRoute() {}, retryOptimalReads() {}, projFor: (id) => c.M.state.proj[id] ?? null, projLoaded: () => Object.keys(c.M.state.proj).length > 0 }));
+const gameDay = () => screenOf(GD, "gd-autofill", ["projFor", "posGroup", "eligibleRow", "isKickedOff", "buildRows", "optimalNotReady", "autoFill"],
+  { lineupWeek: 16, liveWeek: 16, kickoffs: kicks, projWeek: 16, proj, savedStarters: SAVED },
+  () => ({ STATE: {}, LS: { injuryStatusFor: () => "", injuryLabelFor: () => "" }, CTX: {}, getMyRoster: roster, playerById: player, nameFromMfl: (n) => n, injIS: () => null, lineupInjOpts: () => ({}), isOnBye: () => 0, rerender() {}, retryOptimalReads() {} }));
 for (const [name, make, bad] of [
   ["phone app", phone, [[{ lineupKickoffs: undefined }, /Game times/], [{ lineupKickoffs: {} }, /Game times/], [{ lineupKickoffsFor: 17 }, /Game times/], [{ lineupProjWeek: 17 }, /Week 16 projections/], [{ proj: {} }, /projections/], [{ lineupWeekFromWorker: false }, /This week/]]],
-  ["Game Day", gameDay, [[{ kickoffs: undefined }, /Game times/], [{ kickoffs: {} }, /Game times/], [{ projWeek: 17 }, /Week 16 projections/], [{ proj: {} }, /projections/], [{ liveWeek: null }, /This week/]]]]) {
+  ["Game Day", gameDay, [[{ kickoffs: undefined }, /Game times/], [{ kickoffs: {} }, /Game times/], [{ projWeek: 17 }, /Week 16 projections/], [{ proj: {} }, /projections/], [{ liveWeek: null }, /This week/], [{ liveWeek: 15 }, /Game times/]]]]) {
   test(name + ": the same best lineup, and Optimal waits (changing nothing) while the week, game times or projections are missing or another week's", () => {
-    const ok = make().go(); t.ok(!ok.why, ok.why); const ids = Object.values(ok.draft); t.ok(ids.includes("w1") && ids.includes("r4") && !ids.includes("w3"), ids.join()); t.ok(!ids.includes("late"), "a bench player whose game has started never comes in"); t.equal(ids.length, 18);
-    for (const [state, why] of bad) { const x = make(); x.set(state); const r = x.go(); t.ok(!r.draft, JSON.stringify(state)); t.match(r.why, why); }
+    const ok = make().open().tap(); t.equal(ok.why, ""); const ids = Object.values(ok.draft); t.ok(ids.includes("w1") && ids.includes("r4") && !ids.includes("w3"), ids.join()); t.ok(!ids.includes("late"), "a bench player whose game has started never comes in"); t.equal(ids.length, 18);
+    for (const [state, why] of bad) { const x = make(); x.set(state); const r = x.open().tap(); t.ok(!r.draft, JSON.stringify(state)); t.match(r.why, why); }
+  });
+  test(name + ": who has started is decided at the tap, not when the screen was drawn", () => {
+    // Drawn before the 1:00 games, tapped after them, nothing redrawn in between. w3 (5.0) starts and r4 (7.0) and k2 don't.
+    const one = NOW + 600, x = make(); x.set(name === "phone app" ? { lineupKickoffs: { ...kicks, W3: one, R4: one } } : { kickoffs: { ...kicks, W3: one, R4: one } }); x.open();
+    const early = Object.values(x.tap().draft); t.ok(early.includes("r4") && !early.includes("w3"), "before kickoff the better RB plays");
+    const y = make(); y.set(name === "phone app" ? { lineupKickoffs: { ...kicks, W3: one, R4: one } } : { kickoffs: { ...kicks, W3: one, R4: one } }); y.open(); y.at(one + 60);
+    const late = Object.values(y.tap().draft); t.ok(late.includes("w3"), "a starter whose game began after the screen was drawn stays"); t.ok(!late.includes("r4"), "a bench player whose game began after it never comes in");
+  });
+  test(name + ": the lineup MFL holds decides who has started, not changes that were never sent", () => {
+    // MFL has w1 starting and "late" on the bench. On screen, unsent, the owner swapped them. Both games have started.
+    const x = make(), r = Object.values(x.open({ ...DRAFT, OF2: "late" }).tap().draft); t.ok(r.includes("w1"), "still starting on MFL"); t.ok(!r.includes("late"), "never sent, so he can't come in"); t.equal(r.length, 18);
+    const none = make(); none.set(name === "phone app" ? { lineupBaseSig: "" } : { savedStarters: [] }); const n = Object.values(none.open({}).tap().draft); t.ok(!n.includes("w1") && !n.includes("late"), "no lineup on MFL: nobody whose game has started"); t.ok(n.length >= 17);
   });
 }
 test("Optimal only changes the draft on screen: neither button's code can send a lineup", () => {
-  const near = (src, id) => { const at = src.indexOf('getElementById("' + id + '")'); return src.slice(at, src.indexOf("var clr", at)); };
   for (const [src, id, submit] of [[MOBILE, "ups-m-lu-autofill", "handleSubmit"], [GD, "gd-autofill", "submitLineup"]]) {
-    const code = near(src, id); t.ok(code.length > 80 && code.length < 1200, "found the button's code"); t.ok(!code.includes(submit)); t.ok(!/fetch\(|submit-lineup|\.click\(/.test(code));
+    const code = buttonOf(src, id); t.ok(code.length > 80 && code.length < 1200, "found the button's code"); t.ok(!code.includes(submit)); t.ok(!/fetch\(|submit-lineup|\.click\(/.test(code));
     t.match(code, /if \(best\.why\)[\s\S]*return;/, "a refusal returns before the draft is touched");
   }
   t.ok(!/fetch|submit/i.test(fnOf(FLEX_JS, "optimal")));
 });
 test("one suggestion at a time: an owner can undo any single change and the rest of the lineup is still legal to edit", () => {
-  const r = phone().go().draft, group = Object.fromEntries(FULL.map((p) => [p.id, p.group])), slot = Object.keys(r).find((k) => r[k] === "r4");
+  const r = phone().open().tap().draft, group = Object.fromEntries(FULL.map((p) => [p.id, p.group])), slot = Object.keys(r).find((k) => r[k] === "r4");
   t.ok(legal({ ...r, [slot]: "w3" }, group), "the owner puts his WR back instead of the suggested RB");
+});
+test("phone app: when the week moves, last week's kickoffs are dropped at once, not used until the new ones land", () => {
+  const c = vm.createContext({ M: { state: { lineupWeek: 17, lineupKickoffsFor: 16, lineupKickoffs: kicks } }, API: { mflExportUrl: () => "u" }, LS: null, loadByes() {}, renderRoute() {}, fetch: () => new Promise(() => {}) });
+  vm.runInContext(fnOf(MOBILE, "loadKickoffs") + "loadKickoffs();", c); t.equal(c.M.state.lineupKickoffsFor, 17); t.ok(!c.M.state.lineupKickoffs, "the button then says the game times haven't loaded");
+});
+test("Game Day: what MFL holds is recorded when the lineup is read and when a lineup is accepted, never when one is refused", () => {
+  const readBack = fnOf(GD, "loadCurrentLineup"), send = fnOf(GD, "submitLineup");
+  t.match(readBack, /STATE\.savedStarters = SLOTS\.map/); t.match(readBack, /lineupRead = "norecord"; STATE\.savedStarters = \[\]/);
+  t.equal(send.split("STATE.savedStarters").length, 2); t.ok(send.indexOf("STATE.savedStarters = starters") > send.indexOf("resp.body.ok") && send.indexOf("STATE.savedStarters = starters") < send.indexOf("} else {"));
 });
 await run("lineup_optimal");
