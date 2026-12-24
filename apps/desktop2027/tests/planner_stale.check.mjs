@@ -2,7 +2,7 @@
 // never changed. Made-up players only; no network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {make,known} from '../src/data/planner.js';
+import {make,known,LIM} from '../src/data/planner.js';
 import {plannerInputs} from '../src/data/planner_inputs.js';
 import {planBook,fromOlder} from '../src/data/plans.js';
 import {createStore} from '../src/core/store.js';
@@ -67,6 +67,56 @@ test('stale: any trade, cut, new salary or new charge is found, on every made-up
  }
 });
 
+// ---- a limit passed since the save ----
+const loadedTeam=(n,o={})=>[...Array.from({length:n},(_,i)=>[String(100+i),deal([8000,12000],{ld:1})]),['3',deal([10000,10000,10000])],...(o.extra??[])];
+const again=(team,change,moves)=>{const s=make(world(team)).capture({moves}),D=world(team);change(D);return {s,c:make(D).recheck(s)};},lines=r=>r.c.found.map(f=>f.x).join(' | ');
+test('stale: a limit the plan passes now is reported: mid-year deals used since',()=>{
+ const team=[['1',deal([7000],{cs:'Vet-WW',mym:1}),{win:[['mym',NOW+864e5,null]]}]],r=again(team,D=>{D.used.mym[MINE]=4;},[{k:'mym',id:'1',years:2}]);assert.deepEqual(r.s.res.stop,[]);assert.match(lines(r),/5 mid-year deals this season\. A team gets 4/);
+ const D=world(team);D.used.mym[MINE]=3;assert.deepEqual(make(D).recheck(r.s).found,[],'four is allowed');
+});
+test('stale: a limit the plan passes now is reported: a contract became loaded, or a three-year deal was signed',()=>{
+ const r=again(loadedTeam(4,{extra:[['5',deal([10000,10000])]]}),D=>{D.x['5'].ld=1;},[rs('3',8000,12000)]);assert.deepEqual(r.s.res.stop,[]);assert.match(lines(r),/6 loaded contracts in 2027\. The most allowed is 5/);
+ const six=Array.from({length:6},(_,i)=>[String(200+i),deal([3000,3000,3000])]),none=again([...six,['5',deal([3000,3000])]],D=>{D.x['5']=deal([3000,3000,3000]);},[]);
+ assert.match(lines(none),/The team has 7 three-year contracts in 2026.*The most allowed is 6/,'even when no move in the plan caused it');
+});
+test('stale: 2026 room that changed is reported, and so is a season now over the cap',()=>{
+ const team=[['r',deal([3000,3000],{rk:1,cs:'Rookie-Draft'}),{st:'TAXI_SQUAD'}]],r=again(team,D=>{D.room[MINE]=1000;},[{k:'up',id:'r'}]);
+ assert.match(lines(r),/2026 room was \$200,000\. Now \$1,000/);assert.match(lines(r),/2026 is \$2,000 over the cap after Player r/);
+ const D=world(team);D.room[MINE]=null;assert.match(make(D).recheck(r.s).found.map(f=>f.x).join(),/2026 room was \$200,000\. Now not known/);
+});
+test('stale: more than ten on taxi, too many or too few players since the save are reported',()=>{
+ const taxi=n=>Array.from({length:n},(_,i)=>[String(300+i),deal([2000,2000],{rk:1,cs:'Rookie-Draft'}),{st:'TAXI_SQUAD',pos:'LB'}]);
+ const s=make(world(taxi(10))).capture({moves:[]});assert.match(make(world(taxi(11))).recheck(s).found.map(f=>f.x).join(' | '),/11 on the taxi squad/);
+ const small=make(world([],{filler:26})),big=make(world([],{filler:31})),even=make(world([])).capture({moves:[]});
+ assert.match(small.recheck(even).found.map(f=>f.x).join(' | '),/The team has 26 on the active roster this season.*needs 27/);assert.match(big.recheck(even).found.map(f=>f.x).join(' | '),/The team has 31 on the active roster this season.*most allowed is 30/);
+});
+test('stale: a limit already passed when it was saved is not news',()=>{
+ const team=loadedTeam(5),r=again(team,()=>{},[rs('3',8000,12000)]);assert.match(r.s.res.stop.join(),/6 loaded contracts/);assert.deepEqual(r.c.found,[]);
+});
+
+// ---- a saved scenario that is damaged ----
+const PARTS={moves:/its moves/,pk:/what its picks cost/,buys:/auction spending/,cap:/cap limits it assumed/,team:/the roster/,other:/other teams’ players/,held:/the draft picks/,lim:/the limits/,booked:/penalties already charged/,room:/2026 room/,res:/what it came to/};
+test('stale: a damaged scenario never throws, says which part is missing, and is not compared',()=>{
+ for(const [part,said] of Object.entries(PARTS))for(const bad of [undefined,...(['booked','room'].includes(part)?[]:[null,7,'x'])]){
+  const s=saved(),p=make(world(TEAM()));if(bad===undefined)delete s[part];else s[part]=bad;const kept=structuredClone(s),c=p.recheck(s);
+  assert.equal(c.res,null,part+': nothing is worked out from a part that is gone');assert.deepEqual(c.found,[]);assert.match(c.gaps.join(' | '),said);assert.deepEqual(s,kept);
+ }
+ for(const s of [null,undefined,7,{}])assert.ok(make(world(TEAM())).recheck(s).gaps.length>0);
+ const whole=make(world(TEAM())).recheck(saved());assert.deepEqual(whole.gaps,[]);assert.ok(whole.res);
+});
+test('stale: a damaged piece inside a part is found too',()=>{
+ const p=make(world(TEAM())),hurt=fn=>{const s=saved([...MOVES,swap(['3'],['4'])]);fn(s);const c=p.recheck(s);assert.equal(c.res,null);return c.gaps.join(' | ');};
+ assert.match(hurt(s=>{s.team['1']=null;}),/the roster/);assert.match(hurt(s=>{delete s.team['1'].y;}),/the roster/);assert.match(hurt(s=>{s.moves[1]=null;}),/its moves/);assert.match(hurt(s=>{delete s.moves[3].out;}),/its moves/);
+ assert.match(hurt(s=>{s.res.items.pop();}),/what it came to/);assert.match(hurt(s=>{s.buys=[null];}),/auction spending/);assert.match(hurt(s=>{s.other['4']={fid:OTHER};}),/other teams’ players/);assert.match(hurt(s=>{delete s.res.lim;}),/what it came to/);
+});
+test('stale: one limit that wasn’t kept is named, never “undefined”, and the rest is still compared',()=>{
+ for(const key of ['loaded','three','mym','restructures','tags','min','max','taxi','cap','floor','qb']){
+  const s=saved();delete s.lim[key];const D=world(TEAM());D.booked[MINE]=4000;const c=make(D).recheck(s),all=[...c.gaps,...c.found.map(f=>f.x)].join(' | ');
+  assert.equal(c.gaps.length,1,key);assert.match(c.gaps[0],/wasn’t kept/);assert.doesNotMatch(all,/undefined|null|NaN/);assert.match(all,/Now \$4,000/);assert.ok(c.res);
+ }
+ assert.ok(LIM.loaded);
+});
+
 // ---- what the browser kept ----
 const storage=kept=>({getItem:k=>kept.get(k)??null,setItem:(k,v)=>{kept.set(k,String(v));},removeItem:k=>{kept.delete(k);}}),open=(kept,season=2027)=>planBook(createStore(storage(kept)),MINE,season),KEY='ups2.f0.plans.'+MINE+'.2027';
 test('stale: a plan kept from an earlier visit keeps a move that no longer fits, and shows why it isn’t counted',()=>{
@@ -82,4 +132,23 @@ test('stale: storage that can’t be read never becomes a move, and there is alw
  for(const raw of ['{','null','7','"text"','[]','{}','{"list":7}','{"list":[null,5]}','{"list":[{"moves":"all"}],"saved":[{"snap":null},{}],"checks":[1]}','{"list":[{"moves":[{"k":"cut","id":"<b>"},{"k":"ext","id":"1","years":9},{"k":"send","id":"1"}]}]}']){
   const b=open(new Map([[KEY,raw]]));assert.ok(b.plans.length>=1,raw);assert.deepEqual(b.plan.moves,[],raw);assert.deepEqual(b.saved,[],raw);
  }
+});
+
+test('stale: anything left out or changed when plans are read back is said, by plan',()=>{
+ const good={k:'cut',id:'2'},keep=o=>open(new Map([[KEY,JSON.stringify({v:1,cur:'a',list:[{id:'a',n:'Spring',moves:[good],pk:{},buys:[],cap:{},...o}],saved:[],checks:[]})]]));
+ assert.deepEqual(keep({}).lost,[]);
+ const said=(o,text)=>{const b=keep(o);assert.match(b.lost.join(' | '),text);assert.match(b.lost.join(),/“Spring”/);return b;};
+ assert.deepEqual(said({moves:[good,{k:'ext',id:'1',years:9},{k:'send',id:'1'}]},/2 moves/).plan.moves,[good]);said({moves:'all'},/moves/);
+ const four=said({buys:[{id:'b',pos:'WR',amt:5000,years:4}]},/5,000.*one year/);assert.equal(four.plan.buys[0].years,1);
+ said({buys:[{id:'b',pos:'WR',amt:'x',years:1}]},/1 planned auction buy/);said({pk:{'nonsense':{slot:1}}},/1 draft pick/);said({cap:{2028:-5}},/1 cap limit/);
+ assert.match(open(new Map([[KEY,'7']])).lost.join(),/couldn’t be read/);assert.match(open(new Map([[KEY,JSON.stringify({v:1,cur:'a',list:[{id:'a',n:'A',moves:[]}],saved:[{snap:null}]})]])).lost.join(),/1 saved scenario/);
+ const many=Array.from({length:61},(_,i)=>({k:'cut',id:String(i+1)}));assert.equal(said({moves:many},/1 move /).plan.moves.length,60);
+ assert.deepEqual(open(new Map()).lost,[],'a first visit has lost nothing');
+});
+test('stale: plans the browser holds but can’t read at all are not passed off as a first visit',()=>{
+ const b=planBook(createStore({[KEY]:1,getItem:k=>k===KEY?'{':null,setItem:()=>{},removeItem:()=>{}}),MINE,2027);assert.match(b.lost.join(),/saved plans couldn’t be read/);
+});
+test('stale: “Got it” clears the note for good, and an edit that drops something says so too',()=>{
+ const kept=new Map([[KEY,JSON.stringify({v:1,cur:'a',list:[{id:'a',n:'A',moves:[{k:'no'}]}],saved:[]})]]),b=open(kept);assert.equal(b.lost.length,1);b.seenLost();assert.deepEqual(b.lost,[]);assert.deepEqual(open(kept).lost,[]);
+ b.edit((_,p)=>{p.buys.push({id:'z',pos:'',amt:9e9,years:1});});assert.match(b.lost.join(),/1 planned auction buy/);
 });

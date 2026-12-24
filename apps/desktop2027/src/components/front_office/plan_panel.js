@@ -4,7 +4,7 @@ import { h, $ } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
 import { openDialog } from '../dialog/dialog.js';
 import { Face } from '../player/portrait.js';
-import { planHref, NameLink, Amount, moveWords, tradeWords, changeWords, countWords, shortWords, button, select, at, words, LIM } from './desk.js';
+import { planHref, NameLink, Amount, moveWords, tradeWords, changeWords, countWords, shortWords, button, select, at, words, midway, LIM } from './desk.js';
 import { keepPlace } from '../../lib/keep_place.js';
 
 // ---------- what the rules say ----------
@@ -14,6 +14,8 @@ export const Checks = (d) => {
     asks.length ? h('details', { class: 'fo-check is-ask', open: asks.length < 3 || null }, h('summary', null, asks.length === 1 ? 'One rule isn’t settled' : `${asks.length} rules aren’t settled`), list(asks)) : null,
     warn.length ? h('div', { class: 'fo-check' }, h('b', null, 'Check'), list(warn)) : null];
 };
+/** What was left out or changed when the plans were read back, until the owner has seen it. */
+export const Lost = (d) => (d.book.lost.length ? h('div', { class: 'fo-check fo-lost' }, h('b', null, 'Not everything you saved could be kept'), h('ul', null, d.book.lost.map((t) => h('li', null, t))), button('Got it', () => d.change(() => d.book.seenLost()), { fk: 'fo-lost' })) : null);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** The moves in the plan, in order. editTrade(i): opens a trade to change it. */
 export function MoveList(d, { editTrade } = {}) {
@@ -21,7 +23,7 @@ export function MoveList(d, { editTrade } = {}) {
   if (!items.length) return h('p', { class: 'fo-none' }, 'No moves yet. Open a player and choose Plan next to a cut, extension, tag or restructure.');
   return h('ol', { class: 'fo-mv' }, items.map((z, i) => {
     const { m } = z, trade = m.k === 'trade', p = trade ? null : d.player(m.id), was = z.ok && !trade && m.was && !same(m.was[1], z.d[1]), notes = [typeof z.by === 'number' ? `Closes ${at(z.by)}` : null, z.later, ...[z.note ?? []].flat()].filter(Boolean);
-    const rename = () => d.change(() => d.book.setMoves(d.book.plan.moves.filter((o, j) => j === i || o.k === 'trade' || o.id !== m.id)), 'Changed.');
+    const others = (o, j) => j !== i && o.k !== 'trade' && o.id === m.id, rename = () => { const out = d.book.plan.moves.filter(others).map((o) => moveWords(d, o)); d.change(() => d.book.setMoves(d.book.plan.moves.filter((o, j) => !others(o, j))), `Changed. Taken out: ${out.join('; ')}.`); };
     return h('li', { class: z.ok ? null : 'is-off' }, p ? Face(p) : h('span', { class: 'fo-swap', 'aria-hidden': 'true' }, trade ? '⇄' : ''),
       h('div', null, h('b', null, trade ? moveWords(d, m) : NameLink(d, m.id, m.n)), trade ? h('small', null, tradeWords(d, m)) : h('span', null, moveWords(d, m)),
         z.ok ? (notes.length ? h('small', null, notes.join('. ')) : null) : h('small', { class: 'fo-warn' }, `Not counted. ${z.why}`), was ? h('small', { class: 'fo-warn' }, `Was ${changeWords(m.was[1])} when you added it.`) : null,
@@ -31,7 +33,8 @@ export function MoveList(d, { editTrade } = {}) {
       button('×', () => d.takeOut(i), { name: `Remove: ${trade ? '' : `${d.nameOf(m.id, m.n)} `}${moveWords(d, m)}` }));
   }));
 }
-export const PlanSelect = (d, id) => select(id, 'Plan', d.book.plans.map((p) => [p.id, `${p.n} (${p.moves.length})`]), d.book.plan.id, (v) => d.change(() => d.book.open(v), () => `“${d.book.plan.n}” is open.`));
+/** Every plan by name, with its number of moves and what is wrong with it, so one that breaks a rule can't be picked unawares. */
+export const PlanSelect = (d, id) => select(id, 'Plan', d.book.plans.map((p) => { const s = d.statusOf(p); return [p.id, `${p.n} (${p.moves.length})${s ? `, ${midway(s.text)}` : ''}`]; }), d.book.plan.id, (v) => d.change(() => d.book.open(v), () => `“${d.book.plan.n}” is open.`));
 export const UndoRedo = (d) => [button('Undo', d.undo, { disabled: !d.book.canUndo, fk: 'fo-undo' }), button('Redo', d.redo, { disabled: !d.book.canRedo, fk: 'fo-redo' })];
 export const keptWords = (d) => (d.book.kept ? 'Saved in this browser.' : 'This browser won’t keep it after this visit.') + ' Nothing here is sent.';
 
@@ -39,7 +42,7 @@ function Box(d, hide, { id }) {
   const { x } = d;
   return [h('div', { class: 'fo-box-h' }, PlanSelect(d, id), hide), h('div', { class: 'fo-box-r' }, h('b', null, words(x.room[1])), h('small', null, `room in ${d.next}`)),
     h('dl', { class: 'fo-box-d' }, h('dt', null, `${d.team.season} room`), h('dd', null, d.team.cap.room === null ? 'Not known' : words(x.room[0])), h('dt', null, `${d.next} after rookies${x.buy[1] ? ' and auction' : ''}`), h('dd', null, words(x.after[1])), h('dt', null, `Players for ${d.next}`), h('dd', null, `${x.n} of ${LIM.min} to ${LIM.max}`)),
-    Checks(d), MoveList(d), h('p', { class: 'fo-row' }, h('a', { class: 'ubtn pri', href: planHref('plan') }, 'Open the plan'), UndoRedo(d)), h('p', { class: 'muted' }, keptWords(d))];
+    Lost(d), Checks(d), MoveList(d), h('p', { class: 'fo-row' }, h('a', { class: 'ubtn pri', href: planHref('plan') }, 'Open the plan'), UndoRedo(d)), h('p', { class: 'muted' }, keptWords(d))];
 }
 
 // ---------- beside the page ----------
@@ -67,10 +70,10 @@ export function PlanPanel(page, get, { shown }) {
   }
   function draw() {
     if (!shown) { host.replaceChildren(); place(); return; }
-    const d = get(), count = countWords(d.book.plan.moves.length), wrong = d.x.stop.length ? ', breaks a rule' : d.x.blocked.length ? `, ${d.x.blocked.length} not counted` : '';
+    const d = get(), count = countWords(d.book.plan.moves.length), status = d.statusOf(d.book.plan), wrong = status ? `, ${midway(status.text)}` : '';
     state = !besideRoom() ? 'bar' : open() ? 'open' : 'strip';
     keepPlace(host, $('.fo-panel-box', host), () => host.replaceChildren(...(state === 'open' ? [Grip(), h('aside', { class: 'fo-panel-box', 'aria-label': 'My plan' }, Box(d, button('Hide', () => flip(false), { fk: 'fo-hide', name: 'Hide my plan' }), { id: 'fo-cur' }))]
-      : state === 'strip' ? [h('aside', { class: 'fo-strip', 'aria-label': 'My plan' }, h('button', { type: 'button', 'aria-expanded': 'false', on: { click: () => flip(true) } }, h('span', null, `My plan, ${count}`), h('b', null, shortWords(d.x.room[1])), h('span', { class: 'sr-only' }, ' Show my plan')))]
+      : state === 'strip' ? [h('aside', { class: 'fo-strip', 'aria-label': 'My plan' }, h('button', { type: 'button', 'aria-expanded': 'false', on: { click: () => flip(true) } }, h('span', null, `My plan, ${count}${wrong}`), h('b', null, shortWords(d.x.room[1])), h('span', { class: 'sr-only' }, ' Show my plan')))]
         : [h('button', { type: 'button', class: 'fo-bottom', on: { click: (e) => openSheet(e.currentTarget) } }, h('span', null, h('b', null, d.book.plan.n), h('small', null, count + wrong)), h('span', null, h('b', null, shortWords(d.x.room[1])), h('small', null, `room in ${d.next}`)))])));
     place(); if (sheetOpen?.isConnected) fillSheet();
   }

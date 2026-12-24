@@ -3,7 +3,7 @@
 import { h } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
 import { announce, releaseAnnouncement } from '../../core/announcer.js';
-import { make, words, known, lo, hi, usd, LIM, CAP } from '../../data/planner.js';
+import { make, planStatus, seasonOf, words, known, lo, hi, usd, LIM, CAP } from '../../data/planner.js';
 import { plannerInputs } from '../../data/planner_inputs.js';
 import { planBook, moveKey, touches } from '../../data/plans.js';
 import { playerIndex, playerName } from '../../data/player_index.js';
@@ -28,10 +28,12 @@ function engineFor(snapshot, team) {
   // the league's answers the planner reads for itself. One that has just arrived changes a price, so the planner is made again.
   const me = team.franchiseId, said = ['nextSeason', 'cutPrices', 'midYear'].map((name) => leagueAnswer(me, name)), one = team.rows.filter((r) => r.finalYear).flatMap((r) => ['extensionTerms', 'midYear'].map((name) => leagueAnswer(me, name, { playerId: r.id }))), all = [...said, ...one], had = made.get(team);
   if (had && had.all.length === all.length && all.every((a, i) => a === had.all[i])) return had;
-  const D = plannerInputs(snapshot, { franchiseId: me, now: Math.round(team.asOf * 1000) }), now = { all, D, E: make(D) };
+  const D = plannerInputs(snapshot, { franchiseId: me, now: Math.round(team.asOf * 1000) }), now = { snapshot, all, D, E: make(D) };
   made.set(team, now); return now;
 }
 
+/** The desk for a team some page has already opened, or null: for a view that is given only the team. */
+export const deskFor = (team) => { const had = made.get(team); return had ? openDesk(had.snapshot, team) : null; };
 /** draw(): fills the page again when only the view changed. A change to a plan reaches the page, the plan panel and Quick look through book.watch. */
 export function openDesk(snapshot, team, draw = () => {}) {
   const { D, E } = engineFor(snapshot, team), me = team.franchiseId, book = planBook(store, me, team.season + 1), index = playerIndex(snapshot), view = viewOf(me), now = D.now;
@@ -46,28 +48,43 @@ export function openDesk(snapshot, team, draw = () => {}) {
     /** The same team with no moves. */
     get none() { return none ??= E.evaluate({ moves: [] }, { now }); },
     of: (franchiseId) => E.evaluate({ moves: [] }, { f: franchiseId, now }), withMoves,
+    /** What is wrong, left out or not known about one of the plans, in a few words, or null. */
+    statusOf: (plan) => planStatus(plan.id === book.plan.id ? d.x : E.evaluate(plan, { now })),
     terms: (id) => D.x[id] ?? null, player: (id) => index.byId.get(id) ?? null,
     nameOf: (id, was) => { const p = index.byId.get(id); return p ? playerName(p) : D.players.find((q) => q.id === id)?.n ?? was ?? 'Player not named'; },
     teamOf: (id) => D.names[id] ?? 'Another team',
+    /** Changes the plans. -> what else came of it, in words: each move that counted and no longer does, with the reason, each rule newly broken, and anything that couldn't be kept. */
+    alter(fn) {
+      const plan = book.plan.id, before = d.x.items.filter((i) => i.ok), stops = d.x.stop, lost = book.lost.slice(); fn(); x = null;
+      const same = plan === book.plan.id, now = same ? d.x.items : [], key = (i) => moveKey(i.m), counts = new Set(now.filter((i) => i.ok).map(key)), had = new Set(before.map(key));
+      return [...now.filter((i, k) => !i.ok && had.has(key(i)) && !counts.has(key(i)) && now.findIndex((o) => key(o) === key(i)) === k).map((i) => `${i.m.k === 'trade' ? '' : `${d.nameOf(i.m.id, i.m.n)}: `}${moveWords(d, i.m)} no longer counts. ${i.why}`),
+        ...(same ? d.x.stop.filter((t) => !stops.includes(t)).map((t, i) => (i ? t : `This breaks a rule. ${t}`)) : []),
+        ...book.lost.filter((t) => !lost.includes(t))].join(' ');
+    },
     /** Changes the plans, then says what came of it. */
-    change(fn, said) { fn(); x = null; if (said) say(typeof said === 'function' ? said() : said); },
+    change(fn, said) { const also = d.alter(fn), text = [typeof said === 'function' ? said() : said, also].filter(Boolean).join(' '); if (text) say(text); },
     show(change) { Object.assign(view, change); draw(); },
   };
   const holds = (m) => book.plan.moves.some((z) => moveKey(z) === moveKey(m));
-  /** Puts a move beside the others. One that can't stand with it is taken out, and the message says so. */
+  /**
+   * Puts a move beside the others, where the same kind of move for that player already was, so what comes after it still follows it. When it can't
+   * count there it goes last. One that can't stand with it is taken out. The message says each of those.
+   */
   const place = (m) => {
-    let next = book.plan.moves.filter((z) => !(z.k === m.k && z.id === m.id)).concat(m), r = withMoves(next).items.at(-1), gone = [];
-    if (!r.ok && r.kind === 'conflict') { gone = next.filter((z) => z !== m && z.k !== 'trade' && z.id === m.id); next = next.filter((z) => !gone.includes(z)); r = withMoves(next).items.at(-1); }
-    return { next, r, gone };
+    const sameMove = (z) => z.k === m.k && z.id === m.id, now = book.plan.moves, i = now.findIndex(sameMove), last = now.filter((z) => !sameMove(z)).concat(m), result = (list) => withMoves(list).items[list.indexOf(m)];
+    let next = i < 0 ? last : now.flatMap((z, k) => (k === i ? [m] : sameMove(z) ? [] : [z])), r = result(next), gone = [], moved = false;
+    if (!r.ok && i >= 0 && last.indexOf(m) !== i) { const end = result(last); if (end.ok) { next = last; r = end; moved = true; } }
+    if (!r.ok && r.kind === 'conflict') { gone = next.filter((z) => z !== m && z.k !== 'trade' && z.id === m.id); next = next.filter((z) => !gone.includes(z)); r = result(next); }
+    return { next, r, gone, moved };
   };
   d.holds = holds; d.place = place;
   d.toggle = (m) => {
     const who = d.nameOf(m.id);
     if (holds(m)) return d.change(() => book.setMoves(book.plan.moves.filter((z) => moveKey(z) !== moveKey(m))), `${who}: out of the plan.`);
-    const { next, r, gone } = place(m);
+    const { next, r, gone, moved } = place(m);
     if (!r.ok) return say(r.why);
     // what it came to on the day it was added, so a later change of price can be pointed out
-    return d.change(() => book.setMoves(next.map((z) => (z === m ? { ...m, n: who, was: r.d } : z))), () => `${gone.length ? `${gone.map((g) => moveWords(d, g)).join(' and ')} taken out, because it can’t go with this. ` : ''}In “${book.plan.n}”. ${words(d.x.room[1])} room in ${d.next}.${book.kept ? '' : ' This browser won’t keep it after this visit.'}`);
+    return d.change(() => book.setMoves(next.map((z) => (z === m ? { ...m, n: who, was: r.d } : z))), () => `${gone.length ? `${gone.map((g) => moveWords(d, g)).join(' and ')} taken out, because it can’t go with this. ` : ''}${moved ? 'Now last in the plan, because it needs the moves before it. ' : ''}In “${book.plan.n}”. ${words(d.x.room[1])} room in ${d.next}.${book.kept ? '' : ' This browser won’t keep it after this visit.'}`);
   };
   d.takeOut = (i) => d.change(() => book.setMoves(book.plan.moves.filter((_, j) => j !== i)), () => `Taken out. ${words(d.x.room[1])} room in ${d.next}.`);
   d.undo = () => d.change(() => book.undo(), 'Undone.'); d.redo = () => d.change(() => book.redo(), 'Done again.');
@@ -77,6 +94,15 @@ export function openDesk(snapshot, team, draw = () => {}) {
 }
 
 // ---------- words ----------
+/** The same words after a comma or a colon. */
+export const midway = (t) => t[0].toLowerCase() + t.slice(1);
+/** A saved scenario in its own season, with the contracts and prices it was saved with, for the words about it. */
+export function savedView(d, s) {
+  const season = seasonOf(s.snap) ?? d.team.season, Y = [0, 1, 2, 3].map((k) => season + k), fixed = (value) => ({ value, enumerable: true });
+  const terms = (id) => { const t = s.snap.team?.[id] ?? s.snap.other?.[id] ?? null; return t && { ...t, tg: t.tag }; };
+  return Object.create(d, { Y: fixed(Y), next: fixed(Y[1]), season: fixed(season), terms: fixed(terms) });
+}
+export const savedOn = (s) => (Number.isFinite(s.at) ? `Saved ${at(s.at)}` : 'The day it was saved wasn’t kept');
 const YEARS = { 1: 'one year', 2: 'two years', 3: 'three years' };
 export const pickWords = (d, key) => { const [year, round, from] = key.split('-'); return `${year} round ${round}${from === d.me ? '' : ` (${d.teamOf(from)})`}`; };
 /** One move in a few words: "Extend two years, $24,000 a year". */
@@ -154,10 +180,16 @@ export const Tag = (text, tone) => h('span', { class: `fo-tag${tone ? ` ${tone}`
 export const Choice = (label, options, value, onChange) => h('div', { class: 'useg', role: 'group', 'aria-label': label }, options.map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(v === value), 'data-fk': `${label}:${v}`, on: { click: () => onChange(v) } }, t)));
 
 let line = null, timer = null;
-/** What just happened, on screen for a few seconds and once for a screen reader. */
+/** What just happened, on screen long enough to read and once for a screen reader. */
 export function say(text) {
   if (!line?.isConnected) { line = h('p', { class: 'fo-say', hidden: true }); (document.querySelector('#ups-main') ?? document.body).append(line); }
-  line.textContent = text; line.hidden = false; clearTimeout(timer); timer = setTimeout(() => { line.hidden = true; }, 6000);
+  line.textContent = text; line.hidden = false; clearTimeout(timer); timer = setTimeout(() => { line.hidden = true; }, Math.max(6000, text.length * 70));
   releaseAnnouncement('front-office'); announce('front-office', text);
+}
+/** To another page of the Cap Plan, taking along what was just said: drawing the next page clears this one. */
+export function goTo(href) {
+  if (location.hash === href) return;
+  addEventListener('hashchange', () => setTimeout(() => { if (line && !line.hidden && !line.isConnected) (document.querySelector('#ups-main') ?? document.body).append(line); }, 0), { once: true });
+  location.hash = href;
 }
 export { words, known, lo, hi, usd, LIM, CAP };

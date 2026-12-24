@@ -4,6 +4,7 @@
 // Unknown is never $0: a missing price leaves the room at "At most ...", never at a number that looks settled.
 //
 //   make(D) -> {evaluate, capture, recheck, terms, held, start, one, pickKey, players}     D comes from planner_inputs.js
+//   planStatus(what evaluate gave back) -> the worst thing to know about a plan, in a few words, or null
 //
 // Seasons are places in a list: 0 is this season, 1 the next one, then 2 and 3. A move is one of:
 //   {k:'cut', id, at:'now'|'end'}   {k:'ext', id, years:1|2, first?}   {k:'tag', id}   {k:'mym', id, years:2|3}   {k:'opt', id}
@@ -151,6 +152,36 @@ const playersIn=moves=>new Set(moves.flatMap(m=>m.k==='trade'?[...(m.out??[]),..
 const countOf=(used,here)=>known(used)?used+here:[here,null];
 
 /**
+ * Where a plan stands, worst first, for every place that shows one without its whole list of problems: {key, text}. null only when nothing is broken, left
+ * out, unknown, unsettled or worth checking. x: what evaluate gave back, or the same thing out of a saved scenario.
+ */
+export function planStatus(x){
+ const left=x.items.filter(i=>!i.ok).length,out=left?`${left} not counted`:'',open=a=>lo(a)==null||hi(a)==null;
+ if(x.stop.length)return {key:'stop',text:'Breaks a rule'+(out?', '+out:'')};
+ if(out)return {key:'out',text:out};
+ if(x.room.some(a=>!known(a))||open(x.after[1])||x.unknown?.length||[0,1].some(k=>x.lim[k].unknown)||[x.mym,x.rs].some(n=>!known(n)&&lo(n)>0))return {key:'unknown',text:'Part of it isn’t known'};
+ if(x.asks?.length)return {key:'asks',text:'A rule isn’t settled'};
+ return x.warn.length?{key:'check',text:'Something to check'}:null;
+}
+
+// ---------- is a saved copy whole? ----------
+const isObject=v=>!!v&&typeof v==='object'&&!Array.isArray(v),listOf=(v,test)=>Array.isArray(v)&&v.every(test),text=v=>typeof v==='string';
+const goodTerms=v=>isObject(v)&&text(v.n)&&Array.isArray(v.y),goodResult=(r,moves)=>isObject(r)&&listOf(r.items,i=>isObject(i)&&isObject(i.m))&&Array.isArray(moves)&&r.items.length===moves.length
+ &&['room','after','pen','buy','caps','stop','warn'].every(k=>Array.isArray(r[k]))&&listOf(r.lim,isObject)&&r.lim.length===3&&['room','after','pen','buy','caps'].every(k=>r[k].length===ALL.length)&&isObject(r.lineup)&&r.items.every(i=>!i.ok||Array.isArray(i.d));
+/** Each part of a saved scenario: [name, words, whole?]. A part that is gone is named; it is never filled in. */
+const PARTS=[['moves','its moves',v=>listOf(v,m=>isObject(m)&&text(m.k)&&(m.k!=='trade'?text(m.id):Array.isArray(m.out)&&Array.isArray(m.in)))],['pk','what its picks cost',isObject],['buys','its planned auction spending',v=>listOf(v,isObject)],
+ ['cap','the cap limits it assumed',isObject],['team','the roster it was made for',v=>isObject(v)&&Object.values(v).every(goodTerms)],['other','the other teams’ players in it',v=>isObject(v)&&Object.values(v).every(x=>x===null||goodTerms(x))],
+ ['held','the draft picks held then',v=>listOf(v,text)],['season','the season it was saved for',(v,s)=>seasonOf(s)!==null],['lim','the limits then',isObject],['booked','the penalties already charged then',v=>v!==undefined],['room',`the ${SEASON} room then`,v=>v!==undefined],['res','what it came to',(v,s)=>goodResult(v,s.moves)]];
+/** The parts of a saved scenario that are missing or damaged, in words. Any one of them and it can't be compared. */
+export const missingParts=(s,only=null)=>PARTS.filter(([key,,whole])=>(!only||only.includes(key))&&!whole(s?.[key],isObject(s)?s:{})).map(([,words])=>words);
+/** The season a scenario was saved in. One from before that was kept says it in its picks: every team holds its own round 6 pick for the next season. */
+export const seasonOf=s=>Number.isInteger(s?.season)?s.season:/^\d{4}-/.test(s?.held?.[0]??'')?Number(s.held[0].slice(0,4))-1:null;
+/** Dates a plan's moves rest on, in words. */
+const DATE_WORDS={tagDeadline:'The tag deadline',freeAgentAuction:'The Free Agent Auction',contractDeadline:'The contract deadline'};
+/** A single limit that wasn't kept. The rest can still be compared. */
+const missingLimits=s=>Object.entries(LIMIT_WORDS).filter(([key])=>!Number.isFinite(s.lim[key])).map(([,label])=>`${label} then wasn’t kept, so it can’t be compared.`);
+
+/**
  * D: {fid, now, asOf, season, players:[{id,n,pos,st,fid,win:[[kind, closes, opens in words]]}], x:{player id: contract}, booked:{fid: amount, or null},
  *     picks:[{y,r,o,h}] or null, used:{mym:{fid:n}, rsNext:{fid:n}}, cal:{key:date}, opens:{at}, names:{fid:name}, room:{fid: room this season}}
  */
@@ -183,7 +214,7 @@ export function make(D){
   if(atEnd){
    // still here for this season's cap and limits
    state.set('~'+m.id,{...r,y:[r.y[0]],did:['cut'],ghost:1});
-   return {...penalty(p,x.end),later:'When contracts roll over to '+NEXT,ask:[]};
+   return {...penalty(p,x.end),later:'When contracts roll over to '+NEXT,ask:x.rolls?[`The rules don’t say what cutting ${p.n} costs after the season but before contracts roll over in March: nothing, or ${usd(x.rolls)}. This waits for the rollover.`]:[]};
   }
   const pickupWeek=/WW|MYM/.test(x.cs)&&known(x.cut)&&x.cut>0;
   return {...penalty(p,x.cut),ask:pickupWeek?['The rules disagree on whether the week a player was picked up counts as earned. This counts it.']:[]};
@@ -287,12 +318,17 @@ export function make(D){
  }
 
  // ---------- trades ----------
+ /** A contract that ends this season can't be traded after it, except a rookie's, through the rookie extension deadline (league_context_v1.md §1.A6). */
+ const tradeOver=(rookie,now)=>rookie&&after(D.cal.tagDeadline,now);
+ const rookieTooLate=n=>no(`${n}’s rookie contract is up. The last day to trade the player was ${day(D.cal.tagDeadline)}.`,'closed');
+ const tradable=(r,now=D.now)=>r.y.length>1||!!r.rk&&!tradeOver(true,now);
  // Trading is closed for this season, so a trade in a plan happens after it: only later seasons change hands.
  function sendProblem(ids,state,c){
   for(const id of ids){
    const p=BY.get(id),r=state.get(id),n=p?.n??'A player';
    if(!r)return c.gone.has(id)?no(`${n} is already ${DID[c.gone.get(id)]} in this plan.`,'conflict'):no(`${n} isn’t on your roster anymore.`,'gone');
    if(r.y.length<2&&!r.rk)return no(`${n}’s contract ends this season, so the player can’t be traded after it. Extend or tag first in this plan.`);
+   if(!tradable(r,c.now))return rookieTooLate(n);
   }
   return null;
  }
@@ -303,6 +339,7 @@ export function make(D){
    if(c.got.has(id))return no(`${n} is already coming in another trade in this plan.`,'conflict');
    if(!x)return no(`No contract is recorded for ${n}.`,'unknown');
    if(x.y.length<2&&!x.rk)return no(`${n}’s contract ends this season, so the player can’t be traded after it.`);
+   if(!tradable(x,c.now))return rookieTooLate(n);
   }
   return null;
  }
@@ -392,7 +429,7 @@ export function make(D){
    return blank?[null,hi(v)]:v;
   };
   const counts=()=>new Map([...state].map(([id,r])=>[id,ALL.map(k=>pay(r,k))]));
-  run.room=ALL.map(roomIn);
+  run.room=ALL.map(roomIn);run.first=run.room.slice();
   for(const m of plan.moves??[]){
    const was=counts(),threes=limits(state,0).three,e=apply(state,m,c);
    if(!e.ok){run.items.push({m,...e,d:null,room:run.room.slice()});continue;}
@@ -457,22 +494,38 @@ export function make(D){
    else out.stop.push(`That is ${n} three-year contracts in ${SEASON+k}. ${most}`);
   }
  }
- function checkRoster({now,lim,lim0,n,lineup:L,buys,planned},out){
+ function checkRoster({now,down,lim,lim0,n,lineup:L,buys,planned},out){
   const active=lim[0].players,was=lim0[0].players,inSeason=!D.opens?.at||now<D.opens.at;
   if(inSeason&&active<LIM.min&&active<was)out.stop.push(`That leaves ${active} on the active roster this season. A team needs ${LIM.min} all season.`);
   if(inSeason&&active>LIM.max&&active>was)out.stop.push(`That is ${active} on the active roster this season. The most allowed is ${LIM.max}.`);
-  if(lim[1].taxi>LIM.taxi)out.stop.push(`That is ${lim[1].taxi} on the taxi squad. The most allowed is ${LIM.taxi}.`);
+  if(lim[1].taxi>LIM.taxi)out.stop.push(`That is ${lim[1].taxi} on the taxi squad${down?` for ${NEXT}, counting ${down} rookie${down>1?'s':''}`:''}. The most allowed is ${LIM.taxi}.`);
   if(n>LIM.max)out.stop.push(`That is ${n} players for ${NEXT}. The most allowed after the contract deadline is ${LIM.max}.`);
   if(L.n.QB>LIM.qb)out.warn.push(`That is ${L.n.QB} quarterbacks on the ${NEXT} active roster. The most allowed is ${LIM.qb}, checked at the contract deadline in September.`);
   if(buys<planned)out.warn.push('A planned auction buy isn’t counted. Use whole thousands, $1,000 or more.');
  }
- function checkCap({room,fill,done},out){
-  const least=lo(room),most=hi(room);
+ function checkCap({rest,fill,done,first,caps,buys},out){
+  const room=rest[1],least=lo(room),most=hi(room);
   if(most!=null&&most<0)out.stop.push(`${NEXT} is ${usd(-most)} over the cap${known(room)?'':' or more'}. The limit applies from the Free Agent Auction, so that much has to go before then.`);
   else if(least!=null&&least<0)out.warn.push(`Depending on your rookies, ${NEXT} could be ${usd(-least)} over the cap.`);
   else if(least!=null&&fill>least)out.stop.push(`Reaching ${LIM.min} players takes at least ${usd(fill)}, and this leaves ${usd(least)}.`);
-  const now=done.find(i=>i.d[0]!=null&&lo(i.room[0])<0);
-  if(now)out.stop.push(`${SEASON} is ${usd(-lo(now.room[0]))} over the cap after ${BY.get(now.m.id)?.n??'a trade'}.`);
+  thisSeason(done,first,out);
+  // the limits for the seasons after next are assumed, so this is a note and never a broken rule
+  for(const k of [2,3]){const left=hi(rest[k]);if(done.length+buys&&left!=null&&left<0)out.warn.push(`${SEASON+k} would be ${usd(-left)}${known(rest[k])?'':' or more'} over the ${usd(caps[k])} limit assumed for it.`);}
+ }
+ /**
+  * This season's cap, in the order the moves happen. The move that takes the team over is named; a season already over before the plan is said that way.
+  * Where the rules leave a salary open the room is a range: over only when all of it is, otherwise it could be.
+  */
+ function thisSeason(done,first,out){
+  const over=a=>hi(a)!=null&&hi(a)<0,could=a=>lo(a)!=null&&lo(a)<0,by=a=>usd(-hi(a))+(known(a)?'':' or more'),who=i=>BY.get(i.m.id)?.n??'a trade';
+  if(!done.length)return;
+  const crosses=test=>done.find((i,k)=>test(i.room[0])&&!test(k?done[k-1].room[0]:first)),sure=crosses(over),end=done.at(-1).room[0];
+  if(sure)out.stop.push(`${SEASON} is ${by(sure.room[0])} over the cap after ${who(sure)}.`);
+  else if(over(first)&&over(end))out.stop.push(`${SEASON} was already ${by(first)} over the cap before this plan.${hi(end)<hi(first)?` With it, ${SEASON} is ${by(end)} over.`:''}`);
+  else{
+   const maybe=crosses(could);
+   if(maybe)out.warn.push(`${SEASON} could be ${usd(-lo(maybe.room[0]))} over the cap after ${who(maybe)}, if the salary counts this season. The rules don’t settle that.`);
+  }
  }
  /** What each counted move left open, and what nobody knows. */
  function carryNotes({done,room,unknown,blanks},out){
@@ -486,19 +539,21 @@ export function make(D){
   const planned=plan.buys??[],buys=planned.filter(goodBuy),lasts=k=>buys.filter(b=>(b.years??1)>=k);
   const buy=ALL.map(k=>k?sum(lasts(k).map(b=>b.amt)):0),caps=ALL.map(k=>capOf(plan,k));
   const c={f,now,gone:new Map(),got:new Set(),tags:{offense:0,defense:0},mym:0,rs:0,picks:held(f)};
-  const {state,base,before,items,over,unknown,pen,cash,off,added,room}=runMoves(plan,c,caps);
+  const {state,base,before,items,over,unknown,pen,cash,off,added,room,first}=runMoves(plan,c,caps);
   const done=items.filter(i=>i.ok),blocked=items.filter(i=>!i.ok),mym=countOf(D.used.mym?.[f],c.mym),rs=countOf(D.used.rsNext?.[f],c.rs);
   const picks=pickRows(plan,c),signedPicks=picks.reduce((a,p)=>add(a,p.count),0),rook=D.picks?signedPicks:[lo(signedPicks),null];
   const rest=ALL.map(k=>k?sub(sub(room[k],rook),buy[k]):room[0]);
   const lim=[0,1,2].map(k=>tally(f,state,k));
   lim[1].three+=lasts(3).length;
+  const down=picks.filter(p=>p.taxi).length;
+  lim[1].taxi+=down;
   const L=lineup(state,buys),n=lim[1].players+picks.filter(p=>p.taxi===false).length+buys.length,need=Math.max(0,LIM.min-n),fill=need*1000;
   const out={stop:[],warn:[],asks:[]};
   checkCounts({tags:c.tags,mym,rs},out);
   checkLoaded({state,done,lim,lim0:before},out);
   checkThree({state,over,lim,lim0:before},out);
-  checkRoster({now,lim,lim0:before,n,lineup:L,buys:buys.length,planned:planned.length},out);
-  checkCap({room:rest[1],fill,done},out);
+  checkRoster({now,down,lim,lim0:before,n,lineup:L,buys:buys.length,planned:planned.length},out);
+  checkCap({rest,fill,done,first:first[0],caps,buys:buys.length},out);
   carryNotes({done,room,unknown,blanks:unread(f).map(p=>p.n)},out);
   return {items,blocked,room,buy,caps,after:rest,base,added,off,pen,cash,booked:[null,D.booked[f]??null,0,0],rook,picks,lim,lim0:before,tags:c.tags,mym,rs,
    lineup:L,n,need,fill,stop:out.stop,warn:out.warn,asks:[...new Set(out.asks)],unknown,state};
@@ -515,11 +570,13 @@ export function make(D){
  }
  const teamTerms=f=>Object.fromEntries(signed(f).map(p=>[p.id,terms(p.id)]));
  const plain=({state,...result})=>copy(result);
+ /** The league dates as they stand, and when the off-season opens. null: not set. */
+ const datesNow=()=>({...Object.fromEntries(Object.keys(DATE_WORDS).map(k=>[k,D.cal[k]??null])),opens:D.opens?.at??null});
  /** Everything a scenario rested on, and what it came to, as plain data. Nothing in it is ever worked out again. */
  function capture(plan,{f=D.fid,now=D.now}={}){
   const team=teamTerms(f),other={};
   for(const id of playersIn(plan.moves??[]))if(!team[id])other[id]=terms(id);
-  return {v:1,at:now,data:D.asOf??null,rules:RULES,lim:{...LIM,cap:CAP},moves:copy(plan.moves??[]),pk:copy(plan.pk??{}),buys:copy(plan.buys??[]),cap:copy(plan.cap??{}),
+  return {v:1,at:now,season:SEASON,data:D.asOf??null,rules:RULES,cal:datesNow(),lim:{...LIM,cap:CAP},moves:copy(plan.moves??[]),pk:copy(plan.pk??{}),buys:copy(plan.buys??[]),cap:copy(plan.cap??{}),
    team,other,held:held(f).map(pickKey),booked:D.booked[f]??null,room:D.room[f]??null,res:plain(evaluate(plan,{f,now}))};
  }
  const byYear=y=>y.map((v,i)=>`${usd(v)} in ${SEASON+i}`).join(', ');
@@ -563,6 +620,7 @@ export function make(D){
   }
  }
  function changedTeam(s,f,put){
+  if(!same(s.room,D.room[f]))put('price',`${SEASON} room was ${amount(s.room)}. Now ${amount(D.room[f])}.`);
   if(!same(s.booked,D.booked[f]))put('price',`Penalties already charged to ${NEXT} were ${amount(s.booked)}. Now ${amount(D.booked[f])}.`);
   const now=held(f).map(pickKey),lost=s.held.filter(k=>!now.includes(k)).length,got=now.filter(k=>!s.held.includes(k)).length;
   if(lost)put('roster',`${lost} of your ${NEXT} picks ${lost>1?'have':'has'} been traded away.`);
@@ -572,20 +630,58 @@ export function make(D){
   const now={...LIM,cap:CAP};
   for(const [key,label] of Object.entries(LIMIT_WORDS)){
    const show=v=>['cap','floor'].includes(key)?usd(v):v;
+   if(!Number.isFinite(s.lim[key]))continue;   // not kept: gapsIn says so
    if(s.lim[key]!==now[key])put('rule',`${label} was ${show(s.lim[key])}. Now ${show(now[key])}.`);
   }
  }
- /** What has changed since a scenario was saved. The scenario is read, never written. -> {at, found:[{t:'window'|'roster'|'price'|'rule', x: words}], res} */
+ /** League dates that moved since, and the windows of the players the scenario's own moves touch. */
+ function changedDates(s,now,put){
+  if(isObject(s.cal)){
+   const today=datesNow(),said=v=>v==null?'not set':day(v),moment=v=>v==null?'not set':when(v);
+   for(const [key,label] of Object.entries(DATE_WORDS))if(!same(s.cal[key],today[key]))put('window',`${label} was ${said(s.cal[key])}. Now ${said(today[key])}.`);
+   if(!same(s.cal.opens,today.opens))put('window',`The off-season opening was ${moment(s.cal.opens)}. Now ${moment(today.opens)}.`);
+  }
+  for(const m of s.moves)for(const [kind,key,label] of [['mym','mym','mid-year window'],['ext','ext','extension window']]){
+   const a=m.k===kind?s.team[m.id]?.[key]:null,b=m.k===kind?terms(m.id)?.[key]:null;
+   if(a!=null&&b!=null&&a!==b)put('window',`${s.team[m.id].n}’s ${label} closed ${when(a)} when you saved. Now ${when(b)}.`);
+  }
+ }
+ /** Limits the plan passes now and didn't when it was saved, and limits the team itself has passed since, whatever the plan does. */
+ function changedStops(s,r,now,put){
+  // a price or a note about one move is already told with that move
+  const told=new Set([...s.res.stop,...s.res.warn,...r.unknown,...r.items.flatMap(i=>i.note??[])]),fresh=[...r.stop,...r.warn].filter(t=>!told.has(t));
+  for(const t of fresh)put('rule',t);
+  const passed=(key,k,most,words,test)=>{const n=r.lim[k]?.[key],was=s.res.lim[k]?.[key];if(n>most&&!(was>most)&&!fresh.some(t=>test.test(t)))put('rule',`The team has ${n} ${words}. The most allowed is ${most}.`);};
+  for(const k of [0,1,2]){
+   passed('loaded',k,LIM.loaded,`loaded contracts in ${SEASON+k}`,/loaded contracts/);
+   passed('three',k,LIM.three,`three-year contracts in ${SEASON+k}`,/three-year contract/);
+  }
+  passed('taxi',0,LIM.taxi,'on the taxi squad',/on the taxi squad/);
+  if(D.opens?.at&&now>=D.opens.at)return;   // 27 to 30 is checked during the season
+  passed('players',0,LIM.max,'on the active roster this season',/on the active roster this season/);
+  const n=r.lim[0].players;
+  if(n<LIM.min&&!(s.res.lim[0].players<LIM.min)&&!fresh.some(t=>/on the active roster this season/.test(t)))put('rule',`The team has ${n} on the active roster this season. A team needs ${LIM.min} all season.`);
+ }
+ /**
+  * What has changed since a scenario was saved. The scenario is read, never written.
+  * -> {at, found:[{t:'window'|'roster'|'price'|'rule', x: words}], gaps:[words], res}. res is null, and nothing is compared, when a part of the copy is gone.
+  */
  function recheck(s,{f=D.fid,now=D.now}={}){
+  const missing=missingParts(s),head={v:1,at:now,data:D.asOf??null,rules:RULES};
+  if(missing.length)return {...head,found:[],gaps:missing,res:null};
+  // another season's salaries would land in the wrong years
+  if(seasonOf(s)!==SEASON)return {...head,found:[],gaps:[`It was saved for ${seasonOf(s)+1}, and plans are now for ${NEXT}, so it can’t be compared with today.`],past:seasonOf(s),res:null};
   const found=[],put=(t,x)=>found.push({t,x}),r=evaluate({moves:copy(s.moves),pk:copy(s.pk),buys:copy(s.buys),cap:copy(s.cap)},{f,now});
   changedMoves(s,r,put);
+  changedDates(s,now,put);
   changedRoster(s,f,put);
   changedPrices(s,put);
   changedTeam(s,f,put);
   changedLimits(s,put);
-  return {v:1,at:now,data:D.asOf??null,rules:RULES,found,res:plain(r)};
+  changedStops(s,r,now,put);
+  return {...head,found,gaps:[...missingLimits(s),...(isObject(s.cal)?[]:['The league dates then weren’t kept, so they can’t be compared. Today’s dates are used.'])],res:plain(r)};
  }
  /** One move on its own, on the roster as it is. */
  const one=(m,o)=>evaluate({moves:[m]},o).items[0];
- return {evaluate,capture,recheck,terms,held,start,one,pickKey,players:BY};
+ return {evaluate,capture,recheck,terms,held,start,one,pickKey,tradable,players:BY};
 }

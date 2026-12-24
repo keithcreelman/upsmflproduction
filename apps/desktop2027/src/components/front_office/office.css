@@ -17,7 +17,7 @@ a.fo-nm,.fo-mv .fo-nm:not([data-player]) { color:var(--ups-color-accent-interact
 .fo-gap { flex:1; }
 .fo-planbar { padding-block:var(--ups-space-3) var(--ups-space-4); }
 .fo-inline { display:inline-flex; align-items:center; gap:var(--ups-space-3); font-weight:var(--ups-weight-semibold); }
-.fo-inline small { white-space:nowrap; }
+.fo-inline small { white-space:nowrap; } .fo-inline:has(> select) { min-width:0; max-width:100%; } .fo-inline > select.field { min-width:0; max-width:100%; }
 .fo-real input.field[type="number"],.fo-choices input.field[type="number"] { inline-size:var(--ups-office-price); }
 .fo-h { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ups-space-2) var(--ups-space-5); margin:0; padding:var(--ups-space-8) 0 var(--ups-space-3); font-family:var(--ups-font-display); font-size:var(--ups-player-section-title); font-weight:var(--ups-weight-bold); line-height:var(--ups-lh-tight); }
 .fo-h small { font-family:var(--ups-font-body); font-size:var(--ups-size-body); }
