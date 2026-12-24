@@ -74,7 +74,7 @@ import { sendLineupCorrectionDm } from "./lineup_correction.js";
 import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNotice, verifyLineupSanction, verifyInjuryThread, runLineupAutoPublish, alertMassBooking, alertBookingSkips, previewStandingRule } from "./lineup_rulings.js";
 import { carriesInto, carriedContext, carriedBlocked, carriedHoldNote, readCarriedDrops, readCarriedFines, loadCarriedCharges, readLineupCharges, lineupChargeOnMfl, lineupChargeLabel,
   carriedCuts, carriedFines, carriedStates, carriedQueue, sentIfReleased, sendCarriedCharges, mflAdjustmentRows, carriedNote, cutNote, fineNote, fineChargeId, stateFields, carriedStateMap,
-  lineupSplit, leftOut, leftOutWhy, carriedYearText, bookedYearNote } from "./carried_charges.js";
+  lineupSplit, leftOut, leftOutWhy, inTotal, LISTED, sumInTotal, carriedYearText, bookedYearNote } from "./carried_charges.js";
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
@@ -53629,7 +53629,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           };
           nsRows.push(item);
           if (!byFid[fid]) byFid[fid] = { franchise_id: fid, franchise_name: item.franchise_name, total: 0, items: [] };
-          byFid[fid].total += item.amount;
+          if (inTotal(item)) byFid[fid].total += item.amount;
           byFid[fid].items.push(item);
         }
 
@@ -53678,7 +53678,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             };
             nsRows.push(item);
             if (!byFid[fid]) byFid[fid] = { franchise_id: fid, franchise_name: item.franchise_name, total: 0, items: [] };
-            byFid[fid].total += item.amount;
+            if (inTotal(item)) byFid[fid].total += item.amount;
             byFid[fid].items.push(item);
           }
         }
@@ -53694,7 +53694,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           const item = { ...nsLineupItem(c, nsSeasonNum + 1, c.applied), ...lineupSplit(c.applied ? null : false) };
           nsRows.push(item);
           if (!byFid[c.fid]) byFid[c.fid] = { franchise_id: c.fid, franchise_name: item.franchise_name, total: 0, items: [] };
-          byFid[c.fid].total += item.amount;
+          if (inTotal(item)) byFid[c.fid].total += item.amount;
           byFid[c.fid].items.push(item);
         }
         for (const c of nsLineup.unknown) nsReview.push(nsLineupUnknown(c));
@@ -53730,18 +53730,19 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           };
           const cAll = cStates.charges.map(cRow);
           const cRows = [
-            ...cAll.filter((r) => r.counted === "ledger"),
+            ...cAll.filter((r) => LISTED.has(r.split)),
             ...nsCarried.lineup.owed.map((c) => ({ ...nsLineupItem(c, nsSeasonNum, lineupChargeOnMfl(c, cMfl)), adj_category: "other" })).filter((x) => x.in_mfl !== true),
           ];
           const cByFid = {};
           for (const x of cRows) {
             const g = cByFid[x.franchise_id] = cByFid[x.franchise_id] || { franchise_id: x.franchise_id, franchise_name: x.franchise_name, total: 0, items: [] };
-            g.total += x.amount; g.items.push(x);
+            if (inTotal(x)) g.total += x.amount;
+            g.items.push(x);
           }
           const cHeld = cStates.charges.some((x) => x.reason === "carried_posting_not_enabled");
           nsCarriedOut = {
             ok: !nsCarried.errors.length, errors: nsCarried.errors, season: nsSeasonNum, from_season: cFrom, by_fid: cByFid, rows: cRows,
-            total: cRows.reduce((a, r) => a + r.amount, 0),
+            total: sumInTotal(cRows),
             // Owed, but not being charged until a person releases it. By-hand lineup rows aren't part of the hold.
             left_out: leftOut(cStates.charges, nsCarried.lineup.unknown),
             on_hold: cHeld, hold_note: cHeld ? carriedHoldNote(cFrom) : "",
@@ -53793,7 +53794,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           auction_start_unix: nsStart.unix, auction_start_source: nsStart.source,
           by_fid: byFid, rows: nsRows, needs_review: nsReview, left_out: nsLeft,
           held_unpriced: nsHeld,
-          grand_total: nsRows.reduce((a, r) => a + r.amount, 0),
+          grand_total: sumInTotal(nsRows),
           ...(nsCarriedOut ? { carried: nsCarriedOut } : {}),
         });
       }
@@ -54075,7 +54076,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           const byId = new Map(sjCharges.map((c) => [c.charge_id, c]));
           for (const st of sjStates.charges) {
             const c = byId.get(st.charge_id);
-            if (st.counted === "ledger") sjCarriedRows.push({ ...(c.type === "cut" ? sjDropRow(c.row, cur) : sjFineRow(c.row, cur)), in_mfl: unread ? null : false, carried_from: cur - 1, ...stateFields(st) });
+            if (LISTED.has(stateFields(st).split)) sjCarriedRows.push({ ...(c.type === "cut" ? sjDropRow(c.row, cur) : sjFineRow(c.row, cur)), in_mfl: unread ? null : false, carried_from: cur - 1, ...stateFields(st) });
             else if (st.reason === "possible_charge_on_mfl" || (st.counted === "unknown" && !c.block)) sjCarriedReview.push({ player_id: st.player_id, player_name: st.label, franchise_id: st.franchise_id, reason: "possible_charge_on_mfl", amount: st.amount, charge_id: st.charge_id });
           }
           const mflRows = unread ? null : mflAdjustmentRows(sjAdjRes.data);
@@ -54098,7 +54099,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
 
         const sjTotals = (rows) => {
           const out = { total: 0, by_type: { trade: 0, drop: 0, misc: 0 }, by_fid: {} };
-          for (const r of rows) {
+          for (const r of rows.filter(inTotal)) {
             out.total += r.amount;
             out.by_type[r.type] = (out.by_type[r.type] || 0) + r.amount;
             const b = out.by_fid[r.franchise_id] = out.by_fid[r.franchise_id] || { total: 0, trade: 0, drop: 0, misc: 0, count: 0 };
@@ -54124,7 +54125,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
               rows: sjCurAll, ...sjTotals(sjCurAll),
               ...(carriesInto(sjSeasonNum) ? { carried: {
                 from_season: sjSeasonNum - 1, ok: !sjCarried.errors.length, errors: sjCarried.errors, count: sjCarriedRows.length, on_hold: sjHeld,
-                total: sjCarriedRows.reduce((a, r) => a + r.amount, 0), needs_review: sjCarriedReview,
+                total: sumInTotal(sjCarriedRows), needs_review: sjCarriedReview,
                 by_state: sjStates.by_state, exceptions: sjStates.exceptions,
               } } : {}),
             },
@@ -54220,11 +54221,11 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           const st = carriedStates(charges, charges.length ? await carriedContext(env, { season: csNum, resolveActive: () => activeSeason(csLeague, env), mflRows: mfl }) : {});
           const name = (fid) => csFidName[fid] || `Team ${fid}`;
           const rows = [
-            ...st.charges.filter((x) => x.counted === "ledger").map((x) => ({ franchise_id: x.franchise_id, franchise_name: name(x.franchise_id), amount: x.amount, label: x.label, category: x.type === "cut" ? "cap_penalty" : "other", ...stateFields(x) })),
-            ...c.lineup.owed.filter((x) => lineupChargeOnMfl(x, mfl) !== true).map((x) => ({ franchise_id: x.fid, franchise_name: name(x.fid), amount: x.amount, label: lineupChargeLabel(x), category: "other", posted_by_hand: true, ...lineupSplit(false) })),
+            ...st.charges.filter((x) => LISTED.has(stateFields(x).split)).map((x) => ({ franchise_id: x.franchise_id, franchise_name: name(x.franchise_id), amount: x.amount, label: x.label, category: x.type === "cut" ? "cap_penalty" : "other", ...stateFields(x) })),
+            ...c.lineup.owed.filter((x) => lineupChargeOnMfl(x, mfl) !== true).map((x) => ({ franchise_id: x.fid, franchise_name: name(x.fid), amount: x.amount, label: lineupChargeLabel(x), category: "other", posted_by_hand: true, ...lineupSplit(lineupChargeOnMfl(x, mfl)) })),
           ];
           const left = leftOut(st.charges, c.lineup.unknown);
-          csCarried = { ok: !c.errors.length, errors: c.errors, from_season: csNum - 1, rows, total: rows.reduce((a, r) => a + r.amount, 0), not_in_total: left.length, left_out: left, any: !!(charges.length || c.lineup.owed.length || left.length || c.errors.length), by_state: st.by_state, exceptions: st.exceptions };
+          csCarried = { ok: !c.errors.length, errors: c.errors, from_season: csNum - 1, rows, total: sumInTotal(rows), not_in_total: rows.length - rows.filter(inTotal).length + left.length, left_out: left, any: !!(charges.length || c.lineup.owed.length || left.length || c.errors.length), by_state: st.by_state, exceptions: st.exceptions };
         }
         return jsonNoStore(200, {
           ok: true, season: csSeason, league_id: csLeague,

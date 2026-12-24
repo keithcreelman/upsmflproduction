@@ -38,19 +38,25 @@ export function carriedPostingEnabled(env, season) {
   return carriesInto(season) && typeof v === "string" && v === String(Number(season));
 }
 
+// DOES A CHARGE THAT IS ON HOLD ONLY BECAUSE IT HASN'T BEEN RELEASED REDUCE A TEAM'S CAP ROOM?
+// This is the one place that answers it. It is an OPEN policy question for the commissioner (2027 on), so the default is no:
+// the amount is shown beside Effective Cap Room as "on hold, not deducted". `true` counts it like a released charge.
+// Nothing else changes with it: a charge that waits for an amount, a year, a team or a decision is never deducted either way.
+export const HELD_CHARGES_COUNT = false;
+
 // What decides a carried charge's state besides the row itself. Read once per request; nothing in it is assumed:
 //   active    "yes" | "no" | "unresolved"   is `season` the active MFL season?
 //   released  the switch above names this season
 //   finesOn   the RULE 2 fines switch (fails closed)
 //   mflRows   MFL's salary-adjustment list for `season` (mflAdjustmentRows), or null when it wasn't or couldn't be read
-export async function carriedContext(env, { season, resolveActive, mflRows = null }) {
+export async function carriedContext(env, { season, resolveActive, mflRows = null, heldCounts = HELD_CHARGES_COUNT }) {
   let act = null;
   try { act = await resolveActive(); } catch (_) { act = null; }
   const active = !act || !act.ok ? "unresolved" : String(act.season) === String(Number(season)) ? "yes" : "no";
   const released = carriedPostingEnabled(env, season);
-  let finesOn = false;                                  // only matters, so only read, once nothing else stops a charge
-  if (released && active === "yes") { try { finesOn = !!(await getFeatureFlag(env, "AUCTION_FAA_PENALTIES_ENABLED")); } catch (_) { finesOn = false; } }
-  return { season: Number(season), released, finesOn, mflRows, active };
+  let finesOn = false;                                  // only read when it can change the answer
+  if ((released || heldCounts) && active === "yes") { try { finesOn = !!(await getFeatureFlag(env, "AUCTION_FAA_PENALTIES_ENABLED")); } catch (_) { finesOn = false; } }
+  return { season: Number(season), released, finesOn, mflRows, active, heldCounts };
 }
 
 // Why carried money as a whole can't be sent right now, or "" when it can.
@@ -64,7 +70,7 @@ export const carriedHoldNote = (fromSeason) =>
 const _fid = (v) => { const d = _s(v).replace(/\D/g, ""); return d ? d.padStart(4, "0").slice(-4) : ""; };
 
 // A cut recorded without a price: its amount is unknown, not zero. (The same three bases as DROP_UNPRICED_BASES in index.js.)
-const UNPRICED_BASES = new Set(["no_pre_drop_contract", "contract_unstamped_needs_review", "week_authority_unresolved"]);
+export const UNPRICED_BASES = new Set(["no_pre_drop_contract", "contract_unstamped_needs_review", "week_authority_unresolved"]);
 const _unpriced = (r) => UNPRICED_BASES.has(_s(r.penalty_basis)) || (r.penalty_amount == null && Number(r.penalty_exempt) !== 1);
 
 // Cuts recorded last season for THIS season's cap, plus last season's unposted cuts with no cap year on record.
@@ -152,6 +158,9 @@ export async function readLineupCharges(db, { season, leagueId, capSeason }) {
     }
     out.owed.push({ ...base, amount, cap_description: _s(pen.cap_description), applied: _s(r.sanction_status) === "applied" });
   }
+  // Every note in use, so a row MFL shows for one offense is never taken for a differently worded copy of another.
+  const notes = out.owed.map((c) => c.cap_description).filter(Boolean);
+  for (const c of out.owed) Object.defineProperty(c, "all_notes", { value: notes });
   return out;
 }
 
@@ -159,8 +168,14 @@ export async function readLineupCharges(db, { season, leagueId, capSeason }) {
 // rows: mflAdjustmentRows(...), or null when MFL's list couldn't be read. true | false | null (can't tell).
 export function lineupChargeOnMfl(charge, rows) {
   if (!Array.isArray(rows)) return charge.applied ? true : null;
-  return rows.some((a) => _fid(a.franchise_id) === charge.fid && Math.round(Number(a.amount)) === charge.amount
-    && !!charge.cap_description && _s(a.text).includes(charge.cap_description));
+  const mine = rows.filter((a) => _fid(a.franchise_id) === charge.fid);
+  if (charge.cap_description && mine.some((a) => Math.round(Number(a.amount)) === charge.amount && _s(a.text).includes(charge.cap_description))) return true;
+  // Checked off before and not there now, no note to look for, or the note is there with another amount: nobody can say from
+  // the list alone.
+  if (charge.applied || !charge.cap_description || mine.some((a) => _s(a.text).includes(charge.cap_description))) return null;
+  const known = charge.all_notes || [];
+  if (mine.some((a) => /lineup/i.test(_s(a.text)) && Math.round(Number(a.amount)) === charge.amount && !known.some((n) => _s(a.text).includes(n)))) return null;
+  return false;
 }
 
 // Everything a list needs to show money carried into `season`. Each kind is read on its own, and a kind that can't be read
@@ -190,8 +205,11 @@ export const lineupChargeLabel = (c) => `Lineup violation, Week ${c.week}, offen
 //
 // `counted` says where its money is in a team's total, so every total counts it once, whatever its state:
 //   "mfl"      MFL's list has its row: count that row, and don't add this one
-//   "ledger"   the list doesn't have it: add this amount
-//   "unknown"  the amount, the year or a possible by-hand copy has to be settled first: name it, don't add it
+//   "ledger"   confirmed (amount, team and season known) and the list doesn't have it: add this amount
+//   "held"     confirmed, but on hold until it is released: show it beside the total, don't add it (HELD_CHARGES_COUNT)
+//   "unknown"  not verified (amount, year, team, a decision, a possible by-hand copy, or a send nobody can confirm): name it,
+//              don't add it
+//   "none"     nobody owes it
 
 export const cutChargeId = (r) => _s(r.ledger_key);
 export const fineChargeId = (r) => "ups_rule2_" + _s(r.penalty_id).replace(/\|/g, ".");   // penalty_id's pipes aren't legal in a note's id
@@ -213,13 +231,13 @@ export function mflAdjustmentRows(data) {
 }
 
 const _sent = (note) => (/^(sending|accepted)\|/.exec(_s(note)) || [])[1] || "";
-const cutCharge = (r, season, block) => ({
+export const cutCharge = (r, season, block) => ({
   type: "cut", charge_id: cutChargeId(r), franchise_id: _fid(r.franchise_id), player_id: _s(r.player_id), label: _s(r.player_name) || _s(r.player_id),
   amount: _unpriced(r) ? null : Number(r.penalty_amount) || 0, recorded_season: _s(r.season), season: Number(season),
   posted: Number(r.posted_to_mfl) === 1, sent_at: _s(r.posted_at_utc), attempt: _sent(r.posted_explanation), voided: false,
   block: block || (!cutChargeId(r) ? "no_charge_id" : !_fid(r.franchise_id) ? "no_team" : ""), row: r,
 });
-const fineCharge = (r, season) => ({
+export const fineCharge = (r, season) => ({
   type: "fine", charge_id: fineChargeId(r), franchise_id: _fid(r.fid), player_id: "", label: `${_s(r.kind) === "over" ? "Extra" : "Missed"} nomination, ${_s(r.et_day)}`,
   amount: r.amount_k == null ? null : (Number(r.amount_k) || 0) * 1000, recorded_season: _s(r.season), season: Number(season),
   posted: Number(r.posted_to_mfl) === 1, sent_at: _s(r.posted_at_utc), attempt: _sent(r.mfl_adj_note), voided: Number(r.voided) === 1,
@@ -285,8 +303,14 @@ export function carriedState(c, ctx) {
     charge_id: c.charge_id, type: c.type, franchise_id: c.franchise_id, player_id: c.player_id, label: c.label, amount: c.amount,
     recorded_season: c.recorded_season, season: c.season, state, state_label: LABEL_FOR[reason] || CARRIED_STATE_LABEL[state], reason, exception: "", decided: DECIDED[reason] || "",
     mfl_check: rows ? "checked" : "not_checked", mfl_matches: rows ? tagged.length : null, sent_at: c.sent_at,
-    counted: tagged.length ? "mfl" : c.amount == null || c.block === "cap_year_not_on_record" || c.block === "no_charge_id" || c.block === "no_team" || similar.length ? "unknown" : "ledger", ...o,
+    counted: tagged.length ? "mfl" : c.amount == null || c.block || similar.length ? "unknown" : COUNTED[reason] || "ledger", ...o,
   });
+  // A send still under way, or one MFL's list hasn't caught up with yet, is the same money it was a minute ago. After that,
+  // a charge UPS sent that the list doesn't have can't be confirmed either way.
+  const justSent = !!rows && !!c.sent_at && (ctx.nowMs || Date.now()) - Date.parse(c.sent_at) < REVIEW_WAIT_MS;
+  const held = !ctx.heldCounts ? "held" : c.type === "fine" && !ctx.finesOn ? "unknown" : "ledger";
+  const COUNTED = { not_on_mfl_list: justSent ? "ledger" : "unknown", outcome_unknown: justSent ? "ledger" : "unknown", recorded_as_sent: "unknown", fines_switch_off: "unknown",
+    carried_posting_not_enabled: held, active_season_unresolved: ctx.released || ctx.booked ? "ledger" : held };
   const wrong = (what) => out("posted", what, { exception: what });
   if (tagged.length) {
     if (tagged.length > 1) return wrong("charged_more_than_once");
@@ -322,27 +346,38 @@ export const stateFields = (st) => ({ charge_id: st.charge_id, state: st.state, 
 // ═════════ on MFL, or not? ═════════
 // Which part of a list's total a charge belongs to. Lists add these up and print them; they never work it out themselves.
 //   on_mfl      MFL's own row counts
-//   not_on_mfl  owed, on hold or released, and never sent
-//   checking    sent, but MFL's list doesn't confirm it. Never shown as on MFL, or as simply not on it yet
-//   left_out    can't be counted until something is settled, so it is named beside the total
-const SHORT = { owed: "Owed", held: "On hold", released: "Released" };
+//   not_on_mfl  confirmed and not on MFL yet: owed or released
+//   on_hold     listed, but NOT in the total: it hasn't been released, or it waits for a decision
+//   checking    listed, but NOT in the total: sent, and MFL's list doesn't confirm it
+//   left_out    not listed and not in the total: something about it isn't known, so it is only named
+const SHORT = { owed: "Owed", held: "On hold", released: "Released", posted: "Being sent" };
+// Is a listed row's amount part of the total? (A row without a split is MFL's own.)
+export const inTotal = (r) => !r.split || r.split === "on_mfl" || r.split === "not_on_mfl";
+export const sumInTotal = (rows) => rows.filter(inTotal).reduce((a, r) => a + r.amount, 0);
+// The splits a list gets a row for, besides MFL's own rows.
+export const LISTED = new Set(["not_on_mfl", "on_hold", "checking"]);
 function splitOf(st) {
   if (st.counted === "mfl") return { split: "on_mfl", split_label: st.state_label };
-  if (st.counted === "unknown") return { split: "left_out", split_label: leftOutWhy(st.reason) };
   if (st.counted === "none") return { split: "", split_label: "" };
+  if (st.counted === "ledger") return { split: "not_on_mfl", split_label: st.sent_at ? SHORT.posted : SHORT[st.state] };
+  if (st.counted === "held") return { split: "on_hold", split_label: st.state === "owed" ? "Not released" : SHORT.held };
   if (st.state === "posted" || st.reason === "outcome_unknown") return { split: "checking", split_label: st.state_label };
-  return { split: "not_on_mfl", split_label: SHORT[st.state] };
+  if (WAITS[st.reason] && st.amount != null) return { split: "on_hold", split_label: WAITS[st.reason] };
+  return { split: "left_out", split_label: leftOutWhy(st.reason) };
 }
-// A lineup charge has no state: the commissioner posts it by hand. on: is it on MFL's list? null = the list wasn't read.
+const WAITS = { capfree_decision_pending: "Waiting for a decision", fines_switch_off: "Fines are off" };
+// A lineup charge has no state: the commissioner posts it by hand. on: is it on MFL's list? null = can't tell.
 export const lineupSplit = (on) => (on === true ? { split: "on_mfl", split_label: "On MFL" }
   : on === false ? { split: "not_on_mfl", split_label: "To post by hand" } : { split: "checking", split_label: "By hand, not checked" });
 
 const LEFT_OUT = { amount_not_known_yet: "amount not known yet", lineup_penalty_not_recorded: "amount not known yet", cap_year_not_on_record: "cap year not known yet",
-  auction_start_unresolved: "cap year not known yet", no_charge_id: "no charge ID on record", no_team: "no team on record", owed_only_if_retained_by_vote: "depends on a league vote" };
+  auction_start_unresolved: "cap year not known yet", capfree_decision_pending: "waiting for a cap-free decision", fines_switch_off: "nomination fines are switched off",
+  outcome_unknown: "sent, MFL's answer isn't known", not_on_mfl_list: "sent, not on MFL's list", recorded_as_sent: "sent, not checked", mfl_list_unreadable: "MFL's list couldn't be read",
+  carried_posting_not_enabled: "on hold until the commissioner releases it", no_charge_id: "no charge ID on record", no_team: "no team on record", owed_only_if_retained_by_vote: "depends on a league vote" };
 export const leftOutWhy = (reason) => LEFT_OUT[reason] || "may already be on MFL, needs a check";
 // Everything a total leaves out, as one list: { charge_id, franchise_id, type, amount|null, label, why }.
 export const leftOut = (charges, lineupUnknown = []) => [
-  ...charges.filter((x) => x.counted === "unknown").map((x) => ({ charge_id: x.charge_id, franchise_id: x.franchise_id, type: x.type === "cut" ? "drop" : "misc", amount: x.amount, label: x.label, why: leftOutWhy(x.reason) })),
+  ...charges.filter((x) => splitOf(x).split === "left_out").map((x) => ({ charge_id: x.charge_id, franchise_id: x.franchise_id, type: x.type === "cut" ? "drop" : "misc", amount: x.amount, label: x.label, why: leftOutWhy(x.reason) })),
   ...lineupUnknown.map((c) => ({ charge_id: "", franchise_id: c.fid, type: "misc", amount: c.amount, label: lineupChargeLabel(c), why: leftOutWhy(c.reason) })),
 ];
 
@@ -353,7 +388,7 @@ const RELIEF = "A + adds to the team's cap, a − is relief.", UNREAD = "Some ch
 export function carriedYearText({ season, rows, states, left, errors, listRead }) {
   const cs = states.charges, any = (f) => cs.some(f);
   if (!cs.length && !left.length && !errors.length && !rows.some((r) => r.split)) return null;
-  const n = (k) => rows.filter((r) => (r.split || "on_mfl") === k).length, not = n("not_on_mfl"), checking = n("checking"), on = n("on_mfl");
+  const n = (k) => rows.filter((r) => (r.split || "on_mfl") === k).length, not = n("not_on_mfl") + n("on_hold"), checking = n("checking"), on = n("on_mfl");
   const list_label = !listRead ? "MFL's list couldn't be read" : not ? (on || checking ? "some not on MFL yet" : "not on MFL yet") : checking ? "some being checked"
     : left.length ? "some not counted yet" : errors.length ? "may not be complete" : "posted on MFL";
   const note = [
@@ -361,7 +396,7 @@ export function carriedYearText({ season, rows, states, left, errors, listRead }
     (checking || states.exceptions.length) && "A person has to check charges marked ⚠; they are never re-sent automatically.",
     any((x) => x.reason === "active_season_unresolved") && "The active MFL season couldn't be confirmed, so nothing is being sent.",
     any((x) => x.reason === "not_the_active_season") && `Owed means ${season} isn't the active season on MFL yet.`,
-    any((x) => x.reason === "carried_posting_not_enabled") && "On hold means owed, but not charged on MFL until the commissioner releases it.",
+    any((x) => x.reason === "carried_posting_not_enabled") && `On hold means owed, but not charged on MFL${any((x) => x.counted === "held") ? ", or deducted from cap room," : ""} until the commissioner releases it.`,
     any((x) => x.reason === "fines_switch_off") && "Nomination fines stay on hold while fines are switched off.",
     any((x) => x.reason === "capfree_decision_pending") && "Some cuts wait for the commissioner's cap-free decision.",
     any((x) => x.reason === "waiting_to_send") && "Released means approved, and waiting to be sent to MFL.",
@@ -385,7 +420,7 @@ export async function carriedStateMap(env, { season, leagueId, resolveActive }) 
     const drops = await readCarriedDrops(env.UPS_MFL_DB, { season, leagueId, includePosted: true });
     const charges = [...carriedCuts(drops, season), ...carriedFines(await readCarriedFines(env.UPS_MFL_DB, { season, leagueId, includePosted: true }), season)];
     if (!charges.length) return new Map();
-    const ctx = await carriedContext(env, { season, resolveActive });
+    const ctx = { ...await carriedContext(env, { season, resolveActive }), booked: true };   // a list of what is booked for a season that hasn't started
     // Until the new season starts, a cut with no stored cap year is only waiting for the next poster run to store it, and a list
     // that shows it here has already dated it. After the switch the same gap is a hold (carriedState).
     const dated = (c) => (ctx.active !== "yes" && c.block === "cap_year_not_on_record" ? { ...c, block: "" } : c);

@@ -326,7 +326,7 @@ test("23. the hold is said in plain words on the lists, and only while it is tru
   L.ruling("0004", 9, 2, LINEUP);
   const said = /Cuts and nomination fines carried from 2026 are on hold: they are owed, but won't be charged on MFL until the commissioner releases them\./;
   let y = (await L.ledger("2027"))[2027], n = (await L.next("2027")).carried;
-  t.match(y.note, /On hold means owed, but not charged on MFL until the commissioner releases it\./); t.equal(y.carried.on_hold, true); t.equal(y.total, 16000, "held money still counts as owed");
+  t.match(y.note, /On hold means owed, but not charged on MFL, or deducted from cap room, until the commissioner releases it\./); t.equal(y.carried.on_hold, true); t.equal(y.total, 5000, "held money is listed, and not in the total; the by-hand lineup charge is"); t.equal(y.rows.reduce((a, r) => a + r.amount, 0), 16000);
   t.match(n.hold_note, said); t.equal(n.on_hold, true);
   t.doesNotMatch(y.note, /CARRIED_CHARGES|carried_posting|enabled|dry.run|null|undefined/);
   L.env.CARRIED_CHARGES_POST_SEASON = "2027";
