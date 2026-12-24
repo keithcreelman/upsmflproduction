@@ -15,34 +15,43 @@
 //   5. The hold ends only with a final answer: confirmed, refused or not made. A timeout, an error or a "Not confirmed" keeps it. Nothing releases it by age.
 //   6. A bid or nomination holds its full maximum and one roster spot; a nomination also holds one of the day's nominations; years on a win hold the higher
 //      first-year salary. An amount that can't be read makes the team's room unknown, and every new request is refused until that one is settled.
+//   7. The line always moves on. A check that fails, or takes longer than checkMs, is refused with nothing sent, and its late answer is ignored. A send or a read
+//      that takes too long is "Not confirmed" and keeps its hold. While that send has still not ended it may yet arrive, so MFL not having it proves nothing.
 //   an amount lives in memory until the answer is back. record() is what a server may keep, and an amount is never in it
 export const STEPS=Object.freeze({
- checking:['refused','sending'],sending:['confirmed','refused','not_confirmed'],not_confirmed:['confirmed','not_made','not_confirmed'],confirmed:[],refused:[],not_made:[]});
+ checking:['refused','sending'],sending:['confirmed','refused','not_confirmed'],not_confirmed:['confirmed','refused','not_made','not_confirmed'],confirmed:[],refused:[],not_made:[]});
 export const DONE=Object.freeze(['confirmed','refused','not_made']);
 export const WORDS=Object.freeze({checking:'Checking',sending:'Sending',confirmed:'Confirmed',refused:'Not changed',not_confirmed:'Not confirmed',not_made:'Not changed'});
 const KINDS=Object.freeze(['bid','nominate','pick','years']);
+/** The answer, or `late` when it doesn't come in time. A failure stays a failure. */
+const within=(answer,ms,late)=>{let timer;return Promise.race([answer,new Promise(done=>{timer=setTimeout(()=>done(late),ms);})]).finally(()=>clearTimeout(timer));};
+const LATE=Object.freeze({late:true});
 /**
  * check(request, {holds}) → {ok, why}   the rules, read fresh, with what this team's other requests hold: [{id, kind, playerId, amount, schedule, at}]
  * send(request) → anything          goes to MFL once; what it answers is never taken as proof
  * readBack(request) → {state:'made'|'not_made'|'refused'|'unknown', why?, status?}   MFL's own list after the send
+ * checkMs, sendMs, readMs: how long each may take before it counts as no answer
  */
-export function createDesk({check,send,readBack,now=Date.now}){
+export function createDesk({check,send,readBack,now=Date.now,checkMs=15000,sendMs=30000,readMs=15000}){
  const byId=new Map(),watchers=new Set(),lines=new Map();
- const move=(r,step,more={})=>{if(!STEPS[r.step].includes(step))throw Error('a request can’t go from '+r.step+' to '+step);r.step=step;Object.assign(r,more);r.history.push({at:now(),step});watchers.forEach(fn=>fn(view(r)));return r;};
+ // Neither a clock nor a page that listens may break a request halfway.
+ const time=()=>{try{return now();}catch{return null;}},tell=r=>watchers.forEach(fn=>{try{fn(view(r));}catch{/* the page's own error */}});
+ const move=(r,step,more={})=>{if(!STEPS[r.step].includes(step))throw Error('a request can’t go from '+r.step+' to '+step);r.step=step;Object.assign(r,more);r.history.push({at:time(),step});tell(r);return r;};
  const view=r=>Object.freeze({id:r.id,kind:r.kind,team:r.team,target:r.target,step:r.step,word:WORDS[r.step],why:r.why??null,status:r.status??null,at:r.at,history:r.history.slice(),done:DONE.includes(r.step)});
  const open=(team,target=null)=>[...byId.values()].filter(r=>r.team===team&&!DONE.includes(r.step)&&(target===null||r.target===target));
  // What a team's requests hold right now. It carries private amounts: for the rules check of that same team only, never for an answer, a log or another team.
  const holds=team=>open(team).filter(r=>r.step!=='checking').map(r=>Object.freeze({id:r.id,kind:r.kind,playerId:r.target,amount:r.amount,schedule:r.schedule,at:r.at}));
- /** Runs one team's checks one after another. work never fails, so one bad check can't stop the line. */
- const inLine=(team,work)=>{const turn=(lines.get(team)??Promise.resolve()).then(work);lines.set(team,turn);return turn;};
+ /** Runs one team's checks one after another. The next turn starts however this one ended. */
+ const inLine=(team,work)=>{const turn=(lines.get(team)??Promise.resolve()).then(work);lines.set(team,turn.then(()=>{},()=>{}));return turn;};
  async function settle(r){
-  let seen;try{seen=await readBack(r);}catch{seen={state:'unknown'};}
+  let seen;try{seen=await within(Promise.resolve(readBack(r)),readMs,{state:'unknown'});}catch{seen={state:'unknown'};}
   if(DONE.includes(r.step))return r;   // another check of the same request settled it first
   const why=seen?.why??null,status=seen?.status??null;
   if(seen?.state==='made'){r.amount=undefined;return move(r,'confirmed',{why,status});}
-  if(seen?.state==='refused'&&r.step==='sending'){r.amount=undefined;return move(r,'refused',{why:why??'MFL didn’t accept it.'});}
-  // MFL's list came back and it isn't there. Right after a send that is still not proof, because MFL can be slow; the owner's own later check is.
-  if(seen?.state==='not_made'&&r.step==='not_confirmed'){r.amount=undefined;return move(r,'not_made',{why:why??'MFL doesn’t have it. Nothing was changed.'});}
+  if(seen?.state==='refused'){r.amount=undefined;return move(r,'refused',{why:why??'MFL didn’t accept it.'});}
+  // MFL's list came back and it isn't there. Right after a send that is still not proof, because MFL can be slow; the owner's own later check is,
+  // unless the send itself never ended: then it may still arrive.
+  if(seen?.state==='not_made'&&r.step==='not_confirmed'&&!r.going){r.amount=undefined;return move(r,'not_made',{why:why??'MFL doesn’t have it. Nothing was changed.'});}
   return move(r,'not_confirmed',{why:why??'MFL hasn’t confirmed this. Check before you try again.'});
  }
  return {
@@ -53,15 +62,16 @@ export function createDesk({check,send,readBack,now=Date.now}){
    const first=byId.get(id);if(first)return first.answer;
    const busy=open(team,target)[0];
    if(busy)return Promise.resolve(Object.freeze({id,kind,team,target,step:'refused',word:WORDS.refused,why:busy.step==='not_confirmed'?'Your last one for this isn’t confirmed yet. Check it first.':'Your last one for this is still going through.',done:true}));
-   const r={...request,step:'checking',at:now(),history:[{at:now(),step:'checking'}]};byId.set(id,r);
+   const at=time(),r={...request,step:'checking',at,history:[{at,step:'checking'}]};byId.set(id,r);
    r.answer=(async()=>{
     const passed=await inLine(team,async()=>{
-     let ok;try{ok=await check(r,{holds:holds(team)});}catch{ok={ok:false,why:'The league’s rules couldn’t be checked. Nothing was sent.'};}
+     let ok;try{ok=await within(Promise.resolve(check(r,{holds:holds(team)})),checkMs,LATE);if(ok===LATE)ok={ok:false,why:'Checking the league’s rules took too long. Nothing was sent.'};}catch{ok={ok:false,why:'The league’s rules couldn’t be checked. Nothing was sent.'};}
      if(!ok?.ok){r.amount=undefined;move(r,'refused',{why:ok?.why??'This can’t be done now.'});return false;}
      move(r,'sending');return true;
     });
     if(!passed)return view(r);
-    let sent;try{sent=await send(r);}catch{sent=null;}
+    let sent;r.going=true;
+    try{const answer=Promise.resolve(send(r)).finally(()=>{r.going=false;});sent=await within(answer,sendMs,null);}catch{r.going=false;sent=null;}
     if(sent?.refused){r.amount=undefined;return view(move(r,'refused',{why:sent.why??'MFL didn’t accept it.'}));}
     return view(await settle(r));
    })();

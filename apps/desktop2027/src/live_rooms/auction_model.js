@@ -24,11 +24,12 @@ export function auctionAt({replay,id,team,now,bids=[],years=new Map(),who,holds=
  const me=teams.find(t=>t.team===team)??null,status=p=>past.has(p.playerId)&&p.wonBy===team?'Not valid':statusFor(p,team);
  let told=null;
  return {event,rules,now,board,window,teams,me,mine,touched,records,status,full,past,salaryOf:player=>money?.players.find(p=>p.playerId===player)?.salary??null,
-  /** Worked out the first time it is asked for: a player with a practice bid or practice years, a win only practice
+  /** Worked out the first time it is asked for: a player with a practice bid, practice years or a
+   *  request on its way (it holds money and a spot even if it never arrives), a win only practice
    *  took past the roster limit, and every team whose numbers differ from 2026 because of them. */
   get practiced(){
-   if(told)return told;const players=new Set([...touched,...years.keys()]);if(!players.size)return told={players,teams:new Set()};
-   const plain=auctionAt({replay,id,team,now,who}),real=plain.teams,sums=t=>JSON.stringify([t.used,t.won.map(p=>p.playerId),t.wonFor,t.leading.map(p=>p.playerId),t.leadingFor,t.past.length,t.stand&&[t.stand.size,t.stand.available,t.stand.now]]);
+   if(told)return told;const players=new Set([...touched,...years.keys(),...holds.map(x=>x.playerId)]);if(!players.size)return told={players,teams:new Set()};
+   const plain=auctionAt({replay,id,team,now,who}),real=plain.teams,sums=t=>JSON.stringify([t.used,t.won.map(p=>p.playerId),t.wonFor,t.leading.map(p=>p.playerId),t.leadingFor,t.past.length,t.required,t.stand&&[t.stand.size,t.stand.withLeads,t.stand.committed,t.stand.available,t.stand.now]]);
    for(const p of [...past,...plain.past])if(past.has(p)!==plain.past.has(p))players.add(p);
    return told={players,teams:new Set(teams.filter((t,i)=>sums(t)!==sums(real[i])).map(t=>t.team))};
   }};
