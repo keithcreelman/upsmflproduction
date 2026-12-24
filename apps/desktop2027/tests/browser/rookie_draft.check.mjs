@@ -31,7 +31,7 @@ const faults=page=>page.evaluate(()=>{const phone=innerWidth<700,shown=e=>e.getC
  if(document.documentElement.scrollWidth>innerWidth)out.push('the page scrolls sideways');
  for(const e of document.querySelectorAll('.dr-page .dt-scroll'))if(e.scrollWidth>e.clientWidth+1)out.push('a table scrolls sideways: '+e.innerText.slice(0,40));
  for(const e of document.querySelectorAll('.dr-page *'))if(shown(e)&&!e.closest('[class*=u-ident]')&&[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim())&&parseFloat(getComputedStyle(e).fontSize)<12)out.push('small text: '+e.textContent.slice(0,30));
- if(phone)for(const e of document.querySelectorAll('.dr-page :is(button,select,input,summary,a)'))if(shown(e)&&e.getBoundingClientRect().height<43.5)out.push('short button: '+e.textContent.slice(0,30));
+ if(phone)for(const e of document.querySelectorAll('.dr-page :is(button,select,input,summary,a)')){const target=e.type==='checkbox'&&e.closest('label')||e;if(shown(e)&&target.getBoundingClientRect().height<43.5)out.push('short button: '+target.textContent.slice(0,30));}   // a checkbox is pressed through its label
  const said=document.querySelector('.dr-page').innerText;const word=/\bsnapshot\b|\bundefined\b|\bNaN\b|\bnull\b|Infinity|\[object|\bhit rate\b|\bodds\b|#\d{3,}/i.exec(said);if(word)out.push('says '+word[0]);
  return [...new Set(out)];});
 checked('every page, three moments of the playoffs, every theme and width: opens, fits, reads, and has no accessibility finding',async()=>{
