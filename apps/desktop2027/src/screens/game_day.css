@@ -156,6 +156,8 @@ button.gd-card[aria-pressed="true"] { border-top-color:var(--ups-color-accent-br
 .gd-stake strong { margin-inline-end:var(--ups-space-2); }
 
 /* The same scores while the page scrolls. It takes no room of its own. */
+/* A table keeps its own layers to itself, so its frozen header never draws over the pinned scores. */
+.gd-page .dt-scroll { isolation:isolate; }
 .gd-pin { position:sticky; top:0; z-index:var(--ups-z-inline-popover); height:0; margin-inline:calc(var(--ups-column-margin) * -1); }
 .gd-pin-in { display:flex; align-items:center; gap:var(--ups-space-2); min-height:calc(var(--ups-space-11) + var(--ups-space-1)); padding-inline:var(--ups-column-margin); background:var(--ups-color-surface-header); color:var(--ups-color-text-header-primary); border-bottom:var(--ups-border-width-indicator) solid var(--ups-color-accent-brand); }
 .gd-pin-team { display:inline-flex; align-items:center; gap:var(--ups-space-3); min-height:var(--ups-space-11); padding-inline:var(--ups-space-4); font:inherit; font-size:var(--ups-size-body); font-weight:var(--ups-weight-semibold); color:inherit; background:transparent; border:0; }

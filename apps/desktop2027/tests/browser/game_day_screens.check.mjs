@@ -69,6 +69,17 @@ test('the scores and the lineup buttons stay in view while the page scrolls',{sk
  });}finally{await browser.close();}
 });
 
+test('nothing on the page draws over the pinned scores, wherever it is scrolled',{skip},async()=>{
+ const browser=await launch();
+ try{for(const size of [DESK,[320,700]])await withPage(browser,{opponents:3},{size},async({page,at})=>{
+  const from=await page.evaluate(()=>{const b=document.querySelector('#gd-band').getBoundingClientRect();return Math.ceil(b.bottom+scrollY)+40;});await page.evaluate(y=>scrollTo(0,y),from);await page.locator('.gd-pin-in').waitFor();
+  const over=await page.evaluate(async from=>{const bar=document.querySelector('.gd-pin-in'),found=new Set();
+   for(let y=from;y<document.documentElement.scrollHeight-innerHeight;y+=20){scrollTo(0,y);await new Promise(requestAnimationFrame);const r=bar.getBoundingClientRect();if(r.bottom<=0||r.height===0)continue;
+    for(const x of [r.left+12,r.left+r.width*.3,r.left+r.width/2,r.right-12])for(const py of [r.top+4,r.top+r.height/2,r.bottom-4]){const e=document.elementFromPoint(x,py);if(e&&!bar.contains(e))found.add(e.tagName+'.'+e.className+' '+e.textContent.slice(0,20));}}
+   return [...found];},from);assert.deepEqual(over,[],at);
+ });}finally{await browser.close();}
+});
+
 test('one draft: it survives tabs, sections, weeks and live updates; Undo and Discard work; the review stops before sending',{skip},async()=>{
  const browser=await launch();
  try{for(const size of [DESK,PHONE])await withPage(browser,{opponents:2},{size,hash:'#/game-day/lineup',pressed:1},async({page,w,main,clean})=>{
