@@ -22,6 +22,15 @@ test('taxi, injured reserve and players already out count in neither lineup, so 
 test('a missing average that decides the lineup makes the cost unknown, never lower',()=>{
  const p=squad({11:9});p[11].avg=null;const c=byeCost({players:p,week:9,average:avgOf(p)});assert.deepEqual([c.cost,c.full,c.unknown],[null,null,['111']]);
 });
+test('a bye that isn’t known makes the cost not known, never nothing, and says whose; so does having no NFL team',()=>{
+ for(const change of [{bye:null},{bye:undefined},{nflTeam:'FA',bye:5},{nflTeam:null,bye:null}])for(const i of [2,4]){   // a starter, and the RB who would come in
+  const p=squad({3:9});Object.assign(p[i],change);const c=byeCost({players:p,week:9,average:avgOf(p)});assert.deepEqual([c.cost,c.full,c.without,c.notKnown],[null,null,null,[p[i].id]],JSON.stringify(change));
+  assert.deepEqual(byeFill({players:p,week:9,average:avgOf(p),free:[{id:'1',pos:'RB',team:'BUF',bye:5,average:30,ranked:true}]}),[],'what a free agent would add isn’t known either');
+ }
+ const none=squad();none[2].bye=null;assert.equal(byeCost({players:none,week:9,average:avgOf(none)}).cost,null,'nobody known to be off is not nobody off');
+ // someone who can't be in the lineup anyway doesn't matter
+ const away=squad({3:9});Object.assign(away[2],{bye:null,status:'taxi'});assert.deepEqual([byeCost({players:away,week:9,average:avgOf(away)}).notKnown,byeCost({players:away,week:9,average:avgOf(away)}).cost!==null],[[],true]);
+});
 test('400 made-up rosters: both lineups are the best there are',()=>{
  let costly=0;
  for(let seed=1;seed<=400;seed++){const r=rng(seed),p=SHAPE.concat([['RB',0],['WR',0],['TE',0],['LB',0],['DB',0]]).map(([pos],i)=>({id:String(100+i),pos,status:'active',bye:r()<.25?9:6,avg:Math.round(r()*200)/10})),c=byeCost({players:p,week:9,average:avgOf(p)});

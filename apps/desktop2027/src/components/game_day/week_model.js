@@ -57,7 +57,7 @@ export function weekModel({snapshot,week,rosters=null,games=null,ahead=null,boar
  }).map(t=>({...t,finish:final?null:finishTotal(t,t.starterIds)}));
  const byId=new Map(teams.map(t=>[t.id,t])),started=teams.some(t=>t.started),playing=teams.some(t=>t.playing>0),readAt=snapshot.liveWeek?.week===week&&!final?snapshot.live?.week??snapshot.liveWeek.readAt??null:null;
  const missed=Boolean(snapshot.live&&snapshot.notUpdated?.week);
- return {week,final,later,ahead:later?ahead:null,projectionsOf:later?own:null,index,snapshot,games:clubs,read,now,lockNow,teams,projections:Boolean(projected),injuriesKnown:known,state:final?'final':!open?'later':started?'live':'before',
+ return {week,final,later,ahead:later?ahead:null,projectionsOf:later?own:null,index,snapshot,games:clubs,read,now,lockNow,teams,projections:Boolean(projected),injuriesKnown:known,injuriesRead:known&&Boolean(snapshot.live?.injuries),injuriesAt:snapshot.live?.injuries&&snapshot.notUpdated?.injuries?snapshot.live.injuries:null,state:final?'final':!open?'later':started?'live':'before',
   team:id=>byId.get(id)??null,opponents:id=>allGames(snapshot).filter(g=>g.week===week&&has(g,id)).map(g=>otherTeam(g,id)),
   // fresh: read a moment ago.  old: the last good scores, kept with their time.  none: games have started and MFL's scores can't be read.
   scores:final?{state:'final',readAt:null}:readAt===null?{state:started?'none':'before',readAt:null}:{state:missed||(playing&&now-readAt>STALE_MS)?'old':'fresh',readAt}};
