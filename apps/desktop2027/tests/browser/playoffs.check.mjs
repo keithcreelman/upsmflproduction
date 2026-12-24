@@ -42,6 +42,7 @@ checked('every state in every theme: no accessibility finding, no sideways page 
   assert.doesNotMatch(text,/\bverified\b|\bsnapshot\b|\bundefined\b|\bNaN\b|\bnull\b|Infinity|\[object|\bodds\b|\bchances?\b|#\d{3,}/i,at);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),at+' scrolls sideways');
   assert.deepEqual(await small(page),[],at);
+  assert.doesNotMatch(await page.locator('.po').innerText(),/hawktuah/,at+' the bowl is a name');
   assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.po-row,.po .dt td')].filter(e=>e.scrollHeight>e.clientHeight+1&&e.clientHeight).map(e=>e.textContent.slice(0,40))),[],at+' cuts text off');
   assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.po .dt-scroll')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.innerText.slice(0,40))),[],at+' hides part of a table');
   assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.po-name,.po-stands b')].filter(e=>e.getClientRects().length).flatMap(e=>{const t=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),out=[];for(let n;(n=t.nextNode());)for(const m of n.data.matchAll(/(?<!\S)\S{1,14}(?!\S)/g)){const r=document.createRange();r.setStart(n,m.index);r.setEnd(n,m.index+m[0].length);if(new Set([...r.getClientRects()].map(q=>Math.round(q.top))).size>1)out.push(m[0]);}return out;})),[],at+' breaks a word');

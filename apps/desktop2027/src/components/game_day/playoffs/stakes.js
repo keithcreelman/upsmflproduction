@@ -3,7 +3,7 @@ import {h} from '../../../lib/dom.js';
 import {SIDES} from '../../../data/playoffs_rules.js';
 import {pathOf,sideOf,seedText,slotOf,against,gamesOf,inGame,possiblePlaces,firstRoundPlaces,ifResult,currentHolder,picksHeld,gamesToWatch,prizesFor,weeklyHighs,ranksOf,draftRows} from './model.js';
 import {Mark,Section,Note,nameOf,isYou,f1,money,ord,gameName,placesText,ranksText,rankName,scoreText,NOT_SAVED} from './words.js';
-const finalOf=side=>SIDES[side.key].final[0].toLowerCase()+SIDES[side.key].final.slice(1),big=key=>key==='championship'?'championship game':'Hawktuah Bowl final';
+const finalOf=side=>big(side.key),big=key=>key==='championship'?'championship game':'Hawktuah Bowl final';
 const finished=t=>(/^\d/.test(t)?'Finished ':'')+t;
 const RANKS={final:[1,2],third:[3,4],placement:[5,6]};
 function headline(view,side){
