@@ -89,6 +89,14 @@ test('past playoffs: owner names reach one file only, and the stamp pins it',()=
  assert.throws(()=>verifyCandidate(APP,dir,sample(),options),/differ/);
  assert.match(fs.readFileSync(path.join(APP,'src/data/playoffs_history.js'),'utf8'),/PLAYOFF_HISTORY = null/);
 }));
+test('past seasons: owner names reach one file only, and the stamp pins it',()=>inTemp(dir=>{
+ const leagueHistory={through:2025,season:2026,owners:[{id:'o01',name:'Sample Owner',now:null}],seasons:[],forecasts:null},r=buildCandidate(APP,dir,sample(),{...options,leagueHistory});
+ assert.match(r.stamp.leagueHistorySha256,/^[0-9a-f]{64}$/);
+ const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):[path.join(d,e.name)]);
+ assert.deepEqual(walk(dir).filter(f=>fs.readFileSync(f).includes('Sample Owner')).map(f=>path.relative(dir,f)),['js/data/league_history.js']);
+ assert.throws(()=>verifyCandidate(APP,dir,sample(),options),/differ/);
+ assert.match(fs.readFileSync(path.join(APP,'src/data/league_history.js'),'utf8'),/LEAGUE_HISTORY = null/);
+}));
 test('existing A2 deploy refuses candidate even with execute flag; unknown extra files fail reconstruction',()=>inTemp(dir=>{
  const snapshot=sample();buildCandidate(APP,dir,snapshot,options);
  const w=makeWorld();

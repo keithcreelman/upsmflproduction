@@ -1,0 +1,88 @@
+// League › History against the league's own records. Owner names are read from the ownership register at test time; none is written here.
+// Expected answers come from the register, MFL's saved standings and arithmetic done again below, never from the code under test.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {APP} from './lib/files.mjs';
+import {readLeagueHistorySources,leagueHistoryFrom,isHeld,FRANCHISES} from '../scripts/lib/league_history_snapshot.mjs';
+import {plainTeamName} from '../scripts/lib/ownership_register.mjs';
+import {ERAS,HELD_TEAM,careers,champions,titleCounts,records,rivalries,divisionSeasons,divisionCycle,cycleStarts,cycleStart,finalTable,seasonOf,searchOwners,yearsText,pairedSeasons,allPlay} from '../src/components/league/history_model.js';
+const raw=readLeagueHistorySources(APP),H=leagueHistoryFrom(raw,2026),alias=raw.register.owner_aliases,person=n=>alias[n]??n;
+const reg=new Map(raw.register.rows.map(r=>[r.season+'|'+r.franchise_id,r])),nameOf=id=>H.owners.find(o=>o.id===id).name,copy=v=>JSON.parse(JSON.stringify(v));
+test('every team in every finished season is credited to the owner the register names for that season',()=>{
+ assert.deepEqual(H.seasons.map(s=>s.season),Array.from({length:16},(_,i)=>2010+i));
+ for(const s of H.seasons){assert.equal(s.rows.length,12);for(const r of s.rows){const want=reg.get(s.season+'|'+r.id);assert.equal(nameOf(r.owner),person(want.owner),s.season+' '+r.id);
+  const team=plainTeamName(want.team_name);assert.equal(r.team,isHeld(team)?null:team,s.season+' '+r.id);}}
+});
+test('every champion and runner-up is the register’s, by season, team name and owner',()=>{
+ const list=champions(H);assert.equal(list.length,16);assert.equal(raw.register.finals.length,16);
+ for(const f of raw.register.finals){const c=list.find(c=>c.season===f.season);
+  assert.deepEqual([c.id,c.owner.name,c.label],[f.champion_franchise_id,person(f.champion),plainTeamName(f.champion_team)],String(f.season));
+  assert.deepEqual([c.runnerUp.id,c.runnerUp.owner.name],[f.runner_up_franchise_id,person(f.runner_up)],String(f.season));}
+ // 2010 belongs to that season's owner of the team R-11, who isn't the person holding that franchise now
+ const first=list.at(-1),holder=person(reg.get('2026|'+first.id).owner);assert.equal(first.season,2010);assert.equal(first.label,'R-11');assert.notEqual(first.owner.name,holder);assert.equal(first.owner.now,null);
+ assert.equal(careers(H).find(c=>c.owner.name===holder).titles.length,0,'today’s owner of that franchise has no title');
+ assert.deepEqual([titleCounts(list).length,titleCounts(list)[0].years.length],[11,3]);
+ const dynasty=champions(H,ERAS[1]);assert.deepEqual([dynasty.length,titleCounts(dynasty).length,dynasty.at(-1).season],[15,10,2011]);
+ const counted=new Map();for(const f of raw.register.finals)counted.set(person(f.champion),[...(counted.get(person(f.champion))??[]),f.season]);
+ for(const t of titleCounts(list))assert.deepEqual(t.years,counted.get(t.owner.name),t.owner.id);
+});
+test('every ownership change splits the record: no season is given to the owner before or after',()=>{
+ let changes=0;const all=careers(H),by=new Map(all.map(c=>[c.owner.name,c]));
+ for(const id of FRANCHISES)for(let y=2011;y<=2025;y++){const was=person(reg.get((y-1)+'|'+id).owner),now=person(reg.get(y+'|'+id).owner);if(was===now)continue;changes++;
+  assert.ok(by.get(now).rows.some(r=>r.season===y&&r.id===id),y+' '+id);assert.ok(!by.get(was).rows.some(r=>r.season===y&&r.id===id),y+' '+id);assert.ok(!by.get(now).rows.some(r=>r.season===y-1&&r.id===id),y+' '+id);}
+ // the register's own list of who held what, and when, counts the same changes
+ assert.equal(changes,raw.register.tenures.length-12-raw.register.tenures.filter(t=>t.first_season===2026).length);
+ assert.equal(all.reduce((n,c)=>n+c.seasons,0),16*12);
+ for(const c of all)assert.equal(new Set(c.rows.map(r=>r.season)).size,c.rows.length,'one team a season for each person');
+});
+test('records, points and All-Play are MFL’s and the league’s own for every season they can be checked against',()=>{
+ for(const s of H.seasons){
+  const saved=raw.standings[s.season].rows,table=finalTable(s),games={2010:16}[s.season]??(s.season<2021?26:37);assert.deepEqual(table.map(r=>r.finish),[1,2,3,4,5,6,7,8,9,10,11,12]);
+  for(const r of table){const o=saved.find(x=>x.franchise_id===r.id);assert.deepEqual(r.record,[o.overall.w,o.overall.l,o.overall.t]);assert.equal(r.record.reduce((a,b)=>a+b),games);
+   assert.equal(r.allPlay.reduce((a,b)=>a+b),11*s.weeks);if(s.season>2010){assert.ok(Math.abs(r.points-o.points_for)<.05);assert.deepEqual(r.allPlay,raw.allPlay.seasons[s.season].franchises[r.id].ap[s.weeks-1]);}}
+  const total=table.map(r=>r.allPlay).reduce((a,b)=>a.map((v,i)=>v+b[i]));assert.equal(total[0],total[1]);
+ }
+ // 2010 by hand from MFL's 13 weekly scores: the champion won 96 and lost 47
+ const ap=allPlay(seasonOf(H,2010));assert.deepEqual(ap.get('0008'),[96,47,0]);assert.notDeepEqual(ap.get('0008'),raw.allPlay.seasons[2010].franchises['0008'].ap[12],'the saved file’s 2010 is known to be wrong');
+ assert.equal(Math.round(finalTable(seasonOf(H,2010))[0].perWeek*10)/10,144.7,'MFL’s own average');
+});
+test('a missing season, owner, team, score, finish or champion stops everything; nothing falls back',()=>{
+ for(const [what,break_] of Object.entries({
+  season:r=>delete r.standings[2015],scores:r=>delete r.scores[2019],finishes:r=>delete r.finishes.finishes[2013],allPlay:r=>delete r.allPlay.seasons[2018],
+  owner:r=>{r.register.rows=r.register.rows.filter(x=>!(x.season===2016&&x.franchise_id==='0003'));},two:r=>r.register.rows.push({...r.register.rows[0],owner:'Second'}),
+  champion:r=>{r.register.finals=r.register.finals.filter(f=>f.season!==2010);},wrongChampion:r=>{r.register.finals.find(f=>f.season===2010).champion=r.register.rows.find(x=>x.season===2026&&x.franchise_id==='0008').owner;},
+  score:r=>{r.scores[2014]['0004'][3]=0;},points:r=>{r.scores[2014]['0004'][3]+=1;},finish:r=>{r.finishes.finishes[2012]['0003']=2;},swapped:r=>{const f=r.finishes.finishes[2022];[f['0003'],f['0004']]=[f['0004'],f['0003']];},
+  pairing:r=>{r.games.games.find(g=>g[0]===2021&&!g[6])[4]+=5;},record:r=>{r.standings[2023].rows[0].overall.w--;},division:r=>{r.standings[2017].rows[0].division='0'+(3-Number(r.standings[2017].rows[0].division));}})){
+  const bad=copy(raw);break_(bad);assert.throws(()=>leagueHistoryFrom(bad,2026),/refused/,what);}
+ assert.throws(()=>seasonOf(H,2009),/missing/);assert.throws(()=>divisionCycle(H,2008),/missing/);
+});
+test('a held name keeps its seasons and numbers under a neutral label, and search never finds it',()=>{
+ const rows=H.seasons.flatMap(finalTable).filter(r=>r.team===null);assert.ok(rows.length>0);for(const r of rows){assert.equal(r.label,HELD_TEAM);assert.ok(r.points>0&&r.finish>0);}
+ const text=JSON.stringify(H).toLowerCase(),held=[...new Set(raw.register.rows.map(r=>plainTeamName(r.team_name)).filter(isHeld))];assert.equal(held.length,2);
+ for(const n of held){assert.ok(!text.includes(n.toLowerCase()));assert.deepEqual(searchOwners(careers(H),n),[]);}
+});
+test('careers join one person’s seasons across team names and franchises, and search finds them by an old name',()=>{
+ const moved=[...new Set(raw.register.rows.map(r=>person(r.owner)))].filter(n=>new Set(raw.register.rows.filter(r=>person(r.owner)===n).map(r=>r.franchise_id)).size>1);assert.ok(moved.length>=5);
+ for(const n of moved){const c=careers(H).find(c=>c.owner.name===n),want=raw.register.rows.filter(r=>person(r.owner)===n&&r.season<2026);if(!want.length)continue;assert.equal(c.seasons,want.length);assert.deepEqual(c.rows.map(r=>r.season+'|'+r.id),want.sort((a,b)=>a.season-b.season).map(r=>r.season+'|'+r.franchise_id));}
+ const c=careers(H).find(c=>c.names.length>1&&c.names[0].team);assert.ok(searchOwners(careers(H),c.names[0].team.toUpperCase()).some(x=>x.owner.id===c.owner.id));
+});
+test('head to head: both sides agree, games are credited to that season’s owners, and seasons without pairings are not counted',()=>{
+ assert.deepEqual(pairedSeasons(H),[2012,2020,2021,2022,2023,2024,2025]);
+ for(const o of H.owners)for(const r of rivalries(H,o.id)){const back=rivalries(H,r.owner.id).find(x=>x.owner.id===o.id);assert.deepEqual([back.total[0],back.total[1],back.total[2]],[r.total[1],r.total[0],r.total[2]]);}
+ // counted again straight from the game list and the register
+ const want=new Map(),key=(y,a,b)=>[person(reg.get(y+'|'+a).owner),person(reg.get(y+'|'+b).owner)].join('>');
+ for(const [y,,a,b,x,z] of raw.games.games)if(y<=2025){const w=x>z?[a,b]:x<z?[b,a]:null;if(w)want.set(key(y,...w),(want.get(key(y,...w))??0)+1);}
+ for(const o of H.owners)for(const r of rivalries(H,o.id))assert.equal(r.total[0],want.get(o.name+'>'+r.owner.name)??0,o.id+' '+r.owner.id);
+ assert.ok(rivalries(H,H.owners[0].id).every(r=>r.games.every(g=>g.playoff||pairedSeasons(H).includes(g.season))));
+});
+test('division cycles run three seasons, and strength is the three teams’ combined All-Play',()=>{
+ assert.deepEqual(cycleStarts(H),[2023,2020,2017,2014,2011]);assert.deepEqual([2011,2013,2014,2025,2026].map(cycleStart),[2011,2011,2014,2023,2026]);
+ const all=divisionSeasons(H);assert.equal(all.length,15*4);assert.equal(all.filter(d=>d.champion).length,15);
+ for(const d of all){const [w,l,t]=[0,1,2].map(i=>d.teams.reduce((n,r)=>n+r.allPlay[i],0));assert.equal(d.teams.length,3);assert.equal(d.strength,(w+t/2)/(w+l+t));}
+ for(const start of cycleStarts(H)){const c=divisionCycle(H,start);assert.equal(c.divisions.length,4);assert.equal(c.divisions.flatMap(d=>d.titles).length,3);assert.equal(c.owners.reduce((n,o)=>n+o.seasons,0),36);}
+});
+test('records list level marks together and say whose season it was',()=>{
+ const r=records(H),rows=H.seasons.flatMap(finalTable);assert.equal(r.best[0].allPlayPct,Math.max(...rows.map(x=>x.allPlayPct)));assert.equal(r.worst[0].allPlayPct,Math.min(...rows.map(x=>x.allPlayPct)));
+ assert.equal(r.high[0].score,Math.max(...H.seasons.flatMap(s=>s.rows.flatMap(x=>x.scores))));assert.ok(r.best.length>=5&&r.wins.every(x=>x.season>2010));
+ assert.ok(records(H,ERAS[1]).worst.every(x=>x.season>2010));assert.equal(yearsText([2012,2025,2020,2021]),'2012, 2020–2021 and 2025');assert.equal(yearsText([2011]),'2011');
+});

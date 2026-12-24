@@ -13,6 +13,7 @@ export const FILES=Object.freeze([['/','index.html'],['/build.json','build.json'
 // Checked in every build that has it. The full UPS Center issues name owners, so a build pinned with them must serve exactly those bytes.
 export const ARTICLES=Object.freeze(['/js/data/center_articles.js','js/data/center_articles.js']);
 export const HISTORY=Object.freeze(['/js/data/playoffs_history.js','js/data/playoffs_history.js']);   // past owners' names: the same
+export const LEAGUE_HISTORY=Object.freeze(['/js/data/league_history.js','js/data/league_history.js']);
 function fail(message){throw Error(message);}
 export function checkResponse(response,expectedHash,expectedUrl){
  if(response.status!==200||response.url!==expectedUrl)fail('expected direct authenticated HTTP 200');
@@ -32,8 +33,8 @@ export async function verifyHost(base,read,pin=PIN,log=console.log){
  const hashes=new Map(entries.map(r=>[r.path,r.sha256]));
  if(hashes.size!==entries.length)fail('duplicate manifest entry');
  log('PASS '+manifestUrl+' — exact bytes, no-store, security headers');
- if(pin.articlesSha256&&hashes.get(ARTICLES[1])!==pin.articlesSha256||pin.historySha256&&hashes.get(HISTORY[1])!==pin.historySha256)fail('snapshot digest differs');
- const files=[...FILES,...[ARTICLES,HISTORY].filter(f=>hashes.has(f[1]))];
+ if(pin.articlesSha256&&hashes.get(ARTICLES[1])!==pin.articlesSha256||pin.historySha256&&hashes.get(HISTORY[1])!==pin.historySha256||pin.leagueHistorySha256&&hashes.get(LEAGUE_HISTORY[1])!==pin.leagueHistorySha256)fail('snapshot digest differs');
+ const files=[...FILES,...[ARTICLES,HISTORY,LEAGUE_HISTORY].filter(f=>hashes.has(f[1]))];
  for(const [route,file] of files){
   const expected=hashes.get(file);
   if(!expected)fail('missing manifest entry: '+file);
