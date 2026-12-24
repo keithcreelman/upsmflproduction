@@ -86,6 +86,8 @@ import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, mark
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { OWNER_USAGE_PATH, ownerUsage } from "./owner_usage.js";
+import { isReadPath, readOnlyEnv, readResponse, handleDesktopRead } from "./desktop_reads.js";
+import { runReadOnly, inReadOnlyRequest } from "./read_only_request.js";
 import { threeYearOnRoster } from "./three_year_limit.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
 import { submissionKind, isDryRun, keepUncheckedRequest, notSavedAnswer, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
@@ -9215,6 +9217,9 @@ const upsWorker = {
         return new Response("", { headers: corsHeaders });
       }
 
+      // GET /api/read/* runs, from here on, where fetch can only read MFL and the edge cache can't be written (read_only_request.js)
+      if (isReadPath(new URL(request.url).pathname) && !inReadOnlyRequest()) return await runReadOnly(() => upsWorker.handleFetch(request, env, ctx), homeLeagueId(env));
+
       // ---------- Replay and retry routes: switched off (server-side, every caller) ----------
       // These re-run a stored trade's follow-up steps (cap adjustments, extensions). MFL's adjustment import appends and a replay
       // has no "already applied" gate, so a repeat, a concurrent run or an earlier attempt whose outcome is unknown can duplicate
@@ -9247,6 +9252,11 @@ const upsWorker = {
           });
         }
         env = envForRequest({ request, url: doorUrl, env });   // another league named → no stored MFL credential
+        // GET /api/read/* (desktop_reads.js): reads only, for the whole request — a SELECT-only database handle and no other bindings
+        if (isReadPath(doorUrl.pathname)) {
+          if (request.method !== "GET") return readResponse(405, { ok: false, status: "refused", reason: "method_not_allowed", message: "Method not allowed." }, corsHeaders);
+          env = readOnlyEnv(env);
+        }
       }
 
       // ---------- Hall (League proposals/voting) ----------
@@ -32888,6 +32898,7 @@ const mflToSleeper = {};
         includePayload,
         statusFilter,
         limit,
+        mflOnly = false,   // true: MFL's own list, without the stored offers file
       }) => {
         if (!viewerCookieHeader) {
           return {
@@ -32927,7 +32938,7 @@ const mflToSleeper = {};
         // on a pendingTrades failure can never leave an unhandled rejection.
         const pendingP = loadPendingTradesExportAsViewer(season, leagueId, franchiseId);
         const leagueP = mflExportJson(season, leagueId, "league").catch(() => null);
-        const storedP = readTradeOffersDoc(leagueId, season).catch(() => null);
+        const storedP = mflOnly ? null : readTradeOffersDoc(leagueId, season).catch(() => null);
         const pendingRes = await pendingP;
         if (!pendingRes.ok) {
           // Surface the error verbatim — no commish fallback, no stored-
@@ -62254,6 +62265,22 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         return ouOut(200, await ownerUsage(env, { leagueId: ouLeague, season: ouSeason, fid: ouFid, nowUnix: Math.floor(Date.now() / 1000) }));
       }
 
+      // ---------- GET /api/read/*: strictly read-only answers for the signed-in owner's own team (desktop_reads.js) ----------
+      // `env` is already the read-only one (set at the top of this request), so nothing below can write whatever it calls.
+      if (isReadPath(path)) {
+        return await handleDesktopRead({
+          env, url, path, corsHeaders, namedSeason, nowUnix: () => Math.floor(Date.now() / 1000),
+          activeSeason, useSeason: (season) => { YEAR = season; }, tradeCaller,
+          // another public GET of this Worker, asked with no sign-in and no key, on the same read-only env
+          subRequest: async (pathAndQuery) => {
+            const res = await upsWorker.handleFetch(new Request(new URL(pathAndQuery, url.origin), { method: "GET" }), env, ctx);
+            return { status: res.status, json: await res.json().catch(() => null) };
+          },
+          mflExportJson, parseSalariesExportByPlayer, reviewExtensionRequests, resolveContractDeadlineUtc, tagDeadlineUtc: getTagDeadlineUtc,
+          loadLivePendingProposals, waiverLimits: _wvWaiverLimits, nflWeekFirstKickoffUnix,
+        });
+      }
+
       // ---------- Owner MYMs: the server prices, checks and applies an owner's own Mid-Year Multi (owner_mym.js) ----------
       // Only where switched on (env.OWNER_MYM_LEAGUES; production lists none, so there every owner MYM stays a receipt for
       // the commissioner). OPTIONS and STATUS are reads; SUBMIT writes one player's contract to MFL with this deployment's
@@ -64281,6 +64308,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
       try {
         console.warn("[worker.fetch outer catch]", e?.stack || e?.message || String(e));
       } catch (_) {}
+      // GET /api/read/* says only that it couldn't be read, and is never cached
+      if (isReadPath(new URL(request.url).pathname)) return readResponse(503, { ok: false, status: "unavailable", reason: "read_failed", message: "This couldn't be read right now. Try again in a moment." }, { "Access-Control-Allow-Origin": "*" });
       return new Response(
         JSON.stringify({
           ok: false,
