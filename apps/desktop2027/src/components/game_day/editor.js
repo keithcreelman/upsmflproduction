@@ -15,7 +15,7 @@ import {lineupAttention} from './lineup_state.js';
 import {dateTimeLabel} from '../../format/index.js';
 import {Who,noFinish,weekPlace,GameLine,Points,Section,Fold,gameText,one,signed,tone,plural,ordinal} from './bits.js';
 import {allowsOf} from './lineup_table.js';
-import {unlikelyToPlay} from './rules.js';
+import {unlikelyToPlay,listedOut} from './rules.js';
 const say=text=>{releaseAnnouncement('gd-draft');announce('gd-draft',text);};
 const spotName=key=>SPOTS.find(s=>s.key===key)?.slot??'';
 /** The earliest kickoff among these players that hasn't passed. */
@@ -83,8 +83,11 @@ export function StartDialog({model,edit,line,opener,allowed,notes,redraw}){
 }
 
 // ---------- Optimal Lineup ----------
-const WHY={empty:'Fills an empty spot',out:'Replaces a starter listed out or doubtful',bye:'Replaces a starter on a bye',ineligible:'Replaces a player who can’t start'};
-const changeText=(edit,c)=>{const inn=names(edit,c.in),out=names(edit,c.out);return c.in.length&&c.out.length?[h('b',null,inn),' for ',out]:c.in.length?[h('b',null,inn),' into an empty spot']:[h('b',null,out),' to the bench'];};
+const WHY={empty:'Fills an empty spot',out:'Replaces a starter listed out',bye:'Replaces a starter on a bye',ineligible:'Replaces a player who can’t start'};
+/** His MFL listing beside his name, wherever Optimal Lineup names him. */
+const status=p=>p?.injury??p?.today??null;
+const named=(edit,ids)=>ids.flatMap((id,i)=>{const p=edit.line(id),s=status(p);return [i?', ':null,names(edit,[id]),s?[' ',InjuryCode({injury:p.who?.injury??{status:s}})]:null];});
+const changeText=(edit,c)=>{const inn=named(edit,c.in),out=named(edit,c.out);return c.in.length&&c.out.length?[h('b',null,inn),' for ',out]:c.in.length?[h('b',null,inn),' into an empty spot']:[h('b',null,out),' to the bench'];};
 export function OptimalDialog({model,edit,opener,redraw}){
  const best=edit.best();if(!best)return null;const list=best.better?edit.suggest(best):[],on=new Set(list.map(c=>c.id)),body=h('div',{class:'gd-dialog'});
  const unprojected=edit.ctx.players.filter(p=>p.status==='active'&&['open'].includes(edit.lock(p.id).state)&&edit.line(p.id)?.proj===null).map(p=>p.id),base=edit.finish.total;
@@ -100,12 +103,18 @@ export function OptimalDialog({model,edit,opener,redraw}){
  };
  // the projected finish, from the same lines the page uses, so the dialog and the page never disagree
  const finishGain=()=>{const now=new Set(edit.ids),next=new Set(result.starters),add=ids=>ids.map(x=>edit.line(x)?.left).filter(Number.isFinite).reduce((n,v)=>n+v,0);return add([...next].filter(x=>!now.has(x)))-add([...now].filter(x=>!next.has(x)));};
- const rows=list.map(c=>{const by=lockAt(edit,[...c.out,...c.in]),alert=c.in.map(x=>edit.line(x)).filter(p=>p?.injury).map(p=>p.name+' is listed '+p.injury.toLowerCase());
+ const rows=list.map(c=>{const by=lockAt(edit,[...c.out,...c.in]),alert=c.in.map(x=>edit.line(x)).filter(status).map(p=>p.name+' is listed '+status(p).toLowerCase()+(/^doubtful/i.test(p.injury??'')?'. If he doesn’t play, it’s a lineup violation':''));
   return h('li',null,h('label',null,h('input',{type:'checkbox',checked:true,on:{change:e=>{if(e.target.checked)on.add(c.id);else on.delete(c.id);work();}}}),h('span',null,h('span',null,changeText(edit,c)),h('small',null,[WHY[c.why],by?'Save before '+kickText(edit,by):null,c.moves.length>1?'These go together':null,...alert].filter(Boolean).join(' · '))),h('b',{class:['gd-num',tone(c.gain)].filter(Boolean).join(' ')},c.gain===null?'–':signed(c.gain))));});
+ // everyone else the lineup starts who can still be moved and is listed, and anyone MFL projects who is left out because he is listed out
+ const inn=new Set(list.flatMap(c=>c.in)),stays=best.starters.filter(x=>!inn.has(x)&&edit.lock(x).state==='open'&&status(edit.line(x))&&!listedOut(edit.line(x).injury)),
+  leftOut=edit.ctx.players.filter(p=>p.status==='active'&&edit.lock(p.id).state==='open'&&!best.starters.includes(p.id)&&!best.sit.includes(p.id)&&listedOut(edit.line(p.id)?.injury)&&edit.line(p.id).proj>0).map(p=>p.id);
  const left=best.unfixed.map(u=>u.code==='empty'?spotName(u.slot)+' stays empty':edit.line(u.playerId)?.name+' stays, listed '+(edit.line(u.playerId)?.injury??'out').toLowerCase());
- body.append(...[h('p',null,'The highest-projected legal lineup from your whole roster, by MFL’s '+(edit.later?'Week '+model.week+' projections. ':'projections. Players whose games have started stay where they are. ')+'Nothing is sent.'),
+ body.append(...[h('p',null,'The highest-projected legal lineup from your whole roster, by MFL’s '+(edit.later?'Week '+model.week+' projections. ':'projections. An injury listing is shown and never lowers a projection. Players whose games have started stay where they are. ')+'Nothing is sent.'),
   list.length?h('ul',{class:'gd-suggest'},rows):h('p',{class:'gd-lead'},'Your lineup already has the highest projection.'),list.length?total:null,list.length?finish:null,problem,
   left.length?h('p',{class:'gd-callout is-warn'},h('b',null,'Nobody can fix this: '),left.join('; ')+'.'):null,
+  stays.length?h('p',{class:'gd-soft'},'Staying in this lineup: ',stays.map((x,i)=>[i?', ':null,named(edit,[x]),' listed '+status(edit.line(x)).toLowerCase()]),'.'):null,
+  leftOut.length?h('p',{class:'gd-soft'},'Not suggested: ',leftOut.map((x,i)=>[i?', ':null,named(edit,[x]),' listed '+status(edit.line(x)).toLowerCase()+', projected '+one(edit.line(x).proj)]),'. Starting a player listed out is a lineup violation.'):null,
+  model.injuriesKnown?null:h('p',{class:'gd-callout is-warn'},h('b',null,'Injuries not checked.'),' MFL’s injury list isn’t available here, so nobody’s status is shown.'),
   unprojected.length?h('p',{class:'gd-soft'},'No projection for '+names(edit,unprojected)+'. '+(unprojected.length===1?'That counts':'They count')+' as not known, not as 0.'):null,
   helps.length?h('p',{class:'gd-soft'},'Would help after a roster move in Front Office: '+helps.join(', ')+'.'):null].filter(Boolean));
  const dlg=openDialog({title:'Optimal Lineup',returnFocus:opener,size:'large',body,actions:[{label:'Close',reason:'cancel'},...(list.length?[{label:'Add to my draft',variant:'pri',keepOpen:true,onClick:()=>{if(!on.size||result.check.state==='illegal')return;

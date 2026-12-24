@@ -2,13 +2,12 @@
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {sectionHref} from '../kit/kit.js';
-import {LEAGUE_LINKS} from '../../data/league_links.js';
 import {fname} from '../league/season_model.js';
 import {HeadToHead} from './matchup.js';
-import {stillToPlay,nflGames,kickoffText,placed,POSITIONS,round} from './week_model.js';
+import {stillToPlay,kickoffText,placed,POSITIONS,round} from './week_model.js';
 import {hindsight} from './rules.js';
 import {hadGame} from './that_week.js';
-import {Section,Team,Who,one,signed,plural,minutesLeft,none,chip,tone} from './bits.js';
+import {Section,Team,Who,one,signed,plural,none,chip,tone} from './bits.js';
 /** Starters whose games haven't begun, by kickoff, for both teams. null once nobody is left. */
 export function StillToPlay(model,ids){
  if(!model.games||model.final)return null;const rows=stillToPlay(ids.map(id=>model.team(id)).filter(t=>t?.known));if(!rows.length)return null;
@@ -19,16 +18,6 @@ export function Compare(model,id,other){
  const start=t=>POSITIONS.map(pos=>{const v=(t?.starterIds??[]).map(x=>t.lines.get(x)).filter(p=>p?.pos===pos&&Number.isFinite(p.who?.ppg)).map(p=>p.who.ppg);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null;}),a=start(model.team(id)),b=start(model.team(other)),any=[...a,...b].some(v=>v!==null);
  return Section({id:'compare',title:'How the teams compare',note:h('a',{href:sectionHref('league','Franchises')},'Full reports: League, Franchises')},HeadToHead(model.snapshot,id,other,
   any?[h('h4',null,'Season average of this week’s starters'),DataTable({caption:'Average points of this week’s starters by position',tableClass:'gd-compare',rows:POSITIONS.map((pos,i)=>({pos,a:a[i],b:b[i]})),columns:[{key:'pos',label:'Average per starter',id0:true},...[['a',id],['b',other]].map(([key,t])=>({key,label:fname(t),num:true,render:r=>r[key]===null?none('Not available'):one(r[key])}))]})]:null));
-}
-/** NFL games with a starter of either team. Scores come from the NFL schedule read once a game is over; until then the clock is what is known. */
-export function NflGames({model,ids,results,all,onAll}){
- const list=nflGames(model,ids,{all});if(!list)return null;
- const said=g=>{const r=results?.byTeam?.[g.home]?.find(x=>x.week===model.week)??null,end=r?.final&&r.us!=null&&r.them!=null?r:null;
-  return h('li',null,h('div',null,h('b',null,g.away),end?h('b',{class:'num'},String(end.them)):null),h('div',null,h('b',null,g.home),end?h('b',{class:'num'},String(end.us)):null),
-   h('span',{class:g.state==='started'?'gd-game is-on':'gd-game'},end||g.state==='final'?'Final':g.state==='over'?'Clock at 0:00':g.state==='started'?g.secondsLeft===null?'Started':minutesLeft(g.secondsLeft):g.kickoff===null?'Time not set':kickoffText(g.kickoff)),
-   h('small',null,g.counts.map((c,i)=>c.n+' '+(i?fname(c.id):'mine')).join(' · ')));};
- return Section({id:'nfl',title:'NFL games',note:h('button',{type:'button',class:'ubtn sm','data-fk':'gd-nfl-all','aria-pressed':String(all),on:{click:onAll}},'All games')},list.length?h('ul',{class:'gd-nfl'},list.map(said)):h('p',{class:'gd-soft'},'No starters in this week’s NFL games.'),
-  h('p',{class:'gd-soft'},h('a',{href:LEAGUE_LINKS.classic.href,target:'_blank',rel:'noopener noreferrer'},'Classic MFL',h('span',{class:'sr-only'},' (opens a new tab)')),' has its own live scoring page.'));
 }
 /** The best lineup a finished week allowed, from that week's own roster and rules. When that can't be known, it says why.
  *  A player without a score may have been on a bye, and the recorded week doesn't say which NFL team he was on then, so that_week.js works it out.

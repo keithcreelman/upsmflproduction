@@ -10,10 +10,12 @@ import { officeTeam } from '../../data/cap_team.js';
 import { dateLabel, timeLabel, snapshotDateLabel, moneyExact, contractType } from '../../format/index.js';
 import { POSITION_WORDS, LOG_COLUMNS, LAST_WEEK, logRows, sumWeeks, sumBoxes, inPool, statRows, signature, nextGames, opponentText, recentForm, payFacts, beside } from '../../data/player_stats.js';
 import { dataOf } from './facts.js';
-import { canStart, actionNote } from '../kit/act.js';
+import { canStart, actionNote, connected } from '../kit/act.js';
 import { Choices } from '../front_office/choices.js';
+import { PointsButton } from './points_earned.js';
+import { PLAYER_NEWS_ON } from '../../data/news_switch.js';
 
-export const TABS = Object.freeze(['Overview', 'Performance', 'Game log', 'Contract', 'Schedule', 'History']);
+export const TABS = Object.freeze(['Overview', 'Performance', 'Game log', 'Contract', 'Schedule', ...(PLAYER_NEWS_ON ? ['News'] : []), 'History']);
 const DASH = '—', one = (v) => (v == null ? DASH : v.toFixed(1)), money = (v) => Money({ value: v }), exact = (v) => (v < 0 ? '−' : '') + moneyExact(Math.abs(v));
 /** "5th most", and plain "the most" for the first. */
 export const mostWords = (n) => (n === 1 ? 'the most' : `${ordinal(n)} most`);
@@ -130,10 +132,12 @@ function chart(x) {
     h('div', { class: 'pp-reading' }, h('button', { type: 'button', class: 'ubtn sm', 'aria-label': 'Week before', on: { click: () => step(-1) } }, '‹'), reading, h('button', { type: 'button', class: 'ubtn sm', 'aria-label': 'Week after', on: { click: () => step(1) } }, '›'))],
   { tools: Segmented({ name: 'pp-mode', label: 'What the chart shows', options: MODES.map((id) => ({ id, label: id })), value: mode, onChange: (v) => { x.view.mode = v; x.redraw(); } }) });
 }
+/** His points for a finished week, which open how they were earned. */
+const Earned = (x, r, cls = '') => (r.points === null ? h('b', null, DASH) : PointsButton({ playerId: x.p.id, name: playerName(x.p), week: r.week, official: r.points, pos: x.p.pos, className: cls }, h('b', null, one(r.points))));
 function weekWords(x, r) {
   const { p } = x, columns = LOG_COLUMNS[p.pos] ?? [], line = r.line?.map((v, i) => (v === null ? null : `${v.toLocaleString('en-US')} ${columns[i][0]}`)).filter(Boolean).join(' · ');
   return [h('b', null, `Week ${r.week}${r.game ? ` ${opponentText(r.game)}` : r.bye ? ', bye' : ''}`), [r.result ? ` · ${r.result}` : '', r.points === null ? '' : ` · ${one(r.points)} points${r.place ? `, ${p.pos}${r.place} of ${r.of}` : ''}`, ` · ${r.franchiseId ? (r.started ? 'Started for ' : 'Not in the lineup for ') + teamName(r.franchiseId) : 'Not in a UPS team’s week'}`].join(''),
-    h('span', { class: 'pp-mu' }, line || (r.bye ? '' : dataOf(x.facts.box) ? 'No NFL statistics this week' : ''))];
+    h('span', { class: 'pp-mu' }, line || (r.bye ? '' : dataOf(x.facts.box) ? 'No NFL statistics this week' : '')), r.points === null || !connected() ? null : PointsButton({ playerId: p.id, name: playerName(p), week: r.week, official: r.points, pos: p.pos, className: 'is-words' }, 'How they were earned')].filter(Boolean);
 }
 // ---------- statistics ----------
 function statistics(x, all) {
@@ -163,16 +167,30 @@ function next(x) {
       h('small', null, [game.kickoff ? `${dateLabel(game.kickoff * 1000)}, ${timeLabel(game.kickoff * 1000)}` : null, allows ? `Allows ${one(allows.perGame)} a game to ${words(p)}${allowed.prior ? ` (${allowed.season})` : ''}` : null, now?.week === game.week && p.projected != null ? `${one(p.projected)} projected by MFL` : null].filter(Boolean).join('. '))));
   return Section('Next games', null, [hurt, games_]);
 }
+/** Finished weeks with what he did, then the weeks to come with what each opponent allows his position: a plain place among the 32 teams, no color and no advice. */
 function schedule(x) {
-  const { p } = x, wait = p.team ? waiting(x, x.facts.games, 'NFL games', 'nflGames', {}) : null;
-  return Section('Season schedule', null, [wait, table(`${playerName(p)}, season schedule`, [['Week', 1], ['Game', 1], ['Result', 1], ['His points'], ['Finish']], rowsOf(x).map((r) => cells([[String(r.week)], [r.bye ? 'Bye' : r.game ? opponentText(r.game) : DASH], [r.result ?? DASH], one(r.points), r.place ? p.pos + r.place : DASH])))]);
+  const { p, index } = x, wait = p.team ? waiting(x, x.facts.games, 'NFL games', 'nflGames', {}) : null, allowed = dataOf(x.facts.allowed), games = dataOf(x.facts.games), ahead = nextGames(p, games, allowed, index.through), last = Math.max(LAST_WEEK, index.through);
+  const later = !p.team || !games ? [] : Array.from({ length: last - index.through }, (_, i) => index.through + 1 + i).map((week) => ({ week, next: ahead.find((n) => n.game.week === week) ?? null, bye: p.bye === week }));
+  const to = `Allowed to ${p.pos ?? 'his position'}`, noRank = () => h('span', { class: 'pp-mu' }, 'Not ranked');
+  const basis = allowed ? `Allowed is points a game to ${words(p)}${allowed.from ? `, ${allowed.prior ? `the ${allowed.season} season, ` : ''}${weeksText(allowed.from, allowed.to)}` : ''}. 1st gives up the most.` : null;
+  return [later.length ? Section('Weeks ahead', basis, [allowed ? null : waiting(x, x.facts.allowed, 'what each defense allows', 'allowed', { week: Math.min(LAST_WEEK, index.through + 1) }), table(`${playerName(p)}, weeks ahead`, [['Week', 1], ['Game', 1], [to], ['Rank']], later.map(({ week, next: n, bye }) => cells([[String(week)], [n ? [opponentText(n.game), h('small', { class: 'pp-kick' }, n.game.kickoff ? `${dateLabel(n.game.kickoff * 1000)}, ${timeLabel(n.game.kickoff * 1000)}` : 'Time not set')] : bye ? 'Bye' : 'Not listed'],
+    n?.allows ? one(n.allows.perGame) : n ? noRank() : DASH, n?.allows ? `${ordinal(n.allows.rank)} of ${n.allows.of}` : DASH])))]) : null,
+  Section('Season schedule', 'Finished weeks.', [wait, table(`${playerName(p)}, season schedule`, [['Week', 1], ['Game', 1], ['Result', 1], ['His points'], ['Finish']], rowsOf(x).map((r) => cells([[String(r.week)], [r.bye ? 'Bye' : r.game ? opponentText(r.game) : DASH], [r.result ?? DASH], r.points === null ? DASH : Earned(x, r, 'is-plain'), r.place ? p.pos + r.place : DASH])))])].filter(Boolean);
+}
+/** ESPN's headlines for his NFL team, the ones about him first. Only the headline, its time and a link to ESPN's own page. Built, and off until news_switch.js says otherwise. */
+function news(x) {
+  const { p } = x; if (!p.team) return Section('News', null, Text('He isn’t on an NFL team.'));
+  const read = x.facts.news(), got = dataOf(read), wait = waiting(x, read, 'news', 'nflNews', { team: p.team }); if (!got) return Section('News', null, wait);
+  const about = got.items.filter((i) => i.players.includes(p.id)), rest = got.items.filter((i) => !about.includes(i));
+  const list = (items) => h('ul', { class: 'pp-news' }, items.map((i) => h('li', null, h('a', { href: i.href, target: '_blank', rel: 'noopener noreferrer' }, i.headline, h('span', { class: 'sr-only' }, ' (opens a new tab)')), h('small', null, `ESPN · ${dateLabel(i.at)}, ${timeLabel(i.at)}`))));
+  return [Section(`About ${playerName(p)}`, null, [wait, about.length ? list(about) : Text('No recent ESPN headline names him.')]), rest.length ? Section(`More about ${p.team}`, null, list(rest)) : null].filter(Boolean);
 }
 function gameLog(x) {
   const { p, index } = x, columns = LOG_COLUMNS[p.pos] ?? [], keep = inPeriod(x), rows = rowsOf(x).filter((r) => keep(r.week)).reverse(), later = period(x) === PERIODS[0] ? [] : [...p.later].reverse();
   const team = (r) => [r.franchiseId ? [teamName(r.franchiseId), r.started ? null : h('small', null, ' not in lineup')] : DASH];
   return Section('Game log', periodText(x), [waiting(x, x.facts.box, 'weekly statistics', 'playerBox'), table(`${playerName(p)}, game log`, [['Week', 1], ['Game', 1], ['Points'], ['Finish'], ...columns.map(([label]) => [label]), ['UPS team', 1]], [
-    ...later.map((r) => cells([[String(r.week)], [DASH], h('b', null, one(r.points)), 'Not ranked yet', ...columns.map(() => DASH), team({ franchiseId: r.lineup?.franchiseId, started: r.lineup?.started })])),
-    ...rows.map((r) => cells([[String(r.week)], [r.bye ? 'Bye' : [r.game ? opponentText(r.game) : DASH, r.result ? h('small', null, ` ${r.result}`) : null]], h('b', null, one(r.points)), r.place ? h('span', null, String(r.place), h('span', { class: 'pp-of' }, ` of ${r.of}`)) : DASH, ...columns.map((_, i) => r.line?.[i]?.toLocaleString('en-US') ?? DASH), team(r)], { class: r.week > index.regularThrough ? 'is-late' : null }))], 'pp-log'),
+    ...later.map((r) => cells([[String(r.week)], [DASH], Earned(x, r), 'Not ranked yet', ...columns.map(() => DASH), team({ franchiseId: r.lineup?.franchiseId, started: r.lineup?.started })])),
+    ...rows.map((r) => cells([[String(r.week)], [r.bye ? 'Bye' : [r.game ? opponentText(r.game) : DASH, r.result ? h('small', null, ` ${r.result}`) : null]], Earned(x, r), r.place ? h('span', null, String(r.place), h('span', { class: 'pp-of' }, ` of ${r.of}`)) : DASH, ...columns.map((_, i) => r.line?.[i]?.toLocaleString('en-US') ?? DASH), team(r)], { class: r.week > index.regularThrough ? 'is-late' : null }))], 'pp-log'),
   index.missing ? h('p', { class: 'pp-mu' }, `${weeksText(index.missing.from, index.missing.to)} ${index.missing.from === index.missing.to ? 'isn’t' : 'aren’t'} ranked yet: not every player’s score is in.`) : null], { tools: PeriodPick(x, 'log') });
 }
 // ---------- contract ----------
@@ -226,7 +244,7 @@ function pastContracts(x) {
 /** Where the player stands on the NFL team, from ESPN's depth chart. Everyone at the same spot, in order. */
 function depthChart(x) {
   const { p } = x; if (!p.team) return null; const read = x.facts.depth(), chart = dataOf(read), title = 'NFL depth chart';
-  if (!chart) return Section(title, null, Text(read.state === 'loading' ? 'Reading the depth chart…' : 'The NFL depth chart isn’t connected here yet.'));
+  if (!chart) return Section(title, null, Text(read.state === 'loading' ? 'Reading the depth chart…' : 'The NFL depth chart isn’t available right now.'));
   const spots = chart.rows.filter((r) => r.players.some((q) => q.id === p.id)); if (!spots.length) return Section(title, `${p.team}, from ESPN`, Text('Not listed on the depth chart.'));
   const person = (q) => (q.id && q.id !== p.id && x.index.byId.get(q.id) ? h('button', { type: 'button', class: 'pp-link', on: { click: () => x.open(q.id) } }, q.name) : q.id === p.id ? h('b', null, q.name) : q.name);
   return Section(title, `${p.team}, from ESPN${chart.at ? `, ${dateLabel(chart.at)}, ${timeLabel(chart.at)}` : ''}`, spots.map((r) => h('div', { class: 'pp-step' }, h('span', { class: 'pp-mu' }, r.slot), h('span', null, r.players.flatMap((q, i) => [i ? ', ' : '', `${i + 1}. `, person(q), q.injury ? ` (${q.injury})` : ''])))));
@@ -253,7 +271,8 @@ export function body(x, tab) {
   if (tab === 'Performance') return [statistics(x, true), ...two([career(x)], [peers(x)])];
   if (tab === 'Game log') return [chart(x), gameLog(x)];
   if (tab === 'Contract') return two([contract(x), Choices(x), choices(x)], [terms(x), pastContracts(x), trail(x)]);
-  if (tab === 'Schedule') return x.full ? two([schedule(x)], [next(x)]) : [next(x), schedule(x)];
+  if (tab === 'Schedule') { const parts = schedule(x); return parts.length > 1 ? two([parts[0]], [parts[1]]) : parts; }
+  if (tab === 'News') return [news(x)];
   if (tab === 'History') return two([career(x)], [pastContracts(x), trail(x)]);
   const scored = x.p.finishes.some((f) => f.points !== null);
   return two([season(x), takes(x), ...(scored ? [chart(x), statistics(x, false)] : [career(x)])], [next(x), contract(x), peers(x), depthChart(x), trail(x)]);

@@ -7,7 +7,7 @@ import { simLeague, simSite, SIGN_IN, NOW, ME } from './sim_league.mjs';
 const tools = loadTools();
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
-async function site(browser, { theme = 'light', width = 1440, height = 1000, pictures = true, down = [] } = {}) {
+async function site(browser, { theme = 'light', width = 1440, height = 1000, pictures = true, down = [], before = null } = {}) {
   const L = simLeague(), answer = L.answer, sums = { targets: 60, receptions: 40, rec_yds: 500, rush_att: 90, rush_yds: 400, rush_tds: 3, pass_att: 200, pass_cmp: 120, pass_yds: 1500, def_tackles_total: 40 };
   L.snapshot.playerScores.rows.forEach((r, i) => { const got = (r.weeks = r.weeks.map((v) => (v === null ? null : v + (i % 7)))).filter((v) => v !== null); if (got.length) { r.points = got.reduce((a, b) => a + b, 0); r.ppg = r.points / got.length; } });   // so that somebody scores more than somebody else
   L.answer = (method, u, body) => {
@@ -22,6 +22,7 @@ async function site(browser, { theme = 'light', width = 1440, height = 1000, pic
   page.setDefaultTimeout(6000); await page.clock.setSystemTime(NOW); page.on('pageerror', (e) => errors.push(e.stack.slice(0, 300)));
   page.on('request', (r) => { if (!r.url().startsWith(base) && !(r.resourceType() === 'image' && PICTURE_HOSTS.some((x) => r.url().startsWith(x + '/')))) outside.push(r.url()); });
   await page.route((u) => PICTURE_HOSTS.includes(u.origin), (r) => (pictures ? r.fulfill({ contentType: 'image/png', body: PIXEL }) : r.fulfill({ status: 404, body: '' })));
+  if (before) await before(page, L);
   await page.addInitScript((t) => localStorage.setItem('ups2.f0.prefs', JSON.stringify({ theme: t, pos: 'vibrant', density: 'comfortable', motion: 'system' })), theme);
   await page.goto(`${base}/#MFL_USER_ID=${encodeURIComponent(SIGN_IN)}`); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
   const width_ = () => page.evaluate(() => Math.round(document.querySelector('.pp-dock').getBoundingClientRect().width));
@@ -88,6 +89,48 @@ test('Player page: contracts from earlier seasons under each season’s team nam
       assert.match(rows[1], /2025\s+Old Team Name\s+\$7,000\s+2025\s+Back-loaded/); assert.match(rows[2], /2024\s+Older Team Name\s+Not recorded\s+2025\s+Veteran/, 'two years left in 2024 ran through 2025'); await clean();
       await full.getByRole('tab', { name: 'Overview', exact: true }).click(); await full.getByText('(Out)').waitFor(); assert.match(await full.innerText(), /1\. .*, 2\. .*, 3\. Not Listed Here \(Out\)/); await clean();
       await full.getByRole('button', { name: 'Actions', exact: true }).click(); await clean(); await full.getByRole('button', { name: /^Put on the trade block/ }).click(); await page.locator('#market-panel').getByRole('button', { name: `Take off ${star.name}` }).waitFor(); await clean(); await done();
+    }));
+  } finally { await browser.close(); }
+});
+/** The NFL schedule and what defenses allow, in the league server's shapes: he is on NE now (SEA in Week 15, by his box score): at BUF in Week 16 and home to KC in Week 17. */
+const ahead = (page, L) => {
+  const was = L.answer, game = (week, home, away, scores) => ({ week: String(week), matchup: [{ kickoff: String(Math.floor(NOW / 1000) + (week - 16) * 604800 + 86400), gameSecondsRemaining: scores ? '0' : '3600', team: [{ id: home, isHome: '1', score: scores?.[0] ?? '' }, { id: away, isHome: '0', score: scores?.[1] ?? '' }] }] });
+  L.answer = (method, u, body) => {
+    if (u.searchParams.get('TYPE') === 'nflSchedule' && u.searchParams.get('W') === 'ALL') return Promise.resolve([200, { fullNflSchedule: { nflSchedule: [game(15, 'SEA', 'DEN', [24, 20]), game(16, 'BUF', 'NEP'), ...(L.off ? [] : [game(17, 'NEP', 'KCC')])] } }]);
+    if (u.pathname === '/api/lineup-matchups') return was(method, u, body).then(([status, d]) => [status, { ...d, weeksUsed: [1, 2, 3], ratingYear: 2026, priorSeason: false, defRatings: Object.fromEntries(['NEP', 'SEA', 'BUF', ...(L.unranked ? [] : ['KCC'])].map((t, i) => [t, Object.fromEntries(['QB', 'RB', 'WR', 'TE', 'PK', 'PN', 'DL', 'LB', 'DB'].map((g) => [g, { ppgRank: t === 'BUF' ? 5 : 30 - i, ppgOf: 32, perGame: t === 'BUF' ? 21.4 : 12 }]))])) }]);
+    if (u.pathname === '/api/mfl-detailed') return L.detailed ? Promise.resolve(L.detailed(u.searchParams)) : Promise.resolve([502, { ok: false }]);
+    if (u.pathname === '/api/nfl-news') { L.newsAsked = (L.newsAsked ?? 0) + 1; const at = new Date(NOW - 3600000).toISOString(); return Promise.resolve([200, { ok: true, source: 'espn', fetched_at: at, season: 2026, team: 'NE', items: [{ id: '1', headline: 'Made-up headline about him', description: 'Copied article text must not appear', published: at, link: 'https://www.espn.com/nfl/story/_/id/1/made-up', image: 'https://a.espncdn.com/photo/made-up.jpg', athletes: [{ mfl: L.star, name: 'Him' }], teams: ['SEA'] }, { id: '2', headline: 'Made-up headline about the team', published: at, link: 'https://www.espn.com/nfl/story/_/id/2/made-up', athletes: [], teams: ['SEA'] }, { id: '3', headline: 'A link that leaves ESPN', published: at, link: 'https://example.com/x', athletes: [], teams: ['SEA'] }] }]); }
+    return was(method, u, body);
+  };
+};
+test('Player page: the weeks ahead with what each opponent allows as a plain place, and how one week’s points were earned', { skip: !tools }, async () => {
+  const browser = await tools.pw.chromium.launch();
+  try {
+    await Promise.all([['light', 1440], ['dark', 375], ['light', 320]].map(async ([theme, width]) => {
+      const { L, page, full, to, clean, done } = await site(browser, { theme, width, before: ahead }), star = L.snapshot.rosters.rows.find((p) => p.franchiseId === ME && p.position === 'RB');
+      await to(`player/${star.playerId}/schedule`); const later = full.getByRole('table', { name: /weeks ahead/ }); await later.waitFor(); await later.getByText('5th of 32').waitFor(); const rows = (await later.locator('tbody tr').allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+      assert.equal(rows.length, 2); assert.match(rows[0], /^16 at BUF .* ET 21\.4 5th of 32$/); assert.match(rows[1], /^17 vs KC .* 12\.0 \d+(st|nd|rd|th) of 32$/); const said = await full.innerText();
+      assert.doesNotMatch(said, /Favorable|Tough|matchup score/i); assert.match(said, /1st gives up the most/); await clean();
+      // one week opened: the lines, or a plain failure that is never zero points
+      await full.getByRole('tab', { name: 'Game log', exact: true }).click(); const week = full.locator('.pp-log .pe-open').first(); const [, points, , n] = /^([\d.]+) points for (.+) in Week (\d+)/.exec(await week.getAttribute('aria-label')); const dialog = page.getByRole('dialog').last();
+      await week.click(); await dialog.getByText('Couldn’t load the breakdown').waitFor(); assert.match(await dialog.innerText(), new RegExp(points.replace('.', '\\.'))); assert.equal(await dialog.locator('.pe-lines').count(), 0); await clean();
+      L.detailed = (q) => { L.askedFor = [q.get('P'), q.get('W'), q.get('YEAR'), q.get('L')]; return [200, { ok: true, league_id: '74598', year: '2026', player_id: q.get('P'), week: q.get('W'), player: { game: 'vs Broncos' }, lines: [{ points: Number(points), stat: '1 yd Rushing TD' }], subtotal: Number(points), found: true }]; };
+      await dialog.getByRole('button', { name: 'Try again' }).click(); await dialog.getByText(`add up to MFL’s ${points} points for Week ${n}`).waitFor(); assert.deepEqual(L.askedFor, [star.playerId, n, '2026', '74598']); await clean(); await page.keyboard.press('Escape'); await done();
+    }));
+    // a week with no game listed is never called a bye unless it is his team's
+    const { L, page, full, to, done } = await site(browser, { before: (p, l) => { ahead(p, l); l.off = true; } }), star = L.snapshot.rosters.rows.find((p) => p.franchiseId === ME && p.position === 'RB'); await to(`player/${star.playerId}/schedule`); await full.getByText('5th of 32').first().waitFor(); assert.match((await full.getByRole('table', { name: /weeks ahead/ }).locator('tbody tr').last().innerText()).replace(/\s+/g, ' '), /^17 Not listed/); await done();
+  } finally { await browser.close(); }
+});
+test('Player page: news is switched off, with no tab and nothing asked; switched on, it is headlines with their source, time and link only', { skip: !tools }, async () => {
+  const browser = await tools.pw.chromium.launch();
+  try {
+    { const { L, full, to, done } = await site(browser, { before: ahead }), star = L.snapshot.rosters.rows.find((p) => p.franchiseId === ME && p.position === 'RB'); await to(`player/${star.playerId}/news`); await full.waitFor(); assert.equal(await full.getByRole('tab', { name: 'News' }).count(), 0);
+      for (const tab of ['Overview', 'Schedule', 'History']) await full.getByRole('tab', { name: tab, exact: true }).click(); assert.equal(L.newsAsked, undefined, 'nothing is asked while it is off'); await done(); }
+    await Promise.all([['light', 1440], ['dark', 320]].map(async ([theme, width]) => {
+      const { L, full, to, clean, done } = await site(browser, { theme, width, before: async (page, L) => { ahead(page, L); await page.route('**/data/news_switch.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'export const PLAYER_NEWS_ON=true;' })); } }), star = L.snapshot.rosters.rows.find((p) => p.franchiseId === ME && p.position === 'RB'); L.star = star.playerId;
+      await to(`player/${star.playerId}/news`); await full.getByRole('link', { name: /Made-up headline about him/ }).waitFor(); assert.equal(await full.getByRole('tab', { selected: true }).innerText(), 'News'); const said = await full.innerText();
+      assert.match(said, /About .*\s+Made-up headline about him(\s+\(opens a new tab\))?\s+ESPN · \w+ Dec \d+, /); assert.match(said, /More about NE\s+Made-up headline about the team/); assert.doesNotMatch(said, /Copied article text|leaves ESPN/); assert.equal(await full.locator('.pp-news img').count(), 0);
+      const link = full.locator('.pp-news a').first(); assert.equal(await link.getAttribute('href'), 'https://www.espn.com/nfl/story/_/id/1/made-up'); assert.equal(await link.getAttribute('rel'), 'noopener noreferrer'); await clean(); await done();
     }));
   } finally { await browser.close(); }
 });

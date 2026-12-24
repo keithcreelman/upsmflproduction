@@ -4,6 +4,7 @@
 import {h} from '../../lib/dom.js';
 import {Identity} from '../identity/identity.js';
 import {openPlayerProfile} from '../player/profile.js';
+import {PointsButton} from '../player/points_earned.js';
 import {Face,InjuryCode,tablePhotos} from '../player/portrait.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {store} from '../../core/store.js';
@@ -35,8 +36,8 @@ const against=p=>p.game?(p.game.isHome?'vs ':'at ')+nflTeam(p.game.opp):null;
 /** His NFL game in one line: who, and where it stands. A clock at zero is only called final once the game is surely over. */
 export function gameText(p){
  if(p.noTeam)return 'No NFL team';if(p.state==='noGame')return p.later?'Bye':'Bye this week';
- const at={playing:p.secondsLeft<3600?minutesLeft(p.secondsLeft):'Started',over:'Clock at 0:00',final:'Final',ended:'Final',notStarted:p.kickoff===null?(p.game?'time not set':p.later?'Game not known':'Not started'):kickoffText(p.kickoff),unknown:p.started?'Started':p.game?'Not known':'Game not known'}[p.state];
- return [against(p),at].filter(Boolean).join(' · ');
+ const at=p.clock??{playing:p.secondsLeft<3600?minutesLeft(p.secondsLeft):'Started',over:'Clock at 0:00',final:'Final',ended:'Final',notStarted:p.kickoff===null?(p.game?'time not set':p.later?'Game not known':'Not started'):kickoffText(p.kickoff),unknown:p.started?'Started':p.game?'Not known':'Game not known'}[p.state];
+ return [against(p),at,p.ball].filter(Boolean).join(' · ');
 }
 export const GameLine=p=>h('span',{class:'gd-game'+(p.state==='playing'?' is-on':'')},gameText(p).split(' · ').flatMap((part,i)=>[i?' · ':null,h('span',null,part)]));
 /** His name (always the same button as everywhere else), his injury code and one line under it. */
@@ -47,9 +48,9 @@ export function Who(p,{under=null,pos=true}={}){
 }
 /** 'RB 4 that week', once every player's scores for the week are here. */
 export const weekPlace=(p,week)=>{const f=p.who?.finishes?.find(x=>x.week===week);return f?.place?h('span',{class:'gd-game'},h('span',null,p.pos+' '+f.place+' that week')):null;};
-/** Points scored. Words or a dash when there are none yet; never a 0 he hasn't earned. */
+/** Points scored, which open how they were earned. Words or a dash when there are none yet; never a 0 he hasn't earned. */
 export function Points(p){
- if(p.points!==null)return h('span',{class:'gd-pts'},one(p.points));
+ if(p.points!==null)return PointsButton({playerId:p.id,name:p.name,week:p.week,official:p.points,live:['playing','over'].includes(p.state),pos:p.pos,className:'gd-pts'},one(p.points));
  return {notStarted:()=>none('Not started'),noGame:()=>h('span',{class:'gd-none'},'Bye'),final:()=>none('No score recorded')}[p.state]?.()??h('span',{class:'gd-none'},'Not available');
 }
 /** Why there is no projected finish for him, in words. */

@@ -11,7 +11,7 @@ import installPlanner from '../src/live/phone/planner.js';
 import { B4, SPOT, seatable, bruteBest, madeUp, randomLineup, rng, GAMES, NOW, WEEK } from './lib/lineup_brute.mjs';
 
 const ids = (slots) => Object.values(slots).filter(Boolean), box = { UPS2027: {} }; for (const f of [installFormat, installRoster, installPlanner]) f(box);
-const P = box.UPS2027.planner, RISKY = ['Out', 'Doubtful', 'IR'], round = (v) => Math.round(v * 10) / 10;
+const P = box.UPS2027.planner, RISKY = ['Out', 'IR'], round = (v) => Math.round(v * 10) / 10;
 /** A plain team: enough of everyone, all games open. set: changes by id. */
 const SQUAD = [['QB', 3], ['RB', 5], ['WR', 5], ['TE', 3], ['PK', 2], ['PN', 1], ['DL', 4], ['LB', 4], ['DB', 4]];
 function team(set = {}) { let n = 100; return SQUAD.flatMap(([pos, k]) => Array.from({ length: k }, () => { const id = String(++n); return { id, name: `Made ${id}`, pos, status: 'active', nflTeam: 'OPN', bye: 7, ...set[id] }; })); }
@@ -100,6 +100,23 @@ test('a started player shown at Flex doesn’t block it: he is shown at his own 
   const page = bestLineup({ slots: SLOTS, draft: lineup(), players: c.players, games: GAMES, week: WEEK, projected: c.projected, now: NOW }); assert.deepEqual([page.start, page.sit, page.total], [['113'], ['105'], best.total]);
   // a started RB in Superflex: the bench QB starts there and an open RB sits
   const sf = L.optimalLineup(lineup({ s8: '107' }), ctx({ set: { 107: { nflTeam: 'FIN' } }, submitted: ids(lineup({ s8: '107' })), projected: (id) => ({ 102: 22, 104: 3 })[id] ?? 10 })); assert.deepEqual([sf.start, sf.sit, sf.slots.s8], [['102'], ['104'], '102']);
+});
+// Keith, 2026-12-24: Optimal Lineup uses 100% of MFL's published projections. League rule G3: a starter listed Out is always a violation; a doubtful one only if he doesn't play.
+test('Optimal Lineup uses MFL’s whole projection: a questionable or doubtful listing changes no choice, no total and no gain', () => {
+  const soft = ['Questionable', 'Doubtful'], points = { 113: 10.1 };
+  for (const s of soft) {
+    const best = L.optimalLineup(lineup(), ctx({ projected: (id) => points[id] ?? 10, injury: (id) => (id === '113' ? s : null) }));
+    assert.deepEqual([best.start, best.gain, best.total], [['113'], 0.1, 180.1], `${s}: a tenth of a point more is enough`);   // 17 × 10 + 10.1
+  }
+  // a doubtful starter with the higher projection is not replaced by a healthy player with a lower one; one listed out is
+  const lower = (status) => L.optimalLineup(lineup(), ctx({ projected: (id) => (id === '105' ? 12 : FULL.includes(id) ? 10 : 9), injury: (id) => (id === '105' ? status : null) }));
+  for (const s of soft) assert.deepEqual([lower(s).better, lower(s).sit], [false, []], s); assert.deepEqual([lower('Out').sit, lower('Out').safer], [['105'], 1]);
+  let seen = 0;
+  for (let seed = 1; seed <= 600; seed++) {
+    const w = madeUp(seed), listed = (id) => w.hurt.get(id) ?? null, plain = { ...w.ctx, injury: (id) => (soft.includes(listed(id)) ? null : listed(id)) }, a = L.optimalLineup(w.draft, { ...w.ctx, injury: listed }), b = L.optimalLineup(w.draft, plain);
+    assert.deepEqual([a?.total, a?.gain, a?.starters.length, a?.better], [b?.total, b?.gain, b?.starters.length, b?.better], `seed ${seed}`); if (a?.starters.some((id) => soft.includes(listed(id)))) seen++;
+  }
+  assert.ok(seen > 100, `${seen} lineups had one`);
 });
 test('one starter on a bye with nobody to replace him no longer hides every other improvement', () => {
   const set = { 119: { nflTeam: 'BYE', bye: WEEK } }, c = ctx({ set, projected: (id) => (id === '113' ? 30 : 10) }), best = bestLineup({ slots: SLOTS, draft: lineup(), players: c.players, games: GAMES, week: WEEK, projected: c.projected, now: NOW });

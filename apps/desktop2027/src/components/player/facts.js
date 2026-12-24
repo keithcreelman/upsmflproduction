@@ -2,6 +2,7 @@
 // seasons, the NFL schedule and what defenses allow. Each is its own read with its own state. Answers are kept, so a redraw never blinks back to "loading".
 import { liveRead, connected } from '../kit/act.js';
 import { bioOf } from '../../data/player_stats.js';
+import { PLAYER_NEWS_ON } from '../../data/news_switch.js';
 
 const answers = new Map(), waiting = new Set();
 const idOf = (name, args) => `${name}:${args.group ?? args.playerId ?? args.ids ?? args.team ?? args.week ?? ''}:${args.through ?? ''}`;
@@ -28,7 +29,7 @@ export function factsFor(p, index, onNews, { whole = false } = {}) {
   return {
     bio, who: usable(bio) ? bioOf(bio.data) : null, box: get('playerBox', who), seasons: get('playerSeasons', who), games: get('nflGames', {}), allowed: get('allowed', { week: Math.min(17, index.through + 1) }),
     regular: group ? get('positionPool', { group, through: index.regularThrough }) : none, everyWeek: group && whole && index.through > index.regularThrough ? get('positionPool', { group, through: index.through }) : null,
-    contracts: () => get('pastContracts', who), depth: () => (p.team ? get('nflDepth', { team: p.team }) : none),   // asked only by the section that shows them
+    contracts: () => get('pastContracts', who), depth: () => (p.team ? get('nflDepth', { team: p.team }) : none), news: () => (p.team && PLAYER_NEWS_ON ? get('nflNews', { team: p.team }) : none),   // asked only by the section that shows them
     retry: (name, args = who) => { ask(name, args, onNews, true); onNews(); },
   };
 }

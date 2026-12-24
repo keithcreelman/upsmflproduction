@@ -8,6 +8,7 @@ import {position,nflTeam,dateTimeLabel} from '../../format/index.js';
 import {finishOf,confirmedFinal} from '../../live/live_points.js';
 import {allGames,has,otherTeam,pointsOf,isFinal,lineupsOf,arrangeStarters,liveTeam,openWeek,seasonRows} from '../league/season_model.js';
 import {arrangeByKickoff,laterListing} from './rules.js';
+import {clockFor,ballTag,gameOfTeam,gameStands} from '../../data/nfl_board.js';
 export const round=n=>Math.round(n*10)/10;
 const add=list=>list.reduce((n,v)=>n+Math.round(v*100),0)/100;
 export const GROUPS=Object.freeze(['Offense','Kicker and punter','Defense']);
@@ -22,11 +23,12 @@ const FULL=3600,STALE_MS=3*60*1000;
  * A week that hasn't come yet: ahead {id, starters, projections} for one team. starters is what MFL lists for that week (empty when it lists none), never this week's lineup, and
  * projections is that week's own read ({week, players}) or null, never this week's numbers. An out, doubtful or questionable listing is about this week, so it takes nothing away there.
  */
-export function weekModel({snapshot,week,rosters=null,games=null,ahead=null,now:said=null}){
+export function weekModel({snapshot,week,rosters=null,games=null,ahead=null,board=null,now:said=null}){
  const now=said??leagueNow(),lockNow=said??lockTime();
  const index=playerIndex(snapshot),final=isFinal(snapshot,week),later=!final&&ahead!==null&&Number.isInteger(rosters?.week)&&week>rosters.week,open=openWeek(snapshot)===week&&!later,read=!final&&(rosters?.week===week||later)?rosters:null;
  const own=later&&ahead.projections?.week===week?ahead.projections.players:null,clubs=!final&&games?.week===week?games.teams:null,projected=later?own&&(id=>own[id]??null):index?.projections?.week===week?id=>index.byId.get(id)?.projected??null:null;
  const known=Boolean(snapshot.injuries?.rows),ids=snapshot.rows.map(r=>r.franchiseId),kickoffOf=club=>{const g=club?clubs?.[club]:null;return g&&Number.isFinite(g.kickoff)&&g.kickoff>0?g.kickoff*1000:null;};
+ const seen=board?.week===week&&!final&&!later?board:null;   // ESPN's own games: the quarter and clock, and who has the ball. Never a score for a UPS player
  const lineOf=(p,live)=>{
   const who=index?.byId.get(p.id)??null,pos=who?.pos??position(p.position)??null,club=p.nflTeam??null,listed=who?.injury?.status??null,injury=later?laterListing(listed):listed;
   const game=club&&clubs?clubs[club]??null:null,kickoff=kickoffOf(club),bye=p.bye!=null&&p.bye===week,none=club==='FA'||Boolean(who?.noTeam&&!club);
@@ -35,13 +37,13 @@ export function weekModel({snapshot,week,rosters=null,games=null,ahead=null,now:
   const state=live?live.state:bye||none?'noGame':later?'notStarted':game?(started?(confirmedFinal(game,now)?'ended':'unknown'):'notStarted'):'unknown';
   const points=live?live.points:null,secondsLeft=live?live.secondsLeft:state==='notStarted'?FULL:null;
   const finish=live?live.finish:finishOf({points,secondsLeft,state,projected:proj,injury:known?injury??'':null});
-  return {id:p.id,who,name:who?.name??p.name??'MFL player '+p.id,pos,club,team:club&&club!=='FA'?nflTeam(club):who?.team??null,noTeam:none,status:p.status??'active',bye,injury,later,today:later?listed:null,
-   state,points,secondsLeft,finish,proj,left:finish===null||!['playing','notStarted'].includes(state)?null:points===null?finish:Math.round((finish-points)*100)/100,game,kickoff,started};
+  return {id:p.id,week,who,name:who?.name??p.name??'MFL player '+p.id,pos,club,team:club&&club!=='FA'?nflTeam(club):who?.team??null,noTeam:none,status:p.status??'active',bye,injury,later,today:later?listed:null,
+   state,points,secondsLeft,finish,proj,left:finish===null||!['playing','notStarted'].includes(state)?null:points===null?finish:Math.round((finish-points)*100)/100,game,kickoff,started,...onBoard(seen,who?.team??(club&&club!=='FA'?nflTeam(club):null),pos,state,now)};
  };
  const teams=ids.map(id=>{
   if(final){
    const row=lineupsOf(snapshot,week).find(r=>r.franchiseId===id)??null,game=allGames(snapshot).find(g=>g.week===week&&has(g,id)),points=row?.points??(game?pointsOf(game,id):null);
-   const people=(row?.players??[]).map(p=>{const who=index?.byId.get(p.playerId)??null;return {id:p.playerId,who,name:who?.name??'MFL player '+p.playerId,pos:who?.pos??null,club:who?.team??null,team:who?.team??null,status:'active',starting:p.status==='starter',bye:false,injury:null,state:'final',points:p.points??null,finish:p.points??null,proj:null,left:null,secondsLeft:0,game:null,kickoff:null,started:true};});
+   const people=(row?.players??[]).map(p=>{const who=index?.byId.get(p.playerId)??null;return {id:p.playerId,week,who,name:who?.name??'MFL player '+p.playerId,pos:who?.pos??null,club:who?.team??null,team:who?.team??null,status:'active',starting:p.status==='starter',bye:false,injury:null,state:'final',points:p.points??null,finish:p.points??null,proj:null,left:null,secondsLeft:0,game:null,kickoff:null,started:true};});
    return {id,points,started:points!==null,playing:0,toPlay:0,starterIds:row?people.filter(p=>p.starting).map(p=>p.id):null,lines:new Map(people.map(p=>[p.id,p])),members:people,known:Boolean(row)};
   }
   const live=liveTeam(snapshot,week,id),mine=read?.teams?.find(t=>t.id===id)??null,saved=snapshot.liveLineups?.week===week?snapshot.liveLineups.rows.find(r=>r.franchiseId===id)?.starters??null:null;
@@ -61,6 +63,11 @@ export function weekModel({snapshot,week,rosters=null,games=null,ahead=null,now:
   scores:final?{state:'final',readAt:null}:readAt===null?{state:started?'none':'before',readAt:null}:{state:missed||(playing&&now-readAt>STALE_MS)?'old':'fresh',readAt}};
 }
 
+/** What ESPN says about his NFL game beside MFL's: clock ('Q3 5:32') while it is on, words when it isn't being played as planned, and ball ('has ball', 'defending'). Null when there is nothing recent. */
+function onBoard(board,team,pos,state,now){
+ const g=gameOfTeam(board,team);if(!g)return {clock:null,ball:null};const stands=gameStands(g);
+ return {clock:['playing','over'].includes(state)?clockFor(board,team,now):state==='notStarted'&&stands.state==='odd'?stands.words:null,ball:['playing','over'].includes(state)?ballTag(board,{team,pos},now):null};
+}
 /** A lineup's projected finish: the team's score so far plus what its starters have left. total is null when nothing can be said. */
 export function finishTotal(team,ids){
  if(!ids)return null;

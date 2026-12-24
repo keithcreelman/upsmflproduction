@@ -128,6 +128,9 @@ import './office_first_round.check.mjs';
 import './office_taxi.check.mjs';
 import './office_option.check.mjs';
 import './office_record.check.mjs';
+import './points_earned.check.mjs';
+import './nfl_board.check.mjs';
+import './bye_cost.check.mjs';
 
 // A test file missing from this list would pass on its own and never run here.
 import test from 'node:test';
