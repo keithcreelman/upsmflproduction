@@ -23,6 +23,7 @@ export const contractMoves = (log) => log.rows.map((r) => ({ at: r.at, kind: r.k
 export function contractWords(d, r, log, name) {
   const now = d.snapshot.contracts?.rows?.find((c) => c.playerId === r.player) ?? null, { season } = d.team;
   return [h('div', null, name), h('dl', { class: 'fo-was' }, h('div', null, h('dt', null, 'Before'), h('dd', null, terms(r.was, season))), h('div', null, h('dt', null, 'After'), h('dd', null, terms(r.now, season)))),
+    r.more?.first ? small(`Corrected afterward. First sent in as ${years(r.more.first, season)}.`) : null, r.more?.added ? small('From the league’s records. It was made before the contract log began.') : null,
     r.void ? h('div', null, h('b', null, 'Taken back.'), ' This never took effect.') : null,
     nowDiffers(r, log.rows, now) ? small(`MFL shows ${years(now.salarySchedule.slice(0, now.remainingYears), season)} now. The two don’t match.`) : null];
 }

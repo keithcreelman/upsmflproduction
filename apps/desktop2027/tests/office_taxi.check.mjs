@@ -26,7 +26,7 @@ test('who is eligible: the case list',()=>{
  no({contractStatus:'Vet-WW',weeks:[]},/released/);no({contractStatus:'Rookie-WW'},/released/);   // TAX-13
  no({year:2025,active2025:true},/active during 2025 \(legacy promotion\)/);     // TAX-14
  no({year:2023,active2025:false},/taxi window ended/);             // TAX-15
- yes({season:2027,year:2026,weeks:[]});                            // TAX-16: ending a season active is not permanent
+ yes({season:2027,year:2026,weeks:[],earlier:2});                            // TAX-16: ending a season active is not permanent
  no({round:null,year:null,contractStatus:'Rookie-WW'},/not a UPS Rookie Draft pick/);             // TAX-18
  yes({year:2024,active2025:false,weeks:[6]});
 });
@@ -41,7 +41,7 @@ test('the league’s own rule gives the same answer, and the same reason, wherev
  let n=0;
  for(const season of [2026,2027])for(const round of [0,1,2,5,6])for(const year of [0,2023,2024,2025,2026])for(const contractStatus of ['Rookie-Draft','Vet-WW','Rookie-MYM','Vet-Ext1'])for(const used of [0,1,3,4,6])for(const active2025 of [true,false,null]){
   if(!round!==!year||year>season)continue;
-  const legacy2025=year>2025?false:active2025,a=ask({season,round:round||null,year:year||null,contractStatus,weeks:Array.from({length:used},(_,i)=>i+1),active2025});
+  const legacy2025=year>2025?false:active2025,before=season>2026&&year<season?Math.min(used,2):0,a=ask({season,round:round||null,year:year||null,contractStatus,weeks:Array.from({length:used-before},(_,i)=>i+1),earlier:before,active2025});
   const b=theirs.taxiEligibility({upsRound:round,upsYear:year,season,contractStatus,isTaxi:false,isIr:false,used,pending:0,permanent:theirs.taxiPermanent({used,marked:0,legacy2025:false}),legacy2025});
   const where=JSON.stringify({season,round,year,contractStatus,used,active2025});assert.equal(a.eligible,b.eligible,where);
   if(a.eligible===false)assert.equal(a.text,b.text,where);n++;
@@ -66,6 +66,23 @@ test('a cut is free only when he can still go to the taxi squad for certain',()=
  assert.equal(cut({active2025:false}),true);assert.equal(cut({active2025:true}),false);assert.equal(cut({}),null);
  // on the active roster with three used, this week could be the fourth
  assert.equal(cut({active2025:false,onTaxi:false,weeksActive:2}),true);assert.equal(cut({active2025:false,onTaxi:false,weeksActive:3}),null);assert.equal(cut({active2025:false,sawInjuredReserve:true}),null);
+});
+
+// §B2: "Weeks are cumulative across seasons", "a TOTAL across the player's entire taxi-eligibility window, NOT per-season". §B2, 11: an unresolved history is never priced at $0.
+test('call-ups add up across seasons, and a season that isn’t on record is never a yes',()=>{
+ const in2027=o=>ask({season:2027,year:2025,active2025:false,...o}),free=o=>taxiEligible({contractStatus:'Rookie-Draft',season:2027,draftYear:2025,draftRound:3,onTaxi:true,weeksActive:0,unscoredWeeks:0,sawInjuredReserve:false,active2025:false,...o});
+ const gone=in2027({weeks:[2],earlier:3});assert.equal(gone.eligible,false);assert.match(gone.text,/permanently promoted after three temporary call-ups/);assert.match(gone.detail,/4 scoring weeks since 2026/);
+ assert.equal(free({weeksActive:1,earlier:3}),false);
+ // three used in 2026 and none since: he can still go back, with none left
+ assert.equal(in2027({weeks:[],earlier:3}).text,'Eligible · 0 of 3 call-ups left');assert.equal(free({earlier:3}),true);assert.equal(free({earlier:3,onTaxi:false}),null,'on the active roster this week could be the fourth');
+ assert.equal(usedWords(in2027({weeks:[2],earlier:2}),[2]),'3 of 3 call-ups used (2 before this season, Week 2)');
+ for(const earlier of [undefined,null]){
+  const v=in2027({weeks:[2],earlier});assert.equal(v.eligible,null);assert.equal(v.text,'Eligibility can’t be confirmed');assert.match(v.detail,/earlier seasons/);assert.equal(usedWords(v,[2]),null);
+  assert.equal(free({weeksActive:1,earlier}),null);assert.equal(free({draftYear:2026,active2025:null,earlier}),null);
+  assert.equal(in2027({weeks:[1,2,3,4],earlier}).eligible,false,'four this season settle it alone');
+ }
+ // a 2027 pick has no earlier season, and a 2026 pick owes nothing to 2025
+ assert.equal(in2027({year:2027,active2025:null,weeks:[]}).eligible,true);assert.equal(free({draftYear:2027,active2025:null}),true);assert.equal(free({draftYear:2026,active2025:null,earlier:1}),true);
 });
 
 // ---------- on the page: a made-up team ----------
@@ -98,4 +115,16 @@ test('calling him up says which call-up it would be, and when it would be perman
  const said=(weeks,o={})=>action(team([rookie('71',{st:'TAXI_SQUAD',...o})],{weeks:{71:weeks}}),'71','callup').detail;
  assert.match(said([]),/his first call-up/);assert.match(said([5,6]),/his third call-up/);assert.match(said([5,6,7]),/his fourth, and then he can’t go back/);
  assert.match(said([],{draft:{year:2025,round:2}}),/can’t be confirmed here/);
+});
+// The same player a season on: three weeks active in 2026, active again in 2027's Week 2.
+test('the page a season on: last season’s call-ups count, and without them he is never eligible and never free to cut',()=>{
+ const at=callups=>{
+  const s=league([rookie('71',{draft:{year:2026,round:2},left:[5000,5000],paid:[5000]})],{scores:true,dates:{}});
+  s.season=2027;s.snapshotDate='2027-12-15';s.sourceCommitUtc='2027-12-15T17:00:00Z';s.calendar.rows.push({season:2027,key:'freeAgentAuction',start:'2027-07-31'},{season:2027,key:'contractDeadline',start:'2027-09-05'});
+  s.playerScores.lineups=Array.from({length:14},(_,i)=>({week:i+1,franchiseId:MINE,players:i===1?[{playerId:'71',points:1}]:[]}));if(callups)s.callupHistory=callups;
+  return officeTeam(s,MINE).rows.find(r=>r.id==='71');};
+ const of=(r,key)=>r.actions.find(a=>a.key===key);
+ const four=at({2026:{71:[3,4,9]}});assert.equal(four.taxi.eligible,false);assert.equal(of(four,'totaxi').say,'Not eligible');assert.ok(four.cut.cost>0,'a normal penalty');
+ const unknown=at(null);assert.equal(unknown.taxi.eligible,null);assert.equal(of(unknown,'totaxi').say,'Can’t be confirmed');assert.equal(unknown.cut.cost,null);assert.doesNotMatch(of(unknown,'cut').detail,/No penalty/);
+ const none=at({2026:{}});assert.equal(none.taxi.eligible,true,'a season on record without him is a season with none');assert.equal(none.cut.cost,0);
 });

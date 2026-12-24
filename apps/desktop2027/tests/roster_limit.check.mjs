@@ -46,6 +46,37 @@ test('data still from last season never answers for the next one: 35 before its 
   assert.deepEqual(['2027-07-30', '2027-07-31'].map((d) => ceilingApplies(s, 2026, d)), [false, null], 'the cap limit isn’t called off once the next auction opens');
   const bare = league({ now: '2026-12-24T17:00:00Z', finals: null }); assert.equal(rosterLimit(bare, { at: Date.parse('2027-01-10T17:00:00Z') }).limit, 30); assert.equal(rosterLimit(bare, { at: Date.parse('2027-02-01T17:00:00Z') }).limit, null);
 });
+// §G4: no ceiling and no roster limit before the auction; both from its first day. A date nobody has set is never read as "no limit".
+test('the cap limit once the season is over: off before the next auction, never called off when its date isn’t known', () => {
+  const s = league({ now: '2026-12-24T17:00:00Z' }), at = (d) => [ceilingApplies(s, 2026, d), ceilingApplies(s, 2027, d)];
+  assert.deepEqual(at('2026-12-24'), [true, false]); assert.deepEqual(at('2027-01-10'), [false, false], 'the auction is never before June'); assert.deepEqual(at('2027-08-20'), [null, null], 'nobody can say whether it has opened');
+  s.calendar.rows.push({ season: 2027, key: 'freeAgentAuction', basis: 'set', start: '2027-07-31' });
+  assert.deepEqual(at('2027-07-30'), [false, false]); assert.deepEqual(at('2027-07-31'), [null, true]);
+});
+test('trades on last season’s data: over the cap only warns while there is no limit; held when that isn’t confirmed; 2027 is measured once its auction opens', () => {
+  // A takes on a $299,000 player: over the $300,000 limit in 2026 and in 2027
+  const say = (day, auction) => { const s = league({ now: `${day}T16:00:00Z`, n: 28 }); if (auction) s.calendar.rows.push({ season: 2027, key: 'freeAgentAuction', basis: 'set', start: auction });
+    const c = s.contracts.rows.find((r) => r.playerId === '2000'); Object.assign(c, { currentSalary: 299000, salarySchedule: [299000, 299000], tcv: 598000 }); s.contracts.summaries.find((x) => x.franchiseId === B).reportedSalary = 27000 + 299000;
+    const d = put(put(newDraft([A, B]), A, 'players', '1000', B), B, 'players', '2000', A); return checks(s, d, { me: A, name: (t) => `Team ${t}` }); };
+  const cap = (list) => list.filter((c) => c.id === 'cap' && c.team === A)[0], other = (list) => list.filter((c) => c.id === 'cap' && c.team === B)[0];
+  const off = cap(say('2027-02-10', '2027-07-31')); assert.equal(off.state, 'warn'); assert.match(off.text, /doesn’t apply right now/);
+  const unsure = cap(say('2027-08-20', null)); assert.equal(unsure.state, 'stop'); assert.match(unsure.text, /can’t be confirmed/); assert.doesNotMatch(unsure.text, /doesn’t apply/);
+  const open = say('2027-08-20', '2027-07-31'); assert.equal(cap(open).state, 'stop'); assert.match(cap(open).text, /over the 2027 cap by \$26,000/);
+  // under the limit in signed contracts isn't the whole of 2027, so it is never called fine
+  assert.equal(other(open).state, 'unknown'); assert.match(other(open).text, /2027/); assert.match(other(open).text, /aren’t included/);
+});
+test('on the connected site the cap limit goes by the clock, not by how old the copy is', () => connected(() => {
+  const s = league({ now: '2027-01-10T17:00:00Z' }), at = (iso) => { syncLeagueClock(Date.parse(iso) / 1000); return ceilingApplies(s, 2026); };
+  assert.equal(at('2027-02-10T17:00:00Z'), false); assert.equal(at('2027-08-20T17:00:00Z'), null, 'a January copy read in August');
+}));
+test('trades after the 2027 auction opens: the roster limit counts again', () => {
+  const say = (day) => { const s = league({ now: `${day}T16:00:00Z`, n: 35 }); s.calendar.rows.push({ season: 2027, key: 'freeAgentAuction', basis: 'set', start: '2027-07-31' }, { season: 2027, key: 'contractDeadline', basis: 'set', start: '2027-09-05', time: '23:59' });
+    let d = put(newDraft([A, B]), A, 'players', '1000', B); d = put(put(d, B, 'players', '2000', A), B, 'players', '2001', A); return checks(s, d, { me: A, name: (t) => `Team ${t}` }).find((c) => c.id === 'roster' && c.team === A).text; };
+  assert.match(say('2027-02-10'), /doesn’t apply in the off-season/); assert.match(say('2027-08-20'), /36 active players, 1 too many/);
+});
+test('the cap line never says the limit is off when nobody can say', () => {
+  const text = readFileSync(new URL('../src/components/kit/kit.js', import.meta.url), 'utf8'); assert.match(text, /ceilingApplies === false \?/); assert.doesNotMatch(text, /!c\.ceilingApplies/);
+});
 test('a copy dated by day only is read as that day, Eastern', () => {
   const day = (d) => { const s = league({ now: `${d}T17:00:00Z` }); delete s.sourceCommitUtc; return rosterLimit(s).limit; };
   assert.deepEqual([day('2026-09-06'), day('2026-09-07')], [35, 30]);

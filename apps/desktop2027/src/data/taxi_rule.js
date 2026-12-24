@@ -3,6 +3,7 @@
 //
 //   Round 2 or later of a UPS Rookie Draft, Round 6 included, in the first three league years, on the original rookie contract.
 //   From 2026 a call-up is a scoring week he is active or on injured reserve. After the first, second and third he can go back. The fourth is permanent.
+//   The count runs over his whole time on the taxi squad, never one season: weeks from 2026 on add up, and a season that isn't on record can't be guessed.
 //   Anyone active or on injured reserve in any scoring week of 2025 is permanent: call-ups weren't tracked that year (taxi_2025.js).
 //
 // Whatever isn't known is an answer of null, never a yes.
@@ -13,13 +14,25 @@ const NTH=['','first','second','third','fourth'];
 export const nth=n=>NTH[n]??n+'th';
 export const weekWords=weeks=>weeks.length?(weeks.length>1?'Weeks ':'Week ')+(weeks.length>1?weeks.slice(0,-1).join(', ')+' and '+weeks.at(-1):weeks[0]):'';
 /**
+ * Call-ups used before this season: the scoring weeks he was active or on injured reserve, from 2026 or his draft year on. null when one of those seasons
+ * isn't on record. history: {season: {playerId: [weeks]}}, whole finished seasons only, so a player who isn't in a season's list used none.
+ */
+export function earlierCallups(history,id,{season,year}){
+ let n=0;for(let y=Math.max(year??TAXI.trackedFrom,TAXI.trackedFrom);y<season;y++){if(!history?.[y])return null;n+=history[y][id]?history[y][id].length:0;}
+ return n;
+}
+/** Call-ups certainly used: the sum of the counts that are known. An unknown one adds nothing here and leaves `most` unknown. */
+export const atLeast=(...counts)=>counts.filter(Number.isInteger).reduce((a,b)=>a+b,0);
+/** The same number as the two rules below read it: 0 when he has no earlier season to count, null when it wasn't given. */
+export const carried=(earlier,season,year)=>season<=Math.max(year,TAXI.trackedFrom)?0:Number.isInteger(earlier)?earlier:null;
+/**
  * o: {season, round, year, contractStatus, weeks: scoring weeks he was active in this season's lineups, or null, unscored: finished weeks whose lineups
  *     aren't here, sawInjuredReserve: a week on injured reserve may be missing from weeks, active2025: true | false | null, draftKnown,
- *     firstTime: a rookie who has never been on the taxi squad, after the contract deadline}
+ *     earlier: call-ups used in earlier seasons (earlierCallups), firstTime: a rookie who has never been on the taxi squad, after the contract deadline}
  * -> {eligible: true | false | null, reason, text, detail, least, most}. least and most: call-ups used, between the two. least is null without this season's lineups, most when it can't be said.
  */
 export function taxiVerdict(o){
- const {season,round,year}=o,weeks=o.weeks??null,least=weeks?weeks.length:null,most=!weeks||o.sawInjuredReserve||!Number.isInteger(o.unscored)?null:least+o.unscored,used={least,most};
+ const {season,round,year}=o,weeks=o.weeks??null,past=carried(o.earlier,season,year??season),least=!weeks&&past===null?null:atLeast(weeks&&weeks.length,past),most=!weeks||past===null||o.sawInjuredReserve||!Number.isInteger(o.unscored)?null:least+o.unscored,used={least,most,earlier:past};
  const no=(reason,text,detail='')=>({eligible:false,reason,text:'Not eligible · '+text,detail,...used}),unknown=(reason,detail)=>({eligible:null,reason,text:'Eligibility can’t be confirmed',detail,...used});
  if(o.draftKnown===false)return unknown('draft_unreadable','The UPS Rookie Draft record isn’t available here.');
  if(!round||!year)return no('not_ups_pick','not a UPS Rookie Draft pick');
@@ -29,8 +42,9 @@ export function taxiVerdict(o){
  if(!ORIGINAL.test(o.contractStatus))return no('released','released','He was let go after the draft or signed a new deal. Picking him up again doesn’t bring it back.');
  const before=year<=TAXI.legacy?o.active2025??null:false;
  if(before===true)return no('legacy_2025','active during 2025 (legacy promotion)','He was active or on injured reserve in a 2025 scoring week, before call-ups were tracked. That counts as permanent.');
- if(least>TAXI.callups)return no('permanently_promoted','permanently promoted after three temporary call-ups','Active in '+least+' scoring weeks this season. The fourth one was permanent.');
+ if(least>TAXI.callups)return no('permanently_promoted','permanently promoted after three temporary call-ups','Active in '+least+' scoring weeks '+(past?'since '+Math.max(year,TAXI.trackedFrom):'this season')+'. The fourth one was permanent.');
  if(before===null)return unknown('legacy_unreadable','Whether he was active during 2025 isn’t on record here.');
+ if(past===null)return unknown('earlier_unreadable','His call-ups in earlier seasons count too, and they aren’t on record here.');
  if(!weeks)return unknown('callups_unreadable','His call-ups this season aren’t available here.');
  if(o.sawInjuredReserve)return unknown('ir_weeks','He has been on injured reserve this season. Those weeks count as call-ups too, and which ones they were isn’t on record here.');
  if(most===null||most>TAXI.callups)return unknown('unscored','A finished week’s lineups aren’t here yet, and it could be his fourth call-up.');
@@ -38,7 +52,7 @@ export function taxiVerdict(o){
  return {eligible:true,reason:'eligible',text:'Eligible · '+(TAXI.callups-most)+' of '+TAXI.callups+' call-ups left',detail:'',...used};
 }
 /** Call-ups used in words: "2 of 3 call-ups used (Weeks 11 and 12)", or null when it can't be said. */
-export const usedWords=(v,weeks)=>v.most===null||v.most!==v.least||v.least>TAXI.callups?null:v.least+' of '+TAXI.callups+' call-ups used'+(weeks?.length?' ('+weekWords(weeks)+')':'');
+export const usedWords=(v,weeks)=>v.most===null||v.most!==v.least||v.least>TAXI.callups?null:v.least+' of '+TAXI.callups+' call-ups used'+(weeks?.length||v.earlier?' ('+[v.earlier?v.earlier+' before this season':'',weeks?.length?weekWords(weeks):''].filter(Boolean).join(', ')+')':'');
 /**
  * Whether there is room for him, apart from whether he is eligible. squad: {active, taxi, defenders: on the taxi squad now}.
  * -> {ok, why, note}. The taxi squad holds ten at most, at least one of them a defender; the active roster needs 27.
