@@ -245,6 +245,8 @@ div.gd-callout { display:flex; flex-wrap:wrap; align-items:center; justify-conte
 .gd-kick-team p { font-size:var(--ups-size-small); color:var(--ups-color-text-secondary); }
 .gd-two,.gd-pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,42ch),1fr)); gap:0 var(--ups-space-8); }
 .gd-page table.dt.gd-compare { width:100%; --idw:22ch; }
+/* Phones: both teams' numbers fit beside a label that wraps, so neither column is cut off. */
+@media (width <= 600px) { .gd-page table.dt.gd-compare { --idw:13ch; } .gd-page table.dt.gd-compare th,.gd-page table.dt.gd-compare td { white-space:normal; } }
 .gd-meet li,.gd-either li { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-1) var(--ups-space-4); padding-block:var(--ups-space-3); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
 .gd-either li { justify-content:space-between; }
 .gd-nfl { display:grid; grid-template-columns:repeat(auto-fill,minmax(20ch,1fr)); gap:var(--ups-space-4); margin-top:var(--ups-space-4); }
