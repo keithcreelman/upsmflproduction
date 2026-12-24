@@ -188,6 +188,21 @@ test('carrying changes over accounts for every one of them: 300 made-up drafts',
     assert.deepEqual([...r.kept, ...r.lost.map((x) => x.playerId)].sort(), [...mine.start, ...mine.sit].sort(), `seed ${seed}`); const on = ids(r.draft.slots); assert.equal(new Set(on).size, on.length); for (const id of mine.start) assert.equal(on.includes(id), r.kept.includes(id)); for (const id of mine.sit) if (r.kept.includes(id)) assert.ok(!on.includes(id)); for (const id of ids(theirs)) assert.ok(on.includes(id) || mine.sit.includes(id));
   }
 });
+test('copying a lineup to a later week: everyone who can start goes in, everyone else is named with why, and nobody is added', () => {
+  const LATER = WEEK + 2, set = { 101: { bye: LATER }, 104: { status: 'ir' }, 109: { status: 'taxi' }, 117: { nflTeam: 'FA' } }, at = (over = {}) => ctx({ set, week: LATER, currentWeek: WEEK, submitted: [], games: null, ...over });
+  const r = L.copyLineup([...FULL, '999', '105'], at()); assert.deepEqual(r.left.map((x) => [x.playerId, x.code]).sort(), [['101', 'bye'], ['104', 'ir'], ['109', 'taxi'], ['117', 'no_nfl_team'], ['999', 'not_on_roster']]);
+  assert.deepEqual(ids(r.slots).sort(), FULL.filter((id) => !set[id]).sort()); assert.ok(reallyLegal(r.slots, { players: team(set).map((p) => ({ ...p, bye: p.bye === LATER ? WEEK : 1 })), ctx: { submitted: [] } })); assert.ok(r.left.every((x) => x.text.length > 5 && !/undefined/.test(x.text)));
+  // who has started this week says nothing about a later one, and a listing doesn't stop a copy
+  assert.equal(L.copyLineup(FULL, at({ set: Object.fromEntries(FULL.map((id) => [id, { nflTeam: 'FIN' }])), games: GAMES, injury: () => 'Out' })).left.length, 0);
+  // more than fits: the ones left over are named, never dropped quietly
+  const many = L.copyLineup(['101', '102', '103', '117', '118', '119'], at({ set: {} })); assert.equal(ids(many.slots).length, 4); assert.deepEqual(many.left.map((x) => x.code), ['no_room', 'no_room']); assert.deepEqual([...ids(many.slots), ...many.left.map((x) => x.playerId)].sort(), ['101', '102', '103', '117', '118', '119']);
+  assert.deepEqual(L.copyLineup([], at()), { slots: many.slots && Object.fromEntries(Object.keys(many.slots).map((k) => [k, null])), left: [] });
+});
+test('a later week can be sent without kickoff times; this week can’t, and neither can it on an old roster', () => {
+  const LATER = WEEK + 1, d = L.stage(L.startDraft({ franchiseId: '0001', week: LATER, slots: {} }), lineup()), at = (over) => ctx({ week: LATER, currentWeek: WEEK, submitted: [], games: null, ...over }), reads = { rosterReadAt: NOW - 5000, gamesReadAt: null };
+  assert.equal(L.readyToSend(d, at(), reads).result, 'pass'); assert.equal(L.readyToSend(d, at({ currentWeek: LATER }), reads).result, 'unconfirmed'); assert.equal(L.readyToSend(d, at({ currentWeek: null }), reads).result, 'unconfirmed'); assert.equal(L.readyToSend(d, at(), { rosterReadAt: null }).result, 'unconfirmed');
+  assert.equal(L.readyToSend(d, at({ set: { 109: { bye: LATER } } }), reads).result, 'fail');
+});
 test('just before sending: pass only on fresh reads with nothing wrong, and nothing is sent', () => {
   const d = L.stage(L.startDraft({ franchiseId: '0001', week: WEEK, slots: lineup() }), lineup({ s6: '107' })), fresh = { rosterReadAt: NOW - 5000, gamesReadAt: NOW - 5000 }, go = (over = {}, reads = fresh, draft = d) => { const r = L.readyToSend(draft, ctx(over), reads); return [r.result, codes(r.reasons), codes(r.confirm)]; };
   assert.deepEqual(go(), ['pass', [], []]); assert.deepEqual(L.readyToSend(d, ctx(), fresh).starters, ids(d.slots));

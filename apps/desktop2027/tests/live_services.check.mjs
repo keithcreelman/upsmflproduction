@@ -46,7 +46,7 @@ function league(change = {}) {
     players: () => ({ players: { player: L.players.map((p) => ({ id: p.id, name: `Last${p.id}, First`, position: p.pos, team: p.club })) } }),
     salaryAdjustments: () => ({ salaryAdjustments: { salaryAdjustment: L.adjustments } }),
     nflByeWeeks: () => ({ nflByeWeeks: { team: [{ id: 'AAA', bye_week: '6' }, { id: 'BBB', bye_week: '7' }] } }),
-    weeklyResults: (q) => ({ weeklyResults: { week: q.get('W'), matchup: [{ franchise: [{ id: '0001', score: '0', starters: L.starters.join(','), player: L.starters.map((id) => ({ id, status: 'starter', score: '' })) }, { id: '0002', score: '101.5', result: 'W', player: [{ id: '200', status: 'starter', score: '12.5' }] }] }] } }),
+    weeklyResults: (q) => (Number(q.get('W')) > L.week && L.ahead ? L.ahead(q.get('W')) : { weeklyResults: { week: q.get('W'), matchup: [{ franchise: [{ id: '0001', score: '0', starters: L.starters.join(','), player: L.starters.map((id) => ({ id, status: 'starter', score: '' })) }, { id: '0002', score: '101.5', result: 'W', player: [{ id: '200', status: 'starter', score: '12.5' }] }] }] } }),
     playerScores: (q) => ({ playerScores: { week: q.get('W'), playerScore: Array.from({ length: 600 }, (_, i) => ({ id: String(100 + i), score: String((i % 30) / 2) })) } }),
     projectedScores: (q) => ({ projectedScores: { week: q.get('W'), playerScore: [{ id: '100', score: '11.4' }, { id: '200', score: '' }] } }),
     liveScoring: (q) => ({ liveScoring: { week: q.get('W'), matchup: [{ franchise: [{ id: '0001', score: '0', gameSecondsRemaining: '64800', players: { player: [{ id: '100', score: '0', gameSecondsRemaining: '3600' }] } }, { id: '0002', score: '7.5', gameSecondsRemaining: '1000' }] }] } }),
@@ -57,7 +57,7 @@ function league(change = {}) {
   };
   const route = {
     '/api/me': (q) => (q.get('MFL_USER_ID') === L.signIn ? { configured: true, franchise_id: L.fid, franchise_name: 'Alpha' } : { configured: false }),
-    '/api/current-lineup-week': () => ({ ok: true, week: L.week, source: 'live_scoring' }),
+    '/api/current-lineup-week': () => ({ ok: true, week: L.week, source: 'live_scoring', ...(L.takesLater === undefined ? {} : { future_lineups: L.takesLater }) }),
     '/api/lineup-matchups': (q) => ({ ok: true, week: Number(q.get('W')), season: { latestFinalWeek: 9, lastCompleteWeek: 9 }, matchups: { AAA: { opp: 'BBB', isHome: true, kickoff, status: L.games }, BBB: { opp: 'AAA', kickoff, status: 'scheduled' } } }),
     '/api/player-status': () => ({ ok: true, season: 2026, players: L.injuries || {}, mapped_mfl_ids: [], report_feed: {}, roster_feed: { ok: true }, mfl_feed: {} }),
     '/api/standings': () => ({ ok: true, rows: [{ franchise_id: '0001', owner_name: 'Private Person', h2h_w: 5 }] }),
@@ -199,6 +199,37 @@ test('actions: what can’t be done says so, including what this site’s relay 
   }
   assert.equal((await actions.prepare('lineup', { starters: FULL.swap })).ok, true);   // the one that works end to end on the relay's reads
 });
+test('actions: starters MFL only names in one line are still the lineup the change is made from', async () => {
+  const L = league(); L.body.weeklyResults = { weeklyResults: { week: '10', matchup: [{ franchise: [{ id: '0001', score: '0', starters: L.starters.join(',') + ',' }, { id: '0002', score: '0' }] }] } };
+  const { actions, reads } = await open(L), plan = await actions.prepare('lineup', { starters: FULL.swap }); assert.equal(plan.ok, true, plan.why); assert.deepEqual([plan.lines[0], plan.lines[1]], ['Starting: First Last118', 'To the bench: First Last101']);
+  const r = await reads.load('rosters'); assert.deepEqual(r.data.teams[0].starters.toSorted(), L.starters.toSorted()); assert.deepEqual(r.data.teams[1].starters, []);
+});
+// ---- a later week's lineup ----
+/** What MFL answers for a week that hasn't come: a list of players, a string of starters, or nothing. */
+const aheadOf = (mine) => (w) => ({ weeklyResults: { week: w, matchup: [{ franchise: [{ id: '0001', ...mine }, { id: '0002' }] }] } }), week12 = (L) => L.log.filter((x) => x.method !== 'GET').map((x) => x.body);
+test('reads: a later week’s lineup is the one MFL lists for that week, an empty list when it lists none, and never this week’s', async () => {
+  for (const [mine, want] of [[{}, []], [{ starters: '' }, []], [{ starters: '101,102,' }, ['101', '102']], [{ player: [{ id: '101', status: 'starter' }, { id: '118', status: 'nonstarter' }] }, ['101']], [{ player: { id: '101', status: 'starter' } }, ['101']]]) {
+    const r = await (await open(league({ takesLater: true, ahead: aheadOf(mine) }))).reads.load('laterLineups', { week: 12 }); assert.equal(r.state, 'ready'); assert.deepEqual([r.data.week, r.data.teams['0001'], r.data.teams['0002']], [12, want, []]);
+  }
+  // an answer about another week, or none, is not an empty lineup
+  const wrong = await (await open(league({ takesLater: true, ahead: () => aheadOf({})(10) }))).reads.load('laterLineups', { week: 12 }); assert.notEqual(wrong.state, 'ready'); assert.equal(wrong.data, null);
+  const down = await (await open(league({ takesLater: true, down: new Set(['weeklyResults']) }))).reads.load('laterLineups', { week: 12 }); assert.notEqual(down.state, 'ready'); assert.equal(down.data, null);
+});
+test('reads: later weeks can be set only when the league server says true', async () => {
+  for (const [takesLater, want] of [[true, true], [false, false], [undefined, false], ['true', false], [1, false]]) assert.equal((await (await open(league({ takesLater }))).reads.load('rosters')).data.laterWeeks, want, String(takesLater));
+});
+test('actions: a later week is reviewed and sent as that week, from the lineup MFL lists for it', async () => {
+  const L = league({ takesLater: true, ahead: aheadOf({}) }), { actions } = await open(L), plan = await actions.prepare('lineup', { starters: L.starters, week: 12 }); assert.equal(plan.ok, true, plan.why); assert.equal(plan.title, 'Week 12 lineup');
+  assert.equal(plan.lines[0].split(', ').length, 18, 'everyone is new: MFL had nobody'); assert.equal(plan.lines[1], 'To the bench: no one'); assert.equal((await actions.send(plan)).outcome, 'sending_off'); assert.equal(L.sent().length, 0);
+  const some = league({ takesLater: true, ahead: aheadOf({ starters: L.starters.slice(0, 17).join(',') }) }), next = await (await open(some)).actions.prepare('lineup', { starters: L.starters, week: 12 }); assert.match(next.lines[0], /^Starting: First Last117$/);
+  const same = league({ takesLater: true, ahead: aheadOf({ starters: L.starters.join(',') }) }); assert.match((await (await open(same)).actions.prepare('lineup', { starters: L.starters, week: 12 })).why, /already your Week 12 lineup/);
+});
+test('actions: a later week is stopped when the server doesn’t take it, MFL’s list can’t be read or trusted, someone is on a bye, or the week is over', async () => {
+  const why = async (change, args = {}) => { const L = league({ takesLater: true, ahead: aheadOf({}), ...change }), p = await (await open(L)).actions.prepare('lineup', { starters: L.starters, week: 12, ...args }); assert.equal(p.ok, false); assert.equal(L.sent().length, 0); return p.why; };
+  assert.match(await why({ takesLater: undefined }), /Later weeks can’t be set here yet/); assert.match(await why({ takesLater: false }), /Later weeks/); assert.match(await why({}, { week: 9 }), /Week 9 is over/); await why({}, { week: 11.5 });
+  await why({ ahead: aheadOf({ starters: '999' }) }); await why({ ahead: undefined, down: new Set(['weeklyResults']) });
+  assert.match(await why({ week: 5 }, { week: 6 }), /bye/i);   // AAA is off in Week 6
+});
 test('actions: a wrong team’s player, an expired sign-in, a missing answer and an illegal lineup are stopped at review', async () => {
   const L = league(); const { actions } = await open(L);
   assert.match((await actions.prepare('roster_move', { playerId: '200', move: 'drop' })).why, /isn’t on your roster/);
@@ -220,6 +251,12 @@ const parts = { ...await from('session.js'), ...await from('reads.js'), ...await
 const LINEUP = (b, L) => { L.starters = b.starters; return [200, { ok: true, week_used: b.week }]; };
 const lineupPlan = async (L) => { const o = await open(L, { parts }); const plan = await o.actions.prepare('lineup', { starters: FULL.swap }); assert.equal(plan.ok, true, plan.why); return { ...o, plan }; };
 
+test('enabled copy: a later week goes out marked as one, and not at all once MFL has reached it', async () => {
+  const start = async () => { const L = league({ takesLater: true, ahead: aheadOf({}), posts: { '/api/submit-lineup': (b, L) => { L.ahead = aheadOf({ player: b.starters.map((id) => ({ id: String(id), status: 'starter' })) }); return [200, { ok: true, week_used: b.week }]; } } }), o = await open(L, { parts }), plan = await o.actions.prepare('lineup', { starters: L.starters, week: 12 }); assert.equal(plan.ok, true, plan.why); return { L, ...o, plan }; };
+  const o = await start(), done = await o.actions.send(o.plan); assert.equal(done.outcome, 'confirmed', done.message); assert.equal(week12(o.L).length, 1); assert.deepEqual([Number(week12(o.L)[0].week), week12(o.L)[0].intent], [12, 'future']);
+  const late = await start(); late.L.week = 12; assert.equal((await late.actions.send(late.plan)).outcome, 'refused'); assert.equal(late.L.sent().length, 0);
+  const now = league({ takesLater: true, posts: { '/api/submit-lineup': LINEUP } }), p = await lineupPlan(now); await p.actions.send(p.plan); assert.notEqual(week12(now)[0].intent, 'future', 'this week is never marked as a later one');
+});
 test('enabled copy: a lineup is confirmed only when MFL shows it, and a double click sends once', async () => {
   const L = league({ posts: { '/api/submit-lineup': LINEUP } }); const { actions, plan, reads } = await lineupPlan(L);
   const [a, b] = await Promise.all([actions.send(plan), actions.send(plan)]); assert.equal(a.outcome, 'confirmed', a.message); assert.equal(a, b); assert.equal(await actions.send(plan), a); assert.equal(L.sent().length, 1);

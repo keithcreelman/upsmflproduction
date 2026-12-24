@@ -4,6 +4,8 @@ import { CURRENT_RULES, rulesFor, groupOf, tally, bestSet, placeInSlots, mostFir
 // ---------- later weeks ----------
 /** MFL's roster designations (injured reserve and the like). The list gives no end date, so in a later week they mean "not known", never "out" (November 23 rules). */
 const DESIGNATED = /^(ir\b|pup|nfi|suspended|susp\b|covid)/i, MAY_RETURN = /^(ir-(r|pup|nfi)\b|pup|nfi)/i, RETIRED = /^ret/i, OUT = /^out/i;
+/** What an injury listing still says about a later week: retired, injured reserve and the like. Out, doubtful and questionable are about this week only, so they are null. */
+export const laterListing = (status) => (status && (DESIGNATED.test(status) || RETIRED.test(status)) ? status : null);
 /**
  * One player in one week. yes: counts. no: can't play whatever happens. maybe: depends on something, named in code.
  * Out and a designation are facts about the current week only. Questionable, doubtful and holdout never remove anyone.
@@ -57,7 +59,7 @@ export const weeksAhead = ({ fromWeek, toWeek, ...rest }) => Array.from({ length
 // own best lineups, which can only use players who could start, come to the same points as the best of that list.
 const TOO_MANY = 35;   // no active roster has ever been allowed more
 const NOTHING = 0;     // what a starter without a score adds to MFL's team score
-const no = (code, reason) => ({ ok: false, code, reason });
+const no = (code, reason, more = {}) => ({ ok: false, code, reason, ...more });
 const sum = (rows) => rows.filter((p) => p.points !== null).reduce((n, p) => n + Math.round(p.points * 10), 0) / 10;   // MFL's team score is made the same way: a starter without a score adds nothing
 /**
  * The best legal lineup a team could have played in a finished week, from the roster it had that week and that season's rules.
@@ -66,6 +68,8 @@ const sum = (rows) => rows.filter((p) => p.points !== null).reduce((n, p) => n +
  * bye: the week his NFL team was off, null when that isn't known. Leave points null when he has no score, never 0: a player with a score had a game, whatever team he is
  * listed with now (MFL lists the team he ended up with, and gets its own best lineup wrong that way). Without a score he is out if his team was off, because MFL doesn't take
  * a player on a bye. Otherwise he was free to start and adds nothing, which still beats a player who scored below zero.
+ * hadGame: true or false when it is settled whether his NFL team played that week, null when it can't be. When it is given it decides, and bye is not looked at.
+ * unsure: the players without a score whose place in the best lineup can't be settled because of that, on a bye_unknown answer and on one whose points are the same either way.
  * recordedTotal: the team's score. mflBest: MFL's own best-lineup points for that week when they were saved; agrees says whether they match.
  * Never pass today's roster. Anything missing gives {ok: false, code, reason}; nothing is filled in.
  */
@@ -86,11 +90,12 @@ export function hindsight({ season, week, final, roster, source = null, recorded
   const t = tally(rules); for (const p of started) t.add(p.pos);
   if (!started.length || started.some((p) => !active.includes(p)) || !t.legal()) return no('record_mismatch', 'The recorded lineup doesn’t match that season’s rules, so a best lineup can’t be worked out.');
   const actual = sum(started); if (recordedTotal !== null && Math.abs(actual - recordedTotal) > 1e-9) return no('record_mismatch', 'The recorded scores don’t add up to the team’s score.');
-  const off = (p) => p.points === null && p.bye === week, unsure = (p) => p.points === null && p.bye == null;
+  const off = (p) => p.points === null && (p.hadGame === undefined ? p.bye === week : p.hadGame === false), unsure = (p) => p.points === null && (p.hadGame === undefined ? p.bye == null : p.hadGame === null);
   const pick = (list) => bestSet(list, (a, b) => mostFirst(a.points ?? NOTHING, b.points ?? NOTHING) || ((a.points === null) - (b.points === null)) || (Boolean(b.starter) - Boolean(a.starter)) || String(a.id).localeCompare(String(b.id)), { rules });
   const best = pick(active.filter((p) => !off(p) && !unsure(p)));
-  if (active.some(unsure) && sum(pick(active.filter((p) => !off(p)))) !== sum(best)) return no('bye_unknown', 'The best lineup depends on a player without a score, and whether his team had a game isn’t known.');
+  const most = active.some(unsure) ? pick(active.filter((p) => !off(p))) : best, open = most.filter(unsure).map((p) => p.id);
+  if (sum(most) !== sum(best)) return no('bye_unknown', 'The best lineup depends on a player without a score, and whether his team had a game isn’t known.', { unsure: open });
   const played = new Set(started.map((p) => p.id)), chosen = new Set(best.map((p) => p.id)), total = sum(best);
   return { ok: true, season, week, rules, best: { slots: placeInSlots(best, {}, { rules }).slots, starters: [...chosen], total }, actual: { starters: [...played], total: actual }, left: Math.round((total - actual) * 10) / 10,
-    agrees: mflBest === null ? null : Math.abs(total - mflBest) < 0.05, start: [...chosen].filter((id) => !played.has(id)), sit: [...played].filter((id) => !chosen.has(id)), withoutScore: active.filter((p) => p.points === null).map((p) => p.id), onBye: active.filter(off).map((p) => p.id), empty: rules.count - best.length };
+    agrees: mflBest === null ? null : Math.abs(total - mflBest) < 0.05, start: [...chosen].filter((id) => !played.has(id)), sit: [...played].filter((id) => !chosen.has(id)), withoutScore: active.filter((p) => p.points === null).map((p) => p.id), onBye: active.filter(off).map((p) => p.id), unsure: open, empty: rules.count - best.length };
 }

@@ -1,5 +1,6 @@
 // One whole made-up Game Day week: twelve full rosters, an NFL schedule, projections, injuries and live scores. No real player, lineup or score.
-//   gameDayWeek({stage, opponents, playoffs, feed, byes})   byes: {MFL team code: week} to change who is off later;   stage: before | live | final     opponents: 1 | 2 | 3 (regular season)     feed: ok | down | stale
+//   gameDayWeek({stage, opponents, playoffs, feed, byes, takesLater})   Later weeks: every team's lineup is still empty at MFL (byWeek.laterLineups), kickoffs are a week apart,
+//   and only the next week has projections. takesLater: does the league server say it takes a lineup for a later week.   byes: {MFL team code: week} to change who is off later;   stage: before | live | final     opponents: 1 | 2 | 3 (regular season)     feed: ok | down | stale
 // open(page, base, week) hands it to the site's own modules, through its own live update (overlay.js). Nothing is asked and nothing can be sent.
 import {season} from './sample_league.mjs';
 const FIRST=['Marcus','Eli','DeShawn','Tobias','Jalen','Cole','Andre','Rashad','Trey','Owen','Malik','Bryson','Xavier','Grady','Isaiah','Cam','Dontae','Reggie','Wes','Nico'],LAST=['Hollowell','Okonkwo-Reyes','Tarver','Lindqvist','Beauregard','Pruitt','Vance','St. Amand','Mabry','Castellanos','Ruck','Fairweather','Dunmore','Oyelaran','Teague','Winterbourne','Bly','Kessinger','Amadi','Poe'];
@@ -8,7 +9,7 @@ const BENCH_AT=18,TAXI_AT=26,IR_AT=28,PROJ={QB:18.4,RB:11.2,WR:10.6,TE:8.1,PK:8,
 // Thursday, Sunday 1 p.m., 4:25, Sunday night, Monday night (MFL's own team codes)
 const NFL=[['DAL','WAS',0],['BUF','NEP',1],['CIN','BAL',1],['ATL','CAR',1],['GBP','CHI',1],['HOU','IND',1],['TBB','NOS',1],['CLE','PIT',1],['MIA','NYJ',1],['SEA','SFO',2],['DEN','KCC',2],['ARI','LAR',2],['LVR','LAC',2],['PHI','NYG',3],['MIN','DET',4]];
 const BYES=['JAC','TEN'],CLUBS=[...NFL.flatMap(g=>g.slice(0,2)),...BYES];
-export function gameDayWeek({stage='live',opponents=1,playoffs=opponents===1,feed='ok',me=2,byes=null}={}){
+export function gameDayWeek({stage='live',opponents=1,playoffs=opponents===1,feed='ok',me=2,byes=null,takesLater=true}={}){
  const {s,ids}=season(),week=playoffs?16:11,sunday=Date.parse(playoffs?'2026-12-27T18:00:00Z':'2026-11-15T18:00:00Z'),H=3600000,kick=[sunday-65*H+15*60000,sunday,sunday+3*H+25*60000,sunday+7*H+20*60000,sunday+31*H+15*60000];
  const now={before:sunday-70*H,live:sunday+1.75*H,final:sunday+48*H}[stage],clock=k=>stage==='before'||kick[k]>now?3600:k===0?0:Math.max(0,3600-Math.round((now-kick[k])/H*1200));
  const teams=ids.map((id,t)=>({id,players:SHAPE.map((position,i)=>{const n=t*SHAPE.length+i;return {id:String(12000+n),name:FIRST[(n*7+t)%20]+' '+LAST[(n*3+i+t*5)%20],position,nflTeam:i===20&&t===me?'JAC':CLUBS[(n*5+t*3)%30],status:i===IR_AT?'ir':i>=TAXI_AT?'taxi':'active'};})}));
@@ -42,8 +43,11 @@ export function gameDayWeek({stage='live',opponents=1,playoffs=opponents===1,fee
  s.injuries={...s.injuries,rows:hurt.map(([p,status,detail])=>({playerId:p.id,status,detail,expectedReturn:null}))};
  s.projections={week,readAt:new Date(now-2*H).toISOString(),rows:all.filter(p=>p.projected!==null).map(p=>({playerId:p.id,points:p.projected}))};
  const weekly={week,games:games.map(([a,b])=>[side(a),side(b)]),withoutOpponent:[]};
- const reads={rosters:{week,teams:teams.map((t,i)=>({id:t.id,name:'Sample',players:all.filter(p=>p.t===i).map(({id,name,position,nflTeam,status,bye})=>({id,name,position,nflTeam,status,bye})),starters:all.filter(p=>p.t===i&&p.i<BENCH_AT).map(p=>p.id)}))},games:{week,teams:nfl,lastCompleteWeek:week-1},nflGames:{byTeam},allowed,gameNotes:notes,league:{teams:ids.map((id,i)=>({id,name:null,division:'ABCD'[i%4]}))}};
- return {s,ids,me:ids[me],week,now,feed,reads,injuries:s.injuries,liveRead:feed==='down'?{state:'failed',data:null,readAt:null}:read(weekly,feed==='stale'?now-14*60000:now-20000),missed:feed==='stale',out:hurt[0]?.[0],maybe:hurt[1]?.[0],strong:mine[19],all:mine,starters:mine.filter(p=>p.i<BENCH_AT)};
+ const later=weeksOf(17).filter(w=>w>week),off=(c,w)=>byeOf(c)===w,byWeek={laterLineups:Object.fromEntries(later.map(w=>[w,{week:w,teams:Object.fromEntries(ids.map(id=>[id,[]]))}])),
+  games:Object.fromEntries(later.map(w=>[w,{week:w,lastCompleteWeek:week-1,teams:Object.fromEntries(Object.entries(clubGame).filter(([c,g])=>!off(c,w)&&!off(g.opp,w)).map(([c,g])=>[c,{opp:g.opp,isHome:g.isHome,kickoff:(kick[g.k]+(w-week)*168*H)/1000,status:'scheduled'}]))}])),
+  projections:{[week+1]:{week:week+1,players:Object.fromEntries(all.filter(p=>p.projected!==null&&!off(p.nflTeam,week+1)).map(p=>[p.id,Math.round((40-p.projected)*10)/10]))}}};
+ const reads={rosters:{week,laterWeeks:takesLater,teams:teams.map((t,i)=>({id:t.id,name:'Sample',players:all.filter(p=>p.t===i).map(({id,name,position,nflTeam,status,bye})=>({id,name,position,nflTeam,status,bye})),starters:all.filter(p=>p.t===i&&p.i<BENCH_AT).map(p=>p.id)}))},games:{week,teams:nfl,lastCompleteWeek:week-1},nflGames:{byTeam},allowed,gameNotes:notes,league:{teams:ids.map((id,i)=>({id,name:null,division:'ABCD'[i%4]}))}};
+ return {s,ids,me:ids[me],week,now,feed,reads,byWeek,injuries:s.injuries,liveRead:feed==='down'?{state:'failed',data:null,readAt:null}:read(weekly,feed==='stale'?now-14*60000:now-20000),missed:feed==='stale',out:hurt[0]?.[0],maybe:hurt[1]?.[0],strong:mine[19],all:mine,starters:mine.filter(p=>p.i<BENCH_AT)};
 }
 /** The connected site on this week. fid: who is signed in. fail: names of reads that don't answer. */
 export async function open(page,base,w,{theme='light',hash='#/game-day',fid=w.me,view=w.me,fail=[],prefs={},connected=true}={}){
@@ -56,8 +60,8 @@ export async function open(page,base,w,{theme='light',hash='#/game-day',fid=w.me
 export const update=(page,w,{fid=w.me,fail=[],connected=true}={})=>page.evaluate(async({w,fid,fail,connected})=>{
  const act=await import('/js/components/kit/act.js'),now=await import('/js/data/league_now.js'),{overlay}=await import('/js/live/overlay.js');
  window.asked??=[];window.sends??=0;
- const answer=n=>fail.includes(n)||!w.reads[n]?{state:'failed',data:null,readAt:null,why:''}:{state:'ready',data:w.reads[n],readAt:w.now};
- if(connected)act.setLive({connected:true,session:{current:()=>({state:'signed_in',signedIn:true,fid}),check:async()=>({signedIn:true,fid})},reads:{load:async n=>answer(n),snapshot:n=>answer(n)},
+ const answer=(n,a={})=>{const own=w.byWeek?.[n]?.[a.week]??w.byPlayer?.[n]?.[a.playerId],data=a.week!=null&&a.week!==w.week&&['games','gameNotes','projections','laterLineups'].includes(n)||a.playerId!=null?own:own??w.reads[n];return fail.includes(n)||window.down?.includes(n)||!data?{state:'failed',data:null,readAt:null,why:''}:window.old?.includes(n)?{state:'stale',data,readAt:w.now-900000,why:''}:{state:'ready',data:window.instead?.[n]??data,readAt:w.now};};   // window.down, window.old (only an earlier copy), window.instead: the next answers change without the page being drawn again
+ if(connected)act.setLive({connected:true,session:{current:()=>({state:'signed_in',signedIn:true,fid}),check:async()=>({signedIn:true,fid})},reads:{load:async(n,a)=>answer(n,a),snapshot:(n,a)=>answer(n,a)},
   actions:{sending:()=>false,prepare:async(id,args)=>{window.asked.push([id,args]);return {ok:true,title:'Week '+w.week+' lineup',confirm:'Submit lineup',lines:['Lineup checked']};},send:async()=>{window.sends++;return {outcome:'sending_off'};}}});
  const base=now.BUILT_LEAGUE,memory=window.memory??={};
  if(w.missed&&!memory.week)memory.week=[w.liveRead];

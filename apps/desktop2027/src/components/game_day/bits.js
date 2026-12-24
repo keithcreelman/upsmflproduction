@@ -32,8 +32,8 @@ export const minutesLeft=s=>Math.ceil(s/60)+' min left';
 const against=p=>p.game?(p.game.isHome?'vs ':'at ')+nflTeam(p.game.opp):null;
 /** His NFL game in one line: who, and where it stands. A clock at zero is only called final once the game is surely over. */
 export function gameText(p){
- if(p.noTeam)return 'No NFL team';if(p.state==='noGame')return 'Bye this week';
- const at={playing:p.secondsLeft<3600?minutesLeft(p.secondsLeft):'Started',over:'Clock at 0:00',final:'Final',ended:'Final',notStarted:p.kickoff===null?(p.game?'time not set':'Not started'):kickoffText(p.kickoff),unknown:p.started?'Started':p.game?'Not known':'Game not known'}[p.state];
+ if(p.noTeam)return 'No NFL team';if(p.state==='noGame')return p.later?'Bye':'Bye this week';
+ const at={playing:p.secondsLeft<3600?minutesLeft(p.secondsLeft):'Started',over:'Clock at 0:00',final:'Final',ended:'Final',notStarted:p.kickoff===null?(p.game?'time not set':p.later?'Game not known':'Not started'):kickoffText(p.kickoff),unknown:p.started?'Started':p.game?'Not known':'Game not known'}[p.state];
  return [against(p),at].filter(Boolean).join(' · ');
 }
 export const GameLine=p=>h('span',{class:'gd-game'+(p.state==='playing'?' is-on':'')},gameText(p).split(' · ').flatMap((part,i)=>[i?' · ':null,h('span',null,part)]));
@@ -41,7 +41,7 @@ export const GameLine=p=>h('span',{class:'gd-game'+(p.state==='playing'?' is-on'
 export function Who(p,{under=null,pos=true}={}){
  const small=[pos?p.pos??'No position':null,p.team].filter(Boolean).join(' · ');
  return h('span',{class:'gd-player'},tablePhotos.on&&p.who?Face(p.who):null,h('span',{class:'gd-who'},h('span',{class:'gd-nm'},p.who?h('button',{type:'button',class:'ubtn fo-player','data-player':p.id,on:{click:e=>openPlayerProfile(p.id,e.currentTarget)}},p.name):h('span',{class:'gd-plain'},p.name),
-   p.injury?InjuryCode({injury:p.who?.injury??{status:p.injury}}):null),under||small?h('small',null,small,under?[small?' · ':null,under]:null):null));
+   p.injury??p.today?InjuryCode({injury:p.who?.injury??{status:p.injury}}):null),under||small?h('small',null,small,under?[small?' · ':null,under]:null):null));
 }
 /** 'RB 4 that week', once every player's scores for the week are here. */
 export const weekPlace=(p,week)=>{const f=p.who?.finishes?.find(x=>x.week===week);return f?.place?h('span',{class:'gd-game'},h('span',null,p.pos+' '+f.place+' that week')):null;};

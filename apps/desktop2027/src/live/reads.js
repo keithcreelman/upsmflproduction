@@ -10,7 +10,7 @@ import { waiversFrom } from './answers.js';
 import { seasonGames, pointsAllowed, gameNotes, STAT_GROUPS } from '../data/player_stats.js';
 const MIN = 60 * 1000;
 export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contracts: 5 * MIN, adjustments: 5 * MIN, nextSeason: 10 * MIN, schedule: 6 * 60 * MIN, scores: 5 * MIN,
-  liveScores: MIN, standings: 10 * MIN, players: 6 * 60 * MIN, transactions: 5 * MIN, injuries: 5 * MIN, games: 5 * MIN, gameNotes: 30 * MIN, myBids: 2 * MIN, projections: 30 * MIN, allScores: 60 * MIN,
+  laterLineups: 5 * MIN, liveScores: MIN, standings: 10 * MIN, players: 6 * 60 * MIN, transactions: 5 * MIN, injuries: 5 * MIN, games: 5 * MIN, gameNotes: 30 * MIN, myBids: 2 * MIN, projections: 30 * MIN, allScores: 60 * MIN,
   // the league's own answers (answers.js): "unavailable" until the league server has them, and asked only by the page that needs one
   myOffers: MIN, addsNow: MIN, cutPrices: 5 * MIN, extensionTerms: 5 * MIN, midYear: 5 * MIN, restructures: 5 * MIN, deadlines: 60 * MIN,
   // one player's page: who he is, his earlier seasons, his weekly statistics, everyone's season statistics at his position, the NFL schedule and what defenses allow
@@ -18,7 +18,13 @@ export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contra
 const OWN = ['myOffers', 'addsNow', 'cutPrices', 'extensionTerms', 'midYear', 'restructures', 'deadlines', 'nextSeason'];
 const PERSONAL = ['myBids', ...OWN];   // the signed-in owner's own: dropped the moment the sign-in changes
 const CORE = ['league', 'rosters', 'contracts', 'adjustments'];
-const WEEKLY = ['scores', 'liveScores', 'games', 'gameNotes', 'projections', 'allScores'];
+const WEEKLY = ['scores', 'laterLineups', 'liveScores', 'games', 'gameNotes', 'projections', 'allScores'];
+/** MFL's lineups with every team's starters as a list of players. When MFL lists no players for a team it can still name its starters in one string, and the phone app's code reads only the list. */
+export function listStarters(d) {
+  const each = (f) => { if (!f || arr(f.player).length) return f; const ids = text(f.starters).split(',').map((x) => x.trim()).filter(Boolean); return ids.length ? { ...f, player: ids.map((id) => ({ id, status: 'starter', score: '' })) } : f; };
+  const W = d?.weeklyResults; if (!W) return d;
+  return { ...d, weeklyResults: { ...W, ...(W.matchup ? { matchup: arr(W.matchup).map((m) => (m ? { ...m, franchise: arr(m.franchise).map(each) } : m)) } : {}), ...(W.franchise ? { franchise: arr(W.franchise).map(each) } : {}) } };
+}
 export const READS = Object.freeze(Object.keys(MAX_AGE));
 
 const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
@@ -100,7 +106,8 @@ export function createReads({ phone, now = Date.now }) {
       const rosterOk = !!rw && rw.ok === true && Array.isArray(rw.teams) && rw.teams.length > 0;
       const leagueOk = r.league.state === 'ok' && !!(r.league.data && r.league.data.league);
       if (rosterOk) {
-        raw.roster = rw; raw.league = leagueOk ? r.league.data : null; raw.week = r.week; raw.weekly = r.weekly.state === 'ok' ? r.weekly.data : null; raw.at = at;
+        raw.roster = rw; raw.league = leagueOk ? r.league.data : null; raw.week = r.week; raw.weekly = r.weekly.state === 'ok' ? listStarters(r.weekly.data) : null; raw.at = at;
+        raw.later = r.weekRead?.state === 'ok' && r.weekRead.data?.future_lineups === true;
         raw.model = U.model.build(rw, raw.league, raw.weekly, r.week, Number(phone.cfg.season));
       }
       const gaps = !r.week ? 'This week couldn’t be confirmed, so starters aren’t shown.' : r.weekly.state !== 'ok' ? 'Lineups didn’t load, so starters aren’t shown.' : '';
@@ -122,10 +129,14 @@ export function createReads({ phone, now = Date.now }) {
   }
   const rawPlayers = (r) => { const m = new Map(); for (const t of r.roster.teams) for (const p of arr(t.players)) m.set(String(p.id), p); return m; };
   const listed = (r, id) => { const t = r.roster.teams.find((x) => pad4(x.franchise_id) === id); return !!t && Array.isArray(t.players); };
-  /** The starters MFL names for a team when it lists no players for the week: [] when it names none. */
-  const namedStarters = (r, id) => { const f = arr(r.weekly?.weeklyResults?.matchup).flatMap((m) => arr(m && m.franchise)).find((x) => pad4(x.id) === id); return text(f && f.starters).split(',').map((x) => x.trim()).filter(Boolean); };
+  /** The lineups MFL already holds for a week that hasn't come yet: { week, teams: { id: [player id] } }. A team MFL lists no starters for has an empty list, which is "none yet". */
+  function laterOf(d, w) {
+    const W = listStarters(d).weeklyResults; if (known(W.week) !== null && known(W.week) !== w) return null;
+    return { week: w, teams: Object.fromEntries([...arr(W.matchup).flatMap((m) => arr(m && m.franchise)), ...arr(W.franchise)].map((f) => [pad4(f.id), arr(f.player).filter((p) => p.status === 'starter').map((p) => String(p.id))])) };
+  }
   function rostersOf(r) {
-    return { week: r.week || null, teams: r.model.teams.map((t) => { const starters = t.lineup.state !== 'ok' ? null : t.lineup.ids.length ? t.lineup.ids.slice() : namedStarters(r, t.id); return { id: t.id, name: t.name || null, counts: listed(r, t.id) ? { ...t.counts } : null, starters,
+    // laterWeeks: true only when the league server itself says it takes a lineup for a later week. An older one would write this week's instead.
+    return { week: r.week || null, laterWeeks: r.later === true, teams: r.model.teams.map((t) => { const starters = t.lineup.state === 'ok' ? t.lineup.ids.slice() : null; return { id: t.id, name: t.name || null, counts: listed(r, t.id) ? { ...t.counts } : null, starters,
       players: listed(r, t.id) ? t.players.map((p) => ({ id: p.id, name: p.name, position: p.pos, nflTeam: p.nflTeam || null, status: p.status, bye: p.bye, starting: starters ? p.status === 'active' && starters.includes(p.id) : null })) : null }; }) };
   }
   // the contract text without its extension note, which names the owners who extended him
@@ -168,6 +179,7 @@ export function createReads({ phone, now = Date.now }) {
     deadlines: (args, force, asked) => own('deadlines', {}, asked),
     schedule: async (args, force) => shaped(await loader.loadFantasySchedule(force), (d) => ({ weeks: Object.keys(d.byWeek).map(Number).sort((a, b) => a - b).map((w) => ({ week: w, games: d.byWeek[w].map((g) => g.map(pad4)) })) })),
     scores: async (args, force) => { const w = await wk(args); return w ? shaped(await loader.loadWeekly(w, force), (d) => scoresOf(d, w)) : noWeek; },
+    laterLineups: async (args, force) => { const w = await wk(args); return w ? shaped(await loader.loadWeekly(w, force), (d) => laterOf(d, w)) : noWeek; },
     liveScores: async (args) => { const w = await wk(args); if (!w) return noWeek; const r = await U.submit.trades.liveScoring(phone.cfg, w); return r.ok ? shaped({ state: 'ok', data: r.body }, (d) => liveOf(d, w)) : { state: 'error', error: `HTTP ${r.status}` }; },
     games: async (args, force) => { const w = await wk(args); return w ? shaped(await loader.loadMatchups(w, force), (d) => (Object.keys(d.games).length ? { week: d.week, teams: d.games, lastCompleteWeek: d.lastComplete } : null)) : noWeek; },
     // What surrounds one week's NFL games, from the same answer as their kickoffs: the point spread and game total, and the forecast. Context, never a projection.
@@ -264,7 +276,7 @@ export function createReads({ phone, now = Date.now }) {
   return Object.freeze({
     load, snapshot, subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     /** After anything was sent: what is held may no longer be true, so the next use asks again and nothing old is treated as ready. */
-    invalidate: () => { coreGen++; core = null; for (const [k, r] of [...kept]) if ([...CORE, 'transactions', ...PERSONAL].includes(k.split(':')[0])) kept.set(k, { ...r, outdated: true, loading: false, promise: null }); },
+    invalidate: () => { coreGen++; core = null; for (const [k, r] of [...kept]) if ([...CORE, 'transactions', 'laterLineups', ...PERSONAL].includes(k.split(':')[0])) kept.set(k, { ...r, outdated: true, loading: false, promise: null }); },
     /** For src/live/actions.js only: the phone's own model of the last roster read. */
     /** The league's own adjustment entries from the last roster read, for parseTeamRows() in src/data/cap_adjustments.js, which knows the reviewed names.
      *  null before a read; a team's rows are null when its entries didn't load. `explanation` is for matching only and is never drawn. */
@@ -272,6 +284,6 @@ export function createReads({ phone, now = Date.now }) {
       const rows = t.summary && t.summary.salary_adjustment_raw_rows; const franchiseId = pad4(t.franchise_id);
       return { franchiseId, rows: Array.isArray(rows) ? rows.map((r) => ({ amount: r.amount, franchise_id: pad4(r.franchise_id), explanation: text(r.explanation), posted: text(r.timestamp) })) : null };
     })),
-    forActions: () => ({ model: raw.model, week: raw.week, weekly: raw.weekly, leagueKnown: !!raw.league, readAt: raw.at ?? null }),
+    forActions: () => ({ model: raw.model, week: raw.week, later: raw.later === true, weekly: raw.weekly, leagueKnown: !!raw.league, readAt: raw.at ?? null }),
   });
 }

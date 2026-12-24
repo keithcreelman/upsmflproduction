@@ -6,7 +6,7 @@ import {playerIndex} from '../../data/player_index.js';
 import {position,nflTeam,dateTimeLabel} from '../../format/index.js';
 import {finishOf,confirmedFinal} from '../../live/live_points.js';
 import {allGames,has,otherTeam,pointsOf,isFinal,lineupsOf,arrangeStarters,liveTeam,openWeek,seasonRows} from '../league/season_model.js';
-import {arrangeByKickoff} from './rules.js';
+import {arrangeByKickoff,laterListing} from './rules.js';
 export const round=n=>Math.round(n*10)/10;
 const add=list=>list.reduce((n,v)=>n+Math.round(v*100),0)/100;
 export const GROUPS=Object.freeze(['Offense','Kicker and punter','Defense']);
@@ -18,20 +18,22 @@ const FULL=3600,STALE_MS=3*60*1000;
 /**
  * weekModel({snapshot, week, rosters, games, now}) -> {week, state, teams, team(id), opponents(id), rosterOf(id), games, scores, index}
  *   rosters, games: the page's live reads (data only), or null.   state: 'final' | 'live' | 'before' | 'later' (a week MFL hasn't opened)
+ * A week that hasn't come yet: ahead {id, starters, projections} for one team. starters is what MFL lists for that week (empty when it lists none), never this week's lineup, and
+ * projections is that week's own read ({week, players}) or null, never this week's numbers. An out, doubtful or questionable listing is about this week, so it takes nothing away there.
  */
-export function weekModel({snapshot,week,rosters=null,games=null,now=Date.now()}){
- const index=playerIndex(snapshot),final=isFinal(snapshot,week),open=openWeek(snapshot)===week,read=!final&&rosters?.week===week?rosters:null;
- const clubs=!final&&games?.week===week?games.teams:null,projected=index?.projections?.week===week?id=>index.byId.get(id)?.projected??null:null;
+export function weekModel({snapshot,week,rosters=null,games=null,ahead=null,now=Date.now()}){
+ const index=playerIndex(snapshot),final=isFinal(snapshot,week),later=!final&&ahead!==null&&Number.isInteger(rosters?.week)&&week>rosters.week,open=openWeek(snapshot)===week&&!later,read=!final&&(rosters?.week===week||later)?rosters:null;
+ const own=later&&ahead.projections?.week===week?ahead.projections.players:null,clubs=!final&&games?.week===week?games.teams:null,projected=later?own&&(id=>own[id]??null):index?.projections?.week===week?id=>index.byId.get(id)?.projected??null:null;
  const known=Boolean(snapshot.injuries?.rows),ids=snapshot.rows.map(r=>r.franchiseId),kickoffOf=club=>{const g=club?clubs?.[club]:null;return g&&Number.isFinite(g.kickoff)&&g.kickoff>0?g.kickoff*1000:null;};
  const lineOf=(p,live)=>{
-  const who=index?.byId.get(p.id)??null,pos=who?.pos??position(p.position)??null,club=p.nflTeam??null,injury=who?.injury?.status??null;
+  const who=index?.byId.get(p.id)??null,pos=who?.pos??position(p.position)??null,club=p.nflTeam??null,listed=who?.injury?.status??null,injury=later?laterListing(listed):listed;
   const game=club&&clubs?clubs[club]??null:null,kickoff=kickoffOf(club),bye=p.bye!=null&&p.bye===week,none=club==='FA'||Boolean(who?.noTeam&&!club);
-  const proj=projected?projected(p.id):null,started=game?game.status!=='scheduled'||(kickoff!==null&&kickoff<=now):null;
+  const proj=projected&&!(later&&bye)?projected(p.id):null,started=game?game.status!=='scheduled'||(kickoff!==null&&kickoff<=now):null;
   // Without a live line for him the kickoff alone says whether he has started; his score is then not known, which isn't 0.
-  const state=live?live.state:bye||none?'noGame':game?(started?(confirmedFinal(game,now)?'ended':'unknown'):'notStarted'):'unknown';
+  const state=live?live.state:bye||none?'noGame':later?'notStarted':game?(started?(confirmedFinal(game,now)?'ended':'unknown'):'notStarted'):'unknown';
   const points=live?live.points:null,secondsLeft=live?live.secondsLeft:state==='notStarted'?FULL:null;
   const finish=live?live.finish:finishOf({points,secondsLeft,state,projected:proj,injury:known?injury??'':null});
-  return {id:p.id,who,name:who?.name??p.name??'MFL player '+p.id,pos,club,team:club&&club!=='FA'?nflTeam(club):who?.team??null,noTeam:none,status:p.status??'active',bye,injury,
+  return {id:p.id,who,name:who?.name??p.name??'MFL player '+p.id,pos,club,team:club&&club!=='FA'?nflTeam(club):who?.team??null,noTeam:none,status:p.status??'active',bye,injury,later,today:later?listed:null,
    state,points,secondsLeft,finish,proj,left:finish===null||!['playing','notStarted'].includes(state)?null:points===null?finish:Math.round((finish-points)*100)/100,game,kickoff,started};
  };
  const teams=ids.map(id=>{
@@ -42,7 +44,7 @@ export function weekModel({snapshot,week,rosters=null,games=null,now=Date.now()}
   }
   const live=liveTeam(snapshot,week,id),mine=read?.teams?.find(t=>t.id===id)??null,saved=snapshot.liveLineups?.week===week?snapshot.liveLineups.rows.find(r=>r.franchiseId===id)?.starters??null:null;
   const said=live?.players??null,byLive=new Map([...(said??[]),...(live?.bench??[])].map(p=>[p.playerId,p]));
-  const starterIds=open?mine?.starters??saved??said?.map(p=>p.playerId)??null:null,start=new Set(starterIds??[]);
+  const starterIds=later?id===ahead.id?ahead.starters:null:open?mine?.starters??saved??said?.map(p=>p.playerId)??null:null,start=new Set(starterIds??[]);
   const roster=mine?.players??starterIds?.map(x=>{const r=snapshot.rosters?.rows.find(r=>r.playerId===x);return {id:x,name:r?.name,position:r?.position,nflTeam:r?.nflTeam??null,bye:r?.nflTeam?snapshot.rosters.byes?.[nflTeam(r.nflTeam)]??null:null,status:'active'};})??[];
   const members=roster.map(p=>({...lineOf(p,byLive.get(p.id)??null),starting:start.has(p.id)}));
   const lines=new Map(members.map(p=>[p.id,p])),starters=members.filter(p=>p.starting);
@@ -51,7 +53,7 @@ export function weekModel({snapshot,week,rosters=null,games=null,now=Date.now()}
  }).map(t=>({...t,finish:final?null:finishTotal(t,t.starterIds)}));
  const byId=new Map(teams.map(t=>[t.id,t])),started=teams.some(t=>t.started),playing=teams.some(t=>t.playing>0),readAt=snapshot.liveWeek?.week===week&&!final?snapshot.live?.week??snapshot.liveWeek.readAt??null:null;
  const missed=Boolean(snapshot.live&&snapshot.notUpdated?.week);
- return {week,final,index,snapshot,games:clubs,read,now,teams,projections:Boolean(projected),injuriesKnown:known,state:final?'final':!open?'later':started?'live':'before',
+ return {week,final,later,ahead:later?ahead:null,projectionsOf:later?own:null,index,snapshot,games:clubs,read,now,teams,projections:Boolean(projected),injuriesKnown:known,state:final?'final':!open?'later':started?'live':'before',
   team:id=>byId.get(id)??null,opponents:id=>allGames(snapshot).filter(g=>g.week===week&&has(g,id)).map(g=>otherTeam(g,id)),
   // fresh: read a moment ago.  old: the last good scores, kept with their time.  none: games have started and MFL's scores can't be read.
   scores:final?{state:'final',readAt:null}:readAt===null?{state:started?'none':'before',readAt:null}:{state:missed||(playing&&now-readAt>STALE_MS)?'old':'fresh',readAt}};
@@ -120,7 +122,7 @@ const places=new WeakMap();
 /** A player's place among everyone at his position by MFL's projection for this week, or null. */
 export function projectedPlace(model,p){
  if(!model.projections||p.proj===null||!p.pos||!model.index)return null;
- let at=places.get(model.index);if(!at){at=new Map();for(const x of model.index.byId.values())if(Number.isFinite(x.projected))at.set(x.pos,[...(at.get(x.pos)??[]),x.projected]);places.set(model.index,at);}
+ const source=model.projectionsOf??model.index,worth=x=>model.projectionsOf?model.projectionsOf[x.id]:x.projected;let at=places.get(source);if(!at){at=new Map();for(const x of model.index.byId.values())if(Number.isFinite(worth(x)))at.set(x.pos,[...(at.get(x.pos)??[]),worth(x)]);places.set(source,at);}
  return (at.get(p.pos)??[]).filter(v=>v>p.proj).length+1;
 }
 /** Starters who haven't started, by kickoff, for the teams asked for. */

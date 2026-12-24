@@ -1,6 +1,7 @@
 // One set of staged lineup changes per team and week, for every page that shows them. Pure: kept in memory, never saved, never sent.
 import { read, startersOf, checkLineup, movable, barred } from './lineup_check.js';
 import { seatAll } from './lineup_changes.js';
+import { arrangeByKickoff } from './lineup_core.js';
 
 const freeze = (d) => Object.freeze({ ...d, slots: Object.freeze({ ...d.slots }), history: Object.freeze([...d.history]) });
 const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
@@ -126,6 +127,18 @@ export function rebase(draft, submittedSlots, ctx) {
   return { draft: stage(startDraft({ franchiseId: draft.franchiseId, week: draft.week, slots: submittedSlots }), slots, 'Your earlier changes'), kept, lost };
 }
 
+/**
+ * Another week's starters as a lineup for this one (ctx.week). Only who can start that week goes in; everyone else is named with the reason.
+ * It is never done by itself: the owner asks for it. → {slots, left: [{playerId, code, text}]}
+ */
+export function copyLineup(ids, ctx) {
+  const c = read({ ...ctx, read: false }), keep = [], left = [], lose = (id, code) => left.push({ playerId: id, code, text: `${c.byId.get(id)?.name ?? `Player ${id}`}: ${code === 'bye' ? 'on a bye that week' : (SAID[code] ?? '').replace(/^./, (x) => x.toLowerCase())}` });
+  for (const id of [...new Set(ids.map(String))]) { const lock = c.lock(id), why = barred(c, id) ?? (lock.state === 'bye' ? 'bye' : lock.state === 'locked' ? 'kicked_off' : lock.state === 'unknown' ? lock.code : null); if (why) lose(id, why); else keep.push(c.byId.get(id)); }
+  const { slots, unplaced } = arrangeByKickoff(keep, (id) => { const g = ctx.games?.[c.byId.get(id).nflTeam]; return g?.kickoff > 0 ? g.kickoff : null; }, { rules: c.rules });
+  for (const id of unplaced) lose(id, 'no_room');
+  return { slots, left };
+}
+
 const FRESH = 2 * 60 * 1000;
 /**
  * The last check, on rosters, MFL's lineup and kickoffs read again just now. It sends nothing.
@@ -137,7 +150,8 @@ export function readyToSend(draft, ctx, { rosterReadAt = null, gamesReadAt = nul
   if (draft.week !== c.week) say(fail, 'wrong_week', `These changes are for Week ${draft.week}.`);
   const stale = (at) => !Number.isFinite(at) || c.now - at > maxAgeMs || at - c.now > maxAgeMs;
   if (stale(rosterReadAt)) say(unsure, 'old_rosters', 'Rosters need to be read again.');
-  if (stale(gamesReadAt)) say(unsure, 'old_games', 'Kickoff times need to be read again.');
+  // in a week that is known to be later than MFL's own, nobody has started, so no kickoff time decides anything
+  if (stale(gamesReadAt) && !(Number.isInteger(c.currentWeek) && c.week > c.currentWeek)) say(unsure, 'old_games', 'Kickoff times need to be read again.');
   const check = checkLineup(draft.slots, c), starters = startersOf(draft.slots);
   if (!starters.length) say(fail, 'no_starters', 'This lineup has no starters.');
   if (c.submitted && sameSet(c.submitted, starters)) say(fail, 'no_change', 'MFL already has this lineup.');

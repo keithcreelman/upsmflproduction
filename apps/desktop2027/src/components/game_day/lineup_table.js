@@ -47,10 +47,12 @@ export function Lineup({model,mine,theirs=null,edit=null,pos='All',size='wide',o
  const team=(k)=>k==='a'?edit?.finish??(final?null:finishTotal(mine,mine.starterIds)):theirs?.finish??null;
  const total=c=>{const [k,what]=[c.key[0],c.key[1]];if(c.key.length!==2||!'ab'.includes(k))return null;const t=k==='a'?mine:theirs,f=team(k);return what==='p'?t.points===null?h('span',{class:'gd-none'},'Not available'):h('span',{class:'gd-pts'},one(t.points)):what==='f'?f?.total==null?h('span',{class:'gd-none'},'Not available'):h('span',{class:'gd-proj'},one(f.total)):what==='l'?f?.left==null?h('span',{class:'gd-none'},'Not available'):h('span',{class:'gd-proj'},one(f.left)):null;};
  return DataTable({caption:'Week '+model.week+' starters'+(theirs?', '+fname(mine.id)+' and '+fname(theirs.id):''),tableClass:['gd-slots',final?'':'gd-now',solo?'gd-solo':'gd-two-teams',onPick||edit?.slots&&solo?'gd-edit':'','is-'+size].filter(Boolean).join(' '),columns,rows,
-  rowClass:r=>[r.first?'is-first':null,r.changed?'is-changed':null,!r.a&&edit?'is-empty':null].filter(Boolean).join(' ')||null,
+  rowClass:r=>[r.first?'is-first':null,r.changed?'is-changed':null,!r.a&&edit&&!unset(edit)?'is-empty':null].filter(Boolean).join(' ')||null,
   grouping:{groups:[ALL,...GROUPS,'Other starters'],key:r=>r.group,collapsed:folded,summaryFrom:firstNum,summary:(c,members)=>{const [k,what]=[c.key[0],c.key[1]];if(c.key.length!==2||!'ab'.includes(k)||!'pfl'.includes(what))return null;const v=sums(members.map(r=>r[k]))[{p:'points',f:'finish',l:'left'}[what]];return v===null?null:h('span',{class:what==='p'?'gd-pts':'gd-proj'},one(v));}},
   foot:{slot:'Total',a:h('b',null,fname(mine.id)),...(theirs?{b:h('b',null,fname(theirs.id))}:{}),...Object.fromEntries(columns.map(c=>[c.key,total(c)]).filter(([,v])=>v))}});
 }
+/** A later week nobody has set anything in yet: empty is where it starts, not something to fix. */
+const unset=edit=>Boolean(edit.later)&&!edit.ids.length;
 const SpotName=r=>h('span',{class:'gd-spot'},r.slot,r.note?h('small',null,r.note):null);
 /** Change or Choose while he can still be moved; otherwise why not, in one word. */
 function PickCell(r,edit,onPick){
@@ -61,9 +63,9 @@ function PickCell(r,edit,onPick){
 }
 /** Phone: one team as rows with everything on two lines, or both teams facing each other across the spot. */
 function PhoneLineup({model,mine,theirs,edit,rows,onPick}){
- const final=model.final,before=model.state==='before',groups=[ALL,...GROUPS,'Other starters'].map(g=>[g,rows.filter(r=>r.group===g)]).filter(([,l])=>l.length),told=s=>s.points!==null&&!before?one(s.points):s.finish!==null?h('span',{class:'gd-proj'},one(s.finish)):'';
+ const final=model.final,before=model.state==='before'||model.state==='later',groups=[ALL,...GROUPS,'Other starters'].map(g=>[g,rows.filter(r=>r.group===g)]).filter(([,l])=>l.length),told=s=>s.points!==null&&!before?one(s.points):s.finish!==null?h('span',{class:'gd-proj'},one(s.finish)):'';
  const small=p=>final||p.state==='noGame'?null:h('small',null,p.finish===null?noFinish(p):[before?null:'Finish ',h('span',{class:'gd-proj'},one(p.finish))]);
- if(!theirs)return h('div',{class:'gd-phone'},groups.map(([g,list])=>[h('div',{class:'gd-group'},h('h4',null,g),h('span',null,told(sums(list.map(r=>r.a))))),h('ul',{class:'gd-rows'+(edit?' gd-edit':'')},list.map(r=>h('li',{class:[r.changed?'is-changed':null,!r.a&&edit?'is-empty':null].filter(Boolean).join(' ')||null},h('span',{class:'gd-spot'},r.slot),
+ if(!theirs)return h('div',{class:'gd-phone'},groups.map(([g,list])=>[h('div',{class:'gd-group'},h('h4',null,g),h('span',null,told(sums(list.map(r=>r.a))))),h('ul',{class:'gd-rows'+(edit?' gd-edit':'')},list.map(r=>h('li',{class:[r.changed?'is-changed':null,!r.a&&edit&&!unset(edit)?'is-empty':null].filter(Boolean).join(' ')||null},h('span',{class:'gd-spot'},r.slot),
   r.a?Who(r.a,{pos:r.slot!==r.a.pos,under:final?weekPlace(r.a,model.week):GameLine(r.a)}):Empty(r.allowed),h('span',{class:'gd-num'},r.a?[before?null:Points(r.a),small(r.a)]:null),onPick?h('span',{class:'gd-act'},PickCell(r,edit,onPick)):null)))]));
  const half=(p,right)=>h('div',{class:right?'is-right':null},p?[Who(p,{pos:false}),h('small',{class:'gd-game'+(p.state==='playing'?' is-on':'')},final?p.pos:gameText(p)),h('span',{class:'gd-num'},before?Finish(p):Points(p))]:h('span',{class:'gd-none'},'Empty spot'));
  return h('div',{class:'gd-phone gd-facing'},h('div',{class:'gd-facing-h'},h('b',null,fname(mine.id)),h('b',null,fname(theirs.id))),groups.map(([g,list])=>[h('div',{class:'gd-group is-both'},h('span',null,told(sums(list.map(r=>r.a)))),h('h4',null,g),h('span',null,told(sums(list.map(r=>r.b))))),h('ul',{class:'gd-rows'},list.map(r=>h('li',null,half(r.a,false),h('span',{class:'gd-spot'},r.slot),half(r.b,true))))]));

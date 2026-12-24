@@ -10,5 +10,5 @@
 export { rulesFor, rulesFromSettings, CURRENT_RULES, groupOf, positionsFit, arrangeByKickoff } from './lineup_core.js';
 export { checkLineup, optimalLineup, playerLock, projectedOf, unlikelyToPlay } from './lineup_check.js';
 export { suggestionChanges, applyChanges } from './lineup_changes.js';
-export { createDrafts, startDraft, stage, undo, canUndo, discard, compareDraft, countChanges, clearUnlocked, putPlayer, choicesForSlot, revalidate, rebase, readyToSend } from './lineup_draft.js';
-export { weekCoverage, weeksAhead, hindsight } from './lineup_weeks.js';
+export { createDrafts, startDraft, stage, undo, canUndo, discard, compareDraft, countChanges, clearUnlocked, putPlayer, choicesForSlot, revalidate, rebase, copyLineup, readyToSend } from './lineup_draft.js';
+export { weekCoverage, weeksAhead, laterListing, hindsight } from './lineup_weeks.js';

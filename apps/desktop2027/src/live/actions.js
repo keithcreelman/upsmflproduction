@@ -19,12 +19,13 @@ import { restructure as moveSalary, restructuredText, loadedKind, LIMITS } from 
 import { tagBoard, tagEstimate } from '../data/tag_plan.js';
 import { tagSide, tagText } from '../data/tag_prices.js';
 import { penaltyFrom, optionsFrom, waiversFrom } from './answers.js';
+import { listStarters } from './reads.js';
 
 const OFF = 'Sending is turned off in this version. Nothing was sent.';
 const PLAN_KEPT_MS = 5 * 60 * 1000;
 
 export const AVAILABLE = Object.freeze([
-  Object.freeze({ id: 'lineup', name: 'Set this week’s lineup' }), Object.freeze({ id: 'roster_move', name: 'Drop, injured reserve and taxi moves' }),
+  Object.freeze({ id: 'lineup', name: 'Set this week’s lineup, or a later week’s' }), Object.freeze({ id: 'roster_move', name: 'Drop, injured reserve and taxi moves' }),
   Object.freeze({ id: 'extension', name: 'Extend a contract' }), Object.freeze({ id: 'restructure', name: 'Restructure a contract' }), Object.freeze({ id: 'tag', name: 'Tag a player' }),
   Object.freeze({ id: 'mym', name: 'Make an MYM contract' }),
   Object.freeze({ id: 'waiver_bids', name: 'Set or withdraw waiver bids' }), Object.freeze({ id: 'add_player', name: 'Add a free agent' }),
@@ -33,7 +34,7 @@ export const AVAILABLE = Object.freeze([
 /** What the phone app can't do either, or what wasn't brought over. Never offered as working. */
 export const NOT_AVAILABLE = Object.freeze([
   ['rookie_option', 'Choose a rookie option year'], ['auction_contract', 'Set the years on an auction win'], ['auction_bid', 'Bid or nominate in an auction'],
-  ['rookie_pick', 'Make a rookie draft pick'], ['future_lineup', 'Set a later week’s lineup'], ['three_team_trade', 'Three-team trades'],
+  ['rookie_pick', 'Make a rookie draft pick'], ['three_team_trade', 'Three-team trades'],
 ].map(([id, name]) => Object.freeze({ id, name, why: 'This can’t be done here yet.' })));
 
 const MOVES = Object.freeze({ drop: 'drop_player', to_ir: 'deactivate_ir', from_ir: 'activate_ir', to_taxi: 'demote_taxi', from_taxi: 'promote_taxi' });
@@ -63,7 +64,7 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
     const held = reads.forActions();
     if (!held.model || !held.leagueKnown) stop('The league’s settings didn’t load. Refresh and try again.');
     const team = held.model.teams.find((t) => t.id === who.fid); if (!team) stop('Your team wasn’t found in the league’s rosters.');
-    const S = { model: held.model, me: { signedIn: true, fid: who.fid, name: who.name }, submitMode: true, nowMs: now(), wk: held.week, plans: {}, penalty: { state: 'idle' }, intel: { mu: {} }, sheet: null };
+    const S = { model: held.model, me: { signedIn: true, fid: who.fid, name: who.name }, submitMode: true, nowMs: now(), wk: held.week, futureOk: held.later === true, plans: {}, penalty: { state: 'idle' }, intel: { mu: {}, wk: {} }, sheet: null };
     return { S, team, fid: who.fid, week: held.week };
   }
   const mine = (team, id) => team.players.find((p) => p.id === String(id)) || stop('He isn’t on your roster.');
@@ -77,28 +78,36 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
   const cutPrices = async (S) => { const said = await leagueSays('cutPrices', {}, 'the cut price'); if (said) { S.penalty = penaltyFrom(said); S.leaguePrices = true; return; } S.penalty = usable(await loader.loadPenalty(), '/api/cap-penalty/preview', 'the cut price'); };
 
   const build = {
-    // ---- lineup: { starters: [player id] } ----
-    async lineup({ starters }) {
-      const { S, team, fid, week } = await ready();
-      if (!week) stop('This week couldn’t be confirmed.');
-      if (team.lineup.state !== 'ok') stop('Your current lineup didn’t load. Refresh and try again.');
+    // ---- lineup: { starters: [player id], week? } ----
+    // week: the week the changes are for. Left out, it is MFL's own week. A later one is checked and sent as a later one, and only when the league server says it takes those.
+    async lineup({ starters, week: asked = null }) {
+      const { S, team, fid, week: current } = await ready();
+      if (!current) stop('This week couldn’t be confirmed.');
+      const week = asked === null ? current : Number(asked), later = week > current;
+      if (!Number.isInteger(week) || week < current) stop(`Week ${asked} is over, so its lineup can’t be changed.`);
+      if (later) {
+        if (!S.futureOk) stop('Later weeks can’t be set here yet.');
+        S.wk = week; S.intel.wk[week] = usable(await loader.loadWeekly(week, true), '/api/mfl-export', `MFL’s Week ${week} lineup`);
+        S.intel.wk[week] = { ...S.intel.wk[week], data: listStarters(S.intel.wk[week].data) };
+        if (Number(S.intel.wk[week].data?.weeklyResults?.week ?? week) !== week) stop(`MFL’s Week ${week} lineup didn’t load. Try again.`);
+      } else if (team.lineup.state !== 'ok') stop('Your current lineup didn’t load. Refresh and try again.');
       await games(S, week);
       const want = ids(starters); if (!want.length) stop('Choose your starters first.');
       if (new Set(want).size !== want.length) stop('A player is in the lineup twice.');
       const P = U.planner; const chosen = want.map((id) => mine(team, id));
-      const D = P.draftOf(S, team); if (!D.ok) stop('Your current lineup couldn’t be matched to its slots. Set it on MFL.');
+      const D = P.draftOf(S, team); if (!D.ok) stop(later ? `${D.why}. Set it on MFL.` : 'Your current lineup couldn’t be matched to its slots. Set it on MFL.');
       const fit = U.roster.assignSlots(chosen, U.roster.kickoffFn(S, week)); if (fit.extra.length) stop(`${fit.extra.map((p) => p.name).join(', ')} doesn’t fit an open slot.`);
       const draft = {}; for (const x of fit.slots) if (x.player) draft[x.slot.id] = x.player.id;
       const was = Object.values(D.base); const into = want.filter((id) => !was.includes(id)); const out = was.filter((id) => !want.includes(id));
-      if (!P.playerChanges(D.base, draft)) stop('That’s already your lineup.');
+      if (!P.playerChanges(D.base, draft)) stop(later ? `That’s already your Week ${week} lineup.` : 'That’s already your lineup.');
       for (const id of into) { const st = P.startable(S, S.model.byId[id], week); if (!st.ok) stop(`${nameOf(S, id)} can’t be started: ${st.why.toLowerCase()}.`); }
       for (const id of out) { const p = S.model.byId[id]; const st = P.lockOf(S, p, week); if (st.locked && !U.roster.onBye(p, week)) stop(`${p.name} can’t be benched: ${st.why.toLowerCase()}.`); }
       const v = P.validate(S, team, draft); if (v.problems) stop(`${v.errors[0]}.`);
       return { key: `${fid}:lineup`, fid, title: `Week ${week} lineup`, confirm: 'Submit lineup',
         lines: [`Starting: ${into.map((id) => nameOf(S, id)).join(', ') || 'no one new'}`, `To the bench: ${out.map((id) => nameOf(S, id)).join(', ') || 'no one'}`, ...(v.complete ? [] : [`${plural(v.total - v.filled, 'slot')} left empty`])],
         async run() {
-          const wrong = U.submit.weekCheck(await loader.loadWeekNow(), week, false);   // MFL's week again, right before sending
-          return result(wrong || await U.submit.lineup(cfg, fid, week, P.SLOTS.map((s) => draft[s.id]).filter(Boolean)));
+          const wrong = U.submit.weekCheck(await loader.loadWeekNow(), week, later);   // MFL's week again, right before sending
+          return result(wrong || await U.submit.lineup(cfg, fid, week, P.SLOTS.map((s) => draft[s.id]).filter(Boolean), later ? { future: true } : null));
         } };
     },
 

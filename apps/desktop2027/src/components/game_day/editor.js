@@ -11,6 +11,8 @@ import {InjuryCode} from '../player/portrait.js';
 import {fname} from '../league/season_model.js';
 import {kickoffText,POSITIONS,SPOTS,leftOutText,finishTotal,projectedPlace,round,weekModel} from './week_model.js';
 import {contextOf} from './draft.js';
+import {lineupAttention} from './lineup_state.js';
+import {dateTimeLabel} from '../../format/index.js';
 import {Who,noFinish,weekPlace,GameLine,Points,Section,Fold,gameText,one,signed,tone,plural,ordinal} from './bits.js';
 import {allowsOf} from './lineup_table.js';
 import {unlikelyToPlay} from './rules.js';
@@ -18,31 +20,36 @@ const say=text=>{releaseAnnouncement('gd-draft');announce('gd-draft',text);};
 const spotName=key=>SPOTS.find(s=>s.key===key)?.slot??'';
 /** The earliest kickoff among these players that hasn't passed. */
 const lockAt=(edit,ids)=>{const t=ids.map(id=>edit.line(id)).filter(p=>p?.kickoff&&edit.lock(p.id).state==='open').map(p=>p.kickoff);return t.length?Math.min(...t):null;};
+/** The first few names, and how many more: the review has them all. */
+const few=(edit,ids)=>ids.length>6?names(edit,ids.slice(0,4))+' and '+(ids.length-4)+' more':names(edit,ids);
 export const nextLock=edit=>lockAt(edit,edit.ids);
+/** A kickoff in words. In a later week it carries its date, so it can't be taken for this Sunday. */
+const kickText=(edit,at)=>edit.later?dateTimeLabel(at):kickoffText(at);
 const names=(edit,ids)=>ids.map(id=>edit.line(id)?.name??edit.ctx.players.find(p=>p.id===id)?.name??'MFL player '+id).join(', ');
 
 /** The line above the lineup: how many spots are set, what it adds up to, the next lock, and the two whole-lineup tools. */
 export function Tools({model,edit,redraw}){
  const {check}=edit,next=nextLock(edit),open=edit.ids.some(id=>['open','bye'].includes(edit.lock(id).state)),best=edit.may&&model.projections?edit.best():null;
- const facts=[h('b',null,check.filled+' of '+check.of+' set'),edit.before.total===null?h('span',null,model.projections?'Projected finish not available':'Projections aren’t available for this week yet'):h('span',null,'Projected finish ',h('b',{class:'gd-projected'},one(edit.before.total))),
-  edit.changes&&edit.finish.total!==null?h('span',null,'If saved ',h('b',{class:'gd-if-saved'},one(edit.finish.total))):null,next?h('span',null,'Next lock ',h('b',null,kickoffText(next))):model.games&&!check.empty.length?h('span',null,'All starters locked'):null];
+ const facts=[h('b',null,check.filled+' of '+check.of+' set'),edit.later&&!best&&edit.may?h('span',null,'Week '+model.week+' projections aren’t available, so Optimal Lineup is off'):edit.before.total===null?edit.later?null:h('span',null,model.projections?'Projected finish not available':'Projections aren’t available for this week yet'):h('span',null,'Projected finish ',h('b',{class:'gd-projected'},one(edit.before.total))),
+  edit.changes&&edit.finish.total!==null?h('span',null,'If saved ',h('b',{class:'gd-if-saved'},one(edit.finish.total))):null,next?h('span',null,edit.later?'First lock ':'Next lock ',h('b',null,kickText(edit,next))):model.games&&!check.empty.length?h('span',null,'All starters locked'):null];
  return h('div',{class:'gd-tools'},h('div',{class:'gd-tool-facts'},facts),edit.may?h('div',{class:'gd-tool-buttons'},
   Button({id:'gd-optimal',label:'Optimal Lineup',variant:'pri',disabled:!best,onClick:e=>OptimalDialog({model,edit,opener:e.currentTarget,redraw})}),
   Button({id:'gd-clear',label:'Clear Unlocked',disabled:!open,onClick:()=>{edit.clear();say('Unlocked spots cleared. Undo brings them back. Nothing is sent.');redraw('gd-undo');}})):null);
 }
 /** What has to be fixed, what to watch, and why editing is off when it is. */
 export function Callouts({model,id,edit,retry,redraw}){
- const {check,news}=edit,fix=[...check.problems.filter(p=>p.code!=='too_few'||check.empty.length===0).map(p=>p.text)],empty=check.empty.length,out=check.warnings.filter(w=>['out','doubtful'].includes(w.code)&&edit.lock(w.playerId).state==='open');
+ // empty spots, byes and starters listed out or doubtful come from the one place Home's alerts ask too
+ const {check,news}=edit,look=lineupAttention(edit.ids,edit.ctx),fix=[...check.problems.filter(p=>p.code!=='bye'&&(p.code!=='too_few'||check.empty.length===0)).map(p=>p.text),...look.bye.map(p=>p.name+' is on a bye. MFL won’t take a lineup with a bye-week starter.')],empty=look.empty;
  const watch=edit.ids.map(x=>edit.line(x)).filter(p=>p?.injury&&!unlikelyToPlay(p.injury)&&['open'].includes(edit.lock(p.id).state)),changed=news?.submittedChanged,late=news?.flags.filter(f=>f.staged&&!fix.includes(f.text)).map(f=>f.text)??[];
- const none=edit.ctx.submitted.length===0;
- const bad=[none?'MFL shows no lineup from you for Week '+model.week+'.':null,...late,...fix,...out.map(w=>w.text),empty?(empty===1?spotName(check.empty[0])+' is empty.':plural(empty,'spot')+' are empty.'):null].filter(Boolean);
+ const none=edit.ctx.submitted.length===0&&!edit.later;
+ const bad=[none?'MFL shows no lineup from you for Week '+model.week+'.':null,...late,...fix,...look.out.map(p=>p.name+' is listed '+p.listed+'.'),empty&&!edit.later?(empty===1?spotName(check.empty[0])+' is empty.':plural(empty,'spot')+' are empty.'):null].filter(Boolean);
  return [changed?h('div',{class:'gd-callout is-warn',role:'status'},h('p',null,h('b',null,'MFL’s lineup changed since you started.'),' Your changes are still here, on the earlier lineup.'),h('div',{class:'gd-callout-do'},
    Button({id:'gd-rebase',label:'Move my changes to the new lineup',variant:'sm',onClick:()=>{const r=edit.rebase();say(r.lost.length?'Moved, except: '+r.lost.map(x=>x.text).join(' '):'Your changes are on the new lineup.');redraw('gd-review');}}),Button({id:'gd-drop',label:'Discard my changes',variant:'sm',onClick:e=>DiscardDialog({edit,opener:e.currentTarget,redraw})}))):null,
-  model.games?null:h('div',{class:'gd-callout is-warn',role:'status'},h('p',null,h('b',null,'Game times didn’t load,'),' so changes are off.'),Button({id:'gd-times',label:'Try again',variant:'sm',onClick:retry})),
+  model.games||edit.later?null:h('div',{class:'gd-callout is-warn',role:'status'},h('p',null,h('b',null,'Game times didn’t load,'),' so changes are off.'),Button({id:'gd-times',label:'Try again',variant:'sm',onClick:retry})),
   bad.length&&!edit.stuck?h('p',{class:'gd-callout is-bad'},h('b',null,'Fix before kickoff. '),bad.join(' ')):null,
   watch.length?h('p',{class:'gd-callout is-warn'},h('b',null,'Watch. '),watch.map(p=>p.name+' is listed '+p.injury.toLowerCase()).join(', ')+'.'):null,
   model.injuriesKnown?null:h('p',{class:'gd-callout is-warn'},h('b',null,'Injuries not checked.'),' MFL’s injury list isn’t available here.'),
-  edit.may?null:h('p',{class:'gd-soft',id:'gd-lineup-note'},actionNote(id))];
+  edit.may||edit.later?null:h('p',{class:'gd-soft',id:'gd-lineup-note'},actionNote(id))];
 }
 
 // ---------- one change ----------
@@ -94,9 +101,9 @@ export function OptimalDialog({model,edit,opener,redraw}){
  // the projected finish, from the same lines the page uses, so the dialog and the page never disagree
  const finishGain=()=>{const now=new Set(edit.ids),next=new Set(result.starters),add=ids=>ids.map(x=>edit.line(x)?.left).filter(Number.isFinite).reduce((n,v)=>n+v,0);return add([...next].filter(x=>!now.has(x)))-add([...now].filter(x=>!next.has(x)));};
  const rows=list.map(c=>{const by=lockAt(edit,[...c.out,...c.in]),alert=c.in.map(x=>edit.line(x)).filter(p=>p?.injury).map(p=>p.name+' is listed '+p.injury.toLowerCase());
-  return h('li',null,h('label',null,h('input',{type:'checkbox',checked:true,on:{change:e=>{if(e.target.checked)on.add(c.id);else on.delete(c.id);work();}}}),h('span',null,h('span',null,changeText(edit,c)),h('small',null,[WHY[c.why],by?'Save before '+kickoffText(by):null,c.moves.length>1?'These go together':null,...alert].filter(Boolean).join(' · '))),h('b',{class:['gd-num',tone(c.gain)].filter(Boolean).join(' ')},c.gain===null?'–':signed(c.gain))));});
+  return h('li',null,h('label',null,h('input',{type:'checkbox',checked:true,on:{change:e=>{if(e.target.checked)on.add(c.id);else on.delete(c.id);work();}}}),h('span',null,h('span',null,changeText(edit,c)),h('small',null,[WHY[c.why],by?'Save before '+kickText(edit,by):null,c.moves.length>1?'These go together':null,...alert].filter(Boolean).join(' · '))),h('b',{class:['gd-num',tone(c.gain)].filter(Boolean).join(' ')},c.gain===null?'–':signed(c.gain))));});
  const left=best.unfixed.map(u=>u.code==='empty'?spotName(u.slot)+' stays empty':edit.line(u.playerId)?.name+' stays, listed '+(edit.line(u.playerId)?.injury??'out').toLowerCase());
- body.append(...[h('p',null,'The highest-projected legal lineup from your whole roster, by MFL’s projections. Players whose games have started stay where they are. Nothing is sent.'),
+ body.append(...[h('p',null,'The highest-projected legal lineup from your whole roster, by MFL’s '+(edit.later?'Week '+model.week+' projections. ':'projections. Players whose games have started stay where they are. ')+'Nothing is sent.'),
   list.length?h('ul',{class:'gd-suggest'},rows):h('p',{class:'gd-lead'},'Your lineup already has the highest projection.'),list.length?total:null,list.length?finish:null,problem,
   left.length?h('p',{class:'gd-callout is-warn'},h('b',null,'Nobody can fix this: '),left.join('; ')+'.'):null,
   unprojected.length?h('p',{class:'gd-soft'},'No projection for '+names(edit,unprojected)+'. '+(unprojected.length===1?'That counts':'They count')+' as not known, not as 0.'):null,
@@ -107,21 +114,23 @@ export function OptimalDialog({model,edit,opener,redraw}){
 
 // ---------- unsaved changes ----------
 function DiscardDialog({edit,opener,redraw}){
- return openDialog({title:'Discard '+plural(edit.changes,'change')+'?',returnFocus:opener,body:h('p',null,'Your draft goes back to the lineup MFL has now. This can’t be undone.'),actions:[{label:'Keep my changes',reason:'cancel'},{label:'Discard',variant:'pri',onClick:()=>{edit.discard();say('Back to the lineup MFL has.');redraw('gd-optimal');}}]});
+ return openDialog({title:'Discard '+plural(edit.changes,'change')+'?',returnFocus:opener,body:h('p',null,edit.later&&!edit.ctx.submitted.length?'MFL has no lineup from you for that week, so it goes back to empty. This can’t be undone.':'Your draft goes back to the lineup MFL has now. This can’t be undone.'),actions:[{label:'Keep my changes',reason:'cancel'},{label:'Discard',variant:'pri',onClick:()=>{edit.discard();say('Back to the lineup MFL has.');redraw('gd-optimal');}}]});
 }
 export function UnsavedBar({model,id,edit,redraw}){
  if(!edit?.changes)return null;const d=edit.finish.total!==null&&edit.before.total!==null&&!edit.news?.submittedChanged?round(edit.finish.total-edit.before.total):null,by=lockAt(edit,[...edit.change.start,...edit.change.sit]);
- return h('div',{class:'gd-unsaved ondark',role:'region','aria-label':'Changes not saved'},h('div',{class:'gd-staged',role:'status'},h('b',null,plural(edit.changes,'change')+' not saved'),h('span',null,[edit.change.start.length?'In: '+names(edit,edit.change.start)+'.':null,edit.change.sit.length?'Out: '+names(edit,edit.change.sit)+'.':null].filter(Boolean).join(' ')),
-   h('span',null,['Nothing is sent.',d===null?null:'If saved '+one(edit.finish.total)+' ('+signed(d)+').',by?'Save before '+kickoffText(by)+'.':null].filter(Boolean).join(' '))),
+ return h('div',{class:'gd-unsaved ondark',role:'region','aria-label':'Changes not saved'},h('div',{class:'gd-staged',role:'status'},h('b',null,(edit.later?'Week '+model.week+': ':'')+plural(edit.changes,'change')+' not saved'),h('span',null,[edit.change.start.length?'In: '+few(edit,edit.change.start)+'.':null,edit.change.sit.length?'Out: '+few(edit,edit.change.sit)+'.':null].filter(Boolean).join(' ')),
+   h('span',null,['Nothing is sent.',d===null?null:'If saved '+one(edit.finish.total)+' ('+signed(d)+').',by?'Save before '+kickText(edit,by)+'.':null].filter(Boolean).join(' '))),
   h('div',{class:'gd-actions'},Button({id:'gd-undo',label:'Undo',disabled:!edit.canUndo,onClick:()=>{edit.undo();say('Undone.');redraw('gd-undo');}}),Button({id:'gd-discard',label:'Discard',onClick:e=>DiscardDialog({edit,opener:e.currentTarget,redraw})}),Button({id:'gd-review',label:'Review',variant:'pri',onClick:e=>ReviewDialog({model,id,edit,opener:e.currentTarget})})));
 }
 /** The review reads rosters and kickoffs again, checks the draft against them, and says exactly what would change. Its last step is the site's one send step, which is off. */
 async function ReviewDialog({model,id,edit,opener}){
  const wait=openDialog({title:'Review Week '+model.week+' lineup',returnFocus:opener,body:StatePanel({kind:'loading',title:'Checking rosters and kickoffs again…'}),actions:[{label:'Cancel',reason:'cancel'}]});
- const [rosters,games]=await Promise.all([liveRead('rosters',{},{force:true}),liveRead('games',{week:model.week},{force:true})]);if(!wait.dialog.isConnected)return null;wait.close('go');
- const fresh=weekModel({snapshot:model.snapshot,week:model.week,rosters:rosters?.data??null,games:games?.data??null}),ctx=contextOf(fresh,id),r=ctx?edit.ready({rosterReadAt:rosters.readAt,gamesReadAt:games?.readAt??null},ctx):null;
+ const {later}=edit,[rosters,games,theirs]=await Promise.all([liveRead('rosters',{},{force:true}),liveRead('games',{week:model.week},{force:true}),later?liveRead('laterLineups',{week:model.week},{force:true}):null]);if(!wait.dialog.isConnected)return null;wait.close('go');
+ // a later week is looked at again as one: MFL may have moved on to it, and the lineup it lists for it may have changed
+ const held=!later?null:!rosters?.data?null:rosters.data.week>=model.week?'MFL is on Week '+rosters.data.week+' now, so Week '+model.week+' isn’t a later week anymore. Your changes are kept.':rosters.data.laterWeeks!==true?'Later weeks can’t be set here right now.':theirs?.state!=='ready'?'MFL’s Week '+model.week+' lineup couldn’t be read again.':null;
+ const fresh=held?null:weekModel({snapshot:model.snapshot,week:model.week,rosters:rosters?.data??null,games:games?.data??null,ahead:later?{...model.ahead,starters:theirs?.data?.teams[id]??[]}:null}),ctx=fresh&&contextOf(fresh,id),r=ctx?edit.ready({rosterReadAt:rosters.readAt,gamesReadAt:games?.readAt??null},ctx):null;
  const list=(title,rows,kind)=>rows.length?h('div',{class:'gd-callout '+kind},h('b',null,title),h('ul',null,rows.map(t=>h('li',null,t)))):null;
- const reasons=r?[...new Set(r.reasons.map(x=>x.text))]:['Your roster or lineup didn’t load, so nothing could be checked.'],ok=r?.result==='pass',empty=edit.check.empty.length;
+ const reasons=held?[held]:r?[...new Set(r.reasons.map(x=>x.text))]:['Your roster or lineup didn’t load, so nothing could be checked.'],ok=r?.result==='pass',empty=edit.check.empty.length;
  // what would really change: this draft against the lineup MFL has at this moment
  const has=ctx?ctx.submitted:edit.ctx.submitted,inn=edit.ids.filter(x=>!has.includes(x)),out=has.filter(x=>!edit.ids.includes(x)),team=ctx?fresh.team(id):edit.team,was=finishTotal(team,has),then=finishTotal(team,edit.ids);
  return openDialog({title:'Review Week '+model.week+' lineup',returnFocus:opener,size:'large',body:h('div',{class:'gd-dialog'},
@@ -129,7 +138,7 @@ async function ReviewDialog({model,id,edit,opener}){
    was?.total!=null&&then?.total!=null?h('p',{class:'gd-sum'},'Projected finish ',h('b',null,one(was.total)),' now, ',h('b',{class:'gd-projected'},one(then.total)),' if saved'):null,
    list(r?.result==='unconfirmed'?'Can’t be confirmed yet':'Can’t be saved as it is',ok?[]:reasons,'is-bad'),list('Check these first',r?[...new Set(r.confirm.map(x=>x.text))]:[],'is-warn'),
    h('h3',null,'The lineup'),h('p',{class:'gd-soft'},SPOTS.map(s=>s.slot+' '+(edit.line(edit.slots[s.key])?.name??'empty')).join(' · ')),h('p',{class:'gd-soft'},'Nothing has been sent.')),
-  actions:[{label:'Keep editing',reason:'cancel'},...(ok?[{label:empty?'Continue with '+plural(empty,'empty spot'):'Continue',variant:'pri',onClick:()=>startAction({id:'lineup',args:{starters:r.starters},opener})}]:[])]});
+  actions:[{label:'Keep editing',reason:'cancel'},...(ok?[{label:empty?'Continue with '+plural(empty,'empty spot'):'Continue',variant:'pri',onClick:()=>startAction({id:'lineup',args:{starters:r.starters,week:model.week},opener})}]:[])]});
 }
 
 // ---------- not starting ----------
