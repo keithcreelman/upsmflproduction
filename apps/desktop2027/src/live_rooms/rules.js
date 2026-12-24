@@ -1,11 +1,12 @@
 // The rules both auctions and the draft room run on, in one place. Sources: docs/league_context_v1.md sections A1 to A3, B4 and C2, and the approved Auctions
 // and Rookie Draft reviews. Nothing here talks to a network. Times are milliseconds unless a name says otherwise.
+import {AUCTION_LIMIT} from '../data/roster_limit.js';
 import {etDay} from '../live/when.js';
 const HOUR=3600000;
 export const HOURS=HOUR;
 /** clock: how long a player stays open after the lead last changed. MFL runs the real clock; this is the league's own estimate of it. */
 export const AUCTION_RULES=Object.freeze({
- faa:Object.freeze({id:'faa',name:'Free Agent Auction',clock:24*HOUR,increment:1000,opening:1000,nominations:2,rosterMost:35,rosterLeast:27,capLimit:300000,capFloor:260000,reserve:1000}),
+ faa:Object.freeze({id:'faa',name:'Free Agent Auction',clock:24*HOUR,increment:1000,opening:1000,nominations:2,rosterMost:AUCTION_LIMIT,rosterLeast:27,capLimit:300000,capFloor:260000,reserve:1000}),
  era:Object.freeze({id:'era',name:'Expired Rookie Auction',clock:36*HOUR,increment:1000,opening:1000,nominations:1,window:12*HOUR,windows:6})});
 /** MFL settles a player some minutes after his time runs out. Past this long with nothing recorded, the room stops saying that a result is coming. */
 export const RESULT_WAIT=3*HOUR;
