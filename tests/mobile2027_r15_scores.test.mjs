@@ -2007,8 +2007,8 @@ test("Team › Lineup: before any starter plays the total is a dash; a failed li
 
 test("Team › Lineup: an unsubmitted change keeps MFL's points and says its projection is with your changes", async () => {
   const a = await boot2(); await openLineup(a);
-  const slot = [...a.html().matchAll(/data-act="plan" data-v="([^"]+)" aria-label="OFX1/g)].map((m) => m[1])[0];
-  t.ok(slot, "OFX1 (Derrick Henry, not yet kicked off) can be changed");
+  const upTo = a.html().slice(a.html().indexOf("Starting lineup")).split("Derrick Henry")[0], slot = [...upTo.matchAll(/data-act="plan" data-v="([^"]+)"/g)].map((m) => m[1]).pop();   // whichever slot he is shown in
+  t.ok(slot, "Derrick Henry, not yet kicked off, can be changed");
   await a.click({ "data-act": "plan", "data-v": slot }); await tick(20); await a.click({ "data-act": "planbench" }); await tick(40);
   t.match(a.html(), /<b aria-label="28\.5 points">28\.5<\/b><small class="mu">Proj [0-9.]+ with your changes/);
 });
