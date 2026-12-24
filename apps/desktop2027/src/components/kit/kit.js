@@ -41,7 +41,7 @@ export function CapLine({ cap, next, spots = [] }) {
     const parts = isAmount(c.active) && isAmount(c.ir) && isAmount(c.adjustments) ? h('span', { class: 'muted' }, ` (${moneyExact(c.active + c.ir)} salary ${c.adjustments < 0 ? '−' : '+'} ${moneyExact(Math.abs(c.adjustments))} adjustments)`) : null;
     return h('span', { class: `kit-cap-fig${over ? ' is-over' : ''}`, 'data-known': known ? 'yes' : 'no' },
       `${c.season} ${c.projected ? '' : 'cap '}`, b(c.used), c.projected ? ' salary' : ' counted', parts, ' · ',
-      known ? [h('span', { class: 'kit-cap-room' }, b(Math.abs(c.room)), over ? ' over the cap' : ' room'), over && !c.ceilingApplies ? h('span', { class: 'muted' }, ' · until the auction to get under') : null]
+      known ? [h('span', { class: 'kit-cap-room' }, b(Math.abs(c.room)), over ? ' over the cap' : ' room'), over && c.ceilingApplies !== true ? h('span', { class: 'muted' }, c.ceilingApplies === false ? ' · until the auction to get under' : ' · whether the limit applies now can’t be confirmed') : null]
         : h('span', null, `room not available, missing ${c.missing.join(' and ') || 'cap figures'}`),
       known && c.projected ? h('span', { class: 'kit-cap-soft' }, ' Provisional') : null);
   };
