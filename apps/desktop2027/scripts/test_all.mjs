@@ -6,6 +6,7 @@
 // Never touches the network, production, D1, MFL or Discord. Starts and stops its own loopback server.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpus, loadavg } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadTools } from '../tests/browser/harness.mjs';
@@ -45,7 +46,9 @@ if (!offlineOnly) {
     // Side by side, each on its own port (the list is in lib/test_suites.mjs).
     const jobs = BROWSER_SUITES.map((j, i) => [...j, 18830 + i]);
     const next = async () => { for (let j; (j = jobs.shift());) rows.push(await runBeside(`browser: ${j[0]}`, ['--test', ...j[2], `tests/browser/${j[1]}.check.mjs`], j[3])); };
-    await Promise.all(Array.from({ length: 5 }, next));
+    // As many at once as the computer has room for right now: other sessions build and test here too. At least 4, never more than 8.
+    const free = cpus().length - loadavg()[0], beside = Math.max(4, Math.min(8, Math.round(free / 1.3)));
+    await Promise.all(Array.from({ length: beside }, next));
   }
 }
 const t = rows.reduce((a, r) => ({ pass: a.pass + r.pass, fail: a.fail + r.fail, skipped: a.skipped + r.skipped }), { pass: 0, fail: 0, skipped: 0 });

@@ -37,7 +37,7 @@ export const RELAY_SOURCE='hosted-live/read_relay.js',RELAY_PATH='_worker.js',RO
 export const ROUTES_TEXT=JSON.stringify({version:1,include:['/live/*'],exclude:[]})+'\n';
 export const isHostedAllowed=p=>isAllowed(p,'full')||p===RELAY_PATH||p===ROUTES_PATH;
 export const DATA_PATH='js/data/standings_local.js';
-// The published issues name owners. They are the only file that may, and they sit behind the same sign-in and checks as the league data.
+// The published issues name owners, and so does the playoffs history (each season's own owner). They are the only files that may, and they sit behind the same sign-in and checks as the league data.
 export const ARTICLES_PATH='js/data/center_articles.js';
 const refuse=message=>{throw Error('Hosted snapshot candidate refused: '+message);};
 const keys=s=>s.split(' ');

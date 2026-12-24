@@ -5,11 +5,12 @@ import {easternParts,readPinnedFile} from './league_calendar_snapshot.mjs';
 const refuse=why=>{throw Error('UPS Center snapshot refused: '+why);};
 export const CENTER_SOURCE='site/wire/index.json';
 // Reviewed section titles that name no owner. A title not on this list is counted as withheld, never shown.
-const SECTIONS=new Set(['Who’s hot, who’s fading','Elias alert','Championship bracket','Hawk Tuah bracket','Picks and payouts','Boomer’s Three-Minute Rundown','Boomer’s Rundown','The QB bet','Hall of Shame watch',
+const SECTIONS=new Set(['Four Champions. One Crown.','The first round','Legacy on the Line','The semifinals','Paths to the crown','The race for 1.01','Before kickoff','Who’s hot, who’s fading','Elias alert','Championship bracket','Hawk Tuah bracket','Picks and payouts','Boomer’s Three-Minute Rundown','Boomer’s Rundown','The QB bet','Hall of Shame watch',
  'The Big Story','The Hawk Tuah Bowl','Division Week','The Plays That Made the Week','The Season So Far','Elias','Hammer vs. Real Deal','The Playoff Race','Playoff Picture','Elias: Half a Point','Heat Check',
  'Who Actually Won the Week','Who Is Winning Weeks?','Player and Team Stories','Player Stories','The Survival Line','Elias changes','The Middle Gets Squeezed','Above and below expectations','Opening desk','Division desk','Plays of the Week',
  'League landscape','Landscape','Coffee Shop Talk','The open','Plays of the interdivisional week','Plays of the division','Bust & bargain','The Board','April: What Twelve Teams Had','The Draft and the Tags','The Two Auctions','Since the Auction',
  'The Divisions, Strongest to Weakest','Appendix: How the Forecast Is Calculated','Early Preseason','Pre-Auction','The Auction and Preseason Contracts','History and the Division']);
+// a weekly issue may carry its own headline after its number; only the number is kept
 const WEEKLY=/^Week \d{1,2}(?: in Brief| preview)?$/;
 const plain=v=>String(v).replaceAll('&rsquo;','’').replaceAll('&amp;','&').replaceAll("'",'’');
 export const allowedSection=t=>SECTIONS.has(t)||WEEKLY.test(t);
@@ -22,7 +23,7 @@ export function reconcileCenter(raw,pins=PINS){
   const weekly=/^\d{4}-wk(\d\d)-ups-center$/.exec(a.id),team=/^\d{4}-team-(00(?:0[1-9]|1[0-2]))$/.exec(a.id),forecast=a.id===season+'-season-forecast';
   if(!a.id.startsWith(season+'-')||seen.has(a.id)||!(weekly||team||forecast))refuse('unrecognized published issue');
   seen.add(a.id);
-  const week=weekly?Number(weekly[1]):null,preview=weekly?/^UPS Center: Week (\d+)(?: · Week (\d+) Playoff Preview)?$/.exec(plain(a.title)):null;
+  const week=weekly?Number(weekly[1]):null,preview=weekly?/^UPS Center: Week (\d+)(?: · (?:Week (\d+) Playoff Preview|[^·]{1,80}))?$/.exec(plain(a.title)):null;
   if(weekly&&(!preview||Number(preview[1])!==week||a.week!==week))refuse('weekly issue number');
   const published=Date.parse(a.publishedAt),updated=Date.parse(a.updatedAt);
   if(!Number.isFinite(published)||!Number.isFinite(updated)||updated<published)refuse('publication date');

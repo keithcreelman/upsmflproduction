@@ -11,15 +11,16 @@ const decode=s=>s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,(m,e)=>e[0]==='#'?Stri
 const VOID=new Set(['br','img','col']);
 /** Strict parser for the league's own generated markup: every opened tag must close in order. */
 export function parse(html){
- const root={tag:'root',attrs:{},children:[]},stack=[root],re=/<!--[\s\S]*?-->|<(\/?)([a-z][a-z0-9]*)((?:\s+[a-z][a-z0-9-]*(?:\s*=\s*"[^"]*")?)*)\s*\/?>|([^<]+)|(<)/gi;
+ const root={tag:'root',attrs:{},children:[]},stack=[root],re=/<!--[\s\S]*?-->|<svg\b(?<drawing>[^>]*)>[\s\S]*?<\/svg>|<(\/?)([a-z][a-z0-9]*)((?:\s+[a-z][a-z0-9-]*(?:\s*=\s*"[^"]*")?)*)\s*\/?>|([^<]+)|(<)/gi;
  for(const m of html.matchAll(re)){
-  const top=stack.at(-1);
-  if(m[5])refuse('unreadable markup');
-  if(m[4]!==undefined){top.children.push(decode(m[4]));continue;}
-  if(!m[2])continue;
-  const tag=m[2].toLowerCase();
-  if(m[1]){if(top.tag===tag)stack.pop();else if(stack.some(n=>n.tag===tag))refuse('tags out of order');continue;} // a stray close with nothing open is ignored, as browsers do
-  const attrs={};for(const a of m[3].matchAll(/([a-z][a-z0-9-]*)(?:\s*=\s*"([^"]*)")?/gi))attrs[a[1].toLowerCase()]=decode(a[2]??'');
+  const top=stack.at(-1),attrsOf=t=>{const o={};for(const a of t.matchAll(/([a-z][a-z0-9-]*)(?:\s*=\s*"([^"]*)")?/gi))o[a[1].toLowerCase()]=decode(a[2]??'');return o;};
+  if(m[1]!==undefined){top.children.push({tag:'svg',attrs:attrsOf(m[1]),children:[]});continue;} // a drawing is one thing; its own label says what it shows
+  if(m[6])refuse('unreadable markup');
+  if(m[5]!==undefined){top.children.push(decode(m[5]));continue;}
+  if(!m[3])continue;
+  const tag=m[3].toLowerCase();
+  if(m[2]){if(top.tag===tag)stack.pop();else if(stack.some(n=>n.tag===tag))refuse('tags out of order');continue;} // a stray close with nothing open is ignored, as browsers do
+  const attrs=attrsOf(m[4]);
   const node={tag,attrs,children:[]};top.children.push(node);if(!VOID.has(tag))stack.push(node);
  }
  if(stack.length!==1)refuse('tag left open');
@@ -51,10 +52,18 @@ function alignColumns(kids,all){
   c[1]=(on?['num',...rest]:c[0]==='td'&&span===1&&x?.max>16?['long',...rest]:rest).join(' ')||0; // a column of longer text keeps a readable width on a phone
  }
 }
+const textIn=n=>typeof n==='string'?n:n.children.map(textIn).join(' ');
 function convert(n,count){
  if(typeof n==='string'){const t=n.replace(/[^\S\u00a0]+/g,' ');return t?[t]:[];}
  const {tag,attrs}=n;
  if(tag==='nav'||tag==='col'||tag==='colgroup')return [];
+ // A chart of numbers keeps every number, as the words the chart was labeled with. Other art is counted as a picture left out; a plain ornament is not.
+ if(tag==='svg'){
+  if(attrs['aria-hidden']==='true')return [];
+  const label=attrs['aria-label']??'';if(attrs.role!=='img'||!label)refuse('unlabeled drawing');
+  if(/ weekly scores, Weeks 1 to \d+: [\d., ]+$/.test(label))return [['p','cap',label]];
+  count.pictures++;return [];
+ }
  if(tag==='img'){
   const f=/^https:\/\/www48\.myfantasyleague\.com\/fflnetdynamic\d{4}\/74598_franchise_(?:logo|icon)(00(?:0[1-9]|1[0-2]))\.(?:png|jpg)$/.exec(attrs.src??'');
   if(f)return [['crest',f[1]]];
@@ -84,7 +93,14 @@ function convert(n,count){
  }
  if(tag==='div'&&css(n,'height')==='16px')return [['axis',n.children.map(c=>[pct(css(c,'left')),c.children.join('')])]];
  if(tag==='br')return [['br']];
- if(attrs.role==='img'&&!/^Expected range: /.test(attrs['aria-label']??''))refuse('unrecognized chart');
+ // Two charts whose label repeats every number they draw: a two-way bar, and a table of positions. The label must match the drawing's own numbers.
+ const shown=attrs.role==='img'?attrs['aria-label']??'':'',numbers=t=>(t.match(/\d+\.\d/g)??[]).sort().join(),agree=()=>{if(numbers(shown)!==numbers(textIn(n)))refuse('chart label differs from the chart');};
+ const odds=/^Model estimate: ([^,%]+) (\d+\.\d)%, ([^,%]+) (\d+\.\d)%$/.exec(shown),spots=/^Week (\d+) projection by position, (.+) against (.+?): (.+)$/.exec(shown);
+ if(odds){agree();const [,a,x,b,y]=odds;return [['div','pair',['span','nm',a+' '+x+'%'],['span','nm',b+' '+y+'%']],['div','bar',['graph',[[0,Number(x),'flat'],[Number(x),Number(y),'open']],[]]]];}
+ if(spots){agree();const [,week,a,b,list]=spots,rows=list.split('; ').map(t=>/^([A-Za-z/]+) (\d+\.\d) to (\d+\.\d)$/.exec(t)??refuse('chart label'));
+  return [['table',0,['caption',0,'Week '+week+', projected'],['thead',0,['tr',0,['th',0,'Position'],['th','num',a],['th','num',b]]],['tbody',0,...rows.map(([,p,x,y])=>['tr',0,['th','rowhead',p],['td','num',x],['td','num',y]])]]];}
+ // the wins bar and the ranges are handled by their own shapes
+ if(shown&&!/^Expected range: /.test(shown))refuse('unrecognized chart');
  const kids=n.children.flatMap(c=>convert(c,count));
  let cls=classes(n);
  if(attrs.role==='img')return [['div','bar',['p','sr-only',attrs['aria-label']],...kids]];
