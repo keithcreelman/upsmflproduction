@@ -1,0 +1,56 @@
+/* Statistics: figures with a rank under them, the second menu of views, the salary chart and the team tables. Every value is a token. */
+.st-fig,.st-game { display:inline-grid; justify-items:end; line-height:var(--ups-lh-heading); }
+.st-fig small,.st-game small { color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); }
+.st-page .st-more { margin-inline-start:auto; align-self:center; }
+.st-page .st-more > summary { white-space:nowrap; }
+.st-page .st-more.is-here > summary { border-color:var(--ups-color-accent-interactive); font-weight:var(--ups-weight-bold); }
+.st-morelist { list-style:none; margin:0; padding:0; display:grid; gap:var(--ups-space-1); }
+.st-morelist a { display:flex; align-items:center; min-height:var(--ups-space-9); }
+.st-morelist a[aria-current="page"] { font-weight:var(--ups-weight-bold); }
+.st-page table.dt.st-teams { --idw:12ch; }
+.st-page table.dt.st-teams.is-narrow { width:auto; }
+.st-page table.dt.st-ledger.is-narrow [data-column="games"] { width:auto; }
+.st-page table.dt.st-ledger.is-narrow [data-column="team"] { width:var(--idw); }
+.st-page .is-narrow [data-column] + [data-column] { min-width:14ch; }
+.st-page table.dt.st-draft { --idw:26ch; }
+.st-page table.dt.st-ledger [data-column="overall"] { width:1%; }
+/* Second lines are never smaller than 12 px here. */
+.st-page :is(.research-week,.dt-two small,.st-week small,.dr-from small,.player-tag,.sortbtn .uicon-glyph) { font-size:var(--ups-size-caption); }
+.st-page .dr-wide :is(td:has(.dr-from),[data-column="when"],[data-column="season"]) { white-space:nowrap; }
+.st-notes { display:grid; gap:var(--ups-space-2); margin-block-start:var(--ups-space-3); }
+.st-notes p { margin:0; max-width:var(--ups-reading-measure); }
+/* Phones: groups of choices stay on one line and slide, controls are tall enough to touch, and names leave room for the figures. */
+@media (width < 760px) {
+ .st-page :is(.ubtn:not(.fo-player),.field,summary,.kit-tabs a) { min-height:var(--ups-space-11); }
+ .st-page .research-presets { flex-wrap:nowrap; overflow-x:auto; max-width:100%; min-width:0; scrollbar-width:none; }
+ .st-page .research-presets > * { flex:none; }
+ .st-page table.dt:is(.st-ledger:not(.st-teams):not(.st-cover),.dr-wide) { --idw:17ch; }
+ .st-page table.dt.st-cover { --idw:18ch; }
+ .st-page table.dt.dr-wide .id0 { width:var(--idw); min-width:var(--idw); }
+ .st-page table.dt:is(.st-ledger,.dr-wide) .player-name { display:grid; gap:0; justify-items:start; }
+ .st-page table.dt:is(.st-ledger,.dr-wide) .fo-player.ubtn { white-space:normal; min-height:var(--ups-space-9); text-align:start; }
+ .st-page table.dt.st-ledger .player-sub { white-space:normal; }
+ .st-page table.dt.st-ledger [data-column] { padding-inline:var(--ups-space-3); }
+ .st-page .dr-from { display:grid; gap:0; }
+ .st-page .is-narrow [data-column] + [data-column] { min-width:0; }
+ .st-page .st-more { margin-inline-start:0; }
+}
+.st-page table.dt.st-cover { --idw:30ch; width:auto; }
+.st-page table.dt.st-cover .id0 { white-space:normal; }
+.st-mine { display:flex; flex-wrap:wrap; gap:var(--ups-space-1) var(--ups-space-3); }
+.st-held { display:grid; gap:var(--ups-space-2); }
+.st-value { display:grid; gap:var(--ups-space-5); grid-template-columns:minmax(0,1fr); }
+@media (width >= 1200px) { .st-value { grid-template-columns:minmax(0,3fr) minmax(0,1fr); } }
+.st-chart { min-width:0; overflow:hidden; }
+.st-chart svg { display:block; max-width:100%; }
+.st-chart .grid { stroke:var(--ups-color-border-subtle); }
+.st-chart .middle { stroke:var(--ups-color-text-secondary); stroke-dasharray:4 4; }
+.st-chart .axis { fill:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); }
+.st-dot { cursor:pointer; outline:none; }
+.st-dot .hit { fill:transparent; }
+.st-dot .spot { fill:var(--ups-color-accent-interactive); stroke:var(--ups-color-surface-page); }
+.st-dot text { fill:var(--ups-color-text-on-interactive); font-size:var(--ups-size-caption); text-anchor:middle; pointer-events:none; }
+.st-dot.mine .spot { fill:var(--ups-color-accent-brand-on-surface); }
+.st-dot.is-on .spot,.st-dot:focus-visible .spot { stroke:var(--ups-color-text-primary); stroke-width:var(--ups-border-width-rule); }
+.st-reading ul { list-style:none; margin:0; padding:0; display:grid; gap:var(--ups-space-3); }
+.st-reading li { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-1) var(--ups-space-3); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); padding-block-end:var(--ups-space-3); }

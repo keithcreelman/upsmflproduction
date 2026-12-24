@@ -97,6 +97,7 @@ import './tag_prices.check.mjs';
 import './offseason_tools.check.mjs';
 import './playoffs_history.check.mjs';
 import './playoffs_model.check.mjs';
+import './statistics_book.check.mjs';
 
 // A test file missing from this list would pass on its own and never run here.
 import test from 'node:test';

@@ -8,7 +8,7 @@ import {DataTable} from '../components/table/table.js';
 import {PlayerCell} from '../components/cell/cell.js';
 import {Button,Checkbox} from '../components/controls/controls.js';
 import {Money} from '../components/money/money.js';
-import {POSITIONS,orNotAvailable,plural,snapshotDateLabel} from '../format/index.js';
+import {POSITIONS,orNotAvailable,plural,snapshotDateLabel,moneyExact} from '../format/index.js';
 import {rankText,PPG_MINIMUM,SAMPLE_WEEKS} from '../data/sim_players.js';
 import {YEARS} from '../data/sim_roster.js';
 import {STAT_SECTIONS,statisticsPopulation,weeklyFinish,researchRow,displayStatistics} from '../data/sim_statistics.js';
@@ -21,8 +21,15 @@ import {etClock} from '../live/when.js';
 import {announce} from '../core/announcer.js';
 import {openPlayerProfile} from '../components/player/profile.js';
 import {PlayerButton,TeamMark,TeamName,WeekStrip,WeekLegend,freeAgentScores,points,rankText as placeText,comparison,COMPARE_LIMIT} from '../components/player/parts.js';
-import {playerIndex,indexForWeeks,matchesPlayer,playerName,positionText} from '../data/player_index.js';
+import {playerIndex,indexForWeeks,matchesPlayer,playerName,positionText,contractText} from '../data/player_index.js';
 import {SIM_FRANCHISES,franchiseById} from '../data/sim_franchises.js';
+import {statisticsBook,bookSeasons,pastIndex,boxTotals,statColumns,statReader,opportunities} from '../data/statistics_model.js';
+import {ranked,seasonPick,boxSource,archiveSource} from '../components/statistics/parts.js';
+import {PointsAgainst,Schedule,Pace} from '../components/statistics/team_views.js';
+import {DraftPrices,BettingLines} from '../components/statistics/draft_prices.js';
+import {Value} from '../components/statistics/value.js';
+import {AllTime} from '../components/statistics/records.js';
+import {Sources} from '../components/statistics/sources.js';
 
 // ---------- with league data ----------
 // Everything here comes from the weekly UPS scores on this site. A missing week is never a zero and never counts as a game.
@@ -48,17 +55,21 @@ export function teamBests(players,teams){
  const all=bestWeeks(players,Infinity);
  return teams.map(id=>({franchiseId:id,started:all.find(r=>r.line?.franchiseId===id&&r.line.started)??null,benched:all.find(r=>r.line?.franchiseId===id&&!r.line.started)??null}));
 }
-export const STATS_SECTIONS=Object.freeze(['Player stats','Week by week','Consistency','Trends','Season highs','How it works']);
+export const STATS_SECTIONS=Object.freeze(['Player stats','Week by week','Consistency','Trends','Value','Records','How it works']);
+/** The approved second group, kept in one menu so the main sections stay on one line. */
+export const MORE_SECTIONS=Object.freeze(['Points against','Schedule','Pace','Draft prices','Betting lines']);
 const none=(text='None')=>h('span',{class:'muted'},text);
 const one=v=>v===null?none():v.toFixed(1);
 const signed=v=>v===null?none():h('span',{class:'st-change '+(v>0?'up':v<0?'down':'')},(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1));
 const place=r=>r?placeText(r):none();
 // Filters shared by every section, so moving between them keeps the same players in view. Columns and order are kept for each section.
-const filters={pos:'all',team:'all',query:'',minimum:true,period:{kind:'regular'}},choices=new Map();
-const choiceOf=section=>{if(!choices.has(section))choices.set(section,{hidden:new Set(),sort:{key:LEDGERS[section].sort,dir:'desc'}});return choices.get(section);};
+// season null: the one being played. set: which columns Player stats shows. each: season totals or per game. lens: what Trends compares.
+const filters={pos:'all',team:'all',query:'',minimum:true,period:{kind:'regular'},season:null,set:'points',each:'total',lens:'points'},choices=new Map();
+const choiceOf=(section,sort=LEDGERS[section].sort)=>{if(!choices.has(section))choices.set(section,{hidden:new Set(),sort:{key:sort,dir:'desc'}});return choices.get(section);};
 // Positions in lineup order, with the two flex spots as groups. A group only filters: ranks stay by position.
 const FLEX=Object.freeze({'Flex-O':['RB','WR','TE'],'Flex-IDP':['DL','LB','DB']});
 export const POSITION_FILTERS=Object.freeze(['QB','RB','WR','TE','Flex-O','PK','PN','DL','LB','DB','Flex-IDP']);
+const positionsOf=filter=>FLEX[filter]??(filter==='all'?[]:[filter]);
 export const inPosition=(pos,filter)=>filter==='all'||pos===filter||Boolean(FLEX[filter]?.includes(pos));
 const positionToggles=(value,change)=>toggles('Position',[['all','All'],...POSITION_FILTERS.map(p=>[p,p])],value,change);
 /** The weeks a period covers here, or null when none of them have been played. Season figures are the regular season unless another period is chosen. */
@@ -84,7 +95,8 @@ function PeriodPicker(index,onChange){
 // ---- saved views: kept in this browser only
 const VIEW_LIMIT=20,viewKey=id=>'statsViews.'+id;
 const isView=v=>v&&typeof v.name==='string'&&v.name&&Object.hasOwn(LEDGERS,v.section)&&(v.pos==='all'||POSITION_FILTERS.includes(v.pos))&&(['all','free'].includes(v.team)||SIM_FRANCHISES.some(f=>f.id===v.team))&&typeof v.minimum==='boolean'
- &&PERIODS.some(p=>p[0]===v.period?.kind)&&Array.isArray(v.hidden)&&typeof v.sort?.key==='string'&&['asc','desc'].includes(v.sort.dir);
+ &&PERIODS.some(p=>p[0]===v.period?.kind)&&Array.isArray(v.hidden)&&typeof v.sort?.key==='string'&&['asc','desc'].includes(v.sort.dir)
+ &&(v.season==null||Number.isInteger(v.season))&&(v.set===undefined||typeof v.set==='string')&&(v.each===undefined||['total','game'].includes(v.each));   // views saved before these existed don't have them
 /** Saved views for one franchise. Anything unreadable in storage is skipped, never guessed. */
 export const savedViews=(id,from=store)=>{const v=from.get(viewKey(id),[]);return Array.isArray(v)?v.filter(isView):[];};
 /** Saves a view under its name. The same name replaces the earlier one; returns false when the list is full. */
@@ -96,9 +108,9 @@ export const csvCell=v=>{if(v===null||v===undefined)return '';if(typeof v==='num
 export const csvText=rows=>'\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
 const tenths=v=>v===null||v===undefined?null:Math.round(v*10)/10;
 /** The table as rows of text: its as-of lines, its headings, then every matching player in the order shown. */
-export function exportRows({title,asOf,columns,rows}){
+export function exportRows({title,asOf,columns,rows,about='UPS scoring only. A blank is no score or no rank, never a zero.'}){
  const shown=columns.filter(c=>c.csv||c.csvColumns),cells=c=>c.csvColumns??[[c.label,c.csv]];
- return [[title],[asOf],['UPS scoring only. A blank is no score or no rank, never a zero.'],[],shown.flatMap(c=>cells(c).map(x=>x[0])),...rows.map(r=>shown.flatMap(c=>cells(c).map(x=>x[1](r))))];
+ return [[title],[asOf],[about],[],shown.flatMap(c=>cells(c).map(x=>x[0])),...rows.map(r=>shown.flatMap(c=>cells(c).map(x=>x[1](r))))];
 }
 function download(name,text){
  const a=h('a',{href:URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'})),download:name,hidden:true});
@@ -106,7 +118,7 @@ function download(name,text){
 }
 const menu=(label,...content)=>h('details',{class:'fo-menu st-menu',on:{keydown:e=>{if(e.key==='Escape'&&e.currentTarget.open){e.currentTarget.open=false;e.currentTarget.querySelector('summary').focus();}}}},h('summary',{class:'ubtn'},label),h('div',{class:'fo-menu-box'},content));
 const VALUE={pointsRank:r=>r.p.pointsRank?.rank??null,ppgRank:r=>r.p.ppgRank?.rank??null,name:r=>r.p.name,team:r=>r.p.franchiseId?franchiseById(r.p.franchiseId).name:null,games:r=>r.games||null,points:r=>r.p.points,ppg:r=>r.p.ppg};
-const valueOf=key=>VALUE[key]??(/^w\d+$/.test(key)?r=>r.p.finishes.find(f=>f.week===Number(key.slice(1)))?.points??null:r=>r[key]);
+const valueOf=key=>VALUE[key]??(key.startsWith('s:')?r=>r.stat?.(key)??null:/^w\d+$/.test(key)?r=>r.p.finishes.find(f=>f.week===Number(key.slice(1)))?.points??null:r=>r[key]);
 /** Unknown values go last either way; ties fall back to the name, then the player number. */
 export function sortLines(lines,{key,dir}){
  const v=valueOf(key),sign=dir==='desc'?-1:1;
@@ -131,8 +143,48 @@ const LEDGERS={
  Trends:{sort:'change',ownWeeks:true,keep:r=>r.change!==null,columns:index=>[{key:'before',label:'Weeks '+(index.through-2*TREND_WEEKS+1)+'–'+(index.through-TREND_WEEKS),csv:r=>tenths(r.before),num:true,sortable:true,render:r=>one(r.before)},{key:'recent',label:'Weeks '+(index.through-TREND_WEEKS+1)+'–'+index.through,csv:r=>tenths(r.recent),num:true,sortable:true,render:r=>one(r.recent)},{key:'change',label:'Change',csv:r=>tenths(r.change),num:true,sortable:true,render:r=>signed(r.change)}],
   note:'Points per game in each four-week stretch. A player needs '+TREND_MINIMUM+' scored games in both. This shows what changed, not why.'},
 };
-function Ledger({snapshot,index,lines,franchiseId,section,stamp,period,redraw}){
- const view=LEDGERS[section],choice=choiceOf(section);let shown=PAGE_SIZE,matching=[];
+const money=v=>v===null||v===undefined?none('–'):Money({value:v}),numeric=(key,label,render,csv=r=>r[key]??null,sub=null)=>({key,label,sub,csv,num:true,sortable:true,render});
+const dealText=r=>contractText(r.p.contract);
+/** What Trends can compare. Every one is a fact about the players shown; none says why something changed or what a player will do. */
+export const LENSES=Object.freeze({
+ points:{name:'Points',...LEDGERS.Trends},
+ use:{name:'Opportunities',needsBook:true,ownWeeks:true,sort:'useChange',keep:r=>r.useChange!==null,
+  columns:({use})=>[numeric('useBefore',weeksText(use.before[0],use.before.at(-1)),r=>one(r.useBefore),r=>tenths(r.useBefore)),numeric('useRecent',weeksText(use.recent[0],use.recent.at(-1)),r=>one(r.useRecent),r=>tenths(r.useRecent)),numeric('useChange','Change',r=>signed(r.useChange),r=>tenths(r.useChange)),numeric('change','Points change',r=>signed(r.change),r=>tenths(r.change),'a game')],
+  note:'Chances per scored week: carries and targets for RB, WR and TE, passes and carries for QB, kicks tried for PK and punts for PN. A player needs '+TREND_MINIMUM+' scored weeks in both stretches. DL, LB and DB aren’t here, because theirs would need snap counts. More chances don’t always mean more points.'},
+ salary:{name:'Next season’s salary',ownWeeks:true,sort:'raise',keep:r=>r.raise!==null,
+  columns:({season})=>[numeric('pay',String(season),r=>money(r.pay)),numeric('payNext',String(season+1),r=>money(r.payNext)),numeric('raise','Change',r=>r.raise===0?'No change':h('span',{class:'st-change'},(r.raise>0?'+':'−')+moneyExact(Math.abs(r.raise)))),{key:'deal',label:'Contract',csv:dealText,render:dealText}],
+  note:'Salaries already in each player’s contract. Players whose contracts end this season are left out.'},
+ ending:{name:'Contracts ending',ownWeeks:true,sort:'ppg',keep:r=>r.ends,
+  columns:({season})=>[numeric('pay',season+' salary',r=>money(r.pay)),{key:'deal',label:'Contract',csv:dealText,render:dealText}],
+  note:'The contract ends after this season. That doesn’t mean he goes to the auction: an extension or a tag may still be open to his team. Front Office shows what each team can do.'},
+});
+/** Adds what the chosen comparison needs to each player's line. */
+function lensLines(lines,lens,index,book){
+ if(lens==='use'){
+  const last=Math.min(index.through,book.seasons[book.season].through),span=(from,to)=>Array.from({length:Math.max(0,to-from+1)},(_,i)=>from+i).filter(w=>w>0),use={before:span(last-2*TREND_WEEKS+1,last-TREND_WEEKS),recent:span(last-TREND_WEEKS+1,last)};
+  const positionOf=id=>index.byId.get(id)?.pos,box=new Map([...use.before,...use.recent].map(w=>[w,boxTotals(book,book.season,w,w,positionOf)]));
+  // A scored week with no box score is a week he was active and had no chances.
+  const rate=(p,weeks)=>{const got=weeks.filter(w=>p.weeks[w-1]!==null);if(got.length<TREND_MINIMUM||opportunities(p.pos,Object.fromEntries((book.fields[p.pos]??[]).map(k=>[k,0])))===null)return null;return mean(got.map(w=>{const b=box.get(w)?.byId.get(p.id);return b?opportunities(p.pos,b.totals):0;}));};
+  return {use,lines:use.before.length<TREND_WEEKS?[]:lines.map(r=>{const useBefore=rate(r.p,use.before),useRecent=rate(r.p,use.recent);return {...r,useBefore,useRecent,useChange:useBefore===null||useRecent===null||!(useBefore||useRecent)?null:useRecent-useBefore};})};
+ }
+ if(lens==='points')return {lines};
+ return {lines:lines.map(r=>{const c=r.p.franchiseId?r.p.contract:null,pay=c?.currentSalary??null,payNext=c?.salarySchedule?.[1]??null;return {...r,pay,payNext,raise:pay===null||payNext===null?null:payNext-pay,ends:c?.endSeason===index.season};})};
+}
+/** The football columns for the chosen position, or null when points are shown. */
+function footballSet(book,index,section){
+ const positions=positionsOf(filters.pos);if(!book||section!=='Player stats'||!positions.length)return null;
+ const every=statColumns(positions,book),groups=[...new Set(every.map(c=>c.group))];
+ if(filters.set==='points')return {groups};
+ if(filters.set!=='every'&&!groups.includes(filters.set))filters.set=groups[0];
+ const positionOf=id=>index.byId.get(id)?.pos,box=boxTotals(book,index.season,index.from,index.to,positionOf);
+ return {groups,box,reader:box?statReader({box,each:filters.each,positionOf}):null,columns:every.filter(c=>filters.set==='every'||c.group===filters.set)};
+}
+/** A figure as the player page writes it: whole numbers for totals, one decimal for rates and per-game figures. */
+const statText=(v,label)=>v===null?null:(filters.each==='game'||/rate|per |Average/i.test(label)||!Number.isInteger(v)?v.toFixed(1):v.toLocaleString('en-US'));
+function Ledger({snapshot,index,lines,franchiseId,section,stamp,period,redraw,book,football,lens,use}){
+ const shows=football?.reader?football:null,base=section==='Trends'?LENSES[lens]:LEDGERS[section],view=shows?{...base,sort:shows.columns[0].key,legend:false}:base,past=index.past===true;
+ const choice=choiceOf(shows?[section,filters.pos,filters.set].join('|'):section==='Trends'&&lens!=='points'?section+'|'+lens:section,view.sort);let shown=PAGE_SIZE,matching=[];
+ if(shows)lines=lines.map(r=>({...r,stat:key=>shows.reader.value(r.p.id,key),nfl:shows.reader.games(r.p.id)}));
  const out=h('div',{class:'fo-results'}),count=h('p',{role:'status',class:'muted cap',tabindex:'-1'}),more=h('div',{class:'player-more'});
  const picks=comparison(franchiseId),tray=h('div',{class:'research-tray',role:'group','aria-label':'Player comparison'});
  function sync(){
@@ -141,15 +193,18 @@ function Ledger({snapshot,index,lines,franchiseId,section,stamp,period,redraw}){
   tray.replaceChildren(h('strong',{role:'status'},'Compare ('+picks.size+' of '+COMPARE_LIMIT+')'),h('span',{class:'muted'},picks.ids().map(id=>index.byId.get(id)).filter(Boolean).map(playerName).join(' · ')),
    picks.size>1?h('a',{class:'ubtn pri',href:sectionHref('players','Compare')},'Open Compare'):h('span',{class:'muted'},'Pick one more to compare.'),h('button',{type:'button',class:'ubtn',on:{click:()=>{picks.clear();sync();count.focus();}}},'Clear'));
  }
- const pick=r=>h('input',{type:'checkbox','data-pick':r.p.id,'aria-label':'Compare '+playerName(r.p),on:{change:e=>{if(e.target.checked)picks.add(r.p.id);else picks.remove(r.p.id);sync();}}});
+ const pick=r=>r.p.known===false?null:h('input',{type:'checkbox','data-pick':r.p.id,'aria-label':'Compare '+playerName(r.p),on:{change:e=>{if(e.target.checked)picks.add(r.p.id);else picks.remove(r.p.id);sync();}}});
  // The profile can change the picks too, so the boxes are refreshed when it closes.
  const open=(p,opener)=>openPlayerProfile(p.id,opener,{snapshot,onClose:sync});
- const lead=()=>[{key:'compare',label:'Cmp',render:pick},{key:'pointsRank',label:'Pts rk',csv:r=>r.p.pointsRank?.rank??null,num:true,sortable:true,render:r=>place(r.p.pointsRank)},{key:'ppgRank',label:'PPG rk',csv:r=>r.p.ppgRank?.rank??null,num:true,sortable:true,render:r=>place(r.p.ppgRank)},{key:'name',label:'Player',csvColumns:[['Player',r=>playerName(r.p)],['Pos',r=>positionText(r.p)],['NFL team',r=>r.p.team??(r.p.noTeam?'No NFL team':null)]],id0:true,sortable:true,render:r=>PlayerButton(r.p,open,{pos:!POSITIONS.includes(filters.pos)})},{key:'team',label:'UPS',csv:r=>r.p.franchiseId?franchiseById(r.p.franchiseId).name:'Free agent',sortable:true,render:r=>TeamMark(r.p)},
+ const nameCell=r=>r.p.known===false?h('span',{class:'player-name'},h('b',null,playerName(r.p)),h('span',{class:'player-sub'},[POSITIONS.includes(filters.pos)?null:r.p.pos,r.p.team].filter(Boolean).join(' · '))):PlayerButton(r.p,open,{pos:!POSITIONS.includes(filters.pos)});
+ const lead=()=>[{key:'compare',label:'Cmp',render:r=>pick(r)??h('span',{class:'muted'},'–')},{key:'pointsRank',label:'Pts rk',csv:r=>r.p.pointsRank?.rank??null,num:true,sortable:true,render:r=>place(r.p.pointsRank)},{key:'ppgRank',label:'PPG rk',csv:r=>r.p.ppgRank?.rank??null,num:true,sortable:true,render:r=>place(r.p.ppgRank)},{key:'name',label:'Player',csvColumns:[['Player',r=>playerName(r.p)],['Pos',r=>positionText(r.p)],['NFL team',r=>r.p.team??(r.p.noTeam?'No NFL team':null)]],id0:true,sortable:true,render:nameCell},{key:'team',label:past?'UPS now':'UPS',csv:r=>r.p.franchiseId?franchiseById(r.p.franchiseId).name:r.p.known===false?null:'Free agent',sortable:true,render:r=>r.p.known===false?none('–'):TeamMark(r.p)},
   {key:'games',label:'G',csv:r=>r.games,num:true,sortable:true,render:r=>String(r.games)},{key:'points',label:'Pts',csv:r=>r.p.points,num:true,sortable:true,render:r=>points(r.p.points)},{key:'ppg',label:'PPG',csv:r=>tenths(r.p.ppg),num:true,sortable:true,render:r=>r.p.ppg===null?none():points(r.p.ppg)}];
- const columns=[...lead(),...view.columns(index)].map(c=>c.sortable?{...c,sortValue:()=>0}:c); // Rows arrive sorted across every player, not only the ones on screen.
+ const statColumn=c=>({key:c.key,label:c.label,sub:filters.set==='every'?c.group:null,num:true,sortable:true,csvColumns:[[c.group+': '+c.label,r=>{const v=r.stat(c.key);return v===null?null:Math.round(v*100)/100;}],[c.group+': '+c.label+' rank',r=>shows.reader.rank(r.p.id,c.key)?.rank??null]],render:r=>ranked(statText(r.stat(c.key),c.label),shows.reader.rank(r.p.id,c.key))});
+ const some=keys=>lead().filter(c=>keys.includes(c.key)),nflGames={key:'nfl',label:'NFL G',csv:r=>r.nfl,num:true,sortable:true,render:r=>r.nfl===null?none('–'):String(r.nfl)};
+ const columns=(shows?[...some(['compare','name','team','points']),nflGames,...shows.columns.map(statColumn)]:[...lead(),...view.columns(section==='Trends'?{...index,use}:index)]).map(c=>c.sortable?{...c,sortValue:()=>0}:c); // Rows arrive sorted across every player, not only the ones on screen.
  const visible=()=>columns.filter(c=>!choice.hidden.has(c.key));
  function draw(){
-  const list=matching=sortLines(lines.filter(r=>r.games&&(!view.keep||view.keep(r))&&(!view.minimum||!filters.minimum||r.games>=index.ppgMinimum)&&inPosition(r.p.pos,filters.pos)&&(filters.team==='all'||(filters.team==='free'?!r.p.franchiseId:r.p.franchiseId===filters.team))&&matchesPlayer(r.p,filters.query)),choice.sort);
+  const list=matching=sortLines(lines.filter(r=>r.games&&(!view.keep||view.keep(r))&&(!view.minimum||!filters.minimum||r.games>=index.ppgMinimum)&&inPosition(r.p.pos,filters.pos)&&(filters.team==='all'||(filters.team==='free'?!r.p.franchiseId&&r.p.known!==false:r.p.franchiseId===filters.team))&&matchesPlayer(r.p,filters.query)),choice.sort);
   const rows=list.slice(0,shown);
   count.textContent=list.length?list.length.toLocaleString('en-US')+(list.length===1?' player':' players')+(list.length>rows.length?' · first '+rows.length+' shown':''):'No players match.';
   out.replaceChildren(...(rows.length?[DataTable({caption:section,tableClass:'st-ledger'+(section==='Week by week'?' st-weeks':''),columns:visible(),rows,sort:choice.sort,onSort:s=>{choice.sort=s;shown=PAGE_SIZE;draw();out.querySelector('.sortbtn[data-k="'+s.key+'"]')?.focus();},mineKey:r=>r.p.franchiseId===franchiseId})]:[]));
@@ -157,7 +212,7 @@ function Ledger({snapshot,index,lines,franchiseId,section,stamp,period,redraw}){
   sync();
  }
  const set=fn=>v=>{fn(v);shown=PAGE_SIZE;draw();};
- const position=positionToggles(filters.pos,set(v=>{filters.pos=v;}));
+ const position=positionToggles(filters.pos,v=>{if(football||book&&section==='Player stats'){filters.pos=v;redraw();}else set(x=>{filters.pos=x;})(v);});
  const enough=lines.filter(r=>r.games>=index.ppgMinimum).length,any=lines.filter(r=>r.games).length;
  const show=view.minimum?toggles('Show',[['yes','At least '+plural(index.ppgMinimum,'game')+' ('+enough+')'],['no','Everyone with a score ('+any+')']],filters.minimum?'yes':'no',set(v=>{filters.minimum=v==='yes';})):null;
  const query=h('input',{id:'stats-search',class:'field',type:'search',value:filters.query,on:{input:e=>set(v=>{filters.query=v;})(e.target.value)}});
@@ -170,21 +225,27 @@ function Ledger({snapshot,index,lines,franchiseId,section,stamp,period,redraw}){
   }}}),c.label))));return box;};
  const viewMenu=()=>{
   const name=h('input',{id:'stats-view-name',class:'field',type:'text',maxlength:'40',autocomplete:'off'}),said=h('p',{class:'muted cap',role:'status'}),list=h('ul',{class:'st-views'}),box=menu('Saved views');
-  const use=v=>{Object.assign(filters,{pos:v.pos,team:v.team,minimum:v.minimum,query:'',period:periodWeeks(index,v.period)?{...v.period}:{kind:'regular'}});choices.set(v.section,{hidden:new Set(v.hidden),sort:{...v.sort}});if(v.section===section)redraw('stats-views');else location.hash=sectionHref('statistics',v.section);};
-  const fill=()=>{const saved=savedViews(franchiseId);list.replaceChildren(...(saved.length?saved.map(v=>h('li',null,h('button',{type:'button',class:'linklike',on:{click:()=>use(v)}},v.name),h('small',{class:'muted'},v.section+' · '+periodLabel(index,v.period)),h('button',{type:'button',class:'ubtn sm','aria-label':'Delete saved view '+v.name,on:{click:()=>{removeView(franchiseId,v.name);fill();said.textContent=v.name+' deleted.';name.focus();}}},'Delete'))):[h('li',{class:'muted'},'None saved yet.')]));};
+  const use=v=>{Object.assign(filters,{pos:v.pos,team:v.team,minimum:v.minimum,query:'',season:v.season!=null&&v.season!==book?.season&&book?.seasons[v.season]?v.season:null,set:v.set??'points',each:v.each??'total',period:periodWeeks(index,v.period)?{...v.period}:{kind:'regular'}});choices.set((v.set??'points')==='points'||v.section!=='Player stats'?v.section:[v.section,v.pos,v.set].join('|'),{hidden:new Set(v.hidden),sort:{...v.sort}});if(v.section===section)redraw('stats-views');else location.hash=sectionHref('statistics',v.section);};
+  const fill=()=>{const saved=savedViews(franchiseId);list.replaceChildren(...(saved.length?saved.map(v=>h('li',null,h('button',{type:'button',class:'linklike',on:{click:()=>use(v)}},v.name),h('small',{class:'muted'},[v.season??null,v.section,periodLabel(index,v.period)].filter(Boolean).join(' · ')),h('button',{type:'button',class:'ubtn sm','aria-label':'Delete saved view '+v.name,on:{click:()=>{removeView(franchiseId,v.name);fill();said.textContent=v.name+' deleted.';name.focus();}}},'Delete'))):[h('li',{class:'muted'},'None saved yet.')]));};
   const save=()=>{const title=name.value.trim();if(!title){said.textContent='Give the view a name first.';name.focus();return;}
-   if(!saveView(franchiseId,{name:title,section,pos:filters.pos,team:filters.team,minimum:filters.minimum,period:filters.period,hidden:[...choice.hidden],sort:choice.sort})){said.textContent='You have '+VIEW_LIMIT+' saved views. Delete one first.';return;}
+   if(!saveView(franchiseId,{name:title,section,pos:filters.pos,team:filters.team,minimum:filters.minimum,period:filters.period,season:filters.season,set:filters.set,each:filters.each,hidden:[...choice.hidden],sort:choice.sort})){said.textContent='You have '+VIEW_LIMIT+' saved views. Delete one first.';return;}
    name.value='';fill();said.textContent=title+(store.persistent?' saved.':' saved until you close this page.');};
   name.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save();}});
   fill();box.querySelector('summary').id='stats-views';box.querySelector('.fo-menu-box').append(list,h('label',{class:'fo-field',for:'stats-view-name'},'Name this view',name),h('button',{type:'button',class:'ubtn',on:{click:save}},'Save this view'),said,h('p',{class:'muted cap'},'Kept in this browser only. Saves the weeks, position, team, columns and order.'));return box;};
  const save=h('button',{type:'button',class:'ubtn',id:'stats-export',on:{click:()=>{
   const covers=view.ownWeeks?'Season figures '+periodLabel(index,{kind:'regular'}):periodLabel(index,period);
   const filtered=[filters.pos==='all'?null:filters.pos,filters.team==='all'?null:filters.team==='free'?'Free agents':franchiseById(filters.team).name,filters.query?'Search: '+filters.query:null,view.minimum&&filters.minimum?'At least '+plural(index.ppgMinimum,'game'):null].filter(Boolean);
-  download('ups-statistics-'+section.toLowerCase().replaceAll(' ','-')+'-weeks-'+index.from+'-'+index.to+'.csv',csvText(exportRows({title:['UPS Statistics',section,index.season,covers,...filtered].join(' · '),asOf:[stamp,freeAgentScores(index)].filter(Boolean).join(' · '),columns:visible(),rows:matching})));
+  download('ups-statistics-'+(past?index.season+'-':'')+section.toLowerCase().replaceAll(' ','-')+'-weeks-'+index.from+'-'+index.to+'.csv',csvText(exportRows({title:['UPS Statistics',section,index.season,covers,shows?(filters.set==='every'?'All football stats':filters.set):null,...filtered].filter(Boolean).join(' · '),asOf:past?archiveSource(book):[stamp,freeAgentScores(index)].filter(Boolean).join(' · '),columns:visible(),rows:matching,...(shows?{about:'UPS points from MFL. '+boxSource(book)+' '+(filters.each==='game'?'Football stats are per NFL game. ':'')+'A blank is no score, no stat or no rank, never a zero.'}:{})})));
   announce('stats-export:'+Date.now(),'Exported '+plural(matching.length,'player')+'.');
  }}},'Export CSV');
  draw();
- return [h('div',{class:'st-bar'},position.node,show?.node),h('div',{class:'fo-controls st-controls'},view.ownWeeks?null:PeriodPicker(index,redraw),h('label',{class:'fo-field player-search',for:'stats-search'},'Player',query),h('label',{class:'fo-field',for:'stats-team'},'UPS team',team),h('div',{class:'st-tools'},columnMenu(),viewMenu(),save)),count,out,more,tray,view.legend?WeekLegend():null,view.note?Note(view.note):null,view.ownWeeks?Note('Ranks, G, Pts and PPG are the regular season, '+weeksText(1,index.regularThrough)+'.'):null,Note([rankNote(index),freeAgentScores(index)].filter(Boolean).join(' '))].filter(Boolean);
+ const again=fn=>v=>{fn(v);redraw();};
+ const sets=football?toggles('Stats',[['points','UPS scoring'],...football.groups.map(g=>[g,g]),['every','All football stats']],filters.set,again(v=>{filters.set=v;})).node:book&&section==='Player stats'?h('p',{class:'muted cap'},'Pick a position to see its football stats: targets, carries, tackles and more.'):null;
+ const each=shows?toggles('Show as',[['total','Totals'],['game','Per NFL game']],filters.each,again(v=>{filters.each=v;})).node:null;
+ const lenses=section==='Trends'?toggles('Compare',Object.entries(LENSES).filter(([,l])=>book||!l.needsBook).map(([k,l])=>[k,l.name]),lens,again(v=>{filters.lens=v;})).node:null;
+ const footballNotes=football&&filters.set!=='points'?[!football.box?Note('Football stats for '+index.season+' cover its whole regular season only. Choose Regular season to see them.'):football.box.through<index.to?Note('Football stats run through Week '+football.box.through+'. Points here run through Week '+index.to+'.'):null,
+  shows?Note('The small number is the rank at the position. '+(filters.each==='game'?'Per-game ranks need a game in at least half the weeks.':'Rates need enough attempts to be ranked.')+(positionsOf(filters.pos).length>1?' Each player is ranked at his own position.':'')):null,Note(boxSource(book))]:[];
+ return [h('div',{class:'st-bar'},position.node,show?.node),sets||each||lenses?h('div',{class:'st-bar'},sets,each,lenses):null,h('div',{class:'fo-controls st-controls'},book&&!view.ownWeeks?seasonPick(book,index.season,v=>{filters.season=v===book.season?null:v;redraw('stats-season');}):null,view.ownWeeks?null:PeriodPicker(index,redraw),h('label',{class:'fo-field player-search',for:'stats-search'},'Player',query),h('label',{class:'fo-field',for:'stats-team'},'UPS team',team),h('div',{class:'st-tools'},columnMenu(),viewMenu(),save)),count,out,more,tray,view.legend?WeekLegend():null,h('div',{class:'st-notes'},view.note?Note(view.note):null,...footballNotes,past?Note(archiveSource(book)+' Teams are the ones that have each player now. '+index.season+' used that season’s scoring rules. A dash means MFL doesn’t list the player today.'):null,view.ownWeeks?Note('Ranks, G, Pts and PPG are the regular season, '+weeksText(1,index.regularThrough)+'.'):null,Note([rankNote(index),freeAgentScores(index)].filter(Boolean).join(' ')))].filter(Boolean);
 }
 const HIGHS=15;
 /** The same player with only his weeks on a UPS active roster: these lists are the league's own weeks. */
@@ -209,23 +270,41 @@ const Method=index=>[h('h2',{class:'dr-h'},'How these numbers work'),h('dl',{cla
   ['Ranks and finishes',rankNote(index)+' '+(freeAgentScores(index)&&index.basis!=='everyone'?'A free agent’s weeks off UPS rosters aren’t ranked and change nobody’s rank. ':'')+'Ties share a place. Choosing other weeks ranks those weeks again. Filters never change a rank.'],
   ['Flex-O and Flex-IDP','Running backs, wide receivers and tight ends together, and defensive linemen, linebackers and defensive backs together. Ranks are still by position.'],
   ['Score changes','MFL can correct a score after a game. The top of the page says when each week’s scores were read.']].map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v)))),
- h('p',{class:'muted'},'Snaps, targets, expected points and past seasons aren’t on this page yet.')];
+];
 export function statisticsStamp(snapshot){
  const live=snapshot.live,index=playerIndex(snapshot);
  return (index.everyoneReads?scoresLine(index):resultsLine(snapshot,'Scores'))+(live?.teams?' · rosters '+etClock(live.teams):live?' · rosters from '+snapshotDateLabel(snapshot.snapshotDate):'');
 }
+const highs={since:false};
+function Records(args){
+ if(!args.book)return Highs(args);
+ const which=toggles('Records',[['season','This season'],['since','Since '+args.book.first]],highs.since?'since':'season',v=>{highs.since=v==='since';args.redraw();}).node;
+ return [which,...(highs.since?AllTime({...args,index:args.full}):Highs(args))];
+}
+const VIEWS={Value,'Points against':PointsAgainst,Schedule,Pace,'Draft prices':DraftPrices,'Betting lines':BettingLines};
+/** The main sections as tabs, and the second group in one menu that names the open one. */
+function StatsTabs(active){
+ const tabs=SectionTabs({area:'statistics',label:'Statistics sections',sections:STATS_SECTIONS,active}),here=MORE_SECTIONS.includes(active);
+ const box=menu(here?'More views: '+active:'More views',h('ul',{class:'st-morelist'},MORE_SECTIONS.map(s=>h('li',null,h('a',{class:'ulink',href:sectionHref('statistics',s),'aria-current':s===active?'page':null},s)))));
+ box.classList.add('st-more');if(here)box.classList.add('is-here');tabs.append(box);return tabs;
+}
 export function LeagueStatistics({snapshot,franchise}){
- const section=sectionFrom(STATS_SECTIONS),full=playerIndex(snapshot),stamp=statisticsStamp(snapshot),host=h('div',{class:'dr-view'});
+ const section=sectionFrom([...STATS_SECTIONS,...MORE_SECTIONS]),full=playerIndex(snapshot),stamp=statisticsStamp(snapshot),host=h('div',{class:'dr-view'}),book=statisticsBook();
  function draw(focus){
-  const own=LEDGERS[section]?.ownWeeks,ready=full?.players.some(p=>p.games);
-  if(ready&&!periodWeeks(full,filters.period))filters.period={kind:'regular'};   // a saved choice of weeks this copy doesn't have
-  const {from,to}=ready?own?{from:1,to:full.regularThrough}:periodWeeks(full,filters.period):{};
-  const index=!ready?null:own?{...full,from,to}:indexForWeeks(full,from,to),args={snapshot,index,franchiseId:franchise.id,section,stamp,period:filters.period,redraw:draw};
-  host.replaceChildren(...[!ready?[StatePanel({kind:'unavailable',title:'Player scores aren’t available right now'})]:section==='Season highs'?Highs(args):section==='How it works'?Method(full):Ledger({...args,lines:index.players.map(statLine)})].flat().filter(Boolean));
-  if(focus)host.querySelector('#'+focus)?.focus();
+  const on=host.contains(document.activeElement)?document.activeElement:null,group=on?.closest('[role="group"][aria-label]');
+  const back=focus?'#'+focus:on?.id?'#'+CSS.escape(on.id):on?.dataset.value&&group?'[aria-label="'+CSS.escape(group.getAttribute('aria-label'))+'"] [data-value="'+CSS.escape(on.dataset.value)+'"]':null;
+  const own=LEDGERS[section]?.ownWeeks,ready=full?.players.some(p=>p.games),seasons=LEDGERS[section]&&!own;
+  const whole=ready&&seasons&&book&&filters.season!==null&&bookSeasons(book).includes(filters.season)?pastIndex(book,filters.season,full)??full:full;
+  if(ready&&!periodWeeks(whole,filters.period))filters.period={kind:'regular'};   // a saved choice of weeks this copy or season doesn't have
+  const {from,to}=ready?own?{from:1,to:full.regularThrough}:periodWeeks(whole,filters.period):{};
+  const index=!ready?null:own?{...full,from,to}:indexForWeeks(whole,from,to),args={snapshot,index,full,book,franchiseId:franchise.id,section,stamp,period:filters.period,redraw:draw};
+  const ledger=()=>{const lens=section==='Trends'&&LENSES[filters.lens].needsBook&&!book?'points':filters.lens,lines=index.players.map(statLine);return Ledger({...args,football:footballSet(book,index,section),lens,...(section==='Trends'?lensLines(lines,lens,index,book):{lines})});};
+  host.replaceChildren(...[!ready?[StatePanel({kind:'unavailable',title:'Player scores aren’t available right now'})]:section==='Records'?Records(args):section==='How it works'?[...Method(full),...Sources(book)]:VIEWS[section]?VIEWS[section]({...args,index:full}):ledger()].flat().filter(Boolean));
+  if(back)host.querySelector(back)?.focus();
+  requestAnimationFrame(()=>{for(const n of host.querySelectorAll('.research-presets')){const chosen=n.querySelector('[aria-pressed="true"]');if(chosen)n.scrollLeft+=Math.max(0,chosen.getBoundingClientRect().right-n.getBoundingClientRect().right+chosen.offsetWidth);}});   // on a phone the choice made stays in sight
  }
  draw();
- return h('div',{class:'pg research-page statistics-page dr-page st-page'},PageHead({title:'Statistics',stamp}),SectionTabs({area:'statistics',label:'Statistics sections',sections:STATS_SECTIONS,active:section}),host);
+ return h('div',{class:'pg research-page statistics-page dr-page st-page'},PageHead({title:'Statistics',stamp}),StatsTabs(section),host);
 }
 
 // ---------- sample build ----------

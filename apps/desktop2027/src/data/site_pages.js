@@ -9,7 +9,7 @@ const AREAS = [
   ['Market', 'market', [['Free agents', 'waivers add bid pickup'], ['My bids', 'blind bids waivers'], ['Trade war room', 'trade offer offers'], ['Results', 'waiver results winning bids adds']]],
   ['Rookie Draft', 'rookie-draft', [['My picks', 'draft'], ['All picks', 'draft board'], ['Results', 'drafted'], ['History', 'past drafts']]],
   ['Auctions', 'auctions', [['Prepare', 'auction dates room'], ['My results', 'auction won'], ['League results', 'auction prices'], ['Auction summary', 'spending']]],
-  ['Statistics', 'statistics', [['Player stats', 'points leaders rankings'], ['Week by week', 'weekly'], ['Consistency', ''], ['Trends', ''], ['Season highs', 'records best'], ['How it works', 'scoring method']]],
+  ['Statistics', 'statistics', [['Player stats', 'points leaders rankings'], ['Week by week', 'weekly'], ['Consistency', ''], ['Trends', 'opportunities targets carries contracts ending'], ['Value', 'salary pay price'], ['Records', 'season highs best all-time'], ['How it works', 'scoring method sources'], ['Points against', 'defense matchups allowed'], ['Schedule', 'strength of schedule upcoming games'], ['Pace', 'plays'], ['Draft prices', 'ADP average draft position'], ['Betting lines', 'Vegas spread total']]],
   ['League', 'league', [['Standings', 'record seeds divisions all-play playoff picture'], ['Scores & Schedule', 'results matchups'], ['Franchises', 'teams owners'], ['Transactions', 'moves trades'], ['History', 'champions champion past seasons'], ['Calendar', 'dates deadlines']]],
 ];
 export function sitePages(main) {

@@ -1,5 +1,7 @@
 // GC-1: no hard-coded league values, and no hard-coded design values. Colors, sizes, spacing, radii and widths come from tokens;
 // league numbers (cap, salaries, deadlines, rookie scale) come from data or the format library, never from screen or component code.
+import { execFileSync } from 'node:child_process';
+import { REGISTER_PIN } from '../scripts/lib/ownership_register.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -67,9 +69,13 @@ test('no owner names and no secrets anywhere in the app folder (franchise names 
   for (const f of walk(APP)) {
     if (!/\.(js|mjs|css|html|json|md)$/.test(f) || /ups-tokens|reference\.css|build_manifest|tests[\\/]/.test(f)) continue;
     // the relay names the one league server; that address is the only place the word may stand
-    const s = /hosted-live[\\/]read_relay\.js$/.test(f) ? read(f).replace("const LEAGUE_SERVER = 'https://upsmflproduction.keith-creelman.workers.dev';", '') : read(f);
+    // the saved statistics list NFL players by name, and some share an owner's first name: the list is held to whole names below, the rest of the file to this test
+    const s = /captures[\\/]statistics\.json$/.test(f) ? JSON.stringify({ ...JSON.parse(read(f)), names: null }) : /hosted-live[\\/]read_relay\.js$/.test(f) ? read(f).replace("const LEAGUE_SERVER = 'https://upsmflproduction.keith-creelman.workers.dev';", '') : read(f);
     if (owners.test(s) && !/DEPLOY_SAFETY|ARCHITECTURE|VELOCITY|OPEN_QUESTIONS|ACCEPTANCE|A2_RUNBOOK/.test(f) && !scanners.test(f)) bad.push(`${rel(f)}: owner name`);
     if (secrets.test(s) && !scanners.test(f) && !/src[\\/]live[\\/]phone[\\/]format\.js$/.test(f)) bad.push(`${rel(f)}: secret-like text`);
   }
+  const register = JSON.parse(execFileSync('git', ['cat-file', 'blob', REGISTER_PIN.blob], { cwd: APP, maxBuffer: 1 << 24 })), people = new Set(register.rows.map((r) => r.owner.toLowerCase()));
+  assert.ok(people.size >= 12);
+  if (Object.values(JSON.parse(read(path.join(APP, 'captures/statistics.json'))).names).some((n) => people.has(n.toLowerCase()) || /creelman/i.test(n))) bad.push('captures/statistics.json: an owner in the list of players');
   assert.deepEqual(bad, []);
 });
