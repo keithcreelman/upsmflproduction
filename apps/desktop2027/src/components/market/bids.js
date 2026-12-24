@@ -12,6 +12,7 @@ import { capRoom } from '../../data/cap_room.js';
 import { officeTeam, whatIf } from '../../data/cap_team.js';
 import { bidRange, chosenResult, sharedDrops } from '../../data/bid_outcomes.js';
 import { dropOptions } from './options.js';
+import { wordsFor } from './trade_parts.js';
 import { startAction, canStart, actionNote, liveRead, askLeague, session } from '../kit/act.js';
 export const BID_STEP = 1000, GROUPS = 8;
 const plain = (picks) => picks.map((p) => ({ add: p.add, amount: p.amount, drop: p.drop || '' }));
@@ -139,18 +140,19 @@ function Outlook({ snapshot, franchiseId, index }, saved) {
   return { node, set: (group, picks) => { groups.find((g) => g.group === group).picks = plain(picks); draw(); } };
 }
 function Group(at, { group, picks: saved }, changedTo) {
-  const { index } = at;
+  const { index } = at, words = wordsFor(at);
   let picks = plain(saved);
   const host = h('section', { class: 'bid-group', 'aria-labelledby': `bid-group-${group}` });
   const act = (text, name, i, change, disabled, to = i) => h('button', { type: 'button', class: 'ubtn sm', disabled: disabled || null, 'aria-label': `${name} ${label(index, picks[i].add)}`, 'data-bid': `${name}-${i}`, on: { click: (e) => change(i, () => { changedTo(picks); draw(`[data-bid="${name}-${to}"]`); }, e.currentTarget) } }, text);
   const swap = (a, b) => { [picks[a], picks[b]] = [picks[b], picks[a]]; };
+  const phone = globalThis.innerWidth < 600;   // a phone has room for the player and the buttons: the order, the bid and the drop go with the name
   const draw = (focus) => {
-    const changed = !same(picks, saved), was = (p) => saved.find((x) => x.add === p.add), drops = (id) => (id ? label(index, id) : 'No one');
+    const changed = !same(picks, saved), was = (p) => saved.find((x) => x.add === p.add), drops = (id) => (id ? label(index, id) : 'No one'), bidWas = (r) => (was(r) && was(r).amount !== r.amount ? moneyExact(was(r).amount) : null), dropWas = (r) => (was(r) && (was(r).drop || '') !== r.drop ? drops(was(r).drop) : null);
     host.replaceChildren(h('h3', { id: `bid-group-${group}`, tabindex: '-1' }, `Group ${group} `, h('span', { class: 'state' }, changed ? (picks.length ? 'Changes not sent' : 'Withdrawal not sent') : 'Submitted')),
-      picks.length ? DataTable({ caption: `Bids in group ${group}, in order`, tableClass: 'dt-text', rows: picks.map((p, i) => ({ ...p, i })), columns: [{ key: 'i', label: 'Order', num: true, render: (r) => String(r.i + 1) }, { key: 'add', label: 'Player', id0: true, render: (r) => label(index, r.add) },
-        { key: 'amount', label: 'Bid', num: true, render: (r) => [moneyExact(r.amount), was(r) && was(r).amount !== r.amount ? h('small', { class: 'muted gd-block' }, `was ${moneyExact(was(r).amount)}`) : null] }, { key: 'drop', label: 'Drops', render: (r) => [h('span', { class: r.drop ? null : 'muted' }, drops(r.drop)), was(r) && (was(r).drop || '') !== r.drop ? h('small', { class: 'muted gd-block' }, `was ${drops(was(r).drop)}`) : null] },
-        { key: 'go', label: 'Change', render: (r) => h('span', { class: 'fo-go' }, act('Edit', 'Edit the bid on', r.i, (i, then, opener) => openEditSheet(at, group, picks[i], opener, (v) => { picks[i] = { ...picks[i], ...v }; then(); })),
-          act('Up', 'Move up', r.i, (i, then) => { swap(i - 1, i); then(); }, r.i === 0, Math.max(0, r.i - 1)), act('Down', 'Move down', r.i, (i, then) => { swap(i, i + 1); then(); }, r.i === picks.length - 1, r.i + 1), act('Remove', 'Remove', r.i, (i, then) => { picks.splice(i, 1); then(); })) }] }) : h('p', { class: 'muted' }, 'Nothing left in this group. Review to withdraw it.'),
+      picks.length ? DataTable({ caption: `Bids in group ${group}, in order`, tableClass: 'dt-text', rows: picks.map((p, i) => ({ ...p, i })), columns: [phone ? null : { key: 'i', label: 'Order', num: true, render: (r) => String(r.i + 1) }, { key: 'add', label: phone ? 'Your bids, in order' : 'Player', id0: true, render: (r) => [phone ? h('span', { class: 'gd-block' }, `${r.i + 1}.`) : null, words.item(`p${r.add}`, { pay: false }), phone ? h('small', { class: 'gd-block bid-row-more' }, `Bids ${moneyExact(r.amount)}`, bidWas(r) ? `, was ${bidWas(r)}` : '', h('br'), r.drop ? `Drops ${drops(r.drop)}` : 'Drops no one', dropWas(r) ? `, was ${dropWas(r)}` : '') : null] },
+        phone ? null : { key: 'amount', label: 'Bid', num: true, render: (r) => [moneyExact(r.amount), bidWas(r) ? h('small', { class: 'muted gd-block' }, `was ${bidWas(r)}`) : null] }, phone ? null : { key: 'drop', label: 'Drops', render: (r) => [h('span', { class: r.drop ? null : 'muted' }, drops(r.drop)), dropWas(r) ? h('small', { class: 'muted gd-block' }, `was ${dropWas(r)}`) : null] },
+        { key: 'go', label: 'Change', render: (r) => h('span', { class: 'fo-go bid-row-go' }, act('Edit', 'Edit the bid on', r.i, (i, then, opener) => openEditSheet(at, group, picks[i], opener, (v) => { picks[i] = { ...picks[i], ...v }; then(); })),
+          act('Up', 'Move up', r.i, (i, then) => { swap(i - 1, i); then(); }, r.i === 0, Math.max(0, r.i - 1)), act('Down', 'Move down', r.i, (i, then) => { swap(i, i + 1); then(); }, r.i === picks.length - 1, r.i + 1), act('Remove', 'Remove', r.i, (i, then) => { picks.splice(i, 1); then(); })) }].filter(Boolean) }) : h('p', { class: 'muted' }, 'Nothing left in this group. Review to withdraw it.'),
       h('div', { class: 'fo-go' }, Button({ label: 'Review changes', variant: 'pri', disabled: !changed, onClick: (e) => reviewGroup(at, group, picks, e.currentTarget, saved) }), changed ? Button({ label: 'Undo changes', onClick: () => { picks = plain(saved); changedTo(picks); draw('h3'); } }) : Button({ label: 'Withdraw group', onClick: (e) => reviewGroup(at, group, [], e.currentTarget, saved) })),
       ...(changed ? [h('p', { class: 'muted' }, 'Until you send this, MFL keeps the bids it has now.')] : []));
     if (focus) (host.querySelector(`${focus}:not([disabled])`) ?? host.querySelector('h3')).focus();

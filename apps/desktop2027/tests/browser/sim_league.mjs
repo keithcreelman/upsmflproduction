@@ -74,7 +74,9 @@ export function simLeague() {
   /** The league server's own function makes the answer, so the page is never tried against a shape written from memory. */
   const threeView = (row) => buildCanonical3Way(row, { names: Object.fromEntries(s.rows.map((r) => [r.franchiseId, `Team ${r.franchiseId}`])), viewer: { fid: ME, isCommish: false, sessionFid: ME } });
   mfl.tradeBait = () => ({ tradeBaits: L.block.length ? { tradeBait: L.block.length === 1 ? L.block[0] : L.block } : {} });
-  Object.assign(get, { '/api/trade-bait-notes': () => ({ ok: true, league_id: '74598', season: 2026, franchise_id: null, count: L.blockNotes.length, notes: L.blockNotes }), '/api/trades/3way': () => { const all = L.three.map(threeView); return { ok: true, three_way: all, trades: all }; } });
+  Object.assign(get, { '/api/trade-bait-notes': () => ({ ok: true, league_id: '74598', season: 2026, franchise_id: null, count: L.blockNotes.length, notes: L.blockNotes }), '/api/trades/3way': () => { const all = L.three.map(threeView); return { ok: true, three_way: all, trades: all }; },
+    // a player's contract in earlier seasons and the depth chart of the NFL team, in the league server's shapes
+    '/api/player-bundle': (q) => ({ player_id: q.get('pid'), contract_history: L.pastContracts ?? [] }), '/api/nfl-depth': (q) => ({ ok: true, source: 'espn', fetched_at: new Date(NOW).toISOString(), team: q.get('team'), groups: L.depth ?? [] }) });
   const signed = (kind) => (b) => { const p = mine(b.player_id);
     if (b.option === 'ext2-loaded') { const t = two(b.player_id), last = t.aav_future * 2 - b.y2; Object.assign(p, { contractYear: '3', contractStatus: `Vet-Ext2-${b.y2 > last ? 'FL' : 'BL'}`, contractInfo: t.contract_info.replace(/Y2-.*?\|/, `Y2-${K(b.y2)}, Y3-${K(last)}|`) }); return { ok: true, status: 'applied' }; }
     const t = terms(kind, b.player_id); Object.assign(p, { contractYear: '2', contractStatus: t.status, contractInfo: t.contract_info }); return { ok: true, status: 'applied' }; };
@@ -112,7 +114,7 @@ export function simLeague() {
     if (method === 'GET') {
       L.asked.push(u.pathname + u.search);
       if (DOOR.includes(u.pathname) || (!L.released && OLDER.includes(u.pathname))) return [403, { ok: false }, { 'x-relay-refused': 'not_offered' }];
-      if (!L.market && (u.searchParams.get('TYPE') === 'tradeBait' || ['/api/trade-bait-notes', '/api/trades/3way'].includes(u.pathname))) return [403, { ok: false }, { 'x-relay-refused': 'not_offered' }];
+      if (!L.market && (u.searchParams.get('TYPE') === 'tradeBait' || ['/api/trade-bait-notes', '/api/trades/3way', '/api/player-bundle', '/api/nfl-depth'].includes(u.pathname))) return [403, { ok: false }, { 'x-relay-refused': 'not_offered' }];
       if (DESK.includes(u.pathname)) { if (!L.released) return NOT_THERE; if (gone.has(u.pathname)) return [503, { ok: false, status: 'unavailable', reason: 'x', message: 'x' }]; if (u.searchParams.get('MFL_USER_ID') !== SIGN_IN) return [401, { ok: false, status: 'refused', reason: 'signed_out', message: 'Sign in.' }]; return [200, desk[u.pathname](u.searchParams)]; }
     }
     const type = u.searchParams.get('TYPE'), what = type || u.pathname;

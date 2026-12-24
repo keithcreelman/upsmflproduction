@@ -106,7 +106,7 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
     return list;
   }
   function Menu(p, x, row) {
-    const button = h('button', { type: 'button', class: 'ubtn pri', 'aria-expanded': String(v.menu), 'data-fk': 'pp-actions', on: { click: () => v.toggleMenu(!v.menu) } }, 'Actions'), box = h('div', { class: 'pp-menu' }, button); if (!v.menu) return box;
+    const button = h('button', { type: 'button', class: 'ubtn pri', 'aria-expanded': String(v.menu), 'data-fk': 'pp-actions', on: { click: () => v.toggleMenu(!v.menu) } }, 'Actions'), box = h('div', { class: 'pp-menu' }, button); if (!v.menu) return box; const level = full ? 'h2' : 'h3';
     const picks = comparison(x.me), watch = watchlist(x.me), mine = p.franchiseId === x.me, name = playerName(p), noteId = uid('pp-note'), note = h('small', { id: noteId, class: 'pp-mi' }, actionNote(x.me));
     const item = (label, under, run, more = {}) => h('button', { type: 'button', class: 'pp-mi', ...more, on: { click: (e) => run(e.currentTarget) } }, h('b', null, label), under ? h('small', null, under) : null);
     const out = (label, href) => h('a', { class: 'pp-mi', href, target: '_blank', rel: 'noopener noreferrer' }, h('b', null, label, h('span', { class: 'sr-only' }, ' (opens a new tab)')));
@@ -116,10 +116,10 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
     if (p.franchiseId) now.push(item(mine ? 'Offer in a trade' : 'Offer a trade', 'Opens the trade builder with this player in it.', () => go(tradeHref(p.franchiseId, p.id))));
     if (mine) now.push(item('Put on the trade block', 'Opens your trade block with this player on it. You review it before anything is saved.', () => go(viewHref('block', p.id))));
     const pick = () => { if (picks.has(p.id)) picks.remove(p.id); else if (!picks.add(p.id)) { say(`Compare holds ${COMPARE_LIMIT} players. Remove one first.`); return; } say(picks.has(p.id) ? `${name} added to Compare.` : `${name} removed from Compare.`); redraw(); };
-    box.append(h('div', { class: 'pp-pop', role: 'group', 'aria-label': `Actions for ${name}` }, h('h3', null, 'Now'), now, now.length ? note : null, later.length ? [h('h3', null, 'Later'), later] : null,
-      h('h3', null, 'Research'), item(picks.has(p.id) ? 'Remove from Compare' : 'Add to Compare', picks.size ? `${picks.size} of ${COMPARE_LIMIT} chosen` : null, pick), picks.size ? item('Open Compare', null, () => go(sectionHref('players', 'Compare'))) : null,
+    box.append(h('div', { class: 'pp-pop', role: 'group', 'aria-label': `Actions for ${name}` }, h(level, null, 'Now'), now, now.length ? note : null, later.length ? [h(level, null, 'Later'), later] : null,
+      h(level, null, 'Research'), item(picks.has(p.id) ? 'Remove from Compare' : 'Add to Compare', picks.size ? `${picks.size} of ${COMPARE_LIMIT} chosen` : null, pick), picks.size ? item('Open Compare', null, () => go(sectionHref('players', 'Compare'))) : null,
       item(watch.has(p.id) ? 'Stop watching' : 'Watch', 'Your watchlist stays in this browser.', () => { const on = watch.toggle(p.id); say(on ? `${name} added to your watchlist.` : `${name} removed from your watchlist.`); redraw(); }, { 'aria-pressed': String(watch.has(p.id)) }),
-      h('h3', null, 'More'), out('MFL player page', leaguePlayerPage(x.index.season, p.id)), x.facts.who?.espnId ? out('ESPN player page', espnPlayerPage(x.facts.who.espnId)) : null, x.facts.who?.xName ? out('X profile', xProfile(x.facts.who.xName)) : null,
+      h(level, null, 'More'), out('MFL player page', leaguePlayerPage(x.index.season, p.id)), x.facts.who?.espnId ? out('ESPN player page', espnPlayerPage(x.facts.who.espnId)) : null, x.facts.who?.xName ? out('X profile', xProfile(x.facts.who.xName)) : null,
       out('Highlights on YouTube', highlightsSearch(name)), h('details', { class: 'pp-mi' }, h('summary', null, 'Player numbers'), h('small', null, `MFL ${p.id}${x.facts.who?.espnId ? ` · ESPN ${x.facts.who.espnId}` : ''}`))));
     return box;
   }

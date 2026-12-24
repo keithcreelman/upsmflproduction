@@ -193,11 +193,12 @@
 }
 .market-page :is(small,.state,.player-tag) { font-size:var(--ups-size-caption); }
 
-.bid-sheet { display:grid; gap:var(--ups-space-4); }
+.bid-sheet { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ups-space-4); }
+.bid-sheet .field { width:100%; min-width:0; }
 .bid-sheet p { margin:0; }
 .bid-error { color:var(--ups-color-status-danger); font-weight:var(--ups-weight-semibold); }
 .bid-error:empty { display:none; }
-.bid-groups { display:grid; gap:var(--ups-space-6); justify-items:start; }
+.bid-groups { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ups-space-6); justify-items:start; }
 .bid-group { width:100%; }
 .bid-group .fo-go { display:flex; flex-wrap:wrap; gap:var(--ups-space-2); }
 .bid-group > .fo-go { margin-top:var(--ups-space-4); }
@@ -207,3 +208,13 @@
 .bid-outlook { width:100%; }
 .bid-outlook h3 { margin:0 0 var(--ups-space-3); }
 .bid-outlook td,.bid-group td { white-space:normal; }
+@media (width < 600px) {
+  .research-page.market-real .fo-results table.dt.market-ledger,.market-real .market-results table.dt.market-ledger .id0 { --idw:19ch; }
+  .market-real .market-ledger .player-name { flex-wrap:wrap; white-space:normal; }
+  .bid-group .bid-row-go { display:grid; grid-template-columns:repeat(2,max-content); }
+  .bid-group table.dt { width:100%; }
+  .market-real .bid-group .player-name { flex-wrap:wrap; white-space:normal; max-width:20ch; vertical-align:top; }
+  .bid-row-more { font-weight:var(--ups-weight-regular); }
+}
+/* A window opened from Market on a phone gets the same tap size as the page behind it. */
+@media (width < 600px) { body:has(.market-real) .udlg { --ups-density-control-height:calc(var(--ups-space-11) - var(--ups-space-2)); } body:has(.market-real) .udlg .ubtn { min-height:var(--ups-density-control-height); } }

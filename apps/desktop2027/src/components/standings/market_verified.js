@@ -85,8 +85,10 @@ export function VerifiedMarket(snapshot,franchiseId){
  const now=index.projections,proj=now?[{key:'projected',label:'Projected',sub:'Week '+now.week,num:true,render:p=>projectedCell(p.projected)}]:[];
  const total=index.everyoneThrough&&index.basis!=='everyone'?{key:'points',label:'Points',sub:'regular season',num:true,render:p=>p.points===null?none('None'):points(p.points)}
   :{key:'rank',label:'Rank',sub:'regular season',num:true,render:p=>p.pointsRank?p.pos+p.pointsRank.rank:none('No rank')};
- const columns=()=>view==='released'?[star,name,{key:'from',label:'Released by',render:p=>team(releaseOf.get(p.id).franchiseId)},{key:'when',label:'Released',render:p=>{const at=releaseOf.get(p.id).at*1000;return dateLabel(at)+', '+timeLabel(at);}},...proj,recent,season,action]
-  :[star,name,...proj,recent,season,total,action];
+ // On a phone the button comes right after the name, so nobody has to scroll sideways to bid.
+ const phone=globalThis.innerWidth<600,placed=list=>phone?[name,action,star,...list.filter(c=>![name,action,star].includes(c))]:list;
+ const columns=()=>placed(view==='released'?[star,name,{key:'from',label:'Released by',render:p=>team(releaseOf.get(p.id).franchiseId)},{key:'when',label:'Released',render:p=>{const at=releaseOf.get(p.id).at*1000;return dateLabel(at)+', '+timeLabel(at);}},...proj,recent,season,action]
+  :[star,name,...proj,recent,season,total,action]);
  function refresh(){
   buttons=[];const list=freeAgentView(index,view,{pos,query,watched:watch.ids(),releases,sort});
   // Releases read newest first unless another order is picked.
