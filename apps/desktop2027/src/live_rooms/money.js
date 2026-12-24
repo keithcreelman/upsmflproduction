@@ -51,8 +51,8 @@ export function mostFor(team,{pos,current=0,leads=false,to=AUCTION_RULES.faa.ros
  if(!POSITIONS.includes(pos))return {known:false,code:'unknown',why:'His position isn’t listed.',warn:null};
  if(team.size>=rules.rosterMost)return no('roster_full','Your roster is full at '+rules.rosterMost+'. Release someone first.');
  const plus=(counts,n)=>({...counts,[pos]:counts[pos]+n}),alone=lineupNeeds(plus(team.counts,1)),spots=rules.rosterMost-team.size-1;
- if(alone.total>spots)return no('spots_needed','Every spot you have left is needed for '+needsText(alone.needs).join(', ')+'.',alone.needs);
+ if(alone.total>spots)return no('spots_needed','Every spot you have left is needed for '+needsText(alone.needs).join(' and ')+'.',alone.needs);
  const size=team.withLeads+(leads?0:1),after=lineupNeeds(plus(team.countsIfWon,leads?0:1)),keep=Math.max(0,to-size,after.total),reserve=keep*rules.reserve;
- const warn=size>rules.rosterMost?'If you win everyone you lead, you’d have '+size+' players. The most is '+rules.rosterMost+'.':after.total>rules.rosterMost-size?'If you win everyone you lead, you’d run out of spots for '+needsText(after.needs).join(', ')+'.':null;
+ const warn=size>rules.rosterMost?'If you win everyone you lead, you’d have '+size+' players. The most is '+rules.rosterMost+'.':after.total>rules.rosterMost-size?'If you win everyone you lead, you’d run out of spots for '+needsText(after.needs).join(' and ')+'.':null;
  return {known:true,most:Math.max(0,team.available+current-reserve),keep,reserve,needs:after.needs,code:null,why:null,warn};
 }

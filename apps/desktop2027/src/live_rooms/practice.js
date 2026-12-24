@@ -49,20 +49,29 @@ export function withPractice(records,{team,bids,event,now}){
 }
 /**
  * The draft with this team's practice picks in it. mine: Map of pick label → {playerId, at (seconds)}. If another team took that player later in 2026, it gets the
- * player you passed on, so the rest of the draft can go on. Every other selection stays as MFL has it.
+ * player you passed on, so the rest of the draft can go on. A 2026 trade that needs a pick you used, or one its team no longer has, doesn't happen.
  */
-export function withPracticePicks(picks,mine){
+export function withPracticePicks({order,picks,trades},mine){
+ if(!mine.size)return {picks,trades,swapped:new Map()};
  const out=picks.map(p=>[...p]),swapped=new Map(),label=p=>slotName(p[0],p[1]);
  for(const slot of out){
-  const choice=mine.get(label(slot));if(!choice)continue;
-  const other=out.find(p=>p[3]===choice.playerId&&p!==slot);if(other){other[3]=slot[3];swapped.set(label(other),slot[3]);}
-  slot[3]=choice.playerId;slot[4]=choice.at;slot[5]=false;
+  const mineNow=mine.get(label(slot));if(!mineNow)continue;
+  const other=out.find(p=>p[3]===mineNow.playerId&&p!==slot);if(other){other[3]=slot[3];swapped.set(label(other),slot[3]);}
+  slot[3]=mineNow.playerId;slot[4]=mineNow.at;slot[5]=false;
  }
- return {picks:out,swapped};
+ const holder=new Map(order.map(([round,pick,team])=>[slotName(round,pick),team])),used=new Set(),kept=[];
+ const events=[...out.map((pick,i)=>({at:pick[4],order:i,pick})),...trades.map((trade,i)=>({at:trade[0],order:out.length+i,trade}))].sort((a,b)=>a.at-b.at||a.order-b.order);
+ for(const {pick,trade} of events){
+  if(pick){pick[2]=holder.get(label(pick));used.add(label(pick));continue;}
+  const [,a,b,gaveA,gaveB]=trade,sides=[[a,b,gaveA],[b,a,gaveB]].map(([from,to,list])=>[from,to,list.map(ref=>/^d\d{4}-(\d)-(\d\d)$/.exec(ref)).filter(Boolean).map(m=>m[1]+'.'+m[2])]);
+  if(!sides.every(([from,,list])=>list.every(l=>holder.get(l)===from&&!used.has(l))))continue;
+  for(const [,to,list] of sides)for(const l of list)holder.set(l,to);kept.push(trade);
+ }
+ return {picks:out,trades:kept,swapped};
 }
 /** Whether the stand-in can go on after this practice pick: a Round 6 team can't be handed a player Round 6 doesn't accept. Returns the reason, or null. */
-export function practicePickWhy(picks,mine,label,playerId,who){
- const next=withPracticePicks(picks,new Map([...mine,[label,{playerId,at:null}]]));
+export function practicePickWhy(draft,mine,label,playerId,who){
+ const at=draft.picks.find(p=>slotName(p[0],p[1])===label)?.[4]??null,next=withPracticePicks(draft,new Map([...mine,[label,{playerId,at}]]));
  return next.picks.every(p=>!next.swapped.has(slotName(p[0],p[1]))||eligible({round:p[0]},{pos:who.get(p[3])?.pos??null}).ok)?null:'In this practice, a Round 6 team needs him. Pick someone else.';
 }
 /** What can go wrong, to see how the room answers. */

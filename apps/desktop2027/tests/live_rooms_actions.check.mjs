@@ -130,17 +130,23 @@ const {withPracticePicks,practicePickWhy}=await import('../src/live_rooms/practi
 const {yearsOnWin,flat}=await import('../src/live_rooms/win_years.js'),{goesTo,endingContracts,spotsNextSeason}=await import('../src/live_rooms/coming_up.js'),{readPinnedProjection}=await import('../scripts/lib/hosted_snapshot.mjs');
 const DR=ROOMS.draft,WHO=names(ROOMS),LEAGUE=readPinnedProjection(APP);
 test('a practice pick changes that slot; a team that took him later gets the player passed on; everyone else keeps their 2026 pick',()=>{
- assert.deepEqual(withPracticePicks(DR.picks,new Map()).picks,DR.picks);
+ assert.deepEqual(withPracticePicks(DR,new Map()).picks,DR.picks);
  // 1.04 takes the player who really went at 2.01.
- const at=i=>DR.picks[i],mine=new Map([['1.04',{playerId:at(12)[3],at:at(3)[4]-1}]]),{picks,swapped}=withPracticePicks(DR.picks,mine);
+ const at=i=>DR.picks[i],mine=new Map([['1.04',{playerId:at(12)[3],at:at(3)[4]-1}]]),{picks,trades,swapped}=withPracticePicks(DR,mine);
  assert.equal(picks[3][3],at(12)[3]);assert.equal(picks[12][3],at(3)[3]);assert.deepEqual([...swapped.keys()],['2.01']);assert.deepEqual(picks.filter((_,i)=>i!==3&&i!==12),DR.picks.filter((_,i)=>i!==3&&i!==12));
- const d=readDraft({order:DR.order,picks,trades:DR.trades});assert.deepEqual(d.problems,[]);assert.equal(d.done,true);assert.equal(new Set(picks.map(p=>p[3])).size,72);
+ const d=readDraft({order:DR.order,picks,trades});assert.deepEqual(d.problems,[]);assert.equal(d.done,true);assert.equal(new Set(picks.map(p=>p[3])).size,72);
  // Someone nobody took: no other slot moves.
- const free=DR.prospects.find(id=>!DR.picks.some(p=>p[3]===id));assert.equal(withPracticePicks(DR.picks,new Map([['1.04',{playerId:free,at:1}]])).swapped.size,0);
+ const free=DR.prospects.find(id=>!DR.picks.some(p=>p[3]===id));assert.equal(withPracticePicks(DR,new Map([['1.04',{playerId:free,at:at(3)[4]}]])).swapped.size,0);
+});
+test('using a pick that was traded later in 2026 stops that trade: you keep the pick, and the picks that came back stay where they were',()=>{
+ // 3.08 belonged to L.A. Looks until it went to HammerTime for 4.08, 5.01 and a 2027 pick, right before it was used.
+ const free=DR.prospects.find(id=>!DR.picks.some(p=>p[3]===id)),before=DR.picks.find(p=>p[0]===3&&p[1]===7)[4],{picks,trades}=withPracticePicks(DR,new Map([['3.08',{playerId:free,at:before}]]));
+ assert.equal(DR.picks.find(p=>p[0]===3&&p[1]===8)[2],'0005');assert.equal(picks.find(p=>p[0]===3&&p[1]===8)[2],'0001');assert.equal(trades.length,DR.trades.length-1);
+ const d=readDraft({order:DR.order,picks,trades});assert.deepEqual(d.problems,[]);assert.equal(d.done,true);assert.equal(d.slots.find(s=>s.label==='4.08').holder,'0005');assert.equal(d.slots.find(s=>s.label==='5.01').holder,'0005');
 });
 test('practice can’t hand a Round 6 team a player Round 6 doesn’t accept',()=>{
  const six=DR.picks.find(p=>p[0]===6),one=DR.picks[0];assert.ok(['QB','RB','WR','TE'].includes(WHO.get(one[3]).pos));assert.ok(['DL','LB','DB','PK','PN'].includes(WHO.get(six[3]).pos));
- assert.match(practicePickWhy(DR.picks,new Map(),'1.01',six[3],WHO),/Round 6/);assert.equal(practicePickWhy(DR.picks,new Map(),'1.01',DR.picks[1][3],WHO),null);
+ assert.match(practicePickWhy(DR,new Map(),'1.01',six[3],WHO),/Round 6/);assert.equal(practicePickWhy(DR,new Map(),'1.01',DR.picks[1][3],WHO),null);
 });
 test('years on a win: total is the winning bid times the years, first year at least 20%, limits of five loaded and six three-year',()=>{
  const y=(price,schedule,held=null,taxi)=>yearsOnWin({price,schedule,held,taxi});

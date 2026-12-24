@@ -1,3 +1,4 @@
+import {readRooms,roomsModule} from '../scripts/lib/live_rooms_snapshot.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -88,6 +89,12 @@ test('past playoffs: owner names reach one file only, and the stamp pins it',()=
  assert.deepEqual(walk(dir).filter(f=>fs.readFileSync(f).includes('Sample Owner')).map(f=>path.relative(dir,f)),['js/data/playoffs_history.js']);
  assert.throws(()=>verifyCandidate(APP,dir,sample(),options),/differ/);
  assert.match(fs.readFileSync(path.join(APP,'src/data/playoffs_history.js'),'utf8'),/PLAYOFF_HISTORY = null/);
+}));
+test('the 2026 replay is in the private build only, holds no message an owner typed, and any other bytes are refused',()=>inTemp(dir=>{
+ const rooms=readRooms(APP),r=buildCandidate(APP,dir,sample(),{...options,rooms}),at=path.join(dir,'js/data/live_rooms_replay.js');
+ assert.equal(fs.readFileSync(at,'utf8'),roomsModule(rooms));assert.match(fs.readFileSync(path.join(APP,'src/data/live_rooms_replay.js'),'utf8'),/ROOMS_REPLAY = null/);
+ for(const e of Object.values(rooms.events))for(const row of e.rows)assert.ok(row.length===6&&/^[NBW]$/.test(row[1])&&/^\d{4}$/.test(row[2])&&/^\d+$/.test(row[3])&&(row[5]===null||/^\d{4}$/.test(row[5])),'only times, teams, players and prices');
+ assert.deepEqual(verifyCandidate(APP,dir,sample(),{...options,rooms}),r);assert.throws(()=>verifyCandidate(APP,dir,sample(),options),/differ/);
 }));
 test('existing A2 deploy refuses candidate even with execute flag; unknown extra files fail reconstruction',()=>inTemp(dir=>{
  const snapshot=sample();buildCandidate(APP,dir,snapshot,options);
