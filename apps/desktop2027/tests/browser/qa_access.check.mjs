@@ -78,7 +78,7 @@ test('Two owners: an unsaved lineup is not shown to another signed-in team', { s
   await stageOne(p); await p.signIn(SECOND, OTHER); await p.view(ME); await p.to('home'); await p.to('game-day/lineup');
   assert.equal(await p.page.locator('.gd-staged').count(), 0, 'the first team’s unsaved change is on the second team’s screen');
 }));
-test('Two owners: nothing private is left on the screen after a sign-out', { skip: !tools, todo: 'defects A1 and A2, signed out' }, () => household(async (p) => {
+test('Two owners: nothing private is left on the screen after a sign-out', { skip: !tools, todo: 'question A3: the ruling names another signed-in team, so whether a signed-out browser may still show these is open' }, () => household(async (p) => {
   await cutOne(p); await stageOne(p); await p.page.evaluate(() => { location.hash = '#/home'; }); await p.signOut();
   assert.doesNotMatch(await p.to('market/my-bids'), /47,000/); assert.doesNotMatch(await p.to('front-office/cap-plan'), /Secret rebuild/, 'the plan stays'); await p.to('game-day/lineup'); assert.equal(await p.page.locator('.gd-staged').count(), 0, 'the lineup stays');
 }));
