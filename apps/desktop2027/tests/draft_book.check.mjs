@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {APP} from './lib/files.mjs';
 import {itemOf,tradeRow,readPickTrades,pickTradesText,OUTPUT} from '../scripts/build_pick_trades.mjs';
 import {readBookSources,bookFrom,bookModule,seasonOf} from '../scripts/lib/draft_book_snapshot.mjs';
+import {readPlayoffHistory} from '../scripts/lib/playoffs_history_snapshot.mjs';
 import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
 import {SECRET_PATTERNS,NETWORK_CODE_PATTERNS} from '../scripts/deploy_private.mjs';
 import {pastPicks,median,byRound,bySlot,ownerRows,ownerByRound,groupCounts,sixOrders,sixPlaces,pickTrades,draftsIn} from '../src/components/draft/history_model.js';
@@ -58,12 +59,17 @@ test('points add up: every total is the sum of three recorded seasons, against t
  let n=0;for(const p of picks.filter(p=>p.total!==null)){const r=raw.history.picks.find(x=>x.season===p.year&&x.round===p.round&&x.slot===p.slot);assert.ok(Math.abs(p.total-(r.points_y1+r.points_y2+r.points_y3))<.2,p.year+' '+p.label);n++;}
  assert.ok(n>700);assert.deepEqual([median([]),median([3]),median([1,9,2]),median([1,2,3,10])],[null,3,2,2.5]);
 });
-test('earned by: the team is named only when every trade leads from it to the team that picked; 1.04 in 2026 is a known chain',()=>{
+test('earned by: every pick in Rounds 1 to 5 names the team that earned it, the same one Playoffs names; 1.04 in 2026 is a known chain',()=>{
+ const earned=B.picks.filter(p=>p.round<6),playoffs=readPlayoffHistory(APP).seasons.flatMap(s=>(s.draft?.rows??[]).map(r=>[s.season+1,r]));
+ assert.deepEqual(earned.filter(p=>!p.earnedBy).map(p=>p.year+' '+p.round+'.'+p.slot),[]);assert.ok(playoffs.length>=12*14);
+ for(const [year,r] of playoffs){const p=at(year,1,r.slot);if(p&&r.earnedBy)assert.equal(p.earnedBy,r.earnedBy,year+' 1.'+r.slot);}
+ // 49 picks from 2012 to 2019 went through a trade nobody recorded: the earner stands, and the way to the team that picked is said to be missing
+ const lost=earned.filter(p=>p.untraced);assert.equal(lost.length,49);assert.ok(lost.every(p=>p.year<2020&&p.moves===null));
  assert.deepEqual([at(2026,1,4).earnedBy,at(2026,1,4).franchiseId],['0008',official['1.4']]);assert.notEqual(official['1.4'],'0008');
  for(const p of B.picks.filter(p=>p.year===2026))assert.equal(p.franchiseId,official[p.round+'.'+p.slot]);
  assert.ok(B.picks.filter(p=>p.round===6).every(p=>p.earnedBy===null&&p.moves===null));
  for(const p of B.picks.filter(p=>p.moves)){let who=p.earnedBy;for(const [,from,to] of p.moves){assert.equal(from,who,'given up by its holder');who=to;}assert.equal(who,p.franchiseId,p.year+' '+p.round+'.'+p.slot);}
- assert.ok(B.picks.filter(p=>p.year>=2020&&p.round<6).every(p=>p.earnedBy),'every pick since 2020 can be followed');
+ assert.ok(B.picks.filter(p=>p.year>=2020&&p.round<6).every(p=>p.earnedBy&&!p.untraced),'every pick since 2020 can be followed');
 });
 test('by round, by spot and by owner all count the same picks',()=>{
  const rounds=byRound(picks);assert.deepEqual(rounds.map(r=>r.round),[1,2,3,4,5,6]);assert.equal(rounds.reduce((n,r)=>n+r.picks,0),picks.length);

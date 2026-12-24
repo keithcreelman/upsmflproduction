@@ -44,9 +44,10 @@ export function bookFrom(raw,season){
   let id=p.franchise_id,matched=false;
   if(id===null){const same=rows.filter(r=>r.season===p.season&&r.name===plainTeamName(p.franchise_name));if(same.length===1){id=same[0].id;matched=true;}}
   if(id!==null&&!TEAM.test(id))refuse('franchise of '+k);
-  // Earned by and used by are two facts. The team that earned a pick is named only when every recorded trade leads from it to the team that used it.
+  // Earned by and used by are two facts. The final standings say who earned a pick, so that team is named even when a trade in between was never recorded.
+  // moves: the trades that lead from one to the other, and null when there were none or the trail is broken (untraced).
   const first=p.round<6?earnedAt(p.season,p.slot):null,moves=trailOf({earnedBy:first,refs:['f'+p.season+'-'+p.round+'-'+first,'d'+p.season+'-'+p.round+'-'+String(p.slot).padStart(2,'0')],usedBy:id,trades:moved});
-  return {year:p.season,round:p.round,slot:p.slot,franchiseId:id,matched,earnedBy:moves?first:null,moves:moves?.length?moves:null,owner:id===null?null:ownerOf(p.season,id),seasons:[1,2,3].map(y=>p.season+y-1>through?null:seasonOf(p,y))};
+  return {year:p.season,round:p.round,slot:p.slot,franchiseId:id,matched,earnedBy:first,moves:moves?.length?moves:null,untraced:first!==null&&!moves,owner:id===null?null:ownerOf(p.season,id),seasons:[1,2,3].map(y=>p.season+y-1>through?null:seasonOf(p,y))};
  }).sort((a,b)=>b.year-a.year||a.round-b.round||a.slot-b.slot);
  const meta=raw.prospects?.meta,klass=raw.prospects?.prospects;
  if(!Array.isArray(klass)||!klass.length||!Number.isFinite(Date.parse(meta?.generated_at_utc)))refuse('no rookie class');
