@@ -123,6 +123,8 @@ import './league_history.check.mjs';
 import './center_front.check.mjs';
 import './home_utilities.check.mjs';
 import './office_first_round.check.mjs';
+import './office_taxi.check.mjs';
+import './office_option.check.mjs';
 
 // A test file missing from this list would pass on its own and never run here.
 import test from 'node:test';

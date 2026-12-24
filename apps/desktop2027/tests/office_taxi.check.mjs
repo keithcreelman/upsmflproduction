@@ -1,0 +1,101 @@
+// Sending a player to the taxi squad. Expected answers come from the league's rules (docs/league_context_v1.md, B2, T2.4, G14) and from the independent
+// case list for this area (TAX-03 to TAX-19). The same questions are also put to the league's own rule file, read from the main branch's history.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {taxiVerdict,taxiRoom,usedWords,TAXI} from '../src/data/taxi_rule.js';
+import {taxiEligible} from '../src/data/cap_cut.js';
+import {activeIn2025,RECORDED_2025} from '../src/data/taxi_2025.js';
+import {readTaxi2025,taxiText,OUTPUT} from '../scripts/build_taxi_2025.mjs';
+import {officeTeam} from '../src/data/cap_team.js';
+import {starts} from '../src/components/front_office/actions_tab.js';
+import {league,MINE} from './lib/planner_world.mjs';
+const APP=fileURLToPath(new URL('..',import.meta.url)),RULE='14c93043fa9f:worker/src/taxi_rule.js';
+const theirs=await import('data:text/javascript;base64,'+Buffer.from(execFileSync('git',['show',RULE],{cwd:APP})).toString('base64'));
+const ask=o=>taxiVerdict({season:2026,round:2,year:2026,contractStatus:'Rookie-Draft',weeks:[],unscored:0,sawInjuredReserve:false,active2025:null,draftKnown:true,...o});
+
+test('who is eligible: the case list',()=>{
+ const yes=o=>assert.equal(ask(o).eligible,true,JSON.stringify(o)),no=(o,why)=>{const v=ask(o);assert.equal(v.eligible,false,JSON.stringify(o));assert.match(v.text,why);};
+ yes({weeks:[1,2,3]});                                             // TAX-03: back after the third week
+ assert.equal(ask({weeks:[1,2,3]}).text,'Eligible · 0 of 3 call-ups left');
+ no({weeks:[1,2,3,4]},/permanently promoted after three temporary call-ups/);   // TAX-04
+ no({round:1},/Round 1 selection/);                                // TAX-06
+ yes({round:6});                                                   // TAX-12, TAX-19: Round 6, a kicker included
+ no({contractStatus:'Vet-WW',weeks:[]},/released/);no({contractStatus:'Rookie-WW'},/released/);   // TAX-13
+ no({year:2025,active2025:true},/active during 2025 \(legacy promotion\)/);     // TAX-14
+ no({year:2023,active2025:false},/taxi window ended/);             // TAX-15
+ yes({season:2027,year:2026,weeks:[]});                            // TAX-16: ending a season active is not permanent
+ no({round:null,year:null,contractStatus:'Rookie-WW'},/not a UPS Rookie Draft pick/);             // TAX-18
+ yes({year:2024,active2025:false,weeks:[6]});
+});
+test('a missing fact is never a yes',()=>{
+ for(const [o,why] of [[{draftKnown:false},/Draft record/],[{contractStatus:null},/contract/],[{year:2025},/2025/],[{weeks:null},/call-ups this season/],[{sawInjuredReserve:true},/injured reserve/],[{weeks:[1,2,3],unscored:1},/fourth/],[{unscored:undefined},/fourth|lineups/],[{firstTime:true},/first time after the contract deadline/]]){
+  const v=ask(o);assert.equal(v.eligible,null,JSON.stringify(o));assert.equal(v.text,'Eligibility can’t be confirmed');assert.match(v.detail,why);}
+ // what is certain stays certain beside it
+ assert.equal(ask({weeks:[1,2,3,4],sawInjuredReserve:true}).eligible,false);assert.equal(ask({round:1,weeks:null}).eligible,false);
+ assert.equal(usedWords(ask({sawInjuredReserve:true}),[]),null);assert.equal(usedWords(ask({weeks:[11,12]}),[11,12]),'2 of 3 call-ups used (Weeks 11 and 12)');
+});
+test('the league’s own rule gives the same answer, and the same reason, wherever both know the facts',()=>{
+ let n=0;
+ for(const season of [2026,2027])for(const round of [0,1,2,5,6])for(const year of [0,2023,2024,2025,2026])for(const contractStatus of ['Rookie-Draft','Vet-WW','Rookie-MYM','Vet-Ext1'])for(const used of [0,1,3,4,6])for(const active2025 of [true,false,null]){
+  if(!round!==!year||year>season)continue;
+  const legacy2025=year>2025?false:active2025,a=ask({season,round:round||null,year:year||null,contractStatus,weeks:Array.from({length:used},(_,i)=>i+1),active2025});
+  const b=theirs.taxiEligibility({upsRound:round,upsYear:year,season,contractStatus,isTaxi:false,isIr:false,used,pending:0,permanent:theirs.taxiPermanent({used,marked:0,legacy2025:false}),legacy2025});
+  const where=JSON.stringify({season,round,year,contractStatus,used,active2025});assert.equal(a.eligible,b.eligible,where);
+  if(a.eligible===false)assert.equal(a.text,b.text,where);n++;
+ }
+ assert.ok(n>1000);assert.equal(TAXI.callups,theirs.TAXI_CALLUPS_MAX);
+});
+test('room on the taxi squad: ten at most, one defender, and 27 left on the active roster',()=>{
+ const squad={active:29,taxi:6,defenders:1};
+ assert.equal(taxiRoom(squad,'WR').ok,true);
+ assert.match(taxiRoom({...squad,taxi:10},'WR').why,/full: 10 of 10/);                              // TAX-10
+ assert.match(taxiRoom({...squad,taxi:9,defenders:0},'WR').why,/no defender/);                      // TAX-11
+ assert.equal(taxiRoom({...squad,taxi:9,defenders:0},'LB').ok,true);assert.match(taxiRoom({...squad,taxi:9,defenders:0},'PK').why,/kickers and punters/);   // TAX-19
+ assert.match(taxiRoom({...squad,defenders:0},'WR').note,/needs a defensive player/);
+ assert.match(taxiRoom({...squad,active:27},'WR').why,/27 active players/);assert.equal(taxiRoom({...squad,active:28},'WR').ok,true);
+});
+test('the 2025 record is rebuilt from the league’s archive, and says nothing about anyone else',async()=>{
+ const r=await readTaxi2025(APP);assert.equal(taxiText(r),readFileSync(OUTPUT,'utf8'));
+ assert.equal(RECORDED_2025,r.yes.length+r.no.length);assert.equal(activeIn2025(r.yes[0]),true);assert.equal(activeIn2025(r.no[0]),false);assert.equal(activeIn2025('1'),null);
+});
+test('a cut is free only when he can still go to the taxi squad for certain',()=>{
+ const cut=o=>taxiEligible({contractStatus:'Rookie-Draft',season:2026,draftYear:2025,draftRound:3,onTaxi:true,weeksActive:0,unscoredWeeks:0,sawInjuredReserve:false,...o});
+ assert.equal(cut({active2025:false}),true);assert.equal(cut({active2025:true}),false);assert.equal(cut({}),null);
+ // on the active roster with three used, this week could be the fourth
+ assert.equal(cut({active2025:false,onTaxi:false,weeksActive:2}),true);assert.equal(cut({active2025:false,onTaxi:false,weeksActive:3}),null);assert.equal(cut({active2025:false,sawInjuredReserve:true}),null);
+});
+
+// ---------- on the page: a made-up team ----------
+const rookie=(id,o={})=>({id,pos:'WR',type:'Rookie-Draft',left:[5000,5000,5000],draft:{year:2026,round:2},...o});
+/** weeks: {player id: scoring weeks he was active}. taxiMoves: players with a taxi move this season. */
+function team(people,{weeks={},taxiMoves=people.map(p=>p.id),filler=28}={}){
+ const s=league(people,{filler,scores:true,dates:{}});
+ s.playerScores.lineups=Array.from({length:14},(_,i)=>({week:i+1,franchiseId:MINE,players:Object.entries(weeks).filter(([,w])=>w.includes(i+1)).map(([playerId])=>({playerId,points:1}))}));
+ s.transactions.rows.push(...taxiMoves.map(id=>({at:Date.parse('2026-10-01T12:00:00Z')/1000,kind:'taxi',franchiseId:MINE,partnerId:null,added:[],removed:['p'+id],amount:null})));
+ return officeTeam(s,MINE);
+}
+const action=(t,id,key='totaxi')=>t.rows.find(r=>r.id===id).actions.find(a=>a.key===key);
+test('the page offers it to an eligible player, with what it does, and starts the one roster move',()=>{
+ const t=team([rookie('71')],{weeks:{71:[11,12]}}),r=t.rows.find(x=>x.id==='71'),a=action(t,'71');
+ assert.equal(a.state,'now');assert.match(a.detail,/\$5,000 stops counting/);assert.match(a.detail,/2 of 3 call-ups used \(Weeks 11 and 12\)/);
+ const [go]=starts(r,a,2026);assert.deepEqual([go.label,go.id,go.args],['Send to taxi','roster_move',{playerId:'71',move:'to_taxi'}]);
+ // 28 fillers and him are active; one defender is on the taxi squad already
+ assert.ok(go.estimate.lines.includes('Active roster: 29 now, 28 after.'));assert.ok(go.estimate.lines.includes('Taxi squad: 1 of 10 now, 2 after.'));
+});
+test('the page says why not, and offers no button',()=>{
+ const no=(people,o,why,say)=>{const t=team(people,o),r=t.rows.find(x=>x.id===people[0].id),a=action(t,people[0].id);assert.equal(a.state,'closed');assert.match(a.detail,why);assert.equal(a.say,say);};
+ no([rookie('71',{draft:{year:2026,round:1}})],{},/Round 1 selection/,'Not eligible');
+ no([rookie('71')],{weeks:{71:[1,2,3,4]}},/fourth one was permanent/,'Not eligible');
+ no([rookie('71')],{taxiMoves:[]},/hasn’t settled/,'Can’t be confirmed');
+ no([rookie('71',{draft:{year:2025,round:2}})],{},/2025 isn’t on record/,'Can’t be confirmed');
+ no([rookie('71')],{filler:26},/27 active players/,'No room now');
+ assert.equal(action(team([{id:'72',pos:'WR',type:'Vet-FAA',left:[5000]}]),'72'),undefined,'a veteran has no such line');
+});
+test('calling him up says which call-up it would be, and when it would be permanent',()=>{
+ const said=(weeks,o={})=>action(team([rookie('71',{st:'TAXI_SQUAD',...o})],{weeks:{71:weeks}}),'71','callup').detail;
+ assert.match(said([]),/his first call-up/);assert.match(said([5,6]),/his third call-up/);assert.match(said([5,6,7]),/his fourth, and then he can’t go back/);
+ assert.match(said([],{draft:{year:2025,round:2}}),/can’t be confirmed here/);
+});

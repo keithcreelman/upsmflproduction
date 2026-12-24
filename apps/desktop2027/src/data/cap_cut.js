@@ -33,13 +33,16 @@ export function contractStartWeeks(moves,season){
 }
 const ENTRY=/^rookie(-draft)?$/i;
 /** May this player still go back to the taxi squad? true / false, or null when it can't be known. A cut is free while he can. */
-export function taxiEligible({contractStatus,onTaxi,season,draftYear,draftRound,weeksActive,unscoredWeeks=0,sawInjuredReserve}){
+export function taxiEligible({contractStatus,onTaxi,season,draftYear,draftRound,weeksActive,unscoredWeeks=0,sawInjuredReserve,active2025=null}){
  if(!ENTRY.test(contractStatus))return false;
  if(!draftYear||!draftRound)return null;
  if(draftRound===1||season-draftYear>=3)return false;
  if(weeksActive>=4)return false;                         // a fourth active week ends it for good
  // This season's picks have no earlier season to check. A finished week that isn't scored here yet is counted against him.
  if(draftYear===season&&onTaxi&&!sawInjuredReserve&&weeksActive!==null&&weeksActive+unscoredWeeks<=3)return true;
+ if(draftYear<=2025&&active2025===true)return false;       // active or on injured reserve in 2025 is permanent
+ // On the active roster with three weeks used, the week under way could already be the fourth, so only two leave no doubt.
+ if((draftYear===season||active2025===false)&&!sawInjuredReserve&&weeksActive!==null&&weeksActive+unscoredWeeks<=(onTaxi?3:2))return true;
  return null;
 }
 const known=v=>Number.isFinite(v);
