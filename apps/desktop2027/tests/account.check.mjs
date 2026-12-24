@@ -50,7 +50,7 @@ test('changed on another device only: the newer one comes in, it is said, and un
 });
 test('changed on both: neither is replaced, both are shown with name and time, and nothing says saved', async () => {
   const { L, a, b } = await pair(); b.book.rename('Spring B'); await b.settle(); a.now = day(22); a.book.setMoves([cut('4')]); await a.settle();
-  assert.equal(a.account.choices.length, 1); const [c] = a.account.choices; assert.deepEqual([c.why, c.kind, c.mine, c.theirs.name], ['both', 'plan', { name: 'Spring', at: day(22), holds: 1 }, 'Spring B']); assert.ok(c.theirs.at > 0); assert.equal(a.account.status().state, 'choose');
+  assert.equal(a.account.choices.length, 1); const [c] = a.account.choices; assert.deepEqual([c.why, c.kind, c.mine, c.theirs.name], ['both', 'plan', { name: 'Spring', at: day(22), holds: 1 }, 'Spring B']); assert.ok(c.theirs.at > 0); assert.equal(a.account.status().state, 'choose'); assert.deepEqual(a.account.list.filter((i) => i.kind === 'plan').map((i) => i.name), ['Spring B'], 'the list says what the account has');
   assert.deepEqual(a.book.plan.moves, [cut('4')]); assert.deepEqual(L.names().includes('Spring B'), true); a.book.setMoves([cut('5')]); await a.settle(); assert.ok(L.names().includes('Spring B'), 'still not replaced by a later change'); await a.look(); assert.equal(a.account.choices.length, 1); assert.match(a.heard.at(-1), /choose/); return part;
 });
 test('changed on both: keep mine as a new copy leaves two, on the account and on both devices', async () => {

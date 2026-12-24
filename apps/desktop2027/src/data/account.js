@@ -97,7 +97,7 @@ export function createAccount({ client, store, who, seasons, now = Date.now, lat
     const r = await client.save({ ...u, data: JSON.stringify(u.data()) }, base);
     if (r.state === 'saved') { agree(u.key, r.item.version, u.mark); there.set(u.key, r.item); return true; }
     if (r.state === 'conflict') {
-      const item = r.current && typeof r.current.data === 'string' ? r.current : null, data = item && parsed(item);
+      const item = r.current && typeof r.current.data === 'string' ? r.current : null, data = item && parsed(item); if (item) there.set(u.key, item);
       if (item && data && markOf(item.name, data) === markOf(u.name, u.data())) agree(u.key, item.version, u.mark); else if (r.current && !data) stuck.set(u.key, { mark: u.mark, sure: false, text: '' }); else ask(u.key, item ? 'both' : 'deleted', u, item);
       return true;
     }

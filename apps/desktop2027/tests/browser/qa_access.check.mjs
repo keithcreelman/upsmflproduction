@@ -90,7 +90,7 @@ test('Two tabs of one browser: a plan made in one shows in the other, and neithe
   await has(two, 'Secret rebuild'); await two.locator('#ups-main').getByRole('button', { name: 'New', exact: true }).click(); await has(p.page, 'Plan 2'); assert.match(await p.page.locator('#fo-plan-open option:checked').textContent(), /Secret rebuild/, 'the plan open here stays open');
   await p.page.locator('#ups-main').getByRole('button', { name: /^Remove: / }).first().click(); await has(two, 'Secret rebuild \\(0\\)'); await has(two, 'Plan 2');
 }));
-test('Two owners: nothing private is left on the screen after a sign-out', { skip: !tools, todo: 'A3: plans are hidden now; what still shows is the unsaved lineup, defect A2' }, () => household(async (p) => {
+test('Two owners: nothing private is left on the screen after a sign-out', { skip: !tools }, () => household(async (p) => {
   await cutOne(p); await stageOne(p); await p.page.evaluate(() => { location.hash = '#/home'; }); await p.signOut();
   assert.doesNotMatch(await p.to('market/my-bids'), /47,000/); assert.doesNotMatch(await p.to('front-office/cap-plan'), /Secret rebuild/, 'the plan stays'); await p.to('game-day/lineup'); assert.equal(await p.page.locator('.gd-staged').count(), 0, 'the lineup stays');
 }));
