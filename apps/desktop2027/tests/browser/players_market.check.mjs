@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadTools,runAxe,THEMES} from './harness.mjs';
-import {PICTURE_HOSTS} from '../../scripts/lib/dist_config.mjs';
 import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {seasonReplay} from '../../src/data/sim_league.js';
-import {simLeague,simSite,SIGN_IN,NOW,ME,OTHER} from './sim_league.mjs';
+import {connectedMarket} from './connected_market.mjs';
+import {OTHER} from './sim_league.mjs';
 const tools=loadTools();
 function sampleData(){
  const teams=seasonReplay().rows.map(r=>r.id).sort(),date='2026-12-20',commit='f'.repeat(40),through=14,at=1797775200;
@@ -72,7 +72,7 @@ test('Players and Market with league data: filters, profile, compare, search, ad
    await panel.getByRole('button',{name:'Recently released (1)'}).click();assert.equal(await market.count(),1);
    await panel.getByRole('button',{name:'Every free agent'}).click();assert.equal(await market.count(),50);await panel.getByRole('button',{name:'Show 10 more'}).click();assert.equal(await market.count(),60);
    await section('My bids');await arrive('market','my-bids');assert.match(await panel.innerText(),/isn’t connected to the league/);assert.doesNotMatch(await panel.innerText(),/sample/i);await clean();
-   await section('Trade war room');await arrive('market','trade-war-room');await panel.locator('#trade-mine').selectOption({index:1});assert.equal(await panel.locator('.market-trade-table tbody tr').count(),1);assert.match(await panel.innerText(),/deadline was Nov 25, 2026/);
+   await section('Trade war room');await arrive('market','trade-war-room');await panel.locator('#trade-mine').selectOption({index:1});assert.equal(await panel.locator('.market-trade-table tbody tr').count(),1);assert.match(await panel.innerText(),/Trades closed Wednesday, November 25, 8:00 PM ET/);
    assert.match(await page.locator('.market-summary').innerText(),/trade deadline[\s\S]*Nov 25, 2026[\s\S]*Passed/);assert.doesNotMatch(await page.locator('.market-summary').innerText(),/bids/i,'no bidding facts on Trades');assert.ok(await panel.locator('#trade-mine-pick').isDisabled(),'picks aren’t in this copy');
    assert.ok(await panel.getByRole('button',{name:'Review offer'}).isDisabled());await clean();
    await section('Results');await arrive('market','results');assert.equal(await market.count(),1);assert.match(await market.first().innerText(),/\$4,000/);await clean();
@@ -107,21 +107,6 @@ test('What each figure covers is said beside it: periods, group totals, a missin
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 });
 
-/** The made-up league that answers (sim_league.mjs), with offers waiting. `refuse` answers those paths the way this site's door does: not offered. */
-export async function connectedMarket(browser,{theme='dark',width=1440,window='fcfs',signedIn=true,refuse=[],offers=true}={}){
- const L=simLeague();L.window=window;const mine=L.teams[ME].map(p=>p.id),theirs=L.teams[OTHER].map(p=>p.id);
- if(offers){L.offers.incoming.push({trade_id:'3',from_franchise_id:OTHER,to_franchise_id:ME,will_give_up:theirs[0]+',FP_'+OTHER+'_2027_2,BB_2000',will_receive:'502,DP_0_3',created_at:'2026-12-22T18:30:00Z',message:'private words'});
-  L.offers.outgoing.push({trade_id:'4',from_franchise_id:ME,to_franchise_id:OTHER,will_give_up:'503',will_receive:theirs[1],created_at:'2026-12-21T18:30:00Z'});}
- const answer=L.answer;L.answer=(method,u,body)=>refuse.includes(u.pathname)?Promise.resolve([403,{ok:false}]):answer(method,u,body);
- const server=simSite(L).unref();await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
- const page=await browser.newPage({viewport:{width,height:1000}}),errors=[],outside=[];page.setDefaultTimeout(6000);await page.clock.setSystemTime(NOW);
- page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base)&&!(r.resourceType()==='image'&&PICTURE_HOSTS.some(x=>r.url().startsWith(x+'/'))))outside.push(r.url());});await page.route(u=>PICTURE_HOSTS.includes(u.origin),r=>r.abort());   // no picture is really fetched in a test
- await page.addInitScript(t=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme:t,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
- await page.goto(base+'/'+(signedIn?'#MFL_USER_ID='+encodeURIComponent(SIGN_IN):''));await page.waitForFunction(()=>/updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
- return {L,page,mine,theirs,panel:page.locator('#market-panel'),box:page.locator('.udlg'),to:r=>page.evaluate(x=>{location.hash='#/'+x;},r),
-  clean:async()=>{assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no sideways scroll');},
-  done:async()=>{assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);await page.close();await new Promise(r=>{server.close(r);server.closeAllConnections();});}};
-}
 const TRADES='market/trade-war-room',changed=L=>L.posts.map(p=>p.path).filter(p=>p!=='/api/trades/compliance-preview');   // that one is the league's own check, asked at review
 test('Trades, first-come adds and profile actions with a league that answers',{skip:!tools},async()=>{
  const browser=await tools.pw.chromium.launch();
@@ -131,7 +116,7 @@ test('Trades, first-come adds and profile actions with a league that answers',{s
    // the offers, both ways, with the note written on an offer this owner is part of
    await to(TRADES+'/offers');await panel.getByRole('heading',{name:'Offers to you (1)'}).waitFor();const words=await panel.innerText();
    assert.match(words,/Offers you made \(1\)/);assert.match(words,/2027 Round 2 pick/);assert.match(words,/\$2,000 in traded salary/);assert.match(words,/2026 pick 1\.04/);assert.match(words,/Note: private words/);
-   assert.equal(await panel.getByRole('button',{name:/^(Accept|Counter|Decline) offer from /}).count(),3);assert.equal(await panel.getByRole('button',{name:/^Cancel offer to /}).count(),1);await clean();
+   assert.equal(await panel.getByRole('button',{name:/^(Accept|Counter|Reject) offer from /}).count(),3);assert.equal(await panel.getByRole('button',{name:/^Cancel offer to /}).count(),1);await clean();
    // a counter starts as their offer
    await panel.getByRole('button',{name:/^Counter offer from/}).click();await panel.getByRole('heading',{name:/^Your counter to/}).waitFor();assert.match(await panel.innerText(),/1 part of their offer couldn’t be put in here/);
    assert.equal(await panel.locator('#trade-theirs-salary').inputValue(),'2000');assert.ok(await panel.locator('#trade-partner').isDisabled());await clean();await press('Stop this counter');
@@ -160,7 +145,7 @@ test('Trades, first-come adds and profile actions with a league that answers',{s
   // as this site is today: neither read is offered, so the page says so and still gives a way on
   for(const [theme,width] of [['dark',1440],['light',375]]){
    const {page,panel,to,clean,done}=await connectedMarket(browser,{theme,width,refuse:['/api/read/trade-offers','/api/read/waivers','/api/trades/proposals','/api/waivers/state','/api/waivers/availability']});
-   await to(TRADES+'/offers');await panel.getByText('Your offers can’t be listed here yet').waitFor();assert.equal(await panel.getByRole('link',{name:/^Open MFL/}).count(),1);assert.equal(await panel.getByRole('button',{name:/Accept|Decline/}).count(),0);await clean();
+   await to(TRADES+'/offers');await panel.getByText('Your offers can’t be listed here yet').waitFor();assert.equal(await panel.getByRole('link',{name:/^Open MFL/}).count(),1);assert.equal(await panel.getByRole('button',{name:/Accept|Reject/}).count(),0);await clean();
    await to('market/free-agents');await panel.getByText('can’t be checked here yet').waitFor();assert.ok(await panel.getByRole('button',{name:'Bid on Sample Free Agent 1'}).isEnabled());assert.equal(await panel.getByRole('button',{name:/^Add /}).count(),0);await clean();await done();
   }
   const out=await connectedMarket(browser,{signedIn:false});await out.to(TRADES+'/offers');await out.panel.getByText('Sign in to see your offers').waitFor();await out.clean();await out.done();

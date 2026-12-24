@@ -2,7 +2,7 @@
 // The rules and the numbers are in src/data/trade_core.js, which Front Office uses too.
 //   side: { players: [player id], picks: ['f<year>-<round>-<original team>'], salary: traded salary in dollars }
 import { tradeAsset } from '../../data/transaction_rows.js';
-import { SALARY_STEP, salaryLimit, effects, fromSides } from '../../data/trade_core.js';
+import { SALARY_STEP, salaryLimit, effects, fromSides, sideFrom, legs, giverOf } from '../../data/trade_core.js';
 import { moneyExact } from '../../format/index.js';
 
 export { SALARY_STEP, salaryLimit };
@@ -10,10 +10,12 @@ export const SECTION = '#/market/trade-war-room';
 export const emptySide = () => ({ players: [], picks: [], salary: 0 });
 /** The trade builder with one player already chosen. */
 export const tradeHref = (franchiseId, playerId) => `${SECTION}/${franchiseId}/${playerId}`;
-/** What the address asks for: { view } or { playerId }. */
+export const VIEWS = Object.freeze(['builder', 'offers', 'block', 'history']);
+export const viewHref = (view, playerId) => (view === 'builder' ? SECTION : `${SECTION}/${view}${playerId ? `/${playerId}` : ''}`);
+/** What the address asks for: { view, playerId }. */
 export function tradeAddress(hash) {
   const [, first, second] = /^#\/market\/trade-war-room(?:\/([a-z0-9]+))?(?:\/(\d+))?$/i.exec(hash || '') ?? [];
-  return { view: first === 'offers' ? 'offers' : 'builder', playerId: second ?? null };
+  return { view: VIEWS.includes(first) ? first : 'builder', playerId: second ?? null };
 }
 /** Future picks a team holds now. Round 6 picks can't be traded (docs/league_context_v1.md §A6). null when picks aren't known. */
 export const heldPicks = (snapshot, franchiseId) => snapshot.draft?.inventory?.filter((p) => p.holderFranchiseId === franchiseId && p.round < 6)
@@ -22,6 +24,13 @@ const pickToken = (ref) => { const [year, round, from] = ref.slice(1).split('-')
 /** The arguments of the `trade_offer` action: tokens, and traded salary in thousands. */
 export const tradeArgs = ({ partner, mine, theirs, note, counterOf }) => ({ to: partner, give: tokens(mine), get: tokens(theirs), capGive: mine.salary / SALARY_STEP, capGet: theirs.salary / SALARY_STEP, note: note.trim(), ...(counterOf ? { counterOf } : {}) });
 const tokens = (side) => [...side.players.map((id) => `P_${id}`), ...side.picks.map(pickToken)];
+
+/** The action that reviews this draft, for two teams or three: { id, args }. An extension names the team that makes it and the team that gets the player. */
+export function tradeAction(draft) {
+  const [me, partner] = draft.teams, ext = Object.entries(draft.ext).map(([playerId, years]) => { const from = giverOf(draft, playerId); return { playerId, from, to: draft.gives[from].players[playerId], years }; }), more = ext.length ? { ext } : {};
+  if (draft.teams.length === 2) return { id: 'trade_offer', args: { ...tradeArgs({ partner, mine: sideFrom(draft, me), theirs: sideFrom(draft, partner), note: draft.note, counterOf: draft.counterOf }), ...more } };
+  return { id: 'three_team_trade', args: { teams: draft.teams.slice(1), legs: legs(draft).map((l) => ({ from: l.from, to: l.to, tokens: tokens(l), cap: l.salary / SALARY_STEP })), note: draft.note.trim(), ...more } };
+}
 
 /** Why this can't be reviewed yet, or null: { text, side, field }. The league's own checks come later, in startAction. */
 export function tradeProblem(snapshot, { mine, theirs }) {
@@ -53,6 +62,12 @@ export function counterDraft(offer) {
   const side = (refs) => { const s = emptySide(); for (const r of refs) { if (r[0] === 'p') s.players.push(r.slice(1)); else if (r[0] === 'f') s.picks.push(r); else if (r[0] === 'm') s.salary += Number(r.slice(1)); else left++; } return s; };
   return { mine: side(offer.give), theirs: side(offer.get), left };
 }
+/** Whether a three-team trade on this owner's list is this draft: the same players and picks between the same teams. */
+export const isThreeOnList = (trades, draft) => {
+  const key = (list) => list.flatMap((l) => l.refs.filter((r) => r[0] !== 'm').map((r) => `${l.from}${l.to}${r}`)).sort().join();
+  const mine = key(legs(draft).map((l) => ({ ...l, refs: [...l.players.map((p) => `p${p}`), ...l.picks] })));
+  return trades.some((t) => !t.over && t.startedBy === draft.teams[0] && key(t.legs) === mine);
+};
 /** Whether one of the offers this team made is exactly this draft's players and picks. */
 export const isOnList = (offers, { partner, mine, theirs }) => {
   const key = (refs) => refs.filter((r) => r[0] !== 'm').sort().join(), of = (s) => key([...s.players.map((id) => `p${id}`), ...s.picks]);

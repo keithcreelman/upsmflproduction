@@ -81,3 +81,9 @@ test('an extension in a trade asks the league the same question as one made alon
   // another team's player: this site's own rule for that team decides, by the same function its Front Office uses
   const his = one(L, OTHER), row = officeTeam(L.snapshot, OTHER).rows.find((r) => r.id === his), can = row.actions.some((a) => a.key === 'extend' && a.state === 'now'), q = await actions.prepare('trade_offer', offer([{ playerId: his, from: OTHER, to: ME, years: 1 }])); assert.equal(q.ok, can, q.why); if (!can) assert.match(q.why, /can’t be extended/);
 });
+test('trade block: a player’s note saved into MFL’s one text is shown once, as the note, and never as what the team is looking for', () => {
+  const row = (willGiveUp, inExchangeFor) => ({ tradeBaits: { tradeBait: { franchise_id: '0001', willGiveUp, inExchangeFor, timestamp: '1795641724' } } }), notes = { ok: true, notes: [{ franchise_id: '0001', player_id: '5', note: 'hot now' }, { franchise_id: '0001', player_id: '6', note: 'old one' }, { franchise_id: '0002', player_id: '7', note: 'other team' }] };
+  const said = (text, n = notes) => blockFrom(row('5', text), n, 2026).teams[0];
+  assert.deepEqual([said('A safety · Green, Mike: hot now').lookingFor, said('A safety · Green, Mike: hot now').notes], ['A safety', { 5: 'hot now' }]); assert.equal(said('Rodgers, Aaron: old one').lookingFor, '', 'a note on someone who came off the list');
+  assert.equal(said('A · B').lookingFor, 'A · B'); assert.equal(said('X: other team').lookingFor, 'X: other team'); assert.equal(said('A safety · Green, Mike: hot now', null).lookingFor, 'A safety · Green, Mike: hot now', 'without the notes it can’t be told apart, so MFL’s words stay');
+});

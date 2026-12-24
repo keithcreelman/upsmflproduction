@@ -101,11 +101,14 @@ export function marketActions(kit) {
     return { key: `${fid}:block`, fid, title: 'Your trade block', confirm: 'Save my trade block',
       lines: [add.length ? `Going on: ${name(add)}` : null, drop.length ? `Coming off: ${name(drop)}` : null, morePicks ? `Going on: ${plural(morePicks)}` : null, lessPicks ? `Coming off: ${plural(lessPicks)}` : null, words !== now0.lookingFor ? (words ? `Looking for: ${words}` : 'What you’re looking for is cleared.') : null,
         JSON.stringify(next.notes) !== JSON.stringify(now0.notes) ? 'Your notes change.' : null, `After this: ${list.length} ${list.length === 1 ? 'player' : 'players'}${next.picks.length ? ` and ${plural(next.picks.length)}` : ''} on your block.`,
+        lengthOnMfl(next, (id) => nameOf(S, id)) > LOOKING_FOR_MOST ? `MFL has room for ${LOOKING_FOR_MOST} characters of this and your notes together, so the end is cut off there.` : null,
         'This goes on MFL, where every owner can see it, and the league posts it in Discord.'].filter(Boolean),
       run: async () => say('refused', 'The trade block can’t be saved from this site yet. Nothing was sent. Change it on MFL.') };
   }
   return { extensions, builders: { three_team_trade, three_team_cancel, trade_block } };
 }
 export const LOOKING_FOR_MOST = 256, NOTE_MOST = 500;
+/** How long MFL's one text for a team gets: what it is looking for, then each note after the player's name. */
+const lengthOnMfl = ({ lookingFor, notes }, name) => [lookingFor, ...Object.entries(notes).map(([id, n]) => `${name(id)}:: ${n}`)].filter(Boolean).join(' · ').length;
 /** One team's block as a single line, to tell whether it changed. The order of the names doesn't matter. */
 export const blockKey = ({ players = [], picks = [], lookingFor = '', notes = {} }) => JSON.stringify([[...players].sort(), [...picks].sort(), lookingFor, Object.entries(notes).filter(([, v]) => v).sort(([a], [b]) => a.localeCompare(b))]);

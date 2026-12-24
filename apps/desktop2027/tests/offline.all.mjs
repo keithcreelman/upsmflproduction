@@ -84,6 +84,7 @@ import './live_overlay.check.mjs';
 import './trade_offers.check.mjs';
 import './trade_core.check.mjs';
 import './market_actions.check.mjs';
+import './trade_views.check.mjs';
 import './owner_answers.check.mjs';
 import './season_model.check.mjs';
 import './finished_weeks.check.mjs';

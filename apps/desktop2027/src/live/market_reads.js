@@ -5,6 +5,12 @@ const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]), text = (x) => 
 const team = (x) => { const s = text(x).padStart(4, '0'); return /^00(0[1-9]|1[0-2])$/.test(s) ? s : null; };
 const PLAYER = /^\d{1,7}$/;
 
+/** MFL keeps one text for each team. The league saves what the team is looking for there, followed by each player's note as "Last, First: note", with dots
+ *  between. The notes come with their own read, so they are taken off the end again; what is left is what the team is looking for. */
+function ownWords(said, notes) {
+  const parts = text(said).split(' · '); while (parts.length && notes.some((n) => parts.at(-1).endsWith(`: ${n}`) && parts.at(-1).length > n.length + 2)) parts.pop();
+  return parts.join(' · ');
+}
 /**
  * MFL's trade block (export TYPE=tradeBait) and the league's own note beside each player (/api/trade-bait-notes; null when that didn't load).
  * -> { teams: [{ team, players: [id], picks: [ref], unread, lookingFor, at, notes: { id: text } }], notesRead }   Only teams that posted something are in it.
@@ -20,8 +26,8 @@ export function blockFrom(bait, notes, season) {
       if (PLAYER.test(t)) { if (!players.includes(t)) players.push(t); continue; }
       try { const ref = tradeAsset(t, season); if (/^[fd]/.test(ref)) picks.push(ref); else unread++; } catch { unread++; }
     }
-    const at = Number(r.timestamp) * 1000, said = (written ?? []).filter((n) => team(n.franchise_id) === id && players.includes(text(n.player_id)) && text(n.note));
-    return { team: id, players, picks, unread, lookingFor: text(r.inExchangeFor), at: Number.isFinite(at) && at > 0 ? at : null, notes: Object.fromEntries(said.map((n) => [text(n.player_id), text(n.note)])) };
+    const at = Number(r.timestamp) * 1000, all = (written ?? []).filter((n) => team(n.franchise_id) === id && text(n.note)), said = all.filter((n) => players.includes(text(n.player_id)));
+    return { team: id, players, picks, unread, lookingFor: ownWords(r.inExchangeFor, all.map((n) => text(n.note))), at: Number.isFinite(at) && at > 0 ? at : null, notes: Object.fromEntries(said.map((n) => [text(n.player_id), text(n.note)])) };
   }).filter((r) => r && (r.players.length || r.picks.length || r.unread || r.lookingFor));
   return { teams, notesRead: written !== null };
 }

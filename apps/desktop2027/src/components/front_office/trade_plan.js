@@ -6,7 +6,10 @@ import { newId } from '../../data/plans.js';
 import { pickKey } from '../../data/planner.js';
 import { SIM_FRANCHISES } from '../../data/sim_franchises.js';
 import { sectionHref } from '../kit/kit.js';
-import { planHref, goTo, H, button, select, small, say, words, lo, usd, table, pickWords, typed, byPay, CAP } from './desk.js';
+import { fromPlan } from '../../data/trade_core.js';
+import { keepDraft } from '../market/trade_drafts.js';
+import { SECTION } from '../market/trade_math.js';
+import { planHref, viewOf, goTo, H, button, select, small, say, words, lo, usd, table, pickWords, typed, byPay, CAP } from './desk.js';
 
 const key = (d) => `plans.trade.${d.me}`, others = (d) => SIM_FRANCHISES.filter((f) => f.id !== d.me);
 const blank = (d, fid) => ({ k: 'trade', tid: newId(), fid: fid ?? others(d)[0].id, out: [], in: [], po: [], pi: [], cs: 0, cg: 0 });
@@ -22,6 +25,8 @@ export function startTrade(d, { fid, in: get = [], out = [], edit } = {}) {
   else { const t = current(d); if (t.edit !== undefined || (fid && t.fid !== fid)) d.view.trade = { ...blank(d, fid ?? t.fid), out: t.edit === undefined ? t.out : [] }; for (const [side, ids] of [['in', get], ['out', out]]) for (const id of ids) if (!d.view.trade[side].includes(id)) d.view.trade[side].push(id); }
   keep(d);
 }
+/** A trade put together in Market, opened here to be added to a plan. move: toPlan() in data/trade_core.js. */
+export function bringTrade(me, move) { const t = { ...move, tid: newId() }; viewOf(me).trade = t; store.set(key({ me }), t); }
 function Side(d, t, mine, base) {
   const f = mine ? d.me : t.fid, state = mine ? base.state : d.E.start(f), who = mine ? 'out' : 'in', what = mine ? 'po' : 'pi', cash = mine ? 'cs' : 'cg', sel = t[who], picks = t[what], held = mine ? base.picks.map((p) => ({ y: p.y, r: p.r, o: p.o })) : d.E.held(f), name = mine ? 'you' : 'they';
   const flip = (list, v) => { const l = t[list]; if (l.includes(v)) l.splice(l.indexOf(v), 1); else l.push(v); keep(d); d.draw(); }, find = mine ? 'mine' : 'theirs';
@@ -50,7 +55,7 @@ export function PlanTrade(d) {
   const done = () => { d.view.trade = blank(d, t.fid); keep(d); d.change(() => d.book.edit((_, p) => { if (edit === undefined) p.moves.push(move); else p.moves[edit] = move; }), () => `The trade is in “${plan.n}”. ${words(d.x.room[1])} room in ${d.next}.`); goTo(planHref('plan')); };
   return [h('div', { class: 'fo-row fo-planbar' }, h('a', { class: 'ubtn', href: planHref('plan') }, `Back to “${plan.n}”`), select('fo-trade-with', 'Trade with', others(d).map((f) => [f.id, d.teamOf(f.id)]), t.fid, (v) => { d.view.trade = { ...blank(d, v), out: t.out, po: t.po, cs: t.cs, ...(edit === undefined ? {} : { edit }) }; d.view.find.theirs = ''; keep(d); d.draw(); }, { hidden: false }), h('span', { class: 'fo-gap' }),
     button(edit === undefined ? 'Put it in the plan' : 'Save the change', done, { variant: 'pri', disabled: !result.ok, fk: 'fo-trade-put' }), button('Start over', () => { d.view.trade = blank(d, t.fid); keep(d); d.draw(); say('Cleared.'); }, { disabled: !any && edit === undefined })),
-  h('p', null, `This is for ${d.next} and stays in your plan. ${theirName} doesn’t see it. `, h('a', { class: 'fo-nm', href: sectionHref('market', 'Trade War Room') }, 'Offers are made in Market')), any && !result.ok ? h('p', { class: 'fo-warn', role: 'status' }, result.why) : null, news.length ? h('div', { class: 'fo-check is-bad' }, h('b', null, 'With this trade'), h('ul', null, news.map((s) => h('li', null, s)))) : null,
+  h('p', null, `This is for ${d.next} and stays in your plan. ${theirName} doesn’t see it. `, h('a', { class: 'fo-nm', href: sectionHref('market', 'Trade War Room'), on: { click: () => { if (any) keepDraft(d.me, fromPlan(d.me, move)); } } }, any ? 'Open this trade in Market to offer it' : 'Offers are made in Market')), any && !result.ok ? h('p', { class: 'fo-warn', role: 'status' }, result.why) : null, news.length ? h('div', { class: 'fo-check is-bad' }, h('b', null, 'With this trade'), h('ul', null, news.map((s) => h('li', null, s)))) : null,
   theirNews.length ? h('div', { class: 'fo-check is-bad' }, h('b', null, `With this ${again ? 'plan’s trades' : 'trade'}, ${theirName}`), h('ul', null, theirNews.map((s) => h('li', null, s)))) : null,
   unsaid ? h('div', { class: 'fo-check is-bad' }, h('b', null, `${theirName}’s limits couldn’t be checked`), h('p', null, 'Their side of this plan’s trades can’t be worked out, so this trade may put them over a limit.')) : null,
   (result.ok && result.note?.length) ? h('ul', { class: 'fo-notes' }, [result.note].flat().map((n) => h('li', null, n))) : null,
