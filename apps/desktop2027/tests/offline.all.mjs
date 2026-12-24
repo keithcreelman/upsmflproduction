@@ -48,6 +48,7 @@ import './market_snapshot.check.mjs';
 import './everyone_snapshot.check.mjs';
 import './projections.check.mjs';
 import './lineup_rules.check.mjs';
+import './lineup_notice.check.mjs';
 import './hindsight_history.check.mjs';
 import './draft_snapshot.check.mjs';
 import './ownership_register.check.mjs';
