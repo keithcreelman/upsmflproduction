@@ -46,6 +46,25 @@ Each entry follows this structure:
      point. New entries push older ones further down so reverse-chronological
      order is preserved. -->
 
+## 2026-11-19 — Hall of Shame: below .200 All-Play over all 17 weeks (COMMISSIONER RULING)
+
+**Round:** n/a — commissioner ruling (Keith, 2026-11-19), not a Discord vote · **Integration:** documented 2026-12-24
+**Recorded because:** the rules had no Hall of Shame entry. This documents an existing ruling; it is not a rule change.
+
+### Ruling
+> Count All-Play through all 17 weeks, including the playoff weeks. That is 187 comparisons per team, and 38 wins is the no-tie minimum to stay at or above .200.
+
+### Sections affected
+- `D.1 All-play metrics` — new "Hall of Shame line" subsection
+
+### Before
+> Silent on the Hall of Shame.
+
+### After
+> See `D.1`: a season All-Play percentage below .200, counted over all 17 weeks, qualifies.
+
+---
+
 ## 2026-09-25 — Trades: the salary cap is a hard stop at the accept; roster counts are a heads-up (COMMISSIONER RULING)
 
 **Ruling:** Keith, 2026-09-25 (final pre-release gate). **Sections affected:** `A6 Trade Acquisition` (new bullet "Salary cap and roster counts at the moment of an accept"; the "Roster compliance" bullet cross-references it) · `docs/rulebook_topics.json` (trades) · regenerated `site/m/data/rules.json` / `rules_data.js`.

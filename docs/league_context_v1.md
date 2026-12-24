@@ -1641,6 +1641,14 @@ Per-week per-franchise scores are stored in `src_franchise_weekly_score` (PK: se
 
 Manual league records pre-2017 used **regular-season-only AP (W1-13)** as the canonical historical metric (143 games per franchise per year). Starting **2017** the league switched to tracking all-weeks AP including playoffs (~176 games/franchise/year for 2017-2020, ~187 games/franchise/year for 2021+ with the longer reg season). The new schema exposes both — `allplay_regseason_*` reproduces the pre-2017 historical convention; `allplay_full_*` matches the modern (and MFL's own) convention.
 
+### Hall of Shame line (Keith's ruling, 2026-11-19; documented 2026-12-24)
+
+- **Rule:** a team whose All-Play winning percentage for the season finishes **below .200** goes in the Hall of Shame. Exactly .200 or better stays out.
+- **Weeks counted:** all 17 weeks, playoff weeks included. In a 12-team league that is **187 comparisons** per team.
+- **Minimum to stay out:** 38 wins, if the team has no All-Play ties (38 of 187 is .203; 37 of 187 is .198).
+- **Not the seeding number:** playoff seeding still uses regular-season All-Play only (see F.1). A team's regular-season percentage does not decide the Hall of Shame.
+- This records an existing ruling. It replaces Keith's 2026-11-18 wording, which had counted the regular season only.
+
 ### Lineup submission history (matters for 2010 data quality)
 
 In the early league era, owners who fell out of contention sometimes **stopped submitting lineups** for late-season weeks. Those non-submission weeks score very low (or zero) and inflate other franchises' AP wins for those weeks. The league later instituted the **weekly top-scorer prize** specifically to enforce lineup submission every week.
