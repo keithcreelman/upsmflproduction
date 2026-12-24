@@ -17,9 +17,10 @@
 //      first-year salary. An amount that can't be read makes the team's room unknown, and every new request is refused until that one is settled.
 //   7. The line always moves on. A check that fails, or takes longer than checkMs, is refused with nothing sent, and its late answer is ignored. A send or a read
 //      that takes too long is "Not confirmed" and keeps its hold. While that send has not ended it may yet arrive, so MFL not having it, or
-//      refusing it, releases nothing. Only a list asked for after the send ended counts, or one that shows it is too late to count (closed).
+//      refusing it, releases nothing. Only a list asked for at least AFTER_SEND after the send ended counts, or one that shows
+//      it is too late to count (closed). A send can end on our side and still land, so this holds after a network error and after no answer too.
 //   8. A send that never ends has a way out: stopAndSettle. A person asks for it. It stops our side of the send, which doesn't stop MFL: the bid can still land a
-//      moment later. So the hold stays until MFL's list has been asked for again at least AFTER_STOP after our side ended. A list that shows the request settles it
+//      moment later. So the hold stays until MFL's list has been asked for again at least AFTER_SEND after our side ended. A list that shows the request settles it
 //      at any time. The wait being over settles nothing by itself, and it never sends again.
 //   an amount lives in memory until the answer is back. record() is what a server may keep, and an amount is never in it
 export const STEPS=Object.freeze({
@@ -27,10 +28,11 @@ export const STEPS=Object.freeze({
 export const DONE=Object.freeze(['confirmed','refused','not_made']);
 export const WORDS=Object.freeze({checking:'Checking',sending:'Sending',confirmed:'Confirmed',refused:'Not changed',not_confirmed:'Not confirmed',not_made:'Not changed'});
 /**
- * How long after a stopped send MFL could still take it. A list asked for sooner can't say that it won't.
+ * How long after a send ended without a refusal MFL could still have it, or still take it: stopped, a network error, no answer, or an answer that says nothing.
+ * A list asked for sooner can't say that it won't. Only a refusal from MFL itself needs no wait.
  * TO BE MEASURED in the test league. Until then this is the room server's own wait before it calls anything "not made". This is the only place it is set.
  */
-export const AFTER_STOP=120000;
+export const AFTER_SEND=120000;
 const KINDS=Object.freeze(['bid','nominate','pick','years']);
 /** The answer, or `late` when it doesn't come in time. A failure stays a failure. */
 const within=(answer,ms,late)=>{let timer;return Promise.race([answer,new Promise(done=>{timer=setTimeout(()=>done(late),ms);})]).finally(()=>clearTimeout(timer));};
@@ -40,7 +42,7 @@ const LATE=Object.freeze({late:true});
  * send(request, {signal}) → anything   goes to MFL once, and ends when signal says stop; what it answers is never taken as proof
  * readBack(request) → {state:'made'|'not_made'|'refused'|'unknown', why?, status?, closed?}   MFL's own list after the send. closed: true only when that list
  *                                   shows this request can't count any more: the player was won, the pick was used, the window is over
- * real() → ms that only ever move forward, for the wait after a stop. A replay's own clock can be paused or moved, so it is never used for that.
+ * real() → ms that only ever move forward, for the wait after a send. A replay's own clock can be paused or moved, so it is never used for that.
  * checkMs, sendMs, readMs, stopMs: how long each may take before it counts as no answer
  */
 export function createDesk({check,send,readBack,now=Date.now,checkMs=15000,sendMs=30000,readMs=15000,stopMs=5000,real=()=>performance.now()}){
@@ -49,15 +51,15 @@ export function createDesk({check,send,readBack,now=Date.now,checkMs=15000,sendM
  const time=()=>{try{return now();}catch{return null;}},tell=r=>watchers.forEach(fn=>{try{fn(view(r));}catch{/* the page's own error */}});
  const move=(r,step,more={})=>{if(!STEPS[r.step].includes(step))throw Error('a request can’t go from '+r.step+' to '+step);r.step=step;Object.assign(r,more);r.history.push({at:time(),step});tell(r);return r;};
  const view=r=>Object.freeze({id:r.id,kind:r.kind,team:r.team,target:r.target,step:r.step,word:WORDS[r.step],why:r.why??null,status:r.status??null,at:r.at,history:r.history.slice(),done:DONE.includes(r.step),stuck:r.step==='not_confirmed'&&!!r.going,checkAfter:r.step==='not_confirmed'?clearFrom(r):null});
- /** After a stop: the moment from which MFL's list counts. null when nothing was stopped, or MFL's own answer came after all. */
- const clearFrom=r=>r.stopped&&!r.answered&&!r.going?r.endedAt+AFTER_STOP:null;
+ /** The moment from which a list without it counts. null while the send is still going, and when MFL itself refused it: then there is nothing to wait for. */
+ const clearFrom=r=>r.going||r.saidNo||r.endedAt===undefined?null:r.endedAt+AFTER_SEND;
  const open=(team,target=null)=>[...byId.values()].filter(r=>r.team===team&&!DONE.includes(r.step)&&(target===null||r.target===target));
  // What a team's requests hold right now. It carries private amounts: for the rules check of that same team only, never for an answer, a log or another team.
  const holds=team=>open(team).filter(r=>r.step!=='checking').map(r=>Object.freeze({id:r.id,kind:r.kind,playerId:r.target,amount:r.amount,schedule:r.schedule,at:r.at}));
  /** Runs one team's checks one after another. The next turn starts however this one ended. */
  const inLine=(team,work)=>{const turn=(lines.get(team)??Promise.resolve()).then(work);lines.set(team,turn.then(()=>{},()=>{}));return turn;};
  async function settle(r){
-  // before the list is asked for: a list older than the end of the send proves nothing, and after a stop neither does one asked for too soon
+  // before the list is asked for: a list older than the end of the send proves nothing, and neither does one asked for too soon after it
   const from=clearFrom(r),ended=!r.going&&(from===null||real()>=from);
   let seen;try{seen=await within(Promise.resolve(readBack(r)),readMs,{state:'unknown'});}catch{seen={state:'unknown'};}
   if(DONE.includes(r.step))return r;   // another check of the same request settled it first
@@ -66,7 +68,7 @@ export function createDesk({check,send,readBack,now=Date.now,checkMs=15000,sendM
   if(seen?.state==='refused'&&final){r.amount=undefined;return move(r,'refused',{why:why??'MFL didn’t accept it.'});}
   // MFL's list came back and it isn't there. Right after a send that is still not proof, because MFL can be slow; the owner's own later check is.
   if(seen?.state==='not_made'&&r.step==='not_confirmed'&&final){r.amount=undefined;return move(r,'not_made',{why:why??'MFL doesn’t have it. Nothing was changed.'});}
-  if(!final&&['refused','not_made'].includes(seen?.state))return move(r,'not_confirmed',{why:r.going?'It may still arrive at MFL, so what it uses stays held.':'It’s stopped here, but MFL may still take it. What it uses stays held until MFL’s list is checked again, '+AFTER_STOP/60000+' minutes after the stop.'});
+  if(!final&&['refused','not_made'].includes(seen?.state))return move(r,'not_confirmed',{why:r.going?'It may still arrive at MFL, so what it uses stays held.':(r.stopped?'It’s stopped here, but MFL may still take it.':'MFL may already have it.')+' What it uses stays held until MFL’s list is checked again, '+AFTER_SEND/60000+' minutes after '+(r.stopped?'the stop.':'you sent it.')});
   return move(r,'not_confirmed',{why:why??'MFL hasn’t confirmed this. Check before you try again.'});
  }
  return {
@@ -86,7 +88,7 @@ export function createDesk({check,send,readBack,now=Date.now,checkMs=15000,sendM
     });
     if(!passed)return view(r);
     let sent;r.going=true;r.stop=new AbortController();
-    try{const answer=Promise.resolve(send(r,{signal:r.stop.signal})).finally(()=>{r.going=false;r.endedAt=real();});r.ended=answer.then(()=>{r.answered=true;},()=>{});sent=await within(answer,sendMs,null);}catch{r.going=false;sent=null;}
+    try{const answer=Promise.resolve(send(r,{signal:r.stop.signal})).finally(()=>{r.going=false;r.endedAt=real();});r.ended=answer.then(a=>{r.saidNo=!!a?.refused;},()=>{});sent=await within(answer,sendMs,null);}catch{r.going=false;r.endedAt??=real();sent=null;}
     if(sent?.refused){r.amount=undefined;return view(move(r,'refused',{why:sent.why??'MFL didn’t accept it.'}));}
     return view(await settle(r));
    })();
