@@ -39449,13 +39449,23 @@ const mflToSleeper = {};
           return evaluateTradeCompliance({ league: null, rosters: null, adjustments: null, movements: [] });
         }
       };
+      // The season a trade OFFER or its ACTION is judged in when the URL names none: the ACTIVE season. YEAR's default is the calendar
+      // year, which from Jan 1 judged this season's tags by next year's deadline. → null, or the 503 to answer (nothing is guessed).
+      const useActiveTradeSeason = async () => {
+        if (namedSeason) return null;
+        const ss = await _strictSeason();
+        if (!ss.res) YEAR = ss.season;
+        return ss.res || null;
+      };
       // The facts extension ELIGIBILITY is judged on (worker/src/extension_eligibility.js lists each rule and its source). Read at the moment of
       // the accept / execute; a source that can't be read stays null/undefined and the rule fails closed (`authority_unavailable:*`).
       // `opts.offerCreatedAtUtc` is when the stored offer was made (restructure-since-offer). Never throws.
       const loadExtensionFacts = async ({ season, leagueId, reqs, opts }) => {
         // (TWR_TEST_NOW_MS is a deploy-config-only test clock so the deadline boundaries can be exercised; unset in production.)
         const nowUnix = Math.floor((Number(env && env.TWR_TEST_NOW_MS) || Date.now()) / 1000);
-        const facts = { currentSeason: safeStr(YEAR), tradeSeason: safeStr(season), tradeLeagueId: safeStr(leagueId), owners: null, tags: null, ext: null, restructures: null, deadlineUnix: null, rookieWindowOpen: null, rookieFinalYearWindowOpen: null, txs: undefined };
+        // The current season is MFL's ACTIVE one, never the calendar's (a trade request often names no ?YEAR=). Unresolved → "" → the rule refuses.
+        const act = await activeSeason(leagueId, env).catch(() => null);
+        const facts = { currentSeason: act && act.ok ? safeStr(act.season) : "", tradeSeason: safeStr(season), tradeLeagueId: safeStr(leagueId), owners: null, tags: null, ext: null, restructures: null, deadlineUnix: null, rookieWindowOpen: null, rookieFinalYearWindowOpen: null, txs: undefined };
         const pids = [...new Set(reqs.map((r) => safeStr(r.player_id).replace(/\D/g, "")).filter(Boolean))];
         try {   // rosters — who owns each player right now
           const r = await mflExportJson(season, leagueId, "rosters", {}, { includeApiKey: true, useCookie: true });
@@ -40270,6 +40280,8 @@ const mflToSleeper = {};
         // there is no fallback to the commissioner cookie for an ordinary owner request.
         const proposeAuth = await tradeCaller(body, fromFranchiseId);
         if (!proposeAuth.ok) return tradeDeny(proposeAuth);
+        const proposeSeasonRefusal = await useActiveTradeSeason();
+        if (proposeSeasonRefusal) return proposeSeasonRefusal;
         if (!season) {   // #1237: none named → the ACTIVE season, read only now that the caller is proven; never the calendar
           const ssPropose = await _strictSeason();
           if (ssPropose.res) return ssPropose.res;
@@ -41060,6 +41072,8 @@ const mflToSleeper = {};
         if (!actionAuth.ok) return tradeDeny(actionAuth);
         const actionCaller = actionAuth.caller;
         if (actionCaller.leagueId !== leagueId) return jsonOut(400, { ok: false, code: "league_mismatch", error: "That request named two different leagues." });
+        const actionSeasonRefusal = await useActiveTradeSeason();
+        if (actionSeasonRefusal) return actionSeasonRefusal;
         if (!season) {   // #1237: none named → the ACTIVE season, read only now that the caller is proven; never the calendar
           const ssAction = await _strictSeason();
           if (ssAction.res) return ssAction.res;
