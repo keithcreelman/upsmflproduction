@@ -5,7 +5,7 @@
 //   UPS_PLAYWRIGHT_DIR=/path/to/node_modules   (a folder containing playwright-core and axe-core)
 // Never touches the network, production, D1, MFL or Discord. Starts and stops its own loopback server.
 import { spawn, spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadTools } from '../tests/browser/harness.mjs';
@@ -28,6 +28,10 @@ function report(label, status, out) {
   if (status !== 0) console.log(out.split('\n').filter((l) => /^not ok|^\s+error:|^\s{4}\S/.test(l)).slice(0, 60).join('\n'));
   // every named test passed and the file still failed: something stopped it from outside, so its last words are the only evidence
   if (status !== 0 && !/^\s*not ok \d+ - (?!tests\/)/m.test(out)) console.log(out.split('\n').slice(-40).join('\n'));
+  if (status !== 0) {   // everything the part said, kept (git-ignored): a failure that doesn't come back can only be explained from this. See tests/KNOWN_ISSUES.md
+    const dir = join(ROOT, '.test_failures'), file = join(dir, `${new Date().toISOString().replace(/[:.]/g, '-')}_${label.replace(/[^a-z0-9]+/gi, '_')}.txt`);
+    mkdirSync(dir, { recursive: true }); writeFileSync(file, `${label}\ncommit ${gitOut('rev-parse', 'HEAD')}  exit ${status}\n\n${out}`); console.log(`full output kept: ${file}`);
+  }
   console.log(`${label.padEnd(34)} pass ${row.pass}  fail ${row.fail}  skipped ${row.skipped}`);
   return row;
 }
