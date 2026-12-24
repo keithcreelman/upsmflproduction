@@ -14,10 +14,16 @@ export const SEASON_LIMIT = 30;
 const UNSURE = `The active roster limit is ${AUCTION_LIMIT} until the contract deadline and ${SEASON_LIMIT} after it. Which one applies right now can’t be confirmed.`;
 const PARTS = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const eastern = (ms) => PARTS.format(new Date(ms)).replace(', ', ' ');
-/** When the data was read. Time only goes forward, so whatever had closed by then is closed. */
-const readAt = (s) => { const ms = s.live?.teams ?? Date.parse(s.sourceCommitUtc ?? s.snapshotDate); return Number.isFinite(ms) ? ms : null; };
+/** When the data was read; a day with no time is read as its midday, Eastern. Time only goes forward, so whatever had closed by then is closed. */
+const readAt = (s) => { const ms = s.live?.teams ?? Date.parse(s.sourceCommitUtc ?? `${s.snapshotDate}T17:00:00Z`); return Number.isFinite(ms) ? ms : null; };
 /** Now, for a rule: the league's clock on the connected site (null until the league has said the time), the data's own time in a dated copy. */
 const timeNow = (read) => { if (globalThis.__UPS_BUILD__?.network !== 'read-only') return read; const now = lockTime(); return now === null ? null : Math.max(now, read ?? now); };
+
+const start = (s, season, key) => s?.calendar?.rows?.find((r) => r.season === season && r.key === key && r.start) ?? null;
+/** Is the season the data is about over by then? The title game's week settles it; with no date for that, it is over by the end of January. */
+const seasonOver = (s, day) => (start(s, s.season, 'finals') ? ceilingApplies(s, s.season, day) !== true && day > start(s, s.season, 'finals').start : day > `${s.season + 1}-01-31`);
+/** Does the next season's limit bind yet? Only from the first day of its auction (§G4). */
+const nextApplies = (s, day) => { const opens = start(s, s.season + 1, 'freeAgentAuction'); return opens ? day >= opens.start : day <= `${s.season + 1}-05-31` ? false : null; };
 
 /**
  * -> { limit, hold, applies, why }
@@ -28,13 +34,15 @@ const timeNow = (read) => { if (globalThis.__UPS_BUILD__?.network !== 'read-only
  */
 export function rosterLimit(snapshot, { at } = {}) {
   const read = snapshot ? readAt(snapshot) : null, now = snapshot ? at ?? timeNow(read) : null;
-  const deadline = snapshot?.calendar?.rows?.find((r) => r.season === snapshot.season && r.key === 'contractDeadline' && r.start) ?? null;
+  // Once the season is over it is the next one's deadline that counts, even while the data is still last season's.
+  const next = now !== null && seasonOver(snapshot, etDay(now)), deadline = start(snapshot, snapshot?.season + (next ? 1 : 0), 'contractDeadline');
   // Before or after the deadline? The hour isn't always set, and then nothing is said about the day itself.
-  const side = (ms) => { const t = eastern(ms), day = t.slice(0, 10); return day !== deadline.start ? (day > deadline.start ? 'after' : 'before') : !deadline.time ? null : t >= `${deadline.start} ${deadline.time}` ? 'after' : 'before'; };
+  // 11:59 PM means to the end of the day.
+  const side = (ms) => { const t = eastern(ms), day = t.slice(0, 10); return day !== deadline.start ? (day > deadline.start ? 'after' : 'before') : !deadline.time ? null : deadline.time !== '23:59' && t >= `${deadline.start} ${deadline.time}` ? 'after' : 'before'; };
   // The deadline is the last Sunday before Week 1 (§C2), so a finished week proves it has passed. An earlier time than now can prove that too, but never that it is still to come.
-  const passed = snapshot?.throughWeek >= 1 && !(at < read) || deadline && now === null && read !== null && side(read) === 'after';
+  const passed = !next && snapshot?.throughWeek >= 1 && !(at < read) || deadline && now === null && read !== null && side(read) === 'after';
   const where = passed ? 'after' : deadline && now !== null ? side(now) : null, limit = where === null ? null : where === 'after' ? SEASON_LIMIT : AUCTION_LIMIT;
-  return Object.freeze({ limit, hold: limit ?? SEASON_LIMIT, applies: now === null ? null : ceilingApplies(snapshot, snapshot.season, etDay(now)), why: limit === null ? UNSURE : null });
+  return Object.freeze({ limit, hold: limit ?? SEASON_LIMIT, applies: now === null ? null : next ? nextApplies(snapshot, etDay(now)) : ceilingApplies(snapshot, snapshot.season, etDay(now)), why: limit === null ? UNSURE : null });
 }
 /** Is there no spot left for one more? */
 export const rosterFull = (active, l) => active >= l.hold;

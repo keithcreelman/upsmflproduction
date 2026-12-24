@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { rosterLimit, rosterFull, ofLimit, needsDrop, SEASON_LIMIT, AUCTION_LIMIT } from '../src/data/roster_limit.js';
+import { ceilingApplies } from '../src/data/cap_room.js';
 import { checks, effects, newDraft, put } from '../src/data/trade_core.js';
 import { leagueAlerts } from '../src/data/alerts_league.js';
 import { make } from '../src/data/planner.js';
@@ -27,8 +28,27 @@ const connected = (fn) => { const was = globalThis.__UPS_BUILD__; globalThis.__U
 
 test('35 until the contract deadline, then 30, to the minute the calendar gives', () => {
   assert.equal(limit('2026-08-20T16:00:00Z').limit, 35); assert.equal(limit('2026-09-06T16:00:00Z').limit, 35, 'noon on the last day');
-  assert.equal(limit('2026-09-07T03:58:00Z').limit, 35, '11:58 PM Eastern on September 6'); assert.equal(limit('2026-09-07T03:59:00Z').limit, 30, '11:59 PM'); assert.equal(limit('2026-12-24T17:00:00Z').limit, 30);
+  assert.equal(limit('2026-09-07T03:58:00Z').limit, 35, '11:58 PM Eastern on September 6'); assert.equal(limit('2026-09-07T03:59:59Z').limit, 35, '11:59 PM runs to the end of the day'); assert.equal(limit('2026-09-07T04:00:00Z').limit, 30, 'midnight'); assert.equal(limit('2026-12-24T17:00:00Z').limit, 30);
   assert.deepEqual([AUCTION_LIMIT, SEASON_LIMIT], [35, 30]);
+});
+test('a deadline at any other time counts from that minute', () => {
+  const nine = { deadline: { start: '2026-09-06', time: '21:00' } }; assert.deepEqual(['2026-09-07T00:59:59Z', '2026-09-07T01:00:00Z'].map((t) => limit(t, nine).limit), [35, 30]);
+});
+test('data still from last season never answers for the next one: 35 before its deadline, 30 after, not confirmed without a date', () => {
+  const s = league({ now: '2026-12-24T17:00:00Z' }); s.throughWeek = 15;
+  const at = (iso) => { const l = rosterLimit(s, { at: Date.parse(iso) }); return [l.limit, l.hold, l.applies]; };
+  // no 2027 dates yet: a 2026 deadline says nothing about 2027
+  assert.deepEqual(at('2026-12-31T17:00:00Z'), [30, 30, true]); assert.deepEqual(at('2027-01-04T17:00:00Z'), [30, 30, true], 'the title game’s week');
+  assert.deepEqual(at('2027-01-05T17:00:00Z'), [null, 30, false]); assert.deepEqual(at('2027-08-20T17:00:00Z'), [null, 30, null], 'nobody can say whether the auction has opened');
+  const row = (key, start, time = null) => s.calendar.rows.push({ season: 2027, key, basis: 'set', start, time }); row('freeAgentAuction', '2027-07-31', '12:00'); row('contractDeadline', '2027-09-05');
+  assert.deepEqual(at('2027-02-01T17:00:00Z'), [35, 35, false], 'no limit binds before the auction'); assert.deepEqual(at('2027-08-20T17:00:00Z'), [35, 35, true]);
+  assert.deepEqual(at('2027-09-05T17:00:00Z'), [null, 30, true], 'the day has no hour'); assert.deepEqual(at('2027-09-06T17:00:00Z'), [30, 30, true]); assert.deepEqual(at('2026-10-01T16:00:00Z'), [30, 30, true], 'and 2026 is still 2026');
+  assert.deepEqual(['2027-07-30', '2027-07-31'].map((d) => ceilingApplies(s, 2026, d)), [false, null], 'the cap limit isn’t called off once the next auction opens');
+  const bare = league({ now: '2026-12-24T17:00:00Z', finals: null }); assert.equal(rosterLimit(bare, { at: Date.parse('2027-01-10T17:00:00Z') }).limit, 30); assert.equal(rosterLimit(bare, { at: Date.parse('2027-02-01T17:00:00Z') }).limit, null);
+});
+test('a copy dated by day only is read as that day, Eastern', () => {
+  const day = (d) => { const s = league({ now: `${d}T17:00:00Z` }); delete s.sourceCommitUtc; return rosterLimit(s).limit; };
+  assert.deepEqual([day('2026-09-06'), day('2026-09-07')], [35, 30]);
 });
 test('a finished week proves the deadline has passed, even without its date', () => {
   const s = league({ now: '2026-10-01T16:00:00Z', deadline: null }); assert.equal(rosterLimit(s).limit, null); s.throughWeek = 3; assert.equal(rosterLimit(s).limit, 30, 'the deadline is the last Sunday before Week 1 (§C2)');

@@ -13,12 +13,15 @@ import {commitments} from './cap_adjustments.js';
 export const NEXT_SEASON_LEAVES_OUT='Rookies, new contracts and cut penalties aren’t included.';
 const num=v=>Number.isFinite(v)?v:null;
 const DAY=86400000,STATUS={ROSTER:'active',INJURED_RESERVE:'ir',TAXI_SQUAD:'taxi'};
-/** The limit binds from the first day of the Free Agent Auction to the end of the title game's week. null when those dates aren't known. */
+/** The limit binds from the first day of the Free Agent Auction to the end of the title game's week. null when those dates aren't known,
+ *  and once the next season's auction has opened: this season's data can't say then. */
 export function ceilingApplies(snapshot,season,day=snapshot.snapshotDate){
  const start=key=>snapshot.calendar?.rows?.find(r=>r.season===season&&r.key===key)?.start??null;
  if(season>snapshot.season)return false;
  const opens=start('freeAgentAuction'),finals=start('finals');
  if(!day||!opens||!finals)return null;
+ const again=snapshot.calendar.rows.find(r=>r.season===season+1&&r.key==='freeAgentAuction')?.start;
+ if(again&&day>=again)return null;
  return day>=opens&&Date.parse(day)<=Date.parse(finals)+4*DAY;
 }
 /** Contracts in the shape the yearly totals need. */
