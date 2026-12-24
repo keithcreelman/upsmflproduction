@@ -12,7 +12,7 @@ import {Segmented} from '../controls/controls.js';
 import {PhotosOption} from '../player/browse.js';
 import {projectedNote} from '../player/parts.js';
 import {currentWeek,lastWeek,isFinal,lineupsOf,fname} from '../league/season_model.js';
-import {Brackets} from '../league/brackets.js';
+import {Playoffs} from '../game_day/playoffs/playoffs.js';
 import {teamWeek,WeekPicker,Stakes} from '../game_day/matchup.js';
 import {weekModel,kickoffText,POSITIONS} from '../game_day/week_model.js';
 import {ScoreBand,PinnedScores,ScoresNotice} from '../game_day/score_band.js';
@@ -63,7 +63,7 @@ export function VerifiedGameDay(snapshot,id,area,state,set){
  };
  const answered=(n,a)=>extra.get(keyOf(n,a))??(extra.has(keyOf(n,a))?read(n,a):null);
  function view(){
-  if(area==='Playoffs')return [Brackets(snapshot,id),About(null)];
+  if(area==='Playoffs')return [Playoffs(snapshot,id),About(null)];
   const rosters=read('rosters'),games=read('games',{week}),model=weekModel({snapshot,week,rosters:rosters?.data??null,games:games?.data??null}),mine=teamWeek(snapshot,id,week),me=model.team(id);
   const opponents=model.opponents(id),opponent=opponents.includes(state.opponent)?state.opponent:opponents[0]??null,facts={allowed:read('allowed')?.data??null,notes:read('gameNotes',{week})?.data??null};
   const picker=WeekPicker(snapshot,week,last,(w,focus)=>set({week:w,opponent:null,open:null},focus),model.scores.state==='none'),redraw=focus=>draw(focus);

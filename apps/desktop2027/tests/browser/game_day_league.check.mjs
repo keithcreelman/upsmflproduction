@@ -41,9 +41,9 @@ test('Game Day and League: current week, section addresses, slots, brackets, sta
   assert.equal(await page.getByText(/^Game \d of \d$/).count(),games.length);
   assert.equal(await page.locator('.gd-slots tbody tr').filter({has:page.locator('.gd-player')}).count(),18);
   await page.locator('.gd-slots').getByRole('button',{name:/^Sample QB 2 0/}).click();await page.locator('.pp-dock').waitFor();await page.keyboard.press('Escape');assert.equal(await page.locator('.pp-dock').count(),0);
-  await page.getByRole('link',{name:'Playoffs',exact:true}).press('Enter');await page.locator('.bk-side').first().waitFor();
+  await page.getByRole('link',{name:'Playoffs',exact:true}).press('Enter');await page.locator('.po').waitFor();
   assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Playoffs');
-  assert.equal(await page.locator('.bk-side').count(),2);assert.equal(await page.locator('.bk-mine').count(),2);assert.ok(await page.getByText('Winner of game 3',{exact:true}).first().isVisible());
+  await page.locator('.po-yours').waitFor();assert.equal(await page.locator('.po-switch button').count(),2,'both brackets');assert.ok(await page.getByRole('heading',{name:/stakes/i}).first().isVisible());
   await page.goBack();await page.locator('#gd-week').waitFor();assert.equal(await page.locator('.kit-tabs [aria-current="page"]').innerText(),'My Matchups');assert.equal(await page.locator('#gd-week').inputValue(),'14','the chosen week is kept');
   await page.goto(base+'/#/league/standings');await page.locator('.lg-overall').waitFor();const seeds=page.locator('.lg-overall td[data-column="order"]');
   assert.deepEqual((await seeds.allInnerTexts()).map(x=>x.trim()),['1','2','3','4','5','6','H1','H2','H3','H4','H5','H6']);
@@ -179,7 +179,10 @@ test('A game being played reads the same on Game Day, League scores and the brac
    await page.evaluate(async({ids})=>{const now=await import('/js/data/league_now.js'),at=Date.now(),score={[ids[2]]:175,[ids[1]]:167.5,[ids[4]]:20};
     now.setLeague({...now.BUILT_LEAGUE,live:{teams:at,week:at},notUpdated:{},liveWeek:{week:16,readAt:at,teams:ids.map(franchiseId=>({franchiseId,started:franchiseId in score,points:score[franchiseId]??null,playing:1,toPlay:3}))}});},{ids});
    await to('game-day','.gd-band');const band=await page.locator('.gd-band').innerText();assert.match(band,/175\.0/);assert.match(band,/167\.5/);assert.match(band,/in progress/i);
-   for(const route of ['game-day/playoffs','league/standings/playoff-picture']){await to(route,'.bk-side');const mine=await page.locator('.bk-mine').filter({hasText:'Game 3'}).first().innerText();assert.match(mine,/175\.0/,route);assert.match(mine,/167\.5/,route);
+   {await to('game-day/playoffs','.po-band');const text=await main.innerText();assert.match(text,/Week 16 is live\. Nothing is final\./);assert.doesNotMatch(text,/Winner of game 3/);
+    const game=async id=>(await page.locator('[data-game="'+id+'"]').first().innerText()).replace(/\s+/g,' '),mine=await game('championship-g3');assert.match(mine,/Semifinal Live/);assert.match(mine,/175\.0/);assert.match(mine,/167\.5/);assert.match(await page.locator('.po-yours').innerText(),/175\.0–167\.5\s+Leading .* by 7\.5 · live/);
+    assert.match(await game('championship-final'),/Set after Week 16/);assert.equal(await page.locator('.po-side .po-won').count(),4,'only Round 1 has winners');assert.match(await game('championship-g4'),/Not started.*Not started/);await clean('game-day/playoffs');}
+   for(const route of ['league/standings/playoff-picture']){await to(route,'.bk-side');const mine=await page.locator('.bk-mine').filter({hasText:'Game 3'}).first().innerText();assert.match(mine,/175\.0/,route);assert.match(mine,/167\.5/,route);
     const text=await main.innerText();assert.match(text,/Week 16 · in progress/i);assert.doesNotMatch(text,/Week 16 · (?:this week|final)/i);assert.match(text,/175\.0 to 167\.5 so far/);assert.equal(await page.locator('.bk-side .bk-won').count(),4,'only Round 1 has winners');await clean(route);}
    await to('league/scores-and-schedule','.lg-scoretable');const row=id=>page.locator('.lg-scoretable tbody tr').filter({hasText:id});
    const names=await page.evaluate(async ids=>{const {franchiseById}=await import('/js/data/sim_franchises.js');return ids.map(i=>franchiseById(i).name);},ids);
@@ -216,7 +219,7 @@ test('Regular season connected: this week’s scores on every page that has them
    await page.addInitScript(t=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme:t,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
    await page.goto(base+'/#MFL_USER_ID='+encodeURIComponent(SIGN_IN));await page.waitForFunction(()=>/updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
    const to=async hash=>{await page.evaluate(x=>{location.hash=x;},hash);await page.waitForFunction(()=>window.__upsReady===true);return page.locator('main').innerText();};
-   for(const hash of ['#/home',...PAGES,'#/statistics','#/players','#/front-office','#/help']){const text=await to(hash);assert.doesNotMatch(text,/Round 1|undefined|NaN|Week 0|Weeks 1–0|Weeks 1 to 0/,week+' '+hash);assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[],week+' '+hash);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),week+' '+hash);}
+   for(const hash of ['#/home',...PAGES,'#/statistics','#/players','#/front-office','#/help']){const text=await to(hash);assert.doesNotMatch(text,/(?<!rookie draft, )Round 1|undefined|NaN|Week 0|Weeks 1–0|Weeks 1 to 0/,week+' '+hash);assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[],week+' '+hash);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),week+' '+hash);}
    const home=await to('#/home');assert.match(home,new RegExp('Week '+week));assert.match(home,/41\.5/);assert.match(home,/Live · as of/);assert.match(await to('#/game-day'),/41\.5/);assert.equal(await page.locator('#gd-week').inputValue(),String(week));
    // a starter changed but not sent, then half a minute goes by and the score moves
    await to('#/game-day/lineup');const pick=page.locator('.gd-pick').first();await pick.waitFor();const slot=await pick.getAttribute('id');await pick.click();await page.locator('.gd-options button').first().click();await page.locator('#gd-review').waitFor();const staged=await page.locator('.gd-staged').innerText();assert.match(staged,/In: /);

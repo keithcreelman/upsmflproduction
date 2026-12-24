@@ -81,6 +81,14 @@ test('UPS Center issues: owner names reach one file only, the stamp pins it, and
  const bad=structuredClone(articles);bad.issues[0].sections[0].body=[['script',0,'x']];
  inTemp(d=>assert.throws(()=>buildCandidate(APP,d,sample(),{...options,articles:bad}),/refused/));
 }));
+test('past playoffs: owner names reach one file only, and the stamp pins it',()=>inTemp(dir=>{
+ const history={through:2025,season:2026,teams:{},seasons:[{season:2010,champion:{franchiseId:'0008',owner:'Sample Owner',titles:[2010]}}]},r=buildCandidate(APP,dir,sample(),{...options,history});
+ assert.match(r.stamp.historySha256,/^[0-9a-f]{64}$/);
+ const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):[path.join(d,e.name)]);
+ assert.deepEqual(walk(dir).filter(f=>fs.readFileSync(f).includes('Sample Owner')).map(f=>path.relative(dir,f)),['js/data/playoffs_history.js']);
+ assert.throws(()=>verifyCandidate(APP,dir,sample(),options),/differ/);
+ assert.match(fs.readFileSync(path.join(APP,'src/data/playoffs_history.js'),'utf8'),/PLAYOFF_HISTORY = null/);
+}));
 test('existing A2 deploy refuses candidate even with execute flag; unknown extra files fail reconstruction',()=>inTemp(dir=>{
  const snapshot=sample();buildCandidate(APP,dir,snapshot,options);
  const w=makeWorld();
