@@ -2,7 +2,7 @@
 // Every button goes through startAction (kit/act.js): it checks, shows the review, and holds the only way to send.
 import {h} from '../../lib/dom.js';
 import {Button} from '../controls/controls.js';
-import {DataTable} from '../table/table.js';
+import {table} from './desk.js';
 import {moneyExact} from '../../format/index.js';
 import {Name,Chip,field,block} from './parts.js';
 import {startAction,canStart,actionNote,askLeague} from '../kit/act.js';
@@ -69,10 +69,9 @@ function OnePlayer(team,selected,onSelect,open,onAnswer){
  let id=rows.some(r=>r.id===selected)?selected:(rows.find(r=>r.todo?.tone==='act')??rows[0]).id;
  const draw=()=>{
   const r=rows.find(x=>x.id===id);
+  const actionCell=a=>{const go=a.state==='now'?starts(r,a,team.season):[],more=a.state==='closed'?null:MORE[a.key];return go.length||more?h('span',{class:'fo-go'},go.map(x=>Button({label:x.label,variant:'sm',disabled:!canStart(team.franchiseId),describedBy:'fo-send-note',onClick:e=>startAction({id:x.id,args:x.args,estimate:x.estimate,opener:e.currentTarget})})),more?h('span',{'data-view':more[0]},Button({label:more[1],variant:'sm',onClick:()=>open(more[0],r.id)})):null):h('span',{class:'muted'},a.say?a.say:a.state==='closed'?'The league says no':a.state==='now'?'Price not available':'Not open yet');};
   out.replaceChildren(h('p',{class:'fo-one-who'},Name(r,{pos:true}),h('span',{class:'muted'},r.contract?r.words+' · ends after '+r.end:'Contract not available')),
-   r.actions.length?DataTable({caption:'What you can do with '+r.name,tableClass:'dt-text fo-wide',rows:r.actions,columns:[
-    {key:'label',label:'Move',id0:true,render:a=>h('strong',null,a.label)},{key:'when',label:'When',render:a=>h('span',null,a.state==='now'?'Now':a.state==='closed'?'Not open now':'Later',a.when?h('small',{class:'muted gd-block'},a.when):null)},
-    {key:'detail',label:'What it costs or does'},{key:'go',label:'Action',render:a=>{const go=a.state==='now'?starts(r,a,team.season):[],more=a.state==='closed'?null:MORE[a.key];return go.length||more?h('span',{class:'fo-go'},go.map(x=>Button({label:x.label,variant:'sm',disabled:!canStart(team.franchiseId),describedBy:'fo-send-note',onClick:e=>startAction({id:x.id,args:x.args,estimate:x.estimate,opener:e.currentTarget})})),more?h('span',{'data-view':more[0]},Button({label:more[1],variant:'sm',onClick:()=>open(more[0],r.id)})):null):h('span',{class:'muted'},a.say?a.say:a.state==='closed'?'The league says no':a.state==='now'?'Price not available':'Not open yet');}}]})
+   r.actions.length?table('What you can do with '+r.name,[['Move','l'],['When','l'],['What it costs or does','l wrap'],['Action','l']],r.actions.map(a=>[h('strong',null,a.label),[a.state==='now'?'Now':a.state==='closed'?'Not open now':'Later',a.when?h('small',{class:'gd-block'},a.when):null],a.detail,actionCell(a)]),{stack:true,cls:'fo-top'})
     :h('p',{class:'muted'},'His contract isn’t available, so his options can’t be listed.'));
  };
  // the league's own prices and limits, for the player being looked at

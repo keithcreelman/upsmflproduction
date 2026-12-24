@@ -10,13 +10,14 @@ import { syncLeagueClock, onLeagueClock } from './league_clock.js';
 import { waiversFrom } from './answers.js';
 import { blockFrom, threeFrom } from './market_reads.js';
 import { contractsFrom, depthFrom } from './player_reads.js';
+import { logRows } from '../data/contract_log.js';
 import { seasonGames, pointsAllowed, gameNotes, STAT_GROUPS } from '../data/player_stats.js';
 const MIN = 60 * 1000;
 export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contracts: 5 * MIN, adjustments: 5 * MIN, nextSeason: 10 * MIN, schedule: 6 * 60 * MIN, scores: 5 * MIN,
   laterLineups: 5 * MIN, liveScores: MIN, standings: 10 * MIN, players: 6 * 60 * MIN, transactions: 5 * MIN, injuries: 5 * MIN, games: 5 * MIN, gameNotes: 30 * MIN, myBids: 2 * MIN, projections: 30 * MIN, allScores: 60 * MIN,
   tradeBlock: 5 * MIN, threeTeam: MIN,   // every team's trade block; the three-team trades this owner is part of
   // the league's own answers (answers.js): "unavailable" until the league server has them, and asked only by the page that needs one
-  myOffers: MIN, addsNow: MIN, cutPrices: 5 * MIN, extensionTerms: 5 * MIN, midYear: 5 * MIN, restructures: 5 * MIN, deadlines: 60 * MIN,
+  myOffers: MIN, addsNow: MIN, cutPrices: 5 * MIN, extensionTerms: 5 * MIN, midYear: 5 * MIN, restructures: 5 * MIN, deadlines: 60 * MIN, contractLog: 30 * MIN,
   // one player's page: who he is, his earlier seasons, his weekly statistics, everyone's season statistics at his position, the NFL schedule and what defenses allow
   playerBio: 6 * 60 * MIN, playerBios: 6 * 60 * MIN, playerSeasons: 6 * 60 * MIN, pastContracts: 6 * 60 * MIN, nflDepth: 30 * MIN, playerBox: 30 * MIN, positionPool: 60 * MIN, nflGames: 30 * MIN, allowed: 60 * MIN });
 const OWN = ['myOffers', 'addsNow', 'cutPrices', 'extensionTerms', 'midYear', 'restructures', 'deadlines', 'nextSeason'];
@@ -234,6 +235,9 @@ export function createReads({ phone, now = Date.now }) {
     // Contracts from earlier seasons, and the NFL team's depth chart. This site's door doesn't pass either yet, so both answer "unavailable" today.
     pastContracts: async (args) => { if (!/^\d{1,9}$/.test(args.playerId ?? '')) return noPlayer; const r = await phone.read('/api/player-bundle', { pid: args.playerId }).catch(() => null);
       return r?.status === 200 ? shaped({ state: 'ok', data: r.body }, (d) => contractsFrom(d, args.playerId, Number(phone.cfg.season))) : { state: 'error', error: r ? `HTTP ${r.status}` : 'No answer' }; },
+    // The league's record of contract moves. The league server has no owner-readable answer for it yet, so this is "unavailable" today.
+    contractLog: async () => { const r = await phone.read('/api/read/contract-log', { season: phone.cfg.season }).catch(() => null);
+      return r?.status === 200 ? shaped({ state: 'ok', data: r.body }, (d) => ({ season: known(d.season), readAt: now(), rows: logRows(d) })) : { state: 'error', error: r ? `HTTP ${r.status}` : 'No answer' }; },
     nflDepth: async (args) => { if (!/^[A-Z]{2,3}$/.test(args.team ?? '')) return noPlayer; const r = await phone.read('/api/nfl-depth', { team: args.team, season: phone.cfg.season }).catch(() => null);
       return r?.status === 200 ? shaped({ state: 'ok', data: r.body }, (d) => depthFrom(d, args.team)) : { state: 'error', error: r ? `HTTP ${r.status}` : 'No answer' }; },
     playerBox: async (args, force) => (args.playerId == null ? noPlayer : shaped(await loader.loadWeeklyBox(args.playerId, force), (d) => ({ through: known(d.box_through_week), weeks: d.weeks.map((w) => ({ week: known(w.week), box: w.box ?? null })) }))),

@@ -13,6 +13,7 @@ import { WORDS, NTH, chargesFor, chargeList } from './league_facts.js';
 import { plural } from '../../format/index.js';
 import { signed, facts } from './parts.js';
 import { AREA, H, Choice, NameLink, button, moveWords, small, table, words, known, usd } from './desk.js';
+import { Rulings, OwedPicks } from './rulings.js';
 import { showCuts } from './contracts_table.js';
 
 export function adjustmentWords(item) {
@@ -29,7 +30,7 @@ function Charged(d) {
     DataTable({ caption: `${season} cap adjustments`, tableClass: 'dt-text fo-wide', rows: listed.items, foot: { posted: 'Total', amount: signed(listed.total) }, columns: [{ key: 'posted', label: 'Posted', render: (r) => (r.posted ? dayLabel(r.posted) : h('span', { class: 'muted' }, 'Not recorded')) }, { key: 'category', label: 'Type', render: (r) => WORDS[r.category] }, { key: 'what', label: 'Detail', render: adjustmentWords }, { key: 'amount', label: 'Amount', num: true, render: (r) => signed(r.amount) }] }),
     h('p', { class: 'muted cap' }, `The total matches MFL. ${says ?? ''}`), cuts.length ? h('p', { class: 'muted cap' }, 'The contracts at the time of these cuts aren’t on record here.') : null]
     : [facts([['Total', signed(cap.adjustments), says]]), StatePanel({ kind: 'unavailable', title: listed ? 'The entries don’t add up to MFL’s total' : 'The separate entries aren’t available here yet', body: listed ? 'They are hidden until they match.' : 'The total is MFL’s salary total for your team, less your salaries. MFL lists each entry.' })],
-  H('Rulings and owed picks'), StatePanel({ kind: 'unavailable', title: 'Not available here yet', body: 'This doesn’t mean there are none.' }));
+  Rulings(d));
 }
 /** What next season's cap already carries: the league's own list when it can be read, otherwise the cuts that lead to it. */
 function Ahead(d) {
@@ -49,8 +50,8 @@ function League(d) {
   const { season } = d.team, teams = allTeams(d.snapshot, SIM_FRANCHISES.map((f) => f.id)), kinds = ['Cut Penalty', 'Traded Salary', 'FA Auction Fine', 'Rounding', 'Other'], known_ = d.snapshot.adjustments?.teams?.length;
   const cell = (id, k) => { const l = listedFor(d.snapshot, id)?.items.filter((r) => r.category === k) ?? []; return l.length ? usd(sum(l)) : '–'; }, total = (l) => (l.some((v) => v === null) ? 'Not known' : usd(l.reduce((a, v) => a + v, 0)));
   const row = (t) => ({ class: t.franchiseId === d.me ? 'is-mine' : null, cells: [d.teamOf(t.franchiseId), ...(known_ ? kinds.map((k) => cell(t.franchiseId, k)) : []), h('b', null, t.cap.adjustments === null ? 'Not known' : usd(t.cap.adjustments)), d.D.booked[t.franchiseId] == null ? small('Not known') : words(d.D.booked[t.franchiseId])] });
-  return [table('Adjustments for every team', [['Team', 'l'], ...(known_ ? kinds.map((k) => WORDS[k]) : []), `${season} total`, `Charged to ${d.next}`], [...teams.map(row), { class: 'fo-total', cells: ['The whole league', ...(known_ ? kinds.map((k) => usd(teams.reduce((a, t) => a + sum(listedFor(d.snapshot, t.franchiseId)?.items.filter((r) => r.category === k) ?? []), 0))) : []), total(teams.map((t) => t.cap.adjustments)), ''] }]),
-    h('p', { class: 'muted' }, `A minus sign gives a team more room.${known_ ? '' : ' The separate kinds aren’t available here yet.'} The league shows each owner only their own ${d.next} charges for now.`)];
+  return [table('Adjustments for every team', [['Team', 'l'], ...(known_ ? kinds.map((k) => WORDS[k]) : []), `${season} total`, `Charged to ${d.next}`], [...teams.map(row), { class: 'fo-total', cells: ['The whole league', ...(known_ ? kinds.map((k) => usd(teams.reduce((a, t) => a + sum(listedFor(d.snapshot, t.franchiseId)?.items.filter((r) => r.category === k) ?? []), 0))) : []), total(teams.map((t) => t.cap.adjustments)), ''] }], { stack: true }),
+    h('p', { class: 'muted' }, `A minus sign gives a team more room.${known_ ? '' : ' The separate kinds aren’t available here yet.'} The league shows each owner only their own ${d.next} charges for now.`), OwedPicks(d)];
 }
 export function AdjustmentsTab(d) {
   const { league } = d.view;

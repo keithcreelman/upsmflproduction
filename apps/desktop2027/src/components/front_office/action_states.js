@@ -38,7 +38,7 @@ const order = (st) => (a, b) => (st === 'closed' ? b.to - a.to : (a.k === 'tag')
 
 function Used(d) {
   const { season } = d.team, rows = SIM_FRANCHISES.map((f) => { const l = d.of(f.id).lim[0]; return { class: f.id === d.me ? 'is-mine' : null, cells: [f.name, howMany(d.D.used.mym?.[f.id] ?? null), [String(l.loaded), l.unknown ? small(` +${l.unknown} not known`) : null], String(l.three)] }; });
-  return [table('Limits used by every team', [['Team', 'l'], `Mid-year deals, of ${LIM.mym}`, `Loaded now, of ${LIM.loaded}`, `Three years left, of ${LIM.three}`], rows), h('p', { class: 'muted' }, `A contract counts toward the ${LIM.three} only while it has three years left. Rookie contracts never count. Another team’s mid-year deals, and every team’s ${season} restructures, need a league record this page can’t read yet.`)];
+  return [table('Limits used by every team', [['Team', 'l'], `Mid-year deals, of ${LIM.mym}`, `Loaded now, of ${LIM.loaded}`, `Three years left, of ${LIM.three}`], rows, { stack: true }), h('p', { class: 'muted' }, `A contract counts toward the ${LIM.three} only while it has three years left. Rookie contracts never count. Another team’s mid-year deals, and every team’s ${season} restructures, need a league record this page can’t read yet.`)];
 }
 /** open(view, id): opens one of the other views of this section for a player. */
 export function AllActions(d, { open }) {

@@ -16,7 +16,8 @@ import { Notices } from './plan_panel.js';
 import { Saved } from './scenarios.js';
 import { Compare } from './compare_plans.js';
 import { PlanTrade } from './trade_plan.js';
-import { PLAN_PAGES, planHref, table, select, small, words, usd, lo, hi, CAP } from './desk.js';
+import { SpendingTable, LengthTable } from './team_spread.js';
+import { PLAN_PAGES, planHref, Choice, table, select, small, words, usd, lo, hi, CAP } from './desk.js';
 
 const OLD = { 'what-if': 'plan', 'off-season': 'dates', seasons: 'plan', 'compare-teams': 'teams' };   // addresses from earlier versions of this page
 /** The Cap Plan page named in the address. */
@@ -27,11 +28,15 @@ export const PlanNav = (d, page) => { const label = (k, t) => (k === 'saved' && 
 
 /** The most the room could be, which is the room itself when it is known. */
 const most = (v) => hi(v) ?? lo(v);
+const TEAM_VIEWS = [['cap', 'Cap'], ['position', 'By position'], ['length', 'By contract length']];
 function Teams(d) {
+  const view = d.view.teams ?? 'cap', pick = h('div', { class: 'fo-row fo-planbar' }, Choice('What to compare', TEAM_VIEWS, view, (k) => d.show({ teams: k })));
+  const Other = { position: SpendingTable, length: LengthTable }[view];
+  if (Other) return [pick, ...Other(d, allTeams(d.snapshot, SIM_FRANCHISES.map((f) => f.id)))];
   const all = allTeams(d.snapshot, SIM_FRANCHISES.map((f) => f.id)).map((t) => ({ t, z: d.of(t.franchiseId) })).sort((a, b) => most(b.z.room[1]) - most(a.z.room[1])), league = (of) => words(all.reduce((a, x) => add(a, of(x)), 0)), count = (of) => String(all.reduce((a, x) => a + of(x), 0));
   const open = (id) => { openTeam(d, id); location.hash = planHref('contracts'); };
-  return [table('Every team’s cap', [['Team', 'l'], `${d.team.season} room`, `${d.next} room so far`, [h('span', { class: 'sr-only' }, 'Share of the limit left'), 'l'], `Signed for ${d.next}`, `${d.next} salary`, `${d.next} penalties`, 'Rookies', 'Loaded', 'Active', 'IR', 'Taxi'], [...all.map(({ t, z }) => ({ class: t.franchiseId === d.me ? 'is-mine' : null, cells: [h('button', { type: 'button', class: 'fo-nm', 'aria-label': `${d.teamOf(t.franchiseId)}: every contract`, on: { click: () => open(t.franchiseId) } }, d.teamOf(t.franchiseId)), t.cap.room === null ? 'Not known' : usd(t.cap.room), words(z.room[1]), Meter((most(z.room[1]) / CAP) * 100, 'fo-meter'), String(z.lim[1].players), words(z.base[1]), d.D.booked[t.franchiseId] == null ? small('Not known') : words(d.D.booked[t.franchiseId]), small(words(z.rook)), [String(z.lim[1].loaded), z.lim[1].unknown ? small(` +${z.lim[1].unknown} not known`) : null], String(t.counts.active), String(t.counts.ir), String(t.counts.taxi)] })),
-    { class: 'fo-total', cells: ['The whole league', league((x) => x.t.cap.room), league((x) => x.z.room[1]), '', count((x) => x.z.lim[1].players), league((x) => x.z.base[1]), '', '', count((x) => x.z.lim[1].loaded), count((x) => x.t.counts.active), count((x) => x.t.counts.ir), count((x) => x.t.counts.taxi)] }]),
+  return [pick, table('Every team’s cap', [['Team', 'l'], `${d.team.season} room`, `${d.next} room so far`, [h('span', { class: 'sr-only' }, 'Share of the limit left'), 'l'], `Signed for ${d.next}`, `${d.next} salary`, `${d.next} penalties`, 'Rookies', 'Loaded', 'Active', 'IR', 'Taxi'], [...all.map(({ t, z }) => ({ class: t.franchiseId === d.me ? 'is-mine' : null, cells: [h('button', { type: 'button', class: 'fo-nm', 'aria-label': `${d.teamOf(t.franchiseId)}: every contract`, on: { click: () => open(t.franchiseId) } }, d.teamOf(t.franchiseId)), t.cap.room === null ? 'Not known' : usd(t.cap.room), words(z.room[1]), Meter((most(z.room[1]) / CAP) * 100, 'fo-meter'), String(z.lim[1].players), words(z.base[1]), d.D.booked[t.franchiseId] == null ? small('Not known') : words(d.D.booked[t.franchiseId]), small(words(z.rook)), [String(z.lim[1].loaded), z.lim[1].unknown ? small(` +${z.lim[1].unknown} not known`) : null], String(t.counts.active), String(t.counts.ir), String(t.counts.taxi)] })),
+    { class: 'fo-total', cells: ['The whole league', league((x) => x.t.cap.room), league((x) => x.z.room[1]), '', count((x) => x.z.lim[1].players), league((x) => x.z.base[1]), '', '', count((x) => x.z.lim[1].loaded), count((x) => x.t.counts.active), count((x) => x.t.counts.ir), count((x) => x.t.counts.taxi)] }], { stack: true }),
   h('p', { class: 'muted' }, `Room is before rookies, against today’s ${usd(CAP)} limit. It counts signed contracts and penalties already charged to ${d.next}. The league shows each owner only their own penalties, so another team’s room is the most it could be.`)];
 }
 const later = (text) => h('span', { class: 'muted' }, text);

@@ -147,7 +147,7 @@ function actionsFor(row,{s,season,asOf,franchiseId,own,off,squad}){
  else if(c.remainingYears===1&&row.status!=='taxi')add('tag','Tag',ahead&&!(tagDay&&momentDay(asOf)>tagDay.start)?'now':'later',tagBy,tagWords(row.tag)+' Optional.'+(row.tag?.side?' Uses your '+row.tag.side+' tag.':'')+(row.kind==='Extension'&&row.joined?.kind==='trade'?' If his last team extended him, he can be extended but not tagged.':''));
  if(!tag&&c.remainingYears===2)add('extendLater','Extend in '+next,ahead?'now':'later',rookie?'by the '+(next+1)+' rookie extension deadline':'by the '+next+' contract deadline, not set yet',priceWords(row,season));
  const choice=optionOf(row,s,{season,asOf,off});
- if(choice)add('option','Rookie option',choice.state,choice.when,choice.state==='closed'?'The '+choice.last+' contract deadline has passed.':'Adds '+choice.year+' at '+moneyExact(choice.salary)+': his '+choice.last+' salary plus '+moneyExact(RULES.optionRaise)+'. After that year he can still be extended. Optional.',{option:choice});
+ if(choice)add('option','Rookie option',choice.state,choice.when,choice.state==='closed'?'The '+choice.last+' contract deadline has passed.':'Adds '+choice.year+' at '+moneyExact(choice.salary)+': his '+choice.last+' salary plus '+moneyExact(RULES.optionRaise)+'. After that year he can still be extended. Optional.',{option:choice,...(choice.state==='closed'?{say:'Deadline passed'}:{})});
  if(!tag&&!/^Rookie/.test(c.contractStatus)&&row.status!=='taxi'&&canMove(row.nextYears))add('restructure','Restructure in '+off.season,off.open?'now':'later',off.open?closes:opens,'Moves salary between '+off.season+' and '+row.end+'. The total stays the same.');
  return list;
 }

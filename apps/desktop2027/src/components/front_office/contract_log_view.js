@@ -1,0 +1,33 @@
+// Contract moves in Activity & History: extensions, tags, restructures, mid-year deals and auction contracts, as the league recorded them.
+// The league's own answer is used when this copy can ask for it; otherwise the copy kept with this version, with the day it was read.
+import { h } from '../../lib/dom.js';
+import { CONTRACT_LOG } from '../../data/contract_log_2026.js';
+import { KINDS, CONTRACT_SEASON, unpackRow, nowDiffers } from '../../data/contract_log.js';
+import { easternDay } from '../../data/cap_team.js';
+import { day } from '../../data/planner.js';
+import { heldRead } from '../kit/act.js';
+import { typeWords } from './deals.js';
+import { small, usd } from './desk.js';
+
+const kept = CONTRACT_LOG.rows.map(unpackRow);
+/** {rows, readAt, live} for this season, or null when there is no record for the league on screen. */
+export function contractLog(d) {
+  const { season } = d.team, live = heldRead('contractLog')?.data, said = live?.season === season ? { rows: live.rows, readAt: live.readAt, live: true } : null;
+  const log = said ?? (CONTRACT_LOG.season === season ? { rows: kept, readAt: Date.parse(CONTRACT_LOG.readAt), live: false } : null);
+  return log && log.rows.some((r) => d.player(r.player)) ? log : null;   // a league none of these players is in has no record here
+}
+const years = (list, season) => list.map((v, i) => `${usd(v)} in ${season + i}`).join(', ');
+const terms = (c, season) => (c ? `${c.type ? `${typeWords(c.type)}. ` : ''}${years(c.years, season)}` : 'Not recorded');
+/** The entries, in the shape the list of moves uses. */
+export const contractMoves = (log) => log.rows.map((r) => ({ at: r.at, kind: r.kind, franchiseId: r.team, added: [`p${r.player}`], removed: [], contract: r }));
+export function contractWords(d, r, log, name) {
+  const now = d.snapshot.contracts?.rows?.find((c) => c.playerId === r.player) ?? null, { season } = d.team;
+  return [h('div', null, name), h('dl', { class: 'fo-was' }, h('div', null, h('dt', null, 'Before'), h('dd', null, terms(r.was, season))), h('div', null, h('dt', null, 'After'), h('dd', null, terms(r.now, season)))),
+    r.void ? h('div', null, h('b', null, 'Taken back.'), ' This never took effect.') : null,
+    nowDiffers(r, log.rows, now) ? small(`MFL shows ${years(now.salarySchedule.slice(0, now.remainingYears), season)} now. The two don’t match.`) : null];
+}
+export function logNote(d, log) {
+  const { season } = d.team; if (!log) return 'Extensions, tags, restructures and mid-year deals aren’t in this list: the league’s contract record isn’t available here. A player’s History shows what is known.';
+  return `Contract moves are from the league’s record, read ${day(easternDay(log.readAt / 1000))}${log.live ? '' : '. Newer ones aren’t here yet: this page isn’t connected to that record'}. ${season === CONTRACT_SEASON ? `${d.teamOf('0008')}’s practice entries from before June 6 are left out. ` : ''}Contract moves before ${CONTRACT_SEASON} aren’t listed here.`;
+}
+export const CONTRACT_KINDS = KINDS;
