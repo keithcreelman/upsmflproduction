@@ -23,6 +23,10 @@
   <div id="fo-dryrun-banner" class="fo-dryrun-banner" hidden>
     🧪 <strong>DRY-RUN MODE</strong> — submissions hit the worker with <code>dry_run: 1</code>; no MFL writes, Discord routes to test channel, D1 audit rows flagged.
   </div>
+  <div id="fo-season-banner" class="fo-cap-warning-banner" role="alert" hidden>
+    ⚠️ <strong>Season unknown</strong> — couldn’t tell which season is active, so nothing is loaded and no moves can be made here. Nothing was changed.
+    <button type="button" class="btn small" id="fo-season-retry">Try again</button>
+  </div>
   <div id="fo-cap-warning-banner" class="fo-cap-warning-banner" hidden>
     ⚠️ <strong>Earned / Drop Pen unavailable</strong> — could not reach the worker's authoritative <code>/api/cap-penalty/preview</code>. Those columns show <code>—</code> rather than a guessed number. Reload to retry.
   </div>
@@ -328,6 +332,6 @@
 <script src="../../shared/bye_planner.js?v=2026.11.13.1"></script>
 <script src="fo_hub.js?v=2026.11.13.1"></script>
 <script src="fo_roster.js?v=2026.11.14.1"></script>
-<script src="front_office.js?v=2026.12.23.v1.41.8"></script>
+<script src="front_office.js?v=2026.12.23.v1.41.9"></script>
 </body>
 </html>
