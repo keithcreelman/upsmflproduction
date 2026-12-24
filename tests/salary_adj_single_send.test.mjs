@@ -123,7 +123,7 @@ test("MFL never got it (timeout): it waits for a person. The person's say-so sen
   }
 });
 
-const REFUSALS = [{ text: "<error>Not allowed</error>" }, { status: 403, text: "no" }, { status: 429, text: "slow down" }, { status: 400, text: "" }];
+const REFUSALS = [{ text: "<error>Not allowed</error>" }, { text: "<error>Commissioner can not impersonate another franchise with lockout on.</error>" }, { status: 403, text: "no" }, { status: 429, text: "slow down" }, { status: 400, text: "" }];
 test("MFL refuses: the claim is parked, not freed. After ten minutes, if the list still doesn't show it, it goes once", async () => {
   for (const name of NAMES) for (const no of REFUSALS) {
     const { S, db, env, want } = fresh(name, { onSend: (n) => (n === 1 ? { apply: false, ...no } : { lag: true }) }), b = want - S.rows, what = `${name} ${no.status || 200}`;
@@ -139,8 +139,8 @@ test("MFL refuses: the claim is parked, not freed. After ten minutes, if the lis
 
 test("a refused charge that is taken up again: 20 orders of six runs, a second refusal waits again, and a send that never happened leaves it parked", async () => {
   for (const name of NAMES) {
-    for (let s = 1; s <= 20; s++) { reseed(s); const x = fresh(name, { onSend: (n) => (n === 1 ? { apply: false, text: "<error>no</error>" } : {}) }); await x.S.send(x.env); minutes(11); await Promise.all(Array.from({ length: 6 }, () => x.S.send(x.env))); t.equal(total(), x.want, `${name} order ${s}`); t.equal(x.S.unposted(x.db), 0); }
-    const { S, db, env, want } = fresh(name, { onSend: (n) => (n <= 2 ? { apply: false, text: "<error>no</error>" } : {}) });
+    for (let s = 1; s <= 20; s++) { reseed(s); const x = fresh(name, { onSend: (n) => (n === 1 ? { apply: false, text: "<error>Not allowed</error>" } : {}) }); await x.S.send(x.env); minutes(11); await Promise.all(Array.from({ length: 6 }, () => x.S.send(x.env))); t.equal(total(), x.want, `${name} order ${s}`); t.equal(x.S.unposted(x.db), 0); }
+    const { S, db, env, want } = fresh(name, { onSend: (n) => (n <= 2 ? { apply: false, text: "<error>Not allowed</error>" } : {}) });
     await S.send(env); minutes(11); const parked = records(db);
     db.after = (sql) => { if (/^\s*(UPDATE|INSERT)/i.test(sql)) H.M.list = "down"; }; await S.send(env); db.after = null; H.M.list = "ok"; t.equal(H.M.sends.length, 1, name); t.equal(records(db), parked, `${name}: as it was`);
     await S.send(env); t.equal(H.M.sends.length, 2, name); for (const w of [5, 4]) { minutes(w); await S.send(env); } t.equal(H.M.sends.length, 2, `${name}: refused again, waits again`);
@@ -148,11 +148,11 @@ test("a refused charge that is taken up again: 20 orders of six runs, a second r
   }
 });
 
-const SOME = { "OK beside an error": "<status>OK</status><error>row 2 is not valid</error>", "OK beside an error, JSON": '{"status":"OK","error":{"$t":"row 2 is not valid"}}', "an error alone": "<error>row 2 is not valid</error>" };
+const SOME = { "OK beside an error": "<status>OK</status><error>row 2 is not valid</error>", "OK beside an error, JSON": '{"status":"OK","error":{"$t":"row 2 is not valid"}}', "an error alone": "<error>row 2 is not valid</error>", "a refusal, but it did apply one": "<error>Not allowed</error>", "HTTP 403, but it did apply one": 403 };
 test("MFL applied part of the batch, answered with an error, and its list lags: nothing is sent twice, whenever the list catches up", async () => {
   for (const name of NAMES) for (const [what, text] of Object.entries(SOME)) for (const late of [false, true]) {
     const { S, db, env, want } = fresh(name), label = `${name}: ${what}, list catches up ${late ? "after" : "before"} the wait`, b = want - S.rows;
-    H.M.onSend = (n, rows) => { if (n > 1) return {}; H.M.late.push(rows[0]); return { apply: false, text }; };
+    H.M.onSend = (n, rows) => { if (n > 1) return {}; H.M.late.push(rows[0]); return text === 403 ? { apply: false, status: 403, text: "" } : { apply: false, text }; };
     await S.send(env); const ids = S.ids(db);
     for (const w of [1, 4]) { minutes(w); await S.send(env); }
     if (late) minutes(20);
@@ -160,16 +160,80 @@ test("MFL applied part of the batch, answered with an error, and its list lags: 
     for (const w of [0, 5, 5]) { minutes(w); if (total() < want) await S.send(env, missing(name)); }
     TABLE.push([name, `part applied, ${what}, list ${late ? "20 min late" : "late"}`, "≤ " + want, total()]);
     t.equal(new Set(charged()).size, total(), `${label}: no row twice`); t.ok(total() <= want, label);
-    // An error alone: the rest go by themselves (the rounding is one claim, so a person decides). Beside an OK: a person decides.
-    if (what === "an error alone" && name !== "rounding") t.equal(total(), want, `${label}: the rest went after the wait`); else t.equal(total(), b + 1, `${label}: the rest wait for a person`);
+    t.equal(total(), b + 1, `${label}: the rest wait for a person`);
     if (total() < want) await S.send(env, { reviewed_ids: ids, ...S.force, ...missing(name) });
     await S.send(env); t.equal(total(), want, label); t.equal(S.unposted(db), 0, `${label}: every charge is recorded`);
   }
 });
 
+// Not a clear refusal of the whole request, whatever it sounds like.
+const VAGUE = { ...Object.fromEntries(["busy", "row 2 is not valid", "no", "Invalid data", "Not allowed right now, try again later", "Not authorized: request timed out", "Service unavailable, access denied", "Internal error: not permitted", "Unexpected error, commissioner required",
+  "Row 2 not allowed", "Franchise 0002 is not allowed", "This amount is not allowed", "Some charges were not allowed"].map((x) => [x, { text: `<error>${x}</error>` }])),
+  "JSON, busy": { text: '{"error":{"$t":"busy"}}' }, "no error element": { text: "Not allowed" }, "400 about a row": { status: 400, text: "<error>row 2 is not valid</error>" }, "403 with an OK": { status: 403, text: "<status>OK</status>" },
+  ...Object.fromEntries([302, 402, 406, 408, 409, 410, 418, 423, 425, 431, 451, 499, 500, 502, 503].map((x) => [`HTTP ${x}`, { status: x, text: "<error>Not allowed</error>" }])) };
+test("any other error or status: held at 10, 11 and 60 minutes, shown as needing a person, and only the person's say-so sends it, once", async () => {
+  for (const name of NAMES) for (const [what, how] of Object.entries(VAGUE)) {
+    const { S, db, env, want } = fresh(name, { onSend: (n) => (n === 1 ? { apply: false, ...how } : {}) }), b = want - S.rows, label = `${name}: ${what}`;
+    const r = await S.send(env), ids = S.ids(db); t.notEqual(r.json.ok, true, `${label}: not a success`); t.equal(r.json.needs_check.length, S.rows, label); t.ok(r.json.needs_check.every((x) => x.reason === "outcome_unknown"), label);
+    if (/<error/.test(how.text)) { const i = r.json.import || r.json.mfl_import; if (i && "ok" in i) t.equal(i.ok, false, `${label}: the import isn't called ok`); t.equal((r.json.posted_rows || (Array.isArray(r.json.posted) ? r.json.posted : [])).length, 0, `${label}: no row is listed as posted`); }
+    for (const w of [10, 1, 49]) { minutes(w); ERR.length = 0; const again = await S.send(env); t.equal(H.M.sends.length, 1, `${label}: held`); t.match(again.text, /outcome_unknown/, label); if (!S.manual) t.ok(ERR.some((e) => /need a person/.test(e)), `${label}: said out loud`); }
+    await S.send(env, { reviewed_ids: ["someone_else"], ...S.force }); t.equal(total(), b, label);
+    await Promise.all([S.send(env, { reviewed_ids: ids, ...S.force }), S.send(env, { reviewed_ids: ids, ...S.force })]); t.equal(total(), want, label); t.equal(S.unposted(db), 0, label);
+  }
+});
+
+test("a refusal one row of which is on MFL: the rest are held. Known at once when the list shows it, and from the run that first sees it when the list lags", async () => {
+  for (const name of NAMES) for (const no of [{ status: 403, text: "" }, { text: "<error>Not allowed</error>" }]) for (const late of [0, 6, 12, 60]) {
+    const { S, db, env, want } = fresh(name), b = want - S.rows, label = `${name} ${no.status || 200}, list ${late} min late`;
+    H.M.onSend = (n, rows) => { if (n > 1) return {}; (late ? H.M.late : H.M.adj).push(rows[0]); return { apply: false, ...no }; };
+    const r = await S.send(env), ids = S.ids(db); t.match(r.text, late ? /mfl_refused|mfl_post_failed/ : /outcome_unknown/, label);
+    minutes(late); H.M.catchUp(); for (const w of [0, 11, 60]) { minutes(w); await S.send(env, missing(name)); t.equal(H.M.sends.length, 1, label); t.equal(total(), b + 1, label); }
+    const last = await S.send(env, missing(name)); t.match(last.text, /outcome_unknown/, label);
+    await S.send(env, { reviewed_ids: ids, ...S.force, ...missing(name) }); t.equal(total(), want, label); t.equal(new Set(charged()).size, want, label); await S.send(env); t.equal(S.unposted(db), 0, label);
+  }
+});
+
+test("two refused imports, one of them wrongly: only that one's other charges are held", async () => {
+  at("2026-06-15T16:00:00Z"); newMfl({ onSend: (n) => (n <= 2 ? { apply: false, status: 403, text: "" } : {}) }); const db = newDb(), env = newEnv(db), a = [1, 2].map(() => addDrop(db)); await post(env, CUTS); minutes(1);
+  const b = [1, 2].map(() => addDrop(db)); await post(env, CUTS); t.equal(H.M.sends.length, 2); H.M.adj.push(H.M.sends[1][0]); minutes(12); await post(env, CUTS); await post(env, CUTS);
+  t.deepEqual([...a, ...b].map((k) => drop(db, k).posted_to_mfl), [1, 1, 1, 0]); t.equal(total(), 3); t.match(drop(db, b[1]).posted_explanation, /^sending\|/);
+});
+
+test("a new deployment: every claim keeps its time, ids and text, and a new copy of the worker goes by it", async () => {
+  const again = (await import(`${pathToFileURL(path.resolve(process.env.CAP_CHARGE_WORKER || "worker/src/index.js")).href}?restarted`)).default; t.notEqual(again, H.worker);
+  const STATES = { sending: [{ hang: "after", lag: true }, 1], accepted: [{ lag: true }, 1], refused: [{ apply: false, text: "<error>Not allowed</error>" }, 2], unknown: [{ apply: false, status: 504, text: "" }, 1] };
+  for (const name of NAMES) for (const [state, [how, sends]] of Object.entries(STATES)) {
+    const { S, db, want } = fresh(name, { onSend: (n) => (n === 1 ? how : {}) }), label = `${name}, ${state}`, sent = Date.now();
+    if (how.hang) await abandoned(S.send(newEnv(db))); else await S.send(newEnv(db));
+    const before = records(db), ids = S.ids(db), word = state === "unknown" ? "sending" : state;
+    const kept = name === "cuts" ? drops(db).map((r) => [r.posted_explanation, r.posted_at_utc]) : name === "fines" ? fines(db).map((r) => [r.mfl_adj_note, r.posted_at_utc]) : locks(db).map((l) => [`${JSON.parse(l.details_json).claim}|${l.details_json}`, l.completed_at_utc]);
+    t.ok(kept.length > 0 && kept.every(([note, when]) => note.startsWith(word + "|") && when === new Date(sent).toISOString()), `${label}: ${JSON.stringify(kept).slice(0, 200)}`);
+    const w = H.worker.fetch; H.worker.fetch = (...a) => again.fetch(...a);
+    try {
+      minutes(5); await S.send(newEnv(db)); t.equal(records(db), before, `${label}: untouched by the next run`); t.deepEqual(S.ids(db), ids); minutes(6); await S.send(newEnv(db)); t.equal(H.M.sends.length, sends, label);
+      if (sends === 1) t.equal(records(db), before, `${label}: still held as it was`); else t.equal(total(), want, label);
+    } finally { H.worker.fetch = w; }
+  }
+});
+
+test("clearing out test fines leaves any fine that was sent or isn't settled", async () => {
+  for (const [state, how] of Object.entries({ posted: {}, accepted: { lag: true }, refused: { apply: false, status: 403, text: "" }, unknown: { apply: false, status: 504, text: "" } })) {
+    const { S, db, env } = fresh("fines", { onSend: () => how }); await S.send(env); const sent = fines(db); addFine(db, { fid: "0009" }); addFine(db, { fid: "0010", et_day: "2026-08-20" });
+    const r = await post(env, "/admin/auction/delete-test-nom-fines", { before: "2026-08-01" }); t.equal(r.json.deleted_penalties, 1, r.text); t.equal(r.json.cutoff, "2026-08-01");
+    t.deepEqual(fines(db).filter((f) => f.fid !== "0010"), sent, state); t.equal(fines(db).length, sent.length + 1);
+  }
+});
+
+test("re-pricing a cut for its Discord card doesn't change one that was sent and isn't confirmed", async () => {
+  at("2026-06-15T16:00:00Z"); newMfl({ kickoff: 1788999600, onSend: () => ({ lag: true }) }); const db = newDb(), env = newEnv(db, { DISCORD_DROPS_TEST_CHANNEL_ID: "1" }), priced = () => addDrop(db, { penalty_amount: 777 }), a = priced(); await post(env, CUTS); const b = priced();
+  db.raw.exec("UPDATE ups_drop_events SET pre_drop_contract_status = 'WW', pre_drop_salary = 2000, pre_drop_contract_year = 1, pre_drop_contract_length = 1, pre_drop_contract_info = 'CL 1|TCV 2K|AAV 2K|Y1-2K', pre_drop_taxi = 0");
+  const before = drop(db, a); await post(env, "/admin/drops/post-discord", { recompute: true, repost_ids: [before.id, drop(db, b).id], dry_run: false });
+  for (const k of ["penalty_amount", "penalty_basis", "penalty_exempt", "posted_at_utc", "posted_explanation"]) t.equal(drop(db, a)[k], before[k], k); t.notEqual(drop(db, b).penalty_amount, 777, "an unsent one is re-priced as before");
+});
+
 test("the refusal can't be recorded: the charge waits for a person", async () => {
   for (const name of NAMES) {
-    const { S, db, env, want } = fresh(name, { onSend: (n) => (n === 1 ? { apply: false, text: "<error>no</error>" } : {}) });
+    const { S, db, env, want } = fresh(name, { onSend: (n) => (n === 1 ? { apply: false, text: "<error>Not allowed</error>" } : {}) });
     db.before = (sql, args) => { if (args.some((a) => /^refused\||"claim":"refused"/.test(String(a)))) throw new Error("D1_ERROR: down"); };
     await S.send(env); db.before = null; for (const w of [11, 5, 60]) { minutes(w); await S.send(env); } t.equal(H.M.sends.length, 1, name); t.ok(S.manual || ERR.some((e) => /need a person/.test(e)), name);
     await S.send(env, { reviewed_ids: S.ids(db), ...S.force }); t.equal(total(), want, name);
@@ -178,15 +242,15 @@ test("the refusal can't be recorded: the charge waits for a person", async () =>
 
 test("MFL says it refused, but the list can't be read to confirm it: the claim stays", async () => {
   for (const name of NAMES) {
-    const { S, db, env, want } = fresh(name, { onSend: (n) => { if (n > 1) return {}; H.M.list = "down"; return { text: "<error>odd</error>", lag: true }; } });
+    const { S, db, env, want } = fresh(name, { onSend: (n) => { if (n > 1) return {}; H.M.list = "down"; return { text: "<error>Not allowed</error>", lag: true }; } });
     await S.send(env); H.M.list = "ok"; minutes(5); await S.send(env); minutes(30); await S.send(env);
     t.equal(H.M.sends.length, 1, name); H.M.catchUp(); await S.send(env); t.equal(total(), want, name); if (!S.manual) t.equal(S.unposted(db), 0, name);
   }
 });
 
 test("an 'error' answer for rows MFL did apply: the list decides, nothing is sent again", async () => {
-  for (const name of NAMES) {
-    const { S, db, env, want } = fresh(name, { onSend: () => ({ text: "<error>odd</error>" }) });
+  for (const name of NAMES) for (const how of [{ text: "<error>odd</error>" }, { text: "<error>Not allowed</error>" }, { status: 403, text: "" }]) {
+    const { S, db, env, want } = fresh(name, { onSend: () => how });
     await S.send(env); minutes(5); await S.send(env);
     t.equal(total(), want, name); t.equal(S.unposted(db), 0, name);
   }
@@ -393,7 +457,7 @@ test("D1 writes: two per charge sent, none for a run with nothing to send", asyn
 test("every new statement reads by key or index", async () => {
   const { db, env } = fresh("cuts"); const seen = new Set(); const prep = db.prepare;
   db.prepare = (sql) => { seen.add(sql); return prep(sql); };
-  for (const name of NAMES) { at(SENDERS[name].when); SENDERS[name].setup(db); H.M.onSend = () => ({ apply: false, text: "<error>no</error>" }); await SENDERS[name].send(env); minutes(11); H.M.onSend = () => ({ lag: true }); await SENDERS[name].send(env); minutes(20); await SENDERS[name].send(env); H.M.catchUp(); await SENDERS[name].send(env); }
+  for (const name of NAMES) { at(SENDERS[name].when); SENDERS[name].setup(db); H.M.onSend = () => ({ apply: false, text: "<error>Not allowed</error>" }); await SENDERS[name].send(env); minutes(11); H.M.onSend = () => ({ lag: true }); await SENDERS[name].send(env); minutes(20); await SENDERS[name].send(env); H.M.catchUp(); await SENDERS[name].send(env); }
   let n = 0;
   for (const sql of seen) {
     if (!/ups_drop_events|ups_faa_nom_penalties|ups_deadline_lock_log/.test(sql) || !/^\s*(SELECT|UPDATE|DELETE)/i.test(sql)) continue;
@@ -445,7 +509,7 @@ test("the shared parts", async () => {
   t.equal(salaryAdjList({ ok: true, data: { salaryAdjustments: "" } }).length, 0, "an empty list is a list"); t.equal(salaryAdjList({ ok: true, data: {} }), null); t.equal(salaryAdjList({ ok: false, data: { salaryAdjustments: {} } }), null);
   t.deepEqual(salaryAdjList({ ok: true, data: { salaryAdjustments: { salaryAdjustment: { franchise_id: "1", amount: "900", description: "x id:a_1" } } } }), [{ franchise_id: "0001", amount: 900, text: "x id:a_1", key: "a_1" }]);
   const kind = (status, text) => { const o = importOutcome({ status, text }); return o.accepted ? "accepted" : o.refused ? "refused" : "unknown"; };
-  for (const [s, x, k] of [[200, "<status>OK</status>", "accepted"], [200, "", "unknown"], [200, "<html>hi</html>", "unknown"], [200, "<error>no</error>", "refused"], [200, '{"error":{"$t":"no"}}', "refused"], [200, "<status>OK</status><error>row 2</error>", "unknown"], [200, "<error>row 2</error><status>OK</status>", "unknown"], [200, '{"status":"OK","error":"x"}', "unknown"], [403, "", "refused"], [429, "", "refused"], [302, "", "unknown"], [400, "", "refused"], [408, "", "unknown"], [500, "<error>x</error>", "unknown"], [504, "", "unknown"], [0, "", "unknown"]]) t.equal(kind(s, x), k, `${s} ${x}`);
+  for (const [s, x, k] of [[200, "<status>OK</status>", "accepted"], [200, "", "unknown"], [200, "<html>hi</html>", "unknown"], [200, "<error>no</error>", "unknown"], [200, '{"error":{"$t":"no"}}', "unknown"], [200, "<error>busy</error>", "unknown"], [409, "", "unknown"], [0, "<error>Not allowed</error>", "unknown"], [200, '{"error":{"$t":"Not authorized"}}', "refused"], ...["not allowed", "Not authorised", "Unauthorized", "not permitted", "Access denied", "You must be logged in", "API requires logged in user in league ID 1", "Commissioner required", "Commissioner only", "Can not impersonate another franchise when LOCKOUT is on."].map((x) => [200, `<error>${x}</error>`, "refused"]), ...[401, 403, 404, 405, 413, 415, 422].map((x) => [x, "<html>error</html>", "refused"]), ...Object.values(VAGUE).map((v) => [v.status || 200, v.text, "unknown"]), [200, "<status>OK</status><error>row 2</error>", "unknown"], [200, "<error>row 2</error><status>OK</status>", "unknown"], [200, '{"status":"OK","error":"x"}', "unknown"], [403, "", "refused"], [429, "", "refused"], [302, "", "unknown"], [400, "", "refused"], [408, "", "unknown"], [500, "<error>x</error>", "unknown"], [504, "", "unknown"], [0, "", "unknown"]]) t.equal(kind(s, x), k, `${s} ${x}`);
   t.equal(enteredByHand("cut", { player_name: "" }, 5000, "0001", [{ franchise_id: "0001", amount: 5000, text: "drop", key: "" }]), false, "no name, no match");
   let sends = 0; const r = await sendOnce({ items: [{ id: "a", adj: [] }], claims: { claim: async () => null }, readList: async () => [], send: async () => { sends += 1; } }); t.equal(sends, 0); t.equal(r.not_sent[0].reason, "claimed_by_another_run");
 });

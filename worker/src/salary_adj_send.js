@@ -10,11 +10,13 @@
 //   4. Read the list and record what it shows.
 //
 // Once something was sent, the claim is never given back in the same run. What happens next depends on MFL's answer:
-//   refused          MFL said no, and nothing else. It may still have applied some rows of the batch, and its list can lag, so
-//                    the claim is parked with its send time. A later run may claim it again (the same compare-and-set) once
-//                    RECHECK_WAIT_MS has passed and a list read after that still doesn't show it.
-//   outcome unknown  a timeout, a 5xx, an OK the list doesn't show yet, an OK with an error, a worker that died. Never sent
-//                    again by itself. A person who has checked MFL can name it (`reviewed_ids`) to send it again.
+//   refused          MFL turned the whole request away (importOutcome lists what counts), and its list shows none of the rows.
+//                    That list can lag, so the claim is parked with its send time. A later run may claim it again (the same
+//                    compare-and-set) once RECHECK_WAIT_MS has passed and a list read after that still doesn't show it.
+//   outcome unknown  everything else: a timeout, a 5xx, an OK the list doesn't show yet, any other error, a worker that died.
+//                    Never sent again by itself. A person who has checked MFL can name it (`reviewed_ids`) to send it again.
+// One row of an import on the list disproves a refusal of the whole of it, so the rest of that import is unknown, not refused.
+// That also holds when the row only shows up in a later run (see `at` in rowClaims and lockClaims).
 // Either way, a charge the list does show is recorded as posted.
 //
 // Where a claim lives (no new tables):
@@ -54,16 +56,24 @@ export function idInNote(text) {
 const amountOf = (list, id) => { const m = list.find((x) => x.key === id); return m ? m.amount : 0; };
 
 // What MFL's answer to an import proves.
-//   accepted  its own status OK, alone     refused  it said no, in its own words or with a 4xx (403 and 429 included)
-//   neither   a timeout, a 5xx, a redirect, an empty or unreadable body, an OK beside an error (part of a batch): it may have
-//             been applied
-// "Refused" is MFL's word, not proof that nothing was applied: see "parked" above.
+//   accepted  its own status OK, alone
+//   refused   it turned the WHOLE request away: a status that says so, or a permission error in its own words. Only what is
+//             listed here counts, because a refused charge is sent again without a person
+//   neither   anything else: a timeout, a 5xx, a redirect, an empty or unreadable body, an OK beside an error, an error about
+//             one row, "busy", an error nobody has listed. Some or all of it may have been applied
+// said_error: there is an error in the answer. It is never a success, refused or not.
+const REFUSED_STATUS = new Set([400, 401, 403, 404, 405, 413, 415, 422, 429]);
+const NO_PERMISSION = new RegExp(["\\bnot (allowed|authori[sz]ed|permitted)\\b", "\\bunauthori[sz]ed\\b", "\\baccess denied\\b", "\\bmust be logged[ -]?in\\b", "\\brequires? (a )?logged[ -]?in user\\b",
+  "\\bcommissioner (access |login )?(is )?required\\b", "\\bcommissioners? only\\b", "\\bonly (the |a )?commissioners?\\b", "\\brequires? (a |the )?commissioner\\b", "\\bcan ?not impersonate\\b", "\\block ?out\\b"].join("|"), "i");
+const MAY_BE_TEMPORARY = /\bbusy\b|try(ing)? again|\bretry|time[ds]?[ -]?out|unavailable|\b(internal|unexpected|unknown)\b/i;
+const ONE_ROW = /\brows?\b/i, PART_OF_IT = /\b(lines?|records?|entry|entries|amounts?|explanations?|duplicates?|partial(ly)?|some)\b|salary_?adj|franchise(_id)?\W*\d/i;
 export function importOutcome(ans) {
   const status = Number(ans && ans.status) || 0, text = String((ans && ans.text) || "");
-  const ok2xx = status >= 200 && status < 300;
+  const ok2xx = status >= 200 && status < 300, said_error = /<error\b|"error"\s*:/i.test(text);
   const accepted = ok2xx && mflImportAnswerIsOk(text);
-  const refused = !accepted && ((status >= 400 && status < 500 && status !== 408) || (ok2xx && /<error\b|"error"\s*:/i.test(text) && !/<status\b[^>]*>\s*OK\b|"status"\s*:\s*"OK"/i.test(text)));
-  return { status, accepted, refused, error: _s(ans && ans.error), preview: text.slice(0, 300) };
+  const partly = /<status\b[^>]*>\s*OK\b|"status"\s*:\s*"OK"/i.test(text) || ONE_ROW.test(text);
+  const refused = !partly && (REFUSED_STATUS.has(status) || (ok2xx && said_error && NO_PERMISSION.test(text) && !MAY_BE_TEMPORARY.test(text) && !PART_OF_IT.test(text)));
+  return { status, accepted, refused, said_error, error: _s(ans && ans.error), preview: text.slice(0, 300) };
 }
 
 // ── the one sender ──
@@ -105,10 +115,11 @@ export async function sendOnce({ items, claims, readList, readAfter = readList, 
   try { ans = await send(go.flatMap((x) => x.item.adj)); } catch (e) { ans = { status: 0, text: "", error: `fetch_failed: ${_s(e && e.message)}` }; }
   out.answer = importOutcome(ans);
   const after = await readAfter().catch(() => null);
-  for (const x of go) {
-    const on = after ? onList(after, x.item) : "";
+  const shown = new Map(go.map((x) => [x, after ? onList(after, x.item) : ""]));
+  const refused = out.answer.refused && [...shown.values()].every((on) => on === "none");   // one row there: it wasn't the whole request
+  for (const [x, on] of shown) {
     if (on === "all") await mark(x, after, out.posted);          // if this write fails the claim stays, and a later run records it
-    else if (on === "none" && out.answer.refused) { await quietly(() => claims.refused(x.item, x.token)); out.not_sent.push({ item: x.item, reason: "mfl_refused" }); }
+    else if (refused) { await quietly(() => claims.refused(x.item, x.token)); out.not_sent.push({ item: x.item, reason: "mfl_refused" }); }
     else {
       if (out.answer.accepted) await quietly(() => claims.accepted(x.item, x.token));
       out.unknown.push(x.item);
@@ -146,16 +157,18 @@ export const rowState = (kind, row) => claimState(row.posted_at_utc, /^refused\|
 const bareNote = (note) => _s(note).replace(/^(sending|accepted|refused)\|/, "");
 
 // items carry row_id (the table's own key), adj[0] and seen (seenRecord). `guard`: extra SQL the row must still satisfy.
+// One rowClaims (or lockClaims) is one import, and all its claims carry the same time, `at`. That is how a later run that finds
+// one of a refused import's charges on the list knows which others the refusal said nothing true about.
 export function rowClaims(db, kind, { guard = "", now = () => new Date() } = {}) {
-  const T = ROWS[kind];
+  const T = ROWS[kind], at = now().toISOString();
   const set = async (item, was, next, extra = "", binds = []) => changed(await db.prepare(
     `UPDATE ${T.table} SET posted_to_mfl = ?, posted_at_utc = ?, ${T.note} = ?${T.amount ? ", posted_amount = ?" : ""}
       WHERE ${T.id} = ? AND posted_to_mfl = 0 AND posted_at_utc IS ? ${extra}`
   ).bind(next.posted, next.at, next.note, ...(T.amount ? [next.amount] : []), item.row_id, was, ...binds).run());
   return {
     claim: async (item) => {
-      const at = now().toISOString(), a = item.adj[0];
-      return (await set(item, item.seen.at, { posted: 0, at, note: `sending|${a.explanation}`, amount: a.amount }, `AND ${T.owed} ${guard}`, [item.seen.owed])) ? { at } : null;
+      const a = item.adj[0];
+      return (await set(item, item.seen.at, { posted: 0, at, note: `sending|${a.explanation}`, amount: a.amount }, `AND ${T.note} IS ? AND ${T.owed} ${guard}`, [item.seen.note, item.seen.owed])) ? { at } : null;
     },
     posted: (item, tok) => set(item, tok.at, { posted: 1, at: now().toISOString(), note: item.adj[0].explanation, amount: item.adj[0].amount }),
     accepted: (item, tok) => set(item, tok.at, { posted: 0, at: tok.at, note: `accepted|${item.adj[0].explanation}`, amount: item.adj[0].amount }),
@@ -166,9 +179,15 @@ export function rowClaims(db, kind, { guard = "", now = () => new Date() } = {})
 // An earlier claim whose charge MFL's list now shows: record it as posted, in the words and amount that were sent.
 export async function finishRowClaim(db, kind, rowId, seen, list, id) {
   const T = ROWS[kind];
-  return quietly(async () => changed(await db.prepare(
+  return quietly(async () => {
+    // MFL "refused" the import this was in, and here it is: the others in it are no longer known to be refused. First, because
+    // once this one is recorded nothing is left to show it. (Their notes change, so a claim by this same run fails too.)
+    // For fines this reads the whole table, a few dozen rows, and only in this case.
+    if (/^refused\|/.test(_s(seen.note))) await db.prepare(`UPDATE ${T.table} SET ${T.note} = 'sending|' || substr(${T.note}, 9) WHERE posted_to_mfl = 0 AND posted_at_utc = ? AND ${T.note} LIKE 'refused|%'`).bind(seen.at).run();
+    return changed(await db.prepare(
     `UPDATE ${T.table} SET posted_to_mfl = 1, posted_at_utc = ?, ${T.note} = ?${T.amount ? ", posted_amount = ?" : ""} WHERE ${T.id} = ? AND posted_to_mfl = 0 AND posted_at_utc IS ?`
-  ).bind(new Date().toISOString(), bareNote(seen.note), ...(T.amount ? [seen.amount == null ? amountOf(list, id) : seen.amount] : []), rowId, seen.at).run()));
+  ).bind(new Date().toISOString(), bareNote(seen.note), ...(T.amount ? [seen.amount == null ? amountOf(list, id) : seen.amount] : []), rowId, seen.at).run());
+  });
 }
 
 // A cut or fine somebody typed into MFL by hand has no id, so it can't be proven to be this one. It stops the send until a
@@ -214,12 +233,13 @@ export const lockState = (lock) => (lock ? claimState(lock.at, lock.claim === "r
 // `final(item)`: the details to leave behind once posted, or undefined to keep the claim row as the record that it was sent.
 // item.lock: the row as read (readLock), when it is being claimed again.
 export function lockClaims(db, season, league, { final, now = () => new Date() } = {}) {
+  const sentAt = now().toISOString();
   const set = async (item, was, at, details) => changed(await db.prepare(`UPDATE ups_deadline_lock_log SET completed_at_utc = ?, details_json = ? WHERE ${LOCK} AND details_json IS ?`)
     .bind(at, details, _s(season), _s(league), item.id, was).run());
   const body = (claim, item, tok) => JSON.stringify({ claim, at: tok.at, token: tok.token, rows: item.adj });
   return {
     claim: async (item) => {
-      const tok = { at: now().toISOString(), token: crypto.randomUUID() };
+      const tok = { at: sentAt, token: crypto.randomUUID() };
       tok.details = body("sending", item, tok);
       const won = item.lock ? await set(item, item.lock.details, tok.at, tok.details)
         : changed(await db.prepare("INSERT INTO ups_deadline_lock_log (season, league_id, event_key, completed_at_utc, details_json) VALUES (?, ?, ?, ?, ?) ON CONFLICT (season, league_id, event_key) DO NOTHING")
@@ -254,12 +274,16 @@ export const byIdKey = (id) => `salary_adj|id:${id}`;
 export async function finishLockClaims(db, season, league, list) {
   return quietly(async () => {
     const q = await db.prepare("SELECT event_key AS id, details_json AS details FROM ups_deadline_lock_log WHERE season = ? AND league_id = ? AND event_key >= 'salary_adj|' AND event_key < 'salary_adj}'").bind(_s(season), _s(league)).all();
+    const open = [];
     for (const { id, details } of (q && q.results) || []) {
       let d = null; try { d = JSON.parse(details); } catch (_) { d = null; }
       if (!d || !d.claim || d.claim === "posted" || !Array.isArray(d.rows) || d.rows.length !== 1) continue;
-      const on = id.startsWith("salary_adj|id:") ? list.some((m) => byIdKey(m.key) === id) : identicalRows(list, d.rows[0]) > Number(id.slice(id.lastIndexOf("|") + 1));
-      if (on) await setLock(db, season, league, id, details, new Date().toISOString(), JSON.stringify({ ...d, claim: "posted" }));
+      open.push({ id, details, d, on: id.startsWith("salary_adj|id:") ? list.some((m) => byIdKey(m.key) === id) : identicalRows(list, d.rows[0]) > Number(id.slice(id.lastIndexOf("|") + 1)) });
     }
+    // As in finishRowClaim: a refused import with a row on the list wasn't refused, so its other rows are unknown. Those first.
+    const wrong = new Set(open.filter((x) => x.on && x.d.claim === "refused").map((x) => x.d.at));
+    for (const x of open) if (!x.on && x.d.claim === "refused" && wrong.has(x.d.at)) await setLock(db, season, league, x.id, x.details, x.d.at, JSON.stringify({ ...x.d, claim: "sending" }));
+    for (const x of open) if (x.on) await setLock(db, season, league, x.id, x.details, new Date().toISOString(), JSON.stringify({ ...x.d, claim: "posted" }));
     return true;
   });
 }

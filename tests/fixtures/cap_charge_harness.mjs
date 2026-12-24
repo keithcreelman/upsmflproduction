@@ -5,6 +5,7 @@
 //   M.onSend   (n, rows) → { status, text, apply, lag, lost, hang }   n = 1 for the first import
 //                apply: false = MFL did nothing with it          lag: true = applied, but the list doesn't show it until M.catchUp()
 //                lost: true = applied, and the answer never came  hang: "before" | "after" = the worker dies there
+//   M.kickoff  the first kickoff MFL's NFL schedule gives (it has none unless a test sets it)
 //   M.list     "ok" | "down" (503) | "no_list" (200 without a list) | "error" (200 with MFL's error text)
 //   db.before / db.after   (sql, args) → may throw (D1 failed) or return dead() (the worker died there)
 // Every network call waits a random moment (seeded), so simultaneous runs interleave differently per seed.
@@ -77,6 +78,7 @@ globalThis.fetch = async (input, init) => {
     return res({ salaryAdjustments: my.adj.length ? { salaryAdjustment: my.adj.length === 1 ? my.adj[0] : my.adj.map((r) => ({ ...r })) } : {} });
   }
   if (type === "league") return res({ league: { id: L, franchises: { franchise: TEAMS.map((id) => ({ id, name: `Team ${id}`, email: `${id}@ups.test` })) } } });
+  if (type === "nflSchedule" && my.kickoff) return res({ nflSchedule: { week: u.searchParams.get("W"), matchup: [{ kickoff: String(my.kickoff) }] } });
   if (type === "myfranchise") return res({ franchise: { id: "0000" } });
   return res({ error: "no such export in this test: " + type }, 503);
 };

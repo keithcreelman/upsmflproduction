@@ -16,6 +16,8 @@ const W = await import(pathToFileURL(path.resolve(process.env.CAP_CHARGE_WORKER 
 // The retry route is switched off in production (R1-C). It is turned on here, for this process, to prove the path is safe by itself.
 W.REPLAY_ROUTES_OFF.delete("/admin/trade/postprocess-retry");
 
+let worker = W.default;
+
 const TABLE = [];
 const t = process.env.CAP_CHARGE_TABLE ? new Proxy(T, { get: (o, k) => (...a) => { try { return o[k](...a); } catch (_) { return undefined; } } }) : T;
 process.on("exit", () => { if (process.env.CAP_CHARGE_TABLE) for (const r of TABLE) process.stdout.write("TABLE\t" + r.join("\t") + "\n"); });
@@ -32,7 +34,7 @@ globalThis.setTimeout = (fn, ms, ...a) => realTimeout(fn, Math.min(ms || 0, 4), 
 
 const Q = "L=74598&YEAR=2026";
 const call = async (env, route, body, who = `APIKEY=${ADMIN_KEY}`) => {
-  const r = await W.default.fetch(new Request(`https://w.test${route}?${Q}&${who}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), env, { waitUntil() {}, passThroughOnException() {} });
+  const r = await worker.fetch(new Request(`https://w.test${route}?${Q}&${who}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), env, { waitUntil() {}, passThroughOnException() {} });
   const text = await r.text(); return { status: r.status, text, json: JSON.parse(text) };
 };
 const player = (pid) => ({ asset_id: `P_${pid}`, type: "PLAYER", player_id: String(pid), player_name: `P${pid}`, salary: 5000, taxi: false, contract_info: "" });
@@ -134,8 +136,36 @@ test("MFL applied the money, or half of it, but answered with an error and its l
   }
 });
 
+const VAGUE = [{ text: "<error>busy</error>" }, { text: "<error>row 2 is not valid</error>" }, { text: "<error>no</error>" }, { text: "<error>Not allowed right now, try again</error>" }, { status: 409, text: "" }, { status: 425, text: "" }, { status: 500, text: "<error>Not allowed</error>" }];
+test("an answer that isn't a clear refusal: neither the retry nor the sweep sends the money again, at 10, 11 or 60 minutes. A person's forced retry does, once", async () => {
+  for (const no of VAGUE) {
+    const x = await league((n) => (n === 1 ? { apply: false, ...no } : {})), what = JSON.stringify(no); x.env.TRADE_SETTLEMENT_SWEEP_GRACE_SEC = "300"; const r = await x.accept();
+    t.equal(r.json.needs_review, true, what); t.equal(r.json.salary_adjustments.ok, false, what); t.equal(r.json.salary_adjustments.cap_money, "checking", what); t.deepEqual(x.claims().map((c) => c.status), ["claimed"], what); t.ok(ERR.some((e) => /need a person/.test(e)), what);
+    for (const m of [10, 1, 49]) { minutes(m); ERR.length = 0; await Promise.all([x.retry(), x.sweep()]); await x.retry(); t.equal(x.sends(), 1, what); t.ok(ERR.some((e) => /trade settlement .*need a person/.test(e)), `${what}: said on every sweep`); }
+    await Promise.all([x.retry({ force: true }), x.retry({ force: true })]); t.equal(x.sends(), 2, what); t.equal(x.rows(), 2, what); await everyPath(x); t.equal(x.rows(), 2, what);
+  }
+});
+
+test("a clear refusal, but one of the two rows is on MFL: held, whether the list shows it at once or later", async () => {
+  for (const no of [{ status: 403, text: "" }, { text: "<error>Not allowed</error>" }]) for (const lag of [false, true]) {
+    const x = await league((n) => (n === 1 ? { half: true, lag, ...no } : {})), what = `${JSON.stringify(no)}, ${lag ? "late" : "at once"}`; x.env.TRADE_SETTLEMENT_SWEEP_GRACE_SEC = "300"; await x.accept();
+    t.deepEqual(x.claims().map((c) => c.status), [lag ? "refused" : "claimed"], what); minutes(6); x.catchUp(); await everyPath(x); await everyPath(x); t.equal(x.sends(), 1, what); t.equal(x.rows(), 1, what);
+  }
+});
+
+test("a new deployment: the trade's claim is as it was, and a new copy of the worker goes by it", async () => {
+  const again = (await import(`${pathToFileURL(path.resolve(process.env.CAP_CHARGE_WORKER || path.join(ROOT, "worker/src/index.js"))).href}?restarted`)).default;
+  for (const [state, how, sends] of [["claimed", { hang: "after", lag: true }, 1], ["unverified", { lag: true, text: "<status>OK</status>" }, 1], ["refused", { apply: false, text: "<error>Not allowed</error>" }, 2], ["claimed", { apply: false, status: 504 }, 1]]) {
+    const x = await league((n) => (n === 1 ? how : {})), row = () => JSON.stringify(x.env.UPS_MFL_DB.raw.prepare("SELECT * FROM ups_trade_settlement_sweep").all());
+    if (how.hang) { await abandoned(x.accept()); x.env.UPS_MFL_DB.raw.exec("UPDATE ups_trade_executions SET state = 'executed_needs_review'"); } else await x.accept();
+    const before = row(); t.deepEqual(x.claims().map((c) => [c.trade_key, c.status, c.mfl_trade_id]), [[`accept:${x.id}`, state, x.id]]); t.match(before, /"ref":"trade_/);
+    worker = again;
+    try { minutes(5); await x.retry(); await x.sweep(); t.equal(row(), before, `${state}: untouched`); minutes(40); await x.sweep(); await x.retry(); t.equal(x.sends(), sends, state); if (sends === 1) t.equal(row(), before, `${state}: still held, with its time and ref`); else t.equal(x.rows(), 2); } finally { worker = W.default; }
+  }
+});
+
 test("a parked trade: retries and sweeps at the same moment after the wait, 20 times over: one of them takes it", async () => {
-  for (let s = 0; s < 20; s++) { const x = await league((n) => (n === 1 ? { apply: false, text: "<error>no</error>" } : {})); x.env.TRADE_SETTLEMENT_SWEEP_GRACE_SEC = "300"; await x.accept(); minutes(11);
+  for (let s = 0; s < 20; s++) { const x = await league((n) => (n === 1 ? { apply: false, text: "<error>Not allowed</error>" } : {})); x.env.TRADE_SETTLEMENT_SWEEP_GRACE_SEC = "300"; await x.accept(); minutes(11);
     let read = 0, go; const all = new Promise((ok) => { go = ok; }), db = x.env.UPS_MFL_DB, prepare = db.prepare.bind(db);   // each reads the parked claim before any of them takes it
     const wait = async (v) => { if (++read === 3) go(); await Promise.race([all, new Promise((ok) => realTimeout(ok, 60))]); return v; };
     db.prepare = (sql) => { const st = prepare(sql); return !/^SELECT (s\.)?trade_key/.test(sql) ? st : { bind: (...a) => { const b = st.bind(...a); return { first: async () => { const v = await b.first(); return v ? wait(v) : v; }, all: async () => wait(await b.all()) }; } }; };
@@ -143,7 +173,7 @@ test("a parked trade: retries and sweeps at the same moment after the wait, 20 t
 });
 
 test("MFL refuses the sweep as well: it stops, as it always has, and a person's forced retry finishes it", async () => {
-  const x = await league((n) => (n <= 2 ? { apply: false, text: "<error>no</error>" } : {})); await x.accept(); minutes(40); await x.sweep(); t.deepEqual(x.claims().map((c) => c.status), ["post_failed"]);
+  const x = await league((n) => (n <= 2 ? { apply: false, text: "<error>Not allowed</error>" } : {})); await x.accept(); minutes(40); await x.sweep(); t.deepEqual(x.claims().map((c) => c.status), ["post_failed"]);
   for (const m of [5, 11, 60]) { minutes(m); await x.sweep(); await x.retry(); } t.equal(x.sends(), 2); await x.retry({ force: true }); t.equal(x.rows(), 2); await everyPath(x); t.equal(x.rows(), 2);
 });
 
@@ -173,7 +203,7 @@ test("the time of the trade isn't on record: the retry sends nothing, and the sw
 });
 
 test("the sweep took over an accept's claim under its own label: a forced retry can't find those rows by the trade's label, so it sends nothing", async () => {
-  const x = await league((n) => (n === 1 ? { apply: false, text: "<error>no</error>" } : { lag: true })); await x.accept(); x.noIds(); minutes(40); await x.sweep(); t.deepEqual(x.claims().map((c) => [c.trade_key, c.status]), [[`accept:${x.id}`, "unverified"]]);
+  const x = await league((n) => (n === 1 ? { apply: false, text: "<error>Not allowed</error>" } : { lag: true })); await x.accept(); x.noIds(); minutes(40); await x.sweep(); t.deepEqual(x.claims().map((c) => [c.trade_key, c.status]), [[`accept:${x.id}`, "unverified"]]);
   minutes(30); await x.retry({ force: true }); x.catchUp(); await x.retry({ force: true }); t.equal(x.sends(), 2); t.equal(x.rows(), 2);
 });
 
@@ -182,19 +212,19 @@ test("settlements that fit another trade better than their own: the sweep can't 
   let x = await league(() => ({}), [["14056", "13100"], ["16614", "16181"]]); x.claimsDown(); await x.accept(x.ids[0]); minutes(2); await x.accept(x.ids[1]); x.claimsDown(false); x.noIds(); minutes(300);
   await x.retry({}, x.ids[0]); await x.retry({}, x.ids[1]); t.equal(x.rows(), 4); await sweeps(x); t.equal(count(x, "two equal trades retried late, then the sweep, no ids", 4), 4);
   // the sweep settled the first; a second, made on MFL's own site, happened nearer to that moment
-  x = await league((n) => (n === 1 ? { apply: false, text: "<error>no</error>" } : {})); await x.accept(); x.noIds(); minutes(20); x.mfl.st.transactions.push({ ...x.mfl.st.transactions[0], timestamp: String(Math.floor(Date.now() / 1000)) });
+  x = await league((n) => (n === 1 ? { apply: false, text: "<error>Not allowed</error>" } : {})); await x.accept(); x.noIds(); minutes(20); x.mfl.st.transactions.push({ ...x.mfl.st.transactions[0], timestamp: String(Math.floor(Date.now() / 1000)) });
   minutes(11); await x.sweep(); t.equal(x.rows(), 2); minutes(25); ERR.length = 0; await sweeps(x); t.equal(x.rows(), 2, "the first trade isn't settled twice"); t.ok(ERR.some((e) => /need a person/.test(e)), "and it says a person has to look");
 });
 
 test("two equal trades, both refused, and the sweep can't tell which offer is which: two settlements, not three", async () => {
-  const x = await league((n) => (n <= 2 ? { apply: false, text: "<error>no</error>" } : {}), [["14056", "13100"], ["16614", "16181"]]); await x.accept(x.ids[0]); minutes(2); await x.accept(x.ids[1]); x.noIds();
+  const x = await league((n) => (n <= 2 ? { apply: false, text: "<error>Not allowed</error>" } : {}), [["14056", "13100"], ["16614", "16181"]]); await x.accept(x.ids[0]); minutes(2); await x.accept(x.ids[1]); x.noIds();
   minutes(40); await Promise.all([x.sweep(), x.sweep()]); await sweeps(x); t.equal(count(x, "two equal refused trades, no ids", 4), 4); await everyPath(x); t.equal(x.rows(), 4);
 });
 
 test("retry and sweep at the same moment, 20 times over, with a lagging list: once", async () => {
   let worst = 0;
   for (let s = 0; s < 20; s++) {
-    const x = await league((n) => (n === 1 ? { apply: false, text: "<error>no</error>" } : { lag: true })); await x.accept(); minutes(40);
+    const x = await league((n) => (n === 1 ? { apply: false, text: "<error>Not allowed</error>" } : { lag: true })); await x.accept(); minutes(40);
     await Promise.all([x.sweep(), x.retry(), x.retry(), x.sweep()]); await everyPath(x); worst = Math.max(worst, x.rows());
   }
   TABLE.push(["trade money", "retry and sweep at once, list lags", 2, worst]); t.equal(worst, 2);
@@ -231,16 +261,16 @@ test("a forced retry can't resend within ten minutes, or while the list can't be
 });
 
 test("the sweep sent it and the list lags: a retry doesn't send it", async () => {
-  const x = await league((n) => (n === 1 ? { apply: false, text: "<error>no</error>" } : { lag: true })); await x.accept(); minutes(40);
+  const x = await league((n) => (n === 1 ? { apply: false, text: "<error>Not allowed</error>" } : { lag: true })); await x.accept(); minutes(40);
   await x.sweep(); t.equal(x.sends(), 2); await x.retry(); await x.retry({ force: true }); t.equal(count(x, "sweep sent it, list lags, then retry", 2), 2);
 });
 
 test("two trades between the same teams for the same amount: both settle", async () => {
   const pairs = [["14056", "13100"], ["16614", "16181"]];
   let x = await league(() => ({}), pairs); await x.accept(x.ids[0]); await x.accept(x.ids[1]); t.equal(count(x, "two equal trades, both accepted here", 4), 4); await everyPath(x); t.equal(x.rows(), 4);
-  x = await league((n) => (n <= 2 ? { apply: false, text: "<error>no</error>" } : {}), pairs); await x.accept(x.ids[0]); minutes(2); await x.accept(x.ids[1]); t.equal(x.rows(), 0);
+  x = await league((n) => (n <= 2 ? { apply: false, text: "<error>Not allowed</error>" } : {}), pairs); await x.accept(x.ids[0]); minutes(2); await x.accept(x.ids[1]); t.equal(x.rows(), 0);
   minutes(40); await x.sweep(); t.equal(x.rows(), 4, "both settled by the sweep"); await everyPath(x); t.equal(x.rows(), 4);
-  x = await league((n) => (n === 2 ? { apply: false, text: "<error>no</error>" } : {}), pairs); await x.accept(x.ids[0]); minutes(2); await x.accept(x.ids[1]); t.equal(x.rows(), 2);
+  x = await league((n) => (n === 2 ? { apply: false, text: "<error>Not allowed</error>" } : {}), pairs); await x.accept(x.ids[0]); minutes(2); await x.accept(x.ids[1]); t.equal(x.rows(), 2);
   minutes(40); await x.sweep(); t.equal(x.rows(), 4, "one settled at its accept; that doesn't stop the sweep settling the other"); await everyPath(x); t.equal(x.rows(), 4);
 });
 
@@ -251,12 +281,12 @@ test("an older adjustment of the same amount for the same teams doesn't pass for
 });
 
 test("an MFL answer without a list isn't an empty list: the sweep sends nothing", async () => {
-  const x = await league((n) => (n === 1 ? { apply: false, text: "<error>no</error>" } : {})); await x.accept(); minutes(40);
+  const x = await league((n) => (n === 1 ? { apply: false, text: "<error>Not allowed</error>" } : {})); await x.accept(); minutes(40);
   x.mfl.st.exportBody = { salaryAdjustments: { version: "1.0" } }; const r = await x.sweep(); t.equal(r.json.error, "mfl_unreadable"); t.equal(x.sends(), 1);
 });
 
 test("the claim statements use the table's key", async () => {
-  const x = await league((n) => (n <= 2 ? { apply: false, text: "<error>no</error>" } : {})); await x.accept(); const db = x.env.UPS_MFL_DB; minutes(11); await x.retry(); x.noIds(); minutes(40); await x.sweep(); x.mfl.st.salaryAdjustments.length = 0; await x.sweep(); t.equal(x.sends(), 3);
+  const x = await league((n) => (n <= 2 ? { apply: false, text: "<error>Not allowed</error>" } : {})); await x.accept(); const db = x.env.UPS_MFL_DB; minutes(11); await x.retry(); x.noIds(); minutes(40); await x.sweep(); x.mfl.st.salaryAdjustments.length = 0; await x.sweep(); t.equal(x.sends(), 3);
   const mine = [...new Set(db.log.map((l) => l.sql).filter((s) => /ups_trade_settlement_sweep/.test(s) && !/CREATE/.test(s)))]; t.ok(mine.length >= 7, `${mine.length}`);
   for (const sql of mine) { const plan = db.raw.prepare("EXPLAIN QUERY PLAN " + sql).all(...Array((sql.match(/\?/g) || []).length).fill("1")).map((r) => r.detail).join("; "); t.ok(!/SCAN (s\b|ups_)/.test(plan), plan); }
 });

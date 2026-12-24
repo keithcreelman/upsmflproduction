@@ -10,7 +10,7 @@ import { applyRankPending } from "./rank_pending.js";
 import { playerSeasonsId, readPlayerSeasons } from "./player_seasons.js";
 import { handleFpaRequest } from "./fpa_engine.js";
 import {
-  salaryAdjList, idInNote, sendOnce, rowClaims, seenRecord, rowState, finishRowClaim, enteredByHand, readLock, lockState, setLock, lockClaims, finishLockClaims,
+  salaryAdjList, idInNote, sendOnce, importOutcome, rowClaims, seenRecord, rowState, finishRowClaim, enteredByHand, readLock, lockState, setLock, lockClaims, finishLockClaims,
   identicalRows, byHandKey, byIdKey, TRADE_CLAIMS_DDL, claimForSweep, finishSweepClaim, acceptClaims,
 } from "./salary_adj_send.js";
 import { handleLineupMatchups } from "./lineup_matchups.js";
@@ -33599,7 +33599,7 @@ const mflToSleeper = {};
         });
         return { status: r.status, text: await r.text() };
       };
-      const importOk = (o) => !!o && o.status >= 200 && o.status < 300 && !o.refused;
+      const importOk = (o) => !!o && o.status >= 200 && o.status < 300 && !o.said_error;   // an error is never a success, whether it counts as a refusal or not
       // Charges that need a person, said out loud on every run until someone settles them.
       const logNeedsCheck = (what, rows) => {
         const old = rows.filter((r) => !/^(sending_now|mfl_refused)$/.test(r.reason)), refused = rows.filter((r) => r.reason === "mfl_refused");
@@ -37227,9 +37227,9 @@ const mflToSleeper = {};
             finalVerification = verifyExpectedSalaryAdjustmentsInExport(rows, finalVerifyRes.data, ref);
             finalVerification.reason = finalVerification.ok ? "" : "expected_salary_adjustments_missing_from_export";
             finalVerification.attempt = i + 1;
-            if (finalVerification.ok || importRes.definite_reject) break;   // MFL said no: one look at the list is enough
+            if (finalVerification.ok || importRes.saidNo) break;   // MFL turned it away: one look at the list is enough
           }
-          if (!finalVerification.ok && !importRes.definite_reject) {
+          if (!finalVerification.ok && !importRes.saidNo) {
             const expectedFranchises = Array.from(
               new Set(rows.map((r) => padFranchiseId(r.franchise_id)).filter(Boolean))
             );
@@ -37283,6 +37283,7 @@ const mflToSleeper = {};
           readList: () => readSalaryAdjList(season, leagueId),
           send: async () => {
             importRes = await postMflImportForm(season, { TYPE: "salaryAdj", L: leagueId, DATA: dataXml }, { TYPE: "salaryAdj", L: leagueId });
+            importRes.saidNo = importRes.definite_reject && importOutcome(importRes).refused;
             try {
               console.log(
                 "[TWB][salaryAdj][post]",
@@ -51737,7 +51738,7 @@ const mflToSleeper = {};
                 r.earned_to_date = rc.earned != null ? Number(rc.earned) || 0 : ((rc.earned_rule || r.earned_to_date == null) ? null : (Number(r.earned_to_date) || 0));
                 if (!dryRun) {
                   await env.UPS_MFL_DB.prepare(
-                    `UPDATE ups_drop_events SET penalty_amount=?, penalty_exempt=?, penalty_exempt_reason=?, penalty_basis=?, guaranteed_amount=? WHERE id=?`
+                    `UPDATE ups_drop_events SET penalty_amount=?, penalty_exempt=?, penalty_exempt_reason=?, penalty_basis=?, guaranteed_amount=? WHERE id=? AND (posted_to_mfl = 1 OR posted_at_utc IS NULL)`   // never one that was sent and isn't confirmed
                   ).bind(r.penalty_amount, r.penalty_exempt, r.penalty_exempt_reason, r.penalty_basis, r.guaranteed_amount, r.id).run();
                 }
               }
@@ -54595,7 +54596,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const asOn = (list, item) => (identicalRows(list, { ...item.adj[0] }) > item.n ? "all" : "none");
         const asRun = await sendOnce({ items: asItems, claims: lockClaims(asDb, asSeason, asLeague), onList: asOn,
           readList: () => readSalaryAdjList(asSeason, asLeague), send: (rows) => postSalaryAdjRows(asSeason, asLeague, rows) });
-        const asSent = [...asRun.posted, ...asRun.unknown].flatMap((i) => i.adj);
+        const asSent = [...asRun.posted, ...(asRun.answer && asRun.answer.said_error ? [] : asRun.unknown)].flatMap((i) => i.adj);
         const asUnknown = asRun.unknown.map((i) => ({ id: i.id, ...i.adj[0], reason: "outcome_unknown" }));
         logNeedsCheck("by-hand adjustment", [...asUnknown, ...asRun.not_sent.filter((x) => x.reason === "mfl_refused").map((x) => ({ id: x.item.id, ...x.item.adj[0], reason: x.reason }))]);
         const asTotal = await readSalaryAdjList(asSeason, asLeague);
@@ -56660,15 +56661,16 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const ipBrief = (i, reason) => ({ ledger_key: i.row_id, franchise_id: i.adj[0].franchise_id, amount: i.adj[0].amount, reason });
         const ipUnknown = ipRun.unknown.map((i) => ipBrief(i, "outcome_unknown"));
         logNeedsCheck(`drop penalty import ${targetSeason}`, [...ipUnknown, ...ipRun.not_sent.filter((x) => x.reason === "mfl_refused").map((x) => ipBrief(x.item, x.reason))]);
+        const ipSent = [...ipRun.posted, ...(ipRun.answer && ipRun.answer.said_error ? [] : ipRun.unknown)];
         const ipOk = !ipRun.not_sent.length && (!ipUnknown.length || ipRun.answer.accepted);
         return jsonOut(ipOk ? 200 : 502, {
           ok: ipOk,
           season: targetSeason,
           league_id: leagueId,
-          posted_count: ipRun.posted.length + ipRun.unknown.length,
+          posted_count: ipSent.length,
           preserved_existing: 0,
           combined_total: ipRun.attempted,
-          posted_rows: [...ipRun.posted, ...ipRun.unknown].map((i) => i.adj[0]),
+          posted_rows: ipSent.map((i) => i.adj[0]),
           skipped,
           needs_check: [...ipNeeds, ...ipUnknown],
           not_sent: ipRun.not_sent.map((x) => ipBrief(x.item, x.reason)),
@@ -59198,7 +59200,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           } catch (_) {}
         }
         if (!/^\d{4}-\d{2}-\d{2}$/.test(before)) return jsonOut(400, { ok: false, error: "no cutoff — set faa_open_at in the League Calendar or pass ?before=YYYY-MM-DD" });
-        const pen = await env.UPS_MFL_DB.prepare(`DELETE FROM ups_faa_nom_penalties WHERE et_day < ?`).bind(before).run().catch(() => ({ meta: { changes: 0 } }));
+        const pen = await env.UPS_MFL_DB.prepare(`DELETE FROM ups_faa_nom_penalties WHERE et_day < ? AND posted_to_mfl = 0 AND posted_at_utc IS NULL`).bind(before).run().catch(() => ({ meta: { changes: 0 } }));
         const days = await env.UPS_MFL_DB.prepare(`DELETE FROM ups_faa_nom_days WHERE et_day < ?`).bind(before).run();
         return jsonOut(200, { ok: true, cutoff: before, deleted_days: Number(days?.meta?.changes || 0), deleted_penalties: Number(pen?.meta?.changes || 0) });
       }
