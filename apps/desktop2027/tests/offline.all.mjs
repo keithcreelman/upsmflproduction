@@ -124,6 +124,7 @@ import './center_front.check.mjs';
 import './home_utilities.check.mjs';
 import './points_earned.check.mjs';
 import './nfl_board.check.mjs';
+import './bye_cost.check.mjs';
 
 // A test file missing from this list would pass on its own and never run here.
 import test from 'node:test';
