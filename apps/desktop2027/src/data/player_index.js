@@ -14,8 +14,6 @@ import {etDay} from '../live/when.js';
 import {franchiseById} from './sim_franchises.js';
 import {hasSchedule,openWeek} from '../components/league/season_model.js';
 
-// League setting: at most 30 players on the active roster. Taxi squad and injured reserve don't count.
-export const ACTIVE_ROSTER_LIMIT=30;
 // NFL bye weeks by season (public MFL list; tests/player_profile.check.mjs compares it with the repository's saved copy).
 export const NFL_BYES=Object.freeze({2026:Object.freeze({ARI:14,ATL:11,BAL:13,BUF:7,CAR:5,CHI:10,CIN:6,CLE:11,DAL:14,DEN:10,DET:6,GB:11,HOU:8,IND:13,JAX:7,KC:5,LAC:7,LAR:11,LV:13,MIA:6,MIN:6,NE:11,NO:8,NYG:8,NYJ:13,PHI:10,PIT:9,SEA:11,SF:8,TB:10,TEN:9,WAS:7})});
 export const ROSTER_STATUS=Object.freeze({ROSTER:'Active roster',INJURED_RESERVE:'Injured reserve',TAXI_SQUAD:'Taxi squad'});

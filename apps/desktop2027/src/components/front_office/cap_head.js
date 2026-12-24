@@ -11,13 +11,13 @@ const OPEN = 'office.head', WIDE = 820;
 const isOpen = () => store.get(OPEN, null) ?? innerWidth > WIDE;
 /** Where the team stands against each limit today: [name, standing, '' | 'full' | 'bad', what it means, a note]. */
 export function limitsToday(d) {
-  const { counts, cap, season } = d.team, l = d.none.lim[0], mym = d.D.used?.mym?.[d.me] ?? null, room = cap.room;
+  const { counts, cap, season } = d.team, l = d.none.lim[0], mym = d.D.used?.mym?.[d.me] ?? null, room = cap.room, max = d.D.most ?? LIM.max, unsure = d.D.most === null && counts.active >= max;
   const most = (n, of) => (n > of ? 'bad' : n === of ? 'full' : '');
   const used = (n, of, none) => (n === null ? ['Not known', '', ''] : [`${n} of ${of} used`, n >= of ? 'full' : '', n >= of ? none : '']);
   return [
     room === null ? [`${season} cap`, 'Not known', '', ''] : [`${season} cap`, room < 0 ? `${usd(-room)} over ${usd(cap.limit)}` : `${usd(room)} left of ${usd(cap.limit)}`, room < 0 ? 'bad' : room < 1000 ? 'full' : '', room >= 0 && room < 1000 ? 'No room left to add anyone.' : ''],
-    ['Active roster', `${counts.active} of ${LIM.max}`, counts.active > LIM.max || counts.active < LIM.min ? 'bad' : counts.active === LIM.max || counts.active === LIM.min ? 'full' : '',
-      counts.active > LIM.max ? `${counts.active - LIM.max} over the most allowed.` : counts.active < LIM.min ? `${LIM.min - counts.active} short of the ${LIM.min} you need.` : counts.active === LIM.max ? 'Active roster is full. Someone has to go before you add.' : counts.active === LIM.min ? `At the ${LIM.min} you need, so nobody can go on injured reserve.` : ''],
+    ['Active roster', d.D.most === null ? `${counts.active}, limit not confirmed` : `${counts.active} of ${max}`, unsure ? 'full' : counts.active > max || counts.active < LIM.min ? 'bad' : counts.active === max || counts.active === LIM.min ? 'full' : '',
+      unsure ? 'The limit is 35 before the contract deadline and 30 after it. Which applies now can’t be confirmed.' : counts.active > max ? `${counts.active - max} over the most allowed.` : counts.active < LIM.min ? `${LIM.min - counts.active} short of the ${LIM.min} you need.` : counts.active === max ? 'Active roster is full. Someone has to go before you add.' : counts.active === LIM.min ? `At the ${LIM.min} you need, so nobody can go on injured reserve.` : ''],
     ['Injured reserve', `${counts.ir} of ${LIM.ir}`, most(counts.ir, LIM.ir), counts.ir >= LIM.ir ? 'Injured reserve is full.' : ''],
     ['Taxi squad', `${counts.taxi} of ${LIM.taxi}`, most(counts.taxi, LIM.taxi), counts.taxi >= LIM.taxi ? 'Taxi squad is full.' : ''],
     ['Defenders on taxi', `${l.taxiIdp}, at least ${LIM.taxiIdp}`, l.taxiIdp < LIM.taxiIdp ? 'bad' : '', l.taxiIdp < LIM.taxiIdp ? 'The taxi squad needs a defender.' : ''],

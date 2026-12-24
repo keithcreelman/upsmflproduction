@@ -14,8 +14,8 @@ export const NEXT_SEASON_LEAVES_OUT='Rookies, new contracts and cut penalties ar
 const num=v=>Number.isFinite(v)?v:null;
 const DAY=86400000,STATUS={ROSTER:'active',INJURED_RESERVE:'ir',TAXI_SQUAD:'taxi'};
 /** The limit binds from the first day of the Free Agent Auction to the end of the title game's week. null when those dates aren't known. */
-export function ceilingApplies(snapshot,season){
- const day=snapshot.snapshotDate,start=key=>snapshot.calendar?.rows?.find(r=>r.season===season&&r.key===key)?.start??null;
+export function ceilingApplies(snapshot,season,day=snapshot.snapshotDate){
+ const start=key=>snapshot.calendar?.rows?.find(r=>r.season===season&&r.key===key)?.start??null;
  if(season>snapshot.season)return false;
  const opens=start('freeAgentAuction'),finals=start('finals');
  if(!day||!opens||!finals)return null;

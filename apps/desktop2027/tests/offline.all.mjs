@@ -86,6 +86,7 @@ import './live_services.check.mjs';
 import './live_overlay.check.mjs';
 import './trade_offers.check.mjs';
 import './trade_core.check.mjs';
+import './roster_limit.check.mjs';
 import './market_actions.check.mjs';
 import './trade_views.check.mjs';
 import './bid_outcomes.check.mjs';

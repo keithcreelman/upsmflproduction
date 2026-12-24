@@ -10,7 +10,7 @@ import { capRoom, contractYears } from './cap_room.js';
 import { commitments } from './cap_adjustments.js';
 import { officeTeam, extensionPrice } from './cap_team.js';
 import { loadedKind, LIMITS } from './restructure.js';
-import { ACTIVE_ROSTER_LIMIT } from './player_index.js';
+import { rosterLimit, AUCTION_LIMIT } from './roster_limit.js';
 import { nowOr } from './today.js';
 import { moneyExact } from '../format/index.js';
 
@@ -55,15 +55,16 @@ const dayAfter = (day, n) => new Date(Date.parse(day) + n * DAY).toISOString().s
  * open: before the deadline · closed: from the deadline until championship week is over · offseason: after it · unknown: the dates aren't here.
  * Trading closes for the season at the deadline and opens again when championship week ends (league_context_v1.md §A6; owners' vote, 2022).
  * ahead: 1 when a trade made next belongs to next season's books, as the cap planner has it. reopens: the last day of championship week.
+ * The deadline is a kickoff. While its time isn't known, trades are closed from the start of that day: `time` is null and `unsure` is true on the day itself.
  */
 export function tradeWindow(snapshot, now = nowOr(snapshot.live?.teams ?? Date.parse(snapshot.sourceCommitUtc ?? snapshot.snapshotDate))) {
   const at = (key) => snapshot.calendar?.rows?.find((r) => r.season === snapshot.season && r.key === key && r.start) ?? null;
   const deadline = at('tradeDeadline'), finals = at('finals'), reopens = finals ? dayAfter(finals.start, 4) : null;
   const base = { deadline: deadline?.start ?? null, time: deadline?.time ?? null, reopens };
   if (!deadline || !Number.isFinite(now)) return { state: 'unknown', ahead: 0, ...base };
-  const t = eastern(now), closes = `${deadline.start} ${deadline.time ?? '23:59'}`;
+  const t = eastern(now), closes = `${deadline.start} ${deadline.time ?? '00:00'}`, unsure = !deadline.time && t.slice(0, 10) === deadline.start;
   if (t < closes) return { state: 'open', ahead: 0, ...base };
-  return { state: reopens && t.slice(0, 10) > reopens ? 'offseason' : 'closed', ahead: 1, ...base };
+  return { ...(unsure ? { unsure } : {}), state: reopens && t.slice(0, 10) > reopens ? 'offseason' : 'closed', ahead: 1, ...base };
 }
 
 // ---------- contracts ----------
@@ -119,7 +120,8 @@ function limitsOf(rows, ahead) {
 /**
  * Every team before and after: { fid: { years, over, why, roster, limits } }.
  *   years  [{ year, sent, received, before, after, roomBefore, roomAfter, projected }]: counted salaries and cap room, this season and the next two
- *   over   { amount, applies } when this season's room would be below $0. Traded salary moves this season's room only.
+ *   over   { amount, applies } when this season's room would be below $0
+ * Traded salary moves the room of one season, the one the trade belongs to (`ahead`): every amount is charged to its own contract season.
  *   limits { before: { loaded, unread, three }, after }: the two contract limits, for the season the trade belongs to
  * An unknown part is null and `why` names it.
  */
@@ -132,13 +134,13 @@ export function effects(snapshot, draft, { ahead = 0 } = {}) {
     const out = list.filter((l) => l.from === id), back = list.filter((l) => l.to === id), sum = (some) => some.reduce((n, l) => n + l.salary, 0);
     const outIds = out.flatMap((l) => l.players), backIds = back.flatMap((l) => l.players), team = (some) => some.filter((r) => r.franchiseId === id), picked = (some, ids) => some.filter((r) => ids.includes(r.playerId));
     const now = capRoom({ snapshot, franchiseId: id }), parts = capRoom({ snapshot: later, franchiseId: id }), extra = sum(out) - sum(back), known = Number.isFinite(extra);
-    // MFL's total for the team as it would be: the salaries after, plus the adjustments it has now and the salary traded with the players
-    const total = blank.length || now.missing.length || !known || [parts.active, parts.ir, now.adjustments].includes(null) ? null : parts.active + parts.ir + now.adjustments + extra;
+    // MFL's total for the team as it would be: the salaries after, plus the adjustments it has now and any salary traded for this season
+    const cash = (k) => (k !== ahead ? 0 : known ? extra : null), total = blank.length || now.missing.length || [parts.active, parts.ir, now.adjustments, cash(0)].includes(null) ? null : parts.active + parts.ir + now.adjustments + cash(0);
     const then = { ...later, contracts: { ...later.contracts, summaries: later.contracts.summaries?.map((s) => (s.franchiseId === id ? { ...s, reportedSalary: total } : s)) } };
     const years = [0, 1, 2].map((k) => {
       const year = season + k, before = capRoom({ snapshot, franchiseId: id, season: year }), after = capRoom({ snapshot: then, franchiseId: id, season: year });
       const salary = (some, ids) => (ids.some((p) => blank.includes(p)) ? null : count(picked(some, ids), k));
-      return { year, sent: salary(all, outIds), received: salary(rows, backIds), before: count(team(all), k), after: blank.length ? null : count(team(rows), k), roomBefore: before.room, roomAfter: blank.length ? null : after.room, projected: k > 0 };
+      return { year, sent: salary(all, outIds), received: salary(rows, backIds), before: count(team(all), k), after: blank.length ? null : count(team(rows), k), roomBefore: before.room, roomAfter: blank.length || after.room === null || cash(k) === null ? null : k ? after.room - cash(k) : after.room, projected: k > 0 };
     });
     const after = years[0].roomAfter, active = (snapshot.rosters?.rows ?? []).filter((r) => r.franchiseId === id && r.rosterStatus === 'ROSTER');
     return { years, extra: known ? extra : null, over: after !== null && after < 0 ? { amount: -after, applies: now.ceilingApplies } : null,
@@ -204,7 +206,8 @@ export function checks(snapshot, draft, { me, name = (f) => f, player = (id) => 
     if (!p) add('extension', 'stop', `${player(id)} can’t be extended${e.ok ? ` by ${years} years` : ''}. ${e.why ?? ''}`.trim(), App, { side: from, field: 'extension', playerId: id });
     else add('extension', p.league ? 'ok' : 'unknown', `${player(id)}: ${years === 1 ? 'one more year' : 'two more years'} at ${moneyExact(p.next)}. ${p.league ? 'The league confirmed the price and the window.' : from === me ? 'The league checks the price when you review.' : `The league checks it with ${name(from)}’s own contract when they answer.`}`, App, { side: from, field: 'extension', playerId: id });
   }
-  // every team's cap, contracts and roster
+  // every team's cap, contracts and roster. A trade that has to wait for the off-season lands when there is no roster limit (league_context_v1.md §G4)
+  const most = rosterLimit(snapshot, now === undefined ? {} : { at: now }), off = window.ahead === 1 || most.applies === false;
   if (!isEmpty(draft)) for (const [t, e] of Object.entries(effects(snapshot, draft, { ahead: window.ahead }))) {
     const room = e.years[0].roomAfter, who = t === me ? 'You' : name(t), be = t === me ? 'are' : 'is', limit = (n, most, what) => `${who} would have ${n} ${what}. The most allowed is ${most}.`;
     if (room === null) add('cap', 'unknown', `${who === 'You' ? 'Your' : `${who}’s`} cap room after this isn’t known. ${e.why ?? ''}`.trim(), App, { team: t });
@@ -216,12 +219,14 @@ export function checks(snapshot, draft, { me, name = (f) => f, player = (id) => 
       else if (after.loaded + after.unread > LIMITS.loaded && after.unread && after.loaded + after.unread > before.loaded + before.unread) add('loaded', 'unknown', `Whether ${who === 'You' ? 'you stay' : `${who} stays`} within ${LIMITS.loaded} loaded contracts can’t be told here.`, App, { team: t });
       if (after.three > THREE_YEAR_LIMIT && after.three > before.three) add('three', 'warn', `${limit(after.three, THREE_YEAR_LIMIT, 'three-year contracts')} There would be 24 hours to fix it.`, League, { team: t });
     }
-    if (e.roster.after > ACTIVE_ROSTER_LIMIT && e.roster.after > e.roster.before) add('roster', 'warn', `${who} would have ${e.roster.after} active players, ${e.roster.after - ACTIVE_ROSTER_LIMIT} too many. The trade can still go through; someone has to go after it.`, MFL, { team: t });
+    const { after: size, before: had } = e.roster, would = `${who} would have ${size} active players`, unsure = most.limit === null && size <= AUCTION_LIMIT;
+    if (size > most.hold && size > had) add('roster', unsure && !off ? 'unknown' : 'warn', off ? `${would}, more than the limit of ${most.hold}. That limit doesn’t apply in the off-season.` : unsure ? `${would}. ${most.why}` : `${would}, ${size - (most.limit ?? AUCTION_LIMIT)} too many. The trade can still go through; someone has to go after it.`, MFL, { team: t });
     else if (e.roster.after < 27 && e.roster.after < e.roster.before) add('roster', 'warn', `${who} would have ${e.roster.after} active players. The least allowed is 27.`, MFL, { team: t });
   }
   // when
-  if (window.state === 'open') add('window', 'ok', `Trades are open through ${words(window.deadline)}${clock}.`, MFL);
+  if (window.state === 'open') add('window', 'ok', window.time ? `Trades are open through ${words(window.deadline)}${clock}.` : `Trades are open. They close ${words(window.deadline)}. The kickoff time isn’t known here, so plan on the day before.`, MFL);
   else if (window.state === 'unknown') add('window', 'unknown', 'The trade deadline isn’t in this copy of the calendar. The league checks it when you review.', MFL);
+  else if (window.unsure) add('window', 'wait', 'Trades close at a kickoff today. Its time isn’t known here, so they are treated as closed.', MFL);
   else if (window.state === 'closed') add('window', 'wait', `Trades closed ${words(window.deadline)}${clock}. ${window.reopens ? `They open again when championship week ends, after the last game on ${words(window.reopens)}.` : 'They open again when championship week ends.'}`, MFL);
   else add('window', 'ok', 'Trades are open for the off-season.', League);
   return out;

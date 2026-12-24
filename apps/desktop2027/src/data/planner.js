@@ -188,7 +188,7 @@ const missingLimits=s=>Object.entries(LIMIT_WORDS).filter(([key])=>!Number.isFin
  *     picks:[{y,r,o,h}] or null, used:{mym:{fid:n}, rsNext:{fid:n}}, cal:{key:date}, opens:{at}, names:{fid:name}, room:{fid: room this season}}
  */
 export function make(D){
- const BY=new Map(D.players.map(p=>[p.id,p])),TEAM=new Map();
+ const BY=new Map(D.players.map(p=>[p.id,p])),TEAM=new Map(),MOST=D.most??LIM.max;   // MOST: active players allowed today. LIM.max is the limit after the contract deadline
  for(const p of D.players)if(p.fid)TEAM.set(p.fid,[...(TEAM.get(p.fid)??[]),p]);
  const roster=f=>TEAM.get(f)??[],signed=f=>roster(f).filter(p=>D.x[p.id]);
  /** Counting against the cap, with no contract on record: what the player costs is unknown, never $0. */
@@ -444,9 +444,9 @@ export function make(D){
    // signed while five are already loaded: refused at the signing (league_context_v1.md §C2), whatever is cut afterward. Only a trade gets 24 hours
    const sixth=m.k==='trade'?undefined:[0,1].map(k=>limits(state,k).loaded).find((n,k)=>n>LIM.loaded&&n>loaded[k]);
    if(sixth)run.overLoaded.push({m,n:sixth});
-   // MFL turns down the drop below 27 and the add over 30 when it is made (§B1), whatever comes next
+   // MFL turns down the drop below 27 and the add over the limit when it is made (§B1), whatever comes next
    const had=then.players+extra,has=now.players+extra;
-   if(inSeason&&(has<LIM.min&&has<had||has>LIM.max&&has>had))run.overRoster.push({m,n:has});
+   if(inSeason&&(has<LIM.min&&has<had||has>MOST&&has>had))run.overRoster.push({m,n:has});
    run.room=ALL.map(roomIn);
    run.unknown.push(...(e.unknown??[]));
    run.items.push({m,...e,d,room:run.room.slice()});
@@ -512,11 +512,11 @@ export function make(D){
  function checkRoster({now,done,overRoster,down,lim,lim0,n,lineup:L,buys,planned},out){
   const active=lim[0].players,was=lim0[0].players,inSeason=!D.opens?.at||now<D.opens.at;
   if(inSeason&&active<LIM.min&&active<was)out.stop.push(`That leaves ${active} on the active roster this season. A team needs ${LIM.min} all season.`);
-  if(inSeason&&active>LIM.max&&active>was)out.stop.push(`That is ${active} on the active roster this season. The most allowed is ${LIM.max}.`);
+  if(inSeason&&active>MOST&&active>was)out.stop.push(`That is ${active} on the active roster this season. The most allowed is ${MOST}.`);
   for(const low of [true,false]){
-   const i=overRoster.find(o=>low?o.n<LIM.min:o.n>LIM.max);if(!i||(low?active<LIM.min:active>LIM.max))continue;
+   const i=overRoster.find(o=>low?o.n<LIM.min:o.n>MOST);if(!i||(low?active<LIM.min:active>MOST))continue;
    const who=BY.get(i.m.id)?.n??'The trade';
-   out.stop.push(low?`${who} would leave ${i.n} on the active roster when that move is made. A team needs ${LIM.min} all season, so add a player first.`:`${who} would make ${i.n} on the active roster when that move is made. The most allowed is ${LIM.max}, so make room first.`);
+   out.stop.push(low?`${who} would leave ${i.n} on the active roster when that move is made. A team needs ${LIM.min} all season, so add a player first.`:`${who} would make ${i.n} on the active roster when that move is made. The most allowed is ${MOST}, so make room first.`);
   }
   // the taxi squad holds at least one defender (league_context_v1.md §B2). Next season a rookie nobody has drafted yet could be it, so that is only a note
   const bare=k=>lim[k].taxiIdp<LIM.taxiIdp,needs=`It needs at least ${LIM.taxiIdp}`;
@@ -695,7 +695,7 @@ export function make(D){
   }
   passed('taxi',0,LIM.taxi,'on the taxi squad',/on the taxi squad/);
   if(D.opens?.at&&now>=D.opens.at)return;   // 27 to 30 is checked during the season
-  passed('players',0,LIM.max,'on the active roster this season',/on the active roster this season/);
+  passed('players',0,MOST,'on the active roster this season',/on the active roster this season/);
   const n=r.lim[0].players;
   if(n<LIM.min&&!(s.res.lim[0].players<LIM.min)&&!fresh.some(t=>/on the active roster this season/.test(t)))put('rule',`The team has ${n} on the active roster this season. A team needs ${LIM.min} all season.`);
   if(r.lim[0].taxiIdp<LIM.taxiIdp&&!(s.res.lim[0].taxiIdp<LIM.taxiIdp)&&!fresh.some(t=>/defender on the taxi squad this season|already had no defender/.test(t)))put('rule',`The team has no defender on the taxi squad. It needs at least ${LIM.taxiIdp}.`);

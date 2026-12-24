@@ -2,7 +2,7 @@
 // The rules and the numbers are in src/data/trade_core.js, which Front Office uses too.
 //   side: { players: [player id], picks: ['f<year>-<round>-<original team>'], salary: traded salary in dollars }
 import { tradeAsset } from '../../data/transaction_rows.js';
-import { SALARY_STEP, salaryLimit, effects, fromSides, sideFrom, legs, giverOf } from '../../data/trade_core.js';
+import { SALARY_STEP, salaryLimit, effects, tradeWindow, fromSides, sideFrom, legs, giverOf } from '../../data/trade_core.js';
 import { moneyExact } from '../../format/index.js';
 
 export { SALARY_STEP, salaryLimit };
@@ -47,7 +47,7 @@ export function tradeProblem(snapshot, { mine, theirs }) {
 
 /** Both teams of a two-team trade before and after, as { mine, theirs }: see effects(). */
 export function tradeEffect(snapshot, franchiseId, partner, { mine, theirs }) {
-  const both = effects(snapshot, fromSides(franchiseId, partner, { mine, theirs })); return { mine: both[franchiseId], theirs: both[partner] };
+  const both = effects(snapshot, fromSides(franchiseId, partner, { mine, theirs }), { ahead: tradeWindow(snapshot).ahead }); return { mine: both[franchiseId], theirs: both[partner] };
 }
 
 /** An offer from the `myOffers` read, its MFL tokens turned into the refs the pages use. A token that can't be read is counted, never dropped quietly. */

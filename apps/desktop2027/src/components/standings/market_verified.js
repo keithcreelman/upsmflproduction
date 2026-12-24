@@ -7,7 +7,8 @@ import {FranchiseCell} from '../cell/cell.js';
 import {Money} from '../money/money.js';
 import {Button} from '../controls/controls.js';
 import {SIM_FRANCHISES,franchiseById} from '../../data/sim_franchises.js';
-import {playerIndex,playerName,matchesPlayer,release,ACTIVE_ROSTER_LIMIT} from '../../data/player_index.js';
+import {playerIndex,playerName,matchesPlayer,release} from '../../data/player_index.js';
+import {rosterLimit,ofLimit} from '../../data/roster_limit.js';
 import {POSITIONS,snapshotDateLabel,dateLabel,timeLabel,isAmount} from '../../format/index.js';
 import {Note} from '../../screens/shared.js';
 import {openPlayerProfile} from '../player/profile.js';
@@ -41,7 +42,7 @@ export function freeAgentView(index,view,{pos='all',query='',watched=new Set(),r
 /** Cap room and active roster, then what the open section needs: the trade deadline for trades, the bidding schedule for the rest. `cap` is the answer of capRoom() in src/data/cap_room.js; no cap math happens here. */
 export function MarketSummary(snapshot,franchiseId,cap=null,section='Free agents'){
  const index=playerIndex(snapshot),known=cap!==null&&isAmount(cap.room)&&!cap.missing?.length,mine=index.players.filter(p=>p.franchiseId===franchiseId);
- const count=s=>mine.filter(p=>p.rosterStatus===s).length,active=count('ROSTER'),open=ACTIVE_ROSTER_LIMIT-active;
+ const count=s=>mine.filter(p=>p.rosterStatus===s).length,active=count('ROSTER'),most=rosterLimit(snapshot),open=most.limit===null?null:most.limit-active;
  const box=(label,value,note)=>h('div',null,h('p',{class:'market-summary-label'},label),h('b',{class:'market-big'},value),h('p',{class:'muted cap'},note));
  const trades=section==='Trade war room',deadline=snapshot.calendar?.rows.find(r=>r.key==='tradeDeadline'&&r.season===index.season)?.start??null;
  const finals=snapshot.calendar?.rows.find(r=>r.key==='finals'&&r.season===index.season)?.start??null,over=finals!==null&&Date.parse(todayOr(snapshot.snapshotDate))>Date.parse(finals)+4*86400000;
@@ -59,6 +60,7 @@ export function MarketSummary(snapshot,franchiseId,cap=null,section='Free agents
  // Trades: the league deadline, and after it the last day for rookies whose contracts are up. Both come from the league calendar.
  const tradeBox=()=>{
   const t=tradeWindow(snapshot),name=index.season+' trade deadline';if(t.state==='unknown'||deadline===null)return box(name,'Not available','The date isn’t on the league calendar here');
+  if(t.unsure)return box(name,snapshotDateLabel(deadline),'Today, at a kickoff whose time isn’t known here. Treated as closed.');
   if(t.state==='open')return box(name,snapshotDateLabel(deadline),easternDay(nowOr(Date.now())/1000)===deadline?'Deadline today':'Offers must be accepted by then');
   const last=snapshot.calendar.rows.find(r=>r.season===index.season+1&&r.key==='tagDeadline')?.start??null,day=todayOr(snapshot.snapshotDate);
   if(t.state==='offseason')return last===null||day>last?box('Trades','Open','The '+index.season+' deadline has passed and trades are open again.'):box('Expired rookie trades',day===last?'Deadline today':snapshotDateLabel(last),'The last day to trade a player whose rookie contract is up. Other trades stay open.');
@@ -66,7 +68,7 @@ export function MarketSummary(snapshot,franchiseId,cap=null,section='Free agents
  };
  return h('div',{class:'market-summary'+(trades?' trades':''),role:'group','aria-label':trades?'Your cap room, roster and the trade deadline':'Your cap room, roster and bids'},
   box(index.season+(known&&cap.room<0?' over the cap':' cap room'),Money({value:known?Math.abs(cap.room):null}),known?[Money({value:cap.used}),' of ',Money({value:cap.limit}),' used']:'Cap figures aren’t complete'),
-  box('Active roster',active+' of '+ACTIVE_ROSTER_LIMIT,(open>0?open+(open===1?' open spot':' open spots'):'Full: an add needs a drop')+' · IR '+count('INJURED_RESERVE')+' and taxi '+count('TAXI_SQUAD')+' don’t count'),
+  box('Active roster',ofLimit(active,most),(open===null?most.why:open>0?open+(open===1?' open spot':' open spots'):'Full: an add needs a drop')+' · IR '+count('INJURED_RESERVE')+' and taxi '+count('TAXI_SQUAD')+' don’t count'),
   trades?tradeBox():[over?box('Window','Season over','Blind bids and first-come adds run during the season.'):box('Window',windowNow,windowNote),
   box('Your bids',session().signedIn?h('a',{class:'ulink',href:'#/market/my-bids'},bidsNow):'Sign in to see',session().signedIn?'Only you can see them.':'Private to you.')]);
 }

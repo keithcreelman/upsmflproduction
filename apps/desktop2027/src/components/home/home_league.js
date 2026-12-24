@@ -5,7 +5,8 @@ import {FranchiseCell} from '../cell/cell.js';
 import {icon} from '../icons.js';
 import {isAmount,moneyExact,record,snapshotDateLabel,dateLabel,timeLabel,plural} from '../../format/index.js';
 import {franchiseById} from '../../data/sim_franchises.js';
-import {playerIndex,playerName,ACTIVE_ROSTER_LIMIT} from '../../data/player_index.js';
+import {playerIndex,playerName} from '../../data/player_index.js';
+import {rosterLimit,ofLimit} from '../../data/roster_limit.js';
 import {capRoom} from '../../data/cap_room.js';
 import {openPlayerProfile} from '../player/profile.js';
 import {session,liveRead,heldRead} from '../kit/act.js';
@@ -154,7 +155,7 @@ function moveLine(snapshot,row){
 export function TeamPanel(snapshot,facts,id){
  const r=facts.row,own=facts.moves?.filter(x=>x.franchiseId===id||x.partnerId===id).slice(0,3).map(x=>seenBy(x,id))??null,news=facts.hurt?.slice(0,4)??null;
  return [kv([['Record',r?record(r.wins,r.losses,r.ties)+(facts.path?' · '+(facts.path.side.key==='championship'?'':facts.path.side.name+' ')+'seed '+facts.path.seed:''):'Not available'],['Cap '+snapshot.season,capText(facts.cap)],['Cap '+(snapshot.season+1),capText(facts.capNext)],
-   ['Contracts',facts.expiring===null?'Not available':facts.expiring+' end after '+snapshot.season],['Active roster',facts.active===null?'Not available':facts.active+' of '+ACTIVE_ROSTER_LIMIT],bidsRow(id),offersRow(id)]),h('p',null,link('Open Front Office','front-office')),
+   ['Contracts',facts.expiring===null?'Not available':facts.expiring+' end after '+snapshot.season],['Active roster',facts.active===null?'Not available':ofLimit(facts.active,rosterLimit(snapshot))],bidsRow(id),offersRow(id)]),h('p',null,link('Open Front Office','front-office')),
   h('section',{class:'hsub'},h('div',{class:'hsec-h'},h('h3',null,'My team news'),link('Players','players')),
    news===null?h('p',null,'The injury list isn’t available.'):news.length?h('ul',{class:'ulist'},news.map(p=>h('li',null,h('span',null,h('b',null,playerLink(p)),' ',h('span',{class:'muted'},[p.pos,p.rosterStatus==='ROSTER'?null:p.rosterStatus==='TAXI_SQUAD'?'taxi squad':'injured reserve'].filter(Boolean).join(' · ')),
      h('small',null,[p.injury.status,p.injury.detail].filter(Boolean).join(' · '))),outside({href:leaguePlayerNews(p.id)},h('span',null,'News',h('span',{class:'sr-only'},' about '+playerName(p))))))):h('p',null,'Nobody on your roster is on MFL’s injury list.'),

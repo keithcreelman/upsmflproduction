@@ -4,7 +4,7 @@ import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {StatePanel} from '../state/state.js';
 import {sectionHref} from '../kit/kit.js';
-import {ACTIVE_ROSTER_LIMIT} from '../../data/player_index.js';
+import {SEASON_LIMIT} from '../../data/roster_limit.js';
 import {weeksAhead,CURRENT_RULES} from './rules.js';
 import {POSITIONS} from './week_model.js';
 import {changesFor} from './draft.js';
@@ -17,7 +17,8 @@ const MANY=6,byReason=list=>[...new Set(list.map(u=>u.code))].map(code=>[code,li
 export function laterWeeks({model,id,picked,lastWeek}){
  const t=model.read?.teams?.find(t=>t.id===id),team=model.team(id),now=model.read?.week,from=now+1;if(!t?.players||!(from<=lastWeek))return null;
  const line=x=>team.lines.get(x),players=t.players.map(p=>({id:p.id,pos:line(p.id)?.pos??p.position,status:p.status,nflTeam:p.nflTeam,bye:p.bye}));
- const weeks=weeksAhead({players,fromWeek:from,toWeek:lastWeek,currentWeek:now,injury:x=>line(x)?.injury??null,injuriesKnown:model.injuriesKnown,activeLimit:ACTIVE_ROSTER_LIMIT});
+ // every week is played after the contract deadline, so the limit for a later week is the season's, whatever today's is
+ const weeks=weeksAhead({players,fromWeek:from,toWeek:lastWeek,currentWeek:now,injury:x=>line(x)?.injury??null,injuriesKnown:model.injuriesKnown,activeLimit:SEASON_LIMIT});
  return {weeks,players,line,shown:weeks.find(w=>w.week===picked)??weeks.find(w=>w.state!=='covered')??weeks[0]};
 }
 export function WeeksAhead({model,id,ui,set,lastWeek,size}){
