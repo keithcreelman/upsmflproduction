@@ -155,6 +155,23 @@ export function notRecordedBody(body) {
   return { ...b, ok: false, recorded: false, error: message, reason: message, message, details: { ...(b.details || {}), reason: message, code: b.code } };
 }
 
+/** The same, for a check that couldn't be made: the page's `error` code stays, only the wording and `recorded` change. */
+export function notSavedAnswer(body) {
+  return { ...body, recorded: false, message: notRecordedBody(body).message };
+}
+
+/**
+ * An owner's own extension or Mid-Year Multi that couldn't be checked (MFL or the count was unreadable), so nothing was sent.
+ * Near a deadline a retry can come too late, so what was asked and when is kept as a receipt for the commissioner; it accepts
+ * nothing. Kept or not, the answer says which. r: recordContractReceipt's input.
+ */
+export async function keepUncheckedRequest(env, body, r) {
+  const receipt = await recordContractReceipt(env, { ...r, rosterCheck: "unverified" });
+  if (!receipt.ok) return notSavedAnswer(body);
+  return { ...body, recorded: true, received_at_utc: receipt.received_at_utc,
+    message: `${s(body && body.message)} Your request and its time (${easternTime(receipt.received_at_utc)}) are saved for the commissioner. No contract has changed.`.trim() };
+}
+
 /** The answer an owner gets. A refusal on the wire (no page may read it as applied), worded as a receipt. */
 export function heldResponseBody(receipt) {
   let code, message, http = 403;
