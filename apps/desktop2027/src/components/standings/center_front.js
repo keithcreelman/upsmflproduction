@@ -36,12 +36,14 @@ export function searchIssues(issues,text,all=CENTER_ARTICLES){
 const where=i=>i.kind==='weekly'?'Week '+i.week:i.kind==='team'?franchiseById(i.franchiseId)?.name+' preview':'Season forecast';
 const cell=(title,sub,href)=>h('li',{class:href?'is-out':'is-none'},href?h('a',{href},h('b',null,title),' ',h('small',null,sub)):[h('b',null,title),h('small',null,sub)]);
 export function ArchiveStrip(center){
+ if(!center.issues.length)return null;
  return h('section',{'aria-label':'Archive'},archive(center).map(s=>h('div',{class:'cf-season'},h('h3',null,s.season+' season'),h('ol',{class:'cf-weeks'},
    s.forecast?cell('Forecast',snapshotDateLabel(s.forecast.publishedOn),issueHref(s.forecast)):null,s.previews.length?cell('Previews',plural(s.previews.length,'team'),'#/ups-center/previews'):null,
    s.weeks.map(w=>w.issue?cell('Week '+w.week,snapshotDateLabel(w.issue.publishedOn),hasArticle(w.issue)?issueHref(w.issue):'#/ups-center/archive'):cell('Week '+w.week,w.state==='none'?'No issue':'Not here yet'))))),
   h('p',{class:'muted cap'},'Issues published by '+snapshotDateLabel(center.snapshotDate)+'. No issues were published for seasons before '+archive(center).at(-1).season+'.'));
 }
 export function FrontPage(center,me){
+ if(!center.issues.length)return StatePanel({kind:'empty',title:'No issue is published yet.'});
  const team=center.issues.filter(i=>i.kind==='team'&&hasArticle(i)).sort((a,b)=>(b.franchiseId===me)-(a.franchiseId===me)).slice(0,4);
  return h('div',{class:'cf'},LatestIssue(center),ArchiveStrip(center),h('div',{class:'cf-two'},
   h('section',null,h('h3',null,'What’s been published'),h('ul',{class:'lg-lines'},coverage(center).map(([name,about,n])=>h('li',null,h('span',null,h('b',{class:'ch-count'},n),h('span',{class:'hs-line'},h('b',null,name),h('small',{class:'muted hs-under'},about))),n?null:h('span',{class:'muted'},'None yet'))))),
