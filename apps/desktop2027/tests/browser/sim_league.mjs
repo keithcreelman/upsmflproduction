@@ -22,7 +22,7 @@ export function simLeague() {
     s.rosters.rows.push({ ...who, playerId, position, rosterStatus, name: `Sample Extra ${playerId}` });
     s.contracts.rows.push({ ...deal, playerId, rosterStatus, contractStatus });
   }
-  s.market = { ...s.market, identified: 2, rows: ['9001', '9002'].map((playerId, i) => ({ playerId, name: `Sample Free Agent ${i + 1}`, position: 'TE', nameSource: 'MFL rosters', locked: false, scoredWeeks: 3, ppg: 5, recentWeeks: 2, recentPPG: 6 })) };
+  s.market = { ...s.market, identified: 3, rows: ['9001', '9002', '9003'].map((playerId, i) => ({ playerId, name: `Sample Free Agent ${i + 1}`, position: 'TE', nameSource: 'MFL rosters', locked: false, scoredWeeks: 3, ppg: 5, recentWeeks: 2, recentPPG: 6 })) };
   for (const [i, line] of s.playerScores.lineups.filter((l) => l.week === 13).slice(0, 2).entries()) line.players.push({ playerId: `900${i + 1}`, points: 6, status: 'nonstarter' });
   s.calendar.rows.push({ season: 2026, key: 'freeAgentAuction', basis: 'recorded', start: '2026-07-25', end: '2026-08-02', time: null });
   s.calendar.rows = s.calendar.rows.map((r) => (r.key === 'tradeDeadline' ? { ...r, start: '2026-12-30' } : r));   // open, so trades can be tried
@@ -66,7 +66,7 @@ export function simLeague() {
     '/api/franchise-assets': (q) => ({ players: L.teams[q.get('fid')].map((p) => ({ player_id: p.id, display: people.find((x) => x.playerId === p.id).name, position: 'WR', salary: p.salary, taxi: p.status === 'TAXI_SQUAD' })), future_picks: s.draft.inventory.filter((p) => p.holderFranchiseId === q.get('fid')).map((p) => ({ original_fid: p.originalFranchiseId, year: p.year, round: p.round, display: `${p.year} Round ${p.round}` })) }),
     '/api/cap-penalty/preview': () => ({ ok: true, season: '2026', charge: { ok: true, applies_to_season: 2027 }, players: Object.fromEntries(people.map((p) => [p.playerId, { penalty: 1500 }])) }),
     '/api/waivers/state': () => ({ ok: true, write_enabled: true, window: { mode: L.window }, limits: { known: true, roster_size: 30, max_rounds: 8, bbid_minimum: 1000, bbid_increment: 1000 } }),
-    '/api/waivers/availability': () => ({ ok: true, next_run_unix: kickoff, players: Object.fromEntries(s.market.rows.map((p) => [p.playerId, L.window === 'fcfs' ? { code: 'available_now', badge: 'Available now', headline: 'Available now' } : { code: 'waivers', badge: 'Waivers', headline: 'On waivers' }])) }),
+    '/api/waivers/availability': () => ({ ok: true, next_run_unix: kickoff, players: Object.fromEntries(s.market.rows.map((p) => [p.playerId, L.held?.[p.playerId] ?? (L.window === 'fcfs' ? { code: 'available_now', badge: 'Available now', headline: 'Available now' } : { code: 'waivers', badge: 'Waivers', headline: 'On waivers' })])) }),
     '/api/waivers/pending': () => ({ ok: true, known: true, rounds: L.bids }), '/api/trades/proposals': () => ({ ok: true, ...L.offers }),
     '/api/contracts/extension-options': options('extension', 'ext1'), '/api/contracts/mym-options': options('mym', 'mym2'),
     '/api/contracts/extension-status': () => ({ ok: true, status: 'unconfirmed' }), '/api/contracts/mym-status': () => ({ ok: true, status: 'unconfirmed' }),

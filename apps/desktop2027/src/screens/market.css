@@ -202,3 +202,8 @@
 .bid-group .fo-go { display:flex; flex-wrap:wrap; gap:var(--ups-space-2); }
 .bid-group > .fo-go { margin-top:var(--ups-space-4); }
 .bid-group h3 { margin:0 0 var(--ups-space-3); }
+.market-act { display:grid; gap:var(--ups-space-2); justify-items:start; }
+.market-act .market-why { max-width:24ch; white-space:normal; }
+.bid-outlook { width:100%; }
+.bid-outlook h3 { margin:0 0 var(--ups-space-3); }
+.bid-outlook td,.bid-group td { white-space:normal; }

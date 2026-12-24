@@ -21,7 +21,7 @@ import { sectionSlug, sectionHref } from '../kit/kit.js';
 import { startAction, canStart, actionNote } from '../kit/act.js';
 import { starts } from '../front_office/actions_tab.js';
 import { AcquireButton, addsLine, watchAdds } from '../market/add.js';
-import { tradeHref } from '../market/trade_math.js';
+import { viewHref, tradeHref } from '../market/trade_math.js';
 import { watchlist, comparison, COMPARE_LIMIT } from './parts.js';
 import { Hero, Panel, Face, InjuryCode, InjuryWords } from './portrait.js';
 import { factsFor, dataOf } from './facts.js';
@@ -112,8 +112,9 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
     const out = (label, href) => h('a', { class: 'pp-mi', href, target: '_blank', rel: 'noopener noreferrer' }, h('b', null, label, h('span', { class: 'sr-only' }, ' (opens a new tab)')));
     const now = [], later = [];
     if (mine) for (const a of row?.actions ?? []) if (a.state === 'now') for (const b of spelled(row, a, x.index.season)) now.push(item(b.full, a.detail, () => { v.toggleMenu(false); start(b, $('[data-fk="pp-actions"]', root)); }, { disabled: !canStart(x.me), 'aria-describedby': noteId })); else later.push(h('div', { class: 'pp-mi' }, h('b', null, a.label), h('small', null, [a.when ? `${a.when[0].toUpperCase()}${a.when.slice(1)}` : null, a.detail].filter(Boolean).join('. '))));
-    if (!p.franchiseId) { const b = AcquireButton({ snapshot: x.snapshot, franchiseId: x.me, player: p, describedBy: noteId, className: 'pp-mi is-main' }); now.push(b.node); watchAdds((r) => { b.set(r); note.textContent = [actionNote(x.me), addsLine(r)].filter(Boolean).join(' '); }); }
-    if (p.franchiseId) now.push(item(mine ? 'Offer in a trade' : 'Offer a trade', 'Opens the trade builder with him in it.', () => go(tradeHref(p.franchiseId, p.id))));
+    if (!p.franchiseId) { const b = AcquireButton({ snapshot: x.snapshot, franchiseId: x.me, player: p, describedBy: noteId, className: 'pp-mi is-main' }); now.push(b.node, b.reason); watchAdds((r) => { b.set(r); note.textContent = [actionNote(x.me), addsLine(r)].filter(Boolean).join(' '); }); }
+    if (p.franchiseId) now.push(item(mine ? 'Offer in a trade' : 'Offer a trade', 'Opens the trade builder with this player in it.', () => go(tradeHref(p.franchiseId, p.id))));
+    if (mine) now.push(item('Put on the trade block', 'Opens your trade block with this player on it. You review it before anything is saved.', () => go(viewHref('block', p.id))));
     const pick = () => { if (picks.has(p.id)) picks.remove(p.id); else if (!picks.add(p.id)) { say(`Compare holds ${COMPARE_LIMIT} players. Remove one first.`); return; } say(picks.has(p.id) ? `${name} added to Compare.` : `${name} removed from Compare.`); redraw(); };
     box.append(h('div', { class: 'pp-pop', role: 'group', 'aria-label': `Actions for ${name}` }, h('h3', null, 'Now'), now, now.length ? note : null, later.length ? [h('h3', null, 'Later'), later] : null,
       h('h3', null, 'Research'), item(picks.has(p.id) ? 'Remove from Compare' : 'Add to Compare', picks.size ? `${picks.size} of ${COMPARE_LIMIT} chosen` : null, pick), picks.size ? item('Open Compare', null, () => go(sectionHref('players', 'Compare'))) : null,

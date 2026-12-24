@@ -8,7 +8,7 @@ import relay from '../hosted-live/read_relay.js';
 import { body, NOT_THERE } from './lib/desktop_answers.mjs';
 import { READ } from '../src/components/kit/kit.js';
 import { capRoom } from '../src/data/cap_room.js';
-import { acquireKind, addsLine, addProblem } from '../src/components/market/add.js';
+import { acquireKind, acquireState, addsLine, addProblem } from '../src/components/market/add.js';
 import { tradeAddress, tradeHref, heldPicks, tradeArgs, salaryLimit, tradeProblem, tradeEffect, readOffer, counterDraft, isOnList } from '../src/components/market/trade_math.js';
 
 const SERVER = 'https://league.example', FIRST = 'made+up/value==', SECOND = 'someone/else==', TWO = ['myOffers', 'addsNow'];
@@ -70,7 +70,9 @@ test('through the real relay, with a league server that doesn’t have them yet:
 test('adds: the league’s own answer decides, never the clock', async () => {
   const ask = async (change) => { const o = open(league(change).connect); return o.reads.load('addsNow'); };
   const shut = await ask(), now = await ask({ waivers: 'waivers' }), unsure = await ask({ waivers: 'waivers_partial' });
-  assert.deepEqual(shut.data.players, { 900: 'bid', 901: 'bid' }); assert.deepEqual(now.data.players, { 900: 'add' }, 'his game has started: neither'); assert.deepEqual([unsure.data.players, unsure.data.unsure], [{}, true]);
+  assert.deepEqual(shut.data.players, { 900: 'bid', 901: 'bid' }); assert.deepEqual(now.data.players, { 900: 'add' }, 'his game has started: neither'); assert.equal(now.data.others['901'].sure, true); assert.match(now.data.others['901'].why, /Game locked/); assert.equal(typeof shut.data.nextRunAt, 'number');
+  assert.deepEqual([acquireState(null, '900', true).kind, acquireState({ state: 'failed' }, '900', true).label, acquireState(null, '900').kind, acquireState(now, '901', true).label, acquireState(unsure, '900', true).label, acquireState(now, '900', true).label], ['wait', 'Not verified', 'bid', 'Locked', 'Not verified', 'Add'], 'signed in, nothing can start until the league says so');
+  assert.deepEqual([unsure.data.players, unsure.data.unsure], [{}, true]);
   assert.deepEqual([acquireKind(null, '900'), acquireKind({ state: 'unavailable' }, '900'), acquireKind(now, '900'), acquireKind(now, '901'), acquireKind(shut, '900'), acquireKind(unsure, '900')], ['bid', 'bid', 'add', 'no', 'bid', 'no']);
   assert.match(addsLine({ state: 'unavailable' }), /can’t be checked here yet/); assert.match(addsLine({ state: 'signed_out' }), /can’t be checked here yet/); assert.match(addsLine(now), /open until .*Oct 19.*9:00 PM ET/); assert.match(addsLine(shut), /Blind bids are open.*Next: Thursday’s run, Oct 22 at 9:00 AM ET\./); assert.match(addsLine(unsure), /can’t confirm/); assert.equal(addsLine(null), '');
   assert.deepEqual(shut.data.limits, { least: 1000, step: 1000, groups: 8 });

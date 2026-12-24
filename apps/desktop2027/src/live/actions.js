@@ -176,12 +176,14 @@ export function createActions({ phone, session, reads, now = Date.now, setTimeou
     mym: ({ playerId, years }) => contract({ playerId, kind: 'mym', option: `mym${years}` }),
 
     // ---- waiver bids: { group, bids: [{ add, amount, drop? }] }. An empty list withdraws the group. ----
-    async waiver_bids({ group, bids }) {
+    // base: the group as the page showed it. When MFL has something else by now, the change was made against an old list and isn't sent.
+    async waiver_bids({ group, bids, base }) {
       const { S, fid } = await market(); const M = U.market; const g = Number(group); const run = Number(S.mk.av.data.next_run_unix) * 1000;
       const L = S.mk.st.data.limits || {}; if (!Number.isInteger(g) || g < 1 || g > (Number(L.max_rounds) || 8)) stop('Choose a bid group.');
       if (S.mk.st.data.write_enabled !== true) stop('Bids are off right now.');
       if (!(run > now())) stop('The next waiver run isn’t known yet. Try again in a minute.');
-      const bs = M.openBid(S, null, g); const list = Array.isArray(bids) ? bids : [];
+      const bs = M.openBid(S, null, g); const list = Array.isArray(bids) ? bids : [], shown = (l) => JSON.stringify(l);
+      if (Array.isArray(base) && shown(base.map((b) => [String(b.add), Number(b.amount), b.drop ? String(b.drop) : ''])) !== shown(bs.mfl.map((b) => [String(b.add_pid), Number(b.bid_dollars), b.drop_pid ? String(b.drop_pid) : '']))) stop('This group changed on MFL since you opened this page. The bids on MFL stand. Read your bids again, then make your change.');
       if (list.some((b) => b.drop) || S.mk.pend.data.some((x) => x.picks.some((q) => q.drop_pid))) await cutPrices(S); else S.penalty = { state: 'ok', data: {}, meta: {} };
       bs.work = list.map((b) => {
         const amount = Number(b.amount); if (!Number.isInteger(amount) || amount < bs.min || amount % bs.step) stop(`Each bid must be at least ${money(bs.min)}, in steps of ${money(bs.step)}.`);

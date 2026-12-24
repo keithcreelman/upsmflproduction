@@ -1,6 +1,6 @@
 // Market with league data: the free-agent list, cap and roster context, trade planning and completed moves. Bids and offers start through
 // startAction (kit/act.js); this file has no way to send.
-import {todayOr} from '../../data/today.js';
+import {todayOr,nowOr} from '../../data/today.js';
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {FranchiseCell} from '../cell/cell.js';
@@ -14,8 +14,10 @@ import {openPlayerProfile} from '../player/profile.js';
 import {weeksText} from './as_of.js';
 import {PlayerButton,StarButton,points,projectedCell,projectedNote,freeAgentScores,watchlist} from '../player/parts.js';
 import {toggles} from '../player/browse.js';
-import {actionNote,session} from '../kit/act.js';
-import {MyBids} from '../market/bids.js';
+import {actionNote,session,liveRead} from '../kit/act.js';
+import {tradeWindow} from '../../data/trade_core.js';
+import {easternDay} from '../../data/cap_team.js';
+import {MyBids,bidGroups,bidCount} from '../market/bids.js';
 import {AcquireButton,addsLine,watchAdds} from '../market/add.js';
 const size=50,DAY=86400;
 export const RELEASE_DAYS=14;
@@ -44,12 +46,29 @@ export function MarketSummary(snapshot,franchiseId,cap=null,section='Free agents
  const trades=section==='Trade war room',deadline=snapshot.calendar?.rows.find(r=>r.key==='tradeDeadline'&&r.season===index.season)?.start??null;
  const finals=snapshot.calendar?.rows.find(r=>r.key==='finals'&&r.season===index.season)?.start??null,over=finals!==null&&Date.parse(todayOr(snapshot.snapshotDate))>Date.parse(finals)+4*86400000;
  // The schedule is a standing fact; what is open right now comes only from the league's own answer.
- const windowNow=h('span',null,'Blind bids · 9:00 AM ET');if(!trades)watchAdds(r=>{if(r.state==='ready'&&r.data.window!=='bbid')windowNow.textContent=r.data.window==='fcfs'?'First-come adds open':'Closed right now';});
+ const usual='Blind bids run Thursday to Sunday at 9:00 AM ET. First-come adds open after the Sunday run.',moment=at=>dateLabel(at*1000)+', '+timeLabel(at*1000);
+ const windowNow=h('span',null,'Thursday to Sunday'),windowNote=h('span',null,usual+' This is the usual schedule, not what is open now.');
+ if(!trades&&!over)watchAdds(r=>{
+  if(r.state!=='ready')return;const {window:w,closes,nextRunAt:run}=r.data,next=run?'Next run '+moment(run)+'.':'The next run isn’t known.';
+  windowNow.textContent={bbid:'Blind bids open',fcfs:'First-come adds open'}[w]??'Closed right now';
+  windowNote.textContent=w==='fcfs'?(closes?'Until '+moment(closes)+', or a player’s kickoff if that is sooner. ':'Until each player’s kickoff. ')+next:w==='bbid'?next+' First-come adds open after the Sunday run.':run?next:usual;
+ });
+ // The signed-in owner's own bids, as MFL has them. Nobody else's are ever asked for.
+ const mineIn=session().signedIn&&session().fid===franchiseId,bidsNow=h('span',null,'My bids');
+ if(!trades&&!over&&mineIn)liveRead('myBids').then(r=>{const g=bidGroups(r);if(g)bidsNow.textContent=bidCount(g);});
+ // Trades: the league deadline, and after it the last day for rookies whose contracts are up. Both come from the league calendar.
+ const tradeBox=()=>{
+  const t=tradeWindow(snapshot),name=index.season+' trade deadline';if(t.state==='unknown'||deadline===null)return box(name,'Not available','The date isn’t on the league calendar here');
+  if(t.state==='open')return box(name,snapshotDateLabel(deadline),easternDay(nowOr(Date.now())/1000)===deadline?'Deadline today':'Offers must be accepted by then');
+  const last=snapshot.calendar.rows.find(r=>r.season===index.season+1&&r.key==='tagDeadline')?.start??null,day=todayOr(snapshot.snapshotDate);
+  if(t.state==='offseason')return last===null||day>last?box('Trades','Open','The '+index.season+' deadline has passed and trades are open again.'):box('Expired rookie trades',day===last?'Deadline today':snapshotDateLabel(last),'The last day to trade a player whose rookie contract is up. Other trades stay open.');
+  return box(name,snapshotDateLabel(deadline),'Passed.'+(t.reopens?' Trades open again after the last game on '+snapshotDateLabel(t.reopens)+'.':''));
+ };
  return h('div',{class:'market-summary'+(trades?' trades':''),role:'group','aria-label':trades?'Your cap room, roster and the trade deadline':'Your cap room, roster and bids'},
   box(index.season+(known&&cap.room<0?' over the cap':' cap room'),Money({value:known?Math.abs(cap.room):null}),known?[Money({value:cap.used}),' of ',Money({value:cap.limit}),' used']:'Cap figures aren’t complete'),
   box('Active roster',active+' of '+ACTIVE_ROSTER_LIMIT,(open>0?open+(open===1?' open spot':' open spots'):'Full: an add needs a drop')+' · IR '+count('INJURED_RESERVE')+' and taxi '+count('TAXI_SQUAD')+' don’t count'),
-  trades?box(index.season+' trade deadline',deadline?snapshotDateLabel(deadline):'Not available',deadline===null?'The date isn’t on the league calendar here':index.snapshotDate>deadline?'Passed':'Offers must be accepted by then'):[over?box('Window','Season over','Blind bids and first-come adds run during the season.'):box('Window',windowNow,'Blind bids run Thursday to Sunday. First-come adds open after the Sunday run.'),
-  box('Your bids',session().signedIn?h('a',{class:'ulink',href:'#/market/my-bids'},'My bids'):'Sign in to see',session().signedIn?'Only you can see them.':'Private to you.')]);
+  trades?tradeBox():[over?box('Window','Season over','Blind bids and first-come adds run during the season.'):box('Window',windowNow,windowNote),
+  box('Your bids',session().signedIn?h('a',{class:'ulink',href:'#/market/my-bids'},bidsNow):'Sign in to see',session().signedIn?'Only you can see them.':'Private to you.')]);
 }
 export function VerifiedMarket(snapshot,franchiseId){
  const index=playerIndex(snapshot),watch=watchlist(franchiseId),releases=recentReleases(index,snapshot.transactions),releaseOf=new Map(releases.map(x=>[x.player.id,x.move]));
@@ -59,7 +78,7 @@ export function VerifiedMarket(snapshot,franchiseId){
  const pair=(games,ppg)=>games?h('span',{class:'market-period'},h('span',{class:'muted'},games+' · '),h('strong',null,points(ppg))):none('None');
  const star={key:'watch',label:h('span',{role:'img','aria-label':'Watchlist'},'☆'),render:p=>StarButton(p,watch,()=>{if(view==='watch'){refresh();count.focus();}})};
  const name={key:'name',label:'Player',id0:true,render:p=>PlayerButton(p,open,{pos:true})};
- const action={key:'action',label:'Action',render:p=>{const b=AcquireButton({snapshot,franchiseId,player:p,describedBy:'market-bid-note',read:adds});buttons.push(b);return b.node;}};
+ const action={key:'action',label:'Action',render:p=>{const b=AcquireButton({snapshot,franchiseId,player:p,describedBy:'market-bid-note',read:adds});buttons.push(b);return h('span',{class:'market-act'},b.node,b.reason);}};
  const note=h('p',{class:'market-bid-note',id:'market-bid-note'}),say=()=>{note.textContent=[actionNote(franchiseId),addsLine(adds)].filter(Boolean).join(' ');};
  say();watchAdds(r=>{adds=r;buttons.forEach(b=>b.set(r));say();});
  const recent={key:'recentPPG',label:'Recent, '+weeksText(Math.max(1,index.through-3),index.through),sub:'games · PPG',num:true,render:p=>pair(p.recentGames,p.recentPPG)},season={key:'ppg',label:'Regular season',sub:'games · PPG',num:true,render:p=>pair(p.games,p.ppg)};
@@ -96,7 +115,7 @@ export {MarketTrades} from '../market/trades.js';
 export const marketResults=transactions=>(transactions?.rows||[]).filter(r=>(r.kind==='blindBid'||r.kind==='freeAgent')&&r.added.length);
 export function MarketResults(snapshot,franchiseId){
  const index=playerIndex(snapshot),names=new Map((snapshot.transactions?.players||[]).map(p=>[p.playerId,p.name])),all=marketResults(snapshot.transactions);
- let kind='all',who='all',shown=size;
+ let kind='all',who='all',scope='all',shown=size;
  const result=h('div',{class:'fo-results'}),count=h('p',{role:'status',class:'muted cap'}),more=h('div',{class:'player-more'});
  const people=refs=>h('span',{class:'market-people'},refs.filter(r=>r[0]==='p').map(r=>{const id=r.slice(1),p=index.byId.get(id);return p?PlayerButton({...p,injury:null},(x,opener)=>openPlayerProfile(x.id,opener,{snapshot}),{pos:true}):h('span',null,names.get(id)??'MFL player '+id);}));
  function refresh(){
@@ -106,8 +125,9 @@ export function MarketResults(snapshot,franchiseId){
     {key:'amount',label:'Bid',num:true,render:r=>r.amount===null?none(r.kind==='blindBid'?'Not recorded':'No bid'):Money({value:r.amount})},{key:'removed',label:'Dropped',render:r=>r.removed.length?people(r.removed):none('Nobody')},{key:'at',label:'When',render:r=>dateLabel(r.at*1000)+', '+timeLabel(r.at*1000)}],rows,mineKey:r=>who==='all'&&r.franchiseId===franchiseId}):Note('No completed moves match.'));
   more.replaceChildren(...(list.length>rows.length?[Button({label:'Show '+Math.min(size,list.length-rows.length)+' more',onClick:()=>{const from=shown;shown+=size;refresh();result.querySelectorAll('tbody tr')[from]?.querySelector('button')?.focus();}})]:[]));
  }
+ const scopes=toggles('Results',[['all','League results'],['mine','My results']],'all',v=>{scope=v;who=v==='mine'?franchiseId:'all';teams.value=who;shown=size;refresh();});
  const kinds=toggles('Type',[['all','All'],['blindBid','Blind bids'],['freeAgent','First-come adds']],'all',v=>{kind=v;shown=size;refresh();});
- const teams=h('select',{class:'field',id:'market-results-team',on:{change:e=>{who=e.target.value;shown=size;refresh();}}},[['all','All franchises'],...SIM_FRANCHISES.map(f=>[f.id,f.name])].map(([v,t])=>h('option',{value:v},t)));
+ const teams=h('select',{class:'field',id:'market-results-team',on:{change:e=>{who=e.target.value;scopes.set(who===franchiseId?'mine':who==='all'?'all':'');shown=size;refresh();}}},[['all','All franchises'],...SIM_FRANCHISES.map(f=>[f.id,f.name])].map(([v,t])=>h('option',{value:v},t)));
  refresh();
- return [kinds.node,h('div',{class:'fo-controls'},h('label',{class:'fo-field',for:'market-results-team'},'UPS franchise',teams)),count,result,more,Note('Winning bids and completed adds this season. Bids that didn’t win aren’t shown.')];
+ return [scopes.node,kinds.node,h('div',{class:'fo-controls'},h('label',{class:'fo-field',for:'market-results-team'},'UPS franchise',teams)),count,result,more,Note('Winning bids and completed adds this season. Another team’s losing bids are never shown. MFL doesn’t say why a bid lost, so yours aren’t explained here.')];
 }

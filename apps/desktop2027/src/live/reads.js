@@ -212,8 +212,10 @@ export function createReads({ phone, now = Date.now }) {
       return shaped(said, (d) => {
         const free = U.market.faIds(fa.body); if (!Object.keys(free).length) return null;
         const S = { model: null, intel: { players: names }, mk: { ...U.market.fresh(), ...waiversFrom(d, true), fa: { state: 'ok', data: free } } };   // bids on: a review may start; sending asks again
-        const players = Object.fromEntries(Object.keys(free).map((id) => [id, U.market.action(S, id).kind]).filter(([, kind]) => kind === 'add' || kind === 'bid'));
-        return { franchiseId: d.franchiseId, window: d.mode, closes: d.closes, nextRun: d.nextRun, limits: d.limits, unsure: !d.sure && !Object.keys(players).length, players };
+        const each = Object.keys(free).map((id) => [id, U.market.action(S, id)]), players = Object.fromEntries(each.filter(([, a]) => a.kind === 'add' || a.kind === 'bid').map(([id, a]) => [id, a.kind]));
+        // everyone else, with the league's reason: locked for now, or not something the league can say
+        const others = Object.fromEntries(each.filter(([id]) => !players[id]).map(([id, a]) => [id, { sure: !/confirm|Checking|Updating/i.test(a.badge), why: text(a.why).replace(/'/g, '’') }]));
+        return { franchiseId: d.franchiseId, window: d.mode, closes: d.closes, nextRun: d.nextRun, nextRunAt: d.nextRunAt, limits: d.limits, unsure: !d.sure && !Object.keys(players).length, players, others };
       });
     },
     // MFL's own page for one player. plain() keeps his details and drops anything about an owner.
