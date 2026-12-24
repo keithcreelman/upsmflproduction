@@ -936,7 +936,7 @@
             rows.push({
               franchise_id: it.franchise_id, franchise_name: it.franchise_name || ledgerTeam(it.franchise_id),
               amount: U.safeInt(it.amount, 0), category: it.category, label: it.label, detail: "",
-              note: it.posted_by_hand ? "not on MFL yet" : it.state === "released" ? "released, not on MFL yet" : it.state === "held" ? "on hold, not on MFL yet" : "owed, not on MFL yet"
+              note: it.state_exception || it.state_reason === "outcome_unknown" ? "being checked" : it.state === "held" ? "on hold" : "not on MFL yet"
             });
           });
         }

@@ -10895,7 +10895,7 @@
       const trs = list.map(function (r) {
         // Where a charge carried from one season to the next stands. The server decides the state and its words.
         const check = !!r.state_exception || r.state_reason === "outcome_unknown";
-        const flag = r.state && r.state !== "reconciled"
+        const flag = r.state
           ? '<br><span class="small" style="color:' + (check ? "var(--warn)" : "var(--muted)") + ';">' + escapeHtml((check ? "⚠ " : "") + r.state_label) + "</span>"
           : r.in_mfl === false ? ' <span class="small" style="color:var(--muted);">ledger</span>' : "";
         const stateNote = check && r.state_note ? '<div style="color:var(--warn);white-space:normal;">' + escapeHtml(r.state_note) + "</div>" : "";

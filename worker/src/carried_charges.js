@@ -251,6 +251,9 @@ function possibleByHand(c, rows) {
 }
 
 export const CARRIED_STATE_LABEL = { owed: "Owed", held: "On hold", released: "Released, not on MFL yet", posted: "Sent to MFL", reconciled: "On MFL" };
+// The same state said more exactly, where the plain label would mislead.
+const LABEL_FOR = { outcome_unknown: "Sent, answer unknown", not_on_mfl_list: "Sent, not on MFL's list", charged_more_than_once: "On MFL more than once",
+  team_differs: "On MFL for another team", amount_differs: "On MFL, amount differs", charged_but_voided: "Voided, still on MFL" };
 const DECIDED = {
   no_charge_id: "It has no charge ID, so a duplicate could not be ruled out.",
   no_team: "No team is on record for it.",
@@ -280,7 +283,7 @@ export function carriedState(c, ctx) {
   const similar = rows && !tagged.length ? possibleByHand(c, rows) : [];
   const out = (state, reason, o = {}) => ({
     charge_id: c.charge_id, type: c.type, franchise_id: c.franchise_id, player_id: c.player_id, label: c.label, amount: c.amount,
-    recorded_season: c.recorded_season, season: c.season, state, state_label: CARRIED_STATE_LABEL[state], reason, exception: "", decided: DECIDED[reason] || "",
+    recorded_season: c.recorded_season, season: c.season, state, state_label: LABEL_FOR[reason] || CARRIED_STATE_LABEL[state], reason, exception: "", decided: DECIDED[reason] || "",
     mfl_check: rows ? "checked" : "not_checked", mfl_matches: rows ? tagged.length : null, sent_at: c.sent_at,
     counted: tagged.length ? "mfl" : c.amount == null || c.block === "cap_year_not_on_record" || c.block === "no_charge_id" || c.block === "no_team" || similar.length ? "unknown" : "ledger", ...o,
   });
@@ -327,7 +330,7 @@ export async function carriedStateMap(env, { season, leagueId, resolveActive }) 
     const ctx = await carriedContext(env, { season, resolveActive });
     // Until the new season starts, a cut with no stored cap year is only waiting for the next poster run to store it, and a list
     // that shows it here has already dated it. After the switch the same gap is a hold (carriedState).
-    const dated = (c) => (ctx.active === "no" && c.block === "cap_year_not_on_record" ? { ...c, block: "" } : c);
+    const dated = (c) => (ctx.active !== "yes" && c.block === "cap_year_not_on_record" ? { ...c, block: "" } : c);
     return new Map(charges.map((c) => [c.charge_id, stateFields(carriedState(dated(c), ctx))]));
   } catch (_) { return new Map(); }
 }

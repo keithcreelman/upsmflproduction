@@ -165,7 +165,7 @@ test("8. a lost answer: if MFL has it, the next run records it; if not, nobody r
     for (let i = 0; i < 3; i += 1) await K.post(L);
     t.equal(L.imports.length, 1, "three more runs send nothing"); t.equal(onMfl(L, K), 0);
     const y = (await L.ledger("2027"))[2027].rows.find((x) => x.charge_id === K.id);
-    t.equal(y.amount, K.amount, "still listed, still owed"); t.match(y.state_note, /MFL's answer isn't known.*until a person checks/);
+    t.equal(y.amount, K.amount, "still listed, still owed"); t.equal(y.state_label, "Sent, answer unknown"); t.match(y.state_note, /MFL's answer isn't known.*until a person checks/);
   }
 });
 
@@ -416,7 +416,7 @@ test("22. what can't be counted is said, never shown as $0", async () => {
   t.equal(fo.totals["0001"], 5000, "the by-hand row counts; the carried cut waits for someone to check"); t.match(fo.popup, /1 charge from last season not counted yet/);
   t.match(fo.plan("0001"), /1 charge from last season not counted yet/);
   t.match(await phoneCapAdj(L, "0001"), /1 of last season's charges isn't counted yet/);
-  t.match(await phoneCapAdj(on27({ unset: true }), "0002"), /on hold, not on MFL yet/);
+  t.match(await phoneCapAdj(on27({ unset: true }), "0002"), /· on hold</);
   const D = on27({ unset: true }); D.env.UPS_MFL_DB.opts.beforeRun = (sql) => { if (/ups_faa_nom_penalties/.test(sql)) throw new Error("D1_ERROR: timeout"); };
   t.match(await phoneCapAdj(D, "0002"), /couldn't be read/); t.match((await frontOffice(D)).popup, /last season(&#39;|')s charges couldn(&#39;|')t be read/);
 });
