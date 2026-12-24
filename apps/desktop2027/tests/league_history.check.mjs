@@ -6,6 +6,12 @@ import {APP} from './lib/files.mjs';
 import {readLeagueHistorySources,leagueHistoryFrom,isHeld,FRANCHISES} from '../scripts/lib/league_history_snapshot.mjs';
 import {plainTeamName} from '../scripts/lib/ownership_register.mjs';
 import {ERAS,HELD_TEAM,careers,champions,titleCounts,records,rivalries,divisionSeasons,divisionCycle,cycleStarts,cycleStart,finalTable,seasonOf,searchOwners,yearsText,pairedSeasons,allPlay} from '../src/components/league/history_model.js';
+import {forecastsFrom,readForecastSources} from '../scripts/lib/forecast_snapshot.mjs';
+import {LEAGUE_REPORTS,LEAGUE_TRACKERS} from '../src/data/reports.js';
+import {finishRows,finishText} from '../src/components/league/final_standings.js';
+import {currentView} from '../src/components/game_day/playoffs/model.js';
+import {readPlayoffHistory} from '../scripts/lib/playoffs_history_snapshot.mjs';
+import {league} from './lib/playoffs_league.mjs';
 const raw=readLeagueHistorySources(APP),H=leagueHistoryFrom(raw,2026),alias=raw.register.owner_aliases,person=n=>alias[n]??n;
 const reg=new Map(raw.register.rows.map(r=>[r.season+'|'+r.franchise_id,r])),nameOf=id=>H.owners.find(o=>o.id===id).name,copy=v=>JSON.parse(JSON.stringify(v));
 test('every team in every finished season is credited to the owner the register names for that season',()=>{
@@ -85,4 +91,31 @@ test('records list level marks together and say whose season it was',()=>{
  const r=records(H),rows=H.seasons.flatMap(finalTable);assert.equal(r.best[0].allPlayPct,Math.max(...rows.map(x=>x.allPlayPct)));assert.equal(r.worst[0].allPlayPct,Math.min(...rows.map(x=>x.allPlayPct)));
  assert.equal(r.high[0].score,Math.max(...H.seasons.flatMap(s=>s.rows.flatMap(x=>x.scores))));assert.ok(r.best.length>=5&&r.wins.every(x=>x.season>2010));
  assert.ok(records(H,ERAS[1]).worst.every(x=>x.season>2010));assert.equal(yearsText([2012,2025,2020,2021]),'2012, 2020–2021 and 2025');assert.equal(yearsText([2011]),'2011');
+});
+test('saved forecasts are copied as they were: dates, missing weeks, and first place is the title chance',()=>{
+ const raw=readForecastSources(APP),f=forecastsFrom(raw,2026);assert.deepEqual(f.saved.map(s=>s.through),[0,1,2,5,6,7,8,9,10,11]);
+ for(const s of f.saved){const file=s.through?raw.weeks[s.through]:raw.preseason;assert.equal(s.madeAt,file.generatedAtUtc);for(const r of s.rows){const t=file.teams.find(t=>t.franchiseId===r.franchiseId);assert.equal(r.title,s.through?t.currentTitleOdds:t.pTitle);assert.equal(r.playoffs,s.through?t.currentPlayoffOdds:t.pPlayoffs);
+  if(r.finishes){assert.equal(r.finishes[0],r.title);const top=r.finishes.slice(0,6).reduce((a,b)=>a+b);assert.ok(Math.abs(top-r.playoffs)<.002,'the top six places are the championship bracket');assert.ok(Math.abs(r.seeds.slice(0,2).reduce((a,b)=>a+b)-r.bye)<.002);}}}
+ assert.ok(f.saved.at(-1).rows.every(r=>r.finishes));assert.doesNotMatch(JSON.stringify(f),/shadow/i);
+ for(const b of [r=>r.weeks[9].throughWeek=8,r=>r.weeks[9].teams.pop(),r=>r.weeks[9].teams[0].currentTitleOdds=1.2,r=>r.preseason.season=2025,r=>delete r.weeks[9].generatedAtUtc,r=>r.weeks[11].teams[0].currentTitleOdds-=.01]){const r=copy(raw);b(r);assert.throws(()=>forecastsFrom(r,2026),/refused/);}
+});
+test('every report and tracker that says it exists has a home, and the forecast report counts the saved ones',()=>{
+ for(const r of [...LEAGUE_REPORTS,...LEAGUE_TRACKERS])assert.equal(r.state==='later',r.home===null,r.name);
+ assert.equal(LEAGUE_REPORTS.find(r=>r.name==='Forecast history').covers,'2026, '+forecastsFrom(readForecastSources(APP),2026).saved.length+' saved forecasts');
+});
+test('final standings: open places list every finish, a tie places neither team, and finished seasons come out as recorded',()=>{
+ const early=Date.parse('2026-12-15T12:00:00Z')/1000,rows=(o,at=early)=>{const {s,ids}=league(o);return {ids,rows:finishRows(currentView(s,ids[0],at))};};
+ // before Round 1: seeds 1 and 2 are sure of the top four, seeds 3 to 6 can finish anywhere in the bracket; the same six places lower for H1 to H6
+ const start=rows({through:14}),of=(x,i)=>x.rows.find(r=>r.franchiseId===x.ids[i]);
+ for(const [i,want] of [[0,[1,2,3,4]],[1,[1,2,3,4]],[2,[1,2,3,4,5,6]],[5,[1,2,3,4,5,6]],[6,[7,8,9,10]],[8,[7,8,9,10,11,12]]]){assert.deepEqual(of(start,i).finishes,want);assert.equal(of(start,i).state,'open');}
+ assert.equal(finishText([5,6]),'5th or 6th');assert.equal(finishText([1,2,3,4]),'1st to 4th');assert.equal(finishText([12]),'12th');
+ const tied=rows({through:17,scores:(week,n,won,g)=>['final','third','placement'].includes(g)?100:won?120:90});
+ assert.ok(tied.rows.every(r=>r.state==='tied'&&r.finishes.length===2),'nobody is named after a tie');assert.deepEqual(of(tied,0).finishes,[1,2]);assert.deepEqual(of(tied,6).finishes,[7,8]);
+ assert.equal(finishRows({sides:null}),null);
+ const P=readPlayoffHistory(APP);
+ for(const h of P.seasons.filter(h=>h.season>=2021)){
+  const seeds=[...h.sides.championship.seeds,...h.sides.hawktuah.seeds],completed=['championship','hawktuah'].flatMap(k=>h.sides[k].games).map(g=>{const [a,b]=[...g.slots].sort((x,y)=>x.id<y.id?-1:1),r=(x,y)=>x>y?'W':'L';return {week:g.week,franchiseA:a.id,franchiseB:b.id,pointsA:a.points,pointsB:b.points,resultA:r(a.points,b.points),resultB:r(b.points,a.points)};});
+  const s={season:h.season,throughWeek:14,snapshotDate:h.season+'-12-30',rows:seeds.map(franchiseId=>({franchiseId})),matchups:[],seeds:{rows:seeds.map(franchiseId=>({franchiseId}))},postseason:{currentWeek:17,finalThrough:17,completed,upcoming:[]}};
+  for(const r of finishRows(currentView(s,seeds[0],0)))assert.deepEqual(r.finishes,[raw.finishes.finishes[h.season][r.franchiseId]],h.season+' '+r.franchiseId);
+ }
 });

@@ -228,3 +228,65 @@
 .cal-list small { display:block; }
 .cal-when { color:var(--ups-color-text-secondary); }
 @media (width < 600px) { .cal-list li,.lg-moves li { grid-template-columns:minmax(0,1fr); gap:var(--ups-space-1); } }
+
+/* History: careers, records, rivalries, division cycles and past seasons. */
+.hs { display:grid; gap:var(--ups-space-5); min-width:0; }
+.hs > * { min-width:0; }
+.hs small { font-size:var(--ups-size-caption); }
+.hs h3 { font-family:var(--ups-font-display); font-size:var(--ups-size-lede); margin-block:var(--ups-space-3) var(--ups-space-4); }
+.hs .ch-title { font-size:var(--ups-display-editorial-headline); }
+.hs-under { display:block; font-weight:var(--ups-weight-regular); font-size:var(--ups-size-caption); color:var(--ups-color-text-secondary); white-space:normal; }
+.hs-line { display:inline-block; vertical-align:top; }
+.hs-pick { display:inline-flex; align-items:center; gap:var(--ups-space-3); }
+.hs-split { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ups-space-5) var(--ups-space-7); }
+.hs-side { display:grid; align-content:start; gap:var(--ups-space-2); }
+.hs-side p { margin:0; }
+.hs-hits { max-height:36ch; overflow-y:auto; border-block:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.hs-hits ul { list-style:none; margin:0; padding:0; }
+.hs-hits button { display:grid; gap:var(--ups-space-1); width:100%; min-height:var(--ups-density-table-row-height); padding:var(--ups-space-3); font:inherit; color:inherit; text-align:left; background:none; border:0; border-inline-start:var(--ups-border-width-rule) solid transparent; border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); cursor:pointer; }
+.hs-hits button:hover { background:var(--ups-color-surface-hover); }
+.hs-hits button[aria-pressed="true"] { background:var(--ups-color-surface-selected); border-inline-start-color:var(--ups-color-accent-brand-on-surface); }
+.hs-hits button:focus-visible { outline:var(--ups-focus-width) solid var(--ups-color-border-focus); outline-offset:calc(-1 * var(--ups-focus-width)); }
+.hs-career-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:var(--ups-space-3); border-top:var(--ups-border-width-emphasis) solid var(--ups-color-border-strong); }
+.hs-career-head h3 { font-size:var(--ups-display-franchise-line); }
+.hs-career-head p { margin:0; }
+.hs-names { list-style:none; display:flex; flex-wrap:wrap; gap:var(--ups-space-3) var(--ups-space-5); margin:0 0 var(--ups-space-4); padding:0; }
+.hs-names small { display:block; }
+.hs-strip { list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(6ch,1fr)); gap:var(--ups-space-1); margin:0; padding:0; }
+.hs-strip li { display:grid; justify-items:center; padding:var(--ups-space-2) var(--ups-space-1); background:var(--ups-color-surface-sunken); border-top:var(--ups-border-width-rule) solid var(--ups-color-border-subtle); }
+.hs-strip b { font-family:var(--ups-font-display); font-size:var(--ups-size-lede); }
+.hs-strip small { font-size:var(--ups-size-caption); color:var(--ups-color-text-secondary); }
+.hs-strip .is-champion { border-top-color:var(--ups-color-status-warning); background:var(--ups-color-surface-selected); }
+.hs-strip .is-top3 { border-top-color:var(--ups-color-accent-interactive); }
+.hs-strip .is-bracket { border-top-color:var(--ups-color-border-strong); }
+.hs-strip .is-redraft { border-top-style:dotted; }
+.hs-strip .is-new { border-inline-start:var(--ups-border-width-emphasis) solid var(--ups-color-text-primary); }
+.hs-key { display:flex; flex-wrap:wrap; gap:var(--ups-space-2) var(--ups-space-5); }
+.hs-key [class] { padding-inline-start:var(--ups-space-3); border-inline-start:var(--ups-border-width-rule) solid var(--ups-color-border-strong); }
+.hs-key .is-champion { border-color:var(--ups-color-status-warning); }
+.hs-key .is-top3 { border-color:var(--ups-color-accent-interactive); }
+.hs-plaque { padding:var(--ups-space-5); background:var(--ups-color-surface-raised); border:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); border-top:var(--ups-border-width-rule) solid var(--ups-color-status-warning); }
+.hs-plaque p { margin:0; }
+.hs-plaque strong { font-family:var(--ups-font-display); font-size:var(--ups-display-editorial-headline); line-height:var(--ups-lh-tight); color:var(--ups-color-status-warning); }
+.hs-cards { list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,34ch),1fr)); gap:var(--ups-space-4); margin:0; padding:0; }
+.hs-cards li { padding:var(--ups-space-4); background:var(--ups-color-surface-raised); border:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); border-inline-start:var(--ups-border-width-rule) solid var(--ups-color-accent-interactive); }
+.hs-cards p { margin:0; }
+.hs-cards strong { font-family:var(--ups-font-display); font-size:var(--ups-display-franchise-line); }
+.hs-as { color:var(--ups-color-text-secondary); }
+.hs-archive { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ups-space-5) var(--ups-space-7); }
+.hs-champ { display:grid; gap:var(--ups-space-1); }
+.hs-champ strong { font-family:var(--ups-font-display); font-size:var(--ups-display-franchise-line); }
+.lg-page table.dt:is(.hs-wide,.hs-totals) { width:100%; }
+.hs-totals :is(td,th) { white-space:normal; }
+.hs table.dt:not(.hs-totals) td.num,.lg-page table.dt.lg-finish td:first-child { white-space:nowrap; }
+.hs-places :is(th,td) { padding-inline:var(--ups-space-2); }
+@media (width >= 1000px) { .hs-hits { max-height:64ch; } .hs-split { grid-template-columns:minmax(24ch,1fr) minmax(0,3fr); } }
+@media (width >= 1300px) { .hs-archive { grid-template-columns:minmax(0,1fr) minmax(28ch,34ch); } }
+/* Small print is never under the caption size here, a two-line heading lines up with its column, and buttons are finger-sized on a phone. */
+.lg-page :is(.state,.dt-two small,.ch-pennants small,.po-lab,.po-draft small),.center-page .state { font-size:var(--ups-size-caption); }
+.hs th:not(.num) .dt-two { align-items:flex-start; }
+.hs .fo-controls { align-items:center; margin-block:0; }
+@media (width < 820px) {
+ :is(.lg-page,.center-page,.ut-page) :is(.ubtn,.field,summary,.sortbtn,.ulink,.fr-open),.hs-hits button { min-height:var(--ups-office-touch); }
+ :is(.lg-page,.center-page,.ut-page) :is(a.ubtn,.ulink,.sortbtn) { display:inline-flex; align-items:center; }
+}
