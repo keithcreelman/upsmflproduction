@@ -27,7 +27,7 @@ export function openReport({ getContext, areas, opener }) {
   const ctxList = h('dl', { class: 'ukv', 'aria-label': 'What this report will include' },
     [['Screen', `${ctx.area}`], [LOCAL_STANDINGS ? 'Version' : 'Build', ctx.build], ...(LOCAL_STANDINGS ? [] : [['Data tier', ctx.tier]]), ['Viewing as', ctx.viewingAs], ['Theme', ctx.theme], ['Viewport', ctx.viewport]].map(([k, v]) => [h('dt', null, k), h('dd', null, v)]));
   const body = h('div', { class: 'ustack' },
-    h('p', { class: 'muted', id: 'rep-intro' }, (LOCAL_STANDINGS ? 'Nothing is sent for you.' : 'This test site sends nothing.') + ' Reports are private: nothing is posted to Discord. You share or copy the report yourself. Your draft is kept on this device until you send it.'),
+    h('p', { class: 'muted', id: 'rep-intro' }, (LOCAL_STANDINGS ? 'Nothing is sent for you.' : 'This test site sends nothing.') + ' Reports are private: nothing is posted to Discord. You share or copy the report yourself. ' + (whose() === '' ? 'You aren’t signed in, so your draft and saved reports last only until you close this page or sign in.' : 'Your draft is kept on this device until you send it.')),
     h('label', { class: 'ufield', for: 'rep-note' }, 'What happened?', note),
     h('label', { class: 'ufield', for: 'rep-doing' }, 'What you were doing (filled in from your last five actions; edit freely)', doing),
     h('label', { class: 'ufield', for: 'rep-area' }, 'Area', area),
@@ -47,7 +47,7 @@ export function openReport({ getContext, areas, opener }) {
       try { await navigator.clipboard.writeText(text); status = 'copied'; } catch { status = 'saved'; }
     }
     updateLast(status); clearDraft(); attached = null;
-    const msg = { shared: 'Report shared. A copy is in My reports.', copied: 'Report copied to the clipboard. A copy is in My reports.', saved: 'Report saved in My reports on this device. Nothing was sent.' }[status];
+    const msg = { shared: 'Report shared. A copy is in My reports.', copied: 'Report copied to the clipboard. A copy is in My reports.', saved: whose() === '' ? 'Report saved in My reports until you close this page or sign in. Nothing was sent.' : 'Report saved in My reports on this device. Nothing was sent.' }[status];
     releaseAnnouncement('report-outcome'); announce('report-outcome', msg);
     toast({ title: status === 'saved' ? 'Report saved' : status === 'copied' ? 'Report copied' : 'Report shared', body: msg, kind: 'ok' });
   };

@@ -12,7 +12,7 @@ import {sectionHref} from '../kit/kit.js';
 import {Votes} from './votes.js';
 import {LEAGUE_LINKS,MFL_PAGES} from '../../data/league_links.js';
 import {finalStep} from '../../live_rooms/room_kit.js';
-import {mine} from '../../core/whose.js';
+import {mine,ownPlace,whose} from '../../core/whose.js';
 import {alertChoices} from '../../data/alert_choices.js';
 import {boardPost,ownerEmail} from '../../data/mfl_messages.js';
 import {SIM_FRANCHISES} from '../../data/sim_franchises.js';
@@ -23,10 +23,10 @@ export const NotConnected=text=>h('p',{class:'ut-off'},h('span',{class:'state no
  *  What a signed-in owner writes is theirs, and is gone from the page once they sign out. */
 const held={};
 function Draft({id,fields,keep:name,compose,ready,copyLabel,send=null}){
- const keep=name&&mine(name);
- const value=keep?store.get(keep)??{}:held[mine(id)]??={},status=h('p',{role:'status',class:'muted cap'}),copy=Button({label:copyLabel,variant:send?undefined:'pri',onClick:run}),go=send?Button({label:send.label,variant:'pri',onClick:e=>finalStep({...send.step(now()),opener:e.currentTarget})}):null,clear=Button({label:'Clear',onClick:()=>{for(const [k,el] of inputs){el.value=k==='to'?el.options[0].value:'';delete value[k];}if(keep)store.remove(keep);status.textContent='Cleared.';check();}});
+ const at=name&&ownPlace(store),keep=at&&at.key(name);   // where it was opened: a word typed after a sign-out never lands under the next person's name
+ const value=keep?at.store.get(keep)??{}:held[mine(id)]??={},status=h('p',{role:'status',class:'muted cap'}),copy=Button({label:copyLabel,variant:send?undefined:'pri',onClick:run}),go=send?Button({label:send.label,variant:'pri',onClick:e=>finalStep({...send.step(now()),opener:e.currentTarget})}):null,clear=Button({label:'Clear',onClick:()=>{for(const [k,el] of inputs){el.value=k==='to'?el.options[0].value:'';delete value[k];}if(keep)at.store.remove(keep);status.textContent='Cleared.';check();}});
  const inputs=new Map(fields.map(f=>{const el=f.options?h('select',{id:id+'-'+f.key,class:'field'},f.options.map(o=>h('option',{value:o},o))):f.rows?h('textarea',{id:id+'-'+f.key,class:'ufield-input',rows:String(f.rows),maxlength:String(f.max)}):h('input',{id:id+'-'+f.key,class:'ufield-input',type:'text',maxlength:String(f.max)});
-  el.value=value[f.key]??(f.options?f.options[0]:'');el.dataset.noRecord='';el.addEventListener(f.options?'change':'input',()=>{value[f.key]=el.value;if(keep)store.set(keep,value);check();});return [f.key,el];}));
+  el.value=value[f.key]??(f.options?f.options[0]:'');el.dataset.noRecord='';el.addEventListener(f.options?'change':'input',()=>{value[f.key]=el.value;if(keep)at.store.set(keep,value);check();});return [f.key,el];}));
  const now=()=>Object.fromEntries([...inputs].map(([k,el])=>[k,el.value.trim()]));
  function check(){copy.disabled=!ready(now());if(go)go.disabled=copy.disabled;}
  async function run(){try{await navigator.clipboard.writeText(compose(now()));status.textContent='Copied. It hasn’t been sent. Paste it where you want to post it.';}catch{status.textContent='Couldn’t copy. Select the text and copy it yourself.';}}
@@ -35,7 +35,7 @@ function Draft({id,fields,keep:name,compose,ready,copyLabel,send=null}){
 export const proposalText=v=>['Rule proposal: '+v.title,'','What would change:',v.change,...(v.why?['','Why:',v.why]:[])].join('\n');
 export const messageText=v=>'To: '+v.to+(v.subject?'\nSubject: '+v.subject:'')+'\n\n'+v.text;
 export const Propose=()=>h('div',{class:'ut-propose'},h('section',null,h('h3',null,'Votes in progress'),Votes()),
- h('section',null,h('h3',null,'Suggest a rule change'),NotConnected('Write it here, copy it, and send it to the commissioner yourself. Your draft stays in this browser.'),
+ h('section',null,h('h3',null,'Suggest a rule change'),NotConnected('Write it here, copy it, and send it to the commissioner yourself. '+(whose()===''?'Your draft lasts only until you close this page or sign in.':'Your draft stays in this browser.')),
   Draft({id:'prop',keep:'ruleProposal',copyLabel:'Copy proposal',ready:v=>v.title&&v.change,compose:proposalText,fields:[{key:'title',label:'Title',max:120},{key:'change',label:'What would change',rows:4,max:2000},{key:'why',label:'Why (optional)',rows:3,max:2000}]})));
 export const Messages=()=>h('div',{class:'ut-changes'},h('h2',{id:'help-heading',tabindex:'-1'},'Messages and polls'),
  h('div',{class:'ut-cards'},h('section',null,h('h3',null,'Message board'),h('p',null,'League posts are on MFL’s message board. Read it there; you can write a post below.'),outside(MFL_PAGES.board)),
@@ -68,7 +68,7 @@ export const classicFor=hash=>MFL_PAGES[[[/^#\/game-day\/lineup/,'lineup'],[/^#\
 export const ALERT_KINDS=Object.freeze([['transactions','Transactions','Moves and trades'],['draft','Draft activity','Picks and your turn'],['auction','Auction notices','Nominations and being outbid'],['news','Player news','Injuries and status changes'],['league','League activity','Votes, results and dates'],['editorial','UPS Center','New issues']]);
 export function AlertChoices(){
  const kept=alertChoices(store),saved=kept.get();
- return Card({id:'set-alerts',title:'Notification choices',children:[NotConnected('Your choices are kept in this browser. They don’t change any alert yet, here or on Discord. The league server has a place for two of them only, Auction notices (being outbid) and Player news (injuries), and saving there is switched off.'),
+ return Card({id:'set-alerts',title:'Notification choices',children:[NotConnected((whose()===''?'You aren’t signed in, so your choices last only until you close this page or sign in.':'Your choices are kept in this browser.')+' They don’t change any alert yet, here or on Discord. The league server has a place for two of them only, Auction notices (being outbid) and Player news (injuries), and saving there is switched off.'),
   h('p',null,h('b',null,'Required actions'),' are always on: an open lineup spot, a roster over the limit and anything else you must do.'),
   h('div',{class:'ut-alerts',role:'group','aria-label':'Optional notifications on this site'},ALERT_KINDS.map(([key,label,about])=>Checkbox({label,note:about,checked:saved[key]!==false,onChange:v=>kept.set(key,v)}))),
   Note('Discord messages keep working as they do today.')]});
