@@ -8,7 +8,7 @@ const AREAS = [
   ['Players', 'players', [['Browse', 'all players'], ['Watchlist', 'watched'], ['Compare', 'side by side'], ['Injuries', 'injury list hurt IR']]],
   ['Market', 'market', [['Free agents', 'waivers add bid pickup'], ['My bids', 'blind bids waivers'], ['Trade war room', 'trade offer offers'], ['Results', 'waiver results winning bids adds']]],
   ['Rookie Draft', 'rookie-draft', [['My picks', 'draft'], ['All picks', 'draft board'], ['Results', 'drafted'], ['History', 'past drafts']]],
-  ['Auctions', 'auctions', [['Prepare', 'auction dates room'], ['My results', 'auction won'], ['League results', 'auction prices'], ['Auction summary', 'spending']]],
+  ['Auctions', 'auctions', [['Prepare', 'auction dates room'], ['Room', 'live auction board bid nominate outbid'], ['My results', 'auction won'], ['League results', 'auction prices'], ['Auction summary', 'spending']]],
   ['Statistics', 'statistics', [['Player stats', 'points leaders rankings'], ['Week by week', 'weekly'], ['Consistency', ''], ['Trends', ''], ['Season highs', 'records best'], ['How it works', 'scoring method']]],
   ['League', 'league', [['Standings', 'record seeds divisions all-play playoff picture'], ['Scores & Schedule', 'results matchups'], ['Franchises', 'teams owners'], ['Transactions', 'moves trades'], ['History', 'champions champion past seasons'], ['Calendar', 'dates deadlines']]],
 ];

@@ -21,15 +21,16 @@ export const recordsUntil=(replay,id,now)=>replay.events[id].rows.filter(r=>r[0]
 /** The next moment something happened after `now`, or null. */
 export function nextMoment(times,now){let best=null;for(const t of times)if(t>now&&(best===null||t<best))best=t;return best;}
 export const names=replay=>new Map(replay.players.map(([id,name,pos,nfl])=>[id,{id,name,pos:pos?position(pos):null,nfl}]));
-/** Every team's roster and money at one moment of the 2026 Free Agent Auction: the opening rosters, then every win, release and salary change up to then. */
-export function rostersAt(replay,now,who=names(replay)){
+/** Every team's roster and money at one moment of the 2026 Free Agent Auction: the opening rosters, then every win, release and salary change up to then.
+ *  records and touched: the same, with practice bids played in; a player won in practice keeps his practice price. */
+export function rostersAt(replay,now,who=names(replay),{records=replay.events.faa.rows,touched=new Set()}={}){
  const f=replay.faa,roster=new Map(),s=now/1000,adjustments={...f.openingAdjustments},salary=new Map();
  const pos=id=>who.get(id)?.pos??null;
  for(const [team,id,status,pay] of f.opening){roster.set(id,{playerId:id,team,status,salary:pay,pos:pos(id)});salary.set(id,pay);}
- const steps=[...replay.events.faa.rows.filter(r=>r[1]==='W').map(r=>[r[0],()=>{roster.set(r[3],{playerId:r[3],team:r[2],status:'ROSTER',salary:r[4],pos:pos(r[3]),won:true});salary.set(r[3],r[4]);}]),
+ const steps=[...records.filter(r=>r[1]==='W').map(r=>[r[0],()=>{roster.set(r[3],{playerId:r[3],team:r[2],status:'ROSTER',salary:r[4],pos:pos(r[3]),won:true});salary.set(r[3],r[4]);}]),
   ...f.moves.map(([at,team,added,dropped])=>[at,()=>{dropped.forEach(id=>roster.delete(id));added.forEach(id=>roster.set(id,{playerId:id,team,status:'ROSTER',salary:salary.get(id)??null,pos:pos(id)}));}]),
   ...f.statuses.map(([at,id,status])=>[at,()=>{const p=roster.get(id);if(p)roster.set(id,{...p,status});}]),
-  ...f.salaries.map(([at,id,pay])=>[at,()=>{salary.set(id,pay);const p=roster.get(id);if(p)roster.set(id,{...p,salary:pay});}]),
+  ...f.salaries.filter(([,id])=>!touched.has(id)).map(([at,id,pay])=>[at,()=>{salary.set(id,pay);const p=roster.get(id);if(p)roster.set(id,{...p,salary:pay});}]),
   ...f.adjustments.map(([at,team,amount])=>[at,()=>{adjustments[team]=amount;}])].filter(([at])=>at<=s).sort((a,b)=>a[0]-b[0]);
  for(const [,step] of steps)step();
  return {players:[...roster.values()],adjustments};

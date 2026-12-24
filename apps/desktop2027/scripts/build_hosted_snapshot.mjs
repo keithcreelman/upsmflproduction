@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {checkedInputs,readPinnedProjection,readPinnedArticles,privateTemp,assertPrivateCandidate,buildCandidate,verifyCandidate,candidateServer} from './lib/hosted_snapshot.mjs';
+import {readRooms} from './lib/live_rooms_snapshot.mjs';
 import {readPlayoffHistory} from './lib/playoffs_history_snapshot.mjs';
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 let created;
@@ -11,7 +12,7 @@ try{
  const args=process.argv.slice(2);
  if(args.length&&!(args.length===2&&['--verify','--preview'].includes(args[0])))throw Error('Use no arguments to build or --verify <private candidate folder> to compare every byte, or --preview <folder> to view locally. No upload option.');
  const options=checkedInputs(ROOT);
- const snapshot=readPinnedProjection(ROOT);options.articles=readPinnedArticles(ROOT,snapshot);options.history=readPlayoffHistory(ROOT);
+ const snapshot=readPinnedProjection(ROOT);options.articles=readPinnedArticles(ROOT,snapshot);options.history=readPlayoffHistory(ROOT);options.rooms=readRooms(ROOT);
  const dir=args.length?assertPrivateCandidate(args[1],options.repo):(created=privateTemp(options.repo));
  if(!args.length)buildCandidate(ROOT,dir,snapshot,options);
  const {stamp,manifestSha256}=verifyCandidate(ROOT,dir,snapshot,options);

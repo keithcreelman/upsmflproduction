@@ -14,9 +14,10 @@ import {playerIndex,contractText,searchKey} from '../../data/player_index.js';
 import {NEXT_SEASON_LEAVES_OUT} from '../../data/cap_room.js';
 import {POSITIONS,dateLabel,snapshotDateLabel,weekdayDateLabel,plural,isAmount,moneyExact} from '../../format/index.js';
 import {EVENT_NAMES,whenLabel} from '../standings/calendar_verified.js';
+import {AuctionRoom} from '../../live_rooms/auction_room.js';
 import {AUCTIONS,auctionWins,totals,byTeam,byPosition,byDay,teamStanding} from './auction_model.js';
 
-export const AUCTION_SECTIONS=Object.freeze(['Prepare','My results','League results','Auction summary']);
+export const AUCTION_SECTIONS=Object.freeze(['Prepare','Room','My results','League results','Auction summary']);
 const team=id=>FranchiseCell({franchise:franchiseById(id)}),fname=id=>franchiseById(id).name,ids=SIM_FRANCHISES.map(f=>f.id);
 const none=text=>h('span',{class:'muted'},text);
 const fact=(label,value,note)=>h('div',null,h('dt',null,label),h('dd',null,value),note?h('dd',{class:'muted cap'},note):null);
@@ -102,6 +103,7 @@ export function LeagueAuctions({snapshot,franchise}){
  const section=sectionFrom(AUCTION_SECTIONS),index=playerIndex(snapshot),panel=h('div',{class:'dr-view'});
  redraw=()=>{
   if(section==='Prepare')return panel.replaceChildren(...Prepare(snapshot,franchise.id));
+  if(section==='Room')return panel.replaceChildren(...AuctionRoom(snapshot,franchise.id));
   const kept=panel.contains(document.activeElement)?document.activeElement.dataset.value:null,wins=auctionWins(snapshot.transactions,index,kind);
   panel.replaceChildren(...[eventSwitch(),h('p',{class:'research-context'},snapshot.season+' '+AUCTIONS.find(a=>a.kind===kind).name,h('span',{class:'muted'},when(wins)?' · players won '+when(wins):'')),...(wins.length?VIEW[section](snapshot,franchise.id,wins):[empty()])].filter(Boolean));
   if(kept)panel.querySelector('[data-value="'+kept+'"]')?.focus();
