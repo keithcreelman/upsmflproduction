@@ -42,7 +42,8 @@ export function standing({roster,adjustments=null,leading=[],limit=AUCTION_RULES
 /**
  * The most this team can bid on this player now, and why. Money kept back is $1,000 for every spot it would still have to fill afterward, up to 27 players
  * and a legal lineup. current: what this team already holds on him (its own maximum), because a raise replaces it and never counts twice.
- * The refusals look only at players already on the roster. Leading bids can still be lost, so they only ever add a warning.
+ * A bid can't be taken back, and every player this team leads can be won. So a bid that would make more than 35 players if it won everyone it leads is refused.
+ * Running short of spots for a lineup that way is only a warning, because a leading bid can still be lost. A raise adds nobody and is never refused for it.
  * to: 27 is the rule. 35 is only ever a labeled what-if.
  */
 export function mostFor(team,{pos,current=0,leads=false,to=AUCTION_RULES.faa.rosterLeast}){
@@ -53,6 +54,7 @@ export function mostFor(team,{pos,current=0,leads=false,to=AUCTION_RULES.faa.ros
  const plus=(counts,n)=>({...counts,[pos]:counts[pos]+n}),alone=lineupNeeds(plus(team.counts,1)),spots=rules.rosterMost-team.size-1;
  if(alone.total>spots)return no('spots_needed','Every spot you have left is needed for '+needsText(alone.needs).join(' and ')+'.',alone.needs);
  const size=team.withLeads+(leads?0:1),after=lineupNeeds(plus(team.countsIfWon,leads?0:1)),keep=Math.max(0,to-size,after.total),reserve=keep*rules.reserve;
+ if(!leads&&size>rules.rosterMost)return no('over_if_all_won','If you won him and everyone you lead or have a bid waiting on, you’d have '+size+' players. The most is '+rules.rosterMost+'.');
  const warn=size>rules.rosterMost?'If you win everyone you lead, you’d have '+size+' players. The most is '+rules.rosterMost+'.':after.total>rules.rosterMost-size?'If you win everyone you lead, you’d run out of spots for '+needsText(after.needs).join(' and ')+'.':null;
  return {known:true,most:Math.max(0,team.available+current-reserve),keep,reserve,needs:after.needs,code:null,why:null,warn};
 }

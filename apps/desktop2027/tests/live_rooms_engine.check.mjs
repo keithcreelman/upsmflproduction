@@ -138,3 +138,40 @@ test('the replay clock moves only when it plays, stops at the end, and finds the
  assert.equal(nextMoment([5,9,2],5),9);assert.equal(nextMoment([5],5),null);
  const t=ROOMS.events.faa.rows[100][0]*1000;assert.equal(recordsUntil(ROOMS,'faa',t).at(-1)[0]*1000,t);
 });
+
+// ---------- found in the December 24 review ----------
+test('a player is won or open, never both: a later nomination or a late page can’t reopen a recorded win',()=>{
+ const event=auctionEvent(ROOMS,'faa'),t=ROOMS.events.faa.opensAt,H=3600,now=(t+27*H)*1000,where=(b,id)=>['open','settled','noResult'].filter(k=>b[k].some(p=>p.playerId===id));
+ const rows=[[t,'N','0001','1',1000,null],[t+24*H+60,'W','0001','1',1000,null]],again=readAuction([...rows,[t+26*H,'N','0002','1',1000,null],[t+26*H+5,'B','0003','1',2000,null]],{event,now});
+ assert.deepEqual(where(again,'1'),['settled']);assert.deepEqual([again.byPlayer.get('1').wonBy,again.byPlayer.get('1').amount],['0001',1000]);assert.deepEqual(again.problems.map(p=>p.why),['nominated after he was won','a bid after he was won']);
+ // MFL's page still lists him, or lists someone whose time ran out here: one place each, and the difference is marked.
+ const late=withPage(readAuction(rows,{event,now}),new Map([['1',{price:1000,leader:'0001',closesAt:now+5000}]]),{now});assert.deepEqual(where(late,'1'),['settled']);assert.deepEqual(late.differs,['1']);
+ const gone=(t+30*H)*1000,back=withPage(readAuction([[t,'N','0001','2',1000,null]],{event,now:gone}),new Map([['2',{price:3000,leader:'0004',closesAt:gone+5000}]]),{now:gone});assert.deepEqual(where(back,'2'),['open']);assert.equal(back.byPlayer.get('2').leader,'0004');
+ for(const id of ['era','faa'])for(const r of ROOMS.events[id].rows.filter((_,i)=>i%25===0)){const b=readAuction(ROOMS.events[id].rows,{event:auctionEvent(ROOMS,id),now:r[0]*1000});for(const p of b.byPlayer.keys())assert.equal(where(b,p).length,1,p);}
+});
+test('a nomination and a bid in the same second read as one auction, whichever comes first in the list',()=>{
+ const event=auctionEvent(ROOMS,'faa'),t=ROOMS.events.faa.opensAt,now=(t+60)*1000,N=[t,'N','0001','1',1000,null],B=[t,'B','0002','1',4000,null],C=[t,'B','0003','1',6000,null],other=[t,'N','0005','2',1000,null];
+ for(const rows of [[N,B,C,other],[B,N,other,C],[C,B,other,N],[other,C,N,B]]){
+  const b=readAuction(rows,{event,now}),p=b.byPlayer.get('1');assert.deepEqual(b.problems,[]);assert.deepEqual(p.earlier,[],'a dropped nomination that never happened');assert.deepEqual([p.nominatedBy,p.leader,p.price,p.steps.length],['0001','0003',6000,3]);
+ }
+ // Two players in one second keep the order they came in.
+ const two=[[t,'N','0001','9',1000,null],[t,'N','0002','3',1000,null]];assert.deepEqual(inOrder(two),two);
+ for(const id of ['era','faa'])assert.deepEqual(inOrder(ROOMS.events[id].rows),ROOMS.events[id].rows,'2026 order unchanged');
+});
+test('a traded Round 6 pick is flagged, on draft day, for a later year, and when a team already holds two at the opening; 2026 had none',()=>{
+ const order=[[5,1,'0001'],[6,1,'0001'],[6,2,'0002']],why=trades=>readDraft({order,trades}).problems.map(p=>p.why);
+ assert.deepEqual(why([[10,'0001','0002',['d2027-5-01'],['p99']]]),[]);
+ const d=readDraft({order,trades:[[10,'0001','0002',['d2027-6-01'],['p99']]]});assert.deepEqual(d.problems.map(p=>p.why),['a Round 6 pick can’t be traded']);assert.deepEqual(d.slots.map(s=>s.sixTraded),[false,true,false]);assert.equal(d.slots[1].holder,'0002','MFL’s record still decides who holds it');
+ assert.deepEqual(why([[10,'0001','0002',['f2028-6-0001'],['p99']]]),['a Round 6 pick can’t be traded']);
+ assert.deepEqual(readDraft({order:[[6,1,'0001'],[6,2,'0001']]}).problems.map(p=>p.why),['a team holds more than one Round 6 pick']);
+ const real=readDraft(D);assert.ok(real.slots.every(s=>!s.sixTraded));assert.deepEqual(real.problems,[]);
+});
+test('cut then rebid: a rookie drafted this year, or won in the Expired Rookie Auction, was under contract when he was released',()=>{
+ const pick=D.picks[20],won=ROOMS.events.era.rows.find(r=>r[1]==='W'),cut=(at,team,id)=>({...ROOMS,faa:{...ROOMS.faa,cuts:[...ROOMS.faa.cuts,[at,team,id,false]]}});
+ // The contract goes with him in a trade, so the team that releases him is blocked, whoever drafted him.
+ for(const team of [pick[2],pick[2]==='0001'?'0002':'0001']){const r=cutBlock(cut(pick[4]+86400,team,pick[3]),team,pick[3]);assert.deepEqual([r.ok,r.code],[false,'own_cut']);}
+ assert.equal(cutBlock(cut(won[0]+86400,won[2],won[3]),won[2],won[3]).code,'own_cut');
+ const other=pick[2]==='0001'?'0002':'0001';assert.equal(cutBlock(cut(pick[4]+86400,pick[2],pick[3]),other,pick[3]).ok,true,'only the team that released him');
+ assert.equal(cutBlock(cut(pick[4]-86400,pick[2],pick[3]),pick[2],pick[3]).ok,true,'released before he was drafted: no contract yet');
+ assert.equal(cutBlock(ROOMS,'0007','13130').ok,true,'a tagged player may be bid on again');
+});

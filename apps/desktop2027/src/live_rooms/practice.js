@@ -69,6 +69,11 @@ export function withPracticePicks({order,picks,trades},mine){
  }
  return {picks:out,trades:kept,swapped};
 }
+/** The picks practice changed, by label: yours, a team that got the player you passed on, and a pick whose holder differs because a trade didn't happen.
+ *  draft and real: the board with and without practice, at the same moment. */
+export function practiceSlots(draft,real,{mine,swapped}){
+ return new Set(draft.slots.filter((s,i)=>s.playerId!==real.slots[i].playerId||s.holder!==real.slots[i].holder||s.playerId!==null&&(mine.has(s.label)||swapped.has(s.label))).map(s=>s.label));
+}
 /** Whether the stand-in can go on after this practice pick: a Round 6 team can't be handed a player Round 6 doesn't accept. Returns the reason, or null. */
 export function practicePickWhy(draft,mine,label,playerId,who){
  const at=draft.picks.find(p=>slotName(p[0],p[1])===label)?.[4]??null,next=withPracticePicks(draft,new Map([...mine,[label,{playerId,at}]]));

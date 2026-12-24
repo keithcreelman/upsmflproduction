@@ -46,11 +46,13 @@ test('injured reserve counts half; one missing part means no figure, never a sma
  for(const t of [standing({roster:TEAM}),standing({roster:[...TEAM,P('WR',null)],adjustments:0}),standing({roster:TEAM,adjustments:0,leading:[{pos:'WR'}]})]){assert.equal(t.available,null);const m=mostFor(t,{pos:'WR'});assert.equal(m.known,false);assert.equal(m.most,undefined);}
  assert.equal(mostFor(standing({roster:TEAM,adjustments:0}),{pos:null}).known,false);
 });
-test('a full roster and spots that are spoken for are refused on the roster alone; leading bids only warn',()=>{
+test('a full roster, spots that are spoken for, and a bid that could make 36 players are refused',()=>{
  const full=standing({roster:[...TEAM,...many(19,'WR',1000)],adjustments:0});assert.equal(full.size,35);assert.equal(mostFor(full,{pos:'QB'}).code,'roster_full');
  // 34 players, one spot, still no punter: a QB can't be added, a punter can.
  const one=standing({roster:[...TEAM,...many(17,'WR',1000),P('DB',1000)],adjustments:0});assert.deepEqual([one.size,mostFor(one,{pos:'QB'}).code,mostFor(one,{pos:'PN'}).code],[34,'spots_needed',null]);assert.match(mostFor(one,{pos:'QB'}).why,/1 PN/);
- const leads=standing({roster:TEAM,adjustments:0,leading:Array.from({length:19},()=>({price:1000,pos:'WR'}))}),m=mostFor(leads,{pos:'PN'});assert.equal(m.code,null);assert.match(m.warn,/you’d have 36 players/);
+ // 16 players and 18 leads make 34: one more is allowed, a 36th isn't. Raising a player he already leads adds nobody.
+ const leading=n=>standing({roster:TEAM,adjustments:0,leading:[{price:1000,pos:'PN'},...Array.from({length:n-1},()=>({price:1000,pos:'WR'}))]});
+ assert.equal(mostFor(leading(18),{pos:'DB'}).code,null);const m=mostFor(leading(19),{pos:'DB'});assert.deepEqual([m.code,m.most],['over_if_all_won',0]);assert.match(m.why,/you’d have 36 players\. The most is 35/);assert.equal(mostFor(leading(19),{pos:'WR',leads:true,current:1000}).code,null);
 });
 
 // ---------- one request ----------
@@ -166,4 +168,95 @@ test('who may be available: every contract that ends this season once, rookie co
  assert.deepEqual(['Rookie-Draft','Rookie-WW','Rookie-MYM','Vet-FAA','Vet-Ext2-BL','Tag','Rookie-FAA'].map(goesTo),['era','era','era','faa','faa','faa',null]);
  const list=endingContracts(LEAGUE),ends=LEAGUE.contracts.rows.filter(r=>r.remainingYears===1);assert.equal(list.length,ends.length);assert.equal(new Set(list.map(c=>c.playerId)).size,ends.length);
  for(const t of ['0001','0008']){const n=spotsNextSeason(LEAGUE,t);assert.ok(n.total>=0&&n.total<=18);}assert.equal(spotsNextSeason({season:2026},'0001'),null);
+});
+
+// ---------- found in the December 24 review ----------
+const {auctionAt,whyNotBid,whyNotNominate,whyNotYears,mostOn}=await import('../src/live_rooms/auction_model.js'),{practiceSlots}=await import('../src/live_rooms/practice.js');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+test('past 35 in 2026: no roster ever was, and the one nomination that counted 36 leaned on a player MFL dropped',()=>{
+ const over=[];for(const r of ROOMS.events.faa.rows){const m=auctionAt({replay:ROOMS,id:'faa',team:r[2],now:r[0]*1000,who:WHO});assert.ok(m.teams.every(t=>t.stand.size<=35));assert.equal(m.past.size,0);if(r[1]!=='W'&&m.me.stand.withLeads>35)over.push([r[2],r[3],m.me.leading.map(p=>p.playerId).filter(id=>id!==r[3])]);}
+ assert.deepEqual(over,[['0006','13968',['16649']]]);
+ const end=readAuction(ROOMS.events.faa.rows,{event:EV});assert.deepEqual(end.noResult.map(p=>p.playerId),['16649']);
+});
+/** A made-up auction: one team with `size` players on $1,000 each, `spare` dollars left, and players anyone may bid on. */
+function small({size=26,spare=10000,open=['1','2','3','4','5','6','7','8'],rows=[]}={}){
+ const lineup=['QB','QB','RB','RB','RB','WR','WR','WR','WR','TE','PK','PN','DL','DL','DL','LB','LB','DB','DB'],pos=i=>lineup[i]??'WR',P={WR:'WR',RB:'RB',QB:'QB',TE:'TE',PK:'PK',PN:'PN',DL:'DE',LB:'LB',DB:'CB'};
+ const ids=Array.from({length:size},(_,i)=>String(500+i));
+ return {season:2027,players:[...ids.map((id,i)=>[id,'Player '+id,P[pos(i)],null]),...[...open,'90','91','92'].map(id=>[id,'Player '+id,'WR',null])],era:{pool:[]},draft:{picks:[]},
+  events:{faa:{opensAt:t,lastNominationDay:'2026-08-03',windows:null,rows:[...open.map((id,i)=>[t+i,'N','0002',id,1000,null]),...rows]},era:{opensAt:t,rows:[]}},
+  faa:{opening:ids.map(id=>['0001',id,'ROSTER',1000,1]),openingAdjustments:Object.fromEntries(Array.from({length:12},(_,i)=>[String(i+1).padStart(4,'0'),i?0:300000-size*1000-spare])),moves:[],statuses:[],salaries:[],adjustments:[],free:['90','91','92'],cuts:[]}};
+}
+/** The desk against a slow stand-in for MFL. Bids land in `placed`; how(n) says what happens to the nth one that is sent. */
+function slowDesk(replay,{how=()=>'made',now=(t+100)*1000}={}){
+ const people=names(replay),placed=[],truth=new Map();let sent=0,most=0,busy=0;
+ const at=(holds=[])=>auctionAt({replay,id:'faa',team:'0001',now,who:people,bids:placed.slice(),holds});
+ const desk=createDesk({now:()=>now,
+  check:async(r,{holds})=>{busy++;most=Math.max(most,busy);await wait(Math.random()*4);const m=at(holds),x={replay,player:r.target,amount:r.amount,who:people},why=r.kind==='nominate'?whyNotNominate(m,x):whyNotBid(m,x);await wait(Math.random()*4);busy--;return why?{ok:false,why:typeof why==='string'?why:why.why}:{ok:true};},
+  send:async r=>{const h=how(sent++);truth.set(r.id,h);await wait(Math.random()*6);if(h==='refused')return {refused:true};if(h!=='lost')placed.push({at:t+99,playerId:r.target,max:r.amount});return {};},
+  readBack:async r=>{await wait(Math.random()*4);const h=truth.get(r.id);return h==='made'||h==='checked'?{state:'made'}:{state:'unknown'};}});
+ return {desk,placed,at,settle(){for(const [id,h] of truth)truth.set(id,h==='silent'?'checked':h);},get sent(){return sent;},get together(){return most;}};
+}
+const bid=(id,target,amount,kind='bid')=>({id:'request-'+String(id).padStart(4,'0'),kind,team:'0001',target,amount});
+test('two bids pressed at once can’t both use the same money: $8,000 and $8,000 with $10,000 to spend',async()=>{
+ for(let i=0;i<10;i++){const w=slowDesk(small()),[a,b]=await Promise.all([w.desk.submit(bid(1,'1',8000)),w.desk.submit(bid(2,'2',8000))]);
+  assert.deepEqual([a.step,b.step],['confirmed','refused']);assert.match(b.why,/more than you can bid/);assert.equal(w.sent,1);}
+ // Money that is really there is still usable at once.
+ const w=slowDesk(small()),both=await Promise.all([w.desk.submit(bid(1,'1',6000)),w.desk.submit(bid(2,'2',4000))]);assert.deepEqual(both.map(r=>r.step),['confirmed','confirmed']);
+});
+test('while an answer isn’t confirmed its money and spot stay held, and come back only when MFL is checked',async()=>{
+ const w=slowDesk(small(),{how:n=>n===0?'lost':'made'}),first=await w.desk.submit(bid(1,'1',8000));assert.equal(first.step,'not_confirmed');assert.deepEqual(w.desk.holds('0001').map(x=>[x.playerId,x.amount]),[['1',8000]]);assert.deepEqual(w.desk.holds('0002'),[]);
+ assert.equal((await w.desk.submit(bid(2,'2',3000))).step,'refused');assert.equal((await w.desk.submit(bid(3,'2',2000))).step,'confirmed');
+ // A bid that did arrive counts once, not twice: it is on the board and held at the same time.
+ const s=slowDesk(small(),{how:()=>'silent'});await s.desk.submit(bid(1,'1',8000));assert.equal(s.at(s.desk.holds('0001')).me.stand.committed,8000);s.settle();assert.equal((await s.desk.recheck('request-0001')).step,'confirmed');assert.deepEqual(s.desk.holds('0001'),[]);assert.equal(s.at().me.stand.committed,8000);
+ // Raising a maximum holds the higher of the two.
+ const u=slowDesk(small(),{how:n=>n?'lost':'made'});await u.desk.submit(bid(1,'1',3000));await u.desk.submit(bid(2,'1',7000));assert.equal(u.at(u.desk.holds('0001')).me.stand.committed,7000);
+ // Checking twice at once settles it once.
+ const v=slowDesk(small(),{how:()=>'silent'});await v.desk.submit(bid(1,'1',8000));v.settle();assert.deepEqual((await Promise.all([v.desk.recheck('request-0001'),v.desk.recheck('request-0001')])).map(r=>r.step),['confirmed','confirmed']);
+});
+test('forty requests at once, with every kind of answer: never more money than the team has, never a 36th player',async()=>{
+ let seed=11;const rnd=n=>(seed=(seed*1103515245+12345)%2147483648)%n,open=Array.from({length:40},(_,i)=>String(i+1));
+ for(let round=0;round<12;round++){
+  const size=round%2?26:31,spare=round%2?15000:90000,replay=small({size,spare,open}),answers=['made','made','silent','lost','refused'],w=slowDesk(replay,{how:()=>answers[rnd(5)]}),asked=open.map((id,i)=>bid(i+1,id,(2+rnd(7))*1000));
+  const out=await Promise.all(asked.map(r=>w.desk.submit(r))),counted=out.map((r,i)=>[r,asked[i]]).filter(([r])=>['confirmed','not_confirmed'].includes(r.step)).map(([,a])=>a);
+  // Worked out here from the requests themselves: every bid that was made, or may have been, at its full amount.
+  const spent=counted.reduce((n,a)=>n+a.amount,0),players=size+counted.length,keep=Math.max(0,27-players)*1000;
+  assert.ok(spent+keep<=spare,'round '+round+': '+spent+' of '+spare);assert.ok(players<=35,'round '+round+': '+players+' players');assert.ok(counted.length>1);assert.equal(w.together,1,'one rules check at a time for a team');assert.equal(w.sent,out.filter(r=>r.step!=='refused').length+out.filter(r=>r.step==='refused'&&/MFL/.test(r.why)).length);
+  if(size===31)assert.equal(players,35,'and every spot that is free can be used');
+ }
+});
+test('one team’s line never holds up another, and a check that fails lets the next one through',async()=>{
+ let free;const stuck=new Promise(r=>free=r),desk=createDesk({check:r=>r.team==='0001'?stuck:{ok:true},send:()=>({}),readBack:()=>({state:'made'})}),slow=desk.submit({...REQ,id:'request-slow'});
+ assert.equal((await desk.submit({...REQ,id:'request-fast',team:'0002'})).step,'confirmed');free({ok:true});assert.equal((await slow).step,'confirmed');
+ let n=0;const bad=createDesk({check:()=>{if(!n++)throw Error('down');return {ok:true};},send:()=>({}),readBack:()=>({state:'made'})});assert.deepEqual((await Promise.all([bad.submit(REQ),bad.submit({...REQ,id:'request-next',target:'98'})])).map(r=>r.step),['refused','confirmed']);
+});
+test('nominations at once: only two a day, a lost one still uses its turn until it is checked, and money is shared with bids',async()=>{
+ const w=slowDesk(small({open:['1']}),{how:n=>n===0?'lost':'made'}),out=await Promise.all(['90','91','92'].map((id,i)=>w.desk.submit(bid(i+1,id,1000,'nominate'))));assert.deepEqual(out.map(r=>r.step),['not_confirmed','confirmed','refused']);assert.match(out[2].why,/two nominations/);
+ const m=slowDesk(small({open:['1']})),pair=await Promise.all([m.desk.submit(bid(1,'90',8000,'nominate')),m.desk.submit(bid(2,'1',8000))]);assert.deepEqual(pair.map(r=>r.step),['confirmed','refused']);
+});
+test('a held amount nobody can read makes the room unknown, and nothing goes through',()=>{
+ const replay=small(),people=names(replay),m=auctionAt({replay,id:'faa',team:'0001',now:(t+100)*1000,who:people,holds:[{kind:'bid',playerId:'1',at:(t+99)*1000}]});assert.equal(m.me.stand.available,null);assert.match(whyNotBid(m,{replay,player:'2',amount:2000,who:people}),/can’t be confirmed/);
+});
+test('years on a win share the same money: more in the first year than the team has left is refused, and held while unsettled',()=>{
+ const win=[t+90000,'W','0001','1',2000,null],replay=small({size:27,spare:9000,open:['1','2'],rows:[[t+50,'B','0001','1',2000,null],win]}),people=names(replay),now=(t+90001)*1000,at=holds=>auctionAt({replay,id:'faa',team:'0001',now,who:people,holds});
+ assert.equal(at([]).me.stand.available,7000);assert.equal(whyNotYears(at([]),{player:'1',schedule:[9000,1000]}),null);assert.match(whyNotYears(at([]),{player:'1',schedule:[10000,1000]}),/more than your room/);
+ assert.match(whyNotYears(at([]),{player:'2',schedule:[1000]}),/haven’t won/);assert.equal(at([{kind:'years',playerId:'1',schedule:[6000,1000],at:now}]).me.stand.available,3000);
+ assert.equal(at([{kind:'years',playerId:'1',schedule:[1000,3000],at:now}]).me.stand.available,7000,'a lower first year frees nothing until it is confirmed');
+});
+test('a win that makes 36 players is never shown as won, and its team is marked over the limit',()=>{
+ const rows=['1','2'].flatMap((id,i)=>[[t+50+i,'B','0001',id,2000,null],[t+90000+i,'W','0001',id,2000,null]]),replay=small({size:34,spare:90000,open:['1','2','3'],rows}),m=auctionAt({replay,id:'faa',team:'0001',now:(t+90010)*1000,who:names(replay)});
+ assert.deepEqual([...m.past],['2']);assert.equal(m.status(m.board.byPlayer.get('1')),'Won');assert.equal(m.status(m.board.byPlayer.get('2')),'Not valid');assert.deepEqual([m.me.stand.size,m.me.won.map(p=>p.playerId),m.me.wonFor,m.me.past.length],[36,['1'],2000,1]);
+ assert.match(whyNotYears(m,{player:'2',schedule:[2000]}),/isn’t valid/);
+});
+test('practice is told apart from 2026: every player it touched and every team whose numbers it moved, and nothing when it is off',()=>{
+ const id='13593',win=ROOMS.events.faa.rows.find(r=>r[1]==='W'&&r[3]===id),me='0001',now=(win[0]+48*H)*1000,args={replay:ROOMS,id:'faa',team:me,now,who:WHO};
+ const off=auctionAt(args);assert.equal(off.practiced.players.size,0);assert.equal(off.practiced.teams.size,0);
+ const on=auctionAt({...args,bids:[{at:t+H,playerId:id,max:99000}]});assert.deepEqual([...on.practiced.players],[id]);assert.deepEqual([...on.practiced.teams].sort(),[me,win[2]].sort());
+ // Years set in practice on a real 2026 win mark the player and the team too.
+ const own=ROOMS.events.faa.rows.find(r=>r[1]==='W'&&r[2]===me),y=auctionAt({...args,years:new Map([[own[3],[own[4]+1000,own[4]-1000]]])});assert.deepEqual([...y.practiced.players],[own[3]]);assert.ok(y.practiced.teams.has(me));
+});
+test('practice picks are told apart from 2026: your pick, the team that got the player passed on, and picks a stopped trade left in place',()=>{
+ const at=i=>DR.picks[i],real=readDraft(DR),marked=mine=>{const {picks,trades,swapped}=withPracticePicks(DR,mine);return practiceSlots(readDraft({order:DR.order,picks,trades}),real,{mine,swapped});};
+ assert.equal(marked(new Map()).size,0);assert.deepEqual([...marked(new Map([['1.04',{playerId:at(12)[3],at:at(3)[4]-1}]]))],['1.04','2.01']);
+ assert.deepEqual([...marked(new Map([['1.04',{playerId:at(3)[3],at:at(3)[4]-1}]]))],['1.04'],'the same player as in 2026 is still a practice pick');
+ const free=DR.prospects.find(id=>!DR.picks.some(p=>p[3]===id));assert.deepEqual([...marked(new Map([['3.08',{playerId:free,at:DR.picks.find(p=>p[0]===3&&p[1]===7)[4]}]]))],['3.08','4.08','5.01']);
 });
