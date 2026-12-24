@@ -144,7 +144,7 @@ function boot(opts = {}) {
       return answer(200, { ok: true, week_used: b.week });
     }
     if (T === "weeklyResults" && u.searchParams.get("_") && W.saved) return answer(200, { weeklyResults: { week: u.searchParams.get("W"), matchup: [{ franchise: [{ id: ME, player: W.saved.map((id) => ({ id, status: "starter" })) }] }] } });
-    if (p === "/api/current-lineup-week") return answer(200, W.future ? { ...FX.current_lineup_week, future_lineups: true } : FX.current_lineup_week);
+    if (p === "/api/current-lineup-week") return answer(200, { ...FX.current_lineup_week, now_unix: Math.floor((Date.now() + W.skew) / 1000), ...(W.future ? { future_lineups: true } : {}) });   // now_unix: the server says its own time (2026-12-24)
     if (p === "/api/cap-penalty/preview") return answer(200, FX.cap_penalty);
     if (T === "league") return answer(200, W.league || FX.league);
     if (T === "weeklyResults") { if (W.pastWeekly && Number(u.searchParams.get("W")) === Number(FX.current_lineup_week.week) - 1) return answer(200, W.pastWeekly); if (W.nextWeekly && Number(u.searchParams.get("W")) === Number(FX.current_lineup_week.week) + 1) return answer(200, W.nextWeekly); return answer(200, FX.weekly_results); }
