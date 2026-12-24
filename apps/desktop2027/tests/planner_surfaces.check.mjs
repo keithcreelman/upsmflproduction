@@ -51,22 +51,22 @@ function crowded(seed){
 function broken({people,filler,plan,used,charges},items){
  const at=new Map(people.filter(p=>!p.fid).map(p=>[p.id,{now:[...p.left],y:[...p.left],loaded:p.loaded?1:0,was:p.loaded?1:0,rookie:p.rookie,taxi:p.st==='TAXI_SQUAD',guard:p.st==='TAXI_SQUAD'&&['DL','LB','DB'].includes(p.pos)}])),out=[],tags={offense:0,defense:0};
  for(let i=0;i<filler;i++)at.set(String(901+i),{now:[2000],y:[2000],loaded:0,was:0});
- let mym=used,rs=0,active=filler+people.filter(p=>!p.fid&&!p.st).length,charge=charges,hidden=false,spent=filler*2000+people.reduce((a,p)=>a+(p.fid||p.st?0:p.left[0]),0),over=false;const posOf=id=>people.find(p=>p.id===id)?.pos??['QB','RB','WR','TE','PK','PN','DL','LB','DB'][(Number(id)-900)%9];
+ let mym=used,rs=0,active=filler+people.filter(p=>!p.fid&&!p.st).length,charge=charges,hidden=false,spent=filler*2000+people.reduce((a,p)=>a+(p.fid||p.st?0:p.left[0]),0),over=false,step=false;const posOf=id=>people.find(p=>p.id===id)?.pos??['QB','RB','WR','TE','PK','PN','DL','LB','DB'][(Number(id)-900)%9];
  for(const {m,ok,pen,d} of items){
-  if(!ok)continue;const c=at.get(m.id);
+  if(!ok)continue;const c=at.get(m.id),had=active;
   if(m.k==='cut'){charge+=known(pen)?pen:0;hidden||=!known(pen);if(m.at==='now'){at.delete(m.id);if(!c.taxi){active--;spent-=c.now[0];}}else{c.y=[c.y[0]];}}
   if(m.k==='tag'){tags[OFFENSE.includes(posOf(m.id))?'offense':'defense']++;const pay=d[1];hidden||=!known(pay);c.y=[c.y[0],known(pay)?-pay:0];}
   if(m.k==='mym'){mym++;c.y=Array(m.years).fill(c.y[0]);c.left=m.years;}
   if(m.k==='ext'){const each=known(d[1])?-d[1]:0;c.y=[c.y[0],...(m.first==null?Array(m.years).fill(each):[m.first,-d[2]])];c.left=c.y.length;if(m.first!=null&&m.first!==-d[2])c.loaded=c.was=1;}
   if(m.k==='rs'){rs++;c.y=[c.y[0],...m.to];c.loaded=1;}
   if(m.k==='up'){c.taxi=false;active++;spent+=c.now[0];}
-  over||=spent>CAP;
+  over||=spent>CAP;step||=active<27&&active<had||active>30&&active>had;   // MFL turns the move itself down, whatever comes next
   if(m.k==='trade'){for(const id of m.out)at.get(id).y=[at.get(id).y[0]];for(const id of m.in){const p=people.find(q=>q.id===id);at.set(id,{y:[0,...p.left.slice(1)],loaded:p.loaded?1:0,was:0,came:1});}}
  }
  const all=[...at.values()],on=all.filter(c=>c.y.length>1),count=(l,test)=>l.filter(test).length,say=(bad,words)=>{if(bad)out.push(words);};
  say(count(all,c=>!c.came&&c.was)>5||count(on,c=>c.loaded)>5,'loaded contracts');
  say(count(all,c=>!c.came&&!c.rookie&&(c.left??c.now.length)===3)>6||count(on,c=>!c.rookie&&c.y.length===4)>6,'three-year contracts');
- say(tags.offense>1||tags.defense>1,'tags');say(mym>4,'mid-year deals');say(over&&spent>CAP,'cap in 2026');say(rs>3,'restructures');say(active<27||active>30,'active roster now');
+ say(tags.offense>1||tags.defense>1,'tags');say(mym>4,'mid-year deals');say(over&&spent>CAP,'cap in 2026');say(rs>3,'restructures');say(step||active<27||active>30,'active roster now');
  const down=Object.entries(plan.pk).filter(([,v])=>v.taxi===true).length,up=Object.values(plan.pk).length-down;
  say(count(on,c=>c.taxi)+down>10,'taxi squad');say(plan.moves.length&&!count(all,c=>c.taxi&&c.guard),'no taxi defender');say(count(on,c=>!c.taxi)+up+plan.buys.length>30,'players for 2027');
  say(count([...at],([id,c])=>c.y.length>1&&!c.taxi&&posOf(id)==='QB')>5,'quarterbacks');

@@ -97,6 +97,6 @@ export function hindsight({ season, week, final, roster, source = null, recorded
   const most = active.some(unsure) ? pick(active.filter((p) => !off(p))) : best, open = most.filter(unsure).map((p) => p.id);
   if (sum(most) !== sum(best)) return no('bye_unknown', 'The best lineup depends on a player without a score, and whether his team had a game isn’t known.', { unsure: open });
   const played = new Set(started.map((p) => p.id)), chosen = new Set(best.map((p) => p.id)), total = sum(best);
-  return { ok: true, season, week, rules, best: { slots: placeInSlots(best, {}, { rules }).slots, starters: [...chosen], total }, actual: { starters: [...played], total: actual, allowed }, left: Math.round((total - actual) * 10) / 10,
+  return { ok: true, season, week, rules, best: { slots: placeInSlots(best, {}, { rules }).slots, starters: [...chosen], total }, actual: { starters: [...played], total: actual, allowed }, left: !allowed && actual > total ? null : Math.round((total - actual) * 10) / 10,
     agrees: mflBest === null ? null : Math.abs(total - mflBest) < 0.05, start: [...chosen].filter((id) => !played.has(id)), sit: [...played].filter((id) => !chosen.has(id)), withoutScore: active.filter((p) => p.points === null).map((p) => p.id), onBye: active.filter(off).map((p) => p.id), unsure: open, empty: rules.count - best.length };
 }
