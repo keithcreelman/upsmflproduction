@@ -76,6 +76,15 @@ test("NOT SAVED is said as not saved", async () => {
   const w = world(); await w.page.load(); await w.fill(); w.env.UPS_MFL_DB.opts.beforeRun = () => { throw new Error("D1_ERROR"); }; await w.click("submit");
   t.match(w.text(), /Not saved\..*NOT saved.*Discord or text/); t.doesNotMatch(w.text(), /Submitted\. Not accepted\./);
 });
+test("COULDN'T CONFIRM is never shown as saved or not saved, and the next tap settles it with the same ID", async () => {
+  const w = world(); await w.page.load(); await w.fill();
+  const db = w.env.UPS_MFL_DB, real = db.prepare.bind(db); let sent = false;
+  db.prepare = (sql) => { if (/^INSERT/.test(sql.trim())) sent = true; return { bind: (...a) => ({ run: async () => { await real(sql).bind(...a).run(); throw new Error("D1_ERROR: timeout"); }, first: async () => { if (sent) throw new Error("D1_ERROR: down"); return real(sql).bind(...a).first(); }, all: () => real(sql).bind(...a).all() }), run: () => real(sql).run() }; };
+  await w.click("submit");
+  t.match(w.text(), /We don't know if this was saved\. We couldn't confirm.*Tap Submit again to check/); t.doesNotMatch(w.text(), /Not saved\.|NOT saved|Submitted\. Not accepted\. Received/);
+  db.prepare = real; await w.click("submit");
+  const ids = w.calls.filter((c) => c.body).map((c) => c.body.submission_id); t.equal(ids[0], ids[1]); t.equal(w.rows(), 1); t.match(w.text(), /Submitted\. Not accepted\./);
+});
 test("WITHDRAW asks first; the same request again is new and shows as open above the withdrawn one", async () => {
   const w = world(); await w.page.load(); await w.fill(); await w.click("submit");
   const receipt = /UPS27-\w{5}-\w{5}/.exec(w.el.innerHTML)[0];

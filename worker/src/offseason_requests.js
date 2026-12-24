@@ -75,6 +75,12 @@ const NOT_SAVED = "This request was NOT saved.";
 /** Not saved while requests are open: say so, and how the owner keeps their time (the commissioner's 2026-12-01 ruling).
  *  Only while they're open: before the opening or after the closing a message keeps no time, so `closed` always answers first. */
 const lost = (http, code, why, extra) => refuse(http, code, `${why} ${NOT_SAVED} ${MESSAGE_THE_COMMISSIONER}`, extra);
+/** This tap wasn't saved, and we couldn't look for an earlier tap of the same form: that one may be, so say only what we know. */
+const EARLIER = "If you had already sent it, it will be in your list of requests.";
+const lostUnchecked = (http, code, why) => refuse(http, code, `${why} This tap was NOT saved. ${EARLIER} ${MESSAGE_THE_COMMISSIONER}`, { earlier_unknown: true });
+/** The save was sent and we couldn't read it back: it may be there or not. `saved` is null, never false, because false would be a claim. */
+const unconfirmed = () => ({ http: 503, body: { ok: false, status: "unconfirmed", code: "not_confirmed", saved: null, accepted: false,
+  message: `We couldn't confirm this was saved. Tap Submit again to check: it won't count twice. If it keeps failing: ${MESSAGE_THE_COMMISSIONER}` } });
 const NO_SEASON = refuse(403, "closed", "Offseason requests aren't open. Nothing was saved.");
 /** The write door's own refusals, worded for these routes. */
 export const doorRefusal = (body) => ({ ...(body || {}), saved: false, accepted: false, message: `${s(body && body.message)} ${NOT_SAVED}`.trim() });
@@ -92,7 +98,7 @@ function closedNow(cfg, type, atMs) {
 }
 /** Closed, and we couldn't look for an earlier tap of the same form: that one may be saved, so don't say it isn't. */
 const closedUnchecked = (closed) => (closed.body.code === "not_open_yet" ? closed
-  : { http: closed.http, body: { ...closed.body, earlier_unknown: true, message: `${closed.body.message} We couldn't check whether you had already sent it. If you had, it will be in your list of requests.` } });
+  : { http: closed.http, body: { ...closed.body, earlier_unknown: true, message: `${closed.body.message} We couldn't check whether you had already sent it. ${EARLIER}` } });
 
 // ── Who is asking: MFL's answer about this session, never a team the page names ──
 const WHO_SAYS = {
@@ -146,7 +152,8 @@ async function receiptFor(k, season) {
   return `UPS${season.slice(2)}-${c.slice(0, 5)}-${c.slice(5)}`;
 }
 
-/** Save one request. Answers { saved } only with the row read back; { limit } when the team is sending too fast. Throws when it can't tell. */
+/** Save one request. Answers { saved } only with the row read back; { limit } when the team is sending too fast; { unknown } when a save was sent and
+ *  couldn't be read back. Throws only when it is certain that nothing was saved: the save failed and the read-back found no row. */
 async function saveRequest(db, k, prefix, record, atMs) {
   const [lo, hi] = range(prefix);
   const ago = (ms) => new Date(atMs - ms).toISOString();
@@ -160,10 +167,12 @@ async function saveRequest(db, k, prefix, record, atMs) {
   catch (e) {
     if (noTable(e)) {   // a database that has never stored a setting (the worker creates it the same way elsewhere)
       await db.prepare("CREATE TABLE IF NOT EXISTS ups_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)").run();
-      await insert();
+      try { await insert(); } catch (again) { failed = again; }
     } else failed = e;                                           // it may still have landed: the read below decides
   }
-  const row = await readOne(db, k);
+  let row;
+  try { row = await readOne(db, k); }
+  catch (e) { console.error("[offseason-request] read-back:", s(e && e.message)); return { unknown: true }; }
   if (row) return { saved: row };
   if (failed) throw failed;
   return { limit: true };
@@ -253,7 +262,7 @@ async function submit(d, cfg, league, atMs) {
   const type = TYPE_OF[kind], closed = closedNow(cfg, type, atMs);
 
   const who = await whoIs(d);
-  if (!who.ok) return closed ? closedUnchecked(closed) : lost(who.http, who.code, WHO_SAYS[who.code] || WHO_SAYS.forbidden);
+  if (!who.ok) return closed ? closedUnchecked(closed) : lostUnchecked(who.http, who.code, WHO_SAYS[who.code] || WHO_SAYS.forbidden);
   if (!seasonFits(cfg, who.season)) return NO_SEASON;
   if (who.team === "0000") return refuse(403, "no_team", `The commissioner account has no team. ${NOT_SAVED}`);
   const db = d.env.UPS_MFL_DB, prefix = key("request", league, cfg.season, who.team), id = s(b.submission_id);
@@ -266,7 +275,7 @@ async function submit(d, cfg, league, atMs) {
     try {
       const request = await readOne(db, prefix + id);
       entry = request && { request, withdrawal: await readOne(db, key("withdrawal", league, cfg.season, who.team, id)), check: await readOne(db, key("check", league, cfg.season, who.team, id)) };
-    } catch (_) { return closed ? closedUnchecked(closed) : lost(503, "not_saved", "Something went wrong on our side."); }
+    } catch (_) { return closed ? closedUnchecked(closed) : lostUnchecked(503, "not_saved", "Something went wrong on our side."); }
     if (entry && askedKey(entry.request) !== askedKey(asked)) return refuse(409, "submission_id_used", `This form was already used for a different request. ${NOT_SAVED} Start a new request.`);
     if (entry && entry.withdrawal) return refuse(409, "already_withdrawn", `You withdrew this request ${easternTime(entry.withdrawal.withdrawn_at_utc)}. It was NOT submitted again. Start a new request to ask again.`);
     if (entry) return submittedAnswer(entry, false);
@@ -292,6 +301,7 @@ async function submit(d, cfg, league, atMs) {
     console.error("[offseason-request] not saved:", s(e && e.message));
     return lost(503, "not_saved", "Something went wrong on our side. You can tap Submit again; it won't count twice.");
   }
+  if (out.unknown) return unconfirmed();
   if (out.limit) return lost(429, "too_fast", "Your team is sending requests faster than we can take them. Wait a minute and tap Submit again.", { retry_after_seconds: 60 });
   if (askedKey(out.saved) !== askedKey(asked)) return refuse(409, "submission_id_used", `This form was already used for a different request. ${NOT_SAVED} Start a new request.`);
   const check = { v: 1, receipt: out.saved.receipt, roster: await looking, checked_at_utc: new Date(d.nowMs()).toISOString() };
@@ -310,13 +320,19 @@ async function withdraw(d, cfg, league, atMs) {
   const how = "You can also message the commissioner by Discord or text that you're withdrawing it.";
   if (!who.ok) return refuse(who.http, who.code, `${WHO_SAYS[who.code] || WHO_SAYS.forbidden} This request was NOT withdrawn. ${how}`);
   const db = d.env.UPS_MFL_DB, season = `20${m[1]}`;
-  let entry, w;
+  let entry, w, sent = false;
   try {
     entry = (await readRequests(db, league, season, who.team)).find((e) => e.request.receipt === receipt);
     if (!entry) return not(404, "not_found", "Your team has no request with that receipt number.");
     const k = key("withdrawal", league, season, who.team, entry.request.submission_id);
+    sent = !entry.withdrawal;
     w = entry.withdrawal || await insertOnce(db, k, { v: 1, receipt, withdrawn_at_utc: new Date(atMs).toISOString() }, new Date(atMs).toISOString());
-  } catch (e) { console.error("[offseason-request] withdrawal:", s(e && e.message)); w = null; }
+  } catch (e) { 
+    console.error("[offseason-request] withdrawal:", s(e && e.message));
+    // sent and not read back: it may have been withdrawn, so don't say it wasn't
+    return sent ? { http: 503, body: { ok: false, status: "unconfirmed", code: "not_confirmed", saved: null, accepted: false, message: `We couldn't confirm this was withdrawn. Tap Withdraw again to check: the first time is kept. ${how}` } }
+      : refuse(503, "not_saved", `Something went wrong on our side. This tap did NOT withdraw it. If you already had, it shows as withdrawn in your list. Try again. ${how}`);
+  }
   if (!w) return refuse(503, "not_saved", `Something went wrong on our side. This request was NOT withdrawn. Try again. ${how}`);
   const v = view({ ...entry, withdrawal: w });
   return { http: 200, body: { ok: true, saved: true, ...v, ...(cfg.movedTo ? { moved_to: cfg.movedTo } : {}),
@@ -324,13 +340,19 @@ async function withdraw(d, cfg, league, atMs) {
 }
 
 // ── The owner's own list, and whether there is anything to show at all ──
+/** Has any team asked for anything this season? Reads one row at most. Unreadable counts as yes, so nobody's saved request is hidden by it. */
+async function anyRequest(db, league, season) {
+  try { return !!(await db.prepare("SELECT 1 AS n FROM ups_settings WHERE key >= ? AND key < ? LIMIT 1").bind(...range(key("request", league, season))).first()); }
+  catch (e) { return !noTable(e); }
+}
 const typesNow = (cfg, on, atMs) => (cfg.movedTo ? [] : on.map((t) => ({ type: t, label: TYPES[t], state: phase(cfg.types[t], atMs), ...timesOf(cfg.types[t]) })));
 async function mine(d, cfg, league, atMs) {
   const hidden = { http: 200, body: { ok: true, visible: false } };
   if (!cfg.season) return hidden;                                // no MFL call and no database read while nothing is configured
   const on = Object.keys(TYPES).filter((t) => cfg.types[t].on);
-  const who = await whoIs(d);
   const anything = on.length > 0 || !!cfg.movedTo;
+  if (!anything && !(await anyRequest(d.env.UPS_MFL_DB, league, cfg.season))) return hidden;   // nothing on and nothing ever asked: no MFL call
+  const who = await whoIs(d);
   if (!who.ok && !anything) return hidden;
   if (!who.ok) {
     const body = { ok: false, visible: true, code: who.code, target_season: cfg.season, message: WHO_SAYS[who.code] || WHO_SAYS.forbidden };

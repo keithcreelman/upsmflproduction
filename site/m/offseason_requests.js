@@ -130,9 +130,10 @@
           // `while`: advice that holds only while this kind of request is open. closing() takes it down.
           if (!j) { S.unsure = true; S.say = { "while": r.kind, title: "We don't know if this was saved.", text: "No answer came back. Tap Submit again: it won't count twice. If it keeps failing: " + ASK_COMMISSIONER }; }
           else {
-            if (j.code === "not_saved") S.unsure = true;             // it may still have landed; the same ID finds out
+            var was = S.unsure;                                       // an earlier tap of this form is still unanswered
+            if (j.code === "not_saved" || j.code === "not_confirmed") S.unsure = true;   // it may still have landed; the same ID finds out
             if (j.code === "submission_id_used" || j.code === "already_withdrawn") S.id = "";
-            S.say = { "while": r.kind, title: j.earlier_unknown ? "This tap wasn't saved." : "Not saved.", text: s(j.message) || "Something went wrong. Tap Submit again.", link: j.moved_to };
+            S.say = { "while": r.kind, title: j.code === "not_confirmed" ? "We don't know if this was saved." : j.earlier_unknown && (was || /^(past_closing|type_off|moved)$/.test(j.code)) ? "This tap wasn't saved." : "Not saved.", text: s(j.message) || "Something went wrong. Tap Submit again.", link: j.moved_to };
             if (j.code === "past_closing" && !j.earlier_unknown) { S.id = ""; S.unsure = false; S.writing = false; S.say["while"] = ""; return load(); }
           }
           draw();
@@ -144,7 +145,7 @@
       return ask("/api/offseason-requests/withdraw", { receipt: receipt }).then(function (j) {
         S.busy = false; S.confirm = "";
         S.say = j && j.ok === true && j.status === "withdrawn" ? { ok: true, title: "Withdrawn.", text: s(j.message), link: j.moved_to }
-          : { title: "Not withdrawn.", text: j ? s(j.message) : "No answer came back. Check the list below, then try again." };
+          : { title: !j || j.code === "not_confirmed" ? "We don't know if this was withdrawn." : "Not withdrawn.", text: j ? s(j.message) : "No answer came back. Check the list below, then try again." };
         return load();
       });
     }

@@ -104,9 +104,17 @@ test("EACH TYPE HAS ITS OWN SWITCH AND OPENING: the others stay closed, with no 
   t.equal((await submit(w, "tok-O", TAG({ kind: "restructure", terms: { year_salaries: "1, 2" } }))).json.code, "not_open_yet");
   t.equal((await submit(w, "tok-O", TAG())).status, 201);
 });
-test("ALL OFF: signed in or not, the page has nothing to show", async () => {
+test("ALL OFF: signed in or not, the page has nothing to show, and MFL isn't asked", async () => {
   const w = world({ OFFSEASON_REQUEST_SEASON: "2027" });
   t.deepEqual(await mine(w, "tok-O"), { ok: true, visible: false }); t.deepEqual(await mine(w, ""), { ok: true, visible: false });
+  t.equal(w.sent.length, 0, "no MFL call while nothing is on and nobody has asked for anything");
+});
+test("ALL OFF AGAIN after requests came in: an owner still sees theirs, also when the first look fails", async () => {
+  const w = world(); await submit(w, "tok-O", TAG());
+  for (const x of TYPES) w.env[`OFFSEASON_REQUEST_${x}_ENABLED`] = "0";
+  t.equal((await mine(w, "tok-O")).requests.length, 1); t.deepEqual(await mine(w, "tok-B"), { ok: true, visible: false });
+  w.env.UPS_MFL_DB.opts.beforeRun = (sql) => { if (/LIMIT 1$/.test(sql)) throw new Error("D1_ERROR"); };
+  t.equal((await mine(w, "tok-O")).requests.length, 1);
 });
 test("THE OPENING: one second before is refused with the time, at the second and one after are saved", async () => {
   for (const [ms, ok] of [[-1000, false], [-1, false], [0, true], [1000, true]]) {
@@ -214,6 +222,55 @@ test("THE ANSWER WAS LOST after the save landed: the insert reports a failure, t
   db.prepare = (sql) => (!/^INSERT/.test(sql) ? real(sql) : { bind: (...a) => ({ run: async () => { await real(sql).bind(...a).run(); throw new Error("D1_ERROR: timeout"); } }) });
   const r = await submit(w, "tok-O", TAG());
   t.equal(r.status, 201, r.text); t.equal(requests(w).filter((x) => x.franchise_id === "0003").length, 1);
+});
+/** The next save of this kind lands or not, its answer is lost, and it can't be read back until `mend`. */
+function loseAnswers(w, record, { lands }) {
+  const db = w.env.UPS_MFL_DB, real = db.prepare.bind(db); let sent = false;
+  db.prepare = (sql) => ({ bind: (...a) => {
+    const q = real(sql).bind(...a), mineToo = String(a[0]).startsWith(`offseason_${record}:`);
+    if (/^INSERT/.test(sql) && mineToo) return { run: async () => { sent = true; if (lands) await q.run(); throw new Error("D1_ERROR: timeout"); } };
+    if (sent && mineToo) return { first: async () => { throw new Error("D1_ERROR: down"); }, all: async () => { throw new Error("D1_ERROR: down"); } };
+    return q;
+  } });
+  return () => { db.prepare = real; };
+}
+test("SENT AND NOT READ BACK: never told saved or not saved, whether or not it landed; the next tap settles it as one request", async () => {
+  for (const lands of [true, false]) {
+    const w = world(); await submit(w, "tok-B", TAG());
+    const mend = loseAnswers(w, "request", { lands }), body = TAG(), r = await submit(w, "tok-O", body);
+    t.equal(r.status, 503); t.equal(r.json.code, "not_confirmed"); t.equal(r.json.status, "unconfirmed"); t.equal(r.json.saved, null, "neither true nor false"); t.equal(r.json.ok, false); t.equal(r.json.accepted, false);
+    t.ok(!r.json.receipt); t.doesNotMatch(r.json.message, /NOT saved|\bis saved\b|Submitted/); t.match(r.json.message, /couldn't confirm.*Tap Submit again.*won't count twice.*Discord or text/);
+    t.equal(requests(w).filter((x) => x.franchise_id === "0003").length, lands ? 1 : 0);
+    mend(); later(5);
+    const again = await submit(w, "tok-O", body);
+    t.equal(again.status, lands ? 200 : 201, again.text); t.equal(again.json.already_received, lands); t.equal(requests(w).filter((x) => x.franchise_id === "0003").length, 1);
+  }
+});
+test("A FIRST-EVER SAVE whose answer is lost is unconfirmed too, not \"not saved\"", async () => {
+  const w = world(), db = w.env.UPS_MFL_DB, real = db.prepare.bind(db); let made = false;
+  db.prepare = (sql) => { if (/^CREATE/.test(sql)) made = true; return !made || /^CREATE/.test(sql) ? real(sql) : { bind: (...a) => ({ run: async () => { await real(sql).bind(...a).run(); throw new Error("D1_ERROR: timeout"); }, first: async () => { throw new Error("D1_ERROR: down"); } }) }; };
+  const r = await submit(w, "tok-O", TAG());
+  t.equal(r.json.code, "not_confirmed", r.text); t.equal(requests(w).length, 1);
+});
+test("A RETRY WE COULDN'T LOOK UP: only this tap is called not saved, because the first one may be", async () => {
+  for (const how of ["database", "mfl", "signed out"]) {
+    const w = world(), body = TAG(); t.equal((await submit(w, "tok-O", body)).status, 201);
+    if (how === "database") w.env.UPS_MFL_DB.opts.beforeRun = () => { throw new Error("D1_ERROR: down"); };
+    if (how === "mfl") w.down.all = true;
+    const r = await submit(w, how === "signed out" ? "" : "tok-O", body);
+    w.env.UPS_MFL_DB.opts.beforeRun = null;
+    t.equal(r.json.ok, false); t.equal(r.json.earlier_unknown, true, how); t.match(r.json.message, /This tap was NOT saved\. If you had already sent it, it will be in your list/); t.doesNotMatch(r.json.message, /This request was NOT saved/);
+    t.equal(requests(w).length, 1);
+  }
+});
+test("A WITHDRAWAL SENT AND NOT READ BACK: never told it wasn't withdrawn; the next tap shows the first time", async () => {
+  for (const lands of [true, false]) {
+    const w = world(), q = await submit(w, "tok-O", TAG()), mend = loseAnswers(w, "withdrawal", { lands }), r = await withdraw(w, "tok-O", q.json.receipt);
+    t.equal(r.status, 503); t.equal(r.json.code, "not_confirmed"); t.equal(r.json.saved, null); t.doesNotMatch(r.json.message, /NOT withdrawn/); t.match(r.json.message, /couldn't confirm this was withdrawn/);
+    mend(); later(60);
+    const again = await withdraw(w, "tok-O", q.json.receipt); t.equal(again.json.status, "withdrawn"); t.equal(rows(w, "offseason_withdrawal:%").length, 1);
+    if (lands) t.equal(again.json.withdrawn_at_utc, q.json.submitted_at_utc, "the first tap's time");
+  }
 });
 test("A CHECK THAT COULDN'T BE SAVED leaves the request saved and reads as couldn't check", async () => {
   const w = world(); await submit(w, "tok-B", TAG());
