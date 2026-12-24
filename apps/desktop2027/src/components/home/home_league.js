@@ -8,7 +8,7 @@ import {franchiseById} from '../../data/sim_franchises.js';
 import {playerIndex,playerName,ACTIVE_ROSTER_LIMIT} from '../../data/player_index.js';
 import {capRoom} from '../../data/cap_room.js';
 import {openPlayerProfile} from '../player/profile.js';
-import {session,liveRead} from '../kit/act.js';
+import {session,liveRead,heldRead} from '../kit/act.js';
 import {bidGroups} from '../market/bids.js';
 import {currentWeek,seasonRows,pathOf,bracketGames,picksDecided,firstRoundHolder,weekName,lineupsOf,allGames,has,otherTeam,pointsOf,resultOf} from '../league/season_model.js';
 import {moveTitle,moveLines,seenBy,pickLabel} from '../standings/transactions_verified.js';
@@ -62,7 +62,7 @@ export function HomeUpdates(snapshot,facts,id){
  return h('section',{class:'hsec',id:'home-alerts','aria-labelledby':'home-alerts-h'},h('h2',{id:'home-alerts-h'},'Alerts'),AlertList(snapshot,facts,id));
 }
 /** Only the signed-in owner's own team has alerts; looking at another team, or signed out, shows public updates alone. */
-export const alertsFor=(snapshot,id)=>session().signedIn&&session().fid===id?leagueAlerts(snapshot,id):null;
+export const alertsFor=(snapshot,id)=>session().signedIn&&session().fid===id?leagueAlerts(snapshot,id,{rosters:heldRead('rosters',{})?.data??null,games:heldRead('games',{week:currentWeek(snapshot)})?.data??null}):null;
 const action=([label,route],first)=>h('a',{class:'ubtn'+(first?' pri':''),href:'#/'+route},label);
 export function AlertList(snapshot,facts,id){
  const view=alertsFor(snapshot,id),day=n=>n===0?'today':n===1?'tomorrow':'in '+n+' days';

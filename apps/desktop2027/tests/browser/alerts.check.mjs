@@ -8,7 +8,8 @@ const open = new Set();   // whatever a failed case leaves behind is closed at t
 /** MFL lists a team's players with who is starting. The other tests don't need that, so it is added here. */
 const listed = (L) => {
   const answer = L.answer; L.answer = (method, u, body) => (method === 'GET' && u.searchParams.get('TYPE') === 'weeklyResults'
-    ? Promise.resolve([200, { weeklyResults: { week: u.searchParams.get('W'), matchup: [{ franchise: [{ id: ME, score: '0', player: own(L).map((id) => ({ id, score: '', status: L.starters.includes(id) ? 'starter' : 'nonstarter' })) }] }] } }]) : answer(method, u, body));
+    ? Promise.resolve([200, { weeklyResults: { week: u.searchParams.get('W'), matchup: [{ franchise: [{ id: ME, score: '0', player: own(L).map((id) => ({ id, score: '', status: L.starters.includes(id) ? 'starter' : 'nonstarter' })) }] }] } }])
+    : L.hurt && u.pathname === '/api/player-status' ? Promise.resolve(answer(method, u, body)).then(([code, said]) => [code, { ...said, players: { ...said.players, ...Object.fromEntries(Object.entries(L.hurt).map(([id, status]) => [id, { mfl: { status, details: 'Made-up' } }])) } }]) : answer(method, u, body));
 };
 async function visit(browser, { change = () => {}, signIn = true, theme = 'dark', width = 1440 }) {
   const L = simLeague(); change(L); listed(L); const server = simSite(L); await new Promise((r) => server.listen(0, '127.0.0.1', r)); open.add(server); const base = `http://127.0.0.1:${server.address().port}`;
@@ -31,6 +32,16 @@ const cases = {
       assert.match(await a.home(), /2 empty lineup spots in Week 16/); assert.doesNotMatch(await a.home(), /No actions required/);
       if (await a.button.isVisible()) { assert.equal(await a.button.getAttribute('aria-label'), 'Alerts, 1 action required'); await a.button.click(); const menu = a.page.getByRole('dialog', { name: 'Alerts' }); assert.match(await menu.innerText(), /2 empty lineup spots in Week 16/); assert.deepEqual(await runAxe(a.page, tools.axeSource), []); await menu.getByRole('link', { name: 'Set lineup' }).click(); await a.page.waitForFunction(() => location.hash === '#/game-day/lineup'); }
       else assert.deepEqual(await runAxe(a.page, tools.axeSource), []);
+      await a.page.evaluate(() => { location.hash = '#/home'; }); await a.page.locator('#home-alerts').waitFor(); await a.end();
+    }
+  },
+  'starters listed Out and Doubtful: the same people on Home, in the header’s count and on Game Day': async (b) => {
+    for (const width of [1440, 375, 320]) {
+      const a = await visit(b, { change: (L) => { legal(L); L.hurt = { [L.starters[2]]: 'Out', [L.starters[5]]: 'Doubtful', [L.starters[7]]: 'Questionable' }; }, width, theme: width === 375 ? 'light' : 'dark' }), home = await a.home();
+      const card = await a.page.locator('.hupdate.is-required').innerText(); assert.match(card, /2 starters listed (out or doubtful|doubtful or out) in Week 16/); const said = [...card.matchAll(/([^,\n]+?) \((out|doubtful)\)/g)].map((m) => `${m[1].trim()} is listed ${m[2]}.`); assert.equal(said.length, 2, card); assert.doesNotMatch(home, /No actions required/);
+      if (await a.button.isVisible()) assert.equal(await a.button.getAttribute('aria-label'), 'Alerts, 1 action required'); assert.deepEqual(await runAxe(a.page, tools.axeSource), []);
+      if (process.env.ALERT_SHOTS) await a.page.screenshot({ path: `${process.env.ALERT_SHOTS}/home_out_${width}.png` });
+      await a.page.locator('.hupdate.is-required').getByRole('link', { name: 'Set lineup' }).click(); await a.page.locator('.gd-callout.is-bad').waitFor(); const there = await a.page.locator('.gd-callout.is-bad').innerText(); for (const x of said) assert.ok(there.includes(x), `${x} — ${there}`); assert.equal(there.match(/is listed (out|doubtful)/g).length, 2);
       await a.page.evaluate(() => { location.hash = '#/home'; }); await a.page.locator('#home-alerts').waitFor(); await a.end();
     }
   },

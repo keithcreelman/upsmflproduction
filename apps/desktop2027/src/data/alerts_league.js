@@ -3,6 +3,7 @@
 // a check that couldn't run is named and never reads as clear. League rules: docs/league_context_v1.md, B1 (27 to 30 active in season) and B4 (18 starters every week).
 import {playerIndex} from './player_index.js';
 import {RULES} from './cap_team.js';
+import {lineupToFix} from '../components/game_day/lineup_state.js';
 import {currentWeek,isFinal} from '../components/league/season_model.js';
 import {EVENT_NAMES,calendarGroups} from '../components/standings/calendar_verified.js';
 import {todayOr} from './today.js';
@@ -12,17 +13,21 @@ export const DEADLINE_DAYS=7;
 const DEADLINES=['tagDeadline','contractDeadline','mymDeadline','extensionDeadline','tradeDeadline'];
 const days=(from,to)=>Math.round((Date.parse(to)-Date.parse(from))/86400000);
 /** Each check is 'ran', 'failed' or 'off' (it doesn't apply now). -> {required, deadlines, checks, failed, clear} */
-export function leagueAlerts(snapshot,id){
+/** rosters, games: the live reads' data when the page has them, so Game Day and this list look at the same lineup. */
+export function leagueAlerts(snapshot,id,{rosters=null,games=null,now=Date.now()}={}){
  const required=[],checks=[],week=currentWeek(snapshot),inSeason=Number.isInteger(week)&&!isFinal(snapshot,week);
  const note=(key,name,state,text,link)=>checks.push({key,name,state,text,...(link?{link}:{})}),index=playerIndex(snapshot),stale=snapshot.notUpdated??{};
  const lineup=snapshot.liveLineups?.week===week&&!stale.lineups?snapshot.liveLineups.rows.find(l=>l.franchiseId===id)??null:null;
  if(!inSeason)note('lineup','Lineup','off','No week is being played.');
  else if(!snapshot.live?.teams||!lineup||!index)note('lineup','Week '+week+' lineup','failed','MFL shows no lineup for your team, or it couldn’t be read. Make sure yours is set.',['Open lineup','game-day/lineup']);
  else{
-  const empty=Math.max(0,STARTERS-lineup.starters.length),bye=lineup.starters.map(x=>index.byId.get(x)).filter(p=>p&&p.bye===week);
+  // empty spots, byes and starters listed out or doubtful: the same function Game Day asks
+  const {empty,bye,out}=lineupToFix(snapshot,id,week,{rosters,games,now});
   if(empty)required.push({key:'lineup:'+week,title:plural(empty,'empty lineup spot')+' in Week '+week,text:'Every team starts '+STARTERS+' players each week.',link:['Set lineup','game-day/lineup']});
   if(bye.length)required.push({key:'bye:'+week,title:plural(bye.length,'starter')+' on a bye in Week '+week,text:bye.map(p=>p.name).join(', ')+' won’t play.',link:['Set lineup','game-day/lineup']});
-  note('lineup','Week '+week+' lineup','ran',empty||bye.length?'Needs a change.':'All '+STARTERS+' spots filled.');
+  if(out.length)required.push({key:'out:'+week,title:plural(out.length,'starter')+' listed '+[...new Set(out.map(p=>p.listed))].join(' or ')+' in Week '+week,text:out.map(p=>p.name+' ('+p.listed+')').join(', ')+'.',link:['Set lineup','game-day/lineup']});
+  if(!snapshot.injuries?.rows||stale.injuries)note('injuries','Injured starters','failed',snapshot.injuries?.rows?'MFL’s injury list wasn’t read just now, so this uses an earlier one.':'MFL’s injury list isn’t available.',['Open lineup','game-day/lineup']);
+  note('lineup','Week '+week+' lineup','ran',empty||bye.length||out.length?'Needs a change.':'All '+STARTERS+' spots filled.');
  }
  const mine=index&&snapshot.rosters?index.players.filter(p=>p.franchiseId===id&&p.rosterStatus==='ROSTER').length:null;
  if(!inSeason)note('roster','Roster size','off','The '+RULES.rosterMin+' to '+RULES.rosterMax+' limit applies during the season.');
