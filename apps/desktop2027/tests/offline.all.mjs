@@ -14,6 +14,7 @@ import './front_office.check.mjs';
 import './players.check.mjs';
 import './player_stats.check.mjs';
 import './planner.check.mjs';
+import './planner_golden.check.mjs';
 import './plans.check.mjs';
 import './statistics.check.mjs';
 import './market.check.mjs';
