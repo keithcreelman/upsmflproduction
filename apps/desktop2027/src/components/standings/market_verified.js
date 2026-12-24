@@ -59,6 +59,7 @@ export function MarketSummary(snapshot,franchiseId,cap=null,section='Free agents
  // Trades: the league deadline, and after it the last day for rookies whose contracts are up. Both come from the league calendar.
  const tradeBox=()=>{
   const t=tradeWindow(snapshot),name=index.season+' trade deadline';if(t.state==='unknown'||deadline===null)return box(name,'Not available','The date isn’t on the league calendar here');
+  if(t.unsure)return box(name,snapshotDateLabel(deadline),'Today, at a kickoff whose time isn’t known here. Treated as closed.');
   if(t.state==='open')return box(name,snapshotDateLabel(deadline),easternDay(nowOr(Date.now())/1000)===deadline?'Deadline today':'Offers must be accepted by then');
   const last=snapshot.calendar.rows.find(r=>r.season===index.season+1&&r.key==='tagDeadline')?.start??null,day=todayOr(snapshot.snapshotDate);
   if(t.state==='offseason')return last===null||day>last?box('Trades','Open','The '+index.season+' deadline has passed and trades are open again.'):box('Expired rookie trades',day===last?'Deadline today':snapshotDateLabel(last),'The last day to trade a player whose rookie contract is up. Other trades stay open.');

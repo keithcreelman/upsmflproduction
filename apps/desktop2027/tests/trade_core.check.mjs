@@ -117,3 +117,25 @@ test('Front Office and Market give a trade the same limit, the same words for a 
   assert.equal(salaryLimit(s, ['990'], tradeWindow(s).ahead), 15 * K); assert.equal(plan(15 * K).ok, true, plan(15 * K).why); assert.equal(plan(16 * K).ok, false);
   assert.deepEqual(toPlan(fromPlan(A, toPlan(d))), toPlan(d)); assert.equal(toPlan(withTeams(d, [A, B, C])), null); const next = effects(s, d)[A].years[1]; assert.equal(next.roomAfter - next.roomBefore, 21 * K); assert.equal(plan(0).d[1], 21 * K, 'the plan moves the same room');
 });
+
+// Commissioner ruling DR-CAP-ROOM-MEASURES-01: "All obligations must be attributed to their applicable contract season." Salary traded after the season is next season's
+// money (its limit is half of next season's salary, and it can't move until the new league year starts), so it can't touch the season that is over.
+test('traded salary belongs to one season: this one before the deadline, the next one after it, never both and never neither', () => {
+  const shift = (now, cash) => { const s = league({ now }), ahead = tradeWindow(s).ahead, plain = effects(s, two(), { ahead }), paid = effects(s, putSalary(two(), A, B, cash), { ahead }); return Object.fromEntries([A, B].map((t) => [t, paid[t].years.map((y, k) => (y.roomAfter === null ? null : y.roomAfter - plain[t].years[k].roomAfter))])); };
+  // A sends $10,000: A's room falls by it and B's rises by it, in the season the trade belongs to. No limit is set for the third season, so its room stays unknown.
+  assert.deepEqual(shift('2026-11-20T15:00:00Z', 10 * K), { [A]: [-10 * K, 0, null], [B]: [10 * K, 0, null] }, 'in season');
+  for (const now of ['2026-12-30T15:00:00Z', '2027-01-10T15:00:00Z']) assert.deepEqual(shift(now, 10 * K), { [A]: [0, -10 * K, null], [B]: [0, 10 * K, null] }, now);
+  // An amount that isn't a number leaves the season it belongs to unknown. It is never counted as $0.
+  const s = league({ now: '2027-01-10T15:00:00Z' }), odd = effects(s, putSalary(two(), A, B, NaN), { ahead: 1 })[A]; assert.equal(odd.years[1].roomAfter, null); assert.match(odd.why, /Enter the traded salary/);
+});
+test('traded salary after the season moves the same room in Market and in the Front Office plan', () => {
+  const s = league({ now: '2027-01-10T15:00:00Z' }), d = putSalary(two(), A, B, 10 * K), e = effects(s, d, { ahead: 1 })[A].years[1], P = make(plannerInputs(s, { franchiseId: A }));
+  // A sends a $21,000 salary for a $9,000 one and pays $10,000 of it: $2,000 more room in 2027
+  assert.equal(e.roomAfter - e.roomBefore, 2 * K); assert.equal(P.evaluate({ moves: [toPlan(d)] }).items[0].d[1], 2 * K);
+});
+// Ruling DR-TRADE-DEADLINE-THANKSGIVING-01: trading closes at a kickoff, and "fail closed until the official NFL schedule establishes" it.
+test('a trade deadline with a day but no kickoff time is closed from the start of that day, and says why', () => {
+  const timeless = (now) => { const s = league({ now }); delete s.calendar.rows.find((r) => r.key === 'tradeDeadline').time; return s; }, state = (iso) => tradeWindow(timeless(iso)).state;
+  assert.equal(state('2026-11-25T04:59:00Z'), 'open', '11:59 PM Eastern the night before'); assert.equal(state('2026-11-25T05:00:00Z'), 'closed', 'midnight'); assert.equal(state('2026-11-26T00:59:00Z'), 'closed', 'still inside the old 11:59 PM guess');
+  const say = (iso) => words(timeless(iso), two()).find((c) => c.id === 'window'); assert.equal(say('2026-11-25T17:00:00Z').state, 'wait'); assert.match(say('2026-11-25T17:00:00Z').text, /time isn’t known/); assert.match(say('2026-11-20T17:00:00Z').text, /time isn’t known/);
+});
