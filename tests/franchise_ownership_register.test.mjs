@@ -54,7 +54,7 @@ test("title games agree with MFL's own brackets", () => {
   }
 });
 
-test("owners match the hand-kept season records, 2010-2016", () => {
+test("owners match the hand-kept season records, 2010-2015", () => {
   const hand = new Map(EV.hand.map((h) => [`${h.season}/${alias(h.owner)}`, h.w_l]));
   let exact = 0;
   for (const r of EV.records) {
@@ -65,8 +65,12 @@ test("owners match the hand-kept season records, 2010-2016", () => {
     t.ok(r.season === 2011 || r.season === 2012 ? off <= 2 : off === 0, `${r.season}/${r.franchise_id} off by ${off}`);
     exact += off === 0;
   }
-  t.equal(EV.records.length, 84 - 12 * (7 - new Set(EV.records.map((r) => r.season)).size));
+  t.equal(EV.records.length, 72, "six full seasons, 12 franchises each");
   t.ok(exact >= 63);
+  // The 2016 sheet stops after two weeks, so it only proves who the 12 owners were.
+  const names = (y) => new Set(EV.hand.filter((h) => h.season === y).map((h) => alias(h.owner)));
+  t.deepEqual([...names(2016)].sort(), REG.rows.filter((r) => r.season === 2016).map((r) => r.owner).sort());
+  t.ok(names(2016).has("Kris Lake") && !names(2016).has("Matt Gerardi"), "0003 was Kris Lake's in 2016");
 });
 
 test("register is complete: 12 franchises a season, one row each, no blank owner", () => {
