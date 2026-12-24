@@ -38,6 +38,7 @@ for(const c of CASES)test(title(c),()=>{
   if(!w.stop.length)same(r.stop,[]);
   for(const said of w.stop)assert.ok(r.stop.some(s=>said.test(s)),why+'\nexpected a stop like '+said);
  }
+ if(w.ask)w.ask.length?w.ask.forEach(said=>assert.ok(r.asks.some(t=>said.test(t)),why+'\nexpected it to say the rules leave open '+said)):same(r.asks,[]);
  if(w.partner){const other=plan.evaluate({moves:c.moves.map(mirrored)},{f:OTHER,now});same(other.room.slice(1),w.partner);}
  assert.ok(w.room1||known(r.room[1])||c.id.startsWith('TAG'),why);
 });

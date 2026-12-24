@@ -10,6 +10,7 @@ import {moneyExact} from '../../format/index.js';
 import {money,Name,block} from './parts.js';
 import {canStart,startAction,actionNote} from '../kit/act.js';
 import {RoomTable,planOf,plansFor} from './deals.js';
+import {say} from './desk.js';
 const SIDES=[['offense','Offense','QB, RB, WR and TE'],['defense','Defense, kickers and punters','DL, LB, DB, PK and PN']],picked=new Map();   // this visit's picks, by franchise
 // The rank every page shows. Prices put tied players in name order, so one tied across a price line can be priced a line lower: that is said.
 const unranked=r=>['PK','PN'].includes(r.pos);
@@ -31,12 +32,12 @@ export function TagsView(snapshot,team){
    :h('p',{class:'muted'},'None of your expiring contracts are on this side.'));
  };
  function draw(){
-  const rows=SIDES.map(([side])=>list.find(r=>r.id===picks[side])).filter(Boolean),moves=rows.map(r=>({id:r.id,kind:'tag'})),said=h('span',{class:'muted',role:'status'});
+  const rows=SIDES.map(([side])=>list.find(r=>r.id===picks[side])).filter(Boolean),moves=rows.map(r=>({id:r.id,kind:'tag'}));
   out.replaceChildren(h('div',{class:'fo-two'},h('div',null,SIDES.map(table),unsided.length?h('p',{class:'muted'},'MFL lists no position for '+unsided.map(r=>r.name).join(', ')+', so no tag price.'):null),h('div',null,
    block('Your picks',rows.length?h('ul',{class:'fo-list'},rows.map(r=>h('li',null,h('span',{class:'fo-chip act'},r.tag.side==='offense'?'Offense':'Defense'),h('div',{class:'fo-entry'},h('span',null,h('strong',null,r.name),' ',priceOf(r.tag)),
      Button({label:'Review tag',variant:'sm',disabled:open!==true||r.tag.price===null||!canStart(team.franchiseId),describedBy:'fo-tag-note',onClick:e=>startAction({id:'tag',args:{playerId:r.id,season},estimate:tagLines(r,season),opener:e.currentTarget})}))))):h('p',{class:'muted'},'Pick up to one player from each side. Tags are optional.'),
     h('p',{class:'muted cap',id:'fo-tag-note'},open===true?[actionNote(team.franchiseId),notOpenYet(season)].filter(Boolean).join(' '):'You can plan now. Reviews open with the off-season.'),
-    rows.length?[RoomTable(planOf(team,moves)),h('div',{class:'fo-tools-end'},Button({label:'Add to Cap Plan',onClick:()=>{const kept=moves.map(m=>plansFor(team).put(m)).every(Boolean);said.textContent=kept?'Added to your plan. See Cap Plan.':'Added for this visit only: this browser won’t save it.';}}),said)]:null),
+    rows.length?[RoomTable(planOf(team,moves)),h('div',{class:'fo-tools-end'},Button({label:'Add to Cap Plan',onClick:()=>say(rows.map(r=>(rows.length>1?r.name+': ':'')+plansFor(team).put({id:r.id,kind:'tag'})).join(' '))}))]:null),
    block('Price by position',DataTable({caption:cycle+' tag prices by points rank',rows:tagPriceList(board).flatMap(g=>g.rows.map((r,i)=>({...r,group:i?'':g.group==='PK'?'PK/PN':g.group}))),columns:[{key:'group',label:'Position',id0:true,render:r=>r.group||h('span',{class:'sr-only'},'Same position')},{key:'words',label:'Points rank'},{key:'price',label:'Price',num:true,render:r=>r.price===null?'His average plus '+moneyExact(1000):money(r.price)}]}),
     h('p',{class:'muted cap'},'A tag costs this price or 110% of his average at the '+(cycle-1)+' contract deadline, whichever is higher.')))));
  }

@@ -202,8 +202,8 @@ test('just before sending: pass only on fresh reads with nothing wrong, and noth
 test('hindsight: the best lineup from that week’s own roster and rules, or a reason there is none', () => {
   const roster = (n, pts = (i) => i) => team().map((p, i) => ({ id: p.id, pos: p.pos, points: pts(i), starter: n.includes(p.id) })), base = { season: 2026, week: 5, final: true, source: 'weekly_results' };
   for (let seed = 1; seed <= 200; seed++) {
-    const r = rng(seed), points = new Map(team().map((p) => [p.id, r() < 0.1 ? null : Math.round(r() * 300 - 20) / 10])), rows = team().map((p) => ({ id: p.id, pos: p.pos, points: points.get(p.id), starter: FULL.includes(p.id) })), h = L.hindsight({ ...base, roster: rows });
-    const want = bruteBest(rows.map((p) => ({ ...p, may: true }))); assert.ok(h.ok); assert.equal(h.best.total, round(want[3])); assert.equal(h.best.starters.length, 18); assert.ok(h.left >= 0 || want[2] > -18); assert.equal(h.actual.total, round(FULL.reduce((n, id) => n + (points.get(id) ?? 0), 0)));
+    const r = rng(seed), points = new Map(team().map((p) => [p.id, r() < 0.1 ? null : Math.round(r() * 300 - 20) / 10])), rows = team().map((p) => ({ id: p.id, pos: p.pos, bye: p.bye, points: points.get(p.id), starter: FULL.includes(p.id) })), h = L.hindsight({ ...base, roster: rows });
+    const want = bruteBest(rows.map((p) => ({ ...p, points: p.points ?? 0, may: true }))); assert.ok(h.ok); assert.equal(h.best.total, round(want[3])); assert.equal(h.best.starters.length, 18); assert.ok(h.left >= 0); assert.equal(h.actual.total, round(FULL.reduce((n, id) => n + (points.get(id) ?? 0), 0)));
   }
   // The same players under older rules: one QB from 2011 to 2021, so the second one can't be in the best lineup then.
   const big = (i) => (i < 3 ? 40 : 5), old = ['101', '104', '105', '109', '110', '114', '106', '111', '117', '119', '120', '121', '124', '125', '128', '129', '122'], h21 = L.hindsight({ ...base, season: 2021, roster: roster(old, big) }), h22 = L.hindsight({ ...base, season: 2022, roster: roster(FULL, big) });

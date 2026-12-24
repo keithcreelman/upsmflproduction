@@ -4,7 +4,7 @@ import { h } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
 import { StackBar } from '../../lib/svg.js';
 import { sectionHref } from '../kit/kit.js';
-import { AREA, KIND, planHref, Amount, countWords, closingNext, at, brief, NameLink, Go, button, small, words, known, lo, hi, usd, LIM, CAP } from './desk.js';
+import { AREA, KIND, planHref, Amount, countWords, closingNext, at, brief, NameLink, Go, button, small, words, known, lo, hi, usd, midway, LIM, CAP } from './desk.js';
 import { add, sub } from '../../data/planner.js';
 
 const OPEN = 'office.head', WIDE = 820;
@@ -27,7 +27,8 @@ export function limitsToday(d) {
     ['Mid-year deals', ...used(mym, LIM.mym, 'No mid-year deals left this season.')]];
 }
 /** What needs saying about the plan or the team, in a few words, or null. */
-export const warningOf = (d, limits = limitsToday(d)) => (d.x.stop.length ? 'Plan breaks a rule' : d.x.blocked.length ? `${d.x.blocked.length} not counted` : limits.some((l) => l[2] === 'bad') ? 'Over a limit' : null);
+export const warningOf = (d, limits = limitsToday(d)) => { const s = d.statusOf(d.book.plan), over = limits.some((l) => l[2] === 'bad');
+  return s?.key === 'stop' ? 'Plan breaks a rule' : s?.key === 'out' ? s.text : over ? 'Over a limit' : s && d.book.plan.moves.length ? `Plan: ${midway(s.text)}` : null; };
 
 /** How much of the bar an amount fills. An unknown part draws nothing; its words say it isn't known. */
 const share = (v) => (typeof v === 'number' ? Math.max(0, Math.min(100, (v / CAP) * 100)) : 0);

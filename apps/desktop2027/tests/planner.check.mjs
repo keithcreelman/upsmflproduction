@@ -145,6 +145,19 @@ test('cap: over next season, over this season, and too little left to fill the r
  const up=plan([['r',deal([3000,3000],ROOKIE),{st:'TAXI_SQUAD'}]],[{k:'up',id:'r'}],{D:{room:{[MINE]:1000}}});assert.equal(says(up.stop,/2026 is \$2,000 over the cap after Player r/),1);
  assert.equal(says(plan([['a',deal([1000,290000])]],[],{D:{picks:[pick(1)]}}).warn,/could be \$6,000 over the cap/),1);
 });
+test('the cap: a season already over before the plan is said that way, and no player is blamed for it',()=>{
+ const team=[['1',deal([5000,5000],{cut:0,end:3000})],['r',deal([3000,3000],ROOKIE),{st:'TAXI_SQUAD'}]],over={D:{room:{[MINE]:-1000}}},said=(moves,o=over)=>plan(team,moves,o).stop.filter(s=>/2026 (is|was)/.test(s));
+ assert.deepEqual(said([{k:'cut',id:'1',at:'end'}]),['2026 was already $1,000 over the cap before this plan.']);
+ assert.deepEqual(said([{k:'up',id:'r'}]),['2026 was already $1,000 over the cap before this plan. With it, 2026 is $4,000 over.']);
+ assert.deepEqual(said([{k:'cut',id:'1',at:'now'}]),[],'a cut now brings it back under');
+ assert.deepEqual(said([{k:'cut',id:'1',at:'now'},{k:'up',id:'r'}],{D:{room:{[MINE]:-4000}}}),['2026 is $2,000 over the cap after Player r.'],'under first, then over because of the move');
+});
+test('the cap: where the rules don’t say whether a taxi salary counts at once, 2026 is only ever “could be” over',()=>{
+ const taxi=[['r',deal([4000],{...ROOKIE,e1:14000,e2:24000}),{st:'TAXI_SQUAD'}]],go=(room,years=1)=>plan(taxi,[{k:'ext',id:'r',years}],{D:{room:{[MINE]:room}}});
+ const close=go(1000);assert.deepEqual(close.room[0],[-3000,1000]);assert.ok(!close.stop.some(s=>/2026/.test(s)));assert.equal(says(close.warn,/2026 could be \$3,000 over the cap after Player r, if/),1);assert.equal(says(close.asks,/The rules don’t say whether extending a taxi player/),1);
+ const fine=go(4000);assert.ok(![...fine.stop,...fine.warn].some(s=>/2026/.test(s)),'4,000 covers it either way');
+ const sure=go(-500);assert.equal(says(sure.stop,/2026 was already \$500 over the cap before this plan/),1);assert.ok(![...sure.stop,...sure.warn].some(s=>/\$4,500/.test(s)),'the unclear part is not added as a fact');
+});
 test('auction buys: counted for each season they last, never when the amount can’t be bid',()=>{
  const r=plan([],[],{plan:{buys:[{amt:10000,years:3,pos:'RB'},{amt:5000,pos:'QB'},{amt:1500,pos:'WR'}]}});assert.deepEqual(r.buy,[0,15000,10000,10000]);assert.deepEqual(r.after[1],[CAP-15000-1000,CAP-15000],'the round 6 pick may go to taxi');assert.deepEqual([r.n,r.lim[1].three,r.lineup.n],[2,1,{RB:1,QB:1}]);assert.equal(says(r.warn,/isn’t counted/),1);
 });
@@ -163,24 +176,24 @@ test('a player with no contract on record is never free: later seasons have no k
 });
 
 // ---- saved scenarios ----
-const SAVED=()=>[['a',deal([20000,20000],{cut:12000,end:9000,e1:30000})],['b',deal([12000,12000,12000]),{fid:OTHER}],PICKUP];
+const SAVED=()=>[['11',deal([20000,20000],{cut:12000,end:9000,e1:30000})],['13',deal([12000,12000,12000]),{fid:OTHER}],['12',...PICKUP.slice(1)]];
 test('nothing a plan is given is changed, and the same plan always gives the same answer',()=>{
- const D=world(SAVED()),before=structuredClone(D),p={moves:[mym('new'),cut('a')],pk:{},buys:[{amt:1000,years:1}],cap:{}},kept=structuredClone(p),E=make(D),one=E.evaluate(p),two=E.evaluate(p);
- assert.deepEqual(D,before);assert.deepEqual(p,kept);assert.deepEqual(one,two);assert.deepEqual(E.one(cut('a')).room,E.evaluate({moves:[cut('a')]}).items[0].room);
+ const D=world(SAVED()),before=structuredClone(D),p={moves:[mym('12'),cut('11')],pk:{},buys:[{amt:1000,years:1}],cap:{}},kept=structuredClone(p),E=make(D),one=E.evaluate(p),two=E.evaluate(p);
+ assert.deepEqual(D,before);assert.deepEqual(p,kept);assert.deepEqual(one,two);assert.deepEqual(E.one(cut('11')).room,E.evaluate({moves:[cut('11')]}).items[0].room);
 });
 test('a saved scenario is plain data that never changes: not when the plan, the data or the clock does, and not when it is rechecked',()=>{
- const D=world(SAVED()),p={moves:[mym('new'),cut('a')],pk:{},buys:[],cap:{}},s=make(D).capture(p),kept=JSON.stringify(s);assert.deepEqual(JSON.parse(kept),s);assert.equal(s.res.room[1],CAP-5000-12000);
- p.moves.pop();p.moves[0].years=2;D.x.a.y[1]=99000;D.booked[MINE]=5000;assert.equal(JSON.stringify(s),kept);
+ const D=world(SAVED()),p={moves:[mym('12'),cut('11')],pk:{},buys:[],cap:{}},s=make(D).capture(p),kept=JSON.stringify(s);assert.deepEqual(JSON.parse(kept),s);assert.equal(s.res.room[1],CAP-5000-12000);
+ p.moves.pop();p.moves[0].years=2;D.x['11'].y[1]=99000;D.booked[MINE]=5000;assert.equal(JSON.stringify(s),kept);
  make(D).recheck(s,{now:CLOSES+1});assert.equal(JSON.stringify(s),kept);
 });
 test('recheck: nothing found when nothing changed; otherwise each change once, in words',()=>{
- const s=make(world(SAVED())).capture({moves:[mym('new'),cut('a')]}),find=(D,now=NOW)=>make(D).recheck(s,{now}).found;assert.deepEqual(find(world(SAVED())),[]);
- assert.deepEqual(find(world(SAVED()),CLOSES),[{t:'window',x:'Player new: The mid-year window closed Sun, Dec 20, 9:00 AM ET.'}]);
- let D=world(SAVED());D.x.a.cut=null;D.x.a.end=1000;D.x.a.e1=1000;assert.deepEqual(find(D),[{t:'price',x:'Player a: The cost of a cut now was $12,000. Now not known.'}],'only prices the plan uses');
- D=world(SAVED());D.players.find(p=>p.id==='a').fid=OTHER;assert.deepEqual(find(D).map(f=>f.t),['roster','roster']);assert.match(find(D)[1].x,/Player a is no longer on your roster. Now with Away Team/);
- D=world(SAVED());D.x.a.y[1]=25000;D.booked[MINE]=3000;D.picks=[pick(2)];D.players.find(p=>p.id==='new').st='INJURED_RESERVE';const all=find(D).map(f=>f.x).join('|');
+ const s=make(world(SAVED())).capture({moves:[mym('12'),cut('11')]}),find=(D,now=NOW)=>make(D).recheck(s,{now}).found;assert.deepEqual(find(world(SAVED())),[]);
+ assert.deepEqual(find(world(SAVED()),CLOSES),[{t:'window',x:'Player 12: The mid-year window closed Sun, Dec 20, 9:00 AM ET.'}]);
+ let D=world(SAVED());D.x['11'].cut=null;D.x['11'].end=1000;D.x['11'].e1=1000;assert.deepEqual(find(D),[{t:'price',x:'Player 11: The cost of a cut now was $12,000. Now not known.'}],'only prices the plan uses');
+ D=world(SAVED());D.players.find(p=>p.id==='11').fid=OTHER;assert.deepEqual(find(D).map(f=>f.t),['roster','roster']);assert.match(find(D)[1].x,/Player 11 is no longer on your roster. Now with Away Team/);
+ D=world(SAVED());D.x['11'].y[1]=25000;D.booked[MINE]=3000;D.picks=[pick(2)];D.players.find(p=>p.id==='12').st='INJURED_RESERVE';const all=find(D).map(f=>f.x).join('|');
  for(const w of [/contract changed. Then: \$20,000 in 2026, \$20,000 in 2027. Now: \$20,000 in 2026, \$25,000 in 2027/,/already charged to 2027 were \$0. Now \$3,000/,/1 more 2027 pick\b/,/moved from the active roster to injured reserve/])assert.match(all,w);
- const old=structuredClone(s);old.lim.three=5;assert.deepEqual(make(world(SAVED())).recheck(old).found,[{t:'rule',x:'The most three-year contracts was 5. Now 6.'}]);assert.equal(make(world(SAVED())).recheck(s).res.room[1],s.res.room[1]);
+ const old=structuredClone(s);old.lim.three=5;assert.deepEqual(make(world(SAVED())).recheck(old).found,[{t:'rule',x:'The three-year contract limit was 5. Now 6.'}]);assert.equal(make(world(SAVED())).recheck(s).res.room[1],s.res.room[1]);
 });
 
 // ---- what the planner works from ----
@@ -217,8 +230,8 @@ test('inputs: what the data can’t say stays unknown and is listed in a plain s
 test('inputs: the league data is only read',()=>{const s=league(),before=structuredClone(s);plannerInputs(s,{franchiseId:MINE,now:NOW,...told});assert.deepEqual(s,before);});
 
 test('limits: this season, a player on injured reserve is not on the active roster; next season he is counted again',()=>{
- const w=world([['hurt',deal([4000,4000]),{st:'INJURED_RESERVE'}],['kid',deal([1000,1000]),{st:'TAXI_SQUAD'}]],{filler:29}),none=make(w).evaluate({moves:[]},{now:NOW});
- assert.equal(none.lim[0].players,29,'29 active, one on injured reserve, one on taxi');assert.equal(none.lim[1].players,1);
+ const w=world([['hurt',deal([4000,4000]),{st:'INJURED_RESERVE'}],['kid',deal([1000,1000]),{st:'TAXI_SQUAD'}],['stays',deal([1000,1000]),{st:'TAXI_SQUAD',pos:'LB'}]],{filler:29}),none=make(w).evaluate({moves:[]},{now:NOW});
+ assert.equal(none.lim[0].players,29,'29 active, one on injured reserve, two on taxi');assert.equal(none.lim[1].players,1);
  const up=make(w).evaluate({moves:[{k:'up',id:'kid'}]},{now:NOW});assert.equal(up.items[0].ok,true,'a thirtieth active player fits');assert.equal(up.lim[0].players,30);assert.deepEqual(up.stop,[]);
  const cut=make(world([['hurt',deal([4000,4000]),{st:'INJURED_RESERVE'}]],{filler:27})).evaluate({moves:[{k:'cut',id:'f1'}]},{now:NOW}),said=[...cut.stop,...cut.warn,...cut.items.map(i=>i.why??'')].join(' ');
  assert.match(said,/27/,'26 active is short of 27, whoever is on injured reserve');

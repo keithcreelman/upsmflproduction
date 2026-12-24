@@ -7,7 +7,9 @@ import {planBook} from '../src/data/plans.js';
 import {createStore} from '../src/core/store.js';
 import {officeTeam} from '../src/data/cap_team.js';
 import {openDesk} from '../src/components/front_office/desk.js';
+import {plansFor} from '../src/components/front_office/deals.js';
 import {deal,league,run,world,MINE,OTHER} from './lib/planner_world.mjs';
+import {onPage} from './lib/planner_page.mjs';
 
 const THIRD='0003',cut=(id,when='end')=>({k:'cut',id,at:when}),ext=(id,years=1,first)=>({k:'ext',id,years,...(first?{first}:{})}),rs=(id,...to)=>({k:'rs',id,to}),tag=id=>({k:'tag',id});
 const swap=(out,get,o={})=>({k:'trade',tid:'t'+(o.fid??OTHER),fid:OTHER,out,in:get,po:[],pi:[],cs:0,cg:0,...o}),mirrored=m=>({...m,fid:MINE,out:m.in,in:m.out,po:m.pi,pi:m.po,cs:m.cg,cg:m.cs});
@@ -38,7 +40,9 @@ test('conflict: a plan and a trade for the same player, in both orders',()=>{
 });
 
 // Each trade is looked at from both teams, as the trade planner does. "24 hours" is the time the rules give a team a trade put over a contract limit.
-const sides=(people,m,o)=>({mine:run(people,[m],o),theirs:run(people,[mirrored(m)],{...o,f:OTHER})});
+// Each team also has a defender on taxi, which every team needs.
+const GUARDS=[MINE,OTHER].map((fid,i)=>[String(990+i),deal([2000,2000]),{fid,st:'TAXI_SQUAD',pos:'LB'}]);
+const sides=(team,m,o,people=[...team,...GUARDS])=>({mine:run(people,[m],o),theirs:run(people,[mirrored(m)],{...o,f:OTHER})});
 const HAS={fid:OTHER};
 test('trade limits: five loaded contracts is fine and a sixth is a 24-hour warning, for whichever team gets it',()=>{
  const L={ld:1},plain=(id,p)=>[id,deal([5000,5000]),p],full=(n,p)=>squad(100,n,[4000,6000],L,p);
@@ -70,14 +74,6 @@ test('trade: what one team gains in 2027 room the other gives up, less nothing a
 });
 
 // ---- the page's own add, change, take out and undo ----
-class Piece{constructor(){this.children=[];this.dataset={};this.textContent='';this.isConnected=true;}append(...c){this.children.push(...c);}setAttribute(){}addEventListener(){}}
-/** Runs fn with just enough of a page for desk.js to speak, then puts everything back. said(): the last thing it told the owner. */
-const body=new Piece();   // the page keeps one message box for the whole visit
-function onPage(fn){
- const put={document:{createElement:()=>new Piece(),createTextNode:t=>t,querySelector:()=>null,body},Node:Piece,setTimeout:()=>0,location:{hash:''}},was=Object.keys(put).map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]);
- for(const [k,value] of Object.entries(put))Object.defineProperty(globalThis,k,{value,configurable:true,writable:true});
- try{fn(()=>body.children.at(-1)?.textContent??'');}finally{for(const [k,d] of was)if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
-}
 const PEOPLE=[{id:'1',pos:'WR',type:'Vet-FAA',left:[20000,20000]},{id:'2',pos:'RB',type:'Vet-WW',left:[5000],got:{kind:'blindBid',on:'2026-12-09T09:00:00-05:00'}},{id:'5',pos:'WR',type:'Vet-FAA',left:[9000]},{id:'7',pos:'WR',type:'Vet-FAA',left:[12000,12000],fid:OTHER}];
 const desk=fn=>onPage(said=>{const s=league(PEOPLE),d=openDesk(s,officeTeam(s,MINE));d.change(()=>d.book.setMoves([]));const list=()=>d.x.items.map(i=>[i.m.k,i.ok]);fn({d,said,list,plan:()=>d.book.plan.moves.map(m=>m.k)});});
 test('desk: a move that can’t go with the one already there takes its place, and says which came out',()=>desk(({d,said,plan})=>{
@@ -93,4 +89,26 @@ test('desk: take out the move another one needs, and the other stays listed, not
 test('desk: a trade that needs an extension first stays listed and not counted when the extension goes',()=>desk(({d,list})=>{
  d.toggle(ext('2'));d.change(()=>d.book.edit((_,p)=>p.moves.push(swap(['2'],['7']))));assert.deepEqual(list(),[['ext',true],['trade',true]]);
  d.takeOut(0);assert.deepEqual(list(),[['trade',false]]);assert.match(d.x.items[0].why,/Extend or tag first in this plan/);
+}));
+
+test('desk: changing an extension keeps its place, so the restructure that needs it still counts',()=>desk(({d,said,list,plan})=>{
+ d.toggle(ext('2',2));d.toggle(rs('2',20000,30000));d.toggle(ext('2',2,20000));assert.deepEqual(plan(),['ext','rs']);assert.equal(d.x.items[0].m.first,20000);assert.equal(list()[0][1],true);
+ d.change(()=>d.book.setMoves([]));d.toggle(ext('2'));d.change(()=>d.book.edit((_,p)=>p.moves.push(swap(['2'],['7']))));d.toggle(ext('2',2));assert.deepEqual(list(),[['ext',true],['trade',true]]);assert.doesNotMatch(said(),/no longer counts/);
+}));
+test('desk: a move that stops counting is named, with the reason, whatever caused it',()=>desk(({d,said,list})=>{
+ const both=()=>{d.change(()=>d.book.setMoves([]));d.toggle(ext('2',2));d.toggle(rs('2',20000,30000));};
+ both();d.toggle(ext('2',1));assert.deepEqual(list(),[['ext',true],['rs',false]]);assert.match(said(),/Player 2: Restructure, .* no longer counts\. It takes at least two years left/);
+ both();d.takeOut(0);assert.match(said(),/^Taken out\..*Player 2: Restructure.*no longer counts\./);
+ both();d.toggle(ext('2',2));assert.match(said(),/out of the plan\..*Restructure.*no longer counts/);
+ d.undo();assert.doesNotMatch(said(),/no longer counts/);d.redo();assert.match(said(),/^Done again\..*no longer counts/);
+ d.change(()=>d.book.setMoves([]));d.toggle(ext('2'));d.change(()=>d.book.edit((_,p)=>p.moves.push(swap(['2'],['7']))));d.takeOut(0);assert.match(said(),/Trade with .* no longer counts\. Player 2’s contract ends this season/);
+}));
+test('desk: opening another plan is not a change to this one',()=>desk(({d,said})=>{
+ d.toggle(ext('2',2));const first=d.book.plan.id;d.change(()=>d.book.add(),'Started.');assert.equal(said(),'Started.');d.change(()=>d.book.open(first),'Open.');assert.equal(said(),'Open.');
+}));
+test('Add to Cap Plan: says what it replaced, keeps the place, and says when the move doesn’t count',()=>desk(({d,plan})=>{
+ const put=m=>plansFor(d.team).put(m),again=()=>{d.change(()=>d.book.setMoves([]));};
+ assert.match(put({id:'5',kind:'tag'}),/^Added to your plan\. See Cap Plan\./);assert.match(put({id:'5',kind:'cut'}),/^Added to your plan in place of: Tag, .*See Cap Plan/);assert.deepEqual(plan(),['cut']);assert.match(put({id:'5',kind:'cut'}),/^Already in your plan/);
+ again();put({id:'2',kind:'extend',years:2});d.toggle(rs('2',20000,30000));const said=put({id:'2',kind:'extend',years:1});assert.deepEqual(plan(),['ext','rs']);assert.match(said,/in place of: Extend two years/);assert.match(said,/Player 2: Restructure.*no longer counts/);
+ again();assert.match(put({id:'1',kind:'tag'}),/^Added to your plan, but it isn’t counted\. /);assert.match(put({kind:'nonsense'}),/couldn’t be added/);
 }));

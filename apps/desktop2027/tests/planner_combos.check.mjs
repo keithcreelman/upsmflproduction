@@ -96,8 +96,8 @@ test('chain: a player who comes in a trade can then be cut, restructured or opti
 });
 test('chain: off injured reserve and over 30, a saved plan says so when it is checked again',()=>{
  // The planner has no move for injured reserve, so this is a saved call-up meeting a roster that changed underneath it.
- const people=st=>[['1',deal([4000,4000]),{st}],K],s=make(world(people('INJURED_RESERVE'),{filler:29})).capture({moves:[up('14')]});assert.equal(s.res.lim[0].players,30);assert.deepEqual(s.res.stop,[]);
- const c=make(world(people('ROSTER'),{filler:29})).recheck(s);assert.deepEqual(c.found,[{t:'roster',x:'Player 1 moved from injured reserve to the active roster.'}]);assert.match(c.res.stop.join(' '),/31 on the active roster/);
+ const people=st=>[['1',deal([4000,4000]),{st}],K,['15',deal([2000,2000]),{st:'TAXI_SQUAD',pos:'LB'}]],s=make(world(people('INJURED_RESERVE'),{filler:29})).capture({moves:[up('14')]});assert.equal(s.res.lim[0].players,30);assert.deepEqual(s.res.stop,[]);
+ const c=make(world(people('ROSTER'),{filler:29})).recheck(s);assert.deepEqual(c.found,[{t:'roster',x:'Player 1 moved from injured reserve to the active roster.'},{t:'rule',x:'That is 31 on the active roster this season. The most allowed is 30.'}]);assert.match(c.res.stop.join(' '),/31 on the active roster/);
 });
 
 // Two moves after the same last spot: one fits, both together don't, and a spot opened first lets both in.

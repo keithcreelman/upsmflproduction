@@ -27,18 +27,24 @@ const action=(row,key)=>row.actions.find(a=>a.key===key)??null;
 /** A pickup made during the season. One made before Week 1 has no mid-year or extension window. */
 const inSeason=move=>!!move&&ADDED.includes(move.kind)&&weekOf(move.at,SEASON)>0;
 
-/** What a cut costs once all the season's weeks are earned. A taxi player who can go now for nothing still can then. */
+/**
+ * What a cut costs once contracts have rolled over: {cost, rolls}. Every week is earned by then. A taxi player who can go now for nothing still can then.
+ * A total under $5,000 is priced by the years left (league_context_v1.md §1.D1), and rolling over takes one off, so two years left become the free last year.
+ * rolls: what the same cut would cost while both years are still left, when that is different.
+ */
 function cutAfterSeason(row,startWeeks){
- if(row.cut.cost===null||!startWeeks)return null;
- return cutCost(row.contract,{completedWeeks:SEASON_WEEKS,startWeek:startWeeks.get(row.id),taxi:row.cut.cost===0&&row.status==='taxi'}).cost;
+ if(row.cut.cost===null||!startWeeks)return {cost:null,rolls:null};
+ const c=cutCost(row.contract,{completedWeeks:SEASON_WEEKS,startWeek:startWeeks.get(row.id),taxi:row.cut.cost===0&&row.status==='taxi'});
+ return c.rule==='flat'&&row.contract.remainingYears===2?{cost:0,rolls:c.cost}:{cost:orNull(c.cost),rolls:null};
 }
 /** One contract as the planner reads it. */
 function contractRecord(row,startWeeks){
  const c=row.contract,kind=loadedKind(c),extend=action(row,'extend')??action(row,'extendLater'),refused=extend?.state==='closed',tag=row.tag;
  const price=years=>{const p=extensionPrice(row,years,SEASON);return p.ok&&!refused?p.next:null;};
  // A cut charged to any other season isn't this planner's to price.
- const cut=row.chargeSeason===NEXT?orNull(row.cut.cost):null;
- const x={y:row.years.slice(),ld:kind===null?null:kind?1:0,rk:/^Rookie/.test(c.contractStatus)&&!/WW/.test(c.contractStatus)?1:0,term:c.term,cut,end:orNull(cutAfterSeason(row,startWeeks)),cs:c.contractStatus};
+ const cut=row.chargeSeason===NEXT?orNull(row.cut.cost):null,after=cutAfterSeason(row,startWeeks);
+ const x={y:row.years.slice(),ld:kind===null?null:kind?1:0,rk:/^Rookie/.test(c.contractStatus)&&!/WW/.test(c.contractStatus)?1:0,term:c.term,cut,end:after.cost,cs:c.contractStatus};
+ if(after.rolls!==null)x.rolls=after.rolls;
  if(extend)Object.assign(x,{e1:price(1),e2:price(2),es:extend.key==='extendLater'?'later':extend.state,ew:extend.when});
  if(action(row,'tag'))x.tg=tag?.ok?{p:tag.price,al:tag.atLeast?1:0,s:tag.side,w:neutral([tag.why,...tag.notes].join(' '))}:{p:null,s:tag?.side??null,w:neutral(tag?.why)};
  if(action(row,'mym')?.state==='now')x.mym=1;
