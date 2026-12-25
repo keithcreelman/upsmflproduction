@@ -7,6 +7,7 @@ import { createShow, PACKAGES, partsOf, lengthOf, SLOT_MS, GROUP_MS, LEAST, SLOT
 import { createFacts, pickWords, FEWEST } from '../src/components/draft_night/facts.js';
 import { rehearsalFeed, SCENARIOS } from '../src/components/draft_night/rehearsal.js';
 import { createPlayer, createLink } from '../src/components/draft_night/player.js';
+import { createReveal, OPEN_MS, HOLD_MS, WARM_MS } from '../src/components/draft_night/order_reveal.js';
 import { names } from '../src/live_rooms/replay.js';
 import { rookieContract } from '../src/format/index.js';
 import { heldIn, heldMarks } from '../scripts/lib/held_names.mjs';
@@ -141,6 +142,11 @@ test('the beats of all 72 picks: two or three, each true and its own, never the 
   const beatsAt = (label) => facts.beats(readAnswer(replay, replay.read(end.official.find((p) => p.label === label).at), posOf), label);
   assert.deepEqual([beatsAt('1.01')[0], beatsAt('1.09'), beatsAt('5.03'), beatsAt('6.01')], ['facts', ['facts', 'tonight', 'journey'], ['tonight', 'journey'], ['facts', 'before', 'trend']]);
   assert.deepEqual(facts.beats(at('1.01'), '9.99').length ? 1 : 0, 0);
+});
+test('the order reveal: 6.12 first, one at a time, each franchise once, and nothing opens early', () => {
+  const order = ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012'], r = createReveal(order); assert.throws(() => createReveal(order.slice(1))); assert.throws(() => createReveal([...order.slice(1), '0002']));
+  assert.equal(r.state().open, 0); assert.equal(r.step(WARM_MS - 1).now, null); let s = r.step(1); assert.equal(s.now, '6.12'); assert.equal(s.tiles[0].id, null, 'not in the data before it opens'); assert.equal(s.left.length, 12); s = r.step(OPEN_MS); assert.deepEqual([s.tiles[0].label, s.tiles[0].id, s.open, s.now], ['6.12', '0012', 1, null]); s = r.step(HOLD_MS); assert.equal(s.now, '6.11');
+  r.play(false); assert.equal(r.step(60000).open, 1); r.play(true); r.next(); assert.equal(r.state().open, 2); for (let i = 0; i < 20; i++) r.next(); s = r.state(); assert.equal(s.done, true); assert.deepEqual(s.tiles.map((t) => t.id), [...order].reverse()); assert.deepEqual(s.left, []);
 });
 test('league history: every title goes to that season’s franchise and owner, under that season’s name', () => {
   assert.equal(facts.champs(20).length, 16); assert.deepEqual(facts.champs(1), [{ year: 2025, name: 'Pure Greatness' }]);
