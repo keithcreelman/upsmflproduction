@@ -140,6 +140,7 @@ import './held_names.check.mjs';
 import './league_calendar.check.mjs';
 import './league_standings.check.mjs';
 import './league_more.check.mjs';
+import './clinching.check.mjs';
 
 // A test file missing from this list would pass on its own and never run here.
 import test from 'node:test';
