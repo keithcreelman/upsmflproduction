@@ -1,6 +1,7 @@
 // One finished season's temporary call-ups, from MFL's public weekly pages: every Round 2 to 6 pick who can still be on a taxi squad the season after, and the
 // scoring weeks that used a call-up. The rule is docs/league_context_v1.md, B2: active or on injured reserve in a scoring week, one a week, whoever had him.
-// A week his NFL team is off uses none (the league's ruling of October 16, 2026).
+// A week his NFL team is off uses none (the league's ruling of October 16, 2026). MFL's pages give only the NFL team he is on when they are read, in January,
+// so his team that week comes from the saved weekly statistics (captures/statistics.json). When they can't say, he is held for review.
 //
 //   Each week's rosters say who was active or on injured reserve, for all twelve teams. The weekly results check them: in a playoff week MFL may list only
 //   the teams that play, and it never lists injured reserve, so results alone would come up short, and a short count could price a cut at $0.
@@ -9,6 +10,8 @@
 // Pure, but for readCallups. Nothing is made, and nothing saved is accepted, before Week 17 is final: every game over, and Thursday morning past.
 import fs from 'node:fs';
 import path from 'node:path';
+import {nflTeam} from '../../src/format/index.js';
+import {usesWeek} from '../../src/data/callup_week.js';
 export const WEEKS=17,CALLUPS_PATH='js/data/callup_history.js',KIND='ups-taxi-callups';
 const TEAMS=12,NFL_TEAMS=32,PICKS=72,ENOUGH=4,FEWEST=20,DAY=86400e3;
 const refuse=why=>{throw Error('Call-up record refused: '+why);};
@@ -35,8 +38,15 @@ const inRange=(at,season)=>at>=Date.UTC(season+1,0,3)&&at<Date.UTC(season+1,0,16
 /** Too early by the calendar alone, before anything is asked. */
 export const tooEarly=(season,now)=>!(now>=Date.UTC(season+1,0,3));
 
-/** answers: Map(file → {body, readAt}). -> {kind, season, weeks, finalFrom, readAt, count, players: {id: [weeks] | null}, held: {id: [why]}, byes: {id: [weeks]}} */
-export function historyFrom(answers,{season,now}){
+/** The NFL teams each player had statistics for: Map(id → [[week, team]]), from the app's saved statistics. Refuses a copy without this season's weeks. */
+export function weeklyTeams(book,season){
+ const rows=book?.season===season?book.seasons?.[season]?.players:null;
+ if(!rows?.length||rows.some(([p,weeks])=>!id(p)||!Array.isArray(weeks)||weeks.some(w=>!Number.isInteger(w[0])||typeof w[1]!=='string')))refuse('no weekly statistics for '+season);
+ return new Map(rows.map(([p,weeks])=>[id(p),weeks.map(w=>[w[0],w[1]])]));
+}
+/** answers: Map(file → {body, readAt}). weekly: weeklyTeams(). -> {kind, season, weeks, finalFrom, readAt, count, players: {id: [weeks] | null}, held: {id: [why]}, byes: {id: [weeks]}} */
+export function historyFrom(answers,{season,now,weekly}){
+ if(!(weekly instanceof Map))refuse('no weekly statistics for '+season);
  const at=file=>answers.get(file)??refuse('no '+file),final=finalFrom(at('schedule_w'+WEEKS+'.json').body,season);
  if(!(now>=final))notYet();
  const reads=wanted(season).map(w=>[w.file,Date.parse(at(w.file).readAt)]);
@@ -50,6 +60,7 @@ export function historyFrom(answers,{season,now}){
  }
  const nfl=new Map(list(at('players.json').body?.players?.player).map(p=>[id(p?.id),String(p?.team??'').toUpperCase()]));
  for(const p of picks)if(!nfl.has(p))refuse('player '+p+' isn’t in MFL’s player list');
+ const schedule={byTeam:{}};for(let week=1;week<=WEEKS;week++)for(const t of gamesOf(at('schedule_w'+two(week)+'.json').body,week).playing)(schedule.byTeam[nflTeam(t)]??=[]).push({week});
  const used=new Map([...picks].map(p=>[p,[]])),held={},byes={},off=new Map(),note=(where,p,said)=>(where[p]??=[]).push(said);
  for(let week=1;week<=WEEKS;week++){
   const {playing,over}=gamesOf(at('schedule_w'+two(week)+'.json').body,week);if(!over)refuse('Week '+week+' isn’t final');
@@ -68,9 +79,8 @@ export function historyFrom(answers,{season,now}){
    const say=why=>note(held,p,'Week '+week+': '+why);
    if(!(status==='ROSTER'||status==='INJURED_RESERVE')){say(inLineup?'in a lineup, but not active on that week’s rosters':'an unknown roster status');continue;}
    if(status==='ROSTER'&&listed.has(spot.team)&&!inLineup){say('active on that week’s rosters, but not in his team’s lineup');continue;}
-   const played=Boolean(Number(lined.get(p)||NaN)),his=nfl.get(p);
-   if(played||playing.has(his)){used.get(p).push(week);continue;}
-   if(/^[A-Z]{2,3}$/.test(his)&&his!=='FA')note(byes,p,week);else say('no NFL team is on record for him');
+   const his=nfl.get(p),uses=usesWeek({week,points:Number(lined.get(p)||NaN)||null,box:{weeks:(weekly.get(p)??[]).map(([w,team])=>({week:w,box:{team}}))},now:/^[A-Z]{2,3}$/.test(his)&&his!=='FA'?nflTeam(his):null,schedule});
+   if(uses)used.get(p).push(week);else if(uses===false)note(byes,p,week);else say('no points, and which NFL team he was on then isn’t on record');
   }
  }
  if(off.size!==NFL_TEAMS||[...off.values()].some(n=>n!==WEEKS-1))refuse('an NFL team doesn’t have exactly one week off');

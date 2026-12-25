@@ -6,7 +6,7 @@ const yearsWord = (n) => (n === 1 ? 'one year' : 'two years');
 /** kit: what actions.js shares with its own builders: { U, cfg, SENDS, now, reads, league, trading, contract, stop, say, money, nameOf, vague, extensionOf }
  *  extensionOf(snapshot, team, playerId): what this site works out for a team that isn't the owner's (src/data/trade_core.js). */
 export function marketActions(kit) {
-  const { U, cfg, SENDS, now, reads, league, trading, contract, stop, say, money, nameOf, vague, extensionOf } = kit, T = U.trades;
+  const { phone, U, cfg, SENDS, now, reads, league, trading, contract, stop, say, money, nameOf, vague, extensionOf } = kit, T = U.trades;
   const nameOfTeam = (S, id) => S.model.teams.find((t) => t.id === id)?.name ?? stop('Choose another team.');
 
   /**
@@ -63,21 +63,22 @@ export function marketActions(kit) {
       async run() {
         let r = null; try { r = await U.submit.trades.threeCreate(cfg, fid, B.body); } catch (e) { if (e && e.local) throw e; }
         const said = (r && r.body) || {}; if (r && (!r.ok || said.ok === false) && !vague(r)) return say('refused', T.why(r, 'Nothing was sent.'));
-        const id = String(said.trade?.id ?? said.id ?? ''), after = await U.submit.trades.threeList(cfg, fid).catch(() => null), on = id && after?.ok && (after.body?.three_way ?? []).some((t) => String(t.id) === id);
+        const id = String(said.trade?.id ?? said.id ?? ''), after = await threes(fid), on = id && after?.trades.some((t) => t.id === id);
         return on ? say('confirmed', 'The league has your trade and is asking both teams.') : say('not_confirmed', 'It isn’t on your list of three-team trades yet. Look there before you send it again.');
       } };
   }
+  /** This owner's three-team trades as the league has them now, or null when they can't be read. */
+  async function threes(fid) { const r = await phone.answers.ask('threeTeam', {}, { force: true }).catch(() => null); return r?.state === 'ok' && r.data.franchiseId === fid ? r.data : null; }
   // ---- { id } : only the team that started it, and only while it is waiting. The league refuses anything else. ----
   async function three_team_cancel({ id }) {
-    const { S, fid } = await trading(), r = await U.submit.trades.threeList(cfg, fid).catch(() => null);
-    if (!r?.ok || !Array.isArray(r.body?.three_way)) stop('This can’t be done here yet: your three-team trades can’t be read safely.');
-    const t = r.body.three_way.find((x) => String(x.id) === String(id)) ?? stop('That trade is no longer on your list.');
-    if (t.permissions?.can_cancel !== true) stop('Only the team that started a three-team trade can call it off, and only while it is waiting.');
-    return { key: `${fid}:trades`, fid, title: 'Call off this three-team trade', confirm: 'Call it off', lines: [`With ${t.participants.filter((p) => four(p.fid) !== fid).map((p) => nameOfTeam(S, four(p.fid))).join(' and ')}.`, 'All three teams are told. The trade stays in your history.'],
+    const { S, fid } = await trading(), r = await threes(fid); if (!r) stop('This can’t be done here yet: your three-team trades can’t be read safely.');
+    const t = r.trades.find((x) => x.id === String(id)) ?? stop('That trade is no longer on your list.');
+    if (!t.canCancel) stop('Only the team that started a three-team trade can call it off, and only while it is waiting.');
+    return { key: `${fid}:trades`, fid, title: 'Call off this three-team trade', confirm: 'Call it off', lines: [`With ${t.others.map((x) => nameOfTeam(S, x)).join(' and ')}.`, 'All three teams are told. The trade stays in your history.'],
       async run() {
         let x = null; try { x = await U.submit.trades.threeCancel(cfg, fid, id); } catch (e) { if (e && e.local) throw e; }
         const said = (x && x.body) || {}; if (x && (!x.ok || said.ok === false) && !vague(x)) return say('refused', T.why(x, 'Nothing changed.'));
-        const after = await U.submit.trades.threeList(cfg, fid).catch(() => null), still = !after?.ok || (after.body?.three_way ?? []).some((q) => String(q.id) === String(id) && q.status === 'collecting');
+        const after = await threes(fid), still = !after || after.unread > 0 || after.trades.some((q) => q.id === String(id) && !q.over);
         return still ? say('not_confirmed', 'The league still lists it. Check again before you try once more.') : say('confirmed', 'It’s off.');
       } };
   }

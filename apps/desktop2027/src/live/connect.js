@@ -9,7 +9,8 @@ const real = typeof window === 'undefined' || typeof window.fetch !== 'function'
 export const SIGN_IN_HEADER = 'X-UPS-Sign-In';
 // the only reads that carry a sign-in; the relay refuses one anywhere else
 const PERSONAL = new Set(['/api/me', '/api/waivers/pending', '/api/read/cut-prices', '/api/read/extension', '/api/read/mid-year', '/api/read/restructures',
-  '/api/read/waivers', '/api/read/trade-offers', '/api/read/next-season-adjustments', '/api/read/windows']);
+  '/api/read/waivers', '/api/read/trade-offers', '/api/read/next-season-adjustments', '/api/read/windows',
+  '/api/read/contract-log', '/api/read/three-team', '/api/read/lineup-rulings', '/api/read/taxi-callups', '/api/read/past-contracts']);
 const SIGN_IN_NAME = 'MFL_USER_ID', TIMEOUT_MS = 20000;
 const no = (message, code) => { const e = new Error(message); e.local = true; e.code = code; return Promise.reject(e); };
 

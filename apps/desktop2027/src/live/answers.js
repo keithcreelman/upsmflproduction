@@ -1,14 +1,18 @@
 // The league's own answers about the signed-in owner's team: cut prices, extension and mid-year terms, restructures used, what can be bid on or added,
-// trade offers, next season's charges and the contract deadlines. Asked only when a page needs one, and only with a sign-in.
+// trade offers, next season's charges and the contract deadlines; and the season's contract moves, three-team trades, lineup rulings, taxi call-ups and a player's
+// earlier contracts. Asked only when a page needs one, and only with a sign-in.
 //
 //   await answers.ask('cutPrices')  →  { state: 'ok', data, at }      checked, and reduced to what this site uses
 //                                      { state: 'absent' }            this league server doesn't have it yet; remembered, so pages don't keep asking
 //                                      { state: 'error', error }      asked, and no usable answer
 //
 // An answer is used only when all of it reads as it should. A part the league couldn't work out is null here: never 0, never an empty list, never "open".
+import { logRows } from '../data/contract_log.js';
+import { threeFrom } from './market_reads.js';
 const AGAIN_MS = 10 * 60 * 1000;
 export const ANSWERS = Object.freeze({ cutPrices: '/api/read/cut-prices', extension: '/api/read/extension', midYear: '/api/read/mid-year', restructures: '/api/read/restructures',
-  waivers: '/api/read/waivers', tradeOffers: '/api/read/trade-offers', nextSeason: '/api/read/next-season-adjustments', deadlines: '/api/read/windows' });
+  waivers: '/api/read/waivers', tradeOffers: '/api/read/trade-offers', nextSeason: '/api/read/next-season-adjustments', deadlines: '/api/read/windows',
+  contractLog: '/api/read/contract-log', threeTeam: '/api/read/three-team', lineupRulings: '/api/read/lineup-rulings', taxiCallups: '/api/read/taxi-callups', pastContracts: '/api/read/past-contracts' });
 
 const text = (x) => (x == null ? '' : String(x).trim());
 const object = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -38,6 +42,20 @@ function optionsOf(b, keys) {
   must(b.not_available === undefined || Array.isArray(b.not_available));
   const full = Object.fromEntries((b.not_available ?? []).map((o) => { must(object(o) && text(o.key)); return [o.key, sentence(o.detail) || 'The league says no.']; }));
   return { eligible: b.eligible, full, inApp: b.in_app_requests === true, options: b.options, terms, why: b.eligible ? '' : sentence(b.detail) || 'The league says no.', ...runOf(b.record) };
+}
+const HELD = ['reserved', 'obligation', 'needs_selection', 'traded_away', 'secured', 'released'];
+/** Call-ups by finished season, for taxi_rule.js: { season: { playerId: [weeks] | null } }. A season is in it only once the league says its count is final, and a
+ *  player whose weeks the league couldn't place is null: how many he has used isn't known. */
+export function readCallups(b) {
+  must(Array.isArray(b.seasons) && b.seasons.length && object(b.players) && Object.keys(b.players).length); const history = {};
+  for (const s of b.seasons) {
+    must(object(s) && Number.isInteger(s.season) && whole(s.through_week) && typeof s.final === 'boolean'); if (!s.final) continue; const list = history[s.season] = {};
+    for (const [id, by] of Object.entries(b.players)) {
+      must(/^\d{1,7}$/.test(id) && object(by)); const weeks = by[s.season]; if (weeks === undefined) { must(Object.keys(by).length && Object.keys(by).every((y) => Number(y) > s.season)); continue; }   // drafted later
+      must(weeks === null || (Array.isArray(weeks) && weeks.every((w) => whole(w) && w >= 1 && w <= s.through_week))); list[id] = weeks;
+    }
+  }
+  return { history };
 }
 const MODES = ['fcfs', 'bbid', 'blackout', 'closed'];
 const READ = {
@@ -90,6 +108,15 @@ const READ = {
       // why a date isn't given, when the league says why
       notes: { tag: sentence(b.notes?.tag), rookieExtension: sentence(b.notes?.extension_expired_rookie), rookieLastYear: sentence(b.notes?.extension_final_year_rookie) } };
   },
+  contractLog(b) { return { rows: logRows({ season: b.season, submissions: b.submissions }) }; },
+  threeTeam(b, fields, fid) { const d = threeFrom({ ok: true, trades: b.trades }, fid, Number(b.season)); must(d); return d; },
+  lineupRulings(b) {
+    must(b.shows === 'posted_only' && Array.isArray(b.rulings) && Array.isArray(b.held_picks)); const maybe = (n) => n == null || whole(n);
+    return { rulings: b.rulings.map((r) => { must(object(r) && whole(r.week) && ['confirmed', 'excused'].includes(r.ruling) && maybe(r.offense_no) && text(r.notice_posted_at_utc)); return { week: r.week, upheld: r.ruling === 'confirmed', offense: r.offense_no ?? null, applied: r.sanction_status === 'applied', day: text(r.notice_posted_at_utc) }; }),
+      picks: b.held_picks.map((p) => { must(object(p) && whole(p.week) && maybe(p.pick_year) && maybe(p.pick_round) && HELD.includes(p.state)); return { week: p.week, year: p.pick_year ?? null, round: p.pick_round ?? null, from: team(p.original_owner), state: p.state }; }) };
+  },
+  taxiCallups: readCallups,
+  pastContracts(b, { player_id: id }) { must(text(b.player_id) === id && Array.isArray(b.contract_history)); return { player_id: id, contract_history: b.contract_history }; },
 };
 
 /** gate: the one way out (phone.js). token: the sign-in, read at the moment of asking. */

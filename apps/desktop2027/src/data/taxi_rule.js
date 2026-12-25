@@ -14,11 +14,16 @@ const NTH=['','first','second','third','fourth'];
 export const nth=n=>NTH[n]??n+'th';
 export const weekWords=weeks=>weeks.length?(weeks.length>1?'Weeks ':'Week ')+(weeks.length>1?weeks.slice(0,-1).join(', ')+' and '+weeks.at(-1):weeks[0]):'';
 /**
- * The scoring weeks that used a call-up. active: [[week, his points that week or null]], the weeks he was in the lineups. bye: the week his NFL team is off.
- * A week his team is off uses none (the league's ruling of October 16, 2026), unless he scored: then he was on another team. null when it can't be said.
+ * The scoring weeks that used a call-up. active: [[week, his points that week or null]], the weeks he was in the lineups. uses(week, points): true, false
+ * when his NFL team was off, or null when that isn't known (callup_week.js).
+ * -> {weeks, unsure}. weeks is null while a week in it isn't known: a short count could call him eligible and price a cut at $0. Four certain ones settle it.
  * Weeks on injured reserve count too, and the lineups never list them: that is sawInjuredReserve below.
  */
-export const countedWeeks=(active,bye)=>!active?null:!active.length?[]:!Number.isInteger(bye)?null:active.filter(([week,points])=>week!==bye||Boolean(points)).map(([week])=>week).sort((a,b)=>a-b);
+export function countedWeeks(active,uses){
+ if(!active)return {weeks:null,unsure:[]};
+ const sure=[],unsure=[];for(const [week,points] of [...active].sort((a,b)=>a[0]-b[0])){const used=uses(week,points);if(used===null)unsure.push(week);else if(used)sure.push(week);}
+ return {weeks:unsure.length&&sure.length<=TAXI.callups?null:sure,unsure};
+}
 /**
  * Call-ups used before this season: the scoring weeks he was active or on injured reserve, from 2026 or his draft year on. null when one of those seasons
  * isn't on record. history: {season: {playerId: [weeks]}}, whole finished seasons only (scripts/lib/taxi_callups.mjs). Every pick is in it: no weeks is an
@@ -33,7 +38,7 @@ export const atLeast=(...counts)=>counts.filter(Number.isInteger).reduce((a,b)=>
 /** The same number as the two rules below read it: 0 when he has no earlier season to count, null when it wasn't given. */
 export const carried=(earlier,season,year)=>season<=Math.max(year,TAXI.trackedFrom)?0:Number.isInteger(earlier)?earlier:null;
 /**
- * o: {season, round, year, contractStatus, weeks: countedWeeks() of this season's lineups, or null, unscored: finished weeks whose lineups
+ * o: {season, round, year, contractStatus, weeks, unsure: countedWeeks() of this season's lineups, unscored: finished weeks whose lineups
  *     aren't here, sawInjuredReserve: a week on injured reserve may be missing from weeks, active2025: true | false | null, draftKnown,
  *     earlier: call-ups used in earlier seasons (earlierCallups), firstTime: a rookie who has never been on the taxi squad, after the contract deadline}
  * -> {eligible: true | false | null, reason, text, detail, least, most}. least and most: call-ups used, between the two. least is null without this season's lineups, most when it can't be said.
@@ -49,9 +54,10 @@ export function taxiVerdict(o){
  if(!ORIGINAL.test(o.contractStatus))return no('released','released','He was let go after the draft or signed a new deal. Picking him up again doesn’t bring it back.');
  const before=year<=TAXI.legacy?o.active2025??null:false;
  if(before===true)return no('legacy_2025','active during 2025 (legacy promotion)','He was active or on injured reserve in a 2025 scoring week, before call-ups were tracked. That counts as permanent.');
- if(least>TAXI.callups)return no('permanently_promoted','permanently promoted after three temporary call-ups','Active in '+least+' scoring weeks '+(past?'since '+Math.max(year,TAXI.trackedFrom):'this season')+'. The fourth one was permanent.');
+ if(least>TAXI.callups)return no('permanently_promoted','permanently promoted after three temporary call-ups','Active in '+(o.unsure?.length?'at least ':'')+least+' scoring weeks '+(past?'since '+Math.max(year,TAXI.trackedFrom):'this season')+'. The fourth one was permanent.');
  if(before===null)return unknown('legacy_unreadable','Whether he was active during 2025 isn’t on record here.');
  if(past===null)return unknown('earlier_unreadable','His call-ups in earlier seasons count too, and they aren’t on record here.');
+ if(!weeks&&o.unsure?.length)return unknown('team_that_week','He was active in '+weekWords(o.unsure)+' with no points, and which NFL team he was on then isn’t on record here. A week his team was off uses no call-up.');
  if(!weeks)return unknown('callups_unreadable','His call-ups this season aren’t available here.');
  if(o.sawInjuredReserve)return unknown('ir_weeks','He has been on injured reserve this season. Those weeks count as call-ups too, and which ones they were isn’t on record here.');
  if(most===null||most>TAXI.callups)return unknown('unscored','A finished week’s lineups aren’t here yet, and it could be his fourth call-up.');

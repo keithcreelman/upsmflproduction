@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {finalFrom,historyFrom,checkHistory,readCallups,callupModule,wanted,WEEKS} from '../scripts/lib/taxi_callups.mjs';
+import {finalFrom,historyFrom,checkHistory,readCallups,callupModule,wanted,weeklyTeams,WEEKS} from '../scripts/lib/taxi_callups.mjs';
 import {collect,capture,address,privateFolder} from '../scripts/capture_taxi_callups.mjs';
 import {earlierCallups,taxiVerdict} from '../src/data/taxi_rule.js';
 import {APP} from './lib/files.mjs';
@@ -33,19 +33,40 @@ function season({on={},nfl={},short={},change}={}){
  for(const year of [2025,2026])put('draft_'+year+'.json',{draftResults:{draftUnit:{draftPick:PICKS.filter(p=>p.year===year).map((p,i)=>({round:String(p.round),pick:String(i%12+1),player:p.id}))}}});
  change?.(answers);return answers;
 }
-const [A,B,C,D]=later(2026),of=(o,at=AFTER)=>historyFrom(season(o),{season:2026,now:at}),weeksOf=(o,id=A)=>of(o).players[id],R=(f='0001',s)=>[f,'ROSTER',s],IR=(f='0001')=>[f,'INJURED_RESERVE'],TAXI=(f='0001')=>[f,'TAXI_SQUAD'];
+const [A,B,C,D]=later(2026),of=(o,at=AFTER)=>historyFrom(season(o),{season:2026,now:at,weekly:new Map(Object.entries(o.weekly??{}).map(([id,weeks])=>[id,Object.entries(weeks).map(([w,team])=>[Number(w),team])]))}),weeksOf=(o,id=A)=>of(o).players[id],R=(f='0001',s)=>[f,'ROSTER',s],IR=(f='0001')=>[f,'INJURED_RESERVE'],TAXI=(f='0001')=>[f,'TAXI_SQUAD'];
 
 test('a call-up is a scoring week active or on injured reserve, one a week, whoever had him; every pick is listed',()=>{
  // TAA is off in Week 5
  assert.deepEqual(weeksOf({on:{[A]:{1:TAXI(),2:R(),3:IR(),4:TAXI()}}}),[2,3],'injured reserve burns the week too');
- assert.deepEqual(weeksOf({on:{[A]:{6:IR(),7:IR(),8:IR()}}}),[6,7,8],'injured reserve alone, never in a lineup');
+ assert.deepEqual(weeksOf({on:{[A]:{6:IR(),7:IR(),8:IR()}},weekly:{[A]:{4:'TAA',9:'TAA'}}}),[6,7,8],'injured reserve alone, never in a lineup');
  assert.deepEqual(weeksOf({on:{[A]:{2:R('0001'),9:R('0004'),17:R('0009')}}}),[2,9,17],'the count follows him through a trade');
  const all=of({}).players;assert.deepEqual(Object.keys(all).sort(),[...later(2025),...later(2026)].sort());assert.ok(Object.values(all).every(w=>Array.isArray(w)&&!w.length));assert.ok(!PICKS.some(p=>p.round===1&&p.id in all));
 });
 test('a bye week uses none, active or on injured reserve, unless he scored: then he was on another team',()=>{
- assert.deepEqual(weeksOf({on:{[A]:{4:R(),5:R('0001','0.0'),6:R()}}}),[4,6]);assert.deepEqual(weeksOf({on:{[A]:{5:IR(),6:IR()}}}),[6]);
- assert.deepEqual(weeksOf({on:{[A]:{5:R('0001','7.5')}}}),[5]);assert.deepEqual(weeksOf({on:{[A]:{5:R()}},nfl:{[A]:NFL[31]}}),[5]);assert.equal(byeOf(NFL[31]),12);
- assert.deepEqual(of({on:{[A]:{4:R(),5:R('0001','')}}}).byes,{[A]:[5]},'and they are listed, to look over');
+ const weekly={[A]:{4:'TAA',6:'TAA'}};
+ for(const score of ['0.0','',undefined])assert.deepEqual(weeksOf({on:{[A]:{4:R(),5:R('0001',score??''),6:R()}},weekly}),[4,6]);assert.deepEqual(weeksOf({on:{[A]:{5:IR(),6:IR()}},weekly}),[6]);
+ assert.deepEqual(weeksOf({on:{[A]:{5:R('0001','7.5')}}}),[5]);assert.equal(byeOf(NFL[31]),12);
+ assert.deepEqual(of({on:{[A]:{4:R(),5:R('0001','')}},weekly}).byes,{[A]:[5]},'and they are listed');
+});
+test('the bye is his team’s that week, not today’s: a player traded in midseason, in both directions, and one nobody can place',()=>{
+ const [OLD,NEW]=[NFL[16],NFL[4]];assert.deepEqual([byeOf(OLD),byeOf(NEW)],[9,6]);   // off in Week 9, off in Week 6
+ const moved=(from,to)=>({nfl:{[A]:to},weekly:{[A]:{5:from,7:from,8:to,10:to}}}),on={[A]:{5:R(),6:R('0001','0.0'),7:R(),9:R('0001','')}};
+ // from OLD to NEW after Week 7: his new team's week off is a week OLD played, and he had left OLD before its own
+ assert.deepEqual(weeksOf({on,...moved(OLD,NEW)}),[5,6,7,9]);assert.deepEqual(of({on,...moved(OLD,NEW)}).byes,{});
+ // from NEW to OLD: both weeks off were his
+ assert.deepEqual(weeksOf({on,...moved(NEW,OLD)}),[5,7]);assert.deepEqual(of({on,...moved(NEW,OLD)}).byes,{[A]:[6,9]});
+ // a 0, or no score, with nothing that says his team that week: held, never a short count
+ for(const score of ['0.0',''])for(const [why,o] of Object.entries({'no weekly record':{},'traded around that week':{weekly:{[A]:{5:OLD,7:NEW}}},'nothing before it':{weekly:{[A]:{7:NEW}}}})){
+  const h=of({on:{[A]:{5:R(),6:R('0001',score)}},nfl:{[A]:NEW},...o});assert.equal(h.players[A],null,why);assert.match(h.held[A][0],/Week 6: .*which NFL team he was on then/);assert.deepEqual(h.byes,{});}
+ // the same week for a team that isn't his today is no more certain, and four certain weeks still settle it
+ assert.equal(weeksOf({on:{[A]:{9:R('0001','')}},nfl:{[A]:NEW}}),null);assert.deepEqual(weeksOf({on:{[A]:{1:R(),2:R(),3:R(),4:R(),6:R('0001','')}},nfl:{[A]:NEW}}),[1,2,3,4]);
+ // a week every team played needs no team
+ assert.deepEqual(weeksOf({on:{[A]:{3:R('0001',''),14:IR()}}}),[3,14]);
+});
+test('his teams come from the saved weekly statistics of that season, and no other',()=>{
+ const book={schema:1,season:2026,seasons:{2026:{players:[[Number(A),[[1,'TAA',1],[2,'TAB']]]]}}};assert.deepEqual([...weeklyTeams(book,2026)],[[A,[[1,'TAA'],[2,'TAB']]]]);
+ for(const bad of [null,{},{...book,season:2025},{...book,seasons:{}},{...book,seasons:{2026:{players:[]}}},{...book,seasons:{2026:{players:[[1,[['1','TAA']]]]}}}])assert.throws(()=>weeklyTeams(bad,2026),/weekly statistics/);
+ const real=weeklyTeams(JSON.parse(fs.readFileSync(path.join(APP,'captures/statistics.json'),'utf8')),2026);assert.ok(real.size>1000);assert.ok([...real.values()].some(w=>new Set(w.map(x=>x[1])).size>1),'players who changed teams are in it');
 });
 test('a playoff week that lists only some teams still counts everyone from that week’s rosters',()=>{
  for(const week of [15,17])assert.deepEqual(weeksOf({on:{[A]:{[week]:R('0012')},[B]:{[week]:IR('0011')}},short:{[week]:['0009','0010','0011','0012']}}),[week]);

@@ -41,7 +41,7 @@ const token = (t, season) => {
   return tradeAsset(late ? `FP_${late[3]}_${late[1]}_${late[2]}` : s.replace(/^P_/, ''), season);
 };
 /**
- * The three-team trades this owner started or was asked into (/api/trades/3way).
+ * The three-team trades this owner started or was asked into (/api/read/three-team).
  * -> { trades: [{ id, state, startedBy, others, answers: { team: 'yes' | 'waiting' | 'no' | 'started' }, waitingOn, legs: [{ from, to, refs, unread }], extensions: [{ playerId, from, to, years, next }], note, at, canCancel, why, over }], unread }
  */
 export function threeFrom(body, franchiseId, season) {
