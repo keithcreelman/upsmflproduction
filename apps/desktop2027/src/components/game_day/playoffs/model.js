@@ -1,11 +1,12 @@
 // The Playoffs tab's facts, worked out from the league's data and drawn elsewhere. No page code, no win chances, nothing estimated.
 // One shape for every season: view {season, current, moment, weeks, me, sides, ...}; side {key, kind, seeds, byes, games}; game {id, week, status, official, slots, winner, loser, tied}.
-//   status: wait (teams not set) · set (not started) · live · noScores (started, scores not here) · final
+//   status: proj (who would play if the season ended today) · wait (teams not set) · set (not started) · live · noScores (started, scores not here) · final
 //   official: 'official' or 'provisional' for a final game. Scores stay provisional until the Thursday of the following week, by league rule.
 import {leagueNow} from '../../../live/league_clock.js';
 import {has,pointsOf,isFinal,lastRegular,weekState,liveTeam,lineupsOf,seasonRows,currentWeek} from '../../league/season_model.js';
 import {PICKS,RANK,SIDES,formatOf,payoutsOf} from '../../../data/playoffs_rules.js';
 import {weekStarts,weekEnds,holderAt} from '../../../data/playoffs_picks.js';
+import {ifToday,placesToday} from './if_today.js';
 export const KEYS=Object.freeze(['championship','hawktuah']);
 export const ORDER=Object.freeze(['g1','g2','g3','g4','placement','third','final']);
 const HOUR=3600,LAST=['placement','third','final'];
@@ -38,14 +39,15 @@ function weekStatus(s,week,now,begins){
  if(weekState(s,week)==='on')return 'live';
  return s.liveWeek?.week!==week&&now>=begins?'noScores':'set';
 }
-function currentSide(s,key,weeks,now,begins){
- const all=s.seeds.rows,seeds=(key==='championship'?all.slice(0,6):all.slice(6)).map(r=>r.franchiseId),at=id=>seeds.indexOf(id);
- const post=[...s.postseason.completed,...s.postseason.upcoming],found=(week,a,b)=>post.find(g=>g.week===week&&has(g,a)&&has(g,b))??null;
+/** today: the seeds if the season ended today, in place of set ones. Nothing is known about any game then, so the first round says only who would play. */
+function currentSide(s,key,weeks,now,begins,today=null){
+ const all=s.seeds?.rows,seeds=today?today[key]:(key==='championship'?all.slice(0,6):all.slice(6)).map(r=>r.franchiseId),at=id=>seeds.indexOf(id);
+ const post=today?[]:[...s.postseason.completed,...s.postseason.upcoming],found=(week,a,b)=>post.find(g=>g.week===week&&has(g,a)&&has(g,b))??null;
  const high=(a,b)=>at(a)<at(b)?[a,b]:[b,a];
  function make(id,week,teams,pending){
   if(!teams)return {id,week,side:key,status:'wait',official:null,slots:pending.map(p=>typeof p==='string'?{text:p}:p),winner:null,loser:null,tied:false};
-  const [a,b]=high(...teams),known=found(week,a,b),status=known||!isFinal(s,week)?weekStatus(s,week,now,begins):'noScores',done=status==='final';
-  const slot=t=>{const live=done?null:liveTeam(s,week,t);return {id:t,points:done?pointsOf(known,t):live?.started?live.points:null,started:Boolean(live?.started),playing:live?.playing??null,toPlay:live?.toPlay??null};};
+  const [a,b]=high(...teams),known=found(week,a,b),status=today?'proj':known||!isFinal(s,week)?weekStatus(s,week,now,begins):'noScores',done=status==='final';
+  const slot=t=>{const live=done?null:liveTeam(s,week,t);return {id:t,points:done?pointsOf(known,t):live?.started?live.points:null,started:Boolean(live?.started),playing:live?.playing??null,toPlay:live?.toPlay??null,projected:live?.started?projectedOf(live):null};};
   const slots=[slot(a),slot(b)],[x,y]=slots.map(z=>z.points),tied=done&&x===y;
   // A tie sends the higher seed through. The league has no rule for a tied final or placement game, so nobody is named.
   const winner=!done||x==null||y==null?null:x>y?a:y>x?b:LAST.includes(id)?null:a;
@@ -63,12 +65,16 @@ function currentSide(s,key,weeks,now,begins){
  return {key,kind:'bracket',seeds,byes:seeds.slice(0,2),offRule:Boolean(rule&&vsTop!==rule[0]),games:{g1,g2,g3,g4,placement,
   third:make('third',weeks[2],both&&[g3.loser,g4.loser],['Semifinal loser','Semifinal loser']),final:make('final',weeks[2],both&&[g3.winner,g4.winner],['Semifinal winner','Semifinal winner'])}};
 }
+/** What a team's score is headed for: its starters' points so far plus MFL's projection for the rest. null when any starter has no projection. */
+function projectedOf(live){
+ const on=live.players??[];return on.length&&on.every(p=>Number.isFinite(p.finish))?Math.round(on.reduce((n,p)=>n+p.finish,0)*10)/10:null;
+}
 /** now: the moment the page is looked at, in seconds. It only says whether a week has begun; it never makes a result official. */
-export function currentView(s,me,now=leagueNow()/1000,{games=null}={}){
+export function currentView(s,me,now=leagueNow()/1000,{games=null,divisions=null}={}){
  const begins=firstKickoff(s,games);
  const first=formatOf(s.season)?.firstWeek??lastRegular(s)+1,weeks=[first,first+1,first+2],ready=s.seeds?.rows?.length===12&&Boolean(s.postseason);
  const base={season:s.season,current:true,snapshot:s,now,weeks,me,payouts:payoutsOf(s.season),format:formatOf(s.season)};
- if(!ready)return {...base,moment:'seeds',sides:null,week:null};
+ if(!ready){const today=ifToday(s,divisions);return {...base,moment:'seeds',sides:null,week:null,today,ifNow:today?Object.fromEntries(KEYS.map(k=>[k,currentSide(s,k,weeks,now,begins,today.seeds)])):null};}
  const sides=Object.fromEntries(KEYS.map(k=>[k,currentSide(s,k,weeks,now,begins)])),over=weeks.every(w=>isFinal(s,w));
  return {...base,moment:over?'over':'on',sides,week:over?weeks[2]:currentWeek(s)};
 }
@@ -87,7 +93,9 @@ export function pastView(season,todaysId,next){
  return {season:season.season,current:false,moment:'over',weeks,week:weeks[2],me:mine(season.teams),meNext:next?mine(next):null,teams:season.teams,nextTeams:next,sides:Object.fromEntries(KEYS.map(k=>[k,shape(k)])),
   champion:season.champion,runnerUp:season.runnerUp,score:season.score,otherScore:season.otherScore,draft:season.draft,payouts:payoutsOf(season.season),format:formatOf(season.season)};
 }
-export const sideOf=(view,id)=>view.sides&&id?KEYS.map(k=>view.sides[k]).find(s=>s.seeds?.includes(id)||s.byes.includes(id)||gamesOf(s).some(g=>inGame(g,id)))??null:null;
+/** The brackets on screen: the set ones, or before that the ones the standings would make today. */
+export const bracketsOf=view=>view.sides??view.ifNow??null;
+export const sideOf=(view,id)=>bracketsOf(view)&&id?KEYS.map(k=>bracketsOf(view)[k]).find(s=>s.seeds?.includes(id)||s.byes.includes(id)||gamesOf(s).some(g=>inGame(g,id)))??null:null;
 
 // ---------- what can still happen ----------
 /** Every first-round place each team can still finish on: Map id -> [places], lowest first. Plays out every game that has no winner yet, with the bracket
@@ -106,7 +114,7 @@ export function possiblePlaces(side,asked={}){
 /** Each team's own first: {places, state}. state: open · provisional (one place left, on scores that can still be corrected) · settled · unknown (seeds not set). */
 export function firstRoundPlaces(view){
  const out=new Map();
- if(!view.sides){for(const r of view.snapshot.rows)out.set(r.franchiseId,{places:null,state:'unknown'});return out;}
+ if(!view.sides){for(const r of view.snapshot.rows){const places=view.today?placesToday(view.today,r.franchiseId):null;out.set(r.franchiseId,{places,state:places?'open':view.today?'either':'unknown'});}return out;}
  for(const k of KEYS){const side=view.sides[k],firm=gamesOf(side).every(g=>g.status!=='final'||g.official==='official');
   for(const [id,places] of possiblePlaces(side)){const last=LAST.map(k=>side.games[k]).find(g=>inGame(g,id));out.set(id,{places,state:places.length>1?(last?.tied?'tied':'open'):firm?'settled':'provisional'});}}
  return out;
@@ -135,7 +143,7 @@ export function currentHolder(s,original,at=Infinity,round=1){
 /** The draft table's rows: the team that earns each place, and separately who held that pick then, who used it, and the player. */
 export function draftRows(view,at=Infinity){
  if(!view.current)return (view.draft?.rows??[]).map(r=>({team:r.earnedBy,places:[r.slot],state:'made',holder:holderAt(r,at),usedBy:r.usedBy,player:r.player,moves:r.moves}));
- const places=firstRoundPlaces(view),ids=view.sides?KEYS.flatMap(k=>view.sides[k].seeds):view.snapshot.rows.map(r=>r.franchiseId);
+ const places=firstRoundPlaces(view),ids=bracketsOf(view)?[...KEYS].reverse().flatMap(k=>bracketsOf(view)[k].seeds):view.snapshot.rows.map(r=>r.franchiseId);
  const rows=ids.map(id=>({team:id,...places.get(id),holder:currentHolder(view.snapshot,id,at)}));
  return view.sides?rows.map((r,i)=>[r,i]).sort(([a,i],[b,j])=>a.places[0]-b.places[0]||a.places.length-b.places.length||i-j).map(([r])=>r):rows;
 }

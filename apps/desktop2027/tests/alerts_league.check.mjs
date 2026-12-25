@@ -6,7 +6,7 @@ import {sectionHref} from '../src/components/kit/kit.js';
 import {gameDayWeek} from './browser/game_day_week.mjs';
 import {overlay} from '../src/live/overlay.js';
 import {weekModel} from '../src/components/game_day/week_model.js';
-import {contextOf,lineupAttention} from '../src/components/game_day/lineup_state.js';
+import {contextOf,lineupAttention,nextWeekGap} from '../src/components/game_day/lineup_state.js';
 const ME='0008',ids=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0'));
 /** The league's own dates for the two seasons, all set. Whether a check applies now comes from these, so a copy without them can't say. */
 const dated=(season,key,start,time=null,basis='set')=>({season,key,basis,start,end:null,time});
@@ -29,9 +29,11 @@ test('empty spots and roster size are required and counted, at the exact limits'
  assert.equal('#/'+leagueAlerts(league({active:31}),ME).required[0].link[1],sectionHref('front-office','Roster & Contracts'));
 });
 const hurt=(...rows)=>({injuries:{snapshotDate:'2026-12-22',rows:rows.map(([playerId,status])=>({playerId,status,detail:'',expectedReturn:null}))}});
-test('starters listed Out or Doubtful are required, by name; questionable ones and bench players aren’t',()=>{
+// GV1-Q1: Doubtful gets a strong warning, and counts only when a league rule needs a change. No rule needs one until he misses the game (canon G3), so he is never counted.
+test('a starter listed Out is required, by name; a doubtful one is never counted (GV1-Q1); questionable ones and bench players are neither',()=>{
  const v=leagueAlerts(league({over:hurt(['3','Out'],['5','Doubtful'],['7','Questionable'],['25','Out'])}),ME);
- assert.deepEqual(v.required.map(a=>[a.key,a.title,a.text]),[['out:16','2 starters listed out or doubtful in Week 16','Player 3 (out), Player 5 (doubtful).']]);assert.equal(v.clear,false);assert.equal(leagueCount(v).n,1);assert.equal('#/'+v.required[0].link[1],sectionHref('game-day','Lineup'));
+ assert.deepEqual(v.required.map(a=>[a.key,a.title,a.text]),[['out:16','1 starter listed out in Week 16','Player 3 (out).']]);
+ const only=leagueAlerts(league({over:hurt(['5','Doubtful'])}),ME);assert.deepEqual([only.required,only.clear,leagueCount(only).state],[[],true,'none']);assert.equal(v.clear,false);assert.equal(leagueCount(v).n,1);assert.equal(('#/'+v.required[0].link[1]).startsWith(sectionHref('game-day','Lineup')),true);
  // injured reserve is the same as Out; a holdout counts, so he isn't something to fix
  const ir=leagueAlerts(league({over:hurt(['3','IR'],['5','IR-R'],['7','Holdout'])}),ME);assert.deepEqual(ir.required.map(a=>[a.title,a.text]),[['2 starters listed on injured reserve in Week 16','Player 3 (on injured reserve), Player 5 (on injured reserve).']]);
  assert.equal(leagueAlerts(league({over:hurt(['7','Holdout'])}),ME).required.length,0);
@@ -50,14 +52,24 @@ test('Home and Game Day name the same empty spots, byes and starters listed out,
   const snapshot={...s,live:{...s.live,teams:w.now},notUpdated:{},liveLineups:{week:w.week,rows:w.reads.rosters.teams.map(t=>({franchiseId:t.id,starters:t.starters}))}},read={rosters:w.reads.rosters,games:w.reads.games,now:w.now};
   const model=weekModel({snapshot,week:w.week,...read}),page=lineupAttention(model.team(w.me).starterIds,contextOf(model,w.me)),home=leagueAlerts(snapshot,w.me,read);
   // the answer by hand: listed Out or Doubtful, starting, and his game hasn't kicked off
-  const waiting=hurtOnes.slice(0,3).filter(p=>team.starters.includes(p.id)&&w.reads.games.teams[p.nflTeam].status==='scheduled'),out=word==='Questionable'?[]:waiting,at=[stage,drop,onBye,word].join();
-  assert.deepEqual(page.out.map(p=>p.id).sort(),out.map(p=>p.id).sort(),at);assert.equal(page.empty,drop,at);assert.deepEqual(page.bye.map(p=>p.id),onBye?[w.all[20].id]:[],at);
+  const waiting=hurtOnes.slice(0,3).filter(p=>team.starters.includes(p.id)&&w.reads.games.teams[p.nflTeam].status==='scheduled'),out=word==='Out'?waiting:[],maybe=word==='Doubtful'?waiting:[],at=[stage,drop,onBye,word].join();
+  assert.deepEqual(page.out.map(p=>p.id).sort(),out.map(p=>p.id).sort(),at);assert.deepEqual(page.doubtful.map(p=>p.id).sort(),maybe.map(p=>p.id).sort(),at);assert.equal(page.empty,drop,at);assert.deepEqual(page.bye.map(p=>p.id),onBye?[w.all[20].id]:[],at);
   const text=k=>home.required.find(a=>a.key===k+':'+w.week);assert.equal(text('out')?.text??null,out.length?page.out.map(p=>p.name+' ('+p.listed+')').join(', ')+'.':null,at);assert.equal(text('lineup')?.title??null,drop?drop+' empty lineup spots in Week '+w.week:null,at);assert.equal(text('bye')?.title??null,onBye?'1 starter on a bye in Week '+w.week:null,at);
   for(const k of ['out','bye','lineup'])if(text(k))seen.add(k);
   // and the same without the page's own reads, from the league data alone, as long as nobody's kickoff is needed
   if(stage==='before')assert.deepEqual(leagueAlerts(snapshot,w.me,{now:w.now}).required.map(a=>a.title),home.required.map(a=>a.title),at);
  }
  assert.equal(seen.size,3,'each kind came up');
+});
+test('next week’s certain gap is found; one that depends on something, or is further off, isn’t',()=>{
+ const ready=(data,readAt)=>({state:'ready',data,readAt}),gap=change=>{
+  const w=gameDayWeek({stage:'before',playoffs:false}),team=w.reads.rosters.teams.find(t=>t.id===w.me);change(team.players,w.week,w);
+  const s=overlay(w.s,{rosters:undefined,liveScores:w.liveRead,games:ready(w.reads.games,w.now),injuries:ready({players:Object.fromEntries(Array.from({length:120},(_,i)=>['x'+i,{}]))},w.now)});
+  return nextWeekGap({...s,live:{...s.live,teams:w.now},notUpdated:{},liveLineups:{week:w.week,rows:w.reads.rosters.teams.map(t=>({franchiseId:t.id,starters:t.starters}))}},w.me,w.week,{rosters:w.reads.rosters,games:w.reads.games,now:w.now});
+ };
+ const kickers=(list,bye)=>{for(const p of list)if(p.position==='PK')p.bye=bye;};
+ assert.equal(gap((l,week)=>kickers(l,week+4)),null);assert.deepEqual(gap((l,week)=>kickers(l,week+1)),[{slot:'PK',spots:1}]);assert.equal(gap((l,week)=>kickers(l,week+2)),null,'two weeks off stays in Weeks Ahead');
+ assert.equal(gap((l,week,w)=>{kickers(l,week+1);const t=l.find(p=>p.status==='taxi');t.position=w.s.rosters.rows.find(r=>r.playerId===t.id).position='PK';t.bye=week+3;}),null,'a promotion could fill it, so it isn’t certain');
 });
 test('a lineup or roster that wasn’t read just now is a failed check, never clear',()=>{
  for(const over of [{live:undefined},{liveLineups:{week:16,rows:[]}},{liveLineups:{week:15,rows:[{franchiseId:ME,starters:['1']}]}},{notUpdated:{lineups:'not read'}}]){

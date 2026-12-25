@@ -53,16 +53,16 @@ test('My Matchups shows your score once, every opponent beside it, and each kind
   for(const opponents of [1,2,3])await withPage(browser,{opponents,playoffs:false},{},async({page,w,main})=>{
    const all=w.liveRead.data.games,mine=all.flat().find(t=>t.id===w.me),foes=all.filter(g=>g.some(t=>t.id===w.me)).map(g=>g.find(t=>t.id!==w.me)),band=page.locator('#gd-band');
    assert.equal(await band.getByText(mine.score.toFixed(1),{exact:true}).count(),1,'your score is there once');for(const f of foes)assert.equal(await band.getByText(f.score.toFixed(1),{exact:true}).count(),1);
-   assert.equal(await band.locator('.gd-card').count(),opponents);assert.match(await text(band),/Projected finish \d+\.\d/);assert.match(await text(band),/\d+ min left/);
+   assert.equal(await band.locator('.gd-card').count(),opponents);assert.match(await text(band),/Projected final \d+\.\d/);assert.match(await text(band),/\d+ playing · \d+ to play/);
    if(opponents>1){await band.locator('.gd-card').nth(1).click();assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-pressed')),'true','focus stays on the opponent picked');
     assert.equal(await band.locator('.gd-card').nth(1).getAttribute('aria-pressed'),'true');}
    const heads=await page.locator('.gd-slots thead').innerText();assert.match(heads,/Points/);assert.match(heads,/Projected finish/);assert.doesNotMatch(heads,/Projected remaining/,'off until turned on');
    await page.check('#gd-remaining');assert.match(await page.locator('.gd-slots thead').innerText(),/Projected remaining/);assert.equal(await page.evaluate(()=>document.activeElement.id),'gd-remaining');assert.equal(await page.evaluate(()=>localStorage.getItem('ups2.f0.gameday.remaining')),'true','kept in this browser');
-   assert.equal(await page.locator('.gd-slots img,.gd-slots .pp-face').count(),0,'photos are off in tables');assert.match(await text(main),/Live · as of/);
+   assert.equal(await page.locator('.gd-slots img,.gd-slots .pp-face').count(),0,'photos are off in tables');assert.match(await page.locator('#gd-about').evaluate(n=>n.textContent),/MFL can leave an injury listing up after the game it was for/);assert.match(await page.locator('.gd-slots .pp-code[title]').first().getAttribute('title'),/MFL can leave a listing up/);assert.match(await text(main),/Live Scores as of/);
   });
   await withPage(browser,{stage:'before'},{},async({page})=>{const band=await text(page.locator('#gd-band'));assert.match(band,/Not started/);assert.doesNotMatch(band,/(^| )0\.0( |$)/,'not started isn’t 0.0');});
-  await withPage(browser,{feed:'down'},{},async({page,main})=>{assert.match(await text(main),/Live scores aren’t available right now\./);const band=await text(page.locator('#gd-band'));assert.match(band,/Not available/);assert.doesNotMatch(await text(main),/(^| )0\.0( |$)/,'a failed read is never 0');assert.match(band,/in progress/);});
-  await withPage(browser,{feed:'stale'},{},async({page,w,main})=>{const mine=w.liveRead.data.games.flat().find(t=>t.id===w.me);assert.match(await text(main),/Scores are out of date\. These are from 2:31 PM ET\./);const band=await text(page.locator('#gd-band'));assert.ok(band.includes(mine.score.toFixed(1)),'the last good score stays');assert.match(band,/From 2:31 PM ET/);assert.doesNotMatch(await text(page.locator('.kit-head')),/^.*Live · as of/);});
+  await withPage(browser,{feed:'down'},{},async({page,main})=>{assert.match(await text(main),/Live scores aren’t available right now\./);const band=await text(page.locator('#gd-band'));assert.match(band,/Not available/);assert.doesNotMatch(await text(main),/(^| )0\.0( |$)/,'a failed read is never 0');assert.doesNotMatch(band,/Not started|Final/,'a failed read says nothing about the games');});
+  await withPage(browser,{feed:'stale'},{},async({page,w,main})=>{const mine=w.liveRead.data.games.flat().find(t=>t.id===w.me);assert.match(await text(main),/Scores are out of date\. These are from 2:31 PM ET\./);const band=await text(page.locator('#gd-band'));assert.ok(band.includes(mine.score.toFixed(1)),'the last good score stays');assert.match(band,/From 2:31 PM ET/);assert.doesNotMatch(await text(page.locator('.kit-head')),/\bLive\b/);});
   // a finished week: scores, benches and hindsight, and nothing about a projection or an edit
   await withPage(browser,{stage:'live'},{},async({page,main})=>{await page.selectOption('#gd-week','15');await page.locator('#gd-h-hindsight').waitFor();const t=await text(main);assert.match(t,/Best lineup, in hindsight/);assert.match(t,/Nobody could know this before kickoff/);assert.doesNotMatch(await text(page.locator('.gd-slots')),/Projected/);assert.equal(await page.locator('#gd-optimal,.gd-pick').count(),0);});
  }finally{await browser.close();}
@@ -158,7 +158,7 @@ test('A starter listed out whom nobody can replace is called a lineup violation,
 test('Injured reserve is called a lineup violation; a holdout counts, with his status shown and never as listed out',{skip},async()=>{
  const browser=await launch(),list=(w,id,status)=>w.s.injuries.rows.push({playerId:id,status,detail:null,expectedReturn:null});
  try{for(const [size,theme] of [[DESK,'light'],[PHONE,'dark'],[[320,700],'light']])await withPage(browser,{stage:'before'},{size,theme,hash:'#/game-day/lineup',change:w=>{w.punter=w.starters.find(p=>p.position==='PN');w.hold=w.starters[1];list(w,w.punter.id,'IR-R');list(w,w.hold.id,'Holdout');}},async({page,w,main,clean})=>{
-  const bad=await text(page.locator('.gd-callout.is-bad'));assert.match(bad,new RegExp(w.punter.name+' is listed on injured reserve\\. Starting him is a lineup violation'));assert.ok(!bad.includes(w.hold.name),bad);assert.match(await text(main),new RegExp('Watch\\..*'+w.hold.name+' is listed as a holdout'));await clean('listings');
+  const bad=await text(page.locator('.gd-callout.is-bad'));assert.match(bad,new RegExp(w.punter.name+' is listed on injured reserve\\. Starting him is a lineup violation'));assert.ok(!bad.includes(w.hold.name),bad);assert.match(await text(main),new RegExp('Watch .*'+w.hold.name+' is listed as a holdout'));await clean('listings');
   await page.click('#gd-optimal');const t=await text(page.getByRole('dialog'));assert.match(t,new RegExp(w.punter.name+' stays, listed on injured reserve\\. Starting him is a lineup violation'));assert.match(t,new RegExp(w.hold.name+'.{0,20} listed as a holdout'));assert.doesNotMatch(t,/holding out at nothing/);await page.keyboard.press('Escape');
   await page.evaluate(()=>{location.hash='#/game-day';});const who=main.locator('[data-player="'+w.hold.id+'"]').first();await page.locator('#gd-band').waitFor();await who.waitFor();const own=(await who.evaluate(e=>e.closest('tr,li').innerText)).replace(/\s+/g,' ');assert.ok(own.includes(w.hold.projected.toFixed(1)),own);assert.doesNotMatch(own,/Listed out/);assert.match(await page.locator('#gd-about').evaluate(e=>e.textContent),/A holdout’s counts in full/);
  });}finally{await browser.close();}
@@ -168,7 +168,7 @@ test('After a player’s notice deadline the page says it depends on when he was
  const browser=await launch();   // Sunday afternoon: 4:25 PM games had a Saturday 4:25 PM deadline, Sunday and Monday night games Saturday 8 PM
  try{for(const [size,theme] of [[DESK,'light'],[PHONE,'dark'],[[320,700],'light']])await withPage(browser,{stage:'live'},{size,theme,hash:'#/game-day/lineup'},async({page,w,clean})=>{
   const hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(w.reads.games.teams[w.out.nflTeam].kickoff*1000)),by=hour===16?'4:25':'8:00',bad=await text(page.locator('.gd-callout.is-bad'));
-  assert.match(bad,new RegExp('^Fix before kickoff\\. '+w.out.name+' is listed out\\. It’s a lineup violation if he was listed out or doubtful by Sat '+by+' PM ET; later news isn’t\\.'));assert.doesNotMatch(bad,/Starting him is/);await clean('after the deadline');
+  assert.match(bad,new RegExp('^Fix before kickoff '+w.out.name+' is listed out\\. It’s a lineup violation if he was listed out or doubtful by Sat '+by+' PM ET; later news isn’t\\.'));assert.doesNotMatch(bad,/Starting him is/);await clean('after the deadline');
   await page.click('#gd-optimal');assert.match(await text(page.getByRole('dialog')),/Replaces a starter listed out/,'replacing him is still advised');
   if(process.env.NOTICE_SHOTS){await page.keyboard.press('Escape');await page.screenshot({path:process.env.NOTICE_SHOTS+'/notice_'+size[0]+'.png'});}
  });}finally{await browser.close();}
@@ -191,7 +191,7 @@ test('MFL’s lineup changes during a draft: the changes are kept, the page says
   const out=w.starters.find(p=>p.position==='TE'),inn=w.all.find(p=>p.position==='TE'&&p.i>=18&&p.status==='active');assert.ok(!added.slice(1).join().includes(out.name));
   const team=w.reads.rosters.teams.find(t=>t.id===w.me);team.starters=team.starters.map(x=>x===out.id?inn.id:x);await update(page,w);
   await page.getByText('MFL’s lineup changed since you started.').waitFor();assert.ok((await text(staged)).includes(added[1]),'the change is still here');await clean('changed on MFL');
-  await page.click('#gd-review');const review=dialog.filter({hasText:'Nothing has been sent.'});await review.waitFor();assert.match(await text(review),/Check these first MFL’s lineup changed after you started\. Sending this replaces it\./,'the review says it too');const listed=await text(review);assert.ok(listed.includes(inn.name)&&listed.includes(out.name),'and lists what it would undo');assert.doesNotMatch(await text(staged),/\(\+/,'no gain is claimed against a lineup the changes weren’t made on');await page.keyboard.press('Escape');
+  await page.click('#gd-review');const review=dialog.filter({hasText:'Nothing has been sent.'});await review.waitFor();assert.match(await text(review),/Check these first .*MFL’s lineup changed after you started\. Sending this replaces it\./,'the review says it too');const listed=await text(review);assert.ok(listed.includes(inn.name)&&listed.includes(out.name),'and lists what it would undo');assert.doesNotMatch(await text(staged),/\(\+/,'no gain is claimed against a lineup the changes weren’t made on');await page.keyboard.press('Escape');
   await page.click('#gd-rebase');assert.equal(await page.getByText('MFL’s lineup changed since you started.').count(),0);const after=await text(staged);assert.match(after,/^1 change not saved/);assert.ok(after.includes('In: '+added[1]+'. Out: '+added[2]+'.'),after);
   assert.ok((await text(page.locator('.gd-edit'))).includes(inn.name),'on the lineup MFL has now');assert.doesNotMatch(await text(main),/can’t be shown/);
   // the lineup stops loading: the draft is kept and the page says it can't be checked
@@ -206,7 +206,7 @@ test('a player can’t be moved once his game starts, has no kickoff time, or is
   await withPage(browser,{stage:'live'},{hash:'#/game-day/lineup'},async({page,w})=>{
    const begun=w.starters.filter(p=>w.reads.games.teams[p.nflTeam].kickoff*1000<=w.now).length;assert.equal(await page.locator('.gd-slots .gd-lock').filter({hasText:'Locked'}).count(),begun);assert.equal(await page.locator('.gd-pick').count(),18-begun);
    await page.locator('.gd-pick').first().click();const offered=await text(page.getByRole('dialog'));for(const p of w.all.filter(p=>p.status!=='active'))assert.ok(!offered.includes('Start '+p.name),p.name);await page.keyboard.press('Escape');
-   await page.locator('#gd-fold-away summary').click();const promote=page.getByRole('link',{name:/^Promote .* in Front Office$/});assert.equal(await promote.count(),2);assert.match(await promote.first().getAttribute('href'),/^#\/front-office/);
+   await page.locator('#gd-fold-taxi summary').click();assert.equal(await page.locator('#gd-fold-ir').evaluate(d=>d.open),false,'taxi and injured reserve fold on their own');assert.equal(await page.getByRole('button',{name:/^Promote /}).count(),2);
   });
   const w0=gameDayWeek({stage:'before'}),club=w0.starters[3].nflTeam;
   await withPage(browser,{stage:'before'},{hash:'#/game-day/lineup'},async({page,w})=>{
@@ -214,6 +214,41 @@ test('a player can’t be moved once his game starts, has no kickoff time, or is
    const row=page.locator('.gd-slots tbody tr').filter({hasText:w.starters[3].name}).first();assert.match(await text(row),/time not set/);assert.match(await text(row),/Can’t confirm/);assert.equal(await row.locator('.gd-pick').count(),0);
   });
  }finally{await browser.close();}
+});
+
+test('a taxi call-up opens over the lineup, says what it would do, keeps unsaved lineup changes, and starts nobody',{skip},async()=>{
+ const browser=await launch();
+ try{for(const [size,theme] of [[DESK,'light'],[PHONE,'dark'],[[320,700],'light']])await withPage(browser,{stage:'before',opponents:2},{size,theme,hash:'#/game-day/lineup',pressed:1},async({page,w,clean})=>{
+  await optimal(page);const staged=page.locator('.gd-staged'),draft=await text(staged),dialog=page.getByRole('dialog'),man=w.all.find(p=>p.status==='taxi');
+  await page.locator('#gd-fold-taxi summary').click();const open=page.getByRole('button',{name:'Promote '+man.name,exact:true});await open.click();
+  const said=await text(dialog);for(const label of ['This call-up','Call-ups left','Active roster','Cap room','Week '+w.week])assert.ok(said.includes(label),label+': '+said);
+  assert.match(said,/A promotion never starts him\./);assert.match(said,/Your \d+ unsaved lineup changes? stays? as (it is|they are)\. Discarding lineup changes later does not undo this promotion\./);assert.match(said,new RegExp('To start in Week '+w.week+' he has to be promoted before his game'));
+  assert.match(await page.evaluate(()=>location.hash),/^#\/game-day\/lineup/,'still on Game Day');await clean('Promote');
+  await dialog.getByRole('button',{name:'Close',exact:true}).click();assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'Promote '+man.name,'focus goes back');assert.equal(await text(staged),draft);
+  await open.click();await dialog.getByRole('button',{name:'Promote',exact:true}).click();await page.getByRole('button',{name:'Submit lineup'}).click();await page.getByText('Sending is turned off in this version. Nothing was sent.').first().waitFor();   // the made-up league names every last step this way
+  assert.deepEqual((await page.evaluate(()=>window.asked)).at(-1),['roster_move',{playerId:man.id,move:'from_taxi'}]);await dialog.getByRole('button',{name:'Close',exact:true}).last().click();
+  assert.equal(await text(staged),draft,'the lineup draft is as it was');assert.equal(await page.locator('#gd-h-lineup').locator('xpath=ancestor::section[1]').locator('[data-player="'+man.id+'"]').count(),0,'he isn’t in the lineup');
+ });}finally{await browser.close();}
+});
+
+test('an alert opens the lineup at the spot that needs fixing, and Weeks Ahead has its own address',{skip},async()=>{
+ const browser=await launch();
+ try{for(const size of [DESK,PHONE])await withPage(browser,{stage:'before',opponents:2},{size,hash:'#/game-day/lineup/fix'},async({page,w})=>{
+  await page.waitForFunction(()=>document.activeElement.id.startsWith('gd-slot-'));const label=await page.evaluate(()=>document.activeElement.getAttribute('aria-label'));assert.ok(label.includes(w.out.name),label+' should be '+w.out.name);
+  assert.ok(await page.evaluate(()=>{const r=document.activeElement.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;}),'it is on screen');
+  await page.evaluate(()=>{location.hash='#/game-day/lineup/ahead';});await page.locator('#gd-h-ahead').waitFor();
+ });
+ await withPage(browser,{stage:'before'},{hash:'#/game-day/lineup/fix',change:w=>{const t=w.reads.rosters.teams.find(t=>t.id===w.me);t.starters=t.starters.filter(x=>x!==w.starters[0].id);}},async({page})=>{
+  await page.waitForFunction(()=>document.activeElement.id.startsWith('gd-slot-'));assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Choose','an empty spot comes first');
+ });}finally{await browser.close();}
+});
+
+test('the Lineup tab keeps the scores, each with its team’s name, and the next kickoff in view',{skip},async()=>{
+ const browser=await launch();
+ try{for(const size of [DESK,[1024,800],PHONE])await withPage(browser,{opponents:2},{size,hash:'#/game-day/lineup'},async({page,w,clean})=>{
+  const pin=page.locator('.gd-pin-in');assert.equal(await pin.isVisible(),false);await page.evaluate(()=>scrollTo(0,900));await pin.waitFor();
+  const said=await text(pin),mine=w.liveRead.data.games.flat().find(t=>t.id===w.me);assert.ok(said.includes(mine.score.toFixed(1)),said);assert.match(said,/Next kickoff|All starters locked/);assert.equal(await pin.getByRole('img').count()>=3,true);await clean('the strip on Lineup');
+ });}finally{await browser.close();}
 });
 
 test('Scoreboard: 12 teams in order, the week’s All-Play, each team’s starters with locks, games and divisions; and by keyboard',{skip},async()=>{
@@ -244,7 +279,7 @@ test('Prime Time and Weeks Ahead: who is on the field, both teams’ units, a co
 });
 
 // ---- a later week's lineup ----
-const AHEAD='#/game-day/lineup',ahead=async(page,k,week=null)=>{await k('gd-tab:ahead').click();if(week)await k('gd-ahead:'+week).click();await page.locator('#gd-h-later').waitFor();};
+const AHEAD='#/game-day/lineup',ahead=async(page,k,week=null)=>{await k('gd-tab:ahead').click();if(week)await k('gd-ahead:'+week).click();await page.click('#gd-set-week');await page.locator('#gd-h-later').waitFor();};
 const chosen=page=>page.locator('.gd-edit .fo-player');
 test('a later week starts empty when MFL has no lineup for it, and this week’s is copied only by the button',{skip},async()=>{
  const browser=await launch();
@@ -268,10 +303,10 @@ test('each week has its own draft: this week’s and a later week’s never mix,
  try{await withPage(browser,{opponents:2},{hash:AHEAD},async({page,w,main,k})=>{
   const staged=page.locator('.gd-staged'),week=w.week+1;await optimal(page);const now=await text(staged);assert.match(now,/^2 changes not saved/);
   await ahead(page,k,week);assert.equal(await staged.count(),0,'nothing is waiting for the later week');assert.match(await text(main),new RegExp('Not saved yet: Week '+w.week+', 2 changes\\.'));
-  await page.click('#gd-copy');const copied=await chosen(page).allInnerTexts();assert.ok(!copied.includes(w.strong.name),'the copy is MFL’s lineup, not the unsaved changes');const later=await text(staged);assert.match(await text(k('gd-ahead:'+week)),/changes not saved/);
-  await k('gd-ahead:'+(week+1)).click();assert.equal(await chosen(page).count(),0,'and another later week is still empty');await k('gd-open-week:'+w.week).click();assert.equal(await text(staged),now,'this week’s changes are as they were');
+  await page.click('#gd-copy');const copied=await chosen(page).allInnerTexts();assert.ok(!copied.includes(w.strong.name),'the copy is MFL’s lineup, not the unsaved changes');const later=await text(staged);await k('gd-tab:ahead').click();assert.match(await text(k('gd-ahead:'+week)),/changes not saved/);
+  await ahead(page,k,week+1);assert.equal(await chosen(page).count(),0,'and another later week is still empty');await k('gd-open-week:'+w.week).click();assert.equal(await text(staged),now,'this week’s changes are as they were');
   assert.match(await text(main),new RegExp('Not saved yet: Week '+week+', \\d+ changes'));await k('gd-open-week:'+week).click();assert.equal(await text(staged),later);
-  await page.click('#gd-discard');await page.getByRole('dialog').getByRole('button',{name:'Discard',exact:true}).click();assert.equal(await staged.count(),0);await k('gd-tab:week').click();assert.equal(await text(staged),now,'discarding one keeps the other');
+  await page.click('#gd-discard');await page.getByRole('dialog').getByRole('button',{name:'Discard',exact:true}).click();assert.equal(await staged.count(),0);await page.selectOption('#gd-week',String(w.week));assert.equal(await text(staged),now,'discarding one keeps the other');
  });}finally{await browser.close();}
 });
 test('a later week MFL already has a lineup for starts from that one; Optimal uses that week’s projections, or says there are none',{skip},async()=>{
@@ -283,7 +318,7 @@ test('a later week MFL already has a lineup for starts from that one; Optimal us
    // the most points for a DL spot by that week's numbers: the page has to use them, and they run the other way from this week's
    await page.click('#gd-optimal');await page.getByRole('dialog').getByRole('button',{name:/^Add \d+ changes? to my draft$/}).click();const kept=new Set(await page.locator('.gd-edit [data-player]').evaluateAll(l=>l.map(e=>e.dataset.player))),proj=w.byWeek.projections[week].players;
    const qbs=w.all.filter(p=>p.position==='QB'&&p.status==='active'&&p.bye!==week).sort((a,b)=>proj[b.id]-proj[a.id]);assert.ok(kept.has(qbs[0].id));const shown=await text(main);for(const id of kept)if(proj[id]!=null)assert.ok(shown.includes(proj[id].toFixed(1)));await clean('optimal');
-   await k('gd-ahead:'+(week+1)).click();assert.match(await text(main),new RegExp('Week '+(week+1)+' projections aren’t available, so Optimal Lineup is off'));assert.ok(await page.locator('#gd-optimal').isDisabled());await page.click('#gd-copy');assert.doesNotMatch(await text(page.locator('.gd-edit')),/\d\d\.\d\D*Change/,'no number from another week');
+   await ahead(page,k,week+1);assert.match(await text(main),new RegExp('Week '+(week+1)+' projections aren’t available, so Optimal Lineup is off'));assert.ok(await page.locator('#gd-optimal').isDisabled());await page.click('#gd-copy');assert.doesNotMatch(await text(page.locator('.gd-edit')),/\d\d\.\d\D*Change/,'no number from another week');
   });
  }finally{await browser.close();}
 });
@@ -328,7 +363,7 @@ test('hindsight: a player who changed NFL teams midseason counts by the team he 
   },look=(off,weeks,run,score=false)=>withPage(browser,{},{hash:'#/game-day/lineup',change:setUp(off,weeks,score)},async p=>{await p.page.selectOption('#gd-week','10');const box=p.page.locator('.gd-sec').filter({has:p.page.locator('#gd-h-hindsight')});await box.waitFor();await run({...p,box});});
   const moved=[[8,'BUF'],[9,'BUF'],[11,'BUF'],[13,'DEN']];
   await look('BUF',moved,async({box,w,clean})=>{await box.getByText('Best possible').waitFor();const t=await text(box);assert.equal(await listed(box,w),0,'Buffalo was off, so he couldn’t have started, though Denver played');assert.doesNotMatch(t,/couldn’t be settled/);await clean('hindsight');});
-  await look('DEN',moved,async({box,w})=>{await box.getByText('Best possible').waitFor();const t=await text(box);assert.equal(await listed(box,w),1,'Buffalo played, so he could have started for 0 points in place of -5.0, though Denver was off');assert.match(t,/No score recorded/);});
+  await look('DEN',moved,async({box,w})=>{await box.getByText('Best possible').waitFor();const t=await text(box);assert.equal(await listed(box,w),1,'Buffalo played, so he could have started for 0 points in place of -5.0, though Denver was off');assert.match(t,/\(no score\)/);});
   await look('BUF',[[8,'BUF'],[11,'DEN']],async({box,w,clean})=>{await box.getByText(/couldn’t be settled/).waitFor();assert.ok((await text(box)).includes('It couldn’t be settled whether '+spare(w).name+' had a game that week'));assert.doesNotMatch(await text(box),/Best possible/);await clean('unsettled');});
   // the league recorded a score for him that week: he played, whatever the byes say
   await look('BUF',null,async({box,w})=>{await box.getByText('Best possible').waitFor();assert.equal(await listed(box,w),1);},true);

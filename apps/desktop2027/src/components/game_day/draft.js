@@ -29,6 +29,8 @@ const idsOf=slots=>Object.values(slots).filter(Boolean);
 export function editing(model,id,{canSetLater=false}={}){
  const ctx=contextOf(model,id),team=model.team(id);if(!ctx)return null;
  const seats=placed(team),gone=model.later?team.starterIds.filter(x=>!team.lines.has(x)):[];if(seats.others.length||gone.length)return {ctx,team,stuck:true,gone,may:false,slots:null,ids:team.starterIds,changes:0,finish:team.finish};
+ // a starter with no game this week adds nothing: that is known, so a change that replaces him has a known gain. No projection for anyone else stays not known
+ const own=ctx.projected;ctx.projected=x=>{const p=team.lines.get(x);return p?.state==='noGame'&&(p.bye||p.noTeam)?0:own(x);};
  const base=Object.fromEntries(seats.slots.map(s=>[s.key,s.line?.id??null])),week=model.week;let draft=drafts.get(id,week);
  if(draft&&!R.countChanges(draft)&&!R.canUndo(draft)){drafts.drop(id,week);draft=null;}
  // MFL has exactly this lineup now, sent from here or anywhere else: nothing is left to save

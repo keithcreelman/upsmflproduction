@@ -35,13 +35,16 @@ const cases = {
       await a.page.evaluate(() => { location.hash = '#/home'; }); await a.page.locator('#home-alerts').waitFor(); await a.end();
     }
   },
-  'starters listed Out and Doubtful: the same people on Home, in the header’s count and on Game Day': async (b) => {
+  // GV1-Q1 (December 18): Doubtful is a strong warning, counted only when a league rule needs a change. None does until he misses the game.
+  'starters listed Out and Doubtful: the same people on Home, in the header’s count and on Game Day, and only Out is counted': async (b) => {
     for (const width of [1440, 375, 320]) {
       const a = await visit(b, { change: (L) => { legal(L); L.hurt = { [L.starters[2]]: 'Out', [L.starters[5]]: 'Doubtful', [L.starters[7]]: 'Questionable' }; }, width, theme: width === 375 ? 'light' : 'dark' }), home = await a.home();
-      const card = await a.page.locator('.hupdate.is-required').innerText(); assert.match(card, /2 starters listed (out or doubtful|doubtful or out) in Week 16/); const said = [...card.matchAll(/([^,\n]+?) \((out|doubtful)\)/g)].map((m) => `${m[1].trim()} is listed ${m[2]}.`); assert.equal(said.length, 2, card); assert.doesNotMatch(home, /No actions required/);
+      const card = await a.page.locator('.hupdate.is-required').innerText(); assert.match(card, /1 starter listed out in Week 16/); const out = /([^,\n]+?) \(out\)/.exec(card)[1].trim();
+      assert.doesNotMatch(home, /No actions required/);
       if (await a.button.isVisible()) assert.equal(await a.button.getAttribute('aria-label'), 'Alerts, 1 action required'); assert.deepEqual(await runAxe(a.page, tools.axeSource), []);
       if (process.env.ALERT_SHOTS) await a.page.screenshot({ path: `${process.env.ALERT_SHOTS}/home_out_${width}.png` });
-      await a.page.locator('.hupdate.is-required').getByRole('link', { name: 'Set lineup' }).click(); await a.page.locator('.gd-callout.is-bad').waitFor(); const there = await a.page.locator('.gd-callout.is-bad').innerText(); for (const x of said) assert.ok(there.includes(x), `${x} — ${there}`); assert.equal(there.match(/is listed (out|doubtful)/g).length, 2);
+      await a.page.locator('.hupdate.is-required').getByRole('link', { name: 'Set lineup' }).click(); await a.page.locator('.gd-callout.is-bad').waitFor(); const bad = await a.page.locator('.gd-callout.is-bad').innerText(), strong = await a.page.locator('.gd-callout.is-strong').innerText();
+      assert.ok(bad.includes(`${out} is listed out.`), bad); assert.doesNotMatch(bad, /doubtful\./); assert.match(strong, /is listed doubtful\./);
       await a.page.evaluate(() => { location.hash = '#/home'; }); await a.page.locator('#home-alerts').waitFor(); await a.end();
     }
   },
