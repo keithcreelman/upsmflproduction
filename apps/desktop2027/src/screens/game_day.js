@@ -1,8 +1,7 @@
 import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
 import {VerifiedGameDay,GAME_DAY_SECTIONS,currentWeek} from '../components/standings/game_day_verified.js';
 import {h} from '../lib/dom.js';
-import {etClock} from '../live/when.js';
-import {gamesLine} from '../components/standings/as_of.js';
+import {Head} from '../components/game_day/head.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
 import {PageHead,SectionTabs,sectionFrom,sectionHref,viewParts,keepView} from '../components/kit/kit.js';
@@ -23,11 +22,12 @@ function recordedGameDay(snapshot,franchise){
  const active=sectionFrom(GAME_DAY_SECTIONS);let state={week:currentWeek(snapshot),opponent:null,mode:'lineups',tab:'week',pos:'All',show:'mine',view:'All teams',sort:'points',open:null,...chosen.get(franchise.id)};
  const asked=/^week-(\d+)$/.exec(viewParts()[0]??'')?.[1];if(asked)state.week=Number(asked);
  const heading=h('h2',{id:'gd-heading',tabindex:'-1',class:'sr-only'},active),body=h('section',{class:'fo-panel',id:'gd-body','aria-labelledby':'gd-heading'});
- const set=(change,focus)=>{state={...state,...change};chosen.set(franchise.id,state);if('week' in change)keepView('game-day',active,'week-'+state.week);draw();if(focus)(find(focus)??find('gd-week'))?.focus();};
+ const set=(change,focus)=>{state={...state,...change};chosen.set(franchise.id,state);if('week' in change)keepView('game-day',active,'week-'+state.week);draw();if(focus)(find(focus)??document.getElementById('gd-week'))?.focus();};
  const find=key=>body.querySelector('[id="'+CSS.escape(key)+'"]:not([disabled]),[data-fk="'+CSS.escape(key)+'"]:not([disabled])');
- function draw(){body.replaceChildren(heading,VerifiedGameDay(snapshot,franchise.id,active,state,set));}
+ const head=Head();
+ function draw(){body.replaceChildren(heading,VerifiedGameDay(snapshot,franchise.id,active,state,set,head));}
  draw();
- return h('div',{class:'pg research-page gd-page'},PageHead({title:'Game Day',stamp:snapshot.live?.week?(snapshot.notUpdated?.week?'Scores last read at ':active==='Playoffs'||active==='Lineup'?'This week’s scores as of ':'Live · as of ')+etClock(snapshot.live.week):gamesLine(snapshot)}),SectionTabs({area:'game-day',label:'Game Day sections',sections:GAME_DAY_SECTIONS,active}),body);
+ return h('div',{class:'pg research-page gd-page'},head.node,SectionTabs({area:'game-day',label:'Game Day sections',sections:GAME_DAY_SECTIONS,active}),body);
 }
 export const gameDayScreen=defineScreen({id:'game-day',title:'Game Day',destination:'Game Day',tier: 'simulated',render:({franchise,scenario})=>{
  if(LOCAL_STANDINGS?.playerScores?.lineups)return recordedGameDay(LOCAL_STANDINGS,franchise);

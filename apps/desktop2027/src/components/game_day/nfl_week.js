@@ -1,7 +1,7 @@
 // The week's NFL games, and one game's box score with UPS points beside it. Scores, records, clocks and who has the ball come from ESPN; UPS points come from MFL.
 // Without ESPN's games the page falls back to what MFL's kickoff list says, and never fills in a score.
 import {h} from '../../lib/dom.js';
-import {openDialog} from '../dialog/dialog.js';
+import {openWindow} from './window.js';
 import {StatePanel} from '../state/state.js';
 import {FromRead} from '../kit/kit.js';
 import {liveRead} from '../kit/act.js';
@@ -13,10 +13,10 @@ import {nflGames,kickoffText} from './week_model.js';
 import {Section,Points,Mark,minutesLeft,none} from './bits.js';
 const startersIn=(model,id,codes)=>{const t=model.team(id);return (t?.starterIds??[]).map(x=>t.lines.get(x)).filter(p=>p&&codes.includes(p.team)).sort((a,b)=>(b.points??-Infinity)-(a.points??-Infinity));};
 const asOf=at=>at===null?'an earlier score, time not known':'as of '+etClock(at);
-/** Whose starters are in a game: yours by name with their points, the opponent's counted. */
+/** Whose starters are in a game, counted: "2 mine · 1" and the opponent's mark. Yours are named for a screen reader; their points are in the box score. */
 function Who_(model,ids,codes){
  if(model.final)return null;const [mine,...others]=ids.map(id=>({id,list:startersIn(model,id,codes)}));
- return [mine?.list.length?h('ul',{class:'gd-nfl-mine','aria-label':'Your starters'},mine.list.map(p=>h('li',null,h('span',null,p.name),p.points===null?null:Points(p)))):null,others.some(o=>o.list.length)?h('small',null,others.filter(o=>o.list.length).map(o=>o.list.length+' '+fname(o.id)).join(' · ')):null];
+ return h('small',{class:'gd-nfl-who'},h('span',{title:mine?.list.map(p=>p.name).join(', ')||null},(mine?.list.length??0)+' mine',mine?.list.length?h('span',{class:'sr-only'},': '+mine.list.map(p=>p.name).join(', ')):null),others.map(o=>[' · '+o.list.length+' ',Mark(o.id)]));
 }
 /** ids: your team, then the opponent. board: the ESPN read. results: the NFL schedule read, for a final score when ESPN isn't here. */
 export function NflGames({model,ids,board=null,results=null,all,onAll}){
@@ -24,12 +24,12 @@ export function NflGames({model,ids,board=null,results=null,all,onAll}){
  const every=all||model.final,codes=g=>[g.away.code,g.home.code],has=g=>ids.some(id=>startersIn(model,id,codes(g)).length);
  const side=(g,t)=>h('div',null,h('b',null,t.code),t.record?h('small',null,t.record):null,ballTag(data,{team:t.code,pos:'QB'},model.now)==='has ball'?h('span',{class:'gd-ball'},'has ball'):null,t.score===null||g.state==='pre'?null:h('b',{class:'num'},String(t.score)));
  const card=g=>{const s=gameStands(g),begun=s.state==='final'||s.state==='on';return h('li',{'data-game':g.id},side(g,g.away),side(g,g.home),h('span',{class:'gd-game'+(s.state==='on'?' is-on':'')},[s.words??(g.kickoff===null?'Time not set':kickoffText(g.kickoff)),s.state==='final'?null:g.network,oldGame(data,g,model.now)?asOf(data.readAt):null].filter(Boolean).join(' · ')),
-  Who_(model,ids,codes(g)),begun?h('button',{type:'button',class:'ubtn sm','data-fk':'gd-box:'+g.id,'aria-label':'Box score, '+g.away.code+' at '+g.home.code,on:{click:e=>openBox({model,ids,game:g,opener:e.currentTarget})}},'Box score'):null);};
+  Who_(model,ids,codes(g)),begun?h('button',{type:'button',class:'gd-link','data-fk':'gd-box:'+g.id,'aria-label':'Box score, '+g.away.code+' at '+g.home.code,on:{click:e=>openBox({model,ids,game:g,opener:e.currentTarget})}},'Box score'):null);};
  const plain=g=>{const r=results?.byTeam?.[g.home]?.find(x=>x.week===model.week)??null,end=r?.final&&r.us!=null&&r.them!=null?r:null;
   return h('li',null,h('div',null,h('b',null,g.away),end?h('b',{class:'num'},String(end.them)):null),h('div',null,h('b',null,g.home),end?h('b',{class:'num'},String(end.us)):null),
    h('span',{class:g.state==='started'?'gd-game is-on':'gd-game'},end||g.state==='final'?'Final':g.state==='over'?'Clock at 0:00':g.state==='started'?g.secondsLeft===null?'Started':minutesLeft(g.secondsLeft):g.kickoff===null?'Time not set':kickoffText(g.kickoff)),Who_(model,ids,[g.away,g.home]));};
  const list=data?data.games.filter(g=>every||has(g)).sort((a,b)=>(a.kickoff??Infinity)-(b.kickoff??Infinity)||(a.away.code<b.away.code?-1:1)):fallback;
- return Section({id:'nfl',title:'NFL games',note:model.final?'Week '+model.week:h('button',{type:'button',class:'ubtn sm','data-fk':'gd-nfl-all','aria-pressed':String(all),on:{click:onAll}},'All games')},
+ return Section({id:'nfl',title:'NFL games',note:model.final?'Week '+model.week:h('button',{type:'button',class:'gd-link','data-fk':'gd-nfl-all',on:{click:onAll}},all?'Only our starters’ games':'Show all '+(data?data.games.length:nflGames(model,ids,{all:true}).length)+' games')},
   list.length?h('ul',{class:'gd-nfl'},list.map(data?card:plain)):h('p',{class:'gd-soft'},'No starters in this week’s NFL games.'),
   h('p',{class:'gd-soft'},data?'NFL scores, clocks and records: ESPN'+(data.readAt?', read at '+etClock(data.readAt):'')+(board.state==='stale'?'. They couldn’t be refreshed':'')+'. ':'ESPN’s scores and box scores aren’t available right now. ',h('a',{href:MFL_PAGES.scoring.href,target:'_blank',rel:'noopener noreferrer'},'Live scoring on MFL',h('span',{class:'sr-only'},' (opens a new tab)'))));
 }
@@ -53,5 +53,5 @@ function openBox({model,ids,game,opener}){
    data.teams.map(t=>[h('h3',null,t.code),t.groups.length?t.groups.map(g=>[h('h4',null,g.title),table(t.code+' '+g.title.toLowerCase(),['Player','UPS points',...g.heads],g.rows.map(r=>{const u=r.id?lines.get(r.id):null;return h('tr',{class:u?.teamId===ids[0]?'is-mine':null},h('th',{scope:'row'},r.name,u?.teamId?h('small',null,fname(u.teamId)):null),h('td',null,u?u.p.points===null?none('Not available'):u.p.points.toFixed(1):none('No UPS score here')),r.stats.map(v=>h('td',null,v??none('Not available'))));}))]):h('p',{class:'gd-soft'},'No player statistics yet.')]),
    keys.length?[h('h3',null,'Team totals'),table('Team totals',['Total',...data.teams.map(t=>t.code)],keys.map(k=>h('tr',null,h('th',{scope:'row'},label(k)),data.teams.map(t=>h('td',null,total(t,k))))))]:null];
  };
- openDialog({title:game.away.code+' at '+game.home.code+', Week '+model.week,returnFocus:opener,size:'large',body:box,actions:[{label:'Close',reason:'cancel',variant:'pri'}],initial:'.udlg-f .pri'});load(false);
+ openWindow({title:game.away.code+' at '+game.home.code+', Week '+model.week,returnFocus:opener,body:box}).dialog.classList.add('is-wide');load(false);
 }

@@ -13,8 +13,8 @@ export const round=n=>Math.round(n*10)/10;
 const add=list=>list.reduce((n,v)=>n+Math.round(v*100),0)/100;
 export const GROUPS=Object.freeze(['Offense','Kicker and punter','Defense']);
 export const POSITIONS=Object.freeze(['QB','RB','WR','TE','PK','PN','DL','LB','DB']);
-/** 'Sun 4:25 PM ET', from a kickoff in seconds or milliseconds. */
-export const kickoffText=ms=>dateTimeLabel(ms).replace(/^(\w{3}) \w{3} \d+, /,(_,day)=>day+' ');
+/** 'Sun 4:25 PM', from a kickoff in seconds or milliseconds. Eastern time, as the line beside the page title says. */
+export const kickoffText=ms=>dateTimeLabel(ms).replace(/^(\w{3}) \w{3} \d+, /,(_,day)=>day+' ').replace(/ ET$/,'');
 const FULL=3600,STALE_MS=3*60*1000;
 
 /**
@@ -109,10 +109,10 @@ export function against(model,id,key='points'){
 /** The league's 18 spots with the group and note each is shown under. The keys are the lineup rules' own (s0 to s17). */
 export const SPOTS=arrangeStarters([]).slots.map(({key,group,slot,allowed,note})=>({key,group,slot,allowed,note}));
 const seated=(slots,others)=>({slots,others});
-/** Starters in the league's spots. Earlier kickoffs take the one-position spots, so Flex and Superflex stay with the later games. */
+/** Starters in the league's spots, the same kickoff in name order. Earlier kickoffs take the one-position spots, so Flex and Superflex stay with the later games. */
 export function placed(team,ids=team.starterIds){
  if(!ids)return null;
- const lines=ids.map(id=>team.lines.get(id)).filter(Boolean),{slots,unplaced}=arrangeByKickoff(lines,id=>team.lines.get(id).kickoff);
+ const lines=ids.map(id=>team.lines.get(id)).filter(Boolean).sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0),{slots,unplaced}=arrangeByKickoff(lines,id=>team.lines.get(id).kickoff);
  return seated(SPOTS.map(s=>({...s,line:team.lines.get(slots[s.key])??null})),unplaced.map(id=>team.lines.get(id)));
 }
 /** For a finished week the best scores take the one-position spots, as the league's results read. */

@@ -2,7 +2,7 @@
 // The editor, the rules and the review are the same as this week's; the draft is that week's own.
 import {h} from '../../lib/dom.js';
 import {Button} from '../controls/controls.js';
-import {openDialog} from '../dialog/dialog.js';
+import {openWindow} from './window.js';
 import {FromRead} from '../kit/kit.js';
 import {session} from '../kit/act.js';
 import {announce,releaseAnnouncement} from '../../core/announcer.js';
@@ -36,16 +36,16 @@ export function LaterWeek({id,week,model,edit,rosters,answers,pos,filter,size,al
  if(edit.stuck){const names=edit.gone.map(x=>model.index?.byId.get(x)?.name??'MFL player '+x);return only(warn(h('p',null,h('b',null,'This week can’t be set here. '),names.length?'MFL’s Week '+week+' lineup has '+names.join(', ')+', who '+(names.length===1?'isn’t':'aren’t')+' on your roster anymore.':'MFL’s Week '+week+' lineup couldn’t be matched to its spots.',' Set it on MFL.')));}
  const none=!edit.ctx.submitted.length,mineNow=rosters.teams?.find(t=>t.id===id)?.starters??null,say=text=>{releaseAnnouncement('gd-draft');announce('gd-draft',text);};
  const copy=opener=>{const r=edit.copy(from,mineNow);
-  if(!r.n){openDialog({title:'Nobody to copy',returnFocus:opener,body:h('p',null,'Nobody in your Week '+from+' lineup can start in Week '+week+'.'),actions:[{label:'Close',reason:'cancel'}]});return;}
+  if(!r.n){openWindow({title:'Nobody to copy',returnFocus:opener,body:h('p',null,'Nobody in your Week '+from+' lineup can start in Week '+week+'.')});return;}
   say('Week '+from+' lineup copied to your Week '+week+' draft.'+(r.left.length?' Left out: '+r.left.map(x=>x.text).join('; ')+'.':'')+' Nothing is sent.');redraw('gd-copy');};
  const off=!rosters.laterWeeks?'Later weeks can’t be set here right now.':list.state!=='ready'?'MFL’s Week '+week+' lineup couldn’t be read again, so changes are off.':null;
  const pick=edit.may?(s,line,opener)=>PickDialog({model,edit,slot:s,line,opener,allowed,notes:null,redraw}):null;
  const top=[off?warn(h('p',null,off),list.state!=='ready'?Button({id:'gd-later-again',label:'Try again',variant:'sm',onClick:retry}):null):null,
   edit.may||edit.ctx.submitted.length?null:said('MFL shows no Week '+week+' lineup from you.'),
-  edit.may?h('div',{class:'gd-callout gd-copy'},h('p',null,none?'MFL shows no Week '+week+' lineup from you, so it starts empty.':'This is the Week '+week+' lineup MFL has.',mineNow?.length?' A copy uses the Week '+from+' lineup MFL has, and leaves out anyone who can’t start.':' Your Week '+from+' lineup isn’t set or couldn’t be read, so there is nothing to copy.'),
-   mineNow?.length?Button({id:'gd-copy',label:'Copy my Week '+from+' lineup',onClick:e=>copy(e.currentTarget)}):null):null,
+  edit.may?h('div',{class:'gd-callout gd-copy'},h('p',null,none?h('b',null,'MFL shows no Week '+week+' lineup from you, so it starts empty.'):'This is the Week '+week+' lineup MFL has.',mineNow?.length?' A copy uses the Week '+from+' lineup MFL has, and leaves out anyone who can’t start.':' Your Week '+from+' lineup isn’t set or couldn’t be read, so there is nothing to copy.'),
+   mineNow?.length?Button({id:'gd-copy',label:'Copy my Week '+from+' lineup',variant:'pri',onClick:e=>copy(e.currentTarget)}):null):null,
   edit.copied?.left.length?warn(h('p',null,h('b',null,'Left out of the copy: '),edit.copied.left.map(x=>x.text).join('; ')+'.')):null];
  if(!edit.may&&!edit.ctx.submitted.length)return [Section({id:'later',title},top)];
- return [h('div',{class:'gd-split'},Section({id:'later',title,note:'Injury codes are today’s'},top,[Tools({model,edit,redraw}),Callouts({model,id,edit,redraw,retry}),filter,
+ return [h('div',{class:'gd-split'},Section({id:'later',title,note:'Its own draft. Injury codes are today’s'},top,[Tools({model,edit,redraw}),Callouts({model,id,edit,redraw,retry}),filter,
    Lineup({model,mine:edit.team,edit,pos,size,allowed,folded,onPick:pick})]),NotStarting({model,team:edit.team,edit,pos,folds,allowed,notes:null,redraw}))];
 }
