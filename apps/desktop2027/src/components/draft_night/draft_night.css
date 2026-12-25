@@ -183,6 +183,7 @@
 .dn-sq { display: flex; gap: calc(var(--dn-u) * 4); }
 .dn-sq i { flex: 1; min-width: 0; max-width: calc(var(--dn-u) * 80); height: calc(var(--dn-u) * 44); background: var(--ups-color-border-header); }
 .dn-sq .is-on { background: var(--dn-quiet); }
+.ups-theme-hc .dn-sq i:not(.is-on) { background: none; box-shadow: inset 0 0 0 calc(var(--dn-u) * 1) var(--dn-rule); }
 .is-now .dn-sq .is-on { background: var(--dn-accent); }
 .dn-sq .is-out { background: none; box-shadow: inset 0 0 0 calc(var(--dn-u) * 2) var(--dn-rule); }
 .dn-vf dt { font-family: var(--ups-font-display); font-weight: var(--ups-weight-bold); font-size: var(--dn-f24); letter-spacing: calc(1em * .1); text-transform: uppercase; color: var(--dn-quiet); }
