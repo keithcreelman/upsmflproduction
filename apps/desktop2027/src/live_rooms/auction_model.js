@@ -91,38 +91,49 @@ export function auctionFrom({board,own=null,team,now,who,holds=[],ahead=[],newer
 /** A salary that isn't on record is never counted as nothing: there is no maximum until it is, and the page says whose it is. */
 const missingSalary=(room,who)=>{const names=(room.unpriced??[]).map(id=>who.get(id)?.name??'a player whose name isn’t listed');return (names.length?'No salary on record for '+names.join(', '):'A salary on your roster isn’t on record')+', so your maximum can’t be worked out.';};
 /** The most this team can bid on this player. The expired rookie auction has no cap ceiling, roster limit or money kept back, so there is no figure for it.
- *  to: a larger roster the owner is thinking about. Never given for the maximum itself, only for the what-if inside its details. */
-export function mostOn(room,player,who,to){
+ *  to: a larger roster the owner is thinking about. Never given for the maximum itself, only for the what-if inside its details.
+ *  ruling: an answer to the open question in money.js other than the one in force, for checking both. The page never gives one. */
+export function mostOn(room,player,who,to,ruling){
  if(room.event.id==='era'||!room.me)return null;if(!room.me.stand)return {known:false,code:'unknown',why:'Your room can’t be confirmed right now.',warn:null};
- if(room.range)return between(room,mostWith(room,room.range.high,player,who,to),mostWith(room,room.range.low,player,who,to),who);
+ if(room.range)return between(room,mostWith(room,room.range.high,player,who,to,ruling),mostWith(room,room.range.low,player,who,to,ruling),who);
  if(room.me.stand.salary===null)return {known:false,code:'unknown',why:missingSalary(room,who),warn:null};
- return mostWith(room,room.me.stand,player,who,to);
+ return mostWith(room,room.me.stand,player,who,to,ruling);
 }
-function mostWith(room,stand,player,who,to){
+function mostWith(room,stand,player,who,to,ruling){
  const held=room.mine.get(player),p=room.board.byPlayer.get(player),leads=!!p&&p.wonAt===null&&room.status(p)==='Leading';
- return mostFor(stand,{pos:who.get(player)?.pos??null,leads,current:leads?held?.leading?held.max:p.price:0,to});
+ return mostFor(stand,{pos:who.get(player)?.pos??null,leads,current:leads?held?.leading?held.max:p.price:0,to,ruling});
 }
 const usd=n=>'$'+n.toLocaleString('en-US'),at=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 /** least: with the higher figures. most: with the lower. A refusal that holds both ways is certain; anything else is a range, never one figure. */
 function between(room,least,most,who){
  if(!most.known||most.code)return most.code==='over_cap'?{...most,why:'You’re over the cap.'}:most;if(!least.code&&least.most===most.most)return least;
  const r=room.range,what=[...r.players.map(id=>(who.get(id)?.name??'A player')+'’s salary'),...r.adjusted?['Your adjustments']:[]],low=least.code?0:least.most;
- return {known:false,code:'unsure',low,high:most.most,warn:null,why:'Not certain at this moment: between '+usd(low)+' and '+usd(most.most)+'. '+what.join(' and ')+' changed between '+at(r.from)+' and '+at(r.to)+' ET, and the 2026 record doesn’t say when.'};
+ return {known:false,code:'unsure',low,high:most.most,unsure:what,warn:null,why:'Not certain at this moment: between '+usd(low)+' and '+usd(most.most)+'. '+what.join(' and ')+' changed between '+at(r.from)+' and '+at(r.to)+' ET, and the 2026 record doesn’t say when.'};
 }
 /** Why an amount can't be cleared when the maximum isn't one known figure, or null. Within the lower end of a range it is certain. */
 const notCleared=(most,amount)=>!most||most.known||most.code==='unsure'&&amount<=most.low?null:most.why;
 const K=n=>n%1000===0,asNomination=why=>why.replace('bid on him','nominate him or bid on him').replace('before you bid','before you nominate him');
+const notCertain=what=>what.join(' and ')+(what.length>1||what[0]==='Your adjustments'?' aren’t':' isn’t')+' certain at this moment.';
+/** The lowest amount that could be sent on him now: a step over his price, a step over this team's own maximum when it leads and that is known, or the opening bid. */
+const leastOn=(room,player,nominate)=>{if(nominate)return room.rules.opening;const p=room.board.byPlayer.get(player),held=room.mine.get(player);return (room.status(p)==='Leading'&&held?held.max:p.price)+room.rules.increment;};
 /**
- * The one check for every place a bid, a raise or a nomination can start: the row, the bar, the panel, the nomination page. → {code, why}, or null when it can start.
- * Released by this team while under contract: never, even if MFL let the team take the lead. A raise with no room or no spot: not now. A contract that isn't on record
- * can still be opened: the panel says to ask the commissioner first, and nothing can be submitted there.
+ * The one check for every place a bid, a raise or a nomination can start: the row, the bar, the panel, the nomination page. → {state, code, why, own}
+ *  no      nothing this team could enter would be taken: he was released under contract, the roster has no spot for him, or the lowest bid is over its maximum.
+ *  unsure  the panel opens. The record can't say whether the lowest bid fits, so it is never called a no.
+ *  yes     the panel opens. A contract that isn't on record is one of these: the panel says to ask the commissioner first, and nothing can be submitted there.
+ * own: the reason gives this team's own money, so only that team may read it. ruling: as for mostOn.
  */
-export function whyNotStart(room,{replay,player,who,nominate=false}){
- if(room.event.id!=='faa'||!room.me)return null;
- const cut=cutBlock(replay,room.me.team,player);if(cut.code==='own_cut')return {code:'own_cut',why:nominate?asNomination(cut.why):cut.why};
- const p=room.board.byPlayer.get(player);if(nominate||!takesBids(room,p)||room.status(p)!=='Leading')return null;
- const most=mostOn(room,player,who);return most?.known&&most.code?{code:most.code,why:most.why}:null;
+export function startOn(room,{replay,player,who,nominate=false,ruling}){
+ const yes={state:'yes',code:null,why:null,own:false};if(room.event.id!=='faa'||!room.me)return yes;
+ const cut=cutBlock(replay,room.me.team,player);if(cut.code==='own_cut')return {state:'no',code:'own_cut',why:nominate?asNomination(cut.why):cut.why,own:false};
+ const p=room.board.byPlayer.get(player);if(!nominate&&!takesBids(room,p))return yes;
+ const most=mostOn(room,player,who,undefined,ruling),least=leastOn(room,player,nominate);
+ if(most?.code==='unsure')return most.low>=least?yes:{state:'unsure',code:'unsure',why:'Can’t confirm now: '+notCertain(most.unsure),own:false};
+ if(!most?.known)return yes;if(most.code)return {state:'no',code:most.code,why:most.why,own:most.code==='over_cap'};
+ return most.most>=least?yes:{state:'no',code:'under_least',why:(nominate?'He opens at ':'The lowest '+(room.status(p)==='Leading'?'raise':'bid')+' is ')+usd(least)+'. The most you can bid on him is '+usd(most.most)+'.',own:true};
 }
+/** Why nothing can be started on him, {code, why}, or null when the panel opens. */
+export const whyNotStart=(room,x)=>{const s=startOn(room,x);return s.state==='no'?{code:s.code,why:s.why}:null;};
 /** Why this bid can't be made, or null. amount is the team's own maximum. */
 export function whyNotBid(room,{replay,player,amount,who}){
  const p=room.board.byPlayer.get(player);

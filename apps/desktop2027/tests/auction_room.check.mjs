@@ -3,11 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {APP} from './lib/files.mjs';
 import {pinned} from './lib/pinned.mjs';
-import {standing,mostFor} from '../src/live_rooms/money.js';
+import {standing,mostFor,LEADS_RULING} from '../src/live_rooms/money.js';
 import {AUCTION_RULES} from '../src/live_rooms/rules.js';
-import {names,auctionEvent} from '../src/live_rooms/replay.js';
-import {auctionAt,mostOn,whyNotBid,whyNotStart} from '../src/live_rooms/auction_model.js';
-import {maximumParts,tracker,dueNow,shortSpan,opensFor,eligibility,ownActivity,leadsHeld,heldBasis,roomAtOpening} from '../src/live_rooms/auction_facts.js';
+import {names,auctionEvent,cutBlock} from '../src/live_rooms/replay.js';
+import {auctionAt,mostOn,whyNotBid,whyNotStart,startOn} from '../src/live_rooms/auction_model.js';
+import {maximumParts,tracker,dueNow,shortSpan,opensFor,eligibility,ownActivity,pushedOver,pushedNote,leadsHeld,heldBasis,roomAtOpening} from '../src/live_rooms/auction_facts.js';
 import {readAuction} from '../src/live_rooms/auction_engine.js';
 import * as server from '../../../worker/src/live_rooms/money.js';
 const ROOMS=(await pinned(APP)).rooms,WHO=names(ROOMS),TEAM='0008',at=(id,t,more={})=>auctionAt({replay:ROOMS,id,team:TEAM,now:Date.parse(t),who:WHO,...more}),JUL29='2026-07-30T00:00:00Z';
@@ -161,12 +161,32 @@ test('a bid that lost is shown to the team that made it as the price it pushed t
  assert.equal(then('0005',row[0]+1).board.byPlayer.get(id).leader,row[2]);assert.equal(then('0005',row[0]+1).me.stand.leading.some(l=>l.playerId===id),false);assert.equal(then('0005',row[0]+1).me.stand.committed,then('0005',row[0]-1).me.stand.committed,'it holds none of the losing team’s money');
  const others=JSON.stringify([...then('0001',row[0]+1).board.byPlayer.get(id).steps]);assert.doesNotMatch(others,/"pushedBy":"0005"/);
 });
+test('a team’s own activity says when its pushed-up bid was over its maximum, or may have been, under either ruling, and every other bid keeps its words',()=>{
+ const pushes=ROOMS.events.faa.rows.filter(r=>r[1]!=='W'&&r[5]),said=ruling=>pushes.flatMap(r=>{const over=pushedOver({replay:ROOMS,team:r[5],player:r[3],at:r[0]*1000,price:r[4],who:WHO,ruling}),note=pushedNote(r[4],1000,over);if(!over)assert.equal(note,'MFL records only the price your bid led to: your own bid was $'+(r[4]-1000).toLocaleString('en-US')+' or $'+r[4].toLocaleString('en-US')+'.');return over?[r[5]+' '+WHO.get(r[3]).name+' '+r[4]+': '+note]:[];});
+ const was=(who,price,most)=>'0005 '+who+' '+price+': This was over your maximum of $'+most+'.',list=(taylor,most)=>[was('Lamar Jackson',42000,most),was('Dak Prescott',42000,most),was('Lamar Jackson',43000,most),taylor];
+ const may='0005 Jonathan Taylor 40000: This may have been over your maximum of $39,000. MFL records only the new price, so your own bid was $39,000 or $40,000.';
+ assert.deepEqual(said(true),list(may,'39,000'),'players a team leads count');assert.deepEqual(said(false),list(was('Jonathan Taylor',40000,'37,000'),'37,000'),'they don’t count');
+ // The page gives no ruling of its own: it says what the one in force says.
+ assert.deepEqual(said(undefined),LEADS_RULING===true?said(true):said(false));
+});
 test('one check decides where a bid, a raise or a nomination can start: a player cut under contract never, even when MFL let that team lead him',()=>{
  const now=Date.parse('2026-07-31T21:00:00Z'),room=auctionAt({replay:ROOMS,id:'faa',team:'0006',now,who:WHO}),start=(name,more={})=>whyNotStart(room,{replay:ROOMS,player:idOf(name),who:WHO,...more});
  assert.equal(room.board.byPlayer.get(idOf('Theo Johnson')).leader,'0006');assert.equal(start('Theo Johnson').code,'own_cut');assert.match(start('Theo Johnson').why,/^You released him this offseason while he was under contract, so you can’t bid on him\./);assert.match(start('Theo Johnson',{nominate:true}).why,/nominate him or bid on him/);
  assert.equal(room.board.byPlayer.get(idOf('Nick Mullens')).leader,'0006');assert.equal(start('Nick Mullens'),null);assert.equal(mostOn(room,idOf('Nick Mullens'),WHO).warn,'If you win everyone you lead, you’d have 36 players. The most is 35.');
- // Wherever it refuses, submitting is refused too: every team, every open player, four times a day.
- let n=0,cut=0;for(let t=Date.parse('2026-07-25T17:00:00Z');t<Date.parse('2026-08-05T12:00:00Z');t+=6*3600000)for(let i=1;i<=12;i++){const r=auctionAt({replay:ROOMS,id:'faa',team:String(i).padStart(4,'0'),now:t,who:WHO});
-  for(const p of r.board.open){n++;const no=whyNotStart(r,{replay:ROOMS,player:p.playerId,who:WHO});if(no){assert.ok(whyNotBid(r,{replay:ROOMS,player:p.playerId,amount:p.price+1000,who:WHO}),p.playerId);if(no.code==='own_cut')cut++;}}}
- assert.ok(n>8000&&cut>10,n+' '+cut);
+ // Both ways, for every team and every open player, four times a day, under each answer to the open question: a start is refused exactly when nothing that could be entered would be taken.
+ const seen={};let n=0;for(let t=Date.parse('2026-07-25T17:00:00Z');t<Date.parse('2026-08-05T12:00:00Z');t+=6*3600000)for(let i=1;i<=12;i++){const r=auctionAt({replay:ROOMS,id:'faa',team:String(i).padStart(4,'0'),now:t,who:WHO});
+  for(const p of r.board.open){n++;const s=startOn(r,{replay:ROOMS,player:p.playerId,who:WHO}),most=mostOn(r,p.playerId,WHO),least=p.price+1000,tries=[least,least+1000,least+5000,least+20000,most.most,most.low].filter(a=>a>=least),taken=tries.some(amount=>whyNotBid(r,{replay:ROOMS,player:p.playerId,amount,who:WHO})===null);seen[s.code??s.state]=(seen[s.code??s.state]??0)+1;
+   if(p.state!=='open')continue;if(s.state==='yes'&&cutBlock(ROOMS,r.me.team,p.playerId).ok)assert.ok(taken,r.me.team+' '+WHO.get(p.playerId).name);if(s.state!=='yes')assert.equal(taken,false,r.me.team+' '+WHO.get(p.playerId).name+' '+s.code);if(s.state==='unsure'){assert.equal(most.code,'unsure');assert.match(s.why,/^Can’t confirm now: .* certain at this moment\.$/);assert.doesNotMatch(s.why,/\$/);}}}
+ assert.ok(n>8000);for(const code of ['own_cut','roster_full','over_if_all_won','under_least','unsure','yes'])assert.ok(seen[code]>5,code+' '+seen[code]);
+});
+test('why a bid can’t start: the roster, the players a team leads, and the lowest bid, each with its reason, and gone the moment it no longer holds',()=>{
+ // A room as the server gives it, so the roster and the money can move while the board stays as it was.
+ const now=Date.parse('2026-07-31T21:00:00Z'),plain=auctionAt({replay:ROOMS,id:'faa',team:'0006',now,who:WHO}),him=plain.board.open.find(p=>p.leader!=='0006'&&p.price===1000&&cutBlock(ROOMS,'0006',p.playerId).ok),start=(stand,ruling)=>startOn({...plain,range:null,me:{...plain.me,stand:{...plain.me.stand,...stand}}},{replay:ROOMS,player:him.playerId,who:WHO,ruling});
+ const roomy={size:27,withLeads:27,available:50000},counts={counts:{QB:3,RB:4,WR:5,TE:2,DL:3,LB:4,DB:3,PK:1,PN:2},countsIfWon:{QB:3,RB:4,WR:5,TE:2,DL:3,LB:4,DB:3,PK:1,PN:2}};
+ assert.equal(start({...roomy,...counts}).state,'yes');
+ const full=start({...roomy,...counts,size:35,withLeads:35});assert.deepEqual([full.state,full.code,full.own],['no','roster_full',false]);assert.match(full.why,/full at 35/);assert.equal(start({...roomy,...counts,size:34,withLeads:34}).state,'yes','a spot freed');
+ // 34 players and leading one: refused while a lead counts, and not when it is ruled that it doesn't.
+ const past=[undefined,true,false].map(r=>start({...roomy,...counts,size:34,withLeads:35},r));assert.deepEqual(past.map(s=>s.code),['over_if_all_won','over_if_all_won',null]);assert.match(past[0].why,/you’d have 36 players/);assert.deepEqual([past[2].state,past[0].own],['yes',false]);
+ const poor=start({...roomy,...counts,available:1000});assert.deepEqual([poor.state,poor.code,poor.own],['no','under_least',true]);assert.equal(poor.why,'The lowest bid is $2,000. The most you can bid on him is $1,000.');assert.equal(start({...roomy,...counts,available:2000}).state,'yes');
+ const nominate=startOn({...plain,range:null,me:{...plain.me,stand:{...plain.me.stand,...roomy,...counts,available:0}}},{replay:ROOMS,player:ROOMS.faa.free.find(id=>cutBlock(ROOMS,'0006',id).ok&&WHO.get(id)?.pos),who:WHO,nominate:true});assert.equal(nominate.why,'He opens at $1,000. The most you can bid on him is $0.');
 });

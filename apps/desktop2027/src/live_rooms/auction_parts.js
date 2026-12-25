@@ -11,7 +11,7 @@ import {plural,moneyExact,weekdayDateLabel} from '../format/index.js';
 import {sectionHref} from '../components/kit/kit.js';
 import {etDay,etClock} from '../live/when.js';
 import {when,practiceTag} from './room_kit.js';
-import {shortSpan,dueNow,tracker,maximumParts,ownActivity,leadsHeld,heldBasis,roomAtOpening} from './auction_facts.js';
+import {shortSpan,dueNow,tracker,maximumParts,ownActivity,pushedOver,pushedNote,leadsHeld,heldBasis,roomAtOpening} from './auction_facts.js';
 import {takesBids} from './auction_model.js';
 const fname=id=>franchiseById(id).name,team=id=>FranchiseCell({franchise:franchiseById(id)}),muted=(t,cls='')=>h('span',{class:('muted '+cls).trim()},t);
 const clock=ms=>etClock(ms,ms).replace(':00 ',' ').replace(/^12 PM ET$/,'noon ET').replace(/^12 AM ET$/,'midnight ET'),dayName=d=>weekdayDateLabel(d).replace(/, \d{4}$/,'').replace(',',''),day=ms=>dayName(etDay(ms));
@@ -125,12 +125,12 @@ export const HOLD_RULE='Your private maximum counts in full on every auction whe
 export function MaximumCard(c){
  const id=c.selected(),most=id?c.most(id):null,known=!!most?.known&&c.known(),range=rangeOf(c,most),why=!id?'Choose a player on the board to see your maximum for him.':range?most.why:!known?'Affordability: Not verified. '+(c.waiting().length?'Something you sent isn’t confirmed yet.':most?.why??'A figure is missing.'):most.code?c.say(most):null;
  return h('section',{class:'ar-maximum'},SectionHead('Maximum bid','selected player · one figure',c.TeamMark(c.team)),id?h('div',{class:'ar-card'},h('small',null,c.nameOf(id)+' · '+(c.posOf(id)??'position not listed')+' · '+c.season+' cap'),h('strong',null,!known?range??'Not verified':most.code?'None now':AtMost(most.most)),why?h('span',{class:'ar-why'},why):h('b',{class:'ar-upper'},'upper bound · '+(c.live?'the server checks every bid against MFL':'historical replay estimate, not an allowance'))):h('p',{class:'muted'},why),
-  most?.warn&&known?h('p',{class:'ar-why'},most.warn):null,
+  most?.warn&&known?h('p',{class:'ar-why'},most.warn):null,known&&!most.code&&c.starting(id).code==='under_least'?h('p',{class:'ar-why'},c.startText(id)):null,
   known&&!most.code?h('details',{class:'ar-parts'},h('summary',null,'Details: cap commitments, private maximums, reserves, roster requirements, effect of this player'),MaximumLines(c,id),h('p',{class:'muted cap'},HOLD_RULE)):null);
 }
 export function OutbidTable(c){
  const rows=c.model.board.open.filter(p=>c.model.status(p)==='Outbid');
- return h('section',{class:'ar-outbid'},SectionHead('Outbid · '+rows.length,'outbid updates · optional · not counted in Alerts'),rows.length?DataTable({caption:'Players you were outbid on',tableClass:'dt-text ar-small',rows,rowClass:p=>p.playerId===c.selected()?'ar-sel':null,columns:[{key:'player',label:'Player · now leading',id0:true,render:p=>h('span',{class:'ar-out-name'},c.Pick(p.playerId),h('span',null,c.Name(p.playerId),h('small',null,fname(p.leader)),c.cantStart(p.playerId)?h('small',{class:'ar-why'},'You can’t bid on him: see his maximum'):null))},{key:'price',label:'Current bid',num:true,render:p=>Money({value:p.price})},{key:'left',...closesHead(rows),num:true,render:p=>c.Left(p,rows)}]}):h('p',{class:'muted'},'You aren’t outbid on anyone open.'),
+ return h('section',{class:'ar-outbid'},SectionHead('Outbid · '+rows.length,'outbid updates · optional · not counted in Alerts'),rows.length?DataTable({caption:'Players you were outbid on',tableClass:'dt-text ar-small',rows,rowClass:p=>p.playerId===c.selected()?'ar-sel':null,columns:[{key:'player',label:'Player · now leading',id0:true,render:p=>h('span',{class:'ar-out-name'},c.Pick(p.playerId),h('span',null,c.Name(p.playerId),h('small',null,fname(p.leader)),c.starting(p.playerId).state==='yes'?null:h('small',{class:'ar-why'},c.cantStart(p.playerId)?'You can’t bid on him: see his maximum':'Can’t confirm a bid: see his maximum')))},{key:'price',label:'Current bid',num:true,render:p=>Money({value:p.price})},{key:'left',...closesHead(rows),num:true,render:p=>c.Left(p,rows)}]}):h('p',{class:'muted'},'You aren’t outbid on anyone open.'),
   c.faa?h('p',{class:'muted cap'},'Select one to see your maximum bid for him. A fact, not advice.'):null);
 }
 /** The room this team takes into the Free Agent Auction. The replay has that auction's own record, so it can say what it came to; a live auction has no salaries to work it out from. */
@@ -184,9 +184,11 @@ export const StatusWord=w=>Label({family:WORD[w][0],value:WORD[w][1]});
 const KEY=[['nominated','MFL shows your nomination (your opening bid)'],['placed','MFL read your bid back. Not a win'],['leading','You hold the public current bid now'],['outbid','Someone else holds it'],['won','Bidding closed and MFL recorded the win'],['notWon','Bidding closed with another winner'],['notConfirmed','No read-back yet; never sent again by itself'],['notChanged','Refused, with the reason']];
 const NOTICES=[['Outbid','Optional','On','Site · phone'],['Leading again, or Bid placed confirmed','Optional','Off','Site'],['Won, with the contract written','Optional','On','Site · phone'],['Bidding closes soon on a player you lead or bid on','Optional','On, 2 hours before','Site · phone'],['Nomination required and not yet made today','Required while unmet','Always','Alerts · site · phone'],['Official compliance deadline, such as last cuts','Required while unmet','Always','Alerts · site · phone'],['New nominations','Optional','Off','Site'],['Event opening and completion','Optional','On','Site · Discord'],['Contract deadline on a win','Optional','On, 7 days before','Site · phone'],['Something you sent isn’t confirmed','Always','Always','Site · phone']];
 export function MyActivity(c){
+ // Any team can be looked at. What a team could bid then is for that team alone: whoever is signed in as it, or a copy with no sign-in at all. Never for someone signed in as another team, or not signed in.
+ const own=c.ownView()&&c.faa&&!c.model.live,over=e=>own&&!c.model.touched.has(e.playerId)?pushedOver({replay:c.data,team:c.team,player:e.playerId,at:e.at,price:e.amount,who:c.who}):null;
  const words=e=>{const figure=moneyExact(e.amount);switch(e.word){
   case 'nominated':return ['opening bid '+figure,'MFL shows it on the board.'];
-  case 'placed':return e.now==='lead'?[figure,'MFL read it back. You took the lead.']:['price pushed to '+figure,'Your bid didn’t take the lead. '+fname(e.by)+' still led. MFL records only the price your bid led to: your own bid was '+moneyExact(e.amount-c.rules.increment)+' or '+figure+'.'];
+  case 'placed':return e.now==='lead'?[figure,'MFL read it back. You took the lead.']:['price pushed to '+figure,'Your bid didn’t take the lead. '+fname(e.by)+' still led. '+pushedNote(e.amount,c.rules.increment,over(e))];
   case 'outbid':return ['now '+figure,fname(e.by)+' took the lead. Outbid update: optional, not counted in Alerts.'];
   case 'won':return [figure,e.past?'Past '+c.rules.rosterMost+' players, so this win isn’t valid.':'MFL recorded the win when bidding closed. 1-year Auction at '+figure+' until you set the years.'];
   default:return [figure,'Won by '+fname(e.by)+'.'];}};

@@ -94,6 +94,22 @@ export function rookiePast(pool,season,history,player){
  return {from,year:pick?.year??null,slot:at?rookieSlotLabel(at):null,salary:at?rookieSalary(at):null};
 }
 // ---------- this team's own activity ----------
+const thenOver=new Map();
+/**
+ * Whether a bid that only pushed the price was over what the team could bid a second before it: {most, sure} or null. sure: both amounts it can have been are over; otherwise
+ * only the higher one is. null when neither is, or when there was no one firm figure then. From the 2026 record alone, so a practice bid never changes what it says.
+ * FOR THAT TEAM'S OWN EYES ONLY: it gives that team's maximum. MyActivity asks for it, and only for the team of whoever is signed in.
+ */
+export function pushedOver({replay,team,player,at,price,who,ruling}){
+ const key=[team,player,at,price,ruling].join();if(thenOver.has(key))return thenOver.get(key);
+ const now=mostOn(auctionAt({replay,id:'faa',team,now:at-1000,who}),player,who,undefined,ruling),out=now?.known&&!now.code&&price>now.most?{most:now.most,sure:price-AUCTION_RULES.faa.increment>now.most}:null;
+ thenOver.set(key,out);return out;
+}
+/** What a team reads about its own bid that only pushed the price. over: from pushedOver, or null. */
+export function pushedNote(price,step,over){
+ const either='your own bid was '+moneyExact(price-step)+' or '+moneyExact(price)+'.';
+ return over?.sure?'This was over your maximum of '+moneyExact(over.most)+'.':over?'This may have been over your maximum of '+moneyExact(over.most)+'. MFL records only the new price, so '+either:'MFL records only the price your bid led to: '+either;
+}
 /**
  * What this team did and what became of it, newest first, in the approved words: Nominated, Bid placed, Outbid, Won, Not won.
  * A bid that lost to a higher private maximum is in the record only as the leader's new price. The team that made it, and nobody else, sees that its bid pushed the price

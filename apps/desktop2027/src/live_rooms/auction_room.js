@@ -26,8 +26,9 @@ import {practiceDesk,ANSWERS} from './practice.js';
 import {flat,yearsOnWin,THREE_YEAR_MOST} from './win_years.js';
 import {LIMITS} from '../data/restructure.js';
 import {MFL_PAGES} from '../data/league_links.js';
-import {auctionAt,auctionFrom,mostOn,whyNotStart,whyNotBid,whyNotNominate,whyNotYears,takesBids,pool,noticesBetween} from './auction_model.js';
+import {auctionAt,auctionFrom,mostOn,startOn,whyNotBid,whyNotNominate,whyNotYears,takesBids,pool,noticesBetween} from './auction_model.js';
 import {lastSeason,shortSpan,rookiePast} from './auction_facts.js';
+import {whose} from '../core/whose.js';
 import {Band,PinnedBar,AlertsLine,createTicker,justWon,MaximumCard,OutbidTable,PlanningMoney,Tracker,WindowStrip,HowItWorks,MyActivity,SectionHead,phaseText,closesHead,closesNote,isMflTime,CLOSING} from './auction_parts.js';
 import {openBidPanel} from './auction_sheet.js';
 import {NominatePage,poolState} from './auction_pool.js';
@@ -124,12 +125,16 @@ function draw(snapshot,teamId,room,nextDate,head){
  const rookie=id=>rookiePast(DATA.era.pool,season,snapshot.draft?.history,id);
  /** Turns columns on and off. The choice lasts while the site is open. */
  const Columns=list=>h('details',{class:'ar-menu is-end'},h('summary',{class:'ubtn sm','data-fk':'columns'},'Columns'),h('div',{class:'ar-menu-in'},list.map(([key,label])=>h('label',{class:'ar-check-row'},h('input',{type:'checkbox','data-fk':'col:'+key,id:'lr-col-'+key,checked:!room.hidden.has(key),on:{change:e=>{e.target.checked?room.hidden.delete(key):room.hidden.add(key);paint(true);}}}),label))));
- const cantStart=(id,nominate=false)=>whyNotStart(model,{replay:DATA,player:id,who:WHO,nominate});
+ const starting=(id,nominate=false)=>startOn(model,{replay:DATA,player:id,who:WHO,nominate}),cantStart=(id,nominate=false)=>{const s=starting(id,nominate);return s.state==='no'?s:null;};
+ /** Any team can be looked at, so what gives a team's own money is only for whoever is signed in as it, or for a copy with no sign-in at all. */
+ const ownView=()=>{const self=whose();return self===null||self===teamId;};
+ /** The reason beside him before anything is pressed, or null. Someone looking at another team reads that it can't be done, never its money. */
+ const startText=(id,nominate=false)=>{const s=starting(id,nominate);return s.state==='yes'?null:s.own&&!ownView()?(nominate?'He can’t be nominated now.':'No bid can be made on him now.'):s.code==='own_cut'?s.why.split('. ')[0]+'.':s.why;};
  /** His maximum, or none at all when this team may not go after him. */
  const mostFor=(id,to)=>{const no=cantStart(id);return no?.code==='own_cut'?{known:true,most:0,keep:null,reserve:null,needs:null,warn:null,...no}:mostOn(model,id,WHO,to);};
  /** Everything the room's pieces need. They read it; only this file changes it. */
  const c={snapshot,room,team:teamId,rules:AUCTION_RULES[room.id],faa,data:DATA,who:WHO,live:!!LIVE,season,stats,plan,watch,get model(){return model;},nameOf,posOf,placeOf,Name,Pick,Star,Ppg,Left,TeamMark,Columns,lastText,inPractice,rookie,say,selected,staleText:STALE,
-  most:id=>mostFor(id),mostFor,cantStart,known:()=>!room.practice||me().desk.moneyKnown(teamId),waiting:()=>room.practice?me().desk.waiting(teamId):[],refused:()=>room.practice?me().refused:[],unlisted:()=>unlisted(),notNominated:()=>pool(model,{replay:DATA,who:WHO}).length,
+  most:id=>mostFor(id),mostFor,starting,cantStart,startText,ownView,known:()=>!room.practice||me().desk.moneyKnown(teamId),waiting:()=>room.practice?me().desk.waiting(teamId):[],refused:()=>room.practice?me().refused:[],unlisted:()=>unlisted(),notNominated:()=>pool(model,{replay:DATA,who:WHO}).length,
   expiredFrom:id=>rookie(id).from,pastOf:id=>{const x=rookie(id);return x.from?'expired from '+fname(x.from)+(x.slot?' (drafted '+x.year+' '+x.slot+')':''):null;},Profile:id=>index.byId.has(id)?profile(id,'Profile','linklike'):h('span',{class:'muted'},'No profile'),
   marks:()=>feed?practiceTag():teamPractice(teamId)?practiceTag('Practice numbers, not '+season):null,canNominate:id=>room.lostAt===null&&!whyNotNominate(model,{replay:DATA,player:null,who:WHO})&&!cantStart(id,true),bid:(id,opener)=>bid(id,opener),nominate:(opener,id)=>nominate(opener,id),show:view=>show(view),paint:force=>paint(force),focusSort:key=>layout.querySelector('.sortbtn[data-k="'+key+'"]')?.focus()};
 
@@ -145,17 +150,17 @@ function draw(snapshot,teamId,room,nextDate,head){
  const send=(kind,id,amount)=>()=>me().desk.submit({id:requestId(),kind,team:teamId,target:id,amount}).then(r=>feed&&r.why?{...r,why:say(r)}:r);
  const after=r=>{if(r.step==='not_confirmed')me().waiting.push(r);else if(r.step==='refused'||r.step==='not_made')me().refused=[{at:r.at,target:r.target,why:r.why??'It wasn’t accepted.'},...me().refused].slice(0,10);paint(true);};
  const panel=more=>{feed?.watching(more.id);sheet=openBidPanel(c,{...more,after,onClose:()=>{sheet=null;feed?.watching(null);paint(true);}});};
- /** The panel opens for any player whose auction is open, and says there why a bid isn't allowed, with the button off. */
+ /** The panel opens wherever some amount could be taken, or might be. Where none could, the row already says why and this says it again. */
  async function bid(id,opener){
   const early=await notReady();if(early)return refuse(...early,opener);
-  replay.pause();if(room.lostAt!==null)return refuse('The board isn’t up to date',STALE,opener);const no=cantStart(id);if(no)return refuse('You can’t bid on him now',say(no),opener);const p=model.board.byPlayer.get(id),held=model.mine.get(id),leads=model.status(p)==='Leading',open=room.practice?me().desk.waiting(teamId).find(r=>r.target===id):null;
+  replay.pause();if(room.lostAt!==null)return refuse('The board isn’t up to date',STALE,opener);const no=cantStart(id);if(no)return refuse('You can’t bid on him now',no.own?startText(id):say(no),opener);const p=model.board.byPlayer.get(id),held=model.mine.get(id),leads=model.status(p)==='Leading',open=room.practice?me().desk.waiting(teamId).find(r=>r.target===id):null;
   if(open)return refuse('Not confirmed yet','Your last one for '+nameOf(id)+' isn’t confirmed. Check it before you bid again.',opener);
   const least=(leads&&held?held.max:p.price)+model.rules.increment,shut=!takesBids(model,p)?whyNotBid(model,{replay:DATA,player:id,amount:least,who:WHO}):null;if(shut)return refuse('You can’t bid on him now',say(shut),opener);
   room.selected=id;paint(true);panel({id,least,held:held?.max??null,leads,opener,send:amount=>send('bid',id,amount)()});
  }
  async function nominate(opener,id){
   const early=await notReady();if(early)return refuse(...early,opener);
-  replay.pause();if(room.lostAt!==null)return refuse('The board isn’t up to date',STALE,opener);const why=whyNotNominate(model,{replay:DATA,player:null,who:WHO});if(why)return refuse('You can’t nominate now',say(why),opener);const no=cantStart(id,true);if(no)return refuse('You can’t nominate him',say(no),opener);
+  replay.pause();if(room.lostAt!==null)return refuse('The board isn’t up to date',STALE,opener);const why=whyNotNominate(model,{replay:DATA,player:null,who:WHO});if(why)return refuse('You can’t nominate now',say(why),opener);const no=cantStart(id,true);if(no)return refuse('You can’t nominate him',no.own?startText(id,true):say(no),opener);
   panel({id,least:model.rules.opening,nominate:true,opener,send:amount=>send('nominate',id,amount)()});
  }
 
@@ -174,8 +179,8 @@ function draw(snapshot,teamId,room,nextDate,head){
  const Years=p=>{if(p.wonBy!==teamId||model.past.has(p.playerId))return null;const set=room.practice?me().years.get(p.playerId):null;if(feed)return null;const text=set?'Practice: '+plural(set.length,'year'):'Set years';return h('button',{type:'button',class:'ubtn','data-fk':'years:'+p.playerId,'aria-label':text+': '+nameOf(p.playerId),on:{click:e=>setYears(p.playerId,e.currentTarget)}},text);};
 
  // ---------- the board ----------
- /** Why this team can't bid or raise on him, in one sentence on his row before anything is pressed. The whole rule is under his maximum. */
- const shut=p=>{const no=takesBids(model,p)?cantStart(p.playerId):null;return no?h('small',{class:'ar-why'},no.code==='own_cut'?no.why.split('. ')[0]+'.':no.why):null;};
+ /** Why this team can't bid or raise on him, or why that can't be confirmed, on his row before anything is pressed. The whole rule is under his maximum. */
+ const shut=p=>{const why=takesBids(model,p)?startText(p.playerId):null;return why?h('small',{class:'ar-why'},why):null;};
  const Act=p=>{const s=model.status(p);return takesBids(model,p)?h('button',{type:'button',class:'ubtn sm ar-act','data-fk':'bid:'+p.playerId,'aria-label':(s==='Leading'?'Raise max: ':'Bid on ')+nameOf(p.playerId),disabled:!!cantStart(p.playerId),on:{click:e=>bid(p.playerId,e.currentTarget)}},s==='Leading'?'Raise max':'Bid'):null;};
  const steps=p=>h('ol',{class:'lr-steps'},[inPractice(p.playerId)?h('li',null,practiceTag('Practice, not the 2026 bidding')):null,...p.earlier.map(e=>h('li',null,when(e.nominatedAt)+' · nominated by '+fname(e.nominatedBy)+'. MFL dropped that nomination and recorded no reason.')),...p.steps.map(s=>h('li',null,h('span',{class:'muted'},when(s.at)+' · '),
    s.kind==='nominated'?['nominated by '+fname(s.team)+' at ',Money({value:s.price})]:s.kind==='lead'?[fname(s.team)+' took the lead at ',Money({value:s.price})]:['price went up to ',Money({value:s.price}),', '+fname(s.team)+' still leads',s.yours?'. Your bid pushed it there.':''])),p.wonAt?h('li',null,h('span',{class:'muted'},when(p.wonAt)+' · '),'won by '+fname(p.wonBy)+' for ',Money({value:p.amount})):null].filter(Boolean));
@@ -258,11 +263,13 @@ function draw(snapshot,teamId,room,nextDate,head){
    me().notices.unshift({...n,practice:made,text});news=text;
   }
   if(news)speak(news);
-  const sign=[feed?[feed.version,!!behindLine(feed,replay.clock.at),JSON.stringify(feed.own(teamId)),waitingText(),JSON.stringify([...model.early].map(([id,x])=>[id,x.status]))].join():'',model.board.feed.length,model.board.open.map(p=>left(p)).join(),nominationsText(),room.lostAt===null?'':spanText(replay.clock.at-room.lostAt)].join('|');if(!force&&sign===signature)return;
+  const sign=[feed?[feed.version,!!behindLine(feed,replay.clock.at),JSON.stringify(feed.own(teamId)),waitingText(),JSON.stringify([...model.early].map(([id,x])=>[id,x.status]))].join():'',model.board.feed.length,model.board.open.map(p=>left(p)).join(),nominationsText(),standSign(),room.lostAt===null?'':spanText(replay.clock.at-room.lostAt)].join('|');if(!force&&sign===signature)return;
   signature=sign;drawnAt=Date.now();
   keepPlace(whole,null,()=>{page=null;body.replaceChildren(...VIEW[room.view]());rail.replaceChildren(...Rail().filter(Boolean));alerts.replaceChildren(AlertsLine(c));pinned.replaceChildren(Band(c));bar.replaceChildren(PinnedBar(c));notices.replaceChildren(...Notices());});
   if(faa)ticker.draw(justWon(c));if(sheet)sheet.tell();const p=phaseText(c);head?.say(p.text,p.tone);head?.watching(feed?null:model.now);
  }
+ /** This team's spots and money, and whether its own owner is looking: when any of them moves, every row is drawn again without a reload. */
+ const standSign=()=>{const s=model.me?.stand;return ownView()+(s?JSON.stringify([s.size,s.withLeads,s.counts,s.available,s.unknown,model.range]):'');};
  const waitingText=()=>me().desk.waiting(teamId).map(r=>r.id+r.step+r.why).join();
  /** The board and its three other views. The nomination page is one step in from the board, with its own way back. */
  function Tools(){

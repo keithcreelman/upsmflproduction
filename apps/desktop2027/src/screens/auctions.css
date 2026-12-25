@@ -193,6 +193,7 @@ table.dt.tx-table { width:100%; }
 .ar-page table.dt.is-era :is(th,td) { padding-inline:var(--ups-space-2); }
 .is-era .ar-you small,.ar-room .ar-you .ar-why { white-space:normal; }
 .ar-room .ar-you .ar-why { max-width:32ch; color:var(--ups-color-status-warning); font-size:var(--ups-size-caption); font-weight:var(--ups-weight-semibold); }
+.ar-pool-table small.ar-why { display:block; max-width:32ch; font-size:var(--ups-size-caption); }
 .ar-left { font-weight:var(--ups-weight-bold); white-space:nowrap; font-variant-numeric:tabular-nums; }
 .ar-left small { display:block; color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); font-weight:var(--ups-weight-regular); }
 .ar-left.is-ended { white-space:normal; }
