@@ -26,20 +26,22 @@ export const LEAGUE_REPORTS = Object.freeze([
   ['Auctions', [
     ['Auction results', 'Who won each player, and the price', '2026', 'partly', at('Auctions › League results', 'auctions/league-results')],
     ['Auction spending', 'What each team spent', '2026', 'partly', at('Auctions › Auction summary', 'auctions/auction-summary')],
+    ['Auction purchases', 'What each player has scored since being won', '2026', 'partly', at('Statistics › Value', 'statistics/value')],
     ['Price history', 'What similar players cost in earlier years', null, 'later', null]]],
   ['Trades', [
     ['Trades and moves', 'Every recorded move', '2026', 'partly', at('League › Transactions', L + 'transactions')],
     ['Traded picks', 'Who holds each future pick, and where it came from', '2027', 'ready', at('Transactions › Traded picks', L + 'transactions/traded-picks')],
-    ['Trade results', 'How past trades turned out', null, 'later', null]]],
+    ['Trade results', 'What each traded player did before and after', '2026', 'partly', at('Statistics › Value', 'statistics/value')]]],
   ['Contracts and cap', [
     ['Salary commitments', 'What every team owes, by season', '2026 on', 'ready', at('Cap Plan › Compare teams', 'front-office/cap-plan/compare-teams')],
     ['Adjustments and penalties', 'Charges and credits on your cap', '2026', 'partly', at('Front Office › Adjustments & Penalties', 'front-office/adjustments-and-penalties')],
     ['Contract activity', 'Signings, extensions, tags and cuts', '2026', 'partly', at('Front Office › Activity & History', 'front-office/activity-and-history')],
     ['Rulings and penalties', 'What the commissioner has posted', null, 'later', null]]],
   ['Statistics', [
-    ['Player stats', 'Points and NFL stats for every player', '2026', 'ready', at('Statistics › Player stats', 'statistics/player-stats')],
-    ['Season highs', 'The best weeks of this season', '2026', 'ready', at('Statistics › Season highs', 'statistics/season-highs')],
-    ['Scoring corrections', 'Scores that changed after the games', null, 'later', null],
+    ['Player stats', 'Points and NFL stats for every player', '2011–2026', 'ready', at('Statistics › Player stats', 'statistics/player-stats')],
+    ['Player records', 'The best weeks, seasons and careers', '2011–2026, regular seasons', 'ready', at('Statistics › Records', 'statistics/records')],
+    ['Positions by era', 'What each position has scored under each set of rules', '2011–2026', 'ready', at('Statistics › Positions by era', 'statistics/positions-by-era')],
+    ['Stat corrections', 'Scores that changed after the games', '2026, since the December 15 read', 'partly', at('Statistics › Stat corrections', 'statistics/stat-corrections')],
     ['Advanced player value', 'Points compared with a replacement player', null, 'later', null]]],
 ].flatMap(([category, rows]) => rows.map(([name, answers, covers, state, home]) => Object.freeze({ category, name, answers, covers, state, home }))));
 export const REPORT_GROUPS = Object.freeze([...new Set(LEAGUE_REPORTS.map((r) => r.category))]);
