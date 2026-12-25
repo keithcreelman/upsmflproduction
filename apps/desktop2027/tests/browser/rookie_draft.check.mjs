@@ -167,3 +167,15 @@ checked('Draft Room: the last look before a pick shows five checks and the rooki
   await close();
  }
 });
+checked('no rookie list, or no draft record at all: every part of the site still opens, and the draft pages say Not available',async()=>{
+ const without={'no rookie list':"export const DRAFT_BOOK={season:2026,through:2025,teams:{},picks:[],days:{},changes:[],players:{},trades:{through:0,rows:[],players:{}},former:{},rookies:null};",'no draft record':'export const DRAFT_BOOK=null;'},{base}=servers.real;
+ const SITE=['home','front-office','game-day','players','market','auctions','statistics','league','calendar','settings','rookie-draft/prospects/17502',...PAGES.map(p=>'rookie-draft/'+p)];
+ await Promise.all(Object.entries(without).map(async([name,body])=>{
+  const ctx=await browser.newContext({viewport:{width:1280,height:900}}),page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(page.url().split('#')[1]+': '+e.message));
+  await page.route('**/js/data/draft_book.js',r=>r.fulfill({contentType:'text/javascript',body}));
+  for(const part of SITE){await page.goto(base+'/#/'+part);await page.reload();await page.waitForFunction(()=>window.__upsReady===true,null,{timeout:15000}).catch(()=>assert.fail(name+': '+part+' never opened. '+errors.join('; ')));
+   const said=await page.locator('main').innerText();assert.ok(said.trim().length>40,name+': '+part+' is empty');assert.doesNotMatch(said,/\bundefined\b|\bNaN\b|[Ss]omething went wrong/,name+': '+part);
+   if(part==='rookie-draft/draft-room'){const row=await page.locator('.dm-players tbody tr').first().innerText();assert.match(row,/Not available/,name);await page.locator('.dm-players tbody .fo-player').first().click();}
+   if(part==='rookie-draft/prospects')assert.match(said,/The latest rookie class: Not available in this copy/,name);}
+  assert.deepEqual(errors,[],name);await ctx.close();}));
+});

@@ -21,7 +21,7 @@ import {fname,select,search,heading,quiet,button,StackTable,playerName,saveFile,
 export function lists(snapshot,franchiseId){
  const year=snapshot.season+1,mine=ownThings(store).get('draftlist.'+franchiseId+'.'+year),own=mine&&Array.isArray(mine.rows)?mine.rows.filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'):[];
  return [own.length?{id:'mine',label:'My own list',year,real:null,rows:own}:null,
-  DRAFT_BOOK?{id:String(DRAFT_BOOK.rookies.year),label:DRAFT_BOOK.rookies.year+' class',year:DRAFT_BOOK.rookies.year,real:true,asOf:DRAFT_BOOK.rookies.asOf,rows:publishedOrder(DRAFT_BOOK.rookies.rows)}:null,
+  DRAFT_BOOK?.rookies?{id:String(DRAFT_BOOK.rookies.year),label:DRAFT_BOOK.rookies.year+' class',year:DRAFT_BOOK.rookies.year,real:true,asOf:DRAFT_BOOK.rookies.asOf,rows:publishedOrder(DRAFT_BOOK.rookies.rows)}:null,
   {id:'sample',label:year+' class (sample players)',year,real:false,rows:sampleClass()}].filter(Boolean);
 }
 export const saveOwnList=(franchiseId,year,rows)=>ownThings(store).set('draftlist.'+franchiseId+'.'+year,{v:1,rows});
@@ -103,5 +103,5 @@ export function Prospects(snapshot,id){
    source(),shows.node,toggles('Position',[['all','All'],...POSITIONS.map(p=>[p,p])],remember.pos,v=>{remember.pos=v;shown=60;draw();}).node,body,
    h('details',{class:'player-how'},h('summary',null,'How this works'),Note('Your ranks, tiers, notes, stars and queue are private and stay in this browser. A player who gets drafted keeps them. The list’s own order never changes.'),Note('Your queue only keeps names handy. It never makes a pick for you.'),Note('In UPS shows one of: '+STATUSES.join(', ')+'.')));
  }
- frame();return [out];
+ frame();return all.some(l=>l.real)?[out]:[h('p',{class:'dr-lede dr-no-class'},'The latest rookie class: Not available in this copy.'),out];
 }
