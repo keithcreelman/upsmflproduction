@@ -36,7 +36,7 @@ function team(seed,{hidden=false}={}){
  // sometimes a trade, with players no other move touches and no more salary than half of what goes each way
  const free=(side,used)=>ids.filter(id=>kinds[id].mine===side&&kinds[id].left>1&&!used.includes(id)),out=free(true,moves.map(m=>m.id)).slice(0,d.int(1,2)),get=free(false,[]).slice(0,d.int(1,2));
  if(out.length&&get.length&&d.chance(0.6)){
-  const most=list=>Math.floor(list.filter(id=>!kinds[id].taxi).reduce((a,id)=>a+D.x[id].y[1],0)/2000);
+  const most=list=>Math.floor(Math.min(...[0,1].map(k=>list.filter(id=>!kinds[id].taxi).reduce((a,id)=>a+D.x[id].y[k],0)))/2000);   // inside the limit whichever season it counts in
   moves.splice(d.int(0,moves.length),0,{k:'trade',tid:'t',fid:OTHER,out,in:get,po:[],pi:[],cs:round(d.int(0,most(out))),cg:round(d.int(0,most(get)))});
  }
  for(const p of D.picks)if(d.chance(0.8))pk[pickKey(p)]=p.r===1?{slot:d.int(1,12)}:{taxi:d.chance(0.5)};
@@ -61,7 +61,7 @@ function byHand({D,moves}){
  const pays=new Map(),charges={now:0};
  for(const p of D.players)if(p.fid===MINE)pays.set(p.id,{y:[...D.x[p.id].y],taxi:p.st==='TAXI_SQUAD'});
  for(const m of moves){
-  if(m.k==='trade'){m.out.forEach(id=>pays.delete(id));m.in.forEach(id=>pays.set(id,{y:[...D.x[id].y],taxi:false}));charges.now+=m.cs-m.cg;continue;}
+  if(m.k==='trade'){m.out.forEach(id=>pays.delete(id));m.in.forEach(id=>pays.set(id,{y:[...D.x[id].y],taxi:false}));if(D.afterSeason?.counts==='next')charges.now+=m.cs-m.cg;continue;}
   const c=pays.get(m.id),x=D.x[m.id];
   if(m.k==='cut'){pays.delete(m.id);charges.now+=m.at==='end'?x.end:x.cut;}
   if(m.k==='ext')c.y.push(...Array(m.years).fill(x['e'+m.years]));
@@ -80,6 +80,7 @@ test('property: 2027 to 2029 room equals the cap less every salary, charge, pick
  each(t=>{t.moves.forEach(m=>kinds.add(m.k));
   const r=make(t.D).evaluate(t.plan);assert.deepEqual(r.blocked.map(i=>i.why),[],'every made-up move should be allowed');moves+=r.items.length;
   assert.deepEqual(r.room.slice(1),byHand(t));
+  const later={...t,D:{...t.D,afterSeason:{counts:'next'}}};assert.deepEqual(make(later.D).evaluate(t.plan).room.slice(1),byHand(later),'counted next season');
   // what is left after the picks and planned buys, where every pick has been decided
   if(r.picks.every(p=>p.r===1?p.slot:p.taxi!==null)){
    const picks=r.picks.reduce((a,p)=>a+(p.r===1?slotCost(p.slot):p.taxi?0:COST[p.r]),0),buy=k=>t.plan.buys.filter(b=>b.years>=k).reduce((a,b)=>a+b.amt,0);
@@ -91,7 +92,7 @@ test('property: 2027 to 2029 room equals the cap less every salary, charge, pick
 test('property: the lines of the cap table add up: before, plus salary off, less salary added, penalties and charges, is the room shown',()=>{
  each(t=>{
   const r=make(t.D).evaluate(t.plan);
-  for(const k of [1,2,3])assert.equal(r.caps[k]-r.base[k]+r.off[k]-r.added[k]-(k===1?r.pen[1]+r.cash[1]+r.booked[1]:0),r.room[k],'season '+k);
+  for(const k of [1,2,3])assert.equal(r.caps[k]-r.base[k]+r.off[k]-r.added[k]-r.cash[k]-(k===1?r.pen[1]+r.booked[1]:0),r.room[k],'season '+k);
   // each move's own change, one after another, walks from the empty plan's room to the final one
   const none=make(t.D).evaluate({moves:[]});for(const k of [0,1,2,3])assert.equal(none.room[k]+r.items.reduce((a,i)=>a+i.d[k],0),r.room[k],'season '+k);
  });

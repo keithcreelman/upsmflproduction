@@ -57,7 +57,7 @@ export function outlookRows(d) {
   return [['Cap limit', x.caps], [small('Where the limit comes from'), ['Rule', ...[1, 2, 3].map((k) => (guess(d.Y[k]) ? 'Your guess' : k === 1 ? 'Rule today' : 'Assumed'))], 'fo-as'],
     { group: 'Actual', note: 'what counts today' }, ['Active salaries', [cap.active ?? 'Not known', null, null, null]], ['Injured reserve, at half', [cap.ir ?? 'Not known', null, null, null]], [Charges('Penalties and traded salary'), [cap.adjustments ?? 'Not known', null, null, null]],
     { group: 'Committed', note: 'signed or already charged' }, ['Contracts signed', [null, x.base[1], x.base[2], x.base[3]]], [Charges('Penalties already charged'), [null, x.booked[1] ?? 'Not known', 'None yet', 'None yet']],
-    { group: 'Only in this plan', note: 'nothing here has happened' }, ...(moves ? [['Salary added', x.added.map(orNone)], ['Salary taken off', x.off.map((v) => (known(v) && v === 0 ? null : neg(v)))], ['New penalties', [null, orNone(x.pen[1]), null, null]], ...(known(x.cash[1]) && x.cash[1] === 0 ? [] : [['Traded salary', [null, x.cash[1], null, null]]])] : [[small('No moves'), dash]]),
+    { group: 'Only in this plan', note: 'nothing here has happened' }, ...(moves ? [['Salary added', x.added.map(orNone)], ['Salary taken off', x.off.map((v) => (known(v) && v === 0 ? null : neg(v)))], ['New penalties', [null, orNone(x.pen[1]), null, null]], ...(x.cash.every((v) => known(v) && v === 0) ? [] : [['Traded salary', x.cash.map(orNone)]])] : [[small('No moves'), dash]]),
     [h('b', null, 'Room before rookies'), [cap.room === null ? 'Not known' : x.room[0], ...x.room.slice(1)], 'fo-total'], { group: 'Expected', note: 'not set yet' }, [Go('Rookies from your picks', sectionHref(AREA, 'Draft Picks')), [null, x.rook, x.rook, x.rook]],
     ...(x.buy[1] ? [['Auction spending you plan', [null, ...x.buy.slice(1).map((v) => v || null)]]] : []), [h('b', null, `Room after rookies${x.buy[1] ? ' and auction' : ''}`), [null, ...x.after.slice(1)], 'fo-total'],
     ...(x.need ? [[`${x.need} more to reach ${LIM.min} players, at ${usd(1000)} each`, [null, x.fill, null, null]]] : [])].filter(Boolean);
@@ -72,7 +72,7 @@ function Outlook(d) {
     h('details', { class: 'fo-how' }, h('summary', null, 'What these numbers leave out'), h('p', null, `For ${next + 1} and ${next + 2}, only contracts signed today, this plan and your ${next} rookies are counted. Nobody has set a cap limit for those seasons.`),
       h('p', null, `Not counted, because nobody knows them yet: cuts still to come this season, salary traded after the season, and ${next + 1} draft picks.`),
       h('p', null, `Penalties are exact until the auction. Then each team’s total is rounded to the nearest ${usd(1000)}.${known(booked) && booked ? ` Today yours would round to ${usd(Math.floor((booked + 500) / 1000) * 1000)}.` : ''}`),
-      h('p', null, 'There is no cap limit between the end of the season and the Free Agent Auction. The limit applies again when the auction starts.')),
+      h('p', null, 'There is no cap limit between the end of the season and the Free Agent Auction. The rules don’t settle whether it returns when the auction starts or when it ends.')),
     h('details', { class: 'fo-how', id: 'fo-open-rules' }, h('summary', null, 'Open rules this plan reads one way'), h('p', null, 'The rules don’t settle these. This is how they are counted here.'), h('ul', null, OPEN_RULES.map(([what, how]) => h('li', null, h('b', null, what), ` ${how}`))), h('p', { class: 'muted' }, 'Any other open rule is named beside the move it touches.'))];
 }
 

@@ -85,10 +85,20 @@ test('option, call-up and restructure',()=>{
 
 // ---- trades ----
 const DEAL=[['a',deal([20000,20000])],['b',deal([12000,12000,12000]),{fid:OTHER}],['x',deal([8000]),{fid:OTHER}],['tx',deal([6000,6000],ROOKIE),{fid:OTHER,st:'TAXI_SQUAD'}]];
-test('trade: this season stays as it is, later seasons change hands',()=>{
- const r=plan(DEAL,[swap({out:['a'],in:['b'],cs:4000})]);assert.deepEqual(r.room,[200000,CAP-12000-4000,CAP-12000,CAP]);assert.deepEqual([r.cash[1],r.lim[0].players],[4000,29]);assert.match(last(r).later,/new league year/);
- assert.equal(plan(DEAL,[swap({out:['a'],in:['b'],cg:5000})]).room[1],CAP-12000+5000);
+test('trade: every season’s salary changes hands, and traded salary counts in the season that is ending, until contracts roll over',()=>{
+ const r=plan(DEAL,[swap({out:['a'],in:['b'],cs:4000})]);assert.deepEqual(r.room,[200000+20000-12000-4000,CAP-12000,CAP-12000,CAP]);assert.deepEqual([r.cash,r.lim[0].players,r.cashSeason],[[4000,0,0,0],29,0]);assert.equal(last(r).later,'When trades reopen after the season');assert.deepEqual(last(r).note,[]);
+ assert.deepEqual(plan(DEAL,[swap({out:['a'],in:['b'],cg:5000})]).room.slice(0,2),[200000+20000-12000+5000,CAP-12000]);
  refused(plan(DEAL,[swap({out:['a']})]),/you get/);refused(plan(DEAL,[swap({in:['b']})]),/you send/);refused(plan(DEAL,[swap({out:['f1'],in:['b']})]),/can’t be traded after it. Extend or tag/);refused(plan(DEAL,[swap({out:['a'],in:['x']})]),/can’t be traded after it/);refused(plan(DEAL,[swap({out:['a'],in:['f2']})]),/isn’t with Away Team anymore/,'gone');
+});
+test('trade: with the setting on next season, this season stays as it is and the traded salary waits',()=>{
+ const o={D:{afterSeason:{counts:'next'}}},r=plan(DEAL,[swap({out:['a'],in:['b'],cs:4000})],o);assert.deepEqual(r.room,[200000,CAP-12000-4000,CAP-12000,CAP]);assert.deepEqual([r.cash,r.lim[0].players,r.cashSeason],[[0,4000,0,0],29,1]);assert.match(last(r).later,/new league year/);assert.match(last(r).note.join(),/uses 2027 salaries/);
+ assert.equal(plan(DEAL,[swap({out:['a'],in:['b'],cg:5000})],o).room[1],CAP-12000+5000);assert.throws(()=>plan(DEAL,[],{D:{afterSeason:{counts:'maybe'}}}),/counts/);
+});
+test('trade: the most traded salary is half of the salaries in the season it counts in',()=>{
+ const step=[['a',deal([30000,8000])],['b',deal([12000,12000]),{fid:OTHER}]],go=(cs,o)=>plan(step,[swap({out:['a'],in:['b'],cs})],o),next={D:{afterSeason:{counts:'next'}}};
+ assert.equal(last(go(15000)).ok,true);refused(go(16000),/you can send is \$15,000, half the 2026 salary/);assert.equal(last(go(4000,next)).ok,true);refused(go(5000,next),/you can send is \$4,000, half the 2027 salary/);
+ // by the next auction contracts have rolled over, so either way it is 2027
+ refused(go(5000,{now:at('2027-07-22T12:00:00-04:00')}),/half the 2027 salary/);
 });
 test('trade: traded salary is at most half, in whole thousands, and taxi salary doesn’t count toward it',()=>{
  refused(plan(DEAL,[swap({out:['a'],in:['b'],cs:11000})]),/most traded salary you can send is \$10,000/);refused(plan(DEAL,[swap({out:['a'],in:['b'],cg:7000})]),/they can send is \$6,000/);refused(plan(DEAL,[swap({out:['a'],in:['b'],cs:500})]),/whole thousands/);

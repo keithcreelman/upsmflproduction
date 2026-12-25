@@ -60,8 +60,8 @@ function broken({people,filler,plan,used,charges},items){
   if(m.k==='ext'){const each=known(d[1])?-d[1]:0;c.y=[c.y[0],...(m.first==null?Array(m.years).fill(each):[m.first,-d[2]])];c.left=c.y.length;if(m.first!=null&&m.first!==-d[2])c.loaded=c.was=1;}
   if(m.k==='rs'){rs++;c.y=[c.y[0],...m.to];c.loaded=1;}
   if(m.k==='up'){c.taxi=false;active++;spent+=c.now[0];}
-  over||=spent>CAP;step||=active<27&&active<had||active>30&&active>had;   // MFL turns the move itself down, whatever comes next
-  if(m.k==='trade'){for(const id of m.out)at.get(id).y=[at.get(id).y[0]];for(const id of m.in){const p=people.find(q=>q.id===id);at.set(id,{y:[0,...p.left.slice(1)],loaded:p.loaded?1:0,was:0,came:1});}}
+  over||=spent>CAP&&m.k!=='trade';step||=active<27&&active<had||active>30&&active>had;   // MFL turns the move itself down, whatever comes next
+  if(m.k==='trade'){for(const id of m.out)spent-=at.get(id).now[0];for(const id of m.in)spent+=people.find(q=>q.id===id).left[0];for(const id of m.out)at.get(id).y=[at.get(id).y[0]];for(const id of m.in){const p=people.find(q=>q.id===id);at.set(id,{y:[0,...p.left.slice(1)],loaded:p.loaded?1:0,was:0,came:1});}}
  }
  const all=[...at.values()],on=all.filter(c=>c.y.length>1),count=(l,test)=>l.filter(test).length,say=(bad,words)=>{if(bad)out.push(words);};
  say(count(all,c=>!c.came&&c.was)>5||count(on,c=>c.loaded)>5,'loaded contracts');
@@ -72,6 +72,7 @@ function broken({people,filler,plan,used,charges},items){
  say(count([...at],([id,c])=>c.y.length>1&&!c.taxi&&posOf(id)==='QB')>5,'quarterbacks');
  const pays=k=>on.reduce((a,c)=>a+(c.taxi?0:c.y[k]??0),0),cost=Object.entries(plan.pk).reduce((a,[key,v])=>{const r=Number(key.split('-')[1]);return a+(r===1?K(Math.max(5,16-v.slot)):v.taxi?0:K({2:5,3:2,4:2,5:2,6:1}[r]));},0),buy=k=>plan.buys.filter(b=>b.years>=k).reduce((a,b)=>a+b.amt,0);
  for(const k of [1,2,3])say(CAP-pays(k)-cost-buy(k)-(k===1?charge:0)<0,'cap in '+(SEASON+k));
+ const ready=count(on,c=>!c.taxi)+up+plan.buys.length,left=CAP-pays(1)-cost-buy(1)-charge;say(left>=0&&ready<27&&(27-ready)*1000>left,'money to reach 27 players');
  return {out,hidden};
 }
 

@@ -13,10 +13,11 @@ import { keepPlace } from '../../lib/keep_place.js';
 
 // ---------- what the rules say ----------
 export const Checks = (d) => {
-  const { stop, asks, warn } = d.x, list = (l) => h('ul', null, l.map((t) => h('li', null, t)));
+  const { stop, asks, warn, info } = d.x, list = (l) => h('ul', null, l.map((t) => h('li', null, t)));
   return [stop.length ? h('div', { class: 'fo-check is-bad' }, h('b', null, 'This can’t stand as it is'), list(stop)) : null,
     asks.length ? h('details', { class: 'fo-check is-ask', open: (asks.length < 3 && innerWidth > 820) || null }, h('summary', null, asks.length === 1 ? 'One rule isn’t settled' : `${asks.length} rules aren’t settled`), list(asks)) : null,
-    warn.length ? h('div', { class: 'fo-check' }, h('b', null, 'Check'), list(warn)) : null];
+    warn.length ? h('div', { class: 'fo-check' }, h('b', null, 'Check'), list(warn)) : null,
+    info.length ? h('div', { class: 'fo-check is-info' }, h('b', null, 'For information'), list(info)) : null];
 };
 /** What was left out or changed when the plans were read back, until the owner has seen it. */
 /** Nobody is signed in, so nothing anyone saved is shown. */

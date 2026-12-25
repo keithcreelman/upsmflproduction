@@ -110,9 +110,11 @@ test('after the season: an expiring veteran stays, an expiring rookie can go unt
   const rook = words(s, two({ theirs: ['b3'] })); assert.equal(firstProblem(rook), null); assert.match(rook.find((c) => c.id === 'contract').text, /through Thursday, May 27/);
   assert.deepEqual(states(words(s, putSalary(two(), A, B, 5 * K)), 'salaryDate'), ['wait']); assert.deepEqual(states(words(s, put(two(), A, 'picks', `f2028-1-${A}`, B)), 'pick'), ['wait']);
 });
+// Market counts a trade made after the deadline next season; the planner is told the same. Which season it is belongs to one setting, src/data/trade_season.js.
+const NEXT = { afterSeason: { counts: 'next' } };
 test('Front Office and Market give a trade the same limit, the same words for a plan, and the same room next season', () => {
   const s = league({ now: '2026-12-24T15:00:00Z', more: { 990: [A, 'WR', 'Vet-FAA-BL', 'ROSTER', [10, 30], 2] } }), d = put(send(newDraft([A, B]), B, A, 'b2'), A, 'players', '990', B);
-  const plan = (cs) => { const P = make(plannerInputs(s, { franchiseId: A })); return P.evaluate({ moves: [{ ...toPlan(d), cs }] }).items[0]; };
+  const plan = (cs) => { const P = make({ ...plannerInputs(s, { franchiseId: A }), ...NEXT }); return P.evaluate({ moves: [{ ...toPlan(d), cs }] }).items[0]; };
   // next season's $30,000: the most is $15,000 in both places
   assert.equal(salaryLimit(s, ['990'], tradeWindow(s).ahead), 15 * K); assert.equal(plan(15 * K).ok, true, plan(15 * K).why); assert.equal(plan(16 * K).ok, false);
   assert.deepEqual(toPlan(fromPlan(A, toPlan(d))), toPlan(d)); assert.equal(toPlan(withTeams(d, [A, B, C])), null); const next = effects(s, d)[A].years[1]; assert.equal(next.roomAfter - next.roomBefore, 21 * K); assert.equal(plan(0).d[1], 21 * K, 'the plan moves the same room');
@@ -129,7 +131,7 @@ test('traded salary belongs to one season: this one before the deadline, the nex
   const s = league({ now: '2027-01-10T15:00:00Z' }), odd = effects(s, putSalary(two(), A, B, NaN), { ahead: 1 })[A]; assert.equal(odd.years[1].roomAfter, null); assert.match(odd.why, /Enter the traded salary/);
 });
 test('traded salary after the season moves the same room in Market and in the Front Office plan', () => {
-  const s = league({ now: '2027-01-10T15:00:00Z' }), d = putSalary(two(), A, B, 10 * K), e = effects(s, d, { ahead: 1 })[A].years[1], P = make(plannerInputs(s, { franchiseId: A }));
+  const s = league({ now: '2027-01-10T15:00:00Z' }), d = putSalary(two(), A, B, 10 * K), e = effects(s, d, { ahead: 1 })[A].years[1], P = make({ ...plannerInputs(s, { franchiseId: A }), ...NEXT });
   // A sends a $21,000 salary for a $9,000 one and pays $10,000 of it: $2,000 more room in 2027
   assert.equal(e.roomAfter - e.roomBefore, 2 * K); assert.equal(P.evaluate({ moves: [toPlan(d)] }).items[0].d[1], 2 * K);
 });

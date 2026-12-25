@@ -68,9 +68,9 @@ test('trade limits: 30 players for 2027, for either team',()=>{
  const many=(n,p)=>squad(100,n,[1000,1000],{},p),pk={'2027-6-0001':{taxi:true},'2027-6-0002':{taxi:true}},two=[['1',deal([1000,1000])],['2',deal([1000,1000])]];
  const go=n=>sides([...many(n,HAS),...two],swap(['1','2'],['100']),{plan:{pk}});assert.equal(go(29).theirs.lim[1].players,30);assert.deepEqual(go(29).theirs.stop,[]);assert.match(go(30).theirs.stop.join(),/31 players for 2027/);assert.deepEqual(go(30).mine.stop,[]);
 });
-test('trade: what one team gains in 2027 room the other gives up, less nothing and to the dollar',()=>{
- const people=[['1',deal([10000,14000,3000])],['2',deal([8000,9000]),HAS]],m=swap(['1'],['2'],{cs:7000,cg:4000}),{mine,theirs}=sides(people,m),none={mine:run(people,[]),theirs:run(people,[],{f:OTHER})};
- assert.equal(mine.room[1]-none.mine.room[1],14000-9000-3000);for(const k of [1,2,3])assert.equal(mine.room[k]-none.mine.room[k]+theirs.room[k]-none.theirs.room[k],0,'season '+k);
+test('trade: what one team gains in room the other gives up, season by season and to the dollar',()=>{
+ const people=[['1',deal([10000,14000,3000])],['2',deal([8000,9000]),HAS]],m=swap(['1'],['2'],{cs:5000,cg:4000}),{mine,theirs}=sides(people,m),none={mine:run(people,[]),theirs:run(people,[],{f:OTHER})};
+ assert.deepEqual([0,1].map(k=>mine.room[k]-none.mine.room[k]),[10000-8000-1000,14000-9000]);for(const k of [0,1,2,3])assert.equal(mine.room[k]-none.mine.room[k]+theirs.room[k]-none.theirs.room[k],0,'season '+k);
 });
 
 // ---- the page's own add, change, take out and undo ----

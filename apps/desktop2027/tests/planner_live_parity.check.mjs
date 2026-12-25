@@ -75,14 +75,15 @@ test('parity: an uneven two-year extension, 20% of the two years in each (C4)',a
  }
  assert.ok(seen.yes>20&&seen.no>20,JSON.stringify(seen));
 });
-test('parity: the salary sent in a trade is at most half, and a taxi salary doesn’t count (A6, G2)',async()=>{
- const seen={yes:0,no:0};
+// the season the money counts in is a setting: this season's salaries against the league as it is now, next season's against it once contracts have rolled over
+for(const [counts,season] of [['this',2026],['next',2027]])test(`parity: the salary sent in a trade is at most half, and a taxi salary doesn’t count, on ${season} salaries (A6, G2)`,async()=>{
+ const seen={yes:0,no:0},k=season-2026;
  for(let seed=1;seed<=60;seed++){
   const d=dice(9500+seed),people=[],out=[],get=[];
   const side=(fid,list,from)=>{for(let i=0,n=d.int(1,3);i<n;i++){const id=String(from+i),taxi=d.chance(.3),v=d.int(1,30);people.push(taxi?vet(id,[2,2],{type:'Rookie-Draft',paid:[K(2)],st:'TAXI_SQUAD',draft:{year:2025,round:3},fid,pos:'LB'}):vet(id,[d.int(1,30),v],{fid}));list.push(id);}};
   side(undefined,out,100);side(OTHER,get,200);
-  const half=list=>Math.floor(people.filter(p=>list.includes(p.id)&&!p.st).reduce((a,p)=>a+p.left[1],0)/2000),over=d.chance(.5),cs=half(out)+(over?1:0),cg=over||half(get)<1?0:half(get);
-  const a=verdict(plan(people,[{k:'trade',tid:'t',fid:OTHER,out,in:get,po:[],pi:[],cs:K(cs),cg:K(cg)}])),b=ok(await (await liveSide(people,{season:2027,filler:20})).prepare('trade_offer',{to:OTHER,give:out.map(id=>'P_'+id),get:get.map(id=>'P_'+id),capGive:cs,capGet:cg}));
+  const half=list=>Math.floor(people.filter(p=>list.includes(p.id)&&!p.st).reduce((a,p)=>a+p.left[k],0)/2000),over=d.chance(.5),cs=half(out)+(over?1:0),cg=over||half(get)<1?0:half(get);
+  const a=verdict(plan(people,[{k:'trade',tid:'t',fid:OTHER,out,in:get,po:[],pi:[],cs:K(cs),cg:K(cg)}],{D:{afterSeason:{counts}}})),b=ok(await (await liveSide(people,{season,filler:20})).prepare('trade_offer',{to:OTHER,give:out.map(id=>'P_'+id),get:get.map(id=>'P_'+id),capGive:cs,capGet:cg}));
   agree(a,b,`seed ${seed}: send ${cs}, get ${cg}`);seen[a===true?'yes':'no']++;
  }
  assert.ok(seen.yes>15&&seen.no>15,JSON.stringify(seen));

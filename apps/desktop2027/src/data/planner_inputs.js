@@ -123,6 +123,7 @@ export function plannerInputs(snapshot,{franchiseId,now,charges,answers}={}){
  const D={season:snapshot.season,fid:franchiseId,now:clock,asOf:orNull(read),players:[],x:{},booked:chargesOf(charges,franchiseId,ids),
   picks:snapshot.draft?.inventory?.map(p=>({y:p.year,r:p.round,o:p.originalFranchiseId,h:p.holderFranchiseId}))??null,firsts:snapshot.season===SEASON?firstEndings(snapshot,clock/1000):null,used:usedOf(answers,franchiseId,ids,opens,clock),
   cal:Object.fromEntries((snapshot.calendar?.rows??[]).filter(r=>r.season===NEXT).map(r=>[r.key,r.start??null])),opens,
+  finals:snapshot.calendar?.rows?.find(r=>r.season===SEASON&&r.key==='finals')?.start??null,auctionEnds:snapshot.calendar?.rows?.find(r=>r.season===NEXT&&r.key==='freeAgentAuction')?.end??null,
   names:Object.fromEntries(ids.map(id=>[id,franchiseById(id)?.name]).filter(n=>n[1])),room:Object.fromEntries(ids.map(id=>[id,null])),most:rosterLimit(snapshot,now===undefined?{}:{at:now}).limit,missing:[]};   // most: active players allowed today, or null
  // Every season in the planner is counted from this one. Another season's contracts would land in the wrong years, so none are read.
  if(snapshot.season!==SEASON){D.missing.push('The league data is for '+snapshot.season+' and this planner is for '+SEASON+' and '+NEXT+', so no contract is shown.');return D;}
