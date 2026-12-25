@@ -40,7 +40,7 @@ export function ActionsTab(d,{selected,onSelect}){
  const keep=()=>keepView('front-office','Contract Actions',sectionSlug(VIEWS.find(v=>v.id===state.view).label));
  const pick=()=>tools.replaceChildren(Segmented({name:'fo-actions',label:'Contract actions view',options:VIEWS,value:state.view,onChange:v=>{state.view=v;keep();draw();}}));
  const open=(view,player)=>{choose(player);state.view=view;keep();pick();draw();tools.querySelector('[aria-checked="true"]')?.focus();};
- const draw=()=>body.replaceChildren(...{all:()=>AllActions(d,{open}),player:()=>ByPlayer(team,{selected:id,onSelect:choose,open}),restructure:()=>RestructureView(team,{selected:id,onSelect:choose}),tags:()=>TagsView(snapshot,team),extend:()=>ExtendView(team,{selected:id,onSelect:choose}),option:()=>OptionView(d,{selected:id,onSelect:choose}),auction:()=>AuctionView(d,{selected:id,onSelect:choose})}[state.view]().flat(3).filter(Boolean));
+ const draw=()=>body.replaceChildren(...{all:()=>AllActions(d,{open}),player:()=>ByPlayer(team,{selected:id,onSelect:choose,open}),restructure:()=>RestructureView(team,{selected:id,onSelect:choose}),tags:()=>TagsView(d,{selected:id,onSelect:choose}),extend:()=>ExtendView(team,{selected:id,onSelect:choose}),option:()=>OptionView(d,{selected:id,onSelect:choose}),auction:()=>AuctionView(d,{selected:id,onSelect:choose})}[state.view]().flat(3).filter(Boolean));
  pick();draw();
  return [tools,body];
 }

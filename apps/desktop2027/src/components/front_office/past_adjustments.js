@@ -25,7 +25,7 @@ export function PastSeason(d,season){
 export function HistoricalRecords(d,open){
  const list=seasonsOnRecord(d.team.season);
  return [H('Historical records'),h('p',{class:'muted'},STATUS_RULE),
-  list.length?table('Earlier seasons on record',[['Season','l'],['Records','l'],'Total',['','l']],list.map(y=>{const p=pastList(SAVED_ADJUSTMENTS,y,d.me);return [String(y),counts(p.count,p.items.length),p.items.length?signed(p.total):'–',button('Open '+y,()=>open(y),{fk:'past:'+y})];}),{stack:true}):h('p',null,'No earlier season is on record here.'),
+  list.length?table('Earlier seasons on record',[['Season','l'],['Records','l'],'Total',[h('span',{class:'sr-only'},'Open that season'),'l']],list.map(y=>{const p=pastList(SAVED_ADJUSTMENTS,y,d.me);return [String(y),counts(p.count,p.items.length),p.items.length?signed(p.total):'–',button('Open '+y,()=>open(y),{fk:'past:'+y})];}),{stack:true}):h('p',null,'No earlier season is on record here.'),
   h('p',{class:'muted'},'Lineup rulings from earlier seasons aren’t on record here'+(list.length?', and neither are adjustments before '+list.at(-1):'')+'.')];
 }
 /** One earlier season for every team, under the name each had then. */

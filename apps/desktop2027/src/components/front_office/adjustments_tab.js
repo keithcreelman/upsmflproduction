@@ -32,8 +32,8 @@ const hadWords = (w) => (w?.salary != null ? `Had ${usd(w.salary)}${w.left ? `, 
 const TILES = { 'Cut Penalty': 'Cut penalties', 'FA Auction Fine': 'Auction fines' };
 /** One entry: the player's name opens him, and a trade says with whom and which way the salary went. */
 function What(d, r) {
-  const more = r.category === 'Cut Penalty' ? hadWords(r.was) : r.category === 'Traded Salary' && r.amount ? (r.amount > 0 ? 'You took on salary.' : 'You sent salary.') : null;
-  const line = r.category === 'Cut Penalty' && r.playerId && r.playerName ? [NameLink(d, r.playerId, r.playerName), r.cutDate ? `, cut ${dayLabel(r.cutDate)}` : null] : r.detail?.with ? `Trade with ${d.teamOf(r.detail.with)}` : adjustmentWords(r);
+  const cut = r.category === 'Cut Penalty', more = cut ? [r.playerId && r.playerName && r.cutDate ? `Cut ${dayLabel(r.cutDate)}.` : null, hadWords(r.was)].filter(Boolean).join(' ') : r.category === 'Traded Salary' && r.amount ? (r.amount > 0 ? 'You took on salary.' : 'You sent salary.') : null;
+  const line = cut && r.playerId && r.playerName ? NameLink(d, r.playerId, r.playerName) : r.detail?.with ? `Trade with ${d.teamOf(r.detail.with)}` : adjustmentWords(r);
   return h('span', null, line, more ? h('small', { class: 'muted gd-block' }, more) : null);
 }
 function Charged(d) {
