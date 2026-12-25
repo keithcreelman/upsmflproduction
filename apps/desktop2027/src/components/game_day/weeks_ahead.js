@@ -3,7 +3,7 @@
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {StatePanel} from '../state/state.js';
-import {sectionHref} from '../kit/kit.js';
+import {PromoteButton} from './promote.js';
 import {SEASON_LIMIT} from '../../data/roster_limit.js';
 import {weeksAhead,CURRENT_RULES} from './rules.js';
 import {POSITIONS} from './week_model.js';
@@ -63,8 +63,8 @@ export function WeeksAhead({model,id,ui,set,lastWeek,size,onSet}){
   row('Not certain',c.state==='short'&&maybe.length?'Also short '+maybe.map(s=>s.spots+' '+s.slot+' '+(s.spots===1?'spot':'spots')).join(', ')+' unless someone below can play.':null),
   row('On bye',c.byes.length?c.byes.map(name).join(', '):'Nobody'),row('Can’t play',c.absent.length?lines(c.absent.map(a=>name(a.playerId)+': '+(ABSENT[a.code]??'not available'))):null),
   row('Not confirmed',other.length?lines(byReason(other).map(([code,ids])=>(ids.length>MANY?plural(ids.length,'player'):ids.map(name).join(', '))+': '+(CODE[code]??'not known')+', so not counted')):null),
-  row('On the taxi squad',taxi.length?lines(taxi.map(o=>name(o.playerId)+(o.solves?' would cover it if promoted':' would help if promoted'))):c.state==='covered'?null:'Nobody there fits the open spot'),
+  row('On the taxi squad',taxi.length?lines(taxi.map(o=>[name(o.playerId)+(o.solves?' would cover it if promoted ':' would help if promoted '),line(o.playerId)?PromoteButton({model,id,line:line(o.playerId)}):null])):c.state==='covered'?null:'Nobody there fits the open spot'),
   row('Roster room',taxi.length&&c.needsRosterSpot?'Your active roster is full, so a promotion needs an open spot first.':null)),
-  h('div',{class:'gd-bar'},onSet?h('button',{type:'button',class:'ubtn pri',id:'gd-set-week',on:{click:()=>onSet(c.week)}},'Set Week '+c.week):null,taxi.length?h('a',{class:'ubtn',href:sectionHref('front-office','Roster & Contracts')},'Promote in Front Office'):null,c.state!=='covered'&&POSITIONS.includes(shortPos)?h('a',{class:'ubtn',href:'#/market'},'Find '+(/^[RL]/.test(shortPos)?'an ':'a ')+shortPos+' in Market'):null));
+  h('div',{class:'gd-bar'},onSet?h('button',{type:'button',class:'ubtn pri',id:'gd-set-week',on:{click:()=>onSet(c.week)}},'Set Week '+c.week):null,c.state!=='covered'&&POSITIONS.includes(shortPos)?h('a',{class:'ubtn',href:'#/market'},'Find '+(/^[RL]/.test(shortPos)?'an ':'a ')+shortPos+' in Market'):null));
  return [Section({id:'ahead',title:'Can I field a full lineup?'},h('p',{class:'gd-foot'},'From byes and the roster you have now. Questionable, doubtful and holdout players still count. '+(lastBye(players)&&lastBye(players)<=lastWeek?'No byes remain after Week '+lastBye(players)+'. ':'')+(model.injuriesRead?'':'MFL’s injury list isn’t available here, so nothing is called covered.')),pick,grid),detail,Byes(plan,c,name)].filter(Boolean);
 }

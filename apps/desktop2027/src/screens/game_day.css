@@ -203,6 +203,7 @@ button.gd-card[aria-pressed="true"],.gd-prime-pick button[aria-pressed="true"] {
 .gd-pin-team b { font-family:var(--ups-font-display); font-size:var(--ups-display-page-title); line-height:var(--ups-lh-tight); }
 button.gd-pin-team { cursor:pointer; }
 button.gd-pin-team[aria-pressed="true"] { box-shadow:inset 0 calc(var(--ups-border-width-indicator) * -1) 0 var(--ups-color-data-state-on-band-estimate); }
+.gd-pin-name { min-width:0; text-align:left; line-height:var(--ups-lh-tight); }
 .gd-pin-note { margin-inline-start:auto; font-size:var(--ups-size-body); color:var(--ups-color-text-header-secondary); text-align:right; }
 .gd-pin-note b { font-family:inherit; font-size:inherit; }
 

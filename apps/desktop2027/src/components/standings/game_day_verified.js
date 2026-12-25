@@ -5,7 +5,7 @@ import {TIERS} from '../../core/tier.js';
 import {snapshotDateLabel} from '../../format/index.js';
 import {etClock} from '../../live/when.js';
 import {weekReadDay,weeksText} from './as_of.js';
-import {FromRead,sectionHref} from '../kit/kit.js';
+import {FromRead,sectionHref,keepView} from '../kit/kit.js';
 import {connected,heldRead,liveRead} from '../kit/act.js';
 import {whenDialogsClose} from '../dialog/dialog.js';
 import {keepPlace} from '../../lib/keep_place.js';
@@ -23,6 +23,7 @@ import {ScoreBand,PinnedScores,ScoresNotice} from '../game_day/score_band.js';
 import {Lineup} from '../game_day/lineup_table.js';
 import {editing,changesFor} from '../game_day/draft.js';
 import {Tools,Callouts,NotStarting,PickDialog,UnsavedBar,nextLock} from '../game_day/editor.js';
+import {lineupAttention} from '../game_day/lineup_state.js';
 import {StillToPlay,Compare,Hindsight} from '../game_day/around.js';
 import {NflGames} from '../game_day/nfl_week.js';
 import {PrimeTime} from '../game_day/prime_time.js';
@@ -49,11 +50,16 @@ export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
  function draw(focus=null){
   if(alarm)clearTimeout(alarm);
   const fill=()=>{host.replaceChildren(...[view()].flat(Infinity).filter(Boolean));host.dataset.size=size;host.dataset.split=String(split);};
-  if(focus===null)return keepPlace(host,null,fill,()=>document.getElementById('gd-week'));   // whatever had focus has it again, a player's name too, and open notes stay open
+  if(focus===null){keepPlace(host,null,fill,()=>document.getElementById('gd-week'));return toProblem();}   // whatever had focus has it again, a player's name too, and open notes stay open
   fill();(find(focus)??document.getElementById('gd-week'))?.focus();
  }
  const find=key=>host.querySelector('[id="'+CSS.escape(key)+'"]:not([disabled]),[data-fk="'+CSS.escape(key)+'"]:not([disabled])');
- let state_of=null;
+ let state_of=null,onScreen=null;
+ // An alert opened this page: once the lineup is here, go to the first spot that needs fixing. Once only.
+ const toProblem=()=>{
+  if(!state.fix||!onScreen)return;const look=lineupAttention(onScreen.ids,onScreen.ctx),hurt=[...look.bye,...look.out,...look.doubtful].map(p=>p.id),key=onScreen.check.empty[0]??Object.keys(onScreen.slots??{}).find(k=>hurt.includes(onScreen.slots[k]));
+  state.fix=false;keepView('game-day','Lineup');if(key)setTimeout(()=>{const spot=document.getElementById('gd-slot-'+key);spot?.scrollIntoView({block:'center'});spot?.focus({preventScroll:true});});
+ };
  const ask=async(force=false)=>{
   const before=loaded(),answers=await Promise.all(needs.map(([n,a])=>liveRead(n,a,force?{force}:undefined)));
   needs.forEach(([n,a],i)=>{if(answers[i])kept.set(keyOf(n,a),answers[i]);});   // even an answer with nothing in it: the reads themselves already keep an earlier copy when an update fails
@@ -92,7 +98,7 @@ export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
     :data.week<week?[said('Week '+week+' hasn’t come yet.'),toWeek(week,'Set your Week '+week+' lineup')]:data.week!==week?[said('MFL is on Week '+data.week+' now.'),go]:[said('The Week '+week+' lineup for '+fname(id)+' isn’t available right now.'),again()]});
   };
   if(area==='Scoreboard')return [Scoreboard({notice:ScoresNotice(model),model,id,ui:state,set,size,league:read('league')?.data??null}),About(model)];
-  const edit=me.known&&!final?editing(model,id):null,finish=edit?.finish??me.finish,ahead=area==='Lineup'&&state.tab==='ahead',prime=area==='My Matchups'&&state.mode==='prime'&&(me.known||opponent);
+  const edit=me.known&&!final?editing(model,id):null;onScreen=edit&&!edit.stuck?edit:null;const finish=edit?.finish??me.finish,ahead=area==='Lineup'&&state.tab==='ahead',prime=area==='My Matchups'&&state.mode==='prime'&&(me.known||opponent);
   const pick=edit&&!edit.stuck?(s,line,opener)=>PickDialog({model,edit,slot:s,line,opener,...facts,redraw}):null;
   const seg=(name,label,list,value,change)=>Segmented({name,label,options:list.map(([v,t])=>({id:v,label:t})),value,onChange:v=>{if(v!==value)change(v);}});
   // three small choices the design doesn't draw, kept quiet at the end of the filter row: photos, projected remaining and the order
@@ -100,7 +106,8 @@ export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
    size==='phone'||final||model.state!=='live'?null:h('label',{class:'fo-display-option'},h('input',{type:'checkbox',id:'gd-remaining',checked:remaining.on,on:{change:e=>{remaining.on=e.target.checked;draw('gd-remaining');}}}),'Projected remaining'),PhotosOption(()=>draw()));
   const band=ahead?null:prime?PrimeTime({model,id,opponent,onOpponent:(o,f)=>set({opponent:o},f),bios}):area==='My Matchups'?ScoreBand({model,id,mine,opponent,finish,onOpponent:(o,f)=>set({opponent:o},f)}):null;
   const lock=edit&&!edit.stuck?nextLock(edit):null,bar=edit&&!edit.stuck?UnsavedBar({model,id,edit,redraw}):null;
-  const pin=band?PinnedScores({model,id,opponent,watch:band,note:lock?'Next kickoff '+kickoffText(lock):edit&&model.games&&edit.ids.length===18?'All starters locked':null,unsaved:edit?.changes,onOpponent:(o,f)=>set({opponent:o},f)}):null;
+  const lineupTop=area==='Lineup'&&!ahead&&opponents.length&&(final||me.known)?h('div',{class:'gd-top gd-lineup-top'}):null;   // the Lineup tab has no band, so its strip shows once its own top row is gone
+  const pin=band||lineupTop?PinnedScores({model,id,opponent,plain:!band,watch:band??lineupTop,note:lock?'Next kickoff '+kickoffText(lock):edit&&model.games&&edit.ids.length===18?'All starters locked':null,unsaved:edit?.changes,onOpponent:(o,f)=>set({opponent:o},f)}):null;
   const pos=['All',...POSITIONS].includes(state.pos)?state.pos:'All',them=area==='My Matchups'&&opponent?model.team(opponent):null,both=Boolean(them?.known),onlyThem=!me.known&&both;
   const filter=(label=>size==='phone'?h('label',{class:'gd-pos-pick'},h('span',null,label),h('select',{class:'field',id:'gd-pos','aria-label':label,on:{change:e=>set({pos:e.target.value},'gd-pos')}},['All',...POSITIONS].map(p=>h('option',{value:p,selected:p===pos},p))))
    :seg('gd-pos',label,['All',...POSITIONS].map(p=>[p,p]),pos,v=>set({pos:v},'gd-pos:'+v)))('Position');
@@ -120,7 +127,7 @@ export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
   const bench=()=>me.known?NotStarting({extra:theirBench(),model,team:me,edit:edit?.stuck?null:edit,pos,folds,...facts,redraw}):null;
   if(area==='Lineup'){
    const late=!ahead&&!final&&now!==null?state.later>now&&state.later<=last?state.later:week>now?week:null:null,shownWeek=late??week;
-   const tabs=h('div',{class:'gd-top gd-lineup-top'},ahead?null:WeekPicker({snapshot,week:shownWeek,last,label:true,current:now??currentWeek(snapshot),onWeek:goWeek}),seg('gd-tab','Lineup view',[['week','Lineup'],['ahead','Weeks Ahead']],ahead?'ahead':'week',v=>set({tab:v},'gd-tab:'+v)));
+   const tabs=lineupTop??h('div',{class:'gd-top gd-lineup-top'});tabs.append(...[ahead?null:WeekPicker({snapshot,week:shownWeek,last,label:true,current:now??currentWeek(snapshot),onWeek:goWeek}),seg('gd-tab','Lineup view',[['week','Lineup'],['ahead','Weeks Ahead']],ahead?'ahead':'week',v=>set({tab:v},'gd-tab:'+v))].filter(Boolean));
    if(ahead){
     if(!asked&&!model.read)return [tabs,FromRead({read:{state:'loading'},what:'your roster'})];
     const base=model.read?model:weekModel({snapshot,week:rosters?.data?.week??currentWeek(snapshot),rosters:rosters?.data??null,games:null});
@@ -132,7 +139,7 @@ export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
     return [tabs,OtherWeeks({id,shown:late,go:goWeek}),LaterWeek({id,week:late,...its,rosters:rosters?.data??null,answers,pos,filter:h('div',{class:'gd-bar'},filter),size,allowed:facts.allowed,folds,folded,redraw,retry:()=>askFor(wants,true)}),
      its.edit&&!its.edit.stuck?UnsavedBar({model:its.model,id,edit:its.edit,redraw}):null];
    }
-   return [tabs,OtherWeeks({id,shown:week,go:goWeek}),ScoresNotice(model),h('div',{class:me.known?'gd-split':null},Section({id:'lineup',title:'Week '+week+' lineup',note:final?me.points===null?null:one(me.points)+' points':edit?'Same draft as My Matchups':null},lineup()),bench()),Hindsight(model,id,{answered,ask:connected()?askFor:null}),About(model,facts),bar];
+   return [tabs,pin,OtherWeeks({id,shown:week,go:goWeek}),ScoresNotice(model),h('div',{class:me.known?'gd-split':null},Section({id:'lineup',title:'Week '+week+' lineup',note:final?me.points===null?null:one(me.points)+' points':edit?'Same draft as My Matchups':null},lineup()),bench()),Hindsight(model,id,{answered,ask:connected()?askFor:null}),About(model,facts),bar];
   }
   const top=h('div',{class:'gd-top'},seg('gd-mode','View',[['lineups','Lineups'],['prime','Prime Time']],prime?'prime':'lineups',v=>set({mode:v},'gd-mode:'+v)));
   if(prime)return [top,ScoresNotice(model),band,pin,!me.known&&!both?missing():null,About(model),bar];

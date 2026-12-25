@@ -37,11 +37,11 @@ export function ScoreBand({model,id,mine,opponent,finish,onOpponent}){
    :h('div',{class:'gd-ops','data-n':1},h('div',{class:'gd-card is-only'},h('span',{class:'gd-vs'},h('b',null,mine.bye?'Bye':'No game')),h('p',null,mine.bye?'Seeds 1 and 2 on each side skip Round 1 and play in Week '+(week+1)+'.':'No matchup is recorded for your team this week.'))));
 }
 /** The same scores in one line, shown once the band has scrolled away. note: what is next; unsaved: how many changes wait. */
-export function PinnedScores({model,id,opponent,note,unsaved,onOpponent,watch}){
+export function PinnedScores({model,id,opponent,note,unsaved,onOpponent,watch,plain=false}){
  const me=model.team(id),opponents=model.opponents(id),n=t=>t?.points!=null?one(t.points):model.scores.state==='none'?'n/a':EN_DASH;
- const team=o=>{const t=model.team(o),m=marginText(model,me,t),body=[Mark(o),h('b',null,n(t)),m?h('span',{class:tone(m.d)},signed(m.d)):null],label=fname(o)+(t?.points!=null?' '+one(t.points):', no score yet')+(m?', '+m.text:'');
-  return opponents.length>1?h('button',{type:'button',class:'gd-pin-team','data-fk':'gd-pin:'+o,'aria-pressed':String(o===opponent),on:{click:()=>onOpponent(o,'gd-pin:'+o)}},body,h('span',{class:'sr-only'},t?.points!=null?(m?m.text:''):'no score yet')):h('span',{class:'gd-pin-team',role:'img','aria-label':label},body);};
- const strip=h('div',{class:'gd-pin',hidden:true},h('div',{class:'gd-pin-in ondark'},h('span',{class:'gd-pin-team is-own',role:'img','aria-label':fname(id)+(me?.points!=null?' '+one(me.points):', no score yet')},Mark(id),h('b',null,n(me))),opponents.map(team),h('span',{class:'gd-pin-note'},[model.scores.state==='old'?'Scores from '+etClock(model.scores.readAt):null,model.final?'Final':note].filter(Boolean).join(' · '),unsaved?[model.final||note||model.scores.state==='old'?' · ':null,h('b',null,plural(unsaved,'change')+' not saved')]:null)));
+ const team=o=>{const t=model.team(o),m=marginText(model,me,t),body=[Mark(o),h('span',{class:'gd-pin-name'},fname(o)),h('b',null,n(t)),m?h('span',{class:tone(m.d)},signed(m.d)):null],label=fname(o)+(t?.points!=null?' '+one(t.points):', no score yet')+(m?', '+m.text:'');
+  return opponents.length>1&&!plain?h('button',{type:'button',class:'gd-pin-team','data-fk':'gd-pin:'+o,'aria-pressed':String(o===opponent),on:{click:()=>onOpponent(o,'gd-pin:'+o)}},body,h('span',{class:'sr-only'},t?.points!=null?(m?m.text:''):'no score yet')):h('span',{class:'gd-pin-team',role:'img','aria-label':label},body);};
+ const strip=h('div',{class:'gd-pin',hidden:true},h('div',{class:'gd-pin-in ondark'},h('span',{class:'gd-pin-team is-own',role:'img','aria-label':fname(id)+(me?.points!=null?' '+one(me.points):', no score yet')},Mark(id),h('span',{class:'gd-pin-name'},fname(id)),h('b',null,n(me))),opponents.map(team),h('span',{class:'gd-pin-note'},[model.scores.state==='old'?'Scores from '+etClock(model.scores.readAt):null,model.final?'Final':note].filter(Boolean).join(' · '),unsaved?[model.final||note||model.scores.state==='old'?' · ':null,h('b',null,plural(unsaved,'change')+' not saved')]:null)));
  keepInView(strip,watch);return strip;
 }
 let eye=null;

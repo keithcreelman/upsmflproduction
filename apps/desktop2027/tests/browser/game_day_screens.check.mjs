@@ -206,7 +206,7 @@ test('a player can’t be moved once his game starts, has no kickoff time, or is
   await withPage(browser,{stage:'live'},{hash:'#/game-day/lineup'},async({page,w})=>{
    const begun=w.starters.filter(p=>w.reads.games.teams[p.nflTeam].kickoff*1000<=w.now).length;assert.equal(await page.locator('.gd-slots .gd-lock').filter({hasText:'Locked'}).count(),begun);assert.equal(await page.locator('.gd-pick').count(),18-begun);
    await page.locator('.gd-pick').first().click();const offered=await text(page.getByRole('dialog'));for(const p of w.all.filter(p=>p.status!=='active'))assert.ok(!offered.includes('Start '+p.name),p.name);await page.keyboard.press('Escape');
-   await page.locator('#gd-fold-away summary').click();const promote=page.getByRole('link',{name:/^Promote .* in Front Office$/});assert.equal(await promote.count(),2);assert.match(await promote.first().getAttribute('href'),/^#\/front-office/);
+   await page.locator('#gd-fold-taxi summary').click();assert.equal(await page.locator('#gd-fold-ir').evaluate(d=>d.open),false,'taxi and injured reserve fold on their own');assert.equal(await page.getByRole('button',{name:/^Promote /}).count(),2);
   });
   const w0=gameDayWeek({stage:'before'}),club=w0.starters[3].nflTeam;
   await withPage(browser,{stage:'before'},{hash:'#/game-day/lineup'},async({page,w})=>{
@@ -214,6 +214,41 @@ test('a player can’t be moved once his game starts, has no kickoff time, or is
    const row=page.locator('.gd-slots tbody tr').filter({hasText:w.starters[3].name}).first();assert.match(await text(row),/time not set/);assert.match(await text(row),/Can’t confirm/);assert.equal(await row.locator('.gd-pick').count(),0);
   });
  }finally{await browser.close();}
+});
+
+test('a taxi call-up opens over the lineup, says what it would do, keeps unsaved lineup changes, and starts nobody',{skip},async()=>{
+ const browser=await launch();
+ try{for(const [size,theme] of [[DESK,'light'],[PHONE,'dark'],[[320,700],'light']])await withPage(browser,{stage:'before',opponents:2},{size,theme,hash:'#/game-day/lineup',pressed:1},async({page,w,clean})=>{
+  await optimal(page);const staged=page.locator('.gd-staged'),draft=await text(staged),dialog=page.getByRole('dialog'),man=w.all.find(p=>p.status==='taxi');
+  await page.locator('#gd-fold-taxi summary').click();const open=page.getByRole('button',{name:'Promote '+man.name,exact:true});await open.click();
+  const said=await text(dialog);for(const label of ['This call-up','Call-ups left','Active roster','Cap room','Week '+w.week])assert.ok(said.includes(label),label+': '+said);
+  assert.match(said,/A promotion never starts him\./);assert.match(said,/Your \d+ unsaved lineup changes? stays? as (it is|they are)\. Discarding lineup changes later does not undo this promotion\./);assert.match(said,new RegExp('To start in Week '+w.week+' he has to be promoted before his game'));
+  assert.match(await page.evaluate(()=>location.hash),/^#\/game-day\/lineup/,'still on Game Day');await clean('Promote');
+  await dialog.getByRole('button',{name:'Close',exact:true}).click();assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'Promote '+man.name,'focus goes back');assert.equal(await text(staged),draft);
+  await open.click();await dialog.getByRole('button',{name:'Promote',exact:true}).click();await page.getByRole('button',{name:'Submit lineup'}).click();await page.getByText('Sending is turned off in this version. Nothing was sent.').first().waitFor();   // the made-up league names every last step this way
+  assert.deepEqual((await page.evaluate(()=>window.asked)).at(-1),['roster_move',{playerId:man.id,move:'from_taxi'}]);await dialog.getByRole('button',{name:'Close',exact:true}).last().click();
+  assert.equal(await text(staged),draft,'the lineup draft is as it was');assert.equal(await page.locator('#gd-h-lineup').locator('xpath=ancestor::section[1]').locator('[data-player="'+man.id+'"]').count(),0,'he isn’t in the lineup');
+ });}finally{await browser.close();}
+});
+
+test('an alert opens the lineup at the spot that needs fixing, and Weeks Ahead has its own address',{skip},async()=>{
+ const browser=await launch();
+ try{for(const size of [DESK,PHONE])await withPage(browser,{stage:'before',opponents:2},{size,hash:'#/game-day/lineup/fix'},async({page,w})=>{
+  await page.waitForFunction(()=>document.activeElement.id.startsWith('gd-slot-'));const label=await page.evaluate(()=>document.activeElement.getAttribute('aria-label'));assert.ok(label.includes(w.out.name),label+' should be '+w.out.name);
+  assert.ok(await page.evaluate(()=>{const r=document.activeElement.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;}),'it is on screen');
+  await page.evaluate(()=>{location.hash='#/game-day/lineup/ahead';});await page.locator('#gd-h-ahead').waitFor();
+ });
+ await withPage(browser,{stage:'before'},{hash:'#/game-day/lineup/fix',change:w=>{const t=w.reads.rosters.teams.find(t=>t.id===w.me);t.starters=t.starters.filter(x=>x!==w.starters[0].id);}},async({page})=>{
+  await page.waitForFunction(()=>document.activeElement.id.startsWith('gd-slot-'));assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Choose','an empty spot comes first');
+ });}finally{await browser.close();}
+});
+
+test('the Lineup tab keeps the scores, each with its team’s name, and the next kickoff in view',{skip},async()=>{
+ const browser=await launch();
+ try{for(const size of [DESK,[1024,800],PHONE])await withPage(browser,{opponents:2},{size,hash:'#/game-day/lineup'},async({page,w,clean})=>{
+  const pin=page.locator('.gd-pin-in');assert.equal(await pin.isVisible(),false);await page.evaluate(()=>scrollTo(0,900));await pin.waitFor();
+  const said=await text(pin),mine=w.liveRead.data.games.flat().find(t=>t.id===w.me);assert.ok(said.includes(mine.score.toFixed(1)),said);assert.match(said,/Next kickoff|All starters locked/);assert.equal(await pin.getByRole('img').count()>=3,true);await clean('the strip on Lineup');
+ });}finally{await browser.close();}
 });
 
 test('Scoreboard: 12 teams in order, the week’s All-Play, each team’s starters with locks, games and divisions; and by keyboard',{skip},async()=>{
