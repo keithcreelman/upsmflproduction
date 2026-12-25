@@ -92,7 +92,7 @@ test('Connected site: sign in, live updates, reviewed actions, and nothing but p
     await dialog.getByRole('button', { name: 'Review bid' }).click(); assert.match(await dialog.innerText(), /The most you can bid is \$204,000/, 'a bid the cap can’t hold never reaches review'); await page.locator('#bid-drop').selectOption(league.star.playerId);
     await dialog.getByRole('button', { name: 'Review bid' }).click(); assert.match(await dialog.innerText(), /The most you can bid with this drop is \$213,000/, 'the $9,000 he frees counts'); await page.keyboard.press('Escape');
     await page.locator('[data-key="alerts"]').click(); assert.match(await page.locator('.upop, .upn').first().innerText(), /injury list|starter/i, 'the menu says what Home says'); await page.keyboard.press('Escape');
-    await to('market/my-bids'); await page.getByRole('button', { name: 'Remove Sample Free Agent' }).click(); await page.getByRole('button', { name: 'Undo changes' }).click(); await page.getByRole('button', { name: 'Withdraw group' }).click(); await dialog.getByText('Every bid in this group comes off MFL.').waitFor(); await page.keyboard.press('Escape'); await axe();
+    await to('market/my-bids'); await page.getByRole('button', { name: 'Remove Sample Free Agent' }).click(); await page.getByRole('button', { name: 'Undo changes' }).click(); await page.getByRole('button', { name: 'Cancel group' }).click(); await dialog.getByText('Every bid in this group comes off MFL.').waitFor(); await page.keyboard.press('Escape'); await axe();
 
     // another team: nothing can be started for it
     await page.evaluate(() => { location.hash = '#/home'; });

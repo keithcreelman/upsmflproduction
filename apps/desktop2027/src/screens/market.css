@@ -424,3 +424,19 @@ p.mk-bad { margin:0; font-size:var(--ups-size-small); font-weight:var(--ups-weig
   .market-side .market-preset-note { flex:1 0 100%; margin:0; }
   .market-side .mk-link { align-self:center; margin:0; }
 }
+
+/* My bids: the bid plan beside what it can do */
+.bid-plan { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ups-space-6); }
+.bid-two { align-items:start; }
+.bid-plan table.dt { width:100%; }
+.bid-gh { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ups-space-1) var(--ups-space-3); margin-bottom:var(--ups-space-3); }
+.bid-gh h3 { margin:0; }
+.bid-group > p { margin:var(--ups-space-3) 0 0; }
+.bid-outlook,.bid-past { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ups-space-4); }
+.bid-outlook > *,.bid-outlook p,.bid-past > * { margin:0; }
+.bid-outlook tr.mk-on > * { background:var(--ups-color-surface-hover); }
+.bid-send { display:grid; gap:var(--ups-space-3); }
+.bid-send .fo-go { display:flex; flex-wrap:wrap; gap:var(--ups-space-3); }
+.bid-find { list-style:none; margin:0; padding:0; }
+.bid-find > li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:var(--ups-space-1) var(--ups-space-4); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.bid-after { padding-top:var(--ups-space-5); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }

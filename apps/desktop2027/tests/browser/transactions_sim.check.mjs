@@ -61,7 +61,7 @@ const flows = {
   'blind bid: placed, then withdrawn': async (a) => {
     const p = a.page; await a.to('market/free-agents'); await p.getByRole('button', { name: 'Every free agent' }).click(); await p.getByRole('button', { name: 'Bid on Sample Free Agent 1' }).click(); await p.locator('#bid-amount').fill('4000'); await a.box.getByRole('button', { name: 'Review bid' }).click(); await a.says('1. Sample Free Agent 1, $4,000');
     assert.match(await a.send('Submit bids'), /Done[\s\S]*MFL shows these bids/); assert.equal(a.L.count('/api/waivers/bbid-plan'), 1); assert.equal(a.L.bids.length, 1); await a.close();
-    await a.to('market/my-bids'); await p.getByRole('button', { name: 'Withdraw group' }).click(); assert.match(await a.send('Withdraw bids'), /Done/); assert.equal(a.L.bids.length, 0); await a.close();
+    await a.to('market/my-bids'); await p.getByRole('button', { name: 'Cancel group' }).click(); assert.match(await a.send('Withdraw bids'), /Done/); assert.equal(a.L.bids.length, 0); await a.close();
   },
   'first-come add with a drop': async (a) => {
     const p = a.page; await a.to('market/free-agents'); await p.getByRole('button', { name: 'Every free agent' }).click(); await p.getByRole('button', { name: 'Add Sample Free Agent 1' }).click(); await a.box.waitFor(); await a.says('Cap room $152,500 · active roster 29 of 30');

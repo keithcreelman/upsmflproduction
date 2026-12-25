@@ -12,7 +12,7 @@ import {Note} from '../../screens/shared.js';
 import {openPlayerProfile} from '../player/profile.js';
 import {PlayerButton} from '../player/parts.js';
 import {toggles} from '../player/browse.js';
-import {MyBids} from '../market/bids.js';
+import {MyBids} from '../market/bid_page.js';
 const size=50;
 export {RELEASE_DAYS,FREE_AGENT_VIEWS,recentReleases,freeAgentView,FreeAgents as VerifiedMarket} from '../market/free_agents.js';
 const team=id=>FranchiseCell({franchise:franchiseById(id)});
