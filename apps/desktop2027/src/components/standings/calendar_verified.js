@@ -1,7 +1,7 @@
 // The league calendar's recorded dates, and the words for them. A date nobody has set is said to be not set; it is never estimated. The page is league/calendar.js.
 import {todayOr} from '../../data/today.js';
 import {weekdayDateLabel,easternTimeLabel} from '../../format/index.js';
-export const EVENT_NAMES=Object.freeze({tagDeadline:'Tag and rookie extension deadline',rookieDraft:'Rookie Draft',expiredRookieAuction:'Expired Rookie Auction',cutDeadline:'Last cuts before the Free Agent Auction',freeAgentAuction:'Free Agent Auction',contractDeadline:'Contract deadline',mymDeadline:'Preseason MYM deadline',extensionDeadline:'Preseason extension deadline',tradeDeadline:'Trade deadline',playoffs1:'Playoffs, round 1 · Week 15 begins',playoffs2:'Playoffs, round 2 · Week 16 begins',finals:'Bracket finals · Week 17 begins'});
+export const EVENT_NAMES=Object.freeze({tagDeadline:'Tag and rookie extension deadline',rookieDraft:'Rookie Draft',expiredRookieAuction:'Expired Rookie Auction',cutDeadline:'Last cuts before the Free Agent Auction',freeAgentAuction:'Free Agent Auction',contractDeadline:'Contract deadline',mymDeadline:'Preseason MYM deadline',extensionDeadline:'Preseason extension deadline',tradeDeadline:'Trade deadline',playoffs1:'Playoffs, round 1 · Week 15 begins',playoffs2:'Semifinals and 5th-place games · Week 16 begins',finals:'Finals and 3rd-place games · Week 17 begins'});
 export function whenLabel(r){
  if(!r.start)return 'Not set';
  return r.end?weekdayDateLabel(r.start)+' to '+weekdayDateLabel(r.end):weekdayDateLabel(r.start)+(r.time?' · '+easternTimeLabel(r.time):'');

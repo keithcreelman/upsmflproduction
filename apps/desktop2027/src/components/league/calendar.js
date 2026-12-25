@@ -6,7 +6,7 @@ import {TIERS} from '../../core/tier.js';
 import {openDialog} from '../dialog/dialog.js';
 import {snapshotDateLabel,weekdayDateLabel,easternTimeLabel,etParts,timeLabel,DAYS} from '../../format/index.js';
 import {EVENT_NAMES,calendarGroups,monthGrid,whenLabel} from '../standings/calendar_verified.js';
-import {allGames,has,otherTeam,isFinal,bracketGame,resultOf,fname} from './season_model.js';
+import {allGames,has,otherTeam,isFinal,bracketGame,resultOf,fname,bothSides,picksDecided} from './season_model.js';
 import {moveTitle,seenBy} from '../standings/transactions_verified.js';
 import {Mark,Panel} from './parts.js';
 import {OPENINGS} from '../../data/cap_season.js';
@@ -15,12 +15,18 @@ export const CALENDAR_VIEWS=Object.freeze(['My Calendar','League Calendar','Year
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'],pad=n=>String(n).padStart(2,'0'),iso=(y,m,d)=>new Date(Date.UTC(y,m,d)).toISOString().slice(0,10);
 const WEEK_OF={playoffs1:1,playoffs2:2,finals:3},HOURS_48=48*36e5;
 const SOURCE={tagDeadline:'League calendar',rookieDraft:'League calendar',playoffs1:'League calendar and MFL’s bracket',playoffs2:'League calendar and MFL’s bracket',finals:'League calendar and MFL’s bracket'};
-const LONG={offseasonOpens:'Offseason opens',playoffs1:'Round 1 begins (Week 15)',playoffs2:'Semifinals and the 5th-place games (Week 16)',finals:'Finals and 3rd-place games (Week 17)'};
+const LONG={offseasonOpens:'Offseason opens',playoffs1:'Round 1 begins (Week 15)',playoffs2:'Semifinals and 5th-place games (Week 16)',finals:'Finals and 3rd-place games (Week 17)'};
 const PLAYOFF_EVENT={playoffs1:'Round 1',playoffs2:'Semifinals',finals:'Finals'};
 /** The offseason openings the league has set, as calendar rows. Opening the offseason opens no kind of move by itself. */
 export const openings=calendar=>Object.entries(OPENINGS).filter(([y])=>calendar.rows.some(r=>r.season===Number(y))).map(([y,o])=>({season:Number(y),key:'offseasonOpens',basis:'set',start:o.day,end:null,time:o.time}));
 const longName=r=>r.key==='offseasonOpens'?r.season+' offseason opens':LONG[r.key]??EVENT_NAMES[r.key];
 const OPENS_NOTE='Each kind of move opens when the commissioner turns it on';
+/** The placement games MFL has paired for a playoff week, with the picks each is for. Null until MFL pairs them. */
+export function placementNote(s,r){
+ const week=WEEK_OF[r.key]&&r.season===s.season?s.throughWeek+WEEK_OF[r.key]:null;if(!week||!s.postseason)return null;
+ const games=bothSides(s).flatMap(side=>side.placement.filter(g=>g.week===week&&g.recorded).map(g=>{const p=picksDecided(side,g);return side.name+' '+g.title+': '+g.slots.map(x=>fname(x.franchiseId)).join(' v ')+', for picks '+[p.winner,p.loser].sort().join(' and ');}));
+ return games.length?games.join('. ')+'.':null;
+}
 /** The last NFL kickoff of each UPS playoff week, from MFL's NFL schedule. */
 export const weekEnds=season=>Object.entries(NFL_WINDOWS[season]??{}).map(([week,w])=>({week:Number(week),start:w.last[0],time:w.last[1],final:Number(week)===17}));
 const clock=r=>Date.UTC(...r.start.split('-').map((n,i)=>i===1?n-1:Number(n)),...(r.time??'0:0').split(':').map(Number));
@@ -73,7 +79,7 @@ function Month({snapshot,me,mine,level}){
   agenda.replaceChildren(...(days.length?days.map(c=>h('li',{class:c.day===today?'cal-today':null},h('b',{class:'cal-when'},weekdayDateLabel(c.day).replace(/, \d{4}$/,'')),h('div',null,many(c).map(box)))):[h('li',null,'No '+(mine?'dates':'league dates')+' this month.')]),...(ran?[h('li',{class:'muted cal-rest'},'Blind bids also ran on '+ran+' other '+(ran===1?'day':'days')+' this month.')]:[]));
  }
  draw();
- const coming=mine?[...own.games.filter(g=>g.kind==='mine').map(g=>({at:g.start,node:item(weekdayDateLabel(g.start),g.name,Mark('official'),g.note+' · begins that day')})),...next.map(r=>({at:r.start,node:item(whenLabel(r),longName(r),chip(r),dateSource(r,calendar.rows))}))]:next.map(r=>({at:r.start,node:item(whenLabel(r),longName(r),chip(r),dateSource(r,calendar.rows))}));
+ const coming=mine?[...own.games.filter(g=>g.kind==='mine').map(g=>({at:g.start,node:item(weekdayDateLabel(g.start),g.name,Mark('official'),g.note+' · begins that day')})),...next.map(r=>({at:r.start,node:item(whenLabel(r),longName(r),chip(r),dateSource(r,calendar.rows))}))]:next.map(r=>({at:r.start,node:item(whenLabel(r),longName(r),chip(r),placementNote(snapshot,r)??dateSource(r,calendar.rows))}));
  const {unset,past}=calendarGroups(calendar),finals=next.find(r=>r.key==='finals'),order=!mine&&finals?{at:(ends.at(-1)?.start??finals.start)+'~',node:item('After Week '+(snapshot.throughWeek+3),(snapshot.season+1)+' Rookie Draft order (rounds 1–5)',Mark('calculated'),'From the final brackets; official once MFL records it')}:null;
  const todayIs=todayOr(calendar.snapshotDate),endings=ends.filter(w=>w.start>=todayIs).map(w=>({at:w.start,node:item(weekdayDateLabel(w.start),'Week '+w.week+' ends'+(w.final?' · season complete':''),Mark('official'),'Last NFL kickoff '+easternTimeLabel(w.time)+', from MFL’s NFL schedule')}));
  const pages=[...coming,...endings,...(order?[order]:[])].sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:0).map(x=>x.node),none=[...(mine?[]:[item('Not set','Round 6 Order Reveal',Mark('notSet','Not configured'),'Added when the commissioner sets it')]),...unset.map(r=>item('Not set',r.season+' '+EVENT_NAMES[r.key].replace(/^T/,'t'),chip(r),'Added when the commissioner sets it'))];

@@ -11,7 +11,7 @@ import {currentView,firstRoundPlaces} from '../game_day/playoffs/model.js';
 import {RANK} from '../../data/playoffs_rules.js';
 import {sectionHref} from '../kit/kit.js';
 import {Mark,Ruled,pairs,go,Callout} from './parts.js';
-import {savedLabel} from './forecast_history.js';
+import {savedLabel,accuracyText} from './forecast_history.js';
 import {bothSides,bracketGames,pathOf,firstRoundHolder,picksDecided,currentWeek,isFinal,weekState,fname} from './season_model.js';
 const team=id=>FranchiseCell({franchise:franchiseById(id)});
 const line=(s,key,bye)=>s.pending?h('div',{class:'bk-row bk-tbd'},h('span',{class:'bk-seed'}),h('span',null,s.pending)):
@@ -77,10 +77,10 @@ const outlines=()=>h('p',{class:'muted cap'},'Pairings and scores are MFL’s. A
 const ROUNDS=['Round 1','Semifinals','Finals'];
 /** The one forecast's facts. The saved one is history: the page says when it was made and never shows its chances as today's. */
 function ForecastRail(snapshot,forecasts){
- const last=forecasts?.saved.at(-1),week=currentWeek(snapshot);
+ const last=forecasts?.saved.at(-1),week=currentWeek(snapshot),made=snapshot.seeds?.rows?.length===12?new Set(snapshot.seeds.rows.slice(0,6).map(r=>r.franchiseId)):null;
  return h('aside',{class:'hp bk-forecast'},h('h3',null,'Forecast ',Mark('simulated')),h('p',{class:'muted'},'The one forecast used by Home, Game Day, League, franchise pages and UPS Center. ',last?'No current forecast yet; the latest one is kept as history.':'None is saved in this copy.'),
   last?[pairs([['Latest forecast',savedLabel(last)+' · past, not current'],['Calculated',dateTimeLabel(Date.parse(last.madeAt))],['Model version','Not recorded'],['Model','UPS season simulation · '+last.runs.toLocaleString('en-US')+' seasons'],['Rules used','UPS scoring, schedule and seeding steps'],['Ties no rule settles','Equal chances'],
-    ['Historical check','Preseason replay '+forecasts.replay.from+'–'+forecasts.replay.to+': '+forecasts.replay.inRange+' of '+forecasts.replay.teamSeasons+' team seasons inside the likely range'],['In-season accuracy','Not verified']]),
+    ['Historical check','Preseason replay '+forecasts.replay.from+'–'+forecasts.replay.to+': '+forecasts.replay.inRange+' of '+forecasts.replay.teamSeasons+' team seasons inside the likely range'],['In-season accuracy',accuracyText(last,made)??'Not verified']]),
    Callout('note','Title, seed and Hawktuah Bowl chances aren’t shown as current: the '+savedLabel(last)+' forecast was made before the results since then'+(week>(last.through??0)+1?' (it is now Week '+week+')':'')+'. It stays in Forecast history with its date. A current forecast returns once it has been checked.')]:null,
   h('div',{class:'fv-go'},h('button',{type:'button',class:'ubtn sm',disabled:true},'What-if scenarios · later'),last?h('a',{class:'ubtn sm',href:sectionHref('league','Standings')+'/forecast-history'},'Forecast history ›'):null));
 }

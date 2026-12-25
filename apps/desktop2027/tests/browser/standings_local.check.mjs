@@ -63,7 +63,7 @@ test('Home and Front Office with league data: facts, filters, the shared profile
       await page.goto(base+'/#/home');
       await page.waitForFunction(()=>window.__upsReady===true);
       assert.match(await page.locator('#home-snapshot').innerText(),/Cap 2026\s+\$288,000 room/);
-      assert.ok(await page.getByText('Playoffs, round 2 · Week 16 begins · Thu, Dec 24, 2026',{exact:false}).first().isVisible());
+      assert.ok(await page.getByText('Semifinals and 5th-place games · Week 16 begins · Thu, Dec 24, 2026',{exact:false}).first().isVisible());
       assert.ok(await page.locator('#home-center').getByRole('heading',{name:'UPS Center: Week 14 · Week 15 Playoff Preview'}).isVisible());
       assert.equal(await page.locator('#sim-scn').count(),0);
       await clean();
@@ -200,7 +200,7 @@ test('Calendar and UPS Center show recorded dates and issues, at desktop and pho
       const wide=()=>page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth||[...document.querySelectorAll('table.dt-text')].some(t=>t.getBoundingClientRect().right>document.documentElement.clientWidth)||[...document.querySelectorAll('table.dt th, table.dt td')].some(c=>{const r=document.createRange();r.selectNodeContents(c);return r.getBoundingClientRect().right>c.getBoundingClientRect().right+1;}));
       await go('calendar');
       const text=(await page.locator('#ups-main').innerText()).replace(/\s+/g,' ');
-      assert.match(text,/Coming up Mon, Dec 21, 2026 Week 15 ends Official Last NFL kickoff 8:15 PM ET, from MFL’s NFL schedule Thu, Dec 24, 2026 Semifinals and the 5th-place games \(Week 16\) Official/);
+      assert.match(text,/Coming up Mon, Dec 21, 2026 Week 15 ends Official Last NFL kickoff 8:15 PM ET, from MFL’s NFL schedule Thu, Dec 24, 2026 Semifinals and 5th-place games \(Week 16\) Official/);
       assert.match(text,/Sun, May 30, 2027 Rookie Draft Provisional By league rule; the commissioner hasn’t confirmed it/);
       assert.match(text,/Not set 2027 Free Agent Auction Not configured/);
       await page.getByText('Already happened this season').click();

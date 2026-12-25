@@ -1,6 +1,8 @@
 // The league calendar page: the offseason opening, the NFL week ends, and blind bids kept quieter than league dates.
 import test from 'node:test';import assert from 'node:assert/strict';import {fileURLToPath} from 'node:url';
 import {openings,weekEnds,bidRuns,dateSource} from '../src/components/league/calendar.js';
+import {bracketGames,bothSides} from '../src/components/league/season_model.js';
+import {placementNote} from '../src/components/league/calendar.js';
 import {recentMoves} from '../src/components/league/franchise.js';
 import {OPENINGS} from '../src/data/cap_season.js';
 import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
@@ -25,4 +27,10 @@ test('blind-bid runs come from recorded wins only, one a day and time, marked ap
 test('a franchise’s recent moves keep its last three trades, newest first, without repeats',()=>{
  const m=(at,kind)=>({at,kind}),all=[m(9,'ir'),m(8,'blindBid'),m(7,'blindBid'),m(6,'trade'),m(5,'ir'),m(4,'trade'),m(3,'trade'),m(2,'trade')];
  assert.deepEqual(recentMoves(all).map(x=>x.at),[9,8,6,4,3]);assert.deepEqual(recentMoves(all.slice(0,3)).map(x=>x.at),[9,8,7]);assert.deepEqual(recentMoves([]),[]);
+});
+test('a playoff week names the placement games MFL has really paired, in both brackets, with their picks',()=>{
+ const row=key=>S.calendar.rows.find(r=>r.key===key&&r.season===S.season),paired=bothSides(S).flatMap(bracketGames).filter(g=>g.id==='placement'&&g.recorded),note=placementNote(S,row('playoffs2'));
+ assert.equal(paired.length,2,'each bracket has one in Week 16');
+ assert.match(note,/UPS Championship 5th-place game: .+ v .+, for picks 1\.07 and 1\.08\. Hawktuah Bowl 5th-place game: .+ v .+, for picks 1\.05 and 1\.06\./);
+ assert.equal(placementNote(S,row('finals')),null,'a game MFL hasn’t paired is never named');assert.equal(placementNote(S,row('playoffs1')),null);assert.equal(placementNote({...S,postseason:null},row('playoffs2')),null);
 });

@@ -1,6 +1,7 @@
 // League › Standings and the franchise page: every worked-out figure is done again here from the recorded scores, and the words keep to the league's rules.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {ForecastHistory,accuracyText,ACCURACY_CHECKED} from '../src/components/league/forecast_history.js';
 import {APP} from './lib/files.mjs';
 import {onPage,read} from './lib/planner_page.mjs';
 import {league} from './lib/playoffs_league.mjs';
@@ -54,4 +55,11 @@ test('a franchise page credits its present owner only, with that owner’s team 
   const names=spans(o.career,r.franchiseId,S.season);assert.equal(names.filter(n=>n.now).length,1);assert.ok(names.at(-1).now);assert.equal(names[0].from,o.career.from);assert.ok(names.every(n=>n.label===HELD_TEAM||n.team||n.now));}
  assert.equal(ownerNow({...H,owners:H.owners.map(o=>({...o,now:null}))},'0008'),null);
  const now=thisWeek(S,'0008');assert.equal(now.week,S.postseason.currentWeek);
+});
+test('how close a forecast came stays unverified until it is checked, and then says what it counts',()=>{
+ const saved=PAST_SEASONS.forecasts.saved.at(-1),made=new Set(S.seeds.rows.slice(0,6).map(r=>r.franchiseId));
+ assert.equal(ACCURACY_CHECKED,false);assert.equal(accuracyText(saved,made),null);
+ assert.match(accuracyText(saved,made,true),/^\d+ of 12 teams on the right side of 50% to make the playoffs$/);
+ const page=draw(()=>ForecastHistory({forecasts:PAST_SEASONS.forecasts,state:{},set(){},me:'0008',seeds:S.seeds.rows.map((r,i)=>({franchiseId:r.franchiseId,seed:i<6?i+1:'H'+(i-5)}))}));
+ assert.match(page,/Not verified/);assert.doesNotMatch(page,/called right|Brier|bracket places/);
 });

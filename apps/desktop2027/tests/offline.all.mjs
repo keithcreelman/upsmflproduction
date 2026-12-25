@@ -135,6 +135,8 @@ import './points_earned.check.mjs';
 import './nfl_board.check.mjs';
 import './bye_cost.check.mjs';
 import './held_names.check.mjs';
+import './league_calendar.check.mjs';
+import './league_standings.check.mjs';
 
 // A test file missing from this list would pass on its own and never run here.
 import test from 'node:test';

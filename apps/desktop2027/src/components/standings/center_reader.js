@@ -50,7 +50,7 @@ function figures(body,at,changed){
  });
  close();return out;
 }
-const Changed=list=>h('p',{class:'rd-late'},h('b',null,'MFL score updated after this issue was published'),' · ',[...new Set(list.map(c=>c.week))].map(w=>'Week '+w+': '+list.filter(c=>c.week===w).map(c=>franchiseById(c.franchiseId).name+' '+c.was.toFixed(1)+' → '+c.now.toFixed(1)).join(', ')).join('. ')+'. The issue keeps the figures it was published with. ',go('Stat corrections in Statistics','statistics'));
+const Changed=list=>h('p',{class:'rd-late'},h('b',null,'MFL score updated after this issue was published'),' · ',[...new Set(list.map(c=>c.week))].map(w=>'Week '+w+': '+list.filter(c=>c.week===w).map(c=>franchiseById(c.franchiseId).name+' '+c.was.toFixed(1)+' → '+c.now.toFixed(1)).join(', ')).join('. ')+'. The issue keeps the figures it was published with. ','Stat corrections aren’t on this site yet.');
 const nameOf=i=>i.kind==='weekly'?'Week '+i.week:i.franchiseId?franchiseById(i.franchiseId).name:'Season forecast';
 const WEEK_STATE={final:'Final',on:'Live · not final',open:'Not played yet'};
 /** What League says now, beside an issue that never changes. */

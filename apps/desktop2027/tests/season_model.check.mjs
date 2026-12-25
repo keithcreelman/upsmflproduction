@@ -45,7 +45,7 @@ test('what is at stake follows the draft-order rule: 1.01 to 1.06 from one brack
 });
 test('the current week is the open one; the week before it is final',()=>{
  const s=season();assert.equal(currentWeek(s),4);assert.equal(isFinal(s,3),true);assert.equal(isFinal(s,4),false);
- assert.deepEqual([1,3,4,5].map(w=>weekName(s,w)),['Regular season','Round 1','Semifinals and placement games','Finals and 3rd-place games']);
+ assert.deepEqual([1,3,4,5].map(w=>weekName(s,w)),['Regular season','Round 1','Semifinals and 5th-place games','Finals and 3rd-place games']);
  assert.equal(meetings(s,'0004','0005').length,1);
 });
 test('eighteen starters fill eighteen slots; the points are untouched and a player who fits nowhere is still listed',()=>{
