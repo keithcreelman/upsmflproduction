@@ -452,3 +452,14 @@ p.mk-bad { margin:0; font-size:var(--ups-size-small); font-weight:var(--ups-weig
 .mk-blk-rows > .is-off { border-left:var(--ups-border-width-indicator) solid var(--ups-color-status-warning); padding-inline:var(--ups-space-3); }
 .mk-blk-note { flex-basis:100%; white-space:normal; overflow-wrap:anywhere; }
 @media (max-width:600px) { .mk-as2.mk-blk-rows > li,.mk-as2.mk-blk-rows > li:not(:has(> .mk-x)) { grid-template-columns:minmax(0,1fr) auto; } .mk-blk-rows .mk-who { grid-column:1 / -1; } .mk-blk-rows > li > .mk-d { grid-column:1; grid-row:auto; text-align:left; } }
+
+/* History and Results */
+.mk-gap { flex:1; }
+.mk-results-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:var(--ups-space-1) var(--ups-space-4); }
+.market-results { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ups-space-6); }
+.market-results > *,.market-results section { min-width:0; }
+.market-real :is(table.dt.mk-wins,.market-results table.dt.market-ledger,table.dt.mk-history) { width:100%; }
+.mk-nw { white-space:nowrap; }
+.mk-history :is(td,th) { white-space:normal; vertical-align:top; }
+.market-real table.dt.mk-history { --idw:16ch; }
+.market-results .market-people { display:grid; }

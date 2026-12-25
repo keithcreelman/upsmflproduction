@@ -120,7 +120,7 @@ export function MyBids(snapshot, me) {
 
   // ---------- the page ----------
   function draw(focus) {
-    const groups = plan(), example = !groups.length, team0 = franchiseById(me).name, shown = example ? samplePlan(index, me, { least: limits.least, open: most.limit === null ? null : Math.max(0, most.limit - team.counts.active) }).map((g) => ({ ...g, saved: null, state: 'draft', moved: false })) : groups, next = may && !over ? nextGroup(groups, limits.groups) : null, note = actionNote(me);
+    const groups = plan(), example = !groups.length, team0 = franchiseById(me).name, shown = example ? samplePlan(index, me, { run, least: limits.least, open: most.limit === null ? null : Math.max(0, most.limit - team.counts.active) }).map((g) => ({ ...g, saved: null, state: 'draft', moved: false })) : groups, next = may && !over ? nextGroup(groups, limits.groups) : null, note = actionNote(me);
     const when = `${dateLabel(run * 1000)}, ${timeLabel(run * 1000)}`, moved = groups.some((g) => g.state !== 'submitted');
     root.replaceChildren(...[
       !canStart(me) && note ? Notice('info', note) : !own ? Notice('info', h('b', null, 'Sign in to see your bids. '), 'This page shows your bids only to you. ', h('button', { type: 'button', class: 'mk-link', on: { click: signIn } }, 'Sign in with MFL')) : null,

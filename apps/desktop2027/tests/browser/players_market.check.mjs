@@ -78,7 +78,7 @@ test('Players and Market with league data: filters, profile, compare, search, ad
    await section('Trade war room');await arrive('market','trade-war-room');await panel.locator('#trade-mine').selectOption({index:1});assert.equal(await panel.locator('.market-trade-table > li').count(),1);assert.match(await panel.innerText(),/Trades closed Wednesday, November 25, 8:00 PM ET/);
    assert.match(await panel.innerText(),/Trading is closed \(deadline passed Nov 25, 2026, 8:00 PM ET\)/);assert.equal(await page.locator('.market-summary').count(),0,'the approved Trade war room has no strip');assert.doesNotMatch(await panel.innerText(),/\bbids?\b/i,'no bidding facts on Trades');assert.ok(await panel.locator('#trade-mine-pick').isDisabled(),'picks aren’t in this copy');
    assert.ok(await panel.getByRole('button',{name:'Review offer'}).isDisabled());await clean();
-   await section('Results');await arrive('market','results');assert.equal(await market.count(),1);assert.match(await market.first().innerText(),/\$4,000/);await clean();
+   await section('Results');await arrive('market','results');await panel.getByText('Other teams’ losing bids are never shown.').waitFor();assert.match(await panel.innerText(),/Nothing is stored in this browser, so this reads\s*Not verified/);await clean();await panel.getByRole('button',{name:'League results'}).click();assert.equal(await market.count(),1);assert.match(await market.first().innerText(),/\$4,000/);await clean();
    await page.goBack();await arrive('market','trade-war-room');assert.equal(await page.locator('#market-heading').innerText(),'Trade war room');
    await done();
   }

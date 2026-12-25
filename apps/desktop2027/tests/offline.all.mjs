@@ -95,6 +95,7 @@ import './trade_ledger.check.mjs';
 import './bid_outcomes.check.mjs';
 import './bid_plan.check.mjs';
 import './block_plan.check.mjs';
+import './market_results.check.mjs';
 import './player_reads.check.mjs';
 import './owner_answers.check.mjs';
 import './season_model.check.mjs';
