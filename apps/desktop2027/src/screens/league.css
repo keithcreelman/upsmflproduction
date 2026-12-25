@@ -510,3 +510,15 @@ a.rt-year:hover,a.rt-year:focus-visible { text-decoration:underline; }
 .lg-page table.dt.lg-trends { width:100%; }
 :is(.lg-explain,.bk,.lg-real > .lg-two) .hp > h3,.lg-page .bk-draft > h3 { font-family:var(--ups-font-body); font-size:var(--ups-size-lede); }
 @media (width < 700px) { .lg-seg { flex-wrap:wrap; } .lg-columns > div { inset-inline:0 auto; } .fr-do { margin-inline-start:0; } }
+
+/* The franchise window sits against the right edge at the board's width; the Tale of the Tape fits a phone. */
+.udlg:has(.fv) { width:min(100%,48ch); }
+.udlg table.dt.gd-compare { width:100%; --idw:22ch; }
+.fr-fore .lg-go { align-self:center; }
+@media (width <= 700px) {
+ :is(.lg-page,.center-page) .lg-go { gap:var(--ups-space-1); }
+ .udlg table.dt.gd-compare { --idw:12ch; } .udlg table.dt.gd-compare :is(th,td) { white-space:normal; padding-inline:var(--ups-space-2); }
+ .bk-placement :is(thead,tbody,tr,th,td) { display:block; width:auto; } .bk-placement :is(tbody th,tbody td) { border:0; padding-block:0; } .bk-placement tbody tr { padding-block:var(--ups-space-3); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+ .bk-placement tbody th { font-weight:var(--ups-weight-semibold); } .bk-placement thead th:empty { display:none; }
+ .bk-draft .rt :is(th,td) { white-space:nowrap; } .lg-groupnote { display:none; }
+}

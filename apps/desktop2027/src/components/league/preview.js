@@ -42,7 +42,7 @@ export function openFranchisePreview(snapshot,id,me,opener){
    ['Points scored',r.pointsFor.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})],now?['Week '+now.week,now.text]:null,
    owner?['Owner’s titles',owner.career.titles.length?owner.career.titles.length+' · '+yearsText(owner.career.titles):'None']:null,
    met?['Head-to-head against you',[record(...met.regular),h('small',null,' regular season, '+yearsText(pairedSeasons(history))+' only')]]:null,
-   [(snapshot.season+1)+' first-round pick',holder==null?'Holder not recorded':holder===id?'Own pick':['Held by ',FranchiseCell({franchise:franchiseById(holder)})]]]),
+   [(snapshot.season+1)+' first-round pick',holder==null?'Holder not recorded':holder===id?'Own pick':h('span',{class:'lg-with'},'Held by ',FranchiseCell({franchise:franchiseById(holder)}))]]),
   h('div',{class:'fv-go'},to('Full franchise page',page,' pri'),to('Roster, read-only',page+'/roster'),id===me?null:h('button',{type:'button',class:'ubtn',on:{click:()=>{api.dialog.close('tape');TaleOfTheTape(snapshot,me,id,opener);}}},'Tale of the Tape'),id===me?null:to('Propose a trade in Market',sectionHref('market','Trade war room'))),
   h('p',{class:'muted cap'},'Trades are made in Market’s Trade War Room, not here.'))});
  return api.dialog;
