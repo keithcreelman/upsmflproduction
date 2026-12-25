@@ -22,8 +22,8 @@ const copies={
 const NOW={before:'2026-12-10T15:00:00Z',wide:'2026-12-10T15:00:00Z',late:'2027-01-10T16:00:00Z',live:'2026-12-20T20:12:00Z',round2:'2026-12-23T15:00:00Z',missing:'2026-12-27T20:00:00Z',over:'2027-01-05T16:00:00Z',tied:'2027-01-10T16:00:00Z',nohistory:'2026-12-23T15:00:00Z'};
 const env=playoffsServer(copies);
 let browser,base;
-async function open(state,{part='',width=1440,theme='light',me=ids[2]}={}){
- env.use({missing:'round2',late:'over'}[state]??state);const ctx=await browser.newContext({viewport:{width,height:900}}),page=await ctx.newPage(),errors=[],outside=[];
+async function open(state,{part='',width=1440,height=900,theme='light',me=ids[2]}={}){
+ env.use({missing:'round2',late:'over'}[state]??state);const ctx=await browser.newContext({viewport:{width,height}}),page=await ctx.newPage(),errors=[],outside=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('request',r=>{if(!r.url().startsWith(base+'/'))outside.push(r.url());});
  await page.clock.setFixedTime(new Date(NOW[state]));
  await page.addInitScript(([theme,who])=>{localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'}));localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(who));},[theme,me]);
@@ -90,6 +90,12 @@ checked('My Stakes covers games left, places, picks, other games and money; who 
  const {page,close}=await open('round2'),text=await page.locator('#po-stakes').innerText();
  for(const word of ['Games left','Where you can finish','Prize money','rookie picks','Other games that matter to you','You earn (your own first)','You hold (Round 1)'])assert.ok(text.includes(word),word);
  const heads=await page.locator('#po-draft th').allInnerTexts();assert.ok(heads.some(t=>t.trim()==='Earned by')&&heads.some(t=>t.trim()==='Held by'));await close();
+});
+checked('on a phone a game’s window keeps its title under the ribbon and its button in view, and what’s between them scrolls',async()=>{
+ for(const [width,height] of [[375,812],[320,640]]){const {page,close}=await open('round2',{width,height});await page.locator('[data-game="championship-g4"]').click();const box=page.getByRole('dialog');await box.waitFor();
+  const at=()=>page.evaluate(()=>{const r=q=>document.querySelector(q).getBoundingClientRect(),d=r('.gd-window');return {ribbon:r('.utier').bottom,head:r('.gd-window .udlg-h').top,foot:r('.gd-window .udlg-f').bottom,left:d.left,wide:d.width};});
+  const one=await at();assert.ok(one.head>=one.ribbon,JSON.stringify(one));assert.ok(one.foot<=height+1&&one.foot>height-2,JSON.stringify(one));assert.deepEqual([one.left,one.wide],[0,width]);
+  await page.locator('.gd-window .udlg-b').evaluate(n=>{n.scrollTop=n.scrollHeight;});assert.deepEqual(await at(),one,'only the middle moves');assert.ok(await page.locator('.gd-window .udlg-b').evaluate(n=>n.scrollTop>0));assert.deepEqual(await runAxe(page,tools.axeSource),[]);await close();}
 });
 checked('a game opens its details, the keyboard can close it, and focus comes back to the game',async()=>{
  const {page,close}=await open('round2'),card=page.locator('[data-game="championship-g4"]');await card.focus();await page.keyboard.press('Enter');
