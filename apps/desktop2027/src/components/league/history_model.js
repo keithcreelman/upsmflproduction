@@ -60,6 +60,17 @@ export function titleCounts(rows){
  return [...by.values()].map(list=>({owner:list[0].owner,years:list.map(r=>r.season).sort((a,b)=>a-b),names:[...new Set(list.map(r=>r.label))]})).sort((a,b)=>b.years.length-a.years.length||b.years.at(-1)-a.years.at(-1));
 }
 const top=(rows,by,n)=>{const list=[...rows].sort(by),edge=list[n-1];return edge?list.filter((r,i)=>i<n||by(edge,r)===0):list;};
+/** When the league changed what a week is worth (docs/league_context_v1.md, Major eras). Weekly scores are only ranked inside one of these. */
+export const SCORING_ERAS=Object.freeze([
+ {name:'2025 on',from:2025,to:Infinity,note:'Tight ends score 1.5 a catch'},
+ {name:'2022–2024',from:2022,to:2024,note:'A second quarterback can start'},
+ {name:'2011–2021',from:2011,to:2021,note:'One quarterback. Scoring also changed in 2012, 2016 and 2018, and lineups grew in 2015'},
+ {name:'2010',from:REDRAFT,to:REDRAFT,note:'Redraft auction season'}].map(Object.freeze));
+/** The highest regular-season weeks of each scoring era, newest era first: [{...week row, scoring: era name}]. An era with no season here is left out. */
+export function highsByEra(history,era=ERAS[0],n=3){
+ const weeks=eraSeasons(history,era).flatMap(finalTable).flatMap(r=>r.scores.map((score,i)=>({...r,score,week:i+1})));
+ return SCORING_ERAS.flatMap(e=>top(weeks.filter(w=>w.season>=e.from&&w.season<=e.to),(a,b)=>b.score-a.score,n).map(w=>({...w,scoring:e.name})));
+}
 /** Best and hardest regular seasons, and single weeks. Level marks are all listed. */
 export function records(history,era=ERAS[0],n=5){
  const seasons=eraSeasons(history,era),rows=seasons.flatMap(finalTable),weeks=rows.flatMap(r=>r.scores.map((score,i)=>({...r,score,week:i+1})));

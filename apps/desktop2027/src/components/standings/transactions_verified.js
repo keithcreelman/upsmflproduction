@@ -6,6 +6,8 @@ import {playerIndex} from '../../data/player_index.js';
 import {openPlayerProfile} from '../player/profile.js';
 import {Note} from '../../screens/shared.js';
 import {franchiseById,SIM_FRANCHISES} from '../../data/sim_franchises.js';
+import {tradeStories,StoryLinks} from './center_mentions.js';
+import {sectionHref} from '../kit/kit.js';
 import {amountOrUnknown,dateLabel,timeLabel,position,snapshotDateLabel} from '../../format/index.js';
 const size=50;
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -52,6 +54,11 @@ export function tradedPicks(transactions,draft){
  const holders=new Map(draft.inventory.map(p=>['f'+p.year+'-'+p.round+'-'+p.originalFranchiseId,p.holderFranchiseId]));
  return [...picks.values()].map(p=>({...p,holder:p.moves.at(-1).to,agrees:p.ref[0]==='d'||holders.get(p.ref)===p.moves.at(-1).to})).sort((a,b)=>b.year-a.year||a.ref.localeCompare(b.ref));
 }
+const SIGNED=['blindBid','freeAgent','freeAgentAuction','expiredRookieAuction','draft'];
+/** Players this move signed who are on that team now with no contract on record. Their terms are never worked out from anything else. */
+export const unknownContracts=(row,known)=>SIGNED.includes(row.kind)?row.added.filter(x=>x[0]==='p').map(x=>known.get(x.slice(1))).filter(p=>p&&p.franchiseId===row.franchiseId&&!p.contract):[];
+const etDay=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date(at*1000));
+const go=(area,section,text)=>h('a',{class:'ulink',href:sectionHref(area,section)},text);
 const team=id=>FranchiseCell({franchise:franchiseById(id)});
 const field=(id,label,values,change,selected)=>h('label',{class:'fo-field',for:id},label,h('select',{class:'field',id,on:{change:e=>change(e.target.value)}},values.map(([v,t])=>h('option',{value:v,selected:v===selected},t))));
 const teams=[['all','All franchises'],...SIM_FRANCHISES.map(f=>[f.id,f.name])];
@@ -67,6 +74,7 @@ export function VerifiedMoves(snapshot,viewingId){
   {key:'franchiseId',label:'Franchise',id0:true,render:r=>team(r.franchiseId)},
   {key:'kind',label:'Move',render:r=>h('div',{class:'tx-move'},h('strong',null,moveTitle(r)),
    moveLines(r).map(([word,refs])=>h('div',{class:'tx-line'},h('span',{class:'muted'},word),refs.length?h('ul',null,refs.map(item)):h('span',null,'Nothing recorded'))),
+   unknownContracts(r,known).length?h('small',{class:'gd-block'},'Contract details unavailable'):null,r.kind==='trade'?StoryLinks(tradeStories(snapshot.center,{day:etDay(r.at),teams:[r.franchiseId,r.partnerId],players:[...r.added,...r.removed].filter(x=>x[0]==='p').map(x=>names.get(x).name).filter(Boolean)})):null,
    r.byCommissioner&&r.kind!=='commissioner'?h('small',{class:'muted gd-block'},'Entered by the commissioner'):null)}
  ];
  const step=(word,off,by)=>h('button',{class:'ubtn',type:'button',disabled:off,on:{click:()=>{page+=by;refresh();pager.querySelector('button:not(:disabled)')?.focus();}}},word);
@@ -91,6 +99,7 @@ export function VerifiedMoves(snapshot,viewingId){
    field('verified-move-month','Month',[['all','All months'],...months.map(m=>[m,MONTHS[m-1]])],change(v=>{when=v;}),when)),
   count,result,pager,
   Note('Contract terms are not in this log, and neither is the salary of a free agent added without a bid. Losing blind bids are never shown.'),
+  h('p',{class:'muted reading'},'Nothing is sent from this page. ',go('market','Trade war room','Trade war room'),' · ',go('front-office','Contract Actions','Contract actions'),' · ',go('market','Free agents','Free agents')),
   h('details',null,h('summary',null,'What’s listed and what isn’t'),
    Note('The moves add up to the '+snapshotDateLabel(t.snapshotDate)+' rosters, the draft results and who holds every future pick.'),
    Note('MFL logs a trade between two franchises at a time, so a three-team trade appears as separate trades, and a side can be empty.'),

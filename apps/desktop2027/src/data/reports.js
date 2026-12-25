@@ -15,7 +15,7 @@ export const LEAGUE_REPORTS = Object.freeze([
     ['Head-to-head and rivalries', 'Series record against any owner, across new team names', 'Regular season 2012 and 2020–2025 · playoffs 2010–2025', 'partly', at('History › Rivalries', H + 'rivalries')],
     ['All-Play', 'How each team scored against the whole league, week by week', '2010–2025 seasons and 2026 to date', 'ready', at('Standings › All-Play', L + 'standings/all-play')],
     ['Weekly scores and trends', 'Every team’s score and place each week', '2026', 'ready', at('Standings › Weekly', L + 'standings/weekly')],
-    ['Starter scoring by position', 'Where your starters score compared with every team', null, 'building', 'Franchises › Performance'],
+    ['Starter scoring by position', 'What each team’s starters score at all nine positions, per start', '2026 · any weeks, playoffs apart', 'ready', at('Franchises › Performance', L + 'franchises/performance')],
     ['Strength of schedule, lineup efficiency trends', 'Proposed reports', null, 'building', 'Standings']]],
   ['Rookie Draft', [
     ['Draft history', 'Every rookie pick and who made it', 'Since 2012 · 2012–2017 from the league workbook', 'ready', at('Rookie Draft › History', 'rookie-draft/history')],
@@ -46,7 +46,7 @@ export const LEAGUE_REPORTS = Object.freeze([
     ['Advanced analytics', 'Expected points, points above replacement, dynasty trends, scoring eras', 'Shown only after validation', 'building', 'Statistics']]],
 ].flatMap(([category, rows]) => rows.map(([name, answers, covers, state, home]) => Object.freeze({ category, name, answers, covers, state, home: typeof home === 'string' ? null : home, planned: typeof home === 'string' ? home : null }))));
 export const REPORT_GROUPS = Object.freeze([...new Set(LEAGUE_REPORTS.map((r) => r.category))]);
-/** League › Franchises › League trackers: one index, each tracker in its own home. */
+/** League › Franchises › League trackers: one index, each tracker in its own home. official: the commissioner's own decisions, listed apart from activity. */
 export const LEAGUE_TRACKERS = Object.freeze([
   ['Franchise tags', 'Tags in place this season, and what a tag would cost', 'ready', at('Front Office › Contract Actions', 'front-office/contract-actions')],
   ['Contract deadlines', 'Every contract date and window', 'ready', at('League › Calendar', L + 'calendar')],
@@ -56,5 +56,5 @@ export const LEAGUE_TRACKERS = Object.freeze([
   ['Injured reserve and taxi', 'How many each team has', 'ready', at('League › Franchises', L + 'franchises')],
   ['Auction nominations', 'Nominations made and still owed', 'later', null],
   ['Expired Rookie Auction', 'Who has been kept and at what price', 'later', null],
-  ['Posted rule violations', 'Only what the commissioner has posted', 'later', null],
-].map(([name, answers, state, home]) => Object.freeze({ name, answers, state, home })));
+  ['Rulings and penalties', 'Violations, fines and forfeited picks, each with its decision and date', 'later', null, true],
+].map(([name, answers, state, home, official = false]) => Object.freeze({ name, answers, state, home, official })));

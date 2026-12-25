@@ -31,7 +31,7 @@ const PLACES={bye:'Division winner · bye',divisionWinner:'Division winner',wild
 export const placeLabel=r=>!r.detail?null:PLACES[r.detail.place]??(r.order<=8?'Round 1 bye':'Round 1');
 const move=n=>!n?EN_DASH:h('span',{class:n>0?'lg-up':'lg-down'},(n>0?'▲':'▼')+Math.abs(n),h('span',{class:'sr-only'},n>0?' up':' down'));
 const COLUMNS={
-  order:{key:'order',label:'Playoff seed',sub:'Official · MFL bracket',sortable:true,render:r=>h('b',null,r.seed)},
+  order:{key:'order',label:'Playoff seed',sub:'Official · MFL bracket',sortable:true,render:r=>h('b',{class:'lg-seed'+(r.order<=6?' is-in':'')},r.seed)},
   recordRank:rows=>({key:'recordRank',label:'Record rank',sub:'Calculated',num:true,sortable:true,render:r=>rankLabel(rows,'recordRank',r)}),
   allPlayRank:rows=>({key:'allPlayRank',label:'All-Play rank',sub:'Calculated',num:true,sortable:true,render:r=>rankLabel(rows,'allPlayRank',r)}),
   team:(snapshot,me)=>({key:'franchiseId',label:'Franchise',id0:true,sortable:true,sortValue:r=>fname(r.franchiseId),render:r=>FranchiseName(snapshot,r.franchiseId,me)}),
@@ -124,5 +124,6 @@ export function VerifiedStandings(snapshot,viewingId,{view='Overall',more=false,
   return h('section',{class:'lg-real','aria-labelledby':'verified-standings-title',dataset:{tier:TIERS.verified.id}},
     h('h3',{id:'verified-standings-title',class:'sr-only'},'Standings · '+view),
     snapshot.observedAtUtc?said(snapshot.season+' regular season · through Week '+through+' · observed from MFL '+snapshot.observedAtUtc+' · source update time unknown. Not continuously refreshed.'):null,content,
+    games?null:h('p',{class:'muted cap'},'All-Play and points on this page are regular season only.'),
     snapshot.observedAtUtc?null:h('p',{class:'muted cap'},(games?resultsLine(snapshot):standingsLine(snapshot))+(view==='Overall'&&snapshot.seeds?.pairingWeeksChecked?' · seeds match MFL’s playoff pairings':'')));
 }

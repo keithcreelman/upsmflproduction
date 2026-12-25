@@ -13,7 +13,8 @@ import {people,hasNames,UNSETTLED_OWNER} from './people.js';
 import {Mark,Ruled,Seg,Panel,pairs,go,Callout} from './parts.js';
 import {ReportsLibrary} from './reports_library.js';
 import {LEAGUE_TRACKERS,REPORT_STATES} from '../../data/reports.js';
-import {ERAS,REDRAFT,careers,champions,titleCounts,records,rivalries,divisionSeasons,divisionCycle,cycleStarts,byStrength,finalTable,seasonOf,searchOwners,yearsText,pairedSeasons,nameRuns,sharedTitles,franchiseOwners,heldGames} from './history_model.js';
+import {ERAS,REDRAFT,careers,champions,titleCounts,records,rivalries,divisionSeasons,divisionCycle,cycleStarts,byStrength,finalTable,seasonOf,searchOwners,yearsText,pairedSeasons,nameRuns,sharedTitles,franchiseOwners,heldGames,highsByEra,SCORING_ERAS} from './history_model.js';
+import {BenchBurns} from './bench_burns.js';
 export {ReportsLibrary};export {ForecastHistory} from './forecast_history.js';
 export const HISTORY_VIEWS=Object.freeze(['Champions','Owner careers','Records','Rivalries','Division cycles','Season archive','Reports Library']);
 const WITH_ERA=['Champions','Owner careers','Records','Rivalries'];
@@ -99,9 +100,9 @@ function heldOut(history,id,era){
  const out=heldGames(history,id,era);if(!out.length)return null;
  return Callout('note',out.map(x=>UNSETTLED_OWNER+': '+x.team+', '+x.season+'. '+plural(x.count,'recorded game')+' against that team '+(x.count===1?'isn’t':'aren’t')+' in this list until the owner is confirmed.').join(' '));
 }
-function RecordsView({history,state,mine}){
+function RecordsView({history,state,mine,snapshot,me}){
  const r=records(history,state.era),who=people(history),named=hasNames(history),best=r.best[0],isMine=x=>x.owner===mine?.id,eraName=ofDynasty(state.era)?'Dynasty era':'all UPS seasons',long=careers(history,state.era).filter(c=>c.seasons>=3).sort((a,b)=>b.allPlayPct-a.allPlayPct),id=mine?.id??long[0].owner.id,rival=RivalCards(history,id,mine,state.era);
- const team={key:'label',label:'Team',sub:'name that year',id0:true,render:x=>[x.label,notVerified(who.get(x.owner)),named?h('small',{class:'muted hs-under'},who.get(x.owner).name):null]},year={key:'season',label:'Season',render:x=>String(x.season)},table=(caption,rows,columns)=>DataTable({caption,tableClass:'dt-text hs-wide',rows,columns,mineKey:isMine});
+ const team={key:'label',label:'Team',sub:'name that year',id0:true,render:x=>[x.label,notVerified(who.get(x.owner)),named?h('small',{class:'muted hs-under'},who.get(x.owner).name):null]},year={key:'season',label:'Season',render:x=>String(x.season)},table=(caption,rows,columns,grouping)=>DataTable({caption,tableClass:'dt-text hs-wide',rows,columns,mineKey:isMine,grouping});
  return [ofDynasty(state.era)?Callout('info','Dynasty era 2011–'+history.through+'. The 2010 Redraft auction season is left out of this view; switch to All UPS seasons to include it, labeled.'):null,
   h('div',{class:'hs-two'},h('div',null,h('h3',{class:'hs-sec'},'Record book',h('small',null,'regular season · All-Play % · team name that year')),
     h('div',{class:'hs-book'},h('section',{class:'hs-plaque','aria-label':'Best regular season'},h('p',null,h('b',null,'Best regular season, '+eraName)),h('strong',null,share(best.allPlayPct)),h('p',null,h('b',null,best.label),' · '+best.season+' · All-Play '+rec(best.allPlay)),h('p',null,(named?who.get(best.owner).name+' · ':'')+'finished '+ord(best.finish))),
@@ -114,9 +115,10 @@ function RecordsView({history,state,mine}){
    h('div',null,h('h3',{class:'hs-sec'},id===mine?.id?'Your rivalries':'Rivalries',h('small',null,'series records vs other owners · most games first')),rival.rows.length?rival.cards:StatePanel({kind:'empty',title:'No recorded games'}),partial(history,state.era),heldOut(history,id,state.era),
     rival.rows.length>4?Ruled({caption:'Other series',head:['Other series',{label:'W–L',num:true},'Seasons met'],rows:rival.rows.slice(4).map(x=>({cells:[{node:h('span',{class:'hs-team'},mark(who.get(x.owner.id).now),who.get(x.owner.id).title),head:true},{node:h('b',null,rec(x.total)),num:true},yearsText(x.seasons)]}))}):null)),
   h('div',{class:'lg-two'},h('section',null,h('h3',{class:'hs-sec'},'Best records',h('small',null,'2011 on')),table('Best records',r.wins,[year,team,{key:'record',label:'Record',num:true,render:x=>h('b',null,rec(x.record))},{key:'recordPct',label:'Win %',num:true,render:x=>share(x.recordPct)},{key:'finish',label:'Finish',num:true,render:x=>ord(x.finish)}])),
-   h('section',null,h('h3',{class:'hs-sec'},'Highest weekly scores',h('small',null,eraName)),table('Highest weekly scores',r.high,[year,team,{key:'week',label:'Week',num:true,render:x=>String(x.week)},{key:'score',label:'Score',num:true,render:x=>h('b',null,x.score.toFixed(1))}]))),
+   h('section',null,h('h3',{class:'hs-sec'},'Highest weekly scores',h('small',null,'kept apart by scoring era')),table('Highest weekly scores',highsByEra(history,state.era),[year,team,{key:'week',label:'Week',num:true,render:x=>String(x.week)},{key:'score',label:'Score',num:true,render:x=>h('b',null,x.score.toFixed(1))}],{groups:SCORING_ERAS.map(e=>e.name).filter(g=>highsByEra(history,state.era).some(w=>w.scoring===g)),key:x=>x.scoring,collapsed:new Set(),note:g=>h('span',{class:'lg-groupnote'},SCORING_ERAS.find(e=>e.name===g).note)}))),
   beingConfirmed(history),
-  said('Scoring rules and lineups changed over the years, so weekly scores from different seasons aren’t a like-for-like comparison. Regular-season weeks only.')];
+  said('Scoring rules and lineups changed over the years, so weekly scores are only ranked inside one scoring era. Regular-season weeks only.'),
+  BenchBurns(snapshot,me)];
 }
 function RivalriesView({history,state,set,mine}){
  const all=careers(history,state.era),who=people(history),id=all.some(c=>c.owner.id===state.rival)?state.rival:all.some(c=>c.owner.id===mine?.id)?mine.id:all[0].owner.id,{rows,cards}=RivalCards(history,id,mine,state.era,6);
@@ -152,11 +154,15 @@ function ArchiveView({history,state,set,mine}){
    h('aside',{class:'hs-side'},Panel(asked+' champion',h('p',{class:'hs-champ'},h('strong',null,champ.label),h('span',null,(named?who.get(champ.owner).name+' · ':'')+who.get(champ.owner).today)),h('p',{class:'muted cap'},'Credited to the owner who won it.')),
     Panel('This season',pairs([['Title game',title?'Beat '+rows[1].label+', '+(title[1]===champ.id?[title[3],title[4]]:[title[4],title[3]]).map(n=>n.toFixed(1)).join(EN_DASH):'Not recorded'],['Runner-up',rows[1].label+(named?' · '+who.get(rows[1].owner).name:'')],['Most points',(r=>r.label+', '+f1(r.points))(rows.reduce((a,b)=>b.points>a.points?b:a))],['Best All-Play',(r=>r.label+', '+share(r.allPlayPct))(rows.reduce((a,b)=>b.allPlayPct>a.allPlayPct?b:a))],['Brackets',go('UPS Championship · Hawktuah Bowl','game-day/playoffs/'+asked)],['Weekly results','Not available yet'],['Transactions','Not available yet'],['UPS Center','No published '+asked+' issues']]))))];
 }
-export const LeagueTrackers=()=>[h('h3',{class:'sr-only'},'League trackers'),DataTable({caption:'League trackers',tableClass:'dt-text hs-wide',rows:LEAGUE_TRACKERS,columns:[{key:'name',label:'Tracker',id0:true,render:r=>r.home?h('a',{class:'ulink',href:'#/'+r.home.href},r.name):r.name},{key:'answers',label:'What it shows'},{key:'state',label:'Status',render:r=>Mark(r.state==='ready'?'official':'none',REPORT_STATES[r.state])},{key:'home',label:'Opens in',render:r=>r.home?r.home.label:EN_DASH}]}),said('Trackers show what happened. A rule violation counts only once the commissioner has posted it.')];
+const trackerColumns=[{key:'name',label:'Tracker',id0:true,render:r=>r.home?h('a',{class:'ulink',href:'#/'+r.home.href},r.name):r.name},{key:'answers',label:'What it shows'},{key:'state',label:'Status',render:r=>r.official&&r.state!=='ready'?Mark('none','Not connected yet'):Mark(r.state==='ready'?'official':'none',REPORT_STATES[r.state])},{key:'home',label:'Opens in',render:r=>r.home?r.home.label:EN_DASH}];
+/** Two lists, never mixed: what teams did, and what the commissioner has decided. */
+export const LeagueTrackers=()=>[false,true].flatMap(official=>[h('h3',{class:'hs-sec'},official?'Commissioner decisions':'League activity',h('small',null,official?'only what the commissioner has posted':'counted from league records; not a ruling')),
+ DataTable({caption:official?'Commissioner decisions':'League activity',tableClass:'dt-text hs-wide',rows:LEAGUE_TRACKERS.filter(r=>r.official===official),columns:trackerColumns}),
+ said(official?'A rule violation counts only once the commissioner has posted it. A tracker never makes one.':'Bids that lost, private offers, plans and tags nobody has submitted are never listed.')]);
 const VIEWS={Champions:ChampionsView,'Owner careers':CareersView,Records:RecordsView,Rivalries:RivalriesView,'Division cycles':CyclesView,'Season archive':ArchiveView,'Reports Library':({state})=>ReportsLibrary(state)};
 /** The era switch, for the views that have one. */
 export const EraSwitch=({view,state,set})=>WITH_ERA.includes(view)?Seg({label:'Era',options:ERAS,value:state.era,id:'ch-era-',onChange:(era,focus)=>set({era},focus)}):null;
 /** state: this visit's choices (era, owner, rival, cycle, season, query, report, group); set(change, focusId) redraws. next: words for the season being played, or null. */
-export function LeagueHistory({history,view,me,state,set,next=null}){
- return h('div',{class:'hs',dataset:{tier:TIERS.verified.id}},VIEWS[view]({history,state,set,next,mine:myOwner(history,me)}));
+export function LeagueHistory({history,view,me,state,set,next=null,snapshot=null}){
+ return h('div',{class:'hs',dataset:{tier:TIERS.verified.id}},VIEWS[view]({history,state,set,next,snapshot,me,mine:myOwner(history,me)}));
 }

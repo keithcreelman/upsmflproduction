@@ -676,3 +676,19 @@ a.rt-year:hover,a.rt-year:focus-visible { text-decoration:underline; }
  :is(.ru-journeys,.ru-links,.ru-cited,.ru-nine,.ru-crumb) a { display:inline-flex; align-items:center; min-height:var(--ups-office-touch); }
 }
 @media (width < 600px) { .lg-page table.dt.lg-overall { --idw:17ch; } .lg-page table.dt.lg-overall .id0 :is(button,span) { white-space:normal; text-align:start; } .lg-page table.dt.lg-overall :is(th,td) { padding-inline:var(--ups-space-2); } }
+/* Starter scoring by position. */
+.sp { margin-block:var(--ups-space-6); }
+.sp-do { display:flex; flex-wrap:wrap; gap:var(--ups-space-2); }
+.sp > h4,.sp-players > h4 { margin:var(--ups-space-6) 0 var(--ups-space-3); padding-top:var(--ups-space-3); border-top:var(--ups-border-width-rule) solid var(--ups-color-border-subtle); font-size:var(--ups-size-lede); }
+.sp h4 small { font-size:var(--ups-size-small); font-weight:var(--ups-weight-regular); }
+.sp-mine-table [data-column="late"],.sp-mine-table [data-column="bars"] { border-inline-start:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.sp-bars { display:block; width:26ch; max-width:100%; height:var(--ups-space-5); }
+.sp-mine { fill:var(--ups-color-status-info); } .sp-avg { fill:var(--ups-color-text-tertiary); }
+.lg-page table.dt.sp-mine-table { --idw:9ch; } .lg-page table.dt.sp-all { width:100%; --idw:26ch; }
+@media (width < 600px) { .lg-page table.dt.sp-all { --idw:17ch; } .lg-page table.dt.sp-all .id0 :is(button,span) { white-space:normal; text-align:start; } .lg-page table.dt.sp-all .fc .fname { overflow-wrap:anywhere; } }
+/* The playoff cut line under seed 6, and seeds as badges. */
+.lg-overall tbody + tbody .dt-group :is(th,td) { border-top:var(--ups-border-width-rule) solid var(--ups-color-text-primary); }
+.lg-seed { display:inline-block; min-width:4ch; padding-inline:var(--ups-space-2); border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); border-radius:var(--ups-radius-control); text-align:center; }
+.lg-seed.is-in { border-color:var(--ups-color-status-success); }
+.tx-stories { display:block; }
+@media (width < 600px) { .lg-page .dt-group-toggle,.lg-page .tx-table .tx-player.ubtn { min-height:var(--ups-office-touch); } }

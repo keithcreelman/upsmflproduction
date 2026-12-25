@@ -63,8 +63,9 @@ function recordedLeague(snapshot,franchise){
  const state={mode:WEEKLY_MODES[0],columns:false,week:snapshot.observedLeague?source.throughWeek:currentWeek(snapshot),more:false,era:ERAS[0],team:null,teamView:'Overview',...chosen.get(id)};
  state.view=viewFrom(active==='Calendar'?['League Calendar',...subviews]:subviews);
  const [asked,askedView]=viewParts();
- if(active==='Franchises'){state.team=snapshot.rows.some(r=>r.franchiseId===asked)?asked:null;state.teamView=profileView(askedView);}
+ if(active==='Franchises'){const own=asked==='performance';state.team=own?id:snapshot.rows.some(r=>r.franchiseId===asked)?asked:null;state.teamView=profileView(own?asked:askedView);}
  if(active==='Franchises'&&!state.team)state.view=franchiseViews.find(v=>sectionSlug(v)===asked)??franchiseViews[0];
+ if(active==='History'&&asked==='owner-careers'&&/^o\d+$/.test(askedView??''))state.owner=askedView;
  if(active==='History')state.season=/^\d{4}$/.test(askedView??'')?Number(askedView):state.season;
  if(active==='Scores & Schedule'&&/^week-\d+$/.test(asked??''))state.week=Math.min(Math.max(1,Number(asked.slice(5))),lastWeek(snapshot));
  const teamHref=id=>sectionHref('league','Franchises')+'/'+id;
@@ -81,7 +82,7 @@ function recordedLeague(snapshot,franchise){
   'Scores & Schedule':()=>VerifiedScores(source,id,state.week,week=>{keepView('league',active,'week-'+week);set({week},'lg-verified-week');}),
   Franchises:()=>state.team?[h('button',{type:'button',class:'ubtn sm',on:{click:()=>{location.hash=sectionHref('league','Franchises');}}},'‹ All franchises'),FranchiseProfile(snapshot,state.team,state.teamView,(c,focus)=>{if(c.id&&c.id!==state.team){location.hash=teamHref(c.id)+'/'+sectionSlug(c.view);return;}keepView('league','Franchises',state.team,sectionSlug(c.view));set({teamView:c.view},focus);},{me:id,forecasts,history:past})]:state.view==='League trackers'?LeagueTrackers():FranchiseList(snapshot,id,t=>{location.hash=teamHref(t);}),
   Transactions:()=>state.view==='Traded picks'?VerifiedTradedPicks(snapshot,id):VerifiedMoves(snapshot,id),
-  History:()=>LeagueHistory({history:past,view:state.view,me:id,state,next:unfinished,set:(change,focus)=>{if(change.season)keepView('league',active,'season-archive',String(change.season));set(change,focus);}}),
+  History:()=>LeagueHistory({history:past,snapshot,view:state.view,me:id,state,next:unfinished,set:(change,focus)=>{if(change.season)keepView('league',active,'season-archive',String(change.season));set(change,focus);}}),
   Calendar:()=>LeagueCalendar({snapshot,me:id,view:state.view,state})};
  const stamp=h('span'),dated=()=>active==='History'?headline(state.view,past):active==='Calendar'?'One calendar for UPS · the same dates feed Alerts and reminders':active==='Standings'&&state.view==='Forecast history'?'Saved forecasts, not current':active==='Transactions'&&snapshot.live?.moves?'Live · as of '+etClock(snapshot.live.moves):active==='Scores & Schedule'||active==='Standings'&&['Playoff picture','Brackets','Final standings'].includes(state.view)?gamesLine(snapshot):active==='Standings'&&snapshot.live?.standings?standingsLine(snapshot):active==='Franchises'&&snapshot.live?.teams?'Rosters and contracts as of '+etClock(snapshot.live.teams):'Updated '+snapshotDateLabel((active==='Franchises'?snapshot.rosters:snapshot).snapshotDate);
  function draw(){stamp.textContent=dated();panel.replaceChildren();append(panel,[heading,ViewBar(tabs(),tools()),body[active]()]);}
