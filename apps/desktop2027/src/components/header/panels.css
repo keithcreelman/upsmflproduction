@@ -1,6 +1,6 @@
 /* UPS Desktop 2.0 · The header's own panels: Calendar (shell board 6), Search (7), account (8), and the end of a page's title line. Token variables only. */
 /* The button whose panel is open keeps the lime rule until it closes */
-.ush-u[aria-expanded="true"], .ush-alerts[aria-expanded="true"], .ush-more[aria-expanded="true"], .ush-acct[aria-expanded="true"] { color:var(--ups-color-text-header-primary); box-shadow:inset 0 calc(var(--ups-border-width-indicator) * -1) 0 var(--ups-color-accent-brand); }
+.ush-u[aria-expanded="true"], .ush-alerts[aria-expanded="true"], .ush-more[aria-expanded="true"], .ush-menu[aria-expanded="true"], .ush-acct[aria-expanded="true"] { color:var(--ups-color-text-header-primary); box-shadow:inset 0 calc(var(--ups-border-width-indicator) * -1) 0 var(--ups-color-accent-brand); }
 .upn-g.upn-t { font-size:var(--ups-size-caption); font-weight:var(--ups-weight-bold); color:var(--ups-color-text-secondary); }
 /* Calendar */
 .cal-p .upn-h { align-items:center; }
@@ -49,6 +49,10 @@
 .acm-themes { display:flex; flex-wrap:wrap; gap:var(--ups-space-2); margin-top:var(--ups-space-2); }
 .acm section + section { border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
 /* The end of a page's title line */
+.phone-menu { overflow-y:auto; overscroll-behavior:contain; }
+.phone-menu .ulink-row { min-height:var(--ups-header-height); }
+.phone-menu [aria-current="page"] { font-weight:var(--ups-weight-bold); box-shadow:inset var(--ups-border-width-indicator) 0 0 var(--ups-color-accent-interactive); margin-inline:calc(-1 * var(--ups-space-6)); padding-inline:var(--ups-space-6); }
+.phone-menu-more { border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); color:var(--ups-color-text-secondary); }
 .pg-aux { margin-left:auto; display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-2) var(--ups-space-5); font-size:var(--ups-size-caption); color:var(--ups-color-text-secondary); }
 .pg-q { display:inline-flex; align-items:center; justify-content:center; width:var(--ups-space-6); height:var(--ups-space-6); border:var(--ups-border-width-hairline) solid var(--ups-color-border-control); border-radius:var(--ups-radius-control); font-weight:var(--ups-weight-bold); }
 .pg-cm { color:var(--ups-color-commissioner-fg-on-surface); font-weight:var(--ups-weight-bold); text-decoration:none; }

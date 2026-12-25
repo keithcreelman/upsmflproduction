@@ -45,6 +45,7 @@ import { CalendarPanel } from './components/header/calendar_panel.js';
 import { measured, roomUnder } from './components/header/measured.js';
 import { AccountMenu } from './components/header/account_menu.js';
 import { openWelcome, welcomeDue } from './components/home/welcome.js';
+import { PhoneMenu } from './components/header/phone_menu.js';
 import { addPageAux } from './components/header/page_aux.js';
 import { sitePages } from './data/site_pages.js';
 import { openSignIn, sessionLine } from './components/league/sign_in.js';
@@ -98,9 +99,9 @@ const mine = () => { const v = viewer(); return v.mode === 'viewing' ? SIM_FRANC
 const stopLooking = () => { const own = viewer().me; S.stopLooking(own); announce('viewing-as:' + Date.now(), own ? 'Back to your own team.' : 'No longer viewing a team.'); };
 const signIn = (opener) => { store.set('returnTo', { route: location.hash, at: Date.now() }); return openSignIn({ live, opener }); };
 
-function openers() { return { alerts: $('[data-key="alerts"]', els.bar), more: $('[data-key="more"]', els.bar), acct: $('[data-key="acct"]', els.bar), search: $('[data-key="search"]', els.bar), cal: calendarButton() }; }
-/** Calendar's own button, or More when Calendar is folded into it. */
-function calendarButton() { const b = $('[data-key="u:calendar"]', els.bar); return b && b.offsetWidth ? b : $('[data-key="more"]', els.bar); }
+function openers() { return { alerts: $('[data-key="alerts"]', els.bar), more: $('[data-key="more"]', els.bar), acct: $('[data-key="acct"]', els.bar), search: $('[data-key="search"]', els.bar), menu: $('[data-key="menu"]', els.bar), cal: calendarButton() }; }
+/** Calendar's own button, or More or Menu when Calendar is folded into it. */
+function calendarButton() { const b = $('[data-key="u:calendar"]', els.bar); return [b, $('[data-key="more"]', els.bar), $('[data-key="menu"]', els.bar)].find((x) => x && x.offsetWidth) ?? b; }
 
 function alertsNode(inPanel = true) {
   if (LOCAL_STANDINGS) return LeagueAlerts(LOCAL_STANDINGS, homeFacts(LOCAL_STANDINGS, mine().id), mine().id, { dismissed: state.dismissed, onDismiss: S.dismissAlert, onRestore: S.resetDismissed, onConfigure: () => { pop.close(false); location.hash = '#/settings/notifications'; }, onClose: () => pop.close(true), onGo: closeAfterNav });
@@ -168,7 +169,7 @@ function openMessages(opener) {
 
 let calendarMine = true;
 /** No panel is taller than what is left of the window; a longer one scrolls inside. */
-const fitPanels = () => measured('panels', { '.acm, .cal-p': { 'max-height': roomUnder(els.bar) } });
+const fitPanels = () => measured('panels', { '.acm, .cal-p, .phone-menu': { 'max-height': roomUnder(els.bar) } });
 const calendarNode = () => CalendarPanel(LOCAL_STANDINGS, { id: me() || null, mine: calendarMine && !!me(), onView: (own) => { calendarMine = own; redrawPop('cal', calendarNode, `[data-view="${own ? 'mine' : 'league'}"]`); }, onGo: closeAfterNav });
 const accountNode = () => {
   const s = live.session.current(), btn = () => openers().acct, away = (run) => () => { pop.close(false); run(btn()); };
@@ -191,6 +192,12 @@ const headerHandlers = {
     if (!folded.length) return;
     pop.open('more', Menu({ title: 'More', items: folded.map((u) => (u.id === 'calendar' && LOCAL_STANDINGS ? { label: u.label, onSelect: () => headerHandlers.onCalendar(btn) } : { label: u.label, ...go('#/' + u.id) })) }), btn, { label: 'More menu' });
   },
+  onMenu: (btn) => {
+    if (pop.isOpen('menu')) return pop.close(true);
+    fitPanels(); const wide = () => setTimeout(() => { if (pop.isOpen('menu') && !openers().menu?.offsetWidth) pop.close(false); if (!pop.isOpen('menu')) removeEventListener('resize', wide); }, 60);   // the header folds 30 ms after a resize
+    pop.open('menu', PhoneMenu({ destinations: DESTINATIONS, current: current.screen?.destination ?? 'Home', markers: markersNow(), utilities: UTILITIES, onGo: closeAfterNav, onCalendar: LOCAL_STANDINGS ? () => headerHandlers.onCalendar(btn) : null }), btn, { label: 'Menu' });
+    addEventListener('resize', wide);
+  },
   onAccount: (btn) => {
     if (pop.isOpen('acct')) return pop.close(true);
     const f = mine();
@@ -205,12 +212,14 @@ function reportIssue(opener) {
   openReport({ opener, areas: AREAS, getContext: () => captureContext({ route: location.hash || '#/home', area: (current.screen && current.screen.title) || 'Home', build: state.build.id, theme: effectiveTheme(state.prefs), viewport: { w: innerWidth, h: innerHeight }, tier: LOCAL_STANDINGS?(window.__UPS_BUILD__?.tier==='hosted-snapshot-candidate'?'Private snapshot candidate (mixed read-only and simulated)':LOCAL_STANDINGS.observedLeague?'Local MFL observation (mixed source dates and simulated)':'Local snapshot review (mixed read-only and simulated)'):TIERS[current.screen ? current.screen.tier : 'simulated'].label, viewingAs: S.franchise(), scenario: S.scenario().label }) });
 }
 
+/** What is happening now, by destination: from the league's data and dates, or the practice scene. */
+function markersNow() { const v = viewer(), out = v.mode === 'out' || v.mode === 'guest'; return LOCAL_STANDINGS ? leagueMarkers(LOCAL_STANDINGS, out ? null : mine().id) : { ...S.scenario().markers }; }
 function renderChrome() {
   const sc = S.scenario();
-  const v = viewer(), out = v.mode === 'out' || v.mode === 'guest', markers = LOCAL_STANDINGS ? leagueMarkers(LOCAL_STANDINGS, out ? null : mine().id) : { ...sc.markers };
+  const v = viewer(), out = v.mode === 'out' || v.mode === 'guest', markers = markersNow();
   // signed out on the connected site with no team chosen, the header is the approved short one; a copy nobody can sign in to keeps its pages in reach
   renderHeader(els.bar, { out: out ? { checking: v.checking } : null, destinations: v.mode === 'out' && live.connected ? [] : DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', markers, utilities: UTILITIES, franchise: mine(), alerts: LOCAL_STANDINGS?leagueCount(alertsFor(LOCAL_STANDINGS,mine().id)):S.alertsHeader(), commissioner: LOCAL_STANDINGS?(isCommissioner()?{n:itemsNow().length,here:current.id==='commissioner'}:null):current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
-    alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct'), calendarOpen: pop.isOpen('cal') });
+    alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct'), calendarOpen: pop.isOpen('cal'), menuOpen: pop.isOpen('menu') });
   const band = bandFor(v, current.id), had = bandHost.contains(document.activeElement) ? document.activeElement.dataset.key : null, open = [...bandHost.querySelectorAll('details')].map((d) => d.open), cm = current.id === 'commissioner' ? CommissionerBand({ name: mine()?.name ?? 'the commissioner' }) : null;
   bandHost.replaceChildren(...(cm ? [cm] : []), ...(band ? [ViewingBand({ kind: band, franchise: S.franchise(), hidden: PRIVATE_TO_OWNER, tools: cm || band !== 'viewing' ? null : TeamTools({ franchise: S.franchise() }), onChoose: openFranchisePicker, onSignIn: v.me ? null : signIn, onStop: band === 'out' ? null : stopLooking })] : []));
   [...bandHost.querySelectorAll('details')].forEach((d, i) => { if (open[i] && open.length === bandHost.querySelectorAll('details').length) d.open = true; });

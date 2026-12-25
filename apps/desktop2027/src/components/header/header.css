@@ -21,7 +21,7 @@
 .ush-nav{display:flex;height:var(--ups-header-height);gap:0}
 .ush-nav a{display:inline-flex;align-items:center;gap:var(--ups-space-3);height:var(--ups-header-height);padding:0 var(--npx);font-size:var(--ups-header-nav-text);font-weight:var(--ups-weight-semibold);line-height:var(--ups-lh-tight);color:var(--ups-color-text-header-secondary);flex-shrink:0;box-sizing:border-box}
 .ush-nav a[aria-current="page"]{color:var(--ups-color-text-header-primary);box-shadow:inset 0 calc(var(--ups-border-width-indicator) * -1) 0 var(--ups-color-accent-brand)}
-.ush-nav a:hover,.ush-nav a.is-hover,.ush-u:hover,.ush-u.is-hover,.ush-more:hover,.ush-alerts:hover,.ush-alerts.is-hover{color:var(--ups-color-text-header-primary)}
+.ush-nav a:hover,.ush-nav a.is-hover,.ush-u:hover,.ush-u.is-hover,.ush-more:hover,.ush-alerts:hover,.ush-alerts.is-hover,.ush-menu:hover{color:var(--ups-color-text-header-primary)}
 .ush-sp{flex:1 1 0;min-width:0}
 .ush-brk{display:none}
 /* Search: always visible (NA6). Widths: layout.headerSearch */
@@ -73,6 +73,13 @@
 .ush.two .ush-brk{display:block;flex-basis:100%;height:0}
 .ush.two>.ush-search{margin-left:0}
 .ush.two .ush-row2{display:contents}
+/* A phone's header (Game Day ruling, December 24, 2026, item 4): one row, and the pages open from Menu */
+.ush-menu{display:none}
+.ush.is-phone :is(.ush-nav,.ush-u,.ush-more){display:none}
+.ush.is-phone .ush-menu{display:inline-flex;align-items:center;justify-content:center;height:var(--ups-header-height);min-width:var(--ups-header-height);padding:0 var(--ups-space-2);color:var(--ups-color-text-header-primary);font-size:var(--ups-header-utility-text);font-weight:var(--ups-weight-semibold)}
+.ush.is-phone .ush-menu.is-on{box-shadow:inset 0 calc(var(--ups-border-width-indicator) * -1) 0 var(--ups-color-accent-brand)}
+.ush.is-phone.nwrap{flex-wrap:wrap;height:auto}
+.ush.is-phone.nwrap .ush-cm{order:1;margin:0 0 var(--ups-space-3) auto}   /* at 320 a commissioner's button takes a line of its own, and Menu stays in the row */
 /* C6 zoom reflow: below the two-row fallback, destinations wrap within row 1 rather than scroll sideways */
 .ush.nwrap .ush-nav{flex-wrap:wrap;height:auto;flex:1 1 0%;min-width:0}
 .ush.ovx{outline:var(--ups-border-width-indicator) solid var(--ups-color-status-danger);outline-offset:calc(var(--ups-border-width-indicator) * -1)}

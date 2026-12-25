@@ -11,8 +11,8 @@
 //   alerts: { state: 'pending'|'unchecked'|'none'|'count', n, show, label }       from headerCount()
 //   commissioner: null | { n }        Only explicit simulated rehearsal passes {n, simulated:true}; no verified commissioner session exists
 //   out: null | { checking }          nobody is signed in: the mark, Search, the utilities and Sign in, with destinations only when they are passed
-//   handlers: { onSearch, onAlerts, onCalendar, onMore, onAccount, onCommissioner }  receive the clicked button as the opener
-// States: signed-in view (simulated), alerts pending / count / unchecked / none, folded (any step), two-row, zoom-wrap.
+//   handlers: { onSearch, onAlerts, onCalendar, onMore, onMenu, onAccount, onCommissioner }  receive the clicked button as the opener
+// States: signed-in view (simulated), alerts pending / count / unchecked / none, folded (any step), two-row, one row with Menu (phones and high zoom), zoom-wrap.
 import { h } from '../../lib/dom.js';
 import { icon } from '../icons.js';
 import { Marker, destinationLabel, kindOf, markerSays } from '../marker/marker.js';
@@ -26,7 +26,7 @@ const utilityWith = (handlers, open) => (u) => (u.id === 'calendar' && handlers.
   ? h('button', { type: 'button', class: `ush-u ${u.fold}${open ? ' is-on' : ''}`, 'aria-expanded': String(open), 'aria-haspopup': 'dialog', dataset: { key: 'u:calendar' }, on: { click: (e) => handlers.onCalendar(e.currentTarget) } }, u.label)
   : h('a', { class: `ush-u ${u.fold}`, href: `#/${u.id}`, dataset: { key: 'u:' + u.id } }, u.label));
 
-export function Header({ destinations, current, markers = {}, utilities = [], franchise, alerts, commissioner = null, handlers = {}, query = '', moreOpen = false, alertsOpen = false, acctOpen = false, calendarOpen = false, out = null }) {
+export function Header({ destinations, current, markers = {}, utilities = [], franchise, alerts, commissioner = null, handlers = {}, query = '', moreOpen = false, alertsOpen = false, acctOpen = false, calendarOpen = false, menuOpen = false, out = null }) {
   const utility = utilityWith(handlers, calendarOpen);
   const nav = destinations.map((d) => {
     const ms = markers[d] || [];
@@ -40,10 +40,12 @@ export function Header({ destinations, current, markers = {}, utilities = [], fr
     ? h('button', { type: 'button', class: 'ush-search is-query', 'aria-label': `Search: ${query}, esc to clear`, dataset: { key: 'search' }, on: { click: (e) => handlers.onSearch && handlers.onSearch(e.currentTarget) } }, h('b', null, query), h('kbd', null, ' esc'))
     : h('button', { type: 'button', class: 'ush-search', 'aria-label': out && !destinations.length ? 'Search players, teams, rules' : 'Search', dataset: { key: 'search' }, on: { click: (e) => handlers.onSearch && handlers.onSearch(e.currentTarget) } }, icon('search'), h('span', { class: 'ush-st' }, out && !destinations.length ? ' Search players, teams, rules' : ' Search'), h('kbd', null, '/'));
   hdr.append(search);
+  const menu = destinations.length && handlers.onMenu ? h('button', { type: 'button', class: `ush-menu${menuOpen ? ' is-on' : ''}`, 'aria-expanded': String(menuOpen), dataset: { key: 'menu' }, on: { click: (e) => handlers.onMenu && handlers.onMenu(e.currentTarget) } }, 'Menu') : null;   // shown only as a phone's one row (fold.js)
   if (out) {   // signed out (board f08): no Alerts, no account and no commissioner, only the way in
     utilities.forEach((u) => hdr.append(utility(u)));
     hdr.append(h('button', { type: 'button', class: `ush-more${moreOpen ? ' is-on' : ''}`, 'aria-expanded': String(moreOpen), dataset: { key: 'more' }, on: { click: (e) => handlers.onMore && handlers.onMore(e.currentTarget) } }, 'More ', icon('chevron-down')));
     hdr.append(h('button', { type: 'button', class: 'ush-signin', dataset: { key: 'signin' }, on: { click: (e) => handlers.onSignIn && handlers.onSignIn(e.currentTarget) } }, out.checking ? 'Checking…' : 'Sign in'));
+    if (menu) hdr.append(menu);
     return hdr;
   }
   const a = alerts || { state: 'pending', n: 0, label: 'Alerts, checking' };
@@ -61,6 +63,7 @@ export function Header({ destinations, current, markers = {}, utilities = [], fr
     const n = commissioner.n ? (commissioner.n > 99 ? '99+' : commissioner.n) : '';
     hdr.append(h('button', { type: 'button', class: `ush-cm${commissioner.here ? ' is-on' : ''}`, 'aria-current': commissioner.here ? 'page' : null, 'aria-label': `${label}${commissioner.n ? ', ' + n + ' items to handle' : ''}`, dataset: { key: 'cm' }, on: { click: (e) => handlers.onCommissioner && handlers.onCommissioner(e.currentTarget) } }, label, n ? h('span', { class: 'ush-cc', 'aria-hidden': 'true' }, ' ', n) : null));
   }
+  if (menu) hdr.append(menu);
   return hdr;
 }
 
