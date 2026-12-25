@@ -11,9 +11,9 @@ export const SIDES=Object.freeze({
  hawktuah:Object.freeze({name:'Hawktuah Bowl',final:'Hawktuah Bowl final',mark:'H',aim:'Six teams for pick 1.01'})});
 /** How the brackets were set up. from/to are seasons. seeds: which brackets have recorded seeds. */
 export const FORMATS=Object.freeze([
- {from:2010,to:2010,firstWeek:14,draft:false,note:'Seeds for 2010 haven’t been checked, so they aren’t shown. No 5th-place or 3rd-place game is saved.',other:'In 2010 the losing team moved on in this bracket, so no winner is marked.'},
- {from:2011,to:2013,firstWeek:14,draft:true,note:'From 2011 to 2013 teams were seeded inside two conferences, so seeds 1 to 6 don’t apply.',other:'This bracket used an older format. Its games are listed by week, and no winner is marked.'},
- {from:2014,to:2015,firstWeek:14,draft:true,note:null,other:'This bracket used an older format. Its games are listed by week, and no winner is marked.'},
+ {from:2010,to:2010,firstWeek:14,draft:false,note:'Seeds for 2010 haven’t been checked, so they aren’t shown. No 5th-place or 3rd-place game is saved.',other:'In 2010 the losing team moved on in this bracket, so no overall winner is marked.'},
+ {from:2011,to:2013,firstWeek:14,draft:true,note:'From 2011 to 2013 teams were seeded inside two conferences, so seeds 1 to 6 don’t apply.',other:'This bracket used an older format. Its games are listed by week, and no overall winner is marked.'},
+ {from:2014,to:2015,firstWeek:14,draft:true,note:null,other:'This bracket used an older format. Its games are listed by week, and no overall winner is marked.'},
  {from:2016,to:2020,firstWeek:14,draft:true,note:null,other:null},
  {from:2021,to:2026,firstWeek:15,draft:true,note:null,other:null}].map(Object.freeze));
 export const formatOf=season=>FORMATS.find(f=>season>=f.from&&season<=f.to)??null;

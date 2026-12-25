@@ -113,6 +113,8 @@ import './live_rooms_engine.check.mjs';
 import './live_rooms_actions.check.mjs';
 import './live_rooms_server.check.mjs';
 import './playoffs_model.check.mjs';
+import './playoffs_today.check.mjs';
+import './pregame.check.mjs';
 import './league_clock.check.mjs';
 import './qa_planner.check.mjs';
 import './qa_lineups.check.mjs';
