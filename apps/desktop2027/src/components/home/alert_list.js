@@ -46,10 +46,11 @@ export function alertItems(snapshot,facts,id,{dismissed=NO_MORE}={}){
  const view=alertsFor(snapshot,id),week=facts.week,lock=view&&facts.playing?firstLock(weekFor(snapshot,week),id)?.at??null:null;
  const checkedAt=Number.isFinite(snapshot.live?.teams)?snapshot.live.teams:null,found=view?foundAt(id,view.required.map(a=>a.key),checkedAt):null;
  const required=(view?.required??[]).map(a=>({...a,due:/^(lineup|out):/.test(a.key)?lock:null,found:found(a.key)})),offers=view?offersOn(heldRead('myOffers',{})):null;
- // a starter already in a required item isn't said again as an update
- const said=new Set(view&&facts.playing?(lineupToFix(snapshot,id,week,reads(snapshot))?.out??[]).map(p=>p.id):[]),hurt=facts.hurtStarters?.filter(p=>!(said.has(p.id)&&required.some(a=>a.key.startsWith('out:'))))??null;
+ // a starter already in a required item or a warning isn't said again as an injury update
+ const said=new Set([...(view&&facts.playing&&required.some(a=>a.key.startsWith('out:'))?(lineupToFix(snapshot,id,week,reads(snapshot))?.out??[]).map(p=>p.id):[]),...(view?.warnings??[]).flatMap(w=>w.players??[])]),hurt=facts.hurtStarters?.filter(p=>!said.has(p.id))??null;
  const updates=(view?.deadlines??[]).map(d=>({key:'date:'+id+':'+d.key,kind:'Deadline',title:d.title+(d.expected?' expected ':' ')+(d.left===0?'today':d.left===1?'tomorrow':'in '+d.left+' days'),text:d.when+(d.expected?'. By league rule; the commissioner has not confirmed it.':''),link:d.link}));
  if(offers?.waiting||offers?.unread)updates.push({key:'offers:'+id+':'+offers.key+':'+offers.unread,kind:'Trade offer',title:offers.waiting?plural(offers.waiting,'offer')+' waiting for your answer':plural(offers.unread,'offer')+' couldn’t be read',text:offers.unread?(offers.waiting?plural(offers.unread,'more offer')+' couldn’t be read. ':'')+'Check MFL.':'Answering is your choice.',link:['Open trades','market/trade-war-room']});
+ updates.unshift(...(view?.warnings??[]).map(({players,...w})=>({...w,key:w.key+':'+id+(players?':'+[...players].sort().join(','):''),kind:'Lineup warning',warn:true})));   // someone new on it is a new warning
  if(hurt?.length)updates.push({key:'injury:'+id+':'+snapshot.season+':'+facts.starterWeek+':'+andKey(hurt),kind:'Injury update',title:plural(hurt.length,'starter')+' on the injury list',players:hurt,text:(facts.starterWeek===week?'':'From '+(facts.mine?'your':'this team’s')+' Week '+facts.starterWeek+' lineup; Week '+week+'’s couldn’t be read. ')+'MFL injury list, '+snapshotDateLabel(snapshot.injuries.snapshotDate),link:[facts.mine?'Review lineup':'See lineup','game-day/lineup']});
  const shown=updates.filter(u=>!dismissed.has(u.key)),all={required,failed:view?.failed??[],checks:view?.checks??[],updates:shown,hidden:updates.length-shown.length,offers:offers?.state??null};
  return {...all,mine:view!==null,summary:view?summaryOf(all):null,checkedAt,asOf:snapshot.snapshotDate,hurt,facts,snapshot};
@@ -75,7 +76,7 @@ function quiet({facts,hurt,snapshot,hidden}){
  if(facts.noLineup&&facts.hurt)return (facts.notSet?'No lineup set yet for Week '+facts.starterWeek+'. ':(facts.mine?'Your':'This team’s')+' Week '+facts.starterWeek+' lineup couldn’t be read, so starters can’t be checked. ')+plural(facts.hurt.length,'player')+' on '+(facts.mine?'your':'this')+' team '+(facts.hurt.length===1?'is':'are')+' on MFL’s injury list from '+snapshotDateLabel(snapshot.injuries.snapshotDate)+'.';
  return 'The injury list isn’t available.';
 }
-const homeUpdate=(u,{onDismiss})=>h('div',{class:'hupdate'},h('div',null,h('div',{class:'hupdate-h'},h('span',{class:'htag'},u.kind),h('b',null,u.title)),u.players?h('p',{class:'muted cap'},playerNames(u)):null,h('p',{class:'muted cap'},u.text)),
+const homeUpdate=(u,{onDismiss})=>h('div',{class:'hupdate'+(u.warn?' is-warning':'')},h('div',null,h('div',{class:'hupdate-h'},h('span',{class:'htag'},u.kind),h('b',null,u.title)),u.players?h('p',{class:'muted cap'},playerNames(u)):null,h('p',{class:'muted cap'},u.text)),
  h('div',{class:'hupdate-a'},button(u.link),onDismiss?h('button',{type:'button',class:'ubtn is-quiet','aria-label':'Dismiss: '+u.title,on:{click:()=>onDismiss(u.key)}},'Dismiss'):null));
 /** Asks once for what isn't here yet (this owner's trade offers) and draws the list again when it arrives, unless someone is using it. */
 function whenOffersCome(v,node,draw){
@@ -120,7 +121,7 @@ export function AlertsPanel(snapshot,facts,id,{onConfigure,onClose,onGo,...opts}
  if(checks.length&&(v.summary==='noalerts'||v.failed.length))node.append(group(v.failed.length?'Checks that ran':'Checks',''),...checks);
  node.append(group('Updates','not counted · dismiss any of these',onConfigure?h('span',{class:'r'},h('button',{type:'button',class:'btnlink ulink',on:{click:onConfigure}},'Configure')):null,' upn-dv'));
  if(OFFERS[v.offers])node.append(h('div',{class:'upn-msg'},h('small',null,OFFERS[v.offers])));
- if(v.updates.length)node.append(...v.updates.map(u=>row('',[u.kind+': '+u.title,h('small',null,u.players?[playerNames(u),' · ']:null,u.text+' · a fact, not an obligation')],[opts.onDismiss?h('button',{type:'button',class:'ubtn sm','aria-label':'Dismiss: '+u.title,on:{click:()=>opts.onDismiss(u.key)}},'Dismiss'):null,go(u.link)])));
+ if(v.updates.length)node.append(...v.updates.map(u=>row('',[u.kind+': '+u.title,h('small',null,u.players?[playerNames(u),' · ']:null,u.text+(u.warn?'':' · a fact, not an obligation'))],[opts.onDismiss?h('button',{type:'button',class:'ubtn sm','aria-label':'Dismiss: '+u.title,on:{click:()=>opts.onDismiss(u.key)}},'Dismiss'):null,go(u.link)])));
  else node.append(h('div',{class:'upn-msg'},h('small',{class:'muted'},noneRan(v)?'No check could run, so there is nothing to list.':quiet(v)??'None right now.')));
  const back=dismissed(v,opts.onRestore);if(back)node.append(h('div',{class:'upn-msg'},back));
  node.append(h('div',{class:'upn-ft'},h('span',null,'Facts only, never advice. Required items can’t be turned off. ',v.mine?alertsNote():null),onClose?h('button',{type:'button',class:'ubtn sm',on:{click:onClose}},'Close'):null));

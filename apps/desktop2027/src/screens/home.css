@@ -163,7 +163,7 @@
 .halerts { display:grid; gap:var(--ups-space-3); }
 .halerts > * { margin:0; }
 .halerts > .hlabel:not(:first-child) { margin-top:var(--ups-space-3); }
-.hupdate.is-required { border-color:var(--ups-color-status-warning); }
+.hupdate:is(.is-required,.is-warning) { border-color:var(--ups-color-status-warning); }
 .htag.is-required,.halert-failed strong { color:var(--ups-color-status-warning); }
 
 /* Home with league data: the days left before each date, and your starters with their points. */
@@ -178,6 +178,11 @@
 .h-players .hplayer { min-height:var(--ups-space-8); }
 @media (width < 600px) { .h-players .hplayer { min-height:var(--ups-office-touch); } }
 .is-league .state { font-size:var(--ups-size-caption); }
+/* A name inside a sentence keeps its full touch height on a phone without pushing the lines apart: the extra height is taken back above and below. */
+@media (width < 600px) {
+  .is-league :is(.hupdate,.hnews,.upn-it) :is(p,small) { line-height:var(--ups-space-8); }
+  .is-league :is(.hupdate,.hnews,.upn-it) :is(p,small) :is(.hplayer,.ulink) { margin-block:calc((var(--ups-space-8) - var(--ups-office-touch)) / 2); }
+}
 
 /* The approved UPS Center front page (HR1): masthead, short rule, kicker, headline, and a numbered list beside or under it. */
 .hmast { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ups-space-2) var(--ups-space-5); padding-bottom:var(--ups-space-3); margin-bottom:var(--ups-space-5); border-bottom:var(--ups-border-width-emphasis) double var(--ups-color-border-strong); }

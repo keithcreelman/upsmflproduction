@@ -37,7 +37,7 @@ export function firstLock(model,id){
  const ahead=lines.filter(p=>!p.started&&p.kickoff>model.now).map(p=>p.kickoff);return ahead.length?{at:Math.min(...ahead)}:{none:true};
 }
 /** Asked for once, then filled in where it stands, so a Home that is drawn often never asks twice. */
-function whenRead(week,node,draw){
+export function whenRead(week,node,draw){
  if(!connected()||!Number.isInteger(week)){return;}
  if(heldRead('games',{week})?.data&&heldRead('rosters',{})?.data)return;
  Promise.all([liveRead('games',{week}),liveRead('rosters',{})]).then(()=>{if(node.isConnected)draw();});
@@ -91,7 +91,7 @@ export function Matchups(snapshot,facts,id){
  const week=facts.week,host=h('div',{class:'hmatch-board'});
  const draw=()=>{
   const m=weekFor(snapshot,week);if(!m)return host.replaceChildren(h('p',null,'No game is on the schedule.'));
-  const rivals=[...new Set(m.opponents(id))],me=m.team(id),said=t=>[m.final?null:lineupGap(snapshot,week,t.id),m.final?'Final':t.toPlay!==null&&t.toPlay!==undefined?t.toPlay+' to play':null,!m.final&&t.finish?.total!=null?(t.started?'projected final ':'projected ')+one(t.finish.total):null].filter(Boolean).join(' · ')||(t.started?'':'Not started');
+  const rivals=[...new Set(m.opponents(id))],me=m.team(id),said=t=>[m.final?null:lineupGap(snapshot,week,t.id),m.final?'Final':t.toPlay!==null&&t.toPlay!==undefined?t.toPlay+' to play':null,!m.final&&t.finish?.total!=null?(t.id===id?t.started?'projected final ':'projected ':'proj ')+one(t.finish.total):null].filter(Boolean).join(' · ')||(t.started?'':'Not started');
   const big=t=>t.points!==null?h('strong',{class:'num hbig'},one(t.points)):h('strong',{class:'hbig is-none'},t.started?'Not available':'–',t.started?null:h('span',{class:'sr-only'},' not started'));
   host.replaceChildren(h('div',{class:'hmatch-own'},team(id),big(me),h('span',{class:'muted cap'},said(me))),
    h('div',{class:'hmatch-opponents'},rivals.length?rivals.map(x=>{const t=m.team(x),gap=me.points!==null&&t.points!==null?Math.round((me.points-t.points)*10)/10:null,word=gap===null?null:gap>0?m.final?'Won':'Leading':gap<0?m.final?'Lost':'Trailing':'Tied';

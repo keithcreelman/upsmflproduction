@@ -149,6 +149,14 @@ test('L3: signed out, the records are by record, with points between equal ones'
  const r=(franchiseId,wins,losses,ties,pointsFor)=>({franchiseId,wins,losses,ties,pointsFor});
  assert.deepEqual(byRecord([r('a',19,18,0,1),r('b',20,17,0,1),r('c',19,18,0,9),r('d',19,17,1,0)]).map(x=>x.franchiseId),['b','d','c','a']);
 });
+test('a doubtful starter is one warning, not also an injury update; dismissed for these players only, so someone new shows again',()=>{
+ const hurt=(...list)=>league(DEC22,{over:{injuries:{snapshotDate:'2026-12-22',rows:list.map(([playerId,status])=>({playerId,status,detail:null,expectedReturn:null}))}}}),items=(s,dismissed)=>alertItems(s,homeFacts(s,ME),ME,dismissed?{dismissed:new Set(dismissed)}:{});
+ at(DEC22,()=>{
+  const one=hurt(['1','Doubtful']),v=items(one),warn=v.updates.filter(u=>u.kind==='Lineup warning');assert.equal(warn.length,1);assert.equal(v.updates.filter(u=>u.kind==='Injury update').length,0,'said once');assert.equal(v.required.length,0);
+  assert.equal(items(one,[warn[0].key]).updates.length,0);assert.equal(items(hurt(['1','Doubtful'],['2','Doubtful']),[warn[0].key]).updates.filter(u=>u.kind==='Lineup warning').length,1,'a second doubtful starter is news');
+  const both=items(hurt(['1','Doubtful'],['3','Questionable'])).updates;assert.deepEqual(both.map(u=>u.kind),['Lineup warning','Injury update']);assert.deepEqual(both[1].players.map(p=>p.id),['3']);
+ });
+});
 test('header markers: only what holds now, for the owner’s own team, and gone once it passes',()=>{
  const on=(t,o)=>leagueMarkers(league(t,o),ME),playing=(t,readAt,n=1)=>league(t,{over:{liveWeek:{week:16,readAt:ms(readAt),teams:[{franchiseId:OTHER,playing:n},{franchiseId:'0001',playing:3}]}}});
  assert.deepEqual(on(DEC22),{});assert.deepEqual(on('2026-11-25T17:00:00Z'),{Market:['dl']});at('2026-11-26T01:30:00Z',()=>assert.deepEqual(on('2026-11-26T01:30:00Z'),{},'8:30 PM ET, after it closed'));assert.deepEqual(on('2027-08-01T16:00:00Z'),{Auctions:['open']});

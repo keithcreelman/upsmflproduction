@@ -22,7 +22,11 @@ test('league dates: soonest first, days counted by the calendar, expected dates 
  const run=upcoming({snapshotDate:'2026-07-27',rows:[{season:2026,key:'freeAgentAuction',basis:'recorded',start:'2026-07-25',end:'2026-08-04',time:null}]});assert.equal(run.rows[0].text,'Under way');
 });
 test('my starters: 18 with this week’s points while games are on, else the newest finished week; a missing score stays missing',()=>{
- const last=myStarters(S,'0008',16);assert.equal(last.week,15);assert.equal(last.live,false);assert.equal(last.rows.length,18);
+ // changed December 25, 2026: once a week has begun, it is this week's starters, with or without a score; last week's only until then
+ const day=d=>({...S,snapshotDate:d,liveWeek:undefined}),now=myStarters({...day('2026-12-24'),liveLineups:{week:16,rows:[{franchiseId:'0008',starters:['1','2']}]}},'0008',16);assert.deepEqual([now.week,now.live,now.rows.map(p=>[p.id,p.points])],[16,true,[['1',null],['2',null]]]);
+ assert.deepEqual([myStarters({...day('2026-12-24'),live:{teams:1},liveLineups:undefined},'0008',16)].map(x=>[x.week,x.rows]),[[16,null]],'a lineup that couldn’t be read is said, never last week’s in its place');
+ const copy=myStarters({...day('2026-12-24'),live:undefined,liveLineups:undefined},'0008',16);assert.deepEqual([copy.week,copy.missing],[15,16],'a dated copy says which week it is missing');
+ const last=myStarters(day('2026-12-23'),'0008',16);assert.equal(last.week,15);assert.equal(last.live,false);assert.equal(last.rows.length,18);
  const total=S.postseason.completed.find(g=>g.week===15&&[g.franchiseA,g.franchiseB].includes('0008')),own=total.franchiseA==='0008'?total.pointsA:total.pointsB;
  assert.ok(Math.abs(last.rows.reduce((t,p)=>t+p.points,0)-own)<0.051,'the starters add up to the team’s score');
  const live={...S,liveWeek:{week:16,readAt:1,teams:[{franchiseId:'0008',started:true,playing:1,players:[{playerId:'1',points:7.5,state:'playing'},{playerId:'2',points:null,state:'set'}]}]}};

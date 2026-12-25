@@ -10,7 +10,9 @@ import {daysAhead,dayName,OPENS,unsetDates} from '../../data/league_days.js';
 import {searchIssues} from '../standings/center_front.js';
 import {latestIssue} from '../standings/center_verified.js';
 import {hasArticle,issueHref} from '../standings/center_reader.js';
-import {lineupsOf,isFinal,liveTeam} from '../league/season_model.js';
+import {lineupsOf,isFinal,liveTeam,weekState} from '../league/season_model.js';
+import {weekBegun,weekFor,whenRead} from './season_view.js';
+import {lineupGap} from './home_league.js';
 import {espnStory} from '../../data/league_links.js';
 import {outside} from '../rules/help_more.js';
 import {franchiseById} from '../../data/sim_franchises.js';
@@ -30,20 +32,33 @@ export function ComingUp(calendar){
  return [rows.length?h('ul',{class:'ulist h-dates'},rows.map(r=>h('li',null,h('span',null,h('b',null,r.name),h('small',null,r.when+(r.expected?' · Expected by league rule':''))),h('span',{class:'h-left'+(r.left<=7?' is-soon':'')},r.text)))):h('p',null,calendar.rows.some(r=>r.start)?'Every date in this copy has passed.':'No league date is set.'),
   unset.length?h('p',{class:'muted cap'},'No date set yet: '+unset.join(', ')+'.'):null];
 }
-/** Your starters: this week's as they score, or the newest finished week's. {week, live, final, rows:[{id, points, state}]}; null points stay null. */
-export function myStarters(snapshot,id,week){
+/** Has this week begun? Its first day has come, or somebody's game has kicked off. */
+const begun=(snapshot,week,model)=>Number.isInteger(week)&&!isFinal(snapshot,week)&&(weekState(snapshot,week)==='on'||weekBegun(snapshot.season,week,todayOr(snapshot.snapshotDate))||Boolean(model?.teams.some(t=>t.started)));
+/** Your starters: this week's once it has begun, with or without a score yet; before that, the newest finished week's. {week, live, rows:[{id, points, state}]};
+ *  null points stay null, and rows is null when this week's lineup couldn't be read. A dated copy that never reads lineups gives the newest finished week and names the one it is missing. */
+export function myStarters(snapshot,id,week,model=weekFor(snapshot,week)){
  const live=liveTeam(snapshot,week,id);
  if(live?.players?.length&&live.started)return {week,live:true,readAt:snapshot.liveWeek.readAt,rows:live.players.map(p=>({id:p.playerId,points:p.points,state:p.state}))};
- for(let w=week;w>0;w--){const l=lineupsOf(snapshot,w).find(l=>l.franchiseId===id);if(l&&isFinal(snapshot,w))return {week:w,live:false,readAt:null,rows:l.players.filter(p=>p.status==='starter').map(p=>({id:p.playerId,points:p.points??null,state:'final'}))};}
+ const on=begun(snapshot,week,model),ids=on?model?.team(id)?.starterIds??null:null;
+ if(on&&(ids||snapshot.live)){const t=model?.team(id);return {week,live:true,readAt:snapshot.liveWeek?.week===week?snapshot.liveWeek.readAt:null,rows:ids?.map(x=>({id:x,points:t.lines.get(x)?.points??null,state:t.lines.get(x)?.state??null}))??null};}
+ for(let w=week;w>0;w--){const l=lineupsOf(snapshot,w).find(l=>l.franchiseId===id);if(l&&isFinal(snapshot,w))return {week:w,live:false,missing:on?week:null,readAt:null,rows:l.players.filter(p=>p.status==='starter').map(p=>({id:p.playerId,points:p.points??null,state:'final'}))};}
  return null;
 }
-const STATE={playing:'Playing',over:'Clock at 0:00',final:'Final',bye:'Bye'};
+const STATE={playing:'Playing',over:'Clock at 0:00',final:'Final',bye:'Bye',noGame:'Bye',notStarted:'Not started'};
 export function MyPlayers(snapshot,id,week,{own=true}={}){
- const mine=myStarters(snapshot,id,week),index=playerIndex(snapshot);if(!mine||!index)return null;
- const known=mine.rows.filter(p=>p.points!==null).sort((a,b)=>b.points-a.points),blank=mine.rows.filter(p=>p.points===null);
- return h('section',{class:'hsec',id:'home-starters','aria-labelledby':'home-players-h'},h('div',{class:'hsec-h'},h('h2',{id:'home-players-h'},(own?mine.live?'My starters so far':'My starters':mine.live?'Starters so far':'Starters')+' · Week '+mine.week),h('a',{class:'ulink',href:'#/game-day/lineup'},'Lineup ',icon('arrow-right'))),
-  h('ol',{class:'h-players'},known.map(p=>{const who=index.byId.get(p.id);return h('li',null,h('button',{type:'button',class:'btnlink hplayer',on:{click:e=>openPlayerProfile(p.id,e.currentTarget)}},who?playerName(who):'MFL player '+p.id),h('small',{class:'muted'},[who?.pos,mine.live?STATE[p.state]??'Not started':null].filter(Boolean).join(' · ')),h('b',{class:'num'},p.points.toFixed(1)));})),
-  blank.length?h('p',{class:'muted cap'},plural(blank.length,'starter')+(mine.live?' with no score yet.':' with no score on record.')):null);
+ const index=playerIndex(snapshot);if(!index||!myStarters(snapshot,id,week))return null;
+ const title=h('h2',{id:'home-players-h'}),host=h('div');
+ const draw=()=>{
+  const mine=myStarters(snapshot,id,week),all=mine.rows??[],known=all.filter(p=>p.points!==null).sort((a,b)=>b.points-a.points),blank=all.filter(p=>p.points===null);
+  const going=mine.live&&all.some(p=>p.points!==null||['playing','over','final'].includes(p.state));
+  title.textContent=(own?'My starters':'Starters')+(going?' so far':'')+' · Week '+mine.week;
+  // while the week is on, a starter with no score yet is still named; a finished week only counts the ones with none on record
+  const row=p=>{const who=index.byId.get(p.id);return h('li',null,h('button',{type:'button',class:'btnlink hplayer',on:{click:e=>openPlayerProfile(p.id,e.currentTarget)}},who?playerName(who):'MFL player '+p.id),h('small',{class:'muted'},[who?.pos,mine.live?STATE[p.state]??null:null].filter(Boolean).join(' · ')),p.points===null?h('span',{class:'muted'},'–',h('span',{class:'sr-only'},' no score yet')):h('b',{class:'num'},p.points.toFixed(1)));};
+  host.replaceChildren(...(mine.missing?[h('p',{class:'muted cap'},'This copy has no Week '+mine.missing+' lineup, so this is Week '+mine.week+'.')]:[]),...(all.length?[h('ol',{class:'h-players'},(mine.live?[...known,...blank]:known).map(row))]:[h('p',null,mine.rows||lineupGap(snapshot,mine.week,id)?'No lineup set yet for Week '+mine.week+'.':(own?'Your':'This team’s')+' Week '+mine.week+' lineup couldn’t be read.')]),
+   ...(blank.length?[h('p',{class:'muted cap'},plural(blank.length,'starter')+(mine.live?' with no score yet.':' with no score on record.'))]:[]));
+ };
+ draw();whenRead(week,host,draw);
+ return h('section',{class:'hsec',id:'home-starters','aria-labelledby':'home-players-h'},h('div',{class:'hsec-h'},title,h('a',{class:'ulink',href:'#/game-day/lineup'},'Lineup ',icon('arrow-right'))),host);
 }
 /** Sections of the newest issue that name this team or one of its players: [{issue, section, names}]. */
 export function mentions(snapshot,id,all){

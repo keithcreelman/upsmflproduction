@@ -40,11 +40,11 @@ const cases = {
     for (const width of [1440, 375, 320]) {
       const a = await visit(b, { change: (L) => { legal(L); L.hurt = { [L.starters[2]]: 'Out', [L.starters[5]]: 'Doubtful', [L.starters[7]]: 'Questionable' }; }, width, theme: width === 375 ? 'light' : 'dark' }), home = await a.home();
       const card = await a.page.locator('.hupdate.is-required').innerText(); assert.match(card, /1 starter listed out in Week 16/); const out = /([^,\n]+?) \(out\)/.exec(card)[1].trim();
-      assert.doesNotMatch(home, /No actions required/);
+      const warn = await a.page.locator('.hupdate.is-warning').innerText(); assert.match(warn, /1 starter listed doubtful in Week 16/); const maybe = /\n([^\n]+?)\. Starting a doubtful player is allowed/.exec(warn)[1].trim(); assert.doesNotMatch(home, /No actions required/);
       if (await a.button.isVisible()) assert.equal(await a.button.getAttribute('aria-label'), 'Alerts, 1 action required'); assert.deepEqual(await runAxe(a.page, tools.axeSource), []);
       if (process.env.ALERT_SHOTS) await a.page.screenshot({ path: `${process.env.ALERT_SHOTS}/home_out_${width}.png` });
       await a.page.locator('.hupdate.is-required').getByRole('link', { name: 'Set lineup' }).click(); await a.page.locator('.gd-callout.is-bad').waitFor(); const bad = await a.page.locator('.gd-callout.is-bad').innerText(), strong = await a.page.locator('.gd-callout.is-strong').innerText();
-      assert.ok(bad.includes(`${out} is listed out.`), bad); assert.doesNotMatch(bad, /doubtful\./); assert.match(strong, /is listed doubtful\./);
+      assert.ok(bad.includes(`${out} is listed out.`), bad); assert.doesNotMatch(bad, /doubtful\./); assert.ok(strong.includes(`${maybe} is listed doubtful.`), strong);
       await a.page.evaluate(() => { location.hash = '#/home'; }); await a.page.locator('#home-alerts').waitFor(); await a.end();
     }
   },
