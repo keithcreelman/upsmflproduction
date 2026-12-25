@@ -440,3 +440,15 @@ p.mk-bad { margin:0; font-size:var(--ups-size-small); font-weight:var(--ups-weig
 .bid-find { list-style:none; margin:0; padding:0; }
 .bid-find > li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:var(--ups-space-1) var(--ups-space-4); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
 .bid-after { padding-top:var(--ups-space-5); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+
+/* Trade block: one list a side, a row a player */
+.mk-blk-all,.market-block-mine { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ups-space-4); align-content:start; justify-items:stretch; min-width:0; }
+.market-real :is(.mk-blk-all,.market-block-mine) > :is(p,h3,h4) { margin:0; }
+.mk-blk > h4 { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:var(--ups-space-1) var(--ups-space-4); margin:0; padding-block:var(--ups-space-3); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); font-size:var(--ups-size-body); }
+.mk-blk > p { margin:0 0 var(--ups-space-3); }
+.mk-as2.mk-blk-rows > li,.mk-as2.mk-blk-rows > li:not(:has(> .mk-x)) { grid-template-columns:minmax(0,1fr) auto auto; }
+.mk-blk-rows > li > .field { grid-column:1 / -1; width:100%; min-width:0; box-sizing:border-box; }
+.mk-blk-rows > .is-new { border-left:var(--ups-border-width-indicator) solid var(--ups-color-status-success); background:var(--ups-color-surface-raised); padding-inline:var(--ups-space-3); }
+.mk-blk-rows > .is-off { border-left:var(--ups-border-width-indicator) solid var(--ups-color-status-warning); padding-inline:var(--ups-space-3); }
+.mk-blk-note { flex-basis:100%; white-space:normal; overflow-wrap:anywhere; }
+@media (max-width:600px) { .mk-as2.mk-blk-rows > li,.mk-as2.mk-blk-rows > li:not(:has(> .mk-x)) { grid-template-columns:minmax(0,1fr) auto; } .mk-blk-rows .mk-who { grid-column:1 / -1; } .mk-blk-rows > li > .mk-d { grid-column:1; grid-row:auto; text-align:left; } }
