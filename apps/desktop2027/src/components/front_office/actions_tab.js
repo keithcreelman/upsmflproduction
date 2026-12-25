@@ -15,7 +15,8 @@ import {ExtendView} from './extend_view.js';
 import {TagsView,tagLines} from './tags_view.js';
 import {OptionView,optionLines} from './option_view.js';
 import {AllActions} from './action_states.js';
-const VIEWS=[{id:'all',label:'All actions'},{id:'player',label:'By player'},{id:'restructure',label:'Restructure'},{id:'tags',label:'Tags'},{id:'extend',label:'Extend'},{id:'option',label:'Rookie options'}];
+import {AuctionView} from './auction_view.js';
+const VIEWS=[{id:'all',label:'All actions'},{id:'player',label:'By player'},{id:'restructure',label:'Restructure'},{id:'tags',label:'Tags'},{id:'extend',label:'Extend'},{id:'option',label:'Rookie options'},{id:'auction',label:'Auction contracts'}];
 // What each open option starts. An extension or mid-year deal asks for its length, so it gets one button per length.
 /** The buttons one action offers: [{label,id,args,estimate}] for startAction. The player profile uses the same ones. */
 export function starts(r,a,season){
@@ -39,7 +40,7 @@ export function ActionsTab(d,{selected,onSelect}){
  const keep=()=>keepView('front-office','Contract Actions',sectionSlug(VIEWS.find(v=>v.id===state.view).label));
  const pick=()=>tools.replaceChildren(Segmented({name:'fo-actions',label:'Contract actions view',options:VIEWS,value:state.view,onChange:v=>{state.view=v;keep();draw();}}));
  const open=(view,player)=>{choose(player);state.view=view;keep();pick();draw();tools.querySelector('[aria-checked="true"]')?.focus();};
- const draw=()=>body.replaceChildren(...{all:()=>AllActions(d,{open}),player:()=>ByPlayer(team,{selected:id,onSelect:choose,open}),restructure:()=>RestructureView(team,{selected:id,onSelect:choose}),tags:()=>TagsView(snapshot,team),extend:()=>ExtendView(team,{selected:id,onSelect:choose}),option:()=>OptionView(d,{selected:id,onSelect:choose})}[state.view]().flat(3).filter(Boolean));
+ const draw=()=>body.replaceChildren(...{all:()=>AllActions(d,{open}),player:()=>ByPlayer(team,{selected:id,onSelect:choose,open}),restructure:()=>RestructureView(team,{selected:id,onSelect:choose}),tags:()=>TagsView(snapshot,team),extend:()=>ExtendView(team,{selected:id,onSelect:choose}),option:()=>OptionView(d,{selected:id,onSelect:choose}),auction:()=>AuctionView(d,{selected:id,onSelect:choose})}[state.view]().flat(3).filter(Boolean));
  pick();draw();
  return [tools,body];
 }

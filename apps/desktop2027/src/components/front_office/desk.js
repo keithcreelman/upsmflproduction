@@ -129,8 +129,8 @@ export const signedWords = (v) => (v === 0 ? usd(0) : `${v > 0 ? '+' : ''}${usd(
 /** A change in room, with a range or an open end said in words. */
 export const changeWords = (a) => (known(a) ? signedWords(a) : lo(a) != null && hi(a) != null ? `${signedWords(lo(a))} to ${signedWords(hi(a))}` : lo(a) != null ? `${signedWords(lo(a))} or better` : hi(a) != null ? `${signedWords(hi(a))} or worse` : 'Not known');
 const shortOne = (v) => (v < 0 ? '−' : '') + moneyCompact(Math.abs(v));
-/** The same amount in the least room: "$48K", "$48K+", "under $48K". */
-export const shortWords = (a) => (known(a) ? shortOne(a) : lo(a) == null && hi(a) == null ? 'Not known' : hi(a) == null ? `${shortOne(lo(a))}+` : lo(a) == null ? `under ${shortOne(hi(a))}` : `${shortOne(lo(a))} to ${shortOne(hi(a))}`);
+/** The same amount in the least room: "$48K", "$48K+", "at most $48K". */
+export const shortWords = (a) => (known(a) ? shortOne(a) : lo(a) == null && hi(a) == null ? 'Not known' : hi(a) == null ? `${shortOne(lo(a))}+` : lo(a) == null ? `at most ${shortOne(hi(a))}` : `${shortOne(lo(a))} to ${shortOne(hi(a))}`);
 /** Both lengths; the page shows the short one where there is little room. */
 export const Amount = (a) => { const long = words(a), short = shortWords(a); return h('span', { class: 'fo-amt' }, h('span', { class: 'is-long' }, long), h('span', { class: 'is-short', 'aria-hidden': 'true' }, short)); };
 /** A count, or "at least 1" when what was used before this plan isn't known. */

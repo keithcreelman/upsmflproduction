@@ -81,7 +81,7 @@ export function PlanPanel(page, get, { shown }) {
   }
   function draw() {
     if (!shown) { host.replaceChildren(); place(); return; }
-    const d = get(), count = countWords(d.book.plan.moves.length), status = d.statusOf(d.book.plan), wrong = status ? `, ${midway(status.text)}` : '';
+    const d = get(), n = d.book.plan.moves.length, count = n ? countWords(n) : 'no moves', status = d.statusOf(d.book.plan), wrong = status && (n || status.key !== 'unknown') ? `, ${midway(status.text)}` : '';   // with no moves, what isn’t known is the season’s, and the room says “at most”
     state = !besideRoom() ? 'bar' : open() ? 'open' : 'strip';
     keepPlace(host, $('.fo-panel-box', host), () => host.replaceChildren(...(state === 'open' ? [Grip(), h('aside', { class: 'fo-panel-box', 'aria-label': 'My plan' }, Box(d, button('Hide', () => flip(false), { fk: 'fo-hide', name: 'Hide my plan' }), { id: 'fo-cur' }))]
       : state === 'strip' ? [h('aside', { class: 'fo-strip', 'aria-label': 'My plan' }, h('button', { type: 'button', 'aria-expanded': 'false', on: { click: () => flip(true) } }, h('span', null, `My plan, ${count}${wrong}`), h('b', null, shortWords(d.x.room[1])), h('span', { class: 'sr-only' }, ' Show my plan')))]
