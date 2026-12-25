@@ -239,8 +239,9 @@ test("a contract corrected by hand between the last game and the copy: the copy 
   t.equal(await rebid(hidden), "allowed", "with nothing recorded");
   for (const x of [hidden, TAGGED]) for (const season of ["2026", "2027"]) for (const when of ["2027-01-05T01:15:00.000Z", "2027-01-05T08:00:00.000Z", "2027-01-05T09:05:19.000Z", "2027-01-05T09:06:10.000Z", "2027-01-05T09:15:20.000Z", "", "yesterday"]) t.equal(await rebid({ ...x, broken: byHand(when, {}, season) }), "ask", `${season} ${when}`);
   for (const c of ["salary", "contract_status", "contract_year", "contract_info"]) t.equal(await rebid({ ...TAGGED, broken: byHand("2027-01-05T08:00:00Z", { ...SAME, [`after_${c}`]: "9" }) }), "ask", c);
+  for (const c of ["salary", "contract_status", "contract_year", "contract_info"]) for (const side of ["before", "after"]) t.equal(await rebid({ ...TAGGED, broken: byHand("2027-01-05T08:00:00Z", { ...SAME, [`${side}_${c}`]: null }) }), "ask", `nothing there ${side}: ${c}`);
   for (const landed of [0, null]) t.equal(await rebid({ ...TAGGED, broken: byHand("2027-01-05T08:00:00Z", { ...SAME, landed }) }), "ask", "sent, and MFL wasn't seen to take it");
-  t.equal(await rebid({ ...TAGGED, broken: byHand("2027-01-05T08:00:00Z", { landed: 0 }) }), "ask"); t.equal(await rebid({ ...TAGGED, broken: byHand("2027-01-05T08:00:00Z", { ...SAME, before_contract_year: null }) }), "ask", "years where there were none");
+  t.equal(await rebid({ ...TAGGED, broken: byHand("2027-01-05T08:00:00Z", { landed: 0 }) }), "ask");
   t.equal(await rebid({ ...TAGGED, broken: (w) => w.db.raw.exec("DROP TABLE salary_change_log") }), "ask", "the log can't be read");
 });
 test("what the log must not hold up: a preview, a contract sent again as it was, one from before the season ended or after the copy, and other players'", async () => {
@@ -282,6 +283,7 @@ test("the status is the commissioner's alone, costs next to nothing to look at a
   const reads = w.mfl.truth.reads.length, asked = w.db.log.filter((x) => /salary_change_log/.test(x.sql)).length; clock.at += 4 * 60000; await get(); await get(); t.equal(w.mfl.truth.reads.length, reads); t.equal(w.db.log.filter((x) => /salary_change_log/.test(x.sql)).length, asked);
   clock.at += 2 * 60000; w.db.raw.exec("DROP TABLE salary_change_log"); t.equal((await get()).seasonCopy.reason, "records", "looked at again after five minutes"); t.equal(w.mfl.truth.reads.length, reads, "the season's end is kept");
   const stuck = await copyState({ broken: (x) => { const read = x.mfl.read; x.mfl.read = (type, ...a) => (type === "nflSchedule" ? new Promise(() => {}) : read.call(x.mfl, type, ...a)); }, wait: 30 }); t.equal(stuck.c.state, "unusable"); t.equal((await stuck.rooms("POST", "switch", { as: "0008", body: { actions: "off" } })).body.actions, "off");
+  const slow = (x) => { const read = x.mfl.read; x.mfl.read = async (...a) => { await new Promise((go) => setTimeout(go, 60)); return read.apply(x.mfl, a); }; }; t.equal((await copyState({ broken: slow, wait: 5000 })).c.reason, "ready"); t.equal((await copyState({ broken: slow, wait: 80 })).c.reason, "unread", "three slow reads together get no longer than one");
   t.ok(!("seasonCopy" in (await rooms("POST", "switch", { as: "0008", body: { actions: "off" } })).body), "turning it off waits for nothing");
   t.equal((await copyState({ level: "board" })).c.state, "ready", "shown before requests are on"); t.equal((await roomsWith({ db: w.db, mfl: w.mfl, now: () => clock.at, level: "" })("GET", "switch", { as: "0008" })).body.seasonCopy, undefined, "and not while the rooms are off");
 });
