@@ -2,7 +2,7 @@
 // §A6 (what may be traded, half the salary, the cap at accept, three teams), §C4 (extensions), §C2 and §C3 (loaded and three-year limits).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newDraft, put, take, putSalary, putExtension, withTeams, legs, salaryLimit, extensionOf, effects, checks, firstProblem, tradeWindow, toPlan, fromPlan, isEmpty, giverOf } from '../src/data/trade_core.js';
+import { newDraft, put, take, putSalary, putExtension, withTeams, overKey, mustAccept, legs, salaryLimit, extensionOf, effects, checks, firstProblem, tradeWindow, toPlan, fromPlan, isEmpty, giverOf } from '../src/data/trade_core.js';
 import { officeTeam, extensionPrice } from '../src/data/cap_team.js';
 import { capRoom } from '../src/data/cap_room.js';
 import { AFTER_SEASON, afterSeason } from '../src/data/trade_season.js';
@@ -34,8 +34,8 @@ function league({ now = '2026-11-20T15:00:00Z', used = {}, more = {}, moves = [m
 const send = (d, from, to, ...ids) => ids.reduce((x, id) => put(x, from, 'players', num(id), to), d);
 const two = (s = {}) => send(send(newDraft([A, B]), A, B, ...(s.mine ?? ['a1'])), B, A, ...(s.theirs ?? ['b2']));
 const words = (s, d, o = {}) => checks(s, d, { me: A, name: (t) => `Team ${t}`, player: (id) => `Player ${IDS[id - 1000] ?? id}`, ...o });
-/** The other answer to each open question (trade_season.js). */
-const NEXT = { ...AFTER_SEASON, counts: 'next' }, HARD = { ...AFTER_SEASON, overCap: 'stop' };
+/** The other answer to the open question (trade_season.js). */
+const NEXT = { ...AFTER_SEASON, counts: 'next' };
 const states = (list, id) => list.filter((c) => c.id === id).map((c) => c.state);
 
 test('traded salary: half of what goes, taxi left out, whole thousands rounded down, and only the players going to that team', () => {
@@ -49,12 +49,12 @@ test('traded salary: half of what goes, taxi left out, whole thousands rounded d
   assert.deepEqual(states(words(s, putSalary(d, A, C, 8 * K)), 'salary'), ['ok']); assert.match(firstProblem(words(s, putSalary(d, A, C, 9 * K))).text, /you can send to Team 0003 is \$8,000/);
   assert.match(firstProblem(words(s, putSalary(two(), A, B, 1500))).text, /whole thousands/);
 });
-test('the cap at accept: exactly at the limit goes through, a dollar over does not, for every team in it', () => {
+test('the cap at accept: exactly at the limit asks nothing, a dollar over is that team’s to accept, for every team in it', () => {
   // A gets 9 and sends 21: 12 more room. B gets 21 and sends 9: 12 less.
   const at0 = league({ used: { [B]: CAP - 12 * K } }), e = effects(at0, two());
   assert.equal(e[B].years[0].roomAfter, 0); assert.equal(e[B].over, null); assert.deepEqual(states(words(at0, two()), 'cap'), ['ok', 'ok']);
   const over = league({ used: { [B]: CAP - 12 * K + 1 } }), f = effects(over, two());
-  assert.deepEqual(f[B].over, { amount: 1, applies: true }); const cap = words(over, two()).filter((c) => c.id === 'cap'); assert.deepEqual(cap.map((c) => c.state), ['ok', 'stop']); assert.match(cap[1].text, /Team 0002 is over the 2026 cap by \$1\./);
+  assert.deepEqual(f[B].over, { amount: 1, applies: true }); const cap = words(over, two()).filter((c) => c.id === 'cap'); assert.deepEqual(cap.map((c) => c.state), ['ok', 'warn']); assert.equal(firstProblem(cap), null, 'over the cap never blocks (ruling of September 28, 2026)'); assert.match(cap[1].text, /Team 0002 is over the 2026 cap by \$1\./);
   // salary sent stays on the sender's cap: 5 from A to B
   const g = effects(at0, putSalary(two(), A, B, 5 * K)); assert.equal(g[B].years[0].roomAfter, 5 * K); assert.equal(g[A].years[0].roomAfter - g[A].years[0].roomBefore, 7 * K);
 });
@@ -85,7 +85,7 @@ test('contract limits: a level extension never counts as loaded, two added years
   const uneven = (t, n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${t}9${i}`, [t, 'WR', 'Vet-FAA-FL', 'ROSTER', [12, 8], 2]])), threes = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`77${i}`, [B, 'WR', 'Vet-FAA', 'ROSTER', [2, 2, 2]]]));
   const s = league({ more: uneven(B, 5) }), one = { ...uneven(A, 1), ...uneven(B, 5) }, t = league({ more: one }), get = put(two({ mine: [] }), A, 'players', `${A}90`, B);
   assert.equal(effects(s, two())[B].limits.after.loaded, 5); assert.deepEqual(states(words(s, two()), 'loaded'), []);
-  const six = words(t, get).filter((c) => c.id === 'loaded'); assert.deepEqual(six.map((c) => c.state), ['warn']); assert.match(six[0].text, /6 loaded contracts\. The most allowed is 5\./);
+  const six = words(t, get).filter((c) => c.id === 'loaded'); assert.deepEqual(six.map((c) => c.state), ['stop'], 'the league turns it down, so the page does too'); assert.equal(firstProblem(words(t, get))?.id, 'loaded'); assert.match(six[0].text, /6 loaded contracts\. The most allowed is 5\./);
   // B holds b2 and five more three-year deals: six. b2 leaves and an extended player arrives: six. Keep b2 and it is seven.
   const u = league({ more: threes(5) }), swap = putExtension(two({ mine: ['a2'] }), num('a2'), 2); assert.equal(effects(u, swap)[B].limits.after.three, 6); assert.deepEqual(states(words(u, swap), 'three'), []);
   const seven = putExtension(two({ mine: ['a2'], theirs: ['b4'] }), num('a2'), 2); assert.equal(effects(u, seven)[B].limits.after.three, 7); assert.match(words(u, seven).find((c) => c.id === 'three').text, /7 three-year contracts\. The most allowed is 6\. There would be 24 hours/);
@@ -144,11 +144,26 @@ test('a trade deadline with a day but no kickoff time is closed from the start o
   const say = (iso) => words(timeless(iso), two()).find((c) => c.id === 'window'); assert.equal(say('2026-11-25T17:00:00Z').state, 'wait'); assert.match(say('2026-11-25T17:00:00Z').text, /time isn’t known/); assert.match(say('2026-11-20T17:00:00Z').text, /time isn’t known/);
 });
 
-// league_context_v1.md §A1 and §G4 turn the cap off when the season ends; §A6 makes it a hard stop at an accept.
-test('over the cap: a hard stop until the season ends, then the team accepts it; the other setting stops it all year; a room nobody can work out always refuses', () => {
-  const d = send(send(newDraft([A, B]), A, B, 'a4'), B, A, 'b3'), cap = (now, rules) => words(league({ now, used: { [A]: 299 * K, [B]: 200 * K } }), d, { rules }).find((c) => c.id === 'cap' && c.team === A), says = (c) => [c.state, /accepts being over/.test(c.text), firstProblem([c]) !== null];
-  assert.deepEqual(says(cap('2026-11-20T15:00:00Z')), ['stop', false, true]); assert.deepEqual(says(cap('2026-12-30T15:00:00Z')), ['stop', false, true], 'the season isn’t over yet'); assert.deepEqual(says(cap('2027-01-10T15:00:00Z')), ['warn', true, false]);
-  for (const now of ['2026-11-20T15:00:00Z', '2027-01-10T15:00:00Z']) assert.deepEqual(says(cap(now, HARD)), ['stop', false, true], `${now}, held all year`);
-  const blind = league({ now: '2027-01-10T15:00:00Z' }); blind.contracts.summaries = []; const lost = words(blind, d).find((c) => c.id === 'cap' && c.team === A); assert.equal(lost.state, 'unknown'); assert.match(lost.text, /can’t go through until it is/); assert.equal(firstProblem([lost]), lost, 'it isn’t sent for review');
-  assert.throws(() => afterSeason({ counts: 'maybe', overCap: 'accept' }), /counts/); assert.throws(() => afterSeason({ counts: 'this' }), /overCap/);
+// Ruling of September 28, 2026 (worker/src/trade_cap_ack.js): an overage "should be displayed and explicitly acknowledged, but should not itself block the trade". It is newer than the
+// hard stop in §A6 (September 25). DR-CAP-OFFSEASON-02 turns the cap off from the end of the fantasy season until the Free Agent Auction.
+const overTrade = () => send(send(newDraft([A, B]), A, B, 'a4'), B, A, 'b3'), capOf = (now, { team = A, unread = false, finals = true } = {}) => { const s = league({ now, used: { [A]: 299 * K, [B]: 200 * K } }); if (unread) s.contracts.summaries = []; if (!finals) s.calendar.rows = s.calendar.rows.filter((r) => r.key !== 'finals');
+  const list = words(s, overTrade()); return { c: list.find((x) => x.id === 'cap' && x.team === team), blocks: firstProblem(list.filter((x) => x.id === 'cap')) !== null }; };
+test('over the cap while it applies: the exact amount, accepted by that team, and never a block', () => {
+  for (const now of ['2026-11-20T15:00:00Z', '2026-12-30T15:00:00Z']) { const { c, blocks } = capOf(now); assert.deepEqual([c.state, blocks], ['warn', false], now); assert.match(c.text, /^You are over the 2026 cap by \$[\d,]+\. You accept this exact amount/); assert.doesNotMatch(c.text, /can’t go through/); }
+  // a team that isn't the owner's accepts for itself
+  const s = league({ used: { [B]: 299 * K } }), d = send(send(newDraft([A, B]), A, B, 'a1'), B, A, 'b2'), other = words(s, d).find((c) => c.id === 'cap' && c.team === B); assert.equal(other.state, 'warn'); assert.match(other.text, /^Team 0002 is over the 2026 cap by \$11,000\. That team accepts this exact amount for itself\.$/);
 });
+test('over the cap while it is off: the figure is information, the cap doesn’t apply, and nobody is asked to accept', () => {
+  const { c, blocks } = capOf('2027-01-10T15:00:00Z'); assert.deepEqual([c.state, blocks], ['info', false]); assert.match(c.text, /over the 2026 cap by \$[\d,]+\. The cap doesn’t apply now, so this is information only\.$/); assert.doesNotMatch(c.text, /accept/);
+});
+test('over the cap when the dates can’t say: treated as on, and said', () => { const { c, blocks } = capOf('2026-12-30T15:00:00Z', { finals: false }); assert.deepEqual([c.state, blocks], ['warn', false]); assert.match(c.text, /can’t be confirmed, so it’s treated as on/); assert.match(c.text, /You accept/); });
+test('a cap room nobody can read: refused while the cap applies or nobody can say; while it is off that is said and the league decides', () => {
+  for (const [now, more] of [['2026-11-20T15:00:00Z', {}], ['2026-12-30T15:00:00Z', { finals: false }]]) { const { c, blocks } = capOf(now, { unread: true, ...more }); assert.deepEqual([c.state, blocks], ['unknown', true], now); assert.match(c.text, /can’t go through until it is/); }
+  const { c, blocks } = capOf('2027-01-10T15:00:00Z', { unread: true }); assert.deepEqual([c.state, blocks], ['unknown', false]); assert.match(c.text, /couldn’t be read\. The cap doesn’t apply now, so the league’s own answer decides/); assert.doesNotMatch(c.text, /can’t go through/);
+});
+test('an acceptance is for one amount and one set of terms: the order things were added in doesn’t matter, and any change asks again', () => {
+  const d = send(send(newDraft([A, B]), A, B, 'a1', 'a3'), B, A, 'b2'), same = send(send(newDraft([A, B]), B, A, 'b2'), A, B, 'a3', 'a1'), key = overKey(d, { amount: 5 * K }); assert.equal(overKey(same, { amount: 5 * K }), key);
+  for (const other of [overKey(d, { amount: 6 * K }), overKey(putSalary(d, A, B, 1 * K), { amount: 5 * K }), overKey(take(d, A, 'players', num('a3')), { amount: 5 * K }), overKey(put(d, B, 'picks', 'f2027-2-0002', A), { amount: 5 * K }), overKey(putExtension(d, num('a1'), 1), { amount: 5 * K })]) assert.notEqual(other, key);
+  assert.deepEqual([true, null, false].map((applies) => mustAccept({ amount: 1, applies })), [true, true, false]); assert.equal(mustAccept(null), false);
+});
+test('the season a trade counts in is the one setting, and an answer nobody defined is an error', () => { assert.deepEqual(Object.keys(AFTER_SEASON), ['counts']); assert.throws(() => afterSeason({ counts: 'maybe' }), /counts/); assert.throws(() => afterSeason({}), /counts/); });

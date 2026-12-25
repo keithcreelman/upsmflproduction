@@ -53,15 +53,15 @@ test('the cap limit once the season is over: off before the next auction, never 
   s.calendar.rows.push({ season: 2027, key: 'freeAgentAuction', basis: 'set', start: '2027-07-31' });
   assert.deepEqual(at('2027-07-30'), [false, false]); assert.deepEqual(at('2027-07-31'), [null, true]);
 });
-test('trades on last season’s data: over the cap is accepted while there is no limit; a hard stop when that isn’t confirmed; 2027 is measured once its auction opens', () => {
+test('trades on last season’s data: over the cap is only information while the cap is off; accepted by the team when that isn’t confirmed and once the 2027 auction opens, measured in 2027', () => {
   // A takes on a $299,000 player: over the $300,000 limit in 2026 and in 2027
   const say = (day, auction) => { const s = league({ now: `${day}T16:00:00Z`, n: 28 }); if (auction) s.calendar.rows.push({ season: 2027, key: 'freeAgentAuction', basis: 'set', start: auction });
     const c = s.contracts.rows.find((r) => r.playerId === '2000'); Object.assign(c, { currentSalary: 299000, salarySchedule: [299000, 299000], tcv: 598000 }); s.contracts.summaries.find((x) => x.franchiseId === B).reportedSalary = 27000 + 299000;
     const d = put(put(newDraft([A, B]), A, 'players', '1000', B), B, 'players', '2000', A); return checks(s, d, { me: A, name: (t) => `Team ${t}` }); };
   const cap = (list) => list.filter((c) => c.id === 'cap' && c.team === A)[0], other = (list) => list.filter((c) => c.id === 'cap' && c.team === B)[0];
-  const off = cap(say('2027-02-10', '2027-07-31')); assert.equal(off.state, 'warn'); assert.match(off.text, /accepts being over/);
-  const unsure = cap(say('2027-08-20', null)); assert.equal(unsure.state, 'stop'); assert.match(unsure.text, /can’t go through while any team is over/); assert.doesNotMatch(unsure.text, /accepts/);
-  const open = say('2027-08-20', '2027-07-31'); assert.equal(cap(open).state, 'stop'); assert.match(cap(open).text, /over the 2027 cap by \$26,000/);
+  const off = cap(say('2027-02-10', '2027-07-31')); assert.equal(off.state, 'info'); assert.match(off.text, /cap doesn’t apply now/);
+  const unsure = cap(say('2027-08-20', null)); assert.equal(unsure.state, 'warn'); assert.match(unsure.text, /can’t be confirmed, so it’s treated as on\. You accept this exact amount/);
+  const open = say('2027-08-20', '2027-07-31'); assert.equal(cap(open).state, 'warn'); assert.match(cap(open).text, /over the 2027 cap by \$26,000\. You accept this exact amount/);
   // under the limit in signed contracts isn't the whole of 2027, so it is never called fine
   assert.equal(other(open).state, 'unknown'); assert.match(other(open).text, /2027/); assert.match(other(open).text, /aren’t included/);
 });

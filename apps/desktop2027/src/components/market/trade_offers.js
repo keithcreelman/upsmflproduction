@@ -5,7 +5,8 @@ import { StatePanel } from '../state/state.js';
 import { FromRead } from '../kit/kit.js';
 import { startAction, canStart, actionNote, liveRead, session } from '../kit/act.js';
 import { moneyExact, plural, dateLabel, timeLabel } from '../../format/index.js';
-import { checks, tradeWindow, fromSides } from '../../data/trade_core.js';
+import { checks, tradeWindow, fromSides, effects, mustAccept } from '../../data/trade_core.js';
+import { acceptOver } from '../kit/accept_over.js';
 import { pickLabel } from '../standings/transactions_verified.js';
 import { counterDraft, readOffer } from './trade_math.js';
 import { Four } from './trade_looks.js';
@@ -53,8 +54,10 @@ function Offer(offer, { snapshot, index, me, words, window, onCounter, onRemake,
   const draft = () => { const { mine, theirs } = counterDraft(offer); return fromSides(me, offer.team, { mine, theirs }); };
   const detail = h('details', { class: 'market-offer-more' }, h('summary', null, 'What this trade does'));
   detail.addEventListener('toggle', () => { if (detail.open && detail.childNodes.length === 1) { const d = draft(), list = checks(snapshot, d, { me, name: nameOf, player: words.who, pick: pickLabel }); detail.append(Four({ snapshot, index, draft: d, list, words, ask: incoming ? 'Can it be accepted?' : 'Can it be sent?' })); } });
+  /** An offer to this team is accepted with its own amount over the cap, when the cap applies. The league's own check at the review asks again if its amount is another one. */
+  const accept = (e) => { const opener = e.currentTarget, x = effects(snapshot, draft(), window)[me], go = (more) => start({ id: 'trade_answer', args: { offerId: offer.id, answer: 'accept', ...more }, opener }, again); return mustAccept(x.over) ? acceptOver({ ask: { year: x.cap.year, amount: x.over.amount }, opener, go: (accepted) => go({ accepted }) }) : go({}); };
   const buttons = offer.id === null ? h('p', { class: 'muted' }, 'MFL hasn’t listed this offer yet, so it can’t be answered or canceled here. Check back in a few minutes.')
-    : h('div', { class: 'fo-go' }, incoming ? [offer.unread || late ? null : act('Accept', `Accept offer from ${who}`, answer('accept'), again, 'pri'), late ? null : h('button', { type: 'button', class: 'ubtn', 'aria-label': `Counter offer from ${who}`, on: { click: () => onCounter(offer) } }, 'Counter'), act('Reject offer', `Reject offer from ${who}`, answer('decline'), again)] : act('Cancel offer', `Cancel offer to ${who}`, answer('cancel'), again),
+    : h('div', { class: 'fo-go' }, incoming ? [offer.unread || late ? null : h('button', { type: 'button', class: 'ubtn pri', 'aria-label': `Accept offer from ${who}`, on: { click: accept } }, 'Accept'), late ? null : h('button', { type: 'button', class: 'ubtn', 'aria-label': `Counter offer from ${who}`, on: { click: () => onCounter(offer) } }, 'Counter'), act('Reject offer', `Reject offer from ${who}`, answer('decline'), again)] : act('Cancel offer', `Cancel offer to ${who}`, answer('cancel'), again),
       late ? h('button', { type: 'button', class: 'ubtn', 'aria-label': `Start a new draft from this expired offer with ${who}`, on: { click: () => onRemake(offer) } }, 'Start a new draft') : null);
   return h('li', { class: 'market-offer' }, h('h5', null, incoming ? 'From ' : 'To ', team(offer.team), ' ', late ? Status('Expired at deadline — no longer eligible') : Status('Awaiting acceptance', 'info'), offer.at ? h('small', { class: 'muted' }, ` ${dateLabel(offer.at)}, ${timeLabel(offer.at)}`) : null),
     h('div', { class: 'market-offer-sides' }, words.list('You send', offer.give), words.list('You get', offer.get)),

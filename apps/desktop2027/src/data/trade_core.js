@@ -123,7 +123,7 @@ function limitsOf(rows, ahead) {
 /**
  * Every team before and after: { fid: { years, over, why, roster, limits } }.
  *   years  [{ year, sent, received, before, after, roomBefore, roomAfter, projected }]: counted salaries and cap room, this season and the next two
- *   cap    { year, room }: the season the cap limit is measured in, and the room after the trade. This season, and the next one from the day its auction opens
+ *   cap    { year, room, applies }: the season the cap limit is measured in, the room after the trade, and whether the limit is on today (null: can't be confirmed). This season, and the next one from the day its auction opens
  *          or may have opened (§G4)
  *   over   { amount, applies } when that room would be below $0. applies null: whether the limit is on can't be confirmed
  * Traded salary moves the room of one season (`money`), the one the trade is held to. Every player's salary is charged to its own contract season.
@@ -150,7 +150,7 @@ export function effects(snapshot, draft, { ahead = 0, money = 0, now: at } = {})
       return { year, sent: salary(all, outIds), received: salary(rows, backIds), before: count(team(all), k), after: blank.length ? null : count(team(rows), k), roomBefore: before.room, roomAfter: blank.length || after.room === null || cash(k) === null ? null : k ? after.room - cash(k) : after.room, projected: k > 0 };
     });
     const after = years[bind].roomAfter, active = (snapshot.rosters?.rows ?? []).filter((r) => r.franchiseId === id && r.rosterStatus === 'ROSTER');
-    return { years, extra: known ? extra : null, cap: { year: season + bind, room: after }, over: after !== null && after < 0 ? { amount: -after, applies: limited } : null,
+    return { years, extra: known ? extra : null, cap: { year: season + bind, room: after, applies: limited }, over: after !== null && after < 0 ? { amount: -after, applies: limited } : null,
       why: blank.length ? 'A player’s contract isn’t filled in on MFL, so the change can’t be worked out.' : now.missing.length ? `Cap room can’t be worked out, missing ${now.missing.join(' and ')}.` : !known ? 'Enter the traded salary to see the change.' : total === null ? 'Cap room after this trade can’t be worked out from what MFL has.' : null,
       roster: { before: active.length, after: active.filter((r) => !outIds.includes(r.playerId)).length + backIds.length },
       limits: blank.length ? null : { before: limitsOf(team(all), ahead), after: limitsOf(team(rows), ahead) } };
@@ -159,16 +159,19 @@ export function effects(snapshot, draft, { ahead = 0, money = 0, now: at } = {})
 }
 
 // ---------- the rules ----------
-/** Whether a team can accept being over: only once the season is over for certain. A date nobody can read is held to the limit. */
-export const canAccept = (over, rules) => over.applies === false && afterSeason(rules).overCap === 'accept';
-/** What being over the cap limit means: it stops the trade, or once the season is over the team accepts it. */
-export const overWords = (over, rules) => (canAccept(over, rules) ? 'The season is over, so the trade can go through once that team accepts being over.' : 'A trade can’t go through while any team is over.');
+/** Whether a team over the cap has to accept its amount before the trade can go through. Only a cap that is off for certain asks for nothing. */
+export const mustAccept = (over) => !!over && over.applies !== false;
+/** What being over the cap means. It never stops a trade: the team accepts its own exact amount, or the cap is off and the figure is only information. mine: spoken to as "you". */
+export const overWords = (over, mine = false) => (!mustAccept(over) ? 'The cap doesn’t apply now, so this is information only.'
+  : `${over.applies === null ? 'Whether the cap applies now can’t be confirmed, so it’s treated as on. ' : ''}${mine ? 'You accept this exact amount before you send or accept it.' : 'That team accepts this exact amount for itself.'}`);
+/** What an acceptance covers: these exact terms and this exact amount. Any change to either makes another key, so it is asked again. */
+export const overKey = (draft, over) => JSON.stringify([over.amount, legs(draft).map((l) => [l.from, l.to, [...l.players].sort(), [...l.picks].sort(), l.salary]), Object.entries(draft.ext).sort(([a], [b]) => a.localeCompare(b))]);
 /** A trade made after the deadline lands in the off-season, when there is no roster limit. From the first day of the next auction there is one again (§G4). */
 export const noRosterLimit = (window, most) => window.state === 'closed' || most.applies === false;
 const seconds = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 /**
  * Each league rule for this trade, in the order an owner would fix them: [{ id, state, text, by, side, field, to }].
- *   ok met · stop broken, it can't be sent · warn it can go through, with something to fix · unknown it can't be told here · wait right, but not yet
+ *   ok met · stop broken, it can't be sent · warn it can go through, with something to fix or accept · info a figure no rule uses now · unknown it can't be told here · wait right, but not yet
  *   by: who holds the rule. side, field and to say where on the page it is fixed.
  * name(fid) and player(id) give the words; me is the owner's team, spoken to as "you".
  */
@@ -222,15 +225,15 @@ export function checks(snapshot, draft, { me, name = (f) => f, player = (id) => 
   // every team's cap, contracts and roster. A trade that has to wait for the off-season lands when there is no roster limit (league_context_v1.md §G4)
   const most = rosterLimit(snapshot, now === undefined ? {} : { at: now }), off = noRosterLimit(window, most);
   if (!isEmpty(draft)) for (const [t, e] of Object.entries(effects(snapshot, draft, { ...window, now }))) {
-    const { room, year } = e.cap, who = t === me ? 'You' : name(t), be = t === me ? 'are' : 'is', limit = (n, most, what) => `${who} would have ${n} ${what}. The most allowed is ${most}.`;
-    if (room === null) add('cap', 'unknown', `${who === 'You' ? 'Your' : `${who}’s`} cap room after this isn’t known, and the trade can’t go through until it is. ${e.why ?? ''}`.trim(), App, { team: t, unread: true });
-    else if (e.over) add('cap', canAccept(e.over, rules) ? 'warn' : 'stop', `${who} ${be} over the ${year} cap by ${moneyExact(e.over.amount)}. ${overWords(e.over, rules)}`, App, { team: t, limit: 'cap' });
+    const { room, year, applies } = e.cap, who = t === me ? 'You' : name(t), be = t === me ? 'are' : 'is', limit = (n, most, what) => `${who} would have ${n} ${what}. The most allowed is ${most}.`;
+    if (room === null) add('cap', 'unknown', `${who === 'You' ? 'Your' : `${who}’s`} cap room after this ${applies === false ? 'couldn’t be read. The cap doesn’t apply now, so the league’s own answer decides.' : 'isn’t known, and the trade can’t go through until it is.'} ${e.why ?? ''}`.trim(), App, { team: t, unread: applies !== false });
+    else if (e.over) add('cap', mustAccept(e.over) ? 'warn' : 'info', `${who} ${be} over the ${year} cap by ${moneyExact(e.over.amount)}. ${overWords(e.over, t === me)}`, App, { team: t, limit: 'cap' });
     // signed contracts are only part of the coming season, so room there is never the whole answer
     else if (year > snapshot.season) add('cap', 'unknown', `${who} ${t === me ? 'have' : 'has'} at most ${moneyExact(room)} of ${year} cap room left. ${NEXT_SEASON_LEAVES_OUT}`, App, { team: t });
     else add('cap', 'ok', `${who} ${t === me ? 'have' : 'has'} ${moneyExact(room)} of cap room left.`, App, { team: t });
     if (e.limits) {
       const { before, after } = e.limits;
-      if (after.loaded > LIMITS.loaded && after.loaded > before.loaded) add('loaded', 'warn', `${limit(after.loaded, LIMITS.loaded, 'loaded contracts')} The league turns down an offer that goes past it.`, App, { team: t });
+      if (after.loaded > LIMITS.loaded) add('loaded', 'stop', `${limit(after.loaded, LIMITS.loaded, 'loaded contracts')} The league turns down an offer that goes past it.`, App, { team: t });
       else if (after.loaded + after.unread > LIMITS.loaded && after.unread && after.loaded + after.unread > before.loaded + before.unread) add('loaded', 'unknown', `Whether ${who === 'You' ? 'you stay' : `${who} stays`} within ${LIMITS.loaded} loaded contracts can’t be told here.`, App, { team: t });
       if (after.three > THREE_YEAR_LIMIT && after.three > before.three) add('three', 'warn', `${limit(after.three, THREE_YEAR_LIMIT, 'three-year contracts')} There would be 24 hours to fix it.`, League, { team: t });
     }
@@ -246,9 +249,8 @@ export function checks(snapshot, draft, { me, name = (f) => f, player = (id) => 
   else add('window', 'ok', 'Trades are open for the off-season.', League);
   return out;
 }
-/** The first thing that keeps this trade from being reviewed: a rule it breaks that waiting won't fix, or a team's cap room nobody can work out. What the cap says comes after
- *  what an owner can fix on the page. */
-export const firstProblem = (list) => list.find((c) => c.state === 'stop' && c.id !== 'cap') ?? list.find((c) => c.id === 'cap' && (c.state === 'stop' || c.unread)) ?? null;
+/** The first thing that keeps this trade from being reviewed: a rule it breaks that waiting won't fix, or, while the cap applies, a team's cap room nobody can work out. */
+export const firstProblem = (list) => list.find((c) => c.state === 'stop') ?? list.find((c) => c.id === 'cap' && c.unread) ?? null;
 export { seconds as listed };
 
 // ---------- between the pages ----------

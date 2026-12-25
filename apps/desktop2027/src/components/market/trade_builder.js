@@ -12,11 +12,12 @@ import { easternDay } from '../../data/cap_team.js';
 import { pickLabel } from '../standings/transactions_verified.js';
 import { bringTrade } from '../front_office/trade_plan.js';
 import { planHref } from '../front_office/desk.js';
-import { withTeams, put, take, putSalary, putExtension, isEmpty, checks, firstProblem, extensionOf, tradeWindow, salaryLimit, effects, legs, toPlan, canAccept, SALARY_STEP } from '../../data/trade_core.js';
+import { withTeams, put, take, putSalary, putExtension, isEmpty, checks, firstProblem, extensionOf, tradeWindow, salaryLimit, effects, legs, toPlan, mustAccept, overKey, SALARY_STEP } from '../../data/trade_core.js';
 import { PER_THOUSAND } from '../../data/player_stats.js';
 import { counterChanges, stillHeld } from '../../data/trade_views.js';
 import { isKept, savedDrafts, saveDraft, removeSaved, changesOf } from './trade_drafts.js';
 import { heldPicks, tradeAction } from './trade_math.js';
+import { acceptText } from '../kit/accept_over.js';
 import { sampleTrade, shareCode, SHARED, asMine } from './trade_sample.js';
 import { playerOptions } from './options.js';
 import { Four, Seasons, seasonNotes, ages, verdict } from './trade_looks.js';
@@ -99,11 +100,11 @@ export function Builder({ snapshot, index, me, others, draft, gone, words, set, 
   const review = (e) => {
     const bad = firstProblem(checks(snapshot, now, at)) ?? (accepted() ? null : { text: 'Accept being over the cap first.', field: 'over' }); error.textContent = bad?.text ?? '';
     if (bad) { const slot = SLOT[teams.indexOf(bad.side)], to = teams.filter((t) => t !== bad.side).indexOf(bad.to); return document.getElementById(bad.field === 'over' ? 'trade-over-ok' : bad.field === 'salary' ? `trade-${slot}-salary${to === 1 ? '-2' : ''}` : bad.field === 'extension' ? `trade-ext-${bad.playerId}` : bad.field === 'pick' ? `trade-${slot}-pick` : `trade-${slot}`)?.focus(); }
-    return start({ ...tradeAction(now), opener: e.currentTarget }, onDone);
+    return start({ ...tradeAction(now, overBy()?.amount ?? null), opener: e.currentTarget }, onDone);
   };
-  /** Once the season is over this owner's own team can go past the limit, and says so for that exact amount first. The other teams say it when they answer. */
-  const overBy = () => { const e = isEmpty(shown()) ? null : effects(snapshot, shown(), window)[me]; return e?.over && canAccept(e.over) ? { year: e.cap.year, amount: e.over.amount } : null; }, accepted = () => { const o = overBy(); return !o || now.overOk === o.amount; };
-  function Accept() { const o = overBy(); overBox.replaceChildren(...(o && own ? [h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'trade-over-ok', checked: now.overOk === o.amount, on: { change: (e) => { now = { ...now, overOk: e.target.checked ? o.amount : null }; set(now, null, { quiet: true }); } } }), ` I accept being over the ${o.year} cap by ${moneyExact(o.amount)}`)] : [])); }
+  /** While the cap applies, a team over it accepts its own exact amount for these exact terms. This owner does it here; the other teams do it when they answer. */
+  const overBy = () => { const d = shown(), e = isEmpty(d) ? null : effects(snapshot, d, window)[me]; return mustAccept(e?.over) ? { year: e.cap.year, amount: e.over.amount, key: overKey(d, e.over) } : null; }, accepted = () => { const o = overBy(); return !o || now.overOk === o.key; };
+  function Accept() { const o = overBy(); overBox.replaceChildren(...(o && own ? [h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'trade-over-ok', checked: now.overOk === o.key, on: { change: (e) => { now = { ...now, overOk: e.target.checked ? o.key : null }; set(now, null, { quiet: true }); Accept(); document.getElementById('trade-over-ok')?.focus(); } } }), ` ${acceptText(o.year, o.amount)}`), now.overOk && now.overOk !== o.key ? h('p', { class: 'mk-dim' }, 'The trade or the amount changed since you accepted, so accept it again.') : null].filter(Boolean) : [])); }
   const save = () => { const { item, kept } = saveDraft(me, snapshot, now); set({ ...now, saved: item.id }, '#trade-save'); releaseAnnouncement('trade'); announce('trade', kept ? 'Draft saved in this browser.' : 'This browser won’t keep the draft. It lasts until you close the page.'); };
   const plan = own && !draft.counterOf && planFrom(snapshot, draft), started = draft.counterOf || draft.note || asked().length || !isEmpty(draft), said = checks(snapshot, view, at).find((c) => c.id === 'window')?.text ?? '';
   const state = own ? h('span', null, h('b', null, 'This draft: '), isEmpty(draft) ? 'nothing added yet' : isKept(me) ? 'saved in this browser' : 'on this screen only, not saved', closed ? ' · can’t be submitted now.' : '.') : null;

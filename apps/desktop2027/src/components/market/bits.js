@@ -5,7 +5,7 @@ import { Face, InjuryCode, tablePhotos } from '../player/portrait.js';
 import { moneyExact, moneyCompact, isAmount, dateLabel, timeLabel, snapshotDateLabel, easternTimeLabel } from '../../format/index.js';
 
 /** Evidence, what a rule says, and where something stands. Words always; the border is the second cue. */
-const CHIPS = Object.freeze({ actual: 'Actual', calculated: 'Calculated', sample: 'Sample', provisional: 'Provisional', unverified: 'Not verified', restriction: 'Restriction', warning: 'Warning', passes: 'Passes' });
+const CHIPS = Object.freeze({ actual: 'Actual', calculated: 'Calculated', sample: 'Sample', provisional: 'Provisional', unverified: 'Not verified', restriction: 'Restriction', warning: 'Warning', info: 'Information', passes: 'Passes' });
 export const Chip = (kind, text = CHIPS[kind]) => h('span', { class: `ulab mk-${kind}` }, text);
 /** A state in a row of states: on is the one that is true now. */
 export const Step = (text, on = false, tone = 'on') => h('span', { class: `ulab mk-step${on ? ` mk-${tone}` : ''}`, 'aria-current': on ? 'true' : null }, text);

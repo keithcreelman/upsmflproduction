@@ -231,7 +231,7 @@ p.mk-dim { margin:0; }
 .mk-bad { color:var(--ups-color-status-danger); }
 p.mk-bad { margin:0; font-size:var(--ups-size-small); font-weight:var(--ups-weight-semibold); }
 .ulab.mk-actual,.ulab.mk-passes { --c:var(--ups-color-status-success); }
-.ulab.mk-calculated { --c:var(--ups-color-accent-interactive); }
+.ulab.mk-calculated,.ulab.mk-info { --c:var(--ups-color-accent-interactive); }
 .ulab.mk-sample,.ulab.mk-provisional,.ulab.mk-warning { --c:var(--ups-color-status-warning); }
 .ulab.mk-restriction,.ulab.mk-stop { --c:var(--ups-color-status-danger); }
 .ulab.mk-unverified { --c:var(--ups-color-text-secondary); border-style:dashed; }
