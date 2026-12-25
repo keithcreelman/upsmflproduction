@@ -34,6 +34,15 @@ test('whether a player you lead counts is one switch: off (the approved arithmet
  assert.deepEqual([ask(undefined).reserve,ask(false).reserve,ask(true).reserve],[3000,3000,1000]);assert.deepEqual([ask(false).most,ask(true).most],[23000,25000]);
  const s={...stand,size:30,withLeads:35};assert.equal(mostFor(s,{pos:'LB',ruling:true}).code,'over_if_all_won');assert.equal(mostFor(s,{pos:'LB'}).code,'over_if_all_won','until the ruling the 35 still counts them');assert.equal(mostFor({...s,counts:{...s.counts,LB:3,DB:3}},{pos:'LB',ruling:false}).code,null);
 });
+test('34 on the roster and leading one: a second bid is refused today by the page and by the server alike, and the words say “if you won”. Both answers to the open ruling are here',()=>{
+ const start=['QB','QB','RB','RB','WR','WR','TE','RB','WR','PK','PN','DL','DL','LB','LB','DB','DB','DB'],team=(n,leads)=>({roster:Array.from({length:n},(_,i)=>({pos:start[i]??'WR',status:'ROSTER',salary:1000})),adjustments:0,leading:Array.from({length:leads},(_,i)=>({playerId:'L'+i,pos:'WR',holds:2000,price:2000}))});
+ const page=(n,leads,ruling)=>mostFor(standing(team(n,leads)),{pos:'WR',ruling}),theirs=(n,leads)=>server.mostFor(server.standing(team(n,leads)),{pos:'WR',leads:false,current:0,rosterLimit:AUCTION_RULES.faa.rosterMost}).code;
+ // Not ruled yet: both sides count him, so the page never refuses what the server would take, and never offers what it would refuse.
+ for(const [n,leads,no] of [[34,0,false],[34,1,true],[33,1,false],[33,2,true]]){assert.equal(page(n,leads).code!==null,no,n+' and '+leads);assert.equal(theirs(n,leads)!==null,no,'server '+n+' and '+leads);}
+ assert.equal(page(34,1).why,'If you won him and everyone you lead or have a bid waiting on, you’d have 36 players. The most is 35.');
+ // Ruled that a lead counts: the same. Ruled that it doesn't: the page takes the second bid, and the server's own switch (rules.js there) has to change with it.
+ assert.equal(page(34,1,true).code,'over_if_all_won');assert.equal(page(34,1,false).code,null);
+});
 test('the Expired Rookie Auction says what room the team took into the Free Agent Auction, from that auction’s own record',()=>{
  assert.deepEqual(roomAtOpening(ROOMS,TEAM,WHO),{at:Date.parse('2026-07-25T16:00:00Z'),room:196000});
 });
