@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {APP} from './lib/files.mjs';
-import {readRooms} from '../scripts/lib/live_rooms_snapshot.mjs';
+import {pinned} from './lib/pinned.mjs';
 import {names} from '../src/live_rooms/replay.js';
 import {sortNominationDays,replayNominationDays} from '../src/live_rooms/nomination_days.js';
-const ROOMS=readRooms(APP),WHO=names(ROOMS),TEAMS=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0')),at=(t,more)=>replayNominationDays(ROOMS,{now:Date.parse(t),who:WHO,teams:TEAMS,...more}),brief=l=>l.map(r=>[r.team,r.day,r.made,r.code]);
+const ROOMS=(await pinned(APP)).rooms,WHO=names(ROOMS),TEAMS=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0')),at=(t,more)=>replayNominationDays(ROOMS,{now:Date.parse(t),who:WHO,teams:TEAMS,...more}),brief=l=>l.map(r=>[r.team,r.day,r.made,r.code]);
 test('Wednesday, July 29, 2026, 8 PM: the approved three groups. Every closed day is 2 of 2 but one, and today isn’t judged',()=>{
  const x=at('2026-07-30T00:00:00Z');assert.deepEqual(brief(x.potential),[['0012','2026-07-28',0,'back_in']]);assert.deepEqual(brief(x.unresolved),[['0001','2026-07-29',1,'open'],['0003','2026-07-29',1,'open']]);
  for(const d of ['2026-07-25','2026-07-26','2026-07-27'])assert.equal(x.verified.filter(r=>r.day===d&&r.code==='made').length,12,d);assert.equal(x.verified.length+3,60,'each team’s day is in exactly one group');

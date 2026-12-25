@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {APP} from './lib/files.mjs';
-import {readRooms} from '../scripts/lib/live_rooms_snapshot.mjs';
+import {pinned} from './lib/pinned.mjs';
 import {standing,mostFor} from '../src/live_rooms/money.js';
 import {AUCTION_RULES} from '../src/live_rooms/rules.js';
 import {names,auctionEvent} from '../src/live_rooms/replay.js';
@@ -10,7 +10,7 @@ import {auctionAt,mostOn,whyNotBid} from '../src/live_rooms/auction_model.js';
 import {maximumParts,tracker,dueNow,shortSpan,opensFor,eligibility,ownActivity,leadsHeld,heldBasis,roomAtOpening} from '../src/live_rooms/auction_facts.js';
 import {readAuction} from '../src/live_rooms/auction_engine.js';
 import * as server from '../../../worker/src/live_rooms/money.js';
-const ROOMS=readRooms(APP),WHO=names(ROOMS),TEAM='0008',at=(id,t,more={})=>auctionAt({replay:ROOMS,id,team:TEAM,now:Date.parse(t),who:WHO,...more}),JUL29='2026-07-30T00:00:00Z';
+const ROOMS=(await pinned(APP)).rooms,WHO=names(ROOMS),TEAM='0008',at=(id,t,more={})=>auctionAt({replay:ROOMS,id,team:TEAM,now:Date.parse(t),who:WHO,...more}),JUL29='2026-07-30T00:00:00Z';
 const idOf=name=>ROOMS.players.find(p=>p[1]===name)[0];
 
 test('the page never offers more than the server allows, gives the same maximum when leads count, and refuses the same bids and raises, on 6,000 made-up teams',()=>{
