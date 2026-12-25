@@ -128,9 +128,9 @@ function draw(snapshot,teamId,room,nextDate){
     if(why){error.textContent=say(why);input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby','lr-amount-why');input.focus();return;}
     api.close('go');review(amount);}}]});
  }
- /** The server version only: what has to be true before a bid can even be started. The owner's own view is read again first. Returns why not, or null. */
+ /** The server version only: what has to be true before a bid can even be started. The board and the owner's own view are read again first: both can be a minute old. Returns why not, or null. */
  async function notReady(){
-  if(!feed||room.lostAt!==null)return null;await feed.readOwn();const own=feed.own(teamId);paint(true);
+  if(!feed||room.lostAt!==null)return null;me().notices=me().notices.filter(n=>!n.settled);await feed.look();await feed.readOwn();const own=feed.own(teamId);paint(true);
   if(!own)return ['Sign in as this team',feed.signedInAs()?'You’re signed in as '+fname(feed.signedInAs())+'. You can only act for your own team.':feed.why??'Your own team couldn’t be read. Try again in a moment.'];
   if(!own.actions.on)return ['Bids are paused',own.actions.why];
   return me().desk.waiting(teamId).length?['Not confirmed yet','Your last one isn’t confirmed. Check it before you bid or nominate again.']:null;
@@ -247,7 +247,7 @@ function draw(snapshot,teamId,room,nextDate){
    me().notices.unshift({...n,practice:made,text});news=text;
   }
   if(news)speak(news);
-  const sign=[feed?[feed.version,feed.behind,JSON.stringify(feed.own(teamId)),waitingText()].join():'',model.board.feed.length,model.board.open.map(p=>left(p)).join(),nominationsText(),room.lostAt===null?'':spanText(replay.clock.at-room.lostAt)].join('|');if(!force&&sign===signature)return;
+  const sign=[feed?[feed.version,!!behindLine(feed,replay.clock.at),JSON.stringify(feed.own(teamId)),waitingText()].join():'',model.board.feed.length,model.board.open.map(p=>left(p)).join(),nominationsText(),room.lostAt===null?'':spanText(replay.clock.at-room.lostAt)].join('|');if(!force&&sign===signature)return;
   signature=sign;drawnAt=Date.now();
   keepPlace(layout,null,()=>{pinned.replaceChildren(pin());notices.replaceChildren(...Notices());body.replaceChildren(...VIEW[room.view]());rail.replaceChildren(...Rail().filter(Boolean));});
  }

@@ -16,19 +16,25 @@ const posts=t=>st.asked.filter(x=>!t||x.team===t),arrived=id=>mfl.truth.arrivals
 const words=r=>r.why??r.text??'';
 /** One press, and what the page said afterward against what the made-up MFL has. */
 async function act(d,kind,player,amount,opts={}){
- secrets.push({team:d.team,player,amount});const n=posts(d.team).length,r=await(kind==='bid'?bid:nominate)(d,player,amount,opts),sent=posts(d.team).slice(n);
+ secrets.push({team:d.team,player,amount});const before=FAA?(await d.page.locator('.lr-pin').innerText().catch(()=>'')).replace(/\s+/g,' '):'',was=books(mfl,d.team,clock.at),at=clock.at,n=posts(d.team).length,r=await(kind==='bid'?bid:nominate)(d,player,amount,opts),sent=posts(d.team).slice(n);
  if(!opts.many)must(sent.length<=1,d.team+' pressed once and '+sent.length+' requests left the page');
  if(sent.length===1&&r.text&&!opts.many){const has=arrived(sent[0].id),said=/Practice: (Leading|Outbid|confirmed)/.test(r.text)?'made':/not confirmed/i.test(r.text)?'open':/not changed/i.test(r.text)?'no':'?';tally[said]=(tally[said]??0)+1;
   must(said!=='?','an answer nobody can read: '+r.text);if(said==='made')must(has,'the page said it was made and MFL doesn’t have it: '+r.text);if(said==='no')must(!has,'the page said nothing changed and MFL has it: '+r.text);
   if(/Practice: Leading/.test(r.text)&&!opts.busy){const l=mfl.truth.lots.get(player);must(l.leader===d.team||l.over||opts.others,'the page said Leading and MFL has '+l.leader);}}
  else if(r.why)tally['page said no']=(tally['page said no']??0)+1;
+ if(FAA&&sent.length){const b=books(mfl,d.team,clock.at);if(b.size+b.leads>35&&b.size+b.leads>was.size+was.leads)must(false,d.team+' could end with '+(b.size+b.leads)+': '+kind+' '+player+' at '+new Date(at).toISOString().slice(5,19)+'. Before it: '+was.size+' on the roster and '+was.leads+' led; the page said '+before.slice(0,120)+' · '+words(r).slice(0,120));}
  return r;
 }
-/** Moves the clock. When somebody's time ran out, the pages are looked at before MFL settles him: nobody may show him as won yet. */
+/** Moves the clock, stopping wherever somebody's time runs out. MFL settles him five minutes later, and the pages are looked at in between: nobody may show him as won yet. */
 async function moveTo(t){
- if(t>clock.at)clock.jump(t-clock.at);const due=expired().map(l=>l.player);
- if(due.length){await look();for(const d of all().filter(d=>!d.page.isClosed())){const shown=await d.page.evaluate(()=>[...document.querySelectorAll('.lr-mine li,.lr-notice,.lr-board tbody tr,.lr-cards li')].map(x=>x.innerText));for(const p of due)for(const s of shown)if(s.includes(p))must(!/\bWon\b|You won|went to/i.test(s),d.team+' was shown '+p+' as won before MFL’s list said so: '+s);early+=due.length;}}
- mfl.tick();await look();
+ for(;;){
+  const next=Math.min(...lots().filter(l=>!l.over).map(l=>Math.max(clock.at,l.since+l.clock+5*MIN)));if(next>=t)break;
+  if(next>clock.at)clock.jump(next-clock.at);const due=expired().map(l=>l.player);if(!due.length)break;
+  await look();const shownOn=await Promise.all(all().filter(d=>!d.page.isClosed()).map(async d=>[d.team,await d.page.evaluate(()=>[...document.querySelectorAll('.lr-mine li,.lr-notice,.lr-board tbody tr,.lr-cards li')].map(x=>x.innerText))]));early+=due.length*shownOn.length;
+  for(const [team,shown] of shownOn)for(const p of due)for(const x of shown)if(x.includes(p))must(!/\bWon\b|You won|went to/i.test(x),team+' was shown '+p+' as won before MFL’s list said so: '+x);
+  mfl.tick();clock.jump(25000);await look();
+ }
+ if(t>clock.at)clock.jump(t-clock.at);mfl.tick();await look();
 }
 let early=0;
 const GROUP={QB:'QB',RB:'RB',WR:'WR',TE:'TE',PK:'PK',PN:'PN',DE:'DL',DT:'DL',LB:'LB',CB:'DB',S:'DB'},WANT={QB:2,RB:4,WR:4,TE:2,PK:1,PN:1,DL:3,LB:3,DB:3};
@@ -46,14 +52,15 @@ async function settle(){for(let i=0;i<5;i++){const open=[];for(const d of all().
 function outside(when){for(const x of sentOnce(st))must(false,when+': '+x);if(FAA)for(const x of moneyHolds(st,TEAMS,late))must(false,when+': '+x);checks+=2;}
 /** What the pages show against what MFL has, for every team, to the dollar. */
 async function compare(when){
- await settle();clock.jump(30000);await look();await sleep(300);clock.jump(30000);await look();await look();const wins=winsIn(mfl),by=t=>wins.filter(w=>w[0]===t);
+ await settle();clock.jump(30000);mfl.tick();await look();await sleep(300);clock.jump(30000);await look();await look();const wins=winsIn(mfl),by=t=>wins.filter(w=>w[0]===t);
  const rooms=await Promise.all(all().map(d=>readRoom(d)));
  for(const [i,d] of all().entries()){const r=rooms[i],t=d.team,b=books(mfl,t,clock.at),say=x=>when+' · '+t+' ('+d.width+' px): '+x;
   must(!/undefined|\bNaN\b|\[object|\b[Ll]ots?\b/.test(r.all),say('something odd in the words'));must(/^Practice/m.test(r.all)&&/^Practice /.test(r.pin),say('no Practice label'));
-  if(FAA)must(r.room===Math.max(0,b.room),say('room '+r.room+', worked out '+b.room));if(FAA)must(new RegExp('Roster '+b.size+' of 35').test(r.money),say('roster isn’t '+b.size));
+  // between the end of a player's time and MFL's answer the page still holds his maximum in full, on purpose
+  if(FAA&&!expired().some(l=>l.leader===t))must(r.room===Math.max(0,b.room),say('room '+r.room+', worked out '+b.room));if(FAA)must(new RegExp('Roster '+b.size+' of 35').test(r.money),say('roster isn’t '+b.size));
   must(JSON.stringify(r.results.map(x=>x.player+x.price).sort())===JSON.stringify([...mfl.truth.log].filter(x=>x.type==='AUCTION_WON').slice(0,60).map(x=>x.transaction.split('|')).map(([p,a])=>p+Number(a)).sort())||wins.length>60&&r.results.every(x=>wins.some(w=>w[1]===x.player&&w[2]===x.price)),say('the winners differ'));
   must(JSON.stringify(r.mineWon.map(x=>x.player+x.price).sort())===JSON.stringify(by(t).map(w=>w[1]+w[2]).sort()),say('its own wins differ: '+r.mineWon.length+' shown, '+by(t).length+' won'));
-  for(const row of r.teams){const id=TEAMS.find(x=>row[0].includes(NAMES[x]));if(!id)continue;const o=books(mfl,id,clock.at),want=by(id),most=id===t?o.room:o.atMost;if(FAA)must(row[2].replace(/[$,]/g,'')===String(Math.max(0,most)),say(id+' at most '+row[2]+', worked out '+most));if(FAA)must(row[4].startsWith(o.size+' of 35'),say(id+' roster '+row[4]));must(row.join(' ').includes('$'+want.reduce((n,w)=>n+w[2],0).toLocaleString('en-US')+' '+want.length+' player'),say(id+' won '+row.at(-1)+', MFL has '+want.length));}
+  for(const row of r.teams){const id=TEAMS.find(x=>row[0].includes(NAMES[x]));if(!id)continue;const o=books(mfl,id,clock.at),want=by(id),most=id===t?o.room:o.atMost;if(FAA&&!expired().some(l=>l.leader===id))must(row[2].replace(/[$,]/g,'')===String(Math.max(0,most)),say(id+' at most '+row[2]+', worked out '+most));if(FAA)must(row[4].startsWith(o.size+' of 35'),say(id+' roster '+row[4]));must(row.join(' ').includes('$'+want.reduce((n,w)=>n+w[2],0).toLocaleString('en-US')+' '+want.length+' player'),say(id+' won '+row.at(-1)+', MFL has '+want.length));}
   // a private figure is only ever its own team's
   const held=lots().filter(l=>!l.over&&l.leader===t),led=held.map(l=>l.player+' '+l.max).sort(),shownMax=r.maximums.map(m=>m.join(' ')).sort();must(shownMax.every(x=>led.includes(x))&&held.every(l=>clock.at>l.since+l.clock-5*MIN||shownMax.includes(l.player+' '+l.max)),say('its maximums: '+r.maximums.map(m=>m.join(' '))+' / MFL has '+led));
  }

@@ -10,7 +10,7 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
  const {s}=season(),server=createLocalPreview(s,{reviewZip:null});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port,found=[];let browser;
  const open=async(w,hash,theme='light')=>{
   const p=await browser.newPage({viewport:{width:w,height:900}}),say=t=>found.push(hash+' '+w+' '+theme+': '+t);p.say=say;
-  p.on('pageerror',e=>say(e.message));p.on('request',r=>{if(!r.url().startsWith(base+'/')||r.method()!=='GET')say('asked '+r.method()+' '+r.url());});
+  p.on('pageerror',e=>say(e.message));p.on('request',r=>{if(!r.url().startsWith(base+'/')||r.method()!=='GET'||/api\/rooms/.test(r.url()))say('asked '+r.method()+' '+r.url());});
   await p.addInitScript(t=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme:t,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
   await p.goto(base+'/#/'+hash);await p.waitForFunction(()=>window.__upsReady===true&&document.querySelector('.lr-replay'));return p;
  };

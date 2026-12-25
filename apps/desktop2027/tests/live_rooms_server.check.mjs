@@ -10,6 +10,7 @@ import {ROOMS_SERVER} from '../src/live_rooms/connection.js';
 import {auctionFrom,mostOn} from '../src/live_rooms/auction_model.js';
 import {LEADS_COUNT_TOWARD_LIMIT} from '../src/live_rooms/rules.js';
 import {SENDS_ENABLED} from '../src/live/actions.js';
+import relay from '../hosted-live/read_relay.js';
 const ET=t=>Date.parse(t+':00-04:00'),NOON=ET('2027-08-01T12:00'),MIN=60000,settle=()=>new Promise(r=>setImmediate(r)),idle=async()=>{for(let i=0;i<12;i++)await settle();};
 const EVENT={id:'faa',opensAt:ET('2027-07-31T12:00'),lastNominationDay:'2027-08-09',contractDeadline:ET('2027-09-05T23:59'),until:ET('2027-08-11T12:00')};
 const TEAMS=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0'));
@@ -85,6 +86,13 @@ test('24 pages open all day ask fewer than 50,000 questions, with a player finis
  const asked=await aDay({change:19}),boards=asked.filter(a=>/board/.test(a[1])).length,own=asked.filter(a=>/mine/.test(a[1])).length;
  assert.ok(boards>900,'it does keep looking: '+boards);assert.ok(own>=200,'the owner’s view follows the changes: '+own);t.diagnostic(boards+' board and '+own+' private questions a page, '+asked.length*24+' in all');assert.ok(asked.length*24<50000,asked.length+' each, '+asked.length*24+' in all');
 });
+test('a page opened before there is a board asks again soon, at night too, and slows down if there still is none',async()=>{
+ mock.timers.enable({apis:['setInterval','setTimeout']});
+ try{const s=pretend({board:false});s.now=ET('2027-05-31T06:05');const f=feedOf(s);f.watch(()=>true);await idle();const start=s.asked.filter(x=>/board/.test(x[1])).length;
+  const run=async sec=>{for(let i=0;i<sec;i++){s.now+=1000;mock.timers.tick(1000);await settle();await settle();}return s.asked.filter(x=>/board/.test(x[1])).length;};
+  const first=await run(60);assert.ok(first-start>=3,'four times a minute at first: '+(first-start));const hour=await run(3600);assert.ok(hour-first<=65,'then once a minute: '+(hour-first));f.stop();
+ }finally{mock.timers.reset();}
+});
 test('a page nobody is looking at asks nothing',async()=>{
  const seen=await aDay({hiddenFrom:ET('2027-08-05T00:00')});assert.equal(seen.length,0);
  const half=await aDay({hiddenFrom:ET('2027-08-05T12:00')}),whole=await aDay();assert.ok(half.length<whole.length*.45,half.length+' of '+whole.length);
@@ -98,4 +106,11 @@ test('leading bids count toward the 35: the refusal is on screen in words, a rai
  // its own maximums couldn't be read: the money isn't known, and another team's page never has them
  const blind=auctionFrom({board:size(19),own:{...own,maximumsRead:false,maximums:null},team:'0001',now:NOON,who});assert.equal(blind.me.stand.available,null);
  const other=auctionFrom({board:size(19),own:null,team:'0002',now:NOON,who});assert.equal(other.teams.find(t=>t.team==='0001').stand.available,300000-90000-15*1000);
+});
+test('the private site’s relay passes no room route on, whatever is asked and however',async()=>{
+ const real=globalThis.fetch,out=[];globalThis.fetch=async u=>{out.push(String(u));return new Response('{}');};
+ try{for(const at of ['faa/board','faa/board?since=3','era/mine','draft/board','faa/requests','requests/request-0001','requests/request-0001/check','switch'])for(const base of ['/live/api/rooms/','/api/rooms/','/live/API/rooms/','/live/api//rooms/','/live/api/%72ooms/'])for(const method of ['GET','POST','PUT','DELETE']){
+  const r=await relay.fetch(new Request('https://private.example'+base+at,{method,...(method==='POST'||method==='PUT'?{body:'{}',headers:{'content-type':'application/json'}}:{})}));assert.ok(r.status>=400,method+' '+base+at+' '+r.status);}
+ }finally{globalThis.fetch=real;}
+ assert.deepEqual(out,[]);
 });

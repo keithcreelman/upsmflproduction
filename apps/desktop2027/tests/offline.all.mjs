@@ -107,6 +107,7 @@ import './offseason_tools.check.mjs';
 import './playoffs_history.check.mjs';
 import './live_rooms_engine.check.mjs';
 import './live_rooms_actions.check.mjs';
+import './live_rooms_server.check.mjs';
 import './playoffs_model.check.mjs';
 import './league_clock.check.mjs';
 import './qa_planner.check.mjs';

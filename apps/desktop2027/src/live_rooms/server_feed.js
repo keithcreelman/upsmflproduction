@@ -46,11 +46,11 @@ export function createFeed({server,id,keepIn=null,real=()=>Date.now(),hidden=()=
    let a=null;try{a=await ask('GET',id+'/board'+(version===null?'':'?since='+version));}catch{a=null;}
    const b=said(a,200),no=refusal(a);let moved=false;again=b?.readAgainAt??null;
    if(b&&Number.isFinite(b.asOf)&&['ok','no_change','no_board'].includes(b.status)){
-    asOf=b.asOf;heardAt=real();readAt=b.mflReadAt??null;behind=b.behind===true;lostAt=null;failed=0;note=b.status==='no_board'?b.message:null;
+    asOf=b.asOf;heardAt=real();readAt=b.mflReadAt??null;behind=b.behind===true;lostAt=null;if(b.status!=='no_board')failed=0;note=b.status==='no_board'?b.message:null;
     if(b.status==='ok'){moved=b.version!==version;version=b.version;board=b.board;}
    }else if(no&&!board)note=no.message;
    else if(lostAt===null)lostAt=asOf===null?real():asOf;   // the last moment this page heard from the server
-   if(lostAt!==null)failed++;
+   if(lostAt!==null||board===null)failed++;   // with nothing to show yet, ask again soon, at night too
    if(b?.mine){ownAsked++;await takeOwn({status:200,body:b.mine});}   // one answer can carry the board and the owner's own view
    else if(lostAt===null&&(moved||own===null&&ownWhy===null||waiting().length))await readOwn();
    tell();
