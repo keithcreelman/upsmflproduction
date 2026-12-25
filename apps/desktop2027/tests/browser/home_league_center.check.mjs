@@ -6,8 +6,9 @@ import {loadTools,runAxe,THEMES} from './harness.mjs';
 import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {readPinnedProjection,readPinnedArticles} from '../../scripts/lib/hosted_snapshot.mjs';
 import {APP} from '../lib/files.mjs';
-const tools=loadTools(),VIEWS=['home','calendar',...['standings/final-standings','standings/forecast-history','franchises/league-trackers','calendar','calendar/my-calendar','calendar/year-overview','history/champions','history/owner-careers','history/records','history/rivalries','history/division-cycles','history/season-archive','history/season-archive/2010','history/season-archive/2019','history/reports-library'].map(x=>'league/'+x),
- ...['','/archive','/coverage','/previews','/search','/about','/week-14'].map(x=>'ups-center'+x),...['proposals-and-changes','how-to-guides','where-did-everything-go','messages-and-polls','classic-mfl','glossary'].map(x=>'rules-help/'+x),'settings','settings-privacy','reports','build'];
+import {RULEBOOK} from '../../src/data/rulebook.js';
+const tools=loadTools(),VIEWS=['home','calendar',...['standings/playoff-picture','transactions','standings/final-standings','standings/forecast-history','franchises/league-trackers','calendar','calendar/my-calendar','calendar/year-overview','history/champions','history/owner-careers','history/records','history/rivalries','history/division-cycles','history/season-archive','history/season-archive/2010','history/season-archive/2019','history/reports-library'].map(x=>'league/'+x),
+ ...['','/archive','/coverage','/previews','/search','/about','/week-14'].map(x=>'ups-center'+x),...['proposals-and-changes','how-to-guides','where-did-everything-go','messages-and-polls','classic-mfl','glossary',...RULEBOOK.topics.map(t=>t.id),'all-rules','recent-changes'].map(x=>'rules-help/'+x),'settings','settings-privacy','reports','build'];
 const WORDS=/\b(?:issue #?\d|PR \d|Gate \d|snapshot|simulated|sample scenario|illustrative|TODO|undefined|NaN|\[object)\b/i;
 async function site(run){
  const s=readPinnedProjection(APP),server=createLocalPreview(s,{articles:readPinnedArticles(APP,s),reviewZip:null});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;let browser;
@@ -19,18 +20,19 @@ async function open({browser,base},{theme='light',width=1280,found}){
  await page.goto(base+'/');await page.waitForFunction(()=>window.__upsReady===true);
  page.to=async v=>{await page.evaluate(r=>{location.hash='#/'+r;},v);await page.waitForFunction(r=>location.hash==='#/'+r&&document.querySelector('#ups-h1'),v);};return page;
 }
-test('Home, League, UPS Center and utilities: every view in every theme and at phone width',{skip:!tools,timeout:170000},()=>site(async ctx=>{
+test('Home, League, UPS Center and utilities: every view in every theme and at phone width',{skip:!tools,timeout:300000},()=>site(async ctx=>{
  // “Simulated” is the approved label on a saved forecast; anywhere else the word would mean made-up data, so the label is set aside while the words are read
- // .u-init is the pair of letters standing in for a team mark: this run has no artwork, and it is a picture, not text
+ // .u-init is the pair of letters standing in for a team mark: this run has no artwork, and it is a picture, not text. .pos is the site's one position chip.
+ // “the deadline snapshot” is the published rulebook's own wording for tag prices.
  const found=[];
  await Promise.all([...THEMES.map(t=>[t,1440]),['light',375],['dark',320]].map(async([theme,width])=>{
   const page=await open(ctx,{theme,width,found});
   for(const v of VIEWS){
    await page.to(v);const at=[v,theme,width].join(' '),seen=await page.evaluate(()=>{const label=[...document.querySelectorAll('.lk.is-simulated')];for(const e of label)e.style.display='none';const text=document.querySelector('#ups-main').innerText;for(const e of label)e.style.display='';return {wide:document.documentElement.scrollWidth-innerWidth,text,
-    small:[...document.querySelectorAll('#ups-main *')].filter(e=>[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim().length>1)&&parseFloat(getComputedStyle(e).fontSize)<12&&e.getClientRects().length&&!e.closest('.u-init')).map(e=>e.className||e.tagName),
+    small:[...document.querySelectorAll('#ups-main *')].filter(e=>[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim().length>1)&&parseFloat(getComputedStyle(e).fontSize)<12&&e.getClientRects().length&&!e.closest('.u-init,.pos')).map(e=>e.className||e.tagName),
     low:innerWidth<600?[...document.querySelectorAll('#ups-main :is(button,select,a.ubtn,input:not([type=checkbox]))')].filter(e=>{const r=e.getBoundingClientRect();return r.height&&r.height<43.5&&!e.closest('table');}).map(e=>e.className||e.tagName):[]};});
    if(seen.wide>0)found.push(at+': '+seen.wide+'px sideways');if(/didn’t open/.test(seen.text))found.push(at+': did not open');if(seen.small.length)found.push(at+': small text '+seen.small[0]);if(seen.low.length)found.push(at+': low button '+seen.low[0]);
-   const w=WORDS.exec(seen.text.replace(/My snapshot/g,''));if(w)found.push(at+': says '+w[0]);
+   const w=WORDS.exec(seen.text.replace(/My snapshot|the (?:contract-)?deadline snapshot/g,''));if(w)found.push(at+': says '+w[0]);
    for(const x of await runAxe(page,tools.axeSource))found.push(at+': '+x.id+' '+x.nodes[0]);
   }
   await page.close();

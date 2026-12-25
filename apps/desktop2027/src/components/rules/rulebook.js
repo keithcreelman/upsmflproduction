@@ -22,13 +22,15 @@ export const topicHref=id=>'#/'+AREA+'/'+id;
 export const sentence=t=>t.split(' ').map((w,i)=>i&&/^[A-Z][a-z]/.test(w)?w.toLowerCase():w).join(' ');
 const words=v=>typeof v==='string'?v:Array.isArray(v)?v.map(words).join(' '):v&&typeof v==='object'?Object.values(v).map(words).join(' '):'';
 const TEXT=new Map(RULEBOOK.topics.map(t=>[t.id,words([t.title,t.summary,t.today,t.numbers,t.table,t.timeline,t.examples,t.gotchas,t.rules]).toLowerCase()]));
+/** The rules file gives a deadline's day and month without a year, so the page says which year it was. */
+const DAY=/\b(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) [A-Z][a-z]+ \d/,yearOn=(t,label,value)=>t.datesYear&&DAY.test(value)?label+', '+t.datesYear:label,yearSaid=(t,label)=>t.datesYear?label+' ('+t.datesYear+' dates)':label;
 /** Topics holding every word typed, best title match first, with the line that matched. */
 export function searchRules(query,book=RULEBOOK){
  const terms=query.toLowerCase().split(/\s+/).filter(Boolean);
  if(!terms.length)return book.topics.map(topic=>({topic,line:null}));
  const has=text=>terms.every(w=>text.toLowerCase().includes(w));
  return book.topics.filter(t=>has(TEXT.get(t.id)??words(t))).map(topic=>{
-  const lines=[topic.summary,...topic.today,...topic.gotchas,...topic.numbers.map(n=>n.join(': ')),...(topic.table?.rows.map(r=>r.join(' · '))??[]),...topic.timeline.map(e=>[e.what,e.when,e.detail].filter(Boolean).join(' · ')),...topic.examples.map(e=>e.title+': '+e.lines.join('. '))];
+  const lines=[topic.summary,...topic.today,...topic.gotchas,...topic.numbers.map(([k,v])=>yearOn(topic,k,v)+': '+v),...(topic.table?.rows.map(r=>r.join(' · '))??[]),...topic.timeline.map(e=>[e.what,e.when,e.detail].filter(Boolean).join(' · ')),...topic.examples.map(e=>e.title+': '+e.lines.join('. '))];
   return {topic,line:lines.find(has)??null,title:has(topic.title)};
  }).sort((a,b)=>Number(b.title)-Number(a.title));
 }
@@ -37,8 +39,8 @@ const list=lines=>h('ul',{class:'ut-lines'},lines.map(x=>h('li',null,x)));
 /** The plain-language part of a topic, in the order the rulebook gives. The numbers go on top, and examples and earlier versions have their own cards. */
 const EXPLAIN={
  today:t=>list(t.today),
- table:t=>[h('h4',null,t.table.caption),DataTable({caption:t.table.caption,tableClass:'dt-text ut-table',rows:t.table.rows.map(cells=>({cells})),columns:t.table.head.map((label,i)=>({key:'c'+i,label:label||h('span',{class:'sr-only'},'Item'),id0:i===0,render:r=>r.cells[i]}))})],
- timeline:t=>[h('h4',null,'The league year'),h('ol',{class:'ut-timeline'},t.timeline.map(e=>h('li',null,h('b',{class:'ut-when'},e.when??leagueDate('tradeDeadline')??'See the league calendar'),h('div',null,h('b',null,e.what),e.detail?h('p',null,e.detail):null))))],
+ table:t=>[h('h4',null,yearSaid(t,t.table.caption)),DataTable({caption:t.table.caption,tableClass:'dt-text ut-table',rows:t.table.rows.map(cells=>({cells})),columns:t.table.head.map((label,i)=>({key:'c'+i,label:label||h('span',{class:'sr-only'},'Item'),id0:i===0,render:r=>r.cells[i]}))})],
+ timeline:t=>[h('h4',null,yearSaid(t,'The league year')),h('ol',{class:'ut-timeline'},t.timeline.map(e=>h('li',null,h('b',{class:'ut-when'},e.when??leagueDate('tradeDeadline')??'See the league calendar'),h('div',null,h('b',null,e.what),e.detail?h('p',null,e.detail):null))))],
  gotchas:t=>[h('h4',null,'Details that matter'),list(t.gotchas)],
 };
 const Block=(cls,mark,title,note,...body)=>h('section',{class:'ru-card '+cls},h('div',{class:'ru-h'},mark,title?h('h3',null,title):null,note?h('span',{class:'muted'},note):null),body);
@@ -49,7 +51,8 @@ function article(t,heading){
  heading.textContent=sentence(t.title);
  const deadline=t.calendarDates?leagueDate('tradeDeadline'):null,decided=decisionsFor(t),group=RULEBOOK.groups.find(g=>g.id===t.group);
  return h('article',{class:'ut-rule ru-page'},h('p',{class:'ru-crumb'},h('span',{class:'muted'},sentence(group.title)),' › ',h('b',null,sentence(t.title))),heading,h('p',{class:'ut-summary'},t.summary),
-  t.numbers.length?h('dl',{class:'ut-numbers ru-numbers'},t.numbers.map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v)))):null,
+  t.numbers.length?h('dl',{class:'ut-numbers ru-numbers'},t.numbers.map(([k,v])=>h('div',null,h('dt',null,yearOn(t,k,v)),h('dd',null,v)))):null,
+  t.datesYear?h('p',{class:'ut-date'},h('b',null,'These are '+t.datesYear+'’s dates. '),'For any other season, check the ',h('a',{class:'ulink',href:'#/calendar'},'league calendar'),'.'):null,
   Excerpt(t.id),
   Block('is-explained',Mark('explanation'),'What this means for you','Plain-language guidance; the official rule governs',
    deadline?h('p',{class:'ut-date'},h('b',null,EVENT_NAMES.tradeDeadline+' this season: '),deadline,' · ',h('a',{class:'ulink',href:'#/calendar'},'League calendar')):null,

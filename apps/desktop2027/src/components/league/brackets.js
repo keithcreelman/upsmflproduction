@@ -13,6 +13,8 @@ import {sectionHref} from '../kit/kit.js';
 import {Mark,Ruled,pairs,go,Callout} from './parts.js';
 import {savedLabel,weeksKnown} from './forecast_history.js';
 import {ruleHref} from '../rules/official.js';
+import {Clinching} from '../standings/clinching.js';
+import {heldRead} from '../kit/act.js';
 import {bothSides,bracketGames,pathOf,firstRoundHolder,picksDecided,currentWeek,isFinal,weekState,fname} from './season_model.js';
 const team=id=>FranchiseCell({franchise:franchiseById(id)});
 const line=(s,key,bye)=>s.pending?h('div',{class:'bk-row bk-tbd'},h('span',{class:'bk-seed'}),h('span',null,s.pending)):
@@ -87,11 +89,11 @@ function ForecastRail(snapshot,forecasts){
 }
 /** League › Standings › Playoff picture: where the race stands, both brackets, the picks they decide and what is known about the forecast. */
 export function PlayoffPicture(snapshot,viewingId,forecasts=null){
- const sides=bothSides(snapshot);if(!sides.length)return none();
+ const sides=bothSides(snapshot),settled=Clinching(snapshot,viewingId,{league:heldRead('league')?.data??null});if(!sides.length)return h('div',{class:'bk'},settled,none());
  const week=currentWeek(snapshot),round=ROUNDS[week-snapshot.throughWeek-1]??'Playoffs',last=forecasts?.saved.at(-1),state=isFinal(snapshot,week)?'final':weekState(snapshot,week)==='on'?'in progress':'not started';
  return h('div',{class:'bk'},h('div',{class:'lg-stats bk-stats'},[['Playoff field',['Set ',Mark('official')],'All 12 places from MFL’s bracket; the regular season ended in Week '+snapshot.throughWeek],[round,'Week '+week+' · '+state,state==='final'?'Results are MFL’s':'Nothing is final until MFL closes the week'],
    ['Championship chances','Not current',last?'The '+savedLabel(last)+' forecast ('+dateTimeLabel(Date.parse(last.madeAt))+') is kept as history. None is shown until a current one has been checked':'No forecast is saved in this copy'],['What-if scenarios','Later','Available once the forecast is current; they never change official records']].map(([k,v,sub])=>h('div',null,h('small',null,k),h('strong',null,v),h('span',{class:'muted cap'},sub)))),
-  YourPath(snapshot,viewingId),Sides(snapshot,sides,viewingId),h('div',{class:'lg-cols bk-low'},DraftImplications(snapshot,viewingId),ForecastRail(snapshot,forecasts)),outlines());
+  YourPath(snapshot,viewingId),Sides(snapshot,sides,viewingId),h('div',{class:'lg-cols bk-low'},DraftImplications(snapshot,viewingId),ForecastRail(snapshot,forecasts)),outlines(),settled);
 }
 /** League › Standings › Brackets: this season's two brackets on their own, and the way to every earlier one. */
 export function Brackets(snapshot,viewingId,{history=PLAYOFF_HISTORY}={}){

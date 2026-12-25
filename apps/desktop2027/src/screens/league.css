@@ -30,7 +30,7 @@
 /* Recorded moves: each move is a short block of words, so its lines wrap and stay with their label. */
 .tx-table td, .tx-table th { vertical-align:top; }
 .tx-move { max-width:60ch; }
-.tx-when { white-space:nowrap; }
+.tx-when { white-space:nowrap; } .tx-when small,.bk-stats small { font-size:var(--ups-size-small); }
 .tx-table small { font-weight:var(--ups-weight-medium); }
 .tx-line { display:grid; grid-template-columns:12ch minmax(0,1fr); gap:var(--ups-space-3); margin-top:var(--ups-space-1); }
 .tx-line ul, .tx-path { list-style:none; margin:0; padding:0; }
@@ -644,6 +644,7 @@ a.rt-year:hover,a.rt-year:focus-visible { text-decoration:underline; }
 .ru-side h3 small { font-weight:var(--ups-weight-regular); color:var(--ups-color-text-secondary); }
 .ru-side ul { list-style:none; margin:0; padding:0; }
 .ru-cited li { display:grid; grid-template-columns:5ch minmax(0,1fr) auto; gap:var(--ups-space-3); padding-block:var(--ups-space-3); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); font-size:var(--ups-size-small); }
+.ru-cited a { white-space:normal; overflow-wrap:break-word; }
 .ru-cited small { color:var(--ups-color-text-secondary); } .ru-cited span small { display:block; }
 .ru-side .ru-links { gap:0; margin-bottom:var(--ups-space-4); }
 .ru-links li { padding-block:var(--ups-space-2); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); font-size:var(--ups-size-small); font-weight:var(--ups-weight-semibold); }
@@ -692,3 +693,6 @@ a.rt-year:hover,a.rt-year:focus-visible { text-decoration:underline; }
 .lg-seed.is-in { border-color:var(--ups-color-status-success); }
 .tx-stories { display:block; }
 @media (width < 600px) { .lg-page .dt-group-toggle,.lg-page .tx-table .tx-player.ubtn { min-height:var(--ups-office-touch); } }
+.lg-in { color:var(--ups-color-status-success); }
+.lg-clinch .lg-steps { margin-block:var(--ups-space-3); }
+@media (width < 420px) { table.dt.lg-clinched :is(th,td) { padding-inline:var(--ups-space-2); } .lg-clinched .fc { flex-wrap:wrap; } }

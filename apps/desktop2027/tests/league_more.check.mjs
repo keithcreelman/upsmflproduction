@@ -11,6 +11,7 @@ import {benchBurns} from '../src/components/league/bench_burns.js';
 import {highsByEra,SCORING_ERAS,HELD_TEAM,seasonOf} from '../src/components/league/history_model.js';
 import {searchPastNames} from '../src/components/league/past_names.js';
 import {LeagueTrackers} from '../src/components/league/history.js';
+import {ownersIn} from '../src/components/league/move_owners.js';
 import {VerifiedMoves,unknownContracts,moveTitle} from '../src/components/standings/transactions_verified.js';
 import {VerifiedStandings,STANDINGS_VIEWS} from '../src/components/standings/standings_verified.js';
 import {matchupHref} from '../src/components/standings/scores_verified.js';
@@ -76,6 +77,18 @@ test('a signed player with no contract on record says so, and nothing is worked 
  assert.deepEqual(unknownContracts({...row,kind:'ir'},new Map([[id,{...p,contract:null}]])),[]);
  const copy=structuredClone(S);copy.contracts.rows=copy.contracts.rows.filter(c=>c.playerId!==id);copy.transactions.rows=[row];
  assert.match(draw(()=>VerifiedMoves(copy,'0008')),/Contract details unavailable/);assert.doesNotMatch(draw(()=>VerifiedMoves({...S,transactions:{...S.transactions,rows:[row]}},'0008')),/Contract details unavailable/);
+});
+test('moves can be filtered by owner: whoever had that franchise in that season, never today’s owner put back in time',()=>{
+ const now=ownersIn(PAST_SEASONS,2026);assert.equal(now.length,12);assert.equal(new Set(now.map(o=>o.franchiseId)).size,12);
+ for(const o of now){const owner=PAST_SEASONS.owners.find(x=>x.id===o.id);assert.equal(owner.now,o.franchiseId);assert.equal(owner.name,null);assert.match(o.label,/ · owner since 20\d\d$/);}
+ for(const s of PAST_SEASONS.seasons){const then=ownersIn(PAST_SEASONS,s.season);
+  assert.deepEqual(then.map(o=>o.franchiseId+o.id).sort(),s.rows.map(r=>r.id+r.owner).sort());   // the register's owner for that season
+  for(const o of then){const unsettled=o.franchiseId==='0002'&&s.season===2018;assert.equal(/owner not settled$/.test(o.label),unsettled,o.label);
+   if(!unsettled){const [,a,b=/ in \d{4}$/.test(o.label)?a:9999]=/owner (?:since |in )?(\d{4})(?:–(\d{4}))?$/.exec(o.label);assert.ok(Number(a)<=s.season&&Number(b)>=s.season,o.label);}}}
+ // a franchise that changed hands has a different owner before and after, and the earlier one is not said to have it "since"
+ const then=ownersIn(PAST_SEASONS,2010),moved=now.filter(o=>then.find(x=>x.franchiseId===o.franchiseId).id!==o.id);assert.ok(moved.length>=5);
+ for(const o of moved)assert.doesNotMatch(then.find(x=>x.franchiseId===o.franchiseId).label,/since/);
+ const page=draw(()=>VerifiedMoves(S,'0008',{history:PAST_SEASONS}));assert.match(page,/Owner in 2026/);assert.match(page,/earlier owners aren’t listed/);assert.doesNotMatch(draw(()=>VerifiedMoves(S,'0008')),/Owner in 2026/);
 });
 test('a trade links only to stories that tell of it, and to none without the issues’ text',()=>{
  const articles=readPinnedArticles(APP,S),name=x=>S.transactions.players.find(p=>'p'+p.playerId===x).name,day=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date(at*1000));let linked=0;

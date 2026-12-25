@@ -8,6 +8,7 @@ import {Note} from '../../screens/shared.js';
 import {franchiseById,SIM_FRANCHISES} from '../../data/sim_franchises.js';
 import {tradeStories,StoryLinks} from './center_mentions.js';
 import {sectionHref} from '../kit/kit.js';
+import {ownersIn} from '../league/move_owners.js';
 import {amountOrUnknown,dateLabel,timeLabel,position,snapshotDateLabel} from '../../format/index.js';
 const size=50;
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -62,9 +63,11 @@ const go=(area,section,text)=>h('a',{class:'ulink',href:sectionHref(area,section
 const team=id=>FranchiseCell({franchise:franchiseById(id)});
 const field=(id,label,values,change,selected)=>h('label',{class:'fo-field',for:id},label,h('select',{class:'field',id,on:{change:e=>change(e.target.value)}},values.map(([v,t])=>h('option',{value:v,selected:v===selected},t))));
 const teams=[['all','All franchises'],...SIM_FRANCHISES.map(f=>[f.id,f.name])];
-export function VerifiedMoves(snapshot,viewingId){
+/** history: the seasons with who owned each franchise, or null when this copy has none; then there is no owner filter. */
+export function VerifiedMoves(snapshot,viewingId,{history=null}={}){
  const t=snapshot.transactions,known=playerIndex(snapshot)?.byId??new Map(),names=new Map(t.players.map(p=>['p'+p.playerId,p]));
- let category='all',who='all',when='all',query='',page=0;
+ const owners=history?ownersIn(history,snapshot.season):[];
+ let category='all',team1='all',owner='all',when='all',query='',page=0;
  const label=ref=>ref[0]==='p'?names.get(ref).name??'Name not listed':ref[0]==='m'?amountOrUnknown(Number(ref.slice(1)))+' in traded salary':pickLabel(ref);
  const item=ref=>{const p=ref[0]==='p'?names.get(ref):null;return h('li',null,p&&position(p.position)?[PositionChip(p.position),' ']:null,p&&known.has(p.playerId)?h('button',{type:'button',class:'ubtn fo-player tx-player',on:{click:e=>openPlayerProfile(p.playerId,e.currentTarget,{snapshot})}},label(ref)):label(ref));};
  const text=new Map(t.rows.map(r=>[r,[fname(r.franchiseId),r.partnerId?fname(r.partnerId):'',...[...r.added,...r.removed].flatMap(x=>[label(x),x[0]==='p'?x.slice(1):''])].join(' ').toLowerCase()]));
@@ -79,7 +82,8 @@ export function VerifiedMoves(snapshot,viewingId){
  ];
  const step=(word,off,by)=>h('button',{class:'ubtn',type:'button',disabled:off,on:{click:()=>{page+=by;refresh();pager.querySelector('button:not(:disabled)')?.focus();}}},word);
  function refresh(){
-  const rows=t.rows.filter(r=>inCategory(r,category)&&(who==='all'||r.franchiseId===who||r.partnerId===who)&&(when==='all'||month(r.at)===when)&&(!query||text.get(r).includes(query))).map(r=>who==='all'?r:seenBy(r,who));
+  const has=(r,id)=>id==='all'||r.franchiseId===id||r.partnerId===id,mine=owner==='all'?'all':owners.find(o=>o.id===owner).franchiseId,who=mine==='all'?team1:mine;   // read from the owner's side
+  const rows=t.rows.filter(r=>inCategory(r,category)&&has(r,team1)&&has(r,mine)&&(when==='all'||month(r.at)===when)&&(!query||text.get(r).includes(query))).map(r=>who==='all'?r:seenBy(r,who));
   const last=Math.max(0,Math.ceil(rows.length/size)-1);page=Math.min(page,last);const start=page*size;
   count.textContent=rows.length?rows.length.toLocaleString('en-US')+(rows.length===1?' move':' moves')+' · '+(start+1)+'–'+Math.min(start+size,rows.length)+' shown, newest first':'No moves match these filters.';
   result.replaceChildren(...(rows.length?[DataTable({caption:'Recorded league moves',tableClass:'dt-text tx-table',rows:rows.slice(start,start+size),columns,mineKey:r=>who==='all'&&[r.franchiseId,r.partnerId].includes(viewingId)})]:[]));
@@ -95,7 +99,8 @@ export function VerifiedMoves(snapshot,viewingId){
   h('div',{class:'fo-controls'},
    h('label',{class:'fo-field',for:'verified-move-search'},'Search player, pick or franchise',h('input',{class:'field',type:'search',id:'verified-move-search',on:{input:e=>change(v=>{query=v.trim().toLowerCase();})(e.target.value)}})),
    field('verified-move-category','Type',CATEGORIES,change(v=>{category=v;}),category),
-   field('verified-move-team','Franchise',teams,change(v=>{who=v;}),who),
+   field('verified-move-team','Franchise',teams,change(v=>{team1=v;}),team1),
+   owners.length?field('verified-move-owner','Owner in '+snapshot.season,[['all','All owners'],...owners.map(o=>[o.id,o.label])],change(v=>{owner=v;}),owner):null,
    field('verified-move-month','Month',[['all','All months'],...months.map(m=>[m,MONTHS[m-1]])],change(v=>{when=v;}),when)),
   count,result,pager,
   Note('Contract terms are not in this log, and neither is the salary of a free agent added without a bid. Losing blind bids are never shown.'),
@@ -103,6 +108,7 @@ export function VerifiedMoves(snapshot,viewingId){
   h('details',null,h('summary',null,'What’s listed and what isn’t'),
    Note('The moves add up to the '+snapshotDateLabel(t.snapshotDate)+' rosters, the draft results and who holds every future pick.'),
    Note('MFL logs a trade between two franchises at a time, so a three-team trade appears as separate trades, and a side can be empty.'),
+   owners.length?Note('A move belongs to whoever owned the franchise that season, from the league’s ownership register. This log covers '+snapshot.season+' only, so earlier owners aren’t listed.'):null,
    entries?Note(entries+' commissioner roster entries, mostly a player removed and put straight back, are under their own type instead of All moves.'):null,
    t.otherAuctionWins?Note('MFL also logged '+t.otherAuctionWins+' auction wins from '+snapshotDateLabel(t.otherAuctionFrom)+' to '+snapshotDateLabel(t.otherAuctionTo)+', outside both league auctions. None of those players joined a roster from them, so they are not listed.'):null,
    Note('Auction nominations and bids are not moves and are not listed.')));

@@ -75,7 +75,7 @@ export function WhyThisOrder(rows,season){
 }
 function DivisionWinners(rows,over){
   return h('section',{class:'hp'},h('h3',null,'Division winners ',Mark('official')),h('ul',{class:'lg-lines'},rows.filter(r=>r.detail.divisionRank===1).sort((a,b)=>a.detail.division<b.detail.division?-1:1).map(r=>h('li',null,h('span',{class:'muted'},'Division '+r.detail.division),h('span',{class:'lg-with'},FranchiseCell({franchise:franchiseById(r.franchiseId)}),' ',h('span',{class:'num'},record(r.wins,r.losses,r.ties)))))),
-    over?said(h('b',null,'Magic numbers: '),'all twelve places are set by MFL’s bracket. Clinch and elimination numbers return next season.'):null);
+    over?said(h('b',null,'Magic numbers: '),'all twelve places are set by MFL’s bracket. ',go('When each place was clinched','league/standings/playoff-picture')):null);
 }
 const Calculated=(rows,through,season)=>{const games=[...new Set(rows.map(r=>r.games))],span='Week'+(through===1?' 1':'s 1 to '+through);return h('section',{class:'hp'},h('h3',null,'How these are calculated'),h('ul',{class:'lg-steps'},
   h('li',null,h('b',null,'Points scored '),Mark('official'),': MFL’s own total'+(through?' for '+span+', one score a week.':'. It starts when Week 1 is final.')),

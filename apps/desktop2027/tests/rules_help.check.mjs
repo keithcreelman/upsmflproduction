@@ -3,12 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {buildOfficial,officialModule,clean,OFFICIAL_FILE} from '../scripts/lib/official_rules_snapshot.mjs';
-import {RULES_FILE} from '../scripts/lib/rulebook_snapshot.mjs';
+import {RULES_FILE,datesYear} from '../scripts/lib/rulebook_snapshot.mjs';
 import {OFFICIAL} from '../src/data/official_rules.js';
 import {RULEBOOK} from '../src/data/rulebook.js';
 import {sitePages} from '../src/data/site_pages.js';
 import {PLACES,RULE_USED,NO_PAGE,TOPIC_USED,searchOfficial,ruleAt,changedLabel} from '../src/components/rules/official.js';
-import {helpPlace,sentence} from '../src/components/rules/rulebook.js';
+import {helpPlace,sentence,searchRules} from '../src/components/rules/rulebook.js';
 import {MOVED,findMoved,GLOSSARY} from '../src/components/rules/moved.js';
 import {GUIDES,NINE_PLACES} from '../src/components/rules/help_more.js';
 const source=JSON.parse(fs.readFileSync(RULES_FILE,'utf8')),main=['home','front-office','game-day','players','market','rookie-draft','auctions','statistics','league','calendar','rules-help','ups-center','settings'].map(x=>({label:x,href:'#/'+x,name:x}));
@@ -24,7 +24,7 @@ test('every line shown is in the rules file, word for word',()=>{
  for(const r of OFFICIAL.rules)for(const l of r.lines??[])for(const t of l.cells??[l.text])assert.ok(all.includes(plain(t)),r.at+': '+t);
 });
 test('no working notes, names or half sentences in a rule’s words',()=>{
- for(const r of OFFICIAL.rules)for(const l of r.lines??[]){const t=l.text??l.cells.join(' ');assert.doesNotMatch(t,/§|`|https?:|<\/?\w|\bPR #|\bworker\b|_[a-z]+_|\bTBD\b|superseded/i,r.at+': '+t);if(l.text)assert.doesNotMatch(t,/^[a-z]{2,}(?! (?:NFL|MFL))|[;,]$/,r.at+': '+t);}
+ for(const r of OFFICIAL.rules)for(const l of r.lines??[]){const t=l.text??l.cells.join(' ');assert.doesNotMatch(t,/§|`|https?:|<\/?\w|\bPR #|\bworker\b|_[a-z]+_|\bTBD\b|superseded/i,r.at+': '+t);if(l.text&&!/^[a-z ]+ = /.test(t))assert.doesNotMatch(t,/^[a-z]{2,}\b(?! (?:NFL|MFL))|[;,]$/,r.at+': '+t);}
 });
 test('every rule opens the page it’s used on, or says there is none',()=>{
  for(const [name,href] of Object.values(PLACES))assert.ok(pages.has(href)||TAGS.includes(href),name);
@@ -44,4 +44,26 @@ test('addresses, dates and search in the rulebook',()=>{
  assert.equal(changedLabel(ruleAt('s1-c8')),'Changed May 8, 2026');assert.equal(changedLabel(ruleAt('s2-t3-5')),'Date not recorded');
  assert.equal(searchOfficial('C8')[0].rule.at,'s1-c8');assert.ok(searchOfficial('auto-lock deadline').some(f=>f.rule.at==='s1-c8'&&f.line));assert.equal(searchOfficial('').length,0);
  assert.equal(sentence('Dues & Prize Money'),'Dues & prize money');assert.equal(sentence('Tagging a Player'),'Tagging a player');
+});
+const SHOWN=[...OFFICIAL.rules.flatMap(r=>(r.lines??[]).map(l=>r.at+' '+(l.text??l.cells.join(' · ')))),...RULEBOOK.topics.map(({id,...t})=>id+' '+JSON.stringify(t)),JSON.stringify(RULEBOOK.changes),JSON.stringify([GUIDES,GLOSSARY,RULEBOOK.questions,MOVED])];
+test('a line a later ruling changed, or that disagrees with the official rule, is left out and counted',()=>{
+ for(const wrong of [/hard stop/i,/the trade doesn.t happen/i,/enforces the salary cap at the accept/i,/4th activation/i,/cheaper to cut later/i,/blocks an out-of-window/i,/nothing blocks you in the software/i,/punters are not eligible/i,/PN no longer eligible/i,/Round 6[^.]*IDP only/i,/IDP only/i,/no kickers/i,/All-Play %, then the overall/i])
+  for(const text of SHOWN)assert.doesNotMatch(text,wrong,text.slice(0,60));
+ const topic=id=>RULEBOOK.topics.find(t=>t.id===id).leftOut,raw=source.topics.find(t=>t.key==='trades').today.some(x=>/hard stop/.test(x));
+ assert.ok(raw);assert.equal(topic('trades'),1);assert.equal(topic('cutting'),1);assert.equal(topic('extending-restructuring'),2);assert.equal(topic('deadlines'),3);assert.equal(topic('acquiring'),3);
+ for(const [at,least] of [['s1-a6',2],['s1-b2',8],['s1-a1',7],['s2-t1-8',2]])assert.ok(ruleAt(at).left>=least,at+' '+ruleAt(at).left);
+ assert.ok(ruleAt('s1-b2').lines.some(l=>/next qualifying active\/IR scoring week after all three/.test(l.text)));   // the part of B2 that is right stays
+ assert.equal(ruleAt('s3-5-f-1-4a-the-hawk-tuah-side-h1-h6-not-audited'),null);
+ const old=RULEBOOK.changes.find(c=>c.date==='2026-09-25'&&/cap/.test(c.title));assert.equal(old.title,'Trades and the salary cap: changed by a later ruling, September 28, 2026');assert.deepEqual(old.text,[]);
+});
+test('every numbered rule has its own words, or says why not',()=>{
+ const without=OFFICIAL.rules.filter(r=>!r.lines.length);assert.deepEqual(without.map(r=>r.at),['s2-t5-6','s2-t6-1','s6-f2']);for(const r of without)assert.ok(r.why.length>40,r.at);
+ assert.equal(ruleAt('s6-b1').lines.some(l=>l.text==='Salary Earned (year\'s actual salary basis) = (completed eligible weeks / total eligible weeks) × year\'s actual salary'),true);
+ for(const r of OFFICIAL.rules)for(const l of r.lines)assert.doesNotMatch(l.text??l.cells.join(' '),/\*\*|LOCKED v|calendar month|Oct bucket|10\/1–|C4\.(?:2|4|5|10):|Billy|friggin|smart phone/i,r.at);
+ const all=source.sections.flatMap(s=>s.groups).flatMap(g=>g.rules);assert.equal(all.length+all.flatMap(r=>r.children??[]).length,source.counts.rules);
+});
+test('the deadline dates say which year they are',()=>{
+ assert.deepEqual(RULEBOOK.topics.filter(t=>t.datesYear).map(t=>[t.id,t.datesYear]),[['deadlines',2026]]);
+ assert.equal(datesYear({title:'x',when:'Sun Sept 5'},2026),2027);assert.equal(datesYear({title:'x',when:'by Labor Day'},2026),null);assert.throws(()=>datesYear({title:'x',when:'Sun Sept 6, Sun Sept 7'},2026),/one year/);
+ assert.equal(searchRules('contract deadline sun').find(f=>f.topic.id==='deadlines').line,'Contract deadline, 2026: Sun Sept 6');
 });

@@ -474,7 +474,8 @@ export const OFFICIAL=Object.freeze({
      "text": "Tagged players: cannot be extended by the acquiring team after a trade (tag locks them out of extension that season)."
     },
     {
-     "text": "Roster compliance: trades must put both teams in compliance immediately or within 24 hours for contract limits. (The app enforces the salary cap at the accept; roster counts only warn — see \"Salary cap and roster counts at the moment of an accept\" below.) In-season: MFL system blocks invalid lineups, which carries its own penalty — that's the practical enforcement mechanism."
+     "depth": 0,
+     "text": "Roster compliance: trades must put both teams in compliance immediately or within 24 hours for contract limits."
     },
     {
      "text": "No vetoes. Trades process immediately and stand unless there's blatant collusion or massive cap violation. Commissioner intervenes only in extreme cases."
@@ -509,14 +510,10 @@ export const OFFICIAL=Object.freeze({
     },
     {
      "depth": 1,
-     "text": "The salary cap is a hard stop. A trade — two-team or three-team — does not execute if, worked out at that moment from live MFL data, any team in it would end up over the salary cap. It is the league's real cap math: every player's current-year salary (injured reserve at half, taxi at zero), every salary adjustment (drop penalties and other dead money, earlier trade cap money, manual commissioner entries), the trade's own players and cap money, and the new current-year salary of any pre-trade extension that comes with it. A player arriving from the other team's taxi squad counts at his full salary and as an active player: MFL puts every traded player on the receiving team's active roster, so he counts there until he is confirmed on its taxi squad — the check never assumes that later move. It never uses a cap total the browser sends or one saved when the offer was made. Exactly at the cap is allowed; one dollar over is not. The refusal names the team and how far over it would be. If the numbers can't be confirmed, nothing executes. There is no owner override and no commissioner override."
-    },
-    {
-     "depth": 1,
      "text": "Roster counts are a heads-up, not a block. Before anyone confirms, each team's projected active roster is shown and any team above or below its limit is flagged; that flag is advisory and is not a ruling that the trade is legal (an uneven trade may just mean a cut afterward). If MFL itself refuses a trade, MFL's reason is shown as-is."
     }
    ],
-   "left": 0
+   "left": 2
   },
   {
    "at": "s1-a7",
@@ -1340,6 +1337,9 @@ export const OFFICIAL=Object.freeze({
      "text": "The rule. When a player leaves via a cap-free / immunity path (Retired, Jail Bird), the owner settles the gap between what the contract's AAV said the player was worth per year and what the owner actually paid over the years served:"
     },
     {
+     "text": "settlement = (AAV × years served) − (salary actually paid over those years)"
+    },
+    {
      "text": "Back-loaded deal → the owner OWES the shortfall (a positive cap charge)."
     },
     {
@@ -1416,7 +1416,7 @@ export const OFFICIAL=Object.freeze({
      "text": "Off-season suspension opt-out: salary = $0 that year, no penalty (covered in B3)."
     }
    ],
-   "left": 15
+   "left": 14
   },
   {
    "at": "s1-d3",
@@ -1461,7 +1461,13 @@ export const OFFICIAL=Object.freeze({
    "section": "1",
    "group": "How a player leaves a UPS roster",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Covered in D2. Cap-free cut available."
+    }
+   ],
+   "left": 0
   },
   {
    "at": "s1-d6",
@@ -1470,7 +1476,13 @@ export const OFFICIAL=Object.freeze({
    "section": "1",
    "group": "How a player leaves a UPS roster",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Covered in B3."
+    }
+   ],
+   "left": 0
   },
   {
    "at": "s2-t1-1",
@@ -1479,7 +1491,19 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Acquisition transactions",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Eligibility: Player is in the auction pool (free agents, not on any roster, not blocked by cut-then-rebid prohibition for the bidding owner)."
+    },
+    {
+     "text": "Cap effect: None until win."
+    },
+    {
+     "text": "Contract impact: None until win."
+    }
+   ],
+   "left": 2
   },
   {
    "at": "s2-t1-2",
@@ -1488,7 +1512,23 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Acquisition transactions",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Eligibility: N/A (system-driven)."
+    },
+    {
+     "text": "Cap effect: Winning bid amount becomes Year 1 salary; counts vs. cap immediately."
+    },
+    {
+     "text": "Contract impact: Creates a new contract for the winning team."
+    },
+    {
+     "depth": 1,
+     "text": "If MYAC submitted by Sept contract deadline: 2 or 3-year Veteran (even split) or Loaded."
+    }
+   ],
+   "left": 2
   },
   {
    "at": "s2-t1-3",
@@ -1497,7 +1537,19 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Acquisition transactions",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Eligibility: Player whose rookie contract expired AND who was not extended by the May-deadline."
+    },
+    {
+     "text": "Cap effect: Winning bid amount becomes Year 1 salary; counts vs. cap immediately."
+    },
+    {
+     "text": "Contract impact: Creates new contract — 1, 2, or 3 years, Veteran or Loaded. Same rules as T1.2 except forced retention through that summer's FA Auction (cannot cut before then)."
+    }
+   ],
+   "left": 2
   },
   {
    "at": "s2-t1-4",
@@ -1506,7 +1558,22 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Acquisition transactions",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Eligibility: Player on free-agent list. Tiebreakers: All-Play → Overall → Total Points → H2H. Pre-season + Week 1 use prior-season's final draft slot."
+    },
+    {
+     "text": "Cap effect: Bid amount becomes Year 1 salary; counts vs. cap immediately."
+    },
+    {
+     "text": "Contract impact: Creates WW 1-year contract (always WW since blind bid happens in-season, post-contract-deadline)."
+    },
+    {
+     "text": "Notes: Conditional bidding via groups (MFL \"rounds\"): each group is a ranked list and wins at most one player; within a group the order decides, not the bid amount (see A4). Groups have no priority over each other."
+    }
+   ],
+   "left": 1
   },
   {
    "at": "s2-t1-5",
@@ -1515,7 +1582,16 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Acquisition transactions",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Cap effect: None (pending). System records the bid + drop pair."
+    },
+    {
+     "text": "Contract impact: None until awarded → T1.4."
+    }
+   ],
+   "left": 1
   },
   {
    "at": "s2-t1-6",
@@ -1524,7 +1600,16 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Acquisition transactions",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Eligibility: Player on free-agent list, not waiver-locked, owner has roster headroom."
+    },
+    {
+     "text": "Cap effect: $1K flat salary, counts immediately."
+    }
+   ],
+   "left": 2
   },
   {
    "at": "s2-t1-7",
@@ -1585,7 +1670,20 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Acquisition transactions",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "depth": 0,
+     "text": "Eligibility: Player MFL classifies as an NFL rookie that year."
+    },
+    {
+     "text": "Cap effect: Rookie scale salary (see Section 1 A1) becomes Year 1 salary; counts vs. cap if on active roster, does NOT count vs. cap if demoted to taxi."
+    },
+    {
+     "text": "Contract impact: Creates Rookie 3-year contract at scale salary, flat across all 3 years. Round 1: 4th-year option attached."
+    }
+   ],
+   "left": 2
   },
   {
    "at": "s2-t1-9",
@@ -1594,7 +1692,19 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Acquisition transactions",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Eligibility: Whole rosters AND draft picks (excluding 6th-round picks per existing rule) of opt-in teams + outgoing owner's roster + outgoing owner's draft picks. NOT just players — picks too."
+    },
+    {
+     "text": "Cap effect: Existing salary transfers as-is (old contract carries forward)."
+    },
+    {
+     "text": "Contract impact: Old contract preserved (no new deal). Receiving team takes on the salary + remaining contract years."
+    }
+   ],
+   "left": 3
   },
   {
    "at": "s2-t1-10",
@@ -1639,7 +1749,20 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Roster state changes",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Eligibility: Player on NFL IR or league-recognized injury designations; holdouts; suspended players (with caveats)."
+    },
+    {
+     "text": "Cap effect: 50% salary refund while on IR."
+    },
+    {
+     "depth": 0,
+     "text": "Contract impact: Player removed from active roster count; contract continues to earn"
+    }
+   ],
+   "left": 2
   },
   {
    "at": "s2-t2-2",
@@ -1648,7 +1771,19 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Roster state changes",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Eligibility: Player no longer eligible for IR designation, OR owner choice to activate early."
+    },
+    {
+     "text": "Cap effect: 50% salary refund ends; full salary resumes against cap."
+    },
+    {
+     "text": "Contract impact: Roster count: player back on active roster."
+    }
+   ],
+   "left": 2
   },
   {
    "at": "s2-t2-3",
@@ -1701,7 +1836,22 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Contract events",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Eligibility: Player acquired via FA Auction, Expired Rookie Auction, or pre-deadline waivers, currently on 1-year default. Submitted by September contract deadline."
+    },
+    {
+     "text": "Cap effect: Year 1 salary reset per loading rules; future-year salaries set per declaration. Total TCV = sum of declared per-year salaries."
+    },
+    {
+     "text": "Contract impact: Contract length goes from 1 year to 2 or 3. Type: Veteran (even split) or Loaded."
+    },
+    {
+     "text": "Constraints: 5-loaded cap (front + back combined), 6 3-year cap, front-load Year 1 ≥ AAV / back-load Year 1 ≥ 20% of TCV."
+    }
+   ],
+   "left": 2
   },
   {
    "at": "s2-t3-2",
@@ -1710,7 +1860,26 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Contract events",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Eligibility:"
+    },
+    {
+     "depth": 1,
+     "text": "In-season WW or FCFS pickup → MYM within 14 days of acquisition. The 14-day clock does NOT reset if the player is traded. Trade alone does NOT make a player MYM-eligible — only the original 14-day window from pickup applies."
+    },
+    {
+     "text": "Cap effect: Same salary across all years (no raise)."
+    },
+    {
+     "text": "Contract impact: Contract length goes from 1 year to 2 or 3 (owner choice). Type: MYM (its own contract type — distinct from Veteran/WW). Cannot be loaded — loading would constitute a Y1 restructure, which is banned in-season."
+    },
+    {
+     "text": "Limit: 4 MYMs per team per season."
+    }
+   ],
+   "left": 4
   },
   {
    "at": "s2-t3-3",
@@ -1888,7 +2057,16 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Contract events",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Cap effect: Prior-year salary becomes 100% earned (sunk). All contracts decrement years remaining. Salaries advance to next-year value."
+    },
+    {
+     "text": "Contract impact: Years-remaining counter decreases; contracts entering final year flagged as extension/option-eligible."
+    }
+   ],
+   "left": 2
   },
   {
    "at": "s2-t4-1",
@@ -1897,7 +2075,24 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Cap adjustments",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Cap effect: Negative cap adjustment."
+    },
+    {
+     "text": "Timing:"
+    },
+    {
+     "depth": 1,
+     "text": "Cut before Roster Lock Date → penalty hits current season cap."
+    },
+    {
+     "depth": 1,
+     "text": "Cut from auction start onward → penalty hits following season cap."
+    }
+   ],
+   "left": 1
   },
   {
    "at": "s2-t4-2",
@@ -1906,7 +2101,16 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Cap adjustments",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Cap effect: Positive amount = cap relief."
+    },
+    {
+     "text": "Examples: IR cap relief (50% of salary), retroactive corrections, league-driven adjustments."
+    }
+   ],
+   "left": 1
   },
   {
    "at": "s2-t4-3",
@@ -1915,7 +2119,16 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Cap adjustments",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Cap effect: Negative amount = cap penalty."
+    },
+    {
+     "text": "Examples: Drop penalties, missed-nomination fines."
+    }
+   ],
+   "left": 2
   },
   {
    "at": "s2-t4-3a",
@@ -1925,8 +2138,99 @@ export const OFFICIAL=Object.freeze({
    "group": "Cap adjustments",
    "changed": "2026-07-14",
    "retired": false,
-   "lines": [],
-   "left": 33
+   "lines": [
+    {
+     "cells": [
+      "Offense",
+      "Fine",
+      "Applied to"
+     ],
+     "head": true
+    },
+    {
+     "cells": [
+      "1st",
+      "$3K",
+      "current season and next season"
+     ]
+    },
+    {
+     "cells": [
+      "2nd",
+      "$7K",
+      "current + next ($10K total each year, cumulative)"
+     ]
+    },
+    {
+     "cells": [
+      "3rd",
+      "$15K",
+      "current + next ($25K total each year, cumulative)"
+     ]
+    },
+    {
+     "cells": [
+      "4th",
+      "no fine",
+      "league-fit review"
+     ]
+    },
+    {
+     "depth": 0,
+     "text": "Extra Nominations"
+    },
+    {
+     "cells": [
+      "Offense",
+      "Fine",
+      "Applied to"
+     ],
+     "head": true
+    },
+    {
+     "cells": [
+      "1st",
+      "Warning",
+      ""
+     ]
+    },
+    {
+     "cells": [
+      "2nd",
+      "$3K",
+      "current season and next season"
+     ]
+    },
+    {
+     "cells": [
+      "3rd",
+      "$7K",
+      "current + next ($10K total each year, cumulative)"
+     ]
+    },
+    {
+     "cells": [
+      "4th",
+      "$15K",
+      "current + next ($25K total each year, cumulative)"
+     ]
+    },
+    {
+     "cells": [
+      "5th",
+      "no fine",
+      "league-fit review"
+     ]
+    },
+    {
+     "depth": 0,
+     "text": "An excused day re-derives the ladder. Offense numbers are recomputed from the surviving (un-voided) misses, oldest first, so excusing someone's 2nd miss makes their 3rd become the 2nd — $7K, not $15K."
+    },
+    {
+     "text": "ERA is exempt — no missed-nomination fine. FAA is the mandatory one."
+    }
+   ],
+   "left": 26
   },
   {
    "at": "s2-t4-4",
@@ -1936,7 +2240,16 @@ export const OFFICIAL=Object.freeze({
    "group": "Cap adjustments",
    "changed": "2026-08-17",
    "retired": true,
-   "lines": [],
+   "lines": [
+    {
+     "depth": 0,
+     "text": "Previously $3K/week against the cap, commissioner-applied. Retired."
+    },
+    {
+     "depth": 0,
+     "text": "Late dues are now a commissioner conversation, not an automatic cap charge."
+    }
+   ],
    "left": 3
   },
   {
@@ -1946,7 +2259,13 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Cap adjustments",
    "changed": null,
-   "retired": true
+   "retired": true,
+   "lines": [
+    {
+     "text": "Previously $15 cash fee for logo changes. UPS now uses AI for logos and does not charge for changes. Removed from active fee list."
+    }
+   ],
+   "left": 0
   },
   {
    "at": "s2-t5-1",
@@ -1955,7 +2274,19 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Player exit transactions",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Eligibility: Any player on roster."
+    },
+    {
+     "text": "Cap effect: Triggers drop penalty calculation (T4.1) unless cap-free cut category applies."
+    },
+    {
+     "text": "Contract impact: Player removed from roster. Goes to free agency / waivers."
+    }
+   ],
+   "left": 1
   },
   {
    "at": "s2-t5-2",
@@ -1964,7 +2295,40 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Player exit transactions",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "depth": 1,
+     "text": "1-year original-length Veteran or WW under $5K"
+    },
+    {
+     "depth": 1,
+     "text": "Taxi-eligible player, eligible immediately before the cut"
+    },
+    {
+     "depth": 1,
+     "text": "Jail Bird (commissioner discretion)"
+    },
+    {
+     "depth": 1,
+     "text": "Retired player (auto-eligible)"
+    },
+    {
+     "depth": 1,
+     "text": "Off-season suspension opt-out (special handling — see B3)"
+    },
+    {
+     "depth": 1,
+     "text": "New owner: 1 cap-free cut within acceptable period of joining (commissioner discretion)"
+    },
+    {
+     "text": "Cap effect: No penalty. Salary removed from cap immediately."
+    },
+    {
+     "text": "Contract impact: Player removed; contract terminates without penalty."
+    }
+   ],
+   "left": 1
   },
   {
    "at": "s2-t5-3",
@@ -1994,7 +2358,13 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Player exit transactions",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Listed here for completeness — no separate transaction; the contract leaves the trading-away team's books with the player."
+    }
+   ],
+   "left": 0
   },
   {
    "at": "s2-t5-5",
@@ -2003,7 +2373,19 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Player exit transactions",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Eligibility for cap-free: Doesn't strictly require official retirement announcement — credible reporter (Schefter, Rapoport, etc.) suffices."
+    },
+    {
+     "text": "Cap effect: Cap-free cut available; if player meets Tier-1 criteria, comp pick awarded (T1.10)."
+    },
+    {
+     "text": "Contract impact: Player off roster."
+    }
+   ],
+   "left": 2
   },
   {
    "at": "s2-t5-6",
@@ -2012,7 +2394,10 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Player exit transactions",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [],
+   "left": 0,
+   "why": "The rulebook marks this rule as under review, so its older wording isn’t shown as the current rule. Ask the commissioner before you count on it."
   },
   {
    "at": "s2-t5-7",
@@ -2021,7 +2406,24 @@ export const OFFICIAL=Object.freeze({
    "section": "2",
    "group": "Player exit transactions",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Cap effect: Salary leaves the cap."
+    },
+    {
+     "text": "Contract impact:"
+    },
+    {
+     "depth": 1,
+     "text": "Expired Rookie → Expired Rookie Auction (unless extended by deadline)."
+    },
+    {
+     "depth": 1,
+     "text": "Expired Veteran → full free agent for next FA Auction (unless tagged)."
+    }
+   ],
+   "left": 1
   },
   {
    "at": "s2-t6-1",
@@ -2032,7 +2434,8 @@ export const OFFICIAL=Object.freeze({
    "changed": null,
    "retired": false,
    "lines": [],
-   "left": 2
+   "left": 0,
+   "why": "This entry has no rule of its own. The lineup rules are B4 and G3."
   },
   {
    "at": "s3-5-f-1-1-division-winners",
@@ -2129,7 +2532,28 @@ export const OFFICIAL=Object.freeze({
    "section": "6",
    "group": "Cap floor + ceiling rules",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Hard ceiling of $300K total committed salary."
+    },
+    {
+     "text": "Applies: FA Auction start → end of fantasy season ONLY."
+    },
+    {
+     "text": "DOES NOT apply during the offseason — both the offseason BEFORE FA Auction and the offseason AFTER fantasy season ends. Cap turns OFF at season end and stays off until next FA Auction. Trades after the fantasy season can be over cap — that's fine."
+    },
+    {
+     "text": "Tagged salaries count as active roster salary against the ceiling. Tagged players ARE on the active roster — no separate accounting."
+    },
+    {
+     "text": "Taxi salaries do NOT count — taxi is off-cap entirely."
+    },
+    {
+     "text": "IR cap relief reduces the count — 50% of IR'd player's salary refunds against the ceiling."
+    }
+   ],
+   "left": 1
   },
   {
    "at": "s6-a2",
@@ -2138,7 +2562,25 @@ export const OFFICIAL=Object.freeze({
    "section": "6",
    "group": "Cap floor + ceiling rules",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Specifics: Floor is $260K, which must be met either by the completion of the auction OR by Roster Cut down day. Once you have met this obligation you're free and clear. In other words, should you end the auction at $265K and you sustain an injury of a big name player that gets put on IR, you would still be in compliance. Should you end the auction at $250K, you will need to put on an additional $10K of cap prior to cut down date. The easiest most logical way to do this is to Front Load a contract which serves as a benefit to you the owner. This rule DOES NOT APPLY during the season, it is only for this auction/preseason period. Again, this is merely being implemented to curb the 'auction sleeping' that has occurred from time to time with some of the owners. We recognize this hurts the team that is sleeping, but this is being implemented to ensure that everyone is fully engaged. Penalty for non compliance: Immediate Cap Hit applied to the current season in the amount necessary to bring your team in compliance. Ex. You end auction with $250K and fail to get your salary to the floor, you'll receive a $10K cap hit for current season. Additionally, you'll receive the same $10K cap hit for next season."
+    },
+    {
+     "text": "Soft floor. Must be hit by end of the FA Auction window OR by the Roster Contract Deadline (September contract deadline), whichever comes later. Touch-and-go during the auction also counts — once the floor is touched at any timestamp in the window, compliance is satisfied."
+    },
+    {
+     "text": "Penalty = the shortfall, twice. A team that ends the window $10K light takes $10K against the current season and $10K against the next. Not a flat fine — it scales to exactly how far short you were, so a $1K miss costs $1K/$1K and a $30K miss costs $30K/$30K."
+    },
+    {
+     "text": "Touch-and-go example: team hits $270K mid-auction, then a $40K player goes IR. IR refund = 50% × $40K = $20K, so committed salary drops to $250K (still < $260K, but the team had touched $260K earlier so they're compliant for floor purposes)."
+    },
+    {
+     "text": "Front-loading contracts OR restructuring is the explicit tool to satisfy the floor when an owner is light on commitments."
+    }
+   ],
+   "left": 5
   },
   {
    "at": "s6-b1",
@@ -2147,7 +2589,76 @@ export const OFFICIAL=Object.freeze({
    "section": "6",
    "group": "Earning curve",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "A contract's salary \"earns\" per completed NFL regular-season week. The denominator is the player's eligible weeks remaining at the time of acquisition — i.e., the number of regular-season weeks from the player's acquisition through Week 17."
+    },
+    {
+     "text": "Earning formula:"
+    },
+    {
+     "text": "Salary Earned (year's actual salary basis) = (completed eligible weeks / total eligible weeks) × year's actual salary"
+    },
+    {
+     "text": "The denominator is set by when the CONTRACT started, not by when you got the player. A trade transfers an existing contract, so it never resets the window."
+    },
+    {
+     "cells": [
+      "Contract start",
+      "Total eligible weeks",
+      "Notes"
+     ],
+     "head": true
+    },
+    {
+     "cells": [
+      "FA Auction + pre-Week-1 signings (BBID, FCFS)",
+      "17",
+      "Full season available"
+     ]
+    },
+    {
+     "cells": [
+      "Mid-season signing in Week W (W ≥ 1) — BBID / FCFS",
+      "18 − W",
+      "Weeks W through 17, inclusive"
+     ]
+    },
+    {
+     "cells": [
+      "Acquired by trade",
+      "whatever the contract already had",
+      "17 if it started at auction, 18 − W if it started on waivers in Week W. The clock keeps running through the trade."
+     ]
+    },
+    {
+     "cells": [
+      "Pre-rollover offseason cut",
+      "N/A — 100% earned at rollover",
+      "Prior year is sunk"
+     ]
+    },
+    {
+     "text": "Worked rates:"
+    },
+    {
+     "text": "Auction acquisition, dropped after Week 9 completes: 9/17 = ~53% of year's actual salary earned."
+    },
+    {
+     "text": "Auction acquisition, dropped at season end (Week 17 complete): 17/17 = 100%."
+    },
+    {
+     "text": "Auction acquisition, dropped before Week 1 (preseason cut): 0/17 = 0%."
+    },
+    {
+     "text": "Key clarifications:"
+    },
+    {
+     "text": "\"Active for the week\" follows the same definition as the taxi-squad rule: rosters and lineups locked, player appears in weekly results."
+    }
+   ],
+   "left": 2
   },
   {
    "at": "s6-b3",
@@ -2156,7 +2667,13 @@ export const OFFICIAL=Object.freeze({
    "section": "6",
    "group": "Earning curve",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "The league voted in May 2026 to adopt true pro-rated earning. The per-game/per-week model replaces the calendar-month bucket model both for auction contracts and for WW pickups (the old flat-35% WW rule is retired — same earning math now applies to all acquisition paths, just with a different denominator)."
+    }
+   ],
+   "left": 0
   },
   {
    "at": "s6-c1",
@@ -2165,7 +2682,46 @@ export const OFFICIAL=Object.freeze({
    "section": "6",
    "group": "Cut/Drop Penalty — by contract type",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Penalty = (TCV × 0.75) − Salary Earned"
+    },
+    {
+     "depth": 0,
+     "text": "Applied to the cap of the season determined by cut-timing buckets"
+    },
+    {
+     "text": "Two key rules for evaluating this formula:"
+    },
+    {
+     "text": "TCV is fixed at the time of contract creation OR extension and does NOT change over the contract's life."
+    },
+    {
+     "depth": 1,
+     "text": "Front-loaded $40/$30/$20 contract → TCV = $90K, stays $90K throughout."
+    },
+    {
+     "depth": 1,
+     "text": "1-yr $25K contract extended (Ext1, +$10K) → AAV $35K for ext year → TCV = $25K + $35K = $60K, stays $60K through the rest of the contract's life. Does NOT reset to $35K after rollover."
+    },
+    {
+     "text": "\"Salary Earned\" is based on THE YEAR'S actual salary (not AAV). Apply the per-week pro-rated curve to the year's actual dollar amount:"
+    },
+    {
+     "depth": 1,
+     "text": "Front-loaded $40K Y1, cut after Week 5 (5 completed weeks of 17 eligible): 5/17 × $40K = $11,765 earned (NOT 5/17 × $30K AAV)."
+    },
+    {
+     "depth": 1,
+     "text": "Same contract Y2 = $30K, cut after Week 5 of Y2: 5/17 × $30K = $8,824 earned."
+    },
+    {
+     "depth": 1,
+     "text": "Earned accrues across years: prior years that played out fully count at 100% of THAT year's actual salary."
+    }
+   ],
+   "left": 1
   },
   {
    "at": "s6-c2",
@@ -2174,7 +2730,59 @@ export const OFFICIAL=Object.freeze({
    "section": "6",
    "group": "Cut/Drop Penalty — by contract type",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "cells": [
+      "Case",
+      "Penalty"
+     ],
+     "head": true
+    },
+    {
+     "cells": [
+      "1-yr Veteran/WW under $5K original",
+      "$0 (0% guarantee)"
+     ]
+    },
+    {
+     "cells": [
+      "Taxi-eligible player (eligible immediately before the cut — taxi squad, active roster or call-up)",
+      "$0"
+     ]
+    },
+    {
+     "cells": [
+      "Tag cut BEFORE FA Auction starts",
+      "$0 (tag nullified)"
+     ]
+    },
+    {
+     "cells": [
+      "Jail Bird (commissioner discretion)",
+      "$0"
+     ]
+    },
+    {
+     "cells": [
+      "Retired player",
+      "$0 (cap relief — may trigger Calvin Johnson Rule comp)"
+     ]
+    },
+    {
+     "cells": [
+      "Off-season suspension opt-out",
+      "$0 (contract pause; salary $0 that year)"
+     ]
+    },
+    {
+     "cells": [
+      "New owner, 1 cap-free cut within onboarding window",
+      "$0"
+     ]
+    }
+   ],
+   "left": 0
   },
   {
    "at": "s6-c3",
@@ -2183,7 +2791,51 @@ export const OFFICIAL=Object.freeze({
    "section": "6",
    "group": "Cut/Drop Penalty — by contract type",
    "changed": "2026-05-08",
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "The old flat 35% WW penalty rule has been retired as of the 2026-05-08 salary-depreciation rule. WW pickups with salary > $4K now use the same 75% guarantee + per-week pro-rated earning as auction contracts. The only difference between WW and auction is the eligible-weeks denominator (auction = 17, WW pickup in Week W = 18 − W)."
+    },
+    {
+     "text": "Penalty formula (now uniform across all acquisition paths): Penalty = (Salary × 75%) − Salary Earned where Salary Earned = (completed weeks active / total eligible weeks) × salary"
+    },
+    {
+     "depth": 0,
+     "text": "WW $4K-and-under stays cap-free"
+    },
+    {
+     "cells": [
+      "Pickup",
+      "Drop after",
+      "Active weeks",
+      "Eligible weeks",
+      "Earned",
+      "Penalty"
+     ],
+     "head": true
+    },
+    {
+     "cells": [
+      "WW any $, post-season cut",
+      "end of Week 17",
+      "full",
+      "full",
+      "100% × salary",
+      "$0 (full earning achieved)"
+     ]
+    },
+    {
+     "cells": [
+      "WW under $4K, any time",
+      "any",
+      "n/a",
+      "n/a",
+      "n/a",
+      "$0 (cap-free, preserved)"
+     ]
+    }
+   ],
+   "left": 7
   },
   {
    "at": "s6-c4",
@@ -2192,7 +2844,91 @@ export const OFFICIAL=Object.freeze({
    "section": "6",
    "group": "Cut/Drop Penalty — by contract type",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "C4.1: 3-year Veteran flat $30K (TCV $90K), cut March (offseason, Y1 already 100% earned)"
+    },
+    {
+     "text": "Earned through prior March rollover: $30K (Y1 fully sunk)"
+    },
+    {
+     "text": "Penalty = (75% × $90K) − $30K = $67.5K − $30K = $37.5K"
+    },
+    {
+     "text": "Hits current season cap (bucket 1 — offseason before FA Auction)."
+    },
+    {
+     "text": "C4.3: 3-year Front-Loaded ($40K Y1 / $30K Y2 / $20K Y3, TCV $90K), cut March of Y2 (offseason, Y1 sunk)"
+    },
+    {
+     "text": "TCV = $90K (fixed at contract creation; doesn't change)."
+    },
+    {
+     "text": "Earned through Y1 (played out fully) = actual Y1 salary = $40K."
+    },
+    {
+     "text": "Penalty = (75% × $90K) − $40K = $67.5K − $40K = $27.5K"
+    },
+    {
+     "text": "Hits current season cap."
+    },
+    {
+     "text": "C4.6: 1-yr contract $25K extended Ext1 (+$10K → ext year AAV $35K). At time of extension: TCV = $25K + $35K = $60K. Cut March of extension year (offseason, original Y1 sunk)."
+    },
+    {
+     "text": "TCV = $60K."
+    },
+    {
+     "text": "Earned through original Y1 (played out fully) = $25K (actual Y1 salary)."
+    },
+    {
+     "text": "Earned through extension year (March = before any earning milestone) = $0."
+    },
+    {
+     "text": "Total earned = $25K."
+    },
+    {
+     "text": "Penalty = (75% × $60K) − $25K = $45K − $25K = $20K"
+    },
+    {
+     "text": "Hits current season cap."
+    },
+    {
+     "text": "C4.7: WW $25K pickup picked up Oct 5, dropped Nov 5"
+    },
+    {
+     "text": "Pickup week ≈ Week 5 (early Oct 2026; Week 1 Thursday is Sept 10). Eligible weeks = 18 − 5 = 13 (Weeks 5–17)."
+    },
+    {
+     "text": "Drop ~Nov 5 ≈ end of Week 8 / start of Week 9. Active weeks completed = 4 (Weeks 5, 6, 7, 8)."
+    },
+    {
+     "text": "Earned = (4 / 13) × $25K = $7,692."
+    },
+    {
+     "text": "Penalty = (75% × $25K) − $7,692 = $18,750 − $7,692 = $11,058."
+    },
+    {
+     "text": "Hits following season cap (in-season cut bucket)."
+    },
+    {
+     "text": "C4.8: WW $4K pickup Oct 5, dropped Nov 5 (under $5K threshold)"
+    },
+    {
+     "text": "Penalty = $0 (1-yr Veteran/WW under $5K cap-free)"
+    },
+    {
+     "text": "C4.9: Tagged player ($30K tag), cut May before FA Auction starts"
+    },
+    {
+     "text": "Penalty = $0 (tag-cut-pre-auction special case — tag nullified)"
+    },
+    {
+     "text": "NOTE: the team that cut the tagged player CAN bid on / nominate them in the FA Auction (tagged-player exception to cut-then-rebid prohibition)."
+    }
+   ],
+   "left": 18
   },
   {
    "at": "s6-c5",
@@ -2201,7 +2937,46 @@ export const OFFICIAL=Object.freeze({
    "section": "6",
    "group": "Cut/Drop Penalty — by contract type",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "cells": [
+      "Scenario",
+      "Penalty",
+      "Why"
+     ],
+     "head": true
+    },
+    {
+     "cells": [
+      "Aaron Hernandez-style (jailed)",
+      "$0",
+      "Commissioner discretion (Jail Bird Rule)"
+     ]
+    },
+    {
+     "cells": [
+      "Player retires Week 8",
+      "$0",
+      "Cap-free + may trigger Calvin Johnson Rule comp"
+     ]
+    },
+    {
+     "cells": [
+      "Off-season season-long suspension owner opt-out",
+      "$0 (salary $0 that year)",
+      "Contract pause; original salary resumes after suspension"
+     ]
+    },
+    {
+     "cells": [
+      "New owner first cut (within onboarding window)",
+      "$0",
+      "New-owner relief"
+     ]
+    }
+   ],
+   "left": 2
   },
   {
    "at": "s6-e1",
@@ -2273,7 +3048,33 @@ export const OFFICIAL=Object.freeze({
    "section": "6",
    "group": "Cap movement in trades",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Owner A trades Player X ($10K salary, 1 yr left) + 2026 3rd-round pick to Owner B for Player Y ($8K salary, 1 yr left) + cap money."
+    },
+    {
+     "text": "Max cap money each side could send:"
+    },
+    {
+     "depth": 1,
+     "text": "Owner A could send up to 50% × $10K = $5K (based on Player X)"
+    },
+    {
+     "depth": 1,
+     "text": "Owner B could send up to 50% × $8K = $4K (based on Player Y)"
+    },
+    {
+     "text": "So Owner B can send Owner A AT MOST $4K in cap money — NOT $5K."
+    },
+    {
+     "text": "Final trade: Player X + 2026 3rd → Player Y + $4K cap money."
+    },
+    {
+     "text": "Asset requirement satisfied (both sides send player + Owner A sends pick)."
+    }
+   ],
+   "left": 2
   },
   {
    "at": "s6-f1",
@@ -2282,7 +3083,25 @@ export const OFFICIAL=Object.freeze({
    "section": "6",
    "group": "Available-cap formula per franchise",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Owner has 26 active players, $230K committed, $0 outstanding adjustments."
+    },
+    {
+     "text": "Owner needs 1 more player to reach 27-min (any position)."
+    },
+    {
+     "text": "available cap remaining = $300K − $230K = $70K"
+    },
+    {
+     "text": "max bid remaining = $70K − ($1K × 1) = $69K"
+    },
+    {
+     "text": "Owner can bid up to $69K on a single player while reserving $1K for the 27th-roster-spot minimum."
+    }
+   ],
+   "left": 0
   },
   {
    "at": "s6-f2",
@@ -2291,7 +3110,10 @@ export const OFFICIAL=Object.freeze({
    "section": "6",
    "group": "Available-cap formula per franchise",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [],
+   "left": 0,
+   "why": "This is a worked example, and its numbers don’t agree with the rule they explain, so it isn’t shown."
   },
   {
    "at": "s7-g1",
@@ -2300,7 +3122,40 @@ export const OFFICIAL=Object.freeze({
    "section": "7",
    "group": "Governance & Owner Conduct",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "cells": [
+      "Class of change",
+      "Threshold",
+      "Status"
+     ],
+     "head": true
+    },
+    {
+     "cells": [
+      "General rule change",
+      "7 YES (of 12)",
+      "Live"
+     ]
+    },
+    {
+     "cells": [
+      "League dues change",
+      "9 YES (of 12)",
+      "Live. Applied verbatim to the 2026-05-11 Dynasty Pot vote, which passed 9-1-0."
+     ]
+    },
+    {
+     "depth": 0,
+     "text": "Non-votes count against a proposal. The threshold is 7 raw YES regardless of turnout — 6 YES out of 8 ballots cast does NOT pass."
+    },
+    {
+     "depth": 0,
+     "text": "The 90% in-season bar is RETIRED — dropped in the 2018 rewrite"
+    }
+   ],
+   "left": 11
   },
   {
    "at": "s7-g2",
@@ -2309,7 +3164,20 @@ export const OFFICIAL=Object.freeze({
    "section": "7",
    "group": "Governance & Owner Conduct",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "\"The commissioner has full authority on decisions that fall outside the rulebook. In cases where league precedent has been set, this will guide the decision-making process. The commissioner may confer with senior league members or expand discussions to the entire league as deemed necessary… The commissioner always acts in the best interest of the league.\""
+    },
+    {
+     "text": "The 2018 rulebook adds the test still worth applying to any judgment call: the betterment of the league, consistency, and historical precedence."
+    },
+    {
+     "depth": 0,
+     "text": "The Competition Committee is dissolved and has been for years. Every CC power in the 2012/2013/2014/2018 rulebooks — trade vetoes, unanimous approval of minor rule changes, running orphaned teams, tag-period rulings — is retired and vests in the commissioner."
+    }
+   ],
+   "left": 4
   },
   {
    "at": "s7-g3",
@@ -2318,7 +3186,202 @@ export const OFFICIAL=Object.freeze({
    "section": "7",
    "group": "Governance & Owner Conduct",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "A lineup is a violation when it contains a missing starter, a player on bye, a player listed Out, or a player listed Doubtful who does not play."
+    },
+    {
+     "cells": [
+      "Violation",
+      "Consequence"
+     ],
+     "head": true
+    },
+    {
+     "cells": [
+      "1st",
+      "Warning, no penalty"
+     ]
+    },
+    {
+     "cells": [
+      "2nd",
+      "Loss of a 4th-round pick + $5K against next season's cap"
+     ]
+    },
+    {
+     "cells": [
+      "3rd",
+      "Loss of a 2nd-round pick + a further $5K"
+     ]
+    },
+    {
+     "cells": [
+      "4th",
+      "League vote on retention; if retained, a further $10K"
+     ]
+    },
+    {
+     "cells": [
+      "5th",
+      "Automatic expulsion"
+     ]
+    },
+    {
+     "text": "A forfeiture takes the earliest future pick in the required round that the franchise actually owns. If the franchise owns no 2027 4th-round pick, it forfeits its 2028 4th; if it owns none in 2028 either, its 2029 4th; and so on forward until an owned pick in that round is found. If it owns more than one pick in that round of that draft — its own and one acquired in a trade — its own pick is forfeited first; the acquired pick stays tradeable. The commissioner chooses only when none of them is its own. Failing to submit any lineup is separate: the owner has until the following Tuesday to explain, the league votes on retention, and a second occurrence is automatic expulsion."
+    },
+    {
+     "text": "The ladder resets every season. Violations are counted within a single season and the count starts at zero each year. An owner who reached violation 3 in 2024 comes into 2025 clean, at violation 0."
+    },
+    {
+     "depth": 0,
+     "text": "Injury-report timing is now 24 hours before that player's kickoff"
+    },
+    {
+     "text": "Everything reduces to one question: what did the owner know 24 hours before this player's game?"
+    },
+    {
+     "cells": [
+      "Status at the 24-hour mark",
+      "Outcome"
+     ],
+     "head": true
+    },
+    {
+     "cells": [
+      "Out (or IR)",
+      "Violation — you had a day to react"
+     ]
+    },
+    {
+     "cells": [
+      "Doubtful, and he did not play",
+      "Violation"
+     ]
+    },
+    {
+     "cells": [
+      "Doubtful, and he played",
+      "Clean"
+     ]
+    },
+    {
+     "cells": [
+      "Out/Doubtful only after the mark",
+      "Advisory — late news is never a fine"
+     ]
+    },
+    {
+     "cells": [
+      "On a bye",
+      "Violation — byes are published months ahead, so no notice question arises"
+     ]
+    },
+    {
+     "cells": [
+      "Fewer than 18 starters",
+      "Violation — counted once, however many slots are empty"
+     ]
+    },
+    {
+     "cells": [
+      "Scenario",
+      "Outcome"
+     ],
+     "head": true
+    },
+    {
+     "cells": [
+      "Out before your notice deadline, doesn't play",
+      "Violation"
+     ]
+    },
+    {
+     "cells": [
+      "Out after it (late news)",
+      "Advisory — never a fine"
+     ]
+    },
+    {
+     "cells": [
+      "Out before it, then upgraded and plays",
+      "Clean"
+     ]
+    },
+    {
+     "cells": [
+      "Doubtful at the deadline, doesn't play",
+      "Violation — start at own risk. The Doubtful branch governs even if the Out comes late"
+     ]
+    },
+    {
+     "cells": [
+      "Doubtful at the deadline, plays",
+      "Clean"
+     ]
+    },
+    {
+     "cells": [
+      "IR",
+      "Same as Out"
+     ]
+    },
+    {
+     "cells": [
+      "On a bye",
+      "Violation. Published months ahead, so no notice question arises"
+     ]
+    },
+    {
+     "cells": [
+      "No eligible replacement on your roster",
+      "Violation"
+     ]
+    },
+    {
+     "cells": [
+      "Fewer than 18 starters",
+      "Violation, but judged at end of week — see below"
+     ]
+    },
+    {
+     "cells": [
+      "You win anyway",
+      "Still a violation"
+     ]
+    },
+    {
+     "depth": 0,
+     "text": "The notice deadline is min(kickoff − 24h, Saturday 8:00pm ET)"
+    },
+    {
+     "text": "The cap applies only to games kicking off Sunday or later. For Wed/Thu/Fri/Sat games the roster isn't locked up yet and the plain 24 hours already gives real time to react; capping those would demand six days' notice. The cap can only ever move the deadline earlier, so it can turn a violation into an advisory but never create one."
+    },
+    {
+     "depth": 0,
+     "text": "\"Did not play\" is NFL injury status and nothing else. Still listed Out or IR at kickoff = did not play; anything else = played."
+    },
+    {
+     "text": "A short lineup is judged at end of week, not at kickoff. An injured starter locks that slot the moment his game begins and nothing can be done; an empty slot stays fillable until the week's last kickoff. Before the week ends a short lineup is flagged as at risk: a possible violation that is still fixable, the same standing as an Out starter before his kickoff. It is booked only at end of week, as before."
+    },
+    {
+     "depth": 0,
+     "text": "Scope: every week, all season, no exceptions. Playoffs included, and it applies to a team with nothing left to play for"
+    },
+    {
+     "depth": 0,
+     "text": "One violation per week, however many starters were bad — the ladder counts illegal lineups."
+    },
+    {
+     "text": "Orphaned teams are exempt: the commissioner is caretaking, so there is no owner to penalize."
+    },
+    {
+     "depth": 0,
+     "text": "Immunity is retroactive and commissioner-granted."
+    }
+   ],
+   "left": 23
   },
   {
    "at": "s7-g4",
@@ -2327,7 +3390,14 @@ export const OFFICIAL=Object.freeze({
    "section": "7",
    "group": "Governance & Owner Conduct",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "depth": 0,
+     "text": "Offseason, before the FA Auction: there is no cap ceiling and no roster limit at all. Not a floor, not a ceiling, not 27, not 30/35. A team may sit far over $300K and carry any number of players. Compliance begins at auction start."
+    }
+   ],
+   "left": 3
   },
   {
    "at": "s7-g5",
@@ -2336,7 +3406,13 @@ export const OFFICIAL=Object.freeze({
    "section": "7",
    "group": "Governance & Owner Conduct",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "Ratified with the commissioner in place of the CC: an orphaned or locked-out team is caretaken by the commissioner, who sets a legal lineup each week and makes no discretionary moves — additions only where required to field a legal lineup."
+    }
+   ],
+   "left": 4
   },
   {
    "at": "s7-g6",
@@ -2345,7 +3421,13 @@ export const OFFICIAL=Object.freeze({
    "section": "7",
    "group": "Governance & Owner Conduct",
    "changed": null,
-   "retired": false
+   "retired": false,
+   "lines": [
+    {
+     "text": "The rule, ratifying that practice: MFL does not auto-apply Elias corrections. Scores and All-Play remain provisional until Thursday morning of the following week, at which point they are final. Corrections landing after that do not reopen a settled week."
+    }
+   ],
+   "left": 4
   }
  ],
  "cited": {

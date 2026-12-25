@@ -11,7 +11,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const LEAVE_OUT=Object.freeze([
- // newer: a later ruling says something else. draft: working notes about the rules document. date: the league calendar has the date.
+ // newer: a later ruling, or the official rule itself, says something else. draft: working notes about the rules document. date: the league calendar has the date.
  ['acquiring','today','The Expired Rookie Auction is smaller','wording'],
  ['acquiring','gotchas','Round 6 must be an IDP','newer'],
  ['acquiring','gotchas','Waiver bid groups are not','newer'],
@@ -21,10 +21,27 @@ export const LEAVE_OUT=Object.freeze([
  ['cutting','era_notes','The loaded-contract settlement dates to 2013','draft'],
  ['deadlines','timeline','Six rounds, 12 picks, live in Discord','newer'],
  ['deadlines','table','Round 6 must be an IDP','newer'],
+ // A trade that leaves a team over the cap is shown and may be accepted (September 28, 2026).
+ ['trades','today','The salary cap is a hard stop','newer'],
+ // A call-up is used by a scoring week, not an activation. The league does refuse a late or fourth restructure, and a restructure sheds no guaranteed money.
+ ['cutting','gotchas','A taxi player stays cap-free to cut through 3','newer'],
+ ['extending-restructuring','gotchas','Nothing in the software blocks an out-of-window','newer'],
+ ['extending-restructuring','today','A restructure shuffles money around','newer'],
+ ['deadlines','timeline','Up to 3 contracts per season','newer'],
  ['deadlines','numbers','Trade deadline','date'],
  ['deadlines','timeline','MFL stops accepting trades at','date'],
  ['deadlines','table','Trade deadline','date'],
 ]);
+/** Decisions a later ruling changed: [start of the title, what the page says in its place]. */
+export const CHANGED_LATER=Object.freeze([['Trades: the salary cap is a hard stop','Trades and the salary cap: changed by a later ruling, September 28, 2026']]);
+/** The year a topic's dates belong to, worked out from their weekdays ("Sun Sept 6"), or null when it gives none. The rules file writes no year. */
+export function datesYear(topic,near){
+ const found=[...JSON.stringify(topic).matchAll(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (\d{1,2})\b/g)];
+ if(!found.length)return null;
+ const fits=[near-1,near,near+1].filter(y=>found.every(([,day,month,d])=>new Date(month+' '+d+', '+y+' 12:00 UTC').toUTCString().startsWith(day)));
+ if(fits.length!==1)throw new Error('Rulebook: the dates in '+topic.title+' don’t all fall in one year.');
+ return fits[0];
+}
 /** Words that mean a line was written for whoever maintains the rules, or uses a term this league doesn't. */
 export const NOT_FOR_THE_PAGE=/\bcanon|\blots?\b|\bD1\b|\bworker\b|\bendpoint\b|#\d{2,}|\.(?:js|md|py)\b|§|discord\.com|DISCORD_/i;
 /** The one change made to rule text: American spelling. The words stay the same. */
@@ -74,12 +91,14 @@ export function buildRulebook(rules){
    gotchas:lines('gotchas'),history:lines('era_notes')};
   const seen=new Set();
   topic.rules=(t.cites??[]).map(c=>cleanTitle(c.title)).filter(x=>!seen.has(x)&&seen.add(x));
-  topic.leftOut=out;topic.calendarDates=t.live_trade_lock===true;
+  topic.leftOut=out;topic.datesYear=datesYear(topic,Number(rules.canon_date.slice(0,4)));topic.calendarDates=t.live_trade_lock===true;
   return topic;
  });
  const unused=LEAVE_OUT.filter((_,i)=>!used.has(i));
  if(unused.length)throw new Error('Rulebook: these left-out lines are no longer in the rules file, so check them again: '+unused.map(u=>u.slice(0,3).join(' / ')).join('; '));
- const changes=rules.changelog.map(c=>{const o=outcome(c);return o&&{date:c.date,...o,affects:c.affected.filter(a=>/^[A-FT]\d/.test(a)).map(a=>cleanTitle(a.replace(/^[A-Z][\d.a-z]*\.\s*/,''))),text:c.proposal.flatMap(p=>proposalText(p.html))};}).filter(Boolean);
+ const later=CHANGED_LATER.map(([start])=>rules.changelog.find(c=>c.title.startsWith(start)));
+ if(later.includes(undefined))throw new Error('Rulebook: a decision marked as changed later is no longer in the rules file, so check it again.');
+ const changes=rules.changelog.map(c=>{const o=outcome(c),at=later.indexOf(c);if(at>=0)return {date:c.date,title:CHANGED_LATER[at][1],result:o.result,vote:o.vote,affects:[],text:[]};return o&&{date:c.date,...o,affects:c.affected.filter(a=>/^[A-FT]\d/.test(a)).map(a=>cleanTitle(a.replace(/^[A-Z][\d.a-z]*\.\s*/,''))),text:c.proposal.flatMap(p=>proposalText(p.html))};}).filter(Boolean);
  const book=spelled({version:rules.version,textDate:rules.canon_date.slice(0,10),groups:rules.groups.map(g=>({id:g.key,title:g.title,blurb:g.blurb})),topics,questions:rules.quick.map(q=>({q:q.q,topic:q.topic})),changes});
  const bad=[];
  const walk=(v,at)=>{if(typeof v==='string'){if(NOT_FOR_THE_PAGE.test(v))bad.push(at+': '+v.slice(0,90));}else if(v&&typeof v==='object')for(const [k,x] of Object.entries(v))walk(x,at+'/'+k);};

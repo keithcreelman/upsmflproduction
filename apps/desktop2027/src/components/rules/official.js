@@ -74,7 +74,7 @@ const topicsFor=r=>RULEBOOK.topics.filter(t=>OFFICIAL.cited[t.id]?.includes(r.at
 const placeOf=r=>RULE_USED[r.at]?usedLink(RULE_USED[r.at]):h('span',{class:'muted'},'No page here uses it');
 export const RulePage=(r,heading,topicHref,sentence)=>h('article',{class:'ut-rule ru-page'},
  h('p',{class:'ru-crumb'},h('a',{class:'ulink',href:rulesHref},'All rules'),' › ',h('b',null,sectionLabel(r))),(heading.textContent=r.id+' · '+r.title,heading),
- h('section',{class:'ru-card is-rule'},h('div',{class:'ru-h'},Mark('rule'),h('span',{class:'muted'},changedLabel(r)),r.retired?Mark('earlier','Retired'):null),r.lines?.length?[RuleLines(r.lines,r.title),leftOut(r)]:h('p',null,NOT_COPIED)),
+ h('section',{class:'ru-card is-rule'},h('div',{class:'ru-h'},Mark('rule'),h('span',{class:'muted'},changedLabel(r)),r.retired?Mark('earlier','Retired'):null),r.lines?.length?[RuleLines(r.lines,r.title),leftOut(r)]:h('p',null,r.why??NOT_COPIED)),
  h('dl',{class:'lg-facts'},h('div',null,h('dt',null,'Where it’s used'),h('dd',null,placeOf(r))),
   topicsFor(r).length?h('div',null,h('dt',null,'Explained in'),h('dd',null,topicsFor(r).map((t,i)=>[i?', ':'',h('a',{class:'ulink',href:topicHref(t.id)},sentence(t.title))]))):null));
 /** Every rule the rulebook numbers, by section, with its recorded date and the page it's used on. */

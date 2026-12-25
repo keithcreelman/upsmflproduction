@@ -148,6 +148,7 @@ export const RULEBOOK=Object.freeze({
     "Lineup Submission"
    ],
    "leftOut": 0,
+   "datesYear": null,
    "calendarDates": false
   },
   {
@@ -250,6 +251,7 @@ export const RULEBOOK=Object.freeze({
     "Cap money rule"
    ],
    "leftOut": 0,
+   "datesYear": null,
    "calendarDates": false
   },
   {
@@ -335,6 +337,7 @@ export const RULEBOOK=Object.freeze({
     "Drop from Taxi"
    ],
    "leftOut": 0,
+   "datesYear": null,
    "calendarDates": false
   },
   {
@@ -447,6 +450,7 @@ export const RULEBOOK=Object.freeze({
     "New Owner Onboarding"
    ],
    "leftOut": 3,
+   "datesYear": null,
    "calendarDates": true
   },
   {
@@ -544,7 +548,6 @@ export const RULEBOOK=Object.freeze({
     "A restructure is the one thing that moves the penalty. TCV and the guarantee re-base to the years still remaining, so a restructured deal is cut against a smaller number.",
     "A cap-free cut on an evenly split contract really is $0. The settlement only bites when the deal was loaded.",
     "Two different sub-$5K rules get mixed up constantly. A 1-year contract under $5K is free to cut. A multi-year deal whose TOTAL is $4K or less costs $1K with 2+ years left and $0 in the final year. A 2-year deal at $4K a year totals $8K and gets the normal formula.",
-    "A taxi player stays cap-free to cut through 3 temporary call-ups. The 4th activation makes the promotion permanent and normal penalties apply from then on.",
     "Cut a player who was still under contract during the offseason and you cannot nominate or bid on him in that summer's auction. Tagged players are exempt.",
     "Players won in the Expired Rookie Auction cannot be cut at all until that summer's FA Auction closes.",
     "A player on IR keeps earning, so his cut penalty keeps shrinking while he sits.",
@@ -565,7 +568,8 @@ export const RULEBOOK=Object.freeze({
     "Annual Roll-Forward",
     "Calvin Johnson Rule Comp Pick Award"
    ],
-   "leftOut": 0,
+   "leftOut": 1,
+   "datesYear": null,
    "calendarDates": false
   },
   {
@@ -588,7 +592,6 @@ export const RULEBOOK=Object.freeze({
     "Trades go through immediately and nobody votes on them. Both teams need to be compliant straight away, or inside 24 hours. The commissioner only steps in for blatant collusion or a cap violation you could see from space.",
     "A three-team trade is proposed by one owner, the initiator, and both partners have to accept it in their Discord DM before anything moves. While it's still waiting, only the initiator can call it off (a partner just declines). The commissioner can also call it off, but has to give a reason, and all three teams are told. Once all three have accepted, it can't be canceled.",
     "When you accept a two-team offer, you accept exactly what was offered. Everything is re-checked at that moment: if a player or pick has moved, or cap money or an extension no longer fits the rules, the accept is refused instead of being adjusted.",
-    "The salary cap is a hard stop when a trade is accepted, two-team or three-team. If the numbers, worked out right then, would leave any team over the cap, the trade doesn't happen and you're told which team and by how much. Exactly at the cap is fine; a dollar over isn't. Nobody can override it, the commissioner included.",
     "Roster counts are only a heads-up. Before you confirm, you'll see each team's roster count after the trade, with a flag on any team over or under its limit. That flag isn't a ruling that the trade is legal, and MFL can still say no on its own."
    ],
    "numbers": [
@@ -672,7 +675,8 @@ export const RULEBOOK=Object.freeze({
     "In-season trade-and-extend",
     "Trade-away"
    ],
-   "leftOut": 0,
+   "leftOut": 1,
+   "datesYear": null,
    "calendarDates": true
   },
   {
@@ -694,7 +698,6 @@ export const RULEBOOK=Object.freeze({
     "First-round rookies carry a fourth-year option priced off the original year-three salary, and you have to call it by the September contract deadline of his last original-contract season. Exercising it doesn't use up his extension. You can still extend him afterwards off the option-year number, which is how a 1.01 ends up on your roster for six straight seasons.",
     "MYAC turns an auction win into a real contract. By the September deadline you declare it two or three years, split evenly or loaded, whichever suits your cap.",
     "MYM is the poor man's version: same salary, more years, no raise, never loaded. That's the entire mechanism, and it's deliberately boring.",
-    "A restructure shuffles money around inside a deal without adding a year, so you need at least two years left to have anything worth shuffling. Offseason through the September deadline only. AAV doesn't budge, but TCV, length and the guarantee all re-base onto the years that remain, which quietly makes him cheaper to cut later.",
     "One anti-cleverness rule: you can't drop a player and immediately re-sign him onto a multi-year deal. He has to clear a full waiver run first, unclaimed and open to all twelve teams, and his 14-day window starts over from scratch when you get him back."
    ],
    "numbers": [
@@ -761,7 +764,6 @@ export const RULEBOOK=Object.freeze({
     "Loaded extensions, loaded auction contracts and restructures all draw from the same 5-loaded-contract limit. Cutting or trading a loaded player reopens the slot immediately.",
     "The MYM 14-day clock does not reset on a trade. Acquire him on day 20 and there is no MYM.",
     "A restructure never re-averages AAV. AAV changes at an extension and nowhere else.",
-    "Nothing in the software blocks an out-of-window or 4th restructure. The window and the limit are enforced by the commissioner.",
     "A tagged player cannot be extended or given a MYM by anyone, including a team that trades for him."
    ],
    "history": [
@@ -776,7 +778,8 @@ export const RULEBOOK=Object.freeze({
     "Mid-Year Multi",
     "1st-Round Rookie Option Exercise"
    ],
-   "leftOut": 0,
+   "leftOut": 2,
+   "datesYear": null,
    "calendarDates": false
   },
   {
@@ -853,6 +856,7 @@ export const RULEBOOK=Object.freeze({
     "Tag — Defense / ST"
    ],
    "leftOut": 0,
+   "datesYear": null,
    "calendarDates": false
   },
   {
@@ -979,6 +983,7 @@ export const RULEBOOK=Object.freeze({
     "Expired Rookie Auction"
    ],
    "leftOut": 2,
+   "datesYear": null,
    "calendarDates": false
   },
   {
@@ -1149,7 +1154,7 @@ export const RULEBOOK=Object.freeze({
     {
      "when": "March through Sept 6",
      "what": "Restructure window",
-     "detail": "Up to 3 contracts per season, and only in this window. Nothing blocks you in the software, so staying inside the limit is on you."
+     "detail": null
     },
     {
      "when": "Thu April 23",
@@ -1252,7 +1257,8 @@ export const RULEBOOK=Object.freeze({
     "Missed Nomination / Extra Nomination fines",
     "Late Dues Fine — RETIRED"
    ],
-   "leftOut": 2,
+   "leftOut": 3,
+   "datesYear": 2026,
    "calendarDates": true
   },
   {
@@ -1312,6 +1318,7 @@ export const RULEBOOK=Object.freeze({
     "Blind Bid Waivers"
    ],
    "leftOut": 0,
+   "datesYear": null,
    "calendarDates": false
   },
   {
@@ -1359,6 +1366,7 @@ export const RULEBOOK=Object.freeze({
    ],
    "rules": [],
    "leftOut": 0,
+   "datesYear": null,
    "calendarDates": false
   },
   {
@@ -1420,6 +1428,7 @@ export const RULEBOOK=Object.freeze({
     "Free Agent Auction"
    ],
    "leftOut": 0,
+   "datesYear": null,
    "calendarDates": false
   }
  ],
@@ -1468,7 +1477,7 @@ export const RULEBOOK=Object.freeze({
  "changes": [
   {
    "date": "2026-09-25",
-   "title": "Trades: the salary cap is a hard stop at the accept; roster counts are a heads-up",
+   "title": "Trades and the salary cap: changed by a later ruling, September 28, 2026",
    "result": "Commissioner ruling",
    "vote": null,
    "affects": [],

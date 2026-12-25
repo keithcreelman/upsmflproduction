@@ -5,6 +5,7 @@ import {loadTools,runAxe,THEMES} from './harness.mjs';
 import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {seasonReplay} from '../../src/data/sim_league.js';
 import {franchiseById} from '../../src/data/sim_franchises.js';
+import {PAST_SEASONS} from '../../src/data/past_seasons.js';
 
 const tools=loadTools();
 const SIX=[['0001','0003'],['0002','0004'],['0005','0006'],['0007','0008'],['0009','0010'],['0011','0012']];
@@ -250,6 +251,10 @@ test('League transactions: real moves, filters, both sides of a trade and traded
       await pick('verified-move-team','0001');assert.equal(await rows.count(),1);
       // Read from the other side: this franchise sent the player and the salary, and received the pick.
       assert.match((await rows.first().innerText()).replace(/\s+/g,' '),/Trade with .* Received 2027 Round 4 pick \(.*\) Sent QB Sample Player With A Long Name \$6,000 in traded salary/);await clean();
+      // The same team by its owner this season: the same list, read from the same side.
+      const byTeam=await rows.first().innerText(),owner=await page.locator('#verified-move-owner option').evaluateAll(list=>list.slice(1).map(o=>[o.value,o.textContent]));assert.equal(owner.length,12);
+      await pick('verified-move-team','all');const mine=PAST_SEASONS.owners.find(o=>o.now==='0001').id;assert.ok(owner.some(([id])=>id===mine));
+      await pick('verified-move-owner',mine);assert.equal(await rows.count(),1);assert.equal(await rows.first().innerText(),byTeam);await clean();await pick('verified-move-owner','all');
       await pick('verified-move-team','all');await pick('verified-move-category','all');await page.locator('#verified-move-search').fill('long name');assert.equal(await rows.count(),3);
       await page.locator('#verified-move-search').fill('nobody at all');assert.equal(await count.innerText(),'No moves match these filters.');
       await page.getByRole('button',{name:'Traded picks',exact:true}).click();
