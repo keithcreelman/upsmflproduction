@@ -52,7 +52,8 @@ test('league statistics: unknown values sort last both ways, and best weeks keep
 });
 // ---------- trends, salaries, changed scores and columns ----------
 import {windows,least,changeLines,rising,nextSalary,FLOORS} from '../src/data/stat_trends.js';
-import {CHANGES,CHANGE_TYPES,changeEffects,changesFor,seedsUnmoved} from '../src/data/stat_corrections.js';
+import {ordered} from '../src/components/statistics/listing.js';
+import {CHANGES,CHANGE_TYPES,changeEffects,changesFor,seedsUnmoved,moveOf} from '../src/data/stat_corrections.js';
 import {USE,WAITING,filterChoices,withheldFilters} from '../src/data/statistics_columns.js';
 import {sameRules} from '../src/data/statistics_model.js';
 import {playerIndex} from '../src/data/player_index.js';
@@ -86,6 +87,14 @@ test('Stat corrections: every change is what MFL has now, and what it did is wor
  const added=find('Shaun Wade');assert.deepEqual([added.original,added.before.games,added.before.ppg,added.after.games],[null,0,null,1],'no score is not a zero');
  assert.ok(effects.filter(c=>c.week>index.regularThrough).every(c=>c.before===null&&c.after===null),'a playoff week never moves a regular-season figure');
  assert.ok(changesFor(index).has(by('Jaylen Warren').id));
+});
+test('Unknown is never a zero: a sum with a missing part, a player the box scores never list, and a score that was added',()=>{
+ const yards=USE.RB.find(c=>c.key==='u:yds'),carries=USE.RB.find(c=>c.key==='u:car');
+ assert.equal(yards.value({rush_yds:40,rec_yds:0},2),40,'a recorded zero counts');assert.equal(yards.value({rush_yds:40},2),null);assert.equal(carries.value({},2),null);assert.equal(carries.value({rush_att:8},0),null);
+ const back=index.players.find(p=>p.pos==='RB'&&p.games>=10),weeks={recent:[11,14],before:[1,10]},without={...book,seasons:{...book.seasons,[book.season]:{...book.seasons[book.season],players:book.seasons[book.season].players.filter(p=>String(p[0])!==back.id)}}};
+ const line=b=>changeLines({index,book:b,players:[back],windows:weeks})[0];assert.ok(Number.isFinite(line(book).recent.use));assert.deepEqual([line(without).before.use,line(without).recent.use,line(without).use],[null,null,null]);assert.ok(Number.isFinite(line(without).recent.ppg),'his points are still known');
+ assert.deepEqual([moveOf({original:null,revised:2.9}),moveOf({original:8,revised:7.5})],[2.9,-0.5]);
+ const order=ordered([{n:1,t:null},{n:1,t:3},{n:1,t:5}],[{key:'n',value:r=>r.n}],{key:'n',dir:'desc'},r=>r.t).map(r=>r.t);assert.deepEqual(order,[5,3,null],'an unknown tie goes last');
 });
 test('Stat corrections: no seed moved is worked out from results, All-Play and points for, and falls back to not verified',()=>{
  const effects=changeEffects(index,snapshot),week14=effects.filter(c=>c.week===14),started=week14.filter(c=>c.line?.started);

@@ -8,7 +8,7 @@ const playersIn=refs=>refs.filter(r=>r[0]==='p').map(r=>r.slice(1));
 /** What he did for one team from a week on: weeks on its active roster, starts, and the points he scored in those starts. Only the regular season. */
 function forTeam(p,franchiseId,index,from=1){
  let weeks=0,starts=0,points=0;
- p?.lineups.slice(0,index.regularThrough).forEach((l,i)=>{if(i+1<from||l?.franchiseId!==franchiseId)return;weeks++;if(l.started){starts++;points+=p.allWeeks[i]??0;}});
+ p?.lineups.slice(0,index.regularThrough).forEach((l,i)=>{if(i+1<from||l?.franchiseId!==franchiseId)return;weeks++;if(l.started){starts++;if(p.allWeeks[i]!==null)points+=p.allWeeks[i];}});
  return p?{weeks,starts,points:tenth(points)}:null;
 }
 const named=(snapshot,index,id)=>index.byId.get(id)??null;

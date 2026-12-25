@@ -21,7 +21,8 @@ const view={sort:{key:'points',dir:'desc'}},one=v=>v===null?none('—'):v.toFixe
 /** index and other: the two seasons over the same weeks. saved(): the Saved view menu. */
 export function SameWeeks({snapshot,index,other,full,book,franchiseId,stamp,redraw,saved}){
  const pos=filters.pos,who=groupWords(pos),weeks=index.to-index.from+1,span=weeksText(index.from,index.to),spot=POSITIONS.includes(pos),rules=sameRules(index.season,other.season);let shown=PAGE_SIZE;
- const rows=index.players.filter(p=>inPosition(p.pos,pos)&&p.games).map(p=>{const q=other.byId.get(p.id),then=q?.games?q:null;return {p,then,games:p.games,points:p.points,ppg:p.ppg,perWeek:p.points/weeks,oldGames:then?.games??0,oldPoints:then?.points??null,oldPpg:then?.ppg??null,oldRank:then?.pointsRank?.rank??null,change:then?p.ppg-then.ppg:null};});
+ // the other season's record is whole, so a player it has no score for played none of those weeks: a count, and his points stay unknown
+ const rows=index.players.filter(p=>inPosition(p.pos,pos)&&p.games).map(p=>{const q=other.byId.get(p.id),then=q?.games?q:null;return {p,then,games:p.games,points:p.points,ppg:p.ppg,perWeek:p.points/weeks,oldGames:then?then.games:0,oldPoints:then?.points??null,oldPpg:then?.ppg??null,oldRank:then?.pointsRank?.rank??null,change:then?p.ppg-then.ppg:null};});
  const enough=rows.filter(r=>r.games>=index.ppgMinimum),pool=(filters.minimum?enough:rows).filter(r=>matchesPlayer(r.p,filters.query)&&(filters.team==='all'||(filters.team==='free'?!r.p.franchiseId:r.p.franchiseId===filters.team)));
  const value=k=>k==='name'?r=>r.p.name??'':k==='team'?r=>r.p.franchiseId?franchiseById(r.p.franchiseId).name:null:r=>r[k];
  const ordered=()=>{const v=value(view.sort.key),sign=view.sort.dir==='desc'?-1:1;return [...pool].sort((a,b)=>{const x=v(a),y=v(b);if(x===null||y===null)return x===y?0:x===null?1:-1;return (typeof x==='string'?x.localeCompare(y):x-y)*sign||(b.points-a.points);});};

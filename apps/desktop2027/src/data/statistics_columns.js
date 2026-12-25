@@ -1,7 +1,8 @@
 // Which columns the research table opens with for each position, which football figures they are, and which ones have a place but no figures yet.
 // Pure data. A football figure comes from the saved box scores (statistics_model.js): per-game ones divide by NFL games, never by weeks with a UPS score.
 import {opportunities} from './statistics_model.js';
-const add=(...keys)=>t=>keys.reduce((a,k)=>a+(t[k]??0),0),each=(...keys)=>(t,games)=>games?add(...keys)(t)/games:null,part=(a,b,times=1)=>t=>t[b]?t[a]/t[b]*times:null;
+// A sum needs every one of its parts: a part the box score doesn't have makes the sum unknown.
+const add=(...keys)=>t=>keys.every(k=>Number.isFinite(t[k]))?keys.reduce((a,k)=>a+t[k],0):null,each=(...keys)=>(t,games)=>{const all=add(...keys)(t);return games&&all!==null?all/games:null;},part=(a,b,times=1)=>t=>t[b]?t[a]/t[b]*times:null;
 const col=(key,label,value,decimals=0,sub=null,name=label)=>Object.freeze({key:'u:'+key,label,sub,value,decimals,name});
 const TOUCHES=[col('car','Car/G',each('rush_att'),1),col('tgt','Tgt/G',each('targets'),1),col('yds','Yds',add('rush_yds','rec_yds'),0,null,'Yards'),col('td','TD',add('rush_tds','rec_tds'))];
 const TKL=col('tkl','Tackles',add('def_tackles_total'),0,'solo + asst'),SOLO=col('solo','Solo',add('def_tackles_solo')),SACK=col('sk','Sacks',add('def_sacks'),1),HITS=col('qbh','QB hits',add('def_qb_hits')),TFL=col('tfl','TFL',add('def_tfl')),FF=col('ff','FF',add('def_ff')),PD=col('pd','PD',add('def_pass_def')),INT=col('int','INT',add('def_ints'));

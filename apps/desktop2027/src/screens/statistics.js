@@ -1,6 +1,7 @@
 import {h} from '../lib/dom.js';
 import {Identity} from '../components/identity/identity.js';
 import {defineScreen} from '../core/tier.js';
+import {store} from '../core/store.js';
 import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
 import {Page,PageTitle,Note} from './shared.js';
 import {DataTable} from '../components/table/table.js';

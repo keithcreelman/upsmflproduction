@@ -18,7 +18,7 @@ import {bestWeeks,teamBests} from './lines.js';
 const view={record:'both',scope:'regular',pos:'all',seasons:'since',owner:null,games:{sort:{key:'points',dir:'desc'}},totals:{sort:{key:'points',dir:'desc'}},teams:{sort:{key:'started',dir:'desc'}},careers:{sort:{key:'points',dir:'desc'}}},TOP=10,TOTALS=25;
 const place=list=>list.map(r=>({...r,place:1+list.filter(x=>x.points>r.points).length}));
 const credit=x=>h('span',null,x.now?'Same owner as today’s '+x.now:'An owner no longer in UPS');
-const totalsOf=(p,{from,to})=>{let had=0,started=0;p.lineups.forEach((l,i)=>{if(!l?.franchiseId||i+1<from||i+1>to)return;const v=p.allWeeks[i]??0;had+=v;if(l.started)started+=v;});return {had,started};};
+const totalsOf=(p,{from,to})=>{let had=0,started=0;p.lineups.forEach((l,i)=>{if(!l?.franchiseId||i+1<from||i+1>to)return;const v=p.allWeeks[i];if(!Number.isFinite(v))return;had+=v;if(l.started)started+=v;});return {had,started};};
 export function Records({full:index,book,snapshot,franchiseId,redraw}){
  const season=view.seasons==='season'||!book;if(!periodWeeks(index,filters.period)||filters.period.kind==='games')filters.period={kind:'regular'};
  const positions=view.pos==='all'?FULL_POSITIONS:[view.pos],who=playerIn(snapshot,index),again=key=>v=>{view[key]=v;redraw('stats-record-'+key);},playoffs=!season&&view.scope==='playoffs';

@@ -148,7 +148,7 @@
  .st-page .st-tip :is(.linklike,label) { min-block-size:var(--ups-space-11); }
 }
 /* ===== The research table: group names above the columns, and the pick, the ranks and the player held still on a wide screen ===== */
-.st-page table.dt.st-research { --idw:auto; --pick:calc(var(--ups-space-9) + var(--ups-space-2)); --rank:var(--ups-space-11); min-width:100%; }
+.st-page table.dt.st-research { --idw:auto; min-width:100%; }
 .st-page table.dt.st-research thead tr.grp :is(th,td) { height:auto; padding-block:var(--ups-space-2); color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); white-space:nowrap; }
 .st-page table.dt.st-research thead tr.grp th .linklike { margin-inline-start:var(--ups-space-4); font-size:var(--ups-size-caption); }
 .st-page table.dt.st-research :is(th,td) { padding-inline:var(--ups-space-2); }
@@ -160,14 +160,14 @@
 .st-page table.dt.st-research td[data-column="name"] { font-weight:var(--ups-weight-semibold); }
 .st-page table.dt.st-research .player-name { display:inline-flex; gap:var(--ups-space-3); }
 @media (width >= 760px) {
- .st-page table.dt.st-research .st-hold { position:sticky; left:0; z-index:var(--ups-z-raised); min-width:var(--rank); max-width:var(--rank); width:var(--rank); }
+ .st-page table.dt.st-research .st-hold { position:sticky; left:0; z-index:var(--ups-z-raised); min-width:var(--ups-space-11); max-width:var(--ups-space-11); width:var(--ups-space-11); }
  .st-page table.dt.st-research thead .st-hold { z-index:var(--ups-z-inline-popover); }
- .st-page table.dt.st-research .st-hold.h0 { min-width:var(--pick); max-width:var(--pick); width:var(--pick); }
- .st-page table.dt.st-research .st-hold.h1 { left:var(--pick); }
- .st-page table.dt.st-research .st-hold.h2 { left:calc(var(--pick) + var(--rank)); }
- .st-page table.dt.st-research[data-held="1"] .id0 { left:var(--pick); }
- .st-page table.dt.st-research[data-held="2"] .id0 { left:calc(var(--pick) + var(--rank)); }
- .st-page table.dt.st-research[data-held="3"] .id0 { left:calc(var(--pick) + var(--rank) + var(--rank)); }
+ .st-page table.dt.st-research .st-hold.h0 { min-width:calc(var(--ups-space-9) + var(--ups-space-2)); max-width:calc(var(--ups-space-9) + var(--ups-space-2)); width:calc(var(--ups-space-9) + var(--ups-space-2)); }
+ .st-page table.dt.st-research .st-hold.h1 { left:calc(var(--ups-space-9) + var(--ups-space-2)); }
+ .st-page table.dt.st-research .st-hold.h2 { left:calc(var(--ups-space-9) + var(--ups-space-2) + var(--ups-space-11)); }
+ .st-page table.dt.st-research[data-held="1"] .id0 { left:calc(var(--ups-space-9) + var(--ups-space-2)); }
+ .st-page table.dt.st-research[data-held="2"] .id0 { left:calc(var(--ups-space-9) + var(--ups-space-2) + var(--ups-space-11)); }
+ .st-page table.dt.st-research[data-held="3"] .id0 { left:calc(var(--ups-space-9) + var(--ups-space-2) + var(--ups-space-11) + var(--ups-space-11)); }
 }
 .st-unit { display:block; color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); }
 .st-foot { display:flex; flex-wrap:wrap; gap:var(--ups-space-2) var(--ups-space-6); margin:0; }

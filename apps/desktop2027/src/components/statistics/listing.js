@@ -2,11 +2,11 @@
 import {h} from '../../lib/dom.js';
 import {Grid} from './grid.js';
 export const PAGE=25;
-/** Unknown values go last, whichever way the column is sorted. ties: a second value, highest first. */
+/** Unknown values go last, whichever way the column is sorted. ties: a second value, highest first and unknown last. */
 export function ordered(rows,columns,{key,dir},ties=null){
  const value=columns.find(c=>c.key===key)?.value;if(!value)return rows;
  const sign=dir==='desc'?-1:1;
- return [...rows].sort((a,b)=>{const x=value(a)??null,y=value(b)??null;if(x===null||y===null){if(x!==y)return x===null?1:-1;}else if(x!==y)return (typeof x==='string'?x.localeCompare(y):x-y)*sign;return ties?ties(b)-ties(a):0;});
+ return [...rows].sort((a,b)=>{const x=value(a)??null,y=value(b)??null;if(x===null||y===null){if(x!==y)return x===null?1:-1;}else if(x!==y)return (typeof x==='string'?x.localeCompare(y):x-y)*sign;if(!ties)return 0;const p=ties(a)??null,q=ties(b)??null;return p===null||q===null?(p===q?0:p===null?1:-1):q-p;});
 }
 /** columns: DataTable columns, plus value(row) where it can be sorted. place: a record that keeps {sort} while the page is open. extra: facts after the count. */
 export function Listing({caption,columns,rows,place,mine,page=PAGE,ties=null,tableClass='',empty='Nothing matches these choices.',extra=[],noun='rows'}){
