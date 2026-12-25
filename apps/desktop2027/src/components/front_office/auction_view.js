@@ -52,7 +52,7 @@ function Editor(d, { v, mode, usable, selected, onSelect, again, season }) {
     const r = result(), flat = r.kind === 'flat';
     out.replaceChildren(...[Checks(r.checks, 'fo-auction-checks'),
       r.total !== null && r.kind ? facts([['Salaries', SHAPES[r.kind], r.kind === 'front' ? 'The first year is above the average.' : r.kind === 'back' ? 'The first year is below the average.' : null], ['Total', money(r.total), `${moneyExact(price)} a year on average.`],
-        ['Guaranteed', r.guarantee.amount === null ? 'No 75% guarantee' : money(r.guarantee.amount), r.guarantee.why], win ? ['Contract after', r.status ? typeWords(r.status) : 'Not settled', r.status ? null : 'The rules don’t name the type for a rookie won at auction.'] : null]) : null,
+        ['Guaranteed', r.guarantee.amount === null ? 'No 75% guarantee' : money(r.guarantee.amount), r.guarantee.why], win ? ['Contract after', r.status ? typeWords(r.status) : 'Not settled'] : null]) : null,
       r.total !== null && !to.includes(null) ? table('His salary and your room by season', [['Season', 'l'], ...(win ? ['Salary now'] : []), win ? 'Salary after' : 'His salary', 'Room now', 'Room after'], to.map((x, i) => { const room = rooms[i], change = r.change[i];
         return [String(season + i), ...(win ? [i === 0 ? usd(price) : usd(0)] : []), h('b', null, usd(x)), room === undefined ? 'Not known' : words(room), room === undefined ? 'Not known' : h('b', null, words(add(room, -change)))]; }), { stack: true }) : null,
       h('p', { class: 'muted cap' }, win ? `Room is without your plan. Limits after ${season} are assumed.` : `Room is what “${d.book.plan.n}” leaves in ${season}. Limits after ${season} are assumed.`),

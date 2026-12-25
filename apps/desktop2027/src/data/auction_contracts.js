@@ -41,8 +41,8 @@ export function shapeOf(years){
  return years.every(v=>v===years[0])?{loaded:false,kind:'flat'}:{loaded:true,kind:years[0]>average?'front':years[0]<average?'back':null};
 }
 export const SHAPES=Object.freeze({flat:'Same every year',front:'Front-loaded',back:'Back-loaded'});
-/** The contract MFL would show afterward: the type stays, and a loaded one gets its ending. null for a rookie won at auction: the rules name no type for him, and the one on record (17521, September 2026) changed. */
-export const typeAfter=(status,kind)=>baseStatus(status)==='Rookie-FAA'?null:baseStatus(status)+(kind==='front'?'-FL':kind==='back'?'-BL':'');
+/** The contract MFL would show afterward: the type stays, a rookie's too (the league's own fix of September 2, 2026, after 17521 was written the day before), and a loaded one gets its ending. */
+export const typeAfter=(status,kind)=>baseStatus(status)+(kind==='front'?'-FL':kind==='back'?'-BL':'');
 /** What a cut would rest on: the guarantee, or for a small contract the flat charge the rules give it. */
 export const guaranteeWords=(total,first)=>total>4*LIMITS.step?{amount:guaranteeOf(total,first),why:'75% of the total.'}
  :{amount:null,flat:LIMITS.step,why:'A contract of '+moneyExact(4*LIMITS.step)+' or less has no 75% guarantee. Cutting him costs '+moneyExact(LIMITS.step)+' while two or more years are left, and nothing in his last year.'};

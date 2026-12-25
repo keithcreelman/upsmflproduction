@@ -15,7 +15,7 @@ test('every real auction contract of 2026 that the league recorded passes, with 
  const real=CONTRACT_LOG.rows.map(unpackRow).filter(r=>r.kind==='myac'&&!r.void);assert.equal(real.length,67);
  for(const r of real){
   const [price]=r.was.years,x=checkYears({price,schedule:r.now.years,held:held(),room:1e6,status:r.was.type,season:2026});
-  assert.equal(x.total,r.now.years.reduce((a,b)=>a+b,0),r.id);assert.equal(x.ok,true,r.id+' '+why(x));assert.equal(x.status,r.was.type==='Rookie-FAA'?null:r.now.type,r.id);
+  assert.equal(x.total,r.now.years.reduce((a,b)=>a+b,0),r.id);assert.equal(x.ok,true,r.id+' '+why(x));assert.equal(x.status,r.player==='17521'?'Rookie-FAA':r.now.type,r.id);
  }
 });
 test('the independent cases: loaded limit, 20% first year, whole total, no empty season',()=>{
