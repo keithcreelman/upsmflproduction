@@ -22,7 +22,7 @@ function stacked(table,at){
  for(const row of el.querySelectorAll('tbody tr'))[...row.children].forEach((c,i)=>{c.dataset.label=names[i];});
  return el;
 }
-function draw(n,at){
+export function draw(n,at){
  if(typeof n==='string')return n;
  let [,cls,...kids]=n;const tag=n[0]==='th'&&!n.slice(2).some(k=>typeof k!=='string'||k.trim())?'td':n[0]; // a blank corner cell is not a header
  if(tag==='br')return h('br');
@@ -30,7 +30,7 @@ function draw(n,at){
  if(tag==='graph')return graph(cls,kids[0]);
  if(tag==='axis')return svg('svg',{class:'rd-axis',width:'100%','aria-hidden':'true',focusable:'false'},cls.map(([x,label])=>svg('text',{x:x+'%',y:'75%','text-anchor':'middle'},label)));
  if(cls==='stack')return stacked(kids[0],at);
- if(cls==='pair'&&at.changed?.size)kids=kids.flatMap(k=>typeof k==='string'&&at.changed.has(k.trim())?[['span',0,k,['sup','changed','◆']]]:[k]);
+ if(cls==='pair'&&at.changed?.size)kids=kids.flatMap(k=>typeof k==='string'&&at.changed.has(k.trim())?[['span',0,k,['sup','changed','◆'],['span','sr-only',' MFL’s score changed after this issue']]]:[k]);
  const names=cls?cls.split(' '):[],span=names.map(c=>SPAN.exec(c)?.[1]).find(Boolean),shown=names.filter(c=>!SPAN.test(c)&&c!=='rowhead');
  const el=h(tag,{class:shown.length?shown.map(c=>['num','meta','sr-only'].includes(c)?c:'rd-'+c).join(' '):null,colspan:span??null,scope:tag==='th'?(names.includes('rowhead')?'row':'col'):null},kids.map(k=>draw(k,at)));
  return tag==='table'?h('div',{class:'rd-table',role:'region',tabindex:'0','aria-label':'Table '+(++at.table)+' in '+at.title},el):el;
@@ -50,7 +50,7 @@ function figures(body,at,changed){
  });
  close();return out;
 }
-const Changed=list=>h('p',{class:'rd-late'},h('b',null,'MFL score updated after this issue was published'),' · ',[...new Set(list.map(c=>c.week))].map(w=>'Week '+w+': '+list.filter(c=>c.week===w).map(c=>franchiseById(c.franchiseId).name+' '+c.was.toFixed(1)+' → '+c.now.toFixed(1)).join(', ')).join('. ')+'. The issue keeps the figures it was published with. ','Stat corrections aren’t on this site yet.');
+const Changed=list=>h('p',{class:'rd-late'},h('b',null,'MFL’s score changed after this issue'),' · ',[...new Set(list.map(c=>c.week))].map(w=>'Week '+w+': '+list.filter(c=>c.week===w).map(c=>franchiseById(c.franchiseId).name+' '+c.was.toFixed(1)+' → '+c.now.toFixed(1)).join(', ')).join('. ')+'. The issue keeps the figures it was published with. ','A list of score changes isn’t on this site yet.');
 const nameOf=i=>i.kind==='weekly'?'Week '+i.week:i.franchiseId?franchiseById(i.franchiseId).name:'Season forecast';
 const WEEK_STATE={final:'Final',on:'Live · not final',open:'Not played yet'};
 /** What League says now, beside an issue that never changes. */
@@ -72,7 +72,7 @@ export function IssueReader({issue,title,dates,older=null,newer=null,league}){
  const step=(i,label,arrow)=>i?h('a',{class:'lg-go rd-'+label.toLowerCase(),href:issueHref(i)},arrow==='‹'?h('span',{'aria-hidden':'true'},'‹ '):null,h('span',{class:'sr-only'},label+': '),nameOf(i)+(weekly?' · '+snapshotDateLabel(i.publishedOn):''),arrow==='›'?h('span',{'aria-hidden':'true'},' ›'):null):null;
  const later=step(newer,weekly?'Later':'Next','›')??(weekly&&issue.week<league.lastWeek?h('span',{class:'muted'},'Week '+(issue.week+1)+' · not yet published'):h('span'));
  const contents=h('nav',{class:'rd-contents','aria-label':'In this issue'},h('h3',null,'In this issue'),h('ol',null,buttons.map(b=>h('li',null,b))),h('p',{class:'muted cap'},issue.readMinutes+' min read'));
- return h('article',{class:'rd-page','aria-labelledby':'center-heading'},
+ return h('article',{class:'rd-issue','aria-labelledby':'center-heading'},
   h('div',{class:'rd-head'},h('p',{class:'cf-kick rd-kicker'},a.kicker),h('h2',{class:'lg-headline',id:'center-heading',tabindex:'-1'},title),h('p',{class:'center-dek'},a.dek),h('p',{class:'cf-by'},dates,' ',Mark('editorial'),h('span',null,' official results live in League')),a.desk?h('p',{class:'muted cap'},a.desk):null,
    weekly?null:Note('Rosters, ranks and odds are from the day this was published, not today.'),
    a.facts.length?h('dl',{class:'rd-facts'},a.facts.map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v)))):null),

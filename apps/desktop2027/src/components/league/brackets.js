@@ -11,7 +11,8 @@ import {currentView,firstRoundPlaces} from '../game_day/playoffs/model.js';
 import {RANK} from '../../data/playoffs_rules.js';
 import {sectionHref} from '../kit/kit.js';
 import {Mark,Ruled,pairs,go,Callout} from './parts.js';
-import {savedLabel,accuracyText} from './forecast_history.js';
+import {savedLabel,weeksKnown} from './forecast_history.js';
+import {ruleHref} from '../rules/official.js';
 import {bothSides,bracketGames,pathOf,firstRoundHolder,picksDecided,currentWeek,isFinal,weekState,fname} from './season_model.js';
 const team=id=>FranchiseCell({franchise:franchiseById(id)});
 const line=(s,key,bye)=>s.pending?h('div',{class:'bk-row bk-tbd'},h('span',{class:'bk-seed'}),h('span',null,s.pending)):
@@ -64,7 +65,7 @@ export function DraftImplications(snapshot,viewingId){
   mine.length?Ruled({caption:'Picks the Hawktuah Bowl teams play for',head:['Hawktuah team','Picks at stake now',{label:year+' 1st held by',sub:'MFL future picks, '+snapshotDateLabel(snapshot.draft?.snapshotDate??snapshot.snapshotDate)},'Status'],
    rows:mine.map(r=>({cls:r.holder===viewingId?'mine':null,cells:[{node:h('span',{class:'lg-with'},team(r.franchiseId),h('small',null,r.seed)),head:true},slots(r.picks),r.holder==null?'Not recorded':r.holder===r.franchiseId?'Own pick':team(r.holder),h('span',null,Mark('projected'),' ',r.state==='settled'?'place settled · order not recorded yet':'official order not recorded yet')]}))}):null,
   h('p',{class:'muted cap'},'Championship teams play for 1.07–1.12. Placement games are named by place; MFL’s own labels for them aren’t league names. ',go('How the Hawktuah Bowl order is set','rules-help/standings')),
-  h('details',{class:'po-how'},h('summary',null,'What each last game decides, in both brackets'),DataTable({caption:year+' first-round picks decided by the brackets',tableClass:'dt-text',rows,columns:[
+  h('details',{class:'po-how'},h('summary',null,'What each last game decides, in both brackets'),h('p',{class:'muted cap'},Mark('rule'),' ',h('a',{class:'ulink',href:ruleHref('s1-a1')},'A1 · Rookie Draft'),', draft order for Rounds 1 to 5: each finish in the brackets has its pick.'),DataTable({caption:year+' first-round picks decided by the brackets',tableClass:'dt-text',rows,columns:[
    {key:'game',label:'Game',id0:true},{key:'week',label:'Week',render:r=>'Week '+r.week},
    {key:'picks',label:'Picks at stake',render:r=>'Winner '+r.winner+' · loser '+r.loser},
    {key:'teams',label:'Teams, and who holds their '+year+' first-round pick',render:r=>h('ul',{class:'bk-holders'},r.teams.map(t=>h('li',null,t.pending??h('span',null,h('b',null,fname(t.id)),t.holder==null?' · holder not recorded':t.holder===t.id?' · own pick':' · held by '+fname(t.holder),t.result?' · projected '+(t.result==='W'?r.winner:r.loser):null))))},
@@ -77,11 +78,11 @@ const outlines=()=>h('p',{class:'muted cap'},'Pairings and scores are MFL’s. A
 const ROUNDS=['Round 1','Semifinals','Finals'];
 /** The one forecast's facts. The saved one is history: the page says when it was made and never shows its chances as today's. */
 function ForecastRail(snapshot,forecasts){
- const last=forecasts?.saved.at(-1),week=currentWeek(snapshot),made=snapshot.seeds?.rows?.length===12?new Set(snapshot.seeds.rows.slice(0,6).map(r=>r.franchiseId)):null;
+ const last=forecasts?.saved.at(-1),week=currentWeek(snapshot);
  return h('aside',{class:'hp bk-forecast'},h('h3',null,'Forecast ',Mark('simulated')),h('p',{class:'muted'},'The one forecast used by Home, Game Day, League, franchise pages and UPS Center. ',last?'No current forecast yet; the latest one is kept as history.':'None is saved in this copy.'),
   last?[pairs([['Latest forecast',savedLabel(last)+' · past, not current'],['Calculated',dateTimeLabel(Date.parse(last.madeAt))],['Model version','Not recorded'],['Model','UPS season simulation · '+last.runs.toLocaleString('en-US')+' seasons'],['Rules used','UPS scoring, schedule and seeding steps'],['Ties no rule settles','Equal chances'],
-    ['Historical check','Preseason replay '+forecasts.replay.from+'–'+forecasts.replay.to+': '+forecasts.replay.inRange+' of '+forecasts.replay.teamSeasons+' team seasons inside the likely range'],['In-season accuracy',accuracyText(last,made)??'Not verified']]),
-   Callout('note','Title, seed and Hawktuah Bowl chances aren’t shown as current: the '+savedLabel(last)+' forecast was made before the results since then'+(week>(last.through??0)+1?' (it is now Week '+week+')':'')+'. It stays in Forecast history with its date. A current forecast returns once it has been checked.')]:null,
+    ['Historical check','Preseason replay '+forecasts.replay.from+'–'+forecasts.replay.to+': '+forecasts.replay.inRange+' of '+forecasts.replay.teamSeasons+' team seasons inside the likely range'],['In-season accuracy','Not verified']]),
+   Callout('note','Title, seed and Hawktuah Bowl chances aren’t shown as current: the '+savedLabel(last)+' forecast was made before the results since then'+(week>weeksKnown(last)+1?' (it is now Week '+week+')':'')+'. It stays in Forecast history with its date. A current forecast returns once it has been checked.')]:null,
   h('div',{class:'fv-go'},h('button',{type:'button',class:'ubtn sm',disabled:true},'What-if scenarios · later'),last?h('a',{class:'ubtn sm',href:sectionHref('league','Standings')+'/forecast-history'},'Forecast history ›'):null));
 }
 /** League › Standings › Playoff picture: where the race stands, both brackets, the picks they decide and what is known about the forecast. */

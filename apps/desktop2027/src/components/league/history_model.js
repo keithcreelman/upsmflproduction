@@ -81,6 +81,12 @@ export function rivalries(history,ownerId,era=ERAS[0]){
  return [...out.values()].map(r=>{const total=add(r.regular,r.playoff);return {...r,total,count:sum(total),seasons:[...new Set(r.games.map(g=>g.season))],mine:[...new Set(r.games.map(g=>g.mine))],theirs:[...new Set(r.games.map(g=>g.theirs))]};})
   .sort((a,b)=>b.count-a.count||b.games.at(-1).season-a.games.at(-1).season);
 }
+/** Games against a team whose owner that season is still being confirmed. They are in nobody's series: [{season, team, count}]. */
+export function heldGames(history,ownerId,era=ERAS[0]){
+ if(ownerOf(history,ownerId).unsettled)return [];
+ return eraSeasons(history,era).flatMap(s=>{const mine=s.rows.find(r=>r.owner===ownerId);if(!mine)return [];
+  return s.rows.filter(r=>ownerOf(history,r.owner).unsettled).flatMap(r=>{const met=g=>g.includes(mine.id)&&g.includes(r.id),count=[...(s.pairings??[]),...s.playoffs].map(g=>g.slice(1,3)).filter(met).length;return count?[{season:s.season,team:teamLabel(r),count}]:[];});});
+}
 export const pairedSeasons=(history,era=ERAS[0])=>eraSeasons(history,era).filter(s=>s.pairings).map(s=>s.season);
 /** "2012 and 2020–2025" */
 export function yearsText(years){

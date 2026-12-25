@@ -16,7 +16,7 @@ const MONTHS=['January','February','March','April','May','June','July','August',
 const WEEK_OF={playoffs1:1,playoffs2:2,finals:3},HOURS_48=48*36e5;
 const SOURCE={tagDeadline:'League calendar',rookieDraft:'League calendar',playoffs1:'League calendar and MFL’s bracket',playoffs2:'League calendar and MFL’s bracket',finals:'League calendar and MFL’s bracket'};
 const LONG={offseasonOpens:'Offseason opens',playoffs1:'Round 1 begins (Week 15)',playoffs2:'Semifinals and 5th-place games (Week 16)',finals:'Finals and 3rd-place games (Week 17)'};
-const PLAYOFF_EVENT={playoffs1:'Round 1',playoffs2:'Semifinals',finals:'Finals'};
+const shared=k=>EVENT_NAMES[k].split(' · ')[0],PLAYOFF_EVENT={playoffs1:'Round 1',playoffs2:shared('playoffs2'),finals:shared('finals')};
 /** The offseason openings the league has set, as calendar rows. Opening the offseason opens no kind of move by itself. */
 export const openings=calendar=>Object.entries(OPENINGS).filter(([y])=>calendar.rows.some(r=>r.season===Number(y))).map(([y,o])=>({season:Number(y),key:'offseasonOpens',basis:'set',start:o.day,end:null,time:o.time}));
 const longName=r=>r.key==='offseasonOpens'?r.season+' offseason opens':LONG[r.key]??EVENT_NAMES[r.key];

@@ -1,11 +1,12 @@
 // League › History against the league's own records. Owner names are read from the ownership register at test time; none is written here.
 // Expected answers come from the register, MFL's saved standings and arithmetic done again below, never from the code under test.
+import {shownOwnerName} from '../scripts/lib/owner_names.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {APP} from './lib/files.mjs';
 import {readLeagueHistory,readLeagueHistorySources,leagueHistoryFrom,FRANCHISES} from '../scripts/lib/league_history_snapshot.mjs';
 import {plainTeamName,isHeld} from '../scripts/lib/ownership_register.mjs';
-import {ERAS,HELD_TEAM,careers,champions,titleCounts,records,rivalries,divisionSeasons,divisionCycle,cycleStarts,cycleStart,finalTable,seasonOf,searchOwners,yearsText,pairedSeasons,allPlay} from '../src/components/league/history_model.js';
+import {ERAS,HELD_TEAM,careers,champions,titleCounts,records,rivalries,heldGames,divisionSeasons,divisionCycle,cycleStarts,cycleStart,finalTable,seasonOf,searchOwners,yearsText,pairedSeasons,allPlay} from '../src/components/league/history_model.js';
 import {forecastsFrom,readForecastSources} from '../scripts/lib/forecast_snapshot.mjs';
 import {LEAGUE_REPORTS,LEAGUE_TRACKERS} from '../src/data/reports.js';
 import {PAST_SEASONS} from '../src/data/past_seasons.js';
@@ -18,7 +19,7 @@ import {finishRows,finishText} from '../src/components/league/final_standings.js
 import {currentView} from '../src/components/game_day/playoffs/model.js';
 import {readPlayoffHistory} from '../scripts/lib/playoffs_history_snapshot.mjs';
 import {league} from './lib/playoffs_league.mjs';
-const raw=readLeagueHistorySources(APP),H=leagueHistoryFrom(raw,2026),alias=raw.register.owner_aliases,person=n=>alias[n]??n;
+const raw=readLeagueHistorySources(APP),H=leagueHistoryFrom(raw,2026),alias=raw.register.owner_aliases,person=n=>shownOwnerName(alias[n]??n,alias);
 const reg=new Map(raw.register.rows.map(r=>[r.season+'|'+r.franchise_id,r])),nameOf=id=>H.owners.find(o=>o.id===id).name,copy=v=>JSON.parse(JSON.stringify(v));
 // Seasons whose owner the commissioner is still settling: written out here on purpose, so the page can't widen the list by itself.
 const open=(year,id)=>id==='0002'&&year===2018,heldBy=(year,id)=>open(year,id)?null:person(reg.get(year+'|'+id).owner);
@@ -149,6 +150,15 @@ test('the history pages without names show no owner’s name anywhere, and with 
  const names=[...new Set(H.owners.filter(o=>o.name).map(o=>o.name))];
  for(const view of HISTORY_VIEWS)for(const era of ERAS)onPage(()=>{document.documentElement={classList:{contains:name=>name==='ups-theme-dark'},dataset:{}};const draw=history=>read(LeagueHistory({history,view,me:'0008',state:{era},set(){},next:'In progress'}));const bare=draw(PAST_SEASONS);for(const n of names)assert.ok(!bare.includes(n),view);assert.doesNotMatch(bare,/\bnull\b|undefined|native code/,view);if(['Champions','Owner careers','Records'].includes(view))assert.ok(names.some(n=>draw(H).includes(n)),view);});
 });
+test('a ruling can pick another recorded name for the screen, for that owner only',()=>{
+ const changed=H.owners.filter(o=>o.name&&Object.hasOwn(alias,o.name));assert.equal(changed.length,1);assert.equal(shownOwnerName('Pat Example',alias),'Pat Example');
+ assert.ok(H.owners.every(o=>o.name!==alias[changed[0].name]),'the other form isn’t shown');assert.throws(()=>shownOwnerName(alias[changed[0].name],{}),/refused/);
+});
+test('the games a rivalry leaves out while an owner is being confirmed are said',()=>{
+ const season=seasonOf(H,2018),mine=season.rows.filter(r=>r.id!=='0002').map(r=>[r.owner,season.playoffs.filter(g=>g.includes(r.id)&&g.includes('0002')).length]);
+ for(const [owner,count] of mine)assert.deepEqual(heldGames(H,owner).map(x=>[x.season,x.count]),count?[[2018,count]]:[]);assert.ok(mine.some(([,n])=>n));assert.deepEqual(heldGames(H,'u0002'),[]);
+ const met=mine.find(([,n])=>n)[0];for(const h of [H,PAST_SEASONS])onPage(()=>{document.documentElement={classList:{contains:()=>true},dataset:{}};assert.match(read(LeagueHistory({history:h,view:'Rivalries',me:'0008',state:{rival:met},set(){},next:'In progress'})),/Owner being confirmed: [^.]+, 2018\. \d+ recorded games? against that team/);});
+});
 test('seasons whose owner is still being confirmed show the franchise, name nobody and count toward nobody',()=>{
  const named=[person(reg.get('2018|0002').owner)];
  for(const h of [H,PAST_SEASONS]){const rows=h.seasons.flatMap(s=>s.rows.filter(r=>r.owner==='u0002').map(r=>[s.season,r.id]));assert.deepEqual(rows,[[2018,'0002']]);
@@ -156,7 +166,7 @@ test('seasons whose owner is still being confirmed show the franchise, name nobo
  // the names the register holds for those seasons are credited only with their other seasons
  for(const n of new Set(named)){const c=careers(H).find(c=>c.owner.name===n),want=raw.register.rows.filter(r=>person(r.owner)===n&&r.season<=2025&&!open(r.season,r.franchise_id)).map(r=>r.season).sort();assert.deepEqual((c?.rows??[]).map(r=>r.season).sort(),want,'years only');}
  for(const h of [H,PAST_SEASONS])for(const season of [2018])onPage(()=>{document.documentElement={classList:{contains:()=>true},dataset:{}};const text=read(LeagueHistory({history:h,view:'Season archive',me:'0008',state:{season},set(){},next:'In progress'}));
-  assert.match(text,/Owner being confirmed/);assert.ok(text.includes(seasonOf(h,season).rows.find(r=>r.id==='0002').team));assert.ok(!text.includes(named[0]),'no name for that team');});
+  assert.match(text,/Owner being confirmed/);assert.equal(text.split('Provisional · ownership not yet verified').length-1,1,'only that team');assert.ok(text.includes(seasonOf(h,season).rows.find(r=>r.id==='0002').team));assert.ok(!text.includes(named[0]),'no name for that team');});
  // every season around it is settled and reads as the register has it
  for(const [y,id] of [[2017,'0002'],[2019,'0002'],[2017,'0005'],[2018,'0005'],[2019,'0005']])assert.equal(nameOf(seasonOf(H,y).rows.find(r=>r.id===id).owner),person(reg.get(y+'|'+id).owner),y+' '+id);
 });

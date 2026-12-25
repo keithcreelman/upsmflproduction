@@ -9,6 +9,7 @@ import {ownershipFrom,plainTeamName} from './ownership_register.mjs';
 import {HELD_TEAM} from '../../src/components/league/history_model.js';
 import {HISTORY_SOURCES,FIRST_SEASON} from './playoffs_history_snapshot.mjs';
 import {isUnsettled,unsettledOwner} from './unsettled_owners.mjs';
+import {shownOwnerName} from './owner_names.mjs';
 import {readForecasts} from './forecast_snapshot.mjs';
 export const LEAGUE_HISTORY_PATH='js/data/league_history.js';
 /** MFL's saved standings for each season, by the hash of its content. */
@@ -25,12 +26,12 @@ export function allPlayOf(scores){
 }
 /** raw: {register, standings:{year}, scores:{year}, allPlay, games, finishes, seeds}; season: the one being played now. */
 export function leagueHistoryFrom(raw,season){
- const own=ownershipFrom(raw.register,season),alias=raw.register.owner_aliases??{},person=n=>Object.hasOwn(alias,n)?alias[n]:n;
+ const own=ownershipFrom(raw.register,season),alias=raw.register.owner_aliases??{},person=n=>Object.hasOwn(alias,n)?alias[n]:n,shown=name=>shownOwnerName(name,alias);
  const held=new Map(raw.register.rows.map(r=>[r.season+'|'+r.franchise_id,r])),owners=[],byName=new Map();
  const ownerOf=(year,id)=>{
   const row=held.get(year+'|'+id)??refuse('no owner on record for '+year+' '+id),name=person(row.owner);
   if(isUnsettled(year,id)){const open=unsettledOwner(id);if(!owners.some(o=>o.id===open.id))owners.push(open);return open.id;}
-  if(!byName.has(name)){byName.set(name,'o'+String(byName.size+1).padStart(2,'0'));owners.push({id:byName.get(name),name,now:own.todaysTeam(year,id)});}
+  if(!byName.has(name)){byName.set(name,'o'+String(byName.size+1).padStart(2,'0'));owners.push({id:byName.get(name),name:shown(name),now:own.todaysTeam(year,id)});}
   return byName.get(name);
  };
  const seasons=[];

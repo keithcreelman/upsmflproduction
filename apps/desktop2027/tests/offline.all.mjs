@@ -36,6 +36,7 @@ import './league.check.mjs';
 
 import './utilities.check.mjs';
 import './rules_help.check.mjs';
+import './style_names.check.mjs';
 
 import './standings_candidate.check.mjs';
 

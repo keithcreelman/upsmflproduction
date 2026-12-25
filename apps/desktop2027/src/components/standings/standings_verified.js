@@ -40,7 +40,7 @@ const COLUMNS={
   divisionRecord:{key:'divisionRecord',label:'Div. record',num:true,render:r=>r.detail?record(r.detail.divisionWins,r.detail.divisionLosses,r.detail.divisionTies):null},
   allPlay:{key:'allPlayWins',label:'All-Play',num:true,sortable:true,render:r=>record(r.allPlayWins,r.allPlayLosses,r.allPlayTies)},
   allPlayPct:{key:'allPlayPct',label:'All-Play %',num:true,sortable:true,render:r=>h('b',null,share(r.allPlayPct))},
-  pointsFor:{key:'pointsFor',label:'Points scored',num:true,sortable:true,render:r=>r.changed?[points(r.pointsFor),h('sup',{class:'lg-changed','aria-hidden':'true'},'◆'),h('span',{class:'sr-only'},' MFL score updated')]:points(r.pointsFor)},
+  pointsFor:{key:'pointsFor',label:'Points scored',num:true,sortable:true,render:r=>r.changed?[points(r.pointsFor),h('sup',{class:'lg-changed','aria-hidden':'true'},'◆'),h('span',{class:'sr-only'},' MFL’s score changed after an issue printed it')]:points(r.pointsFor)},
   perWeek:{key:'perWeek',label:'Pts / week',num:true,sortable:true,render:r=>points(r.perWeek)},
   pointsAgainst:{key:'pointsAgainst',label:'Avg opponent',sub:'per matchup',num:true,sortable:true,render:r=>points(r.pointsAgainst)},
   totalAgainst:{key:'totalAgainst',label:'Points against',sub:'every matchup',num:true,sortable:true,render:r=>points(r.totalAgainst)},
@@ -59,8 +59,8 @@ export function resultsHeld(snapshot,changes){
   return allGames(snapshot).filter(g=>changes.some(c=>c.week===g.week&&[g.franchiseA,g.franchiseB].includes(c.franchiseId))).every(g=>Math.sign(before(g,g.franchiseA)-before(g,g.franchiseB))===Math.sign(pointsOf(g,g.franchiseA)-pointsOf(g,g.franchiseB)));
 }
 const signed=n=>(n>0?'+':'−')+Math.abs(n).toFixed(1);
-const ScoreNote=(snapshot,changes)=>h('p',{class:'rd-late'},h('b',null,'MFL score updated'),' · ',[...new Set(changes.map(c=>c.week))].map(w=>'Week '+w+' scores for '+changes.filter(c=>c.week===w).map(c=>fname(c.franchiseId)+' ('+signed(c.now-c.was)+')').join(', ')).join('; ')+' changed after UPS Center first published them.'+(resultsHeld(snapshot,changes)?' No game’s result changed.':'')+' ','Stat corrections aren’t on this site yet.');
-const STEP={overall:'overall record',points_for:'points scored',head_to_head:'their games against each other',bye_requires_division_title:'a bye needs a division title',division_winner_in_field:'division winners keep a place in the top six'};
+const ScoreNote=(snapshot,changes)=>h('p',{class:'rd-late'},h('b',null,'MFL’s score changed after an issue printed it'),' · ',[...new Set(changes.map(c=>c.week))].map(w=>'Week '+w+' scores for '+changes.filter(c=>c.week===w).map(c=>fname(c.franchiseId)+' ('+signed(c.now-c.was)+')').join(', ')).join('; ')+' changed after UPS Center first published them.'+(resultsHeld(snapshot,changes)?' No game’s result changed.':'')+' ','A list of score changes isn’t on this site yet.');
+const STEP={points_for:'points scored',head_to_head:'their games against each other',bye_requires_division_title:'a bye needs a division title',division_winner_in_field:'division winners keep a place in the top six'};
 /** The seeding steps in plain words, with this season's teams in them. The steps are the league's own (docs/league_context_v1.md, section F.1); where they stop, this stops. */
 export function WhyThisOrder(rows,season){
   const place=p=>rows.filter(r=>r.detail.place===p),list=xs=>xs.map(r=>fname(r.franchiseId)+' '+share(r.allPlayPct)).join(', '),beyond=rows.filter(r=>r.detail.belowBecause&&r.detail.belowBecause!=='all_play'),low=rows.filter(r=>r.order>2&&r.order<=6&&r.detail.divisionRank===1).at(-1);
@@ -69,7 +69,7 @@ export function WhyThisOrder(rows,season){
     h('li',null,h('b',null,'Wild cards: '),'the best All-Play % among teams that did not win a division ('+list(place('wildCard'))+'). Then points scored, head-to-head, power rank, coin flip.'),
     h('li',null,h('b',null,'Seeds 3 to 6: '),'by All-Play %, then points scored. Winning a division gives no priority here'+(low?', so '+fname(low.franchiseId)+' ('+share(low.allPlayPct)+') is seed '+low.seed:'')+'.'),
     h('li',null,h('b',null,'Division winners: '),'record, division record, head-to-head, points scored, All-Play, power rank, coin flip.'),
-    h('li',null,h('b',null,'H1 to H6: '),'the other six teams by All-Play %, then overall record. This is how the site has always listed them; no league rule was found for it.')),
+    h('li',null,h('b',null,'H1 to H6: '),'the other six teams by All-Play %, then points scored.')),
     beyond.length?h('ul',{class:'lg-steps'},beyond.map(r=>h('li',null,h('b',null,fname(r.franchiseId)+' ('+r.seed+'): '),'placed by '+STEP[r.detail.belowBecause]+'.'))):said('In '+season+', All-Play % settled every place. No tiebreaker was needed.'),
     said('All-Play and points scored are regular-season figures. If a tie reaches a step the rules don’t settle, the seed shows ',h('b',null,'Unresolved · commissioner ruling'),'. Nothing is guessed.'));
 }
@@ -92,6 +92,13 @@ export function ColumnChoice({more,open,onMore,onOpen}){
   return h('details',{class:'lg-columns',open,on:{toggle:e=>onOpen(e.currentTarget.open),keydown:e=>{if(e.key==='Escape'&&e.currentTarget.open){e.currentTarget.open=false;e.currentTarget.querySelector('summary').focus();}}}},h('summary',{class:'ubtn sm'},'Columns ',h('small',null,more?'2 more shown':'2 optional')),h('div',null,h('label',{for:'lg-morecols'},box,' Points against and average margin')));
 }
 /** view is one of STANDINGS_VIEWS. more shows the two optional columns; mode is what Weekly shows; forecasts are the season's saved ones, or null. */
+/** A phone shows the seed, the team and its points side by side, with the other columns after them. The table is drawn again if the window crosses that width. */
+const PHONE_UNDER=600;
+function onEitherWidth(draw){
+  const query=typeof matchMedia==='function'?matchMedia('(width < '+PHONE_UNDER+'px)'):null,host=h('div',null,draw(Boolean(query?.matches)));
+  const again=()=>host.isConnected?host.replaceChildren(draw(query.matches)):query.removeEventListener('change',again);
+  query?.addEventListener('change',again);return host;
+}
 export function VerifiedStandings(snapshot,viewingId,{view='Overall',more=false,mode,forecasts=null}={}){
   const changes=scoreChanges(snapshot),rows=seasonRows(snapshot).map(r=>({...r,changed:changes.some(c=>c.franchiseId===r.franchiseId)})),ranked=Boolean(snapshot.seeds),detail=ranked&&rows.every(r=>r.detail),through=snapshot.throughWeek,mineKey=r=>r.franchiseId===viewingId,C=COLUMNS,team=C.team(snapshot,viewingId);
   const extra=more?[C.totalAgainst,C.margin]:[],games=['Playoff picture','Brackets'].includes(view);
@@ -107,9 +114,10 @@ export function VerifiedStandings(snapshot,viewingId,{view='Overall',more=false,
   }else if(view==='All-Play')content.push(DataTable({caption:'All-Play standings',mineKey,rows:rows.slice().sort((a,b)=>a.allPlayRank-b.allPlayRank),
     columns:[C.allPlayRank(rows),team,C.allPlay,C.allPlayPct,C.move,C.recordRank(rows),C.record,C.perWeek,...(ranked?[C.order]:[])]}),h('div',{class:'lg-explain'},Calculated(rows,through,snapshot.season)));
   else content.push(ranked?h('p',{class:'lg-orders'},'Three separate orders'):said('Teams are in franchise order. This is not a playoff ranking.'),
-      DataTable({caption:'Overall standings',tableClass:'lg-overall',rows,mineKey,
+      onEitherWidth(narrow=>DataTable({caption:'Overall standings',tableClass:'lg-overall',rows,mineKey,
         grouping:ranked?{groups:SIDES,key:r=>r.order<=6?SIDES[0]:SIDES[1],collapsed:new Set(),note:g=>h('span',{class:'lg-groupnote'},g===SIDES[0]?'seeds 1–6 from MFL’s bracket':'H1–H6 from MFL’s bracket',' ',Mark('official'),g===SIDES[0]?null:' plays for picks 1.01–1.06')}:undefined,
-        columns:[...(ranked?[C.order]:[]),C.recordRank(rows),C.allPlayRank(rows),team,...(detail?[C.division]:[]),C.record,...(detail?[C.divisionRecord]:[]),C.allPlay,C.allPlayPct,C.pointsFor,C.perWeek,C.pointsAgainst,...extra,C.move,...(detail?[C.status]:[])]}),
+        columns:narrow?[...(ranked?[C.order]:[]),team,C.pointsFor,C.record,C.allPlayPct,C.recordRank(rows),C.allPlayRank(rows),C.allPlay,...(detail?[C.division,C.divisionRecord]:[]),C.perWeek,C.pointsAgainst,...extra,C.move,...(detail?[C.status]:[])]:
+          [...(ranked?[C.order]:[]),C.recordRank(rows),C.allPlayRank(rows),team,...(detail?[C.division]:[]),C.record,...(detail?[C.divisionRecord]:[]),C.allPlay,C.allPlayPct,C.pointsFor,C.perWeek,C.pointsAgainst,...extra,C.move,...(detail?[C.status]:[])]})),
       ranked?Labels(through):null,ranked?h('p',{class:'muted cap'},'Sorted by official playoff seed. Record rank and All-Play rank are separate orders, shown side by side; the seed comes only from MFL’s bracket.'):null,
       changes.length?ScoreNote(snapshot,changes):null,
       h('div',{class:'lg-explain'},detail?WhyThisOrder(rows,snapshot.season):null,Calculated(rows,through,snapshot.season),detail?DivisionWinners(rows,Boolean(snapshot.postseason)):null));

@@ -2,7 +2,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {fileURLToPath} from 'node:url';
 import {openings,weekEnds,bidRuns,dateSource} from '../src/components/league/calendar.js';
 import {bracketGames,bothSides} from '../src/components/league/season_model.js';
-import {placementNote} from '../src/components/league/calendar.js';
+import {placementNote,LeagueCalendar} from '../src/components/league/calendar.js';
+import {onPage,read} from './lib/planner_page.mjs';
 import {recentMoves} from '../src/components/league/franchise.js';
 import {OPENINGS} from '../src/data/cap_season.js';
 import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
@@ -33,4 +34,8 @@ test('a playoff week names the placement games MFL has really paired, in both br
  assert.equal(paired.length,2,'each bracket has one in Week 16');
  assert.match(note,/UPS Championship 5th-place game: .+ v .+, for picks 1\.07 and 1\.08\. Hawktuah Bowl 5th-place game: .+ v .+, for picks 1\.05 and 1\.06\./);
  assert.equal(placementNote(S,row('finals')),null,'a game MFL hasn’t paired is never named');assert.equal(placementNote(S,row('playoffs1')),null);assert.equal(placementNote({...S,postseason:null},row('playoffs2')),null);
+});
+test('the month grid names Week 16 the way every other page does',()=>{
+ const text=onPage(()=>read(LeagueCalendar({snapshot:S,me:'0008',view:'League Calendar'})));
+ assert.match(text,/Semifinals and 5th-place games · Week 16 kicks off/);assert.doesNotMatch(text,/Semifinals · Week 16/);
 });

@@ -562,8 +562,8 @@ a.rt-year:hover,a.rt-year:focus-visible { text-decoration:underline; }
 .cf-stories .center-story { color:var(--ups-color-text-primary); font-size:var(--ups-size-body); font-weight:var(--ups-weight-bold); text-decoration:none; }
 .cf-stories .center-story:hover { text-decoration:underline; }
 
-.rd-page { display:grid; gap:var(--ups-space-6) var(--ups-space-8); }
-.rd-page > * { min-width:0; }
+.rd-issue { display:grid; gap:var(--ups-space-6) var(--ups-space-8); }
+.rd-issue > * { min-width:0; }
 .rd-head,.rd,.rd-about { width:100%; max-width:var(--ups-reading-measure); margin-inline:auto; }
 .rd { font-size:var(--ups-size-body); line-height:var(--ups-lh-body); counter-reset:rd; }
 .rd-head .cf-by { padding-bottom:var(--ups-space-4); margin-bottom:0; border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); }
@@ -593,14 +593,14 @@ a.rt-year:hover,a.rt-year:focus-visible { text-decoration:underline; }
 .rd-late::before { content:'◆ '; color:var(--ups-color-status-warning); }
 @media (width >= 900px) {
  .cf-lead { grid-template-columns:minmax(0,3fr) minmax(0,2fr); } .cf-two { grid-template-columns:repeat(2,minmax(0,1fr)); }
- .rd-page { grid-template:'list head' auto 'list text' 1fr 'list about' auto / 24ch minmax(0,1fr); }
+ .rd-issue { grid-template:'list head' auto 'list text' 1fr 'list about' auto / 24ch minmax(0,1fr); }
  .rd-head { grid-area:head; } .rd { grid-area:text; } .rd-contents { grid-area:list; } .rd-about { grid-area:about; }
  .rd-contents { position:sticky; top:var(--ups-space-6); align-self:start; }
 }
 @media (width >= 1200px) {
  .cf-season { grid-template-columns:12ch minmax(0,1fr); align-items:center; } .cf .cf-year { display:grid; }
  .cf-weeks { grid-template-columns:repeat(2,minmax(0,1.6fr)) repeat(15,minmax(0,1fr)) repeat(2,minmax(0,1.2fr)); } .cf-weeks .is-pre { grid-column:auto; }
- .rd-page { grid-template:'list head about' auto 'list text about' 1fr / 24ch minmax(0,1fr) 32ch; }
+ .rd-issue { grid-template:'list head about' auto 'list text about' 1fr / 24ch minmax(0,1fr) 32ch; }
 }
 @media (width < 600px) {
  .cf-lead { padding-inline:0; } .cf-toc { columns:1; }
@@ -675,3 +675,4 @@ a.rt-year:hover,a.rt-year:focus-visible { text-decoration:underline; }
  .ru-arrow { display:none; }
  :is(.ru-journeys,.ru-links,.ru-cited,.ru-nine,.ru-crumb) a { display:inline-flex; align-items:center; min-height:var(--ups-office-touch); }
 }
+@media (width < 600px) { .lg-page table.dt.lg-overall { --idw:17ch; } .lg-page table.dt.lg-overall .id0 :is(button,span) { white-space:normal; text-align:start; } .lg-page table.dt.lg-overall :is(th,td) { padding-inline:var(--ups-space-2); } }

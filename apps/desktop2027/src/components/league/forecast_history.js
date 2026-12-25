@@ -13,16 +13,22 @@ const ord=n=>n+({1:'st',2:'nd',3:'rd'}[n]??'th');
 /** One decimal, as it was saved. Only a result that never came up says 0%, and only one that always did says 100%. */
 export const chance=v=>v===0?'0%':v===1?'100%':v<.001?'<0.1%':v>.999?'>99.9%':(v*100).toFixed(1)+'%';
 export const savedLabel=s=>s.through?'Week '+s.through:'Preseason';
+/** The last week a forecast had results for. The preseason one had none. */
+export const weeksKnown=s=>s.through?s.through:0;
 const at=s=>Date.parse(s.madeAt);
 /** How close one saved forecast came: teams called on the right side of 50%, and the average squared miss (a coin flip scores 0.250). */
 export function calledRight(saved,made){
  const rows=saved.rows.map(r=>({p:r.playoffs,hit:made.has(r.franchiseId)}));
  return {right:rows.filter(r=>r.hit===(r.p>=.5)).length,of:rows.length,brier:rows.reduce((n,r)=>n+(r.p-(r.hit?1:0))**2,0)/rows.length};
 }
-/** Turn this on once the count has been checked independently. Until then every page says it isn't verified. */
-export const ACCURACY_CHECKED=false;
-/** What the count means: which side of 50% each team was on, against who made the playoffs. It says nothing about seeds or bracket places. */
-export const accuracyText=(saved,made,checked=ACCURACY_CHECKED)=>{if(!checked||!made)return null;const r=calledRight(saved,made);return r.right+' of '+r.of+' teams on the right side of 50% to make the playoffs';};
+/** The saved forecasts whose count was checked independently, with the figures that check found: through is the last week the forecast had, 0 for the preseason one. Every other forecast says it isn't verified. */
+export const ACCURACY_CHECKED=Object.freeze([{through:0,right:9,of:12,brier:'0.173'},{through:11,right:12,of:12,brier:'0.014'}].map(Object.freeze));
+/** What the count means: which side of 50% each team was on, against who made the playoffs. It says nothing about seeds. null unless this forecast was checked and still gives the checked figures. */
+export function accuracyOf(saved,made){
+ const checked=ACCURACY_CHECKED.find(c=>c.through===weeksKnown(saved));if(!checked||!made)return null;
+ const r=calledRight(saved,made);return r.right===checked.right&&r.of===checked.of&&r.brier.toFixed(3)===checked.brier?{text:r.right+' of '+r.of+' teams on the right side of 50% to make the playoffs',brier:checked.brier}:null;
+}
+const closeness=(saved,made)=>{const a=accuracyOf(saved,made);return a?[a.text+' ',Mark('calculated'),h('small',null,'Brier score '+a.brier)]:'Not verified';};
 /** seeds: [{franchiseId, seed}] once the field is set by MFL, else null. */
 export function ForecastHistory({forecasts,state,set,me,seeds=null}){
  const saved=forecasts.saved,first=saved.find(s=>!s.through)??saved[0],later=saved.filter(s=>s!==first),picked=later.find(s=>String(s.through)===String(state.forecast))??saved.at(-1),last=saved.at(-1),have=new Map(saved.map(s=>[s.through,s]));
@@ -38,7 +44,7 @@ export function ForecastHistory({forecasts,state,set,me,seeds=null}){
   h('div',{class:'lg-cols'},h('div',null,DataTable({caption:'Forecasts and what happened',tableClass:'fh-compare',sort:seeds?null:{key:'now',dir:'desc'},rows:rows.sort((a,b)=>a.order-b.order),mineKey,columns:[team,{key:'was',label:'Playoffs',sub:savedLabel(first).toLowerCase(),num:true,sortable:true,sortValue:r=>r.was.playoffs,render:r=>chance(r.was.playoffs)},{key:'now',label:'Playoffs',sub:savedLabel(picked),num:true,sortable:true,sortValue:r=>r.now.playoffs,render:r=>chance(r.now.playoffs)},
      ...(seeds?[{key:'happened',label:'What happened',render:r=>made.has(r.franchiseId)?[h('b',null,'Made it'),' · seed '+seedOf(r.franchiseId)]:'Hawktuah Bowl · '+seedOf(r.franchiseId)}]:[]),{key:'title0',label:'Title',sub:savedLabel(first).toLowerCase(),num:true,sortable:true,sortValue:r=>r.was.title,render:r=>chance(r.was.title)},{key:'title1',label:'Title',sub:savedLabel(picked),num:true,sortable:true,sortValue:r=>r.now.title,render:r=>chance(r.now.title)},...(seeds?[{key:'title',label:'Champion',render:r=>h('span',{class:'muted'},made.has(r.franchiseId)?'Decided Week 17':'Not in the title race')}]:[])]}),
     h('p',{class:'lg-legend'},Mark('simulated'),' each percentage is a saved original, shown as it was calculated ',seeds?[Mark('official'),' what happened, from MFL’s bracket']:null)),
-   h('aside',{class:'hs-side'},made?Panel('How close it came',pairs([...scored.map(s=>['Playoff field, '+(s.through?savedLabel(s):'preseason'),accuracyText(s,made)??'Not verified']),['Champion','Decided Week 17']]),h('p',{class:'muted cap'},'How close each forecast came shows here once the count has been checked. The table beside it has every saved percentage and what happened. Saved forecasts are never edited.')):null,
+   h('aside',{class:'hs-side'},made?Panel('How close it came',pairs([...scored.map(s=>['Playoff field, '+(s.through?savedLabel(s):'preseason'),closeness(s,made)]),['Champion','Decided Week 17']]),h('p',{class:'muted cap'},'A forecast’s count shows here once it has been checked. It covers who made the playoffs, not seeds. A Brier score is the average squared miss: 0 is perfect and calling every team 50% scores 0.250. Saved forecasts are never edited.')):null,
     Panel('About these forecasts',pairs([['Preseason',dateTimeLabel(at(first))],[savedLabel(picked),dateTimeLabel(at(picked))+' · results through '+savedLabel(picked)],['Seasons played out',picked.runs.toLocaleString('en-US')+' ('+savedLabel(picked)+')'],['Model version','Not recorded']])),
     Panel('Earlier seasons',h('p',null,h('b',null,forecasts.replay.from+EN_DASH+forecasts.replay.to+': no original forecasts are on record.'),' They’re listed as missing, not rebuilt. A replay of the preseason method on those seasons is a test of the method, not a forecast anyone saw then. In it, '+forecasts.replay.inRange+' of '+forecasts.replay.teamSeasons+' team seasons landed inside the likely range.')))),
   h('h3',{class:'hs-sec'},savedLabel(picked)+' forecast in full',h('small',null,'saved '+dateLabel(at(picked)))),DataTable({caption:'Forecast '+savedLabel(picked),sort:{key:'title',dir:'desc'},rows:picked.rows,mineKey,columns:[team,{key:'title',label:'Title',num:true,sortable:true,render:r=>h('b',null,chance(r.title))},{key:'playoffs',label:'Top six',num:true,sortable:true,render:r=>chance(r.playoffs)},{key:'division',label:'Division',num:true,sortable:true,render:r=>chance(r.division)},{key:'bye',label:'Round 1 bye',num:true,sortable:true,render:r=>chance(r.bye)},...(picked.through?[{key:'now',label:'All-Play % then',num:true,sortable:true,render:r=>share(r.now)}]:[]),{key:'ending',label:'Expected final All-Play %',num:true,sortable:true,render:r=>share(r.ending)},{key:'low',label:'Likely range',num:true,render:r=>share(r.low)+EN_DASH+share(r.high)}]}),
