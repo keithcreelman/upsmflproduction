@@ -30,19 +30,20 @@ export function copyGap(snapshot){
  return tooOld(copied,today)?'This copy of the league is from '+snapshotDateLabel(copied)+', too long ago to check from.':calendarGap(snapshot.calendar,today);
 }
 const copyDay=s=>Number.isFinite(s.live?.teams)?etDay(s.live.teams):s.snapshotDate;
+/** why: two checks with the same one failed for the same reason, whatever their own words: 'team' is one reading of every team, 'unset' is dates nobody has set. dates: which. */
 /** Each check is 'ran', 'failed' or 'off' (it doesn't apply now); mark: what to call one that ran when it isn't simply clear. warnings: lineup news worth acting on that no league rule requires, never counted. -> {required, warnings, deadlines, checks, failed, clear} */
 /** rosters, games: the live reads' data when the page has them, so Game Day and this list look at the same lineup. */
 export function leagueAlerts(snapshot,id,{rosters=null,games=null,now=null}={}){
  const required=[],warnings=[],checks=[],clock=homeNow(snapshot),today=etDay(clock),old=tooOld(copyDay(snapshot),today),gap=copyGap(snapshot),week=currentWeek(snapshot),open=Number.isInteger(week)&&!isFinal(snapshot,week);
  // off: it doesn't apply now, and a calendar that can be trusted says so. blind: nobody can say whether it applies, or the copy is too old to say anything
  const phase=snapshot.calendar?phaseOf(snapshot,clock):null,off=!gap&&phase.id!=='unknown'&&!(open&&playingNow(snapshot)),blind=old||!off&&!open;
- const note=(key,name,state,text,link,mark)=>checks.push({key,name,state,text,...(link?{link}:{}),...(mark?{mark}:{})}),index=playerIndex(snapshot),stale=snapshot.notUpdated??{};
+ const note=(key,name,state,text,link,mark,more)=>checks.push({key,name,state,text,...(link?{link}:{}),...(mark?{mark}:{}),...more}),noTeams=!snapshot.live?.teams||Boolean((snapshot.notUpdated??{}).teams),index=playerIndex(snapshot),stale=snapshot.notUpdated??{};
  const read=snapshot.liveLineups?.week===week&&!stale.lineups&&snapshot.liveLineups.rows.length>0,lineup=read?snapshot.liveLineups.rows.find(l=>l.franchiseId===id)??null:null;
  if(off)note('lineup','Lineup','off','No week is being played.');
  else if(blind)note('lineup','Lineup','failed',gap??'This copy can’t say which week is being played.',['Open lineup','game-day/lineup']);
  // MFL gave the other teams' lineups and none for this one: that is a lineup nobody has set, not a failed read
  else if(snapshot.live?.teams&&read&&!lineup){required.push({key:'lineup:'+week,title:'No lineup set yet for Week '+week,text:'Every team starts '+STARTERS+' players each week.',link:['Set lineup','game-day/lineup']});note('lineup','Week '+week+' lineup','ran','Needs a change.');}
- else if(!snapshot.live?.teams||!lineup||!index)note('lineup','Week '+week+' lineup','failed','The lineups couldn’t be read. Make sure yours is set.',['Open lineup','game-day/lineup']);
+ else if(!snapshot.live?.teams||!lineup||!index)note('lineup','Week '+week+' lineup','failed','The lineups couldn’t be read. Make sure yours is set.',['Open lineup','game-day/lineup'],null,noTeams?{why:'team'}:null);
  else{
   // empty spots, byes and starters listed out, and doubtful ones apart from them: the same function Game Day asks
   const {empty,bye,out,doubtful}=lineupToFix(snapshot,id,week,{rosters,games,now});
@@ -60,7 +61,7 @@ export function leagueAlerts(snapshot,id,{rosters=null,games=null,now=null}={}){
  // the roster limits start with the Free Agent Auction, well before a week is played, and end with the title game's week
  const limits=ceilingApplies(snapshot,snapshot.season,today)??(open&&playingNow(snapshot)?true:nextLimitsApply(snapshot,today));
  if(!gap&&limits===false)note('roster','Roster size','off','The limits apply from the Free Agent Auction to the end of the season.');
- else if(old||limits!==true||!snapshot.live?.teams||stale.teams||mine===null)note('roster','Roster size','failed',old||limits!==true?gap??'This copy can’t say whether the roster limits apply now.':'Your roster couldn’t be read.');
+ else if(old||limits!==true||!snapshot.live?.teams||stale.teams||mine===null)note('roster','Roster size','failed',old||limits!==true?gap??'This copy can’t say whether the roster limits apply now.':'Your roster couldn’t be read.',null,null,!old&&limits===true&&noTeams?{why:'team'}:null);
  else{
   const most=rosterLimit(snapshot),unsure=most.limit===null&&mine>most.hold&&mine<=AUCTION_LIMIT,over=unsure?0:mine-(most.limit??AUCTION_LIMIT),under=phase?.id==='faa'?0:RULES.rosterMin-mine;   // a roster may sit below 27 only while the auction is on (§A2)
   if(over>0)required.push({key:'roster',title:plural(over,'player')+' over the active roster limit',text:'You have '+mine+'. The limit is '+(most.limit??AUCTION_LIMIT)+'.',link:['Open roster','front-office/roster-and-contracts']});
@@ -79,7 +80,7 @@ export function leagueAlerts(snapshot,id,{rosters=null,games=null,now=null}={}){
  const dates=(key,name,keys,{soon,quiet=none,noDate='date not set'})=>{
   if(gap)return note(key,name,'failed',gap,['Open the calendar','calendar']);
   const missing=unset.filter(u=>keys.includes(u.key)),due=missing.filter(u=>u.due),say=list=>[...new Set(list.map(u=>u.season))].map(y=>y+' '+listed(list.filter(u=>u.season===y).map(u=>EVENT_NAMES[u.key]))).join(', ')+': '+noDate+'.';
-  if(due.length)return note(key,name,'failed',say(due),['Open the calendar','calendar']);
+  if(due.length)return note(key,name,'failed',say(due),['Open the calendar','calendar'],null,{why:'unset',dates:due.map(u=>u.season+' '+EVENT_NAMES[u.key])});
   const said=soon(near(keys));note(key,name,'ran',[said?.text??quiet,missing.length?say(missing):null].filter(Boolean).join(' '),null,said?.mark??(missing.length?'Date not set':null));
  };
  const list=rows=>{for(const r of rows)deadlines.push({key:r.key+':'+r.start,title:EVENT_NAMES[r.key],row:r,left:days(today,r.start),expected:r.basis==='rule',when:deadlineWhen(r),link:OPEN[r.key]??OPEN_CONTRACTS});return rows.length?{text:listed(rows.map(r=>EVENT_NAMES[r.key]))+' in the next '+DEADLINE_HOURS+' hours.',mark:'Coming up'}:null;};

@@ -71,7 +71,7 @@ test('Account menu: commissioner rows only for a commissioner, no claim that any
  const on=new Proxy({},{get:()=>()=>{}}),menu=(more)=>onPage(()=>{document.documentElement={classList:{contains:c=>c==='ups-theme-dark'},dataset:{}};return text(AccountMenu({franchise:franchiseById(ME),on,...more}));});
  const owner=menu({}),boss=menu({commissioner:true}),out=menu({signedIn:false});
  assert.doesNotMatch(owner,/[Cc]ommissioner/);assert.match(boss,/Owner · commissioner.*Commissioner workspace.*Verified/);assert.match(boss,/Visits aren’t recorded yet/);assert.doesNotMatch(boss,/every (action|visit)|is recorded/i);
- assert.match(owner,/Sign out/);assert.doesNotMatch(out,/Sign out/);assert.match(out,/Not signed in/);assert.match(owner,/Classic MFL.*in Lite Mode.*until you choose Full Site.*Current UPS site/);assert.match(menu({viewing:true}),/Back to my team/);
+ assert.match(owner,/Sign out/);assert.doesNotMatch(out,/Sign out/);assert.match(out,/Not signed in/);assert.match(owner,/Classic MFL.*asks for Lite Mode.*haven’t checked that it turns on.*Current UPS site/);assert.match(menu({viewing:true}),/Back to my team/);
  for(const k of ['site','discord','classic'])assert.match(LEAGUE_LINKS[k].href,/^https:/);
 });
 test('Page line: rules that exist, and commissioner tools only where there are some',()=>{

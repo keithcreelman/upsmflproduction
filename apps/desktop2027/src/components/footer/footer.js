@@ -12,7 +12,7 @@ export function Footer({ build, messageCount = 0, onMessages, onReport }) {
   const messages = h('button', { type: 'button', class: 'ubtn sm', id: 'ups-messages', on: { click: (e) => onMessages && onMessages(e.currentTarget) } }, `Messages (${messageCount})`);
   const about = h('a', { class: 'r', href: '#/build' }, `Build ${build.short} · ${build.dateLabel}`);
   const same = LOCAL_STANDINGS ? classicFor(location.hash) : null;
-  const links = [out(LEAGUE_LINKS.classic), same && out({ label: `${same.label} on MFL`, href: same.href }), h('a', { href: '#/ups-center' }, 'UPS Center'), out(LEAGUE_LINKS.discord), out(LEAGUE_LINKS.mobile), h('a', { href: '#/build' }, 'About this data')];
+  const links = [out(LEAGUE_LINKS.lite), same && out({ label: `${same.label} on MFL`, href: same.href }), h('a', { href: '#/ups-center' }, 'UPS Center'), out(LEAGUE_LINKS.discord), out(LEAGUE_LINKS.mobile), h('a', { href: '#/build' }, 'About this data')];
   if (LOCAL_STANDINGS) return h('footer', { class: 'ufoot ufoot-shell' }, h('div', { class: 'ufoot-links' }, links, report, messageCount ? messages : null));
   return h('footer', { class: 'ufoot ufoot-shell' }, h('div', { class: 'ufoot-links' }, links),
     h('div', { class: 'ufoot-review' }, h('a', { href: '#/phases' }, 'Phase list'), h('a', { href: '#/library' }, 'Components'), h('a', { href: '#/reports' }, 'My reports'), messages, report, about));

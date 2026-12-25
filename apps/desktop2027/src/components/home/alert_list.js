@@ -86,10 +86,16 @@ function whenOffersCome(v,node,draw){
 const OFFERS={reading:'Your trade offers are still being read.',failed:'Your trade offers couldn’t be read. Check MFL.'};
 /** Not one check could run: its reason is said once, with the checks. */
 const noneRan=v=>v.mine&&v.checks.length>0&&v.failed.length===v.checks.length;
-/** Checks that couldn't run for one and the same reason are one line on Home, with every check named: [{names, text, link}]. A button only when they share it. */
+/** Checks that couldn't run for one and the same reason are one line on Home, with every check named: [{names, text, link}]. The same reason is the same words, or the
+ *  same `why`. Checks with different reasons stay apart, and none is ever left out. A button only when they share it. */
 export function sameReason(failed){
- const by=new Map();for(const c of failed){const g=by.get(c.text)??{names:[],text:c.text,links:new Map()};g.names.push(c.name);if(c.link)g.links.set(c.link[1],c.link);by.set(c.text,g);}
- return [...by.values()].map(({names,text,links})=>({names,text,link:names.length===1||links.size===1&&names.length===[...failed].filter(c=>c.text===text&&c.link).length?[...links.values()][0]??null:null}));
+ const by=new Map();for(const c of failed){const k=c.why?'why:'+c.why:c.text;by.set(k,[...(by.get(k)??[]),c]);}
+ return [...by.values()].map(list=>{
+  const names=list.map(c=>c.name),links=new Map(list.filter(c=>c.link).map(c=>[c.link[1],c.link])),shared=links.size===1&&list.every(c=>c.link),one=list.length===1,why=list[0].why;
+  if(why==='unset'){const all=list.flatMap(c=>c.dates),rest=all.length-2;return {names,text:'No date set yet: '+(rest>0?all.slice(0,2).join(', ')+' and '+rest+' more':all.join(' and '))+'.',link:list[0].link};}
+  if(one||!why)return {names,text:list[0].text,link:one||shared?[...links.values()][0]??null:null};
+  return {names,text:'Your team couldn’t be read. Make sure your lineup is set.',link:[...links.values()][0]??null};
+ });
 }
 /** Alerts at the top of Home. It can't be collapsed. */
 export function HomeAlerts(snapshot,facts,id,opts={}){

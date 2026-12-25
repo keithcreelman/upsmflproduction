@@ -51,7 +51,8 @@ test('network guard: no request of any kind is allowed; the cross-origin allowli
 });
 test('no source file names an outside host or an MFL/Cloudflare/Discord address, except the links a person can click and the player pictures, listed one by one (GC-17)', () => {
   const LINKS = CLICKABLE_LINKS['js/data/league_links.js']; assert.equal(LINKS.length, 26);   // Lite Mode and Discord (R01 N8, shell boards 1 and 8), 9, plus the 14 MFL pages for jobs still done there and MFL's news about one player
-  assert.ok(LINKS.slice(2, 17).every((u) => u.startsWith('https://www48.myfantasyleague.com/2026/')));
+  assert.ok(LINKS.slice(2, 17).every((u) => /^https:\/\/www48\.myfantasyleague\.com\/\$\{season\}\//.test(u)));   // the season comes from the league data, never written in
+  assert.doesNotMatch(LINKS.join(' '), /myfantasyleague\.com\/20\d\d\//);
   const bad = [];
   for (const f of srcFiles('.js')) for (const m of read(f).matchAll(/https?:\/\/[^\s'"`)]+/g)) if (!/^https?:\/\/(www\.w3\.org)/.test(m[0]) && !(rel(f) === 'src/data/league_links.js' && LINKS.includes(m[0]))) bad.push(`${rel(f)}: ${m[0]}`);
   assert.deepEqual(bad, []);

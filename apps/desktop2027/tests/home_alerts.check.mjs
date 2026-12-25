@@ -15,6 +15,9 @@ import {destinationLabel} from '../src/components/marker/marker.js';
 import {setLive} from '../src/components/kit/act.js';
 import {clearLeagueClock,syncLeagueClock} from '../src/live/league_clock.js';
 import {onPage,read} from './lib/planner_page.mjs';
+import {unsetLine} from '../src/components/home/home_more.js';
+import {LEAGUE_LINKS,MFL_PAGES} from '../src/data/league_links.js';
+import {LEAGUE} from '../src/data/league_now.js';
 const ME='0008',OTHER='0003',ids=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0')),ms=t=>Date.parse(t);
 const row=(season,key,start,time=null,basis='set')=>({season,key,basis:start?basis:'unset',start,end:null,time});
 /** 2026 finished, and 2027 as it stands: the preseason deadlines and the trade deadline have no date yet. */
@@ -156,6 +159,26 @@ test('a doubtful starter is one warning, not also an injury update; dismissed fo
   assert.equal(items(one,[warn[0].key]).updates.length,0);assert.equal(items(hurt(['1','Doubtful'],['2','Doubtful']),[warn[0].key]).updates.filter(u=>u.kind==='Lineup warning').length,1,'a second doubtful starter is news');
   const both=items(hurt(['1','Doubtful'],['3','Questionable'])).updates;assert.deepEqual(both.map(u=>u.kind),['Lineup warning','Injury update']);assert.deepEqual(both[1].players.map(p=>p.id),['3']);
  });
+});
+test('Home: checks that failed for one reason share a card, different reasons stay apart, and every check is still named',()=>{
+ at(DEC22,()=>{
+  const cards=over=>{const v=leagueAlerts(league(DEC22,{over}),ME),g=sameReason(v.failed);assert.deepEqual(g.flatMap(x=>x.names).sort(),v.failed.map(c=>c.name).sort(),'none is dropped');return g.map(x=>[x.names,x.text,x.link?.[0]??null]);};
+  assert.deepEqual(cards({live:null}),[[['Week 16 lineup','Roster size'],'Your team couldn’t be read. Make sure your lineup is set.','Open lineup']]);
+  // the teams were read and only the lineups weren't: that is one check with its own reason
+  assert.deepEqual(cards({liveLineups:{week:15,readAt:1,rows:[]}}),[[['Week 16 lineup'],'The lineups couldn’t be read. Make sure yours is set.','Open lineup']]);
+ });
+ const s=league('2027-09-05T17:00:00Z');at('2027-09-05T18:00:00Z',()=>{const g=sameReason(leagueAlerts(s,ME).failed).find(x=>x.names.includes('Trade deadline'));
+  assert.deepEqual([g.names,g.text,g.link[0]],[['Contract deadlines','Trade deadline'],'No date set yet: 2027 Preseason MYM deadline, 2027 Preseason extension deadline and 1 more.','Open the calendar']);});
+});
+test('dates nobody set: two by name and the rest as a count that opens the Calendar; none from a season that is over or, once its games begin, from before Week 1',()=>{
+ const bare=[row(2026,'tradeDeadline','2026-11-25','20:00'),row(2027,'rookieDraft',null)],names=day=>unsetDates({snapshotDate:day,rows:bare},day).map(u=>u.season+' '+u.key);
+ assert.ok(names('2026-08-01').includes('2026 contractDeadline'));const left=day=>names(day).filter(n=>n.startsWith('2026'));assert.deepEqual([left('2026-09-24'),left('2026-09-25'),left('2026-10-08'),left('2026-10-09')],[['2026 mymDeadline','2026 extensionDeadline'],['2026 extensionDeadline'],['2026 extensionDeadline'],[]]);assert.deepEqual(names('2027-01-02').filter(n=>n.startsWith('2026')),[]);
+ const says=list=>onPage(()=>read([unsetLine(list)]).replace(/\s+/g,' ').trim());
+ assert.equal(says(['A','B','C','D','E']),'No date set yet: A, B and 3 more in the Calendar.');assert.equal(says(['A','B']),'No date set yet: A and B.');assert.equal(says(['A']),'No date set yet: A.');assert.equal(unsetLine([]),null);
+});
+test('every league address follows the season of the league data, and Classic MFL says only what is certain',()=>{
+ for(const l of [LEAGUE_LINKS.lite,LEAGUE_LINKS.classic,LEAGUE_LINKS.site,...Object.values(MFL_PAGES)])assert.match(l.href,new RegExp('^https://www48\\.myfantasyleague\\.com/'+(LEAGUE?.season??2026)+'/'),l.label);
+ assert.match(LEAGUE_LINKS.lite.href,/\?ups_barebones=1$/);assert.doesNotMatch(LEAGUE_LINKS.classic.href,/barebones/,'an "Open MFL" button on another page never changes someone’s MFL setting');
 });
 test('header markers: only what holds now, for the owner’s own team, and gone once it passes',()=>{
  const on=(t,o)=>leagueMarkers(league(t,o),ME),playing=(t,readAt,n=1)=>league(t,{over:{liveWeek:{week:16,readAt:ms(readAt),teams:[{franchiseId:OTHER,playing:n},{franchiseId:'0001',playing:3}]}}});

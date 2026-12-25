@@ -26,11 +26,16 @@ export function upcoming(calendar,count=4){
  const today=todayOr(calendar.snapshotDate),{next}=daysAhead(calendar);
  return {rows:next.slice(0,count).map(r=>({key:r.key,name:dayName(r),when:whenLabel(r),expected:r.basis==='rule',left:days(today,r.start),text:r.start<today?'Under way':daysLeft(days(today,r.start))})),unset:unsetDates(calendar,today).map(u=>u.season+' '+EVENT_NAMES[u.key])};
 }
+/** Dates nobody has set: the next two by name, the rest as a count that opens the Calendar. */
+export const UNSET_SHOWN=2;
+export function unsetLine(unset){
+ const more=unset.length-UNSET_SHOWN;return unset.length?h('p',{class:'muted cap h-unset'},'No date set yet: '+unset.slice(0,UNSET_SHOWN).join(more>0?', ':' and '),more>0?[' ',h('a',{class:'ulink',href:'#/calendar'},'and '+more+' more',h('span',{class:'sr-only'},' in the Calendar'))]:null,'.'):null;
+}
 export function ComingUp(calendar){
  if(!calendar)return h('p',null,'The league calendar isn’t available.');
  const {rows,unset}=upcoming(calendar);
  return [rows.length?h('ul',{class:'ulist h-dates'},rows.map(r=>h('li',null,h('span',null,h('b',null,r.name),h('small',null,r.when+(r.expected?' · Expected by league rule':''))),h('span',{class:'h-left'+(r.left<=7?' is-soon':'')},r.text)))):h('p',null,calendar.rows.some(r=>r.start)?'Every date in this copy has passed.':'No league date is set.'),
-  unset.length?h('p',{class:'muted cap'},'No date set yet: '+unset.join(', ')+'.'):null];
+  unsetLine(unset)];
 }
 /** Has this week begun? Its first day has come, or somebody's game has kicked off. */
 const begun=(snapshot,week,model)=>Number.isInteger(week)&&!isFinal(snapshot,week)&&(weekState(snapshot,week)==='on'||weekBegun(snapshot.season,week,todayOr(snapshot.snapshotDate))||Boolean(model?.teams.some(t=>t.started)));

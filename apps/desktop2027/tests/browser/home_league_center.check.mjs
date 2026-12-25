@@ -54,6 +54,7 @@ test('UPS Center, drafts and choices by hand: a week opens, a missing week says 
  await page.to('settings/privacy-and-data');assert.ok(await page.getByText('A rule change you’re writing').isVisible());const choice=(n)=>page.getByRole('switch',{name:n+' on this site'}),on=(n)=>choice(n).getAttribute('aria-checked');await page.to('settings/notifications');await choice('Player news').click();await page.to('home');await page.to('settings/notifications');assert.equal(await on('Player news'),'false');assert.equal(await on('Transactions'),'true');
  await page.to('rules-help/proposals-and-changes');assert.equal(await page.inputValue('#prop-title'),'A test title');await page.getByRole('button',{name:'Clear'}).click();assert.equal(await page.inputValue('#prop-title'),'');
  await page.to('game-day/lineup');assert.match(await page.locator('.ufoot-links').innerText(),/Submit lineup on MFL/);
+ await page.to('home');await page.locator('.h-unset').getByRole('link',{name:/^and 1 more/}).click();await page.getByText('Not set for 2027').first().waitFor();const unset=(await page.locator('.cal-list li').filter({hasText:'Not set for 2027'}).allInnerTexts()).join(' ');for(const n of ['Preseason MYM deadline','Preseason extension deadline','Trade deadline'])assert.ok(unset.includes(n),'what Home counts, the Calendar names: '+n);
  await page.to('home');await page.locator('.h-players .hplayer').first().click();await page.locator('.pp-dock').waitFor();await page.keyboard.press('Escape');
  assert.deepEqual(found,[]);
 }));

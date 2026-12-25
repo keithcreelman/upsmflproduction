@@ -2,6 +2,7 @@
 import {h} from '../../lib/dom.js';
 import {todayOr,nowOr} from '../../data/today.js';
 import {easternTime} from '../../live_rooms/rules.js';
+import {unsetDates} from '../../data/league_days.js';
 import {TIERS} from '../../core/tier.js';
 import {snapshotDateLabel,weekdayDateLabel,easternTimeLabel,etParts,DAYS} from '../../format/index.js';
 export const EVENT_NAMES=Object.freeze({tagDeadline:'Tag and rookie extension deadline',rookieDraft:'Rookie Draft',expiredRookieAuction:'Expired Rookie Auction',cutDeadline:'Last cuts before the Free Agent Auction',freeAgentAuction:'Free Agent Auction',contractDeadline:'Contract deadline',mymDeadline:'Preseason MYM deadline',extensionDeadline:'Preseason extension deadline',tradeDeadline:'Trade deadline',playoffs1:'Playoffs, round 1 · Week 15 begins',playoffs2:'Playoffs, round 2 · Week 16 begins',finals:'Bracket finals · Week 17 begins'});
@@ -29,7 +30,8 @@ export function monthGrid(rows,year,month){
 const chip=r=>r.basis==='rule'?h('span',{class:'state projected'},'Expected'):r.start?h('span',{class:'state actual'},'Set'):h('span',{class:'state not-verified'},'Not set');
 const item=(r,when)=>h('li',null,h('span',{class:'cal-when'},when),h('div',null,h('b',null,EVENT_NAMES[r.key]),' ',chip(r),!r.start&&RULES[r.key]?h('small',{class:'muted'},RULES[r.key]):r.basis==='rule'?h('small',{class:'muted'},'By league rule. The commissioner has not confirmed it.'):null));
 export function VerifiedCalendar(calendar,level='h3'){
- const {next,unset,past}=calendarGroups(calendar),sub=level==='h2'?'h3':'h4',dated=calendar.rows.filter(r=>r.start);
+ // the dates nobody has set are the same list Home and the header count, so a date with no row at all is named here too
+ const {next,past}=calendarGroups(calendar),unset=unsetDates(calendar,todayOr(calendar.snapshotDate)).map(u=>({season:u.season,key:u.key,basis:'unset',start:null,end:null,time:null})),sub=level==='h2'?'h3':'h4',dated=calendar.rows.filter(r=>r.start);
  let [year,month]=(next[0]?.start??todayOr(calendar.snapshotDate)).split('-').map(Number);month--;
  const first=dated.reduce((a,r)=>r.start<a?r.start:a,'9999'),end=dated.reduce((a,r)=>(r.end??r.start)>a?(r.end??r.start):a,''),now=etParts(new Date()),today=now?iso(now.y,now.m-1,now.day):null;
  const title=h(level,{id:'cal-month','aria-live':'polite'}),grid=h('div',{class:'cal-grid',role:'region',tabindex:'0','aria-labelledby':'cal-month'});
