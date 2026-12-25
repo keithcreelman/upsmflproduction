@@ -12,6 +12,13 @@ export function earnerOf(book,p){
  const name=earnedName(book,p),was=book?.teams?.[p.year-1]?.[p.earnedBy]?.[1],then=book?.teams?.[p.year]?.[p.earnedBy]?.[1];
  return name&&was&&then?{name,kept:was===then}:null;
 }
+/** The name after "via", everywhere it is shown: the franchise a pick belonged to before any trade, never the last one that sold it. It is the name that team had
+ *  then when its owner has changed since. null when the team that has the pick now is the one it started with. slot: {season, round, pick, holder}. nameOf: a team's
+ *  name today. original: who held it when the draft opened, for a draft the record doesn't cover. Round 6 is drawn, so nobody earned those. No page code here. */
+export function firstOwner(book,{season,round,pick,holder,original=null},nameOf){
+ const p=(book?.picks??[]).find(p=>p.year===season&&p.round===round&&p.slot===pick&&p.earnedBy)??null,id=p?.earnedBy??original;if(!id||id===holder)return null;
+ const was=p&&earnerOf(book,p);return was&&!was.kept?was.name:nameOf(id);
+}
 /** The league's recorded picks, each with its owner and its seasons from the longer record. seasons: [[points, weeks scored, weeks started, position finish] | null, x3].
  *  untraced: the trades on record don't lead from the team that earned it to the team that used it. ownerChanged: the same team used it, under a new owner.
  *  due: how many of its three rookie seasons are over. total: three-season points, only when all three are on record. */
@@ -49,6 +56,8 @@ export const ownerByRound=(picks,owner)=>Array.from({length:ROOKIE_SCHEDULE.roun
 export function sixOrders(picks){
  return [...new Set(picks.filter(p=>p.round===6).map(p=>p.year))].sort((a,b)=>b-a).map(year=>({year,slots:Array.from({length:ROOKIE_SCHEDULE.picksPerRound},(_,i)=>picks.find(p=>p.year===year&&p.round===6&&p.slot===i+1)??null)}));
 }
+/** Whether an order is just the teams' MFL numbers, 1 to 12. That is a fact about how it came out, and the page says so. */
+export const matchesTeamNumbers=o=>o.slots.every((p,i)=>p?.franchiseId===String(i+1).padStart(4,'0'));
 /** Where one team has landed in the Round 6 order: [[year, slot]]. */
 export const sixPlaces=(picks,owner)=>picks.filter(p=>p.round===6&&p.owner===owner).map(p=>[p.year,p.slot]).sort((a,b)=>b[0]-a[0]);
 /** Who had a franchise at a moment: the seasons whose owner it could have been. Two only when the day of a change of owner isn't on record. */

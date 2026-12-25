@@ -6,6 +6,7 @@ import {Money} from '../money/money.js';
 import {openPlayerProfile} from '../player/profile.js';
 import {franchiseById,SIM_FRANCHISES} from '../../data/sim_franchises.js';
 import {searchKey} from '../../data/player_index.js';
+import {snapshotDateLabel} from '../../format/index.js';
 import {placesText} from '../game_day/playoffs/words.js';
 export const team=id=>FranchiseCell({franchise:franchiseById(id)}),fname=id=>franchiseById(id).name;
 export const range=r=>r.min===r.max?Money({value:r.min}):h('span',{class:'dr-range'},Money({value:r.min}),' to ',Money({value:r.max}));
@@ -13,8 +14,13 @@ export const fact=(label,value,note)=>h('div',null,h('dt',null,label),h('dd',nul
 /** Older lists wrote names last name first. */
 export const spoken=name=>{const [last,first]=String(name).split(', ');return first?first+' '+last:name;};
 export const select=(id,label,options,value,change)=>h('label',{class:'fo-field',for:id},label,h('select',{id,class:'field',on:{change:e=>change(e.target.value)}},options.map(([v,t])=>h('option',{value:v,selected:String(v)===String(value)},t))));
-export const search=(id,label,change,value='')=>h('label',{class:'fo-field',for:id},label,h('input',{id,type:'search',class:'field',value,on:{input:e=>change(searchKey(e.target.value))}}));
+export const search=(id,label,change,value='',inside=false)=>h('label',{class:'fo-field',for:id},inside?h('span',{class:'sr-only'},label):label,h('input',{id,type:'search',class:'field',value,placeholder:inside?label:null,on:{input:e=>change(searchKey(e.target.value))}}));
 export const heading=(text,id)=>h('h2',{class:'dr-h',id:id??null,tabindex:id?'-1':null},text);
+/** A block's title with where it came from and when it was read, beside it. */
+export const sourced=(text,source,id)=>h('div',{class:'dr-head'},heading(text,id),h('p',{class:'dr-src'},source));
+export const readOn=date=>date?'read '+snapshotDateLabel(date):'date not recorded';
+/** Label and value lines, as the boards draw them. */
+export const lines=rows=>h('dl',{class:'dr-lines'},rows.filter(Boolean).map(([k,v,cls])=>h('div',null,h('dt',null,k),h('dd',{class:cls??null},v))));
 export const quiet=text=>h('span',{class:'muted'},text);
 export const button=(label,onClick,{pri,disabled,name,fk}={})=>h('button',{type:'button',class:'ubtn'+(pri?' pri':''),disabled:disabled?true:null,'aria-label':name??null,'data-fk':fk??null,on:{click:onClick}},label);
 export const teams=SIM_FRANCHISES.map(f=>[f.id,f.name]);

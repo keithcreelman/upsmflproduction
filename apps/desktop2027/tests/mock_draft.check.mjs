@@ -1,6 +1,7 @@
 // The practice draft follows the real rules: who holds each pick, the salary scale, Round 6 for DL, LB, DB, PK and PN only, and Round 6 picks that never move.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {revealAt} from '../src/components/draft/reveal_model.js';
 import {readFileSync} from 'node:fs';
 import {season} from './browser/sample_league.mjs';
 import {STATUSES,TOTAL,MOST_SAVED,chance,shuffled,drawSix,newMock,slotsOf,onClock,statusIn,pick,takeBack,giveSlot,pretendPick,runTo,roundCounts,haul,readMock,mockShelf} from '../src/components/draft/mock_model.js';
@@ -67,7 +68,13 @@ test('saved mocks: read back whole or not at all, at most six, one owner’s nev
  assert.equal(shelf.save({...m,id:'k99'}),false);assert.equal(shelf.save({...m,id:'k0',name:'Again'}),true,'an update still fits');shelf.forget('k3');shelf.set(m);
  const again=mockShelf(store,ids[0]);assert.equal(again.saved.length,MOST_SAVED-1);assert.equal(again.saved[0].name,'Again');assert.deepEqual(again.now,m);assert.deepEqual([mockShelf(store,ids[1]).saved,mockShelf(store,ids[1]).now],[[],null]);
 });
-test('practice can’t reach anyone: the mock’s files have no network code and the page says Practice',()=>{
- for(const f of ['mock_model.js','mock_page.js','round_six_page.js'])assert.doesNotMatch(readFileSync(SRC+'/components/draft/'+f,'utf8'),/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|outbox|SENDS_ENABLED/,f);
- assert.match(readFileSync(SRC+'/components/draft/mock_page.js','utf8'),/Practice\('Nothing here reaches MFL or anyone else/);
+test('practice can’t reach anyone: the mock’s files have no network code and the page says nothing is sent',()=>{
+ for(const f of ['mock_model.js','mock_page.js','round_six_page.js','reveal_stage.js','reveal_model.js'])assert.doesNotMatch(readFileSync(SRC+'/components/draft/'+f,'utf8'),/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|outbox|SENDS_ENABLED/,f);
+ assert.match(readFileSync(SRC+'/components/draft/mock_page.js','utf8'),/Mock draft'\),h\('span',null,'Private and hypothetical · nothing is sent to MFL, Discord or the league/);
+});
+test('the Round 6 reveal gives away one spot at a time, last pick first, and never hints at the rest',()=>{
+ const order=['0007','0003','0012','0001','0005','0009','0002','0011','0004','0008','0010','0006'];
+ for(let open=0;open<=12;open++){const v=revealAt(order,open),text=JSON.stringify(v.spots);assert.deepEqual(v.spots.map(s=>s.pick),[12,11,10,9,8,7,6,5,4,3,2,1]);assert.deepEqual(v.spots.filter(s=>s.team).map(s=>s.team),[...order].reverse().slice(0,open));
+  for(const hidden of order.slice(0,12-open))assert.ok(!text.includes(hidden));assert.deepEqual(v.left,order.slice(0,12-open).sort());assert.equal(v.next,open<12?12-open:null);assert.equal(v.done,open===12);}
+ assert.equal(revealAt(order,40).shown,12);assert.equal(revealAt(order,-1).shown,0);
 });

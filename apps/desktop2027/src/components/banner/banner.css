@@ -21,4 +21,4 @@
 .uvab-hidden{font-weight:var(--ups-weight-regular)}
 .uvab-hidden summary{cursor:pointer;font-weight:var(--ups-weight-semibold);text-decoration:underline}
 .uvab-hidden p{margin:var(--ups-space-2) 0 0;max-width:80ch}
-@media (width < 600px){.uvab-band .ubtn,.uvab-hidden summary{min-height:var(--ups-office-touch);display:inline-flex;align-items:center}}
+@media (width < 600px){.uvab-band{padding-block:var(--ups-space-2)} .uvab-band .ubtn,.uvab-hidden summary{min-height:var(--ups-office-touch);display:inline-flex;align-items:center}}

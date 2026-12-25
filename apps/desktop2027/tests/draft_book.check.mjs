@@ -1,5 +1,6 @@
 // Past drafts against the league's own saved records: the draft results, the ownership register, the trade log and the final finishes. Owner names are read
 // while the test runs; none is written here, and none may reach the page.
+import {readDraft,newestFirst} from '../src/live_rooms/draft_engine.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -13,8 +14,9 @@ import {HANDOFFS,changesFrom} from '../scripts/lib/ownership_handoffs.mjs';
 import {readPlayoffHistory} from '../scripts/lib/playoffs_history_snapshot.mjs';
 import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
 import {SECRET_PATTERNS,NETWORK_CODE_PATTERNS} from '../scripts/deploy_private.mjs';
-import {pastPicks,median,byRound,bySlot,ownerRows,ownerByRound,groupCounts,sixOrders,sixPlaces,pickTrades,draftsIn,earnedName,earnerOf} from '../src/components/draft/history_model.js';
+import {pastPicks,median,byRound,bySlot,ownerRows,ownerByRound,groupCounts,sixOrders,sixPlaces,pickTrades,draftsIn,earnedName,earnerOf,firstOwner} from '../src/components/draft/history_model.js';
 import {DRAFT_BOOK} from '../src/data/draft_book.js';
+import {noKind,NO_WORDS} from '../src/live_rooms/draft_sheet.js';
 const raw=readBookSources(APP),B=bookFrom(raw,2026),snapshot=readPinnedProjection(APP),picks=pastPicks(snapshot.draft.history,B);
 // Who made each 2026 pick, by MFL's official draft results.
 const official=Object.fromEntries(raw.results.draftResults.draftUnit.draftPick.map(p=>[+p.round+'.'+ +p.pick,p.franchise]));
@@ -169,8 +171,24 @@ test('the 2026 class: only what MFL and the NFL publish, no other site’s rank,
  for(const r of B.rookies.rows)assert.deepEqual(Object.keys(r).sort(),['adp','adpDrafts','age','college','height','id','name','nfl','pos','team','weight']);
  assert.ok(B.rookies.rows.some(r=>r.adp===null));assert.equal(B.rookies.rows.find(r=>r.name==='Jeremiyah Love').nfl.join(),'1,3');
 });
+test('“via” is the franchise that first had the pick, not the last one that sold it: 1.09 in 2026, against the saved trades themselves',()=>{
+ const sold=raw.trades.trades.flatMap(([at,a,b,gave,got])=>gave.includes('f2026-1-0009')?[[at,a,b]]:got.includes('f2026-1-0009')?[[at,b,a]]:[]).sort((x,y)=>x[0]-y[0]);
+ assert.deepEqual(sold.map(t=>t.slice(1)),[['0009','0010'],['0010','0008']],'sold twice');assert.equal(official['1.9'],'0008');
+ const name=id=>B.teams[2026][id][0],ask=(round,pick,holder,more={})=>firstOwner(B,{season:2026,round,pick,holder,...more},name);
+ assert.equal(ask(1,9,'0008'),'C-Town Chivalry');assert.equal(ask(1,1,official['1.1']),null,'never traded');assert.equal(ask(6,8,'0008'),null,'Round 6 is drawn');
+ assert.equal(firstOwner(null,{season:2026,round:1,pick:9,holder:'0008',original:'0010'},name),'Blake Bombers','no record: who held it when the draft opened');assert.equal(firstOwner(null,{season:2026,round:1,pick:9,holder:'0008'},name),null);
+});
 test('a damaged source stops the build instead of leaving a hole',()=>{
  const bad=change=>{const c=structuredClone(raw);change(c);return ()=>bookFrom(c,2026);};
  assert.throws(bad(c=>c.history.picks.push(c.history.picks[0])),/refused/);assert.throws(bad(c=>{c.history.picks[0].franchise_id='0099';}),/refused/);assert.throws(bad(c=>{c.prospects.prospects[1].player_id=c.prospects.prospects[0].player_id;}),/refused/);
  assert.throws(bad(c=>{c.trades.trades=[];}),/refused/);assert.throws(bad(c=>{c.history.picks=[];}),/refused/);
+});
+test('a pick that wasn’t made says how it ended, and only MFL’s own no reads as MFL’s',()=>{
+ const past=steps=>({history:steps.map(step=>({step}))}),CASES=[[{step:'refused',...past(['checking','sending','refused'])},'refused'],[{step:'refused',...past(['checking','refused'])},'stopped'],[{step:'refused'},'stopped'],[{step:'not_made',...past(['checking','sending','not_confirmed','not_made'])},'lost'],
+  [{step:'refused',fromServer:true,code:'mfl_refused'},'refused'],[{step:'not_made',fromServer:true,code:'mfl_refused'},'refused'],[{step:'refused',fromServer:true,code:'not_your_pick'},'stopped'],[{step:'refused',fromServer:true,code:null},'stopped'],[{step:'not_made',fromServer:true,code:'never_arrived'},'lost']];
+ for(const [r,kind] of CASES)assert.equal(noKind(r),kind,JSON.stringify(r));assert.deepEqual(NO_WORDS,{refused:'MFL refused it',lost:'it never reached MFL',stopped:'not sent'});
+});
+test('two picks MFL gives the same second are listed with the later pick first, and a trade under the pick it was made for',()=>{
+ const order=[[1,1,'0001'],[1,2,'0002'],[1,3,'0003']],at=1000,read=readDraft({order,picks:[[1,1,'0001','11',at,false],[1,2,'0002','12',at,true],[1,3,'0004','13',at+5,false]],trades:[[at+5,'0003','0004',['DP_00_02'],[]]]});
+ assert.deepEqual(newestFirst(read).map(x=>x.s?.label??'trade'),['1.03','trade','1.02','1.01']);
 });
