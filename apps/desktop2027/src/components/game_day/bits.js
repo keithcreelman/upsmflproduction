@@ -34,7 +34,7 @@ export function Fold({id,title,count,folds,start=true},...body){
 }
 const SHORT={Questionable:'Q'};
 /** His MFL listing and his bye, as the marks beside his name. A listing is written out unless it is Questionable. */
-export const Listing=status=>h('span',{class:'pp-code'+(/^(IR|Out|Suspend|PUP|Doubt)/i.test(status)?' is-out':''),title:status},SHORT[status]?[h('span',{'aria-hidden':'true'},SHORT[status]),h('span',{class:'sr-only'},' '+status)]:status);
+export const Listing=status=>h('span',{class:'pp-code'+(/^(IR|Out|Suspend|PUP|Doubt)/i.test(status)?' is-out':''),title:status+'. MFL can leave a listing up after the game it was for.'},SHORT[status]?[h('span',{'aria-hidden':'true'},SHORT[status]),h('span',{class:'sr-only'},' '+status)]:status);
 export const Marks=p=>[p.injury??p.today?Listing(p.injury??p.today):null,p.state==='noGame'&&!p.noTeam?h('span',{class:'pp-code is-out'},'Bye'):null];
 export const minutesLeft=s=>Math.ceil(s/60)+' min left';
 const against=p=>p.game?(p.game.isHome?'vs ':'at ')+nflTeam(p.game.opp):null;
