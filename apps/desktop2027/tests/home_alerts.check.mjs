@@ -91,7 +91,7 @@ test('M2: last cuts reach Alerts, in the board’s two checks and its 72 hours',
 test('M3: while an auction or the draft is on, what this site can’t see is a failed check',()=>{
  const on=t=>{const v=leagueAlerts(league(t),ME);return v.failed.map(c=>c.key);};
  assert.deepEqual(on('2027-08-01T16:00:00Z'),['roster','nominations','outbid'],'whether the limits are back during the auction isn’t settled');assert.deepEqual(on('2027-05-30T16:00:00Z'),['draft']);assert.deepEqual(on('2027-06-01T16:00:00Z'),['outbid'],'nominating is optional in the Expired Rookie Auction');
- assert.deepEqual(on('2027-07-31T15:00:00Z'),[],'an hour before it opens');assert.deepEqual(on('2027-03-10T16:00:00Z'),[]);
+ assert.deepEqual(on('2027-07-31T15:00:00Z'),['roster'],'an hour before it opens: the limits are answered by the day');assert.deepEqual(on('2027-03-10T16:00:00Z'),[]);
  for(const t of ['2027-08-01T16:00:00Z','2027-05-30T16:00:00Z'])at(t,()=>assert.ok(said(league(t)).every(x=>!x.includes('✓')&&/Couldn’t check/.test(x)),t));
 });
 test('M3: a week is being played only by the calendar',()=>{

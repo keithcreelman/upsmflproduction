@@ -4,7 +4,7 @@ import { h } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
 import { StackBar } from '../../lib/svg.js';
 import { sectionHref } from '../kit/kit.js';
-import { AREA, KIND, planHref, Amount, countWords, closingNext, at, brief, NameLink, Go, button, small, words, known, lo, hi, usd, midway, LIM, CAP } from './desk.js';
+import { AREA, KIND, planHref, Amount, countWords, closingNext, at, brief, NameLink, Go, button, small, words, known, lo, hi, usd, midway, LIM, CAP, tagCounted } from './desk.js';
 import { add, sub } from '../../data/planner.js';
 
 const OPEN = 'office.head', WIDE = 820;
@@ -30,6 +30,9 @@ export function limitsToday(d) {
 export const warningOf = (d, limits = limitsToday(d)) => { const s = d.statusOf(d.book.plan), over = limits.some((l) => l[2] === 'bad');
   return s?.key === 'stop' ? 'Plan breaks a rule' : s?.key === 'out' ? s.text : over ? 'Over a limit' : s && d.book.plan.moves.length ? `Plan: ${midway(s.text)}` : null; };
 
+/** To the part of Roster & Contracts that shows how the number is made up. The page is drawn first, so it is looked for a few times. */
+const toCount = () => { let left = 30; const go = () => { const at = document.getElementById('fo-reconciliation'); if (at) { at.scrollIntoView({ block: 'start' }); at.focus({ preventScroll: true }); } else if (left--) setTimeout(go, 40); }; setTimeout(go, 40); };
+const Counted = (label, cls = 'fo-nm', name = null) => h('a', { class: cls, href: sectionHref(AREA, 'Roster & Contracts'), 'aria-label': name, on: { click: toCount } }, label);
 /** How much of the bar an amount fills. An unknown part draws nothing; its words say it isn't known. */
 const share = (v) => (typeof v === 'number' ? Math.max(0, Math.min(100, (v / CAP) * 100)) : 0);
 const key = (cls, ...text) => h('span', { class: 'fo-key' }, h('i', { class: cls, 'aria-hidden': 'true' }), ...text);
@@ -37,7 +40,7 @@ export function CapHead(d) {
   const { team, x, none, book } = d, open = isOpen(), n = book.plan.moves.length, limits = limitsToday(d), warn = warningOf(d, limits), next = closingNext(d), charges = sectionHref(AREA, 'Adjustments & Penalties');
   const figure = (value, year) => h('span', { class: 'fo-fig' }, h('b', null, Amount(value)), h('small', null, String(year), h('span', { class: 'is-long' }, ' room')));
   const toggle = button([open ? 'Less' : 'More', h('span', { class: 'sr-only' }, ' about your cap and limits')], () => { store.set(OPEN, !open); d.draw(); }, { fk: 'fo-more', expanded: open, controls: 'fo-cap' });
-  const bar = h('div', { class: 'fo-bar' }, h('h1', { id: 'ups-h1', tabindex: '-1' }, d.teamOf(d.me)), figure(team.cap.room === null ? [null, null] : x.room[0], team.season), figure(x.room[1], d.next),
+  const bar = h('div', { class: 'fo-bar' }, h('h1', { id: 'ups-h1', tabindex: '-1' }, d.teamOf(d.me)), Counted(figure(team.cap.room === null ? [null, null] : x.room[0], team.season), 'fo-count-link'), figure(x.room[1], d.next),
     n ? Go(`${book.plan.n}, ${countWords(n)}`, planHref('plan'), 'fo-nm fo-bar-plan') : null, warn ? h('a', { class: 'fo-alert', href: planHref('plan'), 'aria-label': warn }, h('i', { 'aria-hidden': 'true' }, '!'), h('span', null, warn)) : null,
     h('span', { class: 'fo-gap' }), next.length ? Go(`Next: ${KIND[next[0].kind].toLowerCase()} closes ${brief(next[0].closes, d.now)}`, sectionHref(AREA, 'Contract Actions'), 'fo-nm fo-bar-next') : null, toggle);
   if (!open) return [bar];
@@ -47,9 +50,9 @@ export function CapHead(d) {
     h('div', null, h('b', { class: 'fo-cap-t' }, 'Limits today'), bad.length ? h('ul', { class: 'fo-bad' }, bad.map((l) => h('li', null, `${l[0]}: ${l[3] || l[1]}`))) : h('p', null, `All met.${full.length ? ` ${full.map((l) => l[3]).join(' ')}` : ''}`),
       h('details', { class: 'fo-how' }, h('summary', null, 'Every limit'), h('table', { class: 'fo-t fo-limits' }, h('caption', { class: 'sr-only' }, 'Every limit today'), h('tbody', null, limits.map((l) => h('tr', null, h('th', { scope: 'row', class: 'l' }, l[0]), h('td', { class: 'l' }, l[1], l[4] ? small(l[4]) : null))))))),
     h('div', null, h('b', { class: 'fo-cap-t' }, `${team.season} cap`), StackBar([['c1', share(cap.active)], ['c3', share(cap.ir)], ['c2', share(cap.adjustments)]], 'fo-stack'),
-      h('small', null, key('k1', `Active ${words(cap.active ?? [null, null])}`), key('k3', `IR ${words(cap.ir ?? [null, null])}`), key('k2', Go(`Penalties and trades ${words(cap.adjustments ?? [null, null])}`, charges)))),
+      h('small', null, key('k1', `Active ${words(cap.active ?? [null, null])}`), key('k3', `IR ${words(cap.ir ?? [null, null])}`), key('k2', Go(`Penalties and trades ${words(cap.adjustments ?? [null, null])}`, charges))), h('p', null, Counted('How the cap is counted'))),
     h('div', null, h('b', { class: 'fo-cap-t' }, `${d.next} cap${n ? ', with your plan' : ' so far'}`), StackBar([['c1', share(lo(signed))], ['good', share(added)], ['c2', share(lo(charged))]], 'fo-stack'),
-      h('small', null, key('k1', `Signed ${words(signed)}`), added ? key('k4', `Added ${words(x.added[1])}`) : null, key('k2', Go(hi(charged) === null && !lo(charged) ? 'Penalties not known yet' : `Penalties ${words(charged)}`, charges)), h('span', null, n ? `${words(none.room[1])} room without the plan.` : `Rookies will take ${words(x.rook)} more.`))));
+      h('small', null, key('k1', `Signed ${words(signed)}`), added ? key('k4', `Added ${words(x.added[1])}${tagCounted(x) ? ', tag price estimated' : ''}`) : null, key('k2', Go(hi(charged) === null && !lo(charged) ? 'Penalties not known yet' : `Penalties ${words(charged)}`, charges)), h('span', null, n ? `${words(none.room[1])} room without the plan.` : `Rookies will take ${words(x.rook)} more.`))));
   const soon = next.length ? h('p', { class: 'fo-soon' }, h('b', null, 'Closing next'), next.slice(0, 2).map((g) => h('span', null, `${KIND[g.kind]}, ${at(g.closes)}: `, g.ids.map((id, i) => [i ? ', ' : '', NameLink(d, id)]))), next.length > 2 ? Go(`${next.slice(2).reduce((a, g) => a + g.ids.length, 0)} more`, sectionHref(AREA, 'Contract Actions')) : null) : null;
   return [bar, detail, soon];
 }

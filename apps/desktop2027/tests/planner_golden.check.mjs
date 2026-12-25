@@ -21,8 +21,11 @@ for(const c of CUTS)test(title(c),()=>{assert.equal(cutCost(c.contract,{complete
 for(const c of TAGS)test(title(c),()=>{assert.equal(tagPrice({position:'QB',rank:null,average:c.average,prices:{QB:[c.group]}}).price,c.price,because(c));});
 
 const mirrored=m=>({...m,fid:MINE,out:m.in,in:m.out,po:m.pi,pi:m.po,cs:m.cg,cg:m.cs});
+// A trade's money counts in one season, and which one is a setting (src/data/trade_season.js). The trade cases were worked out by hand for 2027, so they run
+// with it there. SAME_TRADES works the same three out for the season that is ending, which is the setting in use.
+const NEXT={afterSeason:{counts:'next'}};
 for(const c of CASES)test(title(c),()=>{
- const {plan}=office(c.team,c.o),now=c.o?.now??NOW,none=plan.evaluate({moves:[],pk:c.pk},{now}),r=plan.evaluate({moves:c.moves,pk:c.pk},{now}),w=c.want,why=because(c)+'\n'+JSON.stringify({items:r.items.map(i=>i.why??'counts'),stop:r.stop,warn:r.warn}),same=(a,b)=>assert.deepEqual(a,b,why);
+ const {plan}=office(c.team,{...c.o,D:/^TRD-/.test(c.id)?NEXT:{}}),now=c.o?.now??NOW,none=plan.evaluate({moves:[],pk:c.pk},{now}),r=plan.evaluate({moves:c.moves,pk:c.pk},{now}),w=c.want,why=because(c)+'\n'+JSON.stringify({items:r.items.map(i=>i.why??'counts'),stop:r.stop,warn:r.warn}),same=(a,b)=>assert.deepEqual(a,b,why);
  if(w.ok)same(r.items.map(i=>i.ok),w.ok);
  if(w.why)assert.match(r.items.filter(i=>!i.ok).map(i=>i.why).join(' | '),w.why,why);
  if(w.room)same(r.room.slice(1),w.room);
@@ -41,4 +44,13 @@ for(const c of CASES)test(title(c),()=>{
  if(w.ask)w.ask.length?w.ask.forEach(said=>assert.ok(r.asks.some(t=>said.test(t)),why+'\nexpected it to say the rules leave open '+said)):same(r.asks,[]);
  if(w.partner){const other=plan.evaluate({moves:c.moves.map(mirrored)},{f:OTHER,now});same(other.room.slice(1),w.partner);}
  assert.ok(w.room1||known(r.room[1])||c.id.startsWith('TAG'),why);
+});
+
+/** by hand: how much this season's room moves, and what 2027 comes to. Each player makes the same in both seasons, so half of it is the same amount. */
+const SAME_TRADES={'TRD-01':{math:'2026: 10,000 out, 8,000 in, 4,000 received = 6,000 more. 2027: 300,000 − 8,000',moved:6000,next:292000},
+ 'TRD-03':{math:'2026: 10,000 out, 8,000 in, 5,000 sent = 3,000 less. 2027: 300,000 − 8,000',moved:-3000,next:292000},
+ 'TRD-05':{math:'2026: 16,000 out, 8,000 in, 8,000 sent = no change. 2027: 300,000 − 8,000',moved:0,next:292000}};
+for(const [id,want] of Object.entries(SAME_TRADES))test(`golden ${id}, counted in the season that is ending: ${want.math}`,()=>{
+ const c=CASES.find(c=>c.id===id),{plan}=office(c.team,c.o),now=c.o?.now??NOW,none=plan.evaluate({moves:[],pk:c.pk},{now}),r=plan.evaluate({moves:c.moves,pk:c.pk},{now});
+ assert.deepEqual([r.items[0].ok,r.room[0]-none.room[0],r.room[1]],[true,want.moved,want.next],because(c)+' '+want.math);
 });

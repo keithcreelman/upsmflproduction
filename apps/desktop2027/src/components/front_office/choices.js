@@ -17,7 +17,7 @@ function listFor(d, id) {
   if (x.y.length > 1) out.push({ label: 'Cut after the season', move: { k: 'cut', at: 'end' }, under: penalty(x.end) });
   if (x.mym || has('mym')) for (const years of [2, 3]) out.push({ label: `Mid-year deal, ${years === 2 ? 'two' : 'three'} years`, move: { k: 'mym', years }, under: `${usd(x.y[0])} a year` });
   if (x.e1 != null || has('extend')) for (const years of [1, 2]) { const v = x[`e${years}`]; out.push({ label: `Extend ${years === 1 ? 'one year' : 'two years'}`, move: { k: 'ext', years }, under: v == null ? '' : `${usd(v)}${years === 2 ? ' a year' : ''}`, edit: years === 2 && typeof v === 'number' ? 'split' : null }); }
-  if (x.tg) out.push({ label: 'Tag', move: { k: 'tag' }, under: x.tg.p == null ? 'Price not known' : `${x.tg.al ? 'At least' : 'About'} ${usd(x.tg.p)}, ${x.tg.s} tag` });
+  if (x.tg) out.push({ label: 'Tag', move: { k: 'tag' }, under: x.tg.p == null ? 'Price not known' : `Estimate ${x.tg.al ? 'at least ' : ''}${usd(x.tg.p)}, ${x.tg.s} tag` });
   const later = x.y.slice(1), longer = d.movesOf(id).some((m) => ['ext', 'mym'].includes(m.k) && d.withMoves([m]).items[0]?.ok);
   if (!x.rk && (later.length > 1 || longer)) out.push({ label: 'Restructure', move: { k: 'rs' }, under: 'Move money between years', edit: 'rs' });
   if (x.op) out.push({ label: 'Use the rookie option', move: { k: 'opt' }, under: `${usd(x.op)} in ${d.team.season + x.y.length}` });

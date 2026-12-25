@@ -52,7 +52,7 @@ export function simLeague() {
     freeAgents: () => ({ freeAgents: { leagueUnit: { player: s.market.rows.filter((p) => !Object.values(L.teams).flat().some((x) => x.id === p.playerId)).map((p) => ({ id: p.playerId })) } } }),
     transactions: () => ({ transactions: { transaction: L.log } }),
   };
-  const terms = (kind, id) => { const p = mine(id), one = Number(p.salary), next = kind === 'mym' ? one : one + 10000; return { contract_info: `CL 2| TCV ${K(one + next)}| AAV ${K(next)}| Y1-${K(one)}, Y2-${K(next)}`, status: kind === 'mym' ? 'Vet-MYM' : 'Vet-Ext1', contract_length: 2, tcv: one + next, gtd: Math.round((one + next) * 0.75), salary_by_year: { 2026: one, 2027: next } }; };
+  const terms = (kind, id) => { const p = mine(id), one = Number(p.salary), next = kind === 'mym' ? one : one + 10000 + (L.dearer ?? 0); return { contract_info: `CL 2| TCV ${K(one + next)}| AAV ${K(next)}| Y1-${K(one)}, Y2-${K(next)}`, status: kind === 'mym' ? 'Vet-MYM' : 'Vet-Ext1', contract_length: 2, tcv: one + next, gtd: Math.round((one + next) * 0.75), salary_by_year: { 2026: one, 2027: next } }; };
   // two more years: the same terms the league works out, level or with the money moved between the two
   const two = (id) => { const now = Number(mine(id).salary), next = now + 20000, tcv = now + next * 2, gtd = Math.round(tcv * 0.75);
     return { contract_info: `CL 3|TCV ${K(tcv)}|AAV ${K(now)}, ${K(next)}|Y1-${K(now)}, Y2-${K(next)}, Y3-${K(next)}|GTD: ${Math.round(gtd / 100) / 10}K`, status: 'Vet-Ext2', contract_length: 3, tcv, gtd, aav_current: now, aav_future: next, salary_year1: now, salary_by_year: { 2026: now, 2027: next, 2028: next } }; };
@@ -113,7 +113,7 @@ export function simLeague() {
   // too, except the one that says whether bids are on, which only a copy that can send ever asks. released: false is the league server before it has them.
   const desk = deskFrom({ fid: ME, ask: (p, q) => get[p](q), mine: () => L.teams[ME].map((p) => p.id), offers: () => L.offers, used: L.used, three: () => L.three.map(threeView), past: () => L.pastContracts ?? [] }), DOOR = OLDER.filter((p) => !/-status$|waivers\/state$/.test(p));
   L.asked = [];
-  /** mode[path]: 'refuse' says no and changes nothing · 'lost' never answers and changes nothing · 'silent' changes it but never answers · 'wrong' says yes but changes nothing */
+  /** mode[path]: 'refuse' says no and changes nothing · 'lost' never answers and changes nothing · 'silent' changes it but never answers · 'terms' refuses because the price just rose · 'wrong' says yes but changes nothing */
   L.answer = async (method, u, body) => {
     if (method === 'GET') {
       L.asked.push(u.pathname + u.search);
@@ -125,7 +125,7 @@ export function simLeague() {
     const type = u.searchParams.get('TYPE'), what = type || u.pathname;
     if (method === 'GET') { if (gone.has(what)) return null; const make = type ? mfl[type] : get[u.pathname]; return make ? [200, make(u.searchParams)] : [404, { ok: false }]; }
     posts.push({ path: u.pathname, body }); const how = mode[u.pathname], run = post[u.pathname];
-    if (!run) return [404, { ok: false }]; if (how === 'refuse') return [200, { ok: false, status: 'refused', error: 'Made-up league says no.', message: 'Made-up league says no.' }];
+    if (!run) return [404, { ok: false }]; if (how === 'terms') { L.dearer = 5000; return [409, { ok: false, status: 'refused', reason: 'terms_changed', message: 'His terms changed.' }]; } if (how === 'refuse') return [200, { ok: false, status: 'refused', error: 'Made-up league says no.', message: 'Made-up league says no.' }];
     if (how === 'lost') return null; if (how === 'wrong') return [200, { ok: true, status: 'applied', week_used: body.week, verification: { ok: true } }];
     const said = run(body); await new Promise((r) => setTimeout(r, 60)); return how === 'silent' ? null : Array.isArray(said) ? said : [200, said];
   };

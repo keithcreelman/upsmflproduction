@@ -59,7 +59,8 @@ export function leagueAlerts(snapshot,id,{rosters=null,games=null,now=null}={}){
  }
  const mine=index&&snapshot.rosters?index.players.filter(p=>p.franchiseId===id&&p.rosterStatus==='ROSTER').length:null;
  // the roster limits start with the Free Agent Auction, well before a week is played, and end with the title game's week
- const limits=ceilingApplies(snapshot,snapshot.season,today)??(open&&playingNow(snapshot)?true:nextLimitsApply(snapshot,today));
+ // next season's can say they are on, never that they are off: while this season's own answer isn't settled, that stays unanswered
+ const limits=ceilingApplies(snapshot,snapshot.season,today)??(open&&playingNow(snapshot)?true:nextLimitsApply(snapshot,today)||null);
  if(!gap&&limits===false)note('roster','Roster size','off','The limits apply from the Free Agent Auction to the end of the season.');
  else if(old||limits!==true||!snapshot.live?.teams||stale.teams||mine===null)note('roster','Roster size','failed',old||limits!==true?gap??'This copy can’t say whether the roster limits apply now.':'Your roster couldn’t be read.',null,null,!old&&limits===true&&noTeams?{why:'team'}:null);
  else{

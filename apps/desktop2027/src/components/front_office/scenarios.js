@@ -1,6 +1,7 @@
 // Saved scenarios: a plan as it was on the day it was saved, its prices, rules and results, never worked out again. It is not a current plan, and says so.
 // Opening one compares it with today. Only from that comparison can its moves go back into a plan, and one that can't be compared can't. "Check against
 // today" keeps the comparison with its date. None of it ever changes the scenario.
+
 import { h, $ } from '../../lib/dom.js';
 import { MOST_SCENARIOS, moveKey } from '../../data/plans.js';
 import { missingParts, planStatus, seasonOf, SEASON } from '../../data/planner.js';
@@ -8,13 +9,13 @@ import { officeTeam } from '../../data/cap_team.js';
 import { plural } from '../../format/index.js';
 import { H, Tag, button, select, small, say, words, known, usd, at, table, midway, moveWords, tradeWords, pickWords, changeWords, signedWords, planHref, goTo, openDesk, savedView, savedOn as savedAt } from './desk.js';
 import { cell, seasonTable } from './plan_page.js';
-import { Notices } from './plan_panel.js';
+import { Notices, planName } from './plan_panel.js';
 
 const dayOf = (ms) => at(ms).split(', ').slice(0, 2).join(', '), quoted = (n) => `“${n ?? 'Not named'}”`, savedOn = (s) => `${savedAt(s)}${s.from ? `, from ${quoted(s.from)}` : ''}`;
 /** The one line that asks for a name, on My plan and on Saved scenarios. */
 export function SaveAs(d) {
   if (!d.view.saving) return null;
-  const input = h('input', { class: 'field', id: 'fo-scenario-name', maxlength: 48, value: `${d.book.plan.n}, ${dayOf(d.now)}`, on: { keydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } } } }), close = () => { d.show({ saving: false }); $('[data-fk="fo-save-scenario"]')?.focus(); };
+  const input = h('input', { class: 'field', id: 'fo-scenario-name', maxlength: 48, value: `${planName(d, d.book.plan)}, ${dayOf(d.now)}`, on: { keydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } } } }), close = () => { d.show({ saving: false }); $('[data-fk="fo-save-scenario"]')?.focus(); };
   const go = () => {
     if (d.book.saved.length >= MOST_SCENARIOS) return say(`${MOST_SCENARIOS} saved scenarios is the most. Delete one first.`);
     const plan = d.book.plan, snap = d.E.capture(plan, { now: d.now }), name = input.value.trim(); d.view.saving = false;
@@ -66,7 +67,7 @@ function Today(d, s, listed) {
   return h('div', { class: `fo-check${c.res.stop.length || out.length ? ' is-bad' : ''}` }, title,
     h('p', null, n ? `${plural(n, 'thing')} ${n === 1 ? 'has' : 'have'} changed since it was saved${listed ? ', listed below' : ''}.` : 'Nothing it rests on has changed since it was saved.', ` The same moves leave ${midway(words(c.res.room[1]))} room in ${d.next} today.`),
     n && !listed ? h('details', { open: n < 5 || null }, h('summary', null, 'What changed'), bullets(c.found.map((f) => f.x))) : null, c.gaps.length && !listed ? bullets(c.gaps) : null,
-    status ? (wrong.length ? h('details', { open: wrong.length < 5 || null }, h('summary', null, `As a plan today: ${midway(status.text)}`), bullets(wrong)) : h('p', null, `As a plan today: ${midway(status.text)}.`)) : null,
+    status ? (wrong.length ? h('details', { open: wrong.length < 5 || null }, h('summary', null, `As a plan today: ${midway(status.text)}`), bullets(wrong)) : h('p', null, `As a plan today: ${midway(status.text)}.`)) : null, c.res.info?.length ? [h('p', null, 'For information, as a plan today:'), bullets(c.res.info)] : null,
     h('p', { class: 'fo-row' }, button('Start a live plan from it', () => relive(d, s, c)), small('A new plan at today’s prices. The saved scenario stays as it is.')));
 }
 const FOUND = { window: 'Deadlines', roster: 'Rosters and picks', price: 'Prices and charges', rule: 'Rules and limits' };
@@ -76,7 +77,7 @@ function Checked(d, s, c, all) {
     c.found.length ? Object.entries(FOUND).map(([t, label]) => { const list = c.found.filter((f) => f.t === t); return list.length ? [h('h4', null, label), h('ul', null, list.map((f) => h('li', null, f.x)))] : null; }) : h('p', null, `Nothing ${c.gaps?.length ? 'else ' : ''}it rests on has changed.`), c.gaps?.length ? [h('h4', null, 'Not compared'), h('ul', null, c.gaps.map((t) => h('li', null, t)))] : null,
     whole ? [H('Then and at the check'), table('Then and at the check', [['', 'l'], 'When saved', 'At the check', 'Difference'], [line(`${d.season} room`, (z) => z.room[0]), line(`${d.next} room before rookies`, (z) => z.room[1]), line(`${d.next} room after rookies`, (z) => z.after[1]), line(`${d.next + 1} room after rookies`, (z) => z.after[2]), line(`${d.next + 2} room after rookies`, (z) => z.after[3]), line(`New penalties in ${d.next}`, (z) => z.pen[1]),
       ['Moves that count', ...[r, c.res].map((z) => `${z.items.filter((m) => m.ok).length} of ${z.items.length}`), '']], { cls: 'fo-then' })] : h('p', { class: 'fo-warn' }, 'What it came to at this check wasn’t kept. Check it again to see today’s numbers.'),
-    whole && (c.res.stop.length || c.res.warn.length) ? [h('h4', null, 'Problems at the check'), bullets([...c.res.stop, ...c.res.warn])] : null, h('p', { class: 'muted' }, 'What it came to on the day of the check. The comparison with today is at the top.'));
+    whole && (c.res.stop.length || c.res.warn.length) ? [h('h4', null, 'Problems at the check'), bullets([...c.res.stop, ...c.res.warn])] : null, whole && c.res.info?.length ? [h('h4', null, 'For information'), bullets(c.res.info)] : null, h('p', { class: 'muted' }, 'What it came to on the day of the check. The comparison with today is at the top.'));
 }
 /** A scenario with a part missing: what is gone, what is left, and nothing worked out from a gap. */
 function Damaged(d, s, gone) {
@@ -94,14 +95,14 @@ function One(desk, s) {
   const problems = [...r.stop, ...r.warn], limits = d.Y.slice(1).map((y, i) => `${y}: ${usd(r.caps[i + 1])}${s.snap.cap[y] !== undefined ? ' (your guess)' : i ? ' (assumed)' : ''}`);
   return [h('div', { class: 'fo-row fo-planbar' }, button('All scenarios', () => open(d, null)), h('span', { class: 'fo-gap' }), d.season === SEASON ? button('Check against today', () => check(desk, s), { variant: 'pri' }) : null, Delete(desk, s)),
     H(s.n ?? 'Not named', Tag('Saved, never changes', 'is-kept')), h('p', null, `${savedOn(s)}${d.season === SEASON ? '' : `, for the ${d.next} season`}. Not a current plan: every number below is from the day it was saved.${then ? ` ${then}.` : ''}`), Today(desk, s, c?.at === desk.now),
-    h('div', { class: 'fo-split' }, h('div', null, H('Moves, at the prices then'), Moves(d, s), problems.length ? h('div', { class: `fo-check${r.stop.length ? ' is-bad' : ''}` }, h('b', null, 'Problems then'), h('ul', null, problems.map((t) => h('li', null, t)))) : null, r.asks?.length ? h('div', { class: 'fo-check is-ask' }, h('b', null, 'Rules not settled then'), bullets(r.asks)) : null),
-      h('div', null, H('Results then'), seasonTable(d, 'What it came to when it was saved', [['Cap limit', r.caps], ['New penalties', [null, r.pen[1], null, null]], [h('b', null, 'Room before rookies'), r.room, 'fo-total'], ['Rookies', [null, r.rook, r.rook, r.rook]], ...(r.buy[1] ? [['Auction spending planned', [null, ...r.buy.slice(1).map((v) => v || null)]]] : []), [h('b', null, 'Room after all that'), [null, ...r.after.slice(1)], 'fo-total']], 'Season'),
+    h('div', { class: 'fo-split' }, h('div', null, H('Moves, at the prices then'), Moves(d, s), problems.length ? h('div', { class: `fo-check${r.stop.length ? ' is-bad' : ''}` }, h('b', null, 'Problems then'), h('ul', null, problems.map((t) => h('li', null, t)))) : null, r.asks?.length ? h('div', { class: 'fo-check is-ask' }, h('b', null, 'Rules not settled then'), bullets(r.asks)) : null, r.info?.length ? h('div', { class: 'fo-check is-info' }, h('b', null, 'For information then'), bullets(r.info)) : null),
+      h('div', null, H('Results then'), s.snap.moves?.some((m) => m.k === 'tag') ? h('p', { class: 'muted fo-est' }, 'The tag price was an estimate that day, so these totals were too.') : null, seasonTable(d, 'What it came to when it was saved', [['Cap limit', r.caps], ['New penalties', [null, r.pen[1], null, null]], [h('b', null, 'Room before rookies'), r.room, 'fo-total'], ['Rookies', [null, r.rook, r.rook, r.rook]], ...(r.buy[1] ? [['Auction spending planned', [null, ...r.buy.slice(1).map((v) => v || null)]]] : []), [h('b', null, 'Room after all that'), [null, ...r.after.slice(1)], 'fo-total']], 'Season'),
         h('details', { class: 'fo-how', open: true }, h('summary', null, 'What it assumed'), h('table', { class: 'fo-t' }, h('caption', { class: 'sr-only' }, 'What it assumed'), h('tbody', null, fact('League records as of', Number.isFinite(s.snap.data) ? at(s.snap.data) : 'Not recorded'), fact('Rules', s.snap.rules ?? 'Not recorded'), fact('Cap limits', limits.map((t) => h('span', { class: 'gd-block' }, t))),
           fact(`Charged to ${d.next} already`, s.snap.booked == null ? 'Not known' : words(s.snap.booked)), fact('Roster', plural(Object.keys(s.snap.team).length, 'player')), fact('Draft picks', (Array.isArray(s.pk) ? s.pk : []).map((t) => h('span', { class: 'gd-block' }, t)))))))), c ? Checked(d, s, c, checks) : null];
 }
 export function Saved(d) {
   const s = d.book.saved.find((z) => z.id === d.view.scenario); if (s) return One(d, s);
-  return [h('div', { class: 'fo-row fo-planbar' }, button(`Save ${quoted(d.book.plan.n)} as a scenario`, () => { d.show({ saving: true }); $('#fo-scenario-name')?.focus(); }, { variant: 'pri', disabled: d.view.saving, fk: 'fo-save-scenario' })), SaveAs(d), Notices(d), h('p', { class: 'muted' }, 'A scenario keeps its moves, prices, date and results exactly as they were, so it isn’t a current plan. Checking it against today never changes it.'),
+  return [h('div', { class: 'fo-row fo-planbar' }, button(`Save ${quoted(planName(d, d.book.plan))} as a scenario`, () => { d.show({ saving: true }); $('#fo-scenario-name')?.focus(); }, { variant: 'pri', disabled: d.view.saving, fk: 'fo-save-scenario' })), SaveAs(d), Notices(d), h('p', { class: 'muted' }, 'A scenario keeps its moves, prices, date and results exactly as they were, so it isn’t a current plan. Checking it against today never changes it.'),
     d.book.saved.length ? h('ul', { class: 'fo-saved' }, d.book.saved.map((z) => { const c = d.book.checksOf(z.id)[0], hurt = missingParts(z.snap).length > 0, past = !hurt && seasonOf(z.snap) !== SEASON, then = hurt ? null : thenWords(z.snap.res); return h('li', null, h('div', null, h('button', { type: 'button', class: 'fo-nm', on: { click: () => open(d, z.id) } }, z.n ?? 'Not named'), small(`${savedOn(z)}. Not a current plan.`)), hurt ? h('div', null, h('small', { class: 'fo-warn' }, 'Part of it is missing')) : h('div', null, h('b', null, words(z.snap.res.room[1])), small(`${savedView(d, z).next} room then`), then ? h('small', { class: 'fo-warn' }, then) : null),
       h('div', null, c ? [Tag(`Checked ${dayOf(c.at)}`), small(c.found.length ? `${plural(c.found.length, 'change')} found` : 'Nothing had changed')] : Tag(hurt || past ? 'Can’t be checked' : 'Not checked since')), past ? button('Open', () => open(d, z.id), { name: `Open: ${z.n ?? 'Not named'}` }) : hurt ? button('See what’s missing', () => open(d, z.id), { name: `See what’s missing: ${z.n ?? 'Not named'}` }) : button('Check against today', () => check(d, z), { name: `Check against today: ${z.n}` })); })) : h('p', null, 'No saved scenarios yet.')];
 }

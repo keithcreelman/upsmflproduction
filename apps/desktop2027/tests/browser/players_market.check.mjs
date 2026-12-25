@@ -126,10 +126,11 @@ test('What each figure covers is said beside it: periods, group totals, a missin
    await page.goto(base+'/#/market');await page.locator('#market-recent').selectOption('1');await page.getByRole('button',{name:'Every free agent'}).click();assert.match(await page.locator('.market-ledger th[data-column="recentPPG"]').innerText(),/Recent\s+games · PPG/);assert.match(await page.locator('#market-panel .mk-foot').innerText(),/Recent = NFL weeks 11–14/);await shot('market');
    await page.evaluate(id=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(id)),mine);await page.goto(base+'/#/front-office/roster-and-contracts');await page.reload();await page.waitForFunction(()=>window.__upsReady===true);
    const roster=page.locator('.fo-contracts'),group=text=>roster.locator('.dt-group').filter({hasText:text});await group('Position not listed').waitFor();
-   assert.match(await group('Quarterbacks').innerText(),/\$2,500[\s\S]*\$7K/);assert.match(await page.locator('main').innerText(),/Totals by position leave out taxi and count injured reserve at half in 2026\./);assert.match(await group('Receivers').innerText(),/\$5K/);
+   assert.match(await group('Quarterbacks').innerText(),/\$2\.5K[\s\S]*\$7K/);assert.match(await page.locator('main').innerText(),/Totals by position leave out taxi and count injured reserve at half in 2026\./);assert.match(await group('Receivers').innerText(),/\$5K/);
    assert.match(await page.locator('main').innerText(),/Points and ranks: Weeks 1–14\./);assert.doesNotMatch(await page.locator('main').innerText(),/\bXX\b/);await shot('roster');
    await page.evaluate(id=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(id)),loose.franchiseId);await page.goto(base+'/#/front-office/contract-actions/tags');await page.reload();await page.waitForFunction(()=>window.__upsReady===true);
-   const tag=p=>page.locator('main tbody tr').filter({hasText:p.name});await tag(rookie).waitFor();assert.match(await tag(rookie).innerText(),/WR 11[\s\S]*No estimate/,'no estimate, but his rank is his rank');assert.match(await tag(kicker).innerText(),/Not used/);
+   const tag=p=>page.locator('main .fo-taglist > li').filter({hasText:p.name});   // the approved Tags page lists its candidates; it was a table
+   await tag(rookie).waitFor();assert.match(await tag(rookie).innerText(),/No estimate[\s\S]*WR 11 in points/,'no estimate, but his rank is his rank');assert.match(await tag(kicker).innerText(),/Points rank isn’t used/);
    assert.match(await page.locator('main').innerText(),new RegExp('MFL lists no position for '+loose.name+', so no tag price'));await shot('tags');await done();
   }
  }finally{await browser.close();await new Promise(r=>server.close(r));}

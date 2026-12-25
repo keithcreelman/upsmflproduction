@@ -14,12 +14,14 @@ import { payFacts, nextGames, opponentText, bioOf } from '../../data/player_stat
 import { SIM_FRANCHISES } from '../../data/sim_franchises.js';
 import { POSITIONS, amountOrUnknown, moneyCompact, plural } from '../../format/index.js';
 import { openPlayerProfile } from '../player/profile.js';
-import { PlayerButton, TeamMark } from '../player/parts.js';
+import { PlayerButton, WeekStrip } from '../player/parts.js';
 import { PhotosOption, toggles } from '../player/browse.js';
 import { ask, dataOf } from '../player/facts.js';
 import { askLeague } from '../kit/act.js';
 import { shortMoney, money, none, Chip } from './parts.js';
-import { KIND, windowsOf, brief, tagPrice, button, select, small, usd, CAP } from './desk.js';
+import { cutState, oldPrices } from './price_state.js';
+import { sectionHref } from '../kit/kit.js';
+import { KIND, shortOne, windowsOf, brief, tagPrice, button, select, small, usd, CAP } from './desk.js';
 
 const SPOT = { active: 'Active', ir: 'IR', taxi: 'Taxi' }, num = (v, n = 1) => (v == null ? none('None') : v.toFixed(n));
 const SETS = {
@@ -27,7 +29,7 @@ const SETS = {
   league: { Usual: null, Contracts: ['own', 'type', 'y0', 'y1', 'y2', 'end', 'cut', 'cend', 'gtd', 'tcv', 'aav', 'srk', 'stat'], Performance: ['own', 'pts', 'pr', 'ppg', 'l4', 'y0', 'eff', 'age'], 'Off-season': ['own', 'y1', 'end', 'ppg', 'x1', 'tagv', 'cend', 'y2', 'age'] } };
 // [column, how early it gives way]. 0 always stays.
 const USUAL = { roster: [['name', 0], ['win', 1], ['ppg', 1], ['l4', 2], ['pr', 3], ['y0', 0], ['y1', 0], ['y2', 5], ['end', 4], ['cut', 0]], league: [['name', 0], ['own', 1], ['ppg', 2], ['pr', 3], ['y0', 0], ['y1', 0], ['y2', 2], ['end', 3], ['cut', 1], ['win', 4]] };
-const MORE = { roster: ['calls', 'cend', 'x1', 'tagv', 'pts', 'nx', 'pj', 'type', 'stat', 'yl', 'aav', 'srk', 'tcv', 'gtd', 'ern', 'epw', 'pcap', 'eff', 'bye', 'age'], league: ['cend', 'x1', 'tagv', 'l4', 'pts', 'pj', 'type', 'stat', 'yl', 'aav', 'srk', 'tcv', 'gtd', 'ern', 'epw', 'pcap', 'eff', 'bye', 'age'] };
+const MORE = { roster: ['calls', 'cend', 'x1', 'tagv', 'pts', 't12', 'fin', 'nx', 'pj', 'type', 'stat', 'yl', 'aav', 'srk', 'tcv', 'gtd', 'ern', 'epw', 'pcap', 'eff', 'bye', 'age'], league: ['cend', 'x1', 'tagv', 'l4', 'pts', 't12', 'fin', 'pj', 'type', 'stat', 'yl', 'aav', 'srk', 'tcv', 'gtd', 'ern', 'epw', 'pcap', 'eff', 'bye', 'age'] };
 const mine = personal(store), own = (kind) => { const v = mine.get(`office.sets.${kind}`, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
 const setsOf = (kind) => ({ ...SETS[kind], ...own(kind) });
 
@@ -49,16 +51,18 @@ function columnsFor(d, ids, onNews) {
   const salary = (r, i) => (!r.contract ? small('Not recorded') : i < r.years.length ? h('button', { type: 'button', class: 'fo-cell', 'data-fk': `fo-y${i}-${r.id}`, 'aria-label': `${amountOrUnknown(r.years[i], { compact: r.years[i] % 1000 === 0 })} in ${season + i}, contract for ${r.name}`, on: { click: (e) => open(r, e.currentTarget, 'Contract') } }, shortMoney(r.years[i])) : none('No contract'));
   const year = (i) => ({ label: String(season + i), num: true, sortValue: (r) => r.years[i] ?? null, render: (r) => salary(r, i) });
   const free = (v) => (v == null ? small('Not known') : v === 0 ? 'Free' : money(v)), many = (list) => (list?.length ? list.map((v, i) => [i ? ', ' : '', shortMoney(v)]) : none('None'));
+  const tops = (r) => { const got = r.player?.finishes?.filter((f) => f.week <= index.regularThrough && f.points !== null) ?? []; return got.length ? { top: got.filter((f) => f.place && f.place <= 12).length, games: got.length } : null; };
   return {
-    name: { label: 'Player', id0: true, sortValue: (r) => r.name, render: (r) => (r.player ? PlayerButton(r.player, (p, node) => open(r, node), { pos: true }) : r.name) },
-    own: { label: 'UPS team', sortValue: (r) => d.teamOf(r.franchiseId), render: (r) => (r.player ? TeamMark(r.player) : d.teamOf(r.franchiseId)) },
+    name: { label: 'Player', id0: true, sortValue: (r) => r.name, render: (r) => [r.player ? PlayerButton(r.player, (p, node) => open(r, node), { pos: true }) : r.name, r.franchiseId === d.me && d.inPlan(r.id) ? h('span', { class: 'sr-only' }, ' In your plan') : null] },
+    own: { label: 'UPS team', sortValue: (r) => d.teamOf(r.franchiseId), render: (r) => (r.franchiseId === d.me ? h('b', null, d.teamOf(d.me)) : d.teamOf(r.franchiseId)) },
     win: { label: 'Contract window', sortValue: (r) => { const w = first(r); return w ? w[1] + (w[2] ? 1e12 : 0) : r.todo ? 9e12 + (r.todo.tone === 'act' ? 0 : 1) : null; }, render: (r) => { const w = first(r); if (w) return h('button', { type: 'button', class: 'fo-cell fo-win', 'data-fk': `fo-win-${r.id}`, on: { click: (e) => open(r, e.currentTarget, 'Contract') } }, h('b', null, KIND[w[0]]), small(w[2] ? `opens ${w[2]}` : `by ${brief(w[1], d.now)}`)); return r.franchiseId === d.me && r.todo ? small(r.todo.text) : x(r)?.tg ? small('Tag candidate') : h('span', { class: 'sr-only' }, 'None'); } },
     pts: { label: 'Points', num: true, sortValue: (r) => r.points, render: (r) => num(r.points) }, ppg: { label: 'A game', num: true, sortValue: (r) => r.ppg, render: (r) => num(r.ppg) }, l4: { label: 'Last 4', num: true, sortValue: (r) => r.player?.lastFour ?? null, render: (r) => num(r.player?.lastFour) },
     pr: { label: 'Rank', num: true, sortValue: (r) => r.rank?.rank ?? null, render: (r) => (r.rank ? r.pos + r.rank.rank : none('Not ranked')) }, pj: { label: index.projections ? `Week ${index.projections.week} projection` : 'Projection', num: true, sortValue: (r) => r.player?.projected ?? null, render: (r) => num(r.player?.projected) },
+    t12: { label: 'Top-12 weeks', num: true, sortValue: (r) => { const t = tops(r); return t ? t.top / t.games : null; }, render: (r) => { const t = tops(r); return t ? `${t.top} of ${t.games}` : none('No games'); } }, fin: { label: 'Weekly finishes', render: (r) => (r.player && tops(r) ? WeekStrip(r.player) : none('No games')) },
     nx: { label: 'Next', sortValue: (r) => { const g = next(r); return g ? opponentText(g.game) : null; }, render: (r) => { const g = next(r); return g ? opponentText(g.game) : none('Not known'); } },
     y0: year(0), y1: year(1), y2: year(2), end: { label: 'Through', num: true, sortValue: (r) => r.end, render: (r) => (r.end ? String(r.end) : none('Not known')) },
-    cut: { label: 'Cut today', num: true, sortValue: (r) => r.cut.cost, render: (r) => (r.contract ? free(r.cut.cost) : none('No contract')) }, cend: { label: 'Cut at season’s end', num: true, sortValue: (r) => (x(r)?.y.length > 1 ? x(r).end : null), render: (r) => (x(r)?.y.length > 1 ? free(x(r).end) : none('Contract ends')) },
-    x1: { label: 'One more year', num: true, sortValue: (r) => x(r)?.e1 ?? null, render: (r) => (x(r)?.e1 == null ? none('No extension') : money(x(r).e1)) }, tagv: { label: 'Tag estimate', num: true, sortValue: (r) => x(r)?.tg?.p ?? null, render: (r) => { const g = x(r)?.tg; return !g ? none('Can’t be tagged') : g.p == null ? small('Not known') : [g.al ? 'At least ' : '', money(g.p)]; } },
+    cut: { label: 'Cut today', num: true, sortValue: (r) => r.cut.cost, render: (r) => (!r.contract ? none('No contract') : cutState(d.me, r) ? small(cutState(d.me, r)) : free(r.cut.cost)) }, cend: { label: 'Cut at season’s end', num: true, sortValue: (r) => (x(r)?.y.length > 1 ? x(r).end : null), render: (r) => (x(r)?.y.length > 1 ? free(x(r).end) : none('Contract ends')) },
+    x1: { label: 'One more year', num: true, sortValue: (r) => x(r)?.e1 ?? null, render: (r) => (x(r)?.e1 == null ? none('No extension') : shortMoney(x(r).e1)) }, tagv: { label: 'Tag estimate', num: true, sortValue: (r) => x(r)?.tg?.p ?? null, render: (r) => { const g = x(r)?.tg; return !g ? none('Can’t be tagged') : g.p == null ? small('Not known') : [g.al ? 'At least ' : '', shortMoney(g.p)]; } },
     type: { label: 'Type', sortValue: (r) => r.words ?? null, render: (r) => small(r.words ? r.words.split(' · ').slice(1).join(', ') || r.words : 'Not recorded') }, stat: { label: 'Status', sortValue: (r) => r.status, render: (r) => (r.status === 'active' ? 'Active' : Chip(SPOT[r.status], r.status)) }, calls: { label: 'Call-ups used', sortValue: (r) => (r.taxi?.eligible ? r.taxi.least : null), render: (r) => { const w = r.taxi?.eligible && usedWords(r.taxi, null); return w ? small(w.replace(/ call-ups used$/, '')) : r.taxi?.eligible === null ? small('Not known') : none('Not a taxi player'); } }, yl: { label: 'Years left', num: true, sortValue: (r) => r.contract?.remainingYears ?? null, render: (r) => (r.contract ? String(r.contract.remainingYears) : none('Not known')) },
     aav: { label: 'Average', num: true, sortValue: (r) => r.contract?.aavSegments?.[0] ?? null, render: (r) => many(r.contract?.aavSegments) }, srk: { label: 'Pay rank', num: true, sortValue: (r) => paid(r)?.pay?.rank ?? null, render: (r) => (paid(r)?.pay ? r.pos + paid(r).pay.rank : none('Not ranked')) },
     tcv: { label: 'Total value', num: true, sortValue: (r) => r.contract?.tcv ?? null, render: (r) => money(r.contract?.tcv ?? null) }, gtd: { label: 'Guarantee', num: true, sortValue: (r) => r.cut.guaranteed ?? null, render: (r) => (r.cut.guaranteed == null ? none('None shown') : money(r.cut.guaranteed)) }, ern: { label: 'Earned', num: true, sortValue: (r) => r.cut.earned ?? null, render: (r) => (r.cut.earned == null ? none('None shown') : money(r.cut.earned)) },
@@ -87,20 +91,22 @@ function fitTo(box, plan, say) {
   const gone = wide.filter((c) => !left.includes(c)); sheet.replaceSync(gone.map((c) => `#ups-app:not(.is-docked) .fo-contracts [data-column="${c.key}"]{display:none}`).join('')); say(gone.map((c) => c.label));
 }
 
+const groupTotal = (v) => (v == null ? shortMoney(v) : shortOne(v));
+
 /** kind: 'roster' or 'league'. Returns the nodes of the page. */
 export function ContractsTable(d, kind) {
   const v = viewOf(d, kind), { team } = d, everyone = kind === 'league', order = (r) => POSITIONS.indexOf(r.pos) + 1 || POSITIONS.length + 1;
   const rows = (everyone ? allTeams(d.snapshot, SIM_FRANCHISES.map((f) => f.id)).flatMap((t) => t.rows.filter((r) => r.contract)) : team.rows.slice()).sort((a, b) => order(a) - order(b) || (a.rank?.rank ?? Infinity) - (b.rank?.rank ?? Infinity) || a.name.localeCompare(b.name));
   const ids = rows.map((r) => r.id), filters = filtersFor(d, kind), results = h('div', { class: 'fo-contracts' }), count = h('p', { role: 'status', class: 'fo-count' }), away = h('span', { class: 'fo-hid' }), later = () => { if (results.isConnected) draw(); };
-  const words = (n) => `${plural(n, 'player')}. Points and ranks: ${weeksText(1, team.regularThrough)}.`;
+  const words = (n) => `${plural(n, 'player')}. Points and ranks: ${weeksText(1, team.regularThrough)}.${oldPrices(d.me) ? ` ${oldPrices(d.me)}` : ''}`;
   function draw() {
     const test = filters.find((f) => f[0] === v.who)?.[2] ?? filters[0][2], q = v.query.trim(), defs = columnsFor(d, ids, later), picked = chosen(kind, v), plan = new Map(picked);
     const shown = rows.filter((r) => test(r) && (v.pos === 'all' || r.pos === v.pos || (v.pos === 'IDP' && ['DL', 'LB', 'DB'].includes(r.pos))) && (!q || (r.player ? matchesPlayer(r.player, q) : r.name.toLowerCase().includes(q.toLowerCase()))));
-    const columns = picked.filter(([c]) => defs[c]).map(([key, may]) => ({ key, sortable: true, ...defs[key], ...(may ? { fit: may } : {}) })), start = columns.find((c) => /^y\d$/.test(c.key))?.key, sort = v.sort && columns.some((c) => c.key === v.sort.key) ? v.sort : null;
+    const columns = picked.filter(([c]) => defs[c]).map(([key, may]) => ({ key, sortable: true, ...defs[key], ...(may ? { fit: may } : {}) })), start = columns.find((c) => /^y\d$/.test(c.key))?.key, sort = v.sort && columns.some((c) => c.key === v.sort.key) ? v.sort : everyone && start ? { key: start, dir: 'desc' } : null;
     const total = (members, i) => { const y = commitments(members.filter((r) => r.status !== 'taxi').map((r) => r), team.season, [], 3)[i]; return y.missing ? null : y.salary; };
     count.replaceChildren(words(shown.length), ' ', away);
-    results.replaceChildren(shown.length ? DataTable({ caption: everyone ? 'Every contract' : 'Roster and contracts', region: `${everyone ? 'Every contract' : 'Roster and contracts'}, scrolls sideways`, columns, rows: shown, sort, onSort: (s) => { const grouped = !v.sort; v.sort = s; if (grouped && !everyone) { draw(); results.querySelector(`.sortbtn[data-k="${s.key}"]`)?.focus(); } }, tableClass: 'fo-wide', mineKey: (r) => (everyone ? r.franchiseId === d.me : d.inPlan(r.id)),
-      ...(everyone || sort ? {} : { grouping: { groups: GROUPS, key: (r) => r.group, collapsed: v.collapsed, summaryFrom: start, summary: (c, members) => (/^y\d$/.test(c.key) ? shortMoney(total(members, Number(c.key[1]))) : '') } }) })
+    results.replaceChildren(shown.length ? DataTable({ caption: everyone ? 'Every contract' : 'Roster and contracts', region: `${everyone ? 'Every contract' : 'Roster and contracts'}, scrolls sideways`, columns, rows: shown, sort, onSort: (s) => { const grouped = !v.sort; v.sort = s; if (grouped && !everyone) { draw(); results.querySelector(`.sortbtn[data-k="${s.key}"]`)?.focus(); } }, tableClass: 'fo-wide', rowClass: (r) => (r.franchiseId === d.me && d.inPlan(r.id) ? 'is-planned' : null),
+      ...(everyone || sort ? {} : { grouping: { groups: GROUPS, key: (r) => r.group, collapsed: v.collapsed, summaryFrom: start, summary: (c, members) => (/^y\d$/.test(c.key) ? groupTotal(total(members, Number(c.key[1]))) : '') } }) })
       : h('p', { class: 'muted' }, 'No players match. ', button('Show everyone', () => { Object.assign(v, { pos: 'all', who: 'all', query: '' }); d.draw(); })));
     fit = () => fitTo(results, plan, (l) => { away.textContent = l.length ? `Hidden to fit: ${l.join(', ')}.` : ''; }); fit();
   }
@@ -117,10 +123,10 @@ export function ContractsTable(d, kind) {
   draw(); if (now.has('cut') || now.has('gtd')) askLeague(team.franchiseId, 'cutPrices', {}, later);
   return [h('div', { class: `fo-filters${v.open ? ' is-open' : ''}` }, search, button(`Filters${active ? ` (${active})` : ''}`, (e) => { v.open = !v.open; e.currentTarget.setAttribute('aria-expanded', String(v.open)); e.currentTarget.parentElement.classList.toggle('is-open', v.open); }, { variant: 'fo-more-filters', expanded: v.open, fk: 'fo-filters' }), pos.node,
     select('fo-status', 'Which players', filters.map(([k, t, f]) => [k, `${t} (${rows.filter(f).length})`]), v.who, (k) => { v.who = k; draw(); }), select('fo-set', 'Which columns', [...names.map((n) => [n, `Columns: ${n}`]), ...(v.on ? [['', 'Columns: your own']] : [])], v.on ? '' : names.includes(v.set) ? v.set : 'Usual', (n) => n && useSet(n)), chooser,
-    everyone || v.sort ? (everyone ? null : button('Group by position', () => { v.sort = null; d.draw(); })) : button(v.collapsed.size ? 'Expand all' : 'Collapse all', () => { if (v.collapsed.size) v.collapsed.clear(); else GROUPS.forEach((g) => v.collapsed.add(g)); d.draw(); }, { fk: 'fo-groups' })), count, results, WhatColumnsMean()];
+    everyone || v.sort ? (everyone ? null : button('Group by position', () => { v.sort = null; d.draw(); })) : button(v.collapsed.size ? 'Expand all' : 'Collapse all', () => { if (v.collapsed.size) v.collapsed.clear(); else GROUPS.forEach((g) => v.collapsed.add(g)); d.draw(); }, { fk: 'fo-groups' }), everyone ? h('a', { class: 'ubtn', href: sectionHref('players', 'Browse') }, 'See how they play') : null), count, results, WhatColumnsMean()];
 }
 /** What a column means, for the ones whose name can't say it all. */
-const MEANS = [['Contract window', 'The next contract move open to you, and its last day.'], ['A game, Last 4', 'UPS points a game: all season, and his last four games.'], ['Rank', 'His place in total points among everyone at his position.'], ['Cut today', 'What cutting him now would charge to your cap.'], ['Cut at season’s end', 'The same, once this season is fully paid.'],
+const MEANS = [['Top-12 weeks', 'Weeks he finished in the top 12 at his position, of the regular-season weeks he has a score.'], ['Weekly finishes', 'His place at his position each week. B is his NFL bye.'], ['Contract window', 'The next contract move open to you, and its last day.'], ['A game, Last 4', 'UPS points a game: all season, and his last four games.'], ['Rank', 'His place in total points among everyone at his position.'], ['Cut today', 'What cutting him now would charge to your cap.'], ['Cut at season’s end', 'The same, once this season is fully paid.'],
   ['Guarantee', 'The part of the contract you owe even if you cut him.'], ['Earned', 'Salary he has already earned under this contract. A cut costs the guarantee less what is earned.'], ['Average', 'What an extension is priced from. Two amounts mean the added years start from the second.'], ['Pay rank', 'His place in salary at his position.'], ['Call-ups used', 'How many of a taxi player’s three temporary call-ups are gone.']];
 const WhatColumnsMean = () => h('details', null, h('summary', null, 'What the columns mean'), h('dl', { class: 'fo-box-d fo-means' }, MEANS.map(([k, t]) => [h('dt', null, k), h('dd', null, t)])));
 /** Opens the roster with the contract columns showing: what each cut would cost. */

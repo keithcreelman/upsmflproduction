@@ -14,8 +14,10 @@ import {RestructureView} from './restructure_view.js';
 import {ExtendView} from './extend_view.js';
 import {TagsView,tagLines} from './tags_view.js';
 import {OptionView,optionLines} from './option_view.js';
+import {Outcomes} from './outcomes.js';
 import {AllActions} from './action_states.js';
-const VIEWS=[{id:'all',label:'All actions'},{id:'player',label:'By player'},{id:'restructure',label:'Restructure'},{id:'tags',label:'Tags'},{id:'extend',label:'Extend'},{id:'option',label:'Rookie options'}];
+import {AuctionView} from './auction_view.js';
+const VIEWS=[{id:'all',label:'All actions'},{id:'player',label:'By player'},{id:'restructure',label:'Restructure'},{id:'tags',label:'Tags'},{id:'extend',label:'Extend'},{id:'option',label:'Rookie options'},{id:'auction',label:'Auction contracts'}];
 // What each open option starts. An extension or mid-year deal asks for its length, so it gets one button per length.
 /** The buttons one action offers: [{label,id,args,estimate}] for startAction. The player profile uses the same ones. */
 export function starts(r,a,season){
@@ -39,7 +41,7 @@ export function ActionsTab(d,{selected,onSelect}){
  const keep=()=>keepView('front-office','Contract Actions',sectionSlug(VIEWS.find(v=>v.id===state.view).label));
  const pick=()=>tools.replaceChildren(Segmented({name:'fo-actions',label:'Contract actions view',options:VIEWS,value:state.view,onChange:v=>{state.view=v;keep();draw();}}));
  const open=(view,player)=>{choose(player);state.view=view;keep();pick();draw();tools.querySelector('[aria-checked="true"]')?.focus();};
- const draw=()=>body.replaceChildren(...{all:()=>AllActions(d,{open}),player:()=>ByPlayer(team,{selected:id,onSelect:choose,open}),restructure:()=>RestructureView(team,{selected:id,onSelect:choose}),tags:()=>TagsView(snapshot,team),extend:()=>ExtendView(team,{selected:id,onSelect:choose}),option:()=>OptionView(d,{selected:id,onSelect:choose})}[state.view]().flat(3).filter(Boolean));
+ const draw=()=>body.replaceChildren(...{all:()=>[d.view.league?null:Outcomes(d),...AllActions(d,{open})],player:()=>ByPlayer(team,{selected:id,onSelect:choose,open}),restructure:()=>RestructureView(team,{selected:id,onSelect:choose}),tags:()=>TagsView(d,{selected:id,onSelect:choose}),extend:()=>ExtendView(team,{selected:id,onSelect:choose}),option:()=>OptionView(d,{selected:id,onSelect:choose}),auction:()=>AuctionView(d,{selected:id,onSelect:choose})}[state.view]().flat(3).filter(Boolean));
  pick();draw();
  return [tools,body];
 }
@@ -54,7 +56,7 @@ function Lists(team){
   names('Extend','act',of('extendLater'),'In the last contract year next season. Open through the '+next+' contract deadline; rookie contracts through the '+(next+1)+' rookie deadline.'),
   names('Tag','act',tags,'Optional, '+(tagDay??'date not set')+'. One for offense and one for defense, kickers and punters.'),
   names('Rookie option','act',of('option').filter(r=>r.end===next),'Optional. Adds a fourth year at the third-year salary plus '+moneyExact(RULES.optionRaise)+', by the '+next+' contract deadline.'),
-  names('Restructure','act',of('restructure'),(off.open?'Open now for ':'Planning for ')+off.season+'. The total stays the same; the years can change.'),
+  names('Restructure','act',of('restructure'),(of('restructure','now').length?'Open now for ':'Planning for ')+off.season+'. The total stays the same; the years can change.'),
   names('Auction only','warn',of('auction'),'Tagged in '+season+', so they go to the '+next+' auction.')].filter(Boolean);
  return h('div',{class:'fo-two'},list('Open now',now,'No extension or mid-year deal is open for your players right now.'),list('What you can do in '+next,ahead,'Nothing to decide for '+next+'.'));
 }

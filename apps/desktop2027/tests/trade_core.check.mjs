@@ -116,7 +116,7 @@ test('after the season: whether an expiring veteran can go isn’t confirmed, so
 // The Front Office plan starts next season, so its limit on traded salary is Market's only when a trade counts next season.
 test('Front Office and Market give a trade the same words for a plan and the same room next season, and the same limit when a trade counts there', () => {
   const s = league({ now: '2026-12-24T15:00:00Z', more: { 990: [A, 'WR', 'Vet-FAA-BL', 'ROSTER', [10, 30], 2] } }), d = put(send(newDraft([A, B]), B, A, 'b2'), A, 'players', '990', B);
-  const plan = (cs) => { const P = make(plannerInputs(s, { franchiseId: A })); return P.evaluate({ moves: [{ ...toPlan(d), cs }] }).items[0]; };
+  const plan = (cs) => { const P = make({ ...plannerInputs(s, { franchiseId: A }), afterSeason: NEXT }); return P.evaluate({ moves: [{ ...toPlan(d), cs }] }).items[0]; };
   // next season's $30,000: the most is $15,000 in both places
   assert.equal(salaryLimit(s, ['990'], tradeWindow(s, undefined, NEXT).money), 15 * K); assert.equal(plan(15 * K).ok, true, plan(15 * K).why); assert.equal(plan(16 * K).ok, false);
   assert.deepEqual(toPlan(fromPlan(A, toPlan(d))), toPlan(d)); assert.equal(toPlan(withTeams(d, [A, B, C])), null); const next = effects(s, d)[A].years[1]; assert.equal(next.roomAfter - next.roomBefore, 21 * K); assert.equal(plan(0).d[1], 21 * K, 'the plan moves the same room');
@@ -133,7 +133,7 @@ test('traded salary belongs to one season, the same one the players count in: th
   const s = league({ now: '2027-01-10T15:00:00Z' }), odd = effects(s, putSalary(two(), A, B, NaN), tradeWindow(s))[A]; assert.equal(odd.years[0].roomAfter, null); assert.match(odd.why, /Enter the traded salary/);
 });
 test('counted next season, traded salary moves the same room in Market and in the Front Office plan', () => {
-  const s = league({ now: '2027-01-10T15:00:00Z' }), d = putSalary(two(), A, B, 10 * K), e = effects(s, d, tradeWindow(s, undefined, NEXT))[A].years[1], P = make(plannerInputs(s, { franchiseId: A }));
+  const s = league({ now: '2027-01-10T15:00:00Z' }), d = putSalary(two(), A, B, 10 * K), e = effects(s, d, tradeWindow(s, undefined, NEXT))[A].years[1], P = make({ ...plannerInputs(s, { franchiseId: A }), afterSeason: NEXT });
   // A sends a $21,000 salary for a $9,000 one and pays $10,000 of it: $2,000 more room in 2027
   assert.equal(e.roomAfter - e.roomBefore, 2 * K); assert.equal(P.evaluate({ moves: [toPlan(d)] }).items[0].d[1], 2 * K);
 });

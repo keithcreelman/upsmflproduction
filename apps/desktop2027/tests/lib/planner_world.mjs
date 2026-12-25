@@ -48,6 +48,7 @@ export function league(people,o={}){
 /** What the planner says about a plan on that league's data. f: which team. */
 export function office(people,o={}){
  const D=plannerInputs(league(people,o),{franchiseId:MINE,now:o.now??NOW,charges:o.charges===null?null:{season:2027,teams:[MINE,OTHER].map(id=>({id,total:id===MINE?o.charges??0:0,complete:!(id===MINE&&o.waiting),waiting:id===MINE?o.waiting??0:0}))},answers:{midYear:{limit:{used:o.used??0}}}});
+ Object.assign(D,o.D);
  return {D,plan:make(D)};
 }
 

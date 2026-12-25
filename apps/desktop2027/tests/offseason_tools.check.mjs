@@ -12,8 +12,8 @@ import {PINS} from '../scripts/lib/source_pins.mjs';
 import {parseContract} from '../src/data/contract_text.js';
 import {restructure,restructuredText,loadedKind,firstYearLeast,guaranteeOf,canMove,LIMITS} from '../src/data/restructure.js';
 import {priceExtension,loadExtension,loadedLeast} from '../src/data/cap_extension.js';
-import {offseasonOf,weeksFinished,notOpenYet,cutsAhead,OPENINGS} from '../src/data/cap_season.js';
-import {officeTeam,offseason,easternDay} from '../src/data/cap_team.js';
+import {offseasonOf,weeksFinished,notOpenYet,cutsAhead,kindOpen,KINDS_ON,OPENINGS} from '../src/data/cap_season.js';
+import {officeTeam,openingNote,offseason,easternDay} from '../src/data/cap_team.js';
 import {make as makePlanner} from '../src/data/planner.js';
 import {plannerInputs} from '../src/data/planner_inputs.js';
 import {evaluatePlan,moveEffect} from '../src/data/plan.js';
@@ -71,10 +71,10 @@ test('the off-season opens Friday, January 8 at 8:00 PM Eastern, for 2027; other
  assert.equal(offseasonOf(pinned,'2027-01-08',Date.parse('2027-01-09T00:59:59Z')/1000).open,false);const open=offseasonOf(pinned,'2027-01-08',Date.parse('2027-01-09T01:00:00Z')/1000);assert.deepEqual([open.open,open.season,open.ahead],[true,2027,1]);
  const later=structuredClone(pinned);later.season=2027;assert.deepEqual([offseasonOf(later,'2027-03-20',0).season,offseasonOf(later,'2027-03-20',0).ahead,offseasonOf(later,'2027-03-20',0).open],[2027,0,true],'MFL has opened 2027');
  assert.equal(offseasonOf(later,'2027-12-30',Date.parse('2027-12-30')/1000).open,null,'2028 isn’t set');assert.equal(at('2027-01-20T12:00:00Z').open,true);
- assert.equal(weeksFinished(2026,'2026-12-22',15),15);assert.equal(weeksFinished(2026,JAN,16),17);assert.match(notOpenYet(2027),/can’t record 2027 contracts until MFL opens the 2027 season/);
+ assert.equal(weeksFinished(2026,'2026-12-22',15),15);assert.equal(weeksFinished(2026,JAN,16),17);assert.match(notOpenYet(2027),/can’t send 2027 moves yet\. MFL shows them after it opens its 2027 season/);
 });
 test('January 9: nothing dated is made up, days are counted, and next season’s years are the ones used',()=>{
- const s=on(JAN);let restructures=0,tags=0;
+ const s=on(JAN,s=>{s.kindsOn={2027:['restructure','tag','extension','option']};});let restructures=0,tags=0;
  for(const id of TEAMS){
   const t=officeTeam(s,id),rows=offseason(s,t);
   for(const r of rows)assert.equal(r.days,r.day?Math.round((Date.parse(r.day)-Date.parse(JAN))/864e5):null,r.key);
@@ -87,6 +87,12 @@ test('January 9: nothing dated is made up, days are counted, and next season’s
   }
  }
  assert.ok(restructures>20&&tags>100,restructures+' '+tags);
+});
+test('January 8 turns nothing on: each kind stays off until the commissioner turns that one on, and turning on one opens no other',()=>{
+ assert.deepEqual(KINDS_ON[2027],[],'none is on in this build');const states=s=>{const seen={};for(const id of TEAMS)for(const r of officeTeam(s,id).rows)for(const a of r.actions)if(['tag','restructure','extendLater'].includes(a.key))(seen[a.key]??=new Set()).add(a.state);return Object.fromEntries(Object.entries(seen).map(([k,v])=>[k,[...v].join()]));};
+ assert.deepEqual(states(on(JAN)),{extendLater:'later',restructure:'later',tag:'later'});assert.deepEqual(states(on(JAN,s=>{s.kindsOn={2027:['tag']};})),{extendLater:'later',restructure:'later',tag:'now'});
+ const off=offseasonOf(pinned,JAN,Date.parse(JAN+'T17:00:00Z')/1000);assert.deepEqual([off.open,kindOpen(off,'tag')],[true,false]);assert.equal(kindOpen(offseasonOf(pinned,'2026-12-22',Date.parse('2026-12-22T17:00:00Z')/1000),'tag'),false);
+ const said=openingNote(officeTeam(on('2026-12-22'),TEAMS[0]).off);assert.equal(said,'The 2027 offseason opens Fri Jan 8, 8:00 PM ET. Each kind of move opens when the commissioner turns it on.');assert.equal(openingNote(off),'The 2027 offseason is open. Each kind of move opens when the commissioner turns it on.');
 });
 test('before the opening everything can be planned and nothing is called open',()=>{
  for(const id of TEAMS)for(const r of officeTeam(on('2026-12-22'),id).rows)for(const a of r.actions)if(['tag','restructure','extendLater'].includes(a.key))assert.equal(a.state,'later',r.name+' '+a.key);

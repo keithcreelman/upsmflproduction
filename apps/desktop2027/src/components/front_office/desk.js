@@ -1,5 +1,6 @@
 // What every Front Office page works from: the planner for this team, its saved plans, and one place that changes a plan.
 // The rules are in data/planner.js and the plans in data/plans.js. Nothing here sends anything.
+import { leagueNow } from '../../live/league_clock.js';
 import { h } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
 import { whose, placeFor } from '../../core/whose.js';
@@ -12,6 +13,8 @@ import { moneyCompact } from '../../format/index.js';
 import { sectionHref } from '../kit/kit.js';
 import { openPlayerProfile } from '../player/profile.js';
 import { leagueAnswer } from '../../data/league_answers.js';
+import { doneFinder } from '../../data/plan_done.js';
+import { contractLog } from './contract_log_view.js';
 
 export const AREA = 'front-office', PLAN = 'Cap Plan';
 export const PLAN_PAGES = Object.freeze([['plan', 'My plan'], ['saved', 'Saved scenarios'], ['compare', 'Compare'], ['trade', 'Plan a trade'], ['teams', 'Teams'], ['contracts', 'Every contract'], ['dates', 'Dates']]);
@@ -27,9 +30,11 @@ const made = new WeakMap();
 /** The planner for one team as the league stands now. Made again when the team is, or when the league says what is already charged to next season. */
 function engineFor(snapshot, team) {
   // the league's answers the planner reads for itself. One that has just arrived changes a price, so the planner is made again.
-  const me = team.franchiseId, said = ['nextSeason', 'cutPrices', 'midYear'].map((name) => leagueAnswer(me, name)), one = team.rows.filter((r) => r.finalYear).flatMap((r) => ['extensionTerms', 'midYear'].map((name) => leagueAnswer(me, name, { playerId: r.id }))), all = [...said, ...one], had = made.get(team);
+  const me = team.franchiseId, said = ['nextSeason', 'cutPrices', 'midYear'].map((name) => leagueAnswer(me, name)), one = team.rows.filter((r) => r.finalYear).flatMap((r) => ['extensionTerms', 'midYear'].map((name) => leagueAnswer(me, name, { playerId: r.id }))), all = [...said, ...one, leagueAnswer(me, 'contractLog')], had = made.get(team);
   if (had && had.all.length === all.length && all.every((a, i) => a === had.all[i])) return had;
-  const D = plannerInputs(snapshot, { franchiseId: me, now: Math.round(team.asOf * 1000) }), now = { snapshot, all, D, E: make(D) };
+  const D = plannerInputs(snapshot, { franchiseId: me, now: Math.round(team.asOf * 1000) }), index = playerIndex(snapshot);
+  D.done = doneFinder({ franchiseId: me, moves: snapshot.transactions?.rows, log: contractLog({ team, player: (id) => index.byId.get(id) })?.rows });   // which steps have really happened
+  const now = { snapshot, all, D, E: make(D) };
   made.set(team, now); return now;
 }
 
@@ -40,7 +45,7 @@ export function openDesk(snapshot, team, draw = () => {}) {
   const { D, E } = engineFor(snapshot, team), me = team.franchiseId, book = planBook(store, me, team.season + 1), index = playerIndex(snapshot), view = viewOf(me), now = D.now;
   const Y = [0, 1, 2, 3].map((k) => team.season + k);
   let x = null, none = null;
-  const plain = ({ was, n, ...m }) => m;
+  const plain = ({ was, n, since, ...m }) => m;
   const withMoves = (moves, more = {}) => E.evaluate({ ...book.plan, moves, ...more }, { now });
   const d = {
     snapshot, team, D, E, book, index, view, now, me, Y, next: Y[1], draw, kept: placeFor(store, me),
@@ -85,7 +90,7 @@ export function openDesk(snapshot, team, draw = () => {}) {
     const { next, r, gone, moved } = place(m);
     if (!r.ok) return say(r.why);
     // what it came to on the day it was added, so a later change of price can be pointed out
-    return d.change(() => book.setMoves(next.map((z) => (z === m ? { ...m, n: who, was: r.d } : z))), () => `${gone.length ? `${gone.map((g) => moveWords(d, g)).join(' and ')} taken out, because it can’t go with this. ` : ''}${moved ? 'Now last in the plan, because it needs the moves before it. ' : ''}In “${book.plan.n}”. ${words(d.x.room[1])} room in ${d.next}.${book.kept ? '' : ' This browser won’t keep it after this visit.'}`);
+    return d.change(() => book.setMoves(next.map((z) => (z === m ? { ...m, n: who, was: r.d, since: leagueNow() } : z))), () => `${gone.length ? `${gone.map((g) => moveWords(d, g)).join(' and ')} taken out, because it can’t go with this. ` : ''}${moved ? 'Now last in the plan, because it needs the moves before it. ' : ''}In “${book.plan.n}”. ${words(d.x.room[1])} room in ${d.next}.${book.kept ? '' : ' This browser won’t keep it after this visit.'}`);
   };
   d.takeOut = (i) => d.change(() => book.setMoves(book.plan.moves.filter((_, j) => j !== i)), () => `Taken out. ${words(d.x.room[1])} room in ${d.next}.`);
   d.undo = () => d.change(() => book.undo(), 'Undone.'); d.redo = () => d.change(() => book.redo(), 'Done again.');
@@ -119,7 +124,10 @@ export function moveWords(d, m) {
   if (m.k === 'rs') return `Restructure, ${(m.to ?? []).map((v, i) => `${usd(v)} in ${d.next + i}`).join(', ')}`;
   return 'Move';
 }
-export const tagPrice = (x) => (x?.tg?.p == null ? 'price not known' : `${x.tg.al ? 'at least' : 'about'} ${usd(x.tg.p)}`);
+export const tagPrice = (x) => (x?.tg?.p == null ? 'price not known' : `estimate ${x.tg.al ? 'at least ' : ''}${usd(x.tg.p)}`);
+/** Whether a plan's totals rest on a tag price. x: the plan worked out. Every total that does says so until the league sets the prices. */
+export const tagCounted = (x) => x.items.some((z) => z.m.k === 'tag' && z.ok && !z.done);
+export const tagTotals = (x, next) => (tagCounted(x) ? h('p', { class: 'muted fo-est' }, `Tag prices are estimates until the league sets them for ${next}, so these totals are too.`) : null);
 /** "Send … Get …" for one trade. */
 export function tradeWords(d, m) {
   const side = (ids, picks, cash) => [...ids.map((i) => d.nameOf(i)), ...picks.map((k) => pickWords(d, k)), ...(cash ? [`${usd(cash)} in traded salary`] : [])].join(', ') || 'nothing';
@@ -128,9 +136,10 @@ export function tradeWords(d, m) {
 export const signedWords = (v) => (v === 0 ? usd(0) : `${v > 0 ? '+' : ''}${usd(v)}`);
 /** A change in room, with a range or an open end said in words. */
 export const changeWords = (a) => (known(a) ? signedWords(a) : lo(a) != null && hi(a) != null ? `${signedWords(lo(a))} to ${signedWords(hi(a))}` : lo(a) != null ? `${signedWords(lo(a))} or better` : hi(a) != null ? `${signedWords(hi(a))} or worse` : 'Not known');
-const shortOne = (v) => (v < 0 ? '−' : '') + moneyCompact(Math.abs(v));
-/** The same amount in the least room: "$48K", "$48K+", "under $48K". */
-export const shortWords = (a) => (known(a) ? shortOne(a) : lo(a) == null && hi(a) == null ? 'Not known' : hi(a) == null ? `${shortOne(lo(a))}+` : lo(a) == null ? `under ${shortOne(hi(a))}` : `${shortOne(lo(a))} to ${shortOne(hi(a))}`);
+/** A whole number of thousands stays whole; anything else keeps one decimal, so half a thousand is never rounded away. */
+export const shortOne = (v) => { const a = Math.abs(v); return (v < 0 ? '−' : '') + (a % 1000 === 0 || a < 1000 ? moneyCompact(a) : `$${(a / 1000).toFixed(1)}K`); };
+/** The same amount in the least room: "$48K", "$48K+", "at most $48K". */
+export const shortWords = (a) => (known(a) ? shortOne(a) : lo(a) == null && hi(a) == null ? 'Not known' : hi(a) == null ? `${shortOne(lo(a))}+` : lo(a) == null ? `at most ${shortOne(hi(a))}` : `${shortOne(lo(a))} to ${shortOne(hi(a))}`);
 /** Both lengths; the page shows the short one where there is little room. */
 export const Amount = (a) => { const long = words(a), short = shortWords(a); return h('span', { class: 'fo-amt' }, h('span', { class: 'is-long' }, long), h('span', { class: 'is-short', 'aria-hidden': 'true' }, short)); };
 /** A count, or "at least 1" when what was used before this plan isn't known. */

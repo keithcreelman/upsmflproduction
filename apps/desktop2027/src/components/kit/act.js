@@ -13,6 +13,7 @@ import { setLeagueAnswers } from '../../data/league_answers.js';
 import { setWhose, whoseChanged } from '../../core/whose.js';
 import { capRoom } from '../../data/cap_room.js';
 import { moneyExact, timeLabel } from '../../format/index.js';
+import { HAS_TERMS, changedTerms } from './terms_changed.js';
 
 let live = null, reread = null;
 /** l: the page's live session. again: reads the league again and redraws the pages; asked after every send. */
@@ -69,7 +70,7 @@ export async function startAction({ id, args = {}, opener, estimate = null, rest
   const askAgain = (ask) => acceptOver({ ask, opener, go: (accepted) => restart({ id, args: { ...args, accepted }, opener, estimate }) });
   if (!plan.ok && plan.ask) return askAgain(plan.ask);
   if (!plan.ok) return openDialog({ title: 'This can’t be done now', returnFocus: opener, body: h('p', null, plan.why), actions: [{ label: 'Close', reason: 'cancel' }] });
-  const sheet = openAction({ title: plan.title, opener, confirm: plan.confirm, run: async () => { const r = await sendAndReport(plan); if (r.ask) setTimeout(() => { if (!sheet.dialog.isConnected) return; sheet.close('go'); askAgain(r.ask); }); return r; },
+  const sheet = openAction({ title: plan.title, opener, confirm: plan.confirm, run: async () => { const r = await sendAndReport(plan, HAS_TERMS.includes(id) ? () => changedTerms(plan, () => live.actions.prepare(id, args), () => restart({ id, args, opener, estimate })) : null); if (r.ask) setTimeout(() => { if (!sheet.dialog.isConnected) return; sheet.close('go'); askAgain(r.ask); }); return r; },
     review: [h('ul', { class: 'kit-lines' }, plan.lines.map((t) => h('li', null, t))), canSend() ? null : h('p', { class: 'muted' }, 'Sending is switched off in this version, so the last step changes nothing.')].filter(Boolean) });
   return sheet;
 }
@@ -89,8 +90,9 @@ export function changes(before, after) {
   return [...(before.room === after.room ? [] : [`Cap room: ${amount(before.room)} before, ${amount(after.room)} now.`]),
     ...STATUS.flatMap(([, name], i) => (before.counts[i] === after.counts[i] ? [] : [`${name}: ${before.counts[i]} before, ${after.counts[i]} now.`]))];
 }
-async function sendAndReport(plan) {
+async function sendAndReport(plan, terms = null) {
   const fid = session().fid, before = standingOf(LEAGUE, fid), r = await live.actions.send(plan);
+  if (r.outcome === 'refused' && terms && !r.ask) { const more = await terms(); return more ? { ...r, more } : r; }
   if (r.outcome !== 'confirmed' && r.outcome !== 'not_confirmed') return r;
   const read = reread ? await reread().catch(() => null) : null;   // the pages behind the receipt redraw from this same read
   const fresh = read && (read.state === 'ready' || read.state === 'partly'), at = timeLabel(Date.now());
