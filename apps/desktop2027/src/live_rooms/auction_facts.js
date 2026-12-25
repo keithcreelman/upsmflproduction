@@ -39,9 +39,17 @@ export function maximumParts(room,player,who,most=mostOn(room,player,who)){
  const s=room.me.stand,rules=AUCTION_RULES.faa,p=room.board.byPlayer.get(player),leads=!!p&&p.wonAt===null&&room.status(p)==='Leading',own=leads?s.leading.find(l=>l.playerId===player)?.holds??0:0,others=s.leading.length-(leads?1:0),pos=who.get(player)?.pos??null;
  const before=leads?(()=>{const counts={...s.countsIfWon,[pos]:s.countsIfWon[pos]-1};return Math.max(0,rules.rosterLeast-s.withLeads+1,lineupNeeds(counts).total);})():Math.max(0,rules.rosterLeast-s.withLeads,s.ifAllWon.total);
  const fills=before-most.keep,open=opensFor(s,pos),was=moneyExact(before*rules.reserve),is=moneyExact(most.reserve);
- return {limit:s.limit,spent:s.spent,held:s.committed-own,heldOn:others,reserve:most.reserve,keep:most.keep,most:most.most,needs:s.now.total?openSpots(s):null,
+ const lines=s.leading.filter(l=>l.playerId!==player),seen=lines.filter(l=>!Number.isFinite(l.max)).length;
+ return {limit:s.limit,spent:s.spent,held:s.committed-own,heldOn:others,heldAtPrice:seen,reserve:most.reserve,keep:most.keep,most:most.most,needs:s.now.total?openSpots(s):null,
   effect:fills>0?'Fills '+plural(fills,'spot')+' you still need. Money kept back goes from '+was+' to '+is+'.':open?open+' on your roster now, and the players you lead would already fill '+(open.startsWith(pos)?pos:'it')+'. Money kept back stays at '+is+'.':'Doesn’t fill a lineup spot you still need. Money kept back '+(is===was?'stays at '+is:'goes from '+was+' to '+is)+'.'};
 }
+/** What this team's own leading bids come to: at its own maximum where that is known, or else at the public price. atPrice counts the second kind. */
+export function leadsHeld(room){
+ const leads=room.board.open.filter(p=>room.status(p)==='Leading'),own=p=>{const x=room.mine.get(p.playerId);return x?.leading&&Number.isFinite(x.max)?x.max:null;};
+ return {on:leads.length,atPrice:leads.filter(p=>own(p)===null).length,total:leads.reduce((n,p)=>n+(own(p)??p.price),0)};
+}
+/** What the leading bids are held at. The 2026 record has only public prices; a live room has this team's own maximums, and says so if one is missing. */
+export const heldBasis=(on,atPrice,live,season,what='other leading auction')=>'Your '+plural(on,what)+(!atPrice?', at your own maximums':atPrice<on?', at your own maximums where they’re known; '+atPrice+' at the price everyone can see':live?', at the price everyone can see, because your own maximums couldn’t be read':', at the price everyone can see: the '+season+' record has no private maximums');
 // ---------- what is due ----------
 /**
  * The line above the board. Only a nomination that is due now counts as an action. Open lineup spots and being outbid are information.

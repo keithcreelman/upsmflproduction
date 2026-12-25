@@ -11,13 +11,16 @@ import {plural,moneyExact,weekdayDateLabel} from '../format/index.js';
 import {sectionHref} from '../components/kit/kit.js';
 import {etDay,etClock} from '../live/when.js';
 import {when,practiceTag} from './room_kit.js';
-import {shortSpan,dueNow,tracker,maximumParts,ownActivity} from './auction_facts.js';
+import {shortSpan,dueNow,tracker,maximumParts,ownActivity,leadsHeld,heldBasis} from './auction_facts.js';
 const fname=id=>franchiseById(id).name,team=id=>FranchiseCell({franchise:franchiseById(id)}),muted=(t,cls='')=>h('span',{class:('muted '+cls).trim()},t);
 const clock=ms=>etClock(ms,ms).replace(':00 ',' ').replace(/^12 PM ET$/,'noon ET').replace(/^12 AM ET$/,'midnight ET'),dayName=d=>weekdayDateLabel(d).replace(/, \d{4}$/,'').replace(',',''),day=ms=>dayName(etDay(ms));
 /** "Sat Jul 25": the auction runs inside one summer, so its days don't repeat the year. */
 export {dayName};
 export const dayAndTime=ms=>day(ms)+', '+clock(ms);
 export const SectionHead=(title,note,...more)=>h('div',{class:'ar-head'},h('h2',null,title),note?h('span',{class:'ar-note'},note):null,more);
+/** MFL closes the bidding. The time here is the league's own rule worked out from the public record, so it is always called an estimate. */
+export const CLOSES=Object.freeze({label:'Closes in',sub:'estimate'});
+export const closesNote=c=>'Closing times are estimates: '+c.rules.clock/3600000+' hours after the leader last changed. A raise that doesn’t change the leader doesn’t restart the clock. MFL closes the bidding.';
 /** "≤ $8,000". Read out as "At most". */
 export const AtMost=value=>h('span',{class:'ar-most'},h('span',{'aria-hidden':'true'},'≤ '),h('span',{class:'sr-only'},'At most '),moneyExact(value));
 /** Whose figure the maximum is. The 2026 record isn't MFL's own money check, and even a live figure is only what this page knows until the server checks the bid. */
@@ -54,7 +57,7 @@ const cell=(label,value,note,cls)=>h('div',{class:cls??null},h('small',null,labe
 const Most=f=>!f.id?'No player':!f.known?'Not verified':f.most.code?'None now':AtMost(f.most.most);
 export function Band(c){
  const f=bandFacts(c),m=c.model,w=m.window,p=f.next,standing=p?m.status(p):null;
- const first=h('div',{class:'ar-next'},h('small',null,'Bidding closes next ',h('span',{class:'ar-chip'},'Pinned while you scroll')),p?h('div',{class:'ar-next-in'},h('strong',{class:'ar-clock'},shortSpan(p.closesAt-m.now)),h('span',null,h('b',null,c.nameOf(p.playerId)),' ',h('span',{class:'ar-ps'},c.placeOf(p.playerId)),h('span',{class:'ar-under'},'Current bid ',moneyExact(p.price),' · ',standing==='Leading'?'Leading':fname(p.leader)))):h('strong',{class:'ar-figure'},f.open?'Waiting for MFL':'None open'));
+ const first=h('div',{class:'ar-next'},h('small',null,'Bidding closes next, estimate ',h('span',{class:'ar-chip'},'Pinned while you scroll')),p?h('div',{class:'ar-next-in'},h('strong',{class:'ar-clock'},shortSpan(p.closesAt-m.now)),h('span',null,h('b',null,c.nameOf(p.playerId)),' ',h('span',{class:'ar-ps'},c.placeOf(p.playerId)),h('span',{class:'ar-under'},'Current bid ',moneyExact(p.price),' · ',standing==='Leading'?'Leading':fname(p.leader)))):h('strong',{class:'ar-figure'},f.open?'Waiting for MFL':'None open'));
  const cells=[first,cell('Active auctions',String(f.open),'Leading '+f.leading+' · Outbid '+f.outbid)];
  if(c.faa)cells.push(cell('Players won so far',String(f.won),'since '+dayAndTime(m.event.opensAt)),cell('Nominations today',f.nominate.value,f.nominate.note),
   cell('Maximum bid'+(f.id?' · '+c.nameOf(f.id):''),Most(f),f.known&&!f.most.code?[h('b',{class:'ar-upper'},'upper bound'),' · '+mostBasis(c)]:f.id?(f.known?'see why under Maximum bid':'something isn’t confirmed'):'choose one below'));
@@ -92,11 +95,12 @@ export const justWon=c=>c.model.board.settled.filter(p=>!c.model.past.has(p.play
 
 // ---------- the one maximum ----------
 const line=(label,value,note)=>h('div',null,h('dt',null,label,note?h('small',null,note):null),h('dd',null,value));
+const least=label=>[label,' ',h('b',{class:'ar-least'},'at least')];
 /** How the maximum is made up, as lines that add up to it. */
 export function MaximumLines(c,id){
  const x=maximumParts(c.model,id,c.who),less=v=>v?'−'+moneyExact(v):moneyExact(0);if(!x)return null;
- return h('dl',{class:'ar-kv'},line(c.season+' cap ceiling',moneyExact(x.limit)),line('Current cap commitments',less(x.spent),'Roster salaries and adjustments. Injured reserve counts half; taxi counts nothing.'),
-  line('Private maximum commitments',less(x.held),x.heldOn?'Your '+plural(x.heldOn,'other leading auction')+(c.model.mine.size?', at your own maximums':', at the price everyone can see'):'You lead nobody else'),
+ return h('dl',{class:'ar-kv'},line(c.season+' cap ceiling',moneyExact(x.limit)),line(least('Current cap commitments'),less(x.spent),'Roster salaries and adjustments. Injured reserve counts half; taxi counts nothing.'),
+  line(least('Private maximum commitments'),less(x.held),x.heldOn?heldBasis(x.heldOn,x.heldAtPrice,c.live,c.season):'You lead nobody else'),
   line('Required roster reserves',less(x.reserve),x.keep?moneyExact(c.rules.reserve)+' for each of '+plural(x.keep,'spot')+' still owed after him':'No spot is still owed after him'),
   line('Remaining roster requirements',x.needs?x.needs+' open':'Lineup can be filled',c.rules.rosterLeast+' players at the close'),line('Effect of getting him','',x.effect),
   h('div',{class:'is-total'},h('dt',null,'Maximum bid'),h('dd',null,AtMost(x.most))));
@@ -110,14 +114,14 @@ export function MaximumCard(c){
 }
 export function OutbidTable(c){
  const rows=c.model.board.open.filter(p=>c.model.status(p)==='Outbid');
- return h('section',{class:'ar-outbid'},SectionHead('Outbid · '+rows.length,'outbid updates · optional · not counted in Alerts'),rows.length?DataTable({caption:'Players you were outbid on',tableClass:'dt-text ar-small',rows,rowClass:p=>p.playerId===c.selected()?'ar-sel':null,columns:[{key:'player',label:'Player · now leading',id0:true,render:p=>h('span',{class:'ar-out-name'},c.Pick(p.playerId),h('span',null,c.Name(p.playerId),h('small',null,fname(p.leader))))},{key:'price',label:'Current bid',num:true,render:p=>Money({value:p.price})},{key:'left',label:'Closes in',num:true,render:p=>c.Left(p)}]}):h('p',{class:'muted'},'You aren’t outbid on anyone open.'),
+ return h('section',{class:'ar-outbid'},SectionHead('Outbid · '+rows.length,'outbid updates · optional · not counted in Alerts'),rows.length?DataTable({caption:'Players you were outbid on',tableClass:'dt-text ar-small',rows,rowClass:p=>p.playerId===c.selected()?'ar-sel':null,columns:[{key:'player',label:'Player · now leading',id0:true,render:p=>h('span',{class:'ar-out-name'},c.Pick(p.playerId),h('span',null,c.Name(p.playerId),h('small',null,fname(p.leader))))},{key:'price',label:'Current bid',num:true,render:p=>Money({value:p.price})},{key:'left',...CLOSES,num:true,render:p=>c.Left(p)}]}):h('p',{class:'muted'},'You aren’t outbid on anyone open.'),
   c.faa?h('p',{class:'muted cap'},'Select one to see your maximum bid for him. A fact, not advice.'):null);
 }
 /** The Expired Rookie Auction has no ceiling, so there is no maximum: what a win means instead, as facts. */
 export function PlanningMoney(c){
- const t=c.model.me,held=[...c.model.mine.values()].some(x=>x.leading);
+ const t=c.model.me,held=leadsHeld(c.model);
  return [h('section',{class:'ar-planning'},SectionHead('Planning money','facts, not limits',c.TeamMark(c.team)),h('p',{class:'muted'},'During this auction there’s no cap ceiling, roster limit or minimum-roster reserve. A projected shortfall never blocks a bid.'),
-  h('dl',{class:'ar-kv'},line('Won so far',moneyExact(t.wonFor),plural(t.won.length,'player')),line('Your leading bids',moneyExact(t.leadingFor),held?'at the price everyone can see; your own maximums may be higher':'at least; your own maximums may be higher'),line(c.season+' salary already committed',muted('Not available'),'The saved record has no salaries for these days'),line('Future seasons',h('a',{class:'ulink',href:sectionHref('front-office','Cap Plan')},'Front Office › Cap Plan'))),h('p',{class:'muted cap'},'Every win here is kept until the Free Agent Auction closes, so it goes into that auction as a fixed commitment.')),
+  h('dl',{class:'ar-kv'},line('Won so far',moneyExact(t.wonFor),plural(t.won.length,'player')),line(least('Your leading bids'),moneyExact(held.total),held.on?heldBasis(held.on,held.atPrice,c.live,c.season,'leading auction'):'You lead nobody'),line(c.season+' salary already committed',muted('Not available'),'The saved record has no salaries for these days'),line('Future seasons',h('a',{class:'ulink',href:sectionHref('front-office','Cap Plan')},'Front Office › Cap Plan'))),h('p',{class:'muted cap'},'Every win here is kept until the Free Agent Auction closes, so it goes into that auction as a fixed commitment.')),
   h('section',{class:'ar-ifwin'},SectionHead('If you win'),h('dl',{class:'ar-kv'},...ERA_WIN(c).map(([k,v])=>line(k,v))))];
 }
 export const ERA_WIN=c=>[['Contract','1-year Auction at the bid'],['Two or three years','By the September contract deadline'],['Based on','The winning bid'],['Retention','Until the Free Agent Auction closes'],['Trade with an extension','Not while his years can still be set']];

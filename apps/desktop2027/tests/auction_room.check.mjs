@@ -7,7 +7,8 @@ import {standing} from '../src/live_rooms/money.js';
 import {AUCTION_RULES} from '../src/live_rooms/rules.js';
 import {names,auctionEvent} from '../src/live_rooms/replay.js';
 import {auctionAt,mostOn,whyNotBid} from '../src/live_rooms/auction_model.js';
-import {maximumParts,tracker,dueNow,shortSpan,opensFor,eligibility,ownActivity} from '../src/live_rooms/auction_facts.js';
+import {maximumParts,tracker,dueNow,shortSpan,opensFor,eligibility,ownActivity,leadsHeld,heldBasis} from '../src/live_rooms/auction_facts.js';
+import {readAuction} from '../src/live_rooms/auction_engine.js';
 import * as server from '../../../worker/src/live_rooms/money.js';
 const ROOMS=readRooms(APP),WHO=names(ROOMS),TEAM='0008',at=(id,t,more={})=>auctionAt({replay:ROOMS,id,team:TEAM,now:Date.parse(t),who:WHO,...more}),JUL29='2026-07-30T00:00:00Z';
 const idOf=name=>ROOMS.players.find(p=>p[1]===name)[0];
@@ -66,4 +67,24 @@ test('this team’s own activity uses the approved words, and every win in it is
 test('spans and open spots read the way the board shows them',()=>{
  assert.deepEqual([shortSpan(66*60000),shortSpan(30000),shortSpan(12*60000),shortSpan(51*3600000),shortSpan(NaN)],['1h 06m','under 1m','12m','2d 03h','Not available']);
  const s=at('faa',JUL29).me.stand;assert.deepEqual([opensFor(s,'LB'),opensFor(s,'QB'),opensFor(null,'LB')],['LB 2 open','',null]);assert.ok(auctionEvent(ROOMS,'faa').lastNominationDay);
+});
+
+test('the closing time is the rule: 24 or 36 hours after the leader last changed. MFL closed all 196 of the 2026 auctions within 20 minutes after it, never before',()=>{
+ let n=0;for(const id of ['faa','era']){const event=auctionEvent(ROOMS,id),rows=ROOMS.events[id].rows;
+  for(const w of rows.filter(r=>r[1]==='W')){const own=rows.filter(r=>r[3]===w[3]&&r[1]!=='W'&&r[0]<=w[0]);let lead=null,since=0;for(const r of own)if(r[2]!==lead){lead=r[2];since=r[0];}
+   const shown=readAuction(own,{event,now:since*1000}).byPlayer.get(w[3]).closesAt,late=w[0]*1000-shown;assert.equal(shown,since*1000+AUCTION_RULES[id].clock,w[3]);assert.ok(late>=0&&late<20*60000,w[3]+' '+late/60000);n++;}}
+ assert.equal(n,196);
+ // Zach Charbonnet: nominated 11:56 AM on Monday, raised four times that day without a change of leader, won at 12:01 AM on Wednesday.
+ const room=at('era','2026-05-27T00:00:00Z');assert.equal(shortSpan(room.board.byPlayer.get(idOf('Zach Charbonnet')).closesAt-room.now),'3h 56m');
+});
+test('a salary that isn’t on record is never counted as nothing: no maximum, and the page names the player',()=>{
+ const last=ROOMS.faa.opening.findIndex(o=>o[0]===TEAM&&o[1]===idOf('Puka Nacua')),opening=ROOMS.faa.opening.map((o,i)=>i===last?[...o.slice(0,3),null,o[4]]:o),replay={...ROOMS,faa:{...ROOMS.faa,opening,salaries:ROOMS.faa.salaries.filter(s=>s[1]!==idOf('Puka Nacua'))}};
+ const room=auctionAt({replay,id:'faa',team:TEAM,now:Date.parse(JUL29),who:WHO}),most=mostOn(room,idOf('Devin Bush'),WHO);assert.equal(most.known,false);assert.match(most.why,/No salary on record for Puka Nacua/);assert.equal(maximumParts(room,idOf('Devin Bush'),WHO),null);
+ assert.deepEqual(at('faa',JUL29).unpriced,[]);
+});
+test('the words beside this team’s leading bids follow where the amounts came from: the public price in the replay, its own maximums in a live room',()=>{
+ const id=idOf('Devin Bush'),t=Date.parse(JUL29)/1000-60,plain=maximumParts(at('faa',JUL29),idOf('Jake Tonges'),WHO),mixed=maximumParts(at('faa',JUL29,{bids:[{at:t,playerId:id,max:9000}]}),idOf('Jake Tonges'),WHO);
+ assert.deepEqual([plain.heldOn,plain.heldAtPrice,mixed.heldOn,mixed.heldAtPrice],[5,5,6,5]);
+ assert.match(heldBasis(5,5,false,'2026'),/at the price everyone can see: the 2026 record has no private maximums$/);assert.match(heldBasis(5,0,true,'2027'),/at your own maximums$/);assert.match(heldBasis(6,5,false,'2026'),/where they’re known; 5 at the price/);assert.match(heldBasis(2,2,true,'2027'),/couldn’t be read/);
+ assert.deepEqual(leadsHeld(at('era','2026-05-27T00:00:00Z')),{on:2,atPrice:2,total:5000});
 });

@@ -205,6 +205,8 @@ table.dt.tx-table { width:100%; }
 .ar-card small { color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); }
 .ar-card strong { font-family:var(--ups-font-display); font-size:var(--ups-display-stat-big); line-height:var(--ups-lh-heading); }
 .ar-card .ar-upper { font-size:var(--ups-size-caption); }
+.ar-least { color:var(--ups-color-status-warning); font-size:var(--ups-size-caption); font-weight:var(--ups-weight-semibold); white-space:nowrap; }
+.ar-page .ar-spent { background:transparent; color:var(--ups-color-text-secondary); border-color:var(--ups-color-border-subtle); }
 .ar-parts { border-block-end:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
 .ar-parts > summary { color:var(--ups-color-accent-interactive); }
 .ar-parts > .cap { padding-block:var(--ups-space-3); }

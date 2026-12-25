@@ -25,6 +25,7 @@ export function auctionAt({replay,id,team,now,bids=[],years=new Map(),who,holds=
  const later=new Map(holds.filter(x=>x.kind==='years').map(x=>[x.playerId,x.schedule?.[0]]));
  if(money&&later.size)money.players=money.players.map(p=>later.has(p.playerId)&&p.team===team?{...p,salary:p.salary===null||!Number.isFinite(later.get(p.playerId))?null:Math.max(p.salary,later.get(p.playerId))}:p);
  const past=money?.past??new Set(),room=assemble({event,records,team,now,holds,mine,touched,past,stand:(f,board,sent)=>money?teamAt(money,board,f,{who,maxima:f===team?mine:new Map(),holds:sent}):null,salaryOf:player=>money?.players.find(p=>p.playerId===player)?.salary??null});
+ room.unpriced=(money?.players??[]).filter(p=>p.team===team&&p.status!=='TAXI_SQUAD'&&!Number.isFinite(p.salary)).map(p=>p.playerId);   // named wherever a figure is missing because of them
  let told=null;
  /** Worked out the first time it is asked for: a player with a practice bid, practice years or a
   *  request on its way (it holds money and a spot even if it never arrives), a win only practice
@@ -70,9 +71,12 @@ function noRaise(stand,rules){
  if(left<0)return {code:'roster_full',why:'You can’t raise now. If you win everyone you lead, you’d have '+size+' players, and the most is '+rules.rosterMost+'.'};
  return needs.total>left?{code:'spots_needed',why:'You can’t raise now. If you win everyone you lead, you’d run out of spots for '+needsText(needs.needs).join(' and ')+'.'}:null;
 }
+/** A salary that isn't on record is never counted as nothing: there is no maximum until it is, and the page says whose it is. */
+const missingSalary=(room,who)=>{const names=(room.unpriced??[]).map(id=>who.get(id)?.name??'a player whose name isn’t listed');return (names.length?'No salary on record for '+names.join(', '):'A salary on your roster isn’t on record')+', so your maximum can’t be worked out.';};
 /** The most this team can bid on this player. The expired rookie auction has no cap ceiling, roster limit or money kept back, so there is no figure for it. */
 export function mostOn(room,player,who){
  if(room.event.id==='era'||!room.me)return null;if(!room.me.stand)return {known:false,code:'unknown',why:'Your room can’t be confirmed right now.',warn:null};
+ if(room.me.stand.salary===null)return {known:false,code:'unknown',why:missingSalary(room,who),warn:null};
  const held=room.mine.get(player),p=room.board.byPlayer.get(player),leads=!!p&&p.wonAt===null&&room.status(p)==='Leading',most=mostFor(room.me.stand,{pos:who.get(player)?.pos??null,leads,current:leads?held?.leading?held.max:p.price:0});
  const no=leads&&most.known&&!most.code?noRaise(room.me.stand,room.rules):null;
  return no?{...most,...no,most:0,keep:null,reserve:null,warn:null}:most;
