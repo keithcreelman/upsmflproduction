@@ -170,7 +170,7 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
   capture:()=>({section:'Player stats',...captured(),groups:[...cfg.groups],where:cfg.where.map(w=>({...w})),hidden:[...cfg.hidden],sort:{...cfg.sort}}),describe:describeView(full)});
  const save=ExportMenu(()=>{
   const covers=periodLabel(index,recent?{kind:'games'}:filters.period),filtered=[pos==='all'?null:pos,filters.team==='all'?null:filters.team==='free'?'Free agents':franchiseById(filters.team).name,filters.query?'Search: '+filters.query:null,...cfg.where.map(whereText),filters.minimum?'At least '+plural(index.ppgMinimum,'game'):null].filter(Boolean),columns=visible().map(c=>c.csvName?{...c,label:c.csvName}:c);
-  const football=columns.some(c=>/^[us]:/.test(c.key)||c.key==='nfl');
+  const football=book&&columns.some(c=>/^[us]:/.test(c.key)||c.key==='nfl');
   download('ups-statistics-'+(past?index.season+'-':'')+'player-stats-weeks-'+index.from+'-'+index.to+'.csv',csvText(exportRows({title:['UPS Statistics','Player stats',index.season,covers,...filtered].join(' · '),asOf:past?archiveSource(book):[stamp,freeAgentScores(index)].filter(Boolean).join(' · '),columns,rows:matching,...(football?{about:'UPS points from MFL. '+boxSource(book)+(columns.some(c=>c.key.startsWith('s:'))?' Those with a rank are '+(filters.each==='game'?'per NFL game':'totals')+'.':'')+' A blank is no score, no stat or no rank, never a zero.'}:{})})));
   announce('stats-export:'+Date.now(),'Exported '+plural(matching.length,'player')+'.');
  },()=>visible().filter(c=>c.waits).map(c=>c.label));

@@ -27,7 +27,7 @@ export function SavedMenu({franchiseId,current,standard,use,capture,describe}){
   if(!saveView(franchiseId,{name:title,...capture()})){said.textContent='You have '+VIEW_LIMIT+' saved views. Delete one first.';return;}
   name.value='';fill();said.textContent=title+(store.persistent?' saved.':' saved until you close this page.');};
  name.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save();}});
- fill();box.querySelector('summary').id='stats-views';box.querySelector('.fo-menu-box').append(list,h('label',{class:'fo-field',for:'stats-view-name'},'Name this view',name),h('button',{type:'button',class:'ubtn',on:{click:save}},'Save this view'),said,h('p',{class:'muted cap'},SavedLine('Kept in this browser only.',u=>u.kind==='columns'),' Saves the weeks, position, team, filters, columns and order.'));
+ fill();box.classList.add('st-ownviews');box.querySelector('summary').id='stats-views';box.querySelector('.fo-menu-box').append(list,h('label',{class:'fo-field',for:'stats-view-name'},'Name this view',name),h('button',{type:'button',class:'ubtn',on:{click:save}},'Save this view'),said,h('p',{class:'muted cap'},SavedLine('Kept in this browser only.',u=>u.kind==='columns'),' Saves the weeks, position, team, filters, columns and order.'));
  // "Save" in the column menu opens this one with the name ready to type.
  box.ask=()=>{box.open=true;name.focus();};return box;
 }

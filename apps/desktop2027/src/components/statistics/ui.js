@@ -24,9 +24,12 @@ export const segment=(label,options,value,change)=>h('div',{class:'st-segment',r
 export const labeled=(label,value)=>[h('small',null,label),h('span',{class:'st-chosen'},value)];
 export const controls=(...items)=>h('div',{class:'st-line'},items);
 export const spring=()=>h('span',{class:'st-spring','aria-hidden':'true'});
-/** A menu that opens under its own button, with Escape to close it. */
+/** A menu that opens under its own button, with Escape to close it. One that would run off the right side lines up with the button's right edge instead. */
 export function menu(label,...content){
- return h('details',{class:'fo-menu st-menu',on:{keydown:e=>{if(e.key==='Escape'&&e.currentTarget.open){e.stopPropagation();e.currentTarget.open=false;e.currentTarget.querySelector('summary').focus();}}}},h('summary',{class:'ubtn sm'},label),h('div',{class:'fo-menu-box'},content));
+ const box=h('div',{class:'fo-menu-box'},content),m=h('details',{class:'fo-menu st-menu',on:{keydown:e=>{if(e.key==='Escape'&&m.open){e.stopPropagation();m.open=false;m.querySelector('summary').focus();}}}},h('summary',{class:'ubtn sm'},label),box);
+ // Its size changes when it opens and when a list inside it grows, so its place is worked out each time.
+ new ResizeObserver(()=>{m.classList.remove('is-end');if(m.open&&box.getBoundingClientRect().right>document.documentElement.clientWidth)m.classList.add('is-end');}).observe(box);
+ return m;
 }
 /** "Money measures", "How ranks work": the explanation stays closed until it is asked for. rows: [[term, words]]. */
 export const help=(label,rows,more='Methods')=>{const m=menu(label,h('dl',{class:'st-help'},rows.map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v)))),more?h('a',{class:'ulink',href:sectionHref('statistics',more)},'All methods'):null);m.classList.add('st-helper');return m;};
