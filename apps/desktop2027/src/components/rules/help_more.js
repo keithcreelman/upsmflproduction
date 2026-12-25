@@ -8,15 +8,18 @@ import {Card} from '../card/card.js';
 import {DataTable} from '../table/table.js';
 import {StatePanel} from '../state/state.js';
 import {Note} from '../../screens/shared.js';
-import {sectionHref} from '../kit/kit.js';
+import {sectionHref,sectionSlug,viewParts} from '../kit/kit.js';
 import {Votes} from './votes.js';
 import {LEAGUE_LINKS,MFL_PAGES} from '../../data/league_links.js';
+import {LEAGUE} from '../../data/league_now.js';
 import {finalStep} from '../../live_rooms/room_kit.js';
 import {mine,ownPlace,whose} from '../../core/whose.js';
 import {alertChoices} from '../../data/alert_choices.js';
 import {boardPost,ownerEmail} from '../../data/mfl_messages.js';
 import {SIM_FRANCHISES} from '../../data/sim_franchises.js';
-export const outside=(l,label=l.label)=>h('a',{class:'ulink',href:l.href,target:'_blank',rel:'noopener noreferrer'},label,' ',icon('external'),h('span',{class:'sr-only'},' (opens outside Desktop 2.0)'));
+/** An MFL league page for the season this site's league data is from: MFL's addresses carry the year, and it moves on when the data does. */
+const inSeason=href=>LEAGUE?href.replace(/(myfantasyleague\.com\/)20\d\d\//,'$1'+LEAGUE.season+'/'):href;
+export const outside=(l,label=l.label)=>h('a',{class:'ulink',href:inSeason(l.href),target:'_blank',rel:'noopener noreferrer'},label,' ',icon('external'),h('span',{class:'sr-only'},' (opens outside Desktop 2.0)'));
 export const NotConnected=text=>h('p',{class:'ut-off'},h('span',{class:'state not-verified'},'Not connected'),' ',text);
 /** A form that writes text to copy. fields: [{key,label,rows|options,max}]. keep: the store key, or null to hold it for this visit only.
  *  send: {label, step(values) -> {title,confirm,lines}}: the last step too, which sends nothing in this version. The text stays either way.
@@ -47,23 +50,36 @@ export const Messages=()=>h('div',{class:'ut-changes'},h('h2',{id:'help-heading'
   Draft({id:'msg',keep:null,copyLabel:'Copy message',ready:v=>ownerEmail({to:teamNamed(v.to),subject:v.subject,body:v.text}),compose:messageText,send:{label:'Review the message',step:v=>({title:'Send this?',confirm:'Send it',lines:['To: '+v.to+', by email from MFL. Only that owner gets it.','Subject: '+v.subject,h('span',{class:'ut-vote-text'},v.text)]})},fields:[{key:'to',label:'To',options:['Choose an owner',...SIM_FRANCHISES.map(f=>f.name)]},{key:'subject',label:'Subject',max:120},{key:'text',label:'Message',rows:5,max:4000}]}))));
 const teamNamed=name=>SIM_FRANCHISES.find(f=>f.name===name)?.id;
 const site=(area,s)=>sectionHref(area,s);
-/** [job, [steps], [where here, address], the MFL page where it is finished or null]. */
+/** [job, [steps], [where here, address], the MFL page where it is finished or null]. One for each thing an owner does. */
 export const GUIDES=Object.freeze([
  ['Set your lineup',['Open Game Day, then Lineup.','Check the warnings for empty spots, byes and injured starters.','Try changes, then set the lineup on MFL.'],['Game Day › Lineup',site('game-day','Lineup')],'lineup'],
- ['Add or drop a player',['Open Market, then Free agents.','Compare players and check your cap room.','Put in the claim on MFL.'],['Market › Free agents',site('market','Free agents')],'addDrop'],
- ['Work out a trade',['Open Market, then Trade war room.','Pick a team and build both sides.','Make the offer on the league’s Trades page.'],['Market › Trade war room',site('market','Trade war room')],'trades'],
+ ['Extend a player',['Open Front Office, then Contract Actions.','Pick the player and read what each option costs.','Compare it on your Cap Plan before you decide.'],['Front Office › Contract Actions',site('front-office','Contract Actions')],null],
+ ['Place blind bids',['Open Market, then Free agents, and compare players.','Check your cap room, then see your bids under My bids.','Put in the claim on MFL.'],['Market › My bids',site('market','My bids')],'addDrop'],
+ ['Make or answer a trade',['Open Market, then Trade war room.','Pick a team and build both sides, or open Offers to read one.','Make or answer the offer on the league’s Trades page.'],['Market › Trade war room',site('market','Trade war room')],'trades'],
+ ['Free Agent Auction',['Open Auctions, then Prepare.','Check your room and who could be available.','Bid on MFL when the auction opens.'],['Auctions › Prepare',site('auctions','Prepare')],'auction'],
+ ['Rookie Draft',['Open Rookie Draft, then My picks.','See which picks you hold and which you traded.','Rank players under Prospects.'],['Rookie Draft › My picks',site('rookie-draft','My picks')],null],
  ['Plan next season’s cap',['Open Front Office, then Cap Plan.','Choose who to keep, cut, extend or tag.','Save the plan. It changes nothing in the league.'],['Front Office › Cap Plan',site('front-office','Cap Plan')],null],
- ['Get ready for an auction',['Open Auctions, then Prepare.','Check your room and who could be available.','Bid on MFL when the auction opens.'],['Auctions › Prepare',site('auctions','Prepare')],'auction'],
- ['Check your draft picks',['Open Rookie Draft, then My picks.','See which picks you hold and which you traded.'],['Rookie Draft › My picks',site('rookie-draft','My picks')],null],
  ['Look up a past season',['Open League, then History.','Pick a season, an owner or a record.'],['League › History',site('league','History')],null]]);
-export const Guides=()=>h('div',null,h('h2',{id:'help-heading',tabindex:'-1'},'How-to guides'),h('div',{class:'ut-cards'},GUIDES.map(([job,steps,[where,href],mfl])=>h('section',null,h('h3',null,job),h('ol',{class:'ut-lines'},steps.map(s=>h('li',null,s))),
- h('p',null,h('a',{class:'ulink',href},where)),mfl?h('p',null,outside(MFL_PAGES[mfl],MFL_PAGES[mfl].label+' on MFL')):null))));
+/** The nine places in the header, in order: [name, address, what it's for]. */
+export const NINE_PLACES=Object.freeze([['Home','#/home','What needs you today, your matchup and the league’s news.'],['Front Office','#/front-office','Your roster, contracts, cap and picks.'],['Game Day','#/game-day','Your matchups, your lineup, the scoreboard and the playoffs.'],['Players','#/players','Every player, your watchlist, comparisons and injuries.'],['Market','#/market','Free agents, blind bids and trades.'],['Rookie Draft','#/rookie-draft','Your picks, prospects, the draft room and past drafts.'],['Auctions','#/auctions','Getting ready, the auction room and results.'],['Statistics','#/statistics','Player stats, trends, value and records.'],['League','#/league','Standings, franchises, transactions, history and the calendar.']]);
+export const guideHref=job=>sectionHref('rules-help','How-to guides')+'/'+sectionSlug(job);
+export const START='Start here: the nine places';
+export function Guides(){
+ const asked=viewParts()[0],card=(job,...body)=>h('section',{id:'guide-'+sectionSlug(job),tabindex:'-1'},h('h3',null,job),body);
+ const root=h('div',{class:'ru-guides'},h('h2',{id:'help-heading',tabindex:'-1'},'How-to guides'),
+  card(START,h('dl',{class:'ru-nine'},NINE_PLACES.map(([name,href,about])=>h('div',null,h('dt',null,h('a',{class:'ulink',href},name)),h('dd',null,about)))),h('p',{class:'muted'},'Alerts, search, the calendar, this help and UPS Center are at the right of the header. Press / on any page to search.')),
+  h('div',{class:'ut-cards'},GUIDES.map(([job,steps,[where,href],mfl])=>card(job,h('ol',{class:'ut-lines'},steps.map(s=>h('li',null,s))),h('p',null,h('a',{class:'ulink',href},where)),mfl?h('p',null,outside(MFL_PAGES[mfl],MFL_PAGES[mfl].label+' on MFL')):null))));
+ if(asked)queueMicrotask(()=>{const el=root.querySelector('#guide-'+CSS.escape(asked));el?.scrollIntoView({block:'start'});el?.focus({preventScroll:true});});
+ return root;
+}
 const ON_MFL=[['Set your lineup','lineup'],['Add or drop players','addDrop'],['Make or answer a trade offer','trades'],['Bid in an auction','auction'],['Follow live scoring','scoring'],['Read the message board','board'],['Vote in a poll','polls'],['Read player news','news'],['See your franchise’s details','franchise'],['Everything else','reports']];
+/** The league on MFL with Lite Mode asked for (decision D2, December 16, 2026). Whether it turns on from here hasn't been checked, so the page says that. */
+const LITE=LEAGUE_LINKS.lite??null;
 export const OnMfl=()=>h('div',null,h('h2',{id:'help-heading',tabindex:'-1'},'Classic MFL and Mobile 2.0'),h('p',null,'These open in a new tab. MFL may ask you to sign in.'),
  DataTable({caption:'Pages on Classic MFL',tableClass:'dt-text ut-table',rows:ON_MFL.map(([job,key])=>({job,page:MFL_PAGES[key]})),columns:[{key:'job',label:'To do this',id0:true},{key:'page',label:'Open',render:r=>outside(r.page)}]}),
- h('p',null,outside(LEAGUE_LINKS.classic,'Classic MFL home'),' · ',outside(LEAGUE_LINKS.mobile,'Mobile 2.0')),Note('Mobile 2.0 opens at its first page. It has no address for each section yet.'));
+ h('p',null,outside(LITE??LEAGUE_LINKS.classic,'Classic MFL home'),' · ',outside(LEAGUE_LINKS.mobile,'Mobile 2.0')),LITE?h('p',null,'Classic MFL home opens the league on MFL and asks for Lite Mode. We haven’t checked that it turns on from here. MFL’s own pages don’t make UPS checks.'):null,Note('Mobile 2.0 opens at its first page. It has no address for each section yet.'));
 /** The MFL page for the same job as the page you're on, for the footer. */
-export const classicFor=hash=>MFL_PAGES[[[/^#\/game-day\/lineup/,'lineup'],[/^#\/game-day/,'scoring'],[/^#\/market\/trade/,'trades'],[/^#\/market/,'addDrop'],[/^#\/auctions/,'auction'],[/^#\/league\/transactions/,'moves'],[/^#\/league\/standings/,'standings'],[/^#\/(calendar|league\/calendar)/,'calendar'],[/^#\/players/,'news'],[/^#\/front-office/,'rosters']].find(([re])=>re.test(hash))?.[1]]??null;
+export const classicFor=hash=>{const page=MFL_PAGES[[[/^#\/game-day\/lineup/,'lineup'],[/^#\/game-day/,'scoring'],[/^#\/market\/trade/,'trades'],[/^#\/market/,'addDrop'],[/^#\/auctions/,'auction'],[/^#\/league\/transactions/,'moves'],[/^#\/league\/standings/,'standings'],[/^#\/(calendar|league\/calendar)/,'calendar'],[/^#\/players/,'news'],[/^#\/front-office/,'rosters']].find(([re])=>re.test(hash))?.[1]]??null;return page&&{...page,href:inSeason(page.href)};};
 // ---------- Settings ----------
 export const ALERT_KINDS=Object.freeze([['transactions','Transactions','Moves and trades'],['draft','Draft activity','Picks and your turn'],['auction','Auction notices','Nominations and being outbid'],['news','Player news','Injuries and status changes'],['league','League activity','Votes, results and dates'],['editorial','UPS Center','New issues']]);
 export function AlertChoices(){

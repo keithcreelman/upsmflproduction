@@ -10,6 +10,7 @@ import {playerIndex,searchPlayers,searchKey,playerName,positionText} from '../..
 import {InjuryTag} from './parts.js';
 import {openPlayerProfile} from './profile.js';
 import {searchRules,topicHref} from '../rules/rulebook.js';
+import {searchPastNames} from '../league/past_names.js';
 
 const MINIMUM=2;
 const describe=p=>[positionText(p),p.team??(p.noTeam?'No NFL team':null),p.franchiseId?franchiseById(p.franchiseId)?.name:'Free agent'].filter(Boolean).join(' · ');
@@ -34,13 +35,13 @@ export function openSiteSearch({opener,pages=[],snapshot=LOCAL_STANDINGS}){
   const q=input.value.trim(),key=searchKey(q),found=searchPlayers(index,q,12);
   // every word typed has to be in the page's name or its other names; with nothing typed, only the main pages show
   const words=q.split(/\s+/).map(searchKey).filter(Boolean),hits=pages.filter(x=>words.length?words.every(w=>searchKey(x.label+' '+(x.also??'')).includes(w)):!x.deep).slice(0,14);
-  const rules=key.length>=MINIMUM?searchRules(q).slice(0,6):[];
+  const rules=key.length>=MINIMUM?searchRules(q).slice(0,6):[],past=index&&key.length>=MINIMUM?searchPastNames(q):[];
   count.textContent=!q?(index?'Type at least '+MINIMUM+' letters to find a player.':''):index&&key.length<MINIMUM?'Keep typing to find a player.':
-   (index?found.total+(found.total===1?' player':' players')+(found.total>found.players.length?', first '+found.players.length+' shown':'')+' · ':'')+hits.length+(hits.length===1?' page':' pages')+(rules.length?' · '+rules.length+(rules.length===1?' rule':' rules'):'');
+   (index?found.total+(found.total===1?' player':' players')+(found.total>found.players.length?', first '+found.players.length+' shown':'')+' · ':'')+hits.length+(hits.length===1?' page':' pages')+(past.length?' · '+past.length+(past.length===1?' past team name':' past team names'):'')+(rules.length?' · '+rules.length+(rules.length===1?' rule':' rules'):'');
   const site=group('Pages',hits.map(x=>h('a',{class:'usearch-hit',href:x.href,on:{click:()=>dialog.close('go')}},x.label))),people=group('Players',found.players.map(p=>PlayerHit(p,x=>{dialog.close('go');openPlayerProfile(x.id,opener,{snapshot});})));
   // a team or page that starts with what was typed comes before the players
   const direct=key&&hits.some(x=>searchKey(x.name??x.label).startsWith(key));
-  results.replaceChildren(...(direct?[...site,...people]:[...people,...site]),...group('Rules',rules.map(({topic,line})=>h('a',{class:'usearch-hit',href:topicHref(topic.id),on:{click:()=>dialog.close('go')}},topic.title,line&&line!==topic.title?h('small',{class:'muted srch-line'},line.length>110?line.slice(0,107)+'…':line):null))));
+  results.replaceChildren(...(direct?[...site,...people]:[...people,...site]),...group('Past team names',past.map(x=>h('a',{class:'usearch-hit',href:x.href,on:{click:()=>dialog.close('go')}},x.label,h('small',{class:'muted srch-line'},x.detail)))),...group('Rules',rules.map(({topic,line})=>h('a',{class:'usearch-hit',href:topicHref(topic.id),on:{click:()=>dialog.close('go')}},topic.title,line&&line!==topic.title?h('small',{class:'muted srch-line'},line.length>110?line.slice(0,107)+'…':line):null))));
  }
  input.addEventListener('input',draw);draw();wireResultKeys(input,results);
  dialog=openDialog({title:'Search',returnFocus:opener,initial:'#srch-q',body:[input,count,results],actions:[{label:'Close'}]});

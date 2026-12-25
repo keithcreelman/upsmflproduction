@@ -18,7 +18,7 @@ test('Game Day and League: every section in every theme has no accessibility fin
    await page.addInitScript(([theme,who])=>{localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'}));localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(who));},[theme,ids[2]]);
    for(const hash of PAGES){
     await page.goto(base+'/'+hash);await page.reload();await page.waitForFunction(()=>window.__upsReady===true);
-    const at=theme+' '+hash,main=await page.locator('main').innerText();
+    const at=theme+' '+hash,main=await page.evaluate(()=>{const label=[...document.querySelectorAll('.lk.is-simulated')];for(const e of label)e.style.display='none';const text=document.querySelector('main').innerText;for(const e of label)e.style.display='';return text.replace('UPS season simulation','').replace(/\bnot (yet )?verified\b/gi,'');});   // "Not verified" is the approved wording for a figure nobody has checked; "Simulated" is the league's approved label for a forecast; the word anywhere else is still refused
     assert.doesNotMatch(main,/verified|snapshot|\btier\b|simulat|undefined|NaN/i,at);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth),0,at);
     assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[],at);

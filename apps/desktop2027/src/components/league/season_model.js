@@ -80,7 +80,7 @@ export const lastWeek=s=>Math.max(s.throughWeek,...allGames(s).map(g=>g.week));
 export const isFinal=(s,week)=>week<=s.throughWeek||s.regular?.finalThrough>=week||Boolean(s.postseason&&(week<s.postseason.currentWeek||s.postseason.finalThrough>=week));
 /** The newest week that is final everywhere in this copy. */
 export const lastFinalWeek=s=>{let w=s.throughWeek;while(isFinal(s,w+1))w++;return w;};
-export function weekName(s,week){return ['Round 1','Semifinals and placement games','Finals and 3rd-place games'][week-lastRegular(s)-1]??'Regular season';}
+export function weekName(s,week){return ['Round 1','Semifinals and 5th-place games','Finals and 3rd-place games'][week-lastRegular(s)-1]??'Regular season';}
 export const lineupsOf=(s,week)=>[...(s.playerScores?.lineups??[]),...(s.postseasonLineups?.rows??[])].filter(r=>r.week===week);
 
 /** This week's scores while games are on, from the league: {started, points, playing, toPlay}. null when this copy has none for that week. */

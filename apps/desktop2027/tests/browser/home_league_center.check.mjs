@@ -6,8 +6,9 @@ import {loadTools,runAxe,THEMES} from './harness.mjs';
 import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {readPinnedProjection,readPinnedArticles} from '../../scripts/lib/hosted_snapshot.mjs';
 import {APP} from '../lib/files.mjs';
-const tools=loadTools(),VIEWS=['home',...['standings/final-standings','standings/forecast-history','franchises/league-trackers','history/champions','history/owner-careers','history/records','history/rivalries','history/division-cycles','history/season-archive','history/season-archive/2010','history/season-archive/2019','history/reports-library'].map(x=>'league/'+x),
- ...['','/archive','/previews','/search','/about','/week-14'].map(x=>'ups-center'+x),...['proposals-and-changes','how-to-guides','where-did-everything-go','messages-and-polls','classic-mfl','glossary'].map(x=>'rules-help/'+x),'settings','settings-privacy','reports','build'];
+import {RULEBOOK} from '../../src/data/rulebook.js';
+const tools=loadTools(),VIEWS=['home','calendar',...['standings/playoff-picture','transactions','standings/final-standings','standings/forecast-history','franchises/league-trackers','calendar','calendar/my-calendar','calendar/year-overview','history/champions','history/owner-careers','history/records','history/rivalries','history/division-cycles','history/season-archive','history/season-archive/2010','history/season-archive/2019','history/reports-library'].map(x=>'league/'+x),
+ ...['','/archive','/coverage','/previews','/search','/about','/week-14'].map(x=>'ups-center'+x),...['proposals-and-changes','how-to-guides','where-did-everything-go','messages-and-polls','classic-mfl','glossary',...RULEBOOK.topics.map(t=>t.id),'all-rules','recent-changes'].map(x=>'rules-help/'+x),'settings','settings-privacy','reports','build'];
 const WORDS=/\b(?:issue #?\d|PR \d|Gate \d|snapshot|simulated|sample scenario|illustrative|TODO|undefined|NaN|\[object)\b/i;
 async function site(run){
  const s=readPinnedProjection(APP),server=createLocalPreview(s,{articles:readPinnedArticles(APP,s),reviewZip:null});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;let browser;
@@ -19,17 +20,19 @@ async function open({browser,base},{theme='light',width=1280,found}){
  await page.goto(base+'/');await page.waitForFunction(()=>window.__upsReady===true);
  page.to=async v=>{await page.evaluate(r=>{location.hash='#/'+r;},v);await page.waitForFunction(r=>location.hash==='#/'+r&&document.querySelector('#ups-h1'),v);};return page;
 }
-test('Home, League, UPS Center and utilities: every view in every theme and at phone width',{skip:!tools,timeout:115000},()=>site(async ctx=>{
- // .u-init is the pair of letters standing in for a team mark: this run has no artwork, and it is a picture, not text
+test('Home, League, UPS Center and utilities: every view in every theme and at phone width',{skip:!tools,timeout:300000},()=>site(async ctx=>{
+ // “Simulated” is the approved label on a saved forecast; anywhere else the word would mean made-up data, so the label is set aside while the words are read
+ // .u-init is the pair of letters standing in for a team mark: this run has no artwork, and it is a picture, not text. .pos is the site's one position chip.
+ // “the deadline snapshot” is the published rulebook's own wording for tag prices.
  const found=[];
  await Promise.all([...THEMES.map(t=>[t,1440]),['light',375],['dark',320]].map(async([theme,width])=>{
   const page=await open(ctx,{theme,width,found});
   for(const v of VIEWS){
-   await page.to(v);const at=[v,theme,width].join(' '),seen=await page.evaluate(()=>({wide:document.documentElement.scrollWidth-innerWidth,text:document.querySelector('#ups-main').innerText,
-    small:[...document.querySelectorAll('#ups-main *')].filter(e=>[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim().length>1)&&parseFloat(getComputedStyle(e).fontSize)<12&&e.getClientRects().length&&!e.closest('.u-init')).map(e=>e.className||e.tagName),
-    low:innerWidth<600?[...document.querySelectorAll('#ups-main :is(button,select,a.ubtn,input:not([type=checkbox]))')].filter(e=>{const r=e.getBoundingClientRect();return r.height&&r.height<43.5&&!e.closest('table');}).map(e=>e.className||e.tagName):[]}));
+   await page.to(v);const at=[v,theme,width].join(' '),seen=await page.evaluate(()=>{const label=[...document.querySelectorAll('.lk.is-simulated')];for(const e of label)e.style.display='none';const text=document.querySelector('#ups-main').innerText;for(const e of label)e.style.display='';return {wide:document.documentElement.scrollWidth-innerWidth,text,
+    small:[...document.querySelectorAll('#ups-main *')].filter(e=>[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim().length>1)&&parseFloat(getComputedStyle(e).fontSize)<12&&e.getClientRects().length&&!e.closest('.u-init,.pos')).map(e=>e.className||e.tagName),
+    low:innerWidth<600?[...document.querySelectorAll('#ups-main :is(button,select,a.ubtn,input:not([type=checkbox]))')].filter(e=>{const r=e.getBoundingClientRect();return r.height&&r.height<43.5&&!e.closest('table');}).map(e=>e.className||e.tagName):[]};});
    if(seen.wide>0)found.push(at+': '+seen.wide+'px sideways');if(/didn’t open/.test(seen.text))found.push(at+': did not open');if(seen.small.length)found.push(at+': small text '+seen.small[0]);if(seen.low.length)found.push(at+': low button '+seen.low[0]);
-   const w=WORDS.exec(seen.text.replace(/My snapshot/g,''));if(w)found.push(at+': says '+w[0]);
+   const w=WORDS.exec(seen.text.replace(/My snapshot|the (?:contract-)?deadline snapshot/g,''));if(w)found.push(at+': says '+w[0]);
    for(const x of await runAxe(page,tools.axeSource))found.push(at+': '+x.id+' '+x.nodes[0]);
   }
   await page.close();
@@ -49,11 +52,13 @@ test('League history by hand: era, season address, owner search, report search a
 test('UPS Center, drafts and choices by hand: a week opens, a missing week says so, search finds the words, and nothing is sent',{skip:!tools,timeout:60000},()=>site(async ctx=>{
  const found=[],page=await open(ctx,{found});
  await page.to('ups-center');assert.match(await page.locator('.cf-weeks').innerText(),/Week 11\s+No issue/);assert.equal(await page.locator('.cf-weeks a').count(),16,'14 published weeks, the previews and the forecast');await page.locator('.cf-weeks').getByRole('link',{name:/^Week 12 /}).click();await page.locator('.rd-section').first().waitFor();assert.equal(await page.evaluate(()=>location.hash),'#/ups-center/week-12');assert.ok(await page.locator('.rd-section').count()>1);
- await page.goBack();await page.locator('.cf-weeks').waitFor();await page.getByRole('button',{name:'Search issues'}).click();assert.equal(await page.evaluate(()=>location.hash),'#/ups-center/search');await page.fill('#cf-find','hall of shame');assert.ok(await page.locator('.cf-hits mark').count());await page.fill('#cf-find','zzqx');assert.ok(await page.getByText('Nothing published has those words').isVisible());
+ await page.goBack();await page.locator('.cf-weeks').waitFor();await page.getByRole('link',{name:'Search the archive'}).click();assert.equal(await page.evaluate(()=>location.hash),'#/ups-center/search');await page.fill('#cf-find','hall of shame');assert.ok(await page.locator('.cf-hits mark').count());await page.fill('#cf-find','zzqx');assert.ok(await page.getByText('Nothing published has those words').isVisible());
  await page.to('rules-help/proposals-and-changes');const copy=page.getByRole('button',{name:'Copy proposal'});assert.equal(await copy.isDisabled(),true);await page.fill('#prop-title','A test title');await page.fill('#prop-change','A test change');assert.equal(await copy.isDisabled(),false);
  await page.to('settings');assert.ok(await page.getByText('A rule change you’re writing').isVisible());await page.getByRole('checkbox',{name:/Player news/}).uncheck({force:true});await page.to('home');await page.to('settings');assert.equal(await page.getByRole('checkbox',{name:/Player news/}).isChecked(),false);assert.equal(await page.getByRole('checkbox',{name:/Transactions/}).isChecked(),true);
  await page.to('rules-help/proposals-and-changes');assert.equal(await page.inputValue('#prop-title'),'A test title');await page.getByRole('button',{name:'Clear'}).click();assert.equal(await page.inputValue('#prop-title'),'');
  await page.to('game-day/lineup');assert.match(await page.locator('.ufoot-links').innerText(),/Submit lineup on MFL/);
  await page.to('home');await page.locator('.h-players .hplayer').first().click();await page.locator('.pp-dock').waitFor();await page.keyboard.press('Escape');
+ await page.setViewportSize({width:1334,height:900});
+ for(const [route,name] of [['ups-center','UPS Center'],['rules-help','Rules & Help'],['calendar','Calendar']]){await page.to(route);const on=page.locator('header.ush [aria-current="page"]');assert.equal(await on.count(),1,route);assert.equal(await on.innerText(),name);assert.ok(await on.isVisible(),name+' stays in the header while it is the page');}
  assert.deepEqual(found,[]);
 }));

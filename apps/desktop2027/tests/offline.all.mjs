@@ -36,6 +36,8 @@ import './auctions.check.mjs';
 import './league.check.mjs';
 
 import './utilities.check.mjs';
+import './rules_help.check.mjs';
+import './style_names.check.mjs';
 
 import './standings_candidate.check.mjs';
 
@@ -137,6 +139,10 @@ import './points_earned.check.mjs';
 import './nfl_board.check.mjs';
 import './bye_cost.check.mjs';
 import './held_names.check.mjs';
+import './league_calendar.check.mjs';
+import './league_standings.check.mjs';
+import './league_more.check.mjs';
+import './clinching.check.mjs';
 
 // A test file missing from this list would pass on its own and never run here.
 import test from 'node:test';

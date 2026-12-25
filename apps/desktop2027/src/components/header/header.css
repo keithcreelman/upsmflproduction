@@ -35,7 +35,7 @@
 .ush-search.is-query{color:var(--ups-color-text-header-primary);border-color:var(--ups-color-border-header-focus)}
 /* Utilities */
 .ush-u,.ush-alerts,.ush-more{display:inline-flex;align-items:center;gap:var(--ups-space-2);height:var(--ups-header-height);font-size:var(--ups-header-utility-text);font-weight:var(--ups-weight-semibold);color:var(--ups-color-text-header-secondary);padding:0 var(--ups-space-1)}
-.ush-u.is-on,.ush-alerts.is-on,.ush-more.is-on,.ush-acct.is-on{color:var(--ups-color-text-header-primary);box-shadow:inset 0 calc(var(--ups-border-width-indicator) * -1) 0 var(--ups-color-accent-brand)}
+.ush-u.is-on,.ush-u[aria-current="page"],.ush-more.is-here,.ush-alerts.is-on,.ush-more.is-on,.ush-acct.is-on{color:var(--ups-color-text-header-primary);box-shadow:inset 0 calc(var(--ups-border-width-indicator) * -1) 0 var(--ups-color-accent-brand)}
 .ush-more{display:none}
 .ush.folded .ush-more{display:inline-flex}
 .ush.f-ups .ush-u.f-ups,.ush.f-rh .ush-u.f-rh,.ush.f-cal .ush-u.f-cal{display:none}

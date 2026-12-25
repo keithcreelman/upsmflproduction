@@ -5,6 +5,7 @@ import {loadTools,runAxe,THEMES} from './harness.mjs';
 import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {seasonReplay} from '../../src/data/sim_league.js';
 import {franchiseById} from '../../src/data/sim_franchises.js';
+import {PAST_SEASONS} from '../../src/data/past_seasons.js';
 
 const tools=loadTools();
 const SIX=[['0001','0003'],['0002','0004'],['0005','0006'],['0007','0008'],['0009','0010'],['0011','0012']];
@@ -63,7 +64,7 @@ test('Home and Front Office with league data: facts, filters, the shared profile
       await page.goto(base+'/#/home');
       await page.waitForFunction(()=>window.__upsReady===true);
       assert.match(await page.locator('#home-snapshot').innerText(),/Cap 2026\s+\$288,000 room/);
-      assert.ok(await page.getByText('Playoffs, round 2 · Week 16 begins · Thu, Dec 24, 2026',{exact:false}).first().isVisible());
+      assert.ok(await page.getByText('Semifinals and 5th-place games · Week 16 begins · Thu, Dec 24, 2026',{exact:false}).first().isVisible());
       assert.ok(await page.locator('#home-center').getByRole('heading',{name:'UPS Center: Week 14 · Week 15 Playoff Preview'}).isVisible());
       assert.equal(await page.locator('#sim-scn').count(),0);
       await clean();
@@ -200,9 +201,9 @@ test('Calendar and UPS Center show recorded dates and issues, at desktop and pho
       const wide=()=>page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth||[...document.querySelectorAll('table.dt-text')].some(t=>t.getBoundingClientRect().right>document.documentElement.clientWidth)||[...document.querySelectorAll('table.dt th, table.dt td')].some(c=>{const r=document.createRange();r.selectNodeContents(c);return r.getBoundingClientRect().right>c.getBoundingClientRect().right+1;}));
       await go('calendar');
       const text=(await page.locator('#ups-main').innerText()).replace(/\s+/g,' ');
-      assert.match(text,/Coming up Thu, Dec 24, 2026 Playoffs, round 2 · Week 16 begins Set/);
-      assert.match(text,/Sun, May 30, 2027 Rookie Draft Expected By league rule\. The commissioner has not confirmed it\./);
-      assert.match(text,/Not set for 2027 Free Agent Auction Not set/);
+      assert.match(text,/Coming up Mon, Dec 21, 2026 Week 15 ends Official Last NFL kickoff 8:15 PM ET, from MFL’s NFL schedule Thu, Dec 24, 2026 Semifinals and 5th-place games \(Week 16\) Official/);
+      assert.match(text,/Sun, May 30, 2027 Rookie Draft Provisional By league rule; the commissioner hasn’t confirmed it/);
+      assert.match(text,/Not set 2027 Free Agent Auction Not configured/);
       await page.getByText('Already happened this season').click();
       assert.ok(await page.getByText('Wed, Nov 25, 2026 · 8:00 PM ET',{exact:false}).first().isVisible());
       assert.equal(await page.getByText('No verified event dates',{exact:false}).count(),0);
@@ -211,13 +212,13 @@ test('Calendar and UPS Center show recorded dates and issues, at desktop and pho
       assert.ok(await page.getByRole('heading',{name:'UPS Center: Week 14 · Week 15 Playoff Preview'}).isVisible());
       assert.equal(await page.getByText('Sample editorial',{exact:false}).count(),0);
       assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.equal(await wide(),false);
-      await page.getByRole('button',{name:'Weekly issues',exact:true}).click();
+      await page.getByRole('link',{name:'Archive',exact:true}).click();await page.getByText('No published issue for Week 13.',{exact:true}).waitFor();
       assert.ok(await page.getByText('No published issue for Week 13.',{exact:true}).isVisible());
       await page.getByRole('button',{name:'Show sections for Week 12'}).click();
       assert.equal(await page.getByRole('button',{name:'Show sections for Week 12'}).getAttribute('aria-pressed'),'true');
       assert.ok(await page.getByText(/^1 more (?:section|in the issue)/).isVisible());
       assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.equal(await wide(),false);
-      await page.getByRole('button',{name:'Preseason previews',exact:true}).click();
+      await page.getByRole('link',{name:'UPS Wire coverage',exact:true}).click();await page.getByRole('table',{name:'Published preseason previews'}).waitFor();
       assert.equal(await wide(),false);assert.ok(await page.getByRole('table',{name:'Published preseason previews'}).locator('.fname').first().isVisible());
       assert.deepEqual(await runAxe(page,tools.axeSource),[]);
       assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);await page.close();
@@ -250,6 +251,10 @@ test('League transactions: real moves, filters, both sides of a trade and traded
       await pick('verified-move-team','0001');assert.equal(await rows.count(),1);
       // Read from the other side: this franchise sent the player and the salary, and received the pick.
       assert.match((await rows.first().innerText()).replace(/\s+/g,' '),/Trade with .* Received 2027 Round 4 pick \(.*\) Sent QB Sample Player With A Long Name \$6,000 in traded salary/);await clean();
+      // The same team by its owner this season: the same list, read from the same side.
+      const byTeam=await rows.first().innerText(),owner=await page.locator('#verified-move-owner option').evaluateAll(list=>list.slice(1).map(o=>[o.value,o.textContent]));assert.equal(owner.length,12);
+      await pick('verified-move-team','all');const mine=PAST_SEASONS.owners.find(o=>o.now==='0001').id;assert.ok(owner.some(([id])=>id===mine));
+      await pick('verified-move-owner',mine);assert.equal(await rows.count(),1);assert.equal(await rows.first().innerText(),byTeam);await clean();await pick('verified-move-owner','all');
       await pick('verified-move-team','all');await pick('verified-move-category','all');await page.locator('#verified-move-search').fill('long name');assert.equal(await rows.count(),3);
       await page.locator('#verified-move-search').fill('nobody at all');assert.equal(await count.innerText(),'No moves match these filters.');
       await page.getByRole('button',{name:'Traded picks',exact:true}).click();

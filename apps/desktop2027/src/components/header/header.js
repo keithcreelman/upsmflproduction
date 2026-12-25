@@ -5,6 +5,7 @@
 // Header({ destinations, current, markers, utilities, franchise, alerts, commissioner, handlers })
 //   destinations: string[]            e.g. ['Home', 'Front Office', ...]
 //   current: string | null            the destination that carries aria-current="page"
+//   page: string | null               the open page's id, so Calendar, Rules & Help or UPS Center is marked while it is the page
 //   markers: { [destination]: Array<'live'|'otc'|'open'|'dl'> }
 //   utilities: [{ id, label, fold }]  routes: #/<id>
 //   franchise: { id, name }           the franchise being viewed (simulated in F0)
@@ -20,7 +21,7 @@ import { foldHeader } from './fold.js';
 
 export const routeOf = (name) => name.toLowerCase().replace(/\s+/g, '-');
 
-export function Header({ destinations, current, markers = {}, utilities = [], franchise, alerts, commissioner = null, handlers = {}, query = '', moreOpen = false, alertsOpen = false, acctOpen = false }) {
+export function Header({ destinations, current, page = null, markers = {}, utilities = [], franchise, alerts, commissioner = null, handlers = {}, query = '', moreOpen = false, alertsOpen = false, acctOpen = false }) {
   const nav = destinations.map((d) => {
     const ms = markers[d] || [];
     return h('a', { href: `#/${routeOf(d)}`, 'aria-current': d === current ? 'page' : null, 'aria-label': ms.length ? destinationLabel(d, ms) : null, dataset: { key: 'd:' + d } }, d, ms.map((k) => Marker({ kind: k })));
@@ -39,7 +40,7 @@ export function Header({ destinations, current, markers = {}, utilities = [], fr
   else if (a.state === 'unchecked') cnt = [a.n ? h('span', { class: 'ush-cnt', 'aria-hidden': 'true' }, ' ', a.n) : null, h('span', { class: 'ush-cnt is-unchecked', 'aria-hidden': 'true', title: 'A check couldn’t run' }, ' ?')];
   else if (a.state === 'count') cnt = h('span', { class: 'ush-cnt', 'aria-hidden': 'true' }, ' ', a.show);
   hdr.append(h('button', { type: 'button', class: `ush-alerts${alertsOpen ? ' is-on' : ''}`, 'aria-label': a.label, 'aria-expanded': String(alertsOpen), 'aria-haspopup': 'dialog', dataset: { key: 'alerts' }, on: { click: (e) => handlers.onAlerts && handlers.onAlerts(e.currentTarget) } }, 'Alerts', cnt));
-  utilities.forEach((u) => hdr.append(h('a', { class: `ush-u ${u.fold}`, href: `#/${u.id}`, dataset: { key: 'u:' + u.id } }, u.label)));
+  utilities.forEach((u) => hdr.append(h('a', { class: `ush-u ${u.fold}`, href: `#/${u.id}`, 'aria-current': u.id === page ? 'page' : null, dataset: { key: 'u:' + u.id } }, u.label)));
   hdr.append(h('button', { type: 'button', class: `ush-more${moreOpen ? ' is-on' : ''}`, 'aria-expanded': String(moreOpen), dataset: { key: 'more' }, on: { click: (e) => handlers.onMore && handlers.onMore(e.currentTarget) } }, 'More ', icon('chevron-down')));
   hdr.append(h('button', { type: 'button', class: `ush-acct${acctOpen ? ' is-on' : ''}`, 'aria-expanded': String(acctOpen), dataset: { key: 'acct' }, on: { click: (e) => handlers.onAccount && handlers.onAccount(e.currentTarget) } },
     h('span', { class: 'u-logo', 'aria-hidden': 'true' }, Identity({ franchise, slot: 'headerLogo' })), h('span', { class: 'ush-fn', 'aria-hidden': 'true', title: franchise.name }, ' ', franchise.name), h('span', { class: 'sr-only' }, `${franchise.name}, account menu`), h('span', { 'aria-hidden': 'true' }, ' ', icon('chevron-down'))));

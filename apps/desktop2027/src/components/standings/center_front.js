@@ -2,11 +2,12 @@
 // through the published words. Only published issues are here. A week with nothing says so, and a kind of article nobody has written shows zero.
 import {h} from '../../lib/dom.js';
 import {StatePanel} from '../state/state.js';
-import {FranchiseCell} from '../cell/cell.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {CENTER_ARTICLES} from '../../data/center_articles.js';
-import {snapshotDateLabel,plural} from '../../format/index.js';
-import {LatestIssue,issueTitle} from './center_verified.js';
+import {snapshotDateLabel,weekdayDateLabel,plural} from '../../format/index.js';
+import {Mark} from '../league/parts.js';
+import {currentWeek,weekState,isPostseason} from '../league/season_model.js';
+import {latestIssue,issueTitle,FULL_TEXT_NOTE} from './center_verified.js';
 import {articleFor,hasArticle,issueHref} from './center_reader.js';
 export const LAST_WEEK=17;
 export const seasonOf=issue=>Number(issue.id.slice(0,4));
@@ -17,8 +18,8 @@ export function archive(center){
   return {season,forecast:own.find(i=>i.kind==='forecast')??null,previews:own.filter(i=>i.kind==='team'),weeks:Array.from({length:LAST_WEEK},(_,i)=>({week:i+1,issue:weekly.get(i+1)??null,state:weekly.has(i+1)?'published':i+1<last?'none':'later'}))};
  });
 }
-/** What has been published, by kind. */
-export const coverage=center=>{const n=(...kinds)=>center.issues.filter(i=>kinds.includes(i.kind)).length;return [['Weekly issues','The week, both brackets and the picks at stake',n('weekly')],['Previews','The season forecast and one preview for each team',n('forecast','team')],['Season reviews','A look back when a season ends',n('review')],['Features','Trade stories and longer reads',n('feature')]];};
+/** What has been published, by UPS Wire family. A family with nothing published says so. */
+export const coverage=center=>{const n=(...kinds)=>center.issues.filter(i=>kinds.includes(i.kind)).length,none='no published pieces yet';return [['The Week',n('weekly')?'recaps and previews, in season':none,n('weekly')],['Previews',n('team')?'season forecast and '+plural(n('team'),'team preview'):none,n('forecast','team')],['Trade Desk',none,0],['Dispatches',none,0]];};
 const words=n=>typeof n==='string'?n:Array.isArray(n)?n.slice(2).map(words).join(['p','div','li','td','th','tr','h4'].includes(n[0])?' ':''):'';
 const plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘]/g,'\'').toLowerCase();
 /** Every section that holds the words: [{issue, section, count, excerpt:[before, found, after]}], in archive order. Without the full text, titles only. */
@@ -34,20 +35,48 @@ export function searchIssues(issues,text,all=CENTER_ARTICLES){
  });
 }
 const where=i=>i.kind==='weekly'?'Week '+i.week:i.kind==='team'?franchiseById(i.franchiseId)?.name+' preview':'Season forecast';
-const cell=(title,sub,href)=>h('li',{class:href?'is-out':'is-none'},href?h('a',{href},h('b',null,title),' ',h('small',null,sub)):[h('b',null,title),h('small',null,sub)]);
-export function ArchiveStrip(center){
- if(!center.issues.length)return null;
- return h('section',{'aria-label':'Archive'},archive(center).map(s=>h('div',{class:'cf-season'},h('h3',null,s.season+' season'),h('ol',{class:'cf-weeks'},
-   s.forecast?cell('Forecast',snapshotDateLabel(s.forecast.publishedOn),issueHref(s.forecast)):null,s.previews.length?cell('Previews',plural(s.previews.length,'team'),'#/ups-center/previews'):null,
-   s.weeks.map(w=>w.issue?cell('Week '+w.week,snapshotDateLabel(w.issue.publishedOn),hasArticle(w.issue)?issueHref(w.issue):'#/ups-center/archive'):cell('Week '+w.week,w.state==='none'?'No issue':'Not here yet'))))),
-  h('p',{class:'muted cap'},'Issues published by '+snapshotDateLabel(center.snapshotDate)+'. No issues were published for seasons before '+archive(center).at(-1).season+'.'));
+const short=day=>snapshotDateLabel(day).replace(/, \d{4}$/,'');
+const ADDRESS={'Front page':'#/ups-center',Archive:'#/ups-center/archive','UPS Wire coverage':'#/ups-center/coverage','About UPS Center':'#/ups-center/about'};
+/** The name of the publication, where the reader is, and its four pages. */
+export const Masthead=(where,active)=>h('div',{class:'cf-mast'},h('div',null,h('h1',{id:'ups-h1',tabindex:'-1'},'UPS Center'),h('p',{class:'muted'},where)),
+ h('nav',{class:'fo-nav cf-tabs','aria-label':'UPS Center pages'},Object.entries(ADDRESS).map(([name,href])=>h('a',{class:'ubtn',href,'aria-current':name===active?'page':null},name))));
+/** 'The UPS weekly publication · 2026 season · Week 16 playoffs, not started'. */
+export function edition(snapshot){
+ const week=currentWeek(snapshot),state=Number.isInteger(week)&&week?{final:'final',on:'in progress',open:'not started'}[weekState(snapshot,week)]:null;
+ return 'The UPS weekly publication · '+snapshot.season+' season'+(state?' · Week '+week+(isPostseason(snapshot,week)?' playoffs ':' ')+state:'');
 }
+/** Puts the address of an issue on the clipboard. Nothing is posted anywhere. */
+export function ShareLink(issue){
+ const said=h('span',{role:'status',class:'muted'}),link=()=>location.href.split('#')[0]+issueHref(issue);
+ return [h('button',{type:'button',class:'ubtn',on:{click:async()=>{try{await navigator.clipboard.writeText(link());said.textContent='Link copied.';}catch{said.textContent='Couldn’t copy. The address is in your browser’s address bar once the issue is open.';}}}},'Share link'),said];
+}
+export const published=i=>'Published '+weekdayDateLabel(i.publishedOn)+(i.updatedOn?' · Updated '+weekdayDateLabel(i.updatedOn):'')+' · '+i.readMinutes+' min read';
+function Lead(center){
+ const i=latestIssue(center);if(!i)return StatePanel({kind:'empty',title:'No weekly issue has been published yet'});
+ const a=articleFor(i),titles=a?a.sections.map(s=>s.title):i.sections;
+ return h('div',{class:'cf-lead'},h('article',null,h('p',{class:'cf-kick'},(a?.kicker??'Week '+i.week)+' · latest issue'),h('h3',{class:'lg-headline'},'UPS Center: '+issueTitle(i)),a?h('p',{class:'center-dek'},a.dek):null,
+   h('p',{class:'cf-by'},published(i),' ',Mark('editorial')),h('div',{class:'cf-do'},hasArticle(i)?h('a',{class:'ubtn pri',href:issueHref(i)},'Read the issue'):h('span',{class:'muted'},FULL_TEXT_NOTE),hasArticle(i)?ShareLink(i):null)),
+  h('aside',{'aria-label':'In this issue'},h('h3',null,'In this issue'),h('ol',{class:'cf-toc'},titles.map(t=>h('li',null,t)),!a&&i.sectionsWithheld?h('li',{class:'is-more'},i.sectionsWithheld+' more in the issue'):null)));
+}
+const cell=(cls,top,main,sub,href,extra)=>h('li',{class:cls},href?h('a',{href},h('small',null,top),' ',h('b',null,main),' ',sub?h('small',null,sub):null,extra??null):[h('small',null,top),' ',h(main?'b':'small',null,main??sub)]);
+/** Every season with an issue, week by week, and the season before it saying there were none. */
+export function ArchiveStrip(center,{search=true}={}){
+ if(!center.issues.length)return null;
+ const seasons=archive(center),latest=latestIssue(center),before=seasons.at(-1).season-1;
+ return h('section',{class:'cf-archive','aria-label':'Archive'},h('div',{class:'cf-head'},h('h3',null,'Archive ',h('small',null,'every published issue, by season and week')),search?h('a',{class:'ubtn sm',href:'#/ups-center/search'},'Search the archive'):null),
+  seasons.map(s=>{const count=s.weeks.filter(w=>w.issue).length;return h('div',{class:'cf-season'},h('p',{class:'cf-year'},h('b',null,s.season),h('small',null,plural(count,'weekly issue'))),h('ol',{class:'cf-weeks'},
+   s.forecast?cell('is-out is-pre','Preseason','Season forecast',short(s.forecast.publishedOn)+' · '+s.forecast.readMinutes+' min',hasArticle(s.forecast)?issueHref(s.forecast):ADDRESS['UPS Wire coverage'],Mark('old','Historical forecast')):null,
+   s.previews.length?cell('is-out is-pre','Preseason','Team previews',plural(s.previews.length,'preview')+' · '+short(s.previews[0].publishedOn),ADDRESS['UPS Wire coverage']):null,
+   s.weeks.map(w=>w.issue?cell('is-out'+(w.issue===latest?' is-latest':''),'Week '+w.week,short(w.issue.publishedOn),w.issue.readMinutes+' min',hasArticle(w.issue)?issueHref(w.issue):ADDRESS.Archive):cell(w.state==='none'?'is-none':'is-none is-later','Week '+w.week,null,w.state==='none'?'No issue':'Not yet published'))));}),
+  h('div',{class:'cf-season'},h('p',{class:'cf-year'},h('b',null,before),h('small',null,'no published issues')),h('p',{class:'cf-empty'},'No issues from '+before+' or earlier are in the published archive. A season appears here only once an issue for it is published.')),
+  h('p',{class:'cf-notes'},h('span',null,'Weeks without an issue say so; nothing is filled in later.'),h('span',null,'Forecasts inside an issue keep that issue’s date and are never shown as current. Current standings and chances live in League.'),h('span',null,'Issues published by '+snapshotDateLabel(center.snapshotDate)+'.')));
+}
+export const Coverage=center=>h('section',null,h('h3',null,'UPS Wire coverage'),h('ul',{class:'cf-cover'},coverage(center).map(([name,about,n])=>h('li',null,h('b',{class:'ch-count'},n),h('span',null,name,h('small',null,about))))));
 export function FrontPage(center,me){
  if(!center.issues.length)return StatePanel({kind:'empty',title:'No issue is published yet.'});
- const team=center.issues.filter(i=>i.kind==='team'&&hasArticle(i)).sort((a,b)=>(b.franchiseId===me)-(a.franchiseId===me)).slice(0,4);
- return h('div',{class:'cf'},LatestIssue(center),ArchiveStrip(center),h('div',{class:'cf-two'},
-  h('section',null,h('h3',null,'What’s been published'),h('ul',{class:'lg-lines'},coverage(center).map(([name,about,n])=>h('li',null,h('span',null,h('b',{class:'ch-count'},n),h('span',{class:'hs-line'},h('b',null,name),h('small',{class:'muted hs-under'},about))),n?null:h('span',{class:'muted'},'None yet'))))),
-  team.length?h('section',null,h('h3',null,'From the team previews'),h('ul',{class:'cf-stories'},team.map(i=>h('li',null,FranchiseCell({franchise:franchiseById(i.franchiseId)}),h('a',{class:'center-story',href:issueHref(i)},articleFor(i).headline),h('small',{class:'muted'},snapshotDateLabel(i.publishedOn)+' · '+i.readMinutes+' min read'))))):null));
+ const team=center.issues.filter(i=>i.kind==='team'&&hasArticle(i)).sort((a,b)=>(b.franchiseId===me)-(a.franchiseId===me)).slice(0,3),apart=h('p',{class:'muted cap'},'Editorial coverage, labeled apart from the official record. UPS Center shows published issues only; nothing here publishes or posts.');
+ return h('div',{class:'cf'},Lead(center),ArchiveStrip(center),h('div',{class:'cf-two'},Coverage(center),
+  h('section',null,team.length?[h('h3',null,'From the team previews'),h('ul',{class:'cf-stories'},team.map(i=>h('li',null,h('small',null,short(i.publishedOn)),h('a',{class:'center-story',href:issueHref(i)},articleFor(i).headline),h('small',null,i.readMinutes+' min'))))]:null,apart)));
 }
 const searched={text:''};                           // kept for this visit
 export function SearchArchive(center){
@@ -59,4 +88,4 @@ export function SearchArchive(center){
  }
  fill();return h('div',{class:'cf'},h('label',{for:'cf-find'},'Search every issue'),field,count,out);
 }
-export const AboutCenter=()=>h('div',{class:'cf reading'},[['What it is','UPS Center is the league’s own weekly magazine: what happened, what is at stake and what is coming up.'],['Opinion, not the record','Issues are written once and keep the numbers they were published with. League standings, scores and history are always on their own pages, and those are right if the two differ.'],['Forecasts in an issue','A forecast printed in an issue is as old as the issue. League › Standings › Forecast history keeps every saved one with its date.'],['Reading only','Nothing on this page publishes an issue or posts anywhere.']].map(([t,b])=>h('section',null,h('h3',null,t),h('p',null,b))));
+export const AboutCenter=()=>h('div',{class:'cf reading'},[['What it is','UPS Center is the league’s own weekly magazine: what happened, what is at stake and what is coming up.'],['Opinion, not the record','Issues are written once and keep the numbers they were published with. League standings, scores and history are always on their own pages, and those are right if the two differ.'],['Forecasts in an issue','A forecast printed in an issue is as old as the issue. League › Standings › Forecast history keeps every saved one with its date.'],['Published issues only','UPS Center lists an issue once it’s out. Nothing on this page publishes an issue or posts anywhere.']].map(([t,b])=>h('section',null,h('h3',null,t),h('p',null,b))));

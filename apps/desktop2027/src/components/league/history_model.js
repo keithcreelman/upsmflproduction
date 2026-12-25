@@ -59,6 +59,17 @@ export function titleCounts(rows){
  return [...by.values()].map(list=>({owner:list[0].owner,years:list.map(r=>r.season).sort((a,b)=>a-b),names:[...new Set(list.map(r=>r.label))]})).sort((a,b)=>b.years.length-a.years.length||b.years.at(-1)-a.years.at(-1));
 }
 const top=(rows,by,n)=>{const list=[...rows].sort(by),edge=list[n-1];return edge?list.filter((r,i)=>i<n||by(edge,r)===0):list;};
+/** When the league changed what a week is worth (docs/league_context_v1.md, Major eras). Weekly scores are only ranked inside one of these. */
+export const SCORING_ERAS=Object.freeze([
+ {name:'2025 on',from:2025,to:Infinity,note:'Tight ends score 1.5 a catch'},
+ {name:'2022–2024',from:2022,to:2024,note:'A second quarterback can start'},
+ {name:'2011–2021',from:2011,to:2021,note:'One quarterback. Scoring also changed in 2012, 2016 and 2018, and lineups grew in 2015'},
+ {name:'2010',from:REDRAFT,to:REDRAFT,note:'Redraft auction season'}].map(Object.freeze));
+/** The highest regular-season weeks of each scoring era, newest era first: [{...week row, scoring: era name}]. An era with no season here is left out. */
+export function highsByEra(history,era=ERAS[0],n=3){
+ const weeks=eraSeasons(history,era).flatMap(finalTable).flatMap(r=>r.scores.map((score,i)=>({...r,score,week:i+1})));
+ return SCORING_ERAS.flatMap(e=>top(weeks.filter(w=>w.season>=e.from&&w.season<=e.to),(a,b)=>b.score-a.score,n).map(w=>({...w,scoring:e.name})));
+}
 /** Best and hardest regular seasons, and single weeks. Level marks are all listed. */
 export function records(history,era=ERAS[0],n=5){
  const seasons=eraSeasons(history,era),rows=seasons.flatMap(finalTable),weeks=rows.flatMap(r=>r.scores.map((score,i)=>({...r,score,week:i+1})));
@@ -80,6 +91,8 @@ export function rivalries(history,ownerId,era=ERAS[0]){
  return [...out.values()].map(r=>{const total=add(r.regular,r.playoff);return {...r,total,count:sum(total),seasons:[...new Set(r.games.map(g=>g.season))],mine:[...new Set(r.games.map(g=>g.mine))],theirs:[...new Set(r.games.map(g=>g.theirs))]};})
   .sort((a,b)=>b.count-a.count||b.games.at(-1).season-a.games.at(-1).season);
 }
+/** The seasons two people owned a team together: [{owner, season, team}]. They are the pair's, and in neither person's own career. */
+export const jointSeasons=(history,season=null)=>history.seasons.filter(s=>season===null||s.season===season).flatMap(s=>s.rows.filter(r=>ownerOf(history,r.owner).joint).map(r=>({owner:r.owner,season:s.season,team:teamLabel(r)})));
 export const pairedSeasons=(history,era=ERAS[0])=>eraSeasons(history,era).filter(s=>s.pairings).map(s=>s.season);
 /** "2012 and 2020–2025" */
 export function yearsText(years){
@@ -106,5 +119,20 @@ const plain=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 /** Finds people by their own name or by any team name they used. A held name is never matched. */
 export function searchOwners(list,text){
  const q=plain(text).trim();if(!q)return list;
- return list.filter(c=>plain(c.owner.name).includes(q)||c.names.some(n=>n.team&&plain(n.team).includes(q)));
+ return list.filter(c=>c.owner.name&&plain(c.owner.name).includes(q)||c.names.some(n=>n.team&&plain(n.team).includes(q)));
+}
+/** Franchise ids whose titles were won by more than one owner: [{id, list}], each title oldest first. */
+export function sharedTitles(history,era=ERAS[0]){
+ const by=new Map();for(const r of champions(history,era).reverse())by.set(r.id,[...(by.get(r.id)??[]),r]);
+ return [...by].map(([id,list])=>({id,list})).filter(x=>new Set(x.list.map(r=>r.owner.id)).size>1);
+}
+/** Each MFL franchise id with everyone who held it, oldest first: [{id, titles, runs: [{owner, from, to, labels}]}]. */
+export function franchiseOwners(history){
+ const out=new Map();
+ for(const s of history.seasons)for(const r of s.rows){
+  if(!out.has(r.id))out.set(r.id,{id:r.id,titles:[],runs:[]});const f=out.get(r.id),last=f.runs.at(-1),label=teamLabel(r);
+  if(r.finish===1)f.titles.push(s.season);
+  if(last?.owner===r.owner){last.to=s.season;if(!last.labels.includes(label))last.labels.push(label);}else f.runs.push({owner:r.owner,from:s.season,to:s.season,labels:[label]});
+ }
+ return [...out.values()].sort((a,b)=>a.id<b.id?-1:1);
 }

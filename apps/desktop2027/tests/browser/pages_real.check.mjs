@@ -24,7 +24,7 @@ test('Every page with league data: opens, stays inside the site, accessible in e
       while (todo.length) {
         at = todo.shift(); if (done.has(at)) continue; done.add(at);
         await page.evaluate((r) => { location.hash = '#/' + r; }, at); await page.waitForFunction((r) => location.hash === '#/' + r && document.querySelector('#ups-h1'), at);
-        const seen = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, text: document.querySelector('#ups-main').innerText, h1: document.querySelectorAll('h1').length }));
+        const seen = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, text: (() => { const label = [...document.querySelectorAll('.lk.is-simulated')]; for (const e of label) e.style.display = 'none'; const t = document.querySelector('#ups-main').innerText; for (const e of label) e.style.display = ''; return t.replace('UPS season simulation', ''); })(), h1: document.querySelectorAll('h1').length }));
         if (seen.wide > 0) say(`${seen.wide}px sideways`); if (seen.h1 !== 1) say(`${seen.h1} main titles`); if (/didn’t open/.test(seen.text)) say('did not open');
         for (const r of await page.evaluate(() => [...document.querySelectorAll('#ups-main .kit-tabs a')].map((a) => a.getAttribute('href').slice(2)))) if (!done.has(r)) todo.push(r);   // every section too
         const word = BUILD_WORDS.exec(seen.text.replace(/My snapshot/g, '')); if (word) say(`says "${seen.text.slice(Math.max(0, word.index - 40), word.index + 40).replace(/\n/g, ' ')}"`);

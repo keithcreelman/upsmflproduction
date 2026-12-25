@@ -46,7 +46,7 @@ test('calendar view: grouped against the snapshot date; an event that day is sti
  const c=reconcileCalendar(raw(),P),g=calendarGroups(c);
  assert.deepEqual(g.next.map(r=>r.key),['playoffs2','finals','tagDeadline','rookieDraft','expiredRookieAuction','cutDeadline','freeAgentAuction','contractDeadline']);assert.deepEqual(g.unset.map(r=>r.key),['tradeDeadline']);assert.equal(g.past[0].key,'playoffs1');
  assert.equal(calendarGroups({...c,snapshotDate:'2026-12-24'}).next[0].key,'playoffs2');
- assert.match(nextLeagueDate(c),/round 2.*Thu, Dec 24, 2026$/);assert.equal(nextLeagueDate(undefined),null);assert.equal(whenLabel(g.unset[0]),'Not set');
+ assert.match(nextLeagueDate(c),/5th-place games · Week 16.*Thu, Dec 24, 2026$/);assert.equal(nextLeagueDate(undefined),null);assert.equal(whenLabel(g.unset[0]),'Not set');
 });
 const base={status:'live',season:2026,publishedAt:'2026-10-01T15:00:00Z',updatedAt:'2026-10-01T15:00:00Z',readMinutes:20,sections:[{title:'The Big Story'}],dek:'Sample Owner wins'};
 const index=()=>({schema:1,articles:[
