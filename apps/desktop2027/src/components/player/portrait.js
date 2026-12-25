@@ -10,7 +10,7 @@ import { playerName } from '../../data/player_index.js';
 import { espnPhoto, mflPhoto, teamLogo } from '../../data/league_links.js';
 
 const LONG = { IR: 'Injured reserve' }, CODE = { Questionable: 'Q', Doubtful: 'D', Out: 'O', Suspended: 'S' };
-const outForNow = (status) => /IR|Out|Suspend|PUP|Doubt/i.test(status);
+const outForNow = (status) => /^(IR|Out|Suspend|PUP|Doubt)/i.test(status);
 const known = new Map();   // picture address -> true loaded, false failed. Kept for the visit, so a redraw never flashes or asks again.
 
 /** Pictures come from ESPN and MFL. Only the signed-in private build may load them; every other copy shows the number instead. */

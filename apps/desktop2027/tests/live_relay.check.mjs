@@ -94,6 +94,33 @@ test('a note written with a trade offer gets through on that one address, and no
   for (const at of OWN) { next = () => json({ received: [one] }); assert.deepEqual(await (await call(`/live${at}`, held)).json(), { received: [/trade-offers/.test(at) ? { trade_id: '1', comment: 'Deal?' } : { trade_id: '1' }] }, at); }
   next = () => json({ comment: 'x', ok: true }); assert.deepEqual(await (await call(`/live${READS[4]}`)).json(), { ok: true });
 });
+// Contracts from earlier seasons: the league server's answer about one player is large and names people, so this door says what may leave it, not what may not.
+const PAST = '/live/api/player-bundle?L=74598&pid=13130';
+const bundle = (more = {}) => ({ player_id: '13130', enrichment_source: 'd1', contract_history: [{ season: 2024, franchise_id: '0002', team_name: 'A Team Name', salary: 7000, contract_year: 2, contract_length: 3, contract_status: 'Vet-Ext1', contract_info: 'CL 3| Ext: A Person', tcv: 1, aav: 2, extension_flag: 1 }],
+  contracts: [{ owner: 'Private Person' }], contract_stints: [{ owner_nickname: 'Private Person' }], trade_history: [{ note: 'private words' }], profile: { x: 1 }, current_roster: { contract_info: 'Ext: A Person' }, live_roster_error: 'stack at line 9', ...more });
+test('contracts from earlier seasons: one player, public, and only the named parts of the answer', async () => {
+  next = () => json(bundle()); const r = await call(PAST); assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { player_id: '13130', contract_history: [{ season: 2024, franchise_id: '0002', salary: 7000, contract_year: 2, contract_length: 3, contract_status: 'Vet-Ext1' }] });
+  assert.equal(asked.length, 1); assert.equal(asked[0].init.method, 'GET'); assert.deepEqual([...asked[0].url.searchParams].sort(), [['L', '74598'], ['pid', '13130']]); assert.deepEqual(Object.keys(asked[0].init.headers), ['accept']);
+  next = () => json(bundle({ contract_history: [] })); assert.deepEqual(await (await call(PAST)).json(), { player_id: '13130', contract_history: [] }, 'none on record');
+  // a value that isn't a plain word or number is left out, never passed inside a named field
+  next = () => json(bundle({ contract_history: [{ season: 2023, salary: { owner: 'Private Person' }, contract_status: ['Private Person'], franchise_id: null }] })); assert.deepEqual((await (await call(PAST)).json()).contract_history, [{ season: 2023, franchise_id: null }]);
+});
+test('contracts from earlier seasons: any other question is refused', async () => {
+  for (const extra of ['season=2025', 'YEAR=2026', 'YEAR=2025', 'franchise_id=0001', 'fid=0001', '_=1790000000000', 'NO_CACHE=1', 'pid=13131']) await refused(`${PAST}&${extra}`, {}, 403);
+  for (const pid of ['', 'x', '1,2', '12345678', '13130%20', '../1']) await refused(`/live/api/player-bundle?L=74598&pid=${pid}`, {}, 403, 'field_not_allowed');
+  await refused('/live/api/player-bundle?L=74598', {}, 403, 'field_missing'); await refused('/live/api/player-bundle?L=25625&pid=13130', {}, 403, 'field_not_allowed');
+  await refused(PAST, { headers: { [SIGN_IN_HEADER]: encodeURIComponent(SECRET) } }, 403, 'sign_in_not_wanted');
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']) await refused(PAST, { method, body: ['HEAD', 'OPTIONS'].includes(method) ? undefined : '{}' }, 405, 'read_only');
+});
+test('contracts from earlier seasons: an answer the league server couldn’t finish, about someone else, or too large is never "none"', async () => {
+  for (const [body, why] of [[bundle({ contract_history: [], d1_error: 'no such column at line 9' }), 'incomplete'], [bundle({ d1_error: 'x' }), 'incomplete'], [bundle({ player_id: '999' }), 'incomplete'], [bundle({ contract_history: undefined }), 'incomplete'], [bundle({ contract_history: [null] }), 'incomplete'], [[], 'incomplete'], [null, 'incomplete']]) {
+    next = () => json(body); const r = await call(PAST); assert.equal(r.status, 502); assert.equal(r.headers.get('x-relay-refused'), why); assert.deepEqual(await r.json(), { ok: false, relay: why });
+  }
+  next = () => json(bundle({ pad: 'x'.repeat(9 * 1024 * 1024) })); assert.equal((await call(PAST)).headers.get('x-relay-refused'), 'too_large');
+  // its own errors come through as a status and nothing else
+  next = () => json({ error: 'stack at line 9' }, { status: 404 }); const gone = await call(PAST); assert.equal(gone.status, 404); assert.deepEqual(await gone.json(), { ok: false }); assert.deepEqual(spoken, []);
+});
 test('another site’s page cannot use it', async () => {
   for (const headers of [{ 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': 'same-site' }, { 'sec-fetch-site': 'none' }, { origin: 'https://other.example' }, { origin: 'null' }]) await refused(`/live${READS[4]}`, { headers }, 403, 'other_site');
   assert.equal((await call(`/live${READS[4]}`, { headers: { 'sec-fetch-site': 'same-origin' } })).status, 200); assert.equal((await call(`/live${READS[4]}`)).headers.get('access-control-allow-origin'), null);

@@ -13,8 +13,9 @@ import {offseasonOf,weeksFinished} from './cap_season.js';
 import {canMove,loadedKind,LIMITS} from './restructure.js';
 import {tagBoard,tagEstimate} from './tag_plan.js';
 import {leagueAnswer,leagueCut} from './league_answers.js';
-import {TAXI,DEFENSE,taxiVerdict,earlierCallups,taxiRoom,usedWords,nth} from './taxi_rule.js';
+import {TAXI,DEFENSE,taxiVerdict,countedWeeks,earlierCallups,taxiRoom,usedWords,nth} from './taxi_rule.js';
 import {activeIn2025} from './taxi_2025.js';
+import {CALLUP_HISTORY} from './callup_history.js';
 // League rules (docs/league_context_v1.md): roster 27 to 30 once the contract deadline has passed (roster_limit.js has today's limit), floor $260,000, four mid-year deals a season, option pays $5,000 over the third year.
 export const RULES=Object.freeze({rosterMin:27,rosterMax:SEASON_LIMIT,floor:260000,midYearDeals:4,midYearDays:14,windowDays:28,optionRaise:5000,optionFrom:2025,smallCut:5000});
 export const GROUPS=Object.freeze(['Quarterbacks','Running backs','Receivers','Tight ends','Kicker · punter','Defense',NO_POSITION]);
@@ -45,7 +46,7 @@ function build(s,franchiseId){
  const contracts=new Map((s.contracts?.rows??[]).map(r=>[r.playerId,r])),drafted=new Map((s.draft?.history??[]).map(d=>[String(d.playerId),d]));
  const startWeeks=moves?contractStartWeeks(moves,season):null,completed=weeksFinished(season,today,Number.isInteger(s.rosters?.week)?s.rosters.week-1:null),after=s.postseasonLineups?.rows??[],scored=s.playerScores?Math.max(s.playerScores.throughWeek,...after.map(l=>l.week)):null;
  const active=new Map();
- for(const line of [...(s.playerScores?.lineups??[]),...after])for(const p of line.players){if(!active.has(p.playerId))active.set(p.playerId,new Set());active.get(p.playerId).add(line.week);}   // the scoring weeks he was active in
+ for(const line of [...(s.playerScores?.lineups??[]),...after])for(const p of line.players){if(!active.has(p.playerId))active.set(p.playerId,new Map());active.get(p.playerId).set(line.week,p.points??null);}   // the scoring weeks he was active in, and his points
  const auction=calendarDay(s,season,'freeAgentAuction')?.start??null,chargeSeason=cutChargeSeason(season,today,auction),off=offseasonOf(s,today,asOf),deadline=calendarDay(s,season,'contractDeadline')?.start??null;
  const spots=(s.rosters?.rows??[]).filter(r=>r.franchiseId===franchiseId),squad={active:spots.filter(r=>r.rosterStatus==='ROSTER').length,taxi:spots.filter(r=>r.rosterStatus==='TAXI_SQUAD').length,defenders:spots.filter(r=>r.rosterStatus==='TAXI_SQUAD'&&DEFENSE.includes(index?.byId.get(r.playerId)?.pos??position(r.position))).length};
  const rows=(s.rosters?.rows??[]).filter(r=>r.franchiseId===franchiseId).map(r=>{
@@ -55,9 +56,9 @@ function build(s,franchiseId){
   const joined=own?.find(m=>(PICKUPS.includes(m.kind)||m.kind==='draft')&&m.franchiseId===franchiseId&&m.added.includes(ref)||m.kind==='trade'&&(m.franchiseId===franchiseId?m.added:m.partnerId===franchiseId?m.removed:[]).includes(ref))??null;
   const pick=drafted.get(r.playerId)??null;
   const years=c?c.salarySchedule.slice(0,c.remainingYears):[];
-  const weeksActive=scored===null||completed===null?null:[...(active.get(r.playerId)??[])].sort((a,b)=>a-b),unscoredWeeks=weeksActive&&Math.max(0,completed-scored),sawInjuredReserve=!own||own.some(m=>m.kind==='ir');
+  const weeksActive=scored===null||completed===null?null:countedWeeks([...(active.get(r.playerId)??[])],info?.bye),unscoredWeeks=weeksActive&&Math.max(0,completed-scored),sawInjuredReserve=status==='ir'||!own||own.some(m=>m.kind==='ir');
   // earlier seasons' call-ups count too; no build carries them yet, so from 2027 on they are "not on record" until one does
-  const earlier=pick?earlierCallups(s.callupHistory,r.playerId,{season,year:pick.year}):null;
+  const earlier=pick?earlierCallups(s.callupHistory??CALLUP_HISTORY,r.playerId,{season,year:pick.year}):null;
   const taxi=c?taxiEligible({earlier,contractStatus:c.contractStatus,onTaxi:status==='taxi',season,draftYear:pick?.year,draftRound:pick?.round,weeksActive:weeksActive&&weeksActive.length,unscoredWeeks,sawInjuredReserve,active2025:activeIn2025(r.playerId)}):null;
   // the taxi squad: whether he may be there, and the call-ups this season's lineups show
   const seat=taxiVerdict({season,earlier,round:pick?.round,year:pick?.year,contractStatus:c?.contractStatus,weeks:weeksActive,unscored:unscoredWeeks,sawInjuredReserve,active2025:activeIn2025(r.playerId),draftKnown:Boolean(s.draft?.history),

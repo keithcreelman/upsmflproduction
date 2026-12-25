@@ -1,5 +1,6 @@
 // Checking one lineup, and the best legal one. Pure. The shared input (ctx) is described in lineup_rules.js.
 import { lockTime } from './league_clock.js';
+import { outViolation, noticeOf, listingRule } from './lineup_notice.js';
 import { CURRENT_RULES, groupOf, tally, bestSet, placeInSlots, mostFirst } from './lineup_core.js';
 
 const teamOf = (p) => String(p?.nflTeam ?? '').trim().toUpperCase();
@@ -7,14 +8,14 @@ const tenths = (list) => { const known = list.filter(Number.isFinite); return { 
 export const startersOf = (slots) => Object.values(slots ?? {}).filter((id) => id !== null && id !== undefined && id !== '');
 const nameOf = (p, id) => p?.name ?? `Player ${id}`;
 
-/** MFL says out, or doubtful to play. Questionable is not: most of those players do play. */
-export const unlikelyToPlay = (status) => /^(out|doubtful|ir\b|pup|nfi|suspended|holdout|retired|covid)/i.test(status ?? '');
-const isDoubtful = (status) => /^doubtful/i.test(status ?? ''), isHoldout = (status) => /^holdout/i.test(status ?? '');
+/** MFL says out, or doubtful to play. Questionable is not: most of those players do play. Nor is a holdout: he never removes anyone, here or in a later week (lineup_weeks.js). */
+export const unlikelyToPlay = (status) => /^(out|doubtful|ir\b|pup|nfi|suspended|retired|covid)/i.test(status ?? '');
+const isDoubtful = (status) => /^doubtful/i.test(status ?? '');
 /** Listed as not playing. Starting him is a lineup violation whatever happens (league rules, G3), so Optimal Lineup never does. A doubtful starter is one only if he then doesn't play,
- *  so a doubtful or questionable player competes on MFL's whole projection, with his listing shown beside his name. A holdout never removes anyone, here or in a later week (lineup_weeks.js). */
-export const listedOut = (status) => unlikelyToPlay(status) && !isDoubtful(status) && !isHoldout(status);
-/** Listed Out in so many words: the listing the league's rules name (G3). */
-export const outViolation = (status) => /^out/i.test(status ?? '');
+ *  so a doubtful or questionable player competes on MFL's whole projection, with his listing shown beside his name. */
+export const listedOut = (status) => unlikelyToPlay(status) && !isDoubtful(status);
+/** The listing in words, to follow "listed". */
+export const listingText = (status) => (/^ir\b/i.test(status ?? '') ? 'on injured reserve' : /^holdout/i.test(status ?? '') ? 'as a holdout' : String(status ?? '').toLowerCase());
 
 /**
  * Whether a player can still be moved this week. open: not started. bye: no game, so he can be benched but not started. locked: started.
@@ -62,13 +63,13 @@ const small = (text) => text.replace(/^./, (x) => x.toLowerCase());
 
 /**
  * Everything wrong with a lineup, and everything that can't be confirmed, by slot and player.
- * MFL turns down a lineup with a bye-week starter, so that is a problem and not a warning. It takes one with empty spots, and one with a starter listed Out:
- * state 'violation', which MFL allows and the league's rules (G3) don't.
+ * MFL turns down a lineup with a bye-week starter, so that is a problem and not a warning. It takes one with empty spots, and one with a starter listed Out or on injured reserve:
+ * state 'violation', which MFL allows and the league's rules (G3) don't. 'may_be_violation': whether he was listed by his notice deadline isn't known (lineup_notice.js).
  */
 export function checkLineup(slots, ctx) {
   const c = read(ctx), { rules } = c, problems = [], unknowns = [], warnings = [], seen = new Set(), t = tally(rules), lines = Object.fromEntries(rules.slots.map((s) => [s.key, s]));
   const add = (list, code, slot, playerId, text, more = {}) => list.push({ code, slot, playerId, text, ...more });
-  const was = c.submitted ? new Set(c.submitted) : null; let known = true, violation = false;
+  const was = c.submitted ? new Set(c.submitted) : null; let known = true, violation = false, maybe = false;
   const placed = Object.entries(slots ?? {}).filter(([, id]) => id !== null && id !== undefined && id !== '');
   for (const [key, id] of placed) {
     const s = lines[key], p = c.byId.get(id), who = nameOf(p, id), changed = !was?.has(id);
@@ -83,7 +84,7 @@ export function checkLineup(slots, ctx) {
     if (lock.state === 'bye') add(problems, 'bye', key, id, `${who} is on a bye. MFL won’t take a lineup with a bye-week starter.`);
     else if (lock.state === 'unknown') add(unknowns, lock.code, key, id, `${who} can’t be confirmed: ${small(lock.text)}.`, { changed: was ? changed : true });
     else if (lock.state === 'locked' && was && changed) add(problems, 'locked_in', key, id, `${who} can’t be added. The game has started.`);
-    if (lock.state !== 'bye' && unlikelyToPlay(c.listed(id))) { const d = isDoubtful(c.listed(id)); add(warnings, d ? 'doubtful' : 'out', key, id, `${who} is listed ${String(c.listed(id)).toLowerCase()}.${outViolation(c.listed(id)) ? ' Starting him is a lineup violation.' : ''}`); if (outViolation(c.listed(id))) violation = true; }
+    if (lock.state !== 'bye' && unlikelyToPlay(c.listed(id))) { const d = isDoubtful(c.listed(id)), notice = noticeOf(p, c); add(warnings, d ? 'doubtful' : 'out', key, id, `${who} is listed ${listingText(c.listed(id))}.${listingRule(c.listed(id), notice)}`); if (outViolation(c.listed(id))) { if (notice.inTime) violation = true; else maybe = true; } }
   }
   if (!was) add(unknowns, 'submitted_unknown', null, null, 'The lineup MFL has now isn’t known, so locked players can’t be confirmed.', { changed: true });
   else for (const id of was) {
@@ -101,7 +102,7 @@ export function checkLineup(slots, ctx) {
   }
   for (const key of empty) add(warnings, 'empty', key, null, `${lines[key].slot} is empty.`);
   const sum = tenths(startersOf(slots).map(c.points));
-  return { state: problems.length ? 'illegal' : unknowns.length ? 'unconfirmed' : empty.length ? 'incomplete' : violation ? 'violation' : 'legal', problems, unknowns, warnings, filled: rules.slots.length - empty.length, of: rules.slots.length, empty, ...sum };
+  return { state: problems.length ? 'illegal' : unknowns.length ? 'unconfirmed' : empty.length ? 'incomplete' : violation ? 'violation' : maybe ? 'may_be_violation' : 'legal', problems, unknowns, warnings, filled: rules.slots.length - empty.length, of: rules.slots.length, empty, ...sum };
 }
 /** The projected total of a list of players: {total, without}. total is null when nobody has a projection. */
 export const projectedOf = (ids, ctx) => tenths(ids.map(read(ctx).points));

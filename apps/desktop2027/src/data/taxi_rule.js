@@ -14,11 +14,18 @@ const NTH=['','first','second','third','fourth'];
 export const nth=n=>NTH[n]??n+'th';
 export const weekWords=weeks=>weeks.length?(weeks.length>1?'Weeks ':'Week ')+(weeks.length>1?weeks.slice(0,-1).join(', ')+' and '+weeks.at(-1):weeks[0]):'';
 /**
+ * The scoring weeks that used a call-up. active: [[week, his points that week or null]], the weeks he was in the lineups. bye: the week his NFL team is off.
+ * A week his team is off uses none (the league's ruling of October 16, 2026), unless he scored: then he was on another team. null when it can't be said.
+ * Weeks on injured reserve count too, and the lineups never list them: that is sawInjuredReserve below.
+ */
+export const countedWeeks=(active,bye)=>!active?null:!active.length?[]:!Number.isInteger(bye)?null:active.filter(([week,points])=>week!==bye||Boolean(points)).map(([week])=>week).sort((a,b)=>a-b);
+/**
  * Call-ups used before this season: the scoring weeks he was active or on injured reserve, from 2026 or his draft year on. null when one of those seasons
- * isn't on record. history: {season: {playerId: [weeks]}}, whole finished seasons only, so a player who isn't in a season's list used none.
+ * isn't on record. history: {season: {playerId: [weeks]}}, whole finished seasons only (scripts/lib/taxi_callups.mjs). Every pick is in it: no weeks is an
+ * empty list, a player held for review is null, and one it doesn't list isn't known.
  */
 export function earlierCallups(history,id,{season,year}){
- let n=0;for(let y=Math.max(year??TAXI.trackedFrom,TAXI.trackedFrom);y<season;y++){if(!history?.[y])return null;n+=history[y][id]?history[y][id].length:0;}
+ let n=0;for(let y=Math.max(year??TAXI.trackedFrom,TAXI.trackedFrom);y<season;y++){const used=history?.[y]?.[id];if(!Array.isArray(used))return null;n+=used.length;}
  return n;
 }
 /** Call-ups certainly used: the sum of the counts that are known. An unknown one adds nothing here and leaves `most` unknown. */
@@ -26,7 +33,7 @@ export const atLeast=(...counts)=>counts.filter(Number.isInteger).reduce((a,b)=>
 /** The same number as the two rules below read it: 0 when he has no earlier season to count, null when it wasn't given. */
 export const carried=(earlier,season,year)=>season<=Math.max(year,TAXI.trackedFrom)?0:Number.isInteger(earlier)?earlier:null;
 /**
- * o: {season, round, year, contractStatus, weeks: scoring weeks he was active in this season's lineups, or null, unscored: finished weeks whose lineups
+ * o: {season, round, year, contractStatus, weeks: countedWeeks() of this season's lineups, or null, unscored: finished weeks whose lineups
  *     aren't here, sawInjuredReserve: a week on injured reserve may be missing from weeks, active2025: true | false | null, draftKnown,
  *     earlier: call-ups used in earlier seasons (earlierCallups), firstTime: a rookie who has never been on the taxi squad, after the contract deadline}
  * -> {eligible: true | false | null, reason, text, detail, least, most}. least and most: call-ups used, between the two. least is null without this season's lineups, most when it can't be said.
