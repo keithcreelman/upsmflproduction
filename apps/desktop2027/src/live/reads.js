@@ -29,7 +29,7 @@ const PERSONAL = ['myBids', ...OWN];   // the signed-in owner's own: dropped the
 const CORE = ['league', 'rosters', 'contracts', 'adjustments'];
 const WEEKLY = ['scores', 'laterLineups', 'liveScores', 'games', 'gameNotes', 'projections', 'allScores', 'nflBoard'];
 // what else a read is about, when one name covers many answers
-const ABOUT = { positionPool: ['group', 'through'], nflDepth: ['team'], nflNews: ['team'], nflGame: ['event'], pointsEarned: ['playerId', 'week'] };
+const ABOUT = { positionPool: ['group', 'through'], playerBios: ['ids'], nflDepth: ['team'], nflNews: ['team'], nflGame: ['event'], pointsEarned: ['playerId', 'week'] };
 /** MFL's lineups with every team's starters as a list of players. When MFL lists no players for a team it can still name its starters in one string, and the phone app's code reads only the list. */
 export function listStarters(d) {
   const each = (f) => { if (!f || arr(f.player).length) return f; const ids = text(f.starters).split(',').map((x) => x.trim()).filter(Boolean); return ids.length ? { ...f, player: ids.map((id) => ({ id, status: 'starter', score: '' })) } : f; };
