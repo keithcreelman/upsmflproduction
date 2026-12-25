@@ -350,7 +350,6 @@ test("the commissioner sees the held requests with their times; nobody else does
 // ── the other routes that can write contract terms ─────────────────────────────────────────────────────────────────
 const WRITERS = [
   ["/admin/import-salaries", { season: "2026", league_id: "74598", rows: [{ player_id: "15000", salary: "1000", contractStatus: "Vet-FAA", contractYear: "1", contractInfo: "CL 1|TCV 1K" }] }],
-  ["/admin/reset-fa-contracts", { season: "2026", league_id: "74598", dry_run: false }],
   ["/admin/adds/annotate-contracts", { season: "2026", league_id: "74598" }],
   ["/admin/adds/stamp-ww-contracts", { season: "2026", league_id: "74598" }],
   ["/admin/3way/apply-extensions", { season: "2026", league_id: "74598", extension_requests: [{ player_id: "15000" }] }],

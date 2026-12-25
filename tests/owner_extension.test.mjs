@@ -9,6 +9,7 @@
 // that confirms later without ever re-sending; the commissioner's release.
 import { t, test, run } from "./fixtures/mini_test.mjs";
 import { makeWorkerEnv, makeMfl, callWorker, newServer, quiet, ADMIN_KEY } from "./fixtures/worker_harness.mjs";
+import { settle } from "./fixtures/contract_settle.mjs";
 const { applyMigrations } = await import("./fixtures/d1_sqlite.mjs");
 const OX = await import("../worker/src/owner_extension.js");
 const { priceExtension } = await import("../worker/src/extension_pricing.js");
@@ -308,7 +309,7 @@ test("LOST ANSWER, NOT IN MFL YET: unconfirmed; repeats and status reads NEVER r
   mfl.restore();
 });
 
-test("LOST ANSWER, NEVER LANDS: the commissioner may release it only after the quiet period and after reading MFL; then only the SAME extension may be sent again; an owner can't release", async () => {
+test("LOST ANSWER, NEVER LANDS: the commissioner may release it only after the quiet period and after reading MFL; even then nothing is sent for him until the send itself is settled; an owner can't release", async () => {
   const { env, mfl } = fresh();
   mode = "lose_before";
   const e1 = (await shown(env, "ext1")).terms.contract_info;
@@ -325,14 +326,17 @@ test("LOST ANSWER, NEVER LANDS: the commissioner may release it only after the q
     const other = await submit(env, { option: "ext2", expected_contract_info: (await shown(env, "ext2")).terms.contract_info });
     t.equal(other.status, 409); t.equal(other.json.status, "released_same_terms_only");
     t.equal(salImports().length, 1, "a different extension is not sent");
+    const held = await submit(env, { option: "ext1", expected_contract_info: e1 });
+    t.deepEqual([held.status, held.json.reason, salImports().length, run_(env)[0].state], [409, "another_change_sent", 1, "released"], "released, but the send isn't settled");
+    t.deepEqual((await settle(env)).map((r) => r.status), [200]);
     const s2 = await submit(env, { option: "ext1", expected_contract_info: e1 });
     t.equal(s2.json.status, "applied"); t.equal(salImports().length, 2);
-    t.equal(run_(env)[0].attempt, 2);
+    t.equal(run_(env)[0].attempt, 3, "the one that was held is counted");
   } finally { clockBack(); }
   mfl.restore();
 });
 
-test("RELEASE RACE: the lost original lands AFTER the release and the identical resend — MFL ends with the one contract the owner chose", async () => {
+test("RELEASE RACE: the lost original lands AFTER it was settled and sent again — MFL ends with the one contract the owner chose", async () => {
   const { env, mfl } = fresh();
   mode = "lose_before";
   const e1 = (await shown(env, "ext1")).terms.contract_info;
@@ -340,7 +344,7 @@ test("RELEASE RACE: the lost original lands AFTER the release and the identical 
   later(OX.RELEASE_QUIET_MS + 1000);
   try {
     t.equal((await callWorker(env, "POST", `${OX.OWNER_EXT_PATHS.RESOLVE}?L=${LG}&YEAR=2026&APIKEY=${ADMIN_KEY}`, { body: { player_id: "15000", action: "release" } })).json.status, "released");
-    mode = "ok";
+    mode = "ok"; t.deepEqual((await settle(env)).map((r) => r.status), [200]);
     t.equal((await submit(env, { option: "ext1", expected_contract_info: e1 })).json.status, "applied");
     // the original arrives now: it carries the same contract
     const want = { ...live(mfl) };
@@ -531,24 +535,27 @@ test("AT ONCE: an owner's request and a commissioner's entry for one player are 
   }
 });
 
-test("NO ANSWER to the owner's send: the commissioner's entry waits ten minutes and is told when it was first asked; then a person can enter it", async () => {
+test("NO ANSWER to the owner's send: the commissioner's entry waits until it is settled and is told when it was first asked; then a person can enter it", async () => {
   for (const landed of [true, false]) {
     const a = fresh(), e = (await shown(a.env, OPT)).terms.contract_info; mode = landed ? "lose_after" : "lose_before"; outbound = []; watch((u, i) => { if (isImport(u, i) && mode) salFail = true; });
     const o = await submit(a.env, { option: OPT, expected_contract_info: e }); salFail = false; mode = "";
     t.equal(o.json.status, "unconfirmed", o.text.slice(0, 200)); t.equal(salImports().length, 1);
     const c = await enter(a.env); t.equal(c.status, 409, c.text.slice(0, 250)); t.equal(c.json.code, "another_change_sent");
-    t.match(c.json.reason, /isn't known, so this one wasn't sent.*ten minutes\. The other change was first asked [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\s[AP]M ET\.$/); t.equal(salImports().length, 1);
-    later(601000); try { const again = await enter(a.env); t.equal(again.status, 200, again.text.slice(0, 250)); t.equal(salImports().length, 2); } finally { clockBack(); }
+    t.match(c.json.reason, /isn't known, so this one wasn't sent.*until the commissioner settles that one in the Commissioner Dashboard.*The other change was first asked [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\s[AP]M ET\.$/); t.equal(salImports().length, 1);
+    later(5 * 3600000); try { t.equal((await enter(a.env)).status, 409, "five hours later"); } finally { clockBack(); } t.equal(salImports().length, 1);
+    t.deepEqual((await settle(a.env)).map((r) => r.status), [200]); t.equal(STATE(a.env), landed ? "applied" : "expired"); t.equal(subs(a.env).length, landed ? 1 : 0, "the league's own record of it"); t.equal(salImports().length, 1);
+    const again = await enter(a.env); t.equal(again.status, 200, again.text.slice(0, 250)); t.equal(salImports().length, 2);
     a.mfl.restore();
   }
 });
 
-test("NO ANSWER to the commissioner's send: the owner's request isn't sent, says why, and can be sent after ten minutes", async () => {
+test("NO ANSWER to the commissioner's send: the owner's request isn't sent, says why, and can be sent once that one is settled", async () => {
   const a = fresh(), e = (await shown(a.env, OPT)).terms.contract_info; mode = "lose_before"; outbound = [];
   const c = await enter(a.env); mode = ""; t.equal(c.status, 502, c.text.slice(0, 200)); t.equal(salImports().length, 1);
-  const o = await submit(a.env, { option: OPT, expected_contract_info: e }); t.equal(o.status, 409, o.text.slice(0, 250)); t.equal(o.json.reason, "another_change_sent"); t.match(o.json.message, /Another change to this player's contract was just sent.*first asked/);
+  const o = await submit(a.env, { option: OPT, expected_contract_info: e }); t.equal(o.status, 409, o.text.slice(0, 250)); t.equal(o.json.reason, "another_change_sent"); t.match(o.json.message, /Another change to this player's contract was sent.*first asked/);
   t.equal(salImports().length, 1); t.equal(STATE(a.env), "expired");
-  later(601000); try { const again = await submit(a.env, { option: OPT, expected_contract_info: e }); t.equal(again.json.status, "applied", again.text.slice(0, 250)); t.equal(salImports().length, 2); } finally { clockBack(); }
+  later(5 * 3600000); try { t.equal((await submit(a.env, { option: OPT, expected_contract_info: e })).status, 409, "five hours later"); } finally { clockBack(); } t.equal(salImports().length, 1);
+  t.deepEqual((await settle(a.env)).map((r) => r.status), [200]); const again = await submit(a.env, { option: OPT, expected_contract_info: e }); t.equal(again.json.status, "applied", again.text.slice(0, 250)); t.equal(salImports().length, 2);
   a.mfl.restore();
 });
 

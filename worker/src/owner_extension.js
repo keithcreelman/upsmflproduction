@@ -36,7 +36,7 @@
 import { parseContractInfo } from "./extension_pricing.js";
 import { mflImportAnswerIsOk } from "./trade_execution.js";
 import { usesThreeYearSpot, threeYearInFlight, checkThreeYearLimit, SEND_WITHIN_MS, TOO_SLOW } from "./three_year_limit.js";
-import { ownerClaim } from "./contract_send_once.js";
+import { causeOf, ownerClaim } from "./contract_send_once.js";
 
 export const OWNER_EXT_PATHS = Object.freeze({
   OPTIONS: "/api/contracts/extension-options",
@@ -365,7 +365,7 @@ export async function submitOwnerExtension(deps, input) {
     return reply(why.http, { ok: false, status: "refused", reason: why.reason, message: why.detail });
   }
   // the same place in line as the commissioner's entries for this player, then his contract once more (contract_send_once.js)
-  const turn = await ownerClaim(deps.db, { ...k, path: "owner-extension", terms, prior, began, readPlayer: deps.readPlayer });
+  const turn = await ownerClaim(deps.db, { ...k, path: "owner-extension", terms, prior, began, readPlayer: deps.readPlayer, about: { kind: "extension", franchise_id: fid, player_name: rv.playerName } });
   const late = turn.ok && limited && deps.nowMs() - Date.parse(nowIso) >= SEND_WITHIN_MS;
   if (!turn.ok || late) {
     const why = turn.ok ? { http: TOO_SLOW.http, reason: TOO_SLOW.reason, message: TOO_SLOW.detail } : turn;
@@ -385,8 +385,9 @@ export async function submitOwnerExtension(deps, input) {
     answer = deps.fault === "lose_mfl_answer" ? { threw: true } : { threw: false, status: r && r.status, text: r && r.text };
   } catch (_) { answer = { threw: true }; }
   const verdict = classifyImportAnswer(answer);
-  const out = await settle(deps, k, terms, prior, verdict, deps.fault === "lose_mfl_answer");
-  await turn.settle(out.body.status === "mfl_refused" ? "refused" : out.body.status);
+  let seen = null;   // his contract as it was last read back, for the commissioner if the result stays unknown
+  const out = await settle({ ...deps, readPlayer: async () => (seen = null, seen = await deps.readPlayer()) }, k, terms, prior, verdict, deps.fault === "lose_mfl_answer");
+  await turn.settle(out.body.status === "mfl_refused" ? "refused" : out.body.status, { cause: causeOf({ lost: answer.threw, seen, accepted: verdict === "ok" }), status: answer.status, text: answer.text, seen });
   return out;
 }
 
@@ -415,7 +416,7 @@ async function settle(deps, k, terms, prior, verdict, skipReadback) {
     return { http: 502, body: { ok: false, status: "mfl_refused", player_id: k.playerId, message: "MFL refused the change; nothing was applied. You can try again." } };
   }
   await moveRun(deps.db, k, ["sending"], "unconfirmed", { detail: `${verdict}:${seen}` }, nowIso()).catch(() => false);
-  return { http: 202, body: { ok: false, status: "unconfirmed", player_id: k.playerId, message: "Your extension was sent to MFL but isn't confirmed yet. Don't send it again; check its status in a minute. The commissioner can see it." } };
+  return { http: 202, body: { ok: false, status: "unconfirmed", player_id: k.playerId, message: "Your extension was sent to MFL but isn't confirmed yet. Don't send it again; check its status in a minute. The commissioner can see it, and no new contract goes in for him until it's settled. You can still trade, cut or start him." } };
 }
 
 // The history (extension audit + master rows) is written once per applied claim, in ONE transaction with the claim's

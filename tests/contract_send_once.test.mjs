@@ -6,6 +6,7 @@ import vm from "node:vm";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 import { ADMIN_KEY, callWorker, makeMfl, makeWorkerEnv, newServer, quiet, workerFetch } from "./fixtures/worker_harness.mjs";
 import { applyMigrations } from "./fixtures/d1_sqlite.mjs";
+import { settle } from "./fixtures/contract_settle.mjs";
 
 const wait = globalThis.setTimeout; globalThis.setTimeout = (fn, ms, ...a) => wait(fn, Math.min(Number(ms) || 0, 20), ...a);
 const KEY = `&APIKEY=${ADMIN_KEY}`, OWN = { id: "15000", salary: "30000", contractYear: "2", contractStatus: "Vet-FAA", contractInfo: "CL 2|TCV 60K|AAV 30K|Y1-30K, Y2-30K" };
@@ -28,14 +29,6 @@ function world() {
   const on = (id) => Object.entries(W.st.rosters).filter(([, ps]) => ps.some((p) => String(p.id) === id)).map(([franchise_id]) => ({ franchise_id, status: "R" }));
   const statuses = (ids) => ({ playerRosterStatuses: { playerStatus: ids.map((id) => { const at = on(id); return at.length ? { id, roster_franchise: at.length > 1 ? at : at[0] } : { id, is_fa: "1" }; }) } });
   const json = (o) => new Response(JSON.stringify(o), { headers: { "content-type": "application/json" } });
-  const rostersNow = () => ({ rosters: { franchise: Object.entries(W.st.rosters).map(([fid, ps]) => ({ id: fid, player: ps.map((p) => ({ id: String(p.id), status: p.status || "ROSTER" })) })) } });
-  W.saved = { rosters: rostersNow(), league: "74598", season: "2026" };   // the last hourly copy, half an hour old
-  // The hourly copies: W.saved an hour ago and now; W.older, when set, is the earlier one. W.copy(hours ago) → another set of them.
-  W.copy = (h) => (h > 1 ? null : h && W.older !== undefined ? W.older : W.saved); W.times = {}; W.took = (h) => (W.times[h] ??= new Date(Date.now() - h * 3600000 - 1000).toISOString());   // a copy keeps the time it was taken
-  env.UPS_MFL_BACKUPS = { put: async () => { W.puts = (W.puts || 0) + 1; }, get: async (key) => {
-    W.gets = (W.gets || 0) + 1; const h = Array.from({ length: 30 }, (_, n) => n).find((n) => { const d = new Date(Date.now() - n * 3600000).toISOString(); return key === `snapshots/hourly/${d.slice(0, 10)}/${d.slice(11, 13)}.json`; }), c = h === undefined ? null : W.copy(h);
-    return c ? { text: async () => c.text || JSON.stringify(c.rosters), customMetadata: { mfl_league_id: c.league, season: c.season, taken_at_utc: c.at === undefined ? W.took(h) : c.at } } : null;
-  }, delete: async () => {} };
   globalThis.fetch = async (u, i) => {
     const url = new URL(String(u && u.url ? u.url : u)); W.asked.push(url);
     if (/draft_results\.xml$/.test(url.pathname)) return new Response(W.draft, { status: 200 });
@@ -136,16 +129,17 @@ test("2 and 5 at once are one import, one log row and one announcement, with or 
     const all = Array.from({ length: n }, (_, i) => ({ ...bodies(i), ...at(i) })), first = await Promise.all(all.map((b) => W.post("/commish-contract-update", b)));
     t.equal(sent(), 1, label); t.equal(first.filter((r) => r.status === 200).length, 1, label); t.equal(entered(W), 1, `${label}: log`); const once = told.join(); t.ok(once, label);
     await Promise.all(all.filter((_, i) => first[i].status !== 200).map((b) => formOf(W, b))); t.equal(sent(), 1, `${label}: the form`); t.deepEqual([entered(W), told.join()], [1, once], `${label}: told once`); t.equal(new Set(told).size, told.length, `${label}: ${once}`);
-    const won = all[first.findIndex((r) => r.status === 200)].contract_info; for (const [i, r] of first.entries()) if (r.status !== 200) t.match(r.json.reason, all[i].contract_info === won ? /already sent to MFL and its answer isn't known, so it wasn't sent again/ : /Another change to this player's contract was just sent.*so this one wasn't sent.*in ten minutes/, label);
+    const won = all[first.findIndex((r) => r.status === 200)].contract_info; for (const [i, r] of first.entries()) if (r.status !== 200) t.match(r.json.reason, all[i].contract_info === won ? /already sent to MFL and its answer isn't known, so it wasn't sent again/ : /Another change to this player's contract was sent.*so this one wasn't sent.*until the commissioner settles that one/, label);
   }
 });
-test("after a send without an answer: the same terms are a repeat and other terms wait, for ten minutes; then a person can send it again", async () => {
+test("after a send without an answer: the same terms are a repeat and other terms wait, however long it takes; once it is settled a person can send it again", async () => {
   for (const [time, at] of Object.entries(TIMES)) for (const landed of [false, true]) for (const n of [1, 2, 5]) {
     const W = world(), label = `${time}, landed ${landed}, ${n}`; let lose = true; const sent = importing(W, async (go) => { if (landed || !lose) { const r = await go(); if (!lose) return r; } throw new Error("connection lost"); });
     const lost = await W.post("/commish-contract-update", { ...EXT_1(), ...at(0) }); t.deepEqual([lost.status, lost.json.status, sent()], [502, "verify_unavailable", 1], label); t.match(lost.json.reason, /already sent to MFL and no answer came back.*Check his contract on MFL/);
     lose = false;
-    for (const [body, says, status] of [[EXT_1, /already sent to MFL and its answer isn't known, so it wasn't sent again/, 502], [EXT_2, /Another change to this player's contract was just sent/, 409]]) for (const r of await Promise.all(Array.from({ length: n }, (_, i) => W.post("/commish-contract-update", { ...body(), ...at(i + 1) })))) { t.equal(r.status, status, label); t.match(r.json.reason, says, label); t.equal(r.json.details.reason, r.json.reason); t.equal(r.json.error, r.json.reason); }
-    t.equal(sent(), 1, label); LATER(W, 595000); t.equal((await W.post("/commish-contract-update", { ...EXT_2(), ...at(7) })).status, 409, `${label}: not yet`); t.equal(sent(), 1); LATER(W, 6000);
+    for (const [body, says, status] of [[EXT_1, /already sent to MFL and its answer isn't known, so it wasn't sent again/, 502], [EXT_2, /Another change to this player's contract was sent/, 409]]) for (const r of await Promise.all(Array.from({ length: n }, (_, i) => W.post("/commish-contract-update", { ...body(), ...at(i + 1) })))) { t.equal(r.status, status, label); t.match(r.json.reason, says, label); t.equal(r.json.details.reason, r.json.reason); t.equal(r.json.error, r.json.reason); }
+    t.equal(sent(), 1, label); LATER(W, 5 * 3600000); t.equal((await W.post("/commish-contract-update", { ...EXT_2(), ...at(7) })).status, 409, `${label}: five hours later`); t.equal(sent(), 1);
+    const word = await settle(W.env); t.deepEqual(word.map((r) => [r.status, r.json.settled && r.json.settled.outcome]), [[200, landed ? "landed" : "not_landed"]], label); t.equal(sent(), 1, `${label}: settling sends nothing`);
     if (landed) continue;   // it is on MFL: the usual checks answer from here
     const again = await Promise.all(Array.from({ length: n }, (_, i) => W.post("/commish-contract-update", { ...EXT_1(), ...at(i + 20) }))); t.equal(sent(), 2, `${label}: once more`); t.equal(again.filter((r) => r.status === 200).length, 1, `${label}: ${again.map((r) => r.text.slice(0, 120))}`);
   }
@@ -169,7 +163,7 @@ test("the terms he already has: nothing is sent, nobody waits, and it says so; f
   const rec = () => [L.env.UPS_MFL_DB.raw.prepare("SELECT action FROM ups_tag_submissions").all().map((r) => r.action).join(), L.env.UPS_MFL_DB.raw.prepare("SELECT COUNT(*) AS n FROM ups_tag_master").get().n]; let lose = true; const sent = importing(L, async (go) => { const r = await go(); if (lose) throw new Error("lost"); return r; });
   const UNTAG = change({ submission_kind: "untag", tag_side: "OFFENSE", salary: 1000, contract_year: 1, contract_status: "WW", contract_info: "CL 1|TCV 1K|AAV 1K", override_tag_deadline: 1 });
   for (const [step, body, after] of [["tag", TAG, ["tag", 1]], ["untag", UNTAG, ["tag,untag", 0]]]) {
-    const n = sent(), before = rec(); lose = true; t.equal((await L.post("/commish-contract-update", body)).status, 502, step); t.deepEqual([sent(), rec()], [n + 1, before], step); lose = false; LATER(L, 601000);
+    const n = sent(), before = rec(); lose = true; t.equal((await L.post("/commish-contract-update", body)).status, 502, step); t.deepEqual([sent(), rec()], [n + 1, before], step); lose = false; t.deepEqual((await settle(L.env)).map((r) => r.status), [200]);
     const r = await L.post("/commish-contract-update", body); t.deepEqual([r.status, r.json.ok, sent(), rec()], [200, true, n + 1, after], `${step}: ${r.text.slice(0, 250)}`); t.match(r.json.details.reason, /nothing was sent.*tag record didn.t show this/);
     LATER(L, 601000); const more = await Promise.all([1, 2].map(() => L.post("/commish-contract-update", body))); for (const x of more) t.equal(x.json.details.reason, says); t.deepEqual([sent(), rec()], [n + 1, after], `${step}, again`);
   }
@@ -190,7 +184,7 @@ test("a change of salary alone goes through and is on file, and isn't announced;
   // a tag that landed while its answer was lost, caught up later: on our record, told to nobody. A tag that goes straight through is told as before.
   const T = world(), first = told(T); t.equal((await T.post("/commish-contract-update", TAG)).status, 200); t.deepEqual(first(), [true, true], "a tag");
   const L = world(); let lose = true; importing(L, async (go) => { const r = await go(); if (lose) throw new Error("lost"); return r; }); const later = told(L);
-  t.equal((await L.post("/commish-contract-update", TAG)).status, 502); lose = false; LATER(L, 601000); const r = await L.post("/commish-contract-update", TAG);
+  t.equal((await L.post("/commish-contract-update", TAG)).status, 502); lose = false; t.deepEqual((await settle(L.env)).map((r) => r.status), [200]); const r = await L.post("/commish-contract-update", TAG);
   t.deepEqual([r.status, L.env.UPS_MFL_DB.raw.prepare("SELECT COUNT(*) AS n FROM ups_tag_submissions").get().n, later()], [200, 1, [false, false]], r.text.slice(0, 300));
 });
 test("two tabs on two servers are one import; after a restart, a send whose answer was lost still holds him", async () => {
@@ -248,121 +242,9 @@ test("a tag whose result isn't known: the page's step that takes the player off 
     delete W.fail.salaries; const u = await off(W); t.equal(u.json.code === "contract_not_known", stays, `${label}: ${u.status} ${u.text.slice(0, 200)}`); if (stays) { t.equal(u.status, 409); t.equal(W.forms.length, 0); t.match(u.json.error, /stays on the roster/); }
     W.env.UPS_MFL_DB.raw.prepare("UPDATE ups_settings SET updated_at = ? WHERE key LIKE 'contract_send:%'").run(new Date(Date.now() - 660000).toISOString()); t.notEqual((await off(W)).json.code, "contract_not_known", `${label}, eleven minutes later`);
   }
-  const W = world(); W.env.UPS_MFL_DB.raw.exec("CREATE TABLE IF NOT EXISTS ups_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)"); W.env.UPS_MFL_DB.raw.prepare("INSERT INTO ups_settings VALUES ('contract_send:74598:2026:15000:x', 'not json', ?)").run(new Date().toISOString());
+  const W = world(); W.env.UPS_MFL_DB.raw.exec("CREATE TABLE IF NOT EXISTS ups_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)"); W.env.UPS_MFL_DB.raw.prepare("INSERT INTO ups_settings VALUES ('contract_send:74598:15000:2026:x', 'not json', ?)").run(new Date().toISOString());
   const u = await off(W); t.deepEqual([u.status, u.json.code, W.forms.length], [502, "contract_not_known", 0]);
 });
-
-const PICKS = `<draftResults><draftUnit unit="LEAGUE"><draftPick round="1" pick="04" franchise="0001" player="14000" /><draftPick round="1" pick="05" franchise="0003" player="15000" /></draftUnit></draftResults>`;
-const reconcile = (W) => W.post("/acquisition-hub/rookie-draft/reconcile-contracts", {});
-let draftLeague = 0;
-
-const RESET = { season: "2026", league_id: "74598" }, look = (W, more) => W.post("/admin/reset-fa-contracts", { ...RESET, ...more }), go = (W, check, more) => look(W, { dry_run: false, check, ...more });
-const clear = async (W) => { const c = await look(W); return c.json.check ? go(W, c.json.check) : c; };   // the check, then the run with what it gave
-test("clearing free agents' contracts: only with every team's players and the contract list", async () => {
-  const cut = (W) => { W.st.salaries.push({ id: "17000", salary: "4000", contractYear: "1", contractStatus: "Vet-FAA", contractInfo: "CL 1" }); };
-  const bad = { "no teams": (m) => { m.body.rosters = { rosters: {} }; }, "an error": (m) => { m.body.rosters = { error: { $t: "busy" } }; }, "a team missing": (m) => { delete m.st.rosters["0003"]; }, "a team without players": (m) => { m.st.rosters["0003"] = []; }, "one team only": (m) => { m.body.rosters = { rosters: { franchise: { id: "0001", player: { id: "14000" } } } }; }, "the league's teams can't be read": (m) => { m.fail.league = 500; } };
-  for (const [why, arrange] of Object.entries(bad)) await refuses(why, (w) => { cut(w); arrange(w); }, clear, /Failed to fetch rosters|nothing was written/i);
-  for (const [why, arrange] of Object.entries(NO_LIST)) await refuses(why, (w) => { cut(w); arrange(w); }, clear, /Failed to fetch salaries|nothing was written/i);
-  const W = world(); cut(W); const r = await clear(W); t.equal(W.sent().length, 1, r.text.slice(0, 300)); t.deepEqual([...W.sent()[0].fields.DATA.matchAll(/id="(\d+)"/g)].map((m) => m[1]), ["17000"]);
-});
-
-const FA = { id: "17000", salary: "4000", contractYear: "1", contractStatus: "Vet-FAA", contractInfo: "CL 1" };
-const cleared = (W) => [...W.sent()[0].fields.DATA.matchAll(/id="(\d+)"/g)].map((m) => m[1]);
-test("clearing free agents' contracts: a player missing from the rosters but still on a team stops the whole run", async () => {
-  const two = (w) => { w.st.salaries.push({ ...FA }); w.st.rosters["0003"].push({ id: "14090" }); };   // so the team still has somebody
-  {
-    const { W, r } = await refuses("one missing", (w) => { two(w); w.short = ["15000"]; }, look, /missing 1 player who is still on a team there\. Nothing was written/); t.deepEqual([r.json.error, r.json.still_on_a_team, r.json.player_ids], ["rosters_incomplete", 1, ["15000"]]);
-    W.short = []; W.ok = true; const ok = await clear(W); t.equal(ok.status, 200, ok.text.slice(0, 200)); t.deepEqual(cleared(W), ["17000"], "read whole: only the free agent");
-  }
-  const { r } = await refuses("two missing", (w) => { two(w); w.st.rosters["0001"].push({ id: "14091" }); w.short = ["15000", "14000"]; }, clear, /missing 2 players who are still on a team/); t.equal(r.json.still_on_a_team, 2);
-  const bad = { "a failed request": () => new Response("busy", { status: 500 }), "a page": page, "an error": () => new Response('{"error":{"$t":"busy"}}'), "nothing": () => new Response("{}"), "nobody": () => new Response('{"playerRosterStatuses":{}}'), "somebody else": () => new Response('{"playerRosterStatuses":{"playerStatus":{"id":"1","is_fa":"1"}}}'), "neither a team nor free": () => new Response('{"playerRosterStatuses":{"playerStatus":{"id":"17000"}}}') };
-  for (const [why, status] of Object.entries(bad)) await refuses(why, (w) => { two(w); w.status = status; }, clear, /Couldn't check on MFL.*Nothing was written/);
-});
-test("clearing free agents' contracts: whoever was in the last saved copy and isn't now has to have left in MFL's log", async () => {
-  const ago = (min) => String(Math.floor(Date.now() / 1000) - min * 60), tx = (type, transaction, min = 5) => ({ type, transaction, franchise: "0003", timestamp: ago(min) });
-  // 14090 was on 0003 in the copy. He isn't on MFL's rosters now, and he has no contract to clear, so only the copy shows he is missing.
-  const was = (w, log) => { w.st.salaries.push({ ...FA }); w.st.transactions = log; w.saved.rosters.rosters.franchise.find((f) => f.id === "0003").player.push({ id: "14090" }); };
-  for (const [why, log] of Object.entries({ "nothing in the log": [], "cut before the copy": [tx("FREE_AGENT", "|14090,", 600)], "cut, then picked up again": [tx("FREE_AGENT", "|14090,", 9), tx("FREE_AGENT", "14090,|", 4)], "somebody else cut": [tx("FREE_AGENT", "|14091,")], "he was added in that move": [tx("BBID_WAIVER", "14090,|1000|14091,")], "a kind of move we don't know": [tx("OTHER", "|14090,")] })) {
-    const { r } = await refuses(why, (w) => was(w, log), clear, /1 player in our last saved copies of the rosters isn't on them now, and MFL's log doesn't show why\. Nothing was written/); t.deepEqual([r.json.not_explained, r.json.player_ids], [1, ["14090"]], why);
-  }
-  for (const [why, log] of Object.entries({ "cut": [tx("FREE_AGENT", "|14090,")], "cut in a claim": [tx("BBID_WAIVER", "14099,|1000|14090,")], "taken off by the commissioner": [tx("LOAD_ROSTERS", "|14091,14090,")], "added, then cut": [tx("FREE_AGENT", "14090,|", 9), tx("FREE_AGENT", "|14090,", 4)] })) { const W = world(); W.ok = true; was(W, log); const r = await clear(W); t.equal(r.status, 200, `${why}: ${r.text.slice(0, 200)}`); t.deepEqual(cleared(W), ["17000"], why); }
-  for (const [why, body] of Object.entries({ "an error": { error: { $t: "busy" } }, "nothing": {} })) await refuses(`the log: ${why}`, (w) => { was(w, []); w.body.transactions = body; }, clear, /log couldn't be read/);
-  for (const [why, f] of Object.entries({ "no copy": (w) => { w.saved = null; }, "another league's": (w) => { w.saved.league = "25625"; }, "last season's": (w) => { w.saved.season = "2025"; }, "a copy without a team": (w) => { w.saved.rosters.rosters.franchise.pop(); }, "a copy with an empty team": (w) => { w.saved.rosters.rosters.franchise[0].player = []; }, "nowhere to look": (w) => { delete w.env.UPS_MFL_BACKUPS; } })) await refuses(why, (w) => { w.st.salaries.push({ ...FA }); f(w); }, clear, /Couldn't read two recent saved copies/);
-  // The daily copies count when there are no hourly ones.
-  const D = world(); D.st.salaries.push({ ...FA }); const kept = D.saved.rosters, start = Date.now(); D.env.UPS_MFL_BACKUPS = { get: async (k) => {
-    for (const n of [0, 1]) { const at = new Date(start - n * 86400000 - 1000).toISOString(), day = new Date(start - n * 86400000).toISOString().slice(0, 10), v = { [`snapshots/${day}/_snapshot_meta.json`]: { iso_timestamp: at, league_id: "74598", season_year: "2026", parts: [{ name: "rosters", ok: true }] }, [`snapshots/${day}/rosters.json`]: kept }[k]; if (v) return { text: async () => JSON.stringify(v) }; }
-    return null; } };
-  D.ok = true; t.equal((await clear(D)).status, 200); t.deepEqual(cleared(D), ["17000"]);
-  const Z = world(); Z.saved = null; const z = await clear(Z); t.deepEqual([z.status, Z.sent().length, Z.gets || 0], [200, 0, 0], `nobody to clear: ${z.text.slice(0, 200)}`);
-});
-
-const logged = (W) => { try { return W.env.UPS_MFL_DB.raw.prepare("SELECT COUNT(*) AS n FROM salary_change_log").get().n; } catch (_) { return 0; } };
-const minutes = async (n, fn) => { const real = Date.now; Date.now = () => real() + n * 60000; try { return await fn(); } finally { Date.now = real; } };
-const league = (w) => { w.ok = true; w.st.rosters["0001"].push({ id: "14093", status: "TAXI_SQUAD" }); w.st.salaries.push({ ...FA }, { id: "17001", salary: "0", contractYear: "0", contractStatus: "", contractInfo: "" }, { id: "16500", salary: "2000", contractYear: "1", contractStatus: "TAG", contractInfo: "CL 1" }); };
-test("the look before clearing: it writes nothing, and says which copies, how many, who would be reset, and who wouldn't be and why", async () => {
-  const W = world(); league(W); W.st.players = { 17000: "Free, Agent" };
-  const gone = { id: "14090" }; for (const f of W.saved.rosters.rosters.franchise) if (f.id === "0003") f.player.push(gone);
-  W.st.transactions = [{ type: "FREE_AGENT", transaction: "|14090,", franchise: "0003", timestamp: String(Math.floor(Date.now() / 1000) - 60) }];
-  const { status, json: c, text } = await look(W); t.equal(status, 200, text.slice(0, 300));
-  t.deepEqual([W.sent().length, W.puts || 0, logged(W), W.mfl.writes().length], [0, 0, 0, 0], "nothing written anywhere");
-  t.deepEqual([c.teams, c.rostered_count, c.contract_rows, c.explained_departures, c.unexplained_departures], [8, 9, 5, 1, []]);
-  t.deepEqual(c.copies.map((x) => [x.minutes_old, x.teams, x.players]), [[0, 8, 9], [60, 8, 9]]); t.ok(c.copies.every((x) => /^snapshots\/hourly\//.test(x.copy) && Date.parse(x.taken_at_utc)));
-  t.deepEqual(c.would_reset.map((x) => [x.player_id, x.contract.contractStatus, x.contract.salary]), [["16500", "TAG", "2000"], ["17000", "Vet-FAA", "4000"]]);
-  const why = Object.fromEntries(c.would_not_reset.map((x) => [x.player_id, x.reason])); t.equal(c.would_not_reset.length, 10);
-  t.deepEqual([why["15000"], why["14093"], why["17001"]], ["On team 0003.", "On team 0001, taxi squad.", "On no team, and MFL already shows no contract."]);
-  const done = await go(W, c.check); t.equal(done.status, 200, done.text.slice(0, 300)); t.deepEqual([cleared(W), done.json.landed_count, logged(W)], [["16500", "17000"], done.json.posted_count, 2]);
-});
-test("the run needs a check: given by this server, for this league and season, no more than half an hour old", async () => {
-  const no = async (label, W, r, error) => { t.deepEqual([r.status, r.json.error, W.sent().length], [409, error, 0], `${label}: ${r.text.slice(0, 200)}`); t.match(r.json.message, /Nothing was written/); };
-  const W = world(); league(W); const { check } = (await look(W)).json;
-  for (const none of [undefined, "", null]) await no("no check", W, await go(W, none), "check_first");
-  const parts = check.split("."), swap = (i, v) => parts.map((x, k) => (k === i ? v : x)).join(".");
-  for (const [label, bad] of Object.entries({ "made up": "yes", "a later time": swap(2, String(Number(parts[2]) + 1000)), "another list": swap(4, "0".repeat(32)), "no signature": parts.slice(0, -1).join("."), "a true flag": true, "an object": { ok: true } })) await no(label, W, await go(W, bad), "check_not_valid");
-  await no("another season", W, await go(W, check, { season: "2025" }), "check_not_valid"); await no("another league", W, await go(W, check, { league_id: "25625" }), "check_not_valid");
-  await no("31 minutes later", W, await minutes(31, () => go(W, check)), "check_too_old"); await no("from the future", W, await minutes(-1, () => go(W, check)), "check_too_old");
-  t.equal((await W.post("/admin/reset-fa-contracts", RESET, "")).status, 401, "the look has the run's sign-in"); t.equal(W.sent().length, 0);
-});
-test("the run looks again: anything on the list that changed since the check stops it", async () => {
-  const CHANGES = {
-    "a free agent was signed": [(w) => w.st.rosters["0003"].push({ id: "17000" }), "who_would_be_reset"], "one more to reset": [(w) => w.st.salaries.push({ ...FA, id: "17005" }), "who_would_be_reset"],
-    "a contract on the list is different": [(w) => { w.st.salaries.find((x) => x.id === "17000").salary = "4500"; }, "who_would_be_reset"], "a player moved to another team": [(w) => { w.st.rosters["0008"].push(w.st.rosters["0001"].pop()); }, "who_would_not"],
-    "off the taxi squad": [(w) => { w.st.rosters["0001"][1].status = "ROSTER"; }, "rosters"], "another saved copy": [(w) => { w.older = { ...w.saved, rosters: JSON.parse(JSON.stringify(w.saved.rosters)) }; w.older.rosters.rosters.franchise[0].player.push({ id: "14093" }); }, "saved_copies"],
-  };
-  for (const [label, [alter, part]] of Object.entries(CHANGES)) {
-    const W = world(), at = Date.now(), real = Date.now; league(W); Date.now = () => at;   // so the copies' own times stay as they are
-    try { const { check } = (await look(W)).json; t.ok(check, label); alter(W); const r = await go(W, check); t.deepEqual([r.status, r.json.error, W.sent().length], [409, "changed_since_check", 0], `${label}: ${r.text.slice(0, 200)}`); t.ok(r.json.changed.includes(part), `${label}: ${r.json.changed}`); } finally { Date.now = real; }
-  }
-  const S = world(), row = () => S.st.salaries.find((x) => x.id === "17000"); league(S); const same = (await look(S)).json.check; row().salary = "4500"; t.equal((await go(S, same)).status, 409); row().salary = "4000"; t.equal((await go(S, same)).status, 200, "and back again"); t.equal(S.sent().length, 1);
-  const B = world(); league(B); const { check } = (await look(B)).json; B.short = ["15000"]; B.st.rosters["0003"].push({ id: "14090" });
-  const r = await go(B, check); t.deepEqual([r.status, r.json.error, B.sent().length], [502, "rosters_incomplete", 0], "and what stops the look stops the run");
-});
-test("the look says plainly what MFL's player status answers, and when it leaves the teams out", async () => {
-  const say = (of) => (w) => { league(w); w.status = (ids) => new Response(JSON.stringify({ playerRosterStatuses: { playerStatus: ids.map((id) => of(id)).filter(Boolean) } })); }, free = (id) => ["16500", "17000"].includes(id);
-  const W = world(); league(W); const c = (await look(W)).json.status_check; t.deepEqual(c.to_reset, { asked: 2, free_agent: 2, on_a_team: 0, not_said: 0 }); t.deepEqual(c.known_on_a_team, { asked: 8, team_named: 8, called_free_agent: 0, not_said: 0 }); t.match(c.says, /names a team for all 8/);
-  // Free agents are still said to be: nobody is missing, so the run goes, and the look says what it couldn't have seen.
-  const noTeams = world(); say((id) => (free(id) ? { id, is_fa: "1" } : { id }))(noTeams); const n = await look(noTeams); t.equal(n.status, 200, n.text.slice(0, 200)); t.deepEqual(n.json.status_check.known_on_a_team, { asked: 8, team_named: 0, called_free_agent: 0, not_said: 8 }); t.match(n.json.status_check.says, /only 0 of 8 .*The run stops for any player it says nothing about/);
-  // Nothing about anybody: always refused, with the whole list still shown.
-  const { r } = await refuses("neither for anybody", say((id) => ({ id })), look, /says nothing either way for 2 of 2\. Nothing was written/); t.deepEqual([r.json.error, r.json.check, r.json.report.would_reset.length, r.json.report.copies.length, r.json.report.would_not_reset.filter((x) => /neither/.test(x.reason)).length], ["roster_status_unreadable", undefined, 0, 2, 2]);
-  // A player who is missing from the rosters while the teams are left out: he is said nothing about, so it stops.
-  await refuses("missing, and the teams left out", (w) => { say((id) => (free(id) ? { id, is_fa: "1" } : { id }))(w); w.short = ["15000"]; w.st.rosters["0003"].push({ id: "14091" }); }, look, /nothing either way for 1 of 3/);
-  await refuses("everybody called a free agent", say((id) => ({ id, is_fa: "1" })), look, /also calls 8 players on its own rosters free agents/);
-});
-test("the look needs two whole saved copies: missing, old and incomplete ones don't count, and it says so", async () => {
-  const short = (c) => { const x = JSON.parse(JSON.stringify(c)); x.rosters.rosters.franchise.pop(); return x; }, ago = (days) => new Date(Date.now() - days * 86400000).toISOString();
-  const BAD = { "no copy": () => null, "too old": (c) => ({ ...c, at: ago(40) }), "it doesn't say when it was taken": (c) => ({ ...c, at: "" }), "a team is missing or has no players": short, "another league or season": (c) => ({ ...c, season: "2025" }), "couldn't be read": (c) => ({ ...c, text: "{" }) };
-  for (const [why, make] of Object.entries(BAD)) {
-    const { r } = await refuses(why, (w) => { league(w); w.older = make(w.saved); }, look, /Couldn't read two recent saved copies of the rosters to compare with \(only one\)\. Nothing was written/);
-    t.deepEqual([r.json.error, r.json.check, r.json.report.copies.length, r.json.report.copies_not_used[0].why], ["roster_copy_unreadable", undefined, 1, why]); t.equal(r.json.report.would_reset.length, 2, "the list is still shown");
-    const W = world(); league(W); W.copy = (h) => (h === 1 ? make(W.saved) : h < 3 ? W.saved : null); const ok = await look(W); t.deepEqual([ok.status, ok.json.copies.map((c) => c.minutes_old)], [200, [0, 120]], `${why}: the one before it is used`);
-  }
-  // The same copy twice is one copy.
-  await refuses("one copy under two names", (w) => { league(w); const at = new Date(Date.now() - 1000).toISOString(); w.saved.at = at; }, look, /only one/);
-});
-test("the look compares with both copies: a player the last one had already lost still has to be explained", async () => {
-  const { r } = await refuses("only the earlier copy has him", (w) => { league(w); w.older = JSON.parse(JSON.stringify(w.saved)); w.older.rosters.rosters.franchise.find((f) => f.id === "0003").player.push({ id: "14090" }); }, look, /1 player in our last saved copies/);
-  t.deepEqual(r.json.report.unexplained_departures.map((x) => [x.player_id, x.was_on]), [["14090", "0003"]]); t.equal(r.json.check, undefined);
-});
-
 
 const back = quiet();
 await run("contract_send_once");

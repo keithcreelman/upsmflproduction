@@ -56,8 +56,8 @@ import { FAA_NOMS_REQUIRED, FAA_NOMS_MAX, etDayKey, etDayBounds, faaWindowAt, fa
 import { buildLeagueEvents, contractLadderStage } from "./league_events_ladder.js";
 import { mflTradeLock, tradeEventWeeks, parseMflIcsStarts } from "./trade_deadline.js";
 import { runFaNightlyJob } from "./auction_nudge.js";
-import { claimSend, dropClaim, earlierAnswer, keepAnswer, lastSendUnclear, meanwhile, NO_CHANGE, requestKey, sameContract, sameTerms, sendOutcome } from "./contract_send_once.js";
-import { changedSince, lookAtReset, readReceipt, receiptFor } from "./fa_reset_check.js";
+import { aboutSend, causeOf, claimSend, dropClaim, earlierAnswer, isWaiting, keepAnswer, lastSendUnclear, meanwhile, NO_CHANGE, requestKey, sameContract, sameTerms, sendOutcome, whatCameBack } from "./contract_send_once.js";
+import { TEAM_WAITING_PATH, readContractIncidents, resolveContractIncident, teamWaiting, tellCommissioner } from "./contract_incidents.js";
 import { commishVerdictOverride } from "./discord_rule_proposal.js";
 import {
   findOwnershipViolations as sentinelFindViolations,
@@ -4288,6 +4288,7 @@ const _liveDropLeagueYear = (env, leagueId) => activeSeason(leagueId, env);
 // credential checks (_strictSeason in fetch()); the cron jobs use _tickSeason in scheduled().
 // #1237: /admin GET routes that WRITE (commit=1), so they get the active season like an /admin POST.
 const ADMIN_GET_WRITES = new Set(["/admin/sync-src-draft-picks"]);
+const CONTRACT_SENDS = new Set(["/offer-mym", "/offer-restructure", "/commish-contract-update", OWNER_EXT_PATHS.SUBMIT, OWNER_MYM_PATHS.SUBMIT]);
 const ACTIVE_SEASON_PATHS = new Set(["/api/active-season", "/api/current-lineup-week", "/api/lineup", "/api/me", "/api/player-bundle",
   "/api/trade-bait-notes", "/api/taxi-callups"]);
 
@@ -9213,7 +9214,9 @@ const upsWorker = {
     // the leagues and seasons a write names, read before the handler uses the body (the same reader the write door uses)
     let named = null;
     try { if (isRosterWrite(request.method, new URL(request.url).pathname)) named = await namedTargets(request, new URL(request.url)); } catch (_) { named = null; }
-    const res = await upsWorker.handleFetch(request, env, ctx);
+    const work = upsWorker.handleFetch(request, env, ctx);
+    if (request.method === "POST" && CONTRACT_SENDS.has(new URL(request.url).pathname) && ctx && ctx.waitUntil) ctx.waitUntil(work.catch(() => {}));   // a page that closes doesn't stop a contract halfway
+    const res = await work;
     try {
       await purgeAfterWrite(request, env, Date.now(), typeof caches !== "undefined" ? caches.default : null, named);
     } catch (_) {}
@@ -9500,7 +9503,6 @@ const upsWorker = {
         path !== "/api/roast-thread/track" &&
         path !== "/api/roast-heartbeat" &&
         path !== "/api/roast-clapback-selftest" &&
-        path !== "/admin/reset-fa-contracts" &&
         path !== "/admin/discord/post" &&
         path !== "/admin/deadline-reminders/test-discord" &&
         path !== "/admin/deadline-reminders/run" &&
@@ -50670,195 +50672,6 @@ const mflToSleeper = {};
         });
       }
 
-      // POST /admin/reset-fa-contracts
-      // Body: { season, league_id?, dry_run?, check? }
-      //
-      // Wipes contractStatus / salary / contractYear / contractInfo for every
-      // player NOT on a current roster (active + taxi + IR). Uses APPEND=1 so
-      // every rostered player is untouched by definition — only FA rows are in
-      // the payload.
-      //
-      // Two steps (fa_reset_check.js). Without dry_run:false it only looks and
-      // writes nothing, anywhere: it lists who would be reset, who wouldn't and
-      // why, and the two saved copies it compared with, and gives a receipt.
-      // The run is dry_run:false plus that receipt as `check`. It looks again,
-      // and writes only if the receipt is recent and nothing on the list changed.
-      //
-      // Source-of-truth canon (docs/MFL_IMPORT_EXPORT_DETAILED.md line 756):
-      //   "APPEND=1 → passed-in data will overlay existing data. Salaries not
-      //    uploaded will be left as is."
-      //
-      // Why this exists (Keith 2026-05-21): prior-season tag cycles leave
-      // contractStatus="TAG" stranded on players who got dropped to FA. The
-      // Roster Workbench's stale-tag cleanup misclassified those carry-overs
-      // and produced phantom "FA Contract" Discord posts. Resetting all FA
-      // rows to empty kills the data debt at source.
-      if (path === "/admin/reset-fa-contracts" && request.method === "POST") {
-        let body = {};
-        try { body = (await request.json()) || {}; } catch (_) { body = {}; }
-        if (!sessionByApiKey) {
-          return jsonOut(403, { ok: false, error: "Valid COMMISH_API_KEY is required." });
-        }
-        const targetSeason = safeStr(body?.season || namedSeason || "");
-        const leagueId = safeStr(body?.league_id || body?.L || url.searchParams.get("L") || L || "74598");
-        // Default to dry_run=true. Caller must explicitly pass false to commit.
-        const dryRun = body?.dry_run === false ? false : true;
-        if (!targetSeason) return jsonOut(400, { ok: false, error: "Missing season" });
-        if (!leagueId) return jsonOut(400, { ok: false, error: "Missing league_id" });
-
-        const now = Date.now(), about = { leagueId, season: targetSeason, now };
-        const receipt = dryRun ? null : await readReceipt(commishApiKey, body?.check, about);
-        if (receipt && !receipt.ok) return jsonOut(409, { ok: false, error: receipt.error, message: receipt.message });
-        const look = await lookAtReset({ ...about, bucket: env.UPS_MFL_BACKUPS, contractRows: salaryListRows,
-          read: (type, params) => mflExportJson(targetSeason, leagueId, type, params || {}, { useCookie: true }) });
-        if (look.refuse) return jsonOut(502, { ok: false, dry_run: dryRun, ...look.refuse, report: look.report });
-        if (dryRun) {
-          return jsonOut(200, { ok: true, dry_run: true, ...look.report, check: await receiptFor(commishApiKey, { ...about, parts: look.parts }),
-            next: "Read the whole list. If it is right, send the same request within 30 minutes with dry_run:false and this check. If anything on the list changes first, the run refuses and asks for a new check." });
-        }
-        const changed = changedSince(receipt.parts, look.parts);
-        if (changed.length) return jsonOut(409, { ok: false, error: "changed_since_check", message: "Something on the list changed since that check. Nothing was written. Run the check again and read it again.", changed, checked_at_utc: new Date(receipt.at).toISOString() });
-        const faIds = look.reset, preMap = look.contracts;
-        const auditDb = env.TWB_OUTBOX_DB || env.TWB_DB || env.DB || null;
-        const auditActor = {
-          ip: safeStr(request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")),
-          ua: safeStr(request.headers.get("user-agent")).slice(0, 200),
-          had_api_key: !!sessionByApiKey,
-        };
-
-        // Build XML: empty all fields. MFL accepts empty attribute values
-        // (verified against TYPE=salaries schema — empties round-trip).
-        const xmlEsc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-        const playerXml = faIds.map((pid) =>
-          `<player id="${xmlEsc(pid)}" salary="0" contractStatus="" contractYear="0" contractInfo="" />`
-        ).join("");
-        const dataXml = `<salaries><leagueUnit unit="LEAGUE">${playerXml}</leagueUnit></salaries>`;
-
-        // Verify commish auth before any write.
-        const adminState = await getLeagueAdminState(leagueId, targetSeason);
-        if (!adminState.ok || !adminState.isAdmin) {
-          return jsonOut(403, {
-            ok: false,
-            error: "MFL_COOKIE lacks commissioner privileges for salaries import",
-            admin_state: adminState,
-          });
-        }
-
-        if (!faIds.length) {
-          return jsonOut(200, {
-            ok: true,
-            mode: "APPEND_ONLY",
-            season: targetSeason,
-            league_id: leagueId,
-            posted_count: 0,
-            note: "No FAs with stale contract data — nothing to reset.",
-          });
-        }
-        await ensureSalaryChangeLogTable(auditDb);
-
-        // POST. Same headers/redirect config as /admin/import-salaries — those
-        // settings were learned the hard way (browser UA + redirect:follow +
-        // identity encoding are required for MFL to actually persist).
-        const importUrl = `https://www48.myfantasyleague.com/${encodeURIComponent(targetSeason)}/import?TYPE=salaries&L=${encodeURIComponent(leagueId)}&APPEND=1`;
-        const importFetchRes = await fetch(importUrl, {
-          method: "POST",
-          headers: {
-            Cookie: cookieHeader,
-            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-            "Accept": "text/xml, text/plain, application/xml, */*",
-            "Accept-Encoding": "identity",
-          },
-          body: new URLSearchParams({ DATA: dataXml }).toString(),
-          redirect: "follow",
-          cf: { cacheTtl: 0, cacheEverything: false },
-        });
-        const importText = await importFetchRes.text();
-        const importStatusXml = /<status>OK<\/status>/i.test(importText);
-        const importErrorXml = /<error>([^<]+)<\/error>/i.exec(importText);
-        const importOk = importFetchRes.ok && importStatusXml;
-
-        // Verify by re-fetching salaries.
-        const postExportRes = await mflExportJson(targetSeason, leagueId, "salaries", {}, { useCookie: true });
-        const postList = postExportRes.data?.salaries?.leagueUnit?.player || [];
-        const postArr = Array.isArray(postList) ? postList : [postList];
-        const postMap = {};
-        for (const p of postArr) {
-          const pid = safeStr(p?.id).replace(/\D/g, "");
-          if (pid) postMap[pid] = p;
-        }
-
-        let landedCount = 0;
-        let mismatchedCount = 0;
-        const mismatchSample = [];
-        const nowIso = new Date().toISOString();
-        for (const pid of faIds) {
-          const before = preMap[pid] || {};
-          const after = postMap[pid] || {};
-          const cleared =
-            (safeStr(after?.salary) === "" || safeStr(after?.salary) === "0") &&
-            safeStr(after?.contractStatus) === "" &&
-            (safeStr(after?.contractYear) === "" || safeStr(after?.contractYear) === "0") &&
-            safeStr(after?.contractInfo) === "";
-          if (cleared) landedCount += 1; else {
-            mismatchedCount += 1;
-            if (mismatchSample.length < 10) {
-              mismatchSample.push({
-                id: pid,
-                after: {
-                  salary: safeStr(after?.salary),
-                  contractStatus: safeStr(after?.contractStatus),
-                  contractYear: safeStr(after?.contractYear),
-                  contractInfo: safeStr(after?.contractInfo),
-                },
-              });
-            }
-          }
-          await logSalaryChangeRow(auditDb, {
-            created_ts: nowIso,
-            endpoint: "/admin/reset-fa-contracts",
-            league_id: leagueId,
-            season: targetSeason,
-            dry_run: false,
-            actor_ip: auditActor.ip,
-            actor_ua: auditActor.ua,
-            actor_had_api_key: auditActor.had_api_key,
-            player_id: pid,
-            before_salary: safeStr(before?.salary),
-            before_contract_status: safeStr(before?.contractStatus),
-            before_contract_year: safeStr(before?.contractYear),
-            before_contract_info: safeStr(before?.contractInfo),
-            after_salary: safeStr(after?.salary),
-            after_contract_status: safeStr(after?.contractStatus),
-            after_contract_year: safeStr(after?.contractYear),
-            after_contract_info: safeStr(after?.contractInfo),
-            intended_salary: "0",
-            intended_contract_status: "",
-            intended_contract_year: "0",
-            intended_contract_info: "",
-            landed: cleared,
-            import_status: importFetchRes.status,
-            notes: cleared ? "fa_reset_committed" : "fa_reset_mismatch",
-          });
-        }
-
-        return jsonOut(importOk && mismatchedCount === 0 ? 200 : 502, {
-          ok: importOk && mismatchedCount === 0,
-          mode: "APPEND_ONLY",
-          season: targetSeason,
-          league_id: leagueId,
-          rostered_count: look.report.rostered_count,
-          posted_count: faIds.length,
-          landed_count: landedCount,
-          mismatched_count: mismatchedCount,
-          mismatch_sample: mismatchSample,
-          import_status: importFetchRes.status,
-          import_response_preview: importText.slice(0, 1500),
-          import_error: importErrorXml ? importErrorXml[1] : "",
-          xml_length: dataXml.length,
-        });
-      }
-
       // POST /admin/auction/auto-drop-expired-rookies
       // Body: { season, league_id?, dry_run? }
       //
@@ -58892,6 +58705,13 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         });
       };
 
+      // Every contract and roster of a season as MFL has them now; a list that couldn't be read is null.
+      const contractsNow = async (season) => {
+        const [c, r] = await Promise.all(["salaries", "rosters"].map((type) => mflExportJson(season, homeLeagueId(env), type, {}, { useCookie: true }).catch(() => null)));
+        const teams = r && r.ok ? rosterRowsByFranchiseFromRostersPayload(r.data) : {};
+        return { contracts: c && c.ok ? salaryListRows(c.data) : null, teams: Object.values(teams).some((rows) => rows.length) ? Object.fromEntries(Object.entries(teams).map(([f, rows]) => [f, rows.map((x) => safeStr(x.player_id))])) : null };
+      };
+
       // GET /admin/salary-adjustments/unresolved   every cap charge that isn't settled (unresolved_charges.js). Commissioner only, read-only,
       // this deployment's own league whatever the request names. Never part of a public answer.
       if (path === "/admin/salary-adjustments/unresolved" && request.method === "GET") {
@@ -58899,8 +58719,29 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         if (denied) return denied;
         const ucLeague = homeLeagueId(env), ucAct = await homeSeason();
         const ucExport = (season) => mflExportJson(season, ucLeague, "salaryAdjustments", {}, { useCookie: true });
-        return jsonOut(200, { league_id: ucLeague, ...await readUnresolvedCharges(env, { leagueId: ucLeague, active: ucAct.ok ? String(ucAct.season) : "", readExport: ucExport,
-          capItems: async (season, res) => (await capObligations(env, { season, leagueId: ucLeague, adjustments: res })).items }) });
+        // contracts MFL never confirmed are on the same list; ?only=contracts reads just those (the Commissioner Dashboard)
+        const ucContracts = await readContractIncidents(env.UPS_MFL_DB, { leagueId: ucLeague, now: Date.now(), live: contractsNow,
+          names: async (ids) => { const r = await mflExportJson(ucAct.season, ucLeague, "players", { PLAYERS: ids.join(",") }); return Object.fromEntries([].concat(r?.data?.players?.player || []).map((p) => [String(p.id), safeStr(p.name)])); } });
+        if (url.searchParams.get("only") === "contracts") return jsonOut(200, { league_id: ucLeague, ok: !ucContracts.errors.length, ...ucContracts });
+        const ucCharges = await readUnresolvedCharges(env, { leagueId: ucLeague, active: ucAct.ok ? String(ucAct.season) : "", readExport: ucExport,
+          capItems: async (season, res) => (await capObligations(env, { season, leagueId: ucLeague, adjustments: res })).items });
+        return jsonOut(200, { league_id: ucLeague, ...ucCharges, ok: ucCharges.ok && !ucContracts.errors.length, items: [...ucContracts.items, ...ucCharges.items], errors: [...ucContracts.errors, ...ucCharges.errors] });
+      }
+
+      // POST /admin/contract-incidents/resolve { id, outcome: landed | not_landed | fixed, reason, seen }: the commissioner settles one (contract_incidents.js).
+      // It reads MFL and sends it nothing.
+      if (path === "/admin/contract-incidents/resolve" && request.method === "POST") {
+        const denied = await commishSettingsGate();
+        if (denied) return denied;
+        const ciBody = (await request.json().catch(() => null)) || {}, ciLeague = homeLeagueId(env);
+        if (!env.UPS_MFL_DB) return jsonOut(503, { ok: false, error: "store_unavailable", message: "The record couldn't be read, so nothing was changed." });
+        const ci = await resolveContractIncident(env.UPS_MFL_DB, { leagueId: ciLeague, id: ciBody.id, outcome: ciBody.outcome, reason: ciBody.reason, seen: ciBody.seen, by: (await provenCommish()).fid, now: Date.now(), live: contractsNow });
+        // an owner's own request that landed: its status read writes the league's record of it, as it does for one confirmed late
+        if (ci.applied) try {
+          const status = ci.applied.path === "owner-mym" ? OWNER_MYM_PATHS.STATUS : OWNER_EXT_PATHS.STATUS;
+          await upsWorker.handleFetch(new Request(new URL(`${status}?L=${ciLeague}&YEAR=${ci.applied.season}&player_id=${ci.applied.player_id}&APIKEY=${encodeURIComponent(commishApiKey)}`, url.origin)), env, ctx);
+        } catch (e) { console.warn("[contract-incident] the league's record is still to be written:", e?.message || String(e)); }
+        return jsonOut(ci.http, ci.body);
       }
 
       // GET/POST /admin/commish-settings — read/write commish-configurable
@@ -62182,6 +62023,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           { leagueId: oxLeague, season: oxSeason, franchiseId: oxFid, playerId: oxPid, option: oxBody.option, y2: oxBody.y2, expected: oxBody.expected_contract_info });
         // couldn't be checked, so nothing was sent: what was asked, and when, is kept for the commissioner
         if (out.http === 503) out.body = await keepUncheckedRequest(env, out.body, { leagueId: oxLeague, season: oxSeason, franchiseId: oxFid, playerId: oxPid, kind: "extension", path, body: oxBody, nowMs: oxArrived });
+        if (out.body.status === "unconfirmed" || out.body.reason === "another_change_sent") await tellCommissioner(oxDb, { leagueId: oxLeague, playerId: oxPid }, Date.now(), (said) => dmCommish(env, said));
         if (oxFault === "lose_reply") return new Response("", { status: 504, headers: { "Cache-Control": "no-store", ...corsHeaders } });   // test deployments only: the work above is done; the answer is dropped
         return oxOut(out.http, { ...out.body, enabled: true });
       }
@@ -62211,6 +62053,19 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         if ((ouSeasonNamed && ouSeasonNamed !== ouSeason) || String(YEAR) !== ouSeason) return ouOut(400, { ok: false, reason: "wrong_season", message: `The limits are for the ${ouSeason} season.` });
         if (!env.UPS_MFL_DB) return ouOut(503, { ok: false, reason: "store_unavailable", message: "The limits couldn't be read." });
         return ouOut(200, await ownerUsage(env, { leagueId: ouLeague, season: ouSeason, fid: ouFid, nowUnix: Math.floor(Date.now() / 1000) }));
+      }
+
+      // ---------- GET /api/contracts/unconfirmed: the signed-in owner's own players with a contract MFL hasn't confirmed (contract_incidents.js). Read-only. ----------
+      if (path === TEAM_WAITING_PATH) {
+        const twOut = (http, obj) => new Response(JSON.stringify(obj), { status: http, headers: { "content-type": "application/json", "Cache-Control": "no-store", ...corsHeaders } });
+        if (request.method !== "GET") return twOut(405, { ok: false, reason: "method_not_allowed" });
+        const twLeague = String(homeLeagueId(env) || "").trim(), twFid = padFranchiseId(url.searchParams.get("franchise_id") || "");
+        if (!twFid) return twOut(400, { ok: false, reason: "bad_request" });
+        const twCaller = await tradeCaller({}, twFid, { defaultLeagueId: twLeague });
+        if (!twCaller.ok) return twOut(twCaller.http, { ok: false, reason: twCaller.code });
+        if (String(twCaller.caller.leagueId || "") !== twLeague || twCaller.caller.kind !== "owner" || twCaller.caller.actingAs || twCaller.caller.sessionFid !== twFid) return twOut(403, { ok: false, reason: "own_team_only" });
+        try { return twOut(200, { ok: true, waiting: await teamWaiting(env.UPS_MFL_DB, { leagueId: twLeague, franchiseId: twFid, live: contractsNow }, Date.now()) }); }
+        catch (_) { return twOut(503, { ok: false, reason: "store_unavailable" }); }
       }
 
       // ---------- GET /api/read/*: strictly read-only answers for the signed-in owner's own team (desktop_reads.js) ----------
@@ -62394,6 +62249,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const out = await submitOwnerMym({ ...omDeps, review: () => omReview().catch(() => null), postImport: omPostImport, fault: omFault === "lose_mfl_answer" ? omFault : "" },
           { leagueId: omLeague, season: omSeason, franchiseId: omFid, playerId: omPid, option: omBody.option, expected: omBody.expected_contract_info });
         if (out.http === 503) out.body = await keepUncheckedRequest(env, out.body, { leagueId: omLeague, season: omSeason, franchiseId: omFid, playerId: omPid, kind: "mym", path, body: omBody, nowMs: omArrived });
+        if (out.body.status === "unconfirmed" || out.body.reason === "another_change_sent") await tellCommissioner(omDb, { leagueId: omLeague, playerId: omPid }, Date.now(), (said) => dmCommish(env, said));
         if (omFault === "lose_reply") return new Response("", { status: 504, headers: { "Cache-Control": "no-store", ...corsHeaders } });   // test deployments only
         return omOut(out.http, { ...out.body, enabled: true });
       }
@@ -62520,9 +62376,14 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           const byTeam = ownRes && ownRes.ok ? rosterRowsByFranchiseFromRostersPayload(ownRes.data) : {};
           const rosterCheck = !Object.keys(byTeam).length ? "unverified"
             : ((byTeam[padFranchiseId(franchiseId)] || []).some((row) => safeStr(row.player_id) === playerId) ? "" : "not_on_roster");
+          const waiting = await isWaiting(env.UPS_MFL_DB, leagueId, playerId).catch(() => false);
           const held = heldResponseBody(await recordContractReceipt(env, {
             leagueId, season: year, franchiseId, playerId, playerName, kind: heldKind, path, body, rosterCheck,
           }));
+          if (waiting && held.body.recorded) {   // his time is kept either way
+            const said = `${held.body.message} An earlier contract for this player isn't confirmed by MFL yet, and nothing new goes in for him until the commissioner settles that one.`;
+            Object.assign(held.body, { error: said, reason: said, message: said, details: { ...held.body.details, reason: said } });
+          }
           return new Response(JSON.stringify(held.body), { status: held.http, headers: { "content-type": "application/json", ...corsHeaders } });
         }
 
@@ -62532,7 +62393,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           const reason = "Couldn't check whether this request was already sent, so nothing was changed. Try again in a moment.";
           return mutationResponse("validation_fail", "", { reason, code: "SEND_NOT_RECORDED" }, 502);
         };
-        if (!rehearsal) try { const earlier = await earlierAnswer(sendDb, sendKey, Date.now()); if (earlier) return jsonOut(earlier.http, earlier.body); } catch (_) { return sendNotKept(); }
+        const tellCommish = () => tellCommissioner(sendDb, { leagueId, playerId }, Date.now(), (said) => dmCommish(env, said));
+        const turnAway = async (earlier) => { if (earlier.http === 502 || earlier.body?.code === "another_change_sent") await tellCommish(); return jsonOut(earlier.http, earlier.body); };
+        if (!rehearsal) try { const earlier = await earlierAnswer(sendDb, sendKey, Date.now()); if (earlier) return await turnAway(earlier); } catch (_) { return sendNotKept(); }
 
         // An owner's request can't grant itself the commissioner's deadline relief.
         const commishOverrideFlag = (() => {
@@ -63455,7 +63318,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         let postCheck = preCheck;
         let dataXmlUsed = "";
         let statusUsed = "";
-        let anyChanged = false, answerLost = false;
+        let anyChanged = false, answerLost = false, readBack = null;
         let notAnnounced = recordOnly;   // in the salary log, and not told on Discord: a tag record caught up later, or a change of salary alone (Keith approves new posts one by one)
         let verifyAvailable = dryRunFlag === 1 && preCheck !== null;   // a real write: only once it was read back
 
@@ -63480,7 +63343,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         }
 
         if (dryRunFlag !== 1) {   // on file before MFL is sent anything
-          try { const earlier = await claimSend(sendDb, sendKey, Date.now()); if (earlier) return jsonOut(earlier.http, earlier.body); } catch (_) { return sendNotKept(); }
+          const about = aboutSend({ path, kind: submissionKind({ path, body }) || submissionKindRaw, season: year, franchise_id: padFranchiseId(franchiseId), team_name: franchiseName, player_id: playerId, player_name: playerName, by: "commissioner",
+            by_franchise: sessionByApiKey ? "apikey" : contractCaller?.sessionFid, asked: { salary, contractYear, contractStatus: statusAttempts[0], contractInfo }, before: preCheck });
+          try { const earlier = await claimSend(sendDb, sendKey, Date.now(), about); if (earlier) return await turnAway(earlier); } catch (_) { return sendNotKept(); }
           // Read again now that nobody else can send for him: the checks above were made against the contract he had then.
           const still = await readPlayer(Date.now());
           if (!still || !sameContract(still, preCheck)) {
@@ -63532,6 +63397,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           mflRes = res;
           text = bodyText;
           postCheck = verifyAfter || preCheck;
+          readBack = verifyAfter;
           dataXmlUsed = dataXml;
           statusUsed = statusCandidate || "";
           looksOk = requestOk;
@@ -64282,7 +64148,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             contractDiscord,
           },
         };
-        if (dryRunFlag !== 1) await keepAnswer(sendDb, sendKey, landed ? 200 : outcome.http, { status: mutationStatus, submission_id: submissionId, details: { reason: answer.reason }, ...(landed ? { ok: true } : { ok: false, error: answer.reason, reason: answer.reason, code: mutationStatus }) });
+        if (dryRunFlag !== 1) await keepAnswer(sendDb, sendKey, landed ? 200 : outcome.http, { status: mutationStatus, submission_id: submissionId, details: { reason: answer.reason }, ...(landed ? { ok: true } : { ok: false, error: answer.reason, reason: answer.reason, code: mutationStatus }) },
+          outcome?.http === 502 ? { back: whatCameBack({ cause: causeOf({ lost: answerLost, seen: readBack, accepted: mutationStatus === "import_no_change" }), status: mflRes ? mflRes.status : 0, text, seen: readBack }) } : {});
+        if (dryRunFlag !== 1 && outcome?.http === 502) await tellCommish();
         return mutationResponse(mutationStatus, submissionId, answer, landed ? 200 : outcome.http);
       }
 
