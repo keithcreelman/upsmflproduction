@@ -6,7 +6,7 @@ const yearsWord = (n) => (n === 1 ? 'one year' : 'two years');
 /** kit: what actions.js shares with its own builders: { U, cfg, SENDS, now, reads, league, trading, contract, stop, say, money, nameOf, vague, extensionOf }
  *  extensionOf(snapshot, team, playerId): what this site works out for a team that isn't the owner's (src/data/trade_core.js). */
 export function marketActions(kit) {
-  const { phone, U, cfg, SENDS, now, reads, league, trading, contract, stop, say, money, nameOf, vague, extensionOf } = kit, T = U.trades;
+  const { phone, U, cfg, SENDS, now, reads, league, trading, contract, stop, say, money, nameOf, vague, extensionOf, overCap, loadedOk, acceptedLine } = kit, T = U.trades;
   const nameOfTeam = (S, id) => S.model.teams.find((t) => t.id === id)?.name ?? stop('Choose another team.');
 
   /**
@@ -38,8 +38,8 @@ export function marketActions(kit) {
   }
   const wait = (S) => { const gate = T.gate(S, now()); if (!gate.ok) stop(gate.text); return gate; };
 
-  // ---- three teams: { teams: [b, c], legs: [{ from, to, tokens: ['P_…' | 'FP_…'], cap (thousands) }], note?, ext? } ----
-  async function three_team_trade({ teams, legs = [], note = '', ext = [] }) {
+  // ---- three teams: { teams: [b, c], legs: [{ from, to, tokens: ['P_…' | 'FP_…'], cap (thousands) }], note?, ext?, accepted? } ----
+  async function three_team_trade({ teams, legs = [], note = '', ext = [], accepted = null }) {
     const { S, fid } = await trading(), [b, c] = (Array.isArray(teams) ? teams : []).map(four), all = [fid, b, c];
     if (new Set(all).size !== 3 || all.some((t) => !S.model.teams.some((x) => x.id === t))) stop('Choose two other teams.');
     wait(S); for (const t of all) await assets(S, t);
@@ -58,7 +58,10 @@ export function marketActions(kit) {
     if (SENDS) {
       const r = await U.submit.trades.check(cfg, fid, B.movements).catch(() => null), k = r && r.ok && r.body && r.body.ok !== false && r.body.compliance;
       if (!k) stop(T.why(r, 'The league couldn’t check this trade.'));
-    } else lines.push('The league’s cap and contract check hasn’t been run.');
+      loadedOk(k.loaded_contracts);
+      lines.push(...overCap(S, k.cap, fid, accepted));
+    } else lines.push(...(accepted === null ? [] : [acceptedLine(accepted)]), 'The league’s cap and contract check hasn’t been run.');
+    if (lines.some((l) => /over the .*cap by/.test(l))) lines.push('Once all three have accepted, the league asks each team over the cap for this again before the trade runs.');
     return { key: `${fid}:trades`, fid, title: `Three-team trade with ${nameOfTeam(S, b)} and ${nameOfTeam(S, c)}`, confirm: 'Send to both teams', lines,
       async run() {
         let r = null; try { r = await U.submit.trades.threeCreate(cfg, fid, B.body); } catch (e) { if (e && e.local) throw e; }
@@ -103,7 +106,7 @@ export function marketActions(kit) {
       lines: [add.length ? `Going on: ${name(add)}` : null, drop.length ? `Coming off: ${name(drop)}` : null, morePicks ? `Going on: ${plural(morePicks)}` : null, lessPicks ? `Coming off: ${plural(lessPicks)}` : null, words !== now0.lookingFor ? (words ? `Looking for: ${words}` : 'What you’re looking for is cleared.') : null,
         JSON.stringify(next.notes) !== JSON.stringify(now0.notes) ? 'Your notes change.' : null, `After this: ${list.length} ${list.length === 1 ? 'player' : 'players'}${next.picks.length ? ` and ${plural(next.picks.length)}` : ''} on your block.`,
         lengthOnMfl(next, (id) => nameOf(S, id)) > LOOKING_FOR_MOST ? `MFL has room for ${LOOKING_FOR_MOST} characters of this and your notes together, so the end is cut off there.` : null,
-        'This goes on MFL, where every owner can see it, and the league posts it in Discord.'].filter(Boolean),
+        'This goes on MFL, where every owner can see it. Discord posts are off, so none goes out.'].filter(Boolean),
       run: async () => say('refused', 'The trade block can’t be saved from this site yet. Nothing was sent. Change it on MFL.') };
   }
   return { extensions, builders: { three_team_trade, three_team_cancel, trade_block } };

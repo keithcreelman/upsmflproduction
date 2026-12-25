@@ -45,7 +45,7 @@ test('trade block: the review names what goes on and off, says it is public, and
   const start = (L) => { L.block = [{ franchise_id: ME, willGiveUp: `503,504`, inExchangeFor: 'Picks', timestamp: String(at(3)) }]; L.blockNotes = [{ franchise_id: ME, player_id: '503', note: 'Fast' }]; };
   const { L, reads, actions } = await open(start), mine = (await reads.load('tradeBlock')).data.teams[0], base = blockKey(mine), args = { players: ['504', '505'], picks: [], lookingFor: 'A safety', notes: { 503: 'Fast', 505: 'New note' }, base };
   const p = await actions.prepare('trade_block', args); assert.equal(p.ok, true, p.why); const text = p.lines.join('\n');
-  assert.match(text, /Going on: Sample Extra 505/); assert.match(text, /Coming off: Sample Extra 503/); assert.match(text, /Looking for: A safety/); assert.match(text, /2 players on your block/); assert.match(text, /every owner can see it, and the league posts it in Discord/); assert.doesNotMatch(text, /504/);
+  assert.match(text, /Going on: Sample Extra 505/); assert.match(text, /Coming off: Sample Extra 503/); assert.match(text, /Looking for: A safety/); assert.match(text, /2 players on your block/); assert.match(text, /every owner can see it\. Discord posts are off, so none goes out/); assert.doesNotMatch(text, /504/);
   assert.equal((await actions.send(p)).outcome, 'sending_off'); assert.deepEqual(posts(L), []);
   assert.match((await actions.prepare('trade_block', { ...args, base: blockKey({ players: ['503'] }) })).why, /changed on MFL since you started/); assert.match((await actions.prepare('trade_block', { ...args, base: null })).why, /changed on MFL/);
   assert.match((await actions.prepare('trade_block', { players: mine.players, lookingFor: 'Picks', notes: mine.notes, base })).why, /Nothing has changed/); assert.match((await actions.prepare('trade_block', { ...args, players: [one(L, OTHER)] })).why, /isn’t on your roster/);
@@ -100,4 +100,13 @@ test('a player whose call-ups two records count differently: no review gives his
   assert.equal((await drop(o, '503')).ok, true); const add = await o.actions.prepare('add_player', { add: '9001', drop: '501' }); assert.equal(add.ok, false); assert.match(add.why, /can’t be dropped: .*differently/);
   // his price is the same whichever count is right, or nothing differs, or this build has no record to compare: as before
   for (const x of [apart(true), { countsApart: () => () => [] }, { countsApart: () => null }, {}]) { const r = await drop(await open(start, x), '501'); assert.equal(r.ok, true, r.why); assert.match(r.lines.join(), /cap charge/i); }
+});
+// league_context_v1.md §A4: groups that could together go past the cap are a warning, and MFL decides at the run. A bid that can't fit alone is refused.
+test('bids: groups that could go over together are warned about and can be reviewed; one that can’t fit alone is refused; an empty group is a cancel', async () => {
+  const bid = (add, amount, drop = '') => ({ add, amount, drop }), start = (picks) => (L) => { L.window = 'bbid'; L.bids = picks ? [{ round: 1, picks }] : []; }, held = [{ add_pid: '9001', bid_dollars: 100000, drop_pid: '502' }], group = (g, bids, first = held) => open(start(first)).then((o) => o.actions.prepare('waiver_bids', { group: g, bids }));
+  const p = await group(2, [bid('9002', 100000, '503')]); assert.equal(p.ok, true, p.why); assert.equal(p.title, 'Bids for group 2'); assert.match(p.lines[0], /^1\. .*\$100,000, dropping /); assert.match(p.lines[1], /^Together your bids can come to \$[\d,]+ more than your cap room\. MFL decides at the run: a bid that doesn’t fit isn’t awarded\.$/); assert.equal(p.lines.length, 2);
+  const alone = await group(2, [bid('9002', 200000, '503')]); assert.equal(alone.ok, false); assert.match(alone.why, /more than your cap room/); assert.equal((await group(1, [bid('9002', 200000, '503')], null)).ok, false);
+  const small = await group(2, [bid('9002', 2000, '503')]); assert.equal(small.ok, true, small.why); assert.equal(small.lines.length, 1, 'nothing to warn about');
+  const spots = await group(2, [bid('9002', 2000)], [{ add_pid: '9001', bid_dollars: 2000 }]); assert.equal(spots.ok, true, spots.why); assert.match(spots.lines[1], /^Together your bids can take you to 31 active players, past 30\. Add a drop to a bid\.$/);
+  const none = await group(1, []); assert.deepEqual([none.ok, none.title, none.confirm], [true, 'Cancel group 1', 'Cancel these bids'], none.why); assert.doesNotMatch(JSON.stringify(none), /[Ww]ithdraw/);
 });

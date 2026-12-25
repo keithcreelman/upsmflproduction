@@ -6,6 +6,7 @@ import { h } from '../../lib/dom.js';
 import { openDialog } from '../dialog/dialog.js';
 import { StatePanel } from '../state/state.js';
 import { openAction } from './kit.js';
+import { acceptOver } from './accept_over.js';
 import { openSignIn } from '../league/sign_in.js';
 import { LEAGUE } from '../../data/league_now.js';
 import { setLeagueAnswers } from '../../data/league_answers.js';
@@ -53,7 +54,8 @@ export const canStart = (franchiseId) => !!live && live.connected && (!session()
 
 // `estimate` is what this page already worked out ({ title, lines, confirm }). It is shown only when the league's own price can't be read here,
 // is labeled as this site's own figure, and can never be sent: its last step is always "sending is off".
-export async function startAction({ id, args = {}, opener, estimate = null }) {
+// restart: how to begin again once an owner has accepted an amount, for a page that wraps this (trade_parts.js).
+export async function startAction({ id, args = {}, opener, estimate = null, restart = startAction }) {
   if (!live || !live.connected) return null;
   if (!session().signedIn) { const s = await live.session.check(); if (!s.signedIn) return openSignIn({ live, opener }); }
   const wait = openDialog({ title: 'Checking…', returnFocus: opener, body: StatePanel({ kind: 'loading', title: 'Checking your roster, cap and the league’s rules…' }), actions: [{ label: 'Cancel', reason: 'cancel' }] });
@@ -63,9 +65,13 @@ export async function startAction({ id, args = {}, opener, estimate = null }) {
   // early: right, but MFL hasn't opened that season. The review shows what it would be; it can't be sent, and nothing says a request would be kept.
   if (!plan.ok && estimate && (plan.early || (/^This can’t be done here yet/.test(plan.why) && !canSend()))) return openAction({ title: estimate.title, opener, confirm: estimate.confirm, run: async () => (canSend() ? { outcome: 'refused', message: plan.why } : { outcome: 'sending_off' }),
     review: [h('ul', { class: 'kit-lines' }, estimate.lines.map((t) => h('li', null, t))), plan.early ? h('p', null, h('strong', null, plan.why)) : null, h('p', { class: 'muted' }, (estimate.source || 'Worked out here from MFL’s contract.') + ' The league checks it again before anything is sent.' + (canSend() ? '' : ' Sending is switched off in this version.'))].filter(Boolean) });
+  // the league asks this owner to accept being over the cap by an exact amount: the same review again, with that amount accepted
+  const askAgain = (ask) => acceptOver({ ask, opener, go: (accepted) => restart({ id, args: { ...args, accepted }, opener, estimate }) });
+  if (!plan.ok && plan.ask) return askAgain(plan.ask);
   if (!plan.ok) return openDialog({ title: 'This can’t be done now', returnFocus: opener, body: h('p', null, plan.why), actions: [{ label: 'Close', reason: 'cancel' }] });
-  return openAction({ title: plan.title, opener, confirm: plan.confirm, run: () => sendAndReport(plan),
+  const sheet = openAction({ title: plan.title, opener, confirm: plan.confirm, run: async () => { const r = await sendAndReport(plan); if (r.ask) setTimeout(() => { if (!sheet.dialog.isConnected) return; sheet.close('go'); askAgain(r.ask); }); return r; },
     review: [h('ul', { class: 'kit-lines' }, plan.lines.map((t) => h('li', null, t))), canSend() ? null : h('p', { class: 'muted' }, 'Sending is switched off in this version, so the last step changes nothing.')].filter(Boolean) });
+  return sheet;
 }
 
 // ---------- after a send: read the league again, and say what it changed ----------

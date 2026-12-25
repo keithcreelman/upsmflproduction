@@ -81,7 +81,9 @@ export function simLeague() {
   const signed = (kind) => (b) => { const p = mine(b.player_id);
     if (b.option === 'ext2-loaded') { const t = two(b.player_id), last = t.aav_future * 2 - b.y2; Object.assign(p, { contractYear: '3', contractStatus: `Vet-Ext2-${b.y2 > last ? 'FL' : 'BL'}`, contractInfo: t.contract_info.replace(/Y2-.*?\|/, `Y2-${K(b.y2)}, Y3-${K(last)}|`) }); return { ok: true, status: 'applied' }; }
     const t = terms(kind, b.player_id); Object.assign(p, { contractYear: '2', contractStatus: t.status, contractInfo: t.contract_info }); return { ok: true, status: 'applied' }; };
-  const compliance = { cap: { status: 'ok' }, loaded_contracts: { status: 'ok', executable: true } };
+  // L.over: how far each team ends up over the cap, { fid: dollars }, by the league's own check. It asks for an acceptance the way the league server does: a 409 with its amount and a signature.
+  const rowsOver = () => Object.entries(L.over ?? {}).map(([franchise_id, amount_over]) => ({ franchise_id, amount_over, projected_used: 300000 + amount_over })), check = () => ({ cap: rowsOver().length ? { status: 'blocked', cap_dollars: 300000, violations: rowsOver() } : { status: 'ok' }, loaded_contracts: { status: 'ok', executable: true } });
+  const saidYes = {}, acks = () => (rowsOver().length ? { satisfied: rowsOver().every((v) => saidYes[v.franchise_id] === v.amount_over), per_franchise: rowsOver().map((v) => ({ ...v, status: saidYes[v.franchise_id] === v.amount_over ? 'acknowledged' : 'missing' })) } : null);
   const swap = (o) => { const move = (toks, from, to) => String(toks).split(',').filter((x) => /^\d+$/.test(x)).forEach((id) => { const i = L.teams[from].findIndex((p) => p.id === id); L.teams[to].push(...L.teams[from].splice(i, 1)); });
     move(o.will_give_up, o.from_franchise_id, o.to_franchise_id); move(o.will_receive, o.to_franchise_id, o.from_franchise_id); note({ type: 'TRADE', franchise: o.from_franchise_id, franchise2: o.to_franchise_id, franchise1_gave_up: `${o.will_give_up},`, franchise2_gave_up: `${o.will_receive},` }); };
   const tokens = (assets) => (assets || []).map((a) => (a.type === 'PLAYER' ? String(a.player_id) : a.token || a.mfl_token || a.pick_key || '')).filter(Boolean).join(',');
@@ -99,11 +101,11 @@ export function simLeague() {
     '/api/trades/3way': (b) => { const id = `three-${L.nextId++}`, when = new Date(NOW).toISOString(), row = { id, league_id: '74598', season: '2026', initiator_fid: b.initiator.fid, initiator_name: b.initiator.name, team_b_fid: b.team_b.fid, team_b_name: b.team_b.name, team_b_state: 'pending', team_c_fid: b.team_c.fid, team_c_name: b.team_c.name, team_c_state: 'pending',
       legs_json: JSON.stringify(b.movements), extension_requests_json: JSON.stringify(b.extension_requests), notes: b.notes, status: 'collecting', created_at_utc: when, updated_at_utc: when }; L.three.push(row); return { ok: true, trade: threeView(row) }; },
     '/api/trades/3way/cancel': (b) => { const row = L.three.find((x) => x.id === b.id); if (!row) return { ok: false, error: 'Not found.' }; Object.assign(row, { status: 'cancelled', failure_reason: 'cancelled_by_initiator' }); return { ok: true, trade: threeView(row) }; },
-    '/api/trades/compliance-preview': () => ({ ok: true, compliance }),
-    '/api/trades/proposals': (b) => { L.lastOffer = b; const side = (id) => (b.payload?.teams || []).find((t) => String(t.franchise_id).padStart(4, '0') === id), give = side(ME), take = side(b.to_franchise_id);
+    '/api/trades/compliance-preview': () => ({ ok: true, compliance: check() }),
+    '/api/trades/proposals': (b) => { const mineOver = L.over?.[ME]; if (mineOver && b.cap_ack?.signature !== `sig-${mineOver}`) return [409, { ok: false, code: 'cap_overage_ack_required', error: 'Accept it first.', cap_ack_needed: { franchise_id: ME, amount_over: mineOver, signature: `sig-${mineOver}` } }]; L.lastOffer = b; const side = (id) => (b.payload?.teams || []).find((t) => String(t.franchise_id).padStart(4, '0') === id), give = side(ME), take = side(b.to_franchise_id);
       L.offers.outgoing.push({ trade_id: String(L.nextId++), from_franchise_id: ME, to_franchise_id: b.to_franchise_id, will_give_up: b.will_give_up ?? tokens(give?.selected_assets), will_receive: b.will_receive ?? tokens(take?.selected_assets) }); return { ok: true }; },
     '/api/trades/proposals/action': (b) => { const verb = String(b.action).toLowerCase(), all = [...L.offers.incoming, ...L.offers.outgoing], o = all.find((x) => x.trade_id === String(b.trade_id));
-      if (verb === 'preview') return { ok: true, compliance, can_accept: true }; if (!o) return { ok: false, error: 'That offer is gone.' };
+      if (verb === 'preview') return { ok: true, compliance: check(), cap_ack: acks(), can_accept: true }; if (verb === 'ack_cap') { saidYes[ME] = L.over?.[ME]; return L.over?.[ME] ? { ok: true, code: 'acknowledged', cap_ack: { franchise_id: ME, amount_over: L.over[ME] } } : { ok: true, code: 'nothing_to_acknowledge' }; } if (!o) return { ok: false, error: 'That offer is gone.' };
       for (const k of ['incoming', 'outgoing']) L.offers[k] = L.offers[k].filter((x) => x !== o); if (verb === 'accept') swap(o); if (verb === 'counter') post['/api/trades/proposals']({ ...b.counter_offer }); return { ok: true }; },
   };
   // The owner answers come from this league's own books, in the shapes the league server really sends. The addresses the site's door refuses are refused here
@@ -124,7 +126,7 @@ export function simLeague() {
     posts.push({ path: u.pathname, body }); const how = mode[u.pathname], run = post[u.pathname];
     if (!run) return [404, { ok: false }]; if (how === 'refuse') return [200, { ok: false, status: 'refused', error: 'Made-up league says no.', message: 'Made-up league says no.' }];
     if (how === 'lost') return null; if (how === 'wrong') return [200, { ok: true, status: 'applied', week_used: body.week, verification: { ok: true } }];
-    const said = run(body); await new Promise((r) => setTimeout(r, 60)); return how === 'silent' ? null : [200, said];
+    const said = run(body); await new Promise((r) => setTimeout(r, 60)); return how === 'silent' ? null : Array.isArray(said) ? said : [200, said];
   };
   /** MFL's own contract for one of my players, before the page opens. */
   L.sign = (id, terms) => { Object.assign(mine(id), terms); };
