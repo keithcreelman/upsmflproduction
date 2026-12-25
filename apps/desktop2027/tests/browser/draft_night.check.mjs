@@ -37,7 +37,7 @@ const fit = (page) => page.evaluate(() => {
   if (document.documentElement.scrollWidth > innerWidth) out.push('the page scrolls sideways');
   for (const e of s.querySelectorAll('.dn-body *, .dn-top *, .dn-notes *, .dn-strip *')) { const r = e.getBoundingClientRect(); if (r.width && !e.closest('.dn-sting') && (r.right > innerWidth + 1 || r.left < -1)) out.push('off the side: ' + e.className + ' ' + e.textContent.slice(0, 30)); if (e.childElementCount === 0 && e.textContent.trim() && parseFloat(getComputedStyle(e).fontSize) < (phone ? 11 : unit * 20.9)) out.push('too small: ' + e.textContent.slice(0, 30)); }
   for (const e of s.querySelectorAll('.dn-strip span, .dn-strip em, .dn-top *, .dn-l3 *, .dn-fr-t *')) if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') out.push('cut off: ' + e.textContent.slice(0, 40));
-  if (phone) { for (const r of box('.dn-tool')) if (r.height < 43.9 || r.width < 43.9) out.push('a button too small to tap: ' + Math.round(r.width) + ' by ' + Math.round(r.height)); }
+  for (const r of box('.dn-tool')) if (r.height < 43.9 || r.width < 43.9) out.push('a button too small to press: ' + Math.round(r.width) + ' by ' + Math.round(r.height));
   if (!phone) {
     const floor = Math.min(...[...box('.dn-strip'), ...box('.dn-tick'), ...box('.dn-l3')].map((r) => r.top)), main = [...box('.dn-main'), ...box('.dn-side'), ...box('.dn-cen'), ...box('.dn-fcard'), ...box('.dn-fr-t'), ...box('.dn-fr-art'), ...box('.dn-full')];
     for (const r of main) if (r.bottom > floor + 1) out.push('covers the bottom bars by ' + Math.round((r.bottom - floor) / unit)); for (const r of box('.dn-notes p')) if (r.bottom > floor + 1 || main.some((m) => m.bottom > r.top && m.right > r.left && m.left < r.right)) out.push('a notice covers something');
@@ -131,6 +131,22 @@ test('nothing private is read or shown: not a board, queue, note or rank kept in
   for (const to of ['draft-night', 'draft-night/recaps/0008', 'draft-night/controls', 'draft-night/viewer-link', 'draft-night/watch/1-09']) { await D.to(to); await D.run(1500); assert.doesNotMatch(await P.evaluate(() => document.documentElement.outerHTML), /PRIVATEWORD/, to); }
   await P.evaluate(() => { window.__read = []; }); await P.keyboard.press('ArrowRight'); for (let i = 0; i < 12; i++) await D.run(12000); assert.doesNotMatch(await D.text(), /PRIVATEWORD|@|my board|my queue|my notes?|your (board|queue|rank|notes?)/i);
   assert.deepEqual([...new Set(await P.evaluate(() => window.__read))].filter((k) => /board|queue|note|rank|mock|target|watch(?!er)|contact/i.test(k)), [], 'the show never opens them');
+}));
+
+test('the buttons on the TV are at least 44 px at every width, in one row inside the top bar, and cover nothing', { skip: !tools }, () => site(async ({ open }) => {
+  const bad = [];
+  for (const [width, height] of [[761, 1000], [900, 700], [1024, 768], [1280, 720], [1440, 900], [1920, 1080], [3840, 2160]]) for (const route of ['watch/1-12/60', 'watch/end', 'watch/connection', 'watch/fast', 'watch/order']) {
+    const D = await open('draft-night/' + route, { signIn: CM, width, height }); await D.run(1500); await D.page.mouse.move(width / 2, height / 2); await D.run(400); await D.settleMotion();
+    bad.push(...(await D.page.evaluate(() => {
+      const s = document.querySelector('.is-tv .dn-stage'), all = (q) => [...s.querySelectorAll(q)].filter((e) => e.getClientRects().length), tools = all('.dn-tool'), bar = s.querySelector('.dn-top').getBoundingClientRect(), out = []; if (tools.length < 2) out.push('no buttons');
+      if (getComputedStyle(s.querySelector('.dn-tools')).opacity !== '1') out.push('not showing'); if (new Set(tools.map((e) => Math.round(e.getBoundingClientRect().top))).size !== 1) out.push('more than one row');
+      const others = [...all('.dn-top > :not(.dn-tools)'), ...all('.dn-behind, .dn-band, .dn-notes p, .dn-strip, .dn-tick, .dn-body *').filter((e) => e.childElementCount === 0 || e.matches('p, .dn-strip, .dn-band'))];
+      for (const e of tools) { const r = e.getBoundingClientRect(), what = e.textContent; if (r.height < 43.9 || r.width < 43.9) out.push(`${what} is ${Math.round(r.width)} by ${Math.round(r.height)}`); if (e.scrollWidth > e.clientWidth + 1 || r.height > Math.max(48, innerWidth / 38)) out.push(what + ' wraps or is cut off'); if (r.top < bar.top - 0.5 || r.bottom > bar.bottom + 0.5) out.push(what + ' leaves the bar');
+        for (const o of others) { const x = o.getBoundingClientRect(); if (x.width && x.right > r.left + 0.5 && x.left < r.right - 0.5 && x.bottom > r.top + 0.5 && x.top < r.bottom - 0.5) out.push(`${what} covers ${o.className || o.tagName} ${o.textContent.slice(0, 20)}`); } }
+      return out;
+    })).map((x) => `${width} ${route}: ${x}`)); if (route === 'watch/1-12/60' || route === 'watch/order') await D.shot(`buttons_${route.split('/')[1]}_${width}`); await D.page.close();
+  }
+  assert.deepEqual(bad, []);
 }));
 
 test('keyboard and screen reader: space, arrows, Tab, a visible ring, and no commissioner control on the TV', { skip: !tools }, () => site(async ({ open }) => {
