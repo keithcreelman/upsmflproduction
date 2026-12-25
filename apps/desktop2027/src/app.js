@@ -38,12 +38,14 @@ import { statisticsScreen } from './screens/statistics.js';
 import { playersScreen } from './screens/players.js';
 import { frontOfficeScreen } from './screens/front_office.js';
 import { playerScreen } from './components/player/profile.js';
-import { LEAGUE as LOCAL_STANDINGS } from './data/league_now.js';
+import { LEAGUE as LOCAL_STANDINGS, setLeague } from './data/league_now.js';
 import { createRefresh } from './live/refresh.js';
 import { openSiteSearch } from './components/player/search.js';
 import { sitePages } from './data/site_pages.js';
 import { openSignIn, sessionLine } from './components/league/sign_in.js';
 import { leagueCount } from './data/alerts_league.js';
+import { leagueMarkers } from './components/header/league_markers.js';
+import { createLiveCalendar } from './data/live_calendar.js';
 import { homeFacts } from './components/home/home_league.js';
 import { AlertsPanel as LeagueAlerts, alertsFor } from './components/home/alert_list.js';
 import { Page } from './screens/shared.js';
@@ -183,8 +185,7 @@ function reportIssue(opener) {
 
 function renderChrome() {
   const sc = S.scenario();
-  const markers = {}; for (const [k, v] of Object.entries(LOCAL_STANDINGS?{}:sc.markers)) markers[k] = v;
-  const v = viewer(), out = v.mode === 'out' || v.mode === 'guest';
+  const v = viewer(), out = v.mode === 'out' || v.mode === 'guest', markers = LOCAL_STANDINGS ? leagueMarkers(LOCAL_STANDINGS, out ? null : mine().id) : { ...sc.markers };
   // signed out on the connected site with no team chosen, the header is the approved short one; a copy nobody can sign in to keeps its pages in reach
   renderHeader(els.bar, { out: out ? { checking: v.checking } : null, destinations: v.mode === 'out' && live.connected ? [] : DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', markers, utilities: UTILITIES, franchise: mine(), alerts: LOCAL_STANDINGS?leagueCount(alertsFor(LOCAL_STANDINGS,mine().id)):S.alertsHeader(), commissioner: LOCAL_STANDINGS?(isCommissioner()?{n:itemsNow().length}:null):current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
     alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct') });
@@ -194,7 +195,10 @@ function renderChrome() {
   if (had) (bandHost.querySelector(`[data-key="${had}"]`) || els.main).focus({ preventScroll: true });
   els.footer.replaceChildren(Footer({ build: state.build, messageCount: getMessages().length, onMessages: openMessages, onReport: reportIssue }));
 }
-const refresh = createRefresh({ live, onChange: () => { if (!current.screen) return; if (document.querySelector('.udlg-layer')) drawRibbon(); whenDialogsClose(render); } });
+// the league's own dates and MFL's trade lock, read again as the pages are, so no page rests on the day this copy was made
+const dates = createLiveCalendar({ read: live.connected ? (season) => live.session.phone.read('/api/league-events', { season, from: 'all', limit: 50 }).then((r) => (r?.status === 200 ? r.body : null)) : null,
+  onNew: () => { setLeague(dates.on(LOCAL_STANDINGS)); if (current.screen) whenDialogsClose(render); } });
+const refresh = createRefresh({ live, put: (next) => { setLeague(dates.on(next)); dates.ask(next.season); }, onChange: () => { if (!current.screen) return; if (document.querySelector('.udlg-layer')) drawRibbon(); whenDialogsClose(render); } });
 function drawRibbon() { els.ribbon.replaceChildren(Ribbon({ tier: current.screen.tier, now: refresh.current(), onRefresh: () => refresh.run({ force: true }) })); }
 const focusKey = (el) => (el && (el.id || (el.dataset && (el.dataset.fk || el.dataset.key)))) || null;
 function renderScreen() {
