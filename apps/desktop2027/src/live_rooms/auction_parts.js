@@ -24,7 +24,9 @@ export const isMflTime=p=>p?.clock==='mfl';
 /** The heading for the times in view: who they come from. When both kinds are there, each estimate is marked on its own row. */
 export const closesHead=list=>({label:'Closes in',sub:!list.some(isMflTime)?'estimate':list.every(isMflTime)?'MFL’s time':'MFL’s time or estimate'});
 export const CLOSING='Closing now, checking with MFL';
-export const closesNote=c=>(c.model.board.open.some(isMflTime)?'Closing times are MFL’s own. One marked estimate is the league’s: ':'Closing times are estimates: ')+c.rules.clock/3600000+' hours after the leader last changed. A raise that doesn’t change the leader doesn’t restart the clock. MFL closes the bidding.';
+/** Said by the clock itself, because the two rooms differ: MFL still takes a bid after the time shown until it records the win, and the replay has no MFL to ask. */
+export const afterClose=c=>c.live?'Bids are still taken after this time, until MFL records the win.':'In this replay, bids stop at this time.';
+export const closesNote=c=>(c.model.board.open.some(isMflTime)?'Closing times are MFL’s own. One marked estimate is the league’s: ':'Closing times are estimates: ')+c.rules.clock/3600000+' hours after the leader last changed. A raise that doesn’t change the leader doesn’t restart the clock. '+(c.live?'After that time bids are still taken until MFL records the win.':'In this replay no bids are taken after that time; in a live auction they are, until MFL records the win.');
 /** "≤ $8,000". Read out as "At most". */
 export const AtMost=value=>h('span',{class:'ar-most'},h('span',{'aria-hidden':'true'},'≤ '),h('span',{class:'sr-only'},'At most '),moneyExact(value));
 /** Whose figure the maximum is. The 2026 record isn't MFL's own money check, and even a live figure is only what this page knows until the server checks the bid. */
@@ -61,7 +63,7 @@ const cell=(label,value,note,cls)=>h('div',{class:cls??null},h('small',null,labe
 const Most=f=>!f.id?'No player':!f.known?'Not verified':f.most.code?'None now':AtMost(f.most.most);
 export function Band(c){
  const f=bandFacts(c),m=c.model,w=m.window,p=f.next,standing=p?m.status(p):null;
- const first=h('div',{class:'ar-next'},h('small',null,'Bidding closes next, '+(isMflTime(p)?'MFL’s time ':'estimate '),h('span',{class:'ar-chip'},'Pinned while you scroll')),p?h('div',{class:'ar-next-in'},h('strong',{class:'ar-clock'},shortSpan(p.closesAt-m.now)),h('span',null,h('b',null,c.nameOf(p.playerId)),' ',h('span',{class:'ar-ps'},c.placeOf(p.playerId)),h('span',{class:'ar-under'},'Current bid ',moneyExact(p.price),' · ',standing==='Leading'?'Leading':fname(p.leader)))):h('strong',{class:'ar-figure'},f.open?'Waiting for MFL':'None open'));
+ const first=h('div',{class:'ar-next'},h('small',null,'Bidding closes next, '+(isMflTime(p)?'MFL’s time ':'estimate '),h('span',{class:'ar-chip'},'Pinned while you scroll')),p?h('div',{class:'ar-next-in'},h('strong',{class:'ar-clock'},shortSpan(p.closesAt-m.now)),h('span',null,h('b',null,c.nameOf(p.playerId)),' ',h('span',{class:'ar-ps'},c.placeOf(p.playerId)),h('span',{class:'ar-under'},'Current bid ',moneyExact(p.price),' · ',standing==='Leading'?'Leading':fname(p.leader)))):h('strong',{class:'ar-figure'},f.open?'Waiting for MFL':'None open'),f.open?h('span',{class:'ar-under ar-after'},afterClose(c)):null);
  const cells=[first,cell('Active auctions',String(f.open),'Leading '+f.leading+' · Outbid '+f.outbid)];
  if(c.faa)cells.push(cell('Players won so far',String(f.won),'since '+dayAndTime(m.event.opensAt)),cell('Nominations today',f.nominate.value,f.nominate.note),
   cell('Maximum bid'+(f.id?' · '+c.nameOf(f.id):''),Most(f),f.known&&!f.most.code?[h('b',{class:'ar-upper'},'upper bound'),' · '+mostBasis(c)]:f.id?(f.known?'see why under Maximum bid':'something isn’t confirmed'):'choose one below'));
@@ -103,11 +105,19 @@ const least=label=>[label,' ',h('b',{class:'ar-least'},'at least')];
 /** How the maximum is made up, as lines that add up to it. */
 export function MaximumLines(c,id){
  const x=maximumParts(c.model,id,c.who),less=v=>v?'−'+moneyExact(v):moneyExact(0);if(!x)return null;
- return h('dl',{class:'ar-kv'},line(c.season+' cap ceiling',moneyExact(x.limit)),line(least('Current cap commitments'),less(x.spent),'Roster salaries and adjustments. Injured reserve counts half; taxi counts nothing.'),
+ return [h('dl',{class:'ar-kv'},line(c.season+' cap ceiling',moneyExact(x.limit)),line(least('Current cap commitments'),less(x.spent),'Roster salaries and adjustments. Injured reserve counts half; taxi counts nothing.'),
   line(least('Private maximum commitments'),less(x.held),x.heldOn?heldBasis(x.heldOn,x.heldAtPrice,c.live,c.season):'You lead nobody else'),
   line('Required roster reserves',less(x.reserve),x.keep?moneyExact(c.rules.reserve)+' for each of '+plural(x.keep,'spot')+' still owed after him':'No spot is still owed after him'),
   line('Remaining roster requirements',x.needs?x.needs+' open':'Lineup can be filled',c.rules.rosterLeast+' players at the close'),line('Effect of getting him','',x.effect),
-  h('div',{class:'is-total'},h('dt',null,'Maximum bid'),h('dd',null,AtMost(x.most))));
+  h('div',{class:'is-total'},h('dt',null,'Maximum bid'),h('dd',null,AtMost(x.most)))),WhatIf(c,id)];
+}
+/**
+ * The owner's own what-if, kept apart from the rule: 27 sets the maximum, a larger roster never does. It opens on 27 and says so in words, with no second figure
+ * until the owner picks one.
+ */
+function WhatIf(c,id){
+ const least=c.rules.rosterLeast,text=h('p',{class:'muted cap',role:'status'}),tell=()=>{const to=c.room.whatIf,m=to?c.mostFor(id,to):null;text.replaceChildren(!m?least+' players at the close is the rule, and it sets your maximum.':m.code||!m.known?m.why:h('span',null,'For '+to+' players, '+moneyExact(m.reserve)+' would be kept back, which leaves at most '+moneyExact(m.most)+' for him. Only a what-if: your maximum stays as above.'));};tell();
+ return h('div',{class:'ar-whatif'},h('label',{class:'fo-field'},'My own what-if roster',h('select',{class:'field','data-fk':'whatif:'+id,'data-no-record':'',on:{change:e=>{c.room.whatIf=Number(e.target.value)||null;tell();}}},[['',least+' (the rule)'],...Array.from({length:c.rules.rosterMost-least},(_,i)=>[least+1+i,least+1+i+' players'])].map(([v,t])=>h('option',{value:v,selected:v===(c.room.whatIf??'')},t)))),text);
 }
 export const HOLD_RULE='Your private maximum counts in full on every auction where you’re Leading. It’s released when you’re outbid or the auction resolves, and a raise replaces it rather than adding to it.';
 export function MaximumCard(c){
@@ -124,7 +134,7 @@ export function OutbidTable(c){
 /** The room this team takes into the Free Agent Auction. The replay has that auction's own record, so it can say what it came to; a live auction has no salaries to work it out from. */
 function openingRoom(c){
  const label='Projected '+c.season+' room at the Free Agent Auction opening',x=c.live?null:roomAtOpening(c.data,c.team,c.who);
- if(c.live)return line(label,muted('Not available'),'It needs every salary on your roster, and the server doesn’t read those until that auction opens.');
+ if(c.live)return line(label,muted('Not available'),'Salaries aren’t read during the Expired Rookie Auction, so this can’t be worked out until the Free Agent Auction opens.');
  if(!x||x.room===null)return line(label,muted('Not available'),'A salary on your roster that day isn’t on record.');
  return line(label,x.room<0?moneyExact(-x.room)+' over the cap':AtMost(x.room),'What the '+c.season+' record shows for '+dayAndTime(x.at)+', with your wins here and every move after them. Nobody knew it at this point in the replay.'+(c.room.practice?' Your practice isn’t in it.':''));
 }

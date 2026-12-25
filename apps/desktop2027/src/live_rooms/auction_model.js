@@ -88,11 +88,12 @@ function noRaise(stand,rules){
 }
 /** A salary that isn't on record is never counted as nothing: there is no maximum until it is, and the page says whose it is. */
 const missingSalary=(room,who)=>{const names=(room.unpriced??[]).map(id=>who.get(id)?.name??'a player whose name isn’t listed');return (names.length?'No salary on record for '+names.join(', '):'A salary on your roster isn’t on record')+', so your maximum can’t be worked out.';};
-/** The most this team can bid on this player. The expired rookie auction has no cap ceiling, roster limit or money kept back, so there is no figure for it. */
-export function mostOn(room,player,who){
+/** The most this team can bid on this player. The expired rookie auction has no cap ceiling, roster limit or money kept back, so there is no figure for it.
+ *  to: a larger roster the owner is thinking about. Never given for the maximum itself, only for the what-if inside its details. */
+export function mostOn(room,player,who,to){
  if(room.event.id==='era'||!room.me)return null;if(!room.me.stand)return {known:false,code:'unknown',why:'Your room can’t be confirmed right now.',warn:null};
  if(room.me.stand.salary===null)return {known:false,code:'unknown',why:missingSalary(room,who),warn:null};
- const held=room.mine.get(player),p=room.board.byPlayer.get(player),leads=!!p&&p.wonAt===null&&room.status(p)==='Leading',most=mostFor(room.me.stand,{pos:who.get(player)?.pos??null,leads,current:leads?held?.leading?held.max:p.price:0});
+ const held=room.mine.get(player),p=room.board.byPlayer.get(player),leads=!!p&&p.wonAt===null&&room.status(p)==='Leading',most=mostFor(room.me.stand,{pos:who.get(player)?.pos??null,leads,current:leads?held?.leading?held.max:p.price:0,to});
  const no=leads&&most.known&&!most.code?noRaise(room.me.stand,room.rules):null;
  return no?{...most,...no,most:0,keep:null,reserve:null,warn:null}:most;
 }

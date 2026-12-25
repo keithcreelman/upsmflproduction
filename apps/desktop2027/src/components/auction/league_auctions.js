@@ -4,8 +4,7 @@ import {DataTable} from '../table/table.js';
 import {FranchiseCell,PositionChip} from '../cell/cell.js';
 import {Money} from '../money/money.js';
 import {StatePanel} from '../state/state.js';
-import {Identity} from '../identity/identity.js';
-import {PageHead,SectionTabs,sectionFrom,sectionHref} from '../kit/kit.js';
+import {sectionFrom,sectionHref,keepView} from '../kit/kit.js';
 import {toggles} from '../player/browse.js';
 import {openPlayerProfile} from '../player/profile.js';
 import {Note} from '../../screens/shared.js';
@@ -14,7 +13,10 @@ import {playerIndex,contractText,searchKey} from '../../data/player_index.js';
 import {NEXT_SEASON_LEAVES_OUT} from '../../data/cap_room.js';
 import {POSITIONS,dateLabel,snapshotDateLabel,weekdayDateLabel,plural,isAmount,moneyExact} from '../../format/index.js';
 import {EVENT_NAMES,whenLabel} from '../standings/calendar_verified.js';
-import {AuctionHead} from './auction_head.js';
+import {AuctionHead,EVENTS,eventSlug,eventInAddress,momentInAddress} from './auction_head.js';
+import {History} from './auction_history_page.js';
+import {ROOMS_REPLAY} from '../../data/live_rooms_replay.js';
+import {todayOr} from '../../data/today.js';
 import {AuctionRoom} from '../../live_rooms/auction_room.js';
 import {ComingUp,NextSpots} from '../../live_rooms/coming_up.js';
 import {AUCTIONS,auctionWins,totals,byTeam,byPosition,byDay,teamStanding} from './auction_model.js';
@@ -37,8 +39,7 @@ function bar(value,max){
  svg.append(line);return svg;
 }
 // Which auction the results pages show, kept while moving between them.
-let kind=AUCTIONS[0].kind,event='faa',redraw=()=>{};
-const eventSwitch=()=>toggles('Auction',AUCTIONS.map(a=>[a.kind,a.name]),kind,v=>{kind=v;redraw();}).node;
+let kind=AUCTIONS[0].kind,event=null,redraw=()=>{};
 const playerCell=(r,snapshot)=>h('span',{class:'dr-player'},r.pos?PositionChip(r.pos):null,r.player?h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>openPlayerProfile(r.playerId,e.currentTarget,{snapshot})}},r.name??'Name not listed'):r.name??'Name not listed');
 const nowCell=r=>!r.player?none('Not listed'):!r.player.franchiseId?none('Free agent'):r.player.franchiseId===r.franchiseId?'Same team':team(r.player.franchiseId);
 const contractCell=r=>r.player?.franchiseId?contractText(r.player.contract):none('None');
@@ -105,17 +106,26 @@ const VIEW={'My results':MyResults,'League results':LeagueResults,'Auction summa
 const RESULTS=Object.keys(VIEW);
 /** The section in the address. "results" is where the Results tab is spelled out in full. */
 const here=()=>/^#\/auctions\/results\b/i.test(location.hash)?RESULTS[0]:sectionFrom(AUCTION_SECTIONS);
+/** The auction that is open today, and the one that opens next, by the league calendar. */
+export function eventsNow(snapshot){
+ const today=todayOr(snapshot.snapshotDate),rows=EVENTS.flatMap(e=>(snapshot.calendar?.rows??[]).filter(r=>r.key===e.key&&r.start).map(r=>({...e,start:r.start,end:r.end})));
+ return {running:rows.find(r=>r.start<=today&&r.end&&r.end>=today)??null,next:rows.filter(r=>r.start>today).sort((a,b)=>a.start.localeCompare(b.start))[0]??null};
+}
 export function LeagueAuctions({snapshot,franchise}){
- const section=here(),tab=RESULTS.includes(section)?'Results':section,index=playerIndex(snapshot),panel=h('div',{class:'dr-view ar-panel'}),top=h('div',null);
+ const section=here(),tab=RESULTS.includes(section)?'Results':section,index=playerIndex(snapshot),panel=h('div',{class:'dr-view ar-panel'}),top=h('div',null),now=eventsNow(snapshot);
+ let moment=momentInAddress();event=eventInAddress()??event??(section==='History'?now.next?.id:null)??'faa';
  redraw=()=>{
-  const kept=top.contains(document.activeElement)?document.activeElement.dataset.fk:null,season=tab==='Prepare'?snapshot.season+1:snapshot.season;
-  const head=AuctionHead({snapshot,tab,event:event,season,choose:id=>{event=id;redraw();}});top.replaceChildren(head.node);
+  const kept=top.contains(document.activeElement)?document.activeElement.dataset.fk:null,season=tab==='Prepare'||tab==='History'?snapshot.season+1:snapshot.season;
+  keepView('auctions',section,eventSlug(event));
+  const head=AuctionHead({snapshot,tab,event,season,choose:id=>{event=id;redraw();}});top.replaceChildren(head.node);
   kind=event==='faa'?AUCTIONS[0].kind:AUCTIONS[1].kind;
   if(kept)top.querySelector('[data-fk="'+kept+'"]')?.focus({preventScroll:true});
+  const wins=k=>auctionWins(snapshot.transactions,index,k);
   if(section==='Prepare')return panel.replaceChildren(...Prepare(snapshot,franchise.id));
-  if(section==='Room')return panel.replaceChildren(...AuctionRoom(snapshot,franchise.id,{event,head}));
-  const wins=auctionWins(snapshot.transactions,index,kind);
-  panel.replaceChildren(...[...(wins.length?VIEW[section](snapshot,franchise.id,wins):[empty()])].filter(Boolean));
+  if(section==='Room'){const at=moment;moment=null;return panel.replaceChildren(...AuctionRoom(snapshot,franchise.id,{event,head,moment:at}));}
+  if(section==='History'){if(!now.running)head.say('Off-season · no auction is running','off');return panel.replaceChildren(...History({snapshot,wins:{faa:wins(AUCTIONS[0].kind),era:wins(AUCTIONS[1].kind)},replay:ROOMS_REPLAY,...now}));}
+  const rows=wins(kind);
+  panel.replaceChildren(...[...(rows.length?VIEW[section](snapshot,franchise.id,rows):[empty()])].filter(Boolean));
  };
  redraw();
  return h('div',{class:'pg research-page dr-page au-league ar-page'},top,panel);

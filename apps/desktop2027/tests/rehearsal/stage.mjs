@@ -33,7 +33,7 @@ export default {async fetch(request,env){
   activeSeason:async()=>({ok:true,season:'${YEAR}'}),
   signedIn:async()=>as?{league:env.LEAGUE_ID,season:'${YEAR}',fid:as}:{refusal:{http:401,body:{ok:false,status:'refused',reason:'unauthenticated',message:'Sign in to MFL to see this.'}}},
   mfl:(season,type,params)=>mfl('read',{type,params,season}),
-  ownPage:async who=>{const p=await mfl('ownPage',{team:who.fid});return {...p,maximums:new Map(p.maximums)};},
+  ownPage:async who=>{const p=await mfl('ownPage',{team:who.fid});return {...p,maximums:new Map(p.maximums),timeLeft:p.timeLeft?new Map(p.timeLeft):null};},
   send:r=>mfl('send',{request:r})});
  return Response.json(out.body,{status:out.http,headers:{'Cache-Control':'no-store'}});
 }};`;
@@ -55,7 +55,7 @@ export async function setStage({event,seed=1,league={},rate=10,startAt}){
    if(m.op==='read'&&readHolds.length&&readHolds[0].type===m.type)await readHolds.shift().fn();
    if(m.op==='read')return Response.json(await mfl.read(m.type,m.params,m.season));
    if(m.op==='copy')return Response.json(m.key==='snapshots/'+COPY_DAY+'/rosters.json'?{text:JSON.stringify({version:'1.0',rosters:{franchise:TEAMS.map((id,i)=>({id,player:[{id:String(99001+i),status:'ROSTER',salary:'1000',contractStatus:'Vet-FAA',contractYear:'1'},...ending.filter(x=>x.team===id).map(x=>({id:x.player,status:'ROSTER',salary:'1000',contractStatus:x.status,contractYear:String(x.years)}))]}))}}),of:{season:String(YEAR-1),mfl_league_id:LEAGUE},at:COPY_DAY+'T09:05:20Z'}:null);
-   if(m.op==='ownPage'){const p=await mfl.ownPage(m.team);return Response.json({...p,maximums:[...p.maximums]});}
+   if(m.op==='ownPage'){const p=await mfl.ownPage(m.team);return Response.json({...p,maximums:[...p.maximums],timeLeft:p.timeLeft instanceof Map?[...p.timeLeft]:null});}
    if(m.op==='send'){const r=m.request;sends.push({at:clock.at,...r});if(holds.length)await holds.shift()(r);return Response.json(await mfl.send(r));}
   }catch{/* no answer */}
   return new Response('',{status:599});
@@ -116,7 +116,7 @@ export const ROOMS_SERVER={practice:true,pace:${rate},sendMs:${75000/rate},leagu
   const d={team,width,context,page:null,async show(){
    const p=d.page=await context.newPage();p.on('pageerror',e=>odd.push(team+': '+e.message));p.on('request',r=>{if(r.method()==='POST'&&/\/requests$/.test(r.url()))asked.push({team,id:JSON.parse(r.postData()).id,player:JSON.parse(r.postData()).player});if(!r.url().startsWith(base+'/')&&!r.url().startsWith('data:'))odd.push(team+' asked '+r.url());});
    await p.goto(base+'/#/'+(event==='draft'?'rookie-draft/draft-room':'auctions/room'));if(event==='era'){await p.waitForSelector('[data-fk="lr-event:era"]');await p.click('[data-fk="lr-event:era"]');}
-   await p.waitForSelector('.lr-pin-in');return p;}};
+   await p.waitForSelector(event==='draft'?'.lr-pin-in':'.ar-band');return p;}};
   await d.show();return d;
  }
  const api=async(team,method,where,body)=>{const r=await mf.dispatchFetch('http://rooms.invalid/api/rooms/'+where,{method,body:body?JSON.stringify(body):undefined,headers:{'x-now':String(clock.at),'x-rate':String(rate),'x-team':team}});return {status:r.status,body:await r.json()};};

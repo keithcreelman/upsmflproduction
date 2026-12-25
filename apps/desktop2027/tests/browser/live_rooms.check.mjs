@@ -28,11 +28,11 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
  try{
   browser=await tools.pw.chromium.launch();
   await Promise.all([[1440,'light'],[375,'dark'],[320,'light']].map(async([w,theme])=>{
-   const p=await open(w,'auctions/room',theme);await p.selectOption('#lr-day',{index:3});for(const v of ['open','results','teams','activity']){await p.click('[data-fk="lr-view:'+v+'"]');await look(p,v);}
+   const p=await open(w,'auctions/room',theme);await p.selectOption('#lr-day',{index:3});for(const v of ['open','results','activity']){await p.click('[data-fk="lr-view:'+v+'"]');await look(p,v);}
    // Aug 2, 2026, 8 AM: two teams over by that morning's salaries and one that would be if it won everyone it leads. Nothing here says so about another team
-   const late=await p.locator('#lr-day option').evaluateAll(l=>l.find(o=>Number(o.value)===Date.UTC(2026,7,2,12))?.value);assert.ok(late);await p.selectOption('#lr-day',late);await p.click('[data-fk="lr-view:teams"]');await look(p,'over the cap');
+   const late=await p.locator('#lr-day option').evaluateAll(l=>l.find(o=>Number(o.value)===Date.UTC(2026,7,2,12))?.value);assert.ok(late);await p.selectOption('#lr-day',late);await p.click('[data-fk="lr-view:open"]');await look(p,'late in the auction');
    // No team's money but its own (AV1-Q2): the league-wide table has only what everyone can see. A team over the cap reads it in its own maximum, below.
-   const teams=await p.locator('.lr-teams').innerText();assert.doesNotMatch(teams,/300,000|Room left|over the cap|salary/i);assert.doesNotMatch(teams,/Not valid/i,'the 2026 record never calls a real team’s auction not valid');
+   const teams=await p.locator('.ar-track').innerText();assert.doesNotMatch(teams,/300,000|Room left|over the cap|salary/i);assert.doesNotMatch(teams,/Not valid/i,'the 2026 record never calls a real team’s auction not valid');
    await p.click('[data-fk="lr-event:era"]');await p.selectOption('#lr-day',{index:2});await look(p,'expired rookies');await p.close();
    const d=await open(w,'rookie-draft/draft-room',theme);await d.selectOption('#lr-day',{index:3});for(const v of ['board','players','list','activity']){await d.click('[data-fk="lr-dview:'+v+'"]');await look(d,v);}await d.close();
   }));
@@ -51,7 +51,7 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
   await p.selectOption('#lr-answer','refused');assert.match(await bid('Alex Wright',3000,'Submit practice bid'),/not changed/);
   await p.selectOption('#lr-answer','lost');assert.match(await bid('Derwin James',4000,'Submit practice bid'),/not confirmed/);assert.match(await p.locator('.lr-pin').innerText(),/Not verified/);assert.match(await p.locator('.lr-board tr',{hasText:'Derwin James'}).innerText(),/Practice[\s\S]*Not confirmed/);
   // It never arrived, but it holds money and a spot: the bar, the money panel and the team row all say Practice.
-  assert.match(await p.locator('.lr-pin').innerText(),/Practice numbers, not 2026/);assert.match(await p.locator('.ar-maximum').innerText(),/Practice/);await p.click('[data-fk="lr-view:teams"]');assert.match(await p.locator('.lr-teams tr',{hasText:'L.A. Looks'}).innerText(),/Practice/);await p.click('[data-fk="lr-view:open"]');
+  assert.match(await p.locator('.lr-pin').innerText(),/Practice numbers, not 2026/);assert.match(await p.locator('.ar-maximum').innerText(),/Practice/);await p.click('[data-fk="lr-view:open"]');assert.match(await p.locator('.ar-track tr',{hasText:'L.A. Looks'}).innerText(),/Practice/);await p.click('[data-fk="lr-view:open"]');
   await checkTwice(p);assert.doesNotMatch(await p.locator('.lr-pin').innerText(),/Not verified/);
   // A bid stuck on the way: checking MFL doesn't free its money, stopping it does.
   await p.selectOption('#lr-answer','stuck');await p.click('[aria-label="Bid on Derwin James"]');await p.fill('#lr-amount','4000');await box(p).getByRole('button',{name:'Submit practice bid'}).click();await p.waitForFunction(()=>/not confirmed/i.test([...document.querySelectorAll('dialog,[role=dialog]')].at(-1)?.innerText??''));await p.keyboard.press('Escape');
@@ -69,10 +69,10 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
   await p.click('[data-fk="lr-view:results"]');const won=await p.locator('.lr-main tbody tr').evaluateAll(rows=>rows.map(r=>r.innerText)),eckley=won.filter(t=>/Ryan Eckley/.test(t));assert.equal(eckley.length,1);assert.match(eckley[0],/Practice/);assert.ok(won.length>10);assert.deepEqual(won.filter(t=>/Practice/.test(t)),eckley);assert.match(await said(p,'.lr-work [role=status]'),/1 from practice, not 2026/);
   assert.match(await said(p,'.lr-notices'),/Practice: (You won Ryan Eckley|Ryan Eckley went to|You were outbid on Ryan Eckley)/);assert.match(await said(p,'.lr-pin'),/Practice numbers, not 2026/);
   await p.click('[data-fk="lr-view:activity"]');const feed=await p.locator('.lr-feed li').evaluateAll(rows=>rows.map(r=>r.innerText));assert.ok(feed.some(t=>/Ryan Eckley/.test(t)));for(const t of feed)assert.equal(/Practice/.test(t),/Ryan Eckley/.test(t),t);
-  await p.click('[data-fk="lr-view:teams"]');assert.match(await p.locator('.lr-teams tr',{hasText:'L.A. Looks'}).innerText(),/Practice/);
+  await p.click('[data-fk="lr-view:open"]');assert.match(await p.locator('.ar-track tr',{hasText:'L.A. Looks'}).innerText(),/Practice/);
   // Off: nothing of it is left, in any view. The only word left is the switch itself.
   await p.uncheck('#lr-practice');assert.equal(await said(p,'.lr-badge'),'Replay of 2026');
-  for(const v of ['open','results','teams','activity']){await p.click('[data-fk="lr-view:'+v+'"]');const t=await said(p,'.lr-room');assert.deepEqual(t.match(/practice[^\n]*/gi),['Practice bids'],v);}
+  for(const v of ['open','results','activity']){await p.click('[data-fk="lr-view:'+v+'"]');const t=await said(p,'.lr-room');assert.deepEqual(t.match(/practice[^\n]*/gi),['Practice bids'],v);}
   await p.close();
   // The draft stops for this team in practice; only an eligible, untaken player can be picked; the board shows the pick once it is confirmed.
   const d=await open(1440,'rookie-draft/draft-room');await d.check('#lr-practice');await d.selectOption('#lr-day',{index:3});await d.selectOption('#lr-speed','2m');await d.click('[data-fk="replay-play"]');await d.waitForFunction(()=>document.querySelector('.lr-pin-draft.is-turn')&&/on the clock at 3\.08/.test(document.querySelector('.lr-notices').innerText),null,{timeout:60000});
