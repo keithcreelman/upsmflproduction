@@ -22,8 +22,10 @@ const cssOnce=t=>t.replace(/\\([0-9a-f]{1,6})\s?/gi,(_,d)=>char(d,16));
 /** Escapes, entities and URL encoding undone (also one inside another), then no accents, wide letters, emoji or invisible marks. Capitals are kept for now. */
 function decoded(t,css){
  for(let i=0;i<5;i++){const next=once(css?cssOnce(t):t);if(next===t)break;t=next;}
- return t.normalize('NFKD').replace(/[\p{M}\p{Cf}\p{Extended_Pictographic}\0]/gu,'');
+ return t.normalize('NFKD').replace(/[\p{M}\p{Cf}\p{Extended_Pictographic}\0]/gu,'').replace(/[\u0370-\u052f]/g,c=>TWINS.get(c)??c);
 }
+// Letters of other alphabets that look the same as ours on a screen, small and capital.
+const TWINS=new Map([['аеорсухіјѕһԁԛԝкмтвнӏ','aeopcyxijshdqwkmtbhl'],['АВЕКМНОРСТУХІЈЅԚԜ','ABEKMHOPCTYXIJSQW'],['αοριυκτνεχ','aopiuktvex'],['ΑΒΕΖΗΙΚΜΝΟΡΤΥΧ','ABEZHIKMNOPTYX']].flatMap(([theirs,ours])=>[...theirs].map((c,i)=>[c,ours[i]])));
 const squash=t=>t.toLowerCase().replace(/[^a-z0-9]+/g,'');
 /** Words apart where a capital starts one inside a longer word: ownerTeamName is three words. */
 const apart=t=>t.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase();
@@ -45,12 +47,14 @@ function besidePicture(b){
  }
  return [...out,b.subarray(at)];
 }
+/** A text file with a few empty bytes put into it is still a text file: the rest reads as text, and at most one byte in ten is empty. */
+const stray=b=>{let n=0;for(const x of b)if(x===0)n++;return n*10<=b.length&&utf8(b)!==null;};
 /** -> { texts: read in full, raw: other bytes, where only a long run means anything } */
 function wordsIn(name,b){
- const wide=b[0]===0xff&&b[1]===0xfe?new TextDecoder('utf-16le').decode(b):b[0]===0xfe&&b[1]===0xff?new TextDecoder('utf-16be').decode(b):null,text=wide??(b.includes(0)?null:utf8(b));
+ const wide=b[0]===0xff&&b[1]===0xfe?new TextDecoder('utf-16le').decode(b):b[0]===0xfe&&b[1]===0xff?new TextDecoder('utf-16be').decode(b):null,text=wide??(b.includes(0)&&!stray(b)?null:utf8(b));
  if(text===null)return {texts:b.subarray(0,8).equals(PNG)?besidePicture(b).map(x=>utf8(x)??x.toString('latin1')).flatMap(t=>[t.replace(/\0/g,' '),t]).map(t=>decoded(t,false)):[],raw:b.toString('latin1')};
  const inside=[...text.matchAll(/;base64,([A-Za-z0-9+/=]{16,})/g)].map(m=>wordsIn('',Buffer.from(m[1],'base64')));   // a picture or a file written into a text file
- return {texts:[decoded(text,false),...(/\\[0-9a-f]/i.test(text)&&/\.(css|svg|html)$/.test(name)?[decoded(text,true)]:[]),...inside.flatMap(x=>x.texts)],raw:inside.map(x=>x.raw).join(' ')};
+ return {texts:[decoded(text,false),...(text.includes('\0')?[decoded(text.replace(/\0/g,' '),false)]:[]),...(/\\[0-9a-f]/i.test(text)&&/\.(css|svg|html)$/.test(name)?[decoded(text,true)]:[]),...inside.flatMap(x=>x.texts)],raw:inside.map(x=>x.raw).join(' ')};
 }
 
 // ---------- what to look for ----------

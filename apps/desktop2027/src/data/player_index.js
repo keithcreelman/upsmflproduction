@@ -11,6 +11,7 @@
 // A finished week whose scores for every player didn't load is `missing`: it is never ranked or averaged, and a player's own recorded score for it is in `later`.
 import {position,nflTeam,contractType,POSITIONS} from '../format/index.js';
 import {etDay} from '../live/when.js';
+import {listingOf} from '../live/listing.js';
 import {franchiseById} from './sim_franchises.js';
 import {hasSchedule,openWeek} from '../components/league/season_model.js';
 
@@ -49,6 +50,8 @@ export function readsOf(through,day,later=[]){
  for(const r of later){const d=etDay(r.readAt),last=out.at(-1);if(last?.day===d)last.to=r.week;else out.push({from:r.week,to:r.week,day:d});}
  return out;
 }
+/** His row on the injury list, with MFL's word read the one way every page and rule reads it. */
+const injuryRow=row=>{const status=listingOf(row?.status);return !row?null:status===row.status?row:{...row,status};};
 /** The oldest date among the parts a page calls "rosters and injuries", so a mixed update never reads newer than it is. */
 const oldest=s=>[s.rosters,s.injuries,s.contracts].map(x=>x?.snapshotDate).filter(Boolean).sort()[0]??s.snapshotDate??null;
 /** This week's projections, or null when the copy has none for the week being played. Never a finished week's. */
@@ -124,7 +127,7 @@ export function buildIndex(s,asked=RANK_BASIS){
    // Regular-season weeks with no score that the bye doesn't explain. Only said for players who have some scores, and never when a score falls in the listed
    // bye week: his listed team isn't the one he played that week for, so the count would be wrong.
    gaps:season.games&&(bye===null||bye>regularThrough||regular[bye-1]===null)?regular.filter((v,i)=>v===null&&i+1!==bye).length:null,
-   contract:contracts.get(id)||null,injury:injuries.get(id)||null,moves:Object.freeze((moves.get(id)||[]).slice().sort((a,b)=>b.at-a.at)),
+   contract:contracts.get(id)||null,injury:injuryRow(injuries.get(id)),moves:Object.freeze((moves.get(id)||[]).slice().sort((a,b)=>b.at-a.at)),
    pointsRank:null,ppgRank:null,finishes:null};
  };
  const players=[...(s.rosters?.rows||[]).map(r=>make(r,true)),...(s.market?.rows||[]).map(r=>make(r,false))];

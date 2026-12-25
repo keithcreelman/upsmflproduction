@@ -1,6 +1,7 @@
 // Checking one lineup, and the best legal one. Pure. The shared input (ctx) is described in lineup_rules.js.
 import { lockTime } from './league_clock.js';
 import { outViolation, noticeOf, listingRule } from './lineup_notice.js';
+import { listingOf } from './listing.js';
 import { CURRENT_RULES, groupOf, tally, bestSet, placeInSlots, mostFirst } from './lineup_core.js';
 
 const teamOf = (p) => String(p?.nflTeam ?? '').trim().toUpperCase();
@@ -9,13 +10,13 @@ export const startersOf = (slots) => Object.values(slots ?? {}).filter((id) => i
 const nameOf = (p, id) => p?.name ?? `Player ${id}`;
 
 /** MFL says out, or doubtful to play. Questionable is not: most of those players do play. Nor is a holdout: he never removes anyone, here or in a later week (lineup_weeks.js). */
-export const unlikelyToPlay = (status) => /^(out|doubtful|ir\b|pup|nfi|suspended|retired|covid)/i.test(status ?? '');
-const isDoubtful = (status) => /^doubtful/i.test(status ?? '');
+export const unlikelyToPlay = (status) => /^(out|doubtful|ir\b|pup|nfi|suspended|retired|covid)/i.test(listingOf(status) ?? '');
+const isDoubtful = (status) => listingOf(status) === 'Doubtful';
 /** Listed as not playing. Starting him is a lineup violation whatever happens (league rules, G3), so Optimal Lineup never does. A doubtful starter is one only if he then doesn't play,
  *  so a doubtful or questionable player competes on MFL's whole projection, with his listing shown beside his name. */
 export const listedOut = (status) => unlikelyToPlay(status) && !isDoubtful(status);
 /** The listing in words, to follow "listed". */
-export const listingText = (status) => (/^ir\b/i.test(status ?? '') ? 'on injured reserve' : /^holdout/i.test(status ?? '') ? 'as a holdout' : String(status ?? '').toLowerCase());
+export const listingText = (status) => { const s = listingOf(status) ?? ''; return /^IR/.test(s) ? 'on injured reserve' : s === 'Holdout' ? 'as a holdout' : s.toLowerCase(); };
 
 /**
  * Whether a player can still be moved this week. open: not started. bye: no game, so he can be benched but not started. locked: started.

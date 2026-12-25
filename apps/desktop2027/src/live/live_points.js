@@ -5,6 +5,7 @@
 //   noGame      his NFL team doesn't play this week            unknown  the answer doesn't say
 // How much of a projection is left is the phone app's own rule (live_scoring.js): it runs down with the clock, and a player ruled out has none left. A holdout is the one difference: his counts in full.
 import liveScoring from './phone/live_scoring.js';
+import { listingOf } from './listing.js';
 const box = {}; liveScoring(box);
 const { injuryFactor } = box.UPSLive;
 const GAME = 3600, SURELY_OVER_MS = 5 * 60 * 60 * 1000;   // the league server's own limit for a game whose clock lags
@@ -28,7 +29,7 @@ export function stateOf({ points, secondsLeft, nflTeam, bye }, { games, week, at
 export function finishOf({ points, secondsLeft, state, projected, injury }) {
   if (['final', 'over'].includes(state)) return points;
   if (!['playing', 'notStarted'].includes(state) || injury === null || (state === 'playing' && points === null)) return null;
-  const factor = /^holdout/i.test(injury) ? 1 : injuryFactor(injury);   // a holdout counts, as he does in Optimal Lineup and Weeks Ahead
+  const listed = listingOf(injury), factor = listed === 'Holdout' ? 1 : injuryFactor(listed);   // a holdout counts, as he does in Optimal Lineup and Weeks Ahead
   if (factor === 0) return state === 'playing' ? points : null;
   const sofar = state === 'playing' ? points : 0;
   return projected === null ? null : Math.round((sofar + projected * factor * (Math.min(secondsLeft, GAME) / GAME)) * 100) / 100;

@@ -6,10 +6,11 @@ import { moveOf } from '../data/transaction_rows.js';
 import { etDay } from './when.js';
 import { nflTeam } from '../format/index.js';
 import { liveLine } from './live_points.js';
+import { listingOf } from './listing.js';
 import { bothSides, bracketGame, bracketGames, currentWeek, hasSchedule, isFinal, lastFinalWeek, lastRegular, lineupsOf, openWeek, scheduledGames, seasonRows } from '../components/league/season_model.js';
 
 const STATUS = { active: 'ROSTER', ir: 'INJURED_RESERVE', taxi: 'TAXI_SQUAD' };
-const INJURY = { Questionable: 'Questionable', Doubtful: 'Doubtful', Out: 'Out', IR: 'IR', 'IR-R': 'IR-R', 'IR-PUP': 'IR-PUP', 'IR-NFI': 'IR-NFI', SUSPENDED: 'Suspended', HOLDOUT: 'Holdout', RETIRED: 'RETIRED' };
+const INJURY = new Set(['Questionable', 'Doubtful', 'Out', 'IR', 'IR-R', 'IR-PUP', 'IR-NFI', 'Suspended', 'Holdout', 'RETIRED']);
 class Refused extends Error {}
 const need = (ok, why) => { if (!ok) throw new Refused(why); };
 const sum = (list) => list.reduce((a, b) => a + b, 0);
@@ -69,8 +70,7 @@ function injuriesPart(s, read, people) {
   const all = read.data.players, earlier = new Map((s.injuries?.rows || []).map((r) => [r.playerId, r])), rows = [];
   need(all && Object.keys(all).length >= 100, 'injury coverage');
   for (const p of people) {
-    const v = all[p.playerId], said = v?.mfl?.status || v?.roster?.status; if (!said) continue;
-    const status = INJURY[said] ?? (v.mfl?.status ? said : null); if (!status) continue;   // practice-squad and similar roster words are not injuries; a word on MFL's own injury list always is
+    const v = all[p.playerId], own = listingOf(v?.mfl?.status), status = own ?? listingOf(v?.roster?.status); if (!status || (!own && !INJURY.has(status))) continue;   // practice-squad and similar roster words are not injuries; a word on MFL's own injury list always is
     const was = earlier.get(p.playerId), detail = v.mfl?.details || v.report?.injury || (was?.status === status ? was.detail : null) || null;
     rows.push({ playerId: p.playerId, status, detail, expectedReturn: was && was.status === status && was.detail === detail ? was.expectedReturn : null });
   }

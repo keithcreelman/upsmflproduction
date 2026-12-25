@@ -48,6 +48,12 @@ test('the words kept beside a picture are read: plain, packed, camera data and w
  const noise=Buffer.from([0,255,254,1,0,200]);for(const e of ['latin1','utf16le'])assert.deepEqual(look('a.woff2',Buffer.concat([noise,Buffer.from('North Paper',e),noise])),SECOND,e);
  assert.deepEqual(look('a.txt',Buffer.from('\ufeffThe Zorbles','utf16le')),FIRST,'a text file with two bytes a letter');
 });
+test('a few empty bytes in a text file, and look-alike letters of other alphabets, hide nothing',()=>{
+ for(const b of ['a line of ordinary words, then the zorbles won\0','the\0zorbles won, and other ordinary words','zor\0bles won, and some other ordinary words'])assert.deepEqual(look('a.js',b),FIRST,JSON.stringify(b));
+ for(const s of ['z\u043erbles','Z\u043erbl\u0435\u0455','Z\u03bfrbles','z\\u043erbles','z&#1086;rbles'])assert.deepEqual(look('a.js',s),FIRST,s);
+ assert.deepEqual(look('a.js','N\u043erth \u0420\u0430per'),SECOND);
+ assert.deepEqual(look('a.js','\u0441\u043b\u043e\u0432\u043e and \u03bb\u03cc\u03b3\u03bf\u03c2, ordinary words of other alphabets'),[]);
+});
 test('what is found is told by file and season, never by name',()=>{
  const files=new Map([['js/a.js',Buffer.from('North Paper and the Zorbles')],['art/zorbles.svg',Buffer.from('<svg/>')],['ok.js',Buffer.from('fine')]]);
  assert.throws(()=>refuseHeld(files,MARKS),e=>/js\/a\.js \(season 2010\)/.test(e.message)&&/js\/a\.js \(seasons 2011 to 2013\)/.test(e.message)&&/own path has it \([0-9a-f]{12}\) \(season 2010\)/.test(e.message)&&!/zorble|north|paper/i.test(e.message)&&!e.message.includes('\n')&&!e.message.includes('ok.js'));
