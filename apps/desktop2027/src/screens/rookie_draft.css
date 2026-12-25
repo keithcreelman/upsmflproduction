@@ -257,6 +257,7 @@
 .dm-grid tbody th { width:11ch; padding:var(--ups-space-2) 0; text-align:start; vertical-align:top; font-size:var(--ups-size-small); font-weight:var(--ups-weight-bold); background:var(--ups-color-surface-page); }
 .dm-grid thead th:first-child { width:11ch; }
 .dm-grid tbody th small { display:block; font-weight:var(--ups-weight-regular); color:var(--ups-color-text-secondary); }
+.dm-room .dm-grid .ulab { white-space:normal; padding-inline:var(--ups-space-1); }
 .dm-grid .lr-slot { padding:var(--ups-space-2); vertical-align:top; overflow-wrap:anywhere; background:var(--ups-color-surface-raised); border:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); border-radius:var(--ups-radius-control); }
 .dm-no { font-weight:var(--ups-weight-semibold); color:var(--ups-color-text-secondary); text-align:start; }
 .dm-grid .is-made { background:var(--ups-color-surface-sunken); }

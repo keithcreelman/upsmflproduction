@@ -180,7 +180,7 @@ checked('Draft Room: a pick MFL hasn’t confirmed holds the whole page at that 
   assert.match(await send('refused'),/not changed[\s\S]*MFL didn’t accept it/i);let wait=await text('.dm-wait');assert.match(wait,/MFL refused it\s+MFL didn’t accept it\.[\s\S]*Omar Cooper Jr\. at 1\.09[\s\S]*Review again/);assert.doesNotMatch(wait,/not sent yet/i);assert.match(await text('.dm-band'),/On the clock\s+1\.09/);
   // MFL took it but never answered: nothing on the page counts it
   assert.match(await send('silent'),/not confirmed/i);const held=await see();
-  assert.match(held.cell,/Selection pending/);assert.match(held.band,/Selection pending\s+1\.09\s+Real Deal Creel · you/);assert.match(held.band,/1\.10 Blake Bombers/);assert.match(held.band,/1\.09 · 2\.09 · 3\.09 · 3\.12 · 6\.08/);
+  assert.match(held.cell,/Selection pending/);assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.dm-grid td')].filter(c=>[...c.querySelectorAll('*')].some(n=>n.getBoundingClientRect().right>c.getBoundingClientRect().right+1)).map(c=>c.innerText)),[],'the words stay inside their cell');assert.match(held.band,/Selection pending\s+1\.09\s+Real Deal Creel · you/);assert.match(held.band,/1\.10 Blake Bombers/);assert.match(held.band,/1\.09 · 2\.09 · 3\.09 · 3\.12 · 6\.08/);
   assert.equal(held.made,before.made);assert.equal(held.count,before.count);assert.equal(total(held),total(before),'his salary isn’t in the total yet');assert.match(held.mine,/1\.09\s+Selection pending/);
   assert.match(await page.locator('.lr-prospects').getByText(/Your selection at 1\.09/).first().innerText(),/Your selection at 1\.09/);assert.ok(await page.locator('.dm-select').evaluateAll(l=>l.every(b=>b.disabled)),'no second pick while the first has no answer');
   // the late yes
