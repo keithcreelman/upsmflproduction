@@ -41,7 +41,7 @@ export function PointsAgainst({book,index,snapshot,redraw}){
   Teams({name:all?'against':'against-one',narrow:!all,caption:'UPS points given up a game, '+view.season+', '+weeksOf(book,view.season,view.kind),columns,rows,first:{key:all?'QB':view.pos,dir:'desc'},mineKey:r=>r.team===view.team}),
   view.team?Games({book,index,snapshot,redraw}):!all&&view.season===book.season?note('Choose a team to see its games one by one and who scored.'):null,
   note('All UPS points scored against each team by the position, divided by the games it played. #1 gave up the most.',!all&&!IDP.includes(view.pos)?null:' For DL, LB and DB, this is what an offense gave up to the defenders it faced.'),
-  note('This is what happened, not a forecast. It isn’t adjusted for who each team played. A player’s points count against the team he faced that day.'),
+  note('This is what happened, not a forecast. It isn’t adjusted for who each team played. A player’s points count against the team faced that day.'),
   note('UPS points from MFL. ',boxSource(book),view.season===book.season?null:' '+archiveSource(book)+' Each season uses its own scoring rules.')].filter(Boolean);
 }
 

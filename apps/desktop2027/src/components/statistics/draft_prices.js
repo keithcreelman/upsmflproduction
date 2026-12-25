@@ -30,7 +30,7 @@ export function DraftPrices({book,index,snapshot,franchiseId,redraw}){
    h('label',{class:'fo-field player-search',for:'stats-draft-search'},'Player',h('input',{id:'stats-draft-search',class:'field',type:'search',value:view.query,on:{input:e=>{view.query=e.target.value;view.shown=PAGE_SIZE;draw();}}}))),
   count,host,more,
   note('Average pick in '+data.drafts.toLocaleString('en-US')+' real 12-team drafts on MFL'+(data.period==='AUG1'?' since August 1':', from the whole preseason')+'. Keeper leagues are left out. Those leagues use many different scoring rules and lineups, so compare players at one position.'),
-  note('Drafted is his place at the position. '+(now?'Now':'Finished')+' is his UPS points rank, '+(now?weeksText(1,index.regularThrough):'regular season '+weeksText(1,season.regularThrough))+'. +5 means five places higher than he was drafted.'),
+  note('Drafted is the player’s place at the position. '+(now?'Now':'Finished')+' is the UPS points rank, '+(now?weeksText(1,index.regularThrough):'regular season '+weeksText(1,season.regularThrough))+'. +5 means five places higher than drafted.'),
   note(draftSource(book),now?null:' '+archiveSource(book))];
 }
 /** The view that was designed and is held back, with the reason in plain words. */

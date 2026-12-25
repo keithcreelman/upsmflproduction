@@ -5,7 +5,7 @@ const add=(...keys)=>t=>keys.reduce((a,k)=>a+(t[k]??0),0),each=(...keys)=>(t,gam
 const col=(key,label,value,decimals=0,sub=null,name=label)=>Object.freeze({key:'u:'+key,label,sub,value,decimals,name});
 const TOUCHES=[col('car','Car/G',each('rush_att'),1),col('tgt','Tgt/G',each('targets'),1),col('yds','Yds',add('rush_yds','rec_yds'),0,null,'Yards'),col('td','TD',add('rush_tds','rec_tds'))];
 const TKL=col('tkl','Tackles',add('def_tackles_total'),0,'solo + asst'),SOLO=col('solo','Solo',add('def_tackles_solo')),SACK=col('sk','Sacks',add('def_sacks'),1),HITS=col('qbh','QB hits',add('def_qb_hits')),TFL=col('tfl','TFL',add('def_tfl')),FF=col('ff','FF',add('def_ff')),PD=col('pd','PD',add('def_pass_def')),INT=col('int','INT',add('def_ints'));
-const CATCH=[col('tgt','Tgt/G',each('targets'),1),col('share','Tgt share',part('targets','team_targets',100),1,'of his team'),col('rec','Rec',add('receptions')),col('yds','Yds',add('rush_yds','rec_yds'),0,null,'Yards'),col('td','TD',add('rush_tds','rec_tds'))];
+const CATCH=[col('tgt','Tgt/G',each('targets'),1),col('share','Tgt share',part('targets','team_targets',100),1,'of the team'),col('rec','Rec',add('receptions')),col('yds','Yds',add('rush_yds','rec_yds'),0,null,'Yards'),col('td','TD',add('rush_tds','rec_tds'))];
 /** The approved first football columns, by position. RB and DL are the approved ones exactly; the others follow the same pattern with what the position does. */
 export const USE=Object.freeze({
  QB:[col('att','Att/G',each('pass_att'),1),col('car','Car/G',each('rush_att'),1),col('pyds','Pass yds',add('pass_yds')),col('ptd','Pass TD',add('pass_tds')),col('int','INT',add('pass_ints')),col('ryds','Rush yds',add('rush_yds')),col('rtd','Rush TD',add('rush_tds'))],
