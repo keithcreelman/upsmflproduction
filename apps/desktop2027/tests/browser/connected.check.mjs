@@ -50,6 +50,7 @@ function site(snapshot) {
       const r = await relay.fetch(new Request('http://' + req.headers.host + req.url, { method: req.method, headers: h })); res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(Buffer.from(await r.arrayBuffer()));
     }
     const head = res.writeHead.bind(res); res.writeHead = (status, headers) => head(status, { ...headers, ...HOSTED_HEADERS });
+    if (req.url.split('?')[0] === '/js/data/welcome.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end('export const WELCOME_ON = false;'); }
     if (req.url.split('?')[0] === '/build-info.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(STAMP); }
     return pages.emit('request', req, res);
   });

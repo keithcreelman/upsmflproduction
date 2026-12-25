@@ -50,7 +50,7 @@ test('network guard: no request of any kind is allowed; the cross-origin allowli
   assert.equal(refused.length, 8);
 });
 test('no source file names an outside host or an MFL/Cloudflare/Discord address, except the links a person can click and the player pictures, listed one by one (GC-17)', () => {
-  const LINKS = CLICKABLE_LINKS['js/data/league_links.js']; assert.equal(LINKS.length, 24);   // 9, plus the 14 MFL pages for jobs still done there and MFL's news about one player
+  const LINKS = CLICKABLE_LINKS['js/data/league_links.js']; assert.equal(LINKS.length, 26);   // Lite Mode and Discord (R01 N8, shell boards 1 and 8), 9, plus the 14 MFL pages for jobs still done there and MFL's news about one player
   assert.ok(LINKS.slice(2, 17).every((u) => u.startsWith('https://www48.myfantasyleague.com/2026/')));
   const bad = [];
   for (const f of srcFiles('.js')) for (const m of read(f).matchAll(/https?:\/\/[^\s'"`)]+/g)) if (!/^https?:\/\/(www\.w3\.org)/.test(m[0]) && !(rel(f) === 'src/data/league_links.js' && LINKS.includes(m[0]))) bad.push(`${rel(f)}: ${m[0]}`);
@@ -162,7 +162,7 @@ test('events: only names are recorded, never typed values', () => {
 });
 test('prefs: exactly three themes plus match-my-device; unknown values fall back to defaults', () => {
   assert.deepEqual(THEMES.map((t) => t.id), ['match', 'dark', 'light', 'hc']);
-  assert.deepEqual(sanitizePrefs({ theme: 'sepia', pos: 'x', density: 'tiny' }), { theme: 'match', pos: 'vibrant', density: 'comfortable', motion: 'system' });
+  assert.deepEqual(sanitizePrefs({ theme: 'sepia', pos: 'x', density: 'tiny' }), { theme: 'match', pos: 'vibrant', density: 'comfortable', text: 'standard', motion: 'system' });
   assert.deepEqual(sanitizeHome({ collapsed: ['center', 'alerts', 'center'], pinned: 'alerts' }), { collapsed: ['center'], pinned: null });
 });
 test('router: parses hashes; phases M0 to M6 are listed in order', () => {

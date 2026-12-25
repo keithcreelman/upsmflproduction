@@ -95,7 +95,7 @@ test('charges: a list with a missing part says so; owner questions, Discord name
  assert.equal(ANSWERS.charges.read({ok:true,items:[{...c,state:'a new word'}],errors:[],lists_unread:[]}).data[0].word,'Not confirmed','an unknown state is never read as settled');
  const v=ANSWERS.votes.read({ok:true,proposals:[{proposal_id:1,title:'T',tldr:'s',voting_deadline_utc:'2027-01-01T00:00:00Z',final_outcome:null,yes:3,no:2,abstain:0,qa_log:'private words',thread_url:'https://discord.com/x',test_only:0},{proposal_id:2,title:'Test',test_only:1}]});
  assert.equal(v.data.length,1);assert.equal(v.data[0].counts,null);assert.doesNotMatch(JSON.stringify(v),/private words|discord|"yes"/);
- const h=ANSWERS.health.read({ok:true,heartbeats:{cron_cf:{last_ts:1,age_sec:5,status:'ok'}},flags:[{key:'A',label:'Known',value:false,unknown:false},{key:'B',label:'Not known',value:true,unknown:true}],errors:[]});assert.deepEqual(h.data.flags.map(f=>f.on),[false,null],'a switch that couldn’t be read isn’t on or off');
+ const h=ANSWERS.health.read({ok:true,heartbeats:{cron_cf:{last_ts:1,age_sec:5,status:'ok'}},flags:[{key:'A',label:'Known',value:false,unknown:false},{key:'B',label:'Not available',value:true,unknown:true}],errors:[]});assert.deepEqual(h.data.flags.map(f=>f.on),[false,null],'a switch that couldn’t be read isn’t on or off');
 });
 
 test('team checks agree with a plain count of the real rosters, and nothing is made up when a part is missing',()=>{

@@ -238,7 +238,7 @@ test('preferences persist: theme (all three plus match), Vibrant/Plain, density,
     await pg.reload(); await pg.waitForFunction(() => window.__upsReady);
     const st = await pg.evaluate(() => ({ cls: [...document.documentElement.classList], pos: document.documentElement.dataset.upsPos, dens: document.documentElement.dataset.upsDensity, mot: document.documentElement.dataset.upsMotion, raw: localStorage.getItem('ups2.f0.prefs') }));
     assert.ok(st.cls.includes('ups-theme-hc')); assert.equal(st.pos, 'plain'); assert.equal(st.dens, 'compact'); assert.equal(st.mot, 'reduced');
-    assert.deepEqual(JSON.parse(st.raw), { theme: 'hc', pos: 'plain', density: 'compact', motion: 'reduced' });
+    assert.deepEqual(JSON.parse(st.raw), { theme: 'hc', pos: 'plain', density: 'compact', text: 'standard', motion: 'reduced' });
     assert.equal(await pg.getAttribute('.useg[data-name="theme"] [aria-checked="true"]', 'role'), 'radio');
     // theme is applied before first paint: boot.js sets the class from localStorage on the very first frame
     const early = (await (await pg.request.get(`${BASE}/boot.js`)).text()).includes('ups2.f0.prefs'); assert.ok(early);
@@ -510,7 +510,7 @@ test('Shell: More contains only folded navigation items and footer distinguishes
       const more=pg.locator('[data-key="more"]');
       assert.equal(await more.isVisible(),folded.length>0);
       if(folded.length){await more.click();assert.deepEqual(await pg.locator('.upop .umenu a').allTextContents(),folded);await pg.keyboard.press('Escape');}
-      assert.equal(await pg.locator('.ufoot-links a').allTextContents().then(a=>a.join('|')),'Classic MFL ↗ (opens outside Desktop 2.0)|UPS Center|Mobile 2.0 ↗ (opens outside Desktop 2.0)|About this data');
+      assert.equal(await pg.locator('.ufoot-links a').allTextContents().then(a=>a.join('|')),'Classic MFL ↗ (opens outside Desktop 2.0)|UPS Center|Discord ↗ (opens outside Desktop 2.0)|Mobile 2.0 ↗ (opens outside Desktop 2.0)|About this data');
       assert.ok(await pg.locator('.ufoot-review #ups-report-issue').count());
     } finally { await p.close(); }
   }

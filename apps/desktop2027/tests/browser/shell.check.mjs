@@ -9,7 +9,7 @@ const day = (season, key, start, time = null) => ({ season, key, basis: 'recorde
 async function visit(browser, { signIn = '', theme = 'dark', width = 1440, height = 900, change = () => {}, at = '', stored = {} } = {}) {
   const L = simLeague(); L.off = true; L.people = { [CM]: { ok: true, configured: true, franchise_id: ME, franchise_name: 'x', is_commish: true } }; change(L);
   const server = simSite(L); await new Promise((r) => server.listen(0, '127.0.0.1', r)); open.add(server); const base = `http://127.0.0.1:${server.address().port}`;
-  const context = await browser.newContext({ viewport: { width, height } }), page = await context.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.setDefaultTimeout(8000); await page.clock.setSystemTime(L.now);
+  const context = await browser.newContext({ viewport: { width, height } }), page = await context.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.setDefaultTimeout(25000); await page.clock.setSystemTime(L.now);
   await page.addInitScript(([t, stored]) => { if (window.name === 'made') return; window.name = 'made'; localStorage.setItem('ups2.f0.prefs', JSON.stringify({ theme: t, pos: 'vibrant', density: 'comfortable', motion: 'system' })); for (const [k, v] of Object.entries(stored)) localStorage.setItem('ups2.f0.' + k, JSON.stringify(v)); }, [theme, stored]);
   const go = async (hash) => { await page.goto(`${base}/${hash}`); await page.waitForFunction(() => window.__upsReady && /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent)); };
   await go(signIn ? `#MFL_USER_ID=${encodeURIComponent(signIn)}` : at);
@@ -93,6 +93,63 @@ const cases = {
     const update = D.page.locator('#home-alerts').getByRole('button', { name: /^Dismiss: / });
     if (await update.count()) { const count = await D.key('alerts').getAttribute('aria-label'); await update.first().click(); assert.match(await D.page.locator('#home-alerts').innerText(), /1 update dismissed on this device/); assert.equal(await D.key('alerts').getAttribute('aria-label'), count, 'updates are never counted'); await D.key('alerts').click(); const pane = D.page.locator('.upop'); assert.match(await pane.innerText(), /1 update dismissed on this device/); await D.axe('panel'); await pane.getByRole('button', { name: 'Show again' }).click(); assert.equal(await update.count(), 1); }
     await D.end();
+  },
+  'the header’s panels: Calendar, Search and the account, by click and by keyboard, in every theme and down to a phone': async (b) => {
+    await Promise.all([[1440, 'dark'], [1024, 'light'], [375, 'hc'], [320, 'light']].map(async ([width, theme]) => {
+      const D = await visit(b, { signIn: SIGN_IN, width, theme }), P = D.page, focused = () => P.evaluate(() => document.activeElement?.dataset.key ?? document.activeElement?.id);
+      const inside = async (sel) => { const r = await P.locator(sel).boundingBox(); assert.ok(r.x >= 0 && r.x + r.width <= width + 1, `${sel} stays on the page at ${width}`); await D.fits(sel + width); };
+      // An open panel lies over part of the page until it closes, so what it half covers is too small a target for that moment. Only that is set aside, and only outside the panel.
+      const axe = async (sel, why) => { const own = (n) => P.evaluate(([s, q]) => { const x = document.querySelector(q); return !x || !!x.closest(s); }, [sel, n.split(' :: ')[0]]), left = []; for (const v of await runAxe(P, tools.axeSource)) { const nodes = []; for (const n of v.nodes) if (v.id !== 'target-size' || !/partially obscured/.test(n) || await own(n)) nodes.push(n); if (nodes.length) left.push({ ...v, nodes }); } assert.deepEqual(left, [], why); };
+      // Calendar: its own button, or More when it is folded away
+      if (await D.key('u:calendar').isVisible()) { await D.key('u:calendar').click(); assert.equal(await D.key('u:calendar').getAttribute('aria-expanded'), 'true'); } else { await D.key('more').click(); await P.locator('.umenu').getByRole('button', { name: 'Calendar' }).click(); }
+      const cal = P.locator('.cal-p'); await cal.waitFor(); assert.match(await cal.innerText(), /This week[\s\S]*Coming up/); await inside('.cal-p'); await axe('.cal-p', 'calendar ' + theme);
+      await cal.getByRole('button', { name: 'League', exact: true }).click(); assert.equal(await cal.getByRole('button', { name: 'League', exact: true }).getAttribute('aria-pressed'), 'true'); assert.equal(await P.evaluate(() => document.activeElement?.textContent), 'League', 'the keyboard stays where it was');
+      await P.keyboard.press('Escape'); assert.equal(await cal.count(), 0); assert.match(await focused(), /^(u:calendar|more)$/);
+      // Search: in the header, no window over the page; Escape gives the keyboard back
+      await P.evaluate(() => document.activeElement?.blur()); await P.keyboard.press('/'); assert.equal(await focused(), 'srch-q'); assert.equal(await P.locator('.udlg').count(), 0); await P.keyboard.type('auction hub'); await P.locator('.srch-hit').first().waitFor();
+      assert.match(await P.locator('.srch-hit').first().innerText(), /Auction Hub[\s\S]*Now Auctions/); await inside('.srch-panel'); await inside('.srch-field'); await axe('.srch', 'search ' + theme); await P.keyboard.press('Escape'); assert.equal(await P.locator('.srch').count(), 0); assert.equal(await focused(), 'search');
+      await P.keyboard.press('/'); await P.keyboard.type('auction hub'); await P.keyboard.press('ArrowDown'); await P.keyboard.press('Enter'); await P.waitForFunction(() => location.hash.startsWith('#/auctions')); assert.equal(await P.locator('.srch').count(), 0); assert.match(await P.locator('.pg-aux').innerText(), /Formerly: Auction Hub/);
+      // the account: one click changes the theme and the menu stays open
+      await D.key('acct').click(); const menu = P.locator('.acm'); await menu.waitFor(); await inside('.acm'); assert.match(await menu.innerText(), /My franchise[\s\S]*Settings[\s\S]*Theme[\s\S]*Classic MFL[\s\S]*Lite Mode[\s\S]*Current UPS site[\s\S]*Sign out/); assert.doesNotMatch(await menu.innerText(), /[Cc]ommissioner/); await axe('.acm', 'account ' + theme);
+      const other = theme === 'light' ? ['Dark', 'dark'] : ['Light', 'light']; await menu.getByRole('button', { name: other[0], exact: true }).click(); assert.equal(await P.evaluate((c) => document.documentElement.classList.contains('ups-theme-' + c), other[1]), true); assert.equal(await menu.getByRole('button', { name: other[0], exact: true }).getAttribute('aria-pressed'), 'true');
+      await P.keyboard.press('Escape'); assert.equal(await focused(), 'acct'); await D.end();
+    }));
+  },
+  'the first visit: one welcome, closed for good by either button or Escape, and never a tour': async (b) => {
+    for (const [width, theme, close] of [[1440, 'dark', 'Got it'], [320, 'hc', 'Escape'], [1280, 'light', 'Where did everything go?']]) {
+      const D = await visit(b, { signIn: SIGN_IN, width, theme, change: (L) => { L.welcome = true; } }), box = D.page.locator('.udlg'); await box.waitFor(); const text = await box.innerText();
+      assert.match(text, /Welcome to the new UPS site[\s\S]*Alerts[\s\S]*Search[\s\S]*Moved\?/); assert.equal(await box.getByRole('button').count(), 2); await D.axe('welcome'); await D.fits('welcome');
+      if (/Today: no actions/.test(text)) assert.doesNotMatch(await D.page.locator('#home-alerts').innerText(), /Couldn’t check/);
+      if (close === 'Escape') await D.page.keyboard.press('Escape'); else await box.getByRole('button', { name: close }).click(); assert.equal(await box.count(), 0); if (/Where/.test(close)) await D.page.waitForFunction(() => /where-did-everything-go/.test(location.hash));
+      await D.to('league'); await D.to('home'); assert.equal(await box.count(), 0); await D.go('?again#/home'); await D.page.waitForTimeout(200); assert.equal(await box.count(), 0, 'not after a reload either'); await D.end();
+    }
+    const out = await visit(b, { change: (L) => { L.welcome = true; } }); assert.equal(await out.page.locator('.udlg').count(), 0, 'nobody is welcomed before they sign in'); await out.end();
+  },
+  'Settings: six sections with their own addresses, choices that say what they do, and a reset that keeps saved views': async (b) => {
+    for (const [width, theme] of [[1440, 'dark'], [375, 'light'], [320, 'hc']]) {
+      const D = await visit(b, { signIn: SIGN_IN, width, theme }), P = D.page, main = D.main, rail = P.locator('nav[aria-label="Settings sections"]');
+      await P.evaluate(async (me) => { const { store } = await import('/js/core/store.js'), { ownPlace, personal } = await import('/js/core/whose.js'), p = ownPlace(store); p.store.set(p.key('statsViews.' + me), [{ name: 'My IDP columns', section: 'Player stats', pos: 'all', team: 'all', minimum: false, period: { kind: 'season' }, hidden: [], sort: { key: 'points', dir: 'desc' } }]); personal(store).set('office.sets.roster', { 'Expiring deals': ['end'] }); personal(store).set('office.set.roster', 'Expiring deals'); }, ME);
+      for (const s of ['account', 'notifications', 'appearance-and-accessibility', 'saved-views', 'privacy-and-data', 'access-history']) { await D.to('settings/' + s); assert.equal(await rail.locator('[aria-current="page"]').getAttribute('href'), '#/settings/' + s); await D.fits(s + width); await D.axe(s + theme); }
+      assert.match(await main.innerText(), /Not built yet\. Nothing is being recorded/);
+      await D.to('settings/notifications'); assert.match(await main.innerText(), /Not connected[\s\S]*don’t change any alert yet[\s\S]*Always in Alerts[\s\S]*Can’t be turned off/); const news = main.getByRole('switch', { name: 'Player news on this site' }); await news.click(); assert.equal(await news.getAttribute('aria-checked'), 'false'); assert.equal(await main.getByRole('switch').count(), 6, 'required actions have no switch');
+      await D.to('settings/appearance-and-accessibility'); const size = () => P.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.sx-set-row p')).fontSize)), was = await size(); await main.getByRole('switch', { name: 'Larger text' }).click(); assert.ok(await size() > was, 'larger text is larger');
+      for (const r of ['home', 'front-office', 'league/standings', 'settings/appearance-and-accessibility']) { await D.to(r); await D.fits('larger ' + r); } await D.axe('larger ' + theme);
+      await main.getByRole('radio', { name: /^Dark/ }).click(); assert.equal(await main.getByRole('switch', { name: 'Match my device' }).getAttribute('aria-checked'), 'false'); await P.keyboard.press('ArrowRight'); assert.equal(await main.getByRole('radio', { name: /^Light/ }).getAttribute('aria-checked'), 'true'); await main.getByRole('radio', { name: 'Compact' }).click();
+      await main.getByRole('button', { name: 'Reset to default' }).click(); assert.equal(await size(), was); assert.equal(await main.getByRole('switch', { name: 'Match my device' }).getAttribute('aria-checked'), 'true'); assert.equal(await P.evaluate(() => document.documentElement.dataset.upsDensity ?? ''), '');
+      await D.to('settings/saved-views'); assert.match(await main.innerText(), /My IDP columns[\s\S]*Statistics › Player stats[\s\S]*Expiring deals[\s\S]*Front Office › Roster & Contracts/);
+      await main.getByRole('button', { name: 'Rename Expiring deals' }).click(); await P.locator('#set-view-name').fill('Contracts'); await P.locator('.udlg').getByRole('button', { name: 'Rename' }).click(); assert.match(await P.locator('.udlg').innerText(), /already have a view with that name/); await P.locator('#set-view-name').fill('Ending soon'); await P.locator('.udlg').getByRole('button', { name: 'Rename' }).click(); assert.match(await main.innerText(), /Ending soon/);
+      assert.equal(await P.evaluate(async () => { const { store } = await import('/js/core/store.js'), { personal } = await import('/js/core/whose.js'); return personal(store).get('office.set.roster'); }), 'Ending soon', 'the table in use follows the new name');
+      await main.getByRole('button', { name: 'Delete My IDP columns' }).click(); await P.locator('.udlg').getByRole('button', { name: 'Delete' }).click(); assert.doesNotMatch(await main.innerText(), /My IDP columns/); await D.end();
+    }
+  },
+  'Back returns to the same place on the page, and a page opened new starts at its top': async (b) => {
+    const D = await visit(b, { signIn: SIGN_IN, height: 500 }), P = D.page, y = () => P.evaluate(() => Math.round(scrollY));
+    await D.to('league/standings'); await P.evaluate(() => scrollTo(0, 260)); await P.waitForTimeout(120); const was = await y(); assert.ok(was > 100); await D.to('rules-help'); assert.equal(await y(), 0, 'a new page starts at its top');
+    await P.goBack(); await P.waitForFunction(() => location.hash === '#/league/standings'); await P.waitForTimeout(200); assert.equal(await y(), was); await P.goForward(); await P.waitForFunction(() => location.hash === '#/rules-help'); await P.waitForTimeout(150); assert.equal(await y(), 0); await D.end();
+  },
+  'every old name opens a real page': async (b) => {
+    const D = await visit(b, { signIn: SIGN_IN }), list = await D.page.evaluate(async () => (await import('/js/data/old_names.js')).OLD_NAMES.map((o) => [o.old, o.href]));
+    for (const [old, href] of list) { await D.to(href.slice(2)); assert.doesNotMatch(await D.page.locator('#ups-h1').innerText(), /not found|doesn’t exist/i, old); const tab = href.split('/')[2]; if (tab) assert.equal(await D.page.locator(`.kit-tabs a[href="${href}"][aria-current="page"]`).count(), 1, old + ' → ' + href); } await D.end();
   },
 };
 test('Home and the shell', { skip: !tools, concurrency: 4 }, async (t) => {
