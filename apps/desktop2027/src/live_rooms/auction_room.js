@@ -33,7 +33,7 @@ const say=why=>typeof why==='string'?why:why.why+(why.code==='over_cap'?' Thatâ€
 /** A team over the cap by the 2026 record. Never "$0 left". null when it isn't over. The record read salaries once a morning, some moved for a single day, and
  *  nobody has checked them against MFL's own, so the replay gives the amount and says that. It never calls a real team's 2026 auction not valid. */
 const COPY='that morningâ€™s salary copy, not checked against MFL';
-const Over=stand=>{const o=overCap(stand);return o?h('span',{class:'lr-over'},h('b',null,moneyExact(o.by)+' over $300,000'),h('small',{class:'lr-sub'},(o.already?'By':'If it wins everyone it leads, by')+' '+COPY)):null;};
+const Over=stand=>{const o=overCap(stand);return o?h('span',{class:'lr-over'},h('b',null,moneyExact(o.by)+' over '+moneyExact(stand.limit)),h('small',{class:'lr-sub'},(o.already?'By':'If it wins everyone it leads, by')+' '+COPY)):null;};
 const STATUS={Leading:['auctionPosition','leading'],Outbid:['auctionPosition','outbid'],Won:['auctionPosition','won'],'Not won':['auctionPosition','notWon']};
 const StatusLabel=s=>s==='Not valid'?h('b',{class:'lr-invalid'},'Not valid: past '+AUCTION_RULES.faa.rosterMost+' players'):s===WAITING?Label({family:'auctionSubmission',value:'notConfirmed'}):s?Label({family:STATUS[s][0],value:STATUS[s][1]}):muted('No bid');
 const WAITING='waiting',KINDS=['faa','era'],WHO=ROOMS_REPLAY?names(ROOMS_REPLAY):new Map();
