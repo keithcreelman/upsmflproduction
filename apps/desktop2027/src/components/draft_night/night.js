@@ -24,7 +24,7 @@ export function openNight(what = 'replay', { pkg, pace, from, speak = true, star
   if (!REPLAY) return null;
   const who = what === 'replay' ? WHO : new Map([...WHO, ...PRACTICE_PLAYERS]), posOf = (id) => who.get(id)?.pos ?? null;
   const feed = what === 'replay' ? replayFeed(REPLAY) : rehearsalFeed(REPLAY, what, { posOf, start });
-  const facts = createFacts({ year: feed.year, book: DRAFT_BOOK, history: LEAGUE?.draft?.history ?? [], who, nameNow: (id) => franchiseById(id)?.name ?? null });
+  const facts = createFacts({ year: feed.year, book: DRAFT_BOOK, history: LEAGUE?.draft?.history ?? [], champions: LEAGUE?.champions?.rows ?? [], who, nameNow: (id) => franchiseById(id)?.name ?? null });
   return createPlayer({ feed, facts, posOf, feature: feature(), pkg, pace, from, onPicks: ({ fresh, undone, view }) => {
     if (!speak) return;
     const lead = feed.kind === 'replay' ? 'Replay. ' : feed.kind === 'rehearsal' ? 'Rehearsal. ' : '';

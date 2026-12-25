@@ -93,7 +93,7 @@ export function RecapsPage({ franchise }) {
 // ---------- the commissioner's side ----------
 let desk = null;   // the controls' own copy of the show, used when no TV window is open
 forgetWith(() => { desk?.link.close(); desk = null; });
-const names = { sting: 'The pick is in', franchise: 'Franchise card', player: 'Player reveal', facts: 'Facts card', settle: 'Official card' };
+const names = { sting: 'The pick is in', franchise: 'Franchise card', player: 'Player reveal', facts: 'The facts', before: 'Franchise’s earlier picks', tonight: 'Franchise tonight', journey: 'How the pick got here', trend: 'Position trend', settle: 'Official card' };
 const word = (s) => (s.paused ? 'Paused' : s.phase === 'pick' ? `${s.label} · ${names[s.part]}` : { before: 'Before the draft', board: 'On the clock', group: 'Picks just in', recap: 'Round ' + s.round + ' recap', correction: 'Correction', end: 'Final report' }[s.phase]);
 
 export function ControlsPage() {
@@ -134,7 +134,7 @@ export function ControlsPage() {
   const page = Page(head('Commissioner · nothing here can make, change or delay a pick'), tabs('Controls'), line, h('div', { class: 'dn-mons' }, h('figure', null, h('figcaption', null, h('b', null, 'Program'), pTitle), program.node), h('figure', null, h('figcaption', null, h('b', null, 'Preview'), nTitle), preview.node)),
     h('div', { class: 'dn-btns', role: 'group', 'aria-label': 'Show controls' }, btn('Take', 'take'), btn('Skip segment', 'skip'), btn('Replay last', 'replay'), mute, pauseBtn, btn('Return to board', 'board'), review),
     h('div', { class: 'dn-btns', role: 'group', 'aria-label': 'The recording' }, play, btn('Next pick', 'next'), h('a', { class: 'ubtn', href: watchHref(), target: '_blank', rel: 'noopener' }, 'Open the TV window')),
-    h('div', { class: 'dn-cols' }, options, h('div', null, section('Sync', sync), section('Highlights', Note('No clips are cleared, so none can play and there is no sound. The facts card runs in their place.')))));
+    h('div', { class: 'dn-cols' }, options, h('div', null, section('Sync', sync), section('Highlights', Note('No clips are cleared, so none can play and there is no sound. Short facts run in their place.')))));
   desk.onHeard = () => { if (page.isConnected) paint(); };
   whileOn(page, (ms) => { if (!remote()) desk.night.step(ms); paint(); });
   desk.link.send('hello'); paint(); return page;

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { readAnswer, createReader, confirmedPicks, replayFeed } from '../src/components/draft_night/feed.js';
-import { createShow, PACKAGES, lengthOf, SLOT_MS, GROUP_MS, LEAST, SLOTS } from '../src/components/draft_night/show_model.js';
+import { createShow, PACKAGES, partsOf, lengthOf, SLOT_MS, GROUP_MS, LEAST, SLOTS } from '../src/components/draft_night/show_model.js';
 import { createFacts, pickWords, FEWEST } from '../src/components/draft_night/facts.js';
 import { rehearsalFeed, SCENARIOS } from '../src/components/draft_night/rehearsal.js';
 import { createPlayer, createLink } from '../src/components/draft_night/player.js';
@@ -51,18 +51,22 @@ test('a lost connection keeps the last confirmed board and the time it was read;
 });
 
 // ---------- the show ----------
-function run(pkg = 'standard') {
+const BEATS = ['facts', 'before', 'journey'];
+function run(pkg = 'standard', beats = BEATS) {
   const show = createShow({ pkg }); let t = 0, picks = []; const log = [];
   const say = () => { const s = show.state(t), k = [s.phase, s.label ?? s.round ?? (s.labels ?? []).join('+'), s.part].filter(Boolean).join(' '); if (log.at(-1)?.[1] !== k) log.push([t, k]); };
-  const set = (list, quiet) => { picks = list; const out = show.update(view(picks), t, { quiet }); show.tick(t); say(); return out; };
+  const set = (list, quiet) => { picks = list; const out = show.update(view(picks), t, { quiet, beatsFor: () => beats }); show.tick(t); say(); return out; };
   return { show, log, set, get t() { return t; }, go(ms) { for (const end = t + ms; t < end;) { t += 250; show.tick(t); say(); } }, state: () => show.state(t), cmd: (n, a) => { const ok = show.command(n, a, t); say(); return ok; } };
 }
 test('an announcement: up to 45 seconds in Standard, 20 to 30 in Compact, in the approved order', () => {
   assert.equal(lengthOf('standard'), 45000); assert.ok(lengthOf('compact') >= 20000 && lengthOf('compact') <= 30000);
   const r = run(); r.set([], true); r.set(upTo(1)); r.go(50000);
-  assert.deepEqual(r.log.map(([t, k]) => [t, k]), [[0, 'board'], [0, 'pick 1.01 sting'], [1500, 'pick 1.01 franchise'], [5500, 'pick 1.01 player'], [9000, 'pick 1.01 facts'], [27000, 'pick 1.01 settle'], [45000, 'board']]);
+  assert.deepEqual(r.log.map(([t, k]) => [t, k]), [[0, 'board'], [0, 'pick 1.01 sting'], [1500, 'pick 1.01 franchise'], [5500, 'pick 1.01 player'], [9000, 'pick 1.01 facts'], [15000, 'pick 1.01 before'], [21000, 'pick 1.01 journey'], [27000, 'pick 1.01 settle'], [45000, 'board']]);
   const c = run('compact'); c.set([], true); c.set(upTo(1)); c.go(30000); assert.deepEqual(c.log.map(([t, k]) => [t, k]), [[0, 'board'], [0, 'pick 1.01 sting'], [1500, 'pick 1.01 franchise'], [5000, 'pick 1.01 player'], [8500, 'pick 1.01 facts'], [15000, 'pick 1.01 settle'], [28000, 'board']]);
-  for (const name of ['standard', 'compact']) { assert.deepEqual(PACKAGES[name].map(([id]) => id), ['sting', 'franchise', 'player', 'facts', 'settle'], name); assert.ok(PACKAGES[name][1][1] >= 3500, 'time to read the franchise'); }
+  assert.deepEqual(partsOf('compact', BEATS).map(([id]) => id), ['sting', 'franchise', 'player', 'facts', 'settle'], 'Compact keeps one beat');
+  for (const name of ['standard', 'compact']) assert.ok(PACKAGES[name].open[1][1] >= 3500, 'time to read the franchise');
+  for (let n = 0; n <= 4; n++) for (const name of ['standard', 'compact', 'quick']) { const parts = partsOf(name, [...BEATS, 'trend'].slice(0, n)), beats = parts.filter(([id]) => BEATS.includes(id)); assert.ok(beats.length <= PACKAGES[name].beats && beats.every(([, ms]) => ms >= 5000 && ms <= 7000), name + ' ' + n); assert.ok(parts.reduce((m, [, ms]) => m + ms, 0) <= lengthOf(name), 'never longer than it says'); assert.equal(parts.at(-1)[0], 'settle'); }
+  const thin = run('standard', []); thin.set([], true); thin.set(upTo(1)); thin.go(30000); assert.deepEqual(thin.log.map(([t, k]) => [t, k]).slice(-2), [[9000, 'pick 1.01 settle'], [27000, 'board']], 'with nothing true to add, the show is shorter, not padded');
 });
 test('a newer pick cuts in: the first name still gets its moment, nothing is skipped, and the show is level again within seconds', () => {
   const r = run(); r.set([], true); r.set(upTo(1)); r.go(10000); r.set(upTo(2)); assert.equal(r.state().waiting, 1); r.go(250); assert.equal(r.state().part, 'settle', 'the facts end at once');
@@ -84,19 +88,19 @@ test('a round recap after the last pick of a round, cut by the next pick; the fi
   const e = run('compact'); e.set(upTo(17), true); e.set(upTo(18)); e.go(28250); assert.equal(e.state().phase, 'recap'); e.go(24000); assert.equal(e.state().phase, 'end'); const page = e.state().page; e.go(SLOT_MS); assert.equal(e.state().page, page + 1);
 });
 test('controls: take, skip, replay, pause, manual, mute, return to board, review, and none of them is a pick', () => {
-  const r = run(); r.set([], true); assert.equal(r.cmd('replay'), false, 'nothing to show again yet'); r.set(upTo(1)); r.cmd('take'); assert.equal(r.state().part, 'franchise'); r.cmd('skip'); assert.equal(r.state().phase, 'board');
+  const r = run(); r.set([], true); assert.equal(r.cmd('replay'), false, 'nothing to show again yet'); r.set(upTo(1)); r.cmd('take'); assert.equal(r.state().part, 'franchise'); r.cmd('skip'); assert.equal(r.state().part, 'player', 'Skip goes past one segment'); r.cmd('board'); assert.equal(r.state().phase, 'board');
   r.cmd('replay'); assert.equal(r.state().again, true); r.go(5000); r.cmd('pause'); const held = r.state(); r.go(60000); assert.deepEqual(r.state(), held); r.set(upTo(2)); assert.equal(r.state().waiting, 1, 'the draft goes on while the show is paused'); r.cmd('resume'); assert.equal(r.state().seconds, held.seconds);
   r.cmd('board'); assert.equal(r.state().phase, 'board'); assert.equal(r.state().waiting, 0); r.cmd('mode', 'manual'); r.set(upTo(3)); r.go(120000); assert.equal(r.state().phase, 'board', 'nothing moves by itself'); r.cmd('take'); assert.equal(r.state().label, '1.03'); r.go(60000); assert.equal(r.state().part, 'sting');
   assert.equal(r.state().muted, true, 'sound starts off'); r.cmd('mute', false); assert.equal(r.state().muted, false); r.cmd('review', '1.02'); assert.deepEqual(r.state().review, ['1.02']); r.cmd('review', '1.02'); assert.deepEqual(r.state().review, []);
   for (const bad of ['pick', 'undo', 'skipPick', 'draft']) assert.equal(r.cmd(bad, '1.04'), false);
 });
 test('the rotation: twelve seconds each, only slots with something to show, UPS Center off until it’s turned on', () => {
-  const show = createShow(), seen = []; show.update(view(upTo(1)), 0, { quiet: true, usableSlot: (id) => id !== 'trades' }); for (let t = 0; t < SLOT_MS * 6; t += 250) { show.tick(t); const s = show.state(t).slot; if (seen.at(-1) !== s) seen.push(s); }
-  assert.deepEqual(seen, ['history', 'trends', 'tonight', 'owner', 'franchise', 'history']); show.command('slot', { id: 'feature', on: true }, 0); assert.equal(show.state(0).slotCount, 6); assert.equal(show.state(0).slots.feature, true); assert.equal(show.state(0).slots.history, true); assert.equal(SLOTS.length, 7);
+  const show = createShow(), seen = []; show.update(view(upTo(1)), 0, { quiet: true, usableSlot: (id) => id !== 'trades' }); for (let t = 0; t < SLOT_MS * 8; t += 250) { show.tick(t); const s = show.state(t).slot; if (seen.at(-1) !== s) seen.push(s); }
+  assert.deepEqual(seen, ['history', 'trends', 'tonight', 'owner', 'franchise', 'titles', 'league', 'history']); show.command('slot', { id: 'feature', on: true }, 0); assert.equal(show.state(0).slotCount, 8); assert.equal(show.state(0).slots.feature, true); assert.equal(show.state(0).slots.history, true); assert.equal(SLOTS.length, 9);
 });
 
 // ---------- the real 2026 record ----------
-const rooms = readRooms(APP), book = readDraftBook(APP), who = names(rooms), history = readPinnedProjection(APP).draft.history, facts = createFacts({ year: rooms.season, book, history, who }), posOf = (id) => who.get(id)?.pos ?? null;
+const rooms = readRooms(APP), book = readDraftBook(APP), who = names(rooms), league = readPinnedProjection(APP), history = league.draft.history, champions = league.champions.rows, facts = createFacts({ year: rooms.season, book, history, champions, who }), posOf = (id) => who.get(id)?.pos ?? null;
 const replay = replayFeed(rooms), at = (label) => readAnswer(replay, replay.read(replay.pickTimes[replay.order.findIndex(([r, p]) => r + '.' + String(p).padStart(2, '0') === label)] - 1000), posOf), end = readAnswer(replay, replay.read(replay.to), posOf);
 
 test('the 2026 replay: 72 picks, all official, each salary from the league’s own rookie scale', () => {
@@ -116,6 +120,31 @@ test('history: the season’s own team name and owner, a missing season is an er
   assert.equal(thin.has('owner', at('1.09')), false, 'on the TV the slot is left out');
   const all = JSON.stringify([...Array(6)].flatMap((_, r) => [...Array(12)].map((__, p) => facts.slotHistory({ round: r + 1, pick: p + 1 }, 20)))) + JSON.stringify(Object.keys(book.teams[2026]).flatMap((id) => [1, 2, 3, 4, 5, 6].map((r) => facts.franchiseBefore(id, r, 40))));
   assert.deepEqual(heldIn(new Map([['shown.txt', Buffer.from(all)]]), heldMarks(APP)), []); assert.match(all, /Former name under review/, 'the neutral words stand in');
+});
+test('the finish at the position over the first three seasons: the approved picture’s own four, never for seasons still being played, and more points never rank lower', () => {
+  assert.deepEqual(facts.slotHistory(at('1.09').current).map((r) => r.rank), ['WR13', 'RB27', 'RB15', 'WR24', null, null]);
+  const seen = new Map(); for (let r = 1; r <= 6; r++) for (let p = 1; p <= 12; p++) for (const x of facts.slotHistory({ round: r, pick: p }, 20)) if (x.rank) { const k = x.year + x.pos; seen.set(k, [...(seen.get(k) ?? []), x]); }
+  const all = [...seen.values()].flat(); assert.ok(all.length > 600); assert.ok(all.every((x) => !x.waiting && x.total !== null && x.rank === x.pos + Number(x.rank.slice(x.pos.length)))); assert.ok(all.some((x) => x.pos === 'DL') && all.some((x) => x.pos === 'DB'));
+  for (const list of seen.values()) { const by = [...list].sort((a, b) => b.total - a.total); for (let i = 1; i < by.length; i++) assert.ok(Number(by[i].rank.slice(2)) >= Number(by[i - 1].rank.slice(2)), by[i].name + ' ' + by[i].rank + ' after ' + by[i - 1].name + ' ' + by[i - 1].rank); }
+});
+test('the beats of all 72 picks: two or three, each true and its own, never the same panel as the settled card, and nothing about a later pick', () => {
+  const kinds = new Set();
+  for (const p of end.official) {
+    const v = readAnswer(replay, replay.read(p.at), posOf), list = facts.beats(v, p.label), x = facts.player(p.playerId), one = facts.beats(v, p.label, 1); for (const k of list) kinds.add(k);
+    assert.ok(list.length >= 2 && list.length <= 3 && new Set(list).size === list.length, p.label + ' ' + list); assert.notEqual(list.at(-1), 'facts', p.label + ': the settled card repeats the facts'); assert.equal(one.length, 1);
+    if (list.includes('facts')) assert.ok(x.college || x.nflDraft || x.height || x.weight); if (list.includes('before')) assert.ok(facts.franchiseBefore(p.holder, p.round).length);
+    if (list.includes('journey')) { const j = facts.journey(v, p.label); assert.ok(p.round < 6 && j.steps.length === j.trades + 1); assert.equal(j.steps.at(-1).id, p.holder); assert.ok(j.steps.slice(1).every((s, i) => s.at <= p.at && (i === 0 || s.at >= j.steps[i].at)), p.label); }
+    if (list.includes('tonight')) { const t = facts.tonightAt(v, p.label); assert.equal(t.made.at(-1).label, p.label); assert.equal(t.salary, t.made.reduce((n, m) => n + rookieContract(m.label).salary, 0)); }
+    if (list.includes('trend')) { const t = facts.positionTrend(v, p.label); assert.ok(t.rows.every((r) => r.marks.length === p.index + 1 && r.count === r.marks.filter(Boolean).length)); assert.equal(t.rows[0].marks.at(-1), true); }
+  }
+  assert.deepEqual([...kinds].sort(), ['before', 'facts', 'journey', 'tonight', 'trend'], 'every kind is used');
+  const beatsAt = (label) => facts.beats(readAnswer(replay, replay.read(end.official.find((p) => p.label === label).at), posOf), label);
+  assert.deepEqual([beatsAt('1.01')[0], beatsAt('1.09'), beatsAt('5.03'), beatsAt('6.01')], ['facts', ['facts', 'tonight', 'journey'], ['tonight', 'journey'], ['facts', 'before', 'trend']]);
+  assert.deepEqual(facts.beats(at('1.01'), '9.99').length ? 1 : 0, 0);
+});
+test('league history: every title goes to that season’s franchise and owner, under that season’s name', () => {
+  assert.equal(facts.champs(20).length, 16); assert.deepEqual(facts.champs(1), [{ year: 2025, name: 'Pure Greatness' }]);
+  assert.deepEqual(facts.titles('0008'), [{ year: 2010, name: 'R-11', earlier: true }], 'not today’s owner’s title'); assert.ok(facts.titles('0007').every((t) => !t.earlier)); assert.equal(Object.keys(book.teams[2026]).reduce((n, id) => n + facts.titles(id).length, 0), 16);
 });
 test('an owner’s record is his or her own picks, never an earlier owner’s, with too few left out', () => {
   const o = facts.ownerRecord('0006', 1), f = facts.franchiseBefore('0006', 1, 40); assert.ok(f.some((p) => p.team !== 'The Long Haulers')); assert.ok(o.since >= 2025); assert.deepEqual(o.rows, [], 'a new owner has no finished picks yet');
@@ -156,7 +185,7 @@ test('it reads only: no request, no send, no private list, no countdown, no bloc
   assert.doesNotMatch(js, /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|https?:|canSend|finalStep|privateQueue|privatePlan|draft_board|boardBook|new Audio|<audio|<video/);
   assert.doesNotMatch(js, /pro-football-reference|sports-reference|hit_flag|draft_rating|value_above|overall_score|time left|remaining/i);
   assert.doesNotMatch(css, /infinite|blink/); for (const m of css.matchAll(/animation:[^;]+/g)) assert.match(m[0], /--ups-duration-/); for (const m of css.matchAll(/transition:[^;]+/g)) assert.match(m[0], /--ups-duration-/);
-  assert.ok(Object.values(PACKAGES).flat().every(([, ms]) => ms >= 1500), 'no picture changes faster than once in 1.5 seconds');
+  assert.ok(Object.values(PACKAGES).flatMap((p) => [...p.open.map((x) => x[1]), ...Object.values(p.beat), ...p.close.map((x) => x[1])]).every((ms) => ms >= 1500), 'no picture changes faster than once in 1.5 seconds');
 });
 test('the show is dark in every theme: its color pairs read at 4.5:1 in dark and in high contrast', async () => {
   const { blocks } = await tokenMaps(), lum = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((n, c, i) => n + c * [0.2126, 0.7152, 0.0722][i], 0), bad = [];

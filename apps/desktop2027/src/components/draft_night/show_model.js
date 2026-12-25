@@ -1,26 +1,32 @@
 // The show's running order. Plain code with no page and no timer: it is told what MFL has confirmed and what time it is, and says what should be on the air.
 // It never holds the draft. A newer confirmed pick always cuts in, picks that come faster than the show wait their turn and are caught up quickly, and
 // who is on the clock comes straight from the feed on every screen.
+/**
+ * One announcement: an opening, then short beats of facts, then the settled card. The beats are chosen when the pick goes on the air (facts.js, beats), each has
+ * something of its own to say, and a pick with less to say has a shorter show. An approved highlight clip would take the beats' place.
+ */
 export const PACKAGES = Object.freeze({
-  standard: Object.freeze([['sting', 1500], ['franchise', 4000], ['player', 3500], ['facts', 18000], ['settle', 18000]]),   // 45 s
-  compact: Object.freeze([['sting', 1500], ['franchise', 3500], ['player', 3500], ['facts', 6500], ['settle', 13000]]),   // 28 s
-  quick: Object.freeze([['sting', 1500], ['settle', 6500]]),   // while others are waiting
+  standard: Object.freeze({ open: [['sting', 1500], ['franchise', 4000], ['player', 3500]], beats: 3, beat: { 1: 7000, 2: 7000, 3: 6000 }, close: [['settle', 18000]] }),   // up to 45 s
+  compact: Object.freeze({ open: [['sting', 1500], ['franchise', 3500], ['player', 3500]], beats: 1, beat: { 1: 6500 }, close: [['settle', 13000]] }),   // 28 s
+  quick: Object.freeze({ open: [['sting', 1500]], beats: 0, beat: {}, close: [['settle', 6500]] }),   // while others are waiting
 });
-export const lengthOf = (name) => PACKAGES[name].reduce((n, [, ms]) => n + ms, 0);
-/** Once another pick is waiting, each of these still stays up at least this long; the facts give way at once. */
+export function partsOf(name, beats = []) { const k = PACKAGES[name], list = beats.slice(0, k.beats); return [...k.open, ...list.map((id) => [id, k.beat[list.length]]), ...k.close]; }
+/** The longest it can be. */
+export const lengthOf = (name) => partsOf(name, Array.from({ length: PACKAGES[name].beats }, (_, i) => i)).reduce((n, [, ms]) => n + ms, 0);
+/** Once another pick is waiting, each of these still stays up at least this long; the beats of facts give way at once. */
 export const LEAST = Object.freeze({ franchise: 2000, player: 3000, settle: 5000 });
 export const SLOT_MS = 12000, RECAP_MS = 24000, GROUP_MS = 10000, GROUP_AT = 4, GROUP_MOST = 12, CORRECTION_MS = 8000;
-export const SLOTS = Object.freeze([['history', 'At this pick before'], ['trends', 'Draft trends'], ['trades', 'Pick trades'], ['tonight', 'Franchise tonight'], ['owner', 'Owner’s record'], ['franchise', 'Franchise’s earlier picks'], ['feature', 'UPS Center feature']]);
-const NAMED = new Set(['player', 'facts', 'settle']);
+export const SLOTS = Object.freeze([['history', 'At this pick before'], ['trends', 'Draft trends'], ['trades', 'Pick trades'], ['tonight', 'Franchise recap'], ['owner', 'Owner’s record'], ['franchise', 'Franchise’s earlier picks'], ['titles', 'Franchise achievements'], ['league', 'League history'], ['feature', 'UPS Center feature']]);
+const UNNAMED = new Set(['sting', 'franchise']);
 
 export function createShow({ pkg = 'standard', mode = 'auto', slots = {} } = {}) {
   const s = { pkg, mode, muted: true, paused: null, air: null, queue: [], known: new Map(), shown: [], review: new Set(), recapped: new Set(), rotation: 0, slotSince: 0, page: 0,
     slots: Object.fromEntries(SLOTS.map(([id]) => [id, slots[id] ?? id !== 'feature'])) };
-  let view = null, usable = () => true;
+  let view = null, usable = () => true, beatsOf = () => [];
 
   const keyOf = (p) => p.label + ':' + p.playerId;
   const rest = (now) => { s.air = null; s.rotation = 0; s.slotSince = now; s.page = 0; };
-  const start = (label, now, name, again = false) => { s.air = { type: 'pick', label, parts: PACKAGES[name], part: 0, since: now, again }; };
+  const start = (label, now, name, again = false) => { s.air = { type: 'pick', label, parts: partsOf(name, PACKAGES[name].beats ? beatsOf(label, PACKAGES[name].beats) : []), part: 0, since: now, again }; };
   const markShown = (labels) => { for (const l of labels) if (!s.shown.includes(l)) s.shown.push(l); };
   const roundOver = (round) => view.slots.filter((x) => x.round === round).every((x) => x.playerId !== null);
   /** What comes after the thing on the air. */
@@ -56,9 +62,9 @@ export function createShow({ pkg = 'standard', mode = 'auto', slots = {} } = {})
   function turn() { const n = open().length; s.rotation = n ? (s.rotation + 1) % n : 0; s.page++; }
 
   const api = {
-    /** The newest reading. quiet: a jump to another moment, so nothing that already happened is announced. usableSlot(id): whether that slot has anything to show. */
-    update(next, now, { quiet = false, usableSlot } = {}) {
-      view = next; if (usableSlot) usable = usableSlot;
+    /** The newest reading. quiet: a jump to another moment, so nothing that already happened is announced. usableSlot(id): whether that slot has anything to show. beatsFor(label, most): the facts worth a beat for a pick. */
+    update(next, now, { quiet = false, usableSlot, beatsFor } = {}) {
+      view = next; if (usableSlot) usable = usableSlot; if (beatsFor) beatsOf = beatsFor;
       const made = new Map(next.official.map((p) => [p.label, p])), fresh = [], undone = [];
       if (quiet) { s.known = new Map([...made].map(([l, p]) => [l, p.playerId])); s.shown = [...made.keys()]; s.queue = []; s.review.clear(); s.recapped = new Set(next.slots.map((x) => x.round).filter(roundOver)); rest(now); return { fresh, undone }; }
       for (const [label, playerId] of s.known) if (made.get(label)?.playerId !== playerId) { undone.push(label); s.known.delete(label); }
@@ -73,13 +79,14 @@ export function createShow({ pkg = 'standard', mode = 'auto', slots = {} } = {})
       return { fresh, undone };
     },
     tick(now) { if (!view || s.paused !== null) return; let guard = 0; while (step(now) && guard++ < 50); },
-    /** take · skip · replay · board · pause · resume · mute · mode · package · slot · review. Nothing here can touch the draft. */
+    /** Take puts on what Preview shows. Skip goes past the segment on the air, or to the next thing between picks. Board drops everything.
+     *  take · skip · replay · board · pause · resume · mute · mode · package · slot · review. Nothing here can touch the draft. */
     command(name, arg, now) {
       if (!view) return false;
       const a = s.air;
       switch (name) {
         case 'take': if (!a) { if (s.queue.length) after(now); else { turn(); s.slotSince = now; } } else if (a.type === 'pick' && a.part < a.parts.length - 1) { a.part++; a.since = now; } else after(now); return true;
-        case 'skip': if (a) after(now); else { turn(); s.slotSince = now; } return true;
+        case 'skip': if (a?.type === 'pick' && a.part < a.parts.length - 1) { a.part++; a.since = now; } else if (a) after(now); else { turn(); s.slotSince = now; } return true;
         case 'replay': { const label = s.shown.at(-1); if (!label) return false; if (a?.type === 'pick' && !a.again && a.label !== label) return false; start(label, now, s.pkg, true); return true; }
         case 'board': markShown([...(a?.type === 'pick' ? [a.label] : a?.type === 'group' ? a.labels : []), ...s.queue]); s.queue = []; rest(now); return true;
         case 'pause': if (s.paused === null) s.paused = now; return true;
@@ -101,7 +108,7 @@ export function createShow({ pkg = 'standard', mode = 'auto', slots = {} } = {})
       const turnOf = () => { const ids = open(); return { slot: ids[s.rotation % Math.max(1, ids.length)] ?? null, slotCount: ids.length, slotAt: ids.length ? s.rotation % ids.length : 0, page: s.page }; };
       if (!view) return { phase: 'before', ...base, ...turnOf() };
       if (a?.type === 'pick') { const [part, ms] = a.parts[a.part], total = a.parts.reduce((n, x) => n + x[1], 0), done = a.parts.slice(0, a.part).reduce((n, x) => n + x[1], 0) + Math.min(ms, at - a.since);
-        return { phase: 'pick', part, label: a.label, again: a.again, seconds: Math.floor(done / 1000), of: Math.round(total / 1000), ...base, ...turnOf(), hidden: a.again || NAMED.has(part) ? base.hidden : [a.label, ...base.hidden] }; }
+        return { phase: 'pick', part, label: a.label, again: a.again, seconds: Math.floor(done / 1000), of: Math.round(total / 1000), ...base, ...turnOf(), hidden: a.again || !UNNAMED.has(part) ? base.hidden : [a.label, ...base.hidden] }; }
       if (a?.type === 'group') return { phase: 'group', labels: [...a.labels], ...base, ...turnOf() };
       if (a?.type === 'recap') return { phase: 'recap', round: a.round, ...base, ...turnOf() };
       if (a?.type === 'correction') return { phase: 'correction', labels: [...a.labels], ...base, ...turnOf() };

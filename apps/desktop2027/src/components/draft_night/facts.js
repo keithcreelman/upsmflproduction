@@ -5,14 +5,15 @@ import { contractFor } from '../../live_rooms/draft_engine.js';
 import { pastPicks, median, GROUP, GROUPS } from '../draft/history_model.js';
 import { initialsOf, position } from '../../format/index.js';
 import { nflName } from './nfl_teams.js';
+import { PICK_RANKS } from '../../data/pick_ranks.js';
 
 /** Fewer finished picks than this say nothing about an owner, so the line is left out. */
 export const FEWEST = 3;
 const spoken = (name) => { const [last, first] = String(name ?? '').split(', '); return first ? first + ' ' + last : last || null; };
 const count = (list, key) => list.reduce((m, x) => m.set(key(x), m.has(key(x)) ? m.get(key(x)) + 1 : 1), new Map());
 
-/** year: the draft on screen. book: DRAFT_BOOK. history: the league's draft history. who: id -> {name, pos, nfl} as MFL lists him. */
-export function createFacts({ year, book = null, history = [], who = new Map(), nameNow = () => null }) {
+/** year: the draft on screen. book: DRAFT_BOOK. history: the league's draft history. champions: [{year, franchiseId, teamName}]. who: id -> {name, pos, nfl} as MFL lists him. */
+export function createFacts({ year, book = null, history = [], champions = [], who = new Map(), nameNow = () => null }) {
   const before = pastPicks(history, book).filter((p) => p.year < year), bios = new Map((book?.rookies?.year === year ? book.rookies.rows : []).map((r) => [r.id, r]));
   const earned = new Map((book?.picks ?? []).filter((p) => p.year === year).map((p) => [p.round + '.' + String(p.slot).padStart(2, '0'), p]));
 
@@ -36,8 +37,8 @@ export function createFacts({ year, book = null, history = [], who = new Map(), 
   function trail(view, slot) {
     if (slot.round === 6) return { chain: [slot.holder], own: true, sure: true };
     const p = earned.get(slot.label), chain = p?.earnedBy && !p.untraced ? [p.earnedBy] : null;
-    if (chain) for (const [at, from, to] of p.moves ?? []) if (at * 1000 <= view.at && from === chain.at(-1)) chain.push(to);
-    if (chain && chain.at(-1) === slot.holder) return { chain, own: chain[0] === slot.holder, sure: true };
+    const when = [null]; if (chain) for (const [at, from, to] of p.moves ?? []) if (at * 1000 <= view.at && from === chain.at(-1)) { chain.push(to); when.push(at * 1000); }
+    if (chain && chain.at(-1) === slot.holder) return { chain, when, own: chain[0] === slot.holder, sure: true };
     const seen = slot.owners.at(-1) === slot.holder ? [...slot.owners] : [...slot.owners, slot.holder];
     return { chain: seen, own: false, sure: false };
   }
@@ -55,8 +56,9 @@ export function createFacts({ year, book = null, history = [], who = new Map(), 
   function slotHistory(slot, most = 6) {
     return before.filter((p) => p.round === slot.round && p.slot === slot.pick).sort((a, b) => a.year - b.year).slice(-most).map(past);
   }
-  const past = (p) => ({ year: p.year, label: p.label, name: spoken(p.name), pos: p.pos, team: p.teamName, total: p.total, waiting: p.due < 3, best: bestFinish(p) });
-  function bestFinish(p) { const seen = p.seasons.filter((s) => s && Number.isFinite(s[3]) && s[3] > 0).map((s) => s[3]); return p.pos && seen.length ? p.pos + Math.min(...seen) : null; }
+  const past = (p) => ({ year: p.year, label: p.label, name: spoken(p.name), pos: p.pos, team: p.teamName, total: p.total, waiting: p.due < 3, rank: p.due < 3 || !p.pos || p.total === null ? null : rankOf(p) });
+  /** Where the pick finished at the position over those three seasons: RB15. null when it isn't on record. */
+  const rankOf = (p) => { const r = PICK_RANKS[p.year]?.find(([round, slot]) => round === p.round && slot === p.slot); return r ? position(p.pos) + r[2] : null; };
 
   /** Tonight's official picks by position, most first. */
   function trends(view, list = view.official) {
@@ -92,6 +94,13 @@ export function createFacts({ year, book = null, history = [], who = new Map(), 
     return before.filter((p) => p.franchiseId === id && p.round === round).sort((a, b) => a.year - b.year || a.slot - b.slot).slice(-most).map(past);
   }
 
+  // ---------- the league's own history ----------
+  const won = champions.filter((c) => c.year < year).sort((a, b) => b.year - a.year);
+  /** The last champions, newest first, each under the team name of that season. */
+  const champs = (most = 6) => won.slice(0, most).map((c) => ({ year: c.year, name: teamName(c.franchiseId, c.year) }));
+  /** The franchise's titles. A title belongs to whoever owned the franchise that season, so one won under an earlier owner says so. */
+  const titles = (id) => won.filter((c) => c.franchiseId === id).map((c) => ({ year: c.year, name: teamName(id, c.year), earlier: ownerOf(id, c.year) !== ownerOf(id) }));
+
   function pickRow(view, p) { return { label: p.label, team: p.holder, name: teamName(p.holder), player: player(p.playerId), contract: contract(view, p), at: p.at, came: came(view, p), byCommissioner: p.byCommissioner }; }
   const picksAt = (view, labels) => labels.map((l) => view.official.find((p) => p.label === l)).filter(Boolean).map((p) => pickRow(view, p));
   function roundRecap(view, round) {
@@ -101,6 +110,40 @@ export function createFacts({ year, book = null, history = [], who = new Map(), 
   }
   function report(view, ids) {
     return { made: view.official.length, total: view.total, held: view.held.size, traded: trades(view).total, commissioner: view.official.filter((p) => p.byCommissioner).length, salary: view.official.reduce((n, p) => n + contractFor(p).salary, 0), trends: trends(view), teams: ids.map((id) => tonight(view, id)) };
+  }
+
+  // ---------- the beats of an announcement: one idea each ----------
+  const slotOf = (view, label) => view.slots.find((s) => s.label === label);
+  /** Every trade that brought the pick here, with its day. null unless the whole record adds up. */
+  function journey(view, label) {
+    const t = trail(view, slotOf(view, label)); if (!t.sure || !t.when || t.chain.length < 2) return null;
+    return { trades: t.chain.length - 1, steps: t.chain.map((id, i) => ({ id, name: teamName(id), at: t.when[i] })) };
+  }
+  /** What the franchise has done tonight, up to and including this pick. */
+  function tonightAt(view, label) {
+    const { index, holder } = slotOf(view, label), t = tonight(view, holder), upTo = (l) => slotOf(view, l).index <= index, made = t.made.filter((p) => upTo(p.label));
+    return { name: t.name, id: holder, made, left: view.slots.filter((s) => s.holder === holder && s.index > index).map((s) => s.label), away: t.away.map((x) => x.label), salary: made.reduce((n, p) => n + p.contract.salary, 0) };
+  }
+  /** How often this position has gone by now, beside the same stretch of the last four drafts. A draft with a pick or a position missing is left out. */
+  function positionTrend(view, label) {
+    const { index } = slotOf(view, label), n = index + 1, mine = view.slots.slice(0, n).map((s) => (s.playerId === null ? null : GROUP[player(s.playerId).pos] ?? null)), group = mine[index]; if (!group || n < 6) return null;
+    const row = (y, list) => ({ year: y, marks: list.map((g) => (g === null ? null : g === group)), count: list.filter((g) => g === group).length }), rows = [row(year, mine)];
+    for (let y = year - 1; y >= year - 4; y--) { const list = before.filter((p) => p.year === y && (p.round - 1) * 12 + p.slot <= n).sort((a, b) => a.round - b.round || a.slot - b.slot); if (list.length === n && list.every((p) => GROUP[p.pos])) rows.push(row(y, list.map((p) => GROUP[p.pos]))); }
+    return rows.length > 1 ? { group, n, rows, unknown: mine.filter((g) => g === null).length } : null;
+  }
+  /**
+   * What to say about a pick between the reveal and the settled card, at most `most`: the player's facts; the franchise, in this round's earlier drafts or (once
+   * it has already picked in this round) tonight; then how the pick got here, or the run on the position. Whatever has nothing true to say is left out, and the
+   * facts never stand alone before the settled card, which repeats them.
+   */
+  function beats(view, label, most = 3) {
+    const tryTo = (fn) => { try { return fn(); } catch { return null; } }, slot = slotOf(view, label); if (!slot || slot.playerId === null) return [];
+    const x = player(slot.playerId), facts = !!(x.nflDraft || x.college || x.height || x.weight);
+    if (most === 1 && facts) return ['facts'];
+    const again = view.slots.some((s) => s.index < slot.index && s.round === slot.round && s.holder === slot.holder && s.playerId !== null), past = !again && tryTo(() => franchiseBefore(slot.holder, slot.round).length > 0);
+    const now = tryTo(() => { const t = tonightAt(view, label); return t.made.length > 1 || t.left.length > 0; }), trip = tryTo(() => journey(view, label)), run = tryTo(() => positionTrend(view, label));
+    const list = [past ? 'before' : now ? 'tonight' : null, trip && (trip.trades > 1 || !run) ? 'journey' : run ? 'trend' : null].filter(Boolean);
+    return (facts && list.length ? ['facts', ...list] : list).slice(0, most);
   }
 
   /** Whether a rotation slot has anything to show for the moment. A slot that can't be read is left out, never shown as a notice. */
@@ -114,12 +157,14 @@ export function createFacts({ year, book = null, history = [], who = new Map(), 
         case 'tonight': return !!view.current && !!tonight(view, view.current.holder);
         case 'owner': return !!c && ownerRecord(c.holder, c.round).rows.length > 0;
         case 'franchise': return !!c && franchiseBefore(c.holder, c.round).length > 0;
+        case 'titles': return !!c && titles(c.holder).length > 0;
+        case 'league': return champs().length > 0;
         case 'feature': return !!feature;
         default: return false;
       }
     } catch { return false; }
   }
-  return { year, teamName, ownerOf, player, trail, came, contract, slotHistory, trends, trades, tonight, ownerRecord, franchiseBefore, picksAt, roundRecap, report, has };
+  return { year, teamName, ownerOf, player, trail, came, contract, slotHistory, trends, trades, tonight, ownerRecord, franchiseBefore, picksAt, roundRecap, report, has, journey, tonightAt, positionTrend, beats, champs, titles };
 }
 /** What a screen reader hears when picks are confirmed. Several at once are one sentence each, in order. */
 export function pickWords(facts, view, labels) {

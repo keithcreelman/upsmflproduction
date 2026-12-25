@@ -14,7 +14,7 @@ export function createPlayer({ feed, facts, posOf, feature = null, pkg = 'standa
   const usableSlot = (id) => facts.has(id, view, feature);
   function read(quiet) {
     view = reader.read(at);
-    const { fresh, undone } = show.update(view, clock, { quiet, usableSlot });
+    const { fresh, undone } = show.update(view, clock, { quiet, usableSlot, beatsFor: (label, most) => facts.beats(view, label, most) });
     if (fresh.length || undone.length) onPicks({ fresh, undone, view });
   }
   /** League time for each moment watched. */
