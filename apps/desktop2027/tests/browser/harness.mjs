@@ -17,7 +17,9 @@ export function loadTools() {
       return { pw, axeSource: fs.readFileSync(axePath, 'utf8'), dir };
     } catch { /* try the next */ }
   }
-  return null;
+  // Without them a browser test proves nothing, so the file fails. A skipped test counts as neither passed nor failed and reads like a clean run.
+  if (process.env.UPS_BROWSER_TESTS === 'skip') return null;
+  throw new Error('Browser tests need Playwright and axe-core. Set UPS_PLAYWRIGHT_DIR to a node_modules folder that has playwright-core and axe-core, or UPS_BROWSER_TESTS=skip to leave them out on purpose.');
 }
 export const ROUTES = ['home', 'front-office', 'game-day', 'players', 'market', 'rookie-draft', 'auctions', 'statistics', 'league', 'calendar', 'rules-help', 'ups-center', 'settings', 'settings-privacy', 'commissioner', 'reports', 'library', 'phases', 'build', 'no-such-page'];
 export const THEMES = ['dark', 'light', 'hc'];
