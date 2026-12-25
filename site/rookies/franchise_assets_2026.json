@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-24T16:51:19.442644+00:00",
+    "generated_at_utc": "2026-12-25T16:51:28.377216+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -1935,6 +1935,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_15755",
+          "display": "Jahan Dotson",
+          "player_id": "15755",
+          "position": "WR",
+          "nfl_team": "ATL",
+          "salary": 1000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_16230",
           "display": "Lukas Van Ness",
           "player_id": "16230",
@@ -1991,18 +2003,6 @@
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Rookie-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_15693",
-          "display": "Sam Howell",
-          "player_id": "15693",
-          "position": "QB",
-          "nfl_team": "DAL",
-          "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -5394,7 +5394,7 @@
           "salary": 15000,
           "contract_year": 3,
           "contract_status": "Rookie-Draft",
-          "roster_status": "INJURED_RESERVE",
+          "roster_status": "ROSTER",
           "taxi": false
         },
         {
