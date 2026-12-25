@@ -43,12 +43,14 @@ test('Players and Market with league data: filters, profile, compare, search, ad
   browser=await tools.pw.chromium.launch();
   for(const theme of THEMES){
    const {page,done}=await open(browser,base,'players',{theme}),clean=async()=>assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-   const region=page.locator('#players-region'),rows=region.locator('tbody tr'),quick=page.locator('.pp-panel'),tab=async t=>{await quick.getByRole('tab',{name:t,exact:true}).click();assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-selected')),'true');},arrive=(area,slug)=>page.waitForFunction(([a,x])=>location.hash==='#/'+a+'/'+x&&document.querySelector('#'+a+'-heading')?.textContent.toLowerCase().replaceAll(' ','-')===x,[area,slug]),section=name=>page.locator('.kit-tabs').getByRole('link',{name,exact:true}).click();
+   const region=page.locator('#players-region'),rows=region.locator('tbody tr:not(.dt-more)'),quick=page.locator('.pp-panel'),tab=async t=>{await quick.getByRole('tab',{name:t,exact:true}).click();assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-selected')),'true');},arrive=(area,slug)=>page.waitForFunction(([a,x])=>location.hash==='#/'+a+'/'+x&&document.querySelector('#'+a+'-heading')?.textContent.toLowerCase().replaceAll(' ','-')===x,[area,slug]),section=name=>page.locator('.kit-tabs').getByRole('link',{name,exact:true}).click();
    assert.equal(await rows.count(),50);assert.ok(!(await region.innerText()).includes('Not available'),'no column of missing values');await clean();
    await region.getByRole('button',{name:'Show 50 more'}).click();assert.equal(await rows.count(),100);
    await region.getByRole('group',{name:'Position'}).getByRole('button',{name:'WR',exact:true}).click();assert.equal(await rows.count(),12);
    await region.getByRole('button',{name:'Pts rk'}).click();assert.equal(await region.locator('th[data-column="pointsRank"]').getAttribute('aria-sort'),'ascending');assert.equal(await rows.first().locator('[data-column="pointsRank"]').innerText(),'1');
-   await region.getByRole('button',{name:'Reset',exact:true}).click();await region.getByRole('combobox',{name:'UPS franchise'}).selectOption('0008');assert.equal(await rows.count(),4);
+   await region.getByRole('button',{name:'Reset',exact:true}).click();
+   // the approved toolbar has no franchise menu, so it is under Filters with the other rules; a chip names it and takes it off
+   await region.getByRole('button',{name:'Filters',exact:true}).click();await region.getByRole('combobox',{name:'UPS franchise'}).selectOption('0008');assert.equal(await rows.count(),4);await clean();await region.getByRole('button',{name:/^Remove filter: UPS franchise/}).click();assert.equal(await rows.count(),50);await region.getByRole('button',{name:'Done'}).click();
    await region.getByRole('searchbox',{name:'Player search'}).fill('nobody here');assert.equal(await rows.count(),0);await region.getByRole('button',{name:'Reset',exact:true}).click();
    await region.getByRole('searchbox',{name:'Player search'}).fill('sample a player');assert.equal(await rows.count(),4);
    const name=region.getByRole('button',{name:'Sample A Player 1',exact:true});await name.click();

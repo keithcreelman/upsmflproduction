@@ -103,7 +103,7 @@ function leaguePlayers(franchise,snapshot){
   const build={Browse:()=>PlayerTable({snapshot,franchiseId:franchise.id,onCompare:toCompare}),Watchlist:()=>PlayerTable({snapshot,franchiseId:franchise.id,mode:'Watchlist',onCompare:toCompare}),
     Compare:()=>PlayerCompare({snapshot,franchiseId:franchise.id}),Injuries:()=>snapshot.injuries?[VerifiedInjuries(snapshot,franchise.id)]:[Note('No injury list in this build.')]};
   region.append(h('h2',{id:'players-heading',tabindex:'-1',class:'research-section-heading'},active),...build[active]());
-  const page=Page(PageHead({title:'Players',stamp:playersStamp(snapshot)}),SectionTabs({area:'players',label:'Players sections',sections,active}),region);
+  const page=Page(PageHead({title:'Players',stamp:'Scouting across every player: who he is, who has him, what he costs',right:h('span',{class:'sub pl-updated'},playersStamp(snapshot))}),SectionTabs({area:'players',label:'Players sections',sections,active}),region);
   page.classList.add('research-page','players-page','players-real');return page;
 }
 export const playersScreen=defineScreen({id:'players',title:'Players',destination:'Players',tier: 'simulated',render:({franchise})=>{

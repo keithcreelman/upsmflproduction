@@ -13,6 +13,7 @@ import {position,nflTeam,contractType,POSITIONS} from '../format/index.js';
 import {etDay} from '../live/when.js';
 import {listingOf} from '../live/listing.js';
 import {franchiseById} from './sim_franchises.js';
+import {initialsOf} from '../format/index.js';
 import {hasSchedule,openWeek} from '../components/league/season_model.js';
 
 // NFL bye weeks by season (public MFL list; tests/player_profile.check.mjs compares it with the repository's saved copy).
@@ -187,7 +188,13 @@ export function release(p){
 // ---------- search ----------
 export const searchKey=text=>String(text??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/['’.]/g,'').replace(/[^a-z0-9$]+/g,' ').trim();
 const keys=new WeakMap();
-const keyOf=p=>{if(!keys.has(p))keys.set(p,{name:searchKey(p.name),rest:searchKey([p.team,p.pos,p.franchiseId&&franchiseById(p.franchiseId)?.name].filter(Boolean).join(' '))});return keys.get(p);};
+// NFL teams by the names people type, so "falcons" and "atlanta" find what "ATL" does.
+const NFL_NAMES=Object.freeze({ARI:'Arizona Cardinals',ATL:'Atlanta Falcons',BAL:'Baltimore Ravens',BUF:'Buffalo Bills',CAR:'Carolina Panthers',CHI:'Chicago Bears',CIN:'Cincinnati Bengals',CLE:'Cleveland Browns',DAL:'Dallas Cowboys',DEN:'Denver Broncos',DET:'Detroit Lions',GB:'Green Bay Packers',
+ HOU:'Houston Texans',IND:'Indianapolis Colts',JAX:'Jacksonville Jaguars',KC:'Kansas City Chiefs',LAC:'Los Angeles Chargers',LAR:'Los Angeles Rams',LV:'Las Vegas Raiders',MIA:'Miami Dolphins',MIN:'Minnesota Vikings',NE:'New England Patriots',NO:'New Orleans Saints',NYG:'New York Giants',NYJ:'New York Jets',
+ PHI:'Philadelphia Eagles',PIT:'Pittsburgh Steelers',SEA:'Seattle Seahawks',SF:'San Francisco 49ers',TB:'Tampa Bay Buccaneers',TEN:'Tennessee Titans',WAS:'Washington Commanders'});
+export const nflTeamName=code=>NFL_NAMES[code]??null;
+const upsNames=id=>{const name=franchiseById(id)?.name;return name?[name,initialsOf(name)]:[];};
+const keyOf=p=>{if(!keys.has(p))keys.set(p,{name:searchKey(p.name),rest:searchKey([p.team,NFL_NAMES[p.team],p.pos,...upsNames(p.franchiseId)].filter(Boolean).join(' '))});return keys.get(p);};
 /** True when every word of the query starts a word of the name, team, position or UPS franchise. */
 export function matchesPlayer(p,query){
  const words=searchKey(query).split(' ').filter(Boolean);
