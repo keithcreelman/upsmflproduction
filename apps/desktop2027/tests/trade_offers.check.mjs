@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openSession } from '../src/live/session.js';
+import { pageDoor, askLeague, signedIn, OWNER } from './lib/sign_in_world.mjs';
 import { createReads, READS } from '../src/live/reads.js';
 import relay from '../hosted-live/read_relay.js';
 import { body, NOT_THERE } from './lib/desktop_answers.mjs';
@@ -11,6 +12,7 @@ import { capRoom } from '../src/data/cap_room.js';
 import { acquireKind, acquireState, addsLine, addProblem } from '../src/components/market/add.js';
 import { tradeAddress, tradeHref, heldPicks, tradeArgs, salaryLimit, tradeProblem, tradeEffect, readOffer, counterDraft, isOnList } from '../src/components/market/trade_math.js';
 
+const IN = await signedIn(relay, [{ ...OWNER, fid: '0001' }], 'https://league.example');
 const SERVER = 'https://league.example', FIRST = 'made+up/value==', SECOND = 'someone/else==', TWO = ['myOffers', 'addsNow'];
 const offer = (id, from, to, gives, gets, comment = '') => ({ ...body('trade_offers').sent[0], trade_id: id, in_mfl: !!id, from: { franchise_id: from, name: 'Private Person' }, to: { franchise_id: to, name: null }, created_unix: Date.parse('2026-12-20T15:00:00Z') / 1000, from_gives: gives, to_gives: gets, comment });
 function league(change = {}) {
@@ -32,10 +34,11 @@ function league(change = {}) {
   return L;
 }
 function open(connect, signIn = FIRST) {
-  const kept = new Map(), on = {}, clock = { t: 0 }, now = () => Date.now() + clock.t; let at = new URL(`https://site.example/${signIn ? `#MFL_USER_ID=${encodeURIComponent(signIn)}` : ''}`);
-  const env = { location: { get href() { return at.href; } }, history: { replaceState: (a, b, to) => { at = new URL(to, at); } }, crypto: globalThis.crypto, localStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) }, addEventListener: (k, f) => { on[k] = f; } };
-  const session = openSession({ env, config: { workerBase: SERVER, leagueId: '74598', season: '2026' }, connect, now });
-  return { session, clock, reads: createReads({ phone: session.phone, now }), go: (to) => { at = new URL(to, at); on.hashchange?.(); } };
+  const kept = new Map(), on = {}, clock = { t: 0 }, now = () => Date.now() + clock.t; const at = new URL('https://site.example/');
+  const env = { location: { get href() { return at.href; } }, history: { replaceState() {} }, crypto: globalThis.crypto, localStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) }, addEventListener: (k, f) => { on[k] = f; } };
+  const D = pageDoor(askLeague(connect, SERVER), signIn); env.channel = D.channel;
+  const session = openSession({ env, config: { workerBase: SERVER, leagueId: '74598', season: '2026' }, connect, door: D.door, now });
+  return { session, clock, reads: createReads({ phone: session.phone, now }), other: D.other };
 }
 
 test('offers: what is traded, with whom, when, and the note as it was written. No name comes out, and the league’s own tag is not a note', async () => {
@@ -47,9 +50,9 @@ test('offers: what is traded, with whom, when, and the note as it was written. N
 });
 test('offers: signed-in only, never another team’s, and gone the moment the owner changes', async () => {
   const L = league(), nobody = open(L.connect, ''); assert.equal((await nobody.reads.load('myOffers')).state, 'signed_out'); assert.equal(L.log.length, 0);
-  const { session, reads, go } = open(L.connect); await session.check(); await reads.load('myOffers', { fid: '0002' }); assert.equal(reads.snapshot('myOffers').data.offers.length, 3); assert.ok(!L.log.some((x) => /franchise_id|fid=/.test(x.asked)), 'no team is ever named');
-  go(`#MFL_USER_ID=${encodeURIComponent(SECOND)}`); assert.equal(reads.snapshot('myOffers').data, null); await session.check(); assert.deepEqual((await reads.load('myOffers')).data, { offers: [], unread: 0 });
-  session.signOut(); assert.equal(reads.snapshot('myOffers').state, 'signed_out'); assert.equal(reads.snapshot('myOffers').data, null);
+  const { session, reads, other } = open(L.connect); await session.check(); await reads.load('myOffers', { fid: '0002' }); assert.equal(reads.snapshot('myOffers').data.offers.length, 3); assert.ok(!L.log.some((x) => /franchise_id|fid=/.test(x.asked)), 'no team is ever named');
+  other(SECOND); assert.equal(reads.snapshot('myOffers').data, null); await session.check(); assert.deepEqual((await reads.load('myOffers')).data, { offers: [], unread: 0 });
+  await session.signOut(); assert.equal(reads.snapshot('myOffers').state, 'signed_out'); assert.equal(reads.snapshot('myOffers').data, null);
   const strange = open(league({ received: [offer('5', '0003', '0004', ['1'], ['2'])] }).connect); await strange.session.check(); const r = await strange.reads.load('myOffers'); assert.deepEqual([r.state, r.data], ['failed', null], 'an answer with an offer between two other teams isn’t used');
 });
 test('offers and adds: a fault is not an empty list, and a send makes both read again', async () => {
@@ -62,7 +65,7 @@ test('through the real relay, with a league server that doesn’t have them yet:
   const before = globalThis.fetch, reached = []; globalThis.fetch = async (href) => { const u = new URL(href); reached.push(u.pathname); return u.pathname === '/api/me' ? new Response(JSON.stringify({ configured: true, franchise_id: '0001', franchise_name: 'Made Up' }), { status: 200 }) : new Response(JSON.stringify(NOT_THERE[1]), { status: NOT_THERE[0] }); };
   try {
     const { createConnect } = await import('../src/live/connect.js');
-    const o = open(createConnect({ server: SERVER, ask: (at, init) => relay.fetch(new Request(`${SERVER}${at}`, { method: init.method, headers: init.headers })) })); await o.session.check();
+    const o = open(createConnect({ server: SERVER, ask: (at, init) => relay.fetch(new Request(`${SERVER}${at}`, { method: init.method, headers: { ...init.headers, cookie: IN.held[0].cookie } }), IN.env) }), IN.who[0]); await o.session.check();
     for (const n of TWO) for (let i = 0; i < 3; i++) { const r = await o.reads.load(n); assert.deepEqual([r.state, r.data], ['unavailable', null], n); }
     assert.deepEqual(reached.filter((p) => p !== '/api/me').sort(), ['/api/read/trade-offers', '/api/read/waivers'], 'asked once each, not over and over');
   } finally { globalThis.fetch = before; }

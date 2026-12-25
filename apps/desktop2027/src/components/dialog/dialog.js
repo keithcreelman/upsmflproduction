@@ -4,8 +4,18 @@
 //   -> { close(reason), setBusy(bool), dialog, layer }
 import { h, uid, focusables, $ } from '../../lib/dom.js';
 import { announce } from '../../core/announcer.js';
+import { measured } from '../header/measured.js';
 
 const stack = [];
+// The test ribbon stays on top of everything on purpose, and it is one to five lines deep. Every window's layer starts where the ribbon really ends, so no
+// window can sit or scroll under it. Measured again whenever the ribbon or the browser window changes.
+let ribbon = null;
+const below = () => { const strip = $('.utier'); measured('dialogs', strip ? { '.udlg-layer': { top: Math.ceil(strip.getBoundingClientRect().height) } } : {}); };
+function clearOfRibbon() {
+  const host = $('#ups-ribbon'); below(); if (!host || ribbon === host) return; ribbon = host;
+  const size = new ResizeObserver(below), watch = () => { size.disconnect(); const strip = $('.utier', host); if (strip) size.observe(strip); below(); };
+  watch(); new MutationObserver(watch).observe(host, { childList: true });
+}
 export const dialogsOpen = () => stack.length;
 let waiting = null;
 const settle = () => setTimeout(() => { if (stack.length || !waiting) return; const fn = waiting; waiting = null; fn(); });   // one window often opens the next, so look again after it had its chance
@@ -52,7 +62,7 @@ export function openDialog({ title, body, actions = [], size = 'small', initial,
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
-  document.body.append(layer);
+  clearOfRibbon(); document.body.append(layer);
   if (app) app.setAttribute('inert', '');
   stack.push(api);
   const target = (initial && $(initial, dlg)) || focusables(dlg)[0] || dlg;

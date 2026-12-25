@@ -10,7 +10,7 @@ import {PINS} from '../scripts/lib/source_pins.mjs';
 import {SOURCE} from '../scripts/lib/standings_snapshot.mjs';
 import {REQUIRED_LABELS} from '../scripts/lib/test_suites.mjs';
 import {buildCandidate,verifyCandidate,validateProjection,candidateHeaders,DATA_PATH,validTestRecord,TIER,candidateServer} from '../scripts/lib/hosted_snapshot.mjs';
-import {ARTICLES_PATH} from '../scripts/lib/hosted_snapshot.mjs';
+import {ARTICLES_PATH,relayFile} from '../scripts/lib/hosted_snapshot.mjs';
 import {evaluate} from '../scripts/deploy_private.mjs';
 import {makeWorld} from './lib/fake_world.mjs';
 
@@ -63,7 +63,7 @@ test('candidate contains pinned module, deterministic manifest and distinct tier
  assert.match(fs.readFileSync(path.join(dir,DATA_PATH),'utf8'),/export const LOCAL_STANDINGS = \{/);
  assert.match(fs.readFileSync(path.join(APP,'src/data/standings_local.js'),'utf8'),/LOCAL_STANDINGS = null/);
  assert.equal(r.stamp.network,'read-only');assert.equal(fs.readFileSync(path.join(dir,'_routes.json'),'utf8'),'{"version":1,"include":["/live/*"],"exclude":[]}\n');
- assert.equal(fs.readFileSync(path.join(dir,'_worker.js'),'utf8'),fs.readFileSync(path.join(APP,'hosted-live/read_relay.js'),'utf8'));
+ assert.equal(fs.readFileSync(path.join(dir,'_worker.js'),'utf8'),relayFile(...['read_relay','sign_in_server'].map(f=>fs.readFileSync(path.join(APP,`hosted-live/${f}.js`),'utf8'))));
  assert.deepEqual(verifyCandidate(APP,dir,snapshot,options),r);
  assert.equal(fs.statSync(dir).mode&0o077,0);
  assert.equal(fs.statSync(path.join(dir,DATA_PATH)).mode&0o077,0);

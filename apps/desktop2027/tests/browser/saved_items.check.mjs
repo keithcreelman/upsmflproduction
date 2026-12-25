@@ -5,11 +5,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadTools, runAxe } from './harness.mjs';
-import { simLeague, simSite, SIGN_IN, ME } from './sim_league.mjs';
+import { simLeague, simSite, SIGN_IN, ME, signInAs } from './sim_league.mjs';
 import { fakeAccount } from '../lib/fake_account.mjs';
 import { APP } from '../lib/files.mjs';
+import { worker } from './door_site.mjs';
+import { signedIn, OWNER } from '../lib/sign_in_world.mjs';
 const tools = loadTools(), read = fs.readFileSync(path.join(APP, 'hosted-live/read_relay.js'), 'utf8'), on = read.replace('const SAVED_ITEMS_ENABLED = false;', 'const SAVED_ITEMS_ENABLED = true;');
-const relay = (await import('data:text/javascript;base64,' + Buffer.from(on).toString('base64'))).default, SHOTS = process.env.UPS_SAVED_SHOTS;
+const relay = await worker(() => on), IN = await signedIn(relay, [OWNER]), SHOTS = process.env.UPS_SAVED_SHOTS;
 
 async function site(steps, { enabled = true } = {}) {
   const L = simLeague(), account = fakeAccount({ people: { [SIGN_IN]: ME }, clock: () => L.now + 60000 }), real = globalThis.fetch; if (enabled) L.patch['/js/live/saved_switch.js'] = [['SAVED_ITEMS_ENABLED = false', 'SAVED_ITEMS_ENABLED = true']];
@@ -19,14 +21,15 @@ async function site(steps, { enabled = true } = {}) {
   };
   L.live = async (req, res) => {
     const parts = []; for await (const c of req) parts.push(c); const body = Buffer.concat(parts), u = new URL('http://sim' + req.url.slice(5));
-    if (/saved/.test(u.pathname)) { const h = new Headers(); for (const [k, v] of Object.entries(req.headers)) h.set(k, String(v)); const r = await relay.fetch(new Request('http://' + req.headers.host + req.url, { method: req.method, headers: h, ...(body.length ? { body } : {}) })); res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(Buffer.from(await r.arrayBuffer())); }
-    const who = req.headers['x-ups-sign-in']; if (who) u.searchParams.set('MFL_USER_ID', decodeURIComponent(who)); const out = await L.answer(req.method, u, null); if (!out) { res.writeHead(502); return res.end(); } res.writeHead(out[0], { 'content-type': 'application/json', ...out[2] }); return res.end(JSON.stringify(out[1]));
+    if (/saved/.test(u.pathname)) { const h = new Headers(); for (const [k, v] of Object.entries(req.headers)) h.set(k, String(v)); if (req.headers['x-ups-viewer'] === encodeURIComponent(SIGN_IN)) for (const [k, v] of Object.entries(IN.held[0])) h.set(k, v);   // this browser's made-up cookie stands for the real one
+      const r = await relay.fetch(new Request('http://' + req.headers.host + req.url, { method: req.method, headers: h, ...(body.length ? { body } : {}) }), IN.env); res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(Buffer.from(await r.arrayBuffer())); }
+    const who = req.headers['x-ups-viewer']; if (who) u.searchParams.set('MFL_USER_ID', decodeURIComponent(who)); const out = await L.answer(req.method, u, null); if (!out) { res.writeHead(502); return res.end(); } res.writeHead(out[0], { 'content-type': 'application/json', ...out[2] }); return res.end(JSON.stringify(out[1]));
   };
   const server = simSite(L); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + server.address().port, errors = []; let browser;
   /** Another device: its own browser storage. */
   const device = async ({ width = 1440, height = 1000, colorScheme = 'dark' } = {}) => {
     const page = await (await browser.newContext({ viewport: { width, height }, colorScheme, acceptDownloads: true })).newPage(); page.setDefaultTimeout(8000); page.on('pageerror', (e) => errors.push(e.message)); await page.clock.install({ time: L.now });
-    const D = { page, main: page.locator('main'), dialog: page.locator('.udlg'), to: async (route) => { await page.evaluate((r) => { location.hash = '#/' + r; }, route); await page.waitForTimeout(300); }, signIn: async () => { await page.goto(base + '/#MFL_USER_ID=' + encodeURIComponent(SIGN_IN)); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent)); },
+    const D = { page, main: page.locator('main'), dialog: page.locator('.udlg'), to: async (route) => { await page.evaluate((r) => { location.hash = '#/' + r; }, route); await page.waitForTimeout(300); }, signIn: async () => { await signInAs(page, base, SIGN_IN); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent)); },
       plan: (fn) => page.evaluate(`Promise.all([import('/js/data/plans.js'), import('/js/core/store.js')]).then(([{ planBook }, { store }]) => (${fn})(planBook(store, '${ME}', 2027)))`),
       /** Waits until everything here is on the account, by the page's own word. */
       saved: async () => { for (let i = 0; ; i++) { if (await page.evaluate(async () => { const x = (await import('/js/components/kit/saved.js')).savedAccount(); return x.status().state === 'saved' && !x.busy; })) return; assert.ok(i < 100, 'not saved in time'); await page.waitForTimeout(100); } },

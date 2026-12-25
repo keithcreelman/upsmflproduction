@@ -1,5 +1,6 @@
 // The live sign-in, reads and actions, against a made-up league only. No request leaves this file, no real sign-in is used, and no player or owner is real.
 // The enabled path is tested on a temporary copy of src/live whose one constant is changed; the shipped files stay off (the first actions test proves it).
+import { pageDoor, askLeague, signedIn, OWNER } from './lib/sign_in_world.mjs';
 import { depthPlaces } from '../src/components/home/home_more.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,7 +27,7 @@ function browser(href = 'https://site.example/') {
   const kept = new Map(); const on = {}; let at = new URL(href);
   const env = { location: { get href() { return at.href; } }, history: { replaceState: (a, b, to) => { at = new URL(to, at); } }, crypto: globalThis.crypto,
     localStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) }, addEventListener: (k, f) => { on[k] = f; } };
-  return { env, kept, go: (to) => { at = new URL(to, at); on.hashchange?.(); } };
+  return { env, kept, on, go: (to) => { at = new URL(to, at); on.hashchange?.(); } };
 }
 // ---- a made-up league: team 0001 has a full legal lineup and a bench ----
 const SHAPE = ['QB', 'RB', 'RB', 'WR', 'WR', 'TE', 'RB', 'WR', 'QB', 'PK', 'PN', 'DL', 'DL', 'LB', 'LB', 'DB', 'DB', 'DB'];
@@ -95,36 +96,43 @@ function league(change = {}) {
   L.sent = (p) => L.log.filter((x) => x.method !== 'GET' && (!p || x.path === p));
   return L;
 }
-async function open(L, { signedIn = true, parts = { openSession, createReads, createActions }, connect = L && L.connect, clock = { t: 0 }, data } = {}) {
-  const b = browser(signedIn ? `https://site.example/#MFL_USER_ID=${encodeURIComponent(MADE_UP)}` : undefined); const now = () => Date.now() + clock.t;
-  const session = parts.openSession({ env: b.env, config: CONFIG, connect, now }); const reads = parts.createReads({ phone: session.phone, now });
+async function open(L, { signedIn = true, parts = { openSession, createReads, createActions }, connect = L && L.connect, clock = { t: 0 }, data, as = MADE_UP } = {}) {
+  const b = browser(), now = () => Date.now() + clock.t, D = connect ? pageDoor(askLeague(connect, SERVER), signedIn ? as : '') : null; if (D) b.env.channel = D.channel;
+  const session = parts.openSession({ env: b.env, config: CONFIG, connect, door: D?.door, now }); const reads = parts.createReads({ phone: session.phone, now });
   const actions = parts.createActions({ phone: session.phone, session, reads, now, setTimeout: later, ...(data ? { league: () => data } : {}) });
-  return { b, session, reads, actions, clock };
+  return { b, D, session, reads, actions, clock };
 }
 const without = (value) => assert.ok(!JSON.stringify(value).includes('made+up') && !JSON.stringify(value).includes('made%2Bup'), 'the sign-in value came out');
 
 // ---------------- sign-in ----------------
-test('sign-in: taken from the address fragment, kept as the phone keeps it, and gone from the address at once', async () => {
-  const L = league(); const b = browser(`https://site.example/page?x=1#MFL_USER_ID=${encodeURIComponent(MADE_UP)}&screen=home`);
-  const s = openSession({ env: b.env, config: CONFIG, connect: L.connect });
-  assert.equal(b.env.location.href, 'https://site.example/page?x=1#screen=home'); assert.equal(s.addressClean(), true); assert.equal(b.kept.get('ups_mfl_user_id'), MADE_UP);
-  const who = await s.check(); assert.equal(who.state, 'signed_in'); assert.equal(who.fid, '0001'); assert.equal(who.name, 'Alpha'); without([who, s.current(), s]);
-  s.signOut(); assert.equal(b.kept.size, 0); assert.equal(s.current().state, 'signed_out'); assert.equal((await s.check()).state, 'signed_out');
+test('sign-in: anything an old sign-in link left, in the address or in this browser, is taken out and never used', async () => {
+  for (const [from, to] of [[`page?x=1#MFL_USER_ID=${encodeURIComponent(MADE_UP)}&screen=home`, 'page?x=1#screen=home'], [`?MFL_USER_ID=${encodeURIComponent(MADE_UP)}&x=1`, '?x=1'], [`#mfl%5Fuser_id=${encodeURIComponent(MADE_UP)}`, '']]) {
+    const L = league(), b = browser(`https://site.example/${from}`), D = pageDoor(askLeague(L.connect, SERVER)); b.kept.set('ups_mfl_user_id', MADE_UP); const s = openSession({ env: b.env, config: CONFIG, connect: L.connect, door: D.door });
+    assert.equal(b.env.location.href, `https://site.example/${to}`); assert.equal(s.addressClean(), true); assert.equal(b.kept.size, 0); assert.equal((await s.check()).state, 'signed_out'); assert.equal(L.log.length, 0);
+    b.go(`#MFL_USER_ID=${encodeURIComponent(MADE_UP)}`); assert.doesNotMatch(b.env.location.href, /MFL_USER_ID/); assert.equal((await s.check()).state, 'signed_out', 'a link followed later signs nobody in');
+  }
 });
-test('sign-in: one in the query is thrown away, not used', async () => {
-  const L = league(); const b = browser(`https://site.example/?MFL_USER_ID=${encodeURIComponent(MADE_UP)}&x=1`); const s = openSession({ env: b.env, config: CONFIG, connect: L.connect });
-  assert.equal(b.env.location.href, 'https://site.example/?x=1'); assert.equal(b.kept.size, 0); assert.equal((await s.check()).state, 'signed_out'); assert.equal(L.log.length, 0);
+test('sign-in: by name and password, out again, and nothing about it is kept in this browser', async () => {
+  const L = league(), { b, session, reads } = await open(L, { signedIn: false }), told = []; session.subscribe((s) => told.push(s.state)); assert.equal((await session.check()).state, 'signed_out'); assert.equal((await reads.load('myBids')).state, 'signed_out');
+  assert.equal((await session.signIn('somebody', 'x')).state, 'out'); assert.equal(session.current().signedIn, false);
+  assert.equal((await session.signIn(MADE_UP, 'x')).state, 'in'); assert.deepEqual([session.current().state, session.current().fid], ['signed_in', '0001']); without([session.current(), session, told]); assert.equal(b.kept.size, 0); assert.equal((await reads.load('myBids')).state, 'ready');
+  assert.equal(await session.signOut(), true); assert.equal(session.current().state, 'signed_out'); assert.equal(reads.snapshot('myBids').data, null); assert.equal(b.kept.size, 0);
 });
-test('sign-in: a link followed while the page is open is taken the same way, and an overtaken answer is thrown away', async () => {
-  const L = league(); const { b, session } = await open(L, { signedIn: false });
-  b.go(`#MFL_USER_ID=${encodeURIComponent(MADE_UP)}`); assert.equal(b.env.location.href, 'https://site.example/'); assert.equal((await session.check()).fid, '0001');
-  const slow = session.check(); session.signOut(); await slow; assert.equal(session.current().state, 'signed_out');
+test('sign-in: a sign-out the site didn’t confirm is not called one', async () => {
+  const { D, session } = await open(league()); await session.check(); D.down = true; assert.equal(await session.signOut(), false); assert.equal(session.current().signedIn, true); D.down = false; assert.equal(await session.signOut(), true);
 });
-test('sign-in: an expired one, a server fault and no answer are three different things from "signed in"', async () => {
-  const old = await open(league({ signIn: 'something else' })); assert.equal((await old.session.check()).state, 'no_team');
-  const fault = await open(league({ status: { '/api/me': 503 } })); assert.equal((await fault.session.check()).state, 'check_failed');
-  const silent = await open(league({ down: new Set(['/api/me']) })); assert.equal((await silent.session.check()).state, 'check_failed');
-  for (const x of [old, fault, silent]) assert.equal(x.session.current().signedIn, false);
+test('sign-in: an answer that was overtaken is thrown away, and a sign-in on its way is not overtaken', async () => {
+  const { D, session } = await open(league()); const slow = session.check(), out = session.signOut(); await slow; await out; assert.equal(session.current().state, 'signed_out');
+  const going = session.signIn(MADE_UP, 'x'); assert.equal((await session.signIn('somebody', 'x')).state, 'unknown', 'one at a time'); assert.equal(await session.signOut(), false); D.channel.onmessage({}); assert.equal((await going).state, 'in'); assert.equal((await session.check()).fid, '0001');
+});
+test('sign-in: out or changed in another tab, this one lets go at once and follows; coming back to a page asks again, not too often', async () => {
+  const L = league(), { b, D, session, reads, clock } = await open(L); await session.check(); await reads.load('myBids'); D.other(''); assert.equal(session.current().signedIn, false); assert.equal(reads.snapshot('myBids').data, null); assert.equal((await session.check()).state, 'signed_out');
+  D.other(MADE_UP); assert.equal((await session.check()).state, 'signed_in'); D.now = ''; D.ended = true; const back = async () => { b.on.visibilitychange(); await new Promise((r) => setTimeout(r, 5)); };
+  await back(); assert.equal(session.current().signedIn, true, 'asked a moment ago'); clock.t = 31000; D.down = true; await back(); assert.equal(session.current().signedIn, true, 'no answer changes nothing'); D.down = false; clock.t = 62000; await back(); assert.equal(session.current().state, 'ended'); assert.match(session.current().why, /has ended/);
+});
+test('sign-in: an ended one and no answer are two different things from "signed in", and an owner’s own read says which', async () => {
+  const old = await open(league({ signIn: 'something else' })), fault = await open(league({ status: { '/api/me': 503 } })), silent = await open(league({ down: new Set(['/api/me']) }));
+  for (const [x, state, own] of [[old, 'ended', 'signed_out'], [fault, 'check_failed', 'failed'], [silent, 'check_failed', 'failed']]) { assert.equal(x.reads.snapshot('myBids').state, 'loading', 'not known yet is not "sign in"'); assert.equal((await x.session.check()).state, state); assert.equal(x.session.current().signedIn, false); assert.equal((await x.reads.load('myBids')).state, own); }
 });
 test('no connection: everything answers "not connected"', async () => {
   const { session, reads, actions } = await open(null, { connect: undefined });
@@ -166,7 +174,7 @@ test('reads: loading, failed, unavailable, stale and signed out are each said, a
   L.down.add('rosters'); const none = await reads.load('rosters'); assert.equal(none.state, 'failed'); assert.equal(none.data, null);
   L.relay = new Set(['/api/cap-adjustments/next-season']); L.down.delete('rosters'); await reads.load('rosters', {}, { force: true }); assert.equal((await reads.load('nextSeason')).state, 'unavailable');
   L.body.transactions = '<html>'; assert.equal((await reads.load('transactions')).state, 'failed');
-  assert.equal((await reads.load('myBids')).state, 'ready'); session.signOut(); assert.equal(reads.snapshot('myBids').state, 'signed_out'); assert.equal(reads.snapshot('myBids').data, null);
+  assert.equal((await reads.load('myBids')).state, 'ready'); await session.signOut(); assert.equal(reads.snapshot('myBids').state, 'signed_out'); assert.equal(reads.snapshot('myBids').data, null);
 });
 
 test('reads: the adjustment entries go to the page’s own reader, and missing ones are null', async () => {
@@ -387,6 +395,7 @@ test('enabled copy: a trade offer, an accept, and a closed deadline', async () =
 
 // ---------------- the whole way: page -> connection -> the real relay -> a made-up league server ----------------
 import relay from '../hosted-live/read_relay.js';
+const IN = await signedIn(relay, [{ ...OWNER, fid: '0001' }], SERVER), as = IN.who[0], through = (at, init) => relay.fetch(new Request(`${SERVER}${at}`, { method: init.method, headers: { ...init.headers, cookie: IN.held[0].cookie } }), IN.env);   // one owner's browser: the cookie is its own
 import { createConnect } from '../src/live/connect.js';
 test('projections and every player’s scores: one week each, a blank left out, and a wrong or thin answer refused', async () => {
   const L = league(), o = await open(L, { fid: null });
@@ -399,8 +408,8 @@ test('through the real relay: which reads and reviews work on the private site t
   const site = SERVER; const before = globalThis.fetch; const refusals = new Set();
   globalThis.fetch = async (href, init) => { const u = new URL(href); const r = await L.connect(`${SERVER}${u.pathname}${u.search}`, init); return new Response(await r.text(), { status: r.status }); };
   try {
-    const connect = createConnect({ server: site, ask: async (at, init) => { const r = await relay.fetch(new Request(`${site}${at}`, { method: init.method, headers: init.headers })); const why = r.headers.get('x-relay-refused'); if (why) refusals.add(`${at.split('?')[0]} ${why}`); return r; } });
-    const o = await open(L, { connect }); const who = await o.session.check(); assert.equal(who.fid, '0001', who.why); const states = {};
+    const connect = createConnect({ server: site, ask: async (at, init) => { const r = await through(at, init); const why = r.headers.get('x-relay-refused'); if (why) refusals.add(`${at.split('?')[0]} ${why}`); return r; } });
+    const o = await open(L, { connect, as }); const who = await o.session.check(); assert.equal(who.fid, '0001', who.why); const states = {};
     for (const r of READS) states[r] = (await o.reads.load(r)).state;
     const waiting = ['contractLog', 'nextSeason', 'myOffers', 'addsNow', 'cutPrices', 'midYear', 'restructures', 'deadlines', 'threeTeam', 'lineupRulings', 'taxiCallups']; for (const n of waiting) assert.equal(states[n], 'unavailable', n);   // the league server doesn't have them yet
     assert.equal((await o.reads.load('extensionTerms', { playerId: '100' })).state, 'unavailable'); 
@@ -421,7 +430,7 @@ test('through the real relay: which reads and reviews work on the private site t
     const cant = (x) => `This can’t be done here yet: ${x} can’t be read safely.`; const offers = cant('the list of offers'); const window = cant('the bidding window');
     assert.deepEqual(table, { lineup: 'sending_off', to_ir: 'sending_off', from_ir: 'sending_off', from_taxi: 'sending_off', to_taxi: cant('his taxi eligibility'), drop: cant('the cut price'), extension: cant('his extension prices'), mym: cant('his MYM prices'), bids: window, add: window, offer: 'sending_off', accept: offers, decline: offers });
     // the constant changed to true still sends nothing: the connection refuses it, and so does the relay
-    const on = await open(L, { connect, parts }); const plan = await on.actions.prepare('lineup', { starters: FULL.swap }); assert.equal(plan.ok, true, plan.why); assert.notEqual((await on.actions.send(plan)).outcome, 'confirmed');
+    const on = await open(L, { connect, as, parts }); const plan = await on.actions.prepare('lineup', { starters: FULL.swap }); assert.equal(plan.ok, true, plan.why); assert.notEqual((await on.actions.send(plan)).outcome, 'confirmed');
     assert.equal(L.sent().length, 0); for (const r of refusals) assert.match(r, / not_offered$/, r); without(L.log);
   } finally { globalThis.fetch = before; }
 });
@@ -433,8 +442,8 @@ test('NFL games, one game, how points were earned, the scoring settings and dept
     '/api/nfl-depth': (q) => note('depth', q, q.get('team') === 'ALL' ? { ok: true, team: 'ALL', teams: { SF: [{ label: 'Offense', rows: [{ slot: 'RB', players: [{ name: 'Made Up', mfl: '9' }, { name: 'Made Up 2', mfl: '1' }] }] }] } } : { ok: true, team: q.get('team'), groups: [{ label: 'Offense', rows: [{ slot: 'QB', players: [{ name: `Made Up ${q.get('team')}`, mfl: '1' }] }] }] }) } });
   const before = globalThis.fetch; globalThis.fetch = async (href, init) => { const u = new URL(href), r = await L.connect(`${SERVER}${u.pathname}${u.search}`, init); return new Response(await r.text(), { status: r.status }); };
   try {
-    const refused = [], connect = createConnect({ server: SERVER, ask: async (at, init) => { const r = await relay.fetch(new Request(`${SERVER}${at}`, { method: init.method, headers: init.headers })); if (r.headers.get('x-relay-refused')) refused.push(at); return r; } });
-    const o = await open(L, { connect, signedIn: false }), get = async (name, args) => { const r = await o.reads.load(name, args); return [r.state, r.data]; };
+    const refused = [], connect = createConnect({ server: SERVER, ask: async (at, init) => { const r = await through(at, init); if (r.headers.get('x-relay-refused')) refused.push(at); return r; } });
+    const o = await open(L, { connect, as, signedIn: false }), get = async (name, args) => { const r = await o.reads.load(name, args); return [r.state, r.data]; };
     const [s15, b15] = await get('nflBoard', { week: 15 }), [s16, b16] = await get('nflBoard', { week: 16 }); assert.deepEqual([s15, b15.week, s16, b16.week], ['ready', 15, 'ready', 16]); assert.equal(o.reads.snapshot('nflBoard', { week: 15 }).data.week, 15, 'one week never answers for another');
     assert.equal((await get('nflGame', { event: String(real.game.event) }))[1].teams.length, 2); assert.equal((await get('nflGame', { event: '401873999' }))[0], 'failed', 'another game’s answer'); assert.equal((await get('nflGame', {}))[0], 'failed');
     const a = await get('pointsEarned', { playerId: '15698', week: 15 }), c = await get('pointsEarned', { playerId: '16582', week: 12 }); assert.deepEqual([a[1].total, c[1].total], [32.2, -8.4]); assert.equal(o.reads.snapshot('pointsEarned', { playerId: '15698', week: 15 }).data.total, 32.2);
@@ -455,8 +464,8 @@ test('one player’s page, through the real relay: details, seasons, weekly stat
     '/api/position-season-stats': (q) => ({ ok: true, season: 2026, through: Number(q.get('through')), group: q.get('group'), built_utc: '2026-12-22T10:00:00Z', players: [{ mfl_id: 100, games: 5, s: { targets: 4 } }] }) } });
   const before = globalThis.fetch; globalThis.fetch = async (href, init) => { const u = new URL(href), r = await L.connect(`${SERVER}${u.pathname}${u.search}`, init); return new Response(await r.text(), { status: r.status }); };
   try {
-    const refused = [], connect = createConnect({ server: SERVER, ask: async (at, init) => { const r = await relay.fetch(new Request(`${SERVER}${at}`, { method: init.method, headers: init.headers })); if (r.headers.get('x-relay-refused') === 'not_offered') refused.push(at); return r; } });
-    const o = await open(L, { connect, signedIn: false }), who = { playerId: '100' };
+    const refused = [], connect = createConnect({ server: SERVER, ask: async (at, init) => { const r = await through(at, init); if (r.headers.get('x-relay-refused') === 'not_offered') refused.push(at); return r; } });
+    const o = await open(L, { connect, as, signedIn: false }), who = { playerId: '100' };
     const seasons = await o.reads.load('playerSeasons', who); assert.equal(seasons.state, 'ready', seasons.why); assert.equal(seasons.data.through, 2025);
     assert.deepEqual(seasons.data.seasons.map((r) => [r.season, r.pointsRank, r.averageRank, r.pending]), [[2025, 36, null, false], [2024, null, 41, true]], 'newest first; a rank still being checked is left out, a missing one stays missing');
     const weeks = await o.reads.load('playerBox', who); assert.equal(weeks.state, 'ready', weeks.why); assert.deepEqual(weeks.data.weeks.map((w) => [w.week, w.box.receptions]), [[5, 3]]);
@@ -472,8 +481,8 @@ test('through the real relay, once the league server has the owner answers: the 
   const L = league({ desk: false, offers: { incoming: [{ trade_id: '9', from_franchise_id: '0002', to_franchise_id: '0001', will_give_up: '200', will_receive: '100', comment: 'Deal? [UPS_TWB_META:abc]' }], outgoing: [{ trade_id: null, from_franchise_id: '0001', to_franchise_id: '0002', will_give_up: '101', will_receive: '201' }] } });
   const before = globalThis.fetch, reached = new Set(); globalThis.fetch = async (href, init) => { const u = new URL(href); reached.add(u.pathname); const r = await L.connect(`${SERVER}${u.pathname}${u.search}`, init); return new Response(await r.text(), { status: r.status }); };
   try {
-    const connect = createConnect({ server: SERVER, ask: (at, init) => relay.fetch(new Request(`${SERVER}${at}`, { method: init.method, headers: init.headers })) });
-    const o = await open(L, { connect, data: dated() }); await o.session.check(); const plan = (id, args) => o.actions.prepare(id, args); const drop = { playerId: '119', move: 'drop', estimate: 900 };
+    const connect = createConnect({ server: SERVER, ask: (at, init) => through(at, init) });
+    const o = await open(L, { connect, as, data: dated() }); await o.session.check(); const plan = (id, args) => o.actions.prepare(id, args); const drop = { playerId: '119', move: 'drop', estimate: 900 };
     const first = await plan('roster_move', drop); assert.match(first.why, /^This can’t be done here yet: the cut price/, 'before: exactly as today'); assert.doesNotMatch(JSON.stringify(first), /900/);
     L.desk = true; assert.equal((await plan('roster_move', drop)).ok, false, 'asked again only after a while'); o.clock.t = 11 * 60 * 1000;
     const lines = async (id, args) => { const p = await plan(id, args); assert.equal(p.ok, true, `${id}: ${p.why}`); assert.equal((await o.actions.send(p)).outcome, 'sending_off'); return p.lines.join(' | '); };

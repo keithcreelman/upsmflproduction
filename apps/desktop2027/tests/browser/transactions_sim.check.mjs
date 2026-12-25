@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { loadTools, runAxe, THEMES } from './harness.mjs';
-import { simLeague, simSite, SIGN_IN, ME, OTHER } from './sim_league.mjs';
+import { simLeague, simSite, SIGN_IN, ME, OTHER, signInAs } from './sim_league.mjs';
 /** Next season's room on a contract page is the header's, and "At most" while any charge on it is still unknown. */
 const sameRoom = async (p) => { const head = /At most (\$\d{1,3}(?:,\d{3})*)/.exec(await p.locator('.fo-head').innerText())?.[1]; assert.ok(head); const row = await p.locator('.fo-whatif tbody tr').first().innerText(); assert.ok(row.includes(`At most ${head}`), `${head} | ${row}`); };
 const THIRD = '0003', tools = loadTools(), ACTION = '/roster-workbench/action';
@@ -16,7 +16,7 @@ async function open(change = () => {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }), page = await context.newPage(), errors = [], outside = [];
   page.setDefaultTimeout(6000); await page.clock.setSystemTime(L.now);
   page.on('pageerror', (e) => errors.push(e.stack.slice(0, 400))); page.on('request', (r) => { if (!r.url().startsWith(base) && !/^(about|data|blob):/.test(r.url()) && !(r.resourceType() === 'image' && PICTURES.test(r.url()))) outside.push(r.url()); }); await context.route(PICTURES, (r) => r.abort());   // player photos and club logos: the two approved hosts, never really asked here
-  await page.goto(`${base}/#MFL_USER_ID=${encodeURIComponent(SIGN_IN)}`); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
+  await signInAs(page, base, SIGN_IN); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
   const box = page.locator('.udlg');
   const at = {
     L, page, box, errors,
@@ -291,7 +291,7 @@ test('Off-season views on January 9: accessible in every theme, no sideways scro
     await Promise.all([...THEMES.map((t) => [t, 1280]), ['light', 375], ['dark', 320]].map(async ([theme, width]) => {
       const page = await (await b.newContext({ viewport: { width, height: 900 } })).newPage(), say = (x) => found.push(`${theme} ${width} ${x}`); page.setDefaultTimeout(8000); await page.clock.setSystemTime(L.now); page.on('pageerror', (e) => say(e.message));
       await page.addInitScript((t) => localStorage.setItem('ups2.f0.prefs', JSON.stringify({ theme: t, pos: 'vibrant', density: 'comfortable', motion: 'system' })), theme);
-      await page.goto(`${base}/#MFL_USER_ID=${encodeURIComponent(SIGN_IN)}`); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
+      await signInAs(page, base, SIGN_IN); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
       for (const [route, ready, act] of [['contract-actions/restructure', '#fo-restructure-player', async () => { await page.locator('#fo-restructure-player').selectOption('503'); await page.locator('#fo-year-0').fill('10000'); }], ['contract-actions/tags', '[data-pick]', async () => { await page.getByRole('link', { name: 'Review Sample Extra 502', exact: true }).click(); }],
         ['contract-actions/extend', '#fo-extend-player', async () => { await page.locator('#fo-extend-player').selectOption('505'); await page.getByRole('radio', { name: 'Two years, loaded' }).click(); }], ['cap-plan', '#fo-plan-player', async () => { await page.locator('#fo-plan-player').selectOption('503'); await page.locator('.fo-choices').getByRole('button', { name: /^Plan: Cut after/ }).click(); await page.keyboard.press('Escape'); }], ...['compare', 'trade', 'teams', 'contracts', 'dates'].map((x) => [`cap-plan/${x}`, '.fo-body table', async () => {}]), ['adjustments-and-penalties', '.fo-real', async () => {}]]) {
         await page.evaluate((r) => { location.hash = `#/front-office/${r}`; }, route); await page.locator(ready).first().waitFor(); await act();

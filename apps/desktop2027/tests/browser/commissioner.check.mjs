@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { loadTools, runAxe } from './harness.mjs';
-import { simLeague, simSite } from './sim_league.mjs';
+import { simLeague, simSite, signInAs } from './sim_league.mjs';
 const tools = loadTools(), SHOTS = process.env.UPS_COMMISSIONER_SHOTS, CM = 'commish/value==', OWNER = 'owner/value==', LIAR = 'liar/value==';
 const SECTIONS = ['overview', 'league-administration', 'transactions-and-repairs', 'seasonal-events', 'rules-and-compliance', 'communications', 'system-health', 'audit-history'];
 const NAMES = { overview: 'Overview', 'league-administration': 'League administration', 'transactions-and-repairs': 'Transactions and repairs', 'seasonal-events': 'Seasonal events', 'rules-and-compliance': 'Rules and compliance', communications: 'Communications', 'system-health': 'System health', 'audit-history': 'Audit history' };
@@ -20,7 +20,7 @@ async function site(steps) {
     const page = await (await browser.newContext({ viewport: { width, height }, colorScheme })).newPage(); page.setDefaultTimeout(25000); page.on('pageerror', (e) => errors.push(e.message)); page.on('request', (r) => asked.push([r.method(), new URL(r.url()).pathname])); await page.clock.install({ time: L.now });
     const D = { page, main: page.locator('main'), dialog: page.locator('.udlg'), h1: () => page.locator('#ups-h1').innerText(),
       to: async (route) => { await page.evaluate((r) => { location.hash = '#/' + r; }, route); await page.waitForTimeout(120); },
-      signIn: async (value) => { await page.goto(base + '/#MFL_USER_ID=' + encodeURIComponent(value)); await page.waitForFunction(() => window.__upsReady); await page.waitForTimeout(400); },
+      signIn: async (value) => { await signInAs(page, base, value); await page.evaluate(() => { location.hash = ''; }); await page.waitForFunction(() => window.__upsReady); await page.waitForTimeout(400); },
       signOut: async () => { await page.locator('.ush-acct').click(); await page.locator('.acm').getByRole('button', { name: 'Sign out' }).click(); await page.waitForTimeout(200); },
       shot: async (name) => { if (SHOTS) await page.evaluate(() => scrollTo(0, 0)); if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: true }); } };
     if (signIn) await D.signIn(signIn); else { await page.goto(base + '/' + at); await page.waitForFunction(() => window.__upsReady); await page.waitForTimeout(400); }
@@ -28,7 +28,7 @@ async function site(steps) {
   };
   /** Nothing of it anywhere in the page: not the words, not the button, not the title. */
   const closed = async (D, why) => { assert.equal(await D.h1(), 'Page not found', why); assert.match(await D.page.title(), /^Page not found/, why); const r = await D.page.evaluate(() => [document.querySelectorAll('.ush-cm,.cm-page,.cm-form').length, document.documentElement.outerHTML.match(/#\/commissioner|Commissioner sections|commissioner rehearsal/gi)]); assert.deepEqual(r, [0, null], why); };
-  try { browser = await tools.pw.chromium.launch(); await steps({ L, open, closed, asked }); assert.deepEqual(errors, []); assert.deepEqual(L.posts, [], 'nothing reached the league'); assert.deepEqual(asked.filter(([m, p]) => m !== 'GET' || /\/admin|\/commish/.test(p)), [], 'nothing was sent and no commissioner address was asked'); } finally { await browser?.close(); await new Promise((r) => server.close(r)); }
+  try { browser = await tools.pw.chromium.launch(); await steps({ L, open, closed, asked }); assert.deepEqual(errors, []); assert.deepEqual(L.posts, [], 'nothing reached the league'); assert.deepEqual(asked.filter(([m, p]) => (m !== 'GET' && `${m} ${p}` !== 'POST /live/session/end') || /\/admin|\/commish/.test(p)), [], 'but for signing out, nothing was sent and no commissioner address was asked'); } finally { await browser?.close(); await new Promise((r) => server.close(r)); }
 }
 
 test('nobody but the commissioner can see or reach it: by address, by looking at the commissioner’s team, or with an answer that doesn’t add up', { skip: !tools }, () => site(async ({ L, open, closed }) => {
@@ -67,7 +67,7 @@ test('the commissioner: every section draws at three widths, light and dark, wit
 test('leaving it: a sign-out, or one in another tab with a window open, takes everything away and it doesn’t come back with the next sign-in', { skip: !tools }, () => site(async ({ open, closed }) => {
   const D = await open({ signIn: CM }); await D.to('commissioner/communications'); await D.page.locator('#cm-post-subject').fill('Dues are late'); await D.page.locator('#cm-post-body').fill('Words only I should see'); await D.main.getByRole('button', { name: 'Preview the message' }).click(); assert.match(await D.dialog.innerText(), /Words only I should see/);
   // another tab signs out
-  await D.page.evaluate(async () => { const key = (await import('/js/live/phone.js')).SIGN_IN_KEY; localStorage.removeItem(key); window.dispatchEvent(new StorageEvent('storage', { key })); }); await D.page.waitForTimeout(250);
+  await signInAs(D.page, new URL(D.page.url()).origin, ''); await D.page.waitForTimeout(250);
   assert.equal(await D.dialog.count(), 0); await closed(D, 'signed out in another tab'); assert.ok(!(await D.page.evaluate(() => document.documentElement.outerHTML)).includes('Words only I should see'));
   await D.signIn(CM); await D.to('commissioner/communications'); assert.equal(await D.page.locator('#cm-post-subject').inputValue(), '', 'what was typed is gone');
   await D.to('commissioner/transactions-and-repairs'); await D.signOut(); await closed(D, 'signed out here'); await D.page.goBack(); await D.page.waitForTimeout(200); await closed(D, 'the Back button');
@@ -134,7 +134,7 @@ test('for every owner: the vote screen, a post, a message and alert choices; not
 }));
 
 test('[privacy] two owners, one browser, saving off: stars, saved views and drafts are gone after a sign-out, never the next owner’s to see or clear, and back for the one who made them', { skip: !tools }, () => site(async ({ L, open }) => {
-  const D = await open({ signIn: OWNER }), P = D.page, kept = () => P.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => k !== 'ups_mfl_user_id').map((k) => [k, localStorage[k]])));
+  const D = await open({ signIn: OWNER }), P = D.page, kept = () => P.evaluate(() => Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage[k]])));
   // what a browser may still hold from before owners were kept apart: under each team's bare name, naming nobody
   await P.evaluate(() => { for (const t of ['0002', '0008']) { localStorage.setItem('ups2.f0.watchlist.' + t, JSON.stringify(['old1'])); localStorage.setItem('ups2.f0.statsViews.' + t, JSON.stringify([{ name: 'Old view', section: 'Player stats', pos: 'all', team: 'all', minimum: false, period: { kind: 'regular' }, hidden: [], sort: { key: 'points', dir: 'desc' } }])); } });
   const view = async (id) => { await P.evaluate(async (t) => (await import('/js/core/app_state.js')).setFranchise(t), id); await P.waitForTimeout(100); };

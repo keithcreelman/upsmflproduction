@@ -70,7 +70,7 @@ test('no owner names and no secrets anywhere in the app folder (franchise names 
     if (!/\.(js|mjs|css|html|json|md)$/.test(f) || /ups-tokens|reference\.css|build_manifest|tests[\\/]/.test(f)) continue;
     // the relay names the one league server; that address is the only place the word may stand
     // the saved statistics list NFL players by name, and some share an owner's first name: the list is held to whole names below, the rest of the file to this test
-    const s = /captures[\\/]statistics\.json$/.test(f) ? JSON.stringify({ ...JSON.parse(read(f)), names: null }) : /hosted-live[\\/]read_relay\.js$/.test(f) ? read(f).replace("const LEAGUE_SERVER = 'https://upsmflproduction.keith-creelman.workers.dev';", '') : read(f);
+    const s = /captures[\\/]statistics\.json$/.test(f) ? JSON.stringify({ ...JSON.parse(read(f)), names: null }) : /hosted-live[\\/]read_relay\.js$/.test(f) ? read(f).replace("const LEAGUE_SERVER = 'https://upsmflproduction.keith-creelman.workers.dev';", '') : /hosted-live[\\/]sign_in_server\.js$/.test(f) ? read(f).replace('headers: { cookie: `MFL_USER_ID=${encodeURIComponent(id)}`', '') : read(f);   // the sign-in server's one line that hands MFL its own ID back holds no value
     if (owners.test(s) && !/DEPLOY_SAFETY|ARCHITECTURE|VELOCITY|OPEN_QUESTIONS|ACCEPTANCE|A2_RUNBOOK/.test(f) && !scanners.test(f)) bad.push(`${rel(f)}: owner name`);
     if (secrets.test(s) && !scanners.test(f) && !/src[\\/]live[\\/]phone[\\/]format\.js$/.test(f)) bad.push(`${rel(f)}: secret-like text`);
   }

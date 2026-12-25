@@ -5,17 +5,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { APP } from './lib/files.mjs';
+import { relayFile } from '../scripts/lib/hosted_snapshot.mjs';
+import { signedIn, OWNER } from './lib/sign_in_world.mjs';
 import shipped from '../hosted-live/read_relay.js';
-import { createSavedDoor, createConnect, SIGN_IN_HEADER, SAVED_WRITES, MOST_SAVED } from '../src/live/connect.js';
+import { createSavedDoor, createConnect, VIEWER_HEADER, SAVED_WRITES, MOST_SAVED } from '../src/live/connect.js';
 import { SAVED_ITEMS_ENABLED } from '../src/live/saved_switch.js';
 import { SENDS_ENABLED } from '../src/live/actions.js';
 
 const SITE = 'https://private.example', SECRET = 'made+up/value==', text = fs.readFileSync(path.join(APP, 'hosted-live/read_relay.js'), 'utf8'), on = text.replace('const SAVED_ITEMS_ENABLED = false;', 'const SAVED_ITEMS_ENABLED = true;');
-const turnedOn = (await import('data:text/javascript;base64,' + Buffer.from(on).toString('base64'))).default;
-const item = { kind: 'plan', for_season: '2027', id: 'abc', name: 'Spring', base_version: 0, data: '{"moves":[]}' }, GOOD = { 'content-type': 'application/json', origin: SITE, 'sec-fetch-site': 'same-origin', [SIGN_IN_HEADER]: encodeURIComponent(SECRET) };
+const turnedOn = (await import('data:text/javascript;base64,' + Buffer.from(relayFile(on, fs.readFileSync(path.join(APP, 'hosted-live/sign_in_server.js'), 'utf8'))).toString('base64'))).default;
+const IN = await signedIn(turnedOn, [OWNER], SITE), VIEWER = IN.who[0];   // SECRET is this owner's made-up ID at MFL
+const item = { kind: 'plan', for_season: '2027', id: 'abc', name: 'Spring', base_version: 0, data: '{"moves":[]}' }, GOOD = { 'content-type': 'application/json', origin: SITE, 'sec-fetch-site': 'same-origin', ...IN.held[0] };
 /** Runs fn with a stand-in league server. -> what it was asked. */
 async function league(fn, reply = () => new Response('{"ok":true}', { status: 200 })) { const real = globalThis.fetch, asked = []; globalThis.fetch = async (url, init) => { asked.push({ url: new URL(url), init }); return reply(); }; try { await fn(asked); } finally { globalThis.fetch = real; } return asked; }
-const call = (relay, at, init = {}) => relay.fetch(new Request(SITE + at, init)), post = (relay, at = '/live/api/saved/save?L=74598', body = item, headers = GOOD) => call(relay, at, { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
+const call = (relay, at, init = {}) => relay.fetch(new Request(SITE + at, init), IN.env), post = (relay, at = '/live/api/saved/save?L=74598', body = item, headers = GOOD) => call(relay, at, { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
 const page = (o = {}) => { const seen = []; return { seen, door: createSavedDoor({ server: SITE, leagueId: '74598', season: '2026', ask: async (u, init) => { seen.push([u, init]); return new Response('{"ok":true}'); }, ...o }) }; };
 
 test('both switches are shipped off, and are not the send switch', () => { assert.equal(SAVED_ITEMS_ENABLED, false); assert.equal(SENDS_ENABLED, false); assert.notEqual(on, text); assert.match(text, /^const SAVED_ITEMS_ENABLED = false;$/m); });
@@ -41,13 +44,13 @@ test('turning saving on doesn’t open sending: the ordinary connection still re
 });
 test('relay on: a save and a removal go to the one league server with the sign-in where it takes it, and nothing else the browser sent', async () => {
   for (const [p, body] of [['/api/saved/save', item], ['/api/saved/remove', { kind: 'plan', for_season: '2027', id: 'abc', base_version: 5 }], ['/api/saved/remove', { everything: true, confirm: 'delete everything I saved' }]]) {
-    const asked = await league(async () => { const r = await post(turnedOn, `/live${p}?L=74598`, body, { ...GOOD, cookie: 'door=1', authorization: 'Bearer x' }); assert.equal(r.status, 200); assert.match(r.headers.get('cache-control'), /no-store/); });
+    const asked = await league(async () => { const r = await post(turnedOn, `/live${p}?L=74598`, body, { ...GOOD, cookie: `door=1; ${GOOD.cookie}`, authorization: 'Bearer x' }); assert.equal(r.status, 200); assert.match(r.headers.get('cache-control'), /no-store/); });
     assert.equal(asked.length, 1); const { url, init } = asked[0]; assert.equal(url.pathname, p); assert.deepEqual([...url.searchParams].sort(), [['L', '74598'], ['MFL_USER_ID', SECRET]]); assert.equal(init.method, 'POST'); assert.equal(init.redirect, 'manual'); assert.deepEqual(Object.keys(init.headers).sort(), ['accept', 'content-type']); assert.deepEqual(JSON.parse(init.body), body);
   }
 });
 test('relay on: another site, no sign-in, a wrong kind of body, a field that isn’t taken, and too much are each refused before the league hears of it', async () => {
   const without = (k) => Object.fromEntries(Object.entries(GOOD).filter(([n]) => n !== k)), big = { ...item, data: 'x'.repeat(MOST_SAVED) };
-  const cases = [[item, { ...GOOD, origin: 'https://other.example' }, 403, 'other_site'], [item, without('origin'), 403, 'other_site'], [item, { ...GOOD, 'sec-fetch-site': 'cross-site' }, 403, 'other_site'], [item, without(SIGN_IN_HEADER), 401, 'signed_out'],
+  const cases = [[item, { ...GOOD, origin: 'https://other.example' }, 403, 'other_site'], [item, without('origin'), 403, 'other_site'], [item, { ...GOOD, 'sec-fetch-site': 'cross-site' }, 403, 'other_site'], [item, without('x-ups-viewer'), 401, 'signed_out'],
     [item, { ...GOOD, 'content-type': 'text/plain' }, 415, 'not_json'], [item, { ...GOOD, 'content-type': 'application/x-www-form-urlencoded' }, 415, 'not_json'], ['[]', GOOD, 400, 'unreadable'], ['nope', GOOD, 400, 'unreadable'], ['', GOOD, 400, 'unreadable'], [big, GOOD, 413, 'too_large'],
     [{ ...item, franchise_id: '0001' }, GOOD, 403, 'field_not_allowed'], [{ ...item, MFL_USER_ID: 'x' }, GOOD, 403, 'field_not_allowed'], [{ ...item, everything: true }, GOOD, 403, 'field_not_allowed'], [{ ...item, name: { a: 1 } }, GOOD, 403, 'field_not_allowed']];
   const asked = await league(async () => {
@@ -66,10 +69,10 @@ test('relay on: the server’s “too large” and “changed” answers are pas
   for (const [status, out] of [[409, 409], [413, 413], [429, 429], [503, 503], [500, 502], [302, 502]]) await league(async () => { assert.equal((await post(turnedOn)).status, out); }, () => new Response(status === 302 ? null : '{"ok":false}', { status, headers: status === 302 ? { location: 'https://other.example' } : {} }));
   await league(async () => { const r = await post(turnedOn); assert.equal(r.status, 504); assert.doesNotMatch(await r.text(), /made/); }, () => { throw new Error(SECRET); });
 });
-test('page on: the sign-in is in the header only, the size is held here too, and a failure repeats nothing', async () => {
-  const { door, seen } = page({ on: true }); await door.read({ data: '1' }, SECRET); await door.write('/api/saved/save', item, SECRET);
+test('page on: which sign-in it is for is in the header only, the size is held here too, and a failure repeats nothing', async () => {
+  const { door, seen } = page({ on: true }); await door.read({ data: '1' }, VIEWER); await door.write('/api/saved/save', item, VIEWER);
   assert.deepEqual(seen.map(([u, o]) => [u, o.method]), [['/live/api/read/saved?L=74598&YEAR=2026&data=1', 'GET'], ['/live/api/saved/save?L=74598', 'POST']]);
-  for (const [u, o] of seen) { assert.equal(o.headers[SIGN_IN_HEADER], encodeURIComponent(SECRET)); assert.ok(!u.includes('made') && !String(o.body).includes('made')); assert.equal(o.redirect, 'error'); assert.equal(o.credentials, 'same-origin'); }
+  for (const [u, o] of seen) { assert.equal(o.headers[VIEWER_HEADER], VIEWER); assert.ok(!u.includes('made') && !String(o.body).includes('made')); assert.equal(o.redirect, 'error'); assert.equal(o.credentials, 'same-origin'); }
   await assert.rejects(door.write('/api/saved/save', { ...item, data: '“'.repeat(MOST_SAVED / 2) }, SECRET), { code: 'too_large' }); await assert.rejects(door.read({}, ''), { code: 'signed_out' }); assert.equal(seen.length, 2);
-  const bad = createSavedDoor({ server: SITE, leagueId: '74598', season: '2026', on: true, ask: async (u, o) => { throw new Error(u + o.headers[SIGN_IN_HEADER]); } }); await assert.rejects(bad.read({}, SECRET), (e) => !e.local && !/made|saved/.test(e.message + e.stack.split('\n')[0]));
+  const bad = createSavedDoor({ server: SITE, leagueId: '74598', season: '2026', on: true, ask: async (u, o) => { throw new Error(u + o.headers[VIEWER_HEADER]); } }); await assert.rejects(bad.read({}, SECRET), (e) => !e.local && !/made|saved/.test(e.message + e.stack.split('\n')[0]));
 });

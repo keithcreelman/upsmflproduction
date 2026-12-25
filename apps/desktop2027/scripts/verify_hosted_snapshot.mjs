@@ -54,14 +54,17 @@ export async function verifyHost(base,read,pin=PIN,log=console.log){
 }
 // The read-only door to the league (hosted-live/read_relay.js), for a build that has it. The refused questions name no real route, so nothing could happen
 // even if the door were wrong. No sign-in is used and no answer is printed.
-export const DOOR=Object.freeze([['GET','/live/api/mfl-export?L=74598&YEAR=2026&TYPE=league&JSON=1',200],['GET','/live/not-a-route',403],['POST','/live/not-a-route',405],['PUT','/live/not-a-route',405],['DELETE','/live/not-a-route',405]]);
+export const DOOR=Object.freeze([['GET','/live/api/mfl-export?L=74598&YEAR=2026&TYPE=league&JSON=1',200],['GET','/live/not-a-route',403],['POST','/live/not-a-route',405],['PUT','/live/not-a-route',405],['DELETE','/live/not-a-route',405],
+ // signing in: nobody is signed in here, a sign-in can't be asked for by address, and one owner's read is refused
+ ['GET','/live/session',200],['GET','/live/session?username=x',403],['PUT','/live/session',405],['GET','/live/api/me?L=74598',401]]);
 export async function verifyDoor(base,ask,log=console.log){
  if(!HOSTS.includes(base))fail('unapproved host');
  for(const [method,route,want] of DOOR){
   const url=base+route,r=await ask(method,url),type=String(r.headers['content-type']||'');
   if(r.status!==want||r.url!==url||!/^application\/json/.test(type))fail('live door differs: '+method+' '+route.split('?')[0]);
   if(String(r.headers['cache-control'])!=='private, no-store')fail('live door differs: an answer could be stored');
-  if(want===200){
+  if(route==='/live/session'&&method==='GET'){if(r.body.toString('utf8')!=='{"ok":true,"state":"out","ended":false}')fail('live door differs: sign-in');}
+  else if(want===200){
    let league;try{league=JSON.parse(r.body.toString('utf8')).league;}catch{league=null;}
    if(!league?.franchises||/"(?:owner_name|email|cell|address)"\s*:/i.test(r.body.toString('utf8')))fail('live door differs: league answer');
   }

@@ -34,8 +34,14 @@ import {SECRET_PATTERNS,NETWORK_CODE_PATTERNS} from '../deploy_private.mjs';
 
 export const TIER='hosted-snapshot-candidate';
 // The live connection: the relay is the only code that runs on the host, and only for /live/. Everything else stays a static file.
-export const RELAY_SOURCE='hosted-live/read_relay.js',RELAY_PATH='_worker.js',ROUTES_PATH='_routes.json',CONNECT_PATH='js/live/connect.js';
+export const RELAY_SOURCE='hosted-live/read_relay.js',SIGN_IN_SOURCE='hosted-live/sign_in_server.js',RELAY_PATH='_worker.js',ROUTES_PATH='_routes.json',CONNECT_PATH='js/live/connect.js';
 export const ROUTES_TEXT=JSON.stringify({version:1,include:['/live/*'],exclude:[]})+'\n';
+// The host takes one server file (--no-bundle), so the sign-in code goes into the relay in place of its one import. Every other character is as reviewed.
+const SIGN_IN_IMPORT="import { createSignIn } from './sign_in_server.js';\n",SIGN_IN_EXPORT='export function createSignIn(';
+export function relayFile(relay,signIn){
+ if(relay.split(SIGN_IN_IMPORT).length!==2||/^\s*import\b/m.test(relay.replace(SIGN_IN_IMPORT,''))||signIn.split(SIGN_IN_EXPORT).length!==2||/^\s*(?:import|export)\b/m.test(signIn.replace(SIGN_IN_EXPORT,'')))refuse('the site’s server files can’t be joined');
+ return relay.replace(SIGN_IN_IMPORT,()=>signIn.replace('export function','function'));
+}
 export const isHostedAllowed=p=>isAllowed(p,'full')||p===RELAY_PATH||p===ROUTES_PATH;
 export const DATA_PATH='js/data/standings_local.js';
 // The published issues name owners, and so does the playoffs history (each season's own owner). They are the only files that may, and they sit behind the same sign-in and checks as the league data.
@@ -207,7 +213,7 @@ export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,ar
  if(leagueHistory)write(dir,LEAGUE_HISTORY_PATH,leagueHistoryModule(leagueHistory));
  if(rooms)write(dir,ROOMS_PATH,roomsModule(rooms));
  if(callups)write(dir,CALLUPS_PATH,callupModule(callups));
- write(dir,RELAY_PATH,fs.readFileSync(path.join(root,RELAY_SOURCE),'utf8'));write(dir,ROUTES_PATH,ROUTES_TEXT);
+ write(dir,RELAY_PATH,relayFile(...[RELAY_SOURCE,SIGN_IN_SOURCE].map(p=>fs.readFileSync(path.join(root,p),'utf8'))));write(dir,ROUTES_PATH,ROUTES_TEXT);
  write(dir,'_headers',candidateHeaders());write(dir,'robots.txt',ROBOTS_TXT);
  const core=filesAt(dir),read=p=>core.get(p);
  if(reviewZip&&!reviewMatches([...core.keys()],read))refuse('identity exports do not match');

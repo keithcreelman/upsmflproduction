@@ -153,7 +153,6 @@ table.dt.research-ledger .research-star { padding-inline:var(--ups-space-2); }
   .players-real table.dt.research-ledger [data-column="ppgRank"] { left:calc(var(--ups-space-10) * 2 + var(--ups-space-11) + var(--ups-space-8)); }
   .players-real table.dt.research-ledger [data-column="name"] { left:calc(var(--ups-space-10) * 2 + var(--ups-space-11) * 3); }
 }
-.player-real .udlg-h { padding-top:var(--ups-space-9); } /* clear of the test-site strip along the top */
 table.dt:is(.injury-ledger,.watch-ledger) { min-width:100%; background:transparent; }
 table.dt:is(.injury-ledger,.watch-ledger) :is(th,td) { background:var(--ups-color-surface-page); }
 table.dt.injury-ledger tbody tr.mine :is(th,td) { background:var(--ups-color-surface-selected); }

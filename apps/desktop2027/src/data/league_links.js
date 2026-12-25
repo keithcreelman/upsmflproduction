@@ -32,6 +32,7 @@ export const MFL_PAGES = Object.freeze({
   moves: page('Transactions', (season) => `${MFL}/${season}/options?L=${LEAGUE_ID}&O=03`),
   news: page('Player news', (season) => `${MFL}/${season}/news_articles?L=${LEAGUE_ID}&P=*`),
   calendar: page('League calendar', (season) => `${MFL}/${season}/options?L=${LEAGUE_ID}&O=123`),
+  signIn: page('MFL’s sign-in page', (season) => `${MFL}/${season}/login?L=${LEAGUE_ID}`),   // its Forgot Password form is at the bottom of the same page
   board: page('Message board', (season) => `${MFL}/${season}/options?L=${LEAGUE_ID}&O=28`),
   polls: page('League polls', (season) => `${MFL}/${season}/options?L=${LEAGUE_ID}&O=69`),
   franchise: page('Franchise information', (season) => `${MFL}/${season}/options?L=${LEAGUE_ID}&O=01`),

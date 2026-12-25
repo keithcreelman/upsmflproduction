@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { simLeague, ME, OTHER, SIGN_IN, NOW } from './browser/sim_league.mjs';
 import { openSession } from '../src/live/session.js';
+import { pageDoor, askLeague } from './lib/sign_in_world.mjs';
 import { createReads } from '../src/live/reads.js';
 import { createActions } from '../src/live/actions.js';
 import { blockFrom, threeFrom } from '../src/live/market_reads.js';
@@ -17,10 +18,10 @@ const body = (name) => structuredClone(ANSWERED[name].body);
 const THIRD = '0005', DAY = 86400, at = (days) => Math.floor(NOW / 1000 - days * DAY);
 async function open(change = () => {}, { signedIn = true, countsApart } = {}) {
   const L = simLeague(); L.market = true; change(L);
-  const kept = new Map(); let here = new URL(`https://site.example/${signedIn ? `#MFL_USER_ID=${encodeURIComponent(SIGN_IN)}` : ''}`);
-  const env = { location: { get href() { return here.href; } }, history: { replaceState: (a, b, to) => { here = new URL(to, here); } }, crypto: globalThis.crypto, localStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) }, addEventListener() {} };
+  const kept = new Map(); const here = new URL('https://site.example/');
+  const env = { location: { get href() { return here.href; } }, history: { replaceState() {} }, crypto: globalThis.crypto, localStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) }, addEventListener() {} };
   const connect = async (url, o = {}) => { const out = await L.answer(o.method || 'GET', new URL(url), o.body ? JSON.parse(o.body) : null); if (!out) throw new TypeError('Failed to fetch'); return { ok: out[0] < 300, status: out[0], headers: { get: (k) => out[2]?.[k] ?? null }, text: async () => JSON.stringify(out[1]) }; };
-  const now = () => NOW, session = openSession({ env, config: { workerBase: 'https://league.example', leagueId: '74598', season: '2026' }, connect, now }), reads = createReads({ phone: session.phone, now });
+  const now = () => NOW, session = openSession({ env, config: { workerBase: 'https://league.example', leagueId: '74598', season: '2026' }, connect, door: pageDoor(askLeague(connect), signedIn ? SIGN_IN : '').door, now }), reads = createReads({ phone: session.phone, now });
   const actions = createActions({ phone: session.phone, session, reads, now, setTimeout: (f) => setTimeout(f, 0), league: () => L.snapshot, extensionOf, countsApart }); await session.check();
   return { L, session, reads, actions };
 }

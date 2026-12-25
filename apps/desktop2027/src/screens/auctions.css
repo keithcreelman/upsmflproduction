@@ -256,7 +256,7 @@ table.dt.tx-table { width:100%; }
 .ar-sheet-layer { overflow:hidden; }
 .ar-sheet-layer > .uscrim { height:100%; justify-content:flex-end; align-items:stretch; padding:0; }
 .ar-sheet-layer .udlg { width:min(100%, calc(var(--ups-space-11) * 10 - var(--ups-space-3))); display:flex; flex-direction:column; height:100%; border-radius:0; box-shadow:var(--ups-elevation-drawer); }
-.ar-sheet-layer .udlg-h { align-items:center; padding:var(--ups-space-9) var(--ups-space-7) var(--ups-space-3); }   /* clear of the test-site strip along the top */
+.ar-sheet-layer .udlg-h { align-items:center; padding:var(--ups-space-5) var(--ups-space-7) var(--ups-space-3); }
 .ar-sheet-layer .udlg-b { flex:1; min-height:0; overflow-y:auto; padding-inline:var(--ups-space-7); }
 .ar-sheet-layer .udlg-f { flex:none; flex-wrap:wrap; }
 .ar-sheet-layer :is(.ar-parts,.lr-plan) > summary { min-height:0; }

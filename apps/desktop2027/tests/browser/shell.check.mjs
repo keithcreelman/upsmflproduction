@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTools, runAxe, THEMES } from './harness.mjs';
-import { simLeague, simSite, SIGN_IN, ME, OTHER } from './sim_league.mjs';
+import { simLeague, simSite, signInAs, SIGN_IN, ME, OTHER } from './sim_league.mjs';
 const tools = loadTools(), CM = 'commish/value==', open = new Set(), SECRET = 'Secret plan one';
 // the league's dates for the year, typed in
 const day = (season, key, start, time = null) => ({ season, key, basis: 'recorded', start, end: null, time }), DATES = [day(2026, 'contractDeadline', '2026-09-06'), day(2026, 'playoffs2', '2026-12-24'), day(2026, 'tradeDeadline', '2026-12-30', '20:00'), day(2026, 'finals', '2026-12-31'), day(2027, 'tagDeadline', '2027-05-27'), day(2027, 'rookieDraft', '2027-05-30'), day(2027, 'expiredRookieAuction', '2027-05-31', '06:00'), day(2027, 'cutDeadline', '2027-07-29', '12:00'), day(2027, 'freeAgentAuction', '2027-07-31', '12:00'), day(2027, 'contractDeadline', '2027-09-05')];
@@ -12,7 +12,7 @@ async function visit(browser, { signIn = '', theme = 'dark', width = 1440, heigh
   const context = await browser.newContext({ viewport: { width, height } }), page = await context.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.setDefaultTimeout(25000); await page.clock.setSystemTime(L.now);
   await page.addInitScript(([t, stored]) => { if (window.name === 'made') return; window.name = 'made'; localStorage.setItem('ups2.f0.prefs', JSON.stringify({ theme: t, pos: 'vibrant', density: 'comfortable', motion: 'system' })); for (const [k, v] of Object.entries(stored)) localStorage.setItem('ups2.f0.' + k, JSON.stringify(v)); }, [theme, stored]);
   const go = async (hash) => { await page.goto(`${base}/${hash}`); await page.waitForFunction(() => window.__upsReady && /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent)); };
-  await go(signIn ? `#MFL_USER_ID=${encodeURIComponent(signIn)}` : at);
+  if (signIn) await context.addCookies([{ name: 'sim_who', value: encodeURIComponent(signIn), url: base }]); await go(signIn ? '' : at);
   const D = { L, page, base, go, band: page.locator('#ups-band'), header: page.locator('#ups-bar'), main: page.locator('#ups-main'), key: (k) => page.locator(`#ups-bar [data-key="${k}"]`),
     to: async (r) => { await page.evaluate((x) => { location.hash = '#/' + x; }, r); await page.waitForTimeout(120); },
     look: async (id) => { await page.evaluate(async (x) => (await import('/js/core/app_state.js')).setFranchise(x), id); await page.waitForTimeout(100); },
@@ -42,8 +42,8 @@ const cases = {
   },
   'signing in returns to the page that was asked for, once': async (b) => {
     const D = await visit(b, { at: '#/market' }); await D.key('signin').click(); assert.match(await D.page.locator('.udlg').innerText(), /Sign in with MFL/); await D.page.keyboard.press('Escape');
-    await D.go(`?again#MFL_USER_ID=${encodeURIComponent(SIGN_IN)}`); await D.page.waitForFunction(() => location.hash === '#/market'); assert.match(await D.key('acct').innerText(), /Real Deal Creel/);
-    await D.go(`?third#MFL_USER_ID=${encodeURIComponent(SIGN_IN)}`); await D.page.waitForTimeout(300); assert.ok(/^(#\/home)?$/.test(await D.page.evaluate(() => location.hash)), 'only once'); await D.end();
+    await signInAs(D.page, D.base, SIGN_IN); await D.page.waitForFunction(() => location.hash === '#/market'); assert.match(await D.key('acct').innerText(), /Real Deal Creel/);
+    await D.go('?third'); await D.page.waitForTimeout(300); assert.ok(/^(#\/home)?$/.test(await D.page.evaluate(() => location.hash)), 'only once'); await D.end();
   },
   'looking at another team: the header stays yours, a band says whose page it is, and nothing private to that owner is there': async (b) => {
     for (const [signIn, theme, width] of [[CM, 'dark', 1440], [CM, 'light', 375], [SIGN_IN, 'hc', 1440]]) {

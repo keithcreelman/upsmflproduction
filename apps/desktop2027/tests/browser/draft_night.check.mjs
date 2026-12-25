@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { loadTools, runAxe } from './harness.mjs';
-import { simLeague, simSite } from './sim_league.mjs';
+import { simLeague, simSite, signInAs } from './sim_league.mjs';
 import { APP } from '../lib/files.mjs';
 import { readRooms } from '../../scripts/lib/live_rooms_snapshot.mjs';
 import { partsOf } from '../../src/components/draft_night/show_model.js';
@@ -24,7 +24,7 @@ async function site(steps, { reducedMotion = 'no-preference' } = {}) {
       const D = { page, context, stage: page.locator('.dn-show.is-tv'), h1: () => page.locator('#ups-h1').innerText(), run: async (ms) => { await page.clock.runFor(ms); await page.evaluate(() => document.fonts.ready); }, phase: () => page.evaluate(() => { const s = document.querySelector('.is-tv .dn-stage'); return s && [s.dataset.phase, s.dataset.part].filter(Boolean).join(' '); }),
         to: async (r) => { await page.evaluate((x) => { location.hash = '#/' + x; }, r); await page.clock.runFor(300); }, text: () => page.evaluate(() => (document.querySelector('.dn-show.is-tv') ?? document.querySelector('main')).innerText), said: () => page.evaluate(() => window.__upsAnnouncements.map((a) => a.text)),
         settleMotion: () => page.evaluate(() => document.getAnimations().forEach((a) => a.finish())), shot: async (name) => { if (!SHOTS) return; await D.settleMotion(); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); } };
-      if (signIn) { await page.goto(base + '/#MFL_USER_ID=' + encodeURIComponent(signIn)); await page.waitForFunction(() => window.__upsReady); await page.clock.runFor(400); await D.to(route); } else { await page.goto(base + '/#/' + route); await page.waitForFunction(() => window.__upsReady); await page.clock.runFor(300); }
+      if (signIn) { await signInAs(page, base, signIn); await page.waitForFunction(() => window.__upsReady); await page.clock.runFor(400); await D.to(route); } else { await page.goto(base + '/#/' + route); await page.waitForFunction(() => window.__upsReady); await page.clock.runFor(300); }
       contexts.set(context, true); return D;
     };
     await steps({ L, open, asked });

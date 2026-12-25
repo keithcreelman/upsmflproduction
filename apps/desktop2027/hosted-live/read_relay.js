@@ -1,22 +1,27 @@
 // The private site's own door to the league server. READ ONLY. The page may connect to its own address and nowhere else, so this file, not the page,
 // decides what can be asked. Nothing here can send: any method but GET is refused, and every route is on the list below or it is refused.
+// The one exception is not league business: signing in and out (sign_in_server.js), at two addresses that take a POST from this site's own page.
 // SAVED_ITEMS_ENABLED, off, would add an owner's own saved plans and nothing else: one read, and two addresses that take a small body. No league
 // business goes through those two, and turning on the page's own switches does not turn this one on.
 //
 //   page  ->  <site>/live/<league server path>?<exact fields>   ->   the one league server   ->   JSON back, never stored
 //
-// It never logs, never stores and never repeats a sign-in. Every refusal is a fixed word, so nothing a caller sent comes back in an answer.
-// It runs behind the site's own access check and does not replace it. No imports, no settings: what is written here is all it can do.
+// It never logs and never repeats a sign-in. The page doesn't have one to give: it holds a cookie its own code can't read, and this server looks up whose it is.
+// Every refusal is a fixed word, so nothing a caller sent comes back in an answer.
+// It runs behind the site's own access check and does not replace it. The two files are joined into one for the host (scripts/lib/hosted_snapshot.mjs).
+import { createSignIn } from './sign_in_server.js';
 
 const LEAGUE_SERVER = 'https://upsmflproduction.keith-creelman.workers.dev';
 const LEAGUE_ID = '74598';
 const LEAGUE_SEASON = '2026';
 const PREFIX = '/live';
-const SIGN_IN_HEADER = 'x-ups-sign-in';        // the sign-in travels here, never in the address
+const VIEWER_HEADER = 'x-ups-viewer';          // which sign-in the page believes it is showing: not a credential, and never enough by itself
 const REFUSED_HEADER = 'x-relay-refused';      // marks this relay's own refusal, so the page can tell it from a league answer
 const TIMEOUT_MS = 25000;
 const MAX_BYTES = 8 * 1024 * 1024;
 const SAVED_ITEMS_ENABLED = false;
+const SIGN_IN = createSignIn({ league: LEAGUE_ID, season: LEAGUE_SEASON });
+const SIGN_IN_AT = { '/live/session': { GET: 'who', POST: 'begin' }, '/live/session/end': { POST: 'finish' } };
 const SAVED_MOST = 260000;                     // bytes: the largest item an owner can save, with room to spare
 
 const is = (re) => (v) => re.test(v);
@@ -117,9 +122,10 @@ const PEOPLE = /^(?:owner_?name|user_?name|real_?name|e_?mail|email_?address|(?:
 // an offer's own note is under "comment", and only that one name is kept, on that one route
 const withoutPeople = (postal, notes) => (key, value) => ((PEOPLE.test(key) && !(notes && key === 'comment')) || (postal && /^state$/i.test(key)) ? undefined : value);
 
-function answer(status, body, refused) {
+function answer(status, body, refused, more) {
   const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer' };
   if (refused) headers[REFUSED_HEADER] = refused;
+  if (more) Object.assign(headers, more);
   if (status === 405) headers.allow = 'GET';
   return new Response(body, { status, headers });
 }
@@ -127,15 +133,17 @@ const refuse = (status, why) => answer(status, JSON.stringify({ ok: false, relay
 
 /** What may be asked, or why not. Pure: no request is made here. */
 function decide(request) {
-  const saving = request.method === 'POST' && SAVED_ITEMS_ENABLED === true;
-  if (request.method !== 'GET' && !saving) return { status: 405, why: 'read_only' };
   let url; try { url = new URL(request.url); } catch { return { status: 403, why: 'address' }; }
+  const signing = Object.hasOwn(SIGN_IN_AT, url.pathname) ? SIGN_IN_AT[url.pathname] : null;
+  const saving = !signing && request.method === 'POST' && SAVED_ITEMS_ENABLED === true;
+  if (signing ? !Object.hasOwn(signing, request.method) : request.method !== 'GET' && !saving) return { status: 405, why: 'read_only' };
   if (url.username || url.password) return { status: 403, why: 'address' };
   // only this site's own page: a browser says where a request came from
   const from = request.headers.get('sec-fetch-site');
   const origin = request.headers.get('origin');
   if ((from !== null && from !== 'same-origin') || (origin !== null && origin !== url.origin)) return { status: 403, why: 'other_site' };
-  if (saving && origin === null) return { status: 403, why: 'other_site' };   // a browser always names the page's site when it sends a body
+  if ((saving || request.method === 'POST') && origin === null) return { status: 403, why: 'other_site' };   // a browser always names the page's site when it sends a body
+  if (signing) return url.search ? { status: 403, why: 'field_not_allowed' } : { signing: signing[request.method] };
   if (!url.pathname.startsWith(`${PREFIX}/`)) return { status: 403, why: 'not_offered' };
   const path = url.pathname.slice(PREFIX.length);
   const route = routeFor(path);
@@ -154,12 +162,10 @@ function decide(request) {
   for (const [k, v] of given) if (!Object.hasOwn(fields, k) || !fields[k](v)) return { status: 403, why: 'field_not_allowed' };
   if ((route.need || []).some((k) => !names.includes(k))) return { status: 403, why: 'field_missing' };
 
-  const held = request.headers.get(SIGN_IN_HEADER);
-  if (!route.personal) return held === null ? { path, given, keep: route.keep } : { status: 403, why: 'sign_in_not_wanted' };
-  if (held === null || held === '') return { status: 401, why: 'signed_out' };
-  let signIn = ''; try { signIn = decodeURIComponent(held); } catch { signIn = ''; }
-  if (!/^[\x21-\x7e]{1,512}$/.test(signIn)) return { status: 403, why: 'sign_in_unreadable' };
-  return { path, given, signIn, notes: route.notes === true, takes: route.takes };
+  const viewer = request.headers.get(VIEWER_HEADER);
+  if (!route.personal) return viewer === null ? { path, given, keep: route.keep } : { status: 403, why: 'sign_in_not_wanted' };
+  if (!viewer) return { status: 401, why: 'signed_out' };
+  return { path, given, viewer, notes: route.notes === true, takes: route.takes };
 }
 
 async function readLimited(res, most = MAX_BYTES) {
@@ -192,10 +198,17 @@ async function savedBody(request, takes) {
 
 const PASSED = new Set([200, 400, 401, 403, 404, 409, 429, 503]);
 
-async function relay(request) {
+const teamIn = (body) => { const v = body && typeof body === 'object' ? body.franchise_id : null; return v === null || v === undefined || v === '' ? '' : String(v).padStart(4, '0'); };
+
+async function relay(request, env) {
   try {
     const d = decide(request);
     if (d.status) return refuse(d.status, d.why);
+    if (d.signing) { const r = await SIGN_IN[d.signing](request, env); return answer(r.status, JSON.stringify(r.body), null, r.set ? { 'set-cookie': r.set } : null); }
+    const owner = d.viewer ? await SIGN_IN.owner(request, env, d.viewer) : null;
+    if (owner?.unknown) return refuse(503, 'sign_in_unknown');
+    if (owner?.out) return refuse(401, 'signed_out');
+    if (owner) d.signIn = owner.mflId;
     const saved = d.takes ? await savedBody(request, d.takes) : null;
     if (saved?.status) return refuse(saved.status, saved.why);
     const to = new URL(d.path, LEAGUE_SERVER);
@@ -212,12 +225,15 @@ async function relay(request) {
       text = await readLimited(res);
     } catch { return refuse(504, 'no_answer'); }
     if (text === null) return refuse(502, 'too_large');
+    if (owner && res.status === 401) await SIGN_IN.doubt(owner);
     if (d.keep) {
       let kept; try { kept = res.status === 200 ? d.keep(JSON.parse(text), new URLSearchParams(d.given)) : { ok: false }; } catch { return refuse(502, 'unreadable'); }
       return kept ? answer(res.status, JSON.stringify(kept)) : refuse(502, 'incomplete');
     }
-    let body; try { body = JSON.stringify(JSON.parse(text, withoutPeople(new URLSearchParams(d.given).get('TYPE') === 'league', d.notes))); } catch { return refuse(502, 'unreadable'); }
+    let body; let team;
+    try { const read = JSON.parse(text, withoutPeople(new URLSearchParams(d.given).get('TYPE') === 'league', d.notes)); team = teamIn(read); body = JSON.stringify(read); } catch { return refuse(502, 'unreadable'); }
     if (body === undefined) return refuse(502, 'unreadable');
+    if (owner && team && team !== owner.fid) return refuse(502, 'other_team');   // an answer about somebody else's team never reaches this owner's page
     if (d.signIn && [d.signIn, encodeURIComponent(d.signIn)].some((v) => text.includes(v) || body.includes(JSON.stringify(v).slice(1, -1)))) return refuse(502, 'withheld');
     return answer(res.status, body);
   } catch { return refuse(500, 'failed'); }

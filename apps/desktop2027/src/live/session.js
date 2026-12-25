@@ -1,81 +1,92 @@
-// Who is signed in. The sign-in arrives in the address FRAGMENT (after the #), which a browser never sends to a server. It is taken once, kept the way
-// the phone keeps it, and removed from the address before the page draws anything. The value is never returned, shown, logged or put in an error.
+// Who is signed in. The sign-in itself is a cookie this code can't read (hosted-live/sign_in_server.js); the page only asks its own site whose it is.
+// `who` is the site's name for this sign-in: random, no credential, and useless without the cookie. It tells one owner's answers from the next one's.
+// Anything left from the earlier way of signing in, in the address or in this browser's storage, is removed and never used.
 // openSession() must run before anything reads the address (the router, the report form).
 import { createPhone, SIGN_IN_KEY, SIGN_IN_NAME } from './phone.js';
 
 const TEXT = Object.freeze({
   not_connected: 'Not connected to the league.', signed_out: 'Not signed in.', checking: 'Checking your sign-in…', signed_in: '',
-  no_team: 'No team found for this sign-in. Sign in again.', check_failed: 'Couldn’t check your sign-in. Try again.',
+  ended: 'Your sign-in has ended. Sign in again.', check_failed: 'Couldn’t check your sign-in. Try again.',
 });
+const LOOK_AGAIN_MS = 30000;   // coming back to an open page asks again, but not more often than this
 const nameOf = (pair) => { const raw = pair.split('=')[0]; try { return decodeURIComponent(raw); } catch { return raw; } };
-const isSignIn = (pair) => nameOf(pair).trim().toUpperCase() === SIGN_IN_NAME;
-const without = (text) => text.split('&').filter((p) => p && !isSignIn(p)).join('&');
+const isOld = (pair) => nameOf(pair).trim().toUpperCase() === SIGN_IN_NAME;
+const without = (text) => text.split('&').filter((p) => p && !isOld(p)).join('&');
 
-/** Rewrites the address without any sign-in pair in the chosen part. Returns true when that part is clean afterwards. */
-function scrub(env, part) {
+/** Rewrites the address without an old sign-in link's value. Returns true when it is clean afterwards. */
+function scrub(env) {
   try {
-    const u = new URL(env.location.href);
-    const search = u.search.replace(/^\?/, ''); const hash = u.hash.replace(/^#/, '');
-    const s = part === 'query' ? without(search) : search; const h = part === 'fragment' ? without(hash) : hash;
-    if (s === search && h === hash) return true;
-    if (!(part === 'query' ? search : hash).split('&').some(isSignIn)) return true;
+    const u = new URL(env.location.href), search = u.search.replace(/^\?/, ''), hash = u.hash.replace(/^#/, '');
+    if (![...search.split('&'), ...hash.split('&')].some(isOld)) return true;
+    const s = without(search), h = without(hash);
     env.history.replaceState(null, '', `${u.pathname}${s ? `?${s}` : ''}${h ? `#${h}` : ''}`);
-    return !new URL(env.location.href)[part === 'query' ? 'search' : 'hash'].replace(/^[?#]/, '').split('&').some(isSignIn);
+    const after = new URL(env.location.href); return ![...after.search.slice(1).split('&'), ...after.hash.slice(1).split('&')].some(isOld);
   } catch { return false; }
 }
 
 /**
- * env: { location, history, localStorage, crypto, addEventListener? }. Returns the session; `phone` is for the other live modules only.
+ * env: { location, history, localStorage, crypto, addEventListener?, visible?, channel? }. door: createSignInDoor() in connect.js, or null.
+ * Returns the session; `phone` is for the other live modules only.
  */
-export function openSession({ env, config, connect, now = Date.now }) {
-  // a sign-in in the QUERY is dropped, never used: a query reaches the page's host, so that value has already travelled
-  const queryClean = scrub(env, 'query');
-  const phone = createPhone({ env, config, connect, now });
-  let addressClean = scrub(env, 'fragment') && queryClean;   // an empty or repeated pair the phone's step leaves behind
-  let gen = 0; let inFlight = null;
-  const listeners = new Set();
-  const make = (state, more = {}) => Object.freeze({ state, signedIn: state === 'signed_in', fid: '', name: '', why: TEXT[state], checkedAt: null, ...more });
-  let current = make(phone.connected ? 'signed_out' : 'not_connected');
+export function openSession({ env, config, connect, door = null, now = Date.now }) {
+  let addressClean = scrub(env), who = '', gen = 0, inFlight = null, askedAt = 0, busy = null;   // busy: a sign-in or sign-out on its way, which nothing may overtake
+  try { env.localStorage?.removeItem(SIGN_IN_KEY); } catch { /* nothing kept */ }
+  // for an owner's own reads: whether whose they are is known yet, so a page says "loading" and not "sign in" while this site is being asked
+  const standing = () => (who ? 'in' : !live ? 'out' : busy || inFlight || !askedAt ? 'checking' : current.state === 'check_failed' ? 'failed' : 'out');
+  const settle = () => (busy || inFlight || !askedAt ? check() : Promise.resolve(current));
+  const phone = createPhone({ env, config, connect, now, who: () => who, standing, settle });
+  const live = phone.connected && !!door, listeners = new Set();
+  const make = (state, more = {}) => Object.freeze({ state, signedIn: state === 'signed_in', fid: '', why: TEXT[state], checkedAt: null, ...more });
+  let current = make(live ? 'signed_out' : 'not_connected');
   const set = (next) => { current = next; for (const fn of listeners) fn(current); return current; };
+  const tell = () => { try { env.channel?.postMessage('changed'); } catch { /* the other tabs ask when they are next looked at */ } };
 
-  /** Whose team this is, by the phone's own check. One question at a time; an answer overtaken by a new sign-in or a sign-out is thrown away. */
-  function check() {
-    if (!phone.connected) return Promise.resolve(set(make('not_connected')));
-    if (inFlight) return inFlight;
-    const g = ++gen;
-    set(make('checking'));
-    const run = phone.U.submit.whoami(phone.cfg).then((r) => {
-      if (g !== gen) return current;
-      const at = now();
-      if (r.signedIn) return set(make('signed_in', { fid: r.fid, name: r.name, checkedAt: at }));
-      if (!r.had) return set(make('signed_out', { checkedAt: at }));
-      // the phone says "No team found" for any answer without a team; a server fault is not an expired sign-in
-      const failed = !/^No team found/.test(r.why) || !(phone.statusOf('/api/me') < 500);
-      return set(make(failed ? 'check_failed' : 'no_team', { checkedAt: at }));
-    });
-    inFlight = run.finally(() => { if (g === gen) inFlight = null; });
-    return inFlight;
+  function take(r, quiet = false) {
+    const at = now();
+    if (r?.state === 'in' && /^\d{4}$/.test(r.fid) && r.who) {
+      if (quiet && current.signedIn && who === r.who && current.fid === r.fid) return current;
+      if (who && who !== r.who) { who = ''; if (current.signedIn) set(make('checking')); }   // somebody else now: the page lets go of the first owner before the second one's team is on it
+      who = r.who; return set(make('signed_in', { fid: r.fid, checkedAt: at }));
+    }
+    if (r?.state === 'out') { const was = r.ended || current.signedIn; who = ''; return set(make(was ? 'ended' : 'signed_out', { checkedAt: at })); }
+    return set(make('check_failed', { checkedAt: at }));
   }
-  function signOut() { gen++; inFlight = null; phone.U.submit.signOut(); return set(make(phone.connected ? 'signed_out' : 'not_connected')); }
+  /** Whose sign-in this browser holds, by the site's own answer. One question at a time; an answer overtaken by a sign-in or a sign-out is thrown away. */
+  function check() {
+    if (!live) return Promise.resolve(set(make('not_connected')));
+    if (busy) return busy.then(() => current); if (inFlight) return inFlight;
+    const g = ++gen; askedAt = now(); if (!current.signedIn) set(make('checking'));
+    const mine = door.who().then((r) => (g === gen ? take(r) : current)).finally(() => { if (inFlight === mine) inFlight = null; });
+    return (inFlight = mine);
+  }
+  /** The same question from behind the page: no answer changes nothing. */
+  function look() {
+    if (!live || busy || inFlight || now() - askedAt < LOOK_AGAIN_MS) return;
+    const g = ++gen; askedAt = now(); door.who().then((r) => { if (g === gen && ['in', 'out'].includes(r?.state) && (r.state === 'in' || current.signedIn)) take(r, true); });
+  }
+  /** -> { state: 'in' } or what stopped it: 'wrong' · 'no_team' · 'too_many' (minutes) · 'mfl_down' · 'not_ready' · 'unreadable' · 'unknown'. The password goes to the door and nowhere else. */
+  const alone = (run) => { gen++; inFlight = null; const mine = run().finally(() => { if (busy === mine) busy = null; }); return (busy = mine); };
+  function signIn(username, password) {
+    if (!live || busy) return Promise.resolve({ state: 'unknown' });
+    return alone(async () => { const r = await door.signIn(username, password); if (r?.state === 'in') { take(r); tell(); } return r; });
+  }
+  /** True once the site says the sign-in is gone. Otherwise the owner is still signed in, and the page says so. */
+  function signOut() {
+    if (!live) return Promise.resolve(true); if (busy) return Promise.resolve(false);
+    return alone(async () => { const done = await door.signOut(); if (done) { who = ''; set(make('signed_out', { checkedAt: now() })); tell(); } return done; });
+  }
 
-  // the page was already open when the sign-in link was followed: only the fragment changes, and no load happens
-  if (typeof env.addEventListener === 'function') env.addEventListener('hashchange', () => {
-    let has = false; try { has = new URL(env.location.href).hash.replace(/^#/, '').split('&').some(isSignIn); } catch { has = false; }
-    if (!has) return;
-    phone.recapture();
-    addressClean = scrub(env, 'fragment') && addressClean;
-    gen++; inFlight = null; check();
-  });
-
-  // signed out, or signed in as someone else, in another tab of this browser: this tab follows. Before, it kept its own copy and stayed signed in
-  if (typeof env.addEventListener === 'function') env.addEventListener('storage', (e) => {
-    if (e.key !== SIGN_IN_KEY && e.key !== null) return;
-    if (!e.newValue) { signOut(); return; }
-    phone.recapture(); gen++; inFlight = null; check();
-  });
+  // an old sign-in link followed while the page is open: taken out of the address, and not used
+  env.addEventListener?.('hashchange', () => { addressClean = scrub(env); });
+  // signed in or out in another tab of this browser: this tab lets go of what it shows at once, then asks
+  if (env.channel) env.channel.onmessage = () => { if (!live || busy) return; gen++; inFlight = null; who = ''; if (current.signedIn) set(make('checking')); check(); };
+  // a tab that slept through that, or a sign-in that ended elsewhere
+  env.addEventListener?.('visibilitychange', () => { if (env.visible?.() !== false) look(); });
 
   return Object.freeze({
-    check, signOut, current: () => current, subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
+    check, signIn, signOut, current: () => current, subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
+    /** One of the owner's own reads was told "not signed in". */
+    doubted: () => { if (current.signedIn) look(); },
     /** false when the browser would not let the address be cleaned: the page should then stop and say so. */
     addressClean: () => addressClean, phone,
   });

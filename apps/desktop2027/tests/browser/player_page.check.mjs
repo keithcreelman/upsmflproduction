@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTools, runAxe } from './harness.mjs';
 import { PICTURE_HOSTS } from '../../scripts/lib/dist_config.mjs';
-import { simLeague, simSite, SIGN_IN, NOW, ME } from './sim_league.mjs';
+import { simLeague, simSite, SIGN_IN, NOW, ME, signInAs } from './sim_league.mjs';
 const tools = loadTools();
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
@@ -24,7 +24,7 @@ async function site(browser, { theme = 'light', width = 1440, height = 1000, pic
   await page.route((u) => PICTURE_HOSTS.includes(u.origin), (r) => (pictures ? r.fulfill({ contentType: 'image/png', body: PIXEL }) : r.fulfill({ status: 404, body: '' })));
   if (before) await before(page, L);
   await page.addInitScript((t) => localStorage.setItem('ups2.f0.prefs', JSON.stringify({ theme: t, pos: 'vibrant', density: 'comfortable', motion: 'system' })), theme);
-  await page.goto(`${base}/#MFL_USER_ID=${encodeURIComponent(SIGN_IN)}`); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
+  await signInAs(page, base, SIGN_IN); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
   const width_ = () => page.evaluate(() => Math.round(document.querySelector('.pp-dock').getBoundingClientRect().width));
   return { L, page, base, quick: page.locator('.pp-panel'), full: page.locator('.pp-full'), dockWidth: width_, focus: () => page.evaluate(() => document.activeElement.textContent), to: (r) => page.evaluate((x) => { location.hash = '#/' + x; }, r),
     clean: async () => { assert.deepEqual(await runAxe(page, tools.axeSource), []); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll'); },

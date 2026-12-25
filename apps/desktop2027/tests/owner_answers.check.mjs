@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openSession } from '../src/live/session.js';
+import { pageDoor, askLeague } from './lib/sign_in_world.mjs';
 import { createReads, READS } from '../src/live/reads.js';
 import { ANSWERS, readCallups } from '../src/live/answers.js';
 import { ANSWERED, body, DESK, NOT_THERE } from './lib/desktop_answers.mjs';
@@ -15,8 +16,8 @@ import { chargesFor } from '../src/components/front_office/league_facts.js';
 const SERVER = 'https://league.example', SECRET = 'made+up/value==', ME = '0003';
 /** say(path, q) → [status, body]. Everything else here answers 404, as a league server without these answers does. */
 function open(say, { signIn = SECRET } = {}) {
-  const kept = new Map(), on = {}, clock = { t: 0 }, now = () => Date.now() + clock.t, log = []; let at = new URL(`https://site.example/${signIn ? `#MFL_USER_ID=${encodeURIComponent(signIn)}` : ''}`);
-  const env = { location: { get href() { return at.href; } }, history: { replaceState: (a, b, to) => { at = new URL(to, at); } }, crypto: globalThis.crypto, localStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) }, addEventListener: (k, f) => { on[k] = f; } };
+  const kept = new Map(), on = {}, clock = { t: 0 }, now = () => Date.now() + clock.t, log = []; const at = new URL('https://site.example/');
+  const env = { location: { get href() { return at.href; } }, history: { replaceState() {} }, crypto: globalThis.crypto, localStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) }, addEventListener: (k, f) => { on[k] = f; } };
   const mfl = { players: { players: { player: [{ id: '900', name: 'Last, First', position: 'RB', team: 'KCC' }] } }, freeAgents: { freeAgents: { leagueUnit: { player: [{ id: '900' }] } } } };
   const connect = async (address, o = {}) => {
     const u = new URL(address), q = u.searchParams, type = q.get('TYPE'); log.push({ method: o.method || 'GET', path: u.pathname, q });
@@ -24,8 +25,9 @@ function open(say, { signIn = SECRET } = {}) {
     if (status === 0) throw new Error('no answer');
     return { ok: status === 200, status, headers: { get: () => null }, text: async () => (typeof said === 'string' ? said : JSON.stringify(said)) };
   };
-  const session = openSession({ env, config: { workerBase: SERVER, leagueId: '74598', season: '2026' }, connect, now });
-  return { session, clock, log, reads: createReads({ phone: session.phone, now }), go: (to) => { at = new URL(to, at); on.hashchange?.(); }, asked: () => log.filter((x) => x.path.startsWith('/api/read/')) };
+  const D = pageDoor(askLeague(connect, SERVER), signIn); env.channel = D.channel;
+  const session = openSession({ env, config: { workerBase: SERVER, leagueId: '74598', season: '2026' }, connect, door: D.door, now });
+  return { session, clock, log, reads: createReads({ phone: session.phone, now }), other: D.other, asked: () => log.filter((x) => x.path.startsWith('/api/read/')) };
 }
 const said = (name) => [ANSWERED[name].status, body(name)];
 // every read: its address, the captured answer that fills it, and what it is asked about
@@ -77,7 +79,7 @@ test('each player is his own read, and all of it goes the moment the sign-in cha
   const o = open((p, q) => (p.endsWith('extension') ? [200, body('extension', { player_id: q.get('player_id') })] : said('cut_prices'))); await o.session.check(); await o.reads.load('cutPrices');
   for (const playerId of ['1', '2']) assert.equal((await o.reads.load('extensionTerms', { playerId })).data.playerId, playerId); assert.equal(o.reads.snapshot('extensionTerms', { playerId: '3' }).state, 'loading');
   o.reads.invalidate(); assert.equal(o.reads.snapshot('extensionTerms', { playerId: '1' }).state, 'stale', 'a send makes each of them old'); assert.equal((await o.reads.load('extensionTerms')).state, 'failed', 'no player, no question');
-  o.go('#MFL_USER_ID=someone-else'); for (const [name, args] of [['cutPrices'], ['extensionTerms', { playerId: '1' }], ['extensionTerms', { playerId: '2' }]]) assert.equal(o.reads.snapshot(name, args).data, null);
+  o.other('someone-else'); for (const [name, args] of [['cutPrices'], ['extensionTerms', { playerId: '1' }], ['extensionTerms', { playerId: '2' }]]) assert.equal(o.reads.snapshot(name, args).data, null);
 });
 
 test('contract log: the league’s rows with their yearly amounts; a kind this page doesn’t know, or amounts that aren’t there, is no answer', async () => {
@@ -144,6 +146,6 @@ test('Front Office: with no answers every figure is this site’s own; once they
     await o.reads.load('extensionTerms', { playerId: '15000' }); const p = extensionPrice(row, 1, 2026), two = extensionPrice(row, 2, 2026); assert.deepEqual([p.league, p.next, p.tcv, p.guaranteed, two.next, two.tcv], [true, 40000, 70000, 52500, 50000, 130000]);
     assert.equal(p.own, ownPrice.ok ? ownPrice.next : null); assert.ok(!extensionPrice(row, 1, 2027).league, 'the league prices only its own season'); assert.ok(!extensionPrice(other, 1, 2026).league);
     setLeagueAnswers((name) => (name === 'extensionTerms' ? { franchiseId: ME, season: 2026, terms: {}, full: { ext2: 'No spot.' } } : null)); const none = extensionPrice(row, 2, 2026); assert.deepEqual([none.full, none.league], ['No spot.', undefined]); assert.equal(none.next, 50000, 'this site’s own price stays for planning');
-    setLeagueAnswers((name, args) => o.reads.snapshot(name, args).data); o.session.signOut(); assert.deepEqual(row.cut, ownCut, 'signed out: this site’s own again'); assert.equal(JSON.stringify(row.actions), ownActions);
+    setLeagueAnswers((name, args) => o.reads.snapshot(name, args).data); await o.session.signOut(); assert.deepEqual(row.cut, ownCut, 'signed out: this site’s own again'); assert.equal(JSON.stringify(row.actions), ownActions);
   } finally { setLeagueAnswers(null); }
 });

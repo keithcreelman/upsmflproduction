@@ -10,8 +10,19 @@ import { deskFrom, DESK, OLDER, NOT_THERE } from '../lib/desktop_answers.mjs';
 
 export const SIGN_IN = 'made+up/value==', ME = '0008', OTHER = '0002', NOW = Date.parse('2026-12-23T15:00:00Z');
 const STAMP = "window.__UPS_BUILD__=Object.freeze({buildId:'t1c-sim',tier:'hosted-snapshot-candidate',network:'read-only',artwork:'none',builtDate:'2026-12-23'});";
-const CONNECT = `const real=window.fetch.bind(window);export const SIGN_IN_HEADER='X-UPS-Sign-In';export const relayAddress=()=>null;export const SAVED_READ='/api/read/saved',SAVED_WRITES=['/api/saved/save','/api/saved/remove'],createSavedDoor=()=>null;
-export const createConnect=({server})=>server?(address,o={})=>{const u=new URL(address);return real('/sim'+u.pathname+u.search,{method:o.method||'GET',headers:o.headers,body:o.body,cache:'no-store'}).then((r)=>{if(r.status===599)throw new TypeError('Failed to fetch');return r;});}:null;`;
+const CONNECT = `const real=window.fetch.bind(window);export const VIEWER_HEADER='X-UPS-Viewer';export const relayAddress=()=>null;export const SAVED_READ='/api/read/saved',SAVED_WRITES=['/api/saved/save','/api/saved/remove'],createSavedDoor=()=>null;
+export const createConnect=({server})=>server?(address,o={})=>{const u=new URL(address);return real('/sim'+u.pathname+u.search,{method:o.method||'GET',headers:o.headers,body:o.body,cache:'no-store'}).then((r)=>{if(r.status===599)throw new TypeError('Failed to fetch');return r;});}:null;
+const said=(path,method)=>real('/live'+path,{method,cache:'no-store'}).then((r)=>r.json()).catch(()=>({state:'unknown'}));
+export const createSignInDoor=({server})=>server?{who:()=>said('/session','GET'),signIn:async()=>({state:'wrong'}),signOut:async()=>(await said('/session/end','POST')).state==='out'}:null;`;
+/**
+ * The person at this browser signs in, changes, or ('') signs out, as another tab of it would: the site's cookie changes and the open page is told.
+ * Here the cookie holds the made-up name itself; the real one, and the real form, are tried in connected.check.mjs and sign_in.check.mjs.
+ */
+export async function signInAs(page, base, value) {
+  if (value) await page.context().addCookies([{ name: 'sim_who', value: encodeURIComponent(value), url: base }]); else await page.context().clearCookies({ name: 'sim_who' });
+  if (!page.url().startsWith(base)) return page.goto(base + '/');
+  await page.evaluate(() => { new BroadcastChannel('ups-sign-in').postMessage('changed'); });
+}
 const at = (days) => Math.floor(NOW / 1000 - days * 86400), K = (n) => `${n / 1000}K`;
 const EXTRA = [['500', 'RB', 'Rookie-Draft', 'INJURED_RESERVE'], ['501', 'WR', 'Rookie-Draft', 'ROSTER'], ['502', 'LB', 'Vet-FAA', 'ROSTER'], ['503', 'WR', 'Vet-FAA', 'ROSTER'],
   ...['QB', 'RB', 'TE', 'DE', 'S', 'WR', 'CB', 'LB'].map((p, i) => [String(504 + i), p, 'Vet-FAA', 'ROSTER'])];
@@ -153,6 +164,11 @@ export function simSite(L) {
     if (path === '/build-info.js') return js(STAMP);
     if (path === '/js/data/welcome.js' && !L.welcome) return js('export const WELCOME_ON = false;');   // every test signs in for the first time; only one is about the welcome
     if (path === '/js/live/connect.js' && !L.live) return js(CONNECT);   // L.live: the shipped connection, and /live/ answered by the test (saved_items.check.mjs)
+    if (path === '/live/session' || path === '/live/session/end') {   // who this browser's cookie is, in the site's own words
+      if (path === '/live/session/end') { res.writeHead(200, { 'content-type': 'application/json', 'set-cookie': 'sim_who=; Path=/; Max-Age=0' }); return res.end('{"ok":true,"state":"out"}'); }
+      const who = decodeURIComponent(/(?:^|; )sim_who=([^;]*)/.exec(req.headers.cookie ?? '')?.[1] ?? ''), me = who ? await L.answer('GET', new URL('http://sim/api/me?MFL_USER_ID=' + encodeURIComponent(who)), null) : null;
+      res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(!who ? { ok: true, state: 'out', ended: false } : !me ? { ok: false, state: 'mfl_down' } : me[1].configured ? { ok: true, state: 'in', fid: me[1].franchise_id, who } : { ok: true, state: 'out', ended: true }));
+    }
     if (path.startsWith('/live/') && L.live) return L.live(req, res);
     // changed in memory, in this copy only: the one switch is on (L.off leaves it as shipped), and what a test names in L.patch: { '/js/…': [[from, to]] }
     const change = path === '/js/live/actions.js' && !L.off ? [['export const SENDS_ENABLED = false;', 'export const SENDS_ENABLED = true;']] : L.patch[path];

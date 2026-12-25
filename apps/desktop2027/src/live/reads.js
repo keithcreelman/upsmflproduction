@@ -87,7 +87,7 @@ export function createReads({ phone, now = Date.now }) {
     if (!phone.connected) return Object.freeze({ ...base, state: 'not_connected', why: 'Not connected to the league.' });
     let r = kept.get(key(name, args));
     if (PERSONAL.includes(name) && r && r.who !== U.submit.token()) { kept.delete(key(name, args)); r = undefined; }   // one owner's answers are never shown to the next person on this browser
-    if (PERSONAL.includes(name) && !U.submit.token()) return Object.freeze({ ...base, state: 'signed_out', why: 'Sign in to see this.' });
+    if (PERSONAL.includes(name) && !U.submit.token()) { const s = phone.standing(); return Object.freeze({ ...base, ...(s === 'checking' ? { state: 'loading' } : s === 'failed' ? { state: 'failed', why: 'Couldn’t check your sign-in. Try again.' } : { state: 'signed_out', why: 'Sign in to see this.' }) }); }
     if (!r) return Object.freeze({ ...base, state: 'loading' });
     if (r.data == null) return Object.freeze(r.failed && !r.loading ? { ...base, state: r.failed.state, why: r.failed.why } : { ...base, state: 'loading', updating: r.loading });
     const old = now() - r.readAt > MAX_AGE[name];
@@ -245,7 +245,7 @@ export function createReads({ phone, now = Date.now }) {
     // Contracts from earlier seasons, and the NFL team's depth chart. The site's door passes only the parts of the first that contractsFrom reads.
     // the league's own small answer with a sign-in, once its server has it; otherwise the older one, which anyone can read
     pastContracts: async (args, force, asked) => { if (!/^\d{1,9}$/.test(args.playerId ?? '')) return noPlayer; const fits = (d) => contractsFrom(d, args.playerId, Number(phone.cfg.season));
-      if (U.submit.token()) { const mine = shaped(await own('pastContracts', args, asked), fits); if (mine.state === 'ok') return mine; }
+      await phone.settle(); if (U.submit.token()) { const mine = shaped(await own('pastContracts', args, asked), fits); if (mine.state === 'ok') return mine; }
       const r = await phone.read('/api/player-bundle', { pid: args.playerId }).catch(() => null);
       return r?.status === 200 ? shaped({ state: 'ok', data: r.body }, fits) : { state: 'error', error: r ? `HTTP ${r.status}` : 'No answer' }; },
     nflDepth: async (args, force) => (/^[A-Z]{2,3}$/.test(args.team ?? '') ? shaped(await loader.loadNflDepth(args.team, force), (d) => depthFrom(d, args.team)) : noPlayer),   // by the loader's own address: the door refuses this one with a league number in it
@@ -307,6 +307,7 @@ export function createReads({ phone, now = Date.now }) {
     const s = snapshot(name, args);
     if (!phone.connected) return Promise.resolve(s);
     if (s.state === 'ready' && !force) return Promise.resolve(s);
+    if (PERSONAL.includes(name) && !U.submit.token()) return phone.standing() === 'checking' ? phone.settle().then(() => (U.submit.token() ? load(name, args, { force }) : snapshot(name, args))) : Promise.resolve(s);   // whose it is comes first
     if (CORE.includes(name)) return loadCore().then(() => snapshot(name, args));
     const k = key(name, args); const r = kept.get(k) || {};   // (an earlier owner's own answers were dropped by snapshot() above)
     if (r.promise) return r.promise;

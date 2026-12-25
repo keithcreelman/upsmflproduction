@@ -44,7 +44,7 @@ function Switch({ id, label, on, onChange, disabled = false, onWord = 'On' }) {
 function Account({ state, actions }) {
   const s = session(), mine = franchiseById(whose() || '') ?? null;
   const team = h('select', { id: 'set-fr', class: 'field', 'data-no-record': '', on: { change: (e) => actions.setFranchise(e.target.value) } }, SIM_FRANCHISES.map((f) => h('option', { value: f.id }, f.name))); team.value = state.franchiseId;
-  return [title('Account'), row(s.signedIn ? `Signed in as ${mine?.name ?? 'your team'}` : connected() ? 'You’re not signed in' : 'Sign-in isn’t part of this copy', 'Your sign-in is MFL’s own. This site never sees or keeps your password.', !s.signedIn && connected() ? Button({ label: 'Sign in with MFL', variant: 'pri', onClick: (e) => askSignIn(e.currentTarget) }) : null, 'set-signed'),
+  return [title('Account'), row(s.signedIn ? `Signed in as ${mine?.name ?? 'your team'}` : connected() ? 'You’re not signed in' : 'Sign-in isn’t part of this copy', 'You sign in with your MFL username and password. UPS passes the password to MFL once and never keeps it.', !s.signedIn && connected() ? Button({ label: 'Sign in with MFL', variant: 'pri', onClick: (e) => askSignIn(e.currentTarget) }) : null, 'set-signed'),
     LOCAL_STANDINGS && savedAccount() ? null : row('What you choose here', 'Kept in this browser only. It doesn’t follow you to another device.', null),
     AccountCard(), TeamDetails(),
     Card({ id: 'set-team', title: 'View as another team', children: [h('label', { class: 'fo-field', for: 'set-fr' }, 'Team', team), Note('See the site the way another team would. This isn’t a sign-in, and it can’t change anything in the league.')] })];

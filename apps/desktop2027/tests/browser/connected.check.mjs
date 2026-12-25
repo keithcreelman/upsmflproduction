@@ -2,14 +2,13 @@
 // live updates, a review of every kind of action, and that nothing but a permitted read ever reaches the league.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import { loadTools, runAxe } from './harness.mjs';
 import { season } from './sample_league.mjs';
-import { createLocalPreview } from '../../scripts/preview_standings.mjs';
-import { HOSTED_HEADERS, PICTURE_HOSTS } from '../../scripts/lib/dist_config.mjs';
-import relay from '../../hosted-live/read_relay.js';
+import { PICTURE_HOSTS } from '../../scripts/lib/dist_config.mjs';
+import { doorSite, worker, signInEnv } from './door_site.mjs';
+import { fakeMfl, isMfl, OWNER } from '../lib/sign_in_world.mjs';
 import { DESK } from '../lib/desktop_answers.mjs';
-const tools = loadTools(), SIGN_IN = 'made+up/value==', ME = '0008', STAMP = "window.__UPS_BUILD__=Object.freeze({buildId:'t1c-test',tier:'hosted-snapshot-candidate',network:'read-only',artwork:'none',builtDate:'2026-12-23'});";
+const tools = loadTools(), SIGN_IN = OWNER.id, ME = OWNER.fid;
 
 /** The made-up league as the league server would answer it. One of my players now costs $9,000 and is questionable; the saved copy says $5,000 and healthy. */
 function leagueServer(s) {
@@ -33,33 +32,20 @@ function leagueServer(s) {
     '/api/league-events': () => ({ ok: true, events: [], trade_lock: { state: 'none' } }),
     '/api/waivers/pending': () => ({ ok: true, known: true, rounds: [{ round: 1, picks: [{ add_pid: '9001', bid_dollars: 3000, drop_pid: '' }] }] }),
   };
-  const real = globalThis.fetch;
+  const real = globalThis.fetch, people = fakeMfl();
   globalThis.fetch = async (address, opts = {}) => {
+    if (isMfl(address)) return people.answer(address, opts);
     const u = new URL(address), type = u.searchParams.get('TYPE'), what = type || u.pathname; log.push({ method: opts.method || 'GET', what, signIn: u.searchParams.has('MFL_USER_ID') });
     if (down.has(what)) throw Error('no answer');
     const make = type ? mfl[type] : route[u.pathname]; return new Response(JSON.stringify(make ? make(u.searchParams) : { ok: false }), { status: make ? 200 : 404, headers: { 'content-type': 'application/json' } });
   };
   return { log, down, star, stop: () => { globalThis.fetch = real; } };
 }
-/** The private site: the built page with the hosted headers, and /live/ answered by the shipped relay. */
-function site(snapshot) {
-  const pages = createLocalPreview(snapshot, { reviewZip: null });
-  return http.createServer(async (req, res) => {
-    if (req.url.startsWith('/live/')) {
-      const h = new Headers(); for (const [k, v] of Object.entries(req.headers)) h.set(k, String(v));
-      const r = await relay.fetch(new Request('http://' + req.headers.host + req.url, { method: req.method, headers: h })); res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(Buffer.from(await r.arrayBuffer()));
-    }
-    const head = res.writeHead.bind(res); res.writeHead = (status, headers) => head(status, { ...headers, ...HOSTED_HEADERS });
-    if (req.url.split('?')[0] === '/js/data/welcome.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end('export const WELCOME_ON = false;'); }
-    if (req.url.split('?')[0] === '/build-info.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(STAMP); }
-    return pages.emit('request', req, res);
-  });
-}
 test('Connected site: sign in, live updates, reviewed actions, and nothing but permitted reads reaches the league', { skip: !tools }, async () => {
   const { s } = season(); s.calendar.rows.push({ season: 2026, key: 'freeAgentAuction', basis: 'recorded', start: '2026-07-25', end: '2026-08-02', time: null });   // it decides which season a cut is charged to
   s.market = { ...s.market, rows: [{ playerId: '9001', name: 'Sample Free Agent', position: 'TE', nameSource: 'MFL rosters', locked: false, scoredWeeks: 3, ppg: 5, recentWeeks: 2, recentPPG: 6 }], identified: 1 };
   s.playerScores.lineups.find((l) => l.week === 13).players.push({ playerId: '9001', points: 6, status: 'nonstarter' });   // a free agent's scores come from the lineups he was in
-  const league = leagueServer(s), server = site(s); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + server.address().port; let browser; const errors = [];
+  const league = leagueServer(s), { env } = signInEnv(), server = doorSite(s, { relay: await worker(), env }); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + server.address().port; let browser; const errors = [];
   try {
     browser = await tools.pw.chromium.launch();
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } }), asked = []; page.setDefaultTimeout(8000);
@@ -72,9 +58,9 @@ test('Connected site: sign in, live updates, reviewed actions, and nothing but p
     await to('market/my-bids'); await page.locator('#market-panel').getByText('Sign in to see your bids').waitFor(); await axe();
     await page.locator('#market-panel').getByRole('button', { name: 'Sign in with MFL' }).click(); await dialog.waitFor(); await axe(); await page.keyboard.press('Escape');
 
-    // signed in from the bookmark: the value leaves the address at once and never appears on the page
-    await page.goto('about:blank'); await page.goto(base + '/#MFL_USER_ID=' + encodeURIComponent(SIGN_IN)); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon').textContent));
-    assert.ok(!page.url().includes('MFL_USER_ID')); assert.ok(!(await page.content()).includes(SIGN_IN)); assert.ok(!asked.some(([, u]) => u.includes('MFL_USER_ID') || u.includes(encodeURIComponent(SIGN_IN)) ));
+    // signed in with the form: neither the password nor MFL's own ID is ever in an address or on the page
+    await to('home'); await page.locator('#ups-bar [data-key="signin"]').click(); await dialog.getByLabel('MFL username or email address').fill(OWNER.username); await dialog.getByLabel('MFL password').fill(OWNER.password); await dialog.getByRole('button', { name: 'Sign in', exact: true }).click(); await dialog.waitFor({ state: 'detached' });
+    await page.locator('#ups-bar [data-key="acct"]').waitFor(); for (const v of [SIGN_IN, OWNER.password]) { assert.ok(!(await page.content()).includes(v)); assert.ok(!asked.some(([, u]) => u.includes(v) || u.includes(encodeURIComponent(v)))); }
 
     // the live answer replaced the saved copy everywhere
     assert.match(await page.locator('#home-snapshot').innerText(), /\$204,000 room/, 'limit 300 less 94 in salaries less 2 in adjustments'); assert.match(await page.locator('#spotlight').innerText(), /33\.5/); await page.locator('#home-market').getByText('1 bid in 1 group').waitFor(); /* bids moved from My snapshot to the Market section (R02-3, board f02) */ await axe();
@@ -108,7 +94,7 @@ test('Connected site: sign in, live updates, reviewed actions, and nothing but p
     assert.ok(league.log.every((x) => x.method === 'GET')); assert.ok(league.log.length > 10); assert.ok(!league.log.some((x) => /workbench|import|admin/.test(x.what)));
     const held = [...new Set(league.log.filter((x) => x.signIn).map((x) => x.what))]; assert.deepEqual(held.filter((x) => !DESK.includes(x)).sort(), ['/api/me', '/api/waivers/pending'], 'the sign-in goes with the owner’s own reads and nowhere else'); assert.ok(held.some((x) => DESK.includes(x)));
     assert.ok(league.log.filter((x) => DESK.includes(x.what)).every((x) => x.signIn));
-    assert.ok(asked.filter(([m]) => m !== 'GET').every(([, u]) => u.startsWith(base + '/live/'))); assert.ok(asked.every(([, u]) => u.startsWith(base) || u === 'about:blank' || PICTURE_HOSTS.some((x) => u.startsWith(x + '/'))));
+    assert.ok(asked.filter(([m]) => m !== 'GET').every(([, u]) => u === base + '/live/session')); assert.ok(asked.every(([, u]) => u.startsWith(base) || u === 'about:blank' || PICTURE_HOSTS.some((x) => u.startsWith(x + '/'))));
     assert.deepEqual(errors, []);
   } catch (e) { const p = browser?.contexts()[0]?.pages()[0]; if (p) console.log('# on failure:', errors, p.url(), await p.locator('#ups-ribbon').innerText().catch(() => ''), await p.evaluate(async () => { const { LEAGUE } = await import('/js/data/league_now.js'); return [LEAGUE.live, LEAGUE.notUpdated]; }).catch(String), [...new Set(league.log.map((x) => x.what))].join(), (await p.locator('.udlg').innerText({ timeout: 200 }).catch(() => '')) || (await p.locator('#ups-main').innerText()).slice(0, 1500)); throw e;
   } finally { await browser?.close(); await new Promise((r) => server.close(r)); league.stop(); }

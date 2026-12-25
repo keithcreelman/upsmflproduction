@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTools } from './harness.mjs';
-import { simLeague, simSite } from './sim_league.mjs';
+import { simLeague, simSite, signInAs } from './sim_league.mjs';
 const tools = loadTools(), ME = '0008', THEM = '0002', CM = 'commish/value==', SECRET = 'Secret plan one', MINE = 'Kept by me';
 
 test('looking at another team: no plan beside the page at any width, whose what-if it is on the plan pages, and never the other owner’s', { skip: !tools }, async () => {
@@ -15,7 +15,7 @@ test('looking at another team: no plan beside the page at any width, whose what-
     for (const [width, piece] of [[1920, '.fo-panel-box'], [1440, '.fo-strip'], [375, '.fo-bottom']]) {
       const page = await (await browser.newContext({ viewport: { width, height: 900 } })).newPage(); page.setDefaultTimeout(8000); page.on('pageerror', (e) => errors.push(e.message)); page.on('request', (r) => { if (r.method() !== 'GET') sent.push(r.url()); }); await page.clock.install({ time: L.now });
       await page.addInitScript(([them, me, secret, mine]) => { const put = (k, n) => localStorage.setItem(`ups2.f0.${k}`, JSON.stringify({ v: 2, list: [{ id: 'a', n, moves: [] }], saved: [], checks: [], cur: 'a' })); put(`plans.${them}.2027`, secret); put(`plans.${me}.2027`, mine); }, [THEM, ME, SECRET, MINE]);
-      await page.goto(`${base}/#MFL_USER_ID=${encodeURIComponent(CM)}`); await page.waitForFunction(() => window.__upsReady); await page.waitForTimeout(400);
+      await signInAs(page, base, CM); await page.waitForFunction(() => window.__upsReady); await page.waitForTimeout(400);
       const see = (id) => page.evaluate(async (f) => (await import('/js/core/app_state.js')).setFranchise(f), id), to = async (at) => { await page.evaluate((r) => { location.hash = '#/front-office/' + r; }, at); await page.locator('.fo-body').waitFor(); await page.waitForTimeout(150); };
       const rail = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ups-office-rail').trim());
       await see(ME); await to('roster-and-contracts'); assert.equal(await page.locator(piece).count(), 1, `their own team, ${width}`); if (width === 1920) assert.match(await page.locator(piece).innerText(), new RegExp(MINE));
@@ -31,7 +31,7 @@ test('looking at another team: no plan beside the page at any width, whose what-
       await see(ME); await to('roster-and-contracts'); assert.equal(await page.locator(piece).count(), 1, 'back to their own'); await to('cap-plan'); assert.equal(await page.locator('.fo-whose').count(), 0); assert.match(await page.locator('main').innerText(), new RegExp(MINE));
       await page.reload(); await page.waitForFunction(() => window.__upsReady); await to('roster-and-contracts'); await page.locator(piece).waitFor();   // it comes once the sign-in is known, with nothing pressed
       // signed out: whose team it is isn't known, so there is no plan beside it and none that was kept
-      await page.evaluate(async () => { const key = (await import('/js/live/phone.js')).SIGN_IN_KEY; localStorage.removeItem(key); window.dispatchEvent(new StorageEvent('storage', { key })); }); await page.waitForTimeout(300);
+      await signInAs(page, base, ''); await page.waitForTimeout(300);
       for (const team of [ME, THEM]) { await see(team); for (const at of ['roster-and-contracts', 'contract-actions/tags', 'cap-plan', 'cap-plan/saved']) {
         await to(at); assert.equal(await page.locator('.fo-panel-box,.fo-strip,.fo-bottom').count(), 0, `signed out, ${at}, ${width}`); assert.equal(await rail(), '0px'); const html = await page.evaluate(() => document.documentElement.outerHTML); for (const x of [SECRET, MINE]) assert.ok(!html.includes(x), `signed out, ${at}: ${x}`);
         if (/^cap-plan/.test(at)) { const text = await page.locator('main').innerText(); assert.match(text, /Sign in to see your saved plans/, at); assert.doesNotMatch(await page.locator('.fo-body').innerText(), /My plan/, at); }

@@ -5,8 +5,8 @@
 //   3. anything but a plain read is refused while SENDS_ENABLED is false (src/live/actions.js), before it can leave the page;
 //   4. the ready-made roster list is never asked for: it is put together from plain MFL reads (src/live/roster_source.js).
 // The connection itself is src/live/connect.js: it turns the league server's address into this site's own read-only relay (hosted-live/read_relay.js),
-// moves the sign-in out of the address, and refuses anything but a read. The relay refuses every write as well, whatever this file says.
-// This file never logs. The sign-in value lives inside the phone's submit module and in storage; nothing here returns it.
+// moves the stand-in out of the address, and refuses anything but a read. The relay refuses every write as well, whatever this file says.
+// This file never logs. No part of the page ever has the real sign-in: the phone's code is given a stand-in that says only which sign-in this is.
 import { SENDS_ENABLED } from './actions.js';
 import { buildRoster } from './roster_source.js';
 import { createAnswers } from './answers.js';
@@ -26,8 +26,9 @@ import moves from './phone/moves.js';
 import data from './phone/data.js';
 import submit from './phone/submit.js';
 
-export const SIGN_IN_KEY = 'ups_mfl_user_id';   // the phone's own storage name
-export const SIGN_IN_NAME = 'MFL_USER_ID';      // the phone's own address name
+// the phone's own names for a sign-in, in storage and in an address. Here they only ever hold session.js's harmless stand-in, and nothing is stored under them
+export const SIGN_IN_KEY = 'ups_mfl_user_id';
+export const SIGN_IN_NAME = 'MFL_USER_ID';
 
 /** Refused here, before anything was sent. The phone's code reads `local` so it never calls this "no answer". */
 function refusal(message, code) { const e = new Error(message); e.local = true; e.code = code; return Promise.reject(e); }
@@ -89,15 +90,22 @@ export function safeStorage(real) {
   };
 }
 
+/** The browser's storage, except that the phone's sign-in name answers with the stand-in and can't be written. */
+export function storageFor(real, who) {
+  const kept = safeStorage(real);
+  return { getItem: (k) => (k === SIGN_IN_KEY ? who() || null : kept.getItem(k)), setItem: (k, v) => { if (k !== SIGN_IN_KEY) kept.setItem(k, v); }, removeItem: (k) => { if (k !== SIGN_IN_KEY) kept.removeItem(k); } };
+}
+
 /**
- * Installing the phone's submit module takes a sign-in out of the address (its own capture step), so src/live/session.js calls this first thing.
- * env: { location, history, localStorage, crypto }. connect: (url, options) → a fetch-like answer, or nothing.
+ * env: { location, localStorage, crypto }. connect: (url, options) → a fetch-like answer, or nothing. who: () → the stand-in for whoever is signed in, or ''.
+ * standing, settle: session.js's word on whether that is known yet.
+ * The phone's own capture step looks for a sign-in in the address. It is given one with nothing in it.
  */
-export function createPhone({ env, config, connect, now = Date.now }) {
+export function createPhone({ env, config, connect, now = Date.now, who = () => '', standing = () => (who() ? 'in' : 'out'), settle = () => Promise.resolve() }) {
   const cfg = checkConfig(config);
   const seen = {};
   const gate = connectionGate(connect, cfg, seen, now);
-  const root = { location: env.location, history: env.history, localStorage: safeStorage(env.localStorage), crypto: env.crypto, connect: gate, UPS2027: {}, UPS2027_CONFIG: cfg };
+  const root = { location: { href: `${new URL(env.location.href).origin}/` }, history: { replaceState() {} }, localStorage: storageFor(env.localStorage, who), crypto: env.crypto, connect: gate, UPS2027: {}, UPS2027_CONFIG: cfg };
   for (const install of [injuryStatus, lineupFlex, format, contract]) install(root);
   root.UPS2027.reviewedNames = { lookup: () => null };   // the phone's reviewed name list is not brought over (it holds names); a charge it explains stays unexplained
   for (const install of [adjust, model, roster, planner, trades, market, ownerext, ownermym, moves, data]) install(root);
@@ -115,10 +123,9 @@ export function createPhone({ env, config, connect, now = Date.now }) {
       const u = new URL(path, cfg.workerBase); for (const [k, v] of Object.entries({ L: cfg.leagueId, ...fields })) u.searchParams.set(k, v);
       const r = await gate(u.href); let body = null; try { body = JSON.parse(await r.text()); } catch { /* said with body: null */ } return { status: r.status, body };
     },
+    standing, settle,
     statusOf: (path) => (seen[path] ? seen[path].status : undefined),
     /** true when this site's relay does not offer that read, so asking again won't help. */
     notOffered,
-    /** Takes a sign-in out of the address again (the page was already open when the link arrived). */
-    recapture: () => submit({ ...root, UPS2027: {} }),
   });
 }

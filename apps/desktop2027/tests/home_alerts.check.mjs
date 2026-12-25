@@ -179,7 +179,7 @@ test('dates nobody set: two by name and the rest as a count that opens the Calen
  assert.equal(says(['A','B','C','D','E']),'No date set yet: A, B and 3 more in the Calendar.');assert.equal(says(['A','B']),'No date set yet: A and B.');assert.equal(says(['A']),'No date set yet: A.');assert.equal(unsetLine([]),null);
 });
 test('every league address takes its season from the league data, 2026 or 2027, and its host and league number from one place',()=>{
- const pages={lite:'home/74598?ups_barebones=1',classic:'home/74598',site:'home/74598',lineup:'lineup?L=74598',addDrop:'add_drop?L=74598',trades:'home/74598?MODULE=MESSAGE6=N',auction:'options?L=74598&O=43',scoring:'ajax_ls?L=74598',standings:'standings?L=74598',rosters:'options?L=74598&O=07',moves:'options?L=74598&O=03',news:'news_articles?L=74598&P=*',calendar:'options?L=74598&O=123',board:'options?L=74598&O=28',polls:'options?L=74598&O=69',franchise:'options?L=74598&O=01',reports:'all_reports?L=74598'};
+ const pages={lite:'home/74598?ups_barebones=1',classic:'home/74598',site:'home/74598',lineup:'lineup?L=74598',addDrop:'add_drop?L=74598',trades:'home/74598?MODULE=MESSAGE6=N',auction:'options?L=74598&O=43',scoring:'ajax_ls?L=74598',standings:'standings?L=74598',rosters:'options?L=74598&O=07',moves:'options?L=74598&O=03',news:'news_articles?L=74598&P=*',calendar:'options?L=74598&O=123',signIn:'login?L=74598',board:'options?L=74598&O=28',polls:'options?L=74598&O=69',franchise:'options?L=74598&O=01',reports:'all_reports?L=74598'};
  const {discord,mobile,...home}=LEAGUE_LINKS,all={...home,...MFL_PAGES};assert.deepEqual(Object.keys(all),Object.keys(pages));
  for(const season of [2026,2027]){
   // a page of its own for each season, reading league data of that season

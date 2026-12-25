@@ -28,3 +28,11 @@
 .udlg textarea.ufield-input { min-height: calc(var(--ups-density-control-height) * 3); resize: vertical; }
 .udlg .ufield-input:focus-visible { outline: var(--ups-focus-width) solid var(--ups-color-border-focus); outline-offset: var(--ups-focus-offset); }
 .udlg-b .ustack > * + * { margin-top: var(--ups-space-5); }
+/* Signing in (components/league/sign_in.js). On a phone the fields are 16 px, or Safari zooms the page in when one is tapped. */
+.signin { display: grid; gap: var(--ups-space-5); }
+.signin p { margin: 0; }
+.signin-said:empty { display: none; }
+.signin-said { font-weight: var(--ups-weight-semibold); }
+.signin-do, .signin-end { display: flex; flex-wrap: wrap; gap: var(--ups-space-4); }
+.signin-do { justify-content: space-between; }
+@media (width < 600px) { .udlg .signin .ufield-input { font-size: var(--ups-size-lede); min-height: var(--ups-space-11); } .signin .ubtn { min-height: var(--ups-space-11); } }

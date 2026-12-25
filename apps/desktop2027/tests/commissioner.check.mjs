@@ -33,10 +33,10 @@ const S=readPinnedProjection(APP),YES={status:200,body:{ok:true,configured:true,
 afterEach(()=>{useCommissioner(null);useAnswers(null);setWhose(null);keepApart(false);});
 /** A session a test can sign in and out, and the league's answer to it. */
 function world(answerTo=()=>YES){
- const listeners=new Set(),W={now:OUT,asked:0,storage:null};
+ const listeners=new Set(),W={now:OUT,asked:0};
  W.session={current:()=>W.now,subscribe:fn=>listeners.add(fn),check(){}};
  W.go=async next=>{W.now=next;listeners.forEach(fn=>fn(next));await W.rest();};W.rest=async()=>{for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r));};
- W.c=createCommissioner({session:W.session,ask:async()=>{W.asked++;return answerTo(W);},listen:(name,fn)=>{if(name==='storage')W.storage=fn;}});return W;
+ W.c=createCommissioner({session:W.session,ask:async()=>{W.asked++;return answerTo(W);}});return W;
 }
 
 test('only a clear yes from the league, for the commissioner’s own team, is a yes',()=>{
@@ -53,9 +53,6 @@ test('it is asked about the sign-in only, never for another team, and every way 
  await W.go({signedIn:false,fid:'',state:'checking'});assert.equal(isCommissioner(),false,'not while the sign-in is being checked');
  await W.go(IN);assert.equal(isCommissioner(),true);await W.go(OUT);assert.equal(isCommissioner(),false);
  await W.go(IN);W.now={signedIn:true,fid:'0002',state:'signed_in'};assert.equal(isCommissioner(),false,'the session is looked at each time, not remembered');
-});
-test('a sign-out or a change in another tab closes it at once',async()=>{
- const W=world();useCommissioner(W.c);for(const e of [{key:'x-other'},{key:null},{key:(await import('../src/live/phone.js')).SIGN_IN_KEY}]){await W.go(IN);assert.equal(isCommissioner(),true);W.storage(e);assert.equal(isCommissioner(),e.key==='x-other',String(e.key));}
 });
 test('an answer that comes after a sign-out, or no answer at all, is no',async()=>{
  let done;const W=world(()=>new Promise(r=>{done=r;}));useCommissioner(W.c);

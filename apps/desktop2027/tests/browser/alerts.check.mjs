@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTools, runAxe, THEMES } from './harness.mjs';
-import { simLeague, simSite, SIGN_IN, ME } from './sim_league.mjs';
+import { simLeague, simSite, SIGN_IN, ME, signInAs } from './sim_league.mjs';
 const tools = loadTools(), START = 18;
 const open = new Set();   // whatever a failed case leaves behind is closed at the end
 /** MFL lists a team's players with who is starting. The other tests don't need that, so it is added here. */
@@ -15,7 +15,7 @@ async function visit(browser, { change = () => {}, signIn = true, theme = 'dark'
   const L = simLeague(); change(L); listed(L); const server = simSite(L); await new Promise((r) => server.listen(0, '127.0.0.1', r)); open.add(server); const base = `http://127.0.0.1:${server.address().port}`;
   const page = await browser.newPage({ viewport: { width, height: 900 } }), errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.setDefaultTimeout(6000); await page.clock.setSystemTime(L.now);
   await page.addInitScript((t) => localStorage.setItem('ups2.f0.prefs', JSON.stringify({ theme: t, pos: 'vibrant', density: 'comfortable', motion: 'system' })), theme);
-  await page.goto(`${base}/${signIn ? `#MFL_USER_ID=${encodeURIComponent(SIGN_IN)}` : ''}`); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
+  if (signIn) await signInAs(page, base, SIGN_IN); else await page.goto(base + '/'); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
   await page.evaluate(() => { location.hash = '#/home'; }); await page.locator(signIn ? '#home-alerts' : '#home-week').waitFor();
   return { L, page, home: () => page.locator('#home-alerts').innerText(), button: page.locator('[data-key="alerts"]'), end: async () => { assert.deepEqual(errors, []); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll'); await page.close(); } };
 }

@@ -1,5 +1,6 @@
 // The live review (src/live), on the same made-up people planner_world.mjs hands the planner. It answers what the league's server and MFL would, for two
 // teams, and nothing leaves this file. season 2026: contracts as they are now. season 2027: the same contracts a year on, once they have rolled over.
+import {pageDoor,askLeague} from './sign_in_world.mjs';
 import {openSession} from '../../src/live/session.js';
 import {createReads} from '../../src/live/reads.js';
 import {createActions} from '../../src/live/actions.js';
@@ -43,9 +44,9 @@ export async function liveSide(people,o={}){
   if(u.pathname.startsWith('/api/read/'))return say(404,{ok:false,error:'not_found'});
   const f=type?mfl[type]:route[u.pathname];return f?say(200,f(q)):say(404,{ok:false});
  };
- const kept=new Map();let at=new URL(`https://site.example/#MFL_USER_ID=${encodeURIComponent(SIGN_IN)}`);
- const env={location:{get href(){return at.href;}},history:{replaceState:(a,b,to)=>{at=new URL(to,at);}},crypto:globalThis.crypto,localStorage:{getItem:k=>kept.get(k)??null,setItem:(k,v)=>kept.set(k,String(v)),removeItem:k=>kept.delete(k)},addEventListener(){}};
- const session=openSession({env,config:{workerBase:SERVER,leagueId:'74598',season:String(season)},connect}),reads=createReads({phone:session.phone});
+ const kept=new Map();const at=new URL('https://site.example/');
+ const env={location:{get href(){return at.href;}},history:{replaceState(){}},crypto:globalThis.crypto,localStorage:{getItem:k=>kept.get(k)??null,setItem:(k,v)=>kept.set(k,String(v)),removeItem:k=>kept.delete(k)},addEventListener(){}};
+ const session=openSession({env,config:{workerBase:SERVER,leagueId:'74598',season:String(season)},connect,door:pageDoor(askLeague(connect,SERVER),SIGN_IN).door}),reads=createReads({phone:session.phone});
  const data=o.data??{season,calendar:{rows:[{season,key:'contractDeadline',start:'2099-12-31'},{season,key:'tagDeadline',start:'2099-12-31'}]},rosters:{rows:[]},playerScores:null};
  const actions=createActions({phone:session.phone,session,reads,league:()=>data});
  return {phone:session.phone,prepare:(name,args)=>actions.prepare(name,args),async charged(){await session.check();const r=await reads.load('contracts');return r.data.teams.find(t=>t.id===MINE).salaryTotal;}};

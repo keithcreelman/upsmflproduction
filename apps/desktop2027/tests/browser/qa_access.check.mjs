@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTools } from './harness.mjs';
-import { simLeague, simSite, SIGN_IN, ME, OTHER } from './sim_league.mjs';
+import { simLeague, simSite, SIGN_IN, ME, OTHER, signInAs } from './sim_league.mjs';
 import { deskFrom, DESK } from '../lib/desktop_answers.mjs';
 const tools = loadTools(), SECOND = 'made+up/second==';
 
@@ -34,12 +34,12 @@ async function household(steps) {
     await page.clock.install({ time: L.now });
     const ready = () => page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
     const to = async (route) => { await page.evaluate((r) => { location.hash = '#/' + r; }, route); await page.waitForTimeout(350); return page.locator('main').innerText(); };
-    /** The way it really happens: the other person follows their own sign-in link while the page is open. */
-    const signIn = async (value, fid) => { await page.evaluate((v) => { location.hash = '#MFL_USER_ID=' + encodeURIComponent(v); }, value); await page.waitForFunction(async (id) => (await import('/js/components/kit/act.js')).session().fid === id, fid); await page.waitForTimeout(300); };
+    /** The way it really happens: the other person signs in in another tab while the page is open. */
+    const signIn = async (value, fid) => { await signInAs(page, base, value); await page.waitForFunction(async (id) => (await import('/js/components/kit/act.js')).session().fid === id, fid); await page.waitForTimeout(300); };
     const signOut = async () => { await page.locator('[data-key="account"], [data-key="acct"]').first().click(); await page.locator('.acm').getByRole('button', { name: 'Sign out' }).click(); await page.waitForTimeout(200); await page.keyboard.press('Escape'); };
     /** "View another team", from the menu's own list. */
     const view = (id) => page.evaluate(async (fid) => { (await import('/js/core/app_state.js')).setFranchise(fid); }, id);
-    await page.goto(base + '/#MFL_USER_ID=' + encodeURIComponent(SIGN_IN)); await ready();
+    await signInAs(page, base, SIGN_IN); await ready();
     await steps({ L, page, base, to, signIn, signOut, view, ready }); assert.deepEqual(errors, []);
   } finally { await browser?.close(); await new Promise((r) => server.close(r)); }
 }

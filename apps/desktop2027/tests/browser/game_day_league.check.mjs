@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {loadTools,runAxe,THEMES} from './harness.mjs';
 import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {season} from './sample_league.mjs';
-import {simLeague,simSite,SIGN_IN,ME} from './sim_league.mjs';
+import { simLeague, simSite, SIGN_IN, ME, signInAs } from './sim_league.mjs';
 const tools=loadTools(),commit='f'.repeat(40);
 const PAGES=['#/game-day','#/game-day/lineup','#/game-day/scoreboard','#/game-day/playoffs','#/league/standings','#/league/standings/divisions','#/league/standings/all-play','#/league/standings/weekly','#/league/standings/playoff-picture','#/league/scores-and-schedule','#/league/franchises','#/league/history','#/league/calendar'];
 test('Game Day and League: every section in every theme has no accessibility finding, page overflow, build word or outside request',{skip:!tools},async()=>{
@@ -221,7 +221,7 @@ test('Regular season connected: this week’s scores on every page that has them
   try{
    const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(6000);await page.clock.install({time:L.now});
    await page.addInitScript(t=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme:t,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
-   await page.goto(base+'/#MFL_USER_ID='+encodeURIComponent(SIGN_IN));await page.waitForFunction(()=>/updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
+   await signInAs(page,base,SIGN_IN);await page.waitForFunction(()=>/updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
    const to=async hash=>{await page.evaluate(x=>{location.hash=x;},hash);await page.waitForFunction(()=>window.__upsReady===true);return page.locator('main').innerText();};
    for(const hash of ['#/home',...PAGES,'#/statistics','#/players','#/front-office','#/help']){const text=await to(hash);assert.doesNotMatch(text,/(?<!rookie draft, )Round 1|undefined|NaN|Week 0|Weeks 1–0|Weeks 1 to 0/,week+' '+hash);assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[],week+' '+hash);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),week+' '+hash);}
    const home=await to('#/home');assert.match(home,new RegExp('Week '+week));assert.match(home,/41\.5/);assert.match(home,/Live · as of/);assert.match(await to('#/game-day'),/41\.5/);assert.equal(await page.locator('#gd-week').inputValue(),String(week));

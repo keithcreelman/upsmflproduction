@@ -49,7 +49,7 @@ import { openWelcome, welcomeDue } from './components/home/welcome.js';
 import { PhoneMenu } from './components/header/phone_menu.js';
 import { addPageAux } from './components/header/page_aux.js';
 import { sitePages } from './data/site_pages.js';
-import { openSignIn, sessionLine } from './components/league/sign_in.js';
+import { openSignIn, sessionLine, signOutOf } from './components/league/sign_in.js';
 import { leagueCount } from './data/alerts_league.js';
 import { leagueMarkers } from './components/header/league_markers.js';
 import { createLiveCalendar } from './data/live_calendar.js';
@@ -99,6 +99,7 @@ const viewer = () => viewerOf({ league: !!LOCAL_STANDINGS, session: live.session
 const mine = () => { const v = viewer(); return v.mode === 'viewing' ? SIM_FRANCHISES.find((f) => f.id === v.me) || S.franchise() : S.franchise(); };
 const stopLooking = () => { const own = viewer().me; S.stopLooking(own); announce('viewing-as:' + Date.now(), own ? 'Back to your own team.' : 'No longer viewing a team.'); };
 const signIn = (opener) => { store.set('returnTo', { route: location.hash, at: Date.now() }); return openSignIn({ live, opener }); };
+const signOutHere = () => signOutOf(live);
 
 function openers() { return { alerts: $('[data-key="alerts"]', els.bar), more: $('[data-key="more"]', els.bar), acct: $('[data-key="acct"]', els.bar), search: $('[data-key="search"]', els.bar), menu: $('[data-key="menu"]', els.bar), cal: calendarButton() }; }
 /** Calendar's own button, or More or Menu when Calendar is folded into it. */
@@ -175,7 +176,7 @@ const calendarNode = () => CalendarPanel(LOCAL_STANDINGS, { id: me() || null, mi
 const accountNode = () => {
   const s = live.session.current(), btn = () => openers().acct, away = (run) => () => { pop.close(false); run(btn()); };
   return AccountMenu({ franchise: mine(), signedIn: s.signedIn, commissioner: isCommissioner(), viewing: viewer().mode === 'viewing', theme: state.prefs.theme, on: {
-    leave: closeAfterNav, theme: (id) => S.setPrefs({ theme: id }), signIn: away(signIn), signOut: () => { pop.close(false); live.session.signOut(); }, back: () => { pop.close(true); stopLooking(); }, viewTeam: away(openFranchisePicker), report: away(reportIssue) } });
+    leave: closeAfterNav, theme: (id) => S.setPrefs({ theme: id }), signIn: away(signIn), signOut: () => { pop.close(false); signOutHere(); }, back: () => { pop.close(true); stopLooking(); }, viewTeam: away(openFranchisePicker), report: away(reportIssue) } });
 };
 /** Draws an open panel again where it stands, with the keyboard still on the same control. */
 function redrawPop(key, make, to = null) {
@@ -349,7 +350,7 @@ async function start() {
   onCommissioner(() => { pop.close(false); if (location.hash.startsWith('#/commissioner')) again(); else if (current.screen) renderChrome(); });
   if (live.connected) {
     let was = '';
-    live.session.subscribe((s) => { if (s.signedIn && was !== s.fid) { was = s.fid; const back = store.get('returnTo'); store.remove('returnTo'); S.stopLooking(s.fid); announce('signed-in', sessionLine(s)); if (typeof back?.route === 'string' && /^#\/[a-z0-9/-]+$/.test(back.route) && Date.now() - back.at < 60 * 60000 && /^#?\/?(?:home)?$/.test(location.hash)) location.hash = back.route; } else if (!s.signedIn) was = ''; if (s.state === 'no_team' || s.state === 'check_failed') toast({ title: 'Not signed in', body: s.why, kind: 'warn' }); });
+    live.session.subscribe((s) => { if (s.signedIn && was !== s.fid) { was = s.fid; const back = store.get('returnTo'); store.remove('returnTo'); S.stopLooking(s.fid); announce('signed-in', sessionLine(s)); if (typeof back?.route === 'string' && /^#\/[a-z0-9/-]+$/.test(back.route) && Date.now() - back.at < 60 * 60000 && /^#?\/?(?:home)?$/.test(location.hash)) location.hash = back.route; } else if (!s.signedIn) was = ''; if (s.state === 'ended' || s.state === 'check_failed') toast({ title: 'Not signed in', body: s.why, kind: 'warn' }); });
     let here = '';   // signed out: the page is drawn again at once, so nothing that was theirs stays on the screen
     live.session.subscribe((s) => { if (s.signedIn) here = s.fid; else if (here && s.state !== 'checking') { here = ''; pop.close(false); S.stopLooking(); } else if (current.screen && viewer().mode === 'out') { renderChrome(); if (current.id === 'home') renderScreen(); } });
     live.session.check();

@@ -85,6 +85,7 @@ import './front_office_real.check.mjs';
 import './player_profile.check.mjs';
 import './live_connect.check.mjs';
 import './live_phone_copy.check.mjs';
+import './sign_in_server.check.mjs';
 import './live_relay.check.mjs';
 import './saved_door.check.mjs';
 import './account.check.mjs';
