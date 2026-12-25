@@ -27,9 +27,12 @@ import {tablePhotos} from './portrait.js';
 import {icon} from '../icons.js';
 import {Menu} from './menu.js';
 import {ageOf,askAges,agesFailed,canAskAges} from './ages.js';
+import {reviewReason} from '../../data/contract_review.js';
 import {PlayerButton,StarButton,TeamMark,WeekStrip,WeekLegend,SalaryCell,salaryOf,contractOf,freeAgentScores,hasScore,watchlist,comparison,COMPARE_LIMIT} from './parts.js';
 
 export const PAGE_SIZE=50;
+/** The positions in the order of the approved position row. */
+export const POSITION_ORDER=Object.freeze(['QB','RB','WR','TE','PK','PN','DL','LB','DB']);
 /** Who is ranked, in one sentence, for every page that shows a rank. */
 export const rankNote=index=>index.basis==='everyone'?'Ranks are by position among every player with a score.':'Ranks are by position among players on UPS active rosters.';
 export const PRESETS=Object.freeze([['all','All'],['free','Free agents'],['expiring','Expiring'],['young','Young talent'],['recent','Recent performers'],['injured','Injured'],['mine','My roster'],['watch','Watchlist']]);
@@ -65,7 +68,7 @@ export function saveFile(name,text,kind='text/csv;charset=utf-8'){
 /** The eight approved acquisition words, and what the two that act mean. */
 export const AcquisitionLegend=team=>h('div',{class:'pl-aq-legend cap'},h('strong',null,'Acquisition'),...['bid','add','locked','restricted','rostered','mayEnter','pool','notVerified'].map(value=>Label({family:'acquisition',value})),
  h('p',null,'Bid and Add appear only when Market answers for '+team+'; until then a row reads Not verified. On a UPS roster says who has him, not whether a trade is possible.'));
-export const ReviewTag=()=>h('span',{class:'player-tag pl-review',title:'Recorded figures don’t match the expected structure'},'Contract under review');
+export const ReviewTag=why=>h('span',{class:'player-tag pl-review',title:why},'Contract under review');
 const PRESET_WORDS={free:'not on any UPS roster, with an NFL team',expiring:'final contract year (not the same as reaching the auction)',recent:'scored in at least '+model.RECENT_MINIMUM+' of the last 4 weeks, best last 4 games first',injured:'on MFL’s injury list',mine:'on your active roster, injured reserve or taxi squad',watch:'the players you starred'};
 const CHOOSE=[['franchiseId','UPS team'],['acquisition','Acquisition'],['age','Age'],['bye','Bye'],['games','G'],['nflGames','NFL G'],['points','Pts'],['ppg','PPG'],['lastFour','Last 4 G'],['lastWeeks','Last 4 NFL weeks'],['change','Last 4 G against his season'],['salary','Salary'],['salaryNext','Next season’s salary'],['salaryLater','Salary in two seasons'],['contract','Contract'],['years','Years left'],['contractType','Contract type'],['tcv','Contract total'],['guarantee','Guarantee'],['signed','Signed through'],['weeks','Weekly finishes'],['@stats','The position’s statistics'],['@next','Next games']];
 const remembered=new Map();   // what each team's owner last chose, kept for this visit, so a player's page or another tab and back changes nothing
@@ -105,7 +108,7 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
   result.querySelectorAll('[data-star]').forEach(b=>{const on=watch.has(b.dataset.star);b.textContent=on?'★':'☆';b.setAttribute('aria-pressed',String(on));});syncPicks();
  }});
  const pick=p=>h('input',{type:'checkbox','data-pick':p.id,'aria-label':'Compare '+playerName(p),on:{change:e=>{if(e.target.checked)picks.add(p.id);else picks.remove(p.id);syncPicks();}}});
- const Contract=p=>{const text=contractOf(p);return text===null?none('Not recorded'):model.contractConflict(p.contract)?h('span',{class:'pl-contract'},text,' ',ReviewTag()):text;};
+ const Contract=p=>{const text=contractOf(p);return text===null?none('Not recorded'):reviewReason(p.contract)?h('span',{class:'pl-contract'},text,' ',ReviewTag(reviewReason(p.contract))):text;};
  const Acquire=p=>{const s=stateOf(p);return h('span',{class:'pl-aq'},s.value==='checking'?h('span',{class:'muted'},'Checking…'):Label({family:'acquisition',value:s.value}),s.why&&signedIn()?h('small',null,s.why):p.franchiseId?h('small',null,franchiseById(p.franchiseId).name):null);};
  // [heading, second line, what a row shows, how it saves to a file, options]
  const DEF={
@@ -116,7 +119,7 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
   lastWeeks:['Last 4 NFL weeks','PPG · games',p=>p.recentPPG==null?none('No score'):h('span',null,p.recentPPG.toFixed(1),h('small',{class:'muted'},' · '+p.recentGames+(p.recentGames===1?' game':' games'))),VALUE.lastWeeks,{num:true}],
   change:['Last 4 G','against his PPG',p=>{const d=VALUE.change(p);return d===null?none('No score'):(d>=0.05?'+':d<=-0.05?'−':'')+Math.abs(d).toFixed(1);},VALUE.change,{num:true}],
   salary:[now.season+' salary',null,p=>SalaryCell(p),VALUE.salary,{num:true,fit:1}],salaryNext:[(now.season+1)+' salary',null,p=>money(year(p,1)),VALUE.salaryNext,{num:true,fit:4}],salaryLater:[(now.season+2)+' salary',null,p=>money(year(p,2)),VALUE.salaryLater,{num:true,fit:5}],
-  contract:['Contract',null,Contract,p=>contractOf(p),{fit:2}],years:['Years left',null,p=>p.contract?String(p.contract.remainingYears):none('No contract'),VALUE.years,{num:true}],contractType:['Type',null,p=>type(p)?model.contractConflict(p.contract)?h('span',{class:'pl-contract'},type(p),' ',ReviewTag()):type(p):none('No contract'),type,{}],
+  contract:['Contract',null,Contract,p=>contractOf(p),{fit:2}],years:['Years left',null,p=>p.contract?String(p.contract.remainingYears):none('No contract'),VALUE.years,{num:true}],contractType:['Type',null,p=>type(p)?reviewReason(p.contract)?h('span',{class:'pl-contract'},type(p),' ',ReviewTag(reviewReason(p.contract))):type(p):none('No contract'),type,{}],
   tcv:['Contract total',null,p=>money(p.contract?.tcv),VALUE.tcv,{num:true,fit:3}],guarantee:['Guarantee','as MFL records it',p=>p.contract?.guaranteeAmbiguous?h('span',{class:'muted'},'Not clear'):money(p.contract?.recordedGuarantee),VALUE.guarantee,{num:true,fit:4}],signed:['Signed through',null,p=>p.contract?.endSeason?String(p.contract.endSeason):none('No contract'),VALUE.signed,{num:true,fit:5}],
   weeks:[weeksText(1,index.through)+' (weekly finish)',null,p=>hasScore(p)?WeekStrip(p):h('span',{class:'muted'},p.fullSeason?'No scores':'No UPS scores'),p=>p.finishes.map(f=>f.points===null?'–':f.place??'·').join(' '),{plain:true,fit:7}]};
  const hasGames=p=>p.games>0;
@@ -149,20 +152,20 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
    Button({label:'Open Compare',variant:'pri',disabled:picks.size<2,onClick:onCompare}),Button({label:'Clear',onClick:()=>{picks.clear();syncPicks();count.focus();}}));
  }
  const ctx=()=>({season:now.season,watched:watch.ids(),ageOf});
- let list=[],columns=[];
+ let list=[],columns=[],unlisted=0;
  function refresh(){
   box=boxes();lines=new Map();ahead=v.set==='schedule'||v.set==='custom'&&v.custom.includes('@next')?schedule():null;
   const c=columnsNow(),f=v.filters;columns=[...lead,...c.list];
   if(!columns.some(x=>x.key===v.sort.key)&&!VALUE[v.sort.key])v.sort={key:'points',dir:'desc'};
   const sorter=c.list.find(x=>x.key===v.sort.key)?.value??VALUE[v.sort.key];
-  list=sortPlayers(index.players.filter(p=>model.fits(p,f,ctx())),v.sort,sorter);
+  const fit=index.players.filter(p=>model.fits(p,f,ctx()));list=sortPlayers(past()?fit:fit.filter(p=>!model.withoutTeam(p,f)),v.sort,sorter);unlisted=fit.length-list.length;
   const rows=list.slice(0,v.shown),scored=list.filter(hasGames).length,firstWithout=rows.findIndex(p=>!hasGames(p)),split=firstWithout>0&&rows.slice(firstWithout).every(p=>!hasGames(p))?rows[firstWithout-1]:null;
   if(!asked&&signedIn()&&c.list.some(x=>x.key==='acquisition')){asked=true;watchAdds(r=>{adds=r;later();});}
   const young=model.byAge(f)?model.ageCandidates(index.players.filter(p=>p.games>0||p.franchiseId),f,ctx()):[],waiting=young.filter(p=>ageOf(p.id)===undefined).length;
   if(canAskAges()){if(waiting)askAges(young.map(p=>p.id),later);else if(c.list.some(x=>x.key==='age'))askAges(rows.map(p=>p.id),later);}
   const where=f.pos==='all'?'players':(list.length===1?f.pos:f.pos+'s');
   count.textContent=waiting&&agesFailed()?'MFL’s birth dates didn’t load, so ages can’t be checked right now.':waiting?'Checking ages: '+(young.length-waiting).toLocaleString('en-US')+' of '+young.length.toLocaleString('en-US')+' read.':
-   list.length?'Showing 1–'+rows.length.toLocaleString('en-US')+' of '+list.length.toLocaleString('en-US')+' '+where+(scored<list.length?' ('+(scored?scored.toLocaleString('en-US')+' with an MFL score; the rest are listed after them with “—”, never 0':'none with an MFL score')+')':''):'';
+   list.length?'Showing 1–'+rows.length.toLocaleString('en-US')+' of '+list.length.toLocaleString('en-US')+' '+where+(scored<list.length?' ('+(scored?scored.toLocaleString('en-US')+' with an MFL score; the rest are listed after them with “—”, never 0':'none with an MFL score')+')':'')+(unlisted?' · '+unlisted.toLocaleString('en-US')+' more '+(unlisted===1?'has':'have')+' no NFL team: search for one by name, or choose “No NFL team” in Filters':''):'';
   const shown=columns.map(x=>VALUE[x.key]||x.value?{...x,sortValue:()=>0}:x);   // rows arrive already sorted across every player, not only the ones on screen
   result.replaceChildren(rows.length?DataTable({caption:'Player list',tableClass:'research-ledger players-ledger is-'+v.set,columns:shown,rows,sort:shown.some(x=>x.key===v.sort.key)?v.sort:undefined,onSort:s=>{v.sort=s;v.shown=PAGE_SIZE;refresh();result.querySelector('.sortbtn[data-k="'+s.key+'"]')?.focus();},mineKey:p=>p.franchiseId===franchiseId,
    expand:p=>p===split?h('p',{class:'pl-split'},'Listed with no MFL score ('+(list.length-scored).toLocaleString('en-US')+' in all). Shown, not counted as 0.'):null}):nobody(waiting));
@@ -172,7 +175,14 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
   drawContext(list,scored);drawChips();drawRules();mark();syncPicks();requestAnimationFrame(showCue);
  }
  const sentence=parts=>{const t=parts.length>1?parts.slice(0,-1).join(', ')+' and '+parts.at(-1):parts[0];return t[0].toUpperCase()+t.slice(1);};
- const showCue=()=>{const s=result.querySelector('.dt-scroll');cue.hidden=!s||s.scrollWidth<=s.clientWidth+1;};
+ /** The table takes the height the window has left, in whole steps, and never less than 17 rows. Its header and the Player column stay in view inside it. */
+ const TALL=[17,20,24,28,32,36,40,50];
+ function fitHeight(s){
+  const row=s.querySelector('tbody tr')?.offsetHeight;if(!row)return;
+  const under=[...root.children].slice([...root.children].indexOf(result)+1).filter(n=>n!==tray&&n.offsetHeight).reduce((sum,n)=>sum+n.offsetHeight,0),top=s.getBoundingClientRect().top+scrollY,room=Math.floor((innerHeight-top-under)/row);
+  s.dataset.rows=String(TALL.filter(n=>n<=room).at(-1)??TALL[0]);
+ }
+ const showCue=()=>{const s=result.querySelector('.dt-scroll');if(s)fitHeight(s);cue.hidden=!s||s.scrollWidth<=s.clientWidth+1;};
  /** Nobody matches: say what was asked, and offer the closest names. The list never switches by itself. */
  function nobody(waiting){
   const f=v.filters;if(waiting)return Note(agesFailed()?'Try again in a few minutes.':'Players appear here as their ages are read.');
@@ -217,7 +227,7 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
  const matchPreset=()=>{const r=model.rulesOf(v.filters);v.preset=presetsNow().find(([k])=>model.sameRules(r,rulesFor(k)))?.[0]??'all';};
  function choose(key){Object.assign(v.filters,rulesFor(key));v.preset=key;if(key==='recent')v.sort={key:'lastFour',dir:'desc'};change(()=>{})();if(editing)drawFilters();}
  function drawPresets(){presetBar.replaceChildren(h('span',{class:'research-filter-label'},'Preset'),...presetsNow().map(([k,t])=>h('button',{type:'button',class:'ubtn sm',dataset:{value:k},'aria-pressed':'false',on:{click:()=>choose(k)}},t)));}
- const position=h('div',{class:'research-presets',role:'group','aria-label':'Position'},h('span',{class:'research-filter-label'},'Position'),['QB','RB','WR','TE','PK','PN','DL','LB','DB'].map(p=>h('button',{type:'button',class:'ubtn sm',dataset:{value:p},'aria-pressed':'false',on:{click:()=>change(()=>{v.filters.pos=v.filters.pos===p?'all':p;if(v.sort.key.startsWith('s:'))v.sort={key:'points',dir:'desc'};})()}},p)));
+ const position=h('div',{class:'research-presets',role:'group','aria-label':'Position'},h('span',{class:'research-filter-label'},'Position'),POSITION_ORDER.map(p=>h('button',{type:'button',class:'ubtn sm',dataset:{value:p},'aria-pressed':'false',on:{click:()=>change(()=>{v.filters.pos=v.filters.pos===p?'all':p;if(v.sort.key.startsWith('s:'))v.sort={key:'points',dir:'desc'};})()}},p)));
  /** The buttons say what is on. A preset is pressed only while its rules are exactly the ones in use. */
  function mark(){
   const same=model.sameRules(model.rulesOf(v.filters),rulesFor(v.preset));presetBar.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(same&&b.dataset.value===v.preset)));

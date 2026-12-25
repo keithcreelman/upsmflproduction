@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as m from '../src/data/browse_model.js';
+import {reviewReason} from '../src/data/contract_review.js';
 import {csvText,parseCsv,csvCell} from '../src/data/table_file.js';
 import {rankAll} from '../src/data/player_index.js';
 import {statRows} from '../src/data/player_stats.js';
@@ -26,10 +27,23 @@ test('ranks say T- only for an exact tie, and a filter can’t change them',()=>
  rankAll(list,1,3,1);const index={players:list};
  assert.deepEqual(list.map(p=>m.rankLabel(index,p,'pointsRank')),['T-1','T-1','3',null]);assert.equal(m.rankLabel(index,list[0],'ppgRank'),'1');assert.deepEqual(m.rankedCounts(index,'WR').scored,3);
 });
-test('a contract is under review only when its years run against its own word',()=>{
- const c=(contractStatus,salarySchedule,o={})=>({contractStatus,salarySchedule,term:salarySchedule.filter(v=>v!==null).length,tcv:null,explicitSchedule:true,...o});
- assert.ok(m.contractConflict(c('Vet-Ext2-FL',[1000,31000,null])));assert.ok(m.contractConflict(c('Vet-Ext2-BL',[9000,2000,null])));
- for(const ok of [c('Vet-Ext2-FL',[9000,2000,null]),c('Vet-Ext2-BL',[1000,9000,null]),c('Vet-Ext2',[1000,9000,null]),c('Vet-FL',[5000,5000,null]),c('Vet-FL',[1000,9000,null],{explicitSchedule:false}),null])assert.equal(m.contractConflict(ok),false);
+test('a contract is under review only when the league’s own rule says its word is wrong',()=>{
+ // Real records: the rule names 14/14/24 marked front-loaded as right, and a raise from 20 to 33 is front-loaded although the next year is higher.
+ const c=(playerId,contractStatus,years,o={})=>({playerId,franchiseId:'0010',contractStatus,salarySchedule:[...years,null,null].slice(0,3),term:years.length,explicitSchedule:true,...o});
+ const row=(player,kind,was,now,o={})=>({player,team:'0010',kind,void:false,was:was&&{type:null,years:was},now:{type:'Vet-Ext2',years:now},...o});
+ assert.equal(reviewReason(c('15972','Vet-Ext2-FL',[14000,24000],{term:3})),null,'restructured before this season’s log: nothing to judge it by');
+ assert.equal(reviewReason(c('15751','Vet-Ext1-FL',[33000,62000])),null,'raised by its restructure');assert.match(reviewReason(c('15751','Vet-Ext1-BL',[33000,62000])),/raised this year’s salary, which makes it front-loaded/);
+ assert.match(reviewReason(c('16185','Vet-Ext2-FL',[1000,55000],{term:3})),/are not front-loaded/,'sent to the contract review');assert.equal(reviewReason(c('16185','Vet-Ext2-BL',[1000,55000],{term:3})),null,'and gone once the record changes');
+ const lowered=[row('1','restructure',[20000,20000],[10000,30000])];assert.equal(reviewReason(c('1','Vet-Ext2-BL',[10000,30000]),lowered),null);assert.match(reviewReason(c('1','Vet-Ext2',[10000,30000]),lowered),/lowered/);
+ assert.match(reviewReason(c('1','Vet-Ext2-BL',[10000,31000]),lowered),/The league’s contract log has \$10,000, \$30,000 .* MFL’s record has \$10,000, \$31,000/,'MFL and the league’s own history disagree');assert.equal(reviewReason(c('1','Vet-MYM-BL',[10000,31000]),lowered),null,'he has a different deal now');assert.equal(reviewReason({...c('1','Vet-Ext2',[10000,30000]),franchiseId:'0002'},lowered),null,'traded since');assert.equal(reviewReason(c('1','Vet-Ext2-FL',[10000,30000]),[{...lowered[0],void:true}]),null,'an entry that was taken back');
+ assert.equal(reviewReason(c('1','Vet-Ext2',[20000,20000]),[row('1','restructure',[9000,31000],[20000,20000])]),null,'level years are never loaded');
+ const deal=[row('2','myac',null,[30000,10000])];assert.equal(reviewReason(c('2','Vet-FAA-FL',[30000,10000]),deal),null);assert.match(reviewReason(c('2','Vet-FAA-BL',[30000,10000]),deal),/its years make it front-loaded/);
+ assert.equal(reviewReason(null),null);assert.equal(reviewReason(c('16185','Vet-Ext2-FL',[1000,55000],{term:3,explicitSchedule:false})),null);
+});
+test('a list leaves out a free agent no NFL team has, until he is searched for, asked for or watched',()=>{
+ const gone=player('1',{team:null,noTeam:true}),f=o=>({...m.NO_FILTERS,...o});assert.equal(m.withoutTeam(gone,f()),true);
+ for(const o of [{query:'player'},{nfl:'none'},{watched:true}])assert.equal(m.withoutTeam(gone,f(o)),false,JSON.stringify(o));
+ assert.equal(m.withoutTeam({...gone,franchiseId:'0001'},f()),false,'on a UPS roster');assert.equal(m.withoutTeam({...gone,noTeam:false},f()),false,'his team isn’t recorded: not the same as none');assert.equal(m.withoutTeam(player('2'),f()),false);
 });
 test('Bid and Add come only from the league’s answer; a roster spot never reads as available',()=>{
  const free=player('9'),mine=player('8',{franchiseId:'0008',contract:{endSeason:2027}}),last=player('7',{franchiseId:'0008',contract:{endSeason:2026}}),at=(p,o)=>m.acquisitionOf(p,{season:2026,signedIn:true,...o}).value;

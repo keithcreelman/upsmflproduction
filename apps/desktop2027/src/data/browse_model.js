@@ -19,7 +19,9 @@ export const presetRules=(key,{franchiseId,youngAge=YOUNG_AGE}={})=>({...NO_RULE
 export const sameRules=(a,b)=>Object.keys(NO_RULES).every(k=>a[k]===b[k]);
 export const rulesOf=filters=>Object.fromEntries(Object.keys(NO_RULES).map(k=>[k,filters[k]]));
 const LISTED_OUT=/^(IR|PUP|NFI)/i;
-const injuryFits=(p,want)=>want==='any'||(want==='clear'?p.injury===null&&p.injuryRead===true:p.injury!==null&&(want==='listed'||(want==='IR'?LISTED_OUT.test(p.injury.status):p.injury.status===want)));
+const injuryFits=(p,want)=>want==='any'||(want==='clear'?p.injury===null&&p.injuryRead===true:p.injury!==null&&p.injury.status!=='RETIRED'&&(want==='listed'||(want==='IR'?LISTED_OUT.test(p.injury.status):p.injury.status===want)));
+/** Someone MFL lists with no NFL team, and no UPS roster has, is left out of a list until he is searched for or asked for, as on the approved list. Never left out of the owner's own watchlist. A team that isn't recorded is not the same as none, so he stays. */
+export const withoutTeam=(p,f)=>p.noTeam===true&&!p.franchiseId&&f.nfl==='any'&&!f.watched&&!searchKey(f.query);
 /** Whether one player is in the list. ageOf(id): his age, null when MFL has none, undefined while it isn't here. Someone whose age isn't known is left out of an age list and counted by `unknownAges`. */
 export function fits(p,f,{season,watched=new Set(),ageOf=()=>undefined}={}){
  if(f.pos!=='all'&&p.pos!==f.pos)return false;
@@ -89,18 +91,6 @@ export function rankLabel(index,p,field){
 }
 /** How many at the position have a score, and how many also have enough games for a points-a-game rank. pos 'all' counts everyone. */
 export function rankedCounts(index,pos){const list=index.players.filter(p=>(pos==='all'?p.pos:p.pos===pos));return {scored:list.filter(p=>p.pointsRank).length,qualified:list.filter(p=>p.ppgRank).length};}
-
-// ---------- contracts ----------
-/**
- * True when the years MFL recorded go the other way from the word MFL recorded: a front-loaded contract whose last year pays more than its first, or a
- * back-loaded one whose last year pays less. The year already played is worked out only when exactly one is missing. The record itself is never changed.
- */
-export function contractConflict(c){
- const load=/-(FL|BL)$/.exec(c?.contractStatus??'')?.[1],left=(c?.salarySchedule??[]).filter(v=>v!==null);if(!load||!left.length||c.explicitSchedule===false)return false;
- const played=(c.term??0)-left.length,rest=typeof c.tcv==='number'?c.tcv-left.reduce((a,b)=>a+b,0):null,years=played===1&&rest>0?[rest,...left]:left;
- if(years.length<2||years.at(-1)===years[0])return false;
- return (load==='FL')===(years.at(-1)>years[0]);
-}
 
 // ---------- acquisition: the eight approved states ----------
 /**
