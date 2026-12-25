@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rulingHistory, leagueStandings } from '../src/data/penalty_ladder.js';
 import { production } from '../src/components/front_office/compare_plans.js';
+import { sitePages } from '../src/data/site_pages.js';
+import { PLAN_PAGES, planHref } from '../src/components/front_office/desk.js';
 import { owedAmong } from '../src/components/front_office/rulings.js';
 import { cutState } from '../src/components/front_office/price_state.js';
 const team = (franchiseId, rulings, picks = []) => ({ franchiseId, season: 2026, rulings, picks }), bad = (week, offense, more) => ({ week, upheld: true, offense, applied: false, day: null, ...more });
@@ -30,4 +32,8 @@ test('a pick held or owed for a ruling is named when a planned trade sends it; o
   const d = { me: '0008' }, data = (state, more) => ({ picks: [{ week: 9, year: 2027, round: 4, from: '0008', state, ...more }] });
   assert.match(owedAmong(d, ['2027-4-0008', '2027-3-0008'], data('reserved')).join(), /^Your 2027 Round 4 pick is held or owed/); assert.equal(owedAmong(d, ['2027-4-0008'], data('obligation', { year: null, from: null })).length, 1);
   for (const state of ['released', 'secured']) assert.deepEqual(owedAmong(d, ['2027-4-0008'], data(state)), []); assert.deepEqual(owedAmong(d, ['2027-4-0003'], data('reserved')), []); assert.deepEqual(owedAmong(d, ['2027-4-0008'], null), []);
+});
+test('search offers the Cap Plan pages that exist, by the names on them, and the words people used before still find one', () => {
+  const found = sitePages([]).filter((p) => / · Cap Plan$/.test(p.label)); assert.deepEqual(found.map((p) => [p.name, p.href]), PLAN_PAGES.filter(([k]) => k !== 'plan').map(([k, name]) => [name, planHref(k)]));
+  for (const old of ['off-season', 'seasons', 'what if', 'compare teams']) assert.ok(found.some((p) => p.also.includes(old)), old);
 });
