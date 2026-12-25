@@ -12,6 +12,13 @@ export function earnerOf(book,p){
  const name=earnedName(book,p),was=book?.teams?.[p.year-1]?.[p.earnedBy]?.[1],then=book?.teams?.[p.year]?.[p.earnedBy]?.[1];
  return name&&was&&then?{name,kept:was===then}:null;
 }
+/** The name after "via", everywhere it is shown: the franchise a pick belonged to before any trade, never the last one that sold it. It is the name that team had
+ *  then when its owner has changed since. null when the team that has the pick now is the one it started with. slot: {season, round, pick, holder}. nameOf: a team's
+ *  name today. original: who held it when the draft opened, for a draft the record doesn't cover. Round 6 is drawn, so nobody earned those. No page code here. */
+export function firstOwner(book,{season,round,pick,holder,original=null},nameOf){
+ const p=(book?.picks??[]).find(p=>p.year===season&&p.round===round&&p.slot===pick&&p.earnedBy)??null,id=p?.earnedBy??original;if(!id||id===holder)return null;
+ const was=p&&earnerOf(book,p);return was&&!was.kept?was.name:nameOf(id);
+}
 /** The league's recorded picks, each with its owner and its seasons from the longer record. seasons: [[points, weeks scored, weeks started, position finish] | null, x3].
  *  untraced: the trades on record don't lead from the team that earned it to the team that used it. ownerChanged: the same team used it, under a new owner.
  *  due: how many of its three rookie seasons are over. total: three-season points, only when all three are on record. */

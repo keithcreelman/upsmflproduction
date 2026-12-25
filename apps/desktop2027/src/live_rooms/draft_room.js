@@ -22,7 +22,7 @@ import {whenLabel} from '../components/standings/calendar_verified.js';
 import {sectionHref} from '../components/kit/kit.js';
 import {prospectFacts,nflWords,nflOrder,nflSpot,ranksLeft} from '../components/draft/prospect_facts.js';
 import {DRAFT_BOOK} from '../data/draft_book.js';
-import {earnerOf} from '../components/draft/history_model.js';
+import {firstOwner} from '../components/draft/history_model.js';
 import {isCommissioner} from '../components/commissioner/access.js';
 import {boardBook} from '../data/draft_board.js';
 import {names,SPEEDS} from './replay.js';
@@ -37,14 +37,8 @@ const StatusLabel=s=>Label({family:'draft',value:STATUS[s]});
 // Where the board comes from: the 2026 record, or in a practice draft on one Mac, the room server (connection.js).
 const LIVE=ROOMS_SERVER?.practice===true?ROOMS_SERVER:null,DATA=LIVE?LIVE.league:ROOMS_REPLAY,D=DATA?.draft??null,WHO=DATA?names(DATA):new Map();
 const ON_CLOCK='Practice: you’re on the clock';
-// The team each pick belonged to before any trade, as the league recorded it for that draft, under the name it had that season if its owner has changed since.
-// Round 6 is drawn, so nobody earned those. A practice draft has no such record: it knows only who held the pick when the draft opened.
-const EARNED=new Map(LIVE?[]:(DRAFT_BOOK?.picks??[]).filter(p=>p.year===DATA?.season&&p.earnedBy).map(p=>[slotName(p.round,p.slot),p]));
-/** Its name, or null when the team that has the pick now is the one it started with. */
-function firstOwner(s){
- const p=EARNED.get(s.label),id=p?.earnedBy??s.original;if(id===s.holder)return null;
- const was=p&&earnerOf(DRAFT_BOOK,p);return was&&!was.kept?was.name:fname(id);
-}
+// “via” is the team that first had the pick (history_model.js). A practice draft isn't in the league's record: it knows only who held the pick when the draft opened.
+const viaName=s=>firstOwner(LIVE?null:DRAFT_BOOK,{season:DATA?.season,round:s.round,pick:s.pick,holder:s.holder,original:s.original},fname);
 let kept=null;
 if(LIVE)lookOnReturn(()=>kept?[kept.feed]:[]);
 function theRoom(){
@@ -140,7 +134,7 @@ function drawDraft(snapshot,teamId,room,next){
   const small=phone(),press=room.practice?'Submit practice pick':'Submit pick';sheetClock=small?h('strong',{class:'num'},clock.textContent):null;
   pickSheet({title:small?nameOf(id)+' at '+slot.label:'Select '+nameOf(id)+' with pick '+slot.label,confirm:small?press+' '+slot.label:press,opener,back:small?'Back to Available':null,
    band:small?h('div',{class:'dm-sheet-band'},h('small',null,'On the clock'),h('small',null,'Elapsed'),h('b',null,h('i',{class:'num'},slot.label),' '+fname(holder)+' · you'),sheetClock,h('small',null,'Not sent yet · kept on this device if the page reloads')):null,
-   sub:[posOf(id)??'Position not listed',nflOf(id),p?.college,'NFL draft position: '+nflWords(p).toLowerCase(),rank?'my rank '+rank+' (private)':null].filter(Boolean).join(' · ')+(firstOwner(slot)?'. This pick was first '+firstOwner(slot)+'’s.':''),
+   sub:[posOf(id)??'Position not listed',nflOf(id),p?.college,'NFL draft position: '+nflWords(p).toLowerCase(),rank?'my rank '+rank+' (private)':null].filter(Boolean).join(' · ')+(viaName(slot)?'. This pick was first '+viaName(slot)+'’s.':''),
    checks:checksFor({slot,team:fname(holder),pos:posOf(id),year:DATA.season,known:ids.includes(id)}),
    rows:[...contractRows(slot,DATA.season),[DATA.season+' cap room after','Not available. '+(feed?'This practice league has no salaries.':'What every team had left that day isn’t in the replay.')]],
    practice:room.practice?async()=>{
@@ -152,7 +146,7 @@ function drawDraft(snapshot,teamId,room,next){
  const Select=(id,s)=>{const word=phone()?'Review':'Select';return h('button',{type:'button',class:'ubtn sm dm-select'+(canPick()&&s.ok?' pri':''),'data-fk':'pick:'+id,'aria-label':word+' '+nameOf(id),disabled:!canPick()||!s.ok||null,on:{click:e=>take(id,e.currentTarget)}},word);};
 
  // ---------- the board ----------
- const via=s=>{const from=firstOwner(s);return !from&&!s.sixTraded?null:h('small',{class:'dm-via'},'via '+(from??fname(s.original))+(s.sixTraded?'. Round 6 picks can’t be traded.':''));};
+ const via=s=>{const from=viaName(s);return !from&&!s.sixTraded?null:h('small',{class:'dm-via'},'via '+(from??fname(s.original))+(s.sixTraded?'. Round 6 picks can’t be traded.':''));};
  const stateOf=s=>pending(s.label)?'pending':s.playerId?'made':s===draft.current?'now':'later',cls=s=>[s.holder===teamId?'is-mine':'','is-'+stateOf(s),room.mineOnly&&s.holder!==teamId?'is-dim':''].join(' ').trim();
  const roundsNow=()=>[...new Set(draft.slots.map(s=>s.round))],madeIn=list=>list.filter(s=>s.playerId!==null).length,SIX=()=>h('small',null,'IDP, PK, PN · not tradeable');
  function Cell(s){

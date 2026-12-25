@@ -169,6 +169,16 @@ checked('Draft Room: the last look before a pick shows five checks and the rooki
   await close();
  }
 });
+/** The Grid, which 1024 offers but doesn't open first. */
+const wholeGrid=async page=>{await page.getByRole('button',{name:'Grid',exact:true}).click();assert.equal(await page.locator('.dm-grid td').count(),72);};
+// Words are measured by their own letters, so a word that runs over its neighbor is found even when its box doesn't.
+const outOfCell=page=>page.evaluate(()=>[...document.querySelectorAll('.dm-grid td')].filter(c=>{const b=c.getBoundingClientRect(),over=r=>r.width>0&&(r.right>b.right+1||r.left<b.left-1||r.bottom>b.bottom+1);
+ if([...c.querySelectorAll('*')].some(n=>over(n.getBoundingClientRect())))return true;const walk=document.createTreeWalker(c,NodeFilter.SHOW_TEXT);for(let n;n=walk.nextNode();){const r=document.createRange();r.selectNodeContents(n);if([...r.getClientRects()].some(over))return true;}return false;}).map(c=>c.innerText));
+checked('Draft Room: nothing in a grid cell runs past the cell, with every pick made, at 1024, 1334 and 1440',async()=>{
+ const {page,close}=await open('draft-room');await page.selectOption('#lr-day',{label:'The end'});await page.waitForFunction(()=>/72 of 72/.test(document.querySelector('.dm-legend')?.innerText??''));
+ for(const width of [1024,1334,1440]){await page.setViewportSize({width,height:900});await wholeGrid(page);assert.deepEqual(await outOfCell(page),[],String(width));}
+ await page.setViewportSize({width:1440,height:900});await close();
+});
 checked('Draft Room: a pick MFL hasn’t confirmed holds the whole page at that pick: no answer, a late yes, a no, and MFL going on by itself',async()=>{
  for(const width of [1440,375]){
   const {page,close}=await open('draft-room',{width}),phone=width<700,text=sel=>page.locator(sel).first().innerText(),box=page.locator('[role=dialog]').last();
@@ -180,7 +190,9 @@ checked('Draft Room: a pick MFL hasn’t confirmed holds the whole page at that 
   assert.match(await send('refused'),/not changed[\s\S]*MFL didn’t accept it/i);let wait=await text('.dm-wait');assert.match(wait,/MFL refused it\s+MFL didn’t accept it\.[\s\S]*Omar Cooper Jr\. at 1\.09[\s\S]*Review again/);assert.doesNotMatch(wait,/not sent yet/i);assert.match(await text('.dm-band'),/On the clock\s+1\.09/);
   // MFL took it but never answered: nothing on the page counts it
   assert.match(await send('silent'),/not confirmed/i);const held=await see();
-  assert.match(held.cell,/Selection pending/);assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.dm-grid td')].filter(c=>[...c.querySelectorAll('*')].some(n=>n.getBoundingClientRect().right>c.getBoundingClientRect().right+1)).map(c=>c.innerText)),[],'the words stay inside their cell');assert.match(held.band,/Selection pending\s+1\.09\s+Real Deal Creel · you/);assert.match(held.band,/1\.10 Blake Bombers/);assert.match(held.band,/1\.09 · 2\.09 · 3\.09 · 3\.12 · 6\.08/);
+  assert.match(held.cell,/Selection pending/);
+  if(!phone)for(const w of [1024,1334,1440]){await page.setViewportSize({width:w,height:900});await wholeGrid(page);assert.deepEqual(await outOfCell(page),[],'nothing runs past its cell at '+w);}
+  await page.setViewportSize({width,height:900});assert.match(held.band,/Selection pending\s+1\.09\s+Real Deal Creel · you/);assert.match(held.band,/1\.10 Blake Bombers/);assert.match(held.band,/1\.09 · 2\.09 · 3\.09 · 3\.12 · 6\.08/);
   assert.equal(held.made,before.made);assert.equal(held.count,before.count);assert.equal(total(held),total(before),'his salary isn’t in the total yet');assert.match(held.mine,/1\.09\s+Selection pending/);
   assert.match(await page.locator('.lr-prospects').getByText(/Your selection at 1\.09/).first().innerText(),/Your selection at 1\.09/);assert.ok(await page.locator('.dm-select').evaluateAll(l=>l.every(b=>b.disabled)),'no second pick while the first has no answer');
   // the late yes

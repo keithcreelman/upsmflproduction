@@ -13,7 +13,7 @@ import {HANDOFFS,changesFrom} from '../scripts/lib/ownership_handoffs.mjs';
 import {readPlayoffHistory} from '../scripts/lib/playoffs_history_snapshot.mjs';
 import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
 import {SECRET_PATTERNS,NETWORK_CODE_PATTERNS} from '../scripts/deploy_private.mjs';
-import {pastPicks,median,byRound,bySlot,ownerRows,ownerByRound,groupCounts,sixOrders,sixPlaces,pickTrades,draftsIn,earnedName,earnerOf} from '../src/components/draft/history_model.js';
+import {pastPicks,median,byRound,bySlot,ownerRows,ownerByRound,groupCounts,sixOrders,sixPlaces,pickTrades,draftsIn,earnedName,earnerOf,firstOwner} from '../src/components/draft/history_model.js';
 import {DRAFT_BOOK} from '../src/data/draft_book.js';
 const raw=readBookSources(APP),B=bookFrom(raw,2026),snapshot=readPinnedProjection(APP),picks=pastPicks(snapshot.draft.history,B);
 // Who made each 2026 pick, by MFL's official draft results.
@@ -168,6 +168,13 @@ test('the 2026 class: only what MFL and the NFL publish, no other site’s rank,
  assert.equal(B.rookies.rows.length,raw.prospects.prospects.length);
  for(const r of B.rookies.rows)assert.deepEqual(Object.keys(r).sort(),['adp','adpDrafts','age','college','height','id','name','nfl','pos','team','weight']);
  assert.ok(B.rookies.rows.some(r=>r.adp===null));assert.equal(B.rookies.rows.find(r=>r.name==='Jeremiyah Love').nfl.join(),'1,3');
+});
+test('“via” is the franchise that first had the pick, not the last one that sold it: 1.09 in 2026, against the saved trades themselves',()=>{
+ const sold=raw.trades.trades.flatMap(([at,a,b,gave,got])=>gave.includes('f2026-1-0009')?[[at,a,b]]:got.includes('f2026-1-0009')?[[at,b,a]]:[]).sort((x,y)=>x[0]-y[0]);
+ assert.deepEqual(sold.map(t=>t.slice(1)),[['0009','0010'],['0010','0008']],'sold twice');assert.equal(official['1.9'],'0008');
+ const name=id=>B.teams[2026][id][0],ask=(round,pick,holder,more={})=>firstOwner(B,{season:2026,round,pick,holder,...more},name);
+ assert.equal(ask(1,9,'0008'),'C-Town Chivalry');assert.equal(ask(1,1,official['1.1']),null,'never traded');assert.equal(ask(6,8,'0008'),null,'Round 6 is drawn');
+ assert.equal(firstOwner(null,{season:2026,round:1,pick:9,holder:'0008',original:'0010'},name),'Blake Bombers','no record: who held it when the draft opened');assert.equal(firstOwner(null,{season:2026,round:1,pick:9,holder:'0008'},name),null);
 });
 test('a damaged source stops the build instead of leaving a hole',()=>{
  const bad=change=>{const c=structuredClone(raw);change(c);return ()=>bookFrom(c,2026);};
