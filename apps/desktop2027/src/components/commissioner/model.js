@@ -6,6 +6,7 @@ import {make,LIM} from '../../data/planner.js';
 import {plannerInputs} from '../../data/planner_inputs.js';
 import {SIM_FRANCHISES} from '../../data/sim_franchises.js';
 import {moneyExact} from '../../format/index.js';
+import {listingOf} from '../../live/listing.js';
 export const SECTIONS=Object.freeze(['Overview','League administration','Transactions and repairs','Seasonal events','Rules and compliance','Communications','System health','Audit history']);
 export const TEAMS=SIM_FRANCHISES.map(f=>f.id),nameOf=id=>SIM_FRANCHISES.find(f=>f.id===id)?.name??'Team not matched';
 const known=Number.isFinite;
@@ -27,7 +28,7 @@ export function teamChecks(snapshot,franchiseId){
 export const allChecks=snapshot=>TEAMS.map(id=>teamChecks(snapshot,id));
 /** Players on a roster whose contract can't be read, and players a report calls retired. */
 export function contractFindings(snapshot){
- const deals=new Set((snapshot.contracts?.rows??[]).map(r=>r.playerId)),rows=snapshot.rosters?.rows??[],retired=new Set((snapshot.injuries?.rows??[]).filter(r=>/^retired$/i.test(r.status)).map(r=>r.playerId));
+ const deals=new Set((snapshot.contracts?.rows??[]).map(r=>r.playerId)),rows=snapshot.rosters?.rows??[],retired=new Set((snapshot.injuries?.rows??[]).filter(r=>listingOf(r.status)==='RETIRED').map(r=>r.playerId));
  return {read:!!snapshot.contracts&&!!snapshot.rosters,missing:snapshot.contracts?rows.filter(r=>!deals.has(r.playerId)):[],retired:snapshot.injuries?rows.filter(r=>retired.has(r.playerId)):null};
 }
 /** What MFL has posted this season, entry by entry. null when this copy only has each team's total. A team whose entries don't add up to its total is left out

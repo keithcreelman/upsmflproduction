@@ -1,11 +1,12 @@
 // Weeks that aren't this one: whether a roster can fill a later week's lineup, and the best lineup a team could have played in a finished week. Pure.
 import { CURRENT_RULES, rulesFor, groupOf, tally, bestSet, placeInSlots, mostFirst } from './lineup_core.js';
+import { listingOf } from './listing.js';
 
 // ---------- later weeks ----------
 /** MFL's roster designations (injured reserve and the like). The list gives no end date, so in a later week they mean "not known", never "out" (November 23 rules). */
 const DESIGNATED = /^(ir\b|pup|nfi|suspended|susp\b|covid)/i, MAY_RETURN = /^(ir-(r|pup|nfi)\b|pup|nfi)/i, RETIRED = /^ret/i, OUT = /^out/i;
 /** What an injury listing still says about a later week: retired, injured reserve and the like. Out, doubtful and questionable are about this week only, so they are null. */
-export const laterListing = (status) => (status && (DESIGNATED.test(status) || RETIRED.test(status)) ? status : null);
+export const laterListing = (status) => { const s = listingOf(status); return s && (DESIGNATED.test(s) || RETIRED.test(s)) ? s : null; };
 /**
  * One player in one week. yes: counts. no: can't play whatever happens. maybe: depends on something, named in code.
  * Out and a designation are facts about the current week only. Questionable, doubtful and holdout never remove anyone.
@@ -32,7 +33,7 @@ const spotText = (r) => `${r.spots} ${r.slot} ${r.spots === 1 ? 'spot' : 'spots'
  */
 export function weekCoverage({ players, week, currentWeek = null, rules = CURRENT_RULES, injury = () => null, injuriesKnown = true, activeLimit = null }) {
   const list = players.map((p) => ({ ...p, pos: groupOf(p.pos ?? p.position) })).filter((p) => Object.hasOwn(rules.ranges, p.pos ?? '')), odd = players.filter((p) => !Object.hasOwn(rules.ranges, groupOf(p.pos ?? p.position) ?? ''));
-  const all = list.map((p) => { const [can, code] = standing(p, { week, currentWeek, listed: injury(p.id) }); return { ...p, can, code }; });
+  const all = list.map((p) => { const [can, code] = standing(p, { week, currentWeek, listed: listingOf(injury(p.id)) }); return { ...p, can, code }; });
   const pick = (test) => all.filter(test), size = (set) => bestSet(set, () => 0, { rules }).length, yes = pick((p) => p.can === 'yes'), maybe = pick((p) => p.can === 'maybe');
   const count = (set) => { const t = tally(rules); for (const p of bestSet(set, () => 0, { rules })) t.add(p.pos); return t; };
   const sure = size(yes), most = size([...yes, ...maybe]), full = rules.count, group = (p) => rules.groups.findIndex((g) => g.positions.includes(p.pos));
