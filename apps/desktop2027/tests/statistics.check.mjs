@@ -4,7 +4,7 @@ import {samplePlayers,rankSamplePlayers} from '../src/data/sim_players.js';
 import {statisticsPopulation,weeklyFinish,scoreWindow,researchRow,displayStatistics} from '../src/data/sim_statistics.js';
 import {SIM_FRANCHISES} from '../src/data/sim_franchises.js';
 import {percentiles} from '../src/components/statistics/lines.js';
-import {weekTotals} from '../src/data/statistics_model.js';
+import {weekTotals,recordedGuarantee} from '../src/data/statistics_model.js';
 import {auctionOutcomes,tradeOutcomes,weekStarts,careerRecords,positionEras,ERAS} from '../src/data/value_outcomes.js';
 test('Statistics and Players share exact scores, ranks and denominators for every sample franchise',()=>{
   for(const f of SIM_FRANCHISES){
@@ -126,4 +126,12 @@ test('Percentile is the share of the group with that figure or less, as the scor
 test('Football figures a week at a time: a missing week is absent, a recorded zero is a zero, and a past season has none',()=>{
  const book={season:2026,fields:{RB:['rush_att','targets']},seasons:{2026:{through:3,players:[[7,[[1,'DET',12,3],[3,'DET',9]]]]},2025:{players:[]}}},of=()=>'RB',weeks=weekTotals(book,2026,of).get('7');
  assert.deepEqual(weeks.get(1),{rush_att:12,targets:3});assert.equal(weeks.has(2),false);assert.equal(weeks.get(3).targets,0);assert.equal(weekTotals(book,2025,of),null);
+});
+test('Statistics: a guarantee MFL rounded to the nearest hundred is given exactly, and one on a small contract as recorded',()=>{
+ assert.deepEqual(recordedGuarantee({tcv:51000,recordedGuarantee:38300}),{amount:38250,share:true});
+ assert.deepEqual(recordedGuarantee({tcv:3000,recordedGuarantee:2000}),{amount:2000,share:false});
+ assert.equal(recordedGuarantee({tcv:2000,recordedGuarantee:null}),null);assert.equal(recordedGuarantee(null),null);
+ // every larger contract in the saved copy that records a guarantee records 75%
+ const large=playerIndex(readPinnedProjection(APP)).players.filter(p=>p.franchiseId&&p.contract?.tcv>4000&&p.contract.recordedGuarantee!==null&&p.contract.recordedGuarantee!==undefined);
+ assert.ok(large.length>200);assert.deepEqual(large.filter(p=>!recordedGuarantee(p.contract).share).map(p=>p.name),[]);
 });

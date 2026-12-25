@@ -256,3 +256,9 @@ export function mergePoints(points,near,alone=()=>false){
  }
  return out;
 }
+/** The guarantee a contract records. MFL's text rounds it to the nearest hundred dollars, so where it agrees with 75% of the total value the exact figure is given; any other recorded amount is given as it is. */
+export function recordedGuarantee(contract){
+ const said=contract?.recordedGuarantee;if(said===null||said===undefined)return null;
+ const exact=contract.tcv===null||contract.tcv===undefined?null:Math.floor(contract.tcv*0.75),share=exact!==null&&Math.abs(said-exact)<=50;
+ return {amount:share?exact:said,share};
+}
