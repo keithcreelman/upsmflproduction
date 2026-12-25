@@ -14,6 +14,11 @@ export const AUCTION_RULES=Object.freeze({
  */
 export const LEADS_COUNT_TOWARD_LIMIT=true;
 export const couldHave=({size,withLeads},leads)=>(LEADS_COUNT_TOWARD_LIMIT?withLeads:size)+(leads?0:1);
+/**
+ * Cut, then bid again (ruled December 17 and 18, 2026): a team can't nominate or bid on a player it cut this offseason if he entered the offseason under contract,
+ * whenever it cut him. Two exceptions: expired rookies, and expired veterans it tagged and then cut.
+ */
+export const OWN_CUT='You released him this offseason while he was under contract, so you can’t bid on him. That doesn’t apply to an expired rookie, or to an expired veteran you tagged.';
 /** MFL settles a player some minutes after his time runs out. Past this long with nothing recorded, the room stops saying that a result is coming. */
 export const RESULT_WAIT=3*HOUR;
 /** A legal lineup: the 18 starters. Taxi and injured reserve players can't start. */

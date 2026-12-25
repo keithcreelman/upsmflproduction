@@ -5,7 +5,7 @@ import {placeFor} from '../core/whose.js';
 import {boardBook} from '../data/draft_board.js';
 import {announce,releaseAnnouncement} from '../core/announcer.js';
 import {etClock,etDay} from '../live/when.js';
-import {weekdayDateLabel} from '../format/index.js';
+import {weekdayDateLabel,plural} from '../format/index.js';
 import {openAction} from '../components/kit/kit.js';
 import {openDialog} from '../components/dialog/dialog.js';
 import {canSend} from '../components/kit/act.js';
@@ -64,14 +64,15 @@ export function createLive(feed){
  }
  return {name:feed.id,clock:feed.clock,strip,play:none,pause:none,go:none,practice:none,watch:fn=>feed.watch(()=>{paint();return fn();})};
 }
-/** Back on this tab: look now, instead of at the next turn. */
-export function lookOnReturn(feeds){document.addEventListener('visibilitychange',()=>{if(!document.hidden)for(const f of feeds())if(f.watched)f.look();});
-}
+/** Back on this tab, or back online: look now, instead of at the next turn. */
+export function lookOnReturn(feeds){const look=()=>{if(!document.hidden)for(const f of feeds())if(f.watched)f.look({own:true});};document.addEventListener('visibilitychange',look);window.addEventListener('online',look);}
 /** MFL's list is read every 20 seconds in the daytime and every 5 minutes at night (the room server's own times). Twice that without a read is worth saying. */
 export function behindLine(feed,now){
  const night=Number(etHour.format(now))<8,late=feed.readAt!==null&&now-feed.readAt>(night?11*MIN:2*MIN);
  return feed.lostAt===null&&(late||feed.behind)?h('p',{class:'lr-notice is-out'},'MFL’s list couldn’t be read again since '+(feed.readAt===null?'the start':when(feed.readAt))+'. This board may be behind.'):null;
 }
+/** For the commissioner only: how many of the other teams' requests need attention. Never whose, on whom or what kind. The server leaves raises out, so it is "at least". */
+export const othersLine=own=>own?.othersUnsettled>0?h('p',{class:'lr-notice'},'At least '+plural(own.othersUnsettled,'request')+' from other teams '+(own.othersUnsettled===1?'hasn’t':'haven’t')+' been settled for two minutes or more.'):null;
 const etHour=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hourCycle:'h23',hour:'2-digit'});
 /** Places to jump to: the opening, then 8 AM Eastern on each later day. */
 export function dayJumps(from,to){
@@ -108,6 +109,9 @@ export function connectionButton(room,redraw){
 // ---------- the last step ----------
 /** A number nobody else has: two devices of one team can press in the same moment, and the same number would be taken for the same request. */
 export const requestId=()=>'room-'+Date.now().toString(36)+'-'+[...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,'0')).join('');
+/** Something that isn't settled hasn't failed. After a lost answer it takes the server more than two minutes to be sure. */
+export const STILL='It’s still being checked, which can take a few minutes. It hasn’t failed.';
+const stillText=r=>r.fromServer&&!r.done?' '+STILL:'';
 const OUTCOME={confirmed:'confirmed',refused:'refused',not_confirmed:'not_confirmed',not_made:'refused'};
 const PRACTICE='Practice only. Nothing went to MFL.';
 /** Review, one press, a receipt: the app's one action window. practice(): sends to the stand-in; without it the last step says that sending is off. */
@@ -117,7 +121,7 @@ export function finalStep({title,lines,confirm,opener,practice=null,after}){
    if(!practice)return {outcome:canSend()?'refused':'sending_off'};
    const r=await practice();after?.(r);
    const title={confirmed:r.status?'Practice: '+r.status:'Practice: confirmed',refused:'Practice: not changed',not_confirmed:'Practice: not confirmed'}[OUTCOME[r.step]];
-   return {outcome:r.notMatched?'not_confirmed':OUTCOME[r.step],title:r.notMatched?'Practice: '+r.word:title,message:r.why??PRACTICE,lines:r.why?[PRACTICE]:[]};
+   return {outcome:r.notMatched?'not_confirmed':OUTCOME[r.step],title:r.notMatched?'Practice: '+r.word:title,message:r.why?r.why+stillText(r):PRACTICE,lines:r.why?[PRACTICE]:[]};
   }});
 }
 /** What a check found, in words. x: the request after it. */
@@ -125,16 +129,13 @@ const lower=t=>t[0].toLowerCase()+t.slice(1);
 const FOUND={confirmed:'confirmed.',not_made:'it never reached MFL. Nothing was changed.',refused:'MFL didn’t accept it. Nothing was changed.'};
 /** The buttons beside something that isn't confirmed: check MFL again and, when the send itself never ended, stop it first. Neither ever sends. done(x, text) after. */
 /** What became of a request that ended while nobody was looking. */
-export const endedAs=x=>x.notMatched?lower(x.word)+'. It can’t be matched to this one.':x.step==='confirmed'?'confirmed.':'not changed. '+(x.why??'');
+export const endedAs=x=>x.notMatched?lower(x.word)+'. '+x.why:x.step==='confirmed'?'confirmed.':'not changed. '+(x.why??'');
 export function settleButtons(r,desk,done){
- const tell=x=>done(x,x.notMatched||x.step==='confirmed'?endedAs(x):x.fromServer&&x.why?(x.done?'not changed. ':'still not confirmed. ')+x.why:FOUND[x.step]??(x.stuck?'still not confirmed. It may still arrive.':'still not confirmed.'+(x.checkAfter?' '+x.why:'')));
+ const tell=x=>done(x,x.notMatched||x.step==='confirmed'?endedAs(x):x.fromServer&&x.why?(x.done?'not changed. ':'not confirmed yet. ')+x.why+stillText(x):FOUND[x.step]??(x.stuck?'still not confirmed. It may still arrive.':'still not confirmed.'+(x.checkAfter?' '+x.why:'')));
  const go=run=>async()=>tell(await run(r.id));
- if(r.byCommissioner)return h('span',{class:'muted'},'Sent by the commissioner');
- // MFL's public list never shows a new maximum, and this page doesn't keep amounts, so after a reload the owner says what it was
- if(r.needsAmount)return h('button',{type:'button',class:'ubtn','data-fk':'check:'+r.id,on:{click:e=>{const input=h('input',{id:'lr-sent',class:'field',type:'number',inputmode:'numeric',min:1000,step:1000,autocomplete:'off','data-no-record':''});
-  openDialog({title:'What maximum did you send?',returnFocus:e.currentTarget,initial:'#lr-sent',body:h('div',{class:'au-bid-field'},h('label',{for:'lr-sent'},'The maximum you sent'),input,h('p',{class:'muted cap'},'It’s only compared with your own MFL page. Nothing is sent.')),
-   actions:[{label:'Cancel',reason:'cancel'},{label:'Check MFL',variant:'pri',onClick:async()=>{const v=Number(input.value);tell(await desk.recheck(r.id,Number.isInteger(v)&&v>0?v:null));}}]});}}},'Check MFL');
- return h('span',{class:'lr-queue-act'},r.checkAfter?h('small',{class:'muted'},r.why):null,h('button',{type:'button',class:'ubtn','data-fk':'check:'+r.id,on:{click:go(desk.recheck)}},'Check MFL'),
+ const still=r.fromServer?h('small',{class:'muted'},(r.why?r.why+' ':'')+STILL):null;
+ if(r.byCommissioner)return h('span',{class:'lr-queue-act'},h('span',{class:'muted'},'Sent by the commissioner'),still);
+ return h('span',{class:'lr-queue-act'},still,r.checkAfter?h('small',{class:'muted'},r.why):null,h('button',{type:'button',class:'ubtn','data-fk':'check:'+r.id,on:{click:go(desk.recheck)}},'Check MFL'),
   r.stuck?h('button',{type:'button',class:'ubtn','data-fk':'stop:'+r.id,on:{click:go(desk.stopAndSettle)}},'Stop it and check MFL'):null);
 }
 export const refuse=(title,why,opener)=>openDialog({title,returnFocus:opener,body:h('p',null,why),actions:[{label:'Close',reason:'cancel'}]});

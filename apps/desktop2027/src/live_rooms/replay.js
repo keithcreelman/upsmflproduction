@@ -1,7 +1,7 @@
 // The 2026 season, played back through the same engine the live rooms use. The engine doesn't know the difference: it gets MFL's records up to a moment.
 import {inOrder,readAuction} from './auction_engine.js';
 import {standing} from './money.js';
-import {AUCTION_RULES} from './rules.js';
+import {AUCTION_RULES,OWN_CUT} from './rules.js';
 import {position} from '../format/index.js';
 const MIN=60000;
 /** How fast a replay runs: league time for every second you watch. */
@@ -61,7 +61,7 @@ export function cutBlock(replay,team,id){
  const cut=replay.faa.cuts.filter(c=>c[1]===team&&c[2]===id).at(-1);
  const signed=!!cut&&(cut[3]===true||signedBefore(replay,id,cut[0]));
  if(!cut||cut[3]===false&&!signed)return {ok:true,cutAt:cut?cut[0]*1000:null};
- return signed?{ok:false,code:'own_cut',cutAt:cut[0]*1000,why:'You released him this offseason while he was under contract, so you can’t bid on him.'}
+ return signed?{ok:false,code:'own_cut',cutAt:cut[0]*1000,why:OWN_CUT}
   :{ok:false,code:'own_cut_unknown',cutAt:cut[0]*1000,why:'You released him this offseason and his contract then isn’t on record. Ask the commissioner before you bid.'};
 }
 export {inOrder,readAuction};

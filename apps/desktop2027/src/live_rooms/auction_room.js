@@ -27,7 +27,7 @@ import {practiceDesk,ANSWERS} from './practice.js';
 import {flat,yearsOnWin,THREE_YEAR_MOST} from './win_years.js';
 import {LIMITS} from '../data/restructure.js';
 import {auctionAt,auctionFrom,mostOn,whyNotBid,whyNotNominate,whyNotYears,pool,noticesBetween} from './auction_model.js';
-import {createReplay,createLive,endedAs,lookOnReturn,behindLine,sentHere,dayJumps,spanText,when,choice,pick,privatePlan,finalStep,refuse,requestId,speak,STALE,staleLine,connectionButton,practiceTag,settleButtons} from './room_kit.js';
+import {createReplay,createLive,endedAs,lookOnReturn,behindLine,othersLine,sentHere,dayJumps,spanText,when,choice,pick,privatePlan,finalStep,refuse,requestId,speak,STALE,staleLine,connectionButton,practiceTag,settleButtons} from './room_kit.js';
 
 const fname=id=>franchiseById(id).name,team=id=>FranchiseCell({franchise:franchiseById(id)}),muted=t=>h('span',{class:'muted'},t);
 const fact=(label,value,note)=>h('div',null,h('dt',null,label),h('dd',null,value),note?h('dd',{class:'muted cap'},note):null);
@@ -120,7 +120,8 @@ function draw(snapshot,teamId,room,nextDate){
   const keep=()=>{const t=Number(target.value);plan.set(id,{target:t>0&&t%1000===0?t:null,note:note.value.trim()});};target.addEventListener('change',keep);note.addEventListener('change',keep);
   const p=model.board.byPlayer.get(id),held=model.mine.get(id);
   const tell=()=>money.replaceChildren(...moneyLines(id,Number(input.value)).map(t=>h('li',null,t)));tell();input.addEventListener('input',()=>{error.textContent='';});
-  openDialog({title,size:'large',returnFocus:opener,initial:'#lr-amount',onClose:()=>paint(true),body:[
+  feed?.watching(id);
+  openDialog({title,size:'large',returnFocus:opener,initial:'#lr-amount',onClose:()=>{feed?.watching(null);paint(true);},body:[
    room.practice?practiceTag('Practice. Nothing goes to MFL.'):null,h('dl',{class:'dr-facts lr-facts'},nominate?fact('Opening price',Money({value:model.rules.opening})):fact('Price now',Money({value:p.price})),nominate?null:fact('Leader',team(p.leader)),nominate?null:fact('Time left',left(p),'League estimate. MFL runs the clock.'),held?fact('Your practice maximum',Money({value:held.max}),'Only you see it'):null),
    h('div',{class:'au-bid-field'},h('label',{for:'lr-amount'},'Your maximum'),input,h('p',{class:'muted cap'},'Only you see it. You pay just enough to stay in front.'+(nominate?' He opens at '+moneyExact(model.rules.opening)+'.':'')),error),money,
    h('details',{class:'lr-plan'},h('summary',null,'My private notes'),h('div',{class:'au-bid-field'},h('label',{for:'lr-target'},'My target price'),target),h('div',{class:'au-bid-field'},h('label',{for:'lr-note'},'Note'),note),h('p',{class:'muted cap'},'Kept in this browser only.'))].filter(Boolean),
@@ -128,9 +129,9 @@ function draw(snapshot,teamId,room,nextDate){
     if(why){error.textContent=say(why);input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby','lr-amount-why');input.focus();return;}
     api.close('go');review(amount);}}]});
  }
- /** The server version only: what has to be true before a bid can even be started. The board and the owner's own view are read again first: both can be a minute old. Returns why not, or null. */
+ /** The server version only: what has to be true before a bid can even be started. The board and the owner's own view are read again first: both can be most of a minute old. Returns why not, or null. */
  async function notReady(){
-  if(!feed||room.lostAt!==null)return null;me().notices=me().notices.filter(n=>!n.settled);await feed.look();await feed.readOwn();const own=feed.own(teamId);paint(true);
+  if(!feed||room.lostAt!==null)return null;me().notices=me().notices.filter(n=>!n.settled);await feed.look({own:true});const own=feed.own(teamId);paint(true);
   if(!own)return ['Sign in as this team',feed.signedInAs()?'You’re signed in as '+fname(feed.signedInAs())+'. You can only act for your own team.':feed.why??'Your own team couldn’t be read. Try again in a moment.'];
   if(!own.actions.on)return ['Bids are paused',own.actions.why];
   return me().desk.waiting(teamId).length?['Not confirmed yet','Your last one isn’t confirmed. Check it before you bid or nominate again.']:null;
@@ -234,7 +235,7 @@ function draw(snapshot,teamId,room,nextDate){
    h('section',null,h('h2',null,'My money'),TeamMark(teamId),money),h('section',null,h('h2',null,'My nominations'),TeamMark(teamId),h('p',null,nominationsText()),t.required?h('p',{class:'muted'},plural(t.required,'nomination')+' still required today, until your roster can field a lineup.'):null),
    h('section',null,h('h2',null,'My players'),mine.length?h('ul',{class:'lr-mine'},mine.slice(0,40).map(p=>h('li',null,h('span',null,Player(p.playerId),Mark(p.playerId)),h('span',{class:'lr-mine-end'},Money({value:p.wonAt?p.amount:p.price}),StatusLabel(shownStatus(p)),p.wonAt?Years(p):h('small',{class:'muted'},left(p)))))):h('p',{class:'muted'},'You haven’t bid on anyone open here.'))];
  }
- function Notices(){return [staleLine(room,replay.clock.at),feed?behindLine(feed,replay.clock.at):null,feed&&feed.own(teamId)?.actions.on===false?h('p',{class:'lr-notice is-out'},feed.own(teamId).actions.why):null,...newsFirst(me().notices.filter(n=>!n.practice||room.practice)).slice(0,3).map(n=>h('p',{class:'lr-notice'+(n.kind==='outbid'?' is-out':'')},n.text))].filter(Boolean);}
+ function Notices(){return [staleLine(room,replay.clock.at),feed?behindLine(feed,replay.clock.at):null,feed?othersLine(feed.own(teamId)):null,feed&&feed.own(teamId)?.actions.on===false?h('p',{class:'lr-notice is-out'},feed.own(teamId).actions.why):null,...newsFirst(me().notices.filter(n=>!n.practice||room.practice)).slice(0,3).map(n=>h('p',{class:'lr-notice'+(n.kind==='outbid'?' is-out':'')},n.text))].filter(Boolean);}
 
  // ---------- redraw only what moved ----------
  function paint(force=false){
