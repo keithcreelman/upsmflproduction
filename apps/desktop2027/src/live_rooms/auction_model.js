@@ -6,10 +6,10 @@ import {mostFor,standingOf} from './money.js';
 import {nominationWindow,windowKey,AUCTION_RULES} from './rules.js';
 const TEAMS=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0'));
 /** The room from its parts, wherever they came from. stand(team, board, sent) → that team's money and spots, or null when there is none to show. */
-function assemble({event,records,team,now,holds,mine,touched=new Set(),past=new Set(),stand,salaryOf=()=>null}){
- const rules=AUCTION_RULES[event.id],full=readAuction(records,{event,now}),board=boardFor(full,team),window=nominationWindow(event,now),sent=holds.filter(x=>x.kind==='bid'||x.kind==='nominate');
+function assemble({event,records,team,now,holds,mine,touched=new Set(),past=new Set(),stand,salaryOf=()=>null,extra=()=>[]}){
+ const rules=AUCTION_RULES[event.id],full=readAuction(records,{event,now}),board=boardFor(full,team),window=nominationWindow(event,now),sent=holds.filter(x=>x.kind==='bid'||x.kind==='nominate'),nominating=[...sent.filter(x=>x.kind==='nominate'),...extra(full)];
  const teams=TEAMS.map(f=>{
-  const named=window.key?nominationsIn(records,f,at=>windowKey(event,at)===window.key).map(n=>n.playerId):[],going=f===team&&window.key?sent.filter(x=>x.kind==='nominate'&&windowKey(event,x.at)===window.key&&!named.includes(x.playerId)):[];
+  const named=window.key?nominationsIn(records,f,at=>windowKey(event,at)===window.key).map(n=>n.playerId):[],going=f===team&&window.key?nominating.filter(x=>windowKey(event,x.at)===window.key&&!named.includes(x.playerId)):[];
   const used=named.length+going.length,won=board.settled.filter(p=>p.wonBy===f),leading=board.open.filter(p=>p.leader===f),t=stand(f,full,f===team?sent:[]);
   // Two a day are required only while the roster can't field a legal lineup. A day in progress is never called a miss.
   return {team:f,used,left:window.most===Infinity?Infinity:Math.max(0,window.most-used),required:t&&window.least?(t.now.total>0?Math.max(0,window.least-used):0):0,won,wonFor:won.reduce((n,p)=>n+p.amount,0),leading,leadingFor:leading.reduce((n,p)=>n+p.price,0),stand:t,past:won.filter(p=>past.has(p.playerId))};
@@ -39,26 +39,33 @@ export function auctionAt({replay,id,team,now,bids=[],years=new Map(),who,holds=
 /**
  * The same room from the room server's answers. board: the shared board, the same for everyone. own: what the server told this signed-in team about itself, or null.
  * Nothing about any other team is in either. The team's own maximums come from its own MFL page, so where the page and the shared list differ for a moment both
- * count: a player only the page has is held at his maximum, and one only the list has makes the room unknown.
+ * count: a player only the page has is held at his maximum, and one only the list has makes the room unknown. The one exception: a page read after MFL's list (newer) that
+ * no longer has him says he was lost since.
+ * ahead: this team's own confirmed bids and nominations the board hasn't caught up with. The room says where the team stands with them, from its own page.
  */
-export function auctionFrom({board,own=null,team,now,who,holds=[]}){
+export function auctionFrom({board,own=null,team,now,who,holds=[],ahead=[],newer=false}){
  const event=board.event,last=board.records.at(-1),at=last?Math.max(now,last[0]*1000):now,pushes=new Set(own?.yourPushes??[]);   // MFL's clock can be a moment ahead of the server's
  const records=board.records.map(r=>r[5]===''&&pushes.has(recordKey(r))?[...r.slice(0,5),team]:r),mine=new Map(Object.entries(own?.maximums??{}).map(([id,max])=>[id,{max,leading:true}])),facts=new Map((board.teams??[]).map(t=>[t.team,t]));
+ const sure=own?.maximumsRead===true,noRow=p=>!p||p.state==='no_result',lost=p=>newer&&sure&&p.leader===team&&p.state==='open'&&!mine.has(p.playerId);
+ const extra=full=>{const asked=ahead.filter(x=>x.kind==='nominate'&&noRow(full.byPlayer.get(x.target))).map(x=>({playerId:x.target,at:x.at}));return [...asked,...[...mine.keys()].filter(id=>noRow(full.byPlayer.get(id))&&!asked.some(x=>x.playerId===id)).map(id=>({playerId:id,at}))];};
  const stand=(f,full,sent)=>{
   const t=facts.get(f);if(!t)return null;const me=f===team&&own!==null;let maxima=new Map(),held=sent;
   if(me){
-   const leads=full.open.filter(p=>p.leader===f);maxima=new Map(leads.map(p=>[p.playerId,{leading:true,max:mine.get(p.playerId)?.max??(own.maximumsRead&&p.state==='closing'?p.price:NaN)}]));
+   const leads=full.open.filter(p=>p.leader===f&&!lost(p));maxima=new Map(leads.map(p=>[p.playerId,{leading:true,max:mine.get(p.playerId)?.max??(own.maximumsRead&&p.state==='closing'?p.price:NaN)}]));
    held=[...[...mine].filter(([id])=>!maxima.has(id)&&!sent.some(x=>x.playerId===id)).map(([playerId,{max}])=>({kind:'bid',playerId,amount:max})),...sent];
   }
-  return standingOf({counts:t.counts,size:t.size,taxi:t.taxi,ir:t.ir,unknown:t.unknownPositions,salary:t.salary},{adjustments:t.adjustments,leading:leadingOf(full,f,{who,maxima,holds:held})});
+  return standingOf({counts:t.counts,size:t.size,taxi:t.taxi,ir:t.ir,unknown:t.unknownPositions,salary:t.salary},{adjustments:t.adjustments,leading:leadingOf(full,f,{who,maxima,holds:held}).filter(l=>!me||l.held||!lost(full.byPlayer.get(l.playerId)))});
  };
- return {...assemble({event,records,team,now:at,holds,mine,stand}),practiced:{players:new Set(),teams:new Set()}};
+ const room=assemble({event,records,team,now:at,holds,mine,stand,extra}),onBoard=room.status,early=new Map();
+ for(const [id] of mine){const p=room.board.byPlayer.get(id);if(noRow(p)||p.wonAt===null&&p.leader!==team)early.set(id,{kind:noRow(p)?'nominate':'bid',status:'Leading'});}
+ for(const x of ahead)if((x.kind==='bid'||x.kind==='nominate')&&!early.has(x.target)){const p=room.board.byPlayer.get(x.target);if(noRow(p)||p.wonAt===null&&p.leader!==team)early.set(x.target,{kind:x.kind,status:sure?'Outbid':null});}
+ return {...room,early,status:p=>p.wonAt!==null?onBoard(p):early.get(p.playerId)?.status??(lost(p)?'Outbid':onBoard(p)),practiced:{players:new Set(),teams:new Set()}};
 }
 /** The most this team can bid on this player. The expired rookie auction has no cap ceiling, roster limit or money kept back, so there is no figure for it. */
 export function mostOn(room,player,who){
  if(room.event.id==='era'||!room.me)return null;if(!room.me.stand)return {known:false,code:'unknown',why:'Your room can’t be confirmed right now.',warn:null};
- const held=room.mine.get(player),leads=room.board.byPlayer.get(player)?.leader===room.me.team&&room.board.byPlayer.get(player)?.wonAt===null;
- return mostFor(room.me.stand,{pos:who.get(player)?.pos??null,leads,current:leads?held?.leading?held.max:room.board.byPlayer.get(player).price:0});
+ const held=room.mine.get(player),p=room.board.byPlayer.get(player),leads=!!p&&p.wonAt===null&&room.status(p)==='Leading';
+ return mostFor(room.me.stand,{pos:who.get(player)?.pos??null,leads,current:leads?held?.leading?held.max:p.price:0});
 }
 const K=n=>n%1000===0;
 /** Why this bid can't be made, or null. amount is the team's own maximum. */
@@ -68,7 +75,7 @@ export function whyNotBid(room,{replay,player,amount,who}){
  if(p.state!=='open')return 'His time has run out.';
  const cut=room.event.id==='faa'?cutBlock(replay,room.me.team,player):{ok:true};if(!cut.ok)return cut.why;
  if(!Number.isInteger(amount)||!K(amount))return 'Use whole thousands.';
- const held=room.mine.get(player),leads=p.leader===room.me.team,least=leads&&held?held.max+room.rules.increment:p.price+room.rules.increment;
+ const held=room.mine.get(player),leads=room.status(p)==='Leading',least=leads&&held?held.max+room.rules.increment:p.price+room.rules.increment;
  if(amount<least)return {why:leads&&held?'You already lead. A new maximum has to be higher than yours now.':'It has to be at least one step over the price now.',least};
  const most=mostOn(room,player,who);
  if(most&&!most.known)return most.why;if(most?.code)return most.why;if(most&&amount>most.most)return {why:'That’s more than you can bid on him.',most:most.most};
@@ -81,6 +88,7 @@ export function whyNotNominate(room,{replay,player,who,amount=null}){
  if(w.phase==='over')return 'Nominations are closed. Players already nominated stay open until their time runs out.';
  if(room.me.left<=0)return faa?'You’ve made your two nominations today. You get two more at midnight ET.':'You’ve used this window’s nomination. The next window opens every 12 hours.';
  if(player){
+  if(room.early?.get(player)?.kind==='nominate')return 'Your nomination of him is in. The board hasn’t caught up with it yet.';
   const p=room.board.byPlayer.get(player);if(p?.wonAt)return 'He’s been won.';if(p&&p.state!=='no_result')return 'He’s already nominated.';
   const cut=faa?cutBlock(replay,room.me.team,player):{ok:true};if(!cut.ok)return cut.why.replace('bid on him','nominate him or bid on him').replace('before you bid','before you nominate him');
   if(amount!==null&&(!Number.isInteger(amount)||!K(amount)||amount<room.rules.opening))return 'Use whole thousands.';
@@ -100,7 +108,7 @@ export function whyNotYears(room,{player,schedule}){
 /** Players nobody has nominated yet, in the pool for this auction. */
 export function pool(room,{replay,who}){
  const ids=room.event.id==='era'?replay.era.pool.map(([p])=>p):replay.faa.free;
- return ids.filter(id=>{const p=room.board.byPlayer.get(id);return (!p||p.state==='no_result')&&who.get(id)?.name;}).map(id=>who.get(id));
+ return ids.filter(id=>{const p=room.board.byPlayer.get(id);return (!p||p.state==='no_result')&&!room.early?.has(id)&&who.get(id)?.name;}).map(id=>who.get(id));
 }
 /** What changed for this team between two moments: outbid, won, lost, or back in the lead. For the notices in the room; none of it is sent anywhere. */
 export function noticesBetween(before,after,team){

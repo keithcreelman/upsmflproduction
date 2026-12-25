@@ -51,6 +51,7 @@ export async function readRoom(d){
  await view('teams');out.teams=(await rows('.lr-teams tbody tr')).map(r=>r);
  await view('activity');out.activity=await p.locator('.lr-feed li').evaluateAll(l=>l.map(x=>x.innerText.replace(/\s+/g,' ')));
  await view('open');out.open=(await rows('.lr-board tbody tr')).filter(r=>r.length>4).map(r=>({player:idIn(r[1]),left:r[2],price:money(r[3]),you:r[5]}));
+ out.odd=await p.locator('.lr-board tbody tr:visible,.lr-cards li:visible').evaluateAll(l=>l.map(r=>r.innerText).filter(t=>{const m=/Your practice maximum \$([\d,]+)/.exec(t.replace(/\s+/g,' '));return m&&Number(m[1].replace(/,/g,''))%1000;}));
  out.maximums=await p.locator('.lr-board tbody tr:visible,.lr-cards li:visible').evaluateAll(l=>l.map(r=>r.innerText.replace(/\s+/g,' ')).filter(t=>/practice maximum/.test(t)).map(t=>[/Player (\d{5})/.exec(t)[1],Number(/Your practice maximum \$([\d,]+)/.exec(t)[1].replace(/,/g,''))]));
  out.mine=await p.locator('.lr-rail .lr-mine li').evaluateAll(l=>l.map(x=>x.innerText.replace(/\s+/g,' ')));out.mineWon=out.mine.filter(t=>/ Won\b/.test(t)).map(t=>({player:idIn(t),price:money(t)}));
  out.pin=(await p.locator('.lr-pin').innerText()).replace(/\s+/g,' ');out.room=money(/Room left, at most (\S+)/.exec(out.pin)?.[1]);out.money=(await p.locator('.lr-rail').innerText()).replace(/\s+/g,' ');out.notices=(await p.locator('.lr-notices').innerText().catch(()=>'')).replace(/\s+/g,' ');out.all=await p.locator('.lr-room').innerText();

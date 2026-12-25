@@ -13,6 +13,8 @@ import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {season} from '../browser/sample_league.mjs';
 import {loadTools} from '../browser/harness.mjs';
 export const LEAGUE='90210',YEAR='2027',TEAMS=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0'));
+/** The first morning after the 2026 season, whose stored rosters say who had years left. */
+const COPY_DAY='2027-01-05';
 export const ET=text=>Date.parse(text+':00-04:00');
 export const CALENDAR={rookie_draft_at:'2027-05-30T12:00',era_open_at:'2027-05-31T06:00',era_close_at:'2027-06-05T06:00',faa_open_at:'2027-07-31T12:00',faa_nom_deadline_at:'2027-08-09T23:59',faa_close_at:'2027-08-11T12:00',contract_deadline_at:'2027-09-05T23:59'};
 const SERVER=process.env.UPS_ROOMS_SERVER??'',WRANGLER=process.env.UPS_WRANGLER_DIR??path.join(path.dirname(process.execPath),'../lib/node_modules/wrangler');
@@ -25,10 +27,12 @@ export default {async fetch(request,env){
  const url=new URL(request.url),t0=Date.now(),from=Number(request.headers.get('x-now')),rate=Number(request.headers.get('x-rate')),nowMs=()=>Math.round(from+(Date.now()-t0)*rate),as=request.headers.get('x-team');
  const mfl=async(op,rest)=>{const r=await env.MFL.fetch('https://mfl.invalid/',{method:'POST',body:JSON.stringify({op,...rest})});if(r.status!==200)throw new Error('no answer');return r.json();};
  const cache={match:async k=>{const v=kept.get(k);return v&&v.until>nowMs()?new Response(v.text):undefined;},put:async(k,r)=>{const s=Number(/max-age=(\\d+)/.exec(r.headers.get('Cache-Control'))[1]);kept.set(k,{text:await r.text(),until:nowMs()+s*1000});},delete:async k=>kept.delete(k)};
- const out=await handleRooms({env,request,url,path:url.pathname,nowMs,memo,cache,sendWaitMs:Number(env.SEND_WAIT),mflWaitMs:Number(env.MFL_WAIT),
+ // the worker's own stored copies of MFL's rosters: what each player's contract was when the season ended
+ const bucket={get:async key=>{const c=await mfl('copy',{key});return c?{text:async()=>c.text,customMetadata:c.of}:null;}};
+ const out=await handleRooms({env:{...env,UPS_MFL_BACKUPS:bucket},request,url,path:url.pathname,nowMs,memo,cache,sendWaitMs:Number(env.SEND_WAIT),mflWaitMs:Number(env.MFL_WAIT),
   activeSeason:async()=>({ok:true,season:'${YEAR}'}),
   signedIn:async()=>as?{league:env.LEAGUE_ID,season:'${YEAR}',fid:as}:{refusal:{http:401,body:{ok:false,status:'refused',reason:'unauthenticated',message:'Sign in to MFL to see this.'}}},
-  mfl:(season,type,params)=>mfl('read',{type,params}),
+  mfl:(season,type,params)=>mfl('read',{type,params,season}),
   ownPage:async who=>{const p=await mfl('ownPage',{team:who.fid});return {...p,maximums:new Map(p.maximums)};},
   send:r=>mfl('send',{request:r})});
  return Response.json(out.body,{status:out.http,headers:{'Cache-Control':'no-store'}});
@@ -45,11 +49,12 @@ export async function setStage({event,seed=1,league={},rate=10,startAt}){
  const mfl=fixture.madeUpMfl({now:()=>clock.at,league:fixture.madeUpLeague({seed,season:YEAR,...league})});if(event!=='draft')mfl.openAuction(event);
  const places=fs.mkdtempSync(path.join(os.tmpdir(),'ups-rooms-'));
  // ---------- the made-up MFL's own door. Every send is written down here, before anything can go wrong with it ----------
- const sends=[],holds=[],readHolds=[],atMfl=async request=>{
+ const ending=[],sends=[],holds=[],readHolds=[],atMfl=async request=>{
   const m=await request.json();
   try{
    if(m.op==='read'&&readHolds.length&&readHolds[0].type===m.type)await readHolds.shift().fn();
-   if(m.op==='read')return Response.json(await mfl.read(m.type,m.params));
+   if(m.op==='read')return Response.json(await mfl.read(m.type,m.params,m.season));
+   if(m.op==='copy')return Response.json(m.key==='snapshots/'+COPY_DAY+'/rosters.json'?{text:JSON.stringify({version:'1.0',rosters:{franchise:TEAMS.map((id,i)=>({id,player:[{id:String(99001+i),status:'ROSTER',salary:'1000',contractStatus:'Vet-FAA',contractYear:'1'},...ending.filter(x=>x.team===id).map(x=>({id:x.player,status:'ROSTER',salary:'1000',contractStatus:x.status,contractYear:String(x.years)}))]}))}}),of:{season:String(YEAR-1),mfl_league_id:LEAGUE}}:null);
    if(m.op==='ownPage'){const p=await mfl.ownPage(m.team);return Response.json({...p,maximums:[...p.maximums]});}
    if(m.op==='send'){const r=m.request;sends.push({at:clock.at,...r});if(holds.length)await holds.shift()(r);return Response.json(await mfl.send(r));}
   }catch{/* no answer */}
@@ -67,8 +72,9 @@ export async function setStage({event,seed=1,league={},rate=10,startAt}){
  await sql("INSERT INTO ups_settings VALUES ('auction_calendar',?,'x')",JSON.stringify({season:YEAR,faa:CALENDAR}));
  for(const p of mfl.league.pool.era)await sql("INSERT INTO ups_era_pool (season,league_id,player_id,snapshot_at_utc) VALUES (?,?,?,'x')",YEAR,LEAGUE,p);
  let up=true;
- /** A team released this player before the auction: MFL's log and the league's own record of cuts, with the contract it had recorded for him. */
- async function released(team,player,status,years){const at=Math.floor(startAt/1000)-30*86400;mfl.truth.log.push({type:'FREE_AGENT',timestamp:String(at),franchise:team,transaction:'|'+player+','});
+ /** A team released this player before the auction: MFL's log and, unless there is none, the league's own record of cuts, with the contract it had recorded for him.
+  *  ended: his contract when the season ended {status, years, that season included}, or null when nobody had him then. */
+ async function released(team,player,{ended=null,status=null,years=null,record=true}){if(ended)ending.push({team,player,...ended});const at=Math.floor(startAt/1000)-30*86400;mfl.truth.log.push({type:'FREE_AGENT',timestamp:String(at),franchise:team,transaction:'|'+player+','});if(!record)return;
   await sql("INSERT INTO ups_drop_events (season,league_id,player_id,franchise_id,dropped_at_unix,dropped_at_iso,pre_drop_contract_status,pre_drop_contract_year,detected_at_utc) VALUES (?,?,?,?,?,?,?,?,'x')",YEAR,LEAGUE,player,team,at,new Date(at*1000).toISOString(),status,years);}
  async function expiredRookie(player){await sql("INSERT INTO ups_era_pool (season,league_id,player_id,snapshot_at_utc) VALUES (?,?,?,'x') ON CONFLICT DO NOTHING",YEAR,LEAGUE,player);}
  /** The server stops where it stands, whatever it was doing, and starts again with what it had saved. */
@@ -105,7 +111,7 @@ export const ROOMS_SERVER={practice:true,pace:${rate},sendMs:${75000/rate},leagu
   if(team){const token=randomBytes(16).toString('hex');signIns.set(token,team);await context.addCookies([{name:'practice',value:token,url:base,httpOnly:true}]);}
   await context.addInitScript(({viewing,theme})=>{localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(viewing));localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'}));},{viewing,theme});
   const d={team,width,context,page:null,async show(){
-   const p=d.page=await context.newPage();p.on('pageerror',e=>odd.push(team+': '+e.message));p.on('request',r=>{if(r.method()==='POST'&&/\/requests$/.test(r.url()))asked.push({team,id:JSON.parse(r.postData()).id});if(!r.url().startsWith(base+'/')&&!r.url().startsWith('data:'))odd.push(team+' asked '+r.url());});
+   const p=d.page=await context.newPage();p.on('pageerror',e=>odd.push(team+': '+e.message));p.on('request',r=>{if(r.method()==='POST'&&/\/requests$/.test(r.url()))asked.push({team,id:JSON.parse(r.postData()).id,player:JSON.parse(r.postData()).player});if(!r.url().startsWith(base+'/')&&!r.url().startsWith('data:'))odd.push(team+' asked '+r.url());});
    await p.goto(base+'/#/'+(event==='draft'?'rookie-draft/draft-room':'auctions/room'));if(event==='era'){await p.waitForSelector('[data-fk="lr-event:era"]');await p.click('[data-fk="lr-event:era"]');}
    await p.waitForSelector('.lr-pin-in');return p;}};
   await d.show();return d;

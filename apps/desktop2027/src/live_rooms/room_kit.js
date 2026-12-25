@@ -73,6 +73,8 @@ export function behindLine(feed,now){
 }
 /** For the commissioner only: how many of the other teams' requests need attention. Never whose, on whom or what kind. The server leaves raises out, so it is "at least". */
 export const othersLine=own=>own?.othersUnsettled>0?h('p',{class:'lr-notice'},'At least '+plural(own.othersUnsettled,'request')+' from other teams '+(own.othersUnsettled===1?'hasn’t':'haven’t')+' been settled for two minutes or more.'):null;
+/** This owner's own bid, nomination or pick is on MFL and the shared board hasn't read it yet. That is no fault, and the page says so. what: "Your bid on …" */
+export const aheadLine=what=>h('p',{class:'lr-notice'},'Practice: '+what+' is in. The board can take up to a minute to show it.');
 const etHour=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hourCycle:'h23',hour:'2-digit'});
 /** Places to jump to: the opening, then 8 AM Eastern on each later day. */
 export function dayJumps(from,to){
@@ -121,7 +123,7 @@ export function finalStep({title,lines,confirm,opener,practice=null,after}){
    if(!practice)return {outcome:canSend()?'refused':'sending_off'};
    const r=await practice();after?.(r);
    const title={confirmed:r.status?'Practice: '+r.status:'Practice: confirmed',refused:'Practice: not changed',not_confirmed:'Practice: not confirmed'}[OUTCOME[r.step]];
-   return {outcome:r.notMatched?'not_confirmed':OUTCOME[r.step],title:r.notMatched?'Practice: '+r.word:title,message:r.why?r.why+stillText(r):PRACTICE,lines:r.why?[PRACTICE]:[]};
+   return {outcome:r.notMatched||r.named?'not_confirmed':OUTCOME[r.step],title:r.notMatched||r.named?'Practice: '+r.word:title,message:r.why?r.why+stillText(r):PRACTICE,lines:r.why?[PRACTICE]:[]};
   }});
 }
 /** What a check found, in words. x: the request after it. */
@@ -129,9 +131,9 @@ const lower=t=>t[0].toLowerCase()+t.slice(1);
 const FOUND={confirmed:'confirmed.',not_made:'it never reached MFL. Nothing was changed.',refused:'MFL didn’t accept it. Nothing was changed.'};
 /** The buttons beside something that isn't confirmed: check MFL again and, when the send itself never ended, stop it first. Neither ever sends. done(x, text) after. */
 /** What became of a request that ended while nobody was looking. */
-export const endedAs=x=>x.notMatched?lower(x.word)+'. '+x.why:x.step==='confirmed'?'confirmed.':'not changed. '+(x.why??'');
+export const endedAs=x=>x.notMatched||x.named?lower(x.word)+'. '+x.why:x.step==='confirmed'?'confirmed.':'not changed. '+(x.why??'');
 export function settleButtons(r,desk,done){
- const tell=x=>done(x,x.notMatched||x.step==='confirmed'?endedAs(x):x.fromServer&&x.why?(x.done?'not changed. ':'not confirmed yet. ')+x.why+stillText(x):FOUND[x.step]??(x.stuck?'still not confirmed. It may still arrive.':'still not confirmed.'+(x.checkAfter?' '+x.why:'')));
+ const tell=x=>done(x,x.notMatched||x.named||x.step==='confirmed'?endedAs(x):x.fromServer&&x.why?(x.done?'not changed. ':'not confirmed yet. ')+x.why+stillText(x):FOUND[x.step]??(x.stuck?'still not confirmed. It may still arrive.':'still not confirmed.'+(x.checkAfter?' '+x.why:'')));
  const go=run=>async()=>tell(await run(r.id));
  const still=r.fromServer?h('small',{class:'muted'},(r.why?r.why+' ':'')+STILL):null;
  if(r.byCommissioner)return h('span',{class:'lr-queue-act'},h('span',{class:'muted'},'Sent by the commissioner'),still);

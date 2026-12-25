@@ -22,7 +22,7 @@ import {sectionHref} from '../components/kit/kit.js';
 import {names,SPEEDS} from './replay.js';
 import {readDraft,eligible,contractFor,untilNext,slotName} from './draft_engine.js';
 import {practiceDesk,withPracticePicks,practicePickWhy,practiceSlots,ANSWERS} from './practice.js';
-import {createReplay,createLive,endedAs,lookOnReturn,behindLine,othersLine,sentHere,clockText,when,choice,pick,privateQueue,finalStep,refuse,requestId,speak,spanText,STALE,staleLine,connectionButton,practiceTag,settleButtons} from './room_kit.js';
+import {createReplay,createLive,endedAs,lookOnReturn,behindLine,othersLine,aheadLine,sentHere,clockText,when,choice,pick,privateQueue,finalStep,refuse,requestId,speak,spanText,STALE,staleLine,connectionButton,practiceTag,settleButtons} from './room_kit.js';
 
 const fname=id=>franchiseById(id).name;
 const STATUS={Available:'available',Selected:'selected','Selection pending':'pending','On a UPS roster':'rostered',Restricted:'restricted','Not verified':'notVerified'};
@@ -49,7 +49,9 @@ function practiceOf(room,teamId){
  }
  return room.mine.get(teamId);
 }
-const picksOf=(room,teamId)=>room.feed?{picks:room.feed.board.picks,trades:room.feed.board.trades,swapped:new Map()}:room.practice?withPracticePicks(D,practiceOf(room,teamId).picks):{picks:D.picks,trades:D.trades,swapped:new Map()};
+/** The server version: this team's own picks that MFL shows and the shared board hasn't read yet. */
+const early=(room,teamId)=>!room.feed?.board?[]:room.feed.desk.ahead(teamId).filter(x=>x.kind==='pick'&&x.player&&!room.feed.board.picks.some(p=>slotName(p[0],p[1])===x.target));
+const picksOf=(room,teamId)=>room.feed?{picks:[...room.feed.board.picks,...early(room,teamId).map(x=>[...x.target.split('.').map(Number),teamId,x.player,Math.floor(x.at/1000),false])],trades:room.feed.board.trades,swapped:new Map()}:room.practice?withPracticePicks(D,practiceOf(room,teamId).picks):{picks:D.picks,trades:D.trades,swapped:new Map()};
 const draftAt=(room,teamId,now=room.lostAt??room.replay.clock.at)=>{const {picks,trades}=picksOf(room,teamId),b=room.feed?.board;return b?readDraft({order:b.order,picks,trades,opensAt:b.event.opensAt},Math.max(now,...[...picks.map(p=>p[4]),...trades.map(t=>t[0])].map(s=>s*1000))):readDraft({order:D.order,picks,trades},now);};
 /** The picks practice changed, by label. Empty when practice is off. */
 const changedIn=(room,teamId,draft,now=room.lostAt??room.replay.clock.at)=>{if(room.feed||!room.practice||!practiceOf(room,teamId).picks.size)return {slots:new Set(),taken:new Map()};
@@ -87,7 +89,7 @@ function drawDraft(snapshot,teamId,room,next){
 
  /** The server version only: what has to be true before a pick can be started. Returns why not, or null. */
  async function notReady(){
-  if(!feed||room.lostAt!==null)return null;me().notices=me().notices.filter(t=>!t.startsWith('Practice: your selection'));await feed.look({own:true});const own=feed.own(teamId);paint(true);
+  if(!feed||room.lostAt!==null)return null;me().notices=me().notices.filter(t=>!t.startsWith('Practice: your selection'));await feed.readOwn();const own=feed.own(teamId);paint(true);
   if(!own)return ['Sign in as this team',feed.signedInAs()?'You’re signed in as '+fname(feed.signedInAs())+'. You can only act for your own team.':feed.why??'Your own team couldn’t be read. Try again in a moment.'];
   return own.actions.on?null:['Picks are paused',own.actions.why];
  }
@@ -101,8 +103,8 @@ function drawDraft(snapshot,teamId,room,next){
   const holder=slot.holder;
   finalStep({title:'Pick '+nameOf(id)+' at '+slot.label,confirm:room.practice?'Make practice pick':'Make pick',opener,
    practice:room.practice?async()=>{
-    // look once more right before it leaves, so that a pick already known to be traded or used is told at once
-    if(feed){await feed.look();const now=whyNot(room,teamId,slot.label,id);if(now)return {step:'refused',why:now};}
+    // the board may have moved on while the window was open. It isn't read again for this press: the server checks MFL's own list before anything is sent
+    if(feed){const now=whyNot(room,teamId,slot.label,id);if(now)return {step:'refused',why:now};}
     return me().desk.submit({id:requestId(),kind:'pick',team:holder,target:slot.label,player:id});}:null,after:r=>{if(r.step==='confirmed')mine.store.set(unsentKey,null);paint(true);},
    lines:[[posOf(id),WHO.get(id).nfl].filter(Boolean).join(', ')+(slot.original===teamId?'':'. This pick came from '+fname(slot.original)+'.'),'By league rule he gets '+deal(slot)+'.',slot.round===1?'A Round 1 pick can’t go on your taxi squad.':null,'He’s yours once MFL shows the selection. His contract is checked separately.'].filter(Boolean)});
  }
@@ -167,8 +169,8 @@ function drawDraft(snapshot,teamId,room,next){
   if(feed){for(const x of feed.news()){const text='Practice: your selection at '+x.target+': '+endedAs(x);me().notices.unshift(text);speak(text);force=true;if(x.step==='confirmed')mine.store.set(unsentKey,null);}
    const slot=draftAt(room,teamId).current,text=ON_CLOCK+(slot?' at '+slot.label:'')+'.';if(slot?.holder===teamId&&!me().stopped.has(slot.label)){me().stopped.add(slot.label);me().notices.unshift(text);speak(text);force=true;}else if(slot?.holder!==teamId)me().notices=me().notices.filter(t=>!t.startsWith(ON_CLOCK));}
   const now=replay.clock.at;draft=draftAt(room,teamId);changed=changedIn(room,teamId,draft);clock.textContent=draft.done?'Final':draft.clockFrom===null?'Before the first pick':room.lostAt!==null?'Not up to date':clockText(now-draft.clockFrom);
-  const sign=[feed?[feed.version,!!behindLine(feed,now),JSON.stringify(feed.own(teamId)),waiting().map(r=>r.id+r.step+r.why)].join():'',draft.made.length,draft.trades.length,room.lostAt===null?'':spanText(now-room.lostAt)].join('|');if(!force&&sign===signature)return;signature=sign;
-  keepPlace(layout,null,()=>{pinned.replaceChildren(pin());notices.replaceChildren(...[staleLine(room,now),feed?behindLine(feed,now):null,feed?othersLine(feed.own(teamId)):null,feed&&feed.own(teamId)?.actions.on===false?h('p',{class:'lr-notice is-out'},feed.own(teamId).actions.why):null,...(room.practice?me().notices.slice(0,2):[]).map(t=>h('p',{class:'lr-notice'},t))].filter(Boolean));body.replaceChildren(...VIEW[room.view]());rail.replaceChildren(...Rail());});
+  const sign=[feed?[feed.version,!!behindLine(feed,now),JSON.stringify(feed.own(teamId)),waiting().map(r=>r.id+r.step+r.why),early(room,teamId).map(x=>x.target)].join():'',draft.made.length,draft.trades.length,room.lostAt===null?'':spanText(now-room.lostAt)].join('|');if(!force&&sign===signature)return;signature=sign;
+  keepPlace(layout,null,()=>{pinned.replaceChildren(pin());notices.replaceChildren(...[staleLine(room,now),feed?behindLine(feed,now):null,feed?othersLine(feed.own(teamId)):null,...early(room,teamId).map(x=>aheadLine('your pick at '+x.target)),feed&&feed.own(teamId)?.actions.on===false?h('p',{class:'lr-notice is-out'},feed.own(teamId).actions.why):null,...(room.practice?me().notices.slice(0,2):[]).map(t=>h('p',{class:'lr-notice'},t))].filter(Boolean));body.replaceChildren(...VIEW[room.view]());rail.replaceChildren(...Rail());});
  }
  /** In practice the replay stops when this team comes on the clock, once for each pick. Play lets the 2026 pick stand. */
  function stopForMe(){

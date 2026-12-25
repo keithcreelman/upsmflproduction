@@ -11,21 +11,24 @@ const must=(ok,what)=>{checks++;if(!ok){failed.push(what);console.log('  ✗ '+w
 const roll=(a=>()=>{a=(a+0x6d2b79f5)>>>0;let t=Math.imul(a^(a>>>15),a|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;})(seed*977+5),some=l=>l[Math.floor(roll()*l.length)],sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const width={'0004':375,'0005':320,'0009':375},devices=new Map(await Promise.all(TEAMS.map(async t=>[t,await st.open(t,{width:width[t]??1440,theme:t==='0004'?'dark':'light'})]))),D=t=>devices.get(t),all=()=>[...devices.values()];
 // Who team 0003 released before this auction, one for each case of the cut rule. The other owners leave them alone until their turn below.
-const CUT=(()=>{const p=[...mfl.league.pool[EVENT]].reverse().filter(p=>['WR','RB','LB','CB'].includes(mfl.truth.players.get(p).pos));return FAA?{contract:p[0],tagged:p[1],expired:p[2],blank:p[3],other:p[4]}:{expired:p[0],blank:p[1]};})();
-if(FAA){await st.released('0003',CUT.contract,'Vet-FAA',2);await st.released('0003',CUT.other,'Rookie-Draft',1);await st.released('0003',CUT.tagged,'Tag',1);}
-await st.released('0003',CUT.expired,'Rookie-Draft',0);await st.released('0003',CUT.blank,null,0);for(const p of [CUT.expired,CUT.blank])await st.expiredRookie(p);
+const CUT=(()=>{const p=[...mfl.league.pool[EVENT]].reverse().filter(p=>['WR','RB','LB','CB'].includes(mfl.truth.players.get(p).pos));
+ return FAA?{contract:p[0],tagged:p[1],expired:p[2],blank:p[3],rookie:p[4],extended:p[5],gap:p[6],signed:p[7],unknown:p[8]}:{expired:p[0],blank:p[1]};})();
+if(FAA)for(const [who,was] of [['contract',{ended:{status:'Vet-FAA',years:3},status:'Vet-FAA',years:2}],['rookie',{ended:{status:'Rookie-Draft',years:2},status:'Rookie-Draft',years:1}],['tagged',{ended:{status:'Vet-FAA',years:1},status:'Tag',years:1}],
+ ['extended',{ended:{status:'Rookie-Draft',years:1},status:'Vet-Ext1',years:1}],['gap',{ended:{status:'Vet-FAA',years:3},status:null,years:0}],['signed',{status:'Vet-FCFS',years:1}],['unknown',{record:false}]])await st.released('0003',CUT[who],was);
+await st.released('0003',CUT.expired,{ended:{status:'Rookie-Draft',years:1},status:'Rookie-Draft',years:0});await st.released('0003',CUT.blank,{ended:{status:'Rookie-Draft',years:1},status:null,years:0});for(const p of [CUT.expired,CUT.blank])await st.expiredRookie(p);
 const lots=()=>[...mfl.truth.lots.values()],live=()=>lots().filter(l=>!l.over&&clock.at<l.since+l.clock),expired=()=>lots().filter(l=>!l.over&&clock.at>=l.since+l.clock);
 const look=async(ds=all())=>{await Promise.all(ds.filter(d=>!d.page.isClosed()).map(d=>d.page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))));await sleep(450);};
 const posts=t=>st.asked.filter(x=>!t||x.team===t),arrived=id=>mfl.truth.arrivals.find(a=>a.id===id&&a.done);
 const words=r=>r.why??r.text??'';
 /** One press, and what the page said afterward against what the made-up MFL has. */
+const reasons={};
 async function act(d,kind,player,amount,opts={}){
  secrets.push({team:d.team,player,amount});const before=FAA?(await d.page.locator('.lr-pin').innerText().catch(()=>'')).replace(/\s+/g,' '):'',was=books(mfl,d.team,clock.at),at=clock.at,n=posts(d.team).length,r=await(kind==='bid'?bid:nominate)(d,player,amount,opts),sent=posts(d.team).slice(n);
  if(!opts.many)must(sent.length<=1,d.team+' pressed once and '+sent.length+' requests left the page');
  if(sent.length===1&&r.text&&!opts.many){const has=arrived(sent[0].id),said=/Practice: (Leading|Outbid|confirmed)/.test(r.text)?'made':/Practice: A bid by your team is on MFL/.test(r.text)?'on MFL':/not confirmed/i.test(r.text)?'open':/not changed/i.test(r.text)?'no':'?';tally[said]=(tally[said]??0)+1;
   must(said!=='?','an answer nobody can read: '+r.text);if(said==='made')must(has,'the page said it was made and MFL doesn’t have it: '+r.text);if(said==='no')must(!has,'the page said nothing changed and MFL has it: '+r.text);
   if(/Practice: Leading/.test(r.text)&&!opts.busy){const l=mfl.truth.lots.get(player);must(l.leader===d.team||l.over||opts.others,'the page said Leading and MFL has '+l.leader);}}
- else if(r.why)tally['page said no']=(tally['page said no']??0)+1;
+ else if(r.why){tally['page said no']=(tally['page said no']??0)+1;const why=r.why.replace(/\$?\d[\d,]*/g,'#').replace(/\s+/g,' ').slice(0,90);reasons[why]=(reasons[why]??0)+1;}
  if(FAA&&sent.length){const b=books(mfl,d.team,clock.at);if(b.size+b.leads>35&&b.size+b.leads>was.size+was.leads)must(false,d.team+' could end with '+(b.size+b.leads)+': '+kind+' '+player+' at '+new Date(at).toISOString().slice(5,19)+'. Before it: '+was.size+' on the roster and '+was.leads+' led; the page said '+before.slice(0,120)+' · '+words(r).slice(0,120));}
  return r;
 }
@@ -40,6 +43,8 @@ async function moveTo(t){
  }
  if(t>clock.at)clock.jump(t-clock.at);mfl.tick();await look();
 }
+/** The shared board shows a bid or a nomination up to 45 seconds after MFL has it, whoever made it. Lets that time pass on every page. */
+async function caught(){await moveTo(clock.at+50000);await look();}
 let early=0;
 const GROUP={QB:'QB',RB:'RB',WR:'WR',TE:'TE',PK:'PK',PN:'PN',DE:'DL',DT:'DL',LB:'LB',CB:'DB',S:'DB'},WANT={QB:2,RB:4,WR:4,TE:2,PK:1,PN:1,DL:3,LB:3,DB:3};
 const has=t=>{const c={};for(const [id,p] of mfl.truth.rosters)if(p.team===t&&p.status==='ROSTER')c[GROUP[mfl.truth.players.get(id).pos]]=(c[GROUP[mfl.truth.players.get(id).pos]]??0)+1;for(const l of live())if(l.leader===t){const g=GROUP[mfl.truth.players.get(l.player).pos];c[g]=(c[g]??0)+1;}return c;};
@@ -81,14 +86,20 @@ const target=(t,extra=3000)=>{const l=some(live().filter(l=>l.leader!==t&&clock.
 
 /** The cut rule, through the page: under contract is refused, for a nomination and for a bid; the exceptions are allowed; any other team may. */
 async function cutThenBid(){
- const d=D('0003'),e=D('0007'),n=st.sends.length,led=(r,p,t)=>/Practice: Leading/.test(words(r))&&mfl.truth.lots.get(p)?.leader===t;
- if(FAA){const no=await act(d,'nominate',CUT.contract,3000);prove('Released under contract: the team that cut him can’t nominate him, and the page says why and what is excepted',/while he was under contract/.test(words(no))&&/expired rookie, or to an expired veteran you tagged/.test(words(no))&&st.sends.length===n,words(no));
-  const tag=await act(d,'nominate',CUT.tagged,3000);prove('Tagged, then cut: the same team may nominate him',led(tag,CUT.tagged,'0003'),words(tag));}
- const old=await act(d,'nominate',CUT.expired,3000);prove('An expired rookie it released: the same team may nominate him',led(old,CUT.expired,'0003'),words(old));
- const other=await act(e,'nominate',CUT.blank,2000,{others:true});if(FAA)await act(e,'nominate',CUT.contract,2000,{others:true});await look();
- const back=await act(d,'bid',CUT.blank,6000);prove('An expired rookie with an empty contract on record: the same team may bid on him',led(back,CUT.blank,'0003'),words(other)+' / '+words(back));
- if(FAA){const m=st.sends.length,no=await act(d,'bid',CUT.contract,9000);prove('Released under contract, nominated by somebody else: the team that cut him can’t bid either, and nothing is sent',/while he was under contract/.test(words(no))&&st.sends.length===m,words(no));
-  const yes=await act(D('0001'),'bid',CUT.contract,9000);prove('…and another team can',led(yes,CUT.contract,'0001'),words(yes));}
+ const d=D('0003'),led=(r,p,t)=>/Practice: Leading/.test(words(r))&&mfl.truth.lots.get(p)?.leader===t,RULE=/while he was under contract/,EXCEPT=/expired rookie, or to an expired veteran you tagged/;
+ // somebody else nominates him: a team that still has a nomination today
+ const put=async p=>{for(const t of ['0007','0001','0005','0009','0010','0011','0002','0004','0006'])if(canName(t)){await act(D(t),'nominate',p,2000,{others:true});if(mfl.truth.lots.has(p))return t;}return null;};
+ if(FAA){
+  for(const [who,what] of [['contract','with years left on his contract'],['rookie','in the middle of his rookie contract'],['gap','with years left when the season ended, and an empty contract on the record of the cut']]){const n=st.sends.length,no=await act(d,'nominate',CUT[who],3000);prove('Released '+what+': the team that cut him can’t nominate him, and the page says why and what is excepted',RULE.test(words(no))&&EXCEPT.test(words(no))&&st.sends.length===n,words(no));}
+  {const n=st.sends.length,no=await act(d,'nominate',CUT.signed,3000);prove('Signed this offseason, then released: refused until the commissioner rules, and nothing is sent',RULE.test(words(no))&&st.sends.length===n,words(no));}
+  {const n=st.sends.length,no=await act(d,'nominate',CUT.unknown,3000);prove('Released, with no contract on record: refused with “ask”, never allowed by guess',/not changed/i.test(words(no))&&/commissioner/i.test(words(no))&&!RULE.test(words(no))&&st.sends.length===n,words(no));}
+  const tag=await act(d,'nominate',CUT.tagged,3000);prove('Exception, an expired veteran who was tagged, then cut: the same team may nominate him',led(tag,CUT.tagged,'0003'),words(tag));}
+ const old=await act(d,'nominate',CUT.expired,3000);prove('Exception, an expired rookie it released: the same team may nominate him',led(old,CUT.expired,'0003'),words(old));
+ const named=[await put(CUT.blank)];if(FAA)named.push(await put(CUT.contract),await put(CUT.extended));await caught();must(named.every(Boolean),'nobody was left to nominate the players this case needs');
+ const back=await act(d,'bid',CUT.blank,6000);prove('An expired rookie with an empty contract on the record of the cut: the same team may bid on him',led(back,CUT.blank,'0003'),words(back));
+ if(FAA){const ext=await act(d,'bid',CUT.extended,6000);prove('An expired rookie, extended before the deadline and then cut: the same team may bid on him',led(ext,CUT.extended,'0003'),words(ext));
+  const m=st.sends.length,no=await act(d,'bid',CUT.contract,9000);prove('Released under contract, nominated by somebody else: the team that cut him can’t bid either, and nothing is sent',RULE.test(words(no))&&st.sends.length===m,words(no));
+  const o=named[1]==='0001'?'0005':'0001',yes=await act(D(o),'bid',CUT.contract,9000);prove('…and another team can',led(yes,CUT.contract,o),words(yes));}
 }
 // ---------- the failures, one at a time, each at its own hour ----------
 const TROUBLE=[
@@ -110,10 +121,10 @@ const TROUBLE=[
    prove('…and MFL’s list settles it by itself: a bid by the team is on MFL, sent once',ON_MFL.test(t)&&sentSince(n,'0002',player)===1,t);}],
  ['the server restarts while it is still checking the rules',async()=>{const d=D('0006'),{player,amount}=target('0006'),n=st.sends.length;let go;const there=new Promise(ok=>{st.between(x=>x.team==='0006'&&x.method==='POST',()=>st.holdRead(FAA?'salaryAdjustments':'transactions',()=>{ok();return new Promise(r=>{go=r;});}));});const p=act(d,'bid',player,amount);await soon(there);await st.restart({down:200});go();const r=await p;prove('Restart before sending: “not confirmed” at first',/not confirmed/i.test(words(r)),words(r));await moveTo(clock.at+70000);await check(d);await sleep(400);const t=await note(d);prove('…then “stopped before it was sent”, and nothing was sent',/stopped before it was sent/.test(t)&&st.sends.length===n,t);}],
  ['the page is closed the moment it is pressed, then opened again',async()=>{const d=D('0008'),{player,amount}=target('0008'),n=st.sends.length;mfl.next('delayed');secrets.push({team:'0008',player,amount});await bid(d,player,amount,{leave:true});for(let i=0;i<100&&!mfl.truth.waiting.length;i++)await sleep(50);await d.page.close();must(mfl.deliver().every(x=>x.ok),'the late bid was turned down, so this case proves nothing');await moveTo(clock.at+90000);await d.show();const t=await itself(d,ON_MFL),r=await rail(d);prove('Closed and reopened: the page says what became of it',ON_MFL.test(t),t+' / '+r.slice(0,200));prove('Closed and reopened: sent once',sentSince(n,'0008',player)===1);}],
- ['a team leaves with a bid nobody can confirm, and the commissioner is told only how many',async()=>{const d=D('0012'),b=D('0008'),{player,amount}=target('0012');mfl.next('never');await act(d,'bid',player,amount);await d.page.close();await look();const soon=await note(b);await moveTo(clock.at+140000);await sleep(400);const t=await note(b),all=await b.page.locator('.lr-room').innerText();
-   prove('The commissioner sees “at least 1 request”, after two minutes and not before',!/from other teams/.test(soon)&&/At least 1 request from other teams hasn’t been settled/.test(t),soon+' // '+t);prove('…and never whose: no other page says it',!/from other teams/.test(await note(D('0001')))&&!new RegExp(NAMES['0012']+'[^\\n]*(settled|confirmed)').test(all),t);
-   await d.show();const end=await itself(d,/not changed/);await look();await sleep(400);prove('Back on the page it settles by itself, and the commissioner’s line goes away',/not changed/.test(end)&&!/from other teams/.test(await note(b)),end);}],
- ['a raised maximum isn’t confirmed, and the page is reloaded',async()=>{const l=live().find(l=>(!FAA||books(mfl,l.leader,clock.at).spare>6000)&&clock.at<l.since+l.clock-HOUR);if(!l)return prove('Raise not confirmed, then a reload',false,'nobody could raise');const d=D(l.leader),amount=l.max+3000;mfl.next('never');const r=await act(d,'bid',l.player,amount);prove('A raise that never arrived: “not confirmed”',/not confirmed/i.test(words(r)),words(r));await d.page.reload();if(!FAA)await d.page.click('[data-fk="lr-event:era"]');await d.page.waitForSelector('.lr-waiting');prove('After a reload it is still there, and no amount was kept in the browser',!(await d.page.evaluate(()=>JSON.stringify({...localStorage}))).includes(String(amount)));const t=await itself(d,ON_MFL),shown=(await readRoom(d)).maximums.find(m=>m[0]===l.player)?.[1];prove('Nobody can say whether a raise arrived: the page says so, never “confirmed”, and shows the maximum MFL has',ON_MFL.test(t)&&(shown===undefined||shown===mfl.truth.lots.get(l.player).max),t+' shown '+shown);}],
+ ['a team leaves with a bid nobody can confirm, and the commissioner’s page says nothing about it while the auction is open',async()=>{const d=D('0012'),b=D('0008'),{player,amount}=target('0012');mfl.next('never');await act(d,'bid',player,amount);await d.page.close();await look();const soon=await note(b);await moveTo(clock.at+140000);await sleep(400);const t=await note(b),all=await b.page.locator('.lr-room').innerText();
+   const told=st.log.filter(x=>x.team==='0008'&&/\/mine$/.test(x.path)&&x.answer?.commissioner).at(-1).answer.commissioner;prove('The commissioner bids too: no count and nothing else, before two minutes or after',!/from other teams/.test(soon+t)&&told.notConfirmedCount===null&&told.notConfirmed===null&&!new RegExp(NAMES['0012']+'[^\\n]*(settled|confirmed)').test(all),soon+' // '+t+' '+JSON.stringify(told));
+   await d.show();const end=await itself(d,/not changed/);await look();await sleep(400);prove('Back on the page it settles by itself',/not changed/.test(end),end);}],
+ ['a raised maximum isn’t confirmed, and the page is reloaded',async()=>{const l=live().find(l=>(!FAA||books(mfl,l.leader,clock.at).spare>6000)&&clock.at<l.since+l.clock-HOUR);if(!l)return prove('Raise not confirmed, then a reload',false,'nobody could raise');const d=D(l.leader),amount=l.max+3000;mfl.next('never');const r=await act(d,'bid',l.player,amount);prove('A raise that never arrived: “not confirmed”',/not confirmed/i.test(words(r)),words(r));await d.page.reload();if(!FAA)await d.page.click('[data-fk="lr-event:era"]');await d.page.waitForSelector('.lr-waiting');prove('After a reload it is still there, and no amount was kept in the browser',!(await d.page.evaluate(()=>JSON.stringify({...localStorage}))).includes(String(amount)));const t=await itself(d,ON_MFL),now=await readRoom(d),shown=now.maximums.find(m=>m[0]===l.player)?.[1];prove('Nobody can say whether a raise arrived: the page says so, never “confirmed”, and shows the maximum MFL has',ON_MFL.test(t)&&(shown===undefined||shown===mfl.truth.lots.get(l.player).max),t+' shown '+shown+' MFL '+JSON.stringify(mfl.truth.lots.get(l.player))+' odd rows '+JSON.stringify(now.odd));}],
  ['two devices for one team press at the same moment',async()=>{const d=D('0003'),e=await st.open('0003',{width:375}),a=target('0003'),b=target('0003'),n=st.sends.length;if(b.player===a.player)b.player=live().find(l=>l.player!==a.player&&l.leader!=='0003').player,b.amount=mfl.truth.lots.get(b.player).max+2000;const [x,y]=await Promise.all([act(d,'bid',a.player,a.amount,{many:true,others:true}),act(e,'bid',b.player,b.amount,{many:true,others:true})]),went=st.sends.slice(n).filter(s=>s.team==='0003');
    prove('Two devices at once: each was told the truth',went.length>=1&&[[x,a],[y,b]].every(([r,w])=>{const at=went.some(s=>s.player===w.player);return at?/Practice: (Leading|Outbid)/.test(words(r)):!/Practice: (Leading|Outbid)/.test(words(r));}),words(x)+' // '+words(y));
    mfl.next('never');const c=target('0003');await act(d,'bid',c.player,c.amount);const f=target('0003'),z=await act(e,'bid',f.player,f.amount);prove('One device has something unsettled: the other sees it and can’t bid',/isn’t confirmed/.test(words(z))&&await e.page.locator('.lr-waiting').count()===1,words(z));const t=await until(e,/not changed/);prove('The other device can check it for both',/not changed/.test(t),t);await look();await sleep(600);await look();prove('…and the first one follows',await d.page.locator('.lr-waiting').count()===0,await rail(d));
@@ -133,7 +144,7 @@ const steps=[];if(!FAA)for(let h=2;h<72;h+=3)steps.push(opens+h*HOUR+7*MIN);else
 try{
  for(const t of steps){
   await moveTo(Math.max(t,clock.at));hour++;const [name,run]=TROUBLE[0]&&(hour===1||hour>2)?TROUBLE.shift():[null,null];
-  if(run){console.log('\n'+new Date(clock.at-4*HOUR).toISOString().slice(5,16)+'  '+name);await settle();try{await run();}catch(e){prove(name,false,e.message);await Promise.all(all().map(d=>shut(d.page).catch(()=>{})));}await settle();}
+  if(run){console.log('\n'+new Date(clock.at-4*HOUR).toISOString().slice(5,16)+'  '+name);await settle();await caught();try{await run();}catch(e){prove(name,false,e.message);await Promise.all(all().map(d=>shut(d.page).catch(()=>{})));}await settle();}
   if(hour===1)continue;
   await Promise.all(all().map(d=>owner(d).catch(e=>must(false,d.team+' at hour '+hour+': '+e.message.split('\n')[0]))));await moveTo(clock.at+MIN);await Promise.all(all().map(d=>owner(d).catch(e=>must(false,d.team+' at hour '+hour+': '+e.message.split('\n')[0]))));
   outside('hour '+hour);if(hour%8===0){await compare('step '+hour);compared++;console.log('  step '+hour+' compared: '+winsIn(mfl).length+' won, '+posts().length+' requests');
@@ -157,6 +168,7 @@ try{
  const left=await st.sql("SELECT COUNT(*) n FROM room_requests WHERE step IN ('checking','sending','not_confirmed')");prove('Nothing is left unsettled',left[0].n===0,left[0].n);
  const amounts=await st.sql('SELECT * FROM room_requests');prove('No amount is saved with any request',!amounts.some(r=>Object.values(r).some(v=>typeof v==='string'&&/^\d{4,6}000$/.test(v)&&!/^9\d{4}$/.test(v))));
  prove('The pages had no errors and asked only this Mac',!st.odd.length&&!st.outside.length,[...st.odd,...st.outside].slice(0,5));
+ console.log('Why a page said no: '+JSON.stringify(reasons));
  console.log('\n'+JSON.stringify({event:EVENT,seed,minutes:Math.round((Date.now()-began)/6000)/10,pageRequests:st.log.length,pressed:posts().length,sends:st.sends.length,...tally,wins:wins.length,compared:compared+1,checks,failed:failed.length,roster:TEAMS.map(t=>books(mfl,t,clock.at).size)}));
 }finally{await st.close();}
 if(failed.length){console.log('\nFAILED\n'+[...new Set(failed)].slice(0,40).join('\n'));process.exitCode=1;}

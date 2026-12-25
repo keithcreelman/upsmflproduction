@@ -7,7 +7,7 @@ import path from 'node:path';
 import {APP} from './lib/files.mjs';
 import {createFeed,waitFor,LOST,GONE_AFTER} from '../src/live_rooms/server_feed.js';
 import {ROOMS_SERVER} from '../src/live_rooms/connection.js';
-import {auctionFrom,mostOn} from '../src/live_rooms/auction_model.js';
+import {auctionFrom,mostOn,whyNotBid,whyNotNominate} from '../src/live_rooms/auction_model.js';
 import {LEADS_COUNT_TOWARD_LIMIT} from '../src/live_rooms/rules.js';
 import {SENDS_ENABLED} from '../src/live/actions.js';
 import relay from '../hosted-live/read_relay.js';
@@ -76,7 +76,37 @@ test('the commissioner’s page never holds another team’s request, only how m
  const theirs={id:'request-9999',kind:'bid',team:'0005',target:'90077',player:'90077',step:'not_confirmed',why:'x',code:'unclear',done:false,madeAt:NOON,byCommissioner:false};
  const s=pretend({mine:{team:'0008',waiting:[theirs],commissioner:{problems:['p'],notConfirmedCount:2,notConfirmed:[{team:'0005',player:'90077',kind:'bid',sentAt:NOON}]}}}),f=feedOf(s);await f.look();
  assert.deepEqual(f.desk.waiting('0008'),[]);assert.deepEqual(f.desk.holds('0008'),[]);assert.equal(f.desk.moneyKnown('0008'),true);assert.doesNotMatch(JSON.stringify(f.own('0008')),/90077|0005|commissioner|problems/);assert.equal(f.own('0008').othersUnsettled,2);
- s.mine.commissioner={problems:[],notConfirmedCount:0,notConfirmed:null};await f.readOwn();assert.equal(f.own('0008').othersUnsettled,0);delete s.mine.commissioner;await f.readOwn();assert.equal(f.own('0008').othersUnsettled,null);
+ s.mine.commissioner={problems:[],notConfirmedCount:0,notConfirmed:null};await f.readOwn();assert.equal(f.own('0008').othersUnsettled,0);s.mine.commissioner={problems:[],notConfirmedCount:null,notConfirmed:null};await f.readOwn();assert.equal(f.own('0008').othersUnsettled,null,'an open auction has no count, and that is never 0');delete s.mine.commissioner;await f.readOwn();assert.equal(f.own('0008').othersUnsettled,null);
+});
+test('an end that “not changed” would tell wrongly has its own words: another selection at that pick, and a raise nobody can tell about',async()=>{
+ for(const step of ['refused','not_made']){const s=pretend(),f=feedOf(s,{id:'draft'});await f.look();s.onPost=b=>({status:200,body:{ok:true,request:s.receipt(b,{step,code:'other_pick',why:'MFL recorded another selection at that pick, so this one wasn’t made. Look at the board.'})}});
+  const r=await f.desk.submit({id:'request-0001',kind:'pick',team:'0001',target:'2.07',player:'90050'});assert.deepEqual([r.word,r.named,r.done],['Another selection recorded',true,true]);assert.match(r.why,/another selection at that pick/);assert.doesNotMatch(r.word+r.why,/not changed/i);assert.deepEqual(f.desk.ahead('0001'),[]);}
+ const s=pretend(),f=feedOf(s);await f.look();s.onPost=b=>({status:200,body:{ok:true,request:s.receipt(b,{step:'not_made',code:'raise_moot',why:'x'})}});const r=await f.desk.submit(REQ(1));assert.equal(r.word,'That raise no longer matters');assert.match(r.why,/can’t tell whether MFL took it/);assert.doesNotMatch(r.word+r.why,/not changed|confirmed/i);
+ const plain=pretend(),g=feedOf(plain);await g.look();plain.onPost=b=>({status:200,body:{ok:true,request:plain.receipt(b,{step:'refused',code:'mfl_refused',why:'MFL didn’t accept it.'})}});assert.deepEqual([(await g.desk.submit(REQ(1))).word,(await g.desk.submit(REQ(2))).named],['Not changed',false]);
+});
+test('after the owner acts only the own view is read: the board keeps its own time, and what is in but not on it yet is known until it is',async()=>{
+ mock.timers.enable({apis:['setInterval','setTimeout']});
+ try{const s=pretend(),f=feedOf(s),boards=()=>s.asked.filter(x=>/board/.test(x[1])).length,own=()=>s.asked.filter(x=>/mine/.test(x[1])).length,run=async sec=>{for(let i=0;i<sec;i++){s.now+=1000;mock.timers.tick(1000);await settle();await settle();}};
+  f.watch(()=>true);await idle();await run(10);const [b,o]=[boards(),own()];s.onPost=x=>({status:200,body:{ok:true,request:s.receipt(x)}});s.mine.maximums={90001:7000};
+  const r=await f.desk.submit(REQ(1));assert.deepEqual([r.step,r.status],['confirmed','Leading']);assert.deepEqual([boards()-b,own()-o],[0,1]);assert.deepEqual(f.desk.ahead('0001').map(x=>[x.kind,x.target]),[['bid','90001']]);assert.deepEqual(f.desk.ahead('0002'),[]);
+  await run(31);assert.equal(boards(),b,'not a second before its own time');await run(2);assert.equal(boards(),b+1);assert.deepEqual(f.desk.ahead('0001'),[],'the board has been read since');f.stop();
+ }finally{mock.timers.reset();}
+});
+test('the board’s own look at the same moment as a press: the receipt waits for the newest own view, never “Outbid” from the old one',async()=>{
+ const s=pretend(),f=feedOf(s);await f.look();const real=s.ask,held=[];let n=0;s.ask=async(...x)=>{if(!/mine$/.test(x[1]))return real(...x);const turn=++n,a=structuredClone(await real(...x));await new Promise(ok=>held.push([turn,ok]));return a;};
+ s.onPost=b=>{s.mine.maximums={90001:7000};return {status:200,body:{ok:true,request:s.receipt(b)}};};const press=f.desk.submit(REQ(1));await idle();const second=f.readOwn();await idle();assert.equal(held.length,2);
+ held[0][1]();await idle();let done=false;press.then(()=>{done=true;});await idle();assert.equal(done,false,'the first answer was overtaken');held[1][1]();await second;assert.equal((await press).status,'Leading');
+});
+test('a bid the board hasn’t caught up with: the owner sees where the team stands, the money is held, and the nomination is used',()=>{
+ const who=new Map(['90001','90002','90003','90004'].map(id=>[id,{name:'P',pos:'WR'}])),board={event:EVENT,records:[nominated('90001','0002'),nominated('90002','0003'),nominated('90004','0001')],teams:TEAMS.map(t=>teamRow(t)),teamsReadAt:NOON};
+ const at=(maximums,more={})=>auctionFrom({board,own:{team:'0001',maximumsRead:true,maximums,yourPushes:[]},team:'0001',now:NOON,who,...more}),st=(r,id)=>r.status(r.board.byPlayer.get(id));
+ const bid=at({90001:7000,90004:2000});assert.equal(st(bid,'90001'),'Leading');assert.equal(bid.early.get('90001').kind,'bid');assert.equal(bid.me.stand.available,300000-90000-9000);assert.equal(whyNotBid(bid,{replay:{faa:{cuts:[]}},player:'90001',amount:7000,who}).least,8000,'a raise goes from the own maximum, not from the old price');
+ const lost=at({90004:2000},{ahead:[{kind:'bid',target:'90001',at:NOON}]});assert.equal(st(lost,'90001'),'Outbid');assert.equal(lost.me.stand.available,300000-90000-2000);
+ const named=at({90003:5000,90004:2000}),before=at({90004:2000});assert.equal(named.me.used,before.me.used+1);assert.equal(named.early.get('90003').kind,'nominate');assert.match(whyNotNominate({...named,me:{...named.me,left:1}},{replay:{faa:{cuts:[]}},player:'90003',who}),/hasn’t caught up/);
+ assert.equal(at({90003:5000,90004:2000},{ahead:[{kind:'nominate',target:'90003',at:NOON}]}).me.used,before.me.used+1,'counted once');
+ // the own page has lost a player the board still gives this team: known only when the page is the newer of the two
+ const older=at({});assert.equal(older.me.stand.available,null);const newer=at({},{newer:true});assert.equal(newer.me.stand.available,300000-90000);assert.equal(st(newer,'90004'),'Outbid');assert.equal(at({},{newer:true,own:{team:'0001',maximumsRead:false,maximums:null,yourPushes:[]}}).me.stand.available,null);
+ assert.equal(auctionFrom({board,own:null,team:'0002',now:NOON,who}).early.size,0);
 });
 test('a private view shows only on its own team’s page, and is gone when the sign-in is',async()=>{
  const s=pretend({mine:{maximums:{90001:25000}}}),f=feedOf(s);await f.look();assert.equal(f.own('0001').maximums[90001],25000);assert.equal(f.own('0002'),null);
@@ -95,7 +125,7 @@ test('the server says when to ask again: its usual time, or sooner for a page wi
  // each thing that counts as close, through a page that is open: how long until its second look at the board
  const second=async(over,act=()=>{})=>{mock.timers.enable({apis:['setInterval','setTimeout']});try{const s=pretend(over);s.again=()=>t;s.onReceipt=()=>({status:404,body:null});const f=feedOf(s);await act(f,s);f.watch(()=>true);await idle();const n=()=>s.asked.filter(x=>/board/.test(x[1])).length;let sec=0;while(n()<2&&sec<100){sec++;s.now+=1000;mock.timers.tick(1000);await settle();await settle();}f.stop();return sec;}finally{mock.timers.reset();}};
  assert.equal(await second(),39);assert.equal(await second({mine:{team:'0003'}}),19);assert.equal(await second({mine:{yourPushes:['1|B|0002|14085|5000']}}),19);assert.equal(await second({mine:{yourPushes:['1|B|0002|99999|5000']}}),39);
- assert.equal(await second({},f=>f.watching('14085')),19);assert.equal(await second({mine:{waiting:[{id:'request-0009',kind:'bid',team:'0001',target:'90001',step:'not_confirmed',done:false}]}}),19);
+ assert.equal(await second({},f=>f.watching('14085')),19);assert.equal(await second({mine:{waiting:[{id:'request-0009',kind:'bid',team:'0001',target:'90001',step:'not_confirmed',done:false}]}}),39,'an open request is no reason to ask for the board sooner');
 });
 test('no answer: 40 seconds, then 80, 160 and 5 minutes; back on the server’s own time at the first good one, with the last board kept',async()=>{
  mock.timers.enable({apis:['setInterval','setTimeout']});

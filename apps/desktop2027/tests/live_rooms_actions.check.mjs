@@ -54,6 +54,13 @@ test('a full roster, spots that are spoken for, and a bid that could make 36 pla
  const leading=n=>standing({roster:TEAM,adjustments:0,leading:[{price:1000,pos:'PN'},...Array.from({length:n-1},()=>({price:1000,pos:'WR'}))]});
  assert.equal(mostFor(leading(18),{pos:'DB'}).code,null);const m=mostFor(leading(19),{pos:'DB'});assert.deepEqual([m.code,m.most],['over_if_all_won',0]);assert.match(m.why,/you’d have 36 players\. The most is 35/);assert.equal(mostFor(leading(19),{pos:'WR',leads:true,current:1000}).code,null);
 });
+test('the lineup check counts everyone a team leads, as the 35 does: 30 players, no quarterback, leading on 4 receivers, and a 5th bid is refused',()=>{
+ // 30 players with every spot but a quarterback's: RB 6, WR 6, TE 3, PK 1, PN 1, DL 5, LB 4, DB 4. A lineup needs one QB
+ const thirty=[...many(6,'RB',1000),...many(6,'WR',1000),...many(3,'TE',1000),P('PK',1000),P('PN',1000),...many(5,'DL',1000),...many(4,'LB',1000),...many(4,'DB',1000)],leads=n=>standing({roster:thirty,adjustments:0,leading:Array.from({length:n},()=>({price:1000,pos:'WR'}))});
+ assert.equal(leads(4).size,30);const no=mostFor(leads(4),{pos:'WR'});assert.deepEqual([no.code,no.most],['spots_needed',0]);assert.match(no.why,/everyone you lead.*no room left under 35 players for 1 QB/);
+ assert.equal(mostFor(leads(4),{pos:'QB'}).code,null,'the quarterback himself is allowed');assert.equal(mostFor(leads(3),{pos:'WR'}).code,null,'with 3 there is still a spot for him');assert.equal(mostFor(leads(4),{pos:'WR',leads:true,current:1000}).code,null,'a raise adds nobody');
+ const has=standing({roster:thirty,adjustments:0,leading:[{price:1000,pos:'QB'},...Array.from({length:3},()=>({price:1000,pos:'WR'}))]});assert.equal(mostFor(has,{pos:'WR'}).code,null,'a quarterback it leads for fills the spot');
+});
 
 // ---------- one request ----------
 const REQ={id:'request-0001',kind:'bid',team:'0001',target:'99',amount:7000};
