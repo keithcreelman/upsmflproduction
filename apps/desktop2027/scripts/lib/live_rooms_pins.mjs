@@ -21,3 +21,11 @@ export const REPLAY_DAYS=Object.freeze([
  ['2026-08-04','f6e287d334297db515f8dac2752d4f135364a468f72c800fdda8449087482536','94a181342bbef96fc30da5fd914fa24c3c8f051f40f56ba7bf2f6a896aa23e35'],
  ['2026-08-05','b7d347c181f62b085a3bb8b2d728710aab0d3e8a2a3e89243fa423d564e3a9c8','4214aea969a2731df5cd5457b0c65b3a645d5d3d32dc3c75418efbaa77486cf9'],
 ].map(Object.freeze));
+// When each morning's read was saved. A change it shows happened after the read before it and no later than this.
+export const REPLAY_SAVED=Object.freeze({
+ '2026-07-25':'2026-07-25T10:39:49Z','2026-07-26':'2026-07-26T10:48:17Z','2026-07-27':'2026-07-27T12:33:27Z','2026-07-28':'2026-07-28T11:24:24Z','2026-07-29':'2026-07-29T11:30:38Z','2026-07-30':'2026-07-30T11:16:44Z',
+ '2026-07-31':'2026-07-31T11:32:49Z','2026-08-01':'2026-08-01T10:44:58Z','2026-08-02':'2026-08-02T10:45:45Z','2026-08-03':'2026-08-03T12:33:14Z','2026-08-04':'2026-08-04T11:30:39Z','2026-08-05':'2026-08-05T11:26:04Z'});
+// The league's own list of contracts as they were submitted, each to the second.
+export const REPLAY_CONTRACTS=Object.freeze({path:'site/rosters/contract_submissions/contract_activity_2026.json',sha256:'04a682fc7d1137548fde40032b58571fc5f6e6bb5571043ff2ed3ae6e771948a'});
+// On August 2 MFL showed four salaries wrongly. All were right again by the time the commissioner noted it, at 1:57 PM Eastern; the minute of the repair isn't on record.
+export const REPLAY_REPAIR=Object.freeze({seen:'2026-08-03',by:'2026-08-02T17:57:33Z',players:Object.freeze(['13116','13593','14073','14777'])});

@@ -29,7 +29,7 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
   browser=await tools.pw.chromium.launch();
   await Promise.all([[1440,'light'],[375,'dark'],[320,'light']].map(async([w,theme])=>{
    const p=await open(w,'auctions/room',theme);await p.selectOption('#lr-day',{index:3});for(const v of ['open','results','activity']){await p.click('[data-fk="lr-view:'+v+'"]');await look(p,v);}
-   // Aug 2, 2026, 8 AM: two teams over by that morning's salaries and one that would be if it won everyone it leads. Nothing here says so about another team
+   // Aug 2, 2026, 8 AM: MFL showed four salaries wrongly that morning, so three teams' own room is a range. Nothing here says so about another team
    const late=await p.locator('#lr-day option').evaluateAll(l=>l.find(o=>Number(o.value)===Date.UTC(2026,7,2,12))?.value);assert.ok(late);await p.selectOption('#lr-day',late);await p.click('[data-fk="lr-view:open"]');await look(p,'late in the auction');
    // No team's money but its own (AV1-Q2): the league-wide table has only what everyone can see. A team over the cap reads it in its own maximum, below.
    const teams=await p.locator('.ar-track').innerText();assert.doesNotMatch(teams,/300,000|Room left|over the cap|salary/i);assert.doesNotMatch(teams,/Not valid/i,'the 2026 record never calls a real team’s auction not valid');

@@ -34,8 +34,8 @@ import {NominatePage,poolState} from './auction_pool.js';
 import {createReplay,createLive,endedAs,lookOnReturn,behindLine,othersLine,aheadLine,sentHere,dayJumps,spanText,when,choice,pick,privatePlan,finalStep,refuse,requestId,speak,STALE,staleLine,connectionButton,practiceTag,settleButtons} from './room_kit.js';
 
 const fname=id=>franchiseById(id).name,team=id=>FranchiseCell({franchise:franchiseById(id)}),muted=t=>h('span',{class:'muted'},t);
-/** The 2026 record read salaries once a morning, some moved for a single day, and nobody has checked them against MFL's own. The room server's figures are its own check. */
-const COPY='that morning’s salary copy, not checked against MFL';
+/** The 2026 record's salaries come from one read a morning and the league's own contract times, and nobody has checked them against MFL's own. The room server's figures are its own check. */
+const COPY='the 2026 record’s salaries, not checked against MFL';
 const say=why=>typeof why==='string'?why:why.why+(why.code==='over_cap'&&!LIVE?' That’s by '+COPY+'.':'')+(isAmount(why.most)?' The most is '+moneyExact(why.most)+'.':isAmount(why.least)?' The least is '+moneyExact(why.least)+'.':'');
 const STATUS={Leading:['auctionPosition','leading'],Outbid:['auctionPosition','outbid'],Won:['auctionPosition','won'],'Not won':['auctionPosition','notWon']};
 const StatusLabel=s=>s==='Not valid'?h('span',null,Label({family:'auctionPosition',value:'won'}),h('small',{class:'lr-sub'},'Doesn’t count: past '+AUCTION_RULES.faa.rosterMost+' players')):s===WAITING?Label({family:'auctionSubmission',value:'notConfirmed'}):s?Label({family:STATUS[s][0],value:STATUS[s][1]}):muted('No bid');

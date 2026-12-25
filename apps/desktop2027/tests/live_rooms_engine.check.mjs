@@ -7,6 +7,7 @@ import {readRoomsSources,roomsFrom,rostersOf,roomsModule} from '../scripts/lib/l
 import {ROOMS_REPLAY} from '../src/data/live_rooms_replay.js';
 import {readAuction,boardFor,statusFor,withPage,inOrder,nominationsIn} from '../src/live_rooms/auction_engine.js';
 import {readDraft,eligible,contractFor,untilNext} from '../src/live_rooms/draft_engine.js';
+import {REPLAY_SAVED} from '../scripts/lib/live_rooms_pins.mjs';
 import {auctionEvent,recordsUntil,rostersAt,names,cutBlock,replayClock,nextMoment} from '../src/live_rooms/replay.js';
 import {nominationWindow,windowKey,easternTime} from '../src/live_rooms/rules.js';
 const RAW=readRoomsSources(APP),ROOMS=roomsFrom(RAW),LOG=RAW.transactions.transactions.transaction,who=names(ROOMS);
@@ -47,7 +48,7 @@ test('rosters and money during the auction match MFL’s own read every morning,
  for(const d of RAW.days){
   const real=rostersOf(d.rosters),totals=new Map(d.standings.leagueStandings.franchise.map(f=>[f.id,Number(f.salary.replace(/[$,]/g,''))])),noon=Date.parse(d.day+'T10:30:00Z');
   // MFL's read was made at a moment that morning between 6:30 and 8:35 Eastern; one moment in it must match every roster and every total.
-  const moments=[noon,...ROOMS.events.faa.rows.filter(r=>r[1]==='W'&&r[0]*1000>noon&&r[0]*1000<noon+125*60000).map(r=>r[0]*1000)];
+  const moments=[noon,Date.parse(REPLAY_SAVED[d.day]),...ROOMS.events.faa.rows.filter(r=>r[1]==='W'&&r[0]*1000>noon&&r[0]*1000<noon+125*60000).map(r=>r[0]*1000)];
   const match=moments.some(at=>{const s=rostersAt(ROOMS,at,who),mine=new Map(s.players.map(p=>[p.playerId,p])),sum={};
    if(mine.size!==real.size||[...real].some(([id,p])=>mine.get(id)?.team!==p.franchiseId||mine.get(id).status!==p.status))return false;
    for(const p of s.players)if(p.status!=='TAXI_SQUAD')sum[p.team]=(sum[p.team]??0)+p.salary*(p.status==='INJURED_RESERVE'?.5:1);

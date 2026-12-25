@@ -30,16 +30,27 @@ function assemble({event,records,team,now,holds,mine,touched=new Set(),past=new 
  });
  return {event,rules,now,live,board,window,teams,me:teams.find(t=>t.team===team)??null,mine,touched,records,status:p=>past.has(p.playerId)&&p.wonBy===team?'Not valid':statusFor(p,team),full,past,salaryOf};
 }
+/**
+ * What the 2026 record can't time to the minute at `now`: a salary or a team's adjustments that changed somewhere between two reads. Until the later one that figure is
+ * unknown, never a guess, and this team's money is worked out both ways: with the higher figures and with the lower. → {high, low, facts} or null when all of it is known.
+ */
+function unsureAt(replay,money,now,{team,skip}){
+ const s=now/1000,on=l=>(l??[]).filter(([from,to])=>s>=from&&s<to),byId=new Map(money.players.map(p=>[p.playerId,p])),pay=on(replay.faa.unsure?.salaries).filter(([,,id])=>byId.has(id)&&!skip(id)),added=on(replay.faa.unsure?.adjustments);if(!pay.length&&!added.length)return null;
+ const as=i=>({players:money.players.map(p=>{const u=pay.find(x=>x[2]===p.playerId);return u?{...p,salary:i===null?null:u[i]}:p;}),adjustments:{...money.adjustments,...Object.fromEntries(added.map(u=>[u[2],i===null?null:u[i]]))}});
+ const low=as(3),high=as(4),mine=pay.filter(([,,id])=>byId.get(id).team===team&&byId.get(id).status!=='TAXI_SQUAD'),own=added.filter(([,,f])=>f===team);Object.assign(money,as(null));
+ return mine.length||own.length?{low,high,facts:{players:mine.map(u=>u[2]),adjusted:own.length>0,from:Math.min(...[...mine,...own].map(u=>u[0]))*1000,to:Math.max(...[...mine,...own].map(u=>u[1]))*1000}}:null;
+}
 /** holds: what this team's own requests hold until they are answered (requests.js). They count against its money, its spots and its nominations.
  *  past: wins that took a team past the roster limit. They are never "Won". MFL's record has them until the commissioner settles it, so one rule for
  *  every total: the salary, the roster spot and the Won total all count them, and each says how many aren't valid. practiced: the players and teams whose rows aren't what 2026 recorded. */
 export function auctionAt({replay,id,team,now,bids=[],years=new Map(),who,holds=[]}){
  const event=auctionEvent(replay,id),{records,touched,mine}=withPractice(replay.events[id].rows,{team,bids,event,now}),money=id==='faa'?rostersAt(replay,now,who,{records,touched}):null;
- if(money)money.players=money.players.map(p=>years.has(p.playerId)&&p.team===team?{...p,salary:years.get(p.playerId)[0]}:p);
+ const open=money?unsureAt(replay,money,now,{team,skip:p=>touched.has(p)||years.has(p)}):null;
+ const dressed=players=>players.map(p=>years.has(p.playerId)&&p.team===team?{...p,salary:years.get(p.playerId)[0]}:p).map(p=>later.has(p.playerId)&&p.team===team?{...p,salary:p.salary===null||!Number.isFinite(later.get(p.playerId))?null:Math.max(p.salary,later.get(p.playerId))}:p);
  const later=new Map(holds.filter(x=>x.kind==='years').map(x=>[x.playerId,x.schedule?.[0]]));
- if(money&&later.size)money.players=money.players.map(p=>later.has(p.playerId)&&p.team===team?{...p,salary:p.salary===null||!Number.isFinite(later.get(p.playerId))?null:Math.max(p.salary,later.get(p.playerId))}:p);
- const past=money?.past??new Set(),room=assemble({event,records,team,now,holds,mine,touched,past,stand:(f,board,sent)=>money?teamAt(money,board,f,{who,maxima:f===team?mine:new Map(),holds:sent}):null,salaryOf:player=>money?.players.find(p=>p.playerId===player)?.salary??null});
- room.unpriced=(money?.players??[]).filter(p=>p.team===team&&p.status!=='TAXI_SQUAD'&&!Number.isFinite(p.salary)).map(p=>p.playerId);   // named wherever a figure is missing because of them
+ for(const m of [money,open?.high,open?.low])if(m)m.players=dressed(m.players);
+ let range=null;const past=money?.past??new Set(),room=assemble({event,records,team,now,holds,mine,touched,past,stand:(f,board,sent)=>{if(!money)return null;const more={who,maxima:f===team?mine:new Map(),holds:sent};if(f===team&&open)range={...open.facts,high:teamAt(open.high,board,f,more),low:teamAt(open.low,board,f,more)};return teamAt(money,board,f,more);},salaryOf:player=>money?.players.find(p=>p.playerId===player)?.salary??null});
+ room.unpriced=(money?.players??[]).filter(p=>p.team===team&&p.status!=='TAXI_SQUAD'&&!Number.isFinite(p.salary)&&!range?.players.includes(p.playerId)).map(p=>p.playerId);room.range=range;   // named wherever a figure is missing because of them
  let told=null;
  /** Worked out the first time it is asked for: a player with a practice bid, practice years or a
   *  request on its way (it holds money and a spot even if it never arrives), a win only practice
@@ -92,11 +103,24 @@ const missingSalary=(room,who)=>{const names=(room.unpriced??[]).map(id=>who.get
  *  to: a larger roster the owner is thinking about. Never given for the maximum itself, only for the what-if inside its details. */
 export function mostOn(room,player,who,to){
  if(room.event.id==='era'||!room.me)return null;if(!room.me.stand)return {known:false,code:'unknown',why:'Your room can’t be confirmed right now.',warn:null};
+ if(room.range)return between(room,mostWith(room,room.range.high,player,who,to),mostWith(room,room.range.low,player,who,to),who);
  if(room.me.stand.salary===null)return {known:false,code:'unknown',why:missingSalary(room,who),warn:null};
- const held=room.mine.get(player),p=room.board.byPlayer.get(player),leads=!!p&&p.wonAt===null&&room.status(p)==='Leading',most=mostFor(room.me.stand,{pos:who.get(player)?.pos??null,leads,current:leads?held?.leading?held.max:p.price:0,to});
- const no=leads&&most.known&&!most.code?noRaise(room.me.stand,room.rules):null;
+ return mostWith(room,room.me.stand,player,who,to);
+}
+function mostWith(room,stand,player,who,to){
+ const held=room.mine.get(player),p=room.board.byPlayer.get(player),leads=!!p&&p.wonAt===null&&room.status(p)==='Leading',most=mostFor(stand,{pos:who.get(player)?.pos??null,leads,current:leads?held?.leading?held.max:p.price:0,to});
+ const no=leads&&most.known&&!most.code?noRaise(stand,room.rules):null;
  return no?{...most,...no,most:0,keep:null,reserve:null,warn:null}:most;
 }
+const usd=n=>'$'+n.toLocaleString('en-US'),at=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+/** least: with the higher figures. most: with the lower. A refusal that holds both ways is certain; anything else is a range, never one figure. */
+function between(room,least,most,who){
+ if(!most.known||most.code)return most.code==='over_cap'?{...most,why:'You’re over the cap.'}:most;if(!least.code&&least.most===most.most)return least;
+ const r=room.range,what=[...r.players.map(id=>(who.get(id)?.name??'A player')+'’s salary'),...r.adjusted?['Your adjustments']:[]],low=least.code?0:least.most;
+ return {known:false,code:'unsure',low,high:most.most,warn:null,why:'Not certain at this moment: between '+usd(low)+' and '+usd(most.most)+'. '+what.join(' and ')+' changed between '+at(r.from)+' and '+at(r.to)+' ET, and the 2026 record doesn’t say when.'};
+}
+/** Why an amount can't be cleared when the maximum isn't one known figure, or null. Within the lower end of a range it is certain. */
+const notCleared=(most,amount)=>!most||most.known||most.code==='unsure'&&amount<=most.low?null:most.why;
 const K=n=>n%1000===0;
 /** Why this bid can't be made, or null. amount is the team's own maximum. */
 export function whyNotBid(room,{replay,player,amount,who}){
@@ -107,8 +131,8 @@ export function whyNotBid(room,{replay,player,amount,who}){
  if(!Number.isInteger(amount)||!K(amount))return 'Use whole thousands.';
  const held=room.mine.get(player),leads=room.status(p)==='Leading',least=leads&&held?held.max+room.rules.increment:p.price+room.rules.increment;
  if(amount<least)return {why:leads&&held?'You already lead. A new maximum has to be higher than yours now.':'It has to be at least one step over the price now.',least};
- const most=mostOn(room,player,who);
- if(most&&!most.known)return most.why;if(most?.code)return most.why;if(most&&amount>most.most)return {why:'That’s more than you can bid on him.',most:most.most};
+ const most=mostOn(room,player,who),open=notCleared(most,amount);if(open)return open;
+ if(most?.known&&most.code)return most.why;if(most?.known&&amount>most.most)return {why:'That’s more than you can bid on him.',most:most.most};
  return null;
 }
 /** Why this player can't be nominated now, or null. */
@@ -122,7 +146,7 @@ export function whyNotNominate(room,{replay,player,who,amount=null}){
   const p=room.board.byPlayer.get(player);if(p?.wonAt)return 'He’s been won.';if(p&&p.state!=='no_result')return 'He’s already nominated.';
   const cut=faa?cutBlock(replay,room.me.team,player):{ok:true};if(!cut.ok)return cut.why.replace('bid on him','nominate him or bid on him').replace('before you bid','before you nominate him');
   if(amount!==null&&(!Number.isInteger(amount)||!K(amount)||amount<room.rules.opening))return 'Use whole thousands.';
-  const most=mostOn(room,player,who);if(most&&!most.known)return most.why;if(most?.code)return most.why;if(most&&(amount??room.rules.opening)>most.most)return {why:'That’s more than you can bid on him.',most:most.most};
+  const most=mostOn(room,player,who),open=notCleared(most,amount??room.rules.opening);if(open)return open;if(most?.known&&most.code)return most.why;if(most?.known&&(amount??room.rules.opening)>most.most)return {why:'That’s more than you can bid on him.',most:most.most};
  }
  return null;
 }

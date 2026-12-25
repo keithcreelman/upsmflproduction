@@ -108,3 +108,38 @@ test('the words beside this team’s leading bids follow where the amounts came 
  assert.match(heldBasis(5,5,false,'2026'),/at the price everyone can see: the 2026 record has no private maximums$/);assert.match(heldBasis(5,0,true,'2027'),/at your own maximums$/);assert.match(heldBasis(6,5,false,'2026'),/where they’re known; 5 at the price/);assert.match(heldBasis(2,2,true,'2027'),/couldn’t be read/);
  assert.deepEqual(leadsHeld(at('era','2026-05-27T00:00:00Z')),{on:2,atPrice:2,total:5000});
 });
+
+// ---------- the 2026 salaries, each change at its own time ----------
+const mostThen=(team,name,t)=>{const id=idOf(name);return mostOn(auctionAt({replay:ROOMS,id:'faa',team,now:Date.parse(t),who:WHO}),id,WHO);};
+test('Malik Willis, July 29: the room follows Nico Collins’s new contract from the second it was made, so the winning team’s bids were within its maximum',()=>{
+ const id=idOf('Malik Willis'),bids=ROOMS.events.faa.rows.filter(r=>r[2]==='0002'&&r[3]===id&&r[1]==='B');assert.ok(bids.some(b=>b[4]===37000));
+ for(const b of bids){const room=auctionAt({replay:ROOMS,id:'faa',team:'0002',now:b[0]*1000-1000,who:WHO}),most=mostOn(room,id,WHO);if(b[4]<35000)continue;assert.equal(most.known,true);assert.ok(b[4]<=most.most,b[4]+' of '+most.most);}
+ const before=mostThen('0002','Malik Willis','2026-07-29T15:05:33Z'),after=mostThen('0002','Malik Willis','2026-07-29T15:05:35Z');assert.equal(after.most-before.most,11000);
+});
+test('every 2026 contract that changed a salary takes effect at its own recorded second, not the next morning',()=>{
+ const room=(team,t)=>auctionAt({replay:ROOMS,id:'faa',team,now:t*1000,who:WHO}).me.stand.available,timed=[['Jordan Love','0002',21000,11000,'2026-07-26T21:04:45Z'],['Josh Jacobs','0005',30000,18000,'2026-07-26T20:48:04Z'],['Patrick Mahomes','0003',48000,28000,'2026-07-27T15:11:42Z'],
+  ['Joe Burrow','0009',58000,28000,'2026-07-28T02:17:03Z'],['Jaxon Smith-Njigba','0009',14000,1000,'2026-07-28T02:51:06Z'],['Puka Nacua','0008',22000,9000,'2026-07-27T22:34:36Z'],['Lamar Jackson','0007',62000,38000,'2026-07-28T21:39:00Z'],['Nico Collins','0002',30000,19000,'2026-07-29T15:05:34Z'],['Tyreek Hill','0004',2000,4000,'2026-08-05T00:19:02Z']];
+ for(const [name,team,was,now,iso] of timed){
+  const t=Date.parse(iso)/1000,row=ROOMS.faa.salaries.find(s=>s[1]===idOf(name)&&Math.abs(s[0]-t)<=1);assert.ok(row,name);assert.equal(row[2],now,name);assert.equal(room(team,row[0])-room(team,row[0]-1),was-now,name);
+ }
+ // Every change is one of these, or is said to be uncertain. None is left at a morning read's time as if that were when it happened.
+ const known=new Set(timed.map(t=>idOf(t[0]))),open=ROOMS.faa.unsure.salaries;for(const [at,id] of ROOMS.faa.salaries)assert.ok(open.some(u=>u[2]===id&&(u[0]===at||u[1]===at))||known.has(id)&&timed.some(t=>idOf(t[0])===id&&Math.abs(at-Date.parse(t[4])/1000)<=1),id+' '+at);
+ assert.deepEqual([...new Set(open.map(u=>WHO.get(u[2]).name))].sort(),['Jerry Jeudy','Joe Burrow','Josh Jacobs','Lamar Jackson','Patrick Mahomes','Roquan Smith']);
+});
+test('where the record only knows a change to the day, the maximum is a range that says why, never one firm figure',()=>{
+ const inside=[['0011','James Conner','2026-07-27T14:00:00Z',13000,/Jerry Jeudy’s salary and Roquan Smith’s salary/],['0012','Evan Engram','2026-07-29T23:57:00Z',3000,/Your adjustments/],['0009','Jonathon Cooper','2026-08-02T12:00:00Z',null,/Joe Burrow’s salary/]];
+ for(const [team,name,t,gap,why] of inside){
+  const room=auctionAt({replay:ROOMS,id:'faa',team,now:Date.parse(t),who:WHO}),most=mostOn(room,idOf(name),WHO);assert.equal(most.known,false,name);assert.equal(most.code,'unsure');assert.equal('most' in most,false);assert.match(most.why,why);assert.match(most.why,/^Not certain at this moment: between \$[\d,]+ and \$[\d,]+\./);
+  if(gap)assert.equal(most.high-most.low,gap);assert.ok(most.high>most.low);assert.equal(maximumParts(room,idOf(name),WHO),null);assert.equal(room.me.stand.available,null);
+ }
+ // An amount that fits either way can be sent; one that might not fit is stopped with the reason.
+ const now=Date.parse('2026-07-29T23:50:00Z'),room=auctionAt({replay:ROOMS,id:'faa',team:'0012',now,who:WHO}),open=room.board.open.find(p=>p.leader!=='0012'&&mostOn(room,p.playerId,WHO).code==='unsure'&&p.price+1000<=mostOn(room,p.playerId,WHO).low),most=mostOn(room,open.playerId,WHO),bid=amount=>whyNotBid(room,{replay:ROOMS,player:open.playerId,amount,who:WHO});
+ assert.equal(bid(most.low),null);assert.match(bid(most.low+1000),/Not certain/);assert.match(bid(most.high+1000),/Not certain/);
+ // Firm again once the change is known to be in: August 2, 1:57 PM Eastern. Another team is never affected.
+ assert.equal(mostThen('0009','Jonathon Cooper','2026-08-02T17:58:00Z').code==='unsure',false);assert.equal(mostThen('0008','Jonathon Cooper','2026-08-02T12:00:00Z').code==='unsure',false);
+});
+test('with each change at its own time, no 2026 bid or nomination is over the maximum because of a salary',()=>{
+ const over=[];for(const r of ROOMS.events.faa.rows){if(r[1]==='W'||r[5])continue;const m=mostOn(auctionAt({replay:ROOMS,id:'faa',team:r[2],now:r[0]*1000-1000,who:WHO}),r[3],WHO);assert.ok(m.known||m.code==='unsure',m.why);if(r[4]>(m.known?m.most:m.high))over.push([WHO.get(r[3]).name,r[4],m.code??m.most]);}
+ // Both are the open question about players a team leads, not money the record has wrong: the page keeps back more until it is ruled.
+ assert.deepEqual(over,[['Jared Goff',5000,4000],['Nick Mullens',1000,'over_if_all_won']]);
+});

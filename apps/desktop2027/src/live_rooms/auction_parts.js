@@ -56,17 +56,19 @@ export function bandFacts(c){
  const id=c.selected(),most=id?c.most(id):null,due=dueNow(m);
  const nominate=w.phase==='before'?{value:'Not open',note:'opens '+dayAndTime(w.next)}:w.phase==='over'?{value:'Closed',note:board.open.length?'Final bidding underway':'every auction resolved'}
   :w.most===Infinity?{value:m.me.used+' made',note:'final day, no limit · ends in '+shortSpan(w.to-m.now)}:{value:m.me.used+' of '+w.most,note:c.faa?'next window in '+shortSpan(w.to-m.now)+' · midnight ET':'optional · no fine'};
- return {next,leading:count('Leading')+own,outbid:count('Outbid'),open:board.open.length,won:board.settled.length,nominate,id,most,known:id!==null&&!!most?.known&&c.known(),due};
+ return {next,leading:count('Leading')+own,outbid:count('Outbid'),open:board.open.length,won:board.settled.length,nominate,id,most,known:id!==null&&!!most?.known&&c.known(),range:rangeOf(c,most),due};
 }
 const cell=(label,value,note,cls)=>h('div',{class:cls??null},h('small',null,label),h('strong',{class:'ar-figure'},value),note?h('span',{class:'ar-under'},note):null);
+/** Where the 2026 record can't say when a salary changed, the maximum is a range and says so. */
+export const rangeOf=(c,most)=>most?.code==='unsure'&&c.known()?moneyExact(most.low)+' to '+moneyExact(most.high):null;
 /** The maximum for the selected player, or why there is no figure. */
-const Most=f=>!f.id?'No player':!f.known?'Not verified':f.most.code?'None now':AtMost(f.most.most);
+const Most=f=>!f.id?'No player':!f.known?f.range??'Not verified':f.most.code?'None now':AtMost(f.most.most);
 export function Band(c){
  const f=bandFacts(c),m=c.model,w=m.window,p=f.next,standing=p?m.status(p):null;
  const first=h('div',{class:'ar-next'},h('small',null,'Bidding closes next, '+(isMflTime(p)?'MFL’s time ':'estimate '),h('span',{class:'ar-chip'},'Pinned while you scroll')),p?h('div',{class:'ar-next-in'},h('strong',{class:'ar-clock'},shortSpan(p.closesAt-m.now)),h('span',null,h('b',null,c.nameOf(p.playerId)),' ',h('span',{class:'ar-ps'},c.placeOf(p.playerId)),h('span',{class:'ar-under'},'Current bid ',moneyExact(p.price),' · ',standing==='Leading'?'Leading':fname(p.leader)))):h('strong',{class:'ar-figure'},f.open?'Waiting for MFL':'None open'),f.open?h('span',{class:'ar-under ar-after'},afterClose(c)):null);
  const cells=[first,cell('Active auctions',String(f.open),'Leading '+f.leading+' · Outbid '+f.outbid)];
  if(c.faa)cells.push(cell('Players won so far',String(f.won),'since '+dayAndTime(m.event.opensAt)),cell('Nominations today',f.nominate.value,f.nominate.note),
-  cell('Maximum bid'+(f.id?' · '+c.nameOf(f.id):''),Most(f),f.known&&!f.most.code?[h('b',{class:'ar-upper'},'upper bound'),' · '+mostBasis(c)]:f.id?(f.known?'see why under Maximum bid':'something isn’t confirmed'):'choose one below'));
+  cell('Maximum bid'+(f.id?' · '+c.nameOf(f.id):''),Most(f),f.known&&!f.most.code?[h('b',{class:'ar-upper'},'upper bound'),' · '+mostBasis(c)]:f.id?(f.known?'see why under Maximum bid':f.range?'not certain at this moment':'something isn’t confirmed'):'choose one below'));
  else cells.push(cell('Nomination window',w.number?w.number+' of '+c.rules.windows:w.phase==='before'?'Not open':'Closed',w.number?'ends in '+shortSpan(w.to-m.now)+' · '+dayAndTime(w.to):f.nominate.note),cell('Your nomination',w.number?f.nominate.value:'None due',w.number?f.nominate.note:'optional · no fine'),
   cell('Pool',String(c.data.era.pool.length),'confirmed · '+c.notNominated()+' not yet nominated'));
  return h('div',{class:'ar-band'+(c.faa?'':' is-era')},c.marks(),cells);
@@ -121,8 +123,8 @@ function WhatIf(c,id){
 }
 export const HOLD_RULE='Your private maximum counts in full on every auction where you’re Leading. It’s released when you’re outbid or the auction resolves, and a raise replaces it rather than adding to it.';
 export function MaximumCard(c){
- const id=c.selected(),most=id?c.most(id):null,known=!!most?.known&&c.known(),why=!id?'Choose a player on the board to see your maximum for him.':!known?'Affordability: Not verified. '+(c.waiting().length?'Something you sent isn’t confirmed yet.':most?.why??'A figure is missing.'):most.code?c.say(most):null;
- return h('section',{class:'ar-maximum'},SectionHead('Maximum bid','selected player · one figure',c.TeamMark(c.team)),id?h('div',{class:'ar-card'},h('small',null,c.nameOf(id)+' · '+(c.posOf(id)??'position not listed')+' · '+c.season+' cap'),h('strong',null,!known?'Not verified':most.code?'None now':AtMost(most.most)),why?h('span',{class:'ar-why'},why):h('b',{class:'ar-upper'},'upper bound · '+(c.live?'the server checks every bid against MFL':'historical replay estimate, not an allowance'))):h('p',{class:'muted'},why),
+ const id=c.selected(),most=id?c.most(id):null,known=!!most?.known&&c.known(),range=rangeOf(c,most),why=!id?'Choose a player on the board to see your maximum for him.':range?most.why:!known?'Affordability: Not verified. '+(c.waiting().length?'Something you sent isn’t confirmed yet.':most?.why??'A figure is missing.'):most.code?c.say(most):null;
+ return h('section',{class:'ar-maximum'},SectionHead('Maximum bid','selected player · one figure',c.TeamMark(c.team)),id?h('div',{class:'ar-card'},h('small',null,c.nameOf(id)+' · '+(c.posOf(id)??'position not listed')+' · '+c.season+' cap'),h('strong',null,!known?range??'Not verified':most.code?'None now':AtMost(most.most)),why?h('span',{class:'ar-why'},why):h('b',{class:'ar-upper'},'upper bound · '+(c.live?'the server checks every bid against MFL':'historical replay estimate, not an allowance'))):h('p',{class:'muted'},why),
   most?.warn&&known?h('p',{class:'ar-why'},most.warn):null,
   known&&!most.code?h('details',{class:'ar-parts'},h('summary',null,'Details: cap commitments, private maximums, reserves, roster requirements, effect of this player'),MaximumLines(c,id),h('p',{class:'muted cap'},HOLD_RULE)):null);
 }
