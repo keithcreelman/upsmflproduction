@@ -7,13 +7,14 @@ import {pastIndex,draftRows} from '../../data/statistics_model.js';
 import {matchesPlayer} from '../../data/player_index.js';
 import {weeksText} from '../standings/as_of.js';
 import {none,note,seasonPick,positionPick,draftSource,archiveSource,playerIn,notHere} from './parts.js';
+import {halfUpText} from '../../data/half_up.js';
 const view={season:null,pos:'all',query:'',shown:PAGE_SIZE,sort:{key:'overall',dir:'asc'}};
 export function DraftPrices({book,index,snapshot,franchiseId,redraw}){
  if(!book)return notHere('Draft prices');
  view.season??=book.season;
  const now=view.season===book.season,season=now?index:pastIndex(book,view.season,index),data=draftRows(book,view.season,season),who=playerIn(snapshot,index),host=h('div',{class:'fo-results'}),count=h('p',{role:'status',class:'muted cap',tabindex:'-1'}),more=h('div',{class:'player-more'});
  const words=(pos,n)=>pos+n,value={overall:r=>r.overall,name:r=>r.name,average:r=>r.average,place:r=>r.place,finish:r=>r.finish?.rank??null,gap:r=>r.gap,range:r=>r.earliest,drafts:r=>r.drafts};
- const columns=[{key:'overall',label:'Order',num:true,sortable:true},{key:'name',label:'Player',id0:true,sortable:true,render:r=>who({...r,season:view.season})},{key:'average',label:'Average pick',num:true,sortable:true,render:r=>r.average.toFixed(1)},
+ const columns=[{key:'overall',label:'Order',num:true,sortable:true},{key:'name',label:'Player',id0:true,sortable:true,render:r=>who({...r,season:view.season})},{key:'average',label:'Average pick',num:true,sortable:true,render:r=>halfUpText(r.average)},
   {key:'place',label:'Drafted',num:true,sortable:true,render:r=>r.place?words(r.pos,r.place):none('–')},{key:'finish',label:now?'Now':'Finished',sub:'by points',num:true,sortable:true,render:r=>r.finish?words(r.pos,r.finish.rank):none('No score')},
   {key:'gap',label:'Places',sub:'up or down',num:true,sortable:true,render:r=>r.gap===null?none('–'):h('span',{class:'st-change '+(r.gap>0?'up':r.gap<0?'down':'')},r.gap>0?'+'+r.gap:r.gap<0?'−'+-r.gap:'0')},
   {key:'range',label:'Earliest to latest',num:true,sortable:true,render:r=>r.earliest+' to '+r.latest},{key:'drafts',label:'Drafts',num:true,sortable:true,render:r=>r.drafts.toLocaleString('en-US')}].map(c=>({...c,sortValue:()=>0}));
@@ -30,7 +31,7 @@ export function DraftPrices({book,index,snapshot,franchiseId,redraw}){
    h('label',{class:'fo-field player-search',for:'stats-draft-search'},'Player',h('input',{id:'stats-draft-search',class:'field',type:'search',value:view.query,on:{input:e=>{view.query=e.target.value;view.shown=PAGE_SIZE;draw();}}}))),
   count,host,more,
   note('Average pick in '+data.drafts.toLocaleString('en-US')+' real 12-team drafts on MFL'+(data.period==='AUG1'?' since August 1':', from the whole preseason')+'. Keeper leagues are left out. Those leagues use many different scoring rules and lineups, so compare players at one position.'),
-  note('Drafted is his place at the position. '+(now?'Now':'Finished')+' is his UPS points rank, '+(now?weeksText(1,index.regularThrough):'regular season '+weeksText(1,season.regularThrough))+'. +5 means five places higher than he was drafted.'),
+  note('Drafted is the player’s place at the position. '+(now?'Now':'Finished')+' is the UPS points rank, '+(now?weeksText(1,index.regularThrough):'regular season '+weeksText(1,season.regularThrough))+'. +5 means five places higher than drafted.'),
   note(draftSource(book),now?null:' '+archiveSource(book))];
 }
 /** The view that was designed and is held back, with the reason in plain words. */

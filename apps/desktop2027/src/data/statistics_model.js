@@ -38,6 +38,19 @@ export function pastIndex(book,season,current){
  kept.set(season,index);return index;
 }
 
+// ---------- each player's own latest games ----------
+export const RECENT_GAMES=4;
+/** The same players with every figure worked out from each one's latest scored weeks, whenever they were. Ranks compare those, and a PPG rank needs half of them. */
+export function recentIndex(index,games=RECENT_GAMES){
+ const ppgMinimum=Math.ceil(games/2),players=index.players.map(p=>{
+  const at=p.allWeeks.map((v,i)=>v===null?0:i+1).filter(Boolean).slice(-games),weeks=at.map(w=>p.allWeeks[w-1]);
+  return {...p,weeks,counted:weeks,recentWeeks:at,finishes:p.finishes.filter(f=>at.includes(f.week)),...figures(weeks),pointsRank:null,ppgRank:null};});
+ for(const pos of POSITIONS){const group=players.filter(p=>p.pos===pos);
+  ranks(group.map(p=>p.points)).forEach((r,i)=>{group[i].pointsRank=r;});ranks(group.map(p=>p.games>=ppgMinimum?p.ppg:null)).forEach((r,i)=>{group[i].ppgRank=r;});}
+ for(const p of players)Object.freeze(p);
+ return Object.freeze({...index,from:1,to:index.through,games,ppgMinimum,players:Object.freeze(players),byId:new Map(players.map(p=>[p.id,p]))});
+}
+
 // ---------- NFL box scores ----------
 /** The saved copy leaves the zeros at the end of a line off, so a place past the end is a recorded zero, not an unknown. */
 const at=(line,i)=>i<line.length?line[i]:0;
@@ -45,23 +58,29 @@ const at=(line,i)=>i<line.length?line[i]:0;
 const named=(fields,line)=>Object.fromEntries(fields.map((k,i)=>[k,at(line,i)]));
 /**
  * Every player's NFL box score sums over some weeks: {through, weeks, byId: Map(id → {games, team, totals})}, or null when they aren't here.
+ * only: id → the weeks to keep for him, for a period that differs from player to player.
  * This season has every week. A past season has its whole UPS regular season and nothing smaller, so any other weeks are null rather than a near guess.
  */
-export function boxTotals(book,season,from,to,positionOf){
+export function boxTotals(book,season,from,to,positionOf,only=null){
  const s=seasonOf(book,season);if(!s)return null;
  const byId=new Map();
  if(season!==book.season){
-  if(from!==1||to!==s.regular)return null;
+  if(from!==1||to!==s.regular||only)return null;
   for(const [number,group,team,,line] of s.players)if(line)byId.set(String(number),{games:line[0],team,totals:named(book.fields[book.groups[group]],line.slice(1))});
   return {through:s.regular,weeks:s.regular,byId};
  }
  const last=Math.min(to,s.through);if(from>last)return null;
  for(const [number,weeks] of s.players){
-  const id=String(number),fields=book.fields[positionOf(id)],mine=weeks.filter(w=>w[0]>=from&&w[0]<=last);if(!fields||!mine.length)continue;
+  const id=String(number),fields=book.fields[positionOf(id)],kept=only?.get(id),mine=weeks.filter(w=>w[0]>=from&&w[0]<=last&&(!only||kept?.has(w[0])));if(!fields||!mine.length)continue;
   const totals=named(fields,[]);for(const w of mine)fields.forEach((k,i)=>{totals[k]=tenth(totals[k]+at(w,i+2));});
   byId.set(id,{games:mine.length,team:mine.at(-1)[1],totals});
  }
- return {through:last,weeks:last-from+1,byId};
+ return {through:last,weeks:only?RECENT_GAMES:last-from+1,byId};
+}
+/** One week at a time for the season being played: id → Map(week → sums). A past season has season sums only, so it is null. */
+export function weekTotals(book,season,positionOf){
+ const s=seasonOf(book,season);if(!s||season!==book.season)return null;
+ return new Map(s.players.flatMap(([number,weeks])=>{const id=String(number),fields=book.fields[positionOf(id)];return fields?[[id,new Map(weeks.map(w=>[w[0],Object.fromEntries(fields.map((k,i)=>[k,at(w,i+2)]))]))]]:[];}));
 }
 const perGame=box=>Object.fromEntries(Object.entries(box.totals).map(([k,v])=>[k,v/box.games]));
 /** The statistics a set of positions has, in order: [{group, label, key}]. A statistic nobody has a figure for is left out. */
@@ -195,11 +214,51 @@ export function seasonRecords(book,index,{positions=POSITIONS}={}){
 /** The first fifteen, and everyone tied with the last of them. */
 function cut(rows){const list=rows.sort(byPoints),last=list[RECORD_ROWS-1]?.points??-Infinity;return list.filter(r=>r.points>=last);}
 
+// ---------- scoring rules between seasons ----------
+/** Pairs of seasons whose UPS scoring rules were compared, rule by rule, in MFL's rules export, and matched. [season, season, day]. Any other pair says it wasn't compared. */
+const SAME_RULES=[[2025,2026,'2026-12-16']];
+export const sameRules=(a,b)=>SAME_RULES.find(([x,y])=>x===Math.min(a,b)&&y===Math.max(a,b))?.[2]??null;
+
 // ---------- pay and scoring ----------
-/** Players on a UPS roster with a recorded salary and enough games: [{p, salary, ppg, perThousand}] and the middle of each measure. */
-export function valueRows(index,positions){
- const rows=index.players.filter(p=>p.franchiseId&&positions.includes(p.pos)&&p.contract&&typeof p.contract.currentSalary==='number'&&p.ppg!==null&&p.games>=index.ppgMinimum)
-  .map(p=>({p,salary:p.contract.currentSalary,ppg:p.ppg,perThousand:p.contract.currentSalary>0?p.points/(p.contract.currentSalary/1000):null}));
- const middle=list=>{if(!list.length)return null;const s=[...list].sort((a,b)=>a-b),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
- return {rows,salary:middle(rows.map(r=>r.salary)),ppg:middle(rows.map(r=>r.ppg))};
+/** The money measures a chart can show, one at a time. They are never mixed and never stand in for each other. [key, name on the axis, what it is]. */
+export const MONEY_MEASURES=Object.freeze([
+ ['salary','contract salary','The salary in the contract this season, as recorded in MFL.'],
+ ['counted','salary counted on the cap','What counts against the cap this season: injured reserve counts at half, and the taxi squad counts $0.'],
+ ['average','average annual value','The average recorded with the contract when it was signed or extended. It isn’t worked out again here, so it can differ from the salary.'],
+ ['remaining','salary left on the contract','This season’s salary and every later year already in the contract.'],
+]);
+/** One money measure for a player on a roster, or null when it isn't recorded. irPercent: how much of an injured-reserve salary counts, from the league's own setting. */
+export function moneyFor(p,measure,irPercent=null){
+ const c=p.contract;if(!c)return null;
+ const known=v=>typeof v==='number'&&Number.isFinite(v)?v:null,salary=known(c.currentSalary);
+ if(measure==='salary')return salary;
+ if(measure==='counted')return p.rosterStatus==='TAXI_SQUAD'?0:p.rosterStatus==='ROSTER'?salary:p.rosterStatus==='INJURED_RESERVE'&&salary!==null&&known(irPercent)!==null?salary*irPercent/100:null;
+ if(measure==='average')return known(c.aavSegments?.[0]);
+ const years=c.salarySchedule?.slice(0,c.remainingYears);
+ return years?.length===c.remainingYears&&years.every(v=>known(v)!==null)?sum(years):c.remainingYears===1?salary:null;
+}
+const middleOf=list=>{if(!list.length)return null;const s=[...list].sort((a,b)=>a-b),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+/**
+ * Players on a UPS roster with the chosen money measure and enough games: {rows: [{p, salary, money, ppg, up, perThousand}], money, up, salary, ppg}. The last four are the middle of each measure.
+ * money: a MONEY_MEASURES key. up: 'ppg' or 'points'. everyone: true also keeps players under the games minimum. perThousand is always points against this season's contract salary.
+ */
+export function valueRows(index,positions,{money='salary',up='ppg',everyone=false,irPercent=null}={}){
+ const rows=index.players.filter(p=>p.franchiseId&&positions.includes(p.pos)&&p.contract&&typeof p.contract.currentSalary==='number'&&p.ppg!==null&&(everyone||p.games>=index.ppgMinimum))
+  .map(p=>({p,salary:p.contract.currentSalary,money:moneyFor(p,money,irPercent),ppg:p.ppg,up:p[up],perThousand:p.contract.currentSalary>0?p.points/(p.contract.currentSalary/1000):null})).filter(r=>r.money!==null);
+ return {rows,salary:middleOf(rows.map(r=>r.salary)),ppg:middleOf(rows.map(r=>r.ppg)),money:middleOf(rows.map(r=>r.money)),up:middleOf(rows.map(r=>r.up))};
+}
+/** Points on a chart closer than `near` become one, at the first one's true place. `alone(row)` keeps a point by itself. No point is ever moved. [{x, y, list}] */
+export function mergePoints(points,near,alone=()=>false){
+ const out=[];
+ for(const {row,x,y} of points){
+  const on=alone(row)?null:out.find(s=>!s.alone&&Math.hypot(s.x-x,s.y-y)<near);
+  if(on)on.list.push(row);else out.push({x,y,list:[row],alone:alone(row)});
+ }
+ return out;
+}
+/** The guarantee a contract records. MFL's text rounds it to the nearest hundred dollars, so where it agrees with 75% of the total value the exact figure is given; any other recorded amount is given as it is. */
+export function recordedGuarantee(contract){
+ const said=contract?.recordedGuarantee;if(said===null||said===undefined)return null;
+ const exact=contract.tcv===null||contract.tcv===undefined?null:Math.floor(contract.tcv*0.75),share=exact!==null&&Math.abs(said-exact)<=50;
+ return {amount:share?exact:said,share};
 }

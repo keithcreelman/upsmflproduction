@@ -32,33 +32,42 @@ const passing = [count('Passing', 'Passing yards', 'pass_yds'), count('Passing',
   rate('Passing', 'Completion rate', per('pass_cmp', 'pass_att', 100), 1, ['pass_att', 15], '%'), rate('Passing', 'Yards per attempt', per('pass_yds', 'pass_att'), 1, ['pass_att', 15]),
   count('Passing', 'Attempts', 'pass_att'), count('Passing', 'Sacks taken', 'pass_sacks', false), count('Passing', 'Air yards', 'passing_air_yards'), count('Passing', 'First downs', 'pass_first_downs'),
   rate('Passing', 'Average pass depth', per('passing_air_yards', 'pass_att'), 1, null, '', false), rate('Passing', 'Interception rate', per('pass_ints', 'pass_att', 100), 1, null, '%', false)];
+// sums of two fields: null unless both are here, so a missing one never reads as nothing
+const both = (a, b) => (o) => { const x = n(o, a), y = n(o, b); return x === null || y === null ? null : x + y; };
+const lostFumbles = (group) => count(group, 'Fumbles lost', both('rush_fumbles_lost', 'rec_fumbles_lost'), false);
+const allTouchdowns = count('Scoring', 'Total TD', both('rush_tds', 'rec_tds'));
 const rushing = (back) => [count('Rushing', 'Rushing yards', 'rush_yds'), count('Rushing', 'Carries', 'rush_att'),
   ...(back ? [rate('Rushing', 'Yards per carry', per('rush_yds', 'rush_att'), 1, ['rush_att', 5])] : []), count('Rushing', 'Rushing TD', 'rush_tds')];
 const receiving = (least) => [count('Receiving', 'Receiving yards', 'rec_yds'), count('Receiving', 'Targets', 'targets'), count('Receiving', 'Receptions', 'receptions'), count('Receiving', 'Receiving TD', 'rec_tds'),
-  rate('Receiving', 'Catch rate', per('receptions', 'targets', 100), 1, ['targets', least], '%'), rate('Receiving', 'Yards per target', per('rec_yds', 'targets'), 1, ['targets', least]),
+  rate('Receiving', 'Catch rate', per('receptions', 'targets', 100), 1, ['targets', least], '%'), rate('Receiving', 'Yards per target', per('rec_yds', 'targets'), 1, ['targets', least]), rate('Receiving', 'Yards per reception', per('rec_yds', 'receptions'), 1, ['targets', least]),
   rate('Receiving', 'Average target depth', per('receiving_air_yards', 'targets'), 1, ['targets', least])];
 const shares = (...list) => list.map(([label, a, b]) => rate('Share of his team', label, share(a, b), 1, null, '%'));
 const near = (...list) => list.map(([label, key]) => count('Near the goal line', label, key));
 const catcher = (least) => [...receiving(least), count('Receiving', 'Air yards', 'receiving_air_yards'), count('Receiving', 'First downs', 'rec_first_downs'),
   ...shares(['Targets', 'targets', 'team_targets'], ['Air yards', 'receiving_air_yards', 'team_rec_air_yards'], ['Receptions', 'receptions', 'team_receptions']),
-  ...near(['Red-zone targets', 'targets_i20'], ['End-zone targets', 'targets_ez'], ['Red-zone catches', 'rec_i20'])];
+  ...near(['Red-zone targets', 'targets_i20'], ['End-zone targets', 'targets_ez'], ['Red-zone catches', 'rec_i20'], ['Red-zone TD catches', 'rec_tds_i20'], ['Targets inside the 10', 'targets_i10'], ['Targets inside the 5', 'targets_i5']),
+  count('Rushing', 'Carries', 'rush_att'), count('Rushing', 'Rushing yards', 'rush_yds'), count('Rushing', 'Rushing TD', 'rush_tds'), allTouchdowns, lostFumbles('Scoring')];
 const DEFENSE = { tackles: ['Tackling', 'Tackles', 'def_tackles_total'], solo: ['Tackling', 'Solo tackles', 'def_tackles_solo'], assists: ['Tackling', 'Assists', 'def_tackles_ast'], loss: ['Tackling', 'Tackles for loss', 'def_tfl'],
-  sacks: ['Pass rush', 'Sacks', 'def_sacks'], hits: ['Pass rush', 'QB hits', 'def_qb_hits'], broken: ['Coverage and takeaways', 'Passes defended', 'def_pass_def'], picks: ['Coverage and takeaways', 'Interceptions', 'def_ints'],
+  sacks: ['Pass rush', 'Sacks', 'def_sacks'], hits: ['Pass rush', 'QB hits', 'def_qb_hits'], sackYards: ['Pass rush', 'Sack yards', 'def_sack_yds'], broken: ['Coverage and takeaways', 'Passes defended', 'def_pass_def'], picks: ['Coverage and takeaways', 'Interceptions', 'def_ints'],
   forced: ['Coverage and takeaways', 'Forced fumbles', 'def_ff'], recovered: ['Coverage and takeaways', 'Fumble recoveries', 'def_fr'], scores: ['Coverage and takeaways', 'Defensive TD', 'def_tds'] };
 const defense = (...order) => order.map((k) => { const row = count(...DEFENSE[k]); if (k === 'sacks') row[3] = 1; return row; });
 const STATS = Object.freeze({
-  QB: [...passing, ...rushing(false), ...near(['Red-zone attempts', 'pass_att_i20'], ['Red-zone TD passes', 'pass_tds_i20'], ['End-zone attempts', 'pass_att_ez'])],
+  QB: [...passing, ...rushing(false), ...near(['Red-zone attempts', 'pass_att_i20'], ['Red-zone TD passes', 'pass_tds_i20'], ['End-zone attempts', 'pass_att_ez'], ['Red-zone completions', 'pass_cmp_i20']), lostFumbles('Rushing')],
   RB: [...rushing(true), count('Rushing', 'First downs', 'rush_first_downs'), ...receiving(1.5), ...shares(['Carries', 'rush_att', 'team_rush_att'], ['Targets', 'targets', 'team_targets']),
-    ...near(['Red-zone carries', 'rush_att_i20'], ['Carries inside the 5', 'rush_att_i5'], ['Red-zone targets', 'targets_i20'])],
+    ...near(['Red-zone carries', 'rush_att_i20'], ['Carries inside the 5', 'rush_att_i5'], ['Red-zone targets', 'targets_i20'], ['Carries inside the 10', 'rush_att_i10'], ['Red-zone rushing TD', 'rush_tds_i20'], ['Targets inside the 10', 'targets_i10'], ['Targets inside the 5', 'targets_i5'], ['Red-zone TD catches', 'rec_tds_i20']), allTouchdowns, lostFumbles('Scoring')],
   WR: catcher(3), TE: catcher(2),
-  DL: defense('sacks', 'hits', 'loss', 'tackles', 'solo', 'assists', 'forced', 'recovered', 'broken', 'picks', 'scores'),
-  LB: defense('tackles', 'solo', 'assists', 'loss', 'sacks', 'hits', 'broken', 'picks', 'forced', 'recovered', 'scores'),
-  DB: defense('tackles', 'solo', 'assists', 'broken', 'picks', 'forced', 'recovered', 'loss', 'sacks', 'hits', 'scores'),
+  DL: defense('sacks', 'sackYards', 'hits', 'loss', 'tackles', 'solo', 'assists', 'forced', 'recovered', 'broken', 'picks', 'scores'),
+  LB: defense('tackles', 'solo', 'assists', 'loss', 'sacks', 'sackYards', 'hits', 'broken', 'picks', 'forced', 'recovered', 'scores'),
+  DB: defense('tackles', 'solo', 'assists', 'broken', 'picks', 'forced', 'recovered', 'loss', 'sacks', 'sackYards', 'hits', 'scores'),
   PK: [count('Field goals', 'Field goals made', 'fg_made'), rate('Field goals', 'Field goal rate', per('fg_made', 'fg_att', 100), 1, ['fg_att', 1], '%'), count('Field goals', 'Attempts', 'fg_att'), count('Field goals', 'Made from 50+', made50),
     rate('Field goals', 'Average make, yards', per('fg_distance_sum_made', 'fg_made'), 1, ['fg_att', 1]), count('Extra points', 'Extra points made', 'xp_made'), rate('Extra points', 'Extra point rate', per('xp_made', 'xp_att', 100), 1, ['fg_att', 1], '%')],
   PN: [count('Punting', 'Punts', 'punts'), rate('Punting', 'Average, yards', per('punt_yds', 'punts'), 1, ['punts', 2]), count('Punting', 'Inside the 20', 'punt_inside20'), rate('Punting', 'Inside-the-20 rate', per('punt_inside20', 'punts', 100), 1, ['punts', 2], '%'),
-    rate('Punting', 'Net average, yards', per('punt_net_yds_sum', 'punts'), 1, ['punts', 2]), count('Punting', 'Inside the 10', 'punt_inside10'), count('Punting', 'Inside the 5', 'punt_inside5'), count('Punting', 'Touchbacks', 'punt_tb', false), count('Punting', 'Punt yards', 'punt_yds')],
+    // no net average: the recorded one leaves out touchbacks, and the official one can't be checked here (approved December 17, 2026)
+    count('Punting', 'Inside the 10', 'punt_inside10'), count('Punting', 'Inside the 5', 'punt_inside5'), count('Punting', 'Touchbacks', 'punt_tb', false), count('Punting', 'Punt yards', 'punt_yds')],
 });
+export const STATS_ORDER = STAT_GROUPS;
+/** Every statistic a position's page has, in order: [{group, label}]. */
+export const statNames = (pos) => (STATS[pos] ?? []).map(([group, label]) => ({ group, label }));
 /** 1 + how many are higher; of how many; and the share of the others who are lower (null when he is alone). */
 export function place(value, all) {
   return { rank: 1 + all.filter((x) => x > value + 1e-9).length, of: all.length, above: all.length > 1 ? Math.round(100 * all.filter((x) => x < value - 1e-9).length / (all.length - 1)) : null };
@@ -116,6 +125,17 @@ export const LOG_COLUMNS = Object.freeze({
   PK: [['FG', 'fg_made'], ['FG att', 'fg_att'], ['50+', made50], ['Long', 'fg_long'], ['XP', 'xp_made'], ['XP att', 'xp_att']],
   PN: [['Punts', 'punts'], ['Yds', 'punt_yds'], ['In 20', 'punt_inside20'], ['Long', 'punt_long']],
 });
+const inShare = (a, b) => (o) => { const v = per(a, b, 100)(o); return v === null ? null : Math.round(v); };
+/** The game log's other views. A view a position has nothing for is left out: how often a defender is used needs snap counts, and no source for those is cleared. */
+export const LOG_VIEWS = Object.freeze({
+  Usage: { QB: [['Att', 'pass_att'], ['Carries', 'rush_att'], ['Air yds', 'passing_air_yards'], ['Sacked', 'pass_sacks'], ['1st downs', 'pass_first_downs']],
+    RB: [['Car', 'rush_att'], ['Tgt', 'targets'], ['Car + Tgt', both('rush_att', 'targets')], ['% of carries', inShare('rush_att', 'team_rush_att')], ['% of targets', inShare('targets', 'team_targets')]],
+    WR: [['Tgt', 'targets'], ['% of targets', inShare('targets', 'team_targets')], ['Air yds', 'receiving_air_yards'], ['% of air yds', inShare('receiving_air_yards', 'team_rec_air_yards')], ['1st downs', 'rec_first_downs'], ['Car', 'rush_att']],
+    PK: [['FG att', 'fg_att'], ['XP att', 'xp_att']] },
+  'Red zone': { QB: [['Att', 'pass_att_i20'], ['TD', 'pass_tds_i20'], ['End-zone att', 'pass_att_ez']], RB: [['Car', 'rush_att_i20'], ['Car inside 5', 'rush_att_i5'], ['Tgt', 'targets_i20']], WR: [['Tgt', 'targets_i20'], ['Rec', 'rec_i20'], ['End-zone tgt', 'targets_ez']] },
+});
+/** [[heading, value(box)]] for one view at one position, or null when there is nothing to show. */
+export function viewColumns(view, pos) { const list = view === 'Statistics' ? LOG_COLUMNS[pos] : LOG_VIEWS[view]?.[pos === 'TE' ? 'WR' : pos]; return list ? list.map(([label, key]) => [label, (b) => (typeof key === 'function' ? key(b) : n(b, key))]) : null; }
 /** One row a finished week: UPS score and finish, the NFL game and result, who had him, and his line. box: the weekly answer, or null while it isn't here. games: seasonGames(), or null. */
 export function logRows(player, box, games) {
   const weeks = new Map((box?.weeks ?? []).map((w) => [w.week, w.box])), columns = LOG_COLUMNS[player.pos] ?? [];
@@ -124,7 +144,7 @@ export function logRows(player, box, games) {
   const teamIn = (week) => { const b = weeks.get(week); if (b) return b.team ? nflTeam(b.team) : null; const before = teams.filter(([w]) => w < week).at(-1)?.[1] ?? null, after = teams.find(([w]) => w > week)?.[1] ?? player.team; return before && before !== after ? null : after; };
   return player.finishes.map((f, i) => {
     const b = weeks.get(f.week) ?? null, team = teamIn(f.week), game = team && games ? games.byTeam[team]?.find((g) => g.week === f.week) ?? null : null, line = player.lineups[i];
-    return Object.freeze({ week: f.week, points: f.points, place: f.place, of: f.of, bye: f.bye, game, result: game ? resultOf(game) : null, franchiseId: line?.franchiseId ?? null, started: line ? line.started : null,
+    return Object.freeze({ week: f.week, points: f.points, place: f.place, of: f.of, bye: f.bye, game, result: game ? resultOf(game) : null, franchiseId: line?.franchiseId ?? null, started: line ? line.started : null, nflTeam: team, box: b,
       line: b && columns.length ? columns.map(([, key]) => (typeof key === 'function' ? key(b) : n(b, key))) : null });
   });
 }
