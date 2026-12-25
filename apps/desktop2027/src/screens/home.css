@@ -76,6 +76,11 @@
   .home-page.is-league .hsections.has-first:has(> #home-pulse.is-first) { grid-template-areas: "alerts snapshot" "spotlight snapshot" "first snapshot" "center snapshot" "starters snapshot"; grid-template-rows: auto auto auto auto 1fr; }
   .home-page.is-league .hsections.has-first.h-editorial-first:has(> #home-pulse.is-first) { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "first snapshot" "starters snapshot"; }
 }
+/* The sample build keeps its own third column on a very wide screen */
+@media (width >= 2200px) {
+  .home-page:not(.is-league) .hsections:not(.h-pinned) { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "alerts snapshot pulse" "spotlight snapshot pulse" "center snapshot pulse"; }
+  .home-page:not(.is-league) .hsections.h-editorial-first:not(.h-pinned) { grid-template-areas: "alerts snapshot pulse" "center snapshot pulse" "spotlight snapshot pulse"; }
+}
 /* On a wide screen League pulse is a third column, and "In this issue" sits beside the headline (HR3). */
 @media (width >= 1700px) {
   .home-page.is-league:not(.is-out) .hsections:not(.has-first) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "alerts snapshot pulse" "spotlight snapshot pulse" "center snapshot pulse" "starters snapshot pulse"; grid-template-rows: auto auto auto 1fr; }
