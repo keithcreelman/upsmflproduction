@@ -98,7 +98,7 @@ export function Matchups(snapshot,facts,id){
     return h('div',{class:'hmatch-opponent'},h('div',{class:'hmatch-opponent-name'},team(x),h('small',{class:'muted'},said(t))),h('div',{class:'hmatch-nums'},big(t),word?h('span',{class:'hgap num is-'+(gap>0?'up':gap<0?'down':'even')},(gap>0?'+':gap<0?'−':'')+Math.abs(gap).toFixed(1)):null,word?h('span',{class:'hchip is-'+(gap>0?'good':gap<0?'bad':'')},word):null));}):h('p',null,'No opponent this week.')));
  };
  draw();whenRead(week,host,draw);
- const s=snapshot.liveWeek?.week===week&&snapshot.liveWeek.readAt?h('p',{class:'muted cap'},'Scores as of '+dateTimeLabel(snapshot.liveWeek.readAt)):null;
+ const s=snapshot.liveWeek?.week===week&&snapshot.liveWeek.readAt?h('p',{class:'muted cap'},(snapshot.liveWeek.teams?.some(t=>t.started&&(t.franchiseId===id||(weekFor(snapshot,week)?.opponents(id)??[]).includes(t.franchiseId)))?'Live · as of ':'Scores as of ')+dateTimeLabel(snapshot.liveWeek.readAt)):null;
  return Spot((facts.mine?'My matchups':'Matchups')+' · Week '+week,link('Game Day','game-day'),host,s,RaceLine(snapshot,facts,id));
 }
 /** A team's official place in the race before the playoffs: 'race', 'clinched' or 'eliminated', from the league's own list and nowhere else. null when the list isn't

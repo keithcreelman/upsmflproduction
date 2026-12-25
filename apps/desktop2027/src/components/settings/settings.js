@@ -36,8 +36,8 @@ const title = (text, note = null) => h('div', { class: 'sx-set-h' }, h('h2', { i
 const row = (name, note, control, id = null) => h('div', { class: 'sx-set-row', id }, h('div', null, h('h3', null, name), note ? h('p', { class: 'muted cap' }, note) : null), h('div', { class: 'sx-set-c' }, control));
 const aside = (...boxes) => h('aside', { class: 'sx-set-side', 'aria-label': 'About these settings' }, boxes.map(([t, ...body]) => h('section', null, h('h3', null, t), body.map((x) => (typeof x === 'string' ? h('p', null, x) : x)))));
 /** A real switch that says On or Off in words. */
-function Switch({ id, label, on, onChange, disabled = false }) {
-  return h('button', { type: 'button', class: 'sx-switch', role: 'switch', 'aria-checked': String(on), 'aria-label': label, disabled, 'data-fk': 'set-' + id, on: { click: () => onChange(!on) } }, h('span', { class: 'hswitch-i', 'aria-hidden': 'true' }), h('span', { 'aria-hidden': 'true' }, on ? 'On' : 'Off'));
+function Switch({ id, label, on, onChange, disabled = false, onWord = 'On' }) {
+  return h('button', { type: 'button', class: 'sx-switch', role: 'switch', 'aria-checked': String(on), 'aria-label': label, disabled, 'data-fk': 'set-' + id, on: { click: () => onChange(!on) } }, h('span', { class: 'hswitch-i', 'aria-hidden': 'true' }), h('span', { 'aria-hidden': 'true' }, on ? onWord : 'Off'));
 }
 
 // ---------- Account ----------
@@ -45,16 +45,19 @@ function Account({ state, actions }) {
   const s = session(), mine = franchiseById(whose() || '') ?? null;
   const team = h('select', { id: 'set-fr', class: 'field', 'data-no-record': '', on: { change: (e) => actions.setFranchise(e.target.value) } }, SIM_FRANCHISES.map((f) => h('option', { value: f.id }, f.name))); team.value = state.franchiseId;
   return [title('Account'), row(s.signedIn ? `Signed in as ${mine?.name ?? 'your team'}` : connected() ? 'You’re not signed in' : 'Sign-in isn’t part of this copy', 'Your sign-in is MFL’s own. This site never sees or keeps your password.', !s.signedIn && connected() ? Button({ label: 'Sign in with MFL', variant: 'pri', onClick: (e) => askSignIn(e.currentTarget) }) : null, 'set-signed'),
+    LOCAL_STANDINGS && savedAccount() ? null : row('What you choose here', 'Kept in this browser only. It doesn’t follow you to another device.', null),
     AccountCard(), TeamDetails(),
     Card({ id: 'set-team', title: 'View as another team', children: [h('label', { class: 'fo-field', for: 'set-fr' }, 'Team', team), Note('See the site the way another team would. This isn’t a sign-in, and it can’t change anything in the league.')] })];
 }
 
 // ---------- Notifications (board 6). Nothing here is connected, so the first line says so. ----------
 const DISCORD = Object.freeze({ required: ['Lineup reminder before kickoff', 'As today'], transactions: ['League posts in #transactions', 'As today'], draft: ['On-the-clock message', 'As today'], auction: ['Auction messages', 'As today'], news: ['Not offered on Discord', null], league: ['League channels', 'As today'], editorial: ['#ups-wire', 'As today'] });
+/** Board 6's own words for each kind. */
+const ABOUT = Object.freeze({ transactions: 'Your bids, adds, trades and contract results', draft: 'On the clock, picks made, your queue', auction: 'Outbid, won, nomination windows. Optional updates, never counted in Alerts', news: 'Injury designations; score changes labeled Official scoring correction, MFL score updated, MFL score added or UPS data correction', league: 'League-wide trades, posted rulings, calendar changes', editorial: 'New UPS Center issues' });
 const Later = () => h('span', { class: 'state not-verified' }, 'Later');
 function Notifications({ actions }) {
-  const kept = alertChoices(store), saved = kept.get(), rows = [['required', 'Required actions', 'Deadlines, lineups short of legal, mandatory nominations'], ...ALERT_KINDS];
-  const site = ([key, label]) => { if (key === 'required') return [h('span', { class: 'state not-verified' }, 'Always in Alerts'), muted('Can’t be turned off. Turning off a notice never hides an obligation.')]; const on = saved[key] !== false; return Switch({ id: 'n-' + key, label: `${label} on this site`, on, onChange: (v) => { kept.set(key, v); actions.refresh(); } }); };
+  const kept = alertChoices(store), saved = kept.get(), rows = [['required', 'Required actions', 'Deadlines, lineups short of legal, mandatory nominations'], ...ALERT_KINDS.map(([key, label, note]) => [key, key === 'editorial' ? 'Editorial publications' : label, ABOUT[key] ?? note])];
+  const site = ([key, label]) => { if (key === 'required') return [h('span', { class: 'state not-verified' }, 'Always in Alerts'), muted('Can’t be turned off. Turning off a notice never hides an obligation.')]; const on = saved[key] !== false; return [Switch({ id: 'n-' + key, label: `${label} on this site`, on, onWord: 'Immediate', onChange: (v) => { kept.set(key, v); actions.refresh(); } }), key === 'news' ? h('small', { class: 'sx-set-note' }, 'Your roster and watchlist only') : null]; };
   return [title('Notifications', 'On this site and on Discord. Each kind is set separately.'),
     NotConnected((whose() === '' ? 'You aren’t signed in, so your choices last only until you close this page or sign in.' : 'Your choices are kept in this browser.') + ' They don’t change any alert yet, here or on Discord.'),
     h('div', { id: 'set-alerts' }, DataTable({ caption: 'Notification choices by kind', tableClass: 'dt-text sx-notices', rows: rows.map((r) => ({ id: r[0], r })), columns: [
@@ -82,6 +85,7 @@ function Appearance({ state, actions }) {
     row('Position colors', 'Vibrant or Plain, in any theme.', seg('pos', 'Position colors', POS_STYLES)), row('Density', 'Compact fits more rows in tables.', seg('density', 'Density', DENSITIES)),
     row('Larger text', 'Raises text size across the site.', Switch({ id: 'text', label: 'Larger text', on: p.text === 'larger', onChange: (on) => actions.setPrefs({ text: on ? 'larger' : 'standard' }) })),
     row('Reduce motion', 'Turns off animation, live scores and pick announcements included. Off follows your device.', Switch({ id: 'motion', label: 'Reduce motion', on: p.motion === 'reduced', onChange: (on) => actions.setPrefs({ motion: on ? 'reduced' : 'system' }) })),
+    h('h3', { class: 'sx-set-sub' }, 'Saved views'), SavedList({ state, actions }),
     h('div', { class: 'sx-set-reset' }, Button({ label: 'Reset to default', id: 'set-reset', onClick: () => { actions.setPrefs({ ...DEFAULT_PREFS }); toast({ title: 'Appearance is back to default', body: 'Saved views were kept.', kind: 'ok' }); } }), muted('Restores Match my device, Vibrant, Comfortable, standard text and motion. Saved views are kept.'))];
 }
 const aboutAppearance = () => aside(['Remembered', (savedAccount() ? 'Kept in this browser, and on your account when you save there,' : 'Kept in this browser') + ' from one season to the next. Nothing resets when the season changes.' + (savedAccount() ? '' : ' Keeping your devices in step comes later.')],
@@ -96,10 +100,13 @@ function rename(id, view, opener, again) {
 }
 const remove = (id, view, opener, again) => openDialog({ title: `Delete “${view.name}”?`, returnFocus: opener, body: h('p', null, `This removes the view from ${view.page}. The players and numbers in it aren’t changed.`), actions: [{ label: 'Keep it', reason: 'cancel' }, { label: 'Delete', variant: 'pri', onClick: () => { changeView(id, view, null); again(); } }] });
 function SavedViews({ state, actions }) {
+  return [title('Saved views', 'Tables you have named'), SavedList({ state, actions })];
+}
+function SavedList({ state, actions }) {
   const id = whose() || state.franchiseId, list = savedViewList(id), again = () => { actions.refresh(); document.getElementById('set-h')?.focus(); };
-  return [title('Saved views', 'Tables you have named'), whose() === '' ? Note('Sign in to see the views you saved.') : !list.length ? h('p', { id: 'set-views' }, 'You haven’t saved a view yet. In ', h('a', { class: 'ulink', href: sectionHref('statistics', 'Player stats') }, 'Statistics'), ' choose Saved views; in ', h('a', { class: 'ulink', href: sectionHref('front-office', 'Roster & Contracts') }, 'Front Office'), ' choose Change columns.')
+  return whose() === '' ? Note('Sign in to see the views you saved.') : !list.length ? h('p', { id: 'set-views' }, 'You haven’t saved a view yet. In ', h('a', { class: 'ulink', href: sectionHref('statistics', 'Player stats') }, 'Statistics'), ' choose Saved views; in ', h('a', { class: 'ulink', href: sectionHref('front-office', 'Roster & Contracts') }, 'Front Office'), ' choose Change columns.')
     : h('div', { id: 'set-views' }, DataTable({ caption: 'Your saved views', tableClass: 'dt-text', rows: list.map((v, i) => ({ id: String(i), v })), columns: [{ key: 'name', label: 'View', id0: true, render: ({ v }) => h('b', null, v.name) }, { key: 'page', label: 'Page', render: ({ v }) => v.page },
-      { key: 'do', label: 'Change', render: ({ v }) => h('div', { class: 'sx-set-do' }, h('button', { type: 'button', class: 'ubtn sm', 'aria-label': `Rename ${v.name}`, on: { click: (e) => rename(id, v, e.currentTarget, again) } }, 'Rename'), h('button', { type: 'button', class: 'ubtn sm', 'aria-label': `Delete ${v.name}`, on: { click: (e) => remove(id, v, e.currentTarget, again) } }, 'Delete')) }] }))];
+      { key: 'do', label: 'Change', render: ({ v }) => h('div', { class: 'sx-set-do' }, h('button', { type: 'button', class: 'ubtn sm', 'aria-label': `Rename ${v.name}`, on: { click: (e) => rename(id, v, e.currentTarget, again) } }, 'Rename'), h('button', { type: 'button', class: 'ubtn sm', 'aria-label': `Delete ${v.name}`, on: { click: (e) => remove(id, v, e.currentTarget, again) } }, 'Delete')) }] }));
 }
 
 // ---------- Privacy and data (utilities board 8) ----------
@@ -126,10 +133,10 @@ function AccessHistory() {
   const tier = (when, what, text) => h('div', null, h('small', { class: 'sx-set-note' }, when), h('h3', null, what), h('p', { class: 'muted cap' }, text));
   return [title('Access history', 'When the commissioner viewed or changed your franchise'), h('p', { class: 'ut-notice', role: 'note' }, h('b', null, 'Not built yet. '), 'Nothing is being recorded, so an empty list here doesn’t mean nobody looked.'),
     h('div', { class: 'sx-tiers' }, tier('Would not be listed', 'League-wide pages', 'Standings, rosters, transactions and results are open to the whole league, the commissioner included.'), tier('Would be listed here', 'The commissioner views your franchise', 'Read-only, with a reason. No alert and no Discord message.'),
-      tier('Would be listed, and you’d be told', 'A change, or exceptional access', 'Any change to your franchise, and any exceptional access to protected information.')),
-    h('div', { id: 'set-access' }, DataTable({ caption: 'Access history', tableClass: 'dt-text', rows: [{ id: 'none' }], columns: [{ key: 'when', label: 'When', id0: true, render: () => 'Not available' }, { key: 'what', label: 'What and why', render: () => 'Not available' }, { key: 'details', label: 'Details', render: () => 'The record starts once it is built and checked.' }] }))];
+      tier('Would be listed, and you’d be told', 'A change, or exceptional access', 'Any change to your franchise, and any exceptional access to protected information. Exceptional access would also be open to a check that doesn’t depend on the commissioner.')),
+    h('div', { id: 'set-access' }, DataTable({ caption: 'Access history', tableClass: 'dt-text', rows: [{ id: 'none' }], columns: [{ key: 'when', label: 'When', id0: true, render: () => 'Not available' }, { key: 'what', label: 'What and why', render: () => 'Not available' }, { key: 'details', label: 'Details', render: () => 'The record starts once it is built and checked. Access to your private items isn’t part of the commissioner’s tools; if it is ever allowed, it needs its own review first.' }] }))];
 }
-const aboutAccess = () => aside(['Designed never to be shown to the commissioner', 'Your watchlist, Cap Plan scenarios and notes, draft board and mock drafts, auction maximums and pending blind bids, including how many you have.'], ['How far this goes', 'Classic MFL and MFL’s own pages would be outside it, including today’s way of switching teams on MFL.']);
+const aboutAccess = () => aside(['Designed never to be shown to the commissioner', 'Your watchlist, Cap Plan scenarios and notes, draft board and mock drafts, auction maximums and pending blind bids, including how many you have.'], ['How far this goes', 'Access history is designed, not built or checked yet. Classic MFL and MFL’s own pages would be outside it, including today’s way of switching teams on MFL.']);
 
 const DRAW = Object.freeze({ Account: [Account, () => null], Notifications: [Notifications, aboutNotifications], 'Appearance and accessibility': [Appearance, aboutAppearance], 'Saved views': [SavedViews, () => null], 'Privacy and data': [Privacy, aboutPrivacy], 'Access history': [AccessHistory, aboutAccess] });
 /** section: for an older address that named one page (#/settings-privacy). */
