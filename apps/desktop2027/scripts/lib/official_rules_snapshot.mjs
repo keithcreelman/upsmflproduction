@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {american,NOT_FOR_THE_PAGE,RULES_FILE} from './rulebook_snapshot.mjs';
-export const READ='390e61a513186a2b';
+export const READ='a3b54080d953841e';
 /** Lines a later ruling changed, or that another part of the same rules says differently: [rule, start of the line, or … and words inside it]. They are never shown as the rule. */
 export const NEWER=Object.freeze([
  ['s1-a1','Round 6 — Must be used'],['s1-a1','Historical precedent'],['s1-a1','6.01 – 6.12'],
@@ -47,6 +47,7 @@ export const NOTES=Object.freeze([
 ]);
 /** Lines whose first words are the rule and whose rest is a note: [rule, start of the line, where the copy stops]. */
 export const CUT=Object.freeze([
+ ['sa-bot-grounding-clar-vote-change-grace-window-after-auto-close-hall-bot-rule','When an item auto-closes','after the close timestamp.'],
  ['s1-a2','Min roster: 27','roster floats during).'],['s1-b1','QB starter cap','does not create a violation.'],['s1-b1','27-active minimum applies','not only at auction close.'],
  ['s1-b2','Eligibility: Players selected','for first 3 LEAGUE years'],['s1-c4','Player in final year of contract','final year of contract'],['s1-c5','Window: OFFSEASON','Mid-season restructures are BANNED'],
  ['s1-c8','DEFENSE/ST tag side','PK, PN.'],['s1-c8','Tag salary fallback','rounded up to $1K)'],['s1-d1','Cap penalty formula','Salary Earned'],['s2-t2-4','Permanent promotion','NEVER re-eligible for taxi.'],['s1-d2','Taxi-eligible players','has not ended his eligibility.'],['s1-d2','Retired Players Rule','no relief if kept.'],
@@ -73,6 +74,15 @@ export const NO_TEXT=Object.freeze({
 });
 /** Titles that aren't rules an owner can use: plans, open questions and working notes. */
 const NOT_LISTED=['s6-a3','s7-g7','s3-5-f-1-4a-the-hawk-tuah-side-h1-h6-not-audited','s3-5-f-1-6-looking-up-a-past-seed'];
+/** Two rules that sit outside the numbered lists: one is the text under its own heading, the other is in the appendix. The first line of the second is marked for
+ *  the maintainer only because of the note after it, which CUT takes off. */
+const TAKEOVER='s3-5-d-2-mid-season-mid-auction-takeover-ownership-rule',VOTE_CHANGE='sa-bot-grounding-clar-vote-change-grace-window-after-auto-close-hall-bot-rule';
+const APPENDIX=Object.freeze({number:'A',name:'Clarifications'});
+const alsoListed=rules=>{
+ const groups=rules.sections.flatMap(s=>s.groups.map(g=>[s,g])),own=groups.find(([,g])=>g.id===TAKEOVER),vote=groups.flatMap(([,g])=>g.rules).find(r=>r.anchor===VOTE_CHANGE);
+ if(!own||!vote)throw new Error('Official rules: the takeover rule or the vote change rule has moved.');
+ return [{r:{anchor:TAKEOVER,title:own[1].title,blocks:own[1].intro,updated:own[1].updated},id:'D.2',section:own[0].num,group:'Season records'},{r:vote,id:'Appendix',section:APPENDIX.number,group:'Votes',whole:true}];
+};
 /** The seeding rules the standings topic explains but doesn't cite. */
 const ALSO={standings:['s3-5-f-1-1-division-winners','s3-5-f-1-2-wild-cards','s3-5-f-1-3-seeds-3-6','s3-5-f-1-4-seeds-1-2-and-byes','s3-5-f-1-5-ties-in-playoff-games']};
 /** The words shown on each topic's page: [topic, rule, [start of each line]]. The rest of the rule's text is one click away. */
@@ -117,7 +127,7 @@ const joined=all=>all.reduce((out,l)=>{const last=out.at(-1);if(l.text&&last?.te
 /** A formula without the marks that set it as code. */
 const plainFormula=t=>t.replace(/```\s*(.*?)\s*```|^`([^`]*=[^`]*)`$/g,(_,block,line)=>(block??line).replaceAll('_',' '));
 export const clean=t=>american(t.replace(NOTE,'').replaceAll('**','').replace(/ — LOCKED v\d+\b/g,'').replaceAll('`','').replace(/\bOffence\b/g,'Offense').replace(/ ([,:])/g,'$1').replace(/\s+/g,' ').trim());
-const title=t=>american(t.replace(/\s*\([^()]*\)/g,'').replace(/^§F RULE \d — /,'').replace(/^F\.1\.\w+ /,'').replace(/^Resolved — p/,'P').replace(/ — (?:STILL ACTIVE|RETIRED|RULE UNDER REVIEW)$/,'').trim());
+const title=t=>american(t.replace(/^D\.2 /,'').replace(/\s*\([^()]*\)/g,'').replace(/^§F RULE \d — /,'').replace(/^F\.1\.\w+ /,'').replace(/^Resolved — p/,'P').replace(/ — (?:STILL ACTIVE|RETIRED|RULE UNDER REVIEW)$/,'').trim());
 const SECTIONS=Object.freeze({s1:'Player lifecycle',s2:'Moves and transactions','s3-5':'Standings and seeding',s6:'Salary cap',s7:'How the league is run'});
 /** A rule's address in this file: the rules file's own, without the name of who ruled. */
 const at=anchor=>anchor.replace(/-ke\x69th-ruling.*$/,'');
@@ -128,12 +138,17 @@ export function buildOfficial(rules,{read=READ}={}){
  for(const s of rules.sections){if(!SECTIONS[s.id])continue;
   for(const g of s.groups)for(const r of g.rules){
    if(r.internal||g.internal||NOT_LISTED.includes(at(r.anchor))||(s.id==='s3-5'?!/^F\.1\./.test(r.title):!r.id))continue;
-   const key=at(r.anchor),rule={at:key,id:r.id??/^F\.1\.\w+/.exec(r.title)[0],title:title(r.title),section:s.num,group:group(g.title),changed:[r.changed,r.updated].filter(Boolean).sort().at(-1)??null,retired:/RETIRED/.test(r.title)};
+   list(r,{id:r.id??/^F\.1\.\w+/.exec(r.title)[0],section:s.num,group:group(g.title)});
+  }
+ }
+ for(const {r,whole,...place} of alsoListed(rules))list(r,place,whole);
+ function list(r,place,whole=false){
+   const key=at(r.anchor),rule={at:key,id:place.id,title:title(r.title),section:place.section,group:place.group,changed:[r.changed,r.updated].filter(Boolean).sort().at(-1)??null,retired:/RETIRED/.test(r.title)};
    out.push(rule);
-   const parts=joined([r,...(r.children??[]).filter(c=>!c.internal)].flatMap(x=>[...(x===r?[]:[{depth:0,text:text(x.title)}]),...x.blocks.flatMap(b=>lines(b.html))])).filter(l=>!l.internal).map(l=>l.text?{...l,text:plainFormula(l.text)}:l);
+   const parts=joined([r,...(r.children??[]).filter(c=>!c.internal)].flatMap(x=>[...(x===r?[]:[{depth:0,text:text(x.title)}]),...x.blocks.flatMap(b=>lines(b.html))])).filter(l=>whole||!l.internal).map(l=>l.text?{...l,text:plainFormula(l.text)}:l);
    print.update(JSON.stringify([key,r.title,parts]));
    const kept=[];let left=0,old=null;
-   if(NO_TEXT[key]){rule.lines=[];rule.left=0;rule.why=NO_TEXT[key];continue;}
+   if(NO_TEXT[key]){rule.lines=[];rule.left=0;rule.why=NO_TEXT[key];return;}
    for(const l of parts){
     const raw=(l.cells?.join(' · ')??l.text).replaceAll('`','');
     if(old?.[2].test(raw))old=null;
@@ -146,13 +161,13 @@ export function buildOfficial(rules,{read=READ}={}){
     kept.push(l.cells?{cells:l.cells.map(clean),head:l.head||undefined}:{depth:l.depth||undefined,text:line});
    }
    rule.lines=kept.filter((l,i)=>!l.head||kept[i+1]?.cells&&!kept[i+1].head);rule.left=left;
-  }}
+ }
  const unused=[...NEWER,...NOTES,...CUT,...OLD_EXAMPLES].filter(x=>!used.has(x)),now=print.digest('hex').slice(0,16);
  if(unused.length)throw new Error('Official rules: these lines are no longer in the rules file, so check them again: '+unused.map(u=>u.slice(0,2).join(' / ')).join('; '));
  if(read!==now)throw new Error('Official rules: a rule changed. Read its lines again, bring the lists in this file up to date, then set READ to '+now+'.');
  const byAt=new Map(out.map(r=>[r.at,r])),excerpts=Object.fromEntries(EXCERPTS.map(([topic,rule,starts])=>[topic,{rule,lines:starts.map(s=>{const i=byAt.get(rule).lines.findIndex(l=>l.text?.startsWith(s));if(i<0)throw new Error('Official rules: the excerpt for '+topic+' is missing “'+s+'”.');return i;})}]));
  for(const [topic,list] of Object.entries(cited))for(const a of list)if(!byAt.has(a))throw new Error('Official rules: '+topic+' cites '+a+', which isn’t listed.');
- return {sections:Object.entries(SECTIONS).map(([id,name])=>({number:rules.sections.find(s=>s.id===id).num,name})),rules:out,cited,excerpts};
+ return {sections:[...Object.entries(SECTIONS).map(([id,name])=>({number:rules.sections.find(s=>s.id===id).num,name})),APPENDIX],rules:out,cited,excerpts};
 }
 export const officialModule=o=>'// Generated by scripts/lib/official_rules_snapshot.mjs from site/m/data/rules.json. Do not edit: change the league rules document instead.\nexport const OFFICIAL=Object.freeze('+JSON.stringify(o,null,1)+');\n';
 export const OFFICIAL_FILE=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../src/data/official_rules.js');

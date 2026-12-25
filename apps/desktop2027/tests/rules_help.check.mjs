@@ -7,7 +7,7 @@ import {RULES_FILE,datesYear} from '../scripts/lib/rulebook_snapshot.mjs';
 import {OFFICIAL} from '../src/data/official_rules.js';
 import {RULEBOOK} from '../src/data/rulebook.js';
 import {sitePages} from '../src/data/site_pages.js';
-import {PLACES,RULE_USED,NO_PAGE,TOPIC_USED,searchOfficial,ruleAt,changedLabel} from '../src/components/rules/official.js';
+import {PLACES,RULE_USED,NO_PAGE,TOPIC_USED,searchOfficial,ruleAt,changedLabel,sectionLabel} from '../src/components/rules/official.js';
 import {helpPlace,sentence,searchRules} from '../src/components/rules/rulebook.js';
 import {MOVED,findMoved,GLOSSARY} from '../src/components/rules/moved.js';
 import {GUIDES,NINE_PLACES} from '../src/components/rules/help_more.js';
@@ -20,7 +20,7 @@ test('the official rules are exactly what the league rules file generates, and a
  assert.throws(()=>buildOfficial(changed),/changed. Read its lines again/);
 });
 test('every line shown is in the rules file, word for word',()=>{
- const plain=t=>clean(t).replace(/[^a-z0-9$%]+/gi,'').toLowerCase(),html=source.sections.flatMap(s=>s.groups).flatMap(g=>g.rules).flatMap(r=>[r,...(r.children??[])]).map(r=>r.title+' '+r.blocks.map(b=>b.html).join(' ')).join(' ').replace(/<[^>]+>/g,' ').replace(/&#x27;|&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&'),all=plain(html);
+ const plain=t=>clean(t).replace(/[^a-z0-9$%]+/gi,'').toLowerCase(),html=source.sections.flatMap(s=>s.groups).flatMap(g=>g.rules).flatMap(r=>[r,...(r.children??[])]).map(r=>r.title+' '+r.blocks.map(b=>b.html).join(' ')).concat(source.sections.flatMap(s=>s.groups).flatMap(g=>g.intro??[]).map(b=>b.html)).join(' ').replace(/<[^>]+>/g,' ').replace(/&#x27;|&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&'),all=plain(html);
  for(const r of OFFICIAL.rules)for(const l of r.lines??[])for(const t of l.cells??[l.text])assert.ok(all.includes(plain(t)),r.at+': '+t);
 });
 test('no working notes, names or half sentences in a rule’s words',()=>{
@@ -61,6 +61,13 @@ test('every numbered rule has its own words, or says why not',()=>{
  assert.equal(ruleAt('s6-b1').lines.some(l=>l.text==='Salary Earned (year\'s actual salary basis) = (completed eligible weeks / total eligible weeks) × year\'s actual salary'),true);
  for(const r of OFFICIAL.rules)for(const l of r.lines)assert.doesNotMatch(l.text??l.cells.join(' '),/\*\*|LOCKED v|calendar month|Oct bucket|10\/1–|C4\.(?:2|4|5|10):|Billy|friggin|smart phone/i,r.at);
  const all=source.sections.flatMap(s=>s.groups).flatMap(g=>g.rules);assert.equal(all.length+all.flatMap(r=>r.children??[]).length,source.counts.rules);
+});
+test('the two rules outside the numbered lists are here in their own words: who gets a season when a team changes hands, and changing a vote',()=>{
+ const season=ruleAt('s3-5-d-2-mid-season-mid-auction-takeover-ownership-rule'),vote=OFFICIAL.rules.find(r=>r.id==='Appendix'),said=r=>r.lines.map(l=>l.text).join(' ');
+ assert.match(said(season),/belongs to whoever drafted the roster and managed it at season kickoff/);assert.match(said(season),/does NOT get credit for the takeover year/);assert.equal(season.left,0);assert.equal(season.lines.length,4);
+ assert.match(said(vote),/can still change their vote for 5 minutes after the close timestamp\./);assert.match(said(vote),/may still cast a late vote/);assert.equal(vote.left,2);assert.doesNotMatch(said(vote),/6 hours|discord|\/rules/i);
+ assert.equal(sectionLabel(vote),'Appendix · Clarifications');assert.equal(PLACES[RULE_USED[vote.at]][1],'#/rules-help/proposals-and-changes');assert.equal(PLACES[RULE_USED[season.at]][1],'#/league/history/owner-careers');
+ assert.ok(searchOfficial('change vote minutes').some(x=>x.rule===vote));assert.ok(searchOfficial('takeover').some(x=>x.rule===season));
 });
 test('the deadline dates say which year they are',()=>{
  assert.deepEqual(RULEBOOK.topics.filter(t=>t.datesYear).map(t=>[t.id,t.datesYear]),[['deadlines',2026]]);

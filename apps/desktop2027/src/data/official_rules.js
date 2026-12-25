@@ -20,6 +20,10 @@ export const OFFICIAL=Object.freeze({
   {
    "number": "7",
    "name": "How the league is run"
+  },
+  {
+   "number": "A",
+   "name": "Clarifications"
   }
  ],
  "rules": [
@@ -3428,6 +3432,49 @@ export const OFFICIAL=Object.freeze({
     }
    ],
    "left": 4
+  },
+  {
+   "at": "s3-5-d-2-mid-season-mid-auction-takeover-ownership-rule",
+   "id": "D.2",
+   "title": "Mid-season / mid-auction takeover ownership rule",
+   "section": "3.5",
+   "group": "Season records",
+   "changed": null,
+   "retired": false,
+   "lines": [
+    {
+     "text": "When a franchise changes ownership during a season, the season's record belongs to whoever drafted the roster and managed it at season kickoff. The rule:"
+    },
+    {
+     "text": "Departing owner takes the year if they completed the auction/draft, even if they leave mid-season (e.g., personal reasons, work). The replacement inherits a roster they didn't build."
+    },
+    {
+     "text": "Replacement owner does NOT get credit for the takeover year — even if they take over before Week 1, if they didn't auction/draft the roster, the year doesn't count for them."
+    },
+    {
+     "text": "A replacement owner's career record starts the first season they completed an auction/draft as the franchise owner of record."
+    }
+   ],
+   "left": 0
+  },
+  {
+   "at": "sa-bot-grounding-clar-vote-change-grace-window-after-auto-close-hall-bot-rule",
+   "id": "Appendix",
+   "title": "Vote-change grace window after auto-close",
+   "section": "A",
+   "group": "Votes",
+   "changed": null,
+   "retired": false,
+   "lines": [
+    {
+     "depth": 0,
+     "text": "When an item auto-closes (YES count hits the pass threshold, OR NO makes YES mathematically unreachable), owners who already voted can still change their vote for 5 minutes after the close timestamp."
+    },
+    {
+     "text": "After the 5-minute grace window, the item is locked — further vote changes are rejected with a \"this item is locked\" message. Owners who have NOT yet voted may still cast a late vote (recorded for the tally, cannot change the verdict)."
+    }
+   ],
+   "left": 2
   }
  ],
  "cited": {

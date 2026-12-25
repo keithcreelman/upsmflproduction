@@ -64,7 +64,7 @@ function article(t,heading){
   Block('is-proposed',Mark('proposed'),'Open votes aren’t connected here',null,h('p',{class:'muted'},'Proposals are listed under ',h('a',{class:'ulink',href:sectionHref(AREA,'Proposals and changes')},'Proposals and changes'),' and never shown here as a rule.')));
 }
 const ASKED={lineups:'Why can’t I start him?',taxi:'Why can’t I move him?',acquiring:'Why can’t I add him?',cutting:'Why can’t I cut him?',trades:'Why can’t I trade him?','extending-restructuring':'Why can’t I extend him?',tags:'Why can’t I tag him?'};
-const count=()=>'Rulebook '+RULEBOOK.version+' · '+OFFICIAL.rules.length+' numbered rules and '+RULEBOOK.topics.length+' topics · the same rulebook as the phone app. Dates appear only where the rulebook records them.';
+const count=()=>'Rulebook '+RULEBOOK.version+' · '+OFFICIAL.rules.length+' rules and '+RULEBOOK.topics.length+' topics · the same rulebook as the phone app. Dates appear only where the rulebook records them.';
 const Questions=()=>h('section',{class:'hp'},h('h3',null,'Common questions'),h('ul',{class:'ut-plain ru-links'},RULEBOOK.questions.map(q=>h('li',null,h('a',{class:'ulink',href:topicHref(q.topic)},q.q)))),h('p',{class:'muted cap'},count()));
 function aside(t){
  const cited=citedBy(t.id),place=TOPIC_USED[t.id];
