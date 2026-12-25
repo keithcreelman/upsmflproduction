@@ -108,7 +108,7 @@ const worker = await newServer();
 const hourly = async (W, cron = "5 * * * *") => { const waits = []; await worker.scheduled({ cron, scheduledTime: Date.now() }, W.env, { waitUntil: (p) => waits.push(Promise.resolve(p).catch(() => {})), passThroughOnException() {} }); await Promise.all(waits); };
 const about = (W) => W.dms().filter((d) => /Contract not confirmed/.test(d.body.content)).length;
 test("a message that failed, never finished or was never started goes out with the hour, without anybody asking; one that got through isn't repeated", async () => {
-  const W = world(); W.discordDown = true; await lost(W); W.discordDown = false; longAgo(W.env, 48 * HOUR); await openContracts(W.env); t.equal(about(W), 0, "reading tells nobody"); await hourly(W, "*/5 * * * *"); t.equal(about(W), 0);
+  const W = world(); W.discordDown = true; await lost(W); W.discordDown = false; longAgo(W.env, 48 * HOUR); await openContracts(W.env); t.equal(about(W), 0, "reading tells nobody"); t.equal((await openContracts(W.env)).json.items.length, 1, "on the dashboard, told or not"); await hourly(W, "*/5 * * * *"); t.equal(about(W), 0);
   await hourly(W); t.equal(about(W), 1, "failed"); for (let i = 0; i < 3; i += 1) await hourly(W); await W.enter(OTHER()); t.equal(about(W), 1); t.equal(W.sent(), 1, "and MFL is sent nothing");
   const still = world(); still.discordDown = true; await lost(still); await hourly(still); t.equal(about(still), 0); still.discordDown = false; await hourly(still); t.equal(about(still), 1, "down for the first hour too");
   const S = world(); S.discordDown = true; await lost(S); S.discordDown = false; const db = S.env.UPS_MFL_DB, who = { leagueId: "74598", playerId: "15000" }; let tried = 0, now = Date.now();
@@ -119,11 +119,23 @@ test("a message that failed, never finished or was never started goes out with t
   const ok = world(); await lost(ok); t.equal(about(ok), 1); await hourly(ok); t.equal(about(ok), 1, "told at once: not again"); longAgo(ok.env, QUIET); await sayOf(ok.env, await ok.one(), "not_landed"); await hourly(ok); t.equal(about(ok), 1, "settled"); t.equal(ok.mfl.st.discord.filter((d) => d.body?.recipient_id && d.body.recipient_id !== KEITH).length, 0, "nobody else");
 });
 
-test("the salary import: nothing is sent while a player in it has one waiting, or when that can't be read; others go through", async () => {
-  const row = (id) => ({ player_id: id, salary: "5000", contractStatus: "Vet-FAA", contractYear: "1", contractInfo: "CL 1|TCV 5K|AAV 5K" }), go = (W, ids, more) => callWorker(W.env, "POST", `/admin/import-salaries?${KEY}`, { body: { season: "2026", league_id: "74598", rows: ids.map(row), ...more } });
-  const W = world(); await lost(W); const no = await go(W, ["14056", "15000"]); t.deepEqual([no.status, no.json.error, no.json.player_ids, W.sent()], [409, "contract_not_settled", ["15000"], 1]); await go(W, ["14056"]); t.equal(W.sent(), 2, "another player");
-  longAgo(W.env, 5 * HOUR); t.equal((await go(W, ["15000"])).status, 409); t.equal((await go(W, ["15000"], { dry_run: true })).status, 200, "a dry run sends nothing"); await sayOf(W.env, await W.one(), "not_landed"); await go(W, ["15000"]); t.equal(W.sent(), 3, "settled");
-  const B = world(); B.env.UPS_MFL_DB.raw.exec("DROP TABLE ups_settings; CREATE TABLE ups_settings (key TEXT PRIMARY KEY)"); t.equal((await go(B, ["15000"])).status, 503); t.equal(B.sent(), 0);
+test("the salary import: a player with one waiting stops it, by name; the commissioner can go over it with a reason, which is kept, and it stays open", async () => {
+  const row = (id) => ({ player_id: id, salary: "5000", contractStatus: "Vet-FAA", contractYear: "1", contractInfo: "CL 1|TCV 5K|AAV 5K" }), go = (W, ids, more) => { W.lose = async (send) => { await send(); return new Response("<status>OK</status>"); }; return callWorker(W.env, "POST", `/admin/import-salaries?${KEY}`, { body: { season: "2026", league_id: "74598", rows: ids.map(row), ...more } }); };
+  const none = world(); t.equal((await go(none, ["14056", "15000"])).status, 200, "none waiting: as before"); t.equal(none.sent(), 1); const W = world();
+  await lost(W); let n = W.sent(); t.equal((await go(W, ["14056"])).status, 200, "another player"); t.equal(W.sent(), n += 1);
+  const no = await go(W, ["14056", "15000"]); t.deepEqual([no.status, no.json.error, no.json.players.map((p) => [p.player_id, p.contract]), W.sent()], [409, "contract_not_settled", [["15000", "Contract change"]], n]); t.match(no.json.message, /override_unsettled/);
+  const dry = await go(W, ["14056", "15000"], { dry_run: true }); t.deepEqual([dry.status, dry.json.contracts_not_settled.map((p) => p.player_id)], [200, ["15000"]], "the preview warns");
+  const over = (o) => ({ override_unsettled: { acknowledged: true, player_ids: ["15000"], reason: "MFL has the wrong year", ...o } });
+  for (const [o, code] of [[{ acknowledged: false }, "contract_not_settled"], [{ acknowledged: "true" }, "contract_not_settled"], [{ player_ids: ["14056"] }, "contract_not_settled"], [{ player_ids: "15000" }, "contract_not_settled"], [{ reason: " " }, "reason_required"]]) t.equal((await go(W, ["15000"], over(o))).json.error, code, JSON.stringify(o));
+  t.equal(W.sent(), n); t.deepEqual((await W.one()).imports, []);
+  const yes = await go(W, ["14056", "15000"], over()); t.equal(yes.status, 200, yes.text.slice(0, 300)); t.equal(W.sent(), n += 1);
+  const one = await W.one(); t.deepEqual(one.imports.map((i) => [i.reason, i.terms.salary]), [["MFL has the wrong year", "5000"]]); t.equal(one.shows, "other"); t.equal((await W.enter(OTHER())).status, 409, "still open: no new contract"); t.equal(W.sent(), n);
+  await go(W, ["15000"], over({ reason: "once more, to be sure" })); t.equal((await W.one()).imports.length, 2); t.equal(about(W), 1, "and one message in all");
+  longAgo(W.env, QUIET); t.equal((await sayOf(W.env, await W.one(), "fixed")).status, 200); const kept = W.env.UPS_MFL_DB.raw.prepare("SELECT value FROM ups_settings WHERE key LIKE 'contract_settled:%'").all().map((r) => JSON.parse(r.value)); t.deepEqual([kept.length, kept[0].imports.length, kept[0].settled.outcome], [1, 2, "fixed"], "kept with what settled it");
+  t.equal((await go(W, ["15000"])).status, 200, "settled: as before");
+  const B = world(); B.env.UPS_MFL_DB.raw.exec("DROP TABLE ups_settings; CREATE TABLE ups_settings (key TEXT PRIMARY KEY)"); t.equal((await go(B, ["15000"])).status, 503, "can't be read"); t.equal(B.sent(), 0);
+  const F = world(); await lost(F); F.env.UPS_MFL_DB.raw.exec("CREATE TRIGGER full BEFORE UPDATE ON ups_settings BEGIN SELECT RAISE(ABORT, 'full'); END"); t.equal((await go(F, ["15000"], over())).status, 503, "the reason can't be kept"); t.equal(F.sent(), 1);
+  const S = world(); await lost(S); S.env.UPS_MFL_DB.raw.exec("UPDATE ups_settings SET value = json_remove(value, '$.http')"); t.equal((await go(S, ["15000"], over())).json.error, "contract_being_sent", "it may still be on its way"); t.equal(S.sent(), 1);
 });
 
 test("MFL's list is behind its own answer: the contract is confirmed on another look, sent once, and nobody is told", async () => {

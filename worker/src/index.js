@@ -57,7 +57,7 @@ import { buildLeagueEvents, contractLadderStage } from "./league_events_ladder.j
 import { mflTradeLock, tradeEventWeeks, parseMflIcsStarts } from "./trade_deadline.js";
 import { runFaNightlyJob } from "./auction_nudge.js";
 import { aboutSend, causeOf, claimSend, dropClaim, earlierAnswer, isWaiting, keepAnswer, lastSendUnclear, meanwhile, NO_CHANGE, requestKey, sameContract, sameTerms, sendOutcome, whatCameBack } from "./contract_send_once.js";
-import { TEAM_WAITING_PATH, readContractIncidents, resolveContractIncident, teamWaiting, tellCommissioner, whoWaits } from "./contract_incidents.js";
+import { TEAM_WAITING_PATH, readContractIncidents, resolveContractIncident, teamWaiting, tellCommissioner, openAmong, importOver } from "./contract_incidents.js";
 import { commishVerdictOverride } from "./discord_rule_proposal.js";
 import {
   findOwnershipViolations as sentinelFindViolations,
@@ -50510,6 +50510,7 @@ const mflToSleeper = {};
             mode: "APPEND_ONLY",
             season: targetSeason,
             league_id: leagueId,
+            contracts_not_settled: await openAmong(env.UPS_MFL_DB, leagueId, valid, Date.now()).then((open) => open.map(({ key, sending, ...x }) => x)).catch(() => "unreadable"),   // these stop the real one
             rows_valid: valid,
             rows_invalid: invalid,
             rows_to_post: valid.length,
@@ -50529,10 +50530,6 @@ const mflToSleeper = {};
           });
         }
 
-        let waiting;   // players whose last contract is still to be settled: nothing is sent, for anybody in the request
-        try { waiting = await whoWaits(env.UPS_MFL_DB, leagueId, valid.map((r) => r.id)); } catch (_) { return jsonOut(503, { ok: false, error: "store_unavailable", message: "Couldn't check whether a contract is waiting to be settled, so nothing was sent." }); }
-        if (waiting.length) return jsonOut(409, { ok: false, error: "contract_not_settled", player_ids: waiting, message: "Nothing was sent. Settle these players' contracts in the Commissioner Dashboard first, or leave them out." });
-
         // Verify admin
         const adminState = await getLeagueAdminState(leagueId, targetSeason);
         if (!adminState.ok || !adminState.isAdmin) {
@@ -50551,6 +50548,10 @@ const mflToSleeper = {};
           const arr = Array.isArray(plist) ? plist : (plist ? [plist] : []);
           for (const p of arr) preMap[safeStr(p?.id)] = p;
         }
+
+        // A player whose contract MFL never confirmed stops the import, unless the commissioner names him and says why (contract_incidents.js).
+        const stopped = await importOver(env.UPS_MFL_DB, { leagueId, rows: valid, over: body?.override_unsettled, now: Date.now() });
+        if (stopped) return jsonOut(stopped.http, stopped.body);
 
         // POST to MFL. Critical config (learned 2026-04-18):
         //   - Use browser-like User-Agent — the "upsmflproduction-worker" UA

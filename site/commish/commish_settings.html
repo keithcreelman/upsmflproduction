@@ -2831,6 +2831,7 @@
       '<div class="ci-pair"><div class="ci-side"><b>Then: asked for</b>' + ciTerms(x.asked, "Not on record") + '<b>Then: before it</b>' + ciTerms(x.before, "No contract") + '</div>' +
       '<div class="ci-side"><b>Now on MFL</b>' + (x.now_read ? ciTerms(x.now, "No contract") : "Couldn't be read") + '<b>Team now</b>' + (x.now_read ? esc(x.team_now ? ciTeam(x.team_now) : "No team") : "Couldn't be read") + '</div></div>' +
       (x.discrepancies || []).map(function (d) { return '<div class="ci-flag">⚠ ' + esc(d.replace(/\bteam (\d{4})\b|\b(0\d{3})\b/g, function (_, a, b) { return ciTeam(a || b); })) + '</div>'; }).join("") +
+      (x.imports || []).map(function (i) { return '<div class="ci-flag">⚠ You sent a salary import over this ' + esc(ciWhen(i.at_utc)) + ': ' + esc(i.reason) + '</div>'; }).join("") +
       (x.shows === "asked" ? '<div class="hv-note">MFL shows the contract that was asked for.</div>' : x.shows === "before" ? '<div class="hv-note">MFL still shows the contract from before.</div>' : "") +
       (x.sending ? '<div class="hv-note">It is being sent right now. Check again in two minutes.</div>' : "") +
       '<div class="ci-picks" role="group" aria-label="What happened">' + button("landed", "It landed") + button("not_landed", "It didn't land") + button("fixed", "I fixed it on MFL") + '</div>' +

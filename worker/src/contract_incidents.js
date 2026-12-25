@@ -55,8 +55,31 @@ export async function tellCommissioner(db, { leagueId, playerId }, now, send) {
   } catch (e) { console.warn("[contract-incident] the commissioner wasn't told:", s(e && e.message)); }
 }
 
-/** Of these players, the ones no new contract may go in for. Throws when that can't be read. */
-export const whoWaits = async (db, leagueId, ids) => { const open = new Set((await openRows(db, ofLeague(leagueId))).map((r) => r.key.split(":")[2])); return ids.filter((id) => open.has(s(id))); };
+/** The rows of a salary import whose player has one open: [{ key, sending, player_id, player_name, contract, asked_at }]. Throws when that can't be read. */
+export async function openAmong(db, leagueId, rows, now) {
+  const ids = new Set(rows.map((r) => s(r.id)));
+  return (await openRows(db, ofLeague(leagueId))).filter((r) => ids.has(r.key.split(":")[2])).map((row) => {
+    let x = {}; try { x = openOne(row, now); } catch (_) { /* unreadable: still open */ }
+    return { key: row.key, sending: !!x.sending, player_id: row.key.split(":")[2], player_name: x.player_name || "", contract: kindLabel(x.kind), asked_at: x.asked_at_utc || "" };
+  });
+}
+/**
+ * The last look before a salary import is sent. null: it may go. A player with one open stops all of it, unless the commissioner names every such player and
+ * says why: `over` = { acknowledged: true, player_ids, reason }. That is added to the incident's own record first, and the incident stays open.
+ */
+export async function importOver(db, { leagueId, rows, over, now }) {
+  const why = s(over && over.reason).slice(0, 500), named = new Set((Array.isArray(over && over.player_ids) ? over.player_ids : []).map(s));
+  try {
+    const open = await openAmong(db, leagueId, rows, now), players = open.map(({ key, sending, ...x }) => x);
+    if (!open.length) return null;
+    if (open.some((x) => x.sending)) return answer(409, false, "contract_being_sent", "Nothing was sent. A contract for one of these players went to MFL less than two minutes ago. Try again shortly.", { players });
+    if (!over || over.acknowledged !== true || open.some((x) => !named.has(x.player_id))) return answer(409, false, "contract_not_settled", "Nothing was sent. These players have a contract MFL never confirmed. Settle them in the Commissioner Dashboard, leave them out, or send this again with override_unsettled: { acknowledged: true, player_ids: [each of them], reason }.", { players });
+    if (why.length < MIN_REASON) return answer(400, false, "reason_required", "Nothing was sent. Say why, in a few words. It's kept on the record.", { players });
+    const at = new Date(now).toISOString(), kept = await db.batch(open.map((x) => { const { id, ...terms } = rows.find((r) => s(r.id) === x.player_id);
+      return db.prepare(`UPDATE ups_settings SET value = json_set(value, '$.imports', json_insert(COALESCE(json_extract(value, '$.imports'), '[]'), '$[#]', json(?))) WHERE key = ? AND ${NOT_KNOWN}`).bind(JSON.stringify({ at_utc: at, reason: why, terms }), x.key); }));
+    return kept.every((k) => Number(k?.meta?.changes) === 1) ? null : answer(409, false, "changed_since_check", "Nothing was sent. One of these contracts was just settled. Try again.", { players });
+  } catch (e) { console.warn("[contract-incident] import not sent:", s(e && e.message)); return answer(503, false, "store_unavailable", "The record of unconfirmed contracts couldn't be read or saved, so nothing was sent. Try again in a moment."); }
+}
 
 /**
  * For one team's own contract page: which of its players have one waiting. No terms and nothing from MFL's answer. MFL is read only when there is one, so
@@ -95,7 +118,7 @@ export async function readContractIncidents(db, { leagueId, now, live, names }) 
     const on = nowOf(x, seasons[x.season]), name = x.player_name || (known && s(known[x.player_id])) || `Player ${x.player_id}`;
     out.items.push({ kind: "contract", kind_label: "Contract", charge_id: x.key, franchise_id: x.franchise_id, player_id: x.player_id, player_name: name, label: `${kindLabel(x.kind)}: ${name}`, season: x.season, amount: null,
       sent_at: x.sent_at_utc, asked_at: x.asked_at_utc, asked_by: x.by, cause: CAUSE[x.cause], mfl_status: (x.back && x.back.mfl_status) || 0, mfl_answer: (x.back && x.back.mfl_answer) || "",
-      asked: x.asked, before: x.before, read_back: (x.back && x.back.seen) || null, now: on.contract || null, team_now: on.team === undefined ? null : on.team, now_read: on.read, shows: on.shows, seen: on.seen, discrepancies: on.differs,
+      asked: x.asked, before: x.before, read_back: (x.back && x.back.seen) || null, now: on.contract || null, team_now: on.team === undefined ? null : on.team, now_read: on.read, shows: on.shows, seen: on.seen, discrepancies: on.differs, imports: x.imports || [],
       sending: x.sending, state: x.sending ? "sending_now" : "outcome_unknown", state_label: x.sending ? "Being sent now" : "Sent, not confirmed",
       note: [x.sending ? "It was sent less than two minutes ago." : CAUSE[x.cause], SHOWS[on.shows], ...on.differs, "No new contract goes in for him until you settle it in the Commissioner Dashboard."].join(" "), cap_room: "Settling it sends nothing to MFL." });
   }
