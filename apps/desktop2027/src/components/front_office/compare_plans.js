@@ -1,4 +1,5 @@
 // Plans side by side, with "No moves" first. A live plan uses today's numbers; a saved scenario shows its own from the day it was saved.
+import { planName } from './plan_panel.js';
 import { h } from '../../lib/dom.js';
 import { moveKey } from '../../data/plans.js';
 import { missingParts, planStatus, seasonOf, SEASON } from '../../data/planner.js';
@@ -17,7 +18,7 @@ export function production(x, today, pointsOf) {
 const tenths = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export function Compare(d) {
-  const live = d.book.plans.map((p) => ({ id: p.id, n: p.n, live: true, x: d.E.evaluate(p, { now: d.now }) })), whole = d.book.saved.filter((s) => !missingParts(s.snap).length && seasonOf(s.snap) === SEASON), hurt = d.book.saved.filter((s) => !whole.includes(s)), saved = whole.map((s) => ({ id: s.id, n: s.n, s, x: s.snap.res })), all = [...live, ...saved];
+  const live = d.book.plans.map((p) => ({ id: p.id, n: planName(d, p), live: true, x: d.E.evaluate(p, { now: d.now }) })), whole = d.book.saved.filter((s) => !missingParts(s.snap).length && seasonOf(s.snap) === SEASON), hurt = d.book.saved.filter((s) => !whole.includes(s)), saved = whole.map((s) => ({ id: s.id, n: s.n, s, x: s.snap.res })), all = [...live, ...saved];
   const off = new Set(d.view.compareOff ??= saved.map((s) => s.id)), base = { n: 'No moves', x: d.none }, list = [base, ...all.filter((p) => !off.has(p.id))], seen = new Map();
   for (const p of list.slice(1)) for (const z of p.x.items) { const key = moveKey(z.m); seen.set(key, seen.has(key) ? seen.get(key) + 1 : 1); }
   const flip = (id) => { if (off.has(id)) off.delete(id); else off.add(id); d.show({ compareOff: [...off] }); };

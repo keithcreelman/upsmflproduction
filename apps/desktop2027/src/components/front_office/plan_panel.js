@@ -15,7 +15,7 @@ import { keepPlace } from '../../lib/keep_place.js';
 export const Checks = (d) => {
   const { stop, asks, warn } = d.x, list = (l) => h('ul', null, l.map((t) => h('li', null, t)));
   return [stop.length ? h('div', { class: 'fo-check is-bad' }, h('b', null, 'This can’t stand as it is'), list(stop)) : null,
-    asks.length ? h('details', { class: 'fo-check is-ask', open: asks.length < 3 || null }, h('summary', null, asks.length === 1 ? 'One rule isn’t settled' : `${asks.length} rules aren’t settled`), list(asks)) : null,
+    asks.length ? h('details', { class: 'fo-check is-ask', open: (asks.length < 3 && innerWidth > 820) || null }, h('summary', null, asks.length === 1 ? 'One rule isn’t settled' : `${asks.length} rules aren’t settled`), list(asks)) : null,
     warn.length ? h('div', { class: 'fo-check' }, h('b', null, 'Check'), list(warn)) : null];
 };
 /** What was left out or changed when the plans were read back, until the owner has seen it. */
@@ -52,7 +52,9 @@ export function MoveList(d, { editTrade } = {}) {
   }));
 }
 /** Every plan by name, with its number of moves and what is wrong with it, so one that breaks a rule can't be picked unawares. */
-export const PlanSelect = (d, id) => select(id, 'Plan', d.book.plans.map((p) => { const s = d.statusOf(p); return [p.id, `${p.n} (${p.moves.length})${s ? `, ${midway(s.text)}` : ''}`]; }), d.book.plan.id, (v) => d.change(() => d.book.open(v), () => `“${d.book.plan.n}” is open.`));
+/** A plan's name. The one every plan starts with says "My", which nobody can say of another owner's team, or when nobody is signed in. */
+export const planName = (d, p) => (p.n === 'My plan' && notMine(d) ? 'What-if' : p.n);
+export const PlanSelect = (d, id) => select(id, 'Plan', d.book.plans.map((p) => { const all = d.statusOf(p), s = p.moves.length || all?.key !== 'unknown' ? all : null; return [p.id, `${planName(d, p)} (${p.moves.length})${s ? `, ${midway(s.text)}` : ''}`]; }), d.book.plan.id, (v) => d.change(() => d.book.open(v), () => `“${d.book.plan.n}” is open.`));
 export const UndoRedo = (d) => [button('Undo', d.undo, { disabled: !d.book.canUndo, fk: 'fo-undo' }), button('Redo', d.redo, { disabled: !d.book.canRedo, fk: 'fo-redo' })];
 export const keptWords = (d) => [SavedLine(d.book.kept ? 'Saved in this browser.' : 'This browser won’t keep it after this visit.', inBook(d)), savedAccount() ? ' None of these moves is sent to MFL.' : ' Nothing here is sent.'];
 

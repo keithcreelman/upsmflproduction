@@ -12,7 +12,7 @@ import { sectionHref } from '../kit/kit.js';
 import { money, block, facts } from './parts.js';
 import { ChargesAhead, Deadlines } from './league_facts.js';
 import { limitsToday } from './cap_head.js';
-import { notMine } from './plan_panel.js';
+import { notMine, planName } from './plan_panel.js';
 import { H, Tag, Go, table, small, planHref } from './desk.js';
 
 const TONE = { done: 'is-open', next: 'is-soon', auto: 'is-closed', blocked: 'is-off', late: 'is-off', passed: null }, actions = sectionHref('front-office', 'Contract Actions');
@@ -33,6 +33,6 @@ export function Guide(d) {
     h('p', { class: 'muted' }, 'Automatic is something the league does; it needs nothing from you. Blocked means its date isn’t set. Overdue means something required wasn’t done. An official date is on the league calendar; a calculated one comes from the league’s date rules and never opens anything by itself.')),
   h('div', null, H(`Where you stand for ${next}`), facts([[`${next} salaries`, money(y.salary), `${plural(y.players, 'player')} on the cap, ${team.rows.filter((r) => r.status === 'taxi' && r.years.length > 1).length} on taxi`], ['Room so far', y.room === null ? money(null) : y.room < 0 ? money(y.room) : atMost(y.room), y.room !== null && y.room < 0 ? 'Over. You have until the auction to get under.' : NEXT_SEASON_LEAVES_OUT],
     [`Ending with ${team.season}`, plural(ending, 'contract')], ['Loaded contracts', `${team.loaded.count} of ${team.loaded.limit}`, team.loaded.unknown ? `${team.loaded.unknown} more can’t be told.` : `Counting contracts that run into ${next}.`], ['Active roster', active, `The minimum is ${RULES.rosterMin}.`], ['Cap floor', money(RULES.floor), 'Reach it during the auction or by the contract deadline.'],
-    ['Required now', needed.length ? needed.join(' ') : 'Nothing', needed.length ? null : 'Tags, extensions, restructures and options are all optional.'], ['Your plans', plans.length === 1 ? plans[0].n : plural(plans.length, 'plan'), [d.book.kept ? 'Kept in this browser. ' : 'Not kept after this visit. ', Go('Compare', planHref('compare'))]],
+    ['Required now', needed.length ? needed.join(' ') : 'Nothing', needed.length ? null : 'Tags, extensions, restructures and options are all optional.'], ['Your plans', plans.length === 1 ? planName(d, plans[0]) : plural(plans.length, 'plan'), [d.book.kept ? 'Kept in this browser. ' : 'Not kept after this visit. ', Go('Compare', planHref('compare'))]],
     ['Starting spots', `${lineup.filled} of 18`, [`Filled by players signed for ${next}. `, Go(`Roster for ${next}`, planHref('plan'))]]]))), ChargesAhead(team), Deadlines(team)];
 }

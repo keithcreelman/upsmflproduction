@@ -23,7 +23,7 @@ test('looking at another team: no plan beside the page at any width, whose what-
       for (const at of ['roster-and-contracts', 'contract-actions', 'contract-actions/tags', 'draft-picks', 'adjustments-and-penalties', 'activity-and-history', 'cap-plan', 'cap-plan/saved', 'cap-plan/compare', 'cap-plan/trade', 'cap-plan/teams', 'cap-plan/dates']) {
         await to(at); const text = await page.locator('main').innerText();
         assert.equal(await page.locator('.fo-panel-box,.fo-strip,.fo-bottom').count(), 0, `${at}, ${width}`); assert.equal(await rail(), '0px', `${at} keeps no room for it`);
-        assert.ok(!(await page.evaluate(() => document.documentElement.outerHTML)).includes(SECRET), `${at}: the other owner’s plan`); assert.doesNotMatch(await page.locator('.fo-body').innerText(), /My plans?\b.*(moves|Saved)/); if (/^cap-plan(\/(saved|compare|trade))?/.test(at) && !/teams|dates/.test(at)) assert.match(text, /Your own what-if for[\s\S]*private to them/, at);
+        assert.ok(!(await page.evaluate(() => document.documentElement.outerHTML)).includes(SECRET), `${at}: the other owner’s plan`); assert.doesNotMatch(await page.locator('.fo-body').innerText(), /My plans?\b.*(moves|Saved)/); assert.doesNotMatch(await page.locator('.fo-body').innerText(), /My plan/, at); if (/^cap-plan(\/(saved|compare|trade))?/.test(at) && !/teams|dates/.test(at)) assert.match(text, /Your own what-if for[\s\S]*private to them/, at);
       }
       // looking isn't acting: every button that would start a real move is off, and the page says why
       for (const at of ['restructure', 'tags', 'extend', 'option', 'auction']) { await to(`contract-actions/${at}`); const on = await page.evaluate(() => [...document.querySelectorAll('.fo-body button')].filter((b) => !b.disabled && b.getAttribute('aria-disabled') !== 'true').map((b) => b.textContent.trim()).filter((t) => /^(Choose|Lock|Take back|Send|Confirm|Set (the )?years|Review (contract|extension|restructure|tag|option|change))/.test(t))); assert.deepEqual(on, [], `${at}, ${width}`); }
@@ -34,7 +34,7 @@ test('looking at another team: no plan beside the page at any width, whose what-
       await page.evaluate(async () => { const key = (await import('/js/live/phone.js')).SIGN_IN_KEY; localStorage.removeItem(key); window.dispatchEvent(new StorageEvent('storage', { key })); }); await page.waitForTimeout(300);
       for (const team of [ME, THEM]) { await see(team); for (const at of ['roster-and-contracts', 'contract-actions/tags', 'cap-plan', 'cap-plan/saved']) {
         await to(at); assert.equal(await page.locator('.fo-panel-box,.fo-strip,.fo-bottom').count(), 0, `signed out, ${at}, ${width}`); assert.equal(await rail(), '0px'); const html = await page.evaluate(() => document.documentElement.outerHTML); for (const x of [SECRET, MINE]) assert.ok(!html.includes(x), `signed out, ${at}: ${x}`);
-        if (/^cap-plan/.test(at)) { const text = await page.locator('main').innerText(); assert.match(text, /Sign in to see your saved plans/, at); assert.doesNotMatch(await page.locator('.fo-sub').first().innerText(), /My plan/); }
+        if (/^cap-plan/.test(at)) { const text = await page.locator('main').innerText(); assert.match(text, /Sign in to see your saved plans/, at); assert.doesNotMatch(await page.locator('.fo-body').innerText(), /My plan/, at); }
       } }
       await page.close();
     }

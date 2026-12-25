@@ -132,7 +132,8 @@ export function tradeWords(d, m) {
 export const signedWords = (v) => (v === 0 ? usd(0) : `${v > 0 ? '+' : ''}${usd(v)}`);
 /** A change in room, with a range or an open end said in words. */
 export const changeWords = (a) => (known(a) ? signedWords(a) : lo(a) != null && hi(a) != null ? `${signedWords(lo(a))} to ${signedWords(hi(a))}` : lo(a) != null ? `${signedWords(lo(a))} or better` : hi(a) != null ? `${signedWords(hi(a))} or worse` : 'Not known');
-const shortOne = (v) => (v < 0 ? '−' : '') + moneyCompact(Math.abs(v));
+/** A whole number of thousands stays whole; anything else keeps one decimal, so half a thousand is never rounded away. */
+export const shortOne = (v) => { const a = Math.abs(v); return (v < 0 ? '−' : '') + (a % 1000 === 0 || a < 1000 ? moneyCompact(a) : `$${(a / 1000).toFixed(1)}K`); };
 /** The same amount in the least room: "$48K", "$48K+", "at most $48K". */
 export const shortWords = (a) => (known(a) ? shortOne(a) : lo(a) == null && hi(a) == null ? 'Not known' : hi(a) == null ? `${shortOne(lo(a))}+` : lo(a) == null ? `at most ${shortOne(hi(a))}` : `${shortOne(lo(a))} to ${shortOne(hi(a))}`);
 /** Both lengths; the page shows the short one where there is little room. */
