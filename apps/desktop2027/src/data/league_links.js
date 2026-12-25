@@ -1,7 +1,10 @@
 // Every address outside this site. League addresses live here, never in page code. scripts/lib/dist_manifest.mjs lists them exactly, and the build check
 // refuses any other. The page asks none of them for data: a person clicks the links, and the browser shows the pictures.
 export const LEAGUE_LINKS = Object.freeze({
-  classic: Object.freeze({ label: 'Classic MFL', href: 'https://www48.myfantasyleague.com/2026/home/74598' }),
+  // Decision D2 (2026-12-16) and shell board 8: Classic MFL opens MFL's own pages, with Lite Mode turned on. The league site with the UPS pages on it is its own link.
+  classic: Object.freeze({ label: 'Classic MFL', href: 'https://www48.myfantasyleague.com/2026/home/74598?ups_barebones=1' }),
+  site: Object.freeze({ label: 'Current UPS site', href: 'https://www48.myfantasyleague.com/2026/home/74598' }),
+  discord: Object.freeze({ label: 'Discord', href: 'https://discord.com/channels/1057655884475531324' }),
   mobile: Object.freeze({ label: 'Mobile 2.0', href: 'https://ups-2027-beta.pages.dev/' }),
 });
 /** Pages of the league's MFL site for jobs still done there. The addresses are the ones in the league's own MFL menu, read 2026-12-24. */

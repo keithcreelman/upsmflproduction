@@ -23,6 +23,8 @@ export function laidOver(calendar,body,season){
  const trade=tradeRow(body.trade_lock,season);if(trade)put(trade);
  return {...calendar,rows:rows.map((r,i)=>[r,i]).sort(([a,i],[b,j])=>a.season-b.season||(a.start&&b.start?a.start<b.start?-1:a.start>b.start?1:i-j:a.start?-1:b.start?1:i-j)).map(([r])=>r)};
 }
+/** Dates the league had set that are different now: [{season, key, was, wasTime, start, time}]. One set for the first time, or confirmed on its expected day, hasn't moved. */
+export const movedDates=(before,now)=>now.flatMap(r=>{const old=before.find(x=>x.season===r.season&&x.key===r.key);return old?.start&&old.basis!=='rule'&&r.start&&(old.start!==r.start||old.time&&r.time&&old.time!==r.time)?[{season:r.season,key:r.key,was:old.start,wasTime:old.time??null,start:r.start,time:r.time??null}]:[];});
 /** read(season) → Promise of the league calendar's answer, or null when this copy can't ask. onNew() after an answer that can be used. */
 export function createLiveCalendar({read=null,onNew=()=>{},now=leagueNow}){
  const answers=new Map();let asked=-Infinity;
@@ -31,7 +33,7 @@ export function createLiveCalendar({read=null,onNew=()=>{},now=leagueNow}){
   on(snapshot){
    if(!snapshot?.calendar||!answers.size)return snapshot;const seasons=[snapshot.season,snapshot.season+1];let calendar=snapshot.calendar;
    for(const s of seasons){const a=answers.get(s);if(a)calendar=laidOver(calendar,a.body,s);}
-   if(seasons.every(s=>answers.has(s))){const readAt=Math.min(...seasons.map(s=>answers.get(s).readAt));calendar={...calendar,snapshotDate:etDay(readAt),readAt};}
+   if(seasons.every(s=>answers.has(s))){const readAt=Math.min(...seasons.map(s=>answers.get(s).readAt));calendar={...calendar,snapshotDate:etDay(readAt),readAt,moved:movedDates(snapshot.calendar.rows,calendar.rows),movedSince:snapshot.calendar.snapshotDate};}
    return {...snapshot,calendar};
   },
   /** Asks for this season and the next, at most once an hour. */

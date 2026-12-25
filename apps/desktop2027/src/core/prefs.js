@@ -13,11 +13,12 @@ export const THEMES = Object.freeze([
 ]);
 export const POS_STYLES = Object.freeze([{ id: 'vibrant', label: 'Vibrant' }, { id: 'plain', label: 'Plain' }]);
 export const DENSITIES = Object.freeze([{ id: 'comfortable', label: 'Comfortable' }, { id: 'compact', label: 'Compact' }]);
+export const TEXTS = Object.freeze([{ id: 'standard', label: 'Standard' }, { id: 'larger', label: 'Larger' }]);
 export const MOTIONS = Object.freeze([{ id: 'system', label: 'Match my device' }, { id: 'reduced', label: 'Reduce motion' }]);
 
-export const DEFAULT_PREFS = Object.freeze({ theme: 'match', pos: 'vibrant', density: 'comfortable', motion: 'system' });
+export const DEFAULT_PREFS = Object.freeze({ theme: 'match', pos: 'vibrant', density: 'comfortable', motion: 'system', text: 'standard' });
 const ids = (l) => l.map((x) => x.id);
-const ENUMS = { theme: ids(THEMES), pos: ids(POS_STYLES), density: ids(DENSITIES), motion: ids(MOTIONS) };
+const ENUMS = { theme: ids(THEMES), pos: ids(POS_STYLES), density: ids(DENSITIES), motion: ids(MOTIONS), text: ids(TEXTS) };
 
 /** Returns a complete, valid preference object; anything unknown falls back to the default. */
 export function sanitizePrefs(raw) {
@@ -36,6 +37,7 @@ export function applyPrefs(p, root = document.documentElement) {
   root.dataset.upsPos = prefs.pos;
   if (prefs.density === 'compact') root.dataset.upsDensity = 'compact'; else delete root.dataset.upsDensity;
   if (prefs.motion === 'reduced') root.dataset.upsMotion = 'reduced'; else delete root.dataset.upsMotion;
+  if (prefs.text === 'larger') root.dataset.upsText = 'larger'; else delete root.dataset.upsText;
   return prefs;
 }
 /** The theme actually shown: resolves "match" using the device. */

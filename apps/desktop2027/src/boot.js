@@ -9,5 +9,6 @@
     root.dataset.upsPos = p.pos === 'plain' ? 'plain' : 'vibrant';
     if (p.density === 'compact') root.dataset.upsDensity = 'compact';
     if (p.motion === 'reduced') root.dataset.upsMotion = 'reduced';
+    if (p.text === 'larger') root.dataset.upsText = 'larger';
   } catch (e) { root.dataset.upsPos = 'vibrant'; }
 })();
