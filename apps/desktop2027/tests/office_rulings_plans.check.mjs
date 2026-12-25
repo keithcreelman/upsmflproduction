@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rulingHistory, leagueStandings } from '../src/data/penalty_ladder.js';
 import { production } from '../src/components/front_office/compare_plans.js';
+import { owedAmong } from '../src/components/front_office/rulings.js';
 import { cutState } from '../src/components/front_office/price_state.js';
 const team = (franchiseId, rulings, picks = []) => ({ franchiseId, season: 2026, rulings, picks }), bad = (week, offense, more) => ({ week, upheld: true, offense, applied: false, day: null, ...more });
 test('a changed ruling keeps its first posting as the first line; corrections nobody can read are not “none”', () => {
@@ -24,4 +25,9 @@ test('a missing cut price says why, and is never free', () => {
   const r = { id: '1', franchiseId: '0008', cut: { cost: null } }, said = (price) => ({ franchiseId: '0008', players: { 1: { price } } });
   assert.equal(cutState('0008', { ...r, cut: { cost: 0 } }, null, null), null); assert.equal(cutState('0008', r, { state: 'loading' }, null), 'Loading'); assert.equal(cutState('0008', r, { state: 'ready' }, said(null)), 'Under review');
   assert.equal(cutState('0008', r, null, null), 'Not available'); assert.equal(cutState('0008', { ...r, franchiseId: '0003' }, { state: 'loading' }, null), 'Not available', 'nothing is being asked about another team');
+});
+test('a pick held or owed for a ruling is named when a planned trade sends it; one given up already, or another round, is not', () => {
+  const d = { me: '0008' }, data = (state, more) => ({ picks: [{ week: 9, year: 2027, round: 4, from: '0008', state, ...more }] });
+  assert.match(owedAmong(d, ['2027-4-0008', '2027-3-0008'], data('reserved')).join(), /^Your 2027 Round 4 pick is held or owed/); assert.equal(owedAmong(d, ['2027-4-0008'], data('obligation', { year: null, from: null })).length, 1);
+  for (const state of ['released', 'secured']) assert.deepEqual(owedAmong(d, ['2027-4-0008'], data(state)), []); assert.deepEqual(owedAmong(d, ['2027-4-0003'], data('reserved')), []); assert.deepEqual(owedAmong(d, ['2027-4-0008'], null), []);
 });

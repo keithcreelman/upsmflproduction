@@ -86,6 +86,11 @@ export function Obligations(d) {
     picks ? h('p', null, picks.missing.length ? `MFL doesn’t list your own ${next} pick in ${rounds(picks.missing)}. This page can’t say why.` : `MFL lists all ${plural(ROUNDS.length, 'pick')} you started with for ${next}. ${picks.away.length ? `You traded ${plural(picks.away.length, 'pick')}: ${picks.away.map((p) => `Round ${p.round} to ${d.teamOf(p.holder)}`).join(', ')}.` : 'You still have all of them.'}`) : h('p', { class: 'muted' }, 'Draft picks aren’t available right now.'),
     h('p', { class: 'muted' }, `Charges already on the ${next} cap are listed under Already charged to ${next}. `, Go('Draft Picks', sectionHref('front-office', 'Draft Picks')))];
 }
+/** Your picks in a list of plan pick keys (year-round-original team) that are held for a penalty or still owed, in words. [] also when the league's answer isn't here: the page says separately that it can't be read. */
+export function owedAmong(d, keys, data = answer(d)) {
+  const open = data ? openPicks(data.picks) : []; return keys.filter((k) => { const [year, round, from] = k.split('-'); return open.some((p) => p.round === Number(round) && (p.year == null || p.year === Number(year)) && (p.from ?? d.me) === from); }).map((k) => { const [year, round] = k.split('-'); return `Your ${year} Round ${round} pick is held or owed for a lineup ruling, so it can’t be traded until that is settled.`; });
+}
+export const rulingsRead = (d) => answer(d) !== null;
 /** Every team's own picks for next season. */
 export function OwedPicks(d) {
   const { next, me } = d, inventory = d.snapshot.draft?.inventory; if (!ownPicks(inventory, me, next)) return null;
