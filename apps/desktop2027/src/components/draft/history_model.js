@@ -56,6 +56,8 @@ export const ownerByRound=(picks,owner)=>Array.from({length:ROOKIE_SCHEDULE.roun
 export function sixOrders(picks){
  return [...new Set(picks.filter(p=>p.round===6).map(p=>p.year))].sort((a,b)=>b-a).map(year=>({year,slots:Array.from({length:ROOKIE_SCHEDULE.picksPerRound},(_,i)=>picks.find(p=>p.year===year&&p.round===6&&p.slot===i+1)??null)}));
 }
+/** Whether an order is just the teams' MFL numbers, 1 to 12. That is a fact about how it came out, and the page says so. */
+export const matchesTeamNumbers=o=>o.slots.every((p,i)=>p?.franchiseId===String(i+1).padStart(4,'0'));
 /** Where one team has landed in the Round 6 order: [[year, slot]]. */
 export const sixPlaces=(picks,owner)=>picks.filter(p=>p.round===6&&p.owner===owner).map(p=>[p.year,p.slot]).sort((a,b)=>b[0]-a[0]);
 /** Who had a franchise at a moment: the seasons whose owner it could have been. Two only when the day of a change of owner isn't on record. */

@@ -4,14 +4,16 @@ import {h} from '../../lib/dom.js';
 import {PositionChip} from '../cell/cell.js';
 import {Money} from '../money/money.js';
 import {StatePanel} from '../state/state.js';
+import {keepView,sectionHref,viewParts} from '../kit/kit.js';
+import {tradedPicks} from '../standings/transactions_verified.js';
 import {toggles} from '../player/browse.js';
 import {Note} from '../../screens/shared.js';
 import {playerIndex,searchKey} from '../../data/player_index.js';
 import {DRAFT_BOOK} from '../../data/draft_book.js';
-import {ROOKIE_SCHEDULE,plural,POSITIONS,snapshotDateLabel,timeLabel} from '../../format/index.js';
+import {ROOKIE_SCHEDULE,plural,POSITIONS,snapshotDateLabel,dateLabel,timeLabel} from '../../format/index.js';
 import {seasonLines,slotLabel} from './draft_model.js';
-import {pastPicks,byRound,bySlot,ownerRows,ownerByRound,pickTrades,draftsIn,earnedName,earnerOf,GROUPS} from './history_model.js';
-import {team,fname,fact,spoken,select,search,heading,quiet,button,StackTable,madeByCell,playerName,ownerName} from './bits.js';
+import {pastPicks,byRound,bySlot,ownerRows,ownerByRound,pickTrades,draftsIn,earnedName,earnerOf,GROUPS,sixOrders,matchesTeamNumbers} from './history_model.js';
+import {team,fname,fact,spoken,select,search,heading,quiet,button,StackTable,madeByCell,playerName,ownerName,readOn} from './bits.js';
 const f1=n=>n==null?null:n.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
 const chip=pos=>pos?PositionChip(pos):null;
 /** One rookie season: points and position finish, or the plain reason there are none. */
@@ -28,31 +30,56 @@ const earnedCell=p=>p.round===ROOKIE_SCHEDULE.rounds?quiet('Random draw'):!earne
  p.ownerChanged?h('small',{class:'muted'},'same team, earlier owner'):null,p.untraced?h('small',{class:'muted'},'how it moved isn’t recorded'):null);
 const cameFrom=p=>!earnerOf(DRAFT_BOOK,p)?quiet('Not recorded'):h('span',{class:'dr-from'},p.ownerChanged?'Came with the team':p.earnedBy===p.franchiseId?'Their own':'From '+earnedName(DRAFT_BOOK,p),
  p.ownerChanged?h('small',{class:'muted'},'earned as '+earnedName(DRAFT_BOOK,p)):null,p.untraced?h('small',{class:'muted'},'how it moved isn’t recorded'):null);
-export function PastDrafts(snapshot,id){
- const history=pastPicks(snapshot.draft.history,DRAFT_BOOK),lines=seasonLines(snapshot.draft.history),index=playerIndex(snapshot),owners=ownerRows(history,DRAFT_BOOK??{former:{}});let year=(lines.find(l=>DRAFT_BOOK&&l.year<=DRAFT_BOOK.through-2)??lines[1]??lines[0]).year,who='all',pos='all',query='',shown=72;
- const out=h('div',{class:'fo-results'}),title=h('h2',{class:'dr-h',tabindex:'-1'}),count=h('p',{role:'status',class:'muted cap'}),everySeason=()=>who!=='all'||query;
+/** Every rookie draft: the season table and what goes with it, then one season's picks when a season is chosen. */
+export function Drafts(snapshot,id){
+ const history=pastPicks(snapshot.draft.history,DRAFT_BOOK),lines=seasonLines(snapshot.draft.history),index=playerIndex(snapshot),owners=ownerRows(history,DRAFT_BOOK??{former:{}}),part=viewParts()[0],FRESH={who:'all',pos:'all',query:'',shown:72};
+ // season: null is the overview, 'every' searches all of them
+ let season=part==='every'?'every':lines.some(l=>String(l.year)===part)?Number(part):null,{who,pos,query,shown}=FRESH;
+ const root=h('div',{class:'dr-view'}),out=h('div',{class:'fo-results'}),title=h('h2',{class:'dr-h',tabindex:'-1'}),gaps=h('p',{class:'dr-src'}),count=h('p',{role:'status',class:'muted cap'}),everySeason=()=>season==='every'||who!=='all'||query;
  function draw(){
-  const list=history.filter(p=>(everySeason()||p.year===year)&&(who==='all'||p.owner===who)&&(pos==='all'||p.pos===pos)&&(!query||searchKey(spoken(p.name)).includes(query))).sort((a,b)=>b.year-a.year||a.round-b.round||a.slot-b.slot),part=list.slice(0,shown);
-  title.textContent=everySeason()?'Picks that match, every season':year+' draft';count.textContent=list.length?plural(list.length,'pick')+(list.length>part.length?' · first '+part.length+' shown':''):'No picks match.';
-  out.replaceChildren(...(list.length?[StackTable({caption:title.textContent,rows:part,mineKey:p=>p.owner===id,columns:[...(everySeason()?[{key:'year',label:'Season'}]:[]),{key:'slot',label:'Pick',id0:true,render:spots},
+  const list=history.filter(p=>(everySeason()||p.year===season)&&(who==='all'||p.owner===who)&&(pos==='all'||p.pos===pos)&&(!query||searchKey(spoken(p.name)).includes(query))).sort((a,b)=>b.year-a.year||a.round-b.round||a.slot-b.slot),first=list.slice(0,shown);
+  title.textContent=everySeason()?'Picks that match, every season':season+' draft';const said=everySeason()?'':note(lines.find(l=>l.year===season));gaps.textContent=said;gaps.hidden=!said;count.textContent=list.length?plural(list.length,'pick')+(list.length>first.length?' · first '+first.length+' shown':''):'No picks match.';
+  out.replaceChildren(...(list.length?[StackTable({caption:title.textContent,rows:first,mineKey:p=>p.owner===id,columns:[...(everySeason()?[{key:'year',label:'Season'}]:[]),{key:'slot',label:'Pick',id0:true,render:spots},
    {key:'player',label:'Player',render:p=>h('span',{class:'dr-player'},chip(p.pos),playerName(p.playerId,p.name,snapshot,index),p.pos?null:quiet('position not recorded'))},{key:'team',label:'Selected by',render:p=>madeByCell(p)},
    {key:'earned',label:'Earned by',render:earnedCell},
    ...(DRAFT_BOOK?[0,1,2].map(i=>({key:'s'+i,label:'Season '+(i+1),render:p=>seasonCell(p,i)})).concat({key:'total',label:'Three seasons',num:true,render:totalCell}):[])]}),
-   list.length>part.length?button('Show more',()=>{shown+=100;draw();}):null].filter(Boolean):[]));
+   list.length>first.length?button('Show more',()=>{shown+=100;draw();}):null].filter(Boolean):[]));
  }
- const note=l=>[...shortRounds(l),l.unmatched&&!DRAFT_BOOK?plural(l.unmatched,'pick')+' not matched to a team':null,l.unknown?plural(l.unknown,'position')+' not recorded':null].filter(Boolean).join(' · ');
- const pick=y=>{year=y;who='all';query='';pos='all';shown=72;const [a,b,c]=controls.querySelectorAll('select');a.value=String(y);b.value='all';c.value='all';controls.querySelector('input').value='';draw();};
- const open=l=>h('button',{type:'button',class:'linklike','aria-label':'Show the '+l.year+' draft',on:{click:()=>{pick(l.year);title.focus({preventScroll:true});title.scrollIntoView({block:'nearest'});}}},String(l.year));
- const controls=h('div',{class:'fo-controls'},select('draft-history-year','Season',lines.map(l=>[String(l.year),String(l.year)]),String(year),v=>pick(Number(v))),select('draft-history-team','Picks by',[['all','All owners'],...owners.map(o=>[o.owner,ownerName(o)])],who,v=>{who=v;shown=72;draw();}),select('draft-history-pos','Position',[['all','All'],...POSITIONS.map(p=>[p,p])],pos,v=>{pos=v;draw();}),search('draft-history-search','Player',v=>{query=v;shown=72;draw();}));
- draw();
- return [h('div',{class:'dr-history'},h('section',null,title,controls,count,out,DRAFT_BOOK?how():null),h('section',null,heading('Every season'),StackTable({caption:'Rookie drafts by season',tableClass:'dr-tight',rows:lines,columns:[{key:'year',label:'Season',id0:true,render:open},{key:'rounds',label:'Rounds',num:true},{key:'picks',label:'Picks',num:true},
-    {key:'offense',label:'Offense',num:true},{key:'defense',label:'Defense',num:true},{key:'kicking',label:'PK and PN',num:true},{key:'first',label:'First pick',render:l=>l.first?spoken(l.first.name):'Not recorded'},{key:'note',label:'Gaps',render:l=>note(l)||quiet('None')}]}),
-    Note('Drafts through 2017 come from the league’s own workbook, later ones from MFL. Each pick shows the team name used that season, and who earned it under the name used the season before. Choosing an owner shows every pick that owner made, under any name.')))];
+ const pick=(y,focus)=>{season=y;({who,pos,query,shown}=FRESH);keepView('rookie-draft','Drafts',y===null?null:String(y));page();if(focus){title.focus({preventScroll:true});title.scrollIntoView({block:'nearest'});}};
+ const season0=()=>select('draft-history-year','Season',[['all','All'],...lines.map(l=>[String(l.year),String(l.year)])],Number.isInteger(season)?String(season):'all',v=>{pick(v==='all'?null:Number(v));root.querySelector('#draft-history-year')?.focus();});
+ const rules=()=>h('a',{class:'ubtn dr-end',href:'#/rules-help/contracts'},'Rookie contract rules →');
+ function page(){
+  if(season===null){root.replaceChildren(h('div',{class:'dr-toolbar'},season0(),button('Search every pick',()=>{pick('every');root.querySelector('#draft-history-search')?.focus();},{fk:'every'}),rules()),h('div',{class:'dr-two dr-picks-two'},seasons(),rail()));return;}
+  root.replaceChildren(h('div',{class:'dr-toolbar'},season0(),select('draft-history-team','Picks by',[['all','All owners'],...owners.map(o=>[o.owner,ownerName(o)])],who,v=>{who=v;shown=72;draw();}),select('draft-history-pos','Position',[['all','All'],...POSITIONS.map(p=>[p,p])],pos,v=>{pos=v;draw();}),search('draft-history-search','Player',v=>{query=v;shown=72;draw();}),rules()),h('section',null,title,gaps,count,out,DRAFT_BOOK?how():null,source(snapshot,DRAFT_BOOK?points():'')));draw();
+ }
+ const open=l=>h('button',{type:'button',class:'linklike','aria-label':'Show the '+l.year+' draft','data-fk':'season:'+l.year,on:{click:()=>pick(l.year,true)}},String(l.year));
+ /** Picks made on a later day than the draft's first, when the times are on record. */
+ const late=l=>{const at=(snapshot.transactions?.rows??[]).filter(r=>r.kind==='draft'&&String(r.removed[0]).startsWith('d'+l.year+'-')).map(r=>r.at*1000);if(!at.length)return null;const first=dateLabel(Math.min(...at)),after=at.filter(t=>dateLabel(t)!==first);return after.length?'Last '+plural(after.length,'pick')+' on '+dateLabel(Math.max(...after)):null;};
+ const note=l=>[late(l),...shortRounds(l),l.unmatched&&!DRAFT_BOOK?plural(l.unmatched,'pick')+' not matched to a team':null,l.unknown?plural(l.unknown,'position')+' not recorded':null].filter(Boolean).join(' · ');
+ const seasons=()=>h('section',null,h('h2',{class:'sr-only'},'Every season'),StackTable({caption:'Rookie drafts by season',tableClass:'dr-tight dr-seasons',rows:lines,mineKey:l=>l===lines[0],columns:[{key:'year',label:'Season',id0:true,render:open},{key:'rounds',label:'Rounds',num:true},{key:'picks',label:'Picks',num:true},
+   {key:'offense',label:'Offense',num:true},{key:'defense',label:'Defense',num:true},{key:'kicking',label:'PK/PN',num:true},{key:'source',label:'Source',render:l=>l.year<=BOOK_THROUGH?'League workbook':'MFL draft results'},{key:'note',label:'Note',render:l=>note(l)||h('span',{class:'sr-only'},'Nothing to note')}]}),
+   h('p',{class:'dr-src'},'Also at ',h('a',{class:'ulink',href:sectionHref('league','History')},'League › History'),'. MFL draft results, '+readOn(snapshot.draft.snapshotDate)+'. Each pick keeps the team name used that season.'));
+ function rail(){
+  const year=lines[0].year,traded=(snapshot.transactions?tradedPicks(snapshot.transactions,snapshot.draft):[]).filter(p=>p.ref[0]==='d'&&p.year===year),few=traded.slice(0,8),six=sixOrders(history)[0],me=owners.find(o=>o.owner===id),inOrder=six&&matchesTeamNumbers(six);
+  return h('div',{class:'dr-rail'},
+   h('section',null,heading('Owner tendencies'),h('p',{class:'dr-src'},DRAFT_BOOK?'Credited to the owner at the time of each pick, across team names. From the league’s ownership record.':'Not available in this copy.'),me&&DRAFT_BOOK?h('p',null,'You: '+plural(me.drafts,'draft')+', '+plural(me.picks,'pick')+', '+me.first+' in Round 1. ',h('a',{class:'ulink',href:sectionHref('rookie-draft','Owner tendencies')},'Every owner')):null),
+   h('section',null,h('div',{class:'dr-head'},heading(year+' picks that changed hands'),h('p',{class:'dr-src'},few.length<traded.length?few.length+' of '+traded.length:null)),traded.length?h('ul',{class:'dr-moves'},few.map(p=>h('li',null,h('b',{class:'num'},p.ref.slice(6).replace('-','.')),h('span',null,[p.start,...p.moves.map(m=>m.to)].map(fname).join(' → '))))):h('p',{class:'muted'},snapshot.transactions?'None once the order was set.':'Not available.'),
+    h('p',{class:'dr-src'},'Trades made after the order was set. ',h('a',{class:'ulink',href:sectionHref('rookie-draft','Pick trades')},'Every pick trade'))),
+   six?h('section',null,heading('Round 6 order, '+six.year),h('p',null,six.slots.map((p,i)=>String(i+1).padStart(2,'0')+' '+(p?.teamName??'Not recorded')).join(' · ')),h('p',{class:'dr-src'},inOrder?'The '+six.year+' draw came out in franchise order; it is recorded as it ran. ':'',h('a',{class:'ulink',href:sectionHref('rookie-draft','Round 6 order')},'Every Round 6 order'))):null,
+   h('section',null,heading('Hit rates'),h('p',{class:'dr-src'},'In development. Shown once their definitions are approved. What each pick scored is in ',h('a',{class:'ulink',href:sectionHref('rookie-draft','How picks turned out')},'How picks turned out'),'.')));
+ }
+ page();
+ return [root];
 }
+/** The last season kept in the league's own workbook. MFL has the ones after it. */
+const BOOK_THROUGH=2017;
 /** A round with fewer picks on record than teams. Which spot is missing isn't said: later picks may have moved up. */
 export const shortRounds=l=>Array.from({length:l.rounds},(_,i)=>[i+1,l.missing.filter(x=>x.startsWith(i+1+'.')).length]).filter(([,n])=>n).map(([round,n])=>'Round '+round+' has '+(ROOKIE_SCHEDULE.picksPerRound-n)+' picks on record');
 const needsBook=()=>StatePanel({kind:'unavailable',title:'The longer draft record isn’t in this build'});
 const slotColumns=(first,label)=>[{key:first,label,id0:true,render:r=>first==='round'?'Round '+r.round:r.label},{key:'known',label:'Picks counted',num:true,render:r=>String(r.known)},{key:'middle',label:'Middle total',num:true,render:r=>r.middle===null?quiet('–'):h('b',null,f1(r.middle))},{key:'none',label:'Never scored',num:true,render:r=>String(r.none)},{key:'best',label:'Most points',render:r=>r.best?h('span',{class:'dr-from'},spoken(r.best.name),h('small',{class:'muted'},f1(r.best.total)+', drafted '+r.best.year)):quiet('–')}];
+/** Where these pages' numbers come from, and when they were read. */
+const source=(snapshot,more='')=>h('p',{class:'dr-src dr-foot'},'MFL draft results, '+readOn(snapshot.draft.snapshotDate)+'; the league’s workbook for drafts through '+BOOK_THROUGH+'.'+more);
+const points=()=>' MFL player scores through the '+DRAFT_BOOK.through+' season.';
 export function Outcomes(snapshot,id){
  if(!DRAFT_BOOK)return [needsBook()];
  const all=pastPicks(snapshot.draft.history,DRAFT_BOOK),index=playerIndex(snapshot);let pos='all',round=1,shown=15;const out=h('div',{class:'dr-view'}),last=DRAFT_BOOK.through-2;
@@ -63,7 +90,7 @@ export function Outcomes(snapshot,id){
    h('section',null,heading('Most points over three seasons'),part.length?StackTable({caption:'Most points over three seasons',rows:part,mineKey:p=>p.owner===id,columns:[{key:'player',label:'Player',id0:true,render:p=>h('span',{class:'dr-player'},chip(p.pos),playerName(p.playerId,p.name,snapshot,index))},{key:'total',label:'Points',num:true,render:p=>f1(p.total)},{key:'pick',label:'Pick',render:p=>p.year+' · '+p.label},{key:'team',label:'Selected by',render:p=>madeByCell(p)}]}):null,part.length<top.length?button('Show more',()=>{shown+=25;draw();}):null));
  }
  draw();
- return [h('p',{class:'dr-lede'},'What picks scored in their first three seasons, 2012 to '+last+' drafts. Later drafts join when their third season is over. Round 6 is for defense, kickers and punters, so its totals don’t compare with earlier rounds.'),toggles('Position',[['all','All'],...POSITIONS.map(p=>[p,p])],pos,v=>{pos=v;shown=15;draw();}).node,out,how()];
+ return [h('p',{class:'dr-lede'},'What picks scored in their first three seasons, 2012 to '+last+' drafts. Later drafts join when their third season is over. Round 6 is for defense, kickers and punters, so its totals don’t compare with earlier rounds.'),toggles('Position',[['all','All'],...POSITIONS.map(p=>[p,p])],pos,v=>{pos=v;shown=15;draw();}).node,out,how(),source(snapshot,points())];
 }
 export function Owners(snapshot,id){
  if(!DRAFT_BOOK)return [needsBook()];
@@ -78,7 +105,7 @@ export function Owners(snapshot,id){
  draw();
  return [h('div',{class:'fo-controls'},select('draft-owner','Owner',rows.map(r=>[r.owner,ownerName(r)]),who,v=>{who=v;draw();})),out,
   h('section',null,heading('Every owner'),StackTable({caption:'How each owner has drafted',tableClass:'dr-tight',rows,mineKey:r=>r.owner===id,columns:[{key:'owner',label:'Owner',id0:true,render:r=>r.former?r.label:team(r.owner)},{key:'drafts',label:'Drafts',num:true,sortable:true},{key:'picks',label:'Picks',num:true,sortable:true},{key:'first',label:'Round 1',num:true,sortable:true},{key:'byTrade',label:'From others',num:true,render:r=>share(r.byTrade,r.traceable)},...GROUPS.map(g=>({key:g,label:g,num:true,sortable:true,sortValue:r=>r.groups[g],render:r=>String(r.groups[g])})),{key:'middle',label:'Middle total',num:true,sortable:true,render:r=>r.middle===null?quiet('–'):f1(r.middle)}]})),
-  Note('Each pick counts for the owner who made it. Six picks from 2017 aren’t matched to an owner and count for nobody.'),how()];
+  Note('Each pick counts for the owner who made it. Six picks from 2017 aren’t matched to an owner and count for nobody.'),how(),source(snapshot,' Owners come from the league’s ownership record.'+points())];
 }
 const itemText=(i,snapshot,index)=>i.kind==='money'?h('span',null,Money({value:i.amount}),' in traded salary'):i.kind==='player'?h('span',null,i.name?playerName(i.id,i.name,snapshot,index):'Name not listed',i.position?' '+i.position:''):i.kind==='pick'?h('span',null,h('b',null,'Pick '+slotLabel(i)),i.made?h('small',{class:'muted'},' became '+spoken(snapshot.draft.history.find(p=>p.year===i.year&&p.round===i.round&&p.slot===i.slot)?.name??'a player not on record')):null)
  :h('span',null,h('b',null,i.year+' Round '+i.round),h('small',{class:'muted'},' '+(i.originalName??'A team not on record')+'’s own'));
@@ -95,5 +122,5 @@ export function PickTrades(snapshot,id){
  draw();
  return [heading('Pick trades'),toggles('Show',[['day','Draft day'],['all','All year']],'day',v=>{day=v==='day';shown=25;draw();}).node,h('div',{class:'fo-controls'},select('pt-year','Draft',[['all','Every draft'],...years.map(y=>[String(y),String(y)])],year,v=>{year=v;shown=25;draw();}),select('pt-owner','Owner',[['all','All owners'],...rows.map(r=>[r.owner,ownerName(r)])],who,v=>{who=v;shown=25;draw();})),count,out,
   Note('Every recorded trade that moved a rookie pick, through '+snapshotDateLabel(new Date(DRAFT_BOOK.trades.through*1000).toISOString().slice(0,10))+'. Draft day is the date of that season’s Rookie Draft.'),
-  Note('Each side is the owner who had the team that day. An owner who took over during a season is shown under the first team name on record for that owner. When the day of a change isn’t recorded, both names are shown and the trade counts for neither.')];
+  Note('Each side is the owner who had the team that day. An owner who took over during a season is shown under the first team name on record for that owner. When the day of a change isn’t recorded, both names are shown and the trade counts for neither.'),h('p',{class:'dr-src dr-foot'},'MFL trade records and draft results.')];
 }

@@ -67,7 +67,7 @@ test('saved mocks: read back whole or not at all, at most six, one owner’s nev
  assert.equal(shelf.save({...m,id:'k99'}),false);assert.equal(shelf.save({...m,id:'k0',name:'Again'}),true,'an update still fits');shelf.forget('k3');shelf.set(m);
  const again=mockShelf(store,ids[0]);assert.equal(again.saved.length,MOST_SAVED-1);assert.equal(again.saved[0].name,'Again');assert.deepEqual(again.now,m);assert.deepEqual([mockShelf(store,ids[1]).saved,mockShelf(store,ids[1]).now],[[],null]);
 });
-test('practice can’t reach anyone: the mock’s files have no network code and the page says Practice',()=>{
+test('practice can’t reach anyone: the mock’s files have no network code and the page says nothing is sent',()=>{
  for(const f of ['mock_model.js','mock_page.js','round_six_page.js'])assert.doesNotMatch(readFileSync(SRC+'/components/draft/'+f,'utf8'),/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|outbox|SENDS_ENABLED/,f);
- assert.match(readFileSync(SRC+'/components/draft/mock_page.js','utf8'),/Practice\('Nothing here reaches MFL or anyone else/);
+ assert.match(readFileSync(SRC+'/components/draft/mock_page.js','utf8'),/Mock draft'\),h\('span',null,'Private and hypothetical · nothing is sent to MFL, Discord or the league/);
 });

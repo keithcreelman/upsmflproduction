@@ -45,7 +45,7 @@ export const rookieDraftScreen=defineScreen({id:'rookie-draft',title:'Rookie Dra
  }
  function picks(){
   const c=projectedPickCosts(id);
-  const columns=[{key:'round',label:'Round',id0:true,render:r=>'Round '+r.round},{key:'original',label:'Original franchise'},{key:'slot',label:'Slot',render:r=>r.round===6?'Round 6 Order Reveal':'Not set'},{key:'status',label:'Pick status'},{key:'salary',label:'Annual rookie salary if used',render:r=>r.range?h('span',null,range(r.range),h('small',{class:'muted rd-block'},ROOKIE_SCHEDULE.years+' years',r.round===1?' · fourth-year option':r.round===6?' · IDP, K, P':null)):'Not applicable'},{key:'trade',label:'Trade eligibility',render:r=>r.status==='Forfeited'?'Not available':r.round===6?'Not tradeable':'Server check · Not verified'}];
+  const columns=[{key:'round',label:'Round',id0:true,render:r=>'Round '+r.round},{key:'original',label:'Original franchise'},{key:'slot',label:'Slot',render:r=>r.round===6?'Round 6 Order Reveal':'Not set'},{key:'status',label:'Pick status'},{key:'salary',label:'Annual rookie salary if used',render:r=>r.range?h('span',null,range(r.range),h('small',{class:'muted rd-block'},ROOKIE_SCHEDULE.years+' years',r.round===1?' · fourth-year option':r.round===6?' · DL, LB, DB, PK, PN':null)):'Not applicable'},{key:'trade',label:'Trade eligibility',render:r=>r.status==='Forfeited'?'Not available':r.round===6?'Not tradeable':'Server check · Not verified'}];
   return [h('div',{class:'rd-context'},...[['Draft date','Not configured yet'],['Round 6 Order Reveal','Not configured yet'],['Draft order','Official order: not set'],['Draft Room',scenario.id==='draft'?'Sample rehearsal only':'The draft isn’t running']].map(([k,v])=>h('div',null,h('small',{class:'muted'},k),h('strong',null,v)))),
    h('div',{class:'rd-two'},h('div',null,h('h3',null,'Your '+DRAFT_YEAR+' picks'),DataTable({caption:'Sample pick ownership from Front Office',tableClass:'rd-ownership',rows:c.rows,columns,mineKey:r=>r.range!==null}),Note('Same sample pick record as Front Office. No official slot or trade permission is inferred.')),h('aside',{class:'rd-side','aria-label':'Rookie salary and preparation'},h('h3',null,DRAFT_YEAR+' rookie salary if all '+c.count+' usable picks are used'),h('div',{class:'rd-salary'},h('strong',{class:'rd-big'},range({min:c.min,max:c.max})),h('span',{class:'state provisional'},'Provisional')),facts([['Basis','Annual rookie salary if all usable picks are used'],['Source','Front Office sample pick record']]),Note('Not remaining cap room. Official slots are not set.'),h('h3',null,'Mock draft'),Note('Practice privately with a hypothetical order. Nothing is sent.'),Button({label:'Start a mock draft',variant:'pri',onClick:()=>navigate('Prepare','Mock draft')}),h('h3',null,'Draft alerts'),h('a',{class:'ulink',href:'#/settings'},'Alert settings'),h('h3',null,'Other events'),h('a',{class:'ulink',href:'#/auctions'},'Expired Rookie Auction')))];
  }
@@ -87,13 +87,13 @@ export const rookieDraftScreen=defineScreen({id:'rookie-draft',title:'Rookie Dra
     list&&done?h('span',{class:'state confirmed'},'Selection confirmed'):list&&current?h('span',{class:'rd-current-label'},'On the clock'):null);
   };
   const rounds=[...new Set(order.map(p=>p.round))];
-  const roundHeading=r=>h('span',{class:'rd-round-label'},h('strong',null,'Round '+r),r===6?h('small',null,'IDP, K, P · not tradeable'):null);
+  const roundHeading=r=>h('span',{class:'rd-round-label'},h('strong',null,'Round '+r),r===6?h('small',null,'DL, LB, DB, PK, PN · not tradeable'):null);
   const grid=h('div',{class:'rd-grid-scroll',role:'region',tabindex:'0','aria-label':'Sample draft board'},
     h('div',{class:'rd-grid'},rounds.map(r=>h('div',{class:'rd-grid-round'},roundHeading(r),order.filter(p=>p.round===r).map(p=>cell(p))))));
   const roundList=r=>{
    const entries=order.filter(p=>p.round===r);
    return h('section',{class:'rd-round-list'},h('div',{class:'rd-round-heading'},h('h3',null,'Round '+r),h('small',{class:'muted'},entries.filter(p=>m.picks.some(x=>x.slot===p.slot)).length+' of '+entries.length+' displayed picks made')),
-    r===6?Note('IDP, K and P only · not tradeable'):null,entries.map(p=>cell(p,true)));
+    r===6?Note('DL, LB, DB, PK and PN only · not tradeable'):null,entries.map(p=>cell(p,true)));
   };
   const list=layout==='By franchise'?h('section',{class:'rd-round-list rd-franchise-list'},h('h3',null,franchiseById(boardFranchise).name),order.filter(p=>p.franchiseId===boardFranchise).map(p=>cell(p,true))):h('div',{class:'rd-rounds'},[round,round+1].filter(r=>r<=ROOKIE_SCHEDULE.rounds).map(roundList));
   const remaining=m.order.slice(m.picks.length).filter(p=>p.franchiseId===id);
