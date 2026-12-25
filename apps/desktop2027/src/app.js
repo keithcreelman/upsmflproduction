@@ -62,6 +62,8 @@ import { homeScreen } from './screens/home.js';
 import { settingsScreen, reportsScreen, phasesScreen, buildScreen, notFound, plannedScreen } from './screens/others.js';
 import { libraryScreen } from './screens/library.js';
 import { plural } from './format/index.js';
+import { viewerOf, bandFor, PRIVATE_TO_OWNER } from './core/viewer.js';
+import { ViewingBand } from './components/banner/banner.js';
 import { RULEBOOK } from './data/rulebook.js';
 import { topicHref } from './components/rules/rulebook.js';
 
@@ -75,14 +77,21 @@ const AREA_LINKS = [...DESTINATIONS.map((d) => ({ label: d, href: '#/' + routeOf
     : [{ label: 'Components', href: '#/library' }, { label: 'Phase list', href: '#/phases' }, { label: 'About this build', href: '#/build' }])];
 const AREAS = LOCAL_STANDINGS ? AREA_LINKS.map((a) => a.label).filter((l) => !l.startsWith('Rules: ')) : [...AREA_LINKS.map((a) => a.label),'Privacy and data','Commissioner rehearsal'];
 
+const bandHost = h('div', { id: 'ups-band' }); $('#ups-bar').after(bandHost);   // inside the header block, so the docked panels, which start at its bottom edge, start under the band
 const els = { ribbon: $('#ups-ribbon'), header: $('#ups-header'), bar: $('#ups-bar'), main: $('#ups-main'), footer: $('#ups-footer') };
 let current = { screen: null, id: 'home' };
 let pop = null;
 
+/** Who is here, and whose team is on the page. The header is the reader's; only the page follows the team being looked at. */
+const viewer = () => viewerOf({ league: !!LOCAL_STANDINGS, session: live.session.current(), looking: state.looking, franchiseId: state.franchiseId });
+const mine = () => { const v = viewer(); return v.mode === 'viewing' ? SIM_FRANCHISES.find((f) => f.id === v.me) || S.franchise() : S.franchise(); };
+const stopLooking = () => { const own = viewer().me; S.stopLooking(own); announce('viewing-as:' + Date.now(), own ? 'Back to your own team.' : 'No longer viewing a team.'); };
+const signIn = (opener) => { store.set('returnTo', { route: location.hash, at: Date.now() }); return openSignIn({ live, opener }); };
+
 function openers() { return { alerts: $('[data-key="alerts"]', els.bar), more: $('[data-key="more"]', els.bar), acct: $('[data-key="acct"]', els.bar), search: $('[data-key="search"]', els.bar) }; }
 
 function alertsNode(inPanel = true) {
-  if(LOCAL_STANDINGS)return h('div',{class:'upn',role:'dialog','aria-label':'Alerts'},h('div',{class:'upn-h'},h('b',null,'Alerts')),h('div',{class:'upn-body',on:{click:e=>{if(e.target.closest('a,button'))closeAfterNav();}}},AlertList(LOCAL_STANDINGS,homeFacts(LOCAL_STANDINGS,S.franchise().id),S.franchise().id)),Button({label:'Close',onClick:()=>pop.close(true)}));
+  if(LOCAL_STANDINGS)return h('div',{class:'upn',role:'dialog','aria-label':'Alerts'},h('div',{class:'upn-h'},h('b',null,'Alerts')),h('div',{class:'upn-body',on:{click:e=>{if(e.target.closest('a,button'))closeAfterNav();}}},AlertList(LOCAL_STANDINGS,homeFacts(LOCAL_STANDINGS,mine().id),mine().id)),Button({label:'Close',onClick:()=>pop.close(true)}));
   const view = S.alertsView();
   return AlertsPanel({ view, checkedAt: simAt(-2 * 60000), inPanel, onDismiss: S.dismissAlert, onConfigure: () => { pop.close(false); location.hash = '#/settings'; }, onRecheck: () => setTimeout(S.recheck, 300), onGo: () => pop.close(false) });
 }
@@ -104,7 +113,7 @@ const actions = {
   },
   copyReports: async () => { try { await navigator.clipboard.writeText(exportQueueText()); toast({ title: 'Reports copied', body: 'All saved reports are on the clipboard.', kind: 'ok' }); announce('copy:' + Date.now(), 'Reports copied.'); } catch { toast({ title: 'Not changed', body: 'The browser did not allow copying. Use Export as a file.', kind: 'warn' }); } },
   clearReports: (e) => confirmDialog({ title: 'Clear saved reports?', body: 'This removes the saved reports on this device. It cannot be undone.', confirm: 'Clear saved reports', opener: e && e.currentTarget, onConfirm: () => { clearQueue(); render(); } }),
-  pickFranchise: (opener) => openFranchisePicker(opener),
+  pickFranchise: (opener) => openFranchisePicker(opener), signIn, canSignIn: () => live.connected,
   demoDialog: (opener) => openDialog({ title: 'Example dialog', returnFocus: opener, body: h('p', null, 'Focus stays in this dialog. Escape closes it and focus returns to the button that opened it.'), actions: [{ label: 'Close', variant: 'pri' }] }),
   demoToast: () => { announce('demo-toast:' + Date.now(), 'Example toast shown. It is also listed in Messages.'); toast({ title: 'Example toast', body: 'It pauses while you point at it or focus it, and is saved under Messages.', kind: 'info' }); },
 };
@@ -149,12 +158,12 @@ const headerHandlers = {
   },
   onAccount: (btn) => {
     if (pop.isOpen('acct')) return pop.close(true);
-    const f = S.franchise();
+    const f = mine();
     if (LOCAL_STANDINGS) {
-      const s = live.session.current(), mine = s.signedIn && s.fid === f.id;
-      return pop.open('acct', Menu({ title: mine ? f.name : `Viewing ${f.name}`, items: [
+      const s = live.session.current(), own = viewer().mode === 'own';
+      return pop.open('acct', Menu({ title: f.name, items: [
         { label: s.signedIn ? sessionLine(s) : 'Sign in with MFL', onSelect: () => { pop.close(false); openSignIn({ live, opener: btn }); } },
-        s.signedIn && !mine ? { label: 'Back to my team', onSelect: () => { pop.close(true); S.setFranchise(s.fid); } } : null,
+        own ? null : { label: 'Back to my team', onSelect: () => { pop.close(true); stopLooking(); } },
         { label: 'View another team', onSelect: () => { pop.close(false); openFranchisePicker(btn); } }, 'sep',
         isCommissioner() ? { label: 'Commissioner', href: '#/commissioner', onSelect: closeAfterNav } : null,
         { label: 'Settings', href: '#/settings', onSelect: closeAfterNav }, { label: 'My reports', href: '#/reports', onSelect: closeAfterNav },
@@ -163,7 +172,7 @@ const headerHandlers = {
     }
     pop.open('acct', Menu({ title: `${f.name} (simulated)`, items: [{ label: 'Change franchise', hint: 'simulated', onSelect: () => { pop.close(false); openFranchisePicker(btn); } }, { label: 'Settings', href: '#/settings', onSelect: closeAfterNav }, { label: 'My reports', href: '#/reports', onSelect: closeAfterNav }, { label: 'Commissioner rehearsal', href: '#/commissioner', onSelect: closeAfterNav }, 'sep', { label: 'Report an issue', onSelect: () => { pop.close(false); reportIssue(btn); } }, { label: 'Classic MFL', disabled: true, hint: 'not connected' }, { label: 'Sign out', disabled: true, hint: 'no sign-in in this build' }] }), btn, { label: 'Account menu' });
   },
-  onSearch: (btn) => openSearch(btn),
+  onSearch: (btn) => openSearch(btn), onSignIn: (btn) => signIn(btn),
   onCommissioner: () => { location.hash='#/commissioner'; },
 };
 function reportIssue(opener) {
@@ -173,8 +182,14 @@ function reportIssue(opener) {
 function renderChrome() {
   const sc = S.scenario();
   const markers = {}; for (const [k, v] of Object.entries(LOCAL_STANDINGS?{}:sc.markers)) markers[k] = v;
-  renderHeader(els.bar, { destinations: DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', markers, utilities: UTILITIES, franchise: S.franchise(), alerts: LOCAL_STANDINGS?leagueCount(alertsFor(LOCAL_STANDINGS,S.franchise().id)):S.alertsHeader(), commissioner: LOCAL_STANDINGS?(isCommissioner()?{n:itemsNow().length}:null):current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
+  const v = viewer(), out = v.mode === 'out' || v.mode === 'guest';
+  // signed out on the connected site with no team chosen, the header is the approved short one; a copy nobody can sign in to keeps its pages in reach
+  renderHeader(els.bar, { out: out ? { checking: v.checking } : null, destinations: v.mode === 'out' && live.connected ? [] : DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', markers, utilities: UTILITIES, franchise: mine(), alerts: LOCAL_STANDINGS?leagueCount(alertsFor(LOCAL_STANDINGS,mine().id)):S.alertsHeader(), commissioner: LOCAL_STANDINGS?(isCommissioner()?{n:itemsNow().length}:null):current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
     alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct') });
+  const band = bandFor(v, current.id), had = bandHost.contains(document.activeElement) ? document.activeElement.dataset.key : null, open = bandHost.querySelector('details')?.open;
+  bandHost.replaceChildren(...(band ? [ViewingBand({ kind: band, franchise: S.franchise(), hidden: PRIVATE_TO_OWNER, onChoose: openFranchisePicker, onSignIn: v.me ? null : signIn, onStop: band === 'out' ? null : stopLooking })] : []));
+  if (open && band) { const d = bandHost.querySelector('details'); if (d) d.open = true; }
+  if (had) (bandHost.querySelector(`[data-key="${had}"]`) || els.main).focus({ preventScroll: true });
   els.footer.replaceChildren(Footer({ build: state.build, messageCount: getMessages().length, onMessages: openMessages, onReport: reportIssue }));
 }
 const refresh = createRefresh({ live, onChange: () => { if (!current.screen) return; if (document.querySelector('.udlg-layer')) drawRibbon(); whenDialogsClose(render); } });
@@ -188,7 +203,7 @@ function renderScreen() {
   requireTier(s.tier, `screen "${s.id}"`);
   drawRibbon();
   let page;
-  try { page = s.render({ state, actions, franchise: S.franchise(), scenario: S.scenario(), alertsView: S.alertsView() }); }
+  try { page = s.render({ state, actions, franchise: S.franchise(), scenario: S.scenario(), alertsView: S.alertsView(), viewer: viewer() }); }
   catch (e) {   // one page that can't be drawn never takes the rest of the site, or the live connection, with it
     setTimeout(() => { throw e; });
     page = Page(h('h1', { id: 'ups-h1', tabindex: '-1' }, s.title), StatePanel({ kind: 'error', title: 'This page didn’t open.', body: 'The other pages still work. Try again, and report it if it keeps happening.', action: Button({ label: 'Try again', onClick: () => render() }) }));
@@ -276,9 +291,9 @@ async function start() {
   onCommissioner(() => { pop.close(false); if (location.hash.startsWith('#/commissioner')) again(); else if (current.screen) renderChrome(); });
   if (live.connected) {
     let was = '';
-    live.session.subscribe((s) => { if (s.signedIn && was !== s.fid) { was = s.fid; S.setFranchise(s.fid); announce('signed-in', sessionLine(s)); } else if (!s.signedIn) was = ''; if (s.state === 'no_team' || s.state === 'check_failed') toast({ title: 'Not signed in', body: s.why, kind: 'warn' }); });
+    live.session.subscribe((s) => { if (s.signedIn && was !== s.fid) { was = s.fid; const back = store.get('returnTo'); store.remove('returnTo'); S.stopLooking(s.fid); announce('signed-in', sessionLine(s)); if (typeof back?.route === 'string' && /^#\/[a-z0-9/-]+$/.test(back.route) && Date.now() - back.at < 60 * 60000 && /^#?\/?(?:home)?$/.test(location.hash)) location.hash = back.route; } else if (!s.signedIn) was = ''; if (s.state === 'no_team' || s.state === 'check_failed') toast({ title: 'Not signed in', body: s.why, kind: 'warn' }); });
     let here = '';   // signed out: the page is drawn again at once, so nothing that was theirs stays on the screen
-    live.session.subscribe((s) => { if (s.signedIn) here = s.fid; else if (here && s.state !== 'checking') { here = ''; pop.close(false); render(); } });
+    live.session.subscribe((s) => { if (s.signedIn) here = s.fid; else if (here && s.state !== 'checking') { here = ''; pop.close(false); S.stopLooking(); } else if (current.screen && viewer().mode === 'out') { renderChrome(); if (current.id === 'home') renderScreen(); } });
     live.session.check();
     refresh.run();
   }
