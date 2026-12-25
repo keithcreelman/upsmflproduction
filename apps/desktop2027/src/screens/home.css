@@ -180,7 +180,7 @@
 .is-league .state { font-size:var(--ups-size-caption); }
 /* A name inside a sentence keeps its full touch height on a phone without pushing the lines apart: the extra height is taken back above and below. */
 @media (width < 600px) {
-  .is-league :is(.hupdate,.hnews,.upn-it) :is(p,small) { line-height:var(--ups-space-8); }
+  .is-league :is(.hupdate,.hnews,.upn-it) :is(p,small):has(.hplayer,.ulink) { line-height:var(--ups-space-8); }
   .is-league :is(.hupdate,.hnews,.upn-it) :is(p,small) :is(.hplayer,.ulink) { margin-block:calc((var(--ups-space-8) - var(--ups-office-touch)) / 2); }
 }
 

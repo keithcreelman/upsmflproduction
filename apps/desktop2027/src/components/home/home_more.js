@@ -53,9 +53,10 @@ export function MyPlayers(snapshot,id,week,{own=true}={}){
   const going=mine.live&&all.some(p=>p.points!==null||['playing','over','final'].includes(p.state));
   title.textContent=(own?'My starters':'Starters')+(going?' so far':'')+' · Week '+mine.week;
   // while the week is on, a starter with no score yet is still named; a finished week only counts the ones with none on record
-  const row=p=>{const who=index.byId.get(p.id);return h('li',null,h('button',{type:'button',class:'btnlink hplayer',on:{click:e=>openPlayerProfile(p.id,e.currentTarget)}},who?playerName(who):'MFL player '+p.id),h('small',{class:'muted'},[who?.pos,mine.live?STATE[p.state]??null:null].filter(Boolean).join(' · ')),p.points===null?h('span',{class:'muted'},'–',h('span',{class:'sr-only'},' no score yet')):h('b',{class:'num'},p.points.toFixed(1)));};
+  const unread=mine.live&&!known.length&&Boolean(liveTeam(snapshot,week,id)?.started);   // the team has a score and none of its players do: they weren't read
+  const row=p=>{const who=index.byId.get(p.id);return h('li',null,h('button',{type:'button',class:'btnlink hplayer',on:{click:e=>openPlayerProfile(p.id,e.currentTarget)}},who?playerName(who):'MFL player '+p.id),h('small',{class:'muted'},[who?.pos,mine.live?STATE[p.state]??null:null].filter(Boolean).join(' · ')),p.points===null?h('span',{class:'muted'},'–',h('span',{class:'sr-only'},unread?' not available':' no score yet')):h('b',{class:'num'},p.points.toFixed(1)));};
   host.replaceChildren(...(mine.missing?[h('p',{class:'muted cap'},'This copy has no Week '+mine.missing+' lineup, so this is Week '+mine.week+'.')]:[]),...(all.length?[h('ol',{class:'h-players'},(mine.live?[...known,...blank]:known).map(row))]:[h('p',null,mine.rows||lineupGap(snapshot,mine.week,id)?'No lineup set yet for Week '+mine.week+'.':(own?'Your':'This team’s')+' Week '+mine.week+' lineup couldn’t be read.')]),
-   ...(blank.length?[h('p',{class:'muted cap'},plural(blank.length,'starter')+(mine.live?' with no score yet.':' with no score on record.'))]:[]));
+   ...(blank.length?[h('p',{class:'muted cap'},unread?'Each player’s score isn’t available; the team’s is above.':plural(blank.length,'starter')+(mine.live?' with no score yet.':' with no score on record.'))]:[]));
  };
  draw();whenRead(week,host,draw);
  return h('section',{class:'hsec',id:'home-starters','aria-labelledby':'home-players-h'},h('div',{class:'hsec-h'},title,h('a',{class:'ulink',href:'#/game-day/lineup'},'Lineup ',icon('arrow-right'))),host);
