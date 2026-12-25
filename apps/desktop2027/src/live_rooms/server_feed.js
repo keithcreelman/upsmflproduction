@@ -88,7 +88,7 @@ export function createFeed({server,id,keepIn=null,real=()=>Date.now(),hidden=()=
   if(b&&typeof b.team==='string'){
    if(own&&own.team!==b.team){sent.clear();next=null;}own=ownOnly(b);ownWhy=null;ownAt=Number.isFinite(b.asOf)?b.asOf:null;
    for(const x of own.waiting){const r=sent.get(x.id);if(r&&open(r)&&!r.going&&!open(take(r,x)))news.push(view(r));}   // what the server says now, not what it said at the press
-   await followUp();plan(b.readAgain??null);
+   await followUp();plan(b.readAgain??null,{sooner:true});
   }
   else if(no&&(a.status===401||a.status===403)){own=null;ownWhy=no.message;sent.clear();}
   else if(own)own={...own,maximumsRead:false,maximums:null};   // it couldn't be read: what was read before isn't what is true now
@@ -125,10 +125,11 @@ export function createFeed({server,id,keepIn=null,real=()=>Date.now(),hidden=()=
   if(no?.reason==='no_request'){if(!r.going&&now()-(r.over??r.at)>=GONE_AFTER)return take(r,{step:'not_made',why:NEVER,code:'never_arrived'});Object.assign(r,{step:'not_confirmed',why:ON_ITS_WAY,code:'no_trace'});return r;}
   return Object.assign(r,{step:'not_confirmed',why:no?.message??NO_TRACE});
  }
- /** The next look at whatever isn't settled, as the server says. One the server hasn't heard of has no time from it, so this page looks for that one itself. */
- function plan(time){
+ /** sooner: from the own view, which is read whenever the board changes. It can bring the next look forward and never puts it off, or in a busy room it would never come.
+  *  The next look at whatever isn't settled, as the server says. One the server hasn't heard of has no time from it, so this page looks for that one itself. */
+ function plan(time,{sooner=false}={}){
   const w=waiting().filter(r=>!sent.get(r.id)?.going);if(!w.length){next=null;return;}
-  if(time&&Number.isFinite(time.in)){quiet=0;next={at:real()+time.in/pace,id:time.id??null,check:time.check===true};return;}
+  if(time&&Number.isFinite(time.in)){quiet=0;const at=real()+time.in/pace,id=time.id??null;next={at:sooner&&next?.id===id?Math.min(next.at,at):at,id,check:time.check===true};return;}
   next={at:real()+Math.min(LOST.most,LOOK_FOR*2**quiet++)/pace,id:w[0].id,check:false};
  }
  /** The turn of a request that isn't settled: its receipt, or a check when the server says one can settle it. Neither ever sends. No number: it was made for this team by the commissioner. */

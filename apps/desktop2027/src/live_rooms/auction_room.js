@@ -250,8 +250,9 @@ function draw(snapshot,teamId,room,nextDate){
   const before=model;if(feed)for(const x of feed.news()){const text='Practice: '+({bid:'your bid on ',nominate:'your nomination of '})[x.kind]+nameOf(x.target)+': '+endedAs(x);me().notices.unshift({practice:true,settled:true,text});speak(text);force=true;}
   if(!force&&replay.clock.playing&&Date.now()-drawnAt<450)return;
   model=modelOf(room,teamId);const now=model.now;
-  if(now<before.now)me().notices=[];let news=null;
-  if(now>before.now)for(const n of noticesBetween(before.board,model.board,teamId)){
+  // going back in the replay takes the news back. The server version never goes back: each answer only corrects its clock, sometimes by a moment the other way
+  if(!feed&&now<before.now)me().notices=[];let news=null;
+  if(feed||now>before.now)for(const n of noticesBetween(before.board,model.board,teamId,{told:before.early,telling:model.early})){
    const name=nameOf(n.playerId),made=!!feed||inPractice(n.playerId),text=(made?'Practice: ':'')+(model.past.has(n.playerId)&&n.kind==='won'?name+' would be past '+model.rules.rosterMost+' players on your roster, so that win isn’t valid.':n.kind==='outbid'?'You were outbid on '+name+'. The price is '+moneyExact(n.amount)+'.':n.kind==='won'?'You won '+name+' for '+moneyExact(n.amount)+'.':name+' went to '+fname(n.by)+' for '+moneyExact(n.amount)+'.');
    me().notices.unshift({...n,practice:made,text});news=text;
   }

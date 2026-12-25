@@ -7,7 +7,7 @@ import path from 'node:path';
 import {APP} from './lib/files.mjs';
 import {createFeed,waitFor,LOST,GONE_AFTER} from '../src/live_rooms/server_feed.js';
 import {ROOMS_SERVER} from '../src/live_rooms/connection.js';
-import {auctionFrom,mostOn,whyNotBid,whyNotNominate} from '../src/live_rooms/auction_model.js';
+import {auctionFrom,mostOn,whyNotBid,whyNotNominate,noticesBetween} from '../src/live_rooms/auction_model.js';
 import {LEADS_COUNT_TOWARD_LIMIT} from '../src/live_rooms/rules.js';
 import {SENDS_ENABLED} from '../src/live/actions.js';
 import relay from '../hosted-live/read_relay.js';
@@ -64,6 +64,14 @@ test('a bid whose answer was lost: still being checked, then settled by the serv
   for(let i=0;i<150;i++){s.now+=1000;mock.timers.tick(1000);await settle();await settle();await settle();}
   assert.ok(at.length>=11&&at.length<=13,'every ten seconds, as the server said: '+at.length);assert.deepEqual([...new Set(at.slice(0,-1).map(x=>x[0]))],['GET']);assert.deepEqual(at.at(-1).slice(0,2),['POST','requests/request-0001/check']);assert.ok(at.every(x=>x[3]===undefined),'nothing goes with a check');
   assert.deepEqual(f.news().map(x=>[x.id,x.step]),[['request-0001','on_mfl']]);assert.equal(s.posts.length,1);assert.deepEqual(f.desk.waiting('0001'),[]);assert.ok(from<s.asked.length);f.stop();
+ }finally{mock.timers.reset();}
+});
+test('a busy room doesn’t put off the check of a request that isn’t settled: the own view is read again and again, and the check still comes when it was due',async()=>{
+ mock.timers.enable({apis:['setInterval','setTimeout']});
+ try{const s=pretend(),f=feedOf(s),open=s.receipt({id:'request-0001',kind:'bid',player:'90001'},{step:'not_confirmed',code:'unclear',why:'x',done:false}),checks=[];
+  s.mine.waiting=[open];s.mine.readAgain={in:60000,id:'request-0001',check:true};s.onReceipt=(where,body,method)=>{checks.push([method,(s.now-NOON)/1000]);s.mine.waiting=[];s.mine.readAgain=null;return {status:200,body:{ok:true,readAgain:null,request:{...open,step:'not_made',code:'not_made',why:'MFL doesn’t have it. Nothing was changed.',done:true}}};};
+  f.watch(()=>true);await idle();for(let i=0;i<200;i++){s.now+=1000;mock.timers.tick(1000);if(i%20===0){s.version++;f.look();}await settle();await settle();await settle();}
+  assert.deepEqual(checks.map(x=>x[0]),['POST']);assert.ok(checks[0][1]>=60&&checks[0][1]<=62,'due after 60 seconds, asked after '+checks[0][1]);f.stop();
  }finally{mock.timers.reset();}
 });
 test('a pick names the team that had it when the window opened and its spot; each refusal says what to do in plain words',async()=>{
@@ -174,6 +182,14 @@ test('leading bids count toward the 35: the refusal is on screen in words, a rai
  // its own maximums couldn't be read: the money isn't known, and another team's page never has them
  const blind=auctionFrom({board:size(19),own:{...own,maximumsRead:false,maximums:null},team:'0001',now:NOON,who});assert.equal(blind.me.stand.available,null);
  const other=auctionFrom({board:size(19),own:null,team:'0002',now:NOON,who});assert.equal(other.teams.find(t=>t.team==='0001').stand.available,300000-90000-15*1000);
+});
+test('outbid before the board ever listed the bid: the owner is told, once, and never by a board that is only behind',()=>{
+ const who=new Map([['90001',{name:'P',pos:'WR'}]]),B=(player,team,price,at)=>[at/1000,'B',team,player,price,null],at=(records,maximums)=>auctionFrom({board:{event:EVENT,records,teams:TEAMS.map(t=>teamRow(t)),teamsReadAt:NOON},own:{team:'0001',maximumsRead:true,maximums,yourPushes:[]},team:'0001',now:NOON,who});
+ const say=(a,b)=>noticesBetween(a.board,b.board,'0001',{told:a.early,telling:b.early}).map(n=>[n.kind,n.playerId]),mineIs=nominated('90001','0001',NOON-60000),theirs=B('90001','0002',3000,NOON-30000);
+ // told "Leading" by the receipt, then outbid; the board brings both at once
+ const told=at([],{90001:2000}),both=at([mineIs,theirs],{});assert.equal(both.status(both.board.byPlayer.get('90001')),'Outbid');assert.deepEqual(say(told,both),[['outbid','90001']]);assert.deepEqual(say(both,both),[]);
+ // the new board is here and the own view isn't read again yet: nothing is said until it is, and then once
+ const between=at([mineIs,theirs],{90001:2000});assert.deepEqual([say(told,between),say(between,both)],[[],[['outbid','90001']]]);
 });
 test('the private site’s relay passes no room route on, whatever is asked and however',async()=>{
  const real=globalThis.fetch,out=[];globalThis.fetch=async u=>{out.push(String(u));return new Response('{}');};

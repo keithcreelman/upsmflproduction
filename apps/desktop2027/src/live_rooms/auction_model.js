@@ -110,11 +110,13 @@ export function pool(room,{replay,who}){
  const ids=room.event.id==='era'?replay.era.pool.map(([p])=>p):replay.faa.free;
  return ids.filter(id=>{const p=room.board.byPlayer.get(id);return (!p||p.state==='no_result')&&!room.early?.has(id)&&who.get(id)?.name;}).map(id=>who.get(id));
 }
-/** What changed for this team between two moments: outbid, won, lost, or back in the lead. For the notices in the room; none of it is sent anywhere. */
-export function noticesBetween(before,after,team){
+/** What changed for this team between two moments: outbid, won, lost, or back in the lead. For the notices in the room; none of it is sent anywhere.
+ *  told, telling: where the owner's own view put the team with a player before and now, while the board hadn't caught up: Map of player → {status}. A team that was told it
+ *  leads and is outbid before the board ever listed its bid has to hear it, and one the own view still puts in the lead isn't outbid by a board that is behind. */
+export function noticesBetween(before,after,team,{told=new Map(),telling=new Map()}={}){
  const out=[];
  for(const p of after.byPlayer.values()){
-  const was=before.byPlayer.get(p.playerId),a=was?statusFor(was,team):null,b=statusFor(p,team);if(a===b||b===null)continue;
+  const was=before.byPlayer.get(p.playerId),a=told.get(p.playerId)?.status??(was?statusFor(was,team):null),b=statusFor(p,team);if(a===b||b===null||b==='Outbid'&&telling.get(p.playerId)?.status==='Leading')continue;
   if(b==='Outbid'&&a==='Leading')out.push({kind:'outbid',playerId:p.playerId,amount:p.price,at:p.leadSince});
   else if(b==='Won')out.push({kind:'won',playerId:p.playerId,amount:p.amount,at:p.wonAt});
   else if(b==='Not won')out.push({kind:'lost',playerId:p.playerId,amount:p.amount,at:p.wonAt,by:p.wonBy});
