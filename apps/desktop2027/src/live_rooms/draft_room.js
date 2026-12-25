@@ -17,10 +17,12 @@ import {playerIndex,searchKey} from '../data/player_index.js';
 import {ROOMS_REPLAY} from '../data/live_rooms_replay.js';
 import {ROOMS_SERVER} from './connection.js';
 import {createFeed} from './server_feed.js';
-import {plural,moneyExact,position,snapshotDateLabel} from '../format/index.js';
+import {plural,moneyExact,position,nflTeam,snapshotDateLabel} from '../format/index.js';
 import {whenLabel} from '../components/standings/calendar_verified.js';
 import {sectionHref} from '../components/kit/kit.js';
-import {prospectFacts,nflWords,nflOrder,nflSpot} from '../components/draft/prospect_facts.js';
+import {prospectFacts,nflWords,nflOrder,nflSpot,ranksLeft} from '../components/draft/prospect_facts.js';
+import {DRAFT_BOOK} from '../data/draft_book.js';
+import {earnerOf} from '../components/draft/history_model.js';
 import {isCommissioner} from '../components/commissioner/access.js';
 import {boardBook} from '../data/draft_board.js';
 import {names,SPEEDS} from './replay.js';
@@ -35,6 +37,14 @@ const StatusLabel=s=>Label({family:'draft',value:STATUS[s]});
 // Where the board comes from: the 2026 record, or in a practice draft on one Mac, the room server (connection.js).
 const LIVE=ROOMS_SERVER?.practice===true?ROOMS_SERVER:null,DATA=LIVE?LIVE.league:ROOMS_REPLAY,D=DATA?.draft??null,WHO=DATA?names(DATA):new Map();
 const ON_CLOCK='Practice: you’re on the clock';
+// The team each pick belonged to before any trade, as the league recorded it for that draft, under the name it had that season if its owner has changed since.
+// Round 6 is drawn, so nobody earned those. A practice draft has no such record: it knows only who held the pick when the draft opened.
+const EARNED=new Map(LIVE?[]:(DRAFT_BOOK?.picks??[]).filter(p=>p.year===DATA?.season&&p.earnedBy).map(p=>[slotName(p.round,p.slot),p]));
+/** Its name, or null when the team that has the pick now is the one it started with. */
+function firstOwner(s){
+ const p=EARNED.get(s.label),id=p?.earnedBy??s.original;if(id===s.holder)return null;
+ const was=p&&earnerOf(DRAFT_BOOK,p);return was&&!was.kept?was.name:fname(id);
+}
 let kept=null;
 if(LIVE)lookOnReturn(()=>kept?[kept.feed]:[]);
 function theRoom(){
@@ -91,7 +101,7 @@ function drawDraft(snapshot,teamId,room,next){
  const pinned=h('div',{class:'lr-pin dm-pin'}),clock=h('strong',{class:'num dm-elapsed'}),notices=h('div',{class:'lr-notices'}),waitbox=h('div',{class:'dm-wait'}),tabs=h('div',{class:'dm-tabs'}),board=h('section',{class:'dm-boardpart','aria-label':'Draft board'}),
   find=h('div',{class:'dm-find'}),list=h('div',{class:'dm-listpart'}),count=h('p',{role:'status',class:'muted cap'}),rail=h('aside',{class:'dm-rail','aria-label':'My draft'}),foot=h('div',{class:'dm-foot'});
  let draft=draftAt(room,teamId),changed=changedIn(room,teamId,draft),signature='',seen=replay.clock.at;
- const nameOf=id=>WHO.get(id)?.name??'Name not listed',posOf=id=>WHO.get(id)?.pos??null,nflOf=id=>WHO.get(id)?.nfl??prospectFacts(id)?.team??null;
+ const nameOf=id=>WHO.get(id)?.name??'Name not listed',posOf=id=>WHO.get(id)?.pos??null,nflOf=id=>{const code=WHO.get(id)?.nfl??prospectFacts(id)?.team;return code?nflTeam(code):null;};
  const layoutNow=()=>room.layout??(wideNow()>=WIDE?'grid':'round'),phone=()=>wideNow()<PHONE;
  const NameButton=(id,cls='')=>index.byId.has(id)?h('button',{type:'button',class:('ubtn fo-player '+cls).trim(),'data-fk':'p:'+id,on:{click:e=>openPlayerProfile(id,e.currentTarget,{snapshot})}},nameOf(id)):h('b',{class:cls||null},nameOf(id));
  const Player=id=>h('span',{class:'dr-player'},posOf(id)?PositionChip(posOf(id)):null,NameButton(id));
@@ -115,9 +125,9 @@ function drawDraft(snapshot,teamId,room,next){
   if(pending(slot.label))return refuse('Not confirmed yet','Your selection at '+slot.label+' isn’t confirmed. Check it before you try again.',opener);
   mine.store.set(unsentKey,{slot:slot.label,player:id,practice:room.practice});paint(true);
   // the pick is for the team that has it as this window opens, whatever happens before the press. If it was traded or used by then, the server refuses it
-  const holder=slot.holder,p=prospectFacts(id),rank=own().rank(id);
+  const holder=slot.holder,p=prospectFacts(id),rank=myRanks().get(id);
   pickSheet({title:'Select '+nameOf(id)+' with pick '+slot.label,confirm:room.practice?'Submit practice pick':'Submit pick',opener,
-   sub:[posOf(id)??'Position not listed',nflOf(id),p?.college,'NFL draft position: '+nflWords(p).toLowerCase(),rank?'my rank '+rank+' (private)':null].filter(Boolean).join(' · ')+(slot.original===teamId?'':'. This pick came from '+fname(slot.original)+'.'),
+   sub:[posOf(id)??'Position not listed',nflOf(id),p?.college,'NFL draft position: '+nflWords(p).toLowerCase(),rank?'my rank '+rank+' (private)':null].filter(Boolean).join(' · ')+(firstOwner(slot)?'. This pick was first '+firstOwner(slot)+'’s.':''),
    checks:checksFor({slot,team:fname(holder),pos:posOf(id),year:DATA.season,known:ids.includes(id)}),
    rows:[...contractRows(slot,DATA.season),[DATA.season+' cap room after','Not available. '+(feed?'This practice league has no salaries.':'What every team had left that day isn’t in the replay.')]],
    practice:room.practice?async()=>{
@@ -129,7 +139,7 @@ function drawDraft(snapshot,teamId,room,next){
  const Select=(id,s)=>{const word=phone()?'Review':'Select';return h('button',{type:'button',class:'ubtn sm dm-select'+(canPick()&&s.ok?' pri':''),'data-fk':'pick:'+id,'aria-label':word+' '+nameOf(id),disabled:!canPick()||!s.ok||null,on:{click:e=>take(id,e.currentTarget)}},word);};
 
  // ---------- the board ----------
- const via=s=>s.holder===s.original&&!s.sixTraded?null:h('small',{class:'dm-via'},'via '+fname(s.original)+(s.sixTraded?'. Round 6 picks can’t be traded.':''));
+ const via=s=>{const from=firstOwner(s);return !from&&!s.sixTraded?null:h('small',{class:'dm-via'},'via '+(from??fname(s.original))+(s.sixTraded?'. Round 6 picks can’t be traded.':''));};
  const stateOf=s=>pending(s.label)?'pending':s.playerId?'made':s===draft.current?'now':'later',cls=s=>[s.holder===teamId?'is-mine':'','is-'+stateOf(s),room.mineOnly&&s.holder!==teamId?'is-dim':''].join(' ').trim();
  const roundsNow=()=>[...new Set(draft.slots.map(s=>s.round))],madeIn=list=>list.filter(s=>s.playerId!==null).length,SIX=()=>h('small',null,'IDP, PK, PN · not tradeable');
  function Cell(s){
@@ -165,20 +175,22 @@ function drawDraft(snapshot,teamId,room,next){
     h('span',{class:'dm-space'}),h('button',{type:'button',class:'ubtn sm','data-fk':'lr-mine','aria-pressed':String(room.mineOnly),on:{click:()=>{room.mineOnly=!room.mineOnly;paint(true);}}},'My picks'),
     h('button',{type:'button',class:'ubtn pri dm-jump','data-fk':'lr-available',on:{click:()=>{layout.scrollIntoView({block:'start'});find.querySelector('#lr-search')?.focus({preventScroll:true});}}},'Available ('+openCount()+')')),
    layout==='grid'?Grid():layout==='round'?Rounds():Teams(),
-   h('div',{class:'dm-legend'},h('span',null,draft.made.length+' of '+draft.slots.length+' picks made'+(changed.slots.size?' · '+plural(changed.slots.size,'pick')+' changed by practice, not '+DATA.season:'')),h('span',null,'Elapsed time since the last confirmed pick is the live measure'),h('span',null,layout==='round'?'Blue pick number: yours':layout==='team'?'Pick order inside each card':'Outlined: your picks'),h('span',null,'“via”: original franchise'),
+   h('div',{class:'dm-legend'},h('span',null,draft.made.length+' of '+draft.slots.length+' picks made'+(changed.slots.size?' · '+plural(changed.slots.size,'pick')+' changed by practice, not '+DATA.season:'')),h('span',null,'Elapsed time since the last confirmed pick is the live measure'),h('span',null,layout==='round'?'Blue pick number: yours':layout==='team'?'Pick order inside each card':'Outlined: your picks'),h('span',null,LIVE?'“via”: who held it when the draft opened':'“via”: original franchise'),
     h('details',{class:'dm-help'},h('summary',null,'How the board works'),h('p',null,'The board moves on only when MFL shows a selection. A confirmed selection doesn’t mean the contract is applied: that is checked separately, on Results.'),h('p',null,'There is no countdown. A draft clock is a proposal and isn’t enforced. Nothing is picked for anyone.'),h('p',null,ROUND_SIX_TEXT+' Those picks can’t be traded.')))];
  }
 
  // ---------- the players ----------
  const ids=[...new Set([...D.prospects,...D.picks.map(p=>p[3])])].filter(id=>WHO.get(id)?.name),facts=id=>prospectFacts(id),byName=(a,b)=>nameOf(a).localeCompare(nameOf(b));
+ /** The owner's ranks among the players still here: a taken player has none and the rest close up. */
+ const myRanks=()=>ranksLeft(own(),id=>statusOf(draft,draft.current,id).status==='Selected');let ranks=new Map();
  const sortNow=()=>room.sort??(phone()?'mine':'nfl');
  const openCount=()=>ids.filter(id=>statusOf(draft,draft.current,id).ok).length;
- const SORT={nfl:(a,b)=>nflOrder(facts(a))-nflOrder(facts(b)),mine:(a,b)=>(own().rank(a)??9e4)-(own().rank(b)??9e4)||nflOrder(facts(a))-nflOrder(facts(b)),name:()=>0,pos:(a,b)=>(posOf(a)??'~').localeCompare(posOf(b)??'~')||nflOrder(facts(a))-nflOrder(facts(b))};
+ const SORT={nfl:(a,b)=>nflOrder(facts(a))-nflOrder(facts(b)),mine:(a,b)=>(ranks.get(a)??9e4)-(ranks.get(b)??9e4)||nflOrder(facts(a))-nflOrder(facts(b)),name:()=>0,pos:(a,b)=>(posOf(a)??'~').localeCompare(posOf(b)??'~')||nflOrder(facts(a))-nflOrder(facts(b))};
  const madeText=s=>s.label+' '+fname(s.holder);
  function Players(){
-  const slot=draft.current,b=own(),rows=ids.map(id=>({id,s:statusOf(draft,slot,id)})).filter(({id,s})=>(room.only==='all'||s.ok)&&inPos(posOf(id),room.pos)&&(!room.query||searchKey(nameOf(id)+' '+(facts(id)?.college??'')+' '+(nflOf(id)??'')).includes(room.query))).sort((a,c)=>SORT[sortNow()](a.id,c.id)||byName(a.id,c.id));
+  const slot=draft.current,b=own();ranks=myRanks();const rows=ids.map(id=>({id,s:statusOf(draft,slot,id)})).filter(({id,s})=>(room.only==='all'||s.ok)&&inPos(posOf(id),room.pos)&&(!room.query||searchKey(nameOf(id)+' '+(facts(id)?.college??'')+' '+(nflOf(id)??'')).includes(room.query))).sort((a,c)=>SORT[sortNow()](a.id,c.id)||byName(a.id,c.id));
   count.textContent=openCount()+' of '+plural(ids.length,DATA.season+' rookie')+(rows.length===openCount()?'':' · '+rows.length+' shown');if(!rows.length)return [StatePanel({kind:'empty',title:'No prospects match',body:room.only==='all'?null:'Taken players are hidden. Choose Taken or restricted to see them.'})];
-  const page=rows.slice(0,room.shown),rank=id=>b.rank(id)??h('span',{class:'muted'},'—',h('span',{class:'sr-only'},'Not ranked')),name=r=>h('span',{class:r.s.status==='Selected'?'dm-gone':null},NameButton(r.id));
+  const page=rows.slice(0,room.shown),rank=id=>ranks.get(id)??h('span',{class:'muted'},'—',h('span',{class:'sr-only'},'Not ranked')),name=r=>h('span',{class:r.s.status==='Selected'?'dm-gone':null},NameButton(r.id));
   const status=r=>{const at=draft.taken.get(r.id);return h('span',{class:'lr-you'},StatusLabel(r.s.status),r.s.ok?null:h('small',null,at?madeText(at):r.s.why));},note=id=>b.note(id)?h('small',{class:'dm-note'},'My note: '+b.note(id)):null;
   const node=phone()?h('ul',{class:'dm-people lr-prospects'},page.map(r=>h('li',{class:r.s.status==='Selected'?'is-gone':null},h('b',{class:'dm-rank num'},rank(r.id)),h('div',null,name(r),' ',PlayerMark(r.id),h('small',null,[posOf(r.id)??'Position not listed',nflOf(r.id)??'NFL team not listed',nflSpot(facts(r.id))?'NFL draft '+nflWords(facts(r.id)).toLowerCase():facts(r.id)?'not drafted by the NFL':'NFL draft position not available'].join(' · ')),note(r.id),status(r)),
      h('span',{class:'dm-people-act'},canPick()&&r.s.ok?Select(r.id,r.s):null,r.s.status==='Selected'&&!queue.has(r.id)?null:canPick()&&r.s.ok?Star(r.id):h('button',{type:'button',class:'ubtn','data-fk':'queue:'+r.id,'aria-pressed':String(queue.has(r.id)),'aria-label':'Queue '+nameOf(r.id),on:{click:()=>toggleQueue(r.id)}},queue.has(r.id)?'Queued ✓':'+ Queue')))))
@@ -194,8 +206,8 @@ function drawDraft(snapshot,teamId,room,next){
 
  // ---------- beside it: my queue, the last picks, my picks ----------
  function Queue(){
-  const list_=queue.ids().filter(id=>WHO.has(id));
-  return h('section',{class:'dm-queue'},h('h2',null,'My queue ',h('small',null,'private')),list_.length?h('ol',{class:'lr-queue'},list_.map((id,i)=>{const s=statusOf(draft,draft.current,id),gone=s.status==='Selected',rank=own().rank(id),spot=nflSpot(facts(id)),btn=(fk,text,label,run,off)=>h('button',{type:'button',class:'ubtn sm','data-fk':fk+':'+id,'aria-label':label,disabled:off||null,on:{click:()=>{run();paint(true);}}},text);
+  const list_=queue.ids().filter(id=>WHO.has(id)),left=myRanks();
+  return h('section',{class:'dm-queue'},h('h2',null,'My queue ',h('small',null,'private')),list_.length?h('ol',{class:'lr-queue'},list_.map((id,i)=>{const s=statusOf(draft,draft.current,id),gone=s.status==='Selected',rank=left.get(id),spot=nflSpot(facts(id)),btn=(fk,text,label,run,off)=>h('button',{type:'button',class:'ubtn sm','data-fk':fk+':'+id,'aria-label':label,disabled:off||null,on:{click:()=>{run();paint(true);}}},text);
     return h('li',{class:gone?'is-gone':null},h('b',{class:'dm-chip num'},String(i+1)),h('span',{class:'lr-queue-name'},h('span',{class:gone?'dm-gone':null},NameButton(id)),' ',posOf(id),' ',PlayerMark(id),h('small',{class:'muted'},[rank?'my rank '+rank:null,spot?'NFL draft '+spot.toLowerCase():null,s.ok?null:gone?'Selected '+madeText(draft.taken.get(id)):s.why].filter(Boolean).join(' · '))),
      h('span',{class:'lr-queue-act'},btn('up','↑','Move '+nameOf(id)+' up',()=>queue.move(id,-1),i===0),btn('down','↓','Move '+nameOf(id)+' down',()=>queue.move(id,1),i===list_.length-1),btn('off','×','Take '+nameOf(id)+' out of my queue',()=>queue.remove(id)),canPick()&&s.ok?Select(id,s):null));})):h('p',{class:'muted'},'Your queue is empty. Use '+(phone()?'+ Queue':'the star')+' beside a prospect.'),
    h('p',{class:'cap muted'},'Private. Only you see it, on this device. Nothing is picked for you from your queue.'));
