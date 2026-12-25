@@ -22,6 +22,11 @@ test('every filter in use has a chip that puts it back',()=>{
  assert.deepEqual(chips.map(c=>c.text),['Not on a UPS roster','Position: LB','On an NFL team','Age 24 or less']);
  assert.deepEqual(chips.reduce((x,c)=>({...x,...c.clear}),f),{...m.NO_FILTERS});
 });
+test('before any week is final the period says so, and never counts to Week 0',()=>{
+ const words=(through,regularThrough)=>m.periodChoices({through,regularThrough,season:2026},null).map(x=>x[1]);
+ assert.deepEqual(words(0,0),['Regular season 2026 · no finished weeks yet']);assert.deepEqual(words(1,1),['Regular season 2026 · Week 1']);
+ assert.deepEqual(words(15,14),['Regular season 2026 · Weeks 1–14','Last 4 weeks · Weeks 12–15','UPS playoffs · Week 15','All weeks · Weeks 1–15']);
+});
 test('ranks say T- only for an exact tie, and a filter can’t change them',()=>{
  const scored=(id,...counted)=>player(id,{counted,allWeeks:counted}),list=[scored('1',10,10,null),scored('2',5,5,10),scored('3',1,2,2),scored('4',null,null,null)];
  rankAll(list,1,3,1);const index={players:list};

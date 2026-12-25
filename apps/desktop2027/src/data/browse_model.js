@@ -63,7 +63,7 @@ export function chipsOf(f,money=v=>'$'+v){
 // ---------- the weeks a list covers ----------
 /** Every choice in the Period menu that has something in it: [key, words, from, to]. A past season's key is its year. */
 export function periodChoices(index,book){
- const last=index.through,regular=index.regularThrough,weeks=(a,b)=>a===b?'Week '+a:'Weeks '+a+'–'+b;
+ const last=index.through,regular=index.regularThrough,weeks=(a,b)=>b<a?'no finished weeks yet':a===b?'Week '+a:'Weeks '+a+'–'+b;
  return [['regular','Regular season '+index.season+' · '+weeks(1,regular),1,regular],...(last>=4?[['last4','Last 4 weeks · '+weeks(last-3,last),last-3,last]]:[]),
   ...(last>regular?[['playoffs','UPS playoffs · '+weeks(regular+1,last),regular+1,last],['all','All weeks · '+weeks(1,last),1,last]]:[]),
   ...bookSeasons(book).filter(y=>y<index.season).map(y=>[String(y),'Regular season '+y+' · '+weeks(1,book.seasons[y].regular),1,book.seasons[y].regular])];
