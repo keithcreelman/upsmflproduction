@@ -374,6 +374,7 @@
  .dm-sheet-band i { font-style:normal; color:var(--ups-color-accent-brand); }
  .dm-sheet-band small:last-child { grid-column:1 / -1; }
  .dm-room .dm-replay { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+ .dm-room .dm-replay > p { grid-column:1 / -1; }
  .dm-room .dm-replay .dm-more { display:none; }
  .dm-room .dm-replay.is-open .dm-more { gap:var(--ups-space-3); display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-column:1 / -1; }
  .dm-set { display:inline-flex; }

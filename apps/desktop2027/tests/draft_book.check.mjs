@@ -15,6 +15,7 @@ import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
 import {SECRET_PATTERNS,NETWORK_CODE_PATTERNS} from '../scripts/deploy_private.mjs';
 import {pastPicks,median,byRound,bySlot,ownerRows,ownerByRound,groupCounts,sixOrders,sixPlaces,pickTrades,draftsIn,earnedName,earnerOf,firstOwner} from '../src/components/draft/history_model.js';
 import {DRAFT_BOOK} from '../src/data/draft_book.js';
+import {noKind,NO_WORDS} from '../src/live_rooms/draft_sheet.js';
 const raw=readBookSources(APP),B=bookFrom(raw,2026),snapshot=readPinnedProjection(APP),picks=pastPicks(snapshot.draft.history,B);
 // Who made each 2026 pick, by MFL's official draft results.
 const official=Object.fromEntries(raw.results.draftResults.draftUnit.draftPick.map(p=>[+p.round+'.'+ +p.pick,p.franchise]));
@@ -180,4 +181,9 @@ test('a damaged source stops the build instead of leaving a hole',()=>{
  const bad=change=>{const c=structuredClone(raw);change(c);return ()=>bookFrom(c,2026);};
  assert.throws(bad(c=>c.history.picks.push(c.history.picks[0])),/refused/);assert.throws(bad(c=>{c.history.picks[0].franchise_id='0099';}),/refused/);assert.throws(bad(c=>{c.prospects.prospects[1].player_id=c.prospects.prospects[0].player_id;}),/refused/);
  assert.throws(bad(c=>{c.trades.trades=[];}),/refused/);assert.throws(bad(c=>{c.history.picks=[];}),/refused/);
+});
+test('a pick that wasn’t made says how it ended, and only MFL’s own no reads as MFL’s',()=>{
+ const past=steps=>({history:steps.map(step=>({step}))}),CASES=[[{step:'refused',...past(['checking','sending','refused'])},'refused'],[{step:'refused',...past(['checking','refused'])},'stopped'],[{step:'refused'},'stopped'],[{step:'not_made',...past(['checking','sending','not_confirmed','not_made'])},'lost'],
+  [{step:'refused',fromServer:true,code:'mfl_refused'},'refused'],[{step:'not_made',fromServer:true,code:'mfl_refused'},'refused'],[{step:'refused',fromServer:true,code:'not_your_pick'},'stopped'],[{step:'refused',fromServer:true,code:null},'stopped'],[{step:'not_made',fromServer:true,code:'never_arrived'},'lost']];
+ for(const [r,kind] of CASES)assert.equal(noKind(r),kind,JSON.stringify(r));assert.deepEqual(NO_WORDS,{refused:'MFL refused it',lost:'it never reached MFL',stopped:'not sent'});
 });

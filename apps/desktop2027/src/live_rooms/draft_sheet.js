@@ -21,6 +21,9 @@ export function contractRows(slot,season){
  return [['Original contract',c.years+' years · '+moneyExact(c.salary)+' each · '+moneyExact(c.tcv)+' total'],['Salary schedule',years.map((y,i)=>y+' '+moneyExact(c.yearly[i])).join(' · ')],
   ['4th-year option',c.option?'Eligible · '+(season+c.option.year-1)+' '+moneyExact(c.option.salary)+' · decide by the September '+years.at(-1)+' contract deadline':'Round 1 only'],['Taxi',slot.round===1?'Not eligible (Round 1)':'Eligible']];
 }
+/** How a pick that wasn't made ended, in the same words everywhere. Only MFL's own no reads as MFL's: a no from this page or the room server means nothing was sent. */
+export const noKind=r=>r.step==='not_made'&&r.code!=='mfl_refused'?'lost':(r.fromServer?r.code==='mfl_refused':r.history?.some(x=>x.step==='sending'))?'refused':'stopped';
+export const NO_WORDS=Object.freeze({refused:'MFL refused it',lost:'it never reached MFL',stopped:'not sent'});
 const OUTCOME={confirmed:'confirmed',refused:'refused',not_confirmed:'not_confirmed',not_made:'refused'},NOTHING='Practice only. Nothing went to MFL.';
 /**
  * sub: the player's facts in one line. checks: checksFor(). rows: contractRows() and the cap line. place: a line about where the choice is kept.
@@ -37,7 +40,7 @@ export function pickSheet({title,sub,checks,rows,confirm,opener,band=null,back=n
   run:async()=>{
    if(!practice)return {outcome:canSend()?'refused':'sending_off'};
    const r=await practice();after?.(r);const odd=r.notMatched||r.named;
-   const told={confirmed:r.status?'Practice: '+r.status:'Practice: confirmed',refused:'Practice: not changed',not_confirmed:'Practice: not confirmed'}[OUTCOME[r.step]];
+   const told={confirmed:r.status?'Practice: '+r.status:'Practice: confirmed',refused:'Practice: '+NO_WORDS[noKind(r)],not_confirmed:'Practice: not confirmed'}[OUTCOME[r.step]];
    return {outcome:odd?'not_confirmed':OUTCOME[r.step],title:odd?'Practice: '+r.word:told,message:words(r),lines:r.why?[NOTHING]:[]};
   }});
  dlg.dialog.classList.add('lg','dm-window');if(band){dlg.dialog.prepend(band);const top=()=>{const layer=dlg.dialog.closest('.udlg-layer');if(layer)layer.scrollTop=0;};top();requestAnimationFrame(top);}if(back)dlg.dialog.querySelector('.udlg-f button').textContent=back;return dlg;

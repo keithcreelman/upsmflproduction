@@ -26,7 +26,7 @@ import {firstOwner} from '../components/draft/history_model.js';
 import {isCommissioner} from '../components/commissioner/access.js';
 import {boardBook} from '../data/draft_board.js';
 import {names,SPEEDS} from './replay.js';
-import {pickSheet,checksFor,contractRows} from './draft_sheet.js';
+import {noKind,NO_WORDS,pickSheet,checksFor,contractRows} from './draft_sheet.js';
 import {readDraft,eligible,contractFor,untilNext,slotName,ROUND_SIX_TEXT} from './draft_engine.js';
 import {practiceDesk,withPracticePicks,practicePickWhy,practiceSlots,ANSWERS} from './practice.js';
 import {createReplay,createLive,endedAs,lookOnReturn,behindLine,othersLine,aheadLine,sentHere,clockText,when,choice,pick,privateQueue,refuse,requestId,speak,spanText,STALE,staleLine,connectionButton,practiceTag,settleButtons} from './room_kit.js';
@@ -113,8 +113,10 @@ function drawDraft(snapshot,teamId,room,next){
  const myTurn=()=>draft.current?.holder===teamId,waiting=()=>room.practice?me().desk.waiting(teamId):[],pending=label=>waiting().some(r=>r.target===label)&&draft.slots.find(s=>s.label===label)?.playerId===null,canPick=()=>myTurn()&&!pending(draft.current.label);
  /** The pick a player was sent for, while there is no answer. */
  const sentAt=id=>waiting().find(r=>pending(r.target)&&me().sent.get(r.target)===id)?.target??null;
+ /** A plain no says how it ended, in the words of the pop-up. */
+ const isNo=x=>!!x&&['refused','not_made'].includes(x.step)&&!x.notMatched&&!x.named,endOf=x=>isNo(x)?NO_WORDS[noKind(x)]+'. '+(x.why??''):endedAs(x);
  /** After a no, the choice stays here with the reason. It was sent, so it no longer reads as not sent. */
- const saidNo=(label,r)=>{const u=mine.store.get(unsentKey,null);if(u?.slot===label&&['refused','not_made'].includes(r.step))mine.store.set(unsentKey,{...u,no:{sent:r.step==='not_made'?'lost':r.history?.some(x=>x.step==='sending')||r.fromServer?'refused':'stopped',why:r.why??null}});else if(r.step==='confirmed')mine.store.set(unsentKey,null);};
+ const saidNo=(label,r)=>{const u=mine.store.get(unsentKey,null);if(u?.slot===label&&['refused','not_made'].includes(r.step))mine.store.set(unsentKey,{...u,no:{sent:noKind(r),why:r.why??null}});else if(r.step==='confirmed')mine.store.set(unsentKey,null);};
  const unsent=()=>{const u=mine.store.get(unsentKey,null);return u&&!!u.practice===room.practice&&draft.current?.label===u.slot&&myTurn()&&WHO.has(u.player)?u:null;};
 
  /** The server version only: what has to be true before a pick can be started. Returns why not, or null. */
@@ -229,9 +231,9 @@ function drawDraft(snapshot,teamId,room,next){
     h('span',null,h('b',null,'Trade: '),fname(t.a)+' sent '+t.gaveA.map(asset).join(', ')+' to '+fname(t.b)+' for '+t.gaveB.map(asset).join(', '))))):null);
  }
  function MyPicks(){
-  const list_=draft.slots.filter(s=>s.holder===teamId),spend=list_.filter(s=>s.playerId).reduce((n,s)=>n+contractFor(s).salary,0);
+  const list_=draft.slots.filter(s=>s.holder===teamId),cost=l=>l.reduce((n,s)=>n+contractFor(s).salary,0),won=list_.filter(s=>s.playerId),spend=cost(won),coming=cost(list_.filter(s=>!s.playerId)),taxi=cost(won.filter(s=>s.round>1));
   return h('section',{class:'dm-mypicks'},h('h2',null,'My picks'),list_.length?h('ul',{class:'lr-mine'},list_.map(s=>h('li',null,h('span',{class:'dr-player'},h('b',{class:'num'},s.label),s.playerId&&!pending(s.label)?Player(s.playerId):h('span',{class:'muted'},pending(s.label)?'Selection pending':s===draft.current?'On the clock':'Not picked yet'),Mark(s)),h('span',{class:'lr-mine-end'},Money({value:contractFor(s).salary}),h('small',{class:'muted'},'a year'))))):h('p',{class:'muted'},'You hold no picks in this draft.'),
-   h('p',{class:'cap muted'},'Salaries come from the league’s rookie scale. '+(spend?(list_.some(s=>changed.slots.has(s.label))?'Practice total, your selections so far: ':'Your selections so far: ')+moneyExact(spend)+' a year.':'')),h('p',null,h('a',{class:'ulink',href:sectionHref('market','Trade war room')},'Trade a pick')));
+   h('p',{class:'cap muted'},'Salaries come from the league’s rookie scale. '+(spend?(list_.some(s=>changed.slots.has(s.label))?'Practice total, your selections so far: ':'Your selections so far: ')+moneyExact(spend)+' a year. ':'')+(taxi?moneyExact(taxi)+' of it isn’t counted while those players are on the taxi squad. ':'')+(coming?'Picks still to come: '+moneyExact(coming)+' a year.':'')),h('p',null,h('a',{class:'ulink',href:sectionHref('market','Trade war room')},'Trade a pick')));
  }
 
  // ---------- always in view ----------
@@ -246,16 +248,16 @@ function drawDraft(snapshot,teamId,room,next){
  const shownAt=label=>draft.slots.find(s=>s.label===label)?.playerId??null;
  function Waiting(){
   const u=unsent(),wait=waiting();
-  return [u&&!wait.length?h('section',{class:'lr-waiting'},h('h2',null,(u.practice?'Practice: ':'')+(u.no?({refused:'MFL refused it',lost:'it never reached MFL',stopped:'not sent'})[u.no.sent]:u.practice?'not sent yet':'Not sent yet')),u.no?h('p',{class:'cap'},(u.no.why?u.no.why+' ':'')+'The pick is still yours to make. Nothing is sent again by itself.'):null,h('div',null,h('span',null,nameOf(u.player)+' at '+u.slot),h('span',{class:'lr-queue-act'},h('button',{type:'button',class:'ubtn pri','data-fk':'unsent',on:{click:e=>take(u.player,e.currentTarget)}},u.no?'Review again':'Review'),h('button',{type:'button',class:'ubtn','data-fk':'unsent-off',on:{click:()=>{mine.store.set(unsentKey,null);paint(true);}}},'Discard')))):null,
-   wait.length?h('section',{class:'lr-waiting'},h('h2',null,'Practice: not confirmed'),h('p',{class:'cap'},'Check MFL before you try again. Nothing is sent twice.'),wait.map(r=>h('div',null,h('span',null,'Your selection at '+r.target+(shownAt(r.target)?'. MFL’s list now shows '+nameOf(shownAt(r.target))+' there.':'')),settleButtons(r,me().desk,(x,found)=>{saidNo(r.target,x);const text='Practice: your selection at '+r.target+': '+found;me().notices.unshift(text);speak(text);paint(true);})))):null].filter(Boolean);
+  return [u&&!wait.length?h('section',{class:'lr-waiting'},h('h2',null,(u.practice?'Practice: ':'')+(u.no?NO_WORDS[u.no.sent]:u.practice?'not sent yet':'Not sent yet')),u.no?h('p',{class:'cap'},(u.no.why?u.no.why+' ':'')+'The pick is still yours to make. Nothing is sent again by itself.'):null,h('div',null,h('span',null,nameOf(u.player)+' at '+u.slot),h('span',{class:'lr-queue-act'},h('button',{type:'button',class:'ubtn pri','data-fk':'unsent',on:{click:e=>take(u.player,e.currentTarget)}},u.no?'Review again':'Review'),h('button',{type:'button',class:'ubtn','data-fk':'unsent-off',on:{click:()=>{mine.store.set(unsentKey,null);paint(true);}}},'Discard')))):null,
+   wait.length?h('section',{class:'lr-waiting'},h('h2',null,'Practice: not confirmed'),h('p',{class:'cap'},'Check MFL before you try again. Nothing is sent twice.'),wait.map(r=>h('div',null,h('span',null,'Your selection at '+r.target+(shownAt(r.target)?'. MFL’s list now shows '+nameOf(shownAt(r.target))+' there.':'')),settleButtons(r,me().desk,(x,found)=>{saidNo(r.target,x);const text='Practice: your selection at '+r.target+': '+(isNo(x)?endOf(x):found);me().notices.unshift(text);speak(text);paint(true);})))):null].filter(Boolean);
  }
  /** MFL went on by itself while this team's pick had no answer: its list is read once more, and nothing is sent. */
  function movedOn(){
   for(const r of waiting())if(r.step==='not_confirmed'&&shownAt(r.target)&&!me().asked.has(r.id)){me().asked.add(r.id);const p=me();
-   p.desk.recheck(r.id).then(x=>{if(!x?.done)return;saidNo(r.target,x);const text='Practice: your selection at '+r.target+': '+endedAs(x);p.notices.unshift(text);speak(text);paint(true);});}
+   p.desk.recheck(r.id).then(x=>{if(!x?.done)return;saidNo(r.target,x);const text='Practice: your selection at '+r.target+': '+endOf(x);p.notices.unshift(text);speak(text);paint(true);});}
  }
  function paint(force=false){
-  if(feed){for(const x of feed.news()){const text='Practice: your selection at '+x.target+': '+endedAs(x);me().notices.unshift(text);speak(text);force=true;saidNo(x.target,x);}
+  if(feed){for(const x of feed.news()){const text='Practice: your selection at '+x.target+': '+endOf(x);me().notices.unshift(text);speak(text);force=true;saidNo(x.target,x);}
    const slot=draftAt(room,teamId).current,text=ON_CLOCK+(slot?' at '+slot.label:'')+'.';if(slot?.holder===teamId&&!me().stopped.has(slot.label)){me().stopped.add(slot.label);me().notices.unshift(text);speak(text);force=true;}else if(slot?.holder!==teamId)me().notices=me().notices.filter(t=>!t.startsWith(ON_CLOCK));}
   const now=replay.clock.at;draft=draftAt(room,teamId);changed=changedIn(room,teamId,draft);if(!feed&&room.practice)movedOn();
   const time=draft.done?'Final':draft.clockFrom===null?'Before the first pick':room.lostAt!==null?'Not up to date':clockText(now-draft.clockFrom),tick=()=>{clock.textContent=time;if(sheetClock)sheetClock.textContent=time;for(const n of board.querySelectorAll('.dm-elapsed'))n.textContent=time;roomStamp().textContent='Updated '+when(room.lostAt??(feed?.readAt??now))+' · MFL-confirmed picks';};tick();

@@ -18,12 +18,13 @@ test.before(async()=>{if(!tools)return;
  for(const [name,s] of Object.entries(made)){const server=createLocalPreview(s,{reviewZip:null});await new Promise(r=>server.listen(0,'127.0.0.1',r));servers[name]={server,base:'http://127.0.0.1:'+server.address().port};}
  browser=await tools.pw.chromium.launch();});
 test.after(async()=>{await browser?.close();for(const {server} of Object.values(servers))await new Promise(r=>server.close(()=>r()));});
-async function open(part,{state='real',width=1440,theme='light',me='0008'}={}){
+async function open(part,{state='real',width=1440,theme='light',me='0008',font=true}={}){
  const {base}=servers[state],ctx=await browser.newContext({viewport:{width,height:900}}),page=await ctx.newPage(),errors=[],outside=[],sent=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('request',r=>{if(!r.url().startsWith(base+'/'))outside.push(r.url());if(r.method()!=='GET')sent.push(r.method()+' '+r.url());});
  await page.clock.setFixedTime(new Date(NOW[state]));
  await page.addInitScript(([theme,who])=>{localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'}));localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(who));},[theme,me]);
  const go=async p=>{await page.evaluate(h=>{location.hash=h;},'#/rookie-draft/'+p);await page.waitForFunction(h=>location.hash===h&&document.querySelector('.dr-page')&&document.querySelector('[aria-current=page][href="'+h+'"]'),'#/rookie-draft/'+p);};
+ if(!font)await page.route(u=>u.pathname.endsWith('.css'),async r=>{const a=await r.fetch();await r.fulfill({response:a,body:(await a.text()).replace(/@font-face\s*\{[^}]*\}/g,'')});});
  await page.goto(base+'/#/rookie-draft/'+part);await page.waitForFunction(()=>window.__upsReady===true);await page.locator('.dr-page').waitFor();
  return {page,go,close:async()=>{assert.deepEqual([errors,outside,sent],[[],[],[]],state+' '+part);await ctx.close();}};
 }
@@ -160,7 +161,8 @@ checked('Draft Room: the last look before a pick shows five checks and the rooki
  for(const width of [1280,375]){
   const {page,close}=await open('draft-room',{width});await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel · you/);await page.fill('#lr-search','Omar Cooper');await page.click('[data-fk="pick:17502"]');const box=page.locator('[role=dialog]').last(),said=await box.innerText();
   assert.match(said,width<700?/Omar Cooper Jr\. at 1\.09/:/Select Omar Cooper Jr\. with pick 1\.09/);
-  if(width<700){const at=await box.boundingBox();assert.deepEqual([at.x,at.width,at.y],[0,width,0],'the review fills the phone and opens at its top');assert.match(said,/^On the clock\s+Elapsed\s+1\.09 Real Deal Creel · you/);for(const n of ['Submit pick 1.09','Back to Available']){const b=await box.getByRole('button',{name:n}).boundingBox();assert.ok(b.y+b.height<=page.viewportSize().height&&b.y>0,n+' is in reach');}}assert.match(said,/WR · NYJ · Indiana · NFL draft position: round 1, pick 30/);
+  if(width<700){const at=await box.boundingBox();assert.deepEqual([at.x,at.width,at.y],[0,width,0],'the review fills the phone and opens at its top');assert.match(said,/^On the clock\s+Elapsed\s+1\.09 Real Deal Creel · you/);for(const n of ['Submit pick 1.09','Back to Available']){const b=await box.getByRole('button',{name:n}).boundingBox();assert.ok(b.y+b.height<=page.viewportSize().height&&b.y>0,n+' is in reach');}}
+  assert.match(said,/WR · NYJ · Indiana · NFL draft position: round 1, pick 30/,'the prospect line, at '+width);
   for(const w of ['Player eligibility','Pick ownership now','Round restriction','Previously confirmed selections','Duplicate submission'])assert.ok(said.includes(w),w);
   assert.match(said,/3 years · \$7,000 each · \$21,000 total/);assert.match(said,/2026 \$7,000 · 2027 \$7,000 · 2028 \$7,000/);assert.match(said,/Eligible · 2029 \$12,000 · decide by the September 2028 contract deadline/);assert.match(said,/Not eligible \(Round 1\)/);assert.match(said,/cap room after\s+Not available/);assert.match(said,/Not sent yet/);
   assert.deepEqual(await runAxe(page,tools.axeSource,'[role=dialog]'),[]);
@@ -179,6 +181,15 @@ checked('Draft Room: nothing in a grid cell runs past the cell, with every pick 
  for(const width of [1024,1334,1440]){await page.setViewportSize({width,height:900});await wholeGrid(page);assert.deepEqual(await outOfCell(page),[],String(width));}
  await page.setViewportSize({width:1440,height:900});await close();
 });
+checked('Draft Room: the Selection pending tag stays in its cell at 1334 dark, with the site’s font loaded and without it',async()=>{
+ for(const font of [true,false]){
+  const {page,close}=await open('draft-room',{width:1334,theme:'dark',font});
+  await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel · you/);await page.check('#lr-practice');await page.selectOption('#lr-answer','silent');await page.fill('#lr-search','Omar Cooper');await page.click('[data-fk="pick:17502"]');
+  await page.locator('[role=dialog]').last().getByRole('button',{name:/^Submit practice pick/}).click();await page.locator('.dm-grid td.is-pending').waitFor();await page.keyboard.press('Escape');await page.evaluate(()=>document.fonts.ready);
+  assert.equal(await page.evaluate(()=>[...document.fonts].some(f=>f.status==='loaded')),font,'the font is '+(font?'loaded':'missing'));assert.match(await page.locator('.dm-grid td.is-pending').innerText(),/1\.09[\s\S]*Selection pending[\s\S]*Practice/);
+  assert.deepEqual(await outOfCell(page),[],font?'with the font':'without the font');await close();
+ }
+});
 checked('Draft Room: a pick MFL hasn’t confirmed holds the whole page at that pick: no answer, a late yes, a no, and MFL going on by itself',async()=>{
  for(const width of [1440,375]){
   const {page,close}=await open('draft-room',{width}),phone=width<700,text=sel=>page.locator(sel).first().innerText(),box=page.locator('[role=dialog]').last();
@@ -187,7 +198,7 @@ checked('Draft Room: a pick MFL hasn’t confirmed holds the whole page at that 
   const settled=async re=>page.waitForFunction(([a,b])=>RegExp(a,b).test(document.querySelector('.lr-notices').innerText),[re.source,re.flags]);
   await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel · you/);if(phone)await page.click('[data-fk="lr-settings"]');await page.check('#lr-practice');const before=await see(),total=t=>t.mine.match(/so far: (\$[\d,]+) a year/)[1];
   // a no from MFL: still this team's pick, and the page says it was refused and why, not that it wasn't sent
-  assert.match(await send('refused'),/not changed[\s\S]*MFL didn’t accept it/i);let wait=await text('.dm-wait');assert.match(wait,/MFL refused it\s+MFL didn’t accept it\.[\s\S]*Omar Cooper Jr\. at 1\.09[\s\S]*Review again/);assert.doesNotMatch(wait,/not sent yet/i);assert.match(await text('.dm-band'),/On the clock\s+1\.09/);
+  const no=await send('refused');assert.match(no,/Practice: MFL refused it[\s\S]*MFL didn’t accept it/);assert.doesNotMatch(no,/not changed/i);let wait=await text('.dm-wait');assert.match(wait,/MFL refused it\s+MFL didn’t accept it\.[\s\S]*Omar Cooper Jr\. at 1\.09[\s\S]*Review again/);assert.doesNotMatch(wait,/not sent yet/i);assert.match(await text('.dm-band'),/On the clock\s+1\.09/);
   // MFL took it but never answered: nothing on the page counts it
   assert.match(await send('silent'),/not confirmed/i);const held=await see();
   assert.match(held.cell,/Selection pending/);
