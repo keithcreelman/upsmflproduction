@@ -384,3 +384,12 @@ test('only a refusal from MFL itself skips the wait: at once, or when it comes l
  const at=createDesk({real:()=>0,check:()=>({ok:true}),send:()=>({refused:true,why:'Bid too low'}),readBack:()=>({state:'unknown'})}),r=await at.submit(REQ);assert.deepEqual([r.step,r.why],['refused','Bid too low']);assert.deepEqual(at.holds('0001'),[]);
  const w=hung();w.seen={state:'not_made'};assert.equal((await w.desk.submit(REQ)).step,'not_confirmed');w.finish({refused:true,why:'Bid too low'});await wait(1);assert.notEqual((await w.desk.recheck(REQ.id)).step,'not_confirmed');assert.deepEqual(w.desk.holds('0001'),[]);assert.equal(w.sent,1);
 });
+test('an unclear refusal, a clock that fails and an end nobody timed never free the hold early',async()=>{
+ for(const refused of ['false','no','maybe',1,{},[]]){
+  let clock=1000;const desk=createDesk({real:()=>clock,check:()=>({ok:true}),send:()=>({refused}),readBack:()=>({state:'not_made'})}),r=await desk.submit(REQ);
+  assert.equal(r.step,'not_confirmed',JSON.stringify(refused));assert.equal(desk.holds('0001').length,1);clock+=AFTER_SEND-1;assert.equal((await desk.recheck(REQ.id)).step,'not_confirmed');clock+=1;assert.equal((await desk.recheck(REQ.id)).step,'not_made');
+ }
+ let clock=1000,broken=true;const desk=createDesk({real:()=>{if(broken)throw Error('no clock');return clock;},check:()=>({ok:true}),send:()=>({ok:true}),readBack:()=>({state:'not_made'})});
+ assert.equal((await desk.submit(REQ)).step,'not_confirmed');assert.equal((await desk.recheck(REQ.id)).step,'not_confirmed','a clock that throws breaks nothing');clock+=9*AFTER_SEND;
+ broken=false;assert.equal((await desk.recheck(REQ.id)).step,'not_confirmed','the wait starts at the first good reading');clock+=AFTER_SEND-1;assert.equal((await desk.recheck(REQ.id)).step,'not_confirmed');clock+=1;assert.equal((await desk.recheck(REQ.id)).step,'not_made');assert.deepEqual(desk.holds('0001'),[]);
+});

@@ -48,11 +48,11 @@ const LATE=Object.freeze({late:true});
 export function createDesk({check,send,readBack,now=Date.now,checkMs=15000,sendMs=30000,readMs=15000,stopMs=5000,real=()=>performance.now()}){
  const byId=new Map(),watchers=new Set(),lines=new Map();
  // Neither a clock nor a page that listens may break a request halfway.
- const time=()=>{try{return now();}catch{return null;}},tell=r=>watchers.forEach(fn=>{try{fn(view(r));}catch{/* the page's own error */}});
+ const time=()=>{try{return now();}catch{return null;}},tick=()=>{try{return real();}catch{return NaN;}},tell=r=>watchers.forEach(fn=>{try{fn(view(r));}catch{/* the page's own error */}});
  const move=(r,step,more={})=>{if(!STEPS[r.step].includes(step))throw Error('a request can’t go from '+r.step+' to '+step);r.step=step;Object.assign(r,more);r.history.push({at:time(),step});tell(r);return r;};
  const view=r=>Object.freeze({id:r.id,kind:r.kind,team:r.team,target:r.target,step:r.step,word:WORDS[r.step],why:r.why??null,status:r.status??null,at:r.at,history:r.history.slice(),done:DONE.includes(r.step),stuck:r.step==='not_confirmed'&&!!r.going,checkAfter:r.step==='not_confirmed'?clearFrom(r):null});
  /** The moment from which a list without it counts. null while the send is still going, and when MFL itself refused it: then there is nothing to wait for. */
- const clearFrom=r=>r.going||r.saidNo||r.endedAt===undefined?null:r.endedAt+AFTER_SEND;
+ const clearFrom=r=>r.going||r.saidNo||!Number.isFinite(r.endedAt)?null:r.endedAt+AFTER_SEND;
  const open=(team,target=null)=>[...byId.values()].filter(r=>r.team===team&&!DONE.includes(r.step)&&(target===null||r.target===target));
  // What a team's requests hold right now. It carries private amounts: for the rules check of that same team only, never for an answer, a log or another team.
  const holds=team=>open(team).filter(r=>r.step!=='checking').map(r=>Object.freeze({id:r.id,kind:r.kind,playerId:r.target,amount:r.amount,schedule:r.schedule,at:r.at}));
@@ -60,7 +60,8 @@ export function createDesk({check,send,readBack,now=Date.now,checkMs=15000,sendM
  const inLine=(team,work)=>{const turn=(lines.get(team)??Promise.resolve()).then(work);lines.set(team,turn.then(()=>{},()=>{}));return turn;};
  async function settle(r){
   // before the list is asked for: a list older than the end of the send proves nothing, and neither does one asked for too soon after it
-  const from=clearFrom(r),ended=!r.going&&(from===null||real()>=from);
+  if(!r.going&&!r.saidNo&&!Number.isFinite(r.endedAt))r.endedAt=tick();   // when it ended isn't known: the wait starts now
+  const from=clearFrom(r),ended=!r.going&&(r.saidNo===true||(from!==null&&tick()>=from));
   let seen;try{seen=await within(Promise.resolve(readBack(r)),readMs,{state:'unknown'});}catch{seen={state:'unknown'};}
   if(DONE.includes(r.step))return r;   // another check of the same request settled it first
   const why=seen?.why??null,status=seen?.status??null,final=ended||seen?.closed===true;
@@ -88,8 +89,9 @@ export function createDesk({check,send,readBack,now=Date.now,checkMs=15000,sendM
     });
     if(!passed)return view(r);
     let sent;r.going=true;r.stop=new AbortController();
-    try{const answer=Promise.resolve(send(r,{signal:r.stop.signal})).finally(()=>{r.going=false;r.endedAt=real();});r.ended=answer.then(a=>{r.saidNo=!!a?.refused;},()=>{});sent=await within(answer,sendMs,null);}catch{r.going=false;r.endedAt??=real();sent=null;}
-    if(sent?.refused){r.amount=undefined;return view(move(r,'refused',{why:sent.why??'MFL didn’t accept it.'}));}
+    try{const answer=Promise.resolve(send(r,{signal:r.stop.signal})).finally(()=>{r.going=false;r.endedAt=tick();});r.ended=answer.then(a=>{r.saidNo=a?.refused===true;},()=>{});sent=await within(answer,sendMs,null);}catch{r.going=false;r.endedAt??=tick();sent=null;}
+    if(sent?.refused===true){   // only MFL's own clear no; anything else is no answer
+     r.amount=undefined;return view(move(r,'refused',{why:sent.why??'MFL didn’t accept it.'}));}
     return view(await settle(r));
    })();
    return r.answer;

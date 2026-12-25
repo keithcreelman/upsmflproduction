@@ -31,7 +31,8 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
    const p=await open(w,'auctions/room',theme);await p.selectOption('#lr-day',{index:3});for(const v of ['open','results','teams','activity']){await p.click('[data-fk="lr-view:'+v+'"]');await look(p,v);}
    // Aug 2, 2026, 8 AM: two teams over by that morning's salaries and one that would be if it won everyone it leads. All three used to read as $0 left
    const late=await p.locator('#lr-day option').evaluateAll(l=>l.find(o=>Number(o.value)===Date.UTC(2026,7,2,12))?.value);assert.ok(late);await p.selectOption('#lr-day',late);await p.click('[data-fk="lr-view:teams"]');await look(p,'over the cap');
-   const teams=await p.locator('.lr-teams tbody tr').allInnerTexts();assert.equal(teams.filter(t=>/Over the cap by \$(11,000|24,000)\s+Not valid by that morning’s salaries/.test(t)).length,2);assert.equal(teams.filter(t=>/Over the cap by \$2,000\s+If it wins everyone it leads/.test(t)).length,1);assert.equal(teams.filter(t=>/\$0\s+\$/.test(t)).length,0);
+   const teams=await p.locator('.lr-teams tbody tr').allInnerTexts();assert.equal(teams.filter(t=>/\$(11,000|24,000) over \$300,000\s+By that morning’s salary copy, not checked against MFL/.test(t)).length,2);assert.equal(teams.filter(t=>/\$2,000 over \$300,000\s+If it wins everyone it leads, by that morning’s salary copy, not checked against MFL/.test(t)).length,1);assert.equal(teams.filter(t=>/\$0\s+\$/.test(t)).length,0);
+   assert.equal(teams.filter(t=>/Not valid/i.test(t)).length,0,'the 2026 record never calls a real team’s auction not valid');
    await p.click('[data-fk="lr-event:era"]');await p.selectOption('#lr-day',{index:2});await look(p,'expired rookies');await p.close();
    const d=await open(w,'rookie-draft/draft-room',theme);await d.selectOption('#lr-day',{index:3});for(const v of ['board','players','list','activity']){await d.click('[data-fk="lr-dview:'+v+'"]');await look(d,v);}await d.close();
   }));

@@ -29,10 +29,11 @@ import {createReplay,dayJumps,spanText,when,choice,pick,privatePlan,finalStep,re
 
 const fname=id=>franchiseById(id).name,team=id=>FranchiseCell({franchise:franchiseById(id)}),muted=t=>h('span',{class:'muted'},t);
 const fact=(label,value,note)=>h('div',null,h('dt',null,label),h('dd',null,value),note?h('dd',{class:'muted cap'},note):null);
-const say=why=>typeof why==='string'?why:why.why+(isAmount(why.most)?' The most is '+moneyExact(why.most)+'.':isAmount(why.least)?' The least is '+moneyExact(why.least)+'.':'');
-/** A team over the cap: the amount, and Not valid when it already is. Never "$0 left". null when it isn't over. The 2026 record reads salaries once a morning
- *  and some moved for a single day, so the replay says whose figures those are. */
-const Over=stand=>{const o=overCap(stand);return o?h('span',{class:'lr-over'},h('b',{class:'lr-invalid'},'Over the cap by '+moneyExact(o.by)),h('small',{class:'lr-sub'},o.already?'Not valid by that morning’s salaries':'If it wins everyone it leads')):null;};
+const say=why=>typeof why==='string'?why:why.why+(why.code==='over_cap'?' That’s by '+COPY+'.':'')+(isAmount(why.most)?' The most is '+moneyExact(why.most)+'.':isAmount(why.least)?' The least is '+moneyExact(why.least)+'.':'');
+/** A team over the cap by the 2026 record. Never "$0 left". null when it isn't over. The record read salaries once a morning, some moved for a single day, and
+ *  nobody has checked them against MFL's own, so the replay gives the amount and says that. It never calls a real team's 2026 auction not valid. */
+const COPY='that morning’s salary copy, not checked against MFL';
+const Over=stand=>{const o=overCap(stand);return o?h('span',{class:'lr-over'},h('b',null,moneyExact(o.by)+' over $300,000'),h('small',{class:'lr-sub'},(o.already?'By':'If it wins everyone it leads, by')+' '+COPY)):null;};
 const STATUS={Leading:['auctionPosition','leading'],Outbid:['auctionPosition','outbid'],Won:['auctionPosition','won'],'Not won':['auctionPosition','notWon']};
 const StatusLabel=s=>s==='Not valid'?h('b',{class:'lr-invalid'},'Not valid: past '+AUCTION_RULES.faa.rosterMost+' players'):s===WAITING?Label({family:'auctionSubmission',value:'notConfirmed'}):s?Label({family:STATUS[s][0],value:STATUS[s][1]}):muted('No bid');
 const WAITING='waiting',KINDS=['faa','era'],WHO=ROOMS_REPLAY?names(ROOMS_REPLAY):new Map();
