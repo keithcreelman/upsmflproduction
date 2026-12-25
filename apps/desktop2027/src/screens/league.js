@@ -1,7 +1,8 @@
 import { Identity } from '../components/identity/identity.js';
 import {h,append} from '../lib/dom.js';
 import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
-import {VerifiedStandings,STANDINGS_VIEWS} from '../components/standings/standings_verified.js';
+import {VerifiedStandings,ColumnChoice,STANDINGS_VIEWS} from '../components/standings/standings_verified.js';
+import {WeeklyModes,WEEKLY_MODES} from '../components/standings/weekly_trends.js';
 import {etClock} from '../live/when.js';
 import {VerifiedScores} from '../components/standings/scores_verified.js';
 import {standingsLine,gamesLine} from '../components/standings/as_of.js';
@@ -12,7 +13,7 @@ import {ViewBar,Views} from '../components/league/parts.js';
 import {FinalStandings} from '../components/league/final_standings.js';
 import {LEAGUE_HISTORY} from '../data/league_history.js';
 import {PAST_SEASONS} from '../data/past_seasons.js';
-import {FranchiseProfile,FranchiseList,PROFILE_VIEWS} from '../components/league/franchise.js';
+import {FranchiseProfile,FranchiseList,profileView} from '../components/league/franchise.js';
 import {currentWeek,lastWeek,isFinal} from '../components/league/season_model.js';
 import {PageHead,SectionTabs,sectionFrom,sectionHref,sectionSlug,viewParts,keepView} from '../components/kit/kit.js';
 import {VerifiedMoves,VerifiedTradedPicks} from '../components/standings/transactions_verified.js';
@@ -57,11 +58,11 @@ const chosen=new Map();                             // week, franchise and colum
 function recordedLeague(snapshot,franchise){
  const id=franchise.id,source=snapshot.observedLeague||snapshot,sections=groups.filter(g=>({Standings:true,'Scores & Schedule':true,Franchises:Boolean(snapshot.rosters&&snapshot.contracts&&snapshot.draft),Transactions:Boolean(snapshot.transactions),History:true,Calendar:Boolean(snapshot.calendar)})[g]);
  const active=sectionFrom(sections),past=LEAGUE_HISTORY??PAST_SEASONS,forecasts=past.forecasts?.season===snapshot.season?past.forecasts:null,playoffs=Boolean(snapshot.postseason&&snapshot.seeds);
- const subviews=active==='Standings'?[...STANDINGS_VIEWS.filter(v=>v!=='Playoff picture'||playoffs),...(playoffs?['Final standings']:[]),...(forecasts?['Forecast history']:[])]:active==='Transactions'?moveTabs:active==='Franchises'?franchiseViews:active==='History'?HISTORY_VIEWS:active==='Calendar'?CALENDAR_VIEWS:[];
- const state={week:snapshot.observedLeague?source.throughWeek:currentWeek(snapshot),more:false,era:ERAS[0],team:null,teamView:'Overview',...chosen.get(id)};
+ const subviews=active==='Standings'?[...STANDINGS_VIEWS.filter(v=>!['Playoff picture','Brackets'].includes(v)||playoffs),...(playoffs?['Final standings']:[]),...(forecasts?['Forecast history']:[])]:active==='Transactions'?moveTabs:active==='Franchises'?franchiseViews:active==='History'?HISTORY_VIEWS:active==='Calendar'?CALENDAR_VIEWS:[];
+ const state={mode:WEEKLY_MODES[0],columns:false,week:snapshot.observedLeague?source.throughWeek:currentWeek(snapshot),more:false,era:ERAS[0],team:null,teamView:'Overview',...chosen.get(id)};
  state.view=viewFrom(active==='Calendar'?['League Calendar',...subviews]:subviews);
- const [asked,askedView]=viewParts(),profileViews=PROFILE_VIEWS.map(sectionSlug);
- if(active==='Franchises'){state.team=snapshot.rows.some(r=>r.franchiseId===asked)?asked:null;state.teamView=PROFILE_VIEWS[Math.max(0,profileViews.indexOf(askedView))];}
+ const [asked,askedView]=viewParts();
+ if(active==='Franchises'){state.team=snapshot.rows.some(r=>r.franchiseId===asked)?asked:null;state.teamView=profileView(askedView);}
  if(active==='Franchises'&&!state.team)state.view=franchiseViews.find(v=>sectionSlug(v)===asked)??franchiseViews[0];
  if(active==='History')state.season=/^\d{4}$/.test(askedView??'')?Number(askedView):state.season;
  if(active==='Scores & Schedule'&&/^week-\d+$/.test(asked??''))state.week=Math.min(Math.max(1,Number(asked.slice(5))),lastWeek(snapshot));
@@ -70,20 +71,23 @@ function recordedLeague(snapshot,franchise){
  const set=(change,focus)=>{Object.assign(state,change);const {view,...kept}=state;chosen.set(id,kept);draw();if(focus)panel.querySelector('#'+focus)?.focus();};
  const showView=(v,focus)=>{keepView('league',active,sectionSlug(v),v==='Season archive'&&state.season?String(state.season):null);set({view:v},focus);};
  const tabs=()=>subviews.length&&!(active==='Franchises'&&state.team)?Views({label:active+' views',views:subviews,value:state.view,id:'lg-view-',onPick:showView}):null;
- const tools=()=>active==='History'?EraSwitch({view:state.view,state,set}):active==='Calendar'?CalendarFeeds():null;
+ const standingTools=()=>state.view==='Overall'?ColumnChoice({more:state.more,open:state.columns,onOpen:columns=>{state.columns=columns;},onMore:more=>set({more,columns:true},'lg-morecols')}):state.view==='Weekly'?WeeklyModes(state.mode,(mode,focus)=>set({mode},focus)):['Playoff picture','Brackets'].includes(state.view)?h('a',{class:'lg-go',href:'#/game-day/playoffs'},'Same brackets appear in Game Day › Playoffs',h('span',{'aria-hidden':'true'},' ›')):null;
+ const tools=()=>active==='Standings'?standingTools():active==='History'?EraSwitch({view:state.view,state,set}):active==='Calendar'?CalendarFeeds():null;
  // The season being played has no champion yet: say where it stands, never who.
  const week=currentWeek(snapshot),unfinished=isFinal(snapshot,17)?'Season finished · the champion is added when the season is recorded here':'In progress · '+(playoffs?(['Round 1','Semifinals','Finals'][week-snapshot.throughWeek-1]??'Playoffs')+', ':'')+'Week '+week+' of 17 · decided Week 17';
  const body={
-  Standings:()=>state.view==='Final standings'?FinalStandings(snapshot,id):state.view==='Forecast history'?ForecastHistory({forecasts,state,set,me:id,seeds:snapshot.seeds?.rows??null}):VerifiedStandings(state.view==='Playoff picture'?snapshot:source,id,{view:state.view,more:state.more,onMore:more=>set({more},'lg-morecols')}),
+  Standings:()=>state.view==='Final standings'?FinalStandings(snapshot,id):state.view==='Forecast history'?ForecastHistory({forecasts,state,set,me:id,seeds:snapshot.seeds?.rows??null}):VerifiedStandings(['Playoff picture','Brackets'].includes(state.view)?snapshot:source,id,{view:state.view,more:state.more,mode:state.mode,forecasts}),
   'Scores & Schedule':()=>VerifiedScores(source,id,state.week,week=>{keepView('league',active,'week-'+week);set({week},'lg-verified-week');}),
-  Franchises:()=>state.team?[h('button',{type:'button',class:'ubtn sm',on:{click:()=>{location.hash=sectionHref('league','Franchises');}}},'‹ All franchises'),FranchiseProfile(snapshot,state.team,state.teamView,(c,focus)=>{if(c.id&&c.id!==state.team){location.hash=teamHref(c.id)+'/'+sectionSlug(c.view);return;}keepView('league','Franchises',state.team,sectionSlug(c.view));set({teamView:c.view},focus);})]:state.view==='League trackers'?LeagueTrackers():FranchiseList(snapshot,id,t=>{location.hash=teamHref(t);}),
+  Franchises:()=>state.team?[h('button',{type:'button',class:'ubtn sm',on:{click:()=>{location.hash=sectionHref('league','Franchises');}}},'‹ All franchises'),FranchiseProfile(snapshot,state.team,state.teamView,(c,focus)=>{if(c.id&&c.id!==state.team){location.hash=teamHref(c.id)+'/'+sectionSlug(c.view);return;}keepView('league','Franchises',state.team,sectionSlug(c.view));set({teamView:c.view},focus);},{me:id,forecasts,history:past})]:state.view==='League trackers'?LeagueTrackers():FranchiseList(snapshot,id,t=>{location.hash=teamHref(t);}),
   Transactions:()=>state.view==='Traded picks'?VerifiedTradedPicks(snapshot,id):VerifiedMoves(snapshot,id),
   History:()=>LeagueHistory({history:past,view:state.view,me:id,state,next:unfinished,set:(change,focus)=>{if(change.season)keepView('league',active,'season-archive',String(change.season));set(change,focus);}}),
   Calendar:()=>LeagueCalendar({snapshot,me:id,view:state.view,state})};
- const stamp=h('span'),dated=()=>active==='History'?headline(state.view,past):active==='Calendar'?'One calendar for UPS · the same dates feed Alerts and reminders':active==='Standings'&&state.view==='Forecast history'?'Saved forecasts, not current':active==='Transactions'&&snapshot.live?.moves?'Live · as of '+etClock(snapshot.live.moves):active==='Scores & Schedule'||active==='Standings'&&['Playoff picture','Final standings'].includes(state.view)?gamesLine(snapshot):active==='Standings'&&snapshot.live?.standings?standingsLine(snapshot):active==='Franchises'&&snapshot.live?.teams?'Rosters and contracts as of '+etClock(snapshot.live.teams):'Updated '+snapshotDateLabel((active==='Franchises'?snapshot.rosters:snapshot).snapshotDate);
+ const stamp=h('span'),dated=()=>active==='History'?headline(state.view,past):active==='Calendar'?'One calendar for UPS · the same dates feed Alerts and reminders':active==='Standings'&&state.view==='Forecast history'?'Saved forecasts, not current':active==='Transactions'&&snapshot.live?.moves?'Live · as of '+etClock(snapshot.live.moves):active==='Scores & Schedule'||active==='Standings'&&['Playoff picture','Brackets','Final standings'].includes(state.view)?gamesLine(snapshot):active==='Standings'&&snapshot.live?.standings?standingsLine(snapshot):active==='Franchises'&&snapshot.live?.teams?'Rosters and contracts as of '+etClock(snapshot.live.teams):'Updated '+snapshotDateLabel((active==='Franchises'?snapshot.rosters:snapshot).snapshotDate);
  function draw(){stamp.textContent=dated();panel.replaceChildren();append(panel,[heading,ViewBar(tabs(),tools()),body[active]()]);}
  draw();
- return h('div',{class:'pg research-page lg-page'},PageHead({title:'League',stamp}),SectionTabs({area:'league',label:'League sections',sections,active}),panel);
+ // An earlier season opens in History, where every one of them has its own page.
+ const years=[snapshot.season,...past.seasons.map(s=>s.season).filter(y=>y<snapshot.season).sort((a,b)=>b-a)],season=['Standings','Scores & Schedule'].includes(active)?h('select',{class:'field lg-year','aria-label':'Season',on:{change:e=>{const y=Number(e.target.value);if(y!==snapshot.season)location.hash=sectionHref('league','History')+'/season-archive/'+y;}}},years.map(y=>h('option',{value:y,selected:y===snapshot.season},y+' season'))):null;
+ return h('div',{class:'pg research-page lg-page'},PageHead({title:'League',stamp,right:season}),SectionTabs({area:'league',label:'League sections',sections,active}),panel);
 }
 export const leagueScreen=defineScreen({id:'league',title:'League',destination:'League',tier: 'simulated',render:({franchise})=>{
  if(LOCAL_STANDINGS)return recordedLeague(LOCAL_STANDINGS,franchise);
