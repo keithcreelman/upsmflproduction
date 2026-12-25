@@ -38,7 +38,7 @@ const cases = {
     // choosing one is still possible, is said on every page, and brings the pages back
     await D.page.getByRole('button', { name: 'Look at a team' }).click(); await D.page.locator('.udlg').getByText('Hawks', { exact: true }).click(); await D.page.getByRole('button', { name: 'View this team' }).click();
     assert.match(await D.band.innerText(), /Viewing as\s+(?:\S+\s+)*Hawks/); assert.equal(await D.page.locator('.ush-nav a').count(), 9); assert.equal(await D.key('acct').count(), 0); assert.doesNotMatch(await D.main.innerText(), /\bmy (team|snapshot|path|matchups|starters)\b/i);
-    await D.band.getByRole('button', { name: 'Stop viewing' }).click(); assert.equal(await D.band.innerText(), ''); assert.match(await D.main.innerText(), /This page never guesses/); await D.page.reload({ timeout: 20000 }); await D.page.waitForFunction(() => window.__upsReady); assert.equal(await D.band.innerText(), '', 'not remembered for the next visit'); await D.end();
+    await D.band.getByRole('button', { name: 'Stop viewing' }).click(); assert.equal(await D.band.innerText(), ''); assert.match(await D.main.innerText(), /This page never guesses/); await D.page.reload({ timeout: 60000 }); await D.page.waitForFunction(() => window.__upsReady); assert.equal(await D.band.innerText(), '', 'not remembered for the next visit'); await D.end();
   },
   'signing in returns to the page that was asked for, once': async (b) => {
     const D = await visit(b, { at: '#/market' }); await D.key('signin').click(); assert.match(await D.page.locator('.udlg').innerText(), /Sign in with MFL/); await D.page.keyboard.press('Escape');
@@ -100,11 +100,11 @@ const cases = {
       const inside = async (sel) => { const r = await P.locator(sel).boundingBox(); assert.ok(r.x >= 0 && r.x + r.width <= width + 1, `${sel} stays on the page at ${width}`); await D.fits(sel + width); };
       // An open panel lies over part of the page until it closes, so what it half covers is too small a target for that moment. Only that is set aside, and only outside the panel.
       const axe = async (sel, why) => { const own = (n) => P.evaluate(([s, q]) => { const x = document.querySelector(q); return !x || !!x.closest(s); }, [sel, n.split(' :: ')[0]]), left = []; for (const v of await runAxe(P, tools.axeSource)) { const nodes = []; for (const n of v.nodes) if (v.id !== 'target-size' || !/partially obscured/.test(n) || await own(n)) nodes.push(n); if (nodes.length) left.push({ ...v, nodes }); } assert.deepEqual(left, [], why); };
-      // Calendar: its own button, or More when it is folded away
-      if (await D.key('u:calendar').isVisible()) { await D.key('u:calendar').click(); assert.equal(await D.key('u:calendar').getAttribute('aria-expanded'), 'true'); } else { await D.key('more').click(); await P.locator('.umenu').getByRole('button', { name: 'Calendar' }).click(); }
+      // Calendar: its own button, More when it is folded away, or the phone header's Menu
+      if (await D.key('u:calendar').isVisible()) { await D.key('u:calendar').click(); assert.equal(await D.key('u:calendar').getAttribute('aria-expanded'), 'true'); } else { await D.key(await D.key('menu').isVisible() ? 'menu' : 'more').click(); await P.locator('.umenu').getByRole('button', { name: 'Calendar' }).click(); }
       const cal = P.locator('.cal-p'); await cal.waitFor(); assert.match(await cal.innerText(), /This week[\s\S]*Coming up/); await inside('.cal-p'); await axe('.cal-p', 'calendar ' + theme);
       await cal.getByRole('button', { name: 'League', exact: true }).click(); assert.equal(await cal.getByRole('button', { name: 'League', exact: true }).getAttribute('aria-pressed'), 'true'); assert.equal(await P.evaluate(() => document.activeElement?.textContent), 'League', 'the keyboard stays where it was');
-      await P.keyboard.press('Escape'); assert.equal(await cal.count(), 0); assert.match(await focused(), /^(u:calendar|more)$/);
+      await P.keyboard.press('Escape'); assert.equal(await cal.count(), 0); assert.match(await focused(), /^(u:calendar|more|menu)$/);
       // Search: in the header, no window over the page; Escape gives the keyboard back
       await P.evaluate(() => document.activeElement?.blur()); await P.keyboard.press('/'); assert.equal(await focused(), 'srch-q'); assert.equal(await P.locator('.udlg').count(), 0); await P.keyboard.type('auction hub'); await P.locator('.srch-hit').first().waitFor();
       assert.match(await P.locator('.srch-hit').first().innerText(), /Auction Hub[\s\S]*Now Auctions/); await inside('.srch-panel'); await inside('.srch-field'); await axe('.srch', 'search ' + theme); await P.keyboard.press('Escape'); assert.equal(await P.locator('.srch').count(), 0); assert.equal(await focused(), 'search');

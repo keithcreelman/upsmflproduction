@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTools } from './harness.mjs';
 import { connectedMarket } from './connected_market.mjs';
-import { ME } from './sim_league.mjs';
+import { ME, NOW } from './sim_league.mjs';
 
 const tools = loadTools(), usd = (n) => `$${n.toLocaleString('en-US')}`;
 async function each(run) { const browser = await tools.pw.chromium.launch(); try { for (const [theme, width] of [['light', 1440], ['dark', 375], ['light', 320]]) await run(browser, { theme, width }); } finally { await browser.close(); } }
@@ -42,6 +42,7 @@ test('what the bids can do: the least and most cap room, the same drop counted o
 }));
 test('the bidding window and each player’s button come from the league: next run, locked with the reason, not verified, first-come', { skip: !tools }, () => each(async (browser, at) => {
   const a = await setup(browser, at, ([x]) => [[1, [x, 4000]]]), { panel, page, L, free, clean } = a; L.window = 'bbid'; L.held = { [free[1][0]]: { code: 'waivers_later', badge: 'Sun', headline: 'Waivers — eligible for Sunday’s run' }, [free[2][0]]: { code: 'unknown', badge: 'Can’t confirm', headline: 'Availability could not be confirmed' } };
+  await page.clock.setSystemTime(NOW + 61000);   // Home's Market box already read who can be added, and that answer is used for a minute; what the league changed since shows once the minute is over
   await a.mine(); await panel.locator('.bid-group').first().waitFor(); await a.to('market/free-agents'); await panel.getByRole('button', { name: 'Every free agent' }).click(); await panel.getByRole('button', { name: `Locked: ${free[1][1]}` }).first().waitFor(); assert.match(await panel.innerText(), /eligible for Sunday’s run/); assert.equal(await panel.getByRole('button', { name: `Not verified: ${free[2][1]}` }).first().isDisabled(), true); assert.equal(await panel.getByRole('button', { name: `Bid on ${free[0][1]}` }).first().isEnabled(), true);
   const words = await page.locator('.market-summary').innerText(); assert.match(words, /Blind bids open/); assert.match(words, /Next run \w{3} \w{3} \d+, .*ET\./); assert.match(words, /1 bid in 1 group/); await clean(); await a.done();
   const b = await setup(browser, at, () => []); b.L.window = 'fcfs'; await b.to('market/free-agents'); await b.panel.getByRole('button', { name: `Add ${free[0][1]}` }).first().waitFor(); assert.match(await b.page.locator('.market-summary').innerText(), /First-come adds open/); await b.done();

@@ -631,6 +631,8 @@ test('Market: sample research, recent releases, local bid drafts, disabled trans
     const p=await openPage(browser,{route:'market',width});
     try{
       const pg=p.page;
+      // a phone's destinations are behind its Menu button (approved December 24)
+      const go=async name=>{const menu=pg.locator('#ups-bar [data-key="menu"]');if(await menu.isVisible()){await menu.click();await pg.locator('.phone-menu').getByRole('link',{name,exact:true}).click();}else await pg.locator('[data-key="d:'+name+'"]').click();};
       assert.equal(await pg.locator('#market-panel tbody tr').count(),7);
       assert.equal(await pg.locator('.market-summary > div').count(),4);
       assert.equal(await pg.locator('.market-results thead th').count(),8,'paired G / PPG research columns');
@@ -658,13 +660,13 @@ test('Market: sample research, recent releases, local bid drafts, disabled trans
       await pg.evaluate(()=>location.hash='#/settings');await pg.waitForSelector('#set-fr');
       const oldId=await pg.locator('#set-fr').inputValue();
       await pg.selectOption('#set-fr',oldId==='0001'?'0002':'0001');
-      await pg.locator('[data-key="d:Market"]').click();
+      await go('Market');
       await pg.getByRole('link',{name:'My bids',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'My bids');
       assert.equal(await pg.locator('.market-bid-plan tbody tr').count(),2,'draft is not shown for another simulated franchise');
-      await pg.locator('[data-key="d:Home"]').click();
+      await go('Home');
       await pg.evaluate(()=>location.hash='#/settings');await pg.waitForSelector('#set-fr');
       await pg.selectOption('#set-fr',oldId);
-      await pg.locator('[data-key="d:Market"]').click();
+      await go('Market');
       await pg.getByRole('link',{name:'My bids',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'My bids');
       assert.equal(await pg.locator('.market-bid-plan tbody tr').count(),3,'draft remains in the original simulated franchise session');
       await pg.getByRole('link',{name:'Trade war room',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'Trade war room');
