@@ -206,6 +206,11 @@ test('Statistics without the saved copy: the rest still works and each missing p
  const v=await open('Player stats');await v.page.locator('#stats-period').click();assert.equal(await v.page.locator('#stats-season').count(),0);await v.page.keyboard.press('Escape');assert.ok(await v.page.locator('.st-ledger tbody tr').count()>0);await v.page.locator('.st-right > summary').click();const [file]=await Promise.all([v.page.waitForEvent('download'),v.page.click('#stats-export')]);assert.ok(file.suggestedFilename());await v.press('Position','WR');assert.equal(await v.page.locator('.st-research tbody [data-column^="u:"]').filter({hasText:/\d/}).count(),0,'no football figures without the saved copy');await v.done();
  const t=await open('Trends');assert.equal(await t.page.getByRole('button',{name:'Opportunity',exact:true}).isDisabled(),true);await t.done();
 },null));
+test('By week on a phone: a player’s name and NFL team stay clear of the first week',{skip:!tools},()=>site(async open=>{
+ for(const width of [375,320]){const {page,press,done}=await open('By week',{width});for(const pos of ['RB','WR','TE']){await press('Position',pos);
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.hm-table tbody tr')].filter(r=>[...r.cells[0].querySelectorAll('b,span')].some(n=>n.getBoundingClientRect().right>r.cells[1].getBoundingClientRect().left)).map(r=>r.cells[0].textContent)),[],pos+' at '+width);}
+  await done();}
+}));
 test('Same weeks: two seasons side by side with the board’s figures, the shared Compare picks, and a file without the tick boxes',{skip:!tools},()=>site(async open=>{
  const {page,main,press,row,cell,done}=await open('Player stats',{width:1280,theme:'hc'});await press('Position','WR');await page.locator('#stats-period').click();await page.locator('#stats-same').click();await page.keyboard.press('Escape');await page.locator('.st-same').waitFor();
  const line=async name=>Promise.all(['games','points','ppg','oldGames','oldPoints','oldPpg','oldRank','change'].map(k=>cell(name,k)));

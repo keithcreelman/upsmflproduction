@@ -28,6 +28,7 @@
  .st-page table.dt.st-cover { --idw:18ch; }
  .st-page table.dt.dr-wide .id0 { width:var(--idw); min-width:var(--idw); }
  .st-page table.dt:is(.st-ledger,.dr-wide) .player-name { display:grid; gap:0; justify-items:start; }
+ .st-page .hm-table .player-name { display:grid; gap:0; justify-items:start; }
  .st-page table.dt:is(.st-ledger,.dr-wide) .fo-player.ubtn { white-space:normal; min-height:var(--ups-space-9); text-align:start; }
  .st-page table.dt.st-ledger .player-sub { white-space:normal; }
  .st-page table.dt.st-ledger [data-column] { padding-inline:var(--ups-space-3); }
