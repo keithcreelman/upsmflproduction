@@ -333,7 +333,7 @@ table .pp-face { width:var(--ups-player-face-small); height:var(--ups-player-fac
   .pp-hero .pp-r { padding:0 var(--ups-space-5) var(--ups-space-5); gap:var(--ups-space-8); }
   .pp-hero .pp-r b { font-size:var(--ups-player-hero-stat-small); }
   .pp-con,.pp-panel .pp-con { flex-wrap:wrap; gap:var(--ups-space-2) var(--ups-space-4); padding:var(--ups-space-3) var(--ups-space-4); }
-  .pp-con .pp-nm { flex:1; font-size:var(--ups-player-bar-name-small); overflow:hidden; text-overflow:ellipsis; }
+  .pp-con .pp-nm,.pp-panel .pp-con .pp-nm { flex:1; min-width:0; font-size:var(--ups-player-bar-name-small); white-space:normal; overflow:visible; }   /* a second line, never a cut-off name */
   .pp-con > .pp-inj { display:none; }
   .pp-con .pp-z { order:0; margin:0; }
   .pp-brk { order:2; flex-basis:100%; height:0; }

@@ -27,6 +27,7 @@ import { Menu } from './menu.js';
 import { openPlayerProfile } from './profile.js';
 import { moveWords, teamName, mostWords } from './sections.js';
 import { ReviewTag } from './browse.js';
+import { cutState } from '../front_office/price_state.js';
 import { comparison, WeekStrip, WeekLegend, COMPARE_LIMIT, freeAgentScores, projectedNote, hasScore } from './parts.js';
 
 export { leaders };
@@ -93,7 +94,7 @@ export function PlayerCompare({ snapshot, franchiseId }) {
       free('Signed through', (c) => (deal(c) ? [h('b', null, String(deal(c).endSeason ?? DASH)), h('small', null, contractText(deal(c))), reviewReason(deal(c)) ? h('small', { class: 'pp-review' }, ReviewTag(reviewReason(deal(c))), ' ', reviewReason(deal(c))) : null] : h('b', null, DASH))),
       row('Total contract value', (c) => deal(c)?.tcv ?? null, money, { ...plain, of: 'all years, including played' }), row('Average a year, as recorded', (c) => deal(c)?.aavSegments?.at(-1) ?? null, money, plain),
       free('Guarantee when signed', (c) => (!deal(c) ? h('b', null, DASH) : deal(c).guaranteeAmbiguous ? quiet('More than one amount is recorded') : typeof deal(c).recordedGuarantee === 'number' ? h('b', null, money(deal(c).recordedGuarantee)) : quiet('None recorded')), 'as MFL records it')];
-    const cut = (c) => { const x = office.get(c.id)?.cut; return deal(c) ? [h('b', null, x?.cost == null ? 'Not known' : x.cost ? moneyExact(x.cost) : 'Free'), x?.guaranteed && x.earned != null ? h('small', null, `${moneyExact(x.earned)} of ${moneyExact(x.guaranteed)} earned`) : null] : h('b', null, DASH); };
+    const cut = (c) => { const r = office.get(c.id), x = r?.cut, none = x ? cutState(franchiseId, r) : 'Not available'; return deal(c) ? [h('b', null, none ?? (x.cost ? moneyExact(x.cost) : 'Free')), none && x?.why ? h('small', null, x.why) : null, x?.guaranteed && x.earned != null ? h('small', null, `${moneyExact(x.earned)} of ${moneyExact(x.guaranteed)} earned`) : null] : h('b', null, DASH); };
     const weeksWords = kind.sameSeason && cols.length ? weeksText(1, cols[0].index.regularThrough) : null;
     const production = () => [row(weeksWords ? `Points, ${weeksWords}` : 'UPS points', (c) => (c.p.games ? c.p.points : null), one, { diff: true, under: (c) => rankText(c, 'pointsRank') }), row('Points a game', (c) => (c.p.games ? c.p.ppg : null), one, { diff: true, under: (c) => (c.p.games ? rankText(c, 'ppgRank') ?? 'Too few games to rank' : null) }),
       free('Games', (c) => { const nfl = boxOf(c)?.games ?? null; return [h('b', null, `${c.p.games} · ${nfl ?? DASH}`), nfl === null ? h('span', { class: 'sr-only' }, 'NFL games not available') : null]; }, 'MFL score weeks · NFL games'),

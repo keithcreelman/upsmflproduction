@@ -25,6 +25,10 @@ import { canStart, actionNote, connected } from '../kit/act.js';
 import { Choices } from '../front_office/choices.js';
 import { PointsButton } from './points_earned.js';
 import { PLAYER_NEWS_ON } from '../../data/news_switch.js';
+import { cutState, oldPrices } from '../front_office/price_state.js';
+import { playerStories } from '../standings/center_mentions.js';
+import { issueHref } from '../standings/center_reader.js';
+import { issueTitle } from '../standings/center_verified.js';
 
 export const TABS = Object.freeze(['Overview', 'Performance', 'Game log', 'Contract', 'Schedule', ...(PLAYER_NEWS_ON ? ['News'] : []), 'History']);
 const DASH = '—', one = (v) => (v == null ? DASH : v.toFixed(1)), money = (v) => Money({ value: v }), exact = (v) => (v < 0 ? '−' : '') + moneyExact(Math.abs(v));
@@ -93,7 +97,10 @@ function season(x) {
   return Section(title, periodText(x), [sum ? h('div', { class: 'pp-figs' }, fig(one(sum.total), `points${regular ? against(p.pointsRank) : ''}`), fig(one(sum.average), `a game${regular ? (p.ppgRank ? against(p.ppgRank) : ', too few games to rank') : ''}`),
     fig([String(sum.top), h('span', null, ` of ${sum.games}`)], 'top-12 weeks'), fig(one(sum.best), 'best week'), fig(one(sum.lowest), 'lowest week')) : Text('No score in these weeks.'), gaps(x)], { tools: PeriodPick(x, 'season') });
 }
-export const cutWords = (row) => (!row?.cut ? 'Cut cost not known' : row.cut.cost === null || row.cut.cost === undefined ? 'Cut cost not known' : row.cut.cost === 0 ? 'Free to cut today' : `${exact(row.cut.cost)} to cut today`);
+/** What a cut costs today. With no price it says which kind of "no": loading, under review or not available, as Front Office does. */
+export const cutWords = (row, me) => { const state = row?.cut ? cutState(me, row) : 'Not available'; return state ? `Cut cost ${state.toLowerCase()}` : row.cut.cost === 0 ? 'Free to cut today' : `${exact(row.cut.cost)} to cut today`; };
+/** The same as a sentence, with the reason when there is no price. */
+const cutSentence = (row, me) => `${cutWords(row, me)}.${row?.cut && cutState(me, row) && row.cut.why ? ` ${row.cut.why}` : ''}`;
 /** His line in his own team's Front Office: contract, cut cost and what can be done. */
 export const officeRow = (x) => (x.p.franchiseId && x.snapshot.contracts ? officeTeam(x.snapshot, x.p.franchiseId).rows.find((r) => r.id === x.p.id) ?? null : null);
 function takes(x) {
@@ -102,7 +109,7 @@ function takes(x) {
   if (pay.pay && pay.scoring) out.push([`Paid ${rank(p.pos, pay.pay)}, scoring ${rank(p.pos, pay.scoring)}`, `Of ${pay.pay.of} rostered ${words(p)}.${pay.like ? ` ${pay.like.players} who score like him are paid about ${exact(pay.like.salary)}. He is paid ${exact(c.currentSalary)}.` : ''}`]);
   const allowed = dataOf(x.facts.allowed), next = nextGames(p, dataOf(x.facts.games), allowed, index.through)[0];
   if (next?.allows) out.push([`Next: ${opponentText(next.game)}`, `${next.game.opponent} allows ${one(next.allows.perGame)} a game to ${words(p)}, ${mostWords(next.allows.rank)} of ${next.allows.of} teams${allowed.prior ? ` in ${allowed.season}` : ''}.`]);
-  if (c) out.push(c.endSeason === index.season ? ['Contract ends this season', `${cutWords(row)}.`] : [`Signed through ${c.endSeason}`, `${c.salarySchedule[1] === null || c.salarySchedule[1] === undefined ? '' : `${exact(c.salarySchedule[1])} next season. `}${cutWords(row)}.`]);
+  if (c) out.push(c.endSeason === index.season ? ['Contract ends this season', cutSentence(row, x.me)] : [`Signed through ${c.endSeason}`, `${c.salarySchedule[1] === null || c.salarySchedule[1] === undefined ? '' : `${exact(c.salarySchedule[1])} next season. `}${cutSentence(row, x.me)}`]);
   if (!out.length) return null;
   return Section('Scouting report', null, [h('ul', { class: 'pp-takes' }, out.slice(0, 4).map(([a, b]) => h('li', null, h('b', null, a), b))), how('How this is worked out', [
     'Lately means the last four games with a score. These are plain averages of what happened, not a forecast. Four games is a small sample.',
@@ -258,8 +265,8 @@ function contract(x, title = 'Contract') {
   const { p, index } = x, c = p.contract; if (!c) return Section('Contract', null, Text(p.franchiseId ? 'No contract is recorded for him.' : 'Free agent. No UPS contract.'));
   const years = c.salarySchedule.slice(0, c.remainingYears), most = Math.max(1, ...years.filter((v) => v !== null)), row = officeRow(x), cut = row?.cut;
   const bars = years.length === 1 ? h('p', { class: 'pp-one' }, h('b', null, money(years[0])), ` in ${index.season}, his last season`) : h('div', { class: 'pp-years' }, years.map((v, i) => h('div', null, v === null ? 'Not recorded' : money(v), UprightBar(v === null ? 0 : Math.max(3, (v / most) * 100)), h('small', null, String(index.season + i)))));
-  const charge = !cut ? null : [h('b', null, cutWords(row)), cut.cost && row.chargeSeason ? h('small', null, ` charged to ${row.chargeSeason}`) : null,
-    cut.guaranteed && cut.earned != null && cut.cost != null ? [StackBar([['good', Math.min(100, (cut.earned / cut.guaranteed) * 100)], ['bad', (cut.cost / cut.guaranteed) * 100]]), h('small', null, `${exact(cut.earned)} earned of ${exact(cut.guaranteed)} guaranteed`)] : cut.why ? [h('br'), h('small', null, cut.why)] : null];
+  const old = cut && p.franchiseId === x.me ? oldPrices(x.me) : null, charge = !cut ? null : [h('b', null, cutWords(row, x.me)), cut.cost && row.chargeSeason ? h('small', null, ` charged to ${row.chargeSeason}`) : null,
+    cut.guaranteed && cut.earned != null && cut.cost != null ? [StackBar([['good', Math.min(100, (cut.earned / cut.guaranteed) * 100)], ['bad', (cut.cost / cut.guaranteed) * 100]]), h('small', null, `${exact(cut.earned)} earned of ${exact(cut.guaranteed)} guaranteed`)] : cut.why ? [h('br'), h('small', null, cut.why)] : null, old ? h('p', { class: 'pp-mu' }, old) : null];
   return Section(title, contractText(c), [Flag(c), bars, charge]);
 }
 /** The whole contract with the years already paid, apart from what is still to come. */
@@ -318,6 +325,20 @@ function trail(x) {
   if (pick) log.push([String(pick.year), `Drafted ${pick.round}.${String(pick.slot).padStart(2, '0')} in the UPS Rookie Draft${pick.teamName ? ` by ${pick.teamName}` : '. The team isn’t on record'}`]);
   const from = pick && pick.year < index.season ? `${index.season} moves and his UPS draft. Moves ${pick.year === index.season - 1 ? `in ${pick.year}` : `from ${pick.year} to ${index.season - 1}`} aren’t shown.` : `${index.season} moves.`;
   return Section('How he got here', from, log.length ? log.map(([when, what]) => h('div', { class: 'pp-step' }, h('span', { class: 'pp-mu' }, when), h('span', null, what))) : Text(`No moves in ${index.season}.`));
+}
+const STORIES = 5;
+const plainName = (name) => String(name).toLowerCase().replace(/[^a-z, ]/g, '').replace(/\b(jr|sr|ii|iii|iv|v)\b/g, '').replace(/\s+/g, ' ').replace(/ ?, ?/, ',').trim(), named = new WeakMap();
+/** Does another player in MFL's list have this name, with or without a Jr. or III? Then a story that says it can't be matched to either. */
+export function sharesName(index, p) {
+  if (!named.has(index)) { const n = new Map(); for (const q of index.players) { const k = plainName(q.name); n.set(k, (n.get(k) ?? []).concat(q.id)); } named.set(index, n); }
+  return (named.get(index).get(plainName(p.name)) ?? []).some((id) => id !== p.id);
+}
+/** Published UPS Center issues that name him in full, newest first. Nothing at all when none does. */
+function stories(x) {
+  const list = playerStories(x.snapshot.center, x.p.name); if (!list.length) return null;
+  if (sharesName(x.index, x.p)) return Section('In UPS Center', null, Text('Another NFL player has the same name, so the issues that say it aren’t matched to either.'));
+  const line = ({ issue, section }) => h('div', { class: 'pp-step' }, h('span', { class: 'pp-mu' }, snapshotDateLabel(issue.publishedOn).replace(`, ${x.index.season}`, '')), h('span', null, h('a', { class: 'ulink', href: issueHref(issue) }, issue.kind === 'team' ? `${teamName(issue.franchiseId)} preview` : issueTitle(issue)), h('small', null, section)));
+  return Section('In UPS Center', 'Issues that name him.', [list.slice(0, STORIES).map(line), list.length > STORIES ? h('details', { class: 'pp-how' }, h('summary', null, `${list.length - STORIES} earlier`), list.slice(STORIES).map(line)) : null]);
 }
 /** The kind of contract in words. Older records say only "BL" or "Veteran". */
 const typeWords = (status) => { if (!status) return DASH; const t = contractType(status); return t.recognized ? t.label : t.modifiers[0] ?? status; };
@@ -386,7 +407,7 @@ export function body(x, tab) {
   if (tab === 'Contract') return two([contract(x, 'Remaining salary schedule'), Choices(x), choices(x), guarantee(x)], [terms(x), original(x), pastContracts(x), trail(x)]);
   if (tab === 'Schedule') { const parts = schedule(x); return parts.length > 1 ? two([parts[0]], [parts[1]]) : parts; }
   if (tab === 'News') return [news(x)];
-  if (tab === 'History') return two([career(x), forTeams(x)], [pastContracts(x), trail(x)]);
+  if (tab === 'History') return two([career(x), forTeams(x)], [pastContracts(x), trail(x), stories(x)]);
   const scored = x.p.finishes.some((f) => f.points !== null);
-  return two([season(x), takes(x), ...(scored ? [chart(x), statistics(x, false)] : [career(x)])], [next(x), contract(x), peers(x), trail(x), standing(x), depthChart(x)]);
+  return two([season(x), takes(x), ...(scored ? [chart(x), statistics(x, false)] : [career(x)])], [next(x), contract(x), peers(x), trail(x), stories(x), standing(x), depthChart(x)]);
 }

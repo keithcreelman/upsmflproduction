@@ -6,7 +6,8 @@ import {wholeContract,guaranteeYears,changesThisSeason} from '../src/data/contra
 import {wholeTrade} from '../src/data/whole_trade.js';
 import {findStatistics,askStatistics,takeStatisticsAsk} from '../src/data/statistics_ask.js';
 import {viewColumns,statNames} from '../src/data/player_stats.js';
-import {returnWords,injuryLine} from '../src/components/player/sections.js';
+import {returnWords,injuryLine,cutWords,sharesName} from '../src/components/player/sections.js';
+import {playerStories} from '../src/components/standings/center_mentions.js';
 import {cutCost} from '../src/data/cap_cut.js';
 
 const book={season:2026,fields:{RB:['rush_yds','rush_att','rush_tds']},seasons:{2026:{regular:14,end:17,through:2,players:[['1',[[1,'ATL',80,20,1],[2,'ATL',5]]],['2',[[1,'DAL',60,10]]]],games:[[1,'NEP','SEA',10,13],[2,'SEA','ATL',7,7],[3,'ATL','NEP']]}}};
@@ -61,4 +62,20 @@ test('game log views: defenders have no usage view, a missing figure is not a ze
 test('a return date that has gone by never reads as healthy',()=>{
  const late={status:'Out',detail:'Knee',expectedReturn:'Dec 1, 2026'},says=returnWords(late,'2026-12-20');assert.match(says,/has passed and his return isn’t confirmed/);assert.doesNotMatch(says,/healthy|expected back/i);
  assert.match(injuryLine({injury:{...late,expectedReturn:'Dec 27, 2026'}},'2026-12-20'),/Dec 27, 2026, not confirmed/);
+});
+test('a cut with no price says which kind of no, and only a confirmed zero is free',()=>{
+ const row=(cost,why='Because.')=>({id:'1',franchiseId:'0001',cut:{cost,why}});
+ assert.equal(cutWords(row(0),'0001'),'Free to cut today');assert.equal(cutWords(row(6176),'0001'),'$6,176 to cut today');
+ for(const none of [row(null),row(undefined),null,{id:'1'}])assert.equal(cutWords(none,'0001'),'Cut cost not available');
+ assert.equal(cutWords(row(null),'0002'),'Cut cost not available','another team’s player: the league answers owners only');
+});
+test('a name two players share is never matched to a story, with or without a suffix',()=>{
+ const list=[{id:'1',name:'Same, Sam'},{id:'2',name:'Same, Sam'},{id:'3',name:'Junior, Jo Jr.'},{id:'4',name:'Junior, Jo'},{id:'5',name:'Only, Al'},{id:'6',name:'Ivy, Vi'}],index={players:list};
+ assert.deepEqual(list.map(p=>sharesName(index,p)),[true,true,true,true,false,false]);
+});
+test('stories: one line an issue, newest first, only where the whole name is written, and none without the issues’ text',()=>{
+ const issue=(id,publishedOn)=>({id,publishedOn,kind:'weekly',week:1}),body=t=>[['p',null,t]];
+ const center={issues:[issue('old','2026-09-20'),issue('new','2026-10-20'),issue('other','2026-10-27')]},text={issues:[{id:'old',sections:[{title:'One',body:body('Sam Sample ran for 90.')}]},
+  {id:'new',sections:[{title:'First',body:body('SAM SAMPLE again.')},{title:'Second',body:body('Sam Sample once more.')}]},{id:'other',sections:[{title:'Third',body:body('Sam Sampleson and Sam alone.')}]}]};
+ assert.deepEqual(playerStories(center,'Sample, Sam',text).map(x=>[x.issue.id,x.section]),[['new','First'],['old','One']]);assert.deepEqual(playerStories(center,'Sample, Sam',null),[]);
 });
