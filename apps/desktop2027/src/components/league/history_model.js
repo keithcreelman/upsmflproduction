@@ -106,5 +106,20 @@ const plain=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 /** Finds people by their own name or by any team name they used. A held name is never matched. */
 export function searchOwners(list,text){
  const q=plain(text).trim();if(!q)return list;
- return list.filter(c=>plain(c.owner.name).includes(q)||c.names.some(n=>n.team&&plain(n.team).includes(q)));
+ return list.filter(c=>c.owner.name&&plain(c.owner.name).includes(q)||c.names.some(n=>n.team&&plain(n.team).includes(q)));
+}
+/** Franchise ids whose titles were won by more than one owner: [{id, list}], each title oldest first. */
+export function sharedTitles(history,era=ERAS[0]){
+ const by=new Map();for(const r of champions(history,era).reverse())by.set(r.id,[...(by.get(r.id)??[]),r]);
+ return [...by].map(([id,list])=>({id,list})).filter(x=>new Set(x.list.map(r=>r.owner.id)).size>1);
+}
+/** Each MFL franchise id with everyone who held it, oldest first: [{id, titles, runs: [{owner, from, to, labels}]}]. */
+export function franchiseOwners(history){
+ const out=new Map();
+ for(const s of history.seasons)for(const r of s.rows){
+  if(!out.has(r.id))out.set(r.id,{id:r.id,titles:[],runs:[]});const f=out.get(r.id),last=f.runs.at(-1),label=teamLabel(r);
+  if(r.finish===1)f.titles.push(s.season);
+  if(last?.owner===r.owner){last.to=s.season;if(!last.labels.includes(label))last.labels.push(label);}else f.runs.push({owner:r.owner,from:s.season,to:s.season,labels:[label]});
+ }
+ return [...out.values()].sort((a,b)=>a.id<b.id?-1:1);
 }

@@ -3,11 +3,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {APP} from './lib/files.mjs';
-import {readLeagueHistorySources,leagueHistoryFrom,FRANCHISES} from '../scripts/lib/league_history_snapshot.mjs';
+import {readLeagueHistory,readLeagueHistorySources,leagueHistoryFrom,FRANCHISES} from '../scripts/lib/league_history_snapshot.mjs';
 import {plainTeamName,isHeld} from '../scripts/lib/ownership_register.mjs';
 import {ERAS,HELD_TEAM,careers,champions,titleCounts,records,rivalries,divisionSeasons,divisionCycle,cycleStarts,cycleStart,finalTable,seasonOf,searchOwners,yearsText,pairedSeasons,allPlay} from '../src/components/league/history_model.js';
 import {forecastsFrom,readForecastSources} from '../scripts/lib/forecast_snapshot.mjs';
 import {LEAGUE_REPORTS,LEAGUE_TRACKERS} from '../src/data/reports.js';
+import {PAST_SEASONS} from '../src/data/past_seasons.js';
+import {pastSeasonsModule,withoutNames,PAST_SEASONS_FILE} from '../scripts/lib/past_seasons_snapshot.mjs';
+import {people,hasNames} from '../src/components/league/people.js';
+import {LeagueHistory,HISTORY_VIEWS} from '../src/components/league/history.js';
+import {onPage,read} from './lib/planner_page.mjs';
+import fs from 'node:fs';
 import {finishRows,finishText} from '../src/components/league/final_standings.js';
 import {currentView} from '../src/components/game_day/playoffs/model.js';
 import {readPlayoffHistory} from '../scripts/lib/playoffs_history_snapshot.mjs';
@@ -104,7 +110,7 @@ test('saved forecasts are copied as they were: dates, missing weeks, and first p
  for(const b of [r=>r.weeks[9].throughWeek=8,r=>r.weeks[9].teams.pop(),r=>r.weeks[9].teams[0].currentTitleOdds=1.2,r=>r.preseason.season=2025,r=>delete r.weeks[9].generatedAtUtc,r=>r.weeks[11].teams[0].currentTitleOdds-=.01]){const r=copy(raw);b(r);assert.throws(()=>forecastsFrom(r,2026),/refused/);}
 });
 test('every report and tracker that says it exists has a home, and the forecast report counts the saved ones',()=>{
- for(const r of [...LEAGUE_REPORTS,...LEAGUE_TRACKERS])assert.equal(r.state==='later',r.home===null,r.name);
+ for(const r of [...LEAGUE_REPORTS,...LEAGUE_TRACKERS]){assert.equal(['later','building'].includes(r.state),r.home===null,r.name);if(r.state==='building')assert.ok(r.planned,r.name+' says where it will be');}
  assert.equal(LEAGUE_REPORTS.find(r=>r.name==='Forecast history').covers,'2026, '+forecastsFrom(readForecastSources(APP),2026).saved.length+' saved forecasts');
 });
 test('final standings: open places list every finish, a tie places neither team, and finished seasons come out as recorded',()=>{
@@ -122,4 +128,22 @@ test('final standings: open places list every finish, a tie places neither team,
   const s={season:h.season,throughWeek:14,snapshotDate:h.season+'-12-30',rows:seeds.map(franchiseId=>({franchiseId})),matchups:[],seeds:{rows:seeds.map(franchiseId=>({franchiseId}))},postseason:{currentWeek:17,finalThrough:17,completed,upcoming:[]}};
   for(const r of finishRows(currentView(s,seeds[0],0)))assert.deepEqual(r.finishes,[raw.finishes.finishes[h.season][r.franchiseId]],h.season+' '+r.franchiseId);
  }
+});
+
+// ---- the copy without anyone's name, which every build can carry
+test('the past seasons without names are the league’s own, up to date, and hold no owner’s name and no held team name',()=>{
+ const file=fs.readFileSync(PAST_SEASONS_FILE,'utf8');assert.ok(file===pastSeasonsModule(withoutNames(readLeagueHistory(APP))),'out of date: run node scripts/lib/past_seasons_snapshot.mjs');
+ const names=[...new Set(raw.register.rows.flatMap(r=>[r.owner,person(r.owner)]))];assert.ok(names.length>=26);for(const n of names)assert.ok(!file.toLowerCase().includes(n.toLowerCase()),'an owner’s name');
+ for(const n of new Set(raw.register.rows.map(r=>plainTeamName(r.team_name)).filter(isHeld)))assert.ok(!file.toLowerCase().includes(n.toLowerCase()),'a held team name');
+ assert.ok(PAST_SEASONS.owners.every(o=>o.name===null)&&!hasNames(PAST_SEASONS)&&hasNames(H));
+});
+test('without names every number stays the same, and each owner has a label of their own that says who has the team now or when they played',()=>{
+ const P=withoutNames(H),bare=list=>JSON.stringify(list,(k,v)=>k==='name'?undefined:v);
+ for(const era of ERAS){assert.equal(bare(careers(P,era)),bare(careers(H,era)));assert.equal(bare(titleCounts(champions(P,era))),bare(titleCounts(champions(H,era))));assert.equal(bare(records(P,era)),bare(records(H,era)));}
+ const who=[...people(P).values()];assert.equal(new Set(who.map(p=>p.full)).size,P.owners.length,'no two owners read the same');
+ for(const p of who){const c=careers(P).find(c=>c.owner.id===p.id);if(p.now)assert.match(p.today,/^Now /);else assert.equal(p.today,'Former owner ('+(c.from===c.to?c.from:c.from+'–'+c.to)+')');}
+});
+test('the history pages without names show no owner’s name anywhere, and with names they do',()=>{
+ const names=[...new Set(H.owners.map(o=>o.name))];
+ for(const view of HISTORY_VIEWS)for(const era of ERAS)onPage(()=>{document.documentElement={classList:{contains:name=>name==='ups-theme-dark'},dataset:{}};const draw=history=>read(LeagueHistory({history,view,me:'0008',state:{era},set(){},next:'In progress'}));const bare=draw(PAST_SEASONS);for(const n of names)assert.ok(!bare.includes(n),view);assert.doesNotMatch(bare,/\bnull\b|undefined|native code/,view);if(['Champions','Owner careers','Records'].includes(view))assert.ok(names.some(n=>draw(H).includes(n)),view);});
 });

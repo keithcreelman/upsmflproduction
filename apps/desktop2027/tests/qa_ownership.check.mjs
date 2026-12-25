@@ -18,7 +18,9 @@ import {readLeagueHistory} from '../scripts/lib/league_history_snapshot.mjs';
 import {readRooms} from '../scripts/lib/live_rooms_snapshot.mjs';
 import {HELD_TEAM} from '../src/components/league/history_model.js';
 import {onPage,read} from './lib/planner_page.mjs';
-import {Champions,ERAS} from '../src/components/league/champions.js';
+import {LeagueHistory} from '../src/components/league/history.js';
+import {ERAS} from '../src/components/league/history_model.js';
+import {PAST_SEASONS} from '../src/data/past_seasons.js';
 import {body} from '../src/components/player/sections.js';
 import {playerIndex} from '../src/data/player_index.js';
 import {contractsFrom} from '../src/live/player_reads.js';
@@ -31,11 +33,12 @@ const IDS=[...new Set(R.rows.map(r=>r.franchise_id))].sort(),teamNow=o=>IDS.find
 const titles=o=>R.finals.filter(f=>person(f.champion)===o).map(f=>f.season).sort(),seconds=o=>R.finals.filter(f=>person(f.runner_up)===o).map(f=>f.season).sort();
 const notRead={contracts:()=>({state:'none'}),depth:()=>({state:'none'})};   // signed out: earlier contracts and the depth chart aren’t read
 const history=id=>onPage(()=>{const index=playerIndex(S),p=index.byId.get(id);return p?read(body({p,index,snapshot:S,facts:notRead,full:true,open(){},compareTop(){}},'History')):null;});
-
+// The hosted copy's own champions page: past seasons without anyone's name.
+const champions=era=>LeagueHistory({history:PAST_SEASONS,view:'Champions',me:null,state:{era},set(){},next:'In progress'});
 test('League history: all 16 champions are that season’s franchise under that season’s name, and nobody else is listed',()=>{
  assert.deepEqual(S.champions.rows.map(r=>r.year).sort(),YEARS);assert.equal(YEARS.length,NOW-2010);
  for(const c of S.champions.rows){const f=R.finals.find(f=>f.season===c.year);assert.equal(c.franchiseId,f.champion_franchise_id);assert.equal(c.teamName,shown(row(c.year,c.franchiseId).team_name));assert.equal(person(f.champion),who(c.year,c.franchiseId));}
- for(const era of ERAS)onPage(()=>{const text=read(Champions(S.champions,NOW,era,()=>{}));for(const c of S.champions.rows)if(c.year>2010||era===ERAS[0])assert.ok(text.includes(c.year+c.teamName),c.year+' shown');});
+ for(const era of ERAS)onPage(()=>{const text=read(champions(era));for(const c of S.champions.rows)if(c.year>2010||era===ERAS[0])assert.ok(text.includes(c.year+c.teamName),c.year+' shown');});
 });
 test('League history: counting titles by team name gives every owner the right number, because no two owners share a name and no champion changed names',()=>{
  const names=new Map();for(const r of R.rows){const n=plain(r.team_name);names.set(n,(names.get(n)??new Set()).add(person(r.owner)));}
@@ -64,7 +67,7 @@ test('player page: a pick whose team isn’t on record says so',()=>{
  for(const d of seen)assert.doesNotMatch(history(d.playerId),/\bnull\b/,d.year+' '+d.round+'.'+d.slot);
 });
 test('League history doesn’t say past ownership is unconfirmed',()=>{
- onPage(()=>assert.doesNotMatch(read(Champions(S.champions,NOW,ERAS[0],()=>{})),/not confirmed/));
+ onPage(()=>assert.doesNotMatch(read(champions(ERAS[0])),/not confirmed/));
 });
 test('the two old team names that wait for the commissioner are in no built file: every data file of the whole private build is read',()=>{
  const dir=fs.mkdtempSync(path.join(tmpdir(),'ups-held-')),commit='a'.repeat(40);

@@ -6,7 +6,7 @@ import {reconcilePostseasonLineups,reconcileChampions} from '../scripts/lib/post
 import {reconcileSeedDetail} from '../scripts/lib/seeds_snapshot.mjs';
 import {seasonRows,rankLabel,bothSides,bracketGames,bracketGame,pathOf,picksDecided,stakes,arrangeStarters,weekName,currentWeek,isFinal,meetings,liveTeam,weekState} from '../src/components/league/season_model.js';
 import {gameOf,teamPlayers,slotsOf,choicesFor,SLOTS} from '../src/components/game_day/lineup_live.js';
-import {eraRows,repeatNames,ERAS} from '../src/components/league/champions.js';
+import {champions,titleCounts,ERAS} from '../src/components/league/history_model.js';
 import {monthGrid} from '../src/components/standings/calendar_verified.js';
 import {sectionFrom,sectionHref} from '../src/components/kit/kit.js';
 const P={...FIXTURE_PINS,rosterWeek:16},ids=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0'));
@@ -56,10 +56,10 @@ test('eighteen starters fill eighteen slots; the points are untouched and a play
  assert.equal(a.slots.find(s=>s.slot==='Superflex').player.pos,'QB');
  const odd=arrangeStarters(make(['QB','QB','QB']));assert.equal(odd.others.length,1);assert.equal(odd.slots.filter(s=>s.player).length,2);
 });
-test('champions: eras split at the first dynasty season; repeat names are counted as recorded',()=>{
- const rows=[{year:2010,teamName:'A'},{year:2011,teamName:'B'},{year:2012,teamName:'B'}];
- assert.deepEqual(eraRows(rows,ERAS[0]).map(r=>r.year).sort(),[2010,2011,2012]);assert.deepEqual(eraRows(rows,ERAS[1]).map(r=>r.year).sort(),[2011,2012]);
- assert.deepEqual([...repeatNames(rows)].map(x=>JSON.stringify(x)).filter(x=>x.includes('"B"')).length,1);
+test('champions: eras split at the first dynasty season; titles are counted by owner, never by team name',()=>{
+ const season=(year,first,second)=>({season:year,weeks:1,divisions:null,pairings:[],playoffs:[],rows:[first,second].map((r,i)=>({id:'000'+(i+1),team:r[0],owner:r[1],record:[1-i,i,0],division:0,finish:i+1,seed:null,scores:[2-i]}))}),history={through:2012,season:2013,owners:['a','b'].map(id=>({id,name:null,now:null})),seasons:[season(2010,['A','a'],['B','b']),season(2011,['B','b'],['A','a']),season(2012,['A','b'],['C','a'])]};
+ assert.deepEqual(champions(history,ERAS[0]).map(r=>r.season),[2012,2011,2010]);assert.deepEqual(champions(history,ERAS[1]).map(r=>r.season),[2012,2011]);
+ assert.deepEqual(titleCounts(champions(history)).map(t=>[t.owner.id,t.years]),[['b',[2011,2012]],['a',[2010]]],'the name A won twice, under two owners');
 });
 test('the calendar month puts an event on each of its days and marks days outside the month',()=>{
  const start=['2027','05','28'].join('-'),end=['2027','06','01'].join('-'),weeks=monthGrid([{key:'x',start,end}],2027,4),days=weeks.flat();
