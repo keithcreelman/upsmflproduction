@@ -24,7 +24,7 @@ const memo=new Map(),kept=new Map();
 export default {async fetch(request,env){
  const url=new URL(request.url),t0=Date.now(),from=Number(request.headers.get('x-now')),rate=Number(request.headers.get('x-rate')),nowMs=()=>Math.round(from+(Date.now()-t0)*rate),as=request.headers.get('x-team');
  const mfl=async(op,rest)=>{const r=await env.MFL.fetch('https://mfl.invalid/',{method:'POST',body:JSON.stringify({op,...rest})});if(r.status!==200)throw new Error('no answer');return r.json();};
- const cache={match:async k=>{const v=kept.get(k);return v&&v.until>nowMs()?new Response(v.text):undefined;},put:async(k,r)=>{const s=Number(/max-age=(\\d+)/.exec(r.headers.get('Cache-Control'))[1]);kept.set(k,{text:await r.text(),until:nowMs()+s*1000});}};
+ const cache={match:async k=>{const v=kept.get(k);return v&&v.until>nowMs()?new Response(v.text):undefined;},put:async(k,r)=>{const s=Number(/max-age=(\\d+)/.exec(r.headers.get('Cache-Control'))[1]);kept.set(k,{text:await r.text(),until:nowMs()+s*1000});},delete:async k=>kept.delete(k)};
  const out=await handleRooms({env,request,url,path:url.pathname,nowMs,memo,cache,sendWaitMs:Number(env.SEND_WAIT),mflWaitMs:Number(env.MFL_WAIT),
   activeSeason:async()=>({ok:true,season:'${YEAR}'}),
   signedIn:async()=>as?{league:env.LEAGUE_ID,season:'${YEAR}',fid:as}:{refusal:{http:401,body:{ok:false,status:'refused',reason:'unauthenticated',message:'Sign in to MFL to see this.'}}},
@@ -67,6 +67,10 @@ export async function setStage({event,seed=1,league={},rate=10,startAt}){
  await sql("INSERT INTO ups_settings VALUES ('auction_calendar',?,'x')",JSON.stringify({season:YEAR,faa:CALENDAR}));
  for(const p of mfl.league.pool.era)await sql("INSERT INTO ups_era_pool (season,league_id,player_id,snapshot_at_utc) VALUES (?,?,?,'x')",YEAR,LEAGUE,p);
  let up=true;
+ /** A team released this player before the auction: MFL's log and the league's own record of cuts, with the contract it had recorded for him. */
+ async function released(team,player,status,years){const at=Math.floor(startAt/1000)-30*86400;mfl.truth.log.push({type:'FREE_AGENT',timestamp:String(at),franchise:team,transaction:'|'+player+','});
+  await sql("INSERT INTO ups_drop_events (season,league_id,player_id,franchise_id,dropped_at_unix,dropped_at_iso,pre_drop_contract_status,pre_drop_contract_year,detected_at_utc) VALUES (?,?,?,?,?,?,?,?,'x')",YEAR,LEAGUE,player,team,at,new Date(at*1000).toISOString(),status,years);}
+ async function expiredRookie(player){await sql("INSERT INTO ups_era_pool (season,league_id,player_id,snapshot_at_utc) VALUES (?,?,?,'x') ON CONFLICT DO NOTHING",YEAR,LEAGUE,player);}
  /** The server stops where it stands, whatever it was doing, and starts again with what it had saved. */
  async function restart({down=0}={}){up=false;await mf.dispose();if(down)await new Promise(r=>setTimeout(r,down));mf=start();db=await mf.getD1Database('UPS_MFL_DB');up=true;}
  // ---------- the pages, and the one address they ask ----------
@@ -80,7 +84,7 @@ export const ROOMS_SERVER={practice:true,pace:${rate},sendMs:${75000/rate},leagu
   const url=new URL(q.url,'http://127.0.0.1'),token=/(?:^|; )practice=([0-9a-f]+)/.exec(q.headers.cookie??'')?.[1],team=signIns.get(token)??null;
   if(url.pathname.startsWith('/api/rooms/')){
    let text='';for await(const c of q)text+=c;const body=text?JSON.parse(text):undefined,entry={at:clock.at,team,method:q.method,path:url.pathname.slice(11)+url.search,body,status:null,answer:null};log.push(entry);
-   const i=trouble.findIndex(t=>t.when(entry)),bad=i>=0?trouble.splice(i,1)[0].how:null;
+   const i=trouble.findIndex(t=>t.when(entry)),bad=i>=0?trouble.splice(i,1)[0].how:null;if(typeof bad==='function')await bad(entry);
    if(bad==='never'||!up){entry.status='never arrived';return q.socket.destroy();}
    try{
     const go=()=>mf.dispatchFetch('http://rooms.invalid'+url.pathname+url.search,{method:q.method,body:text||undefined,headers:{'x-now':String(clock.at),'x-rate':String(rate),...(team?{'x-team':team}:{})}});
@@ -107,8 +111,8 @@ export const ROOMS_SERVER={practice:true,pace:${rate},sendMs:${75000/rate},leagu
   await d.show();return d;
  }
  const api=async(team,method,where,body)=>{const r=await mf.dispatchFetch('http://rooms.invalid/api/rooms/'+where,{method,body:body?JSON.stringify(body):undefined,headers:{'x-now':String(clock.at),'x-rate':String(rate),'x-team':team}});return {status:r.status,body:await r.json()};};
- return {event,mfl,clock,rate,sql,restart,open,api,log,asked,sends,odd,outside,base,browser,signIns,
-  /** The next request like this one goes wrong between the page and the server: 'never' (it doesn't arrive), 'answer lost', or 'repeated' (the browser sends it twice by itself, as Chrome does after a dropped connection). */
+ return {event,released,expiredRookie,mfl,clock,rate,sql,restart,open,api,log,asked,sends,odd,outside,base,browser,signIns,
+  /** The next request like this one goes wrong between the page and the server: 'never' (it doesn't arrive), 'answer lost', a function (something that happens after it left the page and before the server has it), or 'repeated' (the browser sends it twice by itself, as Chrome does after a dropped connection). */
   between(when,how){trouble.push({when,how});},
   /** The next send reaches the made-up MFL's door and waits there for the function given. */
   holdSend(fn){holds.push(fn);},

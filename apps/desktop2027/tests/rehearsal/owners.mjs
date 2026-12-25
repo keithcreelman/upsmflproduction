@@ -35,17 +35,17 @@ export async function pickPlayer(d,player,{twice=false}={}){
  if(!await go.count()){const why=await outcome(p);await shut(p);return {why};}
  if(twice)await go.dblclick();else await go.click();const text=await outcome(p);await shut(p);await p.fill('#lr-search','');return {text};
 }
-/** Presses Check MFL on everything that isn't confirmed. amount: what to say when the page asks what was sent. */
-export async function check(d,amount=null){
+/** Presses Check MFL on everything that isn't confirmed. */
+export async function check(d){
  const p=d.page;await shut(p);const n=await p.locator('[data-fk^="check:"]').count();
- for(let i=0;i<n;i++){const b=p.locator('[data-fk^="check:"]').first();if(!await b.count())break;await b.click();await p.waitForTimeout(80);if(await p.locator('#lr-sent').count()){if(amount!==null)await p.fill('#lr-sent',String(amount));await box(p).getByRole('button',{name:'Check MFL'}).click();}await p.waitForTimeout(500);}
+ for(let i=0;i<n;i++){const b=p.locator('[data-fk^="check:"]').first();if(!await b.count())break;await b.click({timeout:4000}).catch(()=>{});await p.waitForTimeout(580);}   // it can settle by itself just before the press
  return n;
 }
 const money=t=>{const m=/−?\$[\d,]+/.exec(t??'');return m?Number(m[0].replace(/[$,]/g,'').replace('−','-')):null;};
 const idIn=t=>/Player (\d{5})/.exec(t)?.[1]??null;
 /** Everything the room shows this device right now, in all four views, in words. */
 export async function readRoom(d){
- const p=d.page;await shut(p);const out={},view=async v=>{await p.click('[data-fk="lr-view:'+v+'"]');await p.waitForTimeout(30);};
+ const p=d.page;await shut(p);const out={},view=async v=>{await p.click('[data-fk="lr-view:'+v+'"]');await p.waitForTimeout(30);for(let i=0;i<9&&await p.locator('.lr-main [data-fk="lr-more"]:visible').count();i++){await p.locator('.lr-main [data-fk="lr-more"]:visible').first().click();await p.waitForTimeout(30);}};   // long lists stop at 40 rows
  const rows=sel=>p.locator(sel).evaluateAll(l=>l.map(r=>[...r.children].map(c=>c.innerText.replace(/\s+/g,' ').trim())));
  await view('results');out.results=(await rows('.lr-main tbody tr')).map(r=>({player:idIn(r[0]),price:money(r[2]),text:r.join(' | ')}));out.wonCount=await p.locator('.lr-work > [role=status]').innerText();
  await view('teams');out.teams=(await rows('.lr-teams tbody tr')).map(r=>r);
