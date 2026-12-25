@@ -73,7 +73,7 @@ export function ValueChart({rows,middle,titles,isMine,names,nameOf,describe,deta
   // His own team first, then the highest: the names that must be there get the room.
   const named=placeNames(wide?wanted.sort((a,b)=>Number(b.of.mine)-Number(a.of.mine)||a.y-b.y):wanted.filter(n=>n.of.mine||n.of.list.some(r=>order.indexOf(r)<4)),crowd,{left:L+2,right:W-2,top:2,bottom:H-B,widthOf}).filter(n=>wide||!n.far);
   const dot=v=>{v.node=s('g',{class:'st-dot'+(v.mine?' mine':'')+(v.many?' many':''),role:'button',tabindex:'-1','data-player':v.many?null:v.list[0].p.id,'aria-label':describe(v.list),on:{focus:()=>{const i=spots.indexOf(v);if(i!==at){spots[at]?.node.setAttribute('tabindex','-1');at=i;v.node.setAttribute('tabindex','0');}if(!pinned)show(v,false);},keydown:e=>keys(e,v)}},
-    s('circle',{class:'hit',cx:v.x,cy:v.y,r:12}),s('circle',{class:'spot',cx:v.x,cy:v.y,r:v.r}),v.many?s('text',{x:v.x,y:v.y+4},v.list.length):null);return v.node;};
+    s('circle',{class:'hit',cx:v.x,cy:v.y,r:12}),s('circle',{class:'spot',cx:v.x,cy:v.y,r:v.r,'stroke-width':v.many?1.5:1}),v.many?s('text',{x:v.x,y:v.y+4},v.list.length):null);return v.node;};
   layer=s('g',{class:'top'});
   svg=s('svg',{width:W,height:H,viewBox:`0 0 ${W} ${H}`,role:'group','aria-label':`${titles.x} across, ${titles.y} up. ${rows.length} players. Arrow keys move between dots, Enter opens one.`,
     on:{click:e=>{if(e.target.closest?.('foreignObject'))return;const v=nearest(e);if(v){show(v,true);}else if(open)close();},pointermove:e=>{if(pinned||e.pointerType!=='mouse'||e.target.closest?.('foreignObject'))return;const v=nearest(e);if(v)show(v,false);else if(open)close();},pointerleave:()=>{if(!pinned&&open&&!svg.contains(document.activeElement))close();}}},
