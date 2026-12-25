@@ -3,14 +3,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {APP} from './lib/files.mjs';
-import {readRooms} from '../scripts/lib/live_rooms_snapshot.mjs';
+import {pinned} from './lib/pinned.mjs';
 import {lineupNeeds,rosterFacts,standing,mostFor,needsText,overCap} from '../src/live_rooms/money.js';
 import {createDesk,STEPS,WORDS,AFTER_SEND} from '../src/live_rooms/requests.js';
-import {willing,playOut,withPractice,practiceDesk} from '../src/live_rooms/practice.js';
+import {willing,playOut,withPractice,practiceDesk,withPracticePicks,practicePickWhy,practiceSlots} from '../src/live_rooms/practice.js';
 import {readAuction,statusFor} from '../src/live_rooms/auction_engine.js';
-import {auctionEvent} from '../src/live_rooms/replay.js';
+import {auctionEvent,names} from '../src/live_rooms/replay.js';
+import {readDraft} from '../src/live_rooms/draft_engine.js';
+import {yearsOnWin,flat} from '../src/live_rooms/win_years.js';
+import {goesTo,endingContracts,spotsNextSeason} from '../src/live_rooms/coming_up.js';
+import {auctionAt,whyNotBid,whyNotNominate,whyNotYears,mostOn} from '../src/live_rooms/auction_model.js';
 import {SENDS_ENABLED} from '../src/live/actions.js';
-const ROOMS=readRooms(APP);
+const {rooms:ROOMS,league:LEAGUE}=await pinned(APP,{league:true});
 
 // The league's 18 starting spots, each with who may fill it (league_context_v1 section B4).
 const SPOTS=['QB','RB','RB','WR','WR','TE','PK','PN','DL','DL','LB','LB','DB','DB'].map(p=>[p]).concat([['RB','WR','TE'],['RB','WR','TE'],['QB','RB','WR','TE'],['DL','LB','DB']]);
@@ -35,8 +39,8 @@ test('the most a team can bid: room, less its leading bids, less $1,000 for ever
  const wr=mostFor(t,{pos:'WR'});assert.deepEqual([wr.most,wr.keep,wr.reserve],[130000,10,10000]);
  // 35 is only a what-if: eighteen more, $18,000 kept.
  assert.equal(mostFor(t,{pos:'WR',to:35}).most,122000);
- // Leading on a punter at $3,000: $137,000 free. A WR makes 18 with him, so nine more, $9,000 kept.
- const led=standing({roster:TEAM,adjustments:10000,leading:[{playerId:'1',price:3000,pos:'PN'}]});assert.equal(led.available,137000);assert.equal(mostFor(led,{pos:'WR'}).most,128000);
+ // Leading on a punter at $3,000: $137,000 free. A WR makes 17, so ten more, $10,000 kept. If the commissioner rules that players you lead count, 18, and $9,000.
+ const led=standing({roster:TEAM,adjustments:10000,leading:[{playerId:'1',price:3000,pos:'PN'}]});assert.equal(led.available,137000);assert.deepEqual([undefined,false,true].map(ruling=>mostFor(led,{pos:'WR',ruling}).most),[127000,127000,128000]);
  // His own maximum on the punter is $8,000: it counts in full, and raising it replaces it, never both.
  const own=standing({roster:TEAM,adjustments:10000,leading:[{playerId:'1',price:3000,max:8000,pos:'PN'}]});assert.equal(own.available,132000);
  assert.equal(mostFor(own,{pos:'PN',leads:true,current:8000}).most,140000-10000);
@@ -136,9 +140,7 @@ test('the practice desk shows each way it can go, and a silent answer is settled
 });
 
 // ---------- the draft, years on a win, and who may be available ----------
-const {withPracticePicks,practicePickWhy}=await import('../src/live_rooms/practice.js'),{readDraft}=await import('../src/live_rooms/draft_engine.js'),{names}=await import('../src/live_rooms/replay.js');
-const {yearsOnWin,flat}=await import('../src/live_rooms/win_years.js'),{goesTo,endingContracts,spotsNextSeason}=await import('../src/live_rooms/coming_up.js'),{readPinnedProjection}=await import('../scripts/lib/hosted_snapshot.mjs');
-const DR=ROOMS.draft,WHO=names(ROOMS),LEAGUE=readPinnedProjection(APP);
+const DR=ROOMS.draft,WHO=names(ROOMS);
 test('a practice pick changes that slot; a team that took him later gets the player passed on; everyone else keeps their 2026 pick',()=>{
  assert.deepEqual(withPracticePicks(DR,new Map()).picks,DR.picks);
  // 1.04 takes the player who really went at 2.01.
@@ -179,7 +181,6 @@ test('who may be available: every contract that ends this season once, rookie co
 });
 
 // ---------- found in the December 24 review ----------
-const {auctionAt,whyNotBid,whyNotNominate,whyNotYears,mostOn}=await import('../src/live_rooms/auction_model.js'),{practiceSlots}=await import('../src/live_rooms/practice.js');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 test('past 35 in 2026: no roster ever was, and the one nomination that counted 36 leaned on a player MFL dropped',()=>{
  const over=[];for(const r of ROOMS.events.faa.rows){const m=auctionAt({replay:ROOMS,id:'faa',team:r[2],now:r[0]*1000,who:WHO});assert.ok(m.teams.every(t=>t.stand.size<=35));assert.equal(m.past.size,0);if(r[1]!=='W'&&m.me.stand.withLeads>35)over.push([r[2],r[3],m.me.leading.map(p=>p.playerId).filter(id=>id!==r[3])]);}

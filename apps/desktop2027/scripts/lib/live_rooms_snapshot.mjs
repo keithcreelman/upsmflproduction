@@ -7,7 +7,8 @@ import {execFileSync} from 'node:child_process';
 import {PINS} from './source_pins.mjs';
 import {MARKET_SOURCES} from './market_snapshot.mjs';
 import {TRANSACTION_SOURCES} from './transactions_snapshot.mjs';
-import {REPLAY_COMMIT,REPLAY_FILES,REPLAY_DAYS} from './live_rooms_pins.mjs';
+import {REPLAY_COMMIT,REPLAY_FILES,REPLAY_DAYS,REPLAY_SAVED,REPLAY_CONTRACTS,REPLAY_REPAIR} from './live_rooms_pins.mjs';
+import {CONTRACT_LOG} from '../../src/data/contract_log_2026.js';
 import {tradeAsset} from '../../src/data/transaction_rows.js';
 import {etDay} from '../../src/live/when.js';
 export const ROOMS_PATH='js/data/live_rooms_replay.js';
@@ -37,6 +38,21 @@ export function adjustmentsOf(standings,rosters){
  const sums=new Map();for(const p of rosters.values())sums.set(p.franchiseId,(sums.get(p.franchiseId)??0)+counts(p));
  return Object.fromEntries(list(standings?.leagueStandings?.franchise).map(f=>[team(f.id),Number(String(f.salary).replace(/[$,]/g,''))-(sums.get(f.id)??0)]).sort());
 }
+const seconds=iso=>{const t=Date.parse(iso)/1000;return Number.isFinite(t)?t:refuse('a contract time');};
+/** Every contract the league recorded, from its two lists: {player: [[at, team, this season's salary]]}, oldest first. They repeat each other; where both have one, the times are the same. */
+export function contractTimes(activity,log=CONTRACT_LOG.rows){
+ const out=new Map(),put=(at,team,id,pay)=>{if(!out.has(id))out.set(id,[]);out.get(id).push([at,team,pay]);};
+ for(const a of list(activity?.activities))if(a.activity_scope==='contract_mutation'&&!a.test_flag)put(seconds(a.submitted_at_utc),team(a.franchise_id),player(a.player_id),Number(a.salary));
+ for(const [at,f,id,,undone,,after] of log)if(!undone&&after)put(at,team(f),player(id),after[1][0]);
+ for(const l of out.values())l.sort((a,b)=>a[0]-b[0]);return out;
+}
+/**
+ * One change between two morning reads: at its own time when the league recorded a contract with exactly that salary for that team in between, otherwise only known to
+ * lie between the two. → {at} or {from, to}. The higher figure is used all through an uncertain stretch, so nothing built on it alone can promise too much.
+ */
+export function whenChanged({from,to,team:f,id,pay},times){
+ const hit=(times.get(id)??[]).filter(([at,t,p])=>at>from&&at<=to&&t===f&&p===pay).at(-1);return hit?{at:Math.floor(hit[0])}:{from,to};
+}
 export function roomsFrom(raw,season=PINS.season){
  const log=list(raw.transactions?.transactions?.transaction);if(!log.length)refuse('no log');
  const names=new Map(list(raw.league?.league?.franchises?.franchise).map(f=>[letters(f.name),team(f.id)]));if(names.size!==12)refuse('franchise names');
@@ -55,12 +71,16 @@ export function roomsFrom(raw,season=PINS.season){
   const [added,dropped]=t.transaction.split('|').map(s=>s.split(',').filter(Boolean).map(player));[...added,...dropped].forEach(p=>used.add(p));return [at,team(t.franchise),added,dropped];});
  const statuses=rows.filter(({t,at})=>['TAXI','IR'].includes(t.type)&&at>events.faa.opensAt&&at<=events.faa.rows.at(-1)[0]).flatMap(({t,at})=>{
   const go=(text,to)=>String(text??'').split(',').filter(Boolean).map(p=>[at,player(p),to]);return t.type==='TAXI'?[...go(t.demoted,'TAXI_SQUAD'),...go(t.promoted,'ROSTER')]:[...go(t.deactivated,'INJURED_RESERVE'),...go(t.activated,'ROSTER')];});
- // A change shows in the morning read after it; the time given is that read's day, 6 AM Eastern.
- const salaries=[],adjustments=[];let before=new Map([...first.rosters].map(([id,p])=>[id,p.salary])),added=adjustmentsOf(first.standings,first.rosters);const openingAdjustments=added;
+ // Salaries were read once a morning. Each change goes at the time its contract was recorded; one with no recorded time is a stretch: [from, to, player or team, lowest, highest].
+ const salaries=[],adjustments=[],unsure={salaries:[],adjustments:[]},times=contractTimes(raw.contracts);let before=new Map([...first.rosters].map(([id,p])=>[id,p.salary])),added=adjustmentsOf(first.standings,first.rosters);const openingAdjustments=added;
  for(const r of reads.slice(1)){
-  const at=Date.parse(r.day+'T10:00:00Z')/1000,now=adjustmentsOf(r.standings,r.rosters);
-  for(const [id,p] of r.rosters){const was=before.get(id)??wins.get(id)?.[4];if(was!==undefined&&was!==null&&p.salary!==was)salaries.push([at,id,p.salary]);before.set(id,p.salary);}
-  for(const f of Object.keys(now))if(now[f]!==added[f])adjustments.push([at,f,now[f]]);
+  const from=seconds(REPLAY_SAVED[reads[reads.indexOf(r)-1].day]),to=seconds(REPLAY_SAVED[r.day]),now=adjustmentsOf(r.standings,r.rosters);
+  const put=(into,open,when,key,was,is)=>{if(when.at)into.push([when.at,key,is]);else{into.push([is>was?when.from:when.to,key,is]);open.push([when.from,when.to,key,Math.min(was,is),Math.max(was,is)]);}};
+  for(const [id,p] of r.rosters){
+   const was=before.get(id)??wins.get(id)?.[4];before.set(id,p.salary);if(was===undefined||was===null||p.salary===was)continue;
+   const repaired=r.day===REPLAY_REPAIR.seen&&REPLAY_REPAIR.players.includes(id);put(salaries,unsure.salaries,whenChanged({from:Math.max(from,wins.get(id)?.[0]??0),to:repaired?seconds(REPLAY_REPAIR.by):to,team:p.franchiseId,id,pay:p.salary},times),id,was,p.salary);
+  }
+  for(const f of Object.keys(now))if(now[f]!==added[f])put(adjustments,unsure.adjustments,{from,to},f,added[f],now[f]);
   added=now;
  }
  const free=list(raw.freeAgents?.freeAgents?.leagueUnit?.player).map(p=>player(p.id)),spring=rostersOf(raw.spring);
@@ -82,7 +102,7 @@ export function roomsFrom(raw,season=PINS.season){
  const directory=new Map(list(raw.directory?.players?.player).map(p=>[p.id,p])),known=id=>{const d=directory.get(id);return d&&safe(d.name)&&/^[A-Z]{1,5}$/.test(d.position)&&d.position!=='XX';};
  const everyone=new Set([...used,...free.filter(known),...prospects.filter(known)]);
  const players=[...everyone].sort((a,b)=>a-b).map(id=>{const d=directory.get(id);return known(id)?[id,plainName(d.name),d.position,/^[A-Z]{2,3}$/.test(d.team??'')&&d.team!=='FA'?d.team:null]:[id,null,null,null];});
- return {season,events,faa:{opening,openingAdjustments,moves,statuses,salaries,adjustments,free:free.filter(known),cuts},era:{pool},
+ return {season,events,faa:{opening,openingAdjustments,moves,statuses,salaries,adjustments,unsure,free:free.filter(known),cuts},era:{pool},
   draft:{order:start.map(p=>[Number(p.round),Number(p.pick),team(p.franchise)]),picks,trades,prospects:prospects.filter(known),onRosters:[...rosters.keys()].filter(id=>prospects.includes(id))},players};
 }
 function reader(cwd){
@@ -93,6 +113,7 @@ export function readRoomsSources(cwd){
  const read=reader(cwd),old=f=>read(REPLAY_COMMIT,'data/mfl-snapshots/'+f+'.json',REPLAY_FILES[f]),T=TRANSACTION_SOURCES,blob=execFileSync('git',['cat-file','blob',PINS.prospects.blob],{cwd,maxBuffer:16*1024*1024,stdio:['ignore','pipe','pipe']});
  return {transactions:read(T.transactions.commit,T.transactions.path,T.transactions.sha256),draftDone:read(T.results.commit,T.results.path,T.results.sha256),directory:read(MARKET_SOURCES.directory.commit,MARKET_SOURCES.directory.path,MARKET_SOURCES.directory.sha256),
   league:read(PINS.commit,PINS.folder+'/league.json',PINS.digests.league),spring:old('2026-04-21/rosters'),draftStart:old('2026-05-24/draftResults'),draftRosters:old('2026-05-24/rosters'),freeAgents:old('2026-07-25/freeAgents'),prospects:JSON.parse(blob.toString('utf8')),
+  contracts:read(REPLAY_COMMIT,REPLAY_CONTRACTS.path,REPLAY_CONTRACTS.sha256),
   days:REPLAY_DAYS.map(([day,rosters,standings])=>({day,rosters:read(REPLAY_COMMIT,'data/mfl-snapshots/'+day+'/rosters.json',rosters),standings:read(REPLAY_COMMIT,'data/mfl-snapshots/'+day+'/leagueStandings.json',standings)}))};
 }
 export const readRooms=cwd=>roomsFrom(readRoomsSources(cwd));

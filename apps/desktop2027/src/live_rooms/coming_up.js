@@ -26,15 +26,16 @@ export function spotsNextSeason(snapshot,team,index=playerIndex(snapshot)){
  for(const p of POSITIONS)counts[p]=signed.filter(x=>x===p).length;return lineupNeeds(counts);
 }
 const team=id=>FranchiseCell({franchise:franchiseById(id)}),PAGE=40;
-export function ComingUp(snapshot,teamId){
+/** start: the auction to show first. watched(): called when a player is starred here or unstarred. */
+export function ComingUp(snapshot,teamId,{start='faa',watched=null}={}){
  const index=playerIndex(snapshot),all=endingContracts(snapshot,index),watch=watchlist(teamId),out=h('div',{class:'fo-results'}),count=h('p',{role:'status',class:'muted cap'});
- let to='faa',who='all',pos='all',query='',shown=PAGE,sort={key:'salary',dir:'desc'};
+ let to=start,who='all',pos='all',query='',shown=PAGE,sort={key:'salary',dir:'desc'};
  const name=c=>c.player?.name??'Name not listed',val={salary:c=>c.currentSalary,name,ppg:c=>c.player?.ppg??null};
  function draw(){
   const v=val[sort.key],sign=sort.dir==='desc'?-1:1,list=all.filter(c=>c.to===to&&(who==='all'||c.franchiseId===who)&&(pos==='all'||c.player?.pos===pos)&&(!query||searchKey(name(c)).includes(query))).sort((a,b)=>{const x=v(a),y=v(b);return x===y?name(a).localeCompare(name(b)):x===null?1:y===null?-1:(typeof x==='string'?x.localeCompare(y):x-y)*sign;});
   const page=list.slice(0,shown);count.textContent=list.length?plural(list.length,'player')+(list.length>page.length?' · first '+page.length+' shown':''):'';
   out.replaceChildren(...(page.length?[DataTable({caption:'Contracts that end with '+snapshot.season,tableClass:'dt-text dr-wide',rows:page,sort,onSort:s=>{sort=s;shown=PAGE;draw();out.querySelector('.sortbtn[data-k="'+s.key+'"]')?.focus();},mineKey:c=>c.franchiseId===teamId,columns:[
-    {key:'star',label:h('span',{class:'sr-only'},'Watchlist'),render:c=>h('button',{type:'button',class:'research-star','aria-label':'Watchlist: '+name(c),'aria-pressed':String(watch.has(c.playerId)),on:{click:e=>{watch.toggle(c.playerId);const on=watch.has(c.playerId);e.currentTarget.textContent=on?'★':'☆';e.currentTarget.setAttribute('aria-pressed',String(on));}}},watch.has(c.playerId)?'★':'☆')},
+    {key:'star',label:h('span',{class:'sr-only'},'Watchlist'),render:c=>h('button',{type:'button',class:'research-star','aria-label':'Watchlist: '+name(c),'aria-pressed':String(watch.has(c.playerId)),on:{click:e=>{watch.toggle(c.playerId);const on=watch.has(c.playerId);e.currentTarget.textContent=on?'★':'☆';e.currentTarget.setAttribute('aria-pressed',String(on));watched?.();}}},watch.has(c.playerId)?'★':'☆')},
     {key:'name',label:'Player',id0:true,sortable:true,sortValue:()=>0,render:c=>h('span',{class:'dr-player'},c.player?.pos?PositionChip(c.player.pos):null,c.player?h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>openPlayerProfile(c.playerId,e.currentTarget,{snapshot})}},name(c)):name(c),c.tagged?h('small',{class:'muted'},'Tagged'):null)},
     {key:'team',label:'Team now',render:c=>team(c.franchiseId)},{key:'salary',label:snapshot.season+' salary',num:true,sortable:true,sortValue:()=>0,render:c=>Money({value:c.currentSalary})},{key:'ppg',label:'Points a game',num:true,sortable:true,sortValue:()=>0,render:c=>Number.isFinite(c.player?.ppg)?c.player.ppg.toFixed(1):h('span',{class:'muted'},'None')}]})]:[StatePanel({kind:'empty',title:'No players match'})]),
    ...(list.length>page.length?[h('div',{class:'player-more'},h('button',{type:'button',class:'ubtn',on:{click:()=>{shown+=PAGE;draw();}}},'Show '+Math.min(PAGE,list.length-page.length)+' more'))]:[]));

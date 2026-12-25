@@ -28,31 +28,33 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
  try{
   browser=await tools.pw.chromium.launch();
   await Promise.all([[1440,'light'],[375,'dark'],[320,'light']].map(async([w,theme])=>{
-   const p=await open(w,'auctions/room',theme);await p.selectOption('#lr-day',{index:3});for(const v of ['open','results','teams','activity']){await p.click('[data-fk="lr-view:'+v+'"]');await look(p,v);}
-   // Aug 2, 2026, 8 AM: two teams over by that morning's salaries and one that would be if it won everyone it leads. All three used to read as $0 left
-   const late=await p.locator('#lr-day option').evaluateAll(l=>l.find(o=>Number(o.value)===Date.UTC(2026,7,2,12))?.value);assert.ok(late);await p.selectOption('#lr-day',late);await p.click('[data-fk="lr-view:teams"]');await look(p,'over the cap');
-   const teams=await p.locator('.lr-teams tbody tr').allInnerTexts();assert.equal(teams.filter(t=>/\$(11,000|24,000) over \$300,000\s+By that morning’s salary copy, not checked against MFL/.test(t)).length,2);assert.equal(teams.filter(t=>/\$2,000 over \$300,000\s+If it wins everyone it leads, by that morning’s salary copy, not checked against MFL/.test(t)).length,1);assert.equal(teams.filter(t=>/\$0\s+\$/.test(t)).length,0);
-   assert.equal(teams.filter(t=>/Not valid/i.test(t)).length,0,'the 2026 record never calls a real team’s auction not valid');
+   const p=await open(w,'auctions/room',theme);await p.selectOption('#lr-day',{index:3});for(const v of ['open','results','activity']){await p.click('[data-fk="lr-view:'+v+'"]');await look(p,v);}
+   // Aug 2, 2026, 8 AM: MFL showed four salaries wrongly that morning, so three teams' own room is a range. Nothing here says so about another team
+   const late=await p.locator('#lr-day option').evaluateAll(l=>l.find(o=>Number(o.value)===Date.UTC(2026,7,2,12))?.value);assert.ok(late);await p.selectOption('#lr-day',late);await p.click('[data-fk="lr-view:open"]');await look(p,'late in the auction');
+   // No team's money but its own (AV1-Q2): the league-wide table has only what everyone can see. A team over the cap reads it in its own maximum, below.
+   const teams=await p.locator('.ar-track').innerText();assert.doesNotMatch(teams,/300,000|Room left|over the cap|salary/i);assert.doesNotMatch(teams,/Not valid/i,'the 2026 record never calls a real team’s auction not valid');
    await p.click('[data-fk="lr-event:era"]');await p.selectOption('#lr-day',{index:2});await look(p,'expired rookies');await p.close();
    const d=await open(w,'rookie-draft/draft-room',theme);await d.selectOption('#lr-day',{index:3});for(const v of ['board','players','list','activity']){await d.click('[data-fk="lr-dview:'+v+'"]');await look(d,v);}await d.close();
   }));
   // Who may be available: the same checks for its own controls on a phone.
   const c=await open(375,'auctions/room');await c.evaluate(()=>{location.hash='#/auctions/prepare';});await c.waitForSelector('.lr-coming');assert.deepEqual(await c.evaluate(()=>[...document.querySelectorAll('.lr-coming :is(button,select,input)')].filter(n=>n.getClientRects().length&&!n.closest('.dr-player')&&n.getBoundingClientRect().height<44).map(n=>n.textContent.slice(0,30))),[]);await c.close();
+  // The bid panel is one step, as approved: the amount, what it does and the exact words are all on the panel the button is on.
+  // Opening it also selects him on the board, so he is selected first and the board has nothing else to change.
   // A bid without practice ends at "nothing was sent", and the board doesn't change.
-  const p=await open(1440,'auctions/room');await p.selectOption('#lr-day',{index:3});const before=await p.locator('.lr-main').innerText();
-  const bid=async(name,amount,press)=>{await p.click('[aria-label="Bid on '+name+'"]');await p.fill('#lr-amount',String(amount));await box(p).getByRole('button',{name:'Review'}).click();await box(p).getByRole('button',{name:press}).click();await p.waitForTimeout(150);const t=await box(p).innerText();await p.keyboard.press('Escape');await p.waitForTimeout(100);return t;};
-  assert.match(await bid('Ryan Eckley',4000,'Place bid'),/Nothing was sent/);assert.equal(await p.locator('.lr-main').innerText(),before);
+  const p=await open(1440,'auctions/room');await p.selectOption('#lr-day',{index:3});await p.click('[aria-label="Show my maximum for Ryan Eckley"]');const before=await p.locator('.lr-main').innerText();
+  const bid=async(name,amount,press)=>{await p.click('[aria-label="Bid on '+name+'"]');await p.fill('#lr-amount',String(amount));await box(p).getByRole('button',{name:press}).click();await p.waitForTimeout(150);const t=await box(p).innerText();await p.keyboard.press('Escape');await p.waitForTimeout(100);return t;};
+  assert.match(await bid('Ryan Eckley',4000,'Submit bid'),/Nothing was sent/);assert.equal(await p.locator('.lr-main').innerText(),before);
   // Too much is refused before the last step, with the most he can bid.
-  await p.click('[aria-label="Bid on Ryan Eckley"]');await p.fill('#lr-amount','290000');await box(p).getByRole('button',{name:'Review'}).click();assert.match(await p.locator('#lr-amount-why').innerText(),/more than you can bid.*The most is/);await p.keyboard.press('Escape');
+  await p.click('[aria-label="Bid on Ryan Eckley"]');await p.fill('#lr-amount','290000');assert.match(await p.locator('#lr-amount-why').innerText(),/more than you can bid.*The most is/);assert.equal(await box(p).getByRole('button',{name:'Submit bid'}).isDisabled(),true);await p.keyboard.press('Escape');
   // Practice: each answer reads differently, an unsettled one takes the money figure away and gives it back when checked.
-  await p.check('#lr-practice');assert.match(await bid('Ryan Eckley',4000,'Place practice bid'),/Practice: Leading/);
-  await p.selectOption('#lr-answer','refused');assert.match(await bid('Alex Wright',3000,'Place practice bid'),/not changed/);
-  await p.selectOption('#lr-answer','lost');assert.match(await bid('Derwin James',4000,'Place practice bid'),/not confirmed/);assert.match(await p.locator('.lr-pin').innerText(),/Not verified/);assert.match(await p.locator('.lr-board tr',{hasText:'Derwin James'}).innerText(),/Practice[\s\S]*Not confirmed/);
+  await p.check('#lr-practice');assert.match(await bid('Ryan Eckley',4000,'Submit practice bid'),/Practice: Leading/);
+  await p.selectOption('#lr-answer','refused');assert.match(await bid('Alex Wright',3000,'Submit practice bid'),/not changed/);
+  await p.selectOption('#lr-answer','lost');assert.match(await bid('Derwin James',4000,'Submit practice bid'),/not confirmed/);assert.match(await p.locator('.lr-pin').innerText(),/Not verified/);assert.match(await p.locator('.lr-board tr',{hasText:'Derwin James'}).innerText(),/Practice[\s\S]*Not confirmed/);
   // It never arrived, but it holds money and a spot: the bar, the money panel and the team row all say Practice.
-  assert.match(await p.locator('.lr-pin').innerText(),/Practice numbers, not 2026/);assert.match(await p.locator('.lr-rail section',{hasText:'My money'}).innerText(),/Practice/);await p.click('[data-fk="lr-view:teams"]');assert.match(await p.locator('.lr-teams tr',{hasText:'L.A. Looks'}).innerText(),/Practice/);await p.click('[data-fk="lr-view:open"]');
+  assert.match(await p.locator('.lr-pin').innerText(),/Practice numbers, not 2026/);assert.match(await p.locator('.ar-maximum').innerText(),/Practice/);await p.click('[data-fk="lr-view:open"]');assert.match(await p.locator('.ar-track tr',{hasText:'L.A. Looks'}).innerText(),/Practice/);await p.click('[data-fk="lr-view:open"]');
   await checkTwice(p);assert.doesNotMatch(await p.locator('.lr-pin').innerText(),/Not verified/);
   // A bid stuck on the way: checking MFL doesn't free its money, stopping it does.
-  await p.selectOption('#lr-answer','stuck');await p.click('[aria-label="Bid on Derwin James"]');await p.fill('#lr-amount','4000');await box(p).getByRole('button',{name:'Review'}).click();await box(p).getByRole('button',{name:'Place practice bid'}).click();await p.waitForFunction(()=>/not confirmed/i.test([...document.querySelectorAll('dialog,[role=dialog]')].at(-1)?.innerText??''));await p.keyboard.press('Escape');
+  await p.selectOption('#lr-answer','stuck');await p.click('[aria-label="Bid on Derwin James"]');await p.fill('#lr-amount','4000');await box(p).getByRole('button',{name:'Submit practice bid'}).click();await p.waitForFunction(()=>/not confirmed/i.test([...document.querySelectorAll('dialog,[role=dialog]')].at(-1)?.innerText??''));await p.keyboard.press('Escape');
   await p.locator('[data-fk^="check:"]').click();await p.waitForFunction(()=>/may still arrive/.test(document.querySelector('.lr-notices').innerText));assert.match(await p.locator('.lr-pin').innerText(),/Not verified/);
   await p.getByRole('button',{name:'Stop it and check MFL'}).click();await p.waitForFunction(()=>/MFL may still take it/.test(document.querySelector('.lr-notices p').innerText));
   // stopping ends only this side: the money stays held, in words, until MFL's list is read again after the wait
@@ -64,13 +66,13 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
   // Whatever practice made says Practice, in words: the badge, the notice, the win, the activity and every team it moved. What 2026 recorded doesn't.
   const said=async(page,sel)=>page.locator(sel).innerText();
   assert.match(await said(p,'.lr-badge'),/^Practice, not the 2026 results$/);await p.selectOption('#lr-answer','normal');await p.selectOption('#lr-day',{index:4});await p.waitForTimeout(150);
-  await p.click('[data-fk="lr-view:results"]');const won=await p.locator('.lr-main tbody tr').evaluateAll(rows=>rows.map(r=>r.innerText)),eckley=won.filter(t=>/Ryan Eckley/.test(t));assert.equal(eckley.length,1);assert.match(eckley[0],/Practice/);assert.ok(won.length>10);assert.deepEqual(won.filter(t=>/Practice/.test(t)),eckley);assert.match(await said(p,'.lr-work [role=status]'),/1 from practice, not 2026/);
+  await p.click('[data-fk="lr-view:results"]');const won=await p.locator('.lr-main table:not(.ar-track) tbody tr').evaluateAll(rows=>rows.map(r=>r.innerText)),eckley=won.filter(t=>/Ryan Eckley/.test(t));assert.equal(eckley.length,1);assert.match(eckley[0],/Practice/);assert.ok(won.length>10);assert.deepEqual(won.filter(t=>/Practice/.test(t)),eckley);assert.match(await said(p,'.lr-work [role=status]'),/1 from practice, not 2026/);
   assert.match(await said(p,'.lr-notices'),/Practice: (You won Ryan Eckley|Ryan Eckley went to|You were outbid on Ryan Eckley)/);assert.match(await said(p,'.lr-pin'),/Practice numbers, not 2026/);
   await p.click('[data-fk="lr-view:activity"]');const feed=await p.locator('.lr-feed li').evaluateAll(rows=>rows.map(r=>r.innerText));assert.ok(feed.some(t=>/Ryan Eckley/.test(t)));for(const t of feed)assert.equal(/Practice/.test(t),/Ryan Eckley/.test(t),t);
-  await p.click('[data-fk="lr-view:teams"]');assert.match(await p.locator('.lr-teams tr',{hasText:'L.A. Looks'}).innerText(),/Practice/);
+  await p.click('[data-fk="lr-view:open"]');assert.match(await p.locator('.ar-track tr',{hasText:'L.A. Looks'}).innerText(),/Practice/);
   // Off: nothing of it is left, in any view. The only word left is the switch itself.
   await p.uncheck('#lr-practice');assert.equal(await said(p,'.lr-badge'),'Replay of 2026');
-  for(const v of ['open','results','teams','activity']){await p.click('[data-fk="lr-view:'+v+'"]');const t=await said(p,'.lr-room');assert.deepEqual(t.match(/practice[^\n]*/gi),['Practice bids'],v);}
+  for(const v of ['open','results','activity']){await p.click('[data-fk="lr-view:'+v+'"]');const t=await said(p,'.lr-room');assert.deepEqual(t.match(/practice[^\n]*/gi),['Practice bids'],v);}
   await p.close();
   // The draft stops for this team in practice; only an eligible, untaken player can be picked; the board shows the pick once it is confirmed.
   const d=await open(1440,'rookie-draft/draft-room');await d.check('#lr-practice');await d.selectOption('#lr-day',{index:3});await d.selectOption('#lr-speed','2m');await d.click('[data-fk="replay-play"]');await d.waitForFunction(()=>document.querySelector('.lr-pin-draft.is-turn')&&/on the clock at 3\.08/.test(document.querySelector('.lr-notices').innerText),null,{timeout:60000});
