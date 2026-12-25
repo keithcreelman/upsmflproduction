@@ -29,7 +29,8 @@ const HOOK_NAMES = [
  *   useful for reading STATE-independent test hooks after the fact.
  */
 // extra: optional { hooks: [more function names], raw: "name: expression, ..." } — e.g. a setter for an IIFE-private
-// variable. Existing callers pass nothing and get exactly the original hook set.
+// variable; document / globals: replacements for the stub document's members and the sandbox's globals (fetch, Date), for a
+// test that runs the page's own startup. Existing callers pass none of these and get exactly the original sandbox.
 export function loadFrontOfficeV2(windowExtra, extra) {
   const raw = fs.readFileSync(SRC_PATH, "utf8");
   const tail = "})();";
@@ -57,6 +58,7 @@ export function loadFrontOfficeV2(windowExtra, extra) {
     createElement: () => ({ style: {}, addEventListener: () => {}, appendChild: () => {}, setAttribute: () => {}, classList: { add: () => {}, remove: () => {} } }),
     body: { appendChild: () => {}, addEventListener: () => {} },
     readyState: "complete",
+    ...((extra && extra.document) || {}),
   };
   const ctx = {
     window: win,
@@ -69,6 +71,7 @@ export function loadFrontOfficeV2(windowExtra, extra) {
     clearTimeout,
     fetch: () => Promise.reject(new Error("front_office_v2_harness: no network in tests")),
     localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    ...((extra && extra.globals) || {}),
   };
   ctx.window.top = ctx.window;
   ctx.self = ctx.window;

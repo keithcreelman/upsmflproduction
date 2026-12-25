@@ -48,6 +48,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Fails the publish if a file about to go public holds an MFL sign-in value.
+      - name: Refuse to publish an MFL sign-in value
+        run: node scripts/check_no_session_cookie.mjs
+
       - name: Build artifact (site/ + repo-root headers)
         run: |
           mkdir -p _site

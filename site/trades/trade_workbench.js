@@ -1225,6 +1225,7 @@
               : (rt.salary_cap_amount_dollars != null ? rt.salary_cap_amount_dollars : rt.salaryCapAmount),
             null
           ),
+          cap_charges: rt.cap_charges || null,   // charges MFL's list doesn't have yet (worker/src/cap_measures.js)
           assets: []
         };
         var assets = Array.isArray(rt.assets) ? rt.assets : [];
@@ -1269,6 +1270,7 @@
               : (rf.salary_cap_amount_dollars != null ? rf.salary_cap_amount_dollars : rf.salaryCapAmount),
             null
           ),
+          cap_charges: rf.cap_charges || null,
           assets: []
         };
         var rosterAssets = rostersByTeam[fId] || [];
@@ -1584,6 +1586,8 @@
     for (i = 0; i < teams.length; i += 1) {
       var team = teams[i] || {};
       var franchiseId = pad4(team.franchise_id);
+      // With charges MFL doesn't have yet, MFL's own total is kept: the report may already hold one of them.
+      if (team.cap_charges) continue;
       team.salary_adjustment_total_dollars = safeInt(
         byFranchise[franchiseId],
         safeInt(team.salary_adjustment_total_dollars, 0)
@@ -5550,6 +5554,21 @@
     return safeInt(team.salary_adjustment_total_dollars, 0);
   }
 
+  // Confirmed charges MFL's list doesn't have yet, so a trade is planned on Effective Cap Room. null = they couldn't be read,
+  // which is "not available", never $0. A team with nothing to say has none, and its figures are unchanged.
+  function resolveTeamConfirmedChargesDollars(teamId) {
+    var c = (getTeamById(teamId) || {}).cap_charges;
+    return !c ? 0 : c.ok ? safeInt(c.confirmed_total, 0) : null;
+  }
+  // The lines a team with such charges gets under its projected figure.
+  function capRoomLines(teamId, mflBefore) {
+    var c = (getTeamById(teamId) || {}).cap_charges, owed = resolveTeamConfirmedChargesDollars(teamId);
+    if (!c) return null;
+    var fig = function (n) { return n == null ? "not available" : "$" + formatDollarsPlainLabel(n); };
+    return ["Effective Cap Room before this trade: " + fig(owed == null || mflBefore == null ? null : mflBefore - owed)]
+      .concat(owed === 0 ? [] : ["MFL Cap Room before this trade: " + fig(mflBefore)]).concat(c.notes || []);
+  }
+
   function buildSalaryReconciliation(leftTeam, rightTeam, leftTotals, rightTotals, leftTradeK, rightTradeK) {
     var salaryCap = safeInt(state.data && state.data.meta ? state.data.meta.salary_cap_dollars : 0, 0);
     var leftOutgoing = safeInt(leftTotals.selectedCapSalary, 0);
@@ -5572,6 +5591,8 @@
       ? (rightAdjustmentTotal == null ? null : salaryCap - (rightStartingSalary + rightAdjustmentTotal))
       : resolveTeamAvailableSalaryDollars(state.rightTeamId);
 
+    var leftOwed = resolveTeamConfirmedChargesDollars(state.leftTeamId);
+    var rightOwed = resolveTeamConfirmedChargesDollars(state.rightTeamId);
     var leftNetSalaryAdjustment = leftIncoming - leftOutgoing + leftSalaryTradeAdjustmentDollars;
     var rightNetSalaryAdjustment = rightIncoming - rightOutgoing + rightSalaryTradeAdjustmentDollars;
     var leftNewSalary = safeInt(leftStartingSalary, 0) + leftNetSalaryAdjustment;
@@ -5583,6 +5604,10 @@
     var rightAvailableAfter = salaryCap > 0
       ? (rightAdjustmentTotal == null ? null : salaryCap - (rightNewSalary + rightAdjustmentTotal))
       : (rightAvailableBefore == null ? null : safeInt(rightAvailableBefore, 0) - rightNetSalaryAdjustment);
+
+    // Projected Cap Room: Effective Cap Room after this trade.
+    leftAvailableAfter = leftAvailableAfter == null || leftOwed == null ? null : leftAvailableAfter - leftOwed;
+    rightAvailableAfter = rightAvailableAfter == null || rightOwed == null ? null : rightAvailableAfter - rightOwed;
 
     var leftNetChange = -leftNetSalaryAdjustment;
     var rightNetChange = -rightNetSalaryAdjustment;
@@ -5607,6 +5632,7 @@
         net_cap_change_dollars: leftNetChange,
         available_salary_before_dollars: leftAvailableBefore,
         available_salary_after_dollars: leftAvailableAfter,
+        cap_room_lines: capRoomLines(state.leftTeamId, leftAvailableBefore),
         over_cap_dollars: leftOverCap
       },
       right: {
@@ -5626,6 +5652,7 @@
         net_cap_change_dollars: rightNetChange,
         available_salary_before_dollars: rightAvailableBefore,
         available_salary_after_dollars: rightAvailableAfter,
+        cap_room_lines: capRoomLines(state.rightTeamId, rightAvailableBefore),
         over_cap_dollars: rightOverCap
       },
       has_over_cap: leftOverCap > 0 || rightOverCap > 0
@@ -6529,11 +6556,18 @@
     block.appendChild(renderSalaryLine("New Salary", formatDollarsPlainLabel(sideData.new_salary_dollars)));
     block.appendChild(
       renderSalaryLine(
-        "Available Salary",
+        sideData.cap_room_lines ? "Projected Cap Room" : "Available Salary",
         sideData.available_salary_after_dollars == null ? "—" : formatDollarsPlainLabel(sideData.available_salary_after_dollars),
         overCap ? "bad" : "good"
       )
     );
+
+    if (sideData.cap_room_lines) {
+      var roomNote = document.createElement("div");
+      roomNote.className = "twb-salary-adjustment-hint";
+      roomNote.textContent = sideData.cap_room_lines.join(" · ");
+      block.appendChild(roomNote);
+    }
 
     if (overCap) {
       var overCapEl = document.createElement("div");

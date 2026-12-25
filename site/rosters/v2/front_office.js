@@ -14,7 +14,7 @@
  *   ?worker_base=...       worker origin (defaults to prod)
  *   ?franchise_id=0001     viewer franchise (no HPM injection needed)
  *   ?dry_run=1             every submit gets {dry_run: 1}; no MFL writes
- *   ?L=74598 &YEAR=2026    league + season (defaults: 74598, current year)
+ *   ?L=74598 &YEAR=2026    league + season (defaults: 74598, the league's active season)
  */
 (function () {
   "use strict";
@@ -77,7 +77,11 @@
   }
 
   const LEAGUE_ID = QS.get("L") || QS.get("league_id") || "74598";
-  const SEASON    = QS.get("YEAR") || QS.get("year") || String(new Date().getUTCFullYear());
+  // The season: the year in the address when it names one, else the league's active season, read once by readSeason() before
+  // anything else loads. "" until then. Never the calendar year, which turns 2027 on Dec 31, 2026 at 7 PM ET, during UPS
+  // Week 17 (#1291), and never window.UPS_FO_YEAR: that is the MFL page's year, which after a renewal can be a year ahead of
+  // or behind the active season, and falls back to the calendar.
+  let SEASON = (/^\d{4}$/.exec(QS.get("YEAR") || QS.get("year") || "") || [""])[0];
   const IS_DRY_RUN = (function () {
     const q = (QS.get("dry_run") || QS.get("DRY_RUN") || "").toLowerCase();
     if (q === "1" || q === "true" || q === "yes") return true;
@@ -1088,8 +1092,10 @@
       let rows = payload && payload.salaryAdjustments && payload.salaryAdjustments.salaryAdjustment;
       rows = Array.isArray(rows) ? rows : (rows ? [rows] : []);
       const byFid = Object.create(null);
+      const notes = [];   // every row's team, id and note: how applyCarriedCharges tells what this list already has
       for (let i = 0; i < rows.length; i += 1) {
         const r = rows[i] || {};
+        notes.push({ fid: pad4(r.franchise_id), text: safeStr(r.description), key: (safeStr(r.description).match(/\bid:([A-Za-z0-9_.:-]+)\s*$/) || [])[1] || "" });
         // Skip our own posted rounding line (id:ups_drop_rounding_…) — it's
         // represented by the computed "Rounding" line in showAdjPopup; summing it
         // here would double-count once the deadline true-up has posted it to MFL.
@@ -1116,7 +1122,7 @@
           });
         }
       }
-      return { ok: true, byFid: byFid };
+      return { ok: true, byFid: byFid, notes: notes };
     } catch (e) {
       console.warn("[fo] MFL salaryAdjustments load failed, keeping worker raw sums:", e.message || e);
       return { ok: false, byFid: {} };
@@ -1139,17 +1145,29 @@
         encodeURIComponent(LEAGUE_ID) + "&YEAR=" + encodeURIComponent(season);
       const payload = await fetchJSON(url);
       if (!payload || payload.ok !== true) {
-        return { ok: false, byFid: {}, nextSeason: safeInt(season, 0) + 1, error: (payload && payload.error) || "unavailable" };
+        return { ok: false, byFid: {}, nextSeason: safeInt(season, 0) + 1, error: (payload && payload.error) || "unavailable", carried: (payload && payload.carried) || null };
       }
       return {
         ok: true,
         byFid: payload.by_fid || {},
         nextSeason: safeInt(payload.next_season, 0) || (safeInt(season, 0) + 1),
         needsReview: payload.needs_review || [],
+        leftOut: payload.left_out || [],
+        carried: payload.carried || null,
       };
     } catch (e) {
       console.warn("[fo] next-season drop penalty ledger unavailable:", e.message || e);
       return { ok: false, byFid: {}, nextSeason: safeInt(season, 0) + 1, error: e.message || String(e) };
+    }
+  }
+  // Every team's confirmed, on-hold and not-verified charges for this season (worker/src/cap_measures.js). null = couldn't be read.
+  async function loadCapRoom(season) {
+    try {
+      const j = await fetchJSON(apiUrl("/api/cap-room") + "?L=" + encodeURIComponent(LEAGUE_ID) + "&YEAR=" + encodeURIComponent(season));
+      return j && j.teams ? j : null;
+    } catch (e) {
+      console.warn("[fo] cap room charges unavailable:", e.message || e);
+      return null;
     }
   }
   function mergeMflSalaryAdjustments(teams, mflAdj) {
@@ -1164,6 +1182,66 @@
       t.summary.adj_trade = r ? r.trade : 0;
       t.summary.adj_other = r ? r.other : 0;
     }
+  }
+
+  // Cuts and fines recorded LAST season for THIS season's cap (from 2027 on). Until one is on MFL's list it is still owed, so
+  // it is added to the team's adjustments here. "On the list" means the copy of the list THIS page loaded, matched by charge
+  // id, never the server's: the two are read at different moments, and a charge posted in between must still count once.
+  // Which rows can't be counted, and why, comes from the server (worker/src/carried_charges.js); it is not re-decided here.
+  // capRoom adds this season's OWN charges that MFL doesn't have yet, and the words for what is on hold or not verified.
+  function applyCarriedCharges(teams, mflAdj, nextSeasonAdj, capRoom) {
+    const carried = nextSeasonAdj && nextSeasonAdj.carried;
+    STATE.capRoom = capRoom;
+    STATE.carriedUnread = safeInt(SEASON, 0) >= 2027 && (!carried || carried.ok === false);
+    // carriedRows: what is added here, each with the server's word on whether MFL has it (split). carriedHeld: listed, but not
+    // added (on hold, or being checked). carriedAny: this team has such charges at all, so its totals say what is on MFL and
+    // what isn't. summaryMfl: MFL's own amounts, before anything is added.
+    teams.forEach(function (t) { t.carriedRows = []; t.carriedHeld = []; t.carriedLeft = []; t.carriedAny = false; t.summaryMfl = Object.assign({}, t.summary); });
+    STATE.carriedListRead = !!(mflAdj && mflAdj.ok);
+    if (!carried && !capRoom) return;
+    const listed = !!(mflAdj && mflAdj.ok), notes = (listed && mflAdj.notes) || [];
+    const byId = Object.create(null), team = Object.create(null);
+    notes.forEach(function (n) { if (n.key) byId[n.key] = true; });
+    teams.forEach(function (t) { team[t.fid] = t; });
+    const add = function (t, r, amt, kind, key, when, label) {
+      t.summary[key] = safeInt(t.summary[key], 0) + amt;
+      if (r.split === "on_mfl") t.summaryMfl[key] = safeInt(t.summaryMfl[key], 0) + amt;   // MFL has it; this page's copy of the list is older
+      t.carriedRows.push({ amount: amt, split: r.split, split_label: r.split_label });
+      if (!listed) return;   // no MFL line items to list it with; the category totals already include it
+      const g = mflAdj.byFid[t.fid] = mflAdj.byFid[t.fid] || { cut: 0, trade: 0, other: 0, items: [] };
+      g.items.push({ kind: kind, player: safeStr(r.player), amount: amt, when: when, carried: label });
+    };
+    const kindOf = function (r) { return r.adj_category === "cut" ? "Drop" : r.posted_by_hand ? "By hand" : "RULE 2"; };
+    if (capRoom) teams.forEach(function (t) {
+      const c = capRoom.teams[t.fid] || {}, own = function (r) { return String(r.recorded_season) === String(SEASON) && !(r.charge_id && byId[r.charge_id]); };
+      (c.confirmed || []).filter(own).forEach(function (r) {
+        t.carriedAny = true;
+        add(t, { player: r.label, split: "not_on_mfl", split_label: r.why }, safeInt(r.amount, 0), r.type === "cut" ? "Drop" : "RULE 2", r.type === "cut" ? "adj_cut" : "adj_other", "", r.why);
+      });
+      (c.on_list || []).filter(own).forEach(function (r) {
+        add(t, { player: r.label, split: "on_mfl", split_label: r.why }, safeInt(r.amount, 0), r.type === "cut" ? "Drop" : "RULE 2", r.type === "cut" ? "adj_cut" : "adj_other", "", "");
+      });
+      (c.unverified || []).filter(own).forEach(function (r) { if (!r.on_mfl) { t.carriedAny = true; t.carriedLeft.push(r); } });
+    });
+    if (!carried) return;
+    (carried.charges || []).concat(carried.lineup || []).forEach(function (r) {
+      const t = team[pad4(r.franchise_id)];
+      if (!t || r.counted === "none") return;
+      t.carriedAny = true;
+      const on = !listed ? r.in_mfl === true || r.counted === "mfl"
+        : r.posted_by_hand ? notes.some(function (n) { return n.fid === t.fid && !!r.mfl_note && n.text.indexOf(r.mfl_note) !== -1; })
+        : !!byId[r.charge_id];
+      if (on) return;
+      if (r.amount == null || r.split === "left_out") return;   // named in left_out, below
+      const amt = safeInt(r.amount, 0), label = r.state_label || r.split_label;
+      // On hold or being checked: shown beside the total, never in it. Only a confirmed charge is added.
+      if (r.split === "on_hold" || r.split === "checking") { t.carriedHeld.push({ kind: kindOf(r), player: safeStr(r.player), amount: amt, split: r.split, split_label: r.split_label }); return; }
+      add(t, r, amt, kindOf(r), r.adj_category === "cut" ? "adj_cut" : "adj_other", safeStr(r.dropped_at_iso).slice(0, 10), label);
+    });
+    (carried.left_out || []).forEach(function (r) {
+      const t = team[pad4(r.franchise_id)];
+      if (t && !(r.charge_id && byId[r.charge_id])) { t.carriedAny = true; t.carriedLeft.push(r); }
+    });
   }
 
   // §A1.4 rookie pay scale (canon §A1.4):
@@ -1383,8 +1461,10 @@
         encodeURIComponent(LEAGUE_ID) + "&YEAR=" + encodeURIComponent(year) + "&JSON=1");
       const ix = CW.buildAcquisitionIndex(j);
       if (!ix.ok) throw new Error("transactions export unreadable");
+      STATE.liveAcquisitionsOk = true;
       return ix.byKey;
     } catch (e) {
+      STATE.liveAcquisitionsOk = false;
       console.warn("[fo] live acquisition load failed (falling back to static lookup only):", e.message || e);
       return {};
     }
@@ -2066,9 +2146,9 @@
   // August. Used below as the MYAC window's LOWER bound.
   //
   // WHY a lower bound is needed: the upper bound (isPastContractDeadlineFO)
-  // FAILS OPEN when the season's contract_deadline event hasn't loaded. SEASON
-  // rolls to the new year on Jan 1, but MFL only clears contractYear on ITS
-  // league-year rollover weeks later — so every un-converted Vet-FAA sits at
+  // FAILS OPEN when the season's contract_deadline event hasn't loaded. MFL only
+  // clears contractYear on ITS league-year rollover, which can come after the
+  // season changes — so every un-converted Vet-FAA sits at
   // cy=1 / CL 1 through that gap and would be re-offered MYAC on an already
   // dead contract. Requiring July-or-later closes that window.
   function currentEtMonthFO() {
@@ -2336,6 +2416,7 @@
       // pickup, so "Day N of 14" would misreport it. Mirrors mobile's
       // rosterContractEligibility exactly.
       mymDaysSinceAcq: wwClass === "yes" ? null : mymDays,
+      mymClosesMs: wwClass === "yes" ? finiteMsOrNullFO(STATE.weekKickoffs && STATE.weekKickoffs[3]) : (mymWin ? mymWin.closesMs : null),
       // Base candidate: final year (cy=1) or expired rookie, not tag/option/MYAC.
       // extensionEligible additionally requires being inside the §C4 deadline
       // WINDOW (rookie → May of expiry year, veteran → September, WW → days 15–28,
@@ -2375,7 +2456,7 @@
   // /commish-contract-update). Computed client-side off SEASON.
   function isPastTagDeadlineFO() {
     try {
-      var yr = parseInt(SEASON, 10) || new Date().getUTCFullYear();
+      var yr = parseInt(SEASON, 10);
       var may31 = new Date(Date.UTC(yr, 4, 31));
       var lastMon = 31 - ((may31.getUTCDay() + 6) % 7);   // last Monday of May
       var dl = new Date(Date.UTC(yr, 4, lastMon));
@@ -2421,7 +2502,7 @@
   //   • Rookie-draft contract → May rookie-extension deadline of (season + cy).
   //   • Veteran final-year → September contract deadline of the season.
   function extensionDeadlineForPlayer(p) {
-    var seasonInt = parseInt(SEASON, 10) || new Date().getUTCFullYear();
+    var seasonInt = parseInt(SEASON, 10);
     var DAY = 86400000;
 
     // ── Pre-season acquisition ladder split (canon ~379/~785) ────────────
@@ -2480,6 +2561,176 @@
     return result;
   }
 
+  // ── When a contract window closes, as an owner needs to read it ─────────
+  // The in-season clocks (§C3 14 days, §C4 28 days) run in whole 24-hour days from the pickup or the trade (#1533), so they close at a time
+  // of day: a waiver claim at 9:00 AM, a trade at the minute it went through. The date alone reads as "end of that day". A September or May
+  // deadline is a calendar day and keeps its date only. Wording only: eligibility stays with the rules above and the worker.
+  function contractWindowClose(ms, exact, nowMs) {
+    const now = typeof nowMs === "number" ? nowMs : Date.now();
+    if (typeof ms !== "number" || !isFinite(ms)) return { text: "—", left: "—", closed: false, hoursLeft: Infinity };
+    const tz = "America/New_York", d = new Date(ms), gap = ms - now, hours = gap / 3600000;
+    const year = d.toLocaleDateString("en-US", { timeZone: tz, year: "numeric" });
+    const day = function (t) { return new Date(t).toLocaleDateString("en-US", { timeZone: tz, year: "numeric", month: "short", day: "numeric" }); };
+    if (!exact) return { text: day(ms), left: gap < 0 ? "Closed" : Math.ceil(hours / 24) + "d", closed: gap < 0, hoursLeft: hours };
+    const time = d.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }) + " ET";
+    const when = day(ms) === day(now) ? "Today" : (year === safeStr(SEASON)
+      ? d.toLocaleDateString("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric" }) : day(ms));
+    // Rounded down, never up: 23 hours is not "1 day".
+    const mins = Math.floor(gap / 60000);
+    const left = gap < 0 ? "Closed" : hours >= 48 ? Math.floor(hours / 24) + "d"
+      : mins >= 60 ? Math.floor(mins / 60) + "h " + (mins % 60) + "m" : mins + "m";
+    return { text: when + ", " + time, left: left, closed: gap < 0, hoursLeft: hours };
+  }
+  // Is this extension deadline one of the exact in-season clocks (a pickup or a trade) rather than a calendar date?
+  function extensionCloseIsExact(dl) { return !!dl && (!!dl.start || /^Trade-acquired/.test(safeStr(dl.basis))); }
+
+  // Judged on the instant: days_until rounds up, so a window that closed this evening still read "0d" and stayed listed until tomorrow.
+  function extensionWindowPassed(dl, nowMs) {
+    return !!(dl && dl.date) && dl.date.getTime() < (typeof nowMs === "number" ? nowMs : Date.now());
+  }
+
+  // Rosters: the open extension and Mid-Year windows of the teams on screen, one line. Closing within 48 hours is counted; otherwise the next.
+  function openContractWindows(players, nowMs) {
+    const now = typeof nowMs === "number" ? nowMs : Date.now(), out = [];
+    (players || []).forEach(function (p) {
+      let e; try { e = rosterContractEligibility(p); } catch (_) { return; }
+      if (!e) return;
+      if (e.mymEligible && e.mymClosesMs != null && e.mymClosesMs >= now) out.push({ kind: "mym", ms: e.mymClosesMs, pid: safeStr(p.id) });
+      if (e.extensionEligible) {
+        const dl = extensionDeadlineForPlayer(p);
+        if (dl.date && extensionCloseIsExact(dl) && dl.date.getTime() >= now) out.push({ kind: "extension", ms: dl.date.getTime(), pid: safeStr(p.id) });
+      }
+    });
+    return out.sort(function (a, b) { return a.ms - b.ms; });
+  }
+  function windowsLineHtml(list, nowMs) {
+    const now = typeof nowMs === "number" ? nowMs : Date.now();
+    if (!list.length) return "";
+    const soon = list.filter(function (w) { return w.ms - now <= 48 * 3600000; });
+    const n = function (k, one, many) { const c = soon.filter(function (w) { return w.kind === k; }).length; return c ? c + " " + (c === 1 ? one : many) : ""; };
+    const first = contractWindowClose(list[0].ms, true, now).text;
+    const text = soon.length
+      ? "<strong>Closing in the next 48 hours:</strong> " + [n("extension", "extension window", "extension windows"), n("mym", "Mid-Year Multi window", "Mid-Year Multi windows")].filter(Boolean).join(" and ") +
+        ". First: " + escapeHtml(first) + "."
+      : "Next contract window closes " + escapeHtml(first) + ".";
+    return "<span>" + text + '</span> <button type="button" class="btn small secondary" data-windows-go="extensions">Extensions</button>' +
+      ' <button type="button" class="btn small secondary" data-windows-go="mym">Mid-Year</button>';
+  }
+  // The count needs MFL's transaction log AND the Week 1 kickoff (it separates pre-season pickups from in-season ones). Until the kickoffs
+  // answer, waiver pickups can't be placed and the count would come up short, so nothing is said; if either failed, the line says that.
+  function windowsLineState() {
+    if (STATE.liveAcquisitionsOk === false) return "unavailable";
+    if (!STATE.contractDatesSettled) return "waiting";
+    return finiteMsOrNullFO(STATE.weekKickoffs && STATE.weekKickoffs[1]) == null ? "unavailable" : "ready";
+  }
+  function renderWindowsLine() {
+    const el = $("#fo-windows-line");
+    if (!el) return;
+    const state = windowsLineState();
+    if (state === "waiting") { el.hidden = true; return; }
+    if (state === "unavailable") {
+      el.hidden = false;
+      el.textContent = "Extension and Mid-Year windows can’t be checked right now. Reload to try again.";
+      return;
+    }
+    const html = windowsLineHtml(openContractWindows(allVisiblePlayers()));
+    el.hidden = !html;
+    if (el.__foHtml === html && el.innerHTML) return; // the page clock calls this often; keep the buttons (and focus) unless the words changed
+    el.__foHtml = html;
+    el.innerHTML = html;
+    $$("[data-windows-go]", el).forEach(function (b) {
+      b.addEventListener("click", function () {
+        const team = STATE.selectedTeamId && STATE.selectedTeamId !== "__all__" ? findTeamById(STATE.selectedTeamId) : null;
+        STATE.extFilter = { team: team ? safeStr(team.name) || safeStr(team.fid) : "", pos: "" };
+        setRosterSubnav(false);
+        activateContractSubtab(b.getAttribute("data-windows-go"));
+      });
+    });
+  }
+
+  // ── The page clock ────────────────────────────────────────────────────
+  // A page left open has to stay right: time left counts down, a window leaves at its closing instant, and an extension that opens when a
+  // Mid-Year window closes says so. Every 15 seconds, at the next closing instant if that is sooner, and at once when the tab is looked at
+  // again (browsers slow timers in a hidden tab). Redraws from data already on the page: no network read. Offers only; the worker decides.
+  const WINDOW_TICK_MS = 15000;
+  function windowCells(closesMs, opensMs) {
+    const n = function (v) { return typeof v === "number" && isFinite(v); };
+    return (n(closesMs) ? ' data-fo-closes="' + closesMs + '"' : "") + (n(opensMs) ? ' data-fo-opens="' + opensMs + '"' : "");
+  }
+  // From the instants on the page: has one been crossed, and when is the next?
+  function windowClockState(instants, sinceMs, nowMs) {
+    let crossed = false, next = Infinity;
+    (instants || []).forEach(function (ms) {
+      if (typeof ms !== "number" || !isFinite(ms)) return;
+      if (ms < nowMs) { if (ms >= sinceMs) crossed = true; } else if (ms < next) next = ms;
+    });
+    return { crossed: crossed, waitMs: Math.max(250, Math.min(WINDOW_TICK_MS, next - nowMs + 50)) };
+  }
+  // A redraw keeps the filter in use and the sideways scroll of a phone table.
+  function redrawWindowList(body, draw) {
+    const active = document.activeElement, keepId = active && active.id && body.contains(active) ? active.id : "";
+    const left = $$(".fo-table-scroll", body).map(function (x) { return x.scrollLeft; });
+    draw();
+    $$(".fo-table-scroll", body).forEach(function (x, i) { if (left[i]) x.scrollLeft = left[i]; });
+    if (keepId) { const again = document.getElementById(keepId); if (again) again.focus({ preventScroll: true }); }
+  }
+  function refreshOpenPanel() {
+    const body = $("#fo-slideover-body"), was = STATE.slideoverWindows;
+    if (!body || !STATE.slideoverPid || STATE.slideoverSubtab !== "actions" || !was || was.pid !== safeStr(STATE.slideoverPid)) return;
+    const p = findPlayer(STATE.slideoverPid, STATE.slideoverFid);
+    if (!p) return;
+    const e = rosterContractEligibility(p);
+    if (!!e.mymEligible === was.mym && !!e.extensionEligible === was.ext) return;
+    const submit = $("#fo-ext-submit", body) || $("#fo-extl-submit", body);
+    if (submit) {
+      if (!was.ext || e.extensionEligible || submit.disabled) return; // another form, or one already being sent
+      flashToast("The extension window for " + safeStr(p.name) + " has closed.", "warn");
+    } else if (!$(".fo-action-row", body)) return;
+    renderSlideoverBody();
+  }
+  function tickContractWindows() {
+    const now = Date.now(), since = STATE.windowTickAt == null ? now : STATE.windowTickAt, instants = [];
+    STATE.windowTickAt = now;
+    const body = STATE.activeTab === "extensions" ? $("#fo-extensions-body") : STATE.activeTab === "mym" ? $("#fo-mym-body") : null;
+    if (body) {
+      $$("[data-fo-closes],[data-fo-opens]", body).forEach(function (tr) {
+        ["foCloses", "foOpens"].forEach(function (k) { if (tr.dataset[k]) instants.push(Number(tr.dataset[k])); });
+      });
+      if (windowClockState(instants, since, now).crossed) {
+        redrawWindowList(body, STATE.activeTab === "mym" ? function () { renderMymTab(true); } : renderExtensionsTab);
+      } else {
+        $$("[data-fo-closes]", body).forEach(function (tr) {
+          const c = contractWindowClose(Number(tr.dataset.foCloses), true, now), when = $(".fo-win-when", tr), left = $(".fo-win-left", tr);
+          if (when && when.textContent !== c.text) when.textContent = c.text;
+          if (left && left.textContent !== c.left) left.textContent = c.left;
+        });
+      }
+    }
+    if (STATE.activeTab === "roster") {
+      renderWindowsLine();
+      openContractWindows(allVisiblePlayers(), now).forEach(function (w) { instants.push(w.ms); });
+    }
+    const note = $("#fo-slideover-body [data-fo-closes]");
+    if (note) instants.push(Number(note.dataset.foCloses));
+    refreshOpenPanel();
+    return windowClockState(instants, now, now).waitMs;
+  }
+  function startWindowClock() {
+    if (STATE.windowClockOn) return;
+    STATE.windowClockOn = true;
+    let timer = null;
+    const run = function () {
+      clearTimeout(timer);
+      let wait = WINDOW_TICK_MS;
+      try { wait = tickContractWindows(); } catch (e) { console.warn("[fo] window clock:", e.message || e); }
+      timer = setTimeout(run, wait);
+    };
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) run(); });
+    window.addEventListener("focus", run);
+    window.addEventListener("pageshow", run);
+    run();
+  }
+
   function posBucket(p) {
     p = String(p || "").toUpperCase();
     if (["QB", "RB", "WR", "TE"].includes(p)) return p;
@@ -2527,7 +2778,36 @@
   }
 
   // ── Bootstrap ───────────────────────────────────────────────────────
+  // The same season rule as the phone app and the Stats page: the worker's /api/active-season, which decides from MFL. Throws
+  // when it can't tell.
+  async function readSeason() {
+    if (SEASON) return;
+    const j = await fetchJSON(apiUrl("/api/active-season") + "?L=" + encodeURIComponent(LEAGUE_ID), { credentials: "omit" });
+    if (!j || j.ok !== true || !/^\d{4}$/.test(String(j.season || ""))) throw new Error("active season unresolved");
+    SEASON = String(j.season);
+  }
+  // Season unknown: nothing is loaded and no control is wired up, so nothing can be sent under a guessed season.
+  function renderSeasonUnknown() {
+    const banner = $("#fo-season-banner"), retry = $("#fo-season-retry"), tbody = $("#fo-roster-tbody"), meta = $("#fo-meta");
+    if (meta) meta.textContent = "";
+    if (tbody) tbody.innerHTML = '<tr><td colspan="13" class="fo-table-error">Nothing is loaded: couldn’t tell which season is active.</td></tr>';
+    if (banner) banner.hidden = false;
+    if (retry) retry.onclick = function () {
+      if (banner) banner.hidden = true;
+      if (meta) meta.textContent = "Loading…";
+      if (tbody) tbody.innerHTML = '<tr><td colspan="13" class="fo-table-loading">Loading roster…</td></tr>';
+      return init();
+    };
+  }
   async function init() {
+    fetchJSON("VERSION.json?_=" + Date.now())
+      .then(function (v) { STATE.version = v; renderVersionBadge(); })
+      .catch(function () { renderVersionBadge(); });
+    try { await readSeason(); } catch (e) {
+      console.error("[fo] active season unknown:", e);
+      renderSeasonUnknown();
+      return;
+    }
     // Roster view from the Front Office redesign (#1338): fo_data.js (one read per MFL source) uses the same
     // worker, league and season as everything below, and the viewer's session only for the viewer's own reads.
     if (window.UPS_FO_DATA) {
@@ -2557,10 +2837,6 @@
     const tabBtn = $("#fo-tab-activity");
     if (tabBtn && (isLocal || optIn)) tabBtn.hidden = false;
 
-    fetchJSON("VERSION.json?_=" + Date.now())
-      .then(function (v) { STATE.version = v; renderVersionBadge(); })
-      .catch(function () { renderVersionBadge(); });
-
     await Promise.all([loadMe(), loadRosterData(), loadCapPenaltyPreview()]);
     // Commish Settings moved to its own hub page (MESSAGE19&hub=commish-settings).
     renderHeaderMeta();
@@ -2575,6 +2851,7 @@
     setupRosterViews();
     if (window.UPS_FO_HUB && typeof window.UPS_FO_HUB.setupAbout === "function") window.UPS_FO_HUB.setupAbout();
     try { document.dispatchEvent(new CustomEvent("fo:ready")); } catch (e) {}
+    startWindowClock();
     if (STATE.activeTab === "roster" || STATE.activeTab === "bye") fireTab(STATE.activeTab);
     const sumEl = $("#fo-contract-summary");
     if (sumEl) sumEl.addEventListener("click", function (e) {
@@ -2662,12 +2939,13 @@
       // taxi repair — both feed §A1.4 salary derivation. History wins
       // when present (Keith 2026-05-19) because it has exact slot +
       // salary for every UPS rookie 2012-2025.
-      const [acqRows, liveAcqMap, _historyLoaded, mflAdj, nextSeasonAdj] = await Promise.all([
+      const [acqRows, liveAcqMap, _historyLoaded, mflAdj, nextSeasonAdj, capRoom] = await Promise.all([
         loadAcquisitionLookup(SEASON),
         loadLiveWaiverAcquisitions(SEASON),
         loadRookieDraftHistory(),
         loadMflSalaryAdjustments(SEASON),
-        loadNextSeasonDropPenalties(SEASON)
+        loadNextSeasonDropPenalties(SEASON),
+        loadCapRoom(SEASON)
       ]);
       mergeAcquisitionLookupRows(STATE.teams, acqRows, liveAcqMap);
       // Interim client-side fix for fresh auction wins still sitting as $1K/
@@ -2677,6 +2955,7 @@
       // applyAuctionWinOverlay for the guards.
       await applyAuctionWinOverlay(STATE.teams, safeInt(SEASON, 0));
       mergeMflSalaryAdjustments(STATE.teams, mflAdj);
+      applyCarriedCharges(STATE.teams, mflAdj, nextSeasonAdj, capRoom);
       STATE.adjByFid = mflAdj.byFid || {}; // per-team line items for the Cap Alloc popup
       STATE.nextSeasonAdj = nextSeasonAdj; // ledger-only next-season drop penalties
 
@@ -2833,7 +3112,7 @@
     else if (key === "restructure") renderRestructureTab();
     else if (key === "mym") renderMymTab();
     else if (key === "contractlog") renderContractLogTab();
-    else if (key === "saladj") renderSalaryAdjustmentsTab();
+    else if (key === "saladj") { renderUnresolvedCharges(); renderSalaryAdjustmentsTab(); }
     else if (key === "activity") renderActivityTab();
   }
   // Activate one of the Contracts subviews: its section goes active, the
@@ -3855,6 +4134,10 @@
       // null = the server did not answer, which is never "open".
       STATE.contractLadderServer = (data && data.contract_ladder) || null;
     } catch (e) {}
+    // The roster can draw before this answers: redraw what depends on it, so no window count stays short.
+    STATE.contractDatesSettled = true;
+    renderWindowsLine();
+    if (STATE.teams && STATE.teams.length && (STATE.activeTab === "extensions" || STATE.activeTab === "mym")) renderTabByKey(STATE.activeTab);
   }
   function renderContractSummary() {
     const el = $("#fo-contract-summary");
@@ -3888,7 +4171,7 @@
       adjTotal += capAdjTotal(s);
     });
     const capAlloc = salaryCap + adjTotal;
-    const capSpace = (CAP_CEILING * nTeams) - capAlloc;
+    const capSpace = (CAP_CEILING * nTeams) - capAlloc, room = capRoomOf(teams);
     const card = function (val, lbl, subHtml, cls) {
       return '<div class="fo-sum-card"><div class="fo-sum-val ' + (cls || "") + '">' + val + "</div>" +
         '<div class="fo-sum-lbl">' + escapeHtml(lbl) + "</div>" +
@@ -3902,9 +4185,11 @@
       card(activeN + ' <span class="fo-sum-of">of ' + (activeMaxFO() * nTeams) + "</span>", "Active Roster",
         escapeHtml("min " + (ACTIVE_MIN * nTeams) + " · taxi " + taxiN + "/" + (TAXI_MAX * nTeams)), "") +
       card(fmtUSD(capAlloc), "Cap Allocation",
-        "Sal " + escapeHtml(fmtUSD(salaryCap)) + " · Adj " + escapeHtml(fmtUSD(adjTotal)) +
+        "Sal " + escapeHtml(fmtUSD(salaryCap)) + " · Adj " + escapeHtml(fmtUSD(adjTotal)) + escapeHtml(carriedNote(teams)) +
         ' <button type="button" class="fo-adj-info" data-action="adj-popup" title="Cap adjustment detail">?</button>', "") +
-      card(fmtUSD(capSpace), "Cap Space", escapeHtml("of " + fmtUSD(CAP_CEILING * nTeams)), capSpace < 0 ? "fo-sum-neg" : "fo-sum-pos") +
+      (room.say
+        ? card(room.effective == null ? "Not available" : fmtUSD(room.effective), "Effective Cap Room", room.lines.map(escapeHtml).join("<br>"), room.effective == null || room.effective < 0 ? "fo-sum-neg" : "fo-sum-pos")
+        : card(fmtUSD(capSpace), "Cap Space", escapeHtml("of " + fmtUSD(CAP_CEILING * nTeams)), capSpace < 0 ? "fo-sum-neg" : "fo-sum-pos")) +
       card(irN + ' <span class="fo-sum-of">Players</span>', "Injured Reserve",
         escapeHtml(fmtUSD(irAlloc) + " allocated to IR") + (irAlert ? "<br>" + irAlert : ""), "") +
       card(loadedN + (loadedUnavailableN ? " (+" + loadedUnavailableN + "?)" : "") + ' <span class="fo-sum-of">/ ' + (LOADED_MAX * nTeams) + "</span>", "Loaded Contracts",
@@ -3914,6 +4199,28 @@
         loadedUnavailableN ? "fo-sum-neg" : (loadedN >= LOADED_MAX * nTeams ? "fo-sum-neg" : "")) +
       card(threeYrN + ' <span class="fo-sum-of">/ ' + (THREEYR_MAX * nTeams) + "</span>", "3-Yr Non-Rookie",
         escapeHtml("max " + (THREEYR_MAX * nTeams)), threeYrN >= THREEYR_MAX * nTeams ? "fo-sum-neg" : "");
+  }
+
+  // What a cap number says about money carried from last season that MFL doesn't show yet.
+  function carriedOf(teams, key) { return teams.reduce(function (a, t) { return a.concat(t[key] || []); }, []); }
+  function carriedNote(teams) {
+    const sp = adjSplit(carriedOf(teams, "carriedRows"));
+    return (sp.not ? " (" + money(sp.not) + (STATE.carriedListRead ? " not on MFL yet)" : " not sent to MFL yet)") : "") +
+      (STATE.carriedUnread ? " · ⚠ last season's charges couldn't be read" : "");
+  }
+  // MFL Cap Room and Effective Cap Room for the teams in scope. MFL's is this page's own figure without the added charges, so
+  // the two always come from the same rosters and the same copy of MFL's list. say = false: they are equal and nothing is on
+  // hold or unverified, so a screen shows its one figure as it always has. effective null = the charges couldn't be read.
+  function capRoomOf(teams) {
+    const c = STATE.capRoom, sum = function (f) { return teams.reduce(function (a, t) { return a + f(t); }, 0); };
+    if (c === undefined) return { say: false };
+    const sal = sum(function (t) { return (t.players || []).reduce(function (a, p) { return a + currentCapHit(p); }, 0); }), ceiling = CAP_CEILING * teams.length;
+    const words = (c && (teams.length === 1 ? c.teams[teams[0].fid] : c.league)) || {};
+    const unread = !c || !c.obligations_ok || words.ok === false || !!STATE.carriedUnread, owed = adjSplit(carriedOf(teams, "carriedRows")).not;
+    const mfl = ceiling - sal - sum(function (t) { return capAdjTotal(t.summaryMfl || t.summary); }), eff = unread ? null : ceiling - sal - sum(function (t) { return capAdjTotal(t.summary); });
+    const notes = [owed ? "Owed, not on MFL yet: " + money(owed) : ""].concat(words.other_notes || [],
+      unread && !/isn't available/.test((words.other_notes || []).join()) ? ["UPS couldn't read its own list of charges, so Effective Cap Room isn't available."] : []).filter(Boolean);
+    return { say: notes.length > 0, mfl: mfl, effective: eff, lines: (eff !== mfl ? ["MFL Cap Room: " + money(mfl)] : []).concat(notes) };
   }
 
   // Cap-adjustment detail popup (the "?" in the Cap Allocation box). Itemizes
@@ -3947,37 +4254,40 @@
       const grp = byFid[fid] || {};
       out += '<div class="fo-adj-team">' + escapeHtml(grp.franchise_name || fid) + "</div>";
       (grp.items || []).forEach(function (it) {
-        total += safeInt(it.amount, 0);
+        const out_ = it.split === "on_hold" || it.split === "checking";   // listed, but not in the total
+        if (!out_) total += safeInt(it.amount, 0);
         // it.kind distinguishes a drop from a §F RULE 2 missed-nomination
         // fine (worker/src/index.js /api/cap-adjustments/next-season) —
         // both land in this same next-season ledger, and hardcoding "Drop ·"
         // on every row mislabeled the RULE 2 half (Keith 2026-08-16: the
         // Hawks' 2026 miss "should be flowing into '27" — it was, the total
         // already counted it, only the label lied about what it was).
-        const prefix = /rule ?2/i.test(safeStr(it.kind)) ? "RULE 2 · " : "Drop · ";
+        const prefix = it.posted_by_hand ? "" : /rule ?2/i.test(safeStr(it.kind)) ? "RULE 2 · " : "Drop · ";   // a lineup charge names itself
         out += adjRow(prefix + (it.player || it.player_id || "—") +
-          (it.dropped_at_iso ? " (" + String(it.dropped_at_iso).slice(0, 10) + ")" : ""), safeInt(it.amount, 0));
+          (it.dropped_at_iso ? " (" + String(it.dropped_at_iso).slice(0, 10) + ")" : "") + (out_ ? " · " + it.split_label + ", not in the total" : ""), safeInt(it.amount, 0));
       });
     });
     out += '<div class="fo-adj-row fo-adj-total"><span>Total — ' + escapeHtml(String(year)) +
       ' cap</span><span class="num">' + escapeHtml(fmtUSD(total)) + "</span></div>";
+    const left = (ns.leftOut || []).filter(function (r) { return !onlyFid || pad4(r.franchise_id) === onlyFid; });
+    if (left.length) out += '<div class="fo-adj-row"><span>' + escapeHtml(adjLeftText(left)) + "</span><span></span></div>";
     return out;
   }
   function showAdjPopup() {
     const single = STATE.selectedTeamId !== "__all__";
     const teams = single ? STATE.teams.filter(function (t) { return t.fid === STATE.selectedTeamId; }) : STATE.teams;
     const byFid = STATE.adjByFid || {};
-    let inner = "", grand = 0;
+    let inner = "", grand = 0, exact = 0;
     teams.forEach(function (team) {
       const s = team.summary || {};
       const cut = safeInt(s.adj_cut, 0), trade = safeInt(s.adj_trade, 0), other = safeInt(s.adj_other, 0);
       const items = (byFid[team.fid] && byFid[team.fid].items) || [];
-      if (!cut && !trade && !other && !items.length) return;
+      if (!cut && !trade && !other && !items.length) return;   // what is on hold is listed after the total
       // Canon §6: drop penalties round by the per-franchise SUM (nearest $1K,
       // half-up), not per-penalty. Show exact drops, then a single Rounding line.
       const roundedCut = roundToK(cut);
       const roundingDelta = roundedCut - cut;
-      grand += roundedCut + trade + other;
+      grand += roundedCut + trade + other; exact += cut + trade + other;
       inner += '<div class="fo-adj-team">' + escapeHtml(team.name) + "</div>";
       // Itemize the drop penalties (player + amount) from the report; trades/other
       // come from the MFL feed as team totals only.
@@ -3985,7 +4295,7 @@
         // MFL items already cover every category — show them and skip the
         // per-category subtotal lines below (else they'd double-count).
         items.slice().sort(function (a, b) { return (b.amount || 0) - (a.amount || 0); }).forEach(function (it) {
-          inner += adjRow(it.kind + (it.player ? " · " + it.player : ""), it.amount);
+          inner += adjRow(it.kind + (it.player ? " · " + it.player : "") + (it.carried ? " · " + it.carried : ""), it.amount);
         });
       } else {
         if (cut) inner += adjRow("Drop penalties", cut);
@@ -3997,20 +4307,38 @@
         inner += '<div class="fo-adj-row fo-adj-rounding" style="font-style:italic;color:var(--muted);"><span>Rounding (drop penalties → nearest $1K)</span><span class="num">' + escapeHtml(signed) + "</span></div>";
       }
     });
+    // With charges MFL doesn't have, the total is shown as its parts: on MFL, and not on it yet. What is on hold or being
+    // checked is listed after the total, because it isn't in it.
+    const carriedAny = teams.some(function (t) { return t.carriedAny; });
+    const sp = adjSplit(carriedOf(teams, "carriedRows")), listRead = STATE.carriedListRead;
+    let splitRows = "";
+    if (carriedAny) {
+      splitRows = '<div class="fo-adj-year">Where the total stands</div>' +
+        adjRow(listRead ? "On MFL" : "From MFL, not rechecked", exact - sp.not) +
+        adjRow((listRead ? "Not on MFL yet" : "Not sent to MFL yet") + sp.notWhy, sp.not) +
+        (grand !== exact ? adjRow("Rounding", grand - exact) : "");
+    }
+    const held = teams.reduce(function (a, t) { return a.concat((t.carriedHeld || []).map(function (r) { return Object.assign({ team: t.name }, r); })); }, []);
     if (!inner) inner = '<div class="fo-adj-row"><span>No cap adjustments.</span><span></span></div>';
-    else inner += '<div class="fo-adj-row fo-adj-total"><span>Total — ' + escapeHtml(String(SEASON)) + ' cap</span><span class="num">' + escapeHtml(fmtUSD(grand)) + "</span></div>";
+    else inner += splitRows + '<div class="fo-adj-row fo-adj-total"><span>Total — ' + escapeHtml(String(SEASON)) + ' cap</span><span class="num">' + escapeHtml(fmtUSD(grand)) + "</span></div>";
     // The current-season block above is everything MFL holds. Anything canon
     // assigns to NEXT season is shown separately and never folded into that
     // total — a next-season penalty rendered as a current-season line is the
     // exact bug that put $2K of The Long Haulers' August drops on the 2026 cap.
-    inner = '<div class="fo-adj-year">' + escapeHtml(String(SEASON)) + " cap — in MFL now</div>" + inner;
+    inner = '<div class="fo-adj-year">' + escapeHtml(String(SEASON)) + " cap" + (sp.not || !listRead && carriedAny ? "" : " — in MFL now") + "</div>" + inner;
+    if (held.length) inner += '<div class="fo-adj-year">Not in the total, not deducted</div>' + held.map(function (r) {
+      return adjRow((single ? "" : r.team + " · ") + r.kind + (r.player ? " · " + r.player : "") + " · " + r.split_label, r.amount);
+    }).join("");
+    const left = carriedOf(teams, "carriedLeft");
+    if (left.length) inner += '<div class="fo-adj-row"><span>⚠ ' + escapeHtml(adjLeftText(left)) + "</span><span></span></div>";
+    if (STATE.carriedUnread) inner += '<div class="fo-adj-row"><span>⚠ Last season\'s charges couldn\'t be read, so this total may be short.</span><span></span></div>';
     inner += renderNextSeasonAdjBlock(single ? STATE.selectedTeamId : null);
     const overlay = document.createElement("div");
     overlay.className = "fo-adj-overlay";
     overlay.innerHTML = '<div class="fo-adj-popup" role="dialog" aria-label="Cap adjustments">' +
       '<div class="fo-adj-head"><span>Cap Adjustments</span><button type="button" class="fo-adj-close" aria-label="Close">×</button></div>' +
       '<div class="fo-adj-body">' + inner + "</div>" +
-      '<div class="fo-adj-foot">Drop / Trade / Other from MFL’s salaryAdjustments feed. Drop penalties round to the nearest $1K by team total; the rounding true-up posts to MFL at the Auction Cut Deadline. Penalties from drops on or after the FA Auction start belong to the FOLLOWING season and stay off MFL until the rollover.</div></div>';
+      '<div class="fo-adj-foot">' + (sp.not || held.length ? "Rows that say where they stand (like On hold) come from UPS’s own records; the rest come from MFL’s list." : "Drop / Trade / Other from MFL’s salaryAdjustments feed.") + ' Drop penalties round to the nearest $1K by team total; the rounding true-up posts to MFL at the Auction Cut Deadline. Penalties from drops on or after the FA Auction start belong to the FOLLOWING season and stay off MFL until the rollover.</div></div>';
     overlay.addEventListener("click", function (e) {
       if (e.target === overlay || (e.target.classList && e.target.classList.contains("fo-adj-close"))) {
         if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
@@ -4053,6 +4381,7 @@
     STATE.posRankByPid = computePosRankMap();   // league-wide pos ranks for the Pos Rank column
 
     renderContractSummary();
+    renderWindowsLine();
 
     if (summary) {
       summary.textContent = filtered.length === all.length
@@ -4279,7 +4608,11 @@
     const p = findPlayer(STATE.slideoverPid, STATE.slideoverFid);
     if (!p) { body.innerHTML = '<div class="fo-form-note err">Player not found in current data.</div>'; return; }
     switch (STATE.slideoverSubtab) {
-      case "actions":  body.innerHTML = renderActionsTab(p); wireActionsTab(body, p); return;
+      case "actions": {
+        const e = rosterContractEligibility(p);
+        STATE.slideoverWindows = { pid: safeStr(p.id), mym: !!e.mymEligible, ext: !!e.extensionEligible };
+        body.innerHTML = renderActionsTab(p); wireActionsTab(body, p); return;
+      }
       case "bio":      renderBioTab(p); return;
       case "stats":    renderStatsTab(p); return;
       case "gamelog":  renderGameLogTab(p); return;
@@ -5095,8 +5428,8 @@
       // Label is escaped by actionRow() — keep the TEST marker plain text; the
       // rich "dry run" note lives in the (unescaped) help below.
       const testNote = isTestRow ? " — TEST" : "";
-      const dayNote = (elig.mymDaysSinceAcq != null && elig.mymDaysSinceAcq >= 0)
-        ? " Day " + elig.mymDaysSinceAcq + " of 14." : "";
+      const dayNote = elig.mymEligible && elig.mymClosesMs != null
+        ? " <strong" + windowCells(elig.mymClosesMs) + ">Closes " + escapeHtml(contractWindowClose(elig.mymClosesMs, true).text) + ".</strong>" : "";
       const mbtns = [
         `<button class="btn small" data-action="mym" data-total="2">2-Year</button>`,
         `<button class="btn small" data-action="mym" data-total="3">3-Year</button>`
@@ -5115,12 +5448,13 @@
         "RULE-EXT-003: this franchise has already extended this player. Only a different franchise can extend again.",
         `<button class="btn small secondary" disabled>Blocked</button>`));
     } else if (elig.extensionEligible) {
-      const btns = [];
+      const btns = [], extDl = extensionDeadlineForPlayer(p);
       if (has1) btns.push(`<button class="btn small" data-action="extend" data-years="1">+1Y</button>`);
       if (has2) btns.push(`<button class="btn small" data-action="extend" data-years="2">+2Y Flat</button>`);
       if (has2) btns.push(`<button class="btn small" data-action="extend-loaded" data-years="2">+2Y Loaded…</button>`);
       const help = "Extend the contract by 1 or 2 years (§C4). <strong>Loaded</strong> lets you split Y2/Y3 yourself (FL/BL); Y1 stays at current salary."
-        + (synthesized ? " <em>Preview synthesized client-side per §C4.6 escalator.</em>" : "");
+        + (synthesized ? " <em>Preview synthesized client-side per §C4.6 escalator.</em>" : "")
+        + (extDl.date ? " <strong" + windowCells(extDl.date.getTime()) + ">Closes " + escapeHtml(contractWindowClose(extDl.date.getTime(), extensionCloseIsExact(extDl)).text) + ".</strong>" : "");
       rows.push(actionRow("Extension", help, btns.join(" ")));
     }
 
@@ -5421,6 +5755,75 @@
     if (/\b(ww|fcfs|blind|waiver|free agent)\b/.test(acq) && acq.indexOf("auction") === -1) return "WW-MYM";
     return "Veteran-MYM";
   }
+  // Owner MYMs on the owner's own team. Where the worker applies them (worker/src/owner_mym.js, switched on per league by
+  // OWNER_MYM_LEAGUES), this goes through the same server-checked route as the phone (site/m/front_office_mym_owner.js):
+  // the worker decides eligibility (window, 4-per-season count, tag, contract length) and the exact terms, and this page
+  // shows the worker's terms and answer. Returns false when the worker keeps MYMs with the commissioner here, so the
+  // caller uses today's /offer-mym flow (a receipt for the commissioner).
+  async function ownerMymFetch(method, path, query, body) {
+    const qs = Object.keys(query).map(function (k) { return encodeURIComponent(k) + "=" + encodeURIComponent(query[k]); }).join("&");
+    const url = appendViewerSessionQuery(apiUrl(path) + "?" + qs);
+    let r;
+    try {
+      r = await fetch(url, body
+        ? { method: method, credentials: "omit", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+        : { method: method, credentials: "omit", cache: "no-store" });
+    } catch (e) { return { http: 0, body: null }; }
+    const text = await r.text().catch(function () { return ""; });
+    let parsed = null;
+    try { parsed = text ? JSON.parse(text) : null; } catch (e) { parsed = null; }
+    return { http: r.status, body: parsed };
+  }
+  function fmtOwnerMymTerms(t) {
+    return "Per year " + fmtUSD(t.salary_year1) + " (flat) · TCV " + fmtUSD(t.tcv) + " · GTD " + fmtUSD(t.gtd);
+  }
+  // One place shows every answer. An answer that never arrived is never re-sent: the status is read instead.
+  async function showOwnerMymAnswer(p, r, ids) {
+    let st = r && r.status;
+    if (st === "no_answer") {
+      const x = await ownerMymFetch("GET", "/api/contracts/mym-status", Object.assign({ L: LEAGUE_ID, YEAR: SEASON }, ids));
+      const xb = x.body && x.body.status ? x.body : null;
+      if (xb && xb.status === "none") { flashToast("Nothing was recorded, so nothing was sent to MFL. You can try again.", "err"); return; }
+      r = xb ? xb : { status: "unconfirmed", message: "The league couldn't be reached. Don't send it again; check again in a minute." };
+      st = r.status;
+    }
+    if (st === "applied") {
+      flashToast(p.name + ": " + (r.message || "Done. MFL shows the new contract.") + (r.terms && r.terms.status ? " (" + r.terms.status + ")" : ""), "ok");
+      await loadRosterData(); renderRosterTable(); closeSlideover();
+      return;
+    }
+    if (st === "unconfirmed" || st === "sending") {
+      window.alert(r.message || "Sent to MFL and not confirmed yet. Don't send it again; check again in a minute.");
+      closeSlideover();
+      return;
+    }
+    if (r && r.reason === "terms_changed") { flashToast("The terms changed, so nothing was changed. Open the MYM again to see the new terms.", "err"); return; }
+    flashToast((r && r.message) || "Not changed.", "err");
+  }
+  async function submitOwnerMym(p, totalYears) {
+    const base = { L: LEAGUE_ID, YEAR: SEASON };
+    const ids = { franchise_id: pad4(p.fid), player_id: String(p.id || "") };
+    const o = await ownerMymFetch("GET", "/api/contracts/mym-options", Object.assign({}, base, ids));
+    const res = o.body || {};
+    // an older worker (404), no answer, or a league where owner MYMs are off: today's flow
+    if (o.http === 404 || o.http === 0 || res.enabled === false) return false;
+    // a session the worker doesn't treat as this team's owner (e.g. a commissioner login): today's flow, which checks it
+    if (o.http === 403 && res.reason === "own_team_only") return false;
+    if (!res.eligible && res.reason === "needs_commissioner" && !res.run) return false;
+    if (res.run && (res.run.status === "applied" || res.run.status === "unconfirmed" || res.run.status === "sending")) {
+      await showOwnerMymAnswer(p, res.run, ids);
+      return true;
+    }
+    if (o.http !== 200 || !res.ok) { flashToast(res.message || "Couldn't load the MYM options. Nothing was changed.", "err"); return true; }
+    if (!res.eligible) { flashToast(res.detail || "This player can't get a Mid-Year Multi right now.", "warn"); return true; }
+    const opt = (res.options || []).filter(function (x) { return x && x.key === "mym" + totalYears && x.terms; })[0];
+    if (!opt) { flashToast("That MYM length isn't available for this player.", "warn"); return true; }
+    const t = opt.terms;
+    if (!window.confirm("Give " + p.name + " a " + t.years + "-year Mid-Year Multi?\n\n" + t.status + "\n" + fmtOwnerMymTerms(t) + "\n\nThis changes the contract in MFL.")) return true;
+    const a = await ownerMymFetch("POST", "/api/contracts/mym", base, Object.assign({}, ids, { option: opt.key, expected_contract_info: t.contract_info }));
+    await showOwnerMymAnswer(p, a.body && a.body.status ? a.body : { status: "no_answer" }, ids);
+    return true;
+  }
   async function submitMymContract(p, totalYears) {
     const perYear = safeInt(p.salary, 0);
     if (perYear < 1000) { flashToast("MYM needs a base salary ≥ $1,000.", "warn"); return; }
@@ -5439,6 +5842,11 @@
     const elig = rosterContractEligibility(p);
     const forceDry = !!(STATE.mymTest && !elig.mymEligible);
     const dry = (IS_DRY_RUN || forceDry) ? 1 : 0;
+    // An owner on their own team: the worker's server-checked owner MYM where it is switched on (above).
+    const me = STATE.me || {};
+    if (!dry && !me.isAdmin && pad4(me.franchise_id) && pad4(me.franchise_id) === pad4(p.fid)) {
+      if (await submitOwnerMym(p, totalYears)) return;
+    }
     const confirmLines = [(dry ? "[DRY-RUN] " : "") + "Confirm " + totalYears + "-year MYM for " + p.name + "?", "",
       "Sub-type: " + subType, "Per year: " + fmtUSD(perYear) + " (flat — cannot be loaded)",
       "TCV: " + fmtUSD(tcv) + " · GTD: " + fmtUSD(gtd)];
@@ -5639,7 +6047,7 @@
     const currentSalary = Math.max(1000, roundToK(safeInt(p.salary, 0)));
     const defaultY2 = futureAav;
     const defaultY3 = futureAav;
-    const baseYear = safeInt(SEASON, 0) || new Date().getUTCFullYear();
+    const baseYear = safeInt(SEASON, 0);
     const y1S = baseYear, y2S = baseYear + 1, y3S = baseYear + 2;
     const body = $("#fo-slideover-body");
     body.innerHTML = `
@@ -5785,7 +6193,7 @@
     const cl  = safeInt(opt.contractLength || opt.contract_length, 0) || yearNums.length ||
                 (Math.max(0, safeInt(p.years, 0)) + addedY);
     const tcv = safeInt(opt.tcv, 0) || yearNums.reduce(function (s, n) { return s + (yv[n] || 0); }, 0);
-    const baseYear = safeInt(SEASON, 0) || new Date().getUTCFullYear();
+    const baseYear = safeInt(SEASON, 0);
     const schedule = (yearNums.length ? yearNums : [1]).map(function (n) {
       const season = baseYear + (n - 1);
       return '<div class="fo-form-row"><span class="lbl">' + season + (n === 1 ? " (current)" : "") +
@@ -6515,10 +6923,6 @@
     const body = $("#fo-extensions-body");
     const meta = $("#fo-ext-meta");
     if (!body) return;
-    const fmtDt = function (d) {
-      try { return d.toLocaleDateString("en-US", { timeZone: "America/New_York", year: "numeric", month: "short", day: "numeric" }); }
-      catch (_) { return "—"; }
-    };
     let rows = [];
     (STATE.teams || []).forEach(function (t) {
       (t.players || []).forEach(function (p) {
@@ -6526,15 +6930,19 @@
         try { elig = rosterContractEligibility(p); } catch (_) { return; }
         if (!elig || !elig.extensionCandidate) return;
         const dl = extensionDeadlineForPlayer(p);
-        if (dl.days_until != null && dl.days_until < 0) return; // deadline passed — not eligible
+        if (extensionWindowPassed(dl)) return;
+        const close = contractWindowClose(dl.date ? dl.date.getTime() : null, extensionCloseIsExact(dl));
         rows.push({
           pid: safeStr(p.id), fid: safeStr(t.fid),
           name: safeStr(p.name), team: safeStr(t.name) || safeStr(t.fid), pos: safeStr(p.position),
           type: safeStr(p.type), years: safeInt(p.years, 0), salary: safeInt(p.salary, 0),
           deadline_ms: dl.date ? dl.date.getTime() : Infinity,
-          deadline_str: dl.date ? fmtDt(dl.date) : "—",
-          days_until: dl.days_until == null ? Infinity : dl.days_until,
+          deadline_str: close.text, left_str: close.left,
+          days_until: dl.date ? dl.date.getTime() : Infinity, // sorts on the instant, so tonight comes before tomorrow
+          hours_left: close.hoursLeft,
           basis: dl.basis, in_window: dl.in_window,
+          closes_exact: extensionCloseIsExact(dl), opens_ms: !dl.in_window && dl.start ? dl.start.getTime() : null,
+          opens_str: !dl.in_window && dl.start ? contractWindowClose(dl.start.getTime(), true).text : "",
         });
       });
     });
@@ -6569,25 +6977,25 @@
       return '<th data-extsort="' + key + '" style="cursor:pointer;text-align:' + (align || "left") + ';white-space:nowrap;">' + escapeHtml(label) + arrow + "</th>";
     };
     const trs = rows.map(function (r) {
-      const dStr = r.days_until === Infinity ? "—" : r.days_until + "d";
-      const dCol = r.days_until === Infinity ? "var(--muted)" : (r.days_until <= 14 ? "#e67e22" : (r.days_until <= 45 ? "#d4a017" : "#1f8a4c"));
-      return '<tr data-pid="' + escapeHtml(r.pid) + '" data-fid="' + escapeHtml(r.fid) + '" style="cursor:pointer;" title="Open ' + escapeHtml(r.name) + ' — Actions / Extension">' +
+      const dStr = r.left_str;
+      const dCol = r.hours_left === Infinity ? "var(--muted)" : (r.hours_left <= 14 * 24 ? "#e67e22" : (r.hours_left <= 45 * 24 ? "#d4a017" : "#1f8a4c"));
+      return '<tr data-pid="' + escapeHtml(r.pid) + '" data-fid="' + escapeHtml(r.fid) + '"' + windowCells(r.closes_exact ? r.deadline_ms : null, r.opens_ms) + ' style="cursor:pointer;" title="Open ' + escapeHtml(r.name) + ' — Actions / Extension">' +
         "<td>" + escapeHtml(r.name) + "</td>" +
         "<td>" + escapeHtml(r.team) + "</td>" +
         "<td>" + escapeHtml(r.pos) + "</td>" +
         '<td class="small">' + escapeHtml(r.type) + "</td>" +
         '<td style="text-align:center;">' + r.years + "</td>" +
         '<td style="text-align:right;">' + escapeHtml(fmtUSD(r.salary)) + "</td>" +
-        "<td>" + escapeHtml(r.deadline_str) + "</td>" +
-        '<td style="text-align:right;color:' + dCol + ';font-weight:600;">' + dStr + "</td>" +
-        '<td class="small" style="color:var(--muted);">' + escapeHtml(r.basis) + (r.in_window ? "" : " · window not open yet") + "</td>" +
+        '<td class="fo-win-when" style="white-space:nowrap;">' + escapeHtml(r.deadline_str) + "</td>" +
+        '<td class="fo-win-left" style="text-align:right;white-space:nowrap;color:' + dCol + ';font-weight:600;">' + dStr + "</td>" +
+        '<td class="small" style="color:var(--muted);">' + escapeHtml(r.basis) + (r.in_window ? "" : (r.opens_str ? " · opens " + escapeHtml(r.opens_str) : " · window not open yet")) + "</td>" +
         "</tr>";
     }).join("");
     const tableHtml = rows.length
       ? '<div class="fo-table-scroll"><table class="fo-table"><thead><tr>' +
         hdr("name", "Player") + hdr("team", "Team") + hdr("pos", "Pos") + hdr("type", "Type") +
-        hdr("years", "Yrs", "center") + hdr("salary", "Salary", "right") + hdr("deadline_ms", "Deadline") +
-        hdr("days_until", "Days Left", "right") + hdr("basis", "Window / Basis") +
+        hdr("years", "Yrs", "center") + hdr("salary", "Salary", "right") + hdr("deadline_ms", "Closes") +
+        hdr("days_until", "Time Left", "right") + hdr("basis", "Window / Basis") +
         "</tr></thead><tbody>" + trs + "</tbody></table></div>"
       : '<div class="fo-table-loading">No players match the current filter.</div>';
     body.innerHTML = toolbar + tableHtml;
@@ -6614,7 +7022,8 @@
   // opens the slide-over Actions tab, which surfaces the MYM buttons
   // (mymEligible). Also shows this season's submitted MYMs + the 4/team cap,
   // straight from D1 (/admin/contract-submissions — the single source of truth).
-  async function renderMymTab() {
+  // redraw = the page clock: same submissions as the last read, so a page left open never re-reads the server for them.
+  async function renderMymTab(redraw) {
     const body = $("#fo-mym-body");
     const meta = $("#fo-mym-meta");
     if (!body) return;
@@ -6624,17 +7033,22 @@
       (t.players || []).forEach(function (p) {
         let e; try { e = rosterContractEligibility(p); } catch (_) { return; }
         if (!e || !e.mymEligible) return;
+        if (typeof e.mymClosesMs === "number" && e.mymClosesMs < Date.now()) return;
         elig.push({ pid: safeStr(p.id), fid: safeStr(t.fid), name: safeStr(p.name),
           team: safeStr(t.name) || safeStr(t.fid), pos: safeStr(p.position),
-          salary: safeInt(p.salary, 0), days: e.mymDaysSinceAcq });
+          salary: safeInt(p.salary, 0), closesMs: e.mymClosesMs == null ? Infinity : e.mymClosesMs });
       });
     });
+    elig.sort(function (a, b) { return a.closesMs === b.closesMs ? a.team.localeCompare(b.team) : a.closesMs - b.closesMs; }); // closing soonest first
     // This season's submitted MYMs from D1 (kind === "mym"), for the usage cap.
-    let subs = [];
-    try {
-      const data = await fetchJSON(apiUrl("/admin/contract-submissions") + "?L=" + encodeURIComponent(LEAGUE_ID) + "&YEAR=" + encodeURIComponent(SEASON));
-      subs = ((data && data.submissions) || []).filter(function (s) { return s.kind === "mym"; });
-    } catch (_) {}
+    let subs = redraw === true && STATE.mymSubs ? STATE.mymSubs : [];
+    if (!(redraw === true && STATE.mymSubs)) {
+      try {
+        const data = await fetchJSON(apiUrl("/admin/contract-submissions") + "?L=" + encodeURIComponent(LEAGUE_ID) + "&YEAR=" + encodeURIComponent(SEASON));
+        subs = ((data && data.submissions) || []).filter(function (s) { return s.kind === "mym"; });
+        STATE.mymSubs = subs;
+      } catch (_) {}
+    }
     const nameByFid = {};
     (STATE.teams || []).forEach(function (t) { nameByFid[pad4(t.fid)] = t.name; });
     const usage = {};
@@ -6642,12 +7056,14 @@
     if (meta) meta.textContent = elig.length + " eligible now · " + subs.length + " MYM" + (subs.length === 1 ? "" : "s") + " this season · " + SEASON;
     const eligHtml = elig.length
       ? '<div class="fo-table-scroll"><table class="fo-table"><thead><tr>' +
-        '<th>Player</th><th>Team</th><th>Pos</th><th style="text-align:right;">Salary</th><th style="text-align:right;">MYM Day</th><th></th>' +
+        '<th>Player</th><th>Team</th><th>Pos</th><th style="text-align:right;">Salary</th><th>Closes</th><th style="text-align:right;">Time Left</th><th></th>' +
         "</tr></thead><tbody>" + elig.map(function (r) {
-          return '<tr data-pid="' + escapeHtml(r.pid) + '" data-fid="' + escapeHtml(r.fid) + '" style="cursor:pointer;" title="Open Actions / MYM">' +
+          const close = contractWindowClose(r.closesMs, true);
+          return '<tr data-pid="' + escapeHtml(r.pid) + '" data-fid="' + escapeHtml(r.fid) + '"' + windowCells(r.closesMs) + ' style="cursor:pointer;" title="Open Actions / MYM">' +
             "<td>" + escapeHtml(r.name) + "</td><td>" + escapeHtml(r.team) + "</td><td>" + escapeHtml(r.pos) + "</td>" +
             '<td style="text-align:right;">' + escapeHtml(fmtUSD(r.salary)) + "</td>" +
-            '<td style="text-align:right;font-weight:600;color:' + (r.days != null && r.days <= 14 ? "#1f8a4c" : "#e67e22") + ';">' + (r.days != null ? r.days + " / 14" : "—") + "</td>" +
+            '<td class="fo-win-when" style="white-space:nowrap;">' + escapeHtml(close.text) + "</td>" +
+            '<td class="fo-win-left" style="text-align:right;white-space:nowrap;font-weight:600;color:' + (close.hoursLeft <= 48 ? "#e67e22" : "#1f8a4c") + ';">' + close.left + "</td>" +
             '<td class="small" style="color:var(--muted);">click → MYM</td></tr>';
         }).join("") + "</tbody></table></div>"
       : '<div class="fo-table-loading">No players are in an active MYM window right now (in-season WW/FCFS pickups, days 1–14). A MYM converts a pickup to a flat 2- or 3-year deal at the same salary (§C3).' +
@@ -7226,6 +7642,9 @@
     const bodyRows = rows.map(function (r) {
       const overC = r.totalCap > CAP_CEILING;
       const underF = r.totalCap < CAP_FLOOR && !f.pos && !f.type && !f.years && !f.status;
+      const room = f.pos && f.pos !== "ALL" || f.type || f.years || f.status ? { say: false } : capRoomOf([STATE.teams.find(function (t) { return t.fid === r.fid; })]);
+      const roomHtml = room.say ? '<div class="small" style="color:var(--muted);font-weight:400;white-space:normal;min-width:150px;">' +
+        ["Effective Cap Room: " + (room.effective == null ? "not available" : money(room.effective))].concat(room.lines).map(escapeHtml).join("<br>") + "</div>" : "";
       const capCls = overC ? "fo-cap-over" : underF ? "fo-cap-under" : "";
       const dropCls  = r.dropPen   > 0 ? "fo-cap-pen"   : "";
       const tradeCls = r.tradeSal != 0 ? (r.tradeSal > 0 ? "fo-cap-trade" : "fo-cap-trade-credit") : "";
@@ -7249,7 +7668,7 @@
           <td class="num">${fmtUSD(r.totalSalary)}</td>
           <td class="num ${dropCls}">${r.dropPen > 0 ? fmtUSD(r.dropPen) : "—"}</td>
           <td class="num ${tradeCls}">${tradeCell}</td>
-          <td class="num ${capCls}"><strong>${fmtUSD(r.totalCap)}</strong></td>
+          <td class="num ${capCls}"><strong>${fmtUSD(r.totalCap)}</strong>${roomHtml}</td>
           <td class="num ${capCls}">${r.pct}%</td>
           <td class="num">${fmtUSD(r.totalAAV)}</td>
           <td class="num">${fmtUSD(r.totalTCV)}</td>
@@ -7998,6 +8417,8 @@
     // stays visible rather than getting buried inside one number.
     const noteCy = [];
     if (adjTotal) noteCy.push((adjTotal > 0 ? "+" : "−") + fmtUSD(Math.abs(adjTotal)) + " adj");
+    const carriedText = anyFilter ? "" : carriedNote([team]).trim();
+    if (carriedText) noteCy.push(carriedText.replace(/^· /, ""));
     if (previewDropPen && !penNextSeason) noteCy.push("+" + fmtUSD(previewDropPen) + " previewed drop");
     const noteNy = [];
     // "ledgered adjustment", not "drop pen" — nsAdj is a sum across whatever
@@ -8006,6 +8427,9 @@
     // team whose only next-season money is a RULE 2 fine (no drop at all)
     // would have read this note backwards.
     if (nsAdj) noteNy.push("+" + fmtUSD(nsAdj) + " ledgered adjustment (D1, not yet in MFL)");
+    const nsHeld = (!anyFilter && nsLedger && nsLedger.ok && nsLedger.byFid && nsLedger.byFid[team.fid] && nsLedger.byFid[team.fid].items || [])
+      .reduce(function (a, it) { return a + (it.split === "on_hold" || it.split === "checking" ? safeInt(it.amount, 0) : 0); }, 0);
+    if (nsHeld) noteNy.push("· " + fmtUSD(nsHeld) + " on hold, not deducted");
     if (nsUnresolved) noteNy.push("⚠ next-season ledger unavailable — total may be understated");
     if (previewDropPen && penNextSeason) noteNy.push("+" + fmtUSD(previewDropPen) + " previewed drop (§D1)");
     const totalsNote = function (parts, rawSalary, title) {
@@ -8013,6 +8437,13 @@
         ? `<span class="fo-cap-totals-note" title="${escapeHtml(title)}">${fmtUSD(rawSalary)} salary ${parts.join(" · ")}</span>`
         : "";
     };
+    // Cap room, only when UPS knows of a charge MFL's figure doesn't have. Projected = Effective after this plan's previews.
+    const room = anyFilter ? { say: false } : capRoomOf([team]);
+    const planning = Object.keys(STATE.capPreviews || {}).some(function (k) { return STATE.capPreviews[k] && k.split(":")[1] === team.fid; });
+    const roomFig = function (n) { return n == null ? "not available" : money(n); };
+    const roomLine = !room.say ? "" : '<p class="fo-cap-room small" style="margin:6px 0 0;color:var(--text);">' +
+      [(planning ? "Projected Cap Room: " + roomFig(room.effective == null ? null : CAP_CEILING - adjustedCy) : ""), "Effective Cap Room: " + roomFig(room.effective)]
+        .concat(room.lines).filter(Boolean).map(escapeHtml).join("<br>") + "</p>";
     // Projected-tag-value badge (Keith 2026-08-04: link tag cost from a Cap
     // Planning row into the fixed Tag Calc Breakdown table). Needs the SAME
     // tag data the Tag tab uses — loaded lazily here too, non-blocking, so a
@@ -8031,11 +8462,11 @@
         💡 Click <strong>Ext1 / Ext2 / MYAC2 / MYAC3 / MYAC2-L / MYAC3-L / Drop / Promote / Restr</strong> on any row to preview the impact on team totals (toggle off by clicking again). <strong>MYAC2 / MYAC3</strong> are flat (even-split) auction contracts. <strong>MYAC2-L / MYAC3-L</strong> open an inline editor for a <em>loaded</em> auction contract — the same TCV split front- or back-loaded, so ${yr0} moves too. <strong>Restr</strong> opens an inline editor to re-slot the same contract total across the remaining years. Either editor moves the year totals above as you type — this screen is <strong>planning only</strong> and never writes to MFL; apply a contract on the <strong>Contracts</strong> tab. Taxi players show here too (Promote to preview activating them). Row click opens the slide-over. Click any column header to sort.
       </p>
       <div class="fo-cap-totals">
-        <div><span class="lbl">${yr0} cap</span><span class="val">${fmtUSD(adjustedCy)}</span>${totalsNote(noteCy, totals.cy, "Cap adjustments (drop pen · traded $ · other) from MFL's salaryAdjustments feed, plus any previewed-drop dead cap landing this season. Planning only — not written to MFL.")}</div>
+        <div><span class="lbl">${yr0} cap</span><span class="val">${fmtUSD(adjustedCy)}</span>${totalsNote(noteCy, totals.cy, "Cap adjustments (drop pen · traded $ · other) from MFL's salaryAdjustments feed" + ((team.carriedRows || []).length ? ", last season's charges that aren't on it yet" : "") + ", plus any previewed-drop dead cap landing this season. Planning only — not written to MFL.")}</div>
         <div><span class="lbl">${yr0 + 1}</span><span class="val">${fmtUSD(adjustedNy)}</span>${totalsNote(noteNy, totals.ny, "§D1 — a cut previewed from the auction start through end of season lands on the FOLLOWING season's cap, not this one. Real, already-booked drops and §F RULE 2 missed-nomination fines that land in that window are pulled from D1's next-season ledger — canon §6 — since they're ledger-only until the rollover and won't show in MFL's own feed until then. Planning only — not written to MFL.")}</div>
         <div><span class="lbl">${yr0 + 2}</span><span class="val">${fmtUSD(totals.ny2)}</span></div>
       </div>
-      ${renderCapRosterCounters(team)}
+      ${roomLine}${roomLine ? "\n      " : ""}${renderCapRosterCounters(team)}
       ${renderCapScenarioBar(team)}
       ${filteredNote ? `<div style="margin:6px 0 0;">${filteredNote}</div>` : ""}
       <table class="fo-table">
@@ -9358,13 +9789,37 @@
   // and surfaces it as authoritative. tag_base_bid is the tier bid
   // (AAV-ranked); tag_salary in the JSON is the (possibly bugged)
   // precomputed final, which we do NOT use as an input.
+  // EXACT TAG-PRICE ARITHMETIC (Keith 2026-12-09). `x * 1.1` is inexact in binary
+  // floating point (50000 * 1.1 = 55000.00000000001), so Math.ceil pushed an
+  // exact $55,000 up to $56,000. Integers only here. These two functions are
+  // byte-identical in site/m/front_office_tag_submit.js, site/rosters/
+  // roster_workbench.js and site/rosters/v2/front_office.js, and the Python
+  // originals are tag_bump_floor / tag_tier_base_bid in build_tag_tracking.py;
+  // tests/tag_price_exact_parity.test.mjs holds all of them to a Fraction
+  // reference. Edit one, edit all.
+  //   tagBumpFloor(aav)          -> ceil(aav * 1.10 to the next $1,000)
+  //   tagTierBaseBid(sum, count) -> ceil((sum / count) to the next $1,000)
+  function tagBumpFloor(aav) {
+    var a = Math.floor(Number(aav));
+    if (!(a > 0)) return 0;
+    var n = a * 11 + 9999;
+    return ((n - (n % 10000)) / 10000) * 1000;
+  }
+  function tagTierBaseBid(sum, count) {
+    var s = Math.floor(Number(sum));
+    var c = Math.floor(Number(count));
+    if (!(c > 0) || !(s > 0)) return 0;
+    var d = c * 1000;
+    var n = s + d - 1;
+    return ((n - (n % d)) / d) * 1000;
+  }
   function effectiveTagSalaryForRow(r) {
     const baseBid = safeInt(r && r.tag_base_bid, 0);
     const aavFloor = Math.max(
       safeInt(r && r.prior_aav_week1, 0),
       safeInt(r && r.aav, 0)
     );
-    const bumpFloor = aavFloor > 0 ? Math.ceil((aavFloor * 1.1) / 1000) * 1000 : 0;
+    const bumpFloor = tagBumpFloor(aavFloor);
     return Math.max(baseBid, bumpFloor);
   }
   // Canonical tag floor annotation — the ONE spelling all writers emit.
@@ -9715,7 +10170,7 @@
       // AAV Floor column — the value feeding the 1.10 floor. AAV only;
       // current/prior salary are intentionally ignored per canon.
       // Tooltip shows the breakdown.
-      const floorTip = `deadline-snapshot aav=${fmtUSD(r.prior_aav_week1)} × 1.10 → ${fmtUSD(Math.ceil((r.floor_base * 1.10) / 1000) * 1000)} (current aav ${fmtUSD(r.aav)} is not used — canon §C8-A)`;
+      const floorTip = `deadline-snapshot aav=${fmtUSD(r.prior_aav_week1)} × 1.10 → ${fmtUSD(tagBumpFloor(r.floor_base))} (current aav ${fmtUSD(r.aav)} is not used — canon §C8-A)`;
       const priorCol = r.floor_base > 0
         ? `<span class="fo-tt" data-tip="${escapeHtml(floorTip)}">${fmtUSD(r.floor_base)}</span>`
         : "—";
@@ -9850,7 +10305,7 @@
         const sum = band.reduce(function (s, pl) { return s + pl.aav; }, 0);
         // ROUND UP to $1K, not to nearest. This is the third implementation of
         // the tier-band average, and it was the only one rounding to nearest:
-        //   build_tag_tracking.py  avg_values()             -> round_up_1000 (ceil)
+        //   build_tag_tracking.py  avg_values()             -> tag_tier_base_bid (exact ceil)
         //   roster_workbench.js    projectedTagCalcBreakdown -> Math.ceil
         //   front_office.js        (here)                    -> Math.round  <-- odd one out
         // The Python path is the one that actually STAMPS contracts, so an
@@ -9861,7 +10316,7 @@
         // "rounded up to $1K" is also the convention canon states throughout,
         // and round-up reproduces the published 2025 tier table better than
         // round-to-nearest does.
-        const bid = band.length ? Math.ceil(sum / band.length / 1000) * 1000 : 0;
+        const bid = tagTierBaseBid(sum, band.length);
         return { tier: t.tier, label: t.label, rank_min: lo, rank_max: hi, base_bid: bid, players: band };
       }) };
     });
@@ -10455,6 +10910,94 @@
     }
     return escapeHtml((r.misc && r.misc.reason) || r.description || "—");
   }
+  // A list's rows added up by whether MFL has them. The server says which (`split`); a row it didn't mark is MFL's own.
+  function adjSplit(rows) {
+    const out = { on: 0, not: 0, hold: 0, checking: 0, notWhy: "", holdWhy: "", checkingWhy: "" }, why = { not: {}, hold: {}, checking: {} };
+    rows.forEach(function (r) {
+      const k = !r.split || r.split === "on_mfl" ? "on" : r.split === "checking" ? "checking" : r.split === "on_hold" ? "hold" : "not", amt = safeInt(r.amount, 0);
+      out[k] += amt;
+      if (k !== "on") why[k][r.split_label] = (why[k][r.split_label] || 0) + amt;
+    });
+    ["not", "hold", "checking"].forEach(function (k) {
+      const names = Object.keys(why[k]);
+      if (names.length && !(k === "hold" && names.join() === "On hold")) out[k + "Why"] = " (" + names.map(function (n) { return names.length > 1 ? n + " " + money(why[k][n]) : n; }).join(", ") + ")";
+    });
+    return out;
+  }
+  // What a total leaves out, grouped by the server's reason.
+  function adjLeftText(left) {
+    const by = {};
+    left.forEach(function (r) { (by[r.why] = by[r.why] || []).push(r); });
+    return "Not in the total: " + Object.keys(by).map(function (why) {
+      const xs = by[why], known = xs.every(function (r) { return r.amount != null; });
+      return xs.length + " charge" + (xs.length === 1 ? "" : "s") + " (" + (known ? money(xs.reduce(function (a, r) { return a + safeInt(r.amount, 0); }, 0)) + ", " : "") + why + ")";
+    }).join(", ");
+  }
+  function adjSplitText(rows, info) {
+    const sp = adjSplit(rows), total = sp.on + sp.not;   // on hold and being checked are not in it
+    return [
+      info.list_read === false ? "On MFL: couldn't be read" : info.list_read || sp.on ? "On MFL " + money(sp.on) : "",
+      (info.list_read === false ? "Not sent to MFL yet " : "Not on MFL yet ") + money(sp.not) + sp.notWhy,
+      info.list_read === false ? "Total not known" : "Total " + money(total),
+      sp.hold ? "On hold, not deducted " + money(sp.hold) + sp.holdWhy : "",
+      sp.checking ? "Being checked, not deducted " + money(sp.checking) + sp.checkingWhy : "",
+    ].filter(Boolean).join(" · ");
+  }
+  // Cap charges that aren't settled: sent and not confirmed, refused by MFL, or possibly on MFL already. Commissioner only: the
+  // worker proves it (GET /admin/salary-adjustments/unresolved), and for anyone else this asks for nothing and shows nothing.
+  // It is read each time the tab opens. If it can't be read it says so; "none" is only ever the worker's own complete answer.
+  const UNRESOLVED_SOURCE = { cuts: "cut penalties", fines: "nomination fines", rounding: "rounding", by_hand: "rows entered by hand", trades: "trade money", active_season: "the active MFL season", posted_cuts: "cuts already recorded as posted", posted_fines: "fines already recorded as posted", everything: "UPS's records" };
+  function unresolvedWhen(iso) {
+    const d = new Date(iso);
+    return Number.isFinite(d.getTime()) ? d.toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) + " ET" : "time not on record";
+  }
+  function unresolvedHtml(got) {
+    const box = function (color, text) { return '<p class="fo-unresolved-note" style="margin:6px 0;color:' + color + ';">' + escapeHtml(text) + "</p>"; };
+    const head = '<div class="fo-card-head"><h2>👑 Unresolved charges</h2><span class="small" style="color:var(--muted);">Only the commissioner sees this. Every season and team, whatever the filters below say.</span></div>';
+    if (got.loading) return head + box("var(--muted)", "Checking…");
+    if (got.status === 401 || got.status === 403) return head + box("var(--warn)", "Not shown: MFL didn't confirm this sign-in as the commissioner.");
+    const d = got.data, items = d && Array.isArray(d.items) && Array.isArray(d.errors) && Array.isArray(d.lists_unread) ? d.items : null;
+    if (!items) return head + box("var(--warn)", "⚠ Unresolved charges couldn't be read, so there may be some. Open this tab again to retry.");
+    const warn = [];
+    if (d.errors.length) warn.push("Couldn't read " + d.errors.map(function (e) { return UNRESOLVED_SOURCE[e] || e; }).join(", ") + ", so there may be more.");
+    if (d.lists_unread.length) warn.push("MFL's " + d.lists_unread.join(" and ") + " list couldn't be read, so every open charge is shown. Rows typed in by hand and charges recorded as posted can't be checked.");
+    const checked = Array.isArray(d.posted_checked) ? d.posted_checked : [];
+    if ((!d.ok || !checked.length) && !warn.length) warn.push("This list may not be complete.");
+    const nameByFid = {};
+    (((STATE.saladjData || {}).franchises) || []).forEach(function (x) { nameByFid[pad4(x.franchise_id)] = x.franchise_name; });
+    (STATE.teams || []).forEach(function (x) { nameByFid[pad4(x.fid)] = x.name; });
+    const team = function (fid) { return nameByFid[fid] || (fid ? "Team " + fid : "Team not on record"); };
+    const amt = function (n) { return n == null ? "amount not known" : (n > 0 ? "+" : "") + money(n); };
+    const cards = items.map(function (x) {
+      const color = x.state === "sending_now" ? "var(--muted)" : "var(--warn)";
+      const what = [x.kind_label, x.kind === "trade" ? "with " + team(x.other_franchise_id) + (x.traded_at_unix ? ", " + saladjEtDate(x.traded_at_unix) : "") : x.label].filter(Boolean).join(": ");
+      return '<div class="fo-unresolved" style="border:1px solid var(--border);border-left:3px solid ' + color + ';border-radius:6px;padding:8px 10px;color:var(--text);font-size:12px;overflow-wrap:anywhere;">' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;font-weight:600;"><span>' + escapeHtml(team(x.franchise_id)) + '</span><span style="white-space:nowrap;">' + escapeHtml(amt(x.amount)) + "</span></div>" +
+        "<div>" + escapeHtml(what) + "</div>" +
+        '<div style="color:var(--muted);">' + escapeHtml(x.season + " cap" + (x.recorded_season ? ", from " + x.recorded_season : "") + " · " + (x.sent_at ? "Sent " + unresolvedWhen(x.sent_at) : "Not sent")) + "</div>" +
+        '<div style="color:' + color + ';font-weight:600;margin-top:4px;">' + escapeHtml(x.state_label) + "</div>" +
+        "<div>" + escapeHtml(x.note + (x.amount_now !== undefined && !x.voided ? " The charge is now " + (x.amount_now == null ? "not priced" : money(x.amount_now)) + "." : "")) + "</div>" +
+        '<div style="color:var(--muted);">' + escapeHtml(x.cap_room) + "</div></div>";
+    }).join("");
+    return head + warn.map(function (w) { return box("var(--warn)", "⚠ " + w); }).join("") +
+      (items.length ? box("var(--text)", items.length + " unresolved. Nothing is sent from here.") + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:8px;">' + cards + "</div>"
+        : warn.length ? "" : box("var(--ok)", "✓ None. Nothing UPS sent is waiting for an answer from MFL, and no " + checked.join(" or ") + " cut or fine recorded as posted is missing from MFL's list.")) +
+      '<p class="fo-row-hint" style="margin-top:10px;">Checked ' + escapeHtml(unresolvedWhen(got.at)) + ".</p>";
+  }
+  async function renderUnresolvedCharges() {
+    const box = $("#fo-saladj-open");
+    if (!box) return;
+    if (!(STATE.me && STATE.me.isAdmin)) { box.innerHTML = ""; return; }
+    const wrap = function (h) { box.innerHTML = '<div class="fo-card">' + h + "</div>"; };
+    wrap(unresolvedHtml({ loading: true }));
+    let got = { status: 0, data: null };
+    try {
+      const r = await fetch(appendViewerSessionQuery(apiUrl("/admin/salary-adjustments/unresolved") + "?L=" + encodeURIComponent(LEAGUE_ID)), { credentials: "omit", cache: "no-store" });
+      got = { status: r.status, data: r.ok ? await r.json() : null };
+    } catch (e) { got = { status: 0, data: null }; }
+    got.at = new Date().toISOString();
+    wrap(unresolvedHtml(got));
+  }
   async function renderSalaryAdjustmentsTab() {
     const body = $("#fo-saladj-body");
     if (!body) return;
@@ -10499,13 +11042,13 @@
       SALADJ_TYPE_ORDER.map(function (k) { return opt(k, SALADJ_TYPE_LABEL[k], f.type === k); }).join("") + "</select>";
     const yearSel = '<select id="fo-saladj-year" style="' + sel + '">' +
       years.slice().sort(function (a, b) { return safeInt(b.season, 0) - safeInt(a.season, 0); }).map(function (y) {
-        const lbl = y.source === "mfl_salary_adjustments" ? y.season + " · posted on MFL" : y.season + " · booked for next season";
+        const lbl = y.source === "mfl_salary_adjustments" ? y.season + " · " + (y.list_label || "posted on MFL") : y.season + " · booked for next season";
         return opt(String(y.season), lbl, String(y.season) === f.year);
       }).join("") + "</select>";
     const clr = (f.team || f.type) ? ' <button type="button" id="fo-saladj-clear" class="btn small secondary">Clear</button>' : "";
 
     const sum = function (list, type) {
-      return list.reduce(function (a, r) { return a + (!type || r.type === type ? safeInt(r.amount, 0) : 0); }, 0);
+      return list.reduce(function (a, r) { return a + ((!type || r.type === type) && r.split !== "on_hold" && r.split !== "checking" ? safeInt(r.amount, 0) : 0); }, 0);
     };
     const signed = function (n) { return (n > 0 ? "+" : "") + money(n); };
     const amtStyle = function (n) { return n < 0 ? "color:var(--ok);" : "color:var(--text);"; };
@@ -10528,14 +11071,19 @@
         escapeHtml(teamName(fid)) + ' <span style="' + amtStyle(sum(list)) + 'margin-left:6px;">' + escapeHtml(signed(sum(list))) + "</span>" +
         ' <span class="small" style="color:var(--muted);font-weight:400;margin-left:8px;">' + escapeHtml(list.length + " adjustment" + (list.length === 1 ? "" : "s") + (split ? " · " + split : "")) + "</span></td></tr>";
       const trs = list.map(function (r) {
-        const flag = r.in_mfl === false ? ' <span class="small" style="color:var(--muted);">ledger</span>' : "";
+        // Where a charge carried from one season to the next stands. The server decides the state and its words.
+        const check = !!r.state_exception || r.state_reason === "outcome_unknown";
+        const flag = r.state
+          ? '<br><span class="small" style="color:' + (check ? "var(--warn)" : "var(--muted)") + ';">' + escapeHtml((check ? "⚠ " : "") + r.state_label) + "</span>"
+          : r.in_mfl === false ? ' <span class="small" style="color:var(--muted);">ledger</span>' : "";
+        const stateNote = check && r.state_note ? '<div style="color:var(--warn);white-space:normal;">' + escapeHtml(r.state_note) + "</div>" : "";
         const tc = SALADJ_TYPE_COLOR[r.type] || "var(--text)";
         return '<tr data-saladj-id="' + escapeHtml(r.id) + '" style="cursor:default;">' +
           '<td style="white-space:nowrap;vertical-align:top;color:var(--text);font-size:11px;">' + escapeHtml(saladjEtDate(r.assessed_unix || r.assessed_iso)) + "</td>" +
           '<td style="white-space:nowrap;vertical-align:top;color:var(--text);"><span style="display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid ' + tc + ";color:" + tc + ';font-size:11px;font-weight:600;">' +
             escapeHtml(r.type_label || SALADJ_TYPE_LABEL[r.type] || r.type) + "</span>" + flag + "</td>" +
           '<td style="white-space:nowrap;vertical-align:top;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;' + amtStyle(r.amount) + '">' + escapeHtml(signed(safeInt(r.amount, 0))) + "</td>" +
-          '<td style="vertical-align:top;color:var(--text);font-size:11px;">' + saladjDetailHtml(r) + "</td></tr>";
+          '<td style="vertical-align:top;color:var(--text);font-size:11px;">' + saladjDetailHtml(r) + stateNote + "</td></tr>";
       }).join("");
       return head + trs;
     }).join("");
@@ -10545,8 +11093,14 @@
       ? '<p class="fo-row-hint" style="color:var(--warn);">⚠️ ' + escapeHtml(yr.error === "auction_start_unresolved"
           ? "The FA Auction start could not be resolved, so next-season penalties cannot be identified."
           : "MFL's salaryAdjustments export could not be read.") + "</p>"
-      : '<p class="fo-row-hint">💡 ' + escapeHtml(yr.note || "") +
+      : yr.split ? "" : '<p class="fo-row-hint">💡 ' + escapeHtml(yr.note || "") +
         " Amounts are MFL's dollars: a + adds to the team's cap, a − is relief. Assessed = when the adjustment was posted (or, next season, booked).</p>";
+    // A year with charges carried between seasons: what is on MFL, what isn't, and what is left out.
+    const left = ((yr.split && yr.split.left_out) || []).filter(function (r) { return (!f.team || r.franchise_id === f.team) && (!f.type || r.type === f.type); });
+    const splitNote = !yr.split ? "" :
+      '<p class="fo-saladj-split" style="margin:4px 0;color:var(--text);font-weight:600;">' + escapeHtml(adjSplitText(rows, yr.split)) + "</p>" +
+      (left.length ? '<p class="fo-saladj-left" style="margin:4px 0;color:var(--warn);">⚠ ' + escapeHtml(adjLeftText(left)) + "</p>" : "") +
+      '<p class="fo-row-hint">💡 ' + escapeHtml(yr.note || "") + "</p>";
     let review = "";
     const unsettled = (data.review && data.review.unsettled_traded_salary) || [];
     if (STATE.me && STATE.me.isAdmin && unsettled.length && String(yr.season) === String(data.season)) {
@@ -10568,14 +11122,21 @@
             u.posted.franchise_name + " " + signedAmt(u.posted.amount) + " posted; " + u.pending.franchise_name + " " + signedAmt(u.pending.amount) + " pending");
         }).join("; ") + ".</p>";
     }
+    // The half the commissioner waived: a record for the commish, not something left to do.
+    const waived = (data.review && data.review.waived_traded_salary) || [];
+    if (STATE.me && STATE.me.isAdmin && waived.length && String(yr.season) === String(data.season)) {
+      review += '<p class="fo-row-hint" style="color:var(--muted);">👑 Commish: ' + waived.map(function (u) {
+        return escapeHtml(money(u.waived.amount) + " of traded salary for " + u.waived.franchise_name + " (" + saladjEtDate(u.traded_at_iso) + " trade with " + u.posted.franchise_name + ") was waived by commissioner ruling on " + saladjEtDate(u.waived_on + "T17:00:00Z"));
+      }).join("; ") + ".</p>";
+    }
 
     body.innerHTML =
       '<div class="fo-card-head"><h2>Salary Adjustments</h2><span class="small" style="color:var(--muted);">Every cap adjustment by team — traded salary, dropped players, misc.</span></div>' +
       '<div style="display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap;"><span class="small" style="color:var(--muted);">Filter</span>' +
         yearSel + teamSel + typeSel + clr +
         '<span class="small" style="color:var(--muted);margin-left:auto;">' + escapeHtml(rows.length + (rows.length === all.length ? "" : " of " + all.length) +
-          " adjustments · " + f.year + " total " + signed(sum(rows)) + " (" + totals + ")") + "</span></div>" +
-      yearNote + review +
+          " adjustments · " + f.year + (yr.split && yr.split.list_read === false ? " total not known" : " total " + signed(sum(rows)) + " (" + totals + ")")) + "</span></div>" +
+      yearNote + splitNote + review +
       '<div class="fo-table-scroll"><table class="fo-table fo-saladj-table" style="color:var(--text);"><thead><tr>' +
         '<th style="white-space:nowrap;">Assessed</th><th>Type</th><th style="text-align:right;">Amount</th><th>Details</th>' +
         "</tr></thead><tbody>" + (groups || '<tr><td colspan="4" class="fo-table-empty">No salary adjustments match.</td></tr>') + "</tbody></table></div>";

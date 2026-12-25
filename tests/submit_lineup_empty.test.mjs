@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 
 const SRC = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "worker", "src", "index.js"), "utf8");
-const at = SRC.indexOf('path === "/api/submit-lineup" && request.method === "POST"'), block = SRC.slice(at, at + 9000);
+const at = SRC.indexOf('path === "/api/submit-lineup" && request.method === "POST"'), block = SRC.slice(at, SRC.indexOf("async function pickOtbGifUrl", at));   // the whole route
 
 test("submit-lineup: the starters list is required, an empty one is allowed and posted as STARTERS=", () => {
   t.ok(at > 0);
