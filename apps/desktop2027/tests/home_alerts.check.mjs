@@ -16,8 +16,9 @@ import {setLive} from '../src/components/kit/act.js';
 import {clearLeagueClock,syncLeagueClock} from '../src/live/league_clock.js';
 import {onPage,read} from './lib/planner_page.mjs';
 import {unsetLine} from '../src/components/home/home_more.js';
-import {LEAGUE_LINKS,MFL_PAGES} from '../src/data/league_links.js';
-import {LEAGUE} from '../src/data/league_now.js';
+import {spawnSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import {LEAGUE_LINKS,MFL_PAGES,MFL} from '../src/data/league_links.js';
 const ME='0008',OTHER='0003',ids=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0')),ms=t=>Date.parse(t);
 const row=(season,key,start,time=null,basis='set')=>({season,key,basis:start?basis:'unset',start,end:null,time});
 /** 2026 finished, and 2027 as it stands: the preseason deadlines and the trade deadline have no date yet. */
@@ -176,9 +177,20 @@ test('dates nobody set: two by name and the rest as a count that opens the Calen
  const says=list=>onPage(()=>read([unsetLine(list)]).replace(/\s+/g,' ').trim());
  assert.equal(says(['A','B','C','D','E']),'No date set yet: A, B and 3 more in the Calendar.');assert.equal(says(['A','B']),'No date set yet: A and B.');assert.equal(says(['A']),'No date set yet: A.');assert.equal(unsetLine([]),null);
 });
-test('every league address follows the season of the league data, and Classic MFL says only what is certain',()=>{
- for(const l of [LEAGUE_LINKS.lite,LEAGUE_LINKS.classic,LEAGUE_LINKS.site,...Object.values(MFL_PAGES)])assert.match(l.href,new RegExp('^https://www48\\.myfantasyleague\\.com/'+(LEAGUE?.season??2026)+'/'),l.label);
- assert.match(LEAGUE_LINKS.lite.href,/\?ups_barebones=1$/);assert.doesNotMatch(LEAGUE_LINKS.classic.href,/barebones/,'an "Open MFL" button on another page never changes someone’s MFL setting');
+test('every league address takes its season from the league data, 2026 or 2027, and its host and league number from one place',()=>{
+ const pages={lite:'home/74598?ups_barebones=1',classic:'home/74598',site:'home/74598',lineup:'lineup?L=74598',addDrop:'add_drop?L=74598',trades:'home/74598?MODULE=MESSAGE6=N',auction:'options?L=74598&O=43',scoring:'ajax_ls?L=74598',standings:'standings?L=74598',rosters:'options?L=74598&O=07',moves:'options?L=74598&O=03',news:'news_articles?L=74598&P=*',calendar:'options?L=74598&O=123',board:'options?L=74598&O=28',polls:'options?L=74598&O=69',franchise:'options?L=74598&O=01',reports:'all_reports?L=74598'};
+ const {discord,mobile,...home}=LEAGUE_LINKS,all={...home,...MFL_PAGES};assert.deepEqual(Object.keys(all),Object.keys(pages));
+ for(const season of [2026,2027]){
+  // a page of its own for each season, reading league data of that season
+  const run=spawnSync(process.execPath,['--input-type=module','-e',`import {registerHooks} from 'node:module';
+registerHooks({load:(url,c,next)=>url.endsWith('/data/standings_local.js')?{format:'module',shortCircuit:true,source:'export const LOCAL_STANDINGS={season:${season}};'}:next(url,c)});
+const l=await import(${JSON.stringify(new URL('../src/data/league_links.js',import.meta.url).href)}),n=await import(${JSON.stringify(new URL('../src/data/league_now.js',import.meta.url).href)});
+const read=()=>[...Object.values({...l.LEAGUE_LINKS,...l.MFL_PAGES}).filter(p=>p.at).map(p=>p.href),l.leaguePlayerNews('16207')];const first=read();n.setLeague({season:${season+1}});console.log(JSON.stringify([first,read()]));`],{encoding:'utf8'});
+  assert.equal(run.status,0,run.stderr);const want=y=>[...Object.values(pages),'news_articles?L=74598&PLAYERS=16207'].map(p=>MFL+'/'+y+'/'+p),[first,later]=JSON.parse(run.stdout);
+  assert.deepEqual(first,want(season));assert.deepEqual(later,want(season+1),'the links move when the data does, without a reload');
+ }
+ const src=readFileSync(new URL('../src/data/league_links.js',import.meta.url),'utf8');assert.equal(src.split('myfantasyleague.com').length,2,'the host is written once');assert.doesNotMatch(src,/74598/);assert.doesNotMatch(src,/\/20\d\d\//);
+ assert.doesNotMatch(LEAGUE_LINKS.classic.href,/barebones/,'an "Open MFL" button on another page never changes someone’s MFL setting');
 });
 test('header markers: only what holds now, for the owner’s own team, and gone once it passes',()=>{
  const on=(t,o)=>leagueMarkers(league(t,o),ME),playing=(t,readAt,n=1)=>league(t,{over:{liveWeek:{week:16,readAt:ms(readAt),teams:[{franchiseId:OTHER,playing:n},{franchiseId:'0001',playing:3}]}}});

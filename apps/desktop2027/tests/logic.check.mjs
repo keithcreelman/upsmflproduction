@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import { APP, srcFiles, read, rel } from './lib/files.mjs';
 import * as tier from '../src/core/tier.js';
 import { CLICKABLE_LINKS } from '../scripts/lib/dist_manifest.mjs';
+import { PICTURE_HOSTS } from '../scripts/lib/dist_config.mjs';
+import { MFL } from '../src/data/league_links.js';
 import { installNetGuard, NETWORK_ALLOWLIST } from '../src/core/net_guard.js';
 import { LABELS, BANNED_WORDS, labelText } from '../src/components/label/label.js';
 import { MARKERS } from '../src/components/marker/marker.js';
@@ -50,9 +52,8 @@ test('network guard: no request of any kind is allowed; the cross-origin allowli
   assert.equal(refused.length, 8);
 });
 test('no source file names an outside host or an MFL/Cloudflare/Discord address, except the links a person can click and the player pictures, listed one by one (GC-17)', () => {
-  const LINKS = CLICKABLE_LINKS['js/data/league_links.js']; assert.equal(LINKS.length, 26);   // Lite Mode and Discord (R01 N8, shell boards 1 and 8), 9, plus the 14 MFL pages for jobs still done there and MFL's news about one player
-  assert.ok(LINKS.slice(2, 17).every((u) => /^https:\/\/www48\.myfantasyleague\.com\/\$\{season\}\//.test(u)));   // the season comes from the league data, never written in
-  assert.doesNotMatch(LINKS.join(' '), /myfantasyleague\.com\/20\d\d\//);
+  const LINKS = CLICKABLE_LINKS['js/data/league_links.js']; assert.equal(LINKS.length, 8);   // the league's MFL host once, Mobile 2.0, Discord, three pages about a player and two kinds of picture
+  assert.deepEqual(LINKS.filter((u) => /myfantasyleague/.test(u)), [MFL]); assert.ok(PICTURE_HOSTS.includes(MFL), 'the picture list names the same host');
   const bad = [];
   for (const f of srcFiles('.js')) for (const m of read(f).matchAll(/https?:\/\/[^\s'"`)]+/g)) if (!/^https?:\/\/(www\.w3\.org)/.test(m[0]) && !(rel(f) === 'src/data/league_links.js' && LINKS.includes(m[0]))) bad.push(`${rel(f)}: ${m[0]}`);
   assert.deepEqual(bad, []);
