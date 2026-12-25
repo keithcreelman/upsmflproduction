@@ -8,9 +8,15 @@ import {overlay} from '../src/live/overlay.js';
 import {weekModel} from '../src/components/game_day/week_model.js';
 import {contextOf,lineupAttention} from '../src/components/game_day/lineup_state.js';
 const ME='0008',ids=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0'));
-const league=({active=30,starters=STARTERS,calendar=[],over={}}={})=>({season:2026,throughWeek:14,snapshotDate:'2026-12-22',rows:ids.map(franchiseId=>({franchiseId})),matchups:[],
+/** The league's own dates for the two seasons, all set. Whether a check applies now comes from these, so a copy without them can't say. */
+const dated=(season,key,start,time=null,basis='set')=>({season,key,basis,start,end:null,time});
+const DATES=[dated(2026,'freeAgentAuction','2026-07-25'),dated(2026,'contractDeadline','2026-09-06','23:59'),dated(2026,'tradeDeadline','2026-11-25','20:00'),dated(2026,'finals','2026-12-31'),
+ dated(2027,'tagDeadline','2027-05-27'),dated(2027,'rookieDraft','2027-05-30'),dated(2027,'expiredRookieAuction','2027-05-31','06:00'),dated(2027,'cutDeadline','2027-07-29','12:00'),dated(2027,'freeAgentAuction','2027-07-31','12:00'),dated(2027,'contractDeadline','2027-09-05'),
+ dated(2027,'mymDeadline','2027-09-23'),dated(2027,'extensionDeadline','2027-10-07'),dated(2027,'tradeDeadline','2027-11-23','12:00')];
+const NOW=Date.parse('2026-12-22T17:00:00Z');
+const league=({active=30,starters=STARTERS,calendar=DATES,over={}}={})=>({season:2026,throughWeek:14,snapshotDate:'2026-12-22',rows:ids.map(franchiseId=>({franchiseId})),matchups:[],
  postseason:{currentWeek:16,completed:[],upcoming:[]},rosters:{week:16,rows:Array.from({length:active},(_,i)=>({playerId:String(i+1),franchiseId:ME,rosterStatus:'ROSTER',name:'Player '+(i+1),position:'WR',nflTeam:'BUF'}))},
- injuries:{snapshotDate:'2026-12-22',rows:[]},calendar:{snapshotDate:'2026-12-22',rows:calendar},live:{teams:1},notUpdated:{},
+ injuries:{snapshotDate:'2026-12-22',rows:[]},calendar:{snapshotDate:'2026-12-22',rows:calendar},live:{teams:NOW},notUpdated:{},
  liveLineups:{week:16,readAt:1,rows:[{franchiseId:ME,starters:Array.from({length:starters},(_,i)=>String(i+1))}]},...over});
 const state=(v,key)=>v.checks.find(c=>c.key===key).state;
 test('a full lineup and a legal roster: nothing required, and every check says it ran',()=>{
@@ -58,15 +64,16 @@ test('a lineup or roster that wasn’t read just now is a failed check, never cl
   const v=leagueAlerts(league({over}),ME);assert.equal(state(v,'lineup'),'failed');assert.equal(v.clear,false);assert.equal(leagueCount(v).state,'unchecked');assert.match(leagueCount(v).label,/couldn’t run$/);assert.ok(!v.required.some(a=>/lineup/.test(a.key)));
  }
  const v=leagueAlerts(league({active:31,over:{notUpdated:{teams:'not read'}}}),ME);assert.equal(state(v,'roster'),'failed');assert.deepEqual(v.required,[]);
- assert.equal(state(leagueAlerts(league({over:{calendar:undefined}}),ME),'deadlines'),'failed');
+ assert.equal(state(leagueAlerts(league({over:{calendar:undefined}}),ME),'contracts'),'failed');
 });
 test('once the season is final the weekly checks no longer apply, and that isn’t a failure',()=>{
- const s=league({active:35,starters:3});s.postseason={currentWeek:17,finalThrough:17,completed:[],upcoming:[]};
+ const s=league({active:35,starters:3});s.postseason={currentWeek:17,finalThrough:17,completed:[],upcoming:[]};s.live.teams=Date.parse('2027-01-10T17:00:00Z');s.calendar.snapshotDate='2027-01-10';
  const v=leagueAlerts(s,ME);assert.deepEqual([state(v,'lineup'),state(v,'roster')],['off','off']);assert.deepEqual([v.required,v.failed],[[],[]]);
 });
-test('a set date, or one expected by league rule and marked so, is listed within a week; it is never counted',()=>{
- const row=(key,start,basis='set')=>({season:2027,key,basis,start,end:null,time:null});
- const v=leagueAlerts(league({calendar:[row('tagDeadline','2026-12-29'),row('contractDeadline','2026-12-30'),row('mymDeadline','2026-12-24','rule'),row('extensionDeadline',null,'unset'),row('tradeDeadline','2026-12-21'),row('rookieDraft','2026-12-23')]}),ME);
- assert.deepEqual(v.deadlines.map(d=>[d.key,d.left,d.expected]).sort(),[['mymDeadline:2026-12-24',2,true],['tagDeadline:2026-12-29',7,false]]);assert.deepEqual(v.required,[]);assert.equal(leagueCount(v).n,0);
+test('a set date, or one expected by league rule and marked so, is listed within 72 hours; it is never counted',()=>{
+ const at=(key,start,time=null,basis='set')=>dated(2027,key,start,time,basis),rest=DATES.filter(r=>r.season===2026);
+ const v=leagueAlerts(league({calendar:[...rest,at('tagDeadline','2026-12-25'),at('cutDeadline','2026-12-24','12:00'),at('contractDeadline','2026-12-26'),at('mymDeadline','2026-12-24',null,'rule'),at('extensionDeadline',null,null,'unset'),at('tradeDeadline','2026-12-21')]}),ME);
+ // Dec 22 at noon ET: Dec 25 at midnight is 60 hours away, Dec 26 is 84
+ assert.deepEqual(v.deadlines.map(d=>[d.key,d.left,d.expected]).sort(),[['cutDeadline:2026-12-24',2,false],['mymDeadline:2026-12-24',2,true],['tagDeadline:2026-12-25',3,false]]);assert.deepEqual(v.required,[]);assert.equal(leagueCount(v).n,0);
 });
 test('nobody signed in: no count at all',()=>assert.deepEqual(leagueCount(null),{state:'none',n:0,label:'Alerts'}));

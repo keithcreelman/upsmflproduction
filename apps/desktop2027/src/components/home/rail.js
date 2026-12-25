@@ -29,7 +29,7 @@ const ROUND=n=>n+(['th','st','nd','rd'][n%10>3||Math.floor(n/10)===1?0:n%10]);
 /** Next draft's picks this team holds, by round: "2 × 1st, 3rd (rounds 1 to 5)", naming the rounds the list covers. null when the inventory isn't here. */
 export function draftCapital(snapshot,id,year){
  const mine=snapshot.draft?.inventory?.filter(p=>p.year===year);if(!mine?.length)return null;
- const last=Math.max(...mine.map(p=>p.round)),rounds=new Map();for(const p of mine.filter(p=>p.holderFranchiseId===id))rounds.set(p.round,(rounds.get(p.round)??0)+1);
+ const last=Math.max(...mine.map(p=>p.round)),rounds=new Map();for(const p of mine.filter(p=>p.holderFranchiseId===id))rounds.set(p.round,rounds.has(p.round)?rounds.get(p.round)+1:1);
  return ([...rounds].sort((a,b)=>a[0]-b[0]).map(([r,n])=>(n>1?n+' × ':'')+ROUND(r)).join(', ')||'No picks')+' (rounds 1 to '+last+')';
 }
 /** "29 of 30"; before the Free Agent Auction there is no roster limit (canon G4), and then no limit is shown. */

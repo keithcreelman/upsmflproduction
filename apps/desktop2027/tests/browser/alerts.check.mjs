@@ -24,7 +24,7 @@ const own = (L) => L.teams[ME].filter((p) => p.status === 'ROSTER').map((p) => p
 const legal = (L) => { const who = L.teams[ME].find((p) => p.status === 'ROSTER'), spare = Object.entries(L.teams).filter(([id]) => id !== ME).flatMap(([, list]) => list); while (own(L).length < 28) { const p = spare.pop(); for (const list of Object.values(L.teams)) if (list.includes(p)) list.splice(list.indexOf(p), 1); L.teams[ME].push({ ...who, id: p.id }); } L.starters = own(L).slice(0, START); };
 const cases = {
   'nothing to do': async (b) => {
-    for (const theme of THEMES) { const a = await visit(b, { change: legal, theme }); assert.match(await a.home(), /✓ No actions required/); assert.equal(await a.button.getAttribute('aria-label'), 'Alerts, no actions required'); assert.deepEqual(await runAxe(a.page, tools.axeSource), []); await a.end(); }
+    for (const theme of THEMES) { const a = await visit(b, { change: legal, theme }); await a.page.getByText('✓ No alerts').first().waitFor(); /* no date falls in the next 72 hours, so there is no update either */ assert.equal(await a.button.getAttribute('aria-label'), 'Alerts, no actions required'); assert.deepEqual(await runAxe(a.page, tools.axeSource), []); await a.end(); }
   },
   'two empty spots: counted once, the same in the header, the menu and Home, with a way to fix it': async (b) => {
     for (const theme of THEMES) {

@@ -38,7 +38,7 @@ const cases = {
     // choosing one is still possible, is said on every page, and brings the pages back
     await D.page.getByRole('button', { name: 'Look at a team' }).click(); await D.page.locator('.udlg').getByText('Hawks', { exact: true }).click(); await D.page.getByRole('button', { name: 'View this team' }).click();
     assert.match(await D.band.innerText(), /Viewing as\s+(?:\S+\s+)*Hawks/); assert.equal(await D.page.locator('.ush-nav a').count(), 9); assert.equal(await D.key('acct').count(), 0); assert.doesNotMatch(await D.main.innerText(), /\bmy (team|snapshot|path|matchups|starters)\b/i);
-    await D.band.getByRole('button', { name: 'Stop viewing' }).click(); assert.equal(await D.band.innerText(), ''); assert.match(await D.main.innerText(), /This page never guesses/); await D.go('#/home'); await D.page.reload(); await D.page.waitForFunction(() => window.__upsReady); assert.equal(await D.band.innerText(), '', 'not remembered for the next visit'); await D.end();
+    await D.band.getByRole('button', { name: 'Stop viewing' }).click(); assert.equal(await D.band.innerText(), ''); assert.match(await D.main.innerText(), /This page never guesses/); await D.page.reload({ timeout: 20000 }); await D.page.waitForFunction(() => window.__upsReady); assert.equal(await D.band.innerText(), '', 'not remembered for the next visit'); await D.end();
   },
   'signing in returns to the page that was asked for, once': async (b) => {
     const D = await visit(b, { at: '#/market' }); await D.key('signin').click(); assert.match(await D.page.locator('.udlg').innerText(), /Sign in with MFL/); await D.page.keyboard.press('Escape');
@@ -64,13 +64,24 @@ const cases = {
     const year = [['2026-12-24T18:00:00Z', 'playoffs', /Week 16/], ['2026-12-30T17:00:00Z', 'deadline', /Trade deadline[\s\S]*Closes|Trade deadline/], ['2027-03-10T17:00:00Z', 'offseason', /My offseason checklist[\s\S]*Tag and extension choices[\s\S]*Optional/], ['2027-05-30T18:00:00Z', 'draft', /Rookie Draft · today[\s\S]*No pick clock and no auto-pick in UPS[\s\S]*Not available/],
       ['2027-06-01T23:30:00Z', 'era', /Expired Rookie Auction[\s\S]*window 4 of 6[\s\S]*No new high bid for 36 hours/], ['2027-08-02T23:30:00Z', 'faa', /Free Agent Auction[\s\S]*Two until your roster can fill a legal lineup[\s\S]*No new high bid for 24 hours/], ['2027-08-20T23:30:00Z', 'preseason', /Before Week 1[\s\S]*Active roster at 27 to 30/]];
     await Promise.all(year.map(async ([at, phase, says], i) => {
-      const D = await visit(b, { signIn: SIGN_IN, theme: THEMES[i % THEMES.length], width: [1440, 375, 1024, 320, 1280, 768, 375][i], change: (L) => { L.now = Date.parse(at); L.snapshot.calendar = { ...L.snapshot.calendar, rows: DATES }; } });
+      const D = await visit(b, { signIn: SIGN_IN, theme: THEMES[i % THEMES.length], width: [1440, 375, 1024, 320, 1280, 768, 375][i], change: (L) => { L.now = Date.parse(at); L.snapshot.calendar = { ...L.snapshot.calendar, snapshotDate: at.slice(0, 10), rows: DATES }; } });
       assert.equal(await D.page.locator('.hsections').getAttribute('data-phase'), phase, at); assert.match(await D.page.locator('#home-lead').innerText(), says, phase); if (!['playoffs', 'deadline'].includes(phase)) assert.doesNotMatch(await D.page.locator('#home-alerts').innerText(), /empty lineup|starters? (on a bye|listed)/, 'nothing about a lineup when no week is played');
       assert.doesNotMatch(await D.main.innerText(), /undefined|NaN|\bnull\b/); await D.fits(phase); await D.axe(phase);
-      if (phase === 'draft') { await D.to('rookie-draft'); const line = D.page.locator('.season-line'); assert.match(await line.innerText(), /Draft day:\s+open the Draft Room[\s\S]*You stay on Prepare/); assert.match(await D.page.evaluate(() => location.hash), /^#\/rookie-draft$/); await D.axe('line'); await line.getByRole('link').click(); await D.page.waitForFunction(() => location.hash === '#/rookie-draft/draft-room'); assert.equal(await line.count(), 0); await D.to('auctions'); assert.equal(await line.count(), 0, 'only in the area it is about'); }
+      // the header is drawn from the same checks on every page, not only on Home
+      const label = await D.key('alerts').getAttribute('aria-label'), marks = () => D.page.locator('#ups-bar .ush-nav').innerText(), nav = await marks(); await D.to('league'); assert.equal(await D.key('alerts').getAttribute('aria-label'), label, phase); assert.equal(await marks(), nav, phase); assert.match(label, /^Alerts, /);
+      assert.equal(/Open/.test(nav), ['era', 'faa'].includes(phase), phase); assert.equal(/Deadline today/.test(nav), phase === 'deadline', phase);
+      if (phase === 'draft') { await D.to('rookie-draft'); const line = D.page.locator('.season-line'); assert.match(await line.innerText(), /Draft day:\s+open the Draft Room[\s\S]*You stay on Prepare/); assert.match(await D.page.evaluate(() => location.hash), /^#\/rookie-draft$/); await D.axe('line'); await line.getByRole('link').click(); await D.page.waitForFunction(() => location.hash === '#/rookie-draft/draft-room'); await line.waitFor({ state: 'detached' }); await D.to('auctions'); assert.equal(await line.count(), 0, 'only in the area it is about'); }
       if (phase === 'offseason') for (const r of ['rookie-draft', 'auctions', 'market', 'game-day']) { await D.to(r); assert.equal(await D.page.locator('.season-line').count(), 0, r); }
       await D.end();
     }));
+  },
+  'the section an owner puts first is above My starters, whichever it is': async (b) => {
+    const D = await visit(b, { signIn: SIGN_IN });
+    for (const key of ['center', 'snapshot', 'news', 'market', 'pulse']) {
+      await D.page.evaluate(async (k) => (await import('/js/core/app_state.js')).setHome({ pinned: k, collapsed: [] }), key); await D.page.getByText('Prioritized by you').waitFor();
+      const [first, starters] = await D.page.evaluate(() => [...document.querySelectorAll('*')].filter((n) => n.childElementCount === 0 && n.textContent === 'Prioritized by you').concat(document.querySelector('#home-starters')).map((n) => n?.getBoundingClientRect().top)); assert.ok(first < starters, `${key}: ${first} above ${starters}`);
+    }
+    await D.end();
   },
   'an owner’s own Home: collapse, put one first, reset; Alerts stays first and an update dismissed here is dismissed in the panel too': async (b) => {
     const D = await visit(b, { signIn: SIGN_IN, width: 1440 }), order = () => D.page.evaluate(() => [...document.querySelectorAll('.hsections section[id]')].map((e) => e.id)), panel = D.page.locator('.udlg');

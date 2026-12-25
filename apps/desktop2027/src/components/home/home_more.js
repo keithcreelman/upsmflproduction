@@ -5,8 +5,8 @@ import {icon} from '../icons.js';
 import {plural,dateTimeLabel} from '../../format/index.js';
 import {openPlayerProfile} from '../player/profile.js';
 import {playerIndex,playerName} from '../../data/player_index.js';
-import {whenLabel} from '../standings/calendar_verified.js';
-import {daysAhead,dayName,OPENS} from '../../data/league_days.js';
+import {EVENT_NAMES,whenLabel} from '../standings/calendar_verified.js';
+import {daysAhead,dayName,OPENS,unsetDates} from '../../data/league_days.js';
 import {searchIssues} from '../standings/center_front.js';
 import {latestIssue} from '../standings/center_verified.js';
 import {hasArticle,issueHref} from '../standings/center_reader.js';
@@ -21,13 +21,13 @@ const DAY=86400000,days=(from,to)=>Math.round((Date.parse(to)-Date.parse(from))/
 export const daysLeft=n=>n===0?'Today':n===1?'Tomorrow':'In '+n+' days';
 /** The next dates, soonest first, each with the days left counted from today (Eastern). An auction already under way says so. */
 export function upcoming(calendar,count=4){
- const today=todayOr(calendar.snapshotDate),{next,unset}=daysAhead(calendar);
- return {rows:next.slice(0,count).map(r=>({key:r.key,name:dayName(r),when:whenLabel(r),expected:r.basis==='rule',left:days(today,r.start),text:r.start<today?'Under way':daysLeft(days(today,r.start))})),unset:unset.map(dayName)};
+ const today=todayOr(calendar.snapshotDate),{next}=daysAhead(calendar);
+ return {rows:next.slice(0,count).map(r=>({key:r.key,name:dayName(r),when:whenLabel(r),expected:r.basis==='rule',left:days(today,r.start),text:r.start<today?'Under way':daysLeft(days(today,r.start))})),unset:unsetDates(calendar,today).map(u=>u.season+' '+EVENT_NAMES[u.key])};
 }
 export function ComingUp(calendar){
  if(!calendar)return h('p',null,'The league calendar isn’t available.');
  const {rows,unset}=upcoming(calendar);
- return [rows.length?h('ul',{class:'ulist h-dates'},rows.map(r=>h('li',null,h('span',null,h('b',null,r.name),h('small',null,r.when+(r.expected?' · Expected by league rule':''))),h('span',{class:'h-left'+(r.left<=7?' is-soon':'')},r.text)))):h('p',null,'No league date is set.'),
+ return [rows.length?h('ul',{class:'ulist h-dates'},rows.map(r=>h('li',null,h('span',null,h('b',null,r.name),h('small',null,r.when+(r.expected?' · Expected by league rule':''))),h('span',{class:'h-left'+(r.left<=7?' is-soon':'')},r.text)))):h('p',null,calendar.rows.some(r=>r.start)?'Every date in this copy has passed.':'No league date is set.'),
   unset.length?h('p',{class:'muted cap'},'No date set yet: '+unset.join(', ')+'.'):null];
 }
 /** Your starters: this week's as they score, or the newest finished week's. {week, live, final, rows:[{id, points, state}]}; null points stay null. */

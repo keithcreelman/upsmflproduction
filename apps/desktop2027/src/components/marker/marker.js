@@ -9,5 +9,8 @@ export function Marker({ kind, text, label, onSurface = false }) {
   if (!MARKERS[kind]) throw new Error(`Marker: unknown kind ${kind}`);
   return h('span', { class: `mk mk-${kind}${onSurface ? ' on-surface' : ''}`, 'aria-label': label || null }, ' ', text || MARKERS[kind]);
 }
+/** A destination's marker is a kind, or {kind, note} when the same word needs telling apart: "Deadline today for trading expired rookies" isn't the trade deadline. */
+export const kindOf = (m) => m.kind ?? m;
+export const markerSays = (m) => MARKERS[kindOf(m)] + (m.note ? ` ${m.note}` : '');
 /** The spoken name of a destination that carries markers: "Market, Deadline today". */
-export const destinationLabel = (name, kinds) => (kinds && kinds.length ? `${name}, ${kinds.map((k) => MARKERS[k]).join(', ')}` : name);
+export const destinationLabel = (name, marks) => (marks && marks.length ? `${name}, ${marks.map(markerSays).join(', ')}` : name);

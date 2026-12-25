@@ -2,7 +2,7 @@ import { LEAGUE as LOCAL_STANDINGS } from '../data/league_now.js';
 import {MyPlayers,leadFacts} from '../components/home/home_more.js';
 import {homeFacts,MyPath} from '../components/home/home_league.js';
 import {HomeAlerts} from '../components/home/alert_list.js';
-import {Strip,Matchups,TradeDeadline,Champion,SeasonOver,DraftDay,AuctionNow,OffseasonList,BeforeWeekOne} from '../components/home/season_view.js';
+import {Strip,Matchups,TradeDeadline,Champion,SeasonOver,DraftDay,AuctionNow,OffseasonList, NoCalendar,BeforeWeekOne} from '../components/home/season_view.js';
 import {Snapshot,TeamNews,Market} from '../components/home/rail.js';
 import {PulseRows} from '../components/home/pulse.js';
 import {Section,openEditHome} from '../components/home/sections.js';
@@ -106,6 +106,7 @@ function seasonSpotlight(snapshot, facts, id, phase) {
   if (phase.id === 'era' || phase.id === 'faa') return [AuctionNow(snapshot, facts, id, phase)];
   if (phase.id === 'champion') return [Champion(phase), SeasonOver(snapshot, facts, id)];
   if (phase.id === 'preseason') return [BeforeWeekOne(snapshot, facts, id, phase)];
+  if (phase.id === 'unknown') return [NoCalendar(phase)];
   if (phase.id === 'offseason') return [OffseasonList(snapshot, facts, id, phase)];
   return games();
 }

@@ -4,13 +4,13 @@
 import {h} from '../../lib/dom.js';
 import {FranchiseCell} from '../cell/cell.js';
 import {icon} from '../icons.js';
-import {timeLabel} from '../../format/index.js';
+import {timeLabel,plural} from '../../format/index.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {playerIndex} from '../../data/player_index.js';
 import {capRoom} from '../../data/cap_room.js';
 import {session} from '../kit/act.js';
 import {currentWeek,seasonRows,pathOf,bracketGames,picksDecided,firstRoundHolder,weekName,lineupsOf,allGames,has,otherTeam,pointsOf,resultOf} from '../league/season_model.js';
-import {playingNow} from '../../data/alerts_league.js';
+import {playingNow,STARTERS} from '../../data/alerts_league.js';
 
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('arrow-right'));
 const name=id=>franchiseById(id)?.name??'Not available';
@@ -28,13 +28,15 @@ export function homeFacts(snapshot,id){
  let last=null;
  for(let w=week;w>0&&!last;w--)last=lineupsOf(snapshot,w).find(l=>l.franchiseId===id)??null;   // the newest recorded lineup
  const now=snapshot.liveLineups?.week===week?snapshot.liveLineups.rows.find(l=>l.franchiseId===id)??null:null;   // this week's lineup, when it was read live
- const playing=playingNow(snapshot),waiting=!now&&Boolean(snapshot.live?.teams),starters=now?new Set(now.starters):waiting?null:last?new Set(last.players.filter(p=>p.status==='starter').map(p=>p.playerId)):null;
+ const playing=playingNow(snapshot),waiting=!now&&Boolean(snapshot.live?.teams),read=snapshot.liveLineups?.week===week&&!snapshot.notUpdated?.lineups&&snapshot.liveLineups.rows.length>0,starters=now?new Set(now.starters):waiting?null:last?new Set(last.players.filter(p=>p.status==='starter').map(p=>p.playerId)):null;
  const hurt=snapshot.injuries&&mine?mine.filter(p=>p.injury):null;
  const contracts=snapshot.contracts?.rows.filter(r=>r.franchiseId===id)??null;
  const game=path?.games.find(g=>g.week===week)??null;
  return {week,row,mine:isMine(id),seed:seasonRows(snapshot).find(r=>r.franchiseId===id)?.seed??null,path,game,
   games:allGames(snapshot).filter(g=>g.week===week&&has(g,id)),
-  starterWeek:now||waiting?week:last?.week??null,noLineup:waiting,playing,hurtStarters:playing&&hurt&&starters?hurt.filter(p=>starters.has(p.id)):null,hurt,
+  starterWeek:now||waiting?week:last?.week??null,noLineup:waiting,
+  // MFL gave other teams' lineups and none for this one: nobody has set it. short: how many of the 18 spots are open in the one that is set
+  notSet:waiting&&read,short:now?Math.max(0,STARTERS-now.starters.length):null,playing,hurtStarters:playing&&hurt&&starters?hurt.filter(p=>starters.has(p.id)):null,hurt,
   active:mine?mine.filter(p=>p.rosterStatus==='ROSTER').length:null,
   expiring:contracts&&contracts.every(r=>Number.isInteger(r.endSeason))?contracts.filter(r=>r.endSeason===snapshot.season).length:null,
   cap:capRoom({snapshot,franchiseId:id,season:snapshot.season}),capNext:capRoom({snapshot,franchiseId:id,season:snapshot.season+1}),
@@ -45,10 +47,17 @@ export function homeFacts(snapshot,id){
 
 /** This week's score as it stands, or null when the team hasn't started or nothing live was read. */
 export const liveTeam=(snapshot,week,id)=>(snapshot.liveWeek?.week===week&&snapshot.liveWeek.teams.find(t=>t.franchiseId===id))||null;
+/** What to say when a team's lineup for the week isn't complete: every team's is public on MFL. null: complete, or it couldn't be read (never said to be empty). */
+export function lineupGap(snapshot,week,id){
+ const L=snapshot.liveLineups;if(L?.week!==week||snapshot.notUpdated?.lineups||!L.rows.length)return null;
+ const line=L.rows.find(l=>l.franchiseId===id),n=line?.starters.length;return !n?'No lineup set yet':n<STARTERS?plural(STARTERS-n,'starter')+' missing':null;
+}
+const gapsOf=(g,snapshot)=>g.slots.map(s=>[s.franchiseId,s.franchiseId&&lineupGap(snapshot,g.week,s.franchiseId)]).filter(([,t])=>t);
 const slotLine=(s,id,won)=>h('li',{class:(s.franchiseId===id?'is-mine ':'')+(won?'is-won':'')},h('span',{class:'num hseed'},s.seed??''),s.franchiseId?team(s.franchiseId):h('span',{class:'muted'},s.pending),
  s.points==null?null:h('span',{class:'num hscore'},points(s.points)));
 const box=(g,id,label,now,snapshot)=>h('div',{class:'hpath-game'+(now?' is-now':'')+(g.status==='final'?'':' is-open')},h('div',{class:'hpath-h'},label),h('ul',null,g.slots.map(s=>slotLine(now&&s.points==null&&s.franchiseId?{...s,points:liveTeam(snapshot,g.week,s.franchiseId)?.points??null}:s,id,s.result==='W'))),
-  now&&g.status!=='final'&&g.slots.some(s=>liveTeam(snapshot,g.week,s.franchiseId)?.started)?h('p',{class:'muted cap'},'Live · as of '+timeLabel(snapshot.liveWeek.readAt)):null);
+  now&&g.status!=='final'&&g.slots.some(s=>liveTeam(snapshot,g.week,s.franchiseId)?.started)?h('p',{class:'muted cap'},'Live · as of '+timeLabel(snapshot.liveWeek.readAt)):null,
+  now&&g.status!=='final'?gapsOf(g,snapshot).map(([x,t])=>h('p',{class:'muted cap'},name(x)+': '+t)):null);
 /** Who a Round 1 winner would meet, when the bracket rule already says: seed 1 plays the lowest seed left, seed 2 the other. null while it depends on the other game. */
 export function nextRival(side,game,id){
  const seed=x=>side.seeds.indexOf(x)+1,other=bracketGames(side).find(g=>['g1','g2'].includes(g.id)&&g.id!==game.id),me=seed(id),won=other.status==='final'?other.slots.filter(s=>s.result==='W'):other.slots,low=won.map(s=>me>seed(s.franchiseId));

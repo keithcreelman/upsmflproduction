@@ -71,7 +71,7 @@
   /* One section put first by the owner: it goes under the spotlight, in the main column. */
   .home-page.is-league .hsections.has-first { grid-template-areas: "alerts snapshot" "spotlight snapshot" "first snapshot" "center snapshot" "pulse snapshot" "starters snapshot"; grid-template-rows: auto auto auto auto auto 1fr; }
   .home-page.is-league .hsections.has-first.h-editorial-first { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "first snapshot" "pulse snapshot" "starters snapshot"; }
-  .home-page.is-league .hsections.has-first > .hsec.is-first { grid-area: first; }
+  .home-page.is-league .hsections.has-first > :is(#home-center,#home-snapshot,#home-news,#home-market,#home-pulse).is-first { grid-area: first; }
   .home-page.is-league .hsections.has-first:has(> #home-center.is-first) { grid-template-areas: "alerts snapshot" "spotlight snapshot" "first snapshot" "pulse snapshot" "starters snapshot"; grid-template-rows: auto auto auto auto 1fr; }
   .home-page.is-league .hsections.has-first:has(> #home-pulse.is-first) { grid-template-areas: "alerts snapshot" "spotlight snapshot" "first snapshot" "center snapshot" "starters snapshot"; grid-template-rows: auto auto auto auto 1fr; }
   .home-page.is-league .hsections.has-first.h-editorial-first:has(> #home-pulse.is-first) { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "first snapshot" "starters snapshot"; }

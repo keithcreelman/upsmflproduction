@@ -38,7 +38,7 @@ export function auctionNow(row,now){
 }
 /**
  * phaseOf(snapshot, now) -> {id, now, today, week, row?, auction?, champion?, next}
- *  id: 'draft' | 'era' | 'faa' | 'deadline' | 'regular' | 'playoffs' | 'champion' | 'offseason' | 'preseason'
+ *  id: 'draft' | 'era' | 'faa' | 'deadline' | 'regular' | 'playoffs' | 'champion' | 'offseason' | 'preseason' | 'unknown' (today is past the calendar's last date)
  *  An event on today's date comes before the season around it. next: the league date still to come.
  */
 export function phaseOf(snapshot,now){
@@ -46,6 +46,8 @@ export function phaseOf(snapshot,now){
  const next=[...rows].filter(r=>r.start>today||r.start===today&&(!r.time||at(r)>now)).sort((a,b)=>a.start<b.start?-1:a.start>b.start?1:0)[0]??null,base={now,today,week:openWeek(snapshot),next};
  const draft=of('rookieDraft',r=>r.start===today);if(draft)return {...base,id:'draft',row:draft};
  for(const [key,id] of [['expiredRookieAuction','era'],['freeAgentAuction','faa']])for(const row of rows.filter(r=>r.key===key)){const auction=auctionNow(row,now);if(auction)return {...base,id,row,auction};}
+ // past the calendar's last date nothing can be said about the time of year, and it is never guessed from an old season
+ const last=rows.reduce((a,r)=>(r.end??r.start)>a?r.end??r.start:a,'');if(last&&last<today)return {...base,id:'unknown',ends:last};
  const finals=of('finals',r=>r.season===season),cut=of('contractDeadline',r=>r.season===season),champion=championOf(snapshot);
  const over=champion!==null||(finals!==null&&daysBetween(finals.start,today)>=SHOWN.finalsWeekDays)||rows.some(r=>r.season>season&&r.start<=today),before=cut!==null&&today<=cut.start&&!isFinal(snapshot,1);
  if(!over&&!before&&base.week!==null){

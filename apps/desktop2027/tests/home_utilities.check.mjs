@@ -17,7 +17,7 @@ test('league dates: soonest first, days counted by the calendar, expected dates 
  const {rows,unset}=upcoming(S.calendar),due=[['playoffs2','2026-12-24',false],['finals','2026-12-31',false],['offseasonOpens','2027-01-08',false],['tagDeadline','2027-05-27',false],['rookieDraft','2027-05-30',false],['expiredRookieAuction','2027-05-31',false],['cutDeadline','2027-07-29',false]];
  assert.deepEqual(rows.map(r=>[r.key,r.left,r.expected]),due.filter(([,d])=>d>=at).slice(0,4).map(([k,d,e])=>[k,days(d),e]));
  const guess=upcoming({snapshotDate:at,rows:[{season:2028,key:'rookieDraft',basis:'rule',start:'2028-05-28',end:null,time:null}]});assert.equal(guess.rows[0].expected,true,'a date from the rule alone is marked expected');
- assert.deepEqual(unset,['Trade deadline']);assert.deepEqual([0,1,5].map(daysLeft),['Today','Tomorrow','In 5 days']);
+ assert.deepEqual(unset,['2027 Preseason MYM deadline','2027 Preseason extension deadline','2027 Trade deadline']);assert.deepEqual([0,1,5].map(daysLeft),['Today','Tomorrow','In 5 days']);
  const opens=rows.find(r=>r.key==='offseasonOpens');assert.deepEqual([opens.name,opens.when],['2027 offseason opens','Fri, Jan 8, 2027 · 8:00 PM ET']);assert.doesNotMatch(JSON.stringify(rows),/tags? (is|are|window|open)/i,'the offseason opening says nothing about tags');
  const run=upcoming({snapshotDate:'2026-07-27',rows:[{season:2026,key:'freeAgentAuction',basis:'recorded',start:'2026-07-25',end:'2026-08-04',time:null}]});assert.equal(run.rows[0].text,'Under way');
 });

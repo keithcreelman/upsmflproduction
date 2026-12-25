@@ -5,7 +5,7 @@
 // Header({ destinations, current, markers, utilities, franchise, alerts, commissioner, handlers })
 //   destinations: string[]            e.g. ['Home', 'Front Office', ...]
 //   current: string | null            the destination that carries aria-current="page"
-//   markers: { [destination]: Array<'live'|'otc'|'open'|'dl'> }
+//   markers: { [destination]: Array<'live'|'otc'|'open'|'dl' | { kind, note }> }
 //   utilities: [{ id, label, fold }]  routes: #/<id>
 //   franchise: { id, name }           the franchise being viewed (simulated in F0)
 //   alerts: { state: 'pending'|'unchecked'|'none'|'count', n, show, label }       from headerCount()
@@ -15,7 +15,7 @@
 // States: signed-in view (simulated), alerts pending / count / unchecked / none, folded (any step), two-row, zoom-wrap.
 import { h } from '../../lib/dom.js';
 import { icon } from '../icons.js';
-import { Marker, destinationLabel } from '../marker/marker.js';
+import { Marker, destinationLabel, kindOf, markerSays } from '../marker/marker.js';
 import { Identity } from '../identity/identity.js';
 import { foldHeader } from './fold.js';
 
@@ -24,7 +24,7 @@ export const routeOf = (name) => name.toLowerCase().replace(/\s+/g, '-');
 export function Header({ destinations, current, markers = {}, utilities = [], franchise, alerts, commissioner = null, handlers = {}, query = '', moreOpen = false, alertsOpen = false, acctOpen = false, out = null }) {
   const nav = destinations.map((d) => {
     const ms = markers[d] || [];
-    return h('a', { href: `#/${routeOf(d)}`, 'aria-current': d === current ? 'page' : null, 'aria-label': ms.length ? destinationLabel(d, ms) : null, dataset: { key: 'd:' + d } }, d, ms.map((k) => Marker({ kind: k })));
+    return h('a', { href: `#/${routeOf(d)}`, 'aria-current': d === current ? 'page' : null, 'aria-label': ms.length ? destinationLabel(d, ms) : null, title: ms.some((m) => m.note) ? ms.map(markerSays).join(', ') : null, dataset: { key: 'd:' + d } }, d, ms.map((m) => Marker({ kind: kindOf(m) })));
   });
   const hdr = h('header', { class: 'ush', 'data-fold': '1', 'data-two': '1' },
     h('a', { class: 'ush-mark', href: '#/home', 'aria-label': 'UPS, Home', dataset: { key: 'mark' } }, 'UPS'),

@@ -37,17 +37,20 @@ export function WeekGames(s){
  return h('section',{class:'hsec',id:'home-week','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},(post?'Playoffs · ':'')+'Week '+week+(isFinal(s,week)?' · final':'')),link(post?'Brackets':'Scores',post?'game-day/playoffs':'league/scores-and-schedule')),
   post?h('div',{class:'hg-sides'},sides.map(b=>bracketWeek(s,b,week))):games.length?h('ul',{class:'hgames is-wide'},games.map(g=>row(side(g.franchiseA,null,pts(g,g.franchiseA),resultOf(g,g.franchiseA)==='W'),side(g.franchiseB,null,pts(g,g.franchiseB),resultOf(g,g.franchiseB)==='W')))):h('p',null,'No game is on the schedule.'));
 }
-/** Every team's record, in seed order when the seeds are set. */
+/** Best record first, points scored between equal records (board f08). Seeds follow the league's own order, and are in League. */
+export const byRecord=rows=>[...rows].sort((a,b)=>share(b)-share(a)||b.wins-a.wins||(a.pointsFor===null||b.pointsFor===null?(a.pointsFor===null)-(b.pointsFor===null):b.pointsFor-a.pointsFor));
+const share=({wins,losses,ties})=>wins+losses+ties?(wins+ties/2)/(wins+losses+ties):0;
+/** Every team's record, by record. */
 export function Records(s){
- const rows=seasonRows(s),done=Boolean(s.seeds&&s.postseason);
- return h('div',{class:'hsub is-first'},h('div',{class:'hsec-h'},h('h3',{id:'home-records-h'},done?'Final regular-season records':'Records through Week '+s.throughWeek),link('Standings','league/standings')),
+ const rows=byRecord(seasonRows(s)),done=Boolean(s.seeds&&s.postseason);
+ return h('div',{class:'hsub is-first'},h('div',{class:'hsec-h'},h('h3',{id:'home-records-h'},done?'Final regular-season records':'Records through Week '+s.throughWeek),link(done?'Seeds and standings':'Standings','league/standings')),
   DataTable({caption:done?'Final regular-season records':'Records through Week '+s.throughWeek,tableClass:'dt-text h-records',rows,columns:[{key:'franchiseId',label:'Team',id0:true,render:r=>team(r.franchiseId)},{key:'wins',label:'W–L',num:true,render:r=>record(r.wins,r.losses,r.ties)},{key:'pointsFor',label:'PF',num:true,render:r=>r.pointsFor==null?'Not available':r.pointsFor.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})}]}));
 }
 export function SignedOutHome(snapshot,{onSignIn,onChoose=null,checking=false,connected=true}){
  const phase=phaseOf(snapshot,homeNow(snapshot)),said=stripOf(snapshot,phase),playing=PLAYING.includes(phase.id),after=playing?nextDay(snapshot,phase):null,next=after?dayLine(after):null;
  // before the season and after it there is no scoreboard, so the next league event stands in its place (R02-4)
- const middle=phase.id==='champion'?Champion(phase):playing?WeekGames(snapshot):h('section',{class:'hsec','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},phase.row&&phase.id!=='preseason'?'On now':'Next on the calendar'),link('Calendar','calendar')),
-  phase.row||phase.next?h('p',null,h('b',null,dayName(phase.row??phase.next)),' · '+whenLabel(phase.row??phase.next)):h('p',null,'No league date is set.'));
+ const middle=phase.id==='champion'?Champion(phase):playing?WeekGames(snapshot):h('section',{class:'hsec','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},phase.row&&phase.id!=='preseason'?'On now':phase.id==='unknown'?'League calendar':'Next on the calendar'),link('Calendar','calendar')),
+  phase.row||phase.next?h('p',null,h('b',null,dayName(phase.row??phase.next)),' · '+whenLabel(phase.row??phase.next)):h('p',null,phase.id==='unknown'?said.line+'.':'No league date is set.'));
  return h('div',{class:'pg home-page is-league is-out'},h('h1',{id:'ups-h1',tabindex:'-1',class:'sr-only'},'Home'),
   h('div',{class:'hcalendar'},h('strong',null,said.title),said.line||next?h('span',{class:'muted'},said.line??'Next: '+next):null,
    h('span',{class:'hcalendar-next hout-in'},checking?h('span',{class:'muted',role:'status'},'Checking your sign-in…'):[Button({label:'Sign in to see your team',variant:'pri',onClick:e=>onSignIn(e.currentTarget)}),h('span',{class:'muted cap'},connected?'You’ll return to the page you asked for.':'This copy isn’t connected to the league, so nobody can sign in here.')])),
