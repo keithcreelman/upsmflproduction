@@ -59,6 +59,9 @@ test('Front Office extras: taxi review, rookie option, league tables and a phone
     const phone = await open(320);
     for (const [at, press] of [['cap-plan/teams'], ['cap-plan/teams', 'By position'], ['cap-plan/teams', 'By contract length'], ['adjustments-and-penalties', 'Whole league'], ['draft-picks'], ['roster-and-contracts'], ['contract-actions'], ['contract-actions/by-player'], ['contract-actions/rookie-options'], ['cap-plan'], ['activity-and-history']]) {
       await phone.to(at); if (press) await phone.office.getByRole('button', { name: press, exact: true }).click();
+      // The contracts table picks its columns when it is first laid out, in the same frame it appears in, so nobody sees it wide. Measured before that frame is
+      // done it reads 272 too wide, so measure what is on screen: a message sent from the frame's own step arrives after layout and drawing.
+      await phone.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = () => done(); c.port2.postMessage(0); })));
       const seen = await phone.page.evaluate(() => ({ page: document.documentElement.scrollWidth - innerWidth, boxes: [...document.querySelectorAll('.fo-body *')].filter((e) => ['auto', 'scroll'].includes(getComputedStyle(e).overflowX) && e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1).map((e) => e.getAttribute('aria-label') ?? e.className),
         unnamed: [...document.querySelectorAll('.fo-aslist')].flatMap((t) => { const heads = [...t.querySelectorAll('thead th')].map((x) => x.textContent); return [...t.querySelectorAll('tbody tr')].flatMap((r) => [...r.children].slice(1).filter((c, i) => c.textContent.trim() && heads[i + 1] !== '' && c.dataset.label !== undefined && c.dataset.label !== heads[i + 1]).map((c) => c.textContent)); }) }));
       assert.deepEqual(seen, { page: 0, boxes: [], unnamed: [] }, `${at} ${press ?? ''}`);
