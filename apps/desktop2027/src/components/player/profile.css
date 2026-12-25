@@ -60,6 +60,7 @@
 .pp-bar { position:sticky; top:0; z-index:var(--ups-z-inline-popover); background:var(--ups-color-surface-page); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); }
 .pp-con { display:flex; align-items:center; gap:0 var(--ups-space-8); min-height:var(--ups-player-bar-min); max-width:var(--ups-player-sheet-max); margin-inline:auto; padding-inline:var(--ups-player-sheet-pad); }
 .pp-con .pp-face { width:var(--ups-player-bar-face); height:var(--ups-player-bar-face); }
+.pp-full .pp-con .pp-face { margin-inline:var(--ups-space-1); box-shadow:0 0 0 var(--ups-border-width-emphasis) var(--ups-color-surface-page),0 0 0 calc(2 * var(--ups-border-width-emphasis)) var(--ups-nfl-avatar); }
 .pp-con .pp-nm { font-size:var(--ups-player-bar-name); white-space:nowrap; }
 .pp-f { line-height:var(--ups-lh-label); white-space:nowrap; padding-left:var(--ups-space-7); border-left:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); }
 .pp-f b { display:block; font-size:var(--ups-size-lede); }
@@ -102,7 +103,7 @@ button.pp-mi:disabled { color:var(--ups-color-text-disabled); cursor:not-allowed
 .pp-s { padding-bottom:var(--ups-space-9); min-width:0; }
 .pp-sh { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-4) var(--ups-space-6); }
 .pp-sh :is(h2,h3) { font-family:var(--ups-font-display); font-size:var(--ups-player-section-title); font-weight:var(--ups-weight-bold); line-height:var(--ups-lh-heading); }
-.pp-sh .useg { margin-left:auto; }
+.pp-sh :is(.useg,.pp-tools-row) { margin-left:auto; } .pp-sh .pp-tools-row .useg { margin-left:0; }
 .pp-s > .pp-mu { margin-bottom:var(--ups-space-4); }
 .pp-s > .ubtn { margin-top:var(--ups-space-5); }
 .pp-figs { display:grid; grid-template-columns:repeat(auto-fit,minmax(12ch,1fr)); gap:var(--ups-space-5) var(--ups-space-6); margin-top:var(--ups-space-5); }
@@ -345,6 +346,7 @@ table .pp-face { width:var(--ups-player-face-small); height:var(--ups-player-fac
   .pp-tabs { padding-inline:var(--ups-space-1); }
 }
 @media (min-width:761px) and (max-width:1200px) { .pp-full .pp-con { gap:0 var(--ups-space-5); } .pp-full .pp-f { padding-left:var(--ups-space-5); } .pp-full .pp-con .pp-nm { overflow:hidden; text-overflow:ellipsis; } .pp-full .pp-f.is-owner { min-width:0; overflow:hidden; text-overflow:ellipsis; } }
+@media (min-width:1001px) { .pp-full .pp-con .pp-code { display:none; } }   /* the words are beside it */
 @media (min-width:761px) and (max-width:1000px) { .pp-full .pp-con :is(.pp-inj,.pp-f.is-owner) { display:none; } }   /* the short code stays beside his name */
 @media (max-width:1100px) { .pp .ubtn,.pp-tabs button { min-height:var(--ups-player-tab); } }
 @media (prefers-reduced-motion:no-preference) { .pp-hit { transition:fill var(--ups-duration-fast) var(--ups-ease-standard); } }

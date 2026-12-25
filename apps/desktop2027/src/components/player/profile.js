@@ -91,7 +91,7 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
     const overview = tab_ === 'Overview', list = neighbors(p.id), move = (d) => { const to = list.ids[list.at + d]; if (to) openAnother(to, true); };
     const stepper = (label, d, text) => h('button', { type: 'button', class: 'ubtn', disabled: !list.ids[list.at + d] || list.at < 0, 'aria-label': label, on: { click: () => move(d) } }, text);
     const steps = [stepper('Previous player', -1, '‹'), stepper('Next player', 1, '›')];
-    const bar = h('div', { class: full && overview && !v.past ? 'pp-bar is-rest' : 'pp-bar' }, h('div', { class: 'pp-con' }, Face(p, bio), full && !overview ? h('h1', { class: 'pp-nm', id: nameId, tabindex: '-1' }, playerName(p), InjuryCode(p)) : h('span', { class: 'pp-nm' }, playerName(p), InjuryCode(p)), full ? InjuryWords(p) : null,
+    const bar = h('div', { class: (!full || overview) && !v.past ? 'pp-bar is-rest' : 'pp-bar' }, h('div', { class: 'pp-con' }, Face(p, bio), full && !overview ? h('h1', { class: 'pp-nm', id: nameId, tabindex: '-1' }, playerName(p), InjuryCode(p)) : h('span', { class: 'pp-nm' }, playerName(p), InjuryCode(p)), full ? InjuryWords(p) : null,
       h('span', { class: 'pp-z' }, full ? steps : null, Menu(p, x, row)), h('span', { class: 'pp-brk' }), fact(owner, status, 'is-owner'),
       fact(p.pointsRank ? p.pos + p.pointsRank.rank : 'No rank', p.games ? `${p.ppg.toFixed(1)} a game` : 'no games'), fact(p.contract ? moneyExact(p.contract.currentSalary) : 'No contract', p.contract ? `through ${p.contract.endSeason}` : ''),
       next ? fact(opponentText(next.game), next.game.kickoff ? dateLabel(next.game.kickoff * 1000) : `Week ${next.game.week}`) : dataOf(facts.games) ? fact('No game', p.team ? 'none left' : 'no NFL team') : null), Tabs(tab_));
@@ -100,9 +100,9 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
       const stat = (value, small) => h('div', null, h('b', null, value), h('small', null, small));
       root.replaceChildren(...[overview ? Hero(p, bio, { id: nameId, back, about, own: [h('b', null, owner), ` ${status} · ${deal}`], stats: [p.pointsRank ? stat(p.pos + p.pointsRank.rank, 'in points') : null, p.ppgRank ? stat(p.pos + p.ppgRank.rank, 'in points a game') : null, next ? stat(opponentText(next.game), p.projected != null && index.projections?.week === next.game.week ? `${p.projected.toFixed(1)} projected` : `Week ${next.game.week}`) : null] }) : null, bar, overview ? null : h('div', { class: 'pp-sheet pp-backrow' }, back), sheet].filter(Boolean));
     } else root.replaceChildren(tools(steps, list), Panel(p, bio, { id: nameId, own: [h('b', null, owner), ` · ${deal}${p.franchiseId && p.rosterStatus !== 'ROSTER' ? ` · ${status}` : ''}`, about ? [h('br'), about] : null] }), bar, sheet);
-    v.name = playerName(p); v.watch?.disconnect(); const hero = full && overview ? $('.pp-hero', root) : null;
+    v.name = playerName(p); v.watch?.disconnect(); const hero = !full || overview ? $('.pp-id', root) : null;
     // His name, face and figures join the row only once the header above has scrolled away. Actions are always there.
-    if (hero && 'IntersectionObserver' in globalThis) { v.watch = new IntersectionObserver(([e]) => { if (!root.isConnected) return; v.past = !e.isIntersecting && e.boundingClientRect.bottom <= (e.rootBounds ? e.rootBounds.top : 0) + 2; bar.classList.toggle('is-rest', !v.past); }); v.watch.observe(hero); }
+    if (hero && 'IntersectionObserver' in globalThis) { v.watch = new IntersectionObserver(([e]) => { if (!root.isConnected) return; v.past = !e.isIntersecting && e.boundingClientRect.width > 0 && e.boundingClientRect.top < innerHeight; bar.classList.toggle('is-rest', !v.past); }); v.watch.observe(hero); }
   }
   function Tabs(now) {
     const list = h('div', { class: 'pp-tabs', role: 'tablist', 'aria-label': 'Player profile sections' }, TABS.map((t) => h('button', { type: 'button', role: 'tab', id: `pp-t-${sectionSlug(t)}`, 'aria-selected': String(t === now), 'aria-controls': panelId, tabindex: t === now ? '0' : '-1', on: { click: () => choose(t, true) } }, t)));
@@ -119,6 +119,8 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
     if (!p.franchiseId) { const b = AcquireButton({ snapshot: x.snapshot, franchiseId: x.me, player: p, describedBy: noteId, className: 'pp-mi is-main' }); now.push(b.node, b.reason); watchAdds((r) => { b.set(r); note.textContent = [actionNote(x.me), addsLine(r)].filter(Boolean).join(' '); }); }
     if (p.franchiseId) now.push(item(mine ? 'Offer in a trade' : 'Offer a trade', 'Opens the trade builder with this player in it.', () => go(tradeHref(p.franchiseId, p.id))));
     if (mine) now.push(item('Put on the trade block', 'Opens your trade block with this player on it. You review it before anything is saved.', () => go(viewHref('block', p.id))));
+    if (mine) now.push(item('See him in Front Office', null, () => go('#/front-office')), item('Open your lineup', null, () => go(sectionHref('game-day', 'Lineup'))));
+    if (!p.franchiseId && canStart(x.me)) now.push(item('Your waiver bids', null, () => go(sectionHref('market', 'My bids'))));
     const pick = () => { if (picks.has(p.id)) picks.remove(p.id); else if (!picks.add(p.id)) { say(`Compare holds ${COMPARE_LIMIT} players. Remove one first.`); return; } say(picks.has(p.id) ? `${name} added to Compare.` : `${name} removed from Compare.`); redraw(); };
     box.append(h('div', { class: 'pp-pop', role: 'group', 'aria-label': `Actions for ${name}` }, h(level, null, 'Now'), now, now.length ? note : null, later.length ? [h(level, null, 'Later'), later] : null,
       h(level, null, 'Research'), item(picks.has(p.id) ? 'Remove from Compare' : 'Add to Compare', picks.size ? `${picks.size} of ${COMPARE_LIMIT} chosen` : null, pick), picks.size ? item('Open Compare', null, () => go(sectionHref('players', 'Compare'))) : null,

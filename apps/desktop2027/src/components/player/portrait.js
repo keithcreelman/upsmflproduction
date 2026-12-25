@@ -38,10 +38,10 @@ export function Shot(p, bio) {
   const img = picture([espnPhoto(bio?.espnId), mflPhoto(p.id)], { alt: playerName(p) }, (from) => { box.classList.toggle('is-small', from === mflPhoto(p.id)); number.hidden = from !== null; });
   if (img) box.append(img); return box;
 }
-/** The round photo. In a table it is MFL's small one, which needs no other read. */
+/** The round photo: ESPN's cutout on his NFL team's color once his details are here. In a table it is MFL's small one, which needs no other read. */
 export function Face(p, bio = null) {
   const number = mark(p, bio, true), box = h('span', { class: 'pp-face', 'data-nfl': p.team ?? '', 'aria-hidden': 'true' }, number);
-  const img = picture([mflPhoto(p.id), espnPhoto(bio?.espnId)], { alt: '', loading: 'lazy' }, (from) => { number.hidden = from !== null; });
+  const img = picture(bio?.espnId ? [espnPhoto(bio.espnId), mflPhoto(p.id)] : [mflPhoto(p.id)], { alt: '', loading: 'lazy' }, (from) => { number.hidden = from !== null; });
   if (img) box.append(img); return box;
 }
 const Logo = (p) => picture([teamLogo(p.team)], { class: 'pp-logo', alt: '' });

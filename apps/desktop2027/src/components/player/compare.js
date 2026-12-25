@@ -5,7 +5,7 @@ import { h, uid } from '../../lib/dom.js';
 import { s } from '../../lib/svg.js';
 import { keepPlace } from '../../lib/keep_place.js';
 import { store } from '../../core/store.js';
-import { ownThings } from '../../core/whose.js';
+import { ownThings, onWhose } from '../../core/whose.js';
 import { Label } from '../label/label.js';
 import { Button } from '../controls/controls.js';
 import { openDialog } from '../dialog/dialog.js';
@@ -33,6 +33,7 @@ export { leaders };
 const one = (v) => v.toFixed(1), DASH = '—', signed = (v, text) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${text(Math.abs(v))}`;
 const topWeeks = (p, index, most = 12) => { const got = p.finishes.filter((f) => f.week <= index.regularThrough && f.points !== null); return got.length ? { top: got.filter((f) => f.place && f.place <= most).length, games: got.length } : null; };
 const remembered = new Map();   // season, open groups and the two-player view, kept for this visit
+onWhose(() => remembered.clear());   // someone else's, or known only now: read the kept view again
 /** What an NFL box score counts for each position, per NFL game. Defenders are left out: how often one is used needs snap counts. */
 const USED = { QB: [['Throws', 'pass_att'], ['Carries', 'rush_att']], RB: [['Carries', 'rush_att'], ['Targets', 'targets']], WR: [['Targets', 'targets'], ['Air yards', 'receiving_air_yards']], TE: [['Targets', 'targets'], ['Air yards', 'receiving_air_yards']], PK: [['Field goals tried', 'fg_att']], PN: [['Punts', 'punts']] };
 

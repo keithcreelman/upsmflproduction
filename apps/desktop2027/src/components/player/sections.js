@@ -233,7 +233,7 @@ function gameLog(x) {
   const wide = 5 + columns.length + (fantasy ? 1 : 0), id = uid('pp-week'), week = (r) => { const open = x.view.openWeek === r.week; return h('button', { type: 'button', class: 'pp-open', 'aria-expanded': String(open), 'aria-controls': open ? id : null, 'aria-label': `Week ${r.week}, ${open ? 'close' : 'open'} the details`, 'data-fk': `pp-week-${r.week}`, on: { click: () => { x.view.openWeek = open ? null : r.week; x.redraw(); } } }, h('span', { 'aria-hidden': 'true' }, open ? '▾ ' : '▸ '), String(r.week)); };
   const away = (r) => { const d = r.points === null || !sum ? null : r.points - sum.average; return d === null ? DASH : `${d > 0.05 ? '+' : d < -0.05 ? '−' : ''}${Math.abs(d).toFixed(1)}`; };
   const earned = (r) => (past ? h('b', null, one(r.points)) : Earned(x, r)), text = past ? `${y}, ${period(x) === 'Playoffs' ? weeksText(regular + 1, past.index.through) : weeksText(1, period(x) === 'All weeks' ? past.index.through : regular)}. ${scoringText(y)}` : periodText(x);
-  const summary = sum ? h('p', { class: 'pp-mu' }, [`${sum.games} ${sum.games === 1 ? 'game' : 'games'}`, past ? null : `${rows.filter((r) => r.started).length} in a UPS lineup`, `${one(sum.total)} points`, `${one(sum.average)} a game`].filter(Boolean).join(' · ')) : null;
+  const summary = sum ? h('p', { class: 'pp-mu' }, [`${sum.games} ${sum.games === 1 ? 'game' : 'games'}`, past ? null : `${rows.filter((r) => r.started).length} in a UPS lineup`, `${one(sum.total)} points`, `${one(sum.average)} a game`, ...[12, 24].map((n) => { const k = rows.filter((r) => r.place && r.place <= n).length; return `${k} top-${n} ${k === 1 ? 'finish' : 'finishes'}`; })].filter(Boolean).join(' · ')) : null;
   return Section('Game log', text, [views.length > 1 ? h('div', { class: 'pp-tools-row' }, Segmented({ name: 'pp-logview', label: 'What the game log shows', options: views.map((v) => ({ id: v, label: v })), value: view, onChange: (v) => { x.view.log = v; x.redraw(); } })) : null, past ? null : waiting(x, x.facts.box, 'weekly statistics', 'playerBox'), summary,
     table(`${playerName(p)}, game log`, [by('week', 'Week', 1), [past ? 'Opponent' : 'Game', 1], by('points', 'Points'), by('place', 'Finish'), ...(fantasy ? [['From his average']] : []), ...columns.map(([label]) => [label]), ['UPS team', 1]], [
       ...later.map((r) => cells([[String(r.week)], [DASH], Earned(x, r), 'Not ranked yet', ...(fantasy ? [DASH] : []), ...columns.map(() => DASH), team({ franchiseId: r.lineup?.franchiseId, started: r.lineup?.started })])),
@@ -246,6 +246,8 @@ function gameLog(x) {
 function weekDetail(x, p, r, past) {
   const facts = [[past ? 'Opponent' : 'Game', r.bye || (past?.foes && past.foes[r.week - 1] === null) ? 'Bye' : past?.foes?.[r.week - 1] ? past.foes[r.week - 1] : r.game ? `${opponentText(r.game)}${r.result ? `, ${r.result}` : ''}` : 'Not available'], ['NFL team that week', (past ? null : r.nflTeam) ?? 'Not available'], ['UPS team', past ? 'Not available' : r.franchiseId ? `${teamName(r.franchiseId)}, ${r.started ? 'in the lineup' : 'not in the lineup'}` : 'None'], ['UPS points', r.points === null ? 'No score' : one(r.points)], ['Finish', r.place ? `${p.pos}${r.place} of ${r.of}` : 'Not ranked']];
   if (r.game?.kickoff) facts.splice(1, 0, ['Kickoff', `${dateLabel(r.game.kickoff * 1000)}, ${timeLabel(r.game.kickoff * 1000)}`]);
+  const a = r.game && !past ? dataOf(x.facts.allowed) : null, foe = a && !a.prior ? a.teams[r.game.opponent]?.[p.pos] : null;
+  if (foe) facts.push([`${r.game.opponent} this season`, `Allows ${one(foe.perGame)} a game to ${words(p)}, ${ordinal(foe.rank)} most of ${foe.of}`]);
   const stats = r.box ? statRows(p.pos, r.box, null, 1).filter((q) => q.value !== null) : [], list = (rows) => h('dl', { class: 'pp-terms' }, rows.map(([k, v]) => [h('dt', null, k), h('dd', null, v)]));
   return h('div', { class: 'pp-week' }, h('div', null, list(facts)), h('div', null, stats.length ? list(stats.map((q) => [q.group === 'Share of his team' ? `${q.label}, share of his team` : q.label, q.text])) : h('p', { class: 'pp-mu' }, r.bye ? 'No game.' : 'No NFL statistics for this week.')));
 }
@@ -263,7 +265,7 @@ function contract(x, title = 'Contract') {
 /** The whole contract with the years already paid, apart from what is still to come. */
 function original(x) {
   const { p, index } = x, c = p.contract; if (!c) return null; const whole = wholeContract(c, index.season), changes = changesThisSeason(p.id).filter((r) => r.team === p.franchiseId), last = changes[0];
-  const years = whole ? [table(`${playerName(p)}, the whole contract`, [['Season', 1], ['Salary'], ['', 1]], whole.years.map((y) => cells([[String(y.season)], y.salary === null ? h('span', { class: 'pp-mu' }, 'Not recorded') : money(y.salary), [y.paid ? 'Paid' : y.season === index.season ? 'This season' : 'To come']], { class: y.paid ? 'is-paid' : null }))),
+  const years = whole ? [table(`${playerName(p)}, the whole contract`, [['Season', 1], ['Salary'], ['Status', 1]], whole.years.map((y) => cells([[String(y.season)], y.salary === null ? h('span', { class: 'pp-mu' }, 'Not recorded') : money(y.salary), [y.paid ? 'Paid' : y.season === index.season ? 'This season' : 'To come']], { class: y.paid ? 'is-paid' : null }))),
     whole.paidTogether !== null ? h('p', { class: 'pp-mu' }, `The paid years come to ${exact(whole.paidTogether)} together. MFL keeps the total, not each paid year.`) : null] : Text('The years of this contract aren’t all recorded.');
   return Section('Original contract structure', `${c.term} ${c.term === 1 ? 'year' : 'years'}, ${exact(c.tcv)} in all, as MFL records it now`, [years,
     changes.map((r) => h('p', { class: 'pp-p' }, `${KINDS[r.kind] ?? 'Change'}, ${day(r.at)}: `, r.was?.years?.length ? `${r.was.years.map(exact).join(', ')} became ` : '', h('b', null, r.now.years.map(exact).join(', ')))),
@@ -362,10 +364,13 @@ function forTeams(x) {
   return Section('Points for UPS teams', `${index.season}, ${weeksText(1, index.through)}, playoffs included`, [list.length ? table(`${playerName(p)}, points for UPS teams`, [['Team', 1], ['Weeks'], ['On the roster'], ['In the lineup'], ['Weeks started']], list.map((r) => cells([[teamName(r.franchiseId)], String(r.weeks), one(r.points), one(r.inLineup), String(r.started)]))) : Text(`No UPS team had him in a finished week of ${index.season}.`),
     h('p', { class: 'pp-mu' }, 'On the roster counts every week the team had him active. Earlier seasons’ lineups aren’t in this copy.')]);
 }
+// The lineup spots each position can fill, from the UPS lineup rules.
+const SPOTS = { QB: 'QB or SuperFlex', RB: 'RB, Flex or SuperFlex', WR: 'WR, Flex or SuperFlex', TE: 'TE, Flex or SuperFlex', DL: 'DL or Defensive Flex', LB: 'LB or Defensive Flex', DB: 'DB or Defensive Flex', PK: 'PK', PN: 'PN' };
 /** Where he stands today: his roster place, this week's lineup, the injury list, and a pending bid. Each says where it comes from. */
 function standing(x) {
   const { p, index, me, snapshot } = x, last = p.lineups.at(-1), next = p.later?.find?.((r) => r.week === index.through + 1)?.lineup ?? null, as = snapshot.rosters?.snapshotDate ? `, ${snapshotDateLabel(snapshot.rosters.snapshotDate)}` : '';
   const line = (l) => (l?.franchiseId ? `${l.started ? 'In the lineup' : 'Not in the lineup'} for ${teamName(l.franchiseId)}` : 'Not on a UPS active roster'), rows = [['UPS roster', p.franchiseId ? `${ROSTER_PLACE[p.rosterStatus] ?? 'Place not recorded'}, ${teamName(p.franchiseId)}` : 'Free agent', `MFL rosters${as}`]];
+  if (SPOTS[p.pos]) rows.push(['Lineup spots', SPOTS[p.pos], 'UPS lineup rules']);
   if (next) rows.push([`Week ${index.through + 1}`, line(next), 'MFL lineups']); if (last && index.through) rows.push([`Week ${index.through}`, line(last), 'MFL lineups']);
   rows.push(['Injury', p.injury ? `${p.injury.status}, ${p.injury.detail ?? 'injury not recorded'}` : p.injuryRead ? 'Not on MFL’s injury list' : p.injuryRead === null ? 'Not available' : 'Not covered: free agents aren’t in this read', index.injuriesDate ? `MFL injury list, ${snapshotDateLabel(index.injuriesDate)}` : 'MFL injury list']);
   if (!p.franchiseId) { const bids = connected() ? ask('myBids', {}, x.redraw) : null, groups = dataOf(bids)?.groups, mine = groups?.flatMap((g) => g.picks.filter((q) => String(q.add_pid) === p.id).map((q) => `Group ${g.round}, ${exact(q.bid_dollars)}`)) ?? [];
@@ -378,10 +383,10 @@ export function body(x, tab) {
   const two = (a, b) => (x.full ? [h('div', { class: 'pp-two' }, h('div', null, a), h('div', null, b))] : [...a, ...b]);
   if (tab === 'Performance') return [statistics(x, true), ...two([career(x)], [peers(x)])];
   if (tab === 'Game log') return [chart(x), gameLog(x)];
-  if (tab === 'Contract') return two([contract(x, 'Remaining salary schedule'), Choices(x), choices(x), guarantee(x)], [original(x), terms(x), pastContracts(x), trail(x)]);
+  if (tab === 'Contract') return two([contract(x, 'Remaining salary schedule'), Choices(x), choices(x), guarantee(x)], [terms(x), original(x), pastContracts(x), trail(x)]);
   if (tab === 'Schedule') { const parts = schedule(x); return parts.length > 1 ? two([parts[0]], [parts[1]]) : parts; }
   if (tab === 'News') return [news(x)];
   if (tab === 'History') return two([career(x), forTeams(x)], [pastContracts(x), trail(x)]);
   const scored = x.p.finishes.some((f) => f.points !== null);
-  return two([season(x), takes(x), ...(scored ? [chart(x), statistics(x, false)] : [career(x)])], [next(x), standing(x), contract(x), peers(x), depthChart(x), trail(x)]);
+  return two([season(x), takes(x), ...(scored ? [chart(x), statistics(x, false)] : [career(x)])], [next(x), contract(x), peers(x), trail(x), standing(x), depthChart(x)]);
 }

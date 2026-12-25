@@ -79,7 +79,8 @@ export function WatchlistPage({snapshot,franchiseId}){
   keydown:e=>{const by={ArrowUp:-1,ArrowDown:1}[e.key];if(!by)return;e.preventDefault();const seen=rowsNow(),at=seen.findIndex(x=>x.id===r.id),to=seen[at+by];if(to)move(r.id,to.place,key);},
   dragstart:e=>{dragged=r.id;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','');const tr=e.currentTarget.closest('tr');tr.classList.add('is-dragged');e.dataTransfer.setDragImage?.(tr,0,0);},
   dragend:()=>{dragged=null;result.querySelectorAll('.is-dragged,.is-over').forEach(n=>n.classList.remove('is-dragged','is-over'));}}},h('span',{'aria-hidden':'true'},'⋮⋮'));};
- const Tags=r=>h('button',{type:'button',class:'pl-cell-button pl-tags','data-fk':'tags-'+r.id,'aria-expanded':String(editing?.id===r.id&&editing.field==='tags'),'aria-label':(r.d.tags.map(model.tagName).join(' ')||'+ Tag')+', tags for '+called(r.id),on:{click:()=>edit(r,'tags')}},r.d.tags.length?r.d.tags.map(TagTag):h('span',{class:'muted'},'+ Tag'));
+ const spaced=tags=>tags.flatMap((t,i)=>[i?' ':null,TagTag(t)]).filter(Boolean);   // read out, the tags are separate words
+ const Tags=r=>h('button',{type:'button',class:'pl-cell-button pl-tags','data-fk':'tags-'+r.id,'aria-expanded':String(editing?.id===r.id&&editing.field==='tags'),'aria-label':(r.d.tags.map(model.tagName).join(' ')||'+ Tag')+', tags for '+called(r.id),on:{click:()=>edit(r,'tags')}},r.d.tags.length?spaced(r.d.tags):h('span',{class:'muted'},'+ Tag'));
  const NoteCell=r=>h('button',{type:'button',class:'pl-cell-button pl-note','data-fk':'note-'+r.id,'data-no-record':'','aria-expanded':String(editing?.id===r.id&&editing.field==='note'),'aria-label':(r.d.note||'+ Note')+', private note for '+called(r.id),on:{click:()=>edit(r,'note')}},r.d.note||h('span',{class:'muted'},'+ Note'));
  function takeOff(id){
   const name=called(id),at=list.list().indexOf(id)+1,after=list.list()[at]??list.list()[at-2];list.toggle(id);editing=null;refresh();
@@ -97,7 +98,7 @@ export function WatchlistPage({snapshot,franchiseId}){
    h('div',{class:'pl-edit-end'},Button({label:'Done',variant:'pri',onClick:()=>{if(keepNote())back();}}),Button({label:'Take off the list',onClick:()=>takeOff(r.id)}),why));
  }
  /** The tags shown on a row while its editor is open, without drawing the editor again under the owner's hands. */
- function repaintRow(id){const at=result.querySelector('[data-fk="tags-'+id+'"]'),t=list.detail(id).tags;at?.replaceChildren(...(t.length?t.map(TagTag):[h('span',{class:'muted'},'+ Tag')]));at?.setAttribute('aria-label',(t.map(model.tagName).join(' ')||'+ Tag')+', tags for '+called(id));}
+ function repaintRow(id){const at=result.querySelector('[data-fk="tags-'+id+'"]'),t=list.detail(id).tags;at?.replaceChildren(...(t.length?spaced(t):[h('span',{class:'muted'},'+ Tag')]));at?.setAttribute('aria-label',(t.map(model.tagName).join(' ')||'+ Tag')+', tags for '+called(id));}
  const open=(p,opener)=>openPlayerProfile(p.id,opener,{snapshot,onClose:()=>{if(!list.has(p.id))refresh();}});
  const asOf=snapshot.live?.rosters?etDayClock(snapshot.live.rosters):snapshotDateLabel(snapshot.rosters.snapshotDate);
  const columns=[
