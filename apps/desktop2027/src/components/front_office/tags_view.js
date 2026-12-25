@@ -39,10 +39,11 @@ function Mine(d,{selected,onSelect,draw}){
  if(!ahead)return [block('Tags for '+season,h('p',{class:'muted'},'MFL no longer lists the contracts that ended, so tag prices can’t be shown here yet.'))];
  const list=team.rows.filter(r=>r.actions.some(a=>a.key==='tag')),unsided=list.filter(r=>!r.tag.side),tagged=team.rows.filter(r=>r.kind==='Tag'&&r.finalYear),kept=tagChoices(store,team.franchiseId,cycle);
  const {chosen,dropped}=kept.settle(list),order=(a,b)=>(b.tag.price??-1)-(a.tag.price??-1)||a.name.localeCompare(b.name),sided=side=>list.filter(r=>r.tag.side===side).sort(order),all=[...sided('offense'),...sided('defense')];
- const passed=by&&team.today>by.start,view=d.view.tag??={id:null},row=all.find(r=>r.id===(view.id??selected))??Object.values(chosen)[0]??all[0]??null;
- const see=id=>{view.id=id;onSelect(id);draw();document.querySelector('.fo-tag-panel h3')?.focus();};
+ const passed=by&&team.today>by.start,view=d.view.tag??={id:null},asked=viewParts()[1],row=all.find(r=>r.id===asked)??all.find(r=>r.id===(view.id??selected))??Object.values(chosen)[0]??all[0]??null;
+ const see=id=>{view.id=id;onSelect(id);keepView('front-office','Contract Actions','tags',id);draw();document.querySelector('.fo-tag-panel h3')?.focus();};
  const line=side=>{const c=chosen[side];return c?c.name+' chosen, not locked':sided(side).length?'none chosen':'nobody to tag';};
- const entry=r=>{const c=chosen[r.tag.side]===r,b=Button({label:'Review',variant:'sm',onClick:()=>see(r.id)});b.dataset.pick=r.id;b.setAttribute('aria-label','Review '+r.name);b.setAttribute('aria-pressed',String(r===row));
+ // A link to his panel, not a button: on this page a button that says Review starts something that can be sent.
+ const entry=r=>{const c=chosen[r.tag.side]===r,b=h('a',{class:'fo-look',href:'#/front-office/contract-actions/tags/'+r.id,'data-pick':r.id,'aria-label':'Review '+r.name,'aria-current':r===row?'true':null,on:{click:e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();see(r.id);}}},'Review →');
   return h('li',{class:r===row?'is-on':null},Chip(unsettled(r)?'Not settled':SIDE_WORDS[r.tag.side],unsettled(r)?'warn':'act'),h('div',{class:'fo-entry'},h('span',null,Name(r,{pos:true}),c?[' ',Tag('Chosen, not locked','is-soon')]:null),h('span',{class:'muted'},priceOf(r.tag),' ',rankWords(r),' ',reasons(r))),b);};
  const mine=h('div',null,H('Your players for a '+cycle+' tag'),h('p',null,'Optional. One for offense (',HAS.offense,') and one for defense, kickers and punters (',HAS.defense,').'),
   h('p',{class:'fo-tag-lines'},h('strong',null,'Offense: '),line('offense'),h('span',{class:'gd-block'},h('strong',null,'Defense, kickers and punters: '),line('defense'))),
