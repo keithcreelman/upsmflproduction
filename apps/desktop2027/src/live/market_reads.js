@@ -54,7 +54,7 @@ export function threeFrom(body, franchiseId, season) {
     return { id: text(t.id), state: STATE[american(t.state_view?.code)] ?? STATE[american(t.status)] ?? 'unread', startedBy: people.find((p) => p.slot === 'initiator')?.id ?? null, others: ids.filter((x) => x !== franchiseId),
       answers: Object.fromEntries(people.map((p) => [p.id, said[p.state] ?? 'waiting'])), waitingOn: arr(t.state_view?.waiting_on).map(team).filter(Boolean), legs: legs.filter((l) => l.from && l.to), over: t.terminal === true,
       extensions: arr(t.extensions).map((e) => ({ playerId: text(e.player_id), from: team(e.from_fid), to: team(e.to_fid), years: Number(/^\d/.exec(text(e.term))?.[0]) || null, next: Number.isFinite(e.new_aav_future) ? e.new_aav_future : null })),
-      note: text(t.notes), at: Number.isFinite(at) ? at : null, canCancel: t.permissions?.can_cancel === true, offBy: off ? { team: team(off.by_fid), role: text(off.by_role), rejected: off.code === 'declined', reason: text(off.reason) } : null };
+      note: text(t.notes), at: Number.isFinite(at) ? at : null, canCancel: t.permissions?.can_cancel === true, offBy: off ? { team: team(off.by_fid), role: text(off.by_role), rejected: off.code === 'declined' } : null };
   });
   return { trades: trades.filter(Boolean), unread: trades.filter((t) => !t).length };
 }

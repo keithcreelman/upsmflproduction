@@ -7,6 +7,7 @@ import { createReads } from './reads.js';
 import { createActions } from './actions.js';
 import { createCommissioner } from './commissioner.js';
 import { extensionOf } from '../data/trade_core.js';
+import { countsApart } from '../data/cap_team.js';
 
 export function openLive(win = window) {
   const connected = isConnectedBuild(win.__UPS_BUILD__);
@@ -19,7 +20,7 @@ export function openLive(win = window) {
   const saved = createSavedItems({ door, token: () => session.phone.U.submit.token(), team: () => { const s = session.current(); return s.signedIn ? s.fid : ''; } });
   // the league's own answer about this sign-in, asked with the sign-in and no team, so a chosen team can never stand in for it
   const commissioner = connected ? createCommissioner({ session, ask: () => session.phone.read('/api/me', { MFL_USER_ID: session.phone.U.submit.token() }), listen: env.addEventListener }) : null;
-  return { connected: !!connect, commissioner, saved, session, reads, actions: createActions({ phone: session.phone, session, reads, extensionOf }) };
+  return { connected: !!connect, commissioner, saved, session, reads, actions: createActions({ phone: session.phone, session, reads, extensionOf, countsApart }) };
 }
 
 /** The bookmark that signs you in: used on the league's MFL page, it opens this site signed in as the same MFL account. The value goes in the

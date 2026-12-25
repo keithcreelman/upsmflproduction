@@ -13,7 +13,7 @@ import {offseasonOf,weeksFinished} from './cap_season.js';
 import {canMove,loadedKind,LIMITS} from './restructure.js';
 import {tagBoard,tagEstimate} from './tag_plan.js';
 import {leagueAnswer,leagueWide,leagueCut} from './league_answers.js';
-import {TAXI,DEFENSE,taxiVerdict,countedWeeks,earlierCallups,taxiRoom,usedWords,nth} from './taxi_rule.js';
+import {TAXI,DEFENSE,taxiVerdict,countedWeeks,earlierCallups,joinHistory,APART_CUT,taxiRoom,usedWords,nth} from './taxi_rule.js';
 import {activeIn2025} from './taxi_2025.js';
 import {CALLUP_HISTORY} from './callup_history.js';
 import {usesWeek} from './callup_week.js';
@@ -34,6 +34,10 @@ export const calendarDay=(snapshot,season,key)=>snapshot.calendar?.rows?.find(r=
 /** Seasons in the plan. Room is shown for this season and, as a projection, the next one; later seasons are commitments only. */
 const planYears=(snapshot,franchiseId,players)=>commitments(players,snapshot.season,[],3).map((y,k)=>({year:y.year,...capRoom({snapshot,franchiseId,season:y.year}),salary:y.missing?null:y.salary,players:y.count}));
 const cache=new WeakMap(),playerWeeks=id=>leagueWide('playerBox',{playerId:id});
+/** The record of finished seasons' call-ups this build carries, or null. */
+const savedCallups=s=>s.callupHistory??CALLUP_HISTORY;
+/** For a review (src/live/actions.js): the players of one team whose two counts differ, or null when there is nothing to compare. priced: whether a cut has a price either way. */
+export const countsApart=s=>!s||s.season<=TAXI.trackedFrom||!savedCallups(s)?null:fid=>officeTeam(s,fid).rows.filter(r=>r.taxi.reason==='counts_differ').map(r=>({id:r.id,why:r.taxi.detail,priced:r.cut.cost!==null}));
 export function officeTeam(snapshot,franchiseId){
  // a window can close while the page is open, so the answer is kept for a minute at most
  const read=snapshot.live?.teams??Date.parse(snapshot.sourceCommitUtc),minute=Math.floor(nowOr(read)/60000);
@@ -50,7 +54,7 @@ function build(s,franchiseId,said){
  const startWeeks=moves?contractStartWeeks(moves,season):null,completed=weeksFinished(season,today,Number.isInteger(s.rosters?.week)?s.rosters.week-1:null),after=s.postseasonLineups?.rows??[],scored=s.playerScores?Math.max(s.playerScores.throughWeek,...after.map(l=>l.week)):null;
  const active=new Map();
  for(const line of [...(s.playerScores?.lineups??[]),...after])for(const p of line.players){if(!active.has(p.playerId))active.set(p.playerId,new Map());active.get(p.playerId).set(line.week,p.points??null);}   // the scoring weeks he was active in, and his points
- const auction=calendarDay(s,season,'freeAgentAuction')?.start??null,chargeSeason=cutChargeSeason(season,today,auction),off=offseasonOf(s,today,asOf),deadline=calendarDay(s,season,'contractDeadline')?.start??null;
+ const past=joinHistory(savedCallups(s),said),auction=calendarDay(s,season,'freeAgentAuction')?.start??null,chargeSeason=cutChargeSeason(season,today,auction),off=offseasonOf(s,today,asOf),deadline=calendarDay(s,season,'contractDeadline')?.start??null;
  const spots=(s.rosters?.rows??[]).filter(r=>r.franchiseId===franchiseId),squad={active:spots.filter(r=>r.rosterStatus==='ROSTER').length,taxi:spots.filter(r=>r.rosterStatus==='TAXI_SQUAD').length,defenders:spots.filter(r=>r.rosterStatus==='TAXI_SQUAD'&&DEFENSE.includes(index?.byId.get(r.playerId)?.pos??position(r.position))).length};
  const rows=(s.rosters?.rows??[]).filter(r=>r.franchiseId===franchiseId).map(r=>{
   const c=contracts.get(r.playerId)??null,status=STATUS[r.rosterStatus],info=index?.byId.get(r.playerId)??null,pos=info?.pos??position(r.position),ref='p'+r.playerId;
@@ -61,11 +65,11 @@ function build(s,franchiseId,said){
   const years=c?c.salarySchedule.slice(0,c.remainingYears):[];
   const box=playerWeeks(r.playerId),{weeks:weeksActive,unsure}=countedWeeks(scored===null||completed===null?null:[...(active.get(r.playerId)??[])],(week,points)=>usesWeek({week,points,box,now:info?.team??null,byes:NFL_BYES[season]??s.rosters?.byes??null}));
   const unscoredWeeks=weeksActive&&Math.max(0,completed-scored),sawInjuredReserve=status==='ir'||!own||own.some(m=>m.kind==='ir');
-  // earlier seasons' call-ups count too: the league's own count when it has been read, otherwise the record this build carries, otherwise "not on record"
-  const earlier=pick?earlierCallups(s.callupHistory??(said||CALLUP_HISTORY?{...CALLUP_HISTORY,...said}:null),r.playerId,{season,year:pick.year}):null;
+  // earlier seasons' call-ups count too: the league's own count and the record this build carries, whichever there is. When both are here and differ, neither is used
+  const earlier=pick?earlierCallups(past.history,r.playerId,{season,year:pick.year}):null,apart=(pick&&past.apart[r.playerId]||[]).filter(x=>x.season>=pick.year&&x.season<season);
   const taxi=c?taxiEligible({earlier,contractStatus:c.contractStatus,onTaxi:status==='taxi',season,draftYear:pick?.year,draftRound:pick?.round,weeksActive:weeksActive&&weeksActive.length,unscoredWeeks,sawInjuredReserve,active2025:activeIn2025(r.playerId)}):null;
   // the taxi squad: whether he may be there, and the call-ups this season's lineups show
-  const seat=taxiVerdict({season,earlier,round:pick?.round,year:pick?.year,contractStatus:c?.contractStatus,weeks:weeksActive,unsure,unscored:unscoredWeeks,sawInjuredReserve,active2025:activeIn2025(r.playerId),draftKnown:Boolean(s.draft?.history),
+  const seat=taxiVerdict({season,earlier,apart,round:pick?.round,year:pick?.year,contractStatus:c?.contractStatus,weeks:weeksActive,unsure,unscored:unscoredWeeks,sawInjuredReserve,active2025:activeIn2025(r.playerId),draftKnown:Boolean(s.draft?.history),
    firstTime:status==='active'&&pick?.year===season&&Boolean(deadline&&today>deadline)&&!own?.some(m=>m.kind==='taxi')});
   // Without this season's moves nobody can say when a contract began, so only a contract from an earlier season can be priced.
   const cut=!c?cutCost(null):!moves&&c.term===c.remainingYears?{cost:null,rule:'unknown',why:'This season’s moves aren’t available here yet, so when his contract began isn’t known.'}
@@ -74,7 +78,8 @@ function build(s,franchiseId,said){
    end:c?season+c.remainingYears-1:null,finalYear:c?.remainingYears===1,years,counts:!c?null:status==='taxi'?0:status==='ir'?c.currentSalary/2:c.currentSalary,
    player:info,points:info?.points??null,ppg:info?.ppg??null,rank:info?.pointsRank??null,injury:info?.injury??null,pick,taxi:{...seat,weeks:weeksActive,unsure},pickup,joined,franchiseId,
    // The league's own price and charge season, from the moment they are read: a page that is already open only has to draw again.
-   get cut(){return leagueCut(cut,leagueAnswer(franchiseId,'cutPrices')?.players[r.playerId]);},
+   // The league's price rests on its own count, so while the two counts differ it isn't his price either.
+   get cut(){return seat.reason==='counts_differ'&&cut.cost===null?{...cut,why:APART_CUT}:leagueCut(cut,leagueAnswer(franchiseId,'cutPrices')?.players[r.playerId]);},
    get chargeSeason(){return leagueAnswer(franchiseId,'cutPrices')?.chargedTo??chargeSeason;}};
   row.tag=c&&row.finalYear?tagEstimate(tagBoard(s,season+1),{id:r.playerId,position:r.position,kind:row.kind==='Tag'?'tag':/^Rookie/.test(c.contractStatus)?'rookie':'vet',gaps:info?.gaps??null}):null;
   row.nextYears=years.slice(off.ahead);
@@ -165,6 +170,7 @@ function actionsFor(row,{s,season,asOf,franchiseId,own,off,squad}){
 /** What a scoring week on the active roster would do to the call-ups he has left. */
 function callupWords(t){
  if(t.reason==='legacy_2025'||t.reason==='permanently_promoted')return 'He couldn’t go back to the taxi squad: '+(t.reason==='legacy_2025'?'he was active in 2025.':'he has used his three call-ups.');
+ if(t.reason==='counts_differ')return t.detail+' The fourth is permanent.';
  if(t.eligible!==true||t.most!==t.least)return 'How many call-ups he has left can’t be confirmed here. The fourth is permanent.';
  const next=t.least+1;
  return next>TAXI.callups?'A scoring week there would be his fourth, and then he can’t go back to the taxi squad.':'A scoring week there would be his '+nth(next)+' call-up. He can go back after each of the first '+(TAXI.callups===3?'three':TAXI.callups)+'.';

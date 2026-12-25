@@ -10,15 +10,18 @@ import { blockFrom, threeFrom } from '../src/live/market_reads.js';
 import { blockKey, LOOKING_FOR_MOST } from '../src/live/market_actions.js';
 import { extensionOf } from '../src/data/trade_core.js';
 import { officeTeam } from '../src/data/cap_team.js';
+import { calledOff } from '../src/components/market/trade_offers.js';
+import { ANSWERED } from './lib/desktop_answers.mjs';
+const body = (name) => structuredClone(ANSWERED[name].body);
 
 const THIRD = '0005', DAY = 86400, at = (days) => Math.floor(NOW / 1000 - days * DAY);
-async function open(change = () => {}, { signedIn = true } = {}) {
+async function open(change = () => {}, { signedIn = true, countsApart } = {}) {
   const L = simLeague(); L.market = true; change(L);
   const kept = new Map(); let here = new URL(`https://site.example/${signedIn ? `#MFL_USER_ID=${encodeURIComponent(SIGN_IN)}` : ''}`);
   const env = { location: { get href() { return here.href; } }, history: { replaceState: (a, b, to) => { here = new URL(to, here); } }, crypto: globalThis.crypto, localStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) }, addEventListener() {} };
   const connect = async (url, o = {}) => { const out = await L.answer(o.method || 'GET', new URL(url), o.body ? JSON.parse(o.body) : null); if (!out) throw new TypeError('Failed to fetch'); return { ok: out[0] < 300, status: out[0], headers: { get: (k) => out[2]?.[k] ?? null }, text: async () => JSON.stringify(out[1]) }; };
   const now = () => NOW, session = openSession({ env, config: { workerBase: 'https://league.example', leagueId: '74598', season: '2026' }, connect, now }), reads = createReads({ phone: session.phone, now });
-  const actions = createActions({ phone: session.phone, session, reads, now, setTimeout: (f) => setTimeout(f, 0), league: () => L.snapshot, extensionOf }); await session.check();
+  const actions = createActions({ phone: session.phone, session, reads, now, setTimeout: (f) => setTimeout(f, 0), league: () => L.snapshot, extensionOf, countsApart }); await session.check();
   return { L, session, reads, actions };
 }
 const one = (L, team, n = 0) => L.teams[team].filter((p) => p.status === 'ROSTER')[n].id;
@@ -61,11 +64,14 @@ test('three teams: the review says who sends what to whom, each leg’s salary l
 test('three teams: read in the league’s own shape; only the team that started one can call it off, and only while it waits', async () => {
   const row = (id, more) => ({ id, league_id: '74598', season: '2026', initiator_fid: ME, team_b_fid: OTHER, team_b_state: 'accepted', team_c_fid: THIRD, team_c_state: 'pending', status: 'collecting', notes: 'words', created_at_utc: '2026-12-22T10:00:00Z', updated_at_utc: '2026-12-22T10:00:00Z', extension_requests_json: '[]',
     legs_json: JSON.stringify([{ from: ME, to: OTHER, asset_tokens: ['P_503', 'FP_0008_2027_2'], cap_k: 2 }, { from: OTHER, to: THIRD, asset_tokens: ['DP_2026_1_4'], cap_k: 0 }]), ...more });
-  const { reads, actions } = await open((L) => { L.three = [row('a'), row('b', { initiator_fid: OTHER, team_b_fid: ME }), row('c', { status: 'cancelled', failure_reason: `declined_by_${THIRD}`, team_c_state: 'declined' })]; });
-  const r = await reads.load('threeTeam'); assert.equal(r.state, 'ready', r.why); const [a, b, c] = r.data.trades;
+  const { reads, actions } = await open((L) => { L.three = [row('a'), row('b', { initiator_fid: OTHER, team_b_fid: ME }), row('c', { status: 'cancelled', failure_reason: `declined_by_${THIRD}`, team_c_state: 'declined' }), row('d', { status: 'cancelled', failure_reason: 'cancelled_by_commissioner', cancel_reason: 'Said why' })]; });
+  const r = await reads.load('threeTeam'); assert.equal(r.state, 'ready', r.why); const [a, b, c, d] = r.data.trades;
   assert.deepEqual([a.state, a.startedBy, a.answers, a.waitingOn, a.canCancel, a.over], ['waiting', ME, { [ME]: 'started', [OTHER]: 'yes', [THIRD]: 'waiting' }, [THIRD], true, false]);
   assert.deepEqual(a.legs, [{ from: ME, to: OTHER, refs: ['p503', 'f2027-2-0008', 'm2000'], unread: 0 }, { from: OTHER, to: THIRD, refs: ['d2026-1-04'], unread: 0 }]); assert.deepEqual([b.canCancel, b.startedBy], [false, OTHER]);
   assert.deepEqual([c.state, c.over, c.offBy.rejected, c.offBy.team, c.canCancel], ['off', true, true, THIRD, false]); assert.doesNotMatch(JSON.stringify(r.data), /Team 000/, 'no names come along');
+  // the commissioner's reason is the league's: if one were ever sent, no page keeps it. The trade's own note stays
+  assert.deepEqual(d.offBy, { team: null, role: 'commissioner', rejected: false }); assert.equal(d.note, 'words'); const told = threeFrom({ ok: true, trades: [{ ...body('three_team').trades[0], status: 'cancelled', state_view: { code: 'cancelled' }, cancelled: { by_fid: '', by_role: 'commissioner', code: 'cancelled_by_commissioner', reason: 'Said why' } }] }, '0003', 2026); assert.equal(told.trades.length, 1); assert.doesNotMatch(JSON.stringify(told), /Said why/);
+  assert.equal(calledOff(d, ME, (id) => `Team ${id}`), 'This trade was canceled.'); assert.equal(calledOff(c, ME, (id) => `Team ${id}`), `Team ${THIRD} rejected it.`);
   const p = await actions.prepare('three_team_cancel', { id: 'a' }); assert.equal(p.ok, true, p.why); assert.match(p.lines.join(), /All three teams are told/); assert.equal((await actions.send(p)).outcome, 'sending_off');
   for (const id of ['b', 'c']) assert.match((await actions.prepare('three_team_cancel', { id })).why, /Only the team that started/); assert.match((await actions.prepare('three_team_cancel', { id: 'zz' })).why, /no longer on your list/);
   assert.equal(threeFrom({ ok: true, three_way: [{ id: 'x', participants: [] }] }, ME, 2026).unread, 1, 'one that can’t be read is counted'); assert.equal(threeFrom({ ok: false }, ME, 2026), null);
@@ -86,4 +92,12 @@ test('trade block: a player’s note saved into MFL’s one text is shown once, 
   const said = (text, n = notes) => blockFrom(row('5', text), n, 2026).teams[0];
   assert.deepEqual([said('A safety · Green, Mike: hot now').lookingFor, said('A safety · Green, Mike: hot now').notes], ['A safety', { 5: 'hot now' }]); assert.equal(said('Rodgers, Aaron: old one').lookingFor, '', 'a note on someone who came off the list');
   assert.equal(said('A · B').lookingFor, 'A · B'); assert.equal(said('X: other team').lookingFor, 'X: other team'); assert.equal(said('A safety · Green, Mike: hot now', null).lookingFor, 'A safety · Green, Mike: hot now', 'without the notes it can’t be told apart, so MFL’s words stay');
+});
+test('a player whose call-ups two records count differently: no review gives his cut price, the league’s included, and everyone else is as before', async () => {
+  const why = 'The league and MFL’s weekly pages count his 2026 call-ups differently.', apart = (priced) => ({ countsApart: () => (fid) => (fid === ME ? [{ id: '501', why, priced }] : []) }), start = (L) => { L.window = 'fcfs'; L.teams[ME].find((p) => p.id === '504').status = 'TAXI_SQUAD'; };
+  const drop = (o, playerId) => o.actions.prepare('roster_move', { playerId, move: 'drop', estimate: null });
+  const o = await open(start, apart(false)), p = await drop(o, '501'); assert.equal(p.ok, false); assert.match(p.why, /count his call-ups differently, and the price depends on it/); assert.doesNotMatch(JSON.stringify(p), /No cap charge|1,500/);
+  assert.equal((await drop(o, '503')).ok, true); const add = await o.actions.prepare('add_player', { add: '9001', drop: '501' }); assert.equal(add.ok, false); assert.match(add.why, /can’t be dropped: .*differently/);
+  // his price is the same whichever count is right, or nothing differs, or this build has no record to compare: as before
+  for (const x of [apart(true), { countsApart: () => () => [] }, { countsApart: () => null }, {}]) { const r = await drop(await open(start, x), '501'); assert.equal(r.ok, true, r.why); assert.match(r.lines.join(), /cap charge/i); }
 });

@@ -33,6 +33,19 @@ export function earlierCallups(history,id,{season,year}){
  let n=0;for(let y=Math.max(year??TAXI.trackedFrom,TAXI.trackedFrom);y<season;y++){const used=history?.[y]?.[id];if(!Array.isArray(used))return null;n+=used.length;}
  return n;
 }
+/**
+ * Two records of the same finished seasons: saved, made from MFL's weekly pages (scripts/lib/taxi_callups.mjs), and league, the league's own count.
+ * -> {history, apart: {id: [{season, saved, league}]}}. Where both have a season and don't name the same weeks for a player, his count there is null: neither is picked.
+ */
+export function joinHistory(saved,league){
+ if(!saved&&!league)return {history:null,apart:{}};
+ const history={...saved,...league},apart={},weeks=x=>Array.isArray(x)?[...x].sort((a,b)=>a-b):null;
+ for(const y of Object.keys(history)){
+  const a=saved?.[y],b=league?.[y];if(!a||!b)continue;
+  history[y]=Object.fromEntries([...new Set([...Object.keys(a),...Object.keys(b)])].map(id=>{const one=weeks(a[id]),two=weeks(b[id]),same=JSON.stringify(one)===JSON.stringify(two);if(!same)(apart[id]??=[]).push({season:Number(y),saved:one,league:two});return [id,same?one:null];}));
+ }
+ return {history,apart};
+}
 /** Call-ups certainly used: the sum of the counts that are known. An unknown one adds nothing here and leaves `most` unknown. */
 export const atLeast=(...counts)=>counts.filter(Number.isInteger).reduce((a,b)=>a+b,0);
 /** The same number as the two rules below read it: 0 when he has no earlier season to count, null when it wasn't given. */
@@ -40,7 +53,7 @@ export const carried=(earlier,season,year)=>season<=Math.max(year,TAXI.trackedFr
 /**
  * o: {season, round, year, contractStatus, weeks, unsure: countedWeeks() of this season's lineups, unscored: finished weeks whose lineups
  *     aren't here, sawInjuredReserve: a week on injured reserve may be missing from weeks, active2025: true | false | null, draftKnown,
- *     earlier: call-ups used in earlier seasons (earlierCallups), firstTime: a rookie who has never been on the taxi squad, after the contract deadline}
+ *     earlier: call-ups used in earlier seasons (earlierCallups), apart: the seasons whose two records differ for him (joinHistory), firstTime: a rookie who has never been on the taxi squad, after the contract deadline}
  * -> {eligible: true | false | null, reason, text, detail, least, most}. least and most: call-ups used, between the two. least is null without this season's lineups, most when it can't be said.
  */
 export function taxiVerdict(o){
@@ -56,6 +69,7 @@ export function taxiVerdict(o){
  if(before===true)return no('legacy_2025','active during 2025 (legacy promotion)','He was active or on injured reserve in a 2025 scoring week, before call-ups were tracked. That counts as permanent.');
  if(least>TAXI.callups)return no('permanently_promoted','permanently promoted after three temporary call-ups','Active in '+(o.unsure?.length?'at least ':'')+least+' scoring weeks '+(past?'since '+Math.max(year,TAXI.trackedFrom):'this season')+'. The fourth one was permanent.');
  if(before===null)return unknown('legacy_unreadable','Whether he was active during 2025 isn’t on record here.');
+ if(past===null&&o.apart?.length)return unknown('counts_differ',apartWords(o.apart));
  if(past===null)return unknown('earlier_unreadable','His call-ups in earlier seasons count too, and they aren’t on record here.');
  if(!weeks&&o.unsure?.length)return unknown('team_that_week','He was active in '+weekWords(o.unsure)+' with no points, and which NFL team he was on then isn’t on record here. A week his team was off uses no call-up.');
  if(!weeks)return unknown('callups_unreadable','His call-ups this season aren’t available here.');
@@ -64,6 +78,10 @@ export function taxiVerdict(o){
  if(o.firstTime)return unknown('first_time_late','He has never been on the taxi squad this season. The league hasn’t settled whether a rookie can go there for the first time after the contract deadline.');
  return {eligible:true,reason:'eligible',text:'Eligible · '+(TAXI.callups-most)+' of '+TAXI.callups+' call-ups left',detail:'',...used};
 }
+const shown=(weeks,none)=>weeks===null?none:weeks.length?weekWords(weeks):'none';
+export const apartWords=list=>list.map(x=>'The league and MFL’s weekly pages count his '+x.season+' call-ups differently. The league has '+shown(x.league,'no settled count')+'; MFL’s weekly pages show '+shown(x.saved,'weeks that can’t be settled')+'.').join(' ')+' Until that is settled, how many he has used isn’t certain.';
+/** Why a cut that depends on the count has no price. */
+export const APART_CUT='The league and MFL’s weekly pages count his call-ups differently, and the price depends on it.';
 /** Call-ups used in words: "2 of 3 call-ups used (Weeks 11 and 12)", or null when it can't be said. */
 export const usedWords=(v,weeks)=>v.most===null||v.most!==v.least||v.least>TAXI.callups?null:v.least+' of '+TAXI.callups+' call-ups used'+(weeks?.length||v.earlier?' ('+[v.earlier?v.earlier+' before this season':'',weeks?.length?weekWords(weeks):''].filter(Boolean).join(', ')+')':'');
 /**

@@ -5,12 +5,12 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {taxiVerdict,taxiRoom,usedWords,TAXI,countedWeeks,earlierCallups} from '../src/data/taxi_rule.js';
+import {taxiVerdict,taxiRoom,usedWords,TAXI,countedWeeks,earlierCallups,joinHistory} from '../src/data/taxi_rule.js';
 import {usesWeek} from '../src/data/callup_week.js';
 import {taxiEligible} from '../src/data/cap_cut.js';
 import {activeIn2025,RECORDED_2025} from '../src/data/taxi_2025.js';
 import {readTaxi2025,taxiText,OUTPUT} from '../scripts/build_taxi_2025.mjs';
-import {officeTeam} from '../src/data/cap_team.js';
+import {countsApart,officeTeam} from '../src/data/cap_team.js';
 import {setLeagueAnswers} from '../src/data/league_answers.js';
 import {starts} from '../src/components/front_office/actions_tab.js';
 import {league,MINE} from './lib/planner_world.mjs';
@@ -140,6 +140,37 @@ test('the page a season on: last season’s call-ups count, and without them he 
  const unknown=at(null);assert.equal(unknown.taxi.eligible,null);assert.equal(of(unknown,'totaxi').say,'Can’t be confirmed');assert.equal(unknown.cut.cost,null);assert.doesNotMatch(of(unknown,'cut').detail,/No penalty/);
  const none=at({2026:{71:[]}});assert.equal(none.taxi.eligible,true,'on record with no weeks');assert.equal(none.cut.cost,0);
  for(const history of [{2026:{}},{2026:{71:null}}]){const r=at(history);assert.equal(r.taxi.eligible,null,'not in the record, or held there for review');assert.equal(r.cut.cost,null,'never $0');}
+});
+
+// Two records of a finished season: the one saved from MFL's pages with this build, and the league server's own count. Nothing else compares them.
+test('the saved record and the league’s count are set side by side: the same weeks are one count, anything else is no count',()=>{
+ const join=(saved,league)=>joinHistory(saved&&{2026:saved},league&&{2026:league}),at=(j,id='71')=>[j.history?.[2026]?.[id],j.apart[id]];
+ assert.deepEqual(at(join({71:[3,5]},{71:[5,3]})),[[3,5],undefined],'the same weeks, however they are listed');assert.deepEqual(at(join({71:[]},{71:[]})),[[],undefined]);
+ for(const [saved,league] of [[[3,5],[3,5,9]],[[3,5],[3,6]],[[],[4]],[[1,2,3,4],[1,2,3,4,5]]])assert.deepEqual(at(join({71:saved},{71:league})),[null,[{season:2026,saved,league}]]);
+ // one of them holds him for review, or doesn't list him: that isn't agreement
+ assert.deepEqual(at(join({71:null},{71:[3]})),[null,[{season:2026,saved:null,league:[3]}]]);assert.deepEqual(at(join({71:[3]},{})),[null,[{season:2026,saved:[3],league:null}]]);assert.deepEqual(at(join({71:null},{71:null})),[null,undefined],'neither knows: not known, and nothing to compare');
+ // only one of them has the season: it stands
+ assert.deepEqual(at(join({71:[3]},null)),[[3],undefined]);assert.deepEqual(at(join(null,{71:[3]})),[[3],undefined]);assert.deepEqual(joinHistory(null,null),{history:null,apart:{}});assert.deepEqual(joinHistory({2026:{71:[1]}},{2027:{71:[2]}}).history,{2026:{71:[1]},2027:{71:[2]}});
+});
+test('the page a season on: when the two counts differ it says so, with both, and shows no price as certain, the league’s included',()=>{
+ const at=(saved,league,{type,price=0}={})=>{
+  const s=league_(type);s.callupHistory=saved&&{2026:{71:saved}};setLeagueAnswers(name=>name==='taxiCallups'?league===undefined?null:{history:{2026:{71:league}}}:name==='cutPrices'?{franchiseId:MINE,chargedTo:2028,players:{71:{price,exempt:!price}}}:null);
+  try{const r=officeTeam(s,MINE).rows.find(r=>r.id==='71');return {taxi:r.taxi,cut:r.cut,said:key=>r.actions.find(a=>a.key===key),apart:countsApart(s)?.(MINE)};}finally{setLeagueAnswers(null);}},
+ league_=type=>{const s=league([rookie('71',{draft:{year:2026,round:2},left:[5000,5000],paid:[5000],...(type?{type}:{})})],{scores:true,dates:{}});for(const r of s.rosters.rows)r.nflTeam='DEN';
+  Object.assign(s,{season:2027,snapshotDate:'2027-12-15',sourceCommitUtc:'2027-12-15T17:00:00Z'});s.rosters.byes={DEN:9};s.calendar.rows.push({season:2027,key:'freeAgentAuction',start:'2027-07-31'},{season:2027,key:'contractDeadline',start:'2027-09-05'});
+  s.playerScores.lineups=Array.from({length:14},(_,i)=>({week:i+1,franchiseId:MINE,players:[]}));return s;};
+ // a week apart decides whether the cut is free, so neither count is used, and the league's own price isn't shown as his
+ for(const price of [0,6000]){const r=at([3,5,9,11],[3,5,9],{price});assert.deepEqual([r.taxi.eligible,r.taxi.reason,r.cut.cost],[null,'counts_differ',null]);
+  assert.match(r.taxi.detail,/count his 2026 call-ups differently\. The league has Weeks 3, 5 and 9; MFL’s weekly pages show Weeks 3, 5, 9 and 11\./);assert.match(r.cut.why,/count his call-ups differently/);
+  assert.equal(r.said('totaxi').say,'Can’t be confirmed');assert.match(r.said('totaxi').detail,/differently/);assert.match(r.said('cut').detail,/^Cost not available\. .*differently/);assert.doesNotMatch(JSON.stringify([r.said('cut'),r.cut]),/No penalty|6,?000/);}
+ assert.match(at([],[4]).taxi.detail,/The league has Week 4; MFL’s weekly pages show none\./);assert.match(at(null,[4]).taxi.reason,/earlier_unreadable|eligible/);
+ // the review is told the same
+ assert.deepEqual(at([3],[3,5]).apart.map(x=>[x.id,x.priced]),[['71',false]]);assert.deepEqual(at([3],[3]).apart,[]);assert.equal(at(null,[3]).apart,undefined);
+ assert.equal(countsApart({season:2026,callupHistory:{2026:{}}}),null,'nothing to compare until a counted season is over');
+ // they agree: one count, and the league's price as before
+ const same=at([3,5],[3,5]);assert.deepEqual([same.taxi.eligible,same.taxi.earlier,same.cut.cost],[true,2,0]);
+ // a contract the count has nothing to do with keeps its price
+ const vet=at([3,5,9,11],[3,5,9],{type:'Vet-WW',price:6000});assert.equal(vet.taxi.eligible,false);assert.equal(vet.cut.cost,6000);
 });
 
 // §B2: a call-up week is one he was active "or on IR"; "Putting a called-up player on IR does NOT avoid burning the week". The lineups never list injured reserve.

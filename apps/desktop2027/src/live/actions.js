@@ -22,6 +22,7 @@ import { tagSide, tagText } from '../data/tag_prices.js';
 import { penaltyFrom, optionsFrom, waiversFrom } from './answers.js';
 import { listStarters } from './reads.js';
 import { marketActions } from './market_actions.js';
+import { APART_CUT } from '../data/taxi_rule.js';
 
 const OFF = 'Sending is turned off in this version. Nothing was sent.';
 const PLAN_KEPT_MS = 5 * 60 * 1000;
@@ -45,7 +46,7 @@ const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const ids = (list) => (Array.isArray(list) ? list.map(String) : []);
 
 /** league: the data the pages read; its dates, deadline averages and season scores decide what a restructure or tag may be. */
-export function createActions({ phone, session, reads, now = leagueNow, setTimeout: wait = globalThis.setTimeout, league = () => LEAGUE, extensionOf = null }) {
+export function createActions({ phone, session, reads, now = leagueNow, setTimeout: wait = globalThis.setTimeout, league = () => LEAGUE, extensionOf = null, countsApart = null }) {
   const { U, cfg, loader } = phone;
   const inside = new WeakMap();   // plan → what is needed to send it; a page never sees or changes it
   const busy = new Set();
@@ -78,7 +79,14 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
   const leagueSays = async (name, args, what) => { const r = await phone.answers.ask(name, args); return r.state === 'ok' ? r.data : r.state === 'absent' ? null : stop(`${what[0].toUpperCase()}${what.slice(1)} didn’t load. Try again.`); };
   /** When the page had worked out something else, the review says so. */
   const differs = (own, league) => (Number.isInteger(own) && own >= 0 && own !== league ? [`This site had worked out ${money(own)}. The league’s price is the one used.`] : []);
-  const cutPrices = async (S) => { const said = await leagueSays('cutPrices', {}, 'the cut price'); if (said) { S.penalty = penaltyFrom(said); S.leaguePrices = true; return; } S.penalty = usable(await loader.loadPenalty(), '/api/cap-penalty/preview', 'the cut price'); };
+  const cutPrices = async (S) => { const said = await leagueSays('cutPrices', {}, 'the cut price'); if (said) { S.penalty = penaltyFrom(said); S.leaguePrices = true; } else S.penalty = usable(await loader.loadPenalty(), '/api/cap-penalty/preview', 'the cut price'); await settle(S); };
+  /** Players whose call-ups the league and this build's saved record count differently. A price that rests on the count isn't given for them, the league's included. */
+  const settle = async (S) => {
+    S.apart = new Map(); const ask = countsApart?.(league()); if (!ask) return;
+    await reads.load('taxiCallups'); for (const x of ask(S.me.fid)) S.apart.set(x.id, x);
+    if (S.penalty.data) S.penalty = { ...S.penalty, data: Object.fromEntries(Object.entries(S.penalty.data).filter(([id]) => S.apart.get(id)?.priced !== false)) };
+  };
+  const unpriced = (S, id) => S.apart.get(String(id))?.priced === false;
 
   const build = {
     // ---- lineup: { starters: [player id], week? } ----
@@ -120,7 +128,8 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
       const { S, team, fid, week } = await ready(); const act = Object.hasOwn(MOVES, move) ? MOVES[move] : stop('That move isn’t available.'); const p = mine(team, playerId);
       if (move === 'to_ir') S.intel.status = { ...usable(await loader.loadStatus(true), '/api/player-status', 'the injury list') };
       if (move === 'to_taxi' && p.taxi.used === null) stop('This can’t be done here yet: his taxi eligibility can’t be read safely.');
-      if (move === 'drop') { await cutPrices(S); if (p.status === 'active') { if (!week) stop('This week couldn’t be confirmed.'); await games(S, week); } }
+      if (move === 'from_taxi') await settle(S);
+      if (move === 'drop') { await cutPrices(S); if (unpriced(S, p.id)) stop(`This can’t be reviewed yet: ${APART_CUT}`); if (p.status === 'active') { if (!week) stop('This week couldn’t be confirmed.'); await games(S, week); } }
       const offer = U.moves.movesFor(S, p).find((x) => x.act === act);
       if (!offer) stop({ to_ir: 'He isn’t listed on injured reserve, PUP or suspended, so he can’t go on your injured reserve.', from_ir: 'He isn’t on injured reserve.', from_taxi: 'He isn’t on the taxi squad.', to_taxi: 'He isn’t eligible for the taxi squad.' }[move] || 'That move isn’t available.');
       if (!offer.ok) stop(offer.why || 'That move isn’t available.');
@@ -129,7 +138,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
       if (move === 'to_ir') lines.push('50% of his salary counts while on injured reserve.');
       if (move === 'from_ir') lines.push('His full salary counts again.');
       if (move === 'to_taxi') lines.push('Off the cap while on taxi.');
-      if (move === 'from_taxi') lines.push(p.taxi.used === null ? 'His call-up count can’t be read here. After three, he can’t go back to taxi.' : p.taxi.used + 1 > (p.taxi.max || 3) ? '4th call-up: permanent.' : `Call-up ${p.taxi.used + 1} of ${p.taxi.max || 3}.`);
+      if (move === 'from_taxi') lines.push(S.apart.has(p.id) ? `${S.apart.get(p.id).why} After three, he can’t go back to taxi.` : p.taxi.used === null ? 'His call-up count can’t be read here. After three, he can’t go back to taxi.' : p.taxi.used + 1 > (p.taxi.max || 3) ? '4th call-up: permanent.' : `Call-up ${p.taxi.used + 1} of ${p.taxi.max || 3}.`);
       const cap = U.market.moveCapText(S, p, act); if (cap) lines.push(`${cap}.`);
       if (move === 'drop') lines.push('Can’t be undone.');
       return { key: `${fid}:player:${p.id}`, fid, title: `${U.moves.MOVE_LABEL[act]}: ${p.name}`, confirm: U.moves.MOVE_LABEL[act], lines, danger: move === 'drop', run: async () => result(await U.submit.rosterMove(cfg, fid, p.id, act)) };
@@ -225,7 +234,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
     async add_player({ add, drop }) {
       const { S, fid, team } = await market(); const M = U.market; const id = String(add);
       const a = M.action(S, id); if (a.kind !== 'add') stop(a.kind === 'bid' ? 'He’s on waivers. Bid on him instead.' : a.why || a.badge);
-      if (drop) { const p = mine(team, drop); await cutPrices(S); const d = U.moves.dropCheck(S, p, true); if (!d.ok) stop(`${p.name} can’t be dropped: ${d.why}`); }
+      if (drop) { const p = mine(team, drop); await cutPrices(S); const d = U.moves.dropCheck(S, p, true); if (!d.ok) stop(`${p.name} can’t be dropped: ${unpriced(S, p.id) ? APART_CUT : d.why}`); }
       if (U.trades.capRoom(S, fid) === null) stop('Your cap room couldn’t be checked.');
       const block = M.addBlock(S, drop ? String(drop) : ''); if (block) stop(block);
       return { key: `${fid}:player:${id}`, fid, title: `Add ${nameOf(S, id)}`, confirm: 'Add player', lines: [drop ? `Dropping ${nameOf(S, drop)}` : 'No one is dropped.'], danger: !!drop,

@@ -43,7 +43,7 @@ export function logRows(answer){
   if(!/^00(0[1-9]|1[0-2])$/.test(team)||!/^\d{1,7}$/.test(player))refuse('a row');
   if(season===TESTS.season&&team===TESTS.franchiseId&&at<TESTS.before)return null;
   // A tag taken back, or a contract put back by the league, undoes the entry before it. None is on record once the tests are left out, so a new one is refused rather than guessed.
-  if(!Object.hasOwn(KINDS,x.kind)||/revert/.test(x.source??''))refuse('an entry of a kind this page doesn’t know');
+  if(!Object.hasOwn(KINDS,x.kind)||/revert/i.test(x.source??''))refuse('an entry of a kind this page doesn’t know');
   const now=salaries(x.new,null);if(!now)refuse('a contract without salaries');
   const prior=x.prior,before=prior?salaries(prior,dollars(prior.contract_year)||1):null;
   return {id:x.kind+'-'+at+'-'+player,at,team,player,kind:x.kind,void:Boolean(x.voided_at_utc),was:before?{type:typeOf(prior.contract_status),years:before}:null,now:{type:typeOf(x.new.contract_status),years:now}};

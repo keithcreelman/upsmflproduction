@@ -64,9 +64,11 @@ export function threeState(t) {
   if (t.state === 'waiting' && Object.values(t.answers).includes('yes')) return ['provisional', `Partial acceptance: awaiting a response from ${t.waitingOn.map(nameOf).join(' and ') || 'the other team'}`];
   return THREE[t.state];
 }
+/** Who ended it, when one of its teams did. Otherwise only that it was canceled. */
+export const calledOff = (t, me, name) => (t.state !== 'off' || !t.offBy ? null : t.offBy.team ? `${t.offBy.team === me ? 'You' : name(t.offBy.team)} ${t.offBy.rejected ? 'rejected it' : 'called it off'}.` : 'This trade was canceled.');
 export function ThreeCard(t, { me, words, again }, { act: answers = true } = {}) {
   const [tone, text] = threeState(t), mine = t.startedBy === me, to = (id) => (id === me ? 'you' : nameOf(id));
-  const why = t.state === 'off' && t.offBy ? `${t.offBy.team ? (t.offBy.team === me ? 'You' : nameOf(t.offBy.team)) : 'The commissioner'} ${t.offBy.rejected ? 'rejected it' : 'called it off'}.${t.offBy.reason ? ` ${t.offBy.reason}` : ''}` : null;
+  const why = calledOff(t, me, nameOf);
   return h('li', { class: 'market-offer' }, h('h5', null, t.startedBy ? [mine ? 'You started it' : ['From ', team(t.startedBy)], ' '] : null, h('span', { class: `state ${tone}` }, text), t.at ? h('small', { class: 'muted' }, ` ${dateLabel(t.at)}, ${timeLabel(t.at)}`) : null),
     h('div', { class: 'market-offer-sides' }, t.legs.map((l) => words.list(`${l.from === me ? 'You send' : `${nameOf(l.from)} sends`} ${to(l.to)}`, l.refs))),
     t.legs.some((l) => l.unread) ? h('p', { class: 'bid-error' }, 'Part of this trade couldn’t be read here.') : null,
