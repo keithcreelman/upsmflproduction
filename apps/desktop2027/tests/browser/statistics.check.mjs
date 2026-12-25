@@ -203,6 +203,16 @@ test('Consistency stays Consistency when the position changes, and columns someo
  await page.locator('#stats-columns').click();await page.getByRole('checkbox',{name:/High and low week/}).check();await page.keyboard.press('Escape');const low=()=>page.locator('.st-research [data-column="low"]').count();assert.ok(await low()>0);await press('Position','DL');assert.equal(await low(),0);await press('Position','WR');assert.ok(await low()>0,'a changed table is kept for its position');
  await v.done();
 }));
+test('On a narrow phone nothing is cut at the edge of the page or of an open menu, in high contrast too',{skip:!tools},()=>site(async open=>{
+ // A page that hides its overflow never scrolls sideways, so every text is measured against the box that would cut it. Tables that scroll are left out.
+ const cut=page=>page.evaluate(()=>{const out=[],inner=n=>{const r=n.getBoundingClientRect();return r.right-parseFloat(getComputedStyle(n).paddingRight);},side=inner(document.querySelector('.st-page'));
+  for(const n of document.querySelectorAll('.st-page *')){if(!n.checkVisibility()||n.closest('.sr-only')||![...n.childNodes].some(c=>c.nodeType===3&&c.data.trim()))continue;const right=n.getBoundingClientRect().right;let edge=side,scrolls=false;
+   for(let a=n.parentElement;a&&!a.matches('.st-page');a=a.parentElement){const o=getComputedStyle(a).overflowX;if(['auto','scroll'].includes(o)&&!a.matches('.fo-menu-box')){scrolls=true;break;}if(o!=='visible')edge=Math.min(edge,a.getBoundingClientRect().right);}
+   if(!scrolls&&n.getBoundingClientRect().width>1&&right>edge+1)out.push(n.textContent.trim().slice(0,40)+' '+Math.round(right)+' > '+Math.round(edge));}return out;});
+ for(const [width,theme] of [[320,'hc'],[375,'light']]){for(const section of [...STATS_SECTIONS,...MORE_SECTIONS,'Compare','Stat corrections','By week','Consistency']){const v=await open(section,{width,theme});assert.deepEqual(await cut(v.page),[],section+' '+width);await v.done();}
+  const v=await open('Player stats',{width,theme}),{page}=v;await v.press('Position','DL');for(const id of ['#stats-columns','#stats-period']){await page.locator(id).click();assert.deepEqual(await cut(page),[],id+' '+width);await page.keyboard.press('Escape');}
+  for(const box of await page.locator('[data-pick]').all().then(l=>l.slice(0,2)))await box.check();await page.locator('.st-go').click();await page.locator('.cp-table').waitFor();assert.deepEqual(await cut(page),[],'Compare with players '+width);await v.done();}
+}));
 test('Player stats: sorted by PPG, an exact tie is named and explained, and a figure that only looks equal is not a tie',{skip:!tools},()=>site(async open=>{
  const v=await open('Player stats',{width:1280}),{page,main,cell}=v;await v.press('Position','DL');await page.locator('.sortbtn[data-k="ppg"]').first().click();
  assert.match(await main.innerText(),/sorted by PPG[\s\S]*Exact ties share a rank \(T-17[^)]*\); equal-looking values don’t/);assert.match(await main.innerText(),/\(T-17, T-29/,'the ties of the whole list, not only the rows on screen');

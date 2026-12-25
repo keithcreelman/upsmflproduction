@@ -352,3 +352,12 @@ button.st-option:disabled { cursor:default; color:var(--ups-color-text-secondary
 .hm.plain { border-color:var(--ups-color-border-control); background:transparent; }
 .st-pct { display:inline-flex; align-items:center; gap:var(--ups-space-3); justify-content:flex-end; }
 .st-pct svg { inline-size:7ch; block-size:var(--ups-space-3); } .st-pct .is-all { fill:var(--ups-color-surface-sunken); stroke:var(--ups-color-border-control); } .st-pct .is-here { fill:var(--ups-color-accent-interactive); }
+/* The ring sits inside the choice, so it never covers the label beside it. */
+.st-choice > :is(select,input):focus-visible { outline-offset:calc(-1 * var(--ups-focus-width)); }
+@media (width < 760px) {
+ /* On a narrow phone a long title keeps its own line and the arrows and state go under it, so nothing is cut at the menu's edge. */
+ .st-page :is(.st-periods,.st-columns) .fo-menu-box { grid-template-columns:minmax(0,1fr); }
+ .st-page .st-columns .st-item { flex-wrap:wrap; }
+ .st-page .st-columns .st-item > label { flex:1 1 22ch; }
+ .st-page .st-crumb .ulink { white-space:normal; }
+}
