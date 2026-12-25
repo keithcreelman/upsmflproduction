@@ -9,6 +9,9 @@ const refuse=why=>{throw Error('League calendar refused: '+why);};
 export const CALENDAR_SOURCES=Object.freeze({events:'worker/migrations/0026_league_events.sql',correction:'worker/migrations/0126_league_events_2026_extension_deadline.sql',
  reminders:'site/rosters/contract_submissions/deadline_reminders_2026.json',rules:'docs/league_context_v1.md'});
 export const CALENDAR_KEYS=Object.freeze(['tagDeadline','rookieDraft','expiredRookieAuction','cutDeadline','freeAgentAuction','contractDeadline','mymDeadline','extensionDeadline','tradeDeadline','playoffs1','playoffs2','finals']);
+/** When MFL's own trade lock closed trading, by season: the first kickoff of the NFL week that includes Thanksgiving, as reconciled on December 19, 2026. The reminders
+ *  file is not a source for it. The season's recorded trades must fit it, and the connected site reads the lock from MFL's calendar (src/data/live_calendar.js). */
+const TRADE_LOCK=Object.freeze({2026:Object.freeze({day:'2026-11-25',time:'20:00'})});
 const DAY=/^\d{4}-\d\d-\d\d$/;
 const ET=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export function easternParts(ms){const p=Object.fromEntries(ET.formatToParts(new Date(ms)).map(x=>[x.type,x.value]));return {day:p.year+'-'+p.month+'-'+p.day,time:p.hour+':'+p.minute};}
@@ -43,7 +46,7 @@ export function reconcileCalendar(raw,pins=PINS){
   return {day,time};
  };
  const same=(a,b,why)=>{if(!a||a!==b)refuse(why);return a;};
- const tag=sent('rookie_extensions_and_tags'),contract=sent('contract_deadline'),trade=sent('trade_deadline');
+ const tag=sent('rookie_extensions_and_tags'),contract=sent('contract_deadline'),trade=TRADE_LOCK[season]??refuse('MFL’s trade lock for '+season+' isn’t recorded here');
  same(planned.get('ups_tag_deadline'),tag.day,'tag deadline');same(planned.get('ups_rookieextension_deadline'),tag.day,'rookie extension deadline');same(planned.get('ups_contract_deadline'),contract.day,'contract deadline');
  same(memorialDayMinus(season,4),tag.day,'tag deadline rule');
  const units=[raw.draftResults.draftResults.draftUnit].flat(),picked=units.flatMap(u=>u.draftPick).map(p=>Number(p.timestamp)).filter(Boolean);
