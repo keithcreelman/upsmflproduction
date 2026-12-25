@@ -3,7 +3,8 @@
 //
 // MFL is read at most once every 20 seconds in the day and every 5 minutes before 8 a.m. Asking between two reads shows nothing new, so a page is sent back just after one:
 //   usually     just after the second read from now: 40 to 45 seconds after the read it is looking at
-//   sooner      just after the next one: 20 to 25 seconds after it. For the teams with something close, and for a team with a request open
+//   sooner      just after the next one: 20 to 25 seconds after it. For the teams with something close. Not for a team with a request open: its receipt and
+//               own view say how that went, and a board asked for out of step would show everyone that somebody had pressed
 //   both        the next read, when nothing is being missed by it: at night, when the event is at rest, and when MFL's last answer didn't come or doesn't fit
 // The page whose question set off a read is sent back first, at the moment the next is due, so it sets that one off too. The others come a few seconds later, when it is done.
 import { easternTime, etDay, etHour } from "./rules.js";

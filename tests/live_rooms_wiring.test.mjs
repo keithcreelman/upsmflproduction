@@ -68,6 +68,19 @@ test("with everything switched on, a request still goes nowhere: the connection 
   const r = await w.call("POST", "faa/requests", { as: "tok-B", body: { id: "abcdefgh-1", kind: "bid", player: "15555", amount: 9000 } }); t.equal(r.status, 200); t.equal(r.json.request.step, "refused"); t.equal(r.json.request.code, "not_connected", "every rule passed on what the real worker read, and it stopped at the last step"); t.equal(w.db.raw.prepare("SELECT sent_at FROM room_requests").get().sent_at, null);
   t.equal(w.mfl.st.imports.length, 0); t.ok(w.pages.every((p) => p.method === "GET")); t.equal((await w.call("GET", "switch", { as: "tok-A" })).json.sending, "not connected"); t.equal(w.mfl.st.discord.length, 0);
 });
+test("a player the team released: the real worker goes by the daily copy its own nightly job stores, and reads both league years' cuts", async () => {
+  // the nightly job's own words for where a copy goes and what is written on it: if either changes, this rule stops finding the copy
+  const job = source("src/index.js"); t.match(job, /const prefix = `snapshots\/\$\{dateKey\}`;/); t.match(job, /customMetadata: \{ mfl_league_id: leagueId, season, snapshot_date: dateKey \}/);
+  for (const [years, status, want] of [[null, "Vet-FAA", "own_cut_unknown"], ["2", "Vet-Ext1", "own_cut"]]) {   // in this order: a copy, once read, is kept for as long as the server runs
+    const w = world("actions", { page: PAGE.replace(" ($21,000)", "") + TOTALS("0", 0) }), franchise = Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1).padStart(4, "0"), player: i ? [{ id: String(20001 + i), contractStatus: "Vet-FAA", contractYear: "1" }] : [{ id: "15555", contractStatus: "Vet-FAA", contractYear: years }] })), asked = [];
+    w.db.raw.prepare("INSERT INTO room_switch VALUES ('74598',1,'[]',1,'0008')").run(); w.mfl.st.positions = { 15555: "WR", 14056: "QB" }; w.mfl.st.exportBody = { rosters: { rosters: { franchise: franchise.map((x, i) => ({ id: x.id, player: i ? [] : [{ id: "14056", salary: "5000", status: "ROSTER" }] })) } } };
+    w.env.UPS_MFL_BACKUPS = { get: async (key) => { asked.push(key); return years !== null && key === "snapshots/2025-12-30/rosters.json" ? { text: async () => JSON.stringify({ rosters: { franchise } }), customMetadata: { season: "2025", mfl_league_id: "74598" } } : null; } };
+    w.db.raw.prepare("INSERT INTO ups_drop_events (season, league_id, player_id, franchise_id, dropped_at_unix, dropped_at_iso, detected_at_utc, pre_drop_contract_status, pre_drop_contract_year) VALUES ('2026','74598','15555','0001',?,'x','x',?,1)").run(sec - 5e6, status);
+    const r = await w.call("POST", "faa/requests", { as: "tok-B", body: { id: "abcdefgh-1", kind: "bid", player: "15555", amount: 9000 } }); t.equal(r.json.request.code, want); t.equal(asked[0], "snapshots/2025-12-30/rosters.json");
+    t.equal(w.mfl.st.exports.filter((x) => x.params.TRANS_TYPE === "FREE_AGENT").length, 2); t.equal(w.mfl.st.imports.length, 0);
+    w.mfl.st.exportFailByYear = { 2025: { transactions: 503 } }; t.equal((await w.call("POST", "faa/requests", { as: "tok-B", body: { id: "abcdefgh-2", kind: "bid", player: "15555", amount: 9000 } })).json.request.code, "not_checked", "last year's log can't be read");
+  }
+});
 test("one read gone wrong on the real worker, and the bid stops there: MFL's exports, its auction page and the league's own tables", async () => {
   const ready = () => { const w = world("actions", { page: PAGE.replace(" ($21,000)", "") + TOTALS("0", 0) }); w.db.raw.prepare("INSERT INTO room_switch VALUES ('74598',1,'[]',1,'0008')").run(); w.mfl.st.positions = { 15555: "WR", 14056: "QB" }; w.mfl.st.exportFail = {}; w.mfl.st.exportBody = { rosters: { rosters: { franchise: Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1).padStart(4, "0"), player: i ? [] : [{ id: "14056", salary: "5000", status: "ROSTER" }] })) } } }; return w; };
   let n = 0; const bid = async (w) => { const r = await w.call("POST", "faa/requests", { as: "tok-B", body: { id: `abcdefgh-${++n}`, kind: "bid", player: "15555", amount: 9000 } }); t.equal(w.mfl.st.imports.length + w.mfl.st.discord.length, 0); t.ok(w.pages.every((p) => p.method === "GET")); return r.json.request ? r.json.request.code : r.status; };
@@ -92,6 +105,6 @@ test("nothing in the rooms' own files can send, and the one place for it is empt
   t.equal((source("src/live_rooms/requests.js").match(/d\.send\(/g) || []).length, 1); t.ok(!WRITE_PREFIXES.some((p) => ROUTES.some(([, r]) => p.re.test(`/api/rooms/${r}`)))); for (const p of ["nfl/requests", "faa/board", "requests/short/check", "switch/x"]) t.equal((await world("actions").call("POST", p)).status, 404, p);
 });
 test("the league's question assistant can't read the stored board or anyone's requests", async () => {
-  for (const q of ["SELECT * FROM room_requests", "select body from ROOM_BOARD", "WITH x AS (SELECT * FROM \"room_requests\") SELECT * FROM x"]) t.ok(guardSql(q).error); t.ok(guardSql("SELECT 1").ok);
+  for (const q of ["SELECT * FROM room_requests", "SELECT MAX(seen_at) FROM room_seen", "select body from ROOM_BOARD", "WITH x AS (SELECT * FROM \"room_requests\") SELECT * FROM x"]) t.ok(guardSql(q).error); t.ok(guardSql("SELECT 1").ok);
 });
 await run("live rooms: in the real worker");

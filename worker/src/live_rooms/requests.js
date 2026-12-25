@@ -18,10 +18,13 @@ import { readAuction, nominationsIn, recordKey } from "./auction.js";
 import { readDraft, whyNotEligible } from "./draft.js";
 import { mostFor } from "./money.js";
 import { NotRead, rosterMap, directory, releasedBy } from "./read_mfl.js";
-import { reader, readNow, readTeams, teamStanding, ownPageOf } from "./board.js";
+import { contractsAtSeasonsEnd, seasonOver } from "./entering.js";
+import { reader, readFor, readTeams, teamStanding, ownPageOf } from "./board.js";
 
 export const KINDS = Object.freeze({ faa: ["bid", "nominate"], era: ["bid", "nominate"], draft: ["pick"] });
 export const STEP_WORDS = Object.freeze({ checking: "Checking", sending: "Sending", confirmed: "Confirmed", refused: "Not changed", not_confirmed: "Not confirmed", not_made: "Not changed", on_mfl: "On MFL" });
+/** Where the step's own word would say too little: something did change at that pick, just not this. */
+const CODE_WORDS = Object.freeze({ other_pick: "Another selection recorded" });
 /** Past this long, a request that says it is checking or sending belongs to a server that stopped. */
 export const STOPPED_MS = 60000;
 /** Nothing leaves later than this after it was saved: well before anyone could be told it stopped. */
@@ -71,6 +74,7 @@ export const WHY = Object.freeze({
   mfl_refused: "MFL didn’t accept it.",
   refused_unread: "MFL said no, but its list couldn’t be read. Check again.",
   pick_used: "That pick was already made.",
+  other_pick: "MFL recorded another selection at that pick, so this one wasn’t made. Look at the board.",
   busy: "Your last one for this wasn’t settled yet. Nothing was sent.",
   unclear: "MFL hasn’t confirmed this. Check before you try again.",
   raise_unclear: "MFL’s public list doesn’t show a new maximum. Your MFL auction page does.",
@@ -113,18 +117,14 @@ export function stepNow(r, now) {
 }
 export function receipt(r, now, more = {}) {
   const { step, code } = stepNow(r, now);
-  return { id: r.id, event: r.event, kind: r.kind, team: r.team, target: r.target, player: r.player_id, step, word: STEP_WORDS[step], why: code === "late" ? null : WHY[code] || null, code: code || null,
+  return { id: r.id, event: r.event, kind: r.kind, team: r.team, target: r.target, player: r.player_id, step, word: CODE_WORDS[code] || STEP_WORDS[step], why: code === "late" ? null : WHY[code] || null, code: code || null,
     done: ["confirmed", "refused", "not_made", "on_mfl"].includes(step), madeAt: r.made_at, sentAt: r.sent_at, doneAt: r.done_at, byCommissioner: r.by_team !== r.team, ...more };
 }
 
 // ── the rules, on a fresh read ──────────────────────────────────────────────────────────────────────────────────────
-/** MFL's list as it is now. A list that lacks something the board already has is not a list to act on. */
-async function freshList(d, who, id) {
-  const r = await readNow(d, who.league, who.season, id);
-  if (!r.event) return null;
-  if (!r.list || r.state === "behind") throw new NotRead("behind");
-  return { event: r.event, list: r.list };
-}
+/** MFL's list as it is now: {event, list}, or null when the event has no date. It is this owner's read, and the shared board doesn't move for it. */
+const freshList = (d, who, id) => readFor(d, who, id);
+const IN_POOL = "SELECT 1 AS ok FROM ups_era_pool WHERE season=? AND league_id=? AND player_id=?";
 /** This team's own maximums from its own MFL page: Map of player → dollars. The page and the public list must agree on whom it leads, or neither is used. */
 const SETTLED_LEAD = 600000;
 async function ownMaximums(d, who, board, now) {
@@ -147,20 +147,36 @@ function wholeRoster(who, board, rosters, log, now) {
   for (const p of board.settled) if (p.wonBy === who.fid && now - p.wonAt < WON_LATELY && !rosters.has(p.playerId) && !log.has(p.playerId)) throw new NotRead("rosters");
 }
 /**
- * Whether this team released him while he was under contract. It holds whenever in the offseason the cut was made, with no reset before the auction, as ruled on
- * December 18, 2026. Canon §A2 still carries the older reset and its cut deadline. log: everyone it released this league year, from MFL.
+ * Whether this team released a player who entered the offseason with years left on his contract. It holds whenever in the offseason the cut was made, with no reset before
+ * the auction, as ruled on December 18, 2026. Canon §A2 still carries the older reset and its cut deadline. The two exceptions: an expired rookie, and an expired veteran who
+ * was tagged and then cut. What counts is his contract when the season ended (entering.js), whatever it was changed to before the cut. Nothing on record is never a yes.
+ * The offseason runs across two of MFL's league years, so the cuts are read from both. log: everyone this team has released since the season ended, from MFL.
  */
 async function ownCut(d, who, player, log) {
-  const rows = await db(d).prepare("SELECT franchise_id, pre_drop_contract_status AS status, pre_drop_contract_year AS years FROM ups_drop_events WHERE season=? AND league_id=? AND player_id=?").bind(who.season, who.league, player).all();
-  const mine = rows.results.filter((r) => String(r.franchise_id).replace(/\D/g, "").padStart(4, "0") === who.fid);
+  const last = String(Number(who.season) - 1), over = seasonOver(last);
+  const rows = (await db(d).prepare("SELECT season, franchise_id, dropped_at_unix AS at, pre_drop_contract_status AS status, pre_drop_contract_year AS years FROM ups_drop_events WHERE season IN (?,?) AND league_id=? AND player_id=?").bind(who.season, last, who.league, player).all()).results;
+  const mine = rows.filter((r) => String(r.franchise_id).replace(/\D/g, "").padStart(4, "0") === who.fid && (String(r.season) === who.season || !(Number(r.at) * 1000 < over)));
   if (!mine.length) return log.has(player) ? "own_cut_unknown" : null;
-  for (const r of mine) {
-    if (/tag/i.test(String(r.status || ""))) continue;   // a tagged player a team released can be bid on by it
-    const years = r.years === null || r.years === undefined || String(r.years).trim() === "" ? null : Number(r.years);
-    if (years === null || !Number.isFinite(years)) return "own_cut_unknown";
-    if (years > 0) return "own_cut";
+  const copy = await contractsAtSeasonsEnd(d, who.league, last), had = copy ? copy.get(player) : null;
+  let pooled = null;   // whether he is one of the expired rookies nobody extended, or null when that can't be read
+  try { pooled = !!(await db(d).prepare(IN_POOL).bind(who.season, who.league, player).first()); } catch { pooled = null; }
+  const found = mine.map((r) => cutVerdict(r, { newYear: String(r.season) === who.season, read: !!copy, had, pooled }));
+  return found.includes("own_cut") ? "own_cut" : found.includes("own_cut_unknown") ? "own_cut_unknown" : null;
+}
+function cutVerdict(cut, { newYear, read, had, pooled }) {
+  const ask = "own_cut_unknown", status = String(cut.status || ""), years = cut.years === null || cut.years === undefined || String(cut.years).trim() === "" || !Number.isFinite(Number(cut.years)) ? null : Number(cut.years);
+  if (had) {
+    if (!had.status || !(had.years >= 1)) return ask;
+    if (had.years > 1) return "own_cut";
+    // his contract ended with the season
+    if (!newYear || /tag/i.test(status)) return null;
+    if (years === null) return ask;
+    if (years <= 0) return null;
+    if (pooled) return "own_cut";   // signed again after his contract ended, then cut: the rulebook's older line, until the commissioner rules
+    return pooled === false && /^rookie/i.test(had.status) && /ext/i.test(status) ? null : ask;   // a rookie extended before the deadline
   }
-  return null;
+  if (newYear && read && years > 0) return "own_cut";   // on nobody's roster when the season ended, so signed since: the same older line
+  return newYear && pooled && years !== null && years <= 0 ? null : ask;
 }
 async function auctionRules(d, who, r, amount) {
   const fresh = await freshList(d, who, r.event); if (!fresh) return no("not_scheduled");
@@ -182,10 +198,11 @@ async function auctionRules(d, who, r, amount) {
   let log = null;
   if (faa) {
     const sw = await switchRow(d, who.league); if (sw.blocked.includes(r.player_id)) return no("blocked");
-    log = releasedBy(await reader(d, who.season)("transactions", { TRANS_TYPE: "FREE_AGENT" }), who.fid);
-    const cut = await ownCut(d, who, r.player_id, log); if (cut) return no(cut);
+    const last = String(Number(who.season) - 1), cuts = (season) => reader(d, season)("transactions", { TRANS_TYPE: "FREE_AGENT" }), [thisYear, lastYear] = await Promise.all([cuts(who.season), cuts(last)]);
+    log = releasedBy(thisYear, who.fid);
+    const cut = await ownCut(d, who, r.player_id, new Set([...log, ...releasedBy(lastYear, who.fid, seasonOver(last))])); if (cut) return no(cut);
   } else {   // the saved pool decides who is in the Expired Rookie Auction, for a bid as much as for a nomination
-    if (!(await db(d).prepare("SELECT 1 AS ok FROM ups_era_pool WHERE season=? AND league_id=? AND player_id=?").bind(who.season, who.league, r.player_id).first())) return no("not_in_pool");
+    if (!(await db(d).prepare(IN_POOL).bind(who.season, who.league, r.player_id).first())) return no("not_in_pool");
   }
   const maximums = faa || raised ? await ownMaximums(d, who, board, now) : null, current = raised ? maximums.get(r.player_id) : 0;
   if (raised && !(current > 0)) return no("not_open");
@@ -291,14 +308,15 @@ async function waitedOut(d, who, r, asked) {
   return false;
 }
 /**
- * Every time MFL's list is read, whoever read it: a pick the list shows is confirmed, a bid of the team's that may be this one is said to be there, and a request that was
+ * Every time MFL's list is read: a pick the list shows is confirmed, a bid of the team's that may be this one is said to be there, and a request that was
  * found not made and has turned up after all is put right. So the record and MFL's list can't drift apart. A failure here changes nothing and is tried again on the next
- * read. asked: when MFL was asked for the list.
+ * read. asked: when MFL was asked for the list. only: the team whose own read this is, and then only its requests are settled: another owner's receipt that moved between two
+ * scheduled reads would say that somebody had just pressed.
  */
-export async function settleFrom(d, league, season, event, list, asked) {
+export async function settleFrom(d, league, season, event, list, asked, only = null) {
   const who = { league, season };
   try {
-    const rows = (await db(d).prepare(SQL.open).bind(league, season, event.id, "!", `~${END}`).all()).results, taken = new Set();
+    const rows = (await db(d).prepare(SQL.open).bind(league, season, event.id, "!", `~${END}`).all()).results.filter((r) => !only || r.by_team === only || r.team === only), taken = new Set();
     for (const r of rows.sort((a, b) => Number(b.sent_at) - Number(a.sent_at))) {   // the newest first: what MFL shows is put down to it, and only then to an older one
       const seen = r.step === "checking" ? null : seenIn(r, list), late = r.step === "not_made";
       if (seen === "moot" && r.step === "not_confirmed") await finish(d, who, r, "not_made", "raise_moot");
@@ -323,7 +341,7 @@ async function readBack(d, who, r, amount, answered) {
   if (list) {
     seen = seenIn(r, list);
     if (seen === "made" || (seen === "team" && await isThis(d, who, r, list, amount, answered))) return finish(d, who, r, "confirmed", null);
-    if (seen === "other") return finish(d, who, r, "refused", "pick_used");
+    if (seen === "other") return finish(d, who, r, "refused", "other_pick");
   }
   const there = seen === "team" && !r.raised;   // a bid of the team's that isn't, or may not be, this one
   // MFL's own "no" counts only while its list doesn't show it. If the list can't be read the "no" is kept, and the first check that reads the list settles it
@@ -390,7 +408,7 @@ export async function check(d, who, r) {
   const again = await getRequest(d, who, r.id); if (again.step !== "not_confirmed") return again;   // reading the list may have settled it
   const seen = seenIn(again, list), toldNo = again.code === "refused_unread";
   if (seen === "made") return finish(d, who, again, "confirmed", null);
-  if (seen === "other") return finish(d, who, again, "not_made", "pick_used");
+  if (seen === "other") return finish(d, who, again, "not_made", "other_pick");
   if (seen === "moot") return finish(d, who, again, "not_made", "raise_moot");
   if (seen === "team") return again.raised && toldNo ? finish(d, who, again, "not_made", "mfl_refused") : again;   // settleFrom has just counted this read
   if (again.kind !== "pick") {

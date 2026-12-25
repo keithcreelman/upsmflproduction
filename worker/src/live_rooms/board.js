@@ -79,6 +79,9 @@ export const SQL = Object.freeze({
   putBoard: `INSERT INTO room_board (league_id, season, event, version, changed_at, body) VALUES (?1,?2,?3,?4,?5,?6) ON CONFLICT (league_id, season, event) DO UPDATE SET version=excluded.version, changed_at=excluded.changed_at, body=excluded.body WHERE room_board.version=excluded.version-1`,
   putReader: `INSERT INTO room_reader (league_id, season, event, version, digest, claimed_at, read_at, teams_at) VALUES (?1,?2,?3,?4,?5,?6,?6,?7) ON CONFLICT (league_id, season, event) DO UPDATE SET version=excluded.version, digest=excluded.digest, read_at=excluded.read_at, teams_at=excluded.teams_at, doubt=NULL, doubt_since=NULL, doubt_count=0 WHERE room_reader.version=excluded.version-1`,
   addEvent: "INSERT INTO room_events (league_id, season, event, record, first_seen_at) VALUES (?,?,?,?,?) ON CONFLICT (league_id, season, event, record) DO UPDATE SET gone_at=NULL WHERE room_events.gone_at IS NOT NULL",
+  seen: "SELECT record FROM room_seen WHERE league_id=?1 AND season=?2 AND event=?3 AND seen_at>=MIN(?4, COALESCE((SELECT read_at FROM room_reader WHERE league_id=?1 AND season=?2 AND event=?3), 0))",
+  addSeen: "INSERT INTO room_seen (league_id, season, event, seen_at, record) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING",
+  takenBack: `SELECT 1 AS yes FROM room_events WHERE ${KEY} AND record=? AND gone_at IS NOT NULL`,
   goneEvent: `UPDATE room_events SET gone_at=? WHERE ${KEY} AND record=?`,
 });
 
@@ -91,14 +94,14 @@ const pickKey = (p) => `P|${p.slice(0, 5).join("|")}`, tradeKey = (t) => `T|${t[
 export const keysOf = (id, list) => (id === "draft" ? [...list.picks.map(pickKey), ...list.trades.map(tradeKey)] : list.records.map(recordKey));
 
 /** MFL's list for one event, now. */
-async function readList(d, league, season, event) {
+async function readList(d, league, season, event, whose = "names") {
   const mfl = reader(d, season);
   if (event.id === "draft") {
     const [results, trades] = await Promise.all([mfl("draftResults"), mfl("transactions", { TRANS_TYPE: "TRADE" })]);
     const r = draftRecords(results, trades, { season, from: event.opensAt });
     return { order: openingOrder(r.holders, r.trades), holders: r.holders, picks: r.picks, trades: r.trades, unread: r.unread };
   }
-  const memoKey = `names|${league}|${season}`, kept = d.memo.get(memoKey), now = d.nowMs();
+  const memoKey = `${whose}|${league}|${season}`, kept = d.memo.get(memoKey), now = d.nowMs();
   const [answer, names] = await Promise.all([mfl("transactions", { TRANS_TYPE: "AUCTION_INIT,AUCTION_BID,AUCTION_WON" }), kept && now >= kept.at && now < kept.at + NAMES_KEPT ? kept.names : mfl("league").then(teamNames)]);
   if (!kept || kept.names !== names) d.memo.set(memoKey, { names, at: now });
   const r = auctionRecords(answer, { names, from: event.opensAt });
@@ -176,8 +179,28 @@ async function store(d, league, season, event, list, now) {
   }
   throw new NotRead("the board moved while it was being saved");
 }
-/** Reads MFL and stores what it shows. Used by the shared reader, and by every request, which never trusts the stored copy. */
-export async function readNow(d, league, season, id, event = undefined) {
+/** How long a record only a request has seen is expected in the next list, and at least until the shared board has been read again. */
+const SEEN_FOR = 300000;
+/**
+ * MFL's list for one owner's request: {event, list}, or null when the event has no date. The shared board, its version, its "last read" time and its cache stay exactly as they
+ * were: a read out of step with no new record in it would tell everyone that somebody had just raised a maximum nobody can see. The board gets what this read found at its
+ * own next read. A list that lacks something the board has, or something another request saw since the board was last read (and in the last few minutes, whatever the board says), is from a server that is behind: not one to act on.
+ */
+export async function readFor(d, who, id) {
+  const event = await eventTimes(d, who.league, who.season, id); if (!event) return null;
+  const asked = d.nowMs(), list = await readList(d, who.league, who.season, event, "asked"), db = d.env.UPS_MFL_DB, at = [who.league, who.season, id], keys = new Set(keysOf(id, list));
+  const [row, seen] = await Promise.all([db.prepare(SQL.board).bind(...at).first(), db.prepare(SQL.seen).bind(...at, asked - SEEN_FOR).all()]);
+  const known = new Set(row ? keysOf(id, JSON.parse(row.body)) : []), lately = new Set(seen.results.map((r) => r.record));
+  for (const k of known) if (!keys.has(k)) throw new NotRead("behind");
+  // one the board has had and MFL has since taken back isn't missing
+  for (const k of lately) if (!keys.has(k) && !(await db.prepare(SQL.takenBack).bind(...at, k).first())) throw new NotRead("behind");
+  const added = [...keys].filter((k) => !known.has(k) && !lately.has(k));
+  if (added.length) await db.batch(added.map((k) => db.prepare(SQL.addSeen).bind(...at, asked, k)));
+  if (d.onList) await d.onList(who.league, who.season, event, list, asked, who.fid);
+  return { event, list };
+}
+/** Reads MFL and stores what it shows: the shared reader's, and nobody else's. */
+async function readNow(d, league, season, id, event = undefined) {
   const times = event === undefined ? await eventTimes(d, league, season, id) : event;
   if (!times) return { event: null, state: "not_scheduled" };
   const asked = d.nowMs(), out = await store(d, league, season, times, await readList(d, league, season, times), asked);

@@ -35,6 +35,16 @@ export const dropAdd = (db, season, team, player, status, years) => {
   db.raw.prepare(`INSERT INTO ups_drop_events (${Object.keys(row).join(",")}) VALUES (${Object.keys(row).map(() => "?").join(",")})`).run(...Object.values(row));
 };
 /**
+ * The worker's own daily copies of MFL's rosters, one a day, as its nightly job stores them. contracts: player → [team, contract status, years left, that season included].
+ * days: which mornings there is a copy for. The first after the 2026 season is January 5, 2027.
+ */
+export function copiesOf(contracts = {}, { days = ["2027-01-05"], season = "2026", teams = TEAMS } = {}) {
+  const franchise = teams.map((id, i) => ({ id, player: [{ id: String(99001 + i), status: "ROSTER", salary: "1000", contractStatus: "Vet-FAA", contractYear: "1" }] }));
+  for (const [id, [team, status, years]] of Object.entries(contracts)) franchise.find((f) => f.id === team).player.push({ id, status: "ROSTER", salary: "1000", contractStatus: status, contractYear: years === null ? "" : String(years) });
+  const asked = [], text = JSON.stringify({ version: "1.0", rosters: { franchise } });
+  return { asked, get: async (key) => { asked.push(key); return days.some((day) => key === `snapshots/${day}/rosters.json`) ? { text: async () => text, customMetadata: { season, mfl_league_id: LEAGUE } } : null; } };
+}
+/**
  * w: {db, now: () => ms, mfl (a made-up MFL) or read(season, type, params), season, level, send, ownPage}
  * → rooms(method, path, {as: team or null, body}) → {status, body}
  */
@@ -43,11 +53,11 @@ export function roomsWith(w) {
   return async (method, path, { as = null, body, cache = null } = {}) => {
     const url = new URL(`https://worker.test/api/rooms/${path}`);
     const r = await handleRooms({
-      env: { UPS_MFL_DB: w.db, LIVE_ROOMS: w.level === undefined ? "actions" : w.level, LEAGUE_ID: LEAGUE }, url, path: url.pathname, nowMs: w.now, memo, cache, random: w.random || (() => 0.5), mflWaitMs: w.mflWaitMs, sendWaitMs: w.sendWaitMs,
+      env: { UPS_MFL_DB: w.db, LIVE_ROOMS: w.level === undefined ? "actions" : w.level, LEAGUE_ID: LEAGUE, UPS_MFL_BACKUPS: w.copies === undefined ? (w.db && w.db.copies) || copiesOf() : w.copies }, url, path: url.pathname, nowMs: w.now, memo, cache, random: w.random || (() => 0.5), mflWaitMs: w.mflWaitMs, sendWaitMs: w.sendWaitMs,
       request: { method, json: async () => { if (body === undefined) throw new Error("no body"); return typeof body === "string" ? JSON.parse(body) : structuredClone(body); } },
       activeSeason: async () => ({ ok: true, season: w.season || "2027" }),
       signedIn: async () => (as ? { league: LEAGUE, season: w.season || "2027", fid: as } : { refusal: { http: 401, body: { ok: false, status: "refused", reason: "unauthenticated", message: "Sign in to MFL to see this." } } }),
-      mfl: w.read || ((season, type, params) => w.mfl.read(type, params)),
+      mfl: w.read || ((season, type, params) => w.mfl.read(type, params, season)),
       ownPage: w.ownPage || ((who) => (w.mfl ? w.mfl.ownPage(who.fid) : null)),
       send: w.send === undefined ? (r) => w.mfl.send(r) : w.send,
     });

@@ -41,6 +41,17 @@ CREATE TABLE IF NOT EXISTS room_events (
   PRIMARY KEY (league_id, season, event, record)
 ) WITHOUT ROWID;
 
+-- Records an owner's request saw before the shared board did, so the next request can tell a list that is behind. Never shown to anyone: the board must not move because
+-- somebody pressed. Read by a short range of its key: since the board was last read, and at least five minutes.
+CREATE TABLE IF NOT EXISTS room_seen (
+  league_id TEXT NOT NULL,
+  season    TEXT NOT NULL,
+  event     TEXT NOT NULL,
+  seen_at   INTEGER NOT NULL,
+  record    TEXT NOT NULL,               -- MFL's own public record
+  PRIMARY KEY (league_id, season, event, seen_at, record)
+) WITHOUT ROWID;
+
 -- What happened to each request. The team that signed in is part of the key, so nobody can read or reuse another team's.
 CREATE TABLE IF NOT EXISTS room_requests (
   league_id    TEXT NOT NULL,

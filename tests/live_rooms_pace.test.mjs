@@ -166,14 +166,35 @@ test("the shared cache never holds an answer past the next read, or one from bef
   w.mfl.nominate("0002", p2, 5000); w.go(READ_EVERY.day); let let_go; const held = new Promise((ok) => { let_go = ok; }), away = w.again({ read: async (s, a, b) => { if (a === "transactions") await held; return w.mfl.read(a, b); } })("GET", "faa/board", { cache: cacheOn(w.clock) });
   await new Promise((ok) => setTimeout(ok, 20)); w.go(500); t.equal((await w.rooms("GET", "faa/board", { cache })).body.version, 2); let_go(); await away; w.go(SEC); t.equal((await w.rooms("GET", "faa/board", { cache })).body.version, 3, "the one before was not kept");
 });
-test("an owner who has just acted sees it on the next look, whatever the cache was holding", async () => {
+test("an owner who has just acted sees it in the receipt and the own view at once, and on the shared board with everyone else, at its next read", async () => {
   const w = world(), [p1] = w.mfl.league.pool.faa, cache = cacheOn(w.clock); w.mfl.nominate("0001", p1, 3000); const v = (await w.rooms("GET", "faa/board", { cache })).body.version; w.go(1000);
   const r = await w.rooms("POST", "faa/requests", { as: "0003", cache, body: { id: "my-bid-0001", kind: "bid", player: p1, amount: 9000 } }); t.equal(r.body.request.step, "confirmed"); t.equal(r.body.readAgain, null);
-  const next = (await w.rooms("GET", `faa/board?since=${v}`, { cache })).body; t.equal(next.version, v + 1); t.equal(next.board.records.at(-1)[2], "0003");
+  t.deepEqual((await w.rooms("GET", "faa/mine", { as: "0003", cache })).body.maximums, { [p1]: 9000 }); t.equal((await w.rooms("GET", `faa/board?since=${v}`, { cache })).body.status, "no_change");
+  w.go(READ_EVERY.day - 1000); const next = (await w.rooms("GET", `faa/board?since=${v}`, { cache })).body; t.equal(next.version, v + 1); t.equal(next.board.records.at(-1)[2], "0003");
   // and after a check
   w.mfl.next("delayed"); w.go(1000); const d = await w.rooms("POST", "faa/requests", { as: "0004", cache, body: { id: "my-bid-0002", kind: "bid", player: p1, amount: 19000 } }); t.equal(d.body.request.step, "not_confirmed");
   const v2 = (await w.rooms("GET", "faa/board", { cache })).body.version; w.go(500); w.mfl.deliver(); const c = await w.rooms("POST", "requests/my-bid-0002/check", { as: "0004", cache, body: {} }); t.equal(c.body.request.code, "team_bid_seen");
-  t.equal((await w.rooms("GET", `faa/board?since=${v2}`, { cache })).body.status, "ok");
+  t.equal((await w.rooms("GET", `faa/board?since=${v2}`, { cache })).body.status, "no_change"); w.go(READ_EVERY.day); t.equal((await w.rooms("GET", `faa/board?since=${v2}`, { cache })).body.status, "ok");
+});
+test("nothing anyone can see moves when an owner presses: the same looks at the board, with presses between them and without, are the same to the byte", async () => {
+  const start = () => { const w = world(), [p1, p2, p3] = w.mfl.league.pool.faa, cache = cacheOn(w.clock); w.mfl.nominate("0003", p1, 9000); w.mfl.nominate("0001", p2, 5000); return { w, p1, p2, p3, cache, seen: [] }; };
+  let n = 0; const press = (x, as, body, way) => { if (way) x.w.mfl.next(way); return x.w.rooms("POST", "faa/requests", { as, cache: x.cache, body: { id: `twin-${String(++n).padStart(6, "0")}`, ...body } }).then((r) => r.body.request); };
+  const quietly = start(), pressed = start(), steps = [
+    (x) => press(x, "0003", { kind: "bid", player: x.p1, amount: 30000 }), (x) => press(x, "0003", { kind: "bid", player: x.p1, amount: 45000 }, "never"), (x) => press(x, "0002", { kind: "bid", player: x.p2, amount: 299000 }), (x) => press(x, "0004", { kind: "bid", player: x.p2, amount: 7000 }, "never"),
+    async (x) => { const id = `twin-${String(n).padStart(6, "0")}`, r = await x.w.rooms("POST", `requests/${id}/check`, { as: "0004", cache: x.cache, body: {} }); await x.w.rooms("GET", "faa/mine", { as: "0004", cache: x.cache }); return r.body.request || { step: "nothing to check" }; }, (x) => press(x, "0008", { kind: "nominate", player: x.p3, amount: 1500 }), ];
+  const look = async (x) => { const from = x.w.mfl.truth.reads.length, r = await x.w.rooms("GET", "faa/board", { cache: x.cache }); x.seen.push(JSON.stringify(r)); x.seen.push(JSON.stringify([...x.cache.kept])); x.seen.push(x.w.mfl.truth.reads.slice(from).join()); for (const table of ["room_board", "room_reader", "room_events"]) x.seen.push(JSON.stringify(x.w.db.raw.prepare(`SELECT * FROM ${table}`).all())); };
+  const words = [];
+  for (let i = 0; i < 90; i++) for (const x of [quietly, pressed]) { await look(x); x.w.go(3000); if (x === pressed && i % 5 === 2) words.push((await steps[(i - 2) / 5 % steps.length](x)).step); x.w.go(1000); }
+  t.ok(words.includes("confirmed") && words.includes("refused") && words.includes("not_confirmed"), words.join()); t.equal(quietly.seen.length, pressed.seen.length); quietly.seen.forEach((v, i) => t.equal(pressed.seen[i], v));
+  t.ok(new Set(quietly.seen.filter((_, i) => i % 6 === 0).map((v) => JSON.parse(v).body.mflReadAt)).size > 10, "and it did go on being read");
+});
+test("another owner's press doesn't move this owner's receipt, and a list behind what a request has just seen is not acted on", async () => {
+  const w = world(), [p1, p2] = w.mfl.league.pool.faa, ask = (as, id, body) => w.rooms("POST", "faa/requests", { as, body: { id, ...body } }).then((r) => r.body.request), receipt = async () => (await w.rooms("GET", "requests/mine-000001", { as: "0003" })).body.request;
+  w.mfl.nominate("0001", p1, 3000); await w.rooms("GET", "faa/board"); w.mfl.next("delayed"); await ask("0003", "mine-000001", { kind: "bid", player: p1, amount: 9000 }); const was = await receipt(); w.mfl.deliver(); w.go(1000);
+  t.equal((await ask("0004", "their-00001", { kind: "nominate", player: p2, amount: 1000 })).step, "confirmed"); t.deepEqual(await receipt(), was); w.go(READ_EVERY.day); await w.rooms("GET", "faa/board"); t.equal((await receipt()).code, "team_bid_seen", "at the scheduled read");
+  // the shared board hasn't had this nomination, and another request has: a server that doesn't show it is behind, five minutes on or an hour
+  const p3 = w.mfl.league.pool.faa[2], p4 = w.mfl.league.pool.faa[3]; t.equal((await ask("0005", "third-00001", { kind: "nominate", player: p3, amount: 1000 })).step, "confirmed"); for (const wait of [1000, HOUR]) { w.go(wait); w.mfl.behind(1); t.equal((await ask("0006", `fourth-${wait}`, { kind: "nominate", player: p4, amount: 1000 })).code, "not_checked"); w.mfl.steady(); }
+  t.equal((await ask("0006", "fourth-last", { kind: "nominate", player: p4, amount: 1000 })).step, "confirmed");
 });
 test("a request that is open: its own team is told to look again soon, nobody else is told anything", async () => {
   const w = world(), [p1] = w.mfl.league.pool.faa; w.mfl.nominate("0001", p1, 3000); await w.rooms("GET", "faa/board"); w.mfl.next("never");

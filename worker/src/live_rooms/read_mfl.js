@@ -105,9 +105,9 @@ export function directory(answer) {
   return new Map(list(answer.players && answer.players.player).filter((p) => PLAYER.test(p && p.id)).map((p) => [p.id, { pos: position(p.position), rookieYear: /^\d{4}$/.test(String(p.draft_year || "")) ? String(p.draft_year) : null }]));
 }
 /** The players this team released this league year, from MFL's own log of everyone's. By the auction somebody always has released a player, so an empty log is a failed read. */
-export function releasedBy(answer, team) {
+export function releasedBy(answer, team, from = null) {
   if (!answer || typeof answer !== "object" || !("transactions" in answer)) fail("transactions");
   const rows = list(answer.transactions && answer.transactions.transaction).filter((t) => t && t.type === "FREE_AGENT"), out = new Set(); if (!rows.length) fail("transactions");
-  for (const t of rows) if (t.franchise === team) for (const p of String(t.transaction || "").split("|")[1]?.split(",") || []) if (PLAYER.test(p)) out.add(p);
+  for (const t of rows) if (t.franchise === team && !(from !== null && Number(t.timestamp) * 1000 < from)) for (const p of String(t.transaction || "").split("|")[1]?.split(",") || []) if (PLAYER.test(p)) out.add(p);
   return out;
 }

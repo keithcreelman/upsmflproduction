@@ -40,7 +40,7 @@ export function ifWon(team, pos, leads) {
 /**
  * How many players this team would have if it won him and everyone it leads. THE ONE PLACE that decides whether leading bids count toward the most a roster can hold
  * (35 during the auction). Today they do, so a team can't win its way past the limit. The commissioner's ruling is pending: if they shouldn't, return
- * team.size + (leads ? 0 : 1) here instead, and nothing else changes.
+ * team.size + (leads ? 0 : 1) here instead, and count the lineup's spots in mostFor from team.counts to match.
  */
 export const rosterIfWon = (team, leads) => team.withLeads + (leads ? 0 : 1);
 /**
@@ -54,7 +54,8 @@ export function mostFor(team, { pos, current = 0, leads = false, rosterLimit = n
   if (!POSITIONS.includes(pos)) return { known: false, most: null, code: "position_unknown" };
   if (!Number.isInteger(rosterLimit)) return { known: false, most: null, code: "roster_limit_unknown" };
   if (rosterIfWon(team, leads) > rosterLimit) return no("roster_full");
-  if (lineupNeeds({ ...team.counts, [pos]: team.counts[pos] + 1 }) > rosterLimit - team.size - 1) return no("spots_needed");
+  // everyone it leads takes a spot, exactly as in the line above, and fills one of the lineup's
+  if (lineupNeeds({ ...team.countsIfWon, [pos]: team.countsIfWon[pos] + (leads ? 0 : 1) }) > rosterLimit - rosterIfWon(team, leads)) return no("spots_needed");
   const { size, counts } = ifWon(team, pos, leads), keep = Math.max(0, rules.rosterLeast - size, lineupNeeds(counts));
   return { known: true, most: Math.max(0, team.available + current - keep * rules.reserve), code: null };
 }

@@ -50,7 +50,7 @@ export async function handleRooms(d) {
   if (!found) return ROUTE.some(([re]) => re.test(d.path)) ? refuse(405, "method_not_allowed", "Method not allowed.") : refuse(404, "not_found", "Not found.");
   if (!d.env.UPS_MFL_DB) return unavailable("store_unavailable", `The league’s records couldn’t be read. ${NOTHING_SENT}`);
   const what = found[2], arg = found[0].exec(d.path)[1];
-  const full = { ...d, onList: (league, season, event, list, asked) => settleFrom(full, league, season, event, list, asked) };
+  const full = { ...d, onList: (...read) => settleFrom(full, ...read) };
   try { return await ({ board, mine, request, receipt: oneReceipt, check: oneCheck, switch: readSwitch, setSwitch })[what](full, arg, level); }
   catch (e) {
     console.warn(`[rooms] ${what}: ${e && e.constructor ? e.constructor.name : "error"}`);   // the kind of failure only: a message could repeat what was asked
@@ -69,8 +69,6 @@ async function cached(d, key, seconds, make) {
 }
 /** Kept no longer than the next read of MFL, and not at all while one is under way: a page sent back for it must not be shown the one before. */
 const headKept = (d) => (text) => { const head = JSON.parse(text), now = d.nowMs(); return readingNow(head, now) ? 0 : Math.min(BOARD_KEPT, Math.floor((nextRead(head, now) - now) / 1000)); };
-/** The owner has just acted: the next look at the board, from here, is a fresh one. */
-const lookAgain = async (d, who, event) => { if (d.cache && d.cache.delete) await d.cache.delete(cacheKey(d, who.league, who.season, event, "head")).catch(() => {}); };
 /** Who has something close on this version of the board. Worked out once for each version, then remembered. */
 async function closeOn(d, at, version) {
   if (!version) return [];
@@ -120,13 +118,12 @@ async function actionsState(d, who, level) {
   return !sw.on ? { on: false, why: "Bids and picks are paused." } : typeof d.send !== "function" ? { on: false, why: WHY.not_connected } : { on: true, why: null };
 }
 /**
- * What the commissioner may know of other teams' requests that aren't settled. The commissioner bids too, so while the room is open it is only how many need attention:
- * no team, player or kind, not in the moment it happens, and a raise isn't counted at all, because that a team raised its hidden maximum is as private as the maximum.
- * The detail comes once the room is known to be over.
+ * What the commissioner may know of other teams' requests that aren't settled. The commissioner bids too, and with few teams bidding even a number says who has just tried.
+ * So while an auction is open there is none (null), and the detail comes once it is known to be over. A draft shows how many: whose pick it is is on the board already.
  */
-function unsettled(rows, closed, now) {
-  const stuck = rows.filter((r) => stepNow(r, now).step === "not_confirmed" && now - r.sent_at >= NOT_MADE.after), counted = closed ? stuck : stuck.filter((r) => !r.raised);
-  return { notConfirmedCount: counted.length, notConfirmed: closed ? stuck.map((r) => ({ team: r.team, player: r.player_id, target: r.target, kind: r.kind, sentAt: r.sent_at })) : null };
+function unsettled(id, rows, closed, now) {
+  const stuck = rows.filter((r) => stepNow(r, now).step === "not_confirmed" && now - r.sent_at >= NOT_MADE.after);
+  return { notConfirmedCount: closed || id === "draft" ? stuck.length : null, notConfirmed: closed ? stuck.map((r) => ({ team: r.team, player: r.player_id, target: r.target, kind: r.kind, sentAt: r.sent_at })) : null };
 }
 async function mine(d, id, level) {
   const who = await owner(d); if (who.refusal) return who.refusal;
@@ -140,7 +137,7 @@ async function mine(d, id, level) {
     Object.assign(body, page ? { maximumsRead: true, maximums: Object.fromEntries(page.maximums) } : { maximumsRead: false, maximums: null });
     body.yourPushes = board ? pushedBy(board.body.records, who.fid) : [];
   }
-  if (who.commissioner) body.commissioner = { problems: board ? problemsOf(id, board.body, now) : [], ...unsettled(open.filter((r) => r.by_team !== who.fid && r.team !== who.fid), board && roomClosed(id, board.body, now), now) };
+  if (who.commissioner) body.commissioner = { problems: board ? problemsOf(id, board.body, now) : [], ...unsettled(id, open.filter((r) => r.by_team !== who.fid && r.team !== who.fid), board && roomClosed(id, board.body, now), now) };
   return { http: 200, body };
 }
 
@@ -164,7 +161,7 @@ async function request(d, event, level) {
   if (kind === "years") return refuse(409, "not_built", "Contract years can’t be set here.");
   if (!new RegExp(`^${ID}$`).test(id) || !KINDS[event].includes(kind) || !PLAYER.test(player) || (kind === "pick" ? !PICK.test(pick) : typeof b.amount !== "number")) return refuse(400, "bad_request", "That request isn’t complete. Nothing was sent.");
   const asked = { id, event, kind, team, target: kind === "pick" ? pick : player, player_id: player };
-  const r = await submit(d, who, asked, kind === "pick" ? null : b.amount); await lookAgain(d, who, event);
+  const r = await submit(d, who, asked, kind === "pick" ? null : b.amount);
   if (r.event !== event || r.kind !== kind || r.team !== team || r.target !== asked.target || r.player_id !== player) return refuse(409, "id_used", "That request number was already used for something else. Nothing was sent.");
   return answerFor(d, r);
 }
@@ -177,9 +174,7 @@ async function oneReceipt(d, id) {
 async function oneCheck(d, id) {
   const who = await owner(d); if (who.refusal) return who.refusal;
   const r = await getRequest(d, who, id); if (!r) return NO_REQUEST();
-  const checked = await check(d, who, r);   // nothing in the body is used: what an owner says it sent proves nothing
-  await lookAgain(d, who, r.event);
-  return answerFor(d, checked);
+  return answerFor(d, await check(d, who, r));   // nothing in the body is used: what an owner says it sent proves nothing
 }
 
 // ── the commissioner's switch: actions on or off. The board stays up either way ─────────────────────────────────────

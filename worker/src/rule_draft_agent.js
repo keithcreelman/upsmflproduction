@@ -56,7 +56,7 @@ const EMPTY_DRAFT = {
 // word boundary means `updated_at` / `created_at_utc` pass untouched: \b
 // fails between the keyword and the following 'd'/'_'.
 // The live rooms' stored board and requests (live_rooms/): the board's own route leaves out whose losing bid raised a price, and a request belongs to its team.
-const ROOM_TABLES = /room_(?:board|requests)/i;
+const ROOM_TABLES = /room_(?:board|seen|requests)/i;
 export function guardSql(raw) {
   let q = safeStr(raw).replace(/;+\s*$/, "");
   if (!q) return { error: "empty query" };
