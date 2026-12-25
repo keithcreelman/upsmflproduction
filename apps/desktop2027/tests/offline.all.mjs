@@ -136,6 +136,8 @@ import './nfl_board.check.mjs';
 import './bye_cost.check.mjs';
 import './held_names.check.mjs';
 import './draft_night.check.mjs';
+import './draft_night_live.check.mjs';
+import './draft_night_server.check.mjs';
 
 // A test file missing from this list would pass on its own and never run here.
 import test from 'node:test';
