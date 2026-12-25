@@ -90,7 +90,7 @@ test('M2: last cuts reach Alerts, in the board’s two checks and its 72 hours',
 });
 test('M3: while an auction or the draft is on, what this site can’t see is a failed check',()=>{
  const on=t=>{const v=leagueAlerts(league(t),ME);return v.failed.map(c=>c.key);};
- assert.deepEqual(on('2027-08-01T16:00:00Z'),['nominations','outbid']);assert.deepEqual(on('2027-05-30T16:00:00Z'),['draft']);assert.deepEqual(on('2027-06-01T16:00:00Z'),['outbid'],'nominating is optional in the Expired Rookie Auction');
+ assert.deepEqual(on('2027-08-01T16:00:00Z'),['roster','nominations','outbid'],'whether the limits are back during the auction isn’t settled');assert.deepEqual(on('2027-05-30T16:00:00Z'),['draft']);assert.deepEqual(on('2027-06-01T16:00:00Z'),['outbid'],'nominating is optional in the Expired Rookie Auction');
  assert.deepEqual(on('2027-07-31T15:00:00Z'),[],'an hour before it opens');assert.deepEqual(on('2027-03-10T16:00:00Z'),[]);
  for(const t of ['2027-08-01T16:00:00Z','2027-05-30T16:00:00Z'])at(t,()=>assert.ok(said(league(t)).every(x=>!x.includes('✓')&&/Couldn’t check/.test(x)),t));
 });
@@ -98,10 +98,11 @@ test('M3: a week is being played only by the calendar',()=>{
  for(const [t,want] of [['2026-10-01T16:00:00Z',true],[DEC22,true],['2027-03-10T16:00:00Z',false],['2027-05-30T16:00:00Z',false],['2027-09-12T16:00:00Z',false]])assert.equal(playingNow(league(t)),want,t);assert.equal(playingNow({}),true,'no calendar at all');
 });
 test('the roster limits are checked from the Free Agent Auction on, not only once a week is played',()=>{
- const s=(t,n)=>{const l=league(t,{active:n});l.season=2027;l.throughWeek=0;l.postseason={currentWeek:1,completed:[],upcoming:[]};l.matchups=[];l.calendar.rows=[...Y2027,...REST];return leagueAlerts(l,ME);};
+ const s=(t,n,over=true)=>{const l=league(t,{active:n});l.season=2027;l.throughWeek=0;l.postseason={currentWeek:1,completed:[],upcoming:[]};l.matchups=[];l.calendar.rows=[...Y2027,...REST].map(r=>r.key==='freeAgentAuction'&&over?{...r,end:'2027-08-08'}:r);return leagueAlerts(l,ME);};
  assert.equal(state(s('2027-07-20T16:00:00Z',40),'roster'),'off');assert.equal(s('2027-08-20T16:00:00Z',36).required[0].title,'1 player over the active roster limit');assert.equal(s('2027-08-20T16:00:00Z',26).required[0].title,'1 player short on your active roster');
  const noFinals=league(DEC22,{active:31,rows:Y2026.filter(r=>r.key!=='finals').concat(Y2027)});assert.equal(leagueAlerts(noFinals,ME).required[0].title,'1 player over the active roster limit','a week being played is enough, whatever date is missing');
  assert.deepEqual(s('2027-08-02T16:00:00Z',20).required,[],'while the auction is on a roster may be short');
+ for(const l of [s('2027-08-02T16:00:00Z',40),s('2027-08-20T16:00:00Z',40,false)]){assert.deepEqual(l.required,[],'until the auction is known to be over nothing is required');assert.equal(state(l,'roster'),'failed');}
 });
 test('M3: which of the four things the list may say',()=>{
  const none={required:[],failed:[],updates:[]};assert.equal(summaryOf({...none,required:[1],failed:[1],updates:[1]}),'required');assert.equal(summaryOf({...none,failed:[1],updates:[1]}),'unchecked');assert.equal(summaryOf({...none,updates:[1]}),'noactions');assert.equal(summaryOf(none),'noalerts');

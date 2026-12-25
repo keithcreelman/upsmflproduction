@@ -11,25 +11,19 @@
 //   rookies, new contracts and penalties aren't in it: see NEXT_SEASON_LEAVES_OUT). Later seasons: commitments only, so room is null.
 import {commitments} from './cap_adjustments.js';
 import {todayOr} from './today.js';
+import {capAt} from './trade_season.js';
 export const NEXT_SEASON_LEAVES_OUT='Rookies, new contracts and cut penalties aren’t included.';
 const num=v=>Number.isFinite(v)?v:null;
-const DAY=86400000,STATUS={ROSTER:'active',INJURED_RESERVE:'ir',TAXI_SQUAD:'taxi'};
-/** Do the coming season's cap and roster limits bind yet? Only from the first day of its auction (league_context_v1.md §G4). The auction is never before
- *  June, so until then the answer is no; after that a date nobody has set gives null. */
-export function nextLimitsApply(snapshot,day){
- const opens=snapshot.calendar?.rows?.find(r=>r.season===snapshot.season+1&&r.key==='freeAgentAuction')?.start;
- return !day?null:opens?day>=opens:day<=(snapshot.season+1)+'-05-31'?false:null;
-}
-/** The limit binds from the first day of the Free Agent Auction to the end of the title game's week. null when those dates aren't known, and once the next
- *  season's auction has opened or may have: this season's data can't say then. null is "not confirmed", never "no limit". */
-export function ceilingApplies(snapshot,season,day=todayOr(snapshot.snapshotDate)){
- const start=key=>snapshot.calendar?.rows?.find(r=>r.season===season&&r.key===key)?.start??null;
- if(season>snapshot.season)return season===snapshot.season+1?nextLimitsApply(snapshot,day):false;
- const opens=start('freeAgentAuction'),finals=start('finals');
- if(!day||!opens||!finals)return null;
- if(day<opens)return false;
- return Date.parse(day)<=Date.parse(finals)+4*DAY?true:nextLimitsApply(snapshot,day)===false?false:null;
-}
+const STATUS={ROSTER:'active',INJURED_RESERVE:'ir',TAXI_SQUAD:'taxi'};
+// Whether a limit binds on a day is answered in one place, trade_season.js. Here only the day is known, so it is judged as the day ends. While the Free Agent
+// Auction is on, whether the limits are back isn't settled: that is null here, "not confirmed", never "no limit".
+const bindsOn=(snapshot,season,day)=>{const v=capAt(snapshot,season,day?day+' 23:59':null);return v==='may'?null:v;};
+/** Do the coming season's cap and roster limits bind yet? Not before its auction, which is never before June; null while that isn't settled or a date isn't set. */
+export const nextLimitsApply=(snapshot,day)=>bindsOn(snapshot,snapshot.season+1,day);
+/** True from the end of the Free Agent Auction to the end of the title game's week. Whether the limit is already back during the auction isn't settled, so that is
+ *  null, "not confirmed", and never a ruling either way. Also null when the dates aren't known, and once
+ *  the next season's auction has opened or may have: this season's data can't say then. */
+export const ceilingApplies=(snapshot,season,day=todayOr(snapshot.snapshotDate))=>bindsOn(snapshot,season,day);
 /** Contracts in the shape the yearly totals need. */
 export const contractYears=rows=>rows.map(r=>({id:r.playerId,status:STATUS[r.rosterStatus],years:Array.isArray(r.salarySchedule)?r.salarySchedule.slice(0,r.remainingYears):[]}));
 export function capRoom({snapshot,franchiseId,season=snapshot?.season,day}){

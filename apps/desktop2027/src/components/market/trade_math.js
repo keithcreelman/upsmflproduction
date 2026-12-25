@@ -25,9 +25,10 @@ const pickToken = (ref) => { const [year, round, from] = ref.slice(1).split('-')
 export const tradeArgs = ({ partner, mine, theirs, note, counterOf }) => ({ to: partner, give: tokens(mine), get: tokens(theirs), capGive: mine.salary / SALARY_STEP, capGet: theirs.salary / SALARY_STEP, note: note.trim(), ...(counterOf ? { counterOf } : {}) });
 const tokens = (side) => [...side.players.map((id) => `P_${id}`), ...side.picks.map(pickToken)];
 
-/** The action that reviews this draft, for two teams or three: { id, args }. An extension names the team that makes it and the team that gets the player. */
-export function tradeAction(draft) {
-  const [me, partner] = draft.teams, ext = Object.entries(draft.ext).map(([playerId, years]) => { const from = giverOf(draft, playerId); return { playerId, from, to: draft.gives[from].players[playerId], years }; }), more = ext.length ? { ext } : {};
+/** The action that reviews this draft, for two teams or three: { id, args }. An extension names the team that makes it and the team that gets the player.
+ *  accepted: the dollars over the cap this owner has accepted for these exact terms. */
+export function tradeAction(draft, accepted = null) {
+  const [me, partner] = draft.teams, ext = Object.entries(draft.ext).map(([playerId, years]) => { const from = giverOf(draft, playerId); return { playerId, from, to: draft.gives[from].players[playerId], years }; }), more = { ...(ext.length ? { ext } : {}), ...(accepted === null ? {} : { accepted }) };
   if (draft.teams.length === 2) return { id: 'trade_offer', args: { ...tradeArgs({ partner, mine: sideFrom(draft, me), theirs: sideFrom(draft, partner), note: draft.note, counterOf: draft.counterOf }), ...more } };
   return { id: 'three_team_trade', args: { teams: draft.teams.slice(1), legs: legs(draft).map((l) => ({ from: l.from, to: l.to, tokens: tokens(l), cap: l.salary / SALARY_STEP })), note: draft.note.trim(), ...more } };
 }
@@ -47,7 +48,7 @@ export function tradeProblem(snapshot, { mine, theirs }) {
 
 /** Both teams of a two-team trade before and after, as { mine, theirs }: see effects(). */
 export function tradeEffect(snapshot, franchiseId, partner, { mine, theirs }) {
-  const both = effects(snapshot, fromSides(franchiseId, partner, { mine, theirs }), { ahead: tradeWindow(snapshot).ahead }); return { mine: both[franchiseId], theirs: both[partner] };
+  const both = effects(snapshot, fromSides(franchiseId, partner, { mine, theirs }), tradeWindow(snapshot)); return { mine: both[franchiseId], theirs: both[partner] };
 }
 
 /** An offer from the `myOffers` read, its MFL tokens turned into the refs the pages use. A token that can't be read is counted, never dropped quietly. */

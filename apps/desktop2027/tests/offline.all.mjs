@@ -90,11 +90,16 @@ import './account.check.mjs';
 import './live_services.check.mjs';
 import './live_overlay.check.mjs';
 import './trade_offers.check.mjs';
+import './trade_sample.check.mjs';
 import './trade_core.check.mjs';
 import './roster_limit.check.mjs';
 import './market_actions.check.mjs';
 import './trade_views.check.mjs';
+import './trade_ledger.check.mjs';
 import './bid_outcomes.check.mjs';
+import './bid_plan.check.mjs';
+import './block_plan.check.mjs';
+import './market_results.check.mjs';
 import './player_reads.check.mjs';
 import './owner_answers.check.mjs';
 import './season_model.check.mjs';
@@ -149,6 +154,7 @@ import './league_calendar.check.mjs';
 import './league_standings.check.mjs';
 import './league_more.check.mjs';
 import './clinching.check.mjs';
+import './market_facts.check.mjs';
 
 // A test file missing from this list would pass on its own and never run here.
 import test from 'node:test';

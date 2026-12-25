@@ -86,7 +86,7 @@ function snapshot() {
   const rows = [row('1', '0001', 'ROSTER', 20, 22), row('2', '0001', 'ROSTER', 10), row('3', '0001', 'INJURED_RESERVE', 6, 6), row('4', '0001', 'TAXI_SQUAD', 4, 5), row('5', '0002', 'ROSTER', 12, 13), row('6', '0002', 'ROSTER', 8)];
   return { season: 2026, snapshotDate: '2026-10-01', contracts: { rows, unread: [], summaries: [{ franchiseId: '0001', capSetting: 40000, reportedSalary: 35000 }, { franchiseId: '0002', capSetting: 40000, reportedSalary: 20000 }] },
     rosters: { rows: rows.map(({ playerId, franchiseId, rosterStatus }) => ({ playerId, franchiseId, rosterStatus, name: `Player ${playerId}`, position: 'RB' })) }, adjustments: { teams: [{ franchiseId: '0001', total: 2000 }, { franchiseId: '0002', total: 0 }] },
-    calendar: { rows: [{ season: 2026, key: 'freeAgentAuction', start: '2026-07-25' }, { season: 2026, key: 'finals', start: '2026-12-22' }] },
+    calendar: { rows: [{ season: 2026, key: 'freeAgentAuction', start: '2026-07-25', end: '2026-08-04' }, { season: 2026, key: 'finals', start: '2026-12-22' }] },
     draft: { inventory: [{ year: 2027, round: 6, originalFranchiseId: '0001', holderFranchiseId: '0001' }, { year: 2027, round: 2, originalFranchiseId: '0002', holderFranchiseId: '0001' }, { year: 2027, round: 1, originalFranchiseId: '0001', holderFranchiseId: '0002' }] } };
 }
 const side = (players = [], picks = [], salary = 0) => ({ players, picks, salary });

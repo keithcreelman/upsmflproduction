@@ -13,6 +13,8 @@ import { startAction, canSend } from '../kit/act.js';
 
 export const team = (id) => FranchiseCell({ franchise: franchiseById(id) });
 export const nameOf = (id) => franchiseById(id)?.name ?? 'Another team';
+/** A future pick, taken apart: { year, round, original }. */
+export const pickParts = (ref) => { const [year, round, original] = ref.slice(1).split('-'); return { year, round, original }; };
 export const none = (text) => h('span', { class: 'muted' }, text);
 export const mflLink = (label = 'Open MFL') => h('a', { class: 'ubtn', href: LEAGUE_LINKS.classic.href, target: '_blank', rel: 'noopener noreferrer' }, label, ' ', icon('external'), h('span', { class: 'sr-only' }, ' (opens outside Desktop 2.0)'));
 /** The page a trade view is drawn on: { snapshot, index, me }, with the words and the profile link that need them. */
@@ -26,7 +28,7 @@ export const wordsFor = ({ snapshot, index }) => {
 };
 /** Runs `after` once the action's dialog is closed. Only a build that can send has anything new to read. */
 export async function start(action, after) {
-  const dialog = await startAction(action);
+  const dialog = await startAction({ ...action, restart: (again) => start(again, after) });
   if (!dialog || !canSend()) return;
-  const close = dialog.close; dialog.close = (reason) => { close(reason); after?.(); };
+  const close = dialog.close; dialog.close = (reason) => { close(reason); if (reason !== 'go') after?.(); };
 }

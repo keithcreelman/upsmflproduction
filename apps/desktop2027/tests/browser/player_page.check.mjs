@@ -93,7 +93,7 @@ test('Player page: contracts from earlier seasons under each season’s team nam
       assert.match(rows[1], /2025\s+Old Team Name\s+\$7,000\s+2025\s+Back-loaded/); assert.match(rows[2], /2024\s+Older Team Name\s+Not recorded\s+2025\s+Veteran/, 'two years left in 2024 ran through 2025');
       assert.match(rows[3], /2023\s+Former name under review\s+\$5,000/); assert.match(rows[4], /2022\s+Former name under review/); assert.doesNotMatch(await page.evaluate(() => document.body.innerHTML), /Name Held Back|Name Nobody Knows/); await clean();
       await full.getByRole('tab', { name: 'Overview', exact: true }).click(); await full.getByText('(Out)').waitFor(); assert.match(await full.innerText(), /1\. .*, 2\. .*, 3\. Not Listed Here \(Out\)/); await clean();
-      await full.getByRole('button', { name: 'Actions', exact: true }).click(); await clean(); await full.getByRole('button', { name: /^Put on the trade block/ }).click(); await page.locator('#market-panel').getByRole('button', { name: `Take off ${star.name}` }).waitFor(); await clean(); await done();
+      await full.getByRole('button', { name: 'Actions', exact: true }).click(); await clean(); await full.getByRole('button', { name: /^Put on the trade block/ }).click(); await page.locator('#market-panel').getByRole('button', { name: `Undo ${star.name}`, exact: true }).waitFor(); await clean(); await done();
     }));
   } finally { await browser.close(); }
 });

@@ -1,6 +1,7 @@
 // One team's Front Office, worked out from the league data this page was built with. Pure data, no page code; nothing here can send anything.
 //
 // Cap room comes only from cap_room.js. A missing part stays null, never $0.
+import {CAP_BACK} from './trade_season.js';
 import {nowOr,todayOr} from './today.js';
 import {position,contractType,moneyExact,dateLabel,timeLabel} from '../format/index.js';
 import {capRoom} from './cap_room.js';
@@ -255,7 +256,7 @@ export function offseason(snapshot,team){
   rookieDraft:['Rookie Draft',snapshot.draft?(picks.length?'Your picks: '+rounds.join(', ')+'.':'You hold no '+next+' picks.'):'Your picks aren’t available here yet.'],
   expiredRookieAuction:['Expired Rookie Auction','Rookie contracts that ran out and weren’t extended or tagged go here.'],
   cutDeadline:['Last cuts before the auction','Cuts close 48 hours before the Free Agent Auction opens.'],
-  freeAgentAuction:['Free Agent Auction','The cap limit applies again from here. A cut before it starts is charged to '+next+'; after it starts, to '+(next+1)+'.'],
+  freeAgentAuction:['Free Agent Auction',CAP_BACK+' A cut before it starts is charged to '+next+'; after it starts, to '+(next+1)+'.'],
   contractDeadline:['Contract deadline','Extensions, restructures and rookie options close.'+(later.length?' '+later.length+' of your players could use one.':'')]};
  const row=(key,title,detail,day,basis,time=null)=>({key,title,detail,day,basis:day?basis:'unset',time,days:day?days(day):null});
  return [opens&&(ahead||!open)?row('opens','Off-season opens','Restructures, tags and extensions for '+next+' can be planned and reviewed from here.',opens.day,'set',opens.time):null,

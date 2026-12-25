@@ -106,7 +106,7 @@ test('salary by season matches the phone for all twelve teams',()=>{
 });
 const fixture=()=>{
  const row=(playerId,rosterStatus,currentSalary)=>({playerId,franchiseId:'0001',rosterStatus,currentSalary,remainingYears:2,salarySchedule:[currentSalary,currentSalary,null]});
- return {season:2026,snapshotDate:'2026-12-22',calendar:{rows:[{season:2026,key:'freeAgentAuction',start:'2026-07-25'},{season:2026,key:'finals',start:'2026-12-31'}]},
+ return {season:2026,snapshotDate:'2026-12-22',calendar:{rows:[{season:2026,key:'freeAgentAuction',start:'2026-07-25',end:'2026-08-04'},{season:2026,key:'finals',start:'2026-12-31'}]},
   contracts:{season:2026,snapshotDate:'2026-12-22',irPercent:50,rows:[row('1','ROSTER',100000),row('2','INJURED_RESERVE',20000),row('3','TAXI_SQUAD',5000)],
    summaries:[{franchiseId:'0001',reportedSalary:101500,capSetting:300000,subtotals:[['ROSTER',100000],['INJURED_RESERVE',20000],['TAXI_SQUAD',5000]].map(([status,a])=>({status,amounts:[a,a,0]}))}]}};
 };
