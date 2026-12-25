@@ -65,7 +65,8 @@ test('search ignores accents and punctuation, finds teams, and puts the best nam
 });
 test('presets and sorting: unknown values last in both directions',()=>{
  const keep=(preset,rest)=>index.players.filter(p=>inPreset(p,preset,{franchiseId:'0001',season:2026,...rest})).map(p=>p.id);
- assert.deepEqual(keep('free'),['20','21']);assert.deepEqual(keep('mine'),['10','13']);assert.deepEqual(keep('expiring'),['11']);assert.deepEqual(keep('injured'),['10']);
+ // The approved Free agents list also needs an NFL team: MFL's player list holds hundreds of retired and unsigned players. Neither of these has one.
+ assert.deepEqual(keep('free'),[]);assert.deepEqual(index.players.filter(p=>!p.franchiseId).map(p=>p.id),['20','21']);assert.ok(inPreset({...get('20'),team:'SEA'},'free',{franchiseId:'0001',season:2026}));assert.deepEqual(keep('mine'),['10','13']);assert.deepEqual(keep('expiring'),['11']);assert.deepEqual(keep('injured'),['10']);
  assert.deepEqual(keep('recent'),['10']);assert.deepEqual(keep('watch',{watched:new Set(['21'])}),['21']);assert.equal(keep('all').length,7);
  const by=(key,dir)=>sortPlayers(index.players,{key,dir}).map(p=>p.id);
  assert.deepEqual(by('points','desc').slice(0,3),['10','11','12']);assert.deepEqual(by('points','desc').slice(-2),by('points','asc').slice(-2));

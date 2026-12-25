@@ -111,7 +111,7 @@ test('each franchise says how long today’s owner has had it, and the league on
 });
 test('a trade links only to stories that tell of it, and to none without the issues’ text',()=>{
  const articles=readPinnedArticles(APP,S),name=x=>S.transactions.players.find(p=>'p'+p.playerId===x).name,day=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date(at*1000));let linked=0;
- for(const r of S.transactions.rows.filter(x=>x.kind==='trade')){const players=[...r.added,...r.removed].filter(x=>x[0]==='p').map(name),q={day:day(r.at),teams:[r.franchiseId,r.partnerId],players},got=tradeStories(S.center,q,articles);
+ for(const r of S.transactions.rows.filter(x=>x.kind==='trade')){const players=[...r.added,...r.removed].filter(x=>x[0]==='p').map(name),q={day:day(r.at),teams:[r.franchiseId,r.partnerId],players,index},got=tradeStories(S.center,q,articles);
   assert.deepEqual(tradeStories(S.center,q,null),[]);if(!players.length)assert.deepEqual(got,[]);linked+=got.length?1:0;assert.equal(new Set(got.map(x=>x.issue.id)).size,got.length);
   for(const {issue} of got){assert.ok(issue.publishedOn>=q.day);const all=JSON.stringify(articles.issues.find(a=>a.id===issue.id));assert.ok(players.some(p=>all.includes(spoken(p).split(' ').at(-1))));for(const t of q.teams)assert.ok(t===issue.franchiseId||all.toLowerCase().includes(franchiseById(t).name.toLowerCase()));}}
  assert.ok(linked>=10);assert.equal(spoken('Last, First'),'First Last');assert.deepEqual(playerStories(S.center,'Nobody Atall',articles),[]);

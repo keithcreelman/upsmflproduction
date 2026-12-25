@@ -46,7 +46,7 @@ let size=null,split=true,alarm=null;
 export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
  const host=h('div',{class:'gd-verified',dataset:{tier:TIERS.verified.id}}),last=lastWeek(snapshot),week=Math.min(Math.max(1,state.week??currentWeek(snapshot)),last),final=isFinal(snapshot,week);
  if(size===null){const w=globalThis.innerWidth??1440;size=sizeOf(w);split=w>=splitAt;}
- const needs=area==='Playoffs'?[['games',{week:currentWeek(snapshot)}],...(snapshot.seeds?[]:[['league',{}]])]:[...(final?[]:[['rosters',{}],['games',{week}]]),...(area==='Scoreboard'?[['league',{}]]:area==='My Matchups'||!final?[['nflGames',{}],['allowed',{}],...(final?[]:[['gameNotes',{week}]])]:[]),...(area==='My Matchups'||area==='Lineup'&&!final?[['nflBoard',{week}]]:[])];
+ const needs=area==='Playoffs'?[['games',{week:currentWeek(snapshot)}],...(snapshot.seeds?[]:[['league',{}]])]:[...(final?[]:[['rosters',{}],['games',{week}]]),...(area==='Scoreboard'?[['league',{}]]:area==='My Matchups'||!final?[['nflGames',{}],['allowed',{week:currentWeek(snapshot)}],...(final?[]:[['gameNotes',{week}]])]:[]),...(area==='My Matchups'||area==='Lineup'&&!final?[['nflBoard',{week}]]:[])];
  const loaded=()=>needs.map(([n,a])=>read(n,a)?.data??null);
  function draw(focus=null){
   if(alarm)clearTimeout(alarm);
@@ -82,7 +82,7 @@ export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
   if(area==='Playoffs'){const league=divisions(snapshot,read('league')?.data??null);
    return [Playoffs(snapshot,id,{games:read('games',{week:currentWeek(snapshot)})?.data??null,divisions:league?Object.fromEntries(league.flatMap(d=>d.ids.map(x=>[x,d.name]))):null,head}),About(null)];}
   const rosters=read('rosters'),games=read('games',{week}),board=read('nflBoard',{week}),model=weekModel({snapshot,week,rosters:rosters?.data??null,games:games?.data??null,board:board?.data??null}),mine=teamWeek(snapshot,id,week),me=model.team(id);
-  const opponents=model.opponents(id),opponent=opponents.includes(state.opponent)?state.opponent:opponents[0]??null,facts={allowed:read('allowed')?.data??null,notes:read('gameNotes',{week})?.data??null};
+  const opponents=model.opponents(id),opponent=opponents.includes(state.opponent)?state.opponent:opponents[0]??null,facts={allowed:read('allowed',{week:currentWeek(snapshot)})?.data??null,notes:read('gameNotes',{week})?.data??null};
   const redraw=focus=>draw(focus);told(model);
   const lastPlayed=[...Array(last)].map((_,i)=>last-i).find(w=>w!==week&&lineupsOf(snapshot,w).some(r=>r.franchiseId===id)),go=lastPlayed?h('button',{type:'button',class:'ubtn',id:'gd-last',on:{click:()=>open(lastPlayed)}},'See your Week '+lastPlayed+' lineup'):null;
   // draw again when the next kickoff passes, so a lock never waits for the next refresh

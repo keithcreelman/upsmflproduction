@@ -9,7 +9,7 @@ import { personal } from '../../core/whose.js';
 import { playerName } from '../../data/player_index.js';
 import { espnPhoto, mflPhoto, teamLogo } from '../../data/league_links.js';
 
-const LONG = { IR: 'Injured reserve' }, CODE = { Questionable: 'Q', Doubtful: 'D', Out: 'O', Suspended: 'S' };
+const LONG = { IR: 'Injured reserve', RETIRED: 'Retired' }, CODE = { RETIRED: 'Ret', Questionable: 'Q', Doubtful: 'D', Out: 'O', Suspended: 'S' };
 const outForNow = (status) => /^(IR|Out|Suspend|PUP|Doubt)/i.test(status);
 const known = new Map();   // picture address -> true loaded, false failed. Kept for the visit, so a redraw never flashes or asks again.
 
@@ -38,10 +38,10 @@ export function Shot(p, bio) {
   const img = picture([espnPhoto(bio?.espnId), mflPhoto(p.id)], { alt: playerName(p) }, (from) => { box.classList.toggle('is-small', from === mflPhoto(p.id)); number.hidden = from !== null; });
   if (img) box.append(img); return box;
 }
-/** The round photo. In a table it is MFL's small one, which needs no other read. */
+/** The round photo: ESPN's cutout on his NFL team's color once his details are here. In a table it is MFL's small one, which needs no other read. */
 export function Face(p, bio = null) {
   const number = mark(p, bio, true), box = h('span', { class: 'pp-face', 'data-nfl': p.team ?? '', 'aria-hidden': 'true' }, number);
-  const img = picture([mflPhoto(p.id), espnPhoto(bio?.espnId)], { alt: '', loading: 'lazy' }, (from) => { number.hidden = from !== null; });
+  const img = picture(bio?.espnId ? [espnPhoto(bio.espnId), mflPhoto(p.id)] : [mflPhoto(p.id)], { alt: '', loading: 'lazy' }, (from) => { number.hidden = from !== null; });
   if (img) box.append(img); return box;
 }
 const Logo = (p) => picture([teamLogo(p.team)], { class: 'pp-logo', alt: '' });
@@ -49,7 +49,7 @@ const Watermark = (p) => picture([teamLogo(p.team)], { class: 'pp-mark', alt: ''
 
 /** MFL's listing in words. Nothing is shown for a player who isn't listed: that is not proof he is healthy. */
 export const InjuryWords = (p) => (p.injury ? h('span', { class: `pp-inj${outForNow(p.injury.status) ? ' is-out' : ''}` }, (LONG[p.injury.status] ?? p.injury.status) + (p.injury.detail && p.injury.status !== 'Suspended' ? ` · ${p.injury.detail}` : '')) : null);
-export const InjuryCode = (p) => (p.injury ? h('span', { class: `pp-code${outForNow(p.injury.status) ? ' is-out' : ''}`, title: [p.injury.status, p.injury.detail].filter(Boolean).join(', ') }, h('span', { 'aria-hidden': 'true' }, CODE[p.injury.status] ?? p.injury.status), h('span', { class: 'sr-only' }, ` ${p.injury.status}`)) : null);
+export const InjuryCode = (p) => (p.injury ? h('span', { class: `pp-code${outForNow(p.injury.status) ? ' is-out' : ''}`, title: [p.injury.status, p.injury.detail].filter(Boolean).join(', ') }, h('span', { 'aria-hidden': 'true' }, CODE[p.injury.status] ?? p.injury.status), h('span', { class: 'sr-only' }, ` ${LONG[p.injury.status] ?? p.injury.status}`)) : null);
 const noTeam = (p) => (p.noTeam ? 'No NFL team' : 'NFL team not listed');
 export const idLine = (p, bio) => [p.pos ?? 'Position not listed', p.team ?? noTeam(p), p.team && bio?.number ? `#${bio.number}` : null, p.bye ? `bye Week ${p.bye}` : null].filter(Boolean).join(' · ');
 

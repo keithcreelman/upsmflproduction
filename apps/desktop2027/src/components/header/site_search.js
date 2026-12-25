@@ -14,6 +14,7 @@ import {savedDrafts} from '../market/trade_drafts.js';
 import {searchRules,topicHref} from '../rules/rulebook.js';
 import {GLOSSARY} from '../rules/moved.js';
 import {searchPastNames} from '../league/past_names.js';
+import {askStatistics,findStatistics} from '../../data/statistics_ask.js';
 import {LEAGUE_REPORTS,REPORT_STATES} from '../../data/reports.js';
 import {OLD_NAMES} from '../../data/old_names.js';
 import {sectionHref} from '../kit/kit.js';
@@ -41,7 +42,7 @@ export function findAll(query,{snapshot,index,pages=[],me='',most=FEW}){
  const reports=long?LEAGUE_REPORTS.filter(r=>has(words,r.name,r.answers)):[];
  const groups=[group('players','Players',null,{total:people.total,rows:people.players},'player'),
   group('private','Yours, private','only '+(franchiseById(me)?.name??'you')+' sees these',cut(long?privateWork(me,snapshot?.season).filter(x=>has(words,x.title)):[]),null),
-  group('rules','Rules','from the one rulebook',cut(long?searchRules(q):[]),'rule'),group('pages','Pages and tools',null,cut(site),'page'),group('reports','Reports','with coverage and availability',cut(reports),'report'),
+  group('rules','Rules','from the one rulebook',cut(long?searchRules(q):[]),'rule'),group('pages','Pages and tools',null,cut(site),'page'),group('reports','Reports','with coverage and availability',cut(reports),'report'),group('statistics','Statistics',null,cut(index&&long?findStatistics(q,Infinity):[]),null),
   group('glossary','Glossary',null,cut(long?GLOSSARY.filter(([k,v])=>has(words,k)||has(words,v)):[]),'glossary word'),group('franchises','Franchises',null,cut(franchises),'franchise'),group('past','Past team names',null,cut(index&&long?searchPastNames(q,undefined,Infinity):[]),null),group('old','Classic MFL names','and what UPS pages used to be called',cut(long?OLD_NAMES.filter(o=>has(words,o.old,o.also)):[]),'Classic MFL name')];
  if(!q)return groups.filter(g=>g.key==='pages');
  // a page, franchise, rule or old name that begins with what was typed comes before a player whose name only has it somewhere
@@ -58,7 +59,7 @@ export function SiteSearch({opener,pages=[],snapshot=LOCAL_STANDINGS,me='',onClo
  const leave=()=>onClose(false),hit=(x,{title,tag=null,note=null,where=null})=>h('li',null,h(x.pick?'button':'a',{class:'srch-hit',...(x.pick?{type:'button','data-hit':x.id}:{href:x.href}),on:{click:()=>{x.open?.();leave();x.pick?.();}}},h('span',{class:'srch-main'},h('span',{class:'srch-t'},h('b',null,title),tag?' ':null,tag),note?h('small',null,note):null),where?h('span',{class:'srch-where'},where):null));
  const player=p=>{const mine=me&&p.franchiseId===me,c=p.contract;return hit({id:p.id,pick:()=>openPlayerProfile(p.id,opener,{snapshot})},{title:playerName(p),tag:[h('span',{class:'muted'},[positionText(p),p.team??(p.noTeam?'No NFL team':null)].filter(Boolean).join(' · ')),' ',InjuryTag(p)],where:'Player page',
   note:!me?null:p.franchiseId?[FranchiseCell({franchise:franchiseById(p.franchiseId)}),' ',[mine?'yours':null,contractText(c),c?.currentSalary!=null?moneyExact(c.currentSalary):null,'MFL',snapshot.contracts?'As of '+snapshotDateLabel(snapshot.contracts.snapshotDate):null].filter(Boolean).join(' · ')]:'Free agent · not on a UPS roster · Market shows whether an add is open'});};
- const DRAW={players:player,private:x=>hit(x,{title:x.title,note:x.note,where:'Open'}),pages:p=>hit(p,{title:p.name??p.label,note:p.name&&p.label!==p.name?p.label.split(' · ').slice(1).reverse().join(' › ')+' › '+p.name:null,where:p.name?p.label.split(' · ').at(-1):'Page'}),franchises:p=>hit(p,{title:p.name,where:'League › Franchises'}),past:x=>hit(x,{title:x.label,note:x.detail,where:'League › History'}),
+ const DRAW={players:player,private:x=>hit(x,{title:x.title,note:x.note,where:'Open'}),pages:p=>hit(p,{title:p.name??p.label,note:p.name&&p.label!==p.name?p.label.split(' · ').slice(1).reverse().join(' › ')+' › '+p.name:null,where:p.name?p.label.split(' · ').at(-1):'Page'}),franchises:p=>hit(p,{title:p.name,where:'League › Franchises'}),statistics:x=>hit({href:'#/statistics',open:()=>{askStatistics({pos:x.positions[0],set:x.group});if(location.hash==='#/statistics')dispatchEvent(new HashChangeEvent('hashchange'));}},{title:x.label,note:x.group+' · '+(x.positions.length>4?'every position it applies to':x.positions.join(', ')),where:'Statistics'}),past:x=>hit(x,{title:x.label,note:x.detail,where:'League › History'}),
   rules:({topic,line})=>hit({href:topicHref(topic.id)},{title:topic.title,tag:h('span',{class:'hchip'},'Topic'),note:line&&line!==topic.title?line.length>110?line.slice(0,107)+'…':line:topic.summary,where:'Rulebook'}),
   reports:r=>{const said=[r.answers,r.covers,REPORT_STATES[r.state]].filter(Boolean).join(' · '),tag=h('span',{class:'hchip'},r.category);return r.home?hit({href:'#/'+r.home.href},{title:r.name,tag,note:said,where:r.home.label}):h('li',{class:'srch-hit is-off'},h('span',{class:'srch-main'},h('span',{class:'srch-t'},h('b',null,r.name),' ',tag),h('small',null,said)));},
   glossary:([k,v])=>hit({href:sectionHref('rules-help','Glossary')},{title:k,note:v,where:'Glossary'}),old:o=>hit({href:o.href},{title:o.old,note:'Now '+o.where,where:'Open'})};

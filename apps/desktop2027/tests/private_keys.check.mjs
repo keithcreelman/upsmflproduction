@@ -25,13 +25,21 @@ afterEach(()=>{setLive(null);for(const k of store.keys())store.remove(k);});
 const trade=(who,id)=>({id,at:1,was:{},draft:{who,saved:id,note:'n '+id,ext:{},teams:['0001','0003'],gives:Object.fromEntries(['0001','0003'].map(t=>[t,{players:{},picks:{},salary:{}}]))}});
 const sets=()=>personal(store).get('office.sets.roster',{});
 /** Everything private an owner can leave here, whoever's team is on screen. */
-function leave(tag){watchlist('0001').toggle('77'+tag);saveView('0001',VIEW('view '+tag));saveOwnList('0001',2027,[{id:'m1',name:'prospect '+tag}]);addToQueue({note:'report '+tag});saveReport({note:'draft '+tag});alertChoices(store).set('news',false);personal(store).set('office.sets.roster',{['set '+tag]:['a']});personal(store).set('office.set.roster','set '+tag);}
-const seen=()=>JSON.stringify([[...watchlist('0001').ids()],savedViews('0001'),lists({season:2026},'0001').find(l=>l.id==='mine')?.rows??null,loadQueue(),loadDraft(),alertChoices(store).get(),sets(),personal(store).get('office.set.roster'),savedDrafts('0001')]);
+function leave(tag){watchlist(now.fid||'0001').toggle('77'+tag);saveView('0001',VIEW('view '+tag));saveOwnList('0001',2027,[{id:'m1',name:'prospect '+tag}]);addToQueue({note:'report '+tag});saveReport({note:'draft '+tag});alertChoices(store).set('news',false);personal(store).set('office.sets.roster',{['set '+tag]:['a']});personal(store).set('office.set.roster','set '+tag);}
+const seen=()=>JSON.stringify([[A,B,'0001'].flatMap(t=>[...watchlist(t).ids()]),savedViews('0001'),lists({season:2026},'0001').find(l=>l.id==='mine')?.rows??null,loadQueue(),loadDraft(),alertChoices(store).get(),sets(),personal(store).get('office.set.roster'),savedDrafts('0001')]);
 
 test('[1] each owner’s own, with saving off: gone after a sign-out, never another owner’s, and back for the one who made it',()=>{
  const nothing=seen();go(A);leave('A');const kept=seen();assert.match(kept,/77A.*view A.*prospect A.*report A.*draft A.*set A/);
  go('');assert.equal(seen(),nothing,'signed out');go(B);assert.equal(seen(),nothing,'the next owner');
- leave('B');watchlist('0001').toggle('77B');alertChoices(store).set('news',true);dropOwnList('0001',2027);go(A);assert.equal(seen(),kept,'what the next owner did changed nothing');go('','checking');assert.equal(seen(),nothing,'nor while a sign-in is checked');
+ leave('B');watchlist(B).toggle('77B');alertChoices(store).set('news',true);dropOwnList('0001',2027);go(A);assert.equal(seen(),kept,'what the next owner did changed nothing');go('','checking');assert.equal(seen(),nothing,'nor while a sign-in is checked');
+});
+test('[1] a watchlist belongs to its owner: while another team is on screen nothing of it shows and no star, tag, note or order can be set',()=>{
+ const player={tags:['fa'],note:'private words'};go(A);const own=watchlist(A);assert.equal(own.toggle('771'),true);own.write('771',player);const kept=store.keys().map(k=>[k,store.get(k)]);
+ for(const [who,team] of [[A,B],[B,A],[A,'0001']]){go(who);const other=watchlist(team);assert.equal(other.locked,true);assert.equal(other.toggle('772'),false);assert.equal(other.write('771',{note:'changed'}),false);assert.equal(other.move('771',1),false);assert.equal(other.put(['5'],{own:[],players:{}}),false);assert.equal(other.clear(),false);assert.deepEqual([other.list(),other.details().players],[[],{}]);}
+ assert.deepEqual(store.keys().map(k=>[k,store.get(k)]),kept,'nothing was written');go(A);assert.equal(watchlist(A).detail('771').note,'private words');
+ // taken off and put back in the same visit, his tags and note come back
+ watchlist(A).toggle('771');assert.equal(watchlist(A).detail('771').note,'');watchlist(A).toggle('771');assert.equal(watchlist(A).detail('771').note,'private words');
+ assert.equal(watchlist(A).clear(),true);assert.deepEqual(store.keys().filter(k=>/^watchlist/.test(k)),[]);
 });
 test('[1] a list kept before owners were kept apart is shown to nobody it doesn’t name, whichever team is theirs, and is still there',()=>{
  const old={'watchlist.0008':['OLD1'],'watchlist.0001':['OLD1'],'statsViews.0001':[VIEW('OLD2')],'statsViews.0008':[VIEW('OLD2')],'draftlist.0001.2027':{v:1,rows:[{id:'m1',name:'OLD3'}]},reports:[{note:'OLD4'}],reportDraft:{note:'OLD5'},alertChoices:{news:false},'office.sets.roster':{OLD6:['a']},'office.set.roster':'OLD6','market.trades.0001':[trade(A,'byA'),trade(null,'OLD7')]};

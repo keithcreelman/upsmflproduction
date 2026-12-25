@@ -43,12 +43,14 @@ test('Players and Market with league data: filters, profile, compare, search, ad
   browser=await tools.pw.chromium.launch();
   for(const theme of THEMES){
    const {page,done}=await open(browser,base,'players',{theme}),clean=async()=>assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-   const region=page.locator('#players-region'),rows=region.locator('tbody tr'),quick=page.locator('.pp-panel'),tab=async t=>{await quick.getByRole('tab',{name:t,exact:true}).click();assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-selected')),'true');},arrive=(area,slug)=>page.waitForFunction(([a,x])=>location.hash==='#/'+a+'/'+x&&document.querySelector('#'+a+'-heading')?.textContent.toLowerCase().replaceAll(' ','-')===x,[area,slug]),section=name=>page.locator('.kit-tabs').getByRole('link',{name,exact:true}).click();
+   const region=page.locator('#players-region'),rows=region.locator('tbody tr:not(.dt-more)'),quick=page.locator('.pp-panel'),tab=async t=>{await quick.getByRole('tab',{name:t,exact:true}).click();assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-selected')),'true');},arrive=(area,slug)=>page.waitForFunction(([a,x])=>location.hash==='#/'+a+'/'+x&&document.querySelector('#'+a+'-heading')?.textContent.toLowerCase().replaceAll(' ','-')===x,[area,slug]),section=name=>page.locator('.kit-tabs').getByRole('link',{name,exact:true}).click();
    assert.equal(await rows.count(),50);assert.ok(!(await region.innerText()).includes('Not available'),'no column of missing values');await clean();
    await region.getByRole('button',{name:'Show 50 more'}).click();assert.equal(await rows.count(),100);
    await region.getByRole('group',{name:'Position'}).getByRole('button',{name:'WR',exact:true}).click();assert.equal(await rows.count(),12);
    await region.getByRole('button',{name:'Pts rk'}).click();assert.equal(await region.locator('th[data-column="pointsRank"]').getAttribute('aria-sort'),'ascending');assert.equal(await rows.first().locator('[data-column="pointsRank"]').innerText(),'1');
-   await region.getByRole('button',{name:'Reset',exact:true}).click();await region.getByRole('combobox',{name:'UPS franchise'}).selectOption('0008');assert.equal(await rows.count(),4);
+   await region.getByRole('button',{name:'Reset',exact:true}).click();
+   // the approved toolbar has no franchise menu, so it is under Filters with the other rules; a chip names it and takes it off
+   await region.getByRole('button',{name:'Filters',exact:true}).click();await region.getByRole('combobox',{name:'UPS franchise'}).selectOption('0008');assert.equal(await rows.count(),4);await clean();await region.getByRole('button',{name:/^Remove filter: UPS franchise/}).click();assert.equal(await rows.count(),50);await region.getByRole('button',{name:'Done'}).click();
    await region.getByRole('searchbox',{name:'Player search'}).fill('nobody here');assert.equal(await rows.count(),0);await region.getByRole('button',{name:'Reset',exact:true}).click();
    await region.getByRole('searchbox',{name:'Player search'}).fill('sample a player');assert.equal(await rows.count(),4);
    const name=region.getByRole('button',{name:'Sample A Player 1',exact:true});await name.click();
@@ -61,7 +63,9 @@ test('Players and Market with league data: filters, profile, compare, search, ad
    await region.locator('[data-pick]').nth(0).check();await region.getByRole('button',{name:'Open Compare'}).click();await arrive('players','compare');
    assert.equal(await region.locator('.pp-cmp thead th').count(),2);await clean();
    await section('Watchlist');await arrive('players','watchlist');assert.equal(await rows.count(),1);await page.reload();await page.waitForFunction(()=>window.__upsReady===true);assert.equal(await rows.count(),1,'the address and the saved star survive a reload');
-   await section('Injuries');await arrive('players','injuries');await region.getByRole('combobox',{name:'UPS franchise'}).selectOption('all');assert.equal(await rows.count(),2);await clean();
+   await section('Injuries');await arrive('players','injuries');// six groups instead of a franchise menu; a free agent's listing counts under All players
+   const show=name=>region.getByRole('group',{name:'Show'}).getByRole('button',{name:new RegExp('^'+name)});assert.equal(await show('UPS rostered').getAttribute('aria-pressed'),'true');
+   await show('All players').click();assert.equal(await rows.count(),2);assert.match(await rows.first().innerText(),/Unconfirmed MFL date|Not available/);await show('Recently changed').click();assert.match(await region.innerText(),/no earlier read of the list to compare with/);await show('All players').click();await clean();
    await page.keyboard.press('/');await page.locator('#srch-q').fill('sample b');await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
    assert.match(await quick.locator('h2').innerText(),/^Sample B Player/);assert.equal(await quick.getByRole('tab',{selected:true}).innerText(),'Contract','the section stays the one last chosen');await page.keyboard.press('Escape');assert.equal(await quick.count(),0);
    await page.goto(base+'/#/market');const panel=page.locator('#market-panel'),market=panel.locator('tbody tr');await panel.waitFor();
@@ -150,4 +154,46 @@ test('Trades, first-come adds and profile actions with a league that answers',{s
   }
   const out=await connectedMarket(browser,{signedIn:false});await out.to(TRADES+'/offers');await out.panel.getByText('Sign in to see your offers').waitFor();await out.clean();await out.done();
  }finally{await browser.close();}
+});
+
+test('Watchlist: tags, notes, order, a file out and back, and nothing of it while another team is on screen',{skip:!tools},async()=>{
+ const server=createLocalPreview(sampleData(),{reviewZip:null});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;let browser;
+ try{
+  browser=await tools.pw.chromium.launch();
+  for(const [theme,width] of [['light',1440],['dark',1024],['hc',1440],['dark',375],['light',320]]){
+   const {page,done}=await open(browser,base,'players/browse',{theme,width}),region=page.locator('#players-region'),box=page.getByRole('dialog'),clean=async()=>assert.deepEqual(await runAxe(page,tools.axeSource),[]),press=(name,from=region)=>from.getByRole('button',{name,exact:true}).click();
+   const names=()=>region.locator('.watch-ledger tbody tr:not(.dt-more) .fo-player').allInnerTexts(),kept=()=>page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>/watchlist/.test(k))));
+   for(const n of [0,1,2])await region.locator('.research-star').nth(n).click();const first=await region.locator('.players-ledger tbody .fo-player').allInnerTexts();
+   await page.locator('.kit-tabs').getByRole('link',{name:'Watchlist',exact:true}).click();await region.locator('.watch-ledger').waitFor();assert.deepEqual(await names(),first.slice(0,3),'in the order they were starred');await clean();
+   // tags and a note, written under his row
+   const editor=region.locator('.pl-edit');await region.getByRole('button',{name:/, tags for /}).first().click();await press('Monitor',editor);await press('Trade target',editor);await editor.getByLabel('Private note').fill('=SUM(1) my words');await clean();await press('Done',editor);
+   assert.equal(await editor.count(),0);assert.match(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),/^Monitor Trade target, tags for /,'focus returns to where it was opened');assert.match(await region.locator('.watch-ledger').innerText(),/=SUM\(1\) my words/);
+   await press('+ Custom tag');await region.getByLabel('New tag').fill('monitor');await press('Add tag');assert.match(await region.locator('.pl-form-why').first().innerText(),/already a tag/);await region.getByLabel('New tag').fill('Bye cover');await press('Add tag');await region.getByRole('button',{name:/^Bye cover 0$/}).waitFor();
+   await region.getByRole('button',{name:/^Monitor 1$/}).click();assert.equal((await names()).length,1);await region.getByRole('button',{name:/^All 3$/}).click();
+   // the order: arrow keys, a number, and dragging
+   await region.getByRole('button',{name:/^Move /}).nth(2).focus();await page.keyboard.press('ArrowUp');assert.deepEqual(await names(),[first[0],first[2],first[1]]);assert.match(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),/Priority 2/);assert.match(await region.locator('[role=status]').first().innerText(),/priority 2 of 3/);
+   await region.getByRole('button',{name:/^Move /}).nth(0).click();await editor.getByLabel('Priority').fill('9');await press('Set',editor);assert.match(await editor.innerText(),/from 1 to 3/);await editor.getByLabel('Priority').fill('3');await press('Set',editor);assert.deepEqual(await names(),[first[2],first[1],first[0]]);
+   if(width>1000){await region.locator('.pl-handle').nth(2).dragTo(region.locator('.watch-ledger tbody tr').nth(0));assert.deepEqual(await names(),[first[0],first[2],first[1]]);}else{await region.locator('.pl-handle').nth(2).click();await editor.getByLabel('Priority').fill('1');await press('Set',editor);}
+   const order=await names();await page.reload();await page.waitForFunction(()=>window.__upsReady===true);assert.deepEqual(await names(),order,'kept in this browser');
+   // taken off and put back, with everything about him
+   await region.getByRole('button',{name:/, tags for /}).first().click();await press('Take off the list',editor);assert.equal((await names()).length,2);await press('Undo');assert.deepEqual(await names(),order);assert.match(await region.locator('.watch-ledger').innerText(),/my words/);
+   // both files, then the JSON back in with a clash, a row that isn’t a player and a formula
+   const file=async kind=>{await press('Export');const wait=page.waitForEvent('download');await region.getByRole('button',{name:new RegExp('^'+kind)}).click();const d=await wait;assert.equal(d.suggestedFilename(),'ups-watchlist-v1.'+kind.toLowerCase());const s=await d.createReadStream();let t='';for await(const c of s)t+=c;return t;};
+   assert.match(await file('CSV'),/'=SUM\(1\) my words/);const json=JSON.parse(await file('JSON'));assert.deepEqual(json.players.map(p=>p.priority),[1,2,3]);assert.doesNotMatch(JSON.stringify(json),/franchise|0008/);
+   const bring=async(text,name='ups-watchlist-v1.json')=>{await region.locator('input[type=file]').setInputFiles({name,mimeType:'application/json',buffer:Buffer.from(text)});await box.first().waitFor();};
+   const was=await kept();await bring('not a list','x.json');assert.match(await box.innerText(),/can’t be imported[\s\S]*Nothing on your list was changed/);await press('Close',box);
+   json.players[0].note='Another note';json.players.push({id:'99999',priority:4,tags:[],note:''});await bring(JSON.stringify(json));assert.match(await box.innerText(),/4 records[\s\S]*Conflict\s+1[\s\S]*Row 4: player ID 99999 isn’t in MFL’s player list/);await clean();await press('Cancel',box);assert.deepEqual(await kept(),was,'nothing changes until it is confirmed');
+   await bring(JSON.stringify(json));await box.getByLabel('Keep both').check();await press('Import 3 records',box);await box.waitFor({state:'detached'});assert.match(Object.values(await kept()).join(),/my words\\nAnother note/);
+   // replacing asks again, and so does deleting it all
+   json.players=json.players.slice(1,2);await bring(JSON.stringify(json));await box.getByRole('radio',{name:/^Replace my list/}).check();await press('Import 1 record',box);const ask=page.getByRole('dialog',{name:'Replace your watchlist?'});await ask.waitFor();assert.equal((await names()).length,3);await press('Replace my list',ask);await box.first().waitFor({state:'detached'});assert.equal((await names()).length,1);
+   await region.getByRole('button',{name:/Where the list is kept/}).click();await clean();await press('Delete all watchlist data in this browser',box);await press('Delete it all',page.getByRole('dialog',{name:/^Delete all/}));await region.getByText('No players saved yet.').waitFor();await page.waitForTimeout(100);assert.deepEqual(await kept(),{});assert.equal(await box.count(),0);
+   await page.locator('.utoast').first().waitFor({state:'attached'}).catch(()=>{});await done();
+  }
+  // signed in, with another team on screen: their own list is untouched, and no star works
+  const {page,to}=await connectedMarket(browser,{theme:'light',width:1440}),see=id=>page.evaluate(async t=>(await import('/js/core/app_state.js')).setFranchise(t),id),region=page.locator('#players-region');
+  await to('players/browse');await region.locator('.research-star').first().click();const saved=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>/watchlist/.test(k))));assert.match(saved,/watchlist\.0008/);
+  await see(OTHER);await page.waitForTimeout(150);assert.ok(await region.locator('.research-star').first().isDisabled());assert.equal(await region.locator('.research-star[aria-pressed=true]').count(),0);
+  await to('players/watchlist');assert.match(await region.innerText(),/Watchlists are private to each owner\. Not shown while acting as another franchise\.[\s\S]*stays with .+, unchanged/);assert.equal(await region.locator('.watch-ledger').count(),0);assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+  assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>/watchlist/.test(k)))),saved);await see('0008');await region.locator('.watch-ledger').waitFor();
+ }finally{await browser?.close();await new Promise(r=>server.close(r));}
 });
