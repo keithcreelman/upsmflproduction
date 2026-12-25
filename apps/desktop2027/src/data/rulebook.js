@@ -148,6 +148,7 @@ export const RULEBOOK=Object.freeze({
     "Lineup Submission"
    ],
    "leftOut": 0,
+   "reworded": 0,
    "datesYear": null,
    "calendarDates": false
   },
@@ -164,11 +165,11 @@ export const RULEBOOK=Object.freeze({
     "era_notes"
    ],
    "today": [
-    "The $300K ceiling is enforced by MFL at write time: a move that would put you over it is simply rejected. Don't plan on sorting it out on Monday.",
-    "It's also only switched on from FA Auction start to the end of the season. In the offseason there's no ceiling at all. Sit well over it in April, let post-season trades push you further over, none of that is a violation. You just have to be legal the second the auction opens.",
+    "The $300K ceiling is enforced by MFL at write time: a move that would put you over it is simply rejected. A trade is different: a team over the cap accepts its exact overage. Don't plan on sorting it out on Monday.",
+    "It also switches off when the season ends. In the offseason there's no ceiling at all. Sit well over it in April, let post-season trades push you further over, none of that is a violation. The league hasn't settled whether the limits return when the Free Agent Auction starts or when it ends. Plan to be legal when it starts.",
     "The $260K floor is softer, and it only exists for the auction and preseason. Touch it at any single instant during the FA Auction and you are satisfied for the year - one moment counts, and a player going on IR afterwards does not undo it. If you finish the auction short you have until the September contract deadline to get there, and front-loading a contract is the intended way to do it. Miss both and you are charged exactly what you were short, against this season and next: end $10K light and never fix it, that is $10K now and $10K next year. The doubling is the point, because paying it once would just be the money you declined to spend.",
     "Your roster floor is 27 players, and it holds from auction close through the end of the season. The auction window is the one stretch in-season where the roster may float below it.",
-    "Before the FA Auction there are no limits at all — no cap ceiling, no floor, no roster minimum or maximum. You can sit $40K over the cap in April with 40 players. Compliance starts when the auction opens.",
+    "Before the FA Auction there are no limits at all — no cap ceiling, no floor, no roster minimum or maximum. You can sit $40K over the cap in April with 40 players.",
     "The ceiling runs 35 during the auction and drops to 30 at the September contract deadline. MFL enforces that one at write time.",
     "Four NFL starting quarterbacks is your limit, taxi squad included, measured once a year on the contract deadline off the FantasyPros depth chart. A backup you're sitting on who steals the job in Week 11 doesn't put you in violation, so enjoy it.",
     "Five QBs on the active roster is a separate ceiling, and it is measured at the September contract deadline, the same day as the 4-starter cap.",
@@ -226,7 +227,7 @@ export const RULEBOOK=Object.freeze({
     }
    ],
    "gotchas": [
-    "The ceiling is genuinely off in the offseason. Being $40K over in April is legal. Being $1 over at auction start is not.",
+    "The ceiling is genuinely off in the offseason. Being $40K over in April is legal.",
     "Your available cap can be negative in the offseason. That is not a violation, it is a to-do list.",
     "Touching the floor once during the auction is permanent credit. Dropping back below afterward does not undo it.",
     "The 4-starting-QB cap counts your taxi squad. Stashing a fourth starter down there used to be the workaround; since July 2026 it isn't.",
@@ -251,6 +252,7 @@ export const RULEBOOK=Object.freeze({
     "Cap money rule"
    ],
    "leftOut": 0,
+   "reworded": 4,
    "datesYear": null,
    "calendarDates": false
   },
@@ -337,6 +339,7 @@ export const RULEBOOK=Object.freeze({
     "Drop from Taxi"
    ],
    "leftOut": 0,
+   "reworded": 0,
    "datesYear": null,
    "calendarDates": false
   },
@@ -450,6 +453,7 @@ export const RULEBOOK=Object.freeze({
     "New Owner Onboarding"
    ],
    "leftOut": 3,
+   "reworded": 0,
    "datesYear": null,
    "calendarDates": true
   },
@@ -569,6 +573,7 @@ export const RULEBOOK=Object.freeze({
     "Calvin Johnson Rule Comp Pick Award"
    ],
    "leftOut": 1,
+   "reworded": 0,
    "datesYear": null,
    "calendarDates": false
   },
@@ -589,7 +594,7 @@ export const RULEBOOK=Object.freeze({
     "Cap money is measured against your own outgoing salary, not out of a shared pot, so the two sides of a deal routinely have very different ceilings on how much cash they can move. Work out your own number before you promise anybody anything.",
     "Cash on its own isn't a trade. Each side has to send a real asset, and no amount of money changes that.",
     "When a player moves, every dollar and year still on his deal moves with him. The team sending him out is clean the moment it processes: no residual salary, no dead money, nothing owed later.",
-    "Trades go through immediately and nobody votes on them. Both teams need to be compliant straight away, or inside 24 hours. The commissioner only steps in for blatant collusion or a cap violation you could see from space.",
+    "Trades go through immediately and nobody votes on them. Contract limits: both teams must fit right away or within 24 hours. Roster count: the page warns you, but it doesn't stop the trade. Salary cap: during the season, a team over the cap accepts its exact overage. After the season the cap is off. The commissioner only steps in for blatant collusion or a cap violation you could see from space.",
     "A three-team trade is proposed by one owner, the initiator, and both partners have to accept it in their Discord DM before anything moves. While it's still waiting, only the initiator can call it off (a partner just declines). The commissioner can also call it off, but has to give a reason, and all three teams are told. Once all three have accepted, it can't be canceled.",
     "When you accept a two-team offer, you accept exactly what was offered. Everything is re-checked at that moment: if a player or pick has moved, or cap money or an extension no longer fits the rules, the accept is refused instead of being adjusted.",
     "Roster counts are only a heads-up. Before you confirm, you'll see each team's roster count after the trade, with a flag on any team over or under its limit. That flag isn't a ruling that the trade is legal, and MFL can still say no on its own."
@@ -676,6 +681,7 @@ export const RULEBOOK=Object.freeze({
     "Trade-away"
    ],
    "leftOut": 1,
+   "reworded": 1,
    "datesYear": null,
    "calendarDates": true
   },
@@ -779,6 +785,7 @@ export const RULEBOOK=Object.freeze({
     "1st-Round Rookie Option Exercise"
    ],
    "leftOut": 2,
+   "reworded": 0,
    "datesYear": null,
    "calendarDates": false
   },
@@ -856,6 +863,7 @@ export const RULEBOOK=Object.freeze({
     "Tag — Defense / ST"
    ],
    "leftOut": 0,
+   "reworded": 0,
    "datesYear": null,
    "calendarDates": false
   },
@@ -983,6 +991,7 @@ export const RULEBOOK=Object.freeze({
     "Expired Rookie Auction"
    ],
    "leftOut": 2,
+   "reworded": 0,
    "datesYear": null,
    "calendarDates": false
   },
@@ -1009,11 +1018,11 @@ export const RULEBOOK=Object.freeze({
    "numbers": [
     [
      "Rookie Draft",
-     "Sun May 24"
+     "{rookieDraft}"
     ],
     [
      "Contract deadline",
-     "Sun Sept 6"
+     "{contractDeadline}"
     ],
     [
      "1st missed nomination",
@@ -1030,17 +1039,17 @@ export const RULEBOOK=Object.freeze({
     "rows": [
      [
       "Tag submissions",
-      "Thu May 21, midnight ET",
+      "{tagDeadline}, midnight ET",
       "No tag this year. Whatever you applied locks in."
      ],
      [
       "Rookie extension",
-      "Thu May 21, midnight ET",
+      "{tagDeadline}, midnight ET",
       "Your expired rookie is dropped that night into the ERA pool."
      ],
      [
       "Trading an expired rookie",
-      "Thu May 21",
+      "{tagDeadline}",
       "Expired rookies stop being tradeable."
      ],
      [
@@ -1070,42 +1079,42 @@ export const RULEBOOK=Object.freeze({
      ],
      [
       "$260K cap floor",
-      "During the auction, or by Sept 6",
+      "During the auction, or by {contractDeadline}",
       "Out of compliance, which draws a cap penalty."
      ],
      [
       "Multi-year auction contract",
-      "Sun Sept 6",
+      "{contractDeadline}",
       "Your auction win stays a 1-year deal. No second window."
      ],
      [
       "Standard extensions",
-      "Sun Sept 6",
+      "{contractDeadline}",
       "He plays out his final year and hits next summer's auction."
      ],
      [
       "Restructures",
-      "Sun Sept 6",
+      "{contractDeadline}",
       "Window closes until March."
      ],
      [
       "First-round rookie option",
-      "Sun Sept 6 of his final year",
+      "Contract deadline of his final year",
       "Not exercised. He follows the expired-rookie path."
      ],
      [
       "Taxi demotions",
-      "Sun Sept 6",
+      "{contractDeadline}",
       "He stays on your active roster, against your cap and 30-man limit."
      ],
      [
       "Roster max drops 35 to 30",
-      "Sun Sept 6",
+      "{contractDeadline}",
       "MFL blocks any add that would put you over 30."
      ],
      [
       "Preseason MYM",
-      "Thu Sept 24, Week 3 kickoff",
+      "Week 3 kickoff · {mymDeadline}",
       "A 1-year pickup stays a 1-year deal."
      ],
      [
@@ -1152,12 +1161,12 @@ export const RULEBOOK=Object.freeze({
      "detail": "Every contract drops one year and salaries advance. Last year's salary is now 100% earned and can never create a cut penalty again. Anyone at zero years remaining moves onto the tag, extension or free-agent path."
     },
     {
-     "when": "March through Sept 6",
+     "when": "March through {contractDeadline}",
      "what": "Restructure window",
      "detail": null
     },
     {
-     "when": "Thu April 23",
+     "when": "April",
      "what": "NFL Draft",
      "detail": "Sets the rookie pool for your May draft."
     },
@@ -1167,22 +1176,22 @@ export const RULEBOOK=Object.freeze({
      "detail": "One offense tag and one defense/ST tag. Reversible until the deadline locks it."
     },
     {
-     "when": "Thu May 21",
+     "when": "{tagDeadline}",
      "what": "Tag + rookie extension deadline",
      "detail": "Both lock at midnight ET. Any expired rookie you did not extend is dropped that night into the Expired Rookie Auction pool, and expired rookies stop being tradeable."
     },
     {
-     "when": "~Sat May 23",
+     "when": "{expiredRookieAuction}",
      "what": "Expired Rookie Auction opens",
      "detail": "Opening bid $1K, $1K steps, 36-hour lock that resets on every new high bid. Winners get a 1-year deal you can convert later."
     },
     {
-     "when": "Sun May 24",
+     "when": "{rookieDraft}",
      "what": "Rookie Draft",
      "detail": null
     },
     {
-     "when": "Last weekend of July",
+     "when": "{freeAgentAuction}",
      "what": "FA Auction starts",
      "detail": "Saturday start, 12-day window, proxy bidding with a 24-hour lock. Exactly 2 nominations per day. Roster can run to 35. Half your dues are due by the start. Cut penalties start hitting next year's cap from this moment on."
     },
@@ -1197,17 +1206,17 @@ export const RULEBOOK=Object.freeze({
      "detail": "Blind bid runs Thu, Fri, Sat, Sun at 9 AM ET. First-come, first-serve opens after the Sunday run only, at $1K."
     },
     {
-     "when": "Sun Sept 6",
+     "when": "{contractDeadline}",
      "what": "Contract deadline",
      "detail": "The biggest date on the calendar. Last call for multi-year auction contracts, extensions, restructures, taxi demotions and rookie options. Roster max drops from 35 to 30. The cap floor is checked here."
     },
     {
-     "when": "Thu Sept 10",
+     "when": "Thu, Sep 9, 2027",
      "what": "NFL Week 1",
      "detail": "Lineups lock player by player at each kickoff. First-come-first-serve claiming begins."
     },
     {
-     "when": "Thu Sept 24",
+     "when": "{mymDeadline}",
      "what": "Preseason MYM deadline",
      "detail": "Week 3 kickoff. Last chance to turn a 1-year auction or preseason pickup into a 2 or 3-year deal at the same salary."
     },
@@ -1219,12 +1228,12 @@ export const RULEBOOK=Object.freeze({
     {
      "when": "Weeks 15-17",
      "what": "Playoffs",
-     "detail": "Three-week bracket, Dec 17 to Dec 31. Both the championship and the Hawktuah Bowl run the full three weeks. Where you finish sets your rookie draft slot."
+     "detail": "Three-week bracket. Both the championship and the Hawktuah Bowl run the full three weeks. Where you finish sets your rookie draft slot."
     },
     {
      "when": "January",
      "what": "Offseason begins",
-     "detail": "The cap ceiling switches off until next year's auction. Trading reopens. Salaries hold until March roll-forward."
+     "detail": "The cap ceiling switches off. Trading reopens. Salaries hold until March roll-forward."
     }
    ],
    "examples": [],
@@ -1258,7 +1267,8 @@ export const RULEBOOK=Object.freeze({
     "Late Dues Fine — RETIRED"
    ],
    "leftOut": 3,
-   "datesYear": 2026,
+   "reworded": 1,
+   "datesYear": null,
    "calendarDates": true
   },
   {
@@ -1304,7 +1314,7 @@ export const RULEBOOK=Object.freeze({
    "gotchas": [
     "Seeding is All-Play %, not wins. A 9-5 team can legitimately be seeded below a 7-7 team, and that is not a mistake.",
     "Winning your division guarantees a spot, not a good one. A division winner can be the 6 seed.",
-    "Different tiebreakers exist and people mix them up. Who wins a division is settled by MFL's own standings sort. A wild card is settled by All-Play, then points for, then head-to-head. Seeds three through six go by All-Play, then points for. Your overall record is not a playoff tiebreaker.",
+    "Different tiebreakers exist and people mix them up. Who wins a division is settled by record, then division record, head-to-head, points for and All-Play, then power rank and a coin flip. A wild card is settled by All-Play, then points for, then head-to-head. Seeds three through six go by All-Play, then points for. Your overall record is not a playoff tiebreaker.",
     "A bye week does not pause your All-Play. Your score is still compared to all 11 other teams.",
     "Waivers are blind-bid, so there is no waiver priority order. All-Play only breaks a tie between identical bids.",
     "Splitting the pot is only recognized in an actual tie. A pre-agreed split before a final is not."
@@ -1318,6 +1328,7 @@ export const RULEBOOK=Object.freeze({
     "Blind Bid Waivers"
    ],
    "leftOut": 0,
+   "reworded": 1,
    "datesYear": null,
    "calendarDates": false
   },
@@ -1366,6 +1377,7 @@ export const RULEBOOK=Object.freeze({
    ],
    "rules": [],
    "leftOut": 0,
+   "reworded": 0,
    "datesYear": null,
    "calendarDates": false
   },
@@ -1428,6 +1440,7 @@ export const RULEBOOK=Object.freeze({
     "Free Agent Auction"
    ],
    "leftOut": 0,
+   "reworded": 0,
    "datesYear": null,
    "calendarDates": false
   }

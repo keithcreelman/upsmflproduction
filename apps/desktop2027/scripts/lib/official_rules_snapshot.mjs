@@ -16,6 +16,10 @@ export const READ='a3b54080d953841e';
 /** Lines a later ruling changed, or that another part of the same rules says differently: [rule, start of the line, or … and words inside it]. They are never shown as the rule. */
 export const NEWER=Object.freeze([
  ['s1-a1','Round 6 — Must be used'],['s1-a1','Historical precedent'],['s1-a1','6.01 – 6.12'],
+ // The auction refuses a bid that would leave a team without $1,000 for each spot it still has to fill.
+ ['s1-a2','Owner is responsible for managing minimum-roster headroom'],
+ // The cap ends with the season; when it returns isn't settled, so no line says when.
+ ['s6-a1','Applies: FA Auction start'],
  ['s1-a3','Timing (NEW PATTERN'],['s1-a3','2–3 day nomination window'],
  ['s1-b2','On the 4th activation'],['s1-b2','Counter scope'],['s1-b2','Once permanently promoted'],['s1-b3','IR + guarantee earning'],
  // The trade ruling of September 28, 2026: a team over the cap is shown and may accept. A trade is never blocked for it.
@@ -45,7 +49,7 @@ export const NOTES=Object.freeze([
  ['s3-5-f-1-4-seeds-1-2-and-byes','1 vs 2 criteria'],['s3-5-f-1-4-seeds-1-2-and-byes','2011–2013, per'],['s3-5-f-1-4-seeds-1-2-and-byes','No 2011'],['s3-5-f-1-4-seeds-1-2-and-byes','2016:'],['s3-5-f-1-4-seeds-1-2-and-byes','This differs'],
  ['s3-5-f-1-5-ties-in-playoff-games','Commissioner, Forumotion'],['s3-5-f-1-5-ties-in-playoff-games','The bench-player'],
 ]);
-/** Lines whose first words are the rule and whose rest is a note: [rule, start of the line, where the copy stops]. */
+/** Lines whose first words are the rule and whose rest is a note: [rule, start of the line, where the copy stops, where it starts again, if it does]. The gap shows as “…”. */
 export const CUT=Object.freeze([
  ['sa-bot-grounding-clar-vote-change-grace-window-after-auto-close-hall-bot-rule','When an item auto-closes','after the close timestamp.'],
  ['s1-a2','Min roster: 27','roster floats during).'],['s1-b1','QB starter cap','does not create a violation.'],['s1-b1','27-active minimum applies','not only at auction close.'],
@@ -60,7 +64,7 @@ export const CUT=Object.freeze([
  ['s7-g1','General rule change','· Live'],['s7-g1','**Non-votes count','does NOT pass.'],['s7-g1','The 90% in-season bar','dropped in the 2018 rewrite'],['s7-g2','**The Competition Committee','retired and vests in the commissioner.'],
  ['s7-g3','Injury-report timing','before that player\'s kickoff'],['s7-g3','Doubtful, and he did not play','Violation'],['s7-g3','Out before it, then upgraded','Clean'],['s7-g3','IR · Same as Out','Same as Out'],['s7-g3','No eligible replacement','Violation'],['s7-g3','You win anyway','Still a violation'],
  ['s7-g3','The notice deadline is','Saturday 8:00pm ET)'],['s7-g3','"Did not play" is','anything else = played.'],['s7-g3','Scope: every week','a team with nothing left to play for'],['s7-g3','One violation per week','the ladder counts illegal lineups.'],['s7-g3','Immunity is retroactive','commissioner-granted.'],
- ['s7-g4','Offseason, before the FA Auction','Compliance begins at auction start.'],
+ ['s7-g4','Offseason, before the FA Auction','carry any number of players.'],['s6-a1','DOES NOT apply during the offseason','Cap turns OFF at season end','Trades after the fantasy season'],
  ['s3-5-f-1-3-seeds-3-6','Who: the','gives no priority here.'],
  ['s3-5-f-1-1-division-winners','Qualify automatically','Qualify automatically.'],['s3-5-f-1-2-wild-cards','Who: the','regular-season All-Play %.'],['s3-5-f-1-2-wild-cards','Ladder: regular-season','→ coin flip.'],
 ]);
@@ -155,7 +159,7 @@ export function buildOfficial(rules,{read=READ}={}){
     old??=find(OLD_EXAMPLES,key,raw);
     if(old){left++;continue;}
     const cut=find(CUT,key,raw),drop=find(NEWER,key,raw)||find(NOTES,key,raw);
-    if(cut){const end=raw.indexOf(cut[2]);if(end<0)throw new Error('Official rules: '+key+' no longer says “'+cut[2]+'”.');const words=raw.slice(0,end+cut[2].length);kept.push(l.cells?{cells:l.cells.map((_,i)=>clean(words.split(' · ')[i]??''))}:{depth:l.depth,text:clean(words)});left++;continue;}
+    if(cut){const end=raw.indexOf(cut[2]);if(end<0)throw new Error('Official rules: '+key+' no longer says “'+cut[2]+'”.');const on=cut[3]?raw.indexOf(cut[3],end):0;if(on<0)throw new Error('Official rules: '+key+' no longer says “'+cut[3]+'”.');const words=raw.slice(0,end+cut[2].length)+(cut[3]?' … '+raw.slice(on):'');kept.push(l.cells?{cells:l.cells.map((_,i)=>clean(words.split(' · ')[i]??''))}:{depth:l.depth,text:clean(words)});left++;continue;}
     const line=clean(raw);
     if(drop||MAINTAINER.test(l.cells?raw:l.text.replace(NOTE,''))||NOT_FOR_THE_PAGE.test(line)){if(!l.head)left++;continue;}
     kept.push(l.cells?{cells:l.cells.map(clean),head:l.head||undefined}:{depth:l.depth||undefined,text:line});

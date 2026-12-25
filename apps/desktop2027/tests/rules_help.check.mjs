@@ -3,12 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {buildOfficial,officialModule,clean,OFFICIAL_FILE} from '../scripts/lib/official_rules_snapshot.mjs';
-import {RULES_FILE,datesYear} from '../scripts/lib/rulebook_snapshot.mjs';
+import {RULES_FILE,buildRulebook,datesYear} from '../scripts/lib/rulebook_snapshot.mjs';
+import {APP} from './lib/files.mjs';
+import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
 import {OFFICIAL} from '../src/data/official_rules.js';
 import {RULEBOOK} from '../src/data/rulebook.js';
 import {sitePages} from '../src/data/site_pages.js';
 import {PLACES,RULE_USED,NO_PAGE,TOPIC_USED,searchOfficial,ruleAt,changedLabel,sectionLabel} from '../src/components/rules/official.js';
-import {helpPlace,sentence,searchRules} from '../src/components/rules/rulebook.js';
+import {helpPlace,sentence,searchRules,datesFor,withDates,inDateOrder} from '../src/components/rules/rulebook.js';
 import {MOVED,findMoved,GLOSSARY} from '../src/components/rules/moved.js';
 import {GUIDES,NINE_PLACES} from '../src/components/rules/help_more.js';
 const source=JSON.parse(fs.readFileSync(RULES_FILE,'utf8')),main=['home','front-office','game-day','players','market','rookie-draft','auctions','statistics','league','calendar','rules-help','ups-center','settings'].map(x=>({label:x,href:'#/'+x,name:x}));
@@ -21,7 +23,7 @@ test('the official rules are exactly what the league rules file generates, and a
 });
 test('every line shown is in the rules file, word for word',()=>{
  const plain=t=>clean(t).replace(/[^a-z0-9$%]+/gi,'').toLowerCase(),html=source.sections.flatMap(s=>s.groups).flatMap(g=>g.rules).flatMap(r=>[r,...(r.children??[])]).map(r=>r.title+' '+r.blocks.map(b=>b.html).join(' ')).concat(source.sections.flatMap(s=>s.groups).flatMap(g=>g.intro??[]).map(b=>b.html)).join(' ').replace(/<[^>]+>/g,' ').replace(/&#x27;|&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&'),all=plain(html);
- for(const r of OFFICIAL.rules)for(const l of r.lines??[])for(const t of l.cells??[l.text])assert.ok(all.includes(plain(t)),r.at+': '+t);
+ for(const r of OFFICIAL.rules)for(const l of r.lines??[])for(const t of (l.cells??[l.text]).flatMap(t=>t.split(' … ')))assert.ok(all.includes(plain(t)),r.at+': '+t);   // … marks words left out
 });
 test('no working notes, names or half sentences in a rule’s words',()=>{
  for(const r of OFFICIAL.rules)for(const l of r.lines??[]){const t=l.text??l.cells.join(' ');assert.doesNotMatch(t,/§|`|https?:|<\/?\w|\bPR #|\bworker\b|_[a-z]+_|\bTBD\b|superseded/i,r.at+': '+t);if(l.text&&!/^[a-z ]+ = /.test(t))assert.doesNotMatch(t,/^[a-z]{2,}\b(?! (?:NFL|MFL))|[;,]$/,r.at+': '+t);}
@@ -36,7 +38,7 @@ test('every rule opens the page it’s used on, or says there is none',()=>{
 test('old page names, guides and the nine places all lead to real pages',()=>{
  for(const [old,,href,also=[]] of MOVED)for(const x of [href,...also.map(a=>a[1])])assert.ok(pages.has(x)||x==='#/commissioner/seasonal-events',old+' → '+x);
  for(const [job,,[,href]] of GUIDES)assert.ok(pages.has(href),job);assert.equal(NINE_PLACES.length,9);for(const [name,href] of NINE_PLACES)assert.ok(pages.has(href),name);
- assert.equal(findMoved('pending trades')[0].href,'#/market/trade-war-room');assert.equal(findMoved('').length,MOVED.length+1);assert.equal(findMoved('zebra').length,0);assert.ok(findMoved('lite mode')[0].out);
+ assert.equal(findMoved('pending trades')[0].href,'#/market/trade-war-room');assert.equal(findMoved('').length,MOVED.length);assert.equal(findMoved('zebra').length,0);assert.equal(findMoved('lite mode').length,0);
  assert.match(GLOSSARY.find(([k])=>k==='IDP')[1],/kickers and punters/);
 });
 test('addresses, dates and search in the rulebook',()=>{
@@ -47,7 +49,7 @@ test('addresses, dates and search in the rulebook',()=>{
 });
 const SHOWN=[...OFFICIAL.rules.flatMap(r=>(r.lines??[]).map(l=>r.at+' '+(l.text??l.cells.join(' · ')))),...RULEBOOK.topics.map(({id,...t})=>id+' '+JSON.stringify(t)),JSON.stringify(RULEBOOK.changes),JSON.stringify([GUIDES,GLOSSARY,RULEBOOK.questions,MOVED])];
 test('a line a later ruling changed, or that disagrees with the official rule, is left out and counted',()=>{
- for(const wrong of [/hard stop/i,/the trade doesn.t happen/i,/enforces the salary cap at the accept/i,/4th activation/i,/cheaper to cut later/i,/blocks an out-of-window/i,/nothing blocks you in the software/i,/punters are not eligible/i,/PN no longer eligible/i,/Round 6[^.]*IDP only/i,/IDP only/i,/no kickers/i,/All-Play %, then the overall/i])
+ for(const wrong of [/hard stop/i,/the trade doesn.t happen/i,/enforces the salary cap at the accept/i,/4th activation/i,/cheaper to cut later/i,/blocks an out-of-window/i,/nothing blocks you in the software/i,/punters are not eligible/i,/PN no longer eligible/i,/Round 6[^.]*IDP only/i,/IDP only/i,/no kickers/i,/All-Play %, then the overall/i,/both teams need to be compliant/i,/system doesn.t enforce/i,/until (?:the )?next (?:year.s |FA )?auction/i,/compliance (?:starts|begins) (?:when|at)/i,/legal the second the auction/i,/switched on from/i,/Applies: FA Auction start/i,/over at auction start/i,/standings sort/i,/lite mode/i])
   for(const text of SHOWN)assert.doesNotMatch(text,wrong,text.slice(0,60));
  const topic=id=>RULEBOOK.topics.find(t=>t.id===id).leftOut,raw=source.topics.find(t=>t.key==='trades').today.some(x=>/hard stop/.test(x));
  assert.ok(raw);assert.equal(topic('trades'),1);assert.equal(topic('cutting'),1);assert.equal(topic('extending-restructuring'),2);assert.equal(topic('deadlines'),3);assert.equal(topic('acquiring'),3);
@@ -69,8 +71,27 @@ test('the two rules outside the numbered lists are here in their own words: who 
  assert.equal(sectionLabel(vote),'Appendix · Clarifications');assert.equal(PLACES[RULE_USED[vote.at]][1],'#/rules-help/proposals-and-changes');assert.equal(PLACES[RULE_USED[season.at]][1],'#/league/history/owner-careers');
  assert.ok(searchOfficial('change vote minutes').some(x=>x.rule===vote));assert.ok(searchOfficial('takeover').some(x=>x.rule===season));
 });
-test('the deadline dates say which year they are',()=>{
- assert.deepEqual(RULEBOOK.topics.filter(t=>t.datesYear).map(t=>[t.id,t.datesYear]),[['deadlines',2026]]);
+test('lines that follow a later ruling say it in the agreed words, are counted, and stop the build when the rules file changes',()=>{
+ const topic=id=>RULEBOOK.topics.find(t=>t.id===id);
+ assert.ok(topic('trades').today.includes("Trades go through immediately and nobody votes on them. Contract limits: both teams must fit right away or within 24 hours. Roster count: the page warns you, but it doesn't stop the trade. Salary cap: during the season, a team over the cap accepts its exact overage. After the season the cap is off. The commissioner only steps in for blatant collusion or a cap violation you could see from space."));
+ assert.match(topic('salary-cap').today[0],/simply rejected\. A trade is different: a team over the cap accepts its exact overage\./);
+ assert.match(topic('salary-cap').today[1],/^It also switches off when the season ends\..* The league hasn't settled whether the limits return when the Free Agent Auction starts or when it ends\. Plan to be legal when it starts\.$/);
+ assert.match(topic('standings').gotchas.join(' '),/settled by record, then division record, head-to-head, points for and All-Play, then power rank and a coin flip/);
+ assert.ok(ruleAt('s6-a1').lines.some(l=>/Cap turns OFF at season end … Trades after the fantasy season can be over cap/.test(l.text)));
+ assert.deepEqual(RULEBOOK.topics.filter(t=>t.reworded).map(t=>[t.id,t.reworded]),[['salary-cap',4],['trades',1],['deadlines',1],['standings',1]]);
+ const changed=structuredClone(source);changed.topics.find(t=>t.key==='trades').today=['Something else.'];assert.throws(()=>buildRulebook(changed),/no longer in the rules file/);
+});
+test('the deadlines page takes its days from the league calendar: 2027’s, and a day nobody has set says so',()=>{
+ const t=RULEBOOK.topics.find(t=>t.id==='deadlines'),cal=readPinnedProjection(APP).calendar;assert.equal(datesFor(cal),2027);
+ assert.doesNotMatch(JSON.stringify(t),/\b(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) [A-Z][a-z]+ \d|Sept 6|2026-/);assert.ok(RULEBOOK.topics.every(t=>t.datesYear===null));
+ const row=(name,i=1)=>withDates(t.table.rows.find(r=>r[0]===name)[i],cal);
+ assert.equal(row('Tag submissions'),'Thu, May 27, 2027, midnight ET');assert.equal(row('Restructures'),'Sun, Sep 5, 2027');assert.equal(row('Preseason MYM'),'Week 3 kickoff · not set for 2027 yet');
+ const year=inDateOrder(t.timeline,cal),when=what=>withDates(year.find(e=>e.what===what).when??'{tradeDeadline}',cal);
+ assert.equal(when('Rookie Draft'),'Sun, May 30, 2027');assert.equal(when('Expired Rookie Auction opens'),'Mon, May 31, 2027 · 6:00 AM ET');assert.equal(when('FA Auction starts'),'Sat, Jul 31, 2027 · 12:00 PM ET');assert.equal(when('Trade deadline'),'Not set for 2027 yet');assert.equal(when('Restructure window'),'March through Sun, Sep 5, 2027');
+ assert.ok(year.findIndex(e=>e.what==='Rookie Draft')<year.findIndex(e=>e.what==='Expired Rookie Auction opens'));assert.equal(year.length,t.timeline.length);
+ const keys=new Set(cal.rows.map(r=>r.key));for(const [,key] of JSON.stringify(t).matchAll(/\{(\w+)\}/g))assert.ok(keys.has(key),key);
+ assert.equal(withDates('{contractDeadline}',null),'See the league calendar');
+ assert.equal(datesFor({snapshotDate:'2027-09-06',rows:cal.rows}),2027);assert.equal(datesFor({snapshotDate:'2026-09-06',rows:cal.rows}),2026);
  assert.equal(datesYear({title:'x',when:'Sun Sept 5'},2026),2027);assert.equal(datesYear({title:'x',when:'by Labor Day'},2026),null);assert.throws(()=>datesYear({title:'x',when:'Sun Sept 6, Sun Sept 7'},2026),/one year/);
- assert.equal(searchRules('contract deadline sun').find(f=>f.topic.id==='deadlines').line,'Contract deadline, 2026: Sun Sept 6');
+ assert.equal(searchRules('contract deadline').find(f=>f.topic.id==='deadlines').topic,t);
 });

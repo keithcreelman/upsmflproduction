@@ -271,10 +271,6 @@ export const OFFICIAL=Object.freeze({
      "text": "Cap floor: $260K committed at SOME point during the auction. Front-loading is an explicit tool to satisfy the floor. If a team hits $270K and then loses cap to an IR designation, they're still considered compliant."
     },
     {
-     "depth": 1,
-     "text": "Owner is responsible for managing minimum-roster headroom — system doesn't enforce that."
-    },
-    {
      "text": "Cut-then-rebid prohibition: if you cut a player who was under contractual control in the offseason, you cannot nominate or bid on them in the FA Auction. Commissioner-enforced (NOT MFL-enforced). Mostly self-enforcing because cut players are usually disappointments owners don't want back."
     },
     {
@@ -296,7 +292,7 @@ export const OFFICIAL=Object.freeze({
      "text": "Bid increments: $1K (always)."
     }
    ],
-   "left": 18
+   "left": 19
   },
   {
    "at": "s1-a3",
@@ -2542,10 +2538,8 @@ export const OFFICIAL=Object.freeze({
      "text": "Hard ceiling of $300K total committed salary."
     },
     {
-     "text": "Applies: FA Auction start → end of fantasy season ONLY."
-    },
-    {
-     "text": "DOES NOT apply during the offseason — both the offseason BEFORE FA Auction and the offseason AFTER fantasy season ends. Cap turns OFF at season end and stays off until next FA Auction. Trades after the fantasy season can be over cap — that's fine."
+     "depth": 0,
+     "text": "DOES NOT apply during the offseason — both the offseason BEFORE FA Auction and the offseason AFTER fantasy season ends. Cap turns OFF at season end … Trades after the fantasy season can be over cap — that's fine."
     },
     {
      "text": "Tagged salaries count as active roster salary against the ceiling. Tagged players ARE on the active roster — no separate accounting."
@@ -2557,7 +2551,7 @@ export const OFFICIAL=Object.freeze({
      "text": "IR cap relief reduces the count — 50% of IR'd player's salary refunds against the ceiling."
     }
    ],
-   "left": 1
+   "left": 3
   },
   {
    "at": "s6-a2",
@@ -3398,7 +3392,7 @@ export const OFFICIAL=Object.freeze({
    "lines": [
     {
      "depth": 0,
-     "text": "Offseason, before the FA Auction: there is no cap ceiling and no roster limit at all. Not a floor, not a ceiling, not 27, not 30/35. A team may sit far over $300K and carry any number of players. Compliance begins at auction start."
+     "text": "Offseason, before the FA Auction: there is no cap ceiling and no roster limit at all. Not a floor, not a ceiling, not 27, not 30/35. A team may sit far over $300K and carry any number of players."
     }
    ],
    "left": 3

@@ -35,15 +35,16 @@ test('search allowlist contains only public help guidance',()=>{
 // ---------- the rulebook ----------
 import fs from 'node:fs';
 import {RULEBOOK} from '../src/data/rulebook.js';
-import {buildRulebook,rulebookModule,american,proposalText,LEAVE_OUT,NOT_FOR_THE_PAGE,RULES_FILE,MODULE_FILE} from '../scripts/lib/rulebook_snapshot.mjs';
+import {buildRulebook,rulebookModule,american,proposalText,LEAVE_OUT,REWORDED,NOT_FOR_THE_PAGE,RULES_FILE,MODULE_FILE} from '../scripts/lib/rulebook_snapshot.mjs';
 import {searchRules,helpPlace,MOVED} from '../src/components/rules/rulebook.js';
 import {storedNames,dataSources} from '../src/screens/others.js';
 const source=JSON.parse(fs.readFileSync(RULES_FILE,'utf8')),strings=v=>typeof v==='string'?[v]:v&&typeof v==='object'?Object.values(v).flatMap(strings):[];
 test('the rulebook is exactly what the league rules file generates',()=>{
  assert.equal(fs.readFileSync(MODULE_FILE,'utf8'),rulebookModule(buildRulebook(source)));
 });
-test('every rule line shown is in the league rules word for word, apart from American spelling',()=>{
- const known=new Set(strings(source.topics).map(american));
+test('every rule line shown is in the league rules word for word, apart from American spelling and the listed lines that follow a later ruling or the calendar',()=>{
+ const known=new Set(strings(source.topics).map(american)),listed=[...REWORDED].sort((a,b)=>b[3].length-a[3].length);
+ for(const t of source.topics)for(const x of strings(t)){const now=listed.filter(([a,,start,from])=>a===t.key&&x.includes(from)).reduce((v,w)=>v.replace(w[3],()=>w[4]),x);if(now!==x)known.add(american(now));}
  for(const t of RULEBOOK.topics)for(const x of [t.summary,...t.today,...t.gotchas,...t.history,...strings(t.table)])assert.ok(known.has(x),t.id+': '+x);
 });
 test('the rulebook names no owner and holds no working notes, and a changed source stops the build',()=>{

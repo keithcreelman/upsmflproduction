@@ -3,10 +3,9 @@ import {h} from '../../lib/dom.js';
 import {Button} from '../controls/controls.js';
 import {sectionHref} from '../kit/kit.js';
 import {Ruled} from '../league/parts.js';
-import {LEAGUE_LINKS} from '../../data/league_links.js';
 import {saveDraft} from '../../feedback/report.js';
 import {plural} from '../../format/index.js';
-import {GUIDES,START,guideHref,outside} from './help_more.js';
+import {GUIDES,START,guideHref} from './help_more.js';
 
 const at=(area,name,slug)=>[area+' › '+name,sectionHref(slug,name)],fo=n=>at('Front Office',n,'front-office'),gd=n=>at('Game Day',n,'game-day'),mk=n=>at('Market',n,'market'),lg=n=>at('League',n,'league'),au=n=>at('Auctions',n,'auctions'),rd=n=>at('Rookie Draft',n,'rookie-draft'),help=n=>at('Rules & Help',n,'rules-help');
 /** [old name, where it is now, address, [[another place, address]]]. Only places that exist in this version. */
@@ -17,9 +16,8 @@ export const MOVED=Object.freeze([
  ['League Calendar','Calendar (top bar)','#/calendar',[['League › Calendar',lg('Calendar')[1]]]],['Message Board',...help('Messages and polls')],['Franchise Setup (name, logo)','Account menu › Settings','#/settings'],['UPS Home Hub','Home','#/home'],['UPS Front Office · Roster Workbench','Front Office','#/front-office'],
  ['UPS Rookie Draft Hub · Auction Hub','Rookie Draft','#/rookie-draft',[['Auctions','#/auctions']]],['Auction War Room: research on every franchise',...au('Prepare')],['Auction War Room: live monitoring and compliance','Commissioner workspace › Seasonal events (commissioner only)',sectionHref('commissioner','Seasonal events')],
  ['Contract actions and cap planning',...fo('Contract Actions'),[['Cap Plan',fo('Cap Plan')[1]]]],['Draft picks you hold',...fo('Draft Picks')],['Auction results',...au('League results')],['Rookie draft results',...rd('Results')],['Weekly articles and previews','UPS Center','#/ups-center'],['Champions and past seasons',...lg('History')],['Rulebook',...help('Rulebook')]]);
-const OUTSIDE=[['Lite Mode',LEAGUE_LINKS.classic]];   // they leave this site
 /** Rows whose old or new name holds every word typed. */
-export const findMoved=q=>{const terms=q.toLowerCase().split(/\s+/).filter(Boolean);return [...MOVED.map(m=>({old:m[0],now:m[1],href:m[2],also:m[3]??[]})),...OUTSIDE.map(([old,out])=>({old,now:out.label,out,also:[]}))].filter(r=>terms.every(w=>[r.old,r.now,...r.also.map(a=>a[0])].join(' ').toLowerCase().includes(w)));};
+export const findMoved=q=>{const terms=q.toLowerCase().split(/\s+/).filter(Boolean);return MOVED.map(m=>({old:m[0],now:m[1],href:m[2],also:m[3]??[]})).filter(r=>terms.every(w=>[r.old,r.now,...r.also.map(a=>a[0])].join(' ').toLowerCase().includes(w)));};
 export const GLOSSARY=Object.freeze([['All-Play','Your record if you had played every team each week. Playoff seeding is by All-Play %, not by your win-loss record.'],['Taxi squad','Up to 10 rookies, off the cap, with 3 one-week call-ups before promotion is permanent.'],['TCV','Total contract value. A contract is a length, a salary per year, and a TCV that is 75% guaranteed.'],
  ['MYM','Mid-Year Multi: turning an in-season pickup into a multi-year contract.'],['MYAC','Multi-Year Auction Contract: the contract set after winning a player at auction.'],['ERA','Expired Rookie Auction.'],['IDP','Individual defensive players. In UPS usage, IDP also includes kickers and punters.'],['Tag','One offense tag and one defense/ST tag a year. A tagged player hits next summer’s auction.'],
  ['AAV','Average annual value: the contract’s total divided by its years.'],['WW','Waiver wire.'],['FCFS','First come, first served.'],['IR','Injured reserve.'],['PPG','Points per game: points divided by weeks with a score.'],['Weekly finish','Where a player’s score ranked at the position that week.'],
@@ -34,7 +32,7 @@ function Report(actions){
 }
 export function Moved(actions){
  const table=h('div'),status=h('p',{role:'status',class:'muted cap'});
- const now=r=>h('span',{class:'ru-now'},r.out?outside(r.out):h('a',{class:'ulink',href:r.href},r.now),r.also.map(([t,href])=>[' · ',h('a',{class:'ulink',href},t)]));
+ const now=r=>h('span',{class:'ru-now'},h('a',{class:'ulink',href:r.href},r.now),r.also.map(([t,href])=>[' · ',h('a',{class:'ulink',href},t)]));
  function draw(q){const rows=findMoved(q);status.textContent=q.trim()?rows.length?plural(rows.length,'page')+' found':'No old page by that name. Press / to search the whole site.':'';
   table.replaceChildren(...(rows.length?[Ruled({caption:'Old pages and where they are now',className:'ru-moved',head:['You knew it as','Now'],rows:rows.map(r=>({cells:[{head:true,node:r.old},[h('span',{'aria-hidden':'true',class:'ru-arrow'},'→'),now(r)]]}))})]:[]));}
  draw('');

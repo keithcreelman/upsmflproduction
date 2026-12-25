@@ -3,8 +3,9 @@
 //   node scripts/lib/rulebook_snapshot.mjs            write src/data/rulebook.js
 //   node scripts/lib/rulebook_snapshot.mjs --check    exit 1 if the committed file is out of date
 //
-// Rule text is copied word for word; only British spellings become American ones. Nothing is reworded here. A line that can't be shown as it stands is left out and counted, so the page
-// can say so. LEAVE_OUT names each one and why; a line that is listed but no longer in the rules file stops the build, so the list
+// Rule text is copied word for word; only British spellings become American ones. A line that can't be shown as it stands is left out and counted, so the page
+// can say so. The one exception is REWORDED: a few lines say what a later ruling says, or take their date from the league calendar. Those are counted too.
+// LEAVE_OUT names each one and why; a line that is listed but no longer in the rules file stops the build, so the list
 // can't go stale without someone noticing.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,6 +32,33 @@ export const LEAVE_OUT=Object.freeze([
  ['deadlines','numbers','Trade deadline','date'],
  ['deadlines','timeline','MFL stops accepting trades at','date'],
  ['deadlines','table','Trade deadline','date'],
+]);
+/** Lines that say something other than the rules file: [topic, block, start of the line, the words there, the words shown, why]. Only plain-language guidance is here, never a rule's own words.
+ *  ruling: a later ruling, or the official rule itself, says it differently. date: {name} is a date of the league calendar (src/components/standings/calendar_verified.js), so a day is never kept here. */
+export const REWORDED=Object.freeze([
+ // Trades: September 25 and 28, 2026. A trade over the cap isn't refused: the team accepts the exact amount while the cap applies.
+ ['trades','today','Trades go through immediately','Both teams need to be compliant straight away, or inside 24 hours.','Contract limits: both teams must fit right away or within 24 hours. Roster count: the page warns you, but it doesn\'t stop the trade. Salary cap: during the season, a team over the cap accepts its exact overage. After the season the cap is off.','ruling'],
+ ['salary-cap','today','The $300K ceiling is enforced by MFL','is simply rejected.','is simply rejected. A trade is different: a team over the cap accepts its exact overage.','ruling'],
+ // The cap ends with the season (April 28, 2026). Whether the limits return when the auction starts or when it ends isn't settled (December 24, 2026), so the page says that.
+ ['salary-cap','today','It\'s also only switched on','It\'s also only switched on from FA Auction start to the end of the season.','It also switches off when the season ends.','ruling'],
+ ['salary-cap','today','It\'s also only switched on',' You just have to be legal the second the auction opens.',' The league hasn\'t settled whether the limits return when the Free Agent Auction starts or when it ends. Plan to be legal when it starts.','ruling'],
+ ['salary-cap','today','Before the FA Auction there are no limits',' Compliance starts when the auction opens.','','ruling'],
+ ['salary-cap','gotchas','The ceiling is genuinely off',' Being $1 over at auction start is not.','','ruling'],
+ ['deadlines','timeline','The cap ceiling switches off','switches off until next year\'s auction.','switches off.','ruling'],
+ // Section F.1.1: MFL's sort is set to the league's own steps, so the steps are what an owner needs.
+ ['standings','gotchas','Different tiebreakers exist','Who wins a division is settled by MFL\'s own standings sort.','Who wins a division is settled by record, then division record, head-to-head, points for and All-Play, then power rank and a coin flip.','ruling'],
+ ['deadlines','numbers','Rookie Draft','Sun May 24','{rookieDraft}','date'],['deadlines','numbers','Contract deadline','Sun Sept 6','{contractDeadline}','date'],
+ ['deadlines','table','Tag submissions','Thu May 21','{tagDeadline}','date'],['deadlines','table','Rookie extension','Thu May 21','{tagDeadline}','date'],['deadlines','table','Trading an expired rookie','Thu May 21','{tagDeadline}','date'],
+ ['deadlines','table','$260K cap floor','by Sept 6','by {contractDeadline}','date'],
+ ...['Multi-year auction contract','Standard extensions','Restructures','Taxi demotions','Roster max drops'].map(x=>['deadlines','table',x,'Sun Sept 6','{contractDeadline}','date']),
+ ['deadlines','table','First-round rookie option','Sun Sept 6 of his final year','Contract deadline of his final year','date'],
+ ['deadlines','table','Preseason MYM','Thu Sept 24, Week 3 kickoff','Week 3 kickoff · {mymDeadline}','date'],
+ ['deadlines','timeline','Restructure window','through Sept 6','through {contractDeadline}','date'],['deadlines','timeline','NFL Draft','Thu April 23','April','date'],
+ ['deadlines','timeline','Tag + rookie extension deadline','Thu May 21','{tagDeadline}','date'],['deadlines','timeline','Expired Rookie Auction opens','~Sat May 23','{expiredRookieAuction}','date'],['deadlines','timeline','Rookie Draft','Sun May 24','{rookieDraft}','date'],
+ ['deadlines','timeline','FA Auction starts','Last weekend of July','{freeAgentAuction}','date'],['deadlines','timeline','Contract deadline','Sun Sept 6','{contractDeadline}','date'],
+ // Week 1's Thursday is in the rules' own table of NFL seasons (docs/league_context_v1.md).
+ ['deadlines','timeline','NFL Week 1','Thu Sept 10','Thu, Sep 9, 2027','date'],['deadlines','timeline','Preseason MYM deadline','Thu Sept 24','{mymDeadline}','date'],
+ ['deadlines','timeline','Playoffs','bracket, Dec 17 to Dec 31.','bracket.','date'],
 ]);
 /** Decisions a later ruling changed: [start of the title, what the page says in its place]. */
 export const CHANGED_LATER=Object.freeze([['Trades: the salary cap is a hard stop','Trades and the salary cap: changed by a later ruling, September 28, 2026']]);
@@ -73,7 +101,7 @@ function outcome(entry){
  return {title:m?entry.title.slice(0,m.index):entry.title,result:word==='PASSED'?'Passed':word==='REJECTED'?'Rejected':'Commissioner ruling',vote:entry.tally?entry.tally.split('-').slice(0,2).join('–'):null};
 }
 export function buildRulebook(rules){
- const used=new Set();
+ const used=new Set(),said=new Set();
  const leave=(topic,block,text)=>{
   const at=LEAVE_OUT.findIndex(([t,b,start])=>t===topic&&b===block&&text.startsWith(start));
   if(at>=0)used.add(at);
@@ -82,20 +110,33 @@ export function buildRulebook(rules){
  const topics=rules.topics.map(t=>{
   let out=0;
   const drop=(block,text)=>{const why=leave(t.key,block,text);if(why&&why!=='date'&&why!=='draft')out++;return Boolean(why);};
-  const lines=block=>(t[block]??[]).filter(x=>!drop(block,x));
+  let reworded=0;
+  /** One line, row or event with its listed words changed. starts: what an entry may name it by. */
+  const word=(block,item,...starts)=>{
+   const mine=REWORDED.filter(([a,b,start])=>a===t.key&&b===block&&starts.some(s=>s?.startsWith(start)));let ruled=false;
+   for(const w of mine){
+    let hit=false;const swap=v=>typeof v==='string'?(v.includes(w[3])?(hit=true,v.replace(w[3],()=>w[4])):v):Array.isArray(v)?v.map(swap):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,swap(x)])):v;
+    item=swap(item);if(hit){said.add(w);ruled||=w[5]==='ruling';}
+   }
+   if(ruled)reworded++;
+   return item;
+  };
+  const lines=block=>(t[block]??[]).filter(x=>!drop(block,x)).map(x=>word(block,x,x));
   const topic={id:t.key,title:t.title,group:t.group,summary:t.one_liner,order:t.layout.filter(b=>BLOCKS.includes(b)&&(b==='table'?t.table:t[b]?.length)),
-   today:lines('today'),numbers:(t.numbers??[]).filter(n=>!drop('numbers',n.label)).map(n=>[n.label,n.value]),
-   table:t.table?{caption:t.table.caption,head:t.table.head,rows:t.table.rows.filter(r=>!drop('table',r[0]))}:null,
-   timeline:(t.timeline??[]).map(e=>{const gone=drop('timeline',e.detail),date=leave(t.key,'timeline',e.detail)==='date';return {when:date?null:e.when,what:e.what,detail:gone?null:e.detail};}),
+   today:lines('today'),numbers:(t.numbers??[]).filter(n=>!drop('numbers',n.label)).map(n=>word('numbers',[n.label,n.value],n.label)),
+   table:t.table?{caption:t.table.caption,head:t.table.head,rows:t.table.rows.filter(r=>!drop('table',r[0])).map(r=>word('table',r,r[0]))}:null,
+   timeline:(t.timeline??[]).map(e=>{const gone=drop('timeline',e.detail),date=leave(t.key,'timeline',e.detail)==='date';return word('timeline',{when:date?null:e.when,what:e.what,detail:gone?null:e.detail},e.what,e.detail);}),
    examples:(t.examples??[]).map(e=>({title:e.title,lines:e.lines.filter(x=>!drop('examples',x))})),
    gotchas:lines('gotchas'),history:lines('era_notes')};
   const seen=new Set();
   topic.rules=(t.cites??[]).map(c=>cleanTitle(c.title)).filter(x=>!seen.has(x)&&seen.add(x));
-  topic.leftOut=out;topic.datesYear=datesYear(topic,Number(rules.canon_date.slice(0,4)));topic.calendarDates=t.live_trade_lock===true;
+  topic.leftOut=out;topic.reworded=reworded;topic.datesYear=datesYear(topic,Number(rules.canon_date.slice(0,4)));topic.calendarDates=t.live_trade_lock===true;
   return topic;
  });
  const unused=LEAVE_OUT.filter((_,i)=>!used.has(i));
  if(unused.length)throw new Error('Rulebook: these left-out lines are no longer in the rules file, so check them again: '+unused.map(u=>u.slice(0,3).join(' / ')).join('; '));
+ const unsaid=REWORDED.filter(w=>!said.has(w));
+ if(unsaid.length)throw new Error('Rulebook: these reworded lines are no longer in the rules file, so check them again: '+unsaid.map(u=>u.slice(0,4).join(' / ')).join('; '));
  const later=CHANGED_LATER.map(([start])=>rules.changelog.find(c=>c.title.startsWith(start)));
  if(later.includes(undefined))throw new Error('Rulebook: a decision marked as changed later is no longer in the rules file, so check it again.');
  const changes=rules.changelog.map(c=>{const o=outcome(c),at=later.indexOf(c);if(at>=0)return {date:c.date,title:CHANGED_LATER[at][1],result:o.result,vote:o.vote,affects:[],text:[]};return o&&{date:c.date,...o,affects:c.affected.filter(a=>/^[A-FT]\d/.test(a)).map(a=>cleanTitle(a.replace(/^[A-Z][\d.a-z]*\.\s*/,''))),text:c.proposal.flatMap(p=>proposalText(p.html))};}).filter(Boolean);

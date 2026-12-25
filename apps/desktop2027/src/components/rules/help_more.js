@@ -11,12 +11,15 @@ import {Note} from '../../screens/shared.js';
 import {sectionHref,sectionSlug,viewParts} from '../kit/kit.js';
 import {Votes} from './votes.js';
 import {LEAGUE_LINKS,MFL_PAGES} from '../../data/league_links.js';
+import {LEAGUE} from '../../data/league_now.js';
 import {finalStep} from '../../live_rooms/room_kit.js';
 import {mine,ownPlace,whose} from '../../core/whose.js';
 import {alertChoices} from '../../data/alert_choices.js';
 import {boardPost,ownerEmail} from '../../data/mfl_messages.js';
 import {SIM_FRANCHISES} from '../../data/sim_franchises.js';
-export const outside=(l,label=l.label)=>h('a',{class:'ulink',href:l.href,target:'_blank',rel:'noopener noreferrer'},label,' ',icon('external'),h('span',{class:'sr-only'},' (opens outside Desktop 2.0)'));
+/** An MFL league page for the season this site's league data is from: MFL's addresses carry the year, and it moves on when the data does. */
+const inSeason=href=>LEAGUE?href.replace(/(myfantasyleague\.com\/)20\d\d\//,'$1'+LEAGUE.season+'/'):href;
+export const outside=(l,label=l.label)=>h('a',{class:'ulink',href:inSeason(l.href),target:'_blank',rel:'noopener noreferrer'},label,' ',icon('external'),h('span',{class:'sr-only'},' (opens outside Desktop 2.0)'));
 export const NotConnected=text=>h('p',{class:'ut-off'},h('span',{class:'state not-verified'},'Not connected'),' ',text);
 /** A form that writes text to copy. fields: [{key,label,rows|options,max}]. keep: the store key, or null to hold it for this visit only.
  *  send: {label, step(values) -> {title,confirm,lines}}: the last step too, which sends nothing in this version. The text stays either way.
@@ -74,7 +77,7 @@ export const OnMfl=()=>h('div',null,h('h2',{id:'help-heading',tabindex:'-1'},'Cl
  DataTable({caption:'Pages on Classic MFL',tableClass:'dt-text ut-table',rows:ON_MFL.map(([job,key])=>({job,page:MFL_PAGES[key]})),columns:[{key:'job',label:'To do this',id0:true},{key:'page',label:'Open',render:r=>outside(r.page)}]}),
  h('p',null,outside(LEAGUE_LINKS.classic,'Classic MFL home'),' · ',outside(LEAGUE_LINKS.mobile,'Mobile 2.0')),Note('Mobile 2.0 opens at its first page. It has no address for each section yet.'));
 /** The MFL page for the same job as the page you're on, for the footer. */
-export const classicFor=hash=>MFL_PAGES[[[/^#\/game-day\/lineup/,'lineup'],[/^#\/game-day/,'scoring'],[/^#\/market\/trade/,'trades'],[/^#\/market/,'addDrop'],[/^#\/auctions/,'auction'],[/^#\/league\/transactions/,'moves'],[/^#\/league\/standings/,'standings'],[/^#\/(calendar|league\/calendar)/,'calendar'],[/^#\/players/,'news'],[/^#\/front-office/,'rosters']].find(([re])=>re.test(hash))?.[1]]??null;
+export const classicFor=hash=>{const page=MFL_PAGES[[[/^#\/game-day\/lineup/,'lineup'],[/^#\/game-day/,'scoring'],[/^#\/market\/trade/,'trades'],[/^#\/market/,'addDrop'],[/^#\/auctions/,'auction'],[/^#\/league\/transactions/,'moves'],[/^#\/league\/standings/,'standings'],[/^#\/(calendar|league\/calendar)/,'calendar'],[/^#\/players/,'news'],[/^#\/front-office/,'rosters']].find(([re])=>re.test(hash))?.[1]]??null;return page&&{...page,href:inSeason(page.href)};};
 // ---------- Settings ----------
 export const ALERT_KINDS=Object.freeze([['transactions','Transactions','Moves and trades'],['draft','Draft activity','Picks and your turn'],['auction','Auction notices','Nominations and being outbid'],['news','Player news','Injuries and status changes'],['league','League activity','Votes, results and dates'],['editorial','UPS Center','New issues']]);
 export function AlertChoices(){
