@@ -91,7 +91,7 @@ test('controls: take, skip, replay, pause, manual, mute, return to board, review
 });
 test('the rotation: twelve seconds each, only slots with something to show, UPS Center off until it’s turned on', () => {
   const show = createShow(), seen = []; show.update(view(upTo(1)), 0, { quiet: true, usableSlot: (id) => id !== 'trades' }); for (let t = 0; t < SLOT_MS * 6; t += 250) { show.tick(t); const s = show.state(t).slot; if (seen.at(-1) !== s) seen.push(s); }
-  assert.deepEqual(seen, ['history', 'trends', 'tonight', 'owner', 'franchise', 'history']); show.command('slot', { id: 'feature', on: true }, 0); assert.equal(show.state(0).slots, 6); assert.equal(SLOTS.length, 7);
+  assert.deepEqual(seen, ['history', 'trends', 'tonight', 'owner', 'franchise', 'history']); show.command('slot', { id: 'feature', on: true }, 0); assert.equal(show.state(0).slotCount, 6); assert.equal(show.state(0).slots.feature, true); assert.equal(show.state(0).slots.history, true); assert.equal(SLOTS.length, 7);
 });
 
 // ---------- the real 2026 record ----------

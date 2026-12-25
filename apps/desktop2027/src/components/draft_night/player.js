@@ -46,7 +46,7 @@ export function createPlayer({ feed, facts, posOf, feature = null, pkg = 'standa
     lastPick() { if (live) return; const past = feed.pickTimes.filter((x) => x <= at), t = past.at(-2) ?? null; if (t === null) api.go(feed.from); else { api.go(t - 1); playing = true; api.step(1000); } },
     command(name, arg) { const ok = show.command(name, arg, clock); if (ok) tell(); return ok; },
     /** Everything another window needs to draw the same thing. */
-    status: () => ({ kind: feed.kind, scenario: feed.scenario ?? null, at, playing, pace: how, state: show.state(clock), next: show.preview(clock) }),
+    status: () => ({ kind: feed.kind, scenario: feed.scenario ?? null, from: feed.from, at, playing, pace: how, state: show.state(clock), next: show.preview(clock) }),
     watch(fn) { told.add(fn); return () => told.delete(fn); },
   };
   return api;

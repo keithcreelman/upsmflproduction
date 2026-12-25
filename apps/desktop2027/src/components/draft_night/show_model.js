@@ -98,7 +98,7 @@ export function createShow({ pkg = 'standard', mode = 'auto', slots = {} } = {})
     /** What is on the air now, as plain data another window can draw. */
     state(now) {
       const at = s.paused ?? now, a = s.air, base = { waiting: s.queue.length, review: [...s.review], hidden: [...s.queue], ...api.settings };
-      const turnOf = () => { const ids = open(); return { slot: ids[s.rotation % Math.max(1, ids.length)] ?? null, slots: ids.length, slotAt: ids.length ? s.rotation % ids.length : 0, page: s.page }; };
+      const turnOf = () => { const ids = open(); return { slot: ids[s.rotation % Math.max(1, ids.length)] ?? null, slotCount: ids.length, slotAt: ids.length ? s.rotation % ids.length : 0, page: s.page }; };
       if (!view) return { phase: 'before', ...base, ...turnOf() };
       if (a?.type === 'pick') { const [part, ms] = a.parts[a.part], total = a.parts.reduce((n, x) => n + x[1], 0), done = a.parts.slice(0, a.part).reduce((n, x) => n + x[1], 0) + Math.min(ms, at - a.since);
         return { phase: 'pick', part, label: a.label, again: a.again, seconds: Math.floor(done / 1000), of: Math.round(total / 1000), ...base, ...turnOf(), hidden: a.again || NAMED.has(part) ? base.hidden : [a.label, ...base.hidden] }; }
