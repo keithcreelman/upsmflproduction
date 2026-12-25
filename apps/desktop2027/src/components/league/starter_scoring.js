@@ -47,11 +47,11 @@ const kept=new Map();   // this visit's choices, by the franchise the page is ab
 export function StarterScoring(snapshot,id){
  const have=weeksOf(snapshot),index=playerIndex(snapshot),host=h('section',{class:'sp','aria-labelledby':'sp-title'});
  if(!have.regular.length)return null;
- const all=have.regular,first=all[0],last=all.at(-1),choice={part:'regular',from:first,to:last,measure:'perStart',pos:null,...kept.get(id)};
+ const all=have.regular,first=all[0],last=all.at(-1),choice={part:'regular',from:first,to:last,measure:'perStart',compare:'recent',pos:null,...kept.get(id)};
  const set=(change,focus)=>{Object.assign(choice,change);kept.set(id,{...choice});draw();if(focus)host.querySelector('#'+focus)?.focus();};
  const pick=(name,label,options,value,on)=>h('label',{class:'fo-field',for:name},label,h('select',{class:'field',id:name,on:{change:e=>on(e.target.value)}},options.map(([v,t])=>h('option',{value:String(v),selected:String(v)===String(value)},t))));
  function draw(){
-  const custom=choice.part==='custom',weeks=choice.part==='playoffs'?have.playoffs:custom?all.filter(w=>w>=choice.from&&w<=choice.to):all,recent=choice.part==='regular'&&all.length>RECENT?all.slice(-RECENT):null;
+  const custom=choice.part==='custom',weeks=choice.part==='playoffs'?have.playoffs:custom?all.filter(w=>w>=choice.from&&w<=choice.to):all,canCompare=choice.part==='regular'&&all.length>RECENT,recent=canCompare&&choice.compare==='recent'?all.slice(-RECENT):null;
   const now=starterScoring(snapshot,weeks),late=recent&&starterScoring(snapshot,recent),cell=(r,p,from=now)=>from.cells.get(r+'|'+p),most=Math.max(...POSITIONS.flatMap(p=>[cell(id,p).perStart,now.average[p]]).filter(v=>v!==null))*1.05;
   const mine=POSITIONS.map(pos=>{const c=cell(id,pos),average=now.average[pos],gap=c.perStart===null||average===null?null:c.perStart-average;return {pos,c,average,gap,total:gap===null?null:gap*c.starts,late:late?cell(id,pos,late):null};});
   const title=choice.part==='playoffs'?'Playoffs, '+run(weeks):run(weeks);
@@ -60,7 +60,8 @@ export function StarterScoring(snapshot,id){
     h('button',{type:'button',class:'ubtn sm',id:'sp-save',on:{click:()=>saveFile('ups-starter-scoring-'+snapshot.season+'-'+(choice.part==='playoffs'?'playoffs-':'')+'weeks-'+weeks[0]+'-'+weeks.at(-1)+'.csv',csv(reportRows(snapshot,now,title)))}},'Save as CSV'))),
    h('div',{class:'fo-controls'},pick('sp-weeks','Weeks',[['regular','Regular season '+snapshot.season+' · '+run(all)],['custom','Choose weeks'],...(have.playoffs.length?[['playoffs','Playoffs · '+run(have.playoffs)]]:[])],choice.part,v=>set({part:v},'sp-weeks')),
     ...(custom?[pick('sp-from','From week',all.map(w=>[w,w]),choice.from,v=>set({from:Number(v),to:Math.max(Number(v),choice.to)},'sp-from')),pick('sp-to','To week',all.filter(w=>w>=choice.from).map(w=>[w,w]),choice.to,v=>set({to:Number(v)},'sp-to'))]:[]),
-    pick('sp-measure','All franchises show',Object.entries(MEASURES),choice.measure,v=>set({measure:v},'sp-measure'))),
+    ...(canCompare?[pick('sp-compare','Compare',[['recent','Recent: '+run(all.slice(-RECENT))],['none','Nothing']],choice.compare,v=>set({compare:v},'sp-compare'))]:[]),
+    pick('sp-measure','Measure',Object.entries(MEASURES),choice.measure,v=>set({measure:v},'sp-measure'))),
    h('p',{class:'muted cap'},'Starters only, from MFL’s weekly results. A week counts once, however many opponents a team had. It describes what happened, no more.'),
    h('h4',null,fname(id)+' by position',h('small',{class:'muted'},' '+title+' · points per start · rank of '+snapshot.rows.length)),
    DataTable({caption:fname(id)+' by position',tableClass:'sp-mine-table',rows:mine,columns:[{key:'pos',label:'Position',id0:true,render:r=>PositionChip(r.pos)},{key:'starts',label:'Starts',num:true,render:r=>String(r.c.starts)},{key:'points',label:'Points',num:true,render:r=>r.c.points.toFixed(1)},{key:'per',label:'Per start',num:true,render:r=>h('b',null,one(r.c.perStart))},{key:'rank',label:'Rank',num:true,render:r=>rankText(r.c)},
@@ -68,9 +69,8 @@ export function StarterScoring(snapshot,id){
      ...(late?[{key:'late',label:'Per start',sub:'Weeks '+recent[0]+EN_DASH+recent.at(-1),num:true,render:r=>one(r.late.perStart)},{key:'lateRank',label:'Rank',sub:'Weeks '+recent[0]+EN_DASH+recent.at(-1),num:true,render:r=>rankText(r.late)}]:[]),{key:'bars',label:'Per start and league average',render:r=>Bars(r.c.perStart,r.average,most)}]}),
    ...(choice.pos===null?[]:[Players(snapshot,cell(id,choice.pos),id,choice,set,pick)]),
    h('h4',null,'All '+snapshot.rows.length+' franchises',h('small',{class:'muted'},' '+title+' · '+MEASURES[choice.measure].toLowerCase()+' · rank by points per start · starts')),
-   DataTable({caption:'All franchises by position',tableClass:'sp-all',rows:snapshot.rows.map(r=>({franchiseId:r.franchiseId})),mineKey:r=>r.franchiseId===id,columns:[{key:'franchiseId',label:'Franchise',sub:snapshot.season+' name',id0:true,sortable:true,sortValue:r=>fname(r.franchiseId),render:r=>team(r.franchiseId)},
+   DataTable({caption:'All franchises by position',tableClass:'sp-all',rows:snapshot.rows.map(r=>({franchiseId:r.franchiseId})),mineKey:r=>r.franchiseId===id,foot:{franchiseId:'League average per start',...Object.fromEntries(POSITIONS.map(p=>[p,one(now.average[p])]))},columns:[{key:'franchiseId',label:'Franchise',sub:snapshot.season+' name',id0:true,sortable:true,sortValue:r=>fname(r.franchiseId),render:r=>team(r.franchiseId)},
      ...POSITIONS.map(pos=>({key:pos,label:pos,num:true,sortable:true,sortValue:r=>cell(r.franchiseId,pos)[choice.measure],render:r=>{const c=cell(r.franchiseId,pos);return [h('b',null,shown(c,choice.measure)),h('small',{class:'muted gd-block'},(rankText(c)??'No rank')+' · '+c.starts+' st')];}}))]}),
-   h('p',{class:'sp-avg-line muted cap'},'League average per start: '+POSITIONS.map(p=>p+' '+one(now.average[p])).join(' · ')),
    h('details',{class:'po-how'},h('summary',null,'How this is worked out'),h('ul',null,[
      'Per start is points divided by starts. The league average is every franchise’s points at the position divided by every franchise’s starts.',
      'Gap × starts is the gap per start times this team’s starts. It isn’t wins added.',
