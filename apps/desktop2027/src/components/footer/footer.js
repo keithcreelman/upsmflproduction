@@ -1,4 +1,4 @@
-// Footer: Classic MFL (leaves Desktop 2.0, so it carries the external mark, XA-3), the phase list, the build, Messages, Report an issue.
+// Footer (R01 N8; shell board 1): Classic MFL, UPS Center, Discord, Mobile 2.0, About this data, Report an issue. Classic MFL (leaves Desktop 2.0, so it carries the external mark, XA-3), the phase list, the build, Messages, Report an issue.
 // League addresses come from data/league_links.js. The review links (phase list, components, messages) appear only in the sample build.
 import { h } from '../../lib/dom.js';
 import { icon } from '../icons.js';
@@ -12,7 +12,7 @@ export function Footer({ build, messageCount = 0, onMessages, onReport }) {
   const messages = h('button', { type: 'button', class: 'ubtn sm', id: 'ups-messages', on: { click: (e) => onMessages && onMessages(e.currentTarget) } }, `Messages (${messageCount})`);
   const about = h('a', { class: 'r', href: '#/build' }, `Build ${build.short} · ${build.dateLabel}`);
   const same = LOCAL_STANDINGS ? classicFor(location.hash) : null;
-  const links = [out(LEAGUE_LINKS.classic), same && out({ label: `${same.label} on MFL`, href: same.href }), h('a', { href: '#/ups-center' }, 'UPS Center'), out(LEAGUE_LINKS.mobile), h('a', { href: '#/build' }, 'About this data')];
+  const links = [out(LEAGUE_LINKS.lite), same && out({ label: `${same.label} on MFL`, href: same.href }), h('a', { href: '#/ups-center' }, 'UPS Center'), out(LEAGUE_LINKS.discord), out(LEAGUE_LINKS.mobile), h('a', { href: '#/build' }, 'About this data')];
   if (LOCAL_STANDINGS) return h('footer', { class: 'ufoot ufoot-shell' }, h('div', { class: 'ufoot-links' }, links, report, messageCount ? messages : null));
   return h('footer', { class: 'ufoot ufoot-shell' }, h('div', { class: 'ufoot-links' }, links),
     h('div', { class: 'ufoot-review' }, h('a', { href: '#/phases' }, 'Phase list'), h('a', { href: '#/library' }, 'Components'), h('a', { href: '#/reports' }, 'My reports'), messages, report, about));

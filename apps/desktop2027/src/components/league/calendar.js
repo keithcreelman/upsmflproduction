@@ -10,6 +10,7 @@ import {allGames,has,otherTeam,isFinal,bracketGame,resultOf,fname,bothSides,pick
 import {moveTitle,seenBy} from '../standings/transactions_verified.js';
 import {Mark,Panel} from './parts.js';
 import {OPENINGS} from '../../data/cap_season.js';
+import {unsetRows} from '../../data/league_days.js';
 import {NFL_WINDOWS} from '../../data/nfl_windows.js';
 export const CALENDAR_VIEWS=Object.freeze(['My Calendar','League Calendar','Year Overview']);
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'],pad=n=>String(n).padStart(2,'0'),iso=(y,m,d)=>new Date(Date.UTC(y,m,d)).toISOString().slice(0,10);
@@ -80,7 +81,7 @@ function Month({snapshot,me,mine,level}){
  }
  draw();
  const coming=mine?[...own.games.filter(g=>g.kind==='mine').map(g=>({at:g.start,node:item(weekdayDateLabel(g.start),g.name,Mark('official'),g.note+' · begins that day')})),...next.map(r=>({at:r.start,node:item(whenLabel(r),longName(r),chip(r),dateSource(r,calendar.rows))}))]:next.map(r=>({at:r.start,node:item(whenLabel(r),longName(r),chip(r),placementNote(snapshot,r)??dateSource(r,calendar.rows))}));
- const {unset,past}=calendarGroups(calendar),finals=next.find(r=>r.key==='finals'),order=!mine&&finals?{at:(ends.at(-1)?.start??finals.start)+'~',node:item('After Week '+(snapshot.throughWeek+3),(snapshot.season+1)+' Rookie Draft order (rounds 1–5)',Mark('calculated'),'From the final brackets; official once MFL records it')}:null;
+ const {past}=calendarGroups(calendar),unset=unsetRows(calendar,todayOr(calendar.snapshotDate)),finals=next.find(r=>r.key==='finals'),order=!mine&&finals?{at:(ends.at(-1)?.start??finals.start)+'~',node:item('After Week '+(snapshot.throughWeek+3),(snapshot.season+1)+' Rookie Draft order (rounds 1–5)',Mark('calculated'),'From the final brackets; official once MFL records it')}:null;
  const todayIs=todayOr(calendar.snapshotDate),endings=ends.filter(w=>w.start>=todayIs).map(w=>({at:w.start,node:item(weekdayDateLabel(w.start),'Week '+w.week+' ends'+(w.final?' · season complete':''),Mark('official'),'Last NFL kickoff '+easternTimeLabel(w.time)+', from MFL’s NFL schedule')}));
  const pages=[...coming,...endings,...(order?[order]:[])].sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:0).map(x=>x.node),none=[...(mine?[]:[item('Not set','Round 6 Order Reveal',Mark('notSet','Not configured'),'Added when the commissioner sets it')]),...unset.map(r=>item('Not set',r.season+' '+EVENT_NAMES[r.key].replace(/^T/,'t'),chip(r),'Added when the commissioner sets it'))];
  return [h('div',{class:'cal-two'},h('div',null,h('div',{class:'cal-bar'},title,back,forward),grid,agenda,h('p',{class:'cal-legend muted cap'},mine?h('span',{class:'cal-event cal-mine'},'your games'):null,h('span',{class:'cal-event'},'official'),h('span',{class:'cal-event cal-expected'},'provisional'),mine?h('span',{class:'cal-event cal-done'},'your recorded moves'):h('span',{class:'cal-event cal-ran'},'blind bids already run'),h('span',null,'ET throughout'))),
@@ -91,7 +92,7 @@ function Month({snapshot,me,mine,level}){
 }
 function YearView({calendar:saved,state,level}){
  const calendar={...saved,rows:[...saved.rows,...openings(saved)]};
- const years=[...new Set(calendar.rows.filter(r=>r.start).map(r=>Number(r.start.slice(0,4))))].sort(),today=todayOr(calendar.snapshotDate),holder=h('div'),{unset}=calendarGroups(calendar);
+ const years=[...new Set(calendar.rows.filter(r=>r.start).map(r=>Number(r.start.slice(0,4))))].sort(),today=todayOr(calendar.snapshotDate),holder=h('div'),unset=unsetRows(calendar,today);
  let year=years.includes(state.calendarYear)?state.calendarYear:Number(today.slice(0,4));
  function draw(focus){state.calendarYear=year;
   holder.replaceChildren(h('div',{class:'cal-bar'},h(level,{id:'cal-month'},year+' at a glance'),years.map(y=>h('button',{type:'button',class:'ubtn sm',id:'cal-year-'+y,'aria-pressed':String(y===year),on:{click:()=>{year=y;draw('cal-year-'+y);}}},y))),

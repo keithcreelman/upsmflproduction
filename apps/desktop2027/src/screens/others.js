@@ -13,19 +13,18 @@ import { SIM_FRANCHISES } from '../data/sim_franchises.js';
 import { SCENARIOS } from '../data/sim_scenarios.js';
 import { PHASES } from '../data/phases.js';
 import { loadQueue } from '../feedback/report.js';
-import { store } from '../core/store.js';
-import { whose, holdsOld } from '../core/whose.js';
+import { whose } from '../core/whose.js';
 import { Page, PageTitle, Note } from './shared.js';
 import { DataTable } from '../components/table/table.js';
 import { PageHead } from '../components/kit/kit.js';
-import { AccountCard, savedAccount } from '../components/kit/saved.js';
 import { snapshotDateLabel } from '../format/index.js';
 import { RULEBOOK } from '../data/rulebook.js';
 import { playerIndex, readsOf } from '../data/player_index.js';
 import { readText, resultReads, missingLine } from '../components/standings/as_of.js';
 import { lastFinalWeek } from '../components/league/season_model.js';
 import { etClock, etDay } from '../live/when.js';
-import { AlertChoices, TeamDetails } from '../components/rules/help_more.js';
+import { LeagueSettings } from '../components/settings/settings.js';
+export { storedNames } from '../components/settings/settings.js';
 import { LEAGUE_HISTORY } from '../data/league_history.js';
 
 /** One screen per destination that is not built yet. It says so plainly and names the phase; it never shows fake content. */
@@ -42,26 +41,7 @@ export const phasesScreen = defineScreen({ id: 'phases', title: 'Phase list', ti
   h('ol', { class: 'ulist phases' }, PHASES.map((p) => h('li', null, h('span', null, h('b', null, `${p.id} · ${p.name}`), h('small', null, p.note)), Label({ family: 'data', value: p.built ? 'sample' : 'notAvailable', text: p.built ? 'In this build' : ['M2','M3','M4','M5','M6'].includes(p.id) ? 'In progress' : 'Not built yet' })))),
   Note('Estimates are not shown here: they are a judgment, to be re-set after M0 with measured velocity.')) });
 
-// ---------- with league data ----------
-const STORED = [[/^prefs(\.by\.|$)/, 'Appearance choices'], [/^alertChoices(\.by\.|$)/, 'Notification choices'], [/^ruleProposal(\.by\.|$)/, 'A rule change you’re writing'], [/^home(\.by\.|$)/, 'Home layout'], [/^account\./, 'What was last saved to an account'], [/^watchlist\./, 'Watchlist'], [/^statsViews\./, 'Saved Statistics views'], [/^draftlist\./, 'Your own prospect list'], [/^market\.trades\./, 'Trade drafts'], [/^office\.sets?\./, 'Column sets you named'], [/^viewingAs$/, 'The team you’re viewing'], [/^plans?\./, 'Saved plans and scenarios'], [/^draftboard\./, 'Your draft board and list'], [/^mocks\./, 'Practice drafts'], [/^draftpick\./, 'A draft pick you started'], [/^auctionplan\./, 'Auction target prices and notes'], [/report|queue|draft/i, 'Reports you’ve saved or started']];
-/** What this browser keeps, in plain words. Anything unnamed is counted, never hidden. */
-export function storedNames(keys) {
-  const names = keys.map((k) => (STORED.find(([re]) => re.test(k)) || [])[1]), other = names.filter((n) => !n).length;
-  return [...new Set(names.filter(Boolean)), ...(other ? [plural(other, 'other setting')] : [])];
-}
-function LeagueSettings({ state, actions }) {
-  const seg = (key, label, list) => h('div', { class: 'srow' }, h('span', { class: 'slabel', id: `s-${key}` }, label), Segmented({ name: key, label, options: list, value: state.prefs[key], onChange: (v) => actions.setPrefs({ [key]: v }) }));
-  const names = storedNames(actions.localKeys());
-  const team = h('select', { id: 'set-fr', class: 'field', 'data-no-record': '', on: { change: (e) => actions.setFranchise(e.target.value) } }, SIM_FRANCHISES.map((f) => h('option', { value: f.id }, f.name)));
-  team.value = state.franchiseId;
-  return h('div', { class: 'pg research-page ut-page ut-settings' }, PageHead({ title: 'Settings', stamp: savedAccount() ? null : 'Kept in this browser only' }), h('div', { class: 'ut-settings-league' },
-    Card({ id: 'set-appearance', title: 'Appearance', children: [seg('theme', 'Theme', THEMES), seg('density', 'Spacing', DENSITIES), seg('pos', 'Position colors', POS_STYLES), seg('motion', 'Motion', MOTIONS),
-      Note('Match my device follows your device between Dark and Light. High Contrast stays on until you change it. To make text larger, use your browser’s zoom.')] }),
-    AlertChoices(), TeamDetails(),
-    Card({ id: 'set-team', title: 'View as another team', children: [h('label', { class: 'fo-field', for: 'set-fr' }, 'Team', team), Note('See the site the way another team would. This isn’t a sign-in, and it can’t change anything in the league.')] }),
-    AccountCard(), Card({ id: 'set-local', title: 'Kept in this browser', children: [names.length ? h('ul', { class: 'ulist' }, names.map((n) => h('li', null, h('span', null, n)))) : Note('Nothing yet.'), whose() ? Note('Only your own things and this browser’s own choices are listed. Another owner’s stay hidden.') : whose() === '' ? Note('Sign in to see what you keep here.') : null, holdsOld(store) ? Note('Some lists saved here earlier don’t say who made them, so they aren’t shown to anyone. They weren’t deleted.') : null, Button({ label: 'Clear everything kept here', onClick: (e) => actions.clearAllLocal(e) })] }),
-    h('p', null, h('a', { class: 'ulink', href: '#/settings-privacy' }, 'Privacy and data'), ' · ', h('a', { class: 'ulink', href: '#/build' }, 'About this data'))));
-}
+// ---------- with league data (Settings itself is in settings.js) ----------
 /** [what, where it comes from, how current]. A part this version doesn't have is left out, never dated. */
 export function dataSources(s, past = LEAGUE_HISTORY) {
   const day = snapshotDateLabel, index = playerIndex(s), join = (...parts) => parts.filter(Boolean).join(' · '), rows = [

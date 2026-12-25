@@ -35,3 +35,6 @@
 .ulink-row:focus-visible, .btnlink:focus-visible { outline: var(--ups-focus-width) solid var(--ups-color-border-focus); outline-offset: var(--ups-focus-offset); }
 .btnlink { font: inherit; background: none; border: 0; padding: var(--ups-space-2) 0; cursor: pointer; }
 .umenu li { padding-block: 0; }
+.upn-t { margin:0; font:inherit; color:inherit; }
+.upn-msg.is-stack { flex-direction:column; gap:var(--ups-space-1); }
+.upn-ft > .ubtn { margin-left:auto; }

@@ -14,7 +14,7 @@ const known=Number.isFinite;
 export function teamChecks(snapshot,franchiseId){
  let team=null,lim=null;try{team=officeTeam(snapshot,franchiseId);lim=make(plannerInputs(snapshot,{franchiseId,now:Math.round(team.asOf*1000)})).evaluate({moves:[]}).lim[0];}catch{/* said below as not known */}
  const {cap,counts}=team??{},season=cap?.ceilingApplies??null,all=!!team?.rows.length;
- const check=(id,name,shown,bad,note='')=>({id,name,shown:shown??'Not known',state:shown===null||bad===null?'unknown':bad?'over':'ok',note});
+ const check=(id,name,shown,bad,note='')=>({id,name,shown:shown??'Not available',state:shown===null||bad===null?'unknown':bad?'over':'ok',note});
  // Outside the season the cap limit and the roster range aren't held against anyone; when the season's own dates aren't known, neither is this.
  const held=bad=>season===null?null:season&&bad,later=season===false?'Not checked until the Free Agent Auction':season===null?'The season’s dates aren’t known':'';
  return {franchiseId,checks:[

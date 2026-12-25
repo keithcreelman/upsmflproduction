@@ -38,13 +38,22 @@ import { statisticsScreen } from './screens/statistics.js';
 import { playersScreen } from './screens/players.js';
 import { frontOfficeScreen } from './screens/front_office.js';
 import { playerScreen } from './components/player/profile.js';
-import { LEAGUE as LOCAL_STANDINGS } from './data/league_now.js';
+import { LEAGUE as LOCAL_STANDINGS, setLeague } from './data/league_now.js';
 import { createRefresh } from './live/refresh.js';
-import { openSiteSearch } from './components/player/search.js';
+import { SiteSearch, placeSearch } from './components/header/site_search.js';
+import { CalendarPanel } from './components/header/calendar_panel.js';
+import { measured, roomUnder } from './components/header/measured.js';
+import { AccountMenu } from './components/header/account_menu.js';
+import { openWelcome, welcomeDue } from './components/home/welcome.js';
+import { PhoneMenu } from './components/header/phone_menu.js';
+import { addPageAux } from './components/header/page_aux.js';
 import { sitePages } from './data/site_pages.js';
 import { openSignIn, sessionLine } from './components/league/sign_in.js';
 import { leagueCount } from './data/alerts_league.js';
-import { AlertList, alertsFor, homeFacts } from './components/home/home_league.js';
+import { leagueMarkers } from './components/header/league_markers.js';
+import { createLiveCalendar } from './data/live_calendar.js';
+import { homeFacts } from './components/home/home_league.js';
+import { AlertsPanel as LeagueAlerts, alertsFor } from './components/home/alert_list.js';
 import { Page } from './screens/shared.js';
 import { StatePanel } from './components/state/state.js';
 import { setLive } from './components/kit/act.js';
@@ -57,11 +66,15 @@ import { store } from './core/store.js';
 import { LEAGUE_LINKS } from './data/league_links.js';
 import { isCommissioner, onCommissioner, useCommissioner } from './components/commissioner/access.js';
 import { itemsNow, useDates } from './components/commissioner/workspace.js';
+import { CommissionerBand, TeamTools } from './components/commissioner/frame.js';
 import { clearOldDrafts } from './components/market/trade_drafts.js';
 import { homeScreen } from './screens/home.js';
 import { settingsScreen, reportsScreen, phasesScreen, buildScreen, notFound, plannedScreen } from './screens/others.js';
 import { libraryScreen } from './screens/library.js';
 import { plural } from './format/index.js';
+import { viewerOf, bandFor, PRIVATE_TO_OWNER } from './core/viewer.js';
+import { addSeasonLine } from './components/header/season_line.js';
+import { ViewingBand } from './components/banner/banner.js';
 import { RULEBOOK } from './data/rulebook.js';
 import { topicHref } from './components/rules/rulebook.js';
 
@@ -75,14 +88,23 @@ const AREA_LINKS = [...DESTINATIONS.map((d) => ({ label: d, href: '#/' + routeOf
     : [{ label: 'Components', href: '#/library' }, { label: 'Phase list', href: '#/phases' }, { label: 'About this build', href: '#/build' }])];
 const AREAS = LOCAL_STANDINGS ? AREA_LINKS.map((a) => a.label).filter((l) => !l.startsWith('Rules: ')) : [...AREA_LINKS.map((a) => a.label),'Privacy and data','Commissioner rehearsal'];
 
+const bandHost = h('div', { id: 'ups-band' }); $('#ups-bar').after(bandHost);   // inside the header block, so the docked panels, which start at its bottom edge, start under the band
 const els = { ribbon: $('#ups-ribbon'), header: $('#ups-header'), bar: $('#ups-bar'), main: $('#ups-main'), footer: $('#ups-footer') };
 let current = { screen: null, id: 'home' };
 let pop = null;
 
-function openers() { return { alerts: $('[data-key="alerts"]', els.bar), more: $('[data-key="more"]', els.bar), acct: $('[data-key="acct"]', els.bar), search: $('[data-key="search"]', els.bar) }; }
+/** Who is here, and whose team is on the page. The header is the reader's; only the page follows the team being looked at. */
+const viewer = () => viewerOf({ league: !!LOCAL_STANDINGS, session: live.session.current(), looking: state.looking, franchiseId: state.franchiseId });
+const mine = () => { const v = viewer(); return v.mode === 'viewing' ? SIM_FRANCHISES.find((f) => f.id === v.me) || S.franchise() : S.franchise(); };
+const stopLooking = () => { const own = viewer().me; S.stopLooking(own); announce('viewing-as:' + Date.now(), own ? 'Back to your own team.' : 'No longer viewing a team.'); };
+const signIn = (opener) => { store.set('returnTo', { route: location.hash, at: Date.now() }); return openSignIn({ live, opener }); };
+
+function openers() { return { alerts: $('[data-key="alerts"]', els.bar), more: $('[data-key="more"]', els.bar), acct: $('[data-key="acct"]', els.bar), search: $('[data-key="search"]', els.bar), menu: $('[data-key="menu"]', els.bar), cal: calendarButton() }; }
+/** Calendar's own button, or More or Menu when Calendar is folded into it. */
+function calendarButton() { const b = $('[data-key="u:calendar"]', els.bar); return [b, $('[data-key="more"]', els.bar), $('[data-key="menu"]', els.bar)].find((x) => x && x.offsetWidth) ?? b; }
 
 function alertsNode(inPanel = true) {
-  if(LOCAL_STANDINGS)return h('div',{class:'upn',role:'dialog','aria-label':'Alerts'},h('div',{class:'upn-h'},h('b',null,'Alerts')),h('div',{class:'upn-body',on:{click:e=>{if(e.target.closest('a,button'))closeAfterNav();}}},AlertList(LOCAL_STANDINGS,homeFacts(LOCAL_STANDINGS,S.franchise().id),S.franchise().id)),Button({label:'Close',onClick:()=>pop.close(true)}));
+  if (LOCAL_STANDINGS) return LeagueAlerts(LOCAL_STANDINGS, homeFacts(LOCAL_STANDINGS, mine().id), mine().id, { dismissed: state.dismissed, onDismiss: S.dismissAlert, onRestore: S.resetDismissed, onConfigure: () => { pop.close(false); location.hash = '#/settings/notifications'; }, onClose: () => pop.close(true), onGo: closeAfterNav });
   const view = S.alertsView();
   return AlertsPanel({ view, checkedAt: simAt(-2 * 60000), inPanel, onDismiss: S.dismissAlert, onConfigure: () => { pop.close(false); location.hash = '#/settings'; }, onRecheck: () => setTimeout(S.recheck, 300), onGo: () => pop.close(false) });
 }
@@ -104,7 +126,7 @@ const actions = {
   },
   copyReports: async () => { try { await navigator.clipboard.writeText(exportQueueText()); toast({ title: 'Reports copied', body: 'All saved reports are on the clipboard.', kind: 'ok' }); announce('copy:' + Date.now(), 'Reports copied.'); } catch { toast({ title: 'Not changed', body: 'The browser did not allow copying. Use Export as a file.', kind: 'warn' }); } },
   clearReports: (e) => confirmDialog({ title: 'Clear saved reports?', body: 'This removes the saved reports on this device. It cannot be undone.', confirm: 'Clear saved reports', opener: e && e.currentTarget, onConfirm: () => { clearQueue(); render(); } }),
-  pickFranchise: (opener) => openFranchisePicker(opener),
+  pickFranchise: (opener) => openFranchisePicker(opener), signIn, canSignIn: () => live.connected,
   demoDialog: (opener) => openDialog({ title: 'Example dialog', returnFocus: opener, body: h('p', null, 'Focus stays in this dialog. Escape closes it and focus returns to the button that opened it.'), actions: [{ label: 'Close', variant: 'pri' }] }),
   demoToast: () => { announce('demo-toast:' + Date.now(), 'Example toast shown. It is also listed in Messages.'); toast({ title: 'Example toast', body: 'It pauses while you point at it or focus it, and is saved under Messages.', kind: 'info' }); },
 };
@@ -124,8 +146,15 @@ function openFranchisePicker(opener) {
     body: [h('p', { class: 'muted' }, real ? 'See the site as any team would. This is not a sign-in and changes nothing in the league.' : 'These twelve franchises are a made-up picker for the test site. Choosing one signs nobody in and changes nothing in the league.'), h('fieldset', { class: 'ufieldset' }, h('legend', { class: 'sr-only' }, 'Franchise'), list)],
     actions: [{ label: 'Cancel', reason: 'cancel' }, { label: real ? 'View this team' : 'View as this franchise', variant: 'pri', onClick: () => { stopCommissioner(); S.setFranchise(chosen); const f = S.franchise(); releaseAnnouncement('viewing-as'); announce('viewing-as', real ? `Now viewing ${f.name}.` : `Now viewing as ${f.name}, a simulated franchise.`); toast(real ? { title: 'Team changed', body: `Now viewing ${f.name}.`, kind: 'ok' } : { title: 'Franchise changed', body: `Viewing as ${f.name} (simulated).`, kind: 'ok' }); } }] });
 }
+/** The signed-in owner's own team, or ''. Only that owner's private work is ever listed. */
+const me = () => viewer().me;
 function openSearch(opener) {
-  if (LOCAL_STANDINGS) return openSiteSearch({ opener, pages: sitePages(AREA_LINKS) });
+  if (LOCAL_STANDINGS) {
+    if (pop.isOpen('search')) return pop.close(true);
+    const button = opener || openers().search, node = SiteSearch({ opener: button, pages: sitePages(AREA_LINKS), me: me(), onClose: (back) => pop.close(back) }), wrap = pop.open('search', node, button, { label: 'Search', cls: 'is-search' });
+    const place = () => { if (wrap.isConnected) placeSearch(wrap, els.header, openers().search, els.bar); else removeEventListener('resize', place); };
+    addEventListener('resize', place); return place();
+  }
   const input = h('input', { type: 'search', class: 'ufield-input', id: 'srch-q', 'aria-label': 'Search destinations and pages', 'data-no-record': '', autocomplete: 'off' });
   const results = h('ul', { class: 'uscrim-list', id: 'srch-res' });
   const all = [...AREA_LINKS, ...publicHelpIndex()];
@@ -138,46 +167,69 @@ function openMessages(opener) {
   openDialog({ title: `Messages (${msgs.length})`, returnFocus: opener, size: 'large', body: msgs.length ? h('ol', { class: 'ulist' }, msgs.map((m) => h('li', null, h('span', null, h('b', null, m.title), m.body ? h('small', null, m.body) : null)))) : h('p', { class: 'muted' }, 'No messages yet. Everything a toast says is also kept here.'), actions: [{ label: 'Close', variant: 'pri' }] });
 }
 
+let calendarMine = true;
+/** No panel is taller than what is left of the window; a longer one scrolls inside. */
+const fitPanels = () => measured('panels', { '.acm, .cal-p, .phone-menu': { 'max-height': roomUnder(els.bar) } });
+const calendarNode = () => CalendarPanel(LOCAL_STANDINGS, { id: me() || null, mine: calendarMine && !!me(), onView: (own) => { calendarMine = own; redrawPop('cal', calendarNode, `[data-view="${own ? 'mine' : 'league'}"]`); }, onGo: closeAfterNav });
+const accountNode = () => {
+  const s = live.session.current(), btn = () => openers().acct, away = (run) => () => { pop.close(false); run(btn()); };
+  return AccountMenu({ franchise: mine(), signedIn: s.signedIn, commissioner: isCommissioner(), viewing: viewer().mode === 'viewing', theme: state.prefs.theme, on: {
+    leave: closeAfterNav, theme: (id) => S.setPrefs({ theme: id }), signIn: away(signIn), signOut: () => { pop.close(false); live.session.signOut(); }, back: () => { pop.close(true); stopLooking(); }, viewTeam: away(openFranchisePicker), report: away(reportIssue) } });
+};
+/** Draws an open panel again where it stands, with the keyboard still on the same control. */
+function redrawPop(key, make, to = null) {
+  if (!pop.isOpen(key)) return; const node = pop.current.node, at = node.contains(document.activeElement) ? document.activeElement : null, fk = at?.dataset.fk;
+  node.replaceChildren(make()); if (at) (node.querySelector(to ?? (fk ? `[data-fk="${fk}"]` : 'button, a')) ?? node.querySelector('button, a'))?.focus({ preventScroll: true });
+}
+
 const headerHandlers = {
+  onCalendar: LOCAL_STANDINGS ? (btn) => { if (pop.isOpen('cal')) return pop.close(true); fitPanels(); pop.open('cal', calendarNode(), btn, { label: 'Calendar panel' }); } : null,
   onAlerts: (btn) => { if (pop.isOpen('alerts')) return pop.close(true); pop.open('alerts', alertsNode(), btn, { label: 'Alerts panel' }); },
   onMore: (btn) => {
     if (pop.isOpen('more')) return pop.close(true);
     const go = (hash) => ({ href: hash, onSelect: closeAfterNav });
     const folded = UTILITIES.filter((u) => btn.closest('header').classList.contains(u.fold));
     if (!folded.length) return;
-    pop.open('more', Menu({ title: 'More', items: folded.map((u) => ({ label: u.label, ...go('#/' + u.id) })) }), btn, { label: 'More menu' });
+    pop.open('more', Menu({ title: 'More', items: folded.map((u) => (u.id === 'calendar' && LOCAL_STANDINGS ? { label: u.label, onSelect: () => headerHandlers.onCalendar(btn) } : { label: u.label, ...go('#/' + u.id) })) }), btn, { label: 'More menu' });
+  },
+  onMenu: (btn) => {
+    if (pop.isOpen('menu')) return pop.close(true);
+    fitPanels(); const wide = () => setTimeout(() => { if (pop.isOpen('menu') && !openers().menu?.offsetWidth) pop.close(false); if (!pop.isOpen('menu')) removeEventListener('resize', wide); }, 60);   // the header folds 30 ms after a resize
+    pop.open('menu', PhoneMenu({ destinations: DESTINATIONS, current: current.screen?.destination ?? 'Home', markers: markersNow(), utilities: UTILITIES, onGo: closeAfterNav, onCalendar: LOCAL_STANDINGS ? () => headerHandlers.onCalendar(btn) : null }), btn, { label: 'Menu' });
+    addEventListener('resize', wide);
   },
   onAccount: (btn) => {
     if (pop.isOpen('acct')) return pop.close(true);
-    const f = S.franchise();
-    if (LOCAL_STANDINGS) {
-      const s = live.session.current(), mine = s.signedIn && s.fid === f.id;
-      return pop.open('acct', Menu({ title: mine ? f.name : `Viewing ${f.name}`, items: [
-        { label: s.signedIn ? sessionLine(s) : 'Sign in with MFL', onSelect: () => { pop.close(false); openSignIn({ live, opener: btn }); } },
-        s.signedIn && !mine ? { label: 'Back to my team', onSelect: () => { pop.close(true); S.setFranchise(s.fid); } } : null,
-        { label: 'View another team', onSelect: () => { pop.close(false); openFranchisePicker(btn); } }, 'sep',
-        isCommissioner() ? { label: 'Commissioner', href: '#/commissioner', onSelect: closeAfterNav } : null,
-        { label: 'Settings', href: '#/settings', onSelect: closeAfterNav }, { label: 'My reports', href: '#/reports', onSelect: closeAfterNav },
-        { label: 'Report an issue', onSelect: () => { pop.close(false); reportIssue(btn); } },
-      ].filter(Boolean) }), btn, { label: 'Account menu' });
-    }
+    const f = mine();
+    if (LOCAL_STANDINGS) fitPanels();
+    if (LOCAL_STANDINGS) return pop.open('acct', accountNode(), btn, { label: 'Account' });
     pop.open('acct', Menu({ title: `${f.name} (simulated)`, items: [{ label: 'Change franchise', hint: 'simulated', onSelect: () => { pop.close(false); openFranchisePicker(btn); } }, { label: 'Settings', href: '#/settings', onSelect: closeAfterNav }, { label: 'My reports', href: '#/reports', onSelect: closeAfterNav }, { label: 'Commissioner rehearsal', href: '#/commissioner', onSelect: closeAfterNav }, 'sep', { label: 'Report an issue', onSelect: () => { pop.close(false); reportIssue(btn); } }, { label: 'Classic MFL', disabled: true, hint: 'not connected' }, { label: 'Sign out', disabled: true, hint: 'no sign-in in this build' }] }), btn, { label: 'Account menu' });
   },
-  onSearch: (btn) => openSearch(btn),
+  onSearch: (btn) => openSearch(btn), onSignIn: (btn) => signIn(btn),
   onCommissioner: () => { location.hash='#/commissioner'; },
 };
 function reportIssue(opener) {
   openReport({ opener, areas: AREAS, getContext: () => captureContext({ route: location.hash || '#/home', area: (current.screen && current.screen.title) || 'Home', build: state.build.id, theme: effectiveTheme(state.prefs), viewport: { w: innerWidth, h: innerHeight }, tier: LOCAL_STANDINGS?(window.__UPS_BUILD__?.tier==='hosted-snapshot-candidate'?'Private snapshot candidate (mixed read-only and simulated)':LOCAL_STANDINGS.observedLeague?'Local MFL observation (mixed source dates and simulated)':'Local snapshot review (mixed read-only and simulated)'):TIERS[current.screen ? current.screen.tier : 'simulated'].label, viewingAs: S.franchise(), scenario: S.scenario().label }) });
 }
 
+/** What is happening now, by destination: from the league's data and dates, or the practice scene. */
+function markersNow() { const v = viewer(), out = v.mode === 'out' || v.mode === 'guest'; return LOCAL_STANDINGS ? leagueMarkers(LOCAL_STANDINGS, out ? null : mine().id) : { ...S.scenario().markers }; }
 function renderChrome() {
   const sc = S.scenario();
-  const markers = {}; for (const [k, v] of Object.entries(LOCAL_STANDINGS?{}:sc.markers)) markers[k] = v;
-  renderHeader(els.bar, { destinations: DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', page: current.id, markers, utilities: UTILITIES, franchise: S.franchise(), alerts: LOCAL_STANDINGS?leagueCount(alertsFor(LOCAL_STANDINGS,S.franchise().id)):S.alertsHeader(), commissioner: LOCAL_STANDINGS?(isCommissioner()?{n:itemsNow().length}:null):current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
-    alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct') });
+  const v = viewer(), out = v.mode === 'out' || v.mode === 'guest', markers = markersNow();
+  // signed out on the connected site with no team chosen, the header is the approved short one; a copy nobody can sign in to keeps its pages in reach
+  renderHeader(els.bar, { out: out ? { checking: v.checking } : null, destinations: v.mode === 'out' && live.connected ? [] : DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', page: current.id, markers, utilities: UTILITIES, franchise: mine(), alerts: LOCAL_STANDINGS?leagueCount(alertsFor(LOCAL_STANDINGS,mine().id)):S.alertsHeader(), commissioner: LOCAL_STANDINGS?(isCommissioner()?{n:itemsNow().length,here:current.id==='commissioner'}:null):current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
+    alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct'), calendarOpen: pop.isOpen('cal'), menuOpen: pop.isOpen('menu') });
+  const band = bandFor(v, current.id), had = bandHost.contains(document.activeElement) ? document.activeElement.dataset.key : null, open = [...bandHost.querySelectorAll('details')].map((d) => d.open), cm = current.id === 'commissioner' ? CommissionerBand({ name: mine()?.name ?? 'the commissioner' }) : null;
+  bandHost.replaceChildren(...(cm ? [cm] : []), ...(band ? [ViewingBand({ kind: band, franchise: S.franchise(), hidden: PRIVATE_TO_OWNER, tools: cm || band !== 'viewing' ? null : TeamTools({ franchise: S.franchise() }), onChoose: openFranchisePicker, onSignIn: v.me ? null : signIn, onStop: band === 'out' ? null : stopLooking })] : []));
+  [...bandHost.querySelectorAll('details')].forEach((d, i) => { if (open[i] && open.length === bandHost.querySelectorAll('details').length) d.open = true; });
+  if (had) (bandHost.querySelector(`[data-key="${had}"]`) || els.main).focus({ preventScroll: true });
   els.footer.replaceChildren(Footer({ build: state.build, messageCount: getMessages().length, onMessages: openMessages, onReport: reportIssue }));
 }
-const refresh = createRefresh({ live, onChange: () => { if (!current.screen) return; if (document.querySelector('.udlg-layer')) drawRibbon(); whenDialogsClose(render); } });
+// the league's own dates and MFL's trade lock, read again as the pages are, so no page rests on the day this copy was made
+const dates = createLiveCalendar({ read: live.connected ? (season) => live.session.phone.read('/api/league-events', { season, from: 'all', limit: 50 }).then((r) => (r?.status === 200 ? r.body : null)) : null,
+  onNew: () => { setLeague(dates.on(LOCAL_STANDINGS)); if (current.screen) whenDialogsClose(render); } });
+const refresh = createRefresh({ live, put: (next) => { setLeague(dates.on(next)); dates.ask(next.season); }, onChange: () => { if (!current.screen) return; if (document.querySelector('.udlg-layer')) drawRibbon(); whenDialogsClose(render); } });
 function drawRibbon() { els.ribbon.replaceChildren(Ribbon({ tier: current.screen.tier, now: refresh.current(), onRefresh: () => refresh.run({ force: true }) })); }
 const focusKey = (el) => (el && (el.id || (el.dataset && (el.dataset.fk || el.dataset.key)))) || null;
 function renderScreen() {
@@ -188,11 +240,12 @@ function renderScreen() {
   requireTier(s.tier, `screen "${s.id}"`);
   drawRibbon();
   let page;
-  try { page = s.render({ state, actions, franchise: S.franchise(), scenario: S.scenario(), alertsView: S.alertsView() }); }
+  try { page = s.render({ state, actions, franchise: S.franchise(), scenario: S.scenario(), alertsView: S.alertsView(), viewer: viewer() }); }
   catch (e) {   // one page that can't be drawn never takes the rest of the site, or the live connection, with it
     setTimeout(() => { throw e; });
     page = Page(h('h1', { id: 'ups-h1', tabindex: '-1' }, s.title), StatePanel({ kind: 'error', title: 'This page didn’t open.', body: 'The other pages still work. Try again, and report it if it keeps happening.', action: Button({ label: 'Try again', onClick: () => render() }) }));
   }
+  if (LOCAL_STANDINGS) { addSeasonLine(page, LOCAL_STANDINGS, location.hash); addPageAux(page, { hash: location.hash, season: LOCAL_STANDINGS.season, commissioner: isCommissioner() }); }
   els.main.replaceChildren(page);
   if (active) {
     const t = key && els.main.querySelector(`[id="${CSS.escape(key)}"], [data-fk="${CSS.escape(key)}"]`);
@@ -204,11 +257,23 @@ function renderScreen() {
 function render() {
   renderChrome(); renderScreen();
   if (pop.current) { const o = openers()[pop.current.key]; if (o) { pop.current.opener = o; o.setAttribute('aria-expanded', 'true'); } }   // the header was rebuilt: re-point the open panel at the new button
-  if (pop.isOpen('alerts')) { const cur = pop.current; const body = alertsNode(); cur.node.replaceChildren(body); }
+  if (pop.isOpen('alerts')) { const cur = pop.current; const body = alertsNode(), within = cur.node.contains(document.activeElement); cur.node.replaceChildren(body); if (within) body.querySelector('button, a')?.focus({ preventScroll: true }); }
+  redrawPop('cal', calendarNode); redrawPop('acct', accountNode);
   const m = $('#ups-messages'); if (m) m.textContent = `Messages (${getMessages().length})`;
 }
 
+/** Where the reader was on each page they opened, so Back returns to the same place. Kept in memory for this visit only. */
+const places = new Map(); let here = null, entries = 0;
+addEventListener('scroll', () => { if (here !== null) places.set(here, scrollY); }, { passive: true });
+/** The place kept for the entry now showing, or null for a page just opened. */
+function placeOf() {
+  const known = history.state?.upsEntry, at = known && places.has(known) ? places.get(known) : null; here = null;
+  if (!known) history.replaceState({ ...history.state, upsEntry: `e${++entries}-${performance.timeOrigin}` }, '');
+  return { at, entry: history.state.upsEntry };
+}
+
 function onRoute(screen, id) {
+  const { at: place, entry } = placeOf();
   if (LOCAL_STANDINGS && id === 'commissioner') screen = isCommissioner() ? { ...screen, title: 'Commissioner' } : notFound;   // for anyone else the address is like any that doesn't exist
   const first = !current.screen, sameScreen = !first && current.id === id;
   if(id!=='commissioner')stopCommissioner();
@@ -219,13 +284,20 @@ function onRoute(screen, id) {
   recordEvent('screen', screen.title);
   releaseAnnouncement('route');
   announce('route', `${screen.title} page`);
-  if (sameScreen) { const tab = els.main.querySelector('.kit-tabs [aria-current="page"]'); if (tab) { tab.focus({ preventScroll: true }); return; } }
-  if (!first) { scrollTo(0, 0); const h1 = $('#ups-h1'); if (h1) h1.focus({ preventScroll: true }); }
+  if (sameScreen) { const tab = els.main.querySelector(':is(.kit-tabs,[data-rail]) [aria-current="page"]'); if (tab) { tab.focus({ preventScroll: true }); if (place !== null) scrollTo(0, place); here = entry; places.set(entry, scrollY); return; } }
+  if (!first) { scrollTo(0, place === null ? 0 : place); const h1 = $('#ups-h1'); if (h1) h1.focus({ preventScroll: true }); }
+  here = entry; places.set(entry, scrollY); welcome();
+}
+/** The first visit's welcome: on an owner's own Home, once it is known who they are and no other window is open. */
+function welcome() {
+  if (!LOCAL_STANDINGS || !live.connected || current.id !== 'home' || viewer().mode !== 'own' || !welcomeDue()) return;
+  const v = alertsFor(LOCAL_STANDINGS, me()), n = v?.required.length; openWelcome({ today: n ? `${plural(n, 'action')} required` : v && !v.failed.length ? 'no actions required' : null });   // a check that couldn't run is never told as clear
 }
 
 let lastSummary = null;
 S.subscribe(() => {
   render();
+  setTimeout(welcome);
   const v = S.alertsView();
   if (!LOCAL_STANDINGS && v && v.summary !== lastSummary + '') {
     const k = `alerts:${S.scenario().id}:${v.summary}:${v.required.length}`;
@@ -276,9 +348,9 @@ async function start() {
   onCommissioner(() => { pop.close(false); if (location.hash.startsWith('#/commissioner')) again(); else if (current.screen) renderChrome(); });
   if (live.connected) {
     let was = '';
-    live.session.subscribe((s) => { if (s.signedIn && was !== s.fid) { was = s.fid; S.setFranchise(s.fid); announce('signed-in', sessionLine(s)); } else if (!s.signedIn) was = ''; if (s.state === 'no_team' || s.state === 'check_failed') toast({ title: 'Not signed in', body: s.why, kind: 'warn' }); });
+    live.session.subscribe((s) => { if (s.signedIn && was !== s.fid) { was = s.fid; const back = store.get('returnTo'); store.remove('returnTo'); S.stopLooking(s.fid); announce('signed-in', sessionLine(s)); if (typeof back?.route === 'string' && /^#\/[a-z0-9/-]+$/.test(back.route) && Date.now() - back.at < 60 * 60000 && /^#?\/?(?:home)?$/.test(location.hash)) location.hash = back.route; } else if (!s.signedIn) was = ''; if (s.state === 'no_team' || s.state === 'check_failed') toast({ title: 'Not signed in', body: s.why, kind: 'warn' }); });
     let here = '';   // signed out: the page is drawn again at once, so nothing that was theirs stays on the screen
-    live.session.subscribe((s) => { if (s.signedIn) here = s.fid; else if (here && s.state !== 'checking') { here = ''; pop.close(false); render(); } });
+    live.session.subscribe((s) => { if (s.signedIn) here = s.fid; else if (here && s.state !== 'checking') { here = ''; pop.close(false); S.stopLooking(); } else if (current.screen && viewer().mode === 'out') { renderChrome(); if (current.id === 'home') renderScreen(); } });
     live.session.check();
     refresh.run();
   }

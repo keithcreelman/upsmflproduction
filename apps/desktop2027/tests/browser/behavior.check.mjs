@@ -238,7 +238,7 @@ test('preferences persist: theme (all three plus match), Vibrant/Plain, density,
     await pg.reload(); await pg.waitForFunction(() => window.__upsReady);
     const st = await pg.evaluate(() => ({ cls: [...document.documentElement.classList], pos: document.documentElement.dataset.upsPos, dens: document.documentElement.dataset.upsDensity, mot: document.documentElement.dataset.upsMotion, raw: localStorage.getItem('ups2.f0.prefs') }));
     assert.ok(st.cls.includes('ups-theme-hc')); assert.equal(st.pos, 'plain'); assert.equal(st.dens, 'compact'); assert.equal(st.mot, 'reduced');
-    assert.deepEqual(JSON.parse(st.raw), { theme: 'hc', pos: 'plain', density: 'compact', motion: 'reduced' });
+    assert.deepEqual(JSON.parse(st.raw), { theme: 'hc', pos: 'plain', density: 'compact', text: 'standard', motion: 'reduced' });
     assert.equal(await pg.getAttribute('.useg[data-name="theme"] [aria-checked="true"]', 'role'), 'radio');
     // theme is applied before first paint: boot.js sets the class from localStorage on the very first frame
     const early = (await (await pg.request.get(`${BASE}/boot.js`)).text()).includes('ups2.f0.prefs'); assert.ok(early);
@@ -510,7 +510,7 @@ test('Shell: More contains only folded navigation items and footer distinguishes
       const more=pg.locator('[data-key="more"]');
       assert.equal(await more.isVisible(),folded.length>0);
       if(folded.length){await more.click();assert.deepEqual(await pg.locator('.upop .umenu a').allTextContents(),folded);await pg.keyboard.press('Escape');}
-      assert.equal(await pg.locator('.ufoot-links a').allTextContents().then(a=>a.join('|')),'Classic MFL ↗ (opens outside Desktop 2.0)|UPS Center|Mobile 2.0 ↗ (opens outside Desktop 2.0)|About this data');
+      assert.equal(await pg.locator('.ufoot-links a').allTextContents().then(a=>a.join('|')),'Classic MFL ↗ (opens outside Desktop 2.0)|UPS Center|Discord ↗ (opens outside Desktop 2.0)|Mobile 2.0 ↗ (opens outside Desktop 2.0)|About this data');
       assert.ok(await pg.locator('.ufoot-review #ups-report-issue').count());
     } finally { await p.close(); }
   }
@@ -631,6 +631,8 @@ test('Market: sample research, recent releases, local bid drafts, disabled trans
     const p=await openPage(browser,{route:'market',width});
     try{
       const pg=p.page;
+      // a phone's destinations are behind its Menu button (approved December 24)
+      const go=async name=>{const menu=pg.locator('#ups-bar [data-key="menu"]');if(await menu.isVisible()){await menu.click();await pg.locator('.phone-menu').getByRole('link',{name,exact:true}).click();}else await pg.locator('[data-key="d:'+name+'"]').click();};
       assert.equal(await pg.locator('#market-panel tbody tr').count(),7);
       assert.equal(await pg.locator('.market-summary > div').count(),4);
       assert.equal(await pg.locator('.market-results thead th').count(),8,'paired G / PPG research columns');
@@ -658,13 +660,13 @@ test('Market: sample research, recent releases, local bid drafts, disabled trans
       await pg.evaluate(()=>location.hash='#/settings');await pg.waitForSelector('#set-fr');
       const oldId=await pg.locator('#set-fr').inputValue();
       await pg.selectOption('#set-fr',oldId==='0001'?'0002':'0001');
-      await pg.locator('[data-key="d:Market"]').click();
+      await go('Market');
       await pg.getByRole('link',{name:'My bids',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'My bids');
       assert.equal(await pg.locator('.market-bid-plan tbody tr').count(),2,'draft is not shown for another simulated franchise');
-      await pg.locator('[data-key="d:Home"]').click();
+      await go('Home');
       await pg.evaluate(()=>location.hash='#/settings');await pg.waitForSelector('#set-fr');
       await pg.selectOption('#set-fr',oldId);
-      await pg.locator('[data-key="d:Market"]').click();
+      await go('Market');
       await pg.getByRole('link',{name:'My bids',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'My bids');
       assert.equal(await pg.locator('.market-bid-plan tbody tr').count(),3,'draft remains in the original simulated franchise session');
       await pg.getByRole('link',{name:'Trade war room',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'Trade war room');

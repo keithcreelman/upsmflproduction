@@ -25,6 +25,7 @@ export function simLeague() {
   s.market = { ...s.market, identified: 3, rows: ['9001', '9002', '9003'].map((playerId, i) => ({ playerId, name: `Sample Free Agent ${i + 1}`, position: 'TE', nameSource: 'MFL rosters', locked: false, scoredWeeks: 3, ppg: 5, recentWeeks: 2, recentPPG: 6 })) };
   for (const [i, line] of s.playerScores.lineups.filter((l) => l.week === 13).slice(0, 2).entries()) line.players.push({ playerId: `900${i + 1}`, points: 6, status: 'nonstarter' });
   s.calendar.rows.push({ season: 2026, key: 'freeAgentAuction', basis: 'recorded', start: '2026-07-25', end: '2026-08-02', time: null });
+  s.calendar.rows.push(...[['contractDeadline', '2026-09-06'], ['mymDeadline', '2026-09-24'], ['extensionDeadline', '2026-10-08']].map(([key, start]) => ({ season: 2026, key, basis: 'set', start, end: null, time: null })));
   s.calendar.rows = s.calendar.rows.map((r) => (r.key === 'tradeDeadline' ? { ...r, start: '2026-12-30' } : r));   // open, so trades can be tried
   s.transactions.players.push({ playerId: '502', name: 'Sample Extra 502', position: 'LB' });
   s.transactions.rows = [{ at: at(2), kind: 'freeAgent', franchiseId: ME, partnerId: null, added: ['p502'], removed: [], amount: null, byCommissioner: false }, ...s.transactions.rows.map((r) => ({ ...r, at: at(9) }))];
@@ -148,6 +149,7 @@ export function simSite(L) {
       res.writeHead(out[0], { 'content-type': 'application/json', ...out[2] }); return res.end(JSON.stringify(out[1]));
     }
     if (path === '/build-info.js') return js(STAMP);
+    if (path === '/js/data/welcome.js' && !L.welcome) return js('export const WELCOME_ON = false;');   // every test signs in for the first time; only one is about the welcome
     if (path === '/js/live/connect.js' && !L.live) return js(CONNECT);   // L.live: the shipped connection, and /live/ answered by the test (saved_items.check.mjs)
     if (path.startsWith('/live/') && L.live) return L.live(req, res);
     // changed in memory, in this copy only: the one switch is on (L.off leaves it as shipped), and what a test names in L.patch: { '/js/…': [[from, to]] }

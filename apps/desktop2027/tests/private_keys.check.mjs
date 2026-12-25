@@ -70,7 +70,7 @@ test('[4] what is written before the league says who this is is held for the vis
 });
 test('every place in the code that keeps something is one of these: a new one has to be sorted before it can ship',()=>{
  // no page reaches for the browser's own storage, or for the shared store with a name of its own that isn't in the list below
- const direct=/\bstore\.(?:get|set|remove)\(\s*(['"`])([^'"`]+)\1?/g,known=/^(?:prefs|home|viewingAs|scenario|dismissed|alertPrefs|player\.(?:tab|wide|width)|_probe|alertChoices\.by\.|market\.trades)/,odd=[];
+ const direct=/\bstore\.(?:get|set|remove)\(\s*(['"`])([^'"`]+)\1?/g,known=/^(?:prefs|home|viewingAs|returnTo|scenario|dismissed|alertPrefs|player\.(?:tab|wide|width)|_probe|alertChoices\.by\.|market\.trades)/,odd=[];
  for(const f of srcFiles('.js').map(String).filter(f=>!/live\/phone\//.test(f))){const code=readFile(f);if(!/core\/store\.js$|live\/client\.js$|live\/phone\.js$|src\/boot\.js$/.test(f)&&/(?:window\.|\b)(?:localStorage|sessionStorage)\s*[.[]/.test(code))odd.push(f+' uses the browser’s storage itself');
   for(const m of code.matchAll(direct))if(!known.test(m[2]))odd.push(f+' '+m[2]);}
  assert.deepEqual(odd,[]);

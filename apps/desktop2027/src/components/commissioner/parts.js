@@ -8,7 +8,8 @@ import {isCommissioner,windowFor,forgetWith} from './access.js';
 import {answer,ANSWERS} from './answers.js';
 import {TEAMS,nameOf} from './model.js';
 export const teamOptions=(first='Choose a team')=>[['',first],...TEAMS.map(id=>[id,nameOf(id)])];
-export const H=(text,id=null)=>h('h3',{class:'cm-h',id},text);
+/** note: a few quiet words after the heading. */
+export const H=(text,id=null,note=null)=>h('h2',{class:'cm-h',id},text,note?h('small',null,' ',note):null);
 export const lines=list=>h('ul',{class:'ut-lines'},list.map(x=>h('li',null,x)));
 export const mark=(state,word)=>h('span',{class:'state '+({over:'error',unknown:'not-verified',ok:'confirmed',off:'not-verified',wait:'provisional'}[state]??'')},word);
 /** Review, one press, a receipt. The last step sends nothing in this version, and it asks again who is signed in before it says so. */

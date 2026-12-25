@@ -1,4 +1,4 @@
-import {savedAccount} from '../components/kit/saved.js';
+import {LeagueSettings} from '../components/settings/settings.js';
 import {h,append} from '../lib/dom.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
@@ -10,7 +10,6 @@ import {openDialog} from '../components/dialog/dialog.js';
 import {dateTimeLabel} from '../format/index.js';
 import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
 import {LeagueHelp} from '../components/rules/rulebook.js';
-import {PageHead} from '../components/kit/kit.js';
 import {CommissionerPage} from '../components/commissioner/workspace.js';
 import {notFound} from './others.js';
 import {SIM_FRANCHISES,franchiseById} from '../data/sim_franchises.js';
@@ -45,14 +44,7 @@ export const rulesHelpScreen=defineScreen({id:'rules-help',title:'Rules & Help',
 }});
 function auditTable(rows,caption){return rows.length?DataTable({caption,rows,columns:[{key:'time',label:'Time',render:r=>dateTimeLabel(r.time)},{key:'actor',label:'Actor (simulated)',render:r=>team(r.actor)},{key:'target',label:'Franchise',render:r=>team(r.target)},{key:'action',label:'Access or action',id0:true},{key:'reason',label:'Reason'}]}):Note('No sample access records for this view.');}
 /** What this browser keeps and what the site never shows, in plain words. */
-const leaguePrivacy=()=>h('div',{class:'pg research-page ut-page'},PageHead({title:'Privacy and data',right:link('Back to Settings','settings')}),h('div',{class:'ut-rule'},
- h('section',null,h('h2',null,'Kept in this browser'),h('p',null,'Your appearance choices, watchlist, Home layout and saved reports stay in this browser. '+(savedAccount()?'Clearing the browser removes them from it.':'Clearing the browser removes them, and they don’t follow you to another device.'))),
- savedAccount()?h('section',null,h('h2',null,'Saved to your account'),h('p',null,'When you choose it in Settings, your plans, scenarios, watchlist, columns and settings are also saved to your account, so they’re there on your other devices. No page here shows them to anyone else. In Settings you can delete any of them, delete them all, or save them as a file.')):null,
- h('section',null,h('h2',null,'Not shown to anyone'),h('p',null,'Pending and losing blind bids, trade notes and private messages aren’t on this site. Only moves MFL has already recorded are listed.')),
- h('section',null,h('h2',null,'Viewing another team'),h('p',null,'Choosing another team only changes which team the pages are about. It isn’t a sign-in and it can’t change anything in the league.')),
- h('section',null,h('h2',null,'Reports'),h('p',null,'Report an issue saves your note in this browser. Nothing is sent until you copy or export it yourself.')),
- h('p',null,link('About this data','build'))));
-export const privacyScreen=defineScreen({id:'settings-privacy',title:'Privacy and data',destination:null,tier: 'simulated',render:({franchise})=>LOCAL_STANDINGS?leaguePrivacy():h('div',{class:'pg research-page ut-page'},PageTitle('Privacy and data',franchise.name+' · Sample'),link('Back to Settings','settings'),h('div',{class:'ut-split ut-privacy-layout'},h('section',{class:'ut-privacy-main'},h('h2',null,'Privacy protections'),DataTable({caption:'Privacy protections and evidence',rows:['Permission-aware search','Private bid protection','Private notes and watchlists','Read-only commissioner viewing','Access history','Session recovery'].map(name=>({name,status:'Designed · not verified'})),columns:[{key:'name',label:'Protection',id0:true},{key:'status',label:'Evidence'}]}),h('h2',null,'Access history'),Note('Only this selected sample franchise’s entries are listed. Records are in-memory rehearsal events, not a secure or persistent audit log.'),auditTable(ownerAccessHistory(franchise.id),'My sample access history')),h('aside',{class:'ut-context'},h('h2',null,'On this device'),Note('Preferences and reports are kept in this browser. UI event capture excludes typed values. The simulation does not authenticate owners or prove server-side privacy.'),link('About this build','build'))))});
+export const privacyScreen=defineScreen({id:'settings-privacy',title:'Privacy and data',destination:null,tier: 'simulated',render:({franchise,...ctx})=>LOCAL_STANDINGS?LeagueSettings(ctx,'Privacy and data'):h('div',{class:'pg research-page ut-page'},PageTitle('Privacy and data',franchise.name+' · Sample'),link('Back to Settings','settings'),h('div',{class:'ut-split ut-privacy-layout'},h('section',{class:'ut-privacy-main'},h('h2',null,'Privacy protections'),DataTable({caption:'Privacy protections and evidence',rows:['Permission-aware search','Private bid protection','Private notes and watchlists','Read-only commissioner viewing','Access history','Session recovery'].map(name=>({name,status:'Designed · not verified'})),columns:[{key:'name',label:'Protection',id0:true},{key:'status',label:'Evidence'}]}),h('h2',null,'Access history'),Note('Only this selected sample franchise’s entries are listed. Records are in-memory rehearsal events, not a secure or persistent audit log.'),auditTable(ownerAccessHistory(franchise.id),'My sample access history')),h('aside',{class:'ut-context'},h('h2',null,'On this device'),Note('Preferences and reports are kept in this browser. UI event capture excludes typed values. The simulation does not authenticate owners or prove server-side privacy.'),link('About this build','build'))))});
 const cmViews=new Map();
 export const commissionerScreen=defineScreen({id:'commissioner',title:'Commissioner rehearsal',destination:null,tier: 'simulated',render:ctx=>{
  if(LOCAL_STANDINGS)return CommissionerPage()??notFound.render();

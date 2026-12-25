@@ -16,7 +16,7 @@ async function visit(browser, { change = () => {}, signIn = true, theme = 'dark'
   const page = await browser.newPage({ viewport: { width, height: 900 } }), errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.setDefaultTimeout(6000); await page.clock.setSystemTime(L.now);
   await page.addInitScript((t) => localStorage.setItem('ups2.f0.prefs', JSON.stringify({ theme: t, pos: 'vibrant', density: 'comfortable', motion: 'system' })), theme);
   await page.goto(`${base}/${signIn ? `#MFL_USER_ID=${encodeURIComponent(SIGN_IN)}` : ''}`); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
-  await page.evaluate(() => { location.hash = '#/home'; }); await page.locator('#home-alerts').waitFor();
+  await page.evaluate(() => { location.hash = '#/home'; }); await page.locator(signIn ? '#home-alerts' : '#home-week').waitFor();
   return { L, page, home: () => page.locator('#home-alerts').innerText(), button: page.locator('[data-key="alerts"]'), end: async () => { assert.deepEqual(errors, []); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll'); await page.close(); } };
 }
 const own = (L) => L.teams[ME].filter((p) => p.status === 'ROSTER').map((p) => p.id);
@@ -24,7 +24,7 @@ const own = (L) => L.teams[ME].filter((p) => p.status === 'ROSTER').map((p) => p
 const legal = (L) => { const who = L.teams[ME].find((p) => p.status === 'ROSTER'), spare = Object.entries(L.teams).filter(([id]) => id !== ME).flatMap(([, list]) => list); while (own(L).length < 28) { const p = spare.pop(); for (const list of Object.values(L.teams)) if (list.includes(p)) list.splice(list.indexOf(p), 1); L.teams[ME].push({ ...who, id: p.id }); } L.starters = own(L).slice(0, START); };
 const cases = {
   'nothing to do': async (b) => {
-    for (const theme of THEMES) { const a = await visit(b, { change: legal, theme }); assert.match(await a.home(), /✓ No actions required/); assert.equal(await a.button.getAttribute('aria-label'), 'Alerts, no actions required'); assert.deepEqual(await runAxe(a.page, tools.axeSource), []); await a.end(); }
+    for (const theme of THEMES) { const a = await visit(b, { change: legal, theme }); await a.page.getByText('✓ No alerts').first().waitFor(); /* no date falls in the next 72 hours, so there is no update either */ assert.equal(await a.button.getAttribute('aria-label'), 'Alerts, no actions required'); assert.deepEqual(await runAxe(a.page, tools.axeSource), []); await a.end(); }
   },
   'two empty spots: counted once, the same in the header, the menu and Home, with a way to fix it': async (b) => {
     for (const theme of THEMES) {
@@ -40,19 +40,20 @@ const cases = {
     for (const width of [1440, 375, 320]) {
       const a = await visit(b, { change: (L) => { legal(L); L.hurt = { [L.starters[2]]: 'Out', [L.starters[5]]: 'Doubtful', [L.starters[7]]: 'Questionable' }; }, width, theme: width === 375 ? 'light' : 'dark' }), home = await a.home();
       const card = await a.page.locator('.hupdate.is-required').innerText(); assert.match(card, /1 starter listed out in Week 16/); const out = /([^,\n]+?) \(out\)/.exec(card)[1].trim();
-      assert.doesNotMatch(home, /No actions required/);
+      const warn = await a.page.locator('.hupdate.is-warning').innerText(); assert.match(warn, /1 starter listed doubtful in Week 16/); const maybe = /\n([^\n]+?)\. Starting a doubtful player is allowed/.exec(warn)[1].trim(); assert.doesNotMatch(home, /No actions required/);
       if (await a.button.isVisible()) assert.equal(await a.button.getAttribute('aria-label'), 'Alerts, 1 action required'); assert.deepEqual(await runAxe(a.page, tools.axeSource), []);
       if (process.env.ALERT_SHOTS) await a.page.screenshot({ path: `${process.env.ALERT_SHOTS}/home_out_${width}.png` });
       await a.page.locator('.hupdate.is-required').getByRole('link', { name: 'Set lineup' }).click(); await a.page.locator('.gd-callout.is-bad').waitFor(); const bad = await a.page.locator('.gd-callout.is-bad').innerText(), strong = await a.page.locator('.gd-callout.is-strong').innerText();
-      assert.ok(bad.includes(`${out} is listed out.`), bad); assert.doesNotMatch(bad, /doubtful\./); assert.match(strong, /is listed doubtful\./);
+      assert.ok(bad.includes(`${out} is listed out.`), bad); assert.doesNotMatch(bad, /doubtful\./); assert.ok(strong.includes(`${maybe} is listed doubtful.`), strong);
       await a.page.evaluate(() => { location.hash = '#/home'; }); await a.page.locator('#home-alerts').waitFor(); await a.end();
     }
   },
   'a lineup that can’t be read is said, never clear': async (b) => {
     const a = await visit(b, { change: (L) => { legal(L); L.starters = []; } }); assert.match(await a.home(), /Couldn’t check: Week 16 lineup/); assert.doesNotMatch(await a.home(), /No actions required/); assert.match(await a.button.getAttribute('aria-label'), /1 check couldn’t run/); await a.end();
   },
-  'signed out: no count, nothing about the team’s obligations, and a word on why': async (b) => {
-    const a = await visit(b, { change: (L) => { legal(L); L.starters = L.starters.slice(0, 3); }, signIn: false }); assert.doesNotMatch(await a.home(), /Action required|empty lineup|No actions/); assert.match(await a.home(), /Sign in to see lineup, roster and deadline alerts/); assert.equal(await a.button.getAttribute('aria-label'), 'Alerts'); await a.end();
+  // the approved signed-out Home (board f08) has no Alerts at all: neither the header's button nor the section
+  'signed out: no Alerts anywhere, nothing about the team’s obligations, and a word on why': async (b) => {
+    const a = await visit(b, { change: (L) => { legal(L); L.starters = L.starters.slice(0, 3); }, signIn: false }), text = await a.page.locator('#ups-main').innerText(); assert.doesNotMatch(text, /Action required|empty lineup|No actions/); assert.match(text, /Never shown signed out: Alerts/); assert.match(text, /Sign in to see your team/); assert.equal(await a.button.count(), 0); assert.equal(await a.page.locator('#home-alerts').count(), 0); await a.end();
   },
 };
 test('Alerts on Home and in the header', { skip: !tools, concurrency: 4 }, async (t) => {

@@ -14,14 +14,19 @@ test('league dates: soonest first, days counted by the calendar, expected dates 
  // the league's own dates, typed in; days are counted here from whole days, not with the page's code. The copy's date moves every time it is refreshed
  const at=S.calendar.snapshotDate,days=d=>Math.round((Date.UTC(...d.split('-').map((n,i)=>i===1?n-1:+n))-Date.UTC(...at.split('-').map((n,i)=>i===1?n-1:+n)))/864e5);
  assert.equal(Date.UTC(2027,4,27)-Date.UTC(2026,11,22),156*864e5,'9+31+28+31+30+27');
- const {rows,unset}=upcoming(S.calendar),due=[['playoffs2','2026-12-24',false],['finals','2026-12-31',false],['tagDeadline','2027-05-27',false],['rookieDraft','2027-05-30',false],['expiredRookieAuction','2027-05-31',false],['cutDeadline','2027-07-29',false]];
+ const {rows,unset}=upcoming(S.calendar),due=[['playoffs2','2026-12-24',false],['finals','2026-12-31',false],['offseasonOpens','2027-01-08',false],['tagDeadline','2027-05-27',false],['rookieDraft','2027-05-30',false],['expiredRookieAuction','2027-05-31',false],['cutDeadline','2027-07-29',false]];
  assert.deepEqual(rows.map(r=>[r.key,r.left,r.expected]),due.filter(([,d])=>d>=at).slice(0,4).map(([k,d,e])=>[k,days(d),e]));
  const guess=upcoming({snapshotDate:at,rows:[{season:2028,key:'rookieDraft',basis:'rule',start:'2028-05-28',end:null,time:null}]});assert.equal(guess.rows[0].expected,true,'a date from the rule alone is marked expected');
- assert.deepEqual(unset,['Trade deadline']);assert.deepEqual([0,1,5].map(daysLeft),['Today','Tomorrow','In 5 days']);
+ assert.deepEqual(unset,['2027 Preseason MYM deadline','2027 Preseason extension deadline','2027 Trade deadline']);assert.deepEqual([0,1,5].map(daysLeft),['Today','Tomorrow','In 5 days']);
+ const opens=rows.find(r=>r.key==='offseasonOpens');assert.deepEqual([opens.name,opens.when],['2027 offseason opens','Fri, Jan 8, 2027 · 8:00 PM ET']);assert.doesNotMatch(JSON.stringify(rows),/tags? (is|are|window|open)/i,'the offseason opening says nothing about tags');
  const run=upcoming({snapshotDate:'2026-07-27',rows:[{season:2026,key:'freeAgentAuction',basis:'recorded',start:'2026-07-25',end:'2026-08-04',time:null}]});assert.equal(run.rows[0].text,'Under way');
 });
 test('my starters: 18 with this week’s points while games are on, else the newest finished week; a missing score stays missing',()=>{
- const last=myStarters(S,'0008',16);assert.equal(last.week,15);assert.equal(last.live,false);assert.equal(last.rows.length,18);
+ // changed December 25, 2026: once a week has begun, it is this week's starters, with or without a score; last week's only until then
+ const day=d=>({...S,snapshotDate:d,liveWeek:undefined}),now=myStarters({...day('2026-12-24'),liveLineups:{week:16,rows:[{franchiseId:'0008',starters:['1','2']}]}},'0008',16);assert.deepEqual([now.week,now.live,now.rows.map(p=>[p.id,p.points])],[16,true,[['1',null],['2',null]]]);
+ assert.deepEqual([myStarters({...day('2026-12-24'),live:{teams:1},liveLineups:undefined},'0008',16)].map(x=>[x.week,x.rows]),[[16,null]],'a lineup that couldn’t be read is said, never last week’s in its place');
+ const copy=myStarters({...day('2026-12-24'),live:undefined,liveLineups:undefined},'0008',16);assert.deepEqual([copy.week,copy.missing],[15,16],'a dated copy says which week it is missing');
+ const last=myStarters(day('2026-12-23'),'0008',16);assert.equal(last.week,15);assert.equal(last.live,false);assert.equal(last.rows.length,18);
  const total=S.postseason.completed.find(g=>g.week===15&&[g.franchiseA,g.franchiseB].includes('0008')),own=total.franchiseA==='0008'?total.pointsA:total.pointsB;
  assert.ok(Math.abs(last.rows.reduce((t,p)=>t+p.points,0)-own)<0.051,'the starters add up to the team’s score');
  const live={...S,liveWeek:{week:16,readAt:1,teams:[{franchiseId:'0008',started:true,playing:1,players:[{playerId:'1',points:7.5,state:'playing'},{playerId:'2',points:null,state:'set'}]}]}};
@@ -45,7 +50,7 @@ test('pages that need the league server say so, and nothing in them can send',()
  assert.deepEqual(ALERT_KINDS.map(k=>k[1]),['Transactions','Draft activity','Auction notices','Player news','League activity','UPS Center']);
 });
 test('trade offers on Home: only offers made to me are counted, and one that can’t be read is never “none”',async()=>{
- const {offersText}=await import('../src/components/home/home_league.js'),of=(offers,unread=0)=>offersText({state:'ready',data:{offers,unread}}),to={incoming:true},from={incoming:false};
+ const {offersText}=await import('../src/components/home/rail.js'),of=(offers,unread=0)=>offersText({state:'ready',data:{offers,unread}}),to={incoming:true},from={incoming:false};
  assert.equal(of([to,from]),'1 offer waiting for your answer');assert.equal(of([from]),'None waiting');assert.equal(of([],1),'1 offer couldn’t be read. Check MFL');assert.equal(of([to,to],1),'2 offers waiting for your answer, and 1 offer couldn’t be read. Check MFL');
  for(const r of [null,{state:'unavailable',data:null},{state:'failed'}])assert.equal(offersText(r),'Not available');
 });

@@ -38,6 +38,7 @@ import './league.check.mjs';
 import './utilities.check.mjs';
 import './rules_help.check.mjs';
 import './style_names.check.mjs';
+import './viewer.check.mjs';
 
 import './standings_candidate.check.mjs';
 
@@ -132,6 +133,9 @@ import './statistics_book.check.mjs';
 import './league_history.check.mjs';
 import './center_front.check.mjs';
 import './home_utilities.check.mjs';
+import './home_season.check.mjs';
+import './home_alerts.check.mjs';
+import './shell_panels.check.mjs';
 import './office_first_round.check.mjs';
 import './office_taxi.check.mjs';
 import './taxi_callups.check.mjs';

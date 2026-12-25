@@ -34,8 +34,8 @@ export function headersFileText() {
 export const ROBOTS_TXT = 'User-agent: *\nDisallow: /\n';
 /** Component and screen CSS, in cascade order. tokens + fonts come first, base next, then components, screens, app frame. */
 export const CSS_ORDER = Object.freeze([
-  'styles/base.css', 'components/header/header.css', 'components/marker/marker.css', 'components/label/label.css', 'components/panel/panel.css',
+  'styles/base.css', 'components/header/header.css', 'components/header/panels.css', 'components/marker/marker.css', 'components/label/label.css', 'components/panel/panel.css',
   'components/banner/banner.css', 'components/controls/controls.css', 'components/dialog/dialog.css', 'components/toast/toast.css', 'components/state/state.css',
   'components/footer/footer.css', 'components/table/table.css', 'components/cell/cell.css', 'components/money/money.css', 'components/calendar/calendar.css',
-  'components/identity/identity.css', 'components/ribbon/ribbon.css', 'components/card/card.css', 'components/kit/kit.css', 'screens/home.css', 'screens/front_office.css', 'screens/players.css', 'components/player/profile.css', 'components/front_office/office.css', 'screens/market.css', 'screens/game_day.css', 'components/game_day/playoffs/playoffs.css', 'screens/rookie_draft.css', 'screens/auctions.css', 'live_rooms/rooms.css', 'screens/league.css', 'screens/utilities.css', 'components/commissioner/commissioner.css', 'components/statistics/statistics.css', 'styles/app.css',
+  'components/identity/identity.css', 'components/ribbon/ribbon.css', 'components/card/card.css', 'components/kit/kit.css', 'screens/home.css', 'screens/front_office.css', 'screens/players.css', 'components/player/profile.css', 'components/front_office/office.css', 'screens/market.css', 'screens/game_day.css', 'components/game_day/playoffs/playoffs.css', 'screens/rookie_draft.css', 'screens/auctions.css', 'live_rooms/rooms.css', 'screens/league.css', 'screens/utilities.css', 'components/settings/settings.css', 'components/commissioner/commissioner.css', 'components/statistics/statistics.css', 'styles/app.css',
 ]);

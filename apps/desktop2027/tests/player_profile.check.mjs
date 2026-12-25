@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {playerIndex,searchPlayers,matchesPlayer,contractText,acquisition,release,moveText,NFL_BYES,playerName} from '../src/data/player_index.js';
 import {inPreset,sortPlayers} from '../src/components/player/browse.js';
 import {injuryLine,coverageLine,openPlayerProfile} from '../src/components/player/profile.js';
-import {openSiteSearch} from '../src/components/player/search.js';
+import {SiteSearch} from '../src/components/header/site_search.js';
 import {nflTeam} from '../src/format/index.js';
 
 const none=()=>Array(14).fill(null),weeks=set=>{const w=none();for(const [k,v] of Object.entries(set))w[k-1]=v;return w;};
@@ -77,7 +77,7 @@ test('profile wording: not listed is never healthy, free agents are not covered,
  assert.equal(coverageLine(get('10'),14),null);assert.match(coverageLine(get('11'),14),/^In Weeks 1–14, 10 weeks have no UPS score/);assert.match(coverageLine(get('13'),14),/^No UPS scores/);
 });
 test('the shared entry points: nothing opens without league data or for an unknown player',()=>{
- assert.equal(openPlayerProfile('10',null,{snapshot:null}),null);assert.equal(openPlayerProfile('no-such',null,{snapshot:fixture()}),null);assert.equal(typeof openSiteSearch,'function');
+ assert.equal(openPlayerProfile('10',null,{snapshot:null}),null);assert.equal(openPlayerProfile('no-such',null,{snapshot:fixture()}),null);assert.equal(typeof SiteSearch,'function');
 });
 test('profile actions are Front Office’s own, open ones only, with the length spelled out',async()=>{
  const {ownActions}=await import('../src/components/player/profile.js'),{starts}=await import('../src/components/front_office/actions_tab.js'),{officeTeam}=await import('../src/data/cap_team.js');

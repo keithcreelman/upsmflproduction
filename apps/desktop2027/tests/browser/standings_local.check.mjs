@@ -61,11 +61,13 @@ test('Home and Front Office with league data: facts, filters, the shared profile
       page.on('request',r=>{if(!r.url().startsWith(base+'/'))outside.push(r.url());});
       await page.addInitScript(theme=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
       const clean=async()=>assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+      // nobody can sign in to a dated copy, and signed out Home is the league's own page (board f08), so a team is chosen first
+      await page.addInitScript(()=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify('0001')));
       await page.goto(base+'/#/home');
       await page.waitForFunction(()=>window.__upsReady===true);
-      assert.match(await page.locator('#home-snapshot').innerText(),/Cap 2026\s+\$288,000 room/);
+      assert.match(await page.locator('#home-snapshot').innerText(),/Cap 2026\s+\$12,000 counted · \$288,000 room/);
       assert.ok(await page.getByText('Semifinals and 5th-place games · Week 16 begins · Thu, Dec 24, 2026',{exact:false}).first().isVisible());
-      assert.ok(await page.locator('#home-center').getByRole('heading',{name:'UPS Center: Week 14 · Week 15 Playoff Preview'}).isVisible());
+      for(const name of ['UPS Center','Week 14 · Week 15 Playoff Preview'])assert.ok(await page.locator('#home-center').getByRole('heading',{name,exact:true}).isVisible(),name);   // the masthead and the headline are two headings now (board f08)
       assert.equal(await page.locator('#sim-scn').count(),0);
       await clean();
       // The recorded copy never starts the simulation's delayed alert check: look after its normal window, not only at startup.
@@ -133,7 +135,7 @@ test('T2 observed views use separate league rows, preserve T1 sources elsewhere 
    await page.waitForFunction(()=>location.hash==='#/league/franchises'&&!document.querySelector('section[aria-labelledby="verified-scores-title"]'));
    const roster=page.locator('#ups-main');
    assert.equal(await roster.getByText(/observed from MFL/).count(),0);
-   await page.goto(base+'/#/home');await page.locator('#spotlight').waitFor();
+   await page.evaluate(async()=>(await import('/js/core/app_state.js')).setFranchise('0001'));await page.goto(base+'/#/home');await page.locator('#spotlight').waitFor();   // a team is chosen: signed out, Home has no team's spotlight
    const source=await page.evaluate(async()=> (await import('/js/data/standings_local.js')).LOCAL_STANDINGS);
    assert.equal(source.rows[0].pointsFor,snapshot.rows[0].pointsFor);assert.equal(source.observedLeague.rows[0].pointsFor,rows[0].pointsFor);
    assert.equal(await page.locator('#spotlight').getByText(/observed from MFL/).count(),0);

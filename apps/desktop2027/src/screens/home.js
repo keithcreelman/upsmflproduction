@@ -1,6 +1,14 @@
 import { LEAGUE as LOCAL_STANDINGS } from '../data/league_now.js';
-import {ComingUp,MyPlayers,Mentions,leadFacts} from '../components/home/home_more.js';
-import {homeFacts,SeasonStrip,HomeUpdates,MyPath,TeamPanel,PulseList} from '../components/home/home_league.js';
+import {MyPlayers,leadFacts} from '../components/home/home_more.js';
+import {homeFacts,MyPath} from '../components/home/home_league.js';
+import {HomeAlerts} from '../components/home/alert_list.js';
+import {Strip,Matchups,TradeDeadline,Champion,SeasonOver,DraftDay,AuctionNow,OffseasonList, NoCalendar,BeforeWeekOne} from '../components/home/season_view.js';
+import {Snapshot,TeamNews,Market} from '../components/home/rail.js';
+import {PulseRows} from '../components/home/pulse.js';
+import {Section,openEditHome} from '../components/home/sections.js';
+import {FrontIssue,Masthead} from '../components/home/front_issue.js';
+import {savedAccount} from '../components/kit/saved.js';
+import {phaseOf,homeNow,PLAYING} from '../components/home/phase.js';
 // Home (R02, approved structure; F0 shows it on SIMULATED data). Five sections in the approved order, reordered only by the editorial
 // lead rule and the owner's single pin. The first section is "Alerts" (NV1-T renamed Needs You; see OPEN_QUESTIONS OQ-1).
 import { h } from '../lib/dom.js';
@@ -20,10 +28,10 @@ import { urgencyOf } from '../core/urgency.js';
 import { SIM_FRANCHISES, franchiseById } from '../data/sim_franchises.js';
 import { SCENARIOS, homeFixtures, simAt, SIM_NOW } from '../data/sim_scenarios.js';
 import { homeOrder, leadRuleHolds } from './home_order.js';
+import { SignedOutHome } from '../components/home/signed_out.js';
 import { Page, PageTitle } from './shared.js';
-import { LatestIssue, latestIssue } from '../components/standings/center_verified.js';
+import { latestIssue } from '../components/standings/center_verified.js';
 import { isFinal } from '../components/league/season_model.js';
-import { nextLeagueDate } from '../components/standings/calendar_verified.js';
 
 const TITLES = { center: 'UPS Center', snapshot: 'My snapshot', pulse: 'League pulse' };
 const link = (text, route) => h('a', { class: 'ulink', href: `#/${route}` }, text, ' ', icon('arrow-right'));
@@ -87,33 +95,53 @@ function pulse(ctx, fx) {
     , link('Open League activity', 'league')];
 }
 
-// Home on league data: the approved board, in one fixed order (the pin moves one optional section up under My path).
-/** My snapshot: the team's own numbers, then what is coming up, then its news and moves. */
-function teamPanel(snapshot, facts, id) {
-  const [numbers, more, ...rest] = TeamPanel(snapshot, facts, id);
-  return [numbers, more, h('section', { class: 'hsub', 'aria-labelledby': 'home-dates-h' }, h('div', { class: 'hsec-h' }, h('h3', { id: 'home-dates-h' }, 'Coming up'), link('Calendar', 'calendar')), ComingUp(snapshot.calendar)), ...rest];
+// Home on league data: the approved boards, by time of year. Alerts first, then the spotlight (or a fresh issue above it), then the sections an owner may arrange.
+/** The spotlight for this time of year. In a week being played it is the team's own games, whatever else is going on. */
+function seasonSpotlight(snapshot, facts, id, phase) {
+  const games = () => [facts.path ? MyPath(snapshot, facts, id) : Matchups(snapshot, facts, id)];
+  // two spotlights on one day: the second is an ordinary section, so the page has one element with each id
+  const under = (nodes) => { const s = nodes[0]; s.id = 'home-games'; const t = s.querySelector('#spotlight-h'); if (t) { t.id = 'home-games-h'; s.setAttribute('aria-labelledby', t.id); } return nodes; };
+  if (phase.id === 'deadline') return [TradeDeadline(snapshot, facts, id, phase), ...under(games())];
+  if (phase.id === 'draft') return [DraftDay(snapshot, facts, id, phase)];
+  if (phase.id === 'era' || phase.id === 'faa') return [AuctionNow(snapshot, facts, id, phase)];
+  if (phase.id === 'champion') return [Champion(phase), SeasonOver(snapshot, facts, id)];
+  if (phase.id === 'preseason') return [BeforeWeekOne(snapshot, facts, id, phase)];
+  if (phase.id === 'unknown') return [NoCalendar(phase)];
+  if (phase.id === 'offseason') return [OffseasonList(snapshot, facts, id, phase)];
+  return games();
 }
-function leagueHome({ state, actions, franchise }, snapshot) {
-  const id = franchise.id, facts = homeFacts(snapshot, id);
-  const optional = (key, title, children) => {
-    const collapsed = state.home.collapsed.includes(key), pinned = state.home.pinned === key;
-    return Card({ id: `home-${key}`, title, pinned, children,
-      right: h('button', { type: 'button', class: 'ucard-toggle', 'aria-pressed': String(pinned), 'data-fk': `home-${key}-pin`, 'aria-label': `${pinned ? 'Unpin' : 'Pin'} ${title}`, on: { click: () => actions.setHome({ pinned: pinned ? null : key }) } }, pinned ? 'Unpin' : 'Pin'),
-      collapse: { collapsed, onToggle: (c) => actions.setHome({ collapsed: c ? [...new Set([...state.home.collapsed, key])] : state.home.collapsed.filter((x) => x !== key) }) } });
+function leagueHome({ state, actions, franchise, viewer }, snapshot) {
+  const id = franchise.id, facts = homeFacts(snapshot, id), phase = phaseOf(snapshot, homeNow(snapshot)), { collapsed, pinned } = state.home;
+  const titles = facts.mine ? {} : { snapshot: 'This team', news: 'Team news' };
+  const optional = (key, title, opts, children) => Section({ key, title, ...opts, collapsed: collapsed.includes(key), first: pinned === key, onOpen: () => actions.setHome({ collapsed: collapsed.filter((x) => x !== key) }), children: collapsed.includes(key) ? null : children() });
+  const playing = PLAYING.includes(phase.id), lead = leadFacts(snapshot, { week: facts.week, open: playing && Boolean(facts.week) && !isFinal(snapshot, facts.week) }), live = ['draft', 'era', 'faa'].includes(phase.id);
+  if (lead && live) lead.liveWithinHours = 0;
+  const editorial = leadRuleHolds(lead), issue = snapshot.center && latestIssue(snapshot.center);
+  const edit = h('button', { type: 'button', class: 'btnlink hedit-open', 'data-fk': 'home-edit', on: { click: (e) => openEditHome({ opener: e.currentTarget, get: () => state.home, set: actions.setHome, reset: actions.resetHome, titles, kept: viewer?.me && savedAccount() ? 'Saved to your account and in this browser' : 'Kept in this browser' }) } }, 'Edit Home');
+  const parts = {
+    alerts: HomeAlerts(snapshot, facts, id, { dismissed: state.dismissed, onDismiss: actions.dismiss, onRestore: actions.resetDismissed }),
+    spotlight: h('div', { id: 'home-lead', class: 'h-lead' }, seasonSpotlight(snapshot, facts, id, phase)),
+    center: optional('center', TITLES.center, { head: issue ? Masthead(snapshot.center, { first: pinned === 'center' }) : null }, () => (issue ? FrontIssue(snapshot.center, { bare: true }) : h('p', null, 'No issue is available.'))),
+    snapshot: optional('snapshot', titles.snapshot ?? TITLES.snapshot, {}, () => Snapshot(snapshot, facts, id, phase)),
+    news: optional('news', titles.news ?? 'My team news', { right: link('Players', 'players') }, () => TeamNews(snapshot, facts, id)),
+    market: optional('market', 'Market', { right: link('Market', 'market') }, () => Market(snapshot, facts, id, phase)),
+    pulse: optional('pulse', TITLES.pulse, { right: link('All moves', 'league/transactions') }, () => PulseRows(snapshot.transactions, { rows: facts.moves })),
   };
-  const lead = leadFacts(snapshot, { week: facts.week, open: Boolean(facts.week) && !isFinal(snapshot, facts.week) }), first = leadRuleHolds(lead);
-  const page = h('div', { class: 'pg home-page is-league' }, h('h1', { id: 'ups-h1', tabindex: '-1', class: 'sr-only' }, 'Home'), SeasonStrip(snapshot, facts, id),
-    h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}${first ? ' h-editorial-first' : ''}` }, HomeUpdates(snapshot, facts, id), h('div', { id: 'home-lead', class: 'h-lead' }, MyPath(snapshot, facts, id), MyPlayers(snapshot, id, facts.week)),
-      optional('center', TITLES.center, snapshot.center && latestIssue(snapshot.center) ? [Mentions(snapshot, id), LatestIssue(snapshot.center, { home: true, actions: h('div', { class: 'hreader-links' }, link('Earlier issues', 'ups-center/archive')) })] : [h('p', null, 'No issue is available.')]),
-      optional('snapshot', TITLES.snapshot, teamPanel(snapshot, facts, id)), optional('pulse', TITLES.pulse, PulseList(snapshot, facts, id))));
-  const box = page.querySelector('.hsections'), at = { alerts: 'home-alerts', spotlight: 'home-lead', center: 'home-center', snapshot: 'home-snapshot', pulse: 'home-pulse' };
-  box.append(...homeOrder({ lead, pinned: state.home.pinned }).map((k) => page.querySelector(`#${at[k]}`)));
-  return page;
+  // the rail holds the team's own sections; the one an owner puts first moves out of it, under the spotlight
+  const inRail = ['snapshot', 'news', 'market'].filter((k) => k !== pinned), rail = h('aside', { id: 'home-rail', class: 'hrail', 'aria-label': facts.mine ? 'My team' : 'This team' }, inRail.map((k) => parts[k]));
+  const order = homeOrder({ lead, pinned }).filter((k) => !inRail.includes(k) || k === 'snapshot'), at = order.indexOf('snapshot');
+  const nodes = order.map((k) => (k === 'snapshot' && inRail.includes('snapshot') ? rail : parts[k])); if (at < 0) nodes.splice(order.length - (order.at(-1) === 'pulse' ? 1 : 0), 0, rail);
+  // the starters' points come last: the boards don't draw them, the old Home had them (HM-22)
+  if (playing) nodes.push(MyPlayers(snapshot, id, facts.week, { own: facts.mine }));
+  return h('div', { class: 'pg home-page is-league' }, h('h1', { id: 'ups-h1', tabindex: '-1', class: 'sr-only' }, 'Home'), Strip(snapshot, phase, { facts, id, after: edit }),
+    h('div', { class: `hsections${pinned ? ' has-first' : ''}${editorial ? ' h-editorial-first' : ''}`, 'data-phase': phase.id }, nodes));
 }
 
 export const homeScreen = defineScreen({
   id: 'home', title: 'Home', destination: 'Home', tier: 'simulated',
   render(ctx) {
+    const { viewer } = ctx;
+    if (LOCAL_STANDINGS && viewer?.mode === 'out') return SignedOutHome(LOCAL_STANDINGS, { onSignIn: ctx.actions.signIn, onChoose: ctx.actions.pickFranchise, checking: viewer.checking, connected: ctx.actions.canSignIn() });
     if (LOCAL_STANDINGS) return leagueHome(ctx, LOCAL_STANDINGS);
     const { state, actions } = ctx;
     const fx = homeFixtures(state.franchiseId);
