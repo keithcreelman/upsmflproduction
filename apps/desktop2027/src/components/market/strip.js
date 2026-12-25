@@ -39,5 +39,5 @@ export function MarketSummary(snapshot, franchiseId, cap = null) {
       row('Projected', projected), row('Unresolved', h('span', { class: 'mk-dim' }, later && isAmount(later.room) ? `${next} room, at most ${usd(later.room)} ` : `${next} room isn’t known `, Chip('provisional'), ` ${NEXT_SEASON_LEAVES_OUT}`)))),
     box('Active roster', ofLimit(active, most), `${open === null ? most.why : open > 0 ? plural(open, 'open spot') : 'Full: an add needs a drop'} · IR ${count('INJURED_RESERVE')} and taxi ${count('TAXI_SQUAD')} don’t count`),
     over ? box('Window', 'Season over', 'Blind bids and first-come adds run during the season.') : box('Window', windowNow, windowNote),
-    box('Your bid groups', session().signedIn ? h('a', { class: 'ulink', href: '#/market/my-bids' }, bidsNow) : 'Sign in to see', session().signedIn ? 'Read from MFL. Only you can see them.' : 'Private to you.'));
+    box('Your bid groups', session().signedIn ? h('a', { class: 'ulink', href: '#/market/my-bids' }, bidsNow) : 'Sign in to see', session().signedIn ? 'Read from MFL. This page shows your bids only to you.' : 'Private to you.'));
 }

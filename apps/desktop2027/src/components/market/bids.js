@@ -95,7 +95,7 @@ export function MyBids(snapshot, franchiseId) {
   const empty = (title, body, ...actions) => host.replaceChildren(StatePanel({ kind: 'empty', title, body }), ...actions);
   const find = () => h('a', { class: 'ubtn', href: '#/market/free-agents' }, 'Find a free agent'), again = () => Button({ label: 'Read my bids again', onClick: () => read(true) });
   if (!canStart(franchiseId)) { empty('Your bids aren’t shown here', actionNote(franchiseId)); return [host]; }
-  if (!session().signedIn) { empty('Sign in to see your bids', 'Only you can see them.', Button({ label: 'Sign in with MFL', variant: 'pri', onClick: (e) => startAction({ id: 'waiver_bids', opener: e.currentTarget }) })); return [host]; }
+  if (!session().signedIn) { empty('Sign in to see your bids', 'This page shows your bids only to you.', Button({ label: 'Sign in with MFL', variant: 'pri', onClick: (e) => startAction({ id: 'waiver_bids', opener: e.currentTarget }) })); return [host]; }
   const read = (force) => {
     host.replaceChildren(StatePanel({ kind: 'loading', title: 'Reading your bids…' }));
     liveRead('myBids', {}, force ? { force: true } : undefined).then((r) => {

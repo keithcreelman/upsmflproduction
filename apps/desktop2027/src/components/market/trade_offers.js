@@ -15,14 +15,14 @@ const EASTERN = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York',
 /** An offer still open when trading closed can't be accepted anymore (league_context_v1.md §A6). One made after trading opened again can. */
 export const isExpired = (window, at) => window.state !== 'open' && window.deadline !== null && at !== null && EASTERN.format(new Date(at)).replace(', ', ' ') < `${window.deadline} ${window.time ?? '23:59'}`;
 
-export function Offers({ snapshot, index, me, words, onCounter }) {
+export function Offers({ snapshot, index, me, words, onCounter, onRemake }) {
   const host = h('div', { class: 'market-offers' }), title = h('h3', { id: 'trade-offers', tabindex: '-1' }, 'Your trade offers'), window = tradeWindow(snapshot);
   const say = (kind, head, body, action) => host.replaceChildren(StatePanel({ kind, title: head, body, action }));
   const signIn = (e) => startAction({ id: 'trade_answer', opener: e.currentTarget });
   if (!canStart(me)) { say('empty', 'Your offers aren’t shown here', actionNote(me)); return [title, host]; }
   if (!session().signedIn) { say('empty', 'Sign in to see your offers', 'Only you can see them here.', Button({ label: 'Sign in with MFL', variant: 'pri', onClick: signIn })); return [title, host]; }
   const again = async () => { if (!host.isConnected) return; await load(true); title.focus(); };   // a page redrawn since the send has read the list itself
-  const x = { snapshot, index, me, words, window, onCounter, again };
+  const x = { snapshot, index, me, words, window, onCounter, onRemake, again };
   async function load(force) {
     if (!host.childNodes.length || force) host.replaceChildren(StatePanel({ kind: 'loading', title: 'Reading your offers…' }));
     const [read, three] = await Promise.all([liveRead('myOffers', {}, { force }), liveRead('threeTeam', {}, { force })]);
@@ -41,27 +41,28 @@ export function Offers({ snapshot, index, me, words, onCounter }) {
   return [title, host];
 }
 const act = (label, name, action, again, variant) => h('button', { type: 'button', class: `ubtn${variant ? ` ${variant}` : ''}`, 'aria-label': name, on: { click: (e) => start({ ...action, opener: e.currentTarget }, again) } }, label);
-function Offer(offer, { snapshot, index, me, words, window, onCounter, again }) {
+function Offer(offer, { snapshot, index, me, words, window, onCounter, onRemake, again }) {
   const who = nameOf(offer.team), { incoming } = offer, late = isExpired(window, offer.at), answer = (a) => ({ id: 'trade_answer', args: { offerId: offer.id, answer: a } });
   // the same checks the builder makes, on the parts that can be read
   const draft = () => { const { mine, theirs } = counterDraft(offer); return fromSides(me, offer.team, { mine, theirs }); };
   const detail = h('details', { class: 'market-offer-more' }, h('summary', null, 'What this trade does'));
   detail.addEventListener('toggle', () => { if (detail.open && detail.childNodes.length === 1) { const d = draft(), list = checks(snapshot, d, { me, name: nameOf, player: words.who, pick: pickLabel }); detail.append(Four({ snapshot, index, draft: d, list, words, ask: incoming ? 'Can it be accepted?' : 'Can it be sent?' })); } });
   const buttons = offer.id === null ? h('p', { class: 'muted' }, 'MFL hasn’t listed this offer yet, so it can’t be answered or canceled here. Check back in a few minutes.')
-    : h('div', { class: 'fo-go' }, incoming ? [offer.unread || late ? null : act('Accept', `Accept offer from ${who}`, answer('accept'), again, 'pri'), late ? null : h('button', { type: 'button', class: 'ubtn', 'aria-label': `Counter offer from ${who}`, on: { click: () => onCounter(offer) } }, 'Counter'), act('Reject offer', `Reject offer from ${who}`, answer('decline'), again)] : act('Cancel offer', `Cancel offer to ${who}`, answer('cancel'), again));
-  return h('li', { class: 'market-offer' }, h('h5', null, incoming ? 'From ' : 'To ', team(offer.team), h('span', { class: `state ${late ? 'not-verified' : 'provisional'}` }, late ? 'Expired at deadline' : 'Awaiting acceptance'), offer.at ? h('small', { class: 'muted' }, ` ${dateLabel(offer.at)}, ${timeLabel(offer.at)}`) : null),
+    : h('div', { class: 'fo-go' }, incoming ? [offer.unread || late ? null : act('Accept', `Accept offer from ${who}`, answer('accept'), again, 'pri'), late ? null : h('button', { type: 'button', class: 'ubtn', 'aria-label': `Counter offer from ${who}`, on: { click: () => onCounter(offer) } }, 'Counter'), act('Reject offer', `Reject offer from ${who}`, answer('decline'), again)] : act('Cancel offer', `Cancel offer to ${who}`, answer('cancel'), again),
+      late ? h('button', { type: 'button', class: 'ubtn', 'aria-label': `Start a new draft from this expired offer with ${who}`, on: { click: () => onRemake(offer) } }, 'Start a new draft') : null);
+  return h('li', { class: 'market-offer' }, h('h5', null, incoming ? 'From ' : 'To ', team(offer.team), h('span', { class: `state ${late ? 'not-verified' : 'provisional'}` }, late ? 'Expired at deadline — no longer eligible' : 'Awaiting acceptance'), offer.at ? h('small', { class: 'muted' }, ` ${dateLabel(offer.at)}, ${timeLabel(offer.at)}`) : null),
     h('div', { class: 'market-offer-sides' }, words.list('You send', offer.give), words.list('You get', offer.get)),
     offer.note ? h('p', { class: 'market-offer-note' }, h('span', { class: 'muted' }, 'Note: '), offer.note) : null,   // the owner's own words, as text
     offer.unread ? h('p', { class: 'bid-error' }, `${plural(offer.unread, 'part')} of this offer couldn’t be read here. Read it on MFL before you answer.`) : null,
-    late ? h('p', { class: 'muted' }, 'It was still open when trades closed, so it’s no longer eligible.') : null, detail, buttons);
+    late ? h('p', { class: 'muted' }, 'It was still open when trades closed. Nothing sends it again. A new draft copies the terms and checks them against today’s rosters and rules.') : null, detail, buttons);
 }
 
 // ---------- three teams ----------
-const THREE = { waiting: ['provisional', 'Awaiting acceptance'], cap: ['error', 'Held: a team is over the cap'], running: ['provisional', 'Processing'], done: ['confirmed', 'Completed'], review: ['error', 'Trade incomplete: processing issue'], failed: ['error', 'Not changed'], off: ['replay', 'Called off'], unread: ['not-verified', 'Not confirmed'] };
+const THREE = { waiting: ['provisional', 'Awaiting acceptance'], cap: ['error', 'Held: a team is over the cap'], running: ['provisional', 'Processing'], done: ['confirmed', 'Completed'], review: ['error', 'Trade incomplete — processing issue'], failed: ['error', 'Not changed'], off: ['replay', 'Called off'], unread: ['not-verified', 'Not confirmed'] };
 /** How a three-team trade stands, in words: [style, text]. */
 export function threeState(t) {
   if (t.state === 'off' && t.offBy?.rejected) return ['replay', 'Rejected'];
-  if (t.state === 'waiting' && Object.values(t.answers).includes('yes')) return ['provisional', `Partial acceptance: awaiting a response from ${t.waitingOn.map(nameOf).join(' and ') || 'the other team'}`];
+  if (t.state === 'waiting' && Object.values(t.answers).includes('yes')) return ['provisional', `Partial acceptance — awaiting a response from ${t.waitingOn.map(nameOf).join(' and ') || 'the other team'}`];
   return THREE[t.state];
 }
 /** Who ended it, when one of its teams did. Otherwise only that it was canceled. */

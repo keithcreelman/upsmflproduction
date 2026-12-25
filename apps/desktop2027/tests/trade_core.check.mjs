@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { newDraft, put, take, putSalary, putExtension, withTeams, legs, salaryLimit, extensionOf, effects, checks, firstProblem, tradeWindow, toPlan, fromPlan, isEmpty, giverOf } from '../src/data/trade_core.js';
 import { officeTeam, extensionPrice } from '../src/data/cap_team.js';
 import { capRoom } from '../src/data/cap_room.js';
+import { AFTER_SEASON, afterSeason } from '../src/data/trade_season.js';
 import { make } from '../src/data/planner.js';
 import { plannerInputs } from '../src/data/planner_inputs.js';
 
@@ -33,6 +34,8 @@ function league({ now = '2026-11-20T15:00:00Z', used = {}, more = {}, moves = [m
 const send = (d, from, to, ...ids) => ids.reduce((x, id) => put(x, from, 'players', num(id), to), d);
 const two = (s = {}) => send(send(newDraft([A, B]), A, B, ...(s.mine ?? ['a1'])), B, A, ...(s.theirs ?? ['b2']));
 const words = (s, d, o = {}) => checks(s, d, { me: A, name: (t) => `Team ${t}`, player: (id) => `Player ${IDS[id - 1000] ?? id}`, ...o });
+/** The other answer to each open question (trade_season.js). */
+const NEXT = { ...AFTER_SEASON, counts: 'next' }, HARD = { ...AFTER_SEASON, overCap: 'stop' };
 const states = (list, id) => list.filter((c) => c.id === id).map((c) => c.state);
 
 test('traded salary: half of what goes, taxi left out, whole thousands rounded down, and only the players going to that team', () => {
@@ -105,31 +108,32 @@ test('when: open to the minute of the deadline, closed through championship week
   const s = league(); s.calendar.rows = []; assert.equal(tradeWindow(s).state, 'unknown'); assert.equal(tradeWindow(league({ now: '2026-12-24T15:00:00Z', finals: null })).state, 'closed');
   const closed = words(league({ now: '2026-12-24T15:00:00Z' }), two()).find((c) => c.id === 'window'); assert.equal(closed.state, 'wait'); assert.match(closed.text, /closed Wednesday, November 25, 8:00 PM ET.*Monday, January 4/);
 });
-test('after the season: an expiring veteran stays, an expiring rookie can go until the deadline, and traded salary waits', () => {
+test('after the season: an expiring veteran stays, an expiring rookie can go until the deadline, and traded salary moves with the trade', () => {
   const s = league({ now: '2027-01-10T15:00:00Z' }); assert.match(firstProblem(words(s, two({ mine: ['a2'] }))).text, /ends this season/);
   const rook = words(s, two({ theirs: ['b3'] })); assert.equal(firstProblem(rook), null); assert.match(rook.find((c) => c.id === 'contract').text, /through Thursday, May 27/);
-  assert.deepEqual(states(words(s, putSalary(two(), A, B, 5 * K)), 'salaryDate'), ['wait']); assert.deepEqual(states(words(s, put(two(), A, 'picks', `f2028-1-${A}`, B)), 'pick'), ['wait']);
+  const paid = putSalary(two(), A, B, 5 * K); assert.deepEqual(states(words(s, paid), 'salaryDate'), [], 'the live league doesn’t hold it back'); assert.deepEqual(states(words(s, paid, { rules: NEXT }), 'salaryDate'), ['wait'], 'it would wait if the trade counted next season'); assert.deepEqual(states(words(s, put(two(), A, 'picks', `f2028-1-${A}`, B)), 'pick'), ['wait']);
 });
-test('Front Office and Market give a trade the same limit, the same words for a plan, and the same room next season', () => {
+// The Front Office plan starts next season, so its limit on traded salary is Market's only when a trade counts next season.
+test('Front Office and Market give a trade the same words for a plan and the same room next season, and the same limit when a trade counts there', () => {
   const s = league({ now: '2026-12-24T15:00:00Z', more: { 990: [A, 'WR', 'Vet-FAA-BL', 'ROSTER', [10, 30], 2] } }), d = put(send(newDraft([A, B]), B, A, 'b2'), A, 'players', '990', B);
   const plan = (cs) => { const P = make(plannerInputs(s, { franchiseId: A })); return P.evaluate({ moves: [{ ...toPlan(d), cs }] }).items[0]; };
   // next season's $30,000: the most is $15,000 in both places
-  assert.equal(salaryLimit(s, ['990'], tradeWindow(s).ahead), 15 * K); assert.equal(plan(15 * K).ok, true, plan(15 * K).why); assert.equal(plan(16 * K).ok, false);
+  assert.equal(salaryLimit(s, ['990'], tradeWindow(s, undefined, NEXT).money), 15 * K); assert.equal(plan(15 * K).ok, true, plan(15 * K).why); assert.equal(plan(16 * K).ok, false);
   assert.deepEqual(toPlan(fromPlan(A, toPlan(d))), toPlan(d)); assert.equal(toPlan(withTeams(d, [A, B, C])), null); const next = effects(s, d)[A].years[1]; assert.equal(next.roomAfter - next.roomBefore, 21 * K); assert.equal(plan(0).d[1], 21 * K, 'the plan moves the same room');
 });
 
-// Commissioner ruling DR-CAP-ROOM-MEASURES-01: "All obligations must be attributed to their applicable contract season." Salary traded after the season is next season's
-// money (its limit is half of next season's salary, and it can't move until the new league year starts), so it can't touch the season that is over.
-test('traded salary belongs to one season: this one before the deadline, the next one after it, never both and never neither', () => {
-  const shift = (now, cash) => { const s = league({ now }), ahead = tradeWindow(s).ahead, plain = effects(s, two(), { ahead }), paid = effects(s, putSalary(two(), A, B, cash), { ahead }); return Object.fromEntries([A, B].map((t) => [t, paid[t].years.map((y, k) => (y.roomAfter === null ? null : y.roomAfter - plain[t].years[k].roomAfter))])); };
+// Until a ruling says otherwise a trade counts as the live league counts it: players and traded salary in the same season, this one, until contracts roll over. The other
+// answer (all of it next season) is one word in trade_season.js. Either way it is one season (DR-CAP-ROOM-MEASURES-01): never both and never neither.
+test('traded salary belongs to one season, the same one the players count in: this season as the league does it today, or the next one', () => {
+  const shift = (now, cash, rules) => { const s = league({ now }), at = tradeWindow(s, undefined, rules), plain = effects(s, two(), at), paid = effects(s, putSalary(two(), A, B, cash), at); return Object.fromEntries([A, B].map((t) => [t, paid[t].years.map((y, k) => (y.roomAfter === null ? null : y.roomAfter - plain[t].years[k].roomAfter))])); };
   // A sends $10,000: A's room falls by it and B's rises by it, in the season the trade belongs to. No limit is set for the third season, so its room stays unknown.
   assert.deepEqual(shift('2026-11-20T15:00:00Z', 10 * K), { [A]: [-10 * K, 0, null], [B]: [10 * K, 0, null] }, 'in season');
-  for (const now of ['2026-12-30T15:00:00Z', '2027-01-10T15:00:00Z']) assert.deepEqual(shift(now, 10 * K), { [A]: [0, -10 * K, null], [B]: [0, 10 * K, null] }, now);
+  for (const now of ['2026-12-30T15:00:00Z', '2027-01-10T15:00:00Z']) { assert.deepEqual(shift(now, 10 * K), { [A]: [-10 * K, 0, null], [B]: [10 * K, 0, null] }, now); assert.deepEqual(shift(now, 10 * K, NEXT), { [A]: [0, -10 * K, null], [B]: [0, 10 * K, null] }, `${now}, counted next season`); }
   // An amount that isn't a number leaves the season it belongs to unknown. It is never counted as $0.
-  const s = league({ now: '2027-01-10T15:00:00Z' }), odd = effects(s, putSalary(two(), A, B, NaN), { ahead: 1 })[A]; assert.equal(odd.years[1].roomAfter, null); assert.match(odd.why, /Enter the traded salary/);
+  const s = league({ now: '2027-01-10T15:00:00Z' }), odd = effects(s, putSalary(two(), A, B, NaN), tradeWindow(s))[A]; assert.equal(odd.years[0].roomAfter, null); assert.match(odd.why, /Enter the traded salary/);
 });
-test('traded salary after the season moves the same room in Market and in the Front Office plan', () => {
-  const s = league({ now: '2027-01-10T15:00:00Z' }), d = putSalary(two(), A, B, 10 * K), e = effects(s, d, { ahead: 1 })[A].years[1], P = make(plannerInputs(s, { franchiseId: A }));
+test('counted next season, traded salary moves the same room in Market and in the Front Office plan', () => {
+  const s = league({ now: '2027-01-10T15:00:00Z' }), d = putSalary(two(), A, B, 10 * K), e = effects(s, d, tradeWindow(s, undefined, NEXT))[A].years[1], P = make(plannerInputs(s, { franchiseId: A }));
   // A sends a $21,000 salary for a $9,000 one and pays $10,000 of it: $2,000 more room in 2027
   assert.equal(e.roomAfter - e.roomBefore, 2 * K); assert.equal(P.evaluate({ moves: [toPlan(d)] }).items[0].d[1], 2 * K);
 });
@@ -138,4 +142,13 @@ test('a trade deadline with a day but no kickoff time is closed from the start o
   const timeless = (now) => { const s = league({ now }); delete s.calendar.rows.find((r) => r.key === 'tradeDeadline').time; return s; }, state = (iso) => tradeWindow(timeless(iso)).state;
   assert.equal(state('2026-11-25T04:59:00Z'), 'open', '11:59 PM Eastern the night before'); assert.equal(state('2026-11-25T05:00:00Z'), 'closed', 'midnight'); assert.equal(state('2026-11-26T00:59:00Z'), 'closed', 'still inside the old 11:59 PM guess');
   const say = (iso) => words(timeless(iso), two()).find((c) => c.id === 'window'); assert.equal(say('2026-11-25T17:00:00Z').state, 'wait'); assert.match(say('2026-11-25T17:00:00Z').text, /time isn’t known/); assert.match(say('2026-11-20T17:00:00Z').text, /time isn’t known/);
+});
+
+// league_context_v1.md §A1 and §G4 turn the cap off when the season ends; §A6 makes it a hard stop at an accept.
+test('over the cap: a hard stop until the season ends, then the team accepts it; the other setting stops it all year; a room nobody can work out always refuses', () => {
+  const d = send(send(newDraft([A, B]), A, B, 'a4'), B, A, 'b3'), cap = (now, rules) => words(league({ now, used: { [A]: 299 * K, [B]: 200 * K } }), d, { rules }).find((c) => c.id === 'cap' && c.team === A), says = (c) => [c.state, /accepts being over/.test(c.text), firstProblem([c]) !== null];
+  assert.deepEqual(says(cap('2026-11-20T15:00:00Z')), ['stop', false, true]); assert.deepEqual(says(cap('2026-12-30T15:00:00Z')), ['stop', false, true], 'the season isn’t over yet'); assert.deepEqual(says(cap('2027-01-10T15:00:00Z')), ['warn', true, false]);
+  for (const now of ['2026-11-20T15:00:00Z', '2027-01-10T15:00:00Z']) assert.deepEqual(says(cap(now, HARD)), ['stop', false, true], `${now}, held all year`);
+  const blind = league({ now: '2027-01-10T15:00:00Z' }); blind.contracts.summaries = []; const lost = words(blind, d).find((c) => c.id === 'cap' && c.team === A); assert.equal(lost.state, 'unknown'); assert.match(lost.text, /can’t go through until it is/); assert.equal(firstProblem([lost]), lost, 'it isn’t sent for review');
+  assert.throws(() => afterSeason({ counts: 'maybe', overCap: 'accept' }), /counts/); assert.throws(() => afterSeason({ counts: 'this' }), /overCap/);
 });

@@ -47,7 +47,7 @@ export function tradeProblem(snapshot, { mine, theirs }) {
 
 /** Both teams of a two-team trade before and after, as { mine, theirs }: see effects(). */
 export function tradeEffect(snapshot, franchiseId, partner, { mine, theirs }) {
-  const both = effects(snapshot, fromSides(franchiseId, partner, { mine, theirs }), { ahead: tradeWindow(snapshot).ahead }); return { mine: both[franchiseId], theirs: both[partner] };
+  const both = effects(snapshot, fromSides(franchiseId, partner, { mine, theirs }), tradeWindow(snapshot)); return { mine: both[franchiseId], theirs: both[partner] };
 }
 
 /** An offer from the `myOffers` read, its MFL tokens turned into the refs the pages use. A token that can't be read is counted, never dropped quietly. */

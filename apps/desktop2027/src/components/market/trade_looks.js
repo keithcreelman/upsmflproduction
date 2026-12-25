@@ -6,12 +6,14 @@ import { Money } from '../money/money.js';
 import { rosterLimit } from '../../data/roster_limit.js';
 import { NEXT_SEASON_LEAVES_OUT } from '../../data/cap_room.js';
 import { effects, overWords, noRosterLimit, tradeWindow, legs, extensionOf, giverOf, THREE_YEAR_LIMIT } from '../../data/trade_core.js';
+import { tradeLedger, openDrops } from '../../data/trade_ledger.js';
 import { lineupBefore, laterYears } from '../../data/trade_views.js';
 import { bioOf, payFacts, PER_THOUSAND } from '../../data/player_stats.js';
 import { LIMITS } from '../../data/restructure.js';
-import { moneyExact } from '../../format/index.js';
+import { moneyExact, plural } from '../../format/index.js';
 import { weeksText } from '../standings/as_of.js';
-import { liveRead } from '../kit/act.js';
+import { liveRead, askLeague } from '../kit/act.js';
+import { chargesFor } from '../front_office/league_facts.js';
 import { nowOr } from '../../data/today.js';
 import { Chip, Dim, Facts, lastName, roomText } from './bits.js';
 import { nameOf, team, none, pickParts } from './trade_parts.js';
@@ -40,14 +42,22 @@ function Competitive({ index, draft, names }) {
   return [`History: ${weeks}, not a forecast`, Facts([...lines, [e.ok ? `Best legal lineup, ${e.spots} slots, without and with this trade` : 'Best legal lineup', e.ok ? draft.teams.map(one) : none(e.why)], groups.length ? ['Active players at these positions', draft.teams.map((t) => h('div', null, `${nameOf(t)} `, h('span', { class: 'num' }, deep(t))))] : null]),
     h('p', { class: 'mk-dim' }, 'Lineups never change automatically.')];
 }
-function Financial({ snapshot, index, draft, names }) {
-  const window = tradeWindow(snapshot), all = effects(snapshot, draft, { ahead: window.ahead }), [now, next] = [index.season, index.season + 1], moving = goingIn(draft, index);
+/** Next season's drop penalties for one team. What the league has worked out is said for the signed-in owner's own team; for anyone else, only that it isn't here. */
+function Penalties(snapshot, t, words) {
+  const next = snapshot.season + 1, host = h('div'), drops = openDrops(snapshot, t), owes = (w) => `${w}’s ${next} drop penalty`;
+  const draw = () => { const mine = chargesFor(t, next), known = mine && Number.isFinite(mine.total), waiting = mine?.unpriced ?? [];
+    host.replaceChildren(`${nameOf(t)}: `, ...(known ? [`${moneyExact(Math.abs(mine.total))} in ${next} ${mine.total < 0 ? 'credits' : 'charges'} so far, not in the room here. `] : []), waiting.length ? `${waiting.map(owes).join(', ')} not yet posted` : known && mine.complete && !mine.waiting ? 'none waiting' : `${next} drop penalties not yet posted`,
+      ...(!known && drops?.length ? [h('details', { class: 'mk-passed' }, h('summary', null, `${plural(drops.length, 'player')} dropped since the auction`), h('p', { class: 'mk-dim' }, `What each one costs in ${next} isn’t known here: ${drops.map((d) => words.who(d.id)).join(', ')}.`))] : [])); };
+  draw(); askLeague(t, 'nextSeason', {}, draw); return host;
+}
+function Financial({ snapshot, index, draft, names, words }) {
+  const window = tradeWindow(snapshot), all = effects(snapshot, draft, window), [now, next] = [index.season, index.season + 1], moving = goingIn(draft, index);
   const row = (t) => { const e = all[t], [y] = e.years; return [nameOf(t), [h('div', null, `Confirmed ${now} room `, roomText(y.roomBefore), ' ', y.roomBefore === null ? null : Chip('actual')), h('div', null, 'Projected ', roomText(y.roomAfter), ' ', y.roomAfter === null ? Chip('unverified') : Chip('calculated')),
     e.over && e.cap.year === now ? Dim(overWords(e.over)) : null, e.why ? Dim(e.why) : null]]; };
   const later = draft.teams.map((t) => { const y = all[t].years[1]; return h('div', null, `${nameOf(t)} `, roomText(y.roomBefore), ' → ', roomText(y.roomAfter)); });
   const each = (f) => moving.map(({ id, p }) => h('div', null, `${names(id)} `, f(p)));
   return ['The league prices it again at send and accept', Facts([...draft.teams.map(row),
-    ['Unresolved', [h('div', null, `${next} room, at most `, Chip('provisional')), later, Dim(NEXT_SEASON_LEAVES_OUT, window.ahead && legs(draft).some((l) => l.salary) ? ` Traded salary counts in ${next}.` : '')]],
+    ['Unresolved', [h('div', null, `${next} room, at most `, Chip('provisional')), later, draft.teams.map((t) => Penalties(snapshot, t, words)), Dim(NEXT_SEASON_LEAVES_OUT)]],
     moving.length ? ['Guarantees (contract record)', each((p) => { const c = p?.contract; return c && !c.guaranteeAmbiguous && Number.isFinite(c.recordedGuarantee) ? h('span', { class: 'num' }, moneyExact(c.recordedGuarantee)) : none('not verified'); })] : null,
     moving.length ? [PER_THOUSAND, each((p) => { const v = p ? payFacts(index, p).perThousand : null; return v === null ? none('not known') : h('span', { class: 'num' }, v.toFixed(1)); })] : null])];
 }
@@ -61,8 +71,12 @@ function Dynasty({ snapshot, index, draft, words, names, ageOf, horizon }) {
     legs(draft).some((l) => l.players.length) ? [`Signed for ${next} or later`, draft.teams.map((t) => h('div', null, past(t)))] : null, ['Horizon', horizon ?? 'Not set (optional, your choice)']])];
 }
 const SAID = { stop: 'restriction', wait: 'restriction', warn: 'warning', unknown: 'unverified', ok: 'passes' }, ORDER = ['stop', 'wait', 'warn', 'unknown', 'ok'];
-/** Each rule with who enforces it. What stops the trade comes first. A rule nobody can check here says so; it never reads as a pass. */
-export const Rules = (list) => h('ul', { class: 'mk-ck' }, [...list].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || (b.id === 'window') - (a.id === 'window')).map((c) => h('li', { dataset: { state: c.state } }, Chip(SAID[c.state]), h('span', null, c.text, Dim(c.state === 'wait' ? `${c.by}. It has to wait.` : c.by)))));
+/** Each rule with who enforces it. What stops the trade comes first; the checks that pass are one line that opens. A rule nobody can check here says so; it never reads as a pass. */
+export function Rules(list) {
+  const row = (c) => h('li', { dataset: { state: c.state } }, Chip(SAID[c.state]), h('span', null, c.text, Dim(c.state === 'wait' ? `${c.by}. It has to wait.` : c.by))), of = (some) => h('ul', { class: 'mk-ck' }, some.map(row));
+  const ordered = [...list].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || (b.id === 'window') - (a.id === 'window')), rest = ordered.filter((c) => c.state !== 'ok'), fine = ordered.filter((c) => c.state === 'ok');
+  return [rest.length ? of(rest) : null, fine.length ? h('details', { class: 'mk-passed' }, h('summary', null, Chip('passes'), ` ${fine.length} ${fine.length === 1 ? 'check passes' : 'checks pass'}`), of(fine)) : null].filter(Boolean);
+}
 /** The rules in one line, for a screen reader and for a saved draft. */
 export function verdict(list) {
   const n = (s) => list.filter((c) => c.state === s).length, stop = n('stop'), wait = n('wait'), more = n('warn') + n('unknown'), one = (k, a, b) => `${k} ${k === 1 ? a : b}`;
@@ -77,17 +91,30 @@ export function Four({ list, ask = 'Can it be sent?', ...x }) {
 }
 
 // ---------- season by season ----------
-/** Salary by season, cap room, roster spots and the two contract limits for each team, before and after. through: the last season to show. */
+const CHARGES = { 'Cut Penalty': 'Cut penalties', 'Traded Salary': 'Salary traded earlier', 'FA Auction Fine': 'Nomination fines', Rounding: 'Rounding', Other: 'Other charges and credits' };
+const LINES = { limit: 'Cap limit', active: 'Active roster salaries', ir: 'Injured reserve', taxi: 'Taxi squad', charges: 'Charges and credits on MFL', unposted: 'Confirmed, not on MFL yet', roomBefore: 'Cap room now', sent: 'Sends', received: 'Gets', cash: 'Traded salary', roomAfter: 'Cap room after' };
+/** Each team's cap room as a column to add up, before and after, then roster spots and the two contract limits. through: the last season to show. */
 export function Seasons({ snapshot, draft, through = null }) {
-  const window = tradeWindow(snapshot), all = effects(snapshot, draft, { ahead: window.ahead }), most = rosterLimit(snapshot), off = noRosterLimit(window, most);
+  const window = tradeWindow(snapshot), all = effects(snapshot, draft, window), sums = tradeLedger(snapshot, draft, window), most = rosterLimit(snapshot), off = noRosterLimit(window, most), { season } = snapshot;
+  const cash = legs(draft).some((l) => l.salary);
   return cards(draft, (t) => {
     const { years: every, why, over, cap, roster, limits } = all[t], years = every.filter((y) => !through || y.year <= through), past = most.limit === null || off ? 0 : roster.after - most.limit;
-    const cell = (y, key) => (y[key] === null ? none(/^room/.test(key) && y.year > every[1].year ? 'None yet' : 'Not known') : y[key] < 0 ? h('span', { class: 'num money mk-bad' }, `−${moneyExact(-y[key])}`) : Money({ value: y[key] }));
-    const rows = [['sent', 'Sends'], ['received', 'Gets'], ['before', 'Salary now'], ['after', 'Salary after'], ['roomBefore', 'Cap room now'], ['roomAfter', 'Cap room after']].map(([key, label]) => ({ key, label }));
+    const seasons = sums[t].seasons.filter((s) => !through || s.year <= through), [first] = seasons, broken = seasons.some((s) => s.adds === false), room = (key) => key === 'roomBefore' || key === 'roomAfter', keys = [...first.lines.map((l) => l.key).slice(0, -5), 'unposted', ...first.lines.map((l) => l.key).slice(-5)].filter((k) => k !== 'cash' || cash);
+    const amount = (s, key) => { const l = s.lines.find((x) => x.key === key) ?? (key.startsWith('charge') ? s.lines.find((x) => x.key.startsWith('charge') && x.out) : null); return key === 'unposted' || !l ? null : l.out ? undefined : l.amount; };
+    const cell = (s, key) => { const v = amount(s, key), later = s.year > every[1].year;
+      if (v === undefined) return none('Not included'); if (v === null) return none((room(key) || key === 'limit') && later ? 'None yet' : 'Not known');
+      if (room(key)) return v < 0 ? h('span', { class: 'num money mk-bad' }, `−${moneyExact(-v)}`) : Money({ value: v }); return h('span', { class: 'num money' }, `${v < 0 ? '−' : key !== 'limit' && v > 0 ? '+' : ''}${moneyExact(Math.abs(v))}`); };
+    const under = { ir: `Half counts in ${season}, all of it after`, taxi: first.taxi === null ? 'Never counts' : first.taxi ? `${moneyExact(first.taxi)} in salary, none of it counts` : 'Never counts', roomBefore: 'On MFL’s numbers, without the row above' };
+    const label = (key) => { const name = key.startsWith('charge:') ? CHARGES[key.slice(7)] : LINES[key], strong = room(key); return [strong ? h('strong', null, name) : name, under[key] ? Dim(under[key]) : null]; };
     const limit = (name, key, top) => (limits && (limits.before[key] !== limits.after[key] || limits.after[key] > top) ? `${name}: ${limits.before[key]} now, ${limits.after[key]} after, limit ${top}.` : null);
-    return [DataTable({ caption: `Salary and cap room for ${nameOf(t)}, before and after`, tableClass: 'market-trade-sums', rows, columns: [{ key: 'label', label: 'By season', id0: true }, ...years.map((y) => ({ key: `y${y.year}`, label: String(y.year), num: true, render: (r) => cell(y, r.key) }))] }),
+    const pay = (v) => (v === null ? 'not known' : moneyExact(v));
+    return [broken ? h('p', { class: 'mk-bad' }, 'The parts of this team’s cap don’t add up to its room, so they aren’t shown.')
+      : DataTable({ caption: `Cap room for ${nameOf(t)}, before and after`, tableClass: 'market-trade-sums', rowClass: (r) => (room(r.key) ? 'mk-sum' : null), rows: keys.map((key) => ({ key })), columns: [{ key: 'label', label: 'By season', id0: true, render: (r) => label(r.key) }, ...seasons.map((s) => ({ key: `y${s.year}`, label: String(s.year), num: true, render: (r) => cell(s, r.key) }))] }),
       over ? h('p', { class: 'mk-bad' }, `Over the ${cap.year} cap by ${moneyExact(over.amount)}. ${overWords(over)}`) : null, why ? h('p', { class: 'mk-dim' }, why) : null,
+      h('p', { class: 'mk-dim' }, `Salary that counts, now and after: ${years.map((y) => `${pay(y.before)} and ${pay(y.after)} in ${y.year}`).join('; ')}.`),
       h('p', { class: 'mk-dim' }, `Active roster: ${roster.before} now, ${roster.after} after, ${off ? `limit ${most.hold}, which doesn’t apply in the off-season` : most.limit === null ? 'limit not confirmed' : `limit ${most.limit}`}.${past > 0 ? ` That’s ${past} too many, so someone else would have to go.` : ''}`),
       [limit('Loaded contracts', 'loaded', LIMITS.loaded), limit('Three-year contracts', 'three', THREE_YEAR_LIMIT)].filter(Boolean).map((x) => h('p', { class: 'mk-dim' }, x))];
   });
 }
+/** What the figures under "Before and after" leave out, said once for every team. */
+export const seasonNotes = (snapshot) => { const { ahead, money } = tradeWindow(snapshot), { season } = snapshot; return [h('p', { class: 'mk-dim' }, 'Each column adds down to its room. A charge the league has confirmed but MFL doesn’t show yet can’t be read here, so it isn’t in any total.'), ahead ? h('p', { class: 'mk-dim' }, `A trade after the deadline counts here in ${season + money}, players and traded salary alike${money ? '' : ', until contracts roll over'}. The league is still settling that season.`) : null]; };

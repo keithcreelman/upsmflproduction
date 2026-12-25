@@ -12,8 +12,8 @@ const league = (deadline) => ({ season: 2026, snapshotDate: '2026-12-01', calend
 
 test('the example: highest-paid active player who can be traded now, the earliest pick, and the most traded salary allowed', () => {
   const open = sampleTrade(league('2026-12-15'), [A, B]); assert.deepEqual(open.gives[A], { players: { 11: B }, picks: { 'f2027-2-0002': B }, salary: { [B]: 30000 } }); assert.deepEqual(open.gives[B], { players: { 21: A }, picks: {}, salary: {} }, 'a tie goes to the lower player number');
-  // after the deadline a contract that ends this season can't move, and traded salary is half of next season's: half of $43,000 in whole thousands
-  const shut = sampleTrade(league('2026-11-25'), [A, B]); assert.deepEqual(shut.gives[A], { players: { 12: B }, picks: { 'f2027-2-0002': B }, salary: { [B]: 21000 } });
+  // after the deadline a contract that ends this season can't move, and traded salary is half of this season's $41,000 in whole thousands, because the trade counts this season
+  const shut = sampleTrade(league('2026-11-25'), [A, B]); assert.deepEqual(shut.gives[A], { players: { 12: B }, picks: { 'f2027-2-0002': B }, salary: { [B]: 20000 } });
   const ring = sampleTrade(league('2026-12-15'), [A, B, C]); assert.deepEqual([ring.gives[A].players, ring.gives[B].players, ring.gives[C].players], [{ 11: B }, { 21: C }, { 31: A }]);
   assert.equal(sampleTrade({ ...league('2026-12-15'), contracts: { rows: [row('11', A, 60000, 1)] } }, [A, B]), null, 'no example is better than a half-made one');
 });

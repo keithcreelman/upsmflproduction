@@ -6,13 +6,13 @@ import { newDraft, put, putSalary, putExtension, salaryLimit, tradeWindow, legs,
 import { heldPicks } from './trade_math.js';
 
 export function sampleTrade(snapshot, teams) {
-  const { ahead } = tradeWindow(snapshot), rows = snapshot.contracts?.rows ?? [], next = snapshot.season + 1;
+  const { ahead, money } = tradeWindow(snapshot), rows = snapshot.contracts?.rows ?? [], next = snapshot.season + 1;
   const best = (t) => rows.filter((r) => r.franchiseId === t && r.rosterStatus === 'ROSTER' && Number.isFinite(r.currentSalary) && (!ahead || r.remainingYears > 1)).sort((a, b) => b.currentSalary - a.currentSalary || a.playerId.localeCompare(b.playerId))[0];
   const chosen = teams.map(best); if (chosen.some((r) => !r)) return null;
   let d = newDraft(teams);
   // in a ring: the first sends to the second, the second to the third, the last back to the first
   teams.forEach((t, i) => { d = put(d, t, 'players', chosen[i].playerId, teams[(i + 1) % teams.length]); });
-  const pick = heldPicks(snapshot, teams[0])?.find((p) => Number(p.slice(1).split('-')[0]) <= next), most = salaryLimit(snapshot, [chosen[0].playerId], ahead);
+  const pick = heldPicks(snapshot, teams[0])?.find((p) => Number(p.slice(1).split('-')[0]) <= next), most = salaryLimit(snapshot, [chosen[0].playerId], money);
   if (pick) d = put(d, teams[0], 'picks', pick, teams[1]);
   return most ? putSalary(d, teams[0], teams[1], most) : d;
 }

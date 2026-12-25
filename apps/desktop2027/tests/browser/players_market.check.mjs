@@ -143,7 +143,7 @@ test('Trades, first-come adds and profile actions with a league that answers',{s
    assert.equal(await panel.getByRole('button',{name:/^(Accept|Counter|Reject) offer from /}).count(),3);assert.equal(await panel.getByRole('button',{name:/^Cancel offer to /}).count(),1);await clean();
    // a counter starts as their offer
    await panel.getByRole('button',{name:/^Counter offer from/}).click();await panel.getByRole('heading',{name:/^Your counter to/}).waitFor();assert.match(await panel.innerText(),/1 part of their offer couldn’t be put in here/);
-   assert.equal(await panel.locator('#trade-theirs-salary').inputValue(),'2000');assert.ok(await panel.locator('#trade-partner').isDisabled());await clean();await press('Stop this counter');
+   assert.equal(await panel.locator('#trade-theirs-salary').inputValue(),'$2,000');assert.ok(await panel.locator('#trade-partner').isDisabled());await clean();await press('Stop this counter');
    // the builder: a player, a pick and salary each way, and what it does to both teams
    await panel.locator('#trade-partner').selectOption(OTHER);await panel.locator('#trade-mine').selectOption(mine[0]);await panel.locator('#trade-theirs').selectOption(theirs[0]);await panel.locator('#trade-theirs-pick').selectOption({index:1});
    assert.equal(await panel.locator('.market-trade-table > li').count(),3);assert.equal(await panel.locator('#trade-mine optgroup').count()>3,true,'players are grouped by position');

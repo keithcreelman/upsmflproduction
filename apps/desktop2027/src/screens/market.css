@@ -116,6 +116,7 @@
 .market-trade-effect h4,.market-offers h4 { margin:0 0 var(--ups-space-3); font-size:var(--ups-size-body); }
 .market-trade-effect p { margin:var(--ups-space-3) 0 0; font-size:var(--ups-size-small); }
 .market-real .market-trade-sums .id0 { --idw:13ch; }
+@media (width >= 1200px) { .market-real .market-looks.is-2 .market-trade-sums .id0 { --idw:26ch; } }
 .market-real .market-trade-sums :is(th,td) { padding-inline:var(--ups-space-2); }
 .market-trade-content > .market-bid-note { margin-block:var(--ups-space-5) 0; }
 .market-trade-content > .fo-controls { align-items:center; margin-bottom:0; }
@@ -318,6 +319,10 @@ p.mk-bad { margin:0; font-size:var(--ups-size-small); font-weight:var(--ups-weig
 .market-trade-effect .market-look h4 { margin:0 0 var(--ups-space-2); }
 .market-trade-effect p.mk-dim { margin:var(--ups-space-2) 0 0; font-size:var(--ups-size-caption); }
 .market-real .market-trade-sums { width:100%; }
+.market-real .market-trade-sums .id0 { white-space:normal; font-weight:var(--ups-weight-regular); }
+.market-real .market-trade-sums .mk-sum > * { border-top:var(--ups-border-width-hairline) solid var(--ups-color-text-secondary); font-weight:var(--ups-weight-bold); }
+.mk-passed { font-size:var(--ups-size-small); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); padding-block:var(--ups-space-3); }
+.mk-passed summary { cursor:pointer; min-height:var(--ups-density-control-height); align-content:center; }
 .market-real .market-look .dt-wrap,.market-real .market-look .dt-scroll { max-width:100%; }
 .mk-sendgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,44ch),1fr)); gap:var(--ups-space-5) var(--ups-space-8); align-items:start; }
 .market-trade-send { border-top:var(--ups-border-width-emphasis) solid var(--ups-color-border-strong); padding-top:var(--ups-space-4); }

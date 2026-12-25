@@ -7,7 +7,7 @@ import { stillHeld } from '../../data/trade_views.js';
 import { liveRead } from '../kit/act.js';
 import { toggles } from '../player/browse.js';
 import { SECTION, viewHref, tradeAddress, readOffer, counterDraft, isOnList, isThreeOnList } from './trade_math.js';
-import { blank, currentDraft, keepDraft } from './trade_drafts.js';
+import { blank, currentDraft, keepDraft, park } from './trade_drafts.js';
 import { readShared } from './trade_sample.js';
 import { Builder } from './trade_builder.js';
 import { Offers } from './trade_offers.js';
@@ -40,13 +40,19 @@ export function MarketTrades(snapshot, me) {
   const set = (next, focus, { quiet = false, gone: left = [] } = {}) => { draft = keepDraft(me, next); if (quiet) return; gone = left; draw(focus); };
   function draw(focus) {
     views.set(view); aside.replaceChildren(); const x = { snapshot, index, me, words, aside };
-    host.replaceChildren(...(view === 'offers' ? Offers({ ...x, onCounter }) : view === 'block' ? Block({ ...x, wanted: fresh ? asked.playerId : null }) : view === 'history' ? History(x)
+    host.replaceChildren(...(view === 'offers' ? Offers({ ...x, onCounter, onRemake }) : view === 'block' ? Block({ ...x, wanted: fresh ? asked.playerId : null }) : view === 'history' ? History(x)
       : Builder({ ...x, others, draft, shared, leave, gone: shared ? lost : gone, set, reset: () => set(blank(me, draft.teams[1]), '#trade-partner'), onDone })));
     if (focus) host.querySelector(focus)?.focus();
   }
   function onCounter(offer) {
+    park(me, snapshot, draft);
     const { mine, theirs, left } = counterDraft(offer), first = fromSides(me, offer.team, { mine, theirs });
     draft = keepDraft(me, { ...first, first, left, counterOf: offer.id }); gone = []; show('builder', '#trade-counter');
+  }
+  /** An offer the deadline ended, as a new draft of this owner's own: never the old offer again, and only with what each team still has. */
+  function onRemake(offer) {
+    park(me, snapshot, draft); const { mine, theirs, left } = counterDraft(offer), held = stillHeld(snapshot, fromSides(me, offer.team, { mine, theirs, who: draft.who }));
+    draft = keepDraft(me, { ...held.draft, left }); gone = held.gone; show('builder', '#trade-partner');
   }
   /** After a send: an offer that is now on the league's list is finished here, so it can't be sent twice by mistake. */
   async function onDone() {

@@ -12,6 +12,7 @@ import { contractOf } from '../player/parts.js';
 import { POSITIONS, dateLabel, timeLabel, plural } from '../../format/index.js';
 import { pickLabel } from '../standings/transactions_verified.js';
 import { blockKey, LOOKING_FOR_MOST, NOTE_MOST } from '../../live/market_actions.js';
+import { tradeWindow } from '../../data/trade_core.js';
 import { mostFirst } from '../../live/lineup_core.js';
 import { heldPicks, tradeHref } from './trade_math.js';
 import { playerOptions } from './options.js';
@@ -23,6 +24,7 @@ const copy = (r) => ({ players: [...r.players], picks: [...r.picks], lookingFor:
 
 /** x: { snapshot, index, me, words, wanted }. wanted: a player of this team to start with on the list. */
 export function Block(x) {
+  const { state } = tradeWindow(x.snapshot); x = { ...x, ask: state === 'closed' || state === 'unknown' ? 'Plan a trade' : 'Propose trade' };   // while trading is closed the button only opens a planning draft
   const host = h('div', { class: 'market-block' }), title = h('h3', { id: 'trade-block', tabindex: '-1' }, 'Trade block');
   const load = async (force) => {
     if (!host.childNodes.length || force) host.replaceChildren(StatePanel({ kind: 'loading', title: 'Reading the trade block…' }));
@@ -33,12 +35,12 @@ export function Block(x) {
   load(false); return [title, host];
 }
 
-function Everyone({ snapshot, index, me, words }, { teams, notesRead }, read) {
+function Everyone({ index, me, words, ask }, { teams, notesRead }, read) {
   let pos = 'all'; const host = h('div', { class: 'market-block-teams' }), others = teams.filter((t) => t.team !== me).sort((a, b) => mostFirst(a.at, b.at)), listed = others.flatMap((t) => t.players.map((id) => ({ id, team: t.team })));
   const count = h('p', { role: 'status', class: 'muted' }), found = POSITIONS.filter((p) => listed.some((r) => index.byId.get(r.id)?.pos === p));
   const table = (t, rows) => DataTable({ caption: 'Players on this team’s trade block', tableClass: 'market-block-table', rows, columns: [
     { key: 'name', label: 'Player', id0: true, render: (r) => words.item(`p${r.id}`, { pay: false }) },
-    { key: 'go', label: 'Trade', render: (r) => (r.here ? h('a', { class: 'ubtn sm', href: tradeHref(t.team, r.id), 'aria-label': `Propose trade for ${words.who(r.id)}` }, 'Propose trade') : none('No longer on this team')) },
+    { key: 'go', label: 'Trade', render: (r) => (r.here ? h('a', { class: 'ubtn sm', href: tradeHref(t.team, r.id), 'aria-label': `${ask} for ${words.who(r.id)}` }, ask) : none('No longer on this team')) },
     { key: 'pay', label: String(index.season), num: true, render: (r) => (r.p?.contract ? Money({ value: r.p.contract.currentSalary }) : Money({ value: null })) }, { key: 'contract', label: 'Contract', render: (r) => (r.p ? contractOf(r.p) : null) },
     { key: 'ppg', label: 'Points a game', num: true, render: (r) => (r.p?.ppg != null ? r.p.ppg.toFixed(1) : none('No score')) }, { key: 'note', label: 'Owner’s note', render: (r) => (t.notes[r.id] ? h('span', { class: 'market-block-note' }, t.notes[r.id]) : none(notesRead ? 'None' : 'Not read')) }] });
   function draw() {
