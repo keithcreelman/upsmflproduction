@@ -49,7 +49,7 @@ export function Builder({ snapshot, index, me, others, draft, gone, words, set, 
     const bad = list.filter((c) => c.state === 'stop' || c.state === 'wait'), open = list.filter((c) => c.state === 'unknown'), none = isEmpty(d), can = !none && !bad.length && !open.length && canStart(me);
     return h('div', { class: 'mk-two' }, h('section', null, Head('Lifecycle'), h('div', { class: 'mk-steps' }, Step('Hypothetical · this screen only', !own || !isKept(me)), Step('Saved draft · this browser', own && isKept(me)), Step('Submitted offer · MFL holds it'))),
       h('section', null, Head('Eligibility (checked separately)'), h('div', { class: 'mk-steps' }, Step('Can be sent', can), Step('Can’t be submitted now', !none && bad.length > 0, 'stop')),
-        h('p', { class: 'mk-dim' }, none ? 'Nothing to check yet.' : bad.length ? [...new Set(bad.map((c) => (c.id === 'window' ? 'Trading is closed.' : c.id === 'cap' ? `${c.text.split('. ')[0]}.` : c.text)))].slice(0, 3).join(' ') : open.length ? `${plural(open.length, 'thing')} can’t be checked here. The league checks them when you review.` : 'Nothing here breaks a rule.')));
+        h('p', { class: 'mk-dim' }, none ? 'Nothing to check yet.' : bad.length ? [...new Set(bad.map((c) => (c.id === 'window' ? 'Trading is closed.' : c.id === 'cap' ? `${c.text.split('. ')[0]}.` : c.text)))].slice(0, 3).join(' ') : open.some((c) => c.unread) ? 'It can’t be reviewed until this is confirmed. The reason is under Can it be sent?' : open.length ? `${plural(open.length, 'thing')} can’t be checked here. The league checks them when you review.` : 'Nothing here breaks a rule.')));
   }
 
   // ---------- what each team sends ----------

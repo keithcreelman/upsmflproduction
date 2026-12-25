@@ -3,9 +3,8 @@
 import { h } from '../../lib/dom.js';
 import { DataTable } from '../table/table.js';
 import { Money } from '../money/money.js';
-import { rosterLimit } from '../../data/roster_limit.js';
 import { NEXT_SEASON_LEAVES_OUT } from '../../data/cap_room.js';
-import { effects, overWords, mustAccept, noRosterLimit, tradeWindow, legs, extensionOf, giverOf, THREE_YEAR_LIMIT } from '../../data/trade_core.js';
+import { effects, overWords, mustAccept, rosterRule, tradeWindow, legs, extensionOf, giverOf, THREE_YEAR_LIMIT } from '../../data/trade_core.js';
 import { tradeLedger, openDrops } from '../../data/trade_ledger.js';
 import { lineupBefore, laterYears } from '../../data/trade_views.js';
 import { bioOf, payFacts, PER_THOUSAND } from '../../data/player_stats.js';
@@ -97,7 +96,7 @@ const CHARGES = { 'Cut Penalty': 'Cut penalties', 'Traded Salary': 'Salary trade
 const LINES = { limit: 'Cap limit', active: 'Active roster salaries', ir: 'Injured reserve', taxi: 'Taxi squad', charges: 'Charges and credits on MFL', unposted: 'Confirmed, not on MFL yet', roomBefore: 'Cap room now', sent: 'Sends', received: 'Gets', cash: 'Traded salary', roomAfter: 'Cap room after' };
 /** Each team's cap room as a column to add up, before and after, then roster spots and the two contract limits. through: the last season to show. */
 export function Seasons({ snapshot, draft, through = null }) {
-  const window = tradeWindow(snapshot), all = effects(snapshot, draft, window), sums = tradeLedger(snapshot, draft, window), most = rosterLimit(snapshot), off = noRosterLimit(window, most), { season } = snapshot;
+  const window = tradeWindow(snapshot), all = effects(snapshot, draft, window), sums = tradeLedger(snapshot, draft, window), { most, off, may } = rosterRule(snapshot, window), { season } = snapshot;
   const cash = legs(draft).some((l) => l.salary);
   return cards(draft, (t) => {
     const { years: every, why, over, cap, roster, limits } = all[t], years = every.filter((y) => !through || y.year <= through), past = most.limit === null || off ? 0 : roster.after - most.limit;
@@ -108,14 +107,15 @@ export function Seasons({ snapshot, draft, through = null }) {
       if (room(key)) return v < 0 ? h('span', { class: 'num money mk-bad' }, `−${moneyExact(-v)}`) : Money({ value: v }); return h('span', { class: 'num money' }, `${v < 0 ? '−' : key !== 'limit' && v > 0 ? '+' : ''}${moneyExact(Math.abs(v))}`); };
     const under = { ir: `Half counts in ${season}, all of it after`, taxi: first.taxi === null ? 'Never counts' : first.taxi ? `${moneyExact(first.taxi)} in salary, none of it counts` : 'Never counts', roomBefore: 'On MFL’s numbers, without the row above' };
     const label = (key) => { const name = key.startsWith('charge:') ? CHARGES[key.slice(7)] : LINES[key], strong = room(key); return [strong ? h('strong', null, name) : name, under[key] ? Dim(under[key]) : null]; };
+    const loaded = (x) => `${x.blanks.length ? 'at most ' : ''}${x.loaded + x.blanks.length}`, holds = loaded(limits.before) !== loaded(limits.after) || limits.after.blanks.length || limits.after.loaded > LIMITS.loaded ? `Loaded contracts: ${loaded(limits.before)} now, ${loaded(limits.after)} after, limit ${LIMITS.loaded}.` : null;
     const limit = (name, key, top) => (limits && (limits.before[key] !== limits.after[key] || limits.after[key] > top) ? `${name}: ${limits.before[key]} now, ${limits.after[key]} after, limit ${top}.` : null);
     const pay = (v) => (v === null ? 'not known' : moneyExact(v));
     return [broken ? h('p', { class: 'mk-bad' }, 'The parts of this team’s cap don’t add up to its room, so they aren’t shown.')
       : DataTable({ caption: `Cap room for ${nameOf(t)}, before and after`, tableClass: 'market-trade-sums', rowClass: (r) => (room(r.key) ? 'mk-sum' : null), rows: keys.map((key) => ({ key })), columns: [{ key: 'label', label: 'By season', id0: true, render: (r) => label(r.key) }, ...seasons.map((s) => ({ key: `y${s.year}`, label: String(s.year), num: true, render: (r) => cell(s, r.key) }))] }),
       over ? h('p', { class: mustAccept(over) ? 'mk-bad' : 'mk-dim' }, `Over the ${cap.year} cap by ${moneyExact(over.amount)}. ${overWords(over, t === draft.teams[0])}`) : null, why ? h('p', { class: 'mk-dim' }, why) : null,
-      h('p', { class: 'mk-dim' }, `Salary that counts, now and after: ${years.map((y) => `${pay(y.before)} and ${pay(y.after)} in ${y.year}`).join('; ')}.`),
-      h('p', { class: 'mk-dim' }, `Active roster: ${roster.before} now, ${roster.after} after, ${off ? `limit ${most.hold}, which doesn’t apply in the off-season` : most.limit === null ? 'limit not confirmed' : `limit ${most.limit}`}.${past > 0 ? ` That’s ${past} too many, so someone else would have to go.` : ''}`),
-      [limit('Loaded contracts', 'loaded', LIMITS.loaded), limit('Three-year contracts', 'three', THREE_YEAR_LIMIT)].filter(Boolean).map((x) => h('p', { class: 'mk-dim' }, x))];
+      h('p', { class: 'mk-dim' }, `Salary that counts, now and after: ${years.map((y) => `${pay(y.before)} and ${pay(y.after)} in ${y.year}`).join('; ')}.` + (limits.before.blanks.length || limits.after.blanks.length ? ' A contract that can’t be read isn’t in these.' : '')),
+      h('p', { class: 'mk-dim' }, `Active roster: ${roster.before} now, ${roster.after} after, ${off ? `limit ${most.hold}, which doesn’t apply in the off-season` : most.limit === null ? 'limit not confirmed' : `limit ${most.limit}${may ? ', which may apply during the Free Agent Auction' : ''}`}.${past > 0 && !may ? ` That’s ${past} too many, so someone else would have to go.` : ''}`),
+      [holds, limit('Three-year contracts', 'three', THREE_YEAR_LIMIT)].filter(Boolean).map((x) => h('p', { class: 'mk-dim' }, x))];
   });
 }
 /** What the figures under "Before and after" leave out, said once for every team. */
