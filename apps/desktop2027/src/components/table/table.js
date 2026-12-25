@@ -67,7 +67,7 @@ export function DataTable({ caption, region, columns, rows, sort, onSort, mineKe
         // Where columns can give way to fit, every cell stands on its own, so hiding a column hides it here too.
         const fits=start>0&&columns.some(c=>c.fit),span=start>0?(fits?1:start):columns.length;
         const summaries=start>0 ? columns.slice(span).map((c,i)=>span+i<start?h('td',{'data-column':c.key}):h('td',{class:cellClass(c)+' dt-group-total','data-column':c.key},grouping.summary(c,members))) : [];
-        table.append(h('tbody', null, h('tr', {class:'dt-group'}, h('th', {scope:'rowgroup',colspan:span>1?span:null,class:fits?'is-free':null}, group, ' · ', members.length, ' ', button), summaries),
+        table.append(h('tbody', null, h('tr', {class:'dt-group'}, h('th', {scope:'rowgroup',colspan:span>1?span:null,class:fits?'is-free':null}, group, ' · ', members.length, ' ', grouping.note?.(group) ?? null, button), summaries),
           expanded ? members.map(rowNode) : []));
       }
     } else table.append(h('tbody', null, ordered.map(rowNode)));
