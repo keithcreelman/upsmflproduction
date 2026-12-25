@@ -1,44 +1,64 @@
 // Your path across the playoff weeks, and My Stakes: games left, where you can finish, picks, prizes and other teams' games that matter to you.
 import {h} from '../../../lib/dom.js';
-import {SIDES} from '../../../data/playoffs_rules.js';
-import {pathOf,sideOf,seedText,slotOf,against,gamesOf,inGame,possiblePlaces,firstRoundPlaces,ifResult,currentHolder,picksHeld,gamesToWatch,prizesFor,weeklyHighs,ranksOf,draftRows} from './model.js';
-import {Mark,Section,Note,nameOf,isYou,f1,money,ord,gameName,placesText,ranksText,rankName,scoreText,NOT_SAVED} from './words.js';
+import {PICKS,SIDES} from '../../../data/playoffs_rules.js';
+import {isFinal} from '../../league/season_model.js';
+import {pathOf,sideOf,seedText,slotOf,against,gamesOf,inGame,possiblePlaces,firstRoundPlaces,ifResult,currentHolder,picksHeld,gamesToWatch,prizesFor,weeklyHighs,ranksOf,draftRows,pickLabel} from './model.js';
+import {standsToday} from './if_today.js';
+import {Mark,Section,Note,nameOf,isYou,f1,money,gameName,placesText,ranksText,rankName,scoreText,NOT_SAVED} from './words.js';
 const finalOf=side=>big(side.key),big=key=>key==='championship'?'championship game':'Hawktuah Bowl final';
-const finished=t=>(/^\d/.test(t)?'Finished ':'')+t;
+const finished=t=>(/^\d\w+$/.test(t)?'Finished ':'')+t;
 const RANKS={final:[1,2],third:[3,4],placement:[5,6]};
+/** Pick places written as the league writes them, for a game that sets them. */
+const picksOf=(side,g)=>PICKS[side.key][g.id]?.map(n=>pickLabel(n));
 function headline(view,side){
  const me=view.me,all=gamesOf(side).filter(g=>inGame(g,me)),last=['final','third','placement'].map(k=>side.games?.[k]).find(g=>inGame(g,me));
- if(side.list)return 'Outside the playoffs';
+ if(view.today)return standsToday(view.today,me);
  if(last?.status==='final')return last.tied?'Tied in the '+gameName(last).replace(/^C/,'c'):finished(rankName(side.key,RANKS[last.id][last.winner===me?0:1]));
- if(!view.current)return 'Season over';
- const g=all.find(g=>g.week===view.week)??all.find(g=>!g.winner);
- if(g?.status==='live'){const a=slotOf(g,me).points,b=against(g,me).points,where={placement:'for 5th place',third:'for 3rd place',final:side.key==='championship'?'for the title':'in the final'}[g.id]??(['g1','g2'].includes(g.id)?'in Round 1':'in the semifinal');
+ if(!view.current||side.list)return 'Season over';
+ const g=all.find(g=>g.week===view.week)??all.find(g=>!g.winner),top=side.key==='championship'?'the title':'pick 1.01';
+ if(g?.status==='live'){const a=slotOf(g,me).points,b=against(g,me).points,where={placement:'for 5th place',third:'for 3rd place',final:'for '+top}[g.id]??(['g1','g2'].includes(g.id)?'in Round 1':'in the semifinal');
   return a==null||b==null?'Playing '+where:(a>b?'Leading ':a<b?'Trailing ':'Level ')+where;}
  if(!g||(g.week>view.week&&side.byes.includes(me)&&view.week===view.weeks[0]))return side.byes.includes(me)?'On a bye':'Waiting on this week';
- return {placement:'Playing for 5th place',third:'Playing for 3rd place',final:side.key==='championship'?'Playing for the title':'Playing for the Hawktuah Bowl'}[g.id]??(['g1','g2'].includes(g.id)?'In Round 1':side.key==='championship'?'Two wins from the title':'Two wins from the Hawktuah Bowl');
+ return {placement:()=>'Playing for pick '+picksOf(side,g)[0],third:()=>'Playing for 3rd place',final:()=>'Playing for '+top}[g.id]?.()??(['g1','g2'].includes(g.id)?'Playing Round 1':'Two wins from '+top);
 }
+const lead=(good,...text)=>h('span',{class:good===null?null:good?'gd-up':'gd-down'},text);
 function Step(view,side,step,i){
  const me=view.me,{week,game:g}=step,name=side.list?'':g?gameName(g):['Round 1','Round 2','Finals'][i],box=(title,line,more='')=>h('li',{class:('po-step '+more).trim()},h('span',{class:'po-week'},'Week '+week+(name?' · '+name:'')),h('b',null,title),line?h('small',null,line):null);
+ const onNow=view.current&&week===view.week?'is-now':'',to=won=>won?big(side.key):'3rd-place game';
  if(g){
-  const o=against(g,me),vs=o.id?nameOf(view,o.id):o.text.toLowerCase(),now=view.current&&week===view.week?'is-now':'';
-  if(g.status==='final')return box([g.tied?'Tied ':g.winner===me?'Won ':'Lost ',scoreText(g,me)],[(g.tied?'With ':g.winner===me?'Beat ':'To ')+vs,g.tied&&g.winner?', '+(g.winner===me?'you go':'they go')+' through as the higher seed':null,g.official==='provisional'?' · provisional':null],g.winner===me?'is-won':'');
-  if(g.status==='live'){const a=slotOf(g,me).points,b=o.points,d=a!=null&&b!=null?Math.round((a-b)*10)/10:null;return box(scoreText(g,me),d===null?'Against '+vs:(d>0?'Leading ':d<0?'Trailing ':'Level with ')+vs+(d?' by '+f1(Math.abs(d)):'')+' · live','is-now');}
-  if(g.status==='noScores')return box('Score not available','Against '+vs,now);
-  return box('vs '+vs,g.status==='wait'?'Set after Week '+(week-1):['g3','g4'].includes(g.id)?'Winner to the '+big(side.key):g.id==='placement'?'For 5th place':g.id==='third'?'For 3rd place':g.id==='final'?'Winner takes '+(side.key==='championship'?'the title':'the bowl'):'Winner to the semifinals',now);
+  const o=against(g,me),vs=o.id?nameOf(view,o.id):o.text.toLowerCase(),p=picksOf(side,g);
+  if(g.status==='proj')return box('vs '+vs,'If it ended today');
+  if(g.status==='final')return box([g.tied?'Tied':lead(g.winner===me,g.winner===me?'Won':'Lost'),' '+scoreText(g,me)],[(g.tied?'With ':g.winner===me?'Beat ':'To ')+vs,g.tied&&g.winner?', '+(g.winner===me?'you go':'they go')+' through as the higher seed':null,g.official==='provisional'?' · provisional':null],g.winner===me?'is-won':'');
+  if(g.status==='live'){const a=slotOf(g,me).points,b=o.points,d=a!=null&&b!=null?Math.round((a-b)*10)/10:null;return box(scoreText(g,me),d===null?'Against '+vs:d?lead(d>0,(d>0?'Leads ':'Trails ')+vs+' by '+f1(Math.abs(d))):'Level with '+vs,'is-now');}
+  if(g.status==='noScores')return box('Score not available','Against '+vs,onNow);
+  return box('vs '+vs,g.status==='wait'?'Set when Week '+(week-1)+' is final':['g3','g4'].includes(g.id)?'Winner to the '+to(true):p&&view.format?.draft?'Winner gets pick '+p[0]+', loser '+p[1]:'Winner to the semifinals',onNow);
  }
- if(step.bye)return box('Bye','Seeds 1 and 2 skip Round 1',view.current&&week===view.week?'is-now':'');
- if(step.feeds)return ['g1','g2'].includes(step.feeds.id)&&i===1?box('Semifinal or 5th-place game','Win Round 1 to reach the semifinals'):['g1','g2'].includes(step.feeds.id)?box('Depends on Week '+(week-1),'The '+big(side.key)+' or the 3rd-place game, after a Round 1 win'):box((side.key==='championship'?'Championship':'Bowl final')+' or 3rd-place game','Win the semifinal to reach the final');
- return box(side.list?'No game':'No bracket game',null,'is-off');
+ if(step.bye)return box('Bye',view.today?'If it ended today':'Seeds 1 and 2 skip Round 1',onNow);
+ if(step.feeds){const first=['g1','g2'].includes(step.feeds.id),next=first&&i===1?semiIfHeld(side,me):null;
+  return first&&i===1?box('Win: semifinal',(next?nameOf(view,next)+', if these scores hold. ':'')+'Lose: 5th-place game'):first?box('Depends on Week '+(week-1),'Final or 3rd-place game after a Round 1 win'):box('Win: '+to(true),'Lose: '+to(false));}
+ const high=view.payouts?.weeklyHigh;return box('No bracket game',view.current&&high&&week<=high.through&&!isFinal(view.snapshot,week)?'The '+money(high.amount)+' weekly high score is still open to all 12 teams':null,'is-off');
 }
-/** The dark band: who you are, where you stand, and the three weeks. */
+/** Who a team would meet in the semifinals if the scores on screen held, or null. */
+function semiIfHeld(side,me){const g=['g3','g4'].map(k=>side.games[k]).find(g=>g.slots.some(x=>x.hint===me));return g?.slots.find(x=>x.id)?.id??null;}
+/** Your own first and every first you hold: where each can land and who holds it, kept apart. A past season says who used it. */
+function FirstPicks(view){
+ const cell=(name,places,line)=>h('div',null,h('dt',null,name),h('dd',null,places),h('dd',{class:'po-sm'},line));
+ if(!view.current){
+  const row=draftRows(view,Infinity).find(r=>r.team===view.me);if(!row)return null;
+  const own=row.usedBy!=null&&row.usedBy===view.meNext;return h('dl',{class:'po-first'},cell('Your '+view.draft.year+' first',placesText(row.places),['Used by '+(own?'you':view.nextTeams?.[row.usedBy]?.name??NOT_SAVED.toLowerCase()),row.player?': '+row.player.name:null]));
+ }
+ const places=firstRoundPlaces(view),holder=currentHolder(view.snapshot,view.me),said=id=>places.get(id).places?placesText(places.get(id).places):'Not known yet';
+ return h('dl',{class:'po-first'},cell('Your '+(view.season+1)+' first',said(view.me),holderWords(view,holder)),picksHeld(view,view.me).filter(p=>p.round===1&&p.original!==view.me).map(p=>cell(nameOf(view,p.original)+'’s first',said(p.original),'You hold it')));
+}
+/** The dark band: who you are, where you stand, the three weeks, and the first-round picks that depend on them. */
 export function PathBand(view){
  const side=sideOf(view,view.me);
  if(!view.me)return h('div',{class:'po-path'},h('div',{class:'po-me'},h('strong',null,'No team that season'),h('p',null,'You didn’t have a team in '+view.season+'.')));
  if(!side)return h('div',{class:'po-path'},h('div',{class:'po-me'},h('span',{class:'po-who'},Mark(view,view.me),nameOf(view,view.me)),h('strong',null,view.sides?'Not in a bracket':'Seeds aren’t set yet'),h('p',null,view.sides?'No playoff game is saved for this team.':'Your path appears once Week '+(view.weeks[0]-1)+' is final.')));
  const seed=seedText(side,view.me);
- const firm=view.current&&!side.list&&possiblePlaces(side).get(view.me).length===1&&firstRoundPlaces(view).get(view.me).state==='provisional';
- return h('div',{class:'po-path'},h('div',{class:'po-me'},h('span',{class:'po-who'},Mark(view,view.me),nameOf(view,view.me)),h('strong',null,headline(view,side)),h('p',null,side.list?view.season+' playoffs':SIDES[side.key].name+(seed?', seed '+seed:'')+(firm?' · provisional':''))),
-  h('ol',{class:'po-steps','aria-label':view.current?'Your path':'Your '+view.season+' playoffs'},pathOf(view,view.me).steps.map((x,i)=>Step(view,side,x,i))));
+ const firm=view.current&&view.sides&&!side.list&&possiblePlaces(side).get(view.me).length===1&&firstRoundPlaces(view).get(view.me).state==='provisional';
+ return h('div',{class:'po-path'},h('div',{class:'po-me'},h('span',{class:'po-who'},Mark(view,view.me),nameOf(view,view.me)),h('strong',null,headline(view,side)),h('p',null,(side.list?'Outside the playoffs':SIDES[side.key].name)+(seed?', '+(view.today?'would be ':'')+'seed '+seed:'')+(firm?' · provisional':''))),
+  h('ol',{class:'po-steps','aria-label':view.current?'Your path':'Your '+view.season+' playoffs'},pathOf(view,view.me).steps.map((x,i)=>Step(view,side,x,i))),FirstPicks(view));
 }
 
 // ---------- My Stakes ----------
@@ -81,10 +101,3 @@ export function MyStakes(view){
  const side=sideOf(view,view.me);if(!view.current||!view.sides||!side)return null;
  return Section({id:'po-stakes',title:'My Stakes',children:h('div',{class:'po-stakes'},gamesLeft(view,side,pathOf(view,view.me)),finish(view,side),prizesBox(view,side),picks(view),watch(view))});
 }
-/** A past season's own first, beside the champion: earned, held, used. */
-export function PastPick(view){
- const row=view.me?draftRows(view,Infinity).find(r=>r.team===view.me):null;if(!row)return null;
- const used=view.nextTeams?.[row.usedBy]?.name??NOT_SAVED;
- return h('p',{class:'po-pastpick'},'Your season earned pick '+placesText(row.places)+' in '+view.draft.year+'. '+(row.usedBy===view.meNext?'You used it':used+' used it')+(row.player?' on '+row.player.name:'')+'.');
-}
-export {ord};

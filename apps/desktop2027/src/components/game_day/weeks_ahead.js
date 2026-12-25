@@ -44,7 +44,7 @@ function Byes(plan,c,name){
   h('p',{class:'gd-soft'},'Players who fill an empty spot come first, then highest season average. Adds is the change to that week’s best lineup, on the same averages. Players with too few games, on MFL’s injury list or off that week are left out. ',h('a',{href:'#/market/free-agents'},'All free agents in Market')));
 }
 /** The last week anyone here is off, when every active player's bye is known. */
-const lastBye=players=>players.every(p=>p.status!=='active'||byeKnown(p))?Math.max(0,...players.map(p=>p.bye??0)):0;
+const lastBye=players=>players.every(p=>p.status!=='active'||byeKnown(p))?Math.max(0,...players.map(p=>p.bye).filter(Number.isFinite)):0;
 /** onSet(week): opens that week's lineup. */
 export function WeeksAhead({model,id,ui,set,lastWeek,size,onSet}){
  const t=model.read?.teams?.find(t=>t.id===id),now=model.read?.week,from=now+1;

@@ -18,7 +18,7 @@ import {currentWeek,lastWeek,isFinal,lineupsOf,fname} from '../league/season_mod
 import {Playoffs} from '../game_day/playoffs/playoffs.js';
 import {teamWeek,Stakes} from '../game_day/matchup.js';
 import {WeekPicker,freshness} from '../game_day/head.js';
-import {weekModel,kickoffText,POSITIONS} from '../game_day/week_model.js';
+import {weekModel,kickoffText,POSITIONS,divisions} from '../game_day/week_model.js';
 import {ScoreBand,PinnedScores,ScoresNotice} from '../game_day/score_band.js';
 import {Lineup} from '../game_day/lineup_table.js';
 import {editing,changesFor} from '../game_day/draft.js';
@@ -45,7 +45,7 @@ let size=null,split=true,alarm=null;
 export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
  const host=h('div',{class:'gd-verified',dataset:{tier:TIERS.verified.id}}),last=lastWeek(snapshot),week=Math.min(Math.max(1,state.week??currentWeek(snapshot)),last),final=isFinal(snapshot,week);
  if(size===null){const w=globalThis.innerWidth??1440;size=sizeOf(w);split=w>=splitAt;}
- const needs=area==='Playoffs'?([['games',{week:currentWeek(snapshot)}]]):[...(final?[]:[['rosters',{}],['games',{week}]]),...(area==='Scoreboard'?[['league',{}]]:area==='My Matchups'||!final?[['nflGames',{}],['allowed',{}],...(final?[]:[['gameNotes',{week}]])]:[]),...(area==='My Matchups'||area==='Lineup'&&!final?[['nflBoard',{week}]]:[])];
+ const needs=area==='Playoffs'?[['games',{week:currentWeek(snapshot)}],...(snapshot.seeds?[]:[['league',{}]])]:[...(final?[]:[['rosters',{}],['games',{week}]]),...(area==='Scoreboard'?[['league',{}]]:area==='My Matchups'||!final?[['nflGames',{}],['allowed',{}],...(final?[]:[['gameNotes',{week}]])]:[]),...(area==='My Matchups'||area==='Lineup'&&!final?[['nflBoard',{week}]]:[])];
  const loaded=()=>needs.map(([n,a])=>read(n,a)?.data??null);
  function draw(focus=null){
   if(alarm)clearTimeout(alarm);
@@ -77,8 +77,9 @@ export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
  const bios=ids=>{const need=['playerBios',{ids:[...ids].sort((a,b)=>a-b).slice(0,80).join(',')}];if(ids.length)askFor([need]);const got=ids.length?answered(...need)?.data?.players??null:null;return x=>bioOf(got?.[x]??null);};
  const answered=(n,a)=>extra.get(keyOf(n,a))??(extra.has(keyOf(n,a))?read(n,a):null);
  function view(){
-  const open=w=>set({week:w,later:null,opponent:null,open:null},'gd-week'),told=m=>head?.show({picker:area==='Lineup'||area==='Playoffs'?null:{snapshot,week,last,onWeek:open},fresh:freshness({snapshot,model:m,area})});
-  if(area==='Playoffs'){told(null);return [Playoffs(snapshot,id,{games:read('games',{week:currentWeek(snapshot)})?.data??null}),About(null)];}
+  const open=w=>set({week:w,later:null,opponent:null,open:null},'gd-week'),told=m=>head?.show({picker:area==='Lineup'?null:{snapshot,week,last,onWeek:open},fresh:freshness({snapshot,model:m,area})});
+  if(area==='Playoffs'){const league=divisions(snapshot,read('league')?.data??null);
+   return [Playoffs(snapshot,id,{games:read('games',{week:currentWeek(snapshot)})?.data??null,divisions:league?Object.fromEntries(league.flatMap(d=>d.ids.map(x=>[x,d.name]))):null,head}),About(null)];}
   const rosters=read('rosters'),games=read('games',{week}),board=read('nflBoard',{week}),model=weekModel({snapshot,week,rosters:rosters?.data??null,games:games?.data??null,board:board?.data??null}),mine=teamWeek(snapshot,id,week),me=model.team(id);
   const opponents=model.opponents(id),opponent=opponents.includes(state.opponent)?state.opponent:opponents[0]??null,facts={allowed:read('allowed')?.data??null,notes:read('gameNotes',{week})?.data??null};
   const redraw=focus=>draw(focus);told(model);

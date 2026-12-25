@@ -15,8 +15,8 @@ const startersIn=(model,id,codes)=>{const t=model.team(id);return (t?.starterIds
 const asOf=at=>at===null?'an earlier score, time not known':'as of '+etClock(at);
 /** Whose starters are in a game, counted: "2 mine · 1" and the opponent's mark. Yours are named for a screen reader; their points are in the box score. */
 function Who_(model,ids,codes){
- if(model.final)return null;const [mine,...others]=ids.map(id=>({id,list:startersIn(model,id,codes)}));
- return h('small',{class:'gd-nfl-who'},h('span',{title:mine?.list.map(p=>p.name).join(', ')||null},(mine?.list.length??0)+' mine',mine?.list.length?h('span',{class:'sr-only'},': '+mine.list.map(p=>p.name).join(', ')):null),others.map(o=>[' · '+o.list.length+' ',Mark(o.id)]));
+ const [mine,...others]=ids.map(id=>({id,list:startersIn(model,id,codes)}));if(model.final||!mine)return null;
+ return h('small',{class:'gd-nfl-who'},h('span',{title:mine.list.map(p=>p.name).join(', ')||null},mine.list.length+' mine',mine.list.length?h('span',{class:'sr-only'},': '+mine.list.map(p=>p.name).join(', ')):null),others.map(o=>[' · '+o.list.length+' ',Mark(o.id)]));
 }
 /** ids: your team, then the opponent. board: the ESPN read. results: the NFL schedule read, for a final score when ESPN isn't here. */
 export function NflGames({model,ids,board=null,results=null,all,onAll}){

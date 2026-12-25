@@ -25,6 +25,8 @@ export function Compare(model,id,other){
    any?h('tbody',null,h('tr',{class:'gd-group-row'},h('th',{scope:'colgroup',colspan:3},'Points per start, by position')),POSITIONS.map((pos,p)=>line(pos,(t,i)=>avg[i][p]===null?null:one(avg[i][p])))):null),
   past.length?h('p',{class:'gd-foot'},'Met this season: ',past.map((g,i)=>[i?'; ':null,'Week '+g.week+', '+fname(id)+' '+({W:'won',L:'lost',T:'tied'}[resultOf(g,id)])+' '+one(pointsOf(g,id))+' to '+one(pointsOf(g,other))]),'.'):null);
 }
+/** What these players scored together. By the time a swap is shown, a player without a score is known to have had no game, so he adds nothing. */
+const scored=list=>[...list].map(p=>p.points).filter(Number.isFinite).reduce((n,x)=>n+x,0);
 /** The best lineup a finished week allowed, from that week's own roster and rules. When that can't be known, it says why.
  *  A player without a score may have been on a bye, and the recorded week doesn't say which NFL team he was on then, so that_week.js works it out.
  *  answered(name, args): what a read brought back, null while it is out.   ask(needs): asks for reads once. Only the players the answer depends on are asked about. */
@@ -38,7 +40,7 @@ export function Hindsight(model,id,{answered=()=>null,ask=null}={}){
  const games=model.opponents(id).map(o=>{const x=model.team(o)?.points;if(x==null)return null;const w=v=>['L','T','W'][Math.sign(round(v-x))+1],was=w(t.points??r.actual.total),now=w(r.best.total);return h('li',null,h('span',null,'vs '+fname(o)),h('b',null,was===now?was+' either way':was+' becomes '+now));}).filter(Boolean);
  return Section({id:'hindsight',title:'Best lineup, in hindsight'},h('p',{class:'gd-foot'},'Uses final scores. Nobody could know this before kickoff.'),
   h('p',{class:'gd-hind'},h('b',null,one(r.actual.total)),' scored ',h('b',null,one(r.best.total)),' best possible',r.left===null?null:[' ',h('b',null,signed(r.left)),' left on the bench']),
-  r.start.length||r.sit.length?h('ul',{class:'gd-swaps'},swaps(r.start.map(line),r.sit.map(line)).map(c=>h('li',null,h('span',null,c.in.length?named(c.in):null,c.in.length&&c.out.length?h('span',{class:'gd-soft'},' for '):c.in.length?h('span',{class:'gd-soft'},' into an empty spot'):null,c.out.length?named(c.out):null,c.in.length?null:h('span',{class:'gd-soft'},' to the bench')),h('b',null,signed(round([...c.in].reduce((n,p)=>n+(p.points??0),0)-c.out.reduce((n,p)=>n+(p.points??0),0))))))):h('p',null,'This was the best lineup available.'),
+  r.start.length||r.sit.length?h('ul',{class:'gd-swaps'},swaps(r.start.map(line),r.sit.map(line)).map(c=>h('li',null,h('span',null,c.in.length?named(c.in):null,c.in.length&&c.out.length?h('span',{class:'gd-soft'},' for '):c.in.length?h('span',{class:'gd-soft'},' into an empty spot'):null,c.out.length?named(c.out):null,c.in.length?null:h('span',{class:'gd-soft'},' to the bench')),h('b',null,signed(round(scored(c.in)-scored(c.out))))))):h('p',null,'This was the best lineup available.'),
   games.length?h('ul',{class:'gd-swaps'},games):null,
   unsettled?h('p',{class:'gd-soft'},unsettled+' The points are the same either way.'):r.empty?h('p',{class:'gd-soft'},plural(r.empty,'spot')+(r.empty===1?' has':' have')+' nobody who could fill '+(r.empty===1?'it':'them')+' that week.'):null,
   r.actual.allowed?null:h('p',{class:'gd-soft'},'The lineup on record doesn’t keep to that season’s position limits. The best lineup here does.'),

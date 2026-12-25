@@ -493,7 +493,7 @@ table.gd-compare:not(.dt) tbody th[scope="row"] { font-size:var(--ups-size-body)
 .gd-window .udlg-f { padding:var(--ups-space-5) calc(var(--ups-space-6) + var(--ups-space-1)); border-top-color:var(--ups-color-border-strong); }
 .gd-window .udlg-f:empty { display:none; }
 .gd-window .ubtn:not(.fo-player) { height:calc(var(--ups-space-9) + var(--ups-space-2)); font-size:calc(var(--ups-size-body) + var(--ups-border-width-hairline)); font-weight:var(--ups-weight-semibold); }
-.udlg-layer:has(.gd-window) > .uscrim { display:grid; align-items:center; justify-items:center; }
+.udlg-layer:has(.gd-window) > .uscrim { display:grid; grid-template-columns:minmax(0,1fr); align-items:center; justify-items:center; }
 .gd-dialog { font-variant-numeric:tabular-nums; }
 .gd-dialog :is(p,ul,h3,h4) { margin:0; padding:0; }
 .gd-dialog ul { list-style:none; }

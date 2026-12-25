@@ -18,8 +18,10 @@ export function Mark(view,id,slot='accountMark'){
  return h('span',{class:'po-mark','aria-hidden':'true'},Identity({franchise:same??{id:null,name},slot}));
 }
 export const isYou=(view,id)=>id!=null&&id===view.me;
-export const You=()=>h('span',{class:'po-you'},'You');
-export const Team=(view,id)=>h('span',{class:'po-team'},Mark(view,id),h('span',null,nameOf(view,id),isYou(view,id)?[' ',You()]:null));
+/** Said after a name on a highlighted row; the highlight says it on screen. */
+export const Yours=()=>h('span',{class:'sr-only'},' (you)');
+export const You=()=>h('b',null,'You');
+export const Team=(view,id)=>h('span',{class:'po-team'},Mark(view,id),h('span',null,nameOf(view,id),isYou(view,id)?Yours():null));
 const joined=(list,one)=>list.length===1?one(list[0]):list.length===2?one(list[0])+' or '+one(list[1]):list.at(-1)-list[0]===list.length-1?one(list[0])+' to '+one(list.at(-1)):list.slice(0,-1).map(one).join(', ')+' or '+one(list.at(-1));
 export const placesText=(places,round=1)=>places?joined(places,n=>pickLabel(n,round)):'Not known yet';
 const RESULT={championship:{1:'UPS champion',2:'Runner-up'},hawktuah:{1:'Hawktuah Bowl winner',2:'Hawktuah Bowl runner-up'}};
@@ -30,7 +32,7 @@ export const gameName=g=>g.id==='final'?SIDES[g.side].final:{g1:'Round 1',g2:'Ro
 export function statusText(view,g){
  if(g.status==='final')return g.official==='official'?'Official':'Provisional';
  if(g.status==='wait')return 'Set after Week '+(g.week-1);
- return {live:'Live',noScores:'Scores not available',set:'Not started'}[g.status];
+ return {proj:'If it ended today',live:'Live',noScores:g.week===view.week?'In progress':'Scores not available',set:'Not started'}[g.status];
 }
 export const Status=(view,g)=>h('span',{class:'po-status po-is-'+(g.status==='final'?g.official:g.status)},statusText(view,g));
 /** One line when every finished week is official; otherwise a line a week. */
