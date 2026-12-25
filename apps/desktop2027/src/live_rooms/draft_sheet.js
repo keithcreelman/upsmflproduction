@@ -24,9 +24,10 @@ export function contractRows(slot,season){
 const OUTCOME={confirmed:'confirmed',refused:'refused',not_confirmed:'not_confirmed',not_made:'refused'},NOTHING='Practice only. Nothing went to MFL.';
 /**
  * sub: the player's facts in one line. checks: checksFor(). rows: contractRows() and the cap line. place: a line about where the choice is kept.
+ * band: who is on the clock, above the title, where the window fills a phone. back: what the way out is called there.
  * practice(): sends to the stand-in; without it the last step says that sending is off. after(result) once it is back.
  */
-export function pickSheet({title,sub,checks,rows,confirm,opener,practice=null,after}){
+export function pickSheet({title,sub,checks,rows,confirm,opener,band=null,back=null,practice=null,after}){
  const words=r=>r.why?r.why+(r.fromServer&&!r.done?' '+STILL:''):NOTHING;
  const dlg=openAction({title:practice?'Practice: '+title:title,confirm,opener,review:[h('p',{class:'dm-sheet-sub'},sub),
   h('div',{class:'dm-sheet'},h('section',null,h('h3',null,'Checks'),h('ul',{class:'dm-checks'},checks.map(([name,text,ok])=>h('li',null,mark(ok),h('span',null,h('b',null,name),h('small',null,text))))),h('p',{class:'cap muted'},'Read from the board on this page. The server checks all five again before anything is sent.')),
@@ -39,5 +40,5 @@ export function pickSheet({title,sub,checks,rows,confirm,opener,practice=null,af
    const told={confirmed:r.status?'Practice: '+r.status:'Practice: confirmed',refused:'Practice: not changed',not_confirmed:'Practice: not confirmed'}[OUTCOME[r.step]];
    return {outcome:odd?'not_confirmed':OUTCOME[r.step],title:odd?'Practice: '+r.word:told,message:words(r),lines:r.why?[NOTHING]:[]};
   }});
- dlg.dialog.classList.add('lg','dm-window');return dlg;
+ dlg.dialog.classList.add('lg','dm-window');if(band){dlg.dialog.prepend(band);const top=()=>{const layer=dlg.dialog.closest('.udlg-layer');if(layer)layer.scrollTop=0;};top();requestAnimationFrame(top);}if(back)dlg.dialog.querySelector('.udlg-f button').textContent=back;return dlg;
 }

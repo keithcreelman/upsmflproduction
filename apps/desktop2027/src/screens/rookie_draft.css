@@ -360,6 +360,18 @@
 }
 @media (width < 700px) {
  .dm-sheet { grid-template-columns:minmax(0,1fr); }
+ /* the review fills the phone, with its two buttons always in reach */
+ .uscrim:has(> .dm-window) { padding:0; align-items:stretch; }
+ .udlg.dm-window { width:100%; display:flex; flex-direction:column; border:0; border-radius:0; box-shadow:none; }
+ .dm-window .udlg-h { padding:var(--ups-space-4) var(--ups-space-5) var(--ups-space-2); }
+ .dm-window .udlg-b { flex:1; padding:0 var(--ups-space-5) var(--ups-space-5); }
+ .dm-window .udlg-f { position:sticky; bottom:0; flex-direction:column-reverse; align-items:stretch; gap:var(--ups-space-2); padding:var(--ups-space-3) var(--ups-space-5); background:var(--ups-color-surface-raised); border-block-start-color:var(--ups-color-border-strong); }
+ .dm-window .udlg-f .ubtn { min-height:var(--ups-space-11); }
+ .dm-sheet-band { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 var(--ups-space-3); padding:var(--ups-space-3) var(--ups-space-5); background:var(--ups-color-surface-header); color:var(--ups-color-text-header-primary); }
+ .dm-sheet-band small { font-size:var(--ups-size-caption); color:var(--ups-color-text-header-secondary); }
+ .dm-sheet-band :is(b,strong) { font-family:var(--ups-font-display); font-size:var(--ups-display-franchise-line); line-height:var(--ups-lh-tight); }
+ .dm-sheet-band i { font-style:normal; color:var(--ups-color-accent-brand); }
+ .dm-sheet-band small:last-child { grid-column:1 / -1; }
  .dm-room .dm-replay { display:grid; grid-template-columns:minmax(0,1fr) auto; }
  .dm-room .dm-replay .dm-more { display:none; }
  .dm-room .dm-replay.is-open .dm-more { gap:var(--ups-space-3); display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-column:1 / -1; }
@@ -392,7 +404,7 @@
  .dm-find > .field { flex-basis:100%; max-width:none; }
  .dm-find .fo-field { flex:1; }
  .dm-find .fo-field .field { flex:1; }
- .dm-foot { position:sticky; bottom:0; z-index:var(--ups-z-sticky); gap:var(--ups-space-1); justify-items:center; padding:var(--ups-space-3); background:var(--ups-color-surface-raised); border-block-start:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); }
+ .dm-foot { position:sticky; bottom:0; z-index:var(--ups-z-header); /* after the band, so nothing covers its button */ gap:var(--ups-space-1); justify-items:center; padding:var(--ups-space-3); background:var(--ups-color-surface-raised); border-block-start:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); }
  .dm-foot .ubtn { width:100%; }
  .dm-foot small { color:var(--ups-color-text-secondary); text-align:center; }
  .dm-help summary { min-height:var(--ups-space-11); display:list-item; padding-block:var(--ups-space-3); }

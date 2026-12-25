@@ -58,7 +58,7 @@ function theRoom(){
 }
 function practiceOf(room,teamId){
  if(!room.mine.has(teamId)){
-  const p={picks:new Map(),stopped:new Set(),notices:[]};if(room.feed){p.desk=room.feed.desk;room.mine.set(teamId,p);return p;}
+  const p={picks:new Map(),stopped:new Set(),notices:[],sent:new Map(),asked:new Set()};if(room.feed){p.desk=room.feed.desk;room.mine.set(teamId,p);return p;}
   p.desk=practiceDesk({now:()=>room.replay.clock.at,answer:()=>room.answer,check:r=>{const why=whyNot(room,teamId,r.target,r.player);return why?{ok:false,why}:{ok:true};},place:r=>p.picks.set(r.target,{playerId:r.player,at:Math.floor(room.replay.clock.at/1000)}),statusOf:()=>'Selected'});
   room.mine.set(teamId,p);
  }
@@ -67,7 +67,13 @@ function practiceOf(room,teamId){
 /** The server version: this team's own picks that MFL shows and the shared board hasn't read yet. */
 const early=(room,teamId)=>!room.feed?.board?[]:room.feed.desk.ahead(teamId).filter(x=>x.kind==='pick'&&x.player&&!room.feed.board.picks.some(p=>slotName(p[0],p[1])===x.target));
 const picksOf=(room,teamId)=>room.feed?{picks:[...room.feed.board.picks,...early(room,teamId).map(x=>[...x.target.split('.').map(Number),teamId,x.player,Math.floor(x.at/1000),false])],trades:room.feed.board.trades,swapped:new Map()}:room.practice?withPracticePicks(D,practiceOf(room,teamId).picks):{picks:D.picks,trades:D.trades,swapped:new Map()};
-const draftAt=(room,teamId,now=room.lostAt??room.replay.clock.at)=>{const {picks,trades}=picksOf(room,teamId),b=room.feed?.board;return b?readDraft({order:b.order,picks,trades,opensAt:b.event.opensAt},Math.max(now,...[...picks.map(p=>p[4]),...trades.map(t=>t[0])].map(s=>s*1000))):readDraft({order:D.order,picks,trades},now);};
+const readAt=(room,teamId,now,without=null)=>{const all=picksOf(room,teamId),picks=without?all.picks.filter(p=>slotName(p[0],p[1])!==without):all.picks,{trades}=all,b=room.feed?.board;return b?readDraft({order:b.order,picks,trades,opensAt:b.event.opensAt},Math.max(now,...[...picks.map(p=>p[4]),...trades.map(t=>t[0])].map(s=>s*1000))):readDraft({order:D.order,picks,trades},now);};
+/** This team's own practice pick that went out and has no answer, though the stand-in already has it. Nobody has seen MFL show it, so it isn't a selection yet.
+ *  Once a later pick is in, MFL has moved on by itself and its list is the answer. The server version needs none of this: its board is MFL's own list. */
+const unseen=(room,teamId,draft)=>{if(room.feed||!room.practice)return null;const p=practiceOf(room,teamId);
+ return p.desk.waiting(teamId).map(r=>draft.slots.find(s=>s.label===r.target)).find(s=>s&&s.playerId!==null&&p.picks.get(s.label)?.playerId===s.playerId&&!draft.made.some(x=>x.index>s.index))?.label??null;};
+/** The draft as everything on this page reads it. It stays on a pick until MFL is known to show the selection. */
+const draftAt=(room,teamId,now=room.lostAt??room.replay.clock.at)=>{const draft=readAt(room,teamId,now),hold=unseen(room,teamId,draft);return hold?readAt(room,teamId,now,hold):draft;};
 /** The picks practice changed, by label. Empty when practice is off. */
 const changedIn=(room,teamId,draft,now=room.lostAt??room.replay.clock.at)=>{if(room.feed||!room.practice||!practiceOf(room,teamId).picks.size)return {slots:new Set(),taken:new Map()};
  const real=readDraft({order:D.order,picks:D.picks,trades:D.trades},now);return {slots:practiceSlots(draft,real,{mine:practiceOf(room,teamId).picks,swapped:picksOf(room,teamId).swapped}),taken:real.taken};};
@@ -91,8 +97,8 @@ export function DraftRoom(snapshot,teamId){
 }
 const POS=[['all','All'],['QB','QB'],['RB','RB'],['WR','WR'],['TE','TE'],['kick','PK/PN'],['idp','IDP']],IN={kick:['PK','PN'],idp:['DL','LB','DB']},inPos=(pos,want)=>want==='all'||(IN[want]??[want]).includes(pos);
 const LAYOUTS=[['grid','Grid'],['round','By round'],['team','By franchise']];
-/** Room for twelve picks across, for two rounds side by side, and for one thing at a time. The words on the page don't depend on these. */
-const WIDE=1200,TWO=900,PHONE=700,wideNow=()=>globalThis.innerWidth;
+/** Room for twelve picks across at a glance, for the grid at all, for two rounds side by side, and for one thing at a time. The words on the page don't depend on these. */
+const WIDE=1200,GRID=1024,TWO=900,PHONE=700,wideNow=()=>globalThis.innerWidth;
 /** What the page's heading says about the board, kept up to date while the room is drawn. */
 // made the first time the page asks for it: this file is also read where there is no page
 let stamp=null;
@@ -101,16 +107,20 @@ function drawDraft(snapshot,teamId,room,next){
  const {replay,feed=null}=room,index=playerIndex(snapshot),queue=privateQueue(teamId,DATA.season),own=()=>boardBook(store,teamId,String(DATA.season)),me=()=>practiceOf(room,teamId),mine=placeFor(store,teamId),unsentKey=mine.key('draftpick.'+teamId);
  const pinned=h('div',{class:'lr-pin dm-pin'}),clock=h('strong',{class:'num dm-elapsed'}),notices=h('div',{class:'lr-notices'}),waitbox=h('div',{class:'dm-wait'}),tabs=h('div',{class:'dm-tabs'}),board=h('section',{class:'dm-boardpart','aria-label':'Draft board'}),
   find=h('div',{class:'dm-find'}),list=h('div',{class:'dm-listpart'}),count=h('p',{role:'status',class:'muted cap'}),rail=h('aside',{class:'dm-rail','aria-label':'My draft'}),foot=h('div',{class:'dm-foot'});
- let draft=draftAt(room,teamId),changed=changedIn(room,teamId,draft),signature='',seen=replay.clock.at;
+ let draft=draftAt(room,teamId),changed=changedIn(room,teamId,draft),signature='',seen=replay.clock.at,sheetClock=null;
  const nameOf=id=>WHO.get(id)?.name??'Name not listed',posOf=id=>WHO.get(id)?.pos??null,nflOf=id=>{const code=WHO.get(id)?.nfl??prospectFacts(id)?.team;return code?nflTeam(code):null;};
- const layoutNow=()=>room.layout??(wideNow()>=WIDE?'grid':'round'),phone=()=>wideNow()<PHONE;
+ const gridFits=()=>wideNow()>=GRID,layoutNow=()=>{const l=room.layout??(wideNow()>=WIDE?'grid':'round');return l==='grid'&&!gridFits()?'round':l;},phone=()=>wideNow()<PHONE;
  const NameButton=(id,cls='')=>index.byId.has(id)?h('button',{type:'button',class:('ubtn fo-player '+cls).trim(),'data-fk':'p:'+id,on:{click:e=>openPlayerProfile(id,e.currentTarget,{snapshot})}},nameOf(id)):h('b',{class:cls||null},nameOf(id));
  const Player=id=>h('span',{class:'dr-player'},posOf(id)?PositionChip(posOf(id)):null,NameButton(id));
  /** Says Practice beside a pick practice changed, and beside a player who isn't where 2026 had them because of it. */
  const Mark=s=>changed.slots.has(s.label)||pending(s.label)?practiceTag():null,moved=id=>{const s=draft.taken.get(id);return s?changed.slots.has(s.label):room.practice&&changed.taken.has(id);},PlayerMark=id=>moved(id)?practiceTag():null;
  const toggleQueue=id=>{queue.has(id)?queue.remove(id):queue.add(id);paint(true);};
  const Star=id=>h('button',{type:'button',class:'research-star','data-fk':'queue:'+id,'aria-label':'My queue: '+nameOf(id),'aria-pressed':String(queue.has(id)),on:{click:()=>toggleQueue(id)}},queue.has(id)?'★':'☆');
- const myTurn=()=>draft.current?.holder===teamId,waiting=()=>room.practice?me().desk.waiting(teamId):[],pending=label=>waiting().some(r=>r.target===label),canPick=()=>myTurn()&&!pending(draft.current.label);
+ const myTurn=()=>draft.current?.holder===teamId,waiting=()=>room.practice?me().desk.waiting(teamId):[],pending=label=>waiting().some(r=>r.target===label)&&draft.slots.find(s=>s.label===label)?.playerId===null,canPick=()=>myTurn()&&!pending(draft.current.label);
+ /** The pick a player was sent for, while there is no answer. */
+ const sentAt=id=>waiting().find(r=>pending(r.target)&&me().sent.get(r.target)===id)?.target??null;
+ /** After a no, the choice stays here with the reason. It was sent, so it no longer reads as not sent. */
+ const saidNo=(label,r)=>{const u=mine.store.get(unsentKey,null);if(u?.slot===label&&['refused','not_made'].includes(r.step))mine.store.set(unsentKey,{...u,no:{sent:r.step==='not_made'?'lost':r.history?.some(x=>x.step==='sending')||r.fromServer?'refused':'stopped',why:r.why??null}});else if(r.step==='confirmed')mine.store.set(unsentKey,null);};
  const unsent=()=>{const u=mine.store.get(unsentKey,null);return u&&!!u.practice===room.practice&&draft.current?.label===u.slot&&myTurn()&&WHO.has(u.player)?u:null;};
 
  /** The server version only: what has to be true before a pick can be started. Returns why not, or null. */
@@ -122,19 +132,21 @@ function drawDraft(snapshot,teamId,room,next){
  // ---------- make a pick ----------
  async function take(id,opener){
   const early=await notReady();if(early)return refuse(...early,opener);
-  replay.pause();me().notices=me().notices.filter(t=>!t.startsWith(ON_CLOCK));const slot=draft.current,why=slot?whyNot(room,teamId,slot.label,id):'The draft is over.';if(why)return refuse('This player can’t be selected now',why,opener);
-  if(pending(slot.label))return refuse('Not confirmed yet','Your selection at '+slot.label+' isn’t confirmed. Check it before you try again.',opener);
+  replay.pause();me().notices=me().notices.filter(t=>!t.startsWith(ON_CLOCK));const slot=draft.current;if(slot&&pending(slot.label))return refuse('Not confirmed yet','Your selection at '+slot.label+' isn’t confirmed. Check it before you try again.',opener);
+  const why=slot?whyNot(room,teamId,slot.label,id):'The draft is over.';if(why)return refuse('This player can’t be selected now',why,opener);
   mine.store.set(unsentKey,{slot:slot.label,player:id,practice:room.practice});paint(true);
   // the pick is for the team that has it as this window opens, whatever happens before the press. If it was traded or used by then, the server refuses it
   const holder=slot.holder,p=prospectFacts(id),rank=myRanks().get(id);
-  pickSheet({title:'Select '+nameOf(id)+' with pick '+slot.label,confirm:room.practice?'Submit practice pick':'Submit pick',opener,
+  const small=phone(),press=room.practice?'Submit practice pick':'Submit pick';sheetClock=small?h('strong',{class:'num'},clock.textContent):null;
+  pickSheet({title:small?nameOf(id)+' at '+slot.label:'Select '+nameOf(id)+' with pick '+slot.label,confirm:small?press+' '+slot.label:press,opener,back:small?'Back to Available':null,
+   band:small?h('div',{class:'dm-sheet-band'},h('small',null,'On the clock'),h('small',null,'Elapsed'),h('b',null,h('i',{class:'num'},slot.label),' '+fname(holder)+' · you'),sheetClock,h('small',null,'Not sent yet · kept on this device if the page reloads')):null,
    sub:[posOf(id)??'Position not listed',nflOf(id),p?.college,'NFL draft position: '+nflWords(p).toLowerCase(),rank?'my rank '+rank+' (private)':null].filter(Boolean).join(' · ')+(firstOwner(slot)?'. This pick was first '+firstOwner(slot)+'’s.':''),
    checks:checksFor({slot,team:fname(holder),pos:posOf(id),year:DATA.season,known:ids.includes(id)}),
    rows:[...contractRows(slot,DATA.season),[DATA.season+' cap room after','Not available. '+(feed?'This practice league has no salaries.':'What every team had left that day isn’t in the replay.')]],
    practice:room.practice?async()=>{
     // the board may have moved on while the window was open. It isn't read again for this press: the server checks MFL's own list before anything is sent
     if(feed){const now=whyNot(room,teamId,slot.label,id);if(now)return {step:'refused',why:now};}
-    return me().desk.submit({id:requestId(),kind:'pick',team:holder,target:slot.label,player:id});}:null,after:r=>{if(r.step==='confirmed')mine.store.set(unsentKey,null);paint(true);}});
+    me().sent.set(slot.label,id);return me().desk.submit({id:requestId(),kind:'pick',team:holder,target:slot.label,player:id});}:null,after:r=>{saidNo(slot.label,r);paint(true);}});
  }
  /** Always here, so nobody has to look for it. It works only for the pick on the clock, and only for a player who may be taken with it. */
  const Select=(id,s)=>{const word=phone()?'Review':'Select';return h('button',{type:'button',class:'ubtn sm dm-select'+(canPick()&&s.ok?' pri':''),'data-fk':'pick:'+id,'aria-label':word+' '+nameOf(id),disabled:!canPick()||!s.ok||null,on:{click:e=>take(id,e.currentTarget)}},word);};
@@ -164,14 +176,14 @@ function drawDraft(snapshot,teamId,room,next){
  const MOST=4;
  function Card(id){
   const all=draft.slots.filter(s=>s.holder===id),open=room.open.has(id),list=open?all:all.slice(0,MOST),on=draft.current?.holder===id,more=all.length-MOST;
-  return h('li',{class:'dm-card'+(on?' is-now':'')},h('div',{class:'dm-card-head'},h('h3',null,FranchiseCell({franchise:franchiseById(id)})),h('small',null,on?'On the clock':madeIn(all)+' made · '+plural(all.length,'pick'))),
+  return h('li',{class:'dm-card'+(on?' is-now':'')},h('div',{class:'dm-card-head'},h('h3',null,FranchiseCell({franchise:franchiseById(id)})),h('small',null,on?(pending(draft.current.label)?'Selection pending':'On the clock'):madeIn(all)+' made · '+plural(all.length,'pick'))),
    h('ul',null,list.map(s=>h('li',{class:'is-'+stateOf(s)},h('b',{class:'num'},s.label),h('span',null,pending(s.label)?StatusLabel('Selection pending'):s.playerId?[NameButton(s.playerId),' ',posOf(s.playerId)]:s===draft.current?h('b',null,'On the clock'):h('span',{class:'muted'},'To come'),' ',Mark(s),via(s))))),
    all.length?null:h('p',{class:'muted'},'Holds no picks in this draft.'),more>0?h('button',{type:'button',class:'linklike','data-fk':'card:'+id,'aria-expanded':String(open),on:{click:()=>{open?room.open.delete(id):room.open.add(id);paint(true);}}},open?'Fewer picks':'+'+more+' more '+(more===1?'pick':'picks'),h('span',{class:'sr-only'},', '+fname(id))):null);
  }
  const Teams=()=>h('ul',{class:'dm-cards'},(room.mineOnly?[teamId]:SIM_FRANCHISES.map(f=>f.id)).map(Card));
  function Board(){
   const layout=layoutNow(),set=v=>{room.layout=v;paint(true);},shown=roundsShown();
-  return [h('h2',{class:'sr-only'},'Draft board'),h('div',{class:'dm-bar'},h('div',{class:'dm-switch',role:'group','aria-label':'Board layout'},LAYOUTS.map(([v,t])=>h('button',{type:'button','aria-pressed':String(layout===v),'data-fk':'lr-layout:'+v,on:{click:()=>set(v)}},t))),
+  return [h('h2',{class:'sr-only'},'Draft board'),h('div',{class:'dm-bar'},h('div',{class:'dm-switch',role:'group','aria-label':'Board layout'},LAYOUTS.filter(([v])=>v!=='grid'||gridFits()).map(([v,t])=>h('button',{type:'button','aria-pressed':String(layout===v),'data-fk':'lr-layout:'+v,on:{click:()=>set(v)}},t))),
     layout==='round'?h('div',{class:'dm-chips',role:'group','aria-label':'Round'},roundsNow().map(r=>h('button',{type:'button',class:'ubtn sm','aria-pressed':String(shown.includes(r)),'data-fk':'lr-round:'+r,on:{click:()=>{room.round=r;paint(true);}}},'Round '+r))):null,
     h('span',{class:'dm-space'}),h('button',{type:'button',class:'ubtn sm','data-fk':'lr-mine','aria-pressed':String(room.mineOnly),on:{click:()=>{room.mineOnly=!room.mineOnly;paint(true);}}},'My picks'),
     h('button',{type:'button',class:'ubtn pri dm-jump','data-fk':'lr-available',on:{click:()=>{layout.scrollIntoView({block:'start'});find.querySelector('#lr-search')?.focus({preventScroll:true});}}},'Available ('+openCount()+')')),
@@ -192,7 +204,7 @@ function drawDraft(snapshot,teamId,room,next){
   const slot=draft.current,b=own();ranks=myRanks();const rows=ids.map(id=>({id,s:statusOf(draft,slot,id)})).filter(({id,s})=>(room.only==='all'||s.ok)&&inPos(posOf(id),room.pos)&&(!room.query||searchKey(nameOf(id)+' '+(facts(id)?.college??'')+' '+(nflOf(id)??'')).includes(room.query))).sort((a,c)=>SORT[sortNow()](a.id,c.id)||byName(a.id,c.id));
   count.textContent=openCount()+' of '+plural(ids.length,DATA.season+' rookie')+(rows.length===openCount()?'':' · '+rows.length+' shown');if(!rows.length)return [StatePanel({kind:'empty',title:'No prospects match',body:room.only==='all'?null:'Taken players are hidden. Choose Taken or restricted to see them.'})];
   const page=rows.slice(0,room.shown),rank=id=>ranks.get(id)??h('span',{class:'muted'},'—',h('span',{class:'sr-only'},'Not ranked')),name=r=>h('span',{class:r.s.status==='Selected'?'dm-gone':null},NameButton(r.id));
-  const status=r=>{const at=draft.taken.get(r.id);return h('span',{class:'lr-you'},StatusLabel(r.s.status),r.s.ok?null:h('small',null,at?madeText(at):r.s.why));},note=id=>b.note(id)?h('small',{class:'dm-note'},'My note: '+b.note(id)):null;
+  const status=r=>{const at=draft.taken.get(r.id),sent=sentAt(r.id);if(sent)return h('span',{class:'lr-you'},StatusLabel('Selection pending'),h('small',null,'Your selection at '+sent));return h('span',{class:'lr-you'},StatusLabel(r.s.status),r.s.ok?null:h('small',null,at?madeText(at):r.s.why));},note=id=>b.note(id)?h('small',{class:'dm-note'},'My note: '+b.note(id)):null;
   const node=phone()?h('ul',{class:'dm-people lr-prospects'},page.map(r=>h('li',{class:r.s.status==='Selected'?'is-gone':null},h('b',{class:'dm-rank num'},rank(r.id)),h('div',null,name(r),' ',PlayerMark(r.id),h('small',null,[posOf(r.id)??'Position not listed',nflOf(r.id)??'NFL team not listed',nflSpot(facts(r.id))?'NFL draft '+nflWords(facts(r.id)).toLowerCase():facts(r.id)?'not drafted by the NFL':'NFL draft position not available'].join(' · ')),note(r.id),status(r)),
      h('span',{class:'dm-people-act'},canPick()&&r.s.ok?Select(r.id,r.s):null,r.s.status==='Selected'&&!queue.has(r.id)?null:canPick()&&r.s.ok?Star(r.id):h('button',{type:'button',class:'ubtn','data-fk':'queue:'+r.id,'aria-pressed':String(queue.has(r.id)),'aria-label':'Queue '+nameOf(r.id),on:{click:()=>toggleQueue(r.id)}},queue.has(r.id)?'Queued ✓':'+ Queue')))))
    :DataTable({caption:'Prospects in this draft',tableClass:'dt-text dr-wide lr-prospects',rows:page,columns:[{key:'mine',label:'My rank',sub:'private',num:true,render:r=>rank(r.id)},{key:'player',label:'Prospect',id0:true,render:r=>h('span',{class:'dm-prospect'},Star(r.id),h('span',null,name(r),' ',PlayerMark(r.id),note(r.id)))},{key:'pos',label:'Pos',render:r=>posOf(r.id)??h('span',{class:'muted'},'Not listed')},{key:'nfl',label:'NFL',render:r=>nflOf(r.id)??h('span',{class:'muted'},'Not listed')},
@@ -209,7 +221,7 @@ function drawDraft(snapshot,teamId,room,next){
  function Queue(){
   const list_=queue.ids().filter(id=>WHO.has(id)),left=myRanks();
   return h('section',{class:'dm-queue'},h('h2',null,'My queue ',h('small',null,'private')),list_.length?h('ol',{class:'lr-queue'},list_.map((id,i)=>{const s=statusOf(draft,draft.current,id),gone=s.status==='Selected',rank=left.get(id),spot=nflSpot(facts(id)),btn=(fk,text,label,run,off)=>h('button',{type:'button',class:'ubtn sm','data-fk':fk+':'+id,'aria-label':label,disabled:off||null,on:{click:()=>{run();paint(true);}}},text);
-    return h('li',{class:gone?'is-gone':null},h('b',{class:'dm-chip num'},String(i+1)),h('span',{class:'lr-queue-name'},h('span',{class:gone?'dm-gone':null},NameButton(id)),' ',posOf(id),' ',PlayerMark(id),h('small',{class:'muted'},[rank?'my rank '+rank:null,spot?'NFL draft '+spot.toLowerCase():null,s.ok?null:gone?'Selected '+madeText(draft.taken.get(id)):s.why].filter(Boolean).join(' · '))),
+    return h('li',{class:gone?'is-gone':null},h('b',{class:'dm-chip num'},String(i+1)),h('span',{class:'lr-queue-name'},h('span',{class:gone?'dm-gone':null},NameButton(id)),' ',posOf(id),' ',PlayerMark(id),h('small',{class:'muted'},[rank?'my rank '+rank:null,spot?'NFL draft '+spot.toLowerCase():null,sentAt(id)?'Selection pending at '+sentAt(id):s.ok?null:gone?'Selected '+madeText(draft.taken.get(id)):s.why].filter(Boolean).join(' · '))),
      h('span',{class:'lr-queue-act'},btn('up','↑','Move '+nameOf(id)+' up',()=>queue.move(id,-1),i===0),btn('down','↓','Move '+nameOf(id)+' down',()=>queue.move(id,1),i===list_.length-1),btn('off','×','Take '+nameOf(id)+' out of my queue',()=>queue.remove(id)),canPick()&&s.ok?Select(id,s):null));})):h('p',{class:'muted'},'Your queue is empty. Use '+(phone()?'+ Queue':'the star')+' beside a prospect.'),
    h('p',{class:'cap muted'},'Private. Only you see it, on this device. Nothing is picked for you from your queue.'));
  }
@@ -233,28 +245,34 @@ function drawDraft(snapshot,teamId,room,next){
   const slot=draft.current,left=draft.slots.filter(s=>s.holder===teamId&&s.playerId===null),up=draft.next.slice(0,3),off=untilNext(draft,teamId),part=(label,name,...value)=>h('div',{class:'dm-'+name},h('small',null,label),...value),picks=left.length?left.map(s=>s.label).join(' · '):'None left';
   const team=slot?fname(slot.holder)+(myTurn()?' · you':''):draft.done?'Draft finished':'Not started';
   return h('div',{class:'lr-pin-in lr-pin-draft dm-band'+(myTurn()?' is-turn':'')},feed?practiceTag():changed.slots.size||waiting().length?practiceTag('Practice draft, not '+DATA.season):null,
-   part(slot?'On the clock':'Draft','clock',h('strong',{class:'dm-big'},slot?h('i',{class:'num'},slot.label):null,' ',team)),part(draft.clockFrom===null?'Time':'Elapsed','time',clock,h('small',{class:'dm-proposed'},'Draft clock: proposed, not enforced')),
+   part(slot?(pending(slot.label)?'Selection pending':'On the clock'):'Draft','clock',h('strong',{class:'dm-big'},slot?h('i',{class:'num'},slot.label):null,' ',team)),part(draft.clockFrom===null?'Time':'Elapsed','time',clock,h('small',{class:'dm-proposed'},'Draft clock: proposed, not enforced')),
    part('Your picks left','left',h('span',null,picks),off&&off.picks?h('small',null,'Next in '+plural(off.picks,'pick')):null),part('Up next','next',h('span',null,up.length?up.map(s=>s.label+' '+fname(s.holder)).join(' · '):'No picks left')),
    h('p',{class:'dm-short'},(up.length?'Next: '+up[0].label+' '+fname(up[0].holder):'No picks left')+' · your picks '+(left.length?picks:'none left')));
  }
+ const shownAt=label=>draft.slots.find(s=>s.label===label)?.playerId??null;
  function Waiting(){
   const u=unsent(),wait=waiting();
-  return [u&&!wait.length?h('section',{class:'lr-waiting'},h('h2',null,u.practice?'Practice: not sent yet':'Not sent yet'),h('div',null,h('span',null,nameOf(u.player)+' at '+u.slot),h('span',{class:'lr-queue-act'},h('button',{type:'button',class:'ubtn pri','data-fk':'unsent',on:{click:e=>take(u.player,e.currentTarget)}},'Review'),h('button',{type:'button',class:'ubtn','data-fk':'unsent-off',on:{click:()=>{mine.store.set(unsentKey,null);paint(true);}}},'Discard')))):null,
-   wait.length?h('section',{class:'lr-waiting'},h('h2',null,'Practice: not confirmed'),h('p',{class:'cap'},'Check MFL before you try again. Nothing is sent twice.'),wait.map(r=>h('div',null,h('span',null,'Your selection at '+r.target),settleButtons(r,me().desk,(x,found)=>{if(x.step==='confirmed')mine.store.set(unsentKey,null);const text='Practice: your selection at '+r.target+': '+found;me().notices.unshift(text);speak(text);paint(true);})))):null].filter(Boolean);
+  return [u&&!wait.length?h('section',{class:'lr-waiting'},h('h2',null,(u.practice?'Practice: ':'')+(u.no?({refused:'MFL refused it',lost:'it never reached MFL',stopped:'not sent'})[u.no.sent]:u.practice?'not sent yet':'Not sent yet')),u.no?h('p',{class:'cap'},(u.no.why?u.no.why+' ':'')+'The pick is still yours to make. Nothing is sent again by itself.'):null,h('div',null,h('span',null,nameOf(u.player)+' at '+u.slot),h('span',{class:'lr-queue-act'},h('button',{type:'button',class:'ubtn pri','data-fk':'unsent',on:{click:e=>take(u.player,e.currentTarget)}},u.no?'Review again':'Review'),h('button',{type:'button',class:'ubtn','data-fk':'unsent-off',on:{click:()=>{mine.store.set(unsentKey,null);paint(true);}}},'Discard')))):null,
+   wait.length?h('section',{class:'lr-waiting'},h('h2',null,'Practice: not confirmed'),h('p',{class:'cap'},'Check MFL before you try again. Nothing is sent twice.'),wait.map(r=>h('div',null,h('span',null,'Your selection at '+r.target+(shownAt(r.target)?'. MFL’s list now shows '+nameOf(shownAt(r.target))+' there.':'')),settleButtons(r,me().desk,(x,found)=>{saidNo(r.target,x);const text='Practice: your selection at '+r.target+': '+found;me().notices.unshift(text);speak(text);paint(true);})))):null].filter(Boolean);
+ }
+ /** MFL went on by itself while this team's pick had no answer: its list is read once more, and nothing is sent. */
+ function movedOn(){
+  for(const r of waiting())if(r.step==='not_confirmed'&&shownAt(r.target)&&!me().asked.has(r.id)){me().asked.add(r.id);const p=me();
+   p.desk.recheck(r.id).then(x=>{if(!x?.done)return;saidNo(r.target,x);const text='Practice: your selection at '+r.target+': '+endedAs(x);p.notices.unshift(text);speak(text);paint(true);});}
  }
  function paint(force=false){
-  if(feed){for(const x of feed.news()){const text='Practice: your selection at '+x.target+': '+endedAs(x);me().notices.unshift(text);speak(text);force=true;if(x.step==='confirmed')mine.store.set(unsentKey,null);}
+  if(feed){for(const x of feed.news()){const text='Practice: your selection at '+x.target+': '+endedAs(x);me().notices.unshift(text);speak(text);force=true;saidNo(x.target,x);}
    const slot=draftAt(room,teamId).current,text=ON_CLOCK+(slot?' at '+slot.label:'')+'.';if(slot?.holder===teamId&&!me().stopped.has(slot.label)){me().stopped.add(slot.label);me().notices.unshift(text);speak(text);force=true;}else if(slot?.holder!==teamId)me().notices=me().notices.filter(t=>!t.startsWith(ON_CLOCK));}
-  const now=replay.clock.at;draft=draftAt(room,teamId);changed=changedIn(room,teamId,draft);
-  const time=draft.done?'Final':draft.clockFrom===null?'Before the first pick':room.lostAt!==null?'Not up to date':clockText(now-draft.clockFrom),tick=()=>{clock.textContent=time;for(const n of board.querySelectorAll('.dm-elapsed'))n.textContent=time;roomStamp().textContent='Updated '+when(room.lostAt??(feed?.readAt??now))+' · MFL-confirmed picks';};tick();
-  const shape=[wideNow()>=WIDE,wideNow()>=TWO,phone()].join(),sign=[feed?[feed.version,!!behindLine(feed,now),JSON.stringify(feed.own(teamId)),waiting().map(r=>r.id+r.step+r.why),early(room,teamId).map(x=>x.target)].join():'',draft.made.length,draft.trades.length,room.lostAt===null?'':spanText(now-room.lostAt),shape].join('|');if(!force&&sign===signature)return;signature=sign;
+  const now=replay.clock.at;draft=draftAt(room,teamId);changed=changedIn(room,teamId,draft);if(!feed&&room.practice)movedOn();
+  const time=draft.done?'Final':draft.clockFrom===null?'Before the first pick':room.lostAt!==null?'Not up to date':clockText(now-draft.clockFrom),tick=()=>{clock.textContent=time;if(sheetClock)sheetClock.textContent=time;for(const n of board.querySelectorAll('.dm-elapsed'))n.textContent=time;roomStamp().textContent='Updated '+when(room.lostAt??(feed?.readAt??now))+' · MFL-confirmed picks';};tick();
+  const shape=[wideNow()>=WIDE,gridFits(),wideNow()>=TWO,phone()].join(),sign=[feed?[feed.version,!!behindLine(feed,now),JSON.stringify(feed.own(teamId)),waiting().map(r=>r.id+r.step+r.why),early(room,teamId).map(x=>x.target)].join():'',draft.made.length,draft.trades.length,room.lostAt===null?'':spanText(now-room.lostAt),shape].join('|');if(!force&&sign===signature)return;signature=sign;
   const across=board.querySelector('.dm-scroll')?.scrollLeft??null;
   keepPlace(page,null,()=>{pinned.replaceChildren(pin());notices.replaceChildren(...[staleLine(room,now),feed?behindLine(feed,now):null,feed?othersLine(feed.own(teamId)):null,...early(room,teamId).map(x=>aheadLine('your pick at '+x.target)),feed&&feed.own(teamId)?.actions.on===false?h('p',{class:'lr-notice is-out'},feed.own(teamId).actions.why):null,...(room.practice?me().notices.slice(0,2):[]).map(t=>h('p',{class:'lr-notice'},t))].filter(Boolean));
    waitbox.replaceChildren(...Waiting());board.replaceChildren(...Board());list.replaceChildren(...Players());rail.replaceChildren(Queue(),Picked(),MyPicks());Tabs();Foot();},()=>page);
   tick();const grid=board.querySelector('.dm-scroll');if(grid)across===null?showNow(grid):grid.scrollLeft=across;
  }
  /** Where the board doesn't fit across, it opens at the pick on the clock. */
- function showNow(grid){const on=grid.querySelector('.is-now'),label=grid.querySelector('tbody th');if(on&&grid.scrollWidth>grid.clientWidth)grid.scrollLeft=on.offsetLeft-label.offsetWidth-(grid.clientWidth-label.offsetWidth-on.offsetWidth)/2;}
+ function showNow(grid){const on=grid.querySelector('.is-now,.is-pending'),label=grid.querySelector('tbody th');if(on&&grid.scrollWidth>grid.clientWidth)grid.scrollLeft=on.offsetLeft-label.offsetWidth-(grid.clientWidth-label.offsetWidth-on.offsetWidth)/2;}
  /** In practice the replay stops when this team comes on the clock, once for each pick. Play lets the 2026 pick stand. */
  function stopForMe(){
   if(feed)return;
@@ -267,7 +285,7 @@ function drawDraft(snapshot,teamId,room,next){
  const VIEWS=()=>[['players','Available'],['list','My queue ('+queue.ids().filter(id=>WHO.has(id)).length+')'],['board','Board']];
  function show(v){room.view=v;page.dataset.view=v;paint(true);if(v==='board'){const g=board.querySelector('.dm-scroll');if(g)showNow(g);}}
  function Tabs(){tabs.replaceChildren(h('div',{class:'dm-switch',role:'group','aria-label':'Show'},VIEWS().map(([v,t])=>h('button',{type:'button','aria-pressed':String(room.view===v),'data-fk':'lr-dview:'+v,on:{click:()=>show(v)}},t))));}
- function Foot(){foot.replaceChildren(h('button',{type:'button',class:'ubtn'+(canPick()&&room.view!=='players'?' pri':''),'data-fk':'lr-make',disabled:!canPick()||room.view==='players'||null,on:{click:()=>{show('players');find.scrollIntoView({block:'start'});find.querySelector('#lr-search')?.focus({preventScroll:true});}}},'Select a prospect to review'),h('small',null,canPick()?'Nothing is picked for you from your queue.':draft.current?fname(draft.current.holder)+' is on the clock. Nothing is picked for you.':'Nothing is picked for you from your queue.'));}
+ function Foot(){foot.replaceChildren(h('button',{type:'button',class:'ubtn'+(canPick()&&room.view!=='players'?' pri':''),'data-fk':'lr-make',disabled:!canPick()||room.view==='players'||null,on:{click:()=>{show('players');find.scrollIntoView({block:'start'});find.querySelector('#lr-search')?.focus({preventScroll:true});}}},'Select a prospect to review'),h('small',null,draft.current&&pending(draft.current.label)?'Your selection at '+draft.current.label+' isn’t confirmed. Check MFL first.':canPick()?'Nothing is picked for you from your queue.':draft.current?fname(draft.current.holder)+' is on the clock. Nothing is picked for you.':'Nothing is picked for you from your queue.'));}
  function Find(){
   const again=()=>{room.shown=20;Find();paint(true);},set=key=>v=>{const on=document.activeElement?.getAttribute('data-fk');room[key]=v;again();if(on)find.querySelector('[data-fk="'+on+'"]')?.focus();};
   const box=h('input',{id:'lr-search',type:'search',class:'field',placeholder:'Search prospects','aria-label':'Search prospects',value:room.query,on:{input:e=>{room.query=searchKey(e.target.value);room.shown=20;paint(true);}}});
@@ -281,7 +299,7 @@ function drawDraft(snapshot,teamId,room,next){
  const strip=feed?replay.strip(about):replay.strip(practice,answers,about),tools=strip.querySelector('.lr-replay-tools');strip.classList.add('dm-replay');
  if(tools){const more=h('div',{class:'dm-more',id:'dm-more'},...[...tools.children].slice(2)),open=h('button',{type:'button',class:'ubtn dm-set','data-fk':'lr-settings','aria-expanded':'false','aria-controls':'dm-more',on:{click:()=>{const on=strip.classList.toggle('is-open');open.setAttribute('aria-expanded',String(on));}}},'Replay settings');tools.append(open,more);}
  const layout=h('div',{class:'dm-cols'},h('section',{class:'dm-players','aria-labelledby':'dm-h-available'},h('div',{class:'dm-head'},h('h2',{id:'dm-h-available'},'Available'),count,h('details',{class:'dm-help'},h('summary',null,'When Select unlocks'),h('p',null,'Select works when your pick is on the clock and the player may be taken with it. The server checks both again before anything is sent.'))),find,list),rail);
- const page=h('div',{class:'lr-room dm-room',tabindex:'-1',dataset:{view:room.view}},strip,isCommissioner()?h('p',{class:'dm-console'},h('a',{class:'ulink',href:'#/commissioner'},'Commissioner console')):null,pinned,notices,waitbox,tabs,board,layout,foot);
+ const page=h('div',{class:'lr-room dm-room',tabindex:'-1',dataset:{view:room.view}},pinned,strip,isCommissioner()?h('p',{class:'dm-console'},h('a',{class:'ulink',href:'#/commissioner'},'Commissioner console')):null,notices,waitbox,tabs,board,layout,foot);
  Find();Answers();explain();paint(true);requestAnimationFrame(()=>{const g=board.querySelector('.dm-scroll');if(g)showNow(g);});
  const resized=()=>{if(!page.isConnected)return removeEventListener('resize',resized);paint();};addEventListener('resize',resized);
  replay.watch(()=>{if(!page.isConnected)return false;stopForMe();paint();return true;});

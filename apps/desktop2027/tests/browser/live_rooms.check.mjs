@@ -39,7 +39,7 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
    assert.equal(teams.filter(t=>/Not valid/i.test(t)).length,0,'the 2026 record never calls a real team’s auction not valid');
    await p.click('[data-fk="lr-event:era"]');await p.selectOption('#lr-day',{index:2});await look(p,'expired rookies');await p.close();
    const d=await open(w,'rookie-draft/draft-room',theme);await settings(d);await d.selectOption('#lr-day',{index:3});for(const v of ['board','players','list','activity']){await part(d,v);await look(d,v);}
-   await part(d,'board');for(const v of ['grid','round','team']){await d.click('[data-fk="lr-layout:'+v+'"]');await look(d,'board '+v);}await d.close();
+   await part(d,'board');for(const v of w>=1024?['grid','round','team']:['round','team']){await d.click('[data-fk="lr-layout:'+v+'"]');await look(d,'board '+v);}await d.close();
   }));
   // Who may be available: the same checks for its own controls on a phone.
   const c=await open(375,'auctions/room');await c.evaluate(()=>{location.hash='#/auctions/prepare';});await c.waitForSelector('.lr-coming');assert.deepEqual(await c.evaluate(()=>[...document.querySelectorAll('.lr-coming :is(button,select,input)')].filter(n=>n.getClientRects().length&&!n.closest('.dr-player')&&n.getBoundingClientRect().height<44).map(n=>n.textContent.slice(0,30))),[]);await c.close();

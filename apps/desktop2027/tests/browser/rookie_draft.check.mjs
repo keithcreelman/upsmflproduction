@@ -114,9 +114,10 @@ checked('Draft Room: rounds run down and picks across, all six in view, the pick
  for(const [width,first] of [[1440,'grid'],[1280,'grid'],[1024,'round'],[768,'round'],[375,'round'],[320,'round']]){
   const {page,close}=await open('draft-room',{width}),at='at '+width+': ',phone=width<700;await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel · you/);
   if(phone)await page.click('[data-fk="lr-dview:board"]');
-  for(const l of ['grid','round','team'])assert.ok(await shows(page,'lr-layout:'+l),at+l+' is offered');
+  // board f19: twelve across needs 1024 px, so a smaller screen has the other two layouts only
+  for(const l of ['round','team'])assert.ok(await shows(page,'lr-layout:'+l),at+l+' is offered');assert.equal(await page.locator('[data-fk="lr-layout:grid"]').count(),width>=1024?1:0,at+'grid');
   assert.equal(await page.locator('[data-fk="lr-layout:'+first+'"]').getAttribute('aria-pressed'),'true',at+'opens '+first);
-  await page.click('[data-fk="lr-layout:grid"]');
+  if(width>=1024){await page.click('[data-fk="lr-layout:grid"]');
   const g=await page.evaluate(()=>{const rows=[...document.querySelectorAll('.dm-grid tbody tr')],now=document.querySelector('.dm-grid .is-now'),box=n=>n.getBoundingClientRect(),lime=document.createElement('i');lime.style.background='var(--ups-color-accent-brand)';document.body.append(lime);const want=getComputedStyle(lime).backgroundColor;lime.remove();
    return {heads:rows.map(r=>r.querySelector('th').firstChild.data),labels:rows.map(r=>[...r.querySelectorAll('td')].map(c=>c.querySelector('.dm-no').textContent)),across:rows.every(r=>{const c=[...r.querySelectorAll('td')].map(box);return c.every((b,i)=>!i||b.left>c[i-1].left&&Math.abs(b.top-c[0].top)<1);}),down:rows.every((r,i)=>!i||box(r).top>box(rows[i-1]).top),tall:box(document.querySelector('.dm-grid')).height,now:now.innerText,lime:getComputedStyle(now).backgroundColor===want,mine:[...document.querySelectorAll('.dm-grid .is-mine .dm-no')].map(n=>n.textContent)};});
   assert.deepEqual(g.heads,['Round 1','Round 2','Round 3','Round 4','Round 5','Round 6'],at);assert.deepEqual(g.labels,[1,2,3,4,5,6].map(r=>Array.from({length:12},(_,i)=>r+'.'+String(i+1).padStart(2,'0'))),at);
@@ -126,7 +127,7 @@ checked('Draft Room: rounds run down and picks across, all six in view, the pick
   for(const p of readDraftBook(APP).picks.filter(p=>p.year===2026)){const at_=p.round+'.'+String(p.slot).padStart(2,'0'),cell=await page.locator('.dm-grid td',{has:page.locator('.dm-no',{hasText:at_})}).locator('.dm-who,.dm-team').innerText(),first=p.earnedBy&&names[p.earnedBy];
    assert.equal(via.get(at_),first&&!cell.endsWith(first)?'via '+first:null,at+at_);if(via.get(at_))shown++;}
   assert.ok(shown>30,at+shown+' traded picks say where they came from');assert.equal(via.get('1.07'),'via Blake Bombers');
-  if(phone)assert.ok(await page.evaluate(()=>{const s=document.querySelector('.dm-scroll').getBoundingClientRect(),n=document.querySelector('.dm-grid .is-now').getBoundingClientRect();return n.left>=s.left&&n.right<=s.right+1;}),at+'the pick on the clock is in view');
+  if(width===1440){await page.setViewportSize({width:900,height:900});await page.locator('.dm-rounds').waitFor();assert.equal(await page.locator('.dm-grid').count(),0,'a grid already open gives way when the window gets small');await page.setViewportSize({width,height:900});await page.locator('.dm-grid').waitFor();}}
   await page.click('[data-fk="lr-layout:round"]');assert.equal(await page.locator('.dm-rounds section').count(),width>=900?2:1,at);assert.match(await page.locator('.dm-rounds section').first().innerText(),/8 of 12 made/);assert.equal(await page.locator('.dm-lines .is-now').count(),1);
   await page.click('[data-fk="lr-layout:team"]');assert.equal(await page.locator('.dm-card').count(),12,at);assert.match(await page.locator('.dm-card.is-now').innerText(),/Real Deal Creel[\s\S]*On the clock/);await page.click('[data-fk="card:0008"]');assert.equal(await page.locator('.dm-card.is-now ul li').count(),6);
   await close();
@@ -158,12 +159,47 @@ checked('Draft Room: the players, the private rank, sorting and the queue are on
 checked('Draft Room: the last look before a pick shows five checks and the rookie contract, keeps the choice, and sends nothing',async()=>{
  for(const width of [1280,375]){
   const {page,close}=await open('draft-room',{width});await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel · you/);await page.fill('#lr-search','Omar Cooper');await page.click('[data-fk="pick:17502"]');const box=page.locator('[role=dialog]').last(),said=await box.innerText();
-  assert.match(said,/Select Omar Cooper Jr\. with pick 1\.09/);assert.match(said,/WR · NYJ · Indiana · NFL draft position: round 1, pick 30/);
+  assert.match(said,width<700?/Omar Cooper Jr\. at 1\.09/:/Select Omar Cooper Jr\. with pick 1\.09/);
+  if(width<700){const at=await box.boundingBox();assert.deepEqual([at.x,at.width,at.y],[0,width,0],'the review fills the phone and opens at its top');assert.match(said,/^On the clock\s+Elapsed\s+1\.09 Real Deal Creel · you/);for(const n of ['Submit pick 1.09','Back to Available']){const b=await box.getByRole('button',{name:n}).boundingBox();assert.ok(b.y+b.height<=page.viewportSize().height&&b.y>0,n+' is in reach');}}assert.match(said,/WR · NYJ · Indiana · NFL draft position: round 1, pick 30/);
   for(const w of ['Player eligibility','Pick ownership now','Round restriction','Previously confirmed selections','Duplicate submission'])assert.ok(said.includes(w),w);
   assert.match(said,/3 years · \$7,000 each · \$21,000 total/);assert.match(said,/2026 \$7,000 · 2027 \$7,000 · 2028 \$7,000/);assert.match(said,/Eligible · 2029 \$12,000 · decide by the September 2028 contract deadline/);assert.match(said,/Not eligible \(Round 1\)/);assert.match(said,/cap room after\s+Not available/);assert.match(said,/Not sent yet/);
   assert.deepEqual(await runAxe(page,tools.axeSource,'[role=dialog]'),[]);
-  await box.getByRole('button',{name:'Cancel'}).click();assert.match(await page.locator('.dm-wait').innerText(),/Not sent yet\s+Omar Cooper Jr\. at 1\.09/);
+  await box.getByRole('button',{name:width<700?'Back to Available':'Cancel'}).click();assert.match(await page.locator('.dm-wait').innerText(),/Not sent yet\s+Omar Cooper Jr\. at 1\.09/);
   await page.click('[data-fk="unsent"]');await box.getByRole('button',{name:'Submit pick'}).click();await page.waitForFunction(()=>/Nothing was sent|switched off/i.test([...document.querySelectorAll('[role=dialog]')].at(-1)?.innerText??''));await page.keyboard.press('Escape');
+  await close();
+ }
+});
+checked('Draft Room: a pick MFL hasn’t confirmed holds the whole page at that pick: no answer, a late yes, a no, and MFL going on by itself',async()=>{
+ for(const width of [1440,375]){
+  const {page,close}=await open('draft-room',{width}),phone=width<700,text=sel=>page.locator(sel).first().innerText(),box=page.locator('[role=dialog]').last();
+  const see=async()=>{const views=phone?['players','list','board']:[null],o={};for(const v of views){if(v)await page.click('[data-fk="lr-dview:'+v+'"]');if(v!=='players'&&v!=='list'){o.made=(await text('.dm-legend')).match(/\d+ of 72 picks made/)[0];o.cell=await page.locator('.is-pending,.is-now').first().innerText();o.mine=await text('.dm-mypicks');}if(!v||v==='players')o.count=await text('.dm-head [role=status]');}if(phone)await page.click('[data-fk="lr-dview:players"]');o.band=await text('.dm-band');return o;};
+  const send=async how=>{if(phone&&!await page.locator('#lr-answer').isVisible())await page.click('[data-fk="lr-settings"]');await page.selectOption('#lr-answer',how);await page.fill('#lr-search','Omar Cooper');await page.click('[data-fk="pick:17502"]');await box.getByRole('button',{name:/^Submit practice pick/}).click();await page.waitForFunction(()=>!/Sending/.test([...document.querySelectorAll('[role=dialog]')].at(-1)?.innerText??'Sending'));const said=await box.innerText();await page.keyboard.press('Escape');await page.fill('#lr-search','');return said;};
+  const settled=async re=>page.waitForFunction(([a,b])=>RegExp(a,b).test(document.querySelector('.lr-notices').innerText),[re.source,re.flags]);
+  await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel · you/);if(phone)await page.click('[data-fk="lr-settings"]');await page.check('#lr-practice');const before=await see(),total=t=>t.mine.match(/so far: (\$[\d,]+) a year/)[1];
+  // a no from MFL: still this team's pick, and the page says it was refused and why, not that it wasn't sent
+  assert.match(await send('refused'),/not changed[\s\S]*MFL didn’t accept it/i);let wait=await text('.dm-wait');assert.match(wait,/MFL refused it\s+MFL didn’t accept it\.[\s\S]*Omar Cooper Jr\. at 1\.09[\s\S]*Review again/);assert.doesNotMatch(wait,/not sent yet/i);assert.match(await text('.dm-band'),/On the clock\s+1\.09/);
+  // MFL took it but never answered: nothing on the page counts it
+  assert.match(await send('silent'),/not confirmed/i);const held=await see();
+  assert.match(held.cell,/Selection pending/);assert.match(held.band,/Selection pending\s+1\.09\s+Real Deal Creel · you/);assert.match(held.band,/1\.10 Blake Bombers/);assert.match(held.band,/1\.09 · 2\.09 · 3\.09 · 3\.12 · 6\.08/);
+  assert.equal(held.made,before.made);assert.equal(held.count,before.count);assert.equal(total(held),total(before),'his salary isn’t in the total yet');assert.match(held.mine,/1\.09\s+Selection pending/);
+  assert.match(await page.locator('.lr-prospects').getByText(/Your selection at 1\.09/).first().innerText(),/Your selection at 1\.09/);assert.ok(await page.locator('.dm-select').evaluateAll(l=>l.every(b=>b.disabled)),'no second pick while the first has no answer');
+  // the late yes
+  await page.locator('[data-fk^="check:"]').click();await settled(/1\.09: confirmed/i);const after=await see();assert.match(after.band,/On the clock\s+1\.10\s+Blake Bombers/);assert.doesNotMatch(after.band,/1\.09 · 2\.09/);assert.notEqual(total(after),total(before));assert.equal(await page.locator('.lr-waiting').count(),0);
+  // MFL goes on by itself: once its list shows a later pick, the pick stands without anyone pressing Check
+  await page.click('[data-fk="lr-clear"]');await send('silent');assert.match(await text('.dm-band'),/Selection pending\s+1\.09/);for(let i=0;i<12&&!/1\.11/.test(await text('.dm-band .dm-big'));i++)await page.click('[data-fk="replay-next"]');
+  await settled(/1\.09: confirmed/i);const on=await see();assert.match(on.band,/On the clock\s+1\.11/);assert.match(on.made,/^10 of 72/);assert.equal(await page.locator('.lr-waiting').count(),0);
+  // it never arrived, and MFL used the pick for someone else: the board shows MFL's list, and what was sent stays not confirmed
+  await page.click('[data-fk="lr-clear"]');await page.selectOption('#lr-day',{index:1});await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel · you/);await send('lost');assert.match(await text('.dm-band'),/Selection pending\s+1\.09/);for(let i=0;i<12&&!/1\.1\d/.test(await text('.dm-band .dm-big'));i++)await page.click('[data-fk="replay-next"]');
+  assert.match(await text('.dm-wait'),/not confirmed[\s\S]*Your selection at 1\.09\. MFL’s list now shows .+ there\./);
+  await close();
+ }
+});
+checked('Draft Room: on a small phone nothing covers the button that opens a review',async()=>{
+ for(const [width,height] of [[320,568],[375,667]]){
+  const {page,close}=await open('draft-room',{width});await page.setViewportSize({width,height});await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel · you/);
+  for(const v of ['players','list','board'])for(const y of [0,120,400,900]){await page.click('[data-fk="lr-dview:'+v+'"]');await page.evaluate(y=>{document.activeElement?.blur();scrollTo(0,y);},y);await page.waitForTimeout(40);
+   const r=await page.evaluate(()=>{const b=document.querySelector('[data-fk="lr-make"]'),q=b.getBoundingClientRect(),n=document.querySelector('.dm-band').getBoundingClientRect(),hit=[.1,.5,.9].map(f=>document.elementFromPoint(q.left+q.width/2,q.top+q.height*f));return {inside:q.top>=0&&q.bottom<=innerHeight,clear:hit.every(e=>e===b||b.contains(e)||e?.contains(b)),band:n.bottom<=q.top};});
+   assert.deepEqual(r,{inside:true,clear:true,band:true},width+' '+v+' at '+y);}
   await close();
  }
 });

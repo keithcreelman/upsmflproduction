@@ -69,7 +69,7 @@ export function Prospects(snapshot,id){
     const kept=saveOwnList(id,year,got.rows);all=lists(snapshot,id);list=all.find(l=>l.id==='mine');remember.list='mine';remember.show='all';board().load(got.rows);api.close('done');frame();say(plural(got.rows.length,'player')+' in your list.'+(kept===false?' This browser won’t keep it after this visit.':''));}}]});
  };
  const exportBoard=()=>{const b=board(),by=new Map(list.rows.map(p=>[p.id,p])),ranked=b.order.map(i=>by.get(i)).filter(Boolean),rest=list.rows.filter(p=>!b.rank(p.id)&&(b.tier(p.id)||b.note(p.id)||b.star(p.id)));
-  saveFile('ups-draft-board-'+list.id+'.csv',csv([[...FILE_COLUMNS,'my_rank','list_rank','starred'],...[...ranked,...rest].map(p=>[p.name,p.pos,p.team,p.college,p.nfl?.[0],p.nfl?.[1],b.tier(p.id),b.note(p.id),b.rank(p.id),p.rank,b.star(p.id)?'yes':''])]));say('Your board was saved as a file.');};
+  saveFile('ups-draft-board-'+list.id+'.csv',csv([[...FILE_COLUMNS,'my_rank','original_rank','list_rank','starred'],...[...ranked,...rest].map(p=>[p.name,p.pos,p.team,p.college,p.nfl?.[0],p.nfl?.[1],b.tier(p.id),b.note(p.id),b.rank(p.id),b.original(p.id),p.rank,b.star(p.id)?'yes':''])]));say('Your board was saved as a file.');};
  function view(){
   const b=board(),q=remember.query,by=new Map(list.rows.map(p=>[p.id,p]));
   const base=remember.show==='board'?b.order.map(i=>by.get(i)).filter(Boolean):remember.show==='queue'?b.queue.map(i=>by.get(i)).filter(Boolean):remember.show==='star'?list.rows.filter(p=>b.star(p.id)):list.rows;
