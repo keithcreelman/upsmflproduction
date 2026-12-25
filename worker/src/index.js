@@ -1,6 +1,7 @@
 import { futureLineupWeek } from "./lineup_week.js";
 import { checkLineupLocks } from "./lineup_locks.js";
 import { bbidSendOrder, bbidSimulate, bbidRetrySafe } from "./bbid_queue_order.js";
+import { shapeOnly } from "./log_shape.js";
 import { depthParams, readDepth, readDepthAll, newsParams, readNews, newsCache } from "./nfl_research.js";
 import { scoreboardParams, readScoreboard, gameParams, readGame } from "./nfl_scoreboard.js";
 import { rulesParams, readRules } from "./scoring_rules.js";
@@ -28558,7 +28559,8 @@ const mflToSleeper = {};
                   availableFunds: safeInt(myRow?.available_funds_dollars, 0),
                 });
                 if (!elig.ok) {
-                  console.log(`[auction/${normalized.action}] blocked ${eligFid} pid=${normalized.player_id} pos=${pos} $${normalized.amount}: ${elig.code}`);
+                  // the reason only: a refused bid never reaches MFL, so nobody else may learn the team, the player or the amount
+                  console.log(`[auction/${normalized.action}] blocked: ${elig.code}`);
                   return {
                     ok: false, status: 422, error: elig.code, message: elig.message,
                     max_bid_dollars: elig.max_bid_dollars,
@@ -44771,8 +44773,8 @@ const mflToSleeper = {};
       // MFL's EMPTY response is `{"pendingWaivers":{}}` (verified 2026-07-30) —
       // that IS a known empty. The POPULATED shape is undocumented and we have
       // never seen one, so this walks the payload looking for pick-shaped
-      // objects instead of trusting a guessed path, and console.warns the raw
-      // JSON when it cannot, so the real shape can be pinned down from the logs
+      // objects instead of trusting a guessed path, and console.warns the
+      // LAYOUT (shapeOnly) so the real shape can be pinned down from the logs
       // on first contact. It NEVER throws — an unknown shape must not take the
       // route down.
       const _wvNormalizePendingWaivers = (payload) => {
@@ -44780,11 +44782,12 @@ const mflToSleeper = {};
         // never been observed live, so the FIRST owner with real claims is our
         // only chance to read it — logging only on failure would mean a parse
         // that happened to succeed (or to succeed WRONGLY) left no trace.
+        // The layout only: blind bids are private, so no player or amount is written to the log.
         let logged = false;
         const logPayload = (tag) => {
           if (logged) return;
           logged = true;
-          try { console.warn(`[waivers] pendingWaivers ${tag}:`, JSON.stringify(payload).slice(0, 4000)); } catch (_) {}
+          try { console.warn(`[waivers] pendingWaivers ${tag}:`, JSON.stringify(shapeOnly(payload)).slice(0, 4000)); } catch (_) {}
         };
         const unknown = (why, warning) => {
           logPayload(`unreadable (${why})`);
@@ -46713,7 +46716,7 @@ const mflToSleeper = {};
           // actually landed invites a resubmit loop. Warn loudly, log it, and let
           // the first real run tell us the true format.
           if (rosterKey(expectedRounds) === rosterKey(afterTouched)) {
-            try { console.warn("[waivers] bbid verify bid-format mismatch:", JSON.stringify({ expected: plan, actual: afterTouched }).slice(0, 4000)); } catch (_) {}
+            try { console.warn("[waivers] bbid verify bid-format mismatch:", JSON.stringify(shapeOnly({ expected: plan, actual: afterTouched })).slice(0, 4000)); } catch (_) {}
             return jsonNoStore(200, {
               ok: true,
               dry_run: false,
@@ -47052,7 +47055,7 @@ const mflToSleeper = {};
         // correctly; this branch would hand back an unsafe retry_safe:true).
         const wvNothingLanded = verifyKnown && !landed && stillThere.length === dropPids.length;
         if (!fcfsRes.ok && fcfsRes.definite_reject && (!verifyKnown || wvNothingLanded)) {
-          try { console.warn("[waivers] fcfs rejected by MFL:", JSON.stringify({ expected, status: fcfsRes.status, body: fcfsRes.upstreamPreview }).slice(0, 2000)); } catch (_) {}
+          try { console.warn("[waivers] fcfs rejected by MFL:", fcfsRes.status, JSON.stringify(shapeOnly({ expected, body: fcfsRes.upstreamPreview })).slice(0, 2000)); } catch (_) {}
           return jsonNoStore(502, {
             ok: false,
             error: "mfl_reject",
@@ -47072,7 +47075,7 @@ const mflToSleeper = {};
         // CONFIRMED mismatch — we know what MFL's state is.
         if (verifyKnown) {
           const partial = !!landed || stillThere.length < dropPids.length;
-          try { console.warn("[waivers] fcfs verify mismatch:", JSON.stringify({ expected, landed, still_on_roster: stillThere }).slice(0, 2000)); } catch (_) {}
+          try { console.warn("[waivers] fcfs verify mismatch:", JSON.stringify(shapeOnly({ expected, landed, still_on_roster: stillThere })).slice(0, 2000)); } catch (_) {}
           return jsonNoStore(502, {
             ok: false,
             error: "verify_mismatch",
@@ -47103,7 +47106,7 @@ const mflToSleeper = {};
         // invite a retry: re-running a non-idempotent add/cut can double-add or
         // re-cut. The message distinguishes the two so the owner knows what to
         // look for on MFL.
-        try { console.warn("[waivers] fcfs unconfirmed:", JSON.stringify({ expected, franchise: fcfsFid, write_ok: !!fcfsRes.ok, mfl_status: fcfsRes.status, mfl_error: safeStr(fcfsRes.error).slice(0, 200) }).slice(0, 2000)); } catch (_) {}
+        try { console.warn("[waivers] fcfs unconfirmed:", fcfsRes.status, !!fcfsRes.ok, JSON.stringify(shapeOnly({ expected, mfl_error: safeStr(fcfsRes.error).slice(0, 200) })).slice(0, 2000)); } catch (_) {}
         return jsonNoStore(200, {
           ok: true,
           dry_run: false,

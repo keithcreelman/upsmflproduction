@@ -29,6 +29,7 @@ for (let i = 0; i < 25; i += 1) ROSTER.push({ id: String(10000 + i), status: "RO
 let HELD = {};          // round -> "pid_bid_drop,..."  (what MFL holds for this owner)
 let IMPORTS = [];
 let FAIL_FIRST_PENDING = false, PENDING_READS = 0;   // the first pendingWaivers read (the worker's pre-read) answers 503
+let ODD_BIDS = false;                                 // MFL echoes every bid a dollar higher than it was sent
 let REJECT_ROUND = null;                              // an import for this ROUND is refused by MFL (nothing applied)
 const json = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200, headers: { "content-type": "application/json" } });
 globalThis.fetch = async (input, init) => {
@@ -56,7 +57,7 @@ globalThis.fetch = async (input, init) => {
   if (type === "pendingWaivers") {
     PENDING_READS += 1;
     if (FAIL_FIRST_PENDING && PENDING_READS === 1) return json({ error: { $t: "test: MFL hiccup" } }, 503);
-    const rows = Object.keys(HELD).sort((a, b) => a - b).map((r) => ({ round: r, addsDrops: HELD[r], comments: "", timestamp: "1785436268" }));
+    const rows = Object.keys(HELD).sort((a, b) => a - b).map((r) => ({ round: r, addsDrops: ODD_BIDS ? HELD[r].replace(/_(\d+)_/g, (_, n) => `_${Number(n) + 1}_`) : HELD[r], comments: "", timestamp: "1785436268" }));
     return json({ pendingWaivers: rows.length ? { blindBidWaiverRequest: rows } : {} });
   }
   if (type === "liveScoring") return json({ liveScoring: { week: "6", matchup: [] } });
@@ -180,6 +181,57 @@ test("C11. pure helpers: send order, simulation (clear past the end does nothing
   t.equal(bbidRetrySafe([{ round: 2, picks: [] }], null), false, "a clear with the queue unknown");
   t.equal(bbidRetrySafe([{ round: 2, picks: [] }], [{ round: 1 }]), true, "nothing is held at 2 any more");
   t.equal(bbidRetrySafe([{ round: 2, picks: [] }], [{ round: 1 }, { round: 2 }]), false, "something moved into 2");
+});
+
+// Blind bids are private: the server's log may show the layout of MFL's answer, never a player, a bid or a drop.
+const logged = async (fn) => {
+  const lines = [], real = {};
+  for (const k of ["log", "warn", "error", "info", "debug"]) { real[k] = console[k]; console[k] = (...a) => { lines.push(a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ")); }; }
+  try { await fn(); } finally { Object.assign(console, real); }
+  return lines;
+};
+const PRIVATE = /20001|20002|10003|41000|41001|42000|42001/;
+test("L1. Reading an owner's pending bids and sending new ones writes no player and no amount to the log, only the layout", async () => {
+  reset({ 1: "20001_41000_10003" });
+  const lines = await logged(async () => { const r = await send([{ round: 2, picks: [pick("20002", 42000)] }]); t.equal(r.status, 200, r.text.slice(0, 300)); });
+  const dump = lines.filter((l) => l.includes("pendingWaivers"));
+  t.ok(dump.length >= 1, "the layout is still logged");
+  t.ok(dump.some((l) => l.includes("addsDrops") && l.includes("N_N_N")), dump[0]);
+  t.deepEqual(lines.filter((l) => PRIVATE.test(l)), [], "no player, bid or drop in any line");
+});
+test("L2. When MFL shows a bid back as another amount, the log says so without either amount", async () => {
+  reset({});
+  ODD_BIDS = true;
+  try {
+    const lines = await logged(async () => { await send([{ round: 1, picks: [pick("20001", 41000, "10003")] }]); });
+    t.ok(lines.some((l) => l.includes("bid-format mismatch")), lines.join("\n").slice(0, 400));
+    t.deepEqual(lines.filter((l) => PRIVATE.test(l)), [], "no player, bid or drop in any line");
+  } finally { ODD_BIDS = false; }
+});
+test("L3. The layout keeps field names and separators, and hides digits, names and keys that hold them", async () => {
+  const { shapeOnly } = await import("../worker/src/log_shape.js");
+  t.deepEqual(shapeOnly({ blindBidWaiverRequest: [{ round: "1", addsDrops: "13116_4000_12345,", comments: "José, please" }], 13116: { bid: 4000 } }),
+    { blindBidWaiverRequest: { list: 1, first: [{ round: "N", addsDrops: "N_N_N,", comments: "A, A" }] }, "#": { bid: "number" } });
+  t.equal(shapeOnly(null), "null");
+});
+
+test("L4. No waiver or auction line in the server's log names a team, a player or an amount", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../worker/src/index.js", import.meta.url), "utf8").split("\n");
+  const lines = src.map((text, i) => ({ n: i + 1, text })).filter((l) => /console\.\w+\(\s*[`"']\[(waivers|auction\/\$\{)/.test(l.text));
+  t.ok(lines.length >= 6, `the lines are still found (${lines.length})`);
+  const told = /amount|bid_dollars|player_id|\bpid\b|\w*Fid\b|franchise_id|\blanded\b|\bexpected\b|\bpayload\b|\bplan\b|\bpicks\b|upstreamPreview|stillThere/;
+  // what goes through shapeOnly(...) is layout only, so it is set aside before looking
+  const bare = (text) => {
+    let out = text;
+    for (let at = out.indexOf("shapeOnly("); at >= 0; at = out.indexOf("shapeOnly(")) {
+      let depth = 0, end = at + 9;
+      for (; end < out.length; end += 1) { if (out[end] === "(") depth += 1; else if (out[end] === ")") { depth -= 1; if (depth === 0) break; } }
+      out = out.slice(0, at) + out.slice(end + 1);
+    }
+    return out.replace(/"[^"]*"/g, "");
+  };
+  t.deepEqual(lines.filter((l) => told.test(bare(l.text))).map((l) => `${l.n}: ${l.text.trim().slice(0, 160)}`), []);
 });
 
 await run("waiver_bbid_plan_clear_order");
