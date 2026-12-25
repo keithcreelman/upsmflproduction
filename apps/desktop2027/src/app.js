@@ -32,6 +32,7 @@ import { publicHelpIndex, commissionerActive, commissionerItems, stopCommissione
 import { leagueScreen, calendarScreen, upsCenterScreen } from './screens/league.js';
 import { auctionsScreen } from './screens/auctions.js';
 import { rookieDraftScreen } from './screens/rookie_draft.js';
+import { draftNightScreen } from './screens/draft_night.js';
 import { gameDayScreen } from './screens/game_day.js';
 import { marketScreen } from './screens/market.js';
 import { statisticsScreen } from './screens/statistics.js';
@@ -67,7 +68,7 @@ import { topicHref } from './components/rules/rulebook.js';
 
 const state = S.state;
 const PLANNED = DESTINATIONS.filter((d) => d !== 'Home' && d !== 'Front Office' && d !== 'Players' && d !== 'Statistics' && d !== 'Market' && d !== 'Game Day' && d !== 'Rookie Draft' && d !== 'Auctions' && d !== 'League');
-[homeScreen, frontOfficeScreen, playersScreen, playerScreen, statisticsScreen, marketScreen, gameDayScreen, rookieDraftScreen, auctionsScreen, leagueScreen, calendarScreen, upsCenterScreen, rulesHelpScreen, privacyScreen, commissionerScreen, settingsScreen, reportsScreen, phasesScreen, buildScreen, libraryScreen, notFound,
+[homeScreen, frontOfficeScreen, playersScreen, playerScreen, statisticsScreen, marketScreen, gameDayScreen, rookieDraftScreen, draftNightScreen, auctionsScreen, leagueScreen, calendarScreen, upsCenterScreen, rulesHelpScreen, privacyScreen, commissionerScreen, settingsScreen, reportsScreen, phasesScreen, buildScreen, libraryScreen, notFound,
   ...PLANNED.map((d) => plannedScreen(routeOf(d), d, d)),
 ].forEach(register);
 const AREA_LINKS = [...DESTINATIONS.map((d) => ({ label: d, href: '#/' + routeOf(d) })), ...UTILITIES.map((u) => ({ label: u.label, href: '#/' + u.id })),
