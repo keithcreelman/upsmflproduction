@@ -112,6 +112,7 @@ import './live_rooms_server.check.mjs';
 import './auction_room.check.mjs';
 import './auction_clocks.check.mjs';
 import './nomination_days.check.mjs';
+import './auction_past.check.mjs';
 import './playoffs_model.check.mjs';
 import './league_clock.check.mjs';
 import './qa_planner.check.mjs';
