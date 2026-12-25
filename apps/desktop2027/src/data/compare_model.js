@@ -26,5 +26,5 @@ export function firstFocus(ids,season,seasonsOf){
 }
 /** a − b to one decimal, or null when either isn't known. */
 export const difference=(a,b)=>a===null||a===undefined||b===null||b===undefined?null:Math.round((a-b)*10)/10;
-/** The three facts the lead line names, in the approved words. */
-export const LEADS=Object.freeze({position:'Highest at his position',value:'Most points per $1K',later:'Lowest salary next season',ppg:'Most points a game'});
+/** The facts the lead line names. Points per $1,000 is a plain number: never marked and not here (profile answers, round 3, December 23, 2026). */
+export const LEADS=Object.freeze({position:'Highest at his position',later:'Lowest salary next season',ppg:'Most points a game'});

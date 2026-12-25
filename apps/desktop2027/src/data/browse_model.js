@@ -86,7 +86,7 @@ const ties=new WeakMap();
 /** "T-17" when someone else at the position has the very same figure, "20" when nobody has, null when he isn't ranked. */
 export function rankLabel(index,p,field){
  const r=p[field];if(!r)return null;
- if(!ties.has(index)){const n=new Map();for(const x of index.players)for(const k of ['pointsRank','ppgRank'])if(x[k]){const key=k+x.pos+x[k].rank;n.set(key,(n.get(key)??0)+1);}ties.set(index,n);}
+ if(!ties.has(index)){const n=new Map();for(const x of index.players)for(const k of ['pointsRank','ppgRank'])if(x[k]){const key=k+x.pos+x[k].rank;n.set(key,n.has(key)?n.get(key)+1:1);}ties.set(index,n);}
  return (ties.get(index).get(field+p.pos+r.rank)>1?'T-':'')+r.rank;
 }
 /** How many at the position have a score, and how many also have enough games for a points-a-game rank. pos 'all' counts everyone. */

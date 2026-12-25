@@ -60,13 +60,13 @@ export function inScope(row,scope,{franchiseId,watched}){
 }
 /** [['Questionable', 179], …] in the list's own order; a word MFL adds later goes last. */
 export function designationCounts(rows){
- const n=new Map();for(const r of rows)if(r.status)n.set(r.status,(n.get(r.status)??0)+1);
+ const n=new Map();for(const r of rows)if(r.status)n.set(r.status,n.has(r.status)?n.get(r.status)+1:1);
  const at=s=>{const i=ORDER.indexOf(s);return i<0?ORDER.length:i;};return [...n].sort((a,b)=>at(a[0])-at(b[0])||a[0].localeCompare(b[0]));
 }
 export const sortChoices=season=>[['points',season+' points'],['return','Expected return'],['name','Player'],['status','Designation']];
 export function sortInjuries(rows,key){
  const name=(a,b)=>(a.p.name??'').localeCompare(b.p.name??''),up=(x,y)=>x===null||y===null?(x===null)-(y===null):x<y?-1:x>y?1:0,place=r=>{const i=ORDER.indexOf(r.status);return r.status===null?null:i<0?ORDER.length:i;};
- const by={points:(a,b)=>(b.p.points??-Infinity)-(a.p.points??-Infinity)||0,return:(a,b)=>up(dayOf(a.returns.date),dayOf(b.returns.date)),status:(a,b)=>up(place(a),place(b)),name}[key];
+ const by={points:(a,b)=>{const x=a.p.points??-Infinity,y=b.p.points??-Infinity;return x===y?0:y>x?1:-1;},return:(a,b)=>up(dayOf(a.returns.date),dayOf(b.returns.date)),status:(a,b)=>up(place(a),place(b)),name}[key];
  return rows.slice().sort((a,b)=>{const d=by(a,b);return Number.isNaN(d)||d===0?name(a,b):d;});
 }
 /** What the NFL's own report gives him this week. Null: this copy has no current report for him, which is not the same as "not on it". */

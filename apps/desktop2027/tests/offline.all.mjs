@@ -144,3 +144,8 @@ test('every offline test file is in this list',()=>{
   const here=new URL('.',import.meta.url),listed=readFileSync(new URL('offline.all.mjs',here),'utf8');
   assert.deepEqual(readdirSync(here).filter(f=>f.endsWith('.check.mjs')&&!listed.includes(`import './${f}';`)),[]);
 });
+import './browse_model.check.mjs';
+import './injury_list.check.mjs';
+import './player_groups_read.check.mjs';
+import './watchlist.check.mjs';
+import './compare.check.mjs';
