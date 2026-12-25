@@ -10,6 +10,17 @@ import {openAction} from '../components/kit/kit.js';
 import {openDialog} from '../components/dialog/dialog.js';
 import {canSend} from '../components/kit/act.js';
 import {replayClock,nextMoment} from './replay.js';
+/**
+ * A room that is drawn again while a button is held down takes that button away, and the press is lost. So while something is pressed nothing is drawn again; what changed
+ * shows right after the press has done its work. Never for longer than PRESS: a finger left on the page doesn't stop the board.
+ */
+const PRESS=3000,waiting=new Set();let downAt=null,listening=false;
+const pressing=()=>downAt!==null&&Date.now()-downAt<PRESS;
+function notWhilePressed(){
+ if(listening)return;listening=true;
+ document.addEventListener('pointerdown',()=>{downAt=Date.now();},true);
+ for(const end of ['pointerup','pointercancel'])document.addEventListener(end,()=>{const press=downAt;setTimeout(()=>{if(downAt!==press)return;downAt=null;for(const fn of [...waiting]){waiting.delete(fn);fn();}},60);},true);   // the click comes just after
+}
 const MIN=60000,HOUR=60*MIN;
 /** "1 day 3 h", "3 h 12 min", "4 min", "less than a minute". */
 export function spanText(ms){
@@ -62,7 +73,7 @@ export function createLive(feed){
   const time=h('strong',{class:'num'}),read=h('p',{class:'muted cap'});drawn={time,read};paint();
   return h('section',{class:'lr-replay','aria-label':'Practice'},h('div',{class:'lr-replay-head'},h('b',{class:'lr-badge'},'Practice'),time),read,more);
  }
- return {name:feed.id,clock:feed.clock,strip,play:none,pause:none,go:none,practice:none,watch:fn=>feed.watch(()=>{paint();return fn();})};
+ return {name:feed.id,clock:feed.clock,strip,play:none,pause:none,go:none,practice:none,watch:fn=>{notWhilePressed();return feed.watch(()=>{paint();if(pressing()){waiting.add(fn);return true;}return fn();});}};
 }
 /** Back on this tab, or back online: look now, instead of at the next turn. */
 export function lookOnReturn(feeds){const look=()=>{if(!document.hidden)for(const f of feeds())if(f.watched)f.look({own:true});};document.addEventListener('visibilitychange',look);window.addEventListener('online',look);}
