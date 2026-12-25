@@ -1,5 +1,6 @@
 // Plan a trade: both sides, with both teams' room before and after, without leaving the plan. It is only ever a move in a plan: nothing is offered, and the
 // other team never sees it. A trade that can be offered now is built in Market with the same picks, players and traded-salary limits.
+import { leagueNow } from '../../live/league_clock.js';
 import { planName } from './plan_panel.js';
 import { owedAmong, rulingsRead } from './rulings.js';
 import { h } from '../../lib/dom.js';
@@ -56,7 +57,7 @@ export function PlanTrade(d) {
   const theirNews = unsaid || !themAfter ? [] : fresh(themAfter, d.of(t.fid), /^A trade brings you|can’t be read as loaded|quarterbacks on the|^Depending on your/).filter((w) => !/ before this plan\./.test(w)).map((w) => w.replace('brings you', 'brings them').replace(/([Yy])ou would have/, (_, y) => `${y === 'Y' ? 'T' : 't'}hey would have`).replace('on your rookies', 'on their rookies'));
   const owed = owedAmong(d, t.po);
   const line = (label, x, y) => [label, ...[1, 2, 3].map((k) => pair(x.room[k], y ? y.room[k] : null)), count(x.n, y ? y.n : null), count(x.lim[1].loaded, y ? y.lim[1].loaded : null)];
-  const done = () => { d.view.trade = blank(d, t.fid); keep(d); d.change(() => d.book.edit((_, p) => { const kept = { ...move, since: Date.now() }; if (edit === undefined) p.moves.push(kept); else p.moves[edit] = kept; }), () => `The trade is in “${plan.n}”. ${words(d.x.room[1])} room in ${d.next}.`); goTo(planHref('plan')); };
+  const done = () => { d.view.trade = blank(d, t.fid); keep(d); d.change(() => d.book.edit((_, p) => { const kept = { ...move, since: leagueNow() }; if (edit === undefined) p.moves.push(kept); else p.moves[edit] = kept; }), () => `The trade is in “${plan.n}”. ${words(d.x.room[1])} room in ${d.next}.`); goTo(planHref('plan')); };
   return [h('div', { class: 'fo-row fo-planbar' }, h('a', { class: 'ubtn', href: planHref('plan') }, `Back to “${planName(d, plan)}”`), select('fo-trade-with', 'Trade with', others(d).map((f) => [f.id, d.teamOf(f.id)]), t.fid, (v) => { d.view.trade = { ...blank(d, v), out: t.out, po: t.po, cs: t.cs, ...(edit === undefined ? {} : { edit }) }; d.view.find.theirs = ''; keep(d); d.draw(); }, { hidden: false }), h('span', { class: 'fo-gap' }),
     button(edit === undefined ? 'Put it in the plan' : 'Save the change', done, { variant: 'pri', disabled: !result.ok, fk: 'fo-trade-put' }), button('Start over', () => { d.view.trade = blank(d, t.fid); keep(d); d.draw(); say('Cleared.'); }, { disabled: !any && edit === undefined })),
   h('p', null, `This is for ${d.next} and stays in your plan. ${theirName} doesn’t see it. `, h('a', { class: 'fo-nm', href: sectionHref('market', 'Trade War Room'), on: { click: () => { if (any) keepDraft(d.me, fromPlan(d.me, move)); } } }, any ? 'Open this trade in Market to offer it' : 'Offers are made in Market')), any && !result.ok ? h('p', { class: 'fo-warn', role: 'status' }, result.why) : null, news.length ? h('div', { class: 'fo-check is-bad' }, h('b', null, 'With this trade'), h('ul', null, news.map((s) => h('li', null, s)))) : null,

@@ -1,4 +1,5 @@
 // Pieces the off-season views share: salary boxes, the list of checks, the cap table and the two buttons. The rules live in src/data; nothing here decides one.
+import { leagueNow } from '../../live/league_clock.js';
 import {h} from '../../lib/dom.js';
 import {Button} from '../controls/controls.js';
 import {DataTable} from '../table/table.js';
@@ -8,11 +9,11 @@ import {evaluatePlan} from '../../data/plan.js';
 import {planBook,fromOlder,moveKey} from '../../data/plans.js';
 import {deskFor,midway,moveWords,say,usd,CAP} from './desk.js';
 import {LIMITS} from '../../data/restructure.js';
-import {notOpenYet} from '../../data/cap_season.js';
+import {kindOpen,notOpenYet} from '../../data/cap_season.js';
 import {contractType,atMost,moneyExact} from '../../format/index.js';
 import {chargesFor} from './league_facts.js';
 import {money} from './parts.js';
-import {openingWords} from '../../data/cap_team.js';
+import {openingNote} from '../../data/cap_team.js';
 export const typeWords=status=>{const t=contractType(status);return [t.label,...t.modifiers.map(m=>m.toLowerCase())].join(' · ');};
 const KINDS={cut:'the cut',ext:'the extension',tag:'the tag',mym:'the mid-year deal',opt:'the rookie option',rs:'the restructure',up:'the move up from taxi'};
 /**
@@ -24,7 +25,7 @@ export const plansFor=team=>({put:m=>{
  if(!move)return 'That move couldn’t be added to your plan.';
  const now=book.plan.moves;if(now.some(z=>moveKey(z)===moveKey(move))){const s=d?.statusOf(book.plan);return 'Already in your plan. '+see+(s?' Your plan now: '+midway(s.text)+'.':'');}
  const stays=z=>z.k==='trade'||z.id!==move.id||z.k!==move.k&&[z.k,move.k].includes('rs')&&[z.k,move.k].some(k=>k==='ext'||k==='mym'),gone=now.filter(z=>!stays(z)),i=now.findIndex(z=>!stays(z));
- const kept={...move,since:Date.now()},next=i<0?now.concat(kept):now.flatMap((z,k)=>k===i?[kept]:stays(z)?[z]:[]),set=()=>book.setMoves(next);
+ const kept={...move,since:leagueNow()},next=i<0?now.concat(kept):now.flatMap((z,k)=>k===i?[kept]:stays(z)?[z]:[]),set=()=>book.setMoves(next);
  const also=d?d.alter(set):(set(),''),put=d?.x.items.find(z=>moveKey(z.m)===moveKey(move)),of=gone.length?' in place of: '+gone.map(z=>d?moveWords(d,z):KINDS[z.k]).join('; '):'';
  // what is already wrong with the plan is said too, unless this move is what broke it and that was just said
  const state=d?.statusOf(book.plan),still=!state||/breaks a rule/.test(also)||put&&!put.ok&&state.key==='out'?'':'Your plan now: '+midway(state.text)+'.';
@@ -53,9 +54,9 @@ export function planOf(team,moves){
  return {...plan,upTo:next&&!(plan.chargesComplete&&!charges.waiting)};
 }
 /** open: whether this move's own window is open; an extension can be open before the off-season is. The review button (it starts the shared review) and a button that keeps the move in the Cap Plan. ready: every rule passes. */
-export function Buttons(team,{label,id,args,estimate,move,ready,open=team.off.open,later=null}){
+export function Buttons(team,{label,id,args,estimate,move,ready,open=kindOpen(team.off,id),later=null}){
  const off=team.off;
- const note=open!==true?'You can plan now. '+(later??(open===null?'The day reviews open isn’t set.':'Reviews open '+openingWords(off)+'.')):[actionNote(team.franchiseId),(args?.season??args?.forSeason)>team.season?notOpenYet(off.season):null].filter(Boolean).join(' ');
+ const note=open!==true?'You can plan now. '+(later??openingNote(off)):[actionNote(team.franchiseId),(args?.season??args?.forSeason)>team.season?notOpenYet(off.season):null].filter(Boolean).join(' ');
  return [h('div',{class:'fo-tools-end'},id?Button({label,variant:'pri',disabled:!ready||open!==true||!canStart(team.franchiseId),describedBy:'fo-deal-note',onClick:e=>startAction({id,args,estimate,opener:e.currentTarget})}):null,
   Button({label:'Add to Cap Plan',disabled:!ready,onClick:()=>say(plansFor(team).put(move))})),h('p',{class:'muted cap',id:'fo-deal-note'},note)];
 }

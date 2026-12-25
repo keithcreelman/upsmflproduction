@@ -2,7 +2,8 @@
 // what the other choices are. The review ends with sending switched off, like every other one: nothing here can use an option.
 import {h} from '../../lib/dom.js';
 import {Button} from '../controls/controls.js';
-import {extensionPrice,openingWords,RULES} from '../../data/cap_team.js';
+import {kindOpen} from '../../data/cap_season.js';
+import {extensionPrice,openingNote,RULES} from '../../data/cap_team.js';
 import {positionText} from '../../data/player_index.js';
 import {moneyExact} from '../../format/index.js';
 import {canStart,startAction,actionNote} from '../kit/act.js';
@@ -23,10 +24,10 @@ export function OptionView(d,{selected,onSelect}){
  if(!list.length)return [block('Rookie options',rule,h('p',{class:'muted'},'You have no first-round pick from 2025 or later on a rookie contract.'))];
  let row=list.find(r=>r.id===selected)??list[0];const out=h('div');
  const draw=()=>{
-  const o=terms(row),open=o.state==='now'||(o.state==='later'&&team.off.season===o.last&&team.off.open===true),move={id:row.id,k:'opt'},held=d.holds(move),result=d.withMoves([move]),none=d.none,shut=o.state==='closed';
+  const o=terms(row),open=o.state==='now'||(o.state==='later'&&team.off.season===o.last&&kindOpen(team.off,'option')===true),move={id:row.id,k:'opt'},held=d.holds(move),result=d.withMoves([move]),none=d.none,shut=o.state==='closed';
   const one=extensionPrice(row,1,team.season),two=extensionPrice(row,2,team.season),priced=row.contract.remainingYears<=2;
   const years=(p,n)=>p.ok?Array.from({length:n},(_,i)=>(p.from+i)+': '+moneyExact(p.next)).join(', '):p.reason;
-  const later=o.state==='later'&&!open?team.off.season===o.last?'Reviews open '+openingWords(team.off)+'.':'It is decided in '+o.last+', so there is nothing to review yet. You can plan it now.':actionNote(team.franchiseId);
+  const later=o.state==='later'&&!open?team.off.season===o.last?openingNote(team.off):'It is decided in '+o.last+', so there is nothing to review yet. You can plan it now.':actionNote(team.franchiseId);
   out.replaceChildren(
    facts([...row.years.map((v,i)=>[String(team.season+i),money(v)]),[o.year+' with the option',h('strong',null,money(o.salary)),moneyExact(o.third)+' plus '+RAISE],['Decide',shut?'Deadline passed':o.when[0].toUpperCase()+o.when.slice(1),shut?null:'The rules name no opening day.'],['Guaranteed after that','Not settled',UNSETTLED]]),
    block('Your choices',table('Your choices with '+row.name,[['Choice','l'],['What it costs','l'],['What comes next','l']],[

@@ -98,7 +98,7 @@ test('What each figure covers is said beside it: periods, group totals, a missin
    await page.goto(base+'/#/market');assert.match(await page.locator('.market-ledger th[data-column="recentPPG"]').innerText(),/Recent, Weeks 11–14\s+games · PPG/);await shot('market');
    await page.evaluate(id=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(id)),mine);await page.goto(base+'/#/front-office/roster-and-contracts');await page.reload();await page.waitForFunction(()=>window.__upsReady===true);
    const roster=page.locator('.fo-contracts'),group=text=>roster.locator('.dt-group').filter({hasText:text});await group('Position not listed').waitFor();
-   assert.match(await group('Quarterbacks').innerText(),/\$2,500[\s\S]*\$7K/);assert.match(await page.locator('main').innerText(),/Totals by position leave out taxi and count injured reserve at half in 2026\./);assert.match(await group('Receivers').innerText(),/\$5K/);
+   assert.match(await group('Quarterbacks').innerText(),/\$2\.5K[\s\S]*\$7K/);assert.match(await page.locator('main').innerText(),/Totals by position leave out taxi and count injured reserve at half in 2026\./);assert.match(await group('Receivers').innerText(),/\$5K/);
    assert.match(await page.locator('main').innerText(),/Points and ranks: Weeks 1–14\./);assert.doesNotMatch(await page.locator('main').innerText(),/\bXX\b/);await shot('roster');
    await page.evaluate(id=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(id)),loose.franchiseId);await page.goto(base+'/#/front-office/contract-actions/tags');await page.reload();await page.waitForFunction(()=>window.__upsReady===true);
    const tag=p=>page.locator('main .fo-taglist > li').filter({hasText:p.name});   // the approved Tags page lists its candidates; it was a table

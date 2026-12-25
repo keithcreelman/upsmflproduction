@@ -8,7 +8,7 @@ import { SavedLine, Elsewhere, savedAccount } from '../kit/saved.js';
 import { whose } from '../../core/whose.js';
 import { Face } from '../player/portrait.js';
 import { dayLabel, easternDay } from '../../data/cap_team.js';
-import { planHref, NameLink, Tag, Amount, moveWords, tradeWords, changeWords, countWords, shortWords, button, select, at, words, midway, LIM } from './desk.js';
+import { planHref, NameLink, Tag, Amount, moveWords, tradeWords, changeWords, countWords, shortWords, button, select, at, words, midway, LIM, tagCounted, tagTotals } from './desk.js';
 import { keepPlace } from '../../lib/keep_place.js';
 
 // ---------- what the rules say ----------
@@ -66,7 +66,7 @@ export const Privacy = (d) => { const who = whose(), account = savedAccount(); r
 
 function Box(d, hide, { id }) {
   const { x } = d;
-  return [h('div', { class: 'fo-box-h' }, PlanSelect(d, id), hide), h('div', { class: 'fo-box-r' }, h('b', null, words(x.room[1])), h('small', null, `room in ${d.next}`)),
+  return [h('div', { class: 'fo-box-h' }, PlanSelect(d, id), hide), h('div', { class: 'fo-box-r' }, h('b', null, words(x.room[1])), h('small', null, `room in ${d.next}`)), tagTotals(x, d.next),
     h('dl', { class: 'fo-box-d' }, h('dt', null, `${d.team.season} room`), h('dd', null, d.team.cap.room === null ? 'Not known' : words(x.room[0])), h('dt', null, `${d.next} after rookies${x.buy[1] ? ' and auction' : ''}`), h('dd', null, words(x.after[1])), h('dt', null, `Players for ${d.next}`), h('dd', null, `${x.n} of ${LIM.min} to ${LIM.max}`)),
     Notices(d), Checks(d), MoveList(d), h('p', { class: 'fo-row' }, h('a', { class: 'ubtn pri', href: planHref('plan') }, 'Open the plan'), UndoRedo(d)), h('p', { class: 'muted' }, keptWords(d)), Privacy(d)];
 }
@@ -101,7 +101,7 @@ export function PlanPanel(page, get, { shown }) {
     state = !besideRoom() ? 'bar' : open() ? 'open' : 'strip';
     keepPlace(host, $('.fo-panel-box', host), () => host.replaceChildren(...(state === 'open' ? [Grip(), h('aside', { class: 'fo-panel-box', 'aria-label': 'My plan' }, Box(d, button('Hide', () => flip(false), { fk: 'fo-hide', name: 'Hide my plan' }), { id: 'fo-cur' }))]
       : state === 'strip' ? [h('aside', { class: 'fo-strip', 'aria-label': 'My plan' }, h('button', { type: 'button', 'aria-expanded': 'false', on: { click: () => flip(true) } }, h('span', null, `My plan, ${count}${wrong}`), h('b', null, shortWords(d.x.room[1])), h('span', { class: 'sr-only' }, ' Show my plan')))]
-        : [h('button', { type: 'button', class: 'fo-bottom', on: { click: (e) => openSheet(e.currentTarget) } }, h('span', null, h('b', null, d.book.plan.n), h('small', null, count + wrong)), h('span', null, h('b', null, shortWords(d.x.room[1])), h('small', null, `room in ${d.next}`)))])));
+        : [h('button', { type: 'button', class: 'fo-bottom', on: { click: (e) => openSheet(e.currentTarget) } }, h('span', null, h('b', null, d.book.plan.n), h('small', null, count + wrong)), h('span', null, h('b', null, shortWords(d.x.room[1])), h('small', null, `room in ${d.next}${tagCounted(d.x) ? ', tag estimated' : ''}`)))])));
     place(); if (sheetOpen?.isConnected) fillSheet();
   }
   const fillSheet = () => keepPlace(sheetOpen, sheetOpen, () => sheetOpen.replaceChildren(...Box(get(), null, { id: 'fo-cur-sheet' }).flat(3).filter(Boolean)));

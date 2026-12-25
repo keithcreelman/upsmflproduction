@@ -4,7 +4,7 @@ import { h } from '../../lib/dom.js';
 import { moveKey } from '../../data/plans.js';
 import { missingParts, planStatus, seasonOf, SEASON } from '../../data/planner.js';
 import { weeksText } from '../standings/as_of.js';
-import { NameLink, moveWords, tradeWords, words, usd, small, button, planHref, savedOn, savedView, LIM, CAP } from './desk.js';
+import { NameLink, moveWords, tradeWords, words, usd, small, button, planHref, savedOn, savedView, LIM, CAP, tagTotals } from './desk.js';
 
 /**
  * Last season's points of the players a plan has signed for next season: {kept, lost, added, unknown}, or null when the plan doesn't say who they are (a saved
@@ -37,5 +37,5 @@ export function Compare(d) {
       row(`${next} room before rookies`, money((x) => x.room[1]), 'fo-total'), row(`${next} room after rookies`, money((x) => x.after[1])), row(`${next + 1} room after rookies`, money((x) => x.after[2])), row(`${next + 2} room after rookies`, money((x) => x.after[3])), row(`${d.team.season} room`, money((x) => x.room[0])), row(`New penalties in ${next}`, money((x) => x.pen[1])),
       list.some((p) => p.x.buy[1]) ? row(`Auction spending planned, ${next}`, money((x) => x.buy[1])) : null, list.some((p) => p.x.caps.slice(1).some((c) => c !== CAP)) ? row(`Cap limits assumed, ${next} to ${next + 2}`, (p) => p.x.caps.slice(1).map(usd).join(', ')) : null,
       row(`Players for ${next}, counting round 1 rookies`, count((x) => x.n)), row(`Least it takes to reach ${LIM.min}`, money((x) => x.fill)), row('Starting spots filled, of 18', count((x) => x.lineup.filled)), row(`Loaded contracts, of ${LIM.loaded}`, count((x) => x.lim[1].loaded)), row(`Deals with three years left, ${d.team.season}, of ${LIM.three}`, count((x) => x.lim[0].three)), row(`${d.team.season} points kept`, scored('kept')), row(`${d.team.season} points lost`, scored('lost')), row(`${d.team.season} points added`, scored('added')), row('Moves', moves), row('Problems', problems)))),
-    h('p', { class: 'muted cap' }, `Points kept, lost and added are ${d.team.season} points, ${weeksText(1, d.index.regularThrough)}, whoever had the player. Kept and lost are players on your team today, by whether the plan has them signed for ${next}. Taxi players count. Rookies and planned auction buys have no points yet.${base_?.unknown ? ` Players without points on record aren’t counted: ${base_.unknown}.` : ''}`)];
+    list.map((p) => tagTotals(p.x, next)).find(Boolean) ?? null, h('p', { class: 'muted cap' }, `Points kept, lost and added are ${d.team.season} points, ${weeksText(1, d.index.regularThrough)}, whoever had the player. Kept and lost are players on your team today, by whether the plan has them signed for ${next}. Taxi players count. Rookies and planned auction buys have no points yet.${base_?.unknown ? ` Players without points on record aren’t counted: ${base_.unknown}.` : ''}`)];
 }

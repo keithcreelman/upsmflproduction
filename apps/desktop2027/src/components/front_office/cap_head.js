@@ -4,7 +4,7 @@ import { h } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
 import { StackBar } from '../../lib/svg.js';
 import { sectionHref } from '../kit/kit.js';
-import { AREA, KIND, planHref, Amount, countWords, closingNext, at, brief, NameLink, Go, button, small, words, known, lo, hi, usd, midway, LIM, CAP } from './desk.js';
+import { AREA, KIND, planHref, Amount, countWords, closingNext, at, brief, NameLink, Go, button, small, words, known, lo, hi, usd, midway, LIM, CAP, tagCounted } from './desk.js';
 import { add, sub } from '../../data/planner.js';
 
 const OPEN = 'office.head', WIDE = 820;
@@ -52,7 +52,7 @@ export function CapHead(d) {
     h('div', null, h('b', { class: 'fo-cap-t' }, `${team.season} cap`), StackBar([['c1', share(cap.active)], ['c3', share(cap.ir)], ['c2', share(cap.adjustments)]], 'fo-stack'),
       h('small', null, key('k1', `Active ${words(cap.active ?? [null, null])}`), key('k3', `IR ${words(cap.ir ?? [null, null])}`), key('k2', Go(`Penalties and trades ${words(cap.adjustments ?? [null, null])}`, charges))), h('p', null, Counted('How the cap is counted'))),
     h('div', null, h('b', { class: 'fo-cap-t' }, `${d.next} cap${n ? ', with your plan' : ' so far'}`), StackBar([['c1', share(lo(signed))], ['good', share(added)], ['c2', share(lo(charged))]], 'fo-stack'),
-      h('small', null, key('k1', `Signed ${words(signed)}`), added ? key('k4', `Added ${words(x.added[1])}`) : null, key('k2', Go(hi(charged) === null && !lo(charged) ? 'Penalties not known yet' : `Penalties ${words(charged)}`, charges)), h('span', null, n ? `${words(none.room[1])} room without the plan.` : `Rookies will take ${words(x.rook)} more.`))));
+      h('small', null, key('k1', `Signed ${words(signed)}`), added ? key('k4', `Added ${words(x.added[1])}${tagCounted(x) ? ', tag price estimated' : ''}`) : null, key('k2', Go(hi(charged) === null && !lo(charged) ? 'Penalties not known yet' : `Penalties ${words(charged)}`, charges)), h('span', null, n ? `${words(none.room[1])} room without the plan.` : `Rookies will take ${words(x.rook)} more.`))));
   const soon = next.length ? h('p', { class: 'fo-soon' }, h('b', null, 'Closing next'), next.slice(0, 2).map((g) => h('span', null, `${KIND[g.kind]}, ${at(g.closes)}: `, g.ids.map((id, i) => [i ? ', ' : '', NameLink(d, id)]))), next.length > 2 ? Go(`${next.slice(2).reduce((a, g) => a + g.ids.length, 0)} more`, sectionHref(AREA, 'Contract Actions')) : null) : null;
   return [bar, detail, soon];
 }

@@ -1,5 +1,6 @@
 // What every Front Office page works from: the planner for this team, its saved plans, and one place that changes a plan.
 // The rules are in data/planner.js and the plans in data/plans.js. Nothing here sends anything.
+import { leagueNow } from '../../live/league_clock.js';
 import { h } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
 import { whose, placeFor } from '../../core/whose.js';
@@ -89,7 +90,7 @@ export function openDesk(snapshot, team, draw = () => {}) {
     const { next, r, gone, moved } = place(m);
     if (!r.ok) return say(r.why);
     // what it came to on the day it was added, so a later change of price can be pointed out
-    return d.change(() => book.setMoves(next.map((z) => (z === m ? { ...m, n: who, was: r.d, since: Date.now() } : z))), () => `${gone.length ? `${gone.map((g) => moveWords(d, g)).join(' and ')} taken out, because it can’t go with this. ` : ''}${moved ? 'Now last in the plan, because it needs the moves before it. ' : ''}In “${book.plan.n}”. ${words(d.x.room[1])} room in ${d.next}.${book.kept ? '' : ' This browser won’t keep it after this visit.'}`);
+    return d.change(() => book.setMoves(next.map((z) => (z === m ? { ...m, n: who, was: r.d, since: leagueNow() } : z))), () => `${gone.length ? `${gone.map((g) => moveWords(d, g)).join(' and ')} taken out, because it can’t go with this. ` : ''}${moved ? 'Now last in the plan, because it needs the moves before it. ' : ''}In “${book.plan.n}”. ${words(d.x.room[1])} room in ${d.next}.${book.kept ? '' : ' This browser won’t keep it after this visit.'}`);
   };
   d.takeOut = (i) => d.change(() => book.setMoves(book.plan.moves.filter((_, j) => j !== i)), () => `Taken out. ${words(d.x.room[1])} room in ${d.next}.`);
   d.undo = () => d.change(() => book.undo(), 'Undone.'); d.redo = () => d.change(() => book.redo(), 'Done again.');
@@ -123,7 +124,10 @@ export function moveWords(d, m) {
   if (m.k === 'rs') return `Restructure, ${(m.to ?? []).map((v, i) => `${usd(v)} in ${d.next + i}`).join(', ')}`;
   return 'Move';
 }
-export const tagPrice = (x) => (x?.tg?.p == null ? 'price not known' : `${x.tg.al ? 'at least' : 'about'} ${usd(x.tg.p)}`);
+export const tagPrice = (x) => (x?.tg?.p == null ? 'price not known' : `estimate ${x.tg.al ? 'at least ' : ''}${usd(x.tg.p)}`);
+/** Whether a plan's totals rest on a tag price. x: the plan worked out. Every total that does says so until the league sets the prices. */
+export const tagCounted = (x) => x.items.some((z) => z.m.k === 'tag' && z.ok && !z.done);
+export const tagTotals = (x, next) => (tagCounted(x) ? h('p', { class: 'muted fo-est' }, `Tag prices are estimates until the league sets them for ${next}, so these totals are too.`) : null);
 /** "Send … Get …" for one trade. */
 export function tradeWords(d, m) {
   const side = (ids, picks, cash) => [...ids.map((i) => d.nameOf(i)), ...picks.map((k) => pickWords(d, k)), ...(cash ? [`${usd(cash)} in traded salary`] : [])].join(', ') || 'nothing';

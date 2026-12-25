@@ -19,6 +19,6 @@ export function doneFinder({franchiseId,moves,log}){
     const samePicks=(refs,keys)=>{const all=refs.filter(x=>x[0]==='f'||x[0]==='d');return all.length===keys.length&&all.every(x=>x[0]==='d'||keys.includes(x.slice(1)));},cash=refs=>refs.filter(x=>x[0]==='m').reduce((a,x)=>a+Number(x.slice(1)),0);
     return other===m.fid&&sameList(people(out),m.out)&&sameList(people(got),m.in)&&samePicks(out,m.po)&&samePicks(got,m.pi)&&cash(out)===m.cs&&cash(got)===m.cg;}));}
   const kind=LOGGED[m.k];if(!kind)return null;
-  return newest(deals.filter(r=>r.kind===kind&&r.player===m.id).filter(after(m)).filter(r=>m.k==='ext'?r.now.years.length-(r.was?.years.length??0)===m.years&&(m.first==null||r.now.years.includes(m.first)):m.k==='mym'?r.now.years.length===m.years:m.k==='rs'?r.now.years.join()===m.to.join():true));
+  return newest(deals.filter(r=>r.kind===kind&&r.player===m.id).filter(after(m)).filter(r=>m.k==='ext'?r.was&&r.now.years.length-r.was.years.length===m.years&&(m.first==null||r.now.years.includes(m.first)):m.k==='mym'?r.now.years.length===m.years:m.k==='rs'?r.now.years.join()===m.to.join():true));
  };
 }

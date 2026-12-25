@@ -680,7 +680,7 @@ export function make(D){
    const a=s.team[id]??s.other[id],b=terms(id),uses=test=>s.moves.some(m=>m.id===id&&test(m));
    if(!a||!b)continue;
    for(const [key,label,test] of PRICES)if(!same(a[key],b[key])&&uses(test))put('price',`${a.n}: ${label} was ${amount(a[key])}. Now ${amount(b[key])}.`);
-   if(!same(a.tag,b.tag)&&uses(m=>m.k==='tag'))put('price',`${a.n}: the tag was ${tagAmount(a.tag)}. Now ${tagAmount(b.tag)}.`);
+   if(!same(a.tag,b.tag)&&uses(m=>m.k==='tag'))put('price',`${a.n}: the tag estimate was ${tagAmount(a.tag)}. Now ${tagAmount(b.tag)}.`);
   }
  }
  function changedTeam(s,f,put){

@@ -56,7 +56,7 @@ function Lists(team){
   names('Extend','act',of('extendLater'),'In the last contract year next season. Open through the '+next+' contract deadline; rookie contracts through the '+(next+1)+' rookie deadline.'),
   names('Tag','act',tags,'Optional, '+(tagDay??'date not set')+'. One for offense and one for defense, kickers and punters.'),
   names('Rookie option','act',of('option').filter(r=>r.end===next),'Optional. Adds a fourth year at the third-year salary plus '+moneyExact(RULES.optionRaise)+', by the '+next+' contract deadline.'),
-  names('Restructure','act',of('restructure'),(off.open?'Open now for ':'Planning for ')+off.season+'. The total stays the same; the years can change.'),
+  names('Restructure','act',of('restructure'),(of('restructure','now').length?'Open now for ':'Planning for ')+off.season+'. The total stays the same; the years can change.'),
   names('Auction only','warn',of('auction'),'Tagged in '+season+', so they go to the '+next+' auction.')].filter(Boolean);
  return h('div',{class:'fo-two'},list('Open now',now,'No extension or mid-year deal is open for your players right now.'),list('What you can do in '+next,ahead,'Nothing to decide for '+next+'.'));
 }

@@ -6,7 +6,7 @@ import { openPlayerProfile } from '../player/profile.js';
 import { moneyExact, plural, POSITIONS } from '../../format/index.js';
 import { R1, goodBuy, add, neg } from '../../data/planner.js';
 import { newId } from '../../data/plans.js';
-import { AREA, planHref, H, Tag, NameLink, Go, Amount, words, known, lo, usd, howMany, button, select, small, say, table, typed, byPay, LIM, CAP } from './desk.js';
+import { AREA, planHref, H, Tag, NameLink, Go, Amount, words, known, lo, usd, howMany, button, select, small, say, table, typed, byPay, LIM, CAP, tagTotals } from './desk.js';
 import { Checks, Notices, MoveList, PlanSelect, UndoRedo, keptWords, Privacy } from './plan_panel.js';
 import { startTrade } from './trade_plan.js';
 import { SaveAs } from './scenarios.js';
@@ -65,7 +65,7 @@ export function outlookRows(d) {
 const OPEN_RULES = [['When a week’s salary is earned.', 'As soon as the week’s last game is over, not on Thursday.'], ['Restructuring a contract that already counts as loaded.', 'It keeps its place and doesn’t use another one.'], ['The hour a 14-day or 28-day window ends.', 'At the hour of the pickup or trade. A change of the clocks doesn’t move it.']];
 function Outlook(d) {
   const { x, book, next } = d, caps = book.plan.cap, set = (y, v) => d.change(() => book.edit((_, p) => { if (v === CAP) delete p.cap[y]; else p.cap[y] = v; })), booked = x.booked[1];
-  return [H('Three-season outlook'), seasonTable(d, 'Your cap for four seasons, with this plan', outlookRows(d)), h('p', { class: 'muted' }, `A team must reach ${moneyExact(LIM.floor)} by the end of the auction or the contract deadline, whichever is later.`),
+  return [H('Three-season outlook'), seasonTable(d, 'Your cap for four seasons, with this plan', outlookRows(d)), tagTotals(x, next), h('p', { class: 'muted' }, `A team must reach ${moneyExact(LIM.floor)} by the end of the auction or the contract deadline, whichever is later.`),
     h('details', { class: 'fo-how' }, h('summary', null, 'Change the cap limits you’re assuming'), h('p', null, `The rule today is ${usd(CAP)} a season. No limit has been set for ${next + 1} or ${next + 2}. A change here is only in this plan.`),
       h('div', { class: 'fo-row' }, d.Y.slice(1).map((y) => h('label', { class: 'fo-inline' }, `${y} `, h('input', { class: 'field', id: `fo-limit-${y}`, type: 'number', step: '1000', min: '0', inputmode: 'numeric', value: caps[y] ?? CAP, on: { change: (e) => { const v = Math.round(Number(e.target.value)); set(y, e.target.value === '' || !(v >= 0) ? CAP : v); } } }))),
         Object.keys(caps).length ? button(`Back to ${usd(CAP)}`, () => d.change(() => book.edit((_, p) => { p.cap = {}; }))) : null)),
@@ -105,7 +105,7 @@ export function MyPlan(d) {
   const mine = d.team.rows.slice().sort((a, b) => a.name.localeCompare(b.name));
   const edit = (i) => { startTrade(d, { edit: i }); location.hash = planHref('trade'); };
   return [PlanBar(d), SaveAs(d), Notices(d), h('p', { class: 'fo-kind' }, Tag('Live plan', 'is-live'), ' Follows today’s rosters, prices and deadlines.'),
-    h('div', { class: 'fo-split' }, h('div', null, H('Moves', small(`${words(d.x.room[1])} room in ${d.next}`)), Checks(d), MoveList(d, { editTrade: edit }),
+    h('div', { class: 'fo-split' }, h('div', null, H('Moves', small(`${words(d.x.room[1])} room in ${d.next}`)), tagTotals(d.x, d.next), Checks(d), MoveList(d, { editTrade: edit }),
       h('div', { class: 'fo-row' }, select('fo-plan-player', 'Choose a player to plan a move', [['', 'Choose a player…'], ...mine.map((r) => [r.id, `${r.name}, ${r.pos ?? 'no position'}`])], '', (v, node) => { if (!v) return; openPlayerProfile(v, node, { tab: 'Contract' }); node.value = ''; }), button('Plan a trade', () => { startTrade(d, {}); location.hash = planHref('trade'); })),
       H('Draft picks', d.x.unplaced ? small(`${notPlaced(d.x)}, so not in the roster or taxi count`) : null), h('p', { class: 'muted' }, 'A round 1 rookie must be on the active roster. Others can go on the taxi squad, where they don’t count.'), PickRows(d), Buys(d), h('p', { class: 'muted' }, keptWords(d)), Privacy(d)),
     h('div', null, Outlook(d), Limits(d), Roster(d)))];

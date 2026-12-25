@@ -8,6 +8,7 @@ import {askLeague} from '../kit/act.js';
 import {loadedLeast} from '../../data/cap_extension.js';
 import {moneyExact} from '../../format/index.js';
 import {money,field,block,facts} from './parts.js';
+import {kindOpen} from '../../data/cap_season.js';
 import {salaryBox,Checks,loadedCheck,RoomTable,Buttons,planOf} from './deals.js';
 const SHAPES=[{id:'1',label:'One year'},{id:'2',label:'Two years, even'},{id:'loaded',label:'Two years, loaded'}];
 export function ExtendView(team,{selected,onSelect}){
@@ -26,7 +27,7 @@ export function ExtendView(team,{selected,onSelect}){
    p.ok&&p.league?h('p',{class:'muted cap'},priceNote(p.next,p.own,' a year')):null,
    p.ok?Checks([shape==='loaded'?[true,'The two years add up to '+moneyExact(p.next*2)+', and each is at least '+moneyExact(loadedLeast(p))+'.']:null,loaded||null].filter(Boolean),'fo-extend-checks'):null,
    p.ok?RoomTable(plan):null,
-   ...Buttons(team,{label:'Review extension',id:'extension',open:a.state==='now'||(a.key==='extend'?false:team.off.open),later:a.key==='extend'?'It can be reviewed once his window opens.':null,args:{playerId:row.id,years:move.years,...(shape==='loaded'?{nextSeason:first}:{}),...(forSeason?{forSeason}:{})},move,ready:!shut&&p.ok&&(!loaded||loaded[0]!==false),estimate:p.ok&&{title:'Extend '+row.name,confirm:'Extend him',lines:[...added.map((v,i)=>(p.from+i)+': '+moneyExact(v)),'Total '+moneyExact(p.tcv)+', guaranteed '+moneyExact(p.guaranteed),...(loaded?[loaded[1]]:[])]}})].filter(Boolean));
+   ...Buttons(team,{label:'Review extension',id:'extension',open:a.state==='now'||(a.key==='extend'?false:kindOpen(team.off,'extension')),later:a.key==='extend'?'It can be reviewed once his window opens.':null,args:{playerId:row.id,years:move.years,...(shape==='loaded'?{nextSeason:first}:{}),...(forSeason?{forSeason}:{})},move,ready:!shut&&p.ok&&(!loaded||loaded[0]!==false),estimate:p.ok&&{title:'Extend '+row.name,confirm:'Extend him',lines:[...added.map((v,i)=>(p.from+i)+': '+moneyExact(v)),'Total '+moneyExact(p.tcv)+', guaranteed '+moneyExact(p.guaranteed),...(loaded?[loaded[1]]:[])]}})].filter(Boolean));
  };
  // the league prices only what is open in MFL's own season
  const ask=()=>{const at=row,a=find(row);if(a.key==='extend'&&a.state!=='later')askLeague(team.franchiseId,'extensionTerms',{playerId:row.id},()=>{if(row===at)show();});};

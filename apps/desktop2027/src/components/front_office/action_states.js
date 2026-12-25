@@ -6,6 +6,8 @@ import { day } from '../../data/planner.js';
 import { SIM_FRANCHISES } from '../../data/sim_franchises.js';
 import { moneyCompact, plural } from '../../format/index.js';
 import { openPlayerProfile } from '../player/profile.js';
+import { kindOpen } from '../../data/cap_season.js';
+import { openingNote } from '../../data/cap_team.js';
 import { KIND, NameLink, H, Choice, Tag, button, select, small, table, usd, at, leftWords, opensAt, LIM, howMany } from './desk.js';
 
 const STATES = { open: ['Open', 'Open now'], soon: ['Opens soon', 'Opening soon'], closed: ['Closed', 'Closed in the last four weeks'], off: ['Off-season', 'Off-season'], next: ['Next season', 'Next season'] };
@@ -15,17 +17,17 @@ const dayEnd = (d) => (d ? Date.parse(`${d}T23:59:59-04:00`) : null);   // these
 /** What can be done with one contract: [{ r, k, what, st, from, to }]. */
 export function actionsOf(d, r) {
   const x = d.terms(r.id), { now } = d, { cal, opens } = d.D, list = []; if (!x) return list;
-  const begins = opens?.at ?? null, off = begins !== null && now < begins;
+  const begins = opens?.at ?? null, off = (kind) => begins !== null && (now < begins || kindOpen(d.team.off, kind) !== true);
   for (const w of d.E.players.get(r.id)?.win ?? []) list.push({ r, k: w[0], what: KIND[w[0]], st: now >= w[1] ? 'closed' : w[2] && now < opensAt(w) ? 'soon' : 'open', from: opensAt(w), to: w[1] });
-  if (x.tg) { const to = dayEnd(cal.tagDeadline); list.push({ r, k: 'tag', what: x.tg.s === 'offense' ? 'Offense tag' : 'Defense tag', st: off ? 'off' : !to || now < to ? 'open' : 'closed', from: begins, to, day: cal.tagDeadline }); }
-  const later = x.y.slice(1); if (later.length > 1 && !x.rk && later.reduce((a, b) => a + b, 0) > 1000 * later.length) { const to = dayEnd(cal.contractDeadline); list.push({ r, k: 'rs', what: 'Restructure', st: off ? 'off' : !to || now < to ? 'open' : 'closed', from: begins, to, day: cal.contractDeadline }); }
+  if (x.tg) { const to = dayEnd(cal.tagDeadline); list.push({ r, k: 'tag', what: x.tg.s === 'offense' ? 'Offense tag' : 'Defense tag', st: to && now >= to ? 'closed' : off('tag') ? 'off' : 'open', from: begins, to, day: cal.tagDeadline }); }
+  const later = x.y.slice(1); if (later.length > 1 && !x.rk && later.reduce((a, b) => a + b, 0) > 1000 * later.length) { const to = dayEnd(cal.contractDeadline); list.push({ r, k: 'rs', what: 'Restructure', st: to && now >= to ? 'closed' : off('restructure') ? 'off' : 'open', from: begins, to, day: cal.contractDeadline }); }
   if (x.es === 'later' && x.y.length === 2 && !x.rk) list.push({ r, k: 'ext', what: 'Extension', st: 'next' }); if (x.op) list.push({ r, k: 'opt', what: 'Rookie option', st: 'next' });
   return list.filter((a) => a.st !== 'closed' || now - a.to < FOUR_WEEKS);
 }
 const When = (d, a) => { const say = a.day ? day(a.day) : a.to ? at(a.to) : null; return a.st === 'open' ? (a.to ? [`Closes ${say}`, small(leftWords(a.to, d.now))] : ['Closes at the contract deadline', small('date not set')]) : a.st === 'soon' ? [`Opens ${at(a.from)}`, small(`closes ${say}`)] : a.st === 'closed' ? `Closed ${say}`
-  : a.st === 'off' ? [`Expected to open ${at(a.from)}`, small(say ? `closes ${say}` : 'closes at the contract deadline, date not set')] : a.k === 'opt' ? `By the ${a.r.end} contract deadline` : [`By the ${d.next} contract deadline`, small(d.D.cal.contractDeadline ? day(d.D.cal.contractDeadline) : 'date not set')]; };
+  : a.st === 'off' ? ['When the commissioner turns it on', small(say ? `closes ${say}` : 'closes at the contract deadline, date not set')] : a.k === 'opt' ? `By the ${a.r.end} contract deadline` : [`By the ${d.next} contract deadline`, small(d.D.cal.contractDeadline ? day(d.D.cal.contractDeadline) : 'date not set')]; };
 const Price = (d, a) => { const x = d.terms(a.r.id), part = (v, t) => h('span', { class: 'gd-block' }, v == null ? 'Not known' : usd(v), ' ', small(t)); return a.k === 'mym' ? part(x.y[0], 'a year, two or three years') : a.k === 'extend' || a.k === 'ext' ? (x.e1 == null && x.e2 == null ? 'Not known' : [part(x.e1, 'one year'), part(x.e2, 'a year for two')])
-  : a.k === 'tag' ? [x.tg.p == null ? 'Not known' : `${x.tg.al ? 'At least' : 'About'} ${usd(x.tg.p)}`, small(x.tg.w)] : a.k === 'opt' ? part(x.op, `in ${a.r.end + 1}`) : [x.y.slice(1).map((v, i) => `${moneyCompact(v)} in ${d.next + i}`).join(', '), small(' now')]; };
+  : a.k === 'tag' ? [x.tg.p == null ? 'Not known' : `Estimate ${x.tg.al ? 'at least ' : ''}${usd(x.tg.p)}`, small(x.tg.w)] : a.k === 'opt' ? part(x.op, `in ${a.r.end + 1}`) : [x.y.slice(1).map((v, i) => `${moneyCompact(v)} in ${d.next + i}`).join(', '), small(' now')]; };
 function Plan(d, a) {
   const { id } = a.r, x = d.terms(id), tagLeft = x.tg && (!d.D.cal.tagDeadline || d.now < dayEnd(d.D.cal.tagDeadline));
   if (a.st === 'closed') return a.k === 'mym' && tagLeft ? small('A tag is still possible.') : a.k === 'extend' && tagLeft ? small('A tag is the way left to keep the player.') : null;
@@ -45,7 +47,7 @@ export function AllActions(d, { open }) {
   const v = d.view, set = (more) => d.show(more), { league } = v, rows = league ? allTeams(d.snapshot, SIM_FRANCHISES.map((f) => f.id)).flatMap((t) => t.rows.filter((r) => r.contract)) : d.team.rows;
   const all = rows.flatMap((r) => actionsOf(d, r)).filter((a) => !v.kind || a.k === v.kind || (v.kind === 'extend' && a.k === 'ext')), used = league && v.used;
   const jump = h('div', { class: 'fo-states', role: 'group', 'aria-label': 'Show by state' }, [['', 'All'], ...Object.entries(STATES).map(([k, t]) => [k, t[0]])].map(([k, t]) => button([h('b', null, String(k ? all.filter((a) => a.st === k).length : all.length)), ` ${t}`], () => set({ state: k }), { pressed: v.state === k, variant: `is-${k || 'all'}`, fk: `fo-state-${k}` })));
-  const note = { closed: 'Nothing can be done with these now.', off: d.D.opens?.at ? `Expected to open ${at(d.D.opens.at)}. One offense tag, one defense tag and three restructures for ${d.next}.` : `One offense tag, one defense tag and three restructures for ${d.next}.`, next: `Decided in ${d.next} or later.` };
+  const note = { closed: 'Nothing can be done with these now.', off: `${openingNote(d.team.off)} One offense tag, one defense tag and three restructures for ${d.next}.`, next: `Decided in ${d.next} or later.` };
   const group = ([st, [word, title]]) => {
     const list = all.filter((a) => a.st === st).sort(order(st)); if ((v.state && v.state !== st) || (!list.length && st !== 'open')) return null;
     const some = league && !v.state && list.length > SOME;
