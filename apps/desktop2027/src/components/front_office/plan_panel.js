@@ -22,6 +22,10 @@ export const Checks = (d) => {
 const Away = (d) => { if (!d.book.away) return null; const s = session(), checking = s.state === 'checking'; return h('div', { class: 'fo-check fo-away' }, h('b', null, checking ? 'Checking your sign-in…' : 'Sign in to see your saved plans'),
   h('p', null, `${s.state === 'signed_out' || checking ? '' : `${s.why} `}Plans show only to the person who made them. What you plan now is gone when you close or reload this page.`), checking ? null : button('Sign in with MFL', (e) => askSignIn(e.currentTarget), { fk: 'fo-sign-in' })); };
 const TwoTabs = (d) => (d.book.news.length ? h('div', { class: 'fo-check fo-tabs' }, h('b', null, 'Changed in two tabs'), h('ul', null, d.book.news.map((t) => h('li', null, t))), button('Got it', () => d.book.seenNews(), { fk: 'fo-tabs' })) : null);
+/** Somebody signed in, looking at a team that isn't theirs. Plans belong to the person who made them, so nothing beside that team's page may read as its plan. */
+export const looking = (d) => { const who = whose(); return !!who && who !== d.me; };
+/** On the plan pages of a team that isn't the reader's: whose work this is. */
+export const WhosePlan = (d) => (looking(d) ? h('div', { class: 'fo-check fo-whose' }, h('b', null, `Your own what-if for ${d.teamOf(d.me)}`), h('p', null, 'An owner’s plans and scenarios are private to them. Nothing here comes from theirs, and they can’t see this.')) : null);
 /** What the owner should know about the plans shown here before working in them. */
 export const Notices = (d) => [Away(d), Lost(d), TwoTabs(d), Elsewhere(inBook(d))];
 /** The things kept in this plan book: only the signed-in owner's own are on the account. */
@@ -71,7 +75,8 @@ const setOpen = (on) => { if (docked() && innerWidth < BOTH_FROM) forNow = on; e
 export function PlanPanel(page, get, { shown }) {
   const host = h('div', { class: 'fo-side' }); let state = '';
   const top = () => Math.round(Math.max(0, ...['#ups-header', '#ups-ribbon'].map((id) => $(id)).filter(Boolean).map((n) => n.getBoundingClientRect().bottom)));
-  const place = () => put(shown ? width() : 0, top());
+  const hidden = () => !shown || looking(get());   // with another owner's team on the page, there is no plan beside it
+  const place = () => put(hidden() ? 0 : width(), top());
   const flip = (on) => { setOpen(on); draw(); $(on ? '[data-fk="fo-hide"]' : '.fo-strip button', host)?.focus({ preventScroll: true }); };
   const size = (to) => { store.set(WIDTH, Math.round(clamp(to, LEAST, Math.min(MOST, innerWidth * SHARE)))); place(); $('.fo-grip', host)?.setAttribute('aria-valuenow', String(width())); };
   function Grip() {
@@ -80,7 +85,7 @@ export function PlanPanel(page, get, { shown }) {
     return grip;
   }
   function draw() {
-    if (!shown) { host.replaceChildren(); place(); return; }
+    if (hidden()) { state = ''; host.replaceChildren(); place(); return; }
     const d = get(), n = d.book.plan.moves.length, count = n ? countWords(n) : 'no moves', status = d.statusOf(d.book.plan), wrong = status && (n || status.key !== 'unknown') ? `, ${midway(status.text)}` : '';   // with no moves, what isn’t known is the season’s, and the room says “at most”
     state = !besideRoom() ? 'bar' : open() ? 'open' : 'strip';
     keepPlace(host, $('.fo-panel-box', host), () => host.replaceChildren(...(state === 'open' ? [Grip(), h('aside', { class: 'fo-panel-box', 'aria-label': 'My plan' }, Box(d, button('Hide', () => flip(false), { fk: 'fo-hide', name: 'Hide my plan' }), { id: 'fo-cur' }))]
@@ -92,7 +97,7 @@ export function PlanPanel(page, get, { shown }) {
   function openSheet(opener) { sheetOpen = h('div', { class: 'fo-sheet' }); fillSheet(); openDialog({ title: 'My plan', returnFocus: opener, body: sheetOpen, actions: [{ label: 'Close' }], onClose: () => { sheetOpen = null; } }); }
   // the panel's shape follows the window and Quick look; its place follows the header as the page scrolls
   let was = docked();
-  const shape = () => { if (!page.isConnected) return stop(); if (docked() !== was) { was = docked(); forNow = null; } const now = !besideRoom() ? 'bar' : open() ? 'open' : 'strip'; if (shown && now !== state) draw(); else place(); };
+  const shape = () => { if (!page.isConnected) return stop(); if (docked() !== was) { was = docked(); forNow = null; } const now = !besideRoom() ? 'bar' : open() ? 'open' : 'strip'; if (!hidden() && now !== state) draw(); else place(); };
   const watch = new MutationObserver(shape), app = $('#ups-app');
   const stop = () => { watch.disconnect(); removeEventListener('resize', shape); removeEventListener('scroll', scrolled); };
   const scrolled = () => (page.isConnected ? place() : stop());

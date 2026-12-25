@@ -13,7 +13,7 @@ import { money, block, facts } from './parts.js';
 import { ChargesAhead, Deadlines } from './league_facts.js';
 import { ContractsTable, openTeam } from './contracts_table.js';
 import { MyPlan } from './plan_page.js';
-import { Notices } from './plan_panel.js';
+import { Notices, WhosePlan, looking } from './plan_panel.js';
 import { Saved } from './scenarios.js';
 import { Compare } from './compare_plans.js';
 import { PlanTrade } from './trade_plan.js';
@@ -25,7 +25,7 @@ const OLD = { 'what-if': 'plan', 'off-season': 'dates', seasons: 'plan', 'compar
 export const planPage = () => { const asked = viewParts()[0], key = OLD[asked] ?? asked; return PLAN_PAGES.some((p) => p[0] === key) ? key : 'plan'; };
 /** The pages that are the plan itself, so the plan isn't shown again beside them. */
 export const IS_PLAN = Object.freeze(['plan', 'saved', 'compare', 'trade']);
-export const PlanNav = (d, page) => { const label = (k, t) => (k === 'saved' && d.book.saved.length ? `${t} (${d.book.saved.length})` : t); return [h('nav', { class: 'fo-sub', 'aria-label': 'Cap Plan pages' }, PLAN_PAGES.map(([k, t]) => h('a', { href: planHref(k), 'aria-current': k === page ? 'page' : null }, label(k, t)))), h('div', { class: 'fo-sub-menu' }, select('fo-plan-page', 'Cap Plan page', PLAN_PAGES.map(([k, t]) => [k, label(k, t)]), page, (k) => { location.hash = planHref(k); }))]; };
+export const PlanNav = (d, page) => { const label = (k, t) => (k === 'plan' && looking(d) ? 'Your what-if' : k === 'saved' && d.book.saved.length ? `${t} (${d.book.saved.length})` : t); return [h('nav', { class: 'fo-sub', 'aria-label': 'Cap Plan pages' }, PLAN_PAGES.map(([k, t]) => h('a', { href: planHref(k), 'aria-current': k === page ? 'page' : null }, label(k, t)))), h('div', { class: 'fo-sub-menu' }, select('fo-plan-page', 'Cap Plan page', PLAN_PAGES.map(([k, t]) => [k, label(k, t)]), page, (k) => { location.hash = planHref(k); }))]; };
 
 /** The most the room could be, which is the room itself when it is known. */
 const most = (v) => hi(v) ?? lo(v);
@@ -49,4 +49,4 @@ function Dates(d) {
   block(`Where you stand for ${next}`, facts([[`${next} salaries`, money(y.salary), `${plural(y.players, 'player')} on the cap, ${team.rows.filter((r) => r.status === 'taxi' && r.years.length > 1).length} on taxi`], ['Room so far', money(y.room), y.room !== null && y.room < 0 ? 'Over. You have until the auction to get under.' : NEXT_SEASON_LEAVES_OUT], ['Loaded contracts', `${team.loaded.count} of ${team.loaded.limit}`, team.loaded.unknown ? `${team.loaded.unknown} more can’t be told.` : `Counting contracts that run into ${next}.`],
     [`Ending with ${team.season}`, plural(ending, 'contract')], ['Active roster', active, `The minimum is ${RULES.rosterMin}.`], ['Cap floor', money(RULES.floor), 'Reach it during the auction or by the contract deadline.']]))), ChargesAhead(team), Deadlines(team)];
 }
-export const PlanTab = (d, page) => ({ plan: MyPlan, saved: Saved, compare: (x) => [Notices(x), Compare(x)], trade: (x) => [Notices(x), PlanTrade(x)], teams: Teams, contracts: (x) => ContractsTable(x, 'league'), dates: Dates })[page](d);
+export const PlanTab = (d, page) => [IS_PLAN.includes(page) ? WhosePlan(d) : null, ({ plan: MyPlan, saved: Saved, compare: (x) => [Notices(x), Compare(x)], trade: (x) => [Notices(x), PlanTrade(x)], teams: Teams, contracts: (x) => ContractsTable(x, 'league'), dates: Dates })[page](d)];
