@@ -3,7 +3,7 @@ import {h} from '../../lib/dom.js';
 import {nflTeam} from '../../format/index.js';
 import {fname} from '../league/season_model.js';
 import {GROUPS,sums,placed,placedByScore,finishTotal} from './week_model.js';
-import {Who,noFinish,weekPlace,GameLine,Points,Finish,Left,gameText,one,none,ordinal,remaining} from './bits.js';
+import {Who,noFinish,weekPlace,GameLine,Points,Finish,Left,gameText,one,none,ordinal,remaining,Beat,under} from './bits.js';
 const Num=v=>v==null?none('Not available'):one(v);
 /** What the opponent's defense allows to his position, as a plain place: 1st gives up the most. */
 export const allowsOf=(p,allowed)=>p?.game&&p.pos?allowed?.teams?.[nflTeam(p.game.opp)]?.[p.pos]??null:null;
@@ -34,7 +34,7 @@ export function Lineup({model,mine,theirs=null,edit=null,pos='All',size='wide',o
  if(!rows.length)return h('p',{class:'gd-soft'},'No '+pos+' in '+(theirs?'either lineup':'this lineup')+'.');
  if(size==='phone')return PhoneLineup({model,mine,theirs:show==='both'||!mine.known?theirs:null,edit,rows,onPick});
  const wide=size==='wide',before=model.state==='before'||model.state==='later',final=model.final,rest=remaining.on&&!final&&!before,solo=!theirs,left={left:true},num={};
- const who=(p,r,own)=>p?Who(p,{under:wide?final&&solo?weekPlace(p,model.week):null:final?null:GameLine(p)}):own?Empty(r.allowed):h('span',{class:'gd-none'},'Empty spot');
+ const who=(p,r,own)=>p?Who(p,{under:under(wide?final&&solo?weekPlace(p,model.week):null:final?null:GameLine(p),Beat(p,model.pregame))}):own?Empty(r.allowed):h('span',{class:'gd-none'},'Empty spot');
  const col=(key,label,render,more=num)=>({key,label,render,...more});
  const side=(k,own)=>{const get=r=>r[k],name=[col(k,solo?'Player':fname(own?mine.id:theirs.id),r=>who(get(r),r,own),left),wide?col(k+'g','Game',r=>get(r)?GameLine(get(r)):null,left):null].filter(Boolean);
   const nums=[before?null:col(k+'p','Points',r=>get(r)?Points(get(r)):null),rest?col(k+'l','Projected remaining',r=>get(r)?Left(get(r)):null):null,final?null:col(k+'f',before?'Projection':'Projected finish',r=>get(r)?Finish(get(r)):null)].filter(Boolean);
@@ -76,7 +76,7 @@ function PhoneLineup({model,mine,theirs,edit,rows,onPick}){
  const small=p=>final||p.state==='noGame'?null:h('small',null,p.finish===null?p.proj===null&&!p.injury?'No proj.':noFinish(p):['Proj ',h('span',{class:'gd-proj'},one(p.finish))]);
  if(!theirs)return h('div',{class:'gd-phone'},groups.map(([g,list])=>[h('div',{class:'gd-group'},h('h4',null,g),h('span',null,told(sums(list.map(r=>r.a))))),h('ul',{class:'gd-rows'+(edit?' gd-edit':'')},list.map(r=>h('li',{class:[r.changed?'is-changed':null,!r.a&&edit&&!unset(edit)?'is-empty':null,!final&&edit&&isLocked(edit,r.a)?'is-locked':null].filter(Boolean).join(' ')||null},
   h('span',{class:'gd-spot'},r.slot==='Superflex'?['Super',h('wbr'),'flex']:r.slot,r.a?h('small',null,[r.slot===r.a.pos?null:r.a.pos,r.a.team].filter(Boolean).join(' ')):null),
-  r.a?Who(r.a,{pos:false,team:false,under:final?weekPlace(r.a,model.week):GameLine(r.a)}):Empty(r.allowed),h('span',{class:'gd-num'},r.a?[before||r.a.points===null&&r.a.state!=='final'?null:Points(r.a),small(r.a)]:null),onPick?h('span',{class:'gd-act'},PickCell(r,edit,onPick)):null)))]));
+  r.a?Who(r.a,{pos:false,team:false,under:under(final?weekPlace(r.a,model.week):GameLine(r.a),Beat(r.a,model.pregame))}):Empty(r.allowed),h('span',{class:'gd-num'},r.a?[before||r.a.points===null&&r.a.state!=='final'?null:Points(r.a),small(r.a)]:null),onPick?h('span',{class:'gd-act'},PickCell(r,edit,onPick)):null)))]));
  const half=(p,right)=>h('div',{class:right?'is-right':null},p?[Who({...p,name:initials(p.name)},{pos:false,team:false}),final?null:h('small',{class:'gd-game'+(p.state==='playing'?' is-on':'')},gameText({...p,game:null,ball:null})),h('span',{class:'gd-num'},p.points!==null&&!before?Points(p):p.state==='noGame'?null:p.finish!==null?h('small',null,proj(p.finish)):h('small',null,noFinish(p)))]:h('span',{class:'gd-none'},'Empty'));
  return h('div',{class:'gd-phone gd-facing'},h('div',{class:'gd-facing-h'},h('b',null,fname(mine.id)),h('b',null,fname(theirs.id))),groups.map(([g,list])=>{const a=sums(list.map(r=>r.a)),b=sums(list.map(r=>r.b)),n=s=>before?s.finish===null?null:h('small',null,proj(s.finish)):s.points===null?null:one(s.points);
   return [h('div',{class:'gd-group is-both'},h('span',null,n(a)),h('h4',null,g),h('span',null,n(b))),h('ul',{class:'gd-rows'},list.map(r=>h('li',null,half(r.a,false),h('span',{class:'gd-spot'},r.slot),half(r.b,true))))];}));

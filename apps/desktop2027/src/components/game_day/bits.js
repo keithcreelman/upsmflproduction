@@ -12,6 +12,7 @@ import {personal} from '../../core/whose.js';
 import {nflTeam} from '../../format/index.js';
 import {fname} from '../league/season_model.js';
 import {kickoffText} from './week_model.js';
+import {overProjection} from '../../data/pregame.js';
 export const one=n=>n.toFixed(1);
 export const signed=n=>(n>0?'+':n<0?'−':'')+Math.abs(n).toFixed(1);
 export const plural=(n,word,many=word+'s')=>n+' '+(n===1?word:many);
@@ -52,6 +53,10 @@ export function Who(p,{under=null,pos=true,team=true}={}){
 }
 /** 'RB 4 that week', once every player's scores for the week are here. */
 export const weekPlace=(p,week)=>{const f=p.who?.finishes?.find(x=>x.week===week);return f?.place?h('span',{class:'gd-game'},h('span',null,p.pos+' '+f.place+' that week')):null;};
+/** '4.2 above projection', against MFL's projection from before his kickoff. Nothing when that wasn't kept. */
+export const Beat=(p,kept)=>{const x=overProjection(p,kept);return x?h('span',{class:['gd-beat',tone(x.d)].filter(Boolean).join(' '),title:'Projected '+one(x.projected)+' before kickoff'},x.d?one(Math.abs(x.d))+(x.d>0?' above':' below')+' projection':'Met his projection'):null;};
+/** The small line under a name, from the parts there are. */
+export const under=(...parts)=>{const list=parts.filter(Boolean);return list.length?list.flatMap((x,i)=>i?[' · ',x]:[x]):null;};
 /** Points scored, which open how they were earned. Words or a dash when there are none yet; never a 0 he hasn't earned. */
 export function Points(p){
  if(p.points!==null)return PointsButton({playerId:p.id,name:p.name,week:p.week,official:p.points,live:['playing','over'].includes(p.state),pos:p.pos,className:'gd-pts'},one(p.points));

@@ -229,3 +229,17 @@ test('Regular season connected: this week’s scores on every page that has them
   }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
  }}finally{await browser.close();}
 });
+test('A finished week shows above or below only against a projection kept from before kickoff, and says when none was kept',{skip:!tools},async()=>{
+ let browser;const look=async(kept,width,check)=>{const {s,ids}=season(),line=s.playerScores.lineups.find(l=>l.week===14&&l.franchiseId===ids[2]),p=line.players.find(p=>p.status==='starter'&&p.points!==null),kickoff=Date.parse('2026-12-13T18:00:00Z');
+  if(kept)s.pregameProjections=[{week:14,rows:[{playerId:p.playerId,points:Math.round((p.points+3.5)*10)/10,readAt:kickoff-60000,kickoff}]}];
+  const server=createLocalPreview(s,{commit});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  try{const page=await browser.newPage({viewport:{width,height:900}});await page.addInitScript(who=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(who)),ids[2]);await page.goto('http://127.0.0.1:'+server.address().port+'/#/game-day');await page.waitForFunction(()=>window.__upsReady===true);await page.selectOption('#gd-week','14');
+   await check(page);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[]);await page.close();
+  }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}};
+ try{browser=await tools.pw.chromium.launch().catch(()=>tools.pw.chromium.launch({channel:'chrome'}));
+  for(const width of [1280,375]){
+   await look(false,width,async page=>{assert.equal(await page.locator('.gd-beat').count(),0);assert.match(await page.locator('main').innerText(),/Above or below projection: Not available\./);});
+   await look(true,width,async page=>{assert.deepEqual(await page.locator('.gd-beat').allInnerTexts(),['3.5 below projection']);assert.doesNotMatch(await page.locator('main').innerText(),/Above or below projection: Not available/);});
+  }
+ }finally{await browser?.close();}
+});

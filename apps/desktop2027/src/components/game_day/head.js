@@ -5,12 +5,13 @@ import {connected,readAgain} from '../kit/act.js';
 import {etClock,etDayClock} from '../../live/when.js';
 import {announce,releaseAnnouncement} from '../../core/announcer.js';
 import {gamesLine} from '../standings/as_of.js';
-import {weekName,isPostseason} from '../league/season_model.js';
-/** The week picker. A playoff week carries its round. current: the week being played, marked when the picker stands beside a lineup. */
+import {weekName,isPostseason,weekState} from '../league/season_model.js';
+const STATE={final:'final',on:'in progress',open:'not played yet'};
+/** The week picker. A playoff week carries its round, and every week in the list but the one on screen says where it stands: the line beside the picker already says it for that one. current: the week being played, marked when the picker stands beside a lineup. */
 export function WeekPicker({snapshot,week,last,onWeek,label=false,current=null}){
  const text=w=>'Week '+w+(isPostseason(snapshot,w)?' · '+weekName(snapshot,w):'')+(w===current?' (this week)':'');
  return h('label',{class:'gd-week',for:'gd-week'},h('span',{class:label?null:'sr-only'},'Week'),
-  h('select',{id:'gd-week',class:'field'+(text(week)===('Week '+week)?'':' is-long'),on:{change:e=>onWeek(Number(e.target.value),'gd-week')}},Array.from({length:last},(_,i)=>h('option',{value:i+1,selected:week===i+1},text(i+1)))));
+  h('select',{id:'gd-week',class:'field'+(text(week)===('Week '+week)?'':' is-long'),on:{change:e=>onWeek(Number(e.target.value),'gd-week')}},Array.from({length:last},(_,i)=>h('option',{value:i+1,selected:week===i+1},text(i+1)+(week===i+1?'':' · '+STATE[weekState(snapshot,i+1)])))));
 }
 /** How fresh what is on screen is: {live, text}. A last good score keeps its time and is never called live. */
 export function freshness({snapshot,model=null,area}){

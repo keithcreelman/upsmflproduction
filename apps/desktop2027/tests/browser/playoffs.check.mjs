@@ -144,3 +144,14 @@ checked('before the seeds are set: both sides if the season ended today, what is
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));assert.deepEqual(await small(page),[]);assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[],width+theme);await close();
  }
 });
+checked('My Matchups says where every team stands in every playoff week: its game, a bye, or how the season ended',async()=>{
+ const said=async(state,me,week,width=1440)=>{const {page,close}=await open(state,{me,width});await page.goto(base+'/#/game-day');await page.locator('#gd-week').waitFor();if(await page.locator('#gd-week').inputValue()!==String(week))await page.selectOption('#gd-week',String(week));
+  const strip=page.locator('.gd-stake'),text=await strip.count()?(await strip.innerText()).replace(/\s+/g,' '):null,options=await page.locator('#gd-week option').allInnerTexts();
+  if(width<700)assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));if(text)assert.equal(await strip.getByRole('link',{name:'Your path'}).getAttribute('href'),'#/game-day/playoffs');await close();return {text,options};};
+ const bye=await said('live',ids[0],15);assert.match(bye.text,/A bye: seeds 1 and 2 skip Round 1\. Next is a semifinal in Week 16\. The \$30 weekly high score is still open to all 12 teams\./);
+ assert.match(bye.options[13],/^Week 14 · final$/);assert.doesNotMatch(bye.options[14],/final|progress|played/,'the week on screen is described beside the picker');assert.match((await said('live',ids[0],14)).options[14],/^Week 15 · Round 1 · in progress$/);assert.match((await said('round2',ids[0],15)).options[15],/^Week 16 · .* · not played yet$/);
+ assert.match((await said('live',ids[2],15,375)).text,/What’s at stake Winner goes to the semifinals/);
+ const last=[];for(const id of ids)last.push((await said('over',id,17)).text);assert.equal(last.filter(t=>/^What’s at stake/.test(t)).length,8,'the finals and the 3rd-place games');
+ const done=last.filter(t=>/No bracket game this week/.test(t));assert.equal(done.length,4);assert.equal(done.filter(t=>/Finished 5th/.test(t)).length,1);assert.equal(done.filter(t=>/Finished 6th/.test(t)).length,1);assert.ok(done.every(t=>!/weekly high score/.test(t)),'that prize is settled');
+ assert.equal((await said('live',ids[2],14)).text,null,'the regular season has no such line');
+});

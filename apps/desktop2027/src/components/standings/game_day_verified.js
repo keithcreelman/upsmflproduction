@@ -16,9 +16,10 @@ import {bioOf} from '../../data/player_stats.js';
 import {openScoringRules} from '../player/points_earned.js';
 import {currentWeek,lastWeek,isFinal,lineupsOf,fname} from '../league/season_model.js';
 import {Playoffs} from '../game_day/playoffs/playoffs.js';
-import {teamWeek,Stakes} from '../game_day/matchup.js';
+import {teamWeek} from '../game_day/matchup.js';
+import {PlayoffStrip} from '../game_day/playoff_strip.js';
 import {WeekPicker,freshness} from '../game_day/head.js';
-import {weekModel,kickoffText,POSITIONS,divisions} from '../game_day/week_model.js';
+import {weekModel,kickoffText,kindsText,POSITIONS,divisions} from '../game_day/week_model.js';
 import {ScoreBand,PinnedScores,ScoresNotice} from '../game_day/score_band.js';
 import {Lineup} from '../game_day/lineup_table.js';
 import {editing,changesFor} from '../game_day/draft.js';
@@ -116,11 +117,11 @@ export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
   const waiting=()=>{const n=edit?0:changesFor(id,week);return n?h('p',{class:'gd-callout is-warn',role:'status'},h('b',null,plural(n,'unsaved change')+' kept.'),' Your lineup didn’t load, so they can’t be shown or checked until it does.'):null;};
   const lineup=()=>{
    if(!me.known&&!both)return [waiting(),missing()];
-   const unprojected=!final&&edit?edit.ids.map(x=>edit.line(x)).filter(p=>p&&p.game&&p.proj===null&&p.finish===null&&p.state==='notStarted'&&!p.injury).map(p=>p.name):[];
+   const unprojected=!final&&edit?edit.ids.map(x=>edit.line(x)).filter(p=>p&&p.game&&p.proj===null&&p.finish===null&&p.state==='notStarted'&&!p.injury):[];
    return [edit&&!edit.stuck?Tools({model,edit,redraw}):null,edit&&!edit.stuck?Callouts({model,id,edit,redraw,retry:()=>ask(true)}):edit?.stuck?said('This lineup couldn’t be matched to its spots, so it can’t be changed here. Set it on MFL.'):null,
     h('div',{class:'gd-bar'},filter,size==='phone'&&both&&me.known?seg('gd-show','Lineups shown',[['mine','Mine'],['both','Both teams']],state.show==='both'?'both':'mine',v=>set({show:v},'gd-show:'+v)):null,size==='phone'?null:quiet),
     Lineup({order:state.order,model,mine:onlyThem?them:me,theirs:onlyThem?null:them?.known?them:null,edit:onlyThem?null:edit?.stuck?null:edit,pos,size,allowed:facts.allowed,folded,show:state.show,onPick:onlyThem?null:pick}),
-    final?null:h('p',{class:'gd-foot'},unprojected.length?'No projection for '+unprojected.join(', ')+': left out of the projected total, not counted as 0. ':null,'Earlier kickoffs fill the position spots, so Flex and Superflex stay open for late games.'),
+    final?h('p',{class:'gd-foot'},model.pregame?'Above or below is against MFL’s projection from before each player’s kickoff.':'Above or below projection: Not available. MFL’s projections from before kickoff weren’t kept for this week.'):h('p',{class:'gd-foot'},unprojected.length?'No projection for '+kindsText(unprojected.map(p=>p.pos))+' ('+unprojected.map(p=>p.name).join(', ')+'): left out of the projected total, not counted as 0. ':null,'Earlier kickoffs fill the position spots, so Flex and Superflex stay open for late games.'),
     area==='Lineup'&&!final&&size==='wide'?h('p',{class:'gd-foot'},'Opponent allows: 1st gives up the most points to his position, 32nd the fewest.'):null,size==='phone'?quiet:null,
     !me.known?said('The Week '+week+' lineup for '+fname(id)+' isn’t available right now.'):null,waiting(),them&&!them.known?said('The Week '+week+' lineup for '+fname(opponent)+' isn’t available right now.'):null];
   };
@@ -144,7 +145,7 @@ export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
   }
   const top=h('div',{class:'gd-top'},seg('gd-mode','View',[['lineups','Lineups'],['prime','Prime Time']],prime?'prime':'lineups',v=>set({mode:v},'gd-mode:'+v)));
   if(prime)return [top,ScoresNotice(model),band,pin,!me.known&&!both?missing():null,About(model),bar];
-  const stakes=Stakes(snapshot,id,mine.games,week),sides=[id,opponent].filter(Boolean),still=me.known||both?StillToPlay(model,sides):null;
+  const stakes=PlayoffStrip(snapshot,id,mine.games,week),sides=[id,opponent].filter(Boolean),still=me.known||both?StillToPlay(model,sides):null;
   const duo=h('div',{class:'gd-duo'},opponent?Compare(model,id,opponent):null,NflGames({model,ids:sides,board,results:read('nflGames')?.data??null,all:Boolean(state.allGames),onAll:()=>set({allGames:!state.allGames},'gd-nfl-all')}));
   return [band,pin,top,OtherWeeks({id,shown:week,go:goWeek}),ScoresNotice(model),stakes,Section({id:'lineups',title:final?opponent?'Final lineups':'Final lineup':'My lineup',note:edit?.ctx.submitted.length?'Submitted time not available':null},lineup()),Hindsight(model,id,{answered,ask:connected()?askFor:null}),bench(),
    still?Section({id:'still',title:'Still to play'},still):null,duo,About(model),bar];
@@ -152,7 +153,7 @@ export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
  function About(model,facts=null){
   const index=model?.index,projections=model&&!final&&model.projections?projectedNote(index):null;
   return h('details',{class:'gd-about',id:'gd-about'},h('summary',null,'About these numbers'),connected()?h('p',null,h('button',{type:'button',class:'ubtn sm','data-fk':'gd-rules',on:{click:e=>openScoringRules({opener:e.currentTarget})}},'UPS scoring rules')):null,said('Scores, results and starters are the ones MFL recorded'+(model&&final?'. Week '+week+' was read '+snapshotDateLabel(weekReadDay(snapshot,week)):'')+'.'+(model?.scores.readAt?' This week’s scores were read at '+etClock(model.scores.readAt)+'.':snapshot.live?'':' This page does not update on its own.')),
-   model&&!final?[said('Projected finish is points so far plus what is left of MFL’s projection, by game time. It is used as MFL publishes it: a questionable or doubtful player’s counts in full, with his listing beside his name. A holdout’s counts in full too. One listed out or on injured reserve has none. A starter without a projection is counted as not known, never as 0.'),projections?said(projections):null]:null,
+   model&&!final?[said('Projected finish is points so far plus what is left of MFL’s projection, by game time. It is used as MFL publishes it: a questionable or doubtful player’s counts in full, with his listing beside his name. A holdout’s counts in full too. One listed out or on injured reserve has none. A starter without a projection is counted as not known, never as 0.'),model.pregame?null:said('Above or below projection for a finished game: Not available. It needs MFL’s projection as it stood before that player’s kickoff, and that isn’t kept yet.'),projections?said(projections):null]:null,
    model&&(area==='My Matchups'||area==='Lineup')?[said(final?'MFL records who started, not which spot each player filled. UPS arranges starters into spots, best scores first, for reading. A dash means MFL recorded no score.':'MFL records who started, not which spot each player fills. UPS puts the earliest kickoffs in the one-position spots and keeps Flex and Superflex for later games.'),
     index&&!final?said(index.through<1?'Averages fill in once a week is final.':'Average is the regular season, '+weeksText(1,index.regularThrough)+'. Last 4 is the last four scored games, through Week '+index.through+'.'+(facts?.allowed?.from?' Opponent allows is '+(facts.allowed.prior?'the '+facts.allowed.season+' season, ':'')+weeksText(facts.allowed.from,facts.allowed.to)+'. 1st gives up the most to that position.':'')):null]:null);
  }

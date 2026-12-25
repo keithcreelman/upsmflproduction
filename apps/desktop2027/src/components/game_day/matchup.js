@@ -4,7 +4,7 @@ import {DataTable} from '../table/table.js';
 import {projectedTotal} from '../player/parts.js';
 import {playerIndex} from '../../data/player_index.js';
 import {record,EN_DASH} from '../../format/index.js';
-import {has,otherTeam,pointsOf,resultOf,allGames,isFinal,weekName,lineupsOf,seasonRows,bracketGame,pathOf,stakes,meetings,rankLabel,fname,weekState,isPostseason} from '../league/season_model.js';
+import {has,otherTeam,pointsOf,resultOf,allGames,isFinal,lineupsOf,seasonRows,bracketGame,pathOf,stakes,meetings,rankLabel,fname} from '../league/season_model.js';
 const score=n=>n==null?EN_DASH:n.toFixed(1);
 const WORD={W:'Won',L:'Lost',T:'Tied'},CHIP={W:'W',L:'L',T:'T'};
 const margin=(g,id)=>Math.abs(Math.round((pointsOf(g,id)-pointsOf(g,otherTeam(g,id)))*10)/10).toFixed(1);
@@ -24,13 +24,6 @@ export function projectedFor(snapshot,week,id){
  const index=playerIndex(snapshot),line=snapshot.liveLineups?.week===week?snapshot.liveLineups.rows.find(r=>r.franchiseId===id):null;
  if(!line||index.projections?.week!==week||isFinal(snapshot,week))return null;
  const sum=projectedTotal(line.starters.map(x=>index.byId.get(x)??null));return sum.total===null?null:sum;
-}
-const STATE={final:'final',on:'in progress',open:'not played yet'};
-/** started: this week's games have begun, even when no score can be read. */
-export function WeekPicker(snapshot,week,last,onWeek,started=false){
- const step=(n,label)=>h('button',{type:'button',class:'ubtn sm',id:'gd-week-'+(n<0?'back':'next'),disabled:week+n<1||week+n>last,'aria-label':label,on:{click:()=>onWeek(week+n,'gd-week-'+(n<0?'back':'next'))}},n<0?'‹':'›');
- return h('div',{class:'gd-weekbar'},step(-1,'Previous week'),h('label',{for:'gd-week',class:'sr-only'},'Week'),
-  h('select',{id:'gd-week',class:'field',on:{change:e=>onWeek(Number(e.target.value),'gd-week')}},Array.from({length:last},(_,i)=>h('option',{value:i+1,selected:week===i+1},'Week '+(i+1)+(isPostseason(snapshot,i+1)?' · '+weekName(snapshot,i+1):'')+(isFinal(snapshot,i+1)?'':' · '+STATE[started&&i+1===week?'on':weekState(snapshot,i+1)])))),step(1,'Next week'));
 }
 export function Stakes(snapshot,id,games,week){
  const found=games.map(g=>bracketGame(snapshot,week,id,otherTeam(g,id))).find(Boolean);

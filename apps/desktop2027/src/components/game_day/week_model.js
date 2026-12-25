@@ -8,6 +8,7 @@ import {position,nflTeam,dateTimeLabel} from '../../format/index.js';
 import {finishOf,confirmedFinal} from '../../live/live_points.js';
 import {allGames,has,otherTeam,pointsOf,isFinal,lineupsOf,arrangeStarters,liveTeam,openWeek,seasonRows} from '../league/season_model.js';
 import {arrangeByKickoff,laterListing} from './rules.js';
+import {pregameOf} from '../../data/pregame.js';
 import {clockFor,ballTag,gameOfTeam,gameStands} from '../../data/nfl_board.js';
 export const round=n=>Math.round(n*10)/10;
 const add=list=>list.reduce((n,v)=>n+Math.round(v*100),0)/100;
@@ -57,7 +58,7 @@ export function weekModel({snapshot,week,rosters=null,games=null,ahead=null,boar
  }).map(t=>({...t,finish:final?null:finishTotal(t,t.starterIds)}));
  const byId=new Map(teams.map(t=>[t.id,t])),started=teams.some(t=>t.started),playing=teams.some(t=>t.playing>0),readAt=snapshot.liveWeek?.week===week&&!final?snapshot.live?.week??snapshot.liveWeek.readAt??null:null;
  const missed=Boolean(snapshot.live&&snapshot.notUpdated?.week);
- return {week,final,later,ahead:later?ahead:null,projectionsOf:later?own:null,index,snapshot,games:clubs,read,now,lockNow,teams,projections:Boolean(projected),injuriesKnown:known,injuriesRead:known&&Boolean(snapshot.live?.injuries),injuriesAt:snapshot.live?.injuries&&snapshot.notUpdated?.injuries?snapshot.live.injuries:null,state:final?'final':!open?'later':started?'live':'before',
+ return {week,final,later,ahead:later?ahead:null,projectionsOf:later?own:null,pregame:pregameOf(snapshot,week),index,snapshot,games:clubs,read,now,lockNow,teams,projections:Boolean(projected),injuriesKnown:known,injuriesRead:known&&Boolean(snapshot.live?.injuries),injuriesAt:snapshot.live?.injuries&&snapshot.notUpdated?.injuries?snapshot.live.injuries:null,state:final?'final':!open?'later':started?'live':'before',
   team:id=>byId.get(id)??null,opponents:id=>allGames(snapshot).filter(g=>g.week===week&&has(g,id)).map(g=>otherTeam(g,id)),
   // fresh: read a moment ago.  old: the last good scores, kept with their time.  none: games have started and MFL's scores can't be read.
   scores:final?{state:'final',readAt:null}:readAt===null?{state:started?'none':'before',readAt:null}:{state:missed||(playing&&now-readAt>STALE_MS)?'old':'fresh',readAt}};
@@ -83,13 +84,19 @@ export function finishTotal(team,ids){
  const scoreMissing=team.started&&team.points===null,without=out.unprojected.length+out.unknown.length;
  // nobody still to play has a projection: the score so far is not a projected finish
  const total=scoreMissing||(!left.length&&(!team.started||without>0))?null:round((team.started?team.points:0)+add(left));
- return {total,left:left.length?round(add(left)):scoreMissing?null:0,...out,without};
+ return {total,left:left.length?round(add(left)):scoreMissing?null:0,...out,unprojectedAt:out.unprojected.map(id=>team.lines.get(id).pos??null),without};
 }
 const plural=(n,one)=>n+' '+one+(n===1?'':'s');
+const KIND={PK:'kicker',PN:'punter',DL:'defender',LB:'defender',DB:'defender'},KINDS=['kicker','punter','defender'];
+/** Players by kind, for the positions MFL often doesn't project: '1 kicker, 2 defenders'. Anyone else goes by position. */
+export function kindsText(positions){
+ const n=new Map(),add=k=>n.set(k,n.has(k)?n.get(k)+1:1);for(const pos of positions)add(KIND[pos]??pos??'no position');
+ return [...KINDS.filter(k=>n.has(k)).map(k=>plural(n.get(k),k)),...[...n].filter(([k])=>!KINDS.includes(k)).map(([k,c])=>c+' '+k)].join(', ');
+}
 /** What a projected finish leaves out, in words; null when it leaves out nothing. */
 export function leftOutText(f){
  if(!f)return null;
- return [f.unprojected.length?plural(f.unprojected.length,'starter')+(f.unprojected.length===1?' has':' have')+' no projection':null,f.unknown.length?plural(f.unknown.length,'starter')+(f.unknown.length===1?' has':' have')+' no live score':null,
+ return [f.unprojected.length?plural(f.unprojected.length,'starter')+(f.unprojected.length===1?' has':' have')+' no projection'+(f.unprojectedAt?.length?' ('+kindsText(f.unprojectedAt)+')':''):null,f.unknown.length?plural(f.unknown.length,'starter')+(f.unknown.length===1?' has':' have')+' no live score':null,
   f.out.length?plural(f.out.length,'starter')+' listed out':null,f.bye.length?plural(f.bye.length,'starter')+' on a bye':null].filter(Boolean).join(' · ')||null;
 }
 /** The number a comparison uses: the score so far, or the projected finish. */

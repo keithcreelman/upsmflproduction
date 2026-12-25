@@ -10,7 +10,8 @@ const finished=t=>(/^\d\w+$/.test(t)?'Finished ':'')+t;
 const RANKS={final:[1,2],third:[3,4],placement:[5,6]};
 /** Pick places written as the league writes them, for a game that sets them. */
 const picksOf=(side,g)=>PICKS[side.key][g.id]?.map(n=>pickLabel(n));
-function headline(view,side){
+/** Where a team stands, in a few words. */
+export function headline(view,side){
  const me=view.me,all=gamesOf(side).filter(g=>inGame(g,me)),last=['final','third','placement'].map(k=>side.games?.[k]).find(g=>inGame(g,me));
  if(view.today)return standsToday(view.today,me);
  if(last?.status==='final')return last.tied?'Tied in the '+gameName(last).replace(/^C/,'c'):finished(rankName(side.key,RANKS[last.id][last.winner===me?0:1]));
