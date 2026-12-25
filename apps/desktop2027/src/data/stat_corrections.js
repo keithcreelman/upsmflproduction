@@ -1,0 +1,49 @@
+// The one record of weekly scores MFL changed after they were first published, and what each change did. Every page that marks a changed score reads this.
+// The list is a comparison of saved MFL scores: the same week read on two dates. Only what those two reads show is recorded. MFL is the authority for UPS scoring,
+// so a changed MFL score is never called an official NFL correction unless that was confirmed separately. Pure data: no page code and no reads.
+import {ranks} from './statistics_model.js';
+import {figures} from './player_index.js';
+/** The four types, in the words every page uses. */
+export const CHANGE_TYPES=Object.freeze([
+ ['Official scoring correction','An official stat correction, independently confirmed.'],['MFL score updated','An existing MFL score changed.'],
+ ['MFL score added','A previously missing MFL score appeared.'],['UPS data correction','A UPS calculation or data issue was corrected.']]);
+// [season, week, first read, later read, [player number, original score or null, revised score]...]
+const READS=[
+ [2026,14,'2026-12-15','2026-12-18',[['15484',8.5,7.5],['17822',2.6,2.1],['16667',8,7.5],['15875',7.4,6.6],['14467',14,13],['10816',5.5,6],['16018',13.8,13],['15742',9,9.2],['16266',10.5,12],['16485',3,3.5],['17560',14,14.5],['17844',null,1.5],['16152',34.4,34.6],['14253',null,0.5],['14412',11.5,12],['17621',4.5,5],['15436',null,2.9],['17843',null,1]]],
+ [2026,15,'2026-12-23','2026-12-24',[['12988',3.6,4.4],['16284',5,5.5],['16664',13.5,13],['17851',null,3.5],['17852',null,0.8],['17853',null,1.5]]],
+];
+/** The first read anything was compared with. Changes before it were never looked for. */
+export const COMPARED_SINCE=READS[0][2];
+/** Every change: {id, season, week, original, revised, first, found, type}. */
+export const CHANGES=Object.freeze(READS.flatMap(([season,week,first,found,list])=>list.map(([id,original,revised])=>Object.freeze({id,season,week,original,revised,first,found,type:original===null?'MFL score added':'MFL score updated'}))));
+/** The changes inside the weeks an index covers, by player, and only where the page's score still is the revised one: Map(id → [change]). */
+export function changesFor(index){
+ const out=new Map();
+ for(const c of CHANGES)if(c.season===index.season&&c.week>=(index.from??1)&&c.week<=(index.to??index.regularThrough)&&index.byId.get(c.id)?.allWeeks[c.week-1]===c.revised)out.set(c.id,[...(out.get(c.id)??[]),c]);
+ return out;
+}
+const tied=(all,r)=>r?(all.filter(x=>x?.rank===r.rank).length>1?'T-':'')+r.rank:null;
+/** Games, points, PPG and both places at the position over the regular season, from any set of weeks. */
+function season(index,pos,weeksOf){
+ const group=index.players.filter(p=>p.pos===pos),list=group.map(p=>figures(weeksOf(p).slice(0,index.regularThrough))),byPoints=ranks(list.map(f=>f.points)),byAverage=ranks(list.map(f=>f.games>=index.ppgMinimum?f.ppg:null));
+ return new Map(group.map((p,i)=>[p.id,{games:list[i].games,ppg:list[i].ppg,pointsRank:tied(byPoints,byPoints[i]),ppgRank:tied(byAverage,byAverage[i])}]));
+}
+/** Every change with what it did: {...change, p, before, after, finish, line, games: [{opponent, before, after, against, result, changed}], net}. before and after are the regular season; null for a playoff week, which it never counts. */
+export function changeEffects(index,snapshot){
+ const list=CHANGES.filter(c=>c.season===index.season&&index.byId.get(c.id)?.allWeeks[c.week-1]===c.revised),groups=new Map(),out=[];
+ for(const c of list){const key=c.week+'|'+c.found;groups.set(key,[...(groups.get(key)??[]),c]);}
+ for(const batch of groups.values()){
+  const {week}=batch[0],was=new Map(batch.map(c=>[c.id,c.original])),old=p=>was.has(p.id)?p.allWeeks.map((v,i)=>i===week-1?was.get(p.id):v):p.allWeeks,regular=week<=index.regularThrough,memo=new Map();
+  const both=pos=>{if(!memo.has(pos))memo.set(pos,[season(index,pos,old),season(index,pos,p=>p.allWeeks)]);return memo.get(pos);};
+  // Every started change moves its team's score. All of the week's changes were found together, so a team's earlier score is today's without any of them.
+  const net=new Map();for(const c of batch){const l=index.byId.get(c.id).lineups[week-1];if(l?.started)net.set(l.franchiseId,(net.get(l.franchiseId)??0)+Math.round(10*(c.revised-(c.original??0))));}
+  const matches=[...(snapshot.matchups??[]),...(snapshot.postseason?.completed??[])].filter(m=>m.week===week),result=(a,b)=>a>b?'W':a<b?'L':'T';
+  for(const c of batch){
+   const p=index.byId.get(c.id),line=p.lineups[week-1]??null,[before,after]=regular?both(p.pos).map(m=>m.get(c.id)):[null,null],moved=line?.started?net.get(line.franchiseId)/10:null;
+   const games=line?.started?matches.filter(m=>m.franchiseA===line.franchiseId||m.franchiseB===line.franchiseId).map(m=>{const home=m.franchiseA===line.franchiseId,now=home?m.pointsA:m.pointsB,against=home?m.pointsB:m.pointsA,opponent=home?m.franchiseB:m.franchiseA,then=Math.round(10*now-10*moved)/10,theirs=Math.round(10*against-(net.get(opponent)??0))/10;
+    return {opponent,before:then,after:now,against,result:result(now,against),changed:result(now,against)!==result(then,theirs)};}):[];
+   const finish=p.finishes[week-1];out.push(Object.freeze({...c,p,before,after,finish:finish.place,line,games,net:moved}));
+  }
+ }
+ return out.sort((a,b)=>b.week-a.week||Math.abs(b.revised-(b.original??0))-Math.abs(a.revised-(a.original??0))||(a.p.name??'').localeCompare(b.p.name??''));
+}

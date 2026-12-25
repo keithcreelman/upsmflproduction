@@ -38,6 +38,19 @@ export function pastIndex(book,season,current){
  kept.set(season,index);return index;
 }
 
+// ---------- each player's own latest games ----------
+export const RECENT_GAMES=4;
+/** The same players with every figure worked out from each one's latest scored weeks, whenever they were. Ranks compare those, and a PPG rank needs half of them. */
+export function recentIndex(index,games=RECENT_GAMES){
+ const ppgMinimum=Math.ceil(games/2),players=index.players.map(p=>{
+  const at=p.allWeeks.map((v,i)=>v===null?0:i+1).filter(Boolean).slice(-games),weeks=at.map(w=>p.allWeeks[w-1]);
+  return {...p,weeks,counted:weeks,recentWeeks:at,finishes:p.finishes.filter(f=>at.includes(f.week)),...figures(weeks),pointsRank:null,ppgRank:null};});
+ for(const pos of POSITIONS){const group=players.filter(p=>p.pos===pos);
+  ranks(group.map(p=>p.points)).forEach((r,i)=>{group[i].pointsRank=r;});ranks(group.map(p=>p.games>=ppgMinimum?p.ppg:null)).forEach((r,i)=>{group[i].ppgRank=r;});}
+ for(const p of players)Object.freeze(p);
+ return Object.freeze({...index,from:1,to:index.through,games,ppgMinimum,players:Object.freeze(players),byId:new Map(players.map(p=>[p.id,p]))});
+}
+
 // ---------- NFL box scores ----------
 /** The saved copy leaves the zeros at the end of a line off, so a place past the end is a recorded zero, not an unknown. */
 const at=(line,i)=>i<line.length?line[i]:0;
@@ -45,23 +58,24 @@ const at=(line,i)=>i<line.length?line[i]:0;
 const named=(fields,line)=>Object.fromEntries(fields.map((k,i)=>[k,at(line,i)]));
 /**
  * Every player's NFL box score sums over some weeks: {through, weeks, byId: Map(id → {games, team, totals})}, or null when they aren't here.
+ * only: id → the weeks to keep for him, for a period that differs from player to player.
  * This season has every week. A past season has its whole UPS regular season and nothing smaller, so any other weeks are null rather than a near guess.
  */
-export function boxTotals(book,season,from,to,positionOf){
+export function boxTotals(book,season,from,to,positionOf,only=null){
  const s=seasonOf(book,season);if(!s)return null;
  const byId=new Map();
  if(season!==book.season){
-  if(from!==1||to!==s.regular)return null;
+  if(from!==1||to!==s.regular||only)return null;
   for(const [number,group,team,,line] of s.players)if(line)byId.set(String(number),{games:line[0],team,totals:named(book.fields[book.groups[group]],line.slice(1))});
   return {through:s.regular,weeks:s.regular,byId};
  }
  const last=Math.min(to,s.through);if(from>last)return null;
  for(const [number,weeks] of s.players){
-  const id=String(number),fields=book.fields[positionOf(id)],mine=weeks.filter(w=>w[0]>=from&&w[0]<=last);if(!fields||!mine.length)continue;
+  const id=String(number),fields=book.fields[positionOf(id)],kept=only?.get(id),mine=weeks.filter(w=>w[0]>=from&&w[0]<=last&&(!only||kept?.has(w[0])));if(!fields||!mine.length)continue;
   const totals=named(fields,[]);for(const w of mine)fields.forEach((k,i)=>{totals[k]=tenth(totals[k]+at(w,i+2));});
   byId.set(id,{games:mine.length,team:mine.at(-1)[1],totals});
  }
- return {through:last,weeks:last-from+1,byId};
+ return {through:last,weeks:only?RECENT_GAMES:last-from+1,byId};
 }
 const perGame=box=>Object.fromEntries(Object.entries(box.totals).map(([k,v])=>[k,v/box.games]));
 /** The statistics a set of positions has, in order: [{group, label, key}]. A statistic nobody has a figure for is left out. */
@@ -194,6 +208,11 @@ export function seasonRecords(book,index,{positions=POSITIONS}={}){
 }
 /** The first fifteen, and everyone tied with the last of them. */
 function cut(rows){const list=rows.sort(byPoints),last=list[RECORD_ROWS-1]?.points??-Infinity;return list.filter(r=>r.points>=last);}
+
+// ---------- scoring rules between seasons ----------
+/** Pairs of seasons whose UPS scoring rules were compared, rule by rule, in MFL's rules export, and matched. [season, season, day]. Any other pair says it wasn't compared. */
+const SAME_RULES=[[2025,2026,'2026-12-16']];
+export const sameRules=(a,b)=>SAME_RULES.find(([x,y])=>x===Math.min(a,b)&&y===Math.max(a,b))?.[2]??null;
 
 // ---------- pay and scoring ----------
 /** The money measures a chart can show, one at a time. They are never mixed and never stand in for each other. [key, name on the axis, what it is]. */
