@@ -49,12 +49,13 @@ import { checkAgingDropFirstSequences } from "./trade_2way.js";
 import { resolveTradeCaller, isAdminCaller, callerFailureBody, safeEqual } from "./trade_authz.js";
 import { getAllFeatureFlags, getFeatureFlag, setFeatureFlags } from "./feature_flags.js";
 import { parseDropLockSetting, dropsFromTransactions, resolveWaiverAvailability } from "./waiver_availability.js";
-import { AUCTION_CAL_FIELDS, getAuctionCalendar, setAuctionCalendar, buildCalendarEvents, buildLeagueEventRows, normalizeMflCalendar, etWallClockToUnix, deadlineOverridesFromCalendar, productionLeagueId } from "./auction_calendar.js";
+import { AUCTION_CAL_FIELDS, getAuctionCalendar, setAuctionCalendar, buildCalendarEvents, buildLeagueEventRows, normalizeMflCalendar, etWallClockToUnix, deadlineOverridesFromCalendar, productionLeagueId, cutDeadlineIsCalculated, cutDeadlineFromOpening } from "./auction_calendar.js";
 import { resolveActiveSeason, mflSeasonReaders, seasonComplete } from "./league_year.js";
 import { FAA_NOMS_REQUIRED, FAA_NOMS_MAX, etDayKey, etDayBounds, faaWindowAt, faaWindowStateFromCount, faaNomSchedule } from "./auction_windows.js";
 import { buildLeagueEvents, contractLadderStage } from "./league_events_ladder.js";
 import { mflTradeLock, tradeEventWeeks, parseMflIcsStarts } from "./trade_deadline.js";
 import { runFaNightlyJob } from "./auction_nudge.js";
+import { resolveSeasonContractDeadline } from "./league_events_ladder.js";
 import { commishVerdictOverride } from "./discord_rule_proposal.js";
 import {
   findOwnershipViolations as sentinelFindViolations,
@@ -11358,7 +11359,7 @@ const upsWorker = {
           return jsonOut(503, { ok: false, error: "calendar_read_failed", detail: cfg.read_error, retryable: true,
             message: "Could not read the League Calendar for this league — nothing was pushed. Retry in a moment." });
         }
-        const { events, missing } = buildCalendarEvents(cfg);
+        const { events, missing } = buildCalendarEvents(cfg, yearArg);
         const { rows: leagueRows, season: leagueSeason } = buildLeagueEventRows(cfg, yearArg);
         const MANAGED_TYPES = ["TRADE", "DRAFT_START", "AUCTION_START", "WAIVER_NONE"];
 
@@ -34432,7 +34433,8 @@ const mflToSleeper = {};
       //
       // Returns { deadline, source, error }:
       //   source "calendar"  — commish-set value in use
-      //   source "hardcoded" — nothing configured for this season (normal)
+      //   source "hardcoded" — nothing configured for this season (normal; 2026, the only season with a baseline)
+      //   source "league_calendar_day" — a later season: the day on the league calendar (resolveSeasonContractDeadline)
       //   error  set         — config UNREADABLE. The caller MUST refuse the
       //                        submission rather than fall back.
       //
@@ -34443,7 +34445,8 @@ const mflToSleeper = {};
       //   • this gate — a missing config means we do not know whether the window is
       //     open. Guessing writes a real contract against the wrong window, and per
       //     rule_no_fail_open_guards an unreadable input is never "empty".
-      // Absence of a config is NOT an error — it is "not configured" → hardcoded.
+      // Absence of a config is NOT an error — it is "not configured" → hardcoded, or for a season with no baseline
+      // the league calendar's day. A season with neither has no known deadline: that IS an error, never "no deadline".
       const resolveContractDeadlineUtc = async (season) => {
         const fallback = getContractDeadlineUtc(season);
         let cfg = null;
@@ -34465,6 +34468,7 @@ const mflToSleeper = {};
         if (!env || !env.UPS_MFL_DB) {
           return { deadline: null, source: "error", error: "contract_calendar_unreadable: no D1 binding" };
         }
+        if (!fallback) return resolveSeasonContractDeadline({ db: env.UPS_MFL_DB, season, cfg });
         const cfgSeason = safeStr(cfg && cfg.season);
         const wall = safeStr(cfg && cfg.faa && cfg.faa.contract_deadline_at);
         if (!wall || (cfgSeason && cfgSeason !== safeStr(season))) {
@@ -54486,8 +54490,19 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
       };
       const ROUNDING_LOCK = "drop_rounding_reconciliation";
       // FA Auction Cut Deadline = "FA Contract Drop Deadline" reconciliation trigger.
-      // Reads the league calendar when in scope; falls back to the pinned 2026 value.
-      const _cutDeadlineForSeason = (season) => {
+      // From 2027: exactly 48 hours before the configured FA Auction opening (cutDeadlineFromOpening), from the same
+      // opening that decides a cut's cap year. at_ms null = not known, and nothing posts. 2026 keeps its recorded value.
+      const _cutDeadlineForSeason = async (season, leagueId) => {
+        if (cutDeadlineIsCalculated(season)) {
+          const open = await _faaAuctionStartUnix(env, season, leagueId), d = cutDeadlineFromOpening(open, season);
+          return d ? { date_et: d.wall.slice(0, 10), time_et: d.wall.slice(11), at_ms: d.unix * 1000 }
+            : { date_et: "", time_et: "", at_ms: null, unknown: open.unix ? "auction_opening_unusable" : open.source };
+        }
+        const recorded = _recordedCutDeadline(season);
+        const ms = recorded.date_et ? Date.parse(`${recorded.date_et}T${recorded.time_et}:00-04:00`) : NaN;
+        return { ...recorded, at_ms: isNaN(ms) ? null : ms };
+      };
+      const _recordedCutDeadline = (season) => {
         const calRoot = (typeof DEADLINE_REMINDER_CALENDAR !== "undefined") ? DEADLINE_REMINDER_CALENDAR : null;
         const cc = (calRoot && calRoot[String(season)] && calRoot[String(season)].cut_deadline) || null;
         return {
@@ -54527,7 +54542,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const rSeason = safeStr(url.searchParams.get("YEAR") || YEAR || "2026");
         const rLeague = safeStr(url.searchParams.get("L") || L || "74598");
         const franchises = await computeDropRoundingReconciliation(rSeason, rLeague);
-        const dl = _cutDeadlineForSeason(rSeason);
+        const dl = await _cutDeadlineForSeason(rSeason, rLeague);
         // A row still marked as a claim was sent but isn't confirmed. An unreadable lock counts as posted, as before.
         const rLock = await readLock(env.UPS_MFL_DB, rSeason, rLeague, ROUNDING_LOCK).catch(() => ({ claim: "" }));
         return jsonOut(200, {
@@ -54556,10 +54571,13 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const rLeague = safeStr(rbody.league_id || url.searchParams.get("L") || L || "74598");
         const rDry = !!rbody.dry_run;
         const rForce = rbody.force === 1 || rbody.force === true || url.searchParams.get("force") === "1";
-        const dl = _cutDeadlineForSeason(rSeason);
-        const deadlineMs = dl.date_et ? Date.parse(`${dl.date_et}T${dl.time_et || "21:00"}:00-04:00`) : NaN;
+        const dl = await _cutDeadlineForSeason(rSeason, rLeague);
         const nowMs = Number(new Date());
-        if (!rForce && (isNaN(deadlineMs) || nowMs < deadlineMs)) {
+        if (!rForce && dl.unknown) {
+          return jsonOut(200, { ok: false, skipped: true, reason: "cut_deadline_unknown", detail: dl.unknown, season: rSeason,
+            message: `The ${rSeason} Free Agent Auction opening couldn't be read from the League Calendar, so the cut deadline (48 hours before it) isn't known. Nothing was posted.` });
+        }
+        if (!rForce && (dl.at_ms === null || nowMs < dl.at_ms)) {
           return jsonOut(200, { ok: true, skipped: true, reason: "before_cut_deadline", deadline_date_et: dl.date_et, season: rSeason });
         }
         // The lock row is also the claim: "sending" goes in it BEFORE the import, so two runs can't both send.
@@ -59086,7 +59104,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
                   hardcoded_fallback: _hard ? _hard.toISOString() : null,
                   effective_after_save: _after
                     ? `${_after} ET (from the League Calendar)`
-                    : `${_hard ? _hard.toISOString() : "unknown"} (hardcoded fallback — field cleared)`,
+                    : _hard ? `${_hard.toISOString()} (hardcoded fallback — field cleared)`
+                      : `9:00 PM ET on the ${_seasonForGate} contract deadline day on the league calendar; if there is none, extensions are refused (field cleared)`,
                   message:
                     "This field does not just move a reminder — it moves the deadline that LOCKS veteran extensions, MYAC, restructures and commish contract updates. " +
                     "Re-send with confirm_contract_gate: true to apply.",
@@ -62936,7 +62955,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
               // REFUSE rather than fall back — enforcing the wrong window writes a
               // real contract against a window the commish thinks he changed.
               const _cd = await resolveContractDeadlineUtc(year);
-              if (_cd.error && !entry.waive("contract_deadline_unresolved", "limit", `The ${year} contract deadline could not be read.`)) {
+              if ((_cd.error || !_cd.deadline) && !entry.waive("contract_deadline_unresolved", "limit", `The ${year} contract deadline could not be read.`)) {
                 return mutationResponse(
                   "validation_fail",
                   String(body.submission_id || body.submissionId || "").trim(),

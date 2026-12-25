@@ -43,6 +43,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { etDayKey } from "./auction_windows.js";
+import { seasonWallToUnix } from "./auction_calendar.js";
 
 // event token → the NFL week whose FIRST kickoff is that deadline.
 export const PRESEASON_LADDER = [
@@ -275,4 +276,34 @@ export function contractDeadlineUnixFromIso(iso) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   const ms = new Date(day + "T23:59:59-04:00").getTime();
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
+}
+
+// ── When veteran extensions lock, for a season with no date written into the code (2027 on) ────────
+// resolveContractDeadlineUtc (index.js) is the one caller; every extension check goes through it. In order:
+//   1. a time saved for this season on the commissioner's calendar (contract_deadline_at);
+//   2. the day on the league calendar (league_events ups_contract_deadline, the row the restructure window reads), closing at
+//      9:00 PM ET: the hour this check has always used when no time is saved, and the hour the pages show for extensions. The rules
+//      don't state an hour (DR-DEADLINE-DAY-HOUR-2027-01 is open); saving a time in 1 sets it.
+//   3. otherwise the deadline isn't known: error, and the caller refuses. It never means "no deadline".
+// cfg is getAuctionCalendar's answer, already checked for read_error. Reads one row by primary key, and only when 1 has nothing.
+export const EXTENSION_LOCK_DEFAULT_ET = "21:00";
+export async function resolveSeasonContractDeadline({ db, season, cfg }) {
+  const yr = String(season == null ? "" : season).trim(), cfgSeason = String((cfg && cfg.season) || "").trim();
+  const wall = String((cfg && cfg.faa && cfg.faa.contract_deadline_at) || "").trim();
+  const failed = (error) => ({ deadline: null, source: "error", error });
+  const at = (unix, source) => ({ deadline: new Date(unix * 1000), source, error: "" });
+  // Settings with no season on them count only when the date itself is this season's.
+  if (wall && (cfgSeason ? cfgSeason === yr : wall.slice(0, 4) === yr)) {
+    const unix = seasonWallToUnix(wall, yr);
+    return unix ? at(unix, "calendar") : failed(`contract_deadline_at is not a ${yr} time: "${wall}"`);
+  }
+  let row;
+  try {
+    row = await db.prepare("SELECT date FROM league_events WHERE event = 'ups_contract_deadline' AND nfl_season = ? LIMIT 1").bind(yr).first();
+  } catch (e) {
+    return failed(`contract_calendar_unreadable: ${(e && e.message) || e}`);
+  }
+  if (!row) return failed(`contract_deadline_not_set: no ${yr} contract deadline on the league calendar`);
+  const unix = seasonWallToUnix(`${row.date}T${EXTENSION_LOCK_DEFAULT_ET}`, yr);
+  return unix ? at(unix, "league_calendar_day") : failed(`contract_deadline_not_set: "${row.date}" is not a ${yr} day`);
 }
