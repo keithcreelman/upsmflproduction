@@ -1,0 +1,48 @@
+// Stat corrections, as approved: one record of every weekly score MFL changed after it was first read, what it was, what it is, and what that did to ranks, matchups and points for.
+import {h} from '../../lib/dom.js';
+import {announce} from '../../core/announcer.js';
+import {PlayerButton,TeamMark} from '../player/parts.js';
+import {openPlayerProfile} from '../player/profile.js';
+import {plural,snapshotDateLabel} from '../../format/index.js';
+import {franchiseById} from '../../data/sim_franchises.js';
+import {playerName} from '../../data/player_index.js';
+import {changeEffects,CHANGE_TYPES,COMPARED_SINCE} from '../../data/stat_corrections.js';
+import {weekRecords,seasonRecords} from '../../data/statistics_model.js';
+import {sectionHref} from '../kit/kit.js';
+import {FULL_POSITIONS} from './parts.js';
+import {choice,fixed,controls,spring,help,about,box,stateWord,freshness} from './ui.js';
+import {Listing} from './listing.js';
+import {ExportMenu,exportRows,csvText,download} from './saved.js';
+const view={week:'all',type:'all',affects:'any',pos:'all',sort:{key:'size',dir:'desc'}};
+const short=d=>snapshotDateLabel(d).replace(/, \d{4}$/,''),two=v=>v===null?'—':v.toFixed(2),delta=c=>c.revised-(c.original??0),signed=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1);
+export function Corrections({full:index,book,snapshot,stamp,redraw}){
+ const all=changeEffects(index,snapshot),started=all.filter(c=>c.line?.started),moved=started.filter(c=>c.games.some(g=>g.changed)),teams=new Set(started.map(c=>c.line.franchiseId)),again=key=>v=>{view[key]=v;redraw('stats-change-'+key);};
+ // a changed score that is also one of the records listed on the Records page
+ const kept=book?[...weekRecords(book,index,{positions:FULL_POSITIONS}),...weekRecords(book,index,{positions:FULL_POSITIONS,playoffs:true})]:null,seasons=book?seasonRecords(book,index,{positions:FULL_POSITIONS}):null,inRecords=c=>kept===null?null:kept.some(r=>r.season===c.season&&r.id===c.id&&r.week===c.week)||seasons.some(r=>r.season===c.season&&r.id===c.id&&c.week<=index.regularThrough);
+ const rows=all.filter(c=>(view.week==='all'||c.week===Number(view.week))&&(view.type==='all'||c.type===view.type)&&(view.pos==='all'||c.p.pos===view.pos)&&(view.affects==='any'||view.affects==='starter'&&c.line?.started||view.affects==='rank'&&c.before&&(c.before.pointsRank!==c.after.pointsRank||c.before.ppgRank!==c.after.ppgRank)||view.affects==='result'&&c.games.some(g=>g.changed)));
+ const arrow=(a,b)=>(a??'—')+' → '+(b??'—');
+ const effects=c=>{const r=inRecords(c),said='records: '+(r===null?'not checked':r?'yes':'none');if(!c.before)return ['UPS playoff week: regular-season figures don’t change',said];
+  return [c.before.games!==c.after.games?'MFL score weeks '+arrow(c.before.games,c.after.games):null,'PPG '+arrow(two(c.before.ppg),two(c.after.ppg)),c.before.ppgRank||c.after.ppgRank?'PPG rk '+arrow(c.before.ppgRank,c.after.ppgRank):'PPG rk: below the minimum',c.before.pointsRank!==c.after.pointsRank?'Pts rk '+arrow(c.before.pointsRank,c.after.pointsRank):null,said].filter(Boolean);};
+ // The same words twice: with the team's mark on screen, and with its name in the file.
+ const result=(c,team)=>{const l=c.line,g=c.games;if(!l?.franchiseId)return ['No · not in a UPS lineup'];if(!l.started)return ['No · on the bench for ',team(l.franchiseId)];if(!g.length)return ['Not known · no UPS result is recorded for that week'];
+  const any=g.some(x=>x.changed);return [any?'Yes · ':'No · ',team(l.franchiseId),' '+g[0].before.toFixed(1)+' → '+g[0].after.toFixed(1)+'; ',...g.flatMap((x,i)=>[(i?', ':'')+x.result+' vs ',team(x.opponent),' '+x.against.toFixed(1)]),any?' now':' before and after'];};
+ const implied=(c,team)=>!c.line?.started?null:[(c.games.some(g=>g.changed)?'W/L changed':'W/L unchanged')+' · ',team(c.line.franchiseId),(c.week<=index.regularThrough?' points for ':' playoff score ')+signed(c.net)+' net'];
+ const mark=id=>TeamMark({franchiseId:id}),named=id=>franchiseById(id).name;
+ const reads=[...new Map(all.map(c=>[c.first+c.found,c])).values()],one=reads.length===1?reads[0]:null,sub=k=>one?short(one[k])+' read':'day read';
+ const columns=[{key:'found',label:'Detected',value:c=>c.found,csv:c=>c.found,render:c=>h('span',{class:'st-nowrap'},short(c.found))},{key:'week',label:'Season · week',value:c=>c.season*100+c.week,csvColumns:[['Season',c=>c.season],['Week',c=>c.week]],render:c=>h('span',{class:'st-nowrap'},c.season+' · Wk '+c.week)},
+  {key:'who',label:'Player',id0:true,value:c=>playerName(c.p),csvColumns:[['Player',c=>playerName(c.p)],['Pos',c=>c.p.pos]],render:c=>PlayerButton({...c.p,team:null,noTeam:false,bye:null,injury:null},(p,opener)=>openPlayerProfile(p.id,opener,{snapshot}),{pos:true})},{key:'what',label:'Stat or score',csv:()=>'UPS score',render:()=>h('span',{class:'st-nowrap'},'UPS score')},
+  {key:'original',label:'Original',sub:sub('first'),num:true,value:c=>c.original,csv:c=>c.original,render:c=>h('span',{class:'dr-from'},c.original===null?h('span',{class:'muted st-nowrap'},'No score'):h('span',null,c.original.toFixed(1)),one?null:h('small',{class:'muted'},short(c.first)))},
+  {key:'size',label:'Revised',sub:sub('found'),num:true,value:c=>Math.abs(Math.round(delta(c)*10)),csvColumns:[['Revised',c=>c.revised],['Change',c=>Math.round(delta(c)*10)/10]],render:c=>h('span',{class:'dr-from'},h('span',null,h('b',null,c.revised.toFixed(1)),' ',h('small',{class:'muted'},signed(delta(c)))),one?null:h('small',{class:'muted'},short(c.found)))},
+  {key:'source',edge:true,label:'Source',csv:()=>'MFL scores',render:()=>h('span',{class:'st-nowrap'},'MFL scores')},{key:'type',label:'Type',value:c=>c.type,csv:c=>c.type,render:c=>h('span',{class:'st-tag'},c.type)},{key:'effects',edge:true,label:'Affected: rankings, PPG, records',csv:c=>effects(c).join('; '),render:c=>h('span',{class:'st-wrap'},effects(c).join(' · '))},
+  {key:'result',edge:true,label:'Matchup result affected?',csv:c=>result(c,named).join(''),render:c=>h('span',{class:'st-wrap'},result(c,mark))},{key:'implied',label:'Standings and playoff implications',csv:c=>implied(c,named)?.join('')??'None',render:c=>implied(c,mark)?h('span',{class:'st-wrap'},implied(c,mark),' · seeding ',stateWord('verify')):h('span',{class:'muted'},'None')}];
+ const kinds=CHANGE_TYPES.map(([t])=>[t,all.filter(c=>c.type===t).length]),weeks=[...new Set(all.map(c=>c.week))].sort((a,b)=>a-b),save=ExportMenu(()=>{download('ups-stat-corrections-'+index.season+'.csv',csvText(exportRows({title:'UPS Statistics · Stat corrections · '+index.season,asOf:stamp,columns,rows,about:'MFL is the authority for league scoring. A changed MFL score is not assumed to be an official NFL stat correction.'})));announce('stats-export:'+Date.now(),'Exported '+plural(rows.length,'change')+'.');});
+ return [h('p',{class:'st-crumb'},h('a',{class:'ulink',href:sectionHref('statistics','Methods')},'Statistics › Methods'),' › ',h('b',null,'Stat corrections'),' · also in ',h('a',{class:'ulink',href:sectionHref('league','History')+'/reports-library'},'League › Reports Library'),' · one shared record serves the whole site'),
+  controls(fixed('Season',index.season),choice('stats-change-week','Weeks',[['all','All'],...weeks.map(w=>[w,'Week '+w])],view.week,again('week')),choice('stats-change-type','Type',[['all','All'],...CHANGE_TYPES.map(([t])=>[t,t])],view.type,again('type')),
+   choice('stats-change-affects','Affects',[['any','Any'],['starter','A UPS starter'],['rank','A rank'],['result','A matchup result']],view.affects,again('affects')),choice('stats-change-pos','Positions',[['all','All nine'],...FULL_POSITIONS.map(p=>[p,p])],view.pos,again('pos')),spring(),save),
+  about(h('span',null,h('b',null,all.length),' changes found since the '+short(COMPARED_SINCE)+' read: ',h('b',null,kinds[1][1]),' MFL score updated and ',h('b',null,kinds[2][1]),' MFL score added ('+weeks.map(w=>'Week '+w).join(', ')+')'),h('span',null,h('b',null,started.length),' touched a UPS starter ('+plural(teams.size,'franchise')+') · ',h('b',null,moved.length),' matchup results changed'),
+   help('How corrections are found',[['Two reads of the same week','The week’s MFL scores are saved, read again on a later day, and compared player by player. A difference is listed with both dates.'],['Reads so far',reads.map(c=>'Week '+c.week+': '+short(c.first)+' and '+short(c.found)).join('; ')+'.'],['What it did','Ranks and PPG are worked out twice, with the scores before and after. A team’s earlier score is today’s without any of that week’s changes.'],['Seeding','Whether a change moved a playoff seed isn’t worked out here, so it says Not verified.']])),
+  Listing({caption:'Stat corrections, '+index.season,columns,rows,place:view,page:50,noun:'changes',tableClass:'st-changes',ties:c=>-c.week}),
+  h('div',{class:'st-cols is-three'},box('Types',h('p',{class:'st-boxnote'},CHANGE_TYPES.map(([t,words],i)=>[i?' ':null,h('b',null,t+':'),' '+words[0].toLowerCase()+words.slice(1)])),h('p',{class:'st-boxnote'},'MFL is the authority for league scoring; a changed MFL score is not assumed to be an official NFL stat correction. Here: '+kinds.map(([t,n])=>n+' '+t).join(', ')+'.')),
+   box('In primary tables',h('p',{class:'st-boxnote'},'Only a small ',h('span',{class:'st-changed is-key','aria-hidden':'true'},'c'),' beside a changed value, with its type, original, revised score and a link here. Nothing more.')),
+   box('What is kept',h('p',{class:'st-boxnote'},'Each change keeps the original and revised values, the source, when it was found and what it changed. Reads before '+short(COMPARED_SINCE)+' weren’t compared, so earlier changes are Not verified.'))),freshness(index,book)];
+}
