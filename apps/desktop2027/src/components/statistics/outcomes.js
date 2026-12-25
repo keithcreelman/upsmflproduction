@@ -18,7 +18,7 @@ const today=(r,id)=>r.now===id?'Still there':r.now?h('span',null,'Now ',mark(r.n
 const did=t=>!t?noFigure():t.weeks?h('span',null,one(t.points)+' ',h('small',{class:'muted'},plural(t.starts,'start'))):h('span',{class:'muted'},'Never on the active roster');
 export function Outcomes({index,snapshot,franchiseId,positions,who,open}){
  const span=weeksText(1,index.regularThrough),mine=r=>(r.to??r.franchiseId)===franchiseId,inside=r=>positions.includes(r.pos);
- const name={key:'name',label:'Player',id0:true,value:r=>r.name??'',render:r=>r.p?PlayerButton({...r.p,injury:null},open,{pos:positions.length>1}):r.name??playerName({id:r.id})};
+ const name={key:'name',label:'Player',id0:true,value:r=>r.name??'',render:r=>r.p?PlayerButton({...r.p,bye:null,injury:null},open,{pos:positions.length>1}):r.name??playerName({id:r.id})};
  const bought=auctionOutcomes(snapshot,index).filter(inside),moved=tradeOutcomes(snapshot,index),traded=moved?.filter(inside);
  const day={key:'day',label:'Date',value:r=>r.at,render:r=>snapshotDateLabel(r.day)};
  const auctions=box('What auction purchases produced',sub(index.season+' auctions · regular season · '+span),Listing({caption:'What '+index.season+' auction purchases produced, '+who+', '+span,rows:bought,place:view.auctions,mine,page:PAGE,noun:'purchases',ties:r=>r.season?.points??-1,empty:'No '+who+' were won in this season’s auctions.',columns:[name,

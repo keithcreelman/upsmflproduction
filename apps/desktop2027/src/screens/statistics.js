@@ -90,7 +90,7 @@ export function LeagueStatistics({snapshot,franchise}){
   const back=focus?'#'+focus:on?.id?'#'+CSS.escape(on.id):on?.dataset.value&&group?'[aria-label="'+CSS.escape(group.getAttribute('aria-label'))+'"] [data-value="'+CSS.escape(on.dataset.value)+'"]':null,opened=on?.closest('.st-periods')||focus&&host.querySelector('#'+CSS.escape(focus))?.closest('.st-menu')?.open?back:null;
   const ready=full?.players.some(p=>p.games),args={snapshot,full,index:full,book,franchiseId:franchise.id,section,stamp,redraw:draw,applyView:v=>applySaved(v,{book,redraw:draw,section})};
   host.replaceChildren(...[!ready?[StatePanel({kind:'unavailable',title:'Player scores aren’t available right now'})]:section==='Player stats'?players(args):VIEWS[section](args)].flat().filter(Boolean));
-  if(ready)addPageFile(host,{title:section,stamp});
+  if(ready&&section!=='Methods')addPageFile(host,{title:section,stamp});
   const at=back?host.querySelector(back):null,within=at?.closest('.st-menu');
   // A choice made inside a menu keeps the menu open, on the same choice.
   if(within&&opened&&!at.matches('#stats-views'))within.open=true;
