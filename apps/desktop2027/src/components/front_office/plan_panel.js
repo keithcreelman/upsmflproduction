@@ -24,6 +24,8 @@ const Away = (d) => { if (!d.book.away) return null; const s = session(), checki
 const TwoTabs = (d) => (d.book.news.length ? h('div', { class: 'fo-check fo-tabs' }, h('b', null, 'Changed in two tabs'), h('ul', null, d.book.news.map((t) => h('li', null, t))), button('Got it', () => d.book.seenNews(), { fk: 'fo-tabs' })) : null);
 /** Somebody signed in, looking at a team that isn't theirs. Plans belong to the person who made them, so nothing beside that team's page may read as its plan. */
 export const looking = (d) => { const who = whose(); return !!who && who !== d.me; };
+/** The page can't be shown as the reader's own team: it is somebody else's, or nobody is signed in and whose it is isn't known. "My plan" is said only where it is theirs. */
+export const notMine = (d) => { const who = whose(); return who !== null && who !== d.me; };
 /** On the plan pages of a team that isn't the reader's: whose work this is. */
 export const WhosePlan = (d) => (looking(d) ? h('div', { class: 'fo-check fo-whose' }, h('b', null, `Your own what-if for ${d.teamOf(d.me)}`), h('p', null, 'An owner’s plans and scenarios are private to them. Nothing here comes from theirs, and they can’t see this.')) : null);
 /** What the owner should know about the plans shown here before working in them. */
@@ -75,7 +77,7 @@ const setOpen = (on) => { if (docked() && innerWidth < BOTH_FROM) forNow = on; e
 export function PlanPanel(page, get, { shown }) {
   const host = h('div', { class: 'fo-side' }); let state = '';
   const top = () => Math.round(Math.max(0, ...['#ups-header', '#ups-ribbon'].map((id) => $(id)).filter(Boolean).map((n) => n.getBoundingClientRect().bottom)));
-  const hidden = () => !shown || looking(get());   // with another owner's team on the page, there is no plan beside it
+  const hidden = () => !shown || notMine(get());   // no plan beside another owner's team, or when nobody is signed in
   const place = () => put(hidden() ? 0 : width(), top());
   const flip = (on) => { setOpen(on); draw(); $(on ? '[data-fk="fo-hide"]' : '.fo-strip button', host)?.focus({ preventScroll: true }); };
   const size = (to) => { store.set(WIDTH, Math.round(clamp(to, LEAST, Math.min(MOST, innerWidth * SHARE)))); place(); $('.fo-grip', host)?.setAttribute('aria-valuenow', String(width())); };

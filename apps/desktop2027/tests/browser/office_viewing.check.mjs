@@ -1,5 +1,6 @@
 // Another owner's team in the Front Office. The commissioner (or anybody signed in) may look at it, and nothing beside it or on its plan pages may show that
-// owner's plans, or read as if it did. Nobody's plan is beside it at all; the plan pages say whose what-if they are. Their own team has the plan as before.
+// owner's plans, or read as if it did. Nobody's plan is beside it at all; the plan pages say whose what-if they are. Signed out it is the same, and the plan page
+// asks for a sign-in. Their own team has the plan as before.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTools } from './harness.mjs';
@@ -26,6 +27,13 @@ test('looking at another team: no plan beside the page at any width, whose what-
       }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} fits`);
       await see(ME); await to('roster-and-contracts'); assert.equal(await page.locator(piece).count(), 1, 'back to their own'); await to('cap-plan'); assert.equal(await page.locator('.fo-whose').count(), 0); assert.match(await page.locator('main').innerText(), new RegExp(MINE));
+      await page.reload(); await page.waitForFunction(() => window.__upsReady); await to('roster-and-contracts'); await page.locator(piece).waitFor();   // it comes once the sign-in is known, with nothing pressed
+      // signed out: whose team it is isn't known, so there is no plan beside it and none that was kept
+      await page.evaluate(async () => { const key = (await import('/js/live/phone.js')).SIGN_IN_KEY; localStorage.removeItem(key); window.dispatchEvent(new StorageEvent('storage', { key })); }); await page.waitForTimeout(300);
+      for (const team of [ME, THEM]) { await see(team); for (const at of ['roster-and-contracts', 'contract-actions/tags', 'cap-plan', 'cap-plan/saved']) {
+        await to(at); assert.equal(await page.locator('.fo-panel-box,.fo-strip,.fo-bottom').count(), 0, `signed out, ${at}, ${width}`); assert.equal(await rail(), '0px'); const html = await page.evaluate(() => document.documentElement.outerHTML); for (const x of [SECRET, MINE]) assert.ok(!html.includes(x), `signed out, ${at}: ${x}`);
+        if (/^cap-plan/.test(at)) { const text = await page.locator('main').innerText(); assert.match(text, /Sign in to see your saved plans/, at); assert.doesNotMatch(await page.locator('.fo-sub').first().innerText(), /My plan/); }
+      } }
       await page.close();
     }
     assert.deepEqual([errors, sent, L.posts], [[], [], []]);

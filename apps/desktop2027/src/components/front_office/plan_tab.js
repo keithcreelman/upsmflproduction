@@ -13,7 +13,7 @@ import { money, block, facts } from './parts.js';
 import { ChargesAhead, Deadlines } from './league_facts.js';
 import { ContractsTable, openTeam } from './contracts_table.js';
 import { MyPlan } from './plan_page.js';
-import { Notices, WhosePlan, looking } from './plan_panel.js';
+import { Notices, WhosePlan, notMine } from './plan_panel.js';
 import { Saved } from './scenarios.js';
 import { Compare } from './compare_plans.js';
 import { PlanTrade } from './trade_plan.js';
@@ -25,7 +25,7 @@ const OLD = { 'what-if': 'plan', 'off-season': 'dates', seasons: 'plan', 'compar
 export const planPage = () => { const asked = viewParts()[0], key = OLD[asked] ?? asked; return PLAN_PAGES.some((p) => p[0] === key) ? key : 'plan'; };
 /** The pages that are the plan itself, so the plan isn't shown again beside them. */
 export const IS_PLAN = Object.freeze(['plan', 'saved', 'compare', 'trade']);
-export const PlanNav = (d, page) => { const label = (k, t) => (k === 'plan' && looking(d) ? 'Your what-if' : k === 'saved' && d.book.saved.length ? `${t} (${d.book.saved.length})` : t); return [h('nav', { class: 'fo-sub', 'aria-label': 'Cap Plan pages' }, PLAN_PAGES.map(([k, t]) => h('a', { href: planHref(k), 'aria-current': k === page ? 'page' : null }, label(k, t)))), h('div', { class: 'fo-sub-menu' }, select('fo-plan-page', 'Cap Plan page', PLAN_PAGES.map(([k, t]) => [k, label(k, t)]), page, (k) => { location.hash = planHref(k); }))]; };
+export const PlanNav = (d, page) => { const label = (k, t) => (k === 'plan' && notMine(d) ? 'Your what-if' : k === 'saved' && d.book.saved.length ? `${t} (${d.book.saved.length})` : t); return [h('nav', { class: 'fo-sub', 'aria-label': 'Cap Plan pages' }, PLAN_PAGES.map(([k, t]) => h('a', { href: planHref(k), 'aria-current': k === page ? 'page' : null }, label(k, t)))), h('div', { class: 'fo-sub-menu' }, select('fo-plan-page', 'Cap Plan page', PLAN_PAGES.map(([k, t]) => [k, label(k, t)]), page, (k) => { location.hash = planHref(k); }))]; };
 
 /** The most the room could be, which is the room itself when it is known. */
 const most = (v) => hi(v) ?? lo(v);
