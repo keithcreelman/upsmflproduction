@@ -44,7 +44,7 @@ export function RoomTable(plan,caption='Your cap before and after'){
  const over=plan.years.find(y=>y.year===plan.season&&y.roomAfter<0);   // no less than this much over: more charges can only add to it
  const most=v=>plan.upTo&&v!==null?atMost(v):money(v),later=()=>h('span',{class:'muted'},'Limit not set'),change=y=>y.roomAfter===null||y.roomBefore===null?null:y.roomAfter-y.roomBefore;
  const table=DataTable({caption,rows:plan.years,columns:[{key:'year',label:'Season',id0:true,render:y=>String(y.year)},
-  {key:'a',label:'Salaries now',num:true,render:y=>money(y.salaryBefore)},{key:'b',label:'Salaries after',num:true,render:y=>money(y.salaryAfter)},{key:'p',label:'Cut penalties',num:true,render:y=>money(y.penalty)},
+  {key:'a',label:'Salaries now',num:true,render:y=>money(y.salaryBefore)},{key:'b',label:'Salaries after',num:true,render:y=>money(y.salaryAfter)},...(plan.years.some(y=>y.penalty!==0)?[{key:'p',label:'Cut penalties',num:true,render:y=>money(y.penalty)}]:[]),
   {key:'c',label:'Room now',num:true,render:(y)=>y.year>plan.season?later():most(y.roomBefore)},{key:'d',label:'Room after',num:true,render:y=>y.year>plan.season?later():h('strong',null,most(y.roomAfter))},
   {key:'e',label:'Change',num:true,render:y=>y.year>plan.season?h('span',{class:'muted'},'–'):change(y)===null?money(null):h('span',null,change(y)>0?'+':'',money(change(y)))}]});
  return over?h('div',null,table,h('p',{class:'fo-warn fo-over'},'This would put you '+moneyExact(-over.roomAfter)+' over the '+usd(CAP)+' limit in '+over.year+'. The limit applies from the Free Agent Auction to the end of the season.')):table;
