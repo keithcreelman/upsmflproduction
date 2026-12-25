@@ -6,6 +6,7 @@ import path from 'node:path';
 import { loadTools, runAxe } from './harness.mjs';
 import { simLeague, simSite } from './sim_league.mjs';
 import { APP } from '../lib/files.mjs';
+import { PACKAGES } from '../../src/components/draft_night/show_model.js';
 import { readPinnedProjection } from '../../scripts/lib/hosted_snapshot.mjs';
 const tools = loadTools(), SHOTS = process.env.UPS_DRAFT_NIGHT_SHOTS, CM = 'commish/value==', OWNER = 'owner/value==';
 const SIZES = [[1920, 1080], [1280, 720], [1440, 900], [3840, 2160], [375, 812], [320, 640]];
@@ -34,15 +35,15 @@ const fit = (page) => page.evaluate(() => {
   const s = document.querySelector('.is-tv .dn-stage'), box = (q) => [...s.querySelectorAll(q)].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()), phone = innerWidth <= 760, out = [], unit = Math.min(innerWidth / 1920, innerHeight / 1080);
   if (document.documentElement.scrollWidth > innerWidth) out.push('the page scrolls sideways');
   for (const e of s.querySelectorAll('.dn-body *, .dn-top *, .dn-notes *, .dn-strip *')) { const r = e.getBoundingClientRect(); if (r.width && !e.closest('.dn-sting') && (r.right > innerWidth + 1 || r.left < -1)) out.push('off the side: ' + e.className + ' ' + e.textContent.slice(0, 30)); if (e.childElementCount === 0 && e.textContent.trim() && parseFloat(getComputedStyle(e).fontSize) < (phone ? 11 : unit * 14.9)) out.push('too small: ' + e.textContent.slice(0, 30)); }
-  for (const e of s.querySelectorAll('.dn-strip span, .dn-strip em, .dn-top *, .dn-l3 *')) if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') out.push('cut off: ' + e.textContent.slice(0, 40));
+  for (const e of s.querySelectorAll('.dn-strip span, .dn-strip em, .dn-top *, .dn-l3 *, .dn-fr-t *')) if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') out.push('cut off: ' + e.textContent.slice(0, 40));
   if (!phone) {
-    const floor = Math.min(...[...box('.dn-strip'), ...box('.dn-tick'), ...box('.dn-l3')].map((r) => r.top)), main = [...box('.dn-main'), ...box('.dn-side'), ...box('.dn-cen'), ...box('.dn-fcard'), ...box('.dn-full')];
+    const floor = Math.min(...[...box('.dn-strip'), ...box('.dn-tick'), ...box('.dn-l3')].map((r) => r.top)), main = [...box('.dn-main'), ...box('.dn-side'), ...box('.dn-cen'), ...box('.dn-fcard'), ...box('.dn-fr-t'), ...box('.dn-fr-art'), ...box('.dn-full')];
     for (const r of main) if (r.bottom > floor + 1) out.push('covers the bottom bars by ' + Math.round((r.bottom - floor) / unit)); for (const r of box('.dn-notes p')) if (r.bottom > floor + 1 || main.some((m) => m.bottom > r.top && m.right > r.left && m.left < r.right)) out.push('a notice covers something');
     const [m] = box('.dn-main'), [d] = box('.dn-side'); if (m && d && m.right > d.left) out.push('the two columns overlap');
   }
   return [...new Set(out)];
 });
-const REAL = [['clock', 'draft-night/watch/1-09/181', 0], ['settled', 'draft-night/watch/1-09/450', 29000], ['player', 'draft-night/watch/1-09/450', 5000], ['facts', 'draft-night/watch/1-09/450', 10000], ['before', 'draft-night/watch', 0], ['recap', 'draft-night/watch/1-12/1440', 47500], ['report', 'draft-night/watch/end', 0], ['franchise', 'draft-night/watch/end', 37000]];
+const REAL = [['clock', 'draft-night/watch/1-09/181', 0], ['settled', 'draft-night/watch/1-09/450', 29000], ['moment', 'draft-night/watch/1-09/450', 2750], ['player', 'draft-night/watch/1-09/450', 7000], ['facts', 'draft-night/watch/1-09/450', 10000], ['before', 'draft-night/watch', 0], ['recap', 'draft-night/watch/1-12/1440', 47500], ['report', 'draft-night/watch/end', 0], ['franchise', 'draft-night/watch/end', 37000]];
 
 for (const [width, height] of SIZES) test(`every screen fits and reads at ${width} by ${height}`, { skip: !tools }, () => site(async ({ open }) => {
   const bad = [];
@@ -64,9 +65,34 @@ test('the longest names in the draft still fit', { skip: !tools }, () => site(as
 test('the pick on air, step by step; the ticker keeps the name until the show has said it; who is up never waits', { skip: !tools }, () => site(async ({ open }) => {
   const D = await open('draft-night/watch/1-09/450'), tick = () => D.page.locator('.dn-tick').innerText(); assert.equal(await D.h1(), 'DRAFT NIGHT2026 ROOKIE DRAFT'); assert.match(await D.text(), /REPLAY/);
   await D.run(1000); assert.equal(await D.phase(), 'pick sting'); assert.doesNotMatch(await tick(), /Cooper/); assert.match(await D.page.locator('.dn-strip .is-now').innerText(), /Blake Bombers[\s\S]*On the clock/); await D.shot('sting_1920');
-  await D.run(1750); assert.equal(await D.phase(), 'pick franchise'); await D.shot('card_1920'); await D.run(1500); assert.equal(await D.phase(), 'pick player'); assert.match(await tick(), /1\.09\s*Real Deal Creel · Omar Cooper Jr\. WR/);
-  await D.run(3000); assert.equal(await D.phase(), 'pick facts'); await D.run(19000); assert.equal(await D.phase(), 'pick settle'); assert.match(await D.text(), /OFFICIAL · CONFIRMED BY MFL · 7:19 PM[\s\S]*New York Jets[\s\S]*Indiana/); assert.match(await D.page.locator('.dn-l3').innerText(), /\$7,000 × 3 years/); await D.run(20000); assert.equal(await D.phase(), 'board'); assert.match(await D.page.locator('.dn-fn').innerText(), /Blake Bombers/);
+  await D.run(1750); assert.equal(await D.phase(), 'pick franchise'); await D.shot('card_1920'); await D.run(3500); assert.equal(await D.phase(), 'pick player'); assert.match(await tick(), /1\.09\s*Real Deal Creel · Omar Cooper Jr\. WR/);
+  await D.run(3500); assert.equal(await D.phase(), 'pick facts'); await D.run(18000); assert.equal(await D.phase(), 'pick settle'); assert.match(await D.text(), /OFFICIAL · CONFIRMED BY MFL · 7:19 PM[\s\S]*New York Jets[\s\S]*Indiana/); assert.match(await D.page.locator('.dn-l3').innerText(), /\$7,000 × 3 years/); await D.run(20000); assert.equal(await D.phase(), 'board'); assert.match(await D.page.locator('.dn-fn').innerText(), /Blake Bombers/);
   const said = await D.said(); assert.ok(said.some((t) => /^Replay\. 1\.09: Real Deal Creel select Omar Cooper Jr\., WR, New York Jets\. Blake Bombers on the clock at 1\.10\.$/.test(t)), said.join(' | ')); assert.equal(said.filter((t) => /1\.09:/.test(t)).length, 1);
+}));
+
+/** What a person sees at this moment: the step, and whether its own picture is really painted, big enough and showing the right words. */
+const seen = (page) => page.evaluate(() => {
+  const s = document.querySelector('.is-tv .dn-stage'), part = s.dataset.phase === 'pick' ? s.dataset.part : s.dataset.phase, want = { sting: ['.dn-sting b', /The pick is in/i], franchise: ['.dn-fr-t .dn-h', /^Real Deal Creel$/i], player: ['.is-player .dn-h', /Omar Cooper Jr\./i], facts: ['.dn-vf', /New York Jets[\s\S]*Indiana[\s\S]*Rookie contract/i], settle: ['.dn-l3', /1\.09[\s\S]*Omar Cooper Jr\.[\s\S]*3 years/i], board: ['.dn-fn', /Blake Bombers/i] }[part];
+  const e = want && s.querySelector(want[0]), r = e?.getBoundingClientRect(); let clear = !!e; for (let n = e; n && n !== s; n = n.parentElement) { const c = getComputedStyle(n); if (Number(c.opacity) < 1 || c.visibility !== 'visible' || c.display === 'none') clear = false; }
+  const at = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { part, ok: clear && want[1].test(e.innerText || e.textContent) && r.width > 200 && r.height > 40 && (e.contains(at) || at?.contains(e)) };
+});
+for (const [pkg, button] of [['standard', null], ['compact', /^Compact/]]) test(`${pkg}: the pick is in, the franchise, the player, the facts and the settled card are each on screen for their full time`, { skip: !tools }, () => site(async ({ open, L }) => {
+  const D = await open('draft-night'); if (button) await D.page.getByRole('button', { name: button }).click(); await D.page.clock.pauseAt(L.now + 60000); await D.to('draft-night/watch/1-09/420'); await D.stage.waitFor(); assert.equal(await D.phase(), 'board');
+  const log = []; let t = 0; while (log.length < 2 || log.at(-1)[0] !== 'board') { assert.ok(t < 60000, 'the show ends'); await D.page.clock.runFor(100); t += 100; const before = await seen(D.page); if (!before.ok) await D.settleMotion(); const now = before.ok ? before : await seen(D.page); assert.ok(now.ok || (now.part === 'board' && log.length < 2), `${now.part} is painted at ${t}`); if (log.at(-1)?.[0] !== now.part) log.push([now.part, 0]); log.at(-1)[1] += 100; }
+  const from = log.findIndex(([part]) => part === 'sting'); assert.ok(from >= 0, 'the pick is announced'); assert.deepEqual(log.slice(from, from + 5), PACKAGES[pkg].map(([part, ms]) => [part, ms]), 'every step, in order, for its whole time'); assert.equal(log[from + 5][0], 'board'); assert.ok(PACKAGES[pkg].every(([, ms]) => ms >= 1500));
+}));
+
+test('the franchise’s moment: its own artwork, large, and the same frame for everyone; letters when the artwork isn’t there', { skip: !tools }, () => site(async ({ open }) => {
+  const D = await open('draft-night'), P = D.page, box = (q) => P.locator('.is-tv ' + q).boundingBox(); let broken = false;
+  await P.route('**/identity/*.svg', (route) => (broken ? route.fulfill({ status: 404 }) : route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1000"><rect width="1500" height="1000" fill="teal"/></svg>' })));
+  const show = async (id) => { await D.to('draft-night'); await D.to('draft-night/watch/' + id); await P.keyboard.press('ArrowRight'); await D.run(1500); await D.settleMotion(); assert.equal(await D.phase(), 'pick franchise'); };
+  await show('1-09'); assert.equal(await P.locator('.dn-fr-art').innerText(), 'RDC'); assert.ok((await box('.dn-fr-art .dn-mono')).height >= 500, 'large letters'); const frame = () => P.locator('.dn-fr-band').evaluate((e) => { const c = getComputedStyle(e); return [c.borderTopColor, c.backgroundColor, c.height]; }), first = await frame(); await D.shot('moment_letters_1920');
+  await show('1-08'); assert.deepEqual(await frame(), first, 'one frame for all twelve'); assert.match(await P.locator('.dn-fr-t').innerText(), /CBP/);
+  for (const at of ['1-01', '1-02', '1-03', '1-04', '1-05', '1-09', '1-10', '2-12', '3-10', '3-11', '4-01', '4-09']) { await show(at); assert.deepEqual(await fit(P), [], at); const clear = await P.evaluate(() => { const k = document.querySelector('.is-tv .dn-fr-t .dn-k').getBoundingClientRect(), s = document.querySelector('.is-tv .dn-fr-t .dn-fr-s').getBoundingClientRect(), b = document.querySelector('.is-tv .dn-fr-band').getBoundingClientRect(), rise = innerWidth * Math.tan(Math.PI / 30), edge = (x) => rise * (1 - x / innerWidth); return k.top > b.top + edge(k.left) + 12 && s.bottom < b.bottom - rise + edge(s.right) - 12; }); assert.ok(clear, at + ': the words stay inside the band'); }
+  const load = async (src) => { await P.addInitScript((x) => { window.__UPS_IDENTITY__ = { version: 1, franchises: { '0008': { primary: { dark: x }, src: x } } }; }, src); await P.reload(); await P.waitForFunction(() => window.__upsReady); await D.run(300); };
+  await load('./identity/0008-a.svg'); await show('1-09'); await P.locator('.dn-fr-art img').waitFor(); const art = await P.locator('.dn-fr-art img').evaluate((i) => { const r = i.getBoundingClientRect(), k = Math.min(r.width / i.naturalWidth, r.height / i.naturalHeight), c = getComputedStyle(i); return { w: i.naturalWidth * k, h: i.naturalHeight * k, filter: c.filter, mask: c.maskImage, opacity: c.opacity }; });
+  assert.ok(art.w * art.h >= 1920 * 1080 * 0.2, 'at least a fifth of the screen: ' + JSON.stringify(art)); assert.deepEqual([art.filter, art.mask, art.opacity], ['none', 'none', '1'], 'never recolored or masked');
+  broken = true; await load('./identity/0008-b.svg'); await show('1-09'); await P.locator('.dn-fr-art .u-init').waitFor(); assert.equal(await P.locator('.dn-fr-art').innerText(), 'RDC');
 }));
 
 test('keyboard and screen reader: space, arrows, Tab, a visible ring, and no commissioner control on the TV', { skip: !tools }, () => site(async ({ open }) => {
@@ -80,7 +106,7 @@ test('keyboard and screen reader: space, arrows, Tab, a visible ring, and no com
 
 test('less motion: nothing on the show moves', { skip: !tools }, () => site(async ({ open }) => {
   const D = await open('draft-night/watch/1-09/450'); await D.page.evaluate(() => { window.__moves = 0; new MutationObserver(() => { window.__moves += document.getAnimations().filter((a) => a.effect.getComputedTiming().activeDuration > 1).length; }).observe(document.querySelector('.dn-stage'), { subtree: true, childList: true }); });
-  for (const ms of [1000, 1500, 1500, 3000, 19000]) { await D.run(ms); await D.page.evaluate(() => new Promise((r) => queueMicrotask(r))); } assert.equal(await D.page.evaluate(() => window.__moves), 0); assert.equal(await D.phase(), 'pick settle');
+  for (const ms of [1000, 1500, 3500, 3500, 18500]) { await D.run(ms); await D.page.evaluate(() => new Promise((r) => queueMicrotask(r))); } assert.equal(await D.page.evaluate(() => window.__moves), 0); assert.equal(await D.phase(), 'pick settle');
 }, { reducedMotion: 'reduce' }));
 
 test('the commissioner’s pages are closed to everyone else, by address too, and close with the sign-in', { skip: !tools }, () => site(async ({ open }) => {
