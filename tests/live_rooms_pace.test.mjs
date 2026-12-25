@@ -183,10 +183,16 @@ test("nothing anyone can see moves when an owner presses: the same looks at the 
     (x) => press(x, "0003", { kind: "bid", player: x.p1, amount: 30000 }), (x) => press(x, "0003", { kind: "bid", player: x.p1, amount: 45000 }, "never"), (x) => press(x, "0002", { kind: "bid", player: x.p2, amount: 299000 }), (x) => press(x, "0004", { kind: "bid", player: x.p2, amount: 7000 }, "never"),
     async (x) => { const id = `twin-${String(n).padStart(6, "0")}`, r = await x.w.rooms("POST", `requests/${id}/check`, { as: "0004", cache: x.cache, body: {} }); await x.w.rooms("GET", "faa/mine", { as: "0004", cache: x.cache }); return r.body.request || { step: "nothing to check" }; }, (x) => press(x, "0008", { kind: "nominate", player: x.p3, amount: 1500 }), ];
   const look = async (x) => { const from = x.w.mfl.truth.reads.length, r = await x.w.rooms("GET", "faa/board", { cache: x.cache }); x.seen.push(JSON.stringify(r)); x.seen.push(JSON.stringify([...x.cache.kept])); x.seen.push(x.w.mfl.truth.reads.slice(from).join()); for (const table of ["room_board", "room_reader", "room_events"]) x.seen.push(JSON.stringify(x.w.db.raw.prepare(`SELECT * FROM ${table}`).all())); };
-  const words = [];
+  const words = []; await press(pressed, "0002", { kind: "bid", player: pressed.p2, amount: 299000 });   // the first press comes before anybody has looked
   for (let i = 0; i < 90; i++) for (const x of [quietly, pressed]) { await look(x); x.w.go(3000); if (x === pressed && i % 5 === 2) words.push((await steps[(i - 2) / 5 % steps.length](x)).step); x.w.go(1000); }
   t.ok(words.includes("confirmed") && words.includes("refused") && words.includes("not_confirmed"), words.join()); t.equal(quietly.seen.length, pressed.seen.length); quietly.seen.forEach((v, i) => t.equal(pressed.seen[i], v));
   t.ok(new Set(quietly.seen.filter((_, i) => i % 6 === 0).map((v) => JSON.parse(v).body.mflReadAt)).size > 10, "and it did go on being read");
+});
+test("a nomination a request saw, and the commissioner then took back: once it is off the shared board, the next request goes through", async () => {
+  const w = world(), [p1, p2, p3] = w.mfl.league.pool.faa, ask = (as, id, player) => w.rooms("POST", "faa/requests", { as, body: { id, kind: "nominate", player, amount: 1000 } }).then((r) => r.body.request), version = async () => (await w.rooms("GET", "faa/board")).body;
+  w.mfl.nominate("0001", p1, 1000); await version(); t.equal((await ask("0003", "taken-00001", p2)).step, "confirmed"); const at = w.clock.at; w.go(READ_EVERY.day); t.ok((await version()).board.records.some((r) => r[3] === p2)); w.go(1000);
+  w.mfl.truth.log.splice(w.mfl.truth.log.findIndex((x) => x.transaction.startsWith(p2)), 1); w.mfl.dropLot(p2); t.equal((await ask("0004", "taken-00002", p3)).code, "not_checked", "still on the board"); while ((await version()).board.records.some((r) => r[3] === p2)) w.go(READ_EVERY.day);
+  t.ok(w.clock.at - at < 5 * MIN); t.equal((await ask("0004", "taken-00003", p3)).step, "confirmed");
 });
 test("another owner's press doesn't move this owner's receipt, and a list behind what a request has just seen is not acted on", async () => {
   const w = world(), [p1, p2] = w.mfl.league.pool.faa, ask = (as, id, body) => w.rooms("POST", "faa/requests", { as, body: { id, ...body } }).then((r) => r.body.request), receipt = async () => (await w.rooms("GET", "requests/mine-000001", { as: "0003" })).body.request;

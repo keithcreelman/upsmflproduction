@@ -38,11 +38,12 @@ export const dropAdd = (db, season, team, player, status, years) => {
  * The worker's own daily copies of MFL's rosters, one a day, as its nightly job stores them. contracts: player → [team, contract status, years left, that season included].
  * days: which mornings there is a copy for. The first after the 2026 season is January 5, 2027.
  */
-export function copiesOf(contracts = {}, { days = ["2027-01-05"], season = "2026", teams = TEAMS } = {}) {
+export function copiesOf(contracts = {}, { days = ["2027-01-05"], season = "2026", teams = TEAMS, league = LEAGUE, empty = null } = {}) {
   const franchise = teams.map((id, i) => ({ id, player: [{ id: String(99001 + i), status: "ROSTER", salary: "1000", contractStatus: "Vet-FAA", contractYear: "1" }] }));
   for (const [id, [team, status, years]] of Object.entries(contracts)) franchise.find((f) => f.id === team).player.push({ id, status: "ROSTER", salary: "1000", contractStatus: status, contractYear: years === null ? "" : String(years) });
+  for (const f of franchise) if (f.id === empty) f.player = [];
   const asked = [], text = JSON.stringify({ version: "1.0", rosters: { franchise } });
-  return { asked, get: async (key) => { asked.push(key); return days.some((day) => key === `snapshots/${day}/rosters.json`) ? { text: async () => text, customMetadata: { season, mfl_league_id: LEAGUE } } : null; } };
+  return { asked, get: async (key) => { asked.push(key); return days.some((day) => key === `snapshots/${day}/rosters.json`) ? { text: async () => text, customMetadata: { season, mfl_league_id: league } } : null; } };
 }
 /**
  * w: {db, now: () => ms, mfl (a made-up MFL) or read(season, type, params), season, level, send, ownPage}

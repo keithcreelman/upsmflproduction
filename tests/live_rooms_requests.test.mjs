@@ -4,6 +4,7 @@ import { t, test, run } from "./fixtures/mini_test.mjs";
 import { madeUpMfl, madeUpLeague } from "./fixtures/made_up_mfl.mjs";
 import { database, roomsWith, switchOn, poolAdd, dropAdd, copiesOf, ET, CALENDAR_2027, LEAGUE, TEAMS as TWELVE } from "./fixtures/live_rooms_kit.mjs";
 import { STOPPED_MS, NOT_MADE } from "../worker/src/live_rooms/requests.js";
+import { mostFor, standing } from "../worker/src/live_rooms/money.js";
 import { firstMorningAfter } from "../worker/src/live_rooms/entering.js";
 console.warn = () => {};
 const SEC = 1000, READ = 20 * SEC, MIN = 60 * SEC, HOUR = 60 * MIN, AT = { faa: ET("2027-07-31T12:01"), era: ET("2027-05-31T06:01"), draft: ET("2027-05-30T12:01") };
@@ -51,7 +52,7 @@ test("the commissioner bids too: while an auction is open, not even how many of 
   // its own is in its own list, and not in the count
   w.mfl.next("never"); await w.nominate("0008", p2); w.go(NOT_MADE.after); const own = await w.mine("0008"); t.equal(own.waiting.length, 1); t.deepEqual(own.commissioner, before.c);
   const e = world("era"); await e.rooms("GET", "era/board"); e.mfl.next("never"); await e.nominate("0003", league(e).era[0]); e.go(NOT_MADE.after); t.equal((await e.mine("0008")).commissioner.notConfirmedCount, null);
-  const f = world("draft"); await f.rooms("GET", "draft/board"); const up2 = f.mfl.truth.slots[0]; t.notEqual(up2.team, "0008"); f.mfl.next("never"); const stuck = await f.pick(up2.team, "1.01", byPos(f, "draft", ["WR"])[0]); t.equal(stuck.step, "not_confirmed"); f.go(NOT_MADE.after); t.deepEqual((await f.mine("0008")).commissioner, { problems: [], notConfirmedCount: 1, notConfirmed: null });
+  const f = world("draft"); await f.rooms("GET", "draft/board"); const up2 = f.mfl.truth.slots[0]; t.notEqual(up2.team, "0008"); f.mfl.next("never"); const stuck = await f.pick(up2.team, "1.01", byPos(f, "draft", ["WR"])[0]); t.equal(stuck.step, "not_confirmed"); t.equal((await f.mine("0008")).commissioner.notConfirmedCount, 0, "not in the moment it happens"); f.go(NOT_MADE.after); t.deepEqual((await f.mine("0008")).commissioner, { problems: [], notConfirmedCount: 1, notConfirmed: null });
   t.equal("commissioner" in (await w.mine("0003")), false); t.equal((await w.mine("0001")).waiting.length <= 1, true); t.equal((await w.mine("0002")).waiting.length, 0);
 });
 test("the commissioner: the detail comes when the room has closed, and not before; an amount or a maximum never does", async () => {
@@ -161,11 +162,11 @@ test("cut, then nominate or bid: when a record is missing or can't be read, only
   for (const [name, x, want] of [
     ["no copy, in the pool, blank", { copies: null, cut: blank, pooled: true }, "allowed"], ["no copy, not in the pool, blank", { copies: null, cut: blank }, "ask"], ["no copy, the pool can't be read", { copies: null, cut: blank, pooled: true, broken: POOL_DOWN }, "ask"],
     ["the copy can't be read, in the pool", { copies: down, cut: blank, pooled: true }, "allowed"], ["the copy can't be read, not in the pool", { copies: down, cut: ["Veteran", 2] }, "ask"], ["restructured down to nothing before the cut", { had: ["0003", "Vet-FAA", 2], cut: ["Vet-FAA", 0] }, "blocked"], ["years left, and the cut says Tag", { had: ["0003", "Vet-FAA", 2], cut: ["Tag", 1] }, "blocked"], ["the copy never answers", { copies: { get: () => new Promise(() => {}) }, cut: ["Tag", 1], wait: 20 }, "ask"],
-    ["blank in the copy too", { had: ["0003", "", null], cut: ["Vet-FAA", 1] }, "ask"], ["no years in the copy", { had: ["0003", "Vet-FAA", 0], cut: ["Vet-FAA", 1] }, "ask"],
+    ["blank in the copy too", { had: ["0003", "", null], cut: ["Vet-FAA", 1] }, "ask"], ["blank in the copy, and the cut says Tag", { had: ["0003", "", null], cut: ["Tag", 1] }, "ask"], ["blank in the copy and at the cut", { had: ["0003", "", null], cut: blank }, "ask"], ["no years in the copy", { had: ["0003", "Vet-FAA", 0], cut: ["Vet-FAA", 1] }, "ask"],
     ["under contract, the pool can't be read", { had: ["0003", "Vet-FAA", 2], cut: ["Vet-FAA", 1], broken: POOL_DOWN }, "blocked"], ["extended, the pool can't be read", { had: one, cut: ["Vet-Ext1", 1], broken: POOL_DOWN }, "ask"],
     ["the last year ended, and a new contract nobody can explain", { had: one, cut: ["Vet-MYM", 2] }, "ask"], ["the last year ended, and the cut has no contract on record", { had: one, cut: [null, null] }, "ask"], ["an expired veteran MFL blanked", { had: ["0003", "Vet-FAA", 1], cut: blank }, "allowed"],
     ["another team had him, under contract, and traded him", { had: ["0007", "Vet-FAA", 2], cut: ["Vet-FAA", 1] }, "blocked"], ["another team's expired rookie, traded and extended", { had: ["0007", "Rookie-Draft", 1], cut: ["Vet-Ext2", 2] }, "allowed"],
-    ["last season's copy, but for another season", { copies: (() => copiesOf({}, { season: "2027" }))(), cut: ["Tag", 1] }, "ask"], ["a copy with a team missing", { copies: copiesOf({}, { teams: TWELVE.slice(1) }), cut: ["Veteran", 2] }, "ask"],
+    ["last season's copy, but for another season", { copies: (() => copiesOf({}, { season: "2027" }))(), cut: ["Tag", 1] }, "ask"], ["a copy with nobody on one team", { copies: copiesOf({}, { empty: "0009" }), cut: ["Veteran", 2] }, "ask"], ["a copy from another league", { copies: copiesOf({}, { league: "11111" }), cut: ["Veteran", 2] }, "ask"], ["a copy with a team missing", { copies: copiesOf({}, { teams: TWELVE.slice(1) }), cut: ["Veteran", 2] }, "ask"],
   ]) t.equal(await rebid(x), want, name);
 });
 test("a player signed during the offseason and then cut is still refused: drafted in May and cut in July, or won in the expired rookie auction (for the commissioner to rule on)", async () => {
@@ -183,6 +184,13 @@ test("a cut in January is in MFL's old league year: that log and that year's rec
     for (const [team, at] of [["0003", "2026-10-15T17:00:00Z"], ["0007", "2027-01-15T17:00:00Z"]]) { const b = start(0); logged(b.w, team, b.p, at); t.equal((await b.w.go2()).step, "confirmed", "during the season, or by another team"); }
     for (const bad of [() => { throw new Error("no answer"); }, () => ({ error: { $t: "no" } }), () => ({ transactions: {} }), () => new Promise(() => {})]) { const { w } = start(0), r = await w.go2(w.again({ mflWaitMs: 20, read: async (s, type, q) => (s === "2026" ? bad() : w.mfl.read(type, q, s)) })); t.equal(r.code, "not_checked"); t.equal(w.mfl.truth.arrivals.length, 0); }
     const d = start(0); d.w.db.raw.exec("DROP TABLE ups_drop_events"); t.equal((await d.w.go2()).code, "not_checked"); t.equal(d.w.mfl.truth.arrivals.length, 0);
+  }
+});
+test("cut twice: every one of the team's cuts has to be fine, in whichever order they are read", async () => {
+  for (const jan of [0, 1]) for (const [second, want] of [[["Vet-FAA", 1], "own_cut_unknown"], [["Tag", 1], "confirmed"]]) {
+    const w = world(), p = league(w).faa[0], cuts = [["2026", "2027-01-15T17:00:00Z", ["Vet-FAA", 1]], ["2027", "2027-06-10T17:00:00Z", second]]; w.db.copies = copiesOf({ [p]: ["0003", "Vet-FAA", 1] }); if (jan) cuts.reverse();
+    for (const [season, at, had] of cuts) { dropAdd(w.db, season, "0003", p, ...had); w.db.raw.prepare("UPDATE ups_drop_events SET dropped_at_unix=?, ledger_key=? WHERE season=?").run(Date.parse(at) / 1000, season, season); }
+    const r = await w.nominate("0003", p); t.equal(r.code || r.step, want);
   }
 });
 test("the copy is the first after the season's last game, a day or more later if that one is missing, never an earlier one, read once and only for a player the team cut", async () => {
@@ -215,6 +223,9 @@ test("a legal lineup has to stay possible counting everyone it leads: 30 players
   // the same place for a quarterback is fine, and so is a fifth receiver once a quarterback is among the four
   const b = await set((wr) => wr.slice(0, 4)); b.w.mfl.nominate("0001", b.qb[0], 1000); b.w.go(1000); t.equal((await b.w.bid("0003", b.qb[0], 4000)).step, "confirmed"); const c = await set((wr, qb) => [...wr.slice(0, 3), qb[1]]); t.equal((await c.w.bid("0003", c.wr[5], 4000)).step, "confirmed");
   c.w.go(MIN); t.equal((await c.w.bid("0003", c.qb[1], 6000)).step, "confirmed", "a raise on one of them adds nobody");
+  // 34 players and one receiver it leads on: 35, with one receiver too few. Raising on him doesn't make him two
+  const roster = [["QB", 2], ["RB", 8], ["TE", 4], ["PK", 1], ["PN", 1], ["DL", 6], ["LB", 6], ["DB", 6]].flatMap(([pos, n]) => Array(n).fill({ pos, status: "ROSTER", salary: 1000 })), on = (more) => mostFor(standing({ roster: [...roster, ...more], adjustments: 0, leading: [{ holds: 2000, pos: "WR" }] }), { pos: "WR", current: 2000, leads: true, rosterLimit: 35 }).code;
+  t.equal(roster.length, 34); t.equal(on([]), "spots_needed"); t.equal(mostFor(standing({ roster: [...roster.slice(0, 33), { pos: "WR", status: "ROSTER", salary: 1000 }], adjustments: 0, leading: [{ holds: 2000, pos: "WR" }] }), { pos: "WR", current: 2000, leads: true, rosterLimit: 35 }).code, null);
 });
 test("any part that can't be read is a refusal, and nothing is sent", async () => {
   for (const type of ["transactions", "league", "rosters", "salaryAdjustments", "players"]) for (const how of ["throws", "empty"]) {
