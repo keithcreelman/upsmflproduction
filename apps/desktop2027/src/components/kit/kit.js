@@ -72,7 +72,7 @@ export function openAction({ title, review, confirm, run, opener }) {
     const known = OUTCOMES[r && r.outcome] || OUTCOMES.not_confirmed, o = r && r.title ? { kind: known.kind, title: r.title } : known;   // title: a practice step says so
     if (!r?.title && OUTCOMES[r?.outcome] !== OUTCOMES.sending_off) tellOutcome({ title, outcome: OUTCOMES[r?.outcome] ? r.outcome : 'not_confirmed', message: r?.message ?? null, lines: r?.lines ?? [], at: Date.now() });   // a practice step and a send that is off sent nothing
     dlg.setBusy(false);
-    body.replaceChildren(StatePanel({ kind: o.kind, title: o.title, body: (r && r.message) || null }), ...((r && r.lines) || []).map((t) => h('p', null, t)));
+    body.replaceChildren(StatePanel({ kind: o.kind, title: o.title, body: (r && r.message) || null }), ...((r && r.lines) || []).map((t) => h('p', null, t)), ...(r?.more ? [r.more] : []));
     buttons.forEach((b, i) => { if (i === 0) { b.disabled = false; b.textContent = 'Close'; b.focus(); } else b.remove(); });
     releaseAnnouncement('action'); announce('action', o.title);
   } }] });

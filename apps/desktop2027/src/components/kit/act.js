@@ -12,6 +12,7 @@ import { setLeagueAnswers } from '../../data/league_answers.js';
 import { setWhose, whoseChanged } from '../../core/whose.js';
 import { capRoom } from '../../data/cap_room.js';
 import { moneyExact, timeLabel } from '../../format/index.js';
+import { HAS_TERMS, changedTerms } from './terms_changed.js';
 
 let live = null, reread = null;
 /** l: the page's live session. again: reads the league again and redraws the pages; asked after every send. */
@@ -64,7 +65,7 @@ export async function startAction({ id, args = {}, opener, estimate = null }) {
   if (!plan.ok && estimate && (plan.early || (/^This can’t be done here yet/.test(plan.why) && !canSend()))) return openAction({ title: estimate.title, opener, confirm: estimate.confirm, run: async () => (canSend() ? { outcome: 'refused', message: plan.why } : { outcome: 'sending_off' }),
     review: [h('ul', { class: 'kit-lines' }, estimate.lines.map((t) => h('li', null, t))), plan.early ? h('p', null, h('strong', null, plan.why)) : null, h('p', { class: 'muted' }, (estimate.source || 'Worked out here from MFL’s contract.') + ' The league checks it again before anything is sent.' + (canSend() ? '' : ' Sending is switched off in this version.'))].filter(Boolean) });
   if (!plan.ok) return openDialog({ title: 'This can’t be done now', returnFocus: opener, body: h('p', null, plan.why), actions: [{ label: 'Close', reason: 'cancel' }] });
-  return openAction({ title: plan.title, opener, confirm: plan.confirm, run: () => sendAndReport(plan),
+  return openAction({ title: plan.title, opener, confirm: plan.confirm, run: () => sendAndReport(plan, HAS_TERMS.includes(id) ? () => changedTerms(plan, () => live.actions.prepare(id, args), () => startAction({ id, args, opener, estimate })) : null),
     review: [h('ul', { class: 'kit-lines' }, plan.lines.map((t) => h('li', null, t))), canSend() ? null : h('p', { class: 'muted' }, 'Sending is switched off in this version, so the last step changes nothing.')].filter(Boolean) });
 }
 
@@ -83,8 +84,9 @@ export function changes(before, after) {
   return [...(before.room === after.room ? [] : [`Cap room: ${amount(before.room)} before, ${amount(after.room)} now.`]),
     ...STATUS.flatMap(([, name], i) => (before.counts[i] === after.counts[i] ? [] : [`${name}: ${before.counts[i]} before, ${after.counts[i]} now.`]))];
 }
-async function sendAndReport(plan) {
+async function sendAndReport(plan, terms = null) {
   const fid = session().fid, before = standingOf(LEAGUE, fid), r = await live.actions.send(plan);
+  if (r.outcome === 'refused' && terms) { const more = await terms(); return more ? { ...r, more } : r; }
   if (r.outcome !== 'confirmed' && r.outcome !== 'not_confirmed') return r;
   const read = reread ? await reread().catch(() => null) : null;   // the pages behind the receipt redraw from this same read
   const fresh = read && (read.state === 'ready' || read.state === 'partly'), at = timeLabel(Date.now());
