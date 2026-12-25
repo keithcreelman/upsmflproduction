@@ -51,7 +51,8 @@ const PANELS = {
 function Side(player, state, most) {
   if (!state.slot || !player.facts.has(state.slot, player.view, player.feature)) return null;
   const [title, rows, note] = PANELS[state.slot](player.facts, player.view, most, player.feature), name = SLOTS.find(([id]) => id === state.slot)[1];
-  return h('aside', { class: 'dn-side', 'aria-label': 'Draft context' }, h('div', { class: 'dn-ctx is-' + state.slot }, h('div', { class: 'dn-ctx-h' }, Label(state.slot === 'feature' ? 'Editorial' : 'Draft context', true),
+  const coverage = state.slot === 'feature';   // coverage never looks like a fact, and neither looks like an official pick
+  return h('aside', { class: 'dn-side', 'aria-label': coverage ? 'Editorial coverage' : 'Draft context' }, h('div', { class: 'dn-ctx is-' + state.slot }, h('div', { class: 'dn-ctx-h' }, coverage ? h('b', { class: 'dn-ed-tag' }, 'Editorial') : Label('Draft context', true),
     state.slotCount > 1 ? h('span', { class: 'dn-dots', role: 'img', 'aria-label': `${name}, ${state.slotAt + 1} of ${state.slotCount}` }, Array.from({ length: state.slotCount }, (_, i) => h('i', { class: i === state.slotAt ? 'is-on' : null }))) : null),
   h('h2', null, title), rows, h('p', { class: 'dn-src' }, note)));
 }
@@ -92,7 +93,7 @@ const BEATS = {
   journey: ({ facts: f, view: v }, p) => { const j = f.journey(v, p.label), night = v.official[0] ? dayOf(v.official[0].at) : null, last = j.steps.length - 1; return h('section', { class: 'dn-full is-way', 'aria-label': 'How the pick got here' }, Label(`How pick ${p.label} got here`), h('div', { class: 'dn-h1' }, `${plural(j.trades, 'trade')} brought it to ${p.name}`),
     h('ol', { class: 'dn-way' + (last > 4 ? ' is-long' : '') }, j.steps.map((s, i) => h('li', { class: i === last ? 'is-last' : null }, Mono(s.id, s.name, 'is-step'), h('strong', null, s.name), h('span', null, s.at === null ? 'Had it first' : dayOf(s.at) === night ? 'Draft night, ' + clockAt(s.at) : 'Traded ' + dayOf(s.at))))), h('p', { class: 'dn-src' }, `From the league’s trade record. Team names of the ${v.year} season.`)); },
   trend: ({ facts: f, view: v }, p) => { const t = f.positionTrend(v, p.label); return Beat('The position so far', Headshot(p.player), Label(t.group + ' so far'), h('div', { class: 'dn-h1' }, `${t.rows[0].count} of the first ${t.n} picks`),
-    h('div', { class: 'dn-vf is-run' }, t.rows.map((r, i) => h('div', { class: i ? null : 'is-now' }, h('b', null, r.year), h('span', { class: 'dn-sq', role: 'img', 'aria-label': `${r.count} of ${t.n}` }, r.marks.map((m) => h('i', { class: m ? 'is-on' : m === null ? 'is-out' : null }))), h('b', null, r.count)))), h('p', { class: 'dn-src' }, `The first ${t.n} picks of each rookie draft, in order.` + (t.unknown ? ` ${plural(t.unknown, 'pick')} in ${v.year} with no position on record.` : ''))); },
+    h('div', { class: 'dn-vf is-run' }, t.rows.map((r, i) => h('div', { class: i ? null : 'is-now' }, h('b', null, r.year), h('span', { class: 'dn-sq', role: 'img', 'aria-label': `${r.count} of ${t.n}` }, r.marks.map((m) => h('i', { class: m ? 'is-on' : m === null ? 'is-out' : null }))), h('b', null, r.count)))), h('p', { class: 'dn-src' }, `The first ${t.n} picks of each rookie draft, in order.` + (t.unknown ? ` ${plural(t.unknown, 'pick')} in ${v.year} ${t.held ? 'under review or ' : ''}with no position on record.` : ''))); },
 };
 function FactsCard({ facts: f }, p) {
   const x = p.player, c = p.contract, rows = [['NFL draft', x.nflDraft ? drafted(x, true) + ' · ' + nfl(x) : null], ['NFL team', x.nflDraft ? null : nfl(x)], ['College', x.college], ['Position', POSITION[x.pos] ?? x.pos], ['Height · weight', x.height || x.weight ? size(x, ' lb') : null], ['How the pick came', p.came], ['Rookie contract', `${moneyExact(c.salary)} a year, ${c.from}–${c.to}`]];
@@ -164,7 +165,7 @@ export function createStage({ ids, monitor = false, tools = null } = {}) {
     if (key === was) return node;
     if (!monitor) for (const s of [v.current, ...v.next.slice(0, 3)]) if (s && !ready.has(s.holder)) ready.set(s.holder, mark(s.holder, f.teamName(s.holder)));
     const pickNow = state.phase + (state.label ?? '') + (state.part ?? '') + (state.round ?? ''), moved = pickNow !== wasPick; was = key; wasPick = pickNow;
-    year.textContent = v.year + ' Rookie Draft'; bug.textContent = state.phase === 'end' && v.kind !== 'rehearsal' ? 'Final · ' + BUGS[v.kind].toLowerCase() : BUGS[v.kind]; bug.className = 'dn-bug is-' + v.kind;
+    year.textContent = v.year + ' Rookie Draft'; bug.textContent = state.phase === 'end' && v.kind !== 'rehearsal' && !v.held.size ? 'Final · ' + BUGS[v.kind].toLowerCase() : BUGS[v.kind]; bug.className = 'dn-bug is-' + v.kind;
     const shown = state.phase === 'pick' ? v.slots.find((s) => s.label === state.label) : v.current;
     track.replaceChildren(...(state.phase === 'end' ? [v.kind === 'rehearsal' ? 'Practice report' : 'Official report'] : shown ? ['Round ', h('b', null, shown.round), ' · Pick ', h('b', null, shown.pick), ' · ', h('b', null, shown.index + 1), ' of ' + v.total] : [v.total + ' picks']));
     if (v.current && (state.paused || state.phase !== 'board')) track.append(h('span', { class: 'dn-nowup' }, `On the clock: ${v.current.label} ${f.teamName(v.current.holder)}`));

@@ -28,7 +28,8 @@ export function createShow({ pkg = 'standard', mode = 'auto', slots = {} } = {})
   const rest = (now) => { s.air = null; s.rotation = 0; s.slotSince = now; s.page = 0; };
   const start = (label, now, name, again = false) => { s.air = { type: 'pick', label, parts: partsOf(name, PACKAGES[name].beats ? beatsOf(label, PACKAGES[name].beats) : []), part: 0, since: now, again }; };
   const markShown = (labels) => { for (const l of labels) if (!s.shown.includes(l)) s.shown.push(l); };
-  const roundOver = (round) => view.slots.filter((x) => x.round === round).every((x) => x.playerId !== null);
+  /** Every pick of the round official: one that is under review, or that MFL hasn't confirmed, keeps the round open. */
+  const roundOver = (round) => view.slots.filter((x) => x.round === round).every((x) => view.official.some((p) => p.label === x.label));
   /** What comes after the thing on the air. */
   function after(now, { recap = true } = {}) {
     const last = s.air; if (last?.type === 'pick') markShown([last.label]); if (last?.type === 'group') markShown(last.labels);

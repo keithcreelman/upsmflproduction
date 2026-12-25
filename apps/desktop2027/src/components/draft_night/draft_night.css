@@ -80,7 +80,8 @@
 
 /* draft context */
 .dn-ctx { background: var(--dn-panel); border: calc(var(--dn-u) * 1) solid var(--dn-rule); border-top: calc(var(--dn-u) * 5) solid var(--ups-color-border-control); padding: calc(var(--dn-u) * 22) calc(var(--dn-u) * 26) calc(var(--dn-u) * 24); }
-.dn-ctx.is-feature { border-style: dashed; }
+.dn-ctx.is-feature { border: calc(var(--dn-u) * 2) dashed var(--ups-color-border-control); background: none; }
+.dn-ed-tag { font-size: var(--dn-f24); line-height: 1; }
 .dn-ctx-h { display: flex; align-items: center; justify-content: space-between; }
 .dn-dots { display: flex; gap: calc(var(--dn-u) * 8); }
 .dn-dots i { width: calc(var(--dn-u) * 12); height: calc(var(--dn-u) * 12); border-radius: var(--ups-radius-dot); background: var(--dn-rule); }
@@ -220,7 +221,7 @@
 .is-report .dn-rt li span { margin-top: calc(var(--dn-u) * 4); }
 .is-report .dn-rt li { padding: calc(var(--dn-u) * 14) calc(var(--dn-u) * 14) calc(var(--dn-u) * 16); }
 .dn-stage .dn-ed { margin-top: calc(var(--dn-u) * 16); padding: calc(var(--dn-u) * 12) calc(var(--dn-u) * 20); }
-.dn-ed b { font-family: var(--ups-font-display); font-weight: var(--ups-weight-bold); letter-spacing: calc(1em * .12); text-transform: uppercase; color: var(--dn-ink); background: var(--dn-quiet); padding: calc(var(--dn-u) * 6) calc(var(--dn-u) * 10); border-radius: var(--ups-radius-control); }
+:is(.dn-ed b, .dn-ed-tag) { font-family: var(--ups-font-display); font-weight: var(--ups-weight-bold); letter-spacing: calc(1em * .12); text-transform: uppercase; color: var(--dn-ink); background: var(--dn-quiet); padding: calc(var(--dn-u) * 6) calc(var(--dn-u) * 10); border-radius: var(--ups-radius-control); }
 .dn-stage[data-phase="end"] .dn-strip { display: none; }
 
 /* the twelve franchises and the official picks */

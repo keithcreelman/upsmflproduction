@@ -88,6 +88,10 @@ test('a round recap after the last pick of a round, cut by the next pick; the fi
   const r = run('compact'); r.set(upTo(2), true); r.set(upTo(3)); r.go(28250); assert.equal(r.state().phase, 'recap'); assert.equal(r.state().round, 1); r.set(upTo(4)); assert.equal(r.state().label, '2.01');
   const e = run('compact'); e.set(upTo(17), true); e.set(upTo(18)); e.go(28250); assert.equal(e.state().phase, 'recap'); e.go(24000); assert.equal(e.state().phase, 'end'); const page = e.state().page; e.go(SLOT_MS); assert.equal(e.state().page, page + 1);
 });
+test('a round isn’t over, and nothing is recapped, while one of its picks is under review', () => {
+  const r = run('compact'); r.set(upTo(1), true); r.set([...upTo(2), row(2, { playerId: 'lb0' })]); r.go(60000); assert.ok(!r.log.some(([, k]) => /^recap|1\.03/.test(k)), 'not announced and not recapped'); assert.equal(r.state().phase, 'board');
+  r.set(upTo(3)); assert.equal(r.state().label, '1.03'); r.go(28250); assert.equal(r.state().phase, 'recap', 'once it is settled, both happen');
+});
 test('controls: take, skip, replay, pause, manual, mute, return to board, review, and none of them is a pick', () => {
   const r = run(); r.set([], true); assert.equal(r.cmd('replay'), false, 'nothing to show again yet'); r.set(upTo(1)); r.cmd('take'); assert.equal(r.state().part, 'franchise'); r.cmd('skip'); assert.equal(r.state().part, 'player', 'Skip goes past one segment'); r.cmd('board'); assert.equal(r.state().phase, 'board');
   r.cmd('replay'); assert.equal(r.state().again, true); r.go(5000); r.cmd('pause'); const held = r.state(); r.go(60000); assert.deepEqual(r.state(), held); r.set(upTo(2)); assert.equal(r.state().waiting, 1, 'the draft goes on while the show is paused'); r.cmd('resume'); assert.equal(r.state().seconds, held.seconds);
@@ -163,6 +167,14 @@ test('the final report and the twelve recaps add up', () => {
   const ids = Object.keys(book.teams[2026]), r = facts.report(end, ids); assert.equal(r.teams.reduce((n, t) => n + t.made.length, 0), 72); assert.equal(r.teams.reduce((n, t) => n + t.salary, 0), r.salary); assert.equal(r.commissioner, rooms.draft.picks.filter((p) => p[5]).length); assert.equal(facts.roundRecap(end, 1).picks.length, 12);
 });
 
+test('a pick under review counts for nothing: not in the totals, the money, the positions, the franchise, the recap or a later pick’s facts', () => {
+  const n = 20, picks = rooms.draft.picks.slice(0, n).map(([round, pick, franchiseId, playerId, at], i) => ({ round, pick, franchiseId, playerId: i === 8 ? rooms.draft.picks[0][3] : playerId, at: at * 1000, confirmed: true })), until = picks.at(-1).at;
+  const v = readAnswer(replay, { at: until, readAt: until, opensAt: null, connection: 'ok', picks, trades: rooms.draft.trades }, posOf); assert.deepEqual([...v.held.keys()], ['1.09']); const holder = v.slots[8].holder, ids = Object.keys(book.teams[2026]), r = facts.report(v, ids), full = facts.report(readAnswer(replay, replay.read(until), posOf), ids);
+  assert.equal(r.made, n - 1); assert.equal(r.trends.total, n - 1); assert.ok(r.salary < full.salary); assert.equal(r.teams.reduce((m, t) => m + t.made.length, 0), n - 1); assert.ok(!facts.tonight(v, holder).made.some((p) => p.label === '1.09')); assert.equal(facts.trades(v, 99).rows.find((t) => t.label === '1.09').used, false);
+  assert.deepEqual(facts.roundRecap(v, 1).picks[8].player, null); assert.deepEqual(facts.beats(v, '1.09'), []); assert.deepEqual(facts.picksAt(v, ['1.09']), []);
+  const last = v.official.at(-1), t = facts.positionTrend(v, last.label); assert.equal(t.rows[0].marks[8], null, 'nor in the run on a position'); assert.equal(t.held, true); assert.equal(pickWords(facts, v, ['1.09']).includes('select'), false);
+});
+
 // ---------- rehearsals ----------
 const rehearse = (id) => { const feed = rehearsalFeed(rooms, id, { posOf }), pos = (x) => (x === 'practice-rb' ? 'RB' : posOf(x)), heard = [], player = createPlayer({ feed, facts, posOf: pos, onPicks: (e) => heard.push(e) }), log = []; for (let t = 0; t <= feed.to; t += 250) { player.step(250); const s = player.show.state(player.now); log.push({ t: player.at, s, v: player.view }); } return { feed, heard, log, last: log.at(-1) }; };
 test('every rehearsal runs to its end as a rehearsal, never as a replay or live', () => { for (const s of SCENARIOS) { const r = rehearse(s.id); assert.ok(r.log.every((x) => x.v.kind === 'rehearsal'), s.id); assert.ok(r.heard.length, s.id + ' announces something'); } });
@@ -190,6 +202,8 @@ test('it reads only: no request, no send, no private list, no countdown, no bloc
   const dir = new URL('../src/components/draft_night/', import.meta.url), js = readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n').replace(/^\s*(\/\/|\*|\/\*).*$/gm, ''), css = readFileSync(new URL('draft_night.css', dir), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(js, /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|https?:|canSend|finalStep|privateQueue|privatePlan|draft_board|boardBook|new Audio|<audio|<video/);
   assert.doesNotMatch(js, /pro-football-reference|sports-reference|hit_flag|draft_rating|value_above|overall_score|time left|remaining/i);
+  assert.deepEqual([...js.matchAll(/store\.(?:get|set)\(([^,)]*)/g)].map((m) => m[1]).filter((k) => k !== 'SAVED'), [], 'it keeps and reads its own two viewing choices, and nobody’s board'); assert.match(js, /SAVED = 'draftnight\.viewer'/);
+  for (const m of js.replace("import { drawSix } from '../draft/mock_model.js';", '' /* a plain shuffle */).matchAll(/from '([^']+)'/g)) assert.doesNotMatch(m[1], /draft_room|draft_board|whose|mock_model|watch|requests|desk|contact|people|(^|\/)live\//, 'nothing private is even loaded: ' + m[1]);
   assert.doesNotMatch(css, /infinite|blink/); for (const m of css.matchAll(/animation:[^;]+/g)) assert.match(m[0], /--ups-duration-/); for (const m of css.matchAll(/transition:[^;]+/g)) assert.match(m[0], /--ups-duration-/);
   assert.ok(Object.values(PACKAGES).flatMap((p) => [...p.open.map((x) => x[1]), ...Object.values(p.beat), ...p.close.map((x) => x[1])]).every((ms) => ms >= 1500), 'no picture changes faster than once in 1.5 seconds');
 });

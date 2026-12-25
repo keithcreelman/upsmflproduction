@@ -21,8 +21,8 @@ const rooms = readRooms(APP), D = rooms.draft, who = names(rooms), league = read
 const settle = async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r)); }, slotRef = (ref) => { const m = /^d\d{4}-(\d)-(\d\d)$/.exec(ref); return m ? `DP_${m[1] - 1}_${m[2] - 1}` : null; };
 
 /** The server with MFL's own 2026 answers behind it, at whatever moment the clock says. */
-async function served() {
-  const { database, roomsWith } = await import(pathToFileURL(KIT).href), clock = { at: D.picks[0][4] * 1000 - 90000 }, reads = [];
+async function served({ until = Infinity, send, sendWaitMs } = {}) {
+  const { database, roomsWith, switchOn } = await import(pathToFileURL(KIT).href), clock = { at: D.picks[0][4] * 1000 - 90000 }, reads = [];
   const calendar = { rookie_draft_at: '2026-05-24T12:00', era_open_at: '2026-05-25T06:00', era_close_at: '2026-05-29T12:00', faa_open_at: '2026-07-25T12:00', faa_nom_deadline_at: '2026-08-03T23:59', faa_close_at: '2026-08-05T12:00' };
   const read = async (season, type, params) => {
     const now = clock.at / 1000; reads.push([type, clock.at]); if (clock.down) throw new Error('no answer');
@@ -30,11 +30,13 @@ async function served() {
     if (type === 'transactions') { const want = String(params.TRANS_TYPE).split(','), rows = want.includes('TRADE') ? D.trades.filter((t) => t[0] <= now).map(([at, a, b, ga, gb]) => ({ type: 'TRADE', timestamp: String(at), franchise: a, franchise2: b, franchise1_gave_up: ga.map(slotRef).filter(Boolean).join(',') + ',', franchise2_gave_up: gb.map(slotRef).filter(Boolean).join(',') + ',' })).reverse() : []; return { transactions: rows.length ? { transaction: rows } : {} }; }
     if (type === 'draftResults') {
       const holder = new Map(D.order.map(([r, p, t]) => [r + '.' + p, t])); for (const [at, a, b, ga, gb] of D.trades) if (at <= now) for (const [list, to] of [[ga, b], [gb, a]]) for (const ref of list) { const m = /^d\d{4}-(\d)-(\d\d)$/.exec(ref); if (m) holder.set(Number(m[1]) + '.' + Number(m[2]), to); }
-      const made = new Map(D.picks.filter((p) => p[4] <= now && !(clock.back ?? []).includes(p[0] + '.' + p[1])).map((p) => [p[0] + '.' + p[1], p])); return { draftResults: { draftUnit: { unit: 'LEAGUE', draftPick: D.order.map(([r, p]) => { const x = made.get(r + '.' + p); return { round: String(r).padStart(2, '0'), pick: String(p).padStart(2, '0'), franchise: x?.[2] ?? holder.get(r + '.' + p), player: x?.[3] ?? '', timestamp: x ? String(x[4]) : '', comments: '' }; }) } } };
+      const made = new Map([...D.picks.filter((p) => p[4] <= until), ...(clock.extra ?? [])].filter((p) => p[4] <= now && !(clock.back ?? []).includes(p[0] + '.' + p[1])).map((p) => [p[0] + '.' + p[1], p])); return { draftResults: { draftUnit: { unit: 'LEAGUE', draftPick: D.order.map(([r, p]) => { const x = made.get(r + '.' + p); return { round: String(r).padStart(2, '0'), pick: String(p).padStart(2, '0'), franchise: x?.[2] ?? holder.get(r + '.' + p), player: x?.[3] ?? '', timestamp: x ? String(x[4]) : '', comments: '' }; }) } } };
     }
+    if (type === 'rosters') return { rosters: { franchise: Object.keys(readDraftBook(APP).teams[2026]).map((id, i) => ({ id, player: [{ id: String(99001 + i), status: 'ROSTER', salary: '1000' }] })) } };
+    if (type === 'players') return { players: { player: String(params.PLAYERS).split(',').map((id) => ({ id, name: who.get(id)?.name ?? 'x', position: posOf(id) ?? 'WR', draft_year: '2026' })) } };
     throw new Error('not asked for here: ' + type);
   };
-  const ask = roomsWith({ db: database(calendar, { season: '2026' }), season: '2026', level: 'board', now: () => clock.at, read }), asked = [];
+  const db = database(calendar, { season: '2026' }); if (send) switchOn(db); const ask = roomsWith({ db, season: '2026', level: send ? 'actions' : 'board', now: () => clock.at, read, send: send ?? null, sendWaitMs }), asked = [];
   const viewer = () => { const feed = createRoomFeed({ server: { practice: true, league: rooms, read: (p) => { asked.push(p); return ask('GET', p); } }, real: () => clock.at }); return { feed, player: null, seen: new Map(), gone: new Map() }; };
   return { clock, reads, ask, asked, viewer };
 }
@@ -67,4 +69,25 @@ test('the real server: with no show, one or twenty watching, the draft room has 
 test('the real server: a pick taken back in MFL is corrected on the show, and comes back', { skip }, async () => {
   const mark = D.picks[9][4] * 1000 + 30000, stop = mark + 600000, r = await run({ shows: 1, stop, back: (c) => { c.back = c.at > mark && c.at < mark + 400000 ? ['1.10'] : []; } }); const [v] = r.list, gone = v.gone.get('1.10'); assert.ok(gone > mark && gone < mark + 400000, 'the show took it back'); assert.deepEqual([...v.gone.keys()], ['1.10'], 'and nothing else'); assert.ok(v.player.view.official.some((p) => p.label === '1.10'), 'and has it again');
   console.log('taken back in MFL, off the show after ' + (gone - mark) / 1000 + ' s (the server waits to be sure)');
+});
+
+/** An owner sends pick 1.09 in the draft room while a show is on. Nothing on the show may change until MFL has the pick. */
+async function sent(send) {
+  const next = D.picks[8], from = D.picks[7][4] * 1000 + 60000, heard = [], s = await served({ until: D.picks[7][4], send, sendWaitMs: 20 }); s.clock.at = from; const feed = s.viewer().feed; feed.poke(); await settle(); await settle(); assert.ok(feed.ready); const player = createPlayer({ feed, facts, posOf, onPicks: (x) => heard.push(x) });
+  const go = async (ms) => { for (let t = 0; t < ms; t += 1000) { s.clock.at += 1000; player.step(1000, s.clock.at); await settle(); } }, ids = Object.keys(readDraftBook(APP).teams[2026]);
+  /** Not announced, recapped, counted or named, anywhere. */
+  const nothing = (id, why) => { const v = player.view, r = facts.report(v, ids); assert.deepEqual([v.official.length, r.made, r.trends.total, r.teams.reduce((n, t) => n + t.made.length, 0)], [8, 8, 8, 8], why); assert.equal(v.current.label, '1.09', why); assert.deepEqual(heard, [], why); assert.equal(player.show.state(player.now).phase, 'board', why); assert.doesNotMatch(JSON.stringify([feed.read(), v, player.status()]), new RegExp('"' + id + '"'), why); };
+  await go(5000); nothing(next[3], 'before it is sent'); const answer = await s.ask('POST', 'draft/requests', { as: next[2], body: { id: 'show-test-0001', kind: 'pick', team: next[2], pick: '1.09', player: next[3] } }); assert.equal(answer.status, 200, JSON.stringify(answer.body));
+  return { ...s, feed, player, heard, go, nothing, next, step: answer.body.request.step, now: async () => (await s.ask('GET', 'requests/show-test-0001', { as: next[2] })).body.request.step };
+}
+test('the real server: a pick sent with no answer from MFL is nowhere on the show, however long it takes', { skip }, async () => {
+  const x = await sent(() => new Promise(() => {})); assert.equal(x.step, 'not_confirmed'); for (let i = 0; i < 10; i++) { await x.go(30000); x.nothing(x.next[3], `after ${(i + 1) * 30} seconds`); }
+});
+test('the real server: a late yes counts from the moment MFL has the pick, once, and not before', { skip }, async () => {
+  const x = await sent(() => Promise.reject(new Error('no answer'))); assert.equal(x.step, 'not_confirmed'); await x.go(90000); x.nothing(x.next[3], 'still waiting');
+  const [r, p, t, id] = x.next; x.clock.extra = [[r, p, t, id, Math.floor(x.clock.at / 1000), false]]; await x.go(50000); assert.equal(x.player.view.official.length, 9); assert.equal(x.player.view.official.at(-1).playerId, id); assert.equal(x.player.view.current.label, '1.10'); assert.deepEqual(x.heard.map((h) => h.fresh), [['1.09']]); await x.go(60000); assert.equal(x.heard.length, 1, 'said once'); assert.equal(await x.now(), 'confirmed', 'the draft room says the same');
+});
+test('the real server: a pick MFL refuses never appears, and the one made instead does', { skip }, async () => {
+  const x = await sent(() => Promise.resolve({ refused: true })); assert.equal(x.step, 'refused'); await x.go(120000); x.nothing(x.next[3], 'refused');
+  const [r, p, t, id] = x.next, other = D.picks[9][3]; x.clock.extra = [[r, p, t, other, Math.floor(x.clock.at / 1000), false]]; await x.go(50000); assert.equal(x.player.view.official.at(-1).playerId, other); assert.deepEqual(x.heard.map((h) => h.fresh), [['1.09']]); assert.doesNotMatch(JSON.stringify([x.player.view, x.feed.read()]), new RegExp('"' + id + '"'));
 });

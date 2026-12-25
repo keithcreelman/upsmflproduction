@@ -79,6 +79,10 @@ test('nothing private can reach the show, even if the server sent it', async () 
   const w = world(); w.extra = { you: { queue: [SECRET] }, notConfirmed: [SECRET], commissioner: SECRET }; w.boardExtra = { queue: SECRET, ranks: [SECRET], waiting: [[1, 9, '0008', SECRET]] }; w.picks = w.picks.map((p) => [...p, SECRET]);
   const s = await show(w); await s.go(24000); assert.doesNotMatch(JSON.stringify([s.feed.read(), s.player.view, s.player.status()]), /SECRET/); assert.doesNotMatch(JSON.stringify(s.said), /SECRET/);
 });
+test('what a show, or a viewer with the link, can hold is a fixed list: picks, order, trades and times, with no board, queue, note, rank or contact', async () => {
+  const bad = { board: [SECRET], queue: [SECRET], notes: SECRET, rank: 1, ranks: { 1: SECRET }, email: SECRET + '@x', phone: SECRET, contacts: [SECRET], owner_name: SECRET, requests: [SECRET] }, w = world(); w.extra = bad; w.boardExtra = { ...bad, trades: D.trades.map((t) => [...t, SECRET]) };
+  const s = await show(w); await s.go(24000); const a = s.feed.read(); assert.deepEqual(Object.keys(a).sort(), ['at', 'checking', 'connection', 'open', 'opensAt', 'picks', 'readAt', 'trades']); for (const p of a.picks) assert.deepEqual(Object.keys(p).sort(), ['at', 'byCommissioner', 'confirmed', 'franchiseId', 'pick', 'playerId', 'round']); assert.ok(a.trades.every((t) => t.length === 5)); assert.doesNotMatch(JSON.stringify([a, s.feed.order, s.player.view, s.player.status(), s.feed.note]), /SECRET/);
+});
 test('an answer that isn’t a whole board changes nothing', async () => {
   const good = { event: { opensAt: 5 }, order: [[1, 1, '0001']], picks: [], trades: [] }; assert.ok(boardOf(good));
   for (const bad of [null, {}, { ...good, order: [] }, { ...good, order: [[1, 1]] }, { ...good, picks: [[1, 1, '0001', '', 5]] }, { ...good, picks: [[1, 1, '0001', '7', 0]] }, { ...good, picks: [null] }, { ...good, trades: [[5, '0001', '0002', 'x', []]] }, { ...good, picks: 'x' }]) assert.equal(boardOf(bad), null, JSON.stringify(bad));

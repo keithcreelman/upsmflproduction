@@ -69,7 +69,7 @@ export function createFacts({ year, book = null, history = [], champions = [], w
   function trades(view, most = 7) {
     const all = view.slots.filter((s) => s.round < 6).map((slot) => ({ slot, ...trail(view, slot) })).filter((t) => t.chain.length > 1), here = (view.current ?? view.next[0] ?? view.slots[0]).index;
     const from = Math.max(0, Math.min(all.findIndex((t) => t.slot.index >= here), all.length - most));
-    return { total: all.length, rows: all.slice(from < 0 ? -most : from).slice(0, most).map((t) => ({ label: t.slot.label, chain: t.chain.map((id) => teamName(id)), used: t.slot.playerId !== null })) };
+    return { total: all.length, rows: all.slice(from < 0 ? -most : from).slice(0, most).map((t) => ({ label: t.slot.label, chain: t.chain.map((id) => teamName(id)), used: t.slot.playerId !== null && !view.held.has(t.slot.label) })) };
   }
   /** One franchise tonight: what it has made, what is left, what it sent away. */
   function tonight(view, id) {
@@ -114,6 +114,8 @@ export function createFacts({ year, book = null, history = [], champions = [], w
 
   // ---------- the beats of an announcement: one idea each ----------
   const slotOf = (view, label) => view.slots.find((s) => s.label === label);
+  /** A pick MFL lists but that is under review counts for nothing on the show until it's settled. */
+  const counts = (view, s) => s.playerId !== null && !view.held.has(s.label);
   /** Every trade that brought the pick here, with its day. null unless the whole record adds up. */
   function journey(view, label) {
     const t = trail(view, slotOf(view, label)); if (!t.sure || !t.when || t.chain.length < 2) return null;
@@ -126,10 +128,10 @@ export function createFacts({ year, book = null, history = [], champions = [], w
   }
   /** How often this position has gone by now, beside the same stretch of the last four drafts. A draft with a pick or a position missing is left out. */
   function positionTrend(view, label) {
-    const { index } = slotOf(view, label), n = index + 1, mine = view.slots.slice(0, n).map((s) => (s.playerId === null ? null : GROUP[player(s.playerId).pos] ?? null)), group = mine[index]; if (!group || n < 6) return null;
+    const { index } = slotOf(view, label), n = index + 1, mine = view.slots.slice(0, n).map((s) => (counts(view, s) ? GROUP[player(s.playerId).pos] ?? null : null)), group = mine[index]; if (!group || n < 6) return null;
     const row = (y, list) => ({ year: y, marks: list.map((g) => (g === null ? null : g === group)), count: list.filter((g) => g === group).length }), rows = [row(year, mine)];
     for (let y = year - 1; y >= year - 4; y--) { const list = before.filter((p) => p.year === y && (p.round - 1) * 12 + p.slot <= n).sort((a, b) => a.round - b.round || a.slot - b.slot); if (list.length === n && list.every((p) => GROUP[p.pos])) rows.push(row(y, list.map((p) => GROUP[p.pos]))); }
-    return rows.length > 1 ? { group, n, rows, unknown: mine.filter((g) => g === null).length } : null;
+    return rows.length > 1 ? { group, n, rows, unknown: mine.filter((g) => g === null).length, held: view.slots.slice(0, n).some((s) => view.held.has(s.label)) } : null;
   }
   /**
    * What to say about a pick between the reveal and the settled card, at most `most`: the player's facts; the franchise, in this round's earlier drafts or (once
@@ -137,10 +139,10 @@ export function createFacts({ year, book = null, history = [], champions = [], w
    * facts never stand alone before the settled card, which repeats them.
    */
   function beats(view, label, most = 3) {
-    const tryTo = (fn) => { try { return fn(); } catch { return null; } }, slot = slotOf(view, label); if (!slot || slot.playerId === null) return [];
+    const tryTo = (fn) => { try { return fn(); } catch { return null; } }, slot = slotOf(view, label); if (!slot || !counts(view, slot)) return [];
     const x = player(slot.playerId), facts = !!(x.nflDraft || x.college || x.height || x.weight);
     if (most === 1 && facts) return ['facts'];
-    const again = view.slots.some((s) => s.index < slot.index && s.round === slot.round && s.holder === slot.holder && s.playerId !== null), past = !again && tryTo(() => franchiseBefore(slot.holder, slot.round).length > 0);
+    const again = view.slots.some((s) => s.index < slot.index && s.round === slot.round && s.holder === slot.holder && counts(view, s)), past = !again && tryTo(() => franchiseBefore(slot.holder, slot.round).length > 0);
     const now = tryTo(() => { const t = tonightAt(view, label); return t.made.length > 1 || t.left.length > 0; }), trip = tryTo(() => journey(view, label)), run = tryTo(() => positionTrend(view, label));
     const list = [past ? 'before' : now ? 'tonight' : null, trip && (trip.trades > 1 || !run) ? 'journey' : run ? 'trend' : null].filter(Boolean);
     return (facts && list.length ? ['facts', ...list] : list).slice(0, most);
