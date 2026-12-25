@@ -14,11 +14,12 @@ import {FinalStandings} from '../components/league/final_standings.js';
 import {LEAGUE_HISTORY} from '../data/league_history.js';
 import {PAST_SEASONS} from '../data/past_seasons.js';
 import {FranchiseProfile,FranchiseList,profileView} from '../components/league/franchise.js';
-import {currentWeek,lastWeek,isFinal} from '../components/league/season_model.js';
+import {currentWeek,lastWeek,isFinal,weekState} from '../components/league/season_model.js';
 import {PageHead,SectionTabs,sectionFrom,sectionHref,sectionSlug,viewParts,keepView} from '../components/kit/kit.js';
 import {VerifiedMoves,VerifiedTradedPicks} from '../components/standings/transactions_verified.js';
-import {IssueArchive,PreviewList,issueTitle,issueDates} from '../components/standings/center_verified.js';
-import {FrontPage,ArchiveStrip,SearchArchive,AboutCenter} from '../components/standings/center_front.js';
+import {IssueArchive,PreviewList,issueTitle} from '../components/standings/center_verified.js';
+import {FrontPage,ArchiveStrip,SearchArchive,AboutCenter,Coverage,Masthead,edition,published,LAST_WEEK} from '../components/standings/center_front.js';
+import {changedSince} from '../components/standings/center_corrections.js';
 import {IssueReader,hasArticle,articleFor,issueAt} from '../components/standings/center_reader.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
@@ -142,18 +143,21 @@ export const leagueScreen=defineScreen({id:'league',title:'League',destination:'
  else panel.append(scheduleNotice());}
  draw();return h('div',{class:'pg research-page lg-page'},PageTitle('League',SEASON+' · Sample completed-season replay'),Note('Independent fictional replay of Weeks 1–14, not the Week 13 Home/Game Day rehearsal.'),SectionTabs({area:'league',label:'League sections',sections:groups,active}),panel);
 }});
-function publishedCenter(center,me){
- const issue=issueAt(location.hash,center.issues);
- if(hasArticle(issue)){const weekly=issue.kind==='weekly',group=center.issues.filter(i=>(i.kind==='weekly')===weekly),at=group.indexOf(issue),step=n=>group[at+n]??null;return h('div',{class:'pg research-page center-page'},PageHead({title:'UPS Center',stamp:'Published issues'}),h('div',{class:'fo-panel'},IssueReader({issue,title:weekly?'UPS Center: '+issueTitle(issue):articleFor(issue).headline,dates:issueDates(issue),older:step(weekly?1:-1),newer:step(weekly?-1:1)})));}
- const views={'Front page':()=>FrontPage(center,me),'Weekly issues':()=>h('div',{class:'cf'},ArchiveStrip(center),IssueArchive(center)),'Preseason previews':()=>PreviewList(center),'Search issues':()=>SearchArchive(center),'About UPS Center':AboutCenter};
- const AT={'Weekly issues':'#/ups-center/archive','Preseason previews':'#/ups-center/previews','Search issues':'#/ups-center/search','About UPS Center':'#/ups-center/about'};
- let view=Object.keys(AT).find(v=>AT[v]===location.hash)??'Front page';
- const heading=h('h2',{id:'center-heading',tabindex:'-1'}),panel=h('section',{'aria-labelledby':'center-heading',class:'fo-panel'});
- function draw(){heading.textContent=view;panel.replaceChildren(heading,subnav(Object.keys(views),view,v=>{view=v;const to=AT[v]??'#/ups-center';if(location.hash!==to)history.replaceState(history.state,'',to);draw();heading.focus();},'UPS Center views'),views[view]());}
- draw();return h('div',{class:'pg research-page center-page'},PageHead({title:'UPS Center',stamp:'Published issues'}),panel);
+function publishedCenter(snapshot,me){
+ const {center}=snapshot,issue=issueAt(location.hash,center.issues),page=(where,active,body)=>h('div',{class:'pg research-page center-page'},Masthead(where,active),body);
+ if(hasArticle(issue)){
+  const weekly=issue.kind==='weekly',group=center.issues.filter(i=>(i.kind==='weekly')===weekly),at=group.indexOf(issue),step=n=>group[at+n]??null,season=issue.id.slice(0,4);
+  return page(['Archive',season,weekly?'Week '+issue.week:issueTitle(issue)].join(' › '),'Archive',IssueReader({issue,title:weekly?'UPS Center: '+issueTitle(issue):articleFor(issue).headline,dates:published(issue),older:step(weekly?1:-1),newer:step(weekly?-1:1),
+   league:{lastWeek:LAST_WEEK,state:week=>weekState(snapshot,week),brackets:Boolean(snapshot.seeds),changed:body=>changedSince(body,snapshot)}}));
+ }
+ const VIEWS={'':['Front page','Front page',()=>FrontPage(center,me)],archive:['Every published issue','Archive',()=>h('div',{class:'cf'},ArchiveStrip(center),h('section',null,h('h3',null,'Weekly issues'),IssueArchive(center)))],search:['Search the archive','Archive',()=>SearchArchive(center)],
+  coverage:['UPS Wire coverage','UPS Wire coverage',()=>h('div',{class:'cf'},Coverage(center),h('section',null,h('h3',null,'Preseason previews'),PreviewList(center)))],about:['About UPS Center','About UPS Center',AboutCenter]};
+ VIEWS.previews=VIEWS.coverage;                    // its earlier address
+ const asked=(location.hash.split('/')[2]??'').toLowerCase(),[title,active,draw]=VIEWS[Object.hasOwn(VIEWS,asked)?asked:''];
+ return page(edition(snapshot),active,h('section',{'aria-labelledby':'center-heading'},h('h2',{id:'center-heading',tabindex:'-1',class:title==='Search the archive'?null:'sr-only'},title),draw()));
 }
 export const upsCenterScreen=defineScreen({id:'ups-center',title:'UPS Center',destination:null,tier: 'simulated',render:({franchise})=>{
- if(LOCAL_STANDINGS?.center)return publishedCenter(LOCAL_STANDINGS.center,franchise.id);
+ if(LOCAL_STANDINGS?.center)return publishedCenter(LOCAL_STANDINGS,franchise.id);
  const issue=sampleIssue(franchise.id);let section=location.hash==='#/ups-center/read'?'Read issue':location.hash==='#/ups-center/archive'?'Earlier issues':'Front page';
  const heading=h('h2',{id:'center-heading',tabindex:'-1'}),panel=h('section',{'aria-labelledby':'center-heading',class:'fo-panel'});
  const tabs=['Front page','Read issue','Earlier issues','UPS Wire coverage'];

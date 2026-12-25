@@ -11,7 +11,7 @@ import {currentView,firstRoundPlaces} from '../game_day/playoffs/model.js';
 import {RANK} from '../../data/playoffs_rules.js';
 import {sectionHref} from '../kit/kit.js';
 import {Mark,Ruled,pairs,go,Callout} from './parts.js';
-import {savedLabel,calledRight} from './forecast_history.js';
+import {savedLabel} from './forecast_history.js';
 import {bothSides,bracketGames,pathOf,firstRoundHolder,picksDecided,currentWeek,isFinal,weekState,fname} from './season_model.js';
 const team=id=>FranchiseCell({franchise:franchiseById(id)});
 const line=(s,key,bye)=>s.pending?h('div',{class:'bk-row bk-tbd'},h('span',{class:'bk-seed'}),h('span',null,s.pending)):
@@ -32,7 +32,7 @@ function PlacementRow(snapshot,side,g,viewingId){
 function Bracket(snapshot,side,viewingId,held){
  return h('section',{class:'bk-side','aria-label':side.name},h('h3',null,side.name),h('p',{class:'muted cap'},'Six teams · seeds 1 and 2 have a Round 1 bye · '+(side.key==='hawktuah'?'the winner takes pick 1.01':'picks '+side.picks.range)),
   h('div',{class:'bk-rounds'},side.rounds.map(r=>h('div',{class:'bk-round'},h('h4',null,r.name+' · Week '+r.week+' · '+status(snapshot,r.week)),h('div',{class:'bk-games'},r.games.map(g=>BracketGame(g,viewingId,held)))))),
-  Ruled({caption:side.name+' placement games',className:'bk-placement',head:['Placement games','',''],rows:side.placement.map(g=>PlacementRow(snapshot,side,g,viewingId))}));
+  Ruled({caption:side.name+' placement games',className:'bk-placement',head:['Placement games',{label:h('span',{class:'sr-only'},'Teams and what the winner takes')},{label:h('span',{class:'sr-only'},'When')}],rows:side.placement.map(g=>PlacementRow(snapshot,side,g,viewingId))}));
 }
 const outcome=(game,id)=>{const me=game.slots.find(s=>s.franchiseId===id),them=game.slots.find(s=>s!==me),who=them?.pending??(them?fname(them.franchiseId):'');
  return me.result?(me.result==='W'?'Beat ':'Lost to ')+who+' '+me.points.toFixed(1)+' to '+them.points.toFixed(1):(them?.pending?them.pending.replace(/^./,c=>c.toLowerCase()):who)+(me.points==null&&them?.points==null?'':', '+[me,them].map(s=>s.points==null?'not started':s.points.toFixed(1)).join(' to ')+' so far');};
@@ -77,10 +77,10 @@ const outlines=()=>h('p',{class:'muted cap'},'Pairings and scores are MFL’s. A
 const ROUNDS=['Round 1','Semifinals','Finals'];
 /** The one forecast's facts. The saved one is history: the page says when it was made and never shows its chances as today's. */
 function ForecastRail(snapshot,forecasts){
- const last=forecasts?.saved.at(-1),week=currentWeek(snapshot),made=new Set((snapshot.seeds?.rows??[]).filter(r=>/^\d/.test(String(r.seed))).map(r=>r.franchiseId)),fit=last&&made.size===6?calledRight(last,made):null;
+ const last=forecasts?.saved.at(-1),week=currentWeek(snapshot);
  return h('aside',{class:'hp bk-forecast'},h('h3',null,'Forecast ',Mark('simulated')),h('p',{class:'muted'},'The one forecast used by Home, Game Day, League, franchise pages and UPS Center. ',last?'No current forecast yet; the latest one is kept as history.':'None is saved in this copy.'),
   last?[pairs([['Latest forecast',savedLabel(last)+' · past, not current'],['Calculated',dateTimeLabel(Date.parse(last.madeAt))],['Model version','Not recorded'],['Model','UPS season simulation · '+last.runs.toLocaleString('en-US')+' seasons'],['Rules used','UPS scoring, schedule and seeding steps'],['Ties no rule settles','Equal chances'],
-    ['Historical check','Preseason replay '+forecasts.replay.from+'–'+forecasts.replay.to+': '+forecasts.replay.inRange+' of '+forecasts.replay.teamSeasons+' team seasons inside the likely range'],['In-season accuracy',fit?savedLabel(last)+' called '+fit.right+' of 12 bracket places':'Not checked yet']]),
+    ['Historical check','Preseason replay '+forecasts.replay.from+'–'+forecasts.replay.to+': '+forecasts.replay.inRange+' of '+forecasts.replay.teamSeasons+' team seasons inside the likely range'],['In-season accuracy','Not verified']]),
    Callout('note','Title, seed and Hawktuah Bowl chances aren’t shown as current: the '+savedLabel(last)+' forecast was made before the results since then'+(week>(last.through??0)+1?' (it is now Week '+week+')':'')+'. It stays in Forecast history with its date. A current forecast returns once it has been checked.')]:null,
   h('div',{class:'fv-go'},h('button',{type:'button',class:'ubtn sm',disabled:true},'What-if scenarios · later'),last?h('a',{class:'ubtn sm',href:sectionHref('league','Standings')+'/forecast-history'},'Forecast history ›'):null));
 }

@@ -59,6 +59,15 @@ function moved(snapshot,ref){
  return p?h('button',{type:'button',class:'fr-open fr-link',on:{click:e=>openPlayerProfile(p.id,e.currentTarget)}},name+(p.pos?' '+p.pos:'')):name;
 }
 const listed=nodes=>nodes.flatMap((n,i)=>i?[', ',n]:[n]);
+/** The newest moves with the last three trades among them, newest first. */
+export function recentMoves(moves,trades=3,size=5){
+ const kept=moves.filter(m=>m.kind==='trade').slice(0,trades),rest=moves.filter(m=>!kept.includes(m)).slice(0,Math.max(0,size-kept.length));
+ return [...kept,...rest].sort((a,b)=>b.at-a.at);
+}
+/** The short list on a franchise's front page: the date, the kind of move, and what changed hands. */
+function recentList(snapshot,moves){
+ return h('ul',{class:'lg-moves fr-moves'},moves.map(m=>h('li',null,h('span',{class:'muted'},dateLabel(m.at*1000)),h('div',null,moveTitle(m)),h('div',null,moveLines(m).map(([label,refs],i)=>h(i?'small':'span',{class:i?null:'fr-got'},label+' ',refs.length?listed(refs.map(r=>moved(snapshot,r))):'nothing recorded'))))));
+}
 function moveList(snapshot,moves){
  return h('ul',{class:'lg-moves'},moves.map(m=>h('li',null,h('span',{class:'muted'},dateLabel(m.at*1000)),h('div',null,h('b',null,moveTitle(m)),moveLines(m).map(([label,refs])=>h('small',null,label+' ',refs.length?listed(refs.map(r=>moved(snapshot,r))):'nothing recorded'))))));
 }
@@ -97,7 +106,7 @@ export function FranchiseProfile(snapshot,id,view,set,{me:viewer=id,forecasts=nu
  const body={
   Overview:()=>[h('div',{class:'lg-two'},h('div',null,panel('Roster and contracts','Roster','Roster',lines([['Players',s.roster.length+' · '+s.active+' active, '+s.ir+' IR, '+s.taxi+' taxi'],['Contracts ending after '+snapshot.season,s.ending]]),CapLine({cap:capRoom({snapshot,franchiseId:id})}),lines([[year+' cap',h('span',null,Mark('provisional'),' until adjustments post')]])),
      panel('Performance','Performance','Starter scoring by position',lines([['Points scored',ord(s.scoring)+' of 12'],['Lineup efficiency',eff()],['Best week',s.best.points.toFixed(1)+' · Week '+s.best.week],['Lowest week',s.worst.points.toFixed(1)+' · Week '+s.worst.week],['Week '+last,lastScore==null?'Not available':lastScore.toFixed(1)+' · #'+lastRank+' of 12'],['High score of the week',s.highs?plural(s.highs,'time'):'None']]))),
-    h('div',null,panel(year+' draft picks','Picks','Picks',picks()),panel('Recent transactions','Transactions','All',s.moves.length?moveList(snapshot,s.moves.slice(0,5)):h('p',{class:'muted'},'No moves recorded this season.')))),forecastStrip(),careerStrip()],
+    h('div',null,panel(year+' draft picks','Picks','Picks',picks()),panel('Recent transactions','Transactions','All',s.moves.length?recentList(snapshot,recentMoves(s.moves)):h('p',{class:'muted'},'No moves recorded this season.')))),forecastStrip(),careerStrip()],
   Roster:roster,Commitments:commitment,Performance:performance,Transactions:()=>s.moves.length?h('section',null,h('h3',null,plural(s.moves.length,'move')+' this season'),moveList(snapshot,s.moves)):h('p',{class:'muted'},'No moves recorded this season.'),Picks:()=>h('section',null,h('h3',null,year+' draft picks'),picks()),
   History:()=>[careerStrip(),strip('Season by season',go('Season archive','league/history/season-archive'),seasonsBy()),forecastStrip()]}[view]();
  return h('section',{class:'lg-real fr',dataset:{tier:TIERS.verified.id},'aria-label':fname(id)},

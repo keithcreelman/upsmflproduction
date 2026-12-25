@@ -200,9 +200,9 @@ test('Calendar and UPS Center show recorded dates and issues, at desktop and pho
       const wide=()=>page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth||[...document.querySelectorAll('table.dt-text')].some(t=>t.getBoundingClientRect().right>document.documentElement.clientWidth)||[...document.querySelectorAll('table.dt th, table.dt td')].some(c=>{const r=document.createRange();r.selectNodeContents(c);return r.getBoundingClientRect().right>c.getBoundingClientRect().right+1;}));
       await go('calendar');
       const text=(await page.locator('#ups-main').innerText()).replace(/\s+/g,' ');
-      assert.match(text,/Coming up Thu, Dec 24, 2026 Playoffs, round 2 · Week 16 begins Set/);
-      assert.match(text,/Sun, May 30, 2027 Rookie Draft Expected By league rule\. The commissioner has not confirmed it\./);
-      assert.match(text,/Not set for 2027 Free Agent Auction Not set/);
+      assert.match(text,/Coming up Mon, Dec 21, 2026 Week 15 ends Official Last NFL kickoff 8:15 PM ET, from MFL’s NFL schedule Thu, Dec 24, 2026 Semifinals and the 5th-place games \(Week 16\) Official/);
+      assert.match(text,/Sun, May 30, 2027 Rookie Draft Provisional By league rule; the commissioner hasn’t confirmed it/);
+      assert.match(text,/Not set 2027 Free Agent Auction Not configured/);
       await page.getByText('Already happened this season').click();
       assert.ok(await page.getByText('Wed, Nov 25, 2026 · 8:00 PM ET',{exact:false}).first().isVisible());
       assert.equal(await page.getByText('No verified event dates',{exact:false}).count(),0);
@@ -211,13 +211,13 @@ test('Calendar and UPS Center show recorded dates and issues, at desktop and pho
       assert.ok(await page.getByRole('heading',{name:'UPS Center: Week 14 · Week 15 Playoff Preview'}).isVisible());
       assert.equal(await page.getByText('Sample editorial',{exact:false}).count(),0);
       assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.equal(await wide(),false);
-      await page.getByRole('button',{name:'Weekly issues',exact:true}).click();
+      await page.getByRole('link',{name:'Archive',exact:true}).click();await page.getByText('No published issue for Week 13.',{exact:true}).waitFor();
       assert.ok(await page.getByText('No published issue for Week 13.',{exact:true}).isVisible());
       await page.getByRole('button',{name:'Show sections for Week 12'}).click();
       assert.equal(await page.getByRole('button',{name:'Show sections for Week 12'}).getAttribute('aria-pressed'),'true');
       assert.ok(await page.getByText(/^1 more (?:section|in the issue)/).isVisible());
       assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.equal(await wide(),false);
-      await page.getByRole('button',{name:'Preseason previews',exact:true}).click();
+      await page.getByRole('link',{name:'UPS Wire coverage',exact:true}).click();await page.getByRole('table',{name:'Published preseason previews'}).waitFor();
       assert.equal(await wide(),false);assert.ok(await page.getByRole('table',{name:'Published preseason previews'}).locator('.fname').first().isVisible());
       assert.deepEqual(await runAxe(page,tools.axeSource),[]);
       assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);await page.close();
