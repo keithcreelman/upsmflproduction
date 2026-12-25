@@ -250,6 +250,7 @@ test("the season ends when MFL's own schedule says: a last game moved, called of
   // the last week can end on a Sunday, and then Monday's copy is the one
   const sunday = (w) => { night(w).kickoff = at("2027-01-04T01:20:00Z"); }; t.equal(await rebid({ ...TAGGED, broken: sunday, copy: { days: ["2027-01-04"], at: "2027-01-04T09:05:00Z" } }), "allowed"); t.equal(await rebid({ ...TAGGED, broken: sunday }), "ask");
   const w = world(); t.equal(await seasonsEnd({ memo: new Map(), mfl: (season, type, q) => w.mfl.read(type, q, season) }, "2026"), Date.parse("2027-01-05T01:15:00Z"));
+  for (const days of [7, 364, -7]) { const x = world(); for (const g of x.mfl.truth.lastSeason.games) g.kickoff = String(Number(g.kickoff) - days * 86400); t.equal(await seasonsEnd({ memo: new Map(), mfl: (season, type, q) => x.mfl.read(type, q, season) }, "2026"), null, `games ${days} days away from their week`); }
 });
 test("cut on the night the season ended, after the last game began: it counts as an offseason cut. An hour before, it doesn't", async () => {
   const x = { season: "2026", had: ["0003", "Vet-FAA", 2], cut: ["Vet-FAA", 2] }; t.equal(await rebid({ ...x, at: Date.parse("2027-01-05T04:30:00Z") }), "ask"); t.equal(await rebid({ ...x, at: Date.parse("2027-01-05T00:15:00Z") }), "allowed");
