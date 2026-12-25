@@ -14,6 +14,7 @@ import {listingText} from '../game_day/rules.js';
 import {lineupToFix} from '../game_day/lineup_state.js';
 import {leagueNow} from '../../live/league_clock.js';
 import {weekFor,firstLock} from './season_view.js';
+import {phaseOf,homeNow} from './phase.js';
 const HOUR=3600000,NO_MORE=new Set();
 /** The five words of the urgency key (board 13) in three treatments. No known time, no word: a date nobody has confirmed never escalates. */
 export function levelOf(ms){
@@ -69,7 +70,7 @@ const dismissed=(v,onRestore)=>v.hidden?h('p',{class:'muted cap'},plural(v.hidde
 function quiet({facts,hurt,snapshot,hidden}){
  const gap=copyGap(snapshot);if(gap&&!hidden&&(!facts.playing||hurt===null))return gap;
  const who=facts.mine?'your':'this team’s';
- if(hidden||!facts.playing)return hidden?null:'No week is being played, so no lineup is due.';
+ if(hidden||!facts.playing)return hidden?null:snapshot.calendar&&phaseOf(snapshot,homeNow(snapshot)).id==='unknown'?'This copy can’t say which week is being played, so starters can’t be checked.':'No week is being played, so no lineup is due.';
  if(hurt?.length===0)return facts.hurtStarters.length?null:'None of '+who+' Week '+facts.starterWeek+' starters are on MFL’s injury list from '+snapshotDateLabel(snapshot.injuries.snapshotDate)+'.';
  if(facts.noLineup&&facts.hurt)return (facts.notSet?'No lineup set yet for Week '+facts.starterWeek+'. ':(facts.mine?'Your':'This team’s')+' Week '+facts.starterWeek+' lineup couldn’t be read, so starters can’t be checked. ')+plural(facts.hurt.length,'player')+' on '+(facts.mine?'your':'this')+' team '+(facts.hurt.length===1?'is':'are')+' on MFL’s injury list from '+snapshotDateLabel(snapshot.injuries.snapshotDate)+'.';
  return 'The injury list isn’t available.';

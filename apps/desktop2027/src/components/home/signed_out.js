@@ -49,8 +49,8 @@ export function Records(s){
 export function SignedOutHome(snapshot,{onSignIn,onChoose=null,checking=false,connected=true}){
  const phase=phaseOf(snapshot,homeNow(snapshot)),said=stripOf(snapshot,phase),playing=PLAYING.includes(phase.id),after=playing?nextDay(snapshot,phase):null,next=after?dayLine(after):null;
  // before the season and after it there is no scoreboard, so the next league event stands in its place (R02-4)
- const middle=phase.id==='champion'?Champion(phase):playing?WeekGames(snapshot):h('section',{class:'hsec','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},phase.row&&phase.id!=='preseason'?'On now':phase.id==='unknown'?'League calendar':'Next on the calendar'),link('Calendar','calendar')),
-  phase.row||phase.next?h('p',null,h('b',null,dayName(phase.row??phase.next)),' · '+whenLabel(phase.row??phase.next)):h('p',null,phase.id==='unknown'?said.line+'.':'No league date is set.'));
+ const middle=phase.id==='champion'?Champion(phase):playing?WeekGames(snapshot):h('section',{class:'hsec','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},phase.row&&phase.id!=='preseason'?'On now':phase.id==='unknown'?said.title:'Next on the calendar'),link('Calendar','calendar')),
+  phase.id!=='unknown'&&(phase.row||phase.next)?h('p',null,h('b',null,dayName(phase.row??phase.next)),' · '+whenLabel(phase.row??phase.next)):h('p',null,phase.id==='unknown'?said.line+'.':'No league date is set.'));
  return h('div',{class:'pg home-page is-league is-out'},h('h1',{id:'ups-h1',tabindex:'-1',class:'sr-only'},'Home'),
   h('div',{class:'hcalendar'},h('strong',null,said.title),said.line||next?h('span',{class:'muted'},said.line??'Next: '+next):null,
    h('span',{class:'hcalendar-next hout-in'},checking?h('span',{class:'muted',role:'status'},'Checking your sign-in…'):[Button({label:'Sign in to see your team',variant:'pri',onClick:e=>onSignIn(e.currentTarget)}),h('span',{class:'muted cap'},connected?'You’ll return to the page you asked for.':'This copy isn’t connected to the league, so nobody can sign in here.')])),

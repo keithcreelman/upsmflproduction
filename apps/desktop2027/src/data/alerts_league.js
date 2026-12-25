@@ -33,7 +33,7 @@ const copyDay=s=>Number.isFinite(s.live?.teams)?etDay(s.live.teams):s.snapshotDa
 export function leagueAlerts(snapshot,id,{rosters=null,games=null,now=null}={}){
  const required=[],checks=[],clock=homeNow(snapshot),today=etDay(clock),old=tooOld(copyDay(snapshot),today),gap=copyGap(snapshot),week=currentWeek(snapshot),open=Number.isInteger(week)&&!isFinal(snapshot,week);
  // off: it doesn't apply now, and a calendar that can be trusted says so. blind: nobody can say whether it applies, or the copy is too old to say anything
- const off=!gap&&!(open&&playingNow(snapshot)),blind=old||!off&&!open;
+ const phase=snapshot.calendar?phaseOf(snapshot,clock):null,off=!gap&&phase.id!=='unknown'&&!(open&&playingNow(snapshot)),blind=old||!off&&!open;
  const note=(key,name,state,text,link,mark)=>checks.push({key,name,state,text,...(link?{link}:{}),...(mark?{mark}:{})}),index=playerIndex(snapshot),stale=snapshot.notUpdated??{};
  const read=snapshot.liveLineups?.week===week&&!stale.lineups&&snapshot.liveLineups.rows.length>0,lineup=read?snapshot.liveLineups.rows.find(l=>l.franchiseId===id)??null:null;
  if(off)note('lineup','Lineup','off','No week is being played.');
@@ -52,7 +52,7 @@ export function leagueAlerts(snapshot,id,{rosters=null,games=null,now=null}={}){
  }
  const mine=index&&snapshot.rosters?index.players.filter(p=>p.franchiseId===id&&p.rosterStatus==='ROSTER').length:null;
  // the roster limits start with the Free Agent Auction, well before a week is played, and end with the title game's week
- const limits=ceilingApplies(snapshot,snapshot.season,today)??(open&&playingNow(snapshot)?true:nextLimitsApply(snapshot,today)),phase=snapshot.calendar?phaseOf(snapshot,clock):null;
+ const limits=ceilingApplies(snapshot,snapshot.season,today)??(open&&playingNow(snapshot)?true:nextLimitsApply(snapshot,today));
  if(!gap&&limits===false)note('roster','Roster size','off','The limits apply from the Free Agent Auction to the end of the season.');
  else if(old||limits!==true||!snapshot.live?.teams||stale.teams||mine===null)note('roster','Roster size','failed',old||limits!==true?gap??'This copy can’t say whether the roster limits apply now.':'Your roster couldn’t be read.');
  else{

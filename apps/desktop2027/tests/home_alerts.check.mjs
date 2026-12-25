@@ -60,6 +60,11 @@ test('H1: a fresh read on a calendar that ended says it couldn’t check, never 
   const p=phaseOf(s,ms('2027-09-12T17:00:00Z'));assert.deepEqual([p.id,p.ends],['unknown','2027-09-05']);assert.equal(playingNow(s),false);assert.match(stripOf(s,p).line,/can’t say what time of year/);});
  assert.equal(calendarGap({snapshotDate:'2027-09-05',rows:Y2027},'2027-09-05'),null,'the last day itself is covered');assert.match(calendarGap(null,'2027-01-01'),/isn’t available/);assert.match(calendarGap({snapshotDate:'2027-01-01',rows:[]},'2027-01-01'),/no dates/);
 });
+test('in the season with no open week in the copy, the checks couldn’t run; it is never called the offseason',()=>{
+ const s=league('2026-11-18T17:00:00Z');s.throughWeek=10;delete s.postseason;s.matchups=[];
+ at('2026-11-18T17:00:00Z',()=>{const p=phaseOf(s,ms('2026-11-18T17:00:00Z'));assert.deepEqual([p.id,p.ends],['unknown',null]);assert.match(stripOf(s,p).line,/season is under way/);assert.equal(state(leagueAlerts(s,ME),'lineup'),'failed');
+  for(const text of said(s)){assert.doesNotMatch(text,/✓|No week is being played/);assert.match(text,/which week is being played/);}});
+});
 test('"doesn’t apply" comes only from a recent calendar that reaches today; then the offseason can be clear',()=>{
  const s=league('2027-03-10T15:00:00Z');s.postseason={currentWeek:17,finalThrough:17,completed:[],upcoming:[]};
  at('2027-03-10T17:00:00Z',()=>{const v=leagueAlerts(s,ME);assert.deepEqual([state(v,'lineup'),state(v,'roster')],['off','off']);assert.deepEqual(v.failed,[]);

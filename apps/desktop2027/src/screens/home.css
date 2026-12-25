@@ -163,6 +163,7 @@
 
 /* Home with league data: the days left before each date, and your starters with their points. */
 .h-lead,.h-lead > * { min-width:0; }
+.h-lead > * + * { margin-top:var(--ups-space-7); }
 .h-dates .h-left { font-family:var(--ups-font-display); font-weight:var(--ups-weight-bold); white-space:nowrap; font-variant-numeric:var(--ups-font-numeric); }
 .h-dates .h-left.is-soon { color:var(--ups-color-accent-interactive); }
 .h-players { list-style:none; margin:0; padding:0; columns:2 26ch; column-gap:var(--ups-space-7); }

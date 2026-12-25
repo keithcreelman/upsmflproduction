@@ -13,7 +13,7 @@ import {daysAhead,dayLine,OPENS} from '../../data/league_days.js';
 import {weekOneDay} from '../../data/cap_cut.js';
 import {connected,heldRead,liveRead} from '../kit/act.js';
 import {leagueNow} from '../../live/league_clock.js';
-import {daysBetween,BID_RUNS} from './phase.js';
+import {daysBetween,BID_RUNS,unknownWhy} from './phase.js';
 import {SEASON_LIMIT,AUCTION_LIMIT} from '../../data/roster_limit.js';
 import {RULES} from '../../data/cap_team.js';
 import {STARTERS} from '../../data/alerts_league.js';
@@ -73,7 +73,7 @@ export function stripOf(snapshot,phase,{facts=null,id=null}={}){
   :{title:'Trade deadline today',line:phase.closes===null?'The hour isn’t set':'Closes at '+easternTimeLabel(row.time)+' · then no trades until the offseason',right:phase.closes===null?null:h('span',{class:'hcalendar-next'},h('b',{class:'hcount'},countdown(phase.closes-phase.now)),' ',h('span',{class:'muted'},'to make a trade'))};
  if(phase.id==='champion')return {title:snapshot.season+' season complete',line:fname(phase.champion.winner.franchiseId)+' won the UPS Championship',right:soon()};
  if(phase.id==='preseason')return {title:'Preseason',line:'Rosters and contracts are set before Week 1',right:until(phase,row,'until the contract deadline,')};
- if(phase.id==='unknown')return {title:'League calendar out of date',line:'The dates in this copy end '+snapshotDateLabel(phase.ends)+', so it can’t say what time of year this is',right:null};
+ if(phase.id==='unknown')return {title:phase.ends?'League calendar out of date':'Week not known',line:unknownWhy(phase),right:null};
  if(phase.id==='offseason')return {title:'Offseason',line:phase.next?dayLine(phase.next):'The next league date isn’t set',right:soon()};
  const title=(phase.id==='playoffs'?'Playoffs · ':'')+'Week '+week+(round==='Regular season'?'':' · '+round);
  if(!facts)return {title,line:null,right:h('span',{class:'hcalendar-next'},next(snapshot,phase))};
@@ -168,8 +168,8 @@ export function OffseasonList(snapshot,facts,id,phase){
  return Spot((facts.mine?'My offseason':'Offseason')+' checklist',link('Calendar','calendar'),phase.unrecorded?h('p',{class:'muted'},'The '+snapshot.season+' final isn’t recorded in this copy, so no champion is shown.'):null,
   shown.length?h('ol',{class:'hsteps'},shown.map(step)):h('p',null,'No league date is set yet.'),h('p',{class:'muted cap'},'Dates from the league calendar as of '+(snapshot.calendar?snapshotDateLabel(snapshot.calendar.snapshotDate):'not available')+(unset.length?'. No date set yet: '+unset.join(', '):'')+'.'));
 }
-/** Today is past the last date this copy has: nothing is said about the time of year. */
-export const NoCalendar=phase=>Spot('League calendar',link('Calendar','calendar'),h('p',null,NOT_HERE('The dates in this copy end '+snapshotDateLabel(phase.ends)+', so what is due now can’t be checked here. MFL has the current season.')));
+/** This copy can't say what time of year it is, or which week: it says so and guesses nothing. */
+export const NoCalendar=phase=>Spot(phase.ends?'League calendar':'This week',link('Calendar','calendar'),h('p',null,NOT_HERE(unknownWhy(phase)+'. MFL has the current week.')));
 /** Between the Free Agent Auction and Week 1 (board 12). */
 export function BeforeWeekOne(snapshot,facts,id,phase){
  const n=facts.active,limit=SEASON_LIMIT,least=RULES.rosterMin,over=n===null?null:n-limit,asOf=n===null?'':' Rosters as of '+snapshotDateLabel(snapshot.rosters.snapshotDate)+'.';

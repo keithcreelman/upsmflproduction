@@ -2,11 +2,14 @@
 // nothing, and a time nobody has set is never made up: that day is then only a day.
 import {AUCTION_RULES,nominationWindow,easternTime,HOURS} from '../../live_rooms/rules.js';
 import {etDay} from '../../live/when.js';
+import {snapshotDateLabel} from '../../format/index.js';
 import {openWeek,isFinal,bothSides,bracketGames} from '../league/season_model.js';
 import {nowOr} from '../../data/today.js';
 import {SAVED_DATES} from '../../data/league_dates_2027.js';
 import {withOpenings} from '../../data/league_days.js';
-const DAY=24*HOURS;
+const DAY=24*HOURS,LAST_WEEK=17;   // the bracket finals' week (league_context_v1.md, season calendar)
+/** Why the time of year isn't known, as one sentence without its full stop. */
+export const unknownWhy=phase=>phase.ends?'The dates in this copy end '+snapshotDateLabel(phase.ends)+', so it can’t say what time of year this is':'The season is under way, but this copy can’t say which week is being played';
 /** The times of year with a week to play. */
 export const PLAYING=Object.freeze(['regular','playoffs','deadline']);
 export const addDays=(day,n)=>new Date(Date.parse(day+'T00:00:00Z')+n*DAY).toISOString().slice(0,10);
@@ -38,7 +41,7 @@ export function auctionNow(row,now){
 }
 /**
  * phaseOf(snapshot, now) -> {id, now, today, week, row?, auction?, champion?, next}
- *  id: 'draft' | 'era' | 'faa' | 'deadline' | 'regular' | 'playoffs' | 'champion' | 'offseason' | 'preseason' | 'unknown' (today is past the calendar's last date)
+ *  id: 'draft' | 'era' | 'faa' | 'deadline' | 'regular' | 'playoffs' | 'champion' | 'offseason' | 'preseason' | 'unknown' (today is past the calendar's last date, `ends`, or it is the season and no open week is known)
  *  An event on today's date comes before the season around it. next: the league date still to come.
  */
 export function phaseOf(snapshot,now){
@@ -55,6 +58,8 @@ export function phaseOf(snapshot,now){
   if(due){const closes=at(due);return {...base,id:'deadline',row:due,closes,closed:closes===null?null:now>=closes};}
   return {...base,id:snapshot.postseason?'playoffs':'regular'};
  }
+ // the calendar says a week is being played and this copy has none open: that is a gap in the copy, not the offseason
+ if(!over&&!before&&cut!==null&&finals!==null&&!isFinal(snapshot,LAST_WEEK))return {...base,id:'unknown',ends:null};
  if(champion&&finals&&daysBetween(finals.start,today)<=SHOWN.championDays)return {...base,id:'champion',champion};
  // the year's own order: after the Free Agent Auction comes the preseason, which ends when Week 1 is being played
  const faa=rows.filter(r=>r.key==='freeAgentAuction'&&auctionOf(r).through<today).at(-1),nextCut=rows.find(r=>r.key==='contractDeadline'&&r.start>=today);
