@@ -39,9 +39,9 @@ let kept=null;
 if(LIVE)lookOnReturn(()=>kept?[kept.feed]:[]);
 function theRoom(){
  if(kept)return kept;
- if(LIVE){const feed=createFeed({server:LIVE,id:'draft',keepIn:team=>sentHere(team,'draft'),hidden:()=>document.hidden});return kept={feed,replay:createLive(feed),view:'players',layout:null,round:null,mineOnly:false,open:new Set(),pos:'all',query:'',only:'available',sort:'nfl',shown:20,feedOpen:false,practice:true,get lostAt(){return feed.lostAt;},mine:new Map()};}
+ if(LIVE){const feed=createFeed({server:LIVE,id:'draft',keepIn:team=>sentHere(team,'draft'),hidden:()=>document.hidden});return kept={feed,replay:createLive(feed),view:'players',layout:null,round:null,mineOnly:false,open:new Set(),pos:'all',query:'',only:'available',sort:null,shown:20,feedOpen:false,practice:true,get lostAt(){return feed.lostAt;},mine:new Map()};}
  const first=D.picks[0][4]*1000,to=D.picks.at(-1)[4]*1000+60000,from=first-60000,rounds=[...new Set(D.order.map(o=>o[0]))];
- kept={view:'players',layout:null,round:null,mineOnly:false,open:new Set(),pos:'all',query:'',only:'available',sort:'nfl',shown:20,feedOpen:false,practice:false,lostAt:null,answer:'normal',mine:new Map(),
+ kept={view:'players',layout:null,round:null,mineOnly:false,open:new Set(),pos:'all',query:'',only:'available',sort:null,shown:20,feedOpen:false,practice:false,lostAt:null,answer:'normal',mine:new Map(),
   replay:createReplay({name:'draft',from,to,speeds:SPEEDS.draft,start:1,times:[...D.picks.map(p=>p[4]*1000),...D.trades.map(t=>t[0]*1000)],jump:'Choose a round',
    days:[...rounds.map(r=>({at:r===1?from:D.picks.filter(p=>p[0]<r).at(-1)[4]*1000,label:'Round '+r})),{at:to,label:'The end'}]})};
  return kept;
@@ -171,11 +171,12 @@ function drawDraft(snapshot,teamId,room,next){
 
  // ---------- the players ----------
  const ids=[...new Set([...D.prospects,...D.picks.map(p=>p[3])])].filter(id=>WHO.get(id)?.name),facts=id=>prospectFacts(id),byName=(a,b)=>nameOf(a).localeCompare(nameOf(b));
+ const sortNow=()=>room.sort??(phone()?'mine':'nfl');
  const openCount=()=>ids.filter(id=>statusOf(draft,draft.current,id).ok).length;
  const SORT={nfl:(a,b)=>nflOrder(facts(a))-nflOrder(facts(b)),mine:(a,b)=>(own().rank(a)??9e4)-(own().rank(b)??9e4)||nflOrder(facts(a))-nflOrder(facts(b)),name:()=>0,pos:(a,b)=>(posOf(a)??'~').localeCompare(posOf(b)??'~')||nflOrder(facts(a))-nflOrder(facts(b))};
  const madeText=s=>s.label+' '+fname(s.holder);
  function Players(){
-  const slot=draft.current,b=own(),rows=ids.map(id=>({id,s:statusOf(draft,slot,id)})).filter(({id,s})=>(room.only==='all'||s.ok)&&inPos(posOf(id),room.pos)&&(!room.query||searchKey(nameOf(id)+' '+(facts(id)?.college??'')+' '+(nflOf(id)??'')).includes(room.query))).sort((a,c)=>SORT[room.sort](a.id,c.id)||byName(a.id,c.id));
+  const slot=draft.current,b=own(),rows=ids.map(id=>({id,s:statusOf(draft,slot,id)})).filter(({id,s})=>(room.only==='all'||s.ok)&&inPos(posOf(id),room.pos)&&(!room.query||searchKey(nameOf(id)+' '+(facts(id)?.college??'')+' '+(nflOf(id)??'')).includes(room.query))).sort((a,c)=>SORT[sortNow()](a.id,c.id)||byName(a.id,c.id));
   count.textContent=openCount()+' of '+plural(ids.length,DATA.season+' rookie')+(rows.length===openCount()?'':' · '+rows.length+' shown');if(!rows.length)return [StatePanel({kind:'empty',title:'No prospects match',body:room.only==='all'?null:'Taken players are hidden. Choose Taken or restricted to see them.'})];
   const page=rows.slice(0,room.shown),rank=id=>b.rank(id)??h('span',{class:'muted'},'—',h('span',{class:'sr-only'},'Not ranked')),name=r=>h('span',{class:r.s.status==='Selected'?'dm-gone':null},NameButton(r.id));
   const status=r=>{const at=draft.taken.get(r.id);return h('span',{class:'lr-you'},StatusLabel(r.s.status),r.s.ok?null:h('small',null,at?madeText(at):r.s.why));},note=id=>b.note(id)?h('small',{class:'dm-note'},'My note: '+b.note(id)):null;
@@ -232,7 +233,7 @@ function drawDraft(snapshot,teamId,room,next){
   if(feed){for(const x of feed.news()){const text='Practice: your selection at '+x.target+': '+endedAs(x);me().notices.unshift(text);speak(text);force=true;if(x.step==='confirmed')mine.store.set(unsentKey,null);}
    const slot=draftAt(room,teamId).current,text=ON_CLOCK+(slot?' at '+slot.label:'')+'.';if(slot?.holder===teamId&&!me().stopped.has(slot.label)){me().stopped.add(slot.label);me().notices.unshift(text);speak(text);force=true;}else if(slot?.holder!==teamId)me().notices=me().notices.filter(t=>!t.startsWith(ON_CLOCK));}
   const now=replay.clock.at;draft=draftAt(room,teamId);changed=changedIn(room,teamId,draft);
-  const time=draft.done?'Final':draft.clockFrom===null?'Before the first pick':room.lostAt!==null?'Not up to date':clockText(now-draft.clockFrom),tick=()=>{clock.textContent=time;for(const n of board.querySelectorAll('.dm-elapsed'))n.textContent=time;stamp.textContent='Board: MFL-confirmed picks · updated '+when(room.lostAt??(feed?.readAt??now));};tick();
+  const time=draft.done?'Final':draft.clockFrom===null?'Before the first pick':room.lostAt!==null?'Not up to date':clockText(now-draft.clockFrom),tick=()=>{clock.textContent=time;for(const n of board.querySelectorAll('.dm-elapsed'))n.textContent=time;stamp.textContent='Updated '+when(room.lostAt??(feed?.readAt??now))+' · MFL-confirmed picks';};tick();
   const shape=[wideNow()>=WIDE,wideNow()>=TWO,phone()].join(),sign=[feed?[feed.version,!!behindLine(feed,now),JSON.stringify(feed.own(teamId)),waiting().map(r=>r.id+r.step+r.why),early(room,teamId).map(x=>x.target)].join():'',draft.made.length,draft.trades.length,room.lostAt===null?'':spanText(now-room.lostAt),shape].join('|');if(!force&&sign===signature)return;signature=sign;
   const across=board.querySelector('.dm-scroll')?.scrollLeft??null;
   keepPlace(page,null,()=>{pinned.replaceChildren(pin());notices.replaceChildren(...[staleLine(room,now),feed?behindLine(feed,now):null,feed?othersLine(feed.own(teamId)):null,...early(room,teamId).map(x=>aheadLine('your pick at '+x.target)),feed&&feed.own(teamId)?.actions.on===false?h('p',{class:'lr-notice is-out'},feed.own(teamId).actions.why):null,...(room.practice?me().notices.slice(0,2):[]).map(t=>h('p',{class:'lr-notice'},t))].filter(Boolean));
@@ -258,7 +259,7 @@ function drawDraft(snapshot,teamId,room,next){
   const again=()=>{room.shown=20;Find();paint(true);},set=key=>v=>{const on=document.activeElement?.getAttribute('data-fk');room[key]=v;again();if(on)find.querySelector('[data-fk="'+on+'"]')?.focus();};
   const box=h('input',{id:'lr-search',type:'search',class:'field',placeholder:'Search prospects','aria-label':'Search prospects',value:room.query,on:{input:e=>{room.query=searchKey(e.target.value);room.shown=20;paint(true);}}});
   find.replaceChildren(box,choice('Position','lr-pos',POS,room.pos,set('pos'),{hide:true}),h('button',{type:'button',class:'ubtn sm','data-fk':'lr-only:all','aria-pressed':String(room.only==='all'),on:{click:()=>set('only')(room.only==='all'?'available':'all')}},'Taken or restricted'),h('span',{class:'dm-space'}),
-   pick('lr-sort','Sort',[['nfl','NFL draft position'],['mine','My rank'],['name','Name'],['pos','Position']],room.sort,v=>{room.sort=v;room.shown=20;paint(true);}));
+   pick('lr-sort','Sort',[['nfl','NFL draft position'],['mine','My rank'],['name','Name'],['pos','Position']],sortNow(),v=>{room.sort=v;room.shown=20;paint(true);}));
  }
  // ---------- the replay's own controls: one line on a desktop, behind a button on a phone ----------
  const answers=h('div',{class:'lr-answers'}),Answers=()=>answers.replaceChildren(...(room.practice&&!feed?[pick('lr-answer','When I send',ANSWERS,room.answer,v=>{room.answer=v;}),h('button',{type:'button',class:'ubtn','data-fk':'lr-clear',on:{click:()=>{room.mine.delete(teamId);if(mine.store.get(unsentKey,null)?.practice)mine.store.set(unsentKey,null);speak('Your practice picks are cleared.');paint(true);}}},'Clear my practice picks'),connectionButton(room,()=>paint(true))]:[]));

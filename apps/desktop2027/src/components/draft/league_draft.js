@@ -64,7 +64,7 @@ function Results(snapshot,id){
 }
 const NEEDS_HISTORY=['Results','Past drafts','How picks turned out','By owner','Pick trades'];
 const VIEW={'My picks':(s,id)=>[...MyPicks(s,id),Salaries()],'All picks':(s,id)=>[...AllPicks(s,id),Salaries()],Prospects,'Mock draft':MockDraft,'Round 6 order':RoundSix,'Draft Room':DraftRoom,Results,'Past drafts':PastDrafts,'How picks turned out':Outcomes,'By owner':Owners,'Pick trades':PickTrades};
-const link=(name,on,cls)=>h('a',{class:cls,href:sectionHref('rookie-draft',name),'aria-current':on?'page':null,'data-fk':'tab:'+sectionSlug(name)},name);
+const link=(name,on,cls)=>h('a',{class:cls,href:sectionHref('rookie-draft',name),'aria-current':on?'page':null,'data-fk':'tab:'+sectionSlug(name)},name==='Draft Room'?'Draft room':name);
 export function LeagueDraft({snapshot,franchise}){
  const {area,page}=draftPage(),f=franchiseById(franchise.id),pages=DRAFT_AREAS.find(([a])=>a===area)[1];
  return h('div',{class:'pg research-page dr-page'},PageHead({title:'Rookie Draft',stamp:page==='Draft Room'&&roomStamp()||'Picks and results as of '+snapshotDateLabel(snapshot.draft.snapshotDate),right:page==='Draft Room'?null:Identity({franchise:f,slot:'eventBroadcast',optional:true})}),
