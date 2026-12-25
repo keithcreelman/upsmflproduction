@@ -198,6 +198,11 @@ a.fo-nm,.fo-mv .fo-nm:not([data-player]) { color:var(--ups-color-accent-interact
 .fo-top :is(th,td) { vertical-align:top; white-space:normal; } .fo-top td:last-child { white-space:nowrap; }
 /* before and after, in the league's contract record */
 .fo-was { margin:0; } .fo-was > div { display:grid; grid-template-columns:var(--ups-space-11) minmax(0,1fr); gap:var(--ups-space-4); } .fo-was dt { color:var(--ups-color-text-secondary); } .fo-was dd { margin:0; }
+.fo-standing,.fo-ruling { margin-block:var(--ups-space-3) var(--ups-space-5); padding:var(--ups-space-4) var(--ups-space-5); border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); border-radius:var(--ups-radius-control); }
+.fo-standing p { margin:0; } .fo-standing p + p { padding-top:var(--ups-space-2); }
+.fo-ruling-h { display:flex; flex-wrap:wrap; justify-content:space-between; gap:var(--ups-space-3); margin:0 0 var(--ups-space-4); } .fo-ruling .fo-facts > div:last-child { border:0; padding-bottom:0; }
+.fo-status dd { font-weight:var(--ups-weight-regular); } .fo-request { display:grid; gap:var(--ups-space-5); } .fo-request .field.fo-area { width:100%; height:auto; padding-block:var(--ups-space-3); } .fo-sure { display:flex; align-items:center; gap:var(--ups-space-3); }
+.fo-one-part { max-width:var(--ups-office-plan-most); }
 .fo-rulings { margin:0; padding-left:var(--ups-space-6); } .fo-rulings li { padding-block:var(--ups-space-1); }
 @media (max-width: 820px) { :is(.fo-t,.fo-event) .fo-nm { display:inline-flex; align-items:center; min-height:var(--ups-office-touch); min-width:var(--ups-office-touch); }
   .fo-real .fo-player.ubtn.ubtn,.fo-contracts :is(.fo-cell,.sortbtn,.dt-group-toggle) { min-height:var(--ups-office-touch); } .fo-contracts .fo-cell { min-width:var(--ups-space-8); } .fo-alone { min-height:var(--ups-office-touch); } }
