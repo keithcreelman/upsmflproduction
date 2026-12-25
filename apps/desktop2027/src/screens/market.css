@@ -465,3 +465,4 @@ p.mk-bad { margin:0; font-size:var(--ups-size-small); font-weight:var(--ups-weig
 .market-results .market-people { display:grid; }
 .mk-stack-lead { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-1) var(--ups-space-4); }
 .market-real .mk-history .mk-kv dd :is(span,small,button,a) { white-space:normal; }
+@media (width < 600px) { .market-real .market-trade-sums .id0 { --idw:9ch; } .market-real .market-trade-sums :is(th,td) { padding-inline:var(--ups-space-1); font-size:var(--ups-size-caption); } .market-real .market-trade-sums td.num { white-space:normal; } }

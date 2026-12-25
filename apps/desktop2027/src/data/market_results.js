@@ -6,6 +6,15 @@ export const marketResults = (transactions) => (transactions?.rows ?? []).filter
 /** Blind-bid runs, newest first: [{ at, won }]. */
 export function runsOf(rows) { const wins = rows.filter((r) => r.kind === 'blindBid'); return [...new Set(wins.map((r) => r.at))].map((at) => ({ at, won: wins.filter((r) => r.at === at).length })).sort((a, b) => b.at - a.at); }
 /**
+ * What a dropped player's salary was when this team added him this season: { amount } for a winning bid, { least: true } for a first-come add, null when no
+ * record proves it. The last thing that brought him in has to be that add, so a trade in, or a contract from before the season, stays unknown.
+ */
+export function salaryWhenAdded(rows, id, franchiseId, at) {
+  const got = (rows ?? []).filter((r) => r.at < at && (r.added.includes(`p${id}`) || (r.kind === 'trade' && r.removed.includes(`p${id}`)))).sort((a, b) => b.at - a.at)[0];
+  if (!got || got.franchiseId !== franchiseId) return null;
+  return got.kind === 'blindBid' && got.amount !== null ? { amount: got.amount } : got.kind === 'freeAgent' ? { least: true } : null;
+}
+/**
  * What the league has on record for one drop: { state: 'none' } nobody was dropped · { state: 'charged', amount, season } · { state: 'unpriced', season } · { state: 'unknown' }.
  * charges: this team's own next-season list (kit read nextSeason), or null when it can't be read. Only an entry for this player from about the same day counts,
  * so a second drop of the same player never borrows the first one's price. Nothing is worked out here, and no entry never means no penalty.

@@ -46,8 +46,10 @@ function Competitive({ index, draft, names }) {
 function Penalties(snapshot, t, words) {
   const next = snapshot.season + 1, host = h('div'), drops = openDrops(snapshot, t), owes = (w) => `${w}’s ${next} drop penalty`;
   const draw = () => { const mine = chargesFor(t, next), known = mine && Number.isFinite(mine.total), waiting = mine?.unpriced ?? [];
-    host.replaceChildren(`${nameOf(t)}: `, ...(known ? [`${moneyExact(Math.abs(mine.total))} in ${next} ${mine.total < 0 ? 'credits' : 'charges'} so far, not in the room here. `] : []), waiting.length ? `${waiting.map(owes).join(', ')} not yet posted` : known && mine.complete && !mine.waiting ? 'none waiting' : `${next} drop penalties not yet posted`,
-      ...(!known && drops?.length ? [h('details', { class: 'mk-passed' }, h('summary', null, `${plural(drops.length, 'player')} dropped since the auction`), h('p', { class: 'mk-dim' }, `What each one costs in ${next} isn’t known here: ${drops.map((d) => words.who(d.id)).join(', ')}.`))] : [])); };
+    const more = waiting.length || !(known && mine.complete && !mine.waiting);
+    host.replaceChildren(h('strong', null, nameOf(t)), known ? ` has ${moneyExact(Math.abs(mine.total))} in ${next} ${mine.total < 0 ? 'credits' : 'charges'} confirmed so far, not in the room here.` : more ? ` may still owe ${next} cap money for players it dropped. The amount isn’t known yet.` : '',
+      known ? (waiting.length ? ` Still without an amount: ${waiting.map(owes).join(', ')}.` : more ? ' More may be added.' : ' None waiting.') : '',
+      ...(!known && drops?.length ? [h('details', { class: 'mk-passed' }, h('summary', null, `Who: any of ${plural(drops.length, 'dropped player')}`), h('p', { class: 'mk-dim' }, `Dropped since the summer auction, and what each costs in ${next} isn’t known here: ${drops.map((d) => words.who(d.id)).join(', ')}.`))] : [])); };
   draw(); askLeague(t, 'nextSeason', {}, draw); return host;
 }
 function Financial({ snapshot, index, draft, names, words }) {
