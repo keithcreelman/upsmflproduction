@@ -138,6 +138,43 @@ test('Player page: news is switched off, with no tab and nothing asked; switched
     }));
   } finally { await browser.close(); }
 });
+test('Compare: order, replace, folding groups, a kept view, an earlier season, and two players in focus', { skip: !tools }, async () => {
+  const browser = await tools.pw.chromium.launch();
+  try {
+    await Promise.all([['light', 1440], ['dark', 1024], ['dark', 320]].map(async ([theme, width]) => {
+      const { page, to, clean, done } = await site(browser, { theme, width }), region = page.locator('#players-region'); await to('players');
+      await region.getByRole('button', { name: 'RB', exact: true }).click(); for (let i = 0; i < 3; i++) await region.locator('[data-pick]:not(:checked)').nth(i * 5).check(); await region.getByRole('button', { name: 'Open Compare' }).click();
+      const table = region.getByRole('table', { name: 'Player comparison' }); await table.waitFor(); const names = () => table.locator('.pp-card .pp-nm').allInnerTexts(), first = await names();
+      await table.getByRole('button', { name: /^Move .* right$/ }).first().click(); assert.deepEqual(await names(), [first[1], first[0], first[2]]); assert.match(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), /^Move .* right$/, 'focus stays with the player who moved');
+      await table.getByRole('button', { name: /^Replace / }).first().click(); await page.locator('#compare-replace').waitFor(); await clean(); await table.getByRole('button', { name: /^Replace / }).first().click(); assert.equal(await page.locator('#compare-replace').count(), 0);
+      const fold = table.getByRole('button', { name: 'Consistency' }); assert.equal(await fold.getAttribute('aria-expanded'), 'true'); await fold.click(); assert.equal(await fold.getAttribute('aria-expanded'), 'false'); assert.equal(await table.getByRole('rowheader', { name: 'Top-12 weeks' }).count(), 0);
+      await region.getByRole('button', { name: 'Save as my view' }).click(); await page.reload(); await page.waitForFunction(() => window.__upsReady === true); assert.equal(await region.locator('.pp-cmp').count(), 0, 'picks are for the visit'); await to('players');
+      await region.getByRole('button', { name: 'RB', exact: true }).click(); for (let i = 0; i < 2; i++) await region.locator('[data-pick]:not(:checked)').nth(i * 5).check(); await region.getByRole('button', { name: 'Open Compare' }).click(); await table.waitFor(); assert.equal(await fold.getAttribute('aria-expanded'), 'false', 'the kept view'); await clean();
+      await region.getByRole('button', { name: 'Focus two players' }).click(); const two = await region.getByLabel('Second player').locator('option').count(); assert.equal(two, 2); const who = await region.getByLabel('First player').inputValue(); await region.getByLabel('Second player').selectOption(who);
+      assert.equal(await table.getByText('Difference', { exact: true }).count(), 1); assert.equal(await region.getByRole('button', { name: 'Focused: two players' }).getAttribute('aria-pressed'), 'true'); await clean();
+      await region.getByRole('button', { name: 'Focused: two players' }).click(); assert.equal((await names()).length, 2, 'leaving focus restores the picks'); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await done();
+    }));
+  } finally { await browser.close(); }
+});
+test('Player page: the game log sorts, changes view and opens a week; the contract in full; the compact row; a statistic found by name', { skip: !tools }, async () => {
+  const browser = await tools.pw.chromium.launch();
+  try {
+    await Promise.all([['light', 1440], ['dark', 375]].map(async ([theme, width]) => {
+      const { L, page, full, to, clean, done } = await site(browser, { theme, width }), star = L.snapshot.rosters.rows.find((p) => p.franchiseId === ME && p.position === 'RB');
+      await to(`player/${star.playerId}/overview`); await full.locator('.pp-hero h1').waitFor(); const row = full.locator('.pp-bar');
+      assert.match(await row.getAttribute('class'), /is-rest/, 'under the large header the row has no second name'); assert.equal(await row.getByRole('button', { name: 'Actions', exact: true }).isVisible(), true); assert.equal(await row.locator('.pp-nm').isVisible(), false);
+      await page.evaluate(() => scrollTo(0, document.querySelector('.pp-hero').getBoundingClientRect().bottom + scrollY + 40)); await row.locator('.pp-nm').waitFor({ state: 'visible' }); await full.getByRole('heading', { name: 'Where he stands' }).waitFor();
+      await full.getByRole('tab', { name: 'Game log', exact: true }).click(); const log = full.getByRole('table', { name: /game log$/ }); await log.waitFor();
+      const heading = (name) => log.getByRole('columnheader', { name, exact: true }), points = () => log.locator('tbody tr:not(.pp-detail) td:nth-child(3), tbody tr:not(.pp-detail) th + td + td').allInnerTexts();
+      await log.getByRole('button', { name: 'Points', exact: true }).click(); assert.equal(await heading('Points').getAttribute('aria-sort'), 'descending'); assert.equal(await heading('Week').getAttribute('aria-sort'), 'none');
+      const got = (await points()).map(parseFloat).filter(Number.isFinite); assert.ok(got.length > 3); assert.deepEqual(got, got.slice().sort((a, b) => b - a)); assert.equal(await page.evaluate(() => document.activeElement.textContent.trim().startsWith('Points')), true, 'the heading keeps the keyboard');
+      const open = log.getByRole('button', { name: /open the details$/ }).first(), week = (await open.getAttribute('aria-label')).split(',')[0]; await open.click(); await log.getByText('NFL team that week').waitFor(); assert.equal(await log.getByRole('button', { name: `${week}, close the details` }).getAttribute('aria-expanded'), 'true'); await clean();
+      for (const v of ['Fantasy', 'Usage', 'Red zone']) await full.getByRole('radio', { name: v, exact: true }).check({ force: true }); await clean();
+      await full.getByRole('tab', { name: 'Contract', exact: true }).click(); for (const name of ['Remaining salary schedule', 'Original contract structure']) await full.getByRole('heading', { name, exact: true }).waitFor(); await clean();
+      await page.keyboard.press('Escape'); await page.getByRole('button', { name: /^Search/ }).first().click(); await page.locator('.udlg input[type="search"]').fill('yards per carry'); const hit = page.locator('.usearch-hit', { hasText: 'Yards per carry' }); await hit.first().click(); await page.waitForFunction(() => location.hash === '#/statistics'); await page.getByRole('heading', { name: 'Statistics', level: 1 }).waitFor(); await done();
+    }));
+  } finally { await browser.close(); }
+});
 test('Compare: four players of different positions, highlights only what compares each with his own position', { skip: !tools }, async () => {
   const browser = await tools.pw.chromium.launch();
   try {
@@ -145,7 +182,7 @@ test('Compare: four players of different positions, highlights only what compare
       const { page, to, clean, done } = await site(browser, { theme, width }), region = page.locator('#players-region'); await to('players');
       const pick = async (n) => { for (let i = 0; i < n; i++) await region.locator('[data-pick]:not(:checked)').nth(i * 15).check(); };
       await region.getByRole('button', { name: 'RB', exact: true }).click(); await pick(2); await region.getByRole('button', { name: 'Open Compare' }).click(); const table = region.getByRole('table', { name: 'Player comparison' }); await table.waitFor();
-      await table.getByText('’23').first().waitFor(); assert.equal(await table.locator('thead th').count(), 2); assert.ok(await table.locator('.is-best').count() > 1, 'one position: the higher figure stands out'); for (const row of ['Salary, 2026', 'Signed through', 'Points per $1,000']) assert.equal(await table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: row, exact: true }) }).locator('.is-best').count(), 0, row); await clean();
+      await table.getByText('’23').first().waitFor(); assert.equal(await table.locator('thead th').count(), 2); assert.ok(await table.locator('.is-best').count() > 1, 'one position: the higher figure stands out'); for (const row of ['Salary, 2026', 'Signed through', 'Points per $1,000', 'Total contract value']) assert.equal(await table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: row, exact: true }) }).locator('.is-best').count(), 0, row); await clean();
       await to('players'); await region.getByRole('button', { name: 'WR', exact: true }).click(); await pick(2); await region.getByRole('button', { name: 'Open Compare' }).click(); await table.waitFor(); assert.equal(await table.locator('thead th').count(), 4);
       const lit = await table.locator('tr:has(.is-best) th[scope=row]').allInnerTexts(); assert.ok(lit.every((t) => t === 'Against rostered players at his position'), lit.join()); assert.match(await region.innerText(), /different positions/); await clean();
       await table.getByRole('button', { name: /^Remove / }).first().click(); assert.equal(await table.locator('thead th').count(), 3); assert.equal(await page.evaluate(() => document.activeElement.id), 'compare-add'); await done();

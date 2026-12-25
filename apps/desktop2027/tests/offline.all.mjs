@@ -149,3 +149,4 @@ import './injury_list.check.mjs';
 import './player_groups_read.check.mjs';
 import './watchlist.check.mjs';
 import './compare.check.mjs';
+import './profile_facts.check.mjs';

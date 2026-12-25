@@ -46,7 +46,7 @@ const saved = { get tab() { const t = store.get('player.tab'); return TABS.inclu
 const inFrontOffice = () => /^#\/front-office\b/.test(location.hash);
 /** Contract first in Front Office, Overview everywhere else, until the owner picks a section; then that one, everywhere. */
 export const firstTab = (frontOffice = inFrontOffice()) => saved.tab ?? (frontOffice ? 'Contract' : 'Overview');
-const view = { period: 'Regular season', mode: 'Points', week: null };   // the same for every player this visit
+const view = { period: 'Regular season', mode: 'Points', week: null, season: null, log: 'Statistics', sort: { key: 'week', dir: 'desc' }, openWeek: null };   // the same for every player this visit
 let menuOpen = null;                                                       // the view whose Actions menu is open
 globalThis.document?.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !menuOpen) return; e.stopImmediatePropagation(); e.preventDefault(); menuOpen.toggleMenu(false); }, true);
 globalThis.document?.addEventListener('click', (e) => { if (menuOpen && !e.composedPath().some((n) => n.classList?.contains('pp-menu'))) menuOpen.toggleMenu(false, false); });
@@ -91,16 +91,18 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
     const overview = tab_ === 'Overview', list = neighbors(p.id), move = (d) => { const to = list.ids[list.at + d]; if (to) openAnother(to, true); };
     const stepper = (label, d, text) => h('button', { type: 'button', class: 'ubtn', disabled: !list.ids[list.at + d] || list.at < 0, 'aria-label': label, on: { click: () => move(d) } }, text);
     const steps = [stepper('Previous player', -1, '‹'), stepper('Next player', 1, '›')];
-    const bar = h('div', { class: 'pp-bar' }, h('div', { class: 'pp-con' }, Face(p, bio), full && !overview ? h('h1', { class: 'pp-nm', id: nameId, tabindex: '-1' }, playerName(p), InjuryCode(p)) : h('span', { class: 'pp-nm' }, playerName(p), InjuryCode(p)), full ? InjuryWords(p) : null,
+    const bar = h('div', { class: full && overview && !v.past ? 'pp-bar is-rest' : 'pp-bar' }, h('div', { class: 'pp-con' }, Face(p, bio), full && !overview ? h('h1', { class: 'pp-nm', id: nameId, tabindex: '-1' }, playerName(p), InjuryCode(p)) : h('span', { class: 'pp-nm' }, playerName(p), InjuryCode(p)), full ? InjuryWords(p) : null,
       h('span', { class: 'pp-z' }, full ? steps : null, Menu(p, x, row)), h('span', { class: 'pp-brk' }), fact(owner, status, 'is-owner'),
       fact(p.pointsRank ? p.pos + p.pointsRank.rank : 'No rank', p.games ? `${p.ppg.toFixed(1)} a game` : 'no games'), fact(p.contract ? moneyExact(p.contract.currentSalary) : 'No contract', p.contract ? `through ${p.contract.endSeason}` : ''),
       next ? fact(opponentText(next.game), next.game.kickoff ? dateLabel(next.game.kickoff * 1000) : `Week ${next.game.week}`) : dataOf(facts.games) ? fact('No game', p.team ? 'none left' : 'no NFL team') : null), Tabs(tab_));
-    const sheet = h('div', { class: 'pp-sheet', role: 'tabpanel', id: panelId, 'aria-labelledby': `pp-t-${sectionSlug(tab_)}` }, LiveLine(league, p.id), body(x, tab_), h('p', { class: 'pp-credit' }, 'Photos and team logos: ESPN and MFL. Statistics: nflverse and MFL.'));
+    const sheet = h('div', { class: 'pp-sheet', role: 'tabpanel', id: panelId, 'aria-labelledby': `pp-t-${sectionSlug(tab_)}` }, LiveLine(league, p.id), body(x, tab_), h('p', { class: 'pp-credit' }, `Photos and team logos: ESPN and MFL. Statistics: nflverse and MFL.${facts.regular?.saved || facts.box?.saved ? ` These were saved with this copy, through Week ${index.through}.` : ''}`));
     if (full) {
       const stat = (value, small) => h('div', null, h('b', null, value), h('small', null, small));
       root.replaceChildren(...[overview ? Hero(p, bio, { id: nameId, back, about, own: [h('b', null, owner), ` ${status} · ${deal}`], stats: [p.pointsRank ? stat(p.pos + p.pointsRank.rank, 'in points') : null, p.ppgRank ? stat(p.pos + p.ppgRank.rank, 'in points a game') : null, next ? stat(opponentText(next.game), p.projected != null && index.projections?.week === next.game.week ? `${p.projected.toFixed(1)} projected` : `Week ${next.game.week}`) : null] }) : null, bar, overview ? null : h('div', { class: 'pp-sheet pp-backrow' }, back), sheet].filter(Boolean));
     } else root.replaceChildren(tools(steps, list), Panel(p, bio, { id: nameId, own: [h('b', null, owner), ` · ${deal}${p.franchiseId && p.rosterStatus !== 'ROSTER' ? ` · ${status}` : ''}`, about ? [h('br'), about] : null] }), bar, sheet);
-    v.name = playerName(p);
+    v.name = playerName(p); v.watch?.disconnect(); const hero = full && overview ? $('.pp-hero', root) : null;
+    // His name, face and figures join the row only once the header above has scrolled away. Actions are always there.
+    if (hero && 'IntersectionObserver' in globalThis) { v.watch = new IntersectionObserver(([e]) => { if (!root.isConnected) return; v.past = !e.isIntersecting && e.boundingClientRect.bottom <= (e.rootBounds ? e.rootBounds.top : 0) + 2; bar.classList.toggle('is-rest', !v.past); }); v.watch.observe(hero); }
   }
   function Tabs(now) {
     const list = h('div', { class: 'pp-tabs', role: 'tablist', 'aria-label': 'Player profile sections' }, TABS.map((t) => h('button', { type: 'button', role: 'tab', id: `pp-t-${sectionSlug(t)}`, 'aria-selected': String(t === now), 'aria-controls': panelId, tabindex: t === now ? '0' : '-1', on: { click: () => choose(t, true) } }, t)));
@@ -127,7 +129,7 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
   }
   v.toggleMenu = (on, focus = true) => { v.menu = on; if (on) menuOpen = v; else if (menuOpen === v) menuOpen = null; draw(); if (focus) $('[data-fk="pp-actions"]', root)?.focus({ preventScroll: true }); };
   v.redraw = redraw; v.draw = draw;
-  v.show = (next, { keepTab = true } = {}) => { v.id = String(next); v.menu = false; if (menuOpen === v) menuOpen = null; view.week = null; if (!keepTab) v.tab = null; };
+  v.show = (next, { keepTab = true } = {}) => { v.id = String(next); v.menu = false; if (menuOpen === v) menuOpen = null; view.week = null; view.openWeek = null; if (!keepTab) v.tab = null; };
   draw(); return v;
 }
 const say = (text) => { releaseAnnouncement('player'); announce('player', text); };
