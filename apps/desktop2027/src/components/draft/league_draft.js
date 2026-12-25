@@ -21,7 +21,7 @@ import {Prospects} from './prospects_page.js';
 import {MockDraft} from './mock_page.js';
 import {RoundSix} from './round_six_page.js';
 import {PastDrafts,Outcomes,Owners,PickTrades} from './history_page.js';
-import {DraftRoom} from '../../live_rooms/draft_room.js';
+import {DraftRoom,roomStamp} from '../../live_rooms/draft_room.js';
 import {earnerOf} from './history_model.js';
 import {team,fname,fact,spoken,select,search,heading,quiet,StackTable,teams} from './bits.js';
 
@@ -67,7 +67,7 @@ const VIEW={'My picks':(s,id)=>[...MyPicks(s,id),Salaries()],'All picks':(s,id)=
 const link=(name,on,cls)=>h('a',{class:cls,href:sectionHref('rookie-draft',name),'aria-current':on?'page':null,'data-fk':'tab:'+sectionSlug(name)},name);
 export function LeagueDraft({snapshot,franchise}){
  const {area,page}=draftPage(),f=franchiseById(franchise.id),pages=DRAFT_AREAS.find(([a])=>a===area)[1];
- return h('div',{class:'pg research-page dr-page'},PageHead({title:'Rookie Draft',stamp:'Picks and results as of '+snapshotDateLabel(snapshot.draft.snapshotDate),right:Identity({franchise:f,slot:'eventBroadcast',optional:true})}),
+ return h('div',{class:'pg research-page dr-page'},PageHead({title:'Rookie Draft',stamp:page==='Draft Room'&&roomStamp()||'Picks and results as of '+snapshotDateLabel(snapshot.draft.snapshotDate),right:page==='Draft Room'?null:Identity({franchise:f,slot:'eventBroadcast',optional:true})}),
   h('nav',{class:'fo-nav kit-tabs','aria-label':'Rookie Draft sections'},DRAFT_AREAS.map(([a])=>link(a,a===area,'ubtn'))),
   pages.length>1?h('nav',{class:'dr-sub','aria-label':area+' pages'},pages.map(p=>link(p,p===page,'dr-sub-link'))):null,
   snapshot.draft.inventory.length?h('div',{class:'dr-view'},!snapshot.draft.history.length&&NEEDS_HISTORY.includes(page)?StatePanel({kind:'empty',title:'No draft results are recorded yet'}):VIEW[page](snapshot,franchise.id)):StatePanel({kind:'unavailable',title:'Draft picks aren’t available right now'}));

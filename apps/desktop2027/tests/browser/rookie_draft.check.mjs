@@ -105,3 +105,59 @@ checked('Front Office: 2028 picks are listed with their cost, and none can be tr
  const {page,close}=await open('my-picks');await page.evaluate(()=>{location.hash='#/front-office/draft-picks';});await page.getByText('Your 2028 picks').first().waitFor();const said=await page.locator('main').innerText();
  assert.match(said,/No 2028 pick can be traded until the 2027 season opens/);assert.match(said,/Round 1\s+\$5,000 to \$15,000\s+\$15,000 to \$45,000/);await close();
 });
+// ---------- the Draft Room, against the approved board ----------
+const nextUntil=async(page,re)=>{for(let i=0;i<120&&!re.test(await page.locator('.dm-band').innerText());i++)await page.click('[data-fk="replay-next"]');assert.match(await page.locator('.dm-band').innerText(),re);};
+const shows=(page,fk)=>page.locator('[data-fk="'+fk+'"]').isVisible();
+checked('Draft Room: rounds run down and picks across, all six in view, the pick on the clock in lime, and the switch works at every size',async()=>{
+ for(const [width,first] of [[1440,'grid'],[1280,'grid'],[1024,'round'],[768,'round'],[375,'round'],[320,'round']]){
+  const {page,close}=await open('draft-room',{width}),at='at '+width+': ',phone=width<700;await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel · you/);
+  if(phone)await page.click('[data-fk="lr-dview:board"]');
+  for(const l of ['grid','round','team'])assert.ok(await shows(page,'lr-layout:'+l),at+l+' is offered');
+  assert.equal(await page.locator('[data-fk="lr-layout:'+first+'"]').getAttribute('aria-pressed'),'true',at+'opens '+first);
+  await page.click('[data-fk="lr-layout:grid"]');
+  const g=await page.evaluate(()=>{const rows=[...document.querySelectorAll('.dm-grid tbody tr')],now=document.querySelector('.dm-grid .is-now'),box=n=>n.getBoundingClientRect(),lime=document.createElement('i');lime.style.background='var(--ups-color-accent-brand)';document.body.append(lime);const want=getComputedStyle(lime).backgroundColor;lime.remove();
+   return {heads:rows.map(r=>r.querySelector('th').firstChild.data),labels:rows.map(r=>[...r.querySelectorAll('td')].map(c=>c.querySelector('.dm-no').textContent)),across:rows.every(r=>{const c=[...r.querySelectorAll('td')].map(box);return c.every((b,i)=>!i||b.left>c[i-1].left&&Math.abs(b.top-c[0].top)<1);}),down:rows.every((r,i)=>!i||box(r).top>box(rows[i-1]).top),tall:box(document.querySelector('.dm-grid')).height,now:now.innerText,lime:getComputedStyle(now).backgroundColor===want,mine:[...document.querySelectorAll('.dm-grid .is-mine .dm-no')].map(n=>n.textContent)};});
+  assert.deepEqual(g.heads,['Round 1','Round 2','Round 3','Round 4','Round 5','Round 6'],at);assert.deepEqual(g.labels,[1,2,3,4,5,6].map(r=>Array.from({length:12},(_,i)=>r+'.'+String(i+1).padStart(2,'0'))),at);
+  assert.ok(g.across&&g.down&&g.lime,at+JSON.stringify(g));assert.match(g.now,/1\.09[\s\S]*On the clock[\s\S]*Real Deal Creel/);assert.deepEqual(g.mine,['1.07','1.09','2.09','3.09','3.12','6.08'],at);if(width>=1200)assert.ok(g.tall<440,at+'all six rounds fit on a screen, '+g.tall);
+  assert.match(await page.locator('.dm-grid td',{hasText:'KC Concepcion'}).innerText(),/WR · Real Deal Creel\s+via Gride/);
+  if(phone)assert.ok(await page.evaluate(()=>{const s=document.querySelector('.dm-scroll').getBoundingClientRect(),n=document.querySelector('.dm-grid .is-now').getBoundingClientRect();return n.left>=s.left&&n.right<=s.right+1;}),at+'the pick on the clock is in view');
+  await page.click('[data-fk="lr-layout:round"]');assert.equal(await page.locator('.dm-rounds section').count(),width>=900?2:1,at);assert.match(await page.locator('.dm-rounds section').first().innerText(),/8 of 12 made/);assert.equal(await page.locator('.dm-lines .is-now').count(),1);
+  await page.click('[data-fk="lr-layout:team"]');assert.equal(await page.locator('.dm-card').count(),12,at);assert.match(await page.locator('.dm-card.is-now').innerText(),/Real Deal Creel[\s\S]*On the clock/);await page.click('[data-fk="card:0008"]');assert.equal(await page.locator('.dm-card.is-now ul li').count(),6);
+  await close();
+ }
+});
+checked('Draft Room: who is on the clock stays in view, on a first look and while scrolling, and there is never a countdown',async()=>{
+ for(const [width,height] of [[1440,900],[1024,768],[768,1024],[375,667],[320,568]]){
+  const {page,close}=await open('draft-room',{width});await page.setViewportSize({width,height});await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel · you/);await page.evaluate(()=>scrollTo(0,0));
+  const see=()=>page.evaluate(()=>{const b=document.querySelector('.dm-big').getBoundingClientRect(),e=document.querySelector('.dm-time .dm-elapsed').getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight&&e.top>=0&&e.bottom<=innerHeight;});
+  assert.ok(await see(),width+': on the first screen');await page.evaluate(()=>scrollTo(0,Math.min(1400,document.querySelector('.dm-room').getBoundingClientRect().bottom+scrollY-innerHeight)));await page.waitForTimeout(60);assert.ok(await page.evaluate(()=>scrollY>200),width+': scrolled');assert.ok(await see(),width+': after scrolling');
+  const band=await page.locator('.dm-band').innerText();assert.match(band,/1\.10 Blake Bombers/);assert.match(band,/1\.09 · 2\.09 · 3\.09 · 3\.12 · 6\.08/);assert.doesNotMatch(band,/remaining|time left/i);if(width>=700)assert.match(band,/Draft clock: proposed, not enforced/);
+  await close();
+ }
+});
+checked('Draft Room: the players, the private rank, sorting and the queue are on the same screen, and nothing private is on the board',async()=>{
+ const {page,close}=await open('draft-room',{width:1280});
+ await page.evaluate(()=>localStorage.setItem('ups2.f0.draftboard.0008.2026',JSON.stringify({v:1,order:['17502','17557'],queue:['17502','17499'],info:{'17499':{n:'Hands after the catch'}}})));await page.reload();await page.waitForFunction(()=>window.__upsReady===true);await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel · you/);
+ const heads=await page.locator('.dm-players thead th').allInnerTexts();for(const w of ['My rank','Prospect','Pos','NFL','NFL draft position','Draft status'])assert.ok(heads.some(t=>t.startsWith(w)),w);
+ const first=()=>page.locator('.dm-players tbody tr').first().innerText();assert.match(await first(),/David Bailey[\s\S]*Round 1, pick 2[\s\S]*Available/);
+ await page.selectOption('#lr-sort','mine');assert.match(await first(),/^1\s[\s\S]*Omar Cooper Jr\./);await page.selectOption('#lr-sort','nfl');
+ await page.click('[data-fk="lr-pos:kick"]');assert.deepEqual([...new Set(await page.locator('.dm-players tbody td[data-column=pos]').allInnerTexts())].sort(),['PK','PN']);await page.click('[data-fk="lr-pos:all"]');
+ await page.click('[data-fk="lr-only:all"]');await page.fill('#lr-search','Makai Lemon');assert.match(await first(),/Hands after the catch[\s\S]*Selected[\s\S]*1\.06 Hawks/);assert.equal(await page.locator('[data-fk="pick:17499"]').isDisabled(),true);await page.fill('#lr-search','');
+ const rail=await page.locator('.dm-rail').innerText();assert.match(rail,/My queue private[\s\S]*Omar Cooper Jr\. WR[\s\S]*my rank 1 · NFL draft round 1, pick 30/);assert.match(rail,/Just picked[\s\S]*1\.08[\s\S]*Kenyon Sadiq TE\s+CBP · .*entered by the commissioner/);
+ for(const l of ['grid','round','team']){await page.click('[data-fk="lr-layout:'+l+'"]');assert.doesNotMatch(await page.locator('.dm-boardpart').innerHTML()+await page.locator('.dm-band').innerHTML(),/my rank|Hands after|queue/i,l);}
+ await page.evaluate(()=>localStorage.setItem('ups2.f0.viewingAs','"0001"'));await page.addInitScript(()=>localStorage.setItem('ups2.f0.viewingAs','"0001"'));await page.reload();await page.waitForFunction(()=>window.__upsReady===true);await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel(?! · you)/);
+ assert.doesNotMatch(await page.locator('.dm-room').innerHTML(),/Hands after|my rank \d/);assert.ok(await page.locator('.dm-select').evaluateAll(l=>l.length>0&&l.every(b=>b.disabled)),'Select is off for a team that isn’t on the clock');
+ await close();
+});
+checked('Draft Room: the last look before a pick shows five checks and the rookie contract, keeps the choice, and sends nothing',async()=>{
+ for(const width of [1280,375]){
+  const {page,close}=await open('draft-room',{width});await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel · you/);await page.fill('#lr-search','Omar Cooper');await page.click('[data-fk="pick:17502"]');const box=page.locator('[role=dialog]').last(),said=await box.innerText();
+  assert.match(said,/Select Omar Cooper Jr\. with pick 1\.09/);assert.match(said,/WR · NYJ · Indiana · NFL draft position: round 1, pick 30/);
+  for(const w of ['Player eligibility','Pick ownership now','Round restriction','Previously confirmed selections','Duplicate submission'])assert.ok(said.includes(w),w);
+  assert.match(said,/3 years · \$7,000 each · \$21,000 total/);assert.match(said,/2026 \$7,000 · 2027 \$7,000 · 2028 \$7,000/);assert.match(said,/Eligible · 2029 \$12,000 · decide by the September 2028 contract deadline/);assert.match(said,/Not eligible \(Round 1\)/);assert.match(said,/cap room after\s+Not available/);assert.match(said,/Not sent yet/);
+  assert.deepEqual(await runAxe(page,tools.axeSource,'[role=dialog]'),[]);
+  await box.getByRole('button',{name:'Cancel'}).click();assert.match(await page.locator('.dm-wait').innerText(),/Not sent yet\s+Omar Cooper Jr\. at 1\.09/);
+  await page.click('[data-fk="unsent"]');await box.getByRole('button',{name:'Submit pick'}).click();await page.waitForFunction(()=>/Nothing was sent|switched off/i.test([...document.querySelectorAll('[role=dialog]')].at(-1)?.innerText??''));await page.keyboard.press('Escape');
+  await close();
+ }
+});

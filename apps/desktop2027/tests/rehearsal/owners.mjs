@@ -28,10 +28,12 @@ export async function nominate(d,player,amount,opts){
  if(!await p.locator('#lr-amount').count()){await p.waitForFunction(()=>document.querySelector('.udlg-layer'));if(!await p.locator('#lr-amount').count()){const why=await outcome(p);await shut(p);return {why};}}
  return sendIt(p,amount,'Practice nomination',opts);
 }
+/** The draft is one screen. A phone shows one part at a time, so there its own button is pressed first; every pick and trade opens under Just picked. */
+export async function part(p,v){const b=p.locator('[data-fk="lr-dview:'+(v==='activity'?'board':v)+'"]');if(await b.isVisible())await b.click();if(v==='activity'&&!await p.locator('.lr-feed').count())await p.click('[data-fk="lr-dview:activity"]');}
 export async function pickPlayer(d,player,{twice=false}={}){
- const p=d.page;await shut(p);await p.click('[data-fk="lr-dview:players"]');await p.click('[data-fk="lr-only:all"]');await p.fill('#lr-search',player);const b=seen(p,'pick:'+player);
+ const p=d.page;await shut(p);await part(p,'players');if(await p.locator('[data-fk="lr-only:all"]').getAttribute('aria-pressed')==='false')await p.click('[data-fk="lr-only:all"]');await p.fill('#lr-search',player);const b=seen(p,'pick:'+player);
  try{await b.click({timeout:2500});}catch{await p.fill('#lr-search','');return {why:'no pick button'};}
- await p.waitForFunction(()=>document.querySelector('.udlg-layer'),null,{timeout:8000});const go=box(p).getByRole('button',{name:'Make practice pick'});
+ await p.waitForFunction(()=>document.querySelector('.udlg-layer'),null,{timeout:8000});const go=box(p).getByRole('button',{name:'Submit practice pick'});
  if(!await go.count()){const why=await outcome(p);await shut(p);return {why};}
  if(twice)await go.dblclick();else await go.click();const text=await outcome(p);await shut(p);await p.fill('#lr-search','');return {text};
 }

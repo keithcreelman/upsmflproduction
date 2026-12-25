@@ -21,6 +21,10 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
   if(!/Replay of 2026/.test(m.text))p.say(where+' has no replay label');for(const v of await runAxe(p,tools.axeSource))p.say(where+' '+v.id+' '+v.nodes[0]);
  };
  const box=p=>p.locator('dialog,[role=dialog]').last();
+ /** The Draft Room is one screen. A phone shows it one part at a time, so there the part's own button is pressed first; every pick and trade opens under Just picked. */
+ const part=async(p,v)=>{const press=async k=>{const b=p.locator('[data-fk="'+k+'"]');if(await b.isVisible())await b.click();};await press('lr-dview:'+(v==='activity'?'board':v));if(v==='activity'&&!await p.locator('.lr-feed').count())await p.click('[data-fk="lr-dview:activity"]');};
+ /** On a phone the replay's speed, day and practice switch are behind one button. */
+ const settings=async p=>{const b=p.locator('[data-fk="lr-settings"]');if(await b.isVisible()&&await b.getAttribute('aria-expanded')==='false')await b.click();};
  /** The wait after a send, without waiting. The page measures it on the browser's own forward-only clock. */
  const later=p=>p.evaluate(()=>{const now=performance.now.bind(performance);performance.now=()=>now()+121000;});
  /** Too soon after a send: Check MFL says why, and the money or the pick stays held. Then the wait is over and the same button settles it. */
@@ -34,7 +38,8 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
    const teams=await p.locator('.lr-teams tbody tr').allInnerTexts();assert.equal(teams.filter(t=>/\$(11,000|24,000) over \$300,000\s+By that morning’s salary copy, not checked against MFL/.test(t)).length,2);assert.equal(teams.filter(t=>/\$2,000 over \$300,000\s+If it wins everyone it leads, by that morning’s salary copy, not checked against MFL/.test(t)).length,1);assert.equal(teams.filter(t=>/\$0\s+\$/.test(t)).length,0);
    assert.equal(teams.filter(t=>/Not valid/i.test(t)).length,0,'the 2026 record never calls a real team’s auction not valid');
    await p.click('[data-fk="lr-event:era"]');await p.selectOption('#lr-day',{index:2});await look(p,'expired rookies');await p.close();
-   const d=await open(w,'rookie-draft/draft-room',theme);await d.selectOption('#lr-day',{index:3});for(const v of ['board','players','list','activity']){await d.click('[data-fk="lr-dview:'+v+'"]');await look(d,v);}await d.close();
+   const d=await open(w,'rookie-draft/draft-room',theme);await settings(d);await d.selectOption('#lr-day',{index:3});for(const v of ['board','players','list','activity']){await part(d,v);await look(d,v);}
+   await part(d,'board');for(const v of ['grid','round','team']){await d.click('[data-fk="lr-layout:'+v+'"]');await look(d,'board '+v);}await d.close();
   }));
   // Who may be available: the same checks for its own controls on a phone.
   const c=await open(375,'auctions/room');await c.evaluate(()=>{location.hash='#/auctions/prepare';});await c.waitForSelector('.lr-coming');assert.deepEqual(await c.evaluate(()=>[...document.querySelectorAll('.lr-coming :is(button,select,input)')].filter(n=>n.getClientRects().length&&!n.closest('.dr-player')&&n.getBoundingClientRect().height<44).map(n=>n.textContent.slice(0,30))),[]);await c.close();
@@ -75,13 +80,14 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
   // The draft stops for this team in practice; only an eligible, untaken player can be picked; the board shows the pick once it is confirmed.
   const d=await open(1440,'rookie-draft/draft-room');await d.check('#lr-practice');await d.selectOption('#lr-day',{index:3});await d.selectOption('#lr-speed','2m');await d.click('[data-fk="replay-play"]');await d.waitForFunction(()=>document.querySelector('.lr-pin-draft.is-turn')&&/on the clock at 3\.08/.test(document.querySelector('.lr-notices').innerText),null,{timeout:60000});
   // A pick that never arrives: its slot and the bar say Practice until MFL is checked, then nothing does.
-  await d.selectOption('#lr-answer','lost');await d.click('[data-fk="lr-make"]');await d.click('[aria-label="Pick Aiden Fisher"]');await box(d).getByRole('button',{name:'Make practice pick'}).click();await d.waitForTimeout(200);assert.match(await box(d).innerText(),/not confirmed/);await d.keyboard.press('Escape');await d.click('[data-fk="lr-dview:board"]');
-  assert.match(await d.locator('.lr-slot',{hasText:'3.08'}).innerText(),/Selection pending\s+Practice/);assert.match(await d.locator('.lr-pin').innerText(),/Practice draft, not 2026/);await checkTwice(d);assert.doesNotMatch(await d.locator('.lr-slot',{hasText:'3.08'}).innerText(),/Practice/);assert.doesNotMatch(await d.locator('.lr-pin').innerText(),/Practice/);await d.selectOption('#lr-answer','normal');
-  await d.click('[data-fk="lr-make"]');const who='Aiden Fisher';await d.click('[aria-label="Pick '+who+'"]');await box(d).getByRole('button',{name:'Make practice pick'}).click();await d.waitForTimeout(200);assert.match(await box(d).innerText(),/Practice: Selected/);await d.keyboard.press('Escape');
-  await d.click('[data-fk="lr-dview:board"]');assert.match(await d.locator('.lr-grid').innerText(),new RegExp('3\\.08 · L\\.A\\. Looks\\s+\\w+\\s+'+who+'\\s+Practice'));
+  const find=async who=>{await d.fill('#lr-search',who);await d.locator('.dm-players').getByRole('button',{name:'Select '+who}).click();};
+  await d.selectOption('#lr-answer','lost');await find('Aiden Fisher');await box(d).getByRole('button',{name:'Submit practice pick'}).click();await d.waitForTimeout(200);assert.match(await box(d).innerText(),/not confirmed/);await d.keyboard.press('Escape');
+  assert.match(await d.locator('.lr-slot',{hasText:'3.08'}).innerText(),/Selection pending\s+L\.A\. Looks\s+Practice/);assert.match(await d.locator('.lr-pin').innerText(),/Practice draft, not 2026/);await checkTwice(d);assert.doesNotMatch(await d.locator('.lr-slot',{hasText:'3.08'}).innerText(),/Practice/);assert.doesNotMatch(await d.locator('.lr-pin').innerText(),/Practice/);await d.selectOption('#lr-answer','normal');
+  const who='Aiden Fisher';await find(who);await box(d).getByRole('button',{name:'Submit practice pick'}).click();await d.waitForTimeout(200);assert.match(await box(d).innerText(),/Practice: Selected/);await d.keyboard.press('Escape');
+  assert.match(await d.locator('.lr-grid').innerText(),new RegExp('3\\.08\\s+'+who+'\\s+\\w+ · L\\.A\\. Looks\\s+Practice'));
   assert.equal(await d.locator('.lr-badge').innerText(),'Practice, not the 2026 results');assert.match(await d.locator('.lr-pin').innerText(),/Practice draft, not 2026/);assert.match(await d.locator('.lr-mine li',{hasText:who}).innerText(),/Practice/);
-  await d.click('[data-fk="lr-dview:activity"]');const picks=await d.locator('.lr-feed li').evaluateAll(rows=>rows.map(r=>r.innerText));for(const t of picks.filter(t=>/ picked /.test(t)))assert.equal(/Practice/.test(t),/^.*3\.08 /s.test(t),t);
-  await d.uncheck('#lr-practice');assert.equal(await d.locator('.lr-badge').innerText(),'Replay of 2026');for(const v of ['board','players','list','activity']){await d.click('[data-fk="lr-dview:'+v+'"]');assert.deepEqual((await d.locator('.lr-room').innerText()).match(/practice[^\n]*/gi),['Practice picks'],v);}await d.close();
+  await part(d,'activity');const picks=await d.locator('.lr-feed li').evaluateAll(rows=>rows.map(r=>r.innerText));for(const t of picks.filter(t=>/ picked /.test(t)))assert.equal(/Practice/.test(t),/^.*3\.08 /s.test(t),t);
+  await d.uncheck('#lr-practice');assert.equal(await d.locator('.lr-badge').innerText(),'Replay of 2026');for(const v of ['board','players','list','activity']){await part(d,v);assert.deepEqual((await d.locator('.lr-room').innerText()).match(/practice[^\n]*/gi),['Practice picks'],v);}await d.close();
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
  assert.deepEqual([...new Set(found)],[]);
 });

@@ -2,6 +2,7 @@
 // The draft moves on only when MFL shows a selection. There is no countdown and nothing picks for anyone: the room shows time passed, never time left.
 import {rookieContract} from '../format/index.js';
 import {ROUND_SIX_POSITIONS} from '../components/draft/draft_model.js';
+export const ROUND_SIX_TEXT='Round 6 takes '+ROUND_SIX_POSITIONS.slice(0,-1).join(', ')+' and '+ROUND_SIX_POSITIONS.at(-1)+' only.';
 export const slotName=(round,pick)=>round+'.'+String(pick).padStart(2,'0');
 /**
  * order: [round, pick, franchise] as MFL has it when the draft opens, in order.
@@ -42,10 +43,10 @@ export function readDraft({order,picks=[],trades=[],opensAt=null},now=Infinity){
 /** Whether a player can be taken with this pick. status is one of the approved words. facts: {pos, held, known} */
 export function eligible(slot,{pos,takenBy=null,held=null}){
  if(takenBy)return {ok:false,status:'Selected',why:'Taken at '+takenBy.label+'.'};
- if(held)return {ok:false,status:'On a UPS roster',why:'He’s already on a UPS roster.'};
+ if(held)return {ok:false,status:'On a UPS roster',why:'This player is already on a UPS roster.'};
  if(slot&&slot.round===6){
-  if(!pos)return {ok:false,status:'Not verified',why:'His position isn’t listed, so Round 6 can’t accept him.'};
-  if(!ROUND_SIX_POSITIONS.includes(pos))return {ok:false,status:'Restricted',why:'Round 6 is for IDP, K and P only.'};
+  if(!pos)return {ok:false,status:'Not verified',why:'No position is listed, so Round 6 can’t accept this player.'};
+  if(!ROUND_SIX_POSITIONS.includes(pos))return {ok:false,status:'Restricted',why:ROUND_SIX_TEXT};
  }
  return {ok:true,status:'Available',why:null};
 }
