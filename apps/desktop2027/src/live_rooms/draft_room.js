@@ -27,7 +27,7 @@ import {isCommissioner} from '../components/commissioner/access.js';
 import {boardBook} from '../data/draft_board.js';
 import {names,SPEEDS} from './replay.js';
 import {noKind,NO_WORDS,pickSheet,checksFor,contractRows} from './draft_sheet.js';
-import {readDraft,eligible,contractFor,untilNext,slotName,ROUND_SIX_TEXT} from './draft_engine.js';
+import {readDraft,eligible,contractFor,untilNext,slotName,newestFirst,ROUND_SIX_TEXT} from './draft_engine.js';
 import {practiceDesk,withPracticePicks,practicePickWhy,practiceSlots,ANSWERS} from './practice.js';
 import {createReplay,createLive,endedAs,lookOnReturn,behindLine,othersLine,aheadLine,sentHere,clockText,when,choice,pick,privateQueue,refuse,requestId,speak,spanText,STALE,staleLine,connectionButton,practiceTag,settleButtons} from './room_kit.js';
 
@@ -224,7 +224,7 @@ function drawDraft(snapshot,teamId,room,next){
  const asset=ref=>{const now=/^d\d{4}-(\d)-(\d\d)$/.exec(ref),later=/^f(\d{4})-(\d)-(\d{4})$/.exec(ref);return now?now[1]+'.'+now[2]:later?later[1]+' Round '+later[2]+(' ('+fname(later[3])+')'):ref[0]==='p'?nameOf(ref.slice(1)):'Something not listed';};
  const entered=s=>s.byCommissioner?'entered by the commissioner':'entered by the owner';
  function Picked(){
-  const last=draft.made.slice().sort((a,b)=>b.at-a.at||b.index-a.index).slice(0,3),all=[...draft.made.map(s=>({at:s.at,s})),...draft.trades.map(t=>({at:t.at,t}))].sort((a,b)=>b.at-a.at);
+  const all=newestFirst(draft),last=all.filter(x=>x.s).slice(0,3).map(x=>x.s);
   return h('section',{class:'dm-picked'},h('h2',null,'Just picked'),last.length?h('ol',{class:'dm-last'},last.map(s=>h('li',null,h('b',{class:'dm-chip num'},s.label),h('span',null,NameButton(s.playerId),' ',posOf(s.playerId),' ',Mark(s),h('small',{class:'muted'},fname(s.holder)+' · '+when(s.at)+' · '+entered(s)))))):h('p',{class:'muted'},'No picks yet.'),
    all.length?h('button',{type:'button',class:'linklike','data-fk':'lr-dview:activity','aria-expanded':String(room.feedOpen),on:{click:()=>{room.feedOpen=!room.feedOpen;paint(true);}}},room.feedOpen?'Hide all picks and trades':'All picks and trades'):null,
    room.feedOpen&&all.length?h('ol',{class:'lr-feed'},all.map(({at,s,t})=>h('li',{class:(s?s.holder===teamId:[t.a,t.b].includes(teamId))?'is-mine':null},h('span',{class:'muted lr-when'},when(at)),s?h('span',null,s.label+' · '+fname(s.holder)+' picked ',Player(s.playerId),s.byCommissioner?h('small',{class:'lr-sub'},'Entered by the commissioner'):null,Mark(s)):

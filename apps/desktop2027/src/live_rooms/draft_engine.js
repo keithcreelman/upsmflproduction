@@ -57,3 +57,5 @@ export function untilNext(draft,team){
  const left=draft.current?[draft.current,...draft.next]:draft.next,i=left.findIndex(s=>s.holder===team);
  return i<0?null:{picks:i,slot:left[i]};
 }
+/** A read draft’s picks and trades, the newest first. MFL gives times to the second, so two picks can share one: then the later pick is the newer, and a trade came before the pick it was made for. */
+export const newestFirst=({made,trades})=>[...trades.slice().reverse().map(t=>({at:t.at,t})),...made.slice().sort((a,b)=>a.index-b.index).map(s=>({at:s.at,s}))].map((x,i)=>[x,i]).sort(([a,i],[b,j])=>b.at-a.at||j-i).map(([x])=>x);

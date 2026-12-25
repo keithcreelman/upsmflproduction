@@ -1,5 +1,6 @@
 // Past drafts against the league's own saved records: the draft results, the ownership register, the trade log and the final finishes. Owner names are read
 // while the test runs; none is written here, and none may reach the page.
+import {readDraft,newestFirst} from '../src/live_rooms/draft_engine.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -186,4 +187,8 @@ test('a pick that wasn’t made says how it ended, and only MFL’s own no reads
  const past=steps=>({history:steps.map(step=>({step}))}),CASES=[[{step:'refused',...past(['checking','sending','refused'])},'refused'],[{step:'refused',...past(['checking','refused'])},'stopped'],[{step:'refused'},'stopped'],[{step:'not_made',...past(['checking','sending','not_confirmed','not_made'])},'lost'],
   [{step:'refused',fromServer:true,code:'mfl_refused'},'refused'],[{step:'not_made',fromServer:true,code:'mfl_refused'},'refused'],[{step:'refused',fromServer:true,code:'not_your_pick'},'stopped'],[{step:'refused',fromServer:true,code:null},'stopped'],[{step:'not_made',fromServer:true,code:'never_arrived'},'lost']];
  for(const [r,kind] of CASES)assert.equal(noKind(r),kind,JSON.stringify(r));assert.deepEqual(NO_WORDS,{refused:'MFL refused it',lost:'it never reached MFL',stopped:'not sent'});
+});
+test('two picks MFL gives the same second are listed with the later pick first, and a trade under the pick it was made for',()=>{
+ const order=[[1,1,'0001'],[1,2,'0002'],[1,3,'0003']],at=1000,read=readDraft({order,picks:[[1,1,'0001','11',at,false],[1,2,'0002','12',at,true],[1,3,'0004','13',at+5,false]],trades:[[at+5,'0003','0004',['DP_00_02'],[]]]});
+ assert.deepEqual(newestFirst(read).map(x=>x.s?.label??'trade'),['1.03','trade','1.02','1.01']);
 });
