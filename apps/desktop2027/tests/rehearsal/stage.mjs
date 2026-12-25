@@ -28,7 +28,7 @@ export default {async fetch(request,env){
  const mfl=async(op,rest)=>{const r=await env.MFL.fetch('https://mfl.invalid/',{method:'POST',body:JSON.stringify({op,...rest})});if(r.status!==200)throw new Error('no answer');return r.json();};
  const cache={match:async k=>{const v=kept.get(k);return v&&v.until>nowMs()?new Response(v.text):undefined;},put:async(k,r)=>{const s=Number(/max-age=(\\d+)/.exec(r.headers.get('Cache-Control'))[1]);kept.set(k,{text:await r.text(),until:nowMs()+s*1000});},delete:async k=>kept.delete(k)};
  // the worker's own stored copies of MFL's rosters: what each player's contract was when the season ended
- const bucket={get:async key=>{const c=await mfl('copy',{key});return c?{text:async()=>c.text,customMetadata:c.of}:null;}};
+ const bucket={get:async key=>{const c=await mfl('copy',{key});return c?{text:async()=>c.text,customMetadata:c.of,uploaded:new Date(c.at)}:null;}};
  const out=await handleRooms({env:{...env,UPS_MFL_BACKUPS:bucket},request,url,path:url.pathname,nowMs,memo,cache,sendWaitMs:Number(env.SEND_WAIT),mflWaitMs:Number(env.MFL_WAIT),
   activeSeason:async()=>({ok:true,season:'${YEAR}'}),
   signedIn:async()=>as?{league:env.LEAGUE_ID,season:'${YEAR}',fid:as}:{refusal:{http:401,body:{ok:false,status:'refused',reason:'unauthenticated',message:'Sign in to MFL to see this.'}}},
@@ -54,7 +54,7 @@ export async function setStage({event,seed=1,league={},rate=10,startAt}){
   try{
    if(m.op==='read'&&readHolds.length&&readHolds[0].type===m.type)await readHolds.shift().fn();
    if(m.op==='read')return Response.json(await mfl.read(m.type,m.params,m.season));
-   if(m.op==='copy')return Response.json(m.key==='snapshots/'+COPY_DAY+'/rosters.json'?{text:JSON.stringify({version:'1.0',rosters:{franchise:TEAMS.map((id,i)=>({id,player:[{id:String(99001+i),status:'ROSTER',salary:'1000',contractStatus:'Vet-FAA',contractYear:'1'},...ending.filter(x=>x.team===id).map(x=>({id:x.player,status:'ROSTER',salary:'1000',contractStatus:x.status,contractYear:String(x.years)}))]}))}}),of:{season:String(YEAR-1),mfl_league_id:LEAGUE}}:null);
+   if(m.op==='copy')return Response.json(m.key==='snapshots/'+COPY_DAY+'/rosters.json'?{text:JSON.stringify({version:'1.0',rosters:{franchise:TEAMS.map((id,i)=>({id,player:[{id:String(99001+i),status:'ROSTER',salary:'1000',contractStatus:'Vet-FAA',contractYear:'1'},...ending.filter(x=>x.team===id).map(x=>({id:x.player,status:'ROSTER',salary:'1000',contractStatus:x.status,contractYear:String(x.years)}))]}))}}),of:{season:String(YEAR-1),mfl_league_id:LEAGUE},at:COPY_DAY+'T09:05:20Z'}:null);
    if(m.op==='ownPage'){const p=await mfl.ownPage(m.team);return Response.json({...p,maximums:[...p.maximums]});}
    if(m.op==='send'){const r=m.request;sends.push({at:clock.at,...r});if(holds.length)await holds.shift()(r);return Response.json(await mfl.send(r));}
   }catch{/* no answer */}
@@ -66,15 +66,16 @@ export async function setStage({event,seed=1,league={},rate=10,startAt}){
   bindings:{LEAGUE_ID:LEAGUE,LIVE_ROOMS:'actions',COMMISH_FRANCHISE_IDS:'0008',SEND_WAIT:String(25000/rate),MFL_WAIT:String(Math.max(2000,8000/rate))}});
  const outside=[];let mf=start(),db=await mf.getD1Database('UPS_MFL_DB');
  const statements=f=>fs.readFileSync(path.join(SERVER,'worker/migrations',f),'utf8').replace(/--[^\n]*/g,'').split(';').map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
- for(const f of ['0054_era_pool.sql','0056_ups_drop_events.sql','0185_live_rooms.sql'])for(const q of statements(f))await db.prepare(q).run();
+ for(const f of ['0029_tag_submissions.sql','0034_extension_submissions.sql','0047_restructure_submissions.sql','0054_era_pool.sql','0056_ups_drop_events.sql','0074_mym_submissions.sql','0103_auction_contract_finalizations.sql','0185_live_rooms.sql'])for(const q of statements(f))await db.prepare(q).run();
  const sql=(q,...args)=>db.prepare(q).bind(...args).all().then(r=>r.results);
  await sql('CREATE TABLE IF NOT EXISTS ups_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)');
  await sql("INSERT INTO ups_settings VALUES ('auction_calendar',?,'x')",JSON.stringify({season:YEAR,faa:CALENDAR}));
  for(const p of mfl.league.pool.era)await sql("INSERT INTO ups_era_pool (season,league_id,player_id,snapshot_at_utc) VALUES (?,?,?,'x')",YEAR,LEAGUE,p);
  let up=true;
  /** A team released this player before the auction: MFL's log and, unless there is none, the league's own record of cuts, with the contract it had recorded for him.
-  *  ended: his contract when the season ended {status, years, that season included}, or null when nobody had him then. */
- async function released(team,player,{ended=null,status=null,years=null,record=true}){if(ended)ending.push({team,player,...ended});const at=Math.floor(startAt/1000)-30*86400;mfl.truth.log.push({type:'FREE_AGENT',timestamp:String(at),franchise:team,transaction:'|'+player+','});if(!record)return;
+  *  ended: his contract when the season ended {status, years, that season included}, or null when nobody had him then.
+ *  changed: the league recorded an extension of his in the hours between the last game and that morning's copy of the rosters. again: MFL shows a later cut of him than the league recorded. */
+ async function released(team,player,{ended=null,status=null,years=null,record=true,changed=false,again=false}){if(ended)ending.push({team,player,...ended});const at=Math.floor(startAt/1000)-30*86400;mfl.truth.log.push({type:'FREE_AGENT',timestamp:String(at+(again?86400:0)),franchise:team,transaction:'|'+player+','});if(changed)await sql("INSERT INTO ups_extension_submissions (league_id,season,franchise_id,player_id,submitted_at_utc) VALUES (?,?,?,?,?)",LEAGUE,String(YEAR-1),team,player,COPY_DAY+' 05:00:00');if(!record)return;
   await sql("INSERT INTO ups_drop_events (season,league_id,player_id,franchise_id,dropped_at_unix,dropped_at_iso,pre_drop_contract_status,pre_drop_contract_year,detected_at_utc) VALUES (?,?,?,?,?,?,?,?,'x')",YEAR,LEAGUE,player,team,at,new Date(at*1000).toISOString(),status,years);}
  async function expiredRookie(player){await sql("INSERT INTO ups_era_pool (season,league_id,player_id,snapshot_at_utc) VALUES (?,?,?,'x') ON CONFLICT DO NOTHING",YEAR,LEAGUE,player);}
  /** The server stops where it stands, whatever it was doing, and starts again with what it had saved. */

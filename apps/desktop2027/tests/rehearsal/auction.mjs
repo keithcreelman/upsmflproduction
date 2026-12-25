@@ -12,9 +12,10 @@ const roll=(a=>()=>{a=(a+0x6d2b79f5)>>>0;let t=Math.imul(a^(a>>>15),a|1);t^=t+Ma
 const width={'0004':375,'0005':320,'0009':375},devices=new Map(await Promise.all(TEAMS.map(async t=>[t,await st.open(t,{width:width[t]??1440,theme:t==='0004'?'dark':'light'})]))),D=t=>devices.get(t),all=()=>[...devices.values()];
 // Who team 0003 released before this auction, one for each case of the cut rule. The other owners leave them alone until their turn below.
 const CUT=(()=>{const p=[...mfl.league.pool[EVENT]].reverse().filter(p=>['WR','RB','LB','CB'].includes(mfl.truth.players.get(p).pos));
- return FAA?{contract:p[0],tagged:p[1],expired:p[2],blank:p[3],rookie:p[4],extended:p[5],gap:p[6],signed:p[7],unknown:p[8]}:{expired:p[0],blank:p[1]};})();
+ return FAA?{contract:p[0],tagged:p[1],expired:p[2],blank:p[3],rookie:p[4],extended:p[5],gap:p[6],signed:p[7],unknown:p[8],changed:p[9],again:p[10]}:{expired:p[0],blank:p[1]};})();
 if(FAA)for(const [who,was] of [['contract',{ended:{status:'Vet-FAA',years:3},status:'Vet-FAA',years:2}],['rookie',{ended:{status:'Rookie-Draft',years:2},status:'Rookie-Draft',years:1}],['tagged',{ended:{status:'Vet-FAA',years:1},status:'Tag',years:1}],
- ['extended',{ended:{status:'Rookie-Draft',years:1},status:'Vet-Ext1',years:1}],['gap',{ended:{status:'Vet-FAA',years:3},status:null,years:0}],['signed',{status:'Vet-FCFS',years:1}],['unknown',{record:false}]])await st.released('0003',CUT[who],was);
+ ['extended',{ended:{status:'Rookie-Draft',years:1},status:'Vet-Ext1',years:1}],['gap',{ended:{status:'Vet-FAA',years:3},status:null,years:0}],['signed',{status:'Vet-FCFS',years:1}],['unknown',{record:false}],
+ ['changed',{ended:{status:'Vet-FAA',years:1},status:'Tag',years:1,changed:true}],['again',{ended:{status:'Vet-FAA',years:1},status:'Tag',years:1,again:true}]])await st.released('0003',CUT[who],was);
 await st.released('0003',CUT.expired,{ended:{status:'Rookie-Draft',years:1},status:'Rookie-Draft',years:0});await st.released('0003',CUT.blank,{ended:{status:'Rookie-Draft',years:1},status:null,years:0});for(const p of [CUT.expired,CUT.blank])await st.expiredRookie(p);
 const lots=()=>[...mfl.truth.lots.values()],live=()=>lots().filter(l=>!l.over&&clock.at<l.since+l.clock),expired=()=>lots().filter(l=>!l.over&&clock.at>=l.since+l.clock);
 const look=async(ds=all())=>{await Promise.all(ds.filter(d=>!d.page.isClosed()).map(d=>d.page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))));await sleep(450);};
@@ -43,8 +44,8 @@ async function moveTo(t){
  }
  if(t>clock.at)clock.jump(t-clock.at);mfl.tick();await look();
 }
-/** The shared board shows a bid or a nomination up to 45 seconds after MFL has it, whoever made it. Lets that time pass on every page. */
-async function caught(){for(let i=0;i<6;i++){const n=winsIn(mfl).length;await moveTo(clock.at+50000);await look();if(i&&winsIn(mfl).length===n)return;}}
+/** The shared board shows a bid or a nomination up to 45 seconds after MFL has it, whoever made it, and before 8 a.m. up to 5 minutes after. Lets that time pass on every page. */
+async function caught(){for(let i=0;i<6;i++){const n=winsIn(mfl).length;await moveTo(clock.at+(new Date(clock.at-4*HOUR).getUTCHours()<8?310000:50000));await look();if(i&&winsIn(mfl).length===n)return;}}
 let early=0;
 const GROUP={QB:'QB',RB:'RB',WR:'WR',TE:'TE',PK:'PK',PN:'PN',DE:'DL',DT:'DL',LB:'LB',CB:'DB',S:'DB'},WANT={QB:2,RB:4,WR:4,TE:2,PK:1,PN:1,DL:3,LB:3,DB:3};
 const has=t=>{const c={};for(const [id,p] of mfl.truth.rosters)if(p.team===t&&p.status==='ROSTER')c[GROUP[mfl.truth.players.get(id).pos]]=(c[GROUP[mfl.truth.players.get(id).pos]]??0)+1;for(const l of live())if(l.leader===t){const g=GROUP[mfl.truth.players.get(l.player).pos];c[g]=(c[g]??0)+1;}return c;};
@@ -92,7 +93,7 @@ async function cutThenBid(){
  if(FAA){
   for(const [who,what] of [['contract','with years left on his contract'],['rookie','in the middle of his rookie contract'],['gap','with years left when the season ended, and an empty contract on the record of the cut']]){const n=st.sends.length,no=await act(d,'nominate',CUT[who],3000);prove('Released '+what+': the team that cut him can’t nominate him, and the page says why and what is excepted',RULE.test(words(no))&&EXCEPT.test(words(no))&&st.sends.length===n,words(no));}
   {const n=st.sends.length,no=await act(d,'nominate',CUT.signed,3000);prove('Signed this offseason, then released: refused until the commissioner rules, and nothing is sent',RULE.test(words(no))&&st.sends.length===n,words(no));}
-  {const n=st.sends.length,no=await act(d,'nominate',CUT.unknown,3000);prove('Released, with no contract on record: refused with “ask”, never allowed by guess',/not changed/i.test(words(no))&&/commissioner/i.test(words(no))&&!RULE.test(words(no))&&st.sends.length===n,words(no));}
+  for(const [who,what] of [['unknown','with no contract on record'],['changed','and his contract changed between the last game and the morning’s copy'],['again','and MFL shows a later cut than the league recorded']]){const n=st.sends.length,no=await act(d,'nominate',CUT[who],3000);prove('Released, '+what+': refused with “ask the commissioner”, never allowed by guess',/not changed/i.test(words(no))&&/ask the commissioner/i.test(words(no))&&!RULE.test(words(no))&&st.sends.length===n,words(no));}
   const tag=await act(d,'nominate',CUT.tagged,3000);prove('Exception, an expired veteran who was tagged, then cut: the same team may nominate him',led(tag,CUT.tagged,'0003'),words(tag));}
  const old=await act(d,'nominate',CUT.expired,3000);prove('Exception, an expired rookie it released: the same team may nominate him',led(old,CUT.expired,'0003'),words(old));
  const named=[await put(CUT.blank)];if(FAA)named.push(await put(CUT.contract),await put(CUT.extended));await caught();must(named.every(Boolean),'nobody was left to nominate the players this case needs');

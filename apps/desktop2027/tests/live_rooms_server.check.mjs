@@ -66,6 +66,10 @@ test('a bid whose answer was lost: still being checked, then settled by the serv
   assert.deepEqual(f.news().map(x=>[x.id,x.step]),[['request-0001','on_mfl']]);assert.equal(s.posts.length,1);assert.deepEqual(f.desk.waiting('0001'),[]);assert.ok(from<s.asked.length);f.stop();
  }finally{mock.timers.reset();}
 });
+test('a player this team released, with no contract on record: the page says to ask the commissioner, never that he was under contract',async()=>{
+ const s=pretend(),f=feedOf(s);await f.look();s.onPost=b=>({status:200,body:{ok:true,request:s.receipt(b,{step:'refused',code:'own_cut_unknown',why:'You released him this offseason and his contract then isn’t on record. Ask the commissioner first.'})}});
+ const r=await f.desk.submit(REQ(1));assert.equal(r.done,true);assert.match(r.why,/Ask the commissioner/);assert.doesNotMatch(r.why,/under contract/);assert.notEqual(r.status,'Leading');
+});
 test('a busy room doesn’t put off the check of a request that isn’t settled: the own view is read again and again, and the check still comes when it was due',async()=>{
  mock.timers.enable({apis:['setInterval','setTimeout']});
  try{const s=pretend(),f=feedOf(s),open=s.receipt({id:'request-0001',kind:'bid',player:'90001'},{step:'not_confirmed',code:'unclear',why:'x',done:false}),checks=[];
