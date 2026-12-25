@@ -77,6 +77,11 @@ export function boxTotals(book,season,from,to,positionOf,only=null){
  }
  return {through:last,weeks:only?RECENT_GAMES:last-from+1,byId};
 }
+/** One week at a time for the season being played: id → Map(week → sums). A past season has season sums only, so it is null. */
+export function weekTotals(book,season,positionOf){
+ const s=seasonOf(book,season);if(!s||season!==book.season)return null;
+ return new Map(s.players.flatMap(([number,weeks])=>{const id=String(number),fields=book.fields[positionOf(id)];return fields?[[id,new Map(weeks.map(w=>[w[0],Object.fromEntries(fields.map((k,i)=>[k,at(w,i+2)]))]))]]:[];}));
+}
 const perGame=box=>Object.fromEntries(Object.entries(box.totals).map(([k,v])=>[k,v/box.games]));
 /** The statistics a set of positions has, in order: [{group, label, key}]. A statistic nobody has a figure for is left out. */
 export function statColumns(positions,book){

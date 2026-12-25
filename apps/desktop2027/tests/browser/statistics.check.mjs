@@ -160,6 +160,42 @@ test('Positions by era: every season has one place, the rule changes are written
  assert.match(await row('Tight ends'),/12\.8 −0\.6\s+15\.8 \+3\.0/);assert.match(await main.innerText(),/A tight end’s catch scores 1\.5[\s\S]*Points above a replacement player\s+Not available/);
  await press('Columns','Every season');assert.equal(await page.locator('.st-eras thead th').count(),17);await page.selectOption('#stats-era-measure','24');assert.match(await main.innerText(),/Points per game of the 24th player/);await done();
 }));
+test('Player stats: percentile marks, a second sorting column, and another measure on the by-week map',{skip:!tools},()=>site(async open=>{
+ const v=await open('Player stats'),{page}=v,cell=(row,k)=>page.locator('.st-research tbody tr').nth(row).locator('[data-column="'+k+'"]');
+ await page.locator('#stats-columns').click();await page.locator('[data-group="percentile"] input').check();assert.equal((await cell(0,'pct:points').innerText()).trim(),'100','first in points at the position');
+ await page.locator('#stats-then').selectOption('top12');await page.keyboard.press('Escape');assert.match(await page.locator('.st-foot').first().innerText(),/sorted by Pts, then Top 12/);
+ await page.locator('.sortbtn[data-k="games"]').click();assert.match(await page.locator('.st-foot').first().innerText(),/sorted by G, then Top 12/,'the second column stays when the first changes');
+ const rows=await page.locator('.st-research tbody tr').evaluateAll(list=>list.map(r=>['games','top12'].map(k=>Number(r.querySelector('[data-column="'+k+'"]').textContent))));
+ for(let i=1;i<rows.length;i++)assert.ok(rows[i-1][0]>rows[i][0]||rows[i-1][0]===rows[i][0]&&rows[i-1][1]>=rows[i][1],'row '+i);
+ await v.done();
+ const w=await open('By week');await w.page.locator('#stats-cell').selectOption('u:tgt');const words=await w.page.locator('.hm-table .hm .sr-only').allTextContents();
+ assert.ok(words.some(t=>/^Week \d+: \d+ targets, \d+ of \d+ RB$/.test(t)));assert.ok(words.some(t=>/no NFL box score/.test(t)));assert.ok(!words.some(t=>/ points/.test(t)));await w.done();
+}));
+test('Player stats: DL and DB can be narrowed to the spot MFL lists, which hides rows and never ranks anyone again',{skip:!tools},()=>site(async open=>{
+ const v=await open('Player stats'),{page}=v,rank=()=>page.locator('.st-research tbody tr').evaluateAll(list=>Object.fromEntries(list.map(r=>[r.querySelector('.fo-player')?.textContent,r.querySelector('[data-column="pointsRank"]').textContent])));
+ assert.equal(await page.locator('#stats-listed').count(),0,'running backs have one listing');await v.press('Position','DL');const all=await rank();
+ await page.locator('#stats-listed').selectOption('DT');const only=await rank(),both=Object.keys(only).filter(n=>n in all);assert.ok(both.length>0&&Object.keys(only).some(n=>!(n in all)));for(const n of both)assert.equal(only[n],all[n],n);
+ assert.match(await page.locator('.st-foot').first().innerText(),/that MFL lists as DT/);assert.match(await v.main.innerText(),/MFL lists each player today as an end/);
+ await v.press('Position','DB');assert.equal(await page.locator('#stats-listed').inputValue(),'all');await v.done();
+}));
+test('Statistics opens on the player or the group of figures another page asked for, once',{skip:!tools},()=>site(async open=>{
+ const v=await open('Trends'),{page}=v,go=ask=>page.evaluate(async a=>{(await import('/js/data/statistics_ask.js')).askStatistics(a);location.hash='#/statistics';},ask);
+ await go({pos:'WR',query:'chase',set:'every'});await page.locator('#stats-search').waitFor();assert.equal(await page.locator('#stats-search').inputValue(),'chase');assert.equal(await page.getByRole('group',{name:'Position'}).getByRole('button',{name:'WR',exact:true}).getAttribute('aria-pressed'),'true');
+ const heads=await page.locator('.st-research thead').innerText();for(const g of ['Receiving','the team'])assert.ok(heads.includes(g),g);
+ await page.evaluate(()=>{location.hash='#/statistics/trends';});await page.getByRole('group',{name:'Lens'}).waitFor();await go({pos:'RB',set:'Rushing'});await page.locator('#stats-search').waitFor();
+ assert.equal(await page.locator('#stats-search').inputValue(),'');const rushing=await page.locator('.st-research thead').innerText();assert.ok(rushing.includes('Rushing')&&!rushing.includes('Receiving ·'));await v.done();
+}));
+test('Stat corrections: the Week 14 team scores League and UPS Center mark are all here, with what they were and are',{skip:!tools},()=>site(async open=>{
+ const v=await open('Stat corrections');const text=(await v.main.innerText()).replace(/\s+/g,' ');
+ for(const part of ['CTC 247.3 → 247.0','GRI 230.2 → 230.7','LAL 225.5 → 225.7'])assert.ok(text.includes(part),part);assert.match(text,/4 touched a UPS starter \(3 franchises\) · 0 matchup results changed/);await v.done();
+}));
+test('Every view with a table can save what is on the page',{skip:!tools},()=>site(async open=>{
+ for(const section of ['Value','Records','Points against','Schedule','Pace','Draft prices','Positions by era']){
+  const v=await open(section),shown=await v.page.locator('.st-page table tbody th, .st-page table tbody td').first().innerText();
+  await v.page.locator('.st-right > summary').click();const [file]=await Promise.all([v.page.waitForEvent('download'),v.page.click('#stats-export')]);
+  const text=(await import('node:fs')).readFileSync(await file.path(),'utf8');assert.ok(text.includes(section),section);assert.ok(text.includes(shown.split('\n')[0].trim()),section+' has its first row');assert.doesNotMatch(text,/undefined|NaN|\[object/);await v.done();
+ }
+}));
 test('Statistics on a phone: the position chosen stays in sight',{skip:!tools},()=>site(async open=>{
  const {page,press,done}=await open('Player stats',{width:320});await press('Position','DB');await page.waitForTimeout(100);
  assert.equal(await page.evaluate(()=>{const n=document.querySelector('[aria-label="Position"]'),b=n.querySelector('[aria-pressed="true"]').getBoundingClientRect(),r=n.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1;}),true);await done();

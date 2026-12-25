@@ -27,6 +27,9 @@ import {Records} from '../components/statistics/records.js';
 import {Methods} from '../components/statistics/methods.js';
 import {Corrections} from '../components/statistics/corrections.js';
 import {Compare} from '../components/statistics/compare.js';
+import {takeStatisticsAsk} from '../data/statistics_ask.js';
+import {statNames} from '../data/player_stats.js';
+import {addPageFile} from '../components/statistics/page_file.js';
 import {Trends,openLens,LENSES} from '../components/statistics/trends.js';
 import {PlayerStats,configOf,setConfig,showConsistency,showStandard,captured,describeView} from '../components/statistics/player_table.js';
 import {ByWeek} from '../components/statistics/by_week.js';
@@ -59,7 +62,7 @@ function StatsTabs(active){
 /** Opens a saved view, whichever version of the page saved it. */
 function applySaved(v,{book,redraw,section}){
  const one=v.section==='Trends';
- Object.assign(filters,{pos:v.pos,team:v.team,minimum:v.minimum,query:'',season:v.season!=null&&v.season!==book?.season&&book?.seasons[v.season]?v.season:null,vs:v.vs!=null&&book?.seasons[v.vs]?v.vs:null,byWeek:v.byWeek===true||v.section==='Week by week',each:v.each??'total',period:{...v.period}});
+ Object.assign(filters,{pos:v.pos,team:v.team,minimum:v.minimum,query:'',season:v.season!=null&&v.season!==book?.season&&book?.seasons[v.season]?v.season:null,vs:v.vs!=null&&book?.seasons[v.vs]?v.vs:null,byWeek:v.byWeek===true||v.section==='Week by week',each:v.each??'total',listed:v.listed??'all',period:{...v.period}});
  if(one)openLens(v);
  else if(v.section==='Consistency')showConsistency();
  else{
@@ -69,7 +72,14 @@ function applySaved(v,{book,redraw,section}){
  }
  const to=one?'Trends':'Player stats';if(to===section)redraw('stats-views');else location.hash=sectionHref('statistics',to);
 }
+/** Opened from a player's page or the search: {pos?, query?, set?}. set: a group of football figures by name, or 'every' for all the position has. */
+function openAsked(ask){
+ const pos=ask.pos??'all',groups=ask.set&&pos!=='all'?[...new Set(statNames(pos).map(s=>s.group))].filter(g=>ask.set==='every'||g===ask.set).map(g=>'box:'+g):[];
+ Object.assign(filters,{pos,query:ask.query??'',team:'all',listed:'all',season:null,vs:null,byWeek:false,minimum:!ask.query});
+ showStandard();if(groups.length)setConfig(pos,{...configOf(pos),name:'Changed',groups:['ups',...groups]});
+}
 export function LeagueStatistics({snapshot,franchise}){
+ const ask=takeStatisticsAsk();if(ask)openAsked(ask);
  const asked=sectionFrom([...STATS_SECTIONS,...MORE_SECTIONS,...INNER_SECTIONS.map(s=>s[0])]),tab=INNER_SECTIONS.find(s=>s[0]===asked)?.[1]??asked,section=VIEWS[asked]?asked:tab;
  const full=playerIndex(snapshot),stamp=statisticsStamp(snapshot),host=h('div',{class:'dr-view'}),book=statisticsBook();
  // An earlier address opens the same content where it lives now.
@@ -80,6 +90,7 @@ export function LeagueStatistics({snapshot,franchise}){
   const back=focus?'#'+focus:on?.id?'#'+CSS.escape(on.id):on?.dataset.value&&group?'[aria-label="'+CSS.escape(group.getAttribute('aria-label'))+'"] [data-value="'+CSS.escape(on.dataset.value)+'"]':null,opened=on?.closest('.st-periods')||focus&&host.querySelector('#'+CSS.escape(focus))?.closest('.st-menu')?.open?back:null;
   const ready=full?.players.some(p=>p.games),args={snapshot,full,index:full,book,franchiseId:franchise.id,section,stamp,redraw:draw,applyView:v=>applySaved(v,{book,redraw:draw,section})};
   host.replaceChildren(...[!ready?[StatePanel({kind:'unavailable',title:'Player scores aren’t available right now'})]:section==='Player stats'?players(args):VIEWS[section](args)].flat().filter(Boolean));
+  if(ready)addPageFile(host,{title:section,stamp});
   const at=back?host.querySelector(back):null,within=at?.closest('.st-menu');
   // A choice made inside a menu keeps the menu open, on the same choice.
   if(within&&opened&&!at.matches('#stats-views'))within.open=true;

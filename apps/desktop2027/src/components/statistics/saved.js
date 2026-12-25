@@ -9,9 +9,9 @@ import {menu,labeled} from './ui.js';
 export const VIEW_LIMIT=20;
 const viewKey=id=>'statsViews.'+id,SAVED_IN=['Player stats','Week by week','Consistency','Trends'],words=v=>v===undefined||Array.isArray(v)&&v.every(x=>typeof x==='string');
 const isView=v=>v&&typeof v.name==='string'&&v.name&&SAVED_IN.includes(v.section)&&(v.pos==='all'||POSITION_FILTERS.includes(v.pos))&&(['all','free'].includes(v.team)||SIM_FRANCHISES.some(f=>f.id===v.team))&&typeof v.minimum==='boolean'
- &&PERIODS.some(p=>p[0]===v.period?.kind)&&Array.isArray(v.hidden)&&typeof v.sort?.key==='string'&&['asc','desc'].includes(v.sort.dir)
+ &&PERIODS.some(p=>p[0]===v.period?.kind)&&Array.isArray(v.hidden)&&typeof v.sort?.key==='string'&&['asc','desc'].includes(v.sort.dir)&&(v.sort.then===undefined||typeof v.sort.then?.key==='string'&&['asc','desc'].includes(v.sort.then.dir))
  // views saved before these existed don't have them
- &&(v.season==null||Number.isInteger(v.season))&&(v.vs==null||Number.isInteger(v.vs))&&(v.set===undefined||typeof v.set==='string')&&(v.each===undefined||['total','game'].includes(v.each))&&words(v.groups)&&(v.where===undefined||Array.isArray(v.where)&&v.where.every(w=>typeof w?.key==='string'&&Number.isFinite(w.least)));
+ &&(v.season==null||Number.isInteger(v.season))&&(v.vs==null||Number.isInteger(v.vs))&&(v.set===undefined||typeof v.set==='string')&&(v.listed===undefined||['all','DE','DT','LB','CB','S'].includes(v.listed))&&(v.each===undefined||['total','game'].includes(v.each))&&words(v.groups)&&(v.where===undefined||Array.isArray(v.where)&&v.where.every(w=>typeof w?.key==='string'&&Number.isFinite(w.least)));
 /** Saved views for one franchise. Anything unreadable in storage is skipped, never guessed. */
 const viewPlace=(id,from)=>{if(from)return {store:from,key:viewKey(id)};const p=ownPlace(store);return {store:p.store,key:p.key(viewKey(id))};};
 export const savedViews=(id,from)=>{const p=viewPlace(id,from),v=p.store.get(p.key,[]);return Array.isArray(v)?v.filter(isView):[];};
@@ -44,9 +44,9 @@ export function download(name,text){
  const a=h('a',{href:URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'})),download:name,hidden:true});
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 }
-/** The Export menu. make() writes the file; left: names of the columns on screen that stay out of it. */
+/** The Export menu. make() writes the file; left: names of the columns on screen that stay out of it, or null when the file is the page's tables as shown. */
 export function ExportMenu(make,left=()=>[]){
- const said=h('p',{class:'muted cap'}),box=menu('Export',h('button',{type:'button',class:'ubtn',id:'stats-export',on:{click:()=>{make();box.open=false;box.querySelector('summary').focus();}}},'Table as a CSV file'),said);
- box.addEventListener('toggle',()=>{if(box.open){const out=left();said.textContent='Every player that matches, in this order.'+(out.length?' Left out because they aren’t cleared or have no figures: '+out.join(', ')+'.':' Every column shown is cleared for the file.');}});
+ const said=h('p',{class:'muted cap'},left?null:'The tables on this page, as they are shown.'),box=menu('Export',h('button',{type:'button',class:'ubtn',id:'stats-export',on:{click:()=>{make();box.open=false;box.querySelector('summary').focus();}}},'Table as a CSV file'),said);
+ box.addEventListener('toggle',()=>{if(box.open&&left){const out=left();said.textContent='Every player that matches, in this order.'+(out.length?' Left out because they aren’t cleared or have no figures: '+out.join(', ')+'.':' Every column shown is cleared for the file.');}});
  box.classList.add('st-right');return box;
 }

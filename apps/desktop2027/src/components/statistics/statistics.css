@@ -347,3 +347,6 @@ button.st-option:disabled { cursor:default; color:var(--ups-color-text-secondary
 .st-page table.dt thead .sortbtn { min-inline-size:var(--ups-space-8); min-block-size:var(--ups-space-8); }
 .st-page .st-lensline { padding-block:var(--ups-space-3) 0; align-items:center; } .st-page .st-lensline > .st-lenses { min-inline-size:0; padding-block:0; }
 @media (width < 760px) { .st-page .st-lensline > .st-lenses { flex:1 1 100%; } }
+.hm.plain { border-color:var(--ups-color-border-control); background:transparent; }
+.st-pct { display:inline-flex; align-items:center; gap:var(--ups-space-3); justify-content:flex-end; }
+.st-pct svg { inline-size:7ch; block-size:var(--ups-space-3); } .st-pct .is-all { fill:var(--ups-color-surface-sunken); stroke:var(--ups-color-border-control); } .st-pct .is-here { fill:var(--ups-color-accent-interactive); }

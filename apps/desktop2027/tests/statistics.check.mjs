@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {samplePlayers,rankSamplePlayers} from '../src/data/sim_players.js';
 import {statisticsPopulation,weeklyFinish,scoreWindow,researchRow,displayStatistics} from '../src/data/sim_statistics.js';
 import {SIM_FRANCHISES} from '../src/data/sim_franchises.js';
+import {percentiles} from '../src/components/statistics/lines.js';
+import {weekTotals} from '../src/data/statistics_model.js';
 import {auctionOutcomes,tradeOutcomes,weekStarts,careerRecords,positionEras,ERAS} from '../src/data/value_outcomes.js';
 test('Statistics and Players share exact scores, ranks and denominators for every sample franchise',()=>{
   for(const f of SIM_FRANCHISES){
@@ -113,4 +115,15 @@ test('Careers add up the loaded seasons, and each position’s scoring is groupe
  assert.deepEqual([at('PN',0),at('PN',1),at('TE',4),at('TE',5),at('DB',2),at('DB',3)],['16.9','9.2','12.8','15.8','7.7','11.2']);
  const each=positionEras(book,index,'top12','season'),now=pos=>each.rows.find(r=>r.pos===pos).values.at(-1).toFixed(2);assert.deepEqual([now('QB'),now('RB'),now('PK')],['25.78','20.76','10.76'],'the December study’s own figures, for positions where no scored zero is involved: the study left those weeks out and the league counts them');
  assert.equal(positionEras({...book,seasons:Object.fromEntries(Object.entries(book.seasons).map(([y,s])=>[y,{...s,players:s.players.slice(0,5)}]))},{...index},'36').rows[0].values[0],null,'too few players is not a figure');
+});
+test('A second column settles equal values, and unknown values stay last in both',()=>{
+ const line=(id,ppg,top12)=>({p:{id,name:'N'+id,ppg},top12}),rows=[line('1',10,2),line('2',10,5),line('3',12,0),line('4',null,9),line('5',10,null)],ids=s=>sortLines(rows,s).map(r=>r.p.id).join('');
+ assert.equal(ids({key:'ppg',dir:'desc',then:{key:'top12',dir:'desc'}}),'32154');assert.equal(ids({key:'ppg',dir:'desc',then:{key:'top12',dir:'asc'}}),'31254');assert.equal(ids({key:'ppg',dir:'desc'}),'31254');
+});
+test('Percentile is the share of the group with that figure or less, as the scoring report defines it',()=>{
+ assert.deepEqual(percentiles([4,1,2,2,null]),[100,25,75,75,null]);assert.deepEqual(percentiles([]),[]);assert.deepEqual(percentiles([null]),[null]);
+});
+test('Football figures a week at a time: a missing week is absent, a recorded zero is a zero, and a past season has none',()=>{
+ const book={season:2026,fields:{RB:['rush_att','targets']},seasons:{2026:{through:3,players:[[7,[[1,'DET',12,3],[3,'DET',9]]]]},2025:{players:[]}}},of=()=>'RB',weeks=weekTotals(book,2026,of).get('7');
+ assert.deepEqual(weeks.get(1),{rush_att:12,targets:3});assert.equal(weeks.has(2),false);assert.equal(weeks.get(3).targets,0);assert.equal(weekTotals(book,2025,of),null);
 });
