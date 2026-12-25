@@ -3,14 +3,14 @@ import fs from "node:fs";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 import { makeWorkerEnv, makeMfl, callWorker, quiet, ADMIN_KEY, NAMES } from "./fixtures/worker_harness.mjs";
 import { applyMigrations } from "./fixtures/d1_sqlite.mjs";
-import { CONTRACT_TABLES } from "./fixtures/live_rooms_kit.mjs";
+import { CONTRACT_TABLES, changeLog } from "./fixtures/live_rooms_kit.mjs";
 import { madeUpMfl, madeUpLeague } from "./fixtures/made_up_mfl.mjs";
 import { WRITE_PREFIXES } from "../worker/src/write_door.js";
 import { isRosterWrite, lastPurge, _resetRosterCacheMemory } from "../worker/src/roster_cache.js";
 const { guardSql } = await import("../worker/src/rule_draft_agent.js");   // after the harness, which teaches Node to read the documents it imports
 quiet();
-const NOW = Date.parse("2026-07-26T16:00:00Z"), RealDate = Date;   // a fixed day inside the 2026 auction, so this doesn't depend on when it runs
-globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } };
+const NOW = Date.parse("2026-07-26T16:00:00Z"), RealDate = Date; let later = 0;   // a fixed day inside the 2026 auction, so this doesn't depend on when it runs
+globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW + later])); } static now() { return NOW + later; } };
 const source = (f) => fs.readFileSync(new URL(`../worker/${f}`, import.meta.url), "utf8"), sec = NOW / 1000;
 const ROUTES = [["GET", "faa/board"], ["GET", "era/board"], ["GET", "draft/board"], ["GET", "faa/mine"], ["POST", "faa/requests"], ["GET", "requests/abcdefgh"], ["POST", "requests/abcdefgh/check"], ["GET", "switch"], ["POST", "switch"]];
 const PAGE = `<table><tr><th>Player</th><th>High Bidder ($ Left)</th><th>Current Bid</th><th>Time Left</th></tr>
@@ -18,7 +18,7 @@ const PAGE = `<table><tr><th>Player</th><th>High Bidder ($ Left)</th><th>Current
 const TOTALS = (tied, count) => `<div>YOUR FINANCIAL STATUS Funds Spent: $100,000 Funds Allocated On High Bids: $${tied} Funds Available: $50,000 High Bidder On: ${count}</div>`;
 function world(level, { migrated = true, page = PAGE + TOTALS("21,000", 1) } = {}) {
   const env = makeWorkerEnv({ LEAGUE_ID: "74598", ...(level === undefined ? {} : { LIVE_ROOMS: level }) }), db = env.UPS_MFL_DB, mfl = makeMfl(), pages = [];
-  if (migrated) applyMigrations(db, [...CONTRACT_TABLES, "0185_live_rooms.sql"]);
+  if (migrated) { applyMigrations(db, [...CONTRACT_TABLES, "0185_live_rooms.sql"]); changeLog(db); }
   db.raw.exec("CREATE TABLE IF NOT EXISTS ups_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)");
   db.raw.prepare("INSERT INTO ups_settings VALUES ('auction_calendar', ?, 'x')").run(JSON.stringify({ season: "2026", faa: { faa_open_at: "2026-07-25T12:00", faa_nom_deadline_at: "2026-08-03T23:59", faa_close_at: "2026-08-05T12:00", contract_deadline_at: "2026-09-06T23:59" } }));
   mfl.st.transactions = [{ type: "AUCTION_BID", timestamp: String(sec - 60), franchise: "0003", transaction: `15555|7000.00|a private note\n${NAMES["0001"]} forced bid increase` }, { type: "AUCTION_INIT", timestamp: String(sec - 600), franchise: "0003", transaction: "15555|1000.00|" }, { type: "FREE_AGENT", timestamp: String(sec - 9e6), franchise: "0002", transaction: "|13100," }];
@@ -84,6 +84,23 @@ test("a player the team released: the real worker goes by the daily copy its own
     const plan = w.mfl.st.exports.filter((x) => x.type === "nflSchedule"); t.equal(plan.length, years === null ? 1 : 0, "read once"); for (const x of plan) { t.deepEqual([x.params.W, "L" in x.params, x.cookie], ["17", false, ""], "MFL answers this one only without a league"); }
     w.mfl.st.exportFailByYear = { 2025: { transactions: 503 } }; t.equal((await w.call("POST", "faa/requests", { as: "tok-B", body: { id: "abcdefgh-2", kind: "bid", player: "15555", amount: 9000 } })).json.request.code, "not_checked", "last year's log can't be read");
   }
+});
+test("a contract the commissioner sends to MFL through the worker's own route is seen by the cut check, and the commissioner's status says the season's copy can be used", async () => {
+  const ADMIN = `&APIKEY=${ADMIN_KEY}`, player = { id: "15555", contractStatus: "Vet-FAA", contractYear: "2" }, was = { id: "15555", salary: "30000", contractYear: "2", contractStatus: "Vet-FAA", contractInfo: "CL 2" }, now = { ...was, contractYear: "1", contractInfo: "CL 1" };
+  for (const [name, sent, want] of [["changed", now, "own_cut_unknown"], ["sent as it was", was, "own_cut"]]) {
+    const w = world("actions", { page: PAGE.replace(" ($21,000)", "") + TOTALS("0", 0) }), franchise = Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1).padStart(4, "0"), player: i ? [{ id: String(20001 + i), contractStatus: "Vet-FAA", contractYear: "1" }] : [player] }));
+    w.db.raw.exec("DROP TABLE salary_change_log"); w.mfl.st.salaries = [{ ...was }];   // the worker makes the log itself
+    const put = await callWorker(w.env, "POST", `/admin/import-salaries?L=74598&YEAR=2026${ADMIN}`, { body: { season: "2026", league_id: "74598", rows: [sent] } }); t.equal(put.json.landed_count, 1, put.text.slice(0, 200));
+    t.equal(w.db.raw.prepare("UPDATE salary_change_log SET created_ts='2025-12-30T05:00:00.000Z'").run().changes, 1); const sends = w.mfl.st.imports.length;
+    w.db.raw.prepare("INSERT INTO room_switch VALUES ('74598',1,'[]',1,'0008')").run(); w.mfl.st.positions = { 15555: "WR", 14056: "QB" }; w.mfl.st.exportBody = { rosters: { rosters: { franchise: franchise.map((x, i) => ({ id: x.id, player: i ? [] : [{ id: "14056", salary: "5000", status: "ROSTER" }] })) } } };
+    w.env.UPS_MFL_BACKUPS = { get: async () => ({ text: async () => JSON.stringify({ rosters: { franchise } }), customMetadata: { season: "2025", mfl_league_id: "74598" }, uploaded: new Date("2025-12-30T09:05:20Z") }) };
+    w.mfl.st.league = { endWeek: "17" }; w.mfl.st.exportBody.nflSchedule = { nflSchedule: { week: "17", matchup: madeUpMfl({ now: () => NOW, league: { ...madeUpLeague(), season: "2026" } }).truth.lastSeason.games } }; w.mfl.st.transactions.push({ type: "FREE_AGENT", timestamp: "1760000000", franchise: "0012", transaction: "|90000," });
+    w.db.raw.prepare("INSERT INTO ups_drop_events (season, league_id, player_id, franchise_id, dropped_at_unix, dropped_at_iso, detected_at_utc, pre_drop_contract_status, pre_drop_contract_year) VALUES ('2026','74598','15555','0001',?,'x','x','Tag',1)").run(sec - 5e6);
+    t.equal((await w.call("POST", "faa/requests", { as: "tok-B", body: { id: "abcdefgh-1", kind: "bid", player: "15555", amount: 9000 } })).json.request.code, want, name);
+    later += 6 * 60000;   // past the five minutes an earlier look is kept
+    const { seasonCopy } = (await w.call("GET", "switch", { as: "tok-A" })).json; t.deepEqual([seasonCopy.season, seasonCopy.state, seasonCopy.day], ["2025", "ready", "2025-12-30"]); t.equal(w.mfl.st.imports.length, sends);
+  }
+  later = 0;
 });
 test("one read gone wrong on the real worker, and the bid stops there: MFL's exports, its auction page and the league's own tables", async () => {
   const ready = () => { const w = world("actions", { page: PAGE.replace(" ($21,000)", "") + TOTALS("0", 0) }); w.db.raw.prepare("INSERT INTO room_switch VALUES ('74598',1,'[]',1,'0008')").run(); w.mfl.st.positions = { 15555: "WR", 14056: "QB" }; w.mfl.st.exportFail = {}; w.mfl.st.exportBody = { rosters: { rosters: { franchise: Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1).padStart(4, "0"), player: i ? [] : [{ id: "14056", salary: "5000", status: "ROSTER" }] })) } } }; return w; };

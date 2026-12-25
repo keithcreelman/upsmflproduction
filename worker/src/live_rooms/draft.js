@@ -1,4 +1,4 @@
-// The rookie draft board. The same reading as the page's engine (apps/desktop2027/src/live_rooms/draft_engine.js): change both together.
+// The rookie draft board. The same reading as the Desktop app's own copy (its live_rooms/draft_engine.js): change both together.
 //   order: [[round, pick, team]] as it stood when the draft opened     picks: [[round, pick, team, player, at (seconds), byCommissioner]]
 //   trades: [[at (seconds), team A, team B, A gave [...], B gave [...]]], a draft pick in one is written d<year>-<round>-<pick>
 // The draft moves on only when MFL shows a selection. There is no countdown, and nothing picks for anyone.

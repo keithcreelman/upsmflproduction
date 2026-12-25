@@ -9,7 +9,8 @@
 //   GET  /api/rooms/requests/{id}                         the receipt
 //   POST /api/rooms/requests/{id}/check                   reads MFL again; never sends, and takes nothing the owner says as proof
 //   The own view, a request, a receipt and a check also carry readAgain {in, id, check} while one of the owner's requests is open, and null when none is
-//   GET, POST /api/rooms/switch                           the commissioner: {actions: "on" | "off", blocked: [players]}
+//   GET, POST /api/rooms/switch                           the commissioner: {actions: "on" | "off", blocked: [players]}. GET also says whether the contracts from the end of
+//                                                        the season can be used (seasonCopy), which is what a team going after a player it cut is judged by
 //
 // LIVE_ROOMS = ""         every route is off
 //              "board"    the board, the owner's own view and the commissioner's switch
@@ -20,6 +21,7 @@ import { pushedBy } from "./auction.js";
 import { SQL as BOARD_SQL, keepUp, publicBody, problemsOf, ownPageOf, roomClosed } from "./board.js";
 import { KINDS, WHY, submit, check, getRequest, receipt, openRequests, switchRow, settleFrom, stepNow, NOT_MADE } from "./requests.js";
 import { closeOnes, nextRead, readingNow, readAgain, receiptAgain } from "./pace.js";
+import { seasonCopy } from "./entering.js";
 import { commishFranchiseIds, homeLeagueId } from "../admin_authority.js";
 
 export const ROOMS_PREFIX = "/api/rooms/";
@@ -186,7 +188,8 @@ const switchAnswer = (sw, level, d) => ({ http: 200, body: { ok: true, status: "
   sending: level < 2 ? "off in this deployment" : typeof d.send === "function" ? "connected" : "not connected" } });
 async function readSwitch(d, _arg, level) {
   const who = await commissioner(d); if (who.refusal) return who.refusal;
-  return switchAnswer(await switchRow(d, who.league), level, d);
+  const [sw, copy] = await Promise.all([switchRow(d, who.league), seasonCopy(d, who.league, who.season)]), out = switchAnswer(sw, level, d);
+  return { ...out, body: { ...out.body, seasonCopy: copy } };
 }
 async function setSwitch(d, _arg, level) {
   const who = await commissioner(d); if (who.refusal) return who.refusal;

@@ -1,4 +1,4 @@
-// The auction board, from MFL's own records. The same reading as the page's engine (apps/desktop2027/src/live_rooms/auction_engine.js): change both together.
+// The auction board, from MFL's own records. The same reading as the Desktop app's own copy (its live_rooms/auction_engine.js): change both together.
 //   record: [at (seconds), 'N' nominated | 'B' price or leader changed | 'W' won, team, player, amount, pushedBy]
 //   pushedBy: the team whose losing bid raised the leader's price; null when nobody did; '' when somebody did and the answer doesn't say who
 // A record names the LEADER after it. Only a new leader restarts the clock. A record that doesn't fit goes in `problems`; it is never repaired by a guess.
