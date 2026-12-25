@@ -1,5 +1,7 @@
 // The small pieces of the approved Market design that every Market view uses: chips, notices, the two-column facts list, and the quiet "How this works".
 import { h } from '../../lib/dom.js';
+import { playerName, NO_POSITION } from '../../data/player_index.js';
+import { Face, InjuryCode, tablePhotos } from '../player/portrait.js';
 import { moneyExact, moneyCompact, isAmount, dateLabel, timeLabel, snapshotDateLabel, easternTimeLabel } from '../../format/index.js';
 
 /** Evidence, what a rule says, and where something stands. Words always; the border is the second cue. */
@@ -23,6 +25,8 @@ export const clockOf = (day, time) => `${snapshotDateLabel(day)}${time ? `, ${ea
 export const when = (ms) => `${dateLabel(ms)}, ${timeLabel(ms)}`;
 /** A last name, for the narrow columns where the full name is already on the page. */
 export const lastName = (name) => { const parts = String(name).trim().split(/\s+/); while (parts.length > 2 && /^(jr|sr|ii|iii|iv|v)\.?$/i.test(parts.at(-1))) parts.pop(); return parts.length > 1 ? parts.slice(1).join(' ') : parts[0]; };
+/** A player in a row, as approved: the name opens the profile, then the short injury code, then position and team. */
+export const Who = (p, open, pos = true) => h('span', { class: 'player-name mk-name' }, tablePhotos.on ? Face(p) : null, h('button', { type: 'button', class: 'ubtn fo-player', 'data-player': p.id, on: { click: (e) => open(p, e.currentTarget) } }, playerName(p)), InjuryCode(p), h('span', { class: 'player-sub' }, [pos ? p.pos ?? NO_POSITION : null, p.team ?? (p.noTeam ? 'No NFL team' : null)].filter(Boolean).join(' · ')));
 /** A menu that reads as the approved "+ Player" link: the first choice is its label, and picking one adds it. */
 export function AddMenu({ id, label, name, options, onPick, disabled = false, value = '' }) {
   return h('select', { class: 'mk-add', id, disabled, 'aria-label': name, on: { change: (e) => onPick(e.target.value) } }, h('option', { value: '', selected: value === '' }, label), options);

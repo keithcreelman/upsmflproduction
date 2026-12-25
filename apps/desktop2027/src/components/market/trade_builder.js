@@ -9,7 +9,6 @@ import { canStart, actionNote } from '../kit/act.js';
 import { moneyExact, plural, contractType, snapshotDateLabel } from '../../format/index.js';
 import { nowOr } from '../../data/today.js';
 import { easternDay } from '../../data/cap_team.js';
-import { PlayerButton } from '../player/parts.js';
 import { pickLabel } from '../standings/transactions_verified.js';
 import { bringTrade } from '../front_office/trade_plan.js';
 import { planHref } from '../front_office/desk.js';
@@ -22,7 +21,7 @@ import { sampleTrade, shareCode, SHARED, asMine } from './trade_sample.js';
 import { playerOptions } from './options.js';
 import { Four, Seasons, ages, verdict } from './trade_looks.js';
 import { nameOf, start, pickParts } from './trade_parts.js';
-import { Chip, Step, Status, Notice, Facts, Dim, Help, Head, AddMenu, AddLine, roomText, clockOf, when, lastName } from './bits.js';
+import { Chip, Step, Status, Notice, Facts, Dim, Help, Head, AddMenu, AddLine, roomText, clockOf, when, lastName, Who } from './bits.js';
 
 const SLOT = ['mine', 'theirs', 'third'], opened = new Set();   // opened: traded-salary rows an owner asked for, for this visit
 
@@ -65,7 +64,7 @@ export function Builder({ snapshot, index, me, others, draft, gone, words, set, 
     const playerRow = (id) => {
       const p = index.byId.get(id), c = p?.contract, o = view.ext[id] ? extensionOf(snapshot, t, id).options.find((x) => x.years === view.ext[id]) : null, name = words.who(id);
       const terms = !c ? 'Contract not on file' : o ? `Extended through ${season + o.years} · ${moneyExact(c.currentSalary)} now, ${moneyExact(o.next)} ${o.years === 1 ? `in ${season + 1}` : 'each year after'}` : `${moneyExact(c.currentSalary)} · ${contractType(c.contractStatus).label} · ${c.remainingYears === 1 ? 'final year' : `through ${c.endSeason}`}`;
-      return line([sends(), p ? PlayerButton({ ...p, rawPos: null, bye: null }, words.open, { pos: true }) : h('strong', null, name), p && p.rosterStatus !== 'ROSTER' ? h('span', { class: 'mk-dim' }, p.rosterStatus === 'TAXI_SQUAD' ? 'taxi squad' : 'injured reserve') : null, h('span', { class: 'mk-dim' }, ageOf(id, (a) => (a === null ? '' : `age ${a}`))), going('players', id, name)], terms, remove(name, () => change(take(now, t, 'players', id), `#trade-${slot}`)));
+      return line([sends(), p ? Who(p, words.open) : h('strong', null, name), p && p.rosterStatus !== 'ROSTER' ? h('span', { class: 'mk-dim' }, p.rosterStatus === 'TAXI_SQUAD' ? 'taxi squad' : 'injured reserve') : null, h('span', { class: 'mk-dim' }, ageOf(id, (a) => (a === null ? '' : `age ${a}`))), going('players', id, name)], terms, remove(name, () => change(take(now, t, 'players', id), `#trade-${slot}`)));
     };
     const pickRow = (ref) => { const p = pickParts(ref); return line([sends(), h('strong', null, `${p.year} round ${p.round} pick`), h('span', { class: 'mk-dim' }, `originally ${nameOf(p.original)} · owned by ${nameOf(t)}`), going('picks', ref, pickLabel(ref))], `selection set after the ${p.year - 1} season`, remove(pickLabel(ref), () => change(take(now, t, 'picks', ref), `#trade-${slot}`))); };
     const salaryRow = (x, i) => {

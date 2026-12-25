@@ -65,11 +65,14 @@ test('Players and Market with league data: filters, profile, compare, search, ad
    await page.keyboard.press('/');await page.locator('#srch-q').fill('sample b');await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
    assert.match(await quick.locator('h2').innerText(),/^Sample B Player/);assert.equal(await quick.getByRole('tab',{selected:true}).innerText(),'Contract','the section stays the one last chosen');await page.keyboard.press('Escape');assert.equal(await quick.count(),0);
    await page.goto(base+'/#/market');const panel=page.locator('#market-panel'),market=panel.locator('tbody tr');await panel.waitFor();
+   // the approved view starts at two games in the last four weeks and offense only; the made-up league has one-game players, and projections are now a column to turn on
+   assert.equal(await market.count(),0);await panel.locator('#market-recent').selectOption('1');for(const p of ['DL','LB','DB','PK','PN'])await panel.getByRole('button',{name:p,exact:true}).click();
+   await panel.getByText('Columns',{exact:false}).first().click();await panel.getByRole('checkbox',{name:'Projected'}).check();await panel.getByText('Columns',{exact:false}).first().click();
    assert.match(await page.locator('.market-summary').innerText(),/\$285,500[\s\S]*2 of 30/);assert.equal(await market.count(),2,'only players with a score in the last four weeks');
-   assert.match(await market.first().innerText(),/TE · BUF · bye 7[\s\S]*6\.5\s+1 · 9\.5\s+2 · 6\.8\s+TE1\b/,'team, bye, projection, every week he scored and his rank among all players');assert.match(await panel.innerText(),/No NFL team/);assert.match(await panel.innerText(),/Recent is Weeks 11–14\. Regular season is Weeks 1–14\./,'both ranges are named');assert.match(await panel.innerText(),/Projected points are MFL’s estimates for Week 15, read/);
-   assert.match(await panel.innerText(),/1 · 0\.0/,'a scored zero is a score');assert.doesNotMatch(await panel.innerText(),/ID \d|not verified/i);
+   assert.match(await market.first().innerText(),/TE · BUF\s+1 · 9\.5\s+2 · 6\.8\s+TE1\b[\s\S]*Not available[\s\S]*6\.5/,'team, every week he scored, his rank among all players, snaps not available, and the projection');assert.match(await panel.innerText(),/No NFL team/);await panel.getByText('About these columns').click();assert.match(await panel.innerText(),/Recent = NFL weeks 11–14\.[\s\S]*Season is Weeks 1–14\./,'both ranges are named');assert.match(await panel.innerText(),/Snap counts aren’t available/);assert.match(await panel.innerText(),/Projected points are MFL’s estimates for Week 15, read/);
+   assert.match(await panel.innerText(),/1 · 0\.0/,'a scored zero is a score');assert.doesNotMatch(await panel.innerText(),/ID \d/i);assert.doesNotMatch(await panel.locator('.market-ledger').innerText(),/not verified/i,'only the key below the list names that state');
    for(const b of await panel.getByRole('button',{name:/^Bid on/}).all())assert.ok(await b.isDisabled());await clean();
-   await panel.getByRole('button',{name:'Recently released (1)'}).click();assert.equal(await market.count(),1);
+   await panel.locator('.market-side').getByRole('button',{name:'Recently released (1)'}).click();assert.equal(await market.count(),1);
    await panel.getByRole('button',{name:'Every free agent'}).click();assert.equal(await market.count(),50);await panel.getByRole('button',{name:'Show 10 more'}).click();assert.equal(await market.count(),60);
    await section('My bids');await arrive('market','my-bids');assert.match(await panel.innerText(),/isn’t connected to the league/);assert.doesNotMatch(await panel.innerText(),/sample/i);await clean();
    await section('Trade war room');await arrive('market','trade-war-room');await panel.locator('#trade-mine').selectOption({index:1});assert.equal(await panel.locator('.market-trade-table > li').count(),1);assert.match(await panel.innerText(),/Trades closed Wednesday, November 25, 8:00 PM ET/);
@@ -83,6 +86,27 @@ test('Players and Market with league data: filters, profile, compare, search, ad
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 });
 
+test('Free agents: positions, recent games, saved views, columns, comparing and a file, with every missing figure said',{skip:!tools},async()=>{
+ const server=createLocalPreview(sampleData(),{reviewZip:null});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;let browser;
+ try{
+  browser=await tools.pw.chromium.launch();
+  const {page,done}=await open(browser,base,'market',{theme:'dark'}),panel=page.locator('#market-panel'),press=n=>panel.getByRole('button',{name:n,exact:true}).click(),on=n=>panel.getByRole('button',{name:n,exact:true}).getAttribute('aria-pressed'),rows=panel.locator('.market-ledger tbody tr'),clean=async()=>assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+  // the approved start: offensive players with two or more recent games
+  assert.deepEqual([await on('QB'),await on('TE'),await on('PK'),await on('LB')],['true','true','false','false']);assert.equal(await panel.locator('#market-recent').inputValue(),'2');assert.match(await panel.locator('.mk-count').innerText(),/offensive players with an MFL score in 2\+ of the last four NFL weeks/);
+  await press('Every free agent');assert.equal(await on('LB'),'true');const all=await rows.count();assert.ok(all>1);const heads=await panel.locator('.market-ledger thead').innerText();for(const x of ['Recent','Season','Rank','Opportunities/G','Offensive snaps','Target share','Action for your team'])assert.match(heads,new RegExp(x.replace('/','.'),'i'));assert.match(await rows.first().innerText(),/Not available/,'no usage in this copy is said, never a 0');
+  await press('LB');assert.equal(await on('Every free agent'),'false','a changed view is no longer the preset');assert.ok(await rows.count()<=all);
+  // keep it, change away, come back; it survives a reload
+  await press('+ Save this view');const box=page.locator('.udlg');await box.getByRole('button',{name:'Save view'}).click();assert.match(await box.innerText(),/Give the view a name/);await box.locator('#market-view-name').fill('No linebackers');await box.getByRole('button',{name:'Save view'}).click();await box.waitFor({state:'detached'});assert.equal(await on('No linebackers'),'true');
+  await press('Kickers and punters');assert.deepEqual([await on('QB'),await on('PK')],['false','true']);await page.reload();await press('No linebackers');assert.deepEqual([await on('LB'),await on('QB')],['false','true']);await clean();
+  await press('Remove the view No linebackers');assert.equal(await panel.getByRole('button',{name:'No linebackers',exact:true}).count(),0);
+  // columns, order, comparing, file
+  await press('Every free agent');await panel.locator('.mk-chips summary',{hasText:'Columns'}).click();await panel.getByRole('checkbox',{name:'Offensive snaps',exact:true}).uncheck();assert.equal(await panel.locator('.market-ledger th[data-column="snaps"]').count(),0);await page.keyboard.press('Escape');await panel.locator('.mk-chips summary',{hasText:'Columns'}).evaluate(x=>{x.parentElement.open=false;});
+  await panel.locator('#market-sort').click();await panel.getByRole('radio',{name:'Name',exact:true}).check();const names=await rows.locator('.fo-player').allInnerTexts();assert.deepEqual(names.slice(0,2),['Sample Free Agent','Zero Backer']);assert.ok(names.slice(2).every(n=>/^MFL player \d+$/.test(n)),'a player with no name in this copy comes last');
+  await press('Compare');for(const i of [0,1])await panel.locator('.mk-pick').nth(i).check();assert.match(await panel.locator('.mk-beside').innerText(),/2 players\s+facts side by side, no winner picked/i);await clean();
+  const [file]=await Promise.all([page.waitForEvent('download'),press('Export')]);assert.match(file.suggestedFilename(),/^ups-market-every-.*\.csv$/);const text=(await import('node:fs')).readFileSync(await file.path(),'utf8');assert.match(text,/Opportunities a game, recent/);assert.doesNotMatch(text,/Offensive snaps/,'the file holds the columns on screen');assert.ok(text.includes(names[0]));
+  await done?.();
+ }finally{await browser?.close();server.close();server.closeAllConnections();}
+});
 test('What each figure covers is said beside it: periods, group totals, a missing position, no NFL team and no injury list',{skip:!tools},async()=>{
  const s=sampleData(),[odd]=s.rosters.rows,mine=odd.franchiseId,out=process.env.UPS_SCREENSHOT_DIR;odd.position='XX';odd.nflTeam='FA';delete s.injuries;s.contracts.rows.forEach(c=>{const p=s.rosters.rows.find(r=>r.playerId===c.playerId);Object.assign(c,{position:p.position,nflTeam:p.nflTeam});});
  const [loose,rookie,kicker]=s.rosters.rows.slice(4),over=(p,position,contractStatus)=>{p.position=position;Object.assign(s.contracts.rows.find(c=>c.playerId===p.playerId),{position,contractStatus,remainingYears:1,salarySchedule:[5000,null,null],endSeason:2026});};over(loose,'XX','Vet-FAA');over(rookie,'WR','Rookie-Draft');over(kicker,'PK','Vet-FAA');
@@ -95,7 +119,7 @@ test('What each figure covers is said beside it: periods, group totals, a missin
    await region.getByRole('searchbox',{name:'Player search'}).fill('sample a player 1');const name=region.getByRole('button',{name:'Sample A Player 1',exact:true});assert.match(await region.locator('tbody tr').first().innerText(),/Position not listed · No NFL team/);await name.click();
    const said=await quick.innerText();assert.match(said,/Position not listed · No NFL team/);assert.match(said,/MFL’s injury list isn’t available/);assert.match(said,/2026 season\s*Weeks 1–14/);assert.doesNotMatch(said,/\bXX\b|\bFA\b/);await shot('profile');
    await quick.getByRole('tab',{name:'Performance',exact:true}).click();assert.match(await quick.innerText(),/2026 is Weeks 1–14/);assert.match(await quick.locator('table').first().innerText(),/2026\s+13\s+81\.0\s+—\s+6\.2/,'games, points, rank and points a game');await shot('performance');assert.deepEqual(await runAxe(page,tools.axeSource),[]);await page.keyboard.press('Escape');
-   await page.goto(base+'/#/market');assert.match(await page.locator('.market-ledger th[data-column="recentPPG"]').innerText(),/Recent, Weeks 11–14\s+games · PPG/);await shot('market');
+   await page.goto(base+'/#/market');await page.locator('#market-recent').selectOption('1');await page.getByRole('button',{name:'Every free agent'}).click();assert.match(await page.locator('.market-ledger th[data-column="recentPPG"]').innerText(),/Recent\s+games · PPG/);assert.match(await page.locator('#market-panel .mk-foot').innerText(),/Recent = NFL weeks 11–14/);await shot('market');
    await page.evaluate(id=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(id)),mine);await page.goto(base+'/#/front-office/roster-and-contracts');await page.reload();await page.waitForFunction(()=>window.__upsReady===true);
    const roster=page.locator('.fo-contracts'),group=text=>roster.locator('.dt-group').filter({hasText:text});await group('Position not listed').waitFor();
    assert.match(await group('Quarterbacks').innerText(),/\$2,500[\s\S]*\$7K/);assert.match(await page.locator('main').innerText(),/Totals by position leave out taxi and count injured reserve at half in 2026\./);assert.match(await group('Receivers').innerText(),/\$5K/);
@@ -130,7 +154,7 @@ test('Trades, first-come adds and profile actions with a league that answers',{s
    await to('market/results');await panel.locator('table').waitFor();await to(TRADES);assert.equal(await panel.locator('#trade-note').inputValue(),'A made-up note','the draft is kept for this visit');await press('Clear trade');assert.equal(await panel.locator('.market-trade-table').count(),0);
    assert.deepEqual(changed(L),[]);
    // first-come: the league says he can be added now
-   await to('market/free-agents');const add=panel.getByRole('button',{name:'Add Sample Free Agent 1'});await add.waitFor();assert.match(await panel.innerText(),/First-come adds are open/);await add.click();await box.locator('#add-drop').waitFor();
+   await to('market/free-agents');await press('Every free agent');const add=panel.getByRole('button',{name:'Add Sample Free Agent 1'});await add.waitFor();assert.match(await panel.innerText(),/First-come adds are open/);await add.click();await box.locator('#add-drop').waitFor();
    assert.match(await box.innerText(),/\$1,000, through this season/);assert.match(await box.locator('option').nth(1).innerText(),/\$5,000 · (no cut penalty|\$[\d,]+ cut penalty)/);await clean();
    await press('Review add',box);await box.getByText('No one is dropped.').waitFor();await clean();await press('Cancel',box);
    // the profile: what fits a free agent, my player and another team's
@@ -146,7 +170,7 @@ test('Trades, first-come adds and profile actions with a league that answers',{s
   for(const [theme,width] of [['dark',1440],['light',375]]){
    const {page,panel,to,clean,done}=await connectedMarket(browser,{theme,width,refuse:['/api/read/trade-offers','/api/read/waivers','/api/trades/proposals','/api/waivers/state','/api/waivers/availability']});
    await to(TRADES+'/offers');await panel.getByText('Your offers can’t be listed here yet').waitFor();assert.equal(await panel.getByRole('link',{name:/^Open MFL/}).count(),1);assert.equal(await panel.getByRole('button',{name:/Accept|Reject/}).count(),0);await clean();
-   await to('market/free-agents');await panel.getByText('can’t be checked here yet').waitFor();assert.ok(await panel.getByRole('button',{name:'Bid on Sample Free Agent 1'}).isEnabled());assert.equal(await panel.getByRole('button',{name:/^Add /}).count(),0);await clean();await done();
+   await to('market/free-agents');await panel.getByText('can’t be checked here yet').waitFor();await panel.getByRole('button',{name:'Every free agent',exact:true}).click();assert.ok(await panel.getByRole('button',{name:'Bid on Sample Free Agent 1'}).isEnabled());assert.equal(await panel.getByRole('button',{name:/^Add /}).count(),0);await clean();await done();
   }
   const out=await connectedMarket(browser,{signedIn:false});await out.to(TRADES+'/offers');await out.panel.getByText('Sign in to see your offers').waitFor();await out.clean();await out.done();
  }finally{await browser.close();}

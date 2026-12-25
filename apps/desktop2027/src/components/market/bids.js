@@ -110,6 +110,10 @@ export function MyBids(snapshot, franchiseId) {
   };
   read(false); return [host];
 }
+/** What the bids need to be worked out: this owner's room now, active players, and what each drop gives back. */
+const bidState = (snapshot, franchiseId) => { const now = roomAfterDrop(snapshot, franchiseId, ''); return { room: now, active: officeTeam(snapshot, franchiseId).counts.active, relief: (id) => { const then = roomAfterDrop(snapshot, franchiseId, id); return now === null || then === null ? null : then - now; } }; };
+/** The least and most cap room this owner's submitted bids can leave: { least, most }, or null when it can't be worked out. */
+export function bidRooms(snapshot, franchiseId, groups) { const r = bidRange(groups.map((g) => ({ group: g.group, picks: plain(g.picks) })).filter((g) => g.picks.length), bidState(snapshot, franchiseId)); return r.ok ? { least: r.lowest.room, most: r.highest.room } : null; }
 /** What the bids on this page can do together: the ends of the range and one result the owner picks. */
 function Outlook({ snapshot, franchiseId, index }, saved) {
   const groups = saved.map((g) => ({ group: g.group, picks: plain(g.picks) })), chosen = {}, out = h('div', { role: 'status' }), menus = h('div', { class: 'fo-controls' }), node = h('section', { class: 'bid-outlook', 'aria-labelledby': 'bid-outlook' });

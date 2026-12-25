@@ -59,12 +59,12 @@ const flows = {
     await a.pick('502', '2 years'); const r = await a.send('Make the contract'); assert.match(r, /Done/); assert.equal(a.L.count('/api/contracts/mym'), 1); assert.equal(a.mine('502').contractStatus, 'Vet-MYM'); await a.close();
   },
   'blind bid: placed, then withdrawn': async (a) => {
-    const p = a.page; await a.to('market/free-agents'); await p.getByRole('button', { name: 'Bid on Sample Free Agent 1' }).click(); await p.locator('#bid-amount').fill('4000'); await a.box.getByRole('button', { name: 'Review bid' }).click(); await a.says('1. Sample Free Agent 1, $4,000');
+    const p = a.page; await a.to('market/free-agents'); await p.getByRole('button', { name: 'Every free agent' }).click(); await p.getByRole('button', { name: 'Bid on Sample Free Agent 1' }).click(); await p.locator('#bid-amount').fill('4000'); await a.box.getByRole('button', { name: 'Review bid' }).click(); await a.says('1. Sample Free Agent 1, $4,000');
     assert.match(await a.send('Submit bids'), /Done[\s\S]*MFL shows these bids/); assert.equal(a.L.count('/api/waivers/bbid-plan'), 1); assert.equal(a.L.bids.length, 1); await a.close();
     await a.to('market/my-bids'); await p.getByRole('button', { name: 'Withdraw group' }).click(); assert.match(await a.send('Withdraw bids'), /Done/); assert.equal(a.L.bids.length, 0); await a.close();
   },
   'first-come add with a drop': async (a) => {
-    const p = a.page; await a.to('market/free-agents'); await p.getByRole('button', { name: 'Add Sample Free Agent 1' }).click(); await a.box.waitFor(); await a.says('Cap room $152,500 · active roster 29 of 30');
+    const p = a.page; await a.to('market/free-agents'); await p.getByRole('button', { name: 'Every free agent' }).click(); await p.getByRole('button', { name: 'Add Sample Free Agent 1' }).click(); await a.box.waitFor(); await a.says('Cap room $152,500 · active roster 29 of 30');
     await a.box.locator('select').first().selectOption('502'); await a.box.getByRole('button', { name: /Review/ }).click(); const r = await a.send('Add player'); assert.match(r, /Done/); assert.match(r, /Cap room: \$152,500 before, \$156,500 now/, '$5,000 leaves and $1,000 arrives'); assert.ok(a.mine('9001')); assert.equal(a.mine('502'), undefined); await a.close();
   },
   'lineup: change one starter': async (a) => {
@@ -95,7 +95,7 @@ const flows = {
   'full roster: no one can be activated, called up or added without a drop': async (a) => {
     await a.pick('500', 'Activate'); await a.says(/roster full/i); assert.equal(a.L.posts.length, 0); await a.box.getByRole('button').last().click(); await a.box.waitFor({ state: 'detached' });
     const id = a.L.teams[ME].find((p) => p.status === 'TAXI_SQUAD').id; await a.pick(id, 'Call up'); await a.says(/roster full/i); await a.box.getByRole('button').last().click(); await a.box.waitFor({ state: 'detached' });
-    await a.to('market/free-agents'); await a.page.getByRole('button', { name: 'Add Sample Free Agent 1' }).click(); await a.box.getByRole('button', { name: /Review/ }).click(); await a.says(/full/i); assert.equal(a.L.posts.length, 0);
+    await a.to('market/free-agents'); await a.page.getByRole('button', { name: 'Every free agent' }).click(); await a.page.getByRole('button', { name: 'Add Sample Free Agent 1' }).click(); await a.box.getByRole('button', { name: /Review/ }).click(); await a.says(/full/i); assert.equal(a.L.posts.length, 0);
   },
   'restructure: refused, no answer, then done once, and the cap moves': async (a) => {
     const p = a.page, PATH = '/commish-contract-update', review = async () => { await a.to('home'); await a.to('front-office/contract-actions/restructure'); await p.locator('#fo-restructure-player').selectOption('503'); await p.locator('#fo-year-0').fill('10000'); await p.getByRole('button', { name: 'Review restructure' }).click(); };
@@ -204,7 +204,7 @@ const flows = {
     for (let i = 0; i < 2; i++) {
       await a.pick('502'); await p.locator('.fo-one').getByText('how many you have used isn’t available here yet.').waitFor(); await p.locator('.fo-one').getByRole('button', { name: 'Cut', exact: true }).click(); await a.says(/can’t be done here yet: the cut price can’t be read safely|This site’s own|Worked out here/); await a.box.getByRole('button').last().click(); await a.box.waitFor({ state: 'detached' });
       await a.to('front-office/cap-plan/dates'); await p.locator('.fo-body table').first().waitFor(); assert.doesNotMatch(await read(), /Already charged|2026 contract deadlines/); await a.to('front-office/adjustments-and-penalties'); await main.getByText(/Traded salary and fines for 2027 aren’t available here yet/).waitFor();
-      await a.to('market/free-agents'); await main.getByText('Whether first-come adds are open can’t be checked here yet. If they are, add the player on MFL.').waitFor(); await p.getByRole('button', { name: 'Bid on Sample Free Agent 1' }).waitFor();
+      await a.to('market/free-agents'); await main.getByText('Whether first-come adds are open can’t be checked here yet. If they are, add the player on MFL.').waitFor(); await p.getByRole('button', { name: 'Every free agent' }).click(); await p.getByRole('button', { name: 'Bid on Sample Free Agent 1' }).waitFor();
       await a.to('market/trade-war-room/offers'); await main.getByText('Your offers can’t be listed here yet').waitFor(); await a.to('front-office/contract-actions/extend'); await p.locator('#fo-extend-player').selectOption('500'); assert.doesNotMatch(await read(), /league’s price\./); await sameRoom(p);
     }
     const asked = a.L.asked.map((x) => x.split('?')[0]).filter((x) => x.startsWith('/api/read/')); assert.ok(asked.length >= 6); assert.equal(new Set(asked).size, asked.length, asked.join()); assert.equal(a.L.posts.length, 0);
@@ -217,7 +217,7 @@ const flows = {
   'every other send: refused, then no answer, and nothing is called done': async (a) => {
     const p = a.page, review = {
       '/api/contracts/extension': async () => { await a.pick('500', '1 year'); return 'Extend him'; }, '/api/contracts/mym': async () => { await a.pick('502', '2 years'); return 'Make the contract'; },
-      '/api/waivers/bbid-plan': async () => { await a.to('home'); await a.to('market/free-agents'); await p.getByRole('button', { name: 'Bid on Sample Free Agent 1' }).click(); await p.locator('#bid-amount').fill('4000'); await a.box.getByRole('button', { name: 'Review bid' }).click(); return 'Submit bids'; },
+      '/api/waivers/bbid-plan': async () => { await a.to('home'); await a.to('market/free-agents'); await p.getByRole('button', { name: 'Every free agent' }).click(); await p.getByRole('button', { name: 'Bid on Sample Free Agent 1' }).click(); await p.locator('#bid-amount').fill('4000'); await a.box.getByRole('button', { name: 'Review bid' }).click(); return 'Submit bids'; },
       '/api/trades/proposals': async () => { await a.to('home'); await a.to('market/trade-war-room'); await p.locator('#trade-partner').selectOption(OTHER); if (!(await p.locator('.market-trade-table').count())) { await p.locator('#trade-mine').selectOption('504'); await p.locator('#trade-theirs').selectOption({ index: 1 }); } else await p.locator('#trade-theirs').selectOption({ index: 1 }); await p.getByRole('button', { name: 'Review offer' }).click(); return 'Send offer'; },
     };
     const books = JSON.stringify([a.L.teams, a.L.bids, a.L.offers]);
