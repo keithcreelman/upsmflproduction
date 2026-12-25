@@ -1,5 +1,5 @@
 // Rookie Draft with league data in a real browser: every page in every theme and width, the practice draft from start to finish, an owner's own list and
-// board, and the practice draw. The league is the saved copy of the real one; two made-up leagues cover the start and the end of the playoffs.
+// board, and the reveal’s rehearsal. The league is the saved copy of the real one; two made-up leagues cover the start and the end of the playoffs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadTools,runAxe,THEMES} from './harness.mjs';
@@ -135,10 +135,15 @@ checked('[privacy] My board and a prospect’s notes: another team’s private w
  for(const p of ['my-board','prospects','prospects/17502']){await page.goto(page.url().split('#')[0]+'#/rookie-draft/'+p);await page.reload();await page.waitForFunction(()=>window.__upsReady===true);const was=await kept();assert.doesNotMatch(await page.locator('main').innerHTML(),/Hands after the catch|Tier 3/,p);assert.equal(await kept(),was,p);}
  await close();
 });
-checked('Round 6: not drawn, no date made up, and the practice draw says it is pretend',async()=>{
- const {page,close}=await open('round-6-order');assert.match(await page.locator('.dr-facts').innerText(),/Not drawn yet\s+No date is set/);
- await page.getByRole('button',{name:'Try a practice draw'}).click();assert.match(await page.locator('.dr-draw').innerText(),/A pretend draw\. It isn’t the 2027 order\./);
- await page.getByRole('button',{name:'Show 6.12'}).click();assert.equal(await page.locator('.dr-reveal .is-open').count(),1);await page.getByRole('button',{name:'Show the rest'}).click();assert.equal(new Set(await page.locator('.dr-reveal b').allInnerTexts()).size,12);await close();
+checked('Round 6: not drawn, no date made up, and the reveal can be rehearsed from 6.12 to 6.01 without giving a spot away',async()=>{
+ for(const width of [1440,1024,375,320]){
+  const {page,go,close}=await open('round-6-order',{width});assert.match(await page.locator('.dr-facts').innerText(),/Not drawn yet[\s\S]*No date is set/);await page.getByRole('button',{name:'Rehearse the reveal'}).click();const stage=page.locator('.rv-stage'),said=()=>stage.innerText();
+  assert.match(await said(),/Rehearsal[\s\S]*A pretend draw\. It isn’t the 2027 order, and nothing is recorded or published\./);const left=()=>page.locator('.rv-left li').allInnerTexts();assert.equal((await left()).length,12);
+  for(let pick=12;pick>=1;pick--){const label='6.'+String(pick).padStart(2,'0'),before=await left();assert.match(await page.locator('.rv-spots .is-next').innerText(),RegExp('^'+label.replace('.','\\.')+'\\s+Revealing…$'));assert.equal(await page.locator('.rv-spots .is-later').filter({hasNotText:'To come'}).count(),0);
+   await stage.getByRole('button',{name:'Reveal '+label,exact:true}).click();const name=(await page.locator('.rv-spots .is-new > span:last-child').innerText()).trim(),after=await left();assert.ok(before.includes(name));assert.deepEqual(after,before.filter(t=>t!==name),'one team is placed and the others keep their order');}
+  await page.evaluate(()=>Promise.all(document.getAnimations().map(a=>a.finished)));assert.match(await said(),/All 12 revealed/);assert.equal(new Set(await page.locator('.rv-spots li > span:last-child').allInnerTexts()).size,12);assert.deepEqual(await faults(page),[],String(width));if(width!==1024)assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[],String(width));
+  await page.click('[data-fk=rv-again]');await page.click('[data-fk=rv-next]');assert.deepEqual(await faults(page),[],String(width));assert.equal(await page.locator('.rv-spots .is-shown').count(),1);await page.click('[data-fk=rv-rest]');assert.equal(await page.locator('.rv-spots .is-shown').count(),12);
+  await page.click('[data-fk=rv-close]');assert.equal(await stage.count(),0);assert.match(await page.locator('.dr-facts').innerText(),/Not drawn yet/);assert.equal(await page.evaluate(()=>document.activeElement.dataset.fk),'draw');await close();}
 });
 checked('past drafts: every 2018 pick shows that season’s team name and says when its owner has left or has another name now; unfinished seasons say so',async()=>{
  const {page,go,close}=await open('drafts'),book=readDraftBook(APP),season=page.locator('#draft-history-year');
