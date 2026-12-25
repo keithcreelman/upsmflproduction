@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import vm from "node:vm";
 import { t, test, run } from "./fixtures/mini_test.mjs";
-import { ADMIN_KEY, callWorker, makeMfl, makeWorkerEnv, quiet, workerFetch } from "./fixtures/worker_harness.mjs";
+import { ADMIN_KEY, callWorker, makeMfl, makeWorkerEnv, newServer, quiet, workerFetch } from "./fixtures/worker_harness.mjs";
 import { applyMigrations } from "./fixtures/d1_sqlite.mjs";
 
 const wait = globalThis.setTimeout; globalThis.setTimeout = (fn, ms, ...a) => wait(fn, Math.min(Number(ms) || 0, 20), ...a);
@@ -55,7 +55,7 @@ function world() {
   };
   W.sent = () => mfl.writes("salaries").filter((w) => w.method === "POST");
   W.tagged = (id, fid, side, action = "tag", at = "2026-07-20T12:00:00Z") => env.UPS_MFL_DB.raw.prepare("INSERT INTO ups_tag_submissions (league_id, season, franchise_id, player_id, position, tag_side, action, submitted_at_utc) VALUES ('74598', '2026', ?, ?, 'WR', ?, ?, ?)").run(fid, id, side, action, at);
-  W.post = (path, body, q = KEY) => callWorker(env, "POST", `${path}?L=74598&YEAR=2026${q}`, { body });
+  W.post = (path, body, q = KEY, server) => callWorker(env, "POST", `${path}?L=74598&YEAR=2026${q}`, { body, server });
   return W;
 }
 const refuses = async (label, arrange, call, says, status = 502) => { const W = world(); arrange(W); const r = await call(W); t.equal(W.sent().length, 0, `${label}: written`); t.equal(r.status, status, `${label}: ${r.status} ${r.text.slice(0, 300)}`); t.match(r.text, says, label); return { W, r }; };
@@ -178,6 +178,33 @@ test("the terms he already has: nothing is sent, nobody waits, and it says so; f
   // the same terms, others, then the first again while MFL can't be read: the page isn't told the first one's success
   const Y = world(); t.equal((await Y.post("/commish-contract-update", change())).status, 200); await new Promise((r) => wait(r, 3)); t.equal((await Y.post("/commish-contract-update", { ...change(), contract_info: "CL 2| TCV 40K| AAV 20K| Y1-20K, Y2-20K" })).status, 200); Y.fail.salaries = 500; t.match((await PAGES["Front Office"](Y, change())).said, /Couldn't read this player's contract/);
   const D = world(), dry = await D.post("/commish-contract-update", { ...NOW, dry_run: 1 }); t.deepEqual([dry.json.details.reason, D.sent().length], [`DRY RUN: ${says}`, 0]);
+});
+// What was announced before this change is announced as it was, and nothing else is: a new post needs Keith's yes first.
+const told = (W) => { const inner = globalThis.fetch; let discord = 0, activity = 0; W.env.GITHUB_PAT = "test-token"; globalThis.fetch = (u, i) => { if (i && i.method === "POST") { if (/discord\.com\/api/.test(String(u))) discord += 1; if (/api\.github\.com/.test(String(u))) { if (/log-contract-activity/.test(String(i.body))) activity += 1; return Promise.resolve(new Response(null, { status: 204 })); } } return inner(u, i); }; return () => [discord > 0, activity > 0]; };
+test("a change of salary alone goes through and is on file, and isn't announced; a change of terms is announced as before", async () => {
+  const NOW = change({ salary: "30000", contract_year: 2, contract_status: "Vet-FAA", contract_info: OWN.contractInfo });
+  const landed = (W) => W.env.TWB_OUTBOX_DB.raw.prepare("SELECT landed FROM salary_change_log WHERE player_id = '15000'").all().map((r) => r.landed).join();
+  for (const [label, more, says] of [["salary alone", { salary: 31000 }, false], ["years", { contract_year: 1 }, true], ["status", { contract_status: "Vet-WW" }, true], ["info", { contract_info: "CL 2|TCV 60K|AAV 30K" }, true], ["salary and terms", { salary: 20000, contract_info: "CL 2| TCV 40K| AAV 20K" }, true]]) {
+    const W = world(), posts = told(W), r = await W.post("/commish-contract-update", { ...NOW, ...more }); t.deepEqual([r.status, r.json.ok, W.sent().length, posts()], [200, true, 1, [says, says]], `${label}: ${r.text.slice(0, 300)}`); t.equal(landed(W), "1", label);
+  }
+  // a tag that landed while its answer was lost, caught up later: on our record, told to nobody. A tag that goes straight through is told as before.
+  const T = world(), first = told(T); t.equal((await T.post("/commish-contract-update", TAG)).status, 200); t.deepEqual(first(), [true, true], "a tag");
+  const L = world(); let lose = true; importing(L, async (go) => { const r = await go(); if (lose) throw new Error("lost"); return r; }); const later = told(L);
+  t.equal((await L.post("/commish-contract-update", TAG)).status, 502); lose = false; LATER(L, 601000); const r = await L.post("/commish-contract-update", TAG);
+  t.deepEqual([r.status, L.env.UPS_MFL_DB.raw.prepare("SELECT COUNT(*) AS n FROM ups_tag_submissions").get().n, later()], [200, 1, [false, false]], r.text.slice(0, 300));
+});
+test("two tabs on two servers are one import; after a restart, a send whose answer was lost still holds him", async () => {
+  const two = await newServer(), UPDATE = "/commish-contract-update"; t.ok(two !== await newServer(), "separate servers");
+  for (const [time, at] of Object.entries(TIMES)) for (const other of [EXT_1, EXT_2]) for (const delay of [0, 5, 20]) {
+    const W = world(), label = `${time}, ${delay}, ${other === EXT_1 ? "same" : "other"} terms`, sent = importing(W, async (go) => { await new Promise((r) => wait(r, 40)); return go(); });
+    const a = W.post(UPDATE, { ...EXT_1(), ...at(0) }); await new Promise((r) => wait(r, delay)); const all = await Promise.all([a, W.post(UPDATE, { ...other(), ...at(1) }, KEY, two)]);
+    t.equal(sent(), 1, label); t.equal(all.filter((r) => r.status === 200).length, 1, `${label}: ${all.map((r) => r.text.slice(0, 160)).join("\n")}`);
+  }
+  for (const landed of [false, true]) {
+    const W = world(); let lose = true; const sent = importing(W, async (go) => { if (landed || !lose) { const r = await go(); if (!lose) return r; } throw new Error("connection lost"); });
+    t.equal((await W.post(UPDATE, EXT_1())).status, 502); lose = false; const restarted = await newServer();
+    for (const [body, status] of [[EXT_1(), 502], [EXT_2(), 409]]) { const r = await W.post(UPDATE, body, KEY, restarted); t.equal(r.status, status, r.text.slice(0, 250)); } t.equal(sent(), 1, `landed ${landed}`);
+  }
 });
 test("a request whose check of his contract is older than another's send isn't sent; another player isn't held up", async () => {
   const W = world(), sent = importing(W, (go) => go()), inner = globalThis.fetch; let hold = null, reached; const at = new Promise((r) => { reached = r; }); let first = true;

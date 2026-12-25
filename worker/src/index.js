@@ -63456,6 +63456,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         let dataXmlUsed = "";
         let statusUsed = "";
         let anyChanged = false, answerLost = false;
+        let notAnnounced = recordOnly;   // in the salary log, and not told on Discord: a tag record caught up later, or a change of salary alone (Keith approves new posts one by one)
         let verifyAvailable = dryRunFlag === 1 && preCheck !== null;   // a real write: only once it was read back
 
         // Dry-run short-circuit. Simulate the success path:
@@ -63517,13 +63518,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
 
           await new Promise((r) => setTimeout(r, 250));
           const verifyAfter = await readPlayer(Date.now());
-          const changed =
-            !!preCheck &&
-            !!verifyAfter &&
-            (String(preCheck.contractYear || "") !== String(verifyAfter.contractYear || "") ||
-              String(preCheck.contractInfo || "") !== String(verifyAfter.contractInfo || "") ||
-              String(preCheck.contractStatus || "") !== String(verifyAfter.contractStatus || "") ||
-              String(preCheck.salary || "") !== String(verifyAfter.salary || ""));
+          const moved = (...fields) => !!preCheck && !!verifyAfter && fields.some((k) => String(preCheck[k] || "") !== String(verifyAfter[k] || ""));
+          const termsChanged = moved("contractYear", "contractInfo", "contractStatus"), changed = termsChanged || moved("salary");
           if (verifyAfter !== null) verifyAvailable = true;
 
           importAttempts.push({
@@ -63539,7 +63535,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           dataXmlUsed = dataXml;
           statusUsed = statusCandidate || "";
           looksOk = requestOk;
-          if (changed) anyChanged = true;
+          if (changed) { anyChanged = true; notAnnounced = !termsChanged; }
 
           // Another status is tried only when MFL refused this one: not over a write that may have landed.
           if (changed || verifyAfter === null || classifyImportAnswer({ threw: !res, status: res ? res.status : 0, text: bodyText }) !== "refused") break;
@@ -64053,7 +64049,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // - DM the commish with "UnTagged: <player>" instead
         // The audit row + ups_tag_master DELETE above already capture
         // the state change; this just changes the notification surface.
-        if (isUntagAction && looksOk && anyChanged) {
+        if (looksOk && anyChanged && notAnnounced) {
+          contractDiscord = { ok: true, skipped: true, status: 0, delivery_target: "not-announced", gif_url: "", gif_query: "", error: "" };
+        } else if (isUntagAction && looksOk && anyChanged) {
           const commishDmUserId = safeStr(env.COMMISH_DISCORD_USER_ID || "").replace(/\D/g, "");
           if (commishDmUserId && dryRunFlag !== 1) {
             try {
@@ -64149,7 +64147,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           skipped: true,
           reason: looksOk && anyChanged ? "not_attempted" : "No applied change detected",
         };
-        if (looksOk && anyChanged) {
+        if (looksOk && anyChanged && !notAnnounced) {   // the weekly posts read this log
           try {
             contractActivityDispatch = await dispatchRepoEvent("log-contract-activity", {
               payload: {

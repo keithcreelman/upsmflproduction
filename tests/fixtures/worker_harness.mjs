@@ -223,13 +223,17 @@ export function makeMfl(opts) {
   };
 }
 
+// Another server with nothing in its memory (a second instance, or the same one after a restart): pass it as opts.server, with the same env.
+let servers = 0;
+export const newServer = async () => (await import(`../../worker/src/index.js?server=${++servers}`)).default;
+
 // Drive the worker exactly as Cloudflare would.
 export async function callWorker(env, method, pathAndQuery, opts) {
   opts = opts || {};
   const url = "https://worker.test" + pathAndQuery;
   const headers = { ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}), ...(opts.headers || {}) };
   const waits = [];
-  const res = await worker.fetch(new Request(url, { method, headers, body: opts.body !== undefined ? (typeof opts.body === "string" ? opts.body : JSON.stringify(opts.body)) : undefined }),
+  const res = await (opts.server || worker).fetch(new Request(url, { method, headers, body: opts.body !== undefined ? (typeof opts.body === "string" ? opts.body : JSON.stringify(opts.body)) : undefined }),
     env, { waitUntil: (p) => waits.push(p), passThroughOnException() {} });
   await Promise.allSettled(waits);
   const text = await res.text();

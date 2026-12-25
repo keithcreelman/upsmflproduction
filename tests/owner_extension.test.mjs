@@ -8,7 +8,7 @@
 // a different request refused); lost MFL answers (applied, not yet applied, explicit error, server error) and the status read
 // that confirms later without ever re-sending; the commissioner's release.
 import { t, test, run } from "./fixtures/mini_test.mjs";
-import { makeWorkerEnv, makeMfl, callWorker, quiet, ADMIN_KEY } from "./fixtures/worker_harness.mjs";
+import { makeWorkerEnv, makeMfl, callWorker, newServer, quiet, ADMIN_KEY } from "./fixtures/worker_harness.mjs";
 const { applyMigrations } = await import("./fixtures/d1_sqlite.mjs");
 const OX = await import("../worker/src/owner_extension.js");
 const { priceExtension } = await import("../worker/src/extension_pricing.js");
@@ -510,17 +510,18 @@ test("CONTAINMENT UNCHANGED: the old contract route still turns an owner's exten
 // ── ONE LINE FOR EVERYBODY: the owner's request and the commissioner's entry for the same player (contract_send_once.js) ──
 const COMMISH = (more) => ({ L: LG, YEAR: "2026", type: "MANUAL_CONTRACT_UPDATE", submission_kind: "manual", player_id: "15000", player_name: "Test", franchise_id: "0003", position: "WR",
   salary: 20000, contract_year: 2, contract_status: "Vet-FAA", contract_info: "CL 2| TCV 40K| AAV 20K", commish_override_flag: 1, ...more });
-const enter = (env, more) => callWorker(env, "POST", `/commish-contract-update?L=${LG}&YEAR=2026&APIKEY=${ADMIN_KEY}`, { body: COMMISH(more) });
+const enter = (env, more, server) => callWorker(env, "POST", `/commish-contract-update?L=${LG}&YEAR=2026&APIKEY=${ADMIN_KEY}`, { body: COMMISH(more), server });
 const OPT = "ext1", STATE = (env) => env.UPS_MFL_DB.raw.prepare("SELECT state FROM ups_owner_extension_runs").all().map((r) => r.state).join();
 const kept = (env) => env.UPS_MFL_DB.raw.prepare("SELECT value FROM ups_settings WHERE key LIKE 'contract_send:%'").all().map((r) => JSON.parse(r.value));
 // runs fn(url, init) before each request to MFL goes out
 const watch = (fn) => { const inner = globalThis.fetch; globalThis.fetch = async (u, i) => { await fn(String(u), i); return inner(u, i); }; };
 const isImport = (u, i) => /\/import\?/.test(u) && /TYPE=salaries/.test(u) && i && i.method === "POST", isRead = (u) => /\/export\?/.test(u) && /TYPE=salaries/.test(u);
 
-test("AT ONCE: an owner's request and a commissioner's entry for one player are one import, whichever way they fall and whatever the terms", async () => {
+test("AT ONCE: an owner's request and a commissioner's entry for one player are one import, whichever way they fall and whatever the terms, on one server or two", async () => {
+  for (const elsewhere of [undefined, await newServer()])
   for (const same of [false, true]) for (const delay of [0, 5, 20]) for (const first of ["owner", "commissioner"]) {
     const a = fresh(), e = (await shown(a.env, OPT)).terms, label = `${first} first by ${delay}, same terms ${same}`; outbound = []; watch((u, i) => (isImport(u, i) ? new Promise((r) => realTimeout(r, 60)) : null));   // slow enough that the two overlap
-    const own = () => submit(a.env, { option: OPT, expected_contract_info: e.contract_info }), com = () => enter(a.env, same ? { salary: live(a.mfl).salary, contract_year: e.contract_year, contract_info: e.contract_info, contract_status: "Vet-FAA" } : {});
+    const own = () => submit(a.env, { option: OPT, expected_contract_info: e.contract_info }), com = () => enter(a.env, same ? { salary: live(a.mfl).salary, contract_year: e.contract_year, contract_info: e.contract_info, contract_status: "Vet-FAA" } : {}, elsewhere);
     const one = first === "owner" ? own() : com(); await new Promise((r) => realTimeout(r, delay)); const two = first === "owner" ? com() : own();
     const out = await Promise.all([one, two]), [o, c] = first === "owner" ? out : out.reverse();
     t.equal(salImports().length, 1, `${label}: ${o.text.slice(0, 200)} / ${c.text.slice(0, 200)}`);
