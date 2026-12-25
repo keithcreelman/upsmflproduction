@@ -53,6 +53,7 @@ test('league statistics: unknown values sort last both ways, and best weeks keep
 // ---------- trends, salaries, changed scores and columns ----------
 import {windows,least,changeLines,rising,nextSalary,FLOORS} from '../src/data/stat_trends.js';
 import {ordered} from '../src/components/statistics/listing.js';
+import {halfUp,halfUpText,changeText} from '../src/data/half_up.js';
 import {CHANGES,CHANGE_TYPES,changeEffects,changesFor,seedsUnmoved,moveOf} from '../src/data/stat_corrections.js';
 import {USE,WAITING,filterChoices,withheldFilters} from '../src/data/statistics_columns.js';
 import {sameRules} from '../src/data/statistics_model.js';
@@ -87,6 +88,15 @@ test('Stat corrections: every change is what MFL has now, and what it did is wor
  const added=find('Shaun Wade');assert.deepEqual([added.original,added.before.games,added.before.ppg,added.after.games],[null,0,null,1],'no score is not a zero');
  assert.ok(effects.filter(c=>c.week>index.regularThrough).every(c=>c.before===null&&c.after===null),'a playoff week never moves a regular-season figure');
  assert.ok(changesFor(index).has(by('Jaylen Warren').id));
+});
+test('Rounding: an exact half goes away from zero, up or down, once, from the full figures: every player against whole-number arithmetic',()=>{
+ assert.deepEqual([19.6-12.15,-(19.6-12.15),3.15,1.45,-1.85,0.04,-0.04].map(v=>changeText(v)),['+7.5','−7.5','+3.2','+1.5','−1.9','0.0','0.0']);
+ assert.deepEqual([halfUpText(7),halfUpText(6.6538,2),halfUp(-0.04)],['7.0','6.65',0]);assert.equal(changeText(12.347222),'+12.3','not 33.33 less 20.98, which is rounded twice');
+ // points are whole tenths, so a change is a whole number over (weeks × weeks): round that exactly and compare
+ const tenthsIn=(p,[a,z])=>{const got=p.allWeeks.slice(a-1,z).filter(v=>v!==null);return [got.reduce((n,v)=>n+Math.round(v*10),0),got.length];},exact=(n,d)=>Math.sign(n)*Math.floor((2*Math.abs(n)+d)/(2*d));
+ const span=windows(14),lines=changeLines({index,book,players:index.players,windows:span}).filter(r=>r.before.weeks&&r.recent.weeks);assert.ok(lines.length>1300);let halves=0,falls=0;
+ for(const r of lines){const [a,x]=tenthsIn(r.p,span.before),[b,y]=tenthsIn(r.p,span.recent),n=b*x-a*y,d=x*y;assert.equal(Math.round(halfUp(r.ppg)*10)+0,exact(n,d)+0,r.p.name);if(2*Math.abs(n)%(2*d)===d){halves++;if(n<0)falls++;}}
+ assert.ok(halves>50&&falls>20,'the exact halves are really tested, both ways');
 });
 test('Unknown is never a zero: a sum with a missing part, a player the box scores never list, and a score that was added',()=>{
  const yards=USE.RB.find(c=>c.key==='u:yds'),carries=USE.RB.find(c=>c.key==='u:car');

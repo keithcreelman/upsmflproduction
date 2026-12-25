@@ -3,6 +3,7 @@ import {h} from '../../lib/dom.js';
 import {announce} from '../../core/announcer.js';
 import {POSITIONS,plural,snapshotDateLabel} from '../../format/index.js';
 import {playerName,matchesPlayer} from '../../data/player_index.js';
+import {halfUp,halfUpText,changeText} from '../../data/half_up.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {PlayerButton,TeamMark,comparison} from '../player/parts.js';
 import {openPlayerProfile} from '../player/profile.js';
@@ -17,7 +18,7 @@ import {sectionHref} from '../kit/kit.js';
 import {PeriodMenu} from './period.js';
 import {ExportMenu,exportRows,csvText,download} from './saved.js';
 import {groupWords} from './player_table.js';
-const view={sort:{key:'points',dir:'desc'}},one=v=>v===null?none('—'):v.toFixed(1),tenths=v=>v===null||v===undefined?null:Math.round(v*10)/10;
+const view={sort:{key:'points',dir:'desc'}},one=v=>v===null?none('—'):halfUpText(v),tenths=v=>v===null||v===undefined?null:halfUp(v);
 /** index and other: the two seasons over the same weeks. saved(): the Saved view menu. */
 export function SameWeeks({snapshot,index,other,full,book,franchiseId,stamp,redraw,saved}){
  const pos=filters.pos,who=groupWords(pos),weeks=index.to-index.from+1,span=weeksText(index.from,index.to),spot=POSITIONS.includes(pos),rules=sameRules(index.season,other.season);let shown=PAGE_SIZE;
@@ -31,15 +32,18 @@ export function SameWeeks({snapshot,index,other,full,book,franchiseId,stamp,redr
  function sync(){compare.textContent=picks.size?'Compare ('+picks.size+')':'Compare';document.querySelectorAll('.st-page [data-pick]').forEach(c=>{c.checked=picks.has(c.dataset.pick);c.disabled=picks.full&&!c.checked;});}
  const pick={key:'compare',label:h('span',{class:'sr-only'},'Compare'),hold:true,render:r=>r.p.known===false?none('–'):h('input',{type:'checkbox','data-pick':r.p.id,checked:picks.has(r.p.id),disabled:picks.full&&!picks.has(r.p.id),'aria-label':'Compare '+playerName(r.p),on:{change:e=>{if(e.target.checked)picks.add(r.p.id);else picks.remove(r.p.id);sync();}}})};
  const open=(p,opener)=>openPlayerProfile(p.id,opener,{snapshot,onClose:sync}),now=index.season+' · '+span,then=other.season+' · '+span,num=(key,label,band,render,more={})=>({key,label,band,num:true,sortable:true,sortValue:()=>0,render,...more});
- const signed=v=>v===null?noFigure('No '+other.season+' score to compare'):(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1);
+ const signed=v=>v===null?noFigure('No '+other.season+' score to compare'):changeText(v);
  const columns=[{key:'name',label:'Player',id0:true,sortable:true,sortValue:()=>0,csvColumns:[['Player',r=>playerName(r.p)],['Pos',r=>r.p.pos]],render:r=>r.p.known===false?h('b',null,playerName(r.p)):PlayerButton({...r.p,bye:null,injury:null},open,{pos:!spot})},{key:'team',label:index.past?'UPS now':'UPS team',sortable:true,sortValue:()=>0,csv:r=>r.p.franchiseId?franchiseById(r.p.franchiseId).name:'Free agent',render:r=>r.p.franchiseId?TeamMark(r.p):none('none')},
   num('games','G',now,r=>String(r.games),{sub:'MFL wks',csv:r=>r.games}),num('points','Pts',now,r=>one(r.points),{csv:r=>r.points}),num('ppg','PPG',now,r=>one(r.ppg),{csv:r=>tenths(r.ppg)}),num('perWeek','Pts/wk',now,r=>one(r.perWeek),{csv:r=>tenths(r.perWeek)}),
   num('oldGames','G',then,r=>r.oldGames?String(r.oldGames):none('0'),{sub:'MFL wks',csv:r=>r.oldGames}),num('oldPoints','Pts',then,r=>r.oldPoints===null?none('no rows'):one(r.oldPoints),{csv:r=>r.oldPoints}),num('oldPpg','PPG',then,r=>one(r.oldPpg),{csv:r=>tenths(r.oldPpg)}),num('oldRank','Pts rk',then,r=>r.oldRank===null?none('—'):String(r.oldRank),{csv:r=>r.oldRank}),
   num('change','PPG change','Change',r=>signed(r.change),{csv:r=>tenths(r.change)})];
+ // a short season on injured reserve is said, not left to be read as a poor one: the shown players MFL lists there today, and the day it was read
+ const hurt=list=>{const on=index.past?[]:list.filter(r=>/^IR/.test(r.p.injury?.status??'')),said=on.slice(0,3).map(r=>playerName(r.p)+': '+plural(r.games,'MFL score week')+' in '+index.season);
+  return on.length?[said.join('; ')+(on.length>3?'; and '+(on.length-3)+' more':'')+' ('+(on.length>1?'all ':'')+'on injured reserve, MFL injury report, '+snapshotDateLabel(snapshot.injuries.snapshotDate)+')']:[];};
  const out=h('div',{class:'fo-results'}),foot=h('p',{class:'st-foot',role:'status',tabindex:'-1'}),more=h('div',{class:'player-more'});
- function draw(){const list=ordered(),part=list.slice(0,shown);
+ function draw(){const list=ordered(),part=list.slice(0,shown),notes=[...hurt(part),part.some(r=>!r.then)?other.season+' “no rows”: MFL has no score for the player in those weeks':null].filter(Boolean);
   out.replaceChildren(part.length?Grid({caption:'The same weeks in '+index.season+' and '+other.season+', '+who,tableClass:'st-ledger st-same',columns:[pick,...columns],rows:part,sort:view.sort,mineKey:r=>r.p.franchiseId===franchiseId,onSort:s=>{view.sort=s;draw();out.querySelector('.sortbtn[data-k="'+s.key+'"]')?.focus();}}):h('p',{class:'muted'},'No players match.'));
-  foot.replaceChildren(h('span',null,h('b',null,'Rows 1–'+part.length+' of '+list.length+' shown'),filters.minimum?' · the '+who+' that meet the '+index.ppgMinimum+'-week minimum in '+index.season:' · '+who+' with an MFL score in '+index.season),filters.minimum&&rows.length>enough.length?h('span',null,(rows.length-enough.length)+' below the minimum hidden'):'');
+  foot.replaceChildren(h('span',null,h('b',null,'Rows 1–'+part.length+' of '+list.length+' shown'),filters.minimum?' · the '+who+' that meet the '+index.ppgMinimum+'-week minimum in '+index.season:' · '+who+' with an MFL score in '+index.season),filters.minimum&&rows.length>enough.length?h('span',null,(rows.length-enough.length)+' below the minimum hidden'):'',...notes.map(t=>h('span',null,t)));
   more.replaceChildren(...[list.length>part.length?h('button',{type:'button',class:'ubtn sm',on:{click:()=>{shown+=PAGE_SIZE;draw();}}},'Show '+Math.min(PAGE_SIZE,list.length-part.length)+' more'):null,filters.minimum&&rows.length>enough.length?h('button',{type:'button',class:'linklike',on:{click:()=>{filters.minimum=false;redraw();}}},'Show all '+rows.length):null].filter(Boolean));}
  draw();sync();
  const save=ExportMenu(()=>{download('ups-statistics-same-weeks-'+index.season+'-'+other.season+'.csv',csvText(exportRows({title:'UPS Statistics · Same weeks · '+index.season+' and '+other.season+' · '+span+' · '+pos,asOf:stamp+' · '+archiveSource(book),rows:ordered(),columns:columns.map(c=>({...c,label:c.band&&c.band!=='Change'?c.band.slice(0,4)+' '+c.label:c.label}))})));announce('stats-export:'+Date.now(),'Exported '+plural(pool.length,'player')+'.');});

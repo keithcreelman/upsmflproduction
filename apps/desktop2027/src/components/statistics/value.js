@@ -17,12 +17,13 @@ import {PERIODS,FLEX,periodWeeks,periodLabel} from './state.js';
 import {positionBar,choice,segment,controls,spring,help,about,box,stateWord,noFigure,freshness} from './ui.js';
 import {ValueChart} from './value_chart.js';
 import {Outcomes} from './outcomes.js';
+import {halfUpText} from '../../data/half_up.js';
 
 const view={pos:'WR',as:'Chart',money:'salary',up:'ppg',who:'enough',period:'regular',sort:{key:'up',dir:'desc'},picked:null};
 const HIGHEST=6,GROUPS={'Flex-O':'running backs, receivers and tight ends','Flex-IDP':'defensive linemen, linebackers and defensive backs'};
 const UPS={ppg:['Points per game','PPG','UPS points per game'],points:['Points','points','UPS points']};
 const measure=key=>MONEY_MEASURES.find(m=>m[0]===key);
-const upText=v=>v.toFixed(1),weeksWord=n=>plural(n,'MFL score week');
+const upText=v=>halfUpText(v),weeksWord=n=>plural(n,'MFL score week');
 
 export function Value({index:full,snapshot,book,franchiseId,redraw}){
  if(!periodWeeks(full,{kind:view.period}))view.period='regular';
@@ -47,7 +48,7 @@ export function Value({index:full,snapshot,book,franchiseId,redraw}){
  if(!data.rows.length)return [...top,counted,h('p',{class:'muted'},'Nobody in this group has a salary and enough scored weeks in '+weeks+'.')];
  // ---- the two "highest" lists, and the names on the chart come from the same ones
  const best=[...data.rows].sort((a,b)=>b.up-a.up||a.p.name.localeCompare(b.p.name)).slice(0,HIGHEST),dear=[...data.rows].sort((a,b)=>b.money-a.money||b.up-a.up).slice(0,HIGHEST),names=new Set([...best,...dear].map(r=>r.p.id));
- const per=r=>r.perThousand===null?noFigure('No salary'):h('span',{class:'muted'},r.perThousand.toFixed(1)),moneyLabel=view.money==='salary'?index.season+' salary':view.money==='counted'?'Counted '+index.season:view.money==='average'?'Average a year':'Left to pay';
+ const per=r=>r.perThousand===null?noFigure('No salary'):h('span',{class:'muted'},halfUpText(r.perThousand)),moneyLabel=view.money==='salary'?index.season+' salary':view.money==='counted'?'Counted '+index.season:view.money==='average'?'Average a year':'Left to pay';
  const columns=(focus)=>[{key:'name',label:'Player',id0:true,render:r=>PlayerButton({...r.p,bye:null,injury:null},open,{pos:positions.length>1})},{key:'team',label:'UPS team',render:r=>TeamMark(r.p)},{key:'money',label:moneyLabel,num:true,render:r=>Money({value:r.money})},{key:'games',label:'G',sub:'MFL wks',num:true,render:r=>String(r.p.games)},
   {key:'up',label:view.up==='ppg'?'PPG':'Pts',num:true,render:r=>upText(r.up)},{key:'per',label:'Pts per '+moneyCompact(1000),sub:'descriptive',num:true,render:per}].map(c=>c.key===focus?{...c,label:h('span',null,c.label,h('span',{class:'st-sorted','aria-hidden':'true'},' ▼'))}:c);
  const list=(title,rows,focus)=>box(title,DataTable({caption:title,tableClass:'st-plain st-high is-'+focus,rows,mineKey:mine,columns:columns(focus)}));

@@ -10,8 +10,9 @@ import {weeksText} from '../standings/as_of.js';
 import {auctionOutcomes,tradeOutcomes} from '../../data/value_outcomes.js';
 import {box,sub,about,noFigure} from './ui.js';
 import {Listing} from './listing.js';
+import {halfUpText} from '../../data/half_up.js';
 const view={auctions:{sort:{key:'bid',dir:'desc'}},trades:{sort:{key:'day',dir:'desc'}}},PAGE=10;
-const team=id=>franchiseById(id).name,one=v=>v.toFixed(1),average=f=>f?.games?one(f.ppg):null;
+const team=id=>franchiseById(id).name,one=v=>halfUpText(v),average=f=>f?.games?one(f.ppg):null;
 const mark=id=>TeamMark({franchiseId:id});
 /** Where he is today, in words, seen from the team that got him. */
 const today=(r,id)=>r.now===id?'Still there':r.now?h('span',null,'Now ',mark(r.now)):'Not on a UPS roster';

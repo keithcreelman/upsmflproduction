@@ -9,6 +9,8 @@ import {readPinnedProjection} from '../../scripts/lib/hosted_snapshot.mjs';
 import {readStatistics} from '../../scripts/lib/statistics_snapshot.mjs';
 import {STATS_SECTIONS,MORE_SECTIONS} from '../../src/screens/statistics.js';
 import {APP} from '../lib/files.mjs';
+import {allTeams} from '../../src/data/cap_team.js';
+import {SIM_FRANCHISES} from '../../src/data/sim_franchises.js';
 const tools=loadTools(),snapshot=readPinnedProjection(APP),slug=s=>s.toLowerCase().replaceAll(' ','-');
 async function site(run,statistics=readStatistics(APP)){
  const server=createLocalPreview(snapshot,{commit:'0'.repeat(40),statistics});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;let browser;
@@ -23,7 +25,7 @@ async function site(run,statistics=readStatistics(APP)){
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 }
 test('Statistics: every view fits, passes the accessibility check and shows no broken value',{skip:!tools},()=>site(async open=>{
- for(const [width,theme] of [[1440,'dark'],[375,'light'],[320,'hc']])for(const section of [...STATS_SECTIONS,...MORE_SECTIONS,'Compare','Stat corrections','By week','Consistency']){
+ for(const [width,theme] of [[1440,'dark'],[1280,'hc'],[375,'light'],[320,'hc']])for(const section of [...STATS_SECTIONS,...MORE_SECTIONS,'Compare','Stat corrections','By week','Consistency']){
   const {page,main,done}=await open(section,{width,theme}),at=section+' '+width+' '+theme;
   assert.doesNotMatch(await main.innerText(),/undefined|NaN|\[object|Infinity|win chance|favorable|tough\b/i,at);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),at+' sideways');
@@ -98,7 +100,11 @@ test('Compare: the picks come from the table, a dot marks a fact, contracts are 
 test('Trends: the approved lenses, their windows and minimums, facts and never causes',{skip:!tools},()=>site(async open=>{
  const v=await open('Trends',{width:1280}),{page,main,press,cell}=v,head=()=>page.locator('.st-research thead').first().innerText();
  assert.match(await head(),/Opportunities per MFL score week[\s\S]*Wks 1–10[\s\S]*Wks 11–14/i);assert.deepEqual([(await cell('Blake Corum','useBefore')).split(' ')[0],(await cell('Blake Corum','useRecent')).split(' ')[0],await cell('Blake Corum','use'),await cell('Blake Corum','driver')],['12.4','22.7','+10.3','Mostly usage']);
- assert.match(await main.innerText(),/88 running backs compared[\s\S]*below the week minimums hidden/);assert.equal(await page.getByRole('button',{name:/^Role change/}).isDisabled(),true);
+ // compared = a score in both stretches; everyone compared is shown or counted under a reason
+ const words=await main.innerText(),n=re=>Number(re.exec(words)?.[1]);assert.deepEqual([n(/(\d+) running backs compared/),n(/(\d+) below the week minimums hidden/)],[121,19]);
+ assert.equal(n(/of (\d+) shown/)+19+n(/(\d+) under the 6-opportunity floor hidden/)+n(/(\d+) with no box score to count from hidden/),121,'the counts add up');assert.equal(await cell('Blake Corum','ppg'),'+7.5');
+ await page.getByRole('button',{name:'(show)',exact:true}).click();assert.equal(Number(/of (\d+) shown/.exec(await main.innerText())[1]),n(/of (\d+) shown/)+19,'asking adds the ones it counted');await page.getByRole('button',{name:'(hide)',exact:true}).click();
+assert.equal(await page.getByRole('button',{name:/^Role change/}).isDisabled(),true);
  await page.selectOption('#stats-recent','latest');assert.match(await head(),/Wks 12–15/);await page.selectOption('#stats-recent','4');
  await press('Position','LB');assert.match(await main.innerText(),/opportunity is defensive snaps[\s\S]*withheld together/);assert.equal(await page.locator('.st-research').count(),0);
  // a lens of one's own is saved under a name and comes back
@@ -107,6 +113,13 @@ test('Trends: the approved lenses, their windows and minimums, facts and never c
  await lens(v,'Contract escalation');assert.deepEqual([await cell('Ja\'Marr Chase','now'),await cell('Ja\'Marr Chase','next'),await cell('Ja\'Marr Chase','change'),await cell('Ja\'Marr Chase','share')],['$26,000','$103,000','+$77,000','+296%']);assert.match(await cell('Jaxon Smith-Njigba','share'),/^—/,'no percent from a small salary');
  await lens(v,'Final year and auction path');for(const words of [/Expiring contract/,/Retention options available/,/Tag eligibility/,/Rookie extension eligibility/,/Potential auction entry/,/Confirmed auction eligibility/,/Contract circumstances/])assert.match(await head(),words);
  assert.equal((await cell('Josh Allen','pool')).trim(),'Not verified');assert.match(await main.innerText(),/never “goes to the auction”/);
+ // these answers are Front Office's own, state and dates included, not a second calculation: every row drawn is compared
+ const office=new Map(allTeams(snapshot,SIM_FRANCHISES.map(f=>f.id)).flatMap(x=>x.rows).map(x=>[x.name,x.actions])),STATES={now:'Open now',later:'Later',closed:'Not open now'},said=a=>(a.label+' · '+(a.state==='closed'&&a.say||STATES[a.state])+' '+(a.when??'')).trim();
+ await page.locator('.st-box').first().getByRole('button',{name:/^Show \d+ more/}).click();const drawn=await page.locator('.st-path tbody tr').evaluateAll(l=>l.map(x=>[x,x.querySelector('[data-column="tag"]'),x.querySelector('[data-column="keep"]')].map(n=>n.innerText.replace(/\s+/g,' ').trim())));let tags=0,extensions=0;assert.ok(drawn.length>10);
+ for(const [line,tag,keep] of drawn){const name=[...office.keys()].filter(x=>line.startsWith(x+' ')).sort((a,b)=>b.length-a.length)[0],find=(...keys)=>office.get(name).filter(x=>keys.includes(x.key));assert.ok(name,line);
+  if(tag==='Tagged (recorded type)')assert.deepEqual(find('tag'),[],name);else{assert.equal(tag,find('tag').map(said)[0]??'Not listed',name);tags++;}
+  const kept=['extend','extendLater','mym','option'].flatMap(k=>find(k));assert.equal(keep,kept.map(said).join(' ')||'None listed',name);extensions+=kept.length;}
+ assert.ok(tags>5&&extensions>2,'both kinds of answer were really compared: '+tags+' and '+extensions);
  const count=async()=>Number(/of (\d+) shown/.exec(await page.locator('.st-box').first().innerText())[1]),before=await count();for(const [id,value] of [['#stats-deal-type','Tag'],['#stats-deal-salary','25000'],['#stats-deal-ppg','10']])await page.selectOption(id,value);assert.ok(await count()<before);await page.selectOption('#stats-deal-type','all');await page.selectOption('#stats-deal-team','0008');assert.equal(await page.locator('.st-path tbody tr:not(.mine)').count(),0);
  await v.done();
 }));
@@ -183,6 +196,12 @@ test('Player stats: DL and DB can be narrowed to the spot MFL lists, which hides
  assert.match(await page.locator('.st-foot').first().innerText(),/that MFL lists as DT/);assert.match(await v.main.innerText(),/MFL lists each player today as an end/);
  await v.press('Position','DB');assert.equal(await page.locator('#stats-listed').inputValue(),'all');await v.done();
 }));
+test('Player stats: sorted by PPG, an exact tie is named and explained, and a figure that only looks equal is not a tie',{skip:!tools},()=>site(async open=>{
+ const v=await open('Player stats',{width:1280}),{page,main,cell}=v;await v.press('Position','DL');await page.locator('.sortbtn[data-k="ppg"]').first().click();
+ assert.match(await main.innerText(),/sorted by PPG[\s\S]*Exact ties share a rank \(T-17[^)]*\); equal-looking values don’t/);
+ assert.deepEqual([await cell('Byron Young','ppgRank'),await cell('Zach Allen','ppgRank'),await cell('Austin Booker','ppgRank'),await cell('Josh Hines-Allen','ppgRank')],['T-17','T-17','19','20'],'7.50 and 7.46 both read 7.5 and are not tied');
+ const tip=v.row('Byron Young').locator('.st-exact-tip');assert.equal(await tip.isVisible(),false);await v.row('Byron Young').locator('.st-exact').focus();await tip.waitFor();assert.match(await tip.innerText(),/98\.5 points ÷ 13 MFL score weeks = 7\.5769\. Exactly equal to Zach Allen, so both are T-17\. The next rank is 19\./);await v.done();
+}));
 test('Statistics opens on the player or the group of figures another page asked for, once',{skip:!tools},()=>site(async open=>{
  const v=await open('Trends'),{page}=v,go=ask=>page.evaluate(async a=>{(await import('/js/data/statistics_ask.js')).askStatistics(a);location.hash='#/statistics';},ask);
  await go({pos:'WR',query:'chase',set:'every'});await page.locator('#stats-search').waitFor();assert.equal(await page.locator('#stats-search').inputValue(),'chase');assert.equal(await page.getByRole('group',{name:'Position'}).getByRole('button',{name:'WR',exact:true}).getAttribute('aria-pressed'),'true');
@@ -219,7 +238,7 @@ test('Same weeks: two seasons side by side with the board’s figures, the share
  const {page,main,press,row,cell,done}=await open('Player stats',{width:1280,theme:'hc'});await press('Position','WR');await page.locator('#stats-period').click();await page.locator('#stats-same').click();await page.keyboard.press('Escape');await page.locator('.st-same').waitFor();
  const line=async name=>Promise.all(['games','points','ppg','oldGames','oldPoints','oldPpg','oldRank','change'].map(k=>cell(name,k)));
  assert.deepEqual(await line('CeeDee Lamb'),['13','323.1','24.9','10','180.1','18.0','17','+6.8']);assert.deepEqual(await line('Drake London'),['13','232.8','17.9','9','197.8','22.0','8','−4.1']);
- assert.deepEqual((await line('Carnell Tate')).slice(3),['0','no rows','—','—','—\nNo 2025 score to compare'],'a missing season is never a zero');assert.match(await main.innerText(),/Same scoring rules/);
+ assert.deepEqual((await line('Carnell Tate')).slice(3),['0','no rows','—','—','—\nNo 2025 score to compare'],'a missing season is never a zero');assert.match(await main.innerText(),/Same scoring rules/);assert.match(await main.innerText(),/Puka Nacua: 7 MFL score weeks in 2026[^\n]*on injured reserve, MFL injury report, [A-Z][a-z]{2} \d+, 2026\)[\s\S]*2025 “no rows”: MFL has no score/);
  for(const name of ['CeeDee Lamb','Drake London'])await row(name).locator('[data-pick]').check();assert.equal(await page.locator('.st-go').innerText(),'Compare (2)');
  await page.locator('.st-same .sortbtn[data-k="change"]').click();assert.equal(await row('CeeDee Lamb').locator('[data-pick]').isChecked(),true,'sorting keeps the picks');
  assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[]);

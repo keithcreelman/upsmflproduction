@@ -6,8 +6,9 @@ import {openPlayerProfile} from '../player/profile.js';
 import {weeksText} from '../standings/as_of.js';
 import {AGAINST_PERIODS,againstWeeks,pointsAgainst,againstGames,scheduleFor,paceRows} from '../../data/statistics_model.js';
 import {FULL_POSITIONS,POSITION_NAMES,none,note,ranked,pick,seasonPick,positionPick,boxSource,archiveSource,notHere} from './parts.js';
+import {halfUpText} from '../../data/half_up.js';
 const view={season:null,kind:'regular',pos:'all',team:null,ahead:'QB',paceSeason:null,paceKind:'regular'},sorts=new Map();
-const one=v=>v===null||v===undefined?null:v.toFixed(1);
+const one=v=>v===null||v===undefined?null:halfUpText(v);
 const IDP=['DL','LB','DB'];
 /** A table that keeps its order while the owner changes season, weeks or position. */
 function Teams({name,first,narrow=false,...table}){

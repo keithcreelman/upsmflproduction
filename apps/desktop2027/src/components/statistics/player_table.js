@@ -14,6 +14,7 @@ import {weeksText} from '../standings/as_of.js';
 import {boxTotals,statColumns,statReader} from '../../data/statistics_model.js';
 import {USE,WAITING,standardGroups,filterChoices,withheldFilters,isDefense,isKicking} from '../../data/statistics_columns.js';
 import {changesFor} from '../../data/stat_corrections.js';
+import {halfUp,halfUpText} from '../../data/half_up.js';
 import {none,note,ranked,POSITION_NAMES,boxSource,archiveSource} from './parts.js';
 import {listedFor,filters,positionsOf,inPosition,periodWeeks,periodLabel} from './state.js';
 import {positionBar,choice,segment,controls,spring,menu,labeled,help,about,box as sectionBox,stateWord,noFigure,freshness} from './ui.js';
@@ -35,7 +36,7 @@ const steady=()=>({name:'Consistency',groups:['ups','steady'],hidden:new Set(['p
 export const showConsistency=()=>{configs.set(filters.pos,steady());};
 export const showStandard=()=>{configs.set(filters.pos,standard(filters.pos));};
 export const setConfig=(pos,config)=>{configs.set(pos,config);};
-const tenths=v=>v===null||v===undefined?null:Math.round(v*10)/10,one=v=>v===null||v===undefined?none('–'):v.toFixed(1);
+const tenths=v=>v===null||v===undefined?null:halfUp(v),one=v=>v===null||v===undefined?none('–'):halfUpText(v);
 const plain=g=>g.replace('his team','the team');
 const numeric=(key,label,render,more={})=>({key,label,num:true,sortable:true,render,...more});
 const count=v=>v===null||v===undefined?none('–'):String(v);
@@ -66,8 +67,8 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
  function ppgCell(r,i,of){
   if(r.p.ppg===null)return none('–');
   const same=ties(r.p,'ppgRank').filter(p=>p.id!==r.p.id),at=r.p.ppgRank,id='st-exact-'+r.p.id,names=same.map(playerName);
-  const tip=h('span',{class:'st-tip st-exact-tip'+(i>of-4&&of>5?' is-up':''),role:'tooltip',id},h('b',null,playerName(r.p)+' · PPG '+r.p.ppg.toFixed(4)),h('span',null,r.p.points.toFixed(1)+' points ÷ '+plural(r.games,'MFL score week')+' = '+r.p.ppg.toFixed(4)+'. '+(!at?'A PPG rank needs '+plural(index.ppgMinimum,'MFL score week')+'.':same.length?'Exactly equal to '+(names.length>3?names.slice(0,3).join(', ')+' and '+(names.length-3)+' more':names.join(' and '))+', so '+(same.length>1?'all':'both')+' are T-'+at.rank+'. The next rank is '+(at.rank+same.length+1)+'.':'Nobody else at the position has exactly this value.')));
-  return h('span',{class:'st-exact-host'},changeMark(r.p),h('button',{type:'button',class:'st-exact','aria-describedby':id},r.p.ppg.toFixed(1)),tip);
+  const tip=h('span',{class:'st-tip st-exact-tip'+(i>of-4&&of>5?' is-up':''),role:'tooltip',id},h('b',null,playerName(r.p)+' · PPG '+halfUpText(r.p.ppg,4)),h('span',null,r.p.points.toFixed(1)+' points ÷ '+plural(r.games,'MFL score week')+' = '+halfUpText(r.p.ppg,4)+'. '+(!at?'A PPG rank needs '+plural(index.ppgMinimum,'MFL score week')+'.':same.length?'Exactly equal to '+(names.length>3?names.slice(0,3).join(', ')+' and '+(names.length-3)+' more':names.join(' and '))+', so '+(same.length>1?'all':'both')+' are T-'+at.rank+'. The next rank is '+(at.rank+same.length+1)+'.':'Nobody else at the position has exactly this value.')));
+  return h('span',{class:'st-exact-host'},changeMark(r.p),h('button',{type:'button',class:'st-exact','aria-describedby':id},halfUpText(r.p.ppg)),tip);
  }
  function changeMark(p){
   const list=changes.get(p.id);if(!list)return null;
@@ -75,10 +76,10 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
   return h('a',{class:'st-changed',href:sectionHref('statistics','Stat corrections'),title:words+' · Stat corrections','aria-label':words+'. Open Stat corrections'},'c');
  }
  // ---- columns by group
- const statText=(v,label)=>v===null?null:(filters.each==='game'||/rate|per |Average/i.test(label)||!Number.isInteger(v)?v.toFixed(1):v.toLocaleString('en-US'));
+ const statText=(v,label)=>v===null?null:(filters.each==='game'||/rate|per |Average/i.test(label)||!Number.isInteger(v)?halfUpText(v):v.toLocaleString('en-US'));
  const waiting=k=>({key:'x:'+k,label:WAITING[k].label,sub:stateWord(WAITING[k].state),num:true,waits:true,render:()=>noFigure(WAITING[k].why)});
- const useText=c=>r=>{const v=r.use[c.key];return v===null?none('–'):c.decimals?v.toFixed(c.decimals)+(/%|share/.test(c.label)?'%':''):v.toLocaleString('en-US');};
- const statColumn=c=>numeric(c.key,c.label,r=>ranked(statText(r.stat(c.key),c.label),reader?.rank(r.p.id,c.key)),{csvColumns:[[c.group+': '+c.label,r=>{const v=r.stat(c.key);return v===null?null:Math.round(v*100)/100;}],[c.group+': '+c.label+' rank',r=>reader?.rank(r.p.id,c.key)?.rank??null]]});
+ const useText=c=>r=>{const v=r.use[c.key];return v===null?none('–'):c.decimals?halfUpText(v,c.decimals)+(/%|share/.test(c.label)?'%':''):v.toLocaleString('en-US');};
+ const statColumn=c=>numeric(c.key,c.label,r=>ranked(statText(r.stat(c.key),c.label),reader?.rank(r.p.id,c.key)),{csvColumns:[[c.group+': '+c.label,r=>{const v=r.stat(c.key);return v===null?null:halfUp(v,2);}],[c.group+': '+c.label+' rank',r=>reader?.rank(r.p.id,c.key)?.rank??null]]});
  const strip={key:'strip',label:recent?'Latest scored weeks':weeksText(index.from,index.to),csvColumns:recent?[]:Array.from({length:weeks},(_,i)=>index.from+i).map(w=>['W'+w+' finish',r=>{const f=r.p.finishes.find(x=>x.week===w);return f.bye?'Bye':f.place;}]),render:r=>r.games?(filters.numbers?FinishNumbers:FinishBars)(r.p):none('No scores in these weeks')};
  const tops=[numeric('top12','Top 12',r=>count(r.top12),{csv:r=>r.top12}),numeric('top24','Top 24',r=>count(r.top24),{csv:r=>r.top24})];
  const flip=()=>h('button',{type:'button',class:'linklike st-flip',on:{click:()=>{filters.numbers=!filters.numbers;draw();out.querySelector('.st-flip')?.focus();}}},filters.numbers?'View as bars':'View as numbers');
@@ -88,7 +89,7 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
    numeric('games','G',r=>String(r.games),{sub:'MFL wks',csv:r=>r.games}),numeric('points','Pts',r=>points(r.p.points),{csv:r=>r.p.points}),numeric('ppg','PPG',null,{csv:r=>tenths(r.p.ppg)}),numeric('perWeek','Pts/wk',r=>one(r.perWeek),{csv:r=>tenths(r.perWeek)}),
    ...(recent?[{key:'span',label:'Weeks',csv:r=>r.p.recentWeeks.join(' '),render:spanOf}]:[])],
   range:()=>[numeric('high','High',r=>one(r.high),{csv:r=>tenths(r.high)}),numeric('low','Low',r=>one(r.low),{csv:r=>tenths(r.low)})],
-  use:()=>[...(isDefense(pos)?[]:[numeric('nfl','G',r=>count(r.nfl),{sub:'NFL games',csv:r=>r.nfl,csvName:'NFL G'})]),...use.map(c=>numeric(c.key,c.label,useText(c),{sub:c.sub,csv:r=>{const v=r.use[c.key];return v===null?null:Math.round(v*100)/100;}})),...(isDefense(pos)||isKicking(pos)?[]:[waiting('snap')])],
+  use:()=>[...(isDefense(pos)?[]:[numeric('nfl','G',r=>count(r.nfl),{sub:'NFL games',csv:r=>r.nfl,csvName:'NFL G'})]),...use.map(c=>numeric(c.key,c.label,useText(c),{sub:c.sub,csv:r=>{const v=r.use[c.key];return v===null?null:halfUp(v,2);}})),...(isDefense(pos)||isKicking(pos)?[]:[waiting('snap')])],
   waiting:()=>['pressure','missed','safety','block','snap'].map(waiting),
   xfp:()=>[waiting('xfp')],
   weekly:()=>[strip,...tops],
@@ -116,12 +117,13 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
  const byTeam=r=>filters.team==='all'||(filters.team==='free'?!r.p.franchiseId&&r.p.known!==false:r.p.franchiseId===filters.team);
  function draw(){
   const columns=visible(),pool=filters.minimum?enough:any,filtered=pool.filter(r=>passes(r)&&atSpot(r)&&byTeam(r)&&matchesPlayer(r.p,filters.query)),list=matching=sortLines(filtered,cfg.sort),rows=list.slice(0,shown);
-  const sortName=sortLabel(cfg.sort.key),why=[listed!=='all'?'MFL lists as '+listed:null,cfg.where.length?'match '+cfg.where.map(whereText).join(' and '):null,filters.team!=='all'?(filters.team==='free'?'are free agents':'are on '+franchiseById(filters.team).name):null,filters.query?'match “'+filters.query+'”':null].filter(Boolean);
+  const sortName=sortLabel(cfg.sort.key),tiesOn={ppg:'ppgRank',ppgRank:'ppgRank',points:'pointsRank',pointsRank:'pointsRank'}[cfg.sort.key],shared=tiesOn?[...new Set(rows.filter(r=>r.p[tiesOn]&&ties(r.p,tiesOn).length>1).map(r=>'T-'+r.p[tiesOn].rank))]:[],why=[listed!=='all'?'MFL lists as '+listed:null,cfg.where.length?'match '+cfg.where.map(whereText).join(' and '):null,filters.team!=='all'?(filters.team==='free'?'are free agents':'are on '+franchiseById(filters.team).name):null,filters.query?'match “'+filters.query+'”':null].filter(Boolean);
   out.replaceChildren(rows.length?Grid({caption:'Player stats, '+who,tableClass:'st-ledger',columns:columns.map(c=>c.key==='ppg'?{...c,render:r=>ppgCell(r,rows.indexOf(r),rows.length)}:c).map(c=>c.sortable?{...c,sortValue:()=>0}:c),rows,sort:columns.some(c=>c.key===cfg.sort.key)?cfg.sort:null,mineKey:mine,
    onSort:s=>{cfg.sort={...s,...(cfg.sort.then&&cfg.sort.then.key!==s.key?{then:cfg.sort.then}:{})};shown=PAGE_SIZE;draw();out.querySelector('.sortbtn[data-k="'+s.key+'"]')?.focus();}}):h('p',{class:'muted'},'No players match.'));
   const showAll=h('button',{type:'button',class:'linklike',on:{click:()=>{filters.minimum=false;cfg.where=[];filters.team='all';filters.query='';filters.listed='all';redraw();}}},'Show all '+any.length);
   count_.replaceChildren(...[h('span',null,h('b',null,rows.length?'Rows 1–'+rows.length+' of '+list.length+' shown':'No players match'),sortName?' · sorted by '+sortName+(cfg.sort.then?', then '+sortLabel(cfg.sort.then.key):''):''),why.length?h('span',null,'the '+list.length+' that '+why.join(' and ')+', from the '+pool.length+(filters.minimum?' that meet the '+index.ppgMinimum+'-week minimum':' with an MFL score')+'; hiding rows never changes a rank'):null,
-   filters.minimum&&any.length>enough.length?h('span',null,(any.length-enough.length)+' below the '+index.ppgMinimum+'-week minimum hidden'):null].filter(Boolean));
+   filters.minimum&&any.length>enough.length?h('span',null,(any.length-enough.length)+' below the '+index.ppgMinimum+'-week minimum hidden'):null,
+   shared.length?h('span',null,'Exact ties share a rank ('+shared.slice(0,3).join(', ')+(shared.length>3?' and '+(shared.length-3)+' more':'')+'); equal-looking values don’t'):null].filter(Boolean));
   more.replaceChildren(...[list.length>rows.length?h('button',{type:'button',class:'ubtn sm',on:{click:()=>{const from=shown;shown+=PAGE_SIZE;draw();out.querySelectorAll('tbody tr')[from]?.querySelector('.fo-player')?.focus();}}},'Show '+Math.min(PAGE_SIZE,list.length-rows.length)+' more'):null,list.length<any.length?showAll:null].filter(Boolean));
   legend.replaceChildren(...(columns.some(c=>c.key==='strip')?[FinishLegend(filters.numbers)]:[]));
   const flagged=columns.some(c=>c.key==='ppg')?rows.filter(r=>changes.has(r.p.id)):[];

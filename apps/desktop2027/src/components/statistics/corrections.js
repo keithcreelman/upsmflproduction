@@ -7,6 +7,7 @@ import {plural,snapshotDateLabel} from '../../format/index.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {playerName} from '../../data/player_index.js';
 import {changeEffects,CHANGE_TYPES,COMPARED_SINCE,moveOf} from '../../data/stat_corrections.js';
+import {halfUpText,changeText} from '../../data/half_up.js';
 import {weekRecords,seasonRecords} from '../../data/statistics_model.js';
 import {sectionHref} from '../kit/kit.js';
 import {FULL_POSITIONS} from './parts.js';
@@ -14,7 +15,7 @@ import {choice,fixed,controls,spring,help,about,box,stateWord,freshness} from '.
 import {Listing} from './listing.js';
 import {ExportMenu,exportRows,csvText,download} from './saved.js';
 const view={week:'all',type:'all',affects:'any',pos:'all',sort:{key:'size',dir:'desc'}};
-const short=d=>snapshotDateLabel(d).replace(/, \d{4}$/,''),two=v=>v===null?'—':v.toFixed(2),delta=moveOf,signed=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1);
+const short=d=>snapshotDateLabel(d).replace(/, \d{4}$/,''),two=v=>v===null?'—':halfUpText(v,2),delta=moveOf,signed=v=>changeText(v);
 export function Corrections({full:index,book,snapshot,stamp,redraw}){
  const all=changeEffects(index,snapshot),started=all.filter(c=>c.line?.started),moved=started.filter(c=>c.games.some(g=>g.changed)),teams=new Set(started.map(c=>c.line.franchiseId)),again=key=>v=>{view[key]=v;redraw('stats-change-'+key);};
  // a changed score that is also one of the records listed on the Records page

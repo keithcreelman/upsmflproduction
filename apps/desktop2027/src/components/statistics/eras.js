@@ -5,7 +5,8 @@ import {DataTable} from '../table/table.js';
 import {positionEras,ERAS,ERA_MEASURES} from '../../data/value_outcomes.js';
 import {POSITION_NAMES} from './parts.js';
 import {choice,segment,controls,help,about,box,sub,stateWord,noFigure,freshness} from './ui.js';
-const view={measure:'top12',each:'era'},range=e=>e.from===e.to?String(e.from):e.from+'–'+e.to,one=v=>v.toFixed(1);
+import {halfUpText} from '../../data/half_up.js';
+const view={measure:'top12',each:'era'},range=e=>e.from===e.to?String(e.from):e.from+'–'+e.to,one=v=>halfUpText(v);
 export function Eras({full:index,book,redraw}){
  if(!book)return [h('p',{class:'muted'},'Not available: this build has no past seasons.')];
  const set=(key,focus)=>v=>{view[key]=v;redraw(focus);},{columns,rows}=positionEras(book,index,view.measure,view.each),[,title,words]=ERA_MEASURES.find(m=>m[0]===view.measure),eras=view.each==='era';

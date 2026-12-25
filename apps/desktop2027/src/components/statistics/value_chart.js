@@ -4,6 +4,7 @@ import {h} from '../../lib/dom.js';
 import {s} from '../../lib/svg.js';
 import {mergePoints} from '../../data/statistics_model.js';
 import {moneyExact,moneyCompact} from '../../format/index.js';
+import {halfUpText} from '../../data/half_up.js';
 
 const NARROW=700,MERGE=6,REACH=22,TIP=330;
 /** 1, 2, 5 or 10 times a power of ten: the first step that needs no more than `parts` steps. */
@@ -67,7 +68,7 @@ export function ValueChart({rows,middle,titles,isMine,names,nameOf,describe,deta
   const before=spots;spots=mergePoints(order.map(row=>({row,x:x(row.money),y:y(row.up)})),MERGE,isMine);
   for(const v of spots){v.mine=v.list.some(isMine);v.many=v.list.length>1;v.r=v.many?9:v.mine?6:4.5;}
   const pen=document.createElement('canvas').getContext('2d'),look=getComputedStyle(probe);pen.font='600 '+look.fontSize+' '+look.fontFamily;const widthOf=text=>pen.measureText(text).width;
-  const medX=`Median ${titles.moneyWord} ${moneyExact(middle.money)}`,medY=`Median ${middle.up.toFixed(1)} ${titles.upWord}`,crowd=spots.map(v=>({x:v.x,y:v.y,r:v.r+1,of:v}));
+  const medX=`Median ${titles.moneyWord} ${moneyExact(middle.money)}`,medY=`Median ${halfUpText(middle.up)} ${titles.upWord}`,crowd=spots.map(v=>({x:v.x,y:v.y,r:v.r+1,of:v}));
   crowd.fixed=[{x:x(middle.money)+6,y:H-B-20,w:widthOf(medX),h:16},{x:W-R-4-widthOf(medY),y:y(middle.up)-20,w:widthOf(medY),h:16}];
   const wanted=spots.filter(v=>v.mine||v.list.some(r=>names.has(r.p.id))).map(v=>{const lead=v.list.find(r=>names.has(r.p.id))??v.list[0];return {of:v,x:v.x,y:v.y,r:v.r,text:nameOf(lead.p)+(v.many?' +'+(v.list.length-1):'')};});
   // His own team first, then the highest: the names that must be there get the room.
