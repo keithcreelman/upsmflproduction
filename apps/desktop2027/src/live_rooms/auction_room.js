@@ -214,8 +214,8 @@ function draw(snapshot,teamId,room,nextDate,head){
  }
  function Results(){
   const list=model.board.settled;const made=list.filter(p=>inPractice(p.playerId)).length;count.textContent=plural(list.length,'player')+' won so far'+(made?' · '+made+' from practice, not 2026':'');
-  if(!list.length&&!model.board.noResult.length)return [StatePanel({kind:'empty',title:'Nobody has been won yet'})];
-  return [DataTable({caption:'Players won so far',tableClass:'dt-text dr-wide',rows:list.slice(0,60),mineKey:p=>p.wonBy===teamId,columns:[{key:'player',label:'Player',id0:true,render:p=>h('span',null,Name(p.playerId),Mark(p.playerId))},{key:'team',label:'Won by',render:p=>model.past.has(p.playerId)?h('span',null,team(p.wonBy),StatusLabel('Not valid')):team(p.wonBy)},{key:'amount',label:'Price',num:true,render:p=>Money({value:p.amount})},{key:'at',label:'When',render:p=>when(p.wonAt)},{key:'years',label:'Contract',render:p=>model.past.has(p.playerId)?muted('None'):Years(p)??muted('1 year at first')}]}),
+  if(!list.length&&!model.board.noResult.length)return [StatePanel({kind:'empty',title:'Nobody has been won yet'}),Tracker(c)];
+  return [Tracker(c),h('div',{class:'ar-block'},SectionHead('Every win','newest first')),DataTable({caption:'Players won so far',tableClass:'dt-text dr-wide',rows:list.slice(0,60),mineKey:p=>p.wonBy===teamId,columns:[{key:'player',label:'Player',id0:true,render:p=>h('span',null,Name(p.playerId),Mark(p.playerId))},{key:'team',label:'Won by',render:p=>model.past.has(p.playerId)?h('span',null,team(p.wonBy),StatusLabel('Not valid')):team(p.wonBy)},{key:'amount',label:'Price',num:true,render:p=>Money({value:p.amount})},{key:'at',label:'When',render:p=>when(p.wonAt)},{key:'years',label:'Contract',render:p=>model.past.has(p.playerId)?muted('None'):Years(p)??muted('1 year at first')}]}),
    list.length>60?Note('The latest 60 are here. Every win is under League results.'):null,model.board.noResult.length?Note(model.board.noResult.map(p=>nameOf(p.playerId)+(inPractice(p.playerId)?' (practice)':'')).join(', ')+': nominated, and MFL recorded no result.'):null].filter(Boolean);
  }
  function Activity(){

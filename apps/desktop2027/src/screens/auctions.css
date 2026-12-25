@@ -246,6 +246,8 @@ table.dt.tx-table { width:100%; }
 .ar-acts li > :nth-child(2),.ar-key li > :first-child { justify-self:start; }
 .ar-act-at,.ar-acts small { color:var(--ups-color-text-secondary); }
 .ar-acts small { display:block; font-size:var(--ups-size-caption); }
+.ar-earlier { margin-block-start:var(--ups-space-4); }
+.ar-keys { margin-top:var(--ups-space-5); }
 .ar-key li { display:grid; grid-template-columns:14ch minmax(0,1fr); gap:var(--ups-space-3); padding-block:var(--ups-space-2); font-size:var(--ups-size-small); }
 .ar-side { display:grid; align-content:start; gap:var(--ups-space-7); min-width:0; }
 
