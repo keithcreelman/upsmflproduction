@@ -41,13 +41,6 @@ const OWNERS_SINCE_2016 = {
 const TAKEOVER_NAMES = {
   "2017/0002": "Crystal Blue Persuasion", "2022/0002": "The Bash Bros", "2022/0005": "Run CMC", "2024/0006": "The Main Event Mafia",
 };
-// OPEN DISCREPANCIES, not accepted exceptions: generated files that feed live pages and still disagree with the register. Reported exactly so they cannot grow; each needs Keith's go to rebuild, and its entry must be removed when it is.
-// A new disagreement fails, and so does fixing one without removing it here.
-const PUBLISHED_PENDING = [
-  "h2h_history 2018/0002: AJ Balderelli, register AJ & Rico Balderelli",
-  "allplay_history 2018/0002: AJ Balderelli, register AJ & Rico Balderelli",
-  "franchise_history 2018/0002: AJ Balderelli, register AJ & Rico Balderelli",
-];
 const problems = (champs) => Object.entries(CHAMPIONS).filter(([y, o]) => champs(Number(y)) !== o).map(([y]) => Number(y));
 
 test("Tom Roussin is the 2010 champion and Keith Creelman is not", () => {
@@ -174,7 +167,7 @@ test("published owner files agree with the register", () => {
     const won = REG.finals.filter((f) => f.champion === alias(l.franchise)).map((f) => f.season).join(", ");
     if (won !== l.years) bad.push(`title_leaders ${l.franchise}: ${l.years}, register ${won}`);
   }
-  t.deepEqual(bad, PUBLISHED_PENDING);
+  t.deepEqual(bad, []);
   for (const y in val.finishes) {
     const f = Object.keys(val.finishes[y]).find((k) => val.finishes[y][k] === 1);
     t.equal(f, finals.get(Number(y)).champion_franchise_id, `finish history ${y}`);
