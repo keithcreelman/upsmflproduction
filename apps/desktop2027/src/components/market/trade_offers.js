@@ -9,6 +9,7 @@ import { checks, tradeWindow, fromSides } from '../../data/trade_core.js';
 import { pickLabel } from '../standings/transactions_verified.js';
 import { counterDraft, readOffer } from './trade_math.js';
 import { Four } from './trade_looks.js';
+import { Status, Facts, Head, Help } from './bits.js';
 import { team, nameOf, none, mflLink, start } from './trade_parts.js';
 
 const EASTERN = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -38,8 +39,13 @@ export function Offers({ snapshot, index, me, words, onCounter, onRemake }) {
     unread ? h('p', { class: 'muted' }, `${plural(unread, 'more offer')} couldn’t be read here. Check MFL.`) : null,
     h('p', { class: 'muted' }, `Read from MFL at ${timeLabel(read.readAt)}. ${actionNote(me) ?? ''}`.trim())].filter(Boolean);
   load(false);
-  return [title, host];
+  return [title, host, Statuses()];
 }
+/** What each word on an offer means: the answer first, then what happened to it. */
+const Statuses = () => h('section', { class: 'mk-offer-key', 'aria-label': 'Offer statuses' }, h('div', { class: 'mk-two' }, ...[
+  ['Acceptance', [['Awaiting acceptance', 'info', 'Sent. The other side hasn’t answered.'], ['Partial acceptance — awaiting a response from the other team', 'info', 'Three teams: not everyone has accepted.'], ['Accepted', 'ok', 'Every team accepted these exact terms.'], ['Rejected', null, 'A team chose Reject offer. Nothing moved.'], ['Expired at deadline — no longer eligible', null, 'It was still open when trades closed.']]],
+  ['Execution', [['Completed', 'ok', 'Every part is on MFL.'], ['Trade incomplete — processing issue', 'bad', 'Some steps are done. The teams are told, the terms are kept and nothing is reversed automatically.'], ['Not confirmed', 'warn', 'The answer was lost. UPS asks MFL before anything is sent again.'], ['Not changed', null, 'Refused or canceled, with the reason. Nothing moved.']]],
+].map(([name, rows]) => h('div', null, Head(name), Facts(rows.map(([word, tone, said]) => [tone ? Status(word, tone) : Status(word), said]))))), h('div', { class: 'mk-foot' }, h('p', { class: 'mk-dim' }, 'Owners accept trades; the commissioner doesn’t approve them.'), Help(['An offer is answered as a whole. A counteroffer is a new offer, so any change needs a fresh answer.', 'Offers waiting for you are never counted in your alerts.'])));
 const act = (label, name, action, again, variant) => h('button', { type: 'button', class: `ubtn${variant ? ` ${variant}` : ''}`, 'aria-label': name, on: { click: (e) => start({ ...action, opener: e.currentTarget }, again) } }, label);
 function Offer(offer, { snapshot, index, me, words, window, onCounter, onRemake, again }) {
   const who = nameOf(offer.team), { incoming } = offer, late = isExpired(window, offer.at), answer = (a) => ({ id: 'trade_answer', args: { offerId: offer.id, answer: a } });
@@ -50,7 +56,7 @@ function Offer(offer, { snapshot, index, me, words, window, onCounter, onRemake,
   const buttons = offer.id === null ? h('p', { class: 'muted' }, 'MFL hasn’t listed this offer yet, so it can’t be answered or canceled here. Check back in a few minutes.')
     : h('div', { class: 'fo-go' }, incoming ? [offer.unread || late ? null : act('Accept', `Accept offer from ${who}`, answer('accept'), again, 'pri'), late ? null : h('button', { type: 'button', class: 'ubtn', 'aria-label': `Counter offer from ${who}`, on: { click: () => onCounter(offer) } }, 'Counter'), act('Reject offer', `Reject offer from ${who}`, answer('decline'), again)] : act('Cancel offer', `Cancel offer to ${who}`, answer('cancel'), again),
       late ? h('button', { type: 'button', class: 'ubtn', 'aria-label': `Start a new draft from this expired offer with ${who}`, on: { click: () => onRemake(offer) } }, 'Start a new draft') : null);
-  return h('li', { class: 'market-offer' }, h('h5', null, incoming ? 'From ' : 'To ', team(offer.team), h('span', { class: `state ${late ? 'not-verified' : 'provisional'}` }, late ? 'Expired at deadline — no longer eligible' : 'Awaiting acceptance'), offer.at ? h('small', { class: 'muted' }, ` ${dateLabel(offer.at)}, ${timeLabel(offer.at)}`) : null),
+  return h('li', { class: 'market-offer' }, h('h5', null, incoming ? 'From ' : 'To ', team(offer.team), ' ', late ? Status('Expired at deadline — no longer eligible') : Status('Awaiting acceptance', 'info'), offer.at ? h('small', { class: 'muted' }, ` ${dateLabel(offer.at)}, ${timeLabel(offer.at)}`) : null),
     h('div', { class: 'market-offer-sides' }, words.list('You send', offer.give), words.list('You get', offer.get)),
     offer.note ? h('p', { class: 'market-offer-note' }, h('span', { class: 'muted' }, 'Note: '), offer.note) : null,   // the owner's own words, as text
     offer.unread ? h('p', { class: 'bid-error' }, `${plural(offer.unread, 'part')} of this offer couldn’t be read here. Read it on MFL before you answer.`) : null,
