@@ -266,9 +266,11 @@ Critical: most contract concepts in this canon are **UPS layer constructs** that
 - **Eligibility:**
   - Players with **1+ years remaining** on contract.
   - **Expired rookies** can be traded up to the extension deadline (date in event log). Other expired contracts cannot be traded.
+  - **When a contract counts as expired (Keith 2026-12-25).** Once the season concludes, a non-rookie in his **final contract year** is expired for transaction eligibility, even though MFL has not yet rolled the contract over (MFL still shows 1 year remaining until then). He cannot be traded as though he were under contract. The tag rules and the expired-rookie exception above are unchanged. *Not ruled:* the exact instant "the season concludes", and how a tagged expiring veteran is traded.
   - **Round 6 picks: NOT tradeable** (the pick — the player can be traded once selected).
   - Future draft picks: current year + 1 year out only.
 - **Cap money:** can be traded up to **50% of the salary of a traded-away player**. Cannot send only money + a draft pick — must include at least one player or pick from each side as the asset.
+  - **Offseason (Keith 2026-12-25):** cap money **cannot currently be traded during the offseason.** Any change to that policy requires a league vote. If January salary trading is approved later, it applies to the **upcoming** season's cap, not the previous season's. *Not ruled:* the date the prohibition ends (league-year start, contract rollover or the FA Auction).
 - **Asset requirement:** every trade must include at least one **non-salary asset**. Salary alone does not satisfy the asset requirement.
 - **Inheritance:** contract transfers as-is. Acquiring team owns the cap consequences from that point forward.
 - **In-season trade-and-extend window:** acquiring team has **4 weeks from acquisition** to extend a player in their final year. The right to extend is automatic for the acquiring team.
@@ -885,10 +887,10 @@ For each transaction below: **Source** (MFL TYPE / UPS table) · **Initiator** (
 - **Source:** MFL `TYPE=transactions&TRANS_TYPE=TRADE`. Stored in `transactions_trades`. Each trade produces multiple rows (one per asset, with `asset_role` ∈ {ACQUIRE, RELEASE}).
 - **Initiator:** Either owner can propose; the other must accept (proposing IS technically an offer of acceptance from the proposer's side).
 - **Eligibility:**
-  - Players with 1+ years remaining on contract (expired Vets ineligible; expired Rookies eligible up to extension deadline).
+  - Players with 1+ years remaining on contract (expired Vets ineligible; expired Rookies eligible up to extension deadline). A non-rookie in his final contract year counts as expired from the end of the season, before MFL's rollover (Keith 2026-12-25; see §A6).
   - Round 6 picks: NOT tradeable (the pick — player is tradeable post-selection).
   - Future picks: current year + 1 year out only.
-  - **Cap money: each side independently capped at 50% of THEIR OWN traded-away player's salary.** Multi-player trade: max = 50% of sum. Cannot send money without a non-salary asset (Keith v10 corrected).
+  - **Cap money: each side independently capped at 50% of THEIR OWN traded-away player's salary.** Multi-player trade: max = 50% of sum. Cannot send money without a non-salary asset (Keith v10 corrected). **Not tradeable during the offseason** (Keith 2026-12-25; see §A6).
 - **Cap effect:**
   - Salary moves with the player (acquiring team takes on salary, trading team sheds it).
   - Cap cash transferred (if any) → reflected as paired **`salary_adjustment` rows**: NEGATIVE for the team shedding cap, POSITIVE for the team acquiring cap.
@@ -1506,7 +1508,7 @@ The `(TCV × 75%) − Earned` cap penalty formula applies to the cap of one spec
 **Worked examples:**
 - Cut Player A (TCV $90K, $30K Y1 already 100% earned at March rollover) on **Mar 15, 2026** → penalty $37.5K hits **2026 cap** (bucket 1).
 - Cut Player B mid-October 2026 → penalty hits **2027 cap** (bucket 2 — the auction-start trigger has already happened in late July 2026).
-- Cut Player C on Jan 5, 2027 (post-Week 17, before March 2027 rollover) → penalty hits **2027 cap** (bucket 1/3 — the season starting that fall).
+- ~~Cut Player C on Jan 5, 2027 (post-Week 17, before March 2027 rollover) → penalty hits **2027 cap**.~~ **Not a permitted cut (Keith 2026-12-25):** player cuts are not permitted between the conclusion of the season and contract rollover. No change is authorized now; Keith may revisit it during the offseason. The Bucket 1 row above is read with that limit: no cut happens between season end and rollover. *Not ruled:* the rollover date, and whether any exception applies.
 
 **The rule of thumb:** during the offseason between roll-forward and the next FA Auction, penalties hit the upcoming season. From auction start through season end, penalties roll into the next year.
 
@@ -2125,6 +2127,7 @@ The bid sheet's math depends on getting cap mechanics right. This section enumer
 ### A1. Cap ceiling = $300,000
 
 - **Hard ceiling** of $300K total committed salary.
+- **Compliance starts at the START of the FA Auction (Keith 2026-12-25).** Teams cannot exceed the cap during the auction. The cap floor is different: a team may temporarily remain below it during the auction (§A2 below).
 - **Applies: FA Auction start → end of fantasy season ONLY.** (Corrected v10 per Keith.)
 - **DOES NOT apply during the offseason** — both the offseason BEFORE FA Auction and the offseason AFTER fantasy season ends. Cap turns OFF at season end and stays off until next FA Auction. Trades after the fantasy season can be over cap — that's fine.
 - **Tagged salaries count** as active roster salary against the ceiling. Tagged players ARE on the active roster — no separate accounting.
@@ -2142,6 +2145,7 @@ The bid sheet's math depends on getting cap mechanics right. This section enumer
 >
 > **Penalty for non compliance:** Immediate Cap Hit applied to the current season in the amount necessary to bring your team in compliance. Ex. You end auction with $250K and fail to get your salary to the floor, you'll receive a $10K cap hit for current season. **Additionally, you'll receive the same $10K cap hit for next season.**
 
+- **Temporarily below the floor is allowed during the auction (Keith 2026-12-25)**, unlike the ceiling, which applies from the auction's start. The deadline below is unchanged. "Roster Cut down day" here means the September contract deadline; it is not the 48-hour pre-auction cutdown deadline.
 - **Soft floor.** Must be hit by **end of the FA Auction window OR by the Roster Contract Deadline (September contract deadline), whichever comes later** (Keith, 2026-05-16 review session). Touch-and-go during the auction also counts — once the floor is touched at any timestamp in the window, compliance is satisfied.
 - **"Roster Cut down day" = the September contract deadline** — the day the active-roster ceiling drops 35 → 30. This is canon's existing reading (Keith, 2026-05-16) and it is consistent with "does not apply during the season": the 2026 contract deadline is **Sun 2026-09-06**, the last Sunday *before* NFL Week 1 (Wed 2026-09-09). The cure window closes before the season starts.
 - **Penalty = the shortfall, twice.** A team that ends the window $10K light takes **$10K against the current season and $10K against the next**. Not a flat fine — it scales to exactly how far short you were, so a $1K miss costs $1K/$1K and a $30K miss costs $30K/$30K.
