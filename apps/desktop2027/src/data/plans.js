@@ -3,6 +3,7 @@
 // Pure data. What a plan comes to is worked out by planner.js; nothing here knows a rule, and nothing here can send anything.
 //
 //   move:     { k:'cut', id, at? } · { k:'ext', id, years, first? } · { k:'tag', id } · { k:'mym', id, years } · { k:'opt', id } · { k:'rs', id, to } · { k:'up', id }
+//             since: when it went into the plan, in milliseconds, so a step that has really happened can be told from an earlier one (plan_done.js)
 //             { k:'trade', tid, fid, out, in, po, pi, cs, cg }
 //   plan:     { id, n, moves, pk: { pick: { slot?, taxi? } }, buys: [{ id, pos, amt, years }], cap: { season: dollars } }
 //   scenario: { id, n, from, at, snap, txt, pk }   a copy of everything a plan rested on and came to on the day it was saved. It is never worked out again.

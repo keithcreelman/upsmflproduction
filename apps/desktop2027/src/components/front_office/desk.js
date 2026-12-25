@@ -12,6 +12,8 @@ import { moneyCompact } from '../../format/index.js';
 import { sectionHref } from '../kit/kit.js';
 import { openPlayerProfile } from '../player/profile.js';
 import { leagueAnswer } from '../../data/league_answers.js';
+import { doneFinder } from '../../data/plan_done.js';
+import { contractLog } from './contract_log_view.js';
 
 export const AREA = 'front-office', PLAN = 'Cap Plan';
 export const PLAN_PAGES = Object.freeze([['plan', 'My plan'], ['saved', 'Saved scenarios'], ['compare', 'Compare'], ['trade', 'Plan a trade'], ['teams', 'Teams'], ['contracts', 'Every contract'], ['dates', 'Dates']]);
@@ -27,9 +29,11 @@ const made = new WeakMap();
 /** The planner for one team as the league stands now. Made again when the team is, or when the league says what is already charged to next season. */
 function engineFor(snapshot, team) {
   // the league's answers the planner reads for itself. One that has just arrived changes a price, so the planner is made again.
-  const me = team.franchiseId, said = ['nextSeason', 'cutPrices', 'midYear'].map((name) => leagueAnswer(me, name)), one = team.rows.filter((r) => r.finalYear).flatMap((r) => ['extensionTerms', 'midYear'].map((name) => leagueAnswer(me, name, { playerId: r.id }))), all = [...said, ...one], had = made.get(team);
+  const me = team.franchiseId, said = ['nextSeason', 'cutPrices', 'midYear'].map((name) => leagueAnswer(me, name)), one = team.rows.filter((r) => r.finalYear).flatMap((r) => ['extensionTerms', 'midYear'].map((name) => leagueAnswer(me, name, { playerId: r.id }))), all = [...said, ...one, leagueAnswer(me, 'contractLog')], had = made.get(team);
   if (had && had.all.length === all.length && all.every((a, i) => a === had.all[i])) return had;
-  const D = plannerInputs(snapshot, { franchiseId: me, now: Math.round(team.asOf * 1000) }), now = { snapshot, all, D, E: make(D) };
+  const D = plannerInputs(snapshot, { franchiseId: me, now: Math.round(team.asOf * 1000) }), index = playerIndex(snapshot);
+  D.done = doneFinder({ franchiseId: me, moves: snapshot.transactions?.rows, log: contractLog({ team, player: (id) => index.byId.get(id) })?.rows });   // which steps have really happened
+  const now = { snapshot, all, D, E: make(D) };
   made.set(team, now); return now;
 }
 
@@ -40,7 +44,7 @@ export function openDesk(snapshot, team, draw = () => {}) {
   const { D, E } = engineFor(snapshot, team), me = team.franchiseId, book = planBook(store, me, team.season + 1), index = playerIndex(snapshot), view = viewOf(me), now = D.now;
   const Y = [0, 1, 2, 3].map((k) => team.season + k);
   let x = null, none = null;
-  const plain = ({ was, n, ...m }) => m;
+  const plain = ({ was, n, since, ...m }) => m;
   const withMoves = (moves, more = {}) => E.evaluate({ ...book.plan, moves, ...more }, { now });
   const d = {
     snapshot, team, D, E, book, index, view, now, me, Y, next: Y[1], draw, kept: placeFor(store, me),
@@ -85,7 +89,7 @@ export function openDesk(snapshot, team, draw = () => {}) {
     const { next, r, gone, moved } = place(m);
     if (!r.ok) return say(r.why);
     // what it came to on the day it was added, so a later change of price can be pointed out
-    return d.change(() => book.setMoves(next.map((z) => (z === m ? { ...m, n: who, was: r.d } : z))), () => `${gone.length ? `${gone.map((g) => moveWords(d, g)).join(' and ')} taken out, because it can’t go with this. ` : ''}${moved ? 'Now last in the plan, because it needs the moves before it. ' : ''}In “${book.plan.n}”. ${words(d.x.room[1])} room in ${d.next}.${book.kept ? '' : ' This browser won’t keep it after this visit.'}`);
+    return d.change(() => book.setMoves(next.map((z) => (z === m ? { ...m, n: who, was: r.d, since: Date.now() } : z))), () => `${gone.length ? `${gone.map((g) => moveWords(d, g)).join(' and ')} taken out, because it can’t go with this. ` : ''}${moved ? 'Now last in the plan, because it needs the moves before it. ' : ''}In “${book.plan.n}”. ${words(d.x.room[1])} room in ${d.next}.${book.kept ? '' : ' This browser won’t keep it after this visit.'}`);
   };
   d.takeOut = (i) => d.change(() => book.setMoves(book.plan.moves.filter((_, j) => j !== i)), () => `Taken out. ${words(d.x.room[1])} room in ${d.next}.`);
   d.undo = () => d.change(() => book.undo(), 'Undone.'); d.redo = () => d.change(() => book.redo(), 'Done again.');

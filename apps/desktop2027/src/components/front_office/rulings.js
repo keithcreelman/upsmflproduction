@@ -9,7 +9,7 @@ import { nth } from '../../data/taxi_rule.js';
 import { heldRead, askLeague } from '../kit/act.js';
 import { sectionHref } from '../kit/kit.js';
 import { plural } from '../../format/index.js';
-import { LADDER, LADDER_FROM, LEVEL_WORDS, NOT_READ, EXAMPLE, standing, consequences, openPicks } from '../../data/penalty_ladder.js';
+import { LADDER, LADDER_FROM, LEVEL_WORDS, NOT_READ, EXAMPLE, standing, consequences, openPicks, rulingHistory, leagueStandings } from '../../data/penalty_ladder.js';
 import { H, Go, Tag, button, table, small } from './desk.js';
 import { openReviewRequest } from './review_request.js';
 
@@ -46,16 +46,26 @@ function Standing(d, data) {
   return box(h('p', null, h('b', null, `Confirmed lineup violations this season: ${s.count}`)), h('p', null, h('b', null, 'If there is another: '), s.next.words), h('p', { class: 'muted' }, 'That is only what would come next. What you already owe is under Outstanding obligations.'));
 }
 const Ladder = (count) => table('What each confirmed violation leads to', [['Confirmed violation', 'l'], ['Consequence', 'l wrap']], LADDER.map((l) => ({ class: count !== null && l.level === count ? 'is-on' : null, cells: [[LEVEL_WORDS[l.level], count !== null && l.level === count ? small(' where you stand') : null], l.words] })));
+const History = (r) => { const l = rulingHistory(r); return l === null ? ['History', 'Later corrections can’t be read here yet'] : ['History', h('ol', { class: 'fo-steps' }, l.map((x) => h('li', null, x.day && Date.parse(x.day) ? [small(dayLabel(easternDay(Date.parse(x.day) / 1000))), ' '] : null, x.words)))]; };
 /** The posted rulings about this owner's lineups, each with what it led to. */
 function Posted(d, data) {
   if (!data) return h('p', { class: 'muted' }, LIMIT);
   const w = rulingWords(data, d.me, d.teamOf);
   return [h('p', null, h('b', null, `Your lineup rulings in ${data.season}`)), w.none ? h('p', null, 'None has been posted.') : data.rulings.map((r, i) => card(w.rulings[i].text.split('. ')[0].replace(/\.$/, ''), w.rulings[i].day ? dayLabel(w.rulings[i].day) : null,
-    [...(r.upheld ? consequences(r, data.picks, data.season).map((c) => [c.what, c.value, c.stage]) : [['Penalty', 'None']]), ['Corrections', 'Not available here yet'], ['Review request', 'Its status can’t be read here yet']])),
+    [...(r.upheld ? consequences(r, data.picks, data.season).map((c) => [c.what, c.value, c.stage]) : [['Penalty', 'None']]), History(r), ['Review request', 'Its status can’t be read here yet']])),
   h('p', { class: 'muted' }, 'A ruling appears here once its notice is posted. Picks held for an earlier season’s ruling aren’t shown.')];
 }
 const Sample = (season) => h('details', { class: 'fo-how', open: true }, h('summary', null, 'How a posted ruling appears ', Tag(EXAMPLE, 'is-soon')), card('Week 9: lineup violation, the second this season', 'An example, not yours', [
-  ...consequences({ upheld: true, offense: 2, week: 9, applied: false }, [{ week: 9, year: null, round: 4, state: 'obligation' }], season).map((c) => [c.what, c.value, c.stage]), ['Corrections', 'What was posted first is kept, and every change is listed with its day.'], ['Review request', 'None open. If one is sent, only you and the commissioner see it, its status and the decision.']]));
+  ...consequences({ upheld: true, offense: 2, week: 9, applied: false }, [{ week: 9, year: null, round: 4, state: 'obligation' }], season).map((c) => [c.what, c.value, c.stage]), ['Review request', 'None open. If one is sent, only you and the commissioner see it, its status and the decision.']]),
+  card('Week 6: excused', 'An example, not yours', [History({ offense: 1, day: null, changes: [{ kind: 'excused', day: null }] }), ['Penalty', 'None'], ['Later rulings', 'Week 9 was posted as the second. It now counts as the first, so its charge and pick are released.', 'Released']]));
+/** Every team's posted rulings: official results only. A request for a review is never in it, not even as a count. */
+export function EveryTeam(d) {
+  const { season } = d.team, box = h('div'), ids = SIM_FRANCHISES.map((f) => f.id), list = (l) => (l.length ? l.map((t) => h('span', { class: 'gd-block' }, t)) : 'None');
+  const fill = () => { const own = answer(d), rows = leagueStandings(heldRead('leagueRulings')?.data ?? null, own, ids, season), unread = rows.filter((r) => r.count === null).length;
+    box.replaceChildren(table(`Lineup rulings for every team, ${season}`, [['Team', 'l'], ['Confirmed violations', 'l'], ['Cap charges', 'l'], ['Picks owed', 'l'], ['Excused', 'l']], rows.map((r) => ({ class: r.id === d.me ? 'is-mine' : null, cells: [d.teamOf(r.id), ...(r.count === null ? [Tag(NOT_READ, 'is-closed'), small('Not known'), small('Not known'), small('Not known')] : [String(r.count), list(r.charges), list(r.picks), String(r.excused)])] })), { stack: true }),
+      h('p', { class: 'muted' }, `${unread ? `Posted rulings can’t be read here yet for ${unread === ids.length ? 'any team' : plural(unread, 'team')}. That doesn’t mean there are none. ` : ''}Only posted rulings are listed. A request for a review is private to its team and the commissioner.`)); };
+  fill(); askLeague(d.me, 'lineupRulings', {}, fill); return [H(`Lineup rulings, every team, ${season}`), box];
+}
 /** League rulings: the standing, the five levels, what has been posted, and a private way to ask for another look. */
 export function LeagueRulings(d) {
   const decided = RULEBOOK.changes.filter((c) => c.result === 'Commissioner ruling'), { season } = d.team;

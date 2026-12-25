@@ -31,3 +31,20 @@ export function consequences(ruling,picks,season){
 }
 /** Picks still owed or held: a pick already given up or released is not outstanding. */
 export const openPicks=picks=>(picks??[]).filter(p=>['reserved','obligation','needs_selection','traded_away'].includes(p.state));
+const CHANGES={excused:'Excused. No penalty.',corrected:'Corrected.',overturned:'Overturned. No penalty.'};
+/**
+ * What happened to a posted ruling, oldest first: [{day, words}]. What was posted first always stays the first line. {posted, offense, firstOffense?, changes?}
+ * changes: [{day, kind, offense?, reason?}] from the league's record. null when the league's answer doesn't carry them, which is not the same as none.
+ */
+export function rulingHistory(r){
+ if(!Array.isArray(r.changes))return null;
+ const nth=n=>LEVEL_WORDS[n]?LEVEL_WORDS[n].toLowerCase()+' this season':'its number isn’t recorded';
+ return [{day:r.day??null,words:'Posted as a lineup violation, '+nth(r.firstOffense??r.offense)+'.'},...r.changes.map(c=>({day:c.day??null,words:(CHANGES[c.kind]??'Changed.')+(c.offense?' Now counted as the '+nth(c.offense)+'.':'')+(c.reason?' Reason: '+c.reason:'')}))];
+}
+/** Every team's posted rulings. all: {season, teams: [an answer like one team's]}, or null while nobody but the owner can be read. own: the reader's own answer. */
+export function leagueStandings(all,own,ids,season){
+ const said=new Map((all?.season===season?all.teams:[]).map(t=>[t.franchiseId,t]));if(own&&own.season===season)said.set(own.franchiseId,own);
+ return ids.map(id=>{const t=said.get(id)??null,s=standing(t,id,season);if(!s||s.count===null)return {id,count:null};
+  const upheld=t.rulings.filter(r=>r.upheld),charges=upheld.flatMap(r=>consequences(r,t.picks,season)).filter(c=>c.what==='Cap charge');
+  return {id,count:s.count,charges:charges.map(c=>c.value+', '+c.stage.toLowerCase()),picks:openPicks(t.picks).map(p=>(p.year?p.year+' ':'')+(p.round?'Round '+p.round:'Round not recorded')),excused:t.rulings.length-upheld.length};});
+}

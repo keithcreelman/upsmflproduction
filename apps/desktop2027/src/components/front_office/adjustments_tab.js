@@ -14,7 +14,7 @@ import { signed, facts } from './parts.js';
 import { AREA, H, Choice, NameLink, button, moveWords, select, small, table, words, known, usd } from './desk.js';
 import { SAVED_ADJUSTMENTS } from '../../data/adjustments_saved.js';
 import { savedList } from '../../data/adjustments_past.js';
-import { LeagueRulings, Obligations, OwedPicks } from './rulings.js';
+import { LeagueRulings, Obligations, EveryTeam, OwedPicks } from './rulings.js';
 import { HistoricalRecords, PastLeague, PastSeason, seasonsOnRecord, statusMeanings } from './past_adjustments.js';
 import { showCuts } from './contracts_table.js';
 
@@ -63,7 +63,7 @@ function League(d) {
   const cell = (id, k) => { const l = by.get(id)?.items.filter((r) => r.category === k) ?? []; return l.length ? usd(sum(l)) : '–'; }, total = (l) => (l.some((v) => v === null) ? 'Not known' : usd(l.reduce((a, v) => a + v, 0)));
   const row = (t) => ({ class: t.franchiseId === d.me ? 'is-mine' : null, cells: [d.teamOf(t.franchiseId), ...(known_ ? kinds.map((k) => cell(t.franchiseId, k)) : []), h('b', null, t.cap.adjustments === null ? 'Not known' : usd(t.cap.adjustments)), d.D.booked[t.franchiseId] == null ? small('Not known') : words(d.D.booked[t.franchiseId])] });
   return [table('Adjustments for every team', [['Team', 'l'], ...(known_ ? kinds.map((k) => WORDS[k]) : []), `${season} total`, `Charged to ${d.next}`], [...teams.map(row), { class: 'fo-total', cells: ['The whole league', ...(known_ ? kinds.map((k) => usd(teams.reduce((a, t) => a + sum(by.get(t.franchiseId)?.items.filter((r) => r.category === k) ?? []), 0))) : []), total(teams.map((t) => t.cap.adjustments)), ''] }], { stack: true }),
-    h('p', { class: 'muted' }, `A minus sign gives a team more room.${known_ ? '' : ' The separate kinds aren’t available here yet.'} The league shows each owner only their own ${d.next} charges for now.`), OwedPicks(d)];
+    h('p', { class: 'muted' }, `A minus sign gives a team more room.${known_ ? '' : ' The separate kinds aren’t available here yet.'} The league shows each owner only their own ${d.next} charges for now.`), EveryTeam(d), OwedPicks(d)];
 }
 const PARTS = [['all', 'All'], ['money', 'Financial adjustments'], ['rulings', 'League rulings'], ['owed', 'Outstanding obligations'], ['past', 'Historical records']];
 /** One earlier season: its entries, and what is and isn't known about its rulings. */

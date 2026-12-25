@@ -6,10 +6,10 @@ import {canStart,startAction,actionNote} from '../kit/act.js';
 import {store} from '../../core/store.js';
 import {evaluatePlan} from '../../data/plan.js';
 import {planBook,fromOlder,moveKey} from '../../data/plans.js';
-import {deskFor,midway,moveWords,say} from './desk.js';
+import {deskFor,midway,moveWords,say,usd,CAP} from './desk.js';
 import {LIMITS} from '../../data/restructure.js';
 import {notOpenYet} from '../../data/cap_season.js';
-import {contractType,atMost} from '../../format/index.js';
+import {contractType,atMost,moneyExact} from '../../format/index.js';
 import {chargesFor} from './league_facts.js';
 import {money} from './parts.js';
 import {openingWords} from '../../data/cap_team.js';
@@ -24,7 +24,7 @@ export const plansFor=team=>({put:m=>{
  if(!move)return 'That move couldn’t be added to your plan.';
  const now=book.plan.moves;if(now.some(z=>moveKey(z)===moveKey(move))){const s=d?.statusOf(book.plan);return 'Already in your plan. '+see+(s?' Your plan now: '+midway(s.text)+'.':'');}
  const stays=z=>z.k==='trade'||z.id!==move.id||z.k!==move.k&&[z.k,move.k].includes('rs')&&[z.k,move.k].some(k=>k==='ext'||k==='mym'),gone=now.filter(z=>!stays(z)),i=now.findIndex(z=>!stays(z));
- const next=i<0?now.concat(move):now.flatMap((z,k)=>k===i?[move]:stays(z)?[z]:[]),set=()=>book.setMoves(next);
+ const kept={...move,since:Date.now()},next=i<0?now.concat(kept):now.flatMap((z,k)=>k===i?[kept]:stays(z)?[z]:[]),set=()=>book.setMoves(next);
  const also=d?d.alter(set):(set(),''),put=d?.x.items.find(z=>moveKey(z.m)===moveKey(move)),of=gone.length?' in place of: '+gone.map(z=>d?moveWords(d,z):KINDS[z.k]).join('; '):'';
  // what is already wrong with the plan is said too, unless this move is what broke it and that was just said
  const state=d?.statusOf(book.plan),still=!state||/breaks a rule/.test(also)||put&&!put.ok&&state.key==='out'?'':'Your plan now: '+midway(state.text)+'.';
@@ -40,11 +40,13 @@ export function loadedCheck(plan){
 }
 /** The cap by season before and after. Only the planned season has a room; later limits aren't set. Until every charge on it is known, that room is the most it could be. */
 export function RoomTable(plan,caption='Your cap before and after'){
+ const over=plan.years.find(y=>y.year===plan.season&&y.roomAfter<0);   // no less than this much over: more charges can only add to it
  const most=v=>plan.upTo&&v!==null?atMost(v):money(v),later=()=>h('span',{class:'muted'},'Limit not set'),change=y=>y.roomAfter===null||y.roomBefore===null?null:y.roomAfter-y.roomBefore;
- return DataTable({caption,rows:plan.years,columns:[{key:'year',label:'Season',id0:true,render:y=>String(y.year)},
+ const table=DataTable({caption,rows:plan.years,columns:[{key:'year',label:'Season',id0:true,render:y=>String(y.year)},
   {key:'a',label:'Salaries now',num:true,render:y=>money(y.salaryBefore)},{key:'b',label:'Salaries after',num:true,render:y=>money(y.salaryAfter)},{key:'p',label:'Cut penalties',num:true,render:y=>money(y.penalty)},
   {key:'c',label:'Room now',num:true,render:(y)=>y.year>plan.season?later():most(y.roomBefore)},{key:'d',label:'Room after',num:true,render:y=>y.year>plan.season?later():h('strong',null,most(y.roomAfter))},
   {key:'e',label:'Change',num:true,render:y=>y.year>plan.season?h('span',{class:'muted'},'–'):change(y)===null?money(null):h('span',null,change(y)>0?'+':'',money(change(y)))}]});
+ return over?h('div',null,table,h('p',{class:'fo-warn fo-over'},'This would put you '+moneyExact(-over.roomAfter)+' over the '+usd(CAP)+' limit in '+over.year+'. The limit applies from the Free Agent Auction to the end of the season.')):table;
 }
 export function planOf(team,moves){
  const next=team.off.ahead>0,charges=next?chargesFor(team.franchiseId,team.off.season):null,plan=evaluatePlan(team,moves,{charges});

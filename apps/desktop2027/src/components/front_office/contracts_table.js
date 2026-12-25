@@ -19,6 +19,7 @@ import { PhotosOption, toggles } from '../player/browse.js';
 import { ask, dataOf } from '../player/facts.js';
 import { askLeague } from '../kit/act.js';
 import { shortMoney, money, none, Chip } from './parts.js';
+import { cutState, oldPrices } from './price_state.js';
 import { KIND, windowsOf, brief, tagPrice, button, select, small, usd, CAP } from './desk.js';
 
 const SPOT = { active: 'Active', ir: 'IR', taxi: 'Taxi' }, num = (v, n = 1) => (v == null ? none('None') : v.toFixed(n));
@@ -57,7 +58,7 @@ function columnsFor(d, ids, onNews) {
     pr: { label: 'Rank', num: true, sortValue: (r) => r.rank?.rank ?? null, render: (r) => (r.rank ? r.pos + r.rank.rank : none('Not ranked')) }, pj: { label: index.projections ? `Week ${index.projections.week} projection` : 'Projection', num: true, sortValue: (r) => r.player?.projected ?? null, render: (r) => num(r.player?.projected) },
     nx: { label: 'Next', sortValue: (r) => { const g = next(r); return g ? opponentText(g.game) : null; }, render: (r) => { const g = next(r); return g ? opponentText(g.game) : none('Not known'); } },
     y0: year(0), y1: year(1), y2: year(2), end: { label: 'Through', num: true, sortValue: (r) => r.end, render: (r) => (r.end ? String(r.end) : none('Not known')) },
-    cut: { label: 'Cut today', num: true, sortValue: (r) => r.cut.cost, render: (r) => (r.contract ? free(r.cut.cost) : none('No contract')) }, cend: { label: 'Cut at season’s end', num: true, sortValue: (r) => (x(r)?.y.length > 1 ? x(r).end : null), render: (r) => (x(r)?.y.length > 1 ? free(x(r).end) : none('Contract ends')) },
+    cut: { label: 'Cut today', num: true, sortValue: (r) => r.cut.cost, render: (r) => (!r.contract ? none('No contract') : cutState(d.me, r) ? small(cutState(d.me, r)) : free(r.cut.cost)) }, cend: { label: 'Cut at season’s end', num: true, sortValue: (r) => (x(r)?.y.length > 1 ? x(r).end : null), render: (r) => (x(r)?.y.length > 1 ? free(x(r).end) : none('Contract ends')) },
     x1: { label: 'One more year', num: true, sortValue: (r) => x(r)?.e1 ?? null, render: (r) => (x(r)?.e1 == null ? none('No extension') : money(x(r).e1)) }, tagv: { label: 'Tag estimate', num: true, sortValue: (r) => x(r)?.tg?.p ?? null, render: (r) => { const g = x(r)?.tg; return !g ? none('Can’t be tagged') : g.p == null ? small('Not known') : [g.al ? 'At least ' : '', money(g.p)]; } },
     type: { label: 'Type', sortValue: (r) => r.words ?? null, render: (r) => small(r.words ? r.words.split(' · ').slice(1).join(', ') || r.words : 'Not recorded') }, stat: { label: 'Status', sortValue: (r) => r.status, render: (r) => (r.status === 'active' ? 'Active' : Chip(SPOT[r.status], r.status)) }, calls: { label: 'Call-ups used', sortValue: (r) => (r.taxi?.eligible ? r.taxi.least : null), render: (r) => { const w = r.taxi?.eligible && usedWords(r.taxi, null); return w ? small(w.replace(/ call-ups used$/, '')) : r.taxi?.eligible === null ? small('Not known') : none('Not a taxi player'); } }, yl: { label: 'Years left', num: true, sortValue: (r) => r.contract?.remainingYears ?? null, render: (r) => (r.contract ? String(r.contract.remainingYears) : none('Not known')) },
     aav: { label: 'Average', num: true, sortValue: (r) => r.contract?.aavSegments?.[0] ?? null, render: (r) => many(r.contract?.aavSegments) }, srk: { label: 'Pay rank', num: true, sortValue: (r) => paid(r)?.pay?.rank ?? null, render: (r) => (paid(r)?.pay ? r.pos + paid(r).pay.rank : none('Not ranked')) },
@@ -92,7 +93,7 @@ export function ContractsTable(d, kind) {
   const v = viewOf(d, kind), { team } = d, everyone = kind === 'league', order = (r) => POSITIONS.indexOf(r.pos) + 1 || POSITIONS.length + 1;
   const rows = (everyone ? allTeams(d.snapshot, SIM_FRANCHISES.map((f) => f.id)).flatMap((t) => t.rows.filter((r) => r.contract)) : team.rows.slice()).sort((a, b) => order(a) - order(b) || (a.rank?.rank ?? Infinity) - (b.rank?.rank ?? Infinity) || a.name.localeCompare(b.name));
   const ids = rows.map((r) => r.id), filters = filtersFor(d, kind), results = h('div', { class: 'fo-contracts' }), count = h('p', { role: 'status', class: 'fo-count' }), away = h('span', { class: 'fo-hid' }), later = () => { if (results.isConnected) draw(); };
-  const words = (n) => `${plural(n, 'player')}. Points and ranks: ${weeksText(1, team.regularThrough)}.`;
+  const words = (n) => `${plural(n, 'player')}. Points and ranks: ${weeksText(1, team.regularThrough)}.${oldPrices(d.me) ? ` ${oldPrices(d.me)}` : ''}`;
   function draw() {
     const test = filters.find((f) => f[0] === v.who)?.[2] ?? filters[0][2], q = v.query.trim(), defs = columnsFor(d, ids, later), picked = chosen(kind, v), plan = new Map(picked);
     const shown = rows.filter((r) => test(r) && (v.pos === 'all' || r.pos === v.pos || (v.pos === 'IDP' && ['DL', 'LB', 'DB'].includes(r.pos))) && (!q || (r.player ? matchesPlayer(r.player, q) : r.name.toLowerCase().includes(q.toLowerCase()))));

@@ -7,7 +7,8 @@ import { askSignIn, session } from '../kit/act.js';
 import { SavedLine, Elsewhere, savedAccount } from '../kit/saved.js';
 import { whose } from '../../core/whose.js';
 import { Face } from '../player/portrait.js';
-import { planHref, NameLink, Amount, moveWords, tradeWords, changeWords, countWords, shortWords, button, select, at, words, midway, LIM } from './desk.js';
+import { dayLabel, easternDay } from '../../data/cap_team.js';
+import { planHref, NameLink, Tag, Amount, moveWords, tradeWords, changeWords, countWords, shortWords, button, select, at, words, midway, LIM } from './desk.js';
 import { keepPlace } from '../../lib/keep_place.js';
 
 // ---------- what the rules say ----------
@@ -39,14 +40,14 @@ export function MoveList(d, { editTrade } = {}) {
   const { items } = d.x;
   if (!items.length) return h('p', { class: 'fo-none' }, 'No moves yet. Open a player and choose Plan next to a cut, extension, tag or restructure.');
   return h('ol', { class: 'fo-mv' }, items.map((z, i) => {
-    const { m } = z, trade = m.k === 'trade', p = trade ? null : d.player(m.id), was = z.ok && !trade && m.was && !same(m.was[1], z.d[1]), notes = [typeof z.by === 'number' ? `Closes ${at(z.by)}` : null, z.later, ...[z.note ?? []].flat()].filter(Boolean);
+    const { m } = z, trade = m.k === 'trade', p = trade ? null : d.player(m.id), was = z.ok && !z.done && !trade && m.was && !same(m.was[1], z.d[1]), notes = [typeof z.by === 'number' ? `Closes ${at(z.by)}` : null, z.later, ...[z.note ?? []].flat()].filter(Boolean);
     const others = (o, j) => j !== i && o.k !== 'trade' && o.id === m.id, rename = () => { const out = d.book.plan.moves.filter(others).map((o) => moveWords(d, o)); d.change(() => d.book.setMoves(d.book.plan.moves.filter((o, j) => !others(o, j))), `Changed. Taken out: ${out.join('; ')}.`); };
-    return h('li', { class: z.ok ? null : 'is-off' }, p ? Face(p) : h('span', { class: 'fo-swap', 'aria-hidden': 'true' }, trade ? '⇄' : ''),
+    return h('li', { class: z.done ? 'is-done' : z.ok ? null : 'is-off' }, p ? Face(p) : h('span', { class: 'fo-swap', 'aria-hidden': 'true' }, trade ? '⇄' : ''),
       h('div', null, h('b', null, trade ? moveWords(d, m) : NameLink(d, m.id, m.n)), trade ? h('small', null, tradeWords(d, m)) : h('span', null, moveWords(d, m)),
-        z.ok ? (notes.length ? h('small', null, notes.join('. ')) : null) : h('small', { class: 'fo-warn' }, `Not counted. ${z.why}`), was ? h('small', { class: 'fo-warn' }, `Was ${changeWords(m.was[1])} when you added it.`) : null,
+        z.done ? h('small', null, `Done ${dayLabel(easternDay(z.done))}. Your roster and cap already show it.`) : z.ok ? (notes.length ? h('small', null, notes.join('. ')) : null) : h('small', { class: 'fo-warn' }, `Not counted. ${z.why}`), was ? h('small', { class: 'fo-warn' }, `Was ${changeWords(m.was[1])} when you added it.`) : null,
         (z.ok && z.ask?.length) || z.kind === 'unclear' ? h('small', { class: 'fo-ask' }, 'Rule not settled') : null, !z.ok && z.kind === 'conflict' && !trade ? h('button', { type: 'button', class: 'fo-nm', on: { click: rename } }, 'Use this one instead') : null,
-        trade && editTrade ? h('button', { type: 'button', class: 'fo-nm', on: { click: () => editTrade(i) } }, 'Change the trade') : null),
-      h('div', { class: 'fo-mv-a' }, z.ok ? [h('b', null, changeWords(z.d[1])), h('small', null, String(d.next))] : h('small', null, 'No effect')),
+        trade && editTrade && !z.done ? h('button', { type: 'button', class: 'fo-nm', on: { click: () => editTrade(i) } }, 'Change the trade') : null),
+      h('div', { class: 'fo-mv-a' }, z.done ? Tag('Done', 'is-kept') : z.ok ? [h('b', null, changeWords(z.d[1])), h('small', null, String(d.next))] : h('small', null, 'No effect')),
       button('×', () => d.takeOut(i), { name: `Remove: ${trade ? '' : `${d.nameOf(m.id, m.n)} `}${moveWords(d, m)}` }));
   }));
 }
@@ -55,11 +56,17 @@ export const PlanSelect = (d, id) => select(id, 'Plan', d.book.plans.map((p) => 
 export const UndoRedo = (d) => [button('Undo', d.undo, { disabled: !d.book.canUndo, fk: 'fo-undo' }), button('Redo', d.redo, { disabled: !d.book.canRedo, fk: 'fo-redo' })];
 export const keptWords = (d) => [SavedLine(d.book.kept ? 'Saved in this browser.' : 'This browser won’t keep it after this visit.', inBook(d)), savedAccount() ? ' None of these moves is sent to MFL.' : ' Nothing here is sent.'];
 
+/** Beside the plan: who can read it, how to delete it, and what this privacy can't do. */
+export const Privacy = (d) => { const who = whose(), account = savedAccount(); return h('details', { class: 'fo-how fo-private' }, h('summary', null, 'Who can see this plan'),
+  h('p', null, who === null ? 'This copy has no sign-in, so anyone who uses this browser sees it.' : 'On this site, only the person who made it, signed in. No other owner sees it, and neither does the commissioner.'),
+  h('p', null, `To delete it, open the plan and choose Manage, then Delete. ${d.book.kept ? 'Undo brings it back until you close or reload the page. ' : ''}Saved scenarios are separate copies: delete each one under Saved scenarios.`),
+  h('p', null, `${account ? 'It’s also kept on the league’s server for your sign-in, where the person who runs the server could reach it. ' : ''}In this browser it isn’t locked with a password, so somebody else using the same browser profile could find it. Clearing this site’s data in the browser deletes it there.`)); };
+
 function Box(d, hide, { id }) {
   const { x } = d;
   return [h('div', { class: 'fo-box-h' }, PlanSelect(d, id), hide), h('div', { class: 'fo-box-r' }, h('b', null, words(x.room[1])), h('small', null, `room in ${d.next}`)),
     h('dl', { class: 'fo-box-d' }, h('dt', null, `${d.team.season} room`), h('dd', null, d.team.cap.room === null ? 'Not known' : words(x.room[0])), h('dt', null, `${d.next} after rookies${x.buy[1] ? ' and auction' : ''}`), h('dd', null, words(x.after[1])), h('dt', null, `Players for ${d.next}`), h('dd', null, `${x.n} of ${LIM.min} to ${LIM.max}`)),
-    Notices(d), Checks(d), MoveList(d), h('p', { class: 'fo-row' }, h('a', { class: 'ubtn pri', href: planHref('plan') }, 'Open the plan'), UndoRedo(d)), h('p', { class: 'muted' }, keptWords(d))];
+    Notices(d), Checks(d), MoveList(d), h('p', { class: 'fo-row' }, h('a', { class: 'ubtn pri', href: planHref('plan') }, 'Open the plan'), UndoRedo(d)), h('p', { class: 'muted' }, keptWords(d)), Privacy(d)];
 }
 
 // ---------- beside the page ----------

@@ -437,6 +437,8 @@ export function make(D){
   const counts=()=>new Map([...state].map(([id,r])=>[id,ALL.map(k=>pay(r,k))]));
   run.room=ALL.map(roomIn);run.first=run.room.slice();
   for(const m of plan.moves??[]){
+   // it has really happened: the roster and the prices already show it, so it changes nothing here
+   const done=f===D.fid?D.done?.(m)??null:null;if(done){run.items.push({m,ok:true,done:done.at,d:[0,0,0,0],room:run.room.slice()});continue;}
    const was=counts(),then=limits(state,0),loaded=[0,1].map(k=>limits(state,k).loaded),inSeason=!D.opens?.at||c.now<D.opens.at,e=apply(state,m,c);
    if(!e.ok){run.items.push({m,...e,d:null,room:run.room.slice()});continue;}
    const d=change(was,counts(),e,run),now=limits(state,0);

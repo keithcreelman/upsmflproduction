@@ -7,7 +7,7 @@ import { moneyExact, plural, POSITIONS } from '../../format/index.js';
 import { R1, goodBuy, add, neg } from '../../data/planner.js';
 import { newId } from '../../data/plans.js';
 import { AREA, planHref, H, Tag, NameLink, Go, Amount, words, known, lo, usd, howMany, button, select, small, say, table, typed, byPay, LIM, CAP } from './desk.js';
-import { Checks, Notices, MoveList, PlanSelect, UndoRedo, keptWords } from './plan_panel.js';
+import { Checks, Notices, MoveList, PlanSelect, UndoRedo, keptWords, Privacy } from './plan_panel.js';
 import { startTrade } from './trade_plan.js';
 import { SaveAs } from './scenarios.js';
 
@@ -105,6 +105,6 @@ export function MyPlan(d) {
   return [PlanBar(d), SaveAs(d), Notices(d), h('p', { class: 'fo-kind' }, Tag('Live plan', 'is-live'), ' Follows today’s rosters, prices and deadlines.'),
     h('div', { class: 'fo-split' }, h('div', null, H('Moves', small(`${words(d.x.room[1])} room in ${d.next}`)), Checks(d), MoveList(d, { editTrade: edit }),
       h('div', { class: 'fo-row' }, select('fo-plan-player', 'Choose a player to plan a move', [['', 'Choose a player…'], ...mine.map((r) => [r.id, `${r.name}, ${r.pos ?? 'no position'}`])], '', (v, node) => { if (!v) return; openPlayerProfile(v, node, { tab: 'Contract' }); node.value = ''; }), button('Plan a trade', () => { startTrade(d, {}); location.hash = planHref('trade'); })),
-      H('Draft picks', d.x.unplaced ? small(`${notPlaced(d.x)}, so not in the roster or taxi count`) : null), h('p', { class: 'muted' }, 'A round 1 rookie must be on the active roster. Others can go on the taxi squad, where they don’t count.'), PickRows(d), Buys(d), h('p', { class: 'muted' }, keptWords(d))),
+      H('Draft picks', d.x.unplaced ? small(`${notPlaced(d.x)}, so not in the roster or taxi count`) : null), h('p', { class: 'muted' }, 'A round 1 rookie must be on the active roster. Others can go on the taxi squad, where they don’t count.'), PickRows(d), Buys(d), h('p', { class: 'muted' }, keptWords(d)), Privacy(d)),
     h('div', null, Outlook(d), Limits(d), Roster(d)))];
 }
