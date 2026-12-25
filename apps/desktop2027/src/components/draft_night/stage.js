@@ -17,7 +17,7 @@ function mark(id, name) {
   if (lend) root.classList.add('ups-theme-dark');
   try { const m = Identity({ franchise: { id, name }, slot: 'eventBroadcast' }), img = m.querySelector('img'); if (img) img.decoding = 'sync'; return m; } finally { if (lend) root.classList.remove('ups-theme-dark'); }
 }
-const Mono = (id, name, cls = '') => h('div', { class: 'dn-mono ' + cls }, mark(id, name));
+export const Mono = (id, name, cls = '') => h('div', { class: 'dn-mono ' + cls }, mark(id, name));
 /** The franchise's own moment: its artwork as large as the screen allows, in the artwork's own colors, and its name. The same frame for all twelve. */
 const Moment = (p) => h('section', { class: 'dn-fr', 'aria-label': 'The franchise' }, h('div', { class: 'dn-fr-band', 'aria-hidden': 'true' }), h('div', { class: 'dn-fr-art' }, Mono(p.team, p.name, 'is-fr')),
   h('div', { class: 'dn-fr-t' }, h('div', { class: 'dn-k' }, `With pick ${Number(p.label.slice(2))} in Round ${p.label[0]}`), h('div', { class: 'dn-h' }, p.name), h('div', { class: 'dn-fr-s' }, 'select')));

@@ -1,5 +1,5 @@
 // What Draft Night is told, and nothing else. A feed says which picks MFL has confirmed, who is up, and whether MFL is answering. The show only reads:
-// it has no way to send anything back. The 2026 replay and the rehearsals use this today; a live feed would answer the same question.
+// it has no way to send anything back. The 2026 replay and the rehearsals use this today; room_feed.js answers the same question for a live draft, and is off.
 //
 //   feed = { kind: 'replay' | 'rehearsal' | 'live', year, order: [[round, pick, franchiseId]], read(at) -> answer }
 //   answer = {
@@ -10,6 +10,7 @@
 //     picks        [{ round, pick, franchiseId, playerId, at (ms), byCommissioner, confirmed }]   confirmed: true only once MFL shows it
 //     trades       [[at (seconds), team A, team B, A gave [...], B gave [...]]]   as in live_rooms/draft_engine.js
 //     current      optional { round, pick }: who MFL says is up. When it doesn't match the confirmed picks, the show says it's checking
+//     checking     optional: true while whoever read MFL isn't sure of the list
 //     contracts    optional { '1.09': 'applied' | 'pending' | 'failed' }: a separate fact from the pick
 //   }
 // Anything else in an answer (a rank, a queue, a note, the name in a pick MFL hasn't confirmed) is dropped here, so it can't reach the screen.
@@ -50,7 +51,7 @@ export function readAnswer(feed, answer, posOf) {
     kind: feed.kind, year: feed.year, at: answer.at, readAt: answer.readAt ?? answer.at, opensAt: answer.opensAt ?? null, open, lost: answer.connection !== 'ok', total: feed.order.length,
     slots: draft.slots, current, clockFrom: open ? draft.clockFrom : null, next: current ? draft.next : draft.slots.filter((s) => s.playerId === null), done: draft.done,
     official: draft.made.filter((s) => !held.has(s.label)).sort((a, b) => a.at - b.at || a.index - b.index), held, waiting,
-    checking: !!says && !!current && slotName(says.round, says.pick) !== current.label, contracts,
+    checking: answer.checking === true || (!!says && !!current && slotName(says.round, says.pick) !== current.label), contracts,
   });
 }
 

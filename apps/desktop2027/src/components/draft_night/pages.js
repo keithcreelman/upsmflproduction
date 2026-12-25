@@ -5,15 +5,17 @@ import { sectionHref, viewParts, SectionTabs } from '../kit/kit.js';
 import { StatePanel } from '../state/state.js';
 import { Button } from '../controls/controls.js';
 import { Page, PageTitle, Note } from '../../screens/shared.js';
-import { choice, pick, when } from '../../live_rooms/room_kit.js';
+import { choice, pick } from '../../live_rooms/room_kit.js';
 import { isCommissioner, forgetWith } from '../commissioner/access.js';
 import { franchiseById, SIM_FRANCHISES } from '../../data/sim_franchises.js';
 import { store } from '../../core/store.js';
 import { createLink, PACES } from './player.js';
+import { Controls } from './controls.js';
+import { OrderReveal } from './order_reveal.js';
 import { createStage, FranchiseRecap } from './stage.js';
-import { openNight, momentOf, REPLAY, IDS, YEAR } from './night.js';
+import { openNight, momentOf, liveFeed, LIVE, REPLAY, IDS, YEAR } from './night.js';
 import { SCENARIOS, PROPOSED } from './rehearsal.js';
-import { SLOTS, lengthOf } from './show_model.js';
+import { lengthOf } from './show_model.js';
 
 export const AREA = 'draft-night';
 const LENGTHS = [['standard', `Standard, up to ${lengthOf('standard') / 1000} seconds`], ['compact', `Compact, ${lengthOf('compact') / 1000} seconds`]];
@@ -34,15 +36,17 @@ function Tools(night) {
   const press = (label, fn, key) => h('button', { type: 'button', class: 'dn-tool', 'data-fk': 'dn-tool:' + key, on: { click: fn } }, label), play = press('Pause', () => night.play(!night.playing), 'play');
   const paint = () => { const t = night.playing ? 'Pause' : 'Play'; if (play.textContent !== t) play.textContent = t; };
   const full = document.fullscreenEnabled ? press('Full screen', fullScreen, 'full') : null;
-  return { paint, node: h('div', { class: 'dn-tools', role: 'group', 'aria-label': night.feed.kind === 'live' ? 'This screen' : 'Your copy of the recording' }, press('Back a pick', () => night.lastPick(), 'back'), play, press('Next pick', () => night.nextPick(), 'next'), full, h('a', { class: 'dn-tool', href: '#/' + AREA, 'data-fk': 'dn-tool:leave' }, 'Leave')) };
+  return { paint, node: h('div', { class: 'dn-tools', role: 'group', 'aria-label': night.feed.kind === 'live' ? 'This screen' : 'Your copy of the recording' }, night.feed.kind === 'live' ? null : [press('Back a pick', () => night.lastPick(), 'back'), play, press('Next pick', () => night.nextPick(), 'next')], full, h('a', { class: 'dn-tool', href: '#/' + AREA, 'data-fk': 'dn-tool:leave' }, 'Leave')) };
 }
 function fullScreen() { if (document.fullscreenElement) document.exitFullscreen(); else tv?.stage.node.requestFullscreen?.().catch(() => {}); }
-export function TvPage() {
-  const [asked = 'replay', spot = ''] = viewParts(), what = isId(asked) ? asked : 'replay', key = what + '/' + (what === 'replay' ? asked + '/' + spot : spot);
-  if (!REPLAY) return Page(PageTitle('Draft Night'), none());
-  if (what !== 'replay' && !isCommissioner()) return Page(PageTitle('Draft Night'), closedPage());
+export function TvPage({ redraw } = {}) {
+  if (viewParts()[0] === 'order') { closeTv(); if (!isCommissioner()) return Page(PageTitle('Draft Night'), closedPage()); return OrderReveal({ whileOn, leave: sectionHref(AREA, 'Rehearsal') }); }
+  const [asked = 'replay', spot = ''] = viewParts(), what = LIVE && asked === 'live' ? 'live' : isId(asked) ? asked : 'replay', key = what + '/' + (what === 'replay' ? asked + '/' + spot : spot);
+  if (!REPLAY && what !== 'live') return Page(PageTitle('Draft Night'), none());
+  if (isId(what) && !isCommissioner()) return Page(PageTitle('Draft Night'), closedPage());
   if (tv?.key === key) return tv.stage.node;
   closeTv();
+  if (what === 'live' && !openNight('live', { speak: false })) return Waiting(redraw);
   const v = viewer(), night = openNight(what, { pkg: v.pkg, pace: what === 'replay' ? v.pace : undefined }), label = /^\d-\d\d$/.test(asked) ? asked.replace('-', '.') : null, at = label ? momentOf(label, night.feed) : asked === 'end' ? night.feed.to : null;
   if (at !== null) night.go(Math.min(night.feed.to, at + (/^\d+$/.test(spot) ? Number(spot) * 1000 : 0)));
   const tools = Tools(night), stage = createStage({ ids: IDS, tools: tools.node }), paint = () => { stage.draw(night); tools.paint(); };
@@ -61,6 +65,12 @@ export function TvPage() {
   tv = { key, night, stage, link, keys, stop: () => { stop(); off(); clearTimeout(awake); } };
   paint(); return stage.node;
 }
+/** Until the first board arrives. Looks by itself; nobody has to press anything. */
+function Waiting(redraw) {
+  const feed = liveFeed(), body = h('p', null, 'Reading the league’s draft board…'), page = Page(PageTitle('Draft Night', 'Live'), h('div', { class: 'msg loading', role: 'status' }, body), h('p', null, h('a', { class: 'ubtn', href: '#/' + AREA }, 'Back to Draft Night')));
+  whileOn(page, () => { feed.poke(); if (feed.ready && openNight('live', { speak: false })) redraw(); else { const t = feed.ready ? 'This season’s team names and owners aren’t on record yet, so the show can’t start.' : feed.note ?? 'Reading the league’s draft board…'; if (body.textContent !== t) body.textContent = t; } });
+  feed.poke(); return page;
+}
 /** The TV stops when another page opens. */
 addEventListener('hashchange', () => { if (tv && !/^#\/draft-night\/watch/.test(location.hash)) closeTv(); });
 
@@ -76,7 +86,7 @@ export function StartPage({ redraw }) {
   const v = viewer(), slot = (r, p) => r + '-' + String(p).padStart(2, '0'), start = pick('dn-from', 'Start at', [['', 'The beginning'], ...REPLAY.draft.order.map(([r, p]) => [slot(r, p), 'Pick ' + slot(r, p).replace('-', '.')]), ['end', 'The final report']], '', (x) => { go.href = watchHref(...(x ? [x] : [])); });
   const go = h('a', { class: 'ubtn pri', href: watchHref() }, 'Watch the ' + YEAR + ' replay'), save = (more) => store.set(SAVED, { ...viewer(), ...more });
   return Page(head('The rookie draft as a show, for the TV in the room or your phone'), tabs('Start'),
-    StatePanel({ kind: 'empty', title: 'No draft is running', body: 'You can watch the ' + YEAR + ' draft the way it would look on the night. It’s a replay, and says so the whole time.' }),
+    LIVE ? section('Live draft', h('div', { class: 'dn-page-row' }, h('a', { class: 'ubtn pri', href: watchHref('live') }, 'Watch the live draft')), Note('Practice server. It follows the picks MFL confirms and can’t change any.')) : StatePanel({ kind: 'empty', title: 'No draft is running', body: 'You can watch the ' + YEAR + ' draft the way it would look on the night. It’s a replay, and says so the whole time.' }),
     section('Watch the replay', h('div', { class: 'dn-page-row' }, start, go), choice('Between picks', 'dn-pace', PACES.map(([id, t]) => [id, t]), v.pace, (x) => { save({ pace: x }); redraw(); }), choice('Each announcement', 'dn-pkg', LENGTHS, v.pkg, (x) => { save({ pkg: x }); redraw(); })),
     section('While you watch', h('dl', { class: 'ukv' }, [['Space', 'Pause or play your copy'], ['Right arrow', 'Next pick'], ['Left arrow', 'Back a pick'], ['F', 'Full screen']].flatMap(([k, t]) => [h('dt', null, k), h('dd', null, t)])), Note('Move the pointer or press Tab to see the same choices as buttons. There is no sound.')));
 }
@@ -91,53 +101,10 @@ export function RecapsPage({ franchise }) {
 }
 
 // ---------- the commissioner's side ----------
-let desk = null;   // the controls' own copy of the show, used when no TV window is open
-forgetWith(() => { desk?.link.close(); desk = null; });
-const names = { sting: 'The pick is in', franchise: 'Franchise card', player: 'Player reveal', facts: 'The facts', before: 'Franchise’s earlier picks', tonight: 'Franchise tonight', journey: 'How the pick got here', trend: 'Position trend', settle: 'Official card' };
-const word = (s) => (s.paused ? 'Paused' : s.phase === 'pick' ? `${s.label} · ${names[s.part]}` : { before: 'Before the draft', board: 'On the clock', group: 'Picks just in', recap: 'Round ' + s.round + ' recap', correction: 'Correction', end: 'Final report' }[s.phase]);
-
 export function ControlsPage() {
   if (!isCommissioner()) return Page(head(), closedPage());
   if (!REPLAY) return Page(head(), tabs('Controls'), none());
-  desk ??= (() => { const d = { night: openNight('replay', { speak: false }), mirror: null, heard: 0, status: null }; d.night.play(false); d.link = createLink('controls', { onStatus: (s) => { d.status = s; d.heard = performance.now(); d.onHeard?.(); } }); return d; })();
-  const remote = () => desk.status && performance.now() - desk.heard < FRESH, program = createStage({ ids: IDS, monitor: true }), preview = createStage({ ids: IDS, monitor: true });
-  /** The TV's own show, drawn here from what it says it's showing. */
-  function source() {
-    if (!remote()) return { night: desk.night, status: desk.night.status() };
-    const s = desk.status, key = (s.scenario ?? 'replay') + ':' + s.from;
-    if (desk.mirror?.key !== key) desk.mirror = { key, night: openNight(s.scenario ?? 'replay', { speak: false, start: s.from }) };
-    if (desk.mirror.night.at !== s.at) desk.mirror.night.go(s.at);
-    return { night: desk.mirror.night, status: s };
-  }
-  const say = (name, arg) => { if (!desk) return; if (remote()) desk.link.send(name, arg); else if (name === 'play') desk.night.play(arg); else if (name === 'next') desk.night.nextPick(); else desk.night.command(name, arg); setTimeout(paint, 60); };
-  const btn = (label, name, arg) => h('button', { type: 'button', class: 'ubtn', 'data-fk': 'dn-c:' + label, on: { click: () => say(name, typeof arg === 'function' ? arg() : arg) } }, label);
-  const line = h('p', { class: 'dn-air', role: 'status' }), pTitle = h('span'), nTitle = h('span'), play = btn('Play the replay', 'play', () => !source().status.playing), mute = btn('Unmute highlights', 'mute', () => !source().status.state.muted), review = btn('Correction: pick under review', 'review', () => source().night.view.official.at(-1)?.label), options = h('div', { class: 'dn-options' }), sync = h('dl', { class: 'ukv' });
-  let drawn = '';
-  const pauseBtn = h('button', { type: 'button', class: 'ubtn', 'data-fk': 'dn-c:pause', on: { click: () => say(source().status.state.paused ? 'resume' : 'pause') } }, 'Pause presentation');
-  function paint() {
-    if (!desk) return;
-    const { night, status: s } = source(), st = s.state, last = night.view.official.at(-1), tvOn = remote();
-    program.draw(night, st); preview.draw(night, s.next);
-    const t = (el, v) => { if (el.textContent !== v) el.textContent = v; };
-    t(line, tvOn ? 'The TV window is open. These controls run it.' : 'No TV window is open, so these controls run the picture on this page.');
-    t(pTitle, word(st) + (st.of && st.phase === 'pick' ? ` · 0:${String(st.seconds).padStart(2, '0')} of 0:${String(st.of).padStart(2, '0')}` : '')); t(nTitle, word(s.next));
-    t(pauseBtn, st.paused ? 'Resume presentation' : 'Pause presentation'); t(play, s.playing ? 'Pause the replay' : 'Play the replay'); t(mute, st.muted ? 'Unmute highlights' : 'Mute highlights');
-    review.disabled = !last; t(review, last && st.review.includes(last.label) ? 'Clear the review of ' + last.label : last ? 'Correction: ' + last.label + ' under review' : 'Correction: pick under review');
-    const facts = [['Last confirmed by MFL', last ? last.label + ', ' + when(last.at) : 'No picks yet'], ['On the air', word(st)], ['Picks waiting for the show', String(st.waiting)], ['On the clock now', night.view.current ? night.view.current.label + ', ' + night.facts.teamName(night.view.current.holder) : 'Nobody'], ['Connection to MFL', s.kind === 'live' ? (night.view.lost ? 'Lost' : 'Connected') : s.kind === 'rehearsal' ? (night.view.lost ? 'Lost, as rehearsed' : 'Rehearsal') : 'Replay of the saved record'], ['TV window', tvOn ? 'Open in this browser' : 'Not open']];
-    const key = JSON.stringify([facts, st.mode, st.pkg, st.slots, st.muted]); if (key === drawn) return; drawn = key;
-    sync.replaceChildren(...facts.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]));
-    const at = document.activeElement?.dataset?.fk, had = options.contains(document.activeElement);
-    options.replaceChildren(section('Presentation', choice('Mode', 'dn-mode', [['auto', 'Automatic'], ['manual', 'Manual']], st.mode, (x) => say('mode', x)), choice('Package', 'dn-cpkg', LENGTHS, st.pkg, (x) => say('package', x)), Note(st.mode === 'manual' ? 'Nothing on the TV moves until you press Take. Who is on the clock still updates by itself.' : 'A new pick always cuts in. The show never holds up the draft.')),
-      section('Between picks', SLOTS.map(([id, label]) => h('label', { class: 'dn-check' }, (() => { const i = h('input', { type: 'checkbox', 'data-fk': 'dn-slot:' + id, on: { change: () => say('slot', { id, on: i.checked }) } }); i.checked = st.slots[id]; return i; })(), h('span', null, label, id === 'feature' ? h('small', { class: 'muted' }, ' Labeled Editorial') : !night.facts.has(id, night.view, night.feature) ? h('small', { class: 'muted' }, ' Nothing to show right now, so it’s skipped') : null)))));
-    if (had && at) options.querySelector(`[data-fk="${CSS.escape(at)}"]`)?.focus();
-  }
-  const page = Page(head('Commissioner · nothing here can make, change or delay a pick'), tabs('Controls'), line, h('div', { class: 'dn-mons' }, h('figure', null, h('figcaption', null, h('b', null, 'Program'), pTitle), program.node), h('figure', null, h('figcaption', null, h('b', null, 'Preview'), nTitle), preview.node)),
-    h('div', { class: 'dn-btns', role: 'group', 'aria-label': 'Show controls' }, btn('Take', 'take'), btn('Skip segment', 'skip'), btn('Replay last', 'replay'), mute, pauseBtn, btn('Return to board', 'board'), review),
-    h('div', { class: 'dn-btns', role: 'group', 'aria-label': 'The recording' }, play, btn('Next pick', 'next'), h('a', { class: 'ubtn', href: watchHref(), target: '_blank', rel: 'noopener' }, 'Open the TV window')),
-    h('div', { class: 'dn-cols' }, options, h('div', null, section('Sync', sync), section('Highlights', Note('No clips are cleared, so none can play and there is no sound. Short facts run in their place.')))));
-  desk.onHeard = () => { if (page.isConnected) paint(); };
-  whileOn(page, (ms) => { if (!remote()) desk.night.step(ms); paint(); });
-  desk.link.send('hello'); paint(); return page;
+  return Controls({ watchHref, whileOn, tabs: tabs('Controls') });
 }
 
 export function RehearsalPage() {
@@ -145,6 +112,7 @@ export function RehearsalPage() {
   if (!REPLAY) return Page(head(), tabs('Rehearsal'), none());
   return Page(head('Commissioner · practice only'), tabs('Rehearsal'), h('div', { class: 'dn-warn' }, h('b', null, 'Rehearsal'), 'Nothing here reaches MFL, Discord or the league. It runs on a practice copy of the ' + YEAR + ' draft, and starts fresh each time.'),
     section('Choose what to rehearse', h('ul', { class: 'dn-scn' }, SCENARIOS.map((s) => h('li', null, h('div', null, h('b', null, s.name), h('span', { class: 'muted' }, s.what)), h('a', { class: 'ubtn', href: watchHref(s.id), 'aria-label': 'Rehearse: ' + s.name }, 'Rehearse'))))),
+    section('The Round 6 order', h('ul', { class: 'dn-scn' }, h('li', null, h('div', null, h('b', null, 'Order reveal'), h('span', { class: 'muted' }, 'Twelve tiles, opened from 6.12 to 6.01, with a pretend draw. The real draw is made once by the league’s server, which isn’t ready yet.')), h('a', { class: 'ubtn', href: watchHref('order'), 'aria-label': 'Rehearse: Order reveal' }, 'Rehearse')))),
     section('Not built: these need a league vote', h('ul', { class: 'dn-scn' }, PROPOSED.map(([a, b]) => h('li', null, h('div', null, h('b', null, a), h('span', { class: 'muted' }, b)), h('span', { class: 'state not-available' }, 'Proposed'))))));
 }
 
