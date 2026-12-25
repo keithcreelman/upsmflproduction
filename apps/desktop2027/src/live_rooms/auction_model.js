@@ -2,7 +2,7 @@
 import {readAuction,boardFor,statusFor,nominationsIn,recordKey} from './auction_engine.js';
 import {withPractice} from './practice.js';
 import {auctionEvent,rostersAt,teamAt,leadingOf,cutBlock} from './replay.js';
-import {mostFor,standingOf,lineupNeeds,needsText,leadsCount,couldEndWith} from './money.js';
+import {mostFor,standingOf} from './money.js';
 import {nominationWindow,windowKey,AUCTION_RULES,RESULT_WAIT} from './rules.js';
 const TEAMS=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0'));
 /**
@@ -88,15 +88,6 @@ export function auctionFrom({board,own=null,team,now,who,holds=[],ahead=[],newer
  for(const x of ahead)if((x.kind==='bid'||x.kind==='nominate')&&!early.has(x.target)){const p=room.board.byPlayer.get(x.target);if(noRow(p)||p.wonAt===null&&p.leader!==team)early.set(x.target,{kind:x.kind,status:sure?'Outbid':null});}
  return {...room,early,status:p=>p.wonAt!==null?onBoard(p):early.get(p.playerId)?.status??(lost(p)?'Outbid':onBoard(p)),practiced:{players:new Set(),teams:new Set()}};
 }
-/**
- * Why a team can't raise its maximum on someone it already leads, or null. The room server checks a raise like any bid: a team that would be past the most players,
- * or out of spots for a legal lineup, if it won everyone it leads can't put more money on one of them. The same two codes as the server's, from the same rules.
- */
-function noRaise(stand,rules){
- const size=couldEndWith(stand,true),left=rules.rosterMost-size,needs=lineupNeeds(leadsCount().limit?stand.countsIfWon:stand.counts);
- if(left<0)return {code:'roster_full',why:'You can’t raise now. If you win everyone you lead, you’d have '+size+' players, and the most is '+rules.rosterMost+'.'};
- return needs.total>left?{code:'spots_needed',why:'You can’t raise now. If you win everyone you lead, you’d run out of spots for '+needsText(needs.needs).join(' and ')+'.'}:null;
-}
 /** A salary that isn't on record is never counted as nothing: there is no maximum until it is, and the page says whose it is. */
 const missingSalary=(room,who)=>{const names=(room.unpriced??[]).map(id=>who.get(id)?.name??'a player whose name isn’t listed');return (names.length?'No salary on record for '+names.join(', '):'A salary on your roster isn’t on record')+', so your maximum can’t be worked out.';};
 /** The most this team can bid on this player. The expired rookie auction has no cap ceiling, roster limit or money kept back, so there is no figure for it.
@@ -108,9 +99,8 @@ export function mostOn(room,player,who,to){
  return mostWith(room,room.me.stand,player,who,to);
 }
 function mostWith(room,stand,player,who,to){
- const held=room.mine.get(player),p=room.board.byPlayer.get(player),leads=!!p&&p.wonAt===null&&room.status(p)==='Leading',most=mostFor(stand,{pos:who.get(player)?.pos??null,leads,current:leads?held?.leading?held.max:p.price:0,to});
- const no=leads&&most.known&&!most.code?noRaise(stand,room.rules):null;
- return no?{...most,...no,most:0,keep:null,reserve:null,warn:null}:most;
+ const held=room.mine.get(player),p=room.board.byPlayer.get(player),leads=!!p&&p.wonAt===null&&room.status(p)==='Leading';
+ return mostFor(stand,{pos:who.get(player)?.pos??null,leads,current:leads?held?.leading?held.max:p.price:0,to});
 }
 const usd=n=>'$'+n.toLocaleString('en-US'),at=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 /** least: with the higher figures. most: with the lower. A refusal that holds both ways is certain; anything else is a range, never one figure. */

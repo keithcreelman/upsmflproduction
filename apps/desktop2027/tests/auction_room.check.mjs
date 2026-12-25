@@ -13,20 +13,23 @@ import * as server from '../../../worker/src/live_rooms/money.js';
 const ROOMS=(await pinned(APP)).rooms,WHO=names(ROOMS),TEAM='0008',at=(id,t,more={})=>auctionAt({replay:ROOMS,id,team:TEAM,now:Date.parse(t),who:WHO,...more}),JUL29='2026-07-30T00:00:00Z';
 const idOf=name=>ROOMS.players.find(p=>p[1]===name)[0];
 
-test('the page never offers more than the server allows, gives the same maximum when leads count, and refuses the same bids and raises, on 6,000 made-up teams',()=>{
+test('the page never offers more than the server allows, gives the same maximum when leads count, refuses the same bids, and allows a raise with a warning, on 6,000 made-up teams',()=>{
  let seed=11;const rnd=n=>Math.floor((seed=(seed*48271)%2147483647)/2147483647*n),POS=['QB','RB','WR','TE','PK','PN','DL','LB','DB'],some=(n,make)=>Array.from({length:n},make),seen={};
  for(let i=0;i<6000;i++){
   const start=rnd(2)?['QB','QB','RB','RB','WR','WR','TE','RB','WR','PK','PN','DL','DL','LB','LB','DB','DB','DB']:[],roster=some(20+rnd(16),(_,n)=>({pos:start[n]??POS[rnd(9)],status:'ROSTER',salary:1000*(1+rnd(9))})),leading=some(rnd(8),(_,n)=>({playerId:'L'+n,holds:1000*(1+rnd(9)),pos:POS[rnd(9)]})),leads=leading.length>0&&rnd(2)===0,pos=leads?leading[0].pos:POS[rnd(9)],held=leads?leading[0].holds:0;
   const adjustments=1000*rnd(9),stand=standing({roster,adjustments,leading:leading.map(l=>({...l,price:l.holds}))}),room={event:{id:'faa'},rules:AUCTION_RULES.faa,me:{team:TEAM,stand},mine:new Map(leads?[['X',{max:held,leading:true}]]:[]),board:{byPlayer:new Map([['X',{playerId:'X',wonAt:null,state:'open',price:1000}]])},status:()=>leads?'Leading':null};
   const page=mostOn(room,'X',new Map([['X',{pos}]])),theirs=server.mostFor(server.standing({roster,adjustments,leading}),{pos,leads,current:held,rosterLimit:AUCTION_RULES.faa.rosterMost}),say=JSON.stringify({leads,pos,page,theirs});
   assert.equal(page.known,true);assert.equal(theirs.known,true);
+  // A raise adds nobody, so the others a team leads never refuse it: the page allows it and warns. The room server does the same in its newest version; the copy of it on this
+  // branch still refuses, so that one case is checked by itself. Every other comparison below is as it was.
+  if(leads&&!page.code&&theirs.code){assert.match(page.warn,/^If you win everyone you lead, you’d /,say);assert.ok(stand.size<AUCTION_RULES.faa.rosterMost,say);seen['raise warned']=(seen['raise warned']??0)+1;continue;}
   // The server fills a spot with every player a team leads. Until the commissioner rules, the page keeps back more, so it never offers a maximum the server refuses.
   assert.ok(page.most<=theirs.most,say);const counted=mostFor(stand,{pos,leads,current:held,ruling:true});if(!page.code)assert.equal(counted.most,theirs.most,say);if(!stand.leading.length&&!page.code)assert.equal(page.most,theirs.most,say);
   const same={roster_full:'roster_full',over_if_all_won:'roster_full',spots_needed:'spots_needed'}[page.code]??null;
   // Where several reasons apply at once each side may name a different one first; both always refuse.
   if(page.code!=='over_cap'){assert.equal(same===null,theirs.code===null,say);if(leads&&page.code==='roster_full')assert.equal(theirs.code,'roster_full',say);}if(page.code)assert.ok(page.why.length>20);const k=(leads?'raise ':'bid ')+(page.code??'allowed');seen[k]=(seen[k]??0)+1;
  }
- for(const k of ['bid allowed','raise allowed','raise roster_full','raise spots_needed','bid spots_needed','bid over_if_all_won'])assert.ok(seen[k]>20,k+" came up "+seen[k]+" "+JSON.stringify(seen));
+ for(const k of ['bid allowed','raise allowed','raise warned','raise roster_full','raise spots_needed','bid spots_needed','bid over_if_all_won'])assert.ok(seen[k]>20,k+" came up "+seen[k]+" "+JSON.stringify(seen));
 });
 test('whether a player you lead counts is one switch: off (the approved arithmetic) keeps $3,000 back for Devin Bush, on keeps less, and only the reserve and the 35 move',()=>{
  const room=at('faa',JUL29),id=idOf('Devin Bush'),stand=room.me.stand,ask=ruling=>mostFor(stand,{pos:'LB',ruling}),x=maximumParts(room,id,WHO);
@@ -40,16 +43,19 @@ test('34 on the roster and leading one: a second bid is refused today by the pag
  // Not ruled yet: both sides count him, so the page never refuses what the server would take, and never offers what it would refuse.
  for(const [n,leads,no] of [[34,0,false],[34,1,true],[33,1,false],[33,2,true]]){assert.equal(page(n,leads).code!==null,no,n+' and '+leads);assert.equal(theirs(n,leads)!==null,no,'server '+n+' and '+leads);}
  assert.equal(page(34,1).why,'If you won him and everyone you lead or have a bid waiting on, you’d have 36 players. The most is 35.');
- // Ruled that a lead counts: the same. Ruled that it doesn't: the page takes the second bid, and the server's own switch (rules.js there) has to change with it.
+ // Ruled that a lead counts: the same. Ruled that it doesn't: the page takes the second bid, and the room server's own LEADS_RULING has to change with it.
  assert.equal(page(34,1,true).code,'over_if_all_won');assert.equal(page(34,1,false).code,null);
 });
 test('the Expired Rookie Auction says what room the team took into the Free Agent Auction, from that auction’s own record',()=>{
  assert.deepEqual(roomAtOpening(ROOMS,TEAM,WHO),{at:Date.parse('2026-07-25T16:00:00Z'),room:196000});
 });
-test('a raise the server would refuse is refused on the page with the reason, before anything is pressed',()=>{
+test('a raise on someone a team already leads adds nobody: it is allowed past 35 with a warning, and refused only when his own spot is gone',()=>{
  const room=at('faa',JUL29),lead=room.board.open.find(p=>p.leader===TEAM);assert.equal(whyNotBid(room,{replay:ROOMS,player:lead.playerId,amount:lead.price+1000,who:WHO}),null);
  const s=room.me.stand,plus=c=>({...c,LB:c.LB+3,DB:c.DB+3}),past={...room,me:{...room.me,stand:{...s,size:33,withLeads:33+s.leading.length,counts:plus(s.counts),countsIfWon:plus(s.countsIfWon)}}},why=whyNotBid(past,{replay:ROOMS,player:lead.playerId,amount:lead.price+1000,who:WHO});
- assert.match(why,/can’t raise now.*you’d have 38 players, and the most is 35/);assert.equal(maximumParts(past,lead.playerId,WHO),null);
+ assert.equal(why,null);const most=mostOn(past,lead.playerId,WHO);assert.equal(most.code,null);assert.equal(most.warn,'If you win everyone you lead, you’d have 38 players. The most is 35.');assert.equal(maximumParts(past,lead.playerId,WHO).most,most.most);
+ // A new bid at the same moment is still refused, and so is a raise once the roster itself is full.
+ const other=room.board.open.find(p=>p.leader!==TEAM);assert.match(whyNotBid(past,{replay:ROOMS,player:other.playerId,amount:other.price+1000,who:WHO}),/you’d have 39 players\. The most is 35/);
+ const full={...past,me:{...past.me,stand:{...past.me.stand,size:35,withLeads:35+s.leading.length}}};assert.match(whyNotBid(full,{replay:ROOMS,player:lead.playerId,amount:lead.price+1000,who:WHO}),/Your roster is full at 35/);
 });
 test('the parts of the maximum add up to it, for every open player and every team',()=>{
  for(const team of ['0001','0004','0008','0012']){const room=auctionAt({replay:ROOMS,id:'faa',team,now:Date.parse(JUL29),who:WHO});let n=0;
@@ -113,7 +119,7 @@ test('the words beside this team’s leading bids follow where the amounts came 
 const mostThen=(team,name,t)=>{const id=idOf(name);return mostOn(auctionAt({replay:ROOMS,id:'faa',team,now:Date.parse(t),who:WHO}),id,WHO);};
 test('Malik Willis, July 29: the room follows Nico Collins’s new contract from the second it was made, so the winning team’s bids were within its maximum',()=>{
  const id=idOf('Malik Willis'),bids=ROOMS.events.faa.rows.filter(r=>r[2]==='0002'&&r[3]===id&&r[1]==='B');assert.ok(bids.some(b=>b[4]===37000));
- for(const b of bids){const room=auctionAt({replay:ROOMS,id:'faa',team:'0002',now:b[0]*1000-1000,who:WHO}),most=mostOn(room,id,WHO);if(b[4]<35000)continue;assert.equal(most.known,true);assert.ok(b[4]<=most.most,b[4]+' of '+most.most);}
+ const b=bids.find(x=>x[4]===37000),most=mostOn(auctionAt({replay:ROOMS,id:'faa',team:'0002',now:b[0]*1000-1000,who:WHO}),id,WHO);assert.deepEqual([most.known,most.code,most.most],[true,null,44000],'with that morning’s copy it was 33,000, less than the bid');
  const before=mostThen('0002','Malik Willis','2026-07-29T15:05:33Z'),after=mostThen('0002','Malik Willis','2026-07-29T15:05:35Z');assert.equal(after.most-before.most,11000);
 });
 test('every 2026 contract that changed a salary takes effect at its own recorded second, not the next morning',()=>{

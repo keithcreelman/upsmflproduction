@@ -8,7 +8,7 @@ import {APP} from './lib/files.mjs';
 import {createFeed,waitFor,LOST,GONE_AFTER} from '../src/live_rooms/server_feed.js';
 import {ROOMS_SERVER} from '../src/live_rooms/connection.js';
 import {auctionFrom,mostOn,whyNotBid,whyNotNominate,noticesBetween} from '../src/live_rooms/auction_model.js';
-import {LEADS_COUNT_TOWARD_LIMIT} from '../src/live_rooms/rules.js';
+import {leadsCount} from '../src/live_rooms/money.js';
 import {SENDS_ENABLED} from '../src/live/actions.js';
 import relay from '../hosted-live/read_relay.js';
 const ET=t=>Date.parse(t+':00-04:00'),NOON=ET('2027-08-01T12:00'),MIN=60000,settle=()=>new Promise(r=>setImmediate(r)),idle=async()=>{for(let i=0;i<12;i++)await settle();};
@@ -178,7 +178,7 @@ test('a page nobody is looking at asks nothing',async()=>{
  const half=await aDay({hiddenFrom:ET('2027-08-05T12:00')}),whole=await aDay();assert.ok(half.length<whole.length*.45,half.length+' of '+whole.length);
 });
 test('leading bids count toward the 35: the refusal is on screen in words, a raise is still allowed, and the money comes from the team’s own maximums',()=>{
- assert.equal(LEADS_COUNT_TOWARD_LIMIT,true);const who=new Map(Array.from({length:30},(_,i)=>[String(90001+i),{name:'P',pos:'WR'}])),leads=Array.from({length:15},(_,i)=>nominated(String(90001+i),'0001'));
+ assert.equal(leadsCount().limit,true);const who=new Map(Array.from({length:30},(_,i)=>[String(90001+i),{name:'P',pos:'WR'}])),leads=Array.from({length:15},(_,i)=>nominated(String(90001+i),'0001'));
  const size=n=>({event:EVENT,records:[...leads,nominated('90020','0002')],teams:TEAMS.map(t=>teamRow(t,t==='0001'?{size:n,counts:{QB:2,RB:4,WR:n-19,TE:2,PK:1,PN:1,DL:3,LB:3,DB:3}}:{})),teamsReadAt:NOON});
  const own={team:'0001',maximumsRead:true,maximums:Object.fromEntries(leads.map(r=>[r[3],2000])),yourPushes:[]},room=n=>auctionFrom({board:size(n),own,team:'0001',now:NOON,who});
  const ok=mostOn(room(19),'90020',who);assert.equal(ok.code,null);assert.equal(room(19).me.stand.available,300000-90000-15*2000);

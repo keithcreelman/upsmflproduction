@@ -1,6 +1,6 @@
 // What a team can still spend and which spots it still has to fill, under the Free Agent Auction rules. Plain arithmetic on a roster and a price list.
 // The answer is only as good as what goes in: any part that isn't known makes the answer unknown, never a number.
-import {AUCTION_RULES,LINEUP,LEADS_COUNT_TOWARD_LIMIT} from './rules.js';
+import {AUCTION_RULES,LINEUP} from './rules.js';
 import {POSITIONS} from '../format/index.js';
 const NONE=Object.freeze(Object.fromEntries(POSITIONS.map(p=>[p,0])));   // a count starts at nobody
 const over=(n,least)=>Math.max(0,n-least),short=(n,least)=>Math.max(0,least-n);
@@ -48,12 +48,12 @@ const usd=n=>'$'+n.toLocaleString('en-US');
  */
 export const overCap=stand=>stand&&stand.available!==null&&stand.available<0?{by:-stand.available,already:stand.spent>stand.limit}:null;
 /**
- * WAITING FOR THE COMMISSIONER'S RULING: does a player a team leads count as one of its players before he is won? This is the one place to put the answer: true or false.
+ * WAITING FOR THE COMMISSIONER'S RULING: does a player a team leads count as one of its players before he is won? This is the one place to put the answer: true or false. Anything else is no answer yet.
  * Until then each side of the question is taken the careful way. For the 35, everyone it leads counts, so it can't win its way past the limit. For the 27 and the lineup
  * nobody it leads counts, so the money for those spots stays kept back until he is won (the approved arithmetic, AV1).
  */
 export const LEADS_RULING=null;
-export const leadsCount=(ruling=LEADS_RULING)=>({limit:ruling??LEADS_COUNT_TOWARD_LIMIT,reserve:ruling??false});
+export const leadsCount=(ruling=LEADS_RULING)=>ruling===true||ruling===false?{limit:ruling,reserve:ruling}:{limit:true,reserve:false};
 /** How many players a team could end up with, for the 35. leads: it already leads this one. */
 export const couldEndWith=({size,withLeads},leads,ruling)=>(leadsCount(ruling).limit?withLeads:size)+(leads?0:1);
 /** The spots a team still has to fill, up to 27 players and a legal lineup: before it gets this player, and with him. */

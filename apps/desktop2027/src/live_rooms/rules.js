@@ -9,12 +9,6 @@ export const AUCTION_RULES=Object.freeze({
  faa:Object.freeze({id:'faa',name:'Free Agent Auction',clock:24*HOUR,increment:1000,opening:1000,nominations:2,rosterMost:AUCTION_LIMIT,rosterLeast:27,capLimit:300000,capFloor:260000,reserve:1000}),
  era:Object.freeze({id:'era',name:'Expired Rookie Auction',clock:36*HOUR,increment:1000,opening:1000,nominations:1,window:12*HOUR,windows:6})});
 /**
- * How many players a team could end up with, for the roster limit: everyone on its roster, everyone it leads or has a bid waiting on, and this one.
- * WAITING FOR THE COMMISSIONER'S RULING. Until then every player a team leads counts toward the 35. This is the one place that says so.
- */
-export const LEADS_COUNT_TOWARD_LIMIT=true;
-export const couldHave=({size,withLeads},leads)=>(LEADS_COUNT_TOWARD_LIMIT?withLeads:size)+(leads?0:1);
-/**
  * Cut, then bid again (ruled December 17 and 18, 2026): a team can't nominate or bid on a player it cut this offseason if he entered the offseason under contract,
  * whenever it cut him. Two exceptions: expired rookies, and expired veterans it tagged and then cut.
  */
