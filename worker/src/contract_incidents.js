@@ -10,7 +10,7 @@ import { RELEASE_QUIET_MS, RUNS_TABLE } from "./owner_extension.js";
 import { MYM_RUNS_TABLE } from "./owner_mym.js";
 
 export const TEAM_WAITING_PATH = "/api/contracts/unconfirmed";
-const SETTLED = "contract_settled:", MIN_REASON = 5, SENDING_MS = 120000, RUNS = { "owner-extension": RUNS_TABLE, "owner-mym": MYM_RUNS_TABLE };
+const SETTLED = "contract_settled:", MIN_REASON = 5, SENDING_MS = 120000, TRY_MS = 300000, RUNS = { "owner-extension": RUNS_TABLE, "owner-mym": MYM_RUNS_TABLE };
 const s = (v) => String(v == null ? "" : v).trim(), missing = (e) => /no such table/i.test(s(e && e.message));
 const KIND = { extension: "Extension", mym: "Mid-Year Multi", myac: "Multi-Year Contract", restructure: "Restructure", tag: "Tag", untag: "Untag" };
 const kindLabel = (k) => KIND[k] || "Contract change";
@@ -36,30 +36,34 @@ const ofLeague = (leagueId) => himself(`${PREFIX}${s(leagueId)}:`);
 const years = (n) => `${n} year${Number(n) === 1 ? "" : "s"} left`, inWords = (c) => (c ? [`$${Number(c.salary || 0).toLocaleString("en-US")}`, years(c.contractYear || 0), c.contractStatus, c.contractInfo].filter(Boolean).join(" · ") : "no contract on MFL's list");
 
 /**
- * One private message for each open incident of this player, however often it is asked for again. `send(text)` → how many got it. It never throws and changes
- * no outcome. One nobody got is tried again with the next request for him.
+ * One private message for each open incident, of this player or (no playerId) of the whole league, however often it is asked for again. `send(text)` → how
+ * many got it. It never throws and changes no outcome. A try is on file before it starts and the message only once somebody got it, so one that failed or
+ * never finished is tried again: with his next request, and every hour (scheduled(), index.js). At worst, a message comes twice.
  */
 export async function tellCommissioner(db, { leagueId, playerId }, now, send) {
-  try {
-    for (const row of await openRows(db, himself(playerPrefix(leagueId, playerId)))) {
-      const x = openOne(row, now), at = new Date(now).toISOString(); if (x.sending || x.told_at_utc) continue;
-      const mine = await db.prepare(`UPDATE ups_settings SET value = json_set(value, '$.told_at_utc', ?) WHERE key = ? AND ${NOT_KNOWN} AND json_extract(value, '$.told_at_utc') IS NULL`).bind(at, row.key).run();
-      if (Number(mine?.meta?.changes) !== 1) continue;
-      const got = await Promise.resolve().then(() => send([`⚠️ **Contract not confirmed: ${x.player_name || `player ${x.player_id}`}**`,
-        `${kindLabel(x.kind)} for ${x.team_name || `team ${x.franchise_id}`}, entered by the ${x.by === "owner" ? "owner" : "commissioner"} ${when(x.asked_at_utc)}. ${CAUSE[x.cause]}`,
-        `Asked: ${inWords(x.asked)}`, `Before: ${inWords(x.before)}`,
-        "No new contract goes in for him until you settle it: Commissioner Dashboard, Health tab. Trades, cuts, claims, taxi, IR and lineups work as usual."].join("\n"))).catch(() => 0);
-      if (!got) await db.prepare("UPDATE ups_settings SET value = json_remove(value, '$.told_at_utc') WHERE key = ? AND json_extract(value, '$.told_at_utc') = ?").bind(row.key, at).run();
-    }
+  const at = new Date(now).toISOString(), stale = new Date(now - TRY_MS).toISOString();
+  let rows; try { rows = await openRows(db, playerId ? himself(playerPrefix(leagueId, playerId)) : ofLeague(leagueId)); } catch (e) { return void console.warn("[contract-incident] the commissioner wasn't told:", s(e && e.message)); }
+  for (const row of rows) try {
+    const x = openOne(row, now); if (x.sending || x.told_at_utc) continue;
+    const mine = await db.prepare(`UPDATE ups_settings SET value = json_set(value, '$.telling_at_utc', ?) WHERE key = ? AND ${NOT_KNOWN} AND json_extract(value, '$.told_at_utc') IS NULL AND COALESCE(json_extract(value, '$.telling_at_utc'), '') < ?`).bind(at, row.key, stale).run();
+    if (Number(mine?.meta?.changes) !== 1) continue;
+    const got = await Promise.resolve().then(() => send([`⚠️ **Contract not confirmed: ${x.player_name || `player ${x.player_id}`}**`,
+      `${kindLabel(x.kind)} for ${x.team_name || `team ${x.franchise_id}`}, entered by the ${x.by === "owner" ? "owner" : "commissioner"} ${when(x.asked_at_utc)}. ${CAUSE[x.cause]}`,
+      `Asked: ${inWords(x.asked)}`, `Before: ${inWords(x.before)}`,
+      "No new contract goes in for him until you settle it: Commissioner Dashboard, Health tab. Trades, cuts, claims, taxi, IR and lineups work as usual."].join("\n"))).catch(() => 0);
+    await db.prepare(`UPDATE ups_settings SET value = ${got ? "json_set(json_remove(value, '$.telling_at_utc'), '$.told_at_utc', ?1)" : "json_remove(value, '$.telling_at_utc')"} WHERE key = ?2 AND json_extract(value, '$.telling_at_utc') = ?1`).bind(at, row.key).run();
   } catch (e) { console.warn("[contract-incident] the commissioner wasn't told:", s(e && e.message)); }
 }
+
+/** Of these players, the ones no new contract may go in for. Throws when that can't be read. */
+export const whoWaits = async (db, leagueId, ids) => { const open = new Set((await openRows(db, ofLeague(leagueId))).map((r) => r.key.split(":")[2])); return ids.filter((id) => open.has(s(id))); };
 
 /**
  * For one team's own contract page: which of its players have one waiting. No terms and nothing from MFL's answer. MFL is read only when there is one, so
  * that it is his team now that sees it (after a trade, the new one); if MFL can't be read, the team it was sent for.
  */
 export async function teamWaiting(db, { leagueId, franchiseId, live }, now) {
-  const open = (await openRows(db, ofLeague(leagueId))).map((r) => openOne(r, now)).filter((x) => !x.sending), seasons = {};
+  const seasons = {}, open = (await openRows(db, ofLeague(leagueId))).flatMap((r) => { try { return [openOne(r, now)]; } catch (_) { return []; } }).filter((x) => !x.sending);   // one that can't be read is on the commissioner's list
   for (const x of open) seasons[x.season] ||= await live(x.season).catch(() => ({ contracts: null, teams: null }));
   return open.filter((x) => { const on = nowOf(x, seasons[x.season]); return (on.team === undefined ? x.franchise_id : on.team) === franchiseId; }).map((x) => {
     const whose = x.by !== "owner" ? "the commissioner's" : x.franchise_id === franchiseId ? "your" : "his last team's", kind = kindLabel(x.kind);

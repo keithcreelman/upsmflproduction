@@ -243,7 +243,7 @@ test("a tag whose result isn't known: the page's step that takes the player off 
     W.env.UPS_MFL_DB.raw.prepare("UPDATE ups_settings SET updated_at = ? WHERE key LIKE 'contract_send:%'").run(new Date(Date.now() - 660000).toISOString()); t.notEqual((await off(W)).json.code, "contract_not_known", `${label}, eleven minutes later`);
   }
   const W = world(); W.env.UPS_MFL_DB.raw.exec("CREATE TABLE IF NOT EXISTS ups_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)"); W.env.UPS_MFL_DB.raw.prepare("INSERT INTO ups_settings VALUES ('contract_send:74598:15000:2026:x', 'not json', ?)").run(new Date().toISOString());
-  const u = await off(W); t.deepEqual([u.status, u.json.code, W.forms.length], [502, "contract_not_known", 0]);
+  const u = await off(W); t.deepEqual([u.status, u.json.code, W.forms.length], [409, "contract_not_known", 0]);
 });
 
 const back = quiet();

@@ -5,7 +5,7 @@ const KEY = `L=74598&APIKEY=${ADMIN_KEY}`;
 export const longAgo = (env, ms) => {
   const db = env.UPS_MFL_DB.raw, back = (iso) => new Date(Date.parse(iso) - ms).toISOString();
   for (const r of db.prepare("SELECT key, value, updated_at FROM ups_settings WHERE key LIKE 'contract_send:%'").all()) {
-    const v = JSON.parse(r.value); for (const k of ["sent_at_utc", "asked_at_utc", "answered_at_utc"]) if (v[k]) v[k] = back(v[k]);
+    let v; try { v = JSON.parse(r.value); } catch { continue; } for (const k of ["sent_at_utc", "asked_at_utc", "answered_at_utc"]) if (v[k]) v[k] = back(v[k]);
     db.prepare("UPDATE ups_settings SET value = ?, updated_at = ? WHERE key = ?").run(JSON.stringify(v), back(r.updated_at), r.key);
   }
 };

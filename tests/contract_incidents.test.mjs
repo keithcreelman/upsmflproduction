@@ -6,6 +6,7 @@ import vm from "node:vm";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 import { ADMIN_KEY, bindSelf, callWorker, makeMfl, makeWorkerEnv, newServer, quiet } from "./fixtures/worker_harness.mjs";
 import { applyMigrations } from "./fixtures/d1_sqlite.mjs";
+import { tellCommissioner } from "../worker/src/contract_incidents.js";
 import { longAgo, openContracts, sayOf } from "./fixtures/contract_settle.mjs";
 
 const wait = globalThis.setTimeout; globalThis.setTimeout = (fn, ms, ...a) => wait(fn, Math.min(Number(ms) || 0, 20), ...a);
@@ -103,10 +104,46 @@ test("the commissioner gets one private message for each, however often it is as
   const ok = world(); t.equal((await ok.enter(change())).status, 200); t.equal(ok.dms().length, 0, "nothing to tell"); ok.lose = async () => new Response("<error>Invalid salary</error>"); t.equal((await ok.enter(OTHER())).status, 409); t.equal(ok.dms().length, 0, "refused: known");
 });
 
+const worker = await newServer();
+const hourly = async (W, cron = "5 * * * *") => { const waits = []; await worker.scheduled({ cron, scheduledTime: Date.now() }, W.env, { waitUntil: (p) => waits.push(Promise.resolve(p).catch(() => {})), passThroughOnException() {} }); await Promise.all(waits); };
+const about = (W) => W.dms().filter((d) => /Contract not confirmed/.test(d.body.content)).length;
+test("a message that failed, never finished or was never started goes out with the hour, without anybody asking; one that got through isn't repeated", async () => {
+  const W = world(); W.discordDown = true; await lost(W); W.discordDown = false; longAgo(W.env, 48 * HOUR); await openContracts(W.env); t.equal(about(W), 0, "reading tells nobody"); await hourly(W, "*/5 * * * *"); t.equal(about(W), 0);
+  await hourly(W); t.equal(about(W), 1, "failed"); for (let i = 0; i < 3; i += 1) await hourly(W); await W.enter(OTHER()); t.equal(about(W), 1); t.equal(W.sent(), 1, "and MFL is sent nothing");
+  const still = world(); still.discordDown = true; await lost(still); await hourly(still); t.equal(about(still), 0); still.discordDown = false; await hourly(still); t.equal(about(still), 1, "down for the first hour too");
+  const S = world(); S.discordDown = true; await lost(S); S.discordDown = false; const db = S.env.UPS_MFL_DB, who = { leagueId: "74598", playerId: "15000" }; let tried = 0, now = Date.now();
+  tellCommissioner(db, who, now, () => { tried += 1; return new Promise(() => {}); }); await new Promise((r) => wait(r, 20)); t.equal(tried, 1, "never finished");
+  await tellCommissioner(db, who, now + 60000, () => (tried += 1)); t.equal(tried, 1, "it may still be on its way"); await tellCommissioner(db, { leagueId: "74598" }, now + HOUR, () => (tried += 1)); t.equal(tried, 2, "tried again"); await tellCommissioner(db, { leagueId: "74598" }, now + 2 * HOUR, () => (tried += 1)); t.equal(tried, 2);
+  const C = world(); C.lose = (go) => { C.env.UPS_MFL_DB.raw.exec("CREATE TRIGGER stuck BEFORE UPDATE ON ups_settings WHEN NEW.key LIKE 'contract_send:%' BEGIN SELECT RAISE(ABORT, 'full'); END"); throw new Error("lost"); }; await C.enter(change()); C.env.UPS_MFL_DB.raw.exec("DROP TRIGGER stuck");
+  await hourly(C); t.equal(about(C), 0, "it may still be on its way"); longAgo(C.env, HOUR); await hourly(C); t.equal(about(C), 1, "stopped before its answer was on file"); await hourly(C); t.equal(about(C), 1);
+  const ok = world(); await lost(ok); t.equal(about(ok), 1); await hourly(ok); t.equal(about(ok), 1, "told at once: not again"); longAgo(ok.env, QUIET); await sayOf(ok.env, await ok.one(), "not_landed"); await hourly(ok); t.equal(about(ok), 1, "settled"); t.equal(ok.mfl.st.discord.filter((d) => d.body?.recipient_id && d.body.recipient_id !== KEITH).length, 0, "nobody else");
+});
+
+test("the salary import: nothing is sent while a player in it has one waiting, or when that can't be read; others go through", async () => {
+  const row = (id) => ({ player_id: id, salary: "5000", contractStatus: "Vet-FAA", contractYear: "1", contractInfo: "CL 1|TCV 5K|AAV 5K" }), go = (W, ids, more) => callWorker(W.env, "POST", `/admin/import-salaries?${KEY}`, { body: { season: "2026", league_id: "74598", rows: ids.map(row), ...more } });
+  const W = world(); await lost(W); const no = await go(W, ["14056", "15000"]); t.deepEqual([no.status, no.json.error, no.json.player_ids, W.sent()], [409, "contract_not_settled", ["15000"], 1]); await go(W, ["14056"]); t.equal(W.sent(), 2, "another player");
+  longAgo(W.env, 5 * HOUR); t.equal((await go(W, ["15000"])).status, 409); t.equal((await go(W, ["15000"], { dry_run: true })).status, 200, "a dry run sends nothing"); await sayOf(W.env, await W.one(), "not_landed"); await go(W, ["15000"]); t.equal(W.sent(), 3, "settled");
+  const B = world(); B.env.UPS_MFL_DB.raw.exec("DROP TABLE ups_settings; CREATE TABLE ups_settings (key TEXT PRIMARY KEY)"); t.equal((await go(B, ["15000"])).status, 503); t.equal(B.sent(), 0);
+});
+
+test("MFL's list is behind its own answer: the contract is confirmed on another look, sent once, and nobody is told", async () => {
+  for (const reads of [1, 2]) {
+    const W = world(); let old = null, left = 0; W.lose = async (go) => { old = JSON.parse(JSON.stringify(W.mfl.st.salaries)); left = reads; return go(); };
+    const inner = globalThis.fetch; globalThis.fetch = async (u, i) => { if (left && /\/export\?/.test(String(u)) && /TYPE=salaries/.test(String(u))) { left -= 1; return new Response(JSON.stringify({ salaries: { leagueUnit: { player: old } } })); } return inner(u, i); };
+    const r = await W.enter(change()); t.equal(r.status, 200, r.text.slice(0, 300)); t.equal(W.sent(), 1); t.equal(about(W), 0); t.equal((await openContracts(W.env)).json.items.length, 0);
+  }
+});
+
+test("a tag's ten minutes hold the tag page only, not a trade's own drop step", async () => {
+  const W = world(); await lost(W); const un = (more) => callWorker(W.env, "POST", `/roster-workbench/action?${KEY}`, { body: { action: "unload_player", league_id: "74598", season: "2026", franchise_id: "0003", player_id: "15000", ...more } });
+  t.equal((await un()).json.code, "contract_not_known"); t.doesNotMatch((await un({ trade_drop: 1 })).text, /contract_not_known/);
+});
+
 test("what can't be put on file or read isn't sent", async () => {
   const W = world(); W.env.UPS_MFL_DB.raw.exec("CREATE TRIGGER full BEFORE INSERT ON ups_settings WHEN NEW.key LIKE 'contract_send:%' BEGIN SELECT RAISE(ABORT, 'full'); END"); const r = await W.enter(change()); t.equal(r.status, 502); t.match(r.json.reason, /nothing was changed/); t.equal(W.sent(), 0);
   const B = world(); B.env.UPS_MFL_DB.raw.prepare("INSERT INTO ups_settings (key, value, updated_at) VALUES ('contract_send:74598:15000:2026:x', 'not json', ?)").run(new Date().toISOString()); const b = await B.enter(change()); t.equal(b.status, 502, b.text.slice(0, 200)); t.equal(B.sent(), 0);
   const l = await openContracts(B.env); t.deepEqual([l.json.ok, l.json.errors], [false, ["contracts"]], "the list says so");
+  B.lose = "before"; t.equal((await B.enter(change({ player_id: "14056" }))).status, 502); longAgo(B.env, 0); const rest = await openContracts(B.env); t.deepEqual([rest.json.items.map((i) => i.player_id), rest.json.errors], [["14056"], ["contracts"]], "the others are still listed"); B.env.UPS_MFL_DB.raw.prepare("UPDATE ups_settings SET value = json_set(value, '$.sent_at_utc', ?) WHERE key LIKE 'contract_send:74598:14056:%'").run(new Date(Date.now() - QUIET).toISOString()); t.equal((await sayOf(B.env, (await openContracts(B.env)).json.items[0], "not_landed")).status, 200, "and can be settled");
   const S = world(); S.lose = (go) => { S.env.UPS_MFL_DB.raw.exec("CREATE TRIGGER stuck BEFORE UPDATE ON ups_settings WHEN NEW.key LIKE 'contract_send:%' BEGIN SELECT RAISE(ABORT, 'full'); END"); throw new Error("lost"); }; t.equal((await S.enter(change())).status, 502); S.env.UPS_MFL_DB.raw.exec("DROP TRIGGER stuck");
   t.equal((await S.enter(OTHER())).status, 409, "its answer couldn't be kept either: still held"); longAgo(S.env, 3 * HOUR); const x = await S.one(); t.match(x.cause, /stopped before MFL's answer was on file/); t.equal(x.asked.salary, "20000"); t.equal((await S.enter(OTHER())).status, 409); t.equal(S.sent(), 0); t.equal(S.dms().length, 1);
 });

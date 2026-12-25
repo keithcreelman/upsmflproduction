@@ -57,7 +57,7 @@ import { buildLeagueEvents, contractLadderStage } from "./league_events_ladder.j
 import { mflTradeLock, tradeEventWeeks, parseMflIcsStarts } from "./trade_deadline.js";
 import { runFaNightlyJob } from "./auction_nudge.js";
 import { aboutSend, causeOf, claimSend, dropClaim, earlierAnswer, isWaiting, keepAnswer, lastSendUnclear, meanwhile, NO_CHANGE, requestKey, sameContract, sameTerms, sendOutcome, whatCameBack } from "./contract_send_once.js";
-import { TEAM_WAITING_PATH, readContractIncidents, resolveContractIncident, teamWaiting, tellCommissioner } from "./contract_incidents.js";
+import { TEAM_WAITING_PATH, readContractIncidents, resolveContractIncident, teamWaiting, tellCommissioner, whoWaits } from "./contract_incidents.js";
 import { commishVerdictOverride } from "./discord_rule_proposal.js";
 import {
   findOwnershipViolations as sentinelFindViolations,
@@ -88,7 +88,7 @@ import { waivedSettlement } from "./waived_settlements.js";
 import { readUnresolvedCharges } from "./unresolved_charges.js";
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
-import { OWNER_EXT_PATHS, classifyImportAnswer, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
+import { OWNER_EXT_PATHS, READBACK_WAITS_MS, classifyImportAnswer, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { OWNER_USAGE_PATH, ownerUsage } from "./owner_usage.js";
 import { isReadPath, readOnlyEnv, readResponse, handleDesktopRead } from "./desktop_reads.js";
 import { runReadOnly, inReadOnlyRequest } from "./read_only_request.js";
@@ -7864,6 +7864,10 @@ const upsWorker = {
       })());
     }
 
+    // ── Contracts awaiting confirmation (hourly) ───────────────────────────
+    // The commissioner's one private message about each (contract_incidents.js), when it hasn't reached him yet. One search of this league's own rows.
+    if (isHourlyCron && env.UPS_MFL_DB) ctx.waitUntil(tellCommissioner(env.UPS_MFL_DB, { leagueId: homeLeagueId(env) }, Date.now(), (said) => dmCommish(env, said)));
+
     // Job isolation by cron expression. Each cron does ONE thing so that
     // one expensive sweep (e.g. Anthropic impact analysis) can't starve
     // the others for CPU. See wrangler.toml triggers comment.
@@ -9215,7 +9219,7 @@ const upsWorker = {
     let named = null;
     try { if (isRosterWrite(request.method, new URL(request.url).pathname)) named = await namedTargets(request, new URL(request.url)); } catch (_) { named = null; }
     const work = upsWorker.handleFetch(request, env, ctx);
-    if (request.method === "POST" && CONTRACT_SENDS.has(new URL(request.url).pathname) && ctx && ctx.waitUntil) ctx.waitUntil(work.catch(() => {}));   // a page that closes doesn't stop a contract halfway
+    if (request.method === "POST" && CONTRACT_SENDS.has(new URL(request.url).pathname) && ctx && ctx.waitUntil) ctx.waitUntil(work.catch(() => {}));   // it finishes when the page closes
     const res = await work;
     try {
       await purgeAfterWrite(request, env, Date.now(), typeof caches !== "undefined" ? caches.default : null, named);
@@ -50525,6 +50529,10 @@ const mflToSleeper = {};
           });
         }
 
+        let waiting;   // players whose last contract is still to be settled: nothing is sent, for anybody in the request
+        try { waiting = await whoWaits(env.UPS_MFL_DB, leagueId, valid.map((r) => r.id)); } catch (_) { return jsonOut(503, { ok: false, error: "store_unavailable", message: "Couldn't check whether a contract is waiting to be settled, so nothing was sent." }); }
+        if (waiting.length) return jsonOut(409, { ok: false, error: "contract_not_settled", player_ids: waiting, message: "Nothing was sent. Settle these players' contracts in the Commissioner Dashboard first, or leave them out." });
+
         // Verify admin
         const adminState = await getLeagueAdminState(leagueId, targetSeason);
         if (!adminState.ok || !adminState.isAdmin) {
@@ -60342,7 +60350,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           });
         }
 
-        if (action === "unload_player") {
+        if (action === "unload_player" && !body.trade_drop) {   // a trade's own drop step goes on as before
           const stays = (http, code, error) => jsonOut(http, { ok: false, code, error, player_id: playerId, franchise_id: franchiseId });
           try {
             if (await lastSendUnclear(env.UPS_MFL_DB, { leagueId, season, playerId }, Date.now())) return stays(409, "contract_not_known", "This player's contract was just sent to MFL and it isn't known whether it changed, so he stays on the roster. Check his contract on MFL, then try again in ten minutes.");
@@ -63382,7 +63390,14 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             !lowered.includes("not authorized");
 
           await new Promise((r) => setTimeout(r, 250));
-          const verifyAfter = await readPlayer(Date.now());
+          let verifyAfter = await readPlayer(Date.now());
+          const refusedIt = classifyImportAnswer({ threw: !res, status: res ? res.status : 0, text: bodyText }) === "refused";
+          // MFL's list can be behind its own answer: look again before calling it unconfirmed, as an owner's own request does.
+          if (!refusedIt) for (const ms of READBACK_WAITS_MS) {
+            if (verifyAfter && !sameContract(verifyAfter, preCheck)) break;
+            await new Promise((r) => setTimeout(r, ms));
+            verifyAfter = (await readPlayer(Date.now())) || verifyAfter;
+          }
           const moved = (...fields) => !!preCheck && !!verifyAfter && fields.some((k) => String(preCheck[k] || "") !== String(verifyAfter[k] || ""));
           const termsChanged = moved("contractYear", "contractInfo", "contractStatus"), changed = termsChanged || moved("salary");
           if (verifyAfter !== null) verifyAvailable = true;
@@ -63404,7 +63419,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           if (changed) { anyChanged = true; notAnnounced = !termsChanged; }
 
           // Another status is tried only when MFL refused this one: not over a write that may have landed.
-          if (changed || verifyAfter === null || classifyImportAnswer({ threw: !res, status: res ? res.status : 0, text: bodyText }) !== "refused") break;
+          if (changed || verifyAfter === null || !refusedIt) break;
         }
 
         // Tag / untag audit log — write directly to D1 ups_tag_submissions

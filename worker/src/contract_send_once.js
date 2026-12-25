@@ -7,7 +7,6 @@
 // Whatever a request carries, a player's contract is sent once at a time. While a send's result isn't known, no other contract is sent for him, however long
 // it takes: the same terms are told they were already sent, other terms are told what they wait for. The commissioner settles it (contract_incidents.js), and
 // what was asked is kept with it. When MFL refused it or it landed, a person who enters it again sends it again. Nothing here sends anything by itself.
-// This is about contract submissions only: his trades, cuts, claims, taxi, IR and lineups never look here.
 //
 // An owner's own extension and Mid-Year Multi take the same place in line (ownerClaim), so an owner and the commissioner can't both send for one player.
 import { classifyImportAnswer } from "./owner_extension.js";
@@ -48,7 +47,8 @@ const asked = (words, v) => (when(v && v.asked_at_utc) ? `${words} It was first 
 const saying = (http, reason, code) => ({ http, body: { ok: false, status: http === 502 ? "verify_unavailable" : "validation_fail", error: reason, reason, code, details: { reason, code } } });
 const noTable = (e) => /no such table/i.test(s(e && e.message));
 // A row is a send, or (held) a request that was turned away. A send's result isn't known while it has no answer or its answer was a 502; settling it gives it one.
-export const NOT_KNOWN = "(json_extract(value, '$.held') IS NULL AND COALESCE(json_extract(value, '$.http'), 502) = 502)", OF_HIM = "key >= ? AND key < ?";
+// One that can't be read counts as not known.
+export const NOT_KNOWN = "(CASE WHEN json_valid(value) THEN json_extract(value, '$.held') IS NULL AND COALESCE(json_extract(value, '$.http'), 502) = 502 ELSE 1 END)", OF_HIM = "key >= ? AND key < ?";
 export const himself = (player) => [player, `${player.slice(0, -1)};`];
 const ago = (now, ms) => new Date(now - ms).toISOString();
 // What stands in a request's way: a send whose result isn't known, or any send made or answered after this request began to look at his contract.
@@ -61,7 +61,7 @@ async function turnedAway(db, req, now) {
   if (!row) return null;
   const v = JSON.parse(row.value), known = v.http && v.http !== 502, same = v.terms === req.terms;
   const answer = known ? (same ? { http: v.http, body: v.body } : saying(409, MEANWHILE, "contract_changed_meanwhile")) : same ? saying(502, asked(UNKNOWN, v), "already_sent") : saying(409, asked(OTHER, v).replace("It was first asked", "The other change was first asked"), "another_change_sent");
-  if (row.key !== req.key) await db.prepare(`INSERT INTO ups_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at WHERE NOT ${NOT_KNOWN.replaceAll("(value,", "(ups_settings.value,")}`)
+  if (row.key !== req.key) await db.prepare(`INSERT INTO ups_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at WHERE NOT ${NOT_KNOWN.replaceAll("(value", "(ups_settings.value")}`)
     .bind(req.key, JSON.stringify({ held: 1, ...answer, answered_at_utc: new Date(now).toISOString() }), new Date(now).toISOString()).run();
   return answer;
 }
