@@ -3,7 +3,7 @@ import {h} from '../../lib/dom.js';
 import {snapshotDateLabel} from '../../format/index.js';
 // The words are always there. The border is the second cue: solid is a fact, dashed is not settled, dotted is a different kind of thing.
 const MARKS=Object.freeze({official:['is-official','Official'],calculated:['is-calculated','Calculated'],simulated:['is-simulated','Simulated'],projected:['is-projected','Projected'],provisional:['is-provisional','Provisional'],notSet:['is-provisional','Not set'],
- editorial:['is-other','Editorial'],redraft:['is-other','Redraft auction'],old:['is-other','Past forecast'],explanation:['is-calculated','Explanation'],example:['is-calculated','Example'],rule:['is-official','Official rule'],earlier:['is-other','Earlier version'],changed:['is-provisional','What changed'],record:['is-other','Decision record'],none:['is-other','Not available']});
+ editorial:['is-other','Editorial'],redraft:['is-other','Redraft auction'],old:['is-other','Past forecast'],explanation:['is-calculated','Explanation'],example:['is-calculated','Example'],rule:['is-official','Official rule'],earlier:['is-other','Earlier version'],changed:['is-provisional','What changed'],record:['is-other','Decision record'],proposed:['is-simulated','Proposed amendments'],none:['is-other','Not available']});
 export const Mark=(kind,text)=>{const m=MARKS[kind];if(!m)throw Error('Unknown label '+kind);return h('span',{class:'lk '+m[0]},text??m[1]);};
 /** Ruled({caption, head, rows, className}): a table of words on the page itself. head: [label | {label, sub, num}]; rows: {cells: [node | {span, node, num, head}], cls} */
 export function Ruled({caption,head,rows,className,numeric=[]}){

@@ -2,7 +2,6 @@
 // Every rule line comes from src/data/rulebook.js, which is copied from the league rules. No rule is written or reworded here.
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
-import {Button} from '../controls/controls.js';
 import {PageHead,SectionTabs,sectionHref} from '../kit/kit.js';
 import {Note} from '../../screens/shared.js';
 import {RULEBOOK} from '../../data/rulebook.js';
@@ -10,10 +9,17 @@ import {LEAGUE as LOCAL_STANDINGS} from '../../data/league_now.js';
 import {EVENT_NAMES,whenLabel} from '../standings/calendar_verified.js';
 import {snapshotDateLabel,plural} from '../../format/index.js';
 import {Propose,Guides,Messages,OnMfl} from './help_more.js';
+import {Mark} from '../league/parts.js';
+import {Moved,Glossary} from './moved.js';
+import {OFFICIAL} from '../../data/official_rules.js';
+import {AllRules,Excerpt,RulePage,TOPIC_USED,PLACES,citedBy,changedLabel,changesHref,ruleAt,ruleHref,rulesHref,searchOfficial} from './official.js';
+export {MOVED} from './moved.js';
 
 export const HELP_TABS=Object.freeze(['Rulebook','Proposals and changes','How-to guides','Where did everything go?','Messages and polls','Classic MFL','Glossary']);
 const AREA='rules-help';
 export const topicHref=id=>'#/'+AREA+'/'+id;
+/** "Tagging a Player" -> "Tagging a player", as the approved pages write it. */
+export const sentence=t=>t.split(' ').map((w,i)=>i&&/^[A-Z][a-z]/.test(w)?w.toLowerCase():w).join(' ');
 const words=v=>typeof v==='string'?v:Array.isArray(v)?v.map(words).join(' '):v&&typeof v==='object'?Object.values(v).map(words).join(' '):'';
 const TEXT=new Map(RULEBOOK.topics.map(t=>[t.id,words([t.title,t.summary,t.today,t.numbers,t.table,t.timeline,t.examples,t.gotchas,t.rules]).toLowerCase()]));
 /** Topics holding every word typed, best title match first, with the line that matched. */
@@ -28,43 +34,60 @@ export function searchRules(query,book=RULEBOOK){
 }
 const leagueDate=key=>{const c=LOCAL_STANDINGS?.calendar,r=c?.rows.find(r=>r.key===key&&r.season===LOCAL_STANDINGS.season);return r?.start?whenLabel(r):null;};
 const list=lines=>h('ul',{class:'ut-lines'},lines.map(x=>h('li',null,x)));
-const BLOCKS={
- today:t=>['The rule today',t.today.map(x=>h('p',null,x))],
- numbers:t=>[null,h('dl',{class:'ut-numbers'},t.numbers.map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v))))],
- table:t=>[t.table.caption,DataTable({caption:t.table.caption,tableClass:'dt-text ut-table',rows:t.table.rows.map(cells=>({cells})),columns:t.table.head.map((label,i)=>({key:'c'+i,label:label||h('span',{class:'sr-only'},'Item'),id0:i===0,render:r=>r.cells[i]}))})],
- timeline:t=>['The league year',h('ol',{class:'ut-timeline'},t.timeline.map(e=>h('li',null,h('b',{class:'ut-when'},e.when??leagueDate('tradeDeadline')??'See the league calendar'),h('div',null,h('b',null,e.what),e.detail?h('p',null,e.detail):null))))],
- examples:t=>['Worked examples',t.examples.map(e=>h('div',{class:'ut-example'},h('h4',null,e.title),h('ol',null,e.lines.map(x=>h('li',null,x)))))],
- gotchas:t=>['Details that matter',list(t.gotchas)],
- era_notes:t=>t.history.length?['How it has changed',list(t.history)]:null,
+/** The plain-language part of a topic, in the order the rulebook gives. The numbers go on top, and examples and earlier versions have their own cards. */
+const EXPLAIN={
+ today:t=>list(t.today),
+ table:t=>[h('h4',null,t.table.caption),DataTable({caption:t.table.caption,tableClass:'dt-text ut-table',rows:t.table.rows.map(cells=>({cells})),columns:t.table.head.map((label,i)=>({key:'c'+i,label:label||h('span',{class:'sr-only'},'Item'),id0:i===0,render:r=>r.cells[i]}))})],
+ timeline:t=>[h('h4',null,'The league year'),h('ol',{class:'ut-timeline'},t.timeline.map(e=>h('li',null,h('b',{class:'ut-when'},e.when??leagueDate('tradeDeadline')??'See the league calendar'),h('div',null,h('b',null,e.what),e.detail?h('p',null,e.detail):null))))],
+ gotchas:t=>[h('h4',null,'Details that matter'),list(t.gotchas)],
 };
+const Block=(cls,mark,title,note,...body)=>h('section',{class:'ru-card '+cls},h('div',{class:'ru-h'},mark,title?h('h3',null,title):null,note?h('span',{class:'muted'},note):null),body);
+const MONTH=/\b(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4}\b/;
+const decisionsFor=t=>{const names=citedBy(t.id).map(r=>r.title);return RULEBOOK.changes.filter(c=>c.affects.some(a=>names.includes(a)));};
+const outcome=c=>h('span',{class:'state '+(c.result==='Rejected'?'error':'confirmed')},c.result+(c.vote?' '+c.vote:''));
 function article(t,heading){
- heading.textContent=t.title;
- const deadline=t.calendarDates?leagueDate('tradeDeadline'):null;
- return h('article',{class:'ut-rule'},heading,h('p',{class:'ut-summary'},t.summary),
-  deadline?h('p',{class:'ut-date'},h('b',null,EVENT_NAMES.tradeDeadline+' this season: '),deadline,' · ',h('a',{class:'ulink',href:'#/calendar'},'League calendar')):null,
-  t.order.map(b=>BLOCKS[b](t)).filter(Boolean).map(([title,body])=>h('section',null,title?h('h3',null,title):null,body)),
-  t.leftOut?Note(plural(t.leftOut,'line')+' of this topic '+(t.leftOut===1?'isn’t':'aren’t')+' shown because a later ruling changed '+(t.leftOut===1?'it':'them')+' or the wording needs a fix. Ask the commissioner if you need that part.'):null);
+ heading.textContent=sentence(t.title);
+ const deadline=t.calendarDates?leagueDate('tradeDeadline'):null,decided=decisionsFor(t),group=RULEBOOK.groups.find(g=>g.id===t.group);
+ return h('article',{class:'ut-rule ru-page'},h('p',{class:'ru-crumb'},h('span',{class:'muted'},sentence(group.title)),' › ',h('b',null,sentence(t.title))),heading,h('p',{class:'ut-summary'},t.summary),
+  t.numbers.length?h('dl',{class:'ut-numbers ru-numbers'},t.numbers.map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v)))):null,
+  Excerpt(t.id),
+  Block('is-explained',Mark('explanation'),'What this means for you','Plain-language guidance; the official rule governs',
+   deadline?h('p',{class:'ut-date'},h('b',null,EVENT_NAMES.tradeDeadline+' this season: '),deadline,' · ',h('a',{class:'ulink',href:'#/calendar'},'League calendar')):null,
+   t.order.filter(b=>EXPLAIN[b]&&(b!=='gotchas'||t.gotchas.length)).map(b=>EXPLAIN[b](t)),
+   t.leftOut?Note(plural(t.leftOut,'line')+' of this topic '+(t.leftOut===1?'isn’t':'aren’t')+' shown because a later ruling changed '+(t.leftOut===1?'it':'them')+' or the wording needs a fix. Ask the commissioner if you need that part.'):null),
+  t.examples.map(e=>Block('is-explained',Mark('example','Worked example'),e.title,null,list(e.lines))),
+  t.history.length?Block('is-earlier',Mark('earlier'),'Earlier versions of this rule',null,h('ul',{class:'ut-lines'},t.history.map(x=>h('li',null,x+'.',MONTH.test(x)?null:h('span',{class:'muted'},' Exact date not recorded.'))))):null,
+  decided.length?Block('is-changed',Mark('changed'),'Decisions behind it','From the league’s decision records',h('ul',{class:'ut-lines'},decided.map(c=>h('li',null,h('b',null,snapshotDateLabel(c.date)+': '),h('a',{class:'ulink',href:changesHref},c.title),' ',outcome(c))))):null,
+  Block('is-proposed',Mark('proposed'),'Open votes aren’t connected here',null,h('p',{class:'muted'},'Proposals are listed under ',h('a',{class:'ulink',href:sectionHref(AREA,'Proposals and changes')},'Proposals and changes'),' and never shown here as a rule.')));
 }
+const ASKED={lineups:'Why can’t I start him?',taxi:'Why can’t I move him?',acquiring:'Why can’t I add him?',cutting:'Why can’t I cut him?',trades:'Why can’t I trade him?','extending-restructuring':'Why can’t I extend him?',tags:'Why can’t I tag him?'};
+const count=()=>'Rulebook '+RULEBOOK.version+' · '+OFFICIAL.rules.length+' numbered rules and '+RULEBOOK.topics.length+' topics · the same rulebook as the phone app. Dates appear only where the rulebook records them.';
+const Questions=()=>h('section',{class:'hp'},h('h3',null,'Common questions'),h('ul',{class:'ut-plain ru-links'},RULEBOOK.questions.map(q=>h('li',null,h('a',{class:'ulink',href:topicHref(q.topic)},q.q)))),h('p',{class:'muted cap'},count()));
 function aside(t){
- const asked=RULEBOOK.questions.filter(q=>q.topic!==t.id);
- return h('aside',{class:'ut-context','aria-label':'About this topic'},
-  t.rules.length?[h('h3',null,'League rules behind this'),h('ul',{class:'ut-plain'},t.rules.map(r=>h('li',null,r)))]:null,
-  h('h3',null,'Common questions'),h('ul',{class:'ut-plain'},asked.map(q=>h('li',null,h('a',{class:'ulink',href:topicHref(q.topic)},q.q)))),
-  h('p',{class:'muted cap'},'Rulebook '+RULEBOOK.version+' · text from '+snapshotDateLabel(RULEBOOK.textDate)));
+ const cited=citedBy(t.id),place=TOPIC_USED[t.id];
+ return h('aside',{class:'ut-context ru-side','aria-label':'About this topic'},
+  h('section',{class:'hp'},h('h3',null,'Rules cited'),cited.length?h('ul',{class:'ru-cited'},cited.map(r=>h('li',null,h('b',null,r.id),h('span',null,h('a',{class:'ulink',href:ruleHref(r.at)},r.title),h('small',null,'Section '+r.section)),h('small',null,changedLabel(r))))):h('p',{class:'muted'},'The rulebook cites none for this topic.')),
+  h('section',{class:'hp'},h('h3',null,'Where it’s used'),h('p',{class:'muted'},PLACES[place][0]),h('a',{class:'ubtn sm',href:PLACES[place][1]},'Open '+PLACES[place][0].split(' › ').at(-1))),
+  ASKED[t.id]?h('section',{class:'hp'},h('h3',null,ASKED[t.id]),h('p',{class:'muted'},'When the league turns a move down, its reason shows beside the move in the league’s own words. Moves aren’t sent from this site yet, so there’s none to show.')):null,
+  Questions());
 }
 let query='',openByLink=false;
-function Rulebook(topic){
- const heading=h('h2',{id:'help-heading',tabindex:'-1'}),rail=h('div',{class:'ut-topics'}),status=h('p',{role:'status',class:'muted cap'});
- const link=(t,line)=>h('a',{class:'ut-topic',href:topicHref(t.id),'aria-current':t===topic?'page':null,on:{click:()=>{openByLink=true;}}},h('b',null,t.title),line?h('small',null,line):null);
+/** page: 'all' (every rule), 'rule' (one of them), 'changes' (what was decided), or null for a topic. */
+function Rulebook({topic,page,rule}){
+ const heading=h('h2',{id:'help-heading',tabindex:'-1'}),rail=h('div',{class:'ut-topics'}),status=h('p',{role:'status',class:'muted cap'}),byLink={click:()=>{openByLink=true;}};
+ const link=(text,href,here,line)=>h('a',{class:'ut-topic',href,'aria-current':here?'page':null,on:byLink},h('b',null,text),line?h('small',null,line):null),topicLink=(t,line)=>link(sentence(t.title),topicHref(t.id),!page&&t===topic,line);
  function draw(){
-  const found=searchRules(query),searching=Boolean(query.trim());
-  status.textContent=searching?found.length?plural(found.length,'topic')+' found':'No topic has those words.':'';
-  rail.replaceChildren(...(searching?found.map(f=>link(f.topic,f.line)):RULEBOOK.groups.map(g=>h('section',null,h('h2',null,g.title),RULEBOOK.topics.filter(t=>t.group===g.id).map(t=>link(t))))));
+  const found=searchRules(query),searching=Boolean(query.trim()),rules=searching?searchOfficial(query):[];
+  status.textContent=searching?found.length||rules.length?[found.length?plural(found.length,'topic'):null,rules.length?plural(rules.length,'rule'):null].filter(Boolean).join(' and ')+' found':'No topic or rule has those words.':'';
+  rail.replaceChildren(...(searching?[found.length?h('section',null,h('h2',null,'Topics'),found.map(f=>topicLink(f.topic,f.line))):null,rules.length?h('section',null,h('h2',null,'Rules'),rules.map(f=>link(f.rule.id+' · '+f.rule.title,ruleHref(f.rule.at),f.rule===rule,f.line??'Section '+f.rule.section))):null].filter(Boolean):
+   [...RULEBOOK.groups.map(g=>h('section',null,h('h2',null,sentence(g.title)),RULEBOOK.topics.filter(t=>t.group===g.id).map(t=>topicLink(t)))),h('section',null,h('h2',null,'Also'),link('All '+OFFICIAL.rules.length+' rules by section',rulesHref,page==='all'||page==='rule'),link('Recent changes',changesHref,page==='changes'))]));
  }
  const input=h('input',{id:'rules-search',type:'search',class:'field',value:query,on:{input:e=>{query=e.target.value;draw();}}});
  draw();
  if(openByLink){openByLink=false;queueMicrotask(()=>heading.focus({preventScroll:true}));}
- return h('div',{class:'ut-split ut-rule-layout'},h('nav',{class:'ut-rail','aria-label':'Rule topics'},h('label',{class:'fo-field',for:'rules-search'},'Search the rules',input),status,rail),article(topic,heading),aside(topic));
+ return h('div',{class:'ut-split ut-rule-layout ru-layout'+(page==='all'?' is-wide':'')},h('nav',{class:'ut-rail','aria-label':'Rule topics'},h('label',{class:'fo-field',for:'rules-search'},'Search the rules',input),status,rail),
+  page==='all'?AllRules(heading):page==='rule'?RulePage(rule,heading,topicHref,sentence):page==='changes'?h('article',{class:'ut-rule ru-page'},(heading.textContent='Recent changes',heading),h('p',{class:'ut-summary'},'What the league has decided, newest first.'),Decided()):article(topic,heading),
+  page==='all'?null:page?h('aside',{class:'ut-context ru-side','aria-label':'About the rulebook'},Questions()):aside(topic));
 }
 const BODY={h:x=>h('h4',null,x),p:x=>h('p',null,x)};
 /** Proposal text, with runs of points gathered into one list. */
@@ -74,33 +97,25 @@ function proposal(text){
   if(out.at(-1)?.tagName!=='UL')out.push(h('ul',{class:'ut-lines'}));out.at(-1).append(h('li',null,x));}
  return out;
 }
-const Changes=()=>h('div',{class:'ut-changes'},h('h2',{id:'help-heading',tabindex:'-1'},'Proposals and changes'),Propose(),h('h3',null,'Decided so far'),
- h('ol',{class:'ut-change-list'},RULEBOOK.changes.map(c=>h('li',null,
-  h('div',{class:'ut-change-when'},h('b',null,snapshotDateLabel(c.date)),h('span',{class:'state '+(c.result==='Rejected'?'error':'confirmed')},c.result+(c.vote?' '+c.vote:''))),
-  h('div',null,h('h3',null,c.title),c.affects.length?h('p',{class:'muted cap'},'Affects: '+c.affects.join(', ')):null,c.text.length?h('details',null,h('summary',null,'What was proposed'),proposal(c.text)):null)))),
- Note('Changes recorded since '+snapshotDateLabel(RULEBOOK.changes.at(-1).date)+'.'));
-/** [old tool, where it is now, address]. Only places that exist in this version. */
-export const MOVED=Object.freeze([
- ['Roster Workbench','Front Office › Roster & Contracts',sectionHref('front-office','Roster & Contracts')],['Contract actions and cap planning','Front Office › Cap Plan',sectionHref('front-office','Cap Plan')],
- ['Draft picks you hold','Front Office › Draft Picks',sectionHref('front-office','Draft Picks')],['Trade War Room','Market › Trade war room',sectionHref('market','Trade war room')],
- ['Free agents and blind bids','Market › Free agents',sectionHref('market','Free agents')],['Auction research','Auctions › Prepare',sectionHref('auctions','Prepare')],['Auction results','Auctions › League results',sectionHref('auctions','League results')],
- ['Rookie draft results','Rookie Draft › Results',sectionHref('rookie-draft','Results')],['Player research','Players','#/players'],['Stats leaderboards','Statistics','#/statistics'],['Matchups and lineup','Game Day','#/game-day'],
- ['Standings and playoff picture','League › Standings',sectionHref('league','Standings')],['Transaction reports','League › Transactions',sectionHref('league','Transactions')],['Weekly articles and previews','UPS Center','#/ups-center'],['Message board and polls','Rules & Help › Messages and polls',sectionHref(AREA,'Messages and polls')],['Champions and past seasons','League › History',sectionHref('league','History')],['Rulebook','Rules & Help › Rulebook',sectionHref(AREA,'Rulebook')]]);
-const Moved=actions=>[h('h2',{id:'help-heading',tabindex:'-1'},'Where did everything go?'),
- DataTable({caption:'Old tools and where they are now',tableClass:'dt-text ut-table',rows:MOVED.map(([old,now,href])=>({old,now,href})),columns:[{key:'old',label:'You used to use',id0:true},{key:'now',label:'It’s here now',render:r=>h('a',{class:'ulink',href:r.href},r.now)}]}),
- h('p',null,'Press / on any page to search for a player or a page. To see the site as another team does, use the team menu at the top right.'),Button({label:'Can’t find something? Report it',onClick:e=>actions.reportIssue(e.currentTarget)})];
-const GLOSSARY=Object.freeze([['AAV','Average annual value: the contract’s total divided by its years.'],['TCV','Total contract value.'],['MYM','Mid-Year Multi.'],['WW','Waiver wire.'],['FCFS','First come, first served.'],['ERA','Expired Rookie Auction.'],['IR','Injured reserve.'],
- ['IDP','Individual defensive players: linemen, linebackers and defensive backs.'],['PPG','Points per game: points divided by weeks with a score.'],['All-Play','Each week’s score compared with every other team’s, not only your opponent’s.'],['Weekly finish','Where a player’s score ranked at the position that week.'],
- ['Projected','Worked out from what is signed today. It will change.'],['Not available','The number isn’t known. It never means zero.'],['Not confirmed','A move was sent but MFL hasn’t shown it yet. Check before you try again.']]);
-const Glossary=()=>[h('h2',{id:'help-heading',tabindex:'-1'},'Glossary'),h('dl',{class:'ut-glossary'},GLOSSARY.map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v)))),h('p',{class:'muted cap'},'These are the words this site uses. For the rule itself, see the Rulebook.')];
+/** The league's decision records. A rejected one stays listed, marked Rejected, and is never a rule. */
+const Decided=()=>[h('ol',{class:'ut-change-list'},RULEBOOK.changes.map(c=>h('li',null,
+  h('div',{class:'ut-change-when'},h('b',null,snapshotDateLabel(c.date)),outcome(c)),
+  h('div',null,h('p',{class:'ru-rec'},Mark('record')),h('h3',null,c.title),c.affects.length?h('p',{class:'muted cap'},'Affects: '+c.affects.join(', ')):null,c.text.length?h('details',null,h('summary',null,'What was proposed'),proposal(c.text)):null)))),
+ Note('Changes recorded since '+snapshotDateLabel(RULEBOOK.changes.at(-1).date)+'.')];
+const Changes=()=>h('div',{class:'ut-changes'},h('h2',{id:'help-heading',tabindex:'-1'},'Proposals and changes'),Propose(),h('h3',null,'Decided so far'),Decided());
 /** Which tab and topic an address means. Old links used ?topic=. */
 export function helpPlace(hash){
  const slug=(/^#\/rules-help\/([a-z0-9-]+)/.exec(hash)||[])[1]??new URLSearchParams(hash.split('?')[1]||'').get('topic'),topic=RULEBOOK.topics.find(t=>t.id===slug);
+ const [,at]=/^#\/rules-help\/all-rules\/([a-z0-9-]+)/.exec(hash)||[],rule=at?ruleAt(at):null;
+ if(slug==='all-rules')return {topic:RULEBOOK.topics[0],tab:HELP_TABS[0],page:rule?'rule':'all',rule};
+ if(slug==='recent-changes')return {topic:RULEBOOK.topics[0],tab:HELP_TABS[0],page:'changes'};
  if(slug==='rule-changes')return {topic:RULEBOOK.topics[0],tab:'Proposals and changes'};   // its earlier address
  return {topic:topic??RULEBOOK.topics[0],tab:topic?HELP_TABS[0]:HELP_TABS.find(t=>sectionHref(AREA,t)==='#/'+AREA+'/'+slug)??HELP_TABS[0]};
 }
 export function LeagueHelp({actions}){
- const {tab,topic}=helpPlace(location.hash);
- return h('div',{class:'pg research-page ut-page ut-help'},PageHead({title:'Rules & Help',stamp:'Rulebook text from '+snapshotDateLabel(RULEBOOK.textDate)}),SectionTabs({area:AREA,label:'Rules and help sections',sections:HELP_TABS,active:tab}),
-  h('section',{class:'fo-panel','aria-labelledby':'help-heading'},tab==='Rulebook'?Rulebook(topic):tab==='Proposals and changes'?Changes():tab==='How-to guides'?Guides():tab==='Messages and polls'?Messages():tab==='Classic MFL'?OnMfl():tab==='Glossary'?Glossary():Moved(actions)));
+ const place=helpPlace(location.hash),{tab}=place,tabs=SectionTabs({area:AREA,label:'Rules and help sections',sections:HELP_TABS,active:tab});
+ tabs.append(h('a',{class:'ubtn',href:'#/settings-privacy'},'Privacy'));   // its own page, one click away as on the approved row
+ return h('div',{class:'pg research-page ut-page ut-help'},PageHead({title:'Rules & Help',stamp:'The UPS rulebook and help',right:h('span',{class:'sub ru-ver'},'Rulebook '+RULEBOOK.version+' · updated '+snapshotDateLabel(RULEBOOK.textDate))}),
+  h('div',{class:'ru-tabs'},tabs,h('p',{class:'ru-report'},'Something wrong? ',h('button',{type:'button',class:'linklike',on:{click:e=>actions.reportIssue(e.currentTarget)}},'Report a problem'))),
+  h('section',{class:'fo-panel','aria-labelledby':'help-heading'},tab==='Rulebook'?Rulebook(place):tab==='Proposals and changes'?Changes():tab==='How-to guides'?Guides():tab==='Messages and polls'?Messages():tab==='Classic MFL'?OnMfl():tab==='Glossary'?Glossary():Moved(actions)));
 }
