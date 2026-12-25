@@ -3,28 +3,39 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {APP} from './lib/files.mjs';
 import {readRooms} from '../scripts/lib/live_rooms_snapshot.mjs';
-import {standing} from '../src/live_rooms/money.js';
+import {standing,mostFor} from '../src/live_rooms/money.js';
 import {AUCTION_RULES} from '../src/live_rooms/rules.js';
 import {names,auctionEvent} from '../src/live_rooms/replay.js';
 import {auctionAt,mostOn,whyNotBid} from '../src/live_rooms/auction_model.js';
-import {maximumParts,tracker,dueNow,shortSpan,opensFor,eligibility,ownActivity,leadsHeld,heldBasis} from '../src/live_rooms/auction_facts.js';
+import {maximumParts,tracker,dueNow,shortSpan,opensFor,eligibility,ownActivity,leadsHeld,heldBasis,roomAtOpening} from '../src/live_rooms/auction_facts.js';
 import {readAuction} from '../src/live_rooms/auction_engine.js';
 import * as server from '../../../worker/src/live_rooms/money.js';
 const ROOMS=readRooms(APP),WHO=names(ROOMS),TEAM='0008',at=(id,t,more={})=>auctionAt({replay:ROOMS,id,team:TEAM,now:Date.parse(t),who:WHO,...more}),JUL29='2026-07-30T00:00:00Z';
 const idOf=name=>ROOMS.players.find(p=>p[1]===name)[0];
 
-test('page and server give the same maximum, and refuse the same bids and raises, on 6,000 made-up teams',()=>{
+test('the page never offers more than the server allows, gives the same maximum when leads count, and refuses the same bids and raises, on 6,000 made-up teams',()=>{
  let seed=11;const rnd=n=>Math.floor((seed=(seed*48271)%2147483647)/2147483647*n),POS=['QB','RB','WR','TE','PK','PN','DL','LB','DB'],some=(n,make)=>Array.from({length:n},make),seen={};
  for(let i=0;i<6000;i++){
   const start=rnd(2)?['QB','QB','RB','RB','WR','WR','TE','RB','WR','PK','PN','DL','DL','LB','LB','DB','DB','DB']:[],roster=some(20+rnd(16),(_,n)=>({pos:start[n]??POS[rnd(9)],status:'ROSTER',salary:1000*(1+rnd(9))})),leading=some(rnd(8),(_,n)=>({playerId:'L'+n,holds:1000*(1+rnd(9)),pos:POS[rnd(9)]})),leads=leading.length>0&&rnd(2)===0,pos=leads?leading[0].pos:POS[rnd(9)],held=leads?leading[0].holds:0;
   const adjustments=1000*rnd(9),stand=standing({roster,adjustments,leading:leading.map(l=>({...l,price:l.holds}))}),room={event:{id:'faa'},rules:AUCTION_RULES.faa,me:{team:TEAM,stand},mine:new Map(leads?[['X',{max:held,leading:true}]]:[]),board:{byPlayer:new Map([['X',{playerId:'X',wonAt:null,state:'open',price:1000}]])},status:()=>leads?'Leading':null};
   const page=mostOn(room,'X',new Map([['X',{pos}]])),theirs=server.mostFor(server.standing({roster,adjustments,leading}),{pos,leads,current:held,rosterLimit:AUCTION_RULES.faa.rosterMost}),say=JSON.stringify({leads,pos,page,theirs});
-  assert.equal(page.known,true);assert.equal(theirs.known,true);assert.equal(page.most,theirs.most,say);
+  assert.equal(page.known,true);assert.equal(theirs.known,true);
+  // The server fills a spot with every player a team leads. Until the commissioner rules, the page keeps back more, so it never offers a maximum the server refuses.
+  assert.ok(page.most<=theirs.most,say);const counted=mostFor(stand,{pos,leads,current:held,ruling:true});if(!page.code)assert.equal(counted.most,theirs.most,say);if(!stand.leading.length&&!page.code)assert.equal(page.most,theirs.most,say);
   const same={roster_full:'roster_full',over_if_all_won:'roster_full',spots_needed:'spots_needed'}[page.code]??null;
   // Where several reasons apply at once each side may name a different one first; both always refuse.
   if(page.code!=='over_cap'){assert.equal(same===null,theirs.code===null,say);if(leads&&page.code==='roster_full')assert.equal(theirs.code,'roster_full',say);}if(page.code)assert.ok(page.why.length>20);const k=(leads?'raise ':'bid ')+(page.code??'allowed');seen[k]=(seen[k]??0)+1;
  }
  for(const k of ['bid allowed','raise allowed','raise roster_full','raise spots_needed','bid spots_needed','bid over_if_all_won'])assert.ok(seen[k]>20,k+" came up "+seen[k]+" "+JSON.stringify(seen));
+});
+test('whether a player you lead counts is one switch: off (the approved arithmetic) keeps $3,000 back for Devin Bush, on keeps less, and only the reserve and the 35 move',()=>{
+ const room=at('faa',JUL29),id=idOf('Devin Bush'),stand=room.me.stand,ask=ruling=>mostFor(stand,{pos:'LB',ruling}),x=maximumParts(room,id,WHO);
+ assert.deepEqual([x.limit,x.spent,x.held,x.reserve,x.most],[300000,256000,18000,3000,23000]);assert.equal(x.needs,'LB 2 · DB 2');assert.equal(x.effect,'Fills 1 LB spot. Money kept back goes from $4,000 to $3,000.');
+ assert.deepEqual([ask(undefined).reserve,ask(false).reserve,ask(true).reserve],[3000,3000,1000]);assert.deepEqual([ask(false).most,ask(true).most],[23000,25000]);
+ const s={...stand,size:30,withLeads:35};assert.equal(mostFor(s,{pos:'LB',ruling:true}).code,'over_if_all_won');assert.equal(mostFor(s,{pos:'LB'}).code,'over_if_all_won','until the ruling the 35 still counts them');assert.equal(mostFor({...s,counts:{...s.counts,LB:3,DB:3}},{pos:'LB',ruling:false}).code,null);
+});
+test('the Expired Rookie Auction says what room the team took into the Free Agent Auction, from that auction’s own record',()=>{
+ assert.deepEqual(roomAtOpening(ROOMS,TEAM,WHO),{at:Date.parse('2026-07-25T16:00:00Z'),room:196000});
 });
 test('a raise the server would refuse is refused on the page with the reason, before anything is pressed',()=>{
  const room=at('faa',JUL29),lead=room.board.open.find(p=>p.leader===TEAM);assert.equal(whyNotBid(room,{replay:ROOMS,player:lead.playerId,amount:lead.price+1000,who:WHO}),null);

@@ -7,9 +7,9 @@ import {franchiseById} from '../data/sim_franchises.js';
 import {moneyExact,plural} from '../format/index.js';
 import {MFL_PAGES} from '../data/league_links.js';
 import {cutBlock} from './replay.js';
-import {whyNotBid,whyNotNominate} from './auction_model.js';
+import {whyNotBid,whyNotNominate,takesBids} from './auction_model.js';
 import {finalStep,practiceTag} from './room_kit.js';
-import {MaximumLines,HOLD_RULE,SectionHead,AtMost,ERA_WIN,mostBasis} from './auction_parts.js';
+import {MaximumLines,HOLD_RULE,SectionHead,AtMost,ERA_WIN,mostBasis,isMflTime,CLOSING} from './auction_parts.js';
 import {shortSpan,opensFor} from './auction_facts.js';
 const fname=id=>franchiseById(id).name,row=(k,v,note)=>h('div',null,h('dt',null,k,note?h('small',null,note):null),h('dd',null,v));
 /** ask: only the commissioner can say. It is its own state, never a pass and never a plain no. */
@@ -19,7 +19,7 @@ const check=([state,title,note])=>h('li',{class:'is-'+state},h('span',{class:'ar
 const ROSTER=['roster_full','over_if_all_won','spots_needed'];
 /** Every check, for the amount in the box now. A check this copy can't make says so; it never counts as passed. */
 export function checksFor(c,id,amount,{nominate=false,why=null}={}){
- const m=c.model,p=m.board.byPlayer.get(id),step=moneyExact(c.rules.increment),bidding=nominate?[m.window.phase==='open'||m.window.phase==='final'?'ok':'no','Nominations are open; whole steps of '+step]:[p?.state==='open'?'ok':'no','Bidding is open; whole steps of '+step,'MFL runs the clock and has the last word on when it closes.'];
+ const m=c.model,p=m.board.byPlayer.get(id),step=moneyExact(c.rules.increment),bidding=nominate?[m.window.phase==='open'||m.window.phase==='final'?'ok':'no','Nominations are open; whole steps of '+step]:p?.state==='closing'&&takesBids(m,p)?['open',CLOSING,'His '+(isMflTime(p)?'time':'estimated time')+' has passed and MFL hasn’t recorded a result yet. The server asks MFL when you submit.']:[takesBids(m,p)?'ok':'no','Bidding is open; whole steps of '+step,'MFL runs the clock and has the last word on when it closes.'];
  if(!c.faa){const more=amount-(m.status(p??{bidders:new Set()})==='Leading'?p.price:0);return [['ok','In the confirmed pool of expired rookies'],bidding,['info','No cap ceiling, roster limit or reserve applies in this auction','For planning: your bids here would come to at least '+moneyExact(m.me.leadingFor+Math.max(0,more))+'. A shortfall later never blocks a bid now.']];}
  const cut=cutBlock(c.data,c.team,id),most=c.most(id),known=most?.known&&c.known(),s=m.me.stand,leads=p&&p.wonAt===null&&m.status(p)==='Leading',after=s?s.withLeads+(leads?0:1):null;
  const full=ROSTER.includes(most?.code),count=after===null?null:'Roster: '+after+' of '+c.rules.rosterMost+' if you win him and everyone you lead';
@@ -41,7 +41,7 @@ export function openBidPanel(c,{id,least,held=null,leads=false,nominate=false,op
   nominate?'He stays open for '+c.rules.clock/3600000+' hours after the last change of leader.':'If someone else’s maximum is the same or higher, you’re outbid right away.',c.faa?null:'If you win him you must keep him until the Free Agent Auction closes. His salary counts this season.'].filter(Boolean);
  const label=()=>'Submit '+(practice?'practice ':'')+verb+' · '+moneyExact(amount);
  const most=c.faa?c.most(id):null,known=!!most?.known&&!most.code&&c.known(),open=c.faa?opensFor(c.model.me.stand,c.posOf(id)):'';
- const panel=[practice?practiceTag('Practice. Nothing goes to MFL.'):null,h('p',{class:'ar-sheet-sub'},[c.placeOf(id),c.faa?null:c.pastOf(id),nominate?'not nominated yet':(p.nominatedBy?'nominated by '+fname(p.nominatedBy)+' · ':'')+'bidding closes in '+shortSpan(p.closesAt-c.model.now)+' (league estimate; MFL runs the clock)'].filter(Boolean).join(' · ')),
+ const panel=[practice?practiceTag('Practice. Nothing goes to MFL.'):null,h('p',{class:'ar-sheet-sub'},[c.placeOf(id),c.faa?null:c.pastOf(id),nominate?'not nominated yet':(p.nominatedBy?'nominated by '+fname(p.nominatedBy)+' · ':'')+(p.state==='closing'?CLOSING.toLowerCase().replace('mfl','MFL'):'bidding closes in '+shortSpan(p.closesAt-c.model.now)+(isMflTime(p)?' (MFL’s time)':' (league estimate; MFL runs the clock)'))].filter(Boolean).join(' · ')),
   h('dl',{class:'ar-kv'},c.stats.known?row(c.stats.season+' season',c.lastText(id)):null,nominate?row('Opening price',Money({value:c.rules.opening})):[row('Current bid (public)',Money({value:p.price})),row('High bidder',[FranchiseCell({franchise:franchiseById(p.leader)}),!c.faa&&c.expiredFrom(id)===p.leader?h('small',null,'original franchise, equal terms'):null]),row('Their maximum',h('span',{class:'muted'},leads?'that’s you':'private · never shown'))],held!==null?row('Your '+(practice?'practice ':'')+'maximum now',Money({value:held}),'Only you see it'):null,row('Lowest maximum you can enter',Money({value:least}))),
   h('section',null,SectionHead('Your maximum','private to you · MFL bids in steps of '+moneyExact(c.rules.increment)+' up to it'),h('div',{class:'ar-input'},h('label',{for:'lr-amount'},'Bid up to'),input,figure),error),
   c.faa?h('section',null,SectionHead('Maximum bid for '+c.nameOf(id)),h('div',{class:'ar-sheet-most'},known?[h('strong',null,AtMost(most.most)),h('b',{class:'ar-upper'},'upper bound'),h('span',{class:'muted cap'},mostBasis(c))]:h('strong',null,most?.code?'None now':'Not verified')),known?h('details',{class:'ar-parts',open:true},h('summary',null,'Details: how this maximum is built'),MaximumLines(c,id),h('p',{class:'muted cap'},HOLD_RULE)):h('p',{class:'ar-why'},most?.why??''),open?h('p',{class:'muted cap'},'He plays a position you still need: '+open+'.'):null,most?.warn?h('p',{class:'ar-why'},most.warn):null):null,

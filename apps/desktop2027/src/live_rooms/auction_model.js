@@ -2,19 +2,33 @@
 import {readAuction,boardFor,statusFor,nominationsIn,recordKey} from './auction_engine.js';
 import {withPractice} from './practice.js';
 import {auctionEvent,rostersAt,teamAt,leadingOf,cutBlock} from './replay.js';
-import {mostFor,standingOf,lineupNeeds,needsText} from './money.js';
-import {nominationWindow,windowKey,AUCTION_RULES,couldHave,LEADS_COUNT_TOWARD_LIMIT} from './rules.js';
+import {mostFor,standingOf,lineupNeeds,needsText,leadsCount,couldEndWith} from './money.js';
+import {nominationWindow,windowKey,AUCTION_RULES,RESULT_WAIT} from './rules.js';
 const TEAMS=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0'));
+/**
+ * MFL's own closing times over the league's estimate. closes: {player: ms, or null when MFL gave none}. A player with one is shown, ordered and closed by it; every other
+ * keeps the estimate and is marked as one (p.clock: 'mfl' or 'estimate'). Neither kind of time ends an auction: only MFL's list says he was won.
+ */
+export function withClocks(board,closes,now){
+ if(!closes)return board;const by=new Map(),soonest=(a,b)=>a.closesAt-b.closesAt||a.playerId.localeCompare(b.playerId);
+ for(const [id,p] of board.byPlayer){
+  const t=closes[id];if(p.wonAt!==null||!Number.isFinite(t)){by.set(id,p);continue;}
+  by.set(id,{...p,closesAt:t,clock:'mfl',state:now<t?'open':now<t+RESULT_WAIT?'closing':'no_result'});
+ }
+ const all=[...by.values()];return {...board,byPlayer:by,open:all.filter(p=>p.state==='open'||p.state==='closing').sort(soonest),noResult:all.filter(p=>p.state==='no_result').sort(soonest)};
+}
+/** Whether a bid on him can still go out. In a live room a time that has passed doesn't end it: MFL does, and the server asks MFL about every bid. The 2026 replay has no one to ask. */
+export const takesBids=(room,p)=>!!p&&(p.state==='open'||room.live&&p.state==='closing');
 /** The room from its parts, wherever they came from. stand(team, board, sent) → that team's money and spots, or null when there is none to show. */
-function assemble({event,records,team,now,holds,mine,touched=new Set(),past=new Set(),stand,salaryOf=()=>null,extra=()=>[]}){
- const rules=AUCTION_RULES[event.id],full=readAuction(records,{event,now}),board=boardFor(full,team),window=nominationWindow(event,now),sent=holds.filter(x=>x.kind==='bid'||x.kind==='nominate'),nominating=[...sent.filter(x=>x.kind==='nominate'),...extra(full)];
+function assemble({event,records,team,now,holds,mine,touched=new Set(),past=new Set(),stand,salaryOf=()=>null,extra=()=>[],closes=null,live=false}){
+ const rules=AUCTION_RULES[event.id],full=withClocks(readAuction(records,{event,now}),closes,now),board=boardFor(full,team),window=nominationWindow(event,now),sent=holds.filter(x=>x.kind==='bid'||x.kind==='nominate'),nominating=[...sent.filter(x=>x.kind==='nominate'),...extra(full)];
  const teams=TEAMS.map(f=>{
   const named=window.key?nominationsIn(records,f,at=>windowKey(event,at)===window.key).map(n=>n.playerId):[],going=f===team&&window.key?nominating.filter(x=>windowKey(event,x.at)===window.key&&!named.includes(x.playerId)):[];
   const used=named.length+going.length,won=board.settled.filter(p=>p.wonBy===f),leading=board.open.filter(p=>p.leader===f),t=stand(f,full,f===team?sent:[]);
   // Two a day are required only while the roster can't field a legal lineup. A day in progress is never called a miss.
   return {team:f,used,left:window.most===Infinity?Infinity:Math.max(0,window.most-used),required:t&&window.least?(t.now.total>0?Math.max(0,window.least-used):0):0,won,wonFor:won.reduce((n,p)=>n+p.amount,0),leading,leadingFor:leading.reduce((n,p)=>n+p.price,0),stand:t,past:won.filter(p=>past.has(p.playerId))};
  });
- return {event,rules,now,board,window,teams,me:teams.find(t=>t.team===team)??null,mine,touched,records,status:p=>past.has(p.playerId)&&p.wonBy===team?'Not valid':statusFor(p,team),full,past,salaryOf};
+ return {event,rules,now,live,board,window,teams,me:teams.find(t=>t.team===team)??null,mine,touched,records,status:p=>past.has(p.playerId)&&p.wonBy===team?'Not valid':statusFor(p,team),full,past,salaryOf};
 }
 /** holds: what this team's own requests hold until they are answered (requests.js). They count against its money, its spots and its nominations.
  *  past: wins that took a team past the roster limit. They are never "Won". MFL's record has them until the commissioner settles it, so one rule for
@@ -42,6 +56,7 @@ export function auctionAt({replay,id,team,now,bids=[],years=new Map(),who,holds=
  * Nothing about any other team is in either. The team's own maximums come from its own MFL page, so where the page and the shared list differ for a moment both
  * count: a player only the page has is held at his maximum, and one only the list has makes the room unknown. The one exception: a page read after MFL's list (newer) that
  * no longer has him says he was lost since.
+ * own.closesAt: MFL's own closing times, from the same reading. When the last reading failed they are as old as the maximums, so the estimate is used instead.
  * ahead: this team's own confirmed bids and nominations the board hasn't caught up with. The room says where the team stands with them, from its own page.
  */
 export function auctionFrom({board,own=null,team,now,who,holds=[],ahead=[],newer=false}){
@@ -57,7 +72,7 @@ export function auctionFrom({board,own=null,team,now,who,holds=[],ahead=[],newer
   }
   return standingOf({counts:t.counts,size:t.size,taxi:t.taxi,ir:t.ir,unknown:t.unknownPositions,salary:t.salary},{adjustments:t.adjustments,leading:leadingOf(full,f,{who,maxima,holds:held}).filter(l=>!me||l.held||!lost(full.byPlayer.get(l.playerId)))});
  };
- const room=assemble({event,records,team,now:at,holds,mine,stand,extra}),onBoard=room.status,early=new Map();
+ const room=assemble({event,records,team,now:at,holds,mine,stand,extra,live:true,closes:sure?own.closesAt??null:null}),onBoard=room.status,early=new Map();
  for(const [id] of mine){const p=room.board.byPlayer.get(id);if(noRow(p)||p.wonAt===null&&p.leader!==team)early.set(id,{kind:noRow(p)?'nominate':'bid',status:'Leading'});}
  for(const x of ahead)if((x.kind==='bid'||x.kind==='nominate')&&!early.has(x.target)){const p=room.board.byPlayer.get(x.target);if(noRow(p)||p.wonAt===null&&p.leader!==team)early.set(x.target,{kind:x.kind,status:sure?'Outbid':null});}
  return {...room,early,status:p=>p.wonAt!==null?onBoard(p):early.get(p.playerId)?.status??(lost(p)?'Outbid':onBoard(p)),practiced:{players:new Set(),teams:new Set()}};
@@ -67,7 +82,7 @@ export function auctionFrom({board,own=null,team,now,who,holds=[],ahead=[],newer
  * or out of spots for a legal lineup, if it won everyone it leads can't put more money on one of them. The same two codes as the server's, from the same rules.
  */
 function noRaise(stand,rules){
- const size=couldHave(stand,true),left=rules.rosterMost-size,needs=lineupNeeds(LEADS_COUNT_TOWARD_LIMIT?stand.countsIfWon:stand.counts);
+ const size=couldEndWith(stand,true),left=rules.rosterMost-size,needs=lineupNeeds(leadsCount().limit?stand.countsIfWon:stand.counts);
  if(left<0)return {code:'roster_full',why:'You can’t raise now. If you win everyone you lead, you’d have '+size+' players, and the most is '+rules.rosterMost+'.'};
  return needs.total>left?{code:'spots_needed',why:'You can’t raise now. If you win everyone you lead, you’d run out of spots for '+needsText(needs.needs).join(' and ')+'.'}:null;
 }
@@ -86,7 +101,7 @@ const K=n=>n%1000===0;
 export function whyNotBid(room,{replay,player,amount,who}){
  const p=room.board.byPlayer.get(player);
  if(!p||p.wonAt!==null)return 'His auction isn’t open.';
- if(p.state!=='open')return 'His time has run out.';
+ if(!takesBids(room,p))return 'His time has run out.';
  const cut=room.event.id==='faa'?cutBlock(replay,room.me.team,player):{ok:true};if(!cut.ok)return cut.why;
  if(!Number.isInteger(amount)||!K(amount))return 'Use whole thousands.';
  const held=room.mine.get(player),leads=room.status(p)==='Leading',least=leads&&held?held.max+room.rules.increment:p.price+room.rules.increment;

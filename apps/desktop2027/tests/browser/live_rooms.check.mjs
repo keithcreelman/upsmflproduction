@@ -29,10 +29,10 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
   browser=await tools.pw.chromium.launch();
   await Promise.all([[1440,'light'],[375,'dark'],[320,'light']].map(async([w,theme])=>{
    const p=await open(w,'auctions/room',theme);await p.selectOption('#lr-day',{index:3});for(const v of ['open','results','teams','activity']){await p.click('[data-fk="lr-view:'+v+'"]');await look(p,v);}
-   // Aug 2, 2026, 8 AM: two teams over by that morning's salaries and one that would be if it won everyone it leads. All three used to read as $0 left
+   // Aug 2, 2026, 8 AM: two teams over by that morning's salaries and one that would be if it won everyone it leads. Nothing here says so about another team
    const late=await p.locator('#lr-day option').evaluateAll(l=>l.find(o=>Number(o.value)===Date.UTC(2026,7,2,12))?.value);assert.ok(late);await p.selectOption('#lr-day',late);await p.click('[data-fk="lr-view:teams"]');await look(p,'over the cap');
-   const teams=await p.locator('.lr-teams tbody tr').allInnerTexts();assert.equal(teams.filter(t=>/\$(11,000|24,000) over \$300,000\s+By that morning’s salary copy, not checked against MFL/.test(t)).length,2);assert.equal(teams.filter(t=>/\$2,000 over \$300,000\s+If it wins everyone it leads, by that morning’s salary copy, not checked against MFL/.test(t)).length,1);assert.equal(teams.filter(t=>/\$0\s+\$/.test(t)).length,0);
-   assert.equal(teams.filter(t=>/Not valid/i.test(t)).length,0,'the 2026 record never calls a real team’s auction not valid');
+   // No team's money but its own (AV1-Q2): the league-wide table has only what everyone can see. A team over the cap reads it in its own maximum, below.
+   const teams=await p.locator('.lr-teams').innerText();assert.doesNotMatch(teams,/300,000|Room left|over the cap|salary/i);assert.doesNotMatch(teams,/Not valid/i,'the 2026 record never calls a real team’s auction not valid');
    await p.click('[data-fk="lr-event:era"]');await p.selectOption('#lr-day',{index:2});await look(p,'expired rookies');await p.close();
    const d=await open(w,'rookie-draft/draft-room',theme);await d.selectOption('#lr-day',{index:3});for(const v of ['board','players','list','activity']){await d.click('[data-fk="lr-dview:'+v+'"]');await look(d,v);}await d.close();
   }));
@@ -51,7 +51,7 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
   await p.selectOption('#lr-answer','refused');assert.match(await bid('Alex Wright',3000,'Submit practice bid'),/not changed/);
   await p.selectOption('#lr-answer','lost');assert.match(await bid('Derwin James',4000,'Submit practice bid'),/not confirmed/);assert.match(await p.locator('.lr-pin').innerText(),/Not verified/);assert.match(await p.locator('.lr-board tr',{hasText:'Derwin James'}).innerText(),/Practice[\s\S]*Not confirmed/);
   // It never arrived, but it holds money and a spot: the bar, the money panel and the team row all say Practice.
-  assert.match(await p.locator('.lr-pin').innerText(),/Practice numbers, not 2026/);assert.match(await p.locator('.lr-rail section',{hasText:'My money'}).innerText(),/Practice/);await p.click('[data-fk="lr-view:teams"]');assert.match(await p.locator('.lr-teams tr',{hasText:'L.A. Looks'}).innerText(),/Practice/);await p.click('[data-fk="lr-view:open"]');
+  assert.match(await p.locator('.lr-pin').innerText(),/Practice numbers, not 2026/);assert.match(await p.locator('.ar-maximum').innerText(),/Practice/);await p.click('[data-fk="lr-view:teams"]');assert.match(await p.locator('.lr-teams tr',{hasText:'L.A. Looks'}).innerText(),/Practice/);await p.click('[data-fk="lr-view:open"]');
   await checkTwice(p);assert.doesNotMatch(await p.locator('.lr-pin').innerText(),/Not verified/);
   // A bid stuck on the way: checking MFL doesn't free its money, stopping it does.
   await p.selectOption('#lr-answer','stuck');await p.click('[aria-label="Bid on Derwin James"]');await p.fill('#lr-amount','4000');await box(p).getByRole('button',{name:'Submit practice bid'}).click();await p.waitForFunction(()=>/not confirmed/i.test([...document.querySelectorAll('dialog,[role=dialog]')].at(-1)?.innerText??''));await p.keyboard.press('Escape');

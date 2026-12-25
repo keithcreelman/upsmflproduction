@@ -11,16 +11,20 @@ import {plural,moneyExact,weekdayDateLabel} from '../format/index.js';
 import {sectionHref} from '../components/kit/kit.js';
 import {etDay,etClock} from '../live/when.js';
 import {when,practiceTag} from './room_kit.js';
-import {shortSpan,dueNow,tracker,maximumParts,ownActivity,leadsHeld,heldBasis} from './auction_facts.js';
+import {shortSpan,dueNow,tracker,maximumParts,ownActivity,leadsHeld,heldBasis,roomAtOpening} from './auction_facts.js';
+import {takesBids} from './auction_model.js';
 const fname=id=>franchiseById(id).name,team=id=>FranchiseCell({franchise:franchiseById(id)}),muted=(t,cls='')=>h('span',{class:('muted '+cls).trim()},t);
 const clock=ms=>etClock(ms,ms).replace(':00 ',' ').replace(/^12 PM ET$/,'noon ET').replace(/^12 AM ET$/,'midnight ET'),dayName=d=>weekdayDateLabel(d).replace(/, \d{4}$/,'').replace(',',''),day=ms=>dayName(etDay(ms));
 /** "Sat Jul 25": the auction runs inside one summer, so its days don't repeat the year. */
 export {dayName};
 export const dayAndTime=ms=>day(ms)+', '+clock(ms);
 export const SectionHead=(title,note,...more)=>h('div',{class:'ar-head'},h('h2',null,title),note?h('span',{class:'ar-note'},note):null,more);
-/** MFL closes the bidding. The time here is the league's own rule worked out from the public record, so it is always called an estimate. */
-export const CLOSES=Object.freeze({label:'Closes in',sub:'estimate'});
-export const closesNote=c=>'Closing times are estimates: '+c.rules.clock/3600000+' hours after the leader last changed. A raise that doesn’t change the leader doesn’t restart the clock. MFL closes the bidding.';
+/** MFL closes the bidding. A signed-in owner in a live room gets MFL's own times. Any other time is the league's rule worked out from the public record, and is called an estimate. */
+export const isMflTime=p=>p?.clock==='mfl';
+/** The heading for the times in view: who they come from. When both kinds are there, each estimate is marked on its own row. */
+export const closesHead=list=>({label:'Closes in',sub:!list.some(isMflTime)?'estimate':list.every(isMflTime)?'MFL’s time':'MFL’s time or estimate'});
+export const CLOSING='Closing now, checking with MFL';
+export const closesNote=c=>(c.model.board.open.some(isMflTime)?'Closing times are MFL’s own. One marked estimate is the league’s: ':'Closing times are estimates: ')+c.rules.clock/3600000+' hours after the leader last changed. A raise that doesn’t change the leader doesn’t restart the clock. MFL closes the bidding.';
 /** "≤ $8,000". Read out as "At most". */
 export const AtMost=value=>h('span',{class:'ar-most'},h('span',{'aria-hidden':'true'},'≤ '),h('span',{class:'sr-only'},'At most '),moneyExact(value));
 /** Whose figure the maximum is. The 2026 record isn't MFL's own money check, and even a live figure is only what this page knows until the server checks the bid. */
@@ -57,7 +61,7 @@ const cell=(label,value,note,cls)=>h('div',{class:cls??null},h('small',null,labe
 const Most=f=>!f.id?'No player':!f.known?'Not verified':f.most.code?'None now':AtMost(f.most.most);
 export function Band(c){
  const f=bandFacts(c),m=c.model,w=m.window,p=f.next,standing=p?m.status(p):null;
- const first=h('div',{class:'ar-next'},h('small',null,'Bidding closes next, estimate ',h('span',{class:'ar-chip'},'Pinned while you scroll')),p?h('div',{class:'ar-next-in'},h('strong',{class:'ar-clock'},shortSpan(p.closesAt-m.now)),h('span',null,h('b',null,c.nameOf(p.playerId)),' ',h('span',{class:'ar-ps'},c.placeOf(p.playerId)),h('span',{class:'ar-under'},'Current bid ',moneyExact(p.price),' · ',standing==='Leading'?'Leading':fname(p.leader)))):h('strong',{class:'ar-figure'},f.open?'Waiting for MFL':'None open'));
+ const first=h('div',{class:'ar-next'},h('small',null,'Bidding closes next, '+(isMflTime(p)?'MFL’s time ':'estimate '),h('span',{class:'ar-chip'},'Pinned while you scroll')),p?h('div',{class:'ar-next-in'},h('strong',{class:'ar-clock'},shortSpan(p.closesAt-m.now)),h('span',null,h('b',null,c.nameOf(p.playerId)),' ',h('span',{class:'ar-ps'},c.placeOf(p.playerId)),h('span',{class:'ar-under'},'Current bid ',moneyExact(p.price),' · ',standing==='Leading'?'Leading':fname(p.leader)))):h('strong',{class:'ar-figure'},f.open?'Waiting for MFL':'None open'));
  const cells=[first,cell('Active auctions',String(f.open),'Leading '+f.leading+' · Outbid '+f.outbid)];
  if(c.faa)cells.push(cell('Players won so far',String(f.won),'since '+dayAndTime(m.event.opensAt)),cell('Nominations today',f.nominate.value,f.nominate.note),
   cell('Maximum bid'+(f.id?' · '+c.nameOf(f.id):''),Most(f),f.known&&!f.most.code?[h('b',{class:'ar-upper'},'upper bound'),' · '+mostBasis(c)]:f.id?(f.known?'see why under Maximum bid':'something isn’t confirmed'):'choose one below'));
@@ -67,8 +71,8 @@ export function Band(c){
 }
 /** The same facts in one line at the top of the window once the band has scrolled away. On a phone it keeps the clock, the maximum and the bid button. */
 export function PinnedBar(c){
- const f=bandFacts(c),m=c.model,w=m.window,b=(value,text,cls)=>h('div',{class:cls??null},h('b',null,value),h('span',null,text)),sel=f.id?m.board.byPlayer.get(f.id):null,open=sel?.state==='open';
- return h('div',{class:'ar-bar-in'},b(f.next?shortSpan(f.next.closesAt-m.now):'None',f.next?'closes next · '+c.nameOf(f.next.playerId):'closing next','is-next'),b(String(f.open),'active · Leading '+f.leading+' · Outbid '+f.outbid,'is-wide'),
+ const f=bandFacts(c),m=c.model,w=m.window,b=(value,text,cls)=>h('div',{class:cls??null},h('b',null,value),h('span',null,text)),sel=f.id?m.board.byPlayer.get(f.id):null,open=takesBids(m,sel);
+ return h('div',{class:'ar-bar-in'},b(f.next?shortSpan(f.next.closesAt-m.now):'None',f.next?'closes next'+(isMflTime(f.next)?'':', estimate')+' · '+c.nameOf(f.next.playerId):'closing next','is-next'),b(String(f.open),'active · Leading '+f.leading+' · Outbid '+f.outbid,'is-wide'),
   c.faa?b(f.nominate.value,'nominations today','is-wide'):b(w.number?w.number+' of '+c.rules.windows:'Closed','nomination window · yours '+f.nominate.value,'is-wide'),
   c.faa?h('div',{class:'is-most'},h('b',null,Most(f)),h('span',null,f.id?'maximum bid · '+c.nameOf(f.id)+' ':'',f.known&&!f.most.code?h('b',{class:'ar-upper'},'upper bound'):null)):null,
   h('div',{class:'is-wide'},h('b',null,'Alerts'),h('span',null,f.due.due?plural(f.due.due,'action')+' required':'no actions required')),
@@ -85,10 +89,10 @@ export function createTicker(){
  const hold=on=>{if(!run)return;on||stopped?run.pause():run.play();};
  button.addEventListener('click',()=>{stopped=!stopped;label();hold(false);});for(const [ev,on] of [['pointerenter',true],['pointerleave',false],['focusin',true],['focusout',false]])view.addEventListener(ev,()=>hold(on));label();
  return {node,draw(items){
-  const key=items.map(i=>i.key).join();if(key===shown&&key)return;shown=key;const at=run?.currentTime??0;run?.cancel();run=null;
+  const key=items.map(i=>i.key).join();if(key===shown&&key)return;shown=key;const at=run&&run.currentTime!==null?run.currentTime:0;run?.cancel();run=null;
   const list=hidden=>h('ul',{'aria-hidden':hidden?'true':null},items.map(i=>h('li',null,h('b',null,i.name),' '+i.text)));
   track.replaceChildren(items.length?list(false):muted('Nobody has been won yet'));const moves=items.length>2&&!calm();button.hidden=!moves;if(!moves)return;
-  requestAnimationFrame(()=>{const wide=track.firstChild?.getBoundingClientRect().width??0;if(!wide||!track.isConnected||!track.animate||shown!==key)return;track.append(list(true));run=track.animate([{transform:'translateX(0)'},{transform:'translateX(-50%)'}],{duration:wide*28,iterations:Infinity});run.currentTime=at%(wide*28);if(stopped)run.pause();});
+  requestAnimationFrame(()=>{const wide=track.firstChild?.getBoundingClientRect().width;if(!wide||!track.isConnected||!track.animate||shown!==key)return;track.append(list(true));run=track.animate([{transform:'translateX(0)'},{transform:'translateX(-50%)'}],{duration:wide*28,iterations:Infinity});run.currentTime=at%(wide*28);if(stopped)run.pause();});
  }};
 }
 export const justWon=c=>c.model.board.settled.filter(p=>!c.model.past.has(p.playerId)).slice(0,14).map(p=>({key:p.playerId+p.amount,name:c.nameOf(p.playerId)+(c.inPractice(p.playerId)?' (practice)':''),text:(c.posOf(p.playerId)??'')+' · '+moneyExact(p.amount)+' · '+fname(p.wonBy)}));
@@ -107,21 +111,28 @@ export function MaximumLines(c,id){
 }
 export const HOLD_RULE='Your private maximum counts in full on every auction where you’re Leading. It’s released when you’re outbid or the auction resolves, and a raise replaces it rather than adding to it.';
 export function MaximumCard(c){
- const id=c.selected(),most=id?c.most(id):null,known=!!most?.known&&c.known(),why=!id?'Choose a player on the board to see your maximum for him.':!known?'Affordability: Not verified. '+(c.waiting().length?'Something you sent isn’t confirmed yet.':most?.why??'A figure is missing.'):most.code?most.why:null;
- return h('section',{class:'ar-maximum'},SectionHead('Maximum bid','selected player · one figure'),id?h('div',{class:'ar-card'},h('small',null,c.nameOf(id)+' · '+(c.posOf(id)??'position not listed')+' · '+c.season+' cap'),h('strong',null,!known?'Not verified':most.code?'None now':AtMost(most.most)),why?h('span',{class:'ar-why'},why):h('b',{class:'ar-upper'},'upper bound · '+(c.live?'the server checks every bid against MFL':'historical replay estimate, not an allowance'))):h('p',{class:'muted'},why),
+ const id=c.selected(),most=id?c.most(id):null,known=!!most?.known&&c.known(),why=!id?'Choose a player on the board to see your maximum for him.':!known?'Affordability: Not verified. '+(c.waiting().length?'Something you sent isn’t confirmed yet.':most?.why??'A figure is missing.'):most.code?c.say(most):null;
+ return h('section',{class:'ar-maximum'},SectionHead('Maximum bid','selected player · one figure',c.TeamMark(c.team)),id?h('div',{class:'ar-card'},h('small',null,c.nameOf(id)+' · '+(c.posOf(id)??'position not listed')+' · '+c.season+' cap'),h('strong',null,!known?'Not verified':most.code?'None now':AtMost(most.most)),why?h('span',{class:'ar-why'},why):h('b',{class:'ar-upper'},'upper bound · '+(c.live?'the server checks every bid against MFL':'historical replay estimate, not an allowance'))):h('p',{class:'muted'},why),
   most?.warn&&known?h('p',{class:'ar-why'},most.warn):null,
   known&&!most.code?h('details',{class:'ar-parts'},h('summary',null,'Details: cap commitments, private maximums, reserves, roster requirements, effect of this player'),MaximumLines(c,id),h('p',{class:'muted cap'},HOLD_RULE)):null);
 }
 export function OutbidTable(c){
  const rows=c.model.board.open.filter(p=>c.model.status(p)==='Outbid');
- return h('section',{class:'ar-outbid'},SectionHead('Outbid · '+rows.length,'outbid updates · optional · not counted in Alerts'),rows.length?DataTable({caption:'Players you were outbid on',tableClass:'dt-text ar-small',rows,rowClass:p=>p.playerId===c.selected()?'ar-sel':null,columns:[{key:'player',label:'Player · now leading',id0:true,render:p=>h('span',{class:'ar-out-name'},c.Pick(p.playerId),h('span',null,c.Name(p.playerId),h('small',null,fname(p.leader))))},{key:'price',label:'Current bid',num:true,render:p=>Money({value:p.price})},{key:'left',...CLOSES,num:true,render:p=>c.Left(p)}]}):h('p',{class:'muted'},'You aren’t outbid on anyone open.'),
+ return h('section',{class:'ar-outbid'},SectionHead('Outbid · '+rows.length,'outbid updates · optional · not counted in Alerts'),rows.length?DataTable({caption:'Players you were outbid on',tableClass:'dt-text ar-small',rows,rowClass:p=>p.playerId===c.selected()?'ar-sel':null,columns:[{key:'player',label:'Player · now leading',id0:true,render:p=>h('span',{class:'ar-out-name'},c.Pick(p.playerId),h('span',null,c.Name(p.playerId),h('small',null,fname(p.leader))))},{key:'price',label:'Current bid',num:true,render:p=>Money({value:p.price})},{key:'left',...closesHead(rows),num:true,render:p=>c.Left(p,rows)}]}):h('p',{class:'muted'},'You aren’t outbid on anyone open.'),
   c.faa?h('p',{class:'muted cap'},'Select one to see your maximum bid for him. A fact, not advice.'):null);
+}
+/** The room this team takes into the Free Agent Auction. The replay has that auction's own record, so it can say what it came to; a live auction has no salaries to work it out from. */
+function openingRoom(c){
+ const label='Projected '+c.season+' room at the Free Agent Auction opening',x=c.live?null:roomAtOpening(c.data,c.team,c.who);
+ if(c.live)return line(label,muted('Not available'),'It needs every salary on your roster, and the server doesn’t read those until that auction opens.');
+ if(!x||x.room===null)return line(label,muted('Not available'),'A salary on your roster that day isn’t on record.');
+ return line(label,x.room<0?moneyExact(-x.room)+' over the cap':AtMost(x.room),'What the '+c.season+' record shows for '+dayAndTime(x.at)+', with your wins here and every move after them. Nobody knew it at this point in the replay.'+(c.room.practice?' Your practice isn’t in it.':''));
 }
 /** The Expired Rookie Auction has no ceiling, so there is no maximum: what a win means instead, as facts. */
 export function PlanningMoney(c){
  const t=c.model.me,held=leadsHeld(c.model);
  return [h('section',{class:'ar-planning'},SectionHead('Planning money','facts, not limits',c.TeamMark(c.team)),h('p',{class:'muted'},'During this auction there’s no cap ceiling, roster limit or minimum-roster reserve. A projected shortfall never blocks a bid.'),
-  h('dl',{class:'ar-kv'},line('Won so far',moneyExact(t.wonFor),plural(t.won.length,'player')),line(least('Your leading bids'),moneyExact(held.total),held.on?heldBasis(held.on,held.atPrice,c.live,c.season,'leading auction'):'You lead nobody'),line(c.season+' salary already committed',muted('Not available'),'The saved record has no salaries for these days'),line('Future seasons',h('a',{class:'ulink',href:sectionHref('front-office','Cap Plan')},'Front Office › Cap Plan'))),h('p',{class:'muted cap'},'Every win here is kept until the Free Agent Auction closes, so it goes into that auction as a fixed commitment.')),
+  h('dl',{class:'ar-kv'},line('Won so far',moneyExact(t.wonFor),plural(t.won.length,'player')),line(least('Your leading bids'),moneyExact(held.total),held.on?heldBasis(held.on,held.atPrice,c.live,c.season,'leading auction'):'You lead nobody'),line(c.season+' salary already committed',muted('Not available'),'The saved record has no salaries for these days'),openingRoom(c),line('Future seasons',h('a',{class:'ulink',href:sectionHref('front-office','Cap Plan')},'Front Office › Cap Plan'))),h('p',{class:'muted cap'},'Every win here is kept until the Free Agent Auction closes, so it goes into that auction as a fixed commitment.')),
   h('section',{class:'ar-ifwin'},SectionHead('If you win'),h('dl',{class:'ar-kv'},...ERA_WIN(c).map(([k,v])=>line(k,v))))];
 }
 export const ERA_WIN=c=>[['Contract','1-year Auction at the bid'],['Two or three years','By the September contract deadline'],['Based on','The winning bid'],['Retention','Until the Free Agent Auction closes'],['Trade with an extension','Not while his years can still be set']];
@@ -131,8 +142,8 @@ const NEED=(x,used,w)=>x.need===null?muted('Not verified'):x.need.state==='made'
 export function Tracker(c){
  const m=c.model,w=m.window,rows=tracker(m),mine=x=>x.team===c.team,name={key:'team',label:'Franchise',id0:true,render:x=>h('span',null,team(x.team),c.TeamMark(x.team))},num=(key,label,render)=>({key,label,num:true,render}),wins=[num('won','Players won',x=>String(x.won)),num('wonFor','Winning bids',x=>Money({value:x.wonFor}))];
  if(!c.faa){
-  const windows=Array.from({length:c.rules.windows},(_,i)=>({key:'w'+(i+1),label:'W'+(i+1),num:true,render:x=>w.phase==='over'||(w.number??0)>i?(x.byWindow[i]?String(x.byWindow[i]):h('span',null,h('span',{'aria-hidden':'true'},'·'),h('span',{class:'sr-only'},'None'))):muted('Not open','ar-later')}));
-  return h('section',{class:'ar-tracker'},SectionHead('Nomination tracker','league-wide · public facts · all nominations optional'),DataTable({caption:'Nominations by team and window',tableClass:'dt-text dr-wide ar-track is-w'+(w.number??0),rows,mineKey:mine,columns:[name,...windows,num('made','Completed',x=>String(x.made)),num('left','Left this window',x=>w.key?String(x.left):muted('Closed')),num('leading','Leading now',x=>String(x.leading)),num('won','Players won',x=>String(x.won))]}),
+  const windows=Array.from({length:c.rules.windows},(_,i)=>({key:'w'+(i+1),label:'W'+(i+1),num:true,render:x=>w.phase==='over'||w.number>i?(x.byWindow[i]?String(x.byWindow[i]):h('span',null,h('span',{'aria-hidden':'true'},'·'),h('span',{class:'sr-only'},'None'))):muted('Not open','ar-later')}));
+  return h('section',{class:'ar-tracker'},SectionHead('Nomination tracker','league-wide · public facts · all nominations optional'),DataTable({caption:'Nominations by team and window',tableClass:'dt-text dr-wide ar-track is-w'+(w.number||'none'),rows,mineKey:mine,columns:[name,...windows,num('made','Completed',x=>String(x.made)),num('left','Left this window',x=>w.key?String(x.left):muted('Closed')),num('leading','Leading now',x=>String(x.leading)),num('won','Players won',x=>String(x.won))]}),
    h('p',{class:'ar-foot'},(w.number?'Window '+w.number+' of '+c.rules.windows+' is current'+(w.number<c.rules.windows?'; window '+(w.number+1)+' opens '+dayAndTime(w.to):', the last one')+'. ':'')+'At most one nomination for each team in a window; none required, no fines. After window '+c.rules.windows+' the event shows ',h('b',null,'Final bidding underway'),'. Maximums, targets and plans never appear.'));
  }
  const last=m.event.lastNominationDay;
@@ -144,12 +155,12 @@ export function Tracker(c){
 export function WindowStrip(c){
  const {event,window:w,now}=c.model,step=c.rules.window,short=ms=>day(ms).split(' ')[0]+' '+clock(ms).replace(' ET','');
  return h('ol',{class:'ar-windows','aria-label':'Nomination windows'},Array.from({length:c.rules.windows},(_,i)=>{const from=event.opensAt+i*step,state=now>=from+step?'past':now>=from?'now':'next';return h('li',{class:'is-'+state,'aria-current':state==='now'?'step':null},h('b',null,'Window '+(i+1)),h('span',null,short(from)+' – '+(day(from)===day(from+step)?clock(from+step).replace(' ET',''):short(from+step))),state==='now'?h('span',{class:'ar-now'},'now'):null);}),
-  h('li',{class:w.phase==='over'?'is-now':'is-next'},h('b',null,'Then'),h('span',null,'Final bidding underway to MFL’s confirmed closing times')));
+  h('li',{class:w.phase==='over'?'is-now':'is-next'},h('b',null,'Then'),h('span',null,c.live?'Final bidding underway until MFL closes each one':'Final bidding underway to the estimated closing times')));
 }
 
 // ---------- how it works, and this team's own activity ----------
 export const HowItWorks=c=>h('details',{class:'ar-how'},h('summary',null,'How this works: bidding clocks, private maximums, what counts as winning'),h('ul',null,[
- 'Bidding stays open '+c.rules.clock/3600000+' hours after the last change of leader. MFL runs the clock; the time here is the league’s own estimate of it.',
+ 'Bidding stays open '+c.rules.clock/3600000+' hours after the last change of leader. MFL runs the clock. When you’re signed in during an auction, the time here is MFL’s own; anywhere else it’s the league’s estimate and says so.',
  'You enter a private maximum. MFL raises your bid in steps of '+moneyExact(c.rules.increment)+' only as far as it has to. Nobody else sees your maximum, and this site never shows anyone else’s.',HOLD_RULE,
  'Bid placed isn’t a win. You’ve won a player only when bidding closes and MFL records the win.','If MFL doesn’t answer, the bid reads Not confirmed. It’s never sent again by itself, because that could place a second bid.',
  c.faa?'A team can hold up to '+c.rules.rosterMost+' players during the auction and at least '+c.rules.rosterLeast+' when it closes. The cap is '+moneyExact(c.rules.capLimit)+', and each team has to reach '+moneyExact(c.rules.capFloor)+' at some point.':'This auction has no cap ceiling or roster limit. A win is kept until the Free Agent Auction closes.'].map(t=>h('li',null,t))));

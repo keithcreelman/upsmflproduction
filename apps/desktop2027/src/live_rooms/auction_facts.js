@@ -2,9 +2,9 @@
 // Everything here is read from the same model the room draws (auction_model.js) or from last season's scores. Nothing is guessed: a part that isn't known is null.
 import {statisticsBook,pastIndex} from '../data/statistics_model.js';
 import {nominationsIn} from './auction_engine.js';
-import {cutBlock} from './replay.js';
-import {mostOn} from './auction_model.js';
-import {lineupNeeds} from './money.js';
+import {cutBlock,auctionEvent} from './replay.js';
+import {mostOn,auctionAt} from './auction_model.js';
+import {spotsOwed} from './money.js';
 import {AUCTION_RULES,windowKey} from './rules.js';
 import {rookieSalary,rookieSlotLabel,plural,moneyExact} from '../format/index.js';
 const MIN=60000,HOUR=60*MIN;
@@ -18,7 +18,7 @@ export function shortSpan(ms){
 /** What each player did the season before this auction: {season, known, of(id) → {ppg, games, rank} | null}. known is false in a copy without past seasons, and then nobody has a figure. */
 export function lastSeason(index,auctionSeason,book=statisticsBook()){
  const season=auctionSeason-1,past=book?pastIndex(book,season,index):null;
- return {season,known:!!past,of(id){const p=past?.byId.get(id);return p?{ppg:p.ppg,games:p.games,rank:p.ppgRank?p.pos+p.ppgRank.rank:null}:null;}};
+ return {season,known:!!past,through:past?.regularThrough??null,of(id){const p=past?.byId.get(id);return p?{ppg:p.ppg,games:p.games,rank:p.ppgRank?p.pos+p.ppgRank.rank:null}:null;}};
 }
 // ---------- lineup spots ----------
 const FLEX={QB:['superflex'],RB:['flex','superflex'],WR:['flex','superflex'],TE:['flex','superflex'],DL:['defense'],LB:['defense'],DB:['defense']},SPOT={flex:'RB, WR or TE',superflex:'QB, RB, WR or TE',defense:'DL, LB or DB'};
@@ -36,12 +36,17 @@ export const openSpots=stand=>Object.entries(stand.now.needs).filter(([,n])=>n>0
  */
 export function maximumParts(room,player,who,most=mostOn(room,player,who)){
  if(!most?.known||most.code||!room.me?.stand)return null;
- const s=room.me.stand,rules=AUCTION_RULES.faa,p=room.board.byPlayer.get(player),leads=!!p&&p.wonAt===null&&room.status(p)==='Leading',own=leads?s.leading.find(l=>l.playerId===player)?.holds??0:0,others=s.leading.length-(leads?1:0),pos=who.get(player)?.pos??null;
- const before=leads?(()=>{const counts={...s.countsIfWon,[pos]:s.countsIfWon[pos]-1};return Math.max(0,rules.rosterLeast-s.withLeads+1,lineupNeeds(counts).total);})():Math.max(0,rules.rosterLeast-s.withLeads,s.ifAllWon.total);
+ const s=room.me.stand,rules=AUCTION_RULES.faa,p=room.board.byPlayer.get(player),leads=!!p&&p.wonAt===null&&room.status(p)==='Leading',lead=leads?s.leading.find(l=>l.playerId===player):null,own=lead?lead.holds:0,others=s.leading.length-(leads?1:0),pos=who.get(player)?.pos??null;
+ const before=spotsOwed(s,{pos,leads}).before.keep;
  const fills=before-most.keep,open=opensFor(s,pos),was=moneyExact(before*rules.reserve),is=moneyExact(most.reserve);
  const lines=s.leading.filter(l=>l.playerId!==player),seen=lines.filter(l=>!Number.isFinite(l.max)).length;
  return {limit:s.limit,spent:s.spent,held:s.committed-own,heldOn:others,heldAtPrice:seen,reserve:most.reserve,keep:most.keep,most:most.most,needs:s.now.total?openSpots(s):null,
-  effect:fills>0?'Fills '+plural(fills,'spot')+' you still need. Money kept back goes from '+was+' to '+is+'.':open?open+' on your roster now, and the players you lead would already fill '+(open.startsWith(pos)?pos:'it')+'. Money kept back stays at '+is+'.':'Doesn’t fill a lineup spot you still need. Money kept back '+(is===was?'stays at '+is:'goes from '+was+' to '+is)+'.'};
+  effect:(open?'Fills 1 '+(open.startsWith(pos)?pos:'lineup')+' spot':fills>0?'Fills 1 of the '+rules.rosterLeast+' spots':'Fills no spot you still need')+'. Money kept back '+(is===was?'stays at '+is:'goes from '+was+' to '+is)+'.'};
+}
+/** What a team had left under the cap when the Free Agent Auction opened, from that auction's own record: {at, room}. room is null when a salary isn't on record. */
+export function roomAtOpening(replay,team,who){
+ const at=auctionEvent(replay,'faa').opensAt,s=auctionAt({replay,id:'faa',team,now:at-1,who}).me.stand;
+ return s?{at,room:s.spent===null?null:s.limit-s.spent}:null;
 }
 /** What this team's own leading bids come to: at its own maximum where that is known, or else at the public price. atPrice counts the second kind. */
 export function leadsHeld(room){

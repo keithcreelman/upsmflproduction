@@ -35,8 +35,8 @@ test('the most a team can bid: room, less its leading bids, less $1,000 for ever
  const wr=mostFor(t,{pos:'WR'});assert.deepEqual([wr.most,wr.keep,wr.reserve],[130000,10,10000]);
  // 35 is only a what-if: eighteen more, $18,000 kept.
  assert.equal(mostFor(t,{pos:'WR',to:35}).most,122000);
- // Leading on a punter at $3,000: $137,000 free. A WR makes 18 with him, so nine more, $9,000 kept.
- const led=standing({roster:TEAM,adjustments:10000,leading:[{playerId:'1',price:3000,pos:'PN'}]});assert.equal(led.available,137000);assert.equal(mostFor(led,{pos:'WR'}).most,128000);
+ // Leading on a punter at $3,000: $137,000 free. A WR makes 17, so ten more, $10,000 kept. If the commissioner rules that players you lead count, 18, and $9,000.
+ const led=standing({roster:TEAM,adjustments:10000,leading:[{playerId:'1',price:3000,pos:'PN'}]});assert.equal(led.available,137000);assert.deepEqual([undefined,false,true].map(ruling=>mostFor(led,{pos:'WR',ruling}).most),[127000,127000,128000]);
  // His own maximum on the punter is $8,000: it counts in full, and raising it replaces it, never both.
  const own=standing({roster:TEAM,adjustments:10000,leading:[{playerId:'1',price:3000,max:8000,pos:'PN'}]});assert.equal(own.available,132000);
  assert.equal(mostFor(own,{pos:'PN',leads:true,current:8000}).most,140000-10000);
