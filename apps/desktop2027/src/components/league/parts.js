@@ -21,5 +21,7 @@ export const Views=({label,views,value,id,onPick})=>h('div',{class:'research-pre
 export const Panel=(title,...body)=>h('section',{class:'hp'},h('h3',null,title),body);
 export const pairs=rows=>h('dl',{class:'lg-facts'},rows.filter(Boolean).map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v))));
 export const go=(text,route)=>h('a',{class:'lg-go',href:'#/'+route},text,h('span',{'aria-hidden':'true'},' ›'));
+/** The one list of scores MFL changed after the games. Statistics keeps it. */
+export const CORRECTIONS='#/statistics/stat-corrections';
 export const Callout=(kind,...body)=>h('p',{class:'lg-call is-'+kind},...body);
 export const asOfDay=d=>snapshotDateLabel(d);

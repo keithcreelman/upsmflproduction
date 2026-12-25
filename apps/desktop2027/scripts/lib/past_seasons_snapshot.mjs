@@ -14,7 +14,7 @@ export const PAST_SEASONS_FILE=path.join(APP,'src/data/past_seasons.js');
 /** history: what readLeagueHistory gives. Only listed fields are carried, so a new field with a name in it can't come along. */
 export function withoutNames(history){
  const pick=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]]));
- return {through:history.through,season:history.season,owners:history.owners.map(o=>({id:o.id,name:null,now:o.now,...(o.unsettled?{unsettled:true}:{})})),
+ return {through:history.through,season:history.season,owners:history.owners.map(o=>({id:o.id,name:null,now:o.now,...(o.joint?{joint:true}:{})})),
   seasons:history.seasons.map(s=>({...pick(s,['season','weeks','divisions','pairings','playoffs']),rows:s.rows.map(r=>pick(r,['id','team','owner','record','division','finish','seed','scores']))})),
   forecasts:history.forecasts};
 }

@@ -73,9 +73,11 @@ export function Guides(){
  return root;
 }
 const ON_MFL=[['Set your lineup','lineup'],['Add or drop players','addDrop'],['Make or answer a trade offer','trades'],['Bid in an auction','auction'],['Follow live scoring','scoring'],['Read the message board','board'],['Vote in a poll','polls'],['Read player news','news'],['See your franchise’s details','franchise'],['Everything else','reports']];
+/** The league on MFL with Lite Mode asked for (decision D2, December 16, 2026). Whether it turns on from here hasn't been checked, so the page says that. */
+const LITE=LEAGUE_LINKS.lite??null;
 export const OnMfl=()=>h('div',null,h('h2',{id:'help-heading',tabindex:'-1'},'Classic MFL and Mobile 2.0'),h('p',null,'These open in a new tab. MFL may ask you to sign in.'),
  DataTable({caption:'Pages on Classic MFL',tableClass:'dt-text ut-table',rows:ON_MFL.map(([job,key])=>({job,page:MFL_PAGES[key]})),columns:[{key:'job',label:'To do this',id0:true},{key:'page',label:'Open',render:r=>outside(r.page)}]}),
- h('p',null,outside(LEAGUE_LINKS.classic,'Classic MFL home'),' · ',outside(LEAGUE_LINKS.mobile,'Mobile 2.0')),Note('Mobile 2.0 opens at its first page. It has no address for each section yet.'));
+ h('p',null,outside(LITE??LEAGUE_LINKS.classic,'Classic MFL home'),' · ',outside(LEAGUE_LINKS.mobile,'Mobile 2.0')),LITE?h('p',null,'Classic MFL home opens the league on MFL and asks for Lite Mode. We haven’t checked that it turns on from here. MFL’s own pages don’t make UPS checks.'):null,Note('Mobile 2.0 opens at its first page. It has no address for each section yet.'));
 /** The MFL page for the same job as the page you're on, for the footer. */
 export const classicFor=hash=>{const page=MFL_PAGES[[[/^#\/game-day\/lineup/,'lineup'],[/^#\/game-day/,'scoring'],[/^#\/market\/trade/,'trades'],[/^#\/market/,'addDrop'],[/^#\/auctions/,'auction'],[/^#\/league\/transactions/,'moves'],[/^#\/league\/standings/,'standings'],[/^#\/(calendar|league\/calendar)/,'calendar'],[/^#\/players/,'news'],[/^#\/front-office/,'rosters']].find(([re])=>re.test(hash))?.[1]]??null;return page&&{...page,href:inSeason(page.href)};};
 // ---------- Settings ----------

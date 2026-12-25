@@ -38,10 +38,9 @@ export function nameRuns(rows){
  return out;
 }
 /** One person's seasons, wherever they were played: titles, finishes, records. Owners with no season in the era are left out. */
-export function careers(history,era=ERAS[0],{unsettled=false}={}){
+export function careers(history,era=ERAS[0]){
  const rows=eraSeasons(history,era).flatMap(finalTable);
  return history.owners.map(owner=>{
-  if(owner.unsettled&&!unsettled)return null;                   // a season nobody is credited with yet is in no career
   const own=rows.filter(r=>r.owner===owner.id).sort((a,b)=>a.season-b.season);if(!own.length)return null;
   const record=own.map(r=>r.record).reduce(add),ap=own.map(r=>r.allPlay).reduce(add),best=own.reduce((a,b)=>b.finish<a.finish?b:a);
   return {owner,rows:own,names:nameRuns(own),seasons:own.length,from:own[0].season,to:own.at(-1).season,titles:own.filter(r=>r.finish===1).map(r=>r.season),runnerUps:own.filter(r=>r.finish===2).map(r=>r.season),
@@ -81,9 +80,9 @@ export function records(history,era=ERAS[0],n=5){
 export function rivalries(history,ownerId,era=ERAS[0]){
  const out=new Map(),seasons=eraSeasons(history,era);
  for(const s of seasons){
-  const mine=s.rows.find(r=>r.owner===ownerId);if(!mine||ownerOf(history,ownerId).unsettled)continue;
+  const mine=s.rows.find(r=>r.owner===ownerId);if(!mine)continue;
   const meet=(week,otherId,x,y,playoff)=>{
-   const other=rowOf(s,otherId);if(ownerOf(history,other.owner).unsettled)return;if(!out.has(other.owner))out.set(other.owner,{owner:ownerOf(history,other.owner),regular:[0,0,0],playoff:[0,0,0],games:[]});
+   const other=rowOf(s,otherId);if(!out.has(other.owner))out.set(other.owner,{owner:ownerOf(history,other.owner),regular:[0,0,0],playoff:[0,0,0],games:[]});
    const r=out.get(other.owner);r[playoff?'playoff':'regular'][x>y?0:x<y?1:2]++;r.games.push({season:s.season,week,mine:teamLabel(mine),theirs:teamLabel(other),x,y,playoff});
   };
   for(const [week,a,b] of s.pairings??[])if(a===mine.id||b===mine.id){const them=a===mine.id?b:a;meet(week,them,mine.scores[week-1],rowOf(s,them).scores[week-1],false);}
@@ -92,12 +91,8 @@ export function rivalries(history,ownerId,era=ERAS[0]){
  return [...out.values()].map(r=>{const total=add(r.regular,r.playoff);return {...r,total,count:sum(total),seasons:[...new Set(r.games.map(g=>g.season))],mine:[...new Set(r.games.map(g=>g.mine))],theirs:[...new Set(r.games.map(g=>g.theirs))]};})
   .sort((a,b)=>b.count-a.count||b.games.at(-1).season-a.games.at(-1).season);
 }
-/** Games against a team whose owner that season is still being confirmed. They are in nobody's series: [{season, team, count}]. */
-export function heldGames(history,ownerId,era=ERAS[0]){
- if(ownerOf(history,ownerId).unsettled)return [];
- return eraSeasons(history,era).flatMap(s=>{const mine=s.rows.find(r=>r.owner===ownerId);if(!mine)return [];
-  return s.rows.filter(r=>ownerOf(history,r.owner).unsettled).flatMap(r=>{const met=g=>g.includes(mine.id)&&g.includes(r.id),count=[...(s.pairings??[]),...s.playoffs].map(g=>g.slice(1,3)).filter(met).length;return count?[{season:s.season,team:teamLabel(r),count}]:[];});});
-}
+/** The seasons two people owned a team together: [{owner, season, team}]. They are the pair's, and in neither person's own career. */
+export const jointSeasons=(history,season=null)=>history.seasons.filter(s=>season===null||s.season===season).flatMap(s=>s.rows.filter(r=>ownerOf(history,r.owner).joint).map(r=>({owner:r.owner,season:s.season,team:teamLabel(r)})));
 export const pairedSeasons=(history,era=ERAS[0])=>eraSeasons(history,era).filter(s=>s.pairings).map(s=>s.season);
 /** "2012 and 2020–2025" */
 export function yearsText(years){
@@ -117,7 +112,7 @@ export const byStrength=(a,b)=>b.strength-a.strength||b.allPlay[0]-a.allPlay[0]|
 export function divisionCycle(history,start){
  const seasons=history.seasons.filter(s=>s.divisions&&cycleStart(s.season)===start),rows=divisionSeasons({...history,seasons});if(!seasons.length)missing('the division cycle from '+start);
  const names=[...new Set(rows.map(r=>r.id))].sort().map(id=>{const own=rows.filter(r=>r.id===id),ap=own.map(r=>r.allPlay).reduce(add);return {id,name:own.at(-1).name,seasons:own,allPlay:ap,strength:pct(ap),points:sum(own.map(r=>r.points)),titles:own.filter(r=>r.champion).map(r=>r.season)};}).sort(byStrength);
- return {start,end:start+2,through:seasons.at(-1).season,divisions:names,owners:careers({...history,seasons},ERAS[0],{unsettled:true}).sort((a,b)=>b.allPlayPct-a.allPlayPct)};
+ return {start,end:start+2,through:seasons.at(-1).season,divisions:names,owners:careers({...history,seasons}).sort((a,b)=>b.allPlayPct-a.allPlayPct)};
 }
 export const cycleStarts=history=>[...new Set(history.seasons.filter(s=>s.divisions).map(s=>cycleStart(s.season)))].sort((a,b)=>b-a);
 const plain=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();

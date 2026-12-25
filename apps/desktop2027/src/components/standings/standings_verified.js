@@ -3,7 +3,7 @@ import { h } from '../../lib/dom.js';
 import { DataTable } from '../table/table.js';
 import { FranchiseCell } from '../cell/cell.js';
 import { FranchiseName } from '../league/preview.js';
-import { Mark, go } from '../league/parts.js';
+import { Mark, go, CORRECTIONS } from '../league/parts.js';
 import { Weekly, Trends } from './weekly_trends.js';
 import { franchiseById } from '../../data/sim_franchises.js';
 import { record, EN_DASH } from '../../format/index.js';
@@ -59,7 +59,7 @@ export function resultsHeld(snapshot,changes){
   return allGames(snapshot).filter(g=>changes.some(c=>c.week===g.week&&[g.franchiseA,g.franchiseB].includes(c.franchiseId))).every(g=>Math.sign(before(g,g.franchiseA)-before(g,g.franchiseB))===Math.sign(pointsOf(g,g.franchiseA)-pointsOf(g,g.franchiseB)));
 }
 const signed=n=>(n>0?'+':'−')+Math.abs(n).toFixed(1);
-const ScoreNote=(snapshot,changes)=>h('p',{class:'rd-late'},h('b',null,'MFL’s score changed after an issue printed it'),' · ',[...new Set(changes.map(c=>c.week))].map(w=>'Week '+w+' scores for '+changes.filter(c=>c.week===w).map(c=>fname(c.franchiseId)+' ('+signed(c.now-c.was)+')').join(', ')).join('; ')+' changed after UPS Center first published them.'+(resultsHeld(snapshot,changes)?' No game’s result changed.':'')+' ','A list of score changes isn’t on this site yet.');
+const ScoreNote=(snapshot,changes)=>h('p',{class:'rd-late'},h('b',null,'MFL’s score changed after an issue printed it'),' · ',[...new Set(changes.map(c=>c.week))].map(w=>'Week '+w+' scores for '+changes.filter(c=>c.week===w).map(c=>fname(c.franchiseId)+' ('+signed(c.now-c.was)+')').join(', ')).join('; ')+' changed after UPS Center first published them.'+(resultsHeld(snapshot,changes)?' No game’s result changed.':'')+' ',h('a',{class:'ulink',href:CORRECTIONS},'See every score change'),'.');
 const STEP={points_for:'points scored',head_to_head:'their games against each other',bye_requires_division_title:'a bye needs a division title',division_winner_in_field:'division winners keep a place in the top six'};
 /** The seeding steps in plain words, with this season's teams in them. The steps are the league's own (docs/league_context_v1.md, section F.1); where they stop, this stops. */
 export function WhyThisOrder(rows,season){

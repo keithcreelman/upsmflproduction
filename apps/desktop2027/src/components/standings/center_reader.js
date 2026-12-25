@@ -6,7 +6,7 @@ import {Identity} from '../identity/identity.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {Note} from '../../screens/shared.js';
 import {plural,snapshotDateLabel} from '../../format/index.js';
-import {Mark,Panel,pairs,go} from '../league/parts.js';
+import {Mark,Panel,pairs,go,CORRECTIONS} from '../league/parts.js';
 export const hasArticle=(issue,all=CENTER_ARTICLES)=>Boolean(issue&&all?.issues.some(a=>a.id===issue.id));
 export const articleFor=(issue,all=CENTER_ARTICLES)=>all?.issues.find(a=>a.id===issue?.id)??null;
 /** One address per issue: week-14, team-3 or forecast. */
@@ -50,7 +50,7 @@ function figures(body,at,changed){
  });
  close();return out;
 }
-const Changed=list=>h('p',{class:'rd-late'},h('b',null,'MFL’s score changed after this issue'),' · ',[...new Set(list.map(c=>c.week))].map(w=>'Week '+w+': '+list.filter(c=>c.week===w).map(c=>franchiseById(c.franchiseId).name+' '+c.was.toFixed(1)+' → '+c.now.toFixed(1)).join(', ')).join('. ')+'. The issue keeps the figures it was published with. ','A list of score changes isn’t on this site yet.');
+const Changed=list=>h('p',{class:'rd-late'},h('b',null,'MFL’s score changed after this issue'),' · ',[...new Set(list.map(c=>c.week))].map(w=>'Week '+w+': '+list.filter(c=>c.week===w).map(c=>franchiseById(c.franchiseId).name+' '+c.was.toFixed(1)+' → '+c.now.toFixed(1)).join(', ')).join('. ')+'. The issue keeps the figures it was published with. ',h('a',{class:'ulink',href:CORRECTIONS},'See every score change'),'.');
 const nameOf=i=>i.kind==='weekly'?'Week '+i.week:i.franchiseId?franchiseById(i.franchiseId).name:'Season forecast';
 const WEEK_STATE={final:'Final',on:'Live · not final',open:'Not played yet'};
 /** What League says now, beside an issue that never changes. */

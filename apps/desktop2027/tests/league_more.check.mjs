@@ -2,7 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {APP} from './lib/files.mjs';
-import {onPage,read} from './lib/planner_page.mjs';
+import fs from 'node:fs';
+import {onPage,read,drawn} from './lib/planner_page.mjs';
+import {ReportsLibrary} from '../src/components/league/reports_library.js';
+import {CORRECTIONS} from '../src/components/league/parts.js';
 import {readPinnedProjection,readPinnedArticles} from '../scripts/lib/hosted_snapshot.mjs';
 import {playerIndex} from '../src/data/player_index.js';
 import {franchiseById} from '../src/data/sim_franchises.js';
@@ -85,8 +88,8 @@ test('moves can be filtered by owner: whoever had that franchise in that season,
  for(const o of now){const owner=PAST_SEASONS.owners.find(x=>x.id===o.id);assert.equal(owner.now,o.franchiseId);assert.equal(owner.name,null);assert.match(o.label,/ · owner since 20\d\d$/);}
  for(const s of PAST_SEASONS.seasons){const then=ownersIn(PAST_SEASONS,s.season);
   assert.deepEqual(then.map(o=>o.franchiseId+o.id).sort(),s.rows.map(r=>r.id+r.owner).sort());   // the register's owner for that season
-  for(const o of then){const unsettled=o.franchiseId==='0002'&&s.season===2018;assert.equal(/owner not settled$/.test(o.label),unsettled,o.label);
-   if(!unsettled){const [,a,b=/ in \d{4}$/.test(o.label)?a:9999]=/owner (?:since |in )?(\d{4})(?:–(\d{4}))?$/.exec(o.label);assert.ok(Number(a)<=s.season&&Number(b)>=s.season,o.label);}}}
+  for(const o of then){const joint=o.franchiseId==='0002'&&s.season===2018;assert.equal(/ · joint owners in 2018$/.test(o.label),joint,o.label);
+   if(!joint){const [,a,b=/ in \d{4}$/.test(o.label)?a:9999]=/owner (?:since |in )?(\d{4})(?:–(\d{4}))?$/.exec(o.label);assert.ok(Number(a)<=s.season&&Number(b)>=s.season,o.label);}}}
  // a franchise that changed hands has a different owner before and after, and the earlier one is not said to have it "since"
  const then=ownersIn(PAST_SEASONS,2010),moved=now.filter(o=>then.find(x=>x.franchiseId===o.franchiseId).id!==o.id);assert.ok(moved.length>=5);
  for(const o of moved)assert.doesNotMatch(then.find(x=>x.franchiseId===o.franchiseId).label,/since/);
@@ -121,4 +124,10 @@ test('losing bids, private offers, plans and unsent tags are nowhere in League�
 test('trackers keep activity apart from the commissioner’s decisions',()=>{
  assert.deepEqual(LEAGUE_TRACKERS.filter(t=>t.official).map(t=>t.name),['Rulings and penalties']);const text=draw(()=>LeagueTrackers());
  assert.ok(text.indexOf('League activity')<text.indexOf('Commissioner decisions'));assert.ok(text.indexOf('Auction nominations')<text.indexOf('Commissioner decisions'));assert.ok(text.indexOf('Rulings and penalties')>text.indexOf('Commissioner decisions'));
+});
+test('every mention of changed scores leads to the one list in Statistics, and none says it isn’t here',()=>{
+ onPage(()=>{document.documentElement={classList:{contains:()=>true},dataset:{}};
+  for(const [name,part] of [['Reports Library',ReportsLibrary({report:'',group:null})],['Standings',VerifiedStandings(S,'0008')]]){const box=drawn(part),links=box.all(p=>p.tagName==='A'&&p.attrs.href===CORRECTIONS);
+   if(name==='Reports Library')assert.equal(links.length,1);assert.doesNotMatch(box.textContent,/isn’t on this site yet|isn’t connected yet, so there are no counts/,name);}});
+ for(const f of ['standings_verified.js','center_reader.js'])assert.match(fs.readFileSync(APP+'/src/components/standings/'+f,'utf8'),/href:CORRECTIONS\},'See every score change'/,f);
 });

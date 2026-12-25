@@ -4,7 +4,7 @@ import {TIERS} from '../../core/tier.js';
 import {StatePanel} from '../state/state.js';
 import {EN_DASH,plural} from '../../format/index.js';
 import {LEAGUE_REPORTS,REPORT_GROUPS,REPORT_STATES} from '../../data/reports.js';
-import {Panel,pairs,Ruled} from './parts.js';
+import {Panel,pairs,Ruled,CORRECTIONS} from './parts.js';
 const CLASS={ready:'ok2',partly:'dv',building:'dv',later:'na'};
 /** The reports whose name, description, coverage, category or home has the words; group narrows to one category. */
 export function findReports(text='',group=null){
@@ -26,8 +26,7 @@ export function ReportsLibrary(state={}){
   rail.replaceChildren(...(words?[Panel(['Search results · “'+(state.report??'').trim()+'” ',h('small',null,plural(found.length,'report'))],found.slice(0,6).map(r=>h('div',{class:'rl-hit'},h('b',null,marked(r.name,words)),h('small',null,r.category+' · '+(r.home?.label??r.planned??'')),h('p',null,r.answers+'.'))),found.length>6?h('p',{class:'muted cap'},(found.length-6)+' more in the list.'):null)]:[]));
  }
  fill();
- const none=what=>[h('b',null,'Not available'),h('small',null,what)];
  return h('div',{dataset:{tier:TIERS.verified.id}},h('div',{class:'rl-find'},q,chips),count,h('div',{class:'lg-cols'},h('div',null,results,h('p',{class:'hs-note'},'Player research and records live in Statistics; this library links to them rather than copying them.')),
-  h('aside',{class:'hs-side rl-side'},rail,Panel(['Stat Corrections ',h('small',null,'one shared record')],pairs([['Official scoring correction',none('independently confirmed')],['MFL score updated',none('an existing MFL score changed')],['MFL score added',none('a missing score appeared')],['UPS data correction',none('an internal fix')]]),
-    h('p',null,'The record of changed scores isn’t connected yet, so there are no counts to show. Unknown isn’t zero.'),h('p',null,h('b',null,'Also shown in context: '),'Players, Game Day and League History will each link back to this one record.'),h('button',{type:'button',class:'ubtn sm',disabled:true},'Open Stat Corrections')))));
+  h('aside',{class:'hs-side rl-side'},rail,Panel(['Stat Corrections ',h('small',null,'one shared record')],pairs([['Official scoring correction','Independently confirmed'],['MFL score updated','An existing MFL score changed'],['MFL score added','A missing score appeared'],['UPS data correction','An internal fix']]),
+    h('p',null,'Statistics keeps the list, with the old and new score for each change.'),h('p',null,h('b',null,'Also shown in context: '),'Players, Game Day and League History will each link back to this one record.'),h('a',{class:'ubtn sm',href:CORRECTIONS},'Open Stat corrections')))));
 }

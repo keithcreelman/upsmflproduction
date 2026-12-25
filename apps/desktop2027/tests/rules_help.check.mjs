@@ -12,7 +12,9 @@ import {sitePages} from '../src/data/site_pages.js';
 import {PLACES,RULE_USED,NO_PAGE,TOPIC_USED,searchOfficial,ruleAt,changedLabel,sectionLabel} from '../src/components/rules/official.js';
 import {helpPlace,sentence,searchRules,datesFor,withDates,inDateOrder} from '../src/components/rules/rulebook.js';
 import {MOVED,findMoved,GLOSSARY} from '../src/components/rules/moved.js';
-import {GUIDES,NINE_PLACES} from '../src/components/rules/help_more.js';
+import {GUIDES,NINE_PLACES,OnMfl} from '../src/components/rules/help_more.js';
+import {LEAGUE_LINKS} from '../src/data/league_links.js';
+import {onPage,read} from './lib/planner_page.mjs';
 const source=JSON.parse(fs.readFileSync(RULES_FILE,'utf8')),main=['home','front-office','game-day','players','market','rookie-draft','auctions','statistics','league','calendar','rules-help','ups-center','settings'].map(x=>({label:x,href:'#/'+x,name:x}));
 const pages=new Set(sitePages(main).map(p=>p.href)),TAGS=['tags','extend','restructure','rookie-options'].map(x=>'#/front-office/contract-actions/'+x);   // these four are opened in tests/browser/pages_real.check.mjs
 
@@ -38,7 +40,7 @@ test('every rule opens the page it’s used on, or says there is none',()=>{
 test('old page names, guides and the nine places all lead to real pages',()=>{
  for(const [old,,href,also=[]] of MOVED)for(const x of [href,...also.map(a=>a[1])])assert.ok(pages.has(x)||x==='#/commissioner/seasonal-events',old+' → '+x);
  for(const [job,,[,href]] of GUIDES)assert.ok(pages.has(href),job);assert.equal(NINE_PLACES.length,9);for(const [name,href] of NINE_PLACES)assert.ok(pages.has(href),name);
- assert.equal(findMoved('pending trades')[0].href,'#/market/trade-war-room');assert.equal(findMoved('').length,MOVED.length);assert.equal(findMoved('zebra').length,0);assert.equal(findMoved('lite mode').length,0);
+ assert.equal(findMoved('pending trades')[0].href,'#/market/trade-war-room');assert.equal(findMoved('').length,MOVED.length);assert.equal(findMoved('zebra').length,0);assert.deepEqual(findMoved('lite mode').map(r=>[r.now,r.href]),[['Rules & Help › Classic MFL','#/rules-help/classic-mfl']]);
  assert.match(GLOSSARY.find(([k])=>k==='IDP')[1],/kickers and punters/);
 });
 test('addresses, dates and search in the rulebook',()=>{
@@ -49,7 +51,7 @@ test('addresses, dates and search in the rulebook',()=>{
 });
 const SHOWN=[...OFFICIAL.rules.flatMap(r=>(r.lines??[]).map(l=>r.at+' '+(l.text??l.cells.join(' · ')))),...RULEBOOK.topics.map(({id,...t})=>id+' '+JSON.stringify(t)),JSON.stringify(RULEBOOK.changes),JSON.stringify([GUIDES,GLOSSARY,RULEBOOK.questions,MOVED])];
 test('a line a later ruling changed, or that disagrees with the official rule, is left out and counted',()=>{
- for(const wrong of [/hard stop/i,/the trade doesn.t happen/i,/enforces the salary cap at the accept/i,/4th activation/i,/cheaper to cut later/i,/blocks an out-of-window/i,/nothing blocks you in the software/i,/punters are not eligible/i,/PN no longer eligible/i,/Round 6[^.]*IDP only/i,/IDP only/i,/no kickers/i,/All-Play %, then the overall/i,/both teams need to be compliant/i,/system doesn.t enforce/i,/until (?:the )?next (?:year.s |FA )?auction/i,/compliance (?:starts|begins) (?:when|at)/i,/legal the second the auction/i,/switched on from/i,/Applies: FA Auction start/i,/over at auction start/i,/standings sort/i,/lite mode/i])
+ for(const wrong of [/hard stop/i,/the trade doesn.t happen/i,/enforces the salary cap at the accept/i,/4th activation/i,/cheaper to cut later/i,/blocks an out-of-window/i,/nothing blocks you in the software/i,/punters are not eligible/i,/PN no longer eligible/i,/Round 6[^.]*IDP only/i,/IDP only/i,/no kickers/i,/All-Play %, then the overall/i,/both teams need to be compliant/i,/system doesn.t enforce/i,/until (?:the )?next (?:year.s |FA )?auction/i,/compliance (?:starts|begins) (?:when|at)/i,/legal the second the auction/i,/switched on from/i,/Applies: FA Auction start/i,/over at auction start/i,/standings sort/i,/lite mode (?:is|turns|will)|turns? (?:on )?lite mode/i])
   for(const text of SHOWN)assert.doesNotMatch(text,wrong,text.slice(0,60));
  const topic=id=>RULEBOOK.topics.find(t=>t.id===id).leftOut,raw=source.topics.find(t=>t.key==='trades').today.some(x=>/hard stop/.test(x));
  assert.ok(raw);assert.equal(topic('trades'),1);assert.equal(topic('cutting'),1);assert.equal(topic('extending-restructuring'),2);assert.equal(topic('deadlines'),3);assert.equal(topic('acquiring'),3);
@@ -94,4 +96,8 @@ test('the deadlines page takes its days from the league calendar: 2027’s, and 
  assert.equal(datesFor({snapshotDate:'2027-09-06',rows:cal.rows}),2027);assert.equal(datesFor({snapshotDate:'2026-09-06',rows:cal.rows}),2026);
  assert.equal(datesYear({title:'x',when:'Sun Sept 5'},2026),2027);assert.equal(datesYear({title:'x',when:'by Labor Day'},2026),null);assert.throws(()=>datesYear({title:'x',when:'Sun Sept 6, Sun Sept 7'},2026),/one year/);
  assert.equal(searchRules('contract deadline').find(f=>f.topic.id==='deadlines').topic,t);
+});
+test('Classic MFL asks for Lite Mode only through the shared link, and says it hasn’t been checked',()=>{
+ const text=onPage(()=>read(OnMfl()));
+ if(LEAGUE_LINKS.lite)assert.match(text,/asks for Lite Mode\. We haven’t checked that it turns on from here\./);else assert.doesNotMatch(text,/Lite Mode/);
 });
