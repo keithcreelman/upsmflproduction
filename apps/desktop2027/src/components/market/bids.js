@@ -26,8 +26,8 @@ export function roomAfterDrop(snapshot, franchiseId, drop) {
   return cut?.ok ? cut.years[0].roomAfter : null;
 }
 /** A menu of drops, with the league's own cut prices once they are in. The choice already made stays. */
-export function leaguePrices(snapshot, franchiseId, players, menu) {
-  askLeague(franchiseId, 'cutPrices', {}, () => { const chosen = menu.value, [first] = menu.children; menu.replaceChildren(first, ...dropOptions(snapshot, franchiseId, players)); menu.value = chosen; });
+export function leaguePrices(snapshot, franchiseId, players, menu, then = null) {
+  askLeague(franchiseId, 'cutPrices', {}, () => { const chosen = menu.value, [first] = menu.children; menu.replaceChildren(first, ...dropOptions(snapshot, franchiseId, players)); menu.value = chosen; then?.(); });
 }
 /** Why a bid can't be reviewed yet, or ''. full: what needsDrop() said. The league's own checks come later, in startAction. */
 export function bidProblem({ amount, drop, room, full, taken, least = BID_STEP, step = BID_STEP }) {

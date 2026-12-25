@@ -61,11 +61,11 @@ const flows = {
   'blind bid: placed, then withdrawn': async (a) => {
     const p = a.page; await a.to('market/free-agents'); await p.getByRole('button', { name: 'Every free agent' }).click(); await p.getByRole('button', { name: 'Bid on Sample Free Agent 1' }).click(); await p.locator('#bid-amount').fill('4000'); await a.box.getByRole('button', { name: 'Review bid' }).click(); await a.says('1. Sample Free Agent 1, $4,000');
     assert.match(await a.send('Submit bids'), /Done[\s\S]*MFL shows these bids/); assert.equal(a.L.count('/api/waivers/bbid-plan'), 1); assert.equal(a.L.bids.length, 1); await a.close();
-    await a.to('market/my-bids'); await p.getByRole('button', { name: 'Cancel group' }).click(); assert.match(await a.send('Withdraw bids'), /Done/); assert.equal(a.L.bids.length, 0); await a.close();
+    await a.to('market/my-bids'); await p.getByRole('button', { name: 'Cancel group' }).click(); assert.match(await a.send('Cancel these bids'), /Done/); assert.equal(a.L.bids.length, 0); await a.close();
   },
   'first-come add with a drop': async (a) => {
-    const p = a.page; await a.to('market/free-agents'); await p.getByRole('button', { name: 'Every free agent' }).click(); await p.getByRole('button', { name: 'Add Sample Free Agent 1' }).click(); await a.box.waitFor(); await a.says('Cap room $152,500 · active roster 29 of 30');
-    await a.box.locator('select').first().selectOption('502'); await a.box.getByRole('button', { name: /Review/ }).click(); const r = await a.send('Add player'); assert.match(r, /Done/); assert.match(r, /Cap room: \$152,500 before, \$156,500 now/, '$5,000 leaves and $1,000 arrives'); assert.ok(a.mine('9001')); assert.equal(a.mine('502'), undefined); await a.close();
+    const p = a.page; await a.to('market/free-agents'); await p.getByRole('button', { name: 'Every free agent' }).click(); await p.getByRole('button', { name: 'Add Sample Free Agent 1' }).click(); await a.box.waitFor(); await a.says('29 → 30 of 30 · uses an open spot'); await a.says('$152,500 Actual'); await a.says('$151,500 Calculated');
+    await a.box.locator('select').first().selectOption('502'); await a.box.getByRole('button', { name: /Review/ }).click(); const r = await a.send(/^Confirm add/); assert.match(r, /Applied\. MFL shows the add/); assert.match(r, /Cap room: \$152,500 before, \$156,500 now/, '$5,000 leaves and $1,000 arrives'); assert.ok(a.mine('9001')); assert.equal(a.mine('502'), undefined); await a.close();
   },
   'lineup: change one starter': async (a) => {
     const p = a.page; await a.to('game-day/lineup'); const was = a.L.starters.slice(), changed = () => a.L.starters.filter((x) => !was.includes(x)).length; assert.match(await p.locator('.gd-tools').innerText(), /18 of 18 set/); await p.locator('.gd-pick').first().click(); await a.box.locator('.gd-options button').first().click();

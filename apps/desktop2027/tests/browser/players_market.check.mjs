@@ -155,8 +155,8 @@ test('Trades, first-come adds and profile actions with a league that answers',{s
    assert.deepEqual(changed(L),[]);
    // first-come: the league says he can be added now
    await to('market/free-agents');await press('Every free agent');const add=panel.getByRole('button',{name:'Add Sample Free Agent 1'});await add.waitFor();assert.match(await panel.innerText(),/First-come adds are open/);await add.click();await box.locator('#add-drop').waitFor();
-   assert.match(await box.innerText(),/\$1,000, through this season/);assert.match(await box.locator('option').nth(1).innerText(),/\$5,000 · (no cut penalty|\$[\d,]+ cut penalty)/);await clean();
-   await press('Review add',box);await box.getByText('No one is dropped.').waitFor();await clean();await press('Cancel',box);
+   assert.match(await box.innerText(),/\$1,000 · one year · Vet-WW \(2026 only\)/);assert.match(await box.locator('option').nth(1).innerText(),/\$5,000 · (no cut penalty|\$[\d,]+ cut penalty)/);await clean();
+   await press(/^Review add/,box);await box.getByText('No one is dropped.').waitFor();await clean();await press('Cancel',box);
    // the profile: what fits a free agent, my player and another team's
    await press('Sample Free Agent 1');const quick=page.locator('.pp-panel'),menu=async()=>{await quick.getByRole('button',{name:'Actions',exact:true}).click();};await menu();await quick.getByRole('button',{name:'Add Sample Free Agent 1'}).waitFor();await clean();await page.keyboard.press('Escape');await page.keyboard.press('Escape');assert.equal(await quick.count(),0);
    await to('players');const find=async name=>{await page.locator('#players-region').getByRole('searchbox').fill(name);await page.locator('#players-region').getByRole('button',{name,exact:true}).click();await quick.waitFor();await menu();};
