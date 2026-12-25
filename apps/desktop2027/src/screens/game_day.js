@@ -22,6 +22,7 @@ const lock=p=>p?h('span',null,h('span',{class:'state '+(p.locked?'replay':'confi
 function recordedGameDay(snapshot,franchise){
  const active=sectionFrom(GAME_DAY_SECTIONS);let state={week:currentWeek(snapshot),opponent:null,mode:'lineups',tab:'week',pos:'All',show:'mine',view:'All teams',sort:'points',open:null,...chosen.get(franchise.id)};
  const asked=/^week-(\d+)$/.exec(viewParts()[0]??'')?.[1];if(asked)state.week=Number(asked);
+ const against=/^vs-(\d{4})$/.exec(viewParts()[1]??'')?.[1];if(asked&&against)state.opponent=against;
  const heading=h('h2',{id:'gd-heading',tabindex:'-1',class:'sr-only'},active),body=h('section',{class:'fo-panel',id:'gd-body','aria-labelledby':'gd-heading'});
  const set=(change,focus)=>{state={...state,...change};chosen.set(franchise.id,state);if('week' in change)keepView('game-day',active,'week-'+state.week);draw();if(focus)(find(focus)??find('gd-week'))?.focus();};
  const find=key=>body.querySelector('[id="'+CSS.escape(key)+'"]:not([disabled]),[data-fk="'+CSS.escape(key)+'"]:not([disabled])');
