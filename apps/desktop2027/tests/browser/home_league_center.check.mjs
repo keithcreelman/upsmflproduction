@@ -56,5 +56,7 @@ test('UPS Center, drafts and choices by hand: a week opens, a missing week says 
  await page.to('rules-help/proposals-and-changes');assert.equal(await page.inputValue('#prop-title'),'A test title');await page.getByRole('button',{name:'Clear'}).click();assert.equal(await page.inputValue('#prop-title'),'');
  await page.to('game-day/lineup');assert.match(await page.locator('.ufoot-links').innerText(),/Submit lineup on MFL/);
  await page.to('home');await page.locator('.h-players .hplayer').first().click();await page.locator('.pp-dock').waitFor();await page.keyboard.press('Escape');
+ await page.setViewportSize({width:1334,height:900});
+ for(const [route,name] of [['ups-center','UPS Center'],['rules-help','Rules & Help'],['calendar','Calendar']]){await page.to(route);const on=page.locator('header.ush [aria-current="page"]');assert.equal(await on.count(),1,route);assert.equal(await on.innerText(),name);assert.ok(await on.isVisible(),name+' stays in the header while it is the page');}
  assert.deepEqual(found,[]);
 }));

@@ -9,6 +9,9 @@ export function foldHeader(h) {
   FOLD_STEPS.forEach((c) => h.classList.remove(c));
   h.classList.remove('folded', 'ovx', 'two', 'nwrap');
   if (!h.clientWidth || h.dataset.fold === '0') return [];
+  // The page being read folds last, so its name stays marked in the header while there is room (UV1, LV1 boards).
+  const here = h.querySelector('.ush-u[aria-current="page"]'), own = here && FOLD_STEPS.find((c) => here.classList.contains(c));
+  const steps = own ? FOLD_STEPS.filter((c) => c !== own).toSpliced(FOLD_STEPS.indexOf('s-icon'), 0, own) : FOLD_STEPS;
   const over = () => h.scrollWidth > h.clientWidth;
   const apply = (list, test) => {
     const ap = [];
@@ -20,7 +23,7 @@ export function foldHeader(h) {
     }
     return ap;
   };
-  let ap = apply(FOLD_STEPS, over);
+  let ap = apply(steps, over);
   if (over() && h.dataset.two === '1') {
     FOLD_STEPS.forEach((c) => h.classList.remove(c)); h.classList.remove('folded'); h.classList.add('two');
     const brk = h.querySelector('.ush-brk');
@@ -32,12 +35,13 @@ export function foldHeader(h) {
       const spread = (a) => (a.length ? Math.max(...a.map(mid)) - Math.min(...a.map(mid)) : 0);
       return spread(r1) > h.querySelector('.ush-nav a').offsetHeight / 2 || spread(r2) > h.querySelector('.ush-nav a').offsetHeight / 2;
     };
-    ap = ['two'].concat(apply(FOLD_STEPS, o2));
+    ap = ['two'].concat(apply(steps, o2));
     // WCAG 1.4.10 (200% zoom): if row 1 still cannot hold the destinations and their markers, the destinations wrap instead of overflowing.
     if (o2()) { h.classList.add('nwrap'); ap.push('nwrap'); if (over()) h.classList.add('ovx'); }
   } else if (over()) h.classList.add('ovx');
   h.dataset.steps = ap.join(' ');
   const more = h.querySelector('.ush-more');
+  if (more) more.classList.toggle('is-here', Boolean(own && h.classList.contains(own)));
   if (more) more.setAttribute('aria-label', 'More: ' + ['f-cal', 'f-rh', 'f-ups'].filter((c) => h.classList.contains(c)).map((c) => UTIL_NAME[c]).join(', '));
   return ap;
 }
