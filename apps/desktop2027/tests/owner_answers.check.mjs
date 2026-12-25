@@ -83,7 +83,9 @@ test('each player is his own read, and all of it goes the moment the sign-in cha
 test('contract log: the league’s rows with their yearly amounts; a kind this page doesn’t know, or amounts that aren’t there, is no answer', async () => {
   const read = async (b) => open(() => [200, b]).reads.load('contractLog'), good = body('contract_log'), r = await read(good); assert.equal(r.data.season, 2026); assert.equal(r.data.rows.length, good.submissions.length); assert.ok(Number.isFinite(r.data.readAt));
   assert.deepEqual([...new Set(r.data.rows.map((x) => x.kind))].sort(), ['extension', 'myac', 'mym', 'restructure', 'tag']); assert.equal(r.data.rows.filter((x) => x.void).length, 1); assert.deepEqual(r.data.rows.find((x) => x.kind === 'mym').now, { type: 'Vet-Ext1', years: [5000, 5000] });
-  for (const change of [(x) => { x.kind = 'untag'; }, (x) => { x.new.contract_info = ''; x.new.salary = null; }, (x) => { x.submitted_at_utc = null; }, (x) => { x.franchise_id = '0099'; }]) { const b = body('contract_log'); change(b.submissions[1]); assert.equal((await read(b)).state, 'failed'); }
+  // the server says how each was sent in as one of eight words: the page shows none of them, and refuses the one that undoes an earlier entry
+  for (const source of ['website', 'mobile', 'trade', 'discord', 'league', 'record', 'other']) { const b = body('contract_log'); b.submissions[0].source = source; assert.deepEqual((await read(b)).data.rows, r.data.rows, source); }
+  for (const change of [(x) => { x.source = 'reverted'; }, (x) => { x.kind = 'untag'; }, (x) => { x.new.contract_info = ''; x.new.salary = null; }, (x) => { x.submitted_at_utc = null; }, (x) => { x.franchise_id = '0099'; }]) { const b = body('contract_log'); change(b.submissions[1]); assert.equal((await read(b)).state, 'failed'); }
   assert.equal((await open(() => [503, ANSWERED.contract_log_down.body]).reads.load('contractLog')).state, 'failed');
 });
 test('three-team trades and lineup rulings: only what was sent, and "none" only when the league said none', async () => {
