@@ -463,3 +463,5 @@ p.mk-bad { margin:0; font-size:var(--ups-size-small); font-weight:var(--ups-weig
 .mk-history :is(td,th) { white-space:normal; vertical-align:top; }
 .market-real table.dt.mk-history { --idw:16ch; }
 .market-results .market-people { display:grid; }
+.mk-stack-lead { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-1) var(--ups-space-4); }
+.market-real .mk-history .mk-kv dd :is(span,small,button,a) { white-space:normal; }

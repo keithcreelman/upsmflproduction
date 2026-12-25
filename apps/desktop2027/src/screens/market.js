@@ -38,7 +38,7 @@ function leagueMarket(franchise,snapshot){
   const build={'Free agents':()=>VerifiedMarket(snapshot,id),'My bids':()=>MarketBids(snapshot,id),'Trade war room':()=>MarketTrades(snapshot,id),Results:()=>MarketResults(snapshot,id)};
   panel.dataset.view=active;panel.append(h('h2',{id:'market-heading',tabindex:'-1',class:'market-subheading'},active),...build[active]());
   const page=Page(PageHead({title:'Market',stamp:'Free agents, waivers and trades',right:h('span',{class:'mk-updated'},'Free agents and rosters '+snapshotDateLabel(snapshot.market.snapshotDate)+' · '+scoresLine(playerIndex(snapshot),'scores'))}),
-    SectionTabs({area:'market',label:'Market sections',sections,active}),active==='Trade war room'?null:MarketSummary(snapshot,id,capRoom({snapshot,franchiseId:id})),panel);
+    SectionTabs({area:'market',label:'Market sections',sections,active}),active==='Trade war room'||active==='Results'?null:MarketSummary(snapshot,id,capRoom({snapshot,franchiseId:id})),panel);
   page.classList.add('research-page','market-page','market-real');return page;
 }
 export const marketScreen=defineScreen({id:'market',title:'Market',destination:'Market',tier: 'simulated',render:({franchise})=>{

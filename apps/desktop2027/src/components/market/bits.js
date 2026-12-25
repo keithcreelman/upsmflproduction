@@ -32,3 +32,6 @@ export function AddMenu({ id, label, name, options, onPick, disabled = false, va
   return h('select', { class: 'mk-add', id, disabled, 'aria-label': name, on: { change: (e) => onPick(e.target.value) } }, h('option', { value: '', selected: value === '' }, label), options);
 }
 export const AddLine = (...parts) => h('div', { class: 'mk-addl' }, parts.flat().filter(Boolean).map((p, i) => [i ? h('span', { class: 'muted', 'aria-hidden': 'true' }, ' · ') : null, p]));
+/** On a phone a wide table becomes one column: the first `lead` cells, then every other cell under its own label, so nothing hides off to the side. */
+export const Stack = (heading, columns, lead = 1) => (globalThis.innerWidth >= 600 ? columns : [{ key: 'stack', label: heading, render: (r) => [h('div', { class: 'mk-stack-lead' }, columns.slice(0, lead).map((c) => h('div', null, c.render(r)))),
+  h('dl', { class: 'mk-kv' }, columns.slice(lead).map((c) => h('div', null, h('dt', null, c.label), h('dd', null, c.render(r)))))] }]);

@@ -11,7 +11,7 @@ import { saveFile } from '../draft/bits.js';
 import { seenBy, pickLabel } from '../standings/transactions_verified.js';
 import { ThreeCard } from './trade_offers.js';
 import { nameOf } from './trade_parts.js';
-import { Chip, Status, Dim, Help } from './bits.js';
+import { Chip, Status, Dim, Help, Stack } from './bits.js';
 
 const SIZE = 15;
 /** Every trade in the log, newest first, read from `who`'s side when one team is asked for. */
@@ -29,8 +29,8 @@ export function History({ snapshot, index, me, words, aside }) {
   function draw(focus) {
     const all = chosen(), rows = all.slice(0, shown), [a, b] = all.length ? [dateLabel(all.at(-1).at * 1000), dateLabel(all[0].at * 1000)] : [];
     title.replaceChildren(plural(all.length, 'completed trade'), ' ', h('span', { class: 'mk-h-m' }, all.length ? (a === b ? a : `${a} to ${b}`) : String(index.season)), ' ', Chip('actual'));
-    host.replaceChildren(rows.length ? DataTable({ caption: 'Completed trades', tableClass: 'dt-text mk-history', rows, mineKey: (r) => !who && (r.franchiseId === me || r.partnerId === me), columns: [{ key: 'when', label: 'When', id0: true, render: (r) => h('span', { class: 'mk-nw' }, dateLabel(r.at * 1000), Dim(timeLabel(r.at * 1000))) },
-      { key: 'one', label: who ? `${nameOf(who)} gave` : 'One side gave', render: (r) => side(r.franchiseId, r.removed) }, { key: 'two', label: 'The other side gave', render: (r) => side(r.partnerId, r.added) }, { key: 'receipt', label: 'Receipt', render: (r) => [Status('Completed', 'ok'), Dim(r.byCommissioner ? 'entered by the commissioner' : 'on MFL’s transaction log')] }] }) : h('p', { class: 'muted' }, 'No completed trades match.'));
+    host.replaceChildren(rows.length ? DataTable({ caption: 'Completed trades', tableClass: 'dt-text mk-history', rows, mineKey: (r) => !who && (r.franchiseId === me || r.partnerId === me), columns: Stack('Trades, latest first', [{ key: 'when', label: 'When', id0: true, render: (r) => h('span', { class: 'mk-nw' }, dateLabel(r.at * 1000), Dim(timeLabel(r.at * 1000))) },
+      { key: 'one', label: who ? `${nameOf(who)} gave` : 'One side gave', render: (r) => side(r.franchiseId, r.removed) }, { key: 'two', label: 'The other side gave', render: (r) => side(r.partnerId, r.added) }, { key: 'receipt', label: 'Receipt', render: (r) => [Status('Completed', 'ok'), Dim(r.byCommissioner ? 'entered by the commissioner' : 'on MFL’s transaction log')] }]) }) : h('p', { class: 'muted' }, 'No completed trades match.'));
     more.replaceChildren(...(all.length > rows.length ? [Button({ label: `Show ${Math.min(SIZE, all.length - rows.length)} more`, onClick: () => { const from = shown; shown += SIZE; draw(from); } })] : [])); if (focus !== undefined) host.querySelectorAll('tbody tr')[focus]?.querySelector('button')?.focus();
   }
   draw();
