@@ -753,6 +753,7 @@ test("a rehearsal records nothing and sends nothing, whatever it asks to pass ov
 
 test("a revert restores a recorded contract even inside a pickup's closed window, and is itself recorded", async () => {
   const { env, mfl } = fresh(); bindSelf(env);
+  Object.assign(mfl.st.salaries.find((r) => r.id === "15000"), { contractYear: "3", contractStatus: "Vet-Ext1", contractInfo: "CL 3|TCV 100K" });   // the extension being taken back is on MFL
   mfl.st.transactions = [{ type: "FREE_AGENT", franchise: "0003", transaction: "15000,|", timestamp: String(NOW_S() - 86400) }];
   env.UPS_MFL_DB.raw.exec("CREATE TABLE IF NOT EXISTS ups_extension_submissions (id INTEGER PRIMARY KEY, season TEXT, player_id TEXT, player_name TEXT, position TEXT, franchise_id TEXT, source TEXT, prior_salary INTEGER, prior_contract_year INTEGER, prior_contract_status TEXT, prior_contract_info TEXT, new_salary INTEGER, new_contract_year INTEGER, new_contract_status TEXT, new_contract_info TEXT, dry_run INTEGER)");
   env.UPS_MFL_DB.raw.prepare("INSERT INTO ups_extension_submissions (id, season, player_id, player_name, position, franchise_id, prior_salary, prior_contract_year, prior_contract_status, prior_contract_info, new_salary, new_contract_year, new_contract_status, new_contract_info) VALUES (1,'2026','15000','Test','WR','0003',30000,2,'Vet-FAA',?,30000,3,'Vet-Ext1','CL 3|TCV 100K')").run(ORIG.contractInfo);
@@ -840,7 +841,8 @@ test("no path creates a Mid-Year Multi or an extension without its checks, whate
         const { env, mfl } = fresh(); windowOpen(env, true); arrange(env, mfl);
         const r = await send(env, path, q, body({ ...extra, commish_override_flag: 1, ...OVERRIDE(EVERY_RULE) }));
         t.ok(r.status >= 400, `${label} ${who} ${world}: ${r.status} ${r.text.slice(0, 250)}`);
-        if (world !== "history unreadable" || !/MYM$/.test(label)) t.equal(r.json.rule || (r.json.details || {}).rule, rule, `${label} ${world}: ${r.text.slice(0, 250)}`);
+        if (world === "contract unreadable") t.equal(r.json.code, "CONTRACT_UNREADABLE", `${label} ${who}: ${r.text.slice(0, 250)}`);   // refused before any rule is read
+        else if (world !== "history unreadable" || !/MYM$/.test(label)) t.equal(r.json.rule || (r.json.details || {}).rule, rule, `${label} ${world}: ${r.text.slice(0, 250)}`);
         t.equal(mfl.writes("salaries").length, 0, `${label} ${who} ${world}`); t.equal(entries(env).length, 0);
       }
     }

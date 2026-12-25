@@ -26,7 +26,7 @@ const nowS = () => Math.floor(Date.now() / 1000);
 const ROOKIE = { id: "15000", salary: "1000", contractYear: "1", contractStatus: "Rookie-WW", contractInfo: "CL 1| TCV 1K| AAV 1K" };
 const VET = { id: "16000", salary: "3000", contractYear: "1", contractStatus: "Vet-WW", contractInfo: "CL 1| TCV 3K| AAV 3K" };
 const bbid = (fid, add, agoDays) => ({ type: "BBID_WAIVER", franchise: fid, transaction: `${add},|1000|`, timestamp: String(nowS() - Math.round(agoDays * DAY)) });
-let outbound = [], mode = "", modeOnce = false;
+let outbound = [], mode = "", salFail = false, modeOnce = false;
 
 function fresh(over, opts) {
   opts = opts || {};
@@ -50,6 +50,7 @@ function fresh(over, opts) {
   globalThis.fetch = async (u, i) => {
     const url = String(u), method = String((i && i.method) || "GET").toUpperCase();
     outbound.push({ url, method });
+    if (salFail && /\/export\?/.test(url) && /TYPE=salaries/.test(url)) return new Response("busy", { status: 500 });
     const isSalImport = /\/import\?/.test(url) && /TYPE=salaries/.test(url) && method === "POST";
     if (isSalImport && mode) {
       const m = mode; if (modeOnce) mode = "";
@@ -457,6 +458,73 @@ test("READS NEVER WRITE THE SCHEMA: options and status before any submit leave t
   const has = env.UPS_MFL_DB.raw.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'ups_owner_mym_runs'").get().n;
   t.equal(has, 0);
   mfl.restore();
+});
+
+// ── ONE LINE FOR EVERYBODY: the owner's request and the commissioner's entry for the same player (contract_send_once.js) ──
+const COMMISH = (more) => ({ L: LG, YEAR: "2026", type: "MANUAL_CONTRACT_UPDATE", submission_kind: "manual", player_id: "15000", player_name: "Test", franchise_id: "0003", position: "WR",
+  salary: 20000, contract_year: 2, contract_status: "Vet-FAA", contract_info: "CL 2| TCV 40K| AAV 20K", commish_override_flag: 1, ...more });
+const enter = (env, more) => callWorker(env, "POST", `/commish-contract-update?L=${LG}&YEAR=2026&APIKEY=${ADMIN_KEY}`, { body: COMMISH(more) });
+const OPT = "mym2", STATE = (env) => env.UPS_MFL_DB.raw.prepare("SELECT state FROM ups_owner_mym_runs").all().map((r) => r.state).join();
+const kept = (env) => env.UPS_MFL_DB.raw.prepare("SELECT value FROM ups_settings WHERE key LIKE 'contract_send:%'").all().map((r) => JSON.parse(r.value));
+// runs fn(url, init) before each request to MFL goes out
+const watch = (fn) => { const inner = globalThis.fetch; globalThis.fetch = async (u, i) => { await fn(String(u), i); return inner(u, i); }; };
+const isImport = (u, i) => /\/import\?/.test(u) && /TYPE=salaries/.test(u) && i && i.method === "POST", isRead = (u) => /\/export\?/.test(u) && /TYPE=salaries/.test(u);
+
+test("AT ONCE: an owner's request and a commissioner's entry for one player are one import, whichever way they fall and whatever the terms", async () => {
+  for (const same of [false, true]) for (const delay of [0, 5, 20]) for (const first of ["owner", "commissioner"]) {
+    const a = fresh(), e = (await shown(a.env, OPT)).terms, label = `${first} first by ${delay}, same terms ${same}`; outbound = []; watch((u, i) => (isImport(u, i) ? new Promise((r) => realTimeout(r, 60)) : null));   // slow enough that the two overlap
+    const own = () => submit(a.env, { option: OPT, expected_contract_info: e.contract_info }), com = () => enter(a.env, same ? { salary: live(a.mfl).salary, contract_year: e.contract_year, contract_info: e.contract_info, contract_status: "Vet-FAA" } : {});
+    const one = first === "owner" ? own() : com(); await new Promise((r) => realTimeout(r, delay)); const two = first === "owner" ? com() : own();
+    const out = await Promise.all([one, two]), [o, c] = first === "owner" ? out : out.reverse();
+    t.equal(salImports().length, 1, `${label}: ${o.text.slice(0, 200)} / ${c.text.slice(0, 200)}`);
+    t.equal([o, c].filter((r) => r.status === 200).length, 1, label);
+    if (o.status !== 200) { t.ok(o.status >= 400, `${label}: ${o.text.slice(0, 250)}`); t.equal(o.json.ok, false); t.ok(o.json.message, label); t.ok(["", "expired"].includes(STATE(a.env)), `${label}: ${STATE(a.env)}`); }
+    a.mfl.restore();
+  }
+});
+
+test("NO ANSWER to the owner's send: the commissioner's entry waits ten minutes and is told when it was first asked; then a person can enter it", async () => {
+  for (const landed of [true, false]) {
+    const a = fresh(), e = (await shown(a.env, OPT)).terms.contract_info; mode = landed ? "lose_after" : "lose_before"; outbound = []; watch((u, i) => { if (isImport(u, i) && mode) salFail = true; });
+    const o = await submit(a.env, { option: OPT, expected_contract_info: e }); salFail = false; mode = "";
+    t.equal(o.json.status, "unconfirmed", o.text.slice(0, 200)); t.equal(salImports().length, 1);
+    const c = await enter(a.env); t.equal(c.status, 409, c.text.slice(0, 250)); t.equal(c.json.code, "another_change_sent");
+    t.match(c.json.reason, /isn't known, so this one wasn't sent.*ten minutes\. The other change was first asked [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\s[AP]M ET\.$/); t.equal(salImports().length, 1);
+    later(601000); try { const again = await enter(a.env); t.equal(again.status, 200, again.text.slice(0, 250)); t.equal(salImports().length, 2); } finally { clockBack(); }
+    a.mfl.restore();
+  }
+});
+
+test("NO ANSWER to the commissioner's send: the owner's request isn't sent, says why, and can be sent after ten minutes", async () => {
+  const a = fresh(), e = (await shown(a.env, OPT)).terms.contract_info; mode = "lose_before"; outbound = [];
+  const c = await enter(a.env); mode = ""; t.equal(c.status, 502, c.text.slice(0, 200)); t.equal(salImports().length, 1);
+  const o = await submit(a.env, { option: OPT, expected_contract_info: e }); t.equal(o.status, 409, o.text.slice(0, 250)); t.equal(o.json.reason, "another_change_sent"); t.match(o.json.message, /Another change to this player's contract was just sent.*first asked/);
+  t.equal(salImports().length, 1); t.equal(STATE(a.env), "expired");
+  later(601000); try { const again = await submit(a.env, { option: OPT, expected_contract_info: e }); t.equal(again.json.status, "applied", again.text.slice(0, 250)); t.equal(salImports().length, 2); } finally { clockBack(); }
+  a.mfl.restore();
+});
+
+test("MFL REFUSED the owner's send: nobody waits", async () => {
+  const a = fresh(), e = (await shown(a.env, OPT)).terms.contract_info; mode = "error_4xx"; const o = await submit(a.env, { option: OPT, expected_contract_info: e }); t.equal(o.json.status, "mfl_refused"); mode = "";
+  const c = await enter(a.env); t.equal(c.status, 200, c.text.slice(0, 250)); a.mfl.restore();
+});
+
+test("READ AGAIN just before sending: a contract that changed since the checks, or can't be read, isn't written over, and nobody is held up by it", async () => {
+  for (const who of ["owner", "commissioner"]) for (const how of ["changed", "unreadable"]) {
+    const a = fresh(), e = (await shown(a.env, OPT)).terms.contract_info, label = `${who}, ${how}`; outbound = [];
+    // the claim is on file exactly when the second look happens
+    let done = false; watch(async (u) => { if (done || !isRead(u) || !(() => { try { return kept(a.env).some((v) => v.sent_at_utc && !v.http); } catch (_) { return false; } })()) return; done = true; if (how === "changed") live(a.mfl).contractInfo += " "+"x"; else salFail = true; });
+    const r = who === "owner" ? await submit(a.env, { option: OPT, expected_contract_info: e }) : await enter(a.env); salFail = false;
+    t.ok(done, label); t.equal(salImports().length, 0, `${label}: ${r.text.slice(0, 200)}`); t.equal(r.status, how === "changed" ? 409 : who === "owner" ? 503 : 502, label); t.match(r.text, how === "changed" ? /contract changed while this request was being checked/ : /Couldn't read this player's contract on MFL again/, label);
+    if (who === "owner") t.equal(STATE(a.env), "expired", label); if (how === "changed") live(a.mfl).contractInfo = live(a.mfl).contractInfo.replace(/ x$/, "");
+    const next = await enter(a.env, { contract_info: "CL 2| TCV 40K| AAV 20K| Y1-20K, Y2-20K" }); t.equal(next.status, 200, `${label}: ${next.text.slice(0, 250)}`); t.equal(salImports().length, 1, label); a.mfl.restore();
+  }
+});
+
+test("CAN'T BE KEPT ON FILE: the owner's request isn't sent", async () => {
+  const a = fresh(), e = (await shown(a.env, OPT)).terms.contract_info; outbound = [];
+  a.env.UPS_MFL_DB.raw.exec("CREATE TABLE IF NOT EXISTS ups_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT); CREATE TRIGGER no_more BEFORE INSERT ON ups_settings WHEN NEW.key LIKE 'contract_send:%' BEGIN SELECT RAISE(ABORT, 'full'); END");
+  const o = await submit(a.env, { option: OPT, expected_contract_info: e }); t.equal(o.status, 503, o.text.slice(0, 250)); t.match(o.text, /nothing was changed/i); t.equal(salImports().length, 0); a.mfl.restore();
 });
 
 await run("owner_mym");
