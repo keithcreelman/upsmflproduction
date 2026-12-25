@@ -337,7 +337,7 @@ test('through the real relay: which reads and reviews work on the private site t
     const connect = createConnect({ server: site, ask: async (at, init) => { const r = await relay.fetch(new Request(`${site}${at}`, { method: init.method, headers: init.headers })); const why = r.headers.get('x-relay-refused'); if (why) refusals.add(`${at.split('?')[0]} ${why}`); return r; } });
     const o = await open(L, { connect }); const who = await o.session.check(); assert.equal(who.fid, '0001', who.why); const states = {};
     for (const r of READS) states[r] = (await o.reads.load(r)).state;
-    const waiting = ['contractLog', 'nextSeason', 'myOffers', 'addsNow', 'cutPrices', 'midYear', 'restructures', 'deadlines', 'threeTeam']; for (const n of waiting) assert.equal(states[n], 'unavailable', n);   // the league server doesn't have them yet, or this site's door doesn't pass them (the last one)
+    const waiting = ['contractLog', 'nextSeason', 'myOffers', 'addsNow', 'cutPrices', 'midYear', 'restructures', 'deadlines', 'threeTeam', 'lineupRulings', 'taxiCallups']; for (const n of waiting) assert.equal(states[n], 'unavailable', n);   // the league server doesn't have them yet
     assert.equal((await o.reads.load('extensionTerms', { playerId: '100' })).state, 'unavailable'); 
     // contracts from earlier seasons come through the door; the league server failing partway is a failure, never "none on record"
     const bundle = globalThis.fetch, says = (body) => { globalThis.fetch = async (href, init) => (new URL(href).pathname === '/api/player-bundle' ? new Response(JSON.stringify(body)) : bundle(href, init)); };

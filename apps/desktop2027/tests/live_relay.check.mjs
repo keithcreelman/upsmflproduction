@@ -8,7 +8,7 @@ import relayModule, * as everything from '../hosted-live/read_relay.js';
 import { LIVE_CONFIG } from '../src/live/config.js';
 import { createConnect, SIGN_IN_HEADER } from '../src/live/connect.js';
 import { createPhone } from '../src/live/phone.js';
-import { DESK } from './lib/desktop_answers.mjs';
+import { ANSWERED, DESK, ONE_PLAYER } from './lib/desktop_answers.mjs';
 
 const SERVER = /^const LEAGUE_SERVER = '([^']+)';$/m.exec(fs.readFileSync(path.join(APP, 'hosted-live/read_relay.js'), 'utf8'))[1]; const SITE = 'https://private.example'; const SECRET = 'made+up/value==';
 const real = { ask: globalThis.fetch, log: {} }; let asked = []; let next; const spoken = [];
@@ -25,7 +25,7 @@ const refused = async (at, init, status, why) => { const n = asked.length; const
 const READS = ['/api/current-lineup-week?YEAR=2026', '/api/lineup-matchups?YEAR=2026&W=15', '/api/player-status?season=2026&L=74598', '/api/league-events?season=2026&from=all', '/api/standings?year=2026', '/api/franchise-assets?L=74598&YEAR=2026&fid=0001', '/api/player-weekly-box?season=2026&mfl_id=12345&L=74598', '/api/hot-cold?YEAR=2026', '/api/player-seasons?mfl_id=12345&L=74598', '/api/position-season-stats?season=2026&through=14&group=WR',
   '/api/nfl-scoreboard?season=2026&week=15&type=2', '/api/nfl-game?season=2026&event=401873124', '/api/nfl-depth?season=2026&team=ALL', '/api/nfl-news?season=2026', '/api/nfl-news?season=2026&team=DEN', '/api/nfl-reported?season=2026&part=teams', '/api/scoring-rules?L=74598&YEAR=2026', '/api/mfl-detailed?L=74598&YEAR=2026&P=13130&W=14', '/api/fantasy-points-against?L=74598&YEAR=2026&week_min=1&week_max=15', '/api/fpa-detail?L=74598&YEAR=2026&team=DEN&pos=WR', '/api/fantasy-sos?L=74598&season=2026&v=2', '/api/trade-bait-notes?L=74598&year=2026&franchiseId=0001'];
 const TYPES = ['league', 'rosters', 'salaryAdjustments', 'players', 'weeklyResults', 'playerScores', 'projectedScores', 'liveScoring', 'schedule', 'nflSchedule', 'nflByeWeeks', 'leagueStandings', 'playoffBrackets', 'playoffBracket', 'transactions', 'futureDraftPicks', 'freeAgents', 'tradeBait'];
-const OWN = DESK.map((p) => `${p}?L=74598&YEAR=2026${p === '/api/read/extension' ? '&player_id=15000' : ''}`);   // the owner's own answers
+const OWN = DESK.map((p) => `${p}?L=74598&YEAR=2026${ONE_PLAYER.includes(p) ? '&player_id=15000' : ''}`);   // the owner's own answers
 const WRITES = ['/api/submit-lineup', '/roster-workbench/action', '/api/trades/proposals', '/api/trades/proposals/action', '/api/trades/compliance-preview', '/api/trades/3way', '/api/trades/3way/cancel', '/api/trades/3way/recheck', '/api/trades/3way/respond', '/api/waivers/bbid-plan', '/api/waivers/fcfs', '/commish-contract-update', '/offer-mym', '/api/contracts/extension', '/api/contracts/mym', '/api/saved/save', '/api/saved/remove'];
 const LEFT_OUT = ['/api/read/saved', '/roster-workbench', '/api/cap-penalty/preview', '/api/waivers/availability', '/api/waivers/state', '/api/cap-adjustments/next-season', '/api/contracts/extension-options', '/api/contracts/extension-status', '/api/contracts/mym-options', '/api/contracts/mym-status', '/api/contracts/usage', '/admin/contract-submissions', '/admin/import-rosters', '/', '/api', '/api/mfl-import', '/api/trade-bait', '/api/player-news', '/api/report'];
 
@@ -77,21 +77,24 @@ test('the sign-in: header only, own reads only, never in an answer, a log or any
   for (const echo of [{ you: SECRET }, { you: `x${encodeURIComponent(SECRET)}y` }]) { next = () => json(echo); const r = await call('/live/api/me?L=74598', { headers: held }); assert.equal(r.status, 502); assert.doesNotMatch(await r.text(), /made/); }
   next = () => { throw new Error(`failed at ${SECRET}`); }; const r = await call('/live/api/me?L=74598', { headers: held }); assert.equal(r.status, 504); assert.doesNotMatch(await r.text(), /made|failed at/); assert.deepEqual(spoken, []);
 });
-test('the owner answers: exactly eight addresses, and only the fields each one takes', async () => {
-  const held = { headers: { [SIGN_IN_HEADER]: encodeURIComponent(SECRET) } }; assert.equal(new Set(DESK).size, 8);
+test('the owner answers: exactly thirteen addresses, and only the fields each one takes', async () => {
+  const held = { headers: { [SIGN_IN_HEADER]: encodeURIComponent(SECRET) } }; assert.equal(new Set(DESK).size, 13);
   const listed = [...fs.readFileSync(path.join(APP, 'hosted-live/read_relay.js'), 'utf8').matchAll(/'(\/api\/read\/[^']+)'/g)].map((m) => m[1]); assert.deepEqual(listed.sort(), [...DESK, '/api/read/saved'].sort()); await refused('/live/api/read/saved?L=74598&YEAR=2026', held, 403, 'not_offered');   // written down, but not offered while its switch is off
   for (const at of OWN) {
-    const has = /cut-prices|extension|mid-year/.test(at), bare = at.replace('&player_id=15000', ''); asked = [];
+    const has = /cut-prices|extension|mid-year|past-contracts/.test(at), bare = at.replace('&player_id=15000', ''); asked = [];
     if (has) { assert.equal((await call(`/live${bare}&player_id=15000`, held)).status, 200); assert.equal(asked[0].url.searchParams.get('player_id'), '15000'); for (const bad of ['x', '1,2', '12345678', '']) await refused(`/live${bare}&player_id=${bad}`, held, 403); } else await refused(`/live${bare}&player_id=15000`, held, 403, 'field_not_allowed');
     for (const extra of ['franchise_id=0001', 'fid=0001', 'F=0001', '_=1790000000000', 'W=3', 'JSON=1', 'comment=1']) await refused(`/live${at}&${extra}`, held, 403, 'field_not_allowed');
     for (const other of [at.replace('2026', '2025'), at.replace('2026', '2027'), at.replace('74598', '25625'), at.replace('&YEAR=2026', ''), at.replace('?', '/?'), at.replace('?', '/x?'), at.replace('/api/read/', '/api/Read/')]) await refused(`/live${other}`, held, 403);
   }
-  await refused('/live/api/read/extension?L=74598&YEAR=2026', held, 403); for (const at of ['/api/read', '/api/read/', '/api/read/other', '/api/read/usage']) await refused(`/live${at}?L=74598&YEAR=2026`, held, 403, 'not_offered');
+  for (const p of ONE_PLAYER) await refused(`/live${p}?L=74598&YEAR=2026`, held, 403, 'field_missing'); for (const at of ['/api/read', '/api/read/', '/api/read/other', '/api/read/usage']) await refused(`/live${at}?L=74598&YEAR=2026`, held, 403, 'not_offered');
   next = () => json({ ok: false, error: 'not_found' }, { status: 404 }); const gone = await call(`/live${OWN[0]}`, held); assert.equal(gone.status, 404); assert.equal(gone.headers.get('x-relay-refused'), null, 'the league server’s own "not here" is not the relay’s refusal');
 });
 test('a note written with a trade offer gets through on that one address, and nothing else about a person does', async () => {
   const held = { headers: { [SIGN_IN_HEADER]: encodeURIComponent(SECRET) } }, one = { trade_id: '1', comment: 'Deal?', comments: 'x', email: 'p@example.com', owner_name: 'Private Person', phone: '555' };
   for (const at of OWN) { next = () => json({ received: [one] }); assert.deepEqual(await (await call(`/live${at}`, held)).json(), { received: [/trade-offers/.test(at) ? { trade_id: '1', comment: 'Deal?' } : { trade_id: '1' }] }, at); }
+  // what the three owners wrote on their own three-team trade is part of that answer; which part of an answer couldn't be read comes through too
+  next = () => json({ trades: [{ id: 'a', notes: 'words', discord_ids: '1' }] }); assert.deepEqual(await (await call(`/live${OWN.find((x) => /three-team/.test(x))}`, held)).json(), { trades: [{ id: 'a', notes: 'words' }] });
+  next = () => json(ANSWERED.contract_log_down.body, { status: 503 }); const down = await call(`/live${OWN.find((x) => /contract-log/.test(x))}`, held); assert.equal(down.status, 503); assert.deepEqual((await down.json()).unread, ['tags']);
   next = () => json({ comment: 'x', ok: true }); assert.deepEqual(await (await call(`/live${READS[4]}`)).json(), { ok: true });
 });
 // Contracts from earlier seasons: the league server's answer about one player is large and names people, so this door says what may leave it, not what may not.

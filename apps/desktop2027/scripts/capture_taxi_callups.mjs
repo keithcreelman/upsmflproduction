@@ -3,13 +3,14 @@
 //   node scripts/capture_taxi_callups.mjs 2026 <private folder> --fetch   asks MFL's public pages for what the folder lacks, one at a time, 1.5 s apart, then writes
 //   node scripts/capture_taxi_callups.mjs 2026 <private folder>           from answers already there; no request is made
 // It refuses until Week 17 is final: every game over, and the Thursday after it past noon Eastern. For 2026 that is January 7, 2027.
+// Which NFL team a player was on in a given week comes from captures/statistics.json, which has to hold that season. Without it nothing is saved.
 // Public pages only: no sign-in, no key, no write to the league, no upload. The folder has to be outside any repository.
 // Afterward: UPS_CALLUP_HISTORY=<folder>/callups_2026.json for the private build (scripts/build_hosted_snapshot.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {wanted,finalFrom,historyFrom,checkHistory,tooEarly,notYet,WEEKS} from './lib/taxi_callups.mjs';
-const LEAGUE='74598';
+import {wanted,finalFrom,historyFrom,checkHistory,weeklyTeams,tooEarly,notYet,WEEKS} from './lib/taxi_callups.mjs';
+const LEAGUE='74598',STATISTICS=new URL('../captures/statistics.json',import.meta.url);
 export const address=({type,season,week})=>'https://www48.myfantasyleague.com/'+season+'/export?TYPE='+type+(week?'&W='+week:'')+(type==='nflSchedule'?'':'&L='+LEAGUE)+'&JSON=1';
 /** The folder, or a refusal when it is inside a repository. */
 export function privateFolder(dir){
@@ -31,9 +32,9 @@ export async function collect(dir,season,{ask=fetch,wait=ms=>new Promise(r=>setT
  return asked;
 }
 /** Makes the record from the folder's answers, checks it, and writes it. -> its path. */
-export function capture(dir,season,{now=Date.now()}={}){
+export function capture(dir,season,{now=Date.now(),book=JSON.parse(fs.readFileSync(STATISTICS,'utf8'))}={}){
  const answers=new Map(wanted(season).filter(w=>fs.existsSync(path.join(dir,w.file))).map(w=>[w.file,{body:JSON.parse(fs.readFileSync(path.join(dir,w.file),'utf8')),readAt:fs.readFileSync(path.join(dir,w.file+'.at'),'utf8').trim()}]));
- const record=historyFrom(answers,{season,now});checkHistory(record,{now});
+ const record=historyFrom(answers,{season,now,weekly:weeklyTeams(book,season)});checkHistory(record,{now});
  const out=path.join(dir,'callups_'+season+'.json');fs.writeFileSync(out,JSON.stringify(record,null,1)+'\n',{mode:0o600});return out;
 }
 async function main([year,folder,flag]){
@@ -42,6 +43,6 @@ async function main([year,folder,flag]){
  const out=capture(dir,season),r=JSON.parse(fs.readFileSync(out,'utf8')),rows=Object.entries(r.players),used=n=>rows.filter(([,w])=>w?.length===n).length;
  console.log('Saved '+out+'\n'+rows.length+' picks: '+used(0)+' used none, '+used(1)+' one, '+used(2)+' two, '+used(3)+' three, '+rows.filter(([,w])=>w?.length>3).length+' four or more.');
  for(const [id,why] of Object.entries(r.held))if(r.players[id]===null)console.log('Held for review, player '+id+': '+why.join('; '));
- for(const [id,weeks] of Object.entries(r.byes))if(r.players[id]?.length<=3)console.log('Look over: player '+id+' was active in Week '+weeks.join(', ')+', his NFL team’s week off, so it wasn’t counted. If he changed NFL teams, check it.');
+ for(const [id,weeks] of Object.entries(r.byes))if(r.players[id]?.length<=3)console.log('Look over: player '+id+' was active in Week '+weeks.join(', ')+', the week off of the NFL team he was on then, so it wasn’t counted.');
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main(process.argv.slice(2)).catch(e=>{console.error('Nothing saved: '+e.message.split('\n')[0]);process.exitCode=1;});

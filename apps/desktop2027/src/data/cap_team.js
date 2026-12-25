@@ -4,7 +4,7 @@
 import {nowOr,todayOr} from './today.js';
 import {position,contractType,moneyExact,dateLabel,timeLabel} from '../format/index.js';
 import {capRoom} from './cap_room.js';
-import {playerIndex,playerName,contractText,NO_POSITION} from './player_index.js';
+import {playerIndex,playerName,contractText,NO_POSITION,NFL_BYES} from './player_index.js';
 import {SEASON_LIMIT} from './roster_limit.js';
 import {commitments} from './cap_adjustments.js';
 import {cutCost,cutChargeSeason,contractStartWeeks,taxiEligible,weekOf,PICKUPS} from './cap_cut.js';
@@ -12,10 +12,11 @@ import {priceExtension,loadExtension} from './cap_extension.js';
 import {offseasonOf,weeksFinished} from './cap_season.js';
 import {canMove,loadedKind,LIMITS} from './restructure.js';
 import {tagBoard,tagEstimate} from './tag_plan.js';
-import {leagueAnswer,leagueCut} from './league_answers.js';
+import {leagueAnswer,leagueWide,leagueCut} from './league_answers.js';
 import {TAXI,DEFENSE,taxiVerdict,countedWeeks,earlierCallups,taxiRoom,usedWords,nth} from './taxi_rule.js';
 import {activeIn2025} from './taxi_2025.js';
 import {CALLUP_HISTORY} from './callup_history.js';
+import {usesWeek} from './callup_week.js';
 // League rules (docs/league_context_v1.md): roster 27 to 30 once the contract deadline has passed (roster_limit.js has today's limit), floor $260,000, four mid-year deals a season, option pays $5,000 over the third year.
 export const RULES=Object.freeze({rosterMin:27,rosterMax:SEASON_LIMIT,floor:260000,midYearDeals:4,midYearDays:14,windowDays:28,optionRaise:5000,optionFrom:2025,smallCut:5000});
 export const GROUPS=Object.freeze(['Quarterbacks','Running backs','Receivers','Tight ends','Kicker · punter','Defense',NO_POSITION]);
@@ -32,16 +33,18 @@ export const calendarDay=(snapshot,season,key)=>snapshot.calendar?.rows?.find(r=
 
 /** Seasons in the plan. Room is shown for this season and, as a projection, the next one; later seasons are commitments only. */
 const planYears=(snapshot,franchiseId,players)=>commitments(players,snapshot.season,[],3).map((y,k)=>({year:y.year,...capRoom({snapshot,franchiseId,season:y.year}),salary:y.missing?null:y.salary,players:y.count}));
-const cache=new WeakMap();
+const cache=new WeakMap(),playerWeeks=id=>leagueWide('playerBox',{playerId:id});
 export function officeTeam(snapshot,franchiseId){
  // a window can close while the page is open, so the answer is kept for a minute at most
  const read=snapshot.live?.teams??Date.parse(snapshot.sourceCommitUtc),minute=Math.floor(nowOr(read)/60000);
- if(cache.get(snapshot)?.minute!==minute)cache.set(snapshot,{minute,teams:new Map()});
+ const said=leagueWide('taxiCallups')?.history??null;   // the league's own count of finished seasons, read since
+ if(cache.get(snapshot)?.minute!==minute||cache.get(snapshot).said!==said)cache.set(snapshot,{minute,said,teams:new Map()});
  const made=cache.get(snapshot).teams;
- if(!made.has(franchiseId))made.set(franchiseId,build(snapshot,franchiseId));
- return made.get(franchiseId);
+ // his weekly statistics settle which NFL team he was on: once they have been read, the count is made again
+ const kept=made.get(franchiseId);if(!kept||kept.open.some(id=>playerWeeks(id)))made.set(franchiseId,((team)=>({team,open:team.rows.filter(r=>r.taxi.unsure.length&&!playerWeeks(r.id)).map(r=>r.id)}))(build(snapshot,franchiseId,said)));
+ return made.get(franchiseId).team;
 }
-function build(s,franchiseId){
+function build(s,franchiseId,said){
  const season=s.season,read=s.live?.teams??Date.parse(s.sourceCommitUtc),asOf=nowOr(read)/1000,today=todayOr(s.live?.teams?momentDay(read/1000):s.snapshotDate),index=playerIndex(s),moves=s.transactions?.rows??null;
  const contracts=new Map((s.contracts?.rows??[]).map(r=>[r.playerId,r])),drafted=new Map((s.draft?.history??[]).map(d=>[String(d.playerId),d]));
  const startWeeks=moves?contractStartWeeks(moves,season):null,completed=weeksFinished(season,today,Number.isInteger(s.rosters?.week)?s.rosters.week-1:null),after=s.postseasonLineups?.rows??[],scored=s.playerScores?Math.max(s.playerScores.throughWeek,...after.map(l=>l.week)):null;
@@ -56,19 +59,20 @@ function build(s,franchiseId){
   const joined=own?.find(m=>(PICKUPS.includes(m.kind)||m.kind==='draft')&&m.franchiseId===franchiseId&&m.added.includes(ref)||m.kind==='trade'&&(m.franchiseId===franchiseId?m.added:m.partnerId===franchiseId?m.removed:[]).includes(ref))??null;
   const pick=drafted.get(r.playerId)??null;
   const years=c?c.salarySchedule.slice(0,c.remainingYears):[];
-  const weeksActive=scored===null||completed===null?null:countedWeeks([...(active.get(r.playerId)??[])],info?.bye),unscoredWeeks=weeksActive&&Math.max(0,completed-scored),sawInjuredReserve=status==='ir'||!own||own.some(m=>m.kind==='ir');
-  // earlier seasons' call-ups count too; no build carries them yet, so from 2027 on they are "not on record" until one does
-  const earlier=pick?earlierCallups(s.callupHistory??CALLUP_HISTORY,r.playerId,{season,year:pick.year}):null;
+  const box=playerWeeks(r.playerId),{weeks:weeksActive,unsure}=countedWeeks(scored===null||completed===null?null:[...(active.get(r.playerId)??[])],(week,points)=>usesWeek({week,points,box,now:info?.team??null,byes:NFL_BYES[season]??s.rosters?.byes??null}));
+  const unscoredWeeks=weeksActive&&Math.max(0,completed-scored),sawInjuredReserve=status==='ir'||!own||own.some(m=>m.kind==='ir');
+  // earlier seasons' call-ups count too: the league's own count when it has been read, otherwise the record this build carries, otherwise "not on record"
+  const earlier=pick?earlierCallups(s.callupHistory??(said||CALLUP_HISTORY?{...CALLUP_HISTORY,...said}:null),r.playerId,{season,year:pick.year}):null;
   const taxi=c?taxiEligible({earlier,contractStatus:c.contractStatus,onTaxi:status==='taxi',season,draftYear:pick?.year,draftRound:pick?.round,weeksActive:weeksActive&&weeksActive.length,unscoredWeeks,sawInjuredReserve,active2025:activeIn2025(r.playerId)}):null;
   // the taxi squad: whether he may be there, and the call-ups this season's lineups show
-  const seat=taxiVerdict({season,earlier,round:pick?.round,year:pick?.year,contractStatus:c?.contractStatus,weeks:weeksActive,unscored:unscoredWeeks,sawInjuredReserve,active2025:activeIn2025(r.playerId),draftKnown:Boolean(s.draft?.history),
+  const seat=taxiVerdict({season,earlier,round:pick?.round,year:pick?.year,contractStatus:c?.contractStatus,weeks:weeksActive,unsure,unscored:unscoredWeeks,sawInjuredReserve,active2025:activeIn2025(r.playerId),draftKnown:Boolean(s.draft?.history),
    firstTime:status==='active'&&pick?.year===season&&Boolean(deadline&&today>deadline)&&!own?.some(m=>m.kind==='taxi')});
   // Without this season's moves nobody can say when a contract began, so only a contract from an earlier season can be priced.
   const cut=!c?cutCost(null):!moves&&c.term===c.remainingYears?{cost:null,rule:'unknown',why:'This season’s moves aren’t available here yet, so when his contract began isn’t known.'}
    :cutCost(c,{completedWeeks:completed,startWeek:startWeeks?.get(r.playerId),taxi,tagCutsFree:Boolean(auction&&today<auction)});
   const row={id:r.playerId,name:playerName({name:r.name,id:r.playerId}),pos,rawPos:r.position,status,group:GROUPS[GROUP_OF[pos]]??NO_POSITION,contract:c,words:contractText(c),kind:c?contractType(c.contractStatus).label:null,
    end:c?season+c.remainingYears-1:null,finalYear:c?.remainingYears===1,years,counts:!c?null:status==='taxi'?0:status==='ir'?c.currentSalary/2:c.currentSalary,
-   player:info,points:info?.points??null,ppg:info?.ppg??null,rank:info?.pointsRank??null,injury:info?.injury??null,pick,taxi:{...seat,weeks:weeksActive},pickup,joined,franchiseId,
+   player:info,points:info?.points??null,ppg:info?.ppg??null,rank:info?.pointsRank??null,injury:info?.injury??null,pick,taxi:{...seat,weeks:weeksActive,unsure},pickup,joined,franchiseId,
    // The league's own price and charge season, from the moment they are read: a page that is already open only has to draw again.
    get cut(){return leagueCut(cut,leagueAnswer(franchiseId,'cutPrices')?.players[r.playerId]);},
    get chargeSeason(){return leagueAnswer(franchiseId,'cutPrices')?.chargedTo??chargeSeason;}};

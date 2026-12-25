@@ -75,7 +75,7 @@ export function simLeague() {
   /** The league server's own function makes the answer, so the page is never tried against a shape written from memory. */
   const threeView = (row) => buildCanonical3Way(row, { names: Object.fromEntries(s.rows.map((r) => [r.franchiseId, `Team ${r.franchiseId}`])), viewer: { fid: ME, isCommish: false, sessionFid: ME } });
   mfl.tradeBait = () => ({ tradeBaits: L.block.length ? { tradeBait: L.block.length === 1 ? L.block[0] : L.block } : {} });
-  Object.assign(get, { '/api/trade-bait-notes': () => ({ ok: true, league_id: '74598', season: 2026, franchise_id: null, count: L.blockNotes.length, notes: L.blockNotes }), '/api/trades/3way': () => { const all = L.three.map(threeView); return { ok: true, three_way: all, trades: all }; },
+  Object.assign(get, { '/api/trade-bait-notes': () => ({ ok: true, league_id: '74598', season: 2026, franchise_id: null, count: L.blockNotes.length, notes: L.blockNotes }),
     // a player's contract in earlier seasons and the depth chart of the NFL team, in the league server's shapes
     '/api/player-bundle': (q) => ({ player_id: q.get('pid'), contract_history: L.pastContracts ?? [] }), '/api/nfl-depth': (q) => ({ ok: true, source: 'espn', fetched_at: new Date(NOW).toISOString(), team: q.get('team'), groups: L.depth ?? [] }) });
   const signed = (kind) => (b) => { const p = mine(b.player_id);
@@ -108,15 +108,16 @@ export function simLeague() {
   };
   // The owner answers come from this league's own books, in the shapes the league server really sends. The addresses the site's door refuses are refused here
   // too, except the one that says whether bids are on, which only a copy that can send ever asks. released: false is the league server before it has them.
-  const desk = deskFrom({ fid: ME, ask: (p, q) => get[p](q), mine: () => L.teams[ME].map((p) => p.id), offers: () => L.offers, used: L.used }), DOOR = OLDER.filter((p) => !/-status$|waivers\/state$/.test(p));
+  const desk = deskFrom({ fid: ME, ask: (p, q) => get[p](q), mine: () => L.teams[ME].map((p) => p.id), offers: () => L.offers, used: L.used, three: () => L.three.map(threeView), past: () => L.pastContracts ?? [] }), DOOR = OLDER.filter((p) => !/-status$|waivers\/state$/.test(p));
   L.asked = [];
   /** mode[path]: 'refuse' says no and changes nothing · 'lost' never answers and changes nothing · 'silent' changes it but never answers · 'wrong' says yes but changes nothing */
   L.answer = async (method, u, body) => {
     if (method === 'GET') {
       L.asked.push(u.pathname + u.search);
+      if (u.pathname === '/api/trades/3way') return [403, { ok: false }, { 'x-relay-refused': 'not_offered' }];   // the door never passes this one
       if (DOOR.includes(u.pathname) || (!L.released && OLDER.includes(u.pathname))) return [403, { ok: false }, { 'x-relay-refused': 'not_offered' }];
-      if (!L.market && (u.searchParams.get('TYPE') === 'tradeBait' || ['/api/trade-bait-notes', '/api/trades/3way', '/api/nfl-depth'].includes(u.pathname))) return [403, { ok: false }, { 'x-relay-refused': 'not_offered' }];
-      if (DESK.includes(u.pathname)) { if (!L.released) return NOT_THERE; if (gone.has(u.pathname)) return [503, { ok: false, status: 'unavailable', reason: 'x', message: 'x' }]; if (u.searchParams.get('MFL_USER_ID') !== SIGN_IN) return [401, { ok: false, status: 'refused', reason: 'signed_out', message: 'Sign in.' }]; return [200, desk[u.pathname](u.searchParams)]; }
+      if (!L.market && (u.searchParams.get('TYPE') === 'tradeBait' || ['/api/trade-bait-notes', '/api/nfl-depth'].includes(u.pathname))) return [403, { ok: false }, { 'x-relay-refused': 'not_offered' }];
+      if (DESK.includes(u.pathname)) { if (!L.released || (!L.market && u.pathname === '/api/read/three-team')) return NOT_THERE; if (gone.has(u.pathname)) return [503, { ok: false, status: 'unavailable', reason: 'x', message: 'x' }]; if (u.searchParams.get('MFL_USER_ID') !== SIGN_IN) return [401, { ok: false, status: 'refused', reason: 'signed_out', message: 'Sign in.' }]; return [200, desk[u.pathname](u.searchParams)]; }
     }
     const type = u.searchParams.get('TYPE'), what = type || u.pathname;
     if (method === 'GET') { if (gone.has(what)) return null; const make = type ? mfl[type] : get[u.pathname]; return make ? [200, make(u.searchParams)] : [404, { ok: false }]; }

@@ -38,7 +38,7 @@ const say=why=>typeof why==='string'?why:why.why+(why.code==='over_cap'&&!LIVE?'
  *  auction not valid. Only the room server's own figures say that. */
 const Over=stand=>{const o=overCap(stand);if(!o)return null;const all='If it wins everyone it leads';
  return LIVE?h('span',{class:'lr-over'},h('b',{class:'lr-invalid'},'Over the cap by '+moneyExact(o.by)),h('small',{class:'lr-sub'},o.already?'Not valid':all))
-  :h('span',{class:'lr-over'},h('b',null,moneyExact(o.by)+' over $300,000'),h('small',{class:'lr-sub'},(o.already?'By':all+', by')+' '+COPY));};
+  :h('span',{class:'lr-over'},h('b',null,moneyExact(o.by)+' over '+moneyExact(stand.limit)),h('small',{class:'lr-sub'},(o.already?'By':all+', by')+' '+COPY));};
 const STATUS={Leading:['auctionPosition','leading'],Outbid:['auctionPosition','outbid'],Won:['auctionPosition','won'],'Not won':['auctionPosition','notWon']};
 const StatusLabel=s=>s==='Not valid'?h('b',{class:'lr-invalid'},'Not valid: past '+AUCTION_RULES.faa.rosterMost+' players'):s===WAITING?Label({family:'auctionSubmission',value:'notConfirmed'}):s?Label({family:STATUS[s][0],value:STATUS[s][1]}):muted('No bid');
 /** What became of this owner's own request comes before news about everybody else, which could push it out of sight. */
