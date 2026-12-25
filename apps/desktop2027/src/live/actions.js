@@ -23,7 +23,7 @@ import { penaltyFrom, optionsFrom, waiversFrom } from './answers.js';
 import { listStarters } from './reads.js';
 import { marketActions } from './market_actions.js';
 import { APART_CUT } from '../data/taxi_rule.js';
-import { ceilingApplies } from '../data/cap_room.js';
+import { capNow, capYear, tradeWindow } from '../data/trade_season.js';
 
 const OFF = 'Sending is turned off in this version. Nothing was sent.';
 const PLAN_KEPT_MS = 5 * 60 * 1000;
@@ -329,12 +329,14 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
   const vague = (r) => U.format.writeOutcome(r).kind === 'unsure';
 
   // ---------- over the cap: it never blocks a trade. Each team over it accepts its own exact amount (ruling of September 28, 2026) ----------
-  /** Whether the cap applies today. null when the dates can't say, which counts as yes. The league asks for an acceptance either way. */
-  const capOn = () => { const s = league(); return s ? ceilingApplies(s, s.season, etDay(now())) : null; };
-  const askOf = (amount, accepted) => ({ year: Number(cfg.season), amount, changed: accepted !== null && accepted !== undefined, off: capOn() === false });
+  /** Whether the cap applies today. 'may' while that isn't settled and null when the dates can't say: both count as yes. The league asks for an acceptance either way. */
+  const capOn = () => { const s = league(); return s ? capNow(s, now()) : null; };
+  /** The season the cap is measured in: the page's own answer (trade_core.js), so the step and the builder never name two. */
+  const capSeasonNow = () => { const s = league(); return s ? capYear(s, tradeWindow(s, now()), now()) : Number(cfg.season); };
+  const askOf = (amount, accepted) => ({ year: capSeasonNow(), amount, was: accepted ?? null, off: capOn() === false, ...(capOn() === 'may' ? { may: true } : {}) });
   /** After a send the league refused because another amount has to be accepted. The page then shows that step (kit/act.js). */
   const askFor = (amount, accepted) => Object.freeze({ ...say('refused', `The league needs you to accept being over the cap by ${money(amount)} first. Nothing was sent.`), ask: Object.freeze(askOf(amount, accepted)) });
-  const acceptedLine = (amount) => `You accept being over the ${cfg.season} cap by ${money(amount)}.`;
+  const acceptedLine = (amount) => `You accept being over the ${capSeasonNow()} cap by ${money(amount)}.`;
   /** The league's own answer about the cap, in lines for the review. Stops when it can't be read while the cap applies, and asks when this owner hasn't accepted that exact amount. */
   function overCap(S, cap, fid, accepted) {
     const rows = cap?.status === 'blocked' ? cap.violations : [];
