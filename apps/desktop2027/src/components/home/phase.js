@@ -5,6 +5,7 @@ import {etDay} from '../../live/when.js';
 import {openWeek,isFinal,bothSides,bracketGames} from '../league/season_model.js';
 import {nowOr} from '../../data/today.js';
 import {SAVED_DATES} from '../../data/league_dates_2027.js';
+import {withOpenings} from '../../data/league_days.js';
 const DAY=24*HOURS;
 /** The times of year with a week to play. */
 export const PLAYING=Object.freeze(['regular','playoffs','deadline']);
@@ -41,7 +42,7 @@ export function auctionNow(row,now){
  *  An event on today's date comes before the season around it. next: the league date still to come.
  */
 export function phaseOf(snapshot,now){
- const today=etDay(now),rows=(snapshot.calendar?.rows??[]).filter(r=>r.start),of=(key,test=()=>true)=>rows.find(r=>r.key===key&&test(r))??null,season=snapshot.season;
+ const today=etDay(now),rows=(withOpenings(snapshot.calendar)?.rows??[]).filter(r=>r.start),of=(key,test=()=>true)=>rows.find(r=>r.key===key&&test(r))??null,season=snapshot.season;
  const next=[...rows].filter(r=>r.start>today||r.start===today&&(!r.time||at(r)>now)).sort((a,b)=>a.start<b.start?-1:a.start>b.start?1:0)[0]??null,base={now,today,week:openWeek(snapshot),next};
  const draft=of('rookieDraft',r=>r.start===today);if(draft)return {...base,id:'draft',row:draft};
  for(const [key,id] of [['expiredRookieAuction','era'],['freeAgentAuction','faa']])for(const row of rows.filter(r=>r.key===key)){const auction=auctionNow(row,now);if(auction)return {...base,id,row,auction};}

@@ -11,8 +11,9 @@ import {latestIssue} from '../standings/center_verified.js';
 import {currentWeek,seasonRows,bothSides,bracketGames,gamesOf,weekName,isFinal,scoreSoFar,pointsOf,resultOf} from '../league/season_model.js';
 import {PulseRows} from './pulse.js';
 import {phaseOf,homeNow,PLAYING} from './phase.js';
-import {stripOf,Champion} from './season_view.js';
-import {EVENT_NAMES,whenLabel,nextLeagueDate} from '../standings/calendar_verified.js';
+import {stripOf,Champion,nextDay} from './season_view.js';
+import {whenLabel} from '../standings/calendar_verified.js';
+import {dayName,dayLine} from '../../data/league_days.js';
 import {ComingUp} from './home_more.js';
 import {FrontIssue} from './front_issue.js';
 
@@ -43,10 +44,10 @@ export function Records(s){
   DataTable({caption:done?'Final regular-season records':'Records through Week '+s.throughWeek,tableClass:'dt-text h-records',rows,columns:[{key:'franchiseId',label:'Team',id0:true,render:r=>team(r.franchiseId)},{key:'wins',label:'W–L',num:true,render:r=>record(r.wins,r.losses,r.ties)},{key:'pointsFor',label:'PF',num:true,render:r=>r.pointsFor==null?'Not available':r.pointsFor.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})}]}));
 }
 export function SignedOutHome(snapshot,{onSignIn,onChoose=null,checking=false,connected=true}){
- const phase=phaseOf(snapshot,homeNow(snapshot)),said=stripOf(snapshot,phase),playing=PLAYING.includes(phase.id),next=playing&&snapshot.calendar?nextLeagueDate(snapshot.calendar):null;
+ const phase=phaseOf(snapshot,homeNow(snapshot)),said=stripOf(snapshot,phase),playing=PLAYING.includes(phase.id),after=playing?nextDay(snapshot,phase):null,next=after?dayLine(after):null;
  // before the season and after it there is no scoreboard, so the next league event stands in its place (R02-4)
  const middle=phase.id==='champion'?Champion(phase):playing?WeekGames(snapshot):h('section',{class:'hsec','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},phase.row&&phase.id!=='preseason'?'On now':'Next on the calendar'),link('Calendar','calendar')),
-  phase.row||phase.next?h('p',null,h('b',null,EVENT_NAMES[(phase.row??phase.next).key]),' · '+whenLabel(phase.row??phase.next)):h('p',null,'No league date is set.'));
+  phase.row||phase.next?h('p',null,h('b',null,dayName(phase.row??phase.next)),' · '+whenLabel(phase.row??phase.next)):h('p',null,'No league date is set.'));
  return h('div',{class:'pg home-page is-league is-out'},h('h1',{id:'ups-h1',tabindex:'-1',class:'sr-only'},'Home'),
   h('div',{class:'hcalendar'},h('strong',null,said.title),said.line||next?h('span',{class:'muted'},said.line??'Next: '+next):null,
    h('span',{class:'hcalendar-next hout-in'},checking?h('span',{class:'muted',role:'status'},'Checking your sign-in…'):[Button({label:'Sign in to see your team',variant:'pri',onClick:e=>onSignIn(e.currentTarget)}),h('span',{class:'muted cap'},connected?'You’ll return to the page you asked for.':'This copy isn’t connected to the league, so nobody can sign in here.')])),

@@ -13,7 +13,6 @@ import {MFL_PAGES,leaguePlayerNews} from '../../data/league_links.js';
 import {outside} from '../rules/help_more.js';
 import {ComingUp,DepthNow} from './home_more.js';
 import {BID_RUNS,PLAYING} from './phase.js';
-import {moveTitle,moveLines,seenBy,pickLabel} from '../standings/transactions_verified.js';
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('arrow-right'));
 const kv=rows=>h('dl',{class:'ukv'},rows.filter(Boolean).flatMap(([label,value])=>[h('dt',null,label),h('dd',null,value)]));
 const NONE='Not available',own=id=>session().signedIn&&session().fid===id;
@@ -80,10 +79,6 @@ export function offersText(r){
  const n=r.data.offers.filter(o=>o.incoming).length,more=r.data.unread;
  return (n?plural(n,'offer')+' waiting for your answer':more?'':'None waiting')+(more?(n?', and ':'')+plural(more,'offer')+' couldn’t be read. Check MFL':'');
 }
-function moveLine(snapshot,row){
- const names=new Map(snapshot.transactions.players.map(p=>['p'+p.playerId,p.name])),label=r=>r[0]==='p'?names.get(r)??'MFL player '+r.slice(1):r[0]==='m'?'traded salary':pickLabel(r);
- return moveLines(row).filter(([,refs])=>refs.length).map(([word,refs])=>word+' '+refs.slice(0,3).map(label).join(', ')+(refs.length>3?' and '+(refs.length-3)+' more':'')).join(' · ');
-}
 export function Market(snapshot,facts,id,phase){
  const mine=own(id),limit=rosterLimit(snapshot),open=facts.active===null||limit.limit===null||limit.applies===false?null:limit.limit-facts.active,won=bidResults(snapshot,id),ahead=!PLAYING.includes(phase.id),cap=ahead?facts.capNext:facts.cap,year=snapshot.season+(ahead?1:0),room=cap&&isAmount(cap.room)&&!cap.missing.length?cap.room:null,rows=[['Next blind-bid run',nextRun(phase)]];
  if(mine){
@@ -94,9 +89,6 @@ export function Market(snapshot,facts,id,phase){
  rows.push(['Cap room · the limit for bids',room===null?h('span',{class:'muted'},NONE):h('span',{class:'num'},moneyExact(Math.max(0,room))+' ('+year+(cap?.projected?', provisional':'')+')')],
   ['Roster',facts.active===null?NONE:rosterText(facts.active,limit)+(open===null?'':open>0?' · '+plural(open,'open spot'):needsDrop(facts.active,limit)?' · any add needs a drop':'')],
   [mine?'My results':'Results',won===null?NONE:won.text?won.text+' ('+won.day+')':'No bids won this season']);
- const moves=facts.moves?.filter(x=>x.kind!=='blindBid'&&(x.franchiseId===id||x.partnerId===id)).slice(0,3).map(x=>seenBy(x,id))??null;
  return [kv(rows),h('p',{class:'muted cap'},'UPS has no separate blind-bid budget: a winning bid becomes the player’s '+year+' salary, so cap room is the limit.'+(mine?' Only your own bids are shown.':'')),
-  h('div',{class:'hreader-links'},h('a',{class:'ubtn',href:'#/market'},'Market'),mine?h('a',{class:'ubtn',href:'#/market/my-bids'},'My bids'):null),
-  h('section',{class:'hsub'},h('div',{class:'hsec-h'},h('h3',null,mine?'My other latest moves':'Other latest moves'),link('All moves','league/transactions')),
-   moves===null?h('p',null,'Moves aren’t available.'):moves.length?h('ul',{class:'ulist'},moves.map(x=>h('li',null,h('span',null,h('b',null,moveTitle(x)),h('small',null,moveLine(snapshot,x))),h('span',{class:'muted cap'},dateLabel(x.at*1000))))):h('p',null,'No other moves this season.'))];
+  h('div',{class:'hreader-links'},h('a',{class:'ubtn',href:'#/market'},'Market'),mine?h('a',{class:'ubtn',href:'#/market/my-bids'},'My bids'):null)];
 }

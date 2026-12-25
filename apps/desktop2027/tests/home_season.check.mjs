@@ -11,8 +11,8 @@ import {nextRival} from '../src/components/home/home_league.js';
 import {bidResults,draftCapital,newsOrder,offersText} from '../src/components/home/rail.js';
 import {bothSides,bracketGames} from '../src/components/league/season_model.js';
 import {playingNow} from '../src/data/alerts_league.js';
-import {levelOf,summaryOf} from '../src/components/home/alert_list.js';
-import {officialStatus,RaceLine} from '../src/components/home/season_view.js';
+import {alertItems,levelOf,summaryOf} from '../src/components/home/alert_list.js';
+import {officialStatus,RaceLine,Strip,weekBegun,firstLock} from '../src/components/home/season_view.js';
 import {homeFacts} from '../src/components/home/home_league.js';
 import {suggestionFor} from '../src/components/header/season_line.js';
 import {onPage,read} from './lib/planner_page.mjs';
@@ -26,7 +26,7 @@ const dated=(s,rows=DATES)=>({...s,calendar:{...S.calendar,rows}}),on=(t,s=dated
 test('each time of year gives its own Home, on the league’s own dates',()=>{
  for(const [when,want] of [['2026-12-24T13:00:00-05:00','playoffs'],['2027-03-10T12:00:00-05:00','offseason'],['2027-05-27T12:00:00-04:00','offseason'],['2027-05-30T14:00:00-04:00','draft'],['2027-05-31T05:30:00-04:00','era'],['2027-06-01T19:30:00-04:00','era'],['2027-06-20T12:00:00-04:00','offseason'],
   ['2027-07-31T09:00:00-04:00','faa'],['2027-08-02T19:30:00-04:00','faa'],['2027-08-20T19:30:00-04:00','preseason']]){const got=on(when);assert.equal(got.id,want,when);}
- assert.equal(on('2027-03-10T12:00:00-05:00').next.key,'tagDeadline');
+ assert.equal(on('2027-03-10T12:00:00-05:00').next.key,'tagDeadline');assert.equal(on('2027-01-07T12:00:00-05:00').next.key,'offseasonOpens');assert.equal(on('2027-01-08T19:00:00-05:00').next.key,'offseasonOpens');assert.equal(on('2027-01-08T21:00:00-05:00').next.key,'tagDeadline');
  assert.equal(on('2027-03-10T12:00:00-05:00').unrecorded,true,'a final nobody recorded is said to be unrecorded; no champion is guessed');
 });
 test('the trade deadline takes over Home only on its own day, and closes at the league’s hour',()=>{
@@ -93,6 +93,27 @@ test('urgency is a word with the time left, in three treatments; a time nobody k
 test('“No alerts” needs both lists empty and every check run; a check that didn’t run is never called clear',()=>{
  const v=(required,failed,updates)=>summaryOf({required,failed,updates});
  assert.deepEqual([v([],[],[]),v([],[],[1]),v([],[1],[]),v([],[1],[1]),v([1],[1],[1])],['noalerts','noactions','unchecked','unchecked','required']);
+});
+test('the strip names MFL’s home team second, the way the bracket cards do, for every playoff game on the schedule',()=>{
+ // [visitor, home] from the league schedule MFL published for Weeks 15 and 16 of 2026, typed in
+ const MFL={15:[['0012','0010'],['0008','0004'],['0006','0001'],['0003','0007']],16:[['0010','0005'],['0004','0009'],['0001','0011'],['0003','0002'],['0012','0008'],['0006','0007']]},games=bothSides(S).flatMap(bracketGames);
+ for(const [week,pairs] of Object.entries(MFL))for(const [visitor,home] of pairs){const g=games.find(g=>g.week===Number(week)&&g.recorded&&g.slots.some(s=>s.franchiseId===home));assert.deepEqual(g.slots.map(s=>s.franchiseId),[visitor,home],week+' '+home);}
+ const s=dated(S),phase=phaseOf(s,ms('2026-12-24T12:00:00-05:00'));
+ for(const id of ['0008','0012'])assert.match(onPage(()=>read(Strip(s,phase,{facts:homeFacts(s,id),id}))),/No\. 6 [^·]+ at No\. 5 /,id);
+});
+test('the strip’s right side: a week being played shows the first lineup lock or that it isn’t known; between weeks, the next league date',()=>{
+ const s=dated(S),say=t=>onPage(()=>read(Strip(s,phaseOf(s,ms(t)),{facts:homeFacts(s,'0008'),id:'0008'})));
+ assert.match(say('2026-12-24T12:00:00-05:00'),/First lineup lock: Not available/);assert.doesNotMatch(say('2026-12-24T12:00:00-05:00'),/Week 16 begins/);
+ assert.match(say('2026-12-22T12:00:00-05:00'),/Next .*Week 16 begins/);
+ assert.deepEqual([['2026-12-23',16],['2026-12-24',16],['2026-09-08',1],['2026-09-09',1],['2026-09-16',2],['2026-09-17',2]].map(([d,w])=>weekBegun(2026,w,d)),[false,true,false,true,false,true]);
+});
+test('the first lineup lock is the earliest kickoff among starters still to play; one unknown kickoff means it isn’t known',()=>{
+ const now=1e12,p=(kickoff,started=false)=>({kickoff,started,state:'set'}),m=list=>({now,games:{},team:()=>({starterIds:list.map((_,i)=>String(i)),lines:new Map(list.map((x,i)=>[String(i),x]))})}),H=3600000;
+ assert.deepEqual(firstLock(m([p(now+50*H),p(now+47*H),p(now-H,true)]),'x'),{at:now+47*H});assert.deepEqual(firstLock(m([p(now-H,true)]),'x'),{none:true});assert.equal(firstLock(m([p(now+H),p(null)]),'x'),null);assert.equal(firstLock({...m([p(now+H)]),games:null},'x'),null);
+});
+test('an injury update taken from an earlier lineup says which one and why',()=>{
+ const f=homeFacts(S,'0008');assert.equal(f.starterWeek,15);const u=onPage(()=>alertItems(S,f,'0008')).updates.find(u=>u.kind==='Injury update');
+ assert.doesNotMatch(u.title,/Week/);assert.match(u.text,/^From this team’s Week 15 lineup; Week 16’s couldn’t be read\./);
 });
 test('Home follows only the league’s own clinched and eliminated list: without it nobody is labeled',()=>{
  const s=regular(12),id='0003',say=status=>onPage(()=>read(RaceLine(status?{...s,playoffStatus:{asOf:'2027-12-07',rows:[{franchiseId:id,status}]}}:s,homeFacts(s,id),id)));

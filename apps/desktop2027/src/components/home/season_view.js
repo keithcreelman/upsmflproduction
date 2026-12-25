@@ -8,7 +8,9 @@ import {franchiseById} from '../../data/sim_franchises.js';
 import {countdown,plural,weekdayDateLabel,easternTimeLabel,dateTimeLabel,snapshotDateLabel} from '../../format/index.js';
 import {currentWeek,weekName,weekState,picksDecided,otherTeam,firstRoundHolder} from '../league/season_model.js';
 import {weekModel} from '../game_day/week_model.js';
-import {EVENT_NAMES,nextLeagueDate,whenLabel} from '../standings/calendar_verified.js';
+import {EVENT_NAMES,whenLabel} from '../standings/calendar_verified.js';
+import {daysAhead,dayLine,OPENS} from '../../data/league_days.js';
+import {weekOneDay} from '../../data/cap_cut.js';
 import {connected,heldRead,liveRead} from '../kit/act.js';
 import {leagueNow} from '../../live/league_clock.js';
 import {daysBetween,BID_RUNS} from './phase.js';
@@ -39,18 +41,28 @@ function whenRead(week,node,draw){
  if(heldRead('games',{week})?.data&&heldRead('rosters',{})?.data)return;
  Promise.all([liveRead('games',{week}),liveRead('rosters',{})]).then(()=>{if(node.isConnected)draw();});
 }
-const next=(snapshot,phase)=>{const text=snapshot.calendar?nextLeagueDate(snapshot.calendar):null;return text?[h('span',{class:'muted'},'Next '),text]:phase.next?null:null;};
+/** Has this week's first day come? Week 1 starts on weekOneDay; every later week starts on a Thursday, as the league calendar's playoff weeks do. */
+export function weekBegun(season,week,today){
+ if(!Number.isInteger(week))return false;const one=weekOneDay(season),toThursday=(11-new Date(one+'T00:00:00Z').getUTCDay())%7;
+ return daysBetween(one,today)>=(week===1?0:toThursday+7*(week-1));
+}
+/** The next league date, or null. A row that only marks the first day of a playoff week is left out once that week has begun: the strip already names the week. */
+export function nextDay(snapshot,phase){
+ if(!snapshot.calendar)return null;const begun=weekBegun(snapshot.season,phase.week,phase.today);
+ return daysAhead(snapshot.calendar).next.find(r=>!(begun&&['playoffs1','playoffs2','finals'].includes(r.key)&&r.start<=phase.today))??null;
+}
+const next=(snapshot,phase)=>{const r=nextDay(snapshot,phase);return r?[h('span',{class:'muted'},'Next '),dayLine(r)]:null;};
 function weekRight(snapshot,id,phase,mine){
  const box=h('span',{class:'hcalendar-next'}),week=phase.week;
- const draw=()=>{const model=weekFor(snapshot,week),lock=id?firstLock(model,id):null,on=Number.isInteger(week)&&weekState(snapshot,week)==='on';
-  box.replaceChildren(...(lock?.at?[h('b',{class:'hcount'},countdown(lock.at-leagueNow())),' ',h('span',{class:'muted'},'to '+(mine?'your':'this team’s')+' first lineup lock')]:on||lock?.none?[h('b',null,'Week '+week),' ',h('span',{class:'muted'},on&&!lock?.none?'games in progress':'every starter has started')]:next(snapshot,phase)??[]));};
+ const draw=()=>{const model=weekFor(snapshot,week),lock=id?firstLock(model,id):null,on=Number.isInteger(week)&&weekState(snapshot,week)==='on',begun=Boolean(id)&&Number.isInteger(week)&&weekState(snapshot,week)!=='final'&&weekBegun(snapshot.season,week,phase.today);
+  box.replaceChildren(...(lock?.at?[h('b',{class:'hcount'},countdown(lock.at-leagueNow())),' ',h('span',{class:'muted'},'to '+(mine?'your':'this team’s')+' first lineup lock')]:on||lock?.none?[h('b',null,'Week '+week),' ',h('span',{class:'muted'},on&&!lock?.none?'games in progress':'every starter has started')]:begun?[h('span',{class:'muted'},'First lineup lock: '),'Not available']:next(snapshot,phase)??[]));};
  draw();whenRead(week,box,draw);return box;
 }
 const until=(phase,row,what)=>row?h('span',{class:'hcalendar-next'},h('b',{class:'hcount'},daysBetween(phase.today,row.start)>0?plural(daysBetween(phase.today,row.start),'day'):'Today'),' ',h('span',{class:'muted'},what+' '+weekdayDateLabel(row.start).replace(/, \d{4}$/,''))):null;
 const NEXT_WORDS={tagDeadline:'until tags and rookie extensions close',rookieDraft:'until the Rookie Draft',expiredRookieAuction:'until the Expired Rookie Auction opens',cutDeadline:'until the last cuts before the Free Agent Auction',freeAgentAuction:'until the Free Agent Auction opens',contractDeadline:'until the contract deadline',playoffs1:'until the playoffs',playoffs2:'until round 2',finals:'until the finals',tradeDeadline:'until the trade deadline',mymDeadline:'until preseason mid-year deals close',extensionDeadline:'until preseason extensions close'};
 /** The strip: {title, line, right}. facts null: nobody is signed in, so no team's own game is named. */
 export function stripOf(snapshot,phase,{facts=null,id=null}={}){
- const {row,auction}=phase,week=phase.week??currentWeek(snapshot),round=weekName(snapshot,week),soon=()=>phase.next?until(phase,phase.next,NEXT_WORDS[phase.next.key]??'until '+EVENT_NAMES[phase.next.key]):null;
+ const {row,auction}=phase,week=phase.week??currentWeek(snapshot),round=weekName(snapshot,week),soon=()=>phase.next?until(phase,phase.next,phase.next.key===OPENS?'until the '+phase.next.season+' offseason opens':NEXT_WORDS[phase.next.key]??'until '+EVENT_NAMES[phase.next.key]):null;
  if(phase.id==='draft')return {title:'Rookie Draft '+row.season,line:(row.time?'Starts '+easternTimeLabel(row.time)+' · ':'')+'picks are entered by the commissioner as they are made',right:h('span',{class:'hcalendar-next'},'Today')};
  if(phase.id==='era'){const w=auction.window;return {title:'Expired Rookie Auction',line:auction.opensAt===null?'Opens '+weekdayDateLabel(row.start)+' · the opening hour isn’t set':'Nominations '+dayClock(auction.opensAt)+' to '+dayClock(auction.opensAt+auction.rules.window*auction.rules.windows)+' · six 12-hour windows',
   right:h('span',{class:'hcalendar-next'},...(!w?['Today']:w.phase==='before'?[h('b',{class:'hcount'},countdown(w.next-phase.now)),' ',h('span',{class:'muted'},'until it opens')]:w.phase==='over'?['Nominations closed']:['Window '+w.number+' of '+auction.rules.windows,' ',h('span',{class:'muted'},'closes in '+countdown(w.to-phase.now))]))};}
@@ -60,11 +72,11 @@ export function stripOf(snapshot,phase,{facts=null,id=null}={}){
   :{title:'Trade deadline today',line:phase.closes===null?'The hour isn’t set':'Closes at '+easternTimeLabel(row.time)+' · then no trades until the offseason',right:phase.closes===null?null:h('span',{class:'hcalendar-next'},h('b',{class:'hcount'},countdown(phase.closes-phase.now)),' ',h('span',{class:'muted'},'to make a trade'))};
  if(phase.id==='champion')return {title:snapshot.season+' season complete',line:fname(phase.champion.winner.franchiseId)+' won the UPS Championship',right:soon()};
  if(phase.id==='preseason')return {title:'Preseason',line:'Rosters and contracts are set before Week 1',right:until(phase,row,'until the contract deadline,')};
- if(phase.id==='offseason')return {title:'Offseason',line:phase.next?EVENT_NAMES[phase.next.key]+' · '+whenLabel(phase.next):'The next league date isn’t set',right:soon()};
+ if(phase.id==='offseason')return {title:'Offseason',line:phase.next?dayLine(phase.next):'The next league date isn’t set',right:soon()};
  const title=(phase.id==='playoffs'?'Playoffs · ':'')+'Week '+week+(round==='Regular season'?'':' · '+round);
  if(!facts)return {title,line:null,right:h('span',{class:'hcalendar-next'},next(snapshot,phase))};
  const mine=facts.mine,own=facts.game?.slots.find(s=>s.franchiseId===id),opponent=facts.game?.slots.find(s=>s.franchiseId&&s.franchiseId!==id),bowl=facts.path&&facts.path.side.key!=='championship'?facts.path.side.name+' · ':'',on=weekState(snapshot,week)==='on';
- const line=facts.game?bowl+(own.seed&&opponent?.seed?'No. '+own.seed+' '+fname(id)+' at No. '+opponent.seed+' '+fname(opponent.franchiseId):opponent?fname(id)+' against '+fname(opponent.franchiseId):fname(id)+' waits for an opponent')
+ const line=facts.game?bowl+(own.seed&&opponent?.seed?facts.game.slots.map(s=>'No. '+s.seed+' '+fname(s.franchiseId)).join(' at '):opponent?fname(id)+' against '+fname(opponent.franchiseId):fname(id)+' waits for an opponent')
   :facts.path?bowl+'No game for '+fname(id)+' this week':(facts.games.length>1?(COUNT[facts.games.length]??facts.games.length)+' opponents this week':facts.games.length?fname(id)+' against '+andList(facts.games.map(g=>fname(otherTeam(g,id)))):'No game this week')+' · blind bids run '+BID_RUNS;
  return {title,line,right:weekRight(snapshot,id,phase,mine),on};
 }

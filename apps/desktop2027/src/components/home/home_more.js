@@ -5,7 +5,8 @@ import {icon} from '../icons.js';
 import {plural,dateTimeLabel} from '../../format/index.js';
 import {openPlayerProfile} from '../player/profile.js';
 import {playerIndex,playerName} from '../../data/player_index.js';
-import {calendarGroups,EVENT_NAMES,whenLabel} from '../standings/calendar_verified.js';
+import {whenLabel} from '../standings/calendar_verified.js';
+import {daysAhead,dayName,OPENS} from '../../data/league_days.js';
 import {searchIssues} from '../standings/center_front.js';
 import {latestIssue} from '../standings/center_verified.js';
 import {hasArticle,issueHref} from '../standings/center_reader.js';
@@ -20,8 +21,8 @@ const DAY=86400000,days=(from,to)=>Math.round((Date.parse(to)-Date.parse(from))/
 export const daysLeft=n=>n===0?'Today':n===1?'Tomorrow':'In '+n+' days';
 /** The next dates, soonest first, each with the days left counted from today (Eastern). An auction already under way says so. */
 export function upcoming(calendar,count=4){
- const today=todayOr(calendar.snapshotDate),{next,unset}=calendarGroups(calendar);
- return {rows:[...next].sort((a,b)=>a.start<b.start?-1:a.start>b.start?1:0).slice(0,count).map(r=>({key:r.key,name:EVENT_NAMES[r.key],when:whenLabel(r),expected:r.basis==='rule',left:days(today,r.start),text:r.start<today?'Under way':daysLeft(days(today,r.start))})),unset:unset.map(r=>EVENT_NAMES[r.key])};
+ const today=todayOr(calendar.snapshotDate),{next,unset}=daysAhead(calendar);
+ return {rows:next.slice(0,count).map(r=>({key:r.key,name:dayName(r),when:whenLabel(r),expected:r.basis==='rule',left:days(today,r.start),text:r.start<today?'Under way':daysLeft(days(today,r.start))})),unset:unset.map(dayName)};
 }
 export function ComingUp(calendar){
  if(!calendar)return h('p',null,'The league calendar isn’t available.');
@@ -40,7 +41,7 @@ const STATE={playing:'Playing',over:'Clock at 0:00',final:'Final',bye:'Bye'};
 export function MyPlayers(snapshot,id,week,{own=true}={}){
  const mine=myStarters(snapshot,id,week),index=playerIndex(snapshot);if(!mine||!index)return null;
  const known=mine.rows.filter(p=>p.points!==null).sort((a,b)=>b.points-a.points),blank=mine.rows.filter(p=>p.points===null);
- return h('section',{class:'hsub','aria-labelledby':'home-players-h'},h('div',{class:'hsec-h'},h('h3',{id:'home-players-h'},(own?mine.live?'My starters so far':'My starters':mine.live?'Starters so far':'Starters')+' · Week '+mine.week),h('a',{class:'ulink',href:'#/game-day/lineup'},'Lineup ',icon('arrow-right'))),
+ return h('section',{class:'hsec',id:'home-starters','aria-labelledby':'home-players-h'},h('div',{class:'hsec-h'},h('h2',{id:'home-players-h'},(own?mine.live?'My starters so far':'My starters':mine.live?'Starters so far':'Starters')+' · Week '+mine.week),h('a',{class:'ulink',href:'#/game-day/lineup'},'Lineup ',icon('arrow-right'))),
   h('ol',{class:'h-players'},known.map(p=>{const who=index.byId.get(p.id);return h('li',null,h('button',{type:'button',class:'btnlink hplayer',on:{click:e=>openPlayerProfile(p.id,e.currentTarget)}},who?playerName(who):'MFL player '+p.id),h('small',{class:'muted'},[who?.pos,mine.live?STATE[p.state]??'Not started':null].filter(Boolean).join(' · ')),h('b',{class:'num'},p.points.toFixed(1)));})),
   blank.length?h('p',{class:'muted cap'},plural(blank.length,'starter')+(mine.live?' with no score yet.':' with no score on record.')):null);
 }
@@ -51,15 +52,11 @@ export function mentions(snapshot,id,all){
  for(const name of names)for(const hit of searchIssues([issue],name,all))if(hit.section){const f=found.get(hit.section)??{issue,section:hit.section,names:[]};f.names.push(name);found.set(hit.section,f);}
  return [...found.values()].sort((a,b)=>b.names.length-a.names.length);
 }
-export function Mentions(snapshot,id,{own=true}={}){
- const list=mentions(snapshot,id).slice(0,3);if(!list.length)return null;
- return h('section',{class:'hsub'},h('div',{class:'hsec-h'},h('h3',null,own?'My team in UPS Center':'This team in UPS Center'),h('a',{class:'ulink',href:'#/ups-center/search'},'Search issues ',icon('arrow-right'))),h('ul',{class:'ulist'},list.map(m=>h('li',null,h('span',null,hasArticle(m.issue)?h('a',{class:'ulink',href:issueHref(m.issue)},m.section):h('b',null,m.section),h('small',null,'Week '+m.issue.week+' · '+m.names.slice(0,4).join(', ')+(m.names.length>4?' and '+(m.names.length-4)+' more':'')))))));
-}
 /** What the lead rule asks (home_order.js). Issues carry a day, not an hour, so "under 48 hours" is the day it came out or the day after. NFL games run Thursday
  *  to Monday; on those days of an open week, or while any starter is playing, a game counts as on, so an issue can only lead when nothing is being played. */
 export function leadFacts(snapshot,{week,open,now=nowOr(Date.parse(snapshot.snapshotDate+'T12:00:00-05:00'))}){
  const issue=snapshot.center&&latestIssue(snapshot.center),today=todayOr(snapshot.snapshotDate),at=etParts(new Date(now)),dow=new Date(Date.UTC(at.y,at.m-1,at.day)).getUTCDay();
- const next=snapshot.calendar?upcoming(snapshot.calendar,1).rows[0]:null,on=open&&(![2,3].includes(dow)||snapshot.liveWeek?.week===week&&snapshot.liveWeek.teams.some(t=>t.playing>0));
+ const next=snapshot.calendar?upcoming(snapshot.calendar).rows.find(r=>r.key!==OPENS)??null:null,on=open&&(![2,3].includes(dow)||snapshot.liveWeek?.week===week&&snapshot.liveWeek.teams.some(t=>t.playing>0));
  return issue&&days(issue.publishedOn,today)>=0?{issueAgeHours:days(issue.publishedOn,today)*24,featuredAgeDays:null,nextDueHours:next?Math.max(0,next.left-1)*24:null,liveWithinHours:on?0:null}:null;
 }
 // ---------- NFL news and depth charts ----------

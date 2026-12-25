@@ -60,25 +60,26 @@
 .home-page .hsub { border: 0; padding-top: var(--ups-space-3); margin-top: var(--ups-space-6); }
 .hreview { margin-top: var(--ups-space-9); border-top: var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
 @media (width >= 900px) {
-  .home-page .hsections:not(.h-pinned) { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); grid-template-areas: "alerts snapshot" "spotlight snapshot" "center snapshot" "pulse snapshot"; grid-template-rows: auto auto auto 1fr; align-items: start; }
-  .home-page .hsections.h-editorial-first:not(.h-pinned) { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "pulse snapshot"; }
+  .home-page .hsections:not(.h-pinned) { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); grid-template-areas: "alerts snapshot" "spotlight snapshot" "center snapshot" "pulse snapshot" "starters snapshot"; grid-template-rows: auto auto auto auto 1fr; align-items: start; }
+  .home-page .hsections.h-editorial-first:not(.h-pinned) { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "pulse snapshot" "starters snapshot"; }
   .home-page .hsections:not(.h-pinned) #home-alerts { grid-area: alerts; }
   .home-page .hsections:not(.h-pinned) :is(#home-lead,:not(.h-lead) > #spotlight) { grid-area: spotlight; }
   .home-page .hsections:not(.h-pinned) #home-center { grid-area: center; }
   .home-page .hsections:not(.h-pinned) :is(#home-rail,:not(.hrail) > #home-snapshot) { grid-area: snapshot; }
   .home-page .hsections:not(.h-pinned) #home-pulse { grid-area: pulse; }
+  .home-page .hsections:not(.h-pinned) #home-starters { grid-area: starters; }
   /* One section put first by the owner: it goes under the spotlight, in the main column. */
-  .home-page.is-league .hsections.has-first { grid-template-areas: "alerts snapshot" "spotlight snapshot" "first snapshot" "center snapshot" "pulse snapshot"; grid-template-rows: auto auto auto auto 1fr; }
-  .home-page.is-league .hsections.has-first.h-editorial-first { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "first snapshot" "pulse snapshot"; }
+  .home-page.is-league .hsections.has-first { grid-template-areas: "alerts snapshot" "spotlight snapshot" "first snapshot" "center snapshot" "pulse snapshot" "starters snapshot"; grid-template-rows: auto auto auto auto auto 1fr; }
+  .home-page.is-league .hsections.has-first.h-editorial-first { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "first snapshot" "pulse snapshot" "starters snapshot"; }
   .home-page.is-league .hsections.has-first > .hsec.is-first { grid-area: first; }
-  .home-page.is-league .hsections.has-first:has(> #home-center.is-first) { grid-template-areas: "alerts snapshot" "spotlight snapshot" "first snapshot" "pulse snapshot"; grid-template-rows: auto auto auto 1fr; }
-  .home-page.is-league .hsections.has-first:has(> #home-pulse.is-first) { grid-template-areas: "alerts snapshot" "spotlight snapshot" "first snapshot" "center snapshot"; grid-template-rows: auto auto auto 1fr; }
-  .home-page.is-league .hsections.has-first.h-editorial-first:has(> #home-pulse.is-first) { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "first snapshot"; }
+  .home-page.is-league .hsections.has-first:has(> #home-center.is-first) { grid-template-areas: "alerts snapshot" "spotlight snapshot" "first snapshot" "pulse snapshot" "starters snapshot"; grid-template-rows: auto auto auto auto 1fr; }
+  .home-page.is-league .hsections.has-first:has(> #home-pulse.is-first) { grid-template-areas: "alerts snapshot" "spotlight snapshot" "first snapshot" "center snapshot" "starters snapshot"; grid-template-rows: auto auto auto auto 1fr; }
+  .home-page.is-league .hsections.has-first.h-editorial-first:has(> #home-pulse.is-first) { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "first snapshot" "starters snapshot"; }
 }
 /* On a wide screen League pulse is a third column, and "In this issue" sits beside the headline (HR3). */
 @media (width >= 1700px) {
-  .home-page.is-league:not(.is-out) .hsections:not(.has-first) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "alerts snapshot pulse" "spotlight snapshot pulse" "center snapshot pulse"; grid-template-rows: auto auto 1fr; }
-  .home-page.is-league:not(.is-out) .hsections.h-editorial-first:not(.has-first) { grid-template-areas: "alerts snapshot pulse" "center snapshot pulse" "spotlight snapshot pulse"; }
+  .home-page.is-league:not(.is-out) .hsections:not(.has-first) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "alerts snapshot pulse" "spotlight snapshot pulse" "center snapshot pulse" "starters snapshot pulse"; grid-template-rows: auto auto auto 1fr; }
+  .home-page.is-league:not(.is-out) .hsections.h-editorial-first:not(.has-first) { grid-template-areas: "alerts snapshot pulse" "center snapshot pulse" "spotlight snapshot pulse" "starters snapshot pulse"; }
   .home-page.is-league .hfront { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: var(--ups-space-8); }
   .home-page.is-league .hfront .hcontents.is-numbered { columns: 1; }
 }

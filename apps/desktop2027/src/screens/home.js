@@ -1,5 +1,5 @@
 import { LEAGUE as LOCAL_STANDINGS } from '../data/league_now.js';
-import {MyPlayers,Mentions,leadFacts} from '../components/home/home_more.js';
+import {MyPlayers,leadFacts} from '../components/home/home_more.js';
 import {homeFacts,MyPath} from '../components/home/home_league.js';
 import {HomeAlerts} from '../components/home/alert_list.js';
 import {Strip,Matchups,TradeDeadline,Champion,SeasonOver,DraftDay,AuctionNow,OffseasonList,BeforeWeekOne} from '../components/home/season_view.js';
@@ -98,7 +98,7 @@ function pulse(ctx, fx) {
 // Home on league data: the approved boards, by time of year. Alerts first, then the spotlight (or a fresh issue above it), then the sections an owner may arrange.
 /** The spotlight for this time of year. In a week being played it is the team's own games, whatever else is going on. */
 function seasonSpotlight(snapshot, facts, id, phase) {
-  const games = () => [facts.path ? MyPath(snapshot, facts, id) : Matchups(snapshot, facts, id), MyPlayers(snapshot, id, facts.week, { own: facts.mine })];
+  const games = () => [facts.path ? MyPath(snapshot, facts, id) : Matchups(snapshot, facts, id)];
   // two spotlights on one day: the second is an ordinary section, so the page has one element with each id
   const under = (nodes) => { const s = nodes[0]; s.id = 'home-games'; const t = s.querySelector('#spotlight-h'); if (t) { t.id = 'home-games-h'; s.setAttribute('aria-labelledby', t.id); } return nodes; };
   if (phase.id === 'deadline') return [TradeDeadline(snapshot, facts, id, phase), ...under(games())];
@@ -120,7 +120,7 @@ function leagueHome({ state, actions, franchise, viewer }, snapshot) {
   const parts = {
     alerts: HomeAlerts(snapshot, facts, id, { dismissed: state.dismissed, onDismiss: actions.dismiss, onRestore: actions.resetDismissed }),
     spotlight: h('div', { id: 'home-lead', class: 'h-lead' }, seasonSpotlight(snapshot, facts, id, phase)),
-    center: optional('center', TITLES.center, { head: issue ? Masthead(snapshot.center, { first: pinned === 'center' }) : null }, () => (issue ? [FrontIssue(snapshot.center, { bare: true }), Mentions(snapshot, id, { own: facts.mine })] : h('p', null, 'No issue is available.'))),
+    center: optional('center', TITLES.center, { head: issue ? Masthead(snapshot.center, { first: pinned === 'center' }) : null }, () => (issue ? FrontIssue(snapshot.center, { bare: true }) : h('p', null, 'No issue is available.'))),
     snapshot: optional('snapshot', titles.snapshot ?? TITLES.snapshot, {}, () => Snapshot(snapshot, facts, id, phase)),
     news: optional('news', titles.news ?? 'My team news', { right: link('Players', 'players') }, () => TeamNews(snapshot, facts, id)),
     market: optional('market', 'Market', { right: link('Market', 'market') }, () => Market(snapshot, facts, id, phase)),
@@ -130,6 +130,8 @@ function leagueHome({ state, actions, franchise, viewer }, snapshot) {
   const inRail = ['snapshot', 'news', 'market'].filter((k) => k !== pinned), rail = h('aside', { id: 'home-rail', class: 'hrail', 'aria-label': facts.mine ? 'My team' : 'This team' }, inRail.map((k) => parts[k]));
   const order = homeOrder({ lead, pinned }).filter((k) => !inRail.includes(k) || k === 'snapshot'), at = order.indexOf('snapshot');
   const nodes = order.map((k) => (k === 'snapshot' && inRail.includes('snapshot') ? rail : parts[k])); if (at < 0) nodes.splice(order.length - (order.at(-1) === 'pulse' ? 1 : 0), 0, rail);
+  // the starters' points come last: the boards don't draw them, the old Home had them (HM-22)
+  if (playing) nodes.push(MyPlayers(snapshot, id, facts.week, { own: facts.mine }));
   return h('div', { class: 'pg home-page is-league' }, h('h1', { id: 'ups-h1', tabindex: '-1', class: 'sr-only' }, 'Home'), Strip(snapshot, phase, { facts, id, after: edit }),
     h('div', { class: `hsections${pinned ? ' has-first' : ''}${editorial ? ' h-editorial-first' : ''}`, 'data-phase': phase.id }, nodes));
 }
