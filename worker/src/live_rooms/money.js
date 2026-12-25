@@ -1,5 +1,5 @@
 // What a team can still spend and which spots it still has to fill in the Free Agent Auction. Plain arithmetic. The same as the page's
-// (apps/desktop2027/src/live_rooms/money.js): change both together. A part that isn't known makes the answer unknown, never a number.
+// (the Desktop app's own copy, its live_rooms/money.js): change both together. A part that isn't known makes the answer unknown, never a number.
 import { AUCTION_RULES, LINEUP, POSITIONS } from "./rules.js";
 const NONE = Object.freeze(Object.fromEntries(POSITIONS.map((p) => [p, 0])));
 const over = (n, least) => Math.max(0, n - least), short = (n, least) => Math.max(0, least - n);

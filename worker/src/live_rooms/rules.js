@@ -1,5 +1,5 @@
 // The rules both auctions and the rookie draft run on. Sources: docs/league_context_v1.md sections A1 to A3, B1, B4 and D2, and the approved Auctions and Rookie
-// Draft rulings. The live rooms' pages use the same numbers (apps/desktop2027/src/live_rooms/rules.js): change both together.
+// Draft rulings. The live rooms' pages use the same numbers (the Desktop app's own copy, its live_rooms/rules.js): change both together.
 // Nothing here talks to a network or reads a clock. Times are milliseconds unless a name says otherwise.
 export const HOUR = 3600000;
 export const EVENTS = Object.freeze(["faa", "era", "draft"]);

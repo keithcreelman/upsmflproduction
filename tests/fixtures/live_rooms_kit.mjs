@@ -8,6 +8,9 @@ export const ET = (text) => Date.parse(`${text}:00-04:00`);
 export const CALENDAR_2027 = { rookie_draft_at: "2027-05-30T12:00", era_open_at: "2027-05-31T06:00", era_close_at: "2027-06-05T06:00", faa_open_at: "2027-07-31T12:00", faa_nom_deadline_at: "2027-08-09T23:59", faa_close_at: "2027-08-11T12:00", contract_deadline_at: "2027-09-05T23:59" };
 /** The league's own tables the rooms read: the expired rookies, the cuts, and every record of a contract being changed. */
 export const CONTRACT_TABLES = ["0029_tag_submissions.sql", "0034_extension_submissions.sql", "0047_restructure_submissions.sql", "0054_era_pool.sql", "0056_ups_drop_events.sql", "0074_mym_submissions.sql", "0103_auction_contract_finalizations.sql"];
+/** The log of the commissioner's own contract changes. The worker makes it with the first one (ensureSalaryChangeLogTable), so it is in no migration. */
+export const changeLog = (db) => db.raw.exec(`CREATE TABLE IF NOT EXISTS salary_change_log (id INTEGER PRIMARY KEY AUTOINCREMENT, created_ts TEXT NOT NULL, endpoint TEXT NOT NULL, league_id TEXT, season TEXT, dry_run INTEGER NOT NULL DEFAULT 0, player_id TEXT,
+  ${["before", "after"].flatMap((x) => ["salary", "contract_status", "contract_year", "contract_info"].map((c) => `${x}_${c} TEXT`)).join(", ")}, landed INTEGER, import_status INTEGER, notes TEXT); CREATE INDEX IF NOT EXISTS idx_salary_change_log_lookup ON salary_change_log (league_id, season, player_id, created_ts)`);
 /** D1 runs a batch as one transaction with nothing else in between. The shared stand-in waits between its statements, so two batches at once would run into each other. */
 function wholeBatches(db) {
   const prepare = db.prepare;
@@ -23,7 +26,7 @@ function wholeBatches(db) {
 }
 export function database(calendar, { season = "2027", migrations = ["0185_live_rooms.sql"] } = {}) {
   const db = wholeBatches(makeD1({}));
-  applyMigrations(db, [...CONTRACT_TABLES, ...migrations]);
+  applyMigrations(db, [...CONTRACT_TABLES, ...migrations]); changeLog(db);
   db.raw.exec("CREATE TABLE IF NOT EXISTS ups_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)");
   if (calendar) db.raw.prepare("INSERT INTO ups_settings VALUES ('auction_calendar', ?, 'x')").run(JSON.stringify({ season, faa: calendar }));
   return db;
@@ -38,7 +41,7 @@ export const dropAdd = (db, season, team, player, status, years) => {
 };
 /** One record of a contract being changed, in one of the league's own tables. at: as that table writes a time. more: its other columns. */
 export const changeAdd = (db, table, season, player, at, more = {}) => {
-  const info = db.raw.prepare(`PRAGMA table_info(${table})`).all(), when = table === "ups_auction_contract_finalizations" ? "finalized_at_unix" : info.some((c) => c.name === "requested_at_utc") ? "requested_at_utc" : "submitted_at_utc";
+  const info = db.raw.prepare(`PRAGMA table_info(${table})`).all(), when = table === "salary_change_log" ? "created_ts" : table === "ups_auction_contract_finalizations" ? "finalized_at_unix" : info.some((c) => c.name === "requested_at_utc") ? "requested_at_utc" : "submitted_at_utc";
   const row = { season, league_id: LEAGUE, player_id: player, [when]: at, ...more }; for (const c of info) if (c.notnull && c.dflt_value === null && !(c.name in row) && c.name !== "id") row[c.name] = "x";
   db.raw.prepare(`INSERT INTO ${table} (${Object.keys(row).join(",")}) VALUES (${Object.keys(row).map(() => "?").join(",")})`).run(...Object.values(row));
 };
