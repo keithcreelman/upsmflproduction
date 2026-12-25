@@ -1,12 +1,13 @@
 // Browser test harness. Playwright and axe-core are NOT dependencies of the repo: point UPS_PLAYWRIGHT_DIR at a node_modules folder that has
-// playwright-core and axe-core (default: the reviewer's scratch tools). The server is this app's own serve.mjs on 127.0.0.1:8830, serving dist/.
+// playwright-core and axe-core (default: the reviewer's scratch tools). The server is this app's own serve.mjs, serving dist/ on 127.0.0.1.
+// Its port is a free one the computer picks each time, so two runs at once never meet on the same port.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { APP } from '../lib/files.mjs';
 
-export const PORT = Number(process.env.UPS_TEST_PORT || 8830);
-export const BASE = `http://127.0.0.1:${PORT}`;
+/** The server's address. Known once startServer() is done; read it inside a test, never while the file loads. */
+export let BASE = null;
 const CANDIDATES = [process.env.UPS_PLAYWRIGHT_DIR, '/private/tmp/claude-501/s/768911837464/scratchpad/c3tools/node_modules'].filter(Boolean);
 export function loadTools() {
   for (const dir of CANDIDATES) {
@@ -27,7 +28,8 @@ export const WIDTHS = [1024, 1280, 1440, 1920, 2560];
 let serverHandle = null;
 export async function startServer() {
   const { server } = await import('../../scripts/serve.mjs');
-  await new Promise((res, rej) => { server.once('error', rej); server.listen(PORT, '127.0.0.1', res); });
+  await new Promise((res, rej) => { server.once('error', rej); server.listen(0, '127.0.0.1', res); });
+  BASE = `http://127.0.0.1:${server.address().port}`;
   serverHandle = server;
 }
 export const stopServer = () => new Promise((res) => (serverHandle ? serverHandle.close(() => res()) : res()));

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Runs the whole F0 regression: offline tests first, then the browser tests (Chromium axe/behavior, WebKit phone emulation).
 //   node apps/desktop2027/scripts/test_all.mjs [--offline-only]
-// Builds dist/ with --dev after the offline tests (the browser tests serve dist/, each part on its own port of 127.0.0.1). Browser tests need Playwright and axe-core:
+// Builds dist/ with --dev after the offline tests (the browser tests serve dist/, each part on a free port of 127.0.0.1 the computer picks). Browser tests need Playwright and axe-core:
 //   UPS_PLAYWRIGHT_DIR=/path/to/node_modules   (a folder containing playwright-core and axe-core)
 // Never touches the network, production, D1, MFL or Discord. Starts and stops its own loopback server.
 import { spawn, spawnSync } from 'node:child_process';
@@ -18,8 +18,8 @@ const offlineOnly = process.argv.includes('--offline-only');
 const gitOut = (...a) => { try { return spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }).stdout.trim(); } catch { return ''; } };
 const startedClean = gitOut('status', '--porcelain') === '';      // a record is only written for a clean tree, so it can name the exact commit
 const run = (label, args) => { const r = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 }); return report(label, r.status, (r.stdout || '') + (r.stderr || '')); };
-const runBeside = (label, args, port) => new Promise((done) => {
-  const p = spawn(process.execPath, args, { cwd: ROOT, env: { ...process.env, UPS_TEST_PORT: String(port) } }), parts = [];
+const runBeside = (label, args) => new Promise((done) => {
+  const p = spawn(process.execPath, args, { cwd: ROOT }), parts = [];
   p.stdout.on('data', (d) => parts.push(d)); p.stderr.on('data', (d) => parts.push(d));
   p.on('close', (status) => done(report(label, status, Buffer.concat(parts).toString('utf8'))));
 });
@@ -43,9 +43,9 @@ rows.push(run('build (--dev)', ['scripts/build.mjs', '--dev']).status === 0 ? { 
 if (!offlineOnly) {
   if (!loadTools()) { console.log('browser tests SKIPPED: set UPS_PLAYWRIGHT_DIR (a node_modules folder with playwright-core and axe-core)'); rows.push({ label: 'browser (skipped)', pass: 0, fail: 0, skipped: 1 }); }
   else {
-    // Side by side, each on its own port (the list is in lib/test_suites.mjs).
-    const jobs = BROWSER_SUITES.map((j, i) => [...j, 18830 + i]);
-    const next = async () => { for (let j; (j = jobs.shift());) rows.push(await runBeside(`browser: ${j[0]}`, ['--test', ...j[2], `tests/browser/${j[1]}.check.mjs`], j[3])); };
+    // Side by side (the list is in lib/test_suites.mjs). No port is handed out here: each part takes a free one, so runs in other folders can't collide with it.
+    const jobs = [...BROWSER_SUITES];
+    const next = async () => { for (let j; (j = jobs.shift());) rows.push(await runBeside(`browser: ${j[0]}`, ['--test', ...j[2], `tests/browser/${j[1]}.check.mjs`])); };
     // As many at once as the computer has room for right now: other sessions build and test here too. At least 4, never more than 8.
     const free = cpus().length - loadavg()[0], beside = Math.max(4, Math.min(8, Math.round(free / 1.3)));
     await Promise.all(Array.from({ length: beside }, next));
