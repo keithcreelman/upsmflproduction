@@ -41,7 +41,7 @@ const OWNERS_SINCE_2016 = {
 const TAKEOVER_NAMES = {
   "2017/0002": "Crystal Blue Persuasion", "2022/0002": "The Bash Bros", "2022/0005": "Run CMC", "2024/0006": "The Main Event Mafia",
 };
-// Published files that still disagree with the register, exactly. Each waits on Keith's own go to rebuild that file.
+// OPEN DISCREPANCIES, not accepted exceptions: generated files that feed live pages and still disagree with the register. Reported exactly so they cannot grow; each needs Keith's go to rebuild, and its entry must be removed when it is.
 // A new disagreement fails, and so does fixing one without removing it here.
 const PUBLISHED_PENDING = [
   "h2h_history 2018/0002: AJ Balderelli, register AJ & Rico Balderelli",
