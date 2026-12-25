@@ -9,9 +9,10 @@ import { choice, pick } from '../../live_rooms/room_kit.js';
 import { isCommissioner, forgetWith } from '../commissioner/access.js';
 import { franchiseById, SIM_FRANCHISES } from '../../data/sim_franchises.js';
 import { store } from '../../core/store.js';
-import { createLink, PACES } from './player.js';
+import { createLink, screenOf, PACES } from './player.js';
 import { Controls } from './controls.js';
 import { OrderReveal } from './order_reveal.js';
+import { RevealControls } from './reveal_controls.js';
 import { createStage, FranchiseRecap } from './stage.js';
 import { openNight, momentOf, liveFeed, LIVE, REPLAY, IDS, YEAR } from './night.js';
 import { SCENARIOS, PROPOSED } from './rehearsal.js';
@@ -29,7 +30,8 @@ const section = (title, ...rest) => h('section', { class: 'dn-page-sec' }, h('h2
 // ---------- the TV ----------
 let tv = null;   // { key, night, stage, ... } kept while the page redraws around it
 const viewer = () => ({ pkg: 'standard', pace: 'show', ...store.get(SAVED, {}) });
-function closeTv() { if (!tv) return; tv.stop(); tv.link.close(); removeEventListener('keydown', tv.keys); tv = null; }
+const TV = 'tv' + Math.random().toString(36).slice(2, 10);   // tells two TV windows apart; new each time one is opened
+function closeTv() { if (!tv) return; tv.stop(); tv.link.send({ gone: TV }); tv.link.close(); removeEventListener('keydown', tv.keys); tv = null; }
 forgetWith(() => { if (tv?.night.feed.kind === 'rehearsal') closeTv(); });
 
 function Tools(night) {
@@ -50,7 +52,7 @@ export function TvPage({ redraw } = {}) {
   const v = viewer(), night = openNight(what, { pkg: v.pkg, pace: what === 'replay' ? v.pace : undefined }), label = /^\d-\d\d$/.test(asked) ? asked.replace('-', '.') : null, at = label ? momentOf(label, night.feed) : asked === 'end' ? night.feed.to : null;
   if (at !== null) night.go(Math.min(night.feed.to, at + (/^\d+$/.test(spot) ? Number(spot) * 1000 : 0)));
   const tools = Tools(night), stage = createStage({ ids: IDS, tools: tools.node }), paint = () => { stage.draw(night); tools.paint(); };
-  const link = createLink('tv', { onCommand: (name, arg) => (name === 'play' ? night.play(arg) : name === 'next' ? night.nextPick() : name === 'hello' ? link.send(night.status()) : night.command(name, arg)) });
+  const tell = () => link.send({ ...night.status(), tv: screenOf(TV) }), link = createLink('tv', { allowed: isCommissioner, onCommand: (name, arg) => (name === 'play' ? night.play(arg) : name === 'next' ? night.nextPick() : name === 'hello' ? tell() : night.command(name, arg)) });
   let awake = null, told = 0;
   const wake = () => { stage.node.classList.add('is-awake'); clearTimeout(awake); awake = setTimeout(() => stage.node.classList.remove('is-awake'), 4000); };
   const keys = (e) => {
@@ -60,7 +62,7 @@ export function TvPage({ redraw } = {}) {
     if (act && !(onButton && e.key === ' ')) { e.preventDefault(); wake(); act(); }
   };
   stage.node.addEventListener('pointermove', wake); addEventListener('keydown', keys);
-  const stop = whileOn(stage.node, (ms) => { night.step(ms); paint(); if ((told += ms) > 500) { told = 0; link.send(night.status()); } });
+  const stop = whileOn(stage.node, (ms) => { night.step(ms); paint(); if ((told += ms) > 500) { told = 0; tell(); } });
   const off = night.watch(paint);
   tv = { key, night, stage, link, keys, stop: () => { stop(); off(); clearTimeout(awake); } };
   paint(); return stage.node;
@@ -73,11 +75,12 @@ function Waiting(redraw) {
 }
 /** The TV stops when another page opens. */
 addEventListener('hashchange', () => { if (tv && !/^#\/draft-night\/watch/.test(location.hash)) closeTv(); });
+addEventListener('pagehide', () => tv?.link.send({ gone: TV }));
 
 // ---------- where it starts ----------
 const COMMISH = ['Controls', 'Rehearsal', 'Viewer link'];
 const closedPage = () => StatePanel({ kind: 'unavailable', title: 'This page isn’t open to you', body: 'Only the commissioner can open it, while signed in.', action: h('a', { class: 'ubtn', href: '#/' + AREA }, 'Back to Draft Night') });
-const tabs = (active) => SectionTabs({ area: AREA, label: 'Draft Night sections', sections: ['Start', 'Recaps', ...(isCommissioner() ? COMMISH : [])], active });
+const tabs = (active) => SectionTabs({ area: AREA, label: 'Draft Night sections', sections: ['Start', 'Recaps', 'Round 6 order', ...(isCommissioner() ? COMMISH : [])], active });
 const head = (sub) => PageTitle('Draft Night', sub);
 const watchHref = (...x) => '#/' + [AREA, 'watch', ...x].join('/');
 
@@ -100,11 +103,18 @@ export function RecapsPage({ franchise }) {
   return Page(head(YEAR + ' replay'), tabs('Recaps'), Note('What a franchise did in the ' + YEAR + ' draft, from MFL’s record. Every franchise gets the same page.'), show, h('div', { class: 'dn-show is-flow ups-theme-dark' }, h('div', { class: 'dn-stage' }, FranchiseRecap(night.facts, night.view, id, { headingLevel: 'h2' }))));
 }
 
+/** Where the calendar's Round 6 Order Reveal leads, for everyone. No date and no order until the league's server has them. */
+export function OrderPage() {
+  return Page(head('Round 6 Order Reveal'), tabs('Round 6 order'), StatePanel({ kind: 'empty', title: 'No date set', body: 'The commissioner hasn’t set one. Once it’s set, it goes on the League Calendar as its own event, before the Rookie Draft.' }),
+    section('How it will work', h('dl', { class: 'ukv' }, [['What it decides', 'Which franchise picks where in Round 6'], ['The draw', 'Made once, with equal chances for all twelve franchises'], ['The reveal', 'One franchise at a time, from 6.12 to 6.01'], ['Afterward', 'The order is published right away and kept on record. It’s never rerun'], ['Round 6 itself', 'Defensive players, kickers and punters only. These picks can’t be traded']].flatMap(([k, t]) => [h('dt', null, k), h('dd', null, t)]))),
+    isCommissioner() ? h('div', { class: 'dn-page-row' }, h('a', { class: 'ubtn', href: sectionHref(AREA, 'Controls') + '/order' }, 'Practice the reveal')) : null);
+}
+
 // ---------- the commissioner's side ----------
 export function ControlsPage() {
   if (!isCommissioner()) return Page(head(), closedPage());
   if (!REPLAY) return Page(head(), tabs('Controls'), none());
-  return Controls({ watchHref, whileOn, tabs: tabs('Controls') });
+  return (viewParts()[0] === 'order' ? RevealControls : Controls)({ watchHref, whileOn, tabs: tabs('Controls') });
 }
 
 export function RehearsalPage() {
@@ -112,7 +122,7 @@ export function RehearsalPage() {
   if (!REPLAY) return Page(head(), tabs('Rehearsal'), none());
   return Page(head('Commissioner · practice only'), tabs('Rehearsal'), h('div', { class: 'dn-warn' }, h('b', null, 'Rehearsal'), 'Nothing here reaches MFL, Discord or the league. It runs on a practice copy of the ' + YEAR + ' draft, and starts fresh each time.'),
     section('Choose what to rehearse', h('ul', { class: 'dn-scn' }, SCENARIOS.map((s) => h('li', null, h('div', null, h('b', null, s.name), h('span', { class: 'muted' }, s.what)), h('a', { class: 'ubtn', href: watchHref(s.id), 'aria-label': 'Rehearse: ' + s.name }, 'Rehearse'))))),
-    section('The Round 6 order', h('ul', { class: 'dn-scn' }, h('li', null, h('div', null, h('b', null, 'Order reveal'), h('span', { class: 'muted' }, 'Twelve tiles, opened from 6.12 to 6.01, with a pretend draw. The real draw is made once by the league’s server, which isn’t ready yet.')), h('a', { class: 'ubtn', href: watchHref('order'), 'aria-label': 'Rehearse: Order reveal' }, 'Rehearse')))),
+    section('The Round 6 order', h('ul', { class: 'dn-scn' }, h('li', null, h('div', null, h('b', null, 'Order reveal'), h('span', { class: 'muted' }, 'Twelve tiles, opened from 6.12 to 6.01, with a pretend draw. The real draw is made once by the league’s server, which isn’t ready yet.')), h('span', { class: 'dn-page-row' }, h('a', { class: 'ubtn', href: watchHref('order'), 'aria-label': 'Rehearse: Order reveal' }, 'Rehearse'), h('a', { class: 'ubtn', href: sectionHref(AREA, 'Controls') + '/order', 'aria-label': 'Order reveal controls' }, 'Controls'))))),
     section('Not built: these need a league vote', h('ul', { class: 'dn-scn' }, PROPOSED.map(([a, b]) => h('li', null, h('div', null, h('b', null, a), h('span', { class: 'muted' }, b)), h('span', { class: 'state not-available' }, 'Proposed'))))));
 }
 

@@ -4,13 +4,14 @@ import { h } from '../../lib/dom.js';
 import { sectionHref } from '../kit/kit.js';
 import { Button } from '../controls/controls.js';
 import { timeLabel } from '../../format/index.js';
-import { forgetWith } from '../commissioner/access.js';
-import { createLink } from './player.js';
+import { forgetWith, isCommissioner } from '../commissioner/access.js';
+import { counted, withReview } from './feed.js';
+import { createLink, createTvs, tvWords } from './player.js';
 import { createStage } from './stage.js';
-import { openNight, IDS, YEAR, LIVE } from './night.js';
+import { openNight, IDS, YEAR, LIVE, liveFeed } from './night.js';
 import { SLOTS, lengthOf } from './show_model.js';
 
-const AREA = 'draft-night', FRESH = 3000;
+const AREA = 'draft-night';
 let desk = null;   // the controls' own copy of the show, used when no TV window is open
 export const leaveDesk = () => { desk?.link.close(); desk = null; };
 forgetWith(leaveDesk);
@@ -19,20 +20,28 @@ const PARTS = { sting: 'The pick is in', franchise: 'Franchise card', player: 'P
 const word = (s) => (s.paused ? 'Paused' : s.phase === 'pick' ? PARTS[s.part] : { before: 'Before the draft', board: 'The board', group: 'Picks just in', recap: 'Round ' + s.round + ' recap', correction: 'Correction', end: 'Final report' }[s.phase]);
 const clock = (n) => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'), timeOnly = (ms) => timeLabel(ms).replace(/ ET$/, '');
 const BANDS = {
-  live: ['Live', 'Live draft · the show follows the picks MFL confirms'],
+  live: ['Live', 'Live league draft · picks entered in the Draft Room go to MFL and are announced to the league'],
   replay: ['Replay', `Replay of the ${YEAR} draft · nothing here reaches MFL or the league`],
   rehearsal: ['Rehearsal', 'Practice only · nothing here reaches MFL, Discord or the league'],
 };
-const Sec = (title, ...rest) => h('section', { class: 'dn-ct-sec' }, h('h2', null, title), ...rest);
+export const Sec = (title, ...rest) => h('section', { class: 'dn-ct-sec' }, h('h2', null, title), ...rest);
 
+/** A pick and its contract are separate facts: this says what MFL shows of the contracts, and says so when nobody has told the show. */
+function contracts({ facts, view }, kind) {
+  if (kind === 'replay') return 'Not tracked in a replay'; const n = facts.contractCounts(view); if (!view.official.length) return 'No picks yet';
+  if (n.scheduled === counted(view).length) return 'Not known: the league’s server doesn’t send this yet';
+  return [n.applied ? n.applied + ' in MFL' : null, n.pending ? n.pending + ' being checked' : null, n.failed ? n.failed + ' not confirmed' : null, n.scheduled ? n.scheduled + ' not known' : null].filter(Boolean).join(' · ') || 'None reported';
+}
+/** The two events the commissioner can run. */
+export const Desks = (now) => h('nav', { class: 'dn-ct-desks', 'aria-label': 'What to control' }, [['The draft', sectionHref(AREA, 'Controls')], ['Round 6 Order Reveal', sectionHref(AREA, 'Controls') + '/order']].map(([t, href], i) => h('a', { href, 'aria-current': i === now ? 'page' : null }, t)));
 /** watchHref: where the TV window opens. whileOn(node, fn): runs fn while the page is up. tabs: the area's own links. */
 export function Controls({ watchHref, whileOn, tabs }) {
-  desk ??= (() => { const d = { night: openNight('replay', { speak: false }), mirror: null, heard: 0, status: null }; d.night.play(false); d.link = createLink('controls', { onStatus: (s) => { d.status = s; d.heard = performance.now(); d.onHeard?.(); } }); return d; })();
-  const remote = () => desk.status && performance.now() - desk.heard < FRESH, program = createStage({ ids: IDS, monitor: true }), preview = createStage({ ids: IDS, monitor: true });
+  desk ??= (() => { const d = { night: openNight('replay', { speak: false }), mirror: null, tvs: createTvs() }; d.night.play(false); d.link = createLink('controls', { allowed: isCommissioner, onStatus: (s) => { d.tvs.hear(s, performance.now()); d.onHeard?.(); } }); return d; })();
+  const heard = () => desk.tvs.now(performance.now()), remote = () => heard().status, program = createStage({ ids: IDS, monitor: true }), preview = createStage({ ids: IDS, monitor: true });
   /** The TV's own show, drawn here from what it says it's showing. */
   function source() {
     if (LIVE) desk.live ??= openNight('live', { speak: false });   // null until the first board arrives
-    const own = desk.live ?? desk.night, s = desk.status; if (!remote()) return { night: own, status: own.status() };
+    const own = desk.live ?? desk.night, s = remote(); if (!s) return { night: own, status: own.status() };
     if (s.kind === 'live') return desk.live ? { night: desk.live, status: s } : { night: desk.night, status: desk.night.status() };
     const key = (s.scenario ?? s.kind) + ':' + s.from;
     if (desk.mirror?.key !== key) desk.mirror = { key, night: openNight(s.scenario ?? 'replay', { speak: false, start: s.from }) };
@@ -51,15 +60,15 @@ export function Controls({ watchHref, whileOn, tabs }) {
   let drawn = '';
   function paint() {
     if (!desk) return;
-    const { night, status: s } = source(), st = s.state, last = night.view.official.at(-1), tvOn = remote(), t = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+    const { night, status: s } = source(), st = s.state, last = night.view.official.at(-1), screens = heard(), tvOn = screens.status, t = (el, v) => { if (el.textContent !== v) el.textContent = v; };
     program.draw(night, st); preview.draw(night, s.next);
     band.className = 'dn-ct-band is-' + s.kind; t(bug, BANDS[s.kind][0]); t(says, BANDS[s.kind][1]);
     t(pTitle, word(st) + (st.of && st.phase === 'pick' && !st.paused ? ` · ${clock(st.seconds)} of ${clock(st.of)}` : '')); t(nTitle, s.next.phase === 'board' ? (st.phase === 'board' ? 'The board, next panel' : 'Back to the board') : word(s.next));
-    t(tvLine, tvOn ? 'The TV window is open. These controls run it.' : 'No TV window is open, so these controls run the picture on this page.');
+    t(tvLine, tvOn ? (screens.count > 1 ? `${screens.count} TV windows are open. These controls run all of them.` : 'The TV window is open. These controls run it.') : screens.quiet ? 'The TV window stopped answering. Until it’s back, these controls run only the picture on this page.' : 'No TV window is open, so these controls run the picture on this page.');
     t(pause, st.paused ? 'Resume presentation' : 'Pause presentation'); t(play, s.playing ? 'Pause the replay' : 'Play the replay'); play.hidden = next.hidden = s.kind === 'live'; t(mute, st.muted ? 'Unmute highlights' : 'Mute highlights');
     review.disabled = !last; t(review, last && st.review.includes(last.label) ? 'Clear the review of ' + last.label : last ? 'Correction: ' + last.label + ' under review' : 'Correction: pick under review');
-    const facts = [['Last MFL-confirmed', last ? last.label + ' · ' + timeOnly(last.at) : 'No picks yet'], ['On air', st.phase === 'pick' ? st.label + ' ' + PARTS[st.part].toLowerCase() : word(st)], ['Lag', st.waiting ? st.waiting + (st.waiting === 1 ? ' pick' : ' picks') + ' waiting for the show' : 'The show is up to date'], ...(s.kind === 'live' ? [['MFL last read', timeOnly(night.view.readAt)]] : []),
-      ['On the clock', night.view.current ? night.view.current.label + ' ' + night.facts.teamName(night.view.current.holder) : 'Nobody'], ['MFL', s.kind === 'live' ? (night.view.lost ? 'Connection lost' : 'Connected') : s.kind === 'rehearsal' ? (night.view.lost ? 'Lost, as rehearsed' : 'Not used in a rehearsal') : 'Not used in a replay'], ['TV output', tvOn ? 'Open in this browser' : 'Not open']];
+    const facts = [['Last MFL-confirmed', last ? last.label + ' · ' + timeOnly(last.at) : 'No picks yet'], ['On air', st.phase === 'pick' ? st.label + ' ' + PARTS[st.part].toLowerCase() : word(st)], ['Lag', st.waiting ? st.behind + ' s · ' + st.waiting + (st.waiting === 1 ? ' pick' : ' picks') + ' waiting for the show' : '0 s · the show is up to date'], ...(s.kind === 'live' ? [['MFL last read', timeOnly(night.view.readAt) + ' · ' + Math.max(0, Math.round((night.view.at - night.view.readAt) / 1000)) + ' s ago']] : []),
+      ['On the clock', night.view.current ? night.view.current.label + ' ' + night.facts.teamName(night.view.current.holder) : 'Nobody'], ['MFL', s.kind === 'live' ? (night.view.lost ? 'Connection lost' : 'Connected') : s.kind === 'rehearsal' ? (night.view.lost ? 'Lost, as rehearsed' : 'Not used in a rehearsal') : 'Not used in a replay'], ['Rookie contracts', contracts({ facts: night.facts, view: withReview(night.view, st.review) }, s.kind)], ['TV output', tvWords(screens)]];
     const empty = SLOTS.map(([id]) => id).filter((id) => !night.facts.has(id, night.view, night.feature)), key = JSON.stringify([facts, st.mode, st.pkg, st.slots, empty]); if (key === drawn) return; drawn = key;
     const at = document.activeElement?.dataset?.fk, had = page.contains(document.activeElement);
     sync.replaceChildren(...rows(facts));
@@ -71,7 +80,7 @@ export function Controls({ watchHref, whileOn, tabs }) {
   const mon = (cls, name, right, stage) => h('figure', { class: 'dn-ct-mon ' + cls }, h('figcaption', null, h('b', null, name), right), stage.node);
   const page = h('div', { class: 'pg dn-ct' }, band,
     h('div', { class: 'dn-ct-bar' }, h('h1', { id: 'ups-h1', tabindex: '-1' }, 'Commissioner · Draft Night controls'), h('span', null, '· verified commissioner'), h('span', { class: 'dn-ct-end' }, 'Pick entry stays ready. The presentation never blocks it.')),
-    tabs, h('div', { class: 'dn-ct-cols' },
+    tabs, Desks(0), h('div', { class: 'dn-ct-cols' },
       h('div', { class: 'dn-ct-main' }, h('div', { class: 'dn-ct-mons' }, mon('is-air', 'Program · on air', pTitle, program), mon('', 'Preview · next', nTitle, preview)),
         h('div', { class: 'dn-btns', role: 'group', 'aria-label': 'Show controls' }, btn('Take', 'take', undefined, true), btn('Skip segment', 'skip'), btn('Replay last', 'replay'), mute, pause, btn('Return to board', 'board'), review),
         h('div', { class: 'dn-ct-two' }, Sec('Presentation', presentation), Sec('Downtime rotation', rotation, h('p', { class: 'dn-ct-note' }, 'The current pick stays on screen throughout. Slots without data are skipped.')))),
@@ -79,6 +88,7 @@ export function Controls({ watchHref, whileOn, tabs }) {
         Sec('Viewer link', h('dl', { class: 'dn-ct-list' }, rows([['Access', 'Read-only, this event only'], ['Viewers', h('span', { class: 'state not-available' }, 'Not available')], ['Expires', 'When the draft ends']])), h('div', { class: 'dn-btns', role: 'group', 'aria-label': 'Viewer link, not available yet' }, Button({ label: 'Copy link', disabled: true }), Button({ label: 'Revoke now', disabled: true })), h('p', { class: 'dn-ct-note' }, 'There’s no link yet: it needs a change on the league’s server. It will never open picks, boards, admin or these controls.')),
         Sec('Highlight library', h('p', { class: 'dn-ct-note' }, `0 clips cleared for ${YEAR}. Without a cleared clip, short facts run in the highlight slot, and there is no sound.`)))));
   desk.onHeard = () => { if (page.isConnected) paint(); };
-  whileOn(page, (ms) => { if (desk.live) desk.live.step(ms); else if (!remote()) desk.night.step(ms); paint(); });
+  whileOn(page, (ms) => { if (LIVE && !desk.live) liveFeed().poke();   // the desk reads the draft by itself, whether or not a TV is open
+    if (desk.live) desk.live.step(ms); else if (!remote()) desk.night.step(ms); paint(); });
   desk.link.send('hello'); paint(); return page;
 }

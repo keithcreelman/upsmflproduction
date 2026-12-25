@@ -1,6 +1,7 @@
 // The show's running order. Plain code with no page and no timer: it is told what MFL has confirmed and what time it is, and says what should be on the air.
 // It never holds the draft. A newer confirmed pick always cuts in, picks that come faster than the show wait their turn and are caught up quickly, and
 // who is on the clock comes straight from the feed on every screen.
+import { counts, withReview } from './feed.js';
 /**
  * One announcement: an opening, then short beats of facts, then the settled card. The beats are chosen when the pick goes on the air (facts.js, beats), each has
  * something of its own to say, and a pick with less to say has a shorter show. An approved highlight clip would take the beats' place.
@@ -20,7 +21,7 @@ export const SLOTS = Object.freeze([['history', 'At this pick before'], ['trends
 const UNNAMED = new Set(['sting', 'franchise']);
 
 export function createShow({ pkg = 'standard', mode = 'auto', slots = {} } = {}) {
-  const s = { pkg, mode, muted: true, paused: null, air: null, queue: [], known: new Map(), shown: [], review: new Set(), recapped: new Set(), rotation: 0, slotSince: 0, page: 0,
+  const s = { pkg, mode, muted: true, paused: null, air: null, queue: [], came: new Map(), known: new Map(), shown: [], review: new Set(), recapped: new Set(), rotation: 0, slotSince: 0, page: 0,
     slots: Object.fromEntries(SLOTS.map(([id]) => [id, slots[id] ?? id !== 'feature'])) };
   let view = null, usable = () => true, beatsOf = () => [];
 
@@ -28,15 +29,17 @@ export function createShow({ pkg = 'standard', mode = 'auto', slots = {} } = {})
   const rest = (now) => { s.air = null; s.rotation = 0; s.slotSince = now; s.page = 0; };
   const start = (label, now, name, again = false) => { s.air = { type: 'pick', label, parts: partsOf(name, PACKAGES[name].beats ? beatsOf(label, PACKAGES[name].beats) : []), part: 0, since: now, again }; };
   const markShown = (labels) => { for (const l of labels) if (!s.shown.includes(l)) s.shown.push(l); };
-  /** Every pick of the round official: one that is under review, or that MFL hasn't confirmed, keeps the round open. */
-  const roundOver = (round) => view.slots.filter((x) => x.round === round).every((x) => view.official.some((p) => p.label === x.label));
+  /** Every pick of the round counts: one that is being checked, or that MFL hasn't confirmed, keeps the round open. */
+  const roundOver = (round) => { const v = withReview(view, s.review); return v.slots.filter((x) => x.round === round).every((x) => counts(v, x)); };
+  const roundDue = () => Math.max(0, ...s.shown.map((l) => Number(l[0])).filter((r) => roundOver(r) && !s.recapped.has(r)));
+  const recapOf = (round, now) => { for (let r = 1; r <= round; r++) s.recapped.add(r); s.air = { type: 'recap', round, since: now }; };
   /** What comes after the thing on the air. */
   function after(now, { recap = true } = {}) {
     const last = s.air; if (last?.type === 'pick') markShown([last.label]); if (last?.type === 'group') markShown(last.labels);
     if (s.queue.length > GROUP_AT) { const labels = s.queue.splice(0, Math.min(GROUP_MOST, s.queue.length - 1)); s.air = { type: 'group', labels, since: now }; return; }
     if (s.queue.length) { const label = s.queue.shift(); start(label, now, s.queue.length ? 'quick' : s.pkg); return; }
-    const round = view && last && last.type !== 'recap' && !last.again ? Math.max(0, ...s.shown.map((l) => Number(l[0])).filter((r) => roundOver(r) && !s.recapped.has(r))) : 0;
-    if (recap && round) { for (let r = 1; r <= round; r++) s.recapped.add(r); s.air = { type: 'recap', round, since: now }; return; }
+    const round = view && last && last.type !== 'recap' && !last.again ? roundDue() : 0;
+    if (recap && round) { recapOf(round, now); return; }
     rest(now);
   }
   function step(now) {
@@ -76,6 +79,7 @@ export function createShow({ pkg = 'standard', mode = 'auto', slots = {} } = {})
         if (s.air?.type === 'group') s.air.labels = s.air.labels.filter((l) => !undone.includes(l));
         if (wasSeen.length) s.air = { type: 'correction', labels: wasSeen, since: now };
       }
+      for (const l of fresh) s.came.set(l, now);
       s.queue.push(...fresh);
       return { fresh, undone };
     },
@@ -96,16 +100,17 @@ export function createShow({ pkg = 'standard', mode = 'auto', slots = {} } = {})
         case 'mode': if (!['auto', 'manual'].includes(arg)) return false; if (s.mode !== arg) { s.mode = arg; if (a) a.since = now; s.slotSince = now; } return true;
         case 'package': if (!['standard', 'compact'].includes(arg)) return false; s.pkg = arg; return true;
         case 'slot': if (!(arg?.id in s.slots)) return false; s.slots[arg.id] = arg.on === true; s.rotation = 0; return true;
-        case 'review': { const label = arg; if (!s.known.has(label)) return false; if (s.review.has(label)) s.review.delete(label); else s.review.add(label); return true; }
+        case 'review': { const label = arg; if (!s.known.has(label)) return false; if (!s.review.delete(label)) { s.review.add(label); return true; } const due = !a && s.mode === 'auto' ? roundDue() : 0; if (due) recapOf(due, now); return true; }   // the round this pick held open can be recapped now
         default: return false;
       }
     },
     /** Something other than the board is on the air or about to be. */
     busy: () => !!s.air || s.queue.length > 0 || s.paused !== null,
+    get reviewed() { return s.review; },
     get settings() { return { pkg: s.pkg, mode: s.mode, muted: s.muted, paused: s.paused !== null, slots: { ...s.slots } }; },
     /** What is on the air now, as plain data another window can draw. */
     state(now) {
-      const at = s.paused ?? now, a = s.air, base = { waiting: s.queue.length, review: [...s.review], hidden: [...s.queue], ...api.settings };
+      const at = s.paused ?? now, a = s.air, base = { waiting: s.queue.length, behind: s.queue.length ? Math.max(0, Math.floor((now - Math.min(...s.queue.map((l) => s.came.get(l) ?? now))) / 1000)) : 0, review: [...s.review], hidden: [...s.queue], ...api.settings };
       const turnOf = () => { const ids = open(); return { slot: ids[s.rotation % Math.max(1, ids.length)] ?? null, slotCount: ids.length, slotAt: ids.length ? s.rotation % ids.length : 0, page: s.page }; };
       if (!view) return { phase: 'before', ...base, ...turnOf() };
       if (a?.type === 'pick') { const [part, ms] = a.parts[a.part], total = a.parts.reduce((n, x) => n + x[1], 0), done = a.parts.slice(0, a.part).reduce((n, x) => n + x[1], 0) + Math.min(ms, at - a.since);

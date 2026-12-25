@@ -5,6 +5,8 @@ import { Identity } from '../identity/identity.js';
 import { clockText } from '../../live_rooms/room_kit.js';
 import { moneyExact, plural, timeLabel } from '../../format/index.js';
 import { SLOTS } from './show_model.js';
+import { counts, counted, withReview } from './feed.js';
+import { RESEARCH, MINIMUM } from './research.js';
 
 const POSITION = { QB: 'Quarterback', RB: 'Running back', WR: 'Wide receiver', TE: 'Tight end', DL: 'Defensive lineman', LB: 'Linebacker', DB: 'Defensive back', PK: 'Kicker', PN: 'Punter' };
 const NA = 'Not available', clockAt = (ms) => timeLabel(ms).replace(/ ET$/, '');
@@ -31,39 +33,45 @@ const line = (...parts) => parts.filter(Boolean).join(' · ');
 const Headshot = (p, cls = '', team = null) => !p.name && team ? Mono(team.team, team.name, 'is-hs ' + cls) : h('div', { class: 'dn-hs ' + cls + ' ' + posClass(p.pos), role: 'img', 'aria-label': p.shown + (p.pos ? ', ' + p.pos : '') }, h('b', { 'aria-hidden': 'true' }, p.initials), p.pos ? h('span', { 'aria-hidden': 'true' }, p.pos) : null);
 
 // ---------- draft context: the side panel ----------
-const pastRow = (p, k) => Row(k ?? p.year, line(p.name ?? NA) + (p.pos ? ' ' + p.pos : ''), p.waiting ? null : p.total === null ? null : p.total.toFixed(1) + ' pts', p.team ?? 'Team not matched', p.waiting ? 'Seasons still in progress' : p.total === null ? NA : line(p.rank, 'first 3 seasons'));
+const pastRow = (p, k) => Row(k ?? p.year, line(p.name ?? NA) + (p.pos ? ' ' + p.pos : ''), p.waiting ? null : p.total === null ? null : p.total.toFixed(1) + ' pts', p.team ?? 'Team not matched', p.waiting ? 'Seasons still in progress' : p.total === null ? NA : p.few ? 'Not enough history to rank' : line(p.rank, 'first 3 seasons'));
+/** Goes with every figure that comes from a chosen rule rather than a record. least: the smallest sample it's shown for. */
+const Research = (least) => h('p', { class: 'dn-res' }, h('b', null, RESEARCH.name), ' · ' + RESEARCH.status + '. ' + least);
+const RANKED = `Rank: at least ${MINIMUM.rank} scoring weeks.`, ranks = (list) => (list.some((p) => p.rank || p.few) ? Research(RANKED) : null);
 const word = (t) => h('small', null, t), some = (list, most, text) => list.slice(0, most).map(text).join(' · ') + (list.length > most ? ` and ${list.length - most} more` : '');
 /** "1.04 · 2.09, both to Gride" when one franchise has them all, otherwise each with its own. */
 const sentAway = (list) => { const to = [...new Set(list.map((x) => x.to))]; return to.length === 1 ? some(list, 5, (x) => x.label) + (list.length > 1 ? (list.length === 2 ? ', both to ' : ', all to ') : ' to ') + to[0] : some(list, 4, (x) => x.label + ' to ' + x.to); };
 const PANELS = {
-  history: (f, v, most) => { const c = v.current ?? v.next[0]; return ['At pick ' + c.label + ' before', f.slotHistory(c, most).map((p) => pastRow(p)), 'UPS points in the first three seasons, from the league’s draft history. Team name of that year.']; },
+  history: (f, v, most) => { const c = v.current ?? v.next[0]; const list = f.slotHistory(c, most); return ['At pick ' + c.label + ' before', list.map((p) => pastRow(p)), 'UPS points in the first three seasons, from the league’s draft history. Team name of that year.', ranks(list)]; },
   trends: (f, v) => { const t = f.trends(v); return [v.year + ' so far', [...t.rows.slice(0, 7).map((r) => Row(r.pos, r.labels.slice(-6).join(' · '), r.n + ' of ' + t.total, r.labels.length > 6 ? 'latest six shown' : null)), Row('Entry', 'Entered by the commissioner', t.commissioner + ' of ' + t.total)], 'From MFL draft results.' + (t.unknown ? ' ' + plural(t.unknown, 'player') + ' with no position on record.' : '')]; },
-  trades: (f, v, most) => { const t = f.trades(v, most + 1); return ['Picks that changed hands', t.rows.map((r) => Row(r.label, r.chain.join(' → '), r.used ? 'used' : null)), t.total + ' of the ' + v.total + ' picks have changed hands, from the league’s trade record.']; },
+  trades: (f, v, most) => { const t = f.trades(v, most + 1); return ['Picks that changed hands', t.rows.map((r) => Row(r.label, r.chain ? r.chain.join(' → ') : r.to + ', via ' + r.from, r.used ? 'used' : null)), t.total + ' of the ' + v.total + ' picks belong to a team other than the original one, from the league’s trade record.']; },
   tonight: (f, v) => { const t = f.tonight(v, v.current.holder), rest = t.left.filter((x) => !x.now);
     return [t.name + ' tonight', [...t.made.slice(-3).map((p) => Row(p.label, p.player.shown + (p.player.pos ? ' ' + p.player.pos : ''), moneyExact(p.contract.salary), line(p.came, clockAt(p.at)))), ...t.left.filter((x) => x.now).map((x) => Row(x.label, 'On the clock', null, x.came)),
       rest.length ? Row(word('Still to come'), some(rest, 4, (x) => x.label + (/^via /.test(x.came ?? '') ? ' ' + x.came : ''))) : null, t.away.length ? Row(word('Traded away'), sentAway(t.away)) : null], 'From MFL draft results. Rookie salary from the league’s schedule.']; },
-  owner: (f, v) => { const c = v.current ?? v.next[0], o = f.ownerRecord(c.holder, c.round); return ['Owner’s record: ' + o.name, o.rows.slice(0, 5).map((r) => Row(null, r.what, r.mine.started + ' of ' + r.mine.done + ' started', 'middle: ' + r.mine.middle + ' pts · league ' + r.league.middle, 'league ' + r.league.started + ' of ' + r.league.done)), 'This owner’s own picks since ' + o.since + ' whose first three seasons are over. Started: at least one UPS start in them.']; },
-  franchise: (f, v, most) => { const c = v.current ?? v.next[0]; return ['The franchise in Round ' + c.round, f.franchiseBefore(c.holder, c.round, most - 1).map((p) => pastRow(p, h('span', null, p.year, h('small', null, p.label)))), 'Every owner of ' + f.teamName(c.holder) + ', under the team name of that year. Points: first three seasons.']; },
+  owner: (f, v) => { const c = v.current ?? v.next[0], o = f.ownerRecord(c.holder, c.round); return ['Owner’s record: ' + o.name, o.rows.slice(0, 5).map((r) => (r.few ? Row(null, r.what, RESEARCH.few, null, r.done ? plural(r.done, 'finished pick') : 'no finished picks') : Row(null, r.what, r.mine.started + ' of ' + r.mine.done + ' started', 'middle: ' + r.mine.middle + ' pts · league ' + r.league.middle, 'league ' + r.league.started + ' of ' + r.league.done))),
+    'This owner’s own picks since ' + o.since + ' whose first three seasons are over. Started: at least one UPS start in them.', Research(`Needs at least ${MINIMUM.record} finished picks.`)]; },
+  franchise: (f, v, most) => { const c = v.current ?? v.next[0]; const list = f.franchiseBefore(c.holder, c.round, most - 1); return ['The franchise in Round ' + c.round, list.map((p) => pastRow(p, h('span', null, p.year, h('small', null, p.label)))), 'Every owner of ' + f.teamName(c.holder) + ', under the team name of that year. Points: first three seasons.', ranks(list)]; },
   titles: (f, v) => { const c = v.current ?? v.next[0], t = f.titles(c.holder); return [plural(t.length, 'UPS title'), t.slice(0, 6).map((x) => Row(x.year, x.name, null, x.earlier ? 'won under an earlier owner' : null)), `Won by the franchise that is now ${f.teamName(c.holder)}, under the team name of that season.`]; },
   league: (f, v, most) => ['UPS champions', f.champs(most).map((x) => Row(x.year, x.name)), 'Under the team name of that season. UPS was founded in 2010.'],
   feature: (f, v, most, item) => [item.title, [h('p', { class: 'dn-feature' }, item.text)], 'UPS Center coverage. Not an official result.'],
 };
 function Side(player, state, most) {
   if (!state.slot || !player.facts.has(state.slot, player.view, player.feature)) return null;
-  const [title, rows, note] = PANELS[state.slot](player.facts, player.view, most, player.feature), name = SLOTS.find(([id]) => id === state.slot)[1];
+  const [title, rows, note, research = null] = PANELS[state.slot](player.facts, player.view, most, player.feature), name = SLOTS.find(([id]) => id === state.slot)[1];
   const coverage = state.slot === 'feature';   // coverage never looks like a fact, and neither looks like an official pick
   return h('aside', { class: 'dn-side', 'aria-label': coverage ? 'Editorial coverage' : 'Draft context' }, h('div', { class: 'dn-ctx is-' + state.slot }, h('div', { class: 'dn-ctx-h' }, coverage ? h('b', { class: 'dn-ed-tag' }, 'Editorial') : Label('Draft context', true),
     state.slotCount > 1 ? h('span', { class: 'dn-dots', role: 'img', 'aria-label': `${name}, ${state.slotAt + 1} of ${state.slotCount}` }, Array.from({ length: state.slotCount }, (_, i) => h('i', { class: i === state.slotAt ? 'is-on' : null }))) : null),
-  h('h2', null, title), rows, h('p', { class: 'dn-src' }, note)));
+  h('h2', null, title), rows, h('p', { class: 'dn-src' }, note), research));
 }
 
 // ---------- the main area ----------
 const where = (f, v, s) => line('Round ' + s.round, 'Pick ' + s.pick, f.came(v, s));
 function UpNext(f, v, list) { return h('div', { class: 'dn-next' }, h('div', { class: 'dn-cap' }, 'Up next'), h('ol', null, list.map((s) => h('li', null, h('span', null, s.label), f.teamName(s.holder))))); }
+/** An earlier pick is still being checked, and the clock has gone on, as it has in MFL. */
+function Checking(v, c) { const list = v.slots.filter((s) => s.index < c.index && s.playerId !== null && !counts(v, s)).map((s) => s.label); return list.length ? h('div', { class: 'dn-chk' }, `${list.length > 3 ? plural(list.length, 'earlier pick') : list.join(', ')} ${list.length === 1 ? 'is' : 'are'} still being checked.`) : null; }
 function Board({ facts: f, view: v, pace, feed }, clock) {
   const hurried = feed.kind === 'replay' && pace !== 'real';
   const c = v.current, since = v.official.find((p) => p.at === v.clockFrom);
-  return h('section', { class: 'dn-main', 'aria-label': 'On the clock' }, Label('On the clock'), h('div', { class: 'dn-fc' }, Mono(c.holder, f.teamName(c.holder)), h('div', null, h('div', { class: 'dn-fn' }, f.teamName(c.holder)), h('div', { class: 'dn-fs' }, where(f, v, c)))),
+  return h('section', { class: 'dn-main', 'aria-label': 'On the clock' }, Label('On the clock'), h('div', { class: 'dn-fc' }, Mono(c.holder, f.teamName(c.holder)), h('div', null, h('div', { class: 'dn-fn' }, f.teamName(c.holder)), h('div', { class: 'dn-fs' }, where(f, v, c)), Checking(v, c))),
     h('div', { class: 'dn-el' }, h('div', null, h('div', { class: 'dn-cap' }, v.lost ? 'Elapsed when last checked' : 'Elapsed' + (hurried ? ' · replay sped up' : '')), clock, h('div', { class: 'dn-cs' }, since ? `since ${since.label} was confirmed at ${clockAt(since.at)}` : v.clockFrom === null ? 'The start time isn’t on record' : (v.clockFrom === v.opensAt ? 'since the draft opened at ' : 'since the last pick was entered at ') + clockAt(v.clockFrom))), v.next.length ? UpNext(f, v, v.next.slice(0, 3)) : null));
 }
 function Before({ facts: f, view: v }) {
@@ -73,13 +81,17 @@ function Before({ facts: f, view: v }) {
     h('p', { class: 'dn-cs' }, v.opensAt === null ? 'The start time isn’t on record.' : 'Starts at ' + timeLabel(v.opensAt) + '.'));
 }
 const Center = (...x) => h('section', { class: 'dn-cen' }, x);
+/** A pick and its contract are two facts. Until MFL shows the contract, what's on screen is what the league's schedule says, and it says that. */
+const contractOf = (c) => (c.state === 'failed' ? 'Not confirmed in MFL' : c.state === 'pending' ? 'Being checked in MFL' : `${moneyExact(c.salary)} a year, ${c.from}–${c.to}` + (c.state === 'scheduled' ? ' · scheduled' : ''));
+const salaryOf = (year, n) => (n.sure ? '' : 'Scheduled ') + year + ' rookie salary';
+const unsettled = (n) => [n.failed ? plural(n.failed, 'rookie contract') + ' not confirmed in MFL' : null, n.pending ? plural(n.pending, 'rookie contract') + ' being checked in MFL' : null, n.scheduled ? 'contracts not checked against MFL yet' : null].filter(Boolean).map((t) => ' · ' + t).join('');
 function contractLine(c) { return c.state === 'failed' ? ['Not confirmed', 'The pick stands. MFL hasn’t shown its contract.'] : c.state === 'pending' ? ['Being checked', 'The pick stands. MFL hasn’t shown its contract yet.'] : [`${moneyExact(c.salary)} × ${plural(c.years, 'year')}`, line(`${c.from}–${c.to}`, c.option ? '4th-year option eligible' : 'no 4th-year option', c.state === 'applied' ? 'in MFL' : null)]; }
 function Settle({ facts: f, view: v }, p, again, review) {
   const x = p.player, [c1, c2] = contractLine(p.contract);
   return [h('section', { class: 'dn-main', 'aria-label': 'The pick' }, review ? h('span', { class: 'dn-off is-review' }, 'Under review · the commissioner is checking this pick') : h('span', { class: 'dn-off' }, h('span', { 'aria-hidden': 'true' }, '✓ '), `${v.kind === 'rehearsal' ? 'Practice pick' : 'Official · confirmed by MFL'} · ${clockAt(p.at)}${again ? ' · shown again' : ''}`),
     h('div', { class: 'dn-pr' }, Headshot(x, '', p), h('div', null, h('div', { class: 'dn-fs' }, p.name + ' select'), h('div', { class: 'dn-pn' }, x.shown),
       h('dl', { class: 'dn-pf' }, (!x.name && !x.college && !x.nflDraft ? [['Pick', `${v.slots.find((s) => s.label === p.label).index + 1} of ${v.total}`], ['How it came', p.came ?? NA], ['Player details', NA]] : [['Position', x.pos ?? NA], ['NFL team', nfl(x)], ['NFL draft', drafted(x)], ['College', x.college ?? NA], ['Height · weight', size(x)], [x.bioAsOf ? 'Age (' + monthDay(x.bioAsOf) + ')' : 'Age', x.age ?? NA]]).map(([k, b]) => h('div', { class: b === NA ? 'is-na' : null }, h('dt', null, k), h('dd', null, b))))))),
-  h('div', { class: 'dn-l3' }, h('div', { class: 'dn-l3-a' }, h('small', null, 'The pick'), h('b', null, p.label)), h('div', { class: 'dn-l3-b' }, h('b', null, x.shown), h('span', null, line(x.pos, x.college, p.name))), h('div', { class: 'dn-l3-c' + (p.contract.state === 'failed' ? ' is-bad' : '') }, h('small', null, 'Rookie contract'), h('b', null, c1), h('span', null, c2)))];
+  h('div', { class: 'dn-l3' }, h('div', { class: 'dn-l3-a' }, h('small', null, 'The pick'), h('b', null, p.label)), h('div', { class: 'dn-l3-b' }, h('b', null, x.shown), h('span', null, line(x.pos, x.college, p.name))), h('div', { class: 'dn-l3-c' + (p.contract.state === 'failed' ? ' is-bad' : '') }, h('small', null, p.contract.state === 'scheduled' ? 'Rookie contract · scheduled' : 'Rookie contract'), h('b', null, c1), h('span', null, c2)))];
 }
 const monthDay = (iso) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(iso + 'T12:00:00Z'));
 // ---------- the middle of an announcement: short beats, one idea each. A cleared highlight would play here instead. ----------
@@ -87,7 +99,7 @@ const Beat = (name, left, ...right) => h('section', { class: 'dn-fcard is-beat',
 const dayOf = (ms) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }).format(new Date(ms));
 const BEATS = {
   facts: (player, p) => FactsCard(player, p),
-  before: ({ facts: f }, p) => { const round = Number(p.label[0]); return Beat('The franchise in this round before', Mono(p.team, p.name, 'is-hs'), Label(`${p.name} · Round ${round} before`), h('div', { class: 'dn-vf is-rows' }, f.franchiseBefore(p.team, round).map((x) => pastRow(x, h('span', null, x.year, h('small', null, x.label))))), h('p', { class: 'dn-src' }, 'Every owner of the franchise, under the team name of that year. UPS points in the first three seasons.')); },
+  before: ({ facts: f }, p) => { const round = Number(p.label[0]), list = f.franchiseBefore(p.team, round); return Beat('The franchise in this round before', Mono(p.team, p.name, 'is-hs'), Label(`${p.name} · Round ${round} before`), h('div', { class: 'dn-vf is-rows' }, list.map((x) => pastRow(x, h('span', null, x.year, h('small', null, x.label))))), h('p', { class: 'dn-src' }, 'Every owner of the franchise, under the team name of that year. UPS points in the first three seasons.'), ranks(list)); },
   tonight: ({ facts: f, view: v }, p) => { const t = f.tonightAt(v, p.label), list = t.made.slice(-5), more = t.made.length - list.length; return Beat('The franchise tonight', Mono(p.team, p.name, 'is-hs'), Label(p.name + ' tonight'), h('div', { class: 'dn-h1' }, `${plural(t.made.length, 'pick')} · ${moneyExact(t.salary)} in rookie salary`),
     h('div', { class: 'dn-vf is-rows' }, list.map((x) => Row(x.label, x.player.shown + (x.player.pos ? ' ' + x.player.pos : ''), moneyExact(x.contract.salary), line(x.player.nflName, x.came))), t.left.length ? Row(word('Still to come'), some(t.left, 8, (x) => x)) : null), h('p', { class: 'dn-src' }, 'From MFL draft results. Rookie salary from the league’s schedule.' + (more > 0 ? ' Latest five shown.' : ''))); },
   journey: ({ facts: f, view: v }, p) => { const j = f.journey(v, p.label), night = v.official[0] ? dayOf(v.official[0].at) : null, last = j.steps.length - 1; return h('section', { class: 'dn-full is-way', 'aria-label': 'How the pick got here' }, Label(`How pick ${p.label} got here`), h('div', { class: 'dn-h1' }, `${plural(j.trades, 'trade')} brought it to ${p.name}`),
@@ -96,33 +108,35 @@ const BEATS = {
     h('div', { class: 'dn-vf is-run' }, t.rows.map((r, i) => h('div', { class: i ? null : 'is-now' }, h('b', null, r.year), h('span', { class: 'dn-sq', role: 'img', 'aria-label': `${r.count} of ${t.n}` }, r.marks.map((m) => h('i', { class: m ? 'is-on' : m === null ? 'is-out' : null }))), h('b', null, r.count)))), h('p', { class: 'dn-src' }, `The first ${t.n} picks of each rookie draft, in order.` + (t.unknown ? ` ${plural(t.unknown, 'pick')} in ${v.year} ${t.held ? 'under review or ' : ''}with no position on record.` : ''))); },
 };
 function FactsCard({ facts: f }, p) {
-  const x = p.player, c = p.contract, rows = [['NFL draft', x.nflDraft ? drafted(x, true) + ' · ' + nfl(x) : null], ['NFL team', x.nflDraft ? null : nfl(x)], ['College', x.college], ['Position', POSITION[x.pos] ?? x.pos], ['Height · weight', x.height || x.weight ? size(x, ' lb') : null], ['How the pick came', p.came], ['Rookie contract', `${moneyExact(c.salary)} a year, ${c.from}–${c.to}`]];
+  const x = p.player, c = p.contract, rows = [['NFL draft', x.nflDraft ? drafted(x, true) + ' · ' + nfl(x) : null], ['NFL team', x.nflDraft ? null : nfl(x)], ['College', x.college], ['Position', POSITION[x.pos] ?? x.pos], ['Height · weight', x.height || x.weight ? size(x, ' lb') : null], ['How the pick came', p.chain && p.chain.length > 2 && p.chain.length < 5 ? p.chain.join(' → ') : p.came], ['Rookie contract', contractOf(c)]];
   return h('section', { class: 'dn-fcard', 'aria-label': 'The facts' }, Headshot(x), h('div', null, Label(x.shown + ' · the facts'), h('dl', { class: 'dn-vf' }, rows.filter(([, b]) => b).map(([k, b]) => h('div', null, h('dt', null, k), h('dd', null, b))))));
 }
-const Tile = (p) => h('li', { class: p.player ? null : 'is-out' }, h('b', null, p.label), h('div', null, h('strong', null, p.player ? p.player.shown + (p.player.pos ? ' ' + p.player.pos : '') : p.held ? 'Under review' : 'No pick on record'), h('span', null, line(p.name, p.player ? moneyExact(p.contract.salary) : null))));
+const Tile = (p) => { if (p.review) p = { ...p, player: null, held: true }; return h('li', { class: p.player ? null : 'is-out' }, h('b', null, p.label), h('div', null, h('strong', null, p.player ? p.player.shown + (p.player.pos ? ' ' + p.player.pos : '') : p.held ? 'Under review' : 'No pick on record'), h('span', null, line(p.name, p.player ? (p.contract.state === 'failed' ? 'contract not confirmed' : moneyExact(p.contract.salary)) : null)))); };
 const Grid = (list) => h('ol', { class: 'dn-grid' }, list.map(Tile));
+/** The same count everywhere: picks used by a franchise other than the one "via" names. */
+const Moved = (t) => [`${t.count} of ${t.of}`, 'Picks made by a team other than the original one'];
 const Kpi = (rows) => h('dl', { class: 'dn-kpi' }, rows.map(([a, b]) => h('div', null, h('dd', null, a), h('dt', null, b))));
 const byPosition = (t) => 'By position · ' + [...t.rows.map((r) => r.pos + ' ' + r.n), t.unknown ? 'not on record ' + t.unknown : null].filter(Boolean).join(' · ');
 function Recap({ facts: f, view: v }, round) {
   const r = f.roundRecap(v, round);
-  return h('section', { class: 'dn-full', 'aria-label': 'Round recap' }, Label('Round ' + round + ' is complete'), Kpi([[r.trends.total, v.kind === 'rehearsal' ? 'Practice picks' : 'Official picks'], r.traded === null ? null : [r.traded, 'Picks that changed hands'], [r.trends.commissioner, 'Entered by the commissioner'], [moneyExact(r.salary), v.year + ' rookie salary']].filter(Boolean)),
-    h('p', { class: 'dn-cap' }, byPosition(r.trends) + (r.from ? ' · ' + clockAt(r.from) + ' to ' + clockAt(r.to) : '')), Grid(r.picks));
+  return h('section', { class: 'dn-full', 'aria-label': 'Round recap' }, Label('Round ' + round + ' is complete'), Kpi([[r.trends.total, v.kind === 'rehearsal' ? 'Practice picks' : 'Official picks'], r.traded === null ? null : Moved(r.traded), [r.trends.commissioner, 'Entered by the commissioner'], [moneyExact(r.salary), salaryOf(v.year, r.contracts)]].filter(Boolean)),
+    h('p', { class: 'dn-cap' }, byPosition(r.trends) + (r.from ? ' · ' + clockAt(r.from) + ' to ' + clockAt(r.to) : '') + unsettled(r.contracts)), Grid(r.picks));
 }
-const Group = ({ facts: f, view: v }, labels) => h('section', { class: 'dn-full', 'aria-label': 'Picks just in' }, Label('Just in · ' + plural(labels.length, 'pick')), h('div', { class: 'dn-h1' }, 'The picks are in'), Grid(f.picksAt(v, labels)));
+const Group = ({ facts: f, view: v }, labels) => h('section', { class: 'dn-full', 'aria-label': 'Picks just in' }, Label('Just in · ' + plural(labels.filter((l) => !v.review.has(l)).length, 'pick')), h('div', { class: 'dn-h1' }, 'The picks are in'), Grid(f.picksAt(v, labels)));
 const Correction = ({ facts: f, view: v }, labels) => h('section', { class: 'dn-cen is-note' }, h('div', { class: 'dn-k' }, 'Correction'), h('div', { class: 'dn-h' }, labels.length === 1 ? 'Pick ' + labels[0] : plural(labels.length, 'pick')), h('div', { class: 'dn-sb' }, `MFL’s record changed. ${labels.length === 1 ? 'That pick isn’t' : 'Those picks aren’t'} official any more.` + (v.current ? ` ${f.teamName(v.current.holder)} on the clock at ${v.current.label}.` : '')));
 const Paused = ({ facts: f, view: v }) => Center(h('div', { class: 'dn-k' }, 'The show is paused'), h('div', { class: 'dn-h' }, v.current ? f.teamName(v.current.holder) : v.done ? 'The draft is complete' : 'Rookie Draft'), h('div', { class: 'dn-sb' }, v.current ? `on the clock at ${v.current.label}. The draft goes on.` : 'Back soon.'));
 /** The franchise's own night: the same page for all twelve. */
 export function FranchiseRecap(f, v, id, { headingLevel = 'div' } = {}) {
   const t = f.tonight(v, id);
-  return h('section', { class: 'dn-full', 'aria-label': t.name + ' recap' }, Label('Franchise recap'), h('div', { class: 'dn-fc' }, Mono(id, t.name, 'is-mid'), h('div', null, h(headingLevel, { class: 'dn-h1' }, t.name), h('div', { class: 'dn-fs' }, line(plural(t.made.length, 'pick'), moneyExact(t.salary) + ' in ' + v.year + ' rookie salary', t.away.length ? plural(t.away.length, 'own pick') + ' traded away' : null)))),
-    t.made.length ? h('ol', { class: 'dn-grid is-franchise' }, t.made.map((p) => h('li', null, h('b', null, p.label), h('div', null, h('strong', null, p.player.shown + (p.player.pos ? ' ' + p.player.pos : '')), h('span', null, line(p.player.nflName, p.player.college, p.came)), h('span', null, `${moneyExact(p.contract.salary)} a year, ${p.contract.from}–${p.contract.to}`))))) : h('p', { class: 'dn-fs' }, 'No picks in this draft.'));
+  return h('section', { class: 'dn-full', 'aria-label': t.name + ' recap' }, Label('Franchise recap'), h('div', { class: 'dn-fc' }, Mono(id, t.name, 'is-mid'), h('div', null, h(headingLevel, { class: 'dn-h1' }, t.name), h('div', { class: 'dn-fs' }, line(plural(t.made.length, 'pick'), moneyExact(t.salary) + ' in ' + (t.contracts.sure ? '' : 'scheduled ') + v.year + ' rookie salary', t.away.length ? plural(t.away.length, 'own pick') + ' traded away' : null)))),
+    t.made.length ? h('ol', { class: 'dn-grid is-franchise' }, t.made.map((p) => h('li', null, h('b', null, p.label), h('div', null, h('strong', null, p.player.shown + (p.player.pos ? ' ' + p.player.pos : '')), h('span', null, line(p.player.nflName, p.player.college, p.came)), h('span', null, contractOf(p.contract)))))) : h('p', { class: 'dn-fs' }, 'No picks in this draft.'));
 }
 function End(player, ids, page) {
   const { facts: f, view: v } = player, i = page % (ids.length + 1);
   if (i) return FranchiseRecap(f, v, ids[i - 1]);
   const r = f.report(v, ids);
   return h('section', { class: 'dn-full is-report', 'aria-label': 'Draft report' }, h('span', { class: 'dn-off' }, h('span', { 'aria-hidden': 'true' }, '✓ '), v.kind === 'rehearsal' ? 'Practice results' : 'Official · MFL draft results'), h('div', { class: 'dn-h1' }, `${v.year} Rookie Draft`),
-    Kpi([[r.made, 'Selections confirmed'], [r.traded, 'Picks changed hands'], [r.commissioner, 'Entered by the commissioner'], [moneyExact(r.salary), `${v.year} rookie salary, all franchises`]]), h('p', { class: 'dn-cap' }, byPosition(r.trends) + (r.held ? ' · ' + plural(r.held, 'pick') + ' under review' : '')),
+    Kpi([[r.made, 'Selections confirmed'], Moved(r.traded), [r.commissioner, 'Entered by the commissioner'], [moneyExact(r.salary), salaryOf(v.year, r.contracts) + ', all franchises']]), h('p', { class: 'dn-cap' }, byPosition(r.trends) + (r.held ? ' · ' + plural(r.held, 'pick') + ' under review' : '') + unsettled(r.contracts)),
     h('p', { class: 'dn-cap' }, 'Franchise recaps'), h('ul', { class: 'dn-rt' }, r.teams.map((t) => h('li', null, h('b', null, t.name), h('span', null, h('strong', null, plural(t.made.length, 'pick')), ' · ' + moneyExact(t.salary)), h('span', null, t.made[0] ? `First: ${t.made[0].label} ${t.made[0].player.shown}` : 'No picks')))),
     h('p', { class: 'dn-ed' }, h('b', null, 'Editorial'), 'Stories, surprises and comparisons are in UPS Wire and UPS Center, labeled as coverage. No grades.'));
 }
@@ -130,12 +144,12 @@ function End(player, ids, page) {
 // ---------- always there: who is up, the twelve franchises, the official picks ----------
 function Strip({ facts: f, view: v }, state, ids) {
   return h('ul', { class: 'dn-strip', 'aria-label': 'All twelve franchises' }, ids.map((id) => {
-    const now = v.current?.holder === id, made = v.official.filter((p) => p.holder === id && !state.hidden.includes(p.label)).length, next = v.slots.find((s) => s.holder === id && s.playerId === null);
-    return h('li', { class: now ? 'is-now' : null }, h('b', { 'aria-hidden': 'true' }, codeOf(f.teamName(id))), h('span', null, f.teamName(id)), h('em', null, now ? 'On the clock' : made + ' made' + (next ? ' · next ' + next.label : '')));
+    const now = v.current?.holder === id, made = counted(v).filter((p) => p.holder === id && !state.hidden.includes(p.label)).length, next = v.slots.find((s) => s.holder === id && s.playerId === null);
+    return h('li', { class: now ? 'is-now' : null }, h('b', { 'aria-hidden': 'true' }, codeOf(f.teamName(id))), h('span', null, f.teamName(id)), h('em', { class: 'dn-strip-n' }, made + ' made'), h('em', null, now ? 'On the clock' : next ? 'Next ' + next.label : 'No picks left'));
   }));
 }
 function Ticker({ facts: f, view: v }, state) {
-  const seen = v.official.filter((p) => !state.hidden.includes(p.label) && !state.review.includes(p.label)).slice(-5).reverse();
+  const seen = counted(v).filter((p) => !state.hidden.includes(p.label)).slice(-5).reverse();
   return h('div', { class: 'dn-tick' }, h('b', null, v.kind === 'rehearsal' ? 'Practice picks' : 'Official picks'), h('ol', null, seen.length ? f.picksAt(v, seen.map((p) => p.label)).map((p) => h('li', null, h('i', null, p.label), `${p.name} · ${p.player.shown}${p.player.pos ? ' ' + p.player.pos : ''}`)) : h('li', null, 'No picks yet')));
 }
 function notices({ facts: f, view: v }, state) {
@@ -156,16 +170,16 @@ export function createStage({ ids, monitor = false, tools = null } = {}) {
   const stage = h('div', { class: 'dn-stage' }, band, h('header', { class: 'dn-top' }, h('span', { class: 'dn-ups', 'aria-hidden': 'true' }, 'UPS'), title, tools, track, bug), note, body, foot), node = h('div', { class: 'dn-show' + (monitor ? ' is-monitor' : ' is-tv'), id: monitor ? null : uid('dn') , inert: monitor }, stage);
   let was = '', wasPick = '', noted = '';
   const ready = new Map();   // artwork for whoever is up soon, loaded before it's needed
-  function draw(player, state = player.show.state(player.now)) {
-    const { facts: f, view: v } = player, hc = document.documentElement.classList.contains('ups-theme-hc');
+  function draw(from, state = from.show.state(from.now)) {
+    const player = { facts: from.facts, feature: from.feature, feed: from.feed, pace: from.pace, view: withReview(from.view, state.review) }, { facts: f, view: v } = player, hc = document.documentElement.classList.contains('ups-theme-hc');
     for (const [c, on] of [['ups-theme-hc', hc], ['ups-theme-dark', !hc], ['is-rehearsal', v.kind === 'rehearsal']]) node.classList.toggle(c, on);
     band.hidden = v.kind !== 'rehearsal';
     if (v.clockFrom !== null && v.current) clock.textContent = clockText((v.lost ? v.readAt : v.at) - v.clockFrom); else clock.textContent = '–:––';
-    const { seconds, waiting, muted, ...rest } = state, key = JSON.stringify([rest, v.official.length, v.official.at(-1)?.playerId, v.current?.label, v.current?.holder, v.lost, v.checking, v.waiting, [...v.held], v.contracts, v.done, v.open, v.next[0]?.label]);
+    const { seconds, waiting, behind, muted, ...rest } = state, key = JSON.stringify([rest, v.official.length, v.official.at(-1)?.playerId, v.current?.label, v.current?.holder, v.lost, v.checking, v.waiting, [...v.held], v.contracts, v.done, v.open, v.next[0]?.label]);
     if (key === was) return node;
     if (!monitor) for (const s of [v.current, ...v.next.slice(0, 3)]) if (s && !ready.has(s.holder)) ready.set(s.holder, mark(s.holder, f.teamName(s.holder)));
     const pickNow = state.phase + (state.label ?? '') + (state.part ?? '') + (state.round ?? ''), moved = pickNow !== wasPick; was = key; wasPick = pickNow;
-    year.textContent = v.year + ' Rookie Draft'; bug.textContent = state.phase === 'end' && v.kind !== 'rehearsal' && !v.held.size ? 'Final · ' + BUGS[v.kind].toLowerCase() : BUGS[v.kind]; bug.className = 'dn-bug is-' + v.kind;
+    year.textContent = v.year + ' Rookie Draft'; bug.textContent = state.phase === 'end' && v.kind !== 'rehearsal' && !v.held.size && !v.review.size ? 'Final · ' + BUGS[v.kind].toLowerCase() : BUGS[v.kind]; bug.className = 'dn-bug is-' + v.kind;
     const shown = state.phase === 'pick' ? v.slots.find((s) => s.label === state.label) : v.current;
     track.replaceChildren(...(state.phase === 'end' ? [v.kind === 'rehearsal' ? 'Practice report' : 'Official report'] : shown ? ['Round ', h('b', null, shown.round), ' · Pick ', h('b', null, shown.pick), ' · ', h('b', null, shown.index + 1), ' of ' + v.total] : [v.total + ' picks']));
     if (v.current && (state.paused || state.phase !== 'board')) track.append(h('span', { class: 'dn-nowup' }, `On the clock: ${v.current.label} ${f.teamName(v.current.holder)}`));
@@ -182,13 +196,13 @@ export function createStage({ ids, monitor = false, tools = null } = {}) {
     if (state.paused) return Paused(player);
     if (state.phase === 'pick') {
       const [p] = f.picksAt(v, [state.label]); if (!p) return v.current ? Board(player, clock) : null;
-      const review = state.review.includes(p.label);
-      switch (state.part) {
+      const review = v.review.has(p.label);
+      switch (review && state.part in BEATS ? 'settle' : state.part) {   // facts give way at once: while it's being checked, only the card with its badge says anything about it
         case 'sting': return h('section', { class: 'dn-sting' }, h('div', null, h('b', null, state.again ? 'The pick again' : 'The pick is in'), h('span', null, p.label + ' · ' + p.name)));
         case 'franchise': return Moment(p);
         case 'player': return h('section', { class: 'dn-cen is-player' }, Headshot(p.player, 'is-card', p), h('div', { class: 'dn-h' }, p.player.name ? p.player.shown : 'Selection confirmed'), h('div', { class: 'dn-sb' }, !p.player.name ? 'The player’s name isn’t on record' : line(p.player.pos ?? 'Position not on record', p.player.college, p.player.nflName)));
         case 'facts': case 'before': case 'tonight': case 'journey': case 'trend': return BEATS[state.part](player, p);
-        default: { const slot = p.label, past = f.slotHistory({ round: Number(slot[0]), pick: Number(slot.slice(2)) }, notices(player, state).length ? 3 : 4); return [Settle(player, p, state.again, review), past.length ? h('aside', { class: 'dn-side', 'aria-label': 'Draft context' }, h('div', { class: 'dn-ctx' }, h('div', { class: 'dn-ctx-h' }, Label('Draft context', true)), h('h2', null, `At pick ${slot} before`), past.map((x) => pastRow(x)), h('p', { class: 'dn-src' }, 'UPS points in the first three seasons, from the league’s draft history. Team name of that year.'))) : null]; }
+        default: { const slot = p.label, past = f.slotHistory({ round: Number(slot[0]), pick: Number(slot.slice(2)) }, notices(player, state).length ? 3 : 4); return [Settle(player, p, state.again, review), past.length ? h('aside', { class: 'dn-side', 'aria-label': 'Draft context' }, h('div', { class: 'dn-ctx' }, h('div', { class: 'dn-ctx-h' }, Label('Draft context', true)), h('h2', null, `At pick ${slot} before`), past.map((x) => pastRow(x)), h('p', { class: 'dn-src' }, 'UPS points in the first three seasons, from the league’s draft history. Team name of that year.'), ranks(past))) : null]; }
       }
     }
     if (state.phase === 'group') return Group(player, state.labels);

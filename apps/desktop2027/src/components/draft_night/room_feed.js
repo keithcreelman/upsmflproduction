@@ -2,14 +2,17 @@
 // a request or the switch, and it has nothing to send with. The board holds only what MFL has confirmed; of that, only what the show needs is kept here.
 //
 // The show never waits for it. read() answers at once from what is already in memory. The next question goes out by itself, one at a time, when the server said to
-// ask again; the server reads MFL on its own schedule, whoever is watching, so a show on ten screens asks MFL nothing more and holds up no pick.
+// ask again. The server reads MFL once every 20 seconds at most, however many are watching: twenty shows cost MFL what one does. A show does count as somebody
+// watching, though: with no Draft Room open, the first show is what starts those reads. With one open, a show adds none.
 const TIMEOUT = 20000, LOST = Object.freeze({ first: 40000, most: 300000 }), LEAST = 1000;
 /** With no new reading of MFL for this long while picks are still to come, the board counts as old. The server reads MFL less often before 8 a.m. ET. */
 export const OLD = Object.freeze({ day: 120000, night: 720000 });
 const hourET = new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/New_York' });
 
 const slot = (r, p) => Number.isInteger(r) && r > 0 && Number.isInteger(p) && p > 0, team = (v) => typeof v === 'string' && /^\d{4}$/.test(v), time = (v) => Number.isFinite(v) && v > 0;
-const DRAFT_PICK = /^[df]\d{4}-\d-\d\d$/;
+const DRAFT_PICK = /^[df]\d{4}-\d-\d\d$/, SLOT = /^\d\.\d\d$/, STATES = ['applied', 'pending', 'failed'];
+/** What MFL shows of the rookie contracts, by pick. Optional: the league's server doesn't send it yet, and without it the show says a contract is scheduled, never that it's in MFL. */
+const contractsOf = (c) => (c && typeof c === 'object' && !Array.isArray(c) ? Object.fromEntries(Object.entries(c).filter(([k, v]) => SLOT.test(k) && STATES.includes(v))) : {});
 /** The board, copied field by field. null when it isn't one: then what was on the air stays. A row that makes no sense spoils the whole answer, because a board with a hole in it would be wrong on the air. */
 export function boardOf(b) {
   const order = b?.order, picks = b?.picks, trades = b?.trades ?? [];
@@ -19,7 +22,7 @@ export function boardOf(b) {
   const refs = (list) => list.filter((r) => typeof r === 'string' && DRAFT_PICK.test(r));
   return { opensAt: time(b.event?.opensAt) ? b.event.opensAt : null, order: order.map(([r, p, t]) => [r, p, t]),
     picks: picks.map(([round, pick, franchiseId, playerId, at, by]) => ({ round, pick, franchiseId, playerId, at: at * 1000, byCommissioner: by === true || by === 1, confirmed: true })),
-    trades: trades.map(([at, a, c, gaveA, gaveC]) => [at, a, c, refs(gaveA), refs(gaveC)]) };
+    trades: trades.map(([at, a, c, gaveA, gaveC]) => [at, a, c, refs(gaveA), refs(gaveC)]), contracts: contractsOf(b.contracts) };
 }
 
 /** server: SHOW_SERVER. real: this computer's clock, used only to measure how long ago an answer came. */
@@ -49,7 +52,7 @@ export function createRoomFeed({ server, real = () => Date.now(), timeout = TIME
     /** What is known at this moment. Asks for more when it's time, and never waits for the answer. */
     read(at = now()) {
       poke(); const lost = failed > 0 || old(at), last = Math.max(readAt, ...board.picks.map((p) => p.at));
-      return { at, opensAt: board.opensAt, open: board.opensAt === null || at >= board.opensAt, connection: lost ? 'lost' : 'ok', readAt: last, picks: board.picks, trades: board.trades, checking };
+      return { at, opensAt: board.opensAt, open: board.opensAt === null || at >= board.opensAt, connection: lost ? 'lost' : 'ok', readAt: last, picks: board.picks, trades: board.trades, contracts: board.contracts, checking };
     },
   };
 }

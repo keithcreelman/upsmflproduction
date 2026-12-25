@@ -16,6 +16,15 @@
 // Anything else in an answer (a rank, a queue, a note, the name in a pick MFL hasn't confirmed) is dropped here, so it can't reach the screen.
 import { readDraft, eligible, slotName } from '../../live_rooms/draft_engine.js';
 
+/** The view with the picks the commissioner has put under review. MFL's own record in it isn't changed. */
+export const withReview = (view, labels) => { const list = [...(labels ?? [])]; return list.length === view.review.size && list.every((l) => view.review.has(l)) ? view : Object.freeze({ ...view, review: new Set(list) }); };
+/**
+ * Whether a pick counts: MFL has confirmed it, and nobody is still checking it. Every total, tally, list and recap on the show asks this one question, so a pick
+ * MFL is holding and one the commissioner has put under review are left out of all of them alike.
+ */
+export const counts = (view, pick) => pick.playerId !== null && !view.held.has(pick.label) && !view.review.has(pick.label);
+export const counted = (view) => view.official.filter((p) => counts(view, p));
+
 export const KINDS = Object.freeze(['replay', 'rehearsal', 'live']);
 const CONTRACT_STATES = ['applied', 'pending', 'failed'];
 const whole = (n) => Number.isInteger(n) && n > 0;
@@ -50,7 +59,7 @@ export function readAnswer(feed, answer, posOf) {
   return Object.freeze({
     kind: feed.kind, year: feed.year, at: answer.at, readAt: answer.readAt ?? answer.at, opensAt: answer.opensAt ?? null, open, lost: answer.connection !== 'ok', total: feed.order.length,
     slots: draft.slots, current, clockFrom: open ? draft.clockFrom : null, next: current ? draft.next : draft.slots.filter((s) => s.playerId === null), done: draft.done,
-    official: draft.made.filter((s) => !held.has(s.label)).sort((a, b) => a.at - b.at || a.index - b.index), held, waiting,
+    official: draft.made.filter((s) => !held.has(s.label)).sort((a, b) => a.at - b.at || a.index - b.index), held, waiting, review: new Set(),
     checking: answer.checking === true || (!!says && !!current && slotName(says.round, says.pick) !== current.label), contracts,
   });
 }

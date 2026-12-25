@@ -2,9 +2,9 @@
 import { defineScreen } from '../core/tier.js';
 import { sectionFrom } from '../components/kit/kit.js';
 import { onCommissioner } from '../components/commissioner/access.js';
-import { StartPage, TvPage, RecapsPage, ControlsPage, RehearsalPage, LinkPage } from '../components/draft_night/pages.js';
+import { StartPage, TvPage, RecapsPage, ControlsPage, RehearsalPage, LinkPage, OrderPage } from '../components/draft_night/pages.js';
 
-const PAGES = { Start: StartPage, Watch: TvPage, Recaps: RecapsPage, Controls: ControlsPage, Rehearsal: RehearsalPage, 'Viewer link': LinkPage };
+const PAGES = { Start: StartPage, Watch: TvPage, Recaps: RecapsPage, 'Round 6 order': OrderPage, Controls: ControlsPage, Rehearsal: RehearsalPage, 'Viewer link': LinkPage };
 let shown = null, asked = null;
 const draw = () => (shown = PAGES[sectionFrom(Object.keys(PAGES))]({ franchise: asked, redraw }));
 /** Draws the open page again and puts the keyboard back where it was. */
