@@ -27,9 +27,10 @@ const RUNNERS_UP = {
   2020: "Steve Bousquet", 2021: "Steve Bousquet", 2022: "Brian Cutting", 2023: "Ryan Bousquet", 2024: "Derrick Whitman", 2025: "Josh Martel",
 };
 // Typed on 2026-12-24: [first season, owner] from 2016 on. MFL's exports leave owner names blank, so the evidence here is
-// the commissioner: Keith Creelman confirmed these ownership changes on 2026-12-24. Change this list only on his word.
+// the commissioner: Keith Creelman confirmed these ownership changes on 2026-12-24, and ruled on 2026-12-06 that 0002's 2018
+// season belongs to AJ and Rico Balderelli jointly (#1329). Change this list only on his word.
 const OWNERS_SINCE_2016 = {
-  "0001": [[2016, "Ryan Bousquet"]], "0002": [[2016, "Derrick Whitman"], [2018, "AJ Balderelli"], [2023, "Derrick Whitman"]],
+  "0001": [[2016, "Ryan Bousquet"]], "0002": [[2016, "Derrick Whitman"], [2018, "AJ & Rico Balderelli"], [2019, "AJ Balderelli"], [2023, "Derrick Whitman"]],
   "0003": [[2016, "Kris Lake"], [2017, "Matt Gerardi"]], "0004": [[2016, "Brian Cutting"]],
   "0005": [[2016, "Kyle Creelman"], [2017, "John Richard, Jarrade Nieber"], [2019, "Rico Balderelli"], [2023, "Eric Martel"]],
   "0006": [[2016, "Steve Bousquet"], [2023, "Josh Lima"], [2025, "Brian Cross"]], "0007": [[2016, "Josh Martel"]],
@@ -40,6 +41,13 @@ const OWNERS_SINCE_2016 = {
 const TAKEOVER_NAMES = {
   "2017/0002": "Crystal Blue Persuasion", "2022/0002": "The Bash Bros", "2022/0005": "Run CMC", "2024/0006": "The Main Event Mafia",
 };
+// Published files that still disagree with the register, exactly. Each waits on Keith's own go to rebuild that file.
+// A new disagreement fails, and so does fixing one without removing it here.
+const PUBLISHED_PENDING = [
+  "h2h_history 2018/0002: AJ Balderelli, register AJ & Rico Balderelli",
+  "allplay_history 2018/0002: AJ Balderelli, register AJ & Rico Balderelli",
+  "franchise_history 2018/0002: AJ Balderelli, register AJ & Rico Balderelli",
+];
 const problems = (champs) => Object.entries(CHAMPIONS).filter(([y, o]) => champs(Number(y)) !== o).map(([y]) => Number(y));
 
 test("Tom Roussin is the 2010 champion and Keith Creelman is not", () => {
@@ -134,6 +142,23 @@ test("takeover seasons go to the owner who auctioned the roster (canon D.2)", ()
   t.equal(owner(2024, "0006"), "Josh Lima");
 });
 
+test("a season two people ran together is the pair's, and counts in neither person's own career", () => {
+  const joint = REG.rows.filter((r) => r.joint_owners);
+  t.deepEqual(joint.map((r) => `${r.season}/${r.franchise_id}`), ["2018/0002"]);
+  const r = rows.get("2018/0002");
+  t.equal(r.owner, "AJ & Rico Balderelli");
+  t.deepEqual(r.joint_owners, ["AJ Balderelli", "Rico Balderelli"]);
+  for (const p of r.joint_owners) t.ok(REG.rows.some((x) => x.owner === p), `${p} has seasons of his own`);
+  const seasonsOf = (name) => REG.rows.filter((x) => x.owner === name).map((x) => x.season);
+  t.ok(!seasonsOf("AJ Balderelli").includes(2018), "AJ's own career leaves out 2018");
+  t.ok(!seasonsOf("Rico Balderelli").includes(2018), "Rico's own career leaves out 2018");
+  t.equal(owner(2017, "0002"), "Derrick Whitman", "2017 stays Whitman's: he auctioned the roster");
+  t.equal(owner(2019, "0002"), "AJ Balderelli");
+  t.equal(owner(2019, "0005"), "Rico Balderelli");
+  const ten = REG.tenures.filter((x) => x.franchise_id === "0002").map((x) => `${x.owner} ${x.first_season}-${x.last_season ?? ""}`);
+  t.deepEqual(ten.slice(3, 5), ["AJ & Rico Balderelli 2018-2018", "AJ Balderelli 2019-2022"]);
+});
+
 test("published owner files agree with the register", () => {
   const bad = [];
   const cmp = (src, y, f, name) => { if (name && alias(name) !== owner(y, f)) bad.push(`${src} ${y}/${f}: ${name}, register ${owner(y, f)}`); };
@@ -149,7 +174,7 @@ test("published owner files agree with the register", () => {
     const won = REG.finals.filter((f) => f.champion === alias(l.franchise)).map((f) => f.season).join(", ");
     if (won !== l.years) bad.push(`title_leaders ${l.franchise}: ${l.years}, register ${won}`);
   }
-  t.deepEqual(bad, []);
+  t.deepEqual(bad, PUBLISHED_PENDING);
   for (const y in val.finishes) {
     const f = Object.keys(val.finishes[y]).find((k) => val.finishes[y][k] === 1);
     t.equal(f, finals.get(Number(y)).champion_franchise_id, `finish history ${y}`);

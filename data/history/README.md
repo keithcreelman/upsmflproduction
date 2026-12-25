@@ -8,6 +8,7 @@
 4. If the register has no answer, stop. No default, no fallback, and no special case for a season in code or in a test.
 5. A check must use evidence that does not come from the thing it checks.
 6. Change a row only with a documented source and Keith's approval.
+7. A season two people ran together belongs to the pair as its own owner (for example "AJ & Rico Balderelli", 0002 in 2018, Keith 2026-12-06, #1329). `joint_owners` names the two people. The season counts in neither person's own career.
 
 Python: `pipelines/etl/lib/ownership.py`. JavaScript: read the JSON. Test: `node scripts/safe_tests/run.mjs --only franchise_ownership_register`.
 
