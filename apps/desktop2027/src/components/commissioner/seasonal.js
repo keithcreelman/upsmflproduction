@@ -20,6 +20,7 @@ import {isCommissioner,forgetWith,windowFor} from './access.js';
 import {TEAMS,nameOf} from './model.js';
 import {SAVED_DATES,leagueDates} from '../../data/league_dates_2027.js';
 import {H,mark,lastStep} from './parts.js';
+import {AUCTION_PARTS} from './more.js';
 const D=ROOMS_REPLAY?.draft??null,WHO=ROOMS_REPLAY?names(ROOMS_REPLAY):new Map(),who=id=>WHO.get(id)?.name??'MFL player '+id,pos=id=>WHO.get(id)?.pos??null;
 /** The practice draft: the first `made` picks of 2026 as MFL had them, with the commissioner's own changes on top. It starts over with the sign-in. */
 const fresh=()=>({tool:'draft',made:0,picks:[],answer:'normal',says:'',six:null,moved:new Map(),event:'faa',at:null,waiting:null,read:null,from:null});
@@ -52,11 +53,20 @@ const follow=()=>{keepView('commissioner','Seasonal events',eventSlug(p.event),p
 export function Seasonal(s,items,redraw){
  if(D)arrive();
  const dates=leagueDates(s.season+1===Number(SAVED_DATES.season)?SAVED_DATES:null,s.calendar?.rows??[],s.season+1),date=id=>{const d=dates.find(x=>x.id===id);return d?.day?weekdayDateLabel(d.day)+(d.time?', '+d.time:''):'Not set';};
- const head=[H('Coming up'),h('dl',{class:'ukv'},[['Rookie Draft','ups_rookie_draft'],['Expired Rookie Auction','ups_expired_rookie_auction_start'],['Free Agent Auction','ups_fa_auction_start']].flatMap(([k,id])=>[h('dt',null,k),h('dd',null,date(id))]))];
+ const head=[H('Event calendar','cm-events'),h('dl',{class:'ukv'},[['Rookie Draft','ups_rookie_draft'],['Expired Rookie Auction','ups_expired_rookie_auction_start'],['Free Agent Auction','ups_fa_auction_start']].flatMap(([k,id])=>[h('dt',null,k),h('dd',null,date(id))]))];
  if(!D)return [...head,h('p',{class:'muted'},'No draft or auction is running.')];
- return [...head,h('div',{class:'cm-practice'},h('p',null,h('b',{class:'lr-badge'},'Practice on 2026'),' The saved 2026 draft and auctions. Nothing goes to MFL.'),
+ return [...head,h('div',{class:'cm-consoles'},Live(s.season+1,date('ups_rookie_draft')),Rehearsal()),
+  H('Auctions workspace','cm-auctions','Free Agent Auction and Expired Rookie Auction'),h('ul',{role:'list',class:'cm-parts'},AUCTION_PARTS.map(([name,where])=>h('li',null,h('b',null,name),h('small',null,where)))),h('p',{class:'muted cap'},'Auction maximums and waiting bids never appear here, in reports or in anything you save.'),
+  h('div',{class:'cm-practice',id:'cm-practice'},h('p',null,h('b',{class:'lr-badge'},'Practice on 2026'),' The saved 2026 draft and auctions. Nothing goes to MFL.'),
   choice('Tool','cm-tool',[['draft','Rookie Draft'],['six','Round 6 drawing'],['auction','Auctions']],p.tool,v=>{p.tool=v;if(v==='auction')follow();else{keepView('commissioner','Seasonal events');p.read=location.hash;}redraw();},{hide:true}),p.tool==='draft'?Draft(redraw):p.tool==='six'?Six(redraw):Auctions(redraw))];
 }
+/** Board f16: the league's own draft and a rehearsal can't be mistaken for each other. The live one opens only on draft day, and not from this version. */
+const Live=(season,when)=>h('section',{class:'cm-console is-live','aria-labelledby':'cm-draft'},h('div',{class:'cm-console-h'},h('span',{class:'cm-live'},'Live'),h('h2',{id:'cm-draft'},'Rookie Draft console'),h('span',null,season+' · '+(when==='Not set'?'date not set':when))),
+ h('div',null,h('p',null,'For the league’s own draft. The owner says the pick, you enter it, MFL confirms it and the draft moves on.'),h('dl',{class:'ukv'},[['Owner approval','Not needed for a pick said out loud'],['Shown with the pick','Entered by the commissioner, and for which team'],['Rookie contract','Applied after the pick. A problem never reverses the pick'],['Draft clock','Proposed. It waits for a league vote and isn’t enforced']].flatMap(([k,v])=>[h('dt',null,k),h('dd',null,v)])),
+  h('button',{type:'button',class:'ubtn',disabled:true},'Open the live console'),' ',h('span',{class:'muted cap'},'Off in this version. It’s for draft day.')));
+const Rehearsal=()=>h('section',{class:'cm-console is-rehearsal','aria-labelledby':'cm-rehearsal'},h('div',{class:'cm-console-h'},h('span',{class:'cm-reh'},'Rehearsal'),h('h2',{id:'cm-rehearsal'},'Practice copy'),h('span',null,'Nothing here reaches MFL, Discord or the league')),
+ h('div',null,h('p',null,'The 2026 draft and auctions, saved. The same screens and checks, with no way to send anything.'),h('h3',null,'What you can try'),h('ul',null,['Picks by an owner and by the commissioner','Traded picks and who can be picked in Round 6','The same pick sent twice','MFL not answering, or refusing','Undoing the last pick'].map(x=>h('li',null,x))),h('p',{class:'muted cap'},'Not here yet: rookie contracts that fail, the Draft Night broadcast, and the proposed clock and queue picks.'),
+  h('button',{type:'button',class:'ubtn','data-fk':'cm-start-rehearsal',on:{click:()=>{const el=document.getElementById('cm-practice');el.tabIndex=-1;el.scrollIntoView();el.focus({preventScroll:true});}}},'Start a rehearsal')));
 function Draft(redraw){
  if(!p.picks.length&&!p.made)start(0);
  const waiting=p.waiting?desk.get(p.waiting):null,stuck=waiting?.step==='not_confirmed',d=draftNow(stuck?p.before:p.picks),c=d.current,last=d.last;   // until it's confirmed the board stays as it was
