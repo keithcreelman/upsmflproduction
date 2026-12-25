@@ -5,7 +5,7 @@ import test, {afterEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {APP,srcFiles,read as readFile} from './lib/files.mjs';
 import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
-import {onPage,read} from './lib/planner_page.mjs';
+import {onPage,read,drawn} from './lib/planner_page.mjs';
 import {createStore} from '../src/core/store.js';
 import {setWhose,keepApart} from '../src/core/whose.js';
 import {createCommissioner,saysCommissioner,COMMISSIONER_TEAM} from '../src/live/commissioner.js';
@@ -17,6 +17,10 @@ import {allChecks,attention,countIn,notSeen,commissionerMoves,postedCharges,team
 import {TOOLS,STANDS} from '../src/components/commissioner/tools.js';
 import {SAVED_DATES,leagueDates} from '../src/data/league_dates_2027.js';
 import {draftAfter,whyNotEnter,shuffled,auctionWatch} from '../src/components/commissioner/seasonal.js';
+import {replayNominationDays} from '../src/live_rooms/nomination_days.js';
+import {GroupCards,dayRuling,verifiedLine} from '../src/components/commissioner/nominations.js';
+import {readRooms} from '../scripts/lib/live_rooms_snapshot.mjs';
+import {names} from '../src/live_rooms/replay.js';
 import {itemsNow,CommissionerPage} from '../src/components/commissioner/workspace.js';
 import {readDraft} from '../src/live_rooms/draft_engine.js';
 import {readVotes,whyNotVote} from '../src/data/rule_votes.js';
@@ -172,4 +176,16 @@ test('alert choices and reports belong to the owner who made them; the server ge
  assert.deepEqual(fromServer({editorial:false,news:false},{outbid:true,wild:true}),{editorial:false,auction:true},'the account’s two replace this browser’s two; the other four stay');
  person='0002';addToQueue({note:'mine'});person='';assert.ok(!loadQueue().some(r=>r.note==='mine'));person='0008';assert.ok(!loadQueue().some(r=>r.note==='mine'),'not the commissioner either');person='0002';assert.ok(loadQueue().some(r=>r.note==='mine'));
  for(const k of store.keys())if(k.startsWith('reports'))store.remove(k);
+});
+test('nomination days: the approved three groups, on Wednesday, July 29, 2026 at 8 PM. No verdict, no amount, and a day that isn’t over is never called short',()=>onPage(()=>{
+ const replay=readRooms(APP),who=names(replay),TEAMS=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0')),draw=(t,more)=>drawn(GroupCards(replayNominationDays(replay,{who,teams:TEAMS,now:Date.parse(t),...more}))),group=(n,k)=>n.all(p=>/\bis-/.test(p.className??p.attrs.class??'')&&(p.className??p.attrs.class).endsWith('is-'+k))[0].textContent;
+ const x=draw('2026-07-30T00:00:00Z');assert.match(group(x,'potential'),/^Potential: needs your decision 1 team dayHawks, Tue(sday)?,? Jul(y)? 28/);assert.doesNotMatch(group(x,'potential'),/Looks|Gride/);
+ assert.match(group(x,'unresolved'),/L\.A\. Looks/);assert.match(group(x,'unresolved'),/Gride/);assert.match(group(x,'unresolved'),/not yet made\. The deadline is midnight ET/);assert.doesNotMatch(group(x,'unresolved'),/Hawks/);assert.match(group(x,'verified'),/All 12 made 2 of 2\./);
+ for(const t of ['2026-07-30T00:00:00Z','2026-08-04T12:00:00Z'])assert.doesNotMatch(draw(t).textContent,/miss|fine|violation|owe|\$/i,t);
+ assert.match(group(draw('2026-07-29T03:59:00Z'),'potential'),/None\. No closed day needs a decision/,'a minute before midnight');assert.match(group(draw('2026-07-30T00:00:00Z',{excused:new Map([['0012:2026-07-28','told us ahead']])}),'potential'),/None/);
+ assert.equal(verifiedLine([{code:'made',needed:2},{code:'optional',needed:2},{code:'excused',needed:2}]),'1 made 2 of 2, 1 not required, the lineup could be filled, 1 excused.');
+}));
+test('a day on the league server: not over yet, then the commissioner’s to decide, and counted only once a fine was recorded',()=>{
+ const day={day:'2027-07-31',excused:false,reason:'',fines:[]},before=Date.parse('2027-08-01T03:59:00Z'),after=Date.parse('2027-08-01T04:00:00Z');
+ assert.equal(dayRuling(day,before),'Not over yet');assert.equal(dayRuling(day,after),'Needs your decision');assert.equal(dayRuling({...day,fines:[{amount:1}]},after),'Counted');assert.equal(dayRuling({...day,excused:true,reason:'asked first'},after),'Excused: asked first');assert.match(dayRuling({...day,day:null},after),/Unresolved/);
 });

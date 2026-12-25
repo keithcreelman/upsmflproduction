@@ -4,7 +4,8 @@
 import {h} from '../../lib/dom.js';
 import {Money} from '../money/money.js';
 import {StackTable,team} from '../draft/bits.js';
-import {sectionHref} from '../kit/kit.js';
+import {sectionHref,keepView} from '../kit/kit.js';
+import {auctionHref,eventInAddress,momentInAddress,eventSlug,eventOf as auctionNamed} from '../auction/auction_head.js';
 import {ROOMS_REPLAY} from '../../data/live_rooms_replay.js';
 import {weekdayDateLabel,moneyExact,plural} from '../../format/index.js';
 import {etDay} from '../../live/when.js';
@@ -21,7 +22,7 @@ import {SAVED_DATES,leagueDates} from '../../data/league_dates_2027.js';
 import {H,mark,lastStep} from './parts.js';
 const D=ROOMS_REPLAY?.draft??null,WHO=ROOMS_REPLAY?names(ROOMS_REPLAY):new Map(),who=id=>WHO.get(id)?.name??'MFL player '+id,pos=id=>WHO.get(id)?.pos??null;
 /** The practice draft: the first `made` picks of 2026 as MFL had them, with the commissioner's own changes on top. It starts over with the sign-in. */
-const fresh=()=>({tool:'draft',made:0,picks:[],answer:'normal',says:'',six:null,moved:new Map(),event:'faa',at:null,waiting:null});
+const fresh=()=>({tool:'draft',made:0,picks:[],answer:'normal',says:'',six:null,moved:new Map(),event:'faa',at:null,waiting:null,read:null,from:null});
 let p=fresh();forgetWith(()=>{p=fresh();});
 /** As MFL has it now. picks: something else to read instead, for the board as it was last confirmed. */
 const draftNow=(picks=p.picks)=>readDraft({order:D.order.map(([r,n,f])=>[r,n,p.moved.get(slotName(r,n))??f]),picks});
@@ -41,12 +42,20 @@ const makeDesk=()=>{const silent=new Set();return createDesk({check:r=>{const wh
 let desk=makeDesk();forgetWith(()=>{desk=makeDesk();});
 const start=n=>{const a=draftAfter(D,n);p={...p,made:n,picks:a.picks,moved:a.moved,waiting:null,says:''};desk=makeDesk();};
 
+/** #/commissioner/seasonal-events/<auction>/<milliseconds> opens that auction at that moment, and remembers it as the place to go back to. */
+function arrive(){
+ if(location.hash===p.read)return;p.read=location.hash;const event=eventInAddress(location.hash);if(!event){p.from=null;return;}
+ const rows=ROOMS_REPLAY.events[event].rows,opens=eventOf(event).opensAt,ms=momentInAddress(location.hash),at=ms!==null&&ms>=opens&&ms<=rows.at(-1)[0]*1000+60000?ms:null;p={...p,tool:'auction',event,at,from:{event,at}};
+}
+/** The address follows the auction and the moment, so a reload or a shared link shows the same thing. */
+const follow=()=>{keepView('commissioner','Seasonal events',eventSlug(p.event),p.at);p.read=location.hash;};
 export function Seasonal(s,items,redraw){
+ if(D)arrive();
  const dates=leagueDates(s.season+1===Number(SAVED_DATES.season)?SAVED_DATES:null,s.calendar?.rows??[],s.season+1),date=id=>{const d=dates.find(x=>x.id===id);return d?.day?weekdayDateLabel(d.day)+(d.time?', '+d.time:''):'Not set';};
  const head=[H('Coming up'),h('dl',{class:'ukv'},[['Rookie Draft','ups_rookie_draft'],['Expired Rookie Auction','ups_expired_rookie_auction_start'],['Free Agent Auction','ups_fa_auction_start']].flatMap(([k,id])=>[h('dt',null,k),h('dd',null,date(id))]))];
  if(!D)return [...head,h('p',{class:'muted'},'No draft or auction is running.')];
  return [...head,h('div',{class:'cm-practice'},h('p',null,h('b',{class:'lr-badge'},'Practice on 2026'),' The saved 2026 draft and auctions. Nothing goes to MFL.'),
-  choice('Tool','cm-tool',[['draft','Rookie Draft'],['six','Round 6 drawing'],['auction','Auctions']],p.tool,v=>{p.tool=v;redraw();},{hide:true}),p.tool==='draft'?Draft(redraw):p.tool==='six'?Six(redraw):Auctions(redraw))];
+  choice('Tool','cm-tool',[['draft','Rookie Draft'],['six','Round 6 drawing'],['auction','Auctions']],p.tool,v=>{p.tool=v;if(v==='auction')follow();else{keepView('commissioner','Seasonal events');p.read=location.hash;}redraw();},{hide:true}),p.tool==='draft'?Draft(redraw):p.tool==='six'?Six(redraw):Auctions(redraw))];
 }
 function Draft(redraw){
  if(!p.picks.length&&!p.made)start(0);
@@ -84,12 +93,13 @@ export function auctionWatch(replay,id,now){
 function Auctions(redraw){
  const event=eventOf(p.event),rows=ROOMS_REPLAY.events[p.event].rows,to=rows.at(-1)[0]*1000+60000,days=dayJumps(event.opensAt,to),mid=days[Math.min(3,days.length-1)].at,now=p.at??mid,w=auctionWatch(ROOMS_REPLAY,p.event,now),rules=AUCTION_RULES[p.event];
  const need=w.window.least?w.window.least+' needed':w.window.most?'up to '+w.window.most:null;
- return h('div',null,h('div',{class:'filters'},pick('cm-event','Auction',[['faa','Free Agent Auction'],['era','Expired Rookie Auction']],p.event,v=>{p.event=v;p.at=null;redraw();}),pick('cm-when','Moment',[...days.map(d=>[d.at,d.label]),...(days.some(d=>d.at===now)?[]:[[now,when(now)]])],now,v=>{p.at=Number(v);redraw();}),h('button',{type:'button',class:'ubtn','data-fk':'cm-hour',on:{click:()=>{p.at=Math.min(now+3600000,to);redraw();}}},'One hour later')),
+ return h('div',null,p.from?h('p',null,h('a',{class:'ubtn',href:auctionHref('Room',p.from.event,...(p.from.at?[p.from.at]:[])),'data-fk':'cm-back-auction'},'← Back to the '+auctionNamed(p.from.event).name+(p.from.at?', '+when(p.from.at):''))):null,h('div',{class:'filters'},pick('cm-event','Auction',[['faa','Free Agent Auction'],['era','Expired Rookie Auction']],p.event,v=>{p.event=v;p.at=null;follow();redraw();}),pick('cm-when','Moment',[...days.map(d=>[d.at,d.label]),...(days.some(d=>d.at===now)?[]:[[now,when(now)]])],now,v=>{p.at=Number(v);follow();redraw();}),h('button',{type:'button',class:'ubtn','data-fk':'cm-hour',on:{click:()=>{p.at=Math.min(now+3600000,to);follow();redraw();}}},'One hour later')),
   h('p',null,h('strong',null,when(now)),': '+plural(w.open.length,'player')+' open, '+w.board.settled.length+' won.'),
   w.late.length?h('div',{class:'cm-blind'},h('b',null,plural(w.late.length,'result')+' missing'),h('p',null,'The clock ran out and MFL hasn’t recorded a winner: '+w.late.map(x=>who(x.playerId)).join(', ')+'.')):null,w.odd?h('p',null,plural(w.odd,'MFL entry','MFL entries')+' didn’t fit the auction’s rules.'):null,
   H('Open now'),w.open.length?StackTable({caption:'Open auctions',tableClass:'ut-table',rows:w.open,columns:[{key:'player',label:'Player',id0:true,render:r=>who(r.playerId)+(pos(r.playerId)?', '+pos(r.playerId):'')},{key:'price',label:'Price',num:true,render:r=>Money({value:r.price})},{key:'leader',label:'Leading',render:r=>team(r.leader)},{key:'closes',label:'Closes',render:r=>r.state==='closing'?mark('wait','Waiting for MFL’s result'):spanText(r.closesAt-now)}]}):h('p',{class:'muted'},'Nobody is up for auction at this moment.'),
   h('p',{class:'muted cap'},'A player stays open '+rules.clock/3600000+' hours after the lead last changed. MFL’s clock decides.'),
   H('Nominations'+(w.window.phase==='open'||w.window.phase==='final'?' '+(p.event==='faa'?'on '+weekdayDateLabel(etDay(now)):'in this window'):'')),w.window.key?StackTable({caption:'Nominations by team',tableClass:'ut-table',rows:w.teams,columns:[{key:'team',label:'Team',id0:true,render:r=>team(r.team)},{key:'made',label:'Made',num:true,render:r=>String(r.made)},{key:'won',label:'Players won so far',num:true,render:r=>String(r.won)}]}):h('p',{class:'muted'},'Nominations are closed.'),
-  need?h('p',{class:'muted cap'},(need[0].toUpperCase()+need.slice(1))+' from each team. '+(p.event==='faa'?'A team that can already field a legal lineup isn’t required to. A day still going isn’t a miss.':'None is required.')):null,
-  h('p',{class:'muted cap'},'Bids, maximums and each team’s cap room after bids are withheld. ',h('a',{class:'ulink',href:sectionHref('auctions','Live')},'Open the auction room')));
+  need?h('p',{class:'muted cap'},(need[0].toUpperCase()+need.slice(1))+' from each team. '+(p.event==='faa'?'A team that can already field a legal lineup isn’t required to.':'None is required.')):null,
+  p.event==='faa'?h('p',null,h('a',{class:'ulink',href:sectionHref('commissioner','Rules and compliance')+'/'+now},'Nomination days at this moment: verified, potential, unresolved')):null,
+  h('p',{class:'muted cap'},'Bids, maximums and each team’s cap room after bids are withheld. ',h('a',{class:'ulink',href:auctionHref('Room',p.event,now)},'Open the auction room at this moment')));
 }
