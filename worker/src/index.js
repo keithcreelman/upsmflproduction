@@ -1,6 +1,7 @@
 import { futureLineupWeek } from "./lineup_week.js";
 import { checkLineupLocks } from "./lineup_locks.js";
 import { bbidSendOrder, bbidSimulate, bbidRetrySafe } from "./bbid_queue_order.js";
+import { shapeOnly } from "./log_shape.js";
 import { depthParams, readDepth, readDepthAll, newsParams, readNews, newsCache } from "./nfl_research.js";
 import { scoreboardParams, readScoreboard, gameParams, readGame } from "./nfl_scoreboard.js";
 import { rulesParams, readRules } from "./scoring_rules.js";
@@ -44771,8 +44772,8 @@ const mflToSleeper = {};
       // MFL's EMPTY response is `{"pendingWaivers":{}}` (verified 2026-07-30) —
       // that IS a known empty. The POPULATED shape is undocumented and we have
       // never seen one, so this walks the payload looking for pick-shaped
-      // objects instead of trusting a guessed path, and console.warns the raw
-      // JSON when it cannot, so the real shape can be pinned down from the logs
+      // objects instead of trusting a guessed path, and console.warns the
+      // LAYOUT (shapeOnly) so the real shape can be pinned down from the logs
       // on first contact. It NEVER throws — an unknown shape must not take the
       // route down.
       const _wvNormalizePendingWaivers = (payload) => {
@@ -44780,11 +44781,12 @@ const mflToSleeper = {};
         // never been observed live, so the FIRST owner with real claims is our
         // only chance to read it — logging only on failure would mean a parse
         // that happened to succeed (or to succeed WRONGLY) left no trace.
+        // The layout only: blind bids are private, so no player or amount is written to the log.
         let logged = false;
         const logPayload = (tag) => {
           if (logged) return;
           logged = true;
-          try { console.warn(`[waivers] pendingWaivers ${tag}:`, JSON.stringify(payload).slice(0, 4000)); } catch (_) {}
+          try { console.warn(`[waivers] pendingWaivers ${tag}:`, JSON.stringify(shapeOnly(payload)).slice(0, 4000)); } catch (_) {}
         };
         const unknown = (why, warning) => {
           logPayload(`unreadable (${why})`);
@@ -46713,7 +46715,7 @@ const mflToSleeper = {};
           // actually landed invites a resubmit loop. Warn loudly, log it, and let
           // the first real run tell us the true format.
           if (rosterKey(expectedRounds) === rosterKey(afterTouched)) {
-            try { console.warn("[waivers] bbid verify bid-format mismatch:", JSON.stringify({ expected: plan, actual: afterTouched }).slice(0, 4000)); } catch (_) {}
+            try { console.warn("[waivers] bbid verify bid-format mismatch:", JSON.stringify(shapeOnly({ expected: plan, actual: afterTouched })).slice(0, 4000)); } catch (_) {}
             return jsonNoStore(200, {
               ok: true,
               dry_run: false,
