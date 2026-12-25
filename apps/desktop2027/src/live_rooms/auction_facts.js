@@ -96,7 +96,8 @@ export function rookiePast(pool,season,history,player){
 // ---------- this team's own activity ----------
 /**
  * What this team did and what became of it, newest first, in the approved words: Nominated, Bid placed, Outbid, Won, Not won.
- * Bids that lost to a higher private maximum are in the record as the leader's new price; they are shown to the team that made them and to nobody else.
+ * A bid that lost to a higher private maximum is in the record only as the leader's new price. The team that made it, and nobody else, sees that its bid pushed the price
+ * there (now: 'behind'). The amount is that price. What the team entered isn't in the record: it was that price or one step less.
  */
 export function ownActivity(room,team){
  const out=[];

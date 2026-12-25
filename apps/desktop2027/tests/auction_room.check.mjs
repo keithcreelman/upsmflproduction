@@ -6,7 +6,7 @@ import {pinned} from './lib/pinned.mjs';
 import {standing,mostFor} from '../src/live_rooms/money.js';
 import {AUCTION_RULES} from '../src/live_rooms/rules.js';
 import {names,auctionEvent} from '../src/live_rooms/replay.js';
-import {auctionAt,mostOn,whyNotBid} from '../src/live_rooms/auction_model.js';
+import {auctionAt,mostOn,whyNotBid,whyNotStart} from '../src/live_rooms/auction_model.js';
 import {maximumParts,tracker,dueNow,shortSpan,opensFor,eligibility,ownActivity,leadsHeld,heldBasis,roomAtOpening} from '../src/live_rooms/auction_facts.js';
 import {readAuction} from '../src/live_rooms/auction_engine.js';
 import * as server from '../../../worker/src/live_rooms/money.js';
@@ -144,10 +144,29 @@ test('where the record only knows a change to the day, the maximum is a range th
  // Firm again once the change is known to be in: August 2, 1:57 PM Eastern. Another team is never affected.
  assert.equal(mostThen('0009','Jonathon Cooper','2026-08-02T17:58:00Z').code==='unsure',false);assert.equal(mostThen('0008','Jonathon Cooper','2026-08-02T12:00:00Z').code==='unsure',false);
 });
-test('every 2026 bid and nomination against the maximum a second before it, losing bids included: six are over it, and none because of a salary',()=>{
- const over=[];let n=0;for(const r of ROOMS.events.faa.rows){if(r[1]==='W')continue;n++;const team=r[5]??r[2],m=mostOn(auctionAt({replay:ROOMS,id:'faa',team,now:r[0]*1000-1000,who:WHO}),r[3],WHO);assert.ok(m.known||m.code==='unsure',m.why);if(r[4]>(m.known?m.most:m.high))over.push([team,WHO.get(r[3]).name,r[4],m.code??m.most]);}
- assert.equal(n,538);
- // Team 0005 on July 25: all five are over the rule that keeps $1,000 for each spot still owed, which MFL doesn't check. Four are over whichever way the question about
- // players a team leads is ruled; the bid on Jared Goff would fit if they count. Nick Mullens would have been a 36th player if they count.
- assert.deepEqual(over,[['0005','Lamar Jackson',42000,37000],['0005','Dak Prescott',42000,37000],['0005','Lamar Jackson',43000,37000],['0005','Jonathan Taylor',40000,37000],['0005','Jared Goff',5000,4000],['0006','Nick Mullens',1000,'over_if_all_won']]);
+test('every 2026 bid and nomination against the maximum a second before it: which are over it, which can’t be told, and none because of a salary',()=>{
+ // A losing bid is in MFL's record only as the leader's new price. The losing team's own bid was that price or $1,000 less, so it is over only when the lower one is.
+ const said={undefined:[],true:[],false:[]};let n=0,pushed=0;for(const r of ROOMS.events.faa.rows){if(r[1]==='W')continue;n++;const team=r[5]??r[2],least=r[4]-(r[5]?1000:0);if(r[5])pushed++;
+  const room=auctionAt({replay:ROOMS,id:'faa',team,now:r[0]*1000-1000,who:WHO}),now=mostOn(room,r[3],WHO);assert.ok(now.known||now.code==='unsure',now.why);if(now.code==='unsure'){assert.ok(r[4]<=now.high);continue;}
+  const p=room.board.byPlayer.get(r[3]),leads=!!p&&p.wonAt===null&&p.leader===team;for(const ruling of [undefined,true,false]){const m=mostFor(room.me.stand,{pos:WHO.get(r[3]).pos,leads,current:leads?p.price:0,ruling}),top=m.code?0:m.most;if(r[4]>top)said[ruling].push(WHO.get(r[3]).name+' '+r[4]+(least>top?' over':' can’t be told'));}}
+ assert.deepEqual([n,pushed],[538,184]);
+ const twice=['Lamar Jackson 42000 over','Dak Prescott 42000 over','Lamar Jackson 43000 over'];
+ assert.deepEqual(said.undefined,[...twice,'Jonathan Taylor 40000 over','Jared Goff 5000 over','Nick Mullens 1000 over'],'nothing ruled yet');
+ assert.deepEqual(said.true,[...twice,'Jonathan Taylor 40000 can’t be told','Nick Mullens 1000 over'],'players a team leads count');
+ assert.deepEqual(said.false,[...twice,'Jonathan Taylor 40000 over','Jared Goff 5000 over'],'they don’t count');
+});
+test('a bid that lost is shown to the team that made it as the price it pushed the leader to, and never as that team’s own bid or money',()=>{
+ const id=idOf('Jonathan Taylor'),row=ROOMS.events.faa.rows.find(r=>r[3]===id&&r[4]===40000);assert.equal(row[5],'0005');assert.notEqual(row[2],'0005');
+ const then=(team,t)=>auctionAt({replay:ROOMS,id:'faa',team,now:t*1000,who:WHO}),mine=ownActivity(then('0005',row[0]+1),'0005').find(e=>e.playerId===id&&e.at===row[0]*1000);assert.deepEqual([mine.word,mine.now,mine.amount,mine.by],['placed','behind',40000,row[2]]);
+ assert.equal(then('0005',row[0]+1).board.byPlayer.get(id).leader,row[2]);assert.equal(then('0005',row[0]+1).me.stand.leading.some(l=>l.playerId===id),false);assert.equal(then('0005',row[0]+1).me.stand.committed,then('0005',row[0]-1).me.stand.committed,'it holds none of the losing team’s money');
+ const others=JSON.stringify([...then('0001',row[0]+1).board.byPlayer.get(id).steps]);assert.doesNotMatch(others,/"pushedBy":"0005"/);
+});
+test('one check decides where a bid, a raise or a nomination can start: a player cut under contract never, even when MFL let that team lead him',()=>{
+ const now=Date.parse('2026-07-31T21:00:00Z'),room=auctionAt({replay:ROOMS,id:'faa',team:'0006',now,who:WHO}),start=(name,more={})=>whyNotStart(room,{replay:ROOMS,player:idOf(name),who:WHO,...more});
+ assert.equal(room.board.byPlayer.get(idOf('Theo Johnson')).leader,'0006');assert.equal(start('Theo Johnson').code,'own_cut');assert.match(start('Theo Johnson').why,/^You released him this offseason while he was under contract, so you can’t bid on him\./);assert.match(start('Theo Johnson',{nominate:true}).why,/nominate him or bid on him/);
+ assert.equal(room.board.byPlayer.get(idOf('Nick Mullens')).leader,'0006');assert.equal(start('Nick Mullens'),null);assert.equal(mostOn(room,idOf('Nick Mullens'),WHO).warn,'If you win everyone you lead, you’d have 36 players. The most is 35.');
+ // Wherever it refuses, submitting is refused too: every team, every open player, four times a day.
+ let n=0,cut=0;for(let t=Date.parse('2026-07-25T17:00:00Z');t<Date.parse('2026-08-05T12:00:00Z');t+=6*3600000)for(let i=1;i<=12;i++){const r=auctionAt({replay:ROOMS,id:'faa',team:String(i).padStart(4,'0'),now:t,who:WHO});
+  for(const p of r.board.open){n++;const no=whyNotStart(r,{replay:ROOMS,player:p.playerId,who:WHO});if(no){assert.ok(whyNotBid(r,{replay:ROOMS,player:p.playerId,amount:p.price+1000,who:WHO}),p.playerId);if(no.code==='own_cut')cut++;}}}
+ assert.ok(n>8000&&cut>10,n+' '+cut);
 });

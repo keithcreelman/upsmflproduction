@@ -80,7 +80,7 @@ export function PinnedBar(c){
   c.faa?b(f.nominate.value,'nominations today','is-wide'):b(w.number?w.number+' of '+c.rules.windows:'Closed','nomination window · yours '+f.nominate.value,'is-wide'),
   c.faa?h('div',{class:'is-most'},h('b',null,Most(f)),h('span',null,f.id?'maximum bid · '+c.nameOf(f.id)+' ':'',f.known&&!f.most.code?h('b',{class:'ar-upper'},'upper bound'):null)):null,
   h('div',{class:'is-wide'},h('b',null,'Alerts'),h('span',null,f.due.due?plural(f.due.due,'action')+' required':'no actions required')),
-  f.id&&c.room.view==='nominate'?h('button',{type:'button',class:'ubtn pri ar-bar-bid','data-fk':'bar-nom',disabled:!c.canNominate(f.id),on:{click:e=>c.nominate(e.currentTarget,f.id)}},'Nominate · '+c.nameOf(f.id)):f.id&&open?h('button',{type:'button',class:'ubtn pri ar-bar-bid','data-fk':'bar-bid',disabled:!c.canRaise(f.id),on:{click:e=>c.bid(f.id,e.currentTarget)}},(m.status(sel)==='Leading'?'Raise max':'Bid')+' · '+c.nameOf(f.id)):null,h('span',{class:'ar-pinned','aria-hidden':'true'},'Pinned'));
+  f.id&&c.room.view==='nominate'?h('button',{type:'button',class:'ubtn pri ar-bar-bid','data-fk':'bar-nom',disabled:!c.canNominate(f.id),on:{click:e=>c.nominate(e.currentTarget,f.id)}},'Nominate · '+c.nameOf(f.id)):f.id&&open?h('button',{type:'button',class:'ubtn pri ar-bar-bid','data-fk':'bar-bid',disabled:!!c.cantStart(f.id),on:{click:e=>c.bid(f.id,e.currentTarget)}},(m.status(sel)==='Leading'?'Raise max':'Bid')+' · '+c.nameOf(f.id)):null,h('span',{class:'ar-pinned','aria-hidden':'true'},'Pinned'));
 }
 
 // ---------- just won ----------
@@ -130,7 +130,7 @@ export function MaximumCard(c){
 }
 export function OutbidTable(c){
  const rows=c.model.board.open.filter(p=>c.model.status(p)==='Outbid');
- return h('section',{class:'ar-outbid'},SectionHead('Outbid · '+rows.length,'outbid updates · optional · not counted in Alerts'),rows.length?DataTable({caption:'Players you were outbid on',tableClass:'dt-text ar-small',rows,rowClass:p=>p.playerId===c.selected()?'ar-sel':null,columns:[{key:'player',label:'Player · now leading',id0:true,render:p=>h('span',{class:'ar-out-name'},c.Pick(p.playerId),h('span',null,c.Name(p.playerId),h('small',null,fname(p.leader))))},{key:'price',label:'Current bid',num:true,render:p=>Money({value:p.price})},{key:'left',...closesHead(rows),num:true,render:p=>c.Left(p,rows)}]}):h('p',{class:'muted'},'You aren’t outbid on anyone open.'),
+ return h('section',{class:'ar-outbid'},SectionHead('Outbid · '+rows.length,'outbid updates · optional · not counted in Alerts'),rows.length?DataTable({caption:'Players you were outbid on',tableClass:'dt-text ar-small',rows,rowClass:p=>p.playerId===c.selected()?'ar-sel':null,columns:[{key:'player',label:'Player · now leading',id0:true,render:p=>h('span',{class:'ar-out-name'},c.Pick(p.playerId),h('span',null,c.Name(p.playerId),h('small',null,fname(p.leader)),c.cantStart(p.playerId)?h('small',{class:'ar-why'},'You can’t bid on him: see his maximum'):null))},{key:'price',label:'Current bid',num:true,render:p=>Money({value:p.price})},{key:'left',...closesHead(rows),num:true,render:p=>c.Left(p,rows)}]}):h('p',{class:'muted'},'You aren’t outbid on anyone open.'),
   c.faa?h('p',{class:'muted cap'},'Select one to see your maximum bid for him. A fact, not advice.'):null);
 }
 /** The room this team takes into the Free Agent Auction. The replay has that auction's own record, so it can say what it came to; a live auction has no salaries to work it out from. */
@@ -186,7 +186,7 @@ const NOTICES=[['Outbid','Optional','On','Site · phone'],['Leading again, or Bi
 export function MyActivity(c){
  const words=e=>{const figure=moneyExact(e.amount);switch(e.word){
   case 'nominated':return ['opening bid '+figure,'MFL shows it on the board.'];
-  case 'placed':return [figure,e.now==='lead'?'MFL read it back. You took the lead.':'MFL read it back. '+fname(e.by)+' still led.'];
+  case 'placed':return e.now==='lead'?[figure,'MFL read it back. You took the lead.']:['price pushed to '+figure,'Your bid didn’t take the lead. '+fname(e.by)+' still led. MFL records only the price your bid led to: your own bid was '+moneyExact(e.amount-c.rules.increment)+' or '+figure+'.'];
   case 'outbid':return ['now '+figure,fname(e.by)+' took the lead. Outbid update: optional, not counted in Alerts.'];
   case 'won':return [figure,e.past?'Past '+c.rules.rosterMost+' players, so this win isn’t valid.':'MFL recorded the win when bidding closed. 1-year Auction at '+figure+' until you set the years.'];
   default:return [figure,'Won by '+fname(e.by)+'.'];}};

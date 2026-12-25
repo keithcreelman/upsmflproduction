@@ -111,7 +111,18 @@ function between(room,least,most,who){
 }
 /** Why an amount can't be cleared when the maximum isn't one known figure, or null. Within the lower end of a range it is certain. */
 const notCleared=(most,amount)=>!most||most.known||most.code==='unsure'&&amount<=most.low?null:most.why;
-const K=n=>n%1000===0;
+const K=n=>n%1000===0,asNomination=why=>why.replace('bid on him','nominate him or bid on him').replace('before you bid','before you nominate him');
+/**
+ * The one check for every place a bid, a raise or a nomination can start: the row, the bar, the panel, the nomination page. → {code, why}, or null when it can start.
+ * Released by this team while under contract: never, even if MFL let the team take the lead. A raise with no room or no spot: not now. A contract that isn't on record
+ * can still be opened: the panel says to ask the commissioner first, and nothing can be submitted there.
+ */
+export function whyNotStart(room,{replay,player,who,nominate=false}){
+ if(room.event.id!=='faa'||!room.me)return null;
+ const cut=cutBlock(replay,room.me.team,player);if(cut.code==='own_cut')return {code:'own_cut',why:nominate?asNomination(cut.why):cut.why};
+ const p=room.board.byPlayer.get(player);if(nominate||!takesBids(room,p)||room.status(p)!=='Leading')return null;
+ const most=mostOn(room,player,who);return most?.known&&most.code?{code:most.code,why:most.why}:null;
+}
 /** Why this bid can't be made, or null. amount is the team's own maximum. */
 export function whyNotBid(room,{replay,player,amount,who}){
  const p=room.board.byPlayer.get(player);
@@ -134,7 +145,7 @@ export function whyNotNominate(room,{replay,player,who,amount=null}){
  if(player){
   if(room.early?.get(player)?.kind==='nominate')return 'Your nomination of him is in. The board hasn’t caught up with it yet.';
   const p=room.board.byPlayer.get(player);if(p?.wonAt)return 'He’s been won.';if(p&&p.state!=='no_result')return 'He’s already nominated.';
-  const cut=faa?cutBlock(replay,room.me.team,player):{ok:true};if(!cut.ok)return cut.why.replace('bid on him','nominate him or bid on him').replace('before you bid','before you nominate him');
+  const cut=faa?cutBlock(replay,room.me.team,player):{ok:true};if(!cut.ok)return asNomination(cut.why);
   if(amount!==null&&(!Number.isInteger(amount)||!K(amount)||amount<room.rules.opening))return 'Use whole thousands.';
   const most=mostOn(room,player,who),open=notCleared(most,amount??room.rules.opening);if(open)return open;if(most?.known&&most.code)return most.why;if(most?.known&&(amount??room.rules.opening)>most.most)return {why:'That’s more than you can bid on him.',most:most.most};
  }
