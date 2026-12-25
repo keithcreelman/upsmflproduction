@@ -77,3 +77,6 @@
 .ush.nwrap .ush-nav{flex-wrap:wrap;height:auto;flex:1 1 0%;min-width:0}
 .ush.ovx{outline:var(--ups-border-width-indicator) solid var(--ups-color-status-danger);outline-offset:calc(var(--ups-border-width-indicator) * -1)}
 .ush a.ush-mark, .ush .ush-nav a { cursor: pointer; }
+/* The one-line season suggestion under a page's tabs (board 10) */
+.season-line { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ups-space-2) var(--ups-space-4); margin:var(--ups-space-4) 0; padding:var(--ups-space-3) var(--ups-space-5); background:var(--ups-color-surface-raised); border-left:var(--ups-border-width-indicator) solid var(--ups-color-accent-brand-on-surface); }
+.season-line .cap { margin-left:auto; }

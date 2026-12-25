@@ -7,10 +7,12 @@ import {FranchiseCell} from '../cell/cell.js';
 import {icon} from '../icons.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {record} from '../../format/index.js';
-import {nextLeagueDate} from '../standings/calendar_verified.js';
 import {latestIssue} from '../standings/center_verified.js';
 import {currentWeek,seasonRows,bothSides,bracketGames,gamesOf,weekName,isFinal,scoreSoFar,pointsOf,resultOf} from '../league/season_model.js';
-import {PulseList} from './home_league.js';
+import {PulseRows} from './pulse.js';
+import {phaseOf,homeNow,PLAYING} from './phase.js';
+import {stripOf,Champion} from './season_view.js';
+import {EVENT_NAMES,whenLabel,nextLeagueDate} from '../standings/calendar_verified.js';
 import {ComingUp} from './home_more.js';
 import {FrontIssue} from './front_issue.js';
 
@@ -41,15 +43,17 @@ export function Records(s){
   DataTable({caption:done?'Final regular-season records':'Records through Week '+s.throughWeek,tableClass:'dt-text h-records',rows,columns:[{key:'franchiseId',label:'Team',id0:true,render:r=>team(r.franchiseId)},{key:'wins',label:'W–L',num:true,render:r=>record(r.wins,r.losses,r.ties)},{key:'pointsFor',label:'PF',num:true,render:r=>r.pointsFor==null?'Not available':r.pointsFor.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})}]}));
 }
 export function SignedOutHome(snapshot,{onSignIn,onChoose=null,checking=false,connected=true}){
- const week=currentWeek(snapshot),round=weekName(snapshot,week),next=snapshot.calendar?nextLeagueDate(snapshot.calendar):null;
- const moves={moves:snapshot.transactions?.rows.filter(r=>r.kind!=='commissioner')??null};
+ const phase=phaseOf(snapshot,homeNow(snapshot)),said=stripOf(snapshot,phase),playing=PLAYING.includes(phase.id),next=playing&&snapshot.calendar?nextLeagueDate(snapshot.calendar):null;
+ // before the season and after it there is no scoreboard, so the next league event stands in its place (R02-4)
+ const middle=phase.id==='champion'?Champion(phase):playing?WeekGames(snapshot):h('section',{class:'hsec','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},phase.row&&phase.id!=='preseason'?'On now':'Next on the calendar'),link('Calendar','calendar')),
+  phase.row||phase.next?h('p',null,h('b',null,EVENT_NAMES[(phase.row??phase.next).key]),' · '+whenLabel(phase.row??phase.next)):h('p',null,'No league date is set.'));
  return h('div',{class:'pg home-page is-league is-out'},h('h1',{id:'ups-h1',tabindex:'-1',class:'sr-only'},'Home'),
-  h('div',{class:'hcalendar'},h('strong',null,(snapshot.postseason?'Playoffs · ':'')+'Week '+week+(round==='Regular season'?'':' · '+round)),next?h('span',{class:'muted'},'Next: '+next):null,
+  h('div',{class:'hcalendar'},h('strong',null,said.title),said.line||next?h('span',{class:'muted'},said.line??'Next: '+next):null,
    h('span',{class:'hcalendar-next hout-in'},checking?h('span',{class:'muted',role:'status'},'Checking your sign-in…'):[Button({label:'Sign in to see your team',variant:'pri',onClick:e=>onSignIn(e.currentTarget)}),h('span',{class:'muted cap'},connected?'You’ll return to the page you asked for.':'This copy isn’t connected to the league, so nobody can sign in here.')])),
   h('div',{class:'hsections'},
    h('section',{class:'hsec',id:'home-center','aria-labelledby':'home-center-h'},snapshot.center&&latestIssue(snapshot.center)?FrontIssue(snapshot.center,{signedOut:connected,onSignIn}):[h('h2',{id:'home-center-h'},'UPS Center'),h('p',null,'No issue is available.')]),
-   h('div',{class:'h-lead',id:'home-lead'},WeekGames(snapshot)),
-   h('section',{class:'hsec',id:'home-pulse','aria-labelledby':'home-pulse-h'},h('div',{class:'hsec-h'},h('h2',{id:'home-pulse-h'},'League pulse'),link('All moves','league/transactions')),PulseList(snapshot,moves,null).slice(0,1)),
+   h('div',{class:'h-lead',id:'home-lead'},middle),
+   h('section',{class:'hsec',id:'home-pulse','aria-labelledby':'home-pulse-h'},h('div',{class:'hsec-h'},h('h2',{id:'home-pulse-h'},'League pulse'),link('All moves','league/transactions')),PulseRows(snapshot.transactions,{rows:snapshot.transactions?.rows})),
    h('aside',{class:'hrail',id:'home-snapshot','aria-label':'Around the league'},Records(snapshot),h('section',{class:'hsub','aria-labelledby':'home-dates-h'},h('div',{class:'hsec-h'},h('h3',{id:'home-dates-h'},'Coming up'),link('Calendar','calendar')),ComingUp(snapshot.calendar)),
     onChoose?h('p',null,Button({label:'Look at a team',onClick:e=>onChoose(e.currentTarget)})):null,h('p',{class:'muted cap hnever'},NEVER_SIGNED_OUT))));
 }

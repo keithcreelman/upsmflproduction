@@ -1,0 +1,48 @@
+// League pulse (R02 section 5; boards f02, f04, f05, f08): what teams did, newest first, every team alike. One blind-bid run is one line, and routine
+// injured-reserve and taxi moves stay on the full list. Only recorded moves: a player or an amount that wasn't recorded is not filled in.
+import {h} from '../../lib/dom.js';
+import {Identity} from '../identity/identity.js';
+import {franchiseById} from '../../data/sim_franchises.js';
+import {dateTimeLabel,moneyCompact,plural,position} from '../../format/index.js';
+import {pickLabel} from '../standings/transactions_verified.js';
+const fname=id=>franchiseById(id)?.name??'Not available';
+const RUN_SECONDS=600,SHOWN=5,QUIET=['ir','taxi','commissioner'];
+/** The newest items: {kind, at, rows}. Wins from the same blind-bid run are one item. A trade is one item however many records name it. */
+export function pulseItems(rows,count=SHOWN){
+ const out=[];
+ for(const r of rows??[]){
+  if(QUIET.includes(r.kind))continue;
+  const last=out.at(-1);
+  if(r.kind==='blindBid'&&last?.kind==='blindBid'&&last.at-r.at<=RUN_SECONDS){last.rows.push(r);continue;}
+  if(out.length===count)break;
+  out.push({kind:r.kind,at:r.at,rows:[r]});
+ }
+ return out;
+}
+/** "Tucker Kraft TE", a pick, or traded salary. */
+export function assetNames(transactions){
+ const known=new Map(transactions.players.map(p=>['p'+p.playerId,[p.name,position(p.position)].filter(Boolean).join(' ')]));
+ return ref=>ref[0]==='p'?known.get(ref)??'MFL player '+ref.slice(1):ref[0]==='m'?moneyCompact(Number(ref.slice(1)))+' in salary':pickLabel(ref);
+}
+const and=xs=>xs.length>1?xs.slice(0,-1).join(', ')+' and '+xs.at(-1):xs[0];
+const bold=id=>h('b',null,fname(id));
+/** {verb, teams, text}: the words of one item. */
+export function pulseWords(item,name){
+ const r=item.rows[0],got=and(r.added.map(name)),left=and(r.removed.map(name)),paid=r.amount===null?'':' ('+moneyCompact(r.amount)+')';
+ if(item.kind==='trade'){const side=(id,refs)=>[bold(id),refs.length?' get '+refs.map(name).join(' + '):' get nothing recorded'];return {verb:'Trade',teams:[r.franchiseId,r.partnerId],text:[...side(r.franchiseId,r.added),' · ',...side(r.partnerId,r.removed)]};}
+ if(item.kind==='blindBid'&&item.rows.length>1){
+  const top=[...item.rows].sort((a,b)=>b.amount-a.amount).slice(0,2),by=new Set(item.rows.map(x=>x.franchiseId)).size,one=x=>[bold(x.franchiseId),' added '+and(x.added.map(name))+' ('+moneyCompact(x.amount)+')'+(x.removed.length?', released '+and(x.removed.map(name)):'')];
+  return {verb:'Bid',teams:[...new Set(top.map(x=>x.franchiseId))],text:[h('b',null,'Blind-bid run:'),' '+plural(item.rows.length,'player')+' won by '+plural(by,'team')+'. Largest: ',...one(top[0]),'; ',...one(top[1])]};
+ }
+ if(item.kind==='blindBid')return {verb:'Bid',teams:[r.franchiseId],text:[bold(r.franchiseId),' won '+got+paid+(left?' · released '+left:'')]};
+ if(item.kind==='freeAgentAuction'||item.kind==='expiredRookieAuction')return {verb:'Auction',teams:[r.franchiseId],text:[bold(r.franchiseId),' won '+got+paid]};
+ if(item.kind==='draft')return {verb:'Pick',teams:[r.franchiseId],text:[bold(r.franchiseId),' selected '+got+(r.removed.length?' with '+left:'')]};
+ return got?{verb:'Add',teams:[r.franchiseId],text:[bold(r.franchiseId),' added '+got+' (free agent)'+(left?' · released '+left:'')]}:{verb:'Release',teams:[r.franchiseId],text:[bold(r.franchiseId),' released '+left]};
+}
+export function PulseRows(transactions,{rows=transactions?.rows,count=SHOWN}={}){
+ if(!transactions||!rows)return h('p',null,'Moves aren’t available.');
+ const items=pulseItems(rows,count),name=assetNames(transactions);
+ return items.length?h('ul',{class:'hpulse-list'},items.map(item=>{const w=pulseWords(item,name);
+  return h('li',{class:'hpulse-row'},h('span',{class:'hpulse-marks','aria-hidden':'true'},w.teams.map(id=>Identity({franchise:franchiseById(id),slot:'tableCell'}))),
+   h('div',null,h('p',null,h('span',{class:'hverb'},w.verb),' ',w.text),h('p',{class:'muted cap'},dateTimeLabel(new Date(item.at*1000)))));})):h('p',null,'No moves yet this season.');
+}

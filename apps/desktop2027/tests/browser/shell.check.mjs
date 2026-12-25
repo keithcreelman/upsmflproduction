@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { loadTools, runAxe, THEMES } from './harness.mjs';
 import { simLeague, simSite, SIGN_IN, ME, OTHER } from './sim_league.mjs';
 const tools = loadTools(), CM = 'commish/value==', open = new Set(), SECRET = 'Secret plan one';
+// the league's dates for the year, typed in
+const day = (season, key, start, time = null) => ({ season, key, basis: 'recorded', start, end: null, time }), DATES = [day(2026, 'contractDeadline', '2026-09-06'), day(2026, 'playoffs2', '2026-12-24'), day(2026, 'tradeDeadline', '2026-12-30', '20:00'), day(2026, 'finals', '2026-12-31'), day(2027, 'tagDeadline', '2027-05-27'), day(2027, 'rookieDraft', '2027-05-30'), day(2027, 'expiredRookieAuction', '2027-05-31', '06:00'), day(2027, 'cutDeadline', '2027-07-29', '12:00'), day(2027, 'freeAgentAuction', '2027-07-31', '12:00'), day(2027, 'contractDeadline', '2027-09-05')];
 async function visit(browser, { signIn = '', theme = 'dark', width = 1440, height = 900, change = () => {}, at = '', stored = {} } = {}) {
   const L = simLeague(); L.off = true; L.people = { [CM]: { ok: true, configured: true, franchise_id: ME, franchise_name: 'x', is_commish: true } }; change(L);
   const server = simSite(L); await new Promise((r) => server.listen(0, '127.0.0.1', r)); open.add(server); const base = `http://127.0.0.1:${server.address().port}`;
@@ -57,6 +59,29 @@ const cases = {
       await D.band.getByText('What isn’t shown').click(); assert.match(await D.band.innerText(), /pending blind bids, and how many/i); await D.axe(theme);
       await D.band.getByRole('button', { name: 'Stop viewing' }).click(); assert.equal(await D.band.innerText(), ''); assert.match(await D.main.innerText(), /My /); await D.end();
     }
+  },
+  'Home by time of year, on the league’s own dates; the season points to a page and never moves anyone there': async (b) => {
+    const year = [['2026-12-24T18:00:00Z', 'playoffs', /Week 16/], ['2026-12-30T17:00:00Z', 'deadline', /Trade deadline[\s\S]*Closes|Trade deadline/], ['2027-03-10T17:00:00Z', 'offseason', /My offseason checklist[\s\S]*Tag and extension choices[\s\S]*Optional/], ['2027-05-30T18:00:00Z', 'draft', /Rookie Draft · today[\s\S]*No pick clock and no auto-pick in UPS[\s\S]*Not available/],
+      ['2027-06-01T23:30:00Z', 'era', /Expired Rookie Auction[\s\S]*window 4 of 6[\s\S]*No new high bid for 36 hours/], ['2027-08-02T23:30:00Z', 'faa', /Free Agent Auction[\s\S]*Two until your roster can fill a legal lineup[\s\S]*No new high bid for 24 hours/], ['2027-08-20T23:30:00Z', 'preseason', /Before Week 1[\s\S]*Active roster at 27 to 30/]];
+    await Promise.all(year.map(async ([at, phase, says], i) => {
+      const D = await visit(b, { signIn: SIGN_IN, theme: THEMES[i % THEMES.length], width: [1440, 375, 1024, 320, 1280, 768, 375][i], change: (L) => { L.now = Date.parse(at); L.snapshot.calendar = { ...L.snapshot.calendar, rows: DATES }; } });
+      assert.equal(await D.page.locator('.hsections').getAttribute('data-phase'), phase, at); assert.match(await D.page.locator('#home-lead').innerText(), says, phase); if (!['playoffs', 'deadline'].includes(phase)) assert.doesNotMatch(await D.page.locator('#home-alerts').innerText(), /empty lineup|starters? (on a bye|listed)/, 'nothing about a lineup when no week is played');
+      assert.doesNotMatch(await D.main.innerText(), /undefined|NaN|\bnull\b/); await D.fits(phase); await D.axe(phase);
+      if (phase === 'draft') { await D.to('rookie-draft'); const line = D.page.locator('.season-line'); assert.match(await line.innerText(), /Draft day:\s+open the Draft Room[\s\S]*You stay on Prepare/); assert.match(await D.page.evaluate(() => location.hash), /^#\/rookie-draft$/); await D.axe('line'); await line.getByRole('link').click(); await D.page.waitForFunction(() => location.hash === '#/rookie-draft/draft-room'); assert.equal(await line.count(), 0); await D.to('auctions'); assert.equal(await line.count(), 0, 'only in the area it is about'); }
+      if (phase === 'offseason') for (const r of ['rookie-draft', 'auctions', 'market', 'game-day']) { await D.to(r); assert.equal(await D.page.locator('.season-line').count(), 0, r); }
+      await D.end();
+    }));
+  },
+  'an owner’s own Home: collapse, put one first, reset; Alerts stays first and an update dismissed here is dismissed in the panel too': async (b) => {
+    const D = await visit(b, { signIn: SIGN_IN, width: 1440 }), order = () => D.page.evaluate(() => [...document.querySelectorAll('.hsections section[id]')].map((e) => e.id)), panel = D.page.locator('.udlg');
+    assert.equal((await order())[0], 'home-alerts');
+    await D.page.getByRole('button', { name: 'Edit Home' }).click(); assert.match(await panel.innerText(), /Alerts\s+Always first · can’t be hidden/); await D.axe('edit'); await panel.getByRole('switch', { name: /Market/ }).click(); await panel.getByRole('radio', { name: 'League pulse' }).check(); await panel.getByRole('button', { name: 'Done' }).click();
+    assert.match(await D.page.locator('#home-market').innerText(), /Collapsed by you · tap to open/); assert.match(await D.page.locator('#home-pulse').innerText(), /Prioritized by you/); const now = await order(); assert.equal(now[0], 'home-alerts'); assert.ok(now.indexOf('home-pulse') < now.indexOf('home-center')); await D.axe('collapsed');
+    await D.page.locator('#home-market').getByRole('button').click(); assert.match(await D.page.locator('#home-market').innerText(), /Next blind-bid run/);
+    await D.page.getByRole('button', { name: 'Edit Home' }).click(); await panel.getByRole('button', { name: 'Reset to default layout' }).click(); await panel.getByRole('button', { name: 'Done' }).click(); assert.doesNotMatch(await D.page.locator('#home-pulse').innerText(), /Prioritized/);
+    const update = D.page.locator('#home-alerts').getByRole('button', { name: /^Dismiss: / });
+    if (await update.count()) { const count = await D.key('alerts').getAttribute('aria-label'); await update.first().click(); assert.match(await D.page.locator('#home-alerts').innerText(), /1 update dismissed on this device/); assert.equal(await D.key('alerts').getAttribute('aria-label'), count, 'updates are never counted'); await D.key('alerts').click(); const pane = D.page.locator('.upop'); assert.match(await pane.innerText(), /1 update dismissed on this device/); await D.axe('panel'); await pane.getByRole('button', { name: 'Show again' }).click(); assert.equal(await update.count(), 1); }
+    await D.end();
   },
 };
 test('Home and the shell', { skip: !tools, concurrency: 4 }, async (t) => {

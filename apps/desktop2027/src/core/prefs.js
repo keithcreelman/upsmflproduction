@@ -45,7 +45,7 @@ export function effectiveTheme(prefs, win = window) {
 }
 
 // ---- Home layout preferences (R02-1) ----
-export const HOME_COLLAPSIBLE = Object.freeze(['center', 'snapshot', 'pulse']);
+export const HOME_COLLAPSIBLE = Object.freeze(['center', 'snapshot', 'news', 'market', 'pulse']);
 export const DEFAULT_HOME = Object.freeze({ collapsed: [], pinned: null });
 export function sanitizeHome(raw) {
   const out = { collapsed: [], pinned: null };
