@@ -2,10 +2,11 @@
 // what is left behind when a server, the database or MFL stops half way. Offline: a made-up MFL and SQLite in memory.
 import { t, test, run } from "./fixtures/mini_test.mjs";
 import { madeUpMfl, madeUpLeague } from "./fixtures/made_up_mfl.mjs";
-import { database, roomsWith, switchOn, poolAdd, dropAdd, copiesOf, ET, CALENDAR_2027, LEAGUE, TEAMS as TWELVE } from "./fixtures/live_rooms_kit.mjs";
+import { database, roomsWith, switchOn, poolAdd, dropAdd, copiesOf, changeAdd, ET, CALENDAR_2027, LEAGUE, TEAMS as TWELVE } from "./fixtures/live_rooms_kit.mjs";
 import { STOPPED_MS, NOT_MADE } from "../worker/src/live_rooms/requests.js";
 import { mostFor, standing } from "../worker/src/live_rooms/money.js";
-import { firstMorningAfter } from "../worker/src/live_rooms/entering.js";
+import { applyMigrations } from "./fixtures/d1_sqlite.mjs";
+import { weekCloses, seasonsEnd } from "../worker/src/live_rooms/entering.js";
 console.warn = () => {};
 const SEC = 1000, READ = 20 * SEC, MIN = 60 * SEC, HOUR = 60 * MIN, AT = { faa: ET("2027-07-31T12:01"), era: ET("2027-05-31T06:01"), draft: ET("2027-05-30T12:01") };
 let serial = 0; const newId = () => `request-${String(++serial).padStart(6, "0")}`;
@@ -132,10 +133,10 @@ test("released under contract at any time in the offseason, months or minutes be
 });
 // ── cut him, then go after him again: it goes by the contract he had when the season ended (ruled December 18, 2026) ──
 /** One player the team cut, asked for in a nomination and in a bid. had: [team, status, years] when the season ended, or null for on nobody's roster. cut: [status, years] just before the cut. */
-async function rebid({ had = null, cut, pooled = false, broken = null, copies, season = "2027", at = null, wait }) {
+async function rebid({ had = null, cut, pooled = false, broken = null, copies, copy = {}, season = "2027", at = null, wait }) {
   const out = [];
   for (const how of ["nominate", "bid"]) {
-    const w = world("faa", wait ? { mflWaitMs: wait } : {}), p = league(w).faa[0]; w.db.copies = copies === undefined ? copiesOf(had ? { [p]: had } : {}) : copies; dropAdd(w.db, season, "0003", p, ...cut); if (at) w.db.raw.prepare("UPDATE ups_drop_events SET dropped_at_unix=?").run(at / 1000); if (pooled) poolAdd(w.db, "2027", [p]); if (broken) broken(w);
+    const w = world("faa", wait ? { mflWaitMs: wait } : {}), p = league(w).faa[0]; w.db.copies = copies === undefined ? copiesOf(had ? { [p]: had } : {}, copy) : copies; dropAdd(w.db, season, "0003", p, ...cut); if (at) w.db.raw.prepare("UPDATE ups_drop_events SET dropped_at_unix=?").run(at / 1000); if (pooled) poolAdd(w.db, "2027", [p]); if (broken) broken(w, p);
     if (how === "bid") { w.mfl.nominate("0001", p, 1000); w.go(1000); }
     const r = how === "bid" ? await w.bid("0003", p, 5000) : await w.nominate("0003", p); out.push(r.step === "confirmed" ? "allowed" : r.code === "own_cut" ? "blocked" : r.code === "own_cut_unknown" ? "ask" : r.code); t.equal(w.mfl.truth.arrivals.length, r.step === "confirmed" ? 1 : 0);
   }
@@ -160,17 +161,17 @@ test("cut, then nominate or bid: the ten cases, by the contract when the season 
 test("cut, then nominate or bid: when a record is missing or can't be read, only what the others prove is allowed", async () => {
   const one = ["0003", "Rookie-Draft", 1], blank = ["", 0], down = { get: async () => { throw new Error("down"); } };
   for (const [name, x, want] of [
-    ["no copy, in the pool, blank", { copies: null, cut: blank, pooled: true }, "allowed"], ["no copy, not in the pool, blank", { copies: null, cut: blank }, "ask"], ["no copy, the pool can't be read", { copies: null, cut: blank, pooled: true, broken: POOL_DOWN }, "ask"],
-    ["the copy can't be read, in the pool", { copies: down, cut: blank, pooled: true }, "allowed"], ["the copy can't be read, not in the pool", { copies: down, cut: ["Veteran", 2] }, "ask"], ["restructured down to nothing before the cut", { had: ["0003", "Vet-FAA", 2], cut: ["Vet-FAA", 0] }, "blocked"], ["years left, and the cut says Tag", { had: ["0003", "Vet-FAA", 2], cut: ["Tag", 1] }, "blocked"], ["the copy never answers", { copies: { get: () => new Promise(() => {}) }, cut: ["Tag", 1], wait: 20 }, "ask"],
+    ["no copy, in the pool, blank", { copies: null, cut: blank, pooled: true }, "ask"], ["no copy, not in the pool, blank", { copies: null, cut: blank }, "ask"], ["no copy, the pool can't be read", { copies: null, cut: blank, pooled: true, broken: POOL_DOWN }, "ask"],
+    ["the copy can't be read, in the pool", { copies: down, cut: blank, pooled: true }, "ask"], ["the copy can't be read, not in the pool", { copies: down, cut: ["Veteran", 2] }, "ask"], ["restructured down to nothing before the cut", { had: ["0003", "Vet-FAA", 2], cut: ["Vet-FAA", 0] }, "blocked"], ["years left, and the cut says Tag", { had: ["0003", "Vet-FAA", 2], cut: ["Tag", 1] }, "blocked"], ["the copy never answers", { copies: { get: () => new Promise(() => {}) }, cut: ["Tag", 1], wait: 20 }, "ask"],
     ["blank in the copy too", { had: ["0003", "", null], cut: ["Vet-FAA", 1] }, "ask"], ["blank in the copy, and the cut says Tag", { had: ["0003", "", null], cut: ["Tag", 1] }, "ask"], ["blank in the copy and at the cut", { had: ["0003", "", null], cut: blank }, "ask"], ["no years in the copy", { had: ["0003", "Vet-FAA", 0], cut: ["Vet-FAA", 1] }, "ask"],
     ["under contract, the pool can't be read", { had: ["0003", "Vet-FAA", 2], cut: ["Vet-FAA", 1], broken: POOL_DOWN }, "blocked"], ["extended, the pool can't be read", { had: one, cut: ["Vet-Ext1", 1], broken: POOL_DOWN }, "ask"],
     ["the last year ended, and a new contract nobody can explain", { had: one, cut: ["Vet-MYM", 2] }, "ask"], ["the last year ended, and the cut has no contract on record", { had: one, cut: [null, null] }, "ask"], ["an expired veteran MFL blanked", { had: ["0003", "Vet-FAA", 1], cut: blank }, "allowed"],
-    ["another team had him, under contract, and traded him", { had: ["0007", "Vet-FAA", 2], cut: ["Vet-FAA", 1] }, "blocked"], ["another team's expired rookie, traded and extended", { had: ["0007", "Rookie-Draft", 1], cut: ["Vet-Ext2", 2] }, "allowed"],
+    ["another team had him, under contract, and traded him", { had: ["0007", "Vet-FAA", 2], cut: ["Vet-FAA", 1] }, "ask"], ["another team's expired rookie, traded and extended", { had: ["0007", "Rookie-Draft", 1], cut: ["Vet-Ext2", 2] }, "ask"],
     ["last season's copy, but for another season", { copies: (() => copiesOf({}, { season: "2027" }))(), cut: ["Tag", 1] }, "ask"], ["a copy with nobody on one team", { copies: copiesOf({}, { empty: "0009" }), cut: ["Veteran", 2] }, "ask"], ["a copy from another league", { copies: copiesOf({}, { league: "11111" }), cut: ["Veteran", 2] }, "ask"], ["a copy with a team missing", { copies: copiesOf({}, { teams: TWELVE.slice(1) }), cut: ["Veteran", 2] }, "ask"],
   ]) t.equal(await rebid(x), want, name);
 });
 test("a player signed during the offseason and then cut is still refused: drafted in May and cut in July, or won in the expired rookie auction (for the commissioner to rule on)", async () => {
-  t.equal(await rebid({ cut: ["Rookie-Draft", 3] }), "blocked"); t.equal(await rebid({ had: ["0007", "Rookie-Draft", 1], cut: ["Vet-ERA", 1], pooled: true }), "blocked"); t.equal(await rebid({ cut: ["Tag", 1] }), "blocked");
+  t.equal(await rebid({ cut: ["Rookie-Draft", 3] }), "blocked"); t.equal(await rebid({ had: ["0007", "Rookie-Draft", 1], cut: ["Vet-ERA", 1], pooled: true }), "ask"); t.equal(await rebid({ had: ["0003", "Rookie-Draft", 1], cut: ["Vet-ERA", 1], pooled: true }), "blocked"); t.equal(await rebid({ cut: ["Tag", 1] }), "blocked");
 });
 test("cut after the season and before MFL's new year: the same rule, and a cut during the season doesn't count", async () => {
   const jan = Date.parse("2027-01-20T17:00:00Z"), x = { season: "2026", at: jan }; t.equal(await rebid({ ...x, had: ["0003", "Vet-FAA", 2], cut: ["Vet-FAA", 2] }), "blocked"); t.equal(await rebid({ ...x, had: ["0003", "Vet-FAA", 1], cut: ["Vet-FAA", 1] }), "allowed", "his last year, over with the season");
@@ -193,10 +194,72 @@ test("cut twice: every one of the team's cuts has to be fine, in whichever order
     const r = await w.nominate("0003", p); t.equal(r.code || r.step, want);
   }
 });
-test("the copy is the first after the season's last game, a day or more later if that one is missing, never an earlier one, read once and only for a player the team cut", async () => {
-  const w = world(), [p, q, r] = league(w).faa, had = { [p]: ["0003", "Vet-FAA", 2], [q]: ["0003", "Vet-FAA", 2] }; w.db.copies = copiesOf(had, { days: ["2027-01-04", "2027-01-07"] }); t.equal((await w.nominate("0003", r)).step, "confirmed"); t.equal(w.db.copies.asked.length, 0); w.go(MIN);
-  for (const x of [p, q]) dropAdd(w.db, "2027", "0003", x, "Vet-FAA", 1); t.equal((await w.nominate("0003", p)).code, "own_cut"); t.deepEqual(w.db.copies.asked, ["2027-01-05", "2027-01-06", "2027-01-07"].map((x) => `snapshots/${x}/rosters.json`)); t.equal((await w.nominate("0003", q)).code, "own_cut"); t.equal(w.db.copies.asked.length, 3);
-  t.deepEqual(["2025", "2026", "2027", "2028"].map(firstMorningAfter), ["2025-12-30", "2027-01-05", "2028-01-04", "2029-01-02"]);
+test("the copy is the one from the first morning after the last game and no other, read once and only for a player the team cut", async () => {
+  const w = world(), [p, q, r] = league(w).faa, had = { [p]: ["0003", "Vet-FAA", 2], [q]: ["0003", "Vet-FAA", 2] }, looked = () => w.mfl.truth.reads.filter((x) => x === "league" || x === "nflSchedule").length; w.db.copies = copiesOf(had, { days: ["2027-01-04", "2027-01-05", "2027-01-06"] }); await w.rooms("GET", "faa/board"); const before = looked();
+  t.equal((await w.nominate("0003", r)).step, "confirmed"); t.equal(w.db.copies.asked.length, 0); t.equal(looked(), before + 1, "only the teams' names"); w.go(MIN);
+  for (const x of [p, q]) dropAdd(w.db, "2027", "0003", x, "Vet-FAA", 1); for (const x of [p, q]) t.equal((await w.nominate("0003", x)).code, "own_cut"); t.deepEqual(w.db.copies.asked, ["snapshots/2027-01-05/rosters.json"]);
+  for (const days of [[], ["2027-01-04"], ["2027-01-06"], ["2027-01-06", "2027-01-07"]]) for (const cut of [["Tag", 1], ["Rookie-Draft", 0]]) t.equal(await rebid({ had: ["0003", "Vet-FAA", 1], cut, copy: { days } }), "ask", String(days));
+  t.deepEqual(["2025", "2026", "2027", "2028"].map((y) => weekCloses(y, 17)), ["2025-12-30", "2027-01-05", "2028-01-04", "2029-01-02"]);
+});
+const at = (text) => String(Date.parse(text) / 1000), TAGGED = { had: ["0003", "Vet-FAA", 1], cut: ["Tag", 1] };   // TAGGED: allowed when everything on record is in order
+const logged = (type, when, said) => (w, p) => w.mfl.truth.lastYear.unshift({ type, timestamp: at(when), franchise: "0005", ...Object.fromEntries(Object.entries(said || { transaction: "|@," }).map(([k, v]) => [k, v.replace("@", p)])) });
+test("on another team when the season ended, or cut and signed by another team before the copy: ask the commissioner, never a yes", async () => {
+  for (const cut of [["Tag", 1], ["Rookie-Draft", 0], ["", 0], ["Vet-FAA", 1], ["Vet-Ext1", 1]]) for (const years of [1, 2]) t.equal(await rebid({ had: ["0005", "Vet-FAA", years], cut }), "ask", `${cut} ${years}`);
+  // cut with two years left on the night the season ended, signed by another team for one, and only a later morning's copy to be found
+  for (const days of [["2027-01-06"], ["2027-01-05"]]) for (const season of ["2026", "2027"]) t.equal(await rebid({ season, at: Date.parse("2027-01-05T04:30:00Z"), had: ["0005", "Vet-WW", 1], cut: ["Vet-FAA", 2], copy: { days }, broken: (w, p) => { logged("FREE_AGENT", "2027-01-05T04:30:00Z")(w, p); logged("BBID_WAIVER", "2027-01-05T08:00:00Z", { transaction: "@,|1000|" })(w, p); } }), "ask");
+});
+test("anything that happened to him between the last game and the copy, in MFL's log or the league's records: ask the commissioner", async () => {
+  t.equal(await rebid(TAGGED), "allowed"); const inside = "2027-01-05T08:00:00Z";
+  for (const [name, broken] of [["released", logged("FREE_AGENT", inside)], ["signed", logged("BBID_WAIVER", inside, { transaction: "@,|1000|" })], ["traded", logged("TRADE", inside, { franchise1_gave_up: "DP_1_2,@,", franchise2: "0003", franchise2_gave_up: "FP_0003_2027_1," })], ["put on injured reserve", logged("IR", inside, { activated: "", deactivated: "@," })], ["loaded by the commissioner", logged("LOAD_ROSTERS", inside, { transaction: "|@," })], ["a kind nobody has seen", logged("SOMETHING_NEW", inside, { what: "@" })],
+    ["a line that names nobody", logged("SOMETHING_NEW", inside, { transaction: "" })], ["a line with no time", (w) => { w.mfl.truth.lastYear.unshift({ type: "IR", franchise: "0001", transaction: "1," }); }], ["a log that starts after the season ended", (w) => { w.mfl.truth.lastYear[0].timestamp = at("2027-01-20T00:00:00Z"); }]]) t.equal(await rebid({ ...TAGGED, broken }), "ask", name);
+  const tables = ["ups_extension_submissions", "ups_mym_submissions", "ups_restructure_submissions", "ups_tag_submissions"];
+  for (const table of tables) for (const season of ["2026", "2027"]) for (const when of [inside, "2027-01-05 08:00:00", "2027-01-05T01:15:00.000Z", "2027-01-05T09:05:20Z", "", "yesterday"]) t.equal(await rebid({ ...TAGGED, broken: (w, p) => changeAdd(w.db, table, season, p, when) }), "ask", `${table} ${season} ${when}`);
+  for (const when of [Number(at(inside)), null]) t.equal(await rebid({ ...TAGGED, broken: (w, p) => changeAdd(w.db, "ups_auction_contract_finalizations", "2026", p, when) }), "ask");
+  // the owners' own changes, begun and not known to be finished, or finished in between
+  const own = (requested, settled) => (w, p) => { applyMigrations(w.db, ["0174_owner_mym_runs.sql"]); changeAdd(w.db, "ups_owner_mym_runs", "2026", p, requested, { settled_at_utc: settled }); };
+  for (const [a, b, want] of [["2026-11-01T12:00:00Z", null, "ask"], ["2026-11-01T12:00:00Z", inside, "ask"], [inside, inside, "ask"], ["2026-11-01T12:00:00Z", "2026-11-01T12:00:09Z", "allowed"], ["2027-06-01T12:00:00Z", null, "allowed"]]) t.equal(await rebid({ ...TAGGED, broken: own(a, b) }), want, `${a} ${b}`);
+  // a rookie extended that morning is asked about whichever copy is there
+  for (const days of [["2027-01-05"], ["2027-01-06"]]) t.equal(await rebid({ had: ["0003", "Rookie-Draft", 1], cut: ["Vet-Ext1", 1], copy: { days }, broken: (w, p) => changeAdd(w.db, "ups_extension_submissions", "2026", p, inside) }), "ask");
+  for (const table of [...tables, "ups_auction_contract_finalizations"]) t.equal(await rebid({ ...TAGGED, broken: (w) => w.db.raw.exec(`DROP TABLE ${table}`) }), "ask", `${table} can't be read`);
+});
+test("what must still go through: changes before the season ended or after the copy, and other players' on the same morning", async () => {
+  const log = [["FREE_AGENT", "2026-10-15T17:00:00Z"], ["BBID_WAIVER", "2027-01-05T01:14:59Z", { transaction: "@,|1000|" }], ["TRADE", "2027-01-05T09:06:00Z", { franchise1_gave_up: "@,", franchise2: "0003", franchise2_gave_up: "" }], ["IR", "2027-01-05T08:00:00Z", { deactivated: "1@,", activated: "" }], ["LOCK_ALL_PLAYERS", "2027-01-05T02:00:00Z", { transaction: "" }]];
+  for (const x of [TAGGED, { had: ["0003", "Rookie-Draft", 1], cut: ["Rookie-Draft", 0], pooled: true }, { had: ["0003", "Rookie-Draft", 1], cut: ["Vet-Ext1", 1] }, { had: ["0003", "Vet-FAA", 1], cut: ["Vet-FAA", 1], season: "2026", at: Date.parse("2027-01-20T17:00:00Z") }]) {
+    for (const [type, when, said] of log) t.equal(await rebid({ ...x, broken: logged(type, when, said) }), "allowed", type);
+    for (const when of ["2026-11-02T17:00:00Z", "2026-11-02 17:00:00", "2027-01-05T01:14:59Z", "2027-01-05T09:06:00.5Z", "2027-05-20 12:00:00"]) t.equal(await rebid({ ...x, broken: (w, p) => changeAdd(w.db, "ups_extension_submissions", "2026", p, when) }), "allowed", when);
+    t.equal(await rebid({ ...x, broken: (w) => { changeAdd(w.db, "ups_extension_submissions", "2026", "88888", "2027-01-05T08:00:00Z"); changeAdd(w.db, "ups_tag_submissions", "2027", "88888", ""); } }), "allowed", "somebody else's");
+    t.equal(await rebid({ ...x, copy: { at: "2027-01-05T14:05:09Z" } }), "allowed", "made hours late, and nothing had happened to him");
+  }
+});
+test("a copy made late, or made again: it answers up to the minute it was made. One with no time on it, or made before the last game, answers nothing", async () => {
+  const noon = (w, p) => changeAdd(w.db, "ups_extension_submissions", "2026", p, "2027-01-05T12:30:00Z");
+  t.equal(await rebid({ ...TAGGED, broken: noon }), "allowed"); t.equal(await rebid({ ...TAGGED, broken: noon, copy: { at: "2027-01-05T14:05:09Z" } }), "ask"); t.equal(await rebid({ ...TAGGED, broken: noon, copy: { at: "2027-01-05T23:59:00Z" } }), "ask");
+  t.equal(await rebid({ ...TAGGED, broken: logged("TRADE", "2027-01-05T12:30:00Z", { franchise1_gave_up: "@,", franchise2: "0003", franchise2_gave_up: "" }), copy: { at: "2027-01-05T14:05:09Z" } }), "ask");
+  for (const made of [null, "not a time", "2027-01-05T00:40:00Z", "2027-01-05T01:15:00Z", "2026-12-29T09:05:00Z"]) t.equal(await rebid({ ...TAGGED, copy: { at: made } }), "ask", String(made));
+  t.equal(await rebid({ season: "2027", at: Date.parse("2027-01-05T08:00:00Z"), ...TAGGED }), "ask", "cut before the copy was made");
+});
+test("the season ends when MFL's own schedule says: a last game moved, called off or still on, or a week that can't be read, and nothing is on record", async () => {
+  const night = (w) => w.mfl.truth.lastSeason.games[15], base = { ...TAGGED, copy: { days: ["2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07"], at: "2027-01-07T09:05:00Z" } };
+  t.equal(await rebid({ ...TAGGED, copy: base.copy }), "allowed");
+  for (const [name, broken] of Object.entries({
+    "moved to Tuesday night": (w) => { night(w).kickoff = at("2027-01-06T01:15:00Z"); }, "moved to the next week": (w) => { night(w).kickoff = at("2027-01-11T01:15:00Z"); }, "no time for it": (w) => { night(w).kickoff = ""; }, "called off": (w) => { for (const x of night(w).team) x.score = ""; }, "not finished": (w) => { night(w).gameSecondsRemaining = "900"; },
+    "a game missing": (w) => { w.mfl.truth.lastSeason.games.pop(); }, "a team twice": (w) => { night(w).team[0].id = "N0"; }, "no end week": (w) => { w.mfl.truth.lastSeason.endWeek = ""; }, "another season's games": (w) => { for (const g of w.mfl.truth.lastSeason.games) g.kickoff = String(Number(g.kickoff) - 364 * 86400); },
+    "no schedule": (w) => { const keep = w.mfl.read; w.mfl.read = async (type, ...x) => { if (type === "nflSchedule") throw new Error("down"); return keep(type, ...x); }; }, "no league": (w) => { const keep = w.mfl.read; w.mfl.read = async (type, q, of) => (type === "league" && of === "2026" ? { error: { $t: "no" } } : keep(type, q, of)); },
+    "no log": (w) => { const keep = w.mfl.read; w.mfl.read = async (type, q, of) => (type === "transactions" && of === "2026" && !q.TRANS_TYPE ? { transactions: {} } : keep(type, q, of)); },
+  })) t.equal(await rebid({ ...base, broken }), "ask", name);
+  // the last week can end on a Sunday, and then Monday's copy is the one
+  const sunday = (w) => { night(w).kickoff = at("2027-01-04T01:20:00Z"); }; t.equal(await rebid({ ...TAGGED, broken: sunday, copy: { days: ["2027-01-04"], at: "2027-01-04T09:05:00Z" } }), "allowed"); t.equal(await rebid({ ...TAGGED, broken: sunday }), "ask");
+  const w = world(); t.equal(await seasonsEnd({ memo: new Map(), mfl: (season, type, q) => w.mfl.read(type, q, season) }, "2026"), Date.parse("2027-01-05T01:15:00Z"));
+});
+test("cut on the night the season ended, after the last game began: it counts as an offseason cut. An hour before, it doesn't", async () => {
+  const x = { season: "2026", had: ["0003", "Vet-FAA", 2], cut: ["Vet-FAA", 2] }; t.equal(await rebid({ ...x, at: Date.parse("2027-01-05T04:30:00Z") }), "ask"); t.equal(await rebid({ ...x, at: Date.parse("2027-01-05T00:15:00Z") }), "allowed");
+  for (const [when, want] of [["2027-01-05T04:30:00Z", "ask"], ["2027-01-05T00:15:00Z", "allowed"]]) { const w = world(), p = league(w).faa[0]; w.mfl.truth.lastYear.unshift({ type: "FREE_AGENT", timestamp: at(when), franchise: "0003", transaction: `|${p},` }); const r = await w.nominate("0003", p); t.equal(r.step === "confirmed" ? "allowed" : r.code, want === "ask" ? "own_cut_unknown" : want, "in MFL's log only"); }
+  t.equal(await rebid({ ...x, at: Date.parse("2026-11-02T17:00:00Z"), broken: (w) => { w.mfl.truth.lastSeason.endWeek = ""; } }), "ask", "nobody can say when the season ended");
+});
+test("cut again since, and only MFL's log has the second one: ask the commissioner", async () => {
+  for (const [team, when, want] of [["0003", "2027-07-20T12:00:00Z", "own_cut_unknown"], ["0003", "2027-01-15T08:01:00Z", "confirmed"], ["0007", "2027-07-20T12:00:00Z", "confirmed"]]) {
+    const w = world(), p = league(w).faa[0]; w.db.copies = copiesOf({ [p]: ["0003", "Vet-FAA", 1] }); dropAdd(w.db, "2027", "0003", p, "Tag", 1); w.mfl.truth.log.unshift({ type: "FREE_AGENT", timestamp: at(when), franchise: team, transaction: `|${p},` }); const r = await w.nominate("0003", p); t.equal(r.code || r.step, want);
+  }
 });
 test("35 players, counting everyone it leads and the one it asks for (a ruling is pending: money.js rosterIfWon)", async () => {
   const w = world("faa", { make: { kept: 33, free: 400 } }), ids = byPos(w, "faa", ["WR", "RB"]); for (const p of w.mfl.truth.rosters.values()) if (p.team === "0003") p.salary = 1000; for (const id of ids.slice(0, 4)) w.mfl.nominate("0001", id, 1000); w.go(1000);

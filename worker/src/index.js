@@ -62309,7 +62309,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           activeSeason: (league) => activeSeason(league, env),
           signedIn: () => signedInOwner({ env, url, namedSeason, activeSeason, useSeason: () => {}, tradeCaller }),
           mfl: async (season, type, params) => {   // reads of what MFL shows anyone: no stored sign-in goes with them
-            const r = await mflExportJson(season, homeLeagueId(env), type, params, { useCookie: false });
+            const r = await mflExportJson(season, homeLeagueId(env), type, params, { useCookie: false, omitLeagueParam: type === "nflSchedule" });
             if (!r.ok) throw new Error("mfl_read_failed");
             return r.data;
           },

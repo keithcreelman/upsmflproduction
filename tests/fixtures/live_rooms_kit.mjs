@@ -6,6 +6,8 @@ export const LEAGUE = "74598";
 export const TEAMS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(4, "0"));
 export const ET = (text) => Date.parse(`${text}:00-04:00`);
 export const CALENDAR_2027 = { rookie_draft_at: "2027-05-30T12:00", era_open_at: "2027-05-31T06:00", era_close_at: "2027-06-05T06:00", faa_open_at: "2027-07-31T12:00", faa_nom_deadline_at: "2027-08-09T23:59", faa_close_at: "2027-08-11T12:00", contract_deadline_at: "2027-09-05T23:59" };
+/** The league's own tables the rooms read: the expired rookies, the cuts, and every record of a contract being changed. */
+export const CONTRACT_TABLES = ["0029_tag_submissions.sql", "0034_extension_submissions.sql", "0047_restructure_submissions.sql", "0054_era_pool.sql", "0056_ups_drop_events.sql", "0074_mym_submissions.sql", "0103_auction_contract_finalizations.sql"];
 /** D1 runs a batch as one transaction with nothing else in between. The shared stand-in waits between its statements, so two batches at once would run into each other. */
 function wholeBatches(db) {
   const prepare = db.prepare;
@@ -21,7 +23,7 @@ function wholeBatches(db) {
 }
 export function database(calendar, { season = "2027", migrations = ["0185_live_rooms.sql"] } = {}) {
   const db = wholeBatches(makeD1({}));
-  applyMigrations(db, ["0054_era_pool.sql", "0056_ups_drop_events.sql", ...migrations]);
+  applyMigrations(db, [...CONTRACT_TABLES, ...migrations]);
   db.raw.exec("CREATE TABLE IF NOT EXISTS ups_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)");
   if (calendar) db.raw.prepare("INSERT INTO ups_settings VALUES ('auction_calendar', ?, 'x')").run(JSON.stringify({ season, faa: calendar }));
   return db;
@@ -34,16 +36,22 @@ export const dropAdd = (db, season, team, player, status, years) => {
   for (const c of cols) if (!(c in row)) row[c] = "x";
   db.raw.prepare(`INSERT INTO ups_drop_events (${Object.keys(row).join(",")}) VALUES (${Object.keys(row).map(() => "?").join(",")})`).run(...Object.values(row));
 };
+/** One record of a contract being changed, in one of the league's own tables. at: as that table writes a time. more: its other columns. */
+export const changeAdd = (db, table, season, player, at, more = {}) => {
+  const info = db.raw.prepare(`PRAGMA table_info(${table})`).all(), when = table === "ups_auction_contract_finalizations" ? "finalized_at_unix" : info.some((c) => c.name === "requested_at_utc") ? "requested_at_utc" : "submitted_at_utc";
+  const row = { season, league_id: LEAGUE, player_id: player, [when]: at, ...more }; for (const c of info) if (c.notnull && c.dflt_value === null && !(c.name in row) && c.name !== "id") row[c.name] = "x";
+  db.raw.prepare(`INSERT INTO ${table} (${Object.keys(row).join(",")}) VALUES (${Object.keys(row).map(() => "?").join(",")})`).run(...Object.values(row));
+};
 /**
  * The worker's own daily copies of MFL's rosters, one a day, as its nightly job stores them. contracts: player → [team, contract status, years left, that season included].
- * days: which mornings there is a copy for. The first after the 2026 season is January 5, 2027.
+ * days: which mornings there is a copy for. The first after the 2026 season is January 5, 2027. at: when each was made, or null when the bucket doesn't say.
  */
-export function copiesOf(contracts = {}, { days = ["2027-01-05"], season = "2026", teams = TEAMS, league = LEAGUE, empty = null } = {}) {
+export function copiesOf(contracts = {}, { days = ["2027-01-05"], season = "2026", teams = TEAMS, league = LEAGUE, empty = null, at = "2027-01-05T09:05:20Z" } = {}) {
   const franchise = teams.map((id, i) => ({ id, player: [{ id: String(99001 + i), status: "ROSTER", salary: "1000", contractStatus: "Vet-FAA", contractYear: "1" }] }));
   for (const [id, [team, status, years]] of Object.entries(contracts)) franchise.find((f) => f.id === team).player.push({ id, status: "ROSTER", salary: "1000", contractStatus: status, contractYear: years === null ? "" : String(years) });
   for (const f of franchise) if (f.id === empty) f.player = [];
   const asked = [], text = JSON.stringify({ version: "1.0", rosters: { franchise } });
-  return { asked, get: async (key) => { asked.push(key); return days.some((day) => key === `snapshots/${day}/rosters.json`) ? { text: async () => text, customMetadata: { season, mfl_league_id: league } } : null; } };
+  return { asked, get: async (key) => { asked.push(key); return days.some((day) => key === `snapshots/${day}/rosters.json`) ? { text: async () => text, customMetadata: { season, mfl_league_id: league }, ...(at === null ? {} : { uploaded: new Date(at) }) } : null; } };
 }
 /**
  * w: {db, now: () => ms, mfl (a made-up MFL) or read(season, type, params), season, level, send, ownPage}

@@ -7,7 +7,7 @@
 //   mfl.openAuction("faa" | "era")          which auction is running (24 or 36 hours after the lead last changed)
 //   mfl.send(request)                       {id, kind: nominate | bid | pick, team, player, amount, target}: what a room's one send would do. Honors mfl.next(...)
 //   mfl.read(type, params)                  what MFL's export would answer: transactions, draftResults, rosters, salaryAdjustments, players, league
-//                                           read(type, params, "2026"): the season before, which has only its releases (mfl.truth.lastYear)
+//                                           read(type, params, "2026"): the season before, which has its log (mfl.truth.lastYear), its end week and that week's games (mfl.truth.lastSeason)
 //   mfl.ownPage(team)                       {maximums: Map, tied, count}: what a team sees on its own auction page, with MFL's totals for it
 //   mfl.tick()                              settles every player whose time has run out
 //   mfl.next("lost", ...)                   how the next sends go, one word each (HOW below)
@@ -109,9 +109,17 @@ export function madeUpMfl({ now, league = madeUpLeague() }) {
 
   const one = (list) => (list.length === 1 ? list[0] : list);   // MFL answers a list of one as the thing itself
   const lastYear = [{ type: "FREE_AGENT", timestamp: "1760000000", franchise: "0012", transaction: "|90000," }];
+  // the season before, all played: sixteen games in its last week, the last of them on Monday night (a test may move one)
+  const first = new Date(Date.UTC(Number(season) - 1, 8, 1)), sunday = Date.UTC(Number(season) - 1, 8, 1 + ((8 - first.getUTCDay()) % 7) + 118, 18) / 1000;
+  const lastSeason = { endWeek: "17", games: Array.from({ length: 16 }, (_, i) => ({ kickoff: String(i === 15 ? sunday + 31.25 * 3600 : sunday + 3600 * (i % 4)), gameSecondsRemaining: "0", team: [{ id: `N${2 * i}`, score: "20" }, { id: `N${2 * i + 1}`, score: "17" }] })) };
   async function read(type, params = {}, of = season) {
     reads.push(type); if (down) throw new Error("no answer");
-    if (of !== season) { if (type !== "transactions" || params.TRANS_TYPE !== "FREE_AGENT") throw new Error(`the made-up MFL has no ${type} for ${of}`); return { transactions: { transaction: one(lastYear.map((t) => ({ ...t }))) } }; }
+    if (of !== season) {
+      if (type === "league") return { league: { endWeek: lastSeason.endWeek } };
+      if (type === "nflSchedule") return { nflSchedule: { week: String(params.W), matchup: params.W === lastSeason.endWeek ? structuredClone(lastSeason.games) : [] } };
+      if (type !== "transactions") throw new Error(`the made-up MFL has no ${type} for ${of}`);
+      const want = params.TRANS_TYPE ? params.TRANS_TYPE.split(",") : null, rows = lastYear.filter((t) => !want || want.includes(t.type)); return { transactions: rows.length ? { transaction: one(rows.map((t) => ({ ...t }))) } : {} };
+    }
     if (type === "transactions") {
       const want = String(params.TRANS_TYPE || "").split(","), behind = older.length ? older.shift() : 0;
       const rows = log.slice(behind).filter((t) => want.includes(t.type) && (!params.FRANCHISE || t.franchise === params.FRANCHISE)).map((t) => ({ ...t }));
@@ -136,6 +144,6 @@ export function madeUpMfl({ now, league = madeUpLeague() }) {
     /** Every record is listed twice. */ setTwice(v) { twice = v; },
     /** The next reads come from a server that is this many records behind. */ behind(...n) { older.push(...n); },
     /** Everything goes as it should again. */ steady() { how.length = older.length = 0; down = twice = false; },
-    truth: { lots, log, lastYear, slots, rosters, adjustments, players, arrivals, reads, waiting },
+    truth: { lots, log, lastYear, lastSeason, slots, rosters, adjustments, players, arrivals, reads, waiting },
   };
 }

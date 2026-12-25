@@ -18,7 +18,7 @@ import { readAuction, nominationsIn, recordKey } from "./auction.js";
 import { readDraft, whyNotEligible } from "./draft.js";
 import { mostFor } from "./money.js";
 import { NotRead, rosterMap, directory, releasedBy } from "./read_mfl.js";
-import { contractsAtSeasonsEnd, seasonOver } from "./entering.js";
+import { seasonsEnd, contractAtSeasonsEnd } from "./entering.js";
 import { reader, readFor, readTeams, teamStanding, ownPageOf } from "./board.js";
 
 export const KINDS = Object.freeze({ faa: ["bid", "nominate"], era: ["bid", "nominate"], draft: ["pick"] });
@@ -146,37 +146,39 @@ function wholeRoster(who, board, rosters, log, now) {
   if (![...rosters.values()].some((p) => p.team === who.fid)) throw new NotRead("rosters");
   for (const p of board.settled) if (p.wonBy === who.fid && now - p.wonAt < WON_LATELY && !rosters.has(p.playerId) && !log.has(p.playerId)) throw new NotRead("rosters");
 }
+const RECORDED = 120000;   // the league's record of a cut carries MFL's own time for it, to within this
 /**
  * Whether this team released a player who entered the offseason with years left on his contract. It holds whenever in the offseason the cut was made, with no reset before
  * the auction, as ruled on December 18, 2026. Canon §A2 still carries the older reset and its cut deadline. The two exceptions: an expired rookie, and an expired veteran who
  * was tagged and then cut. What counts is his contract when the season ended (entering.js), whatever it was changed to before the cut. Nothing on record is never a yes.
- * The offseason runs across two of MFL's league years, so the cuts are read from both. log: everyone this team has released since the season ended, from MFL.
+ * The offseason runs across two of MFL's league years, so the cuts are read from both. released, before: everyone this team has released, by MFL's own log of each year.
  */
-async function ownCut(d, who, player, log) {
-  const last = String(Number(who.season) - 1), over = seasonOver(last);
+async function ownCut(d, who, player, released, before) {
+  const last = String(Number(who.season) - 1);
   const rows = (await db(d).prepare("SELECT season, franchise_id, dropped_at_unix AS at, pre_drop_contract_status AS status, pre_drop_contract_year AS years FROM ups_drop_events WHERE season IN (?,?) AND league_id=? AND player_id=?").bind(who.season, last, who.league, player).all()).results;
-  const mine = rows.filter((r) => String(r.franchise_id).replace(/\D/g, "").padStart(4, "0") === who.fid && (String(r.season) === who.season || !(Number(r.at) * 1000 < over)));
-  if (!mine.length) return log.has(player) ? "own_cut_unknown" : null;
-  const copy = await contractsAtSeasonsEnd(d, who.league, last), had = copy ? copy.get(player) : null;
+  const mine = rows.filter((r) => String(r.franchise_id).replace(/\D/g, "").padStart(4, "0") === who.fid), newYear = (r) => String(r.season) === who.season;
+  if (!mine.length && !released.has(player) && !before.has(player)) return null;
+  const end = await seasonsEnd(d, last), since = (at) => end === null || !(at < end), cuts = mine.filter((r) => newYear(r) || since(Number(r.at) * 1000));
+  if (!cuts.length) return released.has(player) || (before.has(player) && since(before.get(player))) ? "own_cut_unknown" : null;
+  const found = await contractAtSeasonsEnd(d, who.league, last, player, end); if (!found || cuts.some((r) => !(Number(r.at) * 1000 > found.at))) return "own_cut_unknown";
   let pooled = null;   // whether he is one of the expired rookies nobody extended, or null when that can't be read
-  try { pooled = !!(await db(d).prepare(IN_POOL).bind(who.season, who.league, player).first()); } catch { pooled = null; }
-  const found = mine.map((r) => cutVerdict(r, { newYear: String(r.season) === who.season, read: !!copy, had, pooled }));
-  return found.includes("own_cut") ? "own_cut" : found.includes("own_cut_unknown") ? "own_cut_unknown" : null;
+  if (found.had && found.had.years === 1) try { pooled = !!(await db(d).prepare(IN_POOL).bind(who.season, who.league, player).first()); } catch { pooled = null; }
+  const says = cuts.map((r) => cutVerdict(r, { newYear: newYear(r), had: found.had, team: who.fid, pooled }));
+  if (Math.max(released.get(player) || 0, before.get(player) || 0) > Math.max(...cuts.map((r) => Number(r.at))) * 1000 + RECORDED) says.push("own_cut_unknown");   // MFL shows a later one than the league's own record does
+  return says.includes("own_cut") ? "own_cut" : says.includes("own_cut_unknown") ? "own_cut_unknown" : null;
 }
-function cutVerdict(cut, { newYear, read, had, pooled }) {
-  const ask = "own_cut_unknown", status = String(cut.status || ""), years = cut.years === null || cut.years === undefined || String(cut.years).trim() === "" || !Number.isFinite(Number(cut.years)) ? null : Number(cut.years);
-  if (had) {
-    if (!had.status || !(had.years >= 1)) return ask;
-    if (had.years > 1) return "own_cut";
-    // his contract ended with the season
-    if (!newYear || /tag/i.test(status)) return null;
-    if (years === null) return ask;
-    if (years <= 0) return null;
-    if (pooled) return "own_cut";   // signed again after his contract ended, then cut: the rulebook's older line, until the commissioner rules
-    return pooled === false && /^rookie/i.test(had.status) && /ext/i.test(status) ? null : ask;   // a rookie extended before the deadline
-  }
-  if (newYear && read && years > 0) return "own_cut";   // on nobody's roster when the season ended, so signed since: the same older line
-  return newYear && pooled && years !== null && years <= 0 ? null : ask;
+/** One cut of a player, by the contract he had when the season ended. years: how many he had left just before the cut; MFL counts the season it is in. */
+function cutVerdict(cut, { newYear, had, team, pooled }) {
+  const ask = "own_cut_unknown", status = String(cut.status || "").trim(), years = cut.years === null || cut.years === undefined || String(cut.years).trim() === "" || !Number.isFinite(Number(cut.years)) ? null : Number(cut.years);
+  if (had === null) return newYear && years > 0 ? "own_cut" : ask;   // on nobody's roster when the season ended, so signed since: the rulebook's older line, until the commissioner rules
+  if (had.team !== team || !had.status || !(had.years >= 1)) return ask;
+  if (had.years > 1) return "own_cut";
+  // his contract ended with the season
+  if (!newYear || /tag/i.test(status)) return null;
+  if (years === null) return ask;
+  if (years <= 0) return null;
+  if (pooled) return "own_cut";   // signed again after his contract ended, then cut: the same older line
+  return pooled === false && /^rookie/i.test(had.status) && /ext/i.test(status) ? null : ask;   // a rookie extended before the deadline
 }
 async function auctionRules(d, who, r, amount) {
   const fresh = await freshList(d, who, r.event); if (!fresh) return no("not_scheduled");
@@ -200,7 +202,7 @@ async function auctionRules(d, who, r, amount) {
     const sw = await switchRow(d, who.league); if (sw.blocked.includes(r.player_id)) return no("blocked");
     const last = String(Number(who.season) - 1), cuts = (season) => reader(d, season)("transactions", { TRANS_TYPE: "FREE_AGENT" }), [thisYear, lastYear] = await Promise.all([cuts(who.season), cuts(last)]);
     log = releasedBy(thisYear, who.fid);
-    const cut = await ownCut(d, who, r.player_id, new Set([...log, ...releasedBy(lastYear, who.fid, seasonOver(last))])); if (cut) return no(cut);
+    const cut = await ownCut(d, who, r.player_id, log, releasedBy(lastYear, who.fid)); if (cut) return no(cut);
   } else {   // the saved pool decides who is in the Expired Rookie Auction, for a bid as much as for a nomination
     if (!(await db(d).prepare(IN_POOL).bind(who.season, who.league, r.player_id).first())) return no("not_in_pool");
   }

@@ -3,6 +3,8 @@ import fs from "node:fs";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 import { makeWorkerEnv, makeMfl, callWorker, quiet, ADMIN_KEY, NAMES } from "./fixtures/worker_harness.mjs";
 import { applyMigrations } from "./fixtures/d1_sqlite.mjs";
+import { CONTRACT_TABLES } from "./fixtures/live_rooms_kit.mjs";
+import { madeUpMfl, madeUpLeague } from "./fixtures/made_up_mfl.mjs";
 import { WRITE_PREFIXES } from "../worker/src/write_door.js";
 import { isRosterWrite, lastPurge, _resetRosterCacheMemory } from "../worker/src/roster_cache.js";
 const { guardSql } = await import("../worker/src/rule_draft_agent.js");   // after the harness, which teaches Node to read the documents it imports
@@ -16,7 +18,7 @@ const PAGE = `<table><tr><th>Player</th><th>High Bidder ($ Left)</th><th>Current
 const TOTALS = (tied, count) => `<div>YOUR FINANCIAL STATUS Funds Spent: $100,000 Funds Allocated On High Bids: $${tied} Funds Available: $50,000 High Bidder On: ${count}</div>`;
 function world(level, { migrated = true, page = PAGE + TOTALS("21,000", 1) } = {}) {
   const env = makeWorkerEnv({ LEAGUE_ID: "74598", ...(level === undefined ? {} : { LIVE_ROOMS: level }) }), db = env.UPS_MFL_DB, mfl = makeMfl(), pages = [];
-  if (migrated) applyMigrations(db, ["0054_era_pool.sql", "0056_ups_drop_events.sql", "0185_live_rooms.sql"]);
+  if (migrated) applyMigrations(db, [...CONTRACT_TABLES, "0185_live_rooms.sql"]);
   db.raw.exec("CREATE TABLE IF NOT EXISTS ups_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)");
   db.raw.prepare("INSERT INTO ups_settings VALUES ('auction_calendar', ?, 'x')").run(JSON.stringify({ season: "2026", faa: { faa_open_at: "2026-07-25T12:00", faa_nom_deadline_at: "2026-08-03T23:59", faa_close_at: "2026-08-05T12:00", contract_deadline_at: "2026-09-06T23:59" } }));
   mfl.st.transactions = [{ type: "AUCTION_BID", timestamp: String(sec - 60), franchise: "0003", transaction: `15555|7000.00|a private note\n${NAMES["0001"]} forced bid increase` }, { type: "AUCTION_INIT", timestamp: String(sec - 600), franchise: "0003", transaction: "15555|1000.00|" }, { type: "FREE_AGENT", timestamp: String(sec - 9e6), franchise: "0002", transaction: "|13100," }];
@@ -74,10 +76,12 @@ test("a player the team released: the real worker goes by the daily copy its own
   for (const [years, status, want] of [[null, "Vet-FAA", "own_cut_unknown"], ["2", "Vet-Ext1", "own_cut"]]) {   // in this order: a copy, once read, is kept for as long as the server runs
     const w = world("actions", { page: PAGE.replace(" ($21,000)", "") + TOTALS("0", 0) }), franchise = Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1).padStart(4, "0"), player: i ? [{ id: String(20001 + i), contractStatus: "Vet-FAA", contractYear: "1" }] : [{ id: "15555", contractStatus: "Vet-FAA", contractYear: years }] })), asked = [];
     w.db.raw.prepare("INSERT INTO room_switch VALUES ('74598',1,'[]',1,'0008')").run(); w.mfl.st.positions = { 15555: "WR", 14056: "QB" }; w.mfl.st.exportBody = { rosters: { rosters: { franchise: franchise.map((x, i) => ({ id: x.id, player: i ? [] : [{ id: "14056", salary: "5000", status: "ROSTER" }] })) } } };
-    w.env.UPS_MFL_BACKUPS = { get: async (key) => { asked.push(key); return years !== null && key === "snapshots/2025-12-30/rosters.json" ? { text: async () => JSON.stringify({ rosters: { franchise } }), customMetadata: { season: "2025", mfl_league_id: "74598" } } : null; } };
+    w.env.UPS_MFL_BACKUPS = { get: async (key) => { asked.push(key); return years !== null && key === "snapshots/2025-12-30/rosters.json" ? { text: async () => JSON.stringify({ rosters: { franchise } }), customMetadata: { season: "2025", mfl_league_id: "74598" }, uploaded: new Date("2025-12-30T09:05:20Z") } : null; } };
+    w.mfl.st.league = { endWeek: "17" }; w.mfl.st.exportBody.nflSchedule = { nflSchedule: { week: "17", matchup: madeUpMfl({ now: () => NOW, league: { ...madeUpLeague(), season: "2026" } }).truth.lastSeason.games } }; w.mfl.st.transactions.push({ type: "FREE_AGENT", timestamp: "1760000000", franchise: "0012", transaction: "|90000," });
     w.db.raw.prepare("INSERT INTO ups_drop_events (season, league_id, player_id, franchise_id, dropped_at_unix, dropped_at_iso, detected_at_utc, pre_drop_contract_status, pre_drop_contract_year) VALUES ('2026','74598','15555','0001',?,'x','x',?,1)").run(sec - 5e6, status);
-    const r = await w.call("POST", "faa/requests", { as: "tok-B", body: { id: "abcdefgh-1", kind: "bid", player: "15555", amount: 9000 } }); t.equal(r.json.request.code, want); t.equal(asked[0], "snapshots/2025-12-30/rosters.json");
+    const r = await w.call("POST", "faa/requests", { as: "tok-B", body: { id: "abcdefgh-1", kind: "bid", player: "15555", amount: 9000 } }); t.equal(r.json.request.code, want); t.deepEqual(asked, ["snapshots/2025-12-30/rosters.json"]);
     t.equal(w.mfl.st.exports.filter((x) => x.params.TRANS_TYPE === "FREE_AGENT").length, 2); t.equal(w.mfl.st.imports.length, 0);
+    const plan = w.mfl.st.exports.filter((x) => x.type === "nflSchedule"); t.equal(plan.length, years === null ? 1 : 0, "read once"); for (const x of plan) { t.deepEqual([x.params.W, "L" in x.params, x.cookie], ["17", false, ""], "MFL answers this one only without a league"); }
     w.mfl.st.exportFailByYear = { 2025: { transactions: 503 } }; t.equal((await w.call("POST", "faa/requests", { as: "tok-B", body: { id: "abcdefgh-2", kind: "bid", player: "15555", amount: 9000 } })).json.request.code, "not_checked", "last year's log can't be read");
   }
 });
