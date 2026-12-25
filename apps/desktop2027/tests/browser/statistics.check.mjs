@@ -205,3 +205,14 @@ test('Statistics without the saved copy: the rest still works and each missing p
  const v=await open('Player stats');await v.page.locator('#stats-period').click();assert.equal(await v.page.locator('#stats-season').count(),0);await v.page.keyboard.press('Escape');assert.ok(await v.page.locator('.st-ledger tbody tr').count()>0);await v.page.locator('.st-right > summary').click();const [file]=await Promise.all([v.page.waitForEvent('download'),v.page.click('#stats-export')]);assert.ok(file.suggestedFilename());await v.press('Position','WR');assert.equal(await v.page.locator('.st-research tbody [data-column^="u:"]').filter({hasText:/\d/}).count(),0,'no football figures without the saved copy');await v.done();
  const t=await open('Trends');assert.equal(await t.page.getByRole('button',{name:'Opportunity',exact:true}).isDisabled(),true);await t.done();
 },null));
+test('Same weeks: two seasons side by side with the board’s figures, the shared Compare picks, and a file without the tick boxes',{skip:!tools},()=>site(async open=>{
+ const {page,main,press,row,cell,done}=await open('Player stats',{width:1280,theme:'hc'});await press('Position','WR');await page.locator('#stats-period').click();await page.locator('#stats-same').click();await page.keyboard.press('Escape');await page.locator('.st-same').waitFor();
+ const line=async name=>Promise.all(['games','points','ppg','oldGames','oldPoints','oldPpg','oldRank','change'].map(k=>cell(name,k)));
+ assert.deepEqual(await line('CeeDee Lamb'),['13','323.1','24.9','10','180.1','18.0','17','+6.8']);assert.deepEqual(await line('Drake London'),['13','232.8','17.9','9','197.8','22.0','8','−4.1']);
+ assert.deepEqual((await line('Carnell Tate')).slice(3),['0','no rows','—','—','—\nNo 2025 score to compare'],'a missing season is never a zero');assert.match(await main.innerText(),/Same scoring rules/);
+ for(const name of ['CeeDee Lamb','Drake London'])await row(name).locator('[data-pick]').check();assert.equal(await page.locator('.st-go').innerText(),'Compare (2)');
+ await page.locator('.st-same .sortbtn[data-k="change"]').click();assert.equal(await row('CeeDee Lamb').locator('[data-pick]').isChecked(),true,'sorting keeps the picks');
+ assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[]);
+ await page.locator('.st-right > summary').click();const [file]=await Promise.all([page.waitForEvent('download'),page.click('#stats-export')]),text=await readFile(await file.path(),'utf8');assert.match(text,/Player,Pos,/);assert.doesNotMatch(text,/Compare|\[object/);
+ await page.locator('.st-go').click();await page.locator('.cp-table').waitFor();assert.equal(await page.locator('.cp-table thead th').count(),2);await done();
+}));
