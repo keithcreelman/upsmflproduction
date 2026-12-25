@@ -62,6 +62,7 @@ export function outlookRows(d) {
     ...(x.buy[1] ? [['Auction spending you plan', [null, ...x.buy.slice(1).map((v) => v || null)]]] : []), [h('b', null, `Room after rookies${x.buy[1] ? ' and auction' : ''}`), [null, ...x.after.slice(1)], 'fo-total'],
     ...(x.need ? [[`${x.need} more to reach ${LIM.min} players, at ${usd(1000)} each`, [null, x.fill, null, null]]] : [])].filter(Boolean);
 }
+const OPEN_RULES = [['When a week’s salary is earned.', 'As soon as the week’s last game is over, not on Thursday.'], ['Restructuring a contract that already counts as loaded.', 'It keeps its place and doesn’t use another one.'], ['The hour a 14-day or 28-day window ends.', 'At the hour of the pickup or trade. A change of the clocks doesn’t move it.']];
 function Outlook(d) {
   const { x, book, next } = d, caps = book.plan.cap, set = (y, v) => d.change(() => book.edit((_, p) => { if (v === CAP) delete p.cap[y]; else p.cap[y] = v; })), booked = x.booked[1];
   return [H('Three-season outlook'), seasonTable(d, 'Your cap for four seasons, with this plan', outlookRows(d)), h('p', { class: 'muted' }, `A team must reach ${moneyExact(LIM.floor)} by the end of the auction or the contract deadline, whichever is later.`),
@@ -71,7 +72,8 @@ function Outlook(d) {
     h('details', { class: 'fo-how' }, h('summary', null, 'What these numbers leave out'), h('p', null, `For ${next + 1} and ${next + 2}, only contracts signed today, this plan and your ${next} rookies are counted. Nobody has set a cap limit for those seasons.`),
       h('p', null, `Not counted, because nobody knows them yet: cuts still to come this season, salary traded after the season, and ${next + 1} draft picks.`),
       h('p', null, `Penalties are exact until the auction. Then each team’s total is rounded to the nearest ${usd(1000)}.${known(booked) && booked ? ` Today yours would round to ${usd(Math.floor((booked + 500) / 1000) * 1000)}.` : ''}`),
-      h('p', null, 'There is no cap limit between the end of the season and the Free Agent Auction. The limit applies again when the auction starts.'))];
+      h('p', null, 'There is no cap limit between the end of the season and the Free Agent Auction. The limit applies again when the auction starts.')),
+    h('details', { class: 'fo-how', id: 'fo-open-rules' }, h('summary', null, 'Open rules this plan reads one way'), h('p', null, 'The rules don’t settle these. This is how they are counted here.'), h('ul', null, OPEN_RULES.map(([what, how]) => h('li', null, h('b', null, what), ` ${how}`))), h('p', { class: 'muted' }, 'Any other open rule is named beside the move it touches.'))];
 }
 
 // ---------- limits and roster ----------

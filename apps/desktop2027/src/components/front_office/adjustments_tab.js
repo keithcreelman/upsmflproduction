@@ -24,9 +24,9 @@ export function adjustmentWords(item) {
   if (item.category === 'FA Auction Fine') return item.detail ? `${NTH[item.detail.nth] ?? `${item.detail.nth}th`} missed nomination · ${dayLabel(item.detail.date)}` : 'Missed nomination';
   return item.category === 'Rounding' ? 'Cut penalties rounded to the nearest thousand' : 'No category recorded';
 }
-const sum = (list) => list.reduce((a, r) => a + r.amount, 0), 
-  /** The live list when there is one; otherwise the list saved with this build, and only while its total is still MFL's. */
-  listedFor = (snapshot, id, total) => { if (snapshot.adjustments) return snapshot.adjustments.teams?.find((t) => t.franchiseId === id) ?? null; const kept = savedList(SAVED_ADJUSTMENTS, snapshot.season, id, total); return kept?.agrees ? kept : null; };
+const sum = (list) => list.reduce((a, r) => a + r.amount, 0);
+/** The live list when there is one; otherwise the list saved with this build, and only while its total is still MFL's. */
+export const listedFor = (snapshot, id, total) => { if (snapshot.adjustments) return snapshot.adjustments.teams?.find((t) => t.franchiseId === id) ?? null; const kept = savedList(SAVED_ADJUSTMENTS, snapshot.season, id, total); return kept?.agrees ? kept : null; };
 /** "Had $7,000, 1 year left." from the league's record of the cut; null when that isn't on record. */
 const hadWords = (w) => (w?.salary != null ? `Had ${usd(w.salary)}${w.left ? `, ${plural(w.left, 'year')} left` : ''}${w.total != null && w.total !== w.salary ? `, ${usd(w.total)} in all` : ''}.` : null);
 const TILES = { 'Cut Penalty': 'Cut penalties', 'FA Auction Fine': 'Auction fines' };
