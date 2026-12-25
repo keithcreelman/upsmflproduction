@@ -1,0 +1,124 @@
+// Draft Night in a real browser: every screen at every size, what's on the TV and what isn't, the commissioner's side, rehearsals, and a viewer who can't
+// see, can't use a mouse or doesn't want motion. The sign-ins and the league are made up (sim_league.mjs); the draft is the saved 2026 one. Nothing is sent.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { loadTools, runAxe } from './harness.mjs';
+import { simLeague, simSite } from './sim_league.mjs';
+import { APP } from '../lib/files.mjs';
+import { readPinnedProjection } from '../../scripts/lib/hosted_snapshot.mjs';
+const tools = loadTools(), SHOTS = process.env.UPS_DRAFT_NIGHT_SHOTS, CM = 'commish/value==', OWNER = 'owner/value==';
+const SIZES = [[1920, 1080], [1280, 720], [1440, 900], [3840, 2160], [375, 812], [320, 640]];
+
+async function site(steps, { reducedMotion = 'no-preference' } = {}) {
+  const L = simLeague(), who = (franchise_id, is_commish) => ({ ok: true, configured: true, franchise_id, franchise_name: 'x', is_commish }), asked = [], errors = []; let browser; L.off = true;
+  L.snapshot.draft = { ...L.snapshot.draft, history: readPinnedProjection(APP).draft.history }; L.people = { [CM]: who('0008', true), [OWNER]: who('0002', false) };
+  const server = simSite(L); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + server.address().port;
+  try {
+    browser = await tools.pw.chromium.launch(); const contexts = new Map();
+    const open = async (route, { width = 1920, height = 1080, signIn = '', colorScheme = 'dark', shared = null } = {}) => {
+      const context = shared ?? await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion }), page = await context.newPage(); page.setDefaultTimeout(8000); await page.setViewportSize({ width, height });
+      page.on('pageerror', (e) => errors.push(route + ': ' + e.message)); page.on('request', (r) => asked.push([r.method(), new URL(r.url()).origin === base ? new URL(r.url()).pathname : r.url()])); await page.clock.install({ time: L.now });
+      const D = { page, context, stage: page.locator('.dn-show.is-tv'), h1: () => page.locator('#ups-h1').innerText(), run: async (ms) => { await page.clock.runFor(ms); await page.evaluate(() => document.fonts.ready); }, phase: () => page.evaluate(() => { const s = document.querySelector('.is-tv .dn-stage'); return s && [s.dataset.phase, s.dataset.part].filter(Boolean).join(' '); }),
+        to: async (r) => { await page.evaluate((x) => { location.hash = '#/' + x; }, r); await page.clock.runFor(300); }, text: () => page.evaluate(() => (document.querySelector('.dn-show.is-tv') ?? document.querySelector('main')).innerText), said: () => page.evaluate(() => window.__upsAnnouncements.map((a) => a.text)),
+        settleMotion: () => page.evaluate(() => document.getAnimations().forEach((a) => a.finish())), shot: async (name) => { if (!SHOTS) return; await D.settleMotion(); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); } };
+      if (signIn) { await page.goto(base + '/#MFL_USER_ID=' + encodeURIComponent(signIn)); await page.waitForFunction(() => window.__upsReady); await page.clock.runFor(400); await D.to(route); } else { await page.goto(base + '/#/' + route); await page.waitForFunction(() => window.__upsReady); await page.clock.runFor(300); }
+      contexts.set(context, true); return D;
+    };
+    await steps({ L, open, asked });
+    assert.deepEqual(errors, []); assert.deepEqual(L.posts, [], 'nothing reached the league'); assert.deepEqual(asked.filter(([m, p]) => m !== 'GET' || /^https?:|\/admin|\/commish/.test(p)), [], 'no send, and no other site');
+  } finally { await browser?.close(); await new Promise((r) => server.close(r)); }
+}
+/** Nothing runs off the picture, nothing covers anything else, and no text is too small to read. */
+const fit = (page) => page.evaluate(() => {
+  const s = document.querySelector('.is-tv .dn-stage'), box = (q) => [...s.querySelectorAll(q)].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()), phone = innerWidth <= 760, out = [], unit = Math.min(innerWidth / 1920, innerHeight / 1080);
+  if (document.documentElement.scrollWidth > innerWidth) out.push('the page scrolls sideways');
+  for (const e of s.querySelectorAll('.dn-body *, .dn-top *, .dn-notes *, .dn-strip *')) { const r = e.getBoundingClientRect(); if (r.width && !e.closest('.dn-sting') && (r.right > innerWidth + 1 || r.left < -1)) out.push('off the side: ' + e.className + ' ' + e.textContent.slice(0, 30)); if (e.childElementCount === 0 && e.textContent.trim() && parseFloat(getComputedStyle(e).fontSize) < (phone ? 11 : unit * 14.9)) out.push('too small: ' + e.textContent.slice(0, 30)); }
+  for (const e of s.querySelectorAll('.dn-strip span, .dn-strip em, .dn-top *, .dn-l3 *')) if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') out.push('cut off: ' + e.textContent.slice(0, 40));
+  if (!phone) {
+    const floor = Math.min(...[...box('.dn-strip'), ...box('.dn-tick'), ...box('.dn-l3')].map((r) => r.top)), main = [...box('.dn-main'), ...box('.dn-side'), ...box('.dn-cen'), ...box('.dn-fcard'), ...box('.dn-full')];
+    for (const r of main) if (r.bottom > floor + 1) out.push('covers the bottom bars by ' + Math.round((r.bottom - floor) / unit)); for (const r of box('.dn-notes p')) if (r.bottom > floor + 1 || main.some((m) => m.bottom > r.top && m.right > r.left && m.left < r.right)) out.push('a notice covers something');
+    const [m] = box('.dn-main'), [d] = box('.dn-side'); if (m && d && m.right > d.left) out.push('the two columns overlap');
+  }
+  return [...new Set(out)];
+});
+const REAL = [['clock', 'draft-night/watch/1-09/181', 0], ['settled', 'draft-night/watch/1-09/450', 29000], ['player', 'draft-night/watch/1-09/450', 5000], ['facts', 'draft-night/watch/1-09/450', 10000], ['before', 'draft-night/watch', 0], ['recap', 'draft-night/watch/1-12/1440', 47500], ['report', 'draft-night/watch/end', 0], ['franchise', 'draft-night/watch/end', 37000]];
+
+for (const [width, height] of SIZES) test(`every screen fits and reads at ${width} by ${height}`, { skip: !tools }, () => site(async ({ open }) => {
+  const bad = [];
+  for (const [name, route, ms] of REAL) {
+    const D = await open(route, { width, height }); if (ms) await D.run(ms); await D.settleMotion(); bad.push(...(await fit(D.page)).map((x) => name + ': ' + x));
+    if (SHOTS) { await D.shot(`${name}_${width}`); if (width < 800) await D.page.locator('.dn-stage').first().evaluate((s) => { s.scrollTop = s.clientHeight * 0.8; }).then(() => D.shot(`${name}_${width}_lower`)); }
+    if (width < 800) assert.ok(await D.page.locator('.dn-trk').evaluate((e) => { e.closest('.dn-stage').scrollTop = 1e5; return e.getBoundingClientRect().top >= 0; }), 'who is up stays in view');
+    await D.page.close();
+  }
+  assert.deepEqual(bad, []);
+}));
+
+test('the longest names in the draft still fit', { skip: !tools }, () => site(async ({ open }) => {
+  const bad = [], D = await open('draft-night/watch/6-01', {});
+  for (const at of ['6-01', '5-05', '2-06', '1-11', '3-12', '5-03']) { await D.to('draft-night/watch/' + at); await D.page.keyboard.press('ArrowRight'); for (const ms of [2500, 3000, 22000]) { await D.run(ms); await D.settleMotion(); bad.push(...(await fit(D.page)).map((x) => at + ' ' + x)); } if (at === '6-01') await D.shot('long_name'); }
+  assert.deepEqual(bad, []);
+}));
+
+test('the pick on air, step by step; the ticker keeps the name until the show has said it; who is up never waits', { skip: !tools }, () => site(async ({ open }) => {
+  const D = await open('draft-night/watch/1-09/450'), tick = () => D.page.locator('.dn-tick').innerText(); assert.equal(await D.h1(), 'DRAFT NIGHT2026 ROOKIE DRAFT'); assert.match(await D.text(), /REPLAY/);
+  await D.run(1000); assert.equal(await D.phase(), 'pick sting'); assert.doesNotMatch(await tick(), /Cooper/); assert.match(await D.page.locator('.dn-strip .is-now').innerText(), /Blake Bombers[\s\S]*On the clock/); await D.shot('sting_1920');
+  await D.run(1750); assert.equal(await D.phase(), 'pick franchise'); await D.shot('card_1920'); await D.run(1500); assert.equal(await D.phase(), 'pick player'); assert.match(await tick(), /1\.09\s*Real Deal Creel · Omar Cooper Jr\. WR/);
+  await D.run(3000); assert.equal(await D.phase(), 'pick facts'); await D.run(19000); assert.equal(await D.phase(), 'pick settle'); assert.match(await D.text(), /OFFICIAL · CONFIRMED BY MFL · 7:19 PM[\s\S]*New York Jets[\s\S]*Indiana/); assert.match(await D.page.locator('.dn-l3').innerText(), /\$7,000 × 3 years/); await D.run(20000); assert.equal(await D.phase(), 'board'); assert.match(await D.page.locator('.dn-fn').innerText(), /Blake Bombers/);
+  const said = await D.said(); assert.ok(said.some((t) => /^Replay\. 1\.09: Real Deal Creel select Omar Cooper Jr\., WR, New York Jets\. Blake Bombers on the clock at 1\.10\.$/.test(t)), said.join(' | ')); assert.equal(said.filter((t) => /1\.09:/.test(t)).length, 1);
+}));
+
+test('keyboard and screen reader: space, arrows, Tab, a visible ring, and no commissioner control on the TV', { skip: !tools }, () => site(async ({ open }) => {
+  const D = await open('draft-night/watch/1-09/1'), P = D.page, tool = (n) => P.locator('.dn-tools').getByText(n, { exact: true }); assert.equal(await P.locator('.dn-tools').evaluate((e) => getComputedStyle(e).opacity), '0', 'out of the way');
+  for (const id of ['#ups-header', '#ups-ribbon', '#ups-footer']) assert.equal(await P.locator(id).isVisible(), false); assert.doesNotMatch(await D.text(), /\bTake\b|Skip segment|Mute|Manual|Return to board/);
+  await P.keyboard.press(' '); assert.equal(await tool('Play').count(), 1); const clock = await P.locator('.dn-clk').textContent(); await D.run(5000); assert.equal(await P.locator('.dn-clk').textContent(), clock); await P.keyboard.press(' '); await D.run(3000); assert.notEqual(await P.locator('.dn-clk').textContent(), clock);
+  await P.keyboard.press('ArrowRight'); await D.run(500); assert.match(await D.phase(), /^pick/); assert.match(await P.locator('.dn-trk').innerText(), /PICK 9/); await P.keyboard.press('ArrowLeft'); await D.run(500); assert.match(await P.locator('.dn-trk').innerText(), /PICK 8/);
+  await P.locator('#ups-h1').focus(); await P.keyboard.press('Tab'); assert.equal(await P.evaluate(() => document.activeElement.textContent), 'Back a pick'); await D.run(400); await D.settleMotion(); const ring = await P.evaluate(() => { const s = getComputedStyle(document.activeElement); return [s.outlineStyle, parseFloat(s.outlineWidth) >= 2, getComputedStyle(document.querySelector('.dn-tools')).opacity]; }); assert.deepEqual(ring, ['solid', true, '1']);
+  await tool('Leave').click(); await D.run(300); assert.equal(await D.h1(), 'Draft Night'); assert.equal(await P.locator('#ups-header').isVisible(), true); assert.equal(await P.locator('.dn-show.is-tv').count(), 0);
+}));
+
+test('less motion: nothing on the show moves', { skip: !tools }, () => site(async ({ open }) => {
+  const D = await open('draft-night/watch/1-09/450'); await D.page.evaluate(() => { window.__moves = 0; new MutationObserver(() => { window.__moves += document.getAnimations().filter((a) => a.effect.getComputedTiming().activeDuration > 1).length; }).observe(document.querySelector('.dn-stage'), { subtree: true, childList: true }); });
+  for (const ms of [1000, 1500, 1500, 3000, 19000]) { await D.run(ms); await D.page.evaluate(() => new Promise((r) => queueMicrotask(r))); } assert.equal(await D.page.evaluate(() => window.__moves), 0); assert.equal(await D.phase(), 'pick settle');
+}, { reducedMotion: 'reduce' }));
+
+test('the commissioner’s pages are closed to everyone else, by address too, and close with the sign-in', { skip: !tools }, () => site(async ({ open }) => {
+  for (const signIn of ['', OWNER]) { const D = await open('draft-night', { signIn, width: 1440, height: 900 }); assert.doesNotMatch(await D.text(), /Controls|Rehearsal|Viewer link/); for (const r of ['controls', 'rehearsal', 'viewer-link', 'watch/fast', 'watch/connection']) { await D.to('draft-night/' + r); assert.match(await D.text(), /This page isn’t open to you/, r); assert.equal(await D.page.locator('.dn-mons, .dn-btns, .dn-scn, .dn-stage').count(), 0, r); } }
+  const C = await open('draft-night/watch/fast', { signIn: CM }); assert.match(await C.text(), /Nothing here reaches MFL/); await C.page.evaluate(() => { location.hash = '#/draft-night/controls'; }); await C.run(400); assert.equal(await C.page.locator('.dn-mons .is-monitor').count(), 2);
+  await C.page.locator('.ush-acct').click(); await C.page.locator('.upn, [role=menu]').getByText(/^Signed in/).first().click(); await C.page.locator('.udlg').getByRole('button', { name: 'Sign out' }).click(); await C.run(400); assert.match(await C.text(), /This page isn’t open to you/); assert.equal(await C.page.locator('.dn-mons').count(), 0);
+}));
+
+test('the controls run the TV in the other window, and say so when there isn’t one', { skip: !tools }, () => site(async ({ open }) => {
+  const C = await open('draft-night/controls', { signIn: CM, width: 1440, height: 1100 }), press = async (n) => { await C.page.getByRole('button', { name: n, exact: true }).click(); await C.run(300); }, air = () => C.page.locator('.dn-mons figcaption').first().innerText();
+  assert.match(await C.text(), /No TV window is open/); const ticks = () => C.page.locator('.dn-check input').evaluateAll((l) => l.map((i) => i.checked)); assert.deepEqual(await ticks(), [true, true, true, true, true, true, false], 'the boxes show what is on'); await press('Next pick'); assert.match(await air(), /1\.01 · The pick is in/); await C.shot('controls_1440'); await press('Skip segment'); assert.match(await air(), /On the clock/); await press('Replay last'); assert.match(await air(), /1\.01/); await press('Pause presentation'); assert.match(await air(), /Paused/); await press('Resume presentation'); await press('Return to board');
+  const T = await open('draft-night/watch/1-09/1', { shared: C.context }), both = async (ms = 700) => { await T.run(ms); await C.run(ms); await T.run(300); await C.run(300); }; await both(); assert.match(await C.text(), /The TV window is open/);
+  await press('Next pick'); await both(); assert.match(await T.phase(), /^pick/); await press('Pause presentation'); await both(); assert.match(await T.text(), /THE SHOW IS PAUSED[\s\S]*on the clock at 1\.10\. The draft goes on/); await T.shot('paused_1920'); await press('Resume presentation');
+  await press('Manual'); await both(); const was = await T.phase(); await T.run(30000); assert.equal(await T.phase(), was, 'manual holds'); await C.run(300); await T.run(600); await C.run(300); await press('Take'); await both(); assert.notEqual(await T.phase(), was);
+  await press('Automatic'); await both(); await press('Correction: 1.09 under review'); await both(); assert.match(await T.text(), /1\.09 is under review by the commissioner/); assert.doesNotMatch(await T.page.locator('.dn-tick').innerText(), /1\.09/);
+  await C.page.getByLabel(/^UPS Center feature/).check(); await both(); await C.page.getByLabel(/^Pick trades/).uncheck(); await both(1500); assert.deepEqual(await ticks(), [true, true, false, true, true, true, true]);
+}));
+
+test('a rehearsal can’t be taken for the real thing, and shows each problem the way it should look', { skip: !tools }, () => site(async ({ open }) => {
+  const list = await open('draft-night/rehearsal', { signIn: CM, width: 1440, height: 1100 }); await list.shot('rehearsal_list_1440'); assert.match(await list.text(), /Proposed/); const D = await open('draft-night/watch/connection', { signIn: CM }), P = D.page, look = async (what, ms, re, not) => { await D.to('draft-night/watch/' + what); await D.run(ms); await D.settleMotion(); const t = await D.text(); assert.match(t, re, what); if (not) assert.doesNotMatch(t, not, what); assert.match(t, /REHEARSAL\s*Nothing here reaches MFL, Discord or the league/, what); assert.doesNotMatch(t, /\bREPLAY\b|OFFICIAL (PICKS|REPORT|·)|CONFIRMED BY MFL ·/i, what); await D.shot('rehearse_' + what + '_1920'); assert.deepEqual(await fit(P), [], what); };
+  await look('connection', 62000, /Connection to MFL lost\. Last checked at/); const lime = await P.locator('.dn-band').evaluate((e) => getComputedStyle(e).backgroundColor); assert.notEqual(lime, 'rgb(198, 255, 0)');
+  await look('unconfirmed', 10000, /A pick at 1\.09 is waiting for MFL to confirm it/, /Cooper/); await look('round6', 66000, /under review and isn’t shown as official\. Round 6 is for defensive players, kickers and punters/, /Practice Player/); await look('duplicate', 66000, /already selected at 1\.09/);
+  await look('contract', 34000, /Not confirmed[\s\S]*The pick stands/); await look('undo', 42000, /CORRECTION[\s\S]*isn’t official any more/); await look('fast', 20000, /The picks are in|more picks? in/i); await look('traded', 12000, /ON THE CLOCK[\s\S]*Gride/); await look('finish', 230000, /REHEARSAL/);
+}));
+
+test('the viewer link is plainly not available, and asks for nothing', { skip: !tools }, () => site(async ({ open, asked }) => {
+  const D = await open('draft-night/viewer-link', { signIn: CM, width: 1440, height: 900 }), n = asked.length; assert.match(await D.text(), /The viewer link isn’t available yet/); for (const b of ['Create the link', 'Copy link', 'Revoke now']) assert.equal(await D.page.getByRole('button', { name: b }).isDisabled(), true); assert.equal(await D.page.locator('main input').count(), 0); assert.equal(asked.length, n); await D.shot('viewer_link_1440');
+}));
+
+test('starting a replay, and every franchise’s recap', { skip: !tools }, () => site(async ({ open }) => {
+  const D = await open('draft-night', { width: 375, height: 812, colorScheme: 'light' }), P = D.page; assert.match(await D.text(), /No draft is running/); await D.shot('start_375'); await P.getByRole('button', { name: 'Real time' }).click(); assert.equal(await P.getByRole('button', { name: 'Real time' }).getAttribute('aria-pressed'), 'true'); assert.equal(await P.evaluate(() => document.activeElement.textContent), 'Real time');
+  await P.getByLabel('Start at').selectOption('1-09'); await P.getByRole('link', { name: /^Watch the 2026 replay/ }).click(); await P.locator('.dn-clk').waitFor(); await D.run(10000); assert.equal(await P.locator('.dn-clk').textContent(), '0:10'); await D.to('draft-night/recaps/0008'); assert.match(await D.text(), /Real Deal Creel[\s\S]*Omar Cooper Jr\. WR/); assert.deepEqual(await P.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className)), []); await D.shot('recap_375');
+  await P.getByRole('combobox', { name: 'Franchise' }).selectOption('0009'); await D.run(300); assert.match(await D.text(), /C-Town Chivalry[\s\S]*Caleb Downs/);
+}));
+
+test('no accessibility problem on any screen, in either theme', { skip: !tools }, () => site(async ({ open }) => {
+  const bad = []; for (const colorScheme of ['dark', 'light']) for (const [name, route, ms] of [...REAL, ['start', 'draft-night', 0], ['recaps', 'draft-night/recaps', 0], ['controls', 'draft-night/controls', 0], ['rehearsal', 'draft-night/rehearsal', 0], ['link', 'draft-night/viewer-link', 0], ['lost', 'draft-night/watch/connection', 62000], ['contract', 'draft-night/watch/contract', 34000]]) {
+    const D = await open(route, { signIn: CM, colorScheme }); if (ms) await D.run(ms); await D.settleMotion(); bad.push(...(await runAxe(D.page, tools.axe ?? tools.axeSource)).map((v) => `${colorScheme} ${name} ${v.id}: ${v.nodes[0]}`)); await D.page.close();
+  }
+  assert.deepEqual(bad, []);
+}));
