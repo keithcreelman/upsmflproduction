@@ -4,7 +4,7 @@ const DAY = 86400;
 /** Completed blind bids and first-come adds, newest first: one row a move. */
 export const marketResults = (transactions) => (transactions?.rows ?? []).filter((r) => (r.kind === 'blindBid' || r.kind === 'freeAgent') && r.added.length);
 /** Blind-bid runs, newest first: [{ at, won }]. */
-export function runsOf(rows) { const by = new Map(); for (const r of rows) if (r.kind === 'blindBid') by.set(r.at, (by.get(r.at) ?? 0) + 1); return [...by].map(([at, won]) => ({ at, won })).sort((a, b) => b.at - a.at); }
+export function runsOf(rows) { const wins = rows.filter((r) => r.kind === 'blindBid'); return [...new Set(wins.map((r) => r.at))].map((at) => ({ at, won: wins.filter((r) => r.at === at).length })).sort((a, b) => b.at - a.at); }
 /**
  * What the league has on record for one drop: { state: 'none' } nobody was dropped · { state: 'charged', amount, season } · { state: 'unpriced', season } · { state: 'unknown' }.
  * charges: this team's own next-season list (kit read nextSeason), or null when it can't be read. Only an entry for this player from about the same day counts,
