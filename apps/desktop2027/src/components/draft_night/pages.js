@@ -13,10 +13,11 @@ import { createLink, PACES } from './player.js';
 import { createStage, FranchiseRecap } from './stage.js';
 import { openNight, momentOf, REPLAY, IDS, YEAR } from './night.js';
 import { SCENARIOS, PROPOSED } from './rehearsal.js';
-import { SLOTS } from './show_model.js';
+import { SLOTS, lengthOf } from './show_model.js';
 
 export const AREA = 'draft-night';
-const TICK = 250, SAVED = 'draftnight.viewer', FRESH = 3000;
+const LENGTHS = [['standard', `Standard, up to ${lengthOf('standard') / 1000} seconds`], ['compact', `Compact, ${lengthOf('compact') / 1000} seconds`]];
+const TICK = 100, SAVED = 'draftnight.viewer', FRESH = 3000;
 const isId = (v) => SCENARIOS.some((s) => s.id === v);
 /** Runs fn while node is on the page. A page is drawn before it's put in place, so it gets one free turn. */
 function whileOn(node, fn) { let last = performance.now(), seen = false; const id = setInterval(() => { if (!node.isConnected) { if (seen) clearInterval(id); seen = true; return; } seen = true; const now = performance.now(); fn(now - last); last = now; }, TICK); return () => clearInterval(id); }
@@ -76,7 +77,7 @@ export function StartPage({ redraw }) {
   const go = h('a', { class: 'ubtn pri', href: watchHref() }, 'Watch the ' + YEAR + ' replay'), save = (more) => store.set(SAVED, { ...viewer(), ...more });
   return Page(head('The rookie draft as a show, for the TV in the room or your phone'), tabs('Start'),
     StatePanel({ kind: 'empty', title: 'No draft is running', body: 'You can watch the ' + YEAR + ' draft the way it would look on the night. It’s a replay, and says so the whole time.' }),
-    section('Watch the replay', h('div', { class: 'dn-page-row' }, start, go), choice('Between picks', 'dn-pace', PACES.map(([id, t]) => [id, t]), v.pace, (x) => { save({ pace: x }); redraw(); }), choice('Each announcement', 'dn-pkg', [['standard', 'Standard, up to 45 seconds'], ['compact', 'Compact, 25 seconds']], v.pkg, (x) => { save({ pkg: x }); redraw(); })),
+    section('Watch the replay', h('div', { class: 'dn-page-row' }, start, go), choice('Between picks', 'dn-pace', PACES.map(([id, t]) => [id, t]), v.pace, (x) => { save({ pace: x }); redraw(); }), choice('Each announcement', 'dn-pkg', LENGTHS, v.pkg, (x) => { save({ pkg: x }); redraw(); })),
     section('While you watch', h('dl', { class: 'ukv' }, [['Space', 'Pause or play your copy'], ['Right arrow', 'Next pick'], ['Left arrow', 'Back a pick'], ['F', 'Full screen']].flatMap(([k, t]) => [h('dt', null, k), h('dd', null, t)])), Note('Move the pointer or press Tab to see the same choices as buttons. There is no sound.')));
 }
 
@@ -126,7 +127,7 @@ export function ControlsPage() {
     const key = JSON.stringify([facts, st.mode, st.pkg, st.slots, st.muted]); if (key === drawn) return; drawn = key;
     sync.replaceChildren(...facts.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]));
     const at = document.activeElement?.dataset?.fk, had = options.contains(document.activeElement);
-    options.replaceChildren(section('Presentation', choice('Mode', 'dn-mode', [['auto', 'Automatic'], ['manual', 'Manual']], st.mode, (x) => say('mode', x)), choice('Package', 'dn-cpkg', [['standard', 'Standard, up to 45 seconds'], ['compact', 'Compact, 25 seconds']], st.pkg, (x) => say('package', x)), Note(st.mode === 'manual' ? 'Nothing on the TV moves until you press Take. Who is on the clock still updates by itself.' : 'A new pick always cuts in. The show never holds up the draft.')),
+    options.replaceChildren(section('Presentation', choice('Mode', 'dn-mode', [['auto', 'Automatic'], ['manual', 'Manual']], st.mode, (x) => say('mode', x)), choice('Package', 'dn-cpkg', LENGTHS, st.pkg, (x) => say('package', x)), Note(st.mode === 'manual' ? 'Nothing on the TV moves until you press Take. Who is on the clock still updates by itself.' : 'A new pick always cuts in. The show never holds up the draft.')),
       section('Between picks', SLOTS.map(([id, label]) => h('label', { class: 'dn-check' }, (() => { const i = h('input', { type: 'checkbox', 'data-fk': 'dn-slot:' + id, on: { change: () => say('slot', { id, on: i.checked }) } }); i.checked = st.slots[id]; return i; })(), h('span', null, label, id === 'feature' ? h('small', { class: 'muted' }, ' Labeled Editorial') : !night.facts.has(id, night.view, night.feature) ? h('small', { class: 'muted' }, ' Nothing to show right now, so it’s skipped') : null)))));
     if (had && at) options.querySelector(`[data-fk="${CSS.escape(at)}"]`)?.focus();
   }

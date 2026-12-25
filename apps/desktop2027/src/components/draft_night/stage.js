@@ -14,9 +14,12 @@ export const codeOf = (name) => Identity({ franchise: { id: null, name } }).text
 function mark(id, name) {
   const root = document.documentElement, lend = !root.classList.contains('ups-theme-dark') && !root.classList.contains('ups-theme-hc');
   if (lend) root.classList.add('ups-theme-dark');
-  try { return Identity({ franchise: { id, name }, slot: 'eventBroadcast' }); } finally { if (lend) root.classList.remove('ups-theme-dark'); }
+  try { const m = Identity({ franchise: { id, name }, slot: 'eventBroadcast' }), img = m.querySelector('img'); if (img) img.decoding = 'sync'; return m; } finally { if (lend) root.classList.remove('ups-theme-dark'); }
 }
 const Mono = (id, name, cls = '') => h('div', { class: 'dn-mono ' + cls }, mark(id, name));
+/** The franchise's own moment: its artwork as large as the screen allows, in the artwork's own colors, and its name. The same frame for all twelve. */
+const Moment = (p) => h('section', { class: 'dn-fr', 'aria-label': 'The franchise' }, h('div', { class: 'dn-fr-band', 'aria-hidden': 'true' }), h('div', { class: 'dn-fr-art' }, Mono(p.team, p.name, 'is-fr')),
+  h('div', { class: 'dn-fr-t' }, h('div', { class: 'dn-k' }, `With pick ${Number(p.label.slice(2))} in Round ${p.label[0]}`), h('div', { class: 'dn-h' }, p.name), h('div', { class: 'dn-fr-s' }, 'select')));
 const Label = (text, grey) => h('span', { class: 'dn-lbl' + (grey ? ' is-grey' : '') }, text);
 const Row = (a, b, c, small, right) => h('div', { class: 'dn-r' }, h('span', { class: 'dn-r-k' }, a), h('span', { class: 'dn-r-b' }, b, small ? h('small', null, small) : null), h('span', { class: 'dn-r-e' }, c, right ? h('small', null, right) : null));
 const nfl = (p) => p.nflName ?? NA;
@@ -133,6 +136,7 @@ export function createStage({ ids, monitor = false, tools = null } = {}) {
   const title = h(monitor ? 'div' : 'h1', { class: 'dn-dn', id: monitor ? null : 'ups-h1', tabindex: monitor ? null : '-1' }, 'Draft Night', year), band = h('div', { class: 'dn-band', hidden: true }, h('b', null, 'Rehearsal'), 'Nothing here reaches MFL, Discord or the league');
   const stage = h('div', { class: 'dn-stage' }, band, h('header', { class: 'dn-top' }, h('span', { class: 'dn-ups', 'aria-hidden': 'true' }, 'UPS'), title, tools, track, bug), note, body, foot), node = h('div', { class: 'dn-show' + (monitor ? ' is-monitor' : ' is-tv'), id: monitor ? null : uid('dn') , inert: monitor }, stage);
   let was = '', wasPick = '', noted = '';
+  const ready = new Map();   // artwork for whoever is up soon, loaded before it's needed
   function draw(player, state = player.show.state(player.now)) {
     const { facts: f, view: v } = player, hc = document.documentElement.classList.contains('ups-theme-hc');
     for (const [c, on] of [['ups-theme-hc', hc], ['ups-theme-dark', !hc], ['is-rehearsal', v.kind === 'rehearsal']]) node.classList.toggle(c, on);
@@ -140,6 +144,7 @@ export function createStage({ ids, monitor = false, tools = null } = {}) {
     if (v.clockFrom !== null && v.current) clock.textContent = clockText((v.lost ? v.readAt : v.at) - v.clockFrom); else clock.textContent = '–:––';
     const { seconds, waiting, muted, ...rest } = state, key = JSON.stringify([rest, v.official.length, v.official.at(-1)?.playerId, v.current?.label, v.current?.holder, v.lost, v.checking, v.waiting, [...v.held], v.contracts, v.done, v.open, v.next[0]?.label]);
     if (key === was) return node;
+    if (!monitor) for (const s of [v.current, ...v.next.slice(0, 3)]) if (s && !ready.has(s.holder)) ready.set(s.holder, mark(s.holder, f.teamName(s.holder)));
     const pickNow = state.phase + (state.label ?? '') + (state.part ?? '') + (state.round ?? ''), moved = pickNow !== wasPick; was = key; wasPick = pickNow;
     year.textContent = v.year + ' Rookie Draft'; bug.textContent = state.phase === 'end' && v.kind !== 'rehearsal' ? 'Final · ' + BUGS[v.kind].toLowerCase() : BUGS[v.kind]; bug.className = 'dn-bug is-' + v.kind;
     const shown = state.phase === 'pick' ? v.slots.find((s) => s.label === state.label) : v.current;
@@ -161,7 +166,7 @@ export function createStage({ ids, monitor = false, tools = null } = {}) {
       const review = state.review.includes(p.label);
       switch (state.part) {
         case 'sting': return h('section', { class: 'dn-sting' }, h('div', null, h('b', null, state.again ? 'The pick again' : 'The pick is in'), h('span', null, p.label + ' · ' + p.name)));
-        case 'franchise': return Center(Mono(p.team, p.name, 'is-big'), h('div', { class: 'dn-k' }, `With pick ${Number(p.label.slice(2))} in Round ${p.label[0]}`), h('div', { class: 'dn-h' }, p.name + ' select'));
+        case 'franchise': return Moment(p);
         case 'player': return h('section', { class: 'dn-cen is-player' }, Headshot(p.player, 'is-card'), h('div', { class: 'dn-h' }, p.player.shown), h('div', { class: 'dn-sb' }, line(p.player.pos ?? 'Position not on record', p.player.college, p.player.nflName)));
         case 'facts': return FactsCard(player, p);
         default: { const slot = p.label, past = f.slotHistory({ round: Number(slot[0]), pick: Number(slot.slice(2)) }, notices(player, state).length ? 3 : 4); return [Settle(player, p, state.again, review), past.length ? h('aside', { class: 'dn-side', 'aria-label': 'Draft context' }, h('div', { class: 'dn-ctx' }, h('div', { class: 'dn-ctx-h' }, Label('Draft context', true)), h('h2', null, `At pick ${slot} before`), past.map((x) => pastRow(x)), h('p', { class: 'dn-src' }, 'UPS points in the first three seasons, from the league’s draft history. Team name of that year.'))) : null]; }

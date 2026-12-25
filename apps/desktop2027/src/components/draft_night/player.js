@@ -34,7 +34,7 @@ export function createPlayer({ feed, facts, posOf, feature = null, pkg = 'standa
     step(ms, wall = Date.now()) {
       clock += ms;
       if (live) at = wall;
-      else if (playing && !(show.settings.paused && how === 'show')) at = Math.min(feed.to, at + Math.min(ms, LONGEST) * rate());
+      else if (playing && !(show.settings.paused && how === 'show')) { const stop = how === 'show' ? feed.pickTimes.find((t) => t > at) ?? feed.to : feed.to; at = Math.min(stop, at + Math.min(ms, LONGEST) * rate()); }   // sped-up waits end at the next pick, so two close together each get their whole announcement
       read(false); show.tick(clock); tell();
     },
     play(on) { if (!live) { playing = on; tell(); } },

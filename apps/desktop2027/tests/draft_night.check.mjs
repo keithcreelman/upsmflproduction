@@ -60,8 +60,9 @@ function run(pkg = 'standard') {
 test('an announcement: up to 45 seconds in Standard, 20 to 30 in Compact, in the approved order', () => {
   assert.equal(lengthOf('standard'), 45000); assert.ok(lengthOf('compact') >= 20000 && lengthOf('compact') <= 30000);
   const r = run(); r.set([], true); r.set(upTo(1)); r.go(50000);
-  assert.deepEqual(r.log.map(([t, k]) => [t, k]), [[0, 'board'], [0, 'pick 1.01 sting'], [1500, 'pick 1.01 franchise'], [3000, 'pick 1.01 player'], [6000, 'pick 1.01 facts'], [25000, 'pick 1.01 settle'], [45000, 'board']]);
-  const c = run('compact'); c.set([], true); c.set(upTo(1)); c.go(30000); assert.deepEqual(c.log.slice(1).map(([, k]) => k), ['pick 1.01 sting', 'pick 1.01 player', 'pick 1.01 settle', 'board']); assert.equal(c.log.at(-1)[0], 25000);
+  assert.deepEqual(r.log.map(([t, k]) => [t, k]), [[0, 'board'], [0, 'pick 1.01 sting'], [1500, 'pick 1.01 franchise'], [5500, 'pick 1.01 player'], [9000, 'pick 1.01 facts'], [27000, 'pick 1.01 settle'], [45000, 'board']]);
+  const c = run('compact'); c.set([], true); c.set(upTo(1)); c.go(30000); assert.deepEqual(c.log.map(([t, k]) => [t, k]), [[0, 'board'], [0, 'pick 1.01 sting'], [1500, 'pick 1.01 franchise'], [5000, 'pick 1.01 player'], [8500, 'pick 1.01 facts'], [15000, 'pick 1.01 settle'], [28000, 'board']]);
+  for (const name of ['standard', 'compact']) { assert.deepEqual(PACKAGES[name].map(([id]) => id), ['sting', 'franchise', 'player', 'facts', 'settle'], name); assert.ok(PACKAGES[name][1][1] >= 3500, 'time to read the franchise'); }
 });
 test('a newer pick cuts in: the first name still gets its moment, nothing is skipped, and the show is level again within seconds', () => {
   const r = run(); r.set([], true); r.set(upTo(1)); r.go(10000); r.set(upTo(2)); assert.equal(r.state().waiting, 1); r.go(250); assert.equal(r.state().part, 'settle', 'the facts end at once');
@@ -71,7 +72,7 @@ test('a newer pick cuts in: the first name still gets its moment, nothing is ski
   const said = f.log.map(([, k]) => k).join(' '); for (const l of ['1.01', '1.02', '1.03', '2.01', '2.02', '2.03', '3.01', '3.02']) assert.ok(said.includes(l), l + ' was shown');
 });
 test('a pick’s name stays out of the ticker until the show has said it, and the feed’s own state never waits', () => {
-  const r = run(); r.set([], true); r.set(upTo(1)); assert.deepEqual(r.state().hidden, ['1.01']); r.go(3000); assert.equal(r.state().part, 'player'); assert.deepEqual(r.state().hidden, []);
+  const r = run(); r.set([], true); r.set(upTo(1)); assert.deepEqual(r.state().hidden, ['1.01']); r.go(5500); assert.equal(r.state().part, 'player'); assert.deepEqual(r.state().hidden, []);
 });
 test('an undone pick stops its announcement, says it was corrected, and can be made again', () => {
   const r = run(); r.set([], true); r.set(upTo(1)); r.go(4000); assert.deepEqual(r.set([]).undone, ['1.01']); assert.equal(r.state().phase, 'correction'); r.go(8000); assert.equal(r.state().phase, 'board');
@@ -79,8 +80,8 @@ test('an undone pick stops its announcement, says it was corrected, and can be m
   const c = run(); c.set(upTo(1), true); assert.deepEqual(c.set([row(0, { playerId: 'lb7' })]), { fresh: ['1.01'], undone: ['1.01'] }, 'a changed player is a correction and a new pick');
 });
 test('a round recap after the last pick of a round, cut by the next pick; the final report after the last', () => {
-  const r = run('compact'); r.set(upTo(2), true); r.set(upTo(3)); r.go(25250); assert.equal(r.state().phase, 'recap'); assert.equal(r.state().round, 1); r.set(upTo(4)); assert.equal(r.state().label, '2.01');
-  const e = run('compact'); e.set(upTo(17), true); e.set(upTo(18)); e.go(25250); assert.equal(e.state().phase, 'recap'); e.go(24000); assert.equal(e.state().phase, 'end'); const page = e.state().page; e.go(SLOT_MS); assert.equal(e.state().page, page + 1);
+  const r = run('compact'); r.set(upTo(2), true); r.set(upTo(3)); r.go(28250); assert.equal(r.state().phase, 'recap'); assert.equal(r.state().round, 1); r.set(upTo(4)); assert.equal(r.state().label, '2.01');
+  const e = run('compact'); e.set(upTo(17), true); e.set(upTo(18)); e.go(28250); assert.equal(e.state().phase, 'recap'); e.go(24000); assert.equal(e.state().phase, 'end'); const page = e.state().page; e.go(SLOT_MS); assert.equal(e.state().page, page + 1);
 });
 test('controls: take, skip, replay, pause, manual, mute, return to board, review, and none of them is a pick', () => {
   const r = run(); r.set([], true); assert.equal(r.cmd('replay'), false, 'nothing to show again yet'); r.set(upTo(1)); r.cmd('take'); assert.equal(r.state().part, 'franchise'); r.cmd('skip'); assert.equal(r.state().phase, 'board');

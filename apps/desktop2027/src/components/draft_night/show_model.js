@@ -2,13 +2,13 @@
 // It never holds the draft. A newer confirmed pick always cuts in, picks that come faster than the show wait their turn and are caught up quickly, and
 // who is on the clock comes straight from the feed on every screen.
 export const PACKAGES = Object.freeze({
-  standard: Object.freeze([['sting', 1500], ['franchise', 1500], ['player', 3000], ['facts', 19000], ['settle', 20000]]),   // 45 s
-  compact: Object.freeze([['sting', 1500], ['player', 4500], ['settle', 19000]]),   // 25 s
+  standard: Object.freeze([['sting', 1500], ['franchise', 4000], ['player', 3500], ['facts', 18000], ['settle', 18000]]),   // 45 s
+  compact: Object.freeze([['sting', 1500], ['franchise', 3500], ['player', 3500], ['facts', 6500], ['settle', 13000]]),   // 28 s
   quick: Object.freeze([['sting', 1500], ['settle', 6500]]),   // while others are waiting
 });
 export const lengthOf = (name) => PACKAGES[name].reduce((n, [, ms]) => n + ms, 0);
-/** Once another pick is waiting: a player's name stays up at least this long, and so does his official card. */
-export const LEAST = Object.freeze({ player: 3000, settle: 5000 });
+/** Once another pick is waiting, each of these still stays up at least this long; the facts give way at once. */
+export const LEAST = Object.freeze({ franchise: 2000, player: 3000, settle: 5000 });
 export const SLOT_MS = 12000, RECAP_MS = 24000, GROUP_MS = 10000, GROUP_AT = 4, GROUP_MOST = 12, CORRECTION_MS = 8000;
 export const SLOTS = Object.freeze([['history', 'At this pick before'], ['trends', 'Draft trends'], ['trades', 'Pick trades'], ['tonight', 'Franchise tonight'], ['owner', 'Owner’s record'], ['franchise', 'Franchise’s earlier picks'], ['feature', 'UPS Center feature']]);
 const NAMED = new Set(['player', 'facts', 'settle']);

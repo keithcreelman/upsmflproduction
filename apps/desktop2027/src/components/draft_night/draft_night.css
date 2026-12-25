@@ -60,7 +60,7 @@
 .dn-mono::after { content: ""; position: absolute; right: calc(var(--dn-u) * -1 * 3); top: calc(var(--dn-u) * -1 * 3); width: var(--dn-corner); height: var(--dn-corner); background: var(--dn-accent); clip-path: polygon(0 0, 100% 0, 100% 100%); }
 .dn-mono.is-small { --dn-m: calc(var(--dn-u) * 110); --dn-corner: calc(var(--dn-u) * 26); font-size: calc(var(--dn-u) * 46); }
 .dn-mono.is-mid { --dn-m: calc(var(--dn-u) * 150); --dn-corner: calc(var(--dn-u) * 34); font-size: calc(var(--dn-u) * 62); }
-.dn-mono.is-big { --dn-m: calc(var(--dn-u) * 300); --dn-corner: calc(var(--dn-u) * 66); font-size: calc(var(--dn-u) * 130); }
+.dn-mono.is-fr { --dn-m: calc(var(--dn-u) * 520); --dn-corner: calc(var(--dn-u) * 114); font-size: calc(var(--dn-u) * 240); }
 .dn-mono .u-ident.u-ident-event-broadcast { width: 100%; height: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--dn-text); font: inherit; letter-spacing: inherit; }
 .dn-mono .u-ident.is-art img { width: 86%; height: 86%; }
 .dn-fn { font-size: calc(var(--dn-u) * 124); line-height: 92%; letter-spacing: calc(1em * -.01); text-wrap: balance; }
@@ -132,6 +132,17 @@
 .dn-sting div { transform: skewY(6deg); text-align: center; font-family: var(--ups-font-display); font-weight: var(--ups-weight-bold); text-transform: uppercase; }
 .dn-sting b { display: block; font-size: calc(var(--dn-u) * 190); line-height: 90%; letter-spacing: calc(1em * .02); }
 .dn-sting span { display: block; font-size: calc(var(--dn-u) * 46); line-height: 1; letter-spacing: calc(1em * .14); margin-top: calc(var(--dn-u) * 10); }
+/* the franchise moment. --dn-fr is the frame's color: the show's own until each franchise has an approved one, so it's set in this one place. */
+.dn-fr { --dn-fr: var(--dn-accent); position: absolute; inset: 0; }
+.dn-fr-band { position: absolute; left: 0; right: 0; top: calc(var(--dn-u) * 200); height: calc(var(--dn-u) * 580); box-sizing: border-box; background: var(--dn-panel); border: calc(var(--dn-u) * 12) solid var(--dn-fr); border-left: 0; border-right: 0; transform: skewY(-6deg); }
+.dn-fr-art { position: absolute; left: var(--dn-edge); top: calc(var(--dn-u) * 126); width: calc(var(--dn-u) * 880); height: calc(var(--dn-u) * 730); display: flex; align-items: center; justify-content: center; }
+.dn-fr-t { position: absolute; left: calc(var(--dn-u) * 990); right: var(--dn-edge); top: calc(var(--dn-u) * 220); height: calc(var(--dn-u) * 530); display: flex; flex-direction: column; justify-content: center; }
+.dn-fr .dn-k { margin-top: 0; color: var(--dn-fr); }
+.dn-fr .dn-h { font-size: calc(var(--dn-u) * 168); line-height: 90%; overflow-wrap: anywhere; }
+.dn-fr-s { align-self: start; font-family: var(--ups-font-display); font-weight: var(--ups-weight-bold); font-size: calc(var(--dn-u) * 76); line-height: 1; color: var(--ups-color-text-secondary); margin-top: calc(var(--dn-u) * 12); }
+.dn-mono.is-fr:has(.is-art) { width: 100%; height: 100%; background: none; border: 0; }
+.dn-mono.is-fr:has(.is-art)::after { display: none; }
+.dn-mono.is-fr .u-ident.is-art img { width: 100%; height: 100%; }
 .dn-cen { position: absolute; left: var(--dn-edge); right: var(--dn-edge); top: calc(var(--dn-u) * 200); display: flex; flex-direction: column; align-items: center; text-align: center; }
 .dn-cen.is-player { top: calc(var(--dn-u) * 170); }
 .dn-k { font-size: calc(var(--dn-u) * 40); letter-spacing: calc(1em * .16); text-transform: uppercase; color: var(--dn-accent); margin-top: calc(var(--dn-u) * 34); }
@@ -195,9 +206,14 @@
 /* motion: one move per step, nothing loops or blinks. All of it stops when the reader asks for less motion. */
 @keyframes dn-sweep { from { transform: translateX(-100%) skewY(-6deg); } to { transform: skewY(-6deg); } }
 @keyframes dn-rise { from { opacity: 0; transform: translateY(12%); } to { opacity: 1; transform: none; } }
+@keyframes dn-in-left { from { opacity: 0; transform: translateX(-24%) scale(.86); } to { opacity: 1; transform: none; } }
+@keyframes dn-in-right { from { opacity: 0; transform: translateX(14%); } to { opacity: 1; transform: none; } }
 @keyframes dn-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .is-new .dn-sting { animation: dn-sweep calc(var(--ups-duration-slow) * 2) var(--ups-ease-enter) both; }
 .is-new > :is(.dn-cen, .dn-fcard, .dn-full, .dn-main) { animation: dn-rise calc(var(--ups-duration-slow) * 2) var(--ups-ease-enter) both; }
+.is-new .dn-fr-band { animation: dn-wipe calc(var(--ups-duration-slow) * 2) var(--ups-ease-enter) both; }
+.is-new .dn-fr-art { animation: dn-in-left calc(var(--ups-duration-slow) * 3) var(--ups-ease-enter) both; }
+.is-new .dn-fr-t { animation: dn-in-right calc(var(--ups-duration-slow) * 3) var(--ups-ease-enter) both; }
 .is-new .dn-l3 { animation: dn-wipe calc(var(--ups-duration-slow) * 3) var(--ups-ease-enter) both; }
 .dn-tools { transition: opacity var(--ups-duration-base) var(--ups-ease-standard); }
 
@@ -220,6 +236,7 @@
   .dn-pf { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dn-pf > div:not(:nth-child(3n + 1)) { padding-left: 0; border-left: 0; }
   .dn-l3 { height: auto; flex-wrap: wrap; order: -1; } .dn-l3 > div { padding: var(--ups-space-4) var(--ups-space-6); } .dn-l3-c { flex-basis: 100%; border-left: 0; border-top: calc(var(--dn-u) * 4) solid var(--dn-accent); } .dn-l3-b b { font-size: calc(var(--dn-u) * 60); }
   .dn-vf > div { grid-template-columns: minmax(0, 1fr); } .dn-sting { margin: calc(var(--dn-u) * 60) 0; } .dn-sting b { font-size: calc(var(--dn-u) * 130); } .dn-sting span { font-size: var(--ups-size-lede); }
+  .dn-fr > * { position: static; width: auto; height: auto; } .dn-fr-band { display: none; } .dn-fr-art { border-top: calc(var(--dn-u) * 12) solid var(--dn-fr); padding-top: var(--ups-space-6); } .dn-mono.is-fr:has(.is-art) { height: calc(var(--dn-u) * 620); } .dn-fr-t { padding-top: var(--ups-space-6); } .dn-fr .dn-h { font-size: calc(var(--dn-u) * 130); }
   .dn-kpi { flex-wrap: wrap; } .dn-kpi > div { flex-basis: 40%; } .dn-kpi > div + div { padding-left: 0; border-left: 0; }
   .dn-grid, .dn-rt { grid-template-columns: minmax(0, 1fr); } .dn-grid li > b { width: calc(var(--dn-u) * 110); } .dn-ed { flex-wrap: wrap; }
   .dn-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 var(--dn-edge); } .dn-stage .dn-strip { padding: 0 var(--dn-edge); } .dn-strip li { padding: var(--ups-space-3) var(--ups-space-4); }
