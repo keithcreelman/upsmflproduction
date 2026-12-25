@@ -7,6 +7,7 @@ import { SectionTabs, sectionFrom, sectionHref, sectionSlug } from '../kit/kit.j
 import { askLeague } from '../kit/act.js';
 import { whose } from '../../core/whose.js';
 import { officeTeam } from '../../data/cap_team.js';
+import { TAXI } from '../../data/taxi_rule.js';
 import { snapshotDateLabel } from '../../format/index.js';
 import { openDesk, select } from './desk.js';
 import { CapHead } from './cap_head.js';
@@ -48,6 +49,7 @@ export function FrontOffice(snapshot, franchise) {
   const stop = () => { off(); document.removeEventListener('keydown', keys); }; document.addEventListener('keydown', keys);
   // the league's own charges, prices and counts, when this copy can ask; each changes what a plan comes to
   let waiting = false; const news = () => { if (waiting) return; waiting = true; queueMicrotask(() => { waiting = false; if (page.isConnected) refresh(); }); };
-  for (const name of ['nextSeason', 'midYear', 'cutPrices']) askLeague(me, name, {}, news);
+  const asks = ['nextSeason', 'midYear', 'cutPrices']; if (d.team.season > TAXI.trackedFrom) asks.push('taxiCallups');   // earlier seasons' call-ups
+  for (const name of asks) askLeague(me, name, {}, news);
   return page;
 }

@@ -10,6 +10,7 @@ import {taxiEligible} from '../src/data/cap_cut.js';
 import {activeIn2025,RECORDED_2025} from '../src/data/taxi_2025.js';
 import {readTaxi2025,taxiText,OUTPUT} from '../scripts/build_taxi_2025.mjs';
 import {officeTeam} from '../src/data/cap_team.js';
+import {setLeagueAnswers} from '../src/data/league_answers.js';
 import {starts} from '../src/components/front_office/actions_tab.js';
 import {league,MINE} from './lib/planner_world.mjs';
 const APP=fileURLToPath(new URL('..',import.meta.url)),RULE='14c93043fa9f:worker/src/taxi_rule.js';
@@ -115,6 +116,15 @@ test('calling him up says which call-up it would be, and when it would be perman
  const said=(weeks,o={})=>action(team([rookie('71',{st:'TAXI_SQUAD',...o})],{weeks:{71:weeks}}),'71','callup').detail;
  assert.match(said([]),/his first call-up/);assert.match(said([5,6]),/his third call-up/);assert.match(said([5,6,7]),/his fourth, and then he can’t go back/);
  assert.match(said([],{draft:{year:2025,round:2}}),/can’t be confirmed here/);
+});
+test('the page a season on: the league’s own count is used once it has been read, and an open page only has to draw again',()=>{
+ const s=league([rookie('71',{draft:{year:2026,round:2},left:[5000,5000],paid:[5000]})],{scores:true,dates:{}});for(const r of s.rosters.rows)r.nflTeam='DEN';
+ Object.assign(s,{season:2027,snapshotDate:'2027-12-15',sourceCommitUtc:'2027-12-15T17:00:00Z'});s.rosters.byes={DEN:9};s.calendar.rows.push({season:2027,key:'freeAgentAuction',start:'2027-07-31'},{season:2027,key:'contractDeadline',start:'2027-09-05'});
+ s.playerScores.lineups=Array.from({length:14},(_,i)=>({week:i+1,franchiseId:MINE,players:i===1?[{playerId:'71',points:1}]:[]}));
+ const now=()=>officeTeam(s,MINE).rows.find(r=>r.id==='71');let said=null;setLeagueAnswers(name=>name==='taxiCallups'?said:null);
+ try{assert.equal(now().taxi.eligible,null,'not read yet');said={franchiseId:'0009',history:{2026:{71:[3]}}};assert.deepEqual([now().taxi.eligible,now().taxi.earlier],[true,1],'a league-wide answer, whoever asked');
+  said={franchiseId:'0009',history:{2026:{71:[3,4,5]}}};assert.equal(now().taxi.eligible,false);said={history:{2026:{71:null}}};assert.equal(now().taxi.eligible,null);said={history:{}};assert.equal(now().taxi.eligible,null,'last season isn’t final');
+ }finally{setLeagueAnswers(null);}
 });
 // The same player a season on: three weeks active in 2026, active again in 2027's Week 2.
 test('the page a season on: last season’s call-ups count, and without them he is never eligible and never free to cut',()=>{

@@ -94,6 +94,12 @@ const ROUTES = {
   '/api/read/trade-offers': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true, notes: true },   // notes: what was written with an offer made by or to this owner
   '/api/read/next-season-adjustments': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },
   '/api/read/windows': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },
+  // The next five (worker/src/desktop_reads_more.js) wait for a league server release; until then it answers 404 and the page says so.
+  '/api/read/contract-log': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },
+  '/api/read/three-team': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },   // "notes": what the three teams wrote to each other
+  '/api/read/lineup-rulings': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },
+  '/api/read/taxi-callups': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },
+  '/api/read/past-contracts': { fields: { L: LEAGUE, YEAR: SEASON, player_id: PLAYER }, need: ['YEAR', 'player_id'], personal: true },
 };
 // The owner's own saved items (worker/src/owner_store.js). Not offered at all while the switch above is off.
 const ITEM = is(/^[A-Za-z0-9_-]{1,40}$/), KIND = is(/^(?:plan|scenario|check|watchlist|columns|settings)$/), PLAN_SEASON = is(/^20\d\d$/);

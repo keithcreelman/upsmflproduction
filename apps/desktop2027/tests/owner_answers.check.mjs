@@ -4,10 +4,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openSession } from '../src/live/session.js';
 import { createReads, READS } from '../src/live/reads.js';
-import { ANSWERS } from '../src/live/answers.js';
+import { ANSWERS, readCallups } from '../src/live/answers.js';
 import { ANSWERED, body, DESK, NOT_THERE } from './lib/desktop_answers.mjs';
 import { setLeagueAnswers, leagueAnswer, leagueCut } from '../src/data/league_answers.js';
 import { officeTeam, extensionPrice } from '../src/data/cap_team.js';
+import { rulingWords } from '../src/components/front_office/rulings.js';
+import { earlierCallups } from '../src/data/taxi_rule.js';
 import { chargesFor } from '../src/components/front_office/league_facts.js';
 
 const SERVER = 'https://league.example', SECRET = 'made+up/value==', ME = '0003';
@@ -27,10 +29,11 @@ function open(say, { signIn = SECRET } = {}) {
 }
 const said = (name) => [ANSWERED[name].status, body(name)];
 // every read: its address, the captured answer that fills it, and what it is asked about
-const EACH = { cutPrices: ['cut-prices', 'cut_prices'], extensionTerms: ['extension', 'extension', { playerId: '15000' }], midYear: ['mid-year', 'mid_year_player', { playerId: '16000' }], restructures: ['restructures', 'restructures_open'], addsNow: ['waivers', 'waivers_bidding'], myOffers: ['trade-offers', 'trade_offers'], nextSeason: ['next-season-adjustments', 'next_season'], deadlines: ['windows', 'windows'] };
+const EACH = { cutPrices: ['cut-prices', 'cut_prices'], extensionTerms: ['extension', 'extension', { playerId: '15000' }], midYear: ['mid-year', 'mid_year_player', { playerId: '16000' }], restructures: ['restructures', 'restructures_open'], addsNow: ['waivers', 'waivers_bidding'], myOffers: ['trade-offers', 'trade_offers'], nextSeason: ['next-season-adjustments', 'next_season'], deadlines: ['windows', 'windows'],
+  contractLog: ['contract-log', 'contract_log'], threeTeam: ['three-team', 'three_team'], lineupRulings: ['lineup-rulings', 'lineup_rulings'], taxiCallups: ['taxi-callups', 'taxi_callups'] };
 
 test('every address has one read, and each fills in from a real answer', async () => {
-  assert.deepEqual(Object.values(ANSWERS).sort(), [...DESK].sort()); assert.deepEqual(Object.values(EACH).map(([p]) => `/api/read/${p}`).sort(), [...DESK].sort());
+  assert.deepEqual(Object.values(ANSWERS).sort(), [...DESK].sort()); assert.deepEqual([...Object.values(EACH).map(([p]) => `/api/read/${p}`), '/api/read/past-contracts'].sort(), [...DESK].sort());   // the last one has a test of its own
   for (const [name, [path, shape, args]] of Object.entries(EACH)) {
     assert.ok(READS.includes(name)); const o = open((p) => (p === `/api/read/${path}` ? said(shape) : NOT_THERE)), r = await o.reads.load(name, args); assert.equal(r.state, 'ready', `${name}: ${r.why}`); assert.ok(r.data);
     const [one] = o.asked(); assert.equal(o.asked().length, 1); assert.equal(one.method, 'GET'); assert.deepEqual([...one.q.keys()].sort(), ['L', 'MFL_USER_ID', 'YEAR', ...(args ? ['player_id'] : [])], name); assert.ok(!JSON.stringify(r).includes('made+up'));
@@ -75,6 +78,41 @@ test('each player is his own read, and all of it goes the moment the sign-in cha
   for (const playerId of ['1', '2']) assert.equal((await o.reads.load('extensionTerms', { playerId })).data.playerId, playerId); assert.equal(o.reads.snapshot('extensionTerms', { playerId: '3' }).state, 'loading');
   o.reads.invalidate(); assert.equal(o.reads.snapshot('extensionTerms', { playerId: '1' }).state, 'stale', 'a send makes each of them old'); assert.equal((await o.reads.load('extensionTerms')).state, 'failed', 'no player, no question');
   o.go('#MFL_USER_ID=someone-else'); for (const [name, args] of [['cutPrices'], ['extensionTerms', { playerId: '1' }], ['extensionTerms', { playerId: '2' }]]) assert.equal(o.reads.snapshot(name, args).data, null);
+});
+
+test('contract log: the league’s rows with their yearly amounts; a kind this page doesn’t know, or amounts that aren’t there, is no answer', async () => {
+  const read = async (b) => open(() => [200, b]).reads.load('contractLog'), good = body('contract_log'), r = await read(good); assert.equal(r.data.season, 2026); assert.equal(r.data.rows.length, good.submissions.length); assert.ok(Number.isFinite(r.data.readAt));
+  assert.deepEqual([...new Set(r.data.rows.map((x) => x.kind))].sort(), ['extension', 'myac', 'mym', 'restructure', 'tag']); assert.equal(r.data.rows.filter((x) => x.void).length, 1); assert.deepEqual(r.data.rows.find((x) => x.kind === 'mym').now, { type: 'Vet-Ext1', years: [5000, 5000] });
+  for (const change of [(x) => { x.kind = 'untag'; }, (x) => { x.new.contract_info = ''; x.new.salary = null; }, (x) => { x.submitted_at_utc = null; }, (x) => { x.franchise_id = '0099'; }]) { const b = body('contract_log'); change(b.submissions[1]); assert.equal((await read(b)).state, 'failed'); }
+  assert.equal((await open(() => [503, ANSWERED.contract_log_down.body]).reads.load('contractLog')).state, 'failed');
+});
+test('three-team trades and lineup rulings: only what was sent, and "none" only when the league said none', async () => {
+  const three = (await open(() => said('three_team')).reads.load('threeTeam')).data; assert.equal(three.trades.length, 3); assert.equal(three.unread, 0); assert.deepEqual([three.trades[0].state, three.trades[0].startedBy, three.trades[0].over], ['done', ME, true]);
+  const read = async (b) => open(() => [200, b]).reads.load('lineupRulings'), r = (await read(body('lineup_rulings'))).data; assert.deepEqual(r.rulings[0], { week: 2, upheld: true, offense: 1, applied: false, day: '2026-10-02T13:00:00Z' }); assert.deepEqual(r.picks[0], { week: 2, year: 2027, round: 2, from: ME, state: 'reserved' });
+  assert.deepEqual((({ rulings, picks }) => [rulings, picks])((await read(body('lineup_rulings_none'))).data), [[], []]);
+  for (const change of [{ shows: 'all' }, { rulings: undefined }, { held_picks: null }, { rulings: [{ week: 3, ruling: 'maybe' }] }, { rulings: [{ ...body('lineup_rulings').rulings[0], notice_posted_at_utc: '' }] }]) assert.equal((await read(body('lineup_rulings', change))).state, 'failed', JSON.stringify(change));
+});
+test('lineup rulings in words: which offense, whether the penalty is applied, and what happens to each held pick', async () => {
+  const d = (await open(() => said('lineup_rulings')).reads.load('lineupRulings')).data, w = rulingWords(d, ME, (id) => `Team ${id}`); assert.equal(w.none, false); assert.deepEqual(w.rulings[1], { day: '2026-10-03', text: 'Week 3: lineup violation, your first this season. The penalty hasn’t been marked as applied yet.' });
+  assert.equal(w.picks[1], 'Your 2027 Round 3 pick, for Week 3. Held for the penalty, so it can’t be traded.');
+  const other = rulingWords({ rulings: [{ week: 4, upheld: false, offense: null, applied: false, day: 'x' }], picks: ['obligation', 'needs_selection', 'traded_away', 'secured', 'released'].map((state) => ({ week: 4, year: 2028, round: 1, from: '0004', state })) }, ME, (id) => `Team ${id}`);
+  assert.deepEqual(other.rulings, [{ day: null, text: 'Week 4: excused. No penalty.' }]); assert.ok(other.picks.every((x) => /^Team 0004’s 2028 Round 1 pick, for Week 4\. [A-Z]/.test(x)) && new Set(other.picks).size === 5);
+});
+test('contracts from earlier seasons: the league’s small answer when there is one, and the older one until then', async () => {
+  const bundle = { player_id: '13001', contract_history: [{ season: 2025, franchise_id: '0001', salary: 7000, contract_year: 1, contract_status: 'Rookie' }] }, args = { playerId: '13001' }, league = (small) => (p) => (p === '/api/read/past-contracts' ? small : p === '/api/player-bundle' ? [200, bundle] : NOT_THERE);
+  const now = open(league(said('past_contracts'))), r = await now.reads.load('pastContracts', args); assert.equal(r.state, 'ready'); assert.deepEqual(r.data.seasons.map((x) => x.season), [2025, 2024, 2023, 2022]); assert.ok(!now.log.some((x) => x.path === '/api/player-bundle')); assert.deepEqual([...now.asked()[0].q.keys()].sort(), ['L', 'MFL_USER_ID', 'YEAR', 'player_id']);
+  for (const small of [NOT_THERE, [503, { ok: false, status: 'unavailable' }], [200, body('past_contracts', { player_id: '1' })], [200, body('past_contracts', { contract_history: null })]]) { const o = open(league(small)), x = await o.reads.load('pastContracts', args); assert.equal(x.state, 'ready'); assert.deepEqual(x.data.seasons.map((s) => s.salary), [7000]); }
+  const nobody = open(league(said('past_contracts')), { signIn: '' }); assert.equal((await nobody.reads.load('pastContracts', args)).state, 'ready', 'public, as it was'); assert.equal(nobody.asked().length, 0);
+  assert.equal((await open((p) => (p === '/api/read/past-contracts' ? [503, {}] : [500, {}])).reads.load('pastContracts', args)).state, 'failed');
+});
+test('call-ups: a finished season’s weeks only once they are final, with a player the league couldn’t count left unknown', async () => {
+  const read = async (b) => (await open(() => [200, b]).reads.load('taxiCallups')), this_ = (await read(body('taxi_callups'))).data; assert.deepEqual(this_.history, {}, 'this season isn’t over');
+  // a season on: the same answer, asked by a site built for 2027
+  const next = body('taxi_callups_next'), d = readCallups(next); assert.deepEqual(Object.keys(d.history), ['2026']); assert.deepEqual([d.history[2026][26112], d.history[2026][26114]], [[], [3, 5]]);
+  const odd = structuredClone(next); odd.players[26112][2026] = null; assert.equal(readCallups(odd).history[2026][26112], null); const open_ = structuredClone(next); open_.seasons[0].final = false; assert.deepEqual(readCallups(open_).history, {});
+  // a season missing for a player is a season not on record: the rule reads it as unknown, never as none
+  const gap = structuredClone(next); delete gap.players[26112][2026]; assert.equal(earlierCallups(readCallups(gap).history, '26112', { season: 2027, year: 2026 }), null); assert.equal(earlierCallups(d.history, '26112', { season: 2027, year: 2026 }), 0);
+  for (const change of [(b) => { b.players[26113][2026] = [3, 'x']; }, (b) => { b.players = {}; }, (b) => { b.seasons = []; }, (b) => { b.players[26113][2026] = [19]; }]) { const b = structuredClone(next); change(b); assert.throws(() => readCallups(b)); }
 });
 
 // ---------------- what the pages show ----------------

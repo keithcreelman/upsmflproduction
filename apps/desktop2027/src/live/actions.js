@@ -398,7 +398,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
     return r && r.state === 'confirmed' ? say('confirmed', text) : r && r.state === 'refused' ? say('refused', text || 'Nothing changed on MFL.') : say('not_confirmed', text || 'Check MFL before trying again.');
   }
 
-  const forMarket = marketActions({ U, cfg, SENDS: SENDS_ENABLED === true, now, reads, league, trading, contract, stop, say, money, nameOf, vague, extensionOf });
+  const forMarket = marketActions({ U, cfg, phone, SENDS: SENDS_ENABLED === true, now, reads, league, trading, contract, stop, say, money, nameOf, vague, extensionOf });
   Object.assign(build, forMarket.builders);
 
   async function prepare(id, args = {}) {

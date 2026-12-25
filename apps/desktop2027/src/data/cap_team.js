@@ -12,7 +12,7 @@ import {priceExtension,loadExtension} from './cap_extension.js';
 import {offseasonOf,weeksFinished} from './cap_season.js';
 import {canMove,loadedKind,LIMITS} from './restructure.js';
 import {tagBoard,tagEstimate} from './tag_plan.js';
-import {leagueAnswer,leagueCut} from './league_answers.js';
+import {leagueAnswer,leagueWide,leagueCut} from './league_answers.js';
 import {TAXI,DEFENSE,taxiVerdict,countedWeeks,earlierCallups,taxiRoom,usedWords,nth} from './taxi_rule.js';
 import {activeIn2025} from './taxi_2025.js';
 import {CALLUP_HISTORY} from './callup_history.js';
@@ -36,12 +36,13 @@ const cache=new WeakMap();
 export function officeTeam(snapshot,franchiseId){
  // a window can close while the page is open, so the answer is kept for a minute at most
  const read=snapshot.live?.teams??Date.parse(snapshot.sourceCommitUtc),minute=Math.floor(nowOr(read)/60000);
- if(cache.get(snapshot)?.minute!==minute)cache.set(snapshot,{minute,teams:new Map()});
+ const said=leagueWide('taxiCallups')?.history??null;   // the league's own count of finished seasons, read since
+ if(cache.get(snapshot)?.minute!==minute||cache.get(snapshot).said!==said)cache.set(snapshot,{minute,said,teams:new Map()});
  const made=cache.get(snapshot).teams;
- if(!made.has(franchiseId))made.set(franchiseId,build(snapshot,franchiseId));
+ if(!made.has(franchiseId))made.set(franchiseId,build(snapshot,franchiseId,said));
  return made.get(franchiseId);
 }
-function build(s,franchiseId){
+function build(s,franchiseId,said){
  const season=s.season,read=s.live?.teams??Date.parse(s.sourceCommitUtc),asOf=nowOr(read)/1000,today=todayOr(s.live?.teams?momentDay(read/1000):s.snapshotDate),index=playerIndex(s),moves=s.transactions?.rows??null;
  const contracts=new Map((s.contracts?.rows??[]).map(r=>[r.playerId,r])),drafted=new Map((s.draft?.history??[]).map(d=>[String(d.playerId),d]));
  const startWeeks=moves?contractStartWeeks(moves,season):null,completed=weeksFinished(season,today,Number.isInteger(s.rosters?.week)?s.rosters.week-1:null),after=s.postseasonLineups?.rows??[],scored=s.playerScores?Math.max(s.playerScores.throughWeek,...after.map(l=>l.week)):null;
@@ -57,8 +58,8 @@ function build(s,franchiseId){
   const pick=drafted.get(r.playerId)??null;
   const years=c?c.salarySchedule.slice(0,c.remainingYears):[];
   const weeksActive=scored===null||completed===null?null:countedWeeks([...(active.get(r.playerId)??[])],info?.bye),unscoredWeeks=weeksActive&&Math.max(0,completed-scored),sawInjuredReserve=status==='ir'||!own||own.some(m=>m.kind==='ir');
-  // earlier seasons' call-ups count too; no build carries them yet, so from 2027 on they are "not on record" until one does
-  const earlier=pick?earlierCallups(s.callupHistory??CALLUP_HISTORY,r.playerId,{season,year:pick.year}):null;
+  // earlier seasons' call-ups count too: the league's own count when it has been read, otherwise the record this build carries, otherwise "not on record"
+  const earlier=pick?earlierCallups(s.callupHistory??(said||CALLUP_HISTORY?{...CALLUP_HISTORY,...said}:null),r.playerId,{season,year:pick.year}):null;
   const taxi=c?taxiEligible({earlier,contractStatus:c.contractStatus,onTaxi:status==='taxi',season,draftYear:pick?.year,draftRound:pick?.round,weeksActive:weeksActive&&weeksActive.length,unscoredWeeks,sawInjuredReserve,active2025:activeIn2025(r.playerId)}):null;
   // the taxi squad: whether he may be there, and the call-ups this season's lineups show
   const seat=taxiVerdict({season,earlier,round:pick?.round,year:pick?.year,contractStatus:c?.contractStatus,weeks:weeksActive,unscored:unscoredWeeks,sawInjuredReserve,active2025:activeIn2025(r.playerId),draftKnown:Boolean(s.draft?.history),

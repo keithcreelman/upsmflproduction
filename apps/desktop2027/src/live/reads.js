@@ -8,9 +8,8 @@
 // Built on the phone app's loader and roster model; what leaves here is reduced to league data (no owner names, contacts or messages).
 import { syncLeagueClock, onLeagueClock } from './league_clock.js';
 import { waiversFrom } from './answers.js';
-import { blockFrom, threeFrom } from './market_reads.js';
+import { blockFrom } from './market_reads.js';
 import { contractsFrom, depthFrom } from './player_reads.js';
-import { logRows } from '../data/contract_log.js';
 import { boardFrom, boxFrom, newsFrom } from '../data/nfl_board.js';
 import { pointsFrom, rulesFrom } from '../data/points_earned.js';
 import { PLAYER_NEWS_ON } from '../data/news_switch.js';
@@ -20,13 +19,13 @@ export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contra
   laterLineups: 5 * MIN, liveScores: MIN, standings: 10 * MIN, players: 6 * 60 * MIN, transactions: 5 * MIN, injuries: 5 * MIN, games: 5 * MIN, gameNotes: 30 * MIN, myBids: 2 * MIN, projections: 30 * MIN, allScores: 60 * MIN,
   tradeBlock: 5 * MIN, threeTeam: MIN,   // every team's trade block; the three-team trades this owner is part of
   // the league's own answers (answers.js): "unavailable" until the league server has them, and asked only by the page that needs one
-  myOffers: MIN, addsNow: MIN, cutPrices: 5 * MIN, extensionTerms: 5 * MIN, midYear: 5 * MIN, restructures: 5 * MIN, deadlines: 60 * MIN, contractLog: 30 * MIN,
+  myOffers: MIN, addsNow: MIN, cutPrices: 5 * MIN, extensionTerms: 5 * MIN, midYear: 5 * MIN, restructures: 5 * MIN, deadlines: 60 * MIN, contractLog: 30 * MIN, lineupRulings: 30 * MIN, taxiCallups: 60 * MIN,
   // one player's page: who he is, his earlier seasons, his weekly statistics, everyone's season statistics at his position, the NFL schedule and what defenses allow
   playerBio: 6 * 60 * MIN, playerBios: 6 * 60 * MIN, playerSeasons: 6 * 60 * MIN, pastContracts: 6 * 60 * MIN, nflDepth: 30 * MIN, nflDepthAll: 60 * MIN, playerBox: 30 * MIN, positionPool: 60 * MIN, nflGames: 30 * MIN, allowed: 60 * MIN,
   // ESPN's games for one week, one game's box score, its headlines; MFL's report of one player's points in one week; the league's scoring settings
   nflBoard: MIN, nflGame: MIN, nflNews: 10 * MIN, pointsEarned: MIN, scoringRules: 6 * 60 * MIN });
-const OWN = ['myOffers', 'addsNow', 'cutPrices', 'extensionTerms', 'midYear', 'restructures', 'deadlines', 'nextSeason'];
-const PERSONAL = ['myBids', 'threeTeam', ...OWN];   // the signed-in owner's own: dropped the moment the sign-in changes
+const OWN = ['myOffers', 'addsNow', 'cutPrices', 'extensionTerms', 'midYear', 'restructures', 'deadlines', 'nextSeason', 'contractLog', 'threeTeam', 'lineupRulings', 'taxiCallups'];
+const PERSONAL = ['myBids', ...OWN];   // the signed-in owner's own: dropped the moment the sign-in changes
 const CORE = ['league', 'rosters', 'contracts', 'adjustments'];
 const WEEKLY = ['scores', 'laterLineups', 'liveScores', 'games', 'gameNotes', 'projections', 'allScores', 'nflBoard'];
 // what else a read is about, when one name covers many answers
@@ -190,6 +189,10 @@ export function createReads({ phone, now = Date.now }) {
     midYear: async (args, force, asked) => shaped(await own('midYear', args, asked), ({ player, ...d }) => { if (!player) return { ...d, player }; const { options, run, ...p } = player; return { ...d, player: { ...p, asked: !!run } }; }),
     restructures: (args, force, asked) => own('restructures', {}, asked),
     deadlines: (args, force, asked) => own('deadlines', {}, asked),
+    lineupRulings: (args, force, asked) => own('lineupRulings', {}, asked),
+    taxiCallups: (args, force, asked) => own('taxiCallups', {}, asked),
+    // the league's record of contract moves this season, every team's
+    contractLog: async (args, force, asked) => shaped(await own('contractLog', {}, asked), (d) => ({ ...d, readAt: now() })),
     schedule: async (args, force) => shaped(await loader.loadFantasySchedule(force), (d) => ({ weeks: Object.keys(d.byWeek).map(Number).sort((a, b) => a - b).map((w) => ({ week: w, games: d.byWeek[w].map((g) => g.map(pad4)) })) })),
     scores: async (args, force) => { const w = await wk(args); return w ? shaped(await loader.loadWeekly(w, force), (d) => scoresOf(d, w)) : noWeek; },
     laterLineups: async (args, force) => { const w = await wk(args); return w ? shaped(await loader.loadWeekly(w, force), (d) => laterOf(d, w)) : noWeek; },
@@ -212,7 +215,7 @@ export function createReads({ phone, now = Date.now }) {
       const notes = await phone.read('/api/trade-bait-notes', { year: phone.cfg.season }).catch(() => null);
       return shaped({ state: 'ok', data: bait.body }, (d) => blockFrom(d, notes?.status === 200 ? notes.body : null, Number(phone.cfg.season)));
     },
-    threeTeam: async () => { const who = await U.submit.whoami(phone.cfg).catch(() => null), me = who?.signedIn ? who.fid : null; if (!me) return { state: 'error', error: 'signed out' }; const r = await U.submit.trades.threeList(phone.cfg, me); return r.ok ? shaped({ state: 'ok', data: r.body }, (d) => threeFrom(d, me, Number(phone.cfg.season))) : { state: 'error', error: `HTTP ${r.status}` }; },
+    threeTeam: (args, force, asked) => own('threeTeam', {}, asked),
     // the offers waiting on this owner and the ones they made. Whose they are comes from the sign-in, never from the page.
     myOffers: async (args, force, asked) => shaped(await own('tradeOffers', {}, asked), (d) => offersOf(d, d.franchiseId)),
     // what the league says can be done with each free agent right now, by the phone's own rule. Never worked out from the clock.
@@ -240,11 +243,11 @@ export function createReads({ phone, now = Date.now }) {
         return { season: known(r.season), games: known(r.games_played), points: known(r.points_total), pointsRank: rank('pos_rank'), averageRank: rank('pos_ppg_rank'), pending: held.length > 0 };
       }).filter((r) => r.season).sort((a, b) => b.season - a.season) })); },
     // Contracts from earlier seasons, and the NFL team's depth chart. The site's door passes only the parts of the first that contractsFrom reads.
-    pastContracts: async (args) => { if (!/^\d{1,9}$/.test(args.playerId ?? '')) return noPlayer; const r = await phone.read('/api/player-bundle', { pid: args.playerId }).catch(() => null);
-      return r?.status === 200 ? shaped({ state: 'ok', data: r.body }, (d) => contractsFrom(d, args.playerId, Number(phone.cfg.season))) : { state: 'error', error: r ? `HTTP ${r.status}` : 'No answer' }; },
-    // The league's record of contract moves. The league server has no address of this name yet, so this is "unavailable" today.
-    contractLog: async () => { const r = await phone.read('/api/read/contract-log', { season: phone.cfg.season }).catch(() => null);
-      return r?.status === 200 ? shaped({ state: 'ok', data: r.body }, (d) => ({ season: known(d.season), readAt: now(), rows: logRows(d) })) : { state: 'error', error: r ? `HTTP ${r.status}` : 'No answer' }; },
+    // the league's own small answer with a sign-in, once its server has it; otherwise the older one, which anyone can read
+    pastContracts: async (args, force, asked) => { if (!/^\d{1,9}$/.test(args.playerId ?? '')) return noPlayer; const fits = (d) => contractsFrom(d, args.playerId, Number(phone.cfg.season));
+      if (U.submit.token()) { const mine = shaped(await own('pastContracts', args, asked), fits); if (mine.state === 'ok') return mine; }
+      const r = await phone.read('/api/player-bundle', { pid: args.playerId }).catch(() => null);
+      return r?.status === 200 ? shaped({ state: 'ok', data: r.body }, fits) : { state: 'error', error: r ? `HTTP ${r.status}` : 'No answer' }; },
     nflDepth: async (args, force) => (/^[A-Z]{2,3}$/.test(args.team ?? '') ? shaped(await loader.loadNflDepth(args.team, force), (d) => depthFrom(d, args.team)) : noPlayer),   // by the loader's own address: the door refuses this one with a league number in it
     nflDepthAll: async (args, force) => shaped(await loader.loadNflDepth('ALL', force), (d) => (d?.ok === true && d.teams ? { ok: true, at: Number.isFinite(Date.parse(d.fetched_at)) ? Date.parse(d.fetched_at) : null, teams: d.teams } : null)),   // every team's, for Home's own list
     // ESPN's NFL games for one week, and one game's box score.
