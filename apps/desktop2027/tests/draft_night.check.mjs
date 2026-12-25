@@ -139,6 +139,7 @@ test('all 72 picks of 2026 against a table worked out separately: “via” is t
   // two that came back and were then sent on again: their own while the first franchise had them, "via" after
   const four = (v) => facts.came(v, v.slots.find((s) => s.label === '1.04')); assert.equal(four(at('1.02')), 'own pick'); assert.equal(four(end), 'via Real Deal Creel'); assert.equal(facts.came(end, end.slots.find((s) => s.label === '4.11')), 'via Sex Manther');
   const still = facts.tonight(at('1.09'), '0008').left.filter((x) => !x.now).map((x) => [x.label, x.came]); for (const [l, c] of still) { const v = at('1.09'), sl = v.slots.find((s) => s.label === l), from = CHAINS_2026[l]?.split(' ')[0]; assert.equal(c, l[0] === '6' ? 'own Round 6 pick' : !from || from === '8' ? 'own pick' : 'via ' + book.teams[2026][from.padStart(4, '0')][0], 'still to come ' + l); assert.equal(sl.holder, '0008'); }
+  const after = facts.tonightAt(readAnswer(replay, replay.read(end.official[8].at), posOf), '1.09').left; assert.deepEqual(after.map((x) => [x.label, x.came]), [['2.09', 'via C-Town Chivalry'], ['3.09', 'via C-Town Chivalry'], ['3.12', 'via Pure Greatness'], ['6.08', 'own Round 6 pick']]);
 });
 test('“via” is the Draft Room’s own rule: the same answer for all 72 picks, before, during and after the draft, and the original franchise in the league’s record', () => {
   const nameOf = (id) => book.teams[2026][id][0]; let via = 0;

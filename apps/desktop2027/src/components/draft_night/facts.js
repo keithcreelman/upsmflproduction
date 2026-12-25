@@ -127,7 +127,7 @@ export function createFacts({ year, book = null, history = [], champions = [], w
   /** What the franchise has done tonight, up to and including this pick. */
   function tonightAt(view, label) {
     const { index, holder } = slotOf(view, label), t = tonight(view, holder), upTo = (l) => slotOf(view, l).index <= index, made = t.made.filter((p) => upTo(p.label));
-    return { name: t.name, id: holder, made, left: view.slots.filter((s) => s.holder === holder && s.index > index).map((s) => s.label), away: t.away.map((x) => x.label), salary: made.reduce((n, p) => n + p.contract.salary, 0) };
+    return { name: t.name, id: holder, made, left: view.slots.filter((s) => s.holder === holder && s.index > index).map((s) => ({ label: s.label, came: came(view, s) })), away: t.away.map((x) => x.label), salary: made.reduce((n, p) => n + p.contract.salary, 0) };
   }
   /** How often this position has gone by now, beside the same stretch of the last four drafts. A draft with a pick or a position missing is left out. */
   function positionTrend(view, label) {

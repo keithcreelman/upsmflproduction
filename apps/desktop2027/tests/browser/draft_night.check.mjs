@@ -58,6 +58,12 @@ for (const [width, height] of SIZES) test(`every screen fits and reads at ${widt
   assert.deepEqual(bad, []);
 }));
 
+test('every pick’s “tonight” screen fits, with where each pick still to come was first from', { skip: !tools }, () => site(async ({ open }) => {
+  const D = await open('draft-night/watch/1-01', { width: 1280, height: 720 }), bad = []; let seen = 0;
+  for (let r = 1; r <= 6; r++) for (let p = 1; p <= 12; p++) { const at = `${r}-${String(p).padStart(2, '0')}`; await D.to('draft-night/watch/' + at); await D.page.keyboard.press('ArrowRight'); for (let i = 0; i < 5 && (await D.phase()) !== 'pick tonight'; i++) await D.run(i < 1 ? 9500 : 6000); if ((await D.phase()) !== 'pick tonight') continue; seen++; await D.settleMotion(); bad.push(...(await fit(D.page)).map((x) => at + ' ' + x)); if (at === '1-09') assert.match(await D.text(), /Still to come\s+2\.09 via C-Town Chivalry · 3\.09 via C-Town Chivalry · 3\.12 via Pure Greatness · 6\.08/); }
+  assert.deepEqual(bad, []); assert.ok(seen >= 20, seen + ' of them');
+}));
+
 test('the longest names in the draft still fit', { skip: !tools }, () => site(async ({ open }) => {
   const bad = [], D = await open('draft-night/watch/6-01', {});
   for (const at of ['6-01', '5-05', '2-06', '1-11', '3-12', '5-03']) { await D.to('draft-night/watch/' + at); await D.page.keyboard.press('ArrowRight'); for (const ms of [2500, 3000, 22000]) { await D.run(ms); await D.settleMotion(); bad.push(...(await fit(D.page)).map((x) => at + ' ' + x)); } if (at === '6-01') await D.shot('long_name'); }
