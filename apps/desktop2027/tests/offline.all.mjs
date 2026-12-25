@@ -123,6 +123,7 @@ import './names.check.mjs';
 import './commissioner.check.mjs';
 import './private_keys.check.mjs';
 import './draft_book.check.mjs';
+import './loads_without_page.check.mjs';
 import './statistics_book.check.mjs';
 import './league_history.check.mjs';
 import './center_front.check.mjs';

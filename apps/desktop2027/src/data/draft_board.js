@@ -7,7 +7,7 @@ const MOST=400,UNDO=40,isObject=v=>!!v&&typeof v==='object'&&!Array.isArray(v),c
 const ids=v=>[...new Set((Array.isArray(v)?v:[]).filter(isId))].slice(0,MOST),tierOk=t=>Number.isInteger(t)&&t>=1&&t<=20;
 function read(raw){
  const info={};for(const [id,x] of Object.entries(isObject(raw?.info)?raw.info:{}))if(isId(id)&&isObject(x)){const r={...(tierOk(x.t)?{t:x.t}:{}),...(typeof x.n==='string'&&x.n.trim()?{n:x.n.trim().slice(0,200)}:{}),...(x.s===true?{s:true}:{}),...(Number.isInteger(x.o)&&x.o>=1&&x.o<=9999?{o:x.o}:{}),...(typeof x.e==='string'&&/^\d{4}-\d\d-\d\d$/.test(x.e)?{e:x.e}:{})};if(Object.keys(r).length)info[id]=r;}
- const order=ids(raw?.order);let last=Math.max(0,...Object.values(info).map(x=>x.o??0));for(const id of order)if(!info[id]?.o)info[id]={...info[id],o:++last};
+ const order=ids(raw?.order);let last=Math.max(0,...Object.values(info).map(x=>x.o).filter(Boolean));for(const id of order)if(!info[id]?.o)info[id]={...info[id],o:++last};
  return {v:1,order,queue:ids(raw?.queue),info};
 }
 const today=()=>{const d=new Date(),two=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate());};

@@ -94,8 +94,9 @@ const LAYOUTS=[['grid','Grid'],['round','By round'],['team','By franchise']];
 /** Room for twelve picks across, for two rounds side by side, and for one thing at a time. The words on the page don't depend on these. */
 const WIDE=1200,TWO=900,PHONE=700,wideNow=()=>globalThis.innerWidth;
 /** What the page's heading says about the board, kept up to date while the room is drawn. */
-const stamp=h('span',{class:'dm-stamp'});
-export const roomStamp=()=>D?stamp:null;
+// made the first time the page asks for it: this file is also read where there is no page
+let stamp=null;
+export const roomStamp=()=>D?(stamp??=h('span',{class:'dm-stamp'})):null;
 function drawDraft(snapshot,teamId,room,next){
  const {replay,feed=null}=room,index=playerIndex(snapshot),queue=privateQueue(teamId,DATA.season),own=()=>boardBook(store,teamId,String(DATA.season)),me=()=>practiceOf(room,teamId),mine=placeFor(store,teamId),unsentKey=mine.key('draftpick.'+teamId);
  const pinned=h('div',{class:'lr-pin dm-pin'}),clock=h('strong',{class:'num dm-elapsed'}),notices=h('div',{class:'lr-notices'}),waitbox=h('div',{class:'dm-wait'}),tabs=h('div',{class:'dm-tabs'}),board=h('section',{class:'dm-boardpart','aria-label':'Draft board'}),
@@ -245,7 +246,7 @@ function drawDraft(snapshot,teamId,room,next){
   if(feed){for(const x of feed.news()){const text='Practice: your selection at '+x.target+': '+endedAs(x);me().notices.unshift(text);speak(text);force=true;if(x.step==='confirmed')mine.store.set(unsentKey,null);}
    const slot=draftAt(room,teamId).current,text=ON_CLOCK+(slot?' at '+slot.label:'')+'.';if(slot?.holder===teamId&&!me().stopped.has(slot.label)){me().stopped.add(slot.label);me().notices.unshift(text);speak(text);force=true;}else if(slot?.holder!==teamId)me().notices=me().notices.filter(t=>!t.startsWith(ON_CLOCK));}
   const now=replay.clock.at;draft=draftAt(room,teamId);changed=changedIn(room,teamId,draft);
-  const time=draft.done?'Final':draft.clockFrom===null?'Before the first pick':room.lostAt!==null?'Not up to date':clockText(now-draft.clockFrom),tick=()=>{clock.textContent=time;for(const n of board.querySelectorAll('.dm-elapsed'))n.textContent=time;stamp.textContent='Updated '+when(room.lostAt??(feed?.readAt??now))+' · MFL-confirmed picks';};tick();
+  const time=draft.done?'Final':draft.clockFrom===null?'Before the first pick':room.lostAt!==null?'Not up to date':clockText(now-draft.clockFrom),tick=()=>{clock.textContent=time;for(const n of board.querySelectorAll('.dm-elapsed'))n.textContent=time;roomStamp().textContent='Updated '+when(room.lostAt??(feed?.readAt??now))+' · MFL-confirmed picks';};tick();
   const shape=[wideNow()>=WIDE,wideNow()>=TWO,phone()].join(),sign=[feed?[feed.version,!!behindLine(feed,now),JSON.stringify(feed.own(teamId)),waiting().map(r=>r.id+r.step+r.why),early(room,teamId).map(x=>x.target)].join():'',draft.made.length,draft.trades.length,room.lostAt===null?'':spanText(now-room.lostAt),shape].join('|');if(!force&&sign===signature)return;signature=sign;
   const across=board.querySelector('.dm-scroll')?.scrollLeft??null;
   keepPlace(page,null,()=>{pinned.replaceChildren(pin());notices.replaceChildren(...[staleLine(room,now),feed?behindLine(feed,now):null,feed?othersLine(feed.own(teamId)):null,...early(room,teamId).map(x=>aheadLine('your pick at '+x.target)),feed&&feed.own(teamId)?.actions.on===false?h('p',{class:'lr-notice is-out'},feed.own(teamId).actions.why):null,...(room.practice?me().notices.slice(0,2):[]).map(t=>h('p',{class:'lr-notice'},t))].filter(Boolean));
