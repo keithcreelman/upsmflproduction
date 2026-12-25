@@ -44,7 +44,8 @@ import { openSiteSearch } from './components/player/search.js';
 import { sitePages } from './data/site_pages.js';
 import { openSignIn, sessionLine } from './components/league/sign_in.js';
 import { leagueCount } from './data/alerts_league.js';
-import { AlertList, alertsFor, homeFacts } from './components/home/home_league.js';
+import { homeFacts } from './components/home/home_league.js';
+import { AlertsPanel as LeagueAlerts, alertsFor } from './components/home/alert_list.js';
 import { Page } from './screens/shared.js';
 import { StatePanel } from './components/state/state.js';
 import { setLive } from './components/kit/act.js';
@@ -63,6 +64,7 @@ import { settingsScreen, reportsScreen, phasesScreen, buildScreen, notFound, pla
 import { libraryScreen } from './screens/library.js';
 import { plural } from './format/index.js';
 import { viewerOf, bandFor, PRIVATE_TO_OWNER } from './core/viewer.js';
+import { addSeasonLine } from './components/header/season_line.js';
 import { ViewingBand } from './components/banner/banner.js';
 import { RULEBOOK } from './data/rulebook.js';
 import { topicHref } from './components/rules/rulebook.js';
@@ -91,7 +93,7 @@ const signIn = (opener) => { store.set('returnTo', { route: location.hash, at: D
 function openers() { return { alerts: $('[data-key="alerts"]', els.bar), more: $('[data-key="more"]', els.bar), acct: $('[data-key="acct"]', els.bar), search: $('[data-key="search"]', els.bar) }; }
 
 function alertsNode(inPanel = true) {
-  if(LOCAL_STANDINGS)return h('div',{class:'upn',role:'dialog','aria-label':'Alerts'},h('div',{class:'upn-h'},h('b',null,'Alerts')),h('div',{class:'upn-body',on:{click:e=>{if(e.target.closest('a,button'))closeAfterNav();}}},AlertList(LOCAL_STANDINGS,homeFacts(LOCAL_STANDINGS,mine().id),mine().id)),Button({label:'Close',onClick:()=>pop.close(true)}));
+  if (LOCAL_STANDINGS) return LeagueAlerts(LOCAL_STANDINGS, homeFacts(LOCAL_STANDINGS, mine().id), mine().id, { dismissed: state.dismissed, onDismiss: S.dismissAlert, onRestore: S.resetDismissed, onConfigure: () => { pop.close(false); location.hash = '#/settings/notifications'; }, onClose: () => pop.close(true), onGo: closeAfterNav });
   const view = S.alertsView();
   return AlertsPanel({ view, checkedAt: simAt(-2 * 60000), inPanel, onDismiss: S.dismissAlert, onConfigure: () => { pop.close(false); location.hash = '#/settings'; }, onRecheck: () => setTimeout(S.recheck, 300), onGo: () => pop.close(false) });
 }
@@ -208,6 +210,7 @@ function renderScreen() {
     setTimeout(() => { throw e; });
     page = Page(h('h1', { id: 'ups-h1', tabindex: '-1' }, s.title), StatePanel({ kind: 'error', title: 'This page didn’t open.', body: 'The other pages still work. Try again, and report it if it keeps happening.', action: Button({ label: 'Try again', onClick: () => render() }) }));
   }
+  if (LOCAL_STANDINGS) addSeasonLine(page, LOCAL_STANDINGS, location.hash);
   els.main.replaceChildren(page);
   if (active) {
     const t = key && els.main.querySelector(`[id="${CSS.escape(key)}"], [data-fk="${CSS.escape(key)}"]`);
@@ -219,7 +222,7 @@ function renderScreen() {
 function render() {
   renderChrome(); renderScreen();
   if (pop.current) { const o = openers()[pop.current.key]; if (o) { pop.current.opener = o; o.setAttribute('aria-expanded', 'true'); } }   // the header was rebuilt: re-point the open panel at the new button
-  if (pop.isOpen('alerts')) { const cur = pop.current; const body = alertsNode(); cur.node.replaceChildren(body); }
+  if (pop.isOpen('alerts')) { const cur = pop.current; const body = alertsNode(), within = cur.node.contains(document.activeElement); cur.node.replaceChildren(body); if (within) body.querySelector('button, a')?.focus({ preventScroll: true }); }
   const m = $('#ups-messages'); if (m) m.textContent = `Messages (${getMessages().length})`;
 }
 
