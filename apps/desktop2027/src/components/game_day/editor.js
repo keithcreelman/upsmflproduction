@@ -108,7 +108,7 @@ export function OptimalDialog({model,edit,opener,redraw}){
   result=edit.apply(list,[...on]);const change=result.gain,bad=result.check.state==='illegal',button=dlg?.dialog.querySelector('.udlg-f .pri');
   total.replaceChildren(...(change===null?[on.size+' of '+plural(list.length,'change')+' picked. What '+(on.size===1?'it adds':'they add')+' can’t be worked out: MFL has no projection for '+names(edit,blank(on))+'.']:[h('b',{class:tone(change)},signed(change)),' projected with '+on.size+' of '+plural(list.length,'change')]));
   // the finish counts injury listings the way the live scores do, so it can move by a different amount; then both are said
-  const then=round(finishGain());finish.replaceChildren(...(base===null||change===null?[]:['Projected finish '+one(base)+' now '+one(round(base+then))+'.',change!==null&&Math.abs(then-change)>=.05?' It counts a questionable player at 75%, a doubtful one at 40% and one listed out at nothing, so it moves by a different amount.':'']));
+  const then=round(finishGain());finish.replaceChildren(...(base===null||change===null?[]:['Projected finish '+one(base)+' now '+one(round(base+then))+'.',change!==null&&Math.abs(then-change)>=.05?' It counts a player listed out at nothing, so it moves by a different amount.':'']));
   problem.hidden=!bad;if(bad){const more=list.filter(c=>result.needs?.includes(c.id));problem.replaceChildren(h('b',null,'These don’t make a legal lineup on their own. '),more.length?'Also take: '+more.map(c=>names(edit,c.in.length?c.in:c.out)).join('; ')+'.':result.check.problems.map(p=>p.text).join(' '));}
   if(button){button.disabled=bad||!on.size;button.textContent='Add '+plural(on.size,'change')+' to my draft';}
  };

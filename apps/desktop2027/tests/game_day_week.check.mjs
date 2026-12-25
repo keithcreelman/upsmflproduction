@@ -20,7 +20,7 @@ function played(spec,change=null){
  const memory={week:[w.liveRead]},snapshot=overlay(w.s,{liveScores:w.missed?{state:'failed',data:null}:w.liveRead,games:ready(w.reads.games,w.now),injuries:ready({players},w.now)},w.missed?{memory}:undefined);
  return {w,snapshot,model:weekModel({snapshot,week:w.week,rosters:w.reads.rosters,games:w.reads.games,now:w.now})};
 }
-const injury=(w,id)=>w.injuries.rows.find(r=>r.playerId===id)?.status??null,SHARE={Questionable:.75,Doubtful:.4,Out:0,IR:0};
+const injury=(w,id)=>w.injuries.rows.find(r=>r.playerId===id)?.status??null,SHARE={Out:0,IR:0};   // MFL's projection counts in full for everyone else, whatever his listing (ruled Dec 24, 2026)
 /** Every team's players, with MFL's projection for each (null: it has none). */
 const everyone=w=>{const proj=new Map(w.s.projections.rows.map(r=>[r.playerId,r.points]));return w.reads.rosters.teams.flatMap(t=>t.players.map(p=>({...p,team:t.id,starter:t.starters.includes(p.id),projected:proj.get(p.id)??null})));};
 /** MFL's raw answer for each player, by id. */
