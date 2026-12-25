@@ -100,10 +100,12 @@ const FREE = ["16387", "15787", "11679"];
 const ALL = Object.keys(ROSTERED).concat(FREE).sort();
 
 // ── boot the page code ───────────────────────────────────────────────────────
-function boot(firstRead) {
+// the page's own active-season reader (#1291): the league read waits for it and never guesses a year
+const SEASON_FNS = SRC.slice(SRC.indexOf("  var leagueYear = null"), SRC.indexOf("  // ---------- Theme (dark default"));
+function boot(firstRead, { season = () => json(200, { ok: true, season: "2026", source: "test" }) } = {}) {
   const clock = { now: Date.parse("2026-10-09T20:00:00Z") };
   const reads = [firstRead];
-  const calls = { leagueState: 0 };
+  const calls = { leagueState: 0, season: 0, years: [] };
   const els = {};
   const el = (id) => (els[id] = els[id] || { id, innerHTML: "", textContent: "", value: "" });
   const teamSel = { id: "asw-team", appendChild(o) { this.options.push(o); }, options: [
@@ -112,7 +114,9 @@ function boot(firstRead) {
     { value: "FA", textContent: "Free Agents", selected: false }] };
   const fetch = async (url) => {
     const u = new URL(url);
+    if (u.pathname === "/api/active-season") { calls.season++; return season(); }
     if (u.pathname === "/api/mfl-league-state") {
+      calls.years.push(u.searchParams.get("YEAR"));
       const answer = reads[Math.min(calls.leagueState, reads.length - 1)];   // read N gets answer N; the last repeats
       calls.leagueState++;
       return answer();
@@ -123,7 +127,7 @@ function boot(firstRead) {
   };
   class FakeDate extends Date { static now() { return clock.now; } }
   const ctx = {
-    API_BASE: "https://w.test", LEAGUE_ID: "74598", THIS_YEAR: 2026,
+    API_BASE: "https://w.test", LEAGUE_ID: "74598", STATS_YEAR: 2026,
     document: { createElement: () => ({}), getElementById: el },
     teamSel, bodyEl: el("asw-body"), metaEl: el("asw-meta"),
     state: { activeTab: "rb", rowsByWorkerPos: {}, sortKey: null },
@@ -135,7 +139,7 @@ function boot(firstRead) {
     console: QUIET,
   };
   vm.createContext(ctx);
-  vm.runInContext(REGION + "\n" + GSEARCH + "\n" + PAGE_FNS + "\nvar __mflTeamCompute = " + COMPUTE + ";", ctx);
+  vm.runInContext(SEASON_FNS + "\n" + REGION + "\n" + GSEARCH + "\n" + PAGE_FNS + "\nvar __mflTeamCompute = " + COMPUTE + ";", ctx);
   const v = {
     ctx, els, calls, clock,
     then(read) { reads.push(read); return v; },     // queue the NEXT read's answer
@@ -214,6 +218,16 @@ test("(a) league-state read FAILS — worker HTTP 500: nobody is FA, filters don
   await expectOwnershipUnknown(boot(literal(500, { error: "boom" })));
 });
 
+test("(a) the active season can't be read: no year is guessed, no roster is read, nobody is FA; the next query asks again", async () => {
+  let up = false;
+  const v = boot(viaRoute(), { season: () => (up ? json(200, { ok: true, season: "2026" }) : json(503, { ok: false, error: "season_unresolved" })) });
+  await settle();
+  await expectOwnershipUnknown(v);
+  t.deepEqual(v.calls.years, [], "no league read without a season");
+  up = true; v.pick();
+  const lab = labels(v, await v.query());
+  t.equal(lab["11679"], "FA"); t.deepEqual(v.calls.years, ["2026"]);
+});
 test("(a) league-state read FAILS — network error reaching the worker", async () => {
   await expectOwnershipUnknown(boot(networkError()));
 });

@@ -1,0 +1,1312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UPS Center: Week 14 &middot; Week 15 Playoff Preview</title>
+<!--wire-meta
+  Automated UPS Center draft (ups_center_auto.py). Rebuild the index with: python pipelines/etl/wire/wire.py index
+  familyId: weekly
+  season: 2026
+  week: 14
+  status: live
+  publishedAt: 2026-12-15T19:48:00Z
+  tags: ups-center
+  heroValue:
+  heroLabel:
+  order:
+  featured: no
+  leadTable:
+-->
+<!--wire-provenance
+  pack: 2026-wk14-preview (editor build, build_wk15.py)
+  packGeneratedAtUtc: 2026-12-15T19:17:38
+Z  engine: ups-center-auto (ups_center_issue.py, story format); claims 5a3667b38946; gaps 1
+-->
+<style data-wire-style="tokens+article" data-wire-style-sha="sha256-dddeb110">
+/* GENERATED - do not edit here.
+   Source: site/wire/wire_tokens.css + site/wire/wire_article.css
+   data-wire-style-sha above is sha256(tokens + LF + article)[:8]; `verify`
+   recomputes it and fails any article whose stamp has gone stale.
+   Regenerate: python pipelines/etl/wire/wire.py restyle */
+/* UPS Wire — design tokens. SINGLE SOURCE OF TRUTH for the Wire's look.
+ *
+ * THE UPS CENTER SET (Keith 2026-09-17: "I'd rather everything the Wire match
+ * UPS Center"), taken from a photo of Stuart Scott and Rich Eisen at the 1990s
+ * SportsCenter desk: sand-tan walls washed with purple light at the edges, a
+ * charcoal logo panel, a brushed-steel desk, Stuart in a dark suit and Rich in
+ * tan. One committed look -- it replaced the dark green/gold almanac palette
+ * ported from docs/design/ups_nfl_comps_reference.html.
+ *
+ * This file + wire_article.css are INLINED into every article at build time
+ * so an article stays self-contained (it renders inside MFL, at its own Pages
+ * URL, and as a Claude Artifact with no network access). Keep this file small
+ * and stable — every byte here is paid for once per article.
+ *
+ * RULES (see site/wire/README.md):
+ *   - No vh/svh/dvh units. Inside an auto-sized iframe 100vh equals the height
+ *     we just set, so the frame grows on every beacon tick, forever. vw is fine.
+ *   - No webfonts. System stack only -- the display stack reaches for a
+ *     condensed face first (Avenir Next Condensed on Apple devices).
+ *
+ * ONE THEME ON PURPOSE. The loader still stamps data-theme="dark" and some
+ * readers' systems prefer dark; the set is a lit studio, so every block below
+ * resolves to the same palette rather than inverting it.
+ *
+ * CONTRAST (measured, WCAG): --gold text on --surface 7.8:1, on --ground 4.9:1;
+ * --on-gold (white) on --gold 8.5:1; --ink-mute on --ground 5.1:1; --cool on
+ * --ground 4.9:1; --brick on --ground 4.7:1; --up on --ground 5.2:1.
+ */
+
+:root {
+  --ground: #DAC2A6;        /* the set wall */
+  --edge: #B793C9;          /* purple light at the wall's edges */
+  --surface: #FAF4EC;       /* lit panels */
+  --surface-2: #EFE3D3;
+  --line: #DCCAB4;
+  --line-2: #C6AD92;
+  --ink: #211A1D;
+  --ink-dim: #3E3438;
+  --ink-mute: #54474C;
+  --gold: #5F3F7A;          /* the accent: purple, for text AND fills */
+  --gold-dim: #9D7FB5;      /* rules, borders, hover edges */
+  --gold-deep: #56396F;
+  --on-gold: #FFFFFF;       /* text on an accent fill -- never --ground (3.8:1) */
+  --brick: #922B25;         /* down / bad */
+  --up: #1B5432;            /* up / good */
+  --cool: #5E4A3C;          /* bronze: the secondary accent */
+  --charcoal: #332C2E;      /* the logo panel */
+  --charcoal-edge: #5B4F52;
+  --on-charcoal: #F6EFE6;   /* 11.9:1 */
+  --on-charcoal-accent: #D2B3E3;  /* lavender on the panel, 7.3:1 */
+  --on-suit-tan: #1F1A1C;   /* Rich's chip, 5.6:1 */
+  --suit-dark: #26252E;     /* Stuart */
+  --suit-tan: #A88E78;      /* Rich */
+  --steel-hi: #F1F3F5;      /* the desk */
+  --steel: #C3C8CE;
+  --steel-lo: #8E959D;
+
+  --display: "Avenir Next Condensed", "Bahnschrift SemiCondensed", "Roboto Condensed", "Arial Narrow",
+             "Helvetica Neue", Arial, sans-serif;
+  --body: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  --maxw: 68rem;
+  /* Article reading column: about 75 characters of 17px sans per line. */
+  --measure: 40rem;
+  color-scheme: light;
+}
+
+/* The same palette, re-stated at the specificity the loader's data-theme stamp
+   and a dark OS preference would otherwise win at. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #DAC2A6; --surface: #FAF4EC; --surface-2: #EFE3D3; --line: #DCCAB4;
+    --ink: #211A1D; --ink-dim: #3E3438; --ink-mute: #54474C;
+    --gold: #5F3F7A; --gold-dim: #9D7FB5; --brick: #922B25; --cool: #5E4A3C;
+  }
+}
+:root[data-theme="dark"], :root[data-theme="light"] {
+  --ground: #DAC2A6; --surface: #FAF4EC; --surface-2: #EFE3D3; --line: #DCCAB4;
+  --ink: #211A1D; --ink-dim: #3E3438; --ink-mute: #54474C;
+  --gold: #5F3F7A; --gold-dim: #9D7FB5; --brick: #922B25; --cool: #5E4A3C;
+  color-scheme: light;
+}
+
+/* The reference put min-height:100vh on .page. Dropped deliberately (see the
+   vh rule above); this fills the viewport standalone without the feedback loop. */
+html { background: var(--ground); }
+
+* { box-sizing: border-box; }
+
+/* UPS Wire — article components.
+ *
+ * Ported from docs/design/ups_nfl_comps_reference.html (lines 51-195), class
+ * names prefixed .wire- so nothing collides with MFL's own stylesheet or with
+ * another hub. Everything is scoped under .wire-page: this file is loaded by
+ * the shell too, and bare `table`/`ul`/`footer` selectors would leak into it.
+ *
+ * INLINED into every article at build time alongside wire_tokens.css. Same
+ * rules apply: no vh/svh/dvh units (vw is fine), no webfonts.
+ *
+ * READING TYPE (2026-09-10). The first published team reviews set 16px body
+ * copy across a 62rem column -- about 125 characters a line -- with ZERO space
+ * between paragraphs, so every article read as one grey slab. Articles now sit
+ * in a --measure column, paragraphs are spaced by the section's flex gap, the
+ * first paragraph after a section heading is set as a lede, and section
+ * headings are real headings rather than 11px labels.
+ *
+ * Labels never go below 0.72rem.
+ */
+
+/* ---------- page frame ---------- */
+.wire-page {
+  background: var(--ground);
+  /* Purple light at the wall's edges, kept inside the page padding (min 1rem)
+     so no text ever sits on it -- small labels on the purple measured 3.2:1. */
+  box-shadow: inset 0.75rem 0 1.1rem -0.55rem var(--edge), inset -0.75rem 0 1.1rem -0.55rem var(--edge);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 1.06rem;
+  line-height: 1.6;
+  padding: clamp(1rem, 4vw, 3rem) clamp(1rem, 5vw, 2rem) 5rem;
+}
+.wire-wrap { max-width: var(--maxw); margin: 0 auto; display: flex; flex-direction: column; gap: 2.5rem; }
+.wire-wrap.wire-article { max-width: var(--measure); gap: 2rem; }
+.wire-page button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* ---------- hero ---------- */
+.wire-hero { display: flex; flex-direction: column; gap: 0.85rem; padding-bottom: 1.25rem; position: relative; }
+.wire-hero::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 0.6rem; border-radius: 3px;
+  background: linear-gradient(var(--steel-hi), var(--steel) 55%, var(--steel-lo));
+}
+.wire-eyebrow {
+  font-family: var(--display);
+  font-size: 0.74rem; font-weight: 700; letter-spacing: 0.16em;
+  text-transform: uppercase; color: var(--gold);
+}
+/* Scoped to the hero: a bare `.wire-page h1` also beat the shell's wordmark. */
+.wire-hero h1 {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(1.85rem, 5.6vw, 2.9rem);
+  line-height: 1.07;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+  margin: 0;
+}
+.wire-dek {
+  font-size: clamp(1.08rem, 2.4vw, 1.22rem);
+  line-height: 1.5;
+  color: var(--ink-dim);
+  max-width: 60ch;
+  margin: 0;
+}
+
+/* An optional hero photo, its OWN block above the eyebrow/title/dek -- not a
+   background behind them. The source art already carries its own "UPS WIRE"
+   title baked in, so overlaying the article's real headline on top of it
+   doubled up two competing titles in the same space and neither read
+   cleanly. A plain image block sidesteps that: nothing needs to stay legible
+   over anything else. */
+.wire-hero-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  margin: 0 0 0.35rem;
+}
+
+/* ---------- key numbers under the dek ---------- */
+.wire-kpis {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(5.6rem, 1fr));
+  gap: 0.9rem 1.1rem; padding: 0.9rem 0; margin-top: 0.35rem;
+  border-block: 1px solid var(--line);
+}
+/* space-between: a label that wraps to two lines must not knock its value out
+   of line with the values beside it. */
+.wire-kpi { display: flex; flex-direction: column; justify-content: space-between; gap: 0.2rem; min-width: 0; }
+.wire-kpi-l {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-mute);
+  line-height: 1.25;
+}
+.wire-kpi-v {
+  font-family: var(--mono); font-size: 1.2rem; line-height: 1.1;
+  color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+@media (max-width: 34rem) { .wire-kpi-v { font-size: 1.05rem; } }
+.wire-kpi-v small { font-size: 0.72rem; color: var(--ink-mute); margin-left: 0.2rem; }
+.wire-kpi-lead .wire-kpi-v { color: var(--gold); }
+
+/* ---------- method / "how this was built" panel ---------- */
+/* Sits at the END of the article, above the footer: it is reference material,
+   and at the top it pushed the first sentence below a phone's first screen. */
+.wire-method {
+  border-left: 3px solid var(--gold-dim); border-radius: 0 10px 10px 0;
+  background: var(--surface);
+  padding: 1rem 1.15rem;
+  display: flex; flex-direction: column; gap: 0.5rem;
+  font-size: 0.92rem;
+  color: var(--ink-dim);
+}
+.wire-method b { color: var(--ink); font-weight: 700; }
+.wire-method .wire-mh {
+  font-family: var(--display); font-size: 0.74rem; font-weight: 700;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold);
+}
+.wire-method summary.wire-mh { cursor: pointer; list-style: none; }
+.wire-method summary.wire-mh::-webkit-details-marker { display: none; }
+.wire-method summary.wire-mh::before {
+  content: "\25B8"; display: inline-block; margin-right: 0.45rem;
+  transition: transform 0.12s ease;
+}
+.wire-method details[open] > summary.wire-mh::before { transform: rotate(90deg); }
+.wire-method summary.wire-mh:hover { color: var(--ink); }
+.wire-method-count { color: var(--ink-mute); font-weight: 400; letter-spacing: 0.08em; }
+.wire-method-body {
+  display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.7rem;
+}
+
+@media print {
+  /* Force the disclosure open on paper -- a caveat nobody can click to is a
+     caveat nobody reads. */
+  .wire-method details > *:not(summary) { display: block !important; }
+  .wire-method-body { display: flex !important; }
+}
+
+/* ---------- tables ---------- */
+/* No min-width: the old 44rem floor made every table about twice the width of
+   a phone. Wide tables carry .wire-stack instead and fold into label/value
+   rows on a narrow screen (see the media query below). */
+.wire-tablewrap { overflow-x: auto; border: 1px solid var(--line-2); background: var(--surface); border-radius: 10px; }
+.wire-page table { border-collapse: collapse; width: 100%; }
+.wire-page th, .wire-page td { padding: 0.55rem 0.75rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+.wire-page td { font-size: 0.93rem; line-height: 1.45; }
+.wire-page th {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ink-mute); background: var(--surface-2);
+}
+.wire-page tbody tr:last-child td { border-bottom: none; }
+.wire-page td.wire-num, .wire-page th.wire-num {
+  font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; font-size: 0.86rem;
+}
+/* Values only: a long numeric HEADER must still be free to wrap. */
+.wire-page td.wire-num { white-space: nowrap; }
+.wire-page td.wire-owner { font-weight: 700; font-family: var(--display); letter-spacing: -0.01em; }
+.wire-page td.wire-comp {
+  font-family: var(--display); font-weight: 700; font-size: 0.8rem;
+  letter-spacing: 0.02em; text-transform: uppercase; color: var(--cool);
+}
+.wire-page td.wire-rings { font-family: var(--mono); color: var(--gold); letter-spacing: 0.1em; text-align: center; }
+.wire-zero { color: var(--ink-mute); }
+/* A sentence-length column keeps a readable width; the wrap scrolls sideways. */
+.wire-page th.wire-long, .wire-page td.wire-long { min-width: 17rem; }
+.wire-page th.wire-longer, .wire-page td.wire-longer { min-width: 30rem; }
+/* stack:"always" -- the phone card layout at every width (short tables of sentences). */
+.wire-stack-all table, .wire-stack-all tbody, .wire-stack-all tr, .wire-stack-all td { display: block; width: 100%; }
+.wire-stack-all thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.wire-stack-all tr { padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--line); }
+.wire-stack-all tbody tr:last-child { border-bottom: none; }
+.wire-page .wire-stack-all td, .wire-page .wire-stack-all td.wire-num, .wire-page .wire-stack-all td.wire-long, .wire-page .wire-stack-all td.wire-longer {
+  display: grid; grid-template-columns: minmax(7rem, 26%) 1fr; gap: 0.8rem;
+  padding: 0.18rem 0; border: none; text-align: left; white-space: normal; min-width: 0;
+}
+.wire-stack-all td::before {
+  content: attr(data-label);
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute);
+  padding-top: 0.12rem;
+}
+
+@media (max-width: 34rem) {
+  .wire-page th, .wire-page td { padding: 0.5rem 0.55rem; }
+  .wire-stack table, .wire-stack tbody, .wire-stack tr, .wire-stack td { display: block; width: 100%; }
+  .wire-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .wire-stack tr { padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--line); }
+  .wire-stack tbody tr:last-child { border-bottom: none; }
+  .wire-page .wire-stack th.wire-long, .wire-page .wire-stack td.wire-long,
+  .wire-page .wire-stack th.wire-longer, .wire-page .wire-stack td.wire-longer { min-width: 0; }
+  .wire-page .wire-stack td, .wire-page .wire-stack td.wire-num {
+    display: grid; grid-template-columns: minmax(5.5rem, 34%) 1fr; gap: 0.7rem;
+    padding: 0.16rem 0; border: none; text-align: left; white-space: normal;
+  }
+  .wire-stack td::before {
+    content: attr(data-label);
+    font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute);
+    padding-top: 0.12rem;
+  }
+}
+
+/* ---------- section headers ---------- */
+.wire-sechead {
+  font-family: var(--display);
+  font-size: clamp(1.35rem, 3.8vw, 1.65rem); font-weight: 800;
+  line-height: 1.15; letter-spacing: -0.012em;
+  color: var(--ink); text-wrap: balance;
+  padding-bottom: 0.55rem; border-bottom: 2px solid var(--gold-dim);
+  margin: 0 0 0.35rem;
+}
+
+/* ---------- cards ---------- */
+.wire-cards { display: flex; flex-direction: column; gap: 1rem; }
+.wire-card {
+  background: var(--surface);
+  border: 1px solid var(--line-2); border-top: 3px solid var(--gold); border-radius: 10px;
+  padding: 1.15rem clamp(1rem, 3vw, 1.5rem) 1.3rem;
+  display: flex; flex-direction: column; gap: 0.8rem;
+}
+.wire-chead { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; }
+.wire-rank {
+  font-family: var(--mono); font-size: 0.95rem; font-weight: 700;
+  color: var(--ink-mute); font-variant-numeric: tabular-nums;
+}
+.wire-cname {
+  font-family: var(--display); font-weight: 800;
+  font-size: clamp(1.15rem, 3.4vw, 1.5rem);
+  letter-spacing: -0.015em; text-transform: uppercase; margin: 0;
+}
+.wire-badge {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--on-gold); background: var(--cool);
+  padding: 0.22rem 0.55rem; white-space: nowrap; border-radius: 3px;
+}
+
+/* ---------- stat strip ---------- */
+.wire-strip { display: flex; flex-wrap: wrap; gap: 1.1rem; padding: 0.55rem 0; border-block: 1px solid var(--line); }
+.wire-stat { display: flex; flex-direction: column; gap: 0.1rem; }
+.wire-slabel {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-mute);
+}
+.wire-sval { font-family: var(--mono); font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.wire-sval.wire-gold { color: var(--gold); }
+.wire-sval.wire-bad { color: var(--brick); }
+
+/* ---------- meter bar (pure CSS, no SVG) ---------- */
+.wire-apbar { flex: 1 1 9rem; min-width: 8rem; display: flex; flex-direction: column; gap: 0.28rem; justify-content: center; }
+.wire-track { height: 5px; background: var(--surface-2); border: 1px solid var(--line); position: relative; }
+.wire-fill { position: absolute; inset: 0 auto 0 0; background: var(--cool); }
+
+/* ---------- prose ---------- */
+.wire-page ul { margin: 0; padding-left: 1.05rem; display: flex; flex-direction: column; gap: 0.42rem; }
+.wire-page li { font-size: 0.98rem; }
+.wire-page li b { color: var(--ink); }
+.wire-page p { margin: 0; }
+.wire-flag { color: var(--brick); font-weight: 700; }
+
+/* The opening paragraph of every section, and an explicit lead, read larger:
+   it is where the eye lands after a page turn. */
+.wire-sechead + p, .wire-page p.wire-lede { font-size: 1.2rem; line-height: 1.55; }
+
+.wire-page blockquote {
+  margin: 0; padding: 0.7rem 0.95rem;
+  background: var(--surface); border: 1px solid var(--line-2); border-left: 4px solid var(--gold); border-radius: 8px;
+  color: var(--ink); font-style: normal; font-size: 1rem;
+}
+.wire-page blockquote span { color: var(--ink-mute); font-style: normal; font-size: 0.88rem; }
+
+/* ---------- superlatives ---------- */
+.wire-supers { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.9rem; }
+.wire-super { background: var(--surface); border: 1px solid var(--line-2); border-top: 3px solid var(--gold); border-radius: 10px; padding: 1rem 1.1rem; }
+.wire-super h3 {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.13em; text-transform: uppercase; color: var(--gold);
+  margin: 0 0 0.45rem;
+}
+.wire-super p { margin: 0; font-size: 0.95rem; color: var(--ink-dim); }
+.wire-super p b { color: var(--ink); }
+
+.wire-page footer { color: var(--ink-mute); font-size: 0.85rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+
+/* ---------- figures (tables and inline SVG charts) ---------- */
+.wire-fig { margin: 0.4rem 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.wire-fig-title {
+  font-family: var(--display); font-size: 0.98rem; font-weight: 700;
+  letter-spacing: -0.005em; color: var(--ink); margin: 0;
+}
+.wire-fig svg { width: 100%; height: auto; display: block; }
+.wire-fig figcaption { font-size: 0.86rem; line-height: 1.5; color: var(--ink-mute); }
+.wire-fig details { font-size: 0.86rem; color: var(--ink-dim); }
+.wire-fig summary { cursor: pointer; color: var(--gold); font-family: var(--display); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; }
+
+/* ---------- section paging ("flip through") ---------- */
+/* Default state is every section visible — that IS the graceful degradation.
+   The runtime adds .wire-paged to <html> only once it has booted, so printing,
+   a JS-less Artifact sandbox, or a broken script all read as one long scroll.
+   Sections are flex columns so the GAP spaces the paragraphs. */
+.wire-sec { display: flex; flex-direction: column; gap: 1.15rem; }
+.wire-paged .wire-sec { display: none; }
+.wire-paged .wire-sec.wire-on { display: flex; }
+
+/* .wire-js gates the rail, .wire-paged gates section visibility. Two classes,
+   not one, so "Read all" can drop paging without hiding the control that turns
+   it back on. ONE ROW, always: pills are numbers (full titles ride in the
+   title/aria-label) because five wrapped titles were five rows on a phone. */
+.wire-rail {
+  display: none; flex-wrap: nowrap; align-items: center; gap: 0.35rem;
+  overflow-x: auto; padding-bottom: 0.8rem; border-bottom: 1px solid var(--line);
+}
+.wire-js .wire-rail { display: flex; }
+/* Inset, because the rail's overflow-x clips anything drawn outside a button. */
+.wire-rail button:focus-visible { outline-offset: -3px; }
+.wire-rail-pill,
+.wire-rail-nav,
+.wire-rail-all {
+  font-family: var(--display); font-size: 0.74rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink-dim); background: var(--surface);
+  border: 1px solid var(--line); padding: 0.45rem 0.6rem; border-radius: 5px;
+  cursor: pointer; line-height: 1; flex: 0 0 auto;
+}
+.wire-rail-pill { min-width: 2.1rem; font-family: var(--mono); letter-spacing: 0; }
+.wire-rail-pill:hover, .wire-rail-nav:hover, .wire-rail-all:hover { color: var(--ink); border-color: var(--gold-dim); }
+.wire-rail-pill[aria-current="true"] { color: var(--on-gold); background: var(--gold); border-color: var(--gold); }
+.wire-rail-nav[disabled] { opacity: 0.35; cursor: default; }
+.wire-rail-nav[disabled]:hover { color: var(--ink-dim); border-color: var(--line); }
+.wire-rail-all { margin-left: auto; color: var(--gold); }
+.wire-rail-named .wire-rail-pill { font-family: var(--display); letter-spacing: 0.06em; padding: 0.5rem 0.75rem; }
+.wire-rail-named .wire-rail-pill b { color: var(--gold); margin-right: 0.35rem; }
+.wire-rail-named .wire-rail-pill[aria-current="true"] b { color: var(--on-gold); }
+.wire-rail-count { font-family: var(--mono); font-size: 0.78rem; color: var(--ink-mute); font-variant-numeric: tabular-nums; }
+
+/* End-of-section pager. A reader who finishes a long section on a phone should
+   not have to scroll back up to the rail to turn the page. */
+.wire-secnav { display: none; }
+.wire-paged .wire-secnav {
+  display: flex; gap: 0.6rem; margin-top: 0.8rem; padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
+}
+.wire-secnav button {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem;
+  text-align: left; font: inherit; color: var(--ink); cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line-2); padding: 0.75rem 0.9rem; border-radius: 8px;
+}
+.wire-secnav button:hover { border-color: var(--gold-dim); }
+.wire-secnav .wire-secnav-fwd { align-items: flex-end; text-align: right; border-color: var(--gold-dim); }
+.wire-secnav small {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold);
+}
+.wire-secnav span { font-family: var(--display); font-weight: 700; font-size: 1rem; line-height: 1.25; }
+
+/* ---------- Top nav. Hidden unless the runtime says we are embedded. ---------- */
+.wire-topbar { display: none; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
+.wire-embedded .wire-topbar { display: flex; }
+.wire-topnav { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.wire-navlink {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--gold); background: var(--surface); border: 1px solid var(--gold-dim);
+  padding: 0.4rem 0.7rem; cursor: pointer; line-height: 1; border-radius: 5px;
+}
+.wire-navlink:hover { color: var(--on-gold); background: var(--gold); }
+.wire-topbar-title { font-family: var(--display); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--on-charcoal); background: var(--charcoal); padding: 0.3rem 0.6rem; border-radius: 4px; margin-left: auto; }
+
+@media (max-width: 34rem) {
+  .wire-strip { gap: 0.85rem; }
+  .wire-apbar { flex-basis: 100%; }
+  /* The arrows duplicate the numbered pills and the end-of-section pager; on
+     a phone they pushed "Read all" off the edge of the rail. And a phone rail
+     WRAPS rather than scrolls, so a long article's "Read all" is never hidden. */
+  .wire-rail > .wire-rail-nav { display: none; }
+  .wire-rail { flex-wrap: wrap; overflow-x: visible; }
+  .wire-secnav span { font-size: 0.94rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wire-page *, .wire-page *::before { transition: none !important; }
+}
+
+/* ---------- play card ---------- */
+/* A callout for a big performance. Deliberately NOT an embedded clip -- see
+   wire_pack.Pack.playcard: nothing maps a (player, week) to a verified video,
+   and a wrong clip asserts a falsehood more convincingly than a wrong sentence.
+   Self-contained markup so the article still works with no network at all. */
+.wire-play {
+  border: 1px solid var(--line-2); border-left: 4px solid var(--gold); border-radius: 10px;
+  background: var(--surface); padding: 0.9rem 1.1rem;
+  display: flex; flex-direction: column; gap: 0.3rem;
+}
+/* Real, hosted assets (MFL's own player-photo archive + franchise logo) --
+   see render_playcard's own comment for why no fake/placeholder video ships
+   here but a real photo does. Keith 2026-09-16: "The Team's Logo is WAYYYYY
+   to small" -- a corner badge over the headshot read as decorative, not an
+   affiliation. The mark now sits beside the photo at real size, its own
+   clearly legible element, not a dot fighting the photo for space. */
+.wire-play-media { display: flex; align-items: flex-start; gap: 0.5rem; flex: 0 0 auto; }
+.wire-play-photo {
+  width: 4.5rem; height: 4.5rem; border-radius: 6px; object-fit: cover;
+  background: var(--surface-2); border: 1px solid var(--line); display: block;
+}
+.wire-play-photo-placeholder {
+  display: flex; align-items: center; justify-content: center;
+}
+.wire-play-photo-placeholder::before {
+  content: "\1F3C8"; font-size: 1.6rem; opacity: 0.5;
+}
+.wire-play-logo {
+  width: 3.5rem; height: 3.5rem; border-radius: 8px; object-fit: contain;
+  background: var(--surface-2); border: 1px solid var(--line); padding: 0.2rem; display: block;
+}
+@media (max-width: 30rem) {
+  .wire-play-photo, .wire-play-logo { width: 3.25rem; height: 3.25rem; }
+}
+.wire-play:has(> .wire-play-media) { flex-direction: row; align-items: flex-start; gap: 0.9rem; }
+.wire-play-body { display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 auto; min-width: 0; }
+.wire-play-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.wire-play-name {
+  font-family: var(--display); font-weight: 800; font-size: 1.05rem;
+  letter-spacing: -0.01em; text-transform: uppercase; color: var(--ink);
+}
+.wire-play-meta, .wire-play-owner {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-mute);
+}
+.wire-play-score {
+  font-family: var(--mono); font-size: 2rem; line-height: 1;
+  color: var(--gold); font-variant-numeric: tabular-nums;
+}
+.wire-play-line { font-size: 0.95rem; color: var(--ink-dim); }
+.wire-play-note {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--cool);
+}
+.wire-play-watch {
+  align-self: flex-start; margin-top: 0.35rem;
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--gold); text-decoration: none;
+  border-bottom: 1px solid var(--gold-dim); padding-bottom: 0.1rem;
+}
+.wire-play-watch:hover { color: var(--ink); border-bottom-color: var(--ink); }
+.wire-play-video { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+.wire-play-vsrc {
+  font-family: var(--display); font-size: 0.66rem; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute);
+}
+
+/* ---------- per-game drilldown ---------- */
+/* The games section reads as a summary at a glance, with any single game
+   openable for the breakdown. Closed by default so covering every result does
+   not produce a wall. */
+.wire-games { display: flex; flex-direction: column; gap: 0.4rem; }
+.wire-game { border: 1px solid var(--line-2); background: var(--surface); border-radius: 8px; }
+.wire-game[open] { border-left: 3px solid var(--gold); }
+.wire-game-sum {
+  cursor: pointer; list-style: none; padding: 0.7rem 0.9rem;
+  display: flex; align-items: baseline; gap: 0.7rem; flex-wrap: wrap;
+}
+.wire-game-sum::-webkit-details-marker { display: none; }
+.wire-game-sum::before {
+  content: "\25B8"; color: var(--gold); transition: transform 0.12s ease;
+}
+.wire-game[open] > .wire-game-sum::before { transform: rotate(90deg); }
+.wire-game-teams {
+  font-family: var(--display); font-weight: 700; font-size: 0.85rem;
+  letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink);
+}
+.wire-game-teams em { color: var(--ink-mute); font-style: normal; font-weight: 400; }
+.wire-game-score {
+  font-family: var(--mono); font-size: 0.85rem; color: var(--gold);
+  font-variant-numeric: tabular-nums; margin-left: auto;
+}
+.wire-game-tag {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--on-gold); background: var(--cool); padding: 0.15rem 0.4rem; border-radius: 3px;
+}
+.wire-game-body {
+  padding: 0 0.9rem 0.8rem; display: flex; flex-direction: column; gap: 0.3rem;
+  border-top: 1px solid var(--line); padding-top: 0.7rem;
+}
+.wire-game-row { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.9rem; }
+.wire-game-row span:first-child {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-mute);
+  padding-top: 0.15rem;
+}
+.wire-game-row span:last-child { color: var(--ink-dim); text-align: right; }
+.wire-game-note { font-size: 0.88rem; color: var(--cool); font-style: italic; padding-top: 0.2rem; }
+
+@media print { .wire-game-body { display: flex !important; } }
+
+/* ---------- game deck (flip through full game pages) ---------- */
+.wire-gamedeck { display: flex; flex-direction: column; gap: 1rem; }
+.wire-gamedeck-rail { display: none; flex-wrap: wrap; align-items: center; gap: 0.35rem;
+  padding-bottom: 0.8rem; border-bottom: 1px solid var(--line); }
+.wire-deck-on .wire-gamedeck-rail { display: flex; }
+/* The bottom copy (same rail, same behavior -- see initGameDeck) sits after
+   the last division and before whatever the article places next, so a
+   border-top instead of border-bottom separates it from the page above. */
+.wire-gamedeck-rail-bottom { border-bottom: none; border-top: 1px solid var(--line);
+  padding-bottom: 0; padding-top: 0.8rem; margin-top: 0.2rem; }
+.wire-gamepill {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-mute); background: var(--surface);
+  border: 1px solid var(--line-2); padding: 0.4rem 0.6rem; cursor: pointer; line-height: 1; border-radius: 5px;
+}
+.wire-gamepill:hover { color: var(--ink); border-color: var(--gold-dim); }
+.wire-gamepill[aria-current="true"] { color: var(--on-gold); background: var(--gold); border-color: var(--gold); }
+
+.wire-gamepage { display: block; }
+.wire-deck-on .wire-gamepage { display: none; }
+.wire-deck-on .wire-gamepage.wire-on { display: block; }
+
+.wire-gamepage-head { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
+.wire-gamepage-kicker {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold);
+}
+.wire-gamepage-score { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.wire-gp-team {
+  font-family: var(--display); font-weight: 800; font-size: clamp(1rem, 2.6vw, 1.35rem);
+  text-transform: uppercase; letter-spacing: -0.01em; color: var(--ink);
+}
+.wire-gp-num {
+  font-family: var(--mono); font-size: clamp(1.1rem, 3vw, 1.6rem);
+  color: var(--gold); font-variant-numeric: tabular-nums;
+}
+.wire-gp-dash { color: var(--ink-mute); }
+.wire-gp-lose { color: var(--ink-mute); }
+
+/* tale of the tape */
+.wire-tott { border: 1px solid var(--line-2); background: var(--surface); margin-bottom: 1rem; border-radius: 8px; overflow: hidden; }
+.wire-tott-head, .wire-tott-row {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  gap: 0.6rem; padding: 0.45rem 0.8rem;
+}
+.wire-tott-head {
+  background: var(--surface-2); border-bottom: 1px solid var(--line);
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-mute);
+}
+.wire-tott-head span:first-child { text-align: left; }
+.wire-tott-head span:last-child { text-align: right; }
+.wire-tott-row { border-bottom: 1px solid var(--line); }
+.wire-tott-row:last-child { border-bottom: none; }
+.wire-tott-v {
+  font-family: var(--mono); font-size: 0.9rem; color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+.wire-tott-row .wire-tott-v:first-child { text-align: left; }
+.wire-tott-row .wire-tott-v:last-child { text-align: right; }
+.wire-tott-win { color: var(--gold); font-weight: 700; }
+.wire-tott-l {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute);
+  white-space: nowrap;
+}
+.wire-gamepage-body { display: flex; flex-direction: column; gap: 0.3rem; }
+
+/* Kicker + division tag on one line above the score. The division tag matters:
+   a reader cannot tell a division rival from a stranger by the owners' names,
+   and four automatic playoff bids are decided inside those groups. */
+.wire-gamepage-tags { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.wire-game-tag-div { background: var(--gold); color: var(--on-gold); }
+
+/* The writer's own paragraph about THIS matchup -- set larger than body copy
+   because on a game page it is the article, not a caption. */
+.wire-game-blurb {
+  font-size: 1.05rem; line-height: 1.62; color: var(--ink-dim);
+  border-left: 2px solid var(--gold-dim); padding-left: 0.9rem; margin-bottom: 1.1rem;
+}
+.wire-game-blurb p { margin: 0 0 0.6rem; }
+.wire-game-blurb p:last-child { margin-bottom: 0; }
+
+/* A card inside a game page sits tighter than one breaking up body copy. */
+.wire-gamepage .wire-play { margin: 1rem 0; }
+.wire-gamepage blockquote { margin-top: 1rem; }
+
+@media print { .wire-deck-on .wire-gamepage { display: block !important; } }
+
+/* Sortable table headers (the article runtime wires these up). */
+th.wire-sortable { cursor: pointer; user-select: none; -webkit-user-select: none; }
+th.wire-sortable:hover,
+th.wire-sortable:focus-visible { color: var(--wire-ink, inherit); text-decoration: underline; }
+th.wire-sortable::after { content: " \2195"; opacity: .28; font-size: .85em; }
+th.wire-sortable[aria-sort="ascending"]::after { content: " \2191"; opacity: .9; }
+th.wire-sortable[aria-sort="descending"]::after { content: " \2193"; opacity: .9; }
+@media (max-width: 700px) { th.wire-sortable::after { content: ""; } }
+
+/* ---------- the desk: two anchors trading the week, plus an occasional guest ---------- */
+/* Keith 2026-09-15: "Stuart: line passes it to Rich." Each line carries its
+   speaker as a generated label; with no CSS it still reads "Stuart: ...".
+   "boomer" added 2026-09-29 for a guest-host segment tossed to and from inside
+   the desk -- same markup, same rule, its own badge color so a reader can tell
+   at a glance the desk handed the mic to someone else. */
+.wire-desk-line { padding: 0.6rem 0.9rem; background: var(--surface); border: 1px solid var(--line-2); border-radius: 8px; }
+.wire-desk-who {
+  display: inline-block; font-family: var(--display); font-weight: 800; font-size: 0.76rem;
+  letter-spacing: 0.12em; text-transform: uppercase; margin-right: 0.5rem;
+  padding: 0.2rem 0.55rem; border-radius: 4px; vertical-align: 0.08em;
+}
+.wire-desk-stuart .wire-desk-who { color: var(--on-charcoal); background: var(--suit-dark); }
+.wire-desk-rich .wire-desk-who { color: var(--on-suit-tan); background: var(--suit-tan); }
+.wire-desk-boomer .wire-desk-who { color: var(--on-gold); background: var(--gold); }
+.wire-sechead + p.wire-desk-line { font-size: 1.12rem; }
+.wire-sec > .wire-desk-line + .wire-desk-line { margin-top: -0.55rem; }
+.wire-pot-desk { border-left: 0; padding-left: 0; }
+.wire-pot-desk .wire-desk-line { margin: 0 0 0.65rem; }
+
+/* ---------- pots: every game a division played, on one page ---------- */
+.wire-pot-banner .wire-gp-team { font-size: clamp(1.2rem, 3.2vw, 1.7rem); }
+.wire-potpage .wire-fig { margin: 0.4rem 0 0.2rem; }
+.wire-pot-lines { display: flex; flex-direction: column; gap: 0.3rem; margin: 0.9rem 0; }
+.wire-pot-line {
+  display: grid; grid-template-columns: 1fr auto auto auto 1fr auto;
+  gap: 0.5rem; align-items: baseline; font-size: 0.95rem;
+}
+.wire-pot-line .wire-gp-num { font-size: 1.05rem; }
+.wire-pot-w { color: var(--ink); font-weight: 700; text-align: right; }
+.wire-pot-l { color: var(--ink-mute); }
+.wire-pot-margin { color: var(--ink-mute); font-size: 0.8rem; font-family: var(--mono); }
+@media (max-width: 520px) {
+  .wire-pot-line { grid-template-columns: 1fr auto auto auto 1fr; }
+  .wire-pot-margin { display: none; }
+}
+
+/* ---------- UPS Center (Keith 2026-09-17) ---------- */
+/* The weekly show's own pieces, scoped under .uc so its short class names
+   (.lt, .card, .play, .division ...) can never reach another article. Ported
+   from the UPS Center mockup; colors are the shared tokens. */
+.uc *{box-sizing:border-box}
+.uc [hidden]{display:none!important}
+.uc button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.uc .mast > *{position:relative}
+.uc .anchors{font-family:var(--display);font-weight:600;font-size:clamp(1.05rem,2.4vw,1.3rem);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);margin:.25rem 0 .2rem}
+.uc .anchors b{color:var(--suit-dark);font-weight:800}
+.uc .anchors i{font-style:normal;color:var(--cool);font-weight:800}
+.uc .editions{font-family:var(--display);font-weight:600;font-size:1.2rem;color:var(--cool);margin:0 0 .9rem}
+.uc .label{font-family:var(--display);font-weight:700;font-size:.82rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin:2.2rem 0 .75rem;display:flex;flex-wrap:wrap;column-gap:.6rem;row-gap:.15rem;align-items:baseline}
+.uc .label small{font:inherit;color:var(--ink-mute);letter-spacing:.1em;flex:1 1 auto}
+.uc .label .seg{color:var(--on-gold);background:var(--gold);border-radius:3px;padding:0 .4rem}
+.uc .desk-lines{display:flex;flex-direction:column;gap:.55rem}
+.uc .lt{display:grid;grid-template-columns:6.2rem minmax(0,1fr);align-items:stretch;background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.uc .lt .who{font-family:var(--display);font-weight:800;font-size:.95rem;letter-spacing:.14em;text-transform:uppercase;display:flex;align-items:flex-start;justify-content:center;padding:.75rem .4rem}
+.uc .lt.stuart .who{background:var(--suit-dark);color:var(--on-charcoal)}
+.uc .lt.rich .who{background:var(--suit-tan);color:var(--on-suit-tan)}
+.uc .lt.boomer .who{background:var(--gold);color:var(--on-gold)}
+.uc .lt.kenny .who{background:var(--cool);color:var(--on-charcoal)}
+.uc a.rcpt{color:inherit;text-decoration:underline dotted var(--gold-dim);text-underline-offset:.18em}
+.uc a.rcpt:hover{text-decoration:underline solid var(--gold)}
+.uc a.rcpt:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:2px}
+.uc .lt p{margin:0;padding:.65rem .95rem;font-size:1.02rem;line-height:1.5}
+.uc .division{background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;padding:clamp(1rem,3vw,1.7rem);display:flex;flex-direction:column;gap:1rem}
+.uc .face{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:clamp(.6rem,2.5vw,1.6rem);padding-bottom:1rem;border-bottom:1px solid var(--line)}
+.uc .side{display:flex;flex-direction:column;gap:.45rem;align-items:center;text-align:center;min-width:0}
+.uc .plate{position:relative;width:100%;max-width:15rem;aspect-ratio:2.8/1;background:var(--charcoal);border:2px solid var(--charcoal-edge);border-radius:10px;overflow:hidden}
+.uc .plate img{position:absolute;inset:.4rem;width:calc(100% - .8rem);height:calc(100% - .8rem);object-fit:contain}
+.uc .side .nm{font-family:var(--display);font-weight:700;font-size:clamp(1.05rem,2.6vw,1.45rem);text-transform:uppercase;letter-spacing:.03em;line-height:1.1}
+.uc .side .rec{font-size:.8rem;color:var(--ink-mute)}
+.uc .final{text-align:center}
+.uc .final .k{font-family:var(--display);font-weight:700;font-size:.78rem;letter-spacing:.14em;color:var(--gold);text-transform:uppercase}
+.uc .final .n{font-family:var(--mono);font-weight:600;font-size:clamp(1.5rem,4.6vw,2.5rem);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.15}
+.uc .final .n .l{color:var(--ink-mute)}
+.uc .final .m{font-size:.8rem;color:var(--ink-dim)}
+.uc .headline{font-family:var(--display);font-weight:800;font-size:clamp(1.35rem,3.4vw,1.9rem);text-transform:uppercase;letter-spacing:.02em;line-height:1.1;margin:0;text-wrap:balance}
+.uc .recnote{color:var(--cool);font-size:.95rem;margin:0;max-width:72ch}
+.uc .standings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
+.uc .st{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:.55rem .7rem;display:flex;gap:.6rem;align-items:center;min-width:0}
+.uc .st img{width:3.6rem;height:1.6rem;object-fit:contain;flex:none}
+.uc .st .t{font-family:var(--display);font-weight:600;font-size:.95rem;line-height:1.1;min-width:0}
+.uc .st .t span{display:block;font-family:var(--mono);font-size:.8rem;color:var(--ink-mute);font-variant-numeric:tabular-nums}
+.uc blockquote.react{margin:0;padding:.8rem 1rem;border-left:3px solid var(--gold);background:var(--surface);border-radius:0 8px 8px 0}
+.uc blockquote.react p{margin:0;font-size:1.05rem;line-height:1.45}
+.uc blockquote.react footer{margin-top:.4rem;font-size:.8rem;color:var(--ink-mute)}
+.uc blockquote.react .ctx{display:block;font-style:italic}
+.uc .reel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}
+.uc .play{background:var(--surface);border:1px solid var(--line-2);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.uc .play .div{font-family:var(--display);font-weight:700;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--on-charcoal);background:var(--charcoal);padding:.25rem .8rem}
+.uc .play .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:.5rem;padding:.8rem .9rem 0;background:linear-gradient(180deg,var(--surface-2),var(--surface-2))}
+.uc .play .head{width:100%;aspect-ratio:600/436;object-fit:contain;object-position:bottom}
+.uc .play .crest{display:flex;flex-direction:column;gap:.5rem;padding-bottom:.8rem}
+.uc .play .crest .plate{max-width:none}
+.uc .play .pts{font-family:var(--mono);font-weight:600;font-size:2.4rem;line-height:1;color:var(--gold)}
+.uc .play .pts small{display:block;font-family:var(--display);font-size:.72rem;letter-spacing:.14em;color:var(--ink-mute)}
+.uc .play .body{padding:.8rem .95rem 1rem;display:flex;flex-direction:column;gap:.45rem;border-top:1px solid var(--line)}
+.uc .play .pname{font-family:var(--display);font-weight:800;font-size:1.6rem;text-transform:uppercase;line-height:1}
+.uc .play .pmeta{font-size:.85rem;color:var(--ink-dim)}
+.uc .play .box{margin:0;font-size:.95rem}
+.uc .clip{margin-top:.3rem;display:flex;align-items:center;gap:.75rem;border:1px solid var(--line-2);border-radius:8px;padding:.45rem;background:var(--surface);color:inherit;text-decoration:none;transition:border-color .15s}
+.uc .clip:hover,.uc .clip:focus-visible{border-color:var(--gold)}
+.uc .clip:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.uc .clip .thumb{position:relative;flex:none;width:7.5rem;aspect-ratio:16/9;border-radius:5px;overflow:hidden;background:var(--charcoal)}
+.uc .clip .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.uc .clip .ct{display:flex;flex-direction:column;gap:.15rem;min-width:0}
+.uc .clip .ct b{font-size:.82rem;font-weight:600;color:var(--ink);line-height:1.3}
+.uc .clip .ct small{font-size:.72rem;color:var(--ink-mute)}
+.uc .clip .tri{position:absolute;left:50%;top:50%;transform:translate(-35%,-50%);width:0;height:0;border-left:1rem solid var(--on-gold);border-top:.62rem solid transparent;border-bottom:.62rem solid transparent;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7))}
+.uc .tablebox{background:var(--surface);border:1px solid var(--line-2);border-radius:12px;overflow-x:auto}
+.uc table{width:100%;border-collapse:collapse;min-width:40rem}
+.uc th{font-family:var(--display);font-weight:700;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--cool);text-align:left;padding:.8rem .9rem;border-bottom:1px solid var(--line-2);white-space:nowrap}
+.uc td{padding:.5rem .9rem;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.uc tr:last-child td{border-bottom:none}
+.uc td.fr{display:flex;align-items:center;gap:.7rem;font-family:var(--display);font-weight:600;font-size:1rem}
+.uc td.fr img{width:4.2rem;height:1.6rem;object-fit:contain}
+.uc td .sub{color:var(--ink-mute);font-size:.82rem;margin-left:.3rem}
+.uc td.num{font-family:var(--mono);font-size:.9rem}
+.uc .up{color:var(--up)}
+.uc .down{color:var(--brick)}
+.uc .caption{color:var(--ink-mute);font-size:.82rem;margin:.6rem .2rem 0;max-width:80ch}
+.uc .prov{font-family:var(--display);font-weight:700;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--on-gold);background:var(--gold);border-radius:3px;padding:.1rem .45rem}
+.uc .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
+.uc .card{background:var(--surface);border:1px solid var(--line-2);border-top:3px solid var(--gold);border-radius:10px;padding:1rem 1.05rem;display:flex;flex-direction:column;gap:.55rem}
+.uc .card h3{margin:0;font-family:var(--display);font-weight:700;font-size:1rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.uc .card .lead{font-family:var(--display);font-weight:700;font-size:1.3rem;line-height:1.15}
+.uc .card dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:.3rem .7rem;font-size:.88rem}
+.uc .card dt{color:var(--ink-mute)}
+.uc .card dd{margin:0}
+.uc .card .src{margin-top:auto;padding-top:.5rem;border-top:1px solid var(--line);font-size:.76rem;color:var(--cool)}
+.uc .bb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.uc .bbl{min-width:0;background:var(--surface);border:1px solid var(--line-2);border-radius:10px;padding:.85rem .95rem}
+.uc .bbl h3{margin:0 0 .5rem;font-family:var(--display);font-weight:800;font-size:1.05rem;letter-spacing:.1em;text-transform:uppercase}
+.uc .bbl ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.uc .bbl li{display:grid;grid-template-columns:3.2rem minmax(0,1fr) auto 3.6rem;gap:.6rem;align-items:center;padding:.42rem 0;border-top:1px solid var(--line)}
+.uc .bbl li:first-child{border-top:none}
+.uc .bbl li img{width:3.2rem;height:1.3rem;object-fit:contain}
+.uc .bbl .bn{min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.uc .bbl .bn b{font-family:var(--display);font-weight:700;font-size:1.02rem;overflow-wrap:anywhere}
+.uc .bbl .bn small{font-size:.76rem;color:var(--ink-mute)}
+.uc .bbl .bp{font-family:var(--mono);font-size:.86rem;color:var(--ink-dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.uc .bbl .bp i{font-style:normal;color:var(--ink-mute)}
+.uc .bbl .bg{font-family:var(--mono);font-weight:600;font-size:.95rem;text-align:right;font-variant-numeric:tabular-nums}
+.uc .bbl td{white-space:normal}
+.uc .bbl .bn .xu{color:var(--cool);font-size:.74rem}
+.uc .bbl h3 .hx{font-family:var(--body);font-weight:500;font-size:.72rem;letter-spacing:.02em;text-transform:none;color:var(--ink-mute);margin-left:.35rem}
+.uc .play .xline{margin:0;font-size:.86rem;color:var(--cool)}
+.uc .card dl.also{padding-top:.5rem;border-top:1px dashed var(--line)}
+@media (max-width:760px){.uc .lt{grid-template-columns:1fr}.uc .lt .who{justify-content:flex-start;padding:.3rem .8rem}.uc .face{grid-template-columns:1fr;gap:.8rem}.uc .face .side{flex-direction:row;justify-content:flex-start;text-align:left;gap:.8rem}.uc .face .plate{max-width:8.5rem;flex:none}.uc .final{text-align:left}.uc .standings,.uc .cards,.uc .reel,.uc .bb{grid-template-columns:1fr}}
+.uc .chat{margin:0 0 0 6.2rem;background:var(--surface);border:1px solid var(--line-2);border-left:4px solid var(--gold);border-radius:8px;padding:.7rem .95rem}
+.uc .chat .meta{font-family:var(--display);font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin-bottom:.25rem}
+.uc .chat .meta b{color:var(--ink);letter-spacing:.04em}
+.uc .chat p{margin:0;font-size:1.08rem;line-height:1.45;font-weight:500}
+.uc .chat a{font-size:.8rem}
+@media (max-width:760px){.uc .chat{margin-left:0}}
+.uc .mast{position:relative;overflow:hidden;background:linear-gradient(90deg,transparent 55%,var(--edge));border-radius:10px 10px 0 0;padding:1.1rem 1rem 1.6rem}
+.uc .mast::before{content:"UPS CENTER\A UPS CENTER\A UPS CENTER\A UPS CENTER\A UPS CENTER";white-space:pre;position:absolute;right:.75rem;top:-.4rem;font-family:var(--display);font-weight:800;font-size:clamp(2.2rem,6vw,3.6rem);line-height:.92;letter-spacing:.02em;color:rgba(255,250,242,.42);text-shadow:1px 1px 0 rgba(94,74,60,.18);transform:skewX(-6deg);pointer-events:none}
+.uc .mast > *{position:relative}
+.uc .mast h1.brand{align-self:flex-start;font-family:var(--display);font-weight:800;font-size:clamp(2.8rem,8.5vw,4.8rem);line-height:.95;letter-spacing:.01em;color:var(--on-charcoal);background:var(--charcoal);padding:.1rem .55rem .2rem;border-radius:4px;box-shadow:inset 0 0 0 2px var(--charcoal-edge),0 2px 0 rgba(0,0,0,.18)}
+.uc .mast h1.brand span{color:var(--on-charcoal-accent)}
+.uc .mast .show{font-family:var(--display);font-weight:700;font-size:clamp(1rem,2.4vw,1.35rem);letter-spacing:.14em;text-transform:uppercase;margin:0;color:var(--cool)}
+.uc .mast .wire-dek{max-width:48ch}
+@media (max-width:760px){.uc .mast::before{opacity:.6}}
+/* the Wire's division tabs page the desk; the set's flex layout must not un-hide a page */
+.uc .wire-deck-on .wire-gamepage:not(.wire-on){display:none}
+.uc .wire-gamedeck-rail{display:none;gap:.5rem;padding:0;border:0}
+.uc .wire-deck-on .wire-gamedeck-rail{display:flex}
+.uc .wire-gamepill{font-size:.9rem;padding:.6rem .8rem;background:var(--surface-2);color:var(--ink);border-color:var(--line-2)}
+.uc .wire-gamepill[aria-current="true"]{background:linear-gradient(var(--gold),var(--gold-deep));color:var(--on-gold);border-color:var(--gold-deep)}
+.uc .wire-rail-count{margin-left:auto}
+.uc .wire-sec{gap:.9rem}
+
+/* trackers and the trade story's pick ranges (Keith 2026-11-18) */
+.uc a.srcl{color:inherit;text-decoration:underline dotted var(--gold-dim);text-underline-offset:.18em}
+.uc a.srcl:hover{text-decoration:underline solid var(--gold)}
+.uc a.srcl:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:2px}
+.uc .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.uc .pickrange{margin:1rem 0;display:flex;flex-direction:column;gap:.55rem}
+.uc .pk-bands,.uc .pk-scale,.uc .pk-strip{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px}
+.uc .pk-bands .pk-band{grid-column:span 6;font-family:var(--display);font-weight:700;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;text-align:center;padding:.2rem .1rem;border-radius:4px 4px 0 0}
+.uc .pk-bands .pk-ht{background:var(--cool);color:var(--on-charcoal)}
+.uc .pk-bands .pk-ch{background:var(--gold);color:var(--on-gold)}
+.uc .pk-scale{font-family:var(--mono);font-size:.7rem;color:var(--ink-mute);text-align:center}
+.uc .pk-scale .pk-lab{display:none}
+.uc .pk-row{display:flex;flex-direction:column;gap:.25rem;padding-top:.35rem}
+.uc .pk-who{font-size:.95rem}
+.uc .pk-dir{color:var(--ink-mute);font-size:.82rem}
+.uc .pk-side{font-size:.82rem;color:var(--ink-dim);font-family:var(--mono);font-variant-numeric:tabular-nums}
+.uc .pk-c{display:flex;align-items:center;justify-content:center;min-height:2rem;border-radius:3px;font-family:var(--mono);font-size:.64rem;font-variant-numeric:tabular-nums;color:var(--ink);background:color-mix(in srgb,var(--gold) calc(var(--h,0)*100%),var(--surface-2))}
+.uc .pk-c.pk-0{background:var(--surface-2);opacity:.55}
+.uc .qb-vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:.6rem;align-items:stretch;margin:1rem 0}
+.uc .qb-side{background:var(--surface);border:1px solid var(--line-2);border-radius:12px;padding:.7rem .6rem;display:flex;flex-direction:column;gap:.5rem;align-items:center;text-align:center;min-width:0}
+.uc .qb-owner{font-family:var(--display);font-weight:800;text-transform:uppercase;letter-spacing:.03em;font-size:1.05rem;line-height:1.1}
+.uc .qb-owner small{display:block;font-family:var(--body);font-weight:400;text-transform:none;letter-spacing:0;color:var(--ink-mute);font-size:.78rem}
+.uc .qb-heads{display:flex;gap:.4rem;justify-content:center;flex-wrap:wrap}
+.uc .qb-fig{margin:0;width:4.6rem}
+.uc .qb-fig figcaption{font-size:.7rem;line-height:1.15;color:var(--ink-dim);margin-top:.2rem}
+.uc .qb-head{display:block;width:100%;aspect-ratio:96/70;object-fit:cover;object-position:top;border-radius:6px;background:var(--surface-2)}
+.uc .qb-head-none{aspect-ratio:96/70;border:1px dashed var(--line-2)}
+.uc .qb-total{font-family:var(--mono);font-weight:600;font-size:1.9rem;line-height:1;color:var(--gold);font-variant-numeric:tabular-nums}
+.uc .qb-total small{display:block;font-family:var(--display);font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-mute);margin-top:.25rem}
+.uc .qb-mid{align-self:center;font-family:var(--display);font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-mute)}
+.uc .qb-events{margin:.2rem 0 .2rem 1.1rem;padding:0;font-size:.92rem;line-height:1.45}
+.uc .qb-events li{margin:.3rem 0}
+.uc .qb-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:8px;margin:.8rem 0}
+.uc .qb-table{border-collapse:collapse;width:100%;min-width:34rem;font-family:var(--mono);font-size:.76rem;font-variant-numeric:tabular-nums}
+.uc .qb-table th,.uc .qb-table td{padding:.3rem .4rem;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.uc .qb-table thead th{font-family:var(--display);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-mute);position:sticky;top:0;background:var(--surface-2)}
+.uc .qb-table tbody th{text-align:left;position:sticky;left:0;background:var(--surface);font-weight:600}
+.uc .qb-table .qb-pair{font-weight:700;border-left:1px solid var(--line)}
+.uc .qb-table .qb-na{color:var(--ink-mute);font-size:.66rem}
+.uc .qb-table .qb-pend td{text-align:left;color:var(--ink-mute);font-style:italic}
+.uc .qb-table .qb-lead{font-weight:700}
+.uc .hos{display:flex;flex-direction:column;gap:.9rem;margin:1rem 0}
+.uc .hos-row{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.6rem .75rem;display:flex;flex-direction:column;gap:.4rem}
+.uc .hos-head{display:flex;justify-content:space-between;gap:.5rem;align-items:baseline;flex-wrap:wrap}
+.uc .hos-name{font-family:var(--display);font-weight:800;text-transform:uppercase;letter-spacing:.03em}
+.uc .hos-state{font-family:var(--display);font-weight:700;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;padding:.1rem .45rem;border-radius:4px;background:var(--surface-2);color:var(--ink-dim)}
+.uc .hos-candidate .hos-state{background:var(--gold);color:var(--on-gold)}
+.uc .hos-safe .hos-state{background:var(--cool);color:var(--on-charcoal)}
+.uc .hos-inducted .hos-state,.uc .hos-locked .hos-state{background:var(--suit-dark);color:var(--on-charcoal)}
+.uc .hos-track{position:relative;height:1.1rem;background:var(--surface-2);border-radius:4px;overflow:hidden}
+.uc .hos-track span{position:absolute;top:0;bottom:0}
+.uc .hos-w{left:0;background:var(--ink-dim)}
+.uc .hos-need{background:repeating-linear-gradient(135deg,var(--gold) 0 4px,transparent 4px 8px);border-left:0}
+.uc .hos-left{background:color-mix(in srgb,var(--cool) 35%,var(--surface-2))}
+.uc .hos-line{width:2px;background:var(--ink);z-index:2}
+.uc .hos-nums{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;font-family:var(--mono);font-size:.78rem;color:var(--ink-dim);font-variant-numeric:tabular-nums}
+@media (max-width:30rem){.uc .qb-vs{grid-template-columns:minmax(0,1fr)}.uc .qb-mid{justify-self:center}.uc .qb-fig{width:4rem}.uc .pk-c{min-height:1.8rem;font-size:.58rem}}
+
+.uc .hos-sub{font-family:var(--display);font-weight:700;font-size:.9rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim);margin:1.6rem 0 .6rem}
+</style>
+</head>
+<body>
+
+<div class="wire-page">
+<div class="wire-wrap uc">
+<div class="wire-topbar">
+    <nav class="wire-topnav" aria-label="Wire sections">
+      <button class="wire-navlink" data-wire-goto="/" type="button">Front Page</button>
+      <button class="wire-navlink" data-wire-goto="/f/weekly" type="button">The Week</button>
+    </nav>
+    <span class="wire-topbar-title">UPS Center</span>
+  </div>
+
+  <header class="wire-hero mast">
+    <div class="wire-eyebrow">After Week 14 &middot; playoff preview</div>
+    <h1 class="brand">UPS <span>CENTER</span></h1>
+    <p class="show">At the desk: Stuart, Rich &amp; Boomer</p>
+    <p class="wire-dek">Who&rsquo;s hot, who&rsquo;s fading, and what each of the eight Week 15 teams needs to win, in both brackets. Plus the picks and payouts riding on it, Boomer on Week 14, the QB bet and the Hall of Shame.</p>
+  </header>
+<nav class="wire-rail" data-wire-rail data-wire-rail-named aria-label="Segments"></nav>
+
+<section class="wire-sec" id="form" data-title="Who's hot, who's fading"><div class="label"><span class="seg">1</span> Who&rsquo;s hot, who&rsquo;s fading <small>&mdash; both brackets, and whether it matters</small></div><div class="desk-lines" style="margin-bottom:1rem"><div class="lt stuart"><div class="who">Stuart</div><p>Twelve teams, two brackets, one week until somebody&rsquo;s season ends. Rich, who comes in hot?</p></div><div class="lt rich"><div class="who">Rich</div><p>Josh Martel and Brian Cutting by the numbers: 225.0 and 251.0 a week over Weeks 12 to 14. But Cutting&rsquo;s figure leans on one game. He scored 327.1 in Week 12, with Jahmyr Gibbs at 53.2 and Chuba Hubbard at 47.4, then 213.9 and 212.0. Josh&rsquo;s run is quarterbacks: Caleb Williams and Baker Mayfield gave him 47.9, 53.2 and 59.1 the last three weeks.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>And who&rsquo;s fading?</p></div><div class="lt rich"><div class="who">Rich</div><p>Keith Creelman, 226.2, 187.8, 150.6. Most of the Week 14 drop was at quarterback: 6.6 points from two starters. The surprise is the No. 1 seed. Bear Dunn averaged 204.0 over the last three weeks against 255.7 for the season, and his quarterbacks went 31.2, 10.4 and 15.4 after averaging 43.5.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>Blake?</p></div><div class="lt rich"><div class="who">Rich</div><p>Rising week to week, though still a little under his season average, and it&rsquo;s the quarterbacks again: 4.8 in Week 12, then 71.5 and 72.6. Klingenberg is the steady one, 200.4, 210.6, 211.4, the smallest week-to-week swing in the league this season. On the other side, Bousquet climbed from 149.1 to 225.5, and Gerardi has gone up three weeks running.</p></div></div><div class="tx-tag" style="font-weight:700;letter-spacing:.02em;margin:1.1rem 0 .4rem">Championship bracket, Weeks 12&ndash;14</div><div style="margin:.45rem 0"><div style="display:flex;justify-content:space-between;font-size:.78rem;gap:.4rem"><b>Bear</b><span>206.6 &middot; 158.0 &middot; 247.3</span></div><div style="position:relative;height:14px;background:#efe6d8;border-radius:7px"><div style="position:absolute;left:0;top:0;bottom:0;width:41.11%;background:#a8473a;border-radius:7px"></div><div title="season average" style="position:absolute;left:69.83%;top:-3px;height:20px;width:2px;background:#1d1b22"></div></div><div style="font-size:.7rem;color:#6b5d50">last three 204.0 &middot; season 255.7 (&minus;51.7)</div></div><div style="margin:.45rem 0"><div style="display:flex;justify-content:space-between;font-size:.78rem;gap:.4rem"><b>Eric Martel</b><span>253.5 &middot; 232.2 &middot; 214.2</span></div><div style="position:relative;height:14px;background:#efe6d8;border-radius:7px"><div style="position:absolute;left:0;top:0;bottom:0;width:57.39%;background:#7a6a5a;border-radius:7px"></div><div title="season average" style="position:absolute;left:60.89%;top:-3px;height:20px;width:2px;background:#1d1b22"></div></div><div style="font-size:.7rem;color:#6b5d50">last three 233.3 &middot; season 239.6 (&minus;6.3)</div></div><div style="margin:.45rem 0"><div style="display:flex;justify-content:space-between;font-size:.78rem;gap:.4rem"><b>Blake</b><span>191.5 &middot; 230.9 &middot; 240.8</span></div><div style="position:relative;height:14px;background:#efe6d8;border-radius:7px"><div style="position:absolute;left:0;top:0;bottom:0;width:50.61%;background:#7a6a5a;border-radius:7px"></div><div title="season average" style="position:absolute;left:54.94%;top:-3px;height:20px;width:2px;background:#1d1b22"></div></div><div style="font-size:.7rem;color:#6b5d50">last three 221.1 &middot; season 228.9 (&minus;7.8)</div></div><div style="margin:.45rem 0"><div style="display:flex;justify-content:space-between;font-size:.78rem;gap:.4rem"><b>Cutting</b><span>327.1 &middot; 213.9 &middot; 212.0</span></div><div style="position:relative;height:14px;background:#efe6d8;border-radius:7px"><div style="position:absolute;left:0;top:0;bottom:0;width:67.22%;background:#3f7d4e;border-radius:7px"></div><div title="season average" style="position:absolute;left:56.83%;top:-3px;height:20px;width:2px;background:#1d1b22"></div></div><div style="font-size:.7rem;color:#6b5d50">last three 251.0 &middot; season 232.3 (+18.7)</div></div><div style="margin:.45rem 0"><div style="display:flex;justify-content:space-between;font-size:.78rem;gap:.4rem"><b>Keith</b><span>226.2 &middot; 187.8 &middot; 150.6</span></div><div style="position:relative;height:14px;background:#efe6d8;border-radius:7px"><div style="position:absolute;left:0;top:0;bottom:0;width:32.33%;background:#a8473a;border-radius:7px"></div><div title="season average" style="position:absolute;left:47.22%;top:-3px;height:20px;width:2px;background:#1d1b22"></div></div><div style="font-size:.7rem;color:#6b5d50">last three 188.2 &middot; season 215.0 (&minus;26.8)</div></div><div style="margin:.45rem 0"><div style="display:flex;justify-content:space-between;font-size:.78rem;gap:.4rem"><b>Klingenberg</b><span>200.4 &middot; 210.6 &middot; 211.4</span></div><div style="position:relative;height:14px;background:#efe6d8;border-radius:7px"><div style="position:absolute;left:0;top:0;bottom:0;width:43.06%;background:#7a6a5a;border-radius:7px"></div><div title="season average" style="position:absolute;left:41.00%;top:-3px;height:20px;width:2px;background:#1d1b22"></div></div><div style="font-size:.7rem;color:#6b5d50">last three 207.5 &middot; season 203.8 (+3.7)</div></div><div class="tx-tag" style="font-weight:700;letter-spacing:.02em;margin:1.1rem 0 .4rem">Hawk Tuah bracket, Weeks 12&ndash;14</div><div style="margin:.45rem 0"><div style="display:flex;justify-content:space-between;font-size:.78rem;gap:.4rem"><b>Whitman</b><span>220.6 &middot; 186.8 &middot; 233.1</span></div><div style="position:relative;height:14px;background:#efe6d8;border-radius:7px"><div style="position:absolute;left:0;top:0;bottom:0;width:46.39%;background:#7a6a5a;border-radius:7px"></div><div title="season average" style="position:absolute;left:42.61%;top:-3px;height:20px;width:2px;background:#1d1b22"></div></div><div style="font-size:.7rem;color:#6b5d50">last three 213.5 &middot; season 206.7 (+6.8)</div></div><div style="margin:.45rem 0"><div style="display:flex;justify-content:space-between;font-size:.78rem;gap:.4rem"><b>Mannila</b><span>144.9 &middot; 221.8 &middot; 193.9</span></div><div style="position:relative;height:14px;background:#efe6d8;border-radius:7px"><div style="position:absolute;left:0;top:0;bottom:0;width:31.61%;background:#a8473a;border-radius:7px"></div><div title="season average" style="position:absolute;left:37.22%;top:-3px;height:20px;width:2px;background:#1d1b22"></div></div><div style="font-size:.7rem;color:#6b5d50">last three 186.9 &middot; season 197.0 (&minus;10.1)</div></div><div style="margin:.45rem 0"><div style="display:flex;justify-content:space-between;font-size:.78rem;gap:.4rem"><b>Bousquet</b><span>149.1 &middot; 185.4 &middot; 225.5</span></div><div style="position:relative;height:14px;background:#efe6d8;border-radius:7px"><div style="position:absolute;left:0;top:0;bottom:0;width:31.50%;background:#7a6a5a;border-radius:7px"></div><div title="season average" style="position:absolute;left:34.44%;top:-3px;height:20px;width:2px;background:#1d1b22"></div></div><div style="font-size:.7rem;color:#6b5d50">last three 186.7 &middot; season 192.0 (&minus;5.3)</div></div><div style="margin:.45rem 0"><div style="display:flex;justify-content:space-between;font-size:.78rem;gap:.4rem"><b>Josh Martel</b><span>219.4 &middot; 204.2 &middot; 251.5</span></div><div style="position:relative;height:14px;background:#efe6d8;border-radius:7px"><div style="position:absolute;left:0;top:0;bottom:0;width:52.78%;background:#3f7d4e;border-radius:7px"></div><div title="season average" style="position:absolute;left:31.89%;top:-3px;height:20px;width:2px;background:#1d1b22"></div></div><div style="font-size:.7rem;color:#6b5d50">last three 225.0 &middot; season 187.4 (+37.6)</div></div><div style="margin:.45rem 0"><div style="display:flex;justify-content:space-between;font-size:.78rem;gap:.4rem"><b>Gerardi</b><span>184.4 &middot; 194.1 &middot; 230.2</span></div><div style="position:relative;height:14px;background:#efe6d8;border-radius:7px"><div style="position:absolute;left:0;top:0;bottom:0;width:40.50%;background:#3f7d4e;border-radius:7px"></div><div title="season average" style="position:absolute;left:32.44%;top:-3px;height:20px;width:2px;background:#1d1b22"></div></div><div style="font-size:.7rem;color:#6b5d50">last three 202.9 &middot; season 188.4 (+14.5)</div></div><div style="margin:.45rem 0"><div style="display:flex;justify-content:space-between;font-size:.78rem;gap:.4rem"><b>Cross</b><span>179.6 &middot; 201.9 &middot; 165.8</span></div><div style="position:relative;height:14px;background:#efe6d8;border-radius:7px"><div style="position:absolute;left:0;top:0;bottom:0;width:29.11%;background:#7a6a5a;border-radius:7px"></div><div title="season average" style="position:absolute;left:29.72%;top:-3px;height:20px;width:2px;background:#1d1b22"></div></div><div style="font-size:.7rem;color:#6b5d50">last three 182.4 &middot; season 183.5 (&minus;1.1)</div></div><p class="caption">Each bar is the average of Weeks 12&ndash;14; the black mark is the season average (Weeks 1&ndash;14). Green: 10 or more points above the season average; red: 10 or more below. Bye teams included.</p><div class="desk-lines" style="margin-bottom:1rem"><div class="lt stuart"><div class="who">Stuart</div><p>So does any of that predict Week 15?</p></div><div class="lt rich"><div class="who">Rich</div><p>Less than you&rsquo;d think. We tested it on this season. Over Weeks 5 to 14, a team&rsquo;s last-three-week average missed its next score by 39.0 points on average. The season average missed by 35.8, and the expected-lineup number we use below missed by 32.8. Recent form was the worst of the three.</p></div></div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>History says not to bury the cold teams, though the sample is small. From 2017 to 2025, the two coldest teams in each bracket over the last three regular-season weeks won 7 of 16 championship openers and 6 of 15 Hawk Tuah openers. Four of 18 reached the championship final, two of 18 the Hawk Tuah final, and one won each bracket, including Josh Martel&rsquo;s 2019 title. The two hottest did better: 8 of 18 reached each final, and they won four titles in each bracket.</p></div></div><p class="caption">Nine seasons, 2017&ndash;2025, same six-team format with two byes each year. &ldquo;Coldest&rdquo; and &ldquo;hottest&rdquo; are the two lowest and highest three-week totals among a bracket&rsquo;s six teams; the hottest teams had byes more often (10 and 9 of 18). Openers count only teams without a bye. Small samples: one or two games either way would change the story.</p></section><section class="wire-sec" id="eliasalert" data-title="Elias alert"><div class="label"><span class="seg">2</span> Elias alert <small>&mdash; Week 14 changes post Wednesday night</small></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>One warning before the games. Week 14&rsquo;s official statistics changes haven&rsquo;t posted.</p></div><div class="lt rich"><div class="who">Rich</div><p>Most weeks they move a little. Elias posted corrections after every week from 1 through 10. Nine of those ten moved at least one team&rsquo;s score, three changed an All-Play record and one, in Week 2, flipped a result. The biggest single team move we measured was 2.5 points. The one to watch is Klingenberg. If corrections add 2.9 points or more to his Week 14, he passes Keith on All-Play and takes the No. 5 seed. Then the openers become Blake against Keith and Cutting against Klingenberg, and everything below changes.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>Shawn Blake saw it coming Monday morning. Keith, he wrote, &ldquo;will hold onto the 5 seed unless Boswell goes crazy.&rdquo;</p></div><div class="lt rich"><div class="who">Rich</div><p>Chris Boswell is Klingenberg&rsquo;s kicker. He didn&rsquo;t go crazy, and Klingenberg finished one All-Play win behind Keith. A 2.9-point correction would be bigger than any single team move this season.</p></div><div class="lt rich"><div class="who">Rich</div><p>Two smaller ones. Josh Martel&rsquo;s Week 14 high score, and its $30, stands 4.2 points ahead of Bear. And Gerardi is 3.0 points from passing Whitman, which would swap him and Josh for the No. 4 and No. 5 Hawk Tuah seeds without changing their game.</p></div></div><p class="caption">Each figure holds every other Week 14 score where it is. Corrections measured by comparing the scores we published with MFL&rsquo;s current scores, Weeks 1&ndash;10; Weeks 11&ndash;13 could not be fully measured. Week 14 scores were unchanged as of Dec. 15, 15:15 UTC.</p></section><section class="wire-sec" id="championship" data-title="Championship bracket"><div class="label"><span class="seg">3</span> Championship bracket <small>&mdash; Week 15: two openers, two byes</small></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Championship bracket first. Bear Dunn and Eric Martel sit. Round one is No. 3 Shawn Blake against No. 6 Chris Klingenberg, and No. 4 Brian Cutting against No. 5 Keith Creelman.</p></div></div><p class="caption">Lineups as of 2:17 p.m. Eastern Tuesday. Blake, Klingenberg and Cutting had submitted Week 15 lineups in MFL, used here as submitted; owners can still change them. Keith had not; his is the best legal lineup with Kirk Cousins and Jacoby Brissett at quarterback. Expected scores add the 29.4 points by which this season&rsquo;s projections have run low.</p><div class="tx-tag" style="font-weight:700;letter-spacing:.02em;margin:1.1rem 0 .4rem">No. 3 Blake v No. 6 Klingenberg</div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>On paper, the biggest gap of the week. Blake&rsquo;s expected lineup scores about 245.8 and Klingenberg&rsquo;s about 200.1. Blake has the edge almost everywhere: 8.9 points at quarterback with Josh Allen and Brock Purdy, 33.3 in the rest of the offense, where George Kittle and Derrick Henry join his receivers.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>Klingenberg has beaten him twice this year.</p></div><div class="lt rich"><div class="who">Rich</div><p>He has, and the last one shows the path. Blake&rsquo;s two quarterbacks scored 4.8 points between them in Week 12, and Klingenberg won 200.4 to 191.5. Klingenberg doesn&rsquo;t need a miracle from his own lineup so much as an off day from Blake&rsquo;s.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>Put a number on it.</p></div><div class="lt rich"><div class="who">Rich</div><p>The score to beat is Blake&rsquo;s typical week, about 245.8. A tie goes to Blake as the higher seed, so Klingenberg needs 245.9. He hasn&rsquo;t topped that all season; his best is 236.1. If Blake scores about 246, Klingenberg needs the best week of his season by nearly 10 points. Even a low Blake week, about 203.3, leaves him needing 203.4, a little above his own typical 200.1. In the upsets we ran, 38 in 100 needed both a big Klingenberg week and a poor Blake week, and every one needed at least one of them. Odds: Blake 83.6%, Klingenberg 16.4%.</p></div><div class="lt rich"><div class="who">Rich</div><p>His established guys are Carnell Tate and the quarterback pair, Matthew Stafford and Jared Goff. Mike Evans is questionable with an Achilles injury and plays Thursday night; losing him costs Klingenberg less than a point, because the next receiver up projects about the same. Blake&rsquo;s submitted lineup has no questionable starters.</p></div></div><div role="img" aria-label="Expected range: Shawn Blake 203.3 to 288.2, typical 245.8; Chris Klingenberg 157.5 to 242.7, typical 200.1" style="margin:.6rem 0 .2rem"><div style="font-size:.74rem;font-weight:700;margin:.35rem 0 .1rem">Shawn Blake &middot; typical 245.8</div><div style="position:relative;height:22px"><div style="position:absolute;left:40.72%;width:calc(87.89% - 40.72%);top:5px;height:12px;border-radius:6px;background:#5b3f8c;opacity:.85"></div><div style="position:absolute;left:64.33%;top:0;height:22px;width:3px;background:#1d1b22"></div></div><div style="font-size:.74rem;font-weight:700;margin:.35rem 0 .1rem">Chris Klingenberg &middot; typical 200.1</div><div style="position:relative;height:22px"><div style="position:absolute;left:15.28%;width:calc(62.61% - 15.28%);top:5px;height:12px;border-radius:6px;background:#b58a4c;opacity:.85"></div><div style="position:absolute;left:38.89%;top:0;height:22px;width:3px;background:#1d1b22"></div></div><div style="position:relative;height:16px"><span style="position:absolute;left:11.11%;transform:translateX(-50%);font-size:.66rem;color:#6b5d50">150</span><span style="position:absolute;left:38.89%;transform:translateX(-50%);font-size:.66rem;color:#6b5d50">200</span><span style="position:absolute;left:66.67%;transform:translateX(-50%);font-size:.66rem;color:#6b5d50">250</span><span style="position:absolute;left:94.44%;transform:translateX(-50%);font-size:.66rem;color:#6b5d50">300</span></div><div style="font-size:.7rem;color:#6b5d50;margin-top:.2rem">Bar: the middle 80 of every 100 likely scores, low week to big week. Mark: the typical score.</div></div><div class="tablebox"><table style="min-width:0"><thead><tr><th>If&hellip;</th><th>Then&hellip;</th></tr></thead><tbody><tr><td style="white-space:normal"><b>Blake scores 203.3</b><br><small>a low week</small></td><td style="white-space:normal"><b>Klingenberg needs 203.4</b><br><small>he gets there about 46 times in 100</small></td></tr><tr><td style="white-space:normal"><b>Blake scores 245.8</b><br><small>a typical week</small></td><td style="white-space:normal"><b>Klingenberg needs 245.9</b><br><small>he gets there about 8 times in 100</small></td></tr><tr><td style="white-space:normal"><b>Blake scores 288.2</b><br><small>a big week</small></td><td style="white-space:normal"><b>Klingenberg needs 288.3</b><br><small>he gets there fewer than 1 time in 100</small></td></tr></tbody></table></div><p class="caption">A tie goes to the higher seed, so Klingenberg needs 0.1 more than Blake scores. &ldquo;Gets there&rdquo; is how often Klingenberg reaches that number in our model. It isn&rsquo;t his chance of winning, 16.4%, which counts every score Blake might post.</p><div class="tablebox"><table style="min-width:0"><thead><tr><th>Where it swings</th><th>Edge</th></tr></thead><tbody><tr><td style="white-space:normal">Quarterbacks (QB + superflex)</td><td style="white-space:normal"><b>Blake</b> by 8.9</td></tr><tr><td style="white-space:normal">Rest of the offense</td><td style="white-space:normal"><b>Blake</b> by 33.3</td></tr><tr><td style="white-space:normal">Defense (IDP)</td><td style="white-space:normal"><b>Blake</b> by 3.8</td></tr><tr><td style="white-space:normal">Kicker and punter</td><td style="white-space:normal">even</td></tr></tbody></table></div><div class="qb-vs" role="group" aria-label="No. 3 v No. 6"><div class="qb-side qb-cross"><div class="qb-owner">No. 3 Shawn Blake<small>Blake Bombers</small></div><div class="qb-heads"><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3918298.png&amp;w=350&amp;h=254" alt="Josh Allen, BUF QB" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/13589_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Josh Allen<br><small>BUF &middot; no injury designation</small></figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3040151.png&amp;w=350&amp;h=254" alt="George Kittle, SFO TE" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/13299_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>George Kittle<br><small>SFO &middot; no injury designation</small></figcaption></figure></div><div class="qb-total">245.8<small>typical Week 15 score</small></div></div><div class="qb-mid">vs.</div><div class="qb-side qb-josh"><div class="qb-owner">No. 6 Chris Klingenberg<small>Hawks</small></div><div class="qb-heads"><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4871023.png&amp;w=350&amp;h=254" alt="Carnell Tate, TEN WR" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/17497_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Carnell Tate<br><small>TEN &middot; no injury designation</small></figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/16737.png&amp;w=350&amp;h=254" alt="Mike Evans, SFO WR" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/11671_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Mike Evans<br><small>SFO &middot; Questionable (achilles)</small></figcaption></figure></div><div class="qb-total">200.1<small>typical Week 15 score</small></div></div></div><div class="tx-tag" style="font-weight:700;letter-spacing:.02em;margin:1.1rem 0 .4rem">No. 4 Cutting v No. 5 Keith</div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Now the rematch with a trade in the middle of it.</p></div><div class="lt rich"><div class="who">Rich</div><p>On November 24 Keith sent Dak Prescott, Dallas Goedert and $35,000 in cap space to Cutting for Aaron Rodgers, Marvin Harrison Jr., Tommy DeVito, Caleb Douglas and Matt Gerardi&rsquo;s 2027 first. Prescott had scored 49.7 for Keith in Week 11. In Week 12 he scored 29.9 for Cutting, against Keith. With Drake Maye out, Prescott is Cutting&rsquo;s starting quarterback again this week.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>And there&rsquo;s a receipt.</p></div><div class="lt rich"><div class="who">Rich</div><p>On Dec. 3 Keith wrote of PG, Cutting&rsquo;s team: &ldquo;PG possibly dropping to the 4 seed with no QB next week.&rdquo; Cutting answered: &ldquo;Will not be dropping. Will score 250.&rdquo; He scored 213.9 and 212.0 the next two weeks and did drop to No. 4, which is how these two ended up here.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>Start at quarterback.</p></div><div class="lt rich"><div class="who">Rich</div><p>Cutting has set his: Prescott and Andy Dalton, who <a class="srcl" href="https://dknetwork.draftkings.com/2026/12/15/nfl-injury-report-week-15/" target="_blank" rel="noopener">is starting for Atlanta</a> with Michael Penix Jr. on injured reserve. Keith hasn&rsquo;t set a lineup. His likely pair is Kirk Cousins, who <a class="srcl" href="https://www.vikings.com/news/inactives-patriots-week-14-2026" target="_blank" rel="noopener">started for Minnesota in Week 14</a>, and Jacoby Brissett, who is starting for Baltimore with Lamar Jackson on injured reserve. Prescott and Dalton project 26.3, Cousins and Brissett 24.4. That&rsquo;s 1.9 points Cutting&rsquo;s way, less than one quarterback routinely swings in a week.</p></div><div class="lt rich"><div class="who">Rich</div><p>Look at what these groups have actually done. Cousins went 13.4, 30.7 and 5.9 the last three weeks; Brissett scored 30.6 in Week 14. Prescott scored 29.9 and 11.5 in his two games for Cutting before Dallas&rsquo;s bye, and Dalton scored 23.6 in Week 14. Keith&rsquo;s two starters totaled 45.2 in Week 13 and 6.6 in Week 14. Either pair can do either. If Keith uses Mason Rudolph, whose Steelers host Brissett&rsquo;s Ravens Sunday, instead of Cousins, the projection tips 1.3 Keith&rsquo;s way. Neither team has a real quarterback edge.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>So where does it swing?</p></div><div class="lt rich"><div class="who">Rich</div><p>The rest of the offense, 11.8 points Cutting&rsquo;s way: Hubbard, Bucky Irving, Justin Jefferson and, if he plays, Gibbs. Expected scores: Cutting about 219.0, Keith about 202.8.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>And Irving?</p></div><div class="lt rich"><div class="who">Rich</div><p>Tuesday morning Irving <a class="srcl" href="https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/bucky-irving-hints-that-hes-thinking-about-retirement" target="_blank" rel="noopener">asked on Instagram whether fans would still love him if he left the game</a>. Neither he nor the Buccaneers has announced anything, and he wasn&rsquo;t on <a class="srcl" href="https://dknetwork.draftkings.com/2026/12/15/nfl-injury-report-week-15/" target="_blank" rel="noopener">a Week 15 injury roundup published Tuesday afternoon</a>. Blake was on it by 11:19 a.m. Eastern: &ldquo;Have a heart to heart with your rb.&rdquo; Cutting: &ldquo;As long as he finishes out my contract.&rdquo; Blake: &ldquo;May not play next week.&rdquo;</p></div><div class="lt rich"><div class="who">Rich</div><p>If Irving doesn&rsquo;t play, Cutting&rsquo;s best legal replacement is Harrison Wallace. His expected score drops 7.2, to about 211.8, and Keith&rsquo;s odds rise to 42.3%. If Gibbs sits too, Goedert comes in, Cutting drops 18.4 to about 200.6, and Keith becomes a slight favorite, 51.8%. Those are what-ifs, not news.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>And the injuries?</p></div><div class="lt rich"><div class="who">Rich</div><p>One star on each side. Gibbs is questionable with a low ankle sprain and <a class="srcl" href="https://dknetwork.draftkings.com/2026/12/15/nfl-injury-report-week-15/" target="_blank" rel="noopener">was inactive in Week 14</a>; he&rsquo;s in Cutting&rsquo;s lineup, and without him Cutting drops 6.7. CeeDee Lamb is questionable with an ankle injury, though Dallas&rsquo;s coach said during the bye he should be available; without him Keith drops 11.8. Gibbs plays Sunday night, so Cutting may have to decide before he knows.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>What does Keith need?</p></div><div class="lt rich"><div class="who">Rich</div><p>The score to beat is Cutting&rsquo;s typical week, about 219.0. A tie goes to Cutting as the higher seed, so Keith needs 219.1. If PG scores about 219, Real Deal needs one of its better weeks to get through: Keith gets there about 31 times in 100. His chance of winning is higher, 36.7%, because Cutting won&rsquo;t always score 219. 14 in 100 of the upsets came with neither a big Keith week nor a poor Cutting week. Odds: Cutting 63.3%, Keith 36.7%.</p></div></div><div role="img" aria-label="Expected range: Brian Cutting 176.3 to 261.4, typical 219.0; Keith Creelman 160.4 to 245.2, typical 202.8" style="margin:.6rem 0 .2rem"><div style="font-size:.74rem;font-weight:700;margin:.35rem 0 .1rem">Brian Cutting &middot; typical 219.0</div><div style="position:relative;height:22px"><div style="position:absolute;left:25.72%;width:calc(73.00% - 25.72%);top:5px;height:12px;border-radius:6px;background:#5b3f8c;opacity:.85"></div><div style="position:absolute;left:49.33%;top:0;height:22px;width:3px;background:#1d1b22"></div></div><div style="font-size:.74rem;font-weight:700;margin:.35rem 0 .1rem">Keith Creelman &middot; typical 202.8</div><div style="position:relative;height:22px"><div style="position:absolute;left:16.89%;width:calc(64.00% - 16.89%);top:5px;height:12px;border-radius:6px;background:#b58a4c;opacity:.85"></div><div style="position:absolute;left:40.44%;top:0;height:22px;width:3px;background:#1d1b22"></div></div><div style="position:relative;height:16px"><span style="position:absolute;left:11.11%;transform:translateX(-50%);font-size:.66rem;color:#6b5d50">150</span><span style="position:absolute;left:38.89%;transform:translateX(-50%);font-size:.66rem;color:#6b5d50">200</span><span style="position:absolute;left:66.67%;transform:translateX(-50%);font-size:.66rem;color:#6b5d50">250</span><span style="position:absolute;left:94.44%;transform:translateX(-50%);font-size:.66rem;color:#6b5d50">300</span></div><div style="font-size:.7rem;color:#6b5d50;margin-top:.2rem">Bar: the middle 80 of every 100 likely scores, low week to big week. Mark: the typical score.</div></div><div class="tablebox"><table style="min-width:0"><thead><tr><th>If&hellip;</th><th>Then&hellip;</th></tr></thead><tbody><tr><td style="white-space:normal"><b>Cutting scores 176.3</b><br><small>a low week</small></td><td style="white-space:normal"><b>Keith needs 176.4</b><br><small>he gets there about 79 times in 100</small></td></tr><tr><td style="white-space:normal"><b>Cutting scores 219.0</b><br><small>a typical week</small></td><td style="white-space:normal"><b>Keith needs 219.1</b><br><small>he gets there about 31 times in 100</small></td></tr><tr><td style="white-space:normal"><b>Cutting scores 261.4</b><br><small>a big week</small></td><td style="white-space:normal"><b>Keith needs 261.5</b><br><small>he gets there about 4 times in 100</small></td></tr></tbody></table></div><p class="caption">A tie goes to the higher seed, so Keith needs 0.1 more than Cutting scores. &ldquo;Gets there&rdquo; is how often Keith reaches that number in our model. It isn&rsquo;t his chance of winning, 36.7%, which counts every score Cutting might post.</p><div class="tablebox"><table style="min-width:0"><thead><tr><th>Where it swings</th><th>Edge</th></tr></thead><tbody><tr><td style="white-space:normal">Quarterbacks (QB + superflex)</td><td style="white-space:normal"><b>Cutting</b> by 1.9</td></tr><tr><td style="white-space:normal">Rest of the offense</td><td style="white-space:normal"><b>Cutting</b> by 11.8</td></tr><tr><td style="white-space:normal">Defense (IDP)</td><td style="white-space:normal"><b>Cutting</b> by 2.1</td></tr><tr><td style="white-space:normal">Kicker and punter</td><td style="white-space:normal">even</td></tr></tbody></table></div><div class="qb-vs" role="group" aria-label="No. 4 v No. 5"><div class="qb-side qb-cross"><div class="qb-owner">No. 4 Brian Cutting<small>Pure Greatness</small></div><div class="qb-heads"><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/2577417.png&amp;w=350&amp;h=254" alt="Dak Prescott, DAL QB" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/12620_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Dak Prescott<br><small>DAL &middot; no injury designation</small></figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4429795.png&amp;w=350&amp;h=254" alt="Jahmyr Gibbs, DET RB" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/16162_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Jahmyr Gibbs<br><small>DET &middot; Questionable (ankle)</small></figcaption></figure></div><div class="qb-total">219.0<small>typical Week 15 score</small></div></div><div class="qb-mid">vs.</div><div class="qb-side qb-josh"><div class="qb-owner">No. 5 Keith Creelman<small>Real Deal Creel</small></div><div class="qb-heads"><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4241389.png&amp;w=350&amp;h=254" alt="CeeDee Lamb, DAL WR" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/14832_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>CeeDee Lamb<br><small>DAL &middot; Questionable (ankle)</small></figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4430807.png&amp;w=350&amp;h=254" alt="Bijan Robinson, ATL RB" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/16161_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Bijan Robinson<br><small>ATL &middot; no injury designation</small></figcaption></figure></div><div class="qb-total">202.8<small>typical Week 15 score</small></div></div></div><p class="caption">Disclosure: Keith Creelman runs UPS Center and is the league commissioner. He owns Real Deal Creel, the No. 5 seed, and is a party to this game and to the trade.</p><div class="tx-tag" style="font-weight:700;letter-spacing:.02em;margin:1.1rem 0 .4rem">The byes, and Week 16</div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>Bear&rsquo;s expected lineup is the best in the league this week, about 277.6, even after his slide. Martel&rsquo;s is about 250.8. The bracket reseeds after this week, as it has every season since 2014, so Bear gets the lowest seed left: Klingenberg if he wins, otherwise the Cutting&ndash;Keith winner. Martel gets the other winner. Bear, Tuesday morning: &ldquo;Did I clinch first yet?&rdquo;</p></div></div><div class="tablebox"><table style="min-width:0;width:100%;table-layout:fixed"><colgroup><col style="width:36%"><col style="width:32%"><col style="width:32%"></colgroup><thead><tr><th style="white-space:normal;padding:.4rem .35rem;vertical-align:top;font-size:.8rem;letter-spacing:0;overflow-wrap:normal">If these teams win in Week 15</th><th style="white-space:normal;padding:.4rem .35rem;vertical-align:top;font-size:.8rem;letter-spacing:0;overflow-wrap:normal">Bear plays</th><th style="white-space:normal;padding:.4rem .35rem;vertical-align:top;font-size:.8rem;letter-spacing:0;overflow-wrap:normal">Eric Martel plays</th></tr></thead><tbody><tr><td style="white-space:normal;padding:.4rem .35rem;vertical-align:top;font-size:.8rem;letter-spacing:0;overflow-wrap:normal">Blake and Cutting</td><td style="white-space:normal;padding:.4rem .35rem;vertical-align:top;font-size:.8rem;letter-spacing:0;overflow-wrap:normal">Cutting</td><td style="white-space:normal;padding:.4rem .35rem;vertical-align:top;font-size:.8rem;letter-spacing:0;overflow-wrap:normal">Blake</td></tr><tr><td style="white-space:normal;padding:.4rem .35rem;vertical-align:top;font-size:.8rem;letter-spacing:0;overflow-wrap:normal">Blake and Keith</td><td style="white-space:normal;padding:.4rem .35rem;vertical-align:top;font-size:.8rem;letter-spacing:0;overflow-wrap:normal">Keith</td><td style="white-space:normal;padding:.4rem .35rem;vertical-align:top;font-size:.8rem;letter-spacing:0;overflow-wrap:normal">Blake</td></tr><tr><td style="white-space:normal;padding:.4rem .35rem;vertical-align:top;font-size:.8rem;letter-spacing:0;overflow-wrap:normal">Klingenberg and Cutting</td><td style="white-space:normal;padding:.4rem .35rem;vertical-align:top;font-size:.8rem;letter-spacing:0;overflow-wrap:normal">Klingenberg</td><td style="white-space:normal;padding:.4rem .35rem;vertical-align:top;font-size:.8rem;letter-spacing:0;overflow-wrap:normal">Cutting</td></tr><tr style="background:#f6e3b4"><td style="white-space:normal;padding:.4rem .35rem;vertical-align:top;font-size:.8rem;letter-spacing:0;overflow-wrap:normal"><b>Klingenberg and Keith</b></td><td style="white-space:normal;padding:.4rem .35rem;vertical-align:top;font-size:.8rem;letter-spacing:0;overflow-wrap:normal"><b>Klingenberg</b></td><td style="white-space:normal;padding:.4rem .35rem;vertical-align:top;font-size:.8rem;letter-spacing:0;overflow-wrap:normal"><b>Keith</b></td></tr></tbody></table></div><p class="caption">The bracket reseeds after round one: the No. 1 seed plays the lowest seed left. MFL&rsquo;s bracket page is drawn as a fixed path (No. 1 v the 4/5 winner), so it can show a different Week 16 pairing until it is updated; the reseeded pairing above is the league&rsquo;s. If Elias corrections move Klingenberg to No. 5, the openers change and so does this table.</p><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Which Week 16 do you want?</p></div><div class="lt rich"><div class="who">Rich</div><p>The bottom row, Klingenberg and Keith both winning. The two games are separate, so that&rsquo;s about 6.0%. It gives you two games with history. Bear and Klingenberg first, Dec. 7. Klingenberg: &ldquo;Do I have to come to the Rookie Draft to get my Coach of the Year?&rdquo; Bear: &ldquo;Your coach of the year pendant can go right next to your 2nd place medal.&rdquo; Klingenberg: &ldquo;Love you Bear!&rdquo; Bear: &ldquo;You too, buddy!&rdquo; Bear is 5&ndash;0 against him this season.</p></div><div class="lt rich"><div class="who">Rich</div><p>Then HammerTime and Real Deal, the game Keith asked for on Dec. 3: &ldquo;The people need a [Real Deal logo] v [HammerTime logo] Week 16 matchup.&rdquo; Blake answered with a &ldquo;no one wants to see that&rdquo; GIF. Eric Martel holds Keith&rsquo;s 2027 first. Tuesday he wrote to Keith: &ldquo;if underdogs win... it's me and you.&rdquo;</p></div></div></section><section class="wire-sec" id="hawktuah" data-title="Hawk Tuah bracket"><div class="label"><span class="seg">4</span> Hawk Tuah bracket <small>&mdash; Week 15: the race for the 1.01</small></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Straight to the Hawk Tuah bracket, where every win moves a draft pick higher. Whitman and Mannila have the byes. Bousquet and Josh have submitted lineups; Cross and Gerardi hadn&rsquo;t by 2:17 p.m. Eastern Tuesday, so theirs are the best legal lineup.</p></div><div class="lt rich"><div class="who">Rich</div><p>Eric Martel had an idea for Bousquet and Josh on Tuesday: &ldquo;You can split 1.1.&rdquo; Josh: &ldquo;Shared custody.&rdquo; Bousquet: &ldquo;Ok, I call weekends.&rdquo; They can&rsquo;t; one team gets 1.01, and they&rsquo;re in different openers.</p></div></div><div class="tx-tag" style="font-weight:700;letter-spacing:.02em;margin:1.1rem 0 .4rem">No. 3 Bousquet v No. 6 Cross</div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>Two teams with almost the same season: medians of 182.3 and 181.6. The difference is direction. Bousquet&rsquo;s offense went 69.0, 86.6, 106.1 the last three weeks. Part of his 225.5 in Week 14 was 35.6 from his kicker and punter, and that won&rsquo;t repeat often.</p></div><div class="lt rich"><div class="who">Rich</div><p>Cross wins with quarterbacks; Cam Ward has scored 28.0, 32.3 and 25.6. The rest of his offense has been the league&rsquo;s thinnest all season, and Ollie Gordon II is doubtful with an ankle injury, worth 6.8 points to him. Bousquet&rsquo;s edge is that other offense: 25.0 points, with Isaiah Likely, Zach Charbonnet and Chase Brown. Expected: Bousquet about 211.7, Cross about 185.2.</p></div><div class="lt rich"><div class="who">Rich</div><p>In September, after two weeks, Eric Martel told Cross: &ldquo;Rooting for you to get 1.01 THIS season.&rdquo; Cross: &ldquo;Can we not think of the Toilet Bowl now after 2 weeks ?!&rdquo; He&rsquo;s here now, and every win moves his pick higher.</p></div><div class="lt rich"><div class="who">Rich</div><p>The score to beat is Bousquet&rsquo;s typical week, about 211.7. A tie goes to Bousquet as the higher seed, so Cross needs 211.8, and he gets there about 21 times in 100. Odds: Bousquet 71.5%, Cross 28.5%.</p></div></div><div role="img" aria-label="Expected range: Ryan Bousquet 169.1 to 254.3, typical 211.7; Brian Cross 142.6 to 227.7, typical 185.2" style="margin:.6rem 0 .2rem"><div style="font-size:.74rem;font-weight:700;margin:.35rem 0 .1rem">Ryan Bousquet &middot; typical 211.7</div><div style="position:relative;height:22px"><div style="position:absolute;left:21.72%;width:calc(69.06% - 21.72%);top:5px;height:12px;border-radius:6px;background:#5b3f8c;opacity:.85"></div><div style="position:absolute;left:45.44%;top:0;height:22px;width:3px;background:#1d1b22"></div></div><div style="font-size:.74rem;font-weight:700;margin:.35rem 0 .1rem">Brian Cross &middot; typical 185.2</div><div style="position:relative;height:22px"><div style="position:absolute;left:7.00%;width:calc(54.28% - 7.00%);top:5px;height:12px;border-radius:6px;background:#b58a4c;opacity:.85"></div><div style="position:absolute;left:30.61%;top:0;height:22px;width:3px;background:#1d1b22"></div></div><div style="position:relative;height:16px"><span style="position:absolute;left:11.11%;transform:translateX(-50%);font-size:.66rem;color:#6b5d50">150</span><span style="position:absolute;left:38.89%;transform:translateX(-50%);font-size:.66rem;color:#6b5d50">200</span><span style="position:absolute;left:66.67%;transform:translateX(-50%);font-size:.66rem;color:#6b5d50">250</span><span style="position:absolute;left:94.44%;transform:translateX(-50%);font-size:.66rem;color:#6b5d50">300</span></div><div style="font-size:.7rem;color:#6b5d50;margin-top:.2rem">Bar: the middle 80 of every 100 likely scores, low week to big week. Mark: the typical score.</div></div><div class="tablebox"><table style="min-width:0"><thead><tr><th>If&hellip;</th><th>Then&hellip;</th></tr></thead><tbody><tr><td style="white-space:normal"><b>Bousquet scores 169.1</b><br><small>a low week</small></td><td style="white-space:normal"><b>Cross needs 169.2</b><br><small>he gets there about 69 times in 100</small></td></tr><tr><td style="white-space:normal"><b>Bousquet scores 211.7</b><br><small>a typical week</small></td><td style="white-space:normal"><b>Cross needs 211.8</b><br><small>he gets there about 21 times in 100</small></td></tr><tr><td style="white-space:normal"><b>Bousquet scores 254.3</b><br><small>a big week</small></td><td style="white-space:normal"><b>Cross needs 254.4</b><br><small>he gets there about 2 times in 100</small></td></tr></tbody></table></div><p class="caption">A tie goes to the higher seed, so Cross needs 0.1 more than Bousquet scores. &ldquo;Gets there&rdquo; is how often Cross reaches that number in our model. It isn&rsquo;t his chance of winning, 28.5%, which counts every score Bousquet might post.</p><div class="tablebox"><table style="min-width:0"><thead><tr><th>Where it swings</th><th>Edge</th></tr></thead><tbody><tr><td style="white-space:normal">Quarterbacks (QB + superflex)</td><td style="white-space:normal"><b>Bousquet</b> by 1.1</td></tr><tr><td style="white-space:normal">Rest of the offense</td><td style="white-space:normal"><b>Bousquet</b> by 25.0</td></tr><tr><td style="white-space:normal">Defense (IDP)</td><td style="white-space:normal"><b>Bousquet</b> by 1.9</td></tr><tr><td style="white-space:normal">Kicker and punter</td><td style="white-space:normal"><b>Cross</b> by 1.5</td></tr></tbody></table></div><div class="qb-vs" role="group" aria-label="Hawk Tuah No. 3 v No. 6"><div class="qb-side qb-cross"><div class="qb-owner">No. 3 Ryan Bousquet<small>L.A. Looks</small></div><div class="qb-heads"><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3912547.png&amp;w=350&amp;h=254" alt="Sam Darnold, SEA QB" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/13592_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Sam Darnold<br><small>SEA &middot; no injury designation</small></figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4361050.png&amp;w=350&amp;h=254" alt="Isaiah Likely, NYG TE" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/15798_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Isaiah Likely<br><small>NYG &middot; no injury designation</small></figcaption></figure></div><div class="qb-total">211.7<small>typical Week 15 score</small></div></div><div class="qb-mid">vs.</div><div class="qb-side qb-josh"><div class="qb-owner">No. 6 Brian Cross<small>The Long Haulers</small></div><div class="qb-heads"><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4688380.png&amp;w=350&amp;h=254" alt="Cam Ward, TEN QB" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/17030_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Cam Ward<br><small>TEN &middot; no injury designation</small></figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4711533.png&amp;w=350&amp;h=254" alt="Ollie Gordon II, MIA RB" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/17059_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Ollie Gordon II<br><small>MIA &middot; Doubtful (ankle)</small></figcaption></figure></div><div class="qb-total">185.2<small>typical Week 15 score</small></div></div></div><div class="tx-tag" style="font-weight:700;letter-spacing:.02em;margin:1.1rem 0 .4rem">No. 4 Josh v No. 5 Gerardi</div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>The two rising teams meet. Josh has the best recent scoring in this bracket, 225.0 a week, built on Williams and Mayfield. Gerardi has gone 184.4, 194.1, 230.2, also on a quarterback: Bryce Young scored 27.5, 24.7 and 39.1.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>So where&rsquo;s the edge?</p></div><div class="lt rich"><div class="who">Rich</div><p>Not at quarterback; it&rsquo;s even. Josh&rsquo;s defenders project 7.3 points better, and that is most of the gap: expected Josh about 195.9, Gerardi about 185.2. The swing is Patrick Mahomes. He&rsquo;s questionable with a hamstring injury, and Kansas City plays Monday night, after everything else. He <a class="srcl" href="https://www.forbes.com/sites/bryantoporek/2026/12/15/fantasy-football-week-15-injury-report-patrick-mahomes-tucker-kraft-and-more/" target="_blank" rel="noopener">is expected to play, according to reports</a>. Without him Gerardi drops 8.6.</p></div><div class="lt rich"><div class="who">Rich</div><p>The score to beat is Josh&rsquo;s typical week, about 195.9. A tie goes to Josh as the higher seed, so Gerardi needs 196.0. He gets there about 37 times in 100: a good week, not a great one. Odds: Josh 59.0%, Gerardi 41.0%.</p></div></div><div role="img" aria-label="Expected range: Josh Martel 153.2 to 238.5, typical 195.9; Matt Gerardi 142.9 to 227.8, typical 185.2" style="margin:.6rem 0 .2rem"><div style="font-size:.74rem;font-weight:700;margin:.35rem 0 .1rem">Josh Martel &middot; typical 195.9</div><div style="position:relative;height:22px"><div style="position:absolute;left:12.89%;width:calc(60.28% - 12.89%);top:5px;height:12px;border-radius:6px;background:#5b3f8c;opacity:.85"></div><div style="position:absolute;left:36.61%;top:0;height:22px;width:3px;background:#1d1b22"></div></div><div style="font-size:.74rem;font-weight:700;margin:.35rem 0 .1rem">Matt Gerardi &middot; typical 185.2</div><div style="position:relative;height:22px"><div style="position:absolute;left:7.17%;width:calc(54.33% - 7.17%);top:5px;height:12px;border-radius:6px;background:#b58a4c;opacity:.85"></div><div style="position:absolute;left:30.72%;top:0;height:22px;width:3px;background:#1d1b22"></div></div><div style="position:relative;height:16px"><span style="position:absolute;left:11.11%;transform:translateX(-50%);font-size:.66rem;color:#6b5d50">150</span><span style="position:absolute;left:38.89%;transform:translateX(-50%);font-size:.66rem;color:#6b5d50">200</span><span style="position:absolute;left:66.67%;transform:translateX(-50%);font-size:.66rem;color:#6b5d50">250</span><span style="position:absolute;left:94.44%;transform:translateX(-50%);font-size:.66rem;color:#6b5d50">300</span></div><div style="font-size:.7rem;color:#6b5d50;margin-top:.2rem">Bar: the middle 80 of every 100 likely scores, low week to big week. Mark: the typical score.</div></div><div class="tablebox"><table style="min-width:0"><thead><tr><th>If&hellip;</th><th>Then&hellip;</th></tr></thead><tbody><tr><td style="white-space:normal"><b>Josh scores 153.2</b><br><small>a low week</small></td><td style="white-space:normal"><b>Gerardi needs 153.3</b><br><small>he gets there about 83 times in 100</small></td></tr><tr><td style="white-space:normal"><b>Josh scores 195.9</b><br><small>a typical week</small></td><td style="white-space:normal"><b>Gerardi needs 196.0</b><br><small>he gets there about 37 times in 100</small></td></tr><tr><td style="white-space:normal"><b>Josh scores 238.5</b><br><small>a big week</small></td><td style="white-space:normal"><b>Gerardi needs 238.6</b><br><small>he gets there about 5 times in 100</small></td></tr></tbody></table></div><p class="caption">A tie goes to the higher seed, so Gerardi needs 0.1 more than Josh scores. &ldquo;Gets there&rdquo; is how often Gerardi reaches that number in our model. It isn&rsquo;t his chance of winning, 41.0%, which counts every score Josh might post.</p><div class="tablebox"><table style="min-width:0"><thead><tr><th>Where it swings</th><th>Edge</th></tr></thead><tbody><tr><td style="white-space:normal">Quarterbacks (QB + superflex)</td><td style="white-space:normal"><b>Gerardi</b> by 0.9</td></tr><tr><td style="white-space:normal">Rest of the offense</td><td style="white-space:normal"><b>Josh</b> by 2.9</td></tr><tr><td style="white-space:normal">Defense (IDP)</td><td style="white-space:normal"><b>Josh</b> by 7.3</td></tr><tr><td style="white-space:normal">Kicker and punter</td><td style="white-space:normal"><b>Josh</b> by 1.4</td></tr></tbody></table></div><div class="qb-vs" role="group" aria-label="Hawk Tuah No. 4 v No. 5"><div class="qb-side qb-cross"><div class="qb-owner">No. 4 Josh Martel<small>Sex Manther</small></div><div class="qb-heads"><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4431611.png&amp;w=350&amp;h=254" alt="Caleb Williams, CHI QB" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/16579_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Caleb Williams<br><small>CHI &middot; no injury designation</small></figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3052587.png&amp;w=350&amp;h=254" alt="Baker Mayfield, TBB QB" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/13590_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Baker Mayfield<br><small>TBB &middot; no injury designation</small></figcaption></figure></div><div class="qb-total">195.9<small>typical Week 15 score</small></div></div><div class="qb-mid">vs.</div><div class="qb-side qb-josh"><div class="qb-owner">No. 5 Matt Gerardi<small>Gride</small></div><div class="qb-heads"><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3139477.png&amp;w=350&amp;h=254" alt="Patrick Mahomes, KCC QB" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/13116_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Patrick Mahomes<br><small>KCC &middot; Questionable (hamstring)</small></figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4685720.png&amp;w=350&amp;h=254" alt="Bryce Young, CAR QB" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/16148_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Bryce Young<br><small>CAR &middot; no injury designation</small></figcaption></figure></div><div class="qb-total">185.2<small>typical Week 15 score</small></div></div></div><div class="tx-tag" style="font-weight:700;letter-spacing:.02em;margin:1.1rem 0 .4rem">The byes</div><div class="desk-lines"><div class="lt rich"><div class="who">Rich</div><p>Whitman is the No. 1 seed here and wasn&rsquo;t supposed to be in this bracket at all. He needed to finish first in Week 14 for the last wild card and finished fourth, 18.5 short, with D&rsquo;Andre Swift in his lineup. <a class="srcl" href="https://www.nbcchicago.com/news/local/bears-inactives-list-dandre-swift-out-of-action-for-chicago-sunday/4028913/" target="_blank" rel="noopener">NBC Chicago reported Swift inactive</a> 77 minutes before kickoff, when seven bench players were still legal swaps. Looking back, only Tre Tucker&rsquo;s 20.5 would have put him first. Blake noticed Sunday night: &ldquo;he had a zero with swift.&rdquo;</p></div></div><p class="caption">Swaps: bench players whose games had not kicked off and who kept the lineup legal (Roschon Johnson 0.0, Michael Pittman 1.7, Keaton Mitchell 2.4, Omar Cooper Jr. 5.1, Kenyon Sadiq 5.4, Colby Parkinson 11.1, Tre Tucker 20.5). Which one scored most is hindsight.</p><div class="tablebox"><table style="min-width:0"><thead><tr><th>Seed</th><th>Team</th></tr></thead><tbody><tr><td class="num">1</td><td style="white-space:normal"><b>Derrick Whitman &middot; CBP</b><br><small>All-Play 75&ndash;79 &middot; bye</small></td></tr><tr><td class="num">2</td><td style="white-space:normal"><b>Eric Mannila &middot; Cleon Ca$h</b><br><small>All-Play 64&ndash;90 &middot; bye</small></td></tr><tr><td class="num">3</td><td style="white-space:normal"><b>Ryan Bousquet &middot; L.A. Looks</b><br><small>All-Play 53&ndash;101</small></td></tr><tr><td class="num">4</td><td style="white-space:normal"><b>Josh Martel &middot; Sex Manther</b><br><small>All-Play 50&ndash;104</small></td></tr><tr><td class="num">5</td><td style="white-space:normal"><b>Matt Gerardi &middot; Gride</b><br><small>All-Play 49&ndash;105</small></td></tr><tr><td class="num">6</td><td style="white-space:normal"><b>Brian Cross &middot; The Long Haulers</b><br><small>All-Play 36&ndash;118</small></td></tr></tbody></table></div></section><section class="wire-sec" id="stakes" data-title="Picks and payouts"><div class="label"><span class="seg">5</span> Picks and payouts <small>&mdash; who&rsquo;s rooting for whom, and what&rsquo;s left in the pot</small></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Now the side bets. Six 2027 firsts belong to someone other than the team whose finish sets them.</p></div><div class="lt rich"><div class="who">Rich</div><p>Josh Martel holds Cutting&rsquo;s and Blake&rsquo;s. On the championship side, the two Week 15 losers play each other in Week 16 for 1.07 and 1.08. If Cutting and Blake both lose, they meet, and Josh gets 1.07 and 1.08 either way. So Josh wants Klingenberg and Keith. Tuesday afternoon he posted: &ldquo;Down with the favorites!!! Rooting Hard for the underdogs.&rdquo; He is the favorite in his own Hawk Tuah game.</p></div><div class="lt rich"><div class="who">Rich</div><p>Eric Martel holds Keith&rsquo;s first, so he wants Cutting. Keith on Nov. 27: &ldquo;Missing the playoffs and [Eric Martel] getting 1.1 is my #1 goal.&rdquo; Martel: &ldquo;Missing the playoffs is nearly impossible.&rdquo; Martel was right; Keith is the No. 5 seed, and that pick will land between 1.07 and 1.12.</p></div><div class="lt rich"><div class="who">Rich</div><p>Gerardi holds Bear&rsquo;s and Mannila holds Martel&rsquo;s; with byes, the best those can be is 1.09.</p></div><div class="lt rich"><div class="who">Rich</div><p>And Keith holds Gerardi&rsquo;s. In the Hawk Tuah bracket the finish sets the slot and every win moves it up: a Gerardi loss to Josh this week means 1.05 or 1.06, and only a Gerardi run to the Hawk Tuah title makes it 1.01. Keith gets the pick; Gerardi&rsquo;s results decide which one. Keith did the math in November: &ldquo;1.1 &gt; 1.5 &amp; 1.8.&rdquo;</p></div></div><div class="tablebox"><table style="min-width:0"><thead><tr><th>2027 first from</th><th>Held by</th></tr></thead><tbody><tr><td style="white-space:normal"><b>Brian Cutting</b><br><small>Week 15: No. 4 v No. 5 Keith Creelman</small></td><td style="white-space:normal"><b>Josh Martel</b><br><small>wants Cutting to lose (1.07 or 1.08)</small></td></tr><tr><td style="white-space:normal"><b>Shawn Blake</b><br><small>Week 15: No. 3 v No. 6 Chris Klingenberg</small></td><td style="white-space:normal"><b>Josh Martel</b><br><small>wants Blake to lose (1.07 or 1.08)</small></td></tr><tr><td style="white-space:normal"><b>Keith Creelman</b><br><small>Week 15: No. 5 v No. 4 Brian Cutting</small></td><td style="white-space:normal"><b>Eric Martel</b><br><small>wants Keith to lose (1.07 or 1.08)</small></td></tr><tr><td style="white-space:normal"><b>Bear Dunn</b><br><small>Week 15: bye</small></td><td style="white-space:normal"><b>Matt Gerardi</b><br><small>wants a semifinal loss, then a third-place loss (1.09)</small></td></tr><tr><td style="white-space:normal"><b>Eric Martel</b><br><small>Week 15: bye</small></td><td style="white-space:normal"><b>Eric Mannila</b><br><small>wants a semifinal loss, then a third-place loss (1.09)</small></td></tr><tr><td style="white-space:normal"><b>Matt Gerardi</b><br><small>Week 15: Hawk Tuah No. 5 v No. 4 Josh Martel</small></td><td style="white-space:normal"><b>Keith Creelman</b><br><small>wants Gerardi to keep winning (1.01 if he wins it)</small></td></tr></tbody></table></div><p class="caption">Holders from the completed trade record. The team named on the left sets the slot by its finish; the holder gets the pick. Hawk Tuah champion 1.01, runner-up 1.02; UPS champion 1.12, runner-up 1.11; Week 15 losers meet in Week 16 (Hawk Tuah side 1.05/1.06, championship side 1.07/1.08). Disclosure: Keith Creelman holds Gerardi&rsquo;s first and plays in the championship bracket.</p><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>And the money?</p></div><div class="lt rich"><div class="who">Rich</div><p>$720 is already earned: $75 each to the four division winners, Bear, Martel, Blake and Keith, and $30 for each of the 14 weekly high scores. Bear has six of those. Still on the table: $1,080 for the champion, $530 for second, $150 for third, and $30 a week for the high score in Weeks 15 to 17, open to all 12 teams, brackets and byes alike. The Hawk Tuah Bowl pays no cash this year; the 1.01 is the prize. Bousquet had already figured it out Tuesday: &ldquo;I think the Hawk Tuah $100 is gone this year.&rdquo;</p></div></div><div class="tablebox"><table style="min-width:0"><thead><tr><th>Owner</th><th>Earned</th></tr></thead><tbody><tr><td style="white-space:normal"><b>Bear Dunn</b><br><small>division $75 &middot; weekly highs 6 ($180)</small></td><td class="num">$255</td></tr><tr><td style="white-space:normal"><b>Eric Martel</b><br><small>division $75 &middot; weekly highs 3 ($90)</small></td><td class="num">$165</td></tr><tr><td style="white-space:normal"><b>Shawn Blake</b><br><small>division $75 &middot; weekly highs 2 ($60)</small></td><td class="num">$135</td></tr><tr><td style="white-space:normal"><b>Keith Creelman</b><br><small>division $75 &middot; weekly highs 0 ($0)</small></td><td class="num">$75</td></tr><tr><td style="white-space:normal"><b>Brian Cutting</b><br><small>division $0 &middot; weekly highs 1 ($30)</small></td><td class="num">$30</td></tr><tr><td style="white-space:normal"><b>Josh Martel</b><br><small>division $0 &middot; weekly highs 1 ($30)</small></td><td class="num">$30</td></tr><tr><td style="white-space:normal"><b>Eric Mannila</b><br><small>division $0 &middot; weekly highs 1 ($30)</small></td><td class="num">$30</td></tr><tr><td style="white-space:normal">Everyone else</td><td class="num">$0</td></tr></tbody></table></div><p class="caption">Earned under the 2026 payout rules through Week 14. Week 14&rsquo;s high is subject to Elias corrections. A tie for a weekly high splits the $30 evenly. Amounts earned, not paid: payments are not tracked here. Pool: $720 earned + $1,850 still available + $130 site and technology fees = $2,700. The Dynasty Pot is separate; its first payout comes after the 2028 season.</p></section><section class="wire-sec" id="boomer" data-title="Boomer's Three-Minute Rundown"><div class="label"><span class="seg">6</span> Boomer&rsquo;s Three-Minute Rundown <small>&mdash; Week 14</small></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Before the games, one more look back at Week 14. Boomer, the floor is yours.</p></div><div class="lt boomer"><div class="who">Boomer</div><p>Josh Martel! Out of the playoff race for weeks, and he goes out and posts the top score in the league, 251.5, and thirty bucks. Baker Mayfield went 35 for 47 with four touchdown passes. Jameson Williams caught six for 132, scored once through the air and once on the ground. Sex Manther beat Keith Creelman and Ryan Bousquet in the same week.</p></div><div class="lt boomer"><div class="who">Boomer</div><p>Bear Dunn needed one more good week to lock up No. 1, and Jaxon Smith-Njigba delivered: seven catches, 171 yards, three touchdowns, 47.5 points. James Cook added 27.3 and Amon-Ra St. Brown 26.8. Bear put up 247.3 and beat Chris Klingenberg for the fifth time this year. Five for five.</p></div><div class="lt boomer"><div class="who">Boomer</div><p>Chuba Hubbard. Rumblin&rsquo;, bumblin&rsquo;, stumblin&rsquo;! Thirty-one carries, 174 yards, three touchdowns, 43.9 points for Brian Cutting. Cutting split the week: he handled Brian Cross, then lost to Eric Martel, 214.2 to 212.0. The closest game of the week, by 2.2.</p></div><div class="lt boomer"><div class="who">Boomer</div><p>And how did Eric Martel beat him? Nobody over 19 points. Josh Jacobs 18.9, Ladd McConkey 18.4, C.J. Stroud 18.0, and the rest of the lineup chipping in behind them. No star, no problem. Death by a thousand paper cuts, and Hammer gets the No. 2 seed and a week off.</p></div><div class="lt boomer"><div class="who">Boomer</div><p>Derrick Whitman started two quarterbacks and got 76.1 points out of them: Jordan Love 38.3, Spencer Rattler 37.8. He beat Matt Gerardi by 2.9. It just wasn&rsquo;t enough for a wild card.</p></div><div class="lt boomer"><div class="who">Boomer</div><p>Seattle&rsquo;s Sam Darnold went 14 for 18, 234 yards, five touchdown passes. That&rsquo;s 41.6 points, and they sat on Ryan Bousquet&rsquo;s bench. Bousquet started Bo Nix and still scored 225.5.</p></div><div class="lt boomer"><div class="who">Boomer</div><p>Bryce Young went 23 for 30 with four touchdowns, 39.1 points. Justin Herbert went 18 for 26 for 272 yards, threw three touchdowns and ran for one, 41.3, and Eric Mannila lost both games anyway. Some weeks, that&rsquo;s the game.</p></div><div class="lt boomer"><div class="who">Boomer</div><p>And the Hawks are in! Jared Goff threw for 32.3 and Travis Kelce caught seven for 100 and a score. Chris Klingenberg finished ninth, and ninth was enough. He gets the last wild card and a date with Shawn Blake. He could&hellip; go&hellip; all&hellip; the&hellip; way! Well, he could go to Week 16. Stu, Rich, back to you.</p></div><div class="lt rich"><div class="who">Rich</div><p>Thanks, Boomer. On to the season-long bets.</p></div></div></section><section class="wire-sec" id="qbbet" data-title="The QB bet"><div class="label"><span class="seg">7</span> Side bet &middot; Cross vs. Josh Martel</div><div style="display:flex;align-items:baseline;gap:.6rem;margin:.3rem 0 .9rem;padding:.7rem .9rem;border-radius:10px;background:#f7f1e8;border:1px solid #d9c9b2"><span style="font-size:2rem;font-weight:800;line-height:1;color:#5b3f8c">+60.2</span><span style="font-size:.9rem">Brian Cross leads the QB bet, 393.3 to 333.1, with three weeks left</span></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Brian Cross and Josh Martel have two separate $50 bets. The first is whether the Long Haulers make the playoffs. The second is whether Jalen Hurts and Trevor Lawrence outscore Caleb Williams and Lamar Jackson in total UPS fantasy points through Week 17. Cross <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1545226120503361567" target="_blank" rel="noopener">set out the terms in the chat on September 3</a>, and on September 21 he <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1551584158994927659" target="_blank" rel="noopener">said they were riding it out with no changes</a>. No quarterback is substituted. The quarterback bet is still open.</p></div><div class="lt rich"><div class="who">Rich</div><p>After Week 14, Cross&rsquo;s pair has 393.3 points and Josh Martel&rsquo;s 333.1. Cross leads by 60.2 with three weeks left. The count is every UPS point the four quarterbacks score, started or not, and it follows them through trades.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>Can Josh catch him?</p></div><div class="lt rich"><div class="who">Rich</div><p>He needs his pair to outscore Cross&rsquo;s by more than 60.2 over Weeks 15 to 17. Jalen Hurts <a class="srcl" href="https://www.clickondetroit.com/sports/2026/10/17/eagles-qb-jalen-hurts-placed-on-injured-reserve-with-blood-clot-in-his-calf/" target="_blank" rel="noopener">went on injured reserve in October with a blood clot</a> and is listed out for the season. Trevor Lawrence played all of Monday&rsquo;s win and then entered the concussion protocol; he is questionable for Week 15. On Josh&rsquo;s side, Lamar Jackson has been eligible to come off injured reserve since Week 14 and has not played; Baltimore hasn&rsquo;t ruled out a return this season. Caleb Williams has scored 30.8, 28.2 and 22.7 the last three weeks.</p></div><div class="lt stuart"><div class="who">Stuart</div><p>And the playoff bet?</p></div><div class="lt rich"><div class="who">Rich</div><p>Decided. Cross bet the Long Haulers would make the playoffs, and they didn&rsquo;t. The quarterback bet from the same post is still his: &ldquo;Lawrence and Hurts vs. Williams and Jackson total points.&rdquo; On Monday night he was asking about the Lawrence half of it: &ldquo;What happened to T.Law Hammer ??&rdquo; Lawrence is on Eric Martel&rsquo;s roster now; the bet follows the player.</p></div></div><div class="qb-vs" role="group" aria-label="Quarterback bet: two sides"><div class="qb-side qb-cross"><div class="qb-owner">Brian Cross<small>The Long Haulers</small></div><div class="qb-heads"><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4040715.png&amp;w=350&amp;h=254" alt="Jalen Hurts, PHI quarterback" loading="lazy" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/14783_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Jalen Hurts</figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4360310.png&amp;w=350&amp;h=254" alt="Trevor Lawrence, JAC quarterback" loading="lazy" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/15237_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Trevor Lawrence</figcaption></figure></div><div class="qb-total">393.3<small>points through Week 14</small></div></div><div class="qb-mid">vs.</div><div class="qb-side qb-josh"><div class="qb-owner">Josh Martel<small>Sex Manther</small></div><div class="qb-heads"><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4431611.png&amp;w=350&amp;h=254" alt="Caleb Williams, CHI quarterback" loading="lazy" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/16579_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Caleb Williams</figcaption></figure><figure class="qb-fig"><img class="qb-head" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3916387.png&amp;w=350&amp;h=254" alt="Lamar Jackson, BAL quarterback" loading="lazy" width="96" height="70" data-fallback="https://www48.myfantasyleague.com/player_photos_2014/13593_thumb.jpg" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'qb-head qb-head-none'}))}"><figcaption>Lamar Jackson</figcaption></figure></div><div class="qb-total">333.1<small>points through Week 14</small></div></div></div><div class="qb-scroll"><table class="qb-table"><caption class="sr">Week-by-week UPS points for the four quarterbacks, the pair totals, the cumulative totals and the lead (Cross minus Josh Martel)</caption><thead><tr><th scope="col">Week</th><th scope="col">Hurts</th><th scope="col">Lawrence</th><th scope="col" class="qb-pair">Cross QBs</th><th scope="col">Williams</th><th scope="col">Jackson</th><th scope="col" class="qb-pair">Josh QBs</th><th scope="col">Cross total</th><th scope="col">Josh total</th><th scope="col">Lead</th></tr></thead><tbody><tr><th scope="row">Wk 1</th><td>30.2</td><td>35.8</td><td class="qb-pair">66.0</td><td>43.9</td><td>29.8</td><td class="qb-pair">73.7</td><td>66.0</td><td>73.7</td><td class="qb-lead">&minus;7.7</td></tr><tr><th scope="row">Wk 2</th><td>22.6</td><td>6.4</td><td class="qb-pair">29.0</td><td>7.3</td><td>16.5</td><td class="qb-pair">23.8</td><td>95.0</td><td>97.5</td><td class="qb-lead">&minus;2.5</td></tr><tr><th scope="row">Wk 3</th><td>13.2</td><td>27.8</td><td class="qb-pair">41.0</td><td class="qb-na" title="no score: his team played and he did not">OUT</td><td>27.2</td><td class="qb-pair">27.2</td><td>136.0</td><td>124.7</td><td class="qb-lead">+11.3</td></tr><tr><th scope="row">Wk 4</th><td>16.2</td><td>16.0</td><td class="qb-pair">32.2</td><td class="qb-na" title="no score: his team played and he did not">OUT</td><td>23.6</td><td class="qb-pair">23.6</td><td>168.2</td><td>148.3</td><td class="qb-lead">+19.9</td></tr><tr><th scope="row">Wk 5</th><td>17.0</td><td>27.8</td><td class="qb-pair">44.8</td><td class="qb-na" title="no score: his team played and he did not">OUT</td><td class="qb-na" title="no score: his team played and he did not">OUT</td><td class="qb-pair">0.0</td><td>213.0</td><td>148.3</td><td class="qb-lead">+64.7</td></tr><tr><th scope="row">Wk 6</th><td class="qb-na" title="no score: his team played and he did not">OUT</td><td>39.7</td><td class="qb-pair">39.7</td><td>18.6</td><td class="qb-na" title="no score: his team played and he did not">OUT</td><td class="qb-pair">18.6</td><td>252.7</td><td>166.9</td><td class="qb-lead">+85.8</td></tr><tr><th scope="row">Wk 7</th><td class="qb-na" title="no score: his team played and he did not">OUT</td><td class="qb-na" title="NFL bye week">BYE</td><td class="qb-pair">0.0</td><td>28.0</td><td class="qb-na" title="no score: his team played and he did not">OUT</td><td class="qb-pair">28.0</td><td>252.7</td><td>194.9</td><td class="qb-lead">+57.8</td></tr><tr><th scope="row">Wk 8</th><td class="qb-na" title="no score: his team played and he did not">OUT</td><td>23.9</td><td class="qb-pair">23.9</td><td>17.6</td><td>0.0</td><td class="qb-pair">17.6</td><td>276.6</td><td>212.5</td><td class="qb-lead">+64.1</td></tr><tr><th scope="row">Wk 9</th><td class="qb-na" title="no score: his team played and he did not">OUT</td><td>18.8</td><td class="qb-pair">18.8</td><td>20.2</td><td class="qb-na" title="no score: his team played and he did not">OUT</td><td class="qb-pair">20.2</td><td>295.4</td><td>232.7</td><td class="qb-lead">+62.7</td></tr><tr><th scope="row">Wk 10</th><td class="qb-na" title="NFL bye week">BYE</td><td>36.6</td><td class="qb-pair">36.6</td><td class="qb-na" title="NFL bye week">BYE</td><td class="qb-na" title="no score: his team played and he did not">OUT</td><td class="qb-pair">0.0</td><td>332.0</td><td>232.7</td><td class="qb-lead">+99.3</td></tr><tr><th scope="row">Wk 11</th><td class="qb-na" title="no score: his team played and he did not">OUT</td><td>16.3</td><td class="qb-pair">16.3</td><td>18.7</td><td class="qb-na" title="no score: his team played and he did not">OUT</td><td class="qb-pair">18.7</td><td>348.3</td><td>251.4</td><td class="qb-lead">+96.9</td></tr><tr><th scope="row">Wk 12</th><td class="qb-na" title="no score: his team played and he did not">OUT</td><td>18.6</td><td class="qb-pair">18.6</td><td>30.8</td><td class="qb-na" title="no score: his team played and he did not">OUT</td><td class="qb-pair">30.8</td><td>366.9</td><td>282.2</td><td class="qb-lead">+84.7</td></tr><tr><th scope="row">Wk 13</th><td class="qb-na" title="no score: his team played and he did not">OUT</td><td>11.6</td><td class="qb-pair">11.6</td><td>28.2</td><td class="qb-na" title="NFL bye week">BYE</td><td class="qb-pair">28.2</td><td>378.5</td><td>310.4</td><td class="qb-lead">+68.1</td></tr><tr><th scope="row">Wk 14</th><td class="qb-na" title="no score: his team played and he did not">OUT</td><td>14.8</td><td class="qb-pair">14.8</td><td>22.7</td><td class="qb-na" title="no score: his team played and he did not">OUT</td><td class="qb-pair">22.7</td><td>393.3</td><td>333.1</td><td class="qb-lead">+60.2</td></tr><tr class="qb-pend"><th scope="row">Wk 15</th><td colspan="9">pending</td></tr><tr class="qb-pend"><th scope="row">Wk 16</th><td colspan="9">pending</td></tr><tr class="qb-pend"><th scope="row">Wk 17</th><td colspan="9">pending</td></tr></tbody></table></div><p class="caption">UPS fantasy points from MFL&rsquo;s full player-score export, started or not, regular season and playoffs through Week 17. OUT = the quarterback&rsquo;s team played and he has no score; BYE = his team had no game; a posted 0.0 means he played and scored zero. Points follow each quarterback through fantasy trades.</p></section><section class="wire-sec" id="hall" data-title="Hall of Shame watch"><div class="label"><span class="seg">8</span> Hall of Shame watch</div><div style="display:flex;align-items:baseline;gap:.6rem;margin:.3rem 0 .9rem;padding:.7rem .9rem;border-radius:10px;background:#f7f1e8;border:1px solid #d9c9b2"><span style="font-size:2rem;font-weight:800;line-height:1;color:#5b3f8c">2</span><span style="font-size:.9rem">All-Play wins Brian Cross still needs, in 33 games, to stay out of the Hall of Shame</span></div><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>The Hall of Shame takes any team whose final All-Play percentage, counted through all 17 weeks and playoffs included, is below .200. Each team plays 187 All-Play games, so 38 wins is the fewest that stays at or above .200 with no ties. After Week 14, 33 remain.</p></div><div class="lt rich"><div class="who">Rich</div><p>Brian Cross is the only team still in range. He picked up one All-Play win in Week 14, finishing 11th, and needs two more in the last three weeks. Finishing 10th or better in any one week gets both. Everyone else is safe. A team is inducted only when Week 17 ends below the line.</p></div></div><div class="hos"><div class="hos-row hos-candidate"><div class="hos-head"><span class="hos-name">Brian Cross</span><span class="hos-state">Candidate</span></div><div class="hos-track" role="img" aria-label="Brian Cross has 36 All-Play wins; 38 are needed to stay out of the Hall of Shame and 33 All-Play games remain"><span class="hos-w" style="width:52.17%"></span><span class="hos-need" style="left:52.17%;width:2.90%"></span><span class="hos-left" style="left:55.07%;width:44.93%"></span><span class="hos-line" style="left:55.07%"></span></div><div class="hos-nums"><span>36 wins</span><span>needs 2 more in the last 33 All-Play games</span><span>record 36-118-0</span></div></div></div><p class="caption">Bar = current All-Play wins (solid), wins still needed to reach the safe line (striped), then the remaining All-Play games; the vertical line is the safe line. Teams below .300 All-Play are listed. Candidate = can still finish below the line; inducted = the season ended below it.</p><h3 class="hos-sub">Previous Hall of Shame seasons</h3><div class="desk-lines"><div class="lt stuart"><div class="who">Stuart</div><p>Chris Klingenberg appears twice. The 2024 franchise&rsquo;s .107 is the lowest of these four.</p></div></div><div class="tablebox"><table><thead><tr><th>Season</th><th>Owner of record</th><th>All-Play</th><th>Percentage</th><th>Weeks counted</th></tr></thead><tbody><tr><td>2011</td><td class="num">Eric Mannila</td><td class="num">19&ndash;124</td><td class="num">.133</td><td class="num">13</td></tr><tr><td>2014</td><td class="num">Chris Klingenberg</td><td class="num">28&ndash;115</td><td class="num">.196</td><td class="num">13</td></tr><tr><td>2018</td><td class="num">Chris Klingenberg</td><td class="num">29&ndash;147</td><td class="num">.165</td><td class="num">16</td></tr><tr><td>2024</td><td class="num">Josh Lima&dagger;</td><td class="num">20&ndash;167</td><td class="num">.107</td><td class="num">17</td></tr></tbody></table></div><p class="caption">Previous seasons below .200, from the league&rsquo;s canonical All-Play record: the regular season through 2016 and the full season from 2017, so each season counts the weeks the league actually counted. Weeks counted = All-Play games divided by eleven. Owner of record = the owner who built the auction roster (league rule).</p><p class="caption">&dagger; 2024: Lima built the roster; Cross took over before Week 1.</p></section>
+</div>
+</div>
+<script data-wire-runtime>
+/* UPS Wire -- article runtime. CANONICAL SOURCE.
+ *
+ * This file is INLINED verbatim into every article by the builder. It is
+ * byte-identical across every article and contains ZERO article prose -- that
+ * is deliberate and load-bearing:
+ *
+ *   scripts/check_inline_js.mjs syntax-checks every inline <script> under
+ *   site/**\/*.html. It exists because one unescaped apostrophe in a tooltip
+ *   string shipped Commish Settings broken for hours. A hub full of league
+ *   prose is exactly the thing that breaks it. So: prose lives in markup and
+ *   in index.json, never in a JS string. Section titles are read from
+ *   data-title attributes and written with textContent, never concatenated
+ *   into HTML.
+ *
+ * Non-ASCII is written as \u escapes (same convention as header_custom_v2.html)
+ * because jsDelivr serves .html as text/plain and the charset round-trip
+ * through fetch() -> srcdoc is not worth trusting. See docs: MFL mojibake.
+ *
+ * Responsibilities (four, and only these):
+ *   1. Flag embedded vs standalone, and apply the theme the loader chose.
+ *   2. Wire the Back bar (embedded: postMessage; standalone: navigate).
+ *   3. Build the chapter rail and the end-of-section pager, and page between
+ *      sections.
+ *   4. Report section changes upward so the MFL hash tracks what you're reading.
+ *
+ * The height beacon is NOT here -- the loader injects one beacon that serves
+ * both the shell and articles, so there is a single implementation.
+ *
+ * Graceful degradation is the default state, not a fallback: without JS every
+ * section is display:block and the article reads as one continuous scroll.
+ * That covers printing, a locked-down Artifact sandbox, and a failed fetch.
+ */
+(function () {
+  "use strict";
+
+  var docEl = document.documentElement;
+
+  var embedded = false;
+  try { embedded = window.parent !== window; } catch (e) { embedded = true; }
+
+  function post(msg) {
+    if (!embedded) return;
+    try { window.parent.postMessage(msg, "*"); } catch (e) {}
+  }
+
+  // 1. Theme -- FALLBACK ONLY. When embedded, the loader already stamped
+  //    data-theme into the injected head, because it has to cover the index
+  //    shell too and the shell does not run this file. This line matters only
+  //    if some other host sets UPS_WIRE_THEME without stamping the attribute.
+  //    Standalone, UPS_WIRE_THEME is absent and prefers-color-scheme wins.
+  var theme = String(window.UPS_WIRE_THEME || "");
+  if (theme === "dark" || theme === "light") docEl.setAttribute("data-theme", theme);
+  if (embedded) docEl.classList.add("wire-embedded");
+
+  // 2. Top nav. Only visible when embedded (CSS: .wire-embedded .wire-topbar).
+  //    Every button carries data-wire-goto with a shell route ("/", "/f/<id>",
+  //    ...) so a reader deep in one article can jump straight to Front Page,
+  //    Previews, or The Week without detouring back through "All stories"
+  //    first. Embedded, the loader owns navigation and already understands
+  //    every route shape the shell does (mfl_hpm_embed_loader.js parseRoute);
+  //    standalone, this file has no router of its own, so it hands off to the
+  //    shell page's own hash-based one.
+  var navBtns = [].slice.call(document.querySelectorAll("[data-wire-goto]"));
+  navBtns.forEach(function (b) {
+    var goto = b.getAttribute("data-wire-goto") || "/";
+    b.addEventListener("click", function () {
+      if (embedded) { post({ type: "wire-route", route: goto }); return; }
+      // Standalone: UPS_WIRE_PAGES_BASE is the one place the Pages path shape
+      // is written down. The relative fallback covers an Artifact or any host
+      // that never set it.
+      var base = String(window.UPS_WIRE_PAGES_BASE || "../../");
+      window.location.href = goto === "/" ? base : base + "#" + goto;
+    });
+  });
+
+  // 3. Paging.
+  var secs = [].slice.call(document.querySelectorAll(".wire-sec"));
+  var rail = document.querySelector("[data-wire-rail]");
+  if (secs.length < 2 || !rail) return;
+
+  function mk(tag, cls, text) {
+    var el = document.createElement(tag);
+    el.className = cls;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
+  var pills = [];
+  var idx = 0;
+
+  function titleOf(i) {
+    // Read from data-title and only ever written with textContent -- a section
+    // title is prose and may contain anything. Falls back to a number so a
+    // missing data-title is visible rather than silently blank.
+    return secs[i].getAttribute("data-title") || ("Section " + (i + 1));
+  }
+
+  // The rail is ONE ROW: numbered pills, with the full title in title and
+  // aria-label. Five wrapped titles made a five-row rail on a phone, and the
+  // section heading right below it already names the page you are on.
+  var prevBtn = mk("button", "wire-rail-nav", "\u2039");
+  var nextBtn = mk("button", "wire-rail-nav", "\u203A");
+  var allBtn = mk("button", "wire-rail-all", "Read all");
+  prevBtn.setAttribute("aria-label", "Previous section");
+  nextBtn.setAttribute("aria-label", "Next section");
+
+  rail.appendChild(prevBtn);
+  // A rail marked data-wire-rail-named shows each title beside its number
+  // (UPS Center's segment buttons); every other rail stays one row of numbers.
+  var named = rail.hasAttribute("data-wire-rail-named");
+  if (named) rail.classList.add("wire-rail-named");
+  secs.forEach(function (sec, i) {
+    var pill = mk("button", "wire-rail-pill", named ? null : String(i + 1));
+    if (named) {
+      pill.appendChild(mk("b", "", String(i + 1)));
+      pill.appendChild(document.createTextNode(titleOf(i)));
+    }
+    pill.setAttribute("type", "button");
+    pill.setAttribute("title", titleOf(i));
+    pill.setAttribute("aria-label", (i + 1) + ". " + titleOf(i));
+    pill.addEventListener("click", function () { show(i, true); });
+    pills.push(pill);
+    rail.appendChild(pill);
+  });
+  rail.appendChild(nextBtn);
+  rail.appendChild(allBtn);
+
+  [prevBtn, nextBtn, allBtn].forEach(function (b) { b.setAttribute("type", "button"); });
+
+  prevBtn.addEventListener("click", function () { show(idx - 1, true); });
+  nextBtn.addEventListener("click", function () { show(idx + 1, true); });
+
+  allBtn.addEventListener("click", function () {
+    var nowPaged = docEl.classList.toggle("wire-paged");
+    allBtn.textContent = nowPaged ? "Read all" : "Page it";
+    if (!nowPaged) return;
+    show(idx, false);
+  });
+
+  // 3b. End-of-section pager: previous / next by name, at the BOTTOM of every
+  //     section, so finishing a long section on a phone does not mean
+  //     scrolling back up to the rail. Hidden by CSS unless paged. The last
+  //     section offers the way out instead of a dead end.
+  function leave() {
+    if (embedded) { post({ type: "wire-route", route: "/" }); return; }
+    window.location.href = String(window.UPS_WIRE_PAGES_BASE || "../../");
+  }
+  // Only where there is somewhere to go back TO: the MFL loader (which sets
+  // UPS_WIRE_ROUTE when it injects the article) or a real web page. A Claude
+  // Artifact is framed too, but nothing is listening, so the button would be dead.
+  var canLeave = embedded ? typeof window.UPS_WIRE_ROUTE === "string"
+                          : /^https?:$/.test(String(window.location.protocol || ""));
+  function navBtn(cls, small, big, onClick) {
+    var b = mk("button", cls, null);
+    b.setAttribute("type", "button");
+    b.appendChild(mk("small", "", small));
+    b.appendChild(mk("span", "", big));
+    b.addEventListener("click", onClick);
+    return b;
+  }
+  secs.forEach(function (sec, i) {
+    var nav = mk("nav", "wire-secnav", null);
+    nav.setAttribute("aria-label", "Section navigation");
+    if (i > 0) {
+      nav.appendChild(navBtn("wire-secnav-back", "\u2039 Previous", titleOf(i - 1),
+        function () { show(i - 1, true); }));
+    }
+    if (i < secs.length - 1) {
+      nav.appendChild(navBtn("wire-secnav-fwd", "Next \u203A", titleOf(i + 1),
+        function () { show(i + 1, true); }));
+    } else if (canLeave) {
+      nav.appendChild(navBtn("wire-secnav-fwd", "Finished", "Back to all stories", leave));
+    }
+    sec.appendChild(nav);
+  });
+
+  function show(i, userInitiated) {
+    if (i < 0 || i >= secs.length) return;
+    idx = i;
+    secs.forEach(function (sec, n) { sec.classList.toggle("wire-on", n === i); });
+    pills.forEach(function (p, n) {
+      if (n === i) p.setAttribute("aria-current", "true");
+      else p.removeAttribute("aria-current");
+    });
+    prevBtn.disabled = i === 0;
+    nextBtn.disabled = i === secs.length - 1;
+
+    if (!userInitiated) return;
+
+    var id = secs[i].id || "";
+    // Where the rail sits in this document. A page turn lands there -- not at
+    // the very top, which would put the headline back between the reader and
+    // the section they asked for.
+    var railTop = 0;
+    try { railTop = rail.getBoundingClientRect().top + (window.pageYOffset || 0); } catch (e) {}
+    // 4. Report upward so the MFL address bar tracks the section. The loader
+    //    composes the full route because it is the thing that knows which
+    //    article is loaded -- the article does not need to know its own id.
+    //    Inside MFL the loader also does the scrolling: that frame is sized to
+    //    its content, so it never scrolls itself.
+    if (embedded) { post({ type: "wire-section", sectionId: id, top: Math.round(railTop) }); }
+    else if (id) {
+      try { history.replaceState(null, "", "#" + id); } catch (e) {}
+    }
+    // Only ever scroll UP to the rail: a reader who clicked a pill is already
+    // looking at it. A no-op inside the auto-sized MFL frame; in a Claude
+    // Artifact -- a fixed-height frame that scrolls itself -- it is the only
+    // thing that moves the reader to the new section.
+    try {
+      var y = Math.max(0, railTop - 8);
+      if (y < (window.pageYOffset || 0)) window.scrollTo(0, y);
+    } catch (e) {}
+  }
+
+
+  // ---- game deck: flip through one full game page at a time ----
+  // The games section carries a page per matchup, ordered so the biggest
+  // billing leads. Showing them all at once is a wall; this pages them the same
+  // way the section rail pages the article.
+  //
+  // MULTIPLE RAILS -- Keith 2026-09-16, twice: "having the divisional click
+  // links the bottom of the article as well as the top." The deck can carry
+  // more than one [data-wire-gamerail] (the renderer puts one before the
+  // pages and one after); every rail found gets its own full set of
+  // pills/prev/next/count, and showGame() keeps them ALL in sync so either
+  // end works identically. A rail change also scrolls the newly-shown page
+  // to the top of the viewport -- jumping from the bottom rail should not
+  // leave the reader staring at content that just changed above them.
+  function initGameDeck() {
+    var deck = document.querySelector("[data-wire-gamedeck]");
+    if (!deck) return;
+    var pages = [].slice.call(deck.querySelectorAll(".wire-gamepage"));
+    var rails = [].slice.call(deck.querySelectorAll("[data-wire-gamerail]"));
+    if (pages.length < 2 || !rails.length) return;
+
+    var gi = 0;
+    var railSets = rails.map(function (rail) {
+      var pills = [];
+      var prev = mk("button", "wire-rail-nav", "\u2039");
+      var next = mk("button", "wire-rail-nav", "\u203A");
+      var count = mk("span", "wire-rail-count", "");
+      [prev, next].forEach(function (b) { b.setAttribute("type", "button"); });
+      rail.appendChild(prev);
+      pages.forEach(function (pg, i) {
+        var p = mk("button", "wire-gamepill", pg.getAttribute("data-title") || ("Game " + (i + 1)));
+        p.setAttribute("type", "button");
+        p.addEventListener("click", function () { showGame(i, true); });
+        pills.push(p);
+        rail.appendChild(p);
+      });
+      rail.appendChild(next);
+      rail.appendChild(count);
+      prev.addEventListener("click", function () { showGame(gi - 1, true); });
+      next.addEventListener("click", function () { showGame(gi + 1, true); });
+      return { prev: prev, next: next, pills: pills, count: count };
+    });
+
+    function showGame(i, userInitiated) {
+      if (i < 0 || i >= pages.length) return;
+      gi = i;
+      pages.forEach(function (pg, n) { pg.classList.toggle("wire-on", n === i); });
+      railSets.forEach(function (rs) {
+        rs.pills.forEach(function (p, n) {
+          if (n === i) p.setAttribute("aria-current", "true");
+          else p.removeAttribute("aria-current");
+        });
+        rs.count.textContent = (i + 1) + " / " + pages.length;
+        rs.prev.disabled = i === 0;
+        rs.next.disabled = i === pages.length - 1;
+      });
+      if (userInitiated && pages[i].scrollIntoView) {
+        pages[i].scrollIntoView({ block: "start" });
+      }
+    }
+    deck.classList.add("wire-deck-on");
+    showGame(0, false);
+  }
+
+  // ---- video: the named link IS the player ----
+  // There is deliberately no inline player anywhere. An article renders in
+  // three places -- a Claude Artifact (CSP blocks every external host), the MFL
+  // hub (sandboxed without allow-same-origin, and sandbox flags pass down to a
+  // player frame) and the standalone page -- and the clips we accept (the NFL's
+  // channel or a team's) are NFL footage that YouTube will not play off
+  // YouTube. Tested 2026-09-16 when Keith asked to play clips in the page: on
+  // www48.myfantasyleague.com, keithcreelman.github.io and localhost, every
+  // NFL-channel and team-channel highlight showed "This video contains content
+  // from NFL, who has blocked it from display on this website or application"
+  // (a non-NFL video played fine in the same frames). An embed would only put a
+  // broken box above a link that works, so the link stays and nothing else.
+
+  docEl.classList.add("wire-js");
+  docEl.classList.add("wire-paged");
+  initGameDeck();
+
+  // Initial section: the loader's choice when embedded, the URL hash when
+  // standalone, first section otherwise. One resolution path, no special cases.
+  var wanted = embedded
+    ? String(window.UPS_WIRE_SECTION || "")
+    : String(window.location.hash || "").replace(/^#/, "");
+
+  // STANDALONE DEEP LINK: take the fragment OFF the URL before the browser can
+  // act on it, then resolve the section ourselves.
+  //
+  // Why not just scroll back to the top: the browser native-scrolls to the
+  // fragment while every section is still visible -- i.e. deep into a very long
+  // document. Paging then collapses that document and the reader is parked in
+  // dead space, looking at a blank page. Chasing it with scrollTo does not work;
+  // the scroll is re-applied asynchronously after load and after layout settles,
+  // so we lost that race repeatedly (landing at 1104px, then 10039px).
+  //
+  // Removing the fragment removes the race entirely: no fragment, no native
+  // scroll. The hash is restored on load via replaceState -- which, unlike
+  // assigning location.hash, never scrolls -- so the address bar still holds a
+  // copyable deep link.
+  var restoreHash = "";
+  if (!embedded && wanted) {
+    restoreHash = "#" + wanted;
+    try {
+      if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    } catch (e) { restoreHash = ""; }
+  }
+
+  var start = 0;
+  for (var n = 0; n < secs.length; n++) { if (secs[n].id && secs[n].id === wanted) { start = n; break; } }
+  show(start, false);
+
+  if (restoreHash) {
+    window.addEventListener("load", function () {
+      try {
+        window.scrollTo(0, 0);
+        history.replaceState(null, "", window.location.pathname + window.location.search + restoreHash);
+      } catch (e) {}
+    });
+  }
+})();
+</script>
+</body>
+</html>

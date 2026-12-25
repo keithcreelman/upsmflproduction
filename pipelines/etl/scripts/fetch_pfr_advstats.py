@@ -26,6 +26,11 @@ from the rush payload.
 What's still NOT in this payload: routes_run (PFF/NGS-subscription
 metric; no free source). See governance doc.
 
+Coverage check (opt-in, off by default): with --coverage report|enforce (or PFR_COVERAGE_MODE) the def feed is
+compared with the schedule after the rows are written; see lib/pfr_coverage.py and
+docs/PFR_PRESSURE_COVERAGE_2026-12-09.md. A partial week then exits 4 ("partial") instead of looking like a clean
+load. Nothing here ever writes a missing value as zero.
+
 Dependencies:
   pip install nflreadpy pandas
 
@@ -35,9 +40,12 @@ Usage:
 """
 from __future__ import annotations
 import argparse
+import json
 import os
 import sqlite3
 import sys
+from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 # Honor $MFL_DB_PATH like every other ETL script (Keith 2026-04-25).
@@ -48,6 +56,11 @@ LOCAL_DB = Path(os.environ.get("MFL_DB_PATH") or _DEFAULT_DB)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lib.d1_io import D1Writer  # noqa: E402
 from lib.nflverse_seasons import available_seasons  # noqa: E402
+from lib import pfr_coverage as pc  # noqa: E402
+
+ACK_FILE = Path(__file__).resolve().parents[1] / "config" / "pfr_acknowledged_thin_games.txt"
+HELD_FILE = Path(__file__).resolve().parents[1] / "config" / "pfr_held_games.txt"
+EXIT_PARTIAL = 4   # the workflow stamps etl_runs status 'partial' (not 'ok', not 'error') and does not fail the job
 
 
 def _dual_write_d1(table: str, pk_cols: list[str], augment_cols: list[str],
@@ -458,6 +471,130 @@ def upsert_rush_weekly(db: sqlite3.Connection, df, pfr_to_gsis: dict, args, verb
     return len(rows)
 
 
+def _records(df) -> list[dict]:
+    if df is None:
+        return []
+    if hasattr(df, "to_pandas"):
+        df = df.to_pandas()
+    return df.to_dict(orient="records")
+
+
+def _coverage_after_def(df_def, pfr_to_gsis: dict, seasons: list[int], args, *, load_schedule=None, load_snaps=None, now=None) -> int:
+    """Judge the def feed AFTER its rows are written (what is published is always kept). Returns the exit code:
+    0, or EXIT_PARTIAL when --coverage enforce and the feed is not complete (or could not be judged).
+    The loaders are injectable so the tests need no network."""
+    if args.coverage == "off" or not seasons:
+        return 0
+    now = now or datetime.now(timezone.utc)
+    report = _judge_def_feed(df_def, pfr_to_gsis, seasons, load_schedule=load_schedule, load_snaps=load_snaps, now=now)
+    return _report_coverage(report, args, now)
+
+
+def _judge_def_feed(df_def, pfr_to_gsis: dict, seasons: list[int], *, load_schedule=None, load_snaps=None, now=None) -> dict:
+    """The coverage verdict for the def feed (never raises: a failure to judge is verdict 'unknown')."""
+    season = max(seasons)
+    now = now or datetime.now(timezone.utc)
+    try:
+        recs = [r for r in _records(df_def) if int(r.get("season") or 0) == season and (r.get("game_type") or "REG") == "REG"]
+        mapped = sum(1 for r in recs if str(r.get("pfr_player_id") or r.get("pfr_id")) in pfr_to_gsis)
+        if load_schedule is None:
+            import nflreadpy as nfl
+            load_schedule = lambda y: _records(nfl.load_schedules([y]))  # noqa: E731
+            load_snaps = load_snaps or (lambda y: _records(nfl.load_snap_counts([y])))
+        games = pc.games_from_schedule(load_schedule(season))
+        defenders = None
+        try:
+            defenders = Counter()
+            for r in (load_snaps(season) if load_snaps else []):
+                if (r.get("game_type") or "REG") == "REG" and float(r.get("defense_snaps") or 0) > 0:
+                    defenders[(r.get("game_id"), r.get("team"))] += 1
+            defenders = defenders or None
+        except Exception as exc:  # optional second check; the row-count rule still applies
+            print(f"  [coverage] snap counts unavailable ({exc.__class__.__name__}): row-count rule only", file=sys.stderr)
+        ack = []
+        if ACK_FILE.exists():
+            ack = [ln.split("#")[0].strip() for ln in ACK_FILE.read_text().splitlines() if ln.split("#")[0].strip()]
+        report = pc.evaluate_def_coverage(recs, games, now, season=season, defenders=defenders, acknowledged=ack,
+                                          upstream_rows=len(recs), mapped_rows=mapped)
+        report["retry"] = pc.plan_retry(report, now)
+    except Exception as exc:  # judging failed: say so, never imply the load is fine
+        print(f"  [coverage] could not judge the feed ({exc.__class__.__name__}: {exc})", file=sys.stderr)
+        report = {"verdict": "unknown", "alert": True, "alert_reasons": ["coverage check failed to run"],
+                  "detail": "v1 verdict=unknown reason=check_failed", "now_utc": pc.iso(now), "weeks": {}, "games": [],
+                  "complete_through_week": None, "load": None}
+    return report
+
+
+def _drop_thin_game_rows(df_def, report: dict):
+    """Quarantine (opt-in, PFR_COVERAGE_QUARANTINE=1 / --coverage-quarantine): def rows of a THIN SIDE (a team whose
+    defense table holds only stub rows) are not written. Such rows carry only the sack: pressures are understated and
+    targets, completions allowed and missed tackles read 0 because PFR had not charted them yet. Leaving them out keeps
+    those cells NULL (missing), never a guessed value or a false zero. Rows of the complete side of the same game, of
+    complete games and of games the feed lacks are untouched. Returns (rows to write, number left out)."""
+    thin = {(g["game_id"], t) for g in report.get("games", []) if g.get("status") == pc.STATUS_THIN for t in g.get("thin_sides", [])}
+    if not thin or df_def is None or df_def.empty:
+        return df_def, 0
+    recs = _records(df_def)
+    keep = [r for r in recs if (str(r.get("game_id")), str(r.get("team"))) not in thin]
+    return _Rows(keep), len(recs) - len(keep)
+
+
+class _Rows:
+    """The two things the upserts ask of a frame."""
+
+    def __init__(self, rows: list):
+        self.rows, self.empty = list(rows), not rows
+
+    def to_dict(self, orient="records"):
+        return list(self.rows)
+
+
+def read_held_list(path: Path) -> list:
+    """The committed list of games not to write. A missing file stops the load: without it the protection is gone."""
+    if not path.exists():
+        sys.exit(f"held-games list missing at {path}; not loading")
+    return [ln.split("#")[0].strip() for ln in path.read_text().splitlines() if ln.split("#")[0].strip()]
+
+
+def apply_holds(frames: dict, listed: list, quarantine: bool, report: dict | None) -> tuple[dict, list]:
+    """What may be written, per stat type. Returns (frames to write, log lines).
+
+    Always: no row of a listed game that the feed still does not show as charted (pc.held_games).
+    With --coverage-quarantine also: no row of any uncharted game, no def row of a thin side, and no def row at all
+    when the def feed could not be judged."""
+    records = {t: _records(df) for t, df in frames.items()}
+    games = pc.held_games(listed, records)
+    if quarantine:
+        games |= pc.uncharted_games(records)
+    out, notes = dict(frames), []
+    for t, df in frames.items():
+        keep = [r for r in records[t] if str(r.get("game_id")) not in games]
+        if len(keep) != len(records[t]):
+            out[t] = _Rows(keep)
+            notes.append(f"[hold] {t}: {len(records[t]) - len(keep)} row(s) of {len(games)} held or uncharted game(s) not written")
+    if quarantine and "def" in out:
+        if not report or report.get("verdict") == "unknown":
+            out["def"] = _Rows([])
+            notes.append("[hold] def: the feed could not be judged, so no def row is written")
+        else:
+            out["def"], left_out = _drop_thin_game_rows(out["def"], report)
+            notes.append(f"[coverage] quarantine on: {left_out} def row(s) of thin games not written (their cells stay NULL)")
+    return out, notes
+
+
+def _report_coverage(report: dict, args, now) -> int:
+    text = pc.format_summary(report)
+    print(text, file=sys.stderr)
+    if getattr(args, "coverage_report", None):
+        Path(args.coverage_report).write_text(json.dumps(report, indent=1, sort_keys=True))
+    if getattr(args, "coverage_detail_file", None):
+        Path(args.coverage_detail_file).write_text(report["detail"])
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+            fh.write("```\n" + text + "\n```\n")
+    return EXIT_PARTIAL if (args.coverage == "enforce" and report["verdict"] != "complete") else 0
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seasons", default="2018-2025",
@@ -472,6 +609,15 @@ def main() -> None:
                     help="Skip the local SQLite UPDATE — useful when iCloud is holding the DB lock")
     ap.add_argument("--skip-d1", action="store_true",
                     help="Skip the D1 dual-write — useful for local-only debug runs")
+    ap.add_argument("--coverage", choices=("off", "report", "enforce"), default=os.environ.get("PFR_COVERAGE_MODE") or "off",
+                    help="judge the def feed against the schedule after loading. off (default) = today's behavior; "
+                         "report = print and write the report, exit 0; enforce = exit 4 when a final game is missing or thin")
+    ap.add_argument("--coverage-quarantine", action="store_true", default=os.environ.get("PFR_COVERAGE_QUARANTINE") == "1",
+                    help="also do not write def rows of thin (stub) games, or any row of an uncharted game. Needs --coverage report|enforce. Default off. "
+                         "Games in config/pfr_held_games.txt are held with or without it.")
+    ap.add_argument("--coverage-report", default=os.environ.get("PFR_COVERAGE_REPORT"), help="write the JSON verdict here")
+    ap.add_argument("--coverage-detail-file", default=os.environ.get("PFR_COVERAGE_DETAIL_FILE"),
+                    help="write the one-line detail the workflow stamps into etl_runs")
     args = ap.parse_args()
 
     if not args.skip_local and not LOCAL_DB.exists():
@@ -496,22 +642,31 @@ def main() -> None:
         sys.exit("no crosswalk — run build_player_id_crosswalk.py first")
 
     total = 0
-    if not args.skip_rec:
-        df_rec = _load("rec", seasons)
-        total += upsert_rec_weekly(db, df_rec, pfr_to_gsis, args, verbose=args.verbose)
-    if not args.skip_rush:
-        df_rush = _load("rush", seasons)
-        total += upsert_rush_weekly(db, df_rush, pfr_to_gsis, args, verbose=args.verbose)
-    if not args.skip_pass:
-        df_pass = _load("pass", seasons)
-        total += upsert_pass_weekly(db, df_pass, pfr_to_gsis, args)
-    if not args.skip_def:
-        df_def = _load("def", seasons)
-        total += upsert_def_weekly(db, df_def, pfr_to_gsis, args)
+    coverage_rc = 0
+    # All four are loaded before anything is written: whether a game may be written depends on all of them.
+    frames = {t: _load(t, seasons) for t, skip in (("rec", args.skip_rec), ("rush", args.skip_rush),
+                                                   ("pass", args.skip_pass), ("def", args.skip_def)) if not skip}
+    quarantine = args.coverage != "off" and args.coverage_quarantine
+    before = _judge_def_feed(frames["def"], pfr_to_gsis, seasons) if quarantine and "def" in frames else None
+    write, notes = apply_holds(frames, read_held_list(HELD_FILE), quarantine, before)
+    for line in notes:
+        print(f"  {line}", file=sys.stderr)
+    if "rec" in write:
+        total += upsert_rec_weekly(db, write["rec"], pfr_to_gsis, args, verbose=args.verbose)
+    if "rush" in write:
+        total += upsert_rush_weekly(db, write["rush"], pfr_to_gsis, args, verbose=args.verbose)
+    if "pass" in write:
+        total += upsert_pass_weekly(db, write["pass"], pfr_to_gsis, args)
+    if "def" in write:
+        total += upsert_def_weekly(db, write["def"], pfr_to_gsis, args)
+        coverage_rc = _coverage_after_def(frames["def"], pfr_to_gsis, seasons, args)
 
     local_status = "skipped" if args.skip_local else "ok"
     d1_status = "skipped" if args.skip_d1 else "ok"
     print(f"DONE: {total} player-week rows updated (local={local_status}, d1={d1_status})", file=sys.stderr)
+    if coverage_rc:
+        print(f"PARTIAL: the def feed is missing or thin for final games (exit {coverage_rc}); rows that are published were loaded", file=sys.stderr)
+        sys.exit(coverage_rc)
 
 
 if __name__ == "__main__":

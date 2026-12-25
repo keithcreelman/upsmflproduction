@@ -147,8 +147,13 @@ t('upgraded before kickoff -> played', evaluateStarter(P, ctx({ history: hist(['
 console.log('\n-- §10 a short lineup is judged at END OF WEEK, not at kickoff --');
 const shortMid = evaluateLineup([{ id: '1', name: 'A' }], () => ctx({ history: [] }), { requiredStarters: 3, final: false });
 const shortEnd = evaluateLineup([{ id: '1', name: 'A' }], () => ctx({ history: [] }), { requiredStarters: 3, final: true });
-t('mid-week it is only an advisory', shortMid.verdict, 'advisory');
-t('mid-week copy says it is fixable', /still fixable/.test(shortMid.lines[0].detail), true);
+// Keith 2026-12-05 "Cleon also at risk he has no lineup set": mid-week a short lineup is AT RISK (a possible violation, still fixable)
+t('mid-week it is at risk (a possible violation)', shortMid.verdict, 'violation');
+t('mid-week copy says it can still be filled', /counts unless filled by the week's last kickoff/.test(shortMid.lines[0].detail), true);
+t('the counts are fields', [shortMid.lines[0].starters, shortMid.lines[0].required], [1, 3]);
+const dmS = composeLineupDm({ franchiseName: 'Team', week: 3, result: shortMid, windowLabel: 'Sun 1:00pm' });
+t('short-lineup DM says possible violation, never "not a violation"', [/Possible lineup violation/.test(dmS), /not a violation|Nothing counts against you/i.test(dmS)], [true, false]);
+t('short-lineup DM says when the slot can still be filled', /until the week's last kickoff/.test(dmS), true);
 t('at week end it is a violation', shortEnd.verdict, 'violation');
 t('counted once, not per empty slot', shortEnd.violations.length, 1);
 t('default required is 18', REQUIRED_STARTERS, 18);

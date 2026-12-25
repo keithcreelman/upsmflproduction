@@ -159,3 +159,10 @@ test('past seasons: the hosted build leaves out the file that names owners until
  const script=fs.readFileSync(path.join(APP,'scripts/build_hosted_snapshot.mjs'),'utf8');
  assert.match(script,/LEAGUE_HISTORY_NAMES_APPROVED=false;/);assert.equal(script.match(/readLeagueHistory\(ROOT\)/g).length,1);assert.match(script,/if\(LEAGUE_HISTORY_NAMES_APPROVED\)options\.leagueHistory=readLeagueHistory\(ROOT\);/);
 });
+test('[rooms] a hosted build can’t reach the room server: its connection is empty, no file in it names a room route, and every send is off',()=>inTemp(dir=>{
+ buildCandidate(APP,dir,sample(),{...options,rooms:readRooms(APP)});const files=fs.readdirSync(dir,{recursive:true}).map(String).filter(f=>fs.statSync(path.join(dir,f)).isFile()),read=f=>fs.readFileSync(path.join(dir,f),'utf8');
+ assert.equal(read('js/live_rooms/connection.js').replace(/^\s*\/\/.*$/gm,'').trim(),'export const ROOMS_SERVER = null;');assert.match(read('js/live/actions.js'),/export const SENDS_ENABLED = false;/);
+ assert.ok(files.length>100);assert.deepEqual(files.filter(f=>/api\/rooms/.test(read(f))),[]);assert.deepEqual(files.filter(f=>/rehearsal|made_up_mfl/.test(f)),[]);
+ // only the two rooms ask for the connection, and nothing gives it a value
+ assert.deepEqual(files.filter(f=>f.endsWith('.js')&&/ROOMS_SERVER/.test(read(f))).sort(),['js/live_rooms/auction_room.js','js/live_rooms/connection.js','js/live_rooms/draft_room.js']);
+}));

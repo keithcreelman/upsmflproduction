@@ -5,7 +5,7 @@ import {placeFor} from '../core/whose.js';
 import {boardBook} from '../data/draft_board.js';
 import {announce,releaseAnnouncement} from '../core/announcer.js';
 import {etClock,etDay} from '../live/when.js';
-import {weekdayDateLabel} from '../format/index.js';
+import {weekdayDateLabel,plural} from '../format/index.js';
 import {openAction} from '../components/kit/kit.js';
 import {openDialog} from '../components/dialog/dialog.js';
 import {canSend} from '../components/kit/act.js';
@@ -54,6 +54,28 @@ export function createReplay({name,from,to,speeds,start,times,days,jump='Choose 
  }
  return {name,clock,strip,play,pause,go,practice(on){practicing=on;paint();},watch(fn){listeners.add(fn);return ()=>listeners.delete(fn);}};
 }
+/** The strip for an event the room server runs. The same place on the page and the same uses as the replay's; its clock can't be moved. */
+export function createLive(feed){
+ let drawn=null;const none=()=>{};
+ const paint=()=>{if(!drawn)return;drawn.time.textContent=when(feed.clock.at);drawn.read.textContent=feed.readAt===null?'':'MFL’s list was last read '+when(feed.readAt)+'.';};
+ function strip(...more){
+  const time=h('strong',{class:'num'}),read=h('p',{class:'muted cap'});drawn={time,read};paint();
+  return h('section',{class:'lr-replay','aria-label':'Practice'},h('div',{class:'lr-replay-head'},h('b',{class:'lr-badge'},'Practice'),time),read,more);
+ }
+ return {name:feed.id,clock:feed.clock,strip,play:none,pause:none,go:none,practice:none,watch:fn=>feed.watch(()=>{paint();return fn();})};
+}
+/** Back on this tab, or back online: look now, instead of at the next turn. */
+export function lookOnReturn(feeds){const look=()=>{if(!document.hidden)for(const f of feeds())if(f.watched)f.look({own:true});};document.addEventListener('visibilitychange',look);window.addEventListener('online',look);}
+/** MFL's list is read every 20 seconds in the daytime and every 5 minutes at night (the room server's own times). Twice that without a read is worth saying. */
+export function behindLine(feed,now){
+ const night=Number(etHour.format(now))<8,late=feed.readAt!==null&&now-feed.readAt>(night?11*MIN:2*MIN);
+ return feed.lostAt===null&&(late||feed.behind)?h('p',{class:'lr-notice is-out'},'MFL’s list couldn’t be read again since '+(feed.readAt===null?'the start':when(feed.readAt))+'. This board may be behind.'):null;
+}
+/** For the commissioner only: how many of the other teams' requests need attention. Never whose, on whom or what kind. The server leaves raises out, so it is "at least". */
+export const othersLine=own=>own?.othersUnsettled>0?h('p',{class:'lr-notice'},'At least '+plural(own.othersUnsettled,'request')+' from other teams '+(own.othersUnsettled===1?'hasn’t':'haven’t')+' been settled for two minutes or more.'):null;
+/** This owner's own bid, nomination or pick is on MFL and the shared board hasn't read it yet. That is no fault, and the page says so. what: "Your bid on …" */
+export const aheadLine=what=>h('p',{class:'lr-notice'},'Practice: '+what+' is in. The board can take up to a minute to show it.');
+const etHour=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hourCycle:'h23',hour:'2-digit'});
 /** Places to jump to: the opening, then 8 AM Eastern on each later day. */
 export function dayJumps(from,to){
  const out=[{at:from,label:weekdayDateLabel(etDay(from))+', opening'}];let day=etDay(from);
@@ -73,6 +95,9 @@ export function privateQueue(team,year){
  return {ids:()=>b().queue,has:id=>b().queued(id),add:id=>b().enqueue(id),remove:id=>b().dequeue(id),move:(id,by)=>b().nudgeQueue(id,by)};
 }
 
+/** Which of this team's requests this browser hasn't heard the end of. Numbers only, never an amount. */
+export function sentHere(team,event){const place=placeFor(store,team),key=place.key('auctionplan.'+team+'.sent.'+event);return {get(){const v=place.store.get(key,[]);return Array.isArray(v)?v:[];},set(v){place.store.set(key,v);}};}
+
 // ---------- a lost connection ----------
 // The board stays as it was last read and says so, and nothing can be sent until it has been read again. room.lostAt: when it was last read, or null.
 export const STALE='Actions are paused until the board is up to date again.';
@@ -84,8 +109,11 @@ export function connectionButton(room,redraw){
 }
 
 // ---------- the last step ----------
-let n=0;
-export const requestId=()=>'room-'+Date.now().toString(36)+'-'+(++n).toString(36).padStart(4,'0');
+/** A number nobody else has: two devices of one team can press in the same moment, and the same number would be taken for the same request. */
+export const requestId=()=>'room-'+Date.now().toString(36)+'-'+[...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,'0')).join('');
+/** Something that isn't settled hasn't failed. After a lost answer it takes the server more than two minutes to be sure. */
+export const STILL='It’s still being checked, which can take a few minutes. It hasn’t failed.';
+const stillText=r=>r.fromServer&&!r.done?' '+STILL:'';
 const OUTCOME={confirmed:'confirmed',refused:'refused',not_confirmed:'not_confirmed',not_made:'refused'};
 const PRACTICE='Practice only. Nothing went to MFL.';
 /** Review, one press, a receipt: the app's one action window. practice(): sends to the stand-in; without it the last step says that sending is off. */
@@ -95,15 +123,21 @@ export function finalStep({title,lines,confirm,opener,practice=null,after}){
    if(!practice)return {outcome:canSend()?'refused':'sending_off'};
    const r=await practice();after?.(r);
    const title={confirmed:r.status?'Practice: '+r.status:'Practice: confirmed',refused:'Practice: not changed',not_confirmed:'Practice: not confirmed'}[OUTCOME[r.step]];
-   return {outcome:OUTCOME[r.step],title,message:r.why??PRACTICE,lines:r.why?[PRACTICE]:[]};
+   return {outcome:r.notMatched||r.named?'not_confirmed':OUTCOME[r.step],title:r.notMatched||r.named?'Practice: '+r.word:title,message:r.why?r.why+stillText(r):PRACTICE,lines:r.why?[PRACTICE]:[]};
   }});
 }
 /** What a check found, in words. x: the request after it. */
+const lower=t=>t[0].toLowerCase()+t.slice(1);
 const FOUND={confirmed:'confirmed.',not_made:'it never reached MFL. Nothing was changed.',refused:'MFL didn’t accept it. Nothing was changed.'};
 /** The buttons beside something that isn't confirmed: check MFL again and, when the send itself never ended, stop it first. Neither ever sends. done(x, text) after. */
+/** What became of a request that ended while nobody was looking. */
+export const endedAs=x=>x.notMatched||x.named?lower(x.word)+'. '+x.why:x.step==='confirmed'?'confirmed.':'not changed. '+(x.why??'');
 export function settleButtons(r,desk,done){
- const go=run=>async()=>{const x=await run(r.id);done(x,FOUND[x.step]??(x.stuck?'still not confirmed. It may still arrive.':'still not confirmed.'+(x.checkAfter?' '+x.why:'')));};
- return h('span',{class:'lr-queue-act'},r.checkAfter?h('small',{class:'muted'},r.why):null,h('button',{type:'button',class:'ubtn','data-fk':'check:'+r.id,on:{click:go(desk.recheck)}},'Check MFL'),
+ const tell=x=>done(x,x.notMatched||x.named||x.step==='confirmed'?endedAs(x):x.fromServer&&x.why?(x.done?'not changed. ':'not confirmed yet. ')+x.why+stillText(x):FOUND[x.step]??(x.stuck?'still not confirmed. It may still arrive.':'still not confirmed.'+(x.checkAfter?' '+x.why:'')));
+ const go=run=>async()=>tell(await run(r.id));
+ const still=r.fromServer?h('small',{class:'muted'},(r.why?r.why+' ':'')+STILL):null;
+ if(r.byCommissioner)return h('span',{class:'lr-queue-act'},h('span',{class:'muted'},'Sent by the commissioner'),still);
+ return h('span',{class:'lr-queue-act'},still,r.checkAfter?h('small',{class:'muted'},r.why):null,h('button',{type:'button',class:'ubtn','data-fk':'check:'+r.id,on:{click:go(desk.recheck)}},'Check MFL'),
   r.stuck?h('button',{type:'button',class:'ubtn','data-fk':'stop:'+r.id,on:{click:go(desk.stopAndSettle)}},'Stop it and check MFL'):null);
 }
 export const refuse=(title,why,opener)=>openDialog({title,returnFocus:opener,body:h('p',null,why),actions:[{label:'Close',reason:'cancel'}]});
