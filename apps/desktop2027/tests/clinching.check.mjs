@@ -70,6 +70,13 @@ test('a tie no step settles is said, and a tie the rules do settle is settled',(
  const met=clinching({...x,pairings:[...base,[1,'L1','L2']]},2);
  assert.deepEqual([met.get('L1').spot,met.get('L2').spot],['in','out']);
 });
+test('two division winners level on All-Play for the last bye: points scored decide, and level points stay the commissioner’s',()=>{
+ // Each week L beats M in its division and W beats both. W1 and W2 trade places for second and third, so their All-Play is the same.
+ const teams=['A','B','C','D'].flatMap((d,i)=>['W','L','M'].map(k=>({id:k+i,division:d}))),pairings=[0,1,2,3].flatMap(d=>[1,2].flatMap(w=>[[w,'W'+d,'M'+d],[w,'L'+d,'M'+d]]));
+ const low=Object.fromEntries([0,1,2,3].flatMap(i=>[['L'+i,[90-i,90-i]],['M'+i,[50-i,50-i]]])),end=(w1,w2)=>clinching({teams,pairings,last:2,scores:new Map(Object.entries({W0:[200,200],W1:w1,W2:w2,W3:[100,100],...low}))},2);
+ const parted=end([180,170],[175,176]);assert.deepEqual(['W0','W1','W2','W3'].map(id=>parted.get(id).bye),['in','out','in','out']);
+ const level=end([180,170],[170,180]);assert.deepEqual([level.get('W1').bye,level.get('W2').bye,level.get('W1').with],['tied','tied',['W2']]);assert.equal(level.get('W0').bye,'in');
+});
 test('this season by week, a season under way, and what isn’t known',()=>{
  const {season,through}=seasonFor(S),found=clinchingByWeek(season,through);assert.equal(through,14);
  const seed=new Map(S.seeds.rows.map(r=>[r.franchiseId,r]));for(const [id,c] of found.now){assert.equal(c.spot,seed.get(id).order<=6?'in':'out',id);assert.equal(c.bye,seed.get(id).order<=2?'in':'out',id);assert.equal(c.division,S.seedDetail.rows.find(r=>r.franchiseId===id).divisionRank===1?'in':'out',id);}

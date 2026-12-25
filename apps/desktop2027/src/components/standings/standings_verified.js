@@ -65,7 +65,7 @@ const STEP={points_for:'points scored',head_to_head:'their games against each ot
 export function WhyThisOrder(rows,season){
   const place=p=>rows.filter(r=>r.detail.place===p),list=xs=>xs.map(r=>fname(r.franchiseId)+' '+share(r.allPlayPct)).join(', '),beyond=rows.filter(r=>r.detail.belowBecause&&r.detail.belowBecause!=='all_play'),low=rows.filter(r=>r.order>2&&r.order<=6&&r.detail.divisionRank===1).at(-1);
   return h('section',{class:'hp'},h('h3',null,'Why this order ',h('small',null,go('How seeding works','rules-help/standings'))),h('ol',{class:'lg-steps'},
-    h('li',null,h('b',null,'Seeds 1 and 2, with the byes: '),'the two division winners with the best All-Play % ('+list(place('bye'))+').'),
+    h('li',null,h('b',null,'Seeds 1 and 2, with the byes: '),'the two division winners with the best All-Play % ('+list(place('bye'))+'), then points scored.'),
     h('li',null,h('b',null,'Wild cards: '),'the best All-Play % among teams that did not win a division ('+list(place('wildCard'))+'). Then points scored, head-to-head, power rank, coin flip.'),
     h('li',null,h('b',null,'Seeds 3 to 6: '),'by All-Play %, then points scored. Winning a division gives no priority here'+(low?', so '+fname(low.franchiseId)+' ('+share(low.allPlayPct)+') is seed '+low.seed:'')+'.'),
     h('li',null,h('b',null,'Division winners: '),'record, division record, head-to-head, points scored, All-Play, power rank, coin flip.'),

@@ -30,7 +30,7 @@ function best(group,steps){
 }
 // The league has never said how head-to-head counts for three or more level teams, so it settles two only.
 const headToHead=(t,group)=>group.length>2?null:share(t.vs.get(group.find(x=>x!==t).id)??zero());
-const DIVISION=[t=>share(t.record),t=>share(t.own),headToHead,t=>t.points,t=>share(t.allPlay)],WILD=[t=>share(t.allPlay),t=>t.points,headToHead],BYE=[t=>share(t.allPlay)];
+const DIVISION=[t=>share(t.record),t=>share(t.own),headToHead,t=>t.points,t=>share(t.allPlay)],WILD=[t=>share(t.allPlay),t=>t.points,headToHead],BYE=[t=>share(t.allPlay),t=>t.points];
 /** Who takes the first n places of a pool: {sure, tied}. tied: the teams level for the last of them, when no step parts them. */
 function firstOf(pool,n,steps){
  let rest=[...pool];const sure=[];

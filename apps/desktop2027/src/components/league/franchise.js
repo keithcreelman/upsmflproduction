@@ -17,7 +17,7 @@ import {picksHeld} from '../draft/draft_model.js';
 import {placeLabel} from '../standings/standings_verified.js';
 import {seasonRows,pathOf,fname,currentWeek,firstRoundHolder} from './season_model.js';
 import {Mark,Ruled,Panel,pairs,go} from './parts.js';
-import {FranchiseName,TaleOfTheTape,ownerNow,pastSeasons,thisWeek,share} from './preview.js';
+import {FranchiseName,TaleOfTheTape,ownerNow,ownerSince,pastSeasons,thisWeek,share} from './preview.js';
 import {hasNames} from './people.js';
 import {teamLabel,yearsText} from './history_model.js';
 import {forecastEnds,savedLabel,chance} from './forecast_history.js';
@@ -115,7 +115,7 @@ export function FranchiseProfile(snapshot,id,view,set,{me:viewer=id,forecasts=nu
   Roster:roster,Commitments:commitment,Performance:performance,Transactions:()=>s.moves.length?h('section',null,h('h3',null,plural(s.moves.length,'move')+' this season'),moveList(snapshot,s.moves)):h('p',{class:'muted'},'No moves recorded this season.'),Picks:()=>h('section',null,h('h3',null,year+' draft picks'),picks()),
   History:()=>[careerStrip(),strip('Season by season',go('Season archive','league/history/season-archive'),seasonsBy()),forecastStrip()]}[view]();
  return h('section',{class:'lg-real fr',dataset:{tier:TIERS.verified.id},'aria-label':fname(id)},
-  h('div',{class:'fr-head'},Identity({franchise:franchiseById(id),slot:'homeSpotlight'}),h('div',null,h('h3',{class:'fr-name'},fname(id)),h('p',{class:'muted'},[me.detail?'Division '+me.detail.division:null,placeLabel(me)?.toLowerCase(),me.seed?'seed '+me.seed:null,owner?(names?'owner '+owner.person.name+' since ':'same owner since ')+owner.career.from:null].filter(Boolean).join(' · '))),
+  h('div',{class:'fr-head'},Identity({franchise:franchiseById(id),slot:'homeSpotlight'}),h('div',null,h('h3',{class:'fr-name'},fname(id)),h('p',{class:'muted'},[me.detail?'Division '+me.detail.division:null,placeLabel(me)?.toLowerCase(),me.seed?'seed '+me.seed:null,owner?(names?'owner '+owner.person.name+' ':'same owner ')+ownerSince(owner):null].filter(Boolean).join(' · '))),
    h('div',{class:'fr-do'},h('div',{class:'fr-pick'},h('label',{for:'lg-verified-franchise',class:'cap muted'},'Franchise'),h('select',{class:'field',id:'lg-verified-franchise',on:{change:e=>set({id:e.target.value,view:'Overview'},'lg-verified-franchise')}},SIM_FRANCHISES.map(f=>h('option',{value:f.id,selected:f.id===id},f.name)))),
     opponent?h('button',{type:'button',class:'ubtn',on:{click:e=>TaleOfTheTape(snapshot,viewer,id===viewer?opponent:id,e.currentTarget)}},'Tale of the Tape'):null,h('a',{class:'ubtn',href:id===viewer?'#/front-office':sectionHref('front-office','Cap Plan')+'/teams'},'Open in Front Office'))),
   h('div',{class:'lg-viewbar'},h('div',{class:'research-presets lg-views',role:'group','aria-label':'Franchise profile views'},PROFILE_VIEWS.map((v,i)=>h('button',{type:'button',class:'ubtn sm',id:'fr-view-'+i,'aria-pressed':String(v===view),on:{click:()=>set({view:v},'fr-view-'+i)}},v))),h('span',{class:'muted cap'},'Read-only here · actions open their workspace')),

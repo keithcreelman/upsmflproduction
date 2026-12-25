@@ -18,6 +18,8 @@ import {matchupHref} from '../src/components/standings/scores_verified.js';
 import {playerStories,tradeStories,spoken} from '../src/components/standings/center_mentions.js';
 import {seasonRows,allGames,pointsOf} from '../src/components/league/season_model.js';
 import {PAST_SEASONS} from '../src/data/past_seasons.js';
+import {ownerNow,ownerSince} from '../src/components/league/preview.js';
+import {FranchiseProfile} from '../src/components/league/franchise.js';
 import {LEAGUE_TRACKERS} from '../src/data/reports.js';
 const S=readPinnedProjection(APP),index=playerIndex(S),WEEKS=weeksOf(S).regular;
 const draw=fn=>onPage(()=>{document.documentElement={classList:{contains:n=>n==='ups-theme-dark'},dataset:{}};return read(fn());});
@@ -89,6 +91,20 @@ test('moves can be filtered by owner: whoever had that franchise in that season,
  const then=ownersIn(PAST_SEASONS,2010),moved=now.filter(o=>then.find(x=>x.franchiseId===o.franchiseId).id!==o.id);assert.ok(moved.length>=5);
  for(const o of moved)assert.doesNotMatch(then.find(x=>x.franchiseId===o.franchiseId).label,/since/);
  const page=draw(()=>VerifiedMoves(S,'0008',{history:PAST_SEASONS}));assert.match(page,/Owner in 2026/);assert.match(page,/earlier owners aren’t listed/);assert.doesNotMatch(draw(()=>VerifiedMoves(S,'0008')),/Owner in 2026/);
+});
+test('each franchise says how long today’s owner has had it, and the league only when that differs',()=>{
+ // from the ownership register, all twelve; 0002's owner left after 2017 and came back in 2023, and 2018 is credited to nobody
+ const SINCE={'0001':'since 2011 · in UPS since 2010','0002':'since 2023 · also in UPS 2012–2017','0003':'since 2017','0004':'since 2011 · in UPS since 2010','0005':'since 2023','0006':'since 2025','0007':'since 2012','0008':'since 2011 · in UPS since 2010','0009':'since 2011','0010':'since 2011','0011':'since 2010','0012':'since 2011'};
+ for(const [id,words] of Object.entries(SINCE)){
+  const owner=ownerNow(PAST_SEASONS,id),held=PAST_SEASONS.seasons.map(s=>s.rows.find(r=>r.id===id));assert.equal(ownerSince(owner),words,id);
+  // season by season: theirs every year from "since" on, somebody else's the year before
+  for(let i=0;i<held.length;i++)if(PAST_SEASONS.seasons[i].season>=owner.since)assert.equal(held[i].owner,owner.career.owner.id,id);
+  const before=held[PAST_SEASONS.seasons.findIndex(s=>s.season===owner.since-1)];if(before)assert.notEqual(before.owner,owner.career.owner.id,id);
+  assert.ok(draw(()=>FranchiseProfile(S,id,'Overview',()=>{},{history:PAST_SEASONS})).includes('same owner '+words),id);
+ }
+ assert.ok(!ownerNow(PAST_SEASONS,'0002').career.rows.some(r=>r.season===2018));
+ // an owner who took over this year has it since this year, and nobody else's years
+ const sold={...PAST_SEASONS,owners:[...PAST_SEASONS.owners.map(o=>o.now==='0006'?{...o,now:null}:o.id==='o01'?{...o,now:'0006'}:o)]};assert.equal(ownerNow(sold,'0006').since,2026);
 });
 test('a trade links only to stories that tell of it, and to none without the issues’ text',()=>{
  const articles=readPinnedArticles(APP,S),name=x=>S.transactions.players.find(p=>'p'+p.playerId===x).name,day=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date(at*1000));let linked=0;

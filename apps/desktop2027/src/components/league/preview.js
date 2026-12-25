@@ -10,14 +10,19 @@ import {PAST_SEASONS} from '../../data/past_seasons.js';
 import {record} from '../../format/index.js';
 import {HeadToHead} from '../game_day/matchup.js';
 import {seasonRows,pathOf,currentWeek,firstRoundHolder,isFinal,weekState,fname} from './season_model.js';
-import {careers,rivalries,yearsText,pairedSeasons} from './history_model.js';
+import {careers,franchiseOwners,rivalries,yearsText,pairedSeasons} from './history_model.js';
 import {people,hasNames} from './people.js';
 import {Mark,pairs} from './parts.js';
 export const pastSeasons=()=>LEAGUE_HISTORY??PAST_SEASONS;
-/** The person who has this franchise now: {career, person} from the league's ownership record, or null when the record has none. */
+/** The person who has this franchise now, or null when the ownership record has none: {career, person, since, earlier}. since: the first season of their present run with this
+ *  franchise. earlier: their UPS seasons before that, with another team or before a break. */
 export function ownerNow(history,id){
- const career=careers(history).find(c=>c.owner.now===id);return career?{career,person:people(history).get(career.owner.id)}:null;
+ const career=careers(history).find(c=>c.owner.now===id);if(!career)return null;
+ const run=franchiseOwners(history).find(f=>f.id===id)?.runs.at(-1);
+ const since=run?.owner===career.owner.id&&run.to===history.through?run.from:history.season;return {career,person:people(history).get(career.owner.id),since,earlier:career.rows.map(r=>r.season).filter(y=>y<since)};
 }
+/** "since 2011 · in UPS since 2010": the franchise first, and the league only when that is another year. An owner who left and came back wasn't here in between, so the earlier years are named. */
+export const ownerSince=({since,earlier:e})=>'since '+since+(!e.length?'':e.length===since-e[0]?' · in UPS since '+e[0]:' · also in UPS '+yearsText(e));
 export const share=n=>n==null?'Not available':n===1?'1.000':n.toFixed(3).slice(1);
 /** Where a team's playoff game stands this week, in words. */
 export function thisWeek(snapshot,id){
@@ -37,7 +42,7 @@ export function openFranchisePreview(snapshot,id,me,opener){
  const page=sectionHref('league','Franchises')+'/'+id,api={};
  const to=(text,href,cls='')=>h('a',{class:'ubtn'+cls,href,on:{click:()=>api.dialog.close('go')}},text);
  api.dialog=openDialog({title:fname(id),returnFocus:opener,actions:[{label:'Close'}],body:h('div',{class:'fv'},
-  h('div',{class:'fv-head'},Identity({franchise:franchiseById(id),slot:'homeSpotlight'}),h('p',null,[r.detail?'Division '+r.detail.division:null,r.seed?'seed '+r.seed:null].filter(Boolean).join(' · '),owner?h('span',null,(hasNames(history)?'Owner '+owner.person.name:'Same owner')+' since '+owner.career.from):null)),
+  h('div',{class:'fv-head'},Identity({franchise:franchiseById(id),slot:'homeSpotlight'}),h('p',null,[r.detail?'Division '+r.detail.division:null,r.seed?'seed '+r.seed:null].filter(Boolean).join(' · '),owner?h('span',null,(hasNames(history)?'Owner '+owner.person.name:'Same owner')+' '+ownerSince(owner)):null)),
   pairs([[[snapshot.season+' record ',Mark('official')],record(r.wins,r.losses,r.ties)+(r.detail?' · division '+record(r.detail.divisionWins,r.detail.divisionLosses,r.detail.divisionTies):'')],['All-Play',record(r.allPlayWins,r.allPlayLosses,r.allPlayTies)+' · '+share(r.allPlayPct)],
    ['Points scored',r.pointsFor.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})],now?['Week '+now.week,now.text]:null,
    owner?['Owner’s titles',owner.career.titles.length?owner.career.titles.length+' · '+yearsText(owner.career.titles):'None']:null,
