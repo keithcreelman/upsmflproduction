@@ -467,7 +467,7 @@ a.rt-year:hover,a.rt-year:focus-visible { text-decoration:underline; }
 .lg-columns > summary { cursor:pointer; list-style:none; }
 .lg-columns > summary::-webkit-details-marker { display:none; }
 .lg-columns > summary::after { content:' ▾'; }
-.lg-columns > div { position:absolute; inset-inline-end:0; z-index:var(--ups-z-sticky); width:max-content; max-width:85vw; margin-top:var(--ups-space-1); padding:var(--ups-space-4); background:var(--ups-color-surface-raised); border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); }
+.lg-columns > div { position:absolute; inset-inline-end:0; z-index:var(--ups-z-sticky); width:max-content; max-width:36ch; margin-top:var(--ups-space-1); padding:var(--ups-space-4); background:var(--ups-color-surface-raised); border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); }
 .lg-orders { width:max-content; margin:var(--ups-space-2) 0; padding-top:var(--ups-space-2); padding-inline-end:var(--ups-space-11); border-top:var(--ups-border-width-emphasis) solid var(--ups-color-text-primary); font-size:var(--ups-size-caption); font-weight:var(--ups-weight-semibold); color:var(--ups-color-text-secondary); }
 .lg-groupnote { font-weight:var(--ups-weight-regular); font-size:var(--ups-size-caption); color:var(--ups-color-text-secondary); margin-inline:var(--ups-space-3); }
 .lg-page table.dt.lg-weekly { width:100%; }
@@ -476,9 +476,9 @@ a.rt-year:hover,a.rt-year:focus-visible { text-decoration:underline; }
 .wk.is-top { background:var(--ups-color-status-success-surface); }
 .wk.is-top small { color:var(--ups-color-status-success); }
 .wk.is-low { border-block-end-color:var(--ups-color-status-danger); }
-.ln-spark path,.ln-chart path { fill:none; stroke:var(--ups-color-text-secondary); stroke-width:1.5; }
+.ln-spark path,.ln-chart path { fill:none; stroke:var(--ups-color-text-secondary); stroke-width:var(--ups-border-width-hairline); }
 .ln-chart path { opacity:.45; }
-.ln-chart path.is-mine,.ln-spark.is-mine path { stroke:var(--ups-color-accent-brand-on-surface); stroke-width:3; opacity:1; }
+.ln-chart path.is-mine,.ln-spark.is-mine path { stroke:var(--ups-color-accent-brand-on-surface); stroke-width:var(--ups-border-width-rule); opacity:1; }
 .ln-chart circle { fill:var(--ups-color-accent-brand-on-surface); }
 .ln-chart { display:block; width:100%; min-width:62ch; height:auto; }
 .ln-chart text { fill:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); }

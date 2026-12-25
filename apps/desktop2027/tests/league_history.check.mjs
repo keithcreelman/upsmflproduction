@@ -20,9 +20,11 @@ import {readPlayoffHistory} from '../scripts/lib/playoffs_history_snapshot.mjs';
 import {league} from './lib/playoffs_league.mjs';
 const raw=readLeagueHistorySources(APP),H=leagueHistoryFrom(raw,2026),alias=raw.register.owner_aliases,person=n=>alias[n]??n;
 const reg=new Map(raw.register.rows.map(r=>[r.season+'|'+r.franchise_id,r])),nameOf=id=>H.owners.find(o=>o.id===id).name,copy=v=>JSON.parse(JSON.stringify(v));
+// Seasons whose owner the commissioner is still settling: written out here on purpose, so the page can't widen the list by itself.
+const open=(year,id)=>id==='0002'&&year===2018,heldBy=(year,id)=>open(year,id)?null:person(reg.get(year+'|'+id).owner);
 test('every team in every finished season is credited to the owner the register names for that season',()=>{
  assert.deepEqual(H.seasons.map(s=>s.season),Array.from({length:16},(_,i)=>2010+i));
- for(const s of H.seasons){assert.equal(s.rows.length,12);for(const r of s.rows){const want=reg.get(s.season+'|'+r.id);assert.equal(nameOf(r.owner),person(want.owner),s.season+' '+r.id);
+ for(const s of H.seasons){assert.equal(s.rows.length,12);for(const r of s.rows){const want=reg.get(s.season+'|'+r.id);assert.equal(nameOf(r.owner),heldBy(s.season,r.id),s.season+' '+r.id);
   const team=plainTeamName(want.team_name);assert.equal(r.team,isHeld(team)?null:team,s.season+' '+r.id);}}
 });
 test('every champion and runner-up is the register’s, by season, team name and owner',()=>{
@@ -40,11 +42,11 @@ test('every champion and runner-up is the register’s, by season, team name and
 });
 test('every ownership change splits the record: no season is given to the owner before or after',()=>{
  let changes=0;const all=careers(H),by=new Map(all.map(c=>[c.owner.name,c]));
- for(const id of FRANCHISES)for(let y=2011;y<=2025;y++){const was=person(reg.get((y-1)+'|'+id).owner),now=person(reg.get(y+'|'+id).owner);if(was===now)continue;changes++;
+ for(const id of FRANCHISES)for(let y=2011;y<=2025;y++){const was=person(reg.get((y-1)+'|'+id).owner),now=person(reg.get(y+'|'+id).owner);if(was===now)continue;changes++;if(open(y,id)||open(y-1,id))continue;
   assert.ok(by.get(now).rows.some(r=>r.season===y&&r.id===id),y+' '+id);assert.ok(!by.get(was).rows.some(r=>r.season===y&&r.id===id),y+' '+id);assert.ok(!by.get(now).rows.some(r=>r.season===y-1&&r.id===id),y+' '+id);}
  // the register's own list of who held what, and when, counts the same changes
  assert.equal(changes,raw.register.tenures.length-12-raw.register.tenures.filter(t=>t.first_season===2026).length);
- assert.equal(all.reduce((n,c)=>n+c.seasons,0),16*12);
+ assert.equal(all.reduce((n,c)=>n+c.seasons,0),16*12-1,'one season is credited to nobody yet');
  for(const c of all)assert.equal(new Set(c.rows.map(r=>r.season)).size,c.rows.length,'one team a season for each person');
 });
 test('records, points and All-Play are MFL’s and the league’s own for every season they can be checked against',()=>{
@@ -84,10 +86,10 @@ test('careers join one person’s seasons across team names and franchises, and 
 });
 test('head to head: both sides agree, games are credited to that season’s owners, and seasons without pairings are not counted',()=>{
  assert.deepEqual(pairedSeasons(H),[2012,2020,2021,2022,2023,2024,2025]);
- for(const o of H.owners)for(const r of rivalries(H,o.id)){const back=rivalries(H,r.owner.id).find(x=>x.owner.id===o.id);assert.deepEqual([back.total[0],back.total[1],back.total[2]],[r.total[1],r.total[0],r.total[2]]);}
+ for(const o of H.owners)for(const r of rivalries(H,o.id)){assert.ok(!r.owner.unsettled&&!o.unsettled);const back=rivalries(H,r.owner.id).find(x=>x.owner.id===o.id);assert.deepEqual([back.total[0],back.total[1],back.total[2]],[r.total[1],r.total[0],r.total[2]]);}
  // counted again straight from the game list and the register
  const want=new Map(),key=(y,a,b)=>[person(reg.get(y+'|'+a).owner),person(reg.get(y+'|'+b).owner)].join('>');
- for(const [y,,a,b,x,z] of raw.games.games)if(y<=2025){const w=x>z?[a,b]:x<z?[b,a]:null;if(w)want.set(key(y,...w),(want.get(key(y,...w))??0)+1);}
+ for(const [y,,a,b,x,z] of raw.games.games)if(y<=2025&&!open(y,a)&&!open(y,b)){const w=x>z?[a,b]:x<z?[b,a]:null;if(w)want.set(key(y,...w),(want.get(key(y,...w))??0)+1);}
  for(const o of H.owners)for(const r of rivalries(H,o.id))assert.equal(r.total[0],want.get(o.name+'>'+r.owner.name)??0,o.id+' '+r.owner.id);
  assert.ok(rivalries(H,H.owners[0].id).every(r=>r.games.every(g=>g.playoff||pairedSeasons(H).includes(g.season))));
 });
@@ -140,10 +142,21 @@ test('the past seasons without names are the league’s own, up to date, and hol
 test('without names every number stays the same, and each owner has a label of their own that says who has the team now or when they played',()=>{
  const P=withoutNames(H),bare=list=>JSON.stringify(list,(k,v)=>k==='name'?undefined:v);
  for(const era of ERAS){assert.equal(bare(careers(P,era)),bare(careers(H,era)));assert.equal(bare(titleCounts(champions(P,era))),bare(titleCounts(champions(H,era))));assert.equal(bare(records(P,era)),bare(records(H,era)));}
- const who=[...people(P).values()];assert.equal(new Set(who.map(p=>p.full)).size,P.owners.length,'no two owners read the same');
+ const who=[...people(P).values()].filter(p=>!p.unsettled);assert.equal(new Set(who.map(p=>p.full)).size,P.owners.length-1,'no two owners read the same');
  for(const p of who){const c=careers(P).find(c=>c.owner.id===p.id);if(p.now)assert.match(p.today,/^Now /);else assert.equal(p.today,'Former owner ('+(c.from===c.to?c.from:c.from+'–'+c.to)+')');}
 });
 test('the history pages without names show no owner’s name anywhere, and with names they do',()=>{
- const names=[...new Set(H.owners.map(o=>o.name))];
+ const names=[...new Set(H.owners.filter(o=>o.name).map(o=>o.name))];
  for(const view of HISTORY_VIEWS)for(const era of ERAS)onPage(()=>{document.documentElement={classList:{contains:name=>name==='ups-theme-dark'},dataset:{}};const draw=history=>read(LeagueHistory({history,view,me:'0008',state:{era},set(){},next:'In progress'}));const bare=draw(PAST_SEASONS);for(const n of names)assert.ok(!bare.includes(n),view);assert.doesNotMatch(bare,/\bnull\b|undefined|native code/,view);if(['Champions','Owner careers','Records'].includes(view))assert.ok(names.some(n=>draw(H).includes(n)),view);});
+});
+test('seasons whose owner is still being confirmed show the franchise, name nobody and count toward nobody',()=>{
+ const named=[person(reg.get('2018|0002').owner)];
+ for(const h of [H,PAST_SEASONS]){const rows=h.seasons.flatMap(s=>s.rows.filter(r=>r.owner==='u0002').map(r=>[s.season,r.id]));assert.deepEqual(rows,[[2018,'0002']]);
+  assert.ok(!careers(h).some(c=>c.owner.id==='u0002'));assert.deepEqual(rivalries(h,'u0002'),[]);}
+ // the names the register holds for those seasons are credited only with their other seasons
+ for(const n of new Set(named)){const c=careers(H).find(c=>c.owner.name===n),want=raw.register.rows.filter(r=>person(r.owner)===n&&r.season<=2025&&!open(r.season,r.franchise_id)).map(r=>r.season).sort();assert.deepEqual((c?.rows??[]).map(r=>r.season).sort(),want,'years only');}
+ for(const h of [H,PAST_SEASONS])for(const season of [2018])onPage(()=>{document.documentElement={classList:{contains:()=>true},dataset:{}};const text=read(LeagueHistory({history:h,view:'Season archive',me:'0008',state:{season},set(){},next:'In progress'}));
+  assert.match(text,/Owner being confirmed/);assert.ok(text.includes(seasonOf(h,season).rows.find(r=>r.id==='0002').team));assert.ok(!text.includes(named[0]),'no name for that team');});
+ // every season around it is settled and reads as the register has it
+ for(const [y,id] of [[2017,'0002'],[2019,'0002'],[2017,'0005'],[2018,'0005'],[2019,'0005']])assert.equal(nameOf(seasonOf(H,y).rows.find(r=>r.id===id).owner),person(reg.get(y+'|'+id).owner),y+' '+id);
 });
