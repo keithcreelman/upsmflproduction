@@ -39,38 +39,28 @@ export function freeAgentView(index,view,{pos='all',query='',watched=new Set(),r
  const list=index.players.filter(p=>!p.franchiseId&&keep(p)&&(pos==='all'||p.pos===pos)&&matchesPlayer(p,query));
  return list.sort(sort==='name'?byName:highFirst(p=>p[sort]));
 }
-/** Cap room and active roster, then what the open section needs: the trade deadline for trades, the bidding schedule for the rest. `cap` is the answer of capRoom() in src/data/cap_room.js; no cap math happens here. */
-export function MarketSummary(snapshot,franchiseId,cap=null,section='Free agents'){
+/** Cap room and active roster, then the bidding schedule and this owner's bids. The Trade war room has no strip: its builder shows both teams' room and the deadline. `cap` is the answer of capRoom() in src/data/cap_room.js; no cap math happens here. */
+export function MarketSummary(snapshot,franchiseId,cap=null){
  const index=playerIndex(snapshot),known=cap!==null&&isAmount(cap.room)&&!cap.missing?.length,mine=index.players.filter(p=>p.franchiseId===franchiseId);
  const count=s=>mine.filter(p=>p.rosterStatus===s).length,active=count('ROSTER'),most=rosterLimit(snapshot),open=most.limit===null?null:most.limit-active;
  const box=(label,value,note)=>h('div',null,h('p',{class:'market-summary-label'},label),h('b',{class:'market-big'},value),h('p',{class:'muted cap'},note));
- const trades=section==='Trade war room',deadline=snapshot.calendar?.rows.find(r=>r.key==='tradeDeadline'&&r.season===index.season)?.start??null;
  const finals=snapshot.calendar?.rows.find(r=>r.key==='finals'&&r.season===index.season)?.start??null,over=finals!==null&&Date.parse(todayOr(snapshot.snapshotDate))>Date.parse(finals)+4*86400000;
  // The schedule is a standing fact; what is open right now comes only from the league's own answer.
  const usual='Blind bids run Thursday to Sunday at 9:00 AM ET. First-come adds open after the Sunday run.',moment=at=>dateLabel(at*1000)+', '+timeLabel(at*1000);
  const windowNow=h('span',null,'Thursday to Sunday'),windowNote=h('span',null,usual+' This is the usual schedule, not what is open now.');
- if(!trades&&!over)watchAdds(r=>{
+ if(!over)watchAdds(r=>{
   if(r.state!=='ready')return;const {window:w,closes,nextRunAt:run}=r.data,next=run?'Next run '+moment(run)+'.':'The next run isn’t known.';
   windowNow.textContent={bbid:'Blind bids open',fcfs:'First-come adds open'}[w]??'Closed right now';
   windowNote.textContent=w==='fcfs'?(closes?'Until '+moment(closes)+', or a player’s kickoff if that is sooner. ':'Until each player’s kickoff. ')+next:w==='bbid'?next+' First-come adds open after the Sunday run.':run?next:usual;
  });
  // The signed-in owner's own bids, as MFL has them. Nobody else's are ever asked for.
  const mineIn=session().signedIn&&session().fid===franchiseId,bidsNow=h('span',null,'My bids');
- if(!trades&&!over&&mineIn)liveRead('myBids').then(r=>{const g=bidGroups(r);if(g)bidsNow.textContent=bidCount(g);});
- // Trades: the league deadline, and after it the last day for rookies whose contracts are up. Both come from the league calendar.
- const tradeBox=()=>{
-  const t=tradeWindow(snapshot),name=index.season+' trade deadline';if(t.state==='unknown'||deadline===null)return box(name,'Not available','The date isn’t on the league calendar here');
-  if(t.unsure)return box(name,snapshotDateLabel(deadline),'Today, at a kickoff whose time isn’t known here. Treated as closed.');
-  if(t.state==='open')return box(name,snapshotDateLabel(deadline),easternDay(nowOr(Date.now())/1000)===deadline?'Deadline today':'Offers must be accepted by then');
-  const last=snapshot.calendar.rows.find(r=>r.season===index.season+1&&r.key==='tagDeadline')?.start??null,day=todayOr(snapshot.snapshotDate);
-  if(t.state==='offseason')return last===null||day>last?box('Trades','Open','The '+index.season+' deadline has passed and trades are open again.'):box('Expired rookie trades',day===last?'Deadline today':snapshotDateLabel(last),'The last day to trade a player whose rookie contract is up. Other trades stay open.');
-  return box(name,snapshotDateLabel(deadline),'Passed.'+(t.reopens?' Trades open again after the last game on '+snapshotDateLabel(t.reopens)+'.':''));
- };
- return h('div',{class:'market-summary'+(trades?' trades':''),role:'group','aria-label':trades?'Your cap room, roster and the trade deadline':'Your cap room, roster and bids'},
+ if(!over&&mineIn)liveRead('myBids').then(r=>{const g=bidGroups(r);if(g)bidsNow.textContent=bidCount(g);});
+ return h('div',{class:'market-summary',role:'group','aria-label':'Your cap room, roster and bids'},
   box(index.season+(known&&cap.room<0?' over the cap':' cap room'),Money({value:known?Math.abs(cap.room):null}),known?[Money({value:cap.used}),' of ',Money({value:cap.limit}),' used']:'Cap figures aren’t complete'),
   box('Active roster',ofLimit(active,most),(open===null?most.why:open>0?open+(open===1?' open spot':' open spots'):'Full: an add needs a drop')+' · IR '+count('INJURED_RESERVE')+' and taxi '+count('TAXI_SQUAD')+' don’t count'),
-  trades?tradeBox():[over?box('Window','Season over','Blind bids and first-come adds run during the season.'):box('Window',windowNow,windowNote),
-  box('Your bids',session().signedIn?h('a',{class:'ulink',href:'#/market/my-bids'},bidsNow):'Sign in to see',session().signedIn?'Only you can see them.':'Private to you.')]);
+  over?box('Window','Season over','Blind bids and first-come adds run during the season.'):box('Window',windowNow,windowNote),
+  box('Your bids',session().signedIn?h('a',{class:'ulink',href:'#/market/my-bids'},bidsNow):'Sign in to see',session().signedIn?'Only you can see them.':'Private to you.'));
 }
 export function VerifiedMarket(snapshot,franchiseId){
  const index=playerIndex(snapshot),watch=watchlist(franchiseId),releases=recentReleases(index,snapshot.transactions),releaseOf=new Map(releases.map(x=>[x.player.id,x.move]));

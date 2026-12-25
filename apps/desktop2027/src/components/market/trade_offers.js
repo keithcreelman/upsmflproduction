@@ -8,7 +8,7 @@ import { moneyExact, plural, dateLabel, timeLabel } from '../../format/index.js'
 import { checks, tradeWindow, fromSides } from '../../data/trade_core.js';
 import { pickLabel } from '../standings/transactions_verified.js';
 import { counterDraft, readOffer } from './trade_math.js';
-import { Financial, Validity } from './trade_looks.js';
+import { Four } from './trade_looks.js';
 import { team, nameOf, none, mflLink, start } from './trade_parts.js';
 
 const EASTERN = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -46,7 +46,7 @@ function Offer(offer, { snapshot, index, me, words, window, onCounter, again }) 
   // the same checks the builder makes, on the parts that can be read
   const draft = () => { const { mine, theirs } = counterDraft(offer); return fromSides(me, offer.team, { mine, theirs }); };
   const detail = h('details', { class: 'market-offer-more' }, h('summary', null, 'What this trade does'));
-  detail.addEventListener('toggle', () => { if (detail.open && detail.childNodes.length === 1) { const d = draft(), list = checks(snapshot, d, { me, name: nameOf, player: words.who, pick: pickLabel }); detail.append(h('div', { class: 'market-look-body' }, Financial({ snapshot, draft: d }), Validity(list.filter((c) => c.state !== 'ok')))); } });
+  detail.addEventListener('toggle', () => { if (detail.open && detail.childNodes.length === 1) { const d = draft(), list = checks(snapshot, d, { me, name: nameOf, player: words.who, pick: pickLabel }); detail.append(Four({ snapshot, index, draft: d, list, words, ask: incoming ? 'Can it be accepted?' : 'Can it be sent?' })); } });
   const buttons = offer.id === null ? h('p', { class: 'muted' }, 'MFL hasn’t listed this offer yet, so it can’t be answered or canceled here. Check back in a few minutes.')
     : h('div', { class: 'fo-go' }, incoming ? [offer.unread || late ? null : act('Accept', `Accept offer from ${who}`, answer('accept'), again, 'pri'), late ? null : h('button', { type: 'button', class: 'ubtn', 'aria-label': `Counter offer from ${who}`, on: { click: () => onCounter(offer) } }, 'Counter'), act('Reject offer', `Reject offer from ${who}`, answer('decline'), again)] : act('Cancel offer', `Cancel offer to ${who}`, answer('cancel'), again));
   return h('li', { class: 'market-offer' }, h('h5', null, incoming ? 'From ' : 'To ', team(offer.team), h('span', { class: `state ${late ? 'not-verified' : 'provisional'}` }, late ? 'Expired at deadline' : 'Awaiting acceptance'), offer.at ? h('small', { class: 'muted' }, ` ${dateLabel(offer.at)}, ${timeLabel(offer.at)}`) : null),
