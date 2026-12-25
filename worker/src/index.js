@@ -28559,7 +28559,8 @@ const mflToSleeper = {};
                   availableFunds: safeInt(myRow?.available_funds_dollars, 0),
                 });
                 if (!elig.ok) {
-                  console.log(`[auction/${normalized.action}] blocked ${eligFid} pid=${normalized.player_id} pos=${pos} $${normalized.amount}: ${elig.code}`);
+                  // the reason only: a refused bid never reaches MFL, so nobody else may learn the team, the player or the amount
+                  console.log(`[auction/${normalized.action}] blocked: ${elig.code}`);
                   return {
                     ok: false, status: 422, error: elig.code, message: elig.message,
                     max_bid_dollars: elig.max_bid_dollars,
@@ -47054,7 +47055,7 @@ const mflToSleeper = {};
         // correctly; this branch would hand back an unsafe retry_safe:true).
         const wvNothingLanded = verifyKnown && !landed && stillThere.length === dropPids.length;
         if (!fcfsRes.ok && fcfsRes.definite_reject && (!verifyKnown || wvNothingLanded)) {
-          try { console.warn("[waivers] fcfs rejected by MFL:", JSON.stringify({ expected, status: fcfsRes.status, body: fcfsRes.upstreamPreview }).slice(0, 2000)); } catch (_) {}
+          try { console.warn("[waivers] fcfs rejected by MFL:", fcfsRes.status, JSON.stringify(shapeOnly({ expected, body: fcfsRes.upstreamPreview })).slice(0, 2000)); } catch (_) {}
           return jsonNoStore(502, {
             ok: false,
             error: "mfl_reject",
@@ -47074,7 +47075,7 @@ const mflToSleeper = {};
         // CONFIRMED mismatch — we know what MFL's state is.
         if (verifyKnown) {
           const partial = !!landed || stillThere.length < dropPids.length;
-          try { console.warn("[waivers] fcfs verify mismatch:", JSON.stringify({ expected, landed, still_on_roster: stillThere }).slice(0, 2000)); } catch (_) {}
+          try { console.warn("[waivers] fcfs verify mismatch:", JSON.stringify(shapeOnly({ expected, landed, still_on_roster: stillThere })).slice(0, 2000)); } catch (_) {}
           return jsonNoStore(502, {
             ok: false,
             error: "verify_mismatch",
@@ -47105,7 +47106,7 @@ const mflToSleeper = {};
         // invite a retry: re-running a non-idempotent add/cut can double-add or
         // re-cut. The message distinguishes the two so the owner knows what to
         // look for on MFL.
-        try { console.warn("[waivers] fcfs unconfirmed:", JSON.stringify({ expected, franchise: fcfsFid, write_ok: !!fcfsRes.ok, mfl_status: fcfsRes.status, mfl_error: safeStr(fcfsRes.error).slice(0, 200) }).slice(0, 2000)); } catch (_) {}
+        try { console.warn("[waivers] fcfs unconfirmed:", fcfsRes.status, !!fcfsRes.ok, JSON.stringify(shapeOnly({ expected, mfl_error: safeStr(fcfsRes.error).slice(0, 200) })).slice(0, 2000)); } catch (_) {}
         return jsonNoStore(200, {
           ok: true,
           dry_run: false,

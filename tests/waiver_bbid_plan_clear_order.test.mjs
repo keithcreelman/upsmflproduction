@@ -215,4 +215,23 @@ test("L3. The layout keeps field names and separators, and hides digits, names a
   t.equal(shapeOnly(null), "null");
 });
 
+test("L4. No waiver or auction line in the server's log names a team, a player or an amount", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../worker/src/index.js", import.meta.url), "utf8").split("\n");
+  const lines = src.map((text, i) => ({ n: i + 1, text })).filter((l) => /console\.\w+\(\s*[`"']\[(waivers|auction\/\$\{)/.test(l.text));
+  t.ok(lines.length >= 6, `the lines are still found (${lines.length})`);
+  const told = /amount|bid_dollars|player_id|\bpid\b|\w*Fid\b|franchise_id|\blanded\b|\bexpected\b|\bpayload\b|\bplan\b|\bpicks\b|upstreamPreview|stillThere/;
+  // what goes through shapeOnly(...) is layout only, so it is set aside before looking
+  const bare = (text) => {
+    let out = text;
+    for (let at = out.indexOf("shapeOnly("); at >= 0; at = out.indexOf("shapeOnly(")) {
+      let depth = 0, end = at + 9;
+      for (; end < out.length; end += 1) { if (out[end] === "(") depth += 1; else if (out[end] === ")") { depth -= 1; if (depth === 0) break; } }
+      out = out.slice(0, at) + out.slice(end + 1);
+    }
+    return out.replace(/"[^"]*"/g, "");
+  };
+  t.deepEqual(lines.filter((l) => told.test(bare(l.text))).map((l) => `${l.n}: ${l.text.trim().slice(0, 160)}`), []);
+});
+
 await run("waiver_bbid_plan_clear_order");
