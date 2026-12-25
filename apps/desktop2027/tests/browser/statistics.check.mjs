@@ -196,9 +196,16 @@ test('Player stats: DL and DB can be narrowed to the spot MFL lists, which hides
  assert.match(await page.locator('.st-foot').first().innerText(),/that MFL lists as DT/);assert.match(await v.main.innerText(),/MFL lists each player today as an end/);
  await v.press('Position','DB');assert.equal(await page.locator('#stats-listed').inputValue(),'all');await v.done();
 }));
+test('Consistency stays Consistency when the position changes, and columns someone changed for a position stay theirs',{skip:!tools},()=>site(async open=>{
+ const v=await open('Consistency',{width:1280}),{page,press}=v,median=()=>page.locator('.st-research [data-column="median"]').count(),columns=()=>page.locator('#stats-columns').innerText();
+ assert.ok(await median()>0);await press('Position','WR');assert.ok(await median()>0,'receivers open on the same columns');assert.match(await columns(),/Consistency/);await press('Position','DL');assert.ok(await median()>0);
+ await page.locator('#stats-columns').click();await page.getByRole('group',{name:'Start from'}).getByRole('button',{name:'Standard'}).click();await page.keyboard.press('Escape');assert.equal(await median(),0);await press('Position','WR');assert.equal(await median(),0,'and Standard stays Standard');
+ await page.locator('#stats-columns').click();await page.getByRole('checkbox',{name:/High and low week/}).check();await page.keyboard.press('Escape');const low=()=>page.locator('.st-research [data-column="low"]').count();assert.ok(await low()>0);await press('Position','DL');assert.equal(await low(),0);await press('Position','WR');assert.ok(await low()>0,'a changed table is kept for its position');
+ await v.done();
+}));
 test('Player stats: sorted by PPG, an exact tie is named and explained, and a figure that only looks equal is not a tie',{skip:!tools},()=>site(async open=>{
  const v=await open('Player stats',{width:1280}),{page,main,cell}=v;await v.press('Position','DL');await page.locator('.sortbtn[data-k="ppg"]').first().click();
- assert.match(await main.innerText(),/sorted by PPG[\s\S]*Exact ties share a rank \(T-17[^)]*\); equal-looking values don’t/);
+ assert.match(await main.innerText(),/sorted by PPG[\s\S]*Exact ties share a rank \(T-17[^)]*\); equal-looking values don’t/);assert.match(await main.innerText(),/\(T-17, T-29/,'the ties of the whole list, not only the rows on screen');
  assert.deepEqual([await cell('Byron Young','ppgRank'),await cell('Zach Allen','ppgRank'),await cell('Austin Booker','ppgRank'),await cell('Josh Hines-Allen','ppgRank')],['T-17','T-17','19','20'],'7.50 and 7.46 both read 7.5 and are not tied');
  const tip=v.row('Byron Young').locator('.st-exact-tip');assert.equal(await tip.isVisible(),false);await v.row('Byron Young').locator('.st-exact').focus();await tip.waitFor();assert.match(await tip.innerText(),/98\.5 points ÷ 13 MFL score weeks = 7\.5769\. Exactly equal to Zach Allen, so both are T-17\. The next rank is 19\./);await v.done();
 }));
