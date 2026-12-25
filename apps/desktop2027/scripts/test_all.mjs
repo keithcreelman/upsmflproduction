@@ -2,7 +2,7 @@
 // Runs the whole F0 regression: offline tests first, then the browser tests (Chromium axe/behavior, WebKit phone emulation).
 //   node apps/desktop2027/scripts/test_all.mjs [--offline-only]
 // Builds dist/ with --dev after the offline tests (the browser tests serve dist/, each part on its own port of 127.0.0.1). Browser tests need Playwright and axe-core:
-//   UPS_PLAYWRIGHT_DIR=/path/to/node_modules   (a folder containing playwright-core and axe-core)
+//   UPS_PLAYWRIGHT_DIR=/path/to/node_modules   (a folder containing playwright-core and axe-core). Without them the run ends as failed, never as a pass with skips.
 // Never touches the network, production, D1, MFL or Discord. Starts and stops its own loopback server.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -41,7 +41,8 @@ rows.push(run('offline tests', ['--test', 'tests/offline.all.mjs']));
 // The offline build checks deliberately overwrite dist/ with a no-art baseline. Restore the requested build before browser tests.
 rows.push(run('build (--dev)', ['scripts/build.mjs', '--dev']).status === 0 ? { label: 'build', pass: 1, fail: 0, skipped: 0 } : { label: 'build', pass: 0, fail: 1, skipped: 0 });
 if (!offlineOnly) {
-  if (!loadTools()) { console.log('browser tests SKIPPED: set UPS_PLAYWRIGHT_DIR (a node_modules folder with playwright-core and axe-core)'); rows.push({ label: 'browser (skipped)', pass: 0, fail: 0, skipped: 1 }); }
+  let tools = null; try { tools = loadTools(); } catch (e) { console.log(e.message); }
+  if (!tools) { console.log('browser tests SKIPPED, so this run does not count as passed'); rows.push({ label: 'browser (skipped)', pass: 0, fail: 0, skipped: 1 }); }
   else {
     // Side by side, each on its own port (the list is in lib/test_suites.mjs).
     const jobs = BROWSER_SUITES.map((j, i) => [...j, 18830 + i]);
@@ -59,5 +60,5 @@ if (startedClean && gitOut('status', '--porcelain') === '') {
   writeFileSync(join(ROOT, '.test_result.json'), JSON.stringify({ commit: gitOut('rev-parse', 'HEAD'), at: new Date().toISOString(), browser: browserRan, artwork, pass: t.pass, fail: t.fail, skipped: t.skipped, rows: rows.map(({ label, pass, fail, skipped }) => ({ label, pass, fail, skipped })) }, null, 2) + '\n');
   console.log(`recorded .test_result.json for ${gitOut('rev-parse', '--short', 'HEAD')} (${browserRan ? 'offline and browser' : 'offline only'})`);
 } else console.log('no .test_result.json written: the working tree was not clean, so the result cannot be tied to a commit');
-process.exit(t.fail ? 1 : 0);
+process.exit(t.fail || (!offlineOnly && !browserRan) ? 1 : 0);
 
