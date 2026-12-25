@@ -5,8 +5,8 @@ let source=null;
 export const setLeagueAnswers=f=>{source=f;};
 /** One answer, only when it is about this team. */
 export const leagueAnswer=(franchiseId,name,args={})=>{const d=source?.(name,args)??null;return d&&d.franchiseId===franchiseId?d:null;};
-/** An answer about the whole league, whichever team is on screen. */
-export const leagueWide=name=>source?.(name,{})??null;
+/** An answer about the whole league or one player, whichever team is on screen. */
+export const leagueWide=(name,args={})=>source?.(name,args)??null;
 const dollars=n=>'$'+n.toLocaleString('en-US');
 /** Whose number is shown: '' for this site's own, otherwise that it is the league's, and what this site had when the two differ. */
 export const priceNote=(league,own,each='')=>'This is the league’s price.'+(own===null||own===undefined||own===league?'':' This site had worked out '+dollars(own)+each+'.');

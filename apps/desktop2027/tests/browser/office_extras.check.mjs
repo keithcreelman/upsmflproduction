@@ -8,14 +8,16 @@ import { season } from './sample_league.mjs';
 const tools = loadTools(), ME = '0001';
 
 test('Front Office extras: taxi review, rookie option, league tables and a phone without sideways scrolling', { skip: !tools, timeout: 110000 }, async () => {
-  const { s } = season(), mine = s.rosters.rows.filter((p) => p.franchiseId === ME), rookie = mine.find((p) => p.position === 'LB'), first = mine.find((p) => p.position === 'WR');
-  s.contracts.rows = s.contracts.rows.map((c) => (c.playerId === rookie.playerId ? { ...c, contractStatus: 'Rookie-Draft', remainingYears: 3, term: 3, salarySchedule: [2000, 2000, 2000], currentSalary: 2000, tcv: 6000 } : c.playerId === first.playerId ? { ...c, contractStatus: 'Rookie-Draft', remainingYears: 2, term: 3, salarySchedule: [11000, 11000], currentSalary: 11000, tcv: 33000 } : c));
-  s.draft.history = [[rookie, 2026, 3], [first, 2025, 1]].map(([p, year, round]) => ({ year, round, slot: 1, playerId: p.playerId, name: p.name, position: p.position, franchiseId: ME, teamName: 'Sample Team' }));
+  const { s } = season(), mine = s.rosters.rows.filter((p) => p.franchiseId === ME), rookie = mine.find((p) => p.position === 'LB'), first = mine.find((p) => p.position === 'WR'), moved = mine.find((p) => ['CB', 'S'].includes(p.position));
+  s.contracts.rows = s.contracts.rows.map((c) => ([rookie.playerId, moved.playerId].includes(c.playerId) ? { ...c, contractStatus: 'Rookie-Draft', remainingYears: 3, term: 3, salarySchedule: [2000, 2000, 2000], currentSalary: 2000, tcv: 6000 } : c.playerId === first.playerId ? { ...c, contractStatus: 'Rookie-Draft', remainingYears: 2, term: 3, salarySchedule: [11000, 11000], currentSalary: 11000, tcv: 33000 } : c));
+  s.draft.history = [[rookie, 2026, 3], [first, 2025, 1], [moved, 2026, 4]].map(([p, year, round]) => ({ year, round, slot: 1, playerId: p.playerId, name: p.name, position: p.position, franchiseId: ME, teamName: 'Sample Team' }));
   // ten more on the active roster: a team can't go below 27, so with 18 he would have to stay
   const like = s.contracts.rows.find((c) => c.playerId === mine[0].playerId);
   for (let i = 0; i < 10; i++) { s.rosters.rows.push({ ...mine[0], playerId: `9${i}00`, name: `Sample Extra ${i}` }); s.contracts.rows.push({ ...like, playerId: `9${i}00` }); }
   // he was active for two weeks only, so two of his three call-ups are used
   for (const l of [...s.playerScores.lineups, ...s.postseasonLineups.rows]) if (l.week > 2) l.players = l.players.filter((p) => p.playerId !== rookie.playerId);
+  // the other was active once, for no points, in a week his team today was off
+  moved.nflTeam = 'DEN'; for (const l of [...s.playerScores.lineups, ...s.postseasonLineups.rows]) l.players = l.players.filter((p) => p.playerId !== moved.playerId).concat(l.week === 10 && l.franchiseId === ME ? [{ playerId: moved.playerId, points: 0, status: 'nonstarter' }] : []);
   const server = createLocalPreview(s, { reviewZip: null }); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + server.address().port, errors = [], asked = []; let browser;
   try {
     browser = await tools.pw.chromium.launch();
@@ -46,6 +48,11 @@ test('Front Office extras: taxi review, rookie option, league tables and a phone
       setLive({ connected: true, session: { current: () => ({ signedIn: true, fid, why: '', state: 'signed_in' }), check: async () => ({ signedIn: true, fid }), subscribe: () => () => {} }, reads: { snapshot: (n) => (read && n === 'lineupRulings' ? got : none), load: async (n) => { if (n !== 'lineupRulings') return none; read = true; return got; }, subscribe: () => () => {} }, actions: { sending: () => false } }); }, ME);
     await to('roster-and-contracts'); await to('adjustments-and-penalties'); await office.getByText(/Week 3: lineup violation, your first this season/).waitFor(); assert.match(await office.innerText(), /Your 2027 Round 3 pick, for Week 3\. Held for the penalty/); assert.doesNotMatch(await office.innerText(), /owe nothing/); await axe();
     await page.setViewportSize({ width: 320, height: 700 }); await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 3000 }); if (process.env.SHOT) await office.locator('.fo-lineup-rulings').screenshot({ path: process.env.SHOT }); await page.setViewportSize({ width: 1280, height: 900 });
+    // which NFL team he was on that week isn't known until his weekly statistics are read: asked for him alone, then the open page draws again
+    await page.evaluate(async ({ fid, id }) => { const { setLive } = await import('/js/components/kit/act.js'); const none = { state: 'unavailable', data: null }, got = { state: 'ready', data: { through: 14, weeks: [9, 11].map((week) => ({ week, box: { team: 'KC' } })) } }; let read = false; window.__boxes = [];
+      setLive({ connected: true, session: { current: () => ({ signedIn: true, fid, why: '', state: 'signed_in' }), check: async () => ({ signedIn: true, fid }), subscribe: () => () => {} }, reads: { snapshot: (n, a) => (read && n === 'playerBox' && a.playerId === id ? got : none), load: async (n, a) => { if (n !== 'playerBox') return none; window.__boxes.push(a.playerId); await new Promise((r) => { window.__answer = r; }); read = true; return got; }, subscribe: () => () => {} }, actions: { sending: () => false } }); }, { fid: ME, id: moved.playerId });
+    await to('contract-actions/by-player'); await page.locator('#fo-action-player').selectOption(moved.playerId); await office.getByText(/He was active in Week 10 with no points, and which NFL team he was on then isn’t on record here/).first().waitFor(); assert.deepEqual(await page.evaluate(() => window.__boxes), [moved.playerId]);
+    await page.evaluate(() => window.__answer()); await office.getByText(/1 of 3 call-ups used \(Week 10\)/).first().waitFor();
     await to('activity-and-history'); assert.match(await office.innerText(), /contract record isn’t available here/, 'the kept record is another league’s'); await to('roster-and-contracts'); assert.match(await page.locator('#fo-byes').innerText(), /Byes/);
     await page.close();
 
