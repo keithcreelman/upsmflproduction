@@ -3,14 +3,14 @@ import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {FULL_POSITIONS,note,boxSource,archiveSource,draftSource} from './parts.js';
 const OFF=['QB','RB','WR','TE'],DEF=['DL','LB','DB'];
-const COVER=[['UPS points, ranks and weekly finishes',FULL_POSITIONS],['NFL box score',FULL_POSITIONS],['Share of his team’s chances',['RB','WR','TE']],['Near the goal line',OFF],['Opportunity trend',[...OFF,'PK','PN']],['Points given up by opponents',FULL_POSITIONS]];
+const COVER=[['Share of his team’s chances',['RB','WR','TE']],['Near the goal line',OFF],['Opportunity trend',[...OFF,'PK','PN']],['Points given up by opponents',FULL_POSITIONS]];
 const HELD=[['Snap counts and snap share','The source and its terms are still being checked. Defenders have no opportunity trend for the same reason.'],['Betting lines','The source is still being checked.'],
  ['Drops, broken tackles, missed tackles, pressures and coverage','They are compiled by a site whose terms are still being checked.'],['Speed, separation and time to throw','The source’s terms are still being checked.'],
  ['Net punting average','It is waiting for a check against the official figure.'],['Expected points, points above a replacement player and scoring tiers','The league hasn’t approved a method.'],['Draft prices from other sites','Only MFL’s own drafts are cleared for use so far.']];
 export function Sources(book){
  if(!book)return [];
  const c=book.coverage,box=c.attributed[book.season],worst=Object.entries(c.withoutBox).sort((a,b)=>b[1]-a[1])[0];
- return [h('h2',{class:'dr-h'},'What each position has'),DataTable({caption:'Figures by position',tableClass:'st-ledger st-cover',rows:COVER.map(([name,has])=>({name,has})),columns:[{key:'name',label:'Figures',id0:true},...FULL_POSITIONS.map(p=>({key:p,label:p,render:r=>r.has.includes(p)?'Yes':h('span',{class:'muted'},'No')}))]}),
+ return [h('h2',{class:'dr-h'},'More about each position'),DataTable({caption:'Figures by position',tableClass:'st-ledger st-cover',rows:COVER.map(([name,has])=>({name,has})),columns:[{key:'name',label:'Figures',id0:true},...FULL_POSITIONS.map(p=>({key:p,label:p,render:r=>r.has.includes(p)?'Yes':h('span',{class:'muted'},'No')}))]}),
   h('h2',{class:'dr-h'},'Football stats'),h('dl',{class:'ut-glossary'},[
    ['NFL games and UPS games','An NFL game is a week with a box score for him. G counts weeks with a UPS score. The two can differ, so per-game football stats always use NFL games.'],
    ['Ranks under a figure','They compare every player at the position with a box score in those weeks. A rate needs enough attempts each week. A per-game figure needs a game in at least half the weeks. A zero is never ranked.'],
