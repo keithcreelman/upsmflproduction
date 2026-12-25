@@ -1508,7 +1508,7 @@ The `(TCV × 75%) − Earned` cap penalty formula applies to the cap of one spec
 **Worked examples:**
 - Cut Player A (TCV $90K, $30K Y1 already 100% earned at March rollover) on **Mar 15, 2026** → penalty $37.5K hits **2026 cap** (bucket 1).
 - Cut Player B mid-October 2026 → penalty hits **2027 cap** (bucket 2 — the auction-start trigger has already happened in late July 2026).
-- ~~Cut Player C on Jan 5, 2027 (post-Week 17, before March 2027 rollover) → penalty hits **2027 cap**.~~ **Not a permitted cut (Keith 2026-12-25):** player cuts are not permitted between the conclusion of the season and contract rollover. No change is authorized now; Keith may revisit it during the offseason. The Bucket 1 row above is read with that limit: no cut happens between season end and rollover. *Not ruled:* the rollover date, and whether any exception applies.
+- Cut Player C on Jan 5, 2027 (post-Week 17, before March 2027 rollover): **not a permitted cut (Keith 2026-12-25).** Player cuts are not permitted between the conclusion of the season and contract rollover; no change is authorized now, and Keith may revisit it during the offseason. Read the Bucket 1 row above with that limit. *Not ruled:* the rollover date, and whether any exception applies.
 
 **The rule of thumb:** during the offseason between roll-forward and the next FA Auction, penalties hit the upcoming season. From auction start through season end, penalties roll into the next year.
 
