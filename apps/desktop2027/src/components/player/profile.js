@@ -23,6 +23,7 @@ import { startAction, canStart, actionNote } from '../kit/act.js';
 import { starts } from '../front_office/actions_tab.js';
 import { AcquireButton, addsLine, watchAdds } from '../market/add.js';
 import { viewHref, tradeHref } from '../market/trade_math.js';
+import { AWAY } from '../../data/watch_store.js';
 import { watchlist, comparison, COMPARE_LIMIT } from './parts.js';
 import { Hero, Panel, Face, InjuryCode, InjuryWords } from './portrait.js';
 import { factsFor, dataOf } from './facts.js';
@@ -119,7 +120,7 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
     const pick = () => { if (picks.has(p.id)) picks.remove(p.id); else if (!picks.add(p.id)) { say(`Compare holds ${COMPARE_LIMIT} players. Remove one first.`); return; } say(picks.has(p.id) ? `${name} added to Compare.` : `${name} removed from Compare.`); redraw(); };
     box.append(h('div', { class: 'pp-pop', role: 'group', 'aria-label': `Actions for ${name}` }, h(level, null, 'Now'), now, now.length ? note : null, later.length ? [h(level, null, 'Later'), later] : null,
       h(level, null, 'Research'), item(picks.has(p.id) ? 'Remove from Compare' : 'Add to Compare', picks.size ? `${picks.size} of ${COMPARE_LIMIT} chosen` : null, pick), picks.size ? item('Open Compare', null, () => go(sectionHref('players', 'Compare'))) : null,
-      item(watch.has(p.id) ? 'Stop watching' : 'Watch', SavedLine('Your watchlist stays in this browser.', (u) => u.kind === 'watchlist'), () => { const on = watch.toggle(p.id); say(on ? `${name} added to your watchlist.` : `${name} removed from your watchlist.`); redraw(); }, { 'aria-pressed': String(watch.has(p.id)) }),
+      item(watch.has(p.id) ? 'Stop watching' : 'Watch', watch.locked ? AWAY : SavedLine('Your watchlist stays in this browser.', (u) => u.kind === 'watchlist'), () => { const on = watch.toggle(p.id); say(on ? `${name} added to your watchlist.` : `${name} removed from your watchlist.`); redraw(); }, { 'aria-pressed': String(watch.has(p.id)), disabled: watch.locked }),
       h(level, null, 'More'), out('MFL player page', leaguePlayerPage(x.index.season, p.id)), x.facts.who?.espnId ? out('ESPN player page', espnPlayerPage(x.facts.who.espnId)) : null, x.facts.who?.xName ? out('X profile', xProfile(x.facts.who.xName)) : null,
       out('Highlights on YouTube', highlightsSearch(name)), h('details', { class: 'pp-mi' }, h('summary', null, 'Player numbers'), h('small', null, `MFL ${p.id}${x.facts.who?.espnId ? ` · ESPN ${x.facts.who.espnId}` : ''}`))));
     return box;

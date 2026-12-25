@@ -3,6 +3,7 @@ import { defineScreen, TIERS } from '../core/tier.js';
 import {VerifiedInjuries} from '../components/standings/injuries_verified.js';
 import {PageHead,SectionTabs,sectionFrom,sectionHref} from '../components/kit/kit.js';
 import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
+import {WatchlistPage} from '../components/player/watchlist_page.js';
 import {PlayerTable,playersStamp} from '../components/player/browse.js';
 import {PlayerCompare} from '../components/player/compare.js';
 import { store } from '../core/store.js';
@@ -100,7 +101,7 @@ function leaguePlayers(franchise,snapshot){
   const active=sectionFrom(sections);
   const region=h('section',{id:'players-region',class:'fo-panel','aria-labelledby':'players-heading',dataset:{tier:TIERS.verified.id}});
   const toCompare=()=>goTo('Compare');
-  const build={Browse:()=>PlayerTable({snapshot,franchiseId:franchise.id,onCompare:toCompare}),Watchlist:()=>PlayerTable({snapshot,franchiseId:franchise.id,mode:'Watchlist',onCompare:toCompare}),
+  const build={Browse:()=>PlayerTable({snapshot,franchiseId:franchise.id,onCompare:toCompare}),Watchlist:()=>WatchlistPage({snapshot,franchiseId:franchise.id}),
     Compare:()=>PlayerCompare({snapshot,franchiseId:franchise.id}),Injuries:()=>snapshot.injuries?[VerifiedInjuries(snapshot,franchise.id)]:[Note('No injury list in this build.')]};
   region.append(h('h2',{id:'players-heading',tabindex:'-1',class:'research-section-heading'},active),...build[active]());
   const page=Page(PageHead({title:'Players',stamp:'Scouting across every player: who he is, who has him, what he costs',right:h('span',{class:'sub pl-updated'},playersStamp(snapshot))}),SectionTabs({area:'players',label:'Players sections',sections,active}),region);
