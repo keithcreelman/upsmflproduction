@@ -69,7 +69,7 @@ export function PinnedBar(c){
   c.faa?b(f.nominate.value,'nominations today','is-wide'):b(w.number?w.number+' of '+c.rules.windows:'Closed','nomination window · yours '+f.nominate.value,'is-wide'),
   c.faa?h('div',{class:'is-most'},h('b',null,Most(f)),h('span',null,f.id?'maximum bid · '+c.nameOf(f.id)+' ':'',f.known&&!f.most.code?h('b',{class:'ar-upper'},'upper bound'):null)):null,
   h('div',{class:'is-wide'},h('b',null,'Alerts'),h('span',null,f.due.due?plural(f.due.due,'action')+' required':'no actions required')),
-  f.id&&c.room.view==='nominate'?h('button',{type:'button',class:'ubtn pri ar-bar-bid','data-fk':'bar-nom',disabled:!c.canNominate(f.id),on:{click:e=>c.nominate(e.currentTarget,f.id)}},'Nominate · '+c.nameOf(f.id)):f.id&&open?h('button',{type:'button',class:'ubtn pri ar-bar-bid','data-fk':'bar-bid',on:{click:e=>c.bid(f.id,e.currentTarget)}},(m.status(sel)==='Leading'?'Raise max':'Bid')+' · '+c.nameOf(f.id)):null,h('span',{class:'ar-pinned','aria-hidden':'true'},'Pinned'));
+  f.id&&c.room.view==='nominate'?h('button',{type:'button',class:'ubtn pri ar-bar-bid','data-fk':'bar-nom',disabled:!c.canNominate(f.id),on:{click:e=>c.nominate(e.currentTarget,f.id)}},'Nominate · '+c.nameOf(f.id)):f.id&&open?h('button',{type:'button',class:'ubtn pri ar-bar-bid','data-fk':'bar-bid',disabled:!c.canRaise(f.id),on:{click:e=>c.bid(f.id,e.currentTarget)}},(m.status(sel)==='Leading'?'Raise max':'Bid')+' · '+c.nameOf(f.id)):null,h('span',{class:'ar-pinned','aria-hidden':'true'},'Pinned'));
 }
 
 // ---------- just won ----------

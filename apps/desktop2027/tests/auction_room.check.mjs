@@ -1,0 +1,69 @@
+// What the auction room says beside the board: one maximum and its parts, the same reasons the room server gives, and what is due today.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {APP} from './lib/files.mjs';
+import {readRooms} from '../scripts/lib/live_rooms_snapshot.mjs';
+import {standing} from '../src/live_rooms/money.js';
+import {AUCTION_RULES} from '../src/live_rooms/rules.js';
+import {names,auctionEvent} from '../src/live_rooms/replay.js';
+import {auctionAt,mostOn,whyNotBid} from '../src/live_rooms/auction_model.js';
+import {maximumParts,tracker,dueNow,shortSpan,opensFor,eligibility,ownActivity} from '../src/live_rooms/auction_facts.js';
+import * as server from '../../../worker/src/live_rooms/money.js';
+const ROOMS=readRooms(APP),WHO=names(ROOMS),TEAM='0008',at=(id,t,more={})=>auctionAt({replay:ROOMS,id,team:TEAM,now:Date.parse(t),who:WHO,...more}),JUL29='2026-07-30T00:00:00Z';
+const idOf=name=>ROOMS.players.find(p=>p[1]===name)[0];
+
+test('page and server give the same maximum, and refuse the same bids and raises, on 6,000 made-up teams',()=>{
+ let seed=11;const rnd=n=>Math.floor((seed=(seed*48271)%2147483647)/2147483647*n),POS=['QB','RB','WR','TE','PK','PN','DL','LB','DB'],some=(n,make)=>Array.from({length:n},make),seen={};
+ for(let i=0;i<6000;i++){
+  const start=rnd(2)?['QB','QB','RB','RB','WR','WR','TE','RB','WR','PK','PN','DL','DL','LB','LB','DB','DB','DB']:[],roster=some(20+rnd(16),(_,n)=>({pos:start[n]??POS[rnd(9)],status:'ROSTER',salary:1000*(1+rnd(9))})),leading=some(rnd(8),(_,n)=>({playerId:'L'+n,holds:1000*(1+rnd(9)),pos:POS[rnd(9)]})),leads=leading.length>0&&rnd(2)===0,pos=leads?leading[0].pos:POS[rnd(9)],held=leads?leading[0].holds:0;
+  const adjustments=1000*rnd(9),stand=standing({roster,adjustments,leading:leading.map(l=>({...l,price:l.holds}))}),room={event:{id:'faa'},rules:AUCTION_RULES.faa,me:{team:TEAM,stand},mine:new Map(leads?[['X',{max:held,leading:true}]]:[]),board:{byPlayer:new Map([['X',{playerId:'X',wonAt:null,state:'open',price:1000}]])},status:()=>leads?'Leading':null};
+  const page=mostOn(room,'X',new Map([['X',{pos}]])),theirs=server.mostFor(server.standing({roster,adjustments,leading}),{pos,leads,current:held,rosterLimit:AUCTION_RULES.faa.rosterMost}),say=JSON.stringify({leads,pos,page,theirs});
+  assert.equal(page.known,true);assert.equal(theirs.known,true);assert.equal(page.most,theirs.most,say);
+  const same={roster_full:'roster_full',over_if_all_won:'roster_full',spots_needed:'spots_needed'}[page.code]??null;
+  // Where several reasons apply at once each side may name a different one first; both always refuse.
+  if(page.code!=='over_cap'){assert.equal(same===null,theirs.code===null,say);if(leads&&page.code==='roster_full')assert.equal(theirs.code,'roster_full',say);}if(page.code)assert.ok(page.why.length>20);const k=(leads?'raise ':'bid ')+(page.code??'allowed');seen[k]=(seen[k]??0)+1;
+ }
+ for(const k of ['bid allowed','raise allowed','raise roster_full','raise spots_needed','bid spots_needed','bid over_if_all_won'])assert.ok(seen[k]>20,k+" came up "+seen[k]+" "+JSON.stringify(seen));
+});
+test('a raise the server would refuse is refused on the page with the reason, before anything is pressed',()=>{
+ const room=at('faa',JUL29),lead=room.board.open.find(p=>p.leader===TEAM);assert.equal(whyNotBid(room,{replay:ROOMS,player:lead.playerId,amount:lead.price+1000,who:WHO}),null);
+ const s=room.me.stand,plus=c=>({...c,LB:c.LB+3,DB:c.DB+3}),past={...room,me:{...room.me,stand:{...s,size:33,withLeads:33+s.leading.length,counts:plus(s.counts),countsIfWon:plus(s.countsIfWon)}}},why=whyNotBid(past,{replay:ROOMS,player:lead.playerId,amount:lead.price+1000,who:WHO});
+ assert.match(why,/can’t raise now.*you’d have 38 players, and the most is 35/);assert.equal(maximumParts(past,lead.playerId,WHO),null);
+});
+test('the parts of the maximum add up to it, for every open player and every team',()=>{
+ for(const team of ['0001','0004','0008','0012']){const room=auctionAt({replay:ROOMS,id:'faa',team,now:Date.parse(JUL29),who:WHO});let n=0;
+  for(const p of room.board.open){const most=mostOn(room,p.playerId,WHO),x=maximumParts(room,p.playerId,WHO);if(!x){assert.ok(!most.known||most.code);continue;}assert.equal(Math.max(0,x.limit-x.spent-x.held-x.reserve),most.most);assert.match(x.effect,/Money kept back/);n++;}assert.ok(n||room.me.stand.available===null,team);}
+});
+test('a team’s own hidden maximum counts in full in its own money, a raise replaces it, and nobody else sees it',()=>{
+ const id=idOf('Devin Bush'),other=idOf('Jake Tonges'),t=Date.parse(JUL29)/1000-60,plain=at('faa',JUL29),bid=max=>at('faa',JUL29,{bids:[{at:t,playerId:id,max}]});
+ const before=mostOn(plain,other,WHO).most,room=bid(9000),p=room.board.byPlayer.get(id);assert.equal(p.leader,TEAM);assert.ok(p.price<9000,'the public price is less than the maximum');
+ const x=maximumParts(room,other,WHO),was=maximumParts(plain,other,WHO);assert.equal(x.held-was.held,9000);assert.ok(mostOn(room,other,WHO).most<=before-9000+1000);
+ const more=at('faa',JUL29,{bids:[{at:t,playerId:id,max:9000},{at:t+10,playerId:id,max:12000}]});assert.equal(maximumParts(more,other,WHO).held-was.held,12000,'the raise replaces the 9,000');
+ assert.equal(mostOn(room,id,WHO).most,mostOn(bid(12000),id,WHO).most,'on himself what he already holds comes back');
+ const theirs=room.teams.filter(f=>f.team!==TEAM).map(f=>f.stand.committed);assert.deepEqual(theirs,plain.teams.filter(f=>f.team!==TEAM).map((f,i)=>f.team===plain.board.byPlayer.get(id).leader?theirs[i]:f.stand.committed));
+});
+test('the tracker matches the 2026 log at 8 PM on July 29, and a day still open is never called a miss',()=>{
+ const room=at('faa',JUL29),rows=tracker(room),of=f=>rows.find(r=>r.team===f);assert.deepEqual([of('0008').used,of('0008').won,of('0008').wonFor,of('0001').won,of('0001').wonFor],[2,8,165000,10,117000]);
+ for(const r of rows){assert.ok(['made','optional','open'].includes(r.need.state));if(r.need.state==='open')assert.ok(r.left>0);}
+ assert.equal(of('0001').need.state,'optional','it can field a lineup, so a second one isn’t required');assert.equal(of('0003').need.left,1);
+ const over=tracker(at('faa','2026-08-04T16:00:00Z'));assert.ok(over.every(r=>r.need===null&&r.left===0));
+});
+test('the Expired Rookie Auction asks for nothing: no required nominations and no maximum',()=>{
+ const room=at('era','2026-05-27T00:00:00Z');assert.equal(room.window.number,4);assert.equal(dueNow(room).due,0);assert.match(dueNow(room).text,/no nomination obligation/);assert.equal(mostOn(room,room.board.open[0].playerId,WHO),null);
+ for(const r of tracker(room)){assert.equal(r.byWindow.length,6);assert.equal(r.byWindow.reduce((a,b)=>a+b),r.made);assert.equal(r.need,null);}
+});
+test('only a nomination that is due counts as an action; open lineup spots and being outbid are information',()=>{
+ const due=dueNow(at('faa','2026-07-29T05:00:00Z'));assert.equal(due.tone,'due');assert.match(due.text,/by midnight ET/);const done=dueNow(at('faa',JUL29));assert.deepEqual([done.due,done.tone,done.spots],[0,'done','LB 2 · DB 2']);
+});
+test('a contract that isn’t on record is its own answer: ask the commissioner, not yes and not no',()=>{
+ const room=at('faa',JUL29),free=ROOMS.faa.free[0],cut=x=>({...ROOMS,faa:{...ROOMS.faa,cuts:[[Date.parse('2026-06-01T16:00:00Z')/1000,TEAM,free,x]]}});
+ assert.equal(eligibility(room,cut(null),free).state,'ask');assert.match(eligibility(room,cut(null),free).why,/Ask the commissioner/);assert.equal(eligibility(room,cut(true),free).state,'no');
+});
+test('this team’s own activity uses the approved words, and every win in it is a win MFL recorded',()=>{
+ for(const [id,end] of [['faa','2026-08-06T00:00:00Z'],['era','2026-05-31T00:00:00Z']]){const room=at(id,end),rows=ownActivity(room,TEAM);assert.ok(rows.every(r=>['nominated','placed','outbid','won','notWon'].includes(r.word)));assert.equal(rows.filter(r=>r.word==='won').length,room.me.won.length);assert.ok(rows.every((r,i)=>!i||r.at<=rows[i-1].at));}
+ assert.deepEqual(['faa','era'].map(id=>at(id,id==='faa'?'2026-08-06T00:00:00Z':'2026-05-31T00:00:00Z').board.settled.length),[182,14]);
+});
+test('spans and open spots read the way the board shows them',()=>{
+ assert.deepEqual([shortSpan(66*60000),shortSpan(30000),shortSpan(12*60000),shortSpan(51*3600000),shortSpan(NaN)],['1h 06m','under 1m','12m','2d 03h','Not available']);
+ const s=at('faa',JUL29).me.stand;assert.deepEqual([opensFor(s,'LB'),opensFor(s,'QB'),opensFor(null,'LB')],['LB 2 open','',null]);assert.ok(auctionEvent(ROOMS,'faa').lastNominationDay);
+});

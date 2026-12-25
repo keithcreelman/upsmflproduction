@@ -2,8 +2,8 @@
 import {readAuction,boardFor,statusFor,nominationsIn,recordKey} from './auction_engine.js';
 import {withPractice} from './practice.js';
 import {auctionEvent,rostersAt,teamAt,leadingOf,cutBlock} from './replay.js';
-import {mostFor,standingOf} from './money.js';
-import {nominationWindow,windowKey,AUCTION_RULES} from './rules.js';
+import {mostFor,standingOf,lineupNeeds,needsText} from './money.js';
+import {nominationWindow,windowKey,AUCTION_RULES,couldHave,LEADS_COUNT_TOWARD_LIMIT} from './rules.js';
 const TEAMS=Array.from({length:12},(_,i)=>String(i+1).padStart(4,'0'));
 /** The room from its parts, wherever they came from. stand(team, board, sent) → that team's money and spots, or null when there is none to show. */
 function assemble({event,records,team,now,holds,mine,touched=new Set(),past=new Set(),stand,salaryOf=()=>null,extra=()=>[]}){
@@ -61,11 +61,21 @@ export function auctionFrom({board,own=null,team,now,who,holds=[],ahead=[],newer
  for(const x of ahead)if((x.kind==='bid'||x.kind==='nominate')&&!early.has(x.target)){const p=room.board.byPlayer.get(x.target);if(noRow(p)||p.wonAt===null&&p.leader!==team)early.set(x.target,{kind:x.kind,status:sure?'Outbid':null});}
  return {...room,early,status:p=>p.wonAt!==null?onBoard(p):early.get(p.playerId)?.status??(lost(p)?'Outbid':onBoard(p)),practiced:{players:new Set(),teams:new Set()}};
 }
+/**
+ * Why a team can't raise its maximum on someone it already leads, or null. The room server checks a raise like any bid: a team that would be past the most players,
+ * or out of spots for a legal lineup, if it won everyone it leads can't put more money on one of them. The same two codes as the server's, from the same rules.
+ */
+function noRaise(stand,rules){
+ const size=couldHave(stand,true),left=rules.rosterMost-size,needs=lineupNeeds(LEADS_COUNT_TOWARD_LIMIT?stand.countsIfWon:stand.counts);
+ if(left<0)return {code:'roster_full',why:'You can’t raise now. If you win everyone you lead, you’d have '+size+' players, and the most is '+rules.rosterMost+'.'};
+ return needs.total>left?{code:'spots_needed',why:'You can’t raise now. If you win everyone you lead, you’d run out of spots for '+needsText(needs.needs).join(' and ')+'.'}:null;
+}
 /** The most this team can bid on this player. The expired rookie auction has no cap ceiling, roster limit or money kept back, so there is no figure for it. */
 export function mostOn(room,player,who){
  if(room.event.id==='era'||!room.me)return null;if(!room.me.stand)return {known:false,code:'unknown',why:'Your room can’t be confirmed right now.',warn:null};
- const held=room.mine.get(player),p=room.board.byPlayer.get(player),leads=!!p&&p.wonAt===null&&room.status(p)==='Leading';
- return mostFor(room.me.stand,{pos:who.get(player)?.pos??null,leads,current:leads?held?.leading?held.max:p.price:0});
+ const held=room.mine.get(player),p=room.board.byPlayer.get(player),leads=!!p&&p.wonAt===null&&room.status(p)==='Leading',most=mostFor(room.me.stand,{pos:who.get(player)?.pos??null,leads,current:leads?held?.leading?held.max:p.price:0});
+ const no=leads&&most.known&&!most.code?noRaise(room.me.stand,room.rules):null;
+ return no?{...most,...no,most:0,keep:null,reserve:null,warn:null}:most;
 }
 const K=n=>n%1000===0;
 /** Why this bid can't be made, or null. amount is the team's own maximum. */

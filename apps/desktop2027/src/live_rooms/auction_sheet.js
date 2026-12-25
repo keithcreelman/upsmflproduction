@@ -12,16 +12,20 @@ import {finalStep,practiceTag} from './room_kit.js';
 import {MaximumLines,HOLD_RULE,SectionHead,AtMost,ERA_WIN,mostBasis} from './auction_parts.js';
 import {shortSpan,opensFor} from './auction_facts.js';
 const fname=id=>franchiseById(id).name,row=(k,v,note)=>h('div',null,h('dt',null,k,note?h('small',null,note):null),h('dd',null,v));
-const MARK={ok:['✓','Passed'],no:['✕','Not allowed'],open:['!','Not verified'],info:['i','For your information']};
+/** ask: only the commissioner can say. It is its own state, never a pass and never a plain no. */
+const MARK={ask:['?','Ask the commissioner first'],ok:['✓','Passed'],no:['✕','Not allowed'],open:['!','Not verified'],info:['i','For your information']};
 const check=([state,title,note])=>h('li',{class:'is-'+state},h('span',{class:'ar-check-mark','aria-hidden':'true'},MARK[state][0]),h('span',null,h('span',{class:'sr-only'},MARK[state][1]+': '),h('b',null,title),note?h('small',null,note):null));
+/** The reasons that are about players, not money. */
+const ROSTER=['roster_full','over_if_all_won','spots_needed'];
 /** Every check, for the amount in the box now. A check this copy can't make says so; it never counts as passed. */
 export function checksFor(c,id,amount,{nominate=false,why=null}={}){
  const m=c.model,p=m.board.byPlayer.get(id),step=moneyExact(c.rules.increment),bidding=nominate?[m.window.phase==='open'||m.window.phase==='final'?'ok':'no','Nominations are open; whole steps of '+step]:[p?.state==='open'?'ok':'no','Bidding is open; whole steps of '+step,'MFL runs the clock and has the last word on when it closes.'];
  if(!c.faa){const more=amount-(m.status(p??{bidders:new Set()})==='Leading'?p.price:0);return [['ok','In the confirmed pool of expired rookies'],bidding,['info','No cap ceiling, roster limit or reserve applies in this auction','For planning: your bids here would come to at least '+moneyExact(m.me.leadingFor+Math.max(0,more))+'. A shortfall later never blocks a bid now.']];}
  const cut=cutBlock(c.data,c.team,id),most=c.most(id),known=most?.known&&c.known(),s=m.me.stand,leads=p&&p.wonAt===null&&m.status(p)==='Leading',after=s?s.withLeads+(leads?0:1):null;
- return [cut.ok?['ok','Eligible: you didn’t release him this offseason while he was under contract']:[cut.code==='own_cut'?'no':'open','Eligibility',cut.why],
-  !known?['open','Affordability: Not verified',most?.why??'A figure is missing.']:most.code?['no','Affordability',most.why]:amount>most.most?['no','Affordability','That’s more than your maximum of '+moneyExact(most.most)+' for him.']:c.live?['info','Within the maximum this board shows','The server checks the bid against MFL when you submit. Only that check counts.']:['open','Affordability: Not verified','The amount is within this estimate, but the '+c.season+' record can’t prove what you could afford. In a live auction the server’s own check decides.'],
-  after===null?['open','Roster limit: Not verified']:[after>c.rules.rosterMost&&!leads?'no':'ok','Roster: '+after+' of '+c.rules.rosterMost+' if you win him and everyone you lead',c.rules.rosterLeast+' when the auction closes.'],bidding];
+ const full=ROSTER.includes(most?.code),count=after===null?null:'Roster: '+after+' of '+c.rules.rosterMost+' if you win him and everyone you lead';
+ return [cut.ok?['ok','Eligible: you didn’t release him this offseason while he was under contract']:cut.code==='own_cut'?['no','Not eligible: you released him',cut.why]:['ask','Ask the commissioner first',cut.why],
+  !known?['open','Affordability: Not verified',most?.why??'A figure is missing.']:full?['open','Affordability: not worked out','The roster check comes first.']:most.code?['no','Affordability',most.why]:amount>most.most?['no','Affordability','That’s more than your maximum of '+moneyExact(most.most)+' for him.']:c.live?['info','Within the maximum this board shows','The server checks the bid against MFL when you submit. Only that check counts.']:['open','Affordability: Not verified','The amount is within this estimate, but the '+c.season+' record can’t prove what you could afford. In a live auction the server’s own check decides.'],
+  after===null?['open','Roster limit: Not verified']:full?['no',count,most.why]:['ok',count,c.rules.rosterLeast+' when the auction closes.'],bidding];
 }
 /**
  * c: the room (auction_room.js). nominate: his first bid opens at the opening price. held: this team's own maximum on him now.
@@ -52,7 +56,7 @@ export function openBidPanel(c,{id,least,held=null,leads=false,nominate=false,op
  const tell=()=>{
   if(closed||step.busy||!go.isConnected)return;amount=Number(input.value);const no=why(),bad=!!no,typed=input.value!=='';
   error.textContent=bad?c.say(no):'';if(bad)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');go.disabled=bad;go.textContent=bad?'Submit '+(practice?'practice ':'')+verb:label();
-  figure.textContent=typed&&Number.isFinite(amount)?moneyExact(amount):'';checks.replaceChildren(...checksFor(c,id,amount,{nominate}).map(check));exact.replaceChildren(...(bad?[h('li',null,'Nothing can be submitted until the amount is allowed.')]:lines().map(t=>h('li',null,t))));
+  figure.textContent=typed&&Number.isFinite(amount)?moneyExact(amount):'';checks.replaceChildren(...checksFor(c,id,amount,{nominate}).map(check));exact.replaceChildren(...(bad?[h('li',null,'Nothing can be submitted yet. The reason is under your maximum.')]:lines().map(t=>h('li',null,t))));
  };
  const close=step.close;step.close=reason=>{closed=true;close(reason);onClose?.();};
  input.addEventListener('input',tell);tell();input.focus();input.select();
