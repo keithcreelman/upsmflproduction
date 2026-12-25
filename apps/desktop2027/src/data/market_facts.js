@@ -21,7 +21,7 @@ export function usageOf(book, index) {
   const each = (box, p) => { const b = box?.byId.get(p.id), n = b ? opportunities(p.pos, b.totals) : null; return n === null ? null : { games: b.games, value: n / b.games }; };
   const read = (p) => {
     const now = each(late, p), before = each(early, p), t = late?.byId.get(p.id)?.totals;
-    return { now: now?.value ?? null, games: now?.games ?? 0, change: now && before && before.games >= EARLIER_GAMES ? now.value - before.value : null, share: typeof t?.targets === 'number' && t.team_targets > 0 ? t.targets / t.team_targets : null };
+    return { now: now?.value ?? null, games: now?.games ?? null, change: now && before && before.games >= EARLIER_GAMES ? now.value - before.value : null, share: typeof t?.targets === 'number' && t.team_targets > 0 ? t.targets / t.team_targets : null };
   };
   return Object.assign(read, { from, to });
 }

@@ -28,7 +28,7 @@ test('usage: the last four weeks a game against the weeks before, with his part 
   assert.deepEqual(use({ id: '1', pos: 'RB' }), { now: 12, games: 2, change: 8, share: 8 / 64 }, '24 in two games, up from 4 a game');
   assert.deepEqual(use({ id: '2', pos: 'RB' }), { now: 9, games: 1, change: null, share: null }, 'one earlier game says too little, and no team targets is no share');
   assert.equal(use({ id: '3', pos: 'DL' }).now, null, 'a defender’s use needs snap counts, which aren’t here');
-  assert.deepEqual(use({ id: '4', pos: 'RB' }), { now: null, games: 0, change: null, share: null }, 'no box score is unknown, not 0');
+  assert.deepEqual(use({ id: '4', pos: 'RB' }), { now: null, games: null, change: null, share: null }, 'no box score is unknown, not 0');
   assert.equal(usageOf(null, index), null); assert.equal(usageOf({ ...book([]), season: 2025 }, index), null);
 });
 test('what his salary was when added: only when the move log says so', () => {
