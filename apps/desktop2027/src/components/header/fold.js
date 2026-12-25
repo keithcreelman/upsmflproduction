@@ -30,7 +30,8 @@ export function foldHeader(h) {
       const mid = (e) => e.offsetTop + e.offsetHeight / 2;
       const r1 = kids.filter((e) => brk.compareDocumentPosition(e) & 2), r2 = kids.filter((e) => brk.compareDocumentPosition(e) & 4);
       const spread = (a) => (a.length ? Math.max(...a.map(mid)) - Math.min(...a.map(mid)) : 0);
-      return spread(r1) > h.querySelector('.ush-nav a').offsetHeight / 2 || spread(r2) > h.querySelector('.ush-nav a').offsetHeight / 2;
+      const half = (h.querySelector('.ush-nav a') ?? h.querySelector('.ush-search')).offsetHeight / 2;   // signed out there are no destinations
+      return spread(r1) > half || spread(r2) > half;
     };
     ap = ['two'].concat(apply(FOLD_STEPS, o2));
     // WCAG 1.4.10 (200% zoom): if row 1 still cannot hold the destinations and their markers, the destinations wrap instead of overflowing.

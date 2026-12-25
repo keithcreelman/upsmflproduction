@@ -10,6 +10,7 @@
 //   franchise: { id, name }           the franchise being viewed (simulated in F0)
 //   alerts: { state: 'pending'|'unchecked'|'none'|'count', n, show, label }       from headerCount()
 //   commissioner: null | { n }        Only explicit simulated rehearsal passes {n, simulated:true}; no verified commissioner session exists
+//   out: null | { checking }          nobody is signed in: the mark, Search, the utilities and Sign in, with destinations only when they are passed
 //   handlers: { onSearch, onAlerts, onMore, onAccount, onCommissioner }  receive the clicked button as the opener
 // States: signed-in view (simulated), alerts pending / count / unchecked / none, folded (any step), two-row, zoom-wrap.
 import { h } from '../../lib/dom.js';
@@ -20,19 +21,25 @@ import { foldHeader } from './fold.js';
 
 export const routeOf = (name) => name.toLowerCase().replace(/\s+/g, '-');
 
-export function Header({ destinations, current, markers = {}, utilities = [], franchise, alerts, commissioner = null, handlers = {}, query = '', moreOpen = false, alertsOpen = false, acctOpen = false }) {
+export function Header({ destinations, current, markers = {}, utilities = [], franchise, alerts, commissioner = null, handlers = {}, query = '', moreOpen = false, alertsOpen = false, acctOpen = false, out = null }) {
   const nav = destinations.map((d) => {
     const ms = markers[d] || [];
     return h('a', { href: `#/${routeOf(d)}`, 'aria-current': d === current ? 'page' : null, 'aria-label': ms.length ? destinationLabel(d, ms) : null, dataset: { key: 'd:' + d } }, d, ms.map((k) => Marker({ kind: k })));
   });
   const hdr = h('header', { class: 'ush', 'data-fold': '1', 'data-two': '1' },
     h('a', { class: 'ush-mark', href: '#/home', 'aria-label': 'UPS, Home', dataset: { key: 'mark' } }, 'UPS'),
-    h('nav', { class: 'ush-nav', 'aria-label': 'Primary' }, nav),
+    destinations.length ? h('nav', { class: 'ush-nav', 'aria-label': 'Primary' }, nav) : null,
     h('span', { class: 'ush-brk', 'aria-hidden': 'true' }), h('span', { class: 'ush-sp' }));
   const search = query
     ? h('button', { type: 'button', class: 'ush-search is-query', 'aria-label': `Search: ${query}, esc to clear`, dataset: { key: 'search' }, on: { click: (e) => handlers.onSearch && handlers.onSearch(e.currentTarget) } }, h('b', null, query), h('kbd', null, ' esc'))
-    : h('button', { type: 'button', class: 'ush-search', 'aria-label': 'Search', dataset: { key: 'search' }, on: { click: (e) => handlers.onSearch && handlers.onSearch(e.currentTarget) } }, icon('search'), h('span', { class: 'ush-st' }, ' Search'), h('kbd', null, '/'));
+    : h('button', { type: 'button', class: 'ush-search', 'aria-label': out && !destinations.length ? 'Search players, teams, rules' : 'Search', dataset: { key: 'search' }, on: { click: (e) => handlers.onSearch && handlers.onSearch(e.currentTarget) } }, icon('search'), h('span', { class: 'ush-st' }, out && !destinations.length ? ' Search players, teams, rules' : ' Search'), h('kbd', null, '/'));
   hdr.append(search);
+  if (out) {   // signed out (board f08): no Alerts, no account and no commissioner, only the way in
+    utilities.forEach((u) => hdr.append(h('a', { class: `ush-u ${u.fold}`, href: `#/${u.id}`, dataset: { key: 'u:' + u.id } }, u.label)));
+    hdr.append(h('button', { type: 'button', class: `ush-more${moreOpen ? ' is-on' : ''}`, 'aria-expanded': String(moreOpen), dataset: { key: 'more' }, on: { click: (e) => handlers.onMore && handlers.onMore(e.currentTarget) } }, 'More ', icon('chevron-down')));
+    hdr.append(h('button', { type: 'button', class: 'ush-signin', dataset: { key: 'signin' }, on: { click: (e) => handlers.onSignIn && handlers.onSignIn(e.currentTarget) } }, out.checking ? 'Checking…' : 'Sign in'));
+    return hdr;
+  }
   const a = alerts || { state: 'pending', n: 0, label: 'Alerts, checking' };
   let cnt = null;
   if (a.state === 'pending') cnt = h('span', { class: 'ush-cnt is-pending', 'aria-hidden': 'true' }, ' …');

@@ -37,10 +37,10 @@ export function myStarters(snapshot,id,week){
  return null;
 }
 const STATE={playing:'Playing',over:'Clock at 0:00',final:'Final',bye:'Bye'};
-export function MyPlayers(snapshot,id,week){
+export function MyPlayers(snapshot,id,week,{own=true}={}){
  const mine=myStarters(snapshot,id,week),index=playerIndex(snapshot);if(!mine||!index)return null;
  const known=mine.rows.filter(p=>p.points!==null).sort((a,b)=>b.points-a.points),blank=mine.rows.filter(p=>p.points===null);
- return h('section',{class:'hsub','aria-labelledby':'home-players-h'},h('div',{class:'hsec-h'},h('h3',{id:'home-players-h'},(mine.live?'My starters so far':'My starters')+' · Week '+mine.week),h('a',{class:'ulink',href:'#/game-day/lineup'},'Lineup ',icon('arrow-right'))),
+ return h('section',{class:'hsub','aria-labelledby':'home-players-h'},h('div',{class:'hsec-h'},h('h3',{id:'home-players-h'},(own?mine.live?'My starters so far':'My starters':mine.live?'Starters so far':'Starters')+' · Week '+mine.week),h('a',{class:'ulink',href:'#/game-day/lineup'},'Lineup ',icon('arrow-right'))),
   h('ol',{class:'h-players'},known.map(p=>{const who=index.byId.get(p.id);return h('li',null,h('button',{type:'button',class:'btnlink hplayer',on:{click:e=>openPlayerProfile(p.id,e.currentTarget)}},who?playerName(who):'MFL player '+p.id),h('small',{class:'muted'},[who?.pos,mine.live?STATE[p.state]??'Not started':null].filter(Boolean).join(' · ')),h('b',{class:'num'},p.points.toFixed(1)));})),
   blank.length?h('p',{class:'muted cap'},plural(blank.length,'starter')+(mine.live?' with no score yet.':' with no score on record.')):null);
 }
@@ -51,9 +51,9 @@ export function mentions(snapshot,id,all){
  for(const name of names)for(const hit of searchIssues([issue],name,all))if(hit.section){const f=found.get(hit.section)??{issue,section:hit.section,names:[]};f.names.push(name);found.set(hit.section,f);}
  return [...found.values()].sort((a,b)=>b.names.length-a.names.length);
 }
-export function Mentions(snapshot,id){
+export function Mentions(snapshot,id,{own=true}={}){
  const list=mentions(snapshot,id).slice(0,3);if(!list.length)return null;
- return h('section',{class:'hsub'},h('div',{class:'hsec-h'},h('h3',null,'My team in UPS Center'),h('a',{class:'ulink',href:'#/ups-center/search'},'Search issues ',icon('arrow-right'))),h('ul',{class:'ulist'},list.map(m=>h('li',null,h('span',null,hasArticle(m.issue)?h('a',{class:'ulink',href:issueHref(m.issue)},m.section):h('b',null,m.section),h('small',null,'Week '+m.issue.week+' · '+m.names.slice(0,4).join(', ')+(m.names.length>4?' and '+(m.names.length-4)+' more':'')))))));
+ return h('section',{class:'hsub'},h('div',{class:'hsec-h'},h('h3',null,own?'My team in UPS Center':'This team in UPS Center'),h('a',{class:'ulink',href:'#/ups-center/search'},'Search issues ',icon('arrow-right'))),h('ul',{class:'ulist'},list.map(m=>h('li',null,h('span',null,hasArticle(m.issue)?h('a',{class:'ulink',href:issueHref(m.issue)},m.section):h('b',null,m.section),h('small',null,'Week '+m.issue.week+' · '+m.names.slice(0,4).join(', ')+(m.names.length>4?' and '+(m.names.length-4)+' more':'')))))));
 }
 /** What the lead rule asks (home_order.js). Issues carry a day, not an hour, so "under 48 hours" is the day it came out or the day after. NFL games run Thursday
  *  to Monday; on those days of an open week, or while any starter is playing, a game counts as on, so an issue can only lead when nothing is being played. */
@@ -81,9 +81,9 @@ export function depthPlaces(answer,ids){
 }
 /** The same list, with the depth charts asked for once on the connected site and put in place when they arrive. Home is drawn often: a read that just failed isn't asked for again on its own. */
 const ASK_AGAIN_MS=5*60000;let failedAt=null;
-export function DepthNow(snapshot,id){
+export function DepthNow(snapshot,id,{own=true}={}){
  const justFailed=()=>failedAt!==null&&Date.now()-failedAt<ASK_AGAIN_MS;
- const seen=heldRead('nflDepthAll',{}),had=seen?.data??null,draw=o=>Stories(snapshot,id,{...o,retry:()=>ask(true)});let box=draw({depth:had,depthState:had?seen.state:!connected()?'off':justFailed()?'failed':'loading'});
+ const seen=heldRead('nflDepthAll',{}),had=seen?.data??null,draw=o=>Stories(snapshot,id,{...o,own,retry:()=>ask(true)});let box=draw({depth:had,depthState:had?seen.state:!connected()?'off':justFailed()?'failed':'loading'});
  const swap=o=>{if(!box.isConnected)return;const again=box.contains(document.activeElement),next=draw(o);box.replaceWith(next);box=next;if(again)next.querySelector('#h-depth-again')?.focus();};
  // a read that fails says so, with a way to try again. It is never "not connected", and never nobody
  const ask=async force=>{if(force)swap({depthState:'loading'});let r=null;try{r=await liveRead('nflDepthAll',{},force?{force:true}:undefined);}catch{r=null;}failedAt=r?.data||r?.state==='signed_out'?null:Date.now();swap(r?.data?{depth:r.data,depthState:r.state}:{depthState:'failed'});};
@@ -91,13 +91,13 @@ export function DepthNow(snapshot,id){
  return box;
 }
 const depthTime=(d,state)=>h('small',null,' ESPN, '+(d.at?'as of '+dateTimeLabel(d.at):'time not known')+(state==='stale'?'. They couldn’t be read again':'')+'.');
-export function Stories(snapshot,id,{news=null,depth=null,depthState='off',retry=null}={}){
+export function Stories(snapshot,id,{news=null,depth=null,depthState='off',retry=null,own=true}={}){
  const index=playerIndex(snapshot);if(!index)return null;
  const mine=index.players.filter(p=>p.franchiseId===id),ids=mine.map(p=>p.id),list=storiesAbout(news,ids),places=depthPlaces(depth,ids),named=x=>playerName(index.byId.get(x));
  return h('div',{class:'h-stories'},list===null?h('p',{class:'muted cap'},h('span',{class:'state not-verified'},'Not connected'),' News stories don’t reach this site yet.')
    :list.length?h('ul',{class:'ulist'},list.slice(0,5).map(s=>h('li',null,h('span',null,s.href?outside({href:s.href},s.headline):h('b',null,s.headline),h('small',null,s.players.map(named).join(', ')+' · ESPN')))))
-   :h('p',null,'No recent story names one of your players.'),
+   :h('p',null,own?'No recent story names one of your players.':'No recent story names a player on this team.'),
   places===null?depthState==='loading'?h('p',{class:'muted cap'},'Reading the depth charts…'):depthState==='failed'||depth?h('p',{class:'cap'},'Depth charts couldn’t be read. ',retry?h('button',{type:'button',class:'ubtn sm',id:'h-depth-again',on:{click:retry}},'Try again'):null)
     :h('p',{class:'muted cap'},h('span',{class:'state not-verified'},'Not connected'),' Depth charts don’t reach this site yet.')
-   :places.size?h('p',{class:'cap'},h('b',null,'Behind others on the depth chart: '),[...places].filter(([,p])=>p.place>1).map(([x,p])=>named(x)+' ('+p.slot+' '+p.place+')').join(', ')||'nobody',depthTime(depth,depthState)):h('p',{class:'muted cap'},'The depth charts list none of your players.',depthTime(depth,depthState)));
+   :places.size?h('p',{class:'cap'},h('b',null,'Behind others on the depth chart: '),[...places].filter(([,p])=>p.place>1).map(([x,p])=>named(x)+' ('+p.slot+' '+p.place+')').join(', ')||'nobody',depthTime(depth,depthState)):h('p',{class:'muted cap'},own?'The depth charts list none of your players.':'The depth charts list nobody on this team.',depthTime(depth,depthState)));
 }

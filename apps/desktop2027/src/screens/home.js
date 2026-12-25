@@ -20,6 +20,7 @@ import { urgencyOf } from '../core/urgency.js';
 import { SIM_FRANCHISES, franchiseById } from '../data/sim_franchises.js';
 import { SCENARIOS, homeFixtures, simAt, SIM_NOW } from '../data/sim_scenarios.js';
 import { homeOrder, leadRuleHolds } from './home_order.js';
+import { SignedOutHome } from '../components/home/signed_out.js';
 import { Page, PageTitle } from './shared.js';
 import { LatestIssue, latestIssue } from '../components/standings/center_verified.js';
 import { isFinal } from '../components/league/season_model.js';
@@ -103,9 +104,9 @@ function leagueHome({ state, actions, franchise }, snapshot) {
   };
   const lead = leadFacts(snapshot, { week: facts.week, open: Boolean(facts.week) && !isFinal(snapshot, facts.week) }), first = leadRuleHolds(lead);
   const page = h('div', { class: 'pg home-page is-league' }, h('h1', { id: 'ups-h1', tabindex: '-1', class: 'sr-only' }, 'Home'), SeasonStrip(snapshot, facts, id),
-    h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}${first ? ' h-editorial-first' : ''}` }, HomeUpdates(snapshot, facts, id), h('div', { id: 'home-lead', class: 'h-lead' }, MyPath(snapshot, facts, id), MyPlayers(snapshot, id, facts.week)),
-      optional('center', TITLES.center, snapshot.center && latestIssue(snapshot.center) ? [Mentions(snapshot, id), LatestIssue(snapshot.center, { home: true, actions: h('div', { class: 'hreader-links' }, link('Earlier issues', 'ups-center/archive')) })] : [h('p', null, 'No issue is available.')]),
-      optional('snapshot', TITLES.snapshot, teamPanel(snapshot, facts, id)), optional('pulse', TITLES.pulse, PulseList(snapshot, facts, id))));
+    h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}${first ? ' h-editorial-first' : ''}` }, HomeUpdates(snapshot, facts, id), h('div', { id: 'home-lead', class: 'h-lead' }, MyPath(snapshot, facts, id), MyPlayers(snapshot, id, facts.week, { own: facts.mine })),
+      optional('center', TITLES.center, snapshot.center && latestIssue(snapshot.center) ? [Mentions(snapshot, id, { own: facts.mine }), LatestIssue(snapshot.center, { home: true, actions: h('div', { class: 'hreader-links' }, link('Earlier issues', 'ups-center/archive')) })] : [h('p', null, 'No issue is available.')]),
+      optional('snapshot', facts.mine ? TITLES.snapshot : 'This team', teamPanel(snapshot, facts, id)), optional('pulse', TITLES.pulse, PulseList(snapshot, facts, id))));
   const box = page.querySelector('.hsections'), at = { alerts: 'home-alerts', spotlight: 'home-lead', center: 'home-center', snapshot: 'home-snapshot', pulse: 'home-pulse' };
   box.append(...homeOrder({ lead, pinned: state.home.pinned }).map((k) => page.querySelector(`#${at[k]}`)));
   return page;
@@ -114,6 +115,8 @@ function leagueHome({ state, actions, franchise }, snapshot) {
 export const homeScreen = defineScreen({
   id: 'home', title: 'Home', destination: 'Home', tier: 'simulated',
   render(ctx) {
+    const { viewer } = ctx;
+    if (LOCAL_STANDINGS && viewer?.mode === 'out') return SignedOutHome(LOCAL_STANDINGS, { onSignIn: ctx.actions.signIn, onChoose: ctx.actions.pickFranchise, checking: viewer.checking, connected: ctx.actions.canSignIn() });
     if (LOCAL_STANDINGS) return leagueHome(ctx, LOCAL_STANDINGS);
     const { state, actions } = ctx;
     const fx = homeFixtures(state.franchiseId);

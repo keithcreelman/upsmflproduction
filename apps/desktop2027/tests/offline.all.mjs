@@ -35,6 +35,7 @@ import './auctions.check.mjs';
 import './league.check.mjs';
 
 import './utilities.check.mjs';
+import './viewer.check.mjs';
 
 import './standings_candidate.check.mjs';
 

@@ -16,7 +16,7 @@ async function visit(browser, { change = () => {}, signIn = true, theme = 'dark'
   const page = await browser.newPage({ viewport: { width, height: 900 } }), errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.setDefaultTimeout(6000); await page.clock.setSystemTime(L.now);
   await page.addInitScript((t) => localStorage.setItem('ups2.f0.prefs', JSON.stringify({ theme: t, pos: 'vibrant', density: 'comfortable', motion: 'system' })), theme);
   await page.goto(`${base}/${signIn ? `#MFL_USER_ID=${encodeURIComponent(SIGN_IN)}` : ''}`); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
-  await page.evaluate(() => { location.hash = '#/home'; }); await page.locator('#home-alerts').waitFor();
+  await page.evaluate(() => { location.hash = '#/home'; }); await page.locator(signIn ? '#home-alerts' : '#home-week').waitFor();
   return { L, page, home: () => page.locator('#home-alerts').innerText(), button: page.locator('[data-key="alerts"]'), end: async () => { assert.deepEqual(errors, []); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll'); await page.close(); } };
 }
 const own = (L) => L.teams[ME].filter((p) => p.status === 'ROSTER').map((p) => p.id);
@@ -48,8 +48,9 @@ const cases = {
   'a lineup that can’t be read is said, never clear': async (b) => {
     const a = await visit(b, { change: (L) => { legal(L); L.starters = []; } }); assert.match(await a.home(), /Couldn’t check: Week 16 lineup/); assert.doesNotMatch(await a.home(), /No actions required/); assert.match(await a.button.getAttribute('aria-label'), /1 check couldn’t run/); await a.end();
   },
-  'signed out: no count, nothing about the team’s obligations, and a word on why': async (b) => {
-    const a = await visit(b, { change: (L) => { legal(L); L.starters = L.starters.slice(0, 3); }, signIn: false }); assert.doesNotMatch(await a.home(), /Action required|empty lineup|No actions/); assert.match(await a.home(), /Sign in to see lineup, roster and deadline alerts/); assert.equal(await a.button.getAttribute('aria-label'), 'Alerts'); await a.end();
+  // the approved signed-out Home (board f08) has no Alerts at all: neither the header's button nor the section
+  'signed out: no Alerts anywhere, nothing about the team’s obligations, and a word on why': async (b) => {
+    const a = await visit(b, { change: (L) => { legal(L); L.starters = L.starters.slice(0, 3); }, signIn: false }), text = await a.page.locator('#ups-main').innerText(); assert.doesNotMatch(text, /Action required|empty lineup|No actions/); assert.match(text, /Never shown signed out: Alerts/); assert.match(text, /Sign in to see your team/); assert.equal(await a.button.count(), 0); assert.equal(await a.page.locator('#home-alerts').count(), 0); await a.end();
   },
 };
 test('Alerts on Home and in the header', { skip: !tools, concurrency: 4 }, async (t) => {

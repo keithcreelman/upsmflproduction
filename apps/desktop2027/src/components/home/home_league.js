@@ -25,6 +25,8 @@ const name=id=>franchiseById(id)?.name??'Not available';
 const team=(id,slot)=>FranchiseCell({franchise:franchiseById(id),slot});
 const points=v=>v==null?null:v.toFixed(1);
 const RESULT={W:'Won',L:'Lost',T:'Tied'};
+/** Whether this team is the signed-in reader's own. Only then does Home say "my" and "your". */
+export const isMine=id=>session().signedIn&&session().fid===id;
 
 /** Everything Home says about one franchise. A missing source gives null, never 0 or "none". */
 export function homeFacts(snapshot,id){
@@ -38,7 +40,7 @@ export function homeFacts(snapshot,id){
  const hurt=snapshot.injuries&&mine?mine.filter(p=>p.injury):null;
  const contracts=snapshot.contracts?.rows.filter(r=>r.franchiseId===id)??null;
  const game=path?.games.find(g=>g.week===week)??null;
- return {week,row,seed:seasonRows(snapshot).find(r=>r.franchiseId===id)?.seed??null,path,game,
+ return {week,row,mine:isMine(id),seed:seasonRows(snapshot).find(r=>r.franchiseId===id)?.seed??null,path,game,
   games:allGames(snapshot).filter(g=>g.week===week&&has(g,id)),
   starterWeek:now||waiting?week:last?.week??null,noLineup:waiting,hurtStarters:hurt&&starters?hurt.filter(p=>starters.has(p.id)):null,hurt,
   active:mine?mine.filter(p=>p.rosterStatus==='ROSTER').length:null,
@@ -71,7 +73,7 @@ export const alertsFor=(snapshot,id)=>session().signedIn&&session().fid===id?lea
 const action=([label,route],first)=>h('a',{class:'ubtn'+(first?' pri':''),href:'#/'+route},label);
 export function AlertList(snapshot,facts,id){
  const view=alertsFor(snapshot,id),day=n=>n===0?'today':n===1?'tomorrow':'in '+n+' days';
- if(!view)return h('div',{class:'halerts'},h('h3',{class:'hlabel'},'Updates'),UpdateCard(snapshot,facts),h('p',{class:'muted cap'},alertsNote()));
+ if(!view)return h('div',{class:'halerts'},h('h3',{class:'hlabel'},'Updates'),UpdateCard(snapshot,facts),h('p',{class:'muted cap'},session().signedIn?'What '+name(id)+' has to do is private to its owner, so it isn’t shown here. Your own alerts are in the header.':alertsNote()));
  return h('div',{class:'halerts'},h('h3',{class:'hlabel'},'Action required'),
   ...view.required.map(a=>h('div',{class:'hupdate is-required'},h('div',null,h('div',{class:'hupdate-h'},h('span',{class:'htag is-required'},'Action required'),h('b',null,a.title)),h('p',{class:'muted cap'},a.text)),action(a.link,true))),
   ...view.failed.map(c=>h('div',{class:'hupdate halert-failed'},h('p',null,h('strong',null,'Couldn’t check: '+c.name+'.'),' '+c.text),c.link?action(c.link):null)),
@@ -85,9 +87,9 @@ export function UpdateCard(snapshot,facts){
  const hurt=facts.hurtStarters;
  return hurt?.length?h('div',{class:'hupdate'},h('div',null,h('div',{class:'hupdate-h'},h('span',{class:'htag'},'Injury update'),h('b',null,plural(hurt.length,'Week '+facts.starterWeek+' starter')+' on the injury list')),
     h('p',{class:'muted cap'},comma(hurt.map(p=>h('span',null,playerLink(p),' ('+listingText(p.injury.status)+')')))),
-    h('p',{class:'muted cap'},'MFL injury list, '+snapshotDateLabel(snapshot.injuries.snapshotDate))),h('a',{class:'ubtn pri',href:'#/game-day/lineup'},'Review lineup'))
-  :hurt===null&&facts.noLineup&&facts.hurt?h('p',null,'Your Week '+facts.starterWeek+' lineup isn’t set on MFL or couldn’t be read, so starters can’t be checked. '+plural(facts.hurt.length,'player')+' on your team '+(facts.hurt.length===1?'is':'are')+' on MFL’s injury list from '+snapshotDateLabel(snapshot.injuries.snapshotDate)+'.')
-  :hurt?h('p',null,'None of your Week '+facts.starterWeek+' starters are on MFL’s injury list from '+snapshotDateLabel(snapshot.injuries.snapshotDate)+'.'):h('p',null,'The injury list isn’t available.');
+    h('p',{class:'muted cap'},'MFL injury list, '+snapshotDateLabel(snapshot.injuries.snapshotDate))),h('a',{class:'ubtn'+(facts.mine?' pri':''),href:'#/game-day/lineup'},facts.mine?'Review lineup':'See lineup'))
+  :hurt===null&&facts.noLineup&&facts.hurt?h('p',null,(facts.mine?'Your':'This team’s')+' Week '+facts.starterWeek+' lineup isn’t set on MFL or couldn’t be read, so starters can’t be checked. '+plural(facts.hurt.length,'player')+' on '+(facts.mine?'your':'this')+' team '+(facts.hurt.length===1?'is':'are')+' on MFL’s injury list from '+snapshotDateLabel(snapshot.injuries.snapshotDate)+'.')
+  :hurt?h('p',null,'None of '+(facts.mine?'your':'this team’s')+' Week '+facts.starterWeek+' starters are on MFL’s injury list from '+snapshotDateLabel(snapshot.injuries.snapshotDate)+'.'):h('p',null,'The injury list isn’t available.');
 }
 /** Says plainly which alerts exist. Injury updates need no sign-in; the others are private to the team. */
 export const alertsNote=()=>session().signedIn?'Your bids and trade offers show on Home. They don’t raise an alert yet.':'Sign in to see lineup, roster and deadline alerts for your team.';
@@ -101,7 +103,7 @@ const box=(g,id,label,now,snapshot)=>h('div',{class:'hpath-game'+(now?' is-now':
 /** My path: games played, this week's game, and what a win or a loss leads to. */
 export function MyPath(snapshot,facts,id){
  const {path,week}=facts,soFar=(g,x)=>pointsOf(g,x)??(resultOf(g,x)?null:liveTeam(snapshot,week,x)?.points??null);
- if(!path)return h('section',{class:'hsec',id:'spotlight','aria-labelledby':'spotlight-h'},h('h2',{id:'spotlight-h'},'My matchups · Week '+week),
+ if(!path)return h('section',{class:'hsec',id:'spotlight','aria-labelledby':'spotlight-h'},h('h2',{id:'spotlight-h'},(facts.mine?'My matchups':'Matchups')+' · Week '+week),
   h('div',{class:'hpath'},facts.games.map(g=>h('div',{class:'hpath-game is-now'},h('div',{class:'hpath-h'},resultOf(g,id)?RESULT[resultOf(g,id)]:'Week '+week),h('ul',null,[id,otherTeam(g,id)].map(x=>h('li',{class:x===id?'is-mine':''},team(x),soFar(g,x)===null?null:h('span',{class:'num hscore'},points(soFar(g,x)))))))),
    facts.games.some(g=>!resultOf(g,id)&&[id,otherTeam(g,id)].some(x=>liveTeam(snapshot,week,x)?.started))?h('p',{class:'muted cap'},'Live · as of '+timeLabel(snapshot.liveWeek.readAt)):null),link('Open Game Day','game-day'));
  const all=bracketGames(path.side),find=x=>all.find(g=>g.id===x),done=path.games.filter(g=>g.week<week&&g.status==='final'),now=facts.game;
@@ -109,18 +111,18 @@ export function MyPath(snapshot,facts,id){
  const decided=now&&now.status!=='final'?picksDecided(path.side,now):null,out=!now&&!path.games.some(g=>g.week>=week);
  const arrow=()=>h('span',{class:'hpath-to','aria-hidden':'true'},icon('arrow-right')),parts=[];
  for(const g of done)parts.push(box(g,id,'Week '+g.week+' · '+g.title.replace(/^Game \d$/,weekName(snapshot,g.week).split(' and ')[0].replace('Semifinals','Semifinal')),false),arrow());
- if(now)parts.push(box(now,id,'Week '+now.week+' · your game',true,snapshot));
- if(after?.win)parts.push(arrow(),h('div',{class:'hpath-game is-open'},h('div',{class:'hpath-h'},'Week '+(week+1)+' · if you win'),h('b',null,after.win.title)));
- if(!parts.length)parts.push(h('p',null,'Your first playoff game is in Week '+(path.games[0]?.week??week)+'.'));
+ if(now)parts.push(box(now,id,'Week '+now.week+(facts.mine?' · your game':' · this week'),true,snapshot));
+ if(after?.win)parts.push(arrow(),h('div',{class:'hpath-game is-open'},h('div',{class:'hpath-h'},'Week '+(week+1)+(facts.mine?' · if you win':' · with a win')),h('b',null,after.win.title)));
+ if(!parts.length)parts.push(h('p',null,(facts.mine?'Your':'The')+' first playoff game is in Week '+(path.games[0]?.week??week)+'.'));
  if(out)parts.pop();
  const picks=p=>'winner '+p.winner+', loser '+p.loser;
- return h('section',{class:'hsec',id:'spotlight','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},'My path · '+path.side.name),link('Open brackets','game-day/playoffs')),
+ return h('section',{class:'hsec',id:'spotlight','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},(facts.mine?'My path':'Path')+' · '+path.side.name),link('Open brackets','game-day/playoffs')),
   h('div',{class:'hpath'},parts),
-  after?.lose?h('p',{class:'hstake'},h('b',null,'If you lose '),after.lose.title+' in Week '+after.lose.week+(picksDecided(path.side,after.lose)?' · first-round picks: '+picks(picksDecided(path.side,after.lose)):'')):null,
+  after?.lose?h('p',{class:'hstake'},h('b',null,facts.mine?'If you lose ':'With a loss '),after.lose.title+' in Week '+after.lose.week+(picksDecided(path.side,after.lose)?' · first-round picks: '+picks(picksDecided(path.side,after.lose)):'')):null,
   decided?h('p',{class:'hstake'},h('b',null,'At stake '),'First-round picks by league rule: '+picks(decided)+'.'):null,
-  out?h('p',{class:'hstake'},'Your season is finished.'):null,
-  facts.owned?.length?h('p',{class:'hstake is-pick'},h('b',null,'You own '+facts.owned.map(x=>name(x)+'’s').join(' and ')+' first-round pick'+(facts.owned.length>1?'s':'')+'.')):null,
-  facts.holder&&facts.holder!==id?h('p',{class:'hstake is-pick'},h('b',null,'Your own first-round pick belongs to '+name(facts.holder)+'.')):null);
+  out?h('p',{class:'hstake'},(facts.mine?'Your':'This')+' season is finished.'):null,
+  facts.owned?.length?h('p',{class:'hstake is-pick'},h('b',null,(facts.mine?'You own ':name(id)+' owns ')+facts.owned.map(x=>name(x)+'’s').join(' and ')+' first-round pick'+(facts.owned.length>1?'s':'')+'.')):null,
+  facts.holder&&facts.holder!==id?h('p',{class:'hstake is-pick'},h('b',null,(facts.mine?'Your own':'Their own')+' first-round pick belongs to '+name(facts.holder)+'.')):null);
 }
 
 const kv=rows=>h('dl',{class:'ukv'},rows.filter(Boolean).flatMap(([label,value])=>[h('dt',null,label),h('dd',null,value)]));
@@ -157,16 +159,16 @@ export function TeamPanel(snapshot,facts,id){
  const r=facts.row,own=facts.moves?.filter(x=>x.franchiseId===id||x.partnerId===id).slice(0,3).map(x=>seenBy(x,id))??null,news=facts.hurt?.slice(0,4)??null;
  return [kv([['Record',r?record(r.wins,r.losses,r.ties)+(facts.path?' · '+(facts.path.side.key==='championship'?'':facts.path.side.name+' ')+'seed '+facts.path.seed:''):'Not available'],['Cap '+snapshot.season,capText(facts.cap)],['Cap '+(snapshot.season+1),capText(facts.capNext)],
    ['Contracts',facts.expiring===null?'Not available':facts.expiring+' end after '+snapshot.season],['Active roster',facts.active===null?'Not available':ofLimit(facts.active,rosterLimit(snapshot))],bidsRow(id),offersRow(id)]),h('p',null,link('Open Front Office','front-office')),
-  h('section',{class:'hsub'},h('div',{class:'hsec-h'},h('h3',null,'My team news'),link('Players','players')),
+  h('section',{class:'hsub'},h('div',{class:'hsec-h'},h('h3',null,facts.mine?'My team news':'Team news'),link('Players','players')),
    news===null?h('p',null,'The injury list isn’t available.'):news.length?h('ul',{class:'ulist'},news.map(p=>h('li',null,h('span',null,h('b',null,playerLink(p)),' ',h('span',{class:'muted'},[p.pos,p.rosterStatus==='ROSTER'?null:p.rosterStatus==='TAXI_SQUAD'?'taxi squad':'injured reserve'].filter(Boolean).join(' · ')),
-     h('small',null,[p.injury.status,p.injury.detail].filter(Boolean).join(' · '))),outside({href:leaguePlayerNews(p.id)},h('span',null,'News',h('span',{class:'sr-only'},' about '+playerName(p))))))):h('p',null,'Nobody on your roster is on MFL’s injury list.'),
+     h('small',null,[p.injury.status,p.injury.detail].filter(Boolean).join(' · '))),outside({href:leaguePlayerNews(p.id)},h('span',null,'News',h('span',{class:'sr-only'},' about '+playerName(p))))))):h('p',null,'Nobody on '+(facts.mine?'your':'this')+' roster is on MFL’s injury list.'),
    facts.hurt?.length>4?h('p',{class:'muted cap'},plural(facts.hurt.length-4,'more player')+' on the injury list'):null,
-   DepthNow(snapshot,id),h('p',{class:'muted cap'},outside(MFL_PAGES.news,'All player news on MFL'))),
-  h('section',{class:'hsub'},h('div',{class:'hsec-h'},h('h3',null,'My latest moves'),link('All moves','league/transactions')),
+   DepthNow(snapshot,id,{own:facts.mine}),h('p',{class:'muted cap'},outside(MFL_PAGES.news,'All player news on MFL'))),
+  h('section',{class:'hsub'},h('div',{class:'hsec-h'},h('h3',null,facts.mine?'My latest moves':'Latest moves'),link('All moves','league/transactions')),
    own===null?h('p',null,'Moves aren’t available.'):own.length?h('ul',{class:'ulist'},own.map(x=>h('li',null,h('span',null,h('b',null,moveTitle(x)),h('small',null,moveLine(snapshot,x))),h('span',{class:'muted cap'},dateLabel(x.at*1000))))):h('p',null,'No moves this season.'))];
 }
 /** League pulse: the latest moves by anyone else. */
 export function PulseList(snapshot,facts,id){
- const rows=facts.moves?.filter(x=>x.franchiseId!==id&&x.partnerId!==id).slice(0,5)??null;
+ const rows=facts.moves?.filter(x=>!id||x.franchiseId!==id&&x.partnerId!==id).slice(0,5)??null;
  return [rows===null?h('p',null,'Moves aren’t available.'):h('ul',{class:'ulist'},rows.map(x=>h('li',null,h('span',null,h('span',{class:'hpulse'},team(x.franchiseId),h('span',null,moveTitle(x))),h('small',null,moveLine(snapshot,x))),h('span',{class:'muted cap'},dateLabel(x.at*1000))))),link('All league moves','league/transactions')];
 }

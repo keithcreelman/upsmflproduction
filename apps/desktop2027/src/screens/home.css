@@ -161,3 +161,37 @@
 .h-players .hplayer { min-height:var(--ups-space-8); }
 @media (width < 600px) { .h-players .hplayer { min-height:var(--ups-office-touch); } }
 .is-league .state { font-size:var(--ups-size-caption); }
+
+/* The approved UPS Center front page (HR1): masthead, short rule, kicker, headline, and a numbered list beside or under it. */
+.hmast { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ups-space-2) var(--ups-space-5); padding-bottom:var(--ups-space-3); margin-bottom:var(--ups-space-5); border-bottom:var(--ups-border-width-emphasis) double var(--ups-color-border-strong); }
+.home-page .hmast h2 { font-family:var(--ups-font-display); font-size:var(--ups-display-section); line-height:var(--ups-lh-heading); margin:0; }
+.hmast > .muted { font-size:var(--ups-size-small); }
+.hmast-r { margin-left:auto; display:flex; flex-wrap:wrap; gap:var(--ups-space-4); align-items:baseline; }
+.hfront { display:grid; gap:var(--ups-space-6); }
+.hkicker { margin:0; font-size:var(--ups-size-small); font-weight:var(--ups-weight-bold); }
+.home-page .hfront .hlead h3 { margin:var(--ups-space-2) 0; }
+.hmeta { margin:var(--ups-space-3) 0 0; display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-2) var(--ups-space-3); }
+.hcontents.is-numbered { list-style:none; padding:0; columns:2 24ch; }
+.hcontents.is-numbered li { display:grid; grid-template-columns:3ch minmax(0,1fr); gap:var(--ups-space-3); }
+.hno { color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); padding-top:var(--ups-space-1); }
+/* Signed out (board f08): the league's page, with records and dates in the tinted rail. */
+.hrail { background:var(--ups-color-surface-raised); padding:var(--ups-space-6); align-self:start; min-width:0; }
+.home-page .hsub.is-first { margin-top:0; padding-top:0; }
+.hout-in { display:inline-flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-2) var(--ups-space-4); font-weight:var(--ups-weight-regular); }
+.is-out .hcalendar { align-items:center; }
+.hnever { margin:var(--ups-space-6) 0 0; padding:var(--ups-space-3) var(--ups-space-4); border-left:var(--ups-border-width-rule) solid var(--ups-color-accent-interactive); }
+.hg-sides { display:grid; gap:var(--ups-space-5) var(--ups-space-7); }
+.hgames { list-style:none; margin:0; padding:0; display:grid; gap:var(--ups-space-2); }
+.hgame { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-2) var(--ups-space-4); padding:var(--ups-space-3) var(--ups-space-4); background:var(--ups-color-surface-raised); border-radius:var(--ups-radius-control); }
+.hg-side { display:inline-flex; align-items:center; gap:var(--ups-space-3); min-width:0; }
+.hg-side.is-won .fname { font-weight:var(--ups-weight-bold); }
+.home-page table.dt.h-records { width:100%; font-size:var(--ups-size-small); }
+@media (width >= 900px) {
+  .home-page.is-out .hsections:not(.h-pinned) { display:grid; grid-template-columns:minmax(0,1.75fr) minmax(0,1fr); grid-template-areas:"center rail" "week rail" "pulse rail"; align-items:start; }
+  .home-page.is-out .hsections:not(.h-pinned) #home-center { grid-area:center; }
+  .home-page.is-out .hsections:not(.h-pinned) #home-lead { grid-area:week; }
+  .home-page.is-out .hsections:not(.h-pinned) #home-pulse { grid-area:pulse; }
+  .home-page.is-out .hsections:not(.h-pinned) #home-snapshot { grid-area:rail; }
+  .hg-sides { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .hgames.is-wide { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
