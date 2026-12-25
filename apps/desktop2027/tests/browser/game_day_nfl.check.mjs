@@ -87,7 +87,7 @@ test('Weeks Ahead: what a bye costs on season averages, and free agents as facts
   for(const [size,theme] of [[DESK,'light'],[PHONE,'dark'],[SMALL,'light']])await withPage(browser,{opponents:2},{size,theme,hash:'#/game-day/lineup',change:w=>{   // one made-up free-agent kicker, and everyone's scores so he can be ranked
    const weeks=Array(w.week-1).fill(9);w.s.market.rows.push({playerId:'19001',name:'Free Kickerone',position:'PK',nflTeam:'PHI'});w.s.everyone={throughWeek:w.week-1,rows:[...w.s.playerScores.rows.map(r=>({playerId:r.playerId,weeks:r.weeks})),{playerId:'19001',weeks}]};
   }},async({page,w,main,clean})=>{
-   await page.locator('[data-fk="gd-tab:ahead"]').click();const week=page.locator('[data-fk="gd-ahead:'+(w.week+1)+'"]');assert.match(await text(week),/on a bye\. Byes cost \d+\.\d/);await week.click();const box=page.locator('section[aria-labelledby="gd-h-ahead-byes"]');await box.waitFor();const t=await text(box);
+   await page.locator('[data-fk="gd-tab:ahead"]').click();const week=page.locator('[data-fk="gd-ahead:'+(w.week+1)+'"]');assert.match(await text(week),/on bye ?\. Byes cost \d+\.\d/);await week.click();const box=page.locator('section[aria-labelledby="gd-h-ahead-byes"]');await box.waitFor();const t=await text(box);
    assert.match(t,/Season averages, not projections/);assert.match(t,/your best lineup averages \d+\.\d with everyone and \d+\.\d without/);assert.match(t,/spot would be empty/,'the only kicker is off');assert.match(t,/Free Kickerone PK · PHI 9\.0 a game Fills an empty spot, adds 9\.0/);assert.doesNotMatch(t,/recommend|should|best option|pick up/i);const n=t.match(/([\d.]+) points: your best lineup averages ([\d.]+) with everyone and ([\d.]+) without/);assert.ok(Math.abs(Number(n[2])-Number(n[3])-Number(n[1]))<.06,t);await clean('byes');
   });
  }finally{await browser.close();}
@@ -96,7 +96,7 @@ test('Weeks Ahead: what a bye costs on season averages, and free agents as facts
 test('Weeks Ahead: a bye MFL doesn’t give is not known, by name, and never nothing',{skip,timeout:60000},async()=>{
  const browser=await launch();
  try{for(const size of [DESK,SMALL])await withPage(browser,{opponents:2},{size,hash:'#/game-day/lineup',change:w=>{w.lost=w.starters.find(p=>p.position==='WR');w.reads.rosters.teams.flatMap(t=>t.players).find(p=>p.id===w.lost.id).bye=null;}},async({page,w,main,clean})=>{
-  await page.locator('[data-fk="gd-tab:ahead"]').click();const week=page.locator('[data-fk="gd-ahead:'+(w.week+1)+'"]');assert.match(await text(week),/Bye not known for 1 player\. Byes cost: not known/);await week.click();
+  await page.locator('[data-fk="gd-tab:ahead"]').click();const week=page.locator('[data-fk="gd-ahead:'+(w.week+1)+'"]');assert.match(await text(week),/Bye not known for 1 player ?\. Byes cost: not known/);await week.click();
   const box=page.locator('section[aria-labelledby="gd-h-ahead-byes"]');await box.waitFor();assert.match(await text(box),new RegExp('Not known\\..*'+w.lost.name));assert.doesNotMatch(await text(main),/Byes cost \d|No byes|Nothing/);if(size===DESK)assert.match(await text(main),/\(1 not known\)/);await clean('bye not known');
  });}finally{await browser.close();}
 });

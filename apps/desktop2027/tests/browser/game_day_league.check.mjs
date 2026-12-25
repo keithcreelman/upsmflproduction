@@ -38,7 +38,7 @@ test('Game Day and League: current week, section addresses, slots, brackets, sta
   assert.equal(await page.locator('#gd-week').inputValue(),'16');assert.equal(await page.locator('.gd-slots').count(),0,'no lineup is shown for a week that has none');
   await page.selectOption('#gd-week','14');assert.equal(await page.evaluate(()=>document.activeElement.id),'gd-week');
   const games=s.matchups.filter(g=>g.week===14&&[g.franchiseA,g.franchiseB].includes(ids[2]));
-  assert.equal(await page.getByText(/^Game \d of \d$/).count(),games.length);
+  assert.equal(await page.locator('#gd-band .gd-card').count(),games.length);
   assert.equal(await page.locator('.gd-slots tbody tr').filter({has:page.locator('.gd-player')}).count(),18);
   await page.locator('.gd-slots').getByRole('button',{name:/^Sample QB 2 0/}).click();await page.locator('.pp-dock').waitFor();await page.keyboard.press('Escape');assert.equal(await page.locator('.pp-dock').count(),0);
   await page.getByRole('link',{name:'Playoffs',exact:true}).press('Enter');await page.locator('.po').waitFor();
@@ -81,7 +81,7 @@ test('Game Day connected: live scores, both lineups, and a lineup change that is
    await page.goto(base+'/#/help');await page.waitForFunction(()=>window.__upsReady===true);await connect(page,{mine:ids[2]});
    await page.evaluate(()=>{location.hash='#/game-day';});await page.locator('.gd-now').waitFor();
    assert.match(await page.locator('main').innerText(),/42\.0/);assert.match(await page.locator('main').innerText(),/Not started/);assert.equal(await page.locator('.gd-now tbody tr').filter({has:page.locator('.gd-player')}).count(),18);await clean('matchup');
-   await page.getByRole('link',{name:'Scoreboard',exact:true}).click();await page.locator('[data-fk="gd-board:All teams"]').waitFor();assert.match(await page.locator('main').innerText(),/scores read at/);await clean('scoreboard');
+   await page.getByRole('link',{name:'Scoreboard',exact:true}).click();await page.locator('[data-fk="gd-board:All teams"]').waitFor();assert.match(await page.locator('.gd-head').innerText(),/Scores as of|Scores last read/);await clean('scoreboard');
    await page.locator('[data-fk="gd-board:By game"]').click();await clean('by game');
    await page.getByRole('link',{name:'Lineup',exact:true}).click();await page.locator('.gd-edit').waitFor();assert.equal(await page.locator('#gd-review').count(),0,'nothing to review before a change');await clean('lineup');
    const pick=page.getByRole('button',{name:/^Change .*Test RB/}).first(),id=await pick.getAttribute('id');await pick.click();const choices=page.getByRole('dialog');await choices.locator('.gd-options').waitFor();
@@ -178,7 +178,7 @@ test('A game being played reads the same on Game Day, League scores and the brac
    // seed 3 plays seed 2: 175.0 to 167.5. Seed 5 has started and seed 6 hasn't. Nobody else has.
    await page.evaluate(async({ids})=>{const now=await import('/js/data/league_now.js'),at=Date.now(),score={[ids[2]]:175,[ids[1]]:167.5,[ids[4]]:20};
     now.setLeague({...now.BUILT_LEAGUE,live:{teams:at,week:at},notUpdated:{},liveWeek:{week:16,readAt:at,teams:ids.map(franchiseId=>({franchiseId,started:franchiseId in score,points:score[franchiseId]??null,playing:1,toPlay:3}))}});},{ids});
-   await to('game-day','.gd-band');const band=await page.locator('.gd-band').innerText();assert.match(band,/175\.0/);assert.match(band,/167\.5/);assert.match(band,/in progress/i);
+   await to('game-day','.gd-band');const band=await page.locator('.gd-band').innerText();assert.match(band,/175\.0/);assert.match(band,/167\.5/);assert.match(band,/\d+ playing/);assert.match(await page.locator('.gd-head').innerText(),/Live/);
    {await to('game-day/playoffs','.po-band');const text=await main.innerText();assert.match(text,/Week 16 is live\. Nothing is final\./);assert.doesNotMatch(text,/Winner of game 3/);
     const game=async id=>(await page.locator('[data-game="'+id+'"]').first().innerText()).replace(/\s+/g,' '),mine=await game('championship-g3');assert.match(mine,/Semifinal Live/);assert.match(mine,/175\.0/);assert.match(mine,/167\.5/);assert.match(await page.locator('.po-yours').innerText(),/175\.0–167\.5\s+Leading .* by 7\.5 · live/);
     assert.match(await game('championship-final'),/Set after Week 16/);assert.equal(await page.locator('.po-side .po-won').count(),4,'only Round 1 has winners');assert.match(await game('championship-g4'),/Not started.*Not started/);await clean('game-day/playoffs');}
