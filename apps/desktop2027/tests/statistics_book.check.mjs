@@ -6,7 +6,7 @@ import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
 import {readStatistics,statisticsModule} from '../scripts/lib/statistics_snapshot.mjs';
 import {playerIndex,indexForWeeks} from '../src/data/player_index.js';
 import {STATISTICS_TEXT} from '../src/data/statistics_book.js';
-import {ranks,bookSeasons,pastIndex,boxTotals,statColumns,statReader,opportunities,againstWeeks,pointsAgainst,againstGames,scheduleFor,paceRows,draftRows,weekRecords,seasonRecords,valueRows,statisticsBook} from '../src/data/statistics_model.js';
+import {moneyFor,mergePoints,MONEY_MEASURES,ranks,bookSeasons,pastIndex,boxTotals,statColumns,statReader,opportunities,againstWeeks,pointsAgainst,againstGames,scheduleFor,paceRows,draftRows,weekRecords,seasonRecords,valueRows,statisticsBook} from '../src/data/statistics_model.js';
 import {APP} from './lib/files.mjs';
 import {execFileSync} from 'node:child_process';
 import {REGISTER_PIN} from '../scripts/lib/ownership_register.mjs';
@@ -132,6 +132,17 @@ test('salary beside points: rostered players with the minimum games, and points 
  const v=valueRows(index,['WR']);assert.ok(v.rows.length>50&&v.rows.every(r=>r.p.franchiseId&&r.p.games>=7));
  const lamb=v.rows.find(r=>r.p.name==='CeeDee Lamb');near(lamb.perThousand,323.1/64,'points per $1,000');
  const s=v.rows.map(r=>r.salary).sort((a,b)=>a-b);assert.equal(v.salary,s[(s.length-1)/2]??(s[s.length/2-1]+s[s.length/2])/2);
+});
+test('one money measure at a time: each has its own meaning, and what isn’t recorded leaves the player out',()=>{
+ const c={currentSalary:22000,aavSegments:[18000],salarySchedule:[22000,30000,null],remainingYears:2},p=(rosterStatus,contract=c)=>({rosterStatus,contract}),of=(m,x)=>moneyFor(x,m,50);
+ assert.deepEqual(['salary','counted','average','remaining'].map(m=>of(m,p('INJURED_RESERVE'))),[22000,11000,18000,52000]);
+ assert.equal(of('counted',p('TAXI_SQUAD')),0);assert.equal(of('counted',p('ROSTER')),22000);assert.equal(moneyFor(p('INJURED_RESERVE'),'counted',null),null,'without the league’s own share there is no figure');
+ assert.equal(of('remaining',p('ROSTER',{...c,salarySchedule:[22000,null]})),null,'a missing year is never $0');assert.equal(of('salary',{contract:null}),null);
+ assert.deepEqual(MONEY_MEASURES.map(m=>m[0]),['salary','counted','average','remaining']);
+});
+test('dots closer than six points become one, the owner’s players never do, and nothing is moved',()=>{
+ const at=(id,x,y)=>({row:{id},x,y}),got=mergePoints([at('a',10,10),at('b',13,12),at('me',11,11),at('c',30,30)],6,r=>r.id==='me');
+ assert.deepEqual(got.map(s=>[s.x,s.y,s.list.map(r=>r.id).join('')]),[[10,10,'ab'],[11,11,'me'],[30,30,'c']]);
 });
 test('the saved copy stays out of the source: null in the app, and only the private build writes it',()=>{
  assert.equal(STATISTICS_TEXT,null);assert.equal(statisticsBook(),null);

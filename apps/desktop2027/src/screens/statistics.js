@@ -32,6 +32,8 @@ import {DraftPrices,BettingLines} from '../components/statistics/draft_prices.js
 import {Value} from '../components/statistics/value.js';
 import {AllTime} from '../components/statistics/records.js';
 import {Sources} from '../components/statistics/sources.js';
+import {POSITION_FILTERS,PERIODS,positionsOf,inPosition,periodWeeks,periodLabel} from '../components/statistics/state.js';
+export {POSITION_FILTERS,inPosition,periodWeeks,periodLabel};
 
 // ---------- with league data ----------
 // Everything here comes from the weekly UPS scores on this site. A missing week is never a zero and never counts as a game.
@@ -68,24 +70,7 @@ const place=r=>r?placeText(r):none();
 // season null: the one being played. set: which columns Player stats shows. each: season totals or per game. lens: what Trends compares.
 const filters={pos:'all',team:'all',query:'',minimum:true,period:{kind:'regular'},season:null,set:'points',each:'total',lens:'points'},choices=new Map();
 const choiceOf=(section,sort=LEDGERS[section].sort)=>{if(!choices.has(section))choices.set(section,{hidden:new Set(),sort:{key:sort,dir:'desc'}});return choices.get(section);};
-// Positions in lineup order, with the two flex spots as groups. A group only filters: ranks stay by position.
-const FLEX=Object.freeze({'Flex-O':['RB','WR','TE'],'Flex-IDP':['DL','LB','DB']});
-export const POSITION_FILTERS=Object.freeze(['QB','RB','WR','TE','Flex-O','PK','PN','DL','LB','DB','Flex-IDP']);
-const positionsOf=filter=>FLEX[filter]??(filter==='all'?[]:[filter]);
-export const inPosition=(pos,filter)=>filter==='all'||pos===filter||Boolean(FLEX[filter]?.includes(pos));
 const positionToggles=(value,change)=>toggles('Position',[['all','All'],...POSITION_FILTERS.map(p=>[p,p])],value,change);
-/** The weeks a period covers here, or null when none of them have been played. Season figures are the regular season unless another period is chosen. */
-export function periodWeeks(index,{kind,from,to}){
- const {through,regularThrough:last}=index;
- if(kind==='regular')return last>0?{from:1,to:last}:null;
- if(kind==='last4')return through<1?null:{from:Math.max(1,through-3),to:through};
- if(kind==='playoffs')return through>last?{from:last+1,to:through}:null;
- if(kind==='all')return through>last?{from:1,to:through}:null;
- return Number.isInteger(from)&&Number.isInteger(to)&&from>=1&&from<=to&&to<=through?{from,to}:null;
-}
-const PERIODS=Object.freeze([['regular','Regular season'],['last4','Last 4 weeks'],['playoffs','Playoffs'],['all','All weeks'],['range','Choose weeks']]);
-/** "Regular season · Weeks 1–14". Every label says which weeks it covers. */
-export const periodLabel=(index,period)=>{const w=periodWeeks(index,period);return (period.kind==='range'?'':PERIODS.find(p=>p[0]===period.kind)[1]+' · ')+(w?weeksText(w.from,w.to):'not played yet');};
 function PeriodPicker(index,onChange){
  const now=filters.period,range=now.kind==='range',weeks=periodWeeks(index,now),set=(period,focus)=>{filters.period=period;onChange(focus);};
  const choose=h('select',{id:'stats-period',class:'field',on:{change:e=>{const kind=e.target.value;set(kind==='range'?{kind,...weeks}:{kind},'stats-period');}}},
@@ -307,7 +292,7 @@ export function LeagueStatistics({snapshot,franchise}){
   requestAnimationFrame(()=>{for(const n of host.querySelectorAll('.research-presets')){const chosen=n.querySelector('[aria-pressed="true"]');if(chosen)n.scrollLeft+=Math.max(0,chosen.getBoundingClientRect().right-n.getBoundingClientRect().right+chosen.offsetWidth);}});   // on a phone the choice made stays in sight
  }
  draw();
- return h('div',{class:'pg research-page statistics-page dr-page st-page'},PageHead({title:'Statistics',stamp}),StatsTabs(section),host);
+ return h('div',{class:'pg research-page statistics-page dr-page st-page'},PageHead({title:'Statistics',stamp:'Research across every player, period and season',right:h('span',{class:'st-asof'},stamp)}),StatsTabs(section),host);
 }
 
 // ---------- sample build ----------

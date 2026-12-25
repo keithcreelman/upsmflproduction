@@ -56,14 +56,32 @@ test('Statistics: football stats, per game, a past season, the player’s page a
 test('Statistics: trends, value, records and the team views answer their choices',{skip:!tools},()=>site(async open=>{
  let v=await open('Trends');await v.press('Compare','Opportunities');assert.match(await v.page.locator('.st-ledger thead').innerText(),/Weeks 8–11[\s\S]*Weeks 12–15/);
  await v.press('Position','LB');assert.match(await v.main.innerText(),/No players match/);assert.match(await v.main.innerText(),/theirs would need snap counts/);await v.done();
- v=await open('Value');const dots=v.page.locator('.st-dot');assert.ok(await dots.count()>20);await dots.first().focus();assert.equal(await v.page.locator('.st-reading li').count(),1);await v.page.keyboard.press('Enter');assert.equal(await v.page.evaluate(()=>Boolean(document.activeElement.closest('.st-reading'))),true);
- await v.press('Show as','Table');assert.match(await v.page.locator('.st-ledger thead').innerText(),/Points per \$1K/);await v.done();
  v=await open('Records');await v.press('Records','Since 2011');assert.match(await v.row('Tyreek Hill').innerText(),/65\.5[\s\S]*2020, Week 12[\s\S]*started/);assert.doesNotMatch(await v.row('Tyreek Hill').innerText(),/No NFL team/);await v.done();
  v=await open('Points against');assert.match(await v.cell('DAL','QB'),/^25\.9\s+rank\s+#2$/);await v.press('Position','QB');assert.match(await v.cell('DAL','total'),/336\.5/);await v.page.getByRole('button',{name:'DAL, game by game'}).click();assert.equal(await v.page.evaluate(()=>document.activeElement.id),'stats-games');assert.equal(await v.page.locator('.st-gamelist tbody tr').count(),13);assert.deepEqual(await runAxe(v.page,tools.axeSource,'main'),[]);
  await v.page.getByRole('button',{name:'Close',exact:true}).click();assert.equal(await v.page.evaluate(()=>document.activeElement.id),'stats-team-DAL');await v.page.selectOption('#stats-season','2015');assert.match(await v.main.innerText(),/Each season uses its own scoring rules/);await v.done();
  v=await open('Schedule');assert.match(await v.main.innerText(),/Games left: Weeks 16–17/);assert.match(await v.main.innerText(),/not a forecast/);await v.done();
  v=await open('Draft prices');await v.page.fill('#stats-draft-search','CeeDee');assert.equal(await v.page.locator('.st-draft tbody tr').count(),1);await v.page.selectOption('#stats-draft-season','2020');assert.match(await v.page.locator('.st-draft thead').innerText(),/Finished/);await v.done();
  v=await open('Betting lines');assert.match(await v.main.innerText(),/aren’t shown here yet/);assert.equal(await v.page.locator('.st-page table').count(),0);await v.done();
+}));
+test('Value: names on the players that matter, every dot readable by mouse, touch and keyboard, one money measure, the highest lists and the table',{skip:!tools},()=>site(async open=>{
+ // The old chart drew dots without names and a reading beside it. The approved one names them and opens the reading at the dot, so the checks follow it there.
+ const {page,main,press,done}=await open('Value',{width:1280}),tip=page.locator('.st-tip'),active=()=>page.evaluate(()=>document.activeElement.getAttribute('aria-label')??document.activeElement.textContent),names=await page.locator('.st-chart .name').allTextContents(),said=await main.innerText();
+ for(const name of ['Puka Nacua','CeeDee Lamb','Jaxon Smith-Njigba','Justin Jefferson','Median salary $5,000','Median 9.8 PPG'])assert.ok(names.includes(name),name+' is named on the chart');
+ assert.match(said,/Population: 97 receivers on a UPS roster with 7\+ MFL score weeks/);assert.match(said,/Free agents have no salary, so they are left out/);
+ for(const title of ['Highest PPG in this population','Highest 2026 salary in this population'])assert.equal(await page.getByRole('region',{name:title}).locator('tbody tr').count(),6,title);
+ assert.deepEqual(await page.locator('.st-facts .state').allInnerTexts(),['Not available','Not available','Not available'],'nothing that isn’t approved has a figure');
+ // mouse: point at a dot, then leave it
+ await page.locator('.st-dot[aria-label^="Puka Nacua"] .spot').hover();assert.match(await tip.innerText(),/Puka Nacua · WR\s+UPS team: [^\n]+\s+2026 salary \$22,000 · 27\.1 PPG\s+7 MFL score weeks · UPS roster status: Injured reserve/);
+ await page.mouse.move(5,5);assert.equal(await tip.count(),0);
+ // keyboard: one stop, arrows between dots, Enter for the list or the profile, Escape back to the dot
+ assert.equal(await page.locator('.st-dot[tabindex="0"]').count(),1);await page.locator('.st-dot.many').first().focus();const group=await active();await page.keyboard.press('Enter');
+ assert.equal(await tip.locator('li').count(),Number(group.split(' ')[0]));assert.equal(await page.evaluate(()=>Boolean(document.activeElement.closest('.st-tip'))),true);assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[]);
+ await page.keyboard.press('Escape');assert.equal(await active(),group);await page.keyboard.press('ArrowRight');assert.notEqual(await active(),group);
+ await page.locator('.st-dot[aria-label^="CeeDee Lamb"]').focus();await page.keyboard.press('Enter');await page.locator('.pp-dock').waitFor();await page.keyboard.press('Escape');await page.locator('.pp-dock').waitFor({state:'detached'});assert.match(await active(),/^CeeDee Lamb/,'back to the same dot');
+ // one money measure at a time, named on the axis
+ await page.selectOption('#stats-value-money','counted');assert.match(await page.locator('.st-chart .title').first().innerHTML(),/2026 salary counted on the cap/);assert.match(await page.locator('.st-dot[aria-label^="Puka Nacua"]').getAttribute('aria-label'),/\$11,000/,'half on injured reserve');
+ await page.selectOption('#stats-value-money','salary');await press('View','Table');assert.equal(await page.locator('.st-value-table tbody tr').count(),97);assert.match(await page.locator('.st-value-table thead').innerText(),/Pts per \$1K/);assert.equal(await page.locator('.st-value-table tbody tr.mine').first().locator('.fo-player').innerText(),'Puka Nacua');await done();
+ const phone=await open('Value',{width:375});await phone.page.locator('.st-dot[aria-label^="CeeDee Lamb"] .spot').click();assert.match(await phone.page.locator('.st-reading').innerText(),/CeeDee Lamb · WR[\s\S]*\$64,000/);assert.deepEqual(await runAxe(phone.page,tools.axeSource,'main'),[]);await phone.done();
 }));
 test('Statistics on a phone: the position chosen stays in sight',{skip:!tools},()=>site(async open=>{
  const {page,press,done}=await open('Player stats',{width:320});await press('Position','DB');await page.waitForTimeout(100);

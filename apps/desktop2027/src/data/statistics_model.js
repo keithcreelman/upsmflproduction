@@ -196,10 +196,39 @@ export function seasonRecords(book,index,{positions=POSITIONS}={}){
 function cut(rows){const list=rows.sort(byPoints),last=list[RECORD_ROWS-1]?.points??-Infinity;return list.filter(r=>r.points>=last);}
 
 // ---------- pay and scoring ----------
-/** Players on a UPS roster with a recorded salary and enough games: [{p, salary, ppg, perThousand}] and the middle of each measure. */
-export function valueRows(index,positions){
- const rows=index.players.filter(p=>p.franchiseId&&positions.includes(p.pos)&&p.contract&&typeof p.contract.currentSalary==='number'&&p.ppg!==null&&p.games>=index.ppgMinimum)
-  .map(p=>({p,salary:p.contract.currentSalary,ppg:p.ppg,perThousand:p.contract.currentSalary>0?p.points/(p.contract.currentSalary/1000):null}));
- const middle=list=>{if(!list.length)return null;const s=[...list].sort((a,b)=>a-b),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
- return {rows,salary:middle(rows.map(r=>r.salary)),ppg:middle(rows.map(r=>r.ppg))};
+/** The money measures a chart can show, one at a time. They are never mixed and never stand in for each other. [key, name on the axis, what it is]. */
+export const MONEY_MEASURES=Object.freeze([
+ ['salary','contract salary','The salary in his contract this season, as recorded in MFL.'],
+ ['counted','salary counted on the cap','What counts against the cap this season: injured reserve counts at half, and the taxi squad counts $0.'],
+ ['average','average annual value','The average recorded with his contract when it was signed or extended. It isn’t worked out again here, so it can differ from his salary.'],
+ ['remaining','salary left on the contract','This season’s salary and every later year already in his contract.'],
+]);
+/** One money measure for a player on a roster, or null when it isn't recorded. irPercent: how much of an injured-reserve salary counts, from the league's own setting. */
+export function moneyFor(p,measure,irPercent=null){
+ const c=p.contract;if(!c)return null;
+ const known=v=>typeof v==='number'&&Number.isFinite(v)?v:null,salary=known(c.currentSalary);
+ if(measure==='salary')return salary;
+ if(measure==='counted')return p.rosterStatus==='TAXI_SQUAD'?0:p.rosterStatus==='ROSTER'?salary:p.rosterStatus==='INJURED_RESERVE'&&salary!==null&&known(irPercent)!==null?salary*irPercent/100:null;
+ if(measure==='average')return known(c.aavSegments?.[0]);
+ const years=c.salarySchedule?.slice(0,c.remainingYears);
+ return years?.length===c.remainingYears&&years.every(v=>known(v)!==null)?sum(years):c.remainingYears===1?salary:null;
+}
+const middleOf=list=>{if(!list.length)return null;const s=[...list].sort((a,b)=>a-b),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+/**
+ * Players on a UPS roster with the chosen money measure and enough games: {rows: [{p, salary, money, ppg, up, perThousand}], money, up, salary, ppg}. The last four are the middle of each measure.
+ * money: a MONEY_MEASURES key. up: 'ppg' or 'points'. everyone: true also keeps players under the games minimum. perThousand is always points against this season's contract salary.
+ */
+export function valueRows(index,positions,{money='salary',up='ppg',everyone=false,irPercent=null}={}){
+ const rows=index.players.filter(p=>p.franchiseId&&positions.includes(p.pos)&&p.contract&&typeof p.contract.currentSalary==='number'&&p.ppg!==null&&(everyone||p.games>=index.ppgMinimum))
+  .map(p=>({p,salary:p.contract.currentSalary,money:moneyFor(p,money,irPercent),ppg:p.ppg,up:p[up],perThousand:p.contract.currentSalary>0?p.points/(p.contract.currentSalary/1000):null})).filter(r=>r.money!==null);
+ return {rows,salary:middleOf(rows.map(r=>r.salary)),ppg:middleOf(rows.map(r=>r.ppg)),money:middleOf(rows.map(r=>r.money)),up:middleOf(rows.map(r=>r.up))};
+}
+/** Points on a chart closer than `near` become one, at the first one's true place. `alone(row)` keeps a point by itself. No point is ever moved. [{x, y, list}] */
+export function mergePoints(points,near,alone=()=>false){
+ const out=[];
+ for(const {row,x,y} of points){
+  const on=alone(row)?null:out.find(s=>!s.alone&&Math.hypot(s.x-x,s.y-y)<near);
+  if(on)on.list.push(row);else out.push({x,y,list:[row],alone:alone(row)});
+ }
+ return out;
 }
