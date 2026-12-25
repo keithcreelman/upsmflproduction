@@ -32,6 +32,7 @@ import {DraftPrices,BettingLines} from '../components/statistics/draft_prices.js
 import {Value} from '../components/statistics/value.js';
 import {AllTime} from '../components/statistics/records.js';
 import {Sources} from '../components/statistics/sources.js';
+import {takeStatisticsAsk} from '../data/statistics_ask.js';
 
 // ---------- with league data ----------
 // Everything here comes from the weekly UPS scores on this site. A missing week is never a zero and never counts as a game.
@@ -292,7 +293,8 @@ function StatsTabs(active){
  box.classList.add('st-more');if(here)box.classList.add('is-here');tabs.append(box);return tabs;
 }
 export function LeagueStatistics({snapshot,franchise}){
- const section=sectionFrom([...STATS_SECTIONS,...MORE_SECTIONS]),full=playerIndex(snapshot),stamp=statisticsStamp(snapshot),host=h('div',{class:'dr-view'}),book=statisticsBook();
+ const section=sectionFrom([...STATS_SECTIONS,...MORE_SECTIONS]),full=playerIndex(snapshot),stamp=statisticsStamp(snapshot),host=h('div',{class:'dr-view'}),book=statisticsBook(),asked=takeStatisticsAsk();
+ if(asked)Object.assign(filters,{pos:asked.pos??'all',query:asked.query??'',set:asked.set??filters.set,team:'all',season:null,minimum:!asked.query});   // opened from a player’s page or the search
  function draw(focus){
   const on=host.contains(document.activeElement)?document.activeElement:null,group=on?.closest('[role="group"][aria-label]');
   const back=focus?'#'+focus:on?.id?'#'+CSS.escape(on.id):on?.dataset.value&&group?'[aria-label="'+CSS.escape(group.getAttribute('aria-label'))+'"] [data-value="'+CSS.escape(on.dataset.value)+'"]':null;
