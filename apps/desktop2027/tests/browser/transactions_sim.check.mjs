@@ -42,6 +42,9 @@ const flows = {
     delete a.L.mode[ACTION]; const before = a.L.count(ACTION); await a.pick('502', 'Cut'); const r = await a.send('Drop');
     assert.match(r, /Done/); assert.match(r, /Cap room: \$[\d,]+ before, \$[\d,]+ now/); assert.match(r, /Active roster: \d+ before, \d+ now/); assert.equal(a.L.count(ACTION), before + 1, 'a double click sends once'); assert.equal(a.mine('502'), undefined);
     await a.close(); await a.to('front-office/roster-and-contracts'); await a.page.waitForFunction(() => !/Sample Extra 502/.test(document.querySelector('.fo-page').innerText));
+    // Contract Actions lists the three as they ended, newest first, and says what isn't known about held moves
+    await a.to('front-office/contract-actions'); const list = a.page.locator('#fo-outcomes'), rows = (await list.locator('li').allInnerTexts()).slice(0, 3).map((t) => t.split('\n')[0]); assert.deepEqual(rows, ['Applied', 'Not confirmed', 'Not changed']); assert.ok(await list.evaluate((n) => n.open)); assert.match(await list.innerText(), /Look on MFL before you do it again/); assert.match(await list.innerText(), /It doesn’t mean nothing is held/);
+    await list.getByText('Receipt', { exact: true }).click(); assert.match(await list.innerText(), /Cap room: \$[\d,]+ before, \$[\d,]+ now/);
   },
   'cut: done by the league but the answer is lost': async (a) => {
     a.L.mode[ACTION] = 'silent'; await a.pick('502', 'Cut'); const r = await a.send('Drop'); assert.equal(a.mine('502'), undefined); assert.match(r, /Active roster: \d+ before, \d+ now/, 'the receipt shows what really changed'); await a.close();

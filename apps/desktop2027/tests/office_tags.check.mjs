@@ -53,3 +53,14 @@ test('the tag record: 2026 is the contract log’s, earlier seasons are the leag
   assert.deepEqual(TAG_SEASONS.filter((y) => y < 2026).flatMap((y) => tagsOf(y)?.rows ?? []).map((r) => `${r.season} ${r.franchiseId} ${r.playerId} ${r.salary}`).sort(), was); assert.equal(tagsOf(2019), null); assert.equal(tagsOf(2020), null);
   for (const y of TAG_SEASONS) { const seen = new Set(); for (const r of tagsOf(y)?.rows ?? []) { const k = `${r.franchiseId} ${r.playerId}`; assert.ok(!seen.has(k), k); seen.add(k); } } assert.deepEqual(tagsOfPlayer('13404').map((t) => t.season), [2023, 2021]); assert.ok(HELD_TEAM);
 });
+
+// ---- the decision guide ----
+const { decisionGuide, GUIDE_STATES } = await import('../src/data/decision_guide.js');
+const on = (day, change = () => {}) => { const s = structuredClone(snapshot); s.snapshotDate = day; s.sourceCommitUtc = `${day}T17:00:00Z`; if (s.live) delete s.live; change(s); return s; }, guide = (s, chosen) => decisionGuide(s, officeTeam(s, '0008'), chosen), stateOf = (rows) => Object.fromEntries(rows.map((r) => [r.key, r.state]));
+test('the decision guide: in date order, each with its state and what it waits for, and an unset date blocks its row', () => {
+  const now = guide(on('2026-12-24')), dated = now.filter((r) => r.day).map((r) => r.day); assert.deepEqual(dated, [...dated].sort()); assert.deepEqual(stateOf(now), { opens: 'next', rollForward: 'auto', tag: 'next', rookieExtension: 'next', rookieDraft: 'next', expiredRookieAuction: 'auto', cutDeadline: 'next', freeAgentAuction: 'auto', contractDeadline: 'next' });
+  for (const r of now) assert.ok(GUIDE_STATES[r.state] && r.title && r.detail, r.key); assert.match(now.find((r) => r.key === 'tag').waits, /MFL opening the 2027 season/); assert.match(now.find((r) => r.key === 'expiredRookieAuction').waits, /deadline/);
+  assert.equal(stateOf(guide(on('2027-01-10'))).opens, 'done'); const june = stateOf(guide(on('2027-06-10'))); assert.deepEqual([june.tag, june.rookieExtension, june.expiredRookieAuction, june.cutDeadline], ['passed', 'passed', 'done', 'next'], 'a choice nobody had to make has passed; it isn’t overdue');
+  const blank = guide(on('2027-01-10', (s) => { s.calendar.rows = s.calendar.rows.filter((r) => !(r.season === 2027 && ['tagDeadline', 'contractDeadline'].includes(r.key))); })), of = (k) => blank.find((r) => r.key === k); assert.deepEqual([of('tag').state, of('tag').day, of('tag').days, of('contractDeadline').state], ['blocked', null, null, 'blocked']);
+  const mine = officeTeam(snapshot, '0008').rows.find((r) => r.name === 'CeeDee Lamb'); assert.match(guide(on('2026-12-24'), { offense: mine }).find((r) => r.key === 'tag').title, /Offense: CeeDee Lamb chosen, not locked\. Defense and kickers: none chosen/);
+});

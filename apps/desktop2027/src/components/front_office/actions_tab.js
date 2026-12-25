@@ -14,6 +14,7 @@ import {RestructureView} from './restructure_view.js';
 import {ExtendView} from './extend_view.js';
 import {TagsView,tagLines} from './tags_view.js';
 import {OptionView,optionLines} from './option_view.js';
+import {Outcomes} from './outcomes.js';
 import {AllActions} from './action_states.js';
 import {AuctionView} from './auction_view.js';
 const VIEWS=[{id:'all',label:'All actions'},{id:'player',label:'By player'},{id:'restructure',label:'Restructure'},{id:'tags',label:'Tags'},{id:'extend',label:'Extend'},{id:'option',label:'Rookie options'},{id:'auction',label:'Auction contracts'}];
@@ -40,7 +41,7 @@ export function ActionsTab(d,{selected,onSelect}){
  const keep=()=>keepView('front-office','Contract Actions',sectionSlug(VIEWS.find(v=>v.id===state.view).label));
  const pick=()=>tools.replaceChildren(Segmented({name:'fo-actions',label:'Contract actions view',options:VIEWS,value:state.view,onChange:v=>{state.view=v;keep();draw();}}));
  const open=(view,player)=>{choose(player);state.view=view;keep();pick();draw();tools.querySelector('[aria-checked="true"]')?.focus();};
- const draw=()=>body.replaceChildren(...{all:()=>AllActions(d,{open}),player:()=>ByPlayer(team,{selected:id,onSelect:choose,open}),restructure:()=>RestructureView(team,{selected:id,onSelect:choose}),tags:()=>TagsView(d,{selected:id,onSelect:choose}),extend:()=>ExtendView(team,{selected:id,onSelect:choose}),option:()=>OptionView(d,{selected:id,onSelect:choose}),auction:()=>AuctionView(d,{selected:id,onSelect:choose})}[state.view]().flat(3).filter(Boolean));
+ const draw=()=>body.replaceChildren(...{all:()=>[d.view.league?null:Outcomes(d),...AllActions(d,{open})],player:()=>ByPlayer(team,{selected:id,onSelect:choose,open}),restructure:()=>RestructureView(team,{selected:id,onSelect:choose}),tags:()=>TagsView(d,{selected:id,onSelect:choose}),extend:()=>ExtendView(team,{selected:id,onSelect:choose}),option:()=>OptionView(d,{selected:id,onSelect:choose}),auction:()=>AuctionView(d,{selected:id,onSelect:choose})}[state.view]().flat(3).filter(Boolean));
  pick();draw();
  return [tools,body];
 }

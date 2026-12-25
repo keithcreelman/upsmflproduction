@@ -32,7 +32,7 @@ function Plan(d, a) {
   if (a.r.franchiseId !== d.me) return null;
   const go = (label, move) => { const on = d.holds(move); return button(on ? `${label}, in plan` : label, () => d.toggle(move), { pressed: on, variant: 'sm', fk: `fo-act-${id}-${move.k}-${move.years ?? ''}`, name: `${on ? 'Take out of your plan' : 'Plan'}: ${a.what}, ${label}, ${a.r.name}` }); };
   return a.k === 'mym' ? [go('2 years', { id, k: 'mym', years: 2 }), go('3 years', { id, k: 'mym', years: 3 })] : a.k === 'extend' || a.k === 'ext' ? [go('1 year', { id, k: 'ext', years: 1 }), go('2 years', { id, k: 'ext', years: 2 })] : a.k === 'tag' ? go('Tag', { id, k: 'tag' }) : a.k === 'opt' ? go('Option', { id, k: 'opt' })
-    : button('Set years…', (e) => { d.view.edit = { id, kind: 'rs' }; openPlayerProfile(id, e.currentTarget, { tab: 'Contract' }); }, { variant: 'sm', name: `Set the years: ${a.r.name}` });
+    : button('Set years…', (e) => { d.view.edit = { id, kind: 'rs' }; openPlayerProfile(id, e.currentTarget, { tab: 'Contract' }); }, { variant: 'sm', name: `Set years… ${a.r.name}` });
 }
 const order = (st) => (a, b) => (st === 'closed' ? b.to - a.to : (a.k === 'tag') - (b.k === 'tag') || (a.k === 'rs') - (b.k === 'rs') || (st === 'soon' ? a.from - b.from : (a.to ?? NO_DATE) - (b.to ?? NO_DATE)) || (b.r.ppg ?? -1) - (a.r.ppg ?? -1));
 
