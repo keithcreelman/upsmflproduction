@@ -1,4 +1,5 @@
 // Postseason, seeds, injuries and the views that show them. Synthetic data only.
+import {hawktuahOrder} from '../scripts/lib/hawktuah_order.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {FIXTURE_PINS} from './lib/pins_fixture.mjs';
@@ -52,6 +53,13 @@ test('seed detail: two byes, two more division winners, two wild cards, and the 
  const {rows}=reconcileSeedDetail(...season());
  assert.deepEqual(rows.map(r=>r.franchiseId),ids);assert.deepEqual(rows.slice(0,4).map(r=>[r.division,r.divisionRank,r.place]),[['A',1,'bye'],['B',1,'bye'],['C',1,'divisionWinner'],['D',1,'divisionWinner']]);
  assert.deepEqual(rows.slice(4,7).map(r=>r.place),['wildCard','wildCard','outside']);assert.equal(rows[0].belowBecause,null);assert.ok(rows.slice(1).every(r=>r.belowBecause==='all_play'));
+});
+test('H1 to H6 go by All-Play %, then points scored, never by overall record; level on both is refused',()=>{
+ const six=['a','b','c','d','e','f'],week=(w,xs)=>six.map((id,i)=>[w+'|'+id,{team_score:xs[i]}]);
+ // a and b split the two weeks, so they are level on All-Play; b scored more, so b is first whatever their records are.
+ const level=new Map([...week(1,[100,90,50,40,30,20]),...week(2,[90,110,50,40,30,20])]),r=hawktuahOrder(six,level,2);
+ assert.deepEqual(r.order,['b','a','c','d','e','f']);assert.equal(r.steps.get('a'),'points_for');assert.equal(r.steps.get('c'),'all_play');
+ assert.throws(()=>hawktuahOrder(six,new Map([...week(1,[100,90,50,40,30,20]),...week(2,[90,100,50,40,30,20])]),2),/refused/);
 });
 test('seeds refuse to settle a tie the league rules leave open',()=>{
  const [r,s]=season(),copy=structuredClone(s);

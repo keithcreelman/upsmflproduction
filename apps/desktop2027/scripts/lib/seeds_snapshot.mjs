@@ -7,6 +7,7 @@ import {seedCurrentSeason} from '../../../../worker/src/standings_truth.js';
 import {playoffLadders,playoffField} from '../../../../worker/src/seeding.js';
 import {SIM_FRANCHISES} from '../../src/data/sim_franchises.js';
 import {PINS} from './source_pins.mjs';
+import {hawktuahOrder} from './hawktuah_order.mjs';
 const refuse=why=>{throw Error('Seeds snapshot refused: '+why);};
 const pairKey=(a,b)=>[a,b].sort().join('|');
 // One side of the bracket: [1..6] in seed order. Round one is 3v6 and 4v5 with 1 and 2 idle; then 1 meets the lowest seed left and 2 the other.
@@ -31,7 +32,8 @@ function seededField(raw,snapshot){
  const field=seedCurrentSeason({franchises:[...names].map(([franchise_id,franchise_name])=>({franchise_id,franchise_name,division:divisions.get(franchise_id)})),
   weeklyScores:[...weekly.values()],games,lastRegularSeasonWeek:snapshot.throughWeek,standingsSort:league.standingsSort,ladder:{playoffLadders,playoffField},history:false});
  if(field.status!=='ok'||!field.complete||field.unresolved.length)refuse('order is not settled: '+(field.problems?.[0]?JSON.stringify(field.problems[0]):field.status));
- return {field,divisions,weekly};
+ const other=hawktuahOrder(field.order.slice(6),weekly,snapshot.throughWeek);
+ return {field:{...field,order:[...field.order.slice(0,6),...other.order]},divisions,weekly,steps:other.steps};
 }
 export function reconcileSeeds(raw,snapshot,pins=PINS){
  const {field,weekly}=seededField(raw,snapshot),order=field.order;
@@ -58,11 +60,11 @@ export function reconcileSeeds(raw,snapshot,pins=PINS){
 // What the seeding code says about each franchise: division (a generic letter), how it entered the field, division record, and the step that
 // kept it below the franchise one place above. Carried exactly as computed; the page explains these and decides nothing.
 const PLACE={bye:'bye',division_winner:'divisionWinner',wild_card:'wildCard',non_playoff:'outside'};
-const STEPS=['all_play','overall','points_for','head_to_head','bye_requires_division_title','division_winner_in_field'];
+const STEPS=['all_play','points_for','head_to_head','bye_requires_division_title','division_winner_in_field'];
 export function reconcileSeedDetail(raw,snapshot){
- const {field,divisions}=seededField(raw,snapshot);
+ const {field,divisions,steps}=seededField(raw,snapshot);
  const rows=field.order.map((franchiseId,i)=>{
-  const t=field.teams[franchiseId],d=t.regular_season.division,below=i?t.seed_reason?.vs_above?.step:null;
+  const t=field.teams[franchiseId],d=t.regular_season.division,below=i>6?steps.get(franchiseId):i===6?'all_play':i?t.seed_reason?.vs_above?.step:null;
   if(!PLACE[t.playoff_status]||![d.w,d.l,d.t].every(Number.isInteger)||(i&&!STEPS.includes(below)))refuse('seed detail');
   return {franchiseId,division:'ABCD'[Number(divisions.get(franchiseId))],divisionRank:t.division_rank,place:PLACE[t.playoff_status],divisionWins:d.w,divisionLosses:d.l,divisionTies:d.t,belowBecause:below};
  });
