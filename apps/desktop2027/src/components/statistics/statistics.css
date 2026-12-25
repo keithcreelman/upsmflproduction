@@ -15,7 +15,7 @@
 .st-page table.dt.st-draft { --idw:26ch; }
 .st-page table.dt.st-ledger [data-column="overall"] { width:1%; }
 /* Second lines are never smaller than 12 px here. */
-.st-page :is(.research-week,.st-research small,.dt-two small,.st-week small,.dr-from small,.player-tag,.sortbtn .uicon-glyph) { font-size:var(--ups-size-caption); }
+.st-page :is(.research-week,.st-research small,.st-eras small,.dt-two small,.st-week small,.dr-from small,.player-tag,.sortbtn .uicon-glyph) { font-size:var(--ups-size-caption); }
 .st-page .dr-wide :is(td:has(.dr-from),[data-column="when"],[data-column="season"]) { white-space:nowrap; }
 .st-notes { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ups-space-2); margin-block-start:var(--ups-space-3); }
 .st-notes p { margin:0; max-width:var(--ups-reading-measure); }
@@ -199,6 +199,7 @@
 .st-page .st-chosen { font-weight:var(--ups-weight-regular); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .st-line .st-menu .fo-menu-box { inset-inline:0 auto; }
 .st-line .st-menu.st-right .fo-menu-box { inset-inline:auto 0; }
+@media (width < 1180px) { .st-line .st-menu.st-columns .fo-menu-box { inset-inline:auto 0; } }
 .st-page :is(.st-periods,.st-columns) .fo-menu-box { inline-size:58ch; max-block-size:calc(var(--ups-density-table-row-height) * 19); overflow:auto; display:grid; gap:var(--ups-space-1); }
 .st-menu-h { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ups-space-4); margin:0; }
 .st-menu-h small { color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); }

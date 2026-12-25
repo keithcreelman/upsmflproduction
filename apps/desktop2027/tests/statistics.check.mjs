@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {samplePlayers,rankSamplePlayers} from '../src/data/sim_players.js';
 import {statisticsPopulation,weeklyFinish,scoreWindow,researchRow,displayStatistics} from '../src/data/sim_statistics.js';
 import {SIM_FRANCHISES} from '../src/data/sim_franchises.js';
+import {auctionOutcomes,tradeOutcomes,weekStarts,careerRecords,positionEras,ERAS} from '../src/data/value_outcomes.js';
 test('Statistics and Players share exact scores, ranks and denominators for every sample franchise',()=>{
   for(const f of SIM_FRANCHISES){
     const source=statisticsPopulation(f.id);
@@ -45,7 +46,7 @@ test('league statistics: unknown values sort last both ways, and best weeks keep
  assert.equal(mine.started.points,9);assert.equal(mine.benched.points,30);assert.equal(other.started,null);
  // The approved five (SV1). Week by week and Consistency now open inside Player stats, and How it works is Methods; the old addresses still open them (browser check).
  assert.deepEqual([...STATS_SECTIONS],['Player stats','Trends','Value','Records','Methods']);
- assert.deepEqual([...MORE_SECTIONS],['Points against','Schedule','Pace','Draft prices','Betting lines']);
+ assert.deepEqual([...MORE_SECTIONS],['Points against','Schedule','Pace','Draft prices','Betting lines','Positions by era']);
 });
 // ---------- trends, salaries, changed scores and columns ----------
 import {windows,least,changeLines,rising,nextSalary,FLOORS} from '../src/data/stat_trends.js';
@@ -89,4 +90,27 @@ test('Columns: every position opens with football figures, and what isn’t clea
  for(const w of Object.values(WAITING)){assert.ok(w.why&&w.state);assert.equal(w.value,undefined);}
  assert.ok(withheldFilters('DL').includes('Snap % ≥'));assert.ok(!filterChoices('DL').some(([,n])=>/snap/i.test(n)));
  assert.equal(sameRules(2025,2026),sameRules(2026,2025));assert.ok(sameRules(2025,2026));assert.equal(sameRules(2012,2026),null,'a pair nobody compared isn’t called the same');
+});
+test('Auction purchases and trades: what each player did, split at the trade, for the team that got the player, and never a verdict',()=>{
+ const bought=auctionOutcomes(snapshot,index),count=k=>snapshot.transactions.rows.filter(r=>r.kind===k).length;
+ assert.equal(bought.length,count('freeAgentAuction')+count('expiredRookieAuction'));assert.ok(bought.every(r=>r.bid>0&&r.p));
+ const dak=bought.find(r=>r.name==='Dak Prescott');assert.deepEqual([dak.bid,dak.franchiseId,dak.season.points,dak.season.games,dak.team.starts,dak.team.points,dak.now],[63000,'0008',361.2,13,11,319.8,'0004'],'traded in November: only the buyer’s own starts count for the buyer');
+ const starts=weekStarts(snapshot,index);assert.deepEqual([starts[0],starts[13]],['2026-09-10','2026-12-10']);
+ const moved=tradeOutcomes(snapshot,index),lamb=moved.find(r=>r.name==='CeeDee Lamb');
+ assert.equal(moved.length,snapshot.transactions.rows.filter(r=>r.kind==='trade').flatMap(r=>[...r.added,...r.removed]).filter(x=>x[0]==='p').length);
+ assert.deepEqual([lamb.from,lamb.to,lamb.week,lamb.before.games,lamb.before.ppg.toFixed(1),lamb.after.games,lamb.after.ppg.toFixed(1),lamb.team.starts],['0011','0008',10,9,'24.6',4,'25.3',4]);
+ // MFL's weekly lineups agree with the week the trade is counted from, and the two sides add up to the season
+ for(const r of moved){if(r.week>1&&r.p){const l=r.p.lineups[r.week-2];assert.notEqual(l?.franchiseId===r.to&&r.p.lineups[r.week-3]?.franchiseId===r.to,true,r.name);assert.equal(r.before.games+r.after.games,r.p.games,r.name);}if(r.week===1)assert.equal(r.before,null);}
+ assert.equal(tradeOutcomes({...snapshot,calendar:{rows:[]}},index),null,'no week dates, no split');
+ for(const r of [...bought,...moved])for(const k of Object.keys(r))assert.doesNotMatch(k,/grade|verdict|winner|value|score/i);
+});
+test('Careers add up the loaded seasons, and each position’s scoring is grouped by the rules it was scored under',()=>{
+ const top=careerRecords(book,index);assert.deepEqual([top[0].name,top[0].points,top[0].seasons,top[0].best.season],['Aaron Rodgers',3976.6,16,2011]);
+ assert.ok(top.every((r,i)=>!i||r.points<=top[i-1].points)&&top.length>=15);assert.ok(careerRecords(book,index,{positions:['PK']}).every(r=>r.pos==='PK'));
+ // the eras cover every loaded season once
+ assert.deepEqual(ERAS.flatMap(e=>Array.from({length:e.to-e.from+1},(_,i)=>e.from+i)),Object.keys(book.seasons).map(Number));
+ const {columns,rows}=positionEras(book,index),at=(pos,i)=>rows.find(r=>r.pos===pos).values[i].toFixed(1);assert.equal(columns.length,ERAS.length);
+ assert.deepEqual([at('PN',0),at('PN',1),at('TE',4),at('TE',5),at('DB',2),at('DB',3)],['16.9','9.2','12.8','15.8','7.7','11.2']);
+ const each=positionEras(book,index,'top12','season'),now=pos=>each.rows.find(r=>r.pos===pos).values.at(-1).toFixed(2);assert.deepEqual([now('QB'),now('RB'),now('PK')],['25.78','20.76','10.76'],'the December study’s own figures, for positions where no scored zero is involved: the study left those weeks out and the league counts them');
+ assert.equal(positionEras({...book,seasons:Object.fromEntries(Object.entries(book.seasons).map(([y,s])=>[y,{...s,players:s.players.slice(0,5)}]))},{...index},'36').rows[0].values[0],null,'too few players is not a figure');
 });

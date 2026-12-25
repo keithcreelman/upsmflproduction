@@ -22,6 +22,7 @@ import {statisticsBook,bookSeasons,pastIndex,recentIndex} from '../data/statisti
 import {PointsAgainst,Schedule,Pace} from '../components/statistics/team_views.js';
 import {DraftPrices,BettingLines} from '../components/statistics/draft_prices.js';
 import {Value} from '../components/statistics/value.js';
+import {Eras} from '../components/statistics/eras.js';
 import {Records} from '../components/statistics/records.js';
 import {Methods} from '../components/statistics/methods.js';
 import {Corrections} from '../components/statistics/corrections.js';
@@ -41,14 +42,14 @@ export {POSITION_FILTERS,inPosition,periodWeeks,periodLabel,statLine,sortLines,b
 /** The approved sections, in order. */
 export const STATS_SECTIONS=Object.freeze(['Player stats','Trends','Value','Records','Methods']);
 /** The approved second group, kept in one menu so the main sections stay on one line. */
-export const MORE_SECTIONS=Object.freeze(['Points against','Schedule','Pace','Draft prices','Betting lines']);
+export const MORE_SECTIONS=Object.freeze(['Points against','Schedule','Pace','Draft prices','Betting lines','Positions by era']);
 /** Views inside a section, and names earlier links and saved views still use: [name in the address, the tab it belongs to]. */
 export const INNER_SECTIONS=Object.freeze([['Compare','Player stats'],['Stat corrections','Methods'],['Week by week','Player stats'],['By week','Player stats'],['Consistency','Player stats'],['How it works','Methods'],['Season highs','Records']]);
 export function statisticsStamp(snapshot){
  const live=snapshot.live,index=playerIndex(snapshot);
  return (index.everyoneReads?scoresLine(index):resultsLine(snapshot,'Scores'))+(live?.teams?' · rosters '+etClock(live.teams):live?' · rosters from '+snapshotDateLabel(snapshot.snapshotDate):'');
 }
-const VIEWS={Trends,Value,Records,Methods,Compare,'Stat corrections':Corrections,'Points against':PointsAgainst,Schedule,Pace,'Draft prices':DraftPrices,'Betting lines':BettingLines};
+const VIEWS={Trends,Value,Records,Methods,Compare,'Stat corrections':Corrections,'Points against':PointsAgainst,Schedule,Pace,'Draft prices':DraftPrices,'Betting lines':BettingLines,'Positions by era':Eras};
 /** The main sections as tabs, and the second group in one menu that names the open one. */
 function StatsTabs(active){
  const tabs=SectionTabs({area:'statistics',label:'Statistics sections',sections:STATS_SECTIONS,active}),here=MORE_SECTIONS.includes(active);

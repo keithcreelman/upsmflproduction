@@ -16,6 +16,7 @@ import {POSITION_NAMES,note} from './parts.js';
 import {PERIODS,FLEX,periodWeeks,periodLabel} from './state.js';
 import {positionBar,choice,segment,controls,spring,help,about,box,stateWord,noFigure,freshness} from './ui.js';
 import {ValueChart} from './value_chart.js';
+import {Outcomes} from './outcomes.js';
 
 const view={pos:'WR',as:'Chart',money:'salary',up:'ppg',who:'enough',period:'regular',sort:{key:'up',dir:'desc'},picked:null};
 const HIGHEST=6,GROUPS={'Flex-O':'running backs, receivers and tight ends','Flex-IDP':'defensive linemen, linebackers and defensive backs'};
@@ -51,13 +52,14 @@ export function Value({index:full,snapshot,book,franchiseId,redraw}){
   {key:'up',label:view.up==='ppg'?'PPG':'Pts',num:true,render:r=>upText(r.up)},{key:'per',label:'Pts per '+moneyCompact(1000),sub:'descriptive',num:true,render:per}].map(c=>c.key===focus?{...c,label:h('span',null,c.label,h('span',{class:'st-sorted','aria-hidden':'true'},' ▼'))}:c);
  const list=(title,rows,focus)=>box(title,DataTable({caption:title,tableClass:'st-plain st-high is-'+focus,rows,mineKey:mine,columns:columns(focus)}));
  const others=box('Other value measures',h('dl',{class:'st-facts'},[['Points above replacement',[stateWord('na'),' being checked before it is shown']],['Winning contribution',[stateWord('na'),' All-Play first; being checked']],['Expected points (xFP)',[stateWord('na'),' waiting for approval to publish']],
-  ['Auction outcomes and trade production',['Descriptive, from ',h('a',{class:'ulink',href:sectionHref('auctions','History')},'Auctions'),' and ',h('a',{class:'ulink',href:'#/league'},'League'),'; no verdicts']],['Composite value score','None: no single score is approved']].map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v)))));
+  ['Auction outcomes and trade production','Both lists are below; no verdicts'],['Composite value score','None: no single score is approved']].map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v)))));
  const tables=h('div',{class:'st-cols'},h('div',{class:'st-stack'},list('Highest '+upShort+' in this population',best,'up'),list('Highest '+(view.money==='salary'?index.season+' salary':word)+' in this population',dear,'money')),others);
+ const outcomes=Outcomes({index:full,snapshot,franchiseId,positions,who,open});
  if(view.as==='Table'){
   const sortable={name:r=>r.p.name,team:r=>franchiseById(r.p.franchiseId).name,money:r=>r.money,games:r=>r.p.games,up:r=>r.up,per:r=>r.perThousand};
   const every=[{key:'compare',label:'Cmp',render:r=>pick(r.p)},...columns().map(c=>({...c,sortable:true,sortValue:sortable[c.key]}))];every.splice(4,0,{key:'status',label:'UPS roster status',sortable:true,sortValue:r=>r.p.rosterStatus,render:r=>ROSTER_STATUS[r.p.rosterStatus]});
   return [...top,counted,DataTable({caption:moneyName+' and '+upName.toLowerCase()+', '+who+', '+weeks,tableClass:'st-ledger st-plain st-value-table',rows:data.rows,sort:view.sort,onSort:v=>{view.sort=v;},mineKey:mine,columns:every}),
-   about(h('span',null,'All ',h('b',null,data.rows.length),' '+who+' in this population · middle '+(view.money==='salary'?'salary':word)+' '+moneyExact(data.money)+' · middle '+upText(data.up)+' '+upShort),'Points per '+moneyCompact(1000)+' uses the '+index.season+' contract salary and favors anyone on a very small one'),tables,freshness(full,book)];
+   about(h('span',null,'All ',h('b',null,data.rows.length),' '+who+' in this population · middle '+(view.money==='salary'?'salary':word)+' '+moneyExact(data.money)+' · middle '+upText(data.up)+' '+upShort),'Points per '+moneyCompact(1000)+' uses the '+index.season+' contract salary and favors anyone on a very small one'),tables,...outcomes,freshness(full,book)];
  }
  // ---- one dot, or the list behind a numbered circle
  function detail(rows,{pinned}){
@@ -70,5 +72,5 @@ export function Value({index:full,snapshot,book,franchiseId,redraw}){
  const describe=rows=>rows.length>1?rows.length+' players at this point: '+rows.map(r=>playerName(r.p)+' '+moneyExact(r.money)+', '+upText(r.up)).join('; '):playerName(rows[0].p)+', '+franchiseById(rows[0].p.franchiseId).name+', '+moneyExact(rows[0].money)+', '+upText(rows[0].up)+' '+upShort+', '+weeksWord(rows[0].p.games);
  const chart=ValueChart({rows:data.rows,middle:{money:data.money,up:data.up},titles:{x:moneyName+(view.money==='counted'?'':', as recorded in MFL'),y:upTitle+', '+weeks,moneyWord:view.money==='salary'?'salary':word,upWord:upShort},isMine:mine,names,nameOf:playerName,describe,detail,picked:()=>view.picked,onPick:ids=>{view.picked=ids;},openProfile:open});
  return [...top,counted,chart,about('Point at a dot, tap it or move to it with the arrow keys for its values. A numbered circle is several players on almost the same spot: select it for the list. View as table lists all '+data.rows.length+' with exact values.',h('span',{class:'st-mine-key'},h('i',{'aria-hidden':'true'}),'Your team: '+franchiseById(franchiseId).name)),
-  tables,note('Points per '+moneyCompact(1000)+' uses the '+index.season+' contract salary. It favors anyone on a very small salary, and it leaves out contract length, guarantees and what a replacement would cost, so it is only a description.'),freshness(full,book)];
+  tables,note('Points per '+moneyCompact(1000)+' uses the '+index.season+' contract salary. It favors anyone on a very small salary, and it leaves out contract length, guarantees and what a replacement would cost, so it is only a description.'),...outcomes,freshness(full,book)];
 }
