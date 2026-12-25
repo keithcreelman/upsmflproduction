@@ -14,7 +14,7 @@ export const dash=why=>h('span',{class:'muted'},h('span',{'aria-hidden':'true'},
 export const link=(text,href)=>h('a',{class:'ulink',href},text);
 export const kv=rows=>h('dl',{class:'ar-kv'},rows.filter(Boolean).map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v))));
 /** His name, which opens his profile, with his position and NFL team after it. A player this copy has no page for is plain text. */
-export const playerCell=(r,snapshot,{place=true}={})=>h('span',{class:'dr-player ar-name'},r.player?h('button',{type:'button',class:'ubtn fo-player','data-fk':'p:'+r.playerId,on:{click:e=>openPlayerProfile(r.playerId,e.currentTarget,{snapshot})}},r.name??'Name not listed'):h('b',null,r.name??'Name not listed'),place?h('span',{class:'ar-ps'},[r.pos??'Position not listed',r.player?.nfl].filter(Boolean).join(' · ')):null);
+export const playerCell=(r,snapshot,{place=true}={})=>h('span',{class:'dr-player ar-name'},r.player?h('button',{type:'button',class:'ubtn fo-player','data-fk':'p:'+r.playerId,on:{click:e=>openPlayerProfile(r.playerId,e.currentTarget,{snapshot})}},r.name??'Name not listed'):h('b',null,r.name??'Name not listed'),place?h('span',{class:'ar-ps'},[r.pos??'Position not listed',r.player?.team].filter(Boolean).join(' · ')):null);
 export const pill=(key,text,on,press)=>h('button',{type:'button',class:'ubtn sm','data-fk':key,'aria-pressed':String(on),on:{click:press}},text);
 /** One bar for each row, all on one scale from zero. The number is beside its bar, so the drawing is hidden from screen readers. rows: [{label, value, text, mine}] */
 export function Bars(rows,name){

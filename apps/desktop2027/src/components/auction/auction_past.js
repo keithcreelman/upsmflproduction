@@ -43,9 +43,9 @@ export function franchiseResearch({since,history,season,wins,replay,index,ids}){
   return {...out,average:out.total===null||!out.won?null:out.total/out.won,now:{won:mine.length,total:known?mine.reduce((n,w)=>n+w.amount,0):null,points:points.filter(v=>v!==null).reduce((n,v)=>n+v,0),unscored:points.filter(v=>v===null).length,top:mine.filter(w=>isAmount(w.amount)).sort((a,b)=>b.amount-a.amount||a.at-b.at).slice(0,2)}};
  });
 }
-/** The largest shares, as whole percents: [['RB', 39], …]. A share under 1% isn't listed. */
-export function shares(values,most=3){
- const all=values.reduce((a,b)=>a+b,0);
+/** The largest shares, as whole percents: [['RB', 39], …]. A share under 1% isn't listed. unlisted: what went to a position MFL doesn't list; it counts in the whole. */
+export function shares(values,most=3,unlisted=0){
+ const all=values.reduce((a,b)=>a+b,unlisted);
  return all?values.map((v,i)=>[GROUPS[i],Math.round(v/all*100)]).filter(([,p])=>p>0).sort((a,b)=>b[1]-a[1]).slice(0,most):[];
 }
 
