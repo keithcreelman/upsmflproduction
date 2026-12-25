@@ -274,6 +274,7 @@ button.st-option:disabled { cursor:default; color:var(--ups-color-text-secondary
 .st-tag { display:inline-block; white-space:nowrap; font-size:var(--ups-size-caption); font-weight:var(--ups-weight-semibold); color:var(--ups-color-text-secondary); border:var(--ups-border-width-hairline) solid var(--ups-color-border-control); border-radius:var(--ups-radius-control); padding-inline:var(--ups-space-3); }
 .st-tag.is-on { border-color:var(--ups-color-accent-interactive); color:var(--ups-color-accent-interactive); }
 .st-nowrap { white-space:nowrap; }
+.st-page .st-changes .st-unchecked { color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); white-space:normal; inline-size:20ch; }
 .st-crumb { margin:var(--ups-space-4) 0 0; color:var(--ups-color-text-secondary); font-size:var(--ups-size-small); }
 .st-crumb b { color:var(--ups-color-text-primary); }
 @media (width >= 1000px) { .st-cols.is-three { grid-template-columns:repeat(3,minmax(0,1fr)); } }

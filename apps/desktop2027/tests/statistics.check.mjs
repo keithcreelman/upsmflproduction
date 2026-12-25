@@ -52,7 +52,7 @@ test('league statistics: unknown values sort last both ways, and best weeks keep
 });
 // ---------- trends, salaries, changed scores and columns ----------
 import {windows,least,changeLines,rising,nextSalary,FLOORS} from '../src/data/stat_trends.js';
-import {CHANGES,CHANGE_TYPES,changeEffects,changesFor} from '../src/data/stat_corrections.js';
+import {CHANGES,CHANGE_TYPES,changeEffects,changesFor,seedsUnmoved} from '../src/data/stat_corrections.js';
 import {USE,WAITING,filterChoices,withheldFilters} from '../src/data/statistics_columns.js';
 import {sameRules} from '../src/data/statistics_model.js';
 import {playerIndex} from '../src/data/player_index.js';
@@ -86,6 +86,23 @@ test('Stat corrections: every change is what MFL has now, and what it did is wor
  const added=find('Shaun Wade');assert.deepEqual([added.original,added.before.games,added.before.ppg,added.after.games],[null,0,null,1],'no score is not a zero');
  assert.ok(effects.filter(c=>c.week>index.regularThrough).every(c=>c.before===null&&c.after===null),'a playoff week never moves a regular-season figure');
  assert.ok(changesFor(index).has(by('Jaylen Warren').id));
+});
+test('Stat corrections: no seed moved is worked out from results, All-Play and points for, and falls back to not verified',()=>{
+ const effects=changeEffects(index,snapshot),week14=effects.filter(c=>c.week===14),started=week14.filter(c=>c.line?.started);
+ assert.equal(started.length,4);assert.ok(started.every(c=>c.seedsSame===true&&c.games.every(g=>!g.changed)));
+ const nudged=change=>changeEffects(index,{...snapshot,...change}).filter(c=>c.week===14).map(c=>c.seedsSame);
+ // one other team's week moved to 230.4 falls between Gride's 230.2 and 230.7, so an All-Play comparison changes
+ const team='0006',moved=snapshot.matchups.map(m=>m.week!==14?m:{...m,pointsA:m.franchiseA===team?230.4:m.pointsA,pointsB:m.franchiseB===team?230.4:m.pointsB});assert.ok(nudged({matchups:moved}).every(v=>v===null),'an All-Play change isn’t called unmoved');
+ // points for that close: Gride's half point would pass the next team
+ const gride=snapshot.rows.find(r=>r.franchiseId==='0003').pointsFor;assert.ok(nudged({rows:snapshot.rows.map(r=>r.franchiseId===team?{...r,pointsFor:gride-0.2}:r)}).every(v=>v===null),'nor a change in the order by points for');
+ assert.ok(nudged({matchups:snapshot.matchups.filter(m=>!(m.week===14&&[m.franchiseA,m.franchiseB].includes(team)))}).every(v=>v===null),'nor a week with a team missing');
+ assert.ok(effects.filter(c=>c.week>index.regularThrough).every(c=>c.seedsSame===null));
+ assert.equal(seedsUnmoved({net:new Map(),matches:[],rows:null,teams:undefined}),null);
+});
+test('Stat corrections: an original only one saved source shows is marked, and those are the players on no UPS roster that week',()=>{
+ const week14=changeEffects(index,snapshot).filter(c=>c.week===14);assert.equal(week14.filter(c=>!c.checked).length,11);
+ for(const c of week14)assert.equal(c.checked,Boolean(c.line?.franchiseId),c.p.name);
+ assert.ok(CHANGES.filter(c=>c.week===15).every(c=>c.checked));
 });
 test('Columns: every position opens with football figures, and what isn’t cleared has a place, a reason and no value',()=>{
  for(const pos of ['QB','RB','WR','TE','PK','PN','DL','LB','DB'])assert.ok(USE[pos].length>=4,pos);
