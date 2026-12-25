@@ -8,14 +8,14 @@ export const CHANGE_TYPES=Object.freeze([
  ['Official scoring correction','An official stat correction, independently confirmed.'],['MFL score updated','An existing MFL score changed.'],
  ['MFL score added','A previously missing MFL score appeared.'],['UPS data correction','A UPS calculation or data issue was corrected.']]);
 // [season, week, first read, later read, [player number, original score or null, revised score]..., players whose original has only one saved source]
-// MFL's own weekly results from the first read cover the players on a UPS roster that week, and each of those originals matches them. The rest come from one saved comparison and nothing else confirms them.
+// MFL's own weekly results from the first read cover the players on a UPS roster that week, and each of those originals matches them. The rest come from one saved comparison and nothing else confirms them. Week 15's originals are all in the saved December 23 read of every player.
 const READS=[
  [2026,14,'2026-12-15','2026-12-18',[['15484',8.5,7.5],['17822',2.6,2.1],['16667',8,7.5],['15875',7.4,6.6],['14467',14,13],['10816',5.5,6],['16018',13.8,13],['15742',9,9.2],['16266',10.5,12],['16485',3,3.5],['17560',14,14.5],['17844',null,1.5],['16152',34.4,34.6],['14253',null,0.5],['14412',11.5,12],['17621',4.5,5],['15436',null,2.9],['17843',null,1]],['15484','17822','14467','10816','16018','16485','17844','14253','17621','15436','17843']],
  [2026,15,'2026-12-23','2026-12-24',[['12988',3.6,4.4],['16284',5,5.5],['16664',13.5,13],['17851',null,3.5],['17852',null,0.8],['17853',null,1.5]],[]],
 ];
 /** The first read anything was compared with. Changes before it were never looked for. */
 export const COMPARED_SINCE=READS[0][2];
-/** Every change: {id, season, week, original, revised, first, found, type, checked}. checked: a second saved MFL read shows the same original. */
+/** Every change: {id, season, week, original, revised, first, found, type, checked}. checked: a saved MFL read shows the original. */
 export const CHANGES=Object.freeze(READS.flatMap(([season,week,first,found,list,alone])=>list.map(([id,original,revised])=>Object.freeze({id,season,week,original,revised,first,found,type:original===null?'MFL score added':'MFL score updated',checked:!alone.includes(id)}))));
 /** The changes inside the weeks an index covers, by player, and only where the page's score still is the revised one: Map(id → [change]). */
 export function changesFor(index){
