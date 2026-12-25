@@ -13,12 +13,14 @@ export function suggestionFor(phase){
  if(phase.id==='playoffs')return {area:'game-day',when:'Playoffs',words:'open the brackets',section:'Playoffs'};
  return null;
 }
-export function SeasonLine(snapshot,hash,sections){
+const same=(a,b)=>String(a).trim().toLowerCase()===String(b).trim().toLowerCase();
+/** sections: the names on the page's tabs. here: the one that is open. */
+export function SeasonLine(snapshot,hash,sections,here=sectionFrom(sections,hash)){
  if(!snapshot?.calendar)return null;const s=suggestionFor(phaseOf(snapshot,homeNow(snapshot)));
- if(!s||areaOf(hash)!==s.area||!sections.includes(s.section))return null;const here=sectionFrom(sections,hash);if(here===s.section)return null;
+ if(!s||areaOf(hash)!==s.area||!sections.some(x=>same(x,s.section))||same(here,s.section))return null;
  return h('p',{class:'season-line'},h('b',null,s.when+':'),' ',h('a',{class:'ulink',href:sectionHref(s.area,s.section)},s.words,' ',icon('arrow-right')),h('span',{class:'muted cap'},'You stay on '+here+'.'));
 }
 /** Puts the line under a page's own section tabs, when there is one to show. */
 export function addSeasonLine(page,snapshot,hash){
- const tabs=page.querySelector?.('.kit-tabs');if(!tabs)return;const line=SeasonLine(snapshot,hash,[...tabs.querySelectorAll('a')].map(a=>a.textContent));if(line)tabs.after(line);
+ const tabs=page.querySelector?.('.kit-tabs');if(!tabs)return;const line=SeasonLine(snapshot,hash,[...tabs.querySelectorAll('a')].map(a=>a.textContent),tabs.querySelector('[aria-current="page"]')?.textContent);if(line)tabs.after(line);
 }

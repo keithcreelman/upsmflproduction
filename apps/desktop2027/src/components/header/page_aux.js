@@ -24,8 +24,8 @@ export function PageAux({hash,season,firstSection='',commissioner=false}){
   rules.length?h('span',{class:'pg-rules'},h('span',{class:'pg-q','aria-hidden':'true'},'?'),h('span',{class:'sr-only'},'Rules for this page: '),rules.flatMap((t,i)=>[i?' · ':' ',h('a',{class:'ulink',href:topicHref(t.id)},t.title)])):null,
   tools?h('a',{class:'pg-cm',href:sectionHref('commissioner',tools),'aria-label':'Commissioner: '+tools},'Commissioner ',icon('arrow-right')):null);
 }
-/** Puts it at the end of the page's own title line. A page with no such line is left alone. */
+/** Puts it at the end of the page's own title line. A page with no such line is left alone, and Auctions keeps its own link to the commissioner's tools. */
 export function addPageAux(page,{hash,season,commissioner}){
- const head=page.querySelector?.('.pg-title');if(!head)return;const tab=page.querySelector('.kit-tabs a'),firstSection=(tab?.getAttribute('href')??'').split('/')[2]??'';
- const aux=PageAux({hash,season,firstSection,commissioner});if(aux)head.append(aux);
+ const head=page.querySelector?.('.pg-title,.ar-title');if(!head)return;const tab=page.querySelector('.kit-tabs a'),firstSection=(tab?.getAttribute('href')??'').split('/')[2]??'';
+ const aux=PageAux({hash,season,firstSection,commissioner:commissioner&&!page.querySelector('.ar-commish')});if(aux)head.append(aux);
 }

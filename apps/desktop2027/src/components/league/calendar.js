@@ -20,6 +20,11 @@ const LONG={offseasonOpens:'Offseason opens',playoffs1:'Round 1 begins (Week 15)
 const shared=k=>EVENT_NAMES[k].split(' · ')[0],PLAYOFF_EVENT={playoffs1:'Round 1',playoffs2:shared('playoffs2'),finals:shared('finals')};
 /** The offseason openings the league has set, as calendar rows. Opening the offseason opens no kind of move by itself. */
 export const openings=calendar=>Object.entries(OPENINGS).filter(([y])=>calendar.rows.some(r=>r.season===Number(y))).map(([y,o])=>({season:Number(y),key:'offseasonOpens',basis:'set',start:o.day,end:null,time:o.time}));
+/** The Round 6 Order Reveal comes before the next Rookie Draft, as an event of its own. Nothing records its date yet, so it has none here; a row that has one takes this one's place. */
+export const orderReveal=calendar=>{const next=calendar.rows.filter(r=>r.key==='rookieDraft').map(r=>r.season).sort((a,b)=>b-a)[0];return next&&!calendar.rows.some(r=>r.key==='orderReveal'&&r.season===next)?[{season:next,key:'orderReveal',basis:'unset',start:null,end:null,time:null}]:[];};
+/** Every date still to be set: the reveal, then the ones Home and the header count. */
+const notSet=(calendar,today)=>[...orderReveal(calendar),...unsetRows(calendar,today)];
+const HREF={orderReveal:'draft-night/round-6-order'},linked=(r,name)=>HREF[r.key]?h('a',{href:'#/'+HREF[r.key]},name):name;
 const longName=r=>r.key==='offseasonOpens'?r.season+' offseason opens':LONG[r.key]??EVENT_NAMES[r.key];
 const OPENS_NOTE='Each kind of move opens when the commissioner turns it on';
 /** The placement games MFL has paired for a playoff week, with the picks each is for. Null until MFL pairs them. */
@@ -48,7 +53,7 @@ export function ownEvents(s,me){
  return {games,moves};
 }
 const event=r=>{const week=PLAYOFF_EVENT[r.key]?14+WEEK_OF[r.key]:null,first=week&&NFL_WINDOWS[r.season]?.[week]?.first,time=r.time??(first?.[0]===r.start?first[1]:null);
- return {start:r.start,end:r.end,clock:time?easternTimeLabel(time):null,kind:r.basis==='rule'?'expected':'set',name:first?PLAYOFF_EVENT[r.key]+' · Week '+week+' kicks off':longName(r)};};
+ return {start:r.start,end:r.end,href:HREF[r.key],clock:time?easternTimeLabel(time):null,kind:r.basis==='rule'?'expected':'set',name:first?PLAYOFF_EVENT[r.key]+' · Week '+week+' kicks off':longName(r)};};
 const endEvent=w=>({start:w.start,clock:w.final?null:'Last kickoff '+easternTimeLabel(w.time),kind:'set',name:'Week '+w.week+' ends'+(w.final?' · season complete':'')});
 const CLASS={expected:' cal-expected',mine:' cal-mine',done:' cal-done',ran:' cal-ran',set:''};
 const item=(when,name,mark,note)=>h('li',null,h('span',{class:'cal-when'},when),h('div',null,h('b',null,name),' ',mark,note?h('small',{class:'muted'},note):null));
@@ -80,10 +85,10 @@ function Month({snapshot,me,mine,level}){
   agenda.replaceChildren(...(days.length?days.map(c=>h('li',{class:c.day===today?'cal-today':null},h('b',{class:'cal-when'},weekdayDateLabel(c.day).replace(/, \d{4}$/,'')),h('div',null,many(c).map(box)))):[h('li',null,'No '+(mine?'dates':'league dates')+' this month.')]),...(ran?[h('li',{class:'muted cal-rest'},'Blind bids also ran on '+ran+' other '+(ran===1?'day':'days')+' this month.')]:[]));
  }
  draw();
- const coming=mine?[...own.games.filter(g=>g.kind==='mine').map(g=>({at:g.start,node:item(weekdayDateLabel(g.start),g.name,Mark('official'),g.note+' · begins that day')})),...next.map(r=>({at:r.start,node:item(whenLabel(r),longName(r),chip(r),dateSource(r,calendar.rows))}))]:next.map(r=>({at:r.start,node:item(whenLabel(r),longName(r),chip(r),placementNote(snapshot,r)??dateSource(r,calendar.rows))}));
- const {past}=calendarGroups(calendar),unset=unsetRows(calendar,todayOr(calendar.snapshotDate)),finals=next.find(r=>r.key==='finals'),order=!mine&&finals?{at:(ends.at(-1)?.start??finals.start)+'~',node:item('After Week '+(snapshot.throughWeek+3),(snapshot.season+1)+' Rookie Draft order (rounds 1–5)',Mark('calculated'),'From the final brackets; official once MFL records it')}:null;
+ const coming=mine?[...own.games.filter(g=>g.kind==='mine').map(g=>({at:g.start,node:item(weekdayDateLabel(g.start),g.name,Mark('official'),g.note+' · begins that day')})),...next.map(r=>({at:r.start,node:item(whenLabel(r),linked(r,longName(r)),chip(r),dateSource(r,calendar.rows))}))]:next.map(r=>({at:r.start,node:item(whenLabel(r),linked(r,longName(r)),chip(r),placementNote(snapshot,r)??dateSource(r,calendar.rows))}));
+ const {past}=calendarGroups(calendar),unset=notSet(calendar,todayOr(calendar.snapshotDate)),finals=next.find(r=>r.key==='finals'),order=!mine&&finals?{at:(ends.at(-1)?.start??finals.start)+'~',node:item('After Week '+(snapshot.throughWeek+3),(snapshot.season+1)+' Rookie Draft order (rounds 1–5)',Mark('calculated'),'From the final brackets; official once MFL records it')}:null;
  const todayIs=todayOr(calendar.snapshotDate),endings=ends.filter(w=>w.start>=todayIs).map(w=>({at:w.start,node:item(weekdayDateLabel(w.start),'Week '+w.week+' ends'+(w.final?' · season complete':''),Mark('official'),'Last NFL kickoff '+easternTimeLabel(w.time)+', from MFL’s NFL schedule')}));
- const pages=[...coming,...endings,...(order?[order]:[])].sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:0).map(x=>x.node),none=[...(mine?[]:[item('Not set','Round 6 Order Reveal',Mark('notSet','Not configured'),'Added when the commissioner sets it')]),...unset.map(r=>item('Not set',r.season+' '+EVENT_NAMES[r.key].replace(/^T/,'t'),chip(r),'Added when the commissioner sets it'))];
+ const pages=[...coming,...endings,...(order?[order]:[])].sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:0).map(x=>x.node),none=unset.map(r=>item('Not set',linked(r,r.season+' '+EVENT_NAMES[r.key].replace(/^T/,'t')),chip(r),'Added when the commissioner sets it'));
  return [h('div',{class:'cal-two'},h('div',null,h('div',{class:'cal-bar'},title,back,forward),grid,agenda,h('p',{class:'cal-legend muted cap'},mine?h('span',{class:'cal-event cal-mine'},'your games'):null,h('span',{class:'cal-event'},'official'),h('span',{class:'cal-event cal-expected'},'provisional'),mine?h('span',{class:'cal-event cal-done'},'your recorded moves'):h('span',{class:'cal-event cal-ran'},'blind bids already run'),h('span',null,'ET throughout'))),
    h('aside',{class:'hs-side'},Panel(mine?'Coming up for you':'Coming up',h('ul',{class:'cal-list'},pages,none)),
     Panel('Recently changed',h('p',null,'When a league date changes, it will show here with the old and new date. Nothing is listed yet: the change history starts when this calendar goes live.')),
@@ -92,13 +97,13 @@ function Month({snapshot,me,mine,level}){
 }
 function YearView({calendar:saved,state,level}){
  const calendar={...saved,rows:[...saved.rows,...openings(saved)]};
- const years=[...new Set(calendar.rows.filter(r=>r.start).map(r=>Number(r.start.slice(0,4))))].sort(),today=todayOr(calendar.snapshotDate),holder=h('div'),unset=unsetRows(calendar,today);
+ const years=[...new Set(calendar.rows.filter(r=>r.start).map(r=>Number(r.start.slice(0,4))))].sort(),today=todayOr(calendar.snapshotDate),holder=h('div'),unset=notSet(calendar,today);
  let year=years.includes(state.calendarYear)?state.calendarYear:Number(today.slice(0,4));
  function draw(focus){state.calendarYear=year;
   holder.replaceChildren(h('div',{class:'cal-bar'},h(level,{id:'cal-month'},year+' at a glance'),years.map(y=>h('button',{type:'button',class:'ubtn sm',id:'cal-year-'+y,'aria-pressed':String(y===year),on:{click:()=>{year=y;draw('cal-year-'+y);}}},y))),
    h('ol',{class:'cal-year'},MONTHS.map((name,m)=>{const from=iso(year,m,1),to=iso(year,m+1,0),rows=calendar.rows.filter(r=>r.start&&r.start<=to&&(r.end??r.start)>=from).sort((a,b)=>a.start<b.start?-1:1),now=today.slice(0,7)===year+'-'+pad(m+1);
     return h('li',{class:now?'cal-today':null,'aria-current':now?'date':null},h('h4',null,name),rows.length?h('ul',null,rows.map(r=>h('li',{class:'cal-event'+(r.basis==='rule'?' cal-expected':'')+((r.end??r.start)<today?' cal-done':'')},h('b',null,whenLabel(r).replaceAll(', '+year,'')),h('span',null,longName(r)),r.basis==='rule'?Mark('provisional'):null))):h('p',{class:'muted cap'},'No league dates'));})),
-   ...(unset.some(r=>r.season===year)?[h('ul',{class:'cal-list'},unset.filter(r=>r.season===year).map(r=>item('Not set',EVENT_NAMES[r.key],chip(r),'Added when the commissioner sets it')))]:[]));
+   ...(unset.some(r=>r.season===year)?[h('ul',{class:'cal-list'},unset.filter(r=>r.season===year).map(r=>item('Not set',linked(r,EVENT_NAMES[r.key]),chip(r),'Added when the commissioner sets it')))]:[]));
   if(focus)holder.querySelector('#'+focus)?.focus();}
  draw();return [holder,h('p',{class:'cal-legend muted cap'},h('span',{class:'cal-event'},'official'),h('span',{class:'cal-event cal-expected'},'provisional'),h('span',{class:'cal-event cal-done'},'already happened'),h('span',null,'ET throughout'))];
 }

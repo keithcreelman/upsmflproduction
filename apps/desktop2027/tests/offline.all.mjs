@@ -166,6 +166,9 @@ import './league_standings.check.mjs';
 import './league_more.check.mjs';
 import './clinching.check.mjs';
 import './market_facts.check.mjs';
+import './draft_night.check.mjs';
+import './draft_night_live.check.mjs';
+import './draft_night_server.check.mjs';
 
 // A test file missing from this list would pass on its own and never run here.
 import test from 'node:test';

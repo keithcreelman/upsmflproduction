@@ -149,7 +149,7 @@ const cases = {
   },
   'every old name opens a real page': async (b) => {
     const D = await visit(b, { signIn: SIGN_IN }), list = await D.page.evaluate(async () => (await import('/js/data/old_names.js')).OLD_NAMES.map((o) => [o.old, o.href]));
-    for (const [old, href] of list) { await D.to(href.slice(2)); assert.doesNotMatch(await D.page.locator('#ups-h1').innerText(), /not found|doesn’t exist/i, old); const tab = href.split('/')[2]; if (tab) assert.equal(await D.page.locator(`.kit-tabs a[href="${href}"][aria-current="page"]`).count(), 1, old + ' → ' + href); } await D.end();
+    for (const [old, href] of list) { await D.to(href.slice(2)); assert.doesNotMatch(await D.page.locator('#ups-h1').innerText(), /not found|doesn’t exist/i, old); const tab = href.split('/')[2]; if (tab) assert.equal(await D.page.locator(`.kit-tabs a:is([href="${href}"],[href^="${href}/"])[aria-current="page"]`).count(), 1, old + ' → ' + href); } await D.end();
   },
 };
 test('Home and the shell', { skip: !tools, concurrency: 4 }, async (t) => {
