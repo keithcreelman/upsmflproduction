@@ -144,8 +144,10 @@ test('where the record only knows a change to the day, the maximum is a range th
  // Firm again once the change is known to be in: August 2, 1:57 PM Eastern. Another team is never affected.
  assert.equal(mostThen('0009','Jonathon Cooper','2026-08-02T17:58:00Z').code==='unsure',false);assert.equal(mostThen('0008','Jonathon Cooper','2026-08-02T12:00:00Z').code==='unsure',false);
 });
-test('with each change at its own time, no 2026 bid or nomination is over the maximum because of a salary',()=>{
- const over=[];for(const r of ROOMS.events.faa.rows){if(r[1]==='W'||r[5])continue;const m=mostOn(auctionAt({replay:ROOMS,id:'faa',team:r[2],now:r[0]*1000-1000,who:WHO}),r[3],WHO);assert.ok(m.known||m.code==='unsure',m.why);if(r[4]>(m.known?m.most:m.high))over.push([WHO.get(r[3]).name,r[4],m.code??m.most]);}
- // Both are the open question about players a team leads, not money the record has wrong: the page keeps back more until it is ruled.
- assert.deepEqual(over,[['Jared Goff',5000,4000],['Nick Mullens',1000,'over_if_all_won']]);
+test('every 2026 bid and nomination against the maximum a second before it, losing bids included: six are over it, and none because of a salary',()=>{
+ const over=[];let n=0;for(const r of ROOMS.events.faa.rows){if(r[1]==='W')continue;n++;const team=r[5]??r[2],m=mostOn(auctionAt({replay:ROOMS,id:'faa',team,now:r[0]*1000-1000,who:WHO}),r[3],WHO);assert.ok(m.known||m.code==='unsure',m.why);if(r[4]>(m.known?m.most:m.high))over.push([team,WHO.get(r[3]).name,r[4],m.code??m.most]);}
+ assert.equal(n,538);
+ // Team 0005 on July 25: all five are over the rule that keeps $1,000 for each spot still owed, which MFL doesn't check. Four are over whichever way the question about
+ // players a team leads is ruled; the bid on Jared Goff would fit if they count. Nick Mullens would have been a 36th player if they count.
+ assert.deepEqual(over,[['0005','Lamar Jackson',42000,37000],['0005','Dak Prescott',42000,37000],['0005','Lamar Jackson',43000,37000],['0005','Jonathan Taylor',40000,37000],['0005','Jared Goff',5000,4000],['0006','Nick Mullens',1000,'over_if_all_won']]);
 });
