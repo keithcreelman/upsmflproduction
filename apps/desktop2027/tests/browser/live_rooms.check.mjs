@@ -38,21 +38,23 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
   }));
   // Who may be available: the same checks for its own controls on a phone.
   const c=await open(375,'auctions/room');await c.evaluate(()=>{location.hash='#/auctions/prepare';});await c.waitForSelector('.lr-coming');assert.deepEqual(await c.evaluate(()=>[...document.querySelectorAll('.lr-coming :is(button,select,input)')].filter(n=>n.getClientRects().length&&!n.closest('.dr-player')&&n.getBoundingClientRect().height<44).map(n=>n.textContent.slice(0,30))),[]);await c.close();
+  // The bid panel is one step, as approved: the amount, what it does and the exact words are all on the panel the button is on.
+  // Opening it also selects him on the board, so he is selected first and the board has nothing else to change.
   // A bid without practice ends at "nothing was sent", and the board doesn't change.
-  const p=await open(1440,'auctions/room');await p.selectOption('#lr-day',{index:3});const before=await p.locator('.lr-main').innerText();
-  const bid=async(name,amount,press)=>{await p.click('[aria-label="Bid on '+name+'"]');await p.fill('#lr-amount',String(amount));await box(p).getByRole('button',{name:'Review'}).click();await box(p).getByRole('button',{name:press}).click();await p.waitForTimeout(150);const t=await box(p).innerText();await p.keyboard.press('Escape');await p.waitForTimeout(100);return t;};
-  assert.match(await bid('Ryan Eckley',4000,'Place bid'),/Nothing was sent/);assert.equal(await p.locator('.lr-main').innerText(),before);
+  const p=await open(1440,'auctions/room');await p.selectOption('#lr-day',{index:3});await p.click('[aria-label="Show my maximum for Ryan Eckley"]');const before=await p.locator('.lr-main').innerText();
+  const bid=async(name,amount,press)=>{await p.click('[aria-label="Bid on '+name+'"]');await p.fill('#lr-amount',String(amount));await box(p).getByRole('button',{name:press}).click();await p.waitForTimeout(150);const t=await box(p).innerText();await p.keyboard.press('Escape');await p.waitForTimeout(100);return t;};
+  assert.match(await bid('Ryan Eckley',4000,'Submit bid'),/Nothing was sent/);assert.equal(await p.locator('.lr-main').innerText(),before);
   // Too much is refused before the last step, with the most he can bid.
-  await p.click('[aria-label="Bid on Ryan Eckley"]');await p.fill('#lr-amount','290000');await box(p).getByRole('button',{name:'Review'}).click();assert.match(await p.locator('#lr-amount-why').innerText(),/more than you can bid.*The most is/);await p.keyboard.press('Escape');
+  await p.click('[aria-label="Bid on Ryan Eckley"]');await p.fill('#lr-amount','290000');assert.match(await p.locator('#lr-amount-why').innerText(),/more than you can bid.*The most is/);assert.equal(await box(p).getByRole('button',{name:'Submit bid'}).isDisabled(),true);await p.keyboard.press('Escape');
   // Practice: each answer reads differently, an unsettled one takes the money figure away and gives it back when checked.
-  await p.check('#lr-practice');assert.match(await bid('Ryan Eckley',4000,'Place practice bid'),/Practice: Leading/);
-  await p.selectOption('#lr-answer','refused');assert.match(await bid('Alex Wright',3000,'Place practice bid'),/not changed/);
-  await p.selectOption('#lr-answer','lost');assert.match(await bid('Derwin James',4000,'Place practice bid'),/not confirmed/);assert.match(await p.locator('.lr-pin').innerText(),/Not verified/);assert.match(await p.locator('.lr-board tr',{hasText:'Derwin James'}).innerText(),/Practice[\s\S]*Not confirmed/);
+  await p.check('#lr-practice');assert.match(await bid('Ryan Eckley',4000,'Submit practice bid'),/Practice: Leading/);
+  await p.selectOption('#lr-answer','refused');assert.match(await bid('Alex Wright',3000,'Submit practice bid'),/not changed/);
+  await p.selectOption('#lr-answer','lost');assert.match(await bid('Derwin James',4000,'Submit practice bid'),/not confirmed/);assert.match(await p.locator('.lr-pin').innerText(),/Not verified/);assert.match(await p.locator('.lr-board tr',{hasText:'Derwin James'}).innerText(),/Practice[\s\S]*Not confirmed/);
   // It never arrived, but it holds money and a spot: the bar, the money panel and the team row all say Practice.
   assert.match(await p.locator('.lr-pin').innerText(),/Practice numbers, not 2026/);assert.match(await p.locator('.lr-rail section',{hasText:'My money'}).innerText(),/Practice/);await p.click('[data-fk="lr-view:teams"]');assert.match(await p.locator('.lr-teams tr',{hasText:'L.A. Looks'}).innerText(),/Practice/);await p.click('[data-fk="lr-view:open"]');
   await checkTwice(p);assert.doesNotMatch(await p.locator('.lr-pin').innerText(),/Not verified/);
   // A bid stuck on the way: checking MFL doesn't free its money, stopping it does.
-  await p.selectOption('#lr-answer','stuck');await p.click('[aria-label="Bid on Derwin James"]');await p.fill('#lr-amount','4000');await box(p).getByRole('button',{name:'Review'}).click();await box(p).getByRole('button',{name:'Place practice bid'}).click();await p.waitForFunction(()=>/not confirmed/i.test([...document.querySelectorAll('dialog,[role=dialog]')].at(-1)?.innerText??''));await p.keyboard.press('Escape');
+  await p.selectOption('#lr-answer','stuck');await p.click('[aria-label="Bid on Derwin James"]');await p.fill('#lr-amount','4000');await box(p).getByRole('button',{name:'Submit practice bid'}).click();await p.waitForFunction(()=>/not confirmed/i.test([...document.querySelectorAll('dialog,[role=dialog]')].at(-1)?.innerText??''));await p.keyboard.press('Escape');
   await p.locator('[data-fk^="check:"]').click();await p.waitForFunction(()=>/may still arrive/.test(document.querySelector('.lr-notices').innerText));assert.match(await p.locator('.lr-pin').innerText(),/Not verified/);
   await p.getByRole('button',{name:'Stop it and check MFL'}).click();await p.waitForFunction(()=>/MFL may still take it/.test(document.querySelector('.lr-notices p').innerText));
   // stopping ends only this side: the money stays held, in words, until MFL's list is read again after the wait

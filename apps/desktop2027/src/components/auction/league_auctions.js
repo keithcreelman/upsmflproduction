@@ -14,11 +14,13 @@ import {playerIndex,contractText,searchKey} from '../../data/player_index.js';
 import {NEXT_SEASON_LEAVES_OUT} from '../../data/cap_room.js';
 import {POSITIONS,dateLabel,snapshotDateLabel,weekdayDateLabel,plural,isAmount,moneyExact} from '../../format/index.js';
 import {EVENT_NAMES,whenLabel} from '../standings/calendar_verified.js';
+import {AuctionHead} from './auction_head.js';
 import {AuctionRoom} from '../../live_rooms/auction_room.js';
 import {ComingUp,NextSpots} from '../../live_rooms/coming_up.js';
 import {AUCTIONS,auctionWins,totals,byTeam,byPosition,byDay,teamStanding} from './auction_model.js';
 
-export const AUCTION_SECTIONS=Object.freeze(['Prepare','Room','My results','League results','Auction summary']);
+/** Every address on the Auctions page. Results is one section with three views, and each of them has its own address. */
+export const AUCTION_SECTIONS=Object.freeze(['Prepare','Room','My results','League results','Auction summary','History']);
 const team=id=>FranchiseCell({franchise:franchiseById(id)}),fname=id=>franchiseById(id).name,ids=SIM_FRANCHISES.map(f=>f.id);
 const none=text=>h('span',{class:'muted'},text);
 const fact=(label,value,note)=>h('div',null,h('dt',null,label),h('dd',null,value),note?h('dd',{class:'muted cap'},note):null);
@@ -35,7 +37,7 @@ function bar(value,max){
  svg.append(line);return svg;
 }
 // Which auction the results pages show, kept while moving between them.
-let kind=AUCTIONS[0].kind,redraw=()=>{};
+let kind=AUCTIONS[0].kind,event='faa',redraw=()=>{};
 const eventSwitch=()=>toggles('Auction',AUCTIONS.map(a=>[a.kind,a.name]),kind,v=>{kind=v;redraw();}).node;
 const playerCell=(r,snapshot)=>h('span',{class:'dr-player'},r.pos?PositionChip(r.pos):null,r.player?h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>openPlayerProfile(r.playerId,e.currentTarget,{snapshot})}},r.name??'Name not listed'):r.name??'Name not listed');
 const nowCell=r=>!r.player?none('Not listed'):!r.player.franchiseId?none('Free agent'):r.player.franchiseId===r.franchiseId?'Same team':team(r.player.franchiseId);
@@ -100,16 +102,21 @@ function Summary(snapshot,id,wins){
   x.otherAuctionWins?Note('MFL also lists '+x.otherAuctionWins+' auction wins from '+snapshotDateLabel(x.otherAuctionFrom)+' to '+snapshotDateLabel(x.otherAuctionTo)+', outside both league auctions. None of those players joined a roster from them, so they aren’t counted here.'):null];
 }
 const VIEW={'My results':MyResults,'League results':LeagueResults,'Auction summary':Summary};
+const RESULTS=Object.keys(VIEW);
+/** The section in the address. "results" is where the Results tab is spelled out in full. */
+const here=()=>/^#\/auctions\/results\b/i.test(location.hash)?RESULTS[0]:sectionFrom(AUCTION_SECTIONS);
 export function LeagueAuctions({snapshot,franchise}){
- const section=sectionFrom(AUCTION_SECTIONS),index=playerIndex(snapshot),panel=h('div',{class:'dr-view'});
+ const section=here(),tab=RESULTS.includes(section)?'Results':section,index=playerIndex(snapshot),panel=h('div',{class:'dr-view ar-panel'}),top=h('div',null);
  redraw=()=>{
+  const kept=top.contains(document.activeElement)?document.activeElement.dataset.fk:null,season=tab==='Prepare'?snapshot.season+1:snapshot.season;
+  const head=AuctionHead({snapshot,tab,event:event,season,choose:id=>{event=id;redraw();}});top.replaceChildren(head.node);
+  kind=event==='faa'?AUCTIONS[0].kind:AUCTIONS[1].kind;
+  if(kept)top.querySelector('[data-fk="'+kept+'"]')?.focus({preventScroll:true});
   if(section==='Prepare')return panel.replaceChildren(...Prepare(snapshot,franchise.id));
-  if(section==='Room')return panel.replaceChildren(...AuctionRoom(snapshot,franchise.id));
-  const kept=panel.contains(document.activeElement)?document.activeElement.dataset.value:null,wins=auctionWins(snapshot.transactions,index,kind);
-  panel.replaceChildren(...[eventSwitch(),h('p',{class:'research-context'},snapshot.season+' '+AUCTIONS.find(a=>a.kind===kind).name,h('span',{class:'muted'},when(wins)?' · players won '+when(wins):'')),...(wins.length?VIEW[section](snapshot,franchise.id,wins):[empty()])].filter(Boolean));
-  if(kept)panel.querySelector('[data-value="'+kept+'"]')?.focus();
+  if(section==='Room')return panel.replaceChildren(...AuctionRoom(snapshot,franchise.id,{event,head}));
+  const wins=auctionWins(snapshot.transactions,index,kind);
+  panel.replaceChildren(...[...(wins.length?VIEW[section](snapshot,franchise.id,wins):[empty()])].filter(Boolean));
  };
  redraw();
- return h('div',{class:'pg research-page dr-page au-league'},PageHead({title:'Auctions',stamp:'Results and salaries as of '+snapshotDateLabel(snapshot.contracts?.snapshotDate??snapshot.snapshotDate),right:Identity({franchise:franchiseById(franchise.id),slot:'eventBroadcast',optional:true})}),
-  SectionTabs({area:'auctions',label:'Auction sections',sections:AUCTION_SECTIONS,active:section}),panel);
+ return h('div',{class:'pg research-page dr-page au-league ar-page'},top,panel);
 }
