@@ -297,7 +297,8 @@ function onRoute(screen, id) {
   recordEvent('screen', screen.title);
   releaseAnnouncement('route');
   announce('route', `${screen.title} page`);
-  if (sameScreen) { const tab = els.main.querySelector(':is(.kit-tabs,[data-rail]) [aria-current="page"]'); if (tab) { tab.focus({ preventScroll: true }); if (place !== null) scrollTo(0, place); here = entry; places.set(entry, scrollY); return; } }
+  if (sameScreen) { const tab = els.main.querySelector(':is(.kit-tabs,[data-rail]) [aria-current="page"]'); if (tab) { tab.focus({ preventScroll: true }); if (place !== null) scrollTo(0, place); else if (tab.getBoundingClientRect().top < 0) scrollTo(0, 0);   // opened from far down another list: start at its top
+    here = entry; places.set(entry, scrollY); return; } }
   if (!first) { scrollTo(0, place === null ? 0 : place); const h1 = $('#ups-h1'); if (h1) h1.focus({ preventScroll: true }); }
   here = entry; places.set(entry, scrollY); welcome();
 }
