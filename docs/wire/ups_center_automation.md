@@ -132,11 +132,20 @@ Ranking: **early** weeks (1-4) let only single-week facts and odds-vs-preseason 
 - *Division Week*: the "sweep you know about" line for the Big Story team; division records (6-0, "everything won has been won somewhere else", "everyone is 3-3 against it, so the overall record decides"); a shared overall record with the division-title odds and the scoring-rank slide; a non-sweeper with a better title chance (5% or more); the lowest score of the week; a play-card player's points.
 - *Elias*: what stat changed and whose half point, the tenths gap that swapped the All-Play game, season records before and after, the scoring-rank swap, "nobody's result flipped" and the neighbor that did not move.
 - *Plays*: biggest and second-biggest bargain, the owner's week record, a box line turned into prose, and the combined miss per team ("projected points that never showed up", "points under projection").
-- *Season So Far*: Dominant teams, the scoring-rank movers (three places or more), the Survival Line for the top four, the team where the All-Play and win-total histories disagree, the bottom three, luck and bench.
+- *Season So Far*: Dominant teams, the scoring-rank movers (three places or more), the Survival Line for the top four **teams whose playoff berth is still undecided** (the clinch engine's clinched and eliminated teams are left out; Keith 2026-12-10), the undecided team where the All-Play and win-total histories disagree, the bottom three undecided teams, luck and bench. With no undecided team the Survival Line sentences are omitted.
 
 **Validation additions.** New claim kinds, each recomputed by separate code in `ups_center_validate.py`: `arch:*` (archive All-Play, ranks, finishes, full seasons, previous-week and at-or-below counts), `wkrec`, `wkrank`, `divrec`, `divweek`, `miss` (summed projection shortfall) and `quoteid` and real checks for `elias:*` (frozen published scores and the Elias report; before this they passed unchecked). Markup balance is an error in the validator and in check item 7 (Week 8's plays ledger had a stray `</div>` that closed the page wrapper and un-styled the last segment).
 
 **Known limits.** The story prose is template-built, so it is plainer than a hand edit: the editor adds the angle the data cannot pick (Week 8's Josh Martel climb, full-season context such as 2018's 25-1) and the Kenny lines. The history triggers need the archive file on Keith's Mac; without it the other triggers (or a fallback story) lead, and the run's data note says so. Parity for Week 8 (generated vs published): see the PR; the published sentences that stay hand-only are listed there with the reason.
+
+## Reporting standards
+
+Every issue follows **[the UPS Center reporting standard](ups_center_reporting_standard.md)**, the one authoritative specification. It covers format and Boomer, the four questions, status-driven segments, facts and injuries, measures, trades and picks, rules and forecasts, and its enforcement map. The steps from draft to announcement are in **[the weekly runbook](ups_center_weekly_runbook.md)**. The reviewer packet uses **[the review checklist](ups_center_review_checklist.md)**. Do not restate the standards here. Change them in that file.
+
+What the generator itself enforces:
+- the Survival Line covers only teams the clinch engine has neither clinched nor eliminated (`ups_center_story_issue.py`);
+- the validator fails reader text with H1&ndash;H6 labels, notes to the writer, or uncited injury-timing claims;
+- `ups_center_edition_check.py` checks any edition (generated or hand-edited) against the standard's automated rules.
 
 ## What the draft contains (legacy format)
 

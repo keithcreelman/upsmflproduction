@@ -870,9 +870,9 @@ class Issue:
                      'before publication.</div>' % len(self.gaps)) if self.gaps else ""
         method = ('<div class="wire-method"><details><summary class="wire-mh">How this was built <span class="wire-method-count">'
                   '&mdash; 3 notes</span></summary><div class="wire-method-body"><div><b>Sources.</b> MFL scores, standings, '
-                  'schedules, transactions and Elias posts; the league&rsquo;s D1 copies, checked against MFL; MFL projections '
-                  'as saved before each kickoff; nflverse expected points; the archived league Discord.</div><div><b>Status.'
-                  '</b> Automated draft (ups_center_auto.py), generated %s. Not published.</div>%s</div></details></div>' % (
+                  'schedules, transactions and Elias posts; league records checked against MFL; MFL projections '
+                  'as saved before each kickoff; expected points from NFL play-by-play; the archived league Discord.</div><div><b>Status.'
+                  '</b> Automated draft, generated %s. Not published.</div>%s</div></details></div>' % (
                       et_clock(generated_at), gaps_note))
         meta = ("<!--wire-meta\n  Automated UPS Center draft (ups_center_auto.py). Rebuild the index with: python "
                 "pipelines/etl/wire/wire.py index\n  familyId: weekly\n  season: %d\n  week: %d\n  status: draft\n  "

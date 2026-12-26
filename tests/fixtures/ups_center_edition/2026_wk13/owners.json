@@ -1,0 +1,15 @@
+{
+ "_note": "Owner display names for 2026 (D1 franchises owner_name, as used by the Week 13 build). Fallback only: the checker reads site/rookies/franchise_assets_<season>.json first.",
+ "0001": "Ryan Bousquet",
+ "0002": "Derrick Whitman",
+ "0003": "Matt Gerardi",
+ "0004": "Brian Cutting",
+ "0005": "Eric Martel",
+ "0006": "Brian Cross",
+ "0007": "Josh Martel",
+ "0008": "Keith Creelman",
+ "0009": "Bear Dunn",
+ "0010": "Shawn Blake",
+ "0011": "Eric Mannila",
+ "0012": "Chris Klingenberg"
+}

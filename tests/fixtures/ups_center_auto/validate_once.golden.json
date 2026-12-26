@@ -152,7 +152,7 @@
    "odds": 51,
    "pf": 12,
    "proj": 20,
-   "pts": 22,
+   "pts": 24,
    "quote": 3,
    "quoteid": 3,
    "rec": 12,
@@ -169,8 +169,11 @@
   ],
   "ok": false,
   "publishable": false,
-  "sha256": "0a035342b39b96aea0ca6eeb2d69914a44fcd414bf690305764353fa2fc66016",
+  "sha256": "b86c724a6ba17052a19dd6e73e99c009ee9e0c5e6b42df742c4b76e4edde72a3",
   "warnings": [
+   "unchecked claim kind box:Joe Burrow",
+   "unchecked claim kind box:Ja'Marr Chase",
+   "unchecked claim kind box:Patrick Mahomes",
    "unchecked claim kind usage:Lamar Jackson",
    "unchecked claim kind usage:Zay Flowers",
    "unchecked claim kind usage:Michael Penix Jr.",
@@ -181,10 +184,7 @@
    "unchecked claim kind usage:Harold Fannin",
    "unchecked claim kind usage:Tee Higgins",
    "unchecked claim kind usage:Bhayshul Tuten",
-   "unchecked claim kind box:Ja'Marr Chase",
-   "unchecked claim kind box:Harold Fannin",
-   "unchecked claim kind box:Joe Burrow",
-   "unchecked claim kind box:Patrick Mahomes"
+   "unchecked claim kind box:Harold Fannin"
   ]
  },
  "wk08_bad_trade": {
@@ -206,7 +206,7 @@
    "odds": 52,
    "pf": 12,
    "proj": 20,
-   "pts": 22,
+   "pts": 24,
    "quote": 3,
    "quoteid": 3,
    "rec": 12,
@@ -224,8 +224,11 @@
   ],
   "ok": false,
   "publishable": false,
-  "sha256": "b74c8e36d01f9d10884035f1a9de097b161f37fb2d49bde11bdde6148d969258",
+  "sha256": "f44f430ee7a7ec0e20208abe9797adb0f4dd9488ce6ba8bf699e9a7c02731f20",
   "warnings": [
+   "unchecked claim kind box:Joe Burrow",
+   "unchecked claim kind box:Ja'Marr Chase",
+   "unchecked claim kind box:Patrick Mahomes",
    "unchecked claim kind usage:Lamar Jackson",
    "unchecked claim kind usage:Zay Flowers",
    "unchecked claim kind usage:Michael Penix Jr.",
@@ -236,10 +239,7 @@
    "unchecked claim kind usage:Harold Fannin",
    "unchecked claim kind usage:Tee Higgins",
    "unchecked claim kind usage:Bhayshul Tuten",
-   "unchecked claim kind box:Ja'Marr Chase",
-   "unchecked claim kind box:Harold Fannin",
-   "unchecked claim kind box:Joe Burrow",
-   "unchecked claim kind box:Patrick Mahomes"
+   "unchecked claim kind box:Harold Fannin"
   ]
  },
  "wk08_bad_trig": {
@@ -261,7 +261,7 @@
    "odds": 51,
    "pf": 12,
    "proj": 20,
-   "pts": 22,
+   "pts": 24,
    "quote": 3,
    "quoteid": 3,
    "rec": 12,
@@ -278,8 +278,11 @@
   ],
   "ok": false,
   "publishable": false,
-  "sha256": "2ea3aed1e71a6cc3da6d9747e24846266270f26bb310ed86330162afbfcd0bcb",
+  "sha256": "39faff3f65e368851d2f6a9c21ed7b83a25d706ab2f208022cd5047c64fbc03f",
   "warnings": [
+   "unchecked claim kind box:Joe Burrow",
+   "unchecked claim kind box:Ja'Marr Chase",
+   "unchecked claim kind box:Patrick Mahomes",
    "unchecked claim kind usage:Lamar Jackson",
    "unchecked claim kind usage:Zay Flowers",
    "unchecked claim kind usage:Michael Penix Jr.",
@@ -290,10 +293,7 @@
    "unchecked claim kind usage:Harold Fannin",
    "unchecked claim kind usage:Tee Higgins",
    "unchecked claim kind usage:Bhayshul Tuten",
-   "unchecked claim kind box:Ja'Marr Chase",
-   "unchecked claim kind box:Harold Fannin",
-   "unchecked claim kind box:Joe Burrow",
-   "unchecked claim kind box:Patrick Mahomes"
+   "unchecked claim kind box:Harold Fannin"
   ]
  },
  "wk08_story_valid": {
@@ -315,7 +315,7 @@
    "odds": 51,
    "pf": 12,
    "proj": 20,
-   "pts": 22,
+   "pts": 24,
    "quote": 3,
    "quoteid": 3,
    "rec": 12,
@@ -330,8 +330,11 @@
   "errors": [],
   "ok": true,
   "publishable": false,
-  "sha256": "88e560eb4ee2869ab6a2248defc7350bcd0a742b13301d1ea0e8772de2b13221",
+  "sha256": "174e278713ebf579fbb3d5335287b7f0caad26f87319afb47e4c7f34153887a4",
   "warnings": [
+   "unchecked claim kind box:Joe Burrow",
+   "unchecked claim kind box:Ja'Marr Chase",
+   "unchecked claim kind box:Patrick Mahomes",
    "unchecked claim kind usage:Lamar Jackson",
    "unchecked claim kind usage:Zay Flowers",
    "unchecked claim kind usage:Michael Penix Jr.",
@@ -342,10 +345,7 @@
    "unchecked claim kind usage:Harold Fannin",
    "unchecked claim kind usage:Tee Higgins",
    "unchecked claim kind usage:Bhayshul Tuten",
-   "unchecked claim kind box:Ja'Marr Chase",
-   "unchecked claim kind box:Harold Fannin",
-   "unchecked claim kind box:Joe Burrow",
-   "unchecked claim kind box:Patrick Mahomes"
+   "unchecked claim kind box:Harold Fannin"
   ]
  },
  "wk08_table_claims": {
@@ -367,7 +367,7 @@
    "odds": 52,
    "pf": 12,
    "proj": 20,
-   "pts": 22,
+   "pts": 24,
    "quote": 3,
    "quoteid": 3,
    "rec": 12,
@@ -385,8 +385,11 @@
   ],
   "ok": false,
   "publishable": false,
-  "sha256": "e9cdbd9b15155d530872dccaa91084cffe2b0599a69ac3c46779164892a1d842",
+  "sha256": "da5ea14e2e215ec51a956263df2b02f42b4babfa3931a7815982ddba231b1a89",
   "warnings": [
+   "unchecked claim kind box:Joe Burrow",
+   "unchecked claim kind box:Ja'Marr Chase",
+   "unchecked claim kind box:Patrick Mahomes",
    "unchecked claim kind usage:Lamar Jackson",
    "unchecked claim kind usage:Zay Flowers",
    "unchecked claim kind usage:Michael Penix Jr.",
@@ -397,10 +400,7 @@
    "unchecked claim kind usage:Harold Fannin",
    "unchecked claim kind usage:Tee Higgins",
    "unchecked claim kind usage:Bhayshul Tuten",
-   "unchecked claim kind box:Ja'Marr Chase",
-   "unchecked claim kind box:Harold Fannin",
-   "unchecked claim kind box:Joe Burrow",
-   "unchecked claim kind box:Patrick Mahomes"
+   "unchecked claim kind box:Harold Fannin"
   ]
  },
  "wk08_trade_valid": {
@@ -422,7 +422,7 @@
    "odds": 52,
    "pf": 12,
    "proj": 20,
-   "pts": 22,
+   "pts": 24,
    "quote": 3,
    "quoteid": 3,
    "rec": 12,
@@ -438,8 +438,11 @@
   "errors": [],
   "ok": true,
   "publishable": false,
-  "sha256": "96bcd5c1baea2b944f97207c5703860517e99b37df64bf15df9553d7ad0ca1f2",
+  "sha256": "fd44217c510a3951eea4964414795274c69796cc91766b164bfc34fa8998be6f",
   "warnings": [
+   "unchecked claim kind box:Joe Burrow",
+   "unchecked claim kind box:Ja'Marr Chase",
+   "unchecked claim kind box:Patrick Mahomes",
    "unchecked claim kind usage:Lamar Jackson",
    "unchecked claim kind usage:Zay Flowers",
    "unchecked claim kind usage:Michael Penix Jr.",
@@ -450,10 +453,7 @@
    "unchecked claim kind usage:Harold Fannin",
    "unchecked claim kind usage:Tee Higgins",
    "unchecked claim kind usage:Bhayshul Tuten",
-   "unchecked claim kind box:Ja'Marr Chase",
-   "unchecked claim kind box:Harold Fannin",
-   "unchecked claim kind box:Joe Burrow",
-   "unchecked claim kind box:Patrick Mahomes"
+   "unchecked claim kind box:Harold Fannin"
   ]
  }
 }
