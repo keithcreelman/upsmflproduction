@@ -32,6 +32,8 @@ export function keptHistory(playerId,book=CONTRACT_HISTORY){
 /** What MFL's own word for a contract says: its type, or null when the word is only how the money is spread, or "Veteran", which covers several types. */
 export function spokenType(status){const t=contractType(status);return {type:t.recognized&&t.label!=='Restructure'?t.label:null,load:t.modifiers.find(m=>/loaded/.test(m))??null,word:/^(veteran|standard)\b/i.test(status??'')?'Veteran':null};}
 /** Does the league's record for that season still read as it did when the book was checked? If not, the record on screen is the league's own. */
+/** MFL's 2011 and 2012 records had already moved on to the next year, so what they say about years left isn't what was played. */
+const ROLLED=2012;
 const same=(k,r)=>k.mode==='none'?!r.salary:k.mode==='released'?r.salary===1000&&r.through===k.season:(r.salary===k.salary&&r.through===k.through)||!r.salary;
 /**
  * The seasons to show, newest first. live: contractsFrom()'s seasons, or null while they aren't here. A season the book checked is shown from the book; one it
@@ -41,7 +43,7 @@ export function historyRows(playerId,live=null,book=CONTRACT_HISTORY){
  const kept=keptHistory(playerId,book),by=new Map((live??[]).map(r=>[r.season,r])),out=[];
  for(const k of kept?.seasons??[]){const r=by.get(k.season);if(r&&!same(k,r))continue;by.delete(k.season);out.push({...k,team:r?.team??null});}
  for(const r of by.values()){const s=spokenType(r.status),changed=Boolean(kept?.seasons.some(k=>k.season===r.season));
-  out.push(!r.status&&!r.salary?{season:r.season,mode:'none'}:{season:r.season,mode:'league',franchiseId:null,team:r.team,type:s.type,load:s.load,word:s.word,salary:r.salary,through:r.through,changed});}
+  out.push(!r.status&&!r.salary?{season:r.season,mode:'none'}:{season:r.season,mode:'league',franchiseId:null,team:r.team,type:s.type,load:s.load,word:s.word,salary:r.salary,through:r.season<=ROLLED?null:r.through,rolled:r.season<=ROLLED,changed});}
  out.sort((a,b)=>b.season-a.season);const rows=[];
  for(const r of out){const last=rows.at(-1);if(r.mode==='none'&&last?.mode==='none'&&last.first===r.season+1)last.first=r.season;else rows.push(r.mode==='none'?{...r,first:r.season}:r);}
  while(rows.at(-1)?.mode==='none')rows.pop();
