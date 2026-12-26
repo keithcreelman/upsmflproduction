@@ -36386,6 +36386,97 @@ const mflToSleeper = {};
         },
       };
 
+      // THE EVENTS FOR ANY OTHER SEASON (2026-12-15, #1739 follow-up). The table above is 2026's record. For any season
+      // without a row, the reminders keep the same six events, wording and schedule, and take each DATE from the season's
+      // own source: the commissioner's League Calendar (ups_settings 'auction_calendar', saved for that season) and, for
+      // the trade deadline, MFL's calendar at send time. An event with no date for the season sends nothing and is listed
+      // as undated: a date is never guessed or carried over from another year. Before this, a season without a row had
+      // NO events, because the calendar can change an event's date but cannot add one, so all of 2027 would have sent
+      // no reminder ("No reminder calendar configured for season 2027" every hour).
+      const DEADLINE_REMINDER_EVENTS = Object.fromEntries(
+        Object.entries(DEADLINE_REMINDER_CALENDAR["2026"]).map(([eventKey, event]) => {
+          const { deadline_date_et, deadline_time_et, ...rest } = event;
+          return [eventKey, rest];
+        })
+      );
+      // Splits a built catalog by whether each event has a usable date for THIS season. A date counts only when it is a
+      // real YYYY-MM-DD in the season's own year: every reminder event (May to November) falls in its season's calendar
+      // year, so a date from another year is a calendar saved for another season, saved with no season, or mistyped.
+      // Those are listed as out_of_season and never sent (independent review of #1751, finding 1).
+      const splitDatedReminderCatalog = (catalog, season) => {
+        const dated = [];
+        const undated = [];
+        const outOfSeason = [];
+        const yearPrefix = `${safeStr(season)}-`;
+        for (const row of Array.isArray(catalog) ? catalog : []) {
+          const date = safeStr(row && row.deadline_date_et);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) undated.push(safeStr(row && row.event_key));
+          else if (!date.startsWith(yearPrefix)) outOfSeason.push({ event_key: safeStr(row && row.event_key), deadline_date_et: date });
+          else dated.push(row);
+        }
+        return { dated, undated, outOfSeason };
+      };
+
+      // The reminder catalog both reminder routes use for a season.
+      // Dates: the commissioner's League Calendar (ups_settings 'auction_calendar') when it is saved for this season, over
+      // the season's hardcoded row when it has one (2026 only); for trade_deadline the date and time come from MFL's own
+      // calendar (the earliest TRADE event, when MFL actually stops accepting trades), never from the commish field or a
+      // guess. When MFL's calendar can't be read, the trade_deadline reminder is left out of this sweep.
+      //
+      // A League Calendar read failure does NOT end the sweep: a season with a hardcoded row still sends from that row,
+      // because bailing out would silently send none, the failure mode that lost a season of reminders. A season with no
+      // row has no fallback date, so its events cannot send that tick; the failure is reported as calendar_read_error
+      // (not as "no date set") and the next hourly tick retries. Do NOT "optimise" this into an early return.
+      const buildSeasonReminderCatalog = async (season, tradeDeadlineResolution) => {
+        let calendarOverrides = {};
+        let calendarReadError = "";
+        try {
+          // getAuctionCalendar reports a failed read as read_error rather than throwing.
+          const cfg = await getAuctionCalendar(env);
+          calendarReadError = safeStr(cfg && cfg.read_error);
+          if (!calendarReadError) calendarOverrides = deadlineOverridesFromCalendar(cfg, season) || {};
+        } catch (e) {
+          calendarReadError = safeStr((e && e.message) || e || "unknown_read_error");
+        }
+        if (calendarReadError) {
+          console.error(`[deadline-reminders] ${season}: League Calendar could not be read (${calendarReadError}) — only recorded dates are used this sweep; retried next sweep`);
+        }
+        // (a strict boolean test: safeInt(false, 1) is 1, which is why the persist / notify checks below never fire.)
+        const tradeDeadlineResolved = tradeDeadlineResolution.fallback_used === false;
+        if (!tradeDeadlineResolved) {
+          console.error(`[deadline-reminders] trade_deadline reminder WITHHELD for ${season}: MFL's calendar trade lock unresolved (${safeStr(tradeDeadlineResolution.upstream_error) || "unknown"}) — retried next sweep`);
+        }
+        const fullCatalog = deadlineReminderCatalogForSeason(season, {
+          ...calendarOverrides,
+          trade_deadline: {
+            ...(calendarOverrides.trade_deadline || {}),
+            deadline_date_et: safeStr(tradeDeadlineResolution.deadline_date_et),
+            deadline_time_et: safeStr(tradeDeadlineResolution.deadline_time_et),
+          },
+        }).filter((row) => tradeDeadlineResolved || safeStr(row.event_key) !== "trade_deadline");
+        // Events with no usable date for this season send nothing and are named (log + response), never guessed.
+        const { dated, undated, outOfSeason } = splitDatedReminderCatalog(fullCatalog, season);
+        if (undated.length && !calendarReadError) {
+          console.error(`[deadline-reminders] ${season}: no date set for ${undated.join(", ")} — those reminders cannot send until the League Calendar has the ${season} date`);
+        }
+        if (outOfSeason.length) {
+          console.error(`[deadline-reminders] ${season}: dates outside ${season} ignored for ${outOfSeason.map((r) => `${r.event_key}=${r.deadline_date_et}`).join(", ")} — check the League Calendar's season and dates`);
+        }
+        const report = {
+          undated_events: undated,
+          out_of_season_events: outOfSeason,
+          calendar_read_error: calendarReadError,
+          trade_deadline_reminder_withheld: !tradeDeadlineResolved,
+        };
+        let failure = null;
+        if (!dated.length) {
+          failure = calendarReadError
+            ? { status: 503, body: { ok: false, error: `League Calendar could not be read; no reminder dates for season ${season} this sweep`, retryable: true, ...report } }
+            : { status: 400, body: { ok: false, error: `No reminder dates set for season ${season}`, ...report } };
+        }
+        return { catalog: dated, tradeDeadlineResolved, report, failure };
+      };
+
       const reminderCodeFromDays = (daysBefore) => {
         const days = safeInt(daysBefore, 0);
         if (days === 7) return "one_week";
@@ -36418,7 +36509,7 @@ const mflToSleeper = {};
 
       const deadlineReminderCatalogForSeason = (season, overrides = {}) => {
         const seasonKey = safeStr(season);
-        const raw = DEADLINE_REMINDER_CALENDAR[seasonKey] || {};
+        const raw = DEADLINE_REMINDER_CALENDAR[seasonKey] || DEADLINE_REMINDER_EVENTS;
         return Object.entries(raw).map(([eventKey, event]) => ({
           event_key: eventKey,
           title: safeStr((overrides[eventKey] && overrides[eventKey].title) || event.title),
@@ -57505,47 +57596,19 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         if (!leagueId) return jsonOut(400, { ok: false, error: "Missing league_id or L" });
         if (!season) return jsonOut(400, { ok: false, error: "Missing season or YEAR" });
         const tradeDeadlineResolution = await resolveTradeDeadlineKickoffEt(season, leagueId);
-        // Commish-editable calendar (ups_settings 'auction_calendar') supplies the
-        // base overrides; for trade_deadline the date and time come from MFL's own
-        // calendar (the earliest TRADE event — when MFL actually stops accepting
-        // trades), never from the commish field or a guess. When MFL's calendar
-        // can't be read, the trade_deadline reminder is left out of this sweep.
-        // Anything the commish has not set falls through to the hardcoded
-        // DEADLINE_REMINDER_CALENDAR.
-        //
-        // On a read failure we deliberately fall back to the hardcoded calendar
-        // rather than skipping the sweep: an empty override set still sends the
-        // right reminders, whereas bailing out would silently send none — the exact
-        // failure mode that lost a season of reminders. Do NOT "optimise" this into
-        // an early return.
-        let calendarOverrides = {};
-        try {
-          calendarOverrides = deadlineOverridesFromCalendar(await getAuctionCalendar(env), season) || {};
-        } catch (e) {
-          console.error(`[deadline-reminders] calendar override read failed, using hardcoded calendar: ${e && e.message}`);
-        }
-        // (a strict boolean test: safeInt(false, 1) is 1, which is why the persist / notify checks below never fire.)
-        const tradeDeadlineResolved = tradeDeadlineResolution.fallback_used === false;
-        if (!tradeDeadlineResolved) {
-          console.error(`[deadline-reminders] trade_deadline reminder WITHHELD for ${season}: MFL's calendar trade lock unresolved (${safeStr(tradeDeadlineResolution.upstream_error) || "unknown"}) — retried next sweep`);
-        }
-        const catalog = deadlineReminderCatalogForSeason(season, {
-          ...calendarOverrides,
-          trade_deadline: {
-            ...(calendarOverrides.trade_deadline || {}),
-            deadline_date_et: safeStr(tradeDeadlineResolution.deadline_date_et),
-            deadline_time_et: safeStr(tradeDeadlineResolution.deadline_time_et),
-          },
-        }).filter((row) => tradeDeadlineResolved || safeStr(row.event_key) !== "trade_deadline");
-        if (!catalog.length) {
-          return jsonOut(400, { ok: false, error: `No reminder calendar configured for season ${season}` });
-        }
+        const { catalog, tradeDeadlineResolved, report: reminderReport, failure: catalogFailure } =
+          await buildSeasonReminderCatalog(season, tradeDeadlineResolution);
         const eventKey = safeStr(body.event_key || body.eventKey || url.searchParams.get("event_key") || "contract_deadline");
         const reminderCode = safeStr(body.reminder_code || body.reminderCode || url.searchParams.get("reminder_code") || "one_week");
         if (eventKey === "trade_deadline" && !tradeDeadlineResolved) {
           return jsonOut(409, { ok: false, error: "trade_deadline_unresolved",
             message: "MFL's calendar trade lock could not be read, so there is no trade-deadline time to state.", trade_deadline_resolution: tradeDeadlineResolution });
         }
+        if (reminderReport.undated_events.includes(eventKey) || reminderReport.out_of_season_events.some((r) => r.event_key === eventKey)) {
+          return jsonOut(400, { ok: false, error: "event_has_no_date_for_season",
+            message: `${eventKey} has no ${season} date${reminderReport.calendar_read_error ? " (the League Calendar could not be read)" : " in the League Calendar"}, so there is nothing to state.`, ...reminderReport });
+        }
+        if (catalogFailure) return jsonOut(catalogFailure.status, catalogFailure.body);
         const sentKeys = new Set();
         const triggerDateEtOverride =
           safeStr(body.trigger_date_et || body.triggerDateEt || "") ||
@@ -57714,41 +57777,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // MFL's calendar as read NOW. An earlier resolution is never reused: a stale time is exactly the wrong-time reminder this
         // replaced, so an unreadable calendar withholds the trade-deadline reminder (retried next sweep) instead.
         const tradeDeadlineResolution = await resolveTradeDeadlineKickoffEt(season, leagueId);
-        // Commish-editable calendar (ups_settings 'auction_calendar') supplies the
-        // base overrides; for trade_deadline the date and time come from MFL's own
-        // calendar (the earliest TRADE event — when MFL actually stops accepting
-        // trades), never from the commish field or a guess. When MFL's calendar
-        // can't be read, the trade_deadline reminder is left out of this sweep.
-        // Anything the commish has not set falls through to the hardcoded
-        // DEADLINE_REMINDER_CALENDAR.
-        //
-        // On a read failure we deliberately fall back to the hardcoded calendar
-        // rather than skipping the sweep: an empty override set still sends the
-        // right reminders, whereas bailing out would silently send none — the exact
-        // failure mode that lost a season of reminders. Do NOT "optimise" this into
-        // an early return.
-        let calendarOverrides = {};
-        try {
-          calendarOverrides = deadlineOverridesFromCalendar(await getAuctionCalendar(env), season) || {};
-        } catch (e) {
-          console.error(`[deadline-reminders] calendar override read failed, using hardcoded calendar: ${e && e.message}`);
-        }
-        // (a strict boolean test: safeInt(false, 1) is 1, which is why the persist / notify checks below never fire.)
-        const tradeDeadlineResolved = tradeDeadlineResolution.fallback_used === false;
-        if (!tradeDeadlineResolved) {
-          console.error(`[deadline-reminders] trade_deadline reminder WITHHELD for ${season}: MFL's calendar trade lock unresolved (${safeStr(tradeDeadlineResolution.upstream_error) || "unknown"}) — retried next sweep`);
-        }
-        const catalog = deadlineReminderCatalogForSeason(season, {
-          ...calendarOverrides,
-          trade_deadline: {
-            ...(calendarOverrides.trade_deadline || {}),
-            deadline_date_et: safeStr(tradeDeadlineResolution.deadline_date_et),
-            deadline_time_et: safeStr(tradeDeadlineResolution.deadline_time_et),
-          },
-        }).filter((row) => tradeDeadlineResolved || safeStr(row.event_key) !== "trade_deadline");
-        if (!catalog.length) {
-          return jsonOut(400, { ok: false, error: `No reminder calendar configured for season ${season}` });
-        }
+        const { catalog, report: reminderReport, failure: catalogFailure } =
+          await buildSeasonReminderCatalog(season, tradeDeadlineResolution);
+        if (catalogFailure) return jsonOut(catalogFailure.status, catalogFailure.body);
         const tradeResolutionChanged = tradeDeadlineResolutionChanged(previousTradeDeadlineResolution, tradeDeadlineResolution);
         const tradeResolutionNotify = shouldNotifyTradeDeadlineResolution(
           previousTradeDeadlineResolution,
@@ -57865,7 +57896,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           count_sent: newRows.length,
           spacing_seconds: spacingSeconds,
           trade_deadline_resolution: tradeDeadlineResolution,
-          trade_deadline_reminder_withheld: !tradeDeadlineResolved,
+          ...reminderReport,
           trade_deadline_resolution_changed: tradeResolutionChanged,
           trade_deadline_resolution_persisted: tradeResolutionPersist,
           trade_deadline_resolution_dm: resolutionDmResults,
