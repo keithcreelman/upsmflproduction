@@ -90,9 +90,9 @@ export function openDesk(snapshot, team, draw = () => {}) {
     const { next, r, gone, moved } = place(m);
     if (!r.ok) return say(r.why);
     // what it came to on the day it was added, so a later change of price can be pointed out
-    return d.change(() => book.setMoves(next.map((z) => (z === m ? { ...m, n: who, was: r.d, since: leagueNow() } : z))), () => `${gone.length ? `${gone.map((g) => moveWords(d, g)).join(' and ')} taken out, because it can’t go with this. ` : ''}${moved ? 'Now last in the plan, because it needs the moves before it. ' : ''}In “${book.plan.n}”. ${words(d.x.room[1])} room in ${d.next}.${book.kept ? '' : ' This browser won’t keep it after this visit.'}`);
+    return d.change(() => book.setMoves(next.map((z) => (z === m ? { ...m, n: who, was: r.d, since: leagueNow() } : z))), () => `${gone.length ? `${gone.map((g) => moveWords(d, g)).join(' and ')} taken out, because it can’t go with this. ` : ''}${moved ? 'Now last in the plan, because it needs the moves before it. ' : ''}In “${book.plan.n}”. ${d.next} cap room: ${words(d.x.room[1])}.${book.kept ? '' : ' This browser won’t keep it after this visit.'}`);
   };
-  d.takeOut = (i) => d.change(() => book.setMoves(book.plan.moves.filter((_, j) => j !== i)), () => `Taken out. ${words(d.x.room[1])} room in ${d.next}.`);
+  d.takeOut = (i) => d.change(() => book.setMoves(book.plan.moves.filter((_, j) => j !== i)), () => `Taken out. ${d.next} cap room: ${words(d.x.room[1])}.`);
   d.undo = () => d.change(() => book.undo(), 'Undone.'); d.redo = () => d.change(() => book.redo(), 'Done again.');
   d.inPlan = (id) => book.plan.moves.some((m) => touches(m, id));
   d.movesOf = (id) => book.plan.moves.filter((m) => m.k !== 'trade' && m.id === id);

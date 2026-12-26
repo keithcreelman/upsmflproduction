@@ -24,7 +24,7 @@ export const nextRoomText=cap=>!cap||cap.missing.length||!Number.isFinite(cap.ro
 export function nextRoomNote(cap){
  if(!cap?.projected||cap.missing.length)return NEXT_SEASON_LEAVES_OUT;
  const {penalties:p,season,atMost}=cap,known=p===null?'':p<0?'Includes '+moneyExact(-p)+' in known '+season+' credits. ':p?'After '+moneyExact(p)+' in known '+season+' penalties. ':atMost?'':'No '+season+' penalties so far. ';
- return known+(p===null?season+' penalties aren’t known here, so this is the most it can be. ':atMost?'Some penalties aren’t priced yet, so this is the most it can be. ':'')+NEXT_SEASON_LEAVES_OUT;
+ return known+(p===null?season+' penalties aren’t known here, so '+(cap.room<0?'it could be further over':'this is the most it can be')+'. ':atMost?'Some penalties aren’t priced yet, so '+(cap.room<0?'it could be further over':'this is the most it can be')+'. ':'')+NEXT_SEASON_LEAVES_OUT;
 }
 const num=v=>Number.isFinite(v)?v:null;
 const STATUS={ROSTER:'active',INJURED_RESERVE:'ir',TAXI_SQUAD:'taxi'};
