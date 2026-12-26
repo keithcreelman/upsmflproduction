@@ -7681,6 +7681,18 @@
     return candidates;
   }
 
+  // PROJECTED (2027+) tier bands. tag_tracking.json is the 2026 calc and still carries RB 5-8 / 9-31 in calc_breakdown; a projection must use
+  // the ruled RB 5-12 / 13-31 (Keith 2026-12-09). Only RB tiers 2 and 3 are replaced; the JSON itself is never edited (2026 as played).
+  var TAG_PROJECTED_RANGE_OVERRIDES = { RB: { 2: { lo: 5, hi: 12 }, 3: { lo: 13, hi: 31 } } };
+  function projectedTierRange(posKey, tier, targetSeason) {
+    var byPos = TAG_PROJECTED_RANGE_OVERRIDES[safeStr(posKey).toUpperCase()];
+    var o = safeInt(targetSeason, 0) >= 2027 && byPos && byPos[safeInt(tier && tier.tier, 0)];
+    if (o) return { lo: o.lo, hi: o.hi, label: "Avg Top " + o.lo + "-" + o.hi + " " + safeStr(posKey).toUpperCase() + " AAV" };
+    var lo = Math.max(1, safeInt(tier && tier.rank_min, 0) || 1);
+    var hi = Math.max(lo, safeInt(tier && tier.rank_max, 0) || lo);
+    return { lo: lo, hi: hi, label: safeStr(tier && tier.label) };
+  }
+
   function projectedTagTierTemplates() {
     return state.tagTrackingMeta && typeof state.tagTrackingMeta.calc_breakdown === "object"
       ? state.tagTrackingMeta.calc_breakdown
@@ -7728,8 +7740,9 @@
 
         for (var t = 0; t < tiers.length; t += 1) {
           var tier = tiers[t] || {};
-          var minRank = Math.max(1, safeInt(tier.rank_min, 0) || 1);
-          var maxRank = Math.max(minRank, safeInt(tier.rank_max, 0) || minRank);
+          var rng = projectedTierRange(groupKey, tier, targetSeason);
+          var minRank = rng.lo;
+          var maxRank = rng.hi;
           if (rank < minRank || rank > maxRank) continue;
           row.tag_tier = Math.max(0, safeInt(tier.tier, 0));
           row.tag_salary = Math.max(0, safeInt(tier.base_bid, 0));
@@ -10886,8 +10899,9 @@
         var tier = tiers[j] || {};
         var nextPlayers = [];
         var total = 0;
-        var minRank = Math.max(1, safeInt(tier.rank_min, 0) || 1);
-        var maxRank = Math.max(minRank, safeInt(tier.rank_max, 0) || minRank);
+        var rng = projectedTierRange(posKey, tier, targetSeason);
+        var minRank = rng.lo;
+        var maxRank = rng.hi;
         for (var p = 0; p < rankedPlayers.length; p += 1) {
           var player = rankedPlayers[p] || {};
           var rank = safeInt(player.pos_rank, 0);
@@ -10914,7 +10928,7 @@
         });
         nextTiers.push({
           tier: safeInt(tier.tier, 0),
-          label: safeStr(tier.label),
+          label: rng.label,
           rank_min: minRank,
           rank_max: maxRank,
           base_bid: tagTierBaseBid(total, nextPlayers.length),
