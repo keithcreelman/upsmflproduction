@@ -7,14 +7,15 @@ import { announce } from '../../core/announcer.js';
 import { measured } from '../header/measured.js';
 
 const stack = [];
-// The test ribbon stays on top of everything on purpose, and it is one to five lines deep. Every window's layer starts where the ribbon really ends, so no
-// window can sit or scroll under it. Measured again whenever the ribbon or the browser window changes.
-let ribbon = null;
-const below = () => { const strip = $('.utier'); measured('dialogs', strip ? { '.udlg-layer': { top: Math.ceil(strip.getBoundingClientRect().height) } } : {}); };
+// The test ribbon lies over everything on purpose, one to five lines deep, and goes up with the page. Every window's layer starts where the ribbon ends on the
+// screen right now, so no window can sit or scroll under it, and none leaves a gap once it has gone. Measured again whenever the ribbon, the page or the browser window moves.
+let ribbon = null, at = null;
+const below = () => { const strip = $('.utier'), top = strip ? Math.ceil(Math.max(0, strip.getBoundingClientRect().bottom)) : null; if (top === at) return; at = top; measured('dialogs', top === null ? {} : { '.udlg-layer': { top } }); };
 function clearOfRibbon() {
   const host = $('#ups-ribbon'); below(); if (!host || ribbon === host) return; ribbon = host;
   const size = new ResizeObserver(below), watch = () => { size.disconnect(); const strip = $('.utier', host); if (strip) size.observe(strip); below(); };
   watch(); new MutationObserver(watch).observe(host, { childList: true });
+  addEventListener('scroll', () => { if ($('.udlg-layer')) below(); }, { passive: true });
 }
 export const dialogsOpen = () => stack.length;
 let waiting = null;
