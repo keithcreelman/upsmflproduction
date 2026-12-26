@@ -58,7 +58,7 @@ function Financial({ snapshot, index, draft, names, words }) {
   const later = draft.teams.map((t) => { const y = all[t].years[1]; return h('div', null, `${nameOf(t)} `, y.roomBefore !== null && capRoom({ snapshot, franchiseId: t, season: next }).atMost ? 'at most ' : '', roomText(y.roomBefore), ' → ', roomText(y.roomAfter)); });
   const each = (f) => moving.map(({ id, p }) => h('div', null, `${names(id)} `, f(p)));
   return ['The league prices it again at send and accept', Facts([...draft.teams.map(row),
-    [`Effective ${next} room`, [h('div', null, 'Before and after ', Chip('provisional')), later, draft.teams.map((t) => Penalties(snapshot, t, words)), Dim(NEXT_SEASON_LEAVES_OUT)]],
+    [`Effective ${next} room`, [h('div', null, 'Before and after ', Chip('provisional')), later, h('details', { class: 'mk-leaves' }, h('summary', null, 'What this leaves out'), draft.teams.map((t) => Penalties(snapshot, t, words)), Dim(NEXT_SEASON_LEAVES_OUT))]],
     moving.length ? ['Guarantees (contract record)', each((p) => { const c = p?.contract; return c && !c.guaranteeAmbiguous && Number.isFinite(c.recordedGuarantee) ? h('span', { class: 'num' }, moneyExact(c.recordedGuarantee)) : none('not verified'); })] : null,
     moving.length ? [PER_THOUSAND, each((p) => { const v = p ? payFacts(index, p).perThousand : null; return v === null ? none('not known') : h('span', { class: 'num' }, v.toFixed(1)); })] : null])];
 }

@@ -320,7 +320,7 @@ p.mk-bad { margin:0; font-size:var(--ups-size-small); font-weight:var(--ups-weig
 .market-real .market-trade-sums .id0 { white-space:normal; font-weight:var(--ups-weight-regular); }
 .market-real .market-trade-sums .mk-sum > * { border-top:var(--ups-border-width-hairline) solid var(--ups-color-text-secondary); font-weight:var(--ups-weight-bold); }
 .mk-passed { font-size:var(--ups-size-small); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); padding-block:var(--ups-space-3); }
-.mk-passed summary { cursor:pointer; min-height:var(--ups-density-control-height); align-content:center; }
+.mk-leaves { font-size:var(--ups-size-small); } :is(.mk-passed,.mk-leaves) summary { cursor:pointer; min-height:var(--ups-density-control-height); align-content:center; }
 .market-real .market-look .dt-wrap,.market-real .market-look .dt-scroll { max-width:100%; }
 .mk-sendgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,44ch),1fr)); gap:var(--ups-space-5) var(--ups-space-8); align-items:start; }
 .market-trade-send { border-top:var(--ups-border-width-emphasis) solid var(--ups-color-border-strong); padding-top:var(--ups-space-4); }
@@ -466,3 +466,15 @@ p.mk-bad { margin:0; font-size:var(--ups-size-small); font-weight:var(--ups-weig
 @media (width < 600px) { .market-real .market-trade-sums .id0 { --idw:9ch; } .market-real .market-trade-sums :is(th,td) { padding-inline:var(--ups-space-1); font-size:var(--ups-size-caption); } .market-real .market-trade-sums td.num { white-space:normal; } }
 /* On a phone the four facts slide in one line, so the free agents start on the first screen. */
 @media (width < 600px) { .market-page .market-summary.is-slide { display:flex; gap:var(--ups-space-3); border-bottom:0; } .market-page .market-summary.is-slide > div { flex:0 0 84%; box-sizing:border-box; padding:var(--ups-space-4); background:var(--ups-color-surface-raised); border:0; } }
+
+/* The trade builder: a roster to pick from, and what the trade does before the four perspectives */
+.mk-rpick { display:grid; gap:var(--ups-space-3); margin-top:var(--ups-space-3); } .mk-rpick .field { width:100%; box-sizing:border-box; }
+.mk-rbox { max-height:var(--ups-office-list-height); overflow:auto; border:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); border-radius:var(--ups-radius-control); }
+.mk-rlist { list-style:none; margin:0; padding:0; } .mk-rlist > li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:var(--ups-space-3) var(--ups-space-4); align-items:center; padding:var(--ups-space-2) var(--ups-space-4); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); } .mk-rlist > li:first-child { border-top:0; } .mk-rlist .mk-dim { display:block; }
+.mk-out { display:grid; grid-template-columns:minmax(0,2.4fr) minmax(0,1fr); gap:var(--ups-space-6); border-top:var(--ups-border-width-emphasis) solid var(--ups-color-border-strong); padding-top:var(--ups-space-4); }
+.mk-out h4 { margin:0 0 var(--ups-space-2); font-size:var(--ups-size-body); font-weight:var(--ups-weight-bold); } .mk-out-teams { display:grid; gap:var(--ups-space-5); }
+.mk-does { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--ups-space-3) var(--ups-space-5); margin:0; } .mk-does dt { color:var(--ups-color-text-secondary); font-size:var(--ups-size-small); } .mk-does dd { margin:0; font-size:var(--ups-size-lede); font-weight:var(--ups-weight-semibold); } .mk-does .mk-dim { display:block; }
+.mk-out-next { padding:var(--ups-space-4) var(--ups-space-5); border-left:var(--ups-border-width-rule) solid var(--ups-color-status-success); background:var(--ups-color-surface-raised); } .mk-out-next.is-stop { border-color:var(--ups-color-status-danger); } .mk-out-next:is(.is-wait,.is-warn) { border-color:var(--ups-color-status-warning); }
+.mk-lines > summary { cursor:pointer; min-height:var(--ups-density-control-height); font-weight:var(--ups-weight-semibold); color:var(--ups-color-accent-interactive); }
+@media (width < 1100px) { .mk-out { grid-template-columns:minmax(0,1fr); } }
+@media (width < 600px) { .mk-does { grid-template-columns:repeat(2,minmax(0,1fr)); } .mk-rlist .ubtn,.mk-lines > summary { min-height:var(--ups-space-11); } }

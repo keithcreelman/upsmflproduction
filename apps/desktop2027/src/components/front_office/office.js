@@ -32,7 +32,7 @@ export function FrontOffice(snapshot, franchise) {
   const draw = { [SECTIONS[0]]: () => RosterTab(d), [SECTIONS[1]]: () => PlanTab(d, at), [SECTIONS[2]]: () => ActionsTab(d, { selected: picked.get(chose()), onSelect: (id) => picked.set(chose(), id) }), [SECTIONS[3]]: () => PicksTab(d), [SECTIONS[4]]: () => AdjustmentsTab(d), [SECTIONS[5]]: () => ActivityTab(d) }[active];
   // pages that show nothing of the plan aren't drawn again when it changes
   const showsPlan = planning ? !['teams', 'contracts', 'dates'].includes(at) : active !== SECTIONS[5];
-  const drawHead = () => keepPlace(head, null, () => head.replaceChildren(...CapHead(d).filter(Boolean)));
+  const drawHead = () => keepPlace(head, null, () => head.replaceChildren(...CapHead(d, { slim: at === 'plan' }).filter(Boolean)));
   const drawBody = () => keepPlace(body, null, () => body.replaceChildren(...[title, planning ? PlanNav(d, at) : null, draw()].flat(4).filter(Boolean)), () => page.querySelector('#ups-h1'));
   const refresh = ({ plan = false } = {}) => { d = desk(); follow(); drawHead(); if (!plan || showsPlan) drawBody(); panel.draw(); };
 

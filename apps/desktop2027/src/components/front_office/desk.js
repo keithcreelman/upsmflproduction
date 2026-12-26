@@ -24,7 +24,7 @@ const DAY = 864e5;
 
 // ---------- what this visit remembers, one set for each person and team looked at ----------
 const views = new Map();
-export const viewOf = (franchiseId) => { const key = `${whose()}|${franchiseId}`; if (!views.has(key)) views.set(key, { edit: null, naming: null, managing: false, scenario: null, check: null, compareOff: null, trade: null, find: { mine: '', theirs: '' }, state: '', kind: '', league: false, used: false, year: null, activity: null, tables: {} }); return views.get(key); };
+export const viewOf = (franchiseId) => { const key = `${whose()}|${franchiseId}`; if (!views.has(key)) views.set(key, { edit: null, naming: null, managing: false, scenario: null, check: null, compareOff: null, trade: null, season: null, board: null, openRow: null, find: { mine: '', theirs: '' }, state: '', kind: '', league: false, used: false, year: null, activity: null, tables: {} }); return views.get(key); };
 
 const made = new WeakMap();
 /** The planner for one team as the league stands now. Made again when the team is, or when the league says what is already charged to next season. */

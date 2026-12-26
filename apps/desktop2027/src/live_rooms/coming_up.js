@@ -25,9 +25,9 @@ export function spotsNextSeason(snapshot,team,index=playerIndex(snapshot)){
  if(!snapshot.contracts||signed.includes(null))return null;
  for(const p of POSITIONS)counts[p]=signed.filter(x=>x===p).length;return lineupNeeds(counts);
 }
-const team=id=>FranchiseCell({franchise:franchiseById(id)}),PAGE=40;
-/** start: the auction to show first. watched(): called when a player is starred here or unstarred. */
-export function ComingUp(snapshot,teamId,{start='faa',watched=null}={}){
+const team=id=>FranchiseCell({franchise:franchiseById(id)});
+/** page: how many players to show at a time. start: the auction to show first. watched(): called when a player is starred here or unstarred. */
+export function ComingUp(snapshot,teamId,{start='faa',watched=null,page:PAGE=40}={}){
  const index=playerIndex(snapshot),all=endingContracts(snapshot,index),watch=watchlist(teamId),out=h('div',{class:'fo-results'}),count=h('p',{role:'status',class:'muted cap'});
  let to=start,who='all',pos='all',query='',shown=PAGE,sort={key:'salary',dir:'desc'};
  const name=c=>c.player?.name??'Name not listed',val={salary:c=>c.currentSalary,name,ppg:c=>c.player?.ppg??null};
@@ -42,7 +42,7 @@ export function ComingUp(snapshot,teamId,{start='faa',watched=null}={}){
  }
  const set=fn=>v=>{fn(v);shown=PAGE;draw();},switcher=h('div',null),Switch=()=>switcher.replaceChildren(choice('Auction','lr-to',['faa','era'].map(k=>[k,AUCTION_RULES[k].name+' ('+all.filter(c=>c.to===k).length+')']),to,v=>{to=v;shown=PAGE;Switch();draw();switcher.querySelector('[data-fk="lr-to:'+v+'"]')?.focus();},{hide:true}));
  const unsettled=all.filter(c=>c.to===null);Switch();draw();
- return h('section',{class:'lr-coming'},h('h2',{class:'dr-h'},'Who may be available'),h('p',{class:'muted'},'Contracts that end with '+snapshot.season+'. This is where the rules send each player if nothing changes. Some can still be extended or tagged first; a tagged player can’t be extended.'),switcher,
+ return h('section',{class:'lr-coming'},h('h2',{class:'dr-h'},'Who may be available'),h('p',{class:'muted'},'Contracts that end with '+snapshot.season+'. Some can still be extended or tagged first.'),switcher,
   h('div',{class:'fo-controls'},h('label',{class:'fo-field',for:'lr-coming-find'},'Player',h('input',{id:'lr-coming-find',type:'search',class:'field',on:{input:e=>set(v=>{query=searchKey(v);})(e.target.value)}})),pick('lr-coming-team','Team now',[['all','All teams'],...SIM_FRANCHISES.map(f=>[f.id,f.name])],who,set(v=>{who=v;})),pick('lr-coming-pos','Position',[['all','All'],...POSITIONS.map(p=>[p,p])],pos,set(v=>{pos=v;}))),
   count,out,Note('Players nobody has under contract can be nominated in the Free Agent Auction too.'),unsettled.length?Note(unsettled.map(name).join(', ')+': the rules don’t settle which auction.'):null);
 }

@@ -2,12 +2,12 @@
 // What counts today, what is committed, what is only in the plan and what is a guess are kept apart, in that order.
 import { h, $ } from '../../lib/dom.js';
 import { sectionHref } from '../kit/kit.js';
-import { openPlayerProfile } from '../player/profile.js';
 import { moneyExact, plural, POSITIONS } from '../../format/index.js';
 import { R1, goodBuy, add, neg } from '../../data/planner.js';
 import { newId } from '../../data/plans.js';
-import { AREA, planHref, H, Tag, NameLink, Go, Amount, words, known, lo, usd, howMany, button, select, small, say, table, typed, byPay, LIM, CAP, tagTotals } from './desk.js';
-import { Checks, Notices, MoveList, PlanSelect, UndoRedo, keptWords, Privacy } from './plan_panel.js';
+import { AREA, planHref, H, NameLink, countWords, Go, Amount, words, known, lo, usd, howMany, button, select, small, say, table, typed, byPay, LIM, CAP, tagTotals } from './desk.js';
+import { Checks, Notices, MoveList, PlanSelect, UndoRedo, keptWords, Privacy, planName } from './plan_panel.js';
+import { Seasons, StillToDo, Decisions, NextSteps, PlanTotal } from './plan_board.js';
 import { startTrade } from './trade_plan.js';
 import { SaveAs } from './scenarios.js';
 
@@ -21,7 +21,7 @@ function PlanBar(d) {
     return h('div', { class: 'fo-row fo-planbar' }, h('label', { class: 'fo-inline' }, 'Name ', input), button('Save name', done, { variant: 'pri' }));
   }
   const manage = (label, run, fk) => button(label, run, { fk, variant: 'is-manage' });
-  return h('div', { class: `fo-row fo-planbar${view.managing ? ' is-managing' : ''}` }, h('label', { class: 'fo-inline' }, 'Plan ', PlanSelect(d, 'fo-plan-open')), button('Manage', () => d.show({ managing: !view.managing }), { variant: 'is-manager', expanded: view.managing, fk: 'fo-manage' }),
+  return h('div', { class: `fo-row fo-planbar${view.managing ? ' is-managing' : ''}` }, h('label', { class: 'fo-inline' }, 'Plan ', PlanSelect(d, 'fo-plan-open')), button('Plan options', () => d.show({ managing: !view.managing }), { variant: 'is-manager', expanded: view.managing, fk: 'fo-manage' }),
     manage('Save as a scenario', () => { d.show({ saving: true }); later('#fo-scenario-name'); }, 'fo-save-scenario'),
     manage('New', () => { if (book.plans.length >= book.most) return full(); d.change(() => book.add(), () => `“${book.plan.n}” started, with no moves.`); }, 'fo-new'), manage('Copy', () => { if (book.plans.length >= book.most) return full(); d.change(() => book.add(p, `${p.n}, copy`), () => `“${book.plan.n}” is a copy. “${p.n}” stays as it is.`); }, 'fo-copy'),
     manage('Rename', () => { d.show({ naming: p.n }); later('#fo-name'); }, 'fo-rename'), manage('Delete', () => d.change(() => book.remove(), `“${p.n}” deleted. Undo brings it back.`), 'fo-delete'), h('span', { class: 'fo-gap' }), UndoRedo(d));
@@ -38,7 +38,7 @@ export const PickRows = (d) => d.x.picks.map((p) => {
 });
 function Buys(d) {
   const buys = d.book.plan.buys, set = (i, more) => d.change(() => d.book.edit((_, p) => { p.buys[i] = { ...p.buys[i], ...more }; }));
-  return [H('Auction spending you plan', buys.length ? small(`${words(d.x.buy[1])} in ${d.next}`) : null), h('p', { class: 'muted' }, 'Set money aside for players you want to win. A guess, not a bid.'),
+  return [h('p', { class: 'muted' }, `Set money aside for players you want to win. A guess, not a bid.${buys.length ? ` ${words(d.x.buy[1])} in ${d.next} so far.` : ''}`),
     buys.map((b, i) => h('div', { class: 'fo-row fo-buy' }, select(`fo-buy-pos-${i}`, 'Position', [['', 'Any position'], ...POSITIONS.map((q) => [q, q])], b.pos, (v) => set(i, { pos: v })),
       h('label', { class: 'fo-inline' }, 'Price ', h('input', { class: 'field', id: `fo-buy-${i}`, type: 'number', min: '1000', step: '1000', inputmode: 'numeric', value: b.amt, on: { change: (e) => set(i, { amt: typed(e.target.value) }) } })),
       select(`fo-buy-years-${i}`, 'Years', [1, 2, 3].map((y) => [String(y), plural(y, 'year')]), String(b.years), (v) => set(i, { years: Number(v) })), button('×', () => { d.change(() => d.book.edit((_, p) => { p.buys.splice(i, 1); }), 'Taken out.'); }, { name: 'Take out this auction buy' }),
@@ -65,7 +65,7 @@ export function outlookRows(d) {
 const OPEN_RULES = [['When a week’s salary is earned.', 'As soon as the week’s last game is over, not on Thursday.'], ['Restructuring a contract that already counts as loaded.', 'It keeps its place and doesn’t use another one.'], ['The hour a 14-day or 28-day window ends.', 'At the hour of the pickup or trade. A change of the clocks doesn’t move it.']];
 function Outlook(d) {
   const { x, book, next } = d, caps = book.plan.cap, set = (y, v) => d.change(() => book.edit((_, p) => { if (v === CAP) delete p.cap[y]; else p.cap[y] = v; })), booked = x.booked[1];
-  return [H('Three-season outlook'), seasonTable(d, 'Your cap for four seasons, with this plan', outlookRows(d)), tagTotals(x, next), h('p', { class: 'muted' }, `A team must reach ${moneyExact(LIM.floor)} by the end of the auction or the contract deadline, whichever is later.`),
+  return [seasonTable(d, 'Your cap for four seasons, with this plan', outlookRows(d)), tagTotals(x, next), h('p', { class: 'muted' }, `A team must reach ${moneyExact(LIM.floor)} by the end of the auction or the contract deadline, whichever is later.`),
     h('details', { class: 'fo-how' }, h('summary', null, 'Change the cap limits you’re assuming'), h('p', null, `The rule today is ${usd(CAP)} a season. No limit has been set for ${next + 1} or ${next + 2}. A change here is only in this plan.`),
       h('div', { class: 'fo-row' }, d.Y.slice(1).map((y) => h('label', { class: 'fo-inline' }, `${y} `, h('input', { class: 'field', id: `fo-limit-${y}`, type: 'number', step: '1000', min: '0', inputmode: 'numeric', value: caps[y] ?? CAP, on: { change: (e) => { const v = Math.round(Number(e.target.value)); set(y, e.target.value === '' || !(v >= 0) ? CAP : v); } } }))),
         Object.keys(caps).length ? button(`Back to ${usd(CAP)}`, () => d.change(() => book.edit((_, p) => { p.cap = {}; }))) : null)),
@@ -87,7 +87,7 @@ function Limits(d) {
     [`Mid-year deals, ${team.season}`, x.mym, none.mym, `of ${LIM.mym}`, lo(x.mym) > LIM.mym], [`Restructures for ${next}`, x.rs, none.rs, `of ${LIM.restructures}`, lo(x.rs) > LIM.restructures], ['Offense tag', x.tags.offense, none.tags.offense, 'of 1', x.tags.offense > 1], ['Defense tag', x.tags.defense, none.tags.defense, 'of 1', x.tags.defense > 1],
     [`Taxi squad for ${next}, with rookies you send there`, x.lim[1].taxi, none.lim[1].taxi, `of ${LIM.taxi}`, x.lim[1].taxi > LIM.taxi, 0, notPlaced(x)],
     [`Defenders on taxi, ${team.season}`, x.lim[0].taxiIdp, none.lim[0].taxiIdp, `at least ${LIM.taxiIdp}`, x.lim[0].taxiIdp < LIM.taxiIdp], [`Defenders on taxi, ${next}`, x.lim[1].taxiIdp, none.lim[1].taxiIdp, `at least ${LIM.taxiIdp}`, false], [`Quarterbacks for ${next}`, quarterbacks(x), quarterbacks(none), `of ${LIM.qb}`, quarterbacks(x) > LIM.qb]];
-  return [H('Limits'), h('div', { class: 'fo-lims' }, list.map(([label, v, was, of, bad, unknown, note]) => h('div', { class: bad ? 'is-bad' : null }, h('b', null, howMany(v)), ' ', small(of), h('span', null, label, JSON.stringify(was) !== JSON.stringify(v) ? small(` was ${howMany(was)}`) : null, unknown ? small(` ${unknown} not known`) : null, note ? h('small', { class: 'gd-block' }, ` ${note}`) : null)))),
+  return [h('div', { class: 'fo-lims' }, list.map(([label, v, was, of, bad, unknown, note]) => h('div', { class: bad ? 'is-bad' : null }, h('b', null, howMany(v)), ' ', small(of), h('span', null, label, JSON.stringify(was) !== JSON.stringify(v) ? small(` was ${howMany(was)}`) : null, unknown ? small(` ${unknown} not known`) : null, note ? h('small', { class: 'gd-block' }, ` ${note}`) : null)))),
     h('details', { class: 'fo-how' }, h('summary', null, 'How the quarterback limits work'), h('p', null, 'Five quarterbacks at most on the active roster, checked once, at the contract deadline in September. Adding more later in the season is allowed.'),
       h('p', null, `A second limit, checked the same day, is four NFL starting quarterbacks, counting the taxi squad. It isn’t checked here, because who starts for each NFL team in ${next} isn’t known yet.`), h('p', null, 'A lineup can start two quarterbacks at most.'))];
 }
@@ -97,16 +97,16 @@ function Roster(d) {
   const missing = [...Object.entries(lineup.short).map(([q, n]) => `${n} ${q}`), lineup.flex ? `${lineup.flex} flex (RB, WR or TE)` : null, lineup.sf ? '1 superflex (QB, RB, WR or TE)' : null, lineup.df ? '1 more defender' : null].filter(Boolean);
   const who = (l) => (l.length ? l.sort(byPay).map((r, i) => [i ? ', ' : '', NameLink(d, r.id), ' ', small(r.did.length && !r.did.includes('up') ? 'plan' : words(r.y[1]))]) : small('Nobody signed'));
   const row = (label, l, need) => [label, String(l.length), l.length ? words(sum(l)) : usd(0), small(need), who(l)], unlisted = on.filter((r) => !r.pos);
-  return [H(`Roster for ${next}`), h('p', null, missing.length ? ['Fills ', h('b', null, `${lineup.filled} of 18`), ` starting spots. Still needed: ${missing.join(', ')}.`] : 'A full starting lineup is signed.'),
+  return [h('p', null, missing.length ? ['Fills ', h('b', null, `${lineup.filled} of 18`), ` starting spots. Still needed: ${missing.join(', ')}.`] : 'A full starting lineup is signed.'),
     table(`Players signed for ${next}, by position`, [['Position', 'l'], 'Signed', `${next} salary`, ['Starters needed', 'l'], ['Who', 'l wrap']], [...POSITIONS.map((q) => row(q, on.filter((r) => r.pos === q), STARTERS[q])), ...(unlisted.length ? [row('Not listed', unlisted, '')] : [])], { stack: true })];
 }
 
+const More = (title, note, body, open = false) => h('details', { class: 'fo-how fo-part', open: open || null }, h('summary', null, title, note ? small(` ${note}`) : null), body);
 export function MyPlan(d) {
-  const mine = d.team.rows.slice().sort((a, b) => a.name.localeCompare(b.name));
-  const edit = (i) => { startTrade(d, { edit: i }); location.hash = planHref('trade'); };
-  return [PlanBar(d), SaveAs(d), Notices(d), h('p', { class: 'fo-kind' }, Tag('Live plan', 'is-live'), ' Follows today’s rosters, prices and deadlines.'),
-    h('div', { class: 'fo-split' }, h('div', null, H('Moves', small(`${d.next} cap room: ${words(d.x.room[1])}`)), tagTotals(d.x, d.next), Checks(d), MoveList(d, { editTrade: edit }),
-      h('div', { class: 'fo-row' }, select('fo-plan-player', 'Choose a player to plan a move', [['', 'Choose a player…'], ...mine.map((r) => [r.id, `${r.name}, ${r.pos ?? 'no position'}`])], '', (v, node) => { if (!v) return; openPlayerProfile(v, node, { tab: 'Contract' }); node.value = ''; }), button('Plan a trade', () => { startTrade(d, {}); location.hash = planHref('trade'); })),
-      H('Draft picks', d.x.unplaced ? small(`${notPlaced(d.x)}, so not in the roster or taxi count`) : null), h('p', { class: 'muted' }, 'A round 1 rookie must be on the active roster. Others can go on the taxi squad, where they don’t count.'), PickRows(d), Buys(d), h('p', { class: 'muted' }, keptWords(d)), Privacy(d)),
-    h('div', null, Outlook(d), Limits(d), Roster(d)))];
+  const edit = (i) => { startTrade(d, { edit: i }); location.hash = planHref('trade'); }, rows = outlookRows(d), { x, next } = d;
+  const picks = () => [h('p', { class: 'muted' }, 'A round 1 rookie must be on the active roster. Others can go on the taxi squad, where they don’t count.', x.unplaced ? ` ${notPlaced(x)}, so not in the roster or taxi count.` : ''), PickRows(d)];
+  return [PlanBar(d), SaveAs(d), Notices(d), Seasons(d, rows), StillToDo(d),
+    h('div', { class: 'fo-split fo-plan' }, Decisions(d, { picks: [x.picks.length, picks], money: [null, () => Buys(d)] }),
+      h('section', { class: 'fo-mine', 'aria-label': 'This plan' }, H(planName(d, d.book.plan), small(countWords(d.book.plan.moves.length))), PlanTotal(d), Checks(d), MoveList(d, { editTrade: edit }), h('div', { class: 'fo-row' }, button('Plan a trade', () => { startTrade(d, {}); location.hash = planHref('trade'); })), h('p', { class: 'muted' }, keptWords(d)), Privacy(d), NextSteps(d))),
+    More('Every season, line by line', null, Outlook(d)), More('Every limit', 'with this plan', Limits(d)), More(`Roster for ${next}, by position`, `${x.lineup.filled} of 18 starting spots filled`, Roster(d))];
 }

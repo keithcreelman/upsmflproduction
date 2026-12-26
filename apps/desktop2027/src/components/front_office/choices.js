@@ -10,7 +10,7 @@ import { moveKey } from '../../data/plans.js';
 
 const Effect = (v) => (v === null || v === undefined || v === 0 ? '–' : known(v) ? changeWords(v) : small(changeWords(v)));
 /** What can be planned for him: [{ label, move, under, edit }]. */
-function listFor(d, id) {
+export function listFor(d, id) {
   const x = d.terms(id), row = d.E.players.get(id), out = [], has = (kind) => (row?.win ?? []).some((w) => w[0] === kind); if (!x) return out;
   const penalty = (v) => (v == null ? 'Penalty not known' : v ? `${usd(v)} penalty in ${d.next}` : 'No penalty');
   out.push({ label: 'Cut now', move: { k: 'cut' }, under: penalty(x.cut) });
@@ -27,7 +27,7 @@ function listFor(d, id) {
 /** His yearly salaries from next season on, with the plan's other moves applied. */
 const yearsAhead = (d, id) => (d.withMoves(d.book.plan.moves.filter((m) => m.k !== 'rs' || m.id !== id)).state.get(id)?.y ?? d.terms(id).y).slice(1);
 const whole = (v) => { const n = Number(v); return v !== '' && Number.isInteger(n) && n >= 1000 && n % 1000 === 0 ? n : null; };
-function Editor(d, id, redraw) {
+export function Editor(d, id, redraw) {
   const e = d.view.edit; if (!e || e.id !== id) return null;
   const split = e.kind === 'split', x = d.terms(id), from = split ? [x.e2, x.e2] : yearsAhead(d, id); if (from.length < 2 || from.some((v) => typeof v !== 'number')) return null;
   const total = from.reduce((a, b) => a + b, 0), least = firstLeast(total), first = split ? d.team.season + x.y.length : d.next, now = d.movesOf(id).find((m) => (split ? m.k === 'ext' && m.first != null : m.k === 'rs'));

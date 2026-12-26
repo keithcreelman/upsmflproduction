@@ -66,7 +66,7 @@ test('Two owners: bids, offers and the league’s own answers go with the sign-i
   const later = p.L.asWhom.slice(p.L.asWhom.findIndex(([who]) => who === SECOND)); assert.ok(later.length && later.every(([who]) => who === SECOND), 'nothing is asked with the first sign-in again');
 }));
 test('Two owners: a trade being written, and its note, are not there for the next person', { skip: !tools }, () => household(async (p) => {
-  await p.to('market/trade-war-room'); await p.page.locator('#trade-note').fill('Between us only'); await p.page.locator('#trade-mine').selectOption('502');
+  await p.to('market/trade-war-room'); await p.page.locator('#trade-note').fill('Between us only'); await p.page.locator('#trade-mine-roster [data-add="502"]').click();
   await p.signIn(SECOND, OTHER); await p.view(ME); await p.to('home'); const text = await p.to('market/trade-war-room');
   assert.notEqual(await p.page.locator('#trade-note').inputValue(), 'Between us only'); assert.doesNotMatch(text, /Remove[\s\S]*Sample Extra 502|Sample Extra 502[\s\S]*Remove/);
 }));
@@ -87,7 +87,7 @@ test('One owner: signing out hides the plan and the trade being put together at 
 }));
 test('Two tabs of one browser: a plan made in one shows in the other, and neither writes over the other', { skip: !tools }, () => household(async (p) => {
   await cutOne(p); const two = await p.page.context().newPage(); two.setDefaultTimeout(8000); await two.clock.install({ time: p.L.now }); await two.goto(p.base + '/#/front-office/cap-plan'); const has = (page, re) => page.waitForFunction((t) => new RegExp(t).test(document.querySelector('#fo-plan-open')?.textContent), re);
-  await has(two, 'Secret rebuild'); await two.locator('#ups-main').getByRole('button', { name: 'New', exact: true }).click(); await has(p.page, 'Plan 2'); assert.match(await p.page.locator('#fo-plan-open option:checked').textContent(), /Secret rebuild/, 'the plan open here stays open');
+  await has(two, 'Secret rebuild'); await two.locator('#ups-main').getByRole('button', { name: 'Plan options' }).click(); await two.locator('#ups-main').getByRole('button', { name: 'New', exact: true }).click(); await has(p.page, 'Plan 2'); assert.match(await p.page.locator('#fo-plan-open option:checked').textContent(), /Secret rebuild/, 'the plan open here stays open');
   await p.page.locator('#ups-main').getByRole('button', { name: /^Remove: / }).first().click(); await has(two, 'Secret rebuild \\(0\\)'); await has(two, 'Plan 2');
 }));
 test('Two owners: nothing private is left on the screen after a sign-out', { skip: !tools }, () => household(async (p) => {

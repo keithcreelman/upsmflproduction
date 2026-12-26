@@ -1,6 +1,6 @@
 // The trade builder, as approved: what each team sends, then the four perspectives side by side, then review and send. Two or three teams, players, picks, traded
 // salary and extensions. The rules and numbers are trade_core.js's, the same answer Front Office gets. Reviewing starts an action (kit/act.js), which has the league
-// check it again. Nothing here can send. An empty builder shows an example made from the league's own rosters, marked Sample, until an owner adds something.
+// check it again. Nothing here can send. An empty builder opens both rosters to pick from; an example made from the league's own rosters, marked Sample, is one press away.
 import { h } from '../../lib/dom.js';
 import { Button } from '../controls/controls.js';
 import { announce, releaseAnnouncement } from '../../core/announcer.js';
@@ -19,29 +19,31 @@ import { isKept, savedDrafts, saveDraft, removeSaved, changesOf } from './trade_
 import { heldPicks, tradeAction } from './trade_math.js';
 import { acceptText } from '../kit/accept_over.js';
 import { sampleTrade, shareCode, SHARED, asMine } from './trade_sample.js';
-import { playerOptions } from './options.js';
+import { RosterPick, Outcome } from './trade_pick.js';
 import { Four, Seasons, seasonNotes, ages, verdict } from './trade_looks.js';
 import { nameOf, start, pickParts } from './trade_parts.js';
 import { Chip, Step, Status, Notice, Facts, Dim, Help, Head, AddMenu, AddLine, roomText, clockOf, when, lastName, Who } from './bits.js';
 
-const SLOT = ['mine', 'theirs', 'third'], opened = new Set();   // opened: traded-salary rows an owner asked for, for this visit
+const SLOT = ['mine', 'theirs', 'third'], opened = new Set(), rosters = new Map(); let example = false, lines = false;   // opened: traded-salary rows an owner asked for. rosters: which rosters are open. example: whether the example is showing. All for this visit
 
 /** x: { snapshot, index, me, others, draft, gone, words, aside, shared }. set(draft, focus): keeps the draft and draws again. reset(): starts over.
  *  aside: where the Two-team / Three-team switch goes. shared: a plan from a link, shown and never mixed into this owner's own draft. leave(): puts it away. */
 export function Builder({ snapshot, index, me, others, draft, gone, words, set, reset, onDone, aside, shared, leave }) {
-  const asked = () => [...opened].filter((k) => k.startsWith(`${me}.`)), sample = !shared && isEmpty(draft) && !draft.counterOf && !asked().length ? sampleTrade(snapshot, draft.teams) : null, view = shared ?? sample ?? draft, own = view === draft, { teams } = view, three = teams.length === 3, { season } = index;
+  const asked = () => [...opened].filter((k) => k.startsWith(`${me}.`)), canShow = !shared && isEmpty(draft) && !draft.counterOf && !asked().length ? sampleTrade(snapshot, draft.teams) : null, sample = example ? canShow : null, view = shared ?? sample ?? draft, own = view === draft, { teams } = view, three = teams.length === 3, { season } = index;
   const window = tradeWindow(snapshot), slotOf = (t) => SLOT[teams.indexOf(t)], closed = window.state === 'closed' || window.state === 'unknown', saved = savedDrafts(me).find((s) => s.id === draft.saved) ?? null;
-  const error = h('p', { class: 'bid-error', id: 'trade-error', role: 'alert' }), four = h('div', { class: 'market-trade-look' }), seasons = h('div', { class: 'market-trade-effect' }), says = h('p', { class: 'sr-only', role: 'status' }), standing = h('div'), limits = [], room = new Map(), overBox = h('div');
+  const error = h('p', { class: 'bid-error', id: 'trade-error', role: 'alert' }), four = h('div', { class: 'market-trade-look' }), out = h('div', { class: 'market-trade-out' }), seasons = h('div', { class: 'market-trade-effect' }), says = h('p', { class: 'sr-only', role: 'status' }), standing = h('div'), limits = [], room = new Map(), overBox = h('div');
   let now = draft; const shown = () => (own ? now : view), at = { me, name: nameOf, player: words.who, pick: pickLabel, held: (t) => heldPicks(snapshot, t) }, rules = () => checks(snapshot, shown(), at);
   const ageOf = ages(legs(view).flatMap((l) => l.players)), change = (next, focus) => set(next, focus);
   const horizon = h('select', { class: 'mk-add mk-horizon', id: 'trade-horizon', 'aria-label': 'How many seasons to look ahead', disabled: !own && !sample, on: { change: (e) => { now = { ...now, horizon: Number(e.target.value) || null }; set(now, null, { quiet: true }); paint(); horizon.value = e.target.value; document.getElementById('trade-horizon')?.focus(); } } }, h('option', { value: '' }, 'Not set (optional, your choice)'), [0, 1, 2].map((i) => h('option', { value: season + i, selected: draft.horizon === season + i }, i ? `Through ${season + i}` : `${season} only`)));
   function paint() {
     const list = rules(), d = shown(); says.textContent = isEmpty(d) ? '' : verdict(list);
-    four.replaceChildren(isEmpty(d) ? h('p', { class: 'muted' }, 'Add players or picks to see what the trade does.') : Four({ snapshot, index, draft: d, list, words, ageOf, horizon })); limits.forEach((f) => f()); Accept();
-    seasons.replaceChildren(...(isEmpty(d) ? [] : [Head('Before and after, by season', `${season + 1} room uses this season’s limit and signed contracts only. No ${season + 2} limit is set yet.`), Seasons({ snapshot, draft: d, through: now.horizon ?? null }), ...seasonNotes(snapshot)].filter(Boolean)));
+    out.replaceChildren(...(isEmpty(d) ? [] : [Outcome({ snapshot, index, draft: d, list, me, steps: steps(d) })])); four.replaceChildren(isEmpty(d) ? h('p', { class: 'muted' }, 'Add players or picks to see what the trade does.') : Four({ snapshot, index, draft: d, list, words, ageOf, horizon })); limits.forEach((f) => f()); Accept();
+    seasons.replaceChildren(...(isEmpty(d) ? [] : [h('details', { class: 'mk-lines', open: lines || null, on: { toggle: (e) => { lines = e.currentTarget.open; } } }, h('summary', null, 'Cap room line by line, by season'), h('p', { class: 'mk-dim' }, `${season + 1} room uses this season’s limit and signed contracts only. No ${season + 2} limit is set yet.`), Seasons({ snapshot, draft: d, through: now.horizon ?? null }), ...seasonNotes(snapshot))]));
     if (three) standing.replaceChildren(Standing(list, d));
     const all = isEmpty(d) ? null : effects(snapshot, d, window); for (const [t, node] of room) { const y = all?.[t].years[0]; node.replaceChildren(...(y ? [`${y.year} confirmed room `, roomText(y.roomBefore), ' → projected ', roomText(y.roomAfter), ' ', y.roomAfter === null ? Chip('unverified') : Chip('calculated')] : [])); }
   }
+  /** What happens next with this trade, in order, for a season that is open, closed or over. */
+  const steps = (d) => { const them = d.teams.filter((t) => t !== me).map(nameOf).join(' and '); return [closed ? 'Keep it for later: save the draft, or add it to your plan.' : null, `Review the offer. The league checks it again${closed ? ' when trading opens' : ''}.`, `${them} ${d.teams.length === 3 ? 'both have to accept' : 'accepts or declines'}.`, 'MFL moves the players and the cap money.'].filter(Boolean); };
   // salary changes as it is typed, so the field keeps the cursor and only the numbers around it are drawn again
   const typed = (next) => { now = next; error.textContent = ''; set(next, null, { quiet: true }); paint(); };
   /** Where it is in its life, and whether it could be sent, are two different things. */
@@ -56,7 +58,7 @@ export function Builder({ snapshot, index, me, others, draft, gone, words, set, 
   function side(t) {
     const slot = slotOf(t), g = view.gives[t], kept = draft.gives[t] ?? { players: {}, picks: {} }, to = teams.filter((x) => x !== t), mine = t === me, picks = heldPicks(snapshot, t), chosen = Object.keys(g.players), who = mine ? 'you send' : three ? `${nameOf(t)} sends` : 'you get', edit = own || sample;
     // an example goes away with the first thing added: these always change the owner's own draft. In a three-team trade a new player or pick goes to the first of the other two; each row then says where
-    const add = (kind, id) => (v) => { if (v) change(put(now, t, kind, v, to[0]), `#${id}`); };
+    const add = (kind, id) => (v) => { if (v) { example = false; change(put(now, t, kind, v, to[0]), `#${id}`); } };
     const goes = (x) => !three || x in g.salary || chosen.some((p) => g.players[p] === x), open = (x) => x in g.salary || (own && opened.has(`${me}.${t}.${x}`) && goes(x));
     const remove = (label, fn) => (own ? h('button', { type: 'button', class: 'mk-x', 'aria-label': `Remove ${label}`, on: { click: fn } }, '×') : null);
     const line = (left, right, end) => h('li', null, h('span', { class: 'mk-who' }, left), h('span', { class: 'mk-d' }, right), end);
@@ -80,8 +82,11 @@ export function Builder({ snapshot, index, me, others, draft, gone, words, set, 
     const extendable = own ? chosen.map((id) => ({ id, e: extensionOf(snapshot, t, id) })).filter((x) => x.e.ok) : [];
     // a player in the last contract year who can't be extended now: the reason is said where the choice would be
     const cannot = chosen.filter((id) => index.byId.get(id)?.contract?.remainingYears === 1).map((id) => ({ id, e: extensionOf(snapshot, t, id) })).filter((x) => !x.e.ok);
+    // a side with nobody on it opens its roster; on a phone one at a time, so the second isn't a long way down
+    const shut = Object.keys(kept.players).length > 0 || (innerWidth < 600 && teams.slice(0, teams.indexOf(t)).some((x) => !Object.keys(draft.gives[x]?.players ?? {}).length)), key = `${me}.${t}`, browsing = edit && !draft.counterOf ? rosters.get(key) ?? (!shut && !sample && !three) : rosters.get(key) ?? false;
+    const roster = edit && browsing ? RosterPick({ id: pid, team: t, season, players: index.players.filter((p) => p.franchiseId === t && !(p.id in kept.players)), onAdd: add('players', pid), open: words.open }) : null;
     const menus = !edit ? null : AddLine(
-      AddMenu({ id: pid, label: '+ Player', name: `Add a player ${who}`, options: playerOptions(index.players.filter((p) => p.franchiseId === t && !(p.id in kept.players))), onPick: add('players', pid) }),
+      h('button', { type: 'button', class: 'mk-link', id: pid, 'aria-expanded': String(!!browsing), 'aria-label': `${browsing ? 'Close roster' : '+ Player'}, ${who}`, on: { click: () => { rosters.set(key, !browsing); change(now, `#${pid}`); } } }, browsing ? 'Close roster' : '+ Player'),
       AddMenu({ id: `${pid}-pick`, label: picks === null ? 'Picks aren’t available right now' : free.length ? `+ Pick (${free.length} held)` : 'No other picks to add', name: `Add a pick ${who}`, disabled: !free.length, options: free.map((p) => h('option', { value: p }, pickLabel(p))), onPick: add('picks', `${pid}-pick`) }),
       own || !three ? to.map((x, i) => ((own && open(x)) || !goes(x) ? null : h('button', { type: 'button', class: 'mk-link', id: `${pid}-cash${i ? '-2' : ''}`, 'aria-label': three ? `+ Traded salary to ${x === me ? 'you' : nameOf(x)}, from ${mine ? 'you' : nameOf(t)}` : `+ Traded salary, ${who}`, on: { click: () => { opened.add(`${me}.${t}.${x}`); change(now, `#${pid}-salary${i ? '-2' : ''}`); } } }, three ? `+ Traded salary to ${x === me ? 'you' : nameOf(x)}` : '+ Traded salary'))) : null,
       extendable.map(({ id, e }) => h('select', { class: 'mk-add', id: `trade-ext-${id}`, 'aria-label': `Extend ${words.who(id)} before the trade`, on: { change: (ev) => change(putExtension(now, id, Number(ev.target.value)), `#trade-ext-${id}`) } }, h('option', { value: 0 }, draft.ext[id] ? 'No extension' : `Pre-trade extension for ${lastName(words.who(id))}`), e.options.map((o) => h('option', { value: o.years, selected: draft.ext[id] === o.years }, `${o.years === 1 ? 'One more year' : 'Two more years'}, ${moneyExact(o.next)}${o.years === 2 ? ' each' : ''}`)))),
@@ -89,7 +94,7 @@ export function Builder({ snapshot, index, me, others, draft, gone, words, set, 
     const money = three ? h('p', { class: 'mk-room' }) : null; if (money) room.set(t, money);
     const pickTeam = mine || shared ? nameOf(t) : TeamMenu(teams.indexOf(t));
     return h('section', { class: 'market-trade-side', 'aria-labelledby': `trade-${slot}-title` }, h('h3', { id: `trade-${slot}-title` }, pickTeam, three ? null : ' sends'),
-      rows.length ? h('ul', { class: `mk-as2${own ? ' market-trade-table' : ''}`, 'aria-label': `What ${nameOf(t)} sends` }, rows, back) : h('p', { class: 'mk-dim' }, 'Nobody added yet.'), rows.length || !back.length ? null : h('ul', { class: 'mk-as2' }, back), money, menus);
+      rows.length ? h('ul', { class: `mk-as2${own ? ' market-trade-table' : ''}`, 'aria-label': `What ${nameOf(t)} sends` }, rows, back) : h('p', { class: 'mk-dim' }, 'Nobody added yet.'), rows.length || !back.length ? null : h('ul', { class: 'mk-as2' }, back), money, menus, roster);
   }
   const TeamMenu = (i) => { const id = i === 1 ? 'trade-partner' : 'trade-third-team'; return h('select', { class: 'mk-team', id, 'aria-label': i === 1 ? 'Trade with' : 'And', disabled: !!draft.counterOf, on: { change: (e) => change(withTeams({ ...now, counterOf: null, left: 0 }, teams.map((t, k) => (k === i ? e.target.value : t))), `#${id}`) } }, others.filter((f) => f.id === teams[i] || !teams.includes(f.id)).map((f) => h('option', { value: f.id, selected: f.id === teams[i] }, f.name))); };
 
@@ -116,21 +121,21 @@ export function Builder({ snapshot, index, me, others, draft, gone, words, set, 
   const pair = h('div', { class: `market-trade-pair${three ? ' is-three' : ''}` }, teams.map(side)); paint();
   return [notice, says,
     shared ? Notice('sample', Chip('sample', 'Shared plan'), ' Someone sent you this link. It isn’t an offer, and nobody has agreed to it. The numbers are worked out again from today’s rosters. ', asMine(shared, me) ? h('button', { type: 'button', class: 'mk-link', on: { click: () => leave(asMine(shared, me)) } }, 'Use it as my draft') : null, ' ', h('button', { type: 'button', class: 'mk-link', on: { click: () => leave(null) } }, 'Put it away')) : null,
-    sample ? Notice('sample', Chip('sample'), h('b', null, ' Example'), ` built from ${three ? 'the three' : 'both'} teams’ real rosters${Object.keys(sample.gives[teams[0]].picks).length ? ' and picks' : ''}. It isn’t an offer. Add a player or a pick to start your own, or `, h('button', { type: 'button', class: 'mk-link', id: 'trade-use-sample', on: { click: () => change({ ...sample, note: now.note, who: now.who, horizon: now.horizon ?? null }, '#trade-mine') } }, 'start from this example'), '.') : null,
+    sample ? Notice('sample', Chip('sample'), h('b', null, ' Example'), ` built from ${three ? 'the three' : 'both'} teams’ real rosters${Object.keys(sample.gives[teams[0]].picks).length ? ' and picks' : ''}. It isn’t an offer. Add a player or a pick to start your own, or `, h('button', { type: 'button', class: 'mk-link', id: 'trade-use-sample', on: { click: () => { example = false; change({ ...sample, note: now.note, who: now.who, horizon: now.horizon ?? null }, '#trade-mine'); } } }, 'start from this example'), '. ', h('button', { type: 'button', class: 'mk-link', id: 'trade-hide-sample', on: { click: () => { example = false; change(now, '#trade-mine'); } } }, 'Put it away')) : canShow ? h('p', { class: 'mk-dim' }, 'Choose a team, then add players and picks from each side. ', h('button', { type: 'button', class: 'mk-link', id: 'trade-see-sample', on: { click: () => { example = true; change(now, '#trade-use-sample'); } } }, 'See an example')) : null,
     Saved({ snapshot, me, draft, words, set }),
     gone.length ? Notice('sample', `Taken out of this trade: ${gone.map((x) => `${words.ref(x.ref)}, no longer with ${nameOf(x.team)}`).join('; ')}.`) : null,
     draft.left && !draft.counterOf && own ? Notice('sample', `${plural(draft.left, 'part')} of the old offer couldn’t be put in here, so check it on MFL.`) : null,
     draft.counterOf && own ? Counter({ draft, words }) : null, three ? standing : null, own && saved ? Head(`Saved draft with ${teams.slice(1).map(nameOf).join(' and ')}`, `saved ${when(saved.at)} · checked again now`) : null, own && saved ? Changed({ news: changesOf(snapshot, saved), words }) : null,
-    pair, four,
+    pair, out, four,
     h('div', { class: 'mk-foot' }, h('span', { class: 'mk-dim' }, 'No trade value or grade, and nothing ever blocks on one.'), Help(['Competitive uses what players have averaged this season, set in the best legal lineup. Players on injured reserve or a taxi squad count only once a trade makes them active. It compares past scoring.',
       'Confirmed room is MFL’s salaries and adjustments. Projected room is worked out here with this trade’s contracts. The league works it out again before anything is sent.', 'A team that trades for a player in the last contract year has four weeks to extend the contract.',
       sample ? `The example is picked by one rule: each team’s highest-paid active player${window.ahead ? ` signed past ${season}` : ''}, the first team’s earliest pick, and the most traded salary allowed.` : null, `${PER_THOUSAND} is season points divided by this season’s salary in thousands. It’s a plain number, not a rating.`])),
     seasons, three ? Together(teams, copy()) : null,
     h('section', { class: 'market-trade-send', 'aria-labelledby': 'trade-send-title' }, h('h3', { class: 'mk-h', id: 'trade-send-title' }, 'Review and send'), h('div', { class: 'mk-sendgrid' }, h('div', null, h('label', { class: 'fo-field', for: 'trade-note' }, 'Note (optional)', note), h('p', { class: 'mk-dim', id: 'trade-note-who' }, 'Everyone can see this note if the trade is accepted.'), three ? null : h('p', { class: 'mk-dim' }, 'The commissioner doesn’t approve trades.')),
       h('div', null, h('p', { class: 'mk-dim', id: 'trade-send-note' }, `${three ? 'Both other teams have to accept. ' : ''}${actionNote(me) ?? 'The league checks the trade before anything is sent.'}`), overBox, error,
-        h('div', { class: 'fo-go' }, Button({ label: draft.counterOf ? 'Review counter' : 'Review offer', variant: 'pri', describedBy: 'trade-send-note', disabled: !own || !canStart(me), onClick: review }),
+        h('div', { class: 'fo-go' }, Button({ label: draft.counterOf ? 'Review counter' : 'Review offer', variant: 'pri', describedBy: 'trade-send-note', disabled: !own || isEmpty(draft) || !canStart(me), onClick: review }),
           own && started && !draft.counterOf ? Button({ label: draft.saved ? 'Save changes' : 'Save draft', id: 'trade-save', disabled: isEmpty(draft), onClick: save }) : null,
-          plan && !isEmpty(draft) ? Button({ label: 'Add to my plan', onClick: () => { bringTrade(me, plan); location.hash = planHref('trade'); } }) : null,
+          plan && !isEmpty(draft) ? Button({ label: 'Add to my plan', variant: closed ? 'pri' : undefined, onClick: () => { bringTrade(me, plan); location.hash = planHref('trade'); } }) : null,
           three ? null : copy(),
           own && started ? Button({ label: draft.counterOf ? 'Stop this counter' : 'Clear trade', onClick: () => { asked().forEach((k) => opened.delete(k)); reset(); } }) : null),
         plan && legs(draft).some((l) => l.salary) && !window.money ? h('p', { class: 'mk-dim' }, `The plan starts in ${season + 1}, so it leaves out traded salary that counts in ${season}.`) : null)))].filter(Boolean);

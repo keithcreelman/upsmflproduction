@@ -5,7 +5,7 @@ import { store } from '../../core/store.js';
 import { StackBar } from '../../lib/svg.js';
 import { sectionHref } from '../kit/kit.js';
 import { AREA, KIND, planHref, Amount, countWords, closingNext, at, brief, NameLink, Go, button, small, words, known, lo, hi, usd, midway, LIM, CAP, tagCounted } from './desk.js';
-import { add, sub } from '../../data/planner.js';
+import { add, sub, planStatus } from '../../data/planner.js';
 
 const OPEN = 'office.head', WIDE = 820;
 const isOpen = () => store.get(OPEN, null) ?? innerWidth > WIDE;
@@ -27,7 +27,7 @@ export function limitsToday(d) {
     ['Mid-year deals', ...used(mym, LIM.mym, 'No mid-year deals left this season.')]];
 }
 /** What needs saying about the plan or the team, in a few words, or null. */
-export const warningOf = (d, limits = limitsToday(d)) => { const s = d.statusOf(d.book.plan), over = limits.some((l) => l[2] === 'bad');
+export const warningOf = (d, limits = limitsToday(d)) => { const told = d.statusOf(d.book.plan), s = told?.key === 'unknown' && planStatus(d.none)?.key === 'unknown' && !d.x.unknown?.length ? null : told, over = limits.some((l) => l[2] === 'bad');
   return s?.key === 'stop' ? 'Plan breaks a rule' : s?.key === 'out' ? s.text : over ? 'Over a limit' : s && d.book.plan.moves.length ? `Plan: ${midway(s.text)}` : null; };
 
 /** To the part of Roster & Contracts that shows how the number is made up. The page is drawn first, so it is looked for a few times. */
@@ -36,13 +36,14 @@ const Counted = (label, cls = 'fo-nm', name = null) => h('a', { class: cls, href
 /** How much of the bar an amount fills. An unknown part draws nothing; its words say it isn't known. */
 const share = (v) => (typeof v === 'number' ? Math.max(0, Math.min(100, (v / CAP) * 100)) : 0);
 const key = (cls, ...text) => h('span', { class: 'fo-key' }, h('i', { class: cls, 'aria-hidden': 'true' }), ...text);
-export function CapHead(d) {
-  const { team, x, none, book } = d, open = isOpen(), n = book.plan.moves.length, limits = limitsToday(d), warn = warningOf(d, limits), next = closingNext(d), charges = sectionHref(AREA, 'Adjustments & Penalties');
+/** slim: only the line that stays, for a page that shows the seasons itself. */
+export function CapHead(d, { slim = false } = {}) {
+  const { team, x, none, book } = d, open = !slim && isOpen(), n = book.plan.moves.length, limits = limitsToday(d), warn = warningOf(d, limits), next = closingNext(d), charges = sectionHref(AREA, 'Adjustments & Penalties');
   const figure = (value, year) => h('span', { class: 'fo-fig' }, h('b', null, Amount(value)), h('small', null, String(year), h('span', { class: 'is-long' }, ' room')));
   const toggle = button([open ? 'Less' : 'More', h('span', { class: 'sr-only' }, ' about your cap and limits')], () => { store.set(OPEN, !open); d.draw(); }, { fk: 'fo-more', expanded: open, controls: 'fo-cap' });
   const bar = h('div', { class: 'fo-bar' }, h('h1', { id: 'ups-h1', tabindex: '-1' }, d.teamOf(d.me)), Counted(figure(team.cap.room === null ? [null, null] : x.room[0], team.season), 'fo-count-link'), figure(x.room[1], d.next),
     n ? Go(`${book.plan.n}, ${countWords(n)}`, planHref('plan'), 'fo-nm fo-bar-plan') : null, warn ? h('a', { class: 'fo-alert', href: planHref('plan'), 'aria-label': warn }, h('i', { 'aria-hidden': 'true' }, '!'), h('span', null, warn)) : null,
-    h('span', { class: 'fo-gap' }), next.length ? Go(`Next: ${KIND[next[0].kind].toLowerCase()} closes ${brief(next[0].closes, d.now)}`, sectionHref(AREA, 'Contract Actions'), 'fo-nm fo-bar-next') : null, toggle);
+    h('span', { class: 'fo-gap' }), next.length ? Go(`Next: ${KIND[next[0].kind].toLowerCase()} closes ${brief(next[0].closes, d.now)}`, sectionHref(AREA, 'Contract Actions'), 'fo-nm fo-bar-next') : null, slim ? null : toggle);
   if (!open) return [bar];
   const bad = limits.filter((l) => l[2] === 'bad'), full = limits.filter((l) => l[2] === 'full' && l[3]), cap = team.cap;
   const added = lo(x.added[1]), signed = sub(x.base[1], x.off[1]), booked = x.booked[1] ?? [0, null], charged = add(booked, x.pen[1]);

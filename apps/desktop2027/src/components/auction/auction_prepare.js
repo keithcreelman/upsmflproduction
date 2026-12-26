@@ -1,4 +1,4 @@
-// Auctions › Prepare: the dates, the pool, who this team can't bid on, its own private plan and where it stands for next season. Dates come from the league
+// Auctions › Prepare: where this team stands with its plan counted, who may be available beside the owner's own private targets, and behind a press the dates, the rules and what every franchise has paid. Dates come from the league
 // calendar; one nobody has set says so. The plan is this owner's own and never leaves the browser. No suggested target and no advice.
 import {h} from '../../lib/dom.js';
 
@@ -15,15 +15,15 @@ import {ComingUp,spotsNextSeason} from '../../live_rooms/coming_up.js';
 import {cutBlock} from '../../live_rooms/replay.js';
 import {AUCTION_RULES,HOURS,easternTime} from '../../live_rooms/rules.js';
 import {playerIndex} from '../../data/player_index.js';
-import {nextRoomNote,nextRoomText} from '../../data/cap_room.js';
 import {SAVED_DATES,leagueDates} from '../../data/league_dates_2027.js';
 import {NOMINATION_FINES} from '../../data/auction_fines.js';
 import {todayOr,nowOr} from '../../data/today.js';
 import {moneyExact,plural,weekdayDateLabel,easternTimeLabel,isAmount} from '../../format/index.js';
 import {auctionHref} from './auction_head.js';
-import {teamStanding} from './auction_model.js';
 import {nominationRows} from './auction_past.js';
 import {ResearchBrief} from './auction_research.js';
+import {openDesk} from '../front_office/desk.js';
+import {officeTeam} from '../../data/cap_team.js';
 import {SectionHead,dash,fname,kv,link,playerCell,quiet} from './auction_bits.js';
 
 const FAA=AUCTION_RULES.faa,ERA=AUCTION_RULES.era,SHORT=6,longDay=d=>weekdayDateLabel(d),noYear=d=>weekdayDateLabel(d).replace(/, \d{4}$/,''),chip=(cls,text)=>h('span',{class:'state '+cls},text);
@@ -39,23 +39,25 @@ const When=(d,time)=>d.day?longDay(d.day)+(time??d.time?' · '+(time??d.time):''
 export function planRows(index,watch,plan){
  const kept=plan.all();return [...new Set([...watch.ids(),...Object.keys(kept)])].map(id=>{const player=index.byId.get(id)??null;return {playerId:id,player,name:player?.name??null,pos:player?.pos??null,target:kept[id]?.target??null,note:kept[id]?.note??'',starred:watch.has(id)};}).sort((a,b)=>(b.target??-1)-(a.target??-1)||(a.name??'').localeCompare(b.name??''));
 }
-function PlanTable({snapshot,id,index,most,whole=false}){
+/** room: what the plan leaves to spend, and players: how many it still has to find; with them the targets are added up against both. */
+function PlanTable({snapshot,id,index,most,whole=false,room=null,players=null}){
  const watch=watchlist(id),plan=privatePlan(id),needs=spotsNextSeason(snapshot,id,index),step=FAA.increment,out=h('div',{class:'ar-block'}),said=h('p',{role:'status',class:'muted cap'});
  const box=(r,key,attrs)=>h('input',{class:'field','data-fk':'plan:'+key+':'+r.playerId,'aria-label':(key==='target'?'Your target for ':'Your note on ')+(r.name??'this player'),autocomplete:'off','data-no-record':'',value:key==='target'?r.target??'':r.note,...attrs,on:{change:e=>{
   const now=plan.get(r.playerId),next={target:now?.target??null,note:now?.note??''};
   if(key==='target'){const t=Number(e.target.value);if(e.target.value!==''&&!(t>0&&t%step===0)){said.textContent='Not saved: use steps of '+moneyExact(step)+'.';return;}next.target=t>0?t:null;}else next.note=e.target.value.trim();
-  plan.set(r.playerId,next);said.textContent='Saved in this browser.';}}});
+  plan.set(r.playerId,next);said.textContent='Saved in this browser.';sum.replaceChildren(...adds());}}});
+ const sum=h('p',{class:'ar-sum'}),adds=()=>{const set=planRows(index,watch,plan).filter(r=>r.target);if(!set.length||room===null)return [];const spent=set.reduce((n,r)=>n+r.target,0),left=room-spent,more=players===null?0:Math.max(0,players-set.length);return [h('b',null,plural(set.length,'target')+': '+moneyExact(spent)+'. '),left<0?h('b',{class:'ar-why'},moneyExact(-left)+' more than your plan leaves.'):'At most '+moneyExact(left)+' would be left'+(more?' for '+plural(more,'more player')+', about '+moneyExact(Math.floor(left/more/step)*step)+' each.':'.')];};
  function draw(){
   const rows=planRows(index,watch,plan),shown=most?rows.slice(0,most):rows;
   out.replaceChildren(rows.length?StackTable({caption:'Your plan',tableClass:'ar-plan-table',rows:shown,columns:[...(whole?[{key:'star',label:h('span',{class:'sr-only'},'Watchlist'),render:r=>h('button',{type:'button',class:'research-star','data-fk':'star:'+r.playerId,'aria-label':'Watchlist: '+(r.name??'this player'),'aria-pressed':String(r.starred),on:{click:()=>{watch.toggle(r.playerId);draw();out.querySelector('[data-fk="star:'+r.playerId+'"]')?.focus();}}},r.starred?'★':'☆')}]:[]),
     {key:'name',label:'Watchlist',id0:true,render:r=>playerCell(r,snapshot)},...(whole?[{key:'team',label:'Team now',render:r=>r.player?.franchiseId?fname(r.player.franchiseId):quiet(r.player?'Free agent':'Not listed')},{key:'ppg',label:snapshot.season+' PPG',num:true,render:r=>Number.isFinite(r.player?.ppg)?r.player.ppg.toFixed(1):dash('Not available')}]:[]),
     {key:'fills',label:'Fills',render:r=>{const f=opensFor(needs?{now:needs}:null,r.pos);return f===null?quiet('Not verified'):f||quiet('No open spot');}},{key:'target',label:'Your target',num:true,render:r=>box(r,'target',{type:'number',inputmode:'numeric',min:step,step})},{key:'note',label:'Note',render:r=>box(r,'note',{type:'text',maxlength:120})}]})
-   :h('p',{class:'muted'},'Nobody yet. Star a player under Who may be available, on Players or in Market, and he appears here.'),...(shown.length<rows.length?[h('p',null,link('All '+rows.length+' in My targets →',auctionHref('My targets','faa')))]:[]),said);
+   :h('p',{class:'muted'},'Star a player to add them here, then set the most you would pay.'),...(shown.length<rows.length?[h('p',null,link('All '+rows.length+' in My targets →',auctionHref('My targets','faa')))]:[]),sum,said);sum.replaceChildren(...adds());
  }
  draw();
  return {node:out,draw};
 }
-const OWN=()=>h('p',{class:'ar-foot'},'Your numbers, never suggested by UPS. Not shared, not visible to the commissioner, and not synced across devices.');
+const OWN=()=>h('p',{class:'ar-foot'},'Your numbers, private to this browser.');
 
 // ---------- the Free Agent Auction ----------
 function CantBid(snapshot,id,replay,season){
@@ -67,22 +69,36 @@ function CantBid(snapshot,id,replay,season){
   replay?h('details',{class:'ar-how'},h('summary',null,'Your '+snapshot.season+' offseason cuts · '+mine.length),mine.length?StackTable({caption:'Your '+snapshot.season+' offseason cuts',rows:mine,columns:[{key:'name',label:'Player',id0:true,render:r=>playerCell(r,snapshot)},{key:'at',label:'Cut',num:true,render:r=>noYear(dayIn(r.at))},{key:'may',label:snapshot.season+' Free Agent Auction',render:r=>r.cut.ok?h('b',{class:'ar-done'},'Eligible'):r.cut.code==='own_cut'?h('b',{class:'ar-why'},'Blocked for you'):h('span',{class:'ar-why'},'Contract not on record: ask the commissioner')}]}):h('p',{class:'muted'},'MFL lists none.')):null);
 }
 const dayIn=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date(at*1000));
-function Standing(snapshot,id,season){
- const s=teamStanding(snapshot,id),on=(snapshot.contracts?.rows??[]).filter(c=>c.franchiseId===id&&c.remainingYears>1),taxi=on.filter(c=>c.rosterStatus==='TAXI_SQUAD').length,next=s.next,salary=next.active===null||next.ir===null?null:next.active+next.ir,open=isAmount(next.room)&&!next.missing.length,prov=v=>h('span',null,Money({value:v}),' ',Label({family:'data',value:'provisional'})),opens=dates(snapshot).get('ups_last_day_for_cuts').day,early=!!opens&&todayOr(snapshot.snapshotDate)<opens;
- const [first,then,last]=NOMINATION_FINES.map(v=>moneyExact(v));
- return h('section',null,SectionHead('Where you stand for '+season,'the same figures as Front Office'),kv([[season+' contract salary · '+plural(on.length-taxi,'player')+(taxi?' + '+taxi+' taxi':''),salary===null?'Not available':prov(salary)],next.penalties?['Known '+season+' penalties',Money({value:next.penalties})]:null,['Effective '+season+' cap room',!open?'Not available':h('span',null,nextRoomText(next),' ',Label({family:'data',value:'provisional'}))],['Players under '+season+' contract by lineup slot',link('Cap Plan →',sectionHref('front-office','Cap Plan'))],['Contracts ending after '+snapshot.season,s.ending===null?'Not available':plural(s.ending,'player')],['Alerts now',early?'No actions required':link('See the room →',auctionHref('Room','faa'))]]),
-  h('p',{class:'ar-foot'},nextRoomNote(next)+' Open roster spots are information, never an Alerts action. Alerts counts a required nomination or an official deadline, such as last cuts if your roster is over the limit then.'),
-  h('p',{class:'ar-foot'},'From the opening, '+FAA.nominations+' nominations are required each ET day until you can field a legal lineup. A missed day costs '+first+' this season and next for the first offense, then '+then+', then '+last+'; a 4th is a league-fit review. Extra nominations: a warning first, then the same amounts. Telling the league ahead of an absence voids the day.'));
+/** The live plan worked out, what it leaves for next season's auction (the most it can be) and how many players are still to find. The Cap Plan's own figures. */
+function toSpend(snapshot,id){const x=snapshot.contracts?openDesk(snapshot,officeTeam(snapshot,id)).x:null,after=x?.after[1]??null;return {x,room:Array.isArray(after)?after[1]:after,players:x?x.need:null};}
+const daysTo=(day,from)=>Math.round((Date.parse(day)-Date.parse(from))/864e5);
+/** Where the team stands, with the moves in its live plan counted: the same figures as the Cap Plan. */
+function Standing({snapshot,season,x,moves,when,lineup}){
+ const room=x?x.after[1]:null,said=v=>Array.isArray(v)?(v[1]<0?'Over by '+moneyExact(-v[1]):(v[0]===v[1]?'':'At most ')+moneyExact(v[1])):v<0?'Over by '+moneyExact(-v):moneyExact(v),today=todayOr(snapshot.snapshotDate),next=when.find(w=>w.day&&w.day>=today)??null,tile=(label,big,...more)=>h('div',null,h('dt',null,label),h('dd',null,big),h('dd',{class:'ar-tn'},...more));
+ return h('section',{class:'ar-stand','aria-label':'Where you stand for '+season},h('dl',{class:'ar-tiles'},
+  tile('To spend in '+season,room===null?'Not available':said(room),moves?plural(moves,'planned move')+' and rookies counted. ':'As signed today, after rookies. ',link('Cap Plan →',sectionHref('front-office','Cap Plan'))),
+  tile('Players to sign',x?String(x.need):'Not available',x?.need?'to reach '+FAA.rosterLeast+' when the auction closes':x?'You already have '+FAA.rosterLeast+'.':''),
+  tile('Starting spots open',x?String(lineup.reduce((n,[c])=>n+c,0)):'Not available',lineup.length?lineup.map(([n,w])=>n+' '+w).join(' · '):x?'Every spot can be filled.':''),
+  tile('Next date',next?noYear(next.day).replace(/^\w+, /,''):'Not set',next?next.name+', in '+plural(daysTo(next.day,today),'day')+'.':'The commissioner sets it.')),
+  h('p',{class:'ar-foot'},next&&next.day>today?'No actions required now. '+(next.id==='cuts'?'You only need to cut if you are over the roster limit then.':''):link('See the room →',auctionHref('Room','faa'))));
 }
-const Research=()=>h('section',null,SectionHead('Research'),kv([['Every franchise’s roster, contracts and auction history',link('Franchise research →',auctionHref('Franchise research','faa'))],['Production, opportunity, trends, injuries',link('Statistics →','#/statistics')],['Multi-year roster and money',link('Front Office › Cap Plan →',sectionHref('front-office','Cap Plan'))],['Historical comparables',quiet('coming later')],['Expected points, replacement value, winning contribution',quiet('once approved')],['Auction rules',link('Rules & Help →','#/rules-help/acquiring')]]));
+function Rules(){
+ const [first,then,last]=NOMINATION_FINES.map(v=>moneyExact(v));
+ return h('section',{class:'ar-block'},SectionHead('Nominations'),h('p',{class:'ar-foot'},'From the opening, '+FAA.nominations+' nominations are required each ET day until you can field a legal lineup. A missed day costs '+first+' this season and next for the first offense, then '+then+', then '+last+'; a 4th is a league-fit review. Extra nominations: a warning first, then the same amounts. Telling the league ahead of an absence voids the day.'));
+}
+const Fold=(title,note,...body)=>h('details',{class:'ar-how ar-fold'},h('summary',null,title,note?h('small',{class:'muted'},' '+note):null),...body);
 function PrepareFaa({snapshot,id,wins,replay}){
- const d=dates(snapshot),{season}=d,opens=d.get('ups_fa_auction_start'),cuts=d.get('ups_last_day_for_cuts'),index=playerIndex(snapshot),plan=PlanTable({snapshot,id,index,most:SHORT}),past=replay?.events.faa.lastNominationDay,noon=opens.day?(d.row(season,'freeAgentAuction')?.time?easternTimeLabel(d.row(season,'freeAgentAuction').time):null):null;
+ const d=dates(snapshot),{season}=d,opens=d.get('ups_fa_auction_start'),cuts=d.get('ups_last_day_for_cuts'),index=playerIndex(snapshot),{x,...spend}=toSpend(snapshot,id),plan=PlanTable({snapshot,id,index,most:SHORT,...spend}),past=replay?.events.faa.lastNominationDay,noon=opens.day?(d.row(season,'freeAgentAuction')?.time?easternTimeLabel(d.row(season,'freeAgentAuction').time):null):null;
  const rows=[['Cutdown deadline','Your deadline, only if over the roster limit',When(cuts),How(cuts,cuts.day?'48 hours before the opening':null)],['Auction opens','Automatic event',When(opens,noon),How(opens)],['Final nomination day','Automatic event',When(d.get('ups_faa_nom_deadline')),How(d.get('ups_faa_nom_deadline'),(d.get('ups_faa_nom_deadline').day?'on the league calendar':'Set separately')+(past?' ('+snapshot.season+': '+noYear(past)+')':''))],['Auction completes','Automatic event','When every player auction has resolved',quiet('12 days is the planning window, not a cutoff')],['Contract elections (MYAC)','Optional window, not a deadline',d.get('ups_contract_deadline').day?'Until '+When(d.get('ups_contract_deadline')):quiet('Not set'),How(d.get('ups_contract_deadline'),d.get('ups_contract_deadline').day?'the September contract deadline':null)]].map(([name,kind,when,how],key)=>({key,name,kind,when,how}));
- const left=h('div',null,h('section',{class:'ar-block',id:'ar-calendar'},SectionHead('Milestones','from the league calendar; none is guessed',link('Full calendar','#/calendar')),StackTable({caption:'Milestones of the '+season+' Free Agent Auction',rows,columns:[{key:'name',label:'Milestone',id0:true,render:r=>h('span',null,h('b',null,r.name),h('small',{class:'muted ar-kind'},r.kind))},{key:'when',label:'When',render:r=>r.when},{key:'how',label:'Status',render:r=>r.how}]}),h('p',{class:'ar-foot'},'The cutdown deadline is always 48 hours before the opening. If the opening moves, it moves too. It doesn’t change how cut penalties are charged.')),
-  h('section',{class:'ar-block'},SectionHead('The pool','preliminary until the cutdown deadline, then confirmed'),h('div',{class:'ar-states'},h('div',null,h('small',null,'Now'),h('b',null,'Preliminary'),h('p',null,'Can still change as owners cut players. Research only; nothing can be nominated.')),h('div',null,h('small',null,cuts.day?'From '+noYear(cuts.day)+(cuts.time?', '+cuts.time:''):'From the cutdown deadline'),h('b',null,'Confirmed'),h('p',null,'Checked against MFL. A question about a player is settled before he can be nominated.')))),
-  CantBid(snapshot,id,replay,season));
- const right=h('div',null,h('section',{class:'ar-block'},SectionHead('Your plan','private · this browser · this franchise only'),plan.node,OWN()),Standing(snapshot,id,season),Research());
- return [h('div',{class:'ar-prep'},left,right),ResearchBrief({snapshot,id,wins:wins.faa,replay}),snapshot.contracts?ComingUp(snapshot,id,{watched:plan.draw}):null].filter(Boolean);
+ const lineup=x?[...Object.entries(x.lineup.short).map(([p,n])=>[n,p]),x.lineup.flex?[x.lineup.flex,'flex']:null,x.lineup.sf?[1,'superflex']:null,x.lineup.df?[1,'defender']:null].filter(Boolean):[];
+ const when=[['cuts','cutdown deadline',cuts],['opens','the auction opens',opens],['last','final nomination day',d.get('ups_faa_nom_deadline')]].map(([key,name,v])=>({id:key,name,day:v.day}));
+ return [h('div',{class:'ar-prep ar-prep-faa'},Standing({snapshot,season,x,moves:x?x.items.filter(i=>i.ok).length:0,when,lineup}),
+  h('div',{class:'ar-work'},snapshot.contracts?ComingUp(snapshot,id,{watched:plan.draw,page:15}):null,h('section',{class:'ar-block'},SectionHead('Your targets','private · this browser only'),plan.node,OWN())),
+  h('div',{class:'ar-folds'},
+   Fold('Dates','cutdown, opening, last nominations, contract elections',h('section',{class:'ar-block',id:'ar-calendar'},SectionHead('Milestones','from the league calendar',link('Full calendar','#/calendar')),StackTable({caption:'Milestones of the '+season+' Free Agent Auction',rows,columns:[{key:'name',label:'Milestone',id0:true,render:r=>h('span',null,h('b',null,r.name),h('small',{class:'muted ar-kind'},r.kind))},{key:'when',label:'When',render:r=>r.when},{key:'how',label:'Status',render:r=>r.how}]}),h('p',{class:'ar-foot'},'The cutdown deadline is always 48 hours before the opening. If the opening moves, it moves too. It doesn’t change how cut penalties are charged.'))),
+   Fold('What applies to you','nominations, fines, and who you can’t bid on',Rules(),CantBid(snapshot,id,replay,season),h('section',{class:'ar-block'},SectionHead('The pool'),h('p',{class:'ar-foot'},'Preliminary until the cutdown deadline: it can still change as owners cut players, and nothing can be nominated. After that it is confirmed against MFL, and a question about a player is settled before anyone can nominate that player.'))),
+   Fold('What every franchise has paid','every auction since 2021',ResearchBrief({snapshot,id,wins:wins.faa,replay})),
+   h('p',{class:'ar-links'},link('Franchise research →',auctionHref('Franchise research','faa')),link('Statistics →','#/statistics'),link('Auction rules →','#/rules-help/acquiring'))))];
 }
 
 // ---------- the Expired Rookie Auction ----------
@@ -109,6 +125,6 @@ export const Prepare=x=>x.event==='faa'?PrepareFaa(x):PrepareEra(x);
 
 // ---------- my targets ----------
 export function MyTargets({snapshot,id,event}){
- const plan=PlanTable({snapshot,id,index:playerIndex(snapshot),whole:true});
+ const {room,players}=event==='faa'?toSpend(snapshot,id):{},plan=PlanTable({snapshot,id,index:playerIndex(snapshot),whole:true,room:room??null,players});
  return [h('section',{class:'ar-block'},SectionHead('My targets',fname(id)+' · private · this browser · this franchise only'),plan.node,OWN()),snapshot.contracts?ComingUp(snapshot,id,{start:event,watched:plan.draw}):null].filter(Boolean);
 }
