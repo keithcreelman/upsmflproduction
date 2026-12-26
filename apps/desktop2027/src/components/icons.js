@@ -34,5 +34,12 @@ export function icon(name, set = ICON_SET) {
   }
   return h('span', { class: 'uicon-glyph', 'aria-hidden': 'true' }, GLYPHS[name]);
 }
+// The phone's bottom bar (approved with the Step 2 visual direction, December 26, 2026): 24 x 24 grid, 2 stroke. Each sits over its own word.
+const BAR_PATHS = Object.freeze({ Home: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z', 'Front Office': 'M3 7h18v13H3zM8 7V4h8v3M3 13h18', 'Game Day': 'M4 20c-2-9 7-18 16-16 2 9-7 18-16 16zM9 15l6-6M10 11l3 3', Players: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-9 14-9 14 0M17 11a3 3 0 100-6M18 14c3 1 4 4 4 7', Menu: 'M3 6h18M3 12h18M3 18h18' });
+export function barIcon(name) {
+  const svg = document.createElementNS(SVG_NS, 'svg'), path = document.createElementNS(SVG_NS, 'path');
+  for (const [k, v] of [['viewBox', '0 0 24 24'], ['class', 'uicon-bar'], ['aria-hidden', 'true'], ['focusable', 'false']]) svg.setAttribute(k, v);
+  path.setAttribute('d', BAR_PATHS[name]); svg.append(path); return svg;
+}
 /** "Open Front Office →": an internal go-link label ends in the arrow (XA-3). */
 export const goLabel = (text) => [text, ' ', icon('arrow-right')];

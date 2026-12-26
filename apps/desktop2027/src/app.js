@@ -47,6 +47,9 @@ import { measured, roomUnder } from './components/header/measured.js';
 import { AccountMenu } from './components/header/account_menu.js';
 import { openWelcome, welcomeDue } from './components/home/welcome.js';
 import { PhoneMenu } from './components/header/phone_menu.js';
+import { PhoneBar } from './components/header/phone_bar.js';
+import { SectionMenu, installSectionMenus, navKey } from './components/header/section_menu.js';
+import { navNow } from './components/header/nav_now.js';
 import { addPageAux } from './components/header/page_aux.js';
 import { sitePages } from './data/site_pages.js';
 import { openSignIn, sessionLine, signOutOf } from './components/league/sign_in.js';
@@ -58,6 +61,7 @@ import { AlertsPanel as LeagueAlerts, alertsFor } from './components/home/alert_
 import { Page } from './screens/shared.js';
 import { StatePanel } from './components/state/state.js';
 import { askLeague, setLive } from './components/kit/act.js';
+import { markSlides } from './components/kit/slide.js';
 import { SAVED_ITEMS_ENABLED, ALERTS_SAVED_ENABLED } from './live/saved_switch.js';
 import { LIVE_CONFIG } from './live/config.js';
 import { createAccount } from './data/account.js';
@@ -90,7 +94,7 @@ const AREA_LINKS = [...DESTINATIONS.map((d) => ({ label: d, href: '#/' + routeOf
 const AREAS = LOCAL_STANDINGS ? AREA_LINKS.map((a) => a.label).filter((l) => !l.startsWith('Rules: ')) : [...AREA_LINKS.map((a) => a.label),'Privacy and data','Commissioner rehearsal'];
 
 const bandHost = h('div', { id: 'ups-band' }); $('#ups-bar').after(bandHost);   // inside the header block, so the docked panels, which start at its bottom edge, start under the band
-const els = { ribbon: $('#ups-ribbon'), header: $('#ups-header'), bar: $('#ups-bar'), main: $('#ups-main'), footer: $('#ups-footer') };
+const els = { ribbon: $('#ups-ribbon'), header: $('#ups-header'), bar: $('#ups-bar'), main: $('#ups-main'), footer: $('#ups-footer'), bottom: $('#ups-bottom') };
 let current = { screen: null, id: 'home' };
 let pop = null;
 
@@ -101,9 +105,9 @@ const stopLooking = () => { const own = viewer().me; S.stopLooking(own); announc
 const signIn = (opener) => { store.set('returnTo', { route: location.hash, at: Date.now() }); return openSignIn({ live, opener }); };
 const signOutHere = () => signOutOf(live);
 
-function openers() { return { alerts: $('[data-key="alerts"]', els.bar), more: $('[data-key="more"]', els.bar), acct: $('[data-key="acct"]', els.bar), search: $('[data-key="search"]', els.bar), menu: $('[data-key="menu"]', els.bar), cal: calendarButton() }; }
+function openers() { return { alerts: $('[data-key="alerts"]', els.bar), more: $('[data-key="more"]', els.bar), acct: $('[data-key="acct"]', els.bar), search: $('[data-key="search"]', els.bar), menu: $('[data-key="menu"]', els.bottom), cal: calendarButton() }; }
 /** Calendar's own button, or More or Menu when Calendar is folded into it. */
-function calendarButton() { const b = $('[data-key="u:calendar"]', els.bar); return [b, $('[data-key="more"]', els.bar), $('[data-key="menu"]', els.bar)].find((x) => x && x.offsetWidth) ?? b; }
+function calendarButton() { const b = $('[data-key="u:calendar"]', els.bar); return [b, $('[data-key="more"]', els.bar), $('[data-key="menu"]', els.bottom)].find((x) => x && x.offsetWidth) ?? b; }
 
 function alertsNode(inPanel = true) {
   if (LOCAL_STANDINGS) return LeagueAlerts(LOCAL_STANDINGS, homeFacts(LOCAL_STANDINGS, mine().id), mine().id, { dismissed: state.dismissed, onDismiss: S.dismissAlert, onRestore: S.resetDismissed, onConfigure: () => { pop.close(false); location.hash = '#/settings/notifications'; }, onClose: () => pop.close(true), onGo: closeAfterNav });
@@ -171,7 +175,7 @@ function openMessages(opener) {
 
 let calendarMine = true;
 /** No panel is taller than what is left of the window; a longer one scrolls inside. */
-const fitPanels = () => measured('panels', { '.acm, .cal-p, .phone-menu': { 'max-height': roomUnder(els.bar) } });
+const fitPanels = () => measured('panels', { '.acm, .cal-p, .sec-menu, .phone-menu': { 'max-height': roomUnder(els.bar, { below: els.bottom.offsetHeight }) } });
 const calendarNode = () => CalendarPanel(LOCAL_STANDINGS, { id: me() || null, mine: calendarMine && !!me(), onView: (own) => { calendarMine = own; redrawPop('cal', calendarNode, `[data-view="${own ? 'mine' : 'league'}"]`); }, onGo: closeAfterNav });
 const accountNode = () => {
   const s = live.session.current(), btn = () => openers().acct, away = (run) => () => { pop.close(false); run(btn()); };
@@ -197,7 +201,7 @@ const headerHandlers = {
   onMenu: (btn) => {
     if (pop.isOpen('menu')) return pop.close(true);
     fitPanels(); const wide = () => setTimeout(() => { if (pop.isOpen('menu') && !openers().menu?.offsetWidth) pop.close(false); if (!pop.isOpen('menu')) removeEventListener('resize', wide); }, 60);   // the header folds 30 ms after a resize
-    pop.open('menu', PhoneMenu({ destinations: DESTINATIONS, current: current.screen?.destination ?? 'Home', markers: markersNow(), utilities: UTILITIES, onGo: closeAfterNav, onCalendar: LOCAL_STANDINGS ? () => headerHandlers.onCalendar(btn) : null }), btn, { label: 'Menu' });
+    pop.open('menu', PhoneMenu({ destinations: DESTINATIONS, current: current.screen?.destination ?? null, markers: markersNow(), utilities: UTILITIES, page: current.id, onGo: closeAfterNav, onCalendar: LOCAL_STANDINGS ? () => headerHandlers.onCalendar(btn) : null }), btn, { label: 'Menu', cls: 'is-sheet' });
     addEventListener('resize', wide);
   },
   onAccount: (btn) => {
@@ -216,12 +220,19 @@ function reportIssue(opener) {
 
 /** What is happening now, by destination: from the league's data and dates, or the practice scene. */
 function markersNow() { const v = viewer(), out = v.mode === 'out' || v.mode === 'guest'; return LOCAL_STANDINGS ? leagueMarkers(LOCAL_STANDINGS, out ? null : mine().id) : { ...S.scenario().markers }; }
+/** The phone's bottom bar, drawn with the header and kept on the same control. The page shows it only where the header has no room for the destinations. */
+function drawBar(markers, destinations) {
+  const at = els.bottom.contains(document.activeElement) ? document.activeElement.dataset.key : null, bar = PhoneBar({ destinations, current: current.screen?.destination ?? null, markers, menuOpen: pop.isOpen('menu'), onMenu: headerHandlers.onMenu });
+  els.bottom.replaceChildren(...(bar ? [bar] : [])); if (at) els.bottom.querySelector(`[data-key="${CSS.escape(at)}"]`)?.focus({ preventScroll: true });
+}
+const openSection = (name, link, { focus }) => { fitPanels(); pop.open(navKey(name), SectionMenu({ name, now: LOCAL_STANDINGS ? navNow(LOCAL_STANDINGS, name) : '', here: location.hash.split('/').slice(0, 3).join('/'), onGo: closeAfterNav }), link, { focus, label: `${name} menu`, cls: 'is-nav' }); };
 function renderChrome() {
   const sc = S.scenario();
   const v = viewer(), out = v.mode === 'out' || v.mode === 'guest', markers = markersNow();
   // signed out on the connected site with no team chosen, the header is the approved short one; a copy nobody can sign in to keeps its pages in reach
   renderHeader(els.bar, { out: out ? { checking: v.checking } : null, destinations: v.mode === 'out' && live.connected ? [] : DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', page: current.id, markers, utilities: UTILITIES, franchise: mine(), alerts: LOCAL_STANDINGS?leagueCount(alertsFor(LOCAL_STANDINGS,mine().id)):S.alertsHeader(), commissioner: LOCAL_STANDINGS?(isCommissioner()?{n:itemsNow().length,here:current.id==='commissioner'}:null):current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
-    alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct'), calendarOpen: pop.isOpen('cal'), menuOpen: pop.isOpen('menu') });
+    alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct'), calendarOpen: pop.isOpen('cal'), bar: true });
+  drawBar(markers, v.mode === 'out' && live.connected ? [] : DESTINATIONS);
   const band = bandFor(v, current.id), had = bandHost.contains(document.activeElement) ? document.activeElement.dataset.key : null, open = [...bandHost.querySelectorAll('details')].map((d) => d.open), cm = current.id === 'commissioner' ? CommissionerBand({ name: mine()?.name ?? 'the commissioner' }) : null;
   bandHost.replaceChildren(...(cm ? [cm] : []), ...(band ? [ViewingBand({ kind: band, franchise: S.franchise(), hidden: PRIVATE_TO_OWNER, tools: cm || band !== 'viewing' ? null : TeamTools({ franchise: S.franchise() }), onChoose: openFranchisePicker, onSignIn: v.me ? null : signIn, onStop: band === 'out' ? null : stopLooking })] : []));
   [...bandHost.querySelectorAll('details')].forEach((d, i) => { if (open[i] && open.length === bandHost.querySelectorAll('details').length) d.open = true; });
@@ -248,7 +259,7 @@ function renderScreen() {
     page = Page(h('h1', { id: 'ups-h1', tabindex: '-1' }, s.title), StatePanel({ kind: 'error', title: 'This page didn’t open.', body: 'The other pages still work. Try again, and report it if it keeps happening.', action: Button({ label: 'Try again', onClick: () => render() }) }));
   }
   if (LOCAL_STANDINGS) { addSeasonLine(page, LOCAL_STANDINGS, location.hash); addPageAux(page, { hash: location.hash, season: LOCAL_STANDINGS.season, commissioner: isCommissioner() }); }
-  els.main.replaceChildren(page);
+  els.main.replaceChildren(page); markSlides(els.main);
   if (active) {
     const t = key && els.main.querySelector(`[id="${CSS.escape(key)}"], [data-fk="${CSS.escape(key)}"]`);
     if (t) t.focus({ preventScroll: true });
@@ -258,7 +269,7 @@ function renderScreen() {
 }
 function render() {
   renderChrome(); renderScreen();
-  if (pop.current) { const o = openers()[pop.current.key]; if (o) { pop.current.opener = o; o.setAttribute('aria-expanded', 'true'); } }   // the header was rebuilt: re-point the open panel at the new button
+  if (pop.current) { const key = pop.current.key, o = openers()[key] ?? (key.startsWith('nav:') ? $(`[data-key="d:${CSS.escape(key.slice(4))}"]`, els.bar) : null); if (o) { pop.current.opener = o; o.setAttribute('aria-expanded', 'true'); } }   // the header was rebuilt: re-point the open panel at the new button
   if (pop.isOpen('alerts')) { const cur = pop.current; const body = alertsNode(), within = cur.node.contains(document.activeElement); cur.node.replaceChildren(body); if (within) body.querySelector('button, a')?.focus({ preventScroll: true }); }
   redrawPop('cal', calendarNode); redrawPop('acct', accountNode);
   const m = $('#ups-messages'); if (m) m.textContent = `Messages (${getMessages().length})`;
@@ -335,7 +346,7 @@ async function start() {
     if (b) state.build = { id: String(b.buildId || 'dev'), short: String(b.buildId || 'dev'), dateLabel: String(b.builtDate || '').slice(0, 10) || 'dev build', commit: b.commit || null, builtAt: b.builtAt || null, digest: b.digest || null };
   }
   loadIdentityManifest();
-  installFolding(els.bar);
+  installFolding(els.bar); installSectionMenus({ host: els.header, pop, show: openSection });
   document.addEventListener('keydown', (e) => {
     if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !document.querySelector('.udlg-layer')) { e.preventDefault(); openSearch(openers().search); }
   });

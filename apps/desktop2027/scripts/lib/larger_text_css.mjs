@@ -15,5 +15,6 @@ export function largerSizes(css) {
 }
 export function generateLargerTextCss(css, player) {
   const more = Object.entries({ ...player.size, ...player.office }).filter(([k, v]) => /^(hero-?line|heroLine|sectionTitle|number|barName|barNameSmall|cardName|barFigure|barFigureSmall)$/.test(k) && /^[\d.]+px$/.test(v)).map(([k, v]) => [`--ups-${k in player.size ? 'player' : 'office'}-${kebab(k)}`, half(parseFloat(v) * HEADINGS)]);
+  for (const k of ['pageTitleSmall', 'menuTitle']) more.push([`--ups-shell-${kebab(k)}`, half(parseFloat(player.shell[k]) * HEADINGS)]);
   return `/* Larger text: made from the tokens by scripts/lib/larger_text_css.mjs */\n[data-ups-text="larger"] {\n${[...largerSizes(css), ...more].map(([k, v]) => `  ${k}: ${v}px;`).join('\n')}\n}\n`;
 }

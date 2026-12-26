@@ -12,7 +12,6 @@
 
 /* R03: compact context, underline tabs, grouped salary ledger. */
 .fo-page { box-sizing:border-box; max-width:var(--ups-content-max-width); margin-inline:auto; padding-inline:var(--ups-gutter); }
-.fo-page .pg-title h1 { font-size:var(--ups-display-franchise-line); }
 .fo-summary { background:var(--ups-color-surface-raised); border:0; padding:var(--ups-space-3) var(--ups-space-4); gap:var(--ups-space-4) var(--ups-space-8); margin:var(--ups-space-4) 0; align-items:center; }
 .fo-summary .capfig .amt { font-size:var(--ups-size-lede); }
 .fo-nav { border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); gap:var(--ups-space-1) var(--ups-space-5); }
@@ -70,7 +69,6 @@
 
 /* ---------- Front Office with league data ---------- */
 .fo-page.fo-real { max-width:none; }
-.fo-real .pg-title h1 { font-size:var(--ups-display-franchise-line); }
 .fo-real .kit-head { align-items:center; }
 .fo-real .kit-cap { margin-block:var(--ups-space-3); }
 .fo-tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--ups-space-3) var(--ups-space-6); margin-block:var(--ups-space-3); }

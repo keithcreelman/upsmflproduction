@@ -22,6 +22,8 @@
 .ush-nav a{display:inline-flex;align-items:center;gap:var(--ups-space-3);height:var(--ups-header-height);padding:0 var(--npx);font-size:var(--ups-header-nav-text);font-weight:var(--ups-weight-semibold);line-height:var(--ups-lh-tight);color:var(--ups-color-text-header-secondary);flex-shrink:0;box-sizing:border-box}
 .ush-nav a[aria-current="page"]{color:var(--ups-color-text-header-primary);box-shadow:inset 0 calc(var(--ups-border-width-indicator) * -1) 0 var(--ups-color-accent-brand)}
 .ush-nav a:hover,.ush-nav a.is-hover,.ush-u:hover,.ush-u.is-hover,.ush-more:hover,.ush-alerts:hover,.ush-alerts.is-hover,.ush-menu:hover{color:var(--ups-color-text-header-primary)}
+.ush-div{align-self:center;flex:0 0 auto;width:var(--ups-border-width-hairline);height:var(--ups-space-6);margin:0 var(--ups-space-2);background:var(--ups-color-border-header-control)}
+.ush-nav a[aria-expanded="true"]{color:var(--ups-color-text-header-primary);background:var(--ups-color-surface-header-field)}
 .ush-sp{flex:1 1 0;min-width:0}
 .ush-brk{display:none}
 /* Search: always visible (NA6). Widths: layout.headerSearch */
@@ -73,13 +75,25 @@
 .ush.two .ush-brk{display:block;flex-basis:100%;height:0}
 .ush.two>.ush-search{margin-left:0}
 .ush.two .ush-row2{display:contents}
-/* A phone's header (Game Day ruling, December 24, 2026, item 4): one row, and the pages open from Menu */
-.ush-menu{display:none}
+/* With the bottom bar: one row, and the destinations are in the bar */
 .ush.is-phone :is(.ush-nav,.ush-u,.ush-more){display:none}
-.ush.is-phone .ush-menu{display:inline-flex;align-items:center;justify-content:center;height:var(--ups-header-height);min-width:var(--ups-header-height);padding:0 var(--ups-space-2);color:var(--ups-color-text-header-primary);font-size:var(--ups-header-utility-text);font-weight:var(--ups-weight-semibold)}
-.ush.is-phone .ush-menu.is-on{box-shadow:inset 0 calc(var(--ups-border-width-indicator) * -1) 0 var(--ups-color-accent-brand)}
 .ush.is-phone.nwrap{flex-wrap:wrap;height:auto}
-.ush.is-phone.nwrap .ush-cm{order:1;margin:0 0 var(--ups-space-3) auto}   /* at 320 a commissioner's button takes a line of its own, and Menu stays in the row */
+.ush.is-phone.nwrap .ush-cm{order:1;margin:0 0 var(--ups-space-3) auto}   /* at 320 a commissioner's button takes a line of its own */
+/* The bottom bar (phone_bar.js). --ups-shell-bar is how much of the window it takes, so nothing else that sits at the bottom is ever under it */
+html[data-bar]{--ups-shell-bar:var(--ups-shell-bar-height);scroll-padding-bottom:var(--ups-shell-bar-height)}
+html[data-bar] body{padding-bottom:var(--ups-shell-bar-height)}
+#ups-bottom{display:none}
+html[data-bar] #ups-bottom{display:block;position:fixed;inset:auto 0 0;z-index:var(--ups-z-header)}
+.ubar{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);height:var(--ups-shell-bar-height);box-sizing:border-box;background:var(--ups-color-surface-header);border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-header)}
+.ubar-i{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ups-space-1);min-width:0;padding:0 var(--ups-space-1);margin:0;border:0;background:none;font:inherit;font-size:var(--ups-size-caption);font-weight:var(--ups-weight-semibold);line-height:var(--ups-lh-label);color:var(--ups-color-text-header-secondary);text-decoration:none;white-space:nowrap;cursor:pointer}
+.ubar-i:hover{text-decoration:none;color:var(--ups-color-text-header-primary)}
+.ubar-i[aria-current="page"],.ubar-i.is-here,.ubar-i[aria-expanded="true"]{color:var(--ups-color-text-header-primary)}
+.ubar-i[aria-current="page"],.ubar-i.is-here{box-shadow:inset 0 var(--ups-border-width-indicator) 0 var(--ups-color-accent-brand)}
+.ubar-i:is([aria-current="page"],.is-here) .uicon-bar{color:var(--ups-color-accent-brand)}
+.ubar-i:focus-visible{outline:var(--ups-focus-width) solid var(--ups-color-border-header-focus);outline-offset:calc(var(--ups-focus-offset) * -1);border-radius:var(--ups-radius-control)}
+.uicon-bar{width:var(--ups-shell-bar-icon);height:var(--ups-shell-bar-icon);fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.ubar-dot{position:absolute;top:var(--ups-space-3);left:calc(50% + var(--ups-space-5));width:var(--ups-space-4);height:var(--ups-space-4);border-radius:var(--ups-space-4);background:var(--ups-color-accent-brand)}
+@media print{#ups-bottom.ubottom{display:none}}
 /* C6 zoom reflow: below the two-row fallback, destinations wrap within row 1 rather than scroll sideways */
 .ush.nwrap .ush-nav{flex-wrap:wrap;height:auto;flex:1 1 0%;min-width:0}
 .ush.ovx{outline:var(--ups-border-width-indicator) solid var(--ups-color-status-danger);outline-offset:calc(var(--ups-border-width-indicator) * -1)}
@@ -87,3 +101,4 @@
 /* The one-line season suggestion under a page's tabs (board 10) */
 .season-line { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ups-space-2) var(--ups-space-4); margin:var(--ups-space-4) 0; padding:var(--ups-space-3) var(--ups-space-5); background:var(--ups-color-surface-raised); border-left:var(--ups-border-width-indicator) solid var(--ups-color-accent-brand-on-surface); }
 .season-line .cap { margin-left:auto; }
+@media (width < 600px) { .season-line { margin-block:var(--ups-space-3); padding-block:var(--ups-space-2); } .season-line .cap { display:none; } }

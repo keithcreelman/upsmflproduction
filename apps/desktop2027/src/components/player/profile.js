@@ -145,7 +145,8 @@ const say = (text) => { releaseAnnouncement('player'); announce('player', text);
 // ---------- Quick look ----------
 let open = null;   // the docked one: { view, dock, opener, onClose, api }
 let cameFrom = null, fullList = [];
-const buttonsFor = (id) => $$(`#ups-main [data-player="${CSS.escape(id)}"]`);
+/** His buttons on the page, the ones in a table first: that is the list a reader steps through. */
+const buttonsFor = (id) => { const all = $$(`#ups-main [data-player="${CSS.escape(id)}"]`), row = (b) => (b.closest('table') ? 0 : 1); return all.sort((a, b) => row(a) - row(b)); };
 /** The players in the same table on the page, in the order shown. */
 function listOnPage(id) { const t = buttonsFor(id).map((b) => b.closest('table')).find(Boolean); return t ? [...new Set($$('[data-player]', t).filter((b) => b.closest('tbody')).map((b) => b.dataset.player))] : []; }
 const around = (ids, id) => ({ ids, at: ids.indexOf(id) });
@@ -169,7 +170,7 @@ export function openPlayerProfile(playerId, opener, { snapshot = LOCAL_STANDINGS
   state.view = ProfileView({ kind: 'panel', id, tab: TABS.includes(tab) ? tab : null, snapshot: snapshot === LOCAL_STANDINGS ? null : snapshot, neighbors: (at) => around(docked ? listOnPage(at) : [], at), tools, openAnother: another, leave: (reason) => close(reason) });
   if (docked) {
     const here = location.hash.split('/')[1], left = () => { if (location.hash.split('/')[1] !== here) close('go'); };
-    state.api = { close(reason) { if (open !== state) return; open = null; removeEventListener('hashchange', left); if (menuOpen === state.view) menuOpen = null; state.dock.close(); state.changed(); if (reason !== 'go') (buttonsFor(state.view.id)[0] ?? (state.opener?.isConnected ? state.opener : $('#ups-h1')))?.focus({ preventScroll: reason === 'go' }); } };
+    state.api = { close(reason) { if (open !== state) return; open = null; removeEventListener('hashchange', left); if (menuOpen === state.view) menuOpen = null; state.dock.close(); state.changed(); if (reason !== 'go') ((state.opener?.isConnected && state.opener.dataset?.player === state.view.id ? state.opener : null) ?? buttonsFor(state.view.id)[0] ?? (state.opener?.isConnected ? state.opener : $('#ups-h1')))?.focus({ preventScroll: reason === 'go' }); } };
     state.dock = openDock({ root: state.view.root, label: `Quick look: ${state.view.name}`, shown: () => state.view.id, onDraw: () => state.view.redraw(), onEscape: () => close('escape') });
     open = state; let hid = state.dock.hidden.join(); state.dock.onFit = () => { if (state.dock.hidden.join() !== hid) { hid = state.dock.hidden.join(); state.view.redraw(); } };
     addEventListener('hashchange', left); state.view.draw(); $('.pp-nm[tabindex]', state.view.root)?.focus({ preventScroll: true }); return state.api;

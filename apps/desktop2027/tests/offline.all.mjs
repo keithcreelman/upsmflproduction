@@ -186,3 +186,4 @@ import './watchlist.check.mjs';
 import './compare.check.mjs';
 import './profile_facts.check.mjs';
 import './cap_room_shared.check.mjs';
+import './nav.check.mjs';

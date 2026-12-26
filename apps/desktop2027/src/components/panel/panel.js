@@ -23,7 +23,7 @@ export function createPopovers(host) {
       if (current) api.close(false);
       const wrap = h('div', { class: 'upop' + (cls ? ' ' + cls : ''), role: 'region', 'aria-label': label }, node);
       host.append(wrap);
-      current = { key, node: wrap, opener };
+      current = { key, node: wrap, opener, quiet: !focus };   // quiet: it opened under a resting mouse, so the keyboard was never moved
       if (opener) opener.setAttribute('aria-expanded', 'true');
       if (focus) { const f = focusables(wrap)[0]; if (f) f.focus(); }
       return wrap;
@@ -32,7 +32,7 @@ export function createPopovers(host) {
   };
   // The header is rebuilt on state changes, so the opener may be a newer copy of the same button: match it by its data-key too.
   const isOpener = (t) => !!current && !!current.opener && (current.opener.contains(t) || (!!t.closest && !!t.closest('[data-key]') && !!current.opener.dataset.key && t.closest('[data-key]').dataset.key === current.opener.dataset.key));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current && !document.querySelector('.udlg-layer')) { e.preventDefault(); api.close(true); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current && !document.querySelector('.udlg-layer')) { e.preventDefault(); api.close(!current.quiet || current.node.contains(document.activeElement)); } });
   document.addEventListener('focusin', (e) => {
     if (!current) return;
     const t = e.target;

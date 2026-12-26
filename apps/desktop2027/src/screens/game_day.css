@@ -136,7 +136,6 @@ body:has(.gd-page) { background:light-dark(var(--ups-color-surface-raised),var(-
 .gd-page.research-page { padding-inline:var(--ups-column-margin); }
 .gd-page { padding-block:var(--ups-space-5) var(--ups-space-11); }
 .gd-head { flex-wrap:nowrap; align-items:center; justify-content:flex-start; gap:calc(var(--ups-space-5) + var(--ups-space-1)); padding-block:var(--ups-space-1) var(--ups-space-3); }
-.gd-page .gd-head h1 { font-size:var(--ups-display-stat-big); line-height:var(--ups-lh-tight); }
 .gd-head .gd-as { margin:0 0 0 auto; color:var(--ups-color-text-secondary); font-size:var(--ups-size-body); text-align:right; }
 .gd-live { margin-inline-end:var(--ups-space-2); padding:var(--ups-border-width-emphasis) var(--ups-space-3); border-radius:var(--ups-border-width-emphasis); font-size:var(--ups-size-caption); background:var(--ups-color-status-live-bg); color:var(--ups-color-status-live-fg); }
 /* League's Scores & Schedule uses this one. */
@@ -475,7 +474,7 @@ table.gd-compare:not(.dt) tbody th[scope="row"] { font-size:var(--ups-size-body)
 .gd-detail dt { font-weight:var(--ups-weight-semibold); color:var(--ups-color-text-tertiary); }
 
 /* Changes that wait: one line at the bottom, on every Game Day view that shows the lineup */
-.gd-unsaved { position:sticky; bottom:0; z-index:var(--ups-z-inline-popover); display:flex; align-items:center; justify-content:space-between; gap:calc(var(--ups-space-4) + var(--ups-space-1)) var(--ups-space-7); margin:var(--ups-space-8) calc(var(--ups-column-margin) * -1) 0; padding:calc(var(--ups-space-4) + var(--ups-space-1)) var(--ups-column-margin); background:var(--ups-color-surface-header); color:var(--ups-color-text-header-primary); border-top:var(--ups-border-width-indicator) solid var(--ups-color-accent-brand); }
+.gd-unsaved { position:sticky; bottom:var(--ups-shell-bar); z-index:var(--ups-z-inline-popover); display:flex; align-items:center; justify-content:space-between; gap:calc(var(--ups-space-4) + var(--ups-space-1)) var(--ups-space-7); margin:var(--ups-space-8) calc(var(--ups-column-margin) * -1) 0; padding:calc(var(--ups-space-4) + var(--ups-space-1)) var(--ups-column-margin); background:var(--ups-color-surface-header); color:var(--ups-color-text-header-primary); border-top:var(--ups-border-width-indicator) solid var(--ups-color-accent-brand); }
 .gd-staged { min-width:0; font-size:var(--ups-size-body); }
 .gd-staged b { display:block; font-family:var(--ups-font-display); font-size:var(--ups-display-franchise-line); line-height:var(--ups-lh-tight); }
 .gd-staged span { color:var(--ups-color-text-header-secondary); }
@@ -524,7 +523,7 @@ table.gd-compare:not(.dt) tbody th[scope="row"] { font-size:var(--ups-size-body)
  .gd-window .gd-suggest label { min-height:calc(var(--ups-space-10) + var(--ups-space-2)); }
  .gd-page { --ups-column-margin:var(--ups-space-5); padding-block-start:var(--ups-space-3); }
  .gd-head { display:grid; grid-template-columns:auto minmax(0,auto); justify-content:space-between; gap:0 var(--ups-space-4); padding-block:var(--ups-space-1); }
- .gd-page .gd-head h1 { font-size:var(--ups-display-page-title); grid-area:1 / 1; }
+ .gd-page .gd-head h1 { grid-area:1 / 1; }
  .gd-page .gd-head h1 { white-space:nowrap; }
  .gd-head-week { grid-area:1 / 2; justify-self:end; min-width:0; max-width:100%; }
  .gd-head-week:empty { display:none; }

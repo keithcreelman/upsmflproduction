@@ -26,6 +26,7 @@ import {scoresLine,weeksText} from '../standings/as_of.js';
 import {tablePhotos} from './portrait.js';
 import {icon} from '../icons.js';
 import {Menu} from './menu.js';
+import {Leaders} from './leaders.js';
 import {ageOf,askAges,agesFailed,canAskAges} from './ages.js';
 import {reviewReason} from '../../data/contract_review.js';
 import {PlayerButton,StarButton,TeamMark,WeekStrip,WeekLegend,SalaryCell,salaryOf,contractOf,freeAgentScores,hasScore,watchlist,comparison,COMPARE_LIMIT} from './parts.js';
@@ -81,7 +82,7 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
  const v=remembered.get(memory),periods=model.periodChoices(now,book);
  const period=()=>periods.find(x=>x[0]===v.period)??periods[0],past=()=>/^\d+$/.test(period()[0]);
  let index=model.periodIndex(now,book,period()),adds=null,asked=false,editing=false;
- const root=h('div',{class:'pl-browse'}),result=h('div',{class:'fo-results'}),count=h('p',{role:'status',class:'muted cap',tabindex:'-1'}),more=h('div',{class:'player-more'}),tray=h('div',{class:'research-tray',role:'group','aria-label':'Player comparison'}),below=h('div'),context=h('div',{class:'pl-context'}),rules=h('div'),chips=h('div',{class:'pl-chips',role:'group','aria-label':'Filters in use'}),panel=h('section',{class:'pl-filters','aria-label':'Filters',hidden:true}),cue=h('p',{class:'pl-more-cue cap',hidden:true},'More columns to the right › Scroll sideways; the Player column stays frozen');
+ const root=h('div',{class:'pl-browse'}),leaders=h('div',{hidden:true}),result=h('div',{class:'fo-results'}),count=h('p',{role:'status',class:'muted cap',tabindex:'-1'}),more=h('div',{class:'player-more'}),tray=h('div',{class:'research-tray',role:'group','aria-label':'Player comparison'}),below=h('div'),context=h('div',{class:'pl-context'}),rules=h('div'),chips=h('div',{class:'pl-chips',role:'group','aria-label':'Filters in use'}),panel=h('section',{class:'pl-filters','aria-label':'Filters',hidden:true}),cue=h('p',{class:'pl-more-cue cap',hidden:true},'More columns to the right › Scroll sideways; the Player column stays frozen');
  const alive=()=>root.isConnected,later=()=>{if(!alive())return false;keepPlace(root,result.querySelector('.dt-scroll'),refresh);return true;};
 
  // ---------- what the box scores and the schedule say ----------
@@ -167,13 +168,14 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
   const where=f.pos==='all'?'players':(list.length===1?f.pos:f.pos+'s');
   count.textContent=waiting&&agesFailed()?'MFL’s birth dates didn’t load, so ages can’t be checked right now.':waiting?'Checking ages: '+(young.length-waiting).toLocaleString('en-US')+' of '+young.length.toLocaleString('en-US')+' read.':
    list.length?'Showing 1–'+rows.length.toLocaleString('en-US')+' of '+list.length.toLocaleString('en-US')+' '+where+(scored<list.length?' ('+(scored?scored.toLocaleString('en-US')+' with an MFL score; the rest are listed after them with “—”, never 0':'none with an MFL score')+')':'')+(unlisted?' · '+unlisted.toLocaleString('en-US')+' more '+(unlisted===1?'has':'have')+' no NFL team: search for one by name, or choose “No NFL team” in Filters':''):'';
-  const shown=columns.map(x=>VALUE[x.key]||x.value?{...x,sortValue:()=>0}:x);   // rows arrive already sorted across every player, not only the ones on screen
-  result.replaceChildren(rows.length?DataTable({caption:'Player list',tableClass:'research-ledger players-ledger is-'+v.set,columns:shown,rows,sort:shown.some(x=>x.key===v.sort.key)?v.sort:undefined,onSort:s=>{v.sort=s;v.shown=PAGE_SIZE;refresh();result.querySelector('.sortbtn[data-k="'+s.key+'"]')?.focus();},mineKey:p=>p.franchiseId===franchiseId,
+  const PHONE={watch:'lead',compare:'lead',name:'name',franchiseId:'figure',points:'figure',ppg:'figure',contract:'under',salary:'under'};
+  const shown=columns.map(x=>({...x,phone:PHONE[x.key],...(x.key==='franchiseId'?{phoneLabel:'UPS'}:null),...(VALUE[x.key]||x.value?{sortValue:()=>0}:null)}));   // rows arrive already sorted across every player, not only the ones on screen
+  result.replaceChildren(rows.length?DataTable({caption:'Player list',tableClass:'research-ledger players-ledger is-'+v.set,columns:shown,rows,sort:shown.some(x=>x.key===v.sort.key)?v.sort:undefined,onSort:s=>{v.sort=s;v.shown=PAGE_SIZE;refresh();const heading=result.querySelector('.sortbtn[data-k="'+s.key+'"]');(heading?.offsetWidth?heading:result.querySelector('.dt-order select'))?.focus();},mineKey:p=>p.franchiseId===franchiseId,
    expand:p=>p===split?h('p',{class:'pl-split'},'Listed with no MFL score ('+(list.length-scored).toLocaleString('en-US')+' in all). Shown, not counted as 0.'):null}):nobody(waiting));
   more.replaceChildren(...(list.length>rows.length?[Button({label:'Show '+Math.min(PAGE_SIZE,list.length-rows.length)+' more',onClick:()=>{const from=v.shown;v.shown+=PAGE_SIZE;refresh();result.querySelectorAll('tbody tr:not(.dt-more)')[from]?.querySelector('.fo-player')?.focus();}})]:[]));
   below.replaceChildren(...[c.list.some(x=>x.key==='weeks')?WeekLegend():null,c.list.some(x=>x.key==='acquisition')?AcquisitionLegend(team):null,
    c.missing.length?h('p',{class:'muted cap'},sentence(c.missing)+(c.missing.length===1&&!/s$/.test(c.missing[0])?' isn’t':' aren’t')+' in this copy.'):null].filter(Boolean));
-  drawContext(list,scored);drawChips();drawRules();mark();syncPicks();requestAnimationFrame(showCue);
+  drawLeaders();drawContext(list,scored);drawChips();drawRules();mark();syncPicks();requestAnimationFrame(showCue);
  }
  const sentence=parts=>{const t=parts.length>1?parts.slice(0,-1).join(', ')+' and '+parts.at(-1):parts[0];return t[0].toUpperCase()+t.slice(1);};
  /** The table takes the height the window has left, in whole steps, and never less than 17 rows. Its header and the Player column stay in view inside it. */
@@ -206,6 +208,13 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
     past()?h('span',null,'Points, ranks and NFL teams are '+here[0]+'’s. UPS teams, contracts and injuries are today’s.'):null,h('span',{class:'pl-stamp'},'List updated '+snapshotDateLabel(now.snapshotDate))),
    free&&f.nfl==='team'&&!f.query?h('p',{class:'pl-keys cap'},rows.length.toLocaleString('en-US')+' '+many+' with an NFL team are not on a UPS roster: '+scored.toLocaleString('en-US')+' with an MFL score, '+(rows.length-scored).toLocaleString('en-US')+' without (listed, never 0)'):'');
  }
+ /** Out of the way while the owner is after particular players: a search, a preset or any other filter puts it away. */
+ let led='';   // what the strip shows now: the list is drawn again often, and the strip only when its players could differ
+ function drawLeaders(){
+  const plainList=!v.filters.query&&model.sameRules(model.rulesOf(v.filters),model.NO_RULES),key=plainList?v.filters.pos+'|'+v.period+'|'+now.snapshotDate+'|'+now.through:'';if(key===led)return;led=key;
+  const node=plainList?Leaders({players:index.players,pos:v.filters.pos,order:POSITION_ORDER,period:period()[1],open:kept.own.get('players.leaders',false)===true,onToggle:on=>kept.own.set('players.leaders',on),onOpen:open}):null;
+  leaders.replaceChildren(...(node?[node]:[]));leaders.hidden=!node;
+ }
  function drawChips(){
   const every=model.chipsOf(v.filters,moneyExact),list=every.length===1&&'pos' in every[0].clear?[]:every;   // the position button already says it when it is the only one
   chips.replaceChildren(...list.map(c=>h('button',{type:'button',class:'pl-chip','data-fk':'chip:'+Object.keys(c.clear)[0],'aria-label':'Remove filter: '+c.text,on:{click:()=>{change(()=>{Object.assign(v.filters,c.clear);matchPreset();})();(chips.querySelector('button')??filterButton).focus();}}},c.text,h('span',{'aria-hidden':'true'},'×'))));
@@ -222,13 +231,13 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
 
  // ---------- the controls ----------
  const change=fn=>x=>{fn(x);v.shown=PAGE_SIZE;v.view=null;refresh();};
- const presetBar=h('div',{class:'research-presets',role:'group','aria-label':'Preset'});
+ const presetBar=h('div',{class:'research-presets is-slide',role:'group','aria-label':'Preset'});
  const presetsNow=()=>[...PRESETS,...kept.presets().map(p=>[p.name,p.name])];
  const rulesFor=key=>{const own=kept.presets().find(p=>p.name===key);return own?model.readRules(own.rules):model.presetRules(key,{franchiseId,youngAge:v.youngAge});};
  const matchPreset=()=>{const r=model.rulesOf(v.filters);v.preset=presetsNow().find(([k])=>model.sameRules(r,rulesFor(k)))?.[0]??'all';};
  function choose(key){Object.assign(v.filters,rulesFor(key));v.preset=key;if(key==='recent')v.sort={key:'lastFour',dir:'desc'};change(()=>{})();if(editing)drawFilters();}
  function drawPresets(){presetBar.replaceChildren(h('span',{class:'research-filter-label'},'Preset'),...presetsNow().map(([k,t])=>h('button',{type:'button',class:'ubtn sm',dataset:{value:k},'aria-pressed':'false',on:{click:()=>choose(k)}},t)));}
- const position=h('div',{class:'research-presets',role:'group','aria-label':'Position'},h('span',{class:'research-filter-label'},'Position'),POSITION_ORDER.map(p=>h('button',{type:'button',class:'ubtn sm',dataset:{value:p},'aria-pressed':'false',on:{click:()=>change(()=>{v.filters.pos=v.filters.pos===p?'all':p;if(v.sort.key.startsWith('s:'))v.sort={key:'points',dir:'desc'};})()}},p)));
+ const position=h('div',{class:'research-presets is-slide',role:'group','aria-label':'Position'},h('span',{class:'research-filter-label'},'Position'),POSITION_ORDER.map(p=>h('button',{type:'button',class:'ubtn sm',dataset:{value:p},'aria-pressed':'false',on:{click:()=>change(()=>{v.filters.pos=v.filters.pos===p?'all':p;if(v.sort.key.startsWith('s:'))v.sort={key:'points',dir:'desc'};})()}},p)));
  /** The buttons say what is on. A preset is pressed only while its rules are exactly the ones in use. */
  function mark(){
   const same=model.sameRules(model.rulesOf(v.filters),rulesFor(v.preset));presetBar.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(same&&b.dataset.value===v.preset)));
@@ -272,9 +281,11 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
    h('div',{class:'fo-controls'},nameField('players-preset-name','Save these filters as your own preset',name=>{if(PRESETS.some(p=>p[1]===name||p[0]===name))return 'Choose another name.';kept.own.set('players.presets',[...kept.presets().filter(p=>p.name!==name),{name,rules:model.rulesOf(f)}]);v.preset=name;drawPresets();refresh();return 'Saved.';}),PhotosOption(refresh),Button({label:'Done',onClick:()=>{showFilters(false);filterButton.focus();}})));
  }
  const reset=Button({label:'Reset',onClick:()=>{query.value='';useView({});}});
+ // On a phone the period, columns, saved view, export and the small print wait behind one button, so the players start near the top of the screen.
+ const optionsButton=Button({label:'View options',onClick:()=>{const on=root.classList.toggle('is-open');optionsButton.setAttribute('aria-expanded',String(on));}});optionsButton.setAttribute('aria-expanded','false');optionsButton.classList.add('pl-options-button');
  drawPresets();if(period()[0]!==v.period)v.period='regular';refresh();
  addEventListener('resize',function fit(){if(!alive())return removeEventListener('resize',fit);showCue();});
- root.append(presetBar,position,h('div',{class:'pl-bar'},h('span',{class:'pl-search'},icon('search'),query),chips,periodMenu.node,columnMenu.node,viewMenu.node,filterButton,reset,h('div',{class:'pl-bar-end'},exportMenu.node,howLink)),panel,context,rules,result,cue,below,h('div',{class:'pl-foot'},count,h('p',{class:'muted cap'},'Last 4 G = last four games played; “Last 4 NFL weeks” is its own column in Recent Form')),more,tray,how);
+ root.append(presetBar,position,h('div',{class:'pl-bar'},h('span',{class:'pl-search'},icon('search'),query),chips,filterButton,optionsButton,periodMenu.node,columnMenu.node,viewMenu.node,reset,h('div',{class:'pl-bar-end'},exportMenu.node,howLink)),panel,leaders,context,rules,result,cue,below,h('div',{class:'pl-foot'},count,h('p',{class:'muted cap'},'Last 4 G = last four games played; “Last 4 NFL weeks” is its own column in Recent Form')),more,tray,how);
  return [root];
 }
 export const playersStamp=snapshot=>{const i=playerIndex(snapshot);return (i.injuriesDate?'Rosters and injuries ':'Rosters ')+snapshotDateLabel(i.snapshotDate)+' · '+scoresLine(i,'scores');};

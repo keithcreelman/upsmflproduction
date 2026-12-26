@@ -1,6 +1,6 @@
 {
- "_about": "Player identity: NFL team colors and the sizes only player pages use. Approved with the Player Profile (A+) and Front Office round 3, December 23, 2026. The league's own design tokens stay in ups-tokens.json, unchanged.",
- "version": "1.0.0",
+ "_about": "Player identity: NFL team colors and the sizes only player pages use. Approved with the Player Profile (A+) and Front Office round 3, December 23, 2026. The league's own design tokens stay in ups-tokens.json, unchanged. The shell group is the Step 2 foundation (December 26, 2026): page titles, menus and the phone's bottom bar.",
+ "version": "1.1.0",
  "none": {
   "light": {
    "from": "#2a3449",
@@ -757,5 +757,13 @@
   "face": "32px",
   "limitText": "76ch",
   "toastMost": "560px"
+ },
+ "shell": {
+  "pageTitle": "36px",
+  "pageTitleSmall": "28px",
+  "menuTitle": "24px",
+  "bar": "0px",
+  "barHeight": "56px",
+  "barIcon": "22px"
  }
 }

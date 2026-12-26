@@ -221,8 +221,6 @@
 @media (width < 600px) { body:has(.market-real) .udlg { --ups-density-control-height:calc(var(--ups-space-11) - var(--ups-space-2)); } body:has(.market-real) .udlg .ubtn { min-height:var(--ups-density-control-height); } }
 
 /* ---------- Restored Market design (MV1, R17 final): one open workspace, rules instead of boxes. ---------- */
-.market-page .pg-title h1 { font-size:var(--ups-display-page-title); }
-.market-page .pg-title .sub { font-size:var(--ups-size-body); }
 .mk-updated { margin-inline-start:auto; font-size:var(--ups-size-caption); color:var(--ups-color-text-tertiary); }
 .market-page .market-summary[hidden] { display:none; }
 .mk-dim { color:var(--ups-color-text-tertiary); font-size:var(--ups-size-caption); line-height:var(--ups-lh-body); font-weight:var(--ups-weight-regular); }
@@ -466,3 +464,5 @@ p.mk-bad { margin:0; font-size:var(--ups-size-small); font-weight:var(--ups-weig
 .mk-stack-lead { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-1) var(--ups-space-4); }
 .market-real .mk-history .mk-kv dd :is(span,small,button,a) { white-space:normal; }
 @media (width < 600px) { .market-real .market-trade-sums .id0 { --idw:9ch; } .market-real .market-trade-sums :is(th,td) { padding-inline:var(--ups-space-1); font-size:var(--ups-size-caption); } .market-real .market-trade-sums td.num { white-space:normal; } }
+/* On a phone the four facts slide in one line, so the free agents start on the first screen. */
+@media (width < 600px) { .market-page .market-summary.is-slide { display:flex; gap:var(--ups-space-3); border-bottom:0; } .market-page .market-summary.is-slide > div { flex:0 0 84%; box-sizing:border-box; padding:var(--ups-space-4); background:var(--ups-color-surface-raised); border:0; } }

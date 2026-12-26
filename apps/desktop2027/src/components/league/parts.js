@@ -16,7 +16,7 @@ export function Ruled({caption,head,rows,className,numeric=[]}){
 export const Seg=({label,options,value,id,onChange})=>h('div',{class:'lg-seg',role:'group','aria-label':label},options.map((o,i)=>h('button',{type:'button',class:'ubtn sm',id:id+i,'aria-pressed':String(o===value),on:{click:()=>onChange(o,id+i)}},o)));
 /** The row under the section tabs: views on the left, a page's own tools on the right. */
 export const ViewBar=(views,tools)=>views||tools?h('div',{class:'lg-viewbar'},views,tools?h('div',{class:'lg-tools'},tools):null):null;
-export const Views=({label,views,value,id,onPick})=>h('div',{class:'research-presets lg-views',role:'group','aria-label':label},views.map((v,i)=>h('button',{type:'button',class:'ubtn sm',id:id+i,'aria-pressed':String(v===value),on:{click:()=>onPick(v,id+i)}},v)));
+export const Views=({label,views,value,id,onPick})=>h('div',{class:'research-presets lg-views is-slide',role:'group','aria-label':label},views.map((v,i)=>h('button',{type:'button',class:'ubtn sm',id:id+i,'aria-pressed':String(v===value),on:{click:()=>onPick(v,id+i)}},v)));
 /** A heading with a rule above it, and what belongs under it. */
 export const Panel=(title,...body)=>h('section',{class:'hp'},h('h3',null,title),body);
 export const pairs=rows=>h('dl',{class:'lg-facts'},rows.filter(Boolean).map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v))));

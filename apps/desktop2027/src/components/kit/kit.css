@@ -11,6 +11,15 @@
   color: var(--ups-color-text-primary); font-weight: var(--ups-weight-semibold); text-decoration: none; }
 .kit-tabs a.ubtn:hover { border-bottom-color: var(--ups-color-border-strong); }
 .kit-tabs a.ubtn[aria-current="page"] { border-bottom-color: var(--ups-color-accent-brand-on-surface); }
+/* On a phone tabs, and rows of choices, stay one line and slide. The far edge fades while there is more that way (slide.js says which). */
+@media (width < 600px) {
+  .kit-tabs.kit-tabs, .is-slide.is-slide { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .kit-tabs > *, .is-slide > * { flex: none; }
+  .kit-tabs a.ubtn { white-space: nowrap; min-height: var(--ups-office-touch); padding-inline: var(--ups-space-3); }
+  .kit-tabs[data-more~="end"], .is-slide[data-more~="end"] { mask-image: linear-gradient(to left, transparent, currentColor var(--ups-space-9)); }
+  .kit-tabs[data-more="start"], .is-slide[data-more="start"] { mask-image: linear-gradient(to right, transparent, currentColor var(--ups-space-9)); }
+  .kit-tabs[data-more="start end"], .is-slide[data-more="start end"] { mask-image: linear-gradient(to right, transparent, currentColor var(--ups-space-9), currentColor calc(100% - var(--ups-space-9)), transparent); }
+}
 /* The viewer's own row is highlighted all the way across, frozen cells included. */
 table.dt tbody tr.mine td.id, table.dt tbody tr.mine td.id0 { background: var(--ups-color-surface-selected); }
 .kit-lines { margin: 0 0 var(--ups-space-4); padding-left: var(--ups-space-6); display: grid; gap: var(--ups-space-2); }

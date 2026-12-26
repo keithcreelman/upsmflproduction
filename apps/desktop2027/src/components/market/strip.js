@@ -33,7 +33,7 @@ export function MarketSummary(snapshot, franchiseId, cap = null) {
     projected.replaceWith(...(rooms ? [h('b', null, roomText(rooms.least), rooms.most === rooms.least ? null : [' to ', roomText(rooms.most)]), Chip('calculated'), h('span', { class: 'mk-dim' }, 'once your submitted bids are settled')] : [h('span', { class: 'mk-dim' }, g.some((x) => x.picks.length) ? 'Can’t be worked out from your bids' : 'Same as now: you have no bids in')]));
   });
   const later = capRoom({ snapshot, franchiseId, season: next }), row = (label, ...rest) => h('div', null, h('dt', null, label), h('dd', null, ...rest));
-  return h('div', { class: 'market-summary', role: 'group', 'aria-label': 'Your cap room, roster and bids' },
+  return h('div', { class: 'market-summary is-slide', role: 'group', 'aria-label': 'Your cap room, roster and bids' },
     h('div', null, h('p', { class: 'market-summary-label' }, 'Cap room'), h('dl', { class: 'mk-cap' },
       row(`MFL cap room ${index.season}`, known ? [h('b', null, roomText(cap.room)), Chip('actual'), h('span', { class: 'mk-dim' }, `MFL · ${moneyExact(cap.used)} of ${moneyExact(cap.limit)} counted`)] : [h('b', null, 'Not available'), h('span', { class: 'mk-dim' }, 'Cap figures aren’t complete')]),
       row(`Projected ${index.season}`, projected), row(`Effective ${next}`, h('b', null, nextRoomText(later) ?? 'Not available'), Chip('provisional'), h('span', { class: 'mk-dim' }, nextRoomNote(later))))),

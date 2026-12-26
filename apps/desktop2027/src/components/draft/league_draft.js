@@ -37,6 +37,6 @@ export function LeagueDraft({snapshot,franchise}){
  const {area,page}=draftPage(),f=franchiseById(franchise.id),pages=DRAFT_AREAS.find(([a])=>a===area)[1];
  return h('div',{class:'pg research-page dr-page'},PageHead({title:'Rookie Draft',stamp:EVENT(area,snapshot),right:h('span',{class:'sub dr-stamp'},stampOf(page,f,snapshot))}),
   h('nav',{class:'fo-nav kit-tabs','aria-label':'Rookie Draft sections'},DRAFT_AREAS.map(([a])=>link(a,a===area,'ubtn'))),
-  pages.length>1?h('nav',{class:'dr-sub','aria-label':area+' pages'},pages.filter(p=>!UNDER[p]).map(p=>link(p,p===page||UNDER[page]===p,'dr-sub-link',p!==page))):null,
+  pages.length>1?h('nav',{class:'dr-sub is-slide','aria-label':area+' pages'},pages.filter(p=>!UNDER[p]).map(p=>link(p,p===page||UNDER[page]===p,'dr-sub-link',p!==page))):null,
   snapshot.draft.inventory.length?h('div',{class:'dr-view'},!snapshot.draft.history.length&&NEEDS_HISTORY.includes(page)?StatePanel({kind:'empty',title:'No draft results are recorded yet'}):VIEW[page](snapshot,franchise.id)):StatePanel({kind:'unavailable',title:'Draft picks aren’t available right now'}));
 }

@@ -159,7 +159,7 @@ a.fo-nm,.fo-mv .fo-nm:not([data-player]) { color:var(--ups-color-accent-interact
 .fo-event { display:grid; grid-template-columns:var(--ups-office-event-kind) minmax(0,1fr); gap:var(--ups-space-2) var(--ups-space-7); padding-block:var(--ups-space-4); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); } .fo-event > div:first-child small { display:block; } .fo-menu-box .fo-tick small { margin-left:var(--ups-space-2); }
 
 /* ---- the plan, beside the page ---- */
-.fo-side { position:fixed; z-index:var(--ups-z-sticky); top:var(--ups-office-top); right:0; bottom:0; width:var(--ups-office-rail); }
+.fo-side { position:fixed; z-index:var(--ups-z-sticky); top:var(--ups-office-top); right:0; bottom:var(--ups-shell-bar); width:var(--ups-office-rail); }
 #ups-app.is-docked .fo-side { right:var(--ups-player-panel); }
 .fo-side:empty { display:none; }
 .fo-panel-box,.fo-strip { box-sizing:border-box; height:100%; border-left:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }

@@ -49,7 +49,6 @@
 .st-held { display:grid; gap:var(--ups-space-2); }
 
 /* ===== The approved Statistics shape: positions, one control line, who is counted, the content, how fresh it is ===== */
-.st-page .pg-title h1 { font-size:var(--ups-display-page-title); }
 .st-page .st-asof { margin-inline-start:auto; color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); }
 .st-page > .kit-tabs { margin-block:var(--ups-space-2) 0; align-items:center; }
 .st-saved { margin-inline-start:auto; color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); }

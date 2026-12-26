@@ -5,11 +5,21 @@ One product, one answer to each question. If a page needs something different, c
 | Question | The one answer |
 |---|---|
 | Layout | The approved board for that page. A page is done when it sits beside its board and matches, or each difference is listed |
-| Page top | `PageHead`: title and one freshness line. No explanation above the content |
+| Getting around | `src/data/nav.js` lists every main page, what it is for, its pages and where the work goes next. The header menus, the phone sheet and the phone bar all draw from it. `tests/nav.check.mjs` holds it to the real tabs |
+| Header menus | `section_menu.js`. Resting the mouse, the down arrow or a first touch opens one; a click, Enter or second touch goes to the page. Nothing can be reached only from a menu |
+| Phone bar | `phone_bar.js`: Home, Front Office, Game Day, Players, Menu. Menu carries the name of any other page you are in. It takes over when the header has no room for the destinations, by measure, not by width. Anything fixed to the bottom sits above `var(--ups-shell-bar)` |
+| Page top | `PageHead`: title and one freshness line. No explanation above the content. One title size, `--ups-shell-page-title`, smaller on a phone; no page sets its own |
+| What matters now | One line under the tabs (`season_line.js`) when the league calendar makes a page useful, and "Right now" in the header menus. Nothing is shown when nothing can be done |
 | Colors, sizes, type | Tokens only. Light and dark both checked, plus larger text |
 | Sections in a page | `SectionTabs` with `sectionFrom`: every section has an address, `#/area/section`, so links and Back work. A page keeps no private memory of the open section |
 | Actions (lineup, cut, IR, taxi, extend, MYM, bid, add, trade) | `startAction({id,args,opener})` from `kit/act.js`; `actionNote(franchiseId)` under the buttons; `canStart(franchiseId)` for whether they work. Never a dead button, never your own dialog |
 | Tables | `DataTable`. Text tables fill the page; number tables fit their columns. Sort, sticky header and keyboard scroll come with it |
+| Wide tables on a phone | Give the columns a `phone` place (`lead`, `name`, `figure`, `under`) and the table becomes a list with a Sort menu. Never squeeze the desktop table |
+| Rows of tabs or choices on a phone | `kit-tabs`, or `is-slide` on a row of choices: one line that slides, with a fade where there is more. Never a stack of rows. A row holding menus stays out of it |
+| Second-level controls on a phone | Search and Filters stay in view; the rest waits behind "View options" |
+| Position leaders | `player/leaders.js`: one closed line that follows the position and period in use, remembered open or closed, gone while the owner filters |
+| Comparing players | Raw points and standing at his own position are separate parts when positions differ. "Highest" is marked only for the same season and position, or on a row set against his own position. Charts in a row share one scale and the same weeks or seasons; a missing one keeps its place |
+| Player photos in lists | Off until the owner turns them on. Always shown in the profile, Quick look and Compare |
 | Player name | Always a button that calls `openPlayerProfile(playerId, opener)`. No other player pop-up exists |
 | Team name | `FranchiseCell`. Teams, never owner names |
 | Search | `openSiteSearch`, from the header or the `/` key |

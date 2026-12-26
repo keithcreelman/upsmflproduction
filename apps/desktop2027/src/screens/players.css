@@ -6,7 +6,6 @@
 
 /* PV1 + SV1 research layout: shared compact tables, real controls, restrained borders. */
 .research-page { box-sizing:border-box; max-width:var(--ups-content-max-width); margin-inline:auto; padding-inline:var(--ups-gutter); }
-.research-page .pg-title h1 { font-size:var(--ups-display-franchise-line); }
 .research-page .fo-nav { margin-block:var(--ups-space-4); }
 .research-page .fo-panel > h2 { font-size:var(--ups-display-franchise-line); font-family:var(--ups-font-display); margin:var(--ups-space-3) 0; }
 .research-context { font-size:var(--ups-size-small); font-weight:var(--ups-weight-semibold); margin-block:var(--ups-space-3); }
@@ -200,6 +199,18 @@ table.dt:is(.injury-ledger,.watch-ledger) tbody tr:not(.mine,.dt-more):hover :is
 .pl-q { display:inline-flex; justify-content:center; align-items:center; width:var(--ups-space-6); height:var(--ups-space-6); border:var(--ups-border-width-hairline) solid currentColor; border-radius:var(--ups-radius-dot); font-size:var(--ups-size-micro); }
 .pl-filters { padding:var(--ups-space-4) var(--ups-space-5); background:var(--ups-color-surface-raised); border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); border-radius:var(--ups-radius-container); }
 .pl-filters .pl-num { width:12ch; min-width:0; }
+/* Position leaders: one closed line until the owner opens it. Tiles take as many as the row holds, and slide on a phone. */
+.pl-leaders > summary { display:flex; flex-wrap:wrap; align-items:center; gap:0 var(--ups-space-4); min-height:var(--ups-density-control-height); cursor:pointer; font-size:var(--ups-size-small); }
+.pl-leaders > summary::before { content:'▸'; color:var(--ups-color-text-secondary); }
+.pl-leaders[open] > summary::before { content:'▾'; }
+.pl-leaders ul { list-style:none; margin:var(--ups-space-2) 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,32ch),1fr)); gap:var(--ups-space-3); }
+.pl-leaders .pp-tile { display:grid; grid-template-columns:var(--ups-space-11) minmax(0,1fr) auto; align-items:center; gap:var(--ups-space-3); min-height:calc(var(--ups-space-11) + var(--ups-space-6)); height:100%; box-sizing:border-box; padding-inline:var(--ups-space-3) var(--ups-space-4); font-size:var(--ups-size-caption); }
+.pl-leaders .pp-tile .pp-shot { align-self:end; height:var(--ups-space-11); }
+.pl-leaders .pp-tile .pp-num { font-size:var(--ups-display-franchise-line); }
+.pl-leaders .pp-tile .pp-t { display:grid; min-width:0; }
+.pl-leaders .pp-tile .pp-nm { border:0; background:transparent; padding:0; color:inherit; text-align:start; cursor:pointer; font-size:var(--ups-size-dek); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pl-leaders .pp-tile .pp-r { text-align:end; }
+.pl-leaders .pp-tile .pp-r b { display:block; font-family:var(--ups-font-display); font-size:var(--ups-display-franchise-line); line-height:var(--ups-lh-tight); }
 .pl-context { display:grid; gap:var(--ups-space-3); }
 .pl-context > * { margin:0; }
 .pl-keys { display:flex; flex-wrap:wrap; gap:var(--ups-space-1) var(--ups-space-5); color:var(--ups-color-text-secondary); }
@@ -224,7 +235,11 @@ table.dt:is(.injury-ledger,.watch-ledger) tbody tr:not(.mine,.dt-more):hover :is
 .players-real table.dt.players-ledger tr.dt-more td { background:var(--ups-color-surface-sunken); }
 .players-real table.dt.players-ledger :is([data-column="franchiseId"],[data-column="games"],[data-column="salary"],[data-column="weeks"],[data-column="acquisition"]) { border-inline-start:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); }
 .players-real table.dt.players-ledger td[data-column="games"] + td[data-column="nflGames"] { border-inline-start:0; }
+.pl-options-button.pl-options-button { display:none; }
 @media (width < 600px) {
+  .pl-options-button.pl-options-button { display:inline-flex; }
+  .pl-bar > :is(.pl-filter-button,.pl-options-button) { flex:1 1 40%; justify-content:center; }
+  .pl-browse:has(.pl-options-button):not(.is-open) :is(.pl-bar > .pl-menu,.pl-bar > .pl-filter-button ~ .ubtn:not(.pl-options-button),.pl-bar-end,.pl-context .muted,.pl-keys) { display:none; }
   .pl-search { flex:1 1 100%; }
   .pl-bar-end,.pl-updated.sub,.pl-stamp { margin-inline-start:0; }
   .players-real .pl-updated { margin-inline-start:0; }
@@ -348,3 +363,4 @@ table.dt:is(.injury-ledger,.watch-ledger) tbody tr:not(.mine,.dt-more):hover :is
   .pl-import tr { padding-block:var(--ups-space-2); border-block-end:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
   .pl-import td:first-child { display:inline-block; }
 }
+@media (width < 600px) { .pl-leaders ul { display:flex; overflow-x:auto; scrollbar-width:none; overscroll-behavior-x:contain; } .pl-leaders li { flex:0 0 76%; } }

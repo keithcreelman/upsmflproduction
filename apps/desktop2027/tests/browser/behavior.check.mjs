@@ -632,7 +632,7 @@ test('Market: sample research, recent releases, local bid drafts, disabled trans
     try{
       const pg=p.page;
       // a phone's destinations are behind its Menu button (approved December 24)
-      const go=async name=>{const menu=pg.locator('#ups-bar [data-key="menu"]');if(await menu.isVisible()){await menu.click();await pg.locator('.phone-menu').getByRole('link',{name,exact:true}).click();}else await pg.locator('[data-key="d:'+name+'"]').click();};
+      const go=async name=>{const menu=pg.locator('[data-key="menu"]');if(await menu.isVisible()){await menu.click();await pg.locator('.phone-menu').getByRole('link',{name:new RegExp('^'+name)}).click();}else await pg.locator('[data-key="d:'+name+'"]').click();};
       assert.equal(await pg.locator('#market-panel tbody tr').count(),7);
       assert.equal(await pg.locator('.market-summary > div').count(),4);
       assert.equal(await pg.locator('.market-results thead th').count(),8,'paired G / PPG research columns');

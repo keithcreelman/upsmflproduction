@@ -25,12 +25,13 @@ for (const width of [375, 320]) for (const theme of ['dark', 'light', 'hc']) {
     await page.goto(`${BASE}/#/home`); await page.waitForFunction(() => window.__upsReady); await page.waitForTimeout(500);
     const m = await page.evaluate(() => {
       const h = document.querySelector('header.ush'); const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), vis: b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none' }; };
-      return { doc: document.documentElement.scrollWidth, win: document.documentElement.clientWidth, hdr: h.scrollWidth, hdrW: h.clientWidth, steps: h.dataset.steps || '', bar: Math.round(h.getBoundingClientRect().height), row: parseFloat(getComputedStyle(h).getPropertyValue('--ups-header-height')), search: r('.ush-search'), alerts: r('.ush-alerts'), acct: r('.ush-acct'), menu: r('.ush-menu'), ribbon: r('.utier'), title: document.querySelector('#ups-h1').textContent };
+      return { doc: document.documentElement.scrollWidth, win: document.documentElement.clientWidth, hdr: h.scrollWidth, hdrW: h.clientWidth, steps: h.dataset.steps || '', bar: Math.round(h.getBoundingClientRect().height), row: parseFloat(getComputedStyle(h).getPropertyValue('--ups-header-height')), search: r('.ush-search'), alerts: r('.ush-alerts'), acct: r('.ush-acct'), menu: r('#ups-bottom [data-key="menu"]'), bottom: r('#ups-bottom'), four: [...document.querySelectorAll('#ups-bottom a')].map((a) => a.textContent.trim()), ribbon: r('.utier'), title: document.querySelector('#ups-h1').textContent };
     });
     assert.ok(m.doc <= m.win, `no sideways scroll at ${width}px (${m.doc} > ${m.win}); header steps [${m.steps}]`);
     assert.ok(m.hdr <= m.hdrW, `header fits (${m.hdr} > ${m.hdrW})`);
     assert.ok(m.bar <= m.row + 2, `one row, as approved on December 24, 2026: ${m.bar} px [${m.steps}]`);
     for (const k of ['search', 'alerts', 'acct', 'menu']) assert.ok(m[k] && m[k].vis, `${k} is visible at ${width}px`);
+    assert.deepEqual(m.four, ['Home', 'Front Office', 'Game Day', 'Players']); assert.ok(m.bottom.h <= 70, `the bar stays small: ${m.bottom.h}`);
     // the Menu has every destination in the approved order, says which one is open, then the utilities; it takes the reader there
     await page.tap('[data-key="menu"]'); const list = page.getByRole('navigation', { name: 'Primary' }); await list.waitFor(); const links = list.locator('a, button');
     assert.deepEqual((await links.allInnerTexts()).map((x) => x.split('\n')[0].trim()).map((x) => x.replace(/ (Live|Open|On the clock|Deadline today).*$/, '')), ['Home', 'Front Office', 'Game Day', 'Players', 'Market', 'Rookie Draft', 'Auctions', 'Statistics', 'League', 'Calendar', 'Rules & Help', 'UPS Center']);
@@ -38,7 +39,7 @@ for (const width of [375, 320]) for (const theme of ['dark', 'light', 'hc']) {
     for (const b of await links.evaluateAll((a) => a.map((x) => { const r = x.getBoundingClientRect(); return [r.height, r.left, r.right]; }))) assert.ok(b[0] >= 43.5 && b[1] >= 0 && b[2] <= width, JSON.stringify(b));
     assert.equal((await runAxe(page, tools.axeSource)).length, 0, 'the open Menu'); await page.screenshot({ path: path.join(EVIDENCE, `phone-webkit-${width}-${theme}-menu.png`) });
     await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => document.activeElement.dataset.key), 'menu', 'Escape goes back to the button');
-    await page.tap('[data-key="menu"]'); await list.getByRole('link', { name: 'Players' }).tap(); await page.waitForFunction(() => location.hash === '#/players'); assert.equal(await page.locator('.upop').count(), 0); await page.goto(`${BASE}/#/home`); await page.waitForTimeout(200);
+    await page.tap('[data-key="menu"]'); await list.getByRole('link', { name: /^Players/ }).tap(); await page.waitForFunction(() => location.hash === '#/players'); assert.equal(await page.locator('.upop').count(), 0); await page.goto(`${BASE}/#/home`); await page.waitForTimeout(200);
     // the Alerts panel opens and fits
     await page.tap('[data-key="alerts"]'); await page.waitForSelector('.upop .upn');
     const pb = await page.evaluate(() => { const b = document.querySelector('.upop').getBoundingClientRect(); return { l: b.left, r: b.right, w: innerWidth }; });

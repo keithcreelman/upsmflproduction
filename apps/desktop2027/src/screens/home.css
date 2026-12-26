@@ -18,7 +18,6 @@
 /* Approved HR1–HR3: editorial front page, one tinted team rail, restrained rules. */
 .home-page { max-width: var(--ups-content-max-width); margin-inline: auto; box-sizing: border-box; padding-inline: var(--ups-gutter); }
 .home-page .pg-title { margin-bottom: var(--ups-space-3); }
-.home-page .pg-title h1 { font-size: var(--ups-display-franchise-line); }
 .home-page .uvab { padding: var(--ups-space-2) var(--ups-space-4); }
 .home-page .hsections { margin-top: var(--ups-space-8); gap: var(--ups-space-8) var(--ups-space-9); }
 .home-page .hsections > * { min-width: 0; }

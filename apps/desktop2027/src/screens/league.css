@@ -16,7 +16,6 @@
 
 /* UPS Center is an editorial publication, not a dashboard of widgets. */
 .center-page .pg-title { justify-content:flex-start; }
-.center-page .pg-title h1 { font-size:var(--ups-display-section); }
 .center-page .fo-panel { padding-block:var(--ups-space-5); }
 .center-page .center-dek { font-size:var(--ups-size-lede); color:var(--ups-color-text-secondary); max-width:60ch; }
 .center-page .lg-reader { padding-block:var(--ups-space-6); }
@@ -125,7 +124,6 @@
 .lg-real h3 { font-size:var(--ups-size-lede); margin-block:var(--ups-space-5) var(--ups-space-2); }
 .lg-tablebar { display:flex; flex-wrap:wrap; justify-content:space-between; gap:var(--ups-space-2) var(--ups-space-5); margin-block:var(--ups-space-3); }
 .lg-page:has(.lg-real,.cal-verified,.kit-tabs) { padding-block:var(--ups-space-5) var(--ups-space-8); }
-.lg-page:has(.lg-real,.cal-verified) .pg-title h1 { font-size:var(--ups-display-franchise-line); }
 .lg-page table.dt.lg-overall { --idw:26ch; width:100%; }
 .lg-page table.dt.lg-overall :is(th,td) { padding-inline:var(--ups-space-3); }
 .lg-page table.dt.lg-roster { --idw:46ch; }
@@ -518,7 +516,7 @@ a.rt-year:hover,a.rt-year:focus-visible { text-decoration:underline; }
 /* UPS Center: the publication's own front page, its archive and one issue open for reading. */
 .center-page { padding-block:var(--ups-space-6) var(--ups-space-8); }
 .cf-mast { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:var(--ups-space-3) var(--ups-space-8); padding-bottom:var(--ups-space-2); margin-bottom:var(--ups-space-4); border-bottom:var(--ups-border-width-rule) double var(--ups-color-border-strong); }
-.cf-mast h1 { font-family:var(--ups-font-display); font-size:var(--ups-display-stat-big); line-height:var(--ups-lh-tight); margin:0; }
+.cf-mast h1 { font-family:var(--ups-font-display); font-size:var(--ups-shell-page-title); line-height:var(--ups-lh-tight); margin:0; }
 .cf-mast p { margin:var(--ups-space-2) 0 var(--ups-space-3); font-size:var(--ups-size-small); }
 .cf-tabs { display:flex; flex-wrap:wrap; gap:var(--ups-space-2) var(--ups-space-5); }
 .cf-tabs a.ubtn { display:inline-flex; align-items:center; padding-inline:var(--ups-space-2); background:transparent; border:0; border-bottom:var(--ups-border-width-rule) solid transparent; border-radius:0; color:var(--ups-color-text-primary); font-weight:var(--ups-weight-semibold); text-decoration:none; }
