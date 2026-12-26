@@ -10,7 +10,7 @@ import {announce,releaseAnnouncement} from '../../core/announcer.js';
 import {SIM_FRANCHISES} from '../../data/sim_franchises.js';
 import {DRAFT_BOOK} from '../../data/draft_book.js';
 import {alertChoices} from '../../data/alert_choices.js';
-import {capRoom,NEXT_SEASON_LEAVES_OUT} from '../../data/cap_room.js';
+import {capRoom,nextRoomNote,nextRoomText} from '../../data/cap_room.js';
 import {ROOKIE_SCHEDULE,isAmount,moneyExact,plural,rookieSalary,snapshotDateLabel} from '../../format/index.js';
 import {whenLabel} from '../standings/calendar_verified.js';
 import {placesText} from '../game_day/playoffs/words.js';
@@ -60,11 +60,12 @@ export function MyPicks(snapshot,id){
      ['Cost of picks still to make',h('span',null,range(mine))],
      ['Round 1, can’t go on the taxi squad',mine.top.max?range(mine.top):'No pick'],
      ['Rounds 2 to 6, not counted while on the taxi squad',Money({value:mine.later})],
-     [mine.year+' cap room before rookies',room===null?'Not available':Money({value:room})],
-     after?['Cap room after, if all count',after[0]<0?'Up to '+moneyExact(-after[0])+' over':range({min:after[0],max:after[1]}),after[0]<0?'is-over':null]:null,
+     next.penalties?['Known '+mine.year+' penalties',Money({value:next.penalties})]:null,
+     ['Effective '+mine.year+' cap room',room===null?'Not available':nextRoomText(next)],
+     after?['Projected cap room after rookies, if all count',after[0]<0?'Up to '+moneyExact(-after[0])+' over':h('span',null,next.atMost?'At most ':'',range({min:after[0],max:after[1]})),after[0]<0?'is-over':null]:null,
      ['Contract and cap','None until a selection is confirmed; kept apart from confirmed contracts and cap'],
      ['Source',link('From Front Office',sectionHref('front-office','Cap Plan'))]]),
-     room===null?null:h('p',{class:'dr-src'},NEXT_SEASON_LEAVES_OUT+' MFL contracts, '+readOn(snapshot.rosters?.snapshotDate??snapshot.snapshotDate)+'.')),
+     room===null?null:h('p',{class:'dr-src'},nextRoomNote(next)+' MFL contracts, '+readOn(snapshot.rosters?.snapshotDate??snapshot.snapshotDate)+'.')),
     h('section',null,heading('Mock draft'),h('p',null,'Practice privately against the current order. Nothing is sent to MFL and no one is notified.'),h('div',{class:'dr-acts'},h('a',{class:'ubtn pri',href:sectionHref('rookie-draft','Mock draft')},'Start a mock draft'),h('a',{class:'ubtn',href:sectionHref('rookie-draft','Mock draft')},'Past mocks ('+saved+')'))),
     h('section',null,h('div',{class:'dr-head'},heading('Draft notifications'),h('p',{class:'dr-src'},link('Settings ›','#/settings'))),h('ul',{class:'dr-alerts'},['Draft scheduled · order made official','A pick you own is three picks away · on the clock','Pick confirmed · draft changes and corrections · contract issues'].map(alert)),h('p',{class:'dr-src'},'Factual only. This site can’t send alerts yet, so your choice waits until it can. Discord draft posts continue.')),
     h('section',null,heading('Other events'),h('p',{class:'dr-src'},'Expired Rookie Auction: its own event in ',link('Auctions','#/auctions'),', '+(era?.start?whenLabel(era):'date not configured yet')+'.'),h('ul',{class:'dr-links'},[['Look for a trade',sectionHref('market','Trade war room')],['Rookie contract rules','#/rules-help/contracts']].map(([t,href])=>h('li',null,link(t,href)))))))];

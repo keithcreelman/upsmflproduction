@@ -9,7 +9,7 @@ import {SAVED_DATES} from '../../data/league_dates_2027.js';
 import {withOpenings} from '../../data/league_days.js';
 const DAY=24*HOURS,LAST_WEEK=17;   // the bracket finals' week (league_context_v1.md, season calendar)
 /** Why the time of year isn't known, as one sentence without its full stop. */
-export const unknownWhy=phase=>phase.ends?'The dates in this copy end '+snapshotDateLabel(phase.ends)+', so it can’t say what time of year this is':'The season is under way, but this copy can’t say which week is being played';
+export const unknownWhy=phase=>phase.ends?'The calendar here ends '+snapshotDateLabel(phase.ends)+', so it can’t say what time of year this is':'The season is under way, but it isn’t clear which week is being played';
 /** The times of year with a week to play. */
 export const PLAYING=Object.freeze(['regular','playoffs','deadline']);
 export const addDays=(day,n)=>new Date(Date.parse(day+'T00:00:00Z')+n*DAY).toISOString().slice(0,10);

@@ -13,7 +13,7 @@ export function trackerRows(teams){
    why:tagged?'Tagged in '+t.season+', so he goes to the auction.':rookie?UNSETTLED:g?.side?g.why:'MFL lists no position for him.'};
  }));
 }
-export const SORTS=Object.freeze([['price','Tag estimate'],['change','Change'],['salary','Salary now'],['ppg','Points a game'],['name','Player'],['team','Team']]);
+export const SORTS=Object.freeze([['price','Tag estimate'],['change','Change'],['salary','Salary now'],['ppg','PPG'],['name','Player'],['team','Team']]);
 /** Filters and puts in order. want: {team, position, side, state, least, most, sort}. nameOf(team). A figure nobody has goes last. */
 export function trackerList(rows,want,nameOf){
  const has=(v,x)=>!v||v===x,at=r=>r.price??null,value={price:at,change:r=>r.change,salary:r=>r.salary,ppg:r=>r.row.ppg??null}[want.sort];

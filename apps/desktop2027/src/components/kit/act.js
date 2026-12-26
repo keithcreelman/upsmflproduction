@@ -45,10 +45,10 @@ export function askLeague(franchiseId, name, args, then) {
 /** The one sentence under any group of action buttons. null when nothing needs saying. */
 export function actionNote(franchiseId) {
   const s = session();
-  if (!live || !live.connected) return 'This copy isn’t connected to the league, so nothing can be checked or sent.';
+  if (!live || !live.connected) return 'This page isn’t connected to the league, so nothing can be checked or sent.';
   if (!s.signedIn) return 'Sign in to use these.';
   if (franchiseId && s.fid !== franchiseId) return 'You’re looking at another team. These work only for your own.';
-  return canSend() ? null : 'You can review every step. The final send is still switched off.';
+  return canSend() ? null : 'You can review every step. Sending is off for now.';
 }
 /** Whether an action button is live for this team. */
 export const canStart = (franchiseId) => !!live && live.connected && (!session().signedIn || !franchiseId || session().fid === franchiseId);
@@ -65,13 +65,13 @@ export async function startAction({ id, args = {}, opener, estimate = null, rest
   wait.close('go');
   // early: right, but MFL hasn't opened that season. The review shows what it would be; it can't be sent, and nothing says a request would be kept.
   if (!plan.ok && estimate && (plan.early || (/^This can’t be done here yet/.test(plan.why) && !canSend()))) return openAction({ title: estimate.title, opener, confirm: estimate.confirm, run: async () => (canSend() ? { outcome: 'refused', message: plan.why } : { outcome: 'sending_off' }),
-    review: [h('ul', { class: 'kit-lines' }, estimate.lines.map((t) => h('li', null, t))), plan.early ? h('p', null, h('strong', null, plan.why)) : null, h('p', { class: 'muted' }, (estimate.source || 'Worked out here from MFL’s contract.') + ' The league checks it again before anything is sent.' + (canSend() ? '' : ' Sending is switched off in this version.'))].filter(Boolean) });
+    review: [h('ul', { class: 'kit-lines' }, estimate.lines.map((t) => h('li', null, t))), plan.early ? h('p', null, h('strong', null, plan.why)) : null, h('p', { class: 'muted' }, (estimate.source || 'Worked out here from MFL’s contract.') + ' The league checks it again before anything is sent.' + (canSend() ? '' : ' Sending is off.'))].filter(Boolean) });
   // the league asks this owner to accept being over the cap by an exact amount: the same review again, with that amount accepted
   const askAgain = (ask) => acceptOver({ ask, opener, go: (accepted) => restart({ id, args: { ...args, accepted }, opener, estimate }) });
   if (!plan.ok && plan.ask) return askAgain(plan.ask);
   if (!plan.ok) return openDialog({ title: 'This can’t be done now', returnFocus: opener, body: h('p', null, plan.why), actions: [{ label: 'Close', reason: 'cancel' }] });
   const sheet = openAction({ title: plan.title, opener, confirm: plan.confirm, run: async () => { const r = await sendAndReport(plan, HAS_TERMS.includes(id) ? () => changedTerms(plan, () => live.actions.prepare(id, args), () => restart({ id, args, opener, estimate })) : null); if (r.ask) setTimeout(() => { if (!sheet.dialog.isConnected) return; sheet.close('go'); askAgain(r.ask); }); return r; },
-    review: [h('ul', { class: 'kit-lines' }, plan.lines.map((t) => h('li', null, t))), canSend() ? null : h('p', { class: 'muted' }, 'Sending is switched off in this version, so the last step changes nothing.')].filter(Boolean) });
+    review: [h('ul', { class: 'kit-lines' }, plan.lines.map((t) => h('li', null, t))), canSend() ? null : h('p', { class: 'muted' }, 'Sending is off, so the last step changes nothing.')].filter(Boolean) });
   return sheet;
 }
 

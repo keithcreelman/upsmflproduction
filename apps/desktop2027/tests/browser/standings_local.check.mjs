@@ -77,7 +77,7 @@ test('Home and Front Office with league data: facts, filters, the shared profile
       const office=page.locator('.fo-real'),names=office.locator('.fo-contracts tbody .player-name button');
       await office.waitFor();
       assert.match(await page.locator('.fo-head').evaluate(e=>e.textContent),/\$288,000[\s\S]*Active roster\s*1 of 30[\s\S]*Injured reserve\s*1 of 15[\s\S]*Taxi squad\s*1 of 10/);
-      assert.match(await page.locator('#fo-reconciliation').innerText(),/Active salaries\s+\$5,000[\s\S]*Injured reserve\s+\$2,500[\s\S]*Taxi squad\s+\$0[\s\S]*Adjustments\s+\$4,500\s+Not known yet[\s\S]*Counted\s+\$12,000\s+Not known yet[\s\S]*Cap room\s+\$288,000\s+At most \$300,000\s+Not known yet/);
+      assert.match(await page.locator('#fo-reconciliation').innerText(),/Active salaries\s+\$5,000[\s\S]*Injured reserve\s+\$2,500[\s\S]*Taxi squad\s+\$0[\s\S]*Adjustments and penalties\s+\$4,500\s+Not known yet[\s\S]*Counted\s+\$12,000\s+Not known yet[\s\S]*Effective cap room\s+\$288,000\s+At most \$300,000\s+Not known yet/);
       assert.equal(await names.count(),3);
       await clean();
       await names.first().click();

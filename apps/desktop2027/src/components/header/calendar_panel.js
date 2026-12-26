@@ -56,6 +56,6 @@ export function CalendarPanel(snapshot,{id=null,mine=Boolean(id),onView=()=>{},o
    group('This week',v.week,'Nothing on the league calendar this week.'),
    group('Coming up',v.soon,'Nothing else in the next '+SPAN+' days.'+(v.after?' Next: '+v.after.name+', '+v.after.text+'.':'')),
    v.unset.length?group('Not set yet',[{name:v.unset.join(', '),text:'No date is set. It is never guessed.',state:'unset',link:null}]):null,
-   group('Recently changed',v.moved,v.movedSince?'No date has changed since '+snapshotDateLabel(v.movedSince)+'.':'Not available: this copy doesn’t record changes to dates.')],
+   group('Recently changed',v.moved,v.movedSince?'No date has changed since '+snapshotDateLabel(v.movedSince)+'.':'Not available: changes to dates aren’t recorded.')],
   h('div',{class:'upn-ft cal-p-ft'},h('span',null,arrow('League › Calendar','#/league/calendar',onGo),' for the full year',v?' · dates read '+snapshotDateLabel(v.asOf):'',' · League feed: not available yet · your personal feed arrives once sign-in is verified')));
 }

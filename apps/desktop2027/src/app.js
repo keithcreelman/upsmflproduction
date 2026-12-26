@@ -57,7 +57,7 @@ import { homeFacts } from './components/home/home_league.js';
 import { AlertsPanel as LeagueAlerts, alertsFor } from './components/home/alert_list.js';
 import { Page } from './screens/shared.js';
 import { StatePanel } from './components/state/state.js';
-import { setLive } from './components/kit/act.js';
+import { askLeague, setLive } from './components/kit/act.js';
 import { SAVED_ITEMS_ENABLED, ALERTS_SAVED_ENABLED } from './live/saved_switch.js';
 import { LIVE_CONFIG } from './live/config.js';
 import { createAccount } from './data/account.js';
@@ -231,7 +231,7 @@ function renderChrome() {
 // the league's own dates and MFL's trade lock, read again as the pages are, so no page rests on the day this copy was made
 const dates = createLiveCalendar({ read: live.connected ? (season) => live.session.phone.read('/api/league-events', { season, from: 'all', limit: 50 }).then((r) => (r?.status === 200 ? r.body : null)) : null,
   onNew: () => { setLeague(dates.on(LOCAL_STANDINGS)); if (current.screen) whenDialogsClose(render); } });
-const refresh = createRefresh({ live, put: (next) => { setLeague(dates.on(next)); dates.ask(next.season); }, onChange: () => { if (!current.screen) return; if (document.querySelector('.udlg-layer')) drawRibbon(); whenDialogsClose(render); } });
+const refresh = createRefresh({ live, put: (next) => { setLeague(dates.on(next)); dates.ask(next.season); }, onChange: () => { askLeague(live.session.current().fid, 'nextSeason', {}, redrawSoon); if (!current.screen) return; if (document.querySelector('.udlg-layer')) drawRibbon(); whenDialogsClose(render); } });
 function drawRibbon() { els.ribbon.replaceChildren(Ribbon({ tier: current.screen.tier, now: refresh.current(), onRefresh: () => refresh.run({ force: true }) })); }
 const focusKey = (el) => (el && (el.id || (el.dataset && (el.dataset.fk || el.dataset.key)))) || null;
 function renderScreen() {
@@ -350,7 +350,7 @@ async function start() {
   onCommissioner(() => { pop.close(false); if (location.hash.startsWith('#/commissioner')) again(); else if (current.screen) renderChrome(); });
   if (live.connected) {
     let was = '';
-    live.session.subscribe((s) => { if (s.signedIn && was !== s.fid) { was = s.fid; const back = store.get('returnTo'); store.remove('returnTo'); S.stopLooking(s.fid); announce('signed-in', sessionLine(s)); if (typeof back?.route === 'string' && /^#\/[a-z0-9/-]+$/.test(back.route) && Date.now() - back.at < 60 * 60000 && /^#?\/?(?:home)?$/.test(location.hash)) location.hash = back.route; } else if (!s.signedIn) was = ''; if (s.state === 'ended' || s.state === 'check_failed') toast(s.state === 'ended' ? { title: 'Not signed in', body: s.why, kind: 'warn' } : { title: 'Couldn’t check your sign-in', body: 'You may still be signed in. Try again in a few minutes.', kind: 'warn' }); });
+    live.session.subscribe((s) => { if (s.signedIn && was !== s.fid) { was = s.fid; askLeague(s.fid, 'nextSeason', {}, redrawSoon); const back = store.get('returnTo'); store.remove('returnTo'); S.stopLooking(s.fid); announce('signed-in', sessionLine(s)); if (typeof back?.route === 'string' && /^#\/[a-z0-9/-]+$/.test(back.route) && Date.now() - back.at < 60 * 60000 && /^#?\/?(?:home)?$/.test(location.hash)) location.hash = back.route; } else if (!s.signedIn) was = ''; if (s.state === 'ended' || s.state === 'check_failed') toast(s.state === 'ended' ? { title: 'Not signed in', body: s.why, kind: 'warn' } : { title: 'Couldn’t check your sign-in', body: 'You may still be signed in. Try again in a few minutes.', kind: 'warn' }); });
     let here = '';   // signed out: the page is drawn again at once, so nothing that was theirs stays on the screen
     live.session.subscribe((s) => { if (s.signedIn) here = s.fid; else if (here && s.state !== 'checking') { here = ''; pop.close(false); S.stopLooking(); } else if (current.screen && viewer().mode === 'out') { renderChrome(); if (current.id === 'home') renderScreen(); } });
     live.session.check();

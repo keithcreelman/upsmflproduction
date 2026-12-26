@@ -42,7 +42,7 @@ test('Calendar panel: a date worked out from a league rule is Provisional, never
 test('Recently changed: only a date that was set and is now different; a copy that kept no record says so',()=>{
  const was=calendar('2026-12-20',MAY),now=calendar('2027-01-20',[row(2027,'tagDeadline','2027-05-26'),row(2027,'rookieDraft','2027-05-30'),row(2027,'tradeDeadline','2027-11-24','20:00')]);
  const moved=movedDates(was.rows,now.rows);assert.deepEqual(moved.map(m=>[m.key,m.was,m.start]),[['tagDeadline','2027-05-27','2027-05-26']],'a first date for an unset one is not a change');
- onPage(()=>{assert.match(text(CalendarPanel(league('2027-05-22',MAY),{id:ME})),/doesn’t record changes/);
+ onPage(()=>{assert.match(text(CalendarPanel(league('2027-05-22',MAY),{id:ME})),/changes to dates aren’t recorded/);
   const told=text(CalendarPanel(league('2027-05-22',MAY,{moved,movedSince:'2026-12-20'}),{id:ME}));assert.match(told,/Was .*May 27.*now .*May 26/);assert.match(told,/Changed/);});
 });
 const people={season:2026,throughWeek:14,snapshotDate:'2026-12-20',rosters:{rows:[{playerId:'1',franchiseId:ME,rosterStatus:'ROSTER',name:'Sample Lambert',position:'WR',nflTeam:'DAL'},{playerId:'2',franchiseId:OTHER,rosterStatus:'ROSTER',name:'Second Player',position:'RB',nflTeam:'BUF'}]},

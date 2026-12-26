@@ -81,7 +81,7 @@ const ROUNDS=['Round 1','Semifinals','Finals'];
 /** The one forecast's facts. The saved one is history: the page says when it was made and never shows its chances as today's. */
 function ForecastRail(snapshot,forecasts){
  const last=forecasts?.saved.at(-1),week=currentWeek(snapshot);
- return h('aside',{class:'hp bk-forecast'},h('h3',null,'Forecast ',Mark('simulated')),h('p',{class:'muted'},'The one forecast used by Home, Game Day, League, franchise pages and UPS Center. ',last?'No current forecast yet; the latest one is kept as history.':'None is saved in this copy.'),
+ return h('aside',{class:'hp bk-forecast'},h('h3',null,'Forecast ',Mark('simulated')),h('p',{class:'muted'},'The one forecast used by Home, Game Day, League, franchise pages and UPS Center. ',last?'No current forecast yet; the latest one is kept as history.':'None is saved.'),
   last?[pairs([['Latest forecast',savedLabel(last)+' · past, not current'],['Calculated',dateTimeLabel(Date.parse(last.madeAt))],['Model version','Not recorded'],['Model','UPS season simulation · '+last.runs.toLocaleString('en-US')+' seasons'],['Rules used','UPS scoring, schedule and seeding steps'],['Ties no rule settles','Equal chances'],
     ['Historical check','Preseason replay '+forecasts.replay.from+'–'+forecasts.replay.to+': '+forecasts.replay.inRange+' of '+forecasts.replay.teamSeasons+' team seasons inside the likely range'],['In-season accuracy','Not verified']]),
    Callout('note','Title, seed and Hawktuah Bowl chances aren’t shown as current: the '+savedLabel(last)+' forecast was made before the results since then'+(week>weeksKnown(last)+1?' (it is now Week '+week+')':'')+'. It stays in Forecast history with its date. A current forecast returns once it has been checked.')]:null,
@@ -92,13 +92,13 @@ export function PlayoffPicture(snapshot,viewingId,forecasts=null){
  const sides=bothSides(snapshot),settled=Clinching(snapshot,viewingId,{league:heldRead('league')?.data??null});if(!sides.length)return h('div',{class:'bk'},settled,none());
  const week=currentWeek(snapshot),round=ROUNDS[week-snapshot.throughWeek-1]??'Playoffs',last=forecasts?.saved.at(-1),state=isFinal(snapshot,week)?'final':weekState(snapshot,week)==='on'?'in progress':'not started';
  return h('div',{class:'bk'},h('div',{class:'lg-stats bk-stats'},[['Playoff field',['Set ',Mark('official')],'All 12 places from MFL’s bracket; the regular season ended in Week '+snapshot.throughWeek],[round,'Week '+week+' · '+state,state==='final'?'Results are MFL’s':'Nothing is final until MFL closes the week'],
-   ['Championship chances','Not current',last?'The '+savedLabel(last)+' forecast ('+dateTimeLabel(Date.parse(last.madeAt))+') is kept as history. None is shown until a current one has been checked':'No forecast is saved in this copy'],['What-if scenarios','Later','Available once the forecast is current; they never change official records']].map(([k,v,sub])=>h('div',null,h('small',null,k),h('strong',null,v),h('span',{class:'muted cap'},sub)))),
+   ['Championship chances','Not current',last?'The '+savedLabel(last)+' forecast ('+dateTimeLabel(Date.parse(last.madeAt))+') is kept as history. None is shown until a current one has been checked':'No forecast is saved'],['What-if scenarios','Later','Available once the forecast is current; they never change official records']].map(([k,v,sub])=>h('div',null,h('small',null,k),h('strong',null,v),h('span',{class:'muted cap'},sub)))),
   YourPath(snapshot,viewingId),Sides(snapshot,sides,viewingId),h('div',{class:'lg-cols bk-low'},DraftImplications(snapshot,viewingId),ForecastRail(snapshot,forecasts)),outlines(),settled);
 }
 /** League › Standings › Brackets: this season's two brackets on their own, and the way to every earlier one. */
 export function Brackets(snapshot,viewingId,{history=PLAYOFF_HISTORY}={}){
  const sides=bothSides(snapshot),past=(history?.seasons??[]).map(s=>s.season).filter(y=>y<snapshot.season).sort((a,b)=>b-a),at=sectionHref('game-day','Playoffs');
  return h('div',{class:'bk'},sides.length?[YourPath(snapshot,viewingId),Sides(snapshot,sides,viewingId),outlines()]:none(),
-  h('section',{class:'hp bk-past'},h('h3',null,'Earlier brackets'),past.length?h('ul',{class:'bk-years'},past.map(y=>h('li',null,h('a',{class:'ubtn sm',href:at+'/'+y},String(y))))):h('p',{class:'muted'},'Not available in this copy.'),h('p',{class:'muted cap'},'Seeds, finishes and champions of every season are in ',go('History, Season archive','league/history/season-archive'))));
+  h('section',{class:'hp bk-past'},h('h3',null,'Earlier brackets'),past.length?h('ul',{class:'bk-years'},past.map(y=>h('li',null,h('a',{class:'ubtn sm',href:at+'/'+y},String(y))))):h('p',{class:'muted'},'Not available.'),h('p',{class:'muted cap'},'Seeds, finishes and champions of every season are in ',go('History, Season archive','league/history/season-archive'))));
 }
 export {team};

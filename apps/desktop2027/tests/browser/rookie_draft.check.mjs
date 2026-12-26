@@ -301,6 +301,6 @@ checked('no rookie list, or no draft record at all: every part of the site still
   for(const part of SITE){await page.goto(base+'/#/'+part);await page.reload();await page.waitForFunction(()=>window.__upsReady===true,null,{timeout:15000}).catch(()=>assert.fail(name+': '+part+' never opened. '+errors.join('; ')));
    const said=await page.locator('main').innerText();assert.ok(said.trim().length>40,name+': '+part+' is empty');assert.doesNotMatch(said,/\bundefined\b|\bNaN\b|[Ss]omething went wrong/,name+': '+part);
    if(part==='rookie-draft/draft-room'){const row=await page.locator('.dm-players tbody tr').first().innerText();assert.match(row,/Not available/,name);await page.locator('.dm-players tbody .fo-player').first().click();}
-   if(part==='rookie-draft/prospects')assert.match(said,/The latest rookie class: Not available in this copy/,name);}
+   if(part==='rookie-draft/prospects')assert.match(said,/The latest rookie class: Not available/,name);}
   assert.deepEqual(errors,[],name);await ctx.close();}));
 });

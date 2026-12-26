@@ -3,7 +3,7 @@
 import { h } from '../../lib/dom.js';
 import { DataTable } from '../table/table.js';
 import { Money } from '../money/money.js';
-import { NEXT_SEASON_LEAVES_OUT } from '../../data/cap_room.js';
+import { capRoom, NEXT_SEASON_LEAVES_OUT } from '../../data/cap_room.js';
 import { effects, overWords, mustAccept, rosterRule, tradeWindow, legs, extensionOf, giverOf, THREE_YEAR_LIMIT } from '../../data/trade_core.js';
 import { tradeLedger, openDrops } from '../../data/trade_ledger.js';
 import { lineupBefore, laterYears } from '../../data/trade_views.js';
@@ -46,19 +46,19 @@ function Penalties(snapshot, t, words) {
   const next = snapshot.season + 1, host = h('div'), drops = openDrops(snapshot, t), owes = (w) => `${w}’s ${next} drop penalty`;
   const draw = () => { const mine = chargesFor(t, next), known = mine && Number.isFinite(mine.total), waiting = mine?.unpriced ?? [];
     const more = waiting.length || !(known && mine.complete && !mine.waiting);
-    host.replaceChildren(h('strong', null, nameOf(t)), known ? ` has ${moneyExact(Math.abs(mine.total))} in ${next} ${mine.total < 0 ? 'credits' : 'charges'} confirmed so far, not in the room here.` : more ? ` may still owe ${next} cap money for players it dropped. The amount isn’t known yet.` : '',
+    host.replaceChildren(h('strong', null, nameOf(t)), known ? ` has ${moneyExact(Math.abs(mine.total))} in ${next} ${mine.total < 0 ? 'credits' : 'charges'} known so far, already taken off the room here.` : more ? ` may still owe ${next} cap money for players it dropped. The amount isn’t known yet.` : '',
       known ? (waiting.length ? ` Still without an amount: ${waiting.map(owes).join(', ')}.` : more ? ' More may be added.' : ' None waiting.') : '',
       ...(!known && drops?.length ? [h('details', { class: 'mk-passed' }, h('summary', null, `Who: any of ${plural(drops.length, 'dropped player')}`), h('p', { class: 'mk-dim' }, `Dropped since the summer auction, and what each costs in ${next} isn’t known here: ${drops.map((d) => words.who(d.id)).join(', ')}.`))] : [])); };
   draw(); askLeague(t, 'nextSeason', {}, draw); return host;
 }
 function Financial({ snapshot, index, draft, names, words }) {
   const window = tradeWindow(snapshot), all = effects(snapshot, draft, window), [now, next] = [index.season, index.season + 1], moving = goingIn(draft, index);
-  const row = (t) => { const e = all[t], [y] = e.years; return [nameOf(t), [h('div', null, `Confirmed ${now} room `, roomText(y.roomBefore), ' ', y.roomBefore === null ? null : Chip('actual')), h('div', null, 'Projected ', roomText(y.roomAfter), ' ', y.roomAfter === null ? Chip('unverified') : Chip('calculated')),
+  const row = (t) => { const e = all[t], [y] = e.years; return [nameOf(t), [h('div', null, `MFL ${now} cap room `, roomText(y.roomBefore), ' ', y.roomBefore === null ? null : Chip('actual')), h('div', null, 'Projected ', roomText(y.roomAfter), ' ', y.roomAfter === null ? Chip('unverified') : Chip('calculated')),
     e.over && e.cap.year === now ? Dim(overWords(e.over, t === draft.teams[0])) : null, e.why ? Dim(e.why) : null]]; };
-  const later = draft.teams.map((t) => { const y = all[t].years[1]; return h('div', null, `${nameOf(t)} `, roomText(y.roomBefore), ' → ', roomText(y.roomAfter)); });
+  const later = draft.teams.map((t) => { const y = all[t].years[1]; return h('div', null, `${nameOf(t)} `, y.roomBefore !== null && capRoom({ snapshot, franchiseId: t, season: next }).atMost ? 'at most ' : '', roomText(y.roomBefore), ' → ', roomText(y.roomAfter)); });
   const each = (f) => moving.map(({ id, p }) => h('div', null, `${names(id)} `, f(p)));
   return ['The league prices it again at send and accept', Facts([...draft.teams.map(row),
-    ['Unresolved', [h('div', null, `${next} room, at most `, Chip('provisional')), later, draft.teams.map((t) => Penalties(snapshot, t, words)), Dim(NEXT_SEASON_LEAVES_OUT)]],
+    [`Effective ${next} room`, [h('div', null, 'Before and after ', Chip('provisional')), later, draft.teams.map((t) => Penalties(snapshot, t, words)), Dim(NEXT_SEASON_LEAVES_OUT)]],
     moving.length ? ['Guarantees (contract record)', each((p) => { const c = p?.contract; return c && !c.guaranteeAmbiguous && Number.isFinite(c.recordedGuarantee) ? h('span', { class: 'num' }, moneyExact(c.recordedGuarantee)) : none('not verified'); })] : null,
     moving.length ? [PER_THOUSAND, each((p) => { const v = p ? payFacts(index, p).perThousand : null; return v === null ? none('not known') : h('span', { class: 'num' }, v.toFixed(1)); })] : null])];
 }

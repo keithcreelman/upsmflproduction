@@ -54,5 +54,5 @@ export function Prospects(snapshot,id){
     h('div',{class:'dp-tools-end'},w.all.length>1?ListPicker(w,()=>{shown=FIRST;view.show='all';frame();}):null,select('dp-show','Show',SHOW,view.show,v=>{view.show=v;shown=FIRST;draw();}),select('dp-sort','Sort',sorts(),sortNow(),v=>{if(w.list.id==='mine')view.fileSort=v;else view.sort=v;draw();}))),
    SampleNote(w),w.list.id==='mine'?h('div',{class:'fo-controls'},button('Import a new list',e=>openImport(w,e.currentTarget,frame),{fk:'import'}),button('Remove my list',()=>{dropOwnList(id,w.year);w.refresh();frame();say('Your list was removed. Your board for it is kept.');},{fk:'remove-list'})):null,body].filter(Boolean));
  }
- frame();return w.all.some(l=>l.real)?[out]:[h('p',{class:'dr-lede dr-no-class'},'The latest rookie class: Not available in this copy.'),out];
+ frame();return w.all.some(l=>l.real)?[out]:[h('p',{class:'dr-lede dr-no-class'},'The latest rookie class: Not available.'),out];
 }

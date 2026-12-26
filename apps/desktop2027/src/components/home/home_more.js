@@ -34,7 +34,7 @@ export function unsetLine(unset){
 export function ComingUp(calendar){
  if(!calendar)return h('p',null,'The league calendar isn’t available.');
  const {rows,unset}=upcoming(calendar);
- return [rows.length?h('ul',{class:'ulist h-dates'},rows.map(r=>h('li',null,h('span',null,h('b',null,r.name),h('small',null,r.when+(r.expected?' · Expected by league rule':''))),h('span',{class:'h-left'+(r.left<=7?' is-soon':'')},r.text)))):h('p',null,calendar.rows.some(r=>r.start)?'Every date in this copy has passed.':'No league date is set.'),
+ return [rows.length?h('ul',{class:'ulist h-dates'},rows.map(r=>h('li',null,h('span',null,h('b',null,r.name),h('small',null,r.when+(r.expected?' · Expected by league rule':''))),h('span',{class:'h-left'+(r.left<=7?' is-soon':'')},r.text)))):h('p',null,calendar.rows.some(r=>r.start)?'Every date on the calendar has passed.':'No league date is set.'),
   unsetLine(unset)];
 }
 /** Has this week begun? Its first day has come, or somebody's game has kicked off. */
@@ -60,7 +60,7 @@ export function MyPlayers(snapshot,id,week,{own=true}={}){
   // while the week is on, a starter with no score yet is still named; a finished week only counts the ones with none on record
   const unread=mine.live&&!known.length&&Boolean(liveTeam(snapshot,week,id)?.started);   // the team has a score and none of its players do: they weren't read
   const row=p=>{const who=index.byId.get(p.id);return h('li',null,h('button',{type:'button',class:'btnlink hplayer',on:{click:e=>openPlayerProfile(p.id,e.currentTarget)}},who?playerName(who):'MFL player '+p.id),h('small',{class:'muted'},[who?.pos,mine.live?STATE[p.state]??null:null].filter(Boolean).join(' · ')),p.points===null?h('span',{class:'muted'},'–',h('span',{class:'sr-only'},unread?' not available':' no score yet')):h('b',{class:'num'},p.points.toFixed(1)));};
-  host.replaceChildren(...(mine.missing?[h('p',{class:'muted cap'},'This copy has no Week '+mine.missing+' lineup, so this is Week '+mine.week+'.')]:[]),...(all.length?[h('ol',{class:'h-players'},(mine.live?[...known,...blank]:known).map(row))]:[h('p',null,mine.rows||lineupGap(snapshot,mine.week,id)?'No lineup set yet for Week '+mine.week+'.':(own?'Your':'This team’s')+' Week '+mine.week+' lineup couldn’t be read.')]),
+  host.replaceChildren(...(mine.missing?[h('p',{class:'muted cap'},'There is no Week '+mine.missing+' lineup, so this is Week '+mine.week+'.')]:[]),...(all.length?[h('ol',{class:'h-players'},(mine.live?[...known,...blank]:known).map(row))]:[h('p',null,mine.rows||lineupGap(snapshot,mine.week,id)?'No lineup set yet for Week '+mine.week+'.':(own?'Your':'This team’s')+' Week '+mine.week+' lineup couldn’t be read.')]),
    ...(blank.length?[h('p',{class:'muted cap'},unread?'Each player’s score isn’t available; the team’s is above.':plural(blank.length,'starter')+(mine.live?' with no score yet.':' with no score on record.'))]:[]));
  };
  draw();whenRead(week,host,draw);

@@ -59,7 +59,7 @@ export function Payouts(view){
   highs.length?Note('All 12 teams can win the weekly high score, on a bye or not. A tie splits it evenly.'):null]});
 }
 export function Champions(history,shown,open){
- if(!history)return Section({id:'po-champions',title:'UPS champions',children:StatePanel({kind:'unavailable',title:'Past seasons aren’t available here',body:'This copy doesn’t have the earlier brackets.'})});
+ if(!history)return Section({id:'po-champions',title:'UPS champions',children:StatePanel({kind:'unavailable',title:'Past seasons aren’t available here',body:'The earlier brackets aren’t available.'})});
  const rows=[...history.seasons].reverse(),nth=s=>s.champion.titles.length===1?'Only title':ord(s.champion.titles.indexOf(s.season)+1)+' of '+s.champion.titles.length;
  return Section({id:'po-champions',title:'UPS champions',side:rows.at(-1).season+' to '+rows[0].season,children:[DataTable({caption:'Every UPS champion and runner-up',tableClass:'dt-text po-champs',rows,mineKey:s=>s.season===shown,columns:[
    {key:'season',label:'Season',id0:true,render:s=>h('button',{type:'button',class:'ubtn','data-fk':'po:season-'+s.season,'aria-current':s.season===shown?'true':null,'aria-label':'Open the '+s.season+' playoffs',on:{click:()=>open(s.season,true)}},String(s.season))},

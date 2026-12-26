@@ -36,7 +36,7 @@ export function pickSheet({title,sub,checks,rows,confirm,opener,band=null,back=n
   h('div',{class:'dm-sheet'},h('section',null,h('h3',null,'Checks'),h('ul',{class:'dm-checks'},checks.map(([name,text,ok])=>h('li',null,mark(ok),h('span',null,h('b',null,name),h('small',null,text))))),h('p',{class:'cap muted'},'Read from the board on this page. The server checks all five again before anything is sent.')),
    h('section',null,h('h3',null,'Rookie contract preview'),h('dl',{class:'dm-terms'},rows.map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v)))),h('p',{class:'cap muted'},'By the league’s rookie scale. The contract is applied after MFL confirms the selection, then checked against MFL.'))),
   h('p',{class:'dm-unsent'},h('b',null,'Not sent yet'),' Your choice is kept on this device if the page refreshes or the connection drops. It’s only sent when you press '+confirm+'.'),
-  h('p',{class:'cap muted'},practice?'This is a practice step. Nothing goes to MFL. ':'Sending is switched off in this version, so the last step changes nothing. ','The draft moves on once MFL confirms the selection. One submission for each pick. Nothing is sent again by itself.')],
+  h('p',{class:'cap muted'},practice?'This is a practice step. Nothing goes to MFL. ':'Sending is off, so the last step changes nothing. ','The draft moves on once MFL confirms the selection. One submission for each pick. Nothing is sent again by itself.')],
   run:async()=>{
    if(!practice)return {outcome:canSend()?'refused':'sending_off'};
    const r=await practice();after?.(r);const odd=r.notMatched||r.named;

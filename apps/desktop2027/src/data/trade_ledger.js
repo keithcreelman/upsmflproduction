@@ -22,14 +22,14 @@ function chargeLines(snapshot, franchiseId, total) {
  * { fid: { seasons: [{ year, lines: [{ key, kind, amount }], taxi, adds }] } } for this season and the next two. Every amount is signed: a minus takes room away.
  *   keys, in order: limit, active, ir, taxi, charges (or charge:<kind>), roomBefore, sent, received, cash, roomAfter
  *   adds: true when the parts come to both rooms, false when they don't, null when a room or a part isn't known
- *   left: the charges a later season's room leaves out (NEXT_SEASON_LEAVES_OUT) are not a line with $0; their line is marked `out`
+ *   left: charges a later season's room can't hold because nobody here knows them are not a line with $0; their line is marked `out`
  */
 export function tradeLedger(snapshot, draft, window = {}) {
   const all = effects(snapshot, draft, window), { money = 0 } = window;
   return Object.fromEntries(draft.teams.map((id) => {
     const e = all[id], moved = legs(draft).reduce((n, l) => n + (l.from === id ? l.salary : 0) - (l.to === id ? l.salary : 0), 0);
     return [id, { seasons: e.years.map((y, k) => {
-      const cap = capRoom({ snapshot, franchiseId: id, season: y.year }), limit = k < 2 ? cap.limit : null, charges = k ? [{ key: 'charges', amount: null, out: true }] : chargeLines(snapshot, id, cap.adjustments);
+      const cap = capRoom({ snapshot, franchiseId: id, season: y.year }), limit = k < 2 ? cap.limit : null, charges = k ? [k === 1 && cap.penalties !== null ? { key: 'charges', amount: less(cap.penalties) } : { key: 'charges', amount: null, out: true }] : chargeLines(snapshot, id, cap.adjustments);
       const cash = k !== money ? 0 : known(moved) ? less(moved) : null, start = [{ key: 'limit', amount: limit }, { key: 'active', amount: less(cap.active) }, { key: 'ir', amount: less(cap.ir) }, { key: 'taxi', amount: 0 }, ...charges], move = [{ key: 'sent', amount: y.sent }, { key: 'received', amount: less(y.received) }, { key: 'cash', amount: cash }];
       const sum = (list) => { const part = list.filter((l) => !l.out).map((l) => l.amount); return part.every(known) ? part.reduce((a, b) => a + b, 0) : null; }, before = sum(start), after = sum([{ amount: y.roomBefore }, ...move]), same = (mine, theirs) => (mine === null || theirs === null ? null : Math.abs(mine - theirs) < 0.5), both = [same(before, y.roomBefore), same(after, y.roomAfter)];
       return { year: y.year, taxi: taxiPay(snapshot, id, k), adds: both.includes(false) ? false : both.includes(null) ? null : true, lines: [...start, { key: 'roomBefore', amount: y.roomBefore }, ...move, { key: 'roomAfter', amount: y.roomAfter }] };

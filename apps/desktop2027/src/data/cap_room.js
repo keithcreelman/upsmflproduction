@@ -7,12 +7,25 @@
 //
 // capRoom({snapshot, franchiseId, season}) ->
 //   {season, limit, active, ir, adjustments, used, room, ceilingApplies, projected, missing[]}      ir is the half that counts
-//   This season: the full answer. Next season: signed salaries only, at this season's limit, marked projected (injured reserve counts in full; new
-//   rookies, new contracts and penalties aren't in it: see NEXT_SEASON_LEAVES_OUT). Later seasons: commitments only, so room is null.
+//   This season is MFL's cap room: the full answer. Next season is the effective cap room, marked projected: this season's limit less signed salaries (injured
+//   reserve in full) less the penalties the league already has on record for that season. It also gives the parts:
+//     beforePenalties  the limit less signed salaries        penalties  what is already charged to that season, or null when nobody here can know
+//     atMost           true while a penalty may still be missing, so the room can only be lower        New rookies and new contracts are never in it.
+//   Later seasons: commitments only, so room is null.
 import {commitments} from './cap_adjustments.js';
 import {todayOr} from './today.js';
 import {capAt} from './trade_season.js';
-export const NEXT_SEASON_LEAVES_OUT='Rookies, new contracts and cut penalties aren’t included.';
+import {chargesFor,chargesSettled} from './league_answers.js';
+import {moneyExact} from '../format/index.js';
+export const NEXT_SEASON_LEAVES_OUT='Rookies and new contracts aren’t included.';
+/** "at most $161,684", "$161,684" or "$2,000 over", for next season's room; null when it can't be worked out. */
+export const nextRoomText=cap=>!cap||cap.missing.length||!Number.isFinite(cap.room)?null:cap.room<0?moneyExact(-cap.room)+' over':(cap.atMost?'at most ':'')+moneyExact(cap.room);
+/** What next season's room does and doesn't hold, in one or two sentences: the same words on every page. `cap` is capRoom()'s answer for next season. */
+export function nextRoomNote(cap){
+ if(!cap?.projected||cap.missing.length)return NEXT_SEASON_LEAVES_OUT;
+ const {penalties:p,season,atMost}=cap,known=p===null?'':p<0?'Includes '+moneyExact(-p)+' in known '+season+' credits. ':p?'After '+moneyExact(p)+' in known '+season+' penalties. ':atMost?'':'No '+season+' penalties so far. ';
+ return known+(p===null?season+' penalties aren’t known here, so this is the most it can be. ':atMost?'Some penalties aren’t priced yet, so this is the most it can be. ':'')+NEXT_SEASON_LEAVES_OUT;
+}
 const num=v=>Number.isFinite(v)?v:null;
 const STATUS={ROSTER:'active',INJURED_RESERVE:'ir',TAXI_SQUAD:'taxi'};
 // Whether a limit binds on a day is answered in one place, trade_season.js. Here only the day is known, so it is judged as the day ends. While the Free Agent
@@ -37,7 +50,8 @@ export function capRoom({snapshot,franchiseId,season=snapshot?.season,day}){
   return y.missing?null:y.salary;
  };
  const limit=num(sum?.capSetting),active=part('active'),ir=part('ir'),missing=[],projected=ahead>0;
- const out=(adjustments,used)=>({season,limit,active,ir,adjustments,used,room:missing.length||limit===null||used===null?null:limit-used,ceilingApplies:snapshot?ceilingApplies(snapshot,season,day):null,projected,missing});
+ const charges=projected&&ahead===1?chargesFor(franchiseId,season):null,penalties=num(charges?.total);
+ const out=(adjustments,used)=>({season,limit,active,ir,adjustments,used,...(projected?{penalties,atMost:!chargesSettled(charges),beforePenalties:missing.length||limit===null||used===null?null:limit-used}:{}),room:missing.length||limit===null||used===null?null:penalties===null?limit-used:limit-used-penalties,ceilingApplies:snapshot?ceilingApplies(snapshot,season,day):null,projected,missing});
  if(limit===null)missing.push('the cap limit');
  if(blank&&ahead)missing.push('a contract MFL hasn’t filled in');
  else if(!blank&&(active===null||ir===null))missing.push('salaries');

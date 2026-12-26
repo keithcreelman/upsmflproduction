@@ -39,8 +39,8 @@ export function Lineup({model,mine,theirs=null,edit=null,pos='All',size='wide',o
  const side=(k,own)=>{const get=r=>r[k],name=[col(k,solo?'Player':fname(own?mine.id:theirs.id),r=>who(get(r),r,own),left),wide?col(k+'g','Game',r=>get(r)?GameLine(get(r)):null,left):null].filter(Boolean);
   const nums=[before?null:col(k+'p','Points',r=>get(r)?Points(get(r)):null),rest?col(k+'l','Projected remaining',r=>get(r)?Left(get(r)):null):null,final?null:col(k+'f',before?'Projection':'Projected finish',r=>get(r)?Finish(get(r)):null)].filter(Boolean);
   return own?[...name,...nums]:[...nums.reverse(),...name];};
- const form=solo&&!final?[col('avg','Average',r=>r.a?Num(r.a.who?.ppg):null),col('last','Last 4',r=>r.a?Num(r.a.who?.lastFour):null),...(wide?[col('rank','Position rank',r=>r.a?r.a.who?.pointsRank?r.a.pos+' '+r.a.who.pointsRank.rank:none('Not ranked'):null),
-  col('allows','Opponent allows',r=>{const x=allowsOf(r.a,allowed);return r.a?x?h('span',{title:one(x.perGame)+' a game to '+r.a.pos},ordinal(x.rank)):none('Not available'):null;})]:[])]:[];
+ const form=solo&&!final?[col('avg','PPG',r=>r.a?Num(r.a.who?.ppg):null),col('last','Last 4',r=>r.a?Num(r.a.who?.lastFour):null),...(wide?[col('rank','Position rank',r=>r.a?r.a.who?.pointsRank?r.a.pos+' '+r.a.who.pointsRank.rank:none('Not ranked'):null),
+  col('allows','Opponent allows',r=>{const x=allowsOf(r.a,allowed);return r.a?x?h('span',{title:one(x.perGame)+' per game to '+r.a.pos},ordinal(x.rank)):none('Not available'):null;})]:[])]:[];
  const change=onPick?[col('change',h('span',{class:'sr-only'},'Change'),r=>PickCell(r,edit,onPick))]:[];
  const columns=[col('slot','Spot',null,left),...side('a',true),...form,...change,...(theirs?side('b',false):[])],lead=columns.findIndex(c=>!c.left);
  const caption='Week '+model.week+' starters'+(theirs?', '+fname(mine.id)+' and '+fname(theirs.id):''),part=c=>c.key.length===2&&'ab'.includes(c.key[0])?[c.key[0],c.key[1]]:[null,null];

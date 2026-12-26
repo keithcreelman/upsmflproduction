@@ -45,7 +45,7 @@ test('Player stats: the approved columns are there without a button, ranks and c
  assert.match(await main.innerText(),/158 running backs with an MFL score · 109 meet the minimum of 7 MFL score weeks/);assert.match(await main.innerText(),/Rows 1–25 of 109 shown[\s\S]*49 below the 7-week minimum hidden/);
  assert.deepEqual([await cell('Jahmyr Gibbs','pointsRank'),await cell('Jahmyr Gibbs','points'),await cell('Jahmyr Gibbs','ppg'),await cell('Jahmyr Gibbs','u:car'),await cell('Jahmyr Gibbs','u:tgt'),await cell('Jahmyr Gibbs','u:yds')],['1','375.5','31.3','21.7','5.7','1,879']);
  assert.equal(await row('Bijan Robinson').evaluate(n=>n.classList.contains('mine')),true);assert.equal(await row('Jahmyr Gibbs').evaluate(n=>n.classList.contains('mine')),false);
- assert.match(await head(),/Snap %\s+Source review/);assert.equal((await cell('Jahmyr Gibbs','x:snap')).trim().startsWith('—'),true,'no snap figure');
+ assert.doesNotMatch(await head(),/Snap %|xFP/,'a column with no figures isn’t there until it is asked for');
  // names and ranks stay while the rest slides
  const at=n=>row('Jahmyr Gibbs').locator('[data-column="'+n+'"]').evaluate(x=>Math.round(x.getBoundingClientRect().left)),was=[await at('name'),await at('pointsRank')];await page.locator('.dt-scroll').first().evaluate(n=>{n.scrollLeft=400;});assert.deepEqual([await at('name'),await at('pointsRank')],was);await page.locator('.dt-scroll').first().evaluate(n=>{n.scrollLeft=0;});
  // hiding rows never changes a rank
@@ -125,7 +125,7 @@ assert.equal(await page.getByRole('button',{name:/^Role change/}).isDisabled(),t
 }));
 test('Records, Methods and Stat corrections: credit goes to that season’s team, no owner is named, and one record of changed scores',{skip:!tools},()=>site(async open=>{
  let v=await open('Records',{width:1280});assert.match(await v.row('Tyreek Hill').innerText(),/65\.5[\s\S]*2020 · Wk 12[\s\S]*Started[\s\S]*An owner no longer in UPS/);assert.doesNotMatch(await v.row('Tyreek Hill').innerText(),/No NFL team/);
- assert.match(await v.main.innerText(),/While rostered[\s\S]*While started/i);assert.match(await v.main.innerText(),/not all-time records/);assert.match(await v.main.innerText(),/Name not shown in this build/);
+ assert.match(await v.main.innerText(),/While rostered[\s\S]*While started/i);assert.match(await v.main.innerText(),/not all-time records/);assert.match(await v.main.innerText(),/Name not shown/);
  await v.page.selectOption('#stats-record-record','careers');assert.match(await v.main.innerText(),/3,976\.6\s+Aaron Rodgers[\s\S]*nothing here is adjusted for that/);await v.page.selectOption('#stats-record-record','both');await v.page.selectOption('#stats-record-seasons','season');assert.match(await v.main.innerText(),/Each team’s best week from a player/);assert.match(await v.page.getByRole('region',{name:/Highest totals/}).innerText(),/385\.4\s+Joe Burrow[\s\S]*?2026\s+13\s+385\.4 14 weeks\s+385\.4 13 starts/);await v.page.selectOption('#stats-record-seasons','since');await v.page.selectOption('#stats-record-pos','PK');assert.doesNotMatch(await v.main.innerText(),/Tyreek Hill/);await v.done();
  v=await open('Methods');for(const words of [/Coverage by position/,/Withheld because they come from snaps/,/Game counts/,/Sources and update times/,/Score change types/])assert.match(await v.main.innerText(),words);await v.page.getByRole('link',{name:/^Stat corrections/}).first().click();await v.page.locator('.st-changes').waitFor();
  assert.match(await v.main.innerText(),/24 changes found since the Dec 15 read: 17 MFL score updated and 7 MFL score added[\s\S]*4 touched a UPS starter \(3 franchises\) · 0 matchup results changed/);
@@ -242,7 +242,7 @@ test('Statistics on a phone: the position chosen stays in sight',{skip:!tools},(
  assert.equal(await page.evaluate(()=>{const n=document.querySelector('[aria-label="Position"]'),b=n.querySelector('[aria-pressed="true"]').getBoundingClientRect(),r=n.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1;}),true);await done();
 }));
 test('Statistics without the saved copy: the rest still works and each missing part says so',{skip:!tools},()=>site(async open=>{
- for(const section of ['Points against','Schedule','Pace','Draft prices']){const v=await open(section);assert.match(await v.main.innerText(),/in this copy/);await v.done();}
+ for(const section of ['Points against','Schedule','Pace','Draft prices']){const v=await open(section);assert.match(await v.main.innerText(),/aren’t available here/);await v.done();}
  const v=await open('Player stats');await v.page.locator('#stats-period').click();assert.equal(await v.page.locator('#stats-season').count(),0);await v.page.keyboard.press('Escape');assert.ok(await v.page.locator('.st-ledger tbody tr').count()>0);await v.page.locator('.st-right > summary').click();const [file]=await Promise.all([v.page.waitForEvent('download'),v.page.click('#stats-export')]);assert.ok(file.suggestedFilename());await v.press('Position','WR');assert.equal(await v.page.locator('.st-research tbody [data-column^="u:"]').filter({hasText:/\d/}).count(),0,'no football figures without the saved copy');await v.done();
  const t=await open('Trends');assert.equal(await t.page.getByRole('button',{name:'Opportunity',exact:true}).isDisabled(),true);await t.done();
 },null));

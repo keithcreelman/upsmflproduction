@@ -4,7 +4,7 @@ import { h } from '../../lib/dom.js';
 import { dayLabel, RULES } from '../../data/cap_team.js';
 import { decisionGuide, GUIDE_STATES, BASIS_WORDS } from '../../data/decision_guide.js';
 import { tagChoices } from '../../data/tag_choice.js';
-import { NEXT_SEASON_LEAVES_OUT } from '../../data/cap_room.js';
+import { nextRoomNote } from '../../data/cap_room.js';
 import { rosterLimit, ofLimit } from '../../data/roster_limit.js';
 import { atMost, plural } from '../../format/index.js';
 import { store } from '../../core/store.js';
@@ -31,7 +31,7 @@ export function Guide(d) {
       [r.day ? h('span', { class: 'gd-block' }, `${dayLabel(r.day)}${r.time ? `, ${clock(r.time)}` : ''}`) : h('span', { class: 'gd-block muted' }, 'Date not set'), Tag(BASIS_WORDS[r.basis] ?? BASIS_WORDS.unset)],
       [h('strong', null, r.title), h('small', { class: 'gd-block' }, r.detail), r.waits ? h('small', { class: 'gd-block' }, `Waits for: ${r.waits}`) : null, r.note ? h('small', { class: 'gd-block' }, r.note) : null], left(r), r.go ? Go(GO[r.go][0], GO[r.go][1]) : null]), { stack: true, cls: 'fo-top' }),
     h('p', { class: 'muted' }, 'Automatic is something the league does; it needs nothing from you. Blocked means its date isn’t set. Overdue means something required wasn’t done. An official date is on the league calendar; a calculated one comes from the league’s date rules and never opens anything by itself.')),
-  h('div', null, H(`Where you stand for ${next}`), facts([[`${next} salaries`, money(y.salary), `${plural(y.players, 'player')} on the cap, ${team.rows.filter((r) => r.status === 'taxi' && r.years.length > 1).length} on taxi`], ['Room so far', y.room === null ? money(null) : y.room < 0 ? money(y.room) : atMost(y.room), y.room !== null && y.room < 0 ? 'Over. You have until the auction to get under.' : NEXT_SEASON_LEAVES_OUT],
+  h('div', null, H(`Where you stand for ${next}`), facts([[`${next} salaries`, money(y.salary), `${plural(y.players, 'player')} on the cap, ${team.rows.filter((r) => r.status === 'taxi' && r.years.length > 1).length} on taxi`], ['Effective cap room', y.room === null ? money(null) : y.room < 0 || !y.atMost ? money(y.room) : atMost(y.room), y.room !== null && y.room < 0 ? 'Over. You have until the auction to get under.' : nextRoomNote(y)],
     [`Ending with ${team.season}`, plural(ending, 'contract')], ['Loaded contracts', `${team.loaded.count} of ${team.loaded.limit}`, team.loaded.unknown ? `${team.loaded.unknown} more can’t be told.` : `Counting contracts that run into ${next}.`], ['Active roster', active, `The minimum is ${RULES.rosterMin}.`], ['Cap floor', money(RULES.floor), 'Reach it during the auction or by the contract deadline.'],
     ['Required now', needed.length ? needed.join(' ') : 'Nothing', needed.length ? null : 'Tags, extensions, restructures and options are all optional.'], ['Your plans', plans.length === 1 ? planName(d, plans[0]) : plural(plans.length, 'plan'), [d.book.kept ? 'Kept in this browser. ' : 'Not kept after this visit. ', Go('Compare', planHref('compare'))]],
     ['Starting spots', `${lineup.filled} of 18`, [`Filled by players signed for ${next}. `, Go(`Roster for ${next}`, planHref('plan'))]]]))), ChargesAhead(team), Deadlines(team)];

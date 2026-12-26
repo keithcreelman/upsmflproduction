@@ -36,7 +36,7 @@ export const shapeKind=(c,r)=>loadedKind({contractStatus:r.status,term:r.schedul
 /** charges: {total, complete} already on the planned season's cap, or null when nobody knows. */
 export function evaluatePlan(team,moves,{charges=null}={}){
  const {ahead,season:target}=team.off,players=new Map(team.rows.map(r=>[r.id,{id:r.id,status:r.status,years:r.years}])),kinds=new Map(team.rows.filter(r=>r.contract&&r.nextYears.length).map(r=>[r.id,loadedKind(r.contract)]));
- const span=ahead+3,sums=()=>commitments([...players.values()],team.season,[],span).slice(ahead),first=sums(),base=team.plan[ahead]?.room??null,known=Number.isFinite(charges?.total)?charges.total:null;
+ const span=ahead+3,sums=()=>commitments([...players.values()],team.season,[],span).slice(ahead),first=sums(),at=team.plan[ahead],base=(at?.projected?at.beforePenalties:at?.room)??null,known=Number.isFinite(charges?.total)?charges.total:null;
  const start=base===null||known===null?base:base-known,penalties=Array(3).fill(0),salary=y=>y.missing?null:y.salary;
  const room=now=>[start,salary(first[0]),salary(now[0]),penalties[0]].includes(null)?null:start+salary(first[0])-salary(now[0])-penalties[0];
  const items=moves.map(m=>{

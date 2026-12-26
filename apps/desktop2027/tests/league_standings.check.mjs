@@ -43,7 +43,7 @@ test('every standings view and franchise view draws, with nothing missing shown 
  for(const mode of WEEKLY_MODES)assert.doesNotMatch(draw(()=>Weekly(S,rows,'0008',mode)),/undefined|NaN|\[object/,mode);
  for(const r of rows)for(const view of PROFILE_VIEWS)assert.doesNotMatch(draw(()=>FranchiseProfile(S,r.franchiseId,view,()=>{},{me:'0008',forecasts:PAST_SEASONS.forecasts})),/undefined|NaN|\[object/,r.franchiseId+' '+view);
  assert.match(draw(()=>Trends({...S,throughWeek:1},rows,'0008')),/once two weeks are final/);
- const bare=draw(()=>FranchiseProfile(S,'0008','Overview',()=>{},{me:'0008',forecasts:null}));assert.match(bare,/No saved forecasts in this copy/);
+ const bare=draw(()=>FranchiseProfile(S,'0008','Overview',()=>{},{me:'0008',forecasts:null}));assert.match(bare,/No saved forecasts/);
  assert.equal(profileView('weekly-scores'),'Performance');assert.equal(profileView('performance'),'Performance');assert.equal(profileView(undefined),'Overview');
 });
 test('the picks a Hawktuah Bowl team plays for follow the bracket: the byes can’t fall below the 3rd-place game',()=>{

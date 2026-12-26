@@ -1,6 +1,8 @@
 // Players › Browse: what each list keeps, how ties read, contracts that disagree with themselves, the acquisition words, and files in and out. Made-up players only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
 import * as m from '../src/data/browse_model.js';
 import {reviewReason} from '../src/data/contract_review.js';
 import {csvText,parseCsv,csvCell} from '../src/data/table_file.js';
@@ -36,14 +38,21 @@ test('a contract is under review only when the league’s own rule says its word
  // Real records: the rule names 14/14/24 marked front-loaded as right, and a raise from 20 to 33 is front-loaded although the next year is higher.
  const c=(playerId,contractStatus,years,o={})=>({playerId,franchiseId:'0010',contractStatus,salarySchedule:[...years,null,null].slice(0,3),term:years.length,explicitSchedule:true,...o});
  const row=(player,kind,was,now,o={})=>({player,team:'0010',kind,void:false,was:was&&{type:null,years:was},now:{type:'Vet-Ext2',years:now},...o});
- assert.equal(reviewReason(c('15972','Vet-Ext2-FL',[14000,24000],{term:3})),null,'restructured before this season’s log: nothing to judge it by');
+ assert.equal(reviewReason(c('15972','Vet-Ext2-FL',[14000,24000],{term:3})),null,'raised by its 2025 restructure, ruled front-loaded');
  assert.equal(reviewReason(c('15751','Vet-Ext1-FL',[33000,62000])),null,'raised by its restructure');assert.match(reviewReason(c('15751','Vet-Ext1-BL',[33000,62000])),/raised this year’s salary, which makes it front-loaded/);
- assert.match(reviewReason(c('16185','Vet-Ext2-FL',[1000,55000],{term:3})),/are not front-loaded/,'sent to the contract review');assert.equal(reviewReason(c('16185','Vet-Ext2-BL',[1000,55000],{term:3})),null,'and gone once the record changes');
+ // Restructured on 2025-08-31 from $10,000 to $14,000, $1,000, $55,000: raised, so front-loaded, whatever the years that are left look like. Judged by the rule, not by his name.
+ assert.equal(reviewReason(c('16185','Vet-Ext2-FL',[1000,55000],{term:3})),null);assert.equal(reviewReason(c('16185','Vet-Ext2-FL',[1000,55000],{term:3,franchiseId:'0004'})),null,'a trade doesn’t change the move');
+ assert.match(reviewReason(c('16185','Vet-Ext2-BL',[1000,55000],{term:3})),/raised his 2025 salary, which makes it front-loaded/);
+ assert.equal(reviewReason(c('99999','Vet-Ext2-FL',[1000,55000],{term:3})),null,'the same shape with no move on record is never judged');
  const lowered=[row('1','restructure',[20000,20000],[10000,30000])];assert.equal(reviewReason(c('1','Vet-Ext2-BL',[10000,30000]),lowered),null);assert.match(reviewReason(c('1','Vet-Ext2',[10000,30000]),lowered),/lowered/);
  assert.match(reviewReason(c('1','Vet-Ext2-BL',[10000,31000]),lowered),/The league’s contract log has \$10,000, \$30,000 .* MFL’s record has \$10,000, \$31,000/,'MFL and the league’s own history disagree');assert.equal(reviewReason(c('1','Vet-MYM-BL',[10000,31000]),lowered),null,'he has a different deal now');assert.equal(reviewReason({...c('1','Vet-Ext2',[10000,30000]),franchiseId:'0002'},lowered),null,'traded since');assert.equal(reviewReason(c('1','Vet-Ext2-FL',[10000,30000]),[{...lowered[0],void:true}]),null,'an entry that was taken back');
  assert.equal(reviewReason(c('1','Vet-Ext2',[20000,20000]),[row('1','restructure',[9000,31000],[20000,20000])]),null,'level years are never loaded');
  const deal=[row('2','myac',null,[30000,10000])];assert.equal(reviewReason(c('2','Vet-FAA-FL',[30000,10000]),deal),null);assert.match(reviewReason(c('2','Vet-FAA-BL',[30000,10000]),deal),/its years make it front-loaded/);
  assert.equal(reviewReason(null),null);assert.equal(reviewReason(c('16185','Vet-Ext2-FL',[1000,55000],{term:3,explicitSchedule:false})),null);
+});
+test('no contract the league has now is flagged: every one with a documented move carries the word its move gives it',()=>{
+ const rows=readPinnedProjection(fileURLToPath(new URL('..',import.meta.url))).contracts.rows,loaded=rows.filter(r=>/-(FL|BL)$/.test(r.contractStatus));
+ assert.ok(rows.length>450&&loaded.length>30);assert.deepEqual(rows.filter(r=>reviewReason(r)).map(r=>r.playerId+': '+reviewReason(r)),[]);
 });
 test('a list leaves out a free agent no NFL team has, until he is searched for, asked for or watched',()=>{
  const gone=player('1',{team:null,noTeam:true}),f=o=>({...m.NO_FILTERS,...o});assert.equal(m.withoutTeam(gone,f()),true);

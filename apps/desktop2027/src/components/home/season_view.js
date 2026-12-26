@@ -138,7 +138,7 @@ export function SeasonOver(snapshot,facts,id){
 export function DraftDay(snapshot,facts,id,phase){
  const picks=snapshot.draft?.inventory?.filter(p=>p.year===phase.row.season&&p.holderFranchiseId===id).sort((a,b)=>a.round-b.round)??null;
  return Spot('Rookie Draft · today',link('Open the Draft Room','rookie-draft'),h('div',{class:'hnow'},h('p',null,h('b',null,'No pick clock and no auto-pick in UPS.'),' The commissioner enters each pick as it is made.'),h('p',null,NOT_HERE('The live draft board and who is on the clock don’t reach this site yet.'))),
-  h('h3',{class:'hlabel'},(facts.mine?'My':'This team’s')+' picks in '+phase.row.season),picks===null?h('p',null,'The pick list isn’t available.'):picks.length?h('ul',{class:'hpicks'},picks.map(p=>h('li',null,h('b',null,'Round '+p.round),h('span',{class:'muted'},p.originalFranchiseId===id?'own pick':'from '+fname(p.originalFranchiseId))))):h('p',null,'None in this copy.'));
+  h('h3',{class:'hlabel'},(facts.mine?'My':'This team’s')+' picks in '+phase.row.season),picks===null?h('p',null,'The pick list isn’t available.'):picks.length?h('ul',{class:'hpicks'},picks.map(p=>h('li',null,h('b',null,'Round '+p.round),h('span',{class:'muted'},p.originalFranchiseId===id?'own pick':'from '+fname(p.originalFranchiseId))))):h('p',null,'None on record.'));
 }
 /** An auction that is on (boards 10 and 11): the rules of the window now, and a plain statement of what this site can't see. */
 export function AuctionNow(snapshot,facts,id,phase){
@@ -165,7 +165,7 @@ export function OffseasonList(snapshot,facts,id,phase){
   [faa,['Free Agent Auction','Required',when(faa),'Two nominations a day until the roster can fill a legal lineup.',['Auctions','auctions'],left(faa)]],
   [contract,['Contract deadline','Required',when(contract),'The active roster limit drops from '+AUCTION_LIMIT+' to '+SEASON_LIMIT+'. Multi-year deals for auction wins close.',['Contract Actions','front-office/contract-actions'],left(contract)]]];
  const shown=all.filter(([r])=>r).sort((a,b)=>a[0].start<b[0].start?-1:1).map(([,x])=>x),unset=all.filter(([r])=>!r).map(([,x])=>x[0]);
- return Spot((facts.mine?'My offseason':'Offseason')+' checklist',link('Calendar','calendar'),phase.unrecorded?h('p',{class:'muted'},'The '+snapshot.season+' final isn’t recorded in this copy, so no champion is shown.'):null,
+ return Spot((facts.mine?'My offseason':'Offseason')+' checklist',link('Calendar','calendar'),phase.unrecorded?h('p',{class:'muted'},'The '+snapshot.season+' final isn’t on record yet, so no champion is shown.'):null,
   shown.length?h('ol',{class:'hsteps'},shown.map(step)):h('p',null,'No league date is set yet.'),h('p',{class:'muted cap'},'Dates from the league calendar as of '+(snapshot.calendar?snapshotDateLabel(snapshot.calendar.snapshotDate):'not available')+(unset.length?'. No date set yet: '+unset.join(', '):'')+'.'));
 }
 /** This copy can't say what time of year it is, or which week: it says so and guesses nothing. */

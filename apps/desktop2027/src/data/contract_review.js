@@ -5,8 +5,16 @@
 import {CONTRACT_LOG} from './contract_log_2026.js';
 import {unpackRow,nowDiffers} from './contract_log.js';
 
-/** Contracts the league sent to its contract review, exactly as MFL recorded them. The flag goes as soon as the record is different. */
-const SENT=Object.freeze([{player:'16185',type:'Vet-Ext2-FL',term:3,years:[1000,55000],why:'MFL records a front-loaded extension, but its years ($14,000, $1,000, $55,000) are not front-loaded.'}]);
+/**
+ * Moves made before the season's log begins (mid-May 2026), each one documented when it was made and checked since. Same shape as a log entry, and judged by the same rule.
+ * A newer entry in the log always comes first. A move belongs here only with its evidence written beside it, never to make a flag come or go.
+ *   16185  2025-08-31: extended two years and restructured to $14,000, $1,000, $55,000 in the owner's own request that day; he counted $10,000 before, so the restructure raised him.
+ *          Marked correct in the commissioner's review of 2026-04-16 (docs/ups_v2/V2_GOVERNED/rules/claude_canonical_rules.md, review log).
+ *   15972  2025: $4,000, $24,000, $24,000 restructured to $14,000, $14,000, $24,000, ruled front-loaded (docs/league_context_v1.md, the suffix ruling of 2026-07-23).
+ */
+const EARLIER=Object.freeze([
+ {player:'16185',season:2025,kind:'restructure',was:{years:[10000]},now:{type:'Vet-Ext2-FL',years:[14000,1000,55000]}},
+ {player:'15972',season:2025,kind:'restructure',was:{years:[4000,24000,24000]},now:{type:'Vet-Ext2-FL',years:[14000,14000,24000]}}]);
 const money=v=>'$'+v.toLocaleString('en-US');
 const loadOf=type=>/-(FL|BL)$/i.exec(type??'')?.[1].toUpperCase()??null,WORD={FL:'front-loaded',BL:'back-loaded',null:'neither front-loaded nor back-loaded'};
 const leftOf=c=>(c?.salarySchedule??[]).filter(v=>v!==null),same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),mean=y=>y.reduce((a,b)=>a+b,0)/y.length;
@@ -23,10 +31,13 @@ let kept=null;const log=()=>kept??=CONTRACT_LOG.rows.map(unpackRow);
 /** Why this contract is under review, in one sentence, or null. rows: the season's contract log, newest first. */
 export function reviewReason(c,rows=log()){
  if(!c||c.explicitSchedule===false)return null;const years=leftOf(c);
- const sent=SENT.find(s=>s.player===c.playerId&&s.type===c.contractStatus&&s.term===c.term&&same(s.years,years));if(sent)return sent.why;
- const row=rows.find(r=>r.player===c.playerId&&!r.void);if(!row||row.team!==c.franchiseId)return null;
+ const row=rows.find(r=>r.player===c.playerId&&!r.void);
+ if(!row){const past=EARLIER.find(r=>r.player===c.playerId&&same(r.now.years.slice(-years.length),years));return past?wrongWord(past,c):null;}   // a trade doesn't change what the move was
+ if(row.team!==c.franchiseId)return null;
  if(nowDiffers(row,rows,{...c,remainingYears:years.length})==='different')return 'The league’s contract log has '+row.now.years.map(money).join(', ')+' a year for this deal; MFL’s record has '+years.map(money).join(', ')+'.';
- if(!same(row.now.years,years))return null;
+ return same(row.now.years,years)?wrongWord(row,c):null;
+}
+function wrongWord(row,c){
  const want=expectedLoad(row),said=loadOf(c.contractStatus);if(want===undefined||want===said)return null;
- return 'MFL’s record reads '+WORD[said]+', but '+(row.kind==='restructure'?'the restructure '+(want==='FL'?'raised':want==='BL'?'lowered':'did not change')+' this year’s salary, which makes it ':'its years make it ')+WORD[want]+'.';
+ return 'MFL’s record reads '+WORD[said]+', but '+(row.kind==='restructure'?'the restructure '+(want==='FL'?'raised':want==='BL'?'lowered':'did not change')+' '+(row.season?'his '+row.season:'this year’s')+' salary, which makes it ':'its years make it ')+WORD[want]+'.';
 }

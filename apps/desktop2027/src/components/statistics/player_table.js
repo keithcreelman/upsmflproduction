@@ -109,7 +109,7 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
   return [{key:'compare',label:h('span',{class:'sr-only'},'Compare'),hold:true,band:'',render:pick},...held,{key:'name',label:'Player',band:'',id0:true,sortable:true,csvColumns:[['Player',r=>playerName(r.p)],['Pos',r=>positionText(r.p)],['NFL team',r=>r.p.team??(r.p.noTeam?'No NFL team':null)]],render:nameCell},
    {key:'team',label:past?'UPS now':'UPS team',band:rest[0]?.band??'',sortable:true,csv:r=>r.p.franchiseId?franchiseById(r.p.franchiseId).name:r.p.known===false?null:'Free agent',render:r=>r.p.known===false?none('–'):r.p.franchiseId?TeamMark(r.p):none('none')},...rest];
  }
- const visible=()=>allColumns().filter(c=>!cfg.hidden.has(c.key));
+ const visible=()=>allColumns().filter(c=>!cfg.hidden.has(c.key)&&(!c.waits||cfg.groups.includes('waiting')||cfg.groups.includes('xfp')));
  const sortLabel=key=>{const c=allColumns().find(x=>x.key===key);return c?(c.key.startsWith('pct:')?c.label+' percentile':c.label):null;};
  // ---- the table
  const out=h('div',{class:'fo-results'}),count_=h('p',{role:'status',class:'st-foot',tabindex:'-1'}),more=h('div',{class:'player-more'}),legend=h('div'),marks=h('div',{class:'st-foot'});
@@ -176,7 +176,7 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
      ...(box?[...families.map(g=>item('box:'+g,plain(g),'Every figure, each with its rank at the position')),segment('Show those as',[['total','Totals'],['game','Per NFL game']],filters.each,v=>{filters.each=v;redraw('stats-columns');})]:[])]:[]),
    ...(pos==='all'?[h('p',{class:'muted cap'},'Pick a position to see its football stats: targets, carries, tackles and more.')]:
     [h('p',{class:'st-menu-g'},'Held or not stored'),...(isDefense(pos)?[off('Pressures, missed tackles',WAITING.pressure.why,'held'),off('Safeties, blocked kicks',WAITING.safety.why,'stored'),off('Defensive snap share',WAITING.snap.why,'review')]:isKicking(pos)?[]:[off('Snap share',WAITING.snap.why,'review')]),off('Expected points (xFP)',WAITING.xfp.why,'na'),
-     isKicking(pos)?null:item(isDefense(pos)?'waiting':'xfp','Keep their places in the table','Empty until they are cleared','na')]),
+     isKicking(pos)?null:item(isDefense(pos)?'waiting':'xfp','Show them as empty columns','Until their figures are available','na')]),
    h('details',{class:'st-singles',open:opened},h('summary',null,'Single columns'),h('div',{class:'st-checks',role:'group','aria-label':'Columns to show'},singles.map(c=>h('label',{class:'fo-display-option'},h('input',{type:'checkbox','data-one':c.key,checked:!cfg.hidden.has(c.key),on:{change:e=>{if(e.target.checked)cfg.hidden.delete(c.key);else cfg.hidden.add(c.key);changed('[data-one="'+CSS.escape(c.key)+'"]');}}}),c.label+(c.sub&&typeof c.sub==='string'?' ('+c.sub+')':''))))),
    h('p',{class:'st-menu-g'},'Order'),h('p',{class:'muted cap'},'Select a column heading to sort by it. Equal values then follow a second column.'),
    choice('stats-then','Then by',[['','Name'],...visible().filter(c=>c.sortable&&c.key!==cfg.sort.key&&c.key!=='name').map(c=>[c.key,sortLabel(c.key)])],cfg.sort.then?.key??'',v=>{cfg.sort={key:cfg.sort.key,dir:cfg.sort.dir,...(v?{then:{key:v,dir:/Rank$/.test(v)||v==='team'?'asc':'desc'}}:{})};changed('#stats-then');}),

@@ -46,7 +46,7 @@ export function VerifiedInjuries(snapshot,viewingId){
  function Listed(r){
   const c=r.change,was=v.scope==='changed'&&c?c.was===null?'Newly listed':r.status===null?'Was '+c.was:c.was===r.status?'Was '+(c.wasDetail??'no injury given'):'Was '+c.was:null;
   if(r.status===null)return two('No longer listed',was,' · not proof he is healthy');
-  return was?two(Designation(r.status),was):r.status==='Questionable'?two(Designation(r.status),'Injury update · not counted'):Designation(r.status);
+  return was?two(Designation(r.status),was):r.status==='Questionable'?two(Designation(r.status),'Check before kickoff'):Designation(r.status);
  }
  function Returns(r){
   const {kind,date,passed}=r.returns;if(r.status===null)return dash('Not listed');if(kind==='none')return h('span',{class:'muted'},'Not available');
@@ -77,6 +77,6 @@ export function VerifiedInjuries(snapshot,viewingId){
  root.append(scopes,h('div',{class:'pl-injury-bar'},position.node,h('div',{class:'pl-bar-end'},statusMenu.node,sortMenu.node)),line,result,
   h('p',{class:'pl-keys pl-return-key cap'},h('strong',null,'Expected return'),RETURN_KINDS.map(([,label,words])=>h('span',null,h('strong',null,label),' '+words)),h('span',{class:'pl-example'},'Example: ',h('strong',null,'Dec 14 · Date passed · status unchanged'),', still Out')),
   h('div',{class:'pl-foot'},count),more,
-  h('div',{class:'pl-callout'},'A passed return date never means a player is healthy: the designation stays until the report changes. MFL can keep a game designation after the game it was for, so check it against the NFL’s game status (',h('span',{class:'pl-unknown'},'Not verified'),' where this copy has no current NFL report for him). Injury updates never count toward Alerts. Injured players stay in every list and ranking. Retired players show Retired, a separate status, never an expected return',list.retired?' ('+list.retired+' on MFL’s list, not shown here).':'.'));
+  h('div',{class:'pl-callout'},'A passed return date never means a player is healthy: the designation stays until the report changes. MFL can keep a game designation after the game it was for, so check it against the NFL’s game status (',h('span',{class:'pl-unknown'},'Not verified'),' where there is no current NFL report for him). Injury updates never count toward Alerts. Injured players stay in every list and ranking. Retired players show Retired, a separate status, never an expected return',list.retired?' ('+list.retired+' on MFL’s list, not shown here).':'.'));
  return root;
 }

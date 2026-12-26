@@ -27,7 +27,7 @@ export async function signOutOf(live) {
 
 export function openSignIn({ live, opener }) {
   const s = live.session.current();
-  if (!live.connected) return openDialog({ title: 'Sign in with MFL', returnFocus: opener, body: h('p', null, 'This copy isn’t connected to the league, so there is nothing to sign in to.'), actions: [{ label: 'Close', reason: 'cancel' }] });
+  if (!live.connected) return openDialog({ title: 'Sign in with MFL', returnFocus: opener, body: h('p', null, 'This page isn’t connected to the league, so there is nothing to sign in to.'), actions: [{ label: 'Close', reason: 'cancel' }] });
   if (s.signedIn) return openDialog({ title: 'Your sign-in', returnFocus: opener, body: [h('p', null, sessionLine(s) + '.'), h('p', { class: 'muted' }, 'Lineups, bids and trades can’t be sent from here yet.')],
     actions: [{ label: 'Sign out', onClick: () => signOutOf(live) }, { label: 'Close', reason: 'cancel' }] });
 

@@ -61,7 +61,7 @@ export const keptWords = (d) => [SavedLine(d.book.kept ? 'Saved in this browser.
 
 /** Beside the plan: who can read it, how to delete it, and what this privacy can't do. */
 export const Privacy = (d) => { const who = whose(), account = savedAccount(); return h('details', { class: 'fo-how fo-private' }, h('summary', null, 'Who can see this plan'),
-  h('p', null, who === null ? 'This copy has no sign-in, so anyone who uses this browser sees it.' : 'On this site, only the person who made it, signed in. No other owner sees it, and neither does the commissioner.'),
+  h('p', null, who === null ? 'Nobody is signed in here, so anyone who uses this browser sees it.' : 'On this site, only the person who made it, signed in. No other owner sees it, and neither does the commissioner.'),
   h('p', null, `To delete it, open the plan and choose Manage, then Delete. ${d.book.kept ? 'Undo brings it back until you close or reload the page. ' : ''}Saved scenarios are separate copies: delete each one under Saved scenarios.`),
   h('p', null, `${account ? 'It’s also kept on the league’s server for your sign-in, where the person who runs the server could reach it. ' : ''}In this browser it isn’t locked with a password, so somebody else using the same browser profile could find it. Clearing this site’s data in the browser deletes it there.`)); };
 

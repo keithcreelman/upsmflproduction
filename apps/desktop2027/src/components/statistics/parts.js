@@ -25,4 +25,4 @@ export function playerIn(snapshot,index){
  const open=(p,opener)=>openPlayerProfile(p.id,opener,{snapshot});
  return r=>{const p=index.byId.get(r.id);return p?PlayerButton({...p,team:r.team??(r.season&&r.season!==index.season?null:p.team),noTeam:r.season&&r.season!==index.season?false:p.noTeam,bye:null,pos:r.pos??p.pos,injury:null},open,{pos:true}):h('span',{class:'player-name'},h('b',null,r.name??'MFL player '+r.id),h('span',{class:'player-sub'},r.pos));};
 }
-export const notHere=what=>[StatePanel({kind:'unavailable',title:what+' aren’t in this copy',body:'They come with the full private build.'})];
+export const notHere=what=>[StatePanel({kind:'unavailable',title:what+' aren’t available here',body:'The data behind them hasn’t been loaded.'})];

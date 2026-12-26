@@ -49,7 +49,8 @@ export function officeTeam(snapshot,franchiseId){
  if(cache.get(snapshot)?.minute!==minute||cache.get(snapshot).said!==said)cache.set(snapshot,{minute,said,teams:new Map()});
  const made=cache.get(snapshot).teams;
  // his weekly statistics settle which NFL team he was on: once they have been read, the count is made again
- const kept=made.get(franchiseId);if(!kept||kept.open.some(id=>playerWeeks(id)))made.set(franchiseId,((team)=>({team,open:team.rows.filter(r=>r.taxi.unsure.length&&!playerWeeks(r.id)).map(r=>r.id)}))(build(snapshot,franchiseId,said)));
+ const kept=made.get(franchiseId),charged=leagueAnswer(franchiseId,'nextSeason');   // next season's room rests on it
+ if(!kept||kept.charged!==charged||kept.open.some(id=>playerWeeks(id)))made.set(franchiseId,((team)=>({team,charged,open:team.rows.filter(r=>r.taxi.unsure.length&&!playerWeeks(r.id)).map(r=>r.id)}))(build(snapshot,franchiseId,said)));
  return made.get(franchiseId).team;
 }
 function build(s,franchiseId,said){

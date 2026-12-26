@@ -7,13 +7,12 @@ import {dayLabel,easternDay} from '../../data/cap_team.js';
 import {timeLabel,plural} from '../../format/index.js';
 import {signed,money,block} from './parts.js';
 import {askLeague} from '../kit/act.js';
-import {leagueAnswer} from '../../data/league_answers.js';
+import {leagueAnswer,chargesFor} from '../../data/league_answers.js';
 export const WORDS={'Cut Penalty':'Cut penalty','Traded Salary':'Traded salary','FA Auction Fine':'Auction fine',Rounding:'Rounding',Other:'Other'};
 export const NTH=['','First','Second','Third','Fourth','Fifth'];
 const day=x=>{if(!x)return null;const at=Date.parse(x);return Number.isNaN(at)?null:dayLabel(x.length===10?x:easternDay(at/1000));};
 const what=x=>[x.playerName??(x.kind==='FA Auction Fine'?(x.nth?(NTH[x.nth]??x.nth+'th')+' missed nomination':'Missed nomination'):x.label||null),day(x.date)&&(x.kind==='Cut Penalty'?'cut ':'')+day(x.date)].filter(Boolean).join(' · ');
-/** This team's own entry in the nextSeason read, for the season being asked about, or null. */
-export const chargesFor=(franchiseId,season)=>{const d=leagueAnswer(franchiseId,'nextSeason');return d?.season===season?d.teams.find(t=>t.id===franchiseId)??null:null;};
+export {chargesFor};
 /** The charges by name, and what still has no amount. */
 export function chargeList(mine,next){
  const open=mine.waiting||!mine.complete,known=Number.isFinite(mine.total),names=mine.unpriced??[],held=mine.held??[];
@@ -24,7 +23,7 @@ export function chargeList(mine,next){
 }
 /** Cap Plan: what is already on next season's cap, and the room that leaves. */
 export function ChargesAhead(team){
- const next=team.season+1,box=h('div',{hidden:true}),room=team.plan[1]?.room??null;
+ const next=team.season+1,box=h('div',{hidden:true}),room=team.plan[1]?.beforePenalties??null;
  const draw=()=>{const mine=chargesFor(team.franchiseId,next);
   if(!mine)return;box.hidden=false;
   box.replaceChildren(block('Already charged to '+next,chargeList(mine,next),room!==null&&Number.isFinite(mine.total)?h('p',null,next+' room after these charges: ',h('strong',null,money(room-mine.total)),mine.complete&&!mine.waiting?'.':' so far.'):null));};

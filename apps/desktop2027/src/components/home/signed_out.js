@@ -53,7 +53,7 @@ export function SignedOutHome(snapshot,{onSignIn,onChoose=null,checking=false,co
   phase.id!=='unknown'&&(phase.row||phase.next)?h('p',null,h('b',null,dayName(phase.row??phase.next)),' · '+whenLabel(phase.row??phase.next)):h('p',null,phase.id==='unknown'?said.line+'.':'No league date is set.'));
  return h('div',{class:'pg home-page is-league is-out'},h('h1',{id:'ups-h1',tabindex:'-1',class:'sr-only'},'Home'),
   h('div',{class:'hcalendar'},h('strong',null,said.title),said.line||next?h('span',{class:'muted'},said.line??'Next: '+next):null,
-   h('span',{class:'hcalendar-next hout-in'},checking?h('span',{class:'muted',role:'status'},'Checking your sign-in…'):[Button({label:'Sign in to see your team',variant:'pri',onClick:e=>onSignIn(e.currentTarget)}),h('span',{class:'muted cap'},connected?'You’ll return to the page you asked for.':'This copy isn’t connected to the league, so nobody can sign in here.')])),
+   h('span',{class:'hcalendar-next hout-in'},checking?h('span',{class:'muted',role:'status'},'Checking your sign-in…'):[Button({label:'Sign in to see your team',variant:'pri',onClick:e=>onSignIn(e.currentTarget)}),h('span',{class:'muted cap'},connected?'You’ll return to the page you asked for.':'This page isn’t connected to the league, so nobody can sign in here.')])),
   h('div',{class:'hsections'},
    h('section',{class:'hsec',id:'home-center','aria-labelledby':'home-center-h'},snapshot.center&&latestIssue(snapshot.center)?FrontIssue(snapshot.center,{signedOut:connected,onSignIn}):[h('h2',{id:'home-center-h'},'UPS Center'),h('p',null,'No issue is available.')]),
    h('div',{class:'h-lead',id:'home-lead'},middle),

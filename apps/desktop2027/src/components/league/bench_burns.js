@@ -18,7 +18,7 @@ export function benchBurns(snapshot,least=BURN){
  return out.sort((a,b)=>b.by-a.by||a.week-b.week||a.franchiseId.localeCompare(b.franchiseId));
 }
 export function BenchBurns(snapshot,me){
- if(!snapshot?.playerScores?.lineups)return h('p',{class:'muted'},'Bench burns aren’t available: this copy has no weekly lineups.');
+ if(!snapshot?.playerScores?.lineups)return h('p',{class:'muted'},'Bench burns aren’t available: weekly lineups are missing.');
  const all=benchBurns(snapshot),by=snapshot.rows.map(r=>{const own=all.filter(b=>b.franchiseId===r.franchiseId);return {franchiseId:r.franchiseId,count:own.length,worst:own[0]??null};}).sort((a,b)=>b.count-a.count||(b.worst?.by??-1)-(a.worst?.by??-1));
  const said=b=>[b.bench.who.name+' '+b.bench.points.toFixed(1),h('small',{class:'muted hs-under'},'on the bench, '+b.starter.who.name+' started for '+b.starter.points.toFixed(1).replace('-','−')+' · '+b.pos)],week={key:'week',label:'Week',num:true,render:b=>String(b.week)},margin={key:'by',label:'By',num:true,render:b=>h('b',null,b.by.toFixed(1))};
  return h('section',null,h('h3',{class:'hs-sec',id:'hs-burns'},'Bench burns ',Mark('calculated'),h('small',null,snapshot.season+' · Weeks 1–'+snapshot.throughWeek+' · a bench player beat a starter at his position by '+BURN+' or more')),

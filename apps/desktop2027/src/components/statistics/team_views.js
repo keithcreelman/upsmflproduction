@@ -30,7 +30,7 @@ export function PointsAgainst({book,index,snapshot,redraw}){
  if(!book)return notHere('Points against');
  view.season??=book.season;if(!againstWeeks(book,view.season,view.kind))view.kind='regular';
  const rows=pointsAgainst(book,view.season,view.kind),all=view.pos==='all',shown=all?FULL_POSITIONS:[view.pos],recent=!all&&view.season===book.season&&view.kind!=='last4'?new Map((pointsAgainst(book,view.season,'last4')??[]).map(r=>[r.team,r.by[view.pos]])):null;
- const cell=pos=>({key:pos,label:all?pos:'A game',num:true,sortable:true,sortValue:r=>r.by[pos].perGame,render:r=>ranked(one(r.by[pos].perGame),r.by[pos].rank)});
+ const cell=pos=>({key:pos,label:all?pos:'Per game',num:true,sortable:true,sortValue:r=>r.by[pos].perGame,render:r=>ranked(one(r.by[pos].perGame),r.by[pos].rank)});
  if(all||view.season!==book.season)view.team=null;
  const pickTeam={...teamColumn,render:r=>h('button',{type:'button',class:'ubtn fo-player',id:'stats-team-'+r.team,'aria-label':r.team+', game by game',on:{click:()=>{view.team=r.team;redraw('stats-games');}}},r.team)};
  const columns=all?[teamColumn,...shown.map(cell),{key:'games',label:'G',num:true,sortable:true}]
@@ -38,8 +38,8 @@ export function PointsAgainst({book,index,snapshot,redraw}){
    ...(recent?.size?[{key:'recent',label:'Last 4 weeks',num:true,sortable:true,sortValue:r=>recent.get(r.team).perGame,render:r=>ranked(one(recent.get(r.team).perGame),recent.get(r.team).rank)}]:[])];
  return [h('div',{class:'st-bar'},positionPick(view.pos,v=>{view.pos=v;redraw();},{all:true})),
   h('div',{class:'fo-controls st-controls'},seasonPick(book,view.season,v=>{view.season=v;redraw('stats-season');}),pick('stats-against-weeks','Weeks',periods(book,view.season),view.kind,v=>{view.kind=v;redraw('stats-against-weeks');})),
-  h('h2',{class:'dr-h'},all?'UPS points given up a game':'UPS points given up a game to '+POSITION_NAMES[view.pos]),
-  Teams({name:all?'against':'against-one',narrow:!all,caption:'UPS points given up a game, '+view.season+', '+weeksOf(book,view.season,view.kind),columns,rows,first:{key:all?'QB':view.pos,dir:'desc'},mineKey:r=>r.team===view.team}),
+  h('h2',{class:'dr-h'},all?'UPS points allowed per game':'UPS points allowed per game to '+POSITION_NAMES[view.pos]),
+  Teams({name:all?'against':'against-one',narrow:!all,caption:'UPS points allowed per game, '+view.season+', '+weeksOf(book,view.season,view.kind),columns,rows,first:{key:all?'QB':view.pos,dir:'desc'},mineKey:r=>r.team===view.team}),
   view.team?Games({book,index,snapshot,redraw}):!all&&view.season===book.season?note('Choose a team to see its games one by one and who scored.'):null,
   note('All UPS points scored against each team by the position, divided by the games it played. #1 gave up the most.',!all&&!IDP.includes(view.pos)?null:' For DL, LB and DB, this is what an offense gave up to the defenders it faced.'),
   note('This is what happened, not a forecast. It isn’t adjusted for who each team played. A player’s points count against the team faced that day.'),
@@ -58,7 +58,7 @@ export function Schedule({book,index,snapshot,franchiseId,redraw}){
   h('h2',{class:'dr-h'},'Games left: '+(s.left.length?weeksText(s.left[0],s.left.at(-1)):'none')),
   s.left.length?Teams({name:'ahead',narrow:true,caption:'Games left for each NFL team, for '+POSITION_NAMES[view.ahead],rows,mineKey:r=>mine.has(r.team),first:{key:'average',dir:'desc'},
    columns:[teamColumn,...s.left.map(ahead),{key:'average',label:'Opponents’ average',num:true,sortable:true,sortValue:r=>r.ahead.average,render:r=>ranked(one(r.ahead.average),r.ahead.rank)},{key:'mine',label:'Your players',render:who}]}):note('The UPS season is over.'),
-  note('Under each opponent: UPS points a game it has given up to '+POSITION_NAMES[view.ahead]+' in '+weeksText(1,s.through)+', and its rank. #1 has given up the most. The average is for the games left through Week '+book.seasons[book.season].end+'. Your players are listed beside their team.'),
+  note('Under each opponent: UPS points per game it has allowed to '+POSITION_NAMES[view.ahead]+' in '+weeksText(1,s.through)+', and its rank. #1 has given up the most. The average is for the games left through Week '+book.seasons[book.season].end+'. Your players are listed beside their team.'),
   h('h2',{class:'dr-h'},'Games played'),
   Teams({name:'played',caption:'Games played by each NFL team, for '+POSITION_NAMES[view.ahead],rows,mineKey:r=>mine.has(r.team),first:{key:'team',dir:'asc'},columns:[teamColumn,...s.played.map(past)]}),
   note('Under each opponent: all the UPS points this team’s '+POSITION_NAMES[view.ahead]+' scored that day.'),note('This is what happened, not a forecast. ',boxSource(book))];
@@ -70,8 +70,8 @@ export function Pace({book,redraw}){
  const rows=paceRows(book,view.paceSeason,view.paceKind),share=v=>v===null?none('–'):v.toFixed(0)+'%';
  const col=(key,label,sub,value,render)=>({key,label,sub,num:true,sortable:true,sortValue:value,render});
  return [h('div',{class:'fo-controls st-controls'},seasonPick(book,view.paceSeason,v=>{view.paceSeason=v;redraw('stats-pace-season');},{id:'stats-pace-season'}),pick('stats-pace-weeks','Weeks',periods(book,view.paceSeason,now?null:['regular']),view.paceKind,v=>{view.paceKind=v;redraw('stats-pace-weeks');})),
-  Teams({name:'pace',narrow:true,caption:'Plays a game for each NFL team, '+view.paceSeason+', '+weeksOf(book,view.paceSeason,view.paceKind),rows,first:{key:'run',dir:'desc'},columns:[teamColumn,col('run','Plays run','a game',r=>r.run.plays,r=>ranked(one(r.run.plays),r.runRank)),col('pass','Passes','of its plays',r=>r.run.passShare,r=>share(r.run.passShare)),
-   col('faced','Plays faced','a game',r=>r.faced.plays,r=>ranked(one(r.faced.plays),r.facedRank)),col('facedPass','Passes','of plays faced',r=>r.faced.passShare,r=>share(r.faced.passShare)),col('opponents','Opponents run','a game',r=>r.opponents,r=>ranked(one(r.opponents),r.opponentsRank)),{key:'games',label:'G',num:true,sortable:true,sortValue:r=>r.run.games,render:r=>String(r.run.games)}]}),
+  Teams({name:'pace',narrow:true,caption:'Plays per game for each NFL team, '+view.paceSeason+', '+weeksOf(book,view.paceSeason,view.paceKind),rows,first:{key:'run',dir:'desc'},columns:[teamColumn,col('run','Plays run','per game',r=>r.run.plays,r=>ranked(one(r.run.plays),r.runRank)),col('pass','Passes','of its plays',r=>r.run.passShare,r=>share(r.run.passShare)),
+   col('faced','Plays faced','a game',r=>r.faced.plays,r=>ranked(one(r.faced.plays),r.facedRank)),col('facedPass','Passes','of plays faced',r=>r.faced.passShare,r=>share(r.faced.passShare)),col('opponents','Opponents run','per game',r=>r.opponents,r=>ranked(one(r.opponents),r.opponentsRank)),{key:'games',label:'G',num:true,sortable:true,sortValue:r=>r.run.games,render:r=>String(r.run.games)}]}),
   note('Plays are runs and passes, sacks included. Kneel-downs, spikes and kicks are left out. #1 has the most plays. Opponents run is the average for the teams on its schedule in these weeks.'),
   note('Data: nflverse play-by-play (CC BY 4.0). ',boxSource(book).split('. ').slice(1).join('. '))];
 }

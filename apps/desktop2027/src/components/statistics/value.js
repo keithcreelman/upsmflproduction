@@ -60,7 +60,7 @@ export function Value({index:full,snapshot,book,franchiseId,redraw}){
   const sortable={name:r=>r.p.name,team:r=>franchiseById(r.p.franchiseId).name,money:r=>r.money,games:r=>r.p.games,up:r=>r.up,per:r=>r.perThousand};
   const every=[{key:'compare',label:'Cmp',render:r=>pick(r.p)},...columns().map(c=>({...c,sortable:true,sortValue:sortable[c.key]}))];every.splice(4,0,{key:'status',label:'UPS roster status',sortable:true,sortValue:r=>r.p.rosterStatus,render:r=>ROSTER_STATUS[r.p.rosterStatus]});
   return [...top,counted,DataTable({caption:moneyName+' and '+upName.toLowerCase()+', '+who+', '+weeks,tableClass:'st-ledger st-plain st-value-table',rows:data.rows,sort:view.sort,onSort:v=>{view.sort=v;},mineKey:mine,columns:every}),
-   about(h('span',null,'All ',h('b',null,data.rows.length),' '+who+' in this population · middle '+(view.money==='salary'?'salary':word)+' '+moneyExact(data.money)+' · middle '+upText(data.up)+' '+upShort),'Points per '+moneyCompact(1000)+' uses the '+index.season+' contract salary and favors anyone on a very small one'),tables,...outcomes,freshness(full,book)];
+   about(h('span',null,'All ',h('b',null,data.rows.length),' '+who+' in this population · median '+(view.money==='salary'?'salary':word)+' '+moneyExact(data.money)+' · median '+upText(data.up)+' '+upShort),'Points per '+moneyCompact(1000)+' uses the '+index.season+' contract salary and favors anyone on a very small one'),tables,...outcomes,freshness(full,book)];
  }
  // ---- one dot, or the list behind a numbered circle
  function detail(rows,{pinned}){

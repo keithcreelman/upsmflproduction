@@ -24,7 +24,7 @@ const TICK = 100, SAVED = 'draftnight.viewer', FRESH = 3000;
 const isId = (v) => SCENARIOS.some((s) => s.id === v);
 /** Runs fn while node is on the page. A page is drawn before it's put in place, so it gets one free turn. */
 function whileOn(node, fn) { let last = performance.now(), seen = false; const id = setInterval(() => { if (!node.isConnected) { if (seen) clearInterval(id); seen = true; return; } seen = true; const now = performance.now(); fn(now - last); last = now; }, TICK); return () => clearInterval(id); }
-const none = () => StatePanel({ kind: 'empty', title: 'No draft to show', body: 'Draft Night runs from the league’s draft record, and this version doesn’t have one.' });
+const none = () => StatePanel({ kind: 'empty', title: 'No draft to show', body: 'Draft Night runs from the league’s draft record, and there isn’t one here yet.' });
 const section = (title, ...rest) => h('section', { class: 'dn-page-sec' }, h('h2', null, title), ...rest);
 
 // ---------- the TV ----------

@@ -49,7 +49,7 @@ export function WatchlistPage({snapshot,franchiseId}){
    h('button',{type:'button',class:'ubtn sm','data-fk':'tag-new','aria-expanded':String(making),on:{click:()=>{making=!making;drawForm();if(making)form.querySelector('input').focus();}}},'+ Custom tag'));
   const c=k=>n.get(k);
   // Only what is really there: a place that doesn't read the list yet says so.
-  places.replaceChildren(...[['Players','Browse preset “Watchlist” · ☆ in every row'],['Statistics','Doesn’t read this list yet'],['Market','Free agents filter “Watchlist” · '+c('waivers')+' Waivers'],['Auctions','Room filter “Watchlist” · '+c('fa')+' FA Auction · '+c('era')+' ERA'],['Rookie Draft','Doesn’t read this list yet · '+c('draft')+' tagged'],['Front Office','Reads nothing private; trade block stays public in Market']].map(([name,text])=>h('li',null,h('strong',null,name),h('span',null,text))));
+  places.replaceChildren(...[['Players','Browse preset “Watchlist” · ☆ in every row'],['Market','Free agents filter “Watchlist” · '+c('waivers')+' Waivers'],['Auctions','Room filter “Watchlist” · '+c('fa')+' FA Auction · '+c('era')+' ERA'],['Rookie Draft','Prospects filter “On my Watchlist” · '+c('draft')+' tagged'],['Front Office','Reads nothing private; trade block stays public in Market']].map(([name,text])=>h('li',null,h('strong',null,name),h('span',null,text))));
  }
  function drawForm(){
   if(!making){form.replaceChildren();return;}

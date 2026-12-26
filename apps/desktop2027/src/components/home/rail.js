@@ -4,6 +4,7 @@ import {h} from '../../lib/dom.js';
 import {icon} from '../icons.js';
 import {isAmount,moneyExact,moneyCompact,record,plural,snapshotDateLabel,dateLabel,dateTimeLabel,position} from '../../format/index.js';
 import {session,liveRead,connected} from '../kit/act.js';
+import {nextRoomText} from '../../data/cap_room.js';
 import {rosterLimit,ofLimit,needsDrop} from '../../data/roster_limit.js';
 import {officeTeam} from '../../data/cap_team.js';
 import {bidGroups,bidCount} from '../market/bids.js';
@@ -17,11 +18,11 @@ const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('ar
 const kv=rows=>h('dl',{class:'ukv'},rows.filter(Boolean).flatMap(([label,value])=>[h('dt',null,label),h('dd',null,value)]));
 const NONE='Not available',own=id=>session().signedIn&&session().fid===id;
 
-/** "$281,000 counted · $19,000 room". Next season is what is signed so far, and says so. */
+/** "$281,000 counted · $19,000 room". Next season: "$128,000 signed · $10,316 penalties · at most $161,684 room". */
 export function capText(c){
  if(!c||!isAmount(c.room)||c.missing.length)return h('span',{class:'muted'},NONE);
- const used=c.projected?c.active===null||c.ir===null?null:c.active+c.ir:c.used;
- return h('span',{class:'num'},isAmount(used)?moneyExact(used)+(c.projected?' committed · ':' counted · '):'',moneyExact(Math.abs(c.room)),c.room<0?' over':' room',c.projected?h('small',{class:'muted'},' provisional'):null);
+ if(c.projected)return h('span',{class:'num'},isAmount(c.used)?moneyExact(c.used)+' signed · ':'',c.penalties?moneyExact(Math.abs(c.penalties))+(c.penalties<0?' credits · ':' penalties · '):'',nextRoomText(c),c.room<0?'':' room');
+ return h('span',{class:'num'},isAmount(c.used)?moneyExact(c.used)+' counted · ':'',moneyExact(Math.abs(c.room)),c.room<0?' over':' room');
 }
 /** Final-year players Front Office marks as tag candidates; null when it can't say. */
 export function tagCandidates(snapshot,id){try{const t=officeTeam(snapshot,id);return t?.rows?.length?t.rows.filter(r=>r.todo?.text==='Tag candidate').length:null;}catch{return null;}}
@@ -86,7 +87,7 @@ export function Market(snapshot,facts,id,phase){
   liveRead('myBids').then(r=>{const g=bidGroups(r),n=g?.reduce((t,x)=>t+x.picks.length,0);bids.replaceChildren(!g?NONE:n?link(bidCount(g),'market/my-bids'):'None');});
   liveRead('myOffers',{}).then(r=>{const said=offersText(r);offers.replaceChildren(r?.data?.offers?.some(o=>o.incoming)?link(said,'market/trade-war-room'):said);});
  }
- rows.push(['Cap room · the limit for bids',room===null?h('span',{class:'muted'},NONE):h('span',{class:'num'},moneyExact(Math.max(0,room))+' ('+year+(cap?.projected?', provisional':'')+')')],
+ rows.push(['Cap room · the limit for bids',room===null?h('span',{class:'muted'},NONE):h('span',{class:'num'},(cap?.atMost?'at most ':'')+moneyExact(Math.max(0,room))+' ('+year+')')],
   ['Roster',facts.active===null?NONE:rosterText(facts.active,limit)+(open===null?'':open>0?' · '+plural(open,'open spot'):needsDrop(facts.active,limit)?' · any add needs a drop':'')],
   [mine?'My results':'Results',won===null?NONE:won.text?won.text+' ('+won.day+')':'No bids won this season']);
  return [kv(rows),h('p',{class:'muted cap'},'UPS has no separate blind-bid budget: a winning bid becomes the player’s '+year+' salary, so cap room is the limit.'+(mine?' Only your own bids are shown.':'')),

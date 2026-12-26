@@ -26,7 +26,7 @@ export function openReviewRequest({rulings,blocked=null,opener}){
   const why=reviewProblem(now);wrong.textContent=why??'';if(why)return;
   dlg.close('go');
   openAction({title:'Ask for a review',confirm:'Send request',opener,run:async()=>({outcome:'sending_off',message:'Your request wasn’t kept. If you need a ruling looked at now, message the commissioner.'}),
-   review:[h('ul',{class:'kit-lines'},[rulings.find(r=>r.value===now.ruling).words,'What should be looked at: '+now.why.trim(),now.more.trim()?'Supporting information: '+now.more.trim():'No supporting information.',...REVIEW_RULES].map(t=>h('li',null,t))),h('p',{class:'muted'},'Sending is switched off in this version, so the last step changes nothing.')]});
+   review:[h('ul',{class:'kit-lines'},[rulings.find(r=>r.value===now.ruling).words,'What should be looked at: '+now.why.trim(),now.more.trim()?'Supporting information: '+now.more.trim():'No supporting information.',...REVIEW_RULES].map(t=>h('li',null,t))),h('p',{class:'muted'},'Sending is off, so the last step changes nothing.')]});
  }}]});
  if(!can){const b=[...dlg.dialog.querySelectorAll('.udlg-f button')].at(-1);b.disabled=true;}
  return dlg;

@@ -14,7 +14,7 @@ export const lines=list=>h('ul',{class:'ut-lines'},list.map(x=>h('li',null,x)));
 export const mark=(state,word)=>h('span',{class:'state '+({over:'error',unknown:'not-verified',ok:'confirmed',off:'not-verified',wait:'provisional'}[state]??'')},word);
 /** Review, one press, a receipt. The last step sends nothing in this version, and it asks again who is signed in before it says so. */
 export const lastStep=({title,confirm,opener,review})=>windowFor(()=>openAction({title,confirm,opener,
- review:[h('ul',{class:'kit-lines'},review.filter(Boolean).map(t=>h('li',null,t))),h('p',{class:'muted'},'Sending is switched off in this version, so the last step changes nothing.')],
+ review:[h('ul',{class:'kit-lines'},review.filter(Boolean).map(t=>h('li',null,t))),h('p',{class:'muted'},'Sending is off, so the last step changes nothing.')],
  run:async()=>!isCommissioner()?{outcome:'refused',message:'You’re not signed in as the commissioner.'}:canSend()?{outcome:'refused',message:'This isn’t connected to the league yet.'}:{outcome:'sending_off'}}));
 /** What was typed, for this visit and this sign-in only. It is never stored. */
 const typed=new Map();forgetWith(()=>typed.clear());

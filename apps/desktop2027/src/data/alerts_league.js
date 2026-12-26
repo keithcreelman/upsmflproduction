@@ -27,7 +27,7 @@ export const playingNow=snapshot=>!snapshot.calendar||PLAYING.includes(phaseOf(s
 /** Why this copy can't say what applies today, or null when it can: the league copy is old, or its calendar is old or ends before today. */
 export function copyGap(snapshot){
  const today=etDay(homeNow(snapshot)),copied=copyDay(snapshot);
- return tooOld(copied,today)?'This copy of the league is from '+snapshotDateLabel(copied)+', too long ago to check from.':calendarGap(snapshot.calendar,today);
+ return tooOld(copied,today)?'This league data is from '+snapshotDateLabel(copied)+', too long ago to check from.':calendarGap(snapshot.calendar,today);
 }
 const copyDay=s=>Number.isFinite(s.live?.teams)?etDay(s.live.teams):s.snapshotDate;
 /** why: two checks with the same one failed for the same reason, whatever their own words: 'team' is one reading of every team, 'unset' is dates nobody has set. dates: which. */
@@ -40,7 +40,7 @@ export function leagueAlerts(snapshot,id,{rosters=null,games=null,now=null}={}){
  const note=(key,name,state,text,link,mark,more)=>checks.push({key,name,state,text,...(link?{link}:{}),...(mark?{mark}:{}),...more}),noTeams=!snapshot.live?.teams||Boolean((snapshot.notUpdated??{}).teams),index=playerIndex(snapshot),stale=snapshot.notUpdated??{};
  const read=snapshot.liveLineups?.week===week&&!stale.lineups&&snapshot.liveLineups.rows.length>0,lineup=read?snapshot.liveLineups.rows.find(l=>l.franchiseId===id)??null:null;
  if(off)note('lineup','Lineup','off','No week is being played.');
- else if(blind)note('lineup','Lineup','failed',gap??'This copy can’t say which week is being played.',['Open lineup','game-day/lineup']);
+ else if(blind)note('lineup','Lineup','failed',gap??'It isn’t clear which week is being played.',['Open lineup','game-day/lineup']);
  // MFL gave the other teams' lineups and none for this one: that is a lineup nobody has set, not a failed read
  else if(snapshot.live?.teams&&read&&!lineup){required.push({key:'lineup:'+week,title:'No lineup set yet for Week '+week,text:'Every team starts '+STARTERS+' players each week.',link:['Set lineup','game-day/lineup']});note('lineup','Week '+week+' lineup','ran','Needs a change.');}
  else if(!snapshot.live?.teams||!lineup||!index)note('lineup','Week '+week+' lineup','failed','The lineups couldn’t be read. Make sure yours is set.',['Open lineup','game-day/lineup'],null,noTeams?{why:'team'}:null);
@@ -62,7 +62,7 @@ export function leagueAlerts(snapshot,id,{rosters=null,games=null,now=null}={}){
  // next season's can say they are on, never that they are off: while this season's own answer isn't settled, that stays unanswered
  const limits=ceilingApplies(snapshot,snapshot.season,today)??(open&&playingNow(snapshot)?true:nextLimitsApply(snapshot,today)||null);
  if(!gap&&limits===false)note('roster','Roster size','off','The limits apply from the Free Agent Auction to the end of the season.');
- else if(old||limits!==true||!snapshot.live?.teams||stale.teams||mine===null)note('roster','Roster size','failed',old||limits!==true?gap??'This copy can’t say whether the roster limits apply now.':'Your roster couldn’t be read.',null,null,!old&&limits===true&&noTeams?{why:'team'}:null);
+ else if(old||limits!==true||!snapshot.live?.teams||stale.teams||mine===null)note('roster','Roster size','failed',old||limits!==true?gap??'It isn’t clear whether the roster limits apply now.':'Your roster couldn’t be read.',null,null,!old&&limits===true&&noTeams?{why:'team'}:null);
  else{
   const most=rosterLimit(snapshot),unsure=most.limit===null&&mine>most.hold&&mine<=AUCTION_LIMIT,over=unsure?0:mine-(most.limit??AUCTION_LIMIT),under=phase?.id==='faa'?0:RULES.rosterMin-mine;   // a roster may sit below 27 only while the auction is on (§A2)
   if(over>0)required.push({key:'roster',title:plural(over,'player')+' over the active roster limit',text:'You have '+mine+'. The limit is '+(most.limit??AUCTION_LIMIT)+'.',link:['Open roster','front-office/roster-and-contracts']});

@@ -2,7 +2,7 @@
 import { h } from '../../lib/dom.js';
 import { todayOr, nowOr } from '../../data/today.js';
 import { playerIndex } from '../../data/player_index.js';
-import { capRoom, NEXT_SEASON_LEAVES_OUT } from '../../data/cap_room.js';
+import { capRoom, nextRoomNote, nextRoomText } from '../../data/cap_room.js';
 import { rosterLimit, ofLimit } from '../../data/roster_limit.js';
 import { runAfter } from '../../data/market_facts.js';
 import { dateLabel, timeLabel, isAmount, moneyExact, plural } from '../../format/index.js';
@@ -35,8 +35,8 @@ export function MarketSummary(snapshot, franchiseId, cap = null) {
   const later = capRoom({ snapshot, franchiseId, season: next }), row = (label, ...rest) => h('div', null, h('dt', null, label), h('dd', null, ...rest));
   return h('div', { class: 'market-summary', role: 'group', 'aria-label': 'Your cap room, roster and bids' },
     h('div', null, h('p', { class: 'market-summary-label' }, 'Cap room'), h('dl', { class: 'mk-cap' },
-      row(`Confirmed ${index.season}`, known ? [h('b', null, roomText(cap.room)), Chip('actual'), h('span', { class: 'mk-dim' }, `MFL · ${moneyExact(cap.used)} of ${moneyExact(cap.limit)} counted`)] : [h('b', null, 'Not available'), h('span', { class: 'mk-dim' }, 'Cap figures aren’t complete')]),
-      row('Projected', projected), row('Unresolved', h('span', { class: 'mk-dim' }, later && isAmount(later.room) ? `${next} room, at most ${usd(later.room)} ` : `${next} room isn’t known `, Chip('provisional'), ` ${NEXT_SEASON_LEAVES_OUT}`)))),
+      row(`MFL cap room ${index.season}`, known ? [h('b', null, roomText(cap.room)), Chip('actual'), h('span', { class: 'mk-dim' }, `MFL · ${moneyExact(cap.used)} of ${moneyExact(cap.limit)} counted`)] : [h('b', null, 'Not available'), h('span', { class: 'mk-dim' }, 'Cap figures aren’t complete')]),
+      row(`Projected ${index.season}`, projected), row(`Effective ${next}`, h('b', null, nextRoomText(later) ?? 'Not available'), Chip('provisional'), h('span', { class: 'mk-dim' }, nextRoomNote(later))))),
     box('Active roster', ofLimit(active, most), `${open === null ? most.why : open > 0 ? plural(open, 'open spot') : 'Full: an add needs a drop'} · IR ${count('INJURED_RESERVE')} and taxi ${count('TAXI_SQUAD')} don’t count`),
     over ? box('Window', 'Season over', 'Blind bids and first-come adds run during the season.') : box('Window', windowNow, windowNote),
     box('Your bid groups', session().signedIn ? h('a', { class: 'ulink', href: '#/market/my-bids' }, bidsNow) : 'Sign in to see', session().signedIn ? 'Read from MFL. This page shows your bids only to you.' : 'Private to you.'));

@@ -26,8 +26,8 @@ export const WAITING=Object.freeze({
  block:Object.freeze({label:'Blocked kicks',state:'stored',why:'Not in the saved weekly table yet.'}),
  xfp:Object.freeze({label:'xFP PPG',state:'na',why:'Expected points wait for approval to publish.'}),
 });
-/** The column groups a position opens with, in order. */
-export const standardGroups=pos=>pos==='all'?['ups','range','weekly']:isDefense(pos)?['ups','use','waiting']:isKicking(pos)?['ups','use','weekly']:['ups','use','weekly','xfp'];
+/** The column groups a position opens with, in order. A column with no figures yet appears only when an owner asks for it in the column menu. */
+export const standardGroups=pos=>pos==='all'?['ups','range','weekly']:isDefense(pos)?['ups','use']:['ups','use','weekly'];
 /** Number filters offered for a position: [key, words]. Any of them hides rows and never changes a rank. */
 export const filterChoices=pos=>[['points','Points'],['ppg','PPG'],...(pos==='all'?[]:USE[pos].filter(c=>!['Solo','Touchbacks','FG att'].includes(c.label)).slice(0,5).map(c=>[c.key,c.name])),...(isDefense(pos)?[]:[['top12','Top-12 weeks']])];
 /** Filters that have a place and can't be used while the source is checked. */

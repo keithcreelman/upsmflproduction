@@ -11,7 +11,7 @@
 import {officeTeam,extensionPrice,RULES} from './cap_team.js';
 import {contractStartWeeks,cutCost,SEASON_WEEKS,weekOf} from './cap_cut.js';
 import {OPENINGS} from './cap_season.js';
-import {leagueAnswer} from './league_answers.js';
+import {leagueAnswer,chargesFor,chargesSettled} from './league_answers.js';
 import {playerIndex} from './player_index.js';
 import {loadedKind} from './restructure.js';
 import {franchiseById} from './sim_franchises.js';
@@ -73,7 +73,7 @@ function windowsOf(row,now){
 }
 
 /** Charges already on next season's cap: a number, [at least, null] while some aren't priced, or null when nobody has said. */
-const amountOf=c=>!Number.isFinite(c?.total)?null:c.complete===true&&!c.waiting?c.total:[c.total,null];
+const amountOf=c=>!Number.isFinite(c?.total)?null:chargesSettled(c)?c.total:[c.total,null];
 function chargesOf(charges,franchiseId,ids){
  const said=charges===undefined?leagueAnswer(franchiseId,'nextSeason'):charges,right=said?.season===undefined||said.season===NEXT;
  return Object.fromEntries(ids.map(id=>[id,!said||!right?null:amountOf(said.teams?said.teams.find(t=>t.id===id):id===franchiseId?said:null)]));
