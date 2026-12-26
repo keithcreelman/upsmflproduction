@@ -36,11 +36,12 @@ function changeWords(c) {
   return [c.restructured ? 'Extended and restructured' : 'Extended', [c.years ? `${many(c.years)} added` : null, set].filter(Boolean).join(': ') || null];
 }
 const Step = (when, what, more) => h('div', { class: 'pp-step' }, h('span', { class: 'pp-mu' }, when), h('span', null, h('b', null, what), more?.filter(Boolean).map((t) => h('small', null, t))));
-function Deal(d, { season, now, tag, level }) {
+function Deal(d, { season, now, tag, level, open }) {
   const b = d.began, end = now ? 'now' : d.to === d.from ? null : String(d.to), when = (e) => (e.date ? dayOf(e.date) : String(e.season)), by = (e) => { const t = teamThen(e.season, e.franchiseId); return t ? `By ${t}.` : null; };
   const steps = [Step(b ? when(b) : String(d.from), b ? BEGAN[b.kind](b) : 'How this contract began isn’t on record', b ? [by(b), b.kind === 'springAuction' ? 'The record doesn’t say whether he was tagged or an expired rookie.' : b.kind === 'tag' && !b.date ? MISSING.f : null] : null),
     ...d.changes.map((c) => { const [what, set] = changeWords(c); return Step(when(c), what, [set ? `${set}.` : null, by(c), c.basis === 'u' || !c.date ? MISSING[c.basis] ?? null : c.basis === 'r' ? 'Confirmed by the commissioner.' : null]); }),
     ...(now ? changesThisSeason(tag).map((r) => Step(dateLabel(r.at * 1000).replace(/^\w+ /, ''), KINDS[r.kind] ?? 'Changed', [`${pay(r.now.years, season)}.`])).reverse() : []),
+    open ? Step(String(d.from), 'What kind of contract this became isn’t on record', null) : null,
     d.released ? Step(dayOf(d.released), 'Released', null) : null];
   return h('section', { class: 'pp-deal' }, h(`h${level + 1}`, null, `${d.from}${end ? ` to ${end}` : ''}`), steps);
 }
@@ -55,7 +56,7 @@ export function ContractHistory(x, { Section, table, cells, teamName, playerName
   };
   const now = c ? [cells([[String(index.season)], [teamName(p.franchiseId)], h('span', null, Money({ value: c.currentSalary }), Until(c.endSeason)), String(c.endSeason), Type(...typeNow(c.contractStatus))], { class: 'is-me' })] : [];
   const newest = rows[0], goes = Boolean(c && deals[0] && newest?.season === index.season - 1 && deals[0].to === newest.season && newest.through >= index.season && !p.moves.some((m) => m.side === 'added' && WINS.includes(m.kind)));
-  const draw = (d, i) => Deal(d, { season: index.season, now: goes && i === 0, tag: p.id, level }), kept = rows.some((r) => r.mode === 'released'), told = [
+  const openDeal = (d) => { const on = rows.filter((r) => r.season >= d.from && r.season <= d.to && r.mode !== 'none' && r.mode !== 'league'); return on.length > 0 && on.every((r) => !r.type); }, draw = (d, i) => Deal(d, { open: openDeal(d), season: index.season, now: goes && i === 0, tag: p.id, level }), kept = rows.some((r) => r.mode === 'released'), told = [
     read.state === 'loading' && !rows.length ? 'Reading earlier seasons…' : read.state === 'failed' && !rows.length ? 'Contracts from earlier seasons couldn’t be read right now.' : !rows.length ? (past ? 'The league has no earlier contracts on record.' : 'Contracts from earlier seasons aren’t available here.') : 'One line a season, under the team’s name that season.',
     kept ? 'MFL doesn’t keep a contract’s salary once a player is released, so those are missing here.' : null, rows.some((r) => r.load && deals.some((d) => d.changes.some((c) => c.kind === 'restructure' && c.basis !== 'u' && c.season <= r.season && d.from <= r.season && d.to >= r.season))) ? '“Front-loaded” and “back-loaded” stay with a contract after a restructure.' : null, rows.some((r) => r.word) ? '“Veteran” is MFL’s word. It doesn’t say whether he was won, extended or picked up.' : null].filter(Boolean).join(' ');
   return Section('Contract history', null, [table(`${playerName(p)}, contracts by season`, [['Season', 1], ['Team', 1], ['Salary'], ['Through'], ['Type', 1]], [...now, ...rows.map(line)], 'is-past'), h('p', { class: 'pp-mu' }, told),

@@ -5,8 +5,8 @@ import {CONTRACT_HISTORY} from './contract_history_book.js';
 import {contractType} from '../format/format.js';
 export const TYPES=Object.freeze({a:'Auction',e:'Extension',m:'MYM',t:'Tag',r:'Rookie',w:'WW',o:null});
 const LOADS={F:'Front-loaded',B:'Back-loaded'},id4=t=>t==='00'?null:'00'+t,K=v=>Number(v)*1000;
-/** 'yymmdd' -> {season, date: 'yyyy-mm-dd' or null when only the season is known}. */
-const when=t=>({season:2000+Number(t.slice(0,2)),date:t.slice(2)==='0000'?null:'20'+t.slice(0,2)+'-'+t.slice(2,4)+'-'+t.slice(4)});
+/** 'yymmdd' -> {season, date: 'yyyy-mm-dd' or null when only the season is known}. January and February finish the season before. */
+const when=t=>({season:2000+Number(t.slice(0,2))-(/^(01|02)/.test(t.slice(2))?1:0),date:t.slice(2)==='0000'?null:'20'+t.slice(0,2)+'-'+t.slice(2,4)+'-'+t.slice(4)});
 const refuse=t=>{throw new Error('contract history: '+t);};
 /** One season: mode 'k' the contract he had on that team, 'b' the contract of a team that picked him up during the season, 'c' released during the season (MFL then holds only a placeholder), 'n' on no team in Week 1. */
 function season(t){

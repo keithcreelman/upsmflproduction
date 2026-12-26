@@ -30,6 +30,12 @@ test('one season, one team, one contract: the last contract is never put beside 
   const s = season('12476', 2022); assert.deepEqual([s.mode, s.franchiseId, s.salary, s.type], ['joined', '0005', 18000, 'WW']); assert.deepEqual(keptHistory('12476').deals.map((d) => [d.began.kind, d.began.franchiseId, d.began.amount, d.released]), [['waiver', '0005', 18000, null], ['auction', '0009', 1000, '2022-10-13']]);
   const r = season('12616', 2022); assert.deepEqual([r.mode, r.franchiseId, r.salary, r.released, r.type], ['released', '0001', null, '2022-12-01', 'Auction']); assert.equal(deal('12616', 2022).began.amount, 6000);
 });
+test('each season’s type follows from its own contract’s events', () => {
+  const START = { auction: 'Auction', expiredRookie: 'Auction', springAuction: 'Auction', springBids: 'Auction', waiver: 'WW', draft: 'Rookie', tag: 'Tag' }, off = []; let ok = 0;
+  for (const id of ids) { const { seasons, deals } = keptHistory(id); for (const s of seasons) { const on = deals.filter((d) => d.from <= s.season && d.to >= s.season), d = s.mode === 'joined' ? on[0] : on.at(-1); if (s.mode === 'none' || !s.type || !d?.began) continue;
+    const done = d.changes.filter((c) => c.basis !== 'u' && c.season <= s.season).map((c) => c.kind), t = done.includes('extension') ? 'Extension' : done.includes('mym') ? 'MYM' : START[d.began.kind]; if (t === s.type) ok += 1; else off.push(`${id} ${s.season} ${s.type} ${t}`); } }
+  assert.ok(ok > 3900, String(ok)); assert.deepEqual(off, ['11516 2019 WW MYM', '13193 2019 WW MYM'], 'two December 2019 mid-year deals: MFL’s 2019 record was made before they were entered');
+});
 test('every recorded salary schedule agrees with what MFL charged, or the request is told as a request only', () => {
   const off = []; let ok = 0;
   for (const id of ids) { const k = keptHistory(id), by = new Map(k.seasons.map((s) => [s.season, s]));
