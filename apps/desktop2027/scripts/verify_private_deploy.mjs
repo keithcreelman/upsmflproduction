@@ -11,6 +11,8 @@
 //     plus the security headers. Without a cookie this part is reported as NOT RUN (add --require-signed-in to make that a failure).
 //     The cookie is read from the environment or a file you control, never from a command-line argument, and is never printed.
 //
+// `--snapshot-preflight` requires the main and hash addresses and also checks direct data-module, app and manifest paths.
+// This is not a policy-membership test or authorization to publish any data.
 // `--print-curl` prints the equivalent curl commands for the logged-out part and exits without sending anything. Only the project's own
 // *.pages.dev addresses (and loopback, for tests) are accepted; any other host is refused.
 import http from 'node:http';
@@ -23,11 +25,21 @@ import { PROJECT } from './lib/paths.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const HOST_OK = new RegExp(`^([a-z0-9-]+\\.)?${PROJECT.replace(/-/g, '\\-')}\\.pages\\.dev$`);
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
-const ACCESS_LOCATION = /(^https?:\/\/[a-z0-9.-]+\.cloudflareaccess\.com\/)|(\/cdn-cgi\/access\/)/i;
-const SITE_MARKERS = /UPS Desktop 2\.0|"buildId"|ups-app/;
+const SITE_MARKERS = /UPS Desktop 2\.0|"buildId"|ups-app|export\s+const\s+LOCAL_STANDINGS/;
+const STANDARD_PATHS = Object.freeze(['/', '/build.json']);
+export const SNAPSHOT_PATHS = Object.freeze([...STANDARD_PATHS, '/js/data/standings_local.js', '/js/data/center_articles.js', '/js/data/playoffs_history.js', '/js/data/draft_book.js', '/js/data/statistics_book.js', '/js/data/league_history.js', '/js/data/callup_history.js', '/js/app.js', '/MANIFEST.sha256', '/live/api/me']);
+function accessRedirect(location, base) {
+  if (!location) return false;
+  try {
+    const target = new URL(location, base);
+    if (target.username || target.password || !target.pathname.startsWith('/cdn-cgi/access/')) return false;
+    return target.origin === base.origin || (target.protocol === 'https:' && !target.port && /^[a-z0-9-]+\.cloudflareaccess\.com$/i.test(target.hostname));
+  } catch { return false; }
+}
 
 export function parseAddress(a) {
   let u; try { u = new URL(a); } catch { throw new Error(`Not an address: ${a}`); }
+  if (u.username || u.password) throw new Error('Refused: credentials in an address are not allowed.');
   if (!/^https?:$/.test(u.protocol)) throw new Error('Only http(s) addresses are accepted.');
   const host = u.hostname.toLowerCase();
   if (!(HOST_OK.test(host) || LOOPBACK.has(host) || host === '::1')) throw new Error(`Refused: ${host} is not ${PROJECT}.pages.dev or one of its hash addresses.`);
@@ -49,8 +61,8 @@ export async function checkLoggedOut(base, p = '/') {
   const loc = String(r.headers.location || '');
   if (r.status === 200) return { ok: false, detail: `${u.href}: answered 200 with no sign-in. THE SITE IS PUBLIC. Stop; fix the Access policy.` };
   if (SITE_MARKERS.test(r.body)) return { ok: false, detail: `${u.href}: status ${r.status} but the body contains site content.` };
-  if (r.status >= 300 && r.status < 400 && ACCESS_LOCATION.test(loc)) return { ok: true, detail: `${u.href}: ${r.status} redirect to Access (${new URL(loc, u).host})` };
-  return { ok: false, detail: `${u.href}: status ${r.status}${loc ? `, redirect to ${new URL(loc, u).host}` : ''}. Expected a redirect to Cloudflare Access. ${r.status === 401 || r.status === 403 ? 'It is blocked, but not through the Access login; check the application and policy.' : ''}`.trim() };
+  if (r.status >= 300 && r.status < 400 && accessRedirect(loc, u)) return { ok: true, detail: `${u.href}: ${r.status} redirect to Access (${new URL(loc, u).host})` };
+  return { ok: false, detail: `${u.href}: status ${r.status}${loc ? ', redirect did not match Access' : ''}. Expected a redirect to Cloudflare Access. ${r.status === 401 || r.status === 403 ? 'It is blocked, but not through the Access login; check the application and policy.' : ''}`.trim() };
 }
 const EXPECT = ['buildId', 'commit', 'digest', 'tier'];
 /** Signed-in check: /build.json matches the local stamp and the cache and security headers are right. */
@@ -71,23 +83,29 @@ export async function checkSignedIn(base, localStamp, cookie) {
   if (r.headers['referrer-policy'] !== 'no-referrer') problems.push('Referrer-Policy is not no-referrer');
   return problems.length ? { ok: false, detail: `${u.href}: ${problems.join('; ')}` } : { ok: true, detail: `${u.href}: build ${b.buildId} matches the local build; no-store; security headers present` };
 }
-export function curlLines(addresses) {
-  return addresses.flatMap((a) => ['/', '/build.json'].map((p) => `curl -sS -o /dev/null -D - --max-redirs 0 '${new URL(p, a).href}' | /usr/bin/grep -iE '^(HTTP|location)'`));
+export function curlLines(addresses, paths = STANDARD_PATHS) {
+  return addresses.flatMap((a) => paths.map((p) => `curl -sS -o /dev/null -D - --max-redirs 0 '${new URL(p, a).href}' | /usr/bin/grep -iE '^(HTTP|location)'`));
 }
 
 export async function main(argv, env = process.env, log = console.log) {
   const args = argv.slice(); const opt = (n) => { const i = args.indexOf(n); if (i < 0) return null; const v = args[i + 1]; args.splice(i, 2); return v; };
   const flag = (n) => { const i = args.indexOf(n); if (i < 0) return false; args.splice(i, 1); return true; };
   const hashAddr = opt('--hash-address'); const localPath = opt('--local') || path.join(ROOT, 'dist/build.json'); const cookieFile = opt('--cookie-file');
+  const snapshotPreflight = flag('--snapshot-preflight');
   const printCurl = flag('--print-curl'); const requireIn = flag('--require-signed-in');
-  if (args.length !== 1) { log('Usage: verify_private_deploy.mjs <main-address> [--hash-address <address>] [--local dist/build.json] [--cookie-file <file>] [--print-curl] [--require-signed-in]'); return 2; }
+  if (args.length !== 1) { log('Usage: verify_private_deploy.mjs <main-address> [--hash-address <address>] [--local dist/build.json] [--cookie-file <file>] [--print-curl] [--require-signed-in] [--snapshot-preflight]'); return 2; }
   let main_, hash_ = null;
   try { main_ = parseAddress(args[0]); if (hashAddr) hash_ = parseAddress(hashAddr); } catch (e) { log(e.message); return 2; }
+  if (snapshotPreflight && (!hash_ || (!LOOPBACK.has(main_.hostname) &&
+      (main_.hostname !== PROJECT + '.pages.dev' || hash_.hostname === main_.hostname || !HOST_OK.test(hash_.hostname))))) {
+    log('Snapshot preflight requires the main project address and a separate deployment hash address.'); return 2;
+  }
+  const paths = snapshotPreflight ? SNAPSHOT_PATHS : STANDARD_PATHS;
   const addrs = [main_.href, ...(hash_ ? [hash_.href] : [])];
-  if (printCurl) { log(curlLines(addrs).join('\n')); log('Each must show a 3xx and a Location header pointing at cloudflareaccess.com. A 200 means the site is public.'); return 0; }
+  if (printCurl) { log(curlLines(addrs, paths).join('\n')); log('Each must show a 3xx and a Location header pointing at cloudflareaccess.com. A 200 means the site is public.'); return 0; }
   let ok = true;
   log('LOGGED OUT (no cookies sent):');
-  for (const a of addrs) for (const p of ['/', '/build.json']) { const r = await checkLoggedOut(a, p); ok = ok && r.ok; log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.detail}`); }
+  for (const a of addrs) for (const p of paths) { const r = await checkLoggedOut(a, p); ok = ok && r.ok; log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.detail}`); }
   if (!hash_) log('  NOTE  no --hash-address given: the hash address from the deploy output was not checked.');
   let cookie = env.UPS_DESKTOP2_ACCESS_COOKIE || '';
   if (!cookie && cookieFile) { try { cookie = fs.readFileSync(cookieFile, 'utf8').trim(); } catch { log('  FAIL  the cookie file could not be read'); ok = false; } }
@@ -99,6 +117,7 @@ export async function main(argv, env = process.env, log = console.log) {
     if (!local) { log(`  FAIL  the local build stamp could not be read: ${localPath}`); ok = false; }
     else { const r = await checkSignedIn(main_.href, local, cookie); ok = ok && r.ok; log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.detail}`); }
   }
+  if (snapshotPreflight) log('Snapshot preflight checks reachability only; email policy and signed-in data isolation must be reviewed separately. No deployment is authorized by this result.');
   log(ok ? 'RESULT: pass' : 'RESULT: FAIL');
   return ok ? 0 : 1;
 }

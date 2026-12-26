@@ -77,8 +77,39 @@ def effective_aav(db_aav: int, salary: int, contract_info: str) -> int:
     return max(0, salary)
 
 
-def round_up_1000(value: float) -> int:
-    return int(max(1000, math.ceil(float(value) / 1000.0) * 1000))
+# --- Exact tag-price arithmetic (Keith 2026-12-09) ---------------------------
+# `value * 1.10` is inexact in binary floating point (50000 * 1.10 =
+# 55000.00000000001), so ceil() pushed an exact $55,000 up to $56,000. These two
+# helpers use integers only. They are the ONE Python implementation; the JS
+# surfaces carry a byte-identical copy (tagBumpFloor / tagTierBaseBid) and
+# tests/tag_price_exact_parity.test.mjs holds every copy to this file and to a
+# Fraction reference.
+def _ceil_div(numerator: int, denominator: int) -> int:
+    return -((-int(numerator)) // int(denominator))
+
+
+def tag_bump_floor(aav: int) -> int:
+    """10% tag floor: ceil(AAV x 1.10 to the next $1,000), exact.
+
+    AAV x 11/10 rounded up to $1K == ceil(AAV x 11 / 10,000) x 1,000. An amount
+    that lands exactly on a thousand stays put ($50,000 -> $55,000); only
+    amounts between thousands round up ($50,001 -> $56,000).
+    """
+    a = int(aav)
+    if a <= 0:
+        return 0
+    return _ceil_div(a * 11, 10000) * 1000
+
+
+def tag_tier_base_bid(vals: List[int]) -> int:
+    """Tier base bid: exact average of the band, rounded up to $1K, min $1K.
+
+    ceil((sum / n) / 1,000) == ceil(sum / (n x 1,000)), so no float division.
+    """
+    if not vals:
+        return 0
+    total = sum(int(v) for v in vals)
+    return max(1000, _ceil_div(total, len(vals) * 1000) * 1000)
 
 
 def is_non_rookie_contract_status(status: str) -> bool:
@@ -564,8 +595,7 @@ def build_week1_aav_map(pool: List[Dict[str, Any]]) -> Dict[str, int]:
 def avg_values(vals: List[int]) -> int:
     if not vals:
         return 0
-    avg = sum(vals) / len(vals)
-    return round_up_1000(avg)
+    return tag_tier_base_bid(vals)
 
 
 def build_week1_aav_by_pos(pool: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
@@ -790,7 +820,7 @@ def build_rows(
         # the $35K snapshot baseline. The snapshot is the source of truth in
         # both directions.
         bump_base = prior_aav
-        bump_floor = round_up_1000(bump_base * 1.10) if bump_base > 0 else 0
+        bump_floor = tag_bump_floor(bump_base) if bump_base > 0 else 0
         tag_bid = 0
         formula = ""
         bump_applied = 0

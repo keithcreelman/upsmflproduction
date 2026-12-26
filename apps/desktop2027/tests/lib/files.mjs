@@ -17,3 +17,8 @@ export async function tokenMaps() {
   while ((m = re.exec(css))) { const sel = m[2].trim(); (blocks[sel] = blocks[sel] || {}); for (const l of m[3].split('\n')) { const x = /^\s*(--ups-[a-z0-9-]+):\s*(.*?);\s*$/.exec(l); if (x) blocks[sel][x[1]] = x[2]; } }
   return { css, blocks, T };
 }
+/** The generated player identity CSS (NFL team colors and player page sizes). */
+export async function playerTokenCss() {
+  const { generatePlayerTokensCss } = await import('../../scripts/lib/player_tokens_css.mjs');
+  return generatePlayerTokensCss(JSON.parse(read(path.join(APP, 'tokens/player-tokens.json'))));
+}

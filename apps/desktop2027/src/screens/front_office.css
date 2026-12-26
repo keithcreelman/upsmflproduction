@@ -1,0 +1,137 @@
+/* Front Office workspace: existing tokens and shared table, controls, and dialogs. */
+.fo-summary { display:flex; flex-wrap:wrap; gap:var(--ups-space-6) var(--ups-space-11); margin:var(--ups-space-6) 0; padding:var(--ups-space-5) 0; border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.fo-number { font-size:var(--ups-size-body); font-weight:var(--ups-weight-bold); }
+.fo-nav,.fo-controls { display:flex; flex-wrap:wrap; align-items:end; gap:var(--ups-space-3); margin:var(--ups-space-5) 0; }
+.fo-nav button[aria-current="page"] { border-color:var(--ups-color-accent-interactive); font-weight:var(--ups-weight-bold); text-decoration:underline; }
+.fo-panel { min-width:0; margin-top:var(--ups-space-5); }
+.fo-field { display:flex; flex-direction:column; gap:var(--ups-space-2); max-width:100%; }
+.fo-field .field { box-sizing:border-box; max-width:100%; }
+.fo-player { text-align:left; }
+.fo-results { min-width:0; }
+.fo-rehearsal { margin-top:var(--ups-space-8); padding-top:var(--ups-space-5); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+
+/* R03: compact context, underline tabs, grouped salary ledger. */
+.fo-page { box-sizing:border-box; max-width:var(--ups-content-max-width); margin-inline:auto; padding-inline:var(--ups-gutter); }
+.fo-summary { background:var(--ups-color-surface-raised); border:0; padding:var(--ups-space-3) var(--ups-space-4); gap:var(--ups-space-4) var(--ups-space-8); margin:var(--ups-space-4) 0; align-items:center; }
+.fo-summary .capfig .amt { font-size:var(--ups-size-lede); }
+.fo-nav { border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); gap:var(--ups-space-1) var(--ups-space-5); }
+.fo-nav button { border:0; background:transparent; border-radius:0; padding-inline:var(--ups-space-3); }
+.fo-nav button[aria-current="page"] { text-decoration:none; box-shadow:inset 0 calc(var(--ups-border-width-indicator) * -1) 0 var(--ups-color-accent-brand-on-surface); }
+.fo-panel > h2 { font-size:var(--ups-display-franchise-line); font-family:var(--ups-font-display); margin:var(--ups-space-4) 0; }
+.fo-presets { display:flex; flex-wrap:wrap; gap:var(--ups-space-3); align-items:center; }
+.fo-presets button[aria-pressed="true"] { background:var(--ups-color-surface-selected); border-color:var(--ups-color-accent-interactive); }
+.fo-controls .fo-display { position:relative; max-width:100%; }
+.fo-display summary { cursor:pointer; }
+.fo-display-option { display:flex; align-items:center; gap:var(--ups-space-3); padding:var(--ups-space-3); background:var(--ups-color-surface-raised); }
+.fo-page .fo-results .fo-player { border:0; background:transparent; font-weight:var(--ups-weight-semibold); padding:0; height:auto; min-height:0; max-width:100%; white-space:nowrap; }
+/* A long name shortens inside its own column; it never runs into the next one. */
+.fo-page .fo-results .id0 .pc, .research-page .fo-results .id0 .pc { max-width:100%; }
+.fo-page .fo-results .id0 .pc .state, .research-page .fo-results .id0 .pc .state { overflow:hidden; text-overflow:ellipsis; flex:0 1 auto; }
+.fo-page .fo-results .id0 .pc .nm, .research-page .fo-results .id0 .pc .nm { flex:0 1 auto; min-width:0; }
+.fo-page .fo-results .fo-player:hover { text-decoration:underline; }
+.fo-page .fo-results table.dt th.id0 { text-align:left; }
+.fo-final-year { font-weight:var(--ups-weight-semibold); }
+.fo-reconcile { margin-top:var(--ups-space-8); }
+.fo-reconcile h3 { font-family:var(--ups-font-display); margin-bottom:var(--ups-space-3); }
+
+/* Approved R03 ledger: one compact team context, grouped contract salaries,
+   optional controls and a continuous financial ledger rather than cards. */
+.fo-page { padding-block:var(--ups-space-5) var(--ups-space-8); }
+.fo-context { display:flex; flex-wrap:wrap; gap:var(--ups-space-3) var(--ups-space-6); align-items:center; border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); padding-bottom:var(--ups-space-3); }
+.fo-context .pg-title { justify-content:flex-start; }
+.fo-context .pg-title .sub { font-size:var(--ups-size-caption); }
+.fo-context .fo-summary { flex:1 1 60ch; margin:0; background:transparent; padding:0; gap:var(--ups-space-3) var(--ups-space-6); }
+.fo-context .fo-summary .capfig .amt { font-size:var(--ups-size-body); }
+.fo-page .fo-nav { margin-block:var(--ups-space-3); }
+.fo-page .fo-panel { margin-top:var(--ups-space-3); }
+.fo-page .fo-roster-heading { position:absolute; width:var(--ups-border-width-hairline); height:var(--ups-border-width-hairline); overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.fo-ledger-tools { display:flex; flex-wrap:wrap; align-items:end; gap:var(--ups-space-3) var(--ups-space-5); }
+.fo-ledger-tools .fo-controls { margin:0; }
+.fo-ledger-tools .fo-field { font-size:var(--ups-size-caption); gap:var(--ups-space-1); }
+.fo-ledger-tools .fo-field .field { min-width:0; max-width:100%; }
+.fo-roster-count { margin:var(--ups-space-3) 0 var(--ups-space-2); }
+.fo-page .fo-results table.dt { background:transparent; }
+.fo-page .fo-results table.dt td,.fo-page .fo-results table.dt th { background:var(--ups-color-surface-page); padding-inline:var(--ups-space-3); }
+.fo-page .fo-results table.dt .dt-group th,.fo-page .fo-results table.dt .dt-group td { background:var(--ups-color-surface-raised); font-weight:var(--ups-weight-semibold); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); }
+.fo-page .fo-results table.dt .dt-group-toggle { min-height:var(--ups-density-control-height); }
+.fo-page .fo-results table.dt tbody tr:not(.dt-group):hover td { background:var(--ups-color-surface-hover); }
+.fo-page .fo-final-year { white-space:nowrap; }
+.fo-reconcile { margin-top:var(--ups-space-6); }
+.fo-reconcile h3 { margin-block:0 var(--ups-space-3); }
+.fo-contract-sheet .ukv { grid-template-columns:minmax(0,1fr) minmax(0,1fr); margin-block:var(--ups-space-4); }
+.fo-contract-sheet .ukv dd { text-align:right; overflow-wrap:anywhere; }
+.fo-contract-sheet h3 { font-family:var(--ups-font-display); font-size:var(--ups-size-lede); margin-block:var(--ups-space-6) var(--ups-space-3); }
+.fo-contract-layer .udlg-f { flex-wrap:wrap; }
+@media (width < 600px) {
+  .fo-ledger-tools .fo-field { flex:1 1 16ch; }
+  .fo-context .fo-summary { flex-basis:100%; }
+}
+
+/* ---------- Front Office with league data ---------- */
+.fo-page.fo-real { max-width:none; }
+.fo-real .kit-head { align-items:center; }
+.fo-real .kit-cap { margin-block:var(--ups-space-3); }
+.fo-tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--ups-space-3) var(--ups-space-6); margin-block:var(--ups-space-3); }
+.fo-tools-end { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-3); }
+.fo-tools-end.is-start { align-items:end; }
+.fo-tools-end > .field { inline-size:22ch; max-width:100%; }
+.fo-menu { position:relative; z-index:calc(var(--ups-z-inline-popover) + 1); }
+.fo-menu summary { cursor:pointer; list-style:none; display:inline-flex; align-items:center; }
+.fo-menu summary::-webkit-details-marker { display:none; }
+.fo-menu-box { position:absolute; inset-inline-end:0; display:grid; gap:var(--ups-space-4); inline-size:max-content; margin-top:var(--ups-space-2); padding:var(--ups-space-4); background:var(--ups-color-surface-raised); border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); border-radius:var(--ups-radius-control); }
+.fo-real table.dt.fo-wide { width:100%; }
+.fo-real .fo-roster table.dt td,.fo-real .fo-roster table.dt th { padding-block:var(--ups-space-1); }
+.fo-real .player-name { display:inline-flex; align-items:center; gap:var(--ups-space-3); max-width:100%; }
+.fo-real .fo-results.fo-roster table.dt { --idw:42ch; }
+.fo-real .fo-player { border:0; background:transparent; padding:0; height:auto; min-height:0; font-weight:var(--ups-weight-semibold); text-align:left; white-space:nowrap; }
+.fo-real .fo-player:hover { text-decoration:underline; }
+.fo-real tr:has(.fo-chip.taxi) td:not([data-column="status"]) { color:var(--ups-color-text-secondary); }
+.fo-real table.dt.fo-sums { --idw:34ch; }
+.fo-real table.dt th small { font-weight:var(--ups-weight-regular); }
+.fo-names :is(.player-sub,.player-tag) { display:none; }
+.fo-contract { white-space:nowrap; }
+.fo-contract.is-final { font-weight:var(--ups-weight-semibold); }
+.fo-chip { display:inline-block; padding:0 var(--ups-space-2); border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); border-radius:var(--ups-radius-control); font-size:var(--ups-size-micro); font-weight:var(--ups-weight-semibold); white-space:nowrap; }
+.fo-chip.act { border-color:var(--ups-color-accent-interactive); color:var(--ups-color-accent-interactive); }
+.fo-chip.ir { border-color:var(--ups-color-status-danger); color:var(--ups-color-status-danger); }
+.fo-chip.warn { border-color:var(--ups-color-status-warning); color:var(--ups-color-status-warning); }
+.fo-todo { white-space:nowrap; }
+.fo-todo.act { border-color:var(--ups-color-accent-interactive); color:var(--ups-color-accent-interactive); }
+.fo-todo.warn { border-color:var(--ups-color-status-warning); color:var(--ups-color-status-warning); }
+.fo-block { min-width:0; margin-block:var(--ups-space-5); }
+.fo-block > h3 { font-family:var(--ups-font-display); font-size:var(--ups-size-lede); margin:0 0 var(--ups-space-3); }
+.fo-two { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:var(--ups-space-5) var(--ups-space-9); align-items:start; }
+.fo-facts { display:grid; gap:var(--ups-space-4); margin:0; }
+.fo-facts > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:var(--ups-space-4); padding-bottom:var(--ups-space-3); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.fo-facts dt { color:var(--ups-color-text-secondary); }
+.fo-facts dd { margin:0; font-weight:var(--ups-weight-semibold); }
+.fo-facts small { display:block; font-weight:var(--ups-weight-regular); }
+.fo-list { display:grid; gap:var(--ups-space-4); margin:0; padding:0; list-style:none; }
+.fo-list > li { display:grid; grid-template-columns:14ch minmax(0,1fr); gap:var(--ups-space-4); align-items:start; padding-bottom:var(--ups-space-4); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.fo-list .fo-chip { justify-self:start; }
+.fo-entry { display:grid; gap:var(--ups-space-1); margin-bottom:var(--ups-space-3); }
+.fo-names { display:flex; flex-wrap:wrap; gap:var(--ups-space-2) var(--ups-space-5); margin-bottom:var(--ups-space-2); }
+.fo-one-who { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ups-space-3) var(--ups-space-6); }
+.fo-real .fo-results > .ubtn { margin-top:var(--ups-space-4); }
+.fo-moves { display:grid; gap:var(--ups-space-2); }
+.fo-moves > div { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-1) var(--ups-space-4); }
+.fo-real :is(.fo-moves,.fo-names,.fo-entry,.fo-one-who) .fo-player.ubtn { min-height:var(--ups-space-8); }
+.fo-moves ul { display:flex; flex-wrap:wrap; gap:var(--ups-space-1) var(--ups-space-4); margin:0; padding:0; list-style:none; }
+@media (width < 900px) { .fo-two { grid-template-columns:minmax(0,1fr); } }
+.fo-real tr:has(.fo-chip.ir) .player-tag { display:none; }
+@media (width < 600px) { .fo-real .fo-results.fo-roster table.dt,.fo-real table.dt.fo-sums { --idw:var(--ups-table-frozen-lead-min); } .fo-real .fo-roster .player-name { flex-wrap:wrap; } .fo-list > li,.fo-facts > div { grid-template-columns:minmax(0,1fr); } .fo-menu-box { inset-inline:0 auto; } }
+
+.fo-go { display:flex; flex-wrap:wrap; gap:var(--ups-space-2); }
+
+.fo-years { align-items:start; }
+.fo-years .field { inline-size:16ch; }
+.fo-last { min-height:var(--ups-density-control-height); display:flex; align-items:center; font-weight:var(--ups-weight-semibold); }
+.fo-checks { display:grid; gap:var(--ups-space-2); margin:var(--ups-space-4) 0; padding:0; list-style:none; }
+.fo-checks strong { display:inline-block; min-width:10ch; }
+.fo-checks .ok strong { color:var(--ups-color-status-success); }
+.fo-checks .no strong { color:var(--ups-color-status-danger); }
+.fo-checks .open strong { color:var(--ups-color-text-secondary); }
+.fo-cuts summary { cursor:pointer; }
+.fo-whatif .fo-tools-end,.fo-real .fo-list + .fo-tools-end { margin-top:var(--ups-space-5); }
+.fo-whatif .fo-facts { margin-bottom:var(--ups-space-5); }
+.fo-why { display:block; min-inline-size:30ch; }

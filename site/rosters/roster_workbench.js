@@ -838,6 +838,23 @@
     return cap - (safeInt(capTotal, 0) + safeInt(salaryAdjustmentTotal, 0));
   }
 
+  // Effective Cap Room: the room above minus confirmed charges MFL doesn't have yet (worker/src/cap_measures.js). null = the
+  // charges couldn't be read. A team with nothing to say has no capCharges, and its one figure is unchanged.
+  function effectiveCapSpace(team, mflSpace) {
+    var c = team && team.summary && team.summary.capCharges;
+    if (!c || mflSpace == null) return mflSpace;
+    return c.ok ? mflSpace - safeInt(c.confirmed_total, 0) : null;
+  }
+  function confirmedCharges(team) { var c = team && team.summary && team.summary.capCharges; return c ? safeInt(c.confirmed_total, 0) : 0; }
+  // The cell under "cap space": one figure, or the named figures and what is on hold or not verified.
+  function capSpaceLinesHtml(team, mflSpace) {
+    var c = team && team.summary && team.summary.capCharges;
+    if (!c) return "";
+    var eff = effectiveCapSpace(team, mflSpace);
+    return '<div class="rwb-cap-adj-desc" style="white-space:normal;">' +
+      (eff === mflSpace ? [] : ["MFL Cap Room: " + (mflSpace == null ? "—" : money(mflSpace))]).concat(asArray(c.notes)).map(escapeHtml).join("<br>") + "</div>";
+  }
+
   function normalizePlayerName(name) {
     var raw = safeStr(name);
     if (!raw) return "Unknown Player";
@@ -3212,6 +3229,30 @@
     return [leagueId, seasonValue, fid, tagSide].join("|");
   }
 
+  // EXACT TAG-PRICE ARITHMETIC (Keith 2026-12-09). `x * 1.1` is inexact in binary
+  // floating point (50000 * 1.1 = 55000.00000000001), so Math.ceil pushed an
+  // exact $55,000 up to $56,000. Integers only here. These two functions are
+  // byte-identical in site/m/front_office_tag_submit.js, site/rosters/
+  // roster_workbench.js and site/rosters/v2/front_office.js, and the Python
+  // originals are tag_bump_floor / tag_tier_base_bid in build_tag_tracking.py;
+  // tests/tag_price_exact_parity.test.mjs holds all of them to a Fraction
+  // reference. Edit one, edit all.
+  //   tagBumpFloor(aav)          -> ceil(aav * 1.10 to the next $1,000)
+  //   tagTierBaseBid(sum, count) -> ceil((sum / count) to the next $1,000)
+  function tagBumpFloor(aav) {
+    var a = Math.floor(Number(aav));
+    if (!(a > 0)) return 0;
+    var n = a * 11 + 9999;
+    return ((n - (n % 10000)) / 10000) * 1000;
+  }
+  function tagTierBaseBid(sum, count) {
+    var s = Math.floor(Number(sum));
+    var c = Math.floor(Number(count));
+    if (!(c > 0) || !(s > 0)) return 0;
+    var d = c * 1000;
+    var n = s + d - 1;
+    return ((n - (n % d)) / d) * 1000;
+  }
   function effectiveTagSalaryForRow(row) {
     // CANON §C8: the 10% floor is grounded in AAV only — never
     // current/prior salary (Keith 2026-05-19). Including salary in the
@@ -3234,7 +3275,7 @@
     var ref = row || {};
     var baseBid = safeInt(ref.tag_base_bid, 0) || safeInt(ref.tag_salary, 0);
     var bumpBase = safeInt(ref.prior_aav_week1, 0);
-    var bumpFloor = bumpBase > 0 ? Math.ceil((bumpBase * 1.1) / 1000) * 1000 : 0;
+    var bumpFloor = tagBumpFloor(bumpBase);
     return Math.max(baseBid, bumpFloor);
   }
 
@@ -3337,7 +3378,8 @@
       capTotal: capTotal,
       salaryAdjustmentTotal: adjustmentTotal,
       salaryAdjustmentBreakdown: cloneSalaryAdjustmentBreakdown(team.summary && team.summary.salaryAdjustmentBreakdown),
-      compliance: deriveCompliance(capTotal + adjustmentTotal, state.salaryCapAmount),
+      capCharges: (team.summary && team.summary.capCharges) || null,
+      compliance: deriveCompliance(capTotal + adjustmentTotal + confirmedCharges(team), state.salaryCapAmount),
       salaryAdjustmentRows: adjustmentRows,
       salaryAdjustmentSource: adjustmentSource
     };
@@ -4807,7 +4849,9 @@
         tradedSalary: safeInt(reportBreakdown.tradedSalary, 0) !== 0
           ? safeInt(reportBreakdown.tradedSalary, 0)
           : safeInt(existingBreakdown.tradedSalary, 0),
-        cutPlayers: safeInt(reportBreakdown.cutPlayers, 0) !== 0
+        // With charges MFL doesn't have yet, MFL's own amounts are used: the report may already hold one of them, and it
+        // would count twice.
+        cutPlayers: safeInt(reportBreakdown.cutPlayers, 0) !== 0 && !team.summary.capCharges
           ? safeInt(reportBreakdown.cutPlayers, 0)
           : safeInt(existingBreakdown.cutPlayers, 0),
         other: safeInt(existingBreakdown.other, 0)
@@ -4825,7 +4869,7 @@
         manualOtherDollars: safeInt(mergedBreakdown.other, 0)
       };
       team.summary.compliance = deriveCompliance(
-        safeInt(team.summary.capTotal, 0) + safeInt(team.summary.salaryAdjustmentTotal, 0),
+        safeInt(team.summary.capTotal, 0) + safeInt(team.summary.salaryAdjustmentTotal, 0) + confirmedCharges(team),
         capAmount
       );
     }
@@ -5169,6 +5213,7 @@
           salaryAdjustmentTotal: salaryAdjustmentTotal,
           salaryAdjustmentBreakdown: salaryAdjustmentBreakdown,
           salaryAdjustmentRawRows: asArray(summary.salary_adjustment_raw_rows),
+          capCharges: summary.cap_charges || null,
           compliance: compliance
         }
       });
@@ -7354,9 +7399,12 @@
     var showRounded = totalAdjustments !== 0 && roundedAdjustments !== totalAdjustments;
     var rounderDelta = roundedAdjustments - totalAdjustments;
     var effectiveAdjustments = showRounded ? roundedAdjustments : totalAdjustments;
-    var effectiveCapSpace = calculateCapSpace(totalSalary, effectiveAdjustments);
-    var effectiveCapSpaceText = effectiveCapSpace == null ? "—" : money(effectiveCapSpace);
-    var effectiveCapSpaceClass = effectiveCapSpace != null && effectiveCapSpace < 0 ? " is-bad" : "";
+    var mflCapSpace = calculateCapSpace(totalSalary, effectiveAdjustments);
+    var capCharges = team && team.summary && team.summary.capCharges;
+    // rounded together with what MFL has, so the figure is the same before and after a charge posts
+    var roomNow = !capCharges ? mflCapSpace : capCharges.ok ? calculateCapSpace(totalSalary, Math.round((totalAdjustments + confirmedCharges(team)) / 1000) * 1000) : null;
+    var effectiveCapSpaceText = roomNow == null ? (capCharges ? "Not available" : "—") : money(roomNow);
+    var effectiveCapSpaceClass = roomNow != null && roomNow < 0 ? " is-bad" : "";
 
     return (
       '<div class="rwb-cap-summary">' +
@@ -7389,8 +7437,8 @@
                 '</tr>'
               : '') +
             '<tr class="rwb-cap-space-row' + effectiveCapSpaceClass + '">' +
-              '<th>Cap Space Available</th>' +
-              '<td class="rwb-cell-num">' + escapeHtml(effectiveCapSpaceText) + '</td>' +
+              '<th>' + (capCharges ? "Effective Cap Room" : "Cap Space Available") + '</th>' +
+              '<td class="rwb-cell-num">' + escapeHtml(effectiveCapSpaceText) + capSpaceLinesHtml(team, mflCapSpace) + '</td>' +
             '</tr>' +
           '</tbody>' +
         '</table>' +
@@ -7429,7 +7477,7 @@
       }
     }
 
-    summary.capSpaceAvailable = calculateCapSpace(summary.capTotal, summary.salaryAdjustmentTotal);
+    summary.capSpaceAvailable = effectiveCapSpace(team, calculateCapSpace(summary.capTotal, summary.salaryAdjustmentTotal));
     return summary;
   }
 
@@ -7437,10 +7485,15 @@
     var players = (team && team.players) || [];
     var summary = {
       salary: safeInt(team && team.summary && team.summary.capTotal, 0),
-      capSpaceAvailable: calculateCapSpace(
+      capSpaceAvailable: effectiveCapSpace(team, calculateCapSpace(
+        safeInt(team && team.summary && team.summary.capTotal, 0),
+        safeInt(team && team.summary && team.summary.salaryAdjustmentTotal, 0)
+      )),
+      mflCapSpace: calculateCapSpace(
         safeInt(team && team.summary && team.summary.capTotal, 0),
         safeInt(team && team.summary && team.summary.salaryAdjustmentTotal, 0)
       ),
+      capCharges: (team && team.summary && team.summary.capCharges) || null,
       oneYearPlayers: 0,
       twoYearPlayers: 0,
       threeYearPlayers: 0,
@@ -10361,7 +10414,7 @@
           '<td class="rwb-cell-num">' + escapeHtml(money(planSummaryRow.salaryAdjustmentBreakdown.tradedSalary)) + '</td>' +
           '<td class="rwb-cell-num">' + escapeHtml(money(planSummaryRow.salaryAdjustmentBreakdown.cutPlayers)) + '</td>' +
           (showOtherAdjustments ? '<td class="rwb-cell-num">' + escapeHtml(money(planSummaryRow.salaryAdjustmentBreakdown.other)) + '</td>' : '') +
-          '<td class="rwb-cell-num' + (planSummaryRow.capSpaceAvailable != null && planSummaryRow.capSpaceAvailable < 0 ? ' rwb-cap-space-negative' : '') + '">' + escapeHtml(planSummaryRow.capSpaceAvailable == null ? "—" : money(planSummaryRow.capSpaceAvailable)) + '</td>' +
+          '<td class="rwb-cell-num' + (planSummaryRow.capSpaceAvailable != null && planSummaryRow.capSpaceAvailable < 0 ? ' rwb-cap-space-negative' : '') + '">' + escapeHtml(planSummaryRow.capSpaceAvailable == null ? "—" : money(planSummaryRow.capSpaceAvailable)) + (planSummaryRow.capCharges ? '<div class="rwb-cap-adj-desc">Effective Cap Room</div>' + capSpaceLinesHtml(teamRow, planSummaryRow.mflCapSpace) : "") + '</td>' +
           '<td class="rwb-cell-num">' + escapeHtml(String(planSummaryRow.taxiPlayers)) + '</td>' +
         '</tr>'
       );
@@ -10859,13 +10912,12 @@
           if (rankDelta !== 0) return rankDelta;
           return compareText(a && a.player_name, b && b.player_name);
         });
-        var avg = nextPlayers.length ? (total / nextPlayers.length) : 0;
         nextTiers.push({
           tier: safeInt(tier.tier, 0),
           label: safeStr(tier.label),
           rank_min: minRank,
           rank_max: maxRank,
-          base_bid: avg > 0 ? Math.ceil(avg / 1000) * 1000 : 0,
+          base_bid: tagTierBaseBid(total, nextPlayers.length),
           players: nextPlayers
         });
       }

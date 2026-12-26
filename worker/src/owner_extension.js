@@ -10,6 +10,8 @@
 //   • what: the canonical price (extension_pricing.js priceExtension); a loaded 2-year extension is the canonical flat
 //     2-year price with its two extension years redistributed (each ≥ 20% of the extension total, whole $1K, FL when
 //     Y2 > Y3, BL when Y2 < Y3) and counts toward the 5-loaded cap, read from MFL (unreadable ⇒ refused);
+//   • the limit: a 2-year extension makes three years in all, so it uses one of the team's six three-year spots now
+//     (three_year_limit.js; unreadable ⇒ refused);
 //   • the terms the owner saw: the request carries the contract string the owner was shown; a different current price
 //     is refused (`terms_changed`) and nothing is written.
 //
@@ -22,6 +24,7 @@
 //               automatically: an unchanged read does not prove the original cannot still land. The status read and the
 //               owner's identical repeat re-read MFL; the commissioner may release it (then the owner may try again).
 //   mfl_refused MFL answered with an explicit error and still shows the old contract: nothing applied; may be tried again
+//   expired     claimed, then not sent: the team reached its three-year limit first. May be tried again
 //   released    the commissioner released an unconfirmed claim after checking MFL (at least RELEASE_QUIET_MS after it was
 //               sent). Only the IDENTICAL request may then be sent again: if the lost original lands late after all, it
 //               writes the same contract, so MFL ends the same either way. A different extension is the commissioner's.
@@ -32,6 +35,7 @@
 
 import { parseContractInfo } from "./extension_pricing.js";
 import { mflImportAnswerIsOk } from "./trade_execution.js";
+import { usesThreeYearSpot, threeYearInFlight, checkThreeYearLimit, SEND_WITHIN_MS, TOO_SLOW } from "./three_year_limit.js";
 
 export const OWNER_EXT_PATHS = Object.freeze({
   OPTIONS: "/api/contracts/extension-options",
@@ -209,7 +213,7 @@ export const RUNS_DDL = `CREATE TABLE IF NOT EXISTS ${RUNS_TABLE} (
   PRIMARY KEY (league_id, season, player_id))`;
 
 export const OPEN_STATES = Object.freeze(["claimed", "sending", "unconfirmed"]);
-export const RETRYABLE_STATES = Object.freeze(["mfl_refused", "released"]);
+export const RETRYABLE_STATES = Object.freeze(["mfl_refused", "expired", "released"]);
 
 /** The request's identity for repeats: the option, the loaded split and the exact contract the owner was shown. */
 export function requestHash({ option, y2, expected }) {
@@ -237,7 +241,7 @@ export function decideExisting(row, hash, nowMs) {
     if (Number.isFinite(age) && age >= 0 && age < CLAIM_STALE_MS) return { action: "reply", http: 409, body: { ok: false, status: "in_progress", ...base, message: "An extension for this player is already being processed." } };
     return { action: "reclaim" };   // validated but never sent, and long enough ago that its request is over
   }
-  if (st === "mfl_refused") return { action: "reclaim" };   // MFL refused it outright: nothing was applied
+  if (st === "mfl_refused" || st === "expired") return { action: "reclaim" };   // MFL refused it outright, or it was never sent: nothing was applied
   if (st === "released") {
     return same ? { action: "reclaim" }
       : { action: "reply", http: 409, body: { ok: false, status: "released_same_terms_only", ...base, message: "Your earlier extension for this player was sent but never confirmed. Only the same extension can be sent again; for different terms, ask the commissioner." } };
@@ -287,6 +291,7 @@ export async function moveRun(db, k, from, to, fields, nowIso) {
  *   db, nowMs(),
  *   review()            → { ok, review: { "1YR": {canonical, eligibility, reason?, detail?}, "2YR": {...} }, live, playerName, position } | { ok:false, http, reason, detail }
  *   loaded()            → { others: number|null }
+ *   threeYear()         → threeYearOnRoster's answer | null   (MFL rosters, now; read only for a contract that would use a spot)
  *   readPlayer()        → { salary, contractYear, contractStatus, contractInfo } | null   (MFL salaries export, uncached)
  *   sleep(ms), readbackWaitsMs   optional: the read-back's waits (default READBACK_WAITS_MS)
  *   postImport(xml)     → { status, text }   (throws when no answer arrives)
@@ -329,6 +334,11 @@ export async function submitOwnerExtension(deps, input) {
   }
   const prior = rv.live ? { salary: s(rv.live.salary), contractYear: s(rv.live.contractYear), contractStatus: s(rv.live.contractStatus), contractInfo: s(rv.live.contractInfo) } : null;
   if (!prior) return reply(503, { ok: false, status: "refused", reason: "live_contract_unreadable", message: "The player's contract couldn't be read, so nothing was changed." });
+  const limited = usesThreeYearSpot(terms);
+  const onRoster = limited ? await Promise.resolve().then(() => deps.threeYear()).catch(() => null) : null;
+  const threeYear = async () => checkThreeYearLimit(terms, onRoster, limited ? await threeYearInFlight(deps.db, k, fid, deps.nowMs(), CLAIM_STALE_MS).catch(() => null) : []);
+  const lim = await threeYear();
+  if (!lim.ok) return reply(lim.http, { ok: false, status: "refused", reason: lim.reason, message: lim.detail });
 
   // claim the player for this season, once
   const nowIso = new Date(deps.nowMs()).toISOString();
@@ -342,6 +352,15 @@ export async function submitOwnerExtension(deps, input) {
     const now = await getRun(deps.db, k).catch(() => null);
     const d = now ? decideExisting(now, hash, deps.nowMs()) : null;
     return d && d.action === "reply" ? { http: d.http, body: d.body } : reply(409, { ok: false, status: "in_progress", message: "An extension for this player is already being processed." });
+  }
+  // again now that the claim is visible: of two contracts sent together for the last spot, they can't both pass
+  const again = await threeYear();
+  // the time from claim to send stays well inside CLAIM_STALE_MS: past that, another request would stop counting this claim
+  const slow = limited && deps.nowMs() - Date.parse(nowIso) >= SEND_WITHIN_MS;
+  if (!again.ok || slow) {
+    const why = again.ok ? TOO_SLOW : again;
+    await moveRun(deps.db, k, ["claimed"], "expired", { settled_at_utc: nowIso, detail: why.reason }, nowIso).catch(() => false);
+    return reply(why.http, { ok: false, status: "refused", reason: why.reason, message: why.detail });
   }
   // from here the import may reach MFL: mark it before sending
   if (!(await moveRun(deps.db, k, ["claimed"], "sending", { sent_at_utc: nowIso }, nowIso).catch(() => false))) {

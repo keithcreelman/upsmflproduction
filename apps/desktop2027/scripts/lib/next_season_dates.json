@@ -1,0 +1,20 @@
+{
+ "note": "The league server's own list of next season's dates (/api/league-events?season=2027), read once. Checked against the league rules on every build. Dates only.",
+ "season": 2027,
+ "readAt": "2026-12-24T20:50:22Z",
+ "dates": {
+  "ups_rookieextension_deadline": "2027-05-27",
+  "ups_tag_deadline": "2027-05-27",
+  "ups_rookie_draft": "2027-05-30",
+  "ups_expired_rookie_auction_start": "2027-05-31",
+  "ups_last_day_for_cuts": "2027-07-29",
+  "ups_fa_auction_start": "2027-07-31",
+  "ups_faa_nom_deadline": "2027-08-10",
+  "ups_contract_deadline": "2027-09-05"
+ },
+ "times": {
+  "ups_expired_rookie_auction_start": "06:00",
+  "ups_last_day_for_cuts": "12:00",
+  "ups_fa_auction_start": "12:00"
+ }
+}

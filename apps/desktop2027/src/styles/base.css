@@ -88,8 +88,17 @@ a:hover { text-decoration: underline; }
 /* ---------- page layout ---------- */
 .pg { padding: var(--ups-space-8) var(--ups-column-margin) var(--ups-space-11); }
 .pg-title { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--ups-space-3) var(--ups-space-6); }
-.pg-title h1 { font-family: var(--ups-font-display); font-size: var(--ups-display-page-title); font-weight: var(--ups-weight-bold); margin: 0; line-height: var(--ups-lh-heading); }
+/* One title size for every page, smaller on a phone. Nothing else sets it, so no two pages open differently. */
+.pg-title h1 { font-family: var(--ups-font-display); font-size: var(--ups-shell-page-title); font-weight: var(--ups-weight-bold); margin: 0; line-height: var(--ups-lh-tight); }
 .pg-title .sub { color: var(--ups-color-text-secondary); }
+@media (width < 600px) {
+  .pg.pg { --ups-column-margin: var(--ups-space-5); --ups-gutter: var(--ups-space-5); padding-block-start: var(--ups-space-3); }
+  .pg-title { gap: var(--ups-space-1) var(--ups-space-4); }
+  .pg-title h1 { font-size: var(--ups-shell-page-title-small); }
+  .pg-title > .pg-aux { margin-inline-start: auto; }
+  .pg-title:has(> .pg-aux) > :is(.sub, span:not([class*="u-ident"])) { order: 1; flex: 1 1 100%; }
+  .pg-title > :is(.sub, span:not([class*="u-ident"])) { font-size: var(--ups-size-caption); line-height: var(--ups-lh-label); }
+}
 .tabs { display: flex; gap: var(--ups-space-6); border-bottom: var(--ups-border-width-hairline) solid var(--ups-color-border-strong); margin: var(--ups-space-5) 0 var(--ups-space-6); flex-wrap: wrap; }
 .tabs a { color: var(--ups-color-text-secondary); padding: var(--ups-space-4) var(--ups-space-2); font-weight: var(--ups-weight-medium); }
 .tabs a[aria-current="page"] { color: var(--ups-color-text-primary); font-weight: var(--ups-weight-semibold); box-shadow: inset 0 calc(-1 * var(--ups-border-width-indicator)) 0 var(--ups-color-accent-brand-on-surface); }

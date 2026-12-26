@@ -1,0 +1,41 @@
+// Plans side by side, with "No moves" first. A live plan uses today's numbers; a saved scenario shows its own from the day it was saved.
+import { planName } from './plan_panel.js';
+import { h } from '../../lib/dom.js';
+import { moveKey } from '../../data/plans.js';
+import { missingParts, planStatus, seasonOf, SEASON } from '../../data/planner.js';
+import { weeksText } from '../standings/as_of.js';
+import { NameLink, moveWords, tradeWords, words, usd, small, button, planHref, savedOn, savedView, LIM, CAP, tagTotals } from './desk.js';
+
+/**
+ * Last season's points of the players a plan has signed for next season: {kept, lost, added, unknown}, or null when the plan doesn't say who they are (a saved
+ * scenario). Kept and lost are players on the team today; added are the others. A player without a score on record isn't counted as 0: unknown says how many.
+ */
+export function production(x, today, pointsOf) {
+  if (!x.state?.values) return null; const signed = new Set([...x.state].filter(([, r]) => r.y[1] != null && !r.ghost).map(([id]) => id)), out = { kept: 0, lost: 0, added: 0, unknown: 0 };
+  for (const id of new Set([...today, ...signed])) { const p = pointsOf(id), part = !today.has(id) ? 'added' : signed.has(id) ? 'kept' : 'lost'; if (p == null) out.unknown += 1; else out[part] += p; }
+  return out;
+}
+const tenths = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+export function Compare(d) {
+  const live = d.book.plans.map((p) => ({ id: p.id, n: planName(d, p), live: true, x: d.E.evaluate(p, { now: d.now }) })), whole = d.book.saved.filter((s) => !missingParts(s.snap).length && seasonOf(s.snap) === SEASON), hurt = d.book.saved.filter((s) => !whole.includes(s)), saved = whole.map((s) => ({ id: s.id, n: s.n, s, x: s.snap.res })), all = [...live, ...saved];
+  const off = new Set(d.view.compareOff ??= saved.map((s) => s.id)), base = { n: 'No moves', x: d.none }, list = [base, ...all.filter((p) => !off.has(p.id))], seen = new Map();
+  for (const p of list.slice(1)) for (const z of p.x.items) { const key = moveKey(z.m); seen.set(key, seen.has(key) ? seen.get(key) + 1 : 1); }
+  const flip = (id) => { if (off.has(id)) off.delete(id); else off.add(id); d.show({ compareOff: [...off] }); };
+  const row = (label, of, cls) => h('tr', { class: cls ?? null }, h('th', { scope: 'row', class: 'l' }, label), list.map((p) => h('td', { class: 'l' }, of(p))));
+  const money = (of) => (p) => (same(of(p.x), of(base.x)) ? words(of(p.x)) : h('b', null, words(of(p.x)))), count = (of) => (p) => (of(p.x) === of(base.x) ? String(of(p.x)) : h('b', null, String(of(p.x))));
+  const today = new Set(d.team.rows.map((r) => r.id)), made = new Map(list.map((p) => [p, production(p.x, today, (id) => d.index.byId.get(id)?.points ?? null)])), base_ = made.get(base);
+  const scored = (part) => (p) => { const v = made.get(p); if (!v) return small('Not kept with this scenario'); const t = tenths(v[part]); return t === tenths(base_[part]) ? t : h('b', null, t); };
+  const next = d.next, head = (p) => (p === base ? ['No moves', small('Today')] : p.live ? [h('button', { type: 'button', class: 'fo-nm', on: { click: () => { d.change(() => d.book.open(p.id)); location.hash = planHref('plan'); } } }, p.n), small(`Live${p.id === d.book.plan.id ? ', open now' : ''}`)]
+    : [h('button', { type: 'button', class: 'fo-nm', on: { click: () => { Object.assign(d.view, { scenario: p.id, check: null }); location.hash = planHref('saved'); } } }, p.n), small(`${savedOn(p.s)}. Not a current plan.`)]);
+  const moves = (p) => (p.x.items.length ? h('ul', { class: 'fo-cml' }, p.x.items.map((z, i) => { const t = p.s?.txt?.[i], trade = z.m.k === 'trade', v = p.s ? savedView(d, p.s) : d; return h('li', { class: z.ok ? null : 'is-off' }, z.done ? small('Done. ') : null, list.length > 2 && seen.get(moveKey(z.m)) > 1 ? small('In another plan too. ') : null, trade ? [t?.[0] ?? moveWords(v, z.m), '. ', small(t?.[1] ?? tradeWords(v, z.m))] : [NameLink(d, z.m.id, z.m.n), ' ', small(t?.[1] ?? moveWords(v, z.m))], z.ok ? null : h('small', { class: 'fo-warn' }, ' Not counted')); })) : small('None'));
+  const problems = (p) => { const n = p.x.items.filter((z) => !z.ok).length, s = planStatus(p.x), l = [...(s ? [`${s.text}.`] : []), ...p.x.stop, ...(n && s?.key !== 'out' ? [`${n} ${n === 1 ? 'move isn’t' : 'moves aren’t'} counted.`] : []), ...p.x.warn, ...(p.x.asks.length && s?.key !== 'asks' ? [`${p.x.asks.length} ${p.x.asks.length === 1 ? 'rule isn’t' : 'rules aren’t'} settled.`] : [])]; const info = p.x.info ?? []; return [l.length ? h('small', { class: 'fo-warn' }, l.join(' ')) : info.length ? null : small('None'), info.length ? small(`For information: ${info.join(' ')}`) : null]; };
+  return [h('div', { class: 'fo-row', role: 'group', 'aria-label': 'Which to compare' }, all.map((p) => button([p.n, p.live ? null : small(' saved')], () => flip(p.id), { pressed: !off.has(p.id), fk: `fo-compare-${p.id}` }))),
+    h('p', null, 'Bold is different from making no moves. Live plans use today’s numbers. Saved scenarios show the numbers from the day they were saved.'),
+    hurt.length ? h('p', { class: 'fo-warn' }, `${hurt.map((s) => `“${s.n ?? 'Not named'}”`).join(', ')} can’t be compared, because part of what was saved is missing or it is from another season. Open it under Saved scenarios to see what.`) : null,
+    h('div', { class: 'fo-sc', role: 'region', tabindex: '0', 'aria-label': 'Plans side by side, scrolls sideways' }, h('table', { class: 'fo-t fo-cmp' }, h('caption', { class: 'sr-only' }, 'Plans side by side'), h('thead', null, h('tr', null, h('td'), list.map((p) => h('th', { scope: 'col', class: 'l' }, head(p))))), h('tbody', null,
+      row(`${next} room before rookies`, money((x) => x.room[1]), 'fo-total'), row(`${next} room after rookies`, money((x) => x.after[1])), row(`${next + 1} room after rookies`, money((x) => x.after[2])), row(`${next + 2} room after rookies`, money((x) => x.after[3])), row(`${d.team.season} room`, money((x) => x.room[0])), row(`New penalties in ${next}`, money((x) => x.pen[1])),
+      list.some((p) => p.x.buy[1]) ? row(`Auction spending planned, ${next}`, money((x) => x.buy[1])) : null, list.some((p) => p.x.caps.slice(1).some((c) => c !== CAP)) ? row(`Cap limits assumed, ${next} to ${next + 2}`, (p) => p.x.caps.slice(1).map(usd).join(', ')) : null,
+      row(`Players for ${next}, counting round 1 rookies`, count((x) => x.n)), row(`Least it takes to reach ${LIM.min}`, money((x) => x.fill)), row('Starting spots filled, of 18', count((x) => x.lineup.filled)), row(`Loaded contracts, of ${LIM.loaded}`, count((x) => x.lim[1].loaded)), row(`Deals with three years left, ${d.team.season}, of ${LIM.three}`, count((x) => x.lim[0].three)), row(`${d.team.season} points kept`, scored('kept')), row(`${d.team.season} points lost`, scored('lost')), row(`${d.team.season} points added`, scored('added')), row('Moves', moves), row('Problems', problems)))),
+    list.map((p) => tagTotals(p.x, next)).find(Boolean) ?? null, h('p', { class: 'muted cap' }, `Points kept, lost and added are ${d.team.season} points, ${weeksText(1, d.index.regularThrough)}, whoever had the player. Kept and lost are players on your team today, by whether the plan has them signed for ${next}. Taxi players count. Rookies and planned auction buys have no points yet.${base_?.unknown ? ` Players without points on record aren’t counted: ${base_.unknown}.` : ''}`)];
+}

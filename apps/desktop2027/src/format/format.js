@@ -148,7 +148,7 @@ export function amountOrUnknown(v, opts) {
   return o.compact ? moneyCompact(v) : moneyExact(v);
 }
 /** Upper bound (bidding power, spending power): "At most $41,500". Unknown -> "Not available". */
-export function atMost(v) { return isAmount(v) ? `At most ${moneyExact(v)}` : STATE.NOT_AVAILABLE; }
+export function atMost(v) { return isAmount(v) ? v < 0 ? `At least ${moneyExact(-v)} over` : `At most ${moneyExact(v)}` : STATE.NOT_AVAILABLE; }
 /** Lower bound (commitments with unrecovered entries): "At least $12,000". Unknown -> "Not available". */
 export function atLeast(v) { return isAmount(v) ? `At least ${moneyExact(v)}` : STATE.NOT_AVAILABLE; }
 /** Ledger total that separates verified money from unverified entries.
@@ -224,11 +224,12 @@ export function contractType(raw) {
   const r = raw == null ? '' : String(raw).trim();
   const u = r.toUpperCase();
   let label = null;
-  if (/\bROOKIE\b|^RK\b|^R-/.test(u)) label = 'Rookie';
+  // "Rookie-FAA", "Rookie-WW", "Rookie-MYM": an NFL rookie on that kind of contract. Only "Rookie" and "Rookie-Draft" are the Rookie Draft's own deal.
+  if (/^(ROOKIE|RK|R)(-DRAFT)?(-(FL|BL))?$|^(ROOKIE|RK|R)\b(?!.*(FAA|ERA|WW|MYM|EXT|TAG|AUCTION|RESTRUCT|VETERAN))/.test(u)) label = 'Rookie';
   else if (/RESTRUCT/.test(u)) label = 'Restructure';
   else if (/\bMYM\b|MID-?YEAR/.test(u)) label = 'MYM';
   else if (/\bTAG\b|FRANCHISE TAG|TRANSITION TAG/.test(u)) label = 'Tag';
-  else if (/EXT/.test(u)) label = 'Extension';
+  else if (/EXT/.test(u) && !/AVAILABLE/.test(u)) label = 'Extension';   // MFL's 2011 "Extension Available" says he could be extended, not that he was
   else if (/\bWW\b|WAIVER|FREE ?AGENT PICKUP/.test(u)) label = 'WW';
   else if (/AUCTION|\bFAA\b|\bERA\b/.test(u)) label = 'Auction';
   const modifiers = [];
@@ -291,3 +292,20 @@ export function initialsOf(name) {
 }
 /** "1 action", "2 actions". */
 export function plural(n, one, many) { return `${n} ${n === 1 ? one : (many || one + 's')}`; }
+// '2026-12-22' -> 'Dec 22, 2026'. A calendar date with no time or zone; anything else reads as not available.
+export function snapshotDateLabel(value) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(value || '');
+  const month = m && ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1];
+  return month ? month + ' ' + Number(m[3]) + ', ' + m[1] : 'Not available';
+}
+// '2026-12-24' -> 'Thu, Dec 24, 2026'.
+export function weekdayDateLabel(value) {
+  const label = snapshotDateLabel(value);
+  if (label === 'Not available') return label;
+  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(value + 'T00:00:00Z').getUTCDay()] + ', ' + label;
+}
+// A clock time already recorded in Eastern Time: '20:00' -> '8:00 PM ET'.
+export function easternTimeLabel(value) {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value || '');
+  return m ? (Number(m[1]) % 12 || 12) + ':' + m[2] + (Number(m[1]) < 12 ? ' AM' : ' PM') + ' ET' : 'Not available';
+}

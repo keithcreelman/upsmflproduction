@@ -1,0 +1,75 @@
+// Every player's UPS score by week, each free agent's NFL team, and the current week's projections. All three come from MFL's own public
+// league exports (playerScores, players, projectedScores), captured by scripts/capture_player_exports.mjs into one reviewed file and pinned by hash.
+// The daily snapshot's weekly results list only players on a UPS active roster. They stay the record: every score they hold must be the same here,
+// or the build is refused. Missing stays missing, never zero.
+import fs from 'node:fs';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {CAPTURE_PIN} from './capture_pin.mjs';
+const refuse=why=>{throw Error('Player exports refused: '+why);};
+const need=(ok,why)=>{if(!ok)refuse(why);};
+export const CAPTURE_PATH='captures/player_exports.json';
+export const sha=b=>createHash('sha256').update(b).digest('hex');
+const LEAGUE='74598',ID=/^\d{1,7}$/,AT=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/;
+const displayName=n=>{const i=n.indexOf(', ');return i<1?n:n.slice(i+2)+' '+n.slice(0,i);};   // MFL writes "Last, First"
+const one=v=>typeof v==='string'&&/^-?\d+(?:\.\d)?$/.test(v)?Math.round(Number(v)*10)/10:refuse('a number');
+const rowsOf=v=>v===undefined?[]:Array.isArray(v)?v:[v];
+/** The scores in one weekly export: {id: points}. A blank is left out. An answer for another week, or far too short to be everyone, is refused. */
+function weekly(raw,root,week){
+ const body=raw?.[root],out={};need(body&&Number(body.week)===week,root+' week '+week);
+ for(const p of rowsOf(body.playerScore)){
+  const id=String(p.id??''),v=p.score;
+  if(v===undefined||v===''){continue;}
+  need(ID.test(id)&&!Object.hasOwn(out,id),root+' player');need(p.week===undefined||Number(p.week)===week,root+' row week');out[id]=one(v);
+ }
+ need(Object.keys(out).length>=500,root+' week '+week+' coverage');
+ return out;
+}
+/** Raw answers → the one capture file. answers: [{type, week?, readAt, bytes}]. Only what the site needs is kept; each raw answer's own hash is recorded.
+ *  unnamed: the free agents the older player directory can't name. Only theirs are taken from this one. */
+export function makeCapture(answers,{season,unnamed=new Set()}){
+ const read=a=>JSON.parse(a.bytes.toString('utf8')),of=type=>answers.filter(a=>a.type===type);
+ const scores=of('playerScores').sort((a,b)=>a.week-b.week),projected=of('projectedScores'),directory=of('players');
+ need(scores.length&&scores.every((a,i)=>a.week===i+1),'every finished week, in order');need(projected.length===1&&projected[0].week===scores.length+1,'projections for the week after');need(directory.length===1,'one player directory');
+ need(answers.every(a=>AT.test(a.readAt)),'read times');
+ const weeks=scores.map(a=>weekly(read(a),'playerScores',a.week)),ids=[...new Set(weeks.flatMap(w=>Object.keys(w)))].sort((a,b)=>a-b);
+ const people=read(directory[0]).players?.player;need(Array.isArray(people)&&people.length>=1500,'directory coverage');
+ const listed=people.filter(p=>!/^(?:TM..|Def|ST|Off|Coach)$/.test(p.position)).sort((a,b)=>a.id-b.id);
+ need(new Set(listed.map(p=>p.id)).size===listed.length&&listed.every(p=>ID.test(p.id)&&/^[A-Z]{1,5}$/.test(p.position)&&/^[A-Z]{2,3}$/.test(p.team)),'directory rows');
+ return {league:LEAGUE,season,sources:answers.slice().sort((a,b)=>a.type.localeCompare(b.type)||(a.week??0)-(b.week??0)).map(a=>({type:a.type,week:a.week??null,readAt:a.readAt,sha256:sha(a.bytes)})),
+  scores:Object.fromEntries(ids.map(id=>[id,weeks.map(w=>w[id]??null)])),teams:Object.fromEntries(listed.map(p=>[p.id,unnamed.has(p.id)?[p.position,p.team,displayName(p.name)]:[p.position,p.team]])),projected:weekly(read(projected[0]),'projectedScores',projected[0].week)};
+}
+/** One player a line, so a change reads as a change. */
+export function captureText(c){
+ const block=o=>'{\n'+Object.entries(o).map(([k,v])=>' '+JSON.stringify(k)+':'+JSON.stringify(v)).join(',\n')+'\n}';
+ return '{"league":'+JSON.stringify(c.league)+',"season":'+c.season+',\n"sources":[\n'+c.sources.map(s=>' '+JSON.stringify(s)).join(',\n')+'\n],\n"scores":'+block(c.scores)+',\n"teams":'+block(c.teams)+',\n"projected":'+block(c.projected)+'}\n';
+}
+const oldest=list=>list.map(s=>s.readAt).sort()[0];
+/** Puts the capture beside the pinned snapshot. Returns {everyone, projections, market}: market is the same free-agent list with each player's NFL team. */
+export function reconcileEveryone(c,snapshot){
+ need(c.league===LEAGUE&&c.season===snapshot.season,'league or season');
+ const captured=c.sources.filter(s=>s.type==='playerScores').length,finished=snapshot.postseason?snapshot.postseason.currentWeek-1:snapshot.throughWeek,through=Math.min(captured,finished);
+ need(through>=snapshot.throughWeek,'finished weeks');
+ const lines=[...snapshot.playerScores.lineups,...(snapshot.postseasonLineups?.rows??[])];let same=0;
+ // Every score the weekly results recorded, and every one they recorded as missing, must read the same in the export that covers everyone.
+ for(const line of lines)if(line.week<=through)for(const p of line.players){need((c.scores[p.playerId]?.[line.week-1]??null)===p.points,'Week '+line.week+' score of player '+p.playerId+' differs from the weekly results');same++;}
+ const byRoster=snapshot.playerScores.rows;
+ for(const r of byRoster)r.weeks.forEach((v,i)=>need(v===null||c.scores[r.playerId]?.[i]===v,'roster score of player '+r.playerId));
+ for(const r of snapshot.rosters.rows)need(!c.teams[r.playerId]||!r.position||c.teams[r.playerId][0]===r.position,'position of player '+r.playerId);
+ const wanted=[...snapshot.rosters.rows,...snapshot.market.rows].map(r=>r.playerId),known=new Set(wanted),readAt=type=>oldest(c.sources.filter(s=>s.type===type));
+ const everyone={readAt:readAt('playerScores'),throughWeek:through,checkedScores:same,rows:wanted.filter(id=>c.scores[id]?.slice(0,through).some(v=>v!==null)).sort((a,b)=>a-b).map(id=>({playerId:id,weeks:c.scores[id].slice(0,through)}))};
+ const week=c.sources.find(s=>s.type==='projectedScores').week;
+ const projections={week,readAt:readAt('projectedScores'),rows:Object.entries(c.projected).filter(([id])=>known.has(id)).map(([playerId,points])=>({playerId,points}))};
+ const market={...snapshot.market,teamsAt:readAt('players'),rows:snapshot.market.rows.map(r=>{
+  const [position=null,nflTeam=null,name=null]=c.teams[r.playerId]??[],found=r.name===null&&name!==null&&/^[^\x00-\x1f\x7f<>@]{1,120}$/.test(name);
+  need(!r.position||!position||r.position===position,'position of player '+r.playerId);
+  return {...r,name:found?name:r.name,position:r.position??position,nameSource:found?'MFL player directory':r.nameSource,nflTeam};
+ })};
+ market.identified=market.rows.filter(r=>r.name!==null).length;
+ return {everyone,projections,market};
+}
+export function checkedCapture(bytes,pin=CAPTURE_PIN){
+ need(sha(bytes)===pin.sha256,'the capture file is not the pinned one');
+ return JSON.parse(bytes.toString('utf8'));
+}
+export const readPinnedEveryone=(root,snapshot)=>reconcileEveryone(checkedCapture(fs.readFileSync(path.join(root,CAPTURE_PATH))),snapshot);

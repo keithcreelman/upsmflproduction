@@ -48,7 +48,7 @@ function boot(opt = {}) {
     return Promise.resolve(r);
   };
   vm.runInContext(
-    "var host = document.getElementById('asw-view-fpa'); var THIS_YEAR = 2026; var API_BASE = 'https://w.test';" +
+    "var host = document.getElementById('asw-view-fpa'); var STATS_YEAR = 2026; var API_BASE = 'https://w.test';" +
     "function notifyResize(){}\n" + CODE + "\nthis.__t = { fpa: fpa, sched: sched, schedRenderShell: schedRenderShell, schedLoad: schedLoad, schedPaint: schedPaint };", ctx);
   const T = ctx.__t;
   const v = {

@@ -1,0 +1,11 @@
+{
+  "name": "ups-desktop2-observation-candidate",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "jose": "6.3.1"
+  },
+  "devDependencies": {
+    "wrangler": "4.176.0"
+  }
+}

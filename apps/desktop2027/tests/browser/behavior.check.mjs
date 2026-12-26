@@ -206,7 +206,7 @@ test('no network: every request is a same-origin static GET; outside and non-GET
     assert.deepEqual({ ...attempts, refused: undefined }, { 'fetch-outside': 'refused', 'fetch-post': 'refused', 'fetch-api': 'refused', xhr: 'refused', websocket: 'refused', eventsource: 'refused', beacon: false, refused: undefined });
     assert.ok(attempts.refused >= 7);
     assert.ok(p.requests.length > 10);
-    for (const r of p.requests) { const u = new URL(r.url); assert.equal(u.origin, BASE, `request to ${r.url}`); assert.equal(r.method, 'GET'); assert.ok(/\.(html|js|css|json|woff2|txt)$|\/$/.test(u.pathname), `static: ${r.url}`); }
+    for (const r of p.requests) { const u = new URL(r.url); assert.equal(u.origin, BASE, `request to ${r.url}`); assert.equal(r.method, 'GET'); assert.ok(/\.(html|js|css|json|woff2|txt)$|\/$/.test(u.pathname) || (!!process.env.UPS_IDENTITY_REVIEW_ZIP && /^\/identity\/00(?:0[1-9]|1[0-2])-[a-f0-9]{16}\.(?:png|svg)$/.test(u.pathname)), `static: ${r.url}`); }
     assert.deepEqual(violations, [], 'no CSP violations in normal use');
     assert.deepEqual(p.errors, []);
   } finally { await p.close(); }
@@ -238,7 +238,7 @@ test('preferences persist: theme (all three plus match), Vibrant/Plain, density,
     await pg.reload(); await pg.waitForFunction(() => window.__upsReady);
     const st = await pg.evaluate(() => ({ cls: [...document.documentElement.classList], pos: document.documentElement.dataset.upsPos, dens: document.documentElement.dataset.upsDensity, mot: document.documentElement.dataset.upsMotion, raw: localStorage.getItem('ups2.f0.prefs') }));
     assert.ok(st.cls.includes('ups-theme-hc')); assert.equal(st.pos, 'plain'); assert.equal(st.dens, 'compact'); assert.equal(st.mot, 'reduced');
-    assert.deepEqual(JSON.parse(st.raw), { theme: 'hc', pos: 'plain', density: 'compact', motion: 'reduced' });
+    assert.deepEqual(JSON.parse(st.raw), { theme: 'hc', pos: 'plain', density: 'compact', text: 'standard', motion: 'reduced' });
     assert.equal(await pg.getAttribute('.useg[data-name="theme"] [aria-checked="true"]', 'role'), 'radio');
     // theme is applied before first paint: boot.js sets the class from localStorage on the very first frame
     const early = (await (await pg.request.get(`${BASE}/boot.js`)).text()).includes('ups2.f0.prefs'); assert.ok(early);
@@ -312,6 +312,10 @@ test('Home: Alerts wording, the editorial lead rule, the live-event spotlight, m
 
 test('identity slot: labeled initials fallback with an empty manifest; artwork appears when a manifest names it (no component change)', { skip }, async () => {
   let p = await openPage(browser, { route: 'library' });
+  if (process.env.UPS_IDENTITY_REVIEW_ZIP) {
+    await p.page.addInitScript(()=>{window.__UPS_IDENTITY__={version:0,franchises:{}};});
+    await p.page.reload();await p.page.waitForFunction(()=>window.__upsReady);
+  }
   try {
     const n = await p.page.locator('#lib-identity .u-ident.u-init').count(); assert.ok(n >= 5);
     assert.match(await p.page.getAttribute('#lib-identity .u-ident.u-init', 'aria-label'), /initials; artwork not available/);
@@ -324,4 +328,721 @@ test('identity slot: labeled initials fallback with an empty manifest; artwork a
   await page.goto(`${BASE}/#/home`); await page.waitForFunction(() => window.__upsReady);
   assert.ok(await page.locator('.u-ident.is-art img').count() >= 1, 'artwork shown from the manifest');
   await ctx.close();
+});
+
+test('Front Office: filters, sort, detail focus return, cap plan and new sections at desktop and phone widths', { skip }, async () => {
+  for (const width of [320, 375, 1024, 1920]) {
+    const p = await openPage(browser, { route: 'front-office', width });
+    try {
+      const pg = p.page;
+      assert.equal(await pg.locator('.fo-results tbody tr:not(.dt-group)').count(), 30);
+      assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.equal(await pg.locator('.fo-results .dt-group').count(), 6);
+      await pg.getByRole('button',{name:'Collapse all',exact:true}).click();
+      assert.equal(await pg.locator('.fo-player').count(),0);
+      await pg.getByRole('button',{name:'Expand all',exact:true}).click();
+      assert.equal(await pg.locator('.fo-player').count(),30);
+      await pg.getByText('Display',{exact:true}).click();
+      await pg.check('#fo-display-cut');
+      assert.ok(await pg.getByRole('columnheader',{name:'If cut now'}).count());
+      await pg.uncheck('#fo-display-cut');
+      assert.equal(await pg.getByRole('columnheader',{name:'If cut now'}).count(),0);
+      await pg.getByText('Display',{exact:true}).click();
+      await pg.selectOption('#fo-term', 'tag');
+      await pg.selectOption('#fo-pos', 'QB');
+      assert.equal(await pg.locator('.fo-results tbody tr:not(.dt-group)').count(), 2);
+      await pg.fill('#fo-search', 'nonexistent');
+      assert.match(await pg.locator('.fo-results').innerText(), /No sample players/);
+      await pg.getByRole('button', {name:'Reset filters'}).click();
+      assert.equal(await pg.locator('.fo-results tbody tr:not(.dt-group)').count(), 30);
+      await pg.locator('.fo-results button[data-k="salary"]').click();
+      assert.equal(await pg.locator('.fo-results th[aria-sort="descending"]').count(), 1);
+      await pg.locator('.fo-player').first().click();
+      assert.equal(await pg.getByRole('dialog').count(), 1);
+      await pg.keyboard.press('Escape');
+      assert.equal(await pg.locator('.fo-player').first().evaluate(el => el === document.activeElement), true);
+      await pg.getByRole('button', { name:'Cap Plan', exact:true }).click();
+      assert.equal(await pg.locator('#fo-panel tbody tr').count(), 3);
+      assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await pg.getByRole('button', { name:'Contract Actions', exact:true }).click();
+      await pg.getByRole('button',{name:'Preview action'}).click();
+      assert.match(await pg.getByRole('dialog').innerText(), /action validation pending/);
+      await pg.keyboard.press('Escape');
+      await pg.selectOption('#fo-response-case','unconfirmed');
+      await pg.getByRole('button',{name:'Start response rehearsal'}).click();
+      await pg.getByRole('button',{name:'Run simulation'}).click();
+      assert.match(await pg.locator('.fo-rehearsal').innerText(),/Not confirmed/);
+      assert.equal(await pg.getByRole('button',{name:'Start response rehearsal'}).isDisabled(),true);
+      await pg.getByRole('button',{name:'Check submission status'}).click();
+      assert.match(await pg.locator('.fo-rehearsal').innerText(),/Sample response: Applied/);
+      await pg.getByRole('button',{name:'Reset rehearsal'}).click();
+      assert.equal(await pg.getByRole('button',{name:'Start response rehearsal'}).isEnabled(),true);
+      await pg.getByRole('button',{name:'Draft Picks',exact:true}).click();
+      await pg.selectOption('#fo-pick-status','Forfeited');
+      assert.equal(await pg.locator('#fo-panel tbody tr').count(),1);
+      await pg.getByRole('button',{name:'Adjustments & Penalties',exact:true}).click();
+      await pg.selectOption('#fo-ledger-year','2027');
+      assert.match(await pg.locator('#fo-panel').innerText(),/Not available/);
+      await pg.getByRole('button',{name:'Activity & History',exact:true}).click();
+      await pg.selectOption('#fo-activity-filter','Rulings');
+      assert.equal(await pg.locator('#fo-panel tbody tr').count(),1);
+      assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.deepEqual(p.errors, []);
+    } finally { await p.close(); }
+  }
+});
+
+test('Players: Browse filters, profile, browser-local Watchlist, Compare and injury estimates', {skip}, async()=>{
+  for(const width of [375,1024,1920]){
+    const p=await openPage(browser,{route:'players',width});
+    try{
+      const pg=p.page;
+      assert.equal(await pg.locator('#players-region tbody tr').count(),39);
+      await pg.selectOption('#players-ownership','Free agent');
+      assert.equal(await pg.locator('#players-region tbody tr').count(),9);
+      await pg.fill('#players-search','nonexistent');
+      assert.match(await pg.locator('#players-region').innerText(),/No sample players match/);
+      await pg.getByRole('button',{name:'Reset filters'}).click();
+      await pg.locator('#players-region .fo-player').first().click();
+      const dialog=pg.getByRole('dialog');
+      assert.equal(await dialog.count(),1);
+      await dialog.getByRole('button',{name:'Game log',exact:true}).click();
+      assert.equal(await dialog.locator('tbody tr').count(),14);
+      await dialog.getByRole('button',{name:'Add to watchlist'}).click();
+      await pg.keyboard.press('Escape');
+      await pg.getByRole('link',{name:'Watchlist',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'Watchlist');
+      assert.equal(await pg.locator('#players-region tbody tr').count(),1);
+      await pg.reload();
+      // The address keeps the section on reload; the saved watchlist is retained.
+      await pg.getByRole('link',{name:'Watchlist',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'Watchlist');
+      assert.equal(await pg.locator('#players-region tbody tr').count(),1);
+      await pg.getByRole('link',{name:'Compare',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'Compare');
+      assert.equal(await pg.locator('#players-region tbody tr').count(),8);
+      await pg.selectOption('#compare-player-1','roster-1');
+      assert.match(await pg.locator('#players-region').innerText(),/Choose two different players/);
+      await pg.getByRole('link',{name:'Injuries',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'Injuries');
+      await pg.selectOption('#players-injury','Injured reserve');
+      assert.match(await pg.locator('#players-region').innerText(),/Through season end/);
+      assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.deepEqual(p.errors,[]);
+    }finally{await p.close();}
+  }
+});
+
+test('Statistics: filters retain rank, weekly finishes, saved view and shared profile', {skip}, async()=>{
+  for(const width of [375,1024,1920]){
+    const p=await openPage(browser,{route:'statistics',width});
+    try{
+      const pg=p.page;
+      assert.equal(await pg.locator('#stats-region tbody tr').count(),32);
+      await pg.selectOption('#stats-pos','QB');
+      assert.equal(await pg.locator('#stats-region tbody tr').count(),3);
+      await pg.getByRole('button',{name:'Save view on this device'}).click();
+      await pg.getByRole('button',{name:'Reset filters'}).click();
+      assert.equal(await pg.locator('#stats-region tbody tr').count(),32);
+      await pg.getByRole('button',{name:'Load saved view'}).click();
+      assert.equal(await pg.locator('#stats-region tbody tr').count(),3);
+      await pg.locator('#stats-region .fo-player').first().click();
+      await pg.getByRole('dialog').getByRole('button',{name:'Performance',exact:true}).click();
+      assert.match(await pg.getByRole('dialog').innerText(),/Points rank/);
+      await pg.keyboard.press('Escape');
+      await pg.getByRole('button',{name:'Weekly finishes',exact:true}).click();
+      await pg.selectOption('#stats-week','1');
+      assert.match(await pg.locator('#stats-region thead').innerText(),/Week 1 points/);
+      await pg.getByRole('checkbox',{name:'Show week-by-week finishes'}).focus();
+      await pg.keyboard.press('Space');
+      assert.match(await pg.locator('#stats-region thead').innerText(),/W14 finish/);
+      await pg.getByRole('button',{name:'Opportunity',exact:true}).click();
+      assert.match(await pg.locator('#stats-region').innerText(),/Source review/);
+      await pg.getByRole('button',{name:'Waiver',exact:true}).click();
+      assert.equal(await pg.locator('#stats-region tbody tr').count(),9);
+      assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await pg.getByRole('button',{name:'Compare players',exact:true}).click();
+      await pg.waitForSelector('#players-region');
+      assert.match(await pg.locator('#players-heading').innerText(),/Compare/);
+      assert.deepEqual(p.errors,[]);
+    }finally{await p.close();}
+  }
+});
+
+
+test('Home visual reconciliation: editorial rail, wide layout, narrow reflow and full-page evidence', { skip }, async () => {
+  for (const theme of ['dark', 'light', 'hc']) for (const width of [375, 1280, 2560]) {
+    const p = await openPage(browser, { width, theme, scenario: 'week' });
+    try {
+      await p.page.evaluate(() => document.fonts.ready);
+      const boxes = await p.page.evaluate(() => {
+        const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom }; };
+        return { a: box('home-alerts'), s: box('home-snapshot'), c: box('home-center'), p: box('home-pulse'), review: document.querySelector('.hreview').getBoundingClientRect().top, doc: document.documentElement.scrollWidth, win: document.documentElement.clientWidth };
+      });
+      if (width >= 1280) {
+        assert.ok(boxes.s.x >= boxes.a.right, 'team snapshot is beside the main editorial column');
+        assert.ok(Math.abs(boxes.a.y - boxes.s.y) < 2, 'top edges align');
+      } else assert.ok(boxes.s.y >= boxes.c.bottom, 'single-column reading order on phones');
+      if (width === 2560) assert.ok(boxes.p.x >= boxes.s.right, 'wide league pulse column');
+      assert.ok(boxes.review >= Math.max(boxes.s.bottom, boxes.p.bottom, boxes.c.bottom), 'test tools follow content');
+      if (width >= 1280) assert.ok(boxes.doc <= boxes.win, 'no desktop document overflow');
+      assert.equal(await p.page.locator('.hcontents li').count(), 8);
+      assert.equal(await p.page.locator('.hmatch-own').count(),1,'the viewing franchise projection is rendered only once');
+      assert.equal(await p.page.locator('.hmatch-opponent').count(),1,'one sample opponent, no invented games');
+      assert.match(await p.page.locator('.hmatch-own').innerText(),/Projected points · Sample/);
+      await p.page.screenshot({ path: path.join(EVIDENCE, `home-editorial-${theme}-${width}.png`), fullPage: true });
+      if(width===1280){
+        await p.page.getByRole('link',{name:'Read the issue',exact:true}).click();
+        await p.page.waitForSelector('.lg-reader');
+        assert.match(await p.page.locator('.lg-reader').innerText(),/not published/);
+        await p.page.screenshot({path:path.join(EVIDENCE,`center-reader-${theme}.png`),fullPage:true});
+        await p.page.goto(`${BASE}/#/home`);
+        await p.page.getByRole('link',{name:'Earlier issues',exact:true}).click();
+        await p.page.waitForSelector('#center-heading');
+        assert.equal(await p.page.locator('#center-heading').innerText(),'Earlier issues');
+      }
+    } finally { await p.close(); }
+  }
+});
+
+
+test('Shell: More contains only folded navigation items and footer distinguishes test controls', {skip}, async()=>{
+  for (const width of [1024,1280,2560]) {
+    const p=await openPage(browser,{width,scenario:'draft'});
+    try {
+      const pg=p.page, folded=await pg.evaluate(()=>[...document.querySelectorAll('.ush-u')].filter(e=>getComputedStyle(e).display==='none').map(e=>e.textContent));
+      const more=pg.locator('[data-key="more"]');
+      assert.equal(await more.isVisible(),folded.length>0);
+      if(folded.length){await more.click();assert.deepEqual(await pg.locator('.upop .umenu a').allTextContents(),folded);await pg.keyboard.press('Escape');}
+      assert.equal(await pg.locator('.ufoot-links a').allTextContents().then(a=>a.join('|')),'Classic MFL ↗ (opens outside Desktop 2.0)|UPS Center|Discord ↗ (opens outside Desktop 2.0)|Mobile 2.0 ↗ (opens outside Desktop 2.0)|About this data');
+      assert.ok(await pg.locator('.ufoot-review #ups-report-issue').count());
+    } finally { await p.close(); }
+  }
+});
+
+test('Front Office visual evidence: grouped roster, cap reconciliation and contract display in all themes', {skip}, async()=>{
+  for (const theme of ['dark','light','hc']) {
+    const p=await openPage(browser,{route:'front-office',width:1280,theme});
+    try {
+      await p.page.evaluate(()=>document.fonts.ready);
+      assert.equal(await p.page.locator('.fo-results .dt-group').count(),6);
+      assert.equal(await p.page.locator('.fo-reconcile tbody tr').count(),5);
+      assert.equal(await p.page.getByRole('columnheader',{name:'If cut now'}).count(),0);
+      const groupSums=await p.page.locator('.fo-results tbody').evaluateAll(groups=>groups.map(g=>{
+        const dollars=t=>Number(t.replace(/[^0-9]/g,''));
+        return {subtotal:dollars(g.querySelector('.dt-group-total .money').textContent),sum:[...g.querySelectorAll('tr:not(.dt-group)')].reduce((sum,row)=>sum+dollars(row.cells[7].textContent),0)};
+      }));
+      assert.ok(groupSums.every(g=>g.subtotal===g.sum),'position salary subtotals reconcile to each group');
+      await p.page.screenshot({path:path.join(EVIDENCE,`front-office-reconciled-${theme}.png`),fullPage:true});
+      // Select a non-default row and compare stable identity rather than
+      // innerText, which can include line breaks around the NFL team code.
+      const playerRow=p.page.locator('.fo-player[data-player-id="2"]');
+      const playerId=await playerRow.getAttribute('data-player-id');
+      await playerRow.click();
+      assert.equal(await p.page.locator('.fo-contract-layer').count(),1);
+      assert.match(await p.page.getByRole('dialog').innerText(),/Net cap impact/);
+      await p.page.screenshot({path:path.join(EVIDENCE,`front-office-contract-sheet-${theme}.png`),fullPage:true});
+      await p.page.getByRole('button',{name:'Review contract actions',exact:true}).click();
+      assert.match(await p.page.locator('#fo-panel-title').innerText(),/Contract Actions/);
+      const selected=await p.page.locator('#fo-action-player').inputValue();
+      assert.equal(selected,playerId,'contract action preselects the exact player ID from the ledger');
+      const label=await p.page.locator('#fo-action-player option:checked').textContent();
+      await p.page.getByRole('button',{name:'Preview action',exact:true}).click();
+      assert.ok((await p.page.getByRole('dialog').locator('h2').innerText()).endsWith(label.split(' · ')[0]),'quote preview uses the same player');
+      await p.page.keyboard.press('Escape');
+    } finally {await p.close();}
+  }
+});
+
+
+test('Research tables: compare four players, preserve weekly zero/missing and render the same position ranks', {skip}, async()=>{
+  const p=await openPage(browser,{route:'players',width:1440});
+  try{
+    const pg=p.page;
+    assert.ok(await pg.locator('.research-strip .missing').count());
+    assert.ok(await pg.locator('.research-strip .zero').count());
+    const checkboxes=pg.locator('#players-region input[data-compare]');
+    for(let i=0;i<4;i++)await checkboxes.nth(i).check();
+    assert.ok(await checkboxes.nth(4).isDisabled());
+    await pg.getByRole('button',{name:'Open Compare',exact:true}).click();await pg.waitForSelector('#compare-player-0');
+    assert.equal(await pg.locator('#players-region thead th').count(),5);
+    await pg.locator('[data-key="d:Statistics"]').click();
+    await pg.waitForSelector('#stats-region');
+    assert.match(await pg.locator('.research-tray').innerText(),/Compare \(4 of 4\)/);
+    const label=await pg.locator('.research-strip').first().getAttribute('aria-label');
+    assert.match(label,/Week 1:/);
+    await pg.getByRole('checkbox',{name:'View weekly finishes as numbers'}).focus();
+    await pg.keyboard.press('Space');
+    assert.equal(await pg.locator('.research-strip.bars').count(),0);
+    await pg.getByRole('checkbox',{name:'Only players with 7 scored games'}).focus();
+    await pg.keyboard.press('Space');
+    assert.equal(await pg.locator('#stats-region tbody tr').count(),38);
+    assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(p.errors,[]);
+  }finally{await p.close();}
+});
+test('Research visual evidence: Players and Statistics in all three themes', {skip},async()=>{
+  for(const theme of ['dark','light','hc'])for(const route of ['players','statistics']){
+    const p=await openPage(browser,{route,theme,width:1440});
+    try{
+      await p.page.evaluate(()=>document.fonts.ready);
+      await p.page.screenshot({path:path.join(EVIDENCE,`research-${route}-${theme}.png`),fullPage:true});
+      assert.ok(await p.page.locator('.research-strip').count()>0);
+      // A wide ledger may fit without scrolling. Exercise the frozen columns
+      // at the narrow desktop breakpoint, where both ledgers must overflow.
+      await p.page.setViewportSize({width:1024,height:900});
+      const anchored=await p.page.locator('.fo-results .dt-scroll').evaluate(async sc=>{
+        const settle=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        await settle();
+        const keys=['compare','watch','pointsRank','ppgRank','name'];
+        const read=()=>[sc.querySelector('thead tr'),sc.querySelector('tbody tr')].map(row=>
+          [...row.querySelectorAll('[data-column]')].filter(c=>keys.includes(c.dataset.column)).map(c=>{
+            const r=c.getBoundingClientRect();
+            return {key:c.dataset.column,left:r.left,right:r.right,sticky:getComputedStyle(c).position==='sticky'};
+          }));
+        sc.scrollLeft=0;
+        await settle();
+        const before=read();
+        sc.scrollLeft=Math.min(160,sc.scrollWidth-sc.clientWidth);
+        await settle();
+        const after=read();
+        const moved=sc.scrollLeft;
+        // Both headers and body must remain anchored, with no gaps or overlaps.
+        const stable=before.every((row,j)=>row.every((c,i)=>c.sticky &&
+          Math.abs(c.left-after[j][i].left)<2 &&
+          (i===0 || Math.abs(c.left-row[i-1].right)<2) &&
+          (i===0 || Math.abs(after[j][i].left-after[j][i-1].right)<2)));
+        sc.scrollLeft=0;
+        return {moved,stable,before,after,scrollWidth:sc.scrollWidth,clientWidth:sc.clientWidth};
+      });
+      assert.ok(anchored.moved>0 && anchored.stable,
+        `compare, ranks and player remain anchored: ${route}/${theme} ${JSON.stringify(anchored)}`);
+      await p.page.setViewportSize({width:1440,height:900});
+      if(route==='players'){
+        assert.ok(await p.page.getByRole('columnheader',{name:'Last 4 G · PPG'}).count());
+        assert.match(await p.page.locator('.fo-results').innerText(),/Not verified/);
+      } else assert.match(await p.page.locator('.fo-results thead').innerText(),/Over expectations/);
+      await p.page.locator('.fo-results .fo-player').first().click();
+      assert.ok(await p.page.locator('.player-sheet-layer').count());
+      await p.page.screenshot({path:path.join(EVIDENCE,`research-${route}-profile-${theme}.png`),fullPage:true});
+      await p.page.keyboard.press('Escape');
+    }finally{await p.close();}
+  }
+});
+
+test('Market: sample research, recent releases, local bid drafts, disabled transactions and trade workspace', {skip}, async()=>{
+  for(const width of [375,1280]){
+    const p=await openPage(browser,{route:'market',width});
+    try{
+      const pg=p.page;
+      // a phone's destinations are behind its Menu button (approved December 24)
+      const go=async name=>{const menu=pg.locator('[data-key="menu"]');if(await menu.isVisible()){await menu.click();await pg.locator('.phone-menu').getByRole('link',{name:new RegExp('^'+name)}).click();}else await pg.locator('[data-key="d:'+name+'"]').click();};
+      assert.equal(await pg.locator('#market-panel tbody tr').count(),7);
+      assert.equal(await pg.locator('.market-summary > div').count(),4);
+      assert.equal(await pg.locator('.market-results thead th').count(),8,'paired G / PPG research columns');
+      assert.equal(await pg.locator('.market-legend > span').count(),8);
+      await pg.selectOption('#market-sort','recentGames');
+      const gameCounts=await pg.locator('.market-period').evaluateAll(cells=>cells.filter((_,i)=>i%2===0).map(c=>Number(c.querySelector('span').textContent)));
+      assert.deepEqual(gameCounts,[...gameCounts].sort((a,b)=>b-a));
+      assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await pg.getByRole('button',{name:'Recently released',exact:true}).first().click();
+      assert.equal(await pg.locator('#market-panel tbody tr').count(),2);
+      assert.match(await pg.locator('.market-results').innerText(),/Locked/);
+      await pg.getByRole('button',{name:'All players',exact:true}).click();
+      assert.equal(await pg.locator('#market-panel tbody tr').count(),9);
+      await pg.getByRole('button',{name:'Bid',exact:true}).first().click();
+      const dialog=pg.getByRole('dialog');
+      assert.ok(await dialog.getByRole('button',{name:'Submit bid',exact:true}).isDisabled());
+      assert.ok(await dialog.getByRole('button',{name:'Save sample draft',exact:true}).isDisabled());
+      await pg.fill('#market-amount','2000');
+      await pg.selectOption('#market-drop','1');
+      assert.ok(await dialog.getByRole('button',{name:'Save sample draft',exact:true}).isEnabled());
+      await dialog.getByRole('button',{name:'Save sample draft',exact:true}).click();await pg.waitForSelector('.market-bid-plan');
+      assert.match(await pg.locator('#market-heading').innerText(),/My bids/);
+      assert.ok(await pg.getByRole('button',{name:'Submit group',exact:true}).isDisabled());
+      assert.equal(await pg.locator('.market-bid-plan tbody tr').count(),3);
+      await pg.evaluate(()=>location.hash='#/settings');await pg.waitForSelector('#set-fr');
+      const oldId=await pg.locator('#set-fr').inputValue();
+      await pg.selectOption('#set-fr',oldId==='0001'?'0002':'0001');
+      await go('Market');
+      await pg.getByRole('link',{name:'My bids',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'My bids');
+      assert.equal(await pg.locator('.market-bid-plan tbody tr').count(),2,'draft is not shown for another simulated franchise');
+      await go('Home');
+      await pg.evaluate(()=>location.hash='#/settings');await pg.waitForSelector('#set-fr');
+      await pg.selectOption('#set-fr',oldId);
+      await go('Market');
+      await pg.getByRole('link',{name:'My bids',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'My bids');
+      assert.equal(await pg.locator('.market-bid-plan tbody tr').count(),3,'draft remains in the original simulated franchise session');
+      await pg.getByRole('link',{name:'Trade war room',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'Trade war room');
+      await pg.selectOption('#trade-mine','2');
+      assert.ok(await pg.getByRole('button',{name:'Send offer',exact:true}).isDisabled());
+      await pg.getByRole('button',{name:'Offers',exact:true}).click();
+      assert.match(await pg.locator('.market-trade-content').innerText(),/No sample incoming/);
+      await pg.getByRole('link',{name:'Results',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'Results');
+      assert.equal(await pg.locator('#market-panel tbody tr').count(),2);
+      assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.deepEqual(p.errors,[]);
+    }finally{await p.close();}
+  }
+});
+
+
+test('Market visual evidence across themes and sample first-come window', {skip}, async()=>{
+  for(const theme of ['dark','light','hc']){
+    const p=await openPage(browser,{route:'market',width:1440,theme});
+    try{
+      const pg=p.page;
+      await pg.evaluate(()=>document.fonts.ready);
+      const layout=await pg.evaluate(()=>{
+        const panels=[...document.querySelectorAll('.market-summary > div')].map(e=>e.getBoundingClientRect());
+        const sidebar=document.querySelector('.market-side').getBoundingClientRect();
+        const results=document.querySelector('.market-results').getBoundingClientRect();
+        return {oneStrip:panels.every(r=>r.top===panels[0].top),sideBySide:sidebar.right<=results.left,overflow:document.documentElement.scrollWidth>innerWidth};
+      });
+      assert.deepEqual(layout,{oneStrip:true,sideBySide:true,overflow:false});
+      await pg.screenshot({path:path.join(EVIDENCE,`market-free-agents-${theme}.png`),fullPage:true});
+      await pg.getByText('Test controls',{exact:true}).click();
+      await pg.selectOption('#market-window','first-come');
+      await pg.getByRole('button',{name:'All players',exact:true}).click();
+      await pg.getByRole('button',{name:'Add',exact:true}).first().click();
+      assert.ok(await pg.getByRole('button',{name:'Confirm add',exact:true}).isDisabled());
+      await pg.keyboard.press('Escape');
+      await pg.getByRole('link',{name:'My bids',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'My bids');
+      await pg.screenshot({path:path.join(EVIDENCE,`market-bids-${theme}.png`),fullPage:true});
+      assert.deepEqual(p.errors,[]);
+    }finally{await p.close();}
+  }
+});
+
+test('Game Day: stage a sample starter, review without sending, keep draft on navigation, discard',{skip},async()=>{
+ const p=await openPage(browser,{route:'game-day',scenario:'week'});
+ try{
+  assert.ok(await p.page.getByRole('button',{name:'Swap QB',exact:true}).isDisabled());
+  await p.page.getByRole('button',{name:'Fill Def flex',exact:true}).click();
+  await p.page.getByRole('button',{name:/^Choose Sample Player/}).first().click();
+  assert.match(await p.page.locator('.gd-sticky').innerText(),/18 of 18 slots filled/);
+  // Staging focuses the section heading. Verify that moving focus to the review
+  // control does not change its position, then exercise a real pointer click.
+  const review=p.page.getByRole('button',{name:'Review and save',exact:true});
+  const heading=p.page.locator('#gd-heading');
+  await heading.focus();
+  const headingHeight=await heading.evaluate(el=>el.getBoundingClientRect().height);
+  await review.focus();
+  assert.equal(await heading.evaluate(el=>el.getBoundingClientRect().height),headingHeight,'heading does not reflow on blur');
+  await heading.focus();
+  await review.click();
+  const reviewDialog=p.page.getByRole('dialog',{name:'Review your sample lineup'});
+  await reviewDialog.waitFor({state:'visible'});
+  assert.ok(await reviewDialog.getByRole('button',{name:'Save lineup',exact:true}).isDisabled());
+  await p.page.keyboard.press('Escape');
+  await p.page.getByRole('link',{name:'Scoreboard',exact:true}).click();
+  await p.page.getByRole('region',{name:'Week 13 sample scoreboard'}).waitFor();
+  assert.equal(await p.page.getByRole('region',{name:'Week 13 sample scoreboard'}).locator('tbody tr').count(),12);
+  await p.page.getByRole('link',{name:'Lineup',exact:true}).click();
+  await p.page.locator('.gd-sticky').waitFor();
+  assert.match(await p.page.locator('.gd-sticky').innerText(),/18 of 18 slots filled/);
+  await p.page.getByRole('button',{name:'Discard',exact:true}).click();
+  assert.match(await p.page.locator('.gd-sticky').innerText(),/17 of 18 slots filled/);
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
+
+test('Game Day visual evidence: score band, lineup, kickoff rail and scoreboard in all themes',{skip},async()=>{
+ for(const theme of ['dark','light','hc']){
+  const p=await openPage(browser,{route:'game-day',theme,scenario:'week',width:1920});
+  try{
+   const pg=p.page;
+   await pg.evaluate(()=>document.fonts.ready);
+   assert.equal(await pg.locator('.gd-match .gd-score').count(),1,'one score card per opponent');
+   assert.equal(await pg.locator('.gd-score .gd-team').count(),2);
+   assert.match(await pg.locator('.gd-team').first().innerText(),/Live win chance: Not available/);
+   assert.equal(await pg.locator('.gd-starters tbody tr:not(.dt-group)').count(),18);
+   assert.equal(await pg.locator('.gd-starters tbody [data-column="opponent"]').count(),18);
+   assert.ok((await pg.locator('.gd-starters tbody [data-column="opponent"]').allTextContents()).every(v=>v==='Not available'));
+   assert.equal(await pg.locator('.gd-kickoff-group').count(),2,'same kickoff times are grouped together');
+   const position=await pg.locator('.gd-workspace').evaluate(w=>{
+     const ledger=w.querySelector('.gd-ledger').getBoundingClientRect(),rail=w.querySelector('.gd-rail').getBoundingClientRect();
+     return {side:rail.left>=ledger.right-1,sticky:getComputedStyle(document.querySelector('.gd-sticky')).position};
+   });
+   assert.ok(position.side && position.sticky==='sticky');
+   await pg.screenshot({path:path.join(EVIDENCE,`game-day-matchup-${theme}.png`),fullPage:true});
+   await pg.setViewportSize({width:1024,height:900});
+   // The shared header folds on a debounced resize, so wait for the settled
+   // layout, not the transient frame with the 1920px header still expanded.
+   await pg.waitForTimeout(150);
+   const overflow=await pg.evaluate(()=>{
+     const doc=document.documentElement,main=document.querySelector('#ups-main'),head=document.querySelector('header.ush');
+     const boxes=[...document.querySelectorAll('.gd-page,.gd-matches,.gd-sticky,.gd-workspace,.gd-ledger,.gd-rail,.gd-page .dt-scroll')].map(el=>{
+       const b=el.getBoundingClientRect();
+       return {name:el.className,right:Math.round(b.right),width:Math.round(b.width),client:el.clientWidth,scroll:el.scrollWidth};
+     });
+     return {document:doc.scrollWidth,viewport:doc.clientWidth,main:main.scrollWidth,mainWidth:main.clientWidth,header:head.scrollWidth,headerWidth:head.clientWidth,boxes};
+   });
+   assert.ok(overflow.document<=overflow.viewport && overflow.main<=overflow.mainWidth && overflow.header<=overflow.headerWidth,
+     '1024 keeps scroll inside the table: '+JSON.stringify(overflow));
+   await pg.getByRole('link',{name:'Scoreboard',exact:true}).click();
+   await pg.locator('.gd-board').waitFor();
+   assert.equal(await pg.locator('.gd-board tbody tr').count(),12);
+   assert.ok((await pg.locator('.gd-board tbody [data-column="chance"]').allTextContents()).every(v=>v==='Not available'));
+   await pg.screenshot({path:path.join(EVIDENCE,`game-day-scoreboard-${theme}.png`),fullPage:true});
+   await pg.getByRole('button',{name:'By game',exact:true}).click();
+   assert.equal(await pg.locator('.gd-game-pair').count(),1,'only known sample matchup is drawn');
+   assert.match(await pg.locator('.gd-by-game').innerText(),/Other matchups: Not available/);
+   await pg.getByRole('button',{name:'All teams',exact:true}).click();
+   assert.equal(await pg.locator('.gd-board tbody tr').count(),12);
+   assert.deepEqual(p.errors,[]);
+  }finally{await p.close();}
+ }
+});
+
+test('Rookie Draft: private board, Round 6 practice, stale and restricted picks never submit',{skip},async()=>{
+ const p=await openPage(browser,{route:'rookie-draft',scenario:'quiet'});
+ try{
+  await p.page.getByRole('button',{name:'Prospects',exact:true}).click();
+  await p.page.getByRole('button',{name:'Rank Sample Prospect 01',exact:true}).click();
+  await p.page.getByRole('button',{name:'My board',exact:true}).click();
+  await p.page.getByRole('textbox',{name:'Note for Sample Prospect 01'}).fill('My sample note');
+  await p.page.getByRole('button',{name:'Queue Sample Prospect 01'}).click();
+  assert.match(await p.page.locator('#rd-heading').locator('..').innerText(),/My queue/);
+  await p.page.getByRole('button',{name:'Mock draft',exact:true}).click();
+  await p.page.getByRole('button',{name:'Practice Round 6',exact:true}).click();
+  assert.ok(await p.page.getByRole('button',{name:'Mock select Sample Prospect 64',exact:true}).isDisabled());
+  await p.page.getByRole('button',{name:'Mock select Sample Prospect 68',exact:true}).click();
+  await p.page.getByRole('button',{name:'Confirm mock pick',exact:true}).click();
+  assert.ok(await p.page.getByRole('button',{name:'Mock select Sample Prospect 68',exact:true}).isDisabled());
+  await p.page.getByRole('button',{name:'Results',exact:true}).click();
+  assert.match(await p.page.locator('#rd-heading').locator('..').innerText(),/Not applied/);
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
+
+test('Rookie Draft visual evidence: round board, private context and safe sample room in all themes',{skip},async()=>{
+ for(const theme of ['dark','light','hc']){
+  const wide=await openPage(browser,{route:'rookie-draft',theme,scenario:'draft',width:1920});
+  try{
+   const pg=wide.page;
+   await pg.evaluate(()=>document.fonts.ready);
+   assert.equal(await pg.locator('.rd-grid-round').count(),6);
+   assert.equal(await pg.locator('.rd-grid .rd-cell').count(),72);
+   assert.equal(await pg.locator('.rd-grid [data-pick-state="current"]').count(),1);
+   assert.equal(await pg.locator('.rd-grid [data-pick-state="confirmed"]').count(),12);
+   assert.match(await pg.locator('.rd-clock').innerText(),/Draft clock: proposed, not enforced/);
+   assert.equal(await pg.locator('.rd-queue .ulist li').count(),3,'only three latest sample selections');
+   assert.ok(await pg.getByRole('button',{name:'Select Sample Prospect 13',exact:true}).isDisabled());
+   await pg.screenshot({path:path.join(EVIDENCE,`rookie-draft-grid-${theme}.png`),fullPage:true});
+   await pg.getByRole('button',{name:'By round',exact:true}).click();
+   assert.equal(await pg.locator('.rd-round-list').count(),2);
+   await pg.getByRole('button',{name:'Round 1',exact:true}).click();
+   assert.equal(await pg.locator('.rd-round-list [data-pick-state="confirmed"]').count(),12);
+   await pg.getByRole('button',{name:'By franchise',exact:true}).click();
+   assert.equal(await pg.locator('.rd-franchise-list .rd-cell').count(),6);
+   assert.deepEqual(wide.errors,[]);
+  }finally{await wide.close();}
+  const narrow=await openPage(browser,{route:'rookie-draft',theme,scenario:'draft',width:1024});
+  try{
+   const pg=narrow.page;
+   await pg.evaluate(()=>document.fonts.ready);
+   assert.equal(await pg.locator('.rd-round-list').count(),2);
+   const geometry=await pg.locator('.rd-rounds').evaluate(el=>{
+    const [a,b]=Array.from(el.children).map(e=>e.getBoundingClientRect());
+    const main=document.querySelector('#ups-main');
+    return {columns:b.left>=a.right-1,mainWidth:main.clientWidth,mainScroll:main.scrollWidth};
+   });
+   assert.ok(geometry.columns && geometry.mainScroll<=geometry.mainWidth,JSON.stringify(geometry));
+   await pg.screenshot({path:path.join(EVIDENCE,`rookie-draft-rounds-1024-${theme}.png`),fullPage:true});
+   await pg.getByRole('button',{name:'Prepare',exact:true}).click();
+   assert.match(await pg.locator('.rd-side').innerText(),/Not remaining cap room/);
+   await pg.screenshot({path:path.join(EVIDENCE,`rookie-draft-preparation-${theme}.png`),fullPage:true});
+   assert.deepEqual(narrow.errors,[]);
+  }finally{await narrow.close();}
+ }
+});
+
+test('Auctions: proxy uncertainty blocks resubmission and recovers via status',{skip},async()=>{
+ const p=await openPage(browser,{route:'auctions',scenario:'quiet'});
+ try{
+  await p.page.getByRole('button',{name:'Room',exact:true}).click();
+  await p.page.getByRole('button',{name:/^Raise max ·/}).first().click();
+  await p.page.getByLabel('Rehearsal outcome').selectOption('unconfirmed');
+  await p.page.getByRole('button',{name:'Confirm rehearsal bid',exact:true}).click();
+  assert.ok(await p.page.getByRole('button',{name:/^Raise max ·/}).first().isDisabled());
+  await p.page.getByRole('button',{name:'Check status · applied',exact:true}).click();
+  assert.ok(await p.page.getByRole('button',{name:/^Raise max ·/}).first().isEnabled());
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
+
+test('Auctions visual evidence: private bid sheet, public room and spending power in all themes',{skip},async()=>{
+ for(const theme of ['dark','light','hc']){
+  const p=await openPage(browser,{route:'auctions',theme,scenario:'quiet',width:1920});
+  try{
+   const pg=p.page;
+   await pg.evaluate(()=>document.fonts.ready);
+   assert.equal(await pg.locator('.au-milestones tbody tr').count(),5);
+   await pg.screenshot({path:path.join(EVIDENCE,`auction-prepare-${theme}.png`),fullPage:true});
+   await pg.getByRole('button',{name:'Room',exact:true}).click();
+   assert.equal(await pg.locator('.au-active tbody tr').count(),5);
+   assert.equal(await pg.locator('.au-tracker tbody tr').count(),12);
+   assert.equal(await pg.locator('.au-private-max').count(),1,'only own maximum is present');
+   assert.match(await pg.locator('.au-rail').innerText(),/Rehearsal only · not cap room/);
+   assert.match(await pg.locator('.au-available').innerText(),/\$27,000/);
+   assert.match(await pg.locator('.au-summary').innerText(),/\$27,000/,'summary and rail must both render the same figure');
+   await pg.screenshot({path:path.join(EVIDENCE,`auction-room-${theme}.png`),fullPage:true});
+   await pg.getByRole('button',{name:/^Raise max ·/}).first().click();
+   const sheet=pg.locator('.au-bid-layer');
+   assert.match(await sheet.innerText(),/Other owners’ proxy maxima\s*Withheld/);
+   assert.match(await sheet.locator('.au-impact').innerText(),/\$26,000/);
+   await pg.getByLabel('Your new maximum (private)').fill('7000');
+   assert.match(await sheet.locator('.au-impact').innerText(),/\$25,000/);
+   await pg.screenshot({path:path.join(EVIDENCE,`auction-bid-sheet-${theme}.png`),fullPage:true});
+   await pg.getByLabel('Rehearsal outcome').selectOption('outbid');
+   await pg.getByRole('button',{name:'Confirm rehearsal bid',exact:true}).click();
+   assert.equal(await pg.locator('.au-private-max').count(),0);
+   assert.match(await pg.locator('.au-available').innerText(),/\$32,000/);
+   assert.match(await pg.locator('.au-summary').innerText(),/\$32,000/,'both placements update after release');
+   assert.equal(await pg.locator('.au-outbid li').count(),1);
+   await pg.setViewportSize({width:1024,height:900});
+   await pg.waitForTimeout(150);
+   const main=await pg.locator('#ups-main').evaluate(el=>({scroll:el.scrollWidth,width:el.clientWidth}));
+   assert.ok(main.scroll<=main.width,JSON.stringify(main));
+   await pg.getByRole('button',{name:'Results',exact:true}).click();
+   assert.match(await pg.locator('.au-results').innerText(),/Not applied/);
+   assert.deepEqual(p.errors,[]);
+  }finally{await p.close();}
+ }
+});
+
+test('League: independent rank columns, franchise preview, report search and in-site reading',{skip},async()=>{
+ const p=await openPage(browser,{route:'league',scenario:'quiet'});
+ try{
+  const standings=p.page.getByRole('region',{name:'Sample championship standings'});
+  await standings.waitFor();
+  assert.equal(await standings.locator('tbody tr').count(),6);
+  await p.page.getByLabel('Optional columns').check();
+  assert.equal(await standings.getByRole('columnheader',{name:'Total points against'}).count(),1);
+  await standings.locator('tbody button').first().click();
+  assert.match(await p.page.getByRole('dialog').innerText(),/Owner name and tenure/);
+  await p.page.keyboard.press('Escape');
+  await p.page.getByRole('button',{name:'Divisions',exact:true}).click();
+  assert.equal(await p.page.getByRole('region',{name:/Division [A-D] sample standings/}).count(),4);
+  await p.page.getByRole('link',{name:'History',exact:true}).click();
+  await p.page.getByRole('button',{name:'Reports Library',exact:true}).waitFor();
+  await p.page.getByRole('button',{name:'Reports Library',exact:true}).click();
+  await p.page.getByRole('searchbox',{name:'Search Reports Library'}).fill('Stat Corrections');
+  const report=p.page.getByRole('region',{name:'Reports Library'});
+  assert.equal(await report.locator('tbody tr').count(),1);
+  assert.match(await report.innerText(),/Statistics & Methods/);
+  await p.page.evaluate(()=>location.hash='#/ups-center');
+  await p.page.getByRole('button',{name:'Read sample issue',exact:true}).click();
+  assert.match(await p.page.locator('#center-heading').locator('..').innerText(),/not published/);
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
+
+test('Commissioner rehearsal: reason required, account unchanged, protected fields withheld, no owner alerts added',{skip},async()=>{
+ const p=await openPage(browser,{route:'commissioner',scenario:'quiet'});
+ try{
+  const pg=p.page;assert.equal(await pg.locator('[data-key="cm"]').count(),0);
+  const account=await pg.locator('[data-key="acct"]').innerText();
+  await pg.getByRole('button',{name:'Start commissioner rehearsal'}).click();
+  assert.match(await pg.locator('[data-key="cm"]').innerText(),/rehearsal/);
+  await pg.getByRole('button',{name:'View sample franchise'}).click();
+  await pg.getByRole('button',{name:'Record reason and view'}).click();
+  assert.match(await pg.getByRole('dialog').innerText(),/Choose a reason/);
+  await pg.getByLabel('Reason required').selectOption('Review reported problem');
+  await pg.getByRole('button',{name:'Record reason and view'}).click();
+  assert.equal(await pg.getByRole('region',{name:'Withheld private fields'}).locator('tbody tr').count(),6);
+  assert.equal(await pg.locator('[data-key="acct"]').innerText(),account);
+  await pg.getByRole('button',{name:'End franchise view'}).click();
+  await pg.getByRole('button',{name:/^Rules and compliance/}).click();
+  await pg.getByRole('button',{name:'Review sample excuse'}).click();
+  await pg.keyboard.press('Escape');
+  await pg.getByRole('button',{name:'Back to my franchise'}).click();
+  await pg.waitForURL('**/#/home');
+  await pg.locator('[data-key="cm"]').waitFor({state:'detached'});
+  assert.equal(await pg.locator('[data-key="cm"]').count(),0);
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
+
+test('Utilities visual evidence: rule context, settings navigation and commissioner workspace in all themes',{skip},async()=>{
+ for(const theme of ['dark','light','hc']){
+  const p=await openPage(browser,{route:'rules-help',theme,scenario:'quiet',width:1920});
+  try{
+   const pg=p.page;
+   await pg.getByRole('button',{name:'Contracts, tags and cap',exact:true}).click();
+   assert.match(await pg.locator('.ut-rule').innerText(),/\$12,000/);
+   assert.match(await pg.locator('.ut-context').innerText(),/Not imported/);
+   await pg.screenshot({path:path.join(EVIDENCE,`rules-help-${theme}.png`),fullPage:true});
+   await pg.evaluate(()=>location.hash='#/settings');
+   await pg.getByRole('navigation',{name:'Settings sections'}).getByRole('button',{name:'Privacy and data',exact:true}).click();
+   assert.equal(await pg.evaluate(()=>document.activeElement.closest('section')?.id),'set-privacy');
+   await pg.screenshot({path:path.join(EVIDENCE,`settings-${theme}.png`),fullPage:true});
+   await pg.getByRole('link',{name:'Open Privacy and data'}).click();
+   await pg.getByRole('region',{name:'Privacy protections and evidence'}).waitFor();
+   assert.equal(await pg.getByRole('region',{name:'Privacy protections and evidence'}).locator('tbody tr').count(),6);
+   await pg.screenshot({path:path.join(EVIDENCE,`privacy-${theme}.png`),fullPage:true});
+   await pg.evaluate(()=>location.hash='#/commissioner');
+   await pg.getByRole('button',{name:'Start commissioner rehearsal'}).click();
+   assert.equal(await pg.getByRole('navigation',{name:'Commissioner sections'}).getByRole('button').count(),8);
+   assert.match(await pg.locator('.ut-cmbanner').innerText(),/no verified authority/);
+   assert.equal(await pg.locator('.ut-cm-queue li').count(),2);
+   await pg.screenshot({path:path.join(EVIDENCE,`commissioner-overview-${theme}.png`),fullPage:true});
+   await pg.getByRole('button',{name:'View sample franchise'}).click();
+   await pg.getByLabel('Reason required').selectOption('Verify roster display');
+   await pg.getByRole('button',{name:'Record reason and view'}).click();
+   assert.match(await pg.locator('.ut-viewbanner').innerText(),/Read only/);
+   assert.equal(await pg.getByRole('region',{name:'Withheld private fields'}).locator('tbody tr').count(),6);
+   await pg.screenshot({path:path.join(EVIDENCE,`commissioner-view-${theme}.png`),fullPage:true});
+   await pg.getByRole('button',{name:'End franchise view'}).click();
+   await pg.getByRole('button',{name:'Audit history',exact:true}).click();
+   assert.match(await pg.getByRole('region',{name:'Sample commissioner audit history'}).innerText(),/Verify roster display/);
+   await pg.getByRole('button',{name:'Seasonal events',exact:true}).click();
+   assert.ok(await pg.getByRole('button',{name:'Open live console'}).isDisabled());
+   assert.equal(await pg.locator('.ut-rehearsal a').count(),1);
+   await pg.setViewportSize({width:1024,height:900});
+   const main=await pg.locator('#ups-main').evaluate(el=>({scroll:el.scrollWidth,width:el.clientWidth}));
+   assert.ok(main.scroll<=main.width,JSON.stringify(main));
+   assert.deepEqual(p.errors,[]);
+  }finally{await p.close();}
+ }
+});
+
+test('Identity review: every franchise, slot and theme loads its pinned asset; empty manifest falls back',{skip},async()=>{
+ const review=!!process.env.UPS_IDENTITY_REVIEW_ZIP;
+ for(const theme of ['dark','light','hc']){
+  const p=await openPage(browser,{route:'league',theme,scenario:'quiet',width:1920});
+  try {
+   const pg=p.page;
+   const result=await pg.evaluate(async()=>{
+    const {Identity,SLOTS}=await import('./js/components/identity/identity.js');
+    const {SIM_FRANCHISES}=await import('./js/data/sim_franchises.js');
+    const {REVIEW_FRANCHISES}=await import('./js/data/identity_review.js');
+    const wrap=document.createElement('div');document.querySelector('#ups-main').append(wrap);
+    const checks=[];
+    for(const f of SIM_FRANCHISES)for(const slot of Object.keys(SLOTS)){
+     const el=Identity({franchise:f,slot});wrap.append(el);
+     const img=el.querySelector('img');
+     const families={tableCell:'small',headerLogo:'large',accountMark:'large',standingsMark:'large',homeSpotlight:'primary',matchupBand:'primary',eventBroadcast:'primary',franchiseLockup:'lockup',franchiseBanner:'banner'};
+     const expected=REVIEW_FRANCHISES[f.id][families[slot]][document.documentElement.classList.contains('ups-theme-hc')?'hc':document.documentElement.classList.contains('ups-theme-dark')?'dark':'light'];
+     if(img) await img.decode().catch(()=>{});
+     checks.push({art:!!img,valid:!!img&&img.naturalWidth>0&&img.getAttribute('src')===expected, fallback:el.classList.contains('u-init')});
+    }
+    wrap.remove();return checks;
+   });
+   assert.equal(result.length,108);
+   assert.ok(result.every(r=>review?r.art&&r.valid:r.fallback),JSON.stringify(result));
+   if(review){
+    assert.match(await pg.locator('.utier').innerText(),/Franchise artwork under review/);
+    for(const route of ['home','front-office','game-day','league','rookie-draft','auctions']){
+     await pg.evaluate(r=>location.hash='#/'+r,route);
+     await pg.waitForURL('**/#/'+route);
+     await pg.locator('.u-ident.is-art img').first().waitFor();
+     const slot={home:'#spotlight .u-ident-home-spotlight', 'front-office':'.fo-context .u-ident-franchise-lockup','game-day':'.gd-score .u-ident-matchup-band',league:'.u-ident-standings-mark','rookie-draft':'.pg-title .u-ident-event-broadcast',auctions:'.au-title .u-ident-event-broadcast'}[route];
+     const mark=pg.locator(slot+'.is-art').first();
+     await mark.waitFor();
+     const w=await mark.evaluate(el=>el.getBoundingClientRect().width);
+     assert.ok(w>=({home:90,'front-office':180,'game-day':76,league:30,'rookie-draft':90,auctions:90}[route]),route+' uses a prominent mark, width '+w);
+     await pg.screenshot({path:path.join(EVIDENCE,`identity-${route}-${theme}.png`),fullPage:true});
+    }
+   }
+   assert.deepEqual(p.errors,[]);
+  }finally{await p.close();}
+ }
 });

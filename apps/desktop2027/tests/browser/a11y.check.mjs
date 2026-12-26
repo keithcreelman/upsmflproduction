@@ -62,3 +62,141 @@ for (const theme of THEMES) {
     } finally { await p.close(); }
   });
 }
+
+for (const theme of THEMES) test('axe: Front Office detail and cap plan in '+theme, { skip }, async () => {
+  const p = await openPage(browser, { route:'front-office', theme });
+  try {
+    await p.page.locator('.fo-player').first().click();
+    let v = await runAxe(p.page, tools.axeSource); assert.equal(v.length,0,fmt(v));
+    await p.page.keyboard.press('Escape');
+    await p.page.getByRole('button',{name:'Cap Plan',exact:true}).click();
+    v = await runAxe(p.page,tools.axeSource); assert.equal(v.length,0,fmt(v));
+    for (const tab of ['Contract Actions','Draft Picks','Adjustments & Penalties','Activity & History']) {
+      await p.page.getByRole('button',{name:tab,exact:true}).click();
+      v = await runAxe(p.page,tools.axeSource); assert.equal(v.length,0,fmt(v));
+    }
+    assert.deepEqual(p.errors,[]);
+  } finally { await p.close(); }
+});
+
+for(const theme of THEMES)test('axe: Players sections and profile in '+theme,{skip},async()=>{
+  const p=await openPage(browser,{route:'players',theme});
+  try{
+    await p.page.locator('#players-region .fo-player').first().click();
+    let v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+    await p.page.keyboard.press('Escape');
+    for(const section of ['Compare','Watchlist','Injuries']){
+      await p.page.getByRole('link',{name:section,exact:true}).click();await p.page.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,section);
+      v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+    }
+    assert.deepEqual(p.errors,[]);
+  }finally{await p.close();}
+});
+
+for(const theme of THEMES)test('axe: Statistics research and methods in '+theme,{skip},async()=>{
+  const p=await openPage(browser,{route:'statistics',theme});
+  try{
+    for(const section of ['Weekly finishes','Movers','Opportunity','Waiver','Escalation','Value','Consistency','Records','Methods']){
+      await p.page.getByRole('button',{name:section,exact:true}).click();
+      const v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+    }
+    assert.deepEqual(p.errors,[]);
+  }finally{await p.close();}
+});
+
+for(const theme of THEMES)test('axe: Market private draft, trade and results in '+theme,{skip},async()=>{
+  const p=await openPage(browser,{route:'market',theme});
+  try{
+    await p.page.getByRole('button',{name:'All players',exact:true}).click();
+    await p.page.getByRole('button',{name:'Bid',exact:true}).first().click();
+    let v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+    await p.page.keyboard.press('Escape');
+    for(const section of ['My bids','Trade war room','Results']){
+      await p.page.getByRole('link',{name:section,exact:true}).click();await p.page.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,section);
+      v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+    }
+    assert.deepEqual(p.errors,[]);
+  }finally{await p.close();}
+});
+
+for(const theme of THEMES)test('axe: Game Day sample lineup and scoreboard in '+theme,{skip},async()=>{
+ const p=await openPage(browser,{route:'game-day',theme,scenario:'week'});
+ try{
+  await p.page.getByRole('button',{name:'Fill Def flex',exact:true}).click();
+  let v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  await p.page.keyboard.press('Escape');
+  for(const section of ['Lineup','Scoreboard','Playoffs']){
+   await p.page.getByRole('navigation',{name:'Game Day sections'}).getByRole('link',{name:section,exact:true}).click();
+   await p.page.waitForFunction(name=>document.querySelector('.kit-tabs a[aria-current]')?.textContent===name,section);
+   v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  }
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
+
+for(const theme of THEMES)test('axe: Rookie Draft preparation, board and mock in '+theme,{skip},async()=>{
+ const p=await openPage(browser,{route:'rookie-draft',theme,scenario:'quiet'});
+ try{
+  for(const section of ['Prospects','My board','Mock draft']){
+   await p.page.getByRole('button',{name:section,exact:true}).click();
+   const v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  }
+  await p.page.getByRole('button',{name:'Practice Round 6',exact:true}).click();
+  let v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  for(const section of ['Draft Room','Results','History']){
+   await p.page.getByRole('button',{name:section,exact:true}).click();
+   v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  }
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
+
+for(const theme of THEMES)test('axe: Auctions rehearsal, proxy and results in '+theme,{skip},async()=>{
+ const p=await openPage(browser,{route:'auctions',theme,scenario:'quiet'});
+ try{
+  let v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  await p.page.getByRole('button',{name:'Room',exact:true}).click();
+  await p.page.getByRole('button',{name:/^Raise max ·/}).first().click();
+  v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  await p.page.keyboard.press('Escape');
+  for(const section of ['Results','History']){
+   await p.page.getByRole('button',{name:section,exact:true}).click();
+   v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  }
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
+
+for(const theme of THEMES)test('axe: League standings, brackets, reports and UPS Center in '+theme,{skip},async()=>{
+ const p=await openPage(browser,{route:'league',theme,scenario:'quiet'});
+ try{
+  for(const section of ['Brackets','Scores & Schedule','Franchises','Transactions','History','Reports Library','Calendar']){
+   // sections are links with their own address; the views inside a section are buttons
+   if(['Brackets','Reports Library'].includes(section))await p.page.getByRole('button',{name:section,exact:true}).click();
+   else{await p.page.getByRole('navigation',{name:'League sections'}).getByRole('link',{name:section,exact:true}).click();await p.page.waitForFunction(name=>document.querySelector('.kit-tabs a[aria-current]')?.textContent===name,section);}
+   const v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  }
+  await p.page.evaluate(()=>location.hash='#/ups-center');
+  await p.page.getByRole('button',{name:'Read sample issue',exact:true}).click();
+  const v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
+
+for(const theme of THEMES)test('axe: Rules & Help, commissioner rehearsal and privacy in '+theme,{skip},async()=>{
+ const p=await openPage(browser,{route:'rules-help',theme,scenario:'quiet'});
+ try{
+  for(const section of ['Proposals and changes','Where did everything go?','Glossary','Rulebook']){
+   await p.page.getByRole('button',{name:section,exact:true}).click();
+   const v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  }
+  await p.page.evaluate(()=>location.hash='#/commissioner');
+  await p.page.getByRole('button',{name:'Start commissioner rehearsal'}).click();
+  await p.page.getByRole('button',{name:'View sample franchise'}).click();
+  let v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  await p.page.keyboard.press('Escape');
+  await p.page.evaluate(()=>location.hash='#/settings-privacy');
+  await p.page.getByRole('heading',{name:'Access history',exact:true}).waitFor();
+  v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});

@@ -1,0 +1,101 @@
+// The one way any page starts a league action: startAction({ id, args, opener }).
+//   not connected → says so            signed out → the sign-in panel
+//   checks fail   → the reason         checks pass → review, then one send, then a receipt (openAction in kit.js)
+// Sending itself is switched off in src/live/actions.js and refused again by the site's relay; the last step then says so plainly.
+import { h } from '../../lib/dom.js';
+import { openDialog } from '../dialog/dialog.js';
+import { StatePanel } from '../state/state.js';
+import { openAction } from './kit.js';
+import { acceptOver } from './accept_over.js';
+import { openSignIn } from '../league/sign_in.js';
+import { LEAGUE } from '../../data/league_now.js';
+import { setLeagueAnswers } from '../../data/league_answers.js';
+import { setWhose, whoseChanged } from '../../core/whose.js';
+import { capRoom } from '../../data/cap_room.js';
+import { moneyExact, timeLabel } from '../../format/index.js';
+import { HAS_TERMS, changedTerms } from './terms_changed.js';
+
+let live = null, reread = null;
+/** l: the page's live session. again: reads the league again and redraws the pages; asked after every send. */
+export const setLive = (l, again = null) => {
+  live = l; reread = again; setLeagueAnswers(l && l.connected ? held : null);
+  setWhose(l?.connected ? () => { const s = l.session.current(); return s.signedIn ? s.fid : ''; } : null); if (l?.connected) l.session.subscribe?.(whoseChanged);
+};
+/** What was already read under that name, without asking. */
+function held(name, args) { try { return live.reads.snapshot(name, args).data ?? null; } catch { return null; } }
+/** Whether this copy can ask the league at all. */
+export const connected = () => !!live && live.connected;
+export const session = () => (live ? live.session.current() : { state: 'not_connected', signedIn: false, fid: '', why: '' });
+export const canSend = () => !!live && !!live.actions && live.actions.sending();
+/** Checks the sign-in again and, when nobody is signed in, opens the sign-in panel. */
+export const askSignIn = async (opener) => { if (!connected()) return null; const s = await live.session.check(); return s.signedIn ? null : openSignIn({ live, opener }); };
+/** Reads the league again and draws the pages again, when someone presses Try again. */
+export const readAgain = () => (reread ? reread() : Promise.resolve(null));
+/** The same read as it stands now, without asking: null when this copy isn't connected or has never read it. */
+export function heldRead(name, args) { try { return live?.connected ? live.reads.snapshot(name, args) : null; } catch { return null; } }
+/** One live read for a component: { state, data, readAt, why }, or null when this copy isn't connected. */
+export const liveRead = (name, args, opts) => (live && live.connected ? live.reads.load(name, args, opts).catch(() => null) : Promise.resolve(null));
+/** Asks the league for what a view of this owner's own team needs, once, and calls `then` if something new came back. Until then, and when nothing usable
+ *  comes back, the view stays as it is. */
+export function askLeague(franchiseId, name, args, then) {
+  if (!session().signedIn || session().fid !== franchiseId) return;
+  const before = held(name, args);
+  liveRead(name, args).then((r) => { if (r?.data && r.data !== before && r.data.franchiseId === franchiseId) then(r.data); });
+}
+/** The one sentence under any group of action buttons. null when nothing needs saying. */
+export function actionNote(franchiseId) {
+  const s = session();
+  if (!live || !live.connected) return 'This page isn’t connected to the league, so nothing can be checked or sent.';
+  if (!s.signedIn) return 'Sign in to use these.';
+  if (franchiseId && s.fid !== franchiseId) return 'You’re looking at another team. These work only for your own.';
+  return canSend() ? null : 'You can review every step. Sending is off for now.';
+}
+/** Whether an action button is live for this team. */
+export const canStart = (franchiseId) => !!live && live.connected && (!session().signedIn || !franchiseId || session().fid === franchiseId);
+
+// `estimate` is what this page already worked out ({ title, lines, confirm }). It is shown only when the league's own price can't be read here,
+// is labeled as this site's own figure, and can never be sent: its last step is always "sending is off".
+// restart: how to begin again once an owner has accepted an amount, for a page that wraps this (trade_parts.js).
+export async function startAction({ id, args = {}, opener, estimate = null, restart = startAction }) {
+  if (!live || !live.connected) return null;
+  if (!session().signedIn) { const s = await live.session.check(); if (!s.signedIn) return openSignIn({ live, opener }); }
+  const wait = openDialog({ title: 'Checking…', returnFocus: opener, body: StatePanel({ kind: 'loading', title: 'Checking your roster, cap and the league’s rules…' }), actions: [{ label: 'Cancel', reason: 'cancel' }] });
+  const plan = await live.actions.prepare(id, args);
+  if (!wait.dialog.isConnected) return null;   // canceled while checking
+  wait.close('go');
+  // early: right, but MFL hasn't opened that season. The review shows what it would be; it can't be sent, and nothing says a request would be kept.
+  if (!plan.ok && estimate && (plan.early || (/^This can’t be done here yet/.test(plan.why) && !canSend()))) return openAction({ title: estimate.title, opener, confirm: estimate.confirm, run: async () => (canSend() ? { outcome: 'refused', message: plan.why } : { outcome: 'sending_off' }),
+    review: [h('ul', { class: 'kit-lines' }, estimate.lines.map((t) => h('li', null, t))), plan.early ? h('p', null, h('strong', null, plan.why)) : null, h('p', { class: 'muted' }, (estimate.source || 'Worked out here from MFL’s contract.') + ' The league checks it again before anything is sent.' + (canSend() ? '' : ' Sending is off.'))].filter(Boolean) });
+  // the league asks this owner to accept being over the cap by an exact amount: the same review again, with that amount accepted
+  const askAgain = (ask) => acceptOver({ ask, opener, go: (accepted) => restart({ id, args: { ...args, accepted }, opener, estimate }) });
+  if (!plan.ok && plan.ask) return askAgain(plan.ask);
+  if (!plan.ok) return openDialog({ title: 'This can’t be done now', returnFocus: opener, body: h('p', null, plan.why), actions: [{ label: 'Close', reason: 'cancel' }] });
+  const sheet = openAction({ title: plan.title, opener, confirm: plan.confirm, run: async () => { const r = await sendAndReport(plan, HAS_TERMS.includes(id) ? () => changedTerms(plan, () => live.actions.prepare(id, args), () => restart({ id, args, opener, estimate })) : null); if (r.ask) setTimeout(() => { if (!sheet.dialog.isConnected) return; sheet.close('go'); askAgain(r.ask); }); return r; },
+    review: [h('ul', { class: 'kit-lines' }, plan.lines.map((t) => h('li', null, t))), canSend() ? null : h('p', { class: 'muted' }, 'Sending is off, so the last step changes nothing.')].filter(Boolean) });
+  return sheet;
+}
+
+// ---------- after a send: read the league again, and say what it changed ----------
+const STATUS = [['ROSTER', 'Active roster'], ['INJURED_RESERVE', 'Injured reserve'], ['TAXI_SQUAD', 'Taxi squad']];
+/** What a move can change, from the data every page reads: { room, counts }. room is null when it isn't known. */
+export function standingOf(snapshot, franchiseId) {
+  if (!snapshot || !franchiseId) return null;
+  const cap = capRoom({ snapshot, franchiseId }), mine = snapshot.rosters.rows.filter((r) => r.franchiseId === franchiseId);
+  return { room: cap && !cap.missing?.length && Number.isFinite(cap.room) ? cap.room : null, counts: STATUS.map(([s]) => mine.filter((r) => r.rosterStatus === s).length) };
+}
+const amount = (n) => (n === null ? 'not available' : `${n < 0 ? '−' : ''}${moneyExact(Math.abs(n))}`);
+/** Receipt lines: only what changed, before and after. */
+export function changes(before, after) {
+  if (!before || !after) return [];
+  return [...(before.room === after.room ? [] : [`Cap room: ${amount(before.room)} before, ${amount(after.room)} now.`]),
+    ...STATUS.flatMap(([, name], i) => (before.counts[i] === after.counts[i] ? [] : [`${name}: ${before.counts[i]} before, ${after.counts[i]} now.`]))];
+}
+async function sendAndReport(plan, terms = null) {
+  const fid = session().fid, before = standingOf(LEAGUE, fid), r = await live.actions.send(plan);
+  if (r.outcome === 'refused' && terms && !r.ask) { const more = await terms(); return more ? { ...r, more } : r; }
+  if (r.outcome !== 'confirmed' && r.outcome !== 'not_confirmed') return r;
+  const read = reread ? await reread().catch(() => null) : null;   // the pages behind the receipt redraw from this same read
+  const fresh = read && (read.state === 'ready' || read.state === 'partly'), at = timeLabel(Date.now());
+  const lines = fresh ? changes(before, standingOf(LEAGUE, fid)) : ['This page couldn’t be updated afterward. Refresh it before you do anything else.'];
+  return { ...r, lines: [...(r.lines ?? []), ...lines, `${r.outcome === 'confirmed' ? 'Confirmed' : 'Checked'} at ${at}.`] };
+}

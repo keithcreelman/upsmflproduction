@@ -1,0 +1,39 @@
+/* The shared kit (kit.js). Tokens only. */
+.kit-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ups-space-2) 0; margin-block: var(--ups-space-2) var(--ups-space-3); font-size: var(--ups-size-small); }
+.kit-cap-fig { padding-inline: var(--ups-space-5); border-left: var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.kit-cap-fig:first-child { padding-left: 0; border-left: 0; }
+.kit-cap-fig.is-over .kit-cap-room { color: var(--ups-color-status-danger); }
+.kit-cap-soft { color: var(--ups-color-status-warning); font-weight: var(--ups-weight-semibold); }
+.kit-action { display: grid; gap: var(--ups-space-4); }
+/* Section tabs: one look on every page. */
+.kit-tabs { display: flex; flex-wrap: wrap; gap: var(--ups-space-2) var(--ups-space-5); margin: var(--ups-space-4) 0; border-bottom: var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.kit-tabs a.ubtn { display: inline-flex; align-items: center; background: transparent; border: 0; border-bottom: var(--ups-border-width-rule) solid transparent; border-radius: 0; padding-inline: var(--ups-space-2);
+  color: var(--ups-color-text-primary); font-weight: var(--ups-weight-semibold); text-decoration: none; }
+.kit-tabs a.ubtn:hover { border-bottom-color: var(--ups-color-border-strong); }
+.kit-tabs a.ubtn[data-count]::after { content:attr(data-count) / ""; margin-inline-start:var(--ups-space-2); padding-inline:var(--ups-space-2); color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); font-weight:var(--ups-weight-semibold); background:var(--ups-color-surface-chip); border-radius:var(--ups-radius-control); }
+.kit-tabs a.ubtn[aria-current="page"] { border-bottom-color: var(--ups-color-accent-brand-on-surface); }
+/* On a phone tabs, and rows of choices, stay one line and slide. The far edge fades while there is more that way (slide.js says which). */
+@media (width < 600px) {
+  .kit-tabs.kit-tabs, .is-slide.is-slide { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .kit-tabs > *, .is-slide > * { flex: none; }
+  .kit-tabs a.ubtn { white-space: nowrap; min-height: var(--ups-office-touch); padding-inline: var(--ups-space-3); }
+  .kit-tabs[data-more~="end"], .is-slide[data-more~="end"] { mask-image: linear-gradient(to left, transparent, currentColor var(--ups-space-9)); }
+  .kit-tabs[data-more="start"], .is-slide[data-more="start"] { mask-image: linear-gradient(to right, transparent, currentColor var(--ups-space-9)); }
+  .kit-tabs[data-more="start end"], .is-slide[data-more="start end"] { mask-image: linear-gradient(to right, transparent, currentColor var(--ups-space-9), currentColor calc(100% - var(--ups-space-9)), transparent); }
+}
+/* The viewer's own row is highlighted all the way across, frozen cells included. */
+table.dt tbody tr.mine td.id, table.dt tbody tr.mine td.id0 { background: var(--ups-color-surface-selected); }
+.kit-lines { margin: 0 0 var(--ups-space-4); padding-left: var(--ups-space-6); display: grid; gap: var(--ups-space-2); }
+/* Where an owner's own things are saved, and the choices about them (saved.js). */
+.saved-card { display: grid; gap: var(--ups-space-4); }
+.saved-now, .saved-card .fo-check p { margin: 0; }
+.saved-notes:empty { display: none; }
+.saved-choices li { overflow-wrap: anywhere; }
+.saved-list > li { align-items: center; }
+.saved-list > li > span { min-width: 0; overflow-wrap: anywhere; }
+.saved-both { margin-bottom: var(--ups-space-5); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ups-space-5); }
+.saved-both h3 { margin: 0 0 var(--ups-space-2); font-size: var(--ups-size-body); }
+.saved-both .ukv { grid-template-columns: max-content minmax(0, 1fr); overflow-wrap: anywhere; }
+@media (width < 600px) { .saved-both { grid-template-columns: minmax(0, 1fr); } }
+.saved-window .udlg-f { flex-wrap: wrap; }
+@media (width < 600px) { :is(.saved-window, .saved-card, .saved-notes) :is(.ubtn, .field) { min-height: var(--ups-space-11); } .saved-window .udlg-f .ubtn { flex: 1 1 auto; } }

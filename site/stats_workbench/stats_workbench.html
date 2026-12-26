@@ -752,7 +752,40 @@ table.asw-table{font-size:13px}
   // ---------- Config ----------
   var API_BASE = (typeof window !== "undefined" && window.UPS_ASW_API_BASE) ||
                  "https://upsmflproduction.keith-creelman.workers.dev";
-  var THIS_YEAR = new Date().getFullYear();
+  // TWO seasons, never the calendar year (#1291). On January 1 the calendar year moves on while UPS Week 17 is still
+  // being played, so this page used to open on an empty season in championship week.
+  //  STATS_YEAR: the newest season with games. It moves up on the NFL's opening Thursday (the Thursday after Labor
+  //    Day), the same rule nflverse uses for the data behind this page (nfl.get_current_season).
+  //  leagueYear: the active UPS league season, for rosters, contracts, player links and the market feed. It comes from
+  //    the worker's /api/active-season (MFL decides, #1237), as on the phone. Unknown stays unknown: owners show as
+  //    unknown and profiles don't open. It is never guessed.
+  function statsSeason(d) {
+    var y = d.getFullYear(), firstDay = new Date(y, 8, 1).getDay();        // 0 = Sunday
+    var laborDay = 1 + ((8 - firstDay) % 7);                              // first Monday of September
+    return d >= new Date(y, 8, laborDay + 3) ? y : y - 1;
+  }
+  var STATS_YEAR = statsSeason(new Date());
+  var leagueYear = null, leagueYearInflight = null;
+  function readLeagueYear() {
+    if (leagueYear) return Promise.resolve(leagueYear);
+    if (leagueYearInflight) return leagueYearInflight;
+    leagueYearInflight = fetch(API_BASE + "/api/active-season?L=" + encodeURIComponent(LEAGUE_ID), { credentials: "omit", cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || j.ok !== true || !/^\d{4}$/.test(String(j.season || ""))) throw new Error("active season unresolved");
+        leagueYear = String(j.season);
+        return leagueYear;
+      })
+      .then(function (y) { leagueYearInflight = null; return y; }, function (e) { leagueYearInflight = null; throw e; });
+    return leagueYearInflight;
+  }
+  // For a click that needs the league season: at once when it is known; otherwise ask again, and say so if it still isn't.
+  function withLeagueYear(fn) {
+    if (leagueYear) { fn(leagueYear); return; }
+    readLeagueYear().then(fn, function () {
+      window.alert("Couldn\u2019t tell which league season is active, so the player profile can\u2019t open. Please try again.");
+    });
+  }
 
   // ---------- Theme (dark default, light opt-in, remembered) ----------
   var THEME_KEY = "asw.theme";
@@ -1818,16 +1851,11 @@ table.asw-table{font-size:13px}
   var bodyEl      = document.getElementById("asw-body");
 
   // ---------- Seasons multi-select ----------
-  // Defaults to the CURRENT season (THIS_YEAR). Was hardcoded to THIS_YEAR-1
-  // from this page's creation (2026-04-23, true preseason — 2026 had zero
-  // games, so "last completed season" was the only sane default at the
-  // time). Never revisited once the season started: a fresh visit landed on
-  // 2025 regardless of what week it actually was, which is what "Stats
-  // Workbench never shows this week's data" actually was (2026-09-28) — the
-  // page wasn't even looking at 2026. Mirrors the try-current-year pattern
-  // already used by this file's Fantasy-Points-Against and Vegas widgets.
-  var defaultSeason = THIS_YEAR;
-  for (var y = THIS_YEAR; y >= MIN_SEASON; y--) {
+  // Defaults to the newest season with games (STATS_YEAR, above). Two earlier defaults were wrong: last year hid
+  // the live season from September (2026-09-28), and the calendar year would have opened on an empty next season
+  // from January 1, during UPS Week 17 (#1291).
+  var defaultSeason = STATS_YEAR;
+  for (var y = STATS_YEAR; y >= MIN_SEASON; y--) {
     var opt = document.createElement("option");
     opt.value = String(y);
     opt.textContent = String(y);
@@ -1888,7 +1916,7 @@ table.asw-table{font-size:13px}
   var marketWeek = null;    // the projection week the market payload describes
   // Season-independent current snapshot → fetch ONCE at boot (worker edge-caches
   // each upstream MFL feed); joined by r.mfl_pid in the "Market (MFL)" group.
-  var marketReady = fetch(API_BASE + "/api/mfl-market?YEAR=" + THIS_YEAR)
+  var marketReady = readLeagueYear().then(function(y){ return fetch(API_BASE + "/api/mfl-market?YEAR=" + y); })
     .then(function(r){ return r.ok ? r.json() : null; })
     .then(function(j){ marketByMfl = (j && j.by_mfl) || {}; marketWeek = (j && j.week) || null; })
     .catch(function(){ marketByMfl = {}; });
@@ -2112,7 +2140,8 @@ table.asw-table{font-size:13px}
 
   function readLeagueState() {
     if (ownership.inflight) return ownership.inflight;
-    ownership.inflight = fetch(API_BASE + "/api/mfl-league-state?L=" + encodeURIComponent(LEAGUE_ID) + "&YEAR=" + THIS_YEAR)
+    ownership.inflight = readLeagueYear()
+      .then(function(y){ return fetch(API_BASE + "/api/mfl-league-state?L=" + encodeURIComponent(LEAGUE_ID) + "&YEAR=" + y); })
       .then(function(r){
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
@@ -2334,10 +2363,11 @@ table.asw-table{font-size:13px}
 
   function gsearchBuildIndex() {
     if (gsearch.indexPromise) return gsearch.indexPromise;
-    var url = API_BASE + "/api/mfl-export?TYPE=players&L=" + encodeURIComponent(LEAGUE_ID) +
-      "&YEAR=" + encodeURIComponent(THIS_YEAR) + "&DETAILS=1&JSON=1";
     gsearch.indexPromise = Promise.all([
-      fetch(url, { credentials: "omit", mode: "cors" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+      readLeagueYear().then(function (y) {
+        return fetch(API_BASE + "/api/mfl-export?TYPE=players&L=" + encodeURIComponent(LEAGUE_ID) +
+          "&YEAR=" + encodeURIComponent(y) + "&DETAILS=1&JSON=1", { credentials: "omit", mode: "cors" });
+      }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
       refreshLeagueState()   // pidToFid / fidToName — joins the page-load read, or retries one that wasn't complete
     ]).then(function (pair) {
       var data = pair[0];
@@ -2449,18 +2479,20 @@ table.asw-table{font-size:13px}
   }
 
   function gsearchOpenProfile(pid, rec) {
+    withLeagueYear(function (y) {
     if (typeof window.UPS_openPlayerProfile === "function") {
       window.UPS_openPlayerProfile(String(pid), {
-        apiBase: API_BASE, leagueId: LEAGUE_ID, year: String(THIS_YEAR), mode: "stats_workbench",
+        apiBase: API_BASE, leagueId: LEAGUE_ID, year: y, mode: "stats_workbench",
         playerInfo: { name: rec ? rec.name : "", position: rec ? rec.group : "", team: rec ? rec.team : "" }
       });
     } else {
       // Same fallback the drawer's "Full profile" button uses — this page runs
       // as an iframe srcdoc with no guaranteed load order for the external
       // profile-modal script, so its absence is a real, not theoretical, case.
-      window.open("https://www.myfantasyleague.com/" + THIS_YEAR + "/options?L=" + LEAGUE_ID +
+      window.open("https://www.myfantasyleague.com/" + y + "/options?L=" + LEAGUE_ID +
         "&O=04&P=" + encodeURIComponent(pid), "_blank", "noopener");
     }
+    });
   }
 
   var gsearchEls = null;   // lazily grabbed — the overlay markup exists at parse time either way, this just avoids a lookup before first use
@@ -3488,7 +3520,7 @@ table.asw-table{font-size:13px}
     // per-cell noise — derived from the payload count + selected seasons.
     var covSeasons = getSelectedSeasons();
     var maxSeason = covSeasons.length ? Math.max.apply(null, covSeasons) : null;
-    var nowY = new Date().getUTCFullYear();
+    var nowY = STATS_YEAR;
     var coverage = maxSeason ? (" · data through " + maxSeason) : "";
     if (state.lastApiCount === 500) {
       coverage += " · top 500 by yardage — deep bench may be cut off";
@@ -4564,16 +4596,18 @@ table.asw-table{font-size:13px}
   if (drawerFullBtn) drawerFullBtn.addEventListener("click", function(){
     var pr = drawerState.playerRow;
     if (!pr || !pr.mfl_pid) return;
+    withLeagueYear(function (y) {
     if (typeof window.UPS_openPlayerProfile === "function") {
       window.UPS_openPlayerProfile(String(pr.mfl_pid), {
-        apiBase: API_BASE, leagueId: LEAGUE_ID, year: String(THIS_YEAR),
+        apiBase: API_BASE, leagueId: LEAGUE_ID, year: y,
         mode: "stats_workbench",
         playerInfo: { name: pr.player_name || "", position: pr.position || "", team: pr.team || "" }
       });
     } else {
-      window.open("https://www.myfantasyleague.com/" + THIS_YEAR + "/options?L=" + LEAGUE_ID +
+      window.open("https://www.myfantasyleague.com/" + y + "/options?L=" + LEAGUE_ID +
         "&O=04&P=" + encodeURIComponent(pr.mfl_pid), "_blank", "noopener");
     }
+    });
   });
 
   // When the drawer's metric dropdown picks metric X, the table below
@@ -5401,7 +5435,7 @@ table.asw-table{font-size:13px}
     function trendCls(v){ return v == null || Math.abs(v) < 0.05 ? "" : (v > 0 ? "up" : "dn"); }
     // Opens on QB (Keith 2026-10-13, as on mobile). wkMax 0 = through the latest completed game.
     // endWeek = the league's season length for the shown season (16 in 2017–2020, 17 since), from the API.
-    var fpa = { year: String(THIS_YEAR), pos: "QB", wkMin: 1, wkMax: 0, endWeek: 17, sort: "rank", dir: 1, cache: {}, years: null, rendered: false, _fb: false, detailTeam: null, detailWeek: null, detailCache: {} };
+    var fpa = { year: String(STATS_YEAR), pos: "QB", wkMin: 1, wkMax: 0, endWeek: 17, sort: "rank", dir: 1, cache: {}, years: null, rendered: false, _fb: false, detailTeam: null, detailWeek: null, detailCache: {} };
     function flipName(n){ n = String(n || ""); if (n.indexOf(",") >= 0) { var p = n.split(","); return ((p[1] || "").trim() + " " + (p[0] || "").trim()).trim(); } return n; }
     function posLbl(){ return (POS.filter(function(p){ return p[0] === fpa.pos; })[0] || ["", ""])[1] || fpa.pos; }
     function key(){ return fpa.year + ":" + fpa.wkMin + "-" + fpa.wkMax; }
@@ -5431,9 +5465,9 @@ table.asw-table{font-size:13px}
         var ys = [];
         (d && d.years || []).forEach(function(y){ if (y && y.season && parseInt(y.season, 10) >= 2017) ys.push(String(y.season)); });
         ys.sort().reverse();
-        if (!ys.length) { for (var y = THIS_YEAR; y >= 2017; y--) ys.push(String(y)); }
+        if (!ys.length) { for (var y = STATS_YEAR; y >= 2017; y--) ys.push(String(y)); }
         fpa.years = ys; cb(ys);
-      }).catch(function(){ var ys = []; for (var y = THIS_YEAR; y >= 2017; y--) ys.push(String(y)); fpa.years = ys; cb(ys); });
+      }).catch(function(){ var ys = []; for (var y = STATS_YEAR; y >= 2017; y--) ys.push(String(y)); fpa.years = ys; cb(ys); });
     }
 
     function load(){
@@ -5448,8 +5482,8 @@ table.asw-table{font-size:13px}
           // A shorter season (16 weeks in 2017–2020) can clamp the selection: then read that window.
           if (key() === k) { syncWeeks(data); if (key() !== k) { load(); return; } }
           // Offseason / empty current year → fall back to the prior season once.
-          if (!Object.keys(data.teams || {}).length && fpa.year === String(THIS_YEAR) && !fpa._fb) {
-            fpa._fb = true; fpa.year = String(THIS_YEAR - 1);
+          if (!Object.keys(data.teams || {}).length && fpa.year === String(STATS_YEAR) && !fpa._fb) {
+            fpa._fb = true; fpa.year = String(STATS_YEAR - 1);
             var ysel = host.querySelector(".fpa-year"); if (ysel) ysel.value = fpa.year;
             load(); return;
           }
@@ -6014,15 +6048,15 @@ table.asw-table{font-size:13px}
 
     // ---- Vegas board (Stats → Vegas sub-tab) — implied team points + O/U ----
     var vegasSection = document.getElementById("asw-view-vegas");
-    var vegas = { year: String(THIS_YEAR), week: 0, data: null, weeks: [], rendered: false, _fb: false };
+    var vegas = { year: String(STATS_YEAR), week: 0, data: null, weeks: [], rendered: false, _fb: false };
     function vegasBody(){ return vegasSection.querySelector(".vegas-body"); }
     function vegasLoad(){
       var b = vegasBody(); if (b) b.innerHTML = '<div class="asw-meta" style="padding:14px">Loading Vegas lines…</div>';
       fetch(API_BASE + "/api/vegas?YEAR=" + encodeURIComponent(vegas.year) + (vegas.week ? "&W=" + vegas.week : ""))
         .then(function(r){ return r.json(); })
         .then(function(d){
-          if ((!d || !(d.teams || []).length) && vegas.year === String(THIS_YEAR) && !vegas._fb) {
-            vegas._fb = true; vegas.year = String(THIS_YEAR - 1); vegas.week = 0; vegasLoad(); return;
+          if ((!d || !(d.teams || []).length) && vegas.year === String(STATS_YEAR) && !vegas._fb) {
+            vegas._fb = true; vegas.year = String(STATS_YEAR - 1); vegas.week = 0; vegasLoad(); return;
           }
           vegas.data = d || {}; vegas.weeks = (d && d.weeksWithLines) || []; vegas.week = (d && d.week) || vegas.week;
           vegasRenderShell(); vegasPaint();

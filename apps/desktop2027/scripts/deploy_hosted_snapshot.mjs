@@ -1,0 +1,127 @@
+#!/usr/bin/env node
+// One-build, one-attempt A4-T1 release. Never used by normal simulated deploys.
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {execFileSync,spawnSync} from 'node:child_process';
+import {assertPrivateCandidate,candidateHeaders,isHostedAllowed,ROUTES_PATH,ROUTES_TEXT,DATA_PATH,ARTICLES_PATH} from './lib/hosted_snapshot.mjs';
+import {HISTORY_PATH} from './lib/playoffs_history_snapshot.mjs';
+import {BOOK_PATH} from './lib/draft_book_snapshot.mjs';
+import {CALLUPS_PATH} from './lib/taxi_callups.mjs';
+import {STATISTICS_PATH} from './lib/statistics_snapshot.mjs';
+import {LEAGUE_HISTORY_PATH} from './lib/league_history_snapshot.mjs';
+import {ROOMS_PATH} from './lib/live_rooms_snapshot.mjs';
+import {sha256,digestOf,parseManifest} from './lib/dist_manifest.mjs';
+import {reviewFiles,reviewMatches} from './lib/identity_review.mjs';
+import {heldMarks,refuseHeld} from './lib/held_names.mjs';
+import {privateDir,logPath,tokenDeclarationPath,PROJECT} from './lib/paths.mjs';
+import {parseLog,dropsOnDay,formatLine,MAX_DROPS_PER_UTC_DAY} from './lib/private_log.mjs';
+import {MIN_TOKEN_HOURS} from './deploy_private.mjs';
+import {checkLoggedOut,SNAPSHOT_PATHS} from './verify_private_deploy.mjs';
+
+const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
+export const PIN=Object.freeze({
+ commit:'6eb5070eedd1aab6921bdea8ae707f4fd3d1f076',
+ buildId:'t1c-6eb5070e-952d0210',
+ digest:'952d021053bd32a4a058e39aecc49ded4926774bb9ae52a944aafc41fe60492b',
+ manifest:'b2c0db583aa3fd249a98851832b9c5b4ad1c6204dd537734203a28bf2e93c186',
+ snapshotSha256:'8c3431bb6dc1a8b5a089a8abecef5b24cff708f4acc58e89ded89de541fb3a2d',
+ articlesSha256:'00bae17a3b9c7e2db2776276288334ae9efbf1cb90c7ad47b7a024825b0accd2',
+ historySha256:'152cb3acc7a612701cef19442619dc409678516c90d9837fe9f5056c8f5cafa9',
+ draftBookSha256:'6eba352f43b5e96571f378b4773e5ca0a162691d0b0cf900f80c0b1eed0501f7',
+ statisticsSha256:'20f0264fff2a6895006c84eb914a2a1bfaace432bbdaaf7083b561b79c06fb6a',
+ roomsSha256:'11abaa61568c9ba11e28b32d847e6615d45d814e09d4eb75ef21bcb3925f2552',
+ sourceDate:'2026-12-24',pass:2241,network:'read-only'
+});
+const MAIN='https://ups-desktop2-test.pages.dev';
+const PREVIOUS='https://eeba6a80.ups-desktop2-test.pages.dev';
+const refuse=m=>{throw Error(m);};
+export function inspect(dir,pin=PIN,marks=heldMarks(ROOT)){
+ const files=new Map();
+ function walk(d){
+  for(const e of fs.readdirSync(d,{withFileTypes:true})){
+   const p=path.join(d,e.name),s=fs.lstatSync(p);
+   if((s.mode&0o077)!==0)refuse('candidate permissions not private');
+   if(s.isDirectory())walk(p);
+   else if(s.isFile()&&s.nlink===1)files.set(path.relative(dir,p).split(path.sep).join('/'),fs.readFileSync(p));
+   else refuse('candidate contains links or non-regular files');
+  }
+ }
+ walk(dir);
+ refuseHeld(files,marks);   // before anything else: no file holds a team name that waits for the commissioner
+ const read=p=>files.get(p)||refuse('missing candidate file');
+ const manifest=read('MANIFEST.sha256');
+ if(sha256(manifest)!==pin.manifest)refuse('exact approved manifest differs');
+ const rows=parseManifest(manifest.toString('utf8'));
+ if(rows.length!==files.size-1||new Set(rows.map(r=>r.path)).size!==rows.length||rows.some(r=>r.path==='MANIFEST.sha256'||!files.has(r.path)||sha256(read(r.path))!==r.sha256))refuse('candidate files differ from approved manifest');
+ if([...files.keys()].some(p=>!isHostedAllowed(p)&&!reviewFiles.includes(p))||!reviewMatches([...files.keys()],read))refuse('file or artwork allowlist');
+ if(digestOf(rows)!==pin.digest||sha256(read(DATA_PATH))!==pin.snapshotSha256)refuse('content or data digest differs');
+ if(pin.articlesSha256?sha256(read(ARTICLES_PATH))!==pin.articlesSha256:files.has(ARTICLES_PATH)&&!/CENTER_ARTICLES = null;\s*$/.test(read(ARTICLES_PATH).toString()))refuse('UPS Center issues differ from the approved ones');
+ if(pin.historySha256?sha256(read(HISTORY_PATH))!==pin.historySha256:files.has(HISTORY_PATH)&&!/PLAYOFF_HISTORY = null;\s*$/.test(read(HISTORY_PATH).toString()))refuse('past playoffs differ from the approved ones');
+ if(pin.draftBookSha256?sha256(read(BOOK_PATH))!==pin.draftBookSha256:files.has(BOOK_PATH)&&!/DRAFT_BOOK = null;\s*$/.test(read(BOOK_PATH).toString()))refuse('past drafts differ from the approved ones');
+ if(pin.statisticsSha256?sha256(read(STATISTICS_PATH))!==pin.statisticsSha256:files.has(STATISTICS_PATH)&&!/STATISTICS_TEXT = null;\s*$/.test(read(STATISTICS_PATH).toString()))refuse('statistics differ from the approved ones');
+ if(pin.leagueHistorySha256?sha256(read(LEAGUE_HISTORY_PATH))!==pin.leagueHistorySha256:files.has(LEAGUE_HISTORY_PATH)&&!/LEAGUE_HISTORY = null;\s*$/.test(read(LEAGUE_HISTORY_PATH).toString()))refuse('past seasons differ from the approved ones');
+ if(pin.roomsSha256?sha256(read(ROOMS_PATH))!==pin.roomsSha256:files.has(ROOMS_PATH)&&!/ROOMS_REPLAY = null;\s*$/.test(read(ROOMS_PATH).toString()))refuse('the 2026 replay differs from the approved one');
+ if(pin.callupsSha256?sha256(read(CALLUPS_PATH))!==pin.callupsSha256:files.has(CALLUPS_PATH)&&!/CALLUP_HISTORY = null;\s*$/.test(read(CALLUPS_PATH).toString()))refuse('last season’s call-ups differ from the approved ones');
+ if(read('_headers').toString()!==candidateHeaders())refuse('security headers differ');
+ if(read(ROUTES_PATH).toString()!==ROUTES_TEXT)refuse('the relay must answer /live/ only');
+ const stamp=JSON.parse(read('build.json').toString());
+ if(['commit','buildId','digest','snapshotSha256','sourceDate'].some(k=>stamp[k]!==pin[k])||stamp.kind!=='snapshot-candidate'||stamp.tier!=='hosted-snapshot-candidate'||stamp.network!=='read-only'||stamp.artwork!=='review'||stamp.tests?.pass!==pin.pass||stamp.tests?.fail!==0||stamp.tests?.skipped!==0||stamp.tests?.browser!==true)refuse('build stamp differs');
+ return files.size;
+}
+export function parseArgs(args){
+ const a=args.slice();const dir=a.shift();
+ if(!dir||dir.startsWith('--'))refuse('candidate directory required');
+ if(a.length!==new Set(a).size||a.some(x=>!['--access-confirmed','--execute'].includes(x)))refuse('unexpected argument');
+ if(a.includes('--execute')&&!a.includes('--access-confirmed'))refuse('review BOTH Access applications and attest before upload');
+ return {dir,execute:a.includes('--execute'),access:a.includes('--access-confirmed')};
+}
+export async function anonymous(addresses,check=checkLoggedOut){
+ let ok=true;
+ for(const a of addresses)for(const p of SNAPSHOT_PATHS){
+  const r=await check(a,p); console.log((r.ok?'PASS ':'FAIL ')+r.detail);ok=ok&&r.ok;
+ }
+ return ok;
+}
+export function command(dir){return ['--no-install','wrangler','pages','deploy',dir,'--project-name',PROJECT,'--branch','main','--commit-hash',PIN.commit,'--commit-message',PIN.buildId,'--no-bundle'];}
+// The same first read wrangler makes. A refused token or wrong account stops here, before the one attempt is recorded and before any upload.
+export async function tokenWorks(env,get=fetch){
+ const r=await get('https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/pages/projects/'+PROJECT,{method:'GET',redirect:'error',headers:{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN}});
+ if(r.status!==200)refuse('Cloudflare did not accept the token or account ID ('+r.status+'). Nothing was uploaded and no attempt was used.');
+}
+async function main(args,env=process.env){
+ const {dir,execute,access}=parseArgs(args);
+ const git=(...a)=>execFileSync('git',a,{cwd:ROOT,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+ const repo=fs.realpathSync(git('rev-parse','--show-toplevel'));
+ if(git('status','--porcelain')||git('branch','--show-current')!=='claude/desktop2-chatgpt-m2'||git('rev-parse','HEAD')!==git('rev-parse','origin/claude/desktop2-chatgpt-m2'))refuse('clean pushed approved draft branch required');
+ execFileSync('git',['merge-base','--is-ancestor',PIN.commit,'HEAD'],{cwd:ROOT,stdio:'ignore'});
+ const candidate=assertPrivateCandidate(dir,repo);
+ console.log('PASS exact approved candidate: '+PIN.buildId+' ('+inspect(candidate)+' files)');
+ const decl=JSON.parse(fs.readFileSync(tokenDeclarationPath(env),'utf8'));
+ if(!Array.isArray(decl.permissions)||decl.permissions.length!==1||decl.permissions[0]!=='pages_edit'||!(Date.parse(decl.expires_utc)-Date.now()>=MIN_TOKEN_HOURS*36e5))refuse('Pages-only token declaration/expiry');
+ const log=logPath(env),marker=path.join(privateDir(env),'t1-'+PIN.buildId+'.attempt');
+ if(fs.existsSync(marker))refuse('this exact release already attempted; inspect dashboard, do not retry');
+ const now=new Date().toISOString(),entries=parseLog(fs.readFileSync(log,'utf8'));
+ if(dropsOnDay(entries,now.slice(0,10))>=MAX_DROPS_PER_UTC_DAY)refuse('daily drop limit');
+ console.log('PASS token declaration and daily limit');
+ if(!await anonymous([MAIN,PREVIOUS]))refuse('logged-out preflight failed');
+ if(!execute){console.log('DRY RUN: nothing uploaded. Access membership/aliases and retention must be checked in dashboard.');return;}
+ if(!access||env.UPS_DESKTOP2_DEPLOY_APPROVED!=='1'||!env.CLOUDFLARE_API_TOKEN||!/^[a-fA-F0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID||''))refuse('explicit approval flag, local token and correct account ID required');
+ await tokenWorks(env);
+ console.log('PASS Cloudflare accepts the token for this project');
+ // Recheck bytes immediately before upload. No archive or release-note copy.
+ inspect(candidate);
+ const started=new Date().toISOString();
+ if(dropsOnDay(parseLog(fs.readFileSync(log,'utf8')),started.slice(0,10))>=MAX_DROPS_PER_UTC_DAY)refuse('daily drop limit');
+ fs.writeFileSync(marker,started+' '+PIN.manifest+'\n',{flag:'wx',mode:0o600});
+ const append=(kind,note)=>fs.appendFileSync(log,formatLine(new Date().toISOString(),kind,PIN.commit,PIN.digest,PROJECT,'Commissioner',note)+'\n');
+ append('attempt','snapshot candidate; '+PIN.buildId);
+ const r=spawnSync('npx',command(candidate),{cwd:ROOT,env,encoding:'utf8',maxBuffer:4*1024*1024});
+ const hash=((r.stdout||'')+'\n'+(r.stderr||'')).match(/https:\/\/[a-z0-9]+\.ups-desktop2-test\.pages\.dev\b/g)?.at(-1);
+ if(r.status!==0||!hash)refuse('upload result uncertain; inspect Pages deployment history immediately. Remove any new data-bearing deployment if not verified. Do not retry.');
+ console.log('Uploaded exact candidate: '+hash);
+ if(!await anonymous([MAIN,hash]))refuse('POST-UPLOAD PRIVACY FAILURE: restore prior simulated deployment, remove this data-bearing deployment and verify its hash no longer serves data: '+hash);
+ append('deployed','snapshot candidate; '+PIN.buildId+'; '+hash);
+ console.log('Logged-out checks passed. Signed-in verification still required on both addresses. Confirm build ID and direct data-module no-store headers; if any failure restore prior simulated deployment and delete this data-bearing deployment.');
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main(process.argv.slice(2)).catch(e=>{console.error('Snapshot release STOPPED: '+e.message);process.exitCode=1;});

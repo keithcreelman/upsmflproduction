@@ -3,13 +3,26 @@
 import { h } from '../../lib/dom.js';
 import { Identity } from '../identity/identity.js';
 
-export function ViewingAsBanner({ franchise, onChange }) {
+export function ViewingAsBanner({ franchise, onChange, recorded=false }) {
   return h('div', { class: 'uvab', role: 'region', 'aria-label': 'Viewing as' },
     Identity({ franchise, slot: 'accountMark' }),
     h('span', null, 'Viewing as ', h('b', null, franchise.name)),
-    h('span', { class: 'ro' }, 'Simulated franchise · read only'),
+    h('span', { class: 'ro' }, recorded?'Snapshot franchise · no owner sign-in':'Simulated franchise · read only'),
     h('span', { class: 'sp' }),
     onChange ? h('button', { type: 'button', class: 'ubtn sm', on: { click: onChange } }, 'Change franchise') : null);
+}
+/**
+ * The band under the header on league data. The header above it always keeps the reader's own identity; this says whose team the page shows.
+ *   kind 'viewing'  signed in, another team      'guest'  a team chosen with no sign-in      'out'  a team page with no sign-in and no choice
+ * onStop, onChoose, onSignIn(opener). hidden: what is private to that team's owner and isn't shown.
+ */
+export function ViewingBand({ kind, franchise, hidden = [], tools = null, onStop, onChoose, onSignIn }) {
+  const own = kind !== 'out', btn = (label, run, key) => run ? h('button', { type: 'button', class: 'ubtn sm', dataset: { key }, on: { click: (e) => run(e.currentTarget) } }, label) : null;
+  return h('div', { class: 'uvab uvab-band', role: 'region', 'aria-label': own ? `Viewing ${franchise.name}` : 'Not signed in', dataset: { kind } },
+    own ? h('span', { class: 'uvab-who' }, 'Viewing as ', Identity({ franchise, slot: 'accountMark' }), ' ', h('b', null, franchise.name)) : h('span', { class: 'uvab-who' }, 'You’re not signed in. This page shows ', Identity({ franchise, slot: 'accountMark' }), ' ', h('b', null, franchise.name), ' as the whole league can see it.'),
+    own ? h('span', { class: 'ro' }, 'Read-only') : null,
+    own && hidden.length ? h('details', { class: 'uvab-hidden' }, h('summary', null, 'What isn’t shown'), h('p', null, `Private to ${franchise.name}’s owner, so never shown here: `, hidden.map((x, i) => (i ? x[0].toLowerCase() + x.slice(1) : x)).join('; '), '. This page has only what the whole league can see.')) : null,
+    tools, h('span', { class: 'sp' }), btn('Choose a team', onChoose, 'band-choose'), btn('Sign in', onSignIn, 'band-signin'), btn('Stop viewing', onStop, 'band-stop'));
 }
 export const BANNER_KINDS = Object.freeze(['stale', 'error', 'unavail', 'success', 'info', 'proto']);
 export function PageBanner({ kind = 'info', title, text, right }) {

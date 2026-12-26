@@ -9,7 +9,7 @@
 //   * MFL's documented tradeResponse rule: `revoke` only by the originator, `accept`/`reject`
 //     only by the target, and only while the trade is pending
 //   * pendingTrades is scoped to the cookie's franchise (an owner never sees other teams' offers)
-import { makeD1, applyMigrations, THREE_WAY_MIGRATIONS } from "./d1_sqlite.mjs";
+import { makeD1, applyMigrations, THREE_WAY_MIGRATIONS, CHARGE_MIGRATIONS } from "./d1_sqlite.mjs";
 await import("./register_md_loader.mjs");
 const worker = (await import("../../worker/src/index.js")).default;
 
@@ -27,6 +27,7 @@ export function makeWorkerEnv(over) {
   over = envOver;
   const db = makeD1({});
   applyMigrations(db, __migrations || THREE_WAY_MIGRATIONS);
+  applyMigrations(db, CHARGE_MIGRATIONS);
   db.raw.exec("CREATE TABLE IF NOT EXISTS discord_owners (franchise_id TEXT, active_owner TEXT, discord_user_id TEXT)");
   return {
     UPS_MFL_DB: db, TWB_OUTBOX_DB: db,

@@ -4,9 +4,24 @@
 //   -> { close(reason), setBusy(bool), dialog, layer }
 import { h, uid, focusables, $ } from '../../lib/dom.js';
 import { announce } from '../../core/announcer.js';
+import { measured } from '../header/measured.js';
 
 const stack = [];
+// The test ribbon lies over everything on purpose, one to five lines deep, and goes up with the page. Every window's layer starts where the ribbon ends on the
+// screen right now, so no window can sit or scroll under it, and none leaves a gap once it has gone. Measured again whenever the ribbon, the page or the browser window moves.
+let ribbon = null, at = null;
+const below = () => { const strip = $('.utier'), top = strip ? Math.ceil(Math.max(0, strip.getBoundingClientRect().bottom)) : null; if (top === at) return; at = top; measured('dialogs', top === null ? {} : { '.udlg-layer': { top } }); };
+function clearOfRibbon() {
+  const host = $('#ups-ribbon'); below(); if (!host || ribbon === host) return; ribbon = host;
+  const size = new ResizeObserver(below), watch = () => { size.disconnect(); const strip = $('.utier', host); if (strip) size.observe(strip); below(); };
+  watch(); new MutationObserver(watch).observe(host, { childList: true });
+  addEventListener('scroll', () => { if ($('.udlg-layer')) below(); }, { passive: true });
+}
 export const dialogsOpen = () => stack.length;
+let waiting = null;
+const settle = () => setTimeout(() => { if (stack.length || !waiting) return; const fn = waiting; waiting = null; fn(); });   // one window often opens the next, so look again after it had its chance
+/** Runs fn once no window is open: now, or after the last one closes. Only the newest fn is kept. */
+export function whenDialogsClose(fn) { if (stack.length) waiting = fn; else fn(); }
 export function openDialog({ title, body, actions = [], size = 'small', initial, onClose, returnFocus }) {
   const opener = returnFocus || document.activeElement;
   const titleId = uid('dlg-t');
@@ -27,6 +42,7 @@ export function openDialog({ title, body, actions = [], size = 'small', initial,
       if (!stack.length && app) app.removeAttribute('inert');
       if (onClose) onClose(reason);
       if (opener && opener.isConnected && opener.focus) opener.focus();
+      if (!stack.length) settle();
     },
   };
   const foot = $('.udlg-f', dlg);
@@ -47,7 +63,7 @@ export function openDialog({ title, body, actions = [], size = 'small', initial,
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
-  document.body.append(layer);
+  clearOfRibbon(); document.body.append(layer);
   if (app) app.setAttribute('inert', '');
   stack.push(api);
   const target = (initial && $(initial, dlg)) || focusables(dlg)[0] || dlg;

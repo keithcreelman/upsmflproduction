@@ -4,6 +4,10 @@ export const CSP = [
   "default-src 'self'", "script-src 'self'", "style-src 'self'", "img-src 'self' data:", "font-src 'self'", "connect-src 'none'",
   "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'",
 ].join('; ');
+// The private site's build may ask its OWN address only, where the read-only relay answers (hosted-live/read_relay.js). Approved 2026-12-23.
+// Player photos and NFL team logos come from ESPN and MFL as pictures only: nothing is sent, and no address of this site is passed on (no-referrer).
+export const PICTURE_HOSTS = Object.freeze(['https://a.espncdn.com', 'https://www48.myfantasyleague.com']);
+export const HOSTED_CSP = CSP.replace("connect-src 'none'", "connect-src 'self'").replace("img-src 'self' data:", `img-src 'self' data: ${PICTURE_HOSTS.join(' ')}`);
 export const HEADERS = Object.freeze({
   'Content-Security-Policy': CSP,
   'X-Robots-Tag': 'noindex, nofollow',
@@ -12,6 +16,7 @@ export const HEADERS = Object.freeze({
   'X-Frame-Options': 'DENY',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
 });
+export const HOSTED_HEADERS = Object.freeze({ ...HEADERS, 'Content-Security-Policy': HOSTED_CSP });
 export const NO_STORE = Object.freeze({ 'Cache-Control': 'no-store' });
 /** Cache rules. Pages adds `Cache-Control: public, max-age=0, must-revalidate` itself and joins repeated headers with a comma, so each rule
  *  detaches the inherited value first (`! Cache-Control`) and then sets its own. Fingerprinted files under /assets/ are the only cacheable ones. */
@@ -29,8 +34,8 @@ export function headersFileText() {
 export const ROBOTS_TXT = 'User-agent: *\nDisallow: /\n';
 /** Component and screen CSS, in cascade order. tokens + fonts come first, base next, then components, screens, app frame. */
 export const CSS_ORDER = Object.freeze([
-  'styles/base.css', 'components/header/header.css', 'components/marker/marker.css', 'components/label/label.css', 'components/panel/panel.css',
+  'styles/base.css', 'components/header/header.css', 'components/header/panels.css', 'components/marker/marker.css', 'components/label/label.css', 'components/panel/panel.css',
   'components/banner/banner.css', 'components/controls/controls.css', 'components/dialog/dialog.css', 'components/toast/toast.css', 'components/state/state.css',
   'components/footer/footer.css', 'components/table/table.css', 'components/cell/cell.css', 'components/money/money.css', 'components/calendar/calendar.css',
-  'components/identity/identity.css', 'components/ribbon/ribbon.css', 'components/card/card.css', 'screens/home.css', 'styles/app.css',
+  'components/identity/identity.css', 'components/ribbon/ribbon.css', 'components/card/card.css', 'components/kit/kit.css', 'screens/home.css', 'screens/front_office.css', 'screens/players.css', 'components/player/profile.css', 'components/front_office/office.css', 'screens/market.css', 'screens/game_day.css', 'components/game_day/playoffs/playoffs.css', 'screens/rookie_draft.css', 'components/draft_night/draft_night.css', 'screens/auctions.css', 'live_rooms/rooms.css', 'screens/league.css', 'screens/utilities.css', 'components/settings/settings.css', 'components/commissioner/commissioner.css', 'components/statistics/statistics.css', 'styles/app.css',
 ]);
