@@ -16,6 +16,7 @@ export function sessionLine(s) {
 export function signInProblem(r) {
   if (r?.state === 'too_many') return `Too many tries. Wait ${r.minutes === 1 ? 'a minute' : `${r.minutes || 15} minutes`}, then try again.`;
   return { wrong: 'MFL didn’t accept that username and password.', no_team: 'That MFL account has no team in UPS.', mfl_down: 'MFL isn’t answering, so we couldn’t check. Try again in a minute.',
+    unclear: 'MFL didn’t sign you in. Check your username and password. If they’re right, try again in a few minutes.',
     not_ready: 'Sign-in isn’t set up on this site yet.', unreadable: 'Check the username and password, then try again.' }[r?.state] ?? 'We couldn’t sign you in. Reload the page and try again.';
 }
 /** Signs out, and says so only when it happened. */

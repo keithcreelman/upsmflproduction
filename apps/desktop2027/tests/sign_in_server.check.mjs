@@ -60,12 +60,42 @@ test('a wrong password, a wrong name and an account with no team here: one plain
   W.M.league = '25625'; assert.equal((await W.signIn(J, OWNER)).state, 'no_team', 'a team in another league is no team here');
 }));
 test('MFL down or odd is "couldn’t check": never signed in, never signed out, and never the owner’s mistake', () => world(async (W) => {
-  const J = jar(), odd = [() => new Response('busy', { status: 429 }), () => new Response('x', { status: 500 }), () => new Response('<html>down for maintenance</html>'), () => new Response('<status MFL_USER_ID="">OK</status>'), () => new Response(null, { status: 302, headers: { location: 'https://other.example/2026/login' } }), () => new Response(null, { status: 302, headers: { location: 'http://www48.myfantasyleague.com/2026/login' } }), () => new Response(null, { status: 302, headers: { location: 'https://myfantasyleague.com.other.example/2026/login' } })];
-  for (const answer of odd) { W.M.odd = answer; assert.deepEqual(await W.signIn(J, OWNER), { status: 503, ok: false, state: 'mfl_down' }); } assert.ok(W.M.asked.every((a) => new URL(a.url).hostname === 'api.myfantasyleague.com'), 'a password never follows a redirect off MFL');
+  const J = jar(), odd = [() => new Response('busy', { status: 429 }), () => new Response('x', { status: 500 }), () => new Response('x', { status: 503 })];
+  for (const answer of odd) { W.M.odd = answer; assert.deepEqual(await W.signIn(J, OWNER), { status: 503, ok: false, state: 'mfl_down' }); }
   W.M.odd = null; W.M.down = true; for (let i = 0; i < 12; i++) assert.equal((await W.signIn(J, OWNER)).state, 'mfl_down', 'these don’t count as wrong tries'); assert.equal(W.rows().length, 0);
   W.M.down = false; W.M.odd = (u) => (u.hostname === 'api.myfantasyleague.com' ? new Response(null, { status: 302, headers: { location: 'https://www48.myfantasyleague.com' + u.pathname + u.search } }) : null); assert.equal((await W.signIn(J, OWNER)).state, 'in', 'MFL may send it to another of its own servers');
   W.M.odd = null; W.M.down = true; W.t = 13 * HOUR; assert.deepEqual(await W.who(J), { ok: false, state: 'mfl_down' }); assert.ok(J.cookie); assert.equal(W.rows().length, 1);
   W.M.down = false; W.M.odd = () => new Response('{"error":{"$t":"Server too busy"}}'); assert.equal((await W.who(J)).state, 'mfl_down'); W.M.odd = null; assert.equal((await W.who(J)).state, 'in');
+}));
+test('however MFL says no, a password that didn’t get in is a try: eight for a name, then MFL isn’t asked', () => world(async (W) => {
+  const to = (location) => () => new Response(null, { status: 302, headers: { location } }), other = 'https://www48.myfantasyleague.com/2026/home/74598';
+  const shapes = { 401: () => new Response('no', { status: 401 }), 403: () => new Response('no', { status: 403 }), page: () => new Response('<html>Sign in</html>'), json: () => Response.json({ error: 'Invalid Password' }), 'another MFL page': to(other), 'an empty sign-in': () => new Response('<status MFL_USER_ID="">OK</status>'), 'too long': () => new Response('x'.repeat(600000)),
+    'off MFL': to('https://other.example/2026/login'), 'no lock': to('http://www48.myfantasyleague.com/2026/login'), lookalike: to('https://myfantasyleague.com.other.example/2026/login') };
+  for (const [name, answer] of Object.entries(shapes)) {
+    W.M.odd = answer; W.M.asked.length = 0; const J = jar(), said = []; for (let i = 0; i < 20; i++) said.push((await W.signIn(J, { username: 'shape ' + name, password: 'x' + i })).state);
+    assert.deepEqual([said.filter((x) => x === 'unclear').length, said.filter((x) => x === 'too_many').length, W.M.asked.length], [8, 12, 8], name); assert.equal(J.set, null);
+    assert.ok(W.M.asked.every((a) => new URL(a.url).hostname === 'api.myfantasyleague.com'), 'a password never follows a redirect off MFL'); W.t += 16 * MINUTE;
+  }
+  assert.equal(W.rows().length, 0);
+}));
+test('MFL’s own trouble never ends a good sign-in, and is never said to be the owner’s', () => world(async (W) => {
+  const J = jar(); await W.signIn(J, OWNER); const only = (answer) => (u) => (/export/.test(u.pathname) ? answer() : null), error = (t) => only(() => Response.json({ error: { $t: t } }));
+  for (const t of ['An internal error occurred and has been logged', 'Design maintenance in progress', 'Unable to assign a server', 'Server too busy']) { W.M.odd = error(t); for (let i = 0; i < 4; i++) { W.t += 13 * HOUR; assert.equal((await W.who(J)).state, 'mfl_down', t); } assert.equal((await W.signIn(jar(), SECOND)).state, 'mfl_down', t); W.M.odd = null; assert.equal((await W.who(J)).state, 'in', t); assert.equal((await W.mine(J)).status, 200); }
+  for (const say of [error('API requires logged in user'), error('You must be logged in to see this'), error('Invalid cookie'), only(() => new Response('no', { status: 403 })), only(() => Response.json({ leagues: {} }))]) {
+    W.t += 13 * HOUR; W.M.odd = say; assert.equal((await W.who(J)).state, 'mfl_down'); W.M.odd = null; assert.equal((await W.who(J)).state, 'in', 'one such answer, then MFL is well again'); assert.equal((await W.mine(J)).status, 200);
+    W.t += 13 * HOUR; W.M.odd = say; await W.who(J); W.t += 5 * MINUTE; assert.equal((await W.who(J)).state, 'out', 'twice, minutes apart'); W.M.odd = null; await W.signIn(J, OWNER);
+  }
+}));
+test('a slow answer about an old sign-in never touches the cookie of a newer one', () => world(async (W) => {
+  for (const say of [null, () => Response.json({ leagues: { league: { league_id: '74598', franchise_id: '0005' } } })]) {
+    const J = jar(); await W.signIn(J, OWNER); W.t += 13 * HOUR + (say ? 0 : DAY); let go; const wait = new Promise((r) => { go = r; }), ask = W.M.answer; let first = true;
+    W.M.answer = async (u, init) => { if (first && /export/.test(u)) { first = false; await wait; if (say) return say(); } return ask(u, init); };
+    const slow = W.go({ cookie: J.cookie, take: (r) => r }, 'GET', '/live/session'); await new Promise((r) => setTimeout(r, 20)); assert.equal((await W.signIn(J, SECOND)).fid, '0002'); go(); const late = J.take(await slow); W.M.answer = ask;
+    assert.equal(late.headers.get('set-cookie'), null); assert.equal((await late.json()).state, 'out'); assert.equal((await W.who(J)).fid, '0002');
+  }
+  // the same when only the daily renewal is due, and the sign-in is ended elsewhere while it is on its way
+  const K = jar(); await W.signIn(K, OWNER); W.t += 13 * HOUR; await W.who(K); W.t += 11.5 * HOUR; const prepare = W.D.d1.prepare, n = W.M.asked.length; W.D.d1.prepare = (sql) => { if (/SET used_at = \? WHERE/.test(sql)) prepare('DELETE FROM ups_sign_ins').run(); return prepare(sql); };
+  const r = await W.go({ cookie: K.cookie, take: (x) => x }, 'GET', '/live/session'); W.D.d1.prepare = prepare; assert.equal(W.M.asked.length, n); assert.equal(W.rows().length, 0); assert.equal(r.headers.get('set-cookie'), null);
 }));
 test('no fixed limit: a visit now and then keeps it for years; 180 days without one ends it', () => world(async (W) => {
   const J = jar(); await W.signIn(J, OWNER); const first = J.cookie;
@@ -87,7 +117,9 @@ test('signed out here: the record is gone, a kept copy of the cookie is worthles
   W.D.down = true; const no = await W.go(phone, 'POST', '/live/session/end', {}); assert.equal(no.status, 503); assert.ok(phone.cookie, 'not confirmed, so not said'); W.D.down = false; assert.equal((await W.who(phone)).state, 'in');
 }));
 test('MFL stops accepting the ID, or gives the team to somebody else: signed out at the next check, not sooner and not never', () => world(async (W) => {
-  const J = jar(); await W.signIn(J, OWNER); W.M.revoked.add(OWNER.id); W.t = 6 * MINUTE; assert.equal((await W.mine(J)).status, 401, 'the league server refuses'); assert.deepEqual(await W.who(J), { ok: true, state: 'out', ended: true }, 'so MFL is asked at once'); assert.equal(W.rows().length, 0);
+  const J = jar(); await W.signIn(J, OWNER); W.M.revoked.add(OWNER.id); W.t = 6 * MINUTE; assert.equal((await W.mine(J)).status, 401, 'the league server refuses'); assert.deepEqual(await W.who(J), { ok: false, state: 'mfl_down' }, 'so MFL is asked at once, and once isn’t enough');
+  const before = W.league.length, held = await W.mine(J); assert.equal(held.status, 503); assert.equal(held.headers.get('x-relay-refused'), 'sign_in_unknown'); assert.equal(W.league.length, before, 'meanwhile the ID isn’t used'); W.t += 4 * MINUTE; assert.equal((await W.who(J)).state, 'mfl_down'); assert.equal(W.rows().length, 1);
+  W.t += MINUTE; assert.deepEqual(await W.who(J), { ok: true, state: 'out', ended: true }, 'refused again five minutes on: over'); assert.equal(W.rows().length, 0);
   const K = jar(); await W.signIn(K, SECOND); W.t += 13 * HOUR; W.M.odd = (u) => (/export/.test(u.pathname) ? Response.json({ leagues: { league: { league_id: '74598', franchise_id: '0005' } } }) : null); assert.equal((await W.who(K)).state, 'out'); assert.equal(W.rows().length, 0);
   // a league server that keeps refusing doesn't make this site ask MFL over and over
   W.M.odd = null; const L = jar(); await W.signIn(L, SECOND); W.answer = () => new Response('{"ok":false}', { status: 401 }); W.t += 6 * MINUTE; const n = W.M.asked.length; for (let i = 0; i < 5; i++) { await W.mine(L); await W.who(L); } assert.equal(W.M.asked.length, n + 1);

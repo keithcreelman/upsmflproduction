@@ -64,7 +64,7 @@ export function openSession({ env, config, connect, door = null, now = Date.now 
     if (!live || busy || inFlight || now() - askedAt < LOOK_AGAIN_MS) return;
     const g = ++gen; askedAt = now(); door.who().then((r) => { if (g === gen && ['in', 'out'].includes(r?.state) && (r.state === 'in' || current.signedIn)) take(r, true); });
   }
-  /** -> { state: 'in' } or what stopped it: 'wrong' · 'no_team' · 'too_many' (minutes) · 'mfl_down' · 'not_ready' · 'unreadable' · 'unknown'. The password goes to the door and nowhere else. */
+  /** -> { state: 'in' } or what stopped it: 'wrong' · 'no_team' · 'too_many' (minutes) · 'mfl_down' · 'unclear' · 'not_ready' · 'unreadable' · 'unknown'. The password goes to the door and nowhere else. */
   const alone = (run) => { gen++; inFlight = null; const mine = run().finally(() => { if (busy === mine) busy = null; }); return (busy = mine); };
   function signIn(username, password) {
     if (!live || busy) return Promise.resolve({ state: 'unknown' });
