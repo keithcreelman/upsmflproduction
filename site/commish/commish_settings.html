@@ -56,6 +56,20 @@
   .hv-flag-grp { margin: 7px 0; }
   .hv-flag-grp-l { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); margin-bottom: 3px; }
 
+  /* Contracts MFL never confirmed: then and now, and the commissioner's word on each */
+  .ci-head { flex-wrap: wrap; } .ci-head .btn { min-height: 44px; } .ci-item h3 { margin-top: 10px; }
+  .ci-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin: 8px 0; }
+  .ci-side { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+  .ci-side b { display: block; font-size: 11px; color: var(--muted); } .ci-side b:not(:first-child) { margin-top: 8px; }
+  .ci-flag { color: var(--warn); font-size: 12.5px; font-weight: 600; margin: 6px 0; }
+  .ci-item + .ci-item { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+  .ci-picks { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .ci-picks button, .ci-go { min-height: 44px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--fg); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .ci-picks button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .ci-go:disabled, .ci-picks button:disabled { opacity: 0.5; cursor: default; }
+  .ci-why { display: block; width: 100%; min-height: 44px; margin: 4px 0 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--fg); font-size: 16px; }
+  .ci-links a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 18px; color: var(--accent); font-weight: 600; font-size: 13px; }
+
   /* Kill Switches — domain cards; escalation chains indent with ↳ */
   .ks-chain { padding: 4px 0; border-bottom: 1px solid var(--line); }
   .ks-chain:last-child { border-bottom: 0; }
@@ -2800,6 +2814,68 @@
   // The old Status tab's Discord-routing and D1-table views survive as
   // drill-ins (CS.healthDrill) with a back link.
   // ════════════════════════════════════════════════════════════════════
+  // ── Contracts MFL never confirmed ────────────────────────────────────────
+  // From the same list as the Front Office's Unresolved charges. The server compares each with MFL as it is now. Settling one sends nothing to MFL.
+  var CI = { items: null, error: "", at: "", pick: {}, why: {}, busy: false, season: null };
+  function ciWhen(iso) { var d = new Date(iso); return isNaN(d) ? "time not on record" : d.toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET"; }
+  function ciTeam(fid) { var n = franchiseName(fid); return n === s(fid) ? "team " + n : n; }
+  function ciTerms(c, none) {
+    if (!c) return esc(none);
+    return "$" + Number(c.salary || 0).toLocaleString("en-US") + "<br>" + esc(c.contractYear || 0) + " year" + (Number(c.contractYear) === 1 ? "" : "s") + " left<br>" + esc(c.contractStatus || "No type") + "<br>" + esc(c.contractInfo || "No details");
+  }
+  function ciItem(x) {
+    var id = esc(x.charge_id), off = CI.busy || !x.now_read || x.sending, pick = CI.pick[x.charge_id];
+    var button = function (k, label) { return '<button type="button" data-ci-pick="' + k + '" data-ci="' + id + '" aria-pressed="' + (pick === k) + '"' + (off ? " disabled" : "") + '>' + label + '</button>'; };
+    return '<div class="ci-item"><h3>' + esc(x.label) + '</h3><div class="hv-note">' + esc(ciTeam(x.franchise_id)) + ' · entered by the ' + (x.asked_by === "owner" ? "owner" : "commissioner") + ' ' + esc(ciWhen(x.asked_at)) + '. ' + esc(x.cause) +
+      (x.mfl_answer ? ' MFL said: “' + esc(x.mfl_answer) + '”' : "") + (x.read_back ? ' Read back then: ' + ciTerms(x.read_back, "").replace(/<br>/g, " · ") + '.' : "") + '</div>' +
+      '<div class="ci-pair"><div class="ci-side"><b>Then: asked for</b>' + ciTerms(x.asked, "Not on record") + '<b>Then: before it</b>' + ciTerms(x.before, "No contract") + '</div>' +
+      '<div class="ci-side"><b>Now on MFL</b>' + (x.now_read ? ciTerms(x.now, "No contract") : "Couldn't be read") + '<b>Team now</b>' + (x.now_read ? esc(x.team_now ? ciTeam(x.team_now) : "No team") : "Couldn't be read") + '</div></div>' +
+      (x.discrepancies || []).map(function (d) { return '<div class="ci-flag">⚠ ' + esc(d.replace(/\bteam (\d{4})\b|\b(0\d{3})\b/g, function (_, a, b) { return ciTeam(a || b); })) + '</div>'; }).join("") +
+      (x.imports || []).map(function (i) { return '<div class="ci-flag">⚠ You sent a salary import over this ' + esc(ciWhen(i.at_utc)) + ': ' + esc(i.reason) + '</div>'; }).join("") +
+      (x.shows === "asked" ? '<div class="hv-note">MFL shows the contract that was asked for.</div>' : x.shows === "before" ? '<div class="hv-note">MFL still shows the contract from before.</div>' : "") +
+      (x.sending ? '<div class="hv-note">It is being sent right now. Check again in two minutes.</div>' : "") +
+      '<div class="ci-picks" role="group" aria-label="What happened">' + button("landed", "It landed") + button("not_landed", "It didn't land") + button("fixed", "I fixed it on MFL") + '</div>' +
+      '<label class="hv-note">Why<input class="ci-why" data-ci-why="' + id + '" maxlength="500" value="' + esc(CI.why[x.charge_id] || "") + '"' + (off ? " disabled" : "") + '></label>' +
+      '<button type="button" class="ci-go" data-ci-go="' + id + '"' + (off ? " disabled" : "") + '>Settle it</button></div>';
+  }
+  function ciUrl(season, page) { return "https://" + HOST + "/" + season + "/" + page; }
+  function ciPaint() {
+    var box = document.getElementById("cs-contracts"); if (!box) return;
+    var n = (CI.items || []).length, head = function (pill) { return '<h3 class="ci-head"><span>📝 Contracts waiting on you ' + pill + '</span><button type="button" class="btn small" data-ci-check' + (CI.busy ? " disabled" : "") + '>Check MFL now</button></h3>'; };
+    var list = CI.error ? head(csPill("down", "NOT READ")) + '<div class="ci-flag">⚠ ' + esc(CI.error) + '</div>' : !CI.items ? head("") + '<div class="hv-note">Checking…</div>'
+      : head(csPill(n ? "down" : "prod", n ? String(n) : "NONE"));
+    if (CI.items) list += n ? '<div class="hv-note">MFL never confirmed ' + (n === 1 ? "this contract" : "these contracts") + '. No new contract goes in for ' + (n === 1 ? "him" : "them") + ' until you settle it. Trades, cuts, claims, taxi, IR and lineups work as usual. Settling sends nothing to MFL.</div>' + CI.items.map(ciItem).join("")
+      : CI.error ? "" : '<div class="hv-note">MFL confirmed every contract that was sent.</div>';
+    var links = CI.season ? '<a href="' + esc(ciUrl(CI.season, "locked_players?L=" + encodeURIComponent(L))) + '" target="_blank" rel="noopener">Unlock All Players</a><a href="' + esc(ciUrl(CI.season, "csetup?L=" + encodeURIComponent(L) + "&C=SALARIES")) + '" target="_blank" rel="noopener">Edit Player Salaries and Contracts</a><div class="hv-note">MFL\'s own ' + esc(CI.season) + ' pages. Both need MFL\'s commissioner mode.</div>'
+      : '<div class="hv-note">' + (CI.season === null ? "Checking the season…" : "The active season couldn't be read, so MFL's pages aren't linked. Reload to try again.") + '</div>';
+    box.innerHTML = '<div class="hv-tile wide' + (n || CI.error ? " bad" : "") + '" style="margin-bottom:12px;">' + list + (CI.at && !CI.error ? '<div class="hv-note">Checked ' + esc(ciWhen(CI.at)) + '.</div>' : "") + '</div><div class="hv-tile wide ci-links" style="margin-bottom:12px;"><h3>👑 Commissioner pages on MFL</h3>' + links + '</div>';
+    var all = function (sel, on, fn) { $$(sel, box).forEach(function (el) { el.addEventListener(on, function () { fn(el); }); }); };
+    all("[data-ci-check]", "click", ciLoad);
+    all("[data-ci-pick]", "click", function (el) { CI.pick[el.getAttribute("data-ci")] = el.getAttribute("data-ci-pick"); ciPaint(); });
+    all("[data-ci-why]", "input", function (el) { CI.why[el.getAttribute("data-ci-why")] = el.value; });
+    all("[data-ci-go]", "click", function (el) { ciSettle(el.getAttribute("data-ci-go")); });
+  }
+  function ciLoad() {
+    CI.busy = true; ciPaint();
+    return loadFranchiseMap().then(function () { return fetchJSON(apiUrl("/admin/salary-adjustments/unresolved") + "?only=contracts&L=" + encodeURIComponent(L)); }).then(function (d) {
+      if (!d || !Array.isArray(d.items) || !Array.isArray(d.errors)) throw new Error("unreadable");
+      CI.items = d.items; CI.error = d.errors.length ? "Some of the record couldn't be read, so there may be more." : "";
+    }).catch(function () { CI.items = null; CI.error = "This couldn't be read, so there may be one. Check again in a moment."; }).then(function () { CI.at = new Date().toISOString(); CI.busy = false; ciPaint(); });
+  }
+  // The server's active season, never this page's own year: MFL's next league isn't open on January 1.
+  function ciSeason() {
+    return fetchJSON(apiUrl("/api/active-season") + "?L=" + encodeURIComponent(L)).then(function (d) { return d && d.ok && /^20\d\d$/.test(String(d.season)) ? String(d.season) : ""; }, function () { return ""; }).then(function (y) { CI.season = y; ciPaint(); });
+  }
+  function ciSettle(id) {
+    var x = (CI.items || []).filter(function (i) { return i.charge_id === id; })[0], outcome = CI.pick[id], reason = s(CI.why[id]);
+    if (!x || CI.busy) return;
+    if (!outcome) return toast("Choose what happened first.", "err");
+    if (reason.length < 5) return toast("Say why, in a few words.", "err");
+    CI.busy = true; ciPaint();
+    postJSON(apiUrl("/admin/contract-incidents/resolve") + "?L=" + encodeURIComponent(L), { id: id, outcome: outcome, reason: reason, seen: x.seen })
+      .then(function (d) { delete CI.pick[id]; delete CI.why[id]; toast(d.message, "ok"); }, function (e) { toast(e.message || "Not saved.", "err"); }).then(ciLoad);
+  }
+
   function renderHealth() {
     var host = content();
     var myTab = CS.tab;
@@ -2818,7 +2894,8 @@
       return;
     }
 
-    host.innerHTML = '<div class="fo-card"><div class="fo-table-loading">Taking vitals…</div></div>';
+    host.innerHTML = '<div id="cs-contracts"></div><div id="cs-vitals"><div class="fo-card"><div class="fo-table-loading">Taking vitals…</div></div></div>';
+    ciPaint(); ciLoad(); ciSeason();
     var qs = "?L=" + encodeURIComponent(L) + "&YEAR=" + encodeURIComponent(YEAR);
     Promise.all([
       fetchJSON(apiUrl("/admin/health-summary") + qs).catch(function (e) { return { __err: e.message || String(e) }; }),
@@ -2934,7 +3011,7 @@
         (sum.generated_at ? "as of " + esc(String(sum.generated_at).replace("T", " ").slice(0, 19)) + " UTC" : "") +
         '</span><button type="button" class="btn small" id="hv-refresh">↻ Refresh</button></span></p>';
 
-      host.innerHTML = genLine +
+      document.getElementById("cs-vitals").innerHTML = genLine +
         '<div class="hv-grid">' + cfgTile + pollTile + roastTile + cronTile + residueTile + calTile + drillTile + flagsTile + '</div>';
 
       var on = function (id, fn) { var el = document.getElementById(id); if (el) el.addEventListener("click", fn); };

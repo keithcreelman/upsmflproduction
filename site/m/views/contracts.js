@@ -1018,12 +1018,25 @@
       });
   }
 
+  // The viewer's own players whose contract MFL hasn't confirmed, above the lists. Nothing is shown when there is none.
+  function showContractsWaiting(mount, fid) {
+    var api = M.api, tok = api.getStoredMflUserId && api.getStoredMflUserId();
+    if (!tok) return;
+    fetch(api.workerBase() + "/api/contracts/unconfirmed?L=" + encodeURIComponent(M.state.ctx.leagueId) + "&franchise_id=" + encodeURIComponent(fid) + "&MFL_USER_ID=" + encodeURIComponent(tok), { credentials: "omit", cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        var old = mount.querySelector(".ups-m-contract-wait"); if (old) old.remove();
+        if (!d || !d.waiting || !d.waiting.length || !mount.isConnected) return;
+        mount.insertAdjacentHTML("afterbegin", '<div class="ups-m-contract-wait" role="status">' + d.waiting.map(function (x) {
+          return '<p style="margin:0 0 10px;padding:10px 12px;border-left:3px solid var(--warn,#fbbf24);font-size:14px;line-height:1.45;overflow-wrap:anywhere;">⚠ ' + U.escapeHtml(x.message) + '</p>'; }).join("") + '</div>');
+      }).catch(function () {});
+  }
   function renderContractsHub(mount, action) {
     var fid = M.state.viewerFranchiseId;
     if (!fid) {
       mount.innerHTML = '<div class="ups-m-stub"><h3>Sign in to MFL</h3><div>We couldn\'t resolve your franchise.</div></div>';
       return;
     }
+    showContractsWaiting(mount, fid);
     action = action || "myac";
     var valid = action === "ledger" || action === "adjustments" ||
       CONTRACT_ACTIONS.some(function (a) { return a.key === action; });

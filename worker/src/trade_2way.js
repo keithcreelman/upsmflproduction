@@ -1131,7 +1131,7 @@ async function performConditionalDrop(env, { leagueId, season, franchiseId, play
     const u = `https://self.invalid/roster-workbench/action?APIKEY=${encodeURIComponent(apiKey)}`;
     const r = await env.SELF.fetch(u, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "unload_player", league_id: leagueId, season, franchise_id: franchiseId, player_id: playerId }),
+      body: JSON.stringify({ action: "unload_player", trade_drop: 1, league_id: leagueId, season, franchise_id: franchiseId, player_id: playerId }),
     });
     const data = await r.json().catch(() => null);
     return classifyDropActionResponse(r.status, data);

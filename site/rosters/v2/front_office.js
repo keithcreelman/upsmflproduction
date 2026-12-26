@@ -2838,6 +2838,7 @@
     if (tabBtn && (isLocal || optIn)) tabBtn.hidden = false;
 
     await Promise.all([loadMe(), loadRosterData(), loadCapPenaltyPreview()]);
+    loadContractsWaiting();
     // Commish Settings moved to its own hub page (MESSAGE19&hub=commish-settings).
     renderHeaderMeta();
     populateTeamSelect();
@@ -2924,7 +2925,21 @@
     STATE.me = Object.assign({}, STATE.me || {}, { isAdmin: viewerIsAdmin });
   }
 
+  // The viewer's own players whose contract MFL hasn't confirmed: said above their roster. Nothing is shown when there is none.
+  async function loadContractsWaiting() {
+    const fid = pad4((STATE.me || {}).franchise_id), at = $("#fo-contract-summary");
+    if (!fid || !at) return;
+    let rows = [];
+    try {
+      const r = await fetch(appendViewerSessionQuery(apiUrl("/api/contracts/unconfirmed") + "?L=" + encodeURIComponent(LEAGUE_ID) + "&franchise_id=" + fid), { credentials: "omit", cache: "no-store" });
+      const d = r.ok ? await r.json() : null; rows = (d && d.waiting) || [];
+    } catch (e) { return; }
+    let box = $("#fo-contract-wait");
+    if (!box) { at.insertAdjacentHTML("beforebegin", '<div id="fo-contract-wait" role="status"></div>'); box = $("#fo-contract-wait"); }
+    box.innerHTML = rows.map(function (x) { return '<p class="fo-row-hint" style="border-left:3px solid var(--warn);padding:6px 10px;color:var(--text);overflow-wrap:anywhere;">⚠ ' + escapeHtml(x.message) + "</p>"; }).join("");
+  }
   async function loadRosterData() {
+    if (STATE.me) loadContractsWaiting();
     const tbody = $("#fo-roster-tbody");
     try {
       const url = EP_ROSTER() + "?L=" + encodeURIComponent(LEAGUE_ID) + "&YEAR=" + encodeURIComponent(SEASON);
@@ -10946,7 +10961,7 @@
   // Cap charges that aren't settled: sent and not confirmed, refused by MFL, or possibly on MFL already. Commissioner only: the
   // worker proves it (GET /admin/salary-adjustments/unresolved), and for anyone else this asks for nothing and shows nothing.
   // It is read each time the tab opens. If it can't be read it says so; "none" is only ever the worker's own complete answer.
-  const UNRESOLVED_SOURCE = { cuts: "cut penalties", fines: "nomination fines", rounding: "rounding", by_hand: "rows entered by hand", trades: "trade money", active_season: "the active MFL season", posted_cuts: "cuts already recorded as posted", posted_fines: "fines already recorded as posted", everything: "UPS's records" };
+  const UNRESOLVED_SOURCE = { contracts: "contracts MFL hasn't confirmed", cuts: "cut penalties", fines: "nomination fines", rounding: "rounding", by_hand: "rows entered by hand", trades: "trade money", active_season: "the active MFL season", posted_cuts: "cuts already recorded as posted", posted_fines: "fines already recorded as posted", everything: "UPS's records" };
   function unresolvedWhen(iso) {
     const d = new Date(iso);
     return Number.isFinite(d.getTime()) ? d.toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) + " ET" : "time not on record";
@@ -10972,9 +10987,9 @@
       const color = x.state === "sending_now" ? "var(--muted)" : "var(--warn)";
       const what = [x.kind_label, x.kind === "trade" ? "with " + team(x.other_franchise_id) + (x.traded_at_unix ? ", " + saladjEtDate(x.traded_at_unix) : "") : x.label].filter(Boolean).join(": ");
       return '<div class="fo-unresolved" style="border:1px solid var(--border);border-left:3px solid ' + color + ';border-radius:6px;padding:8px 10px;color:var(--text);font-size:12px;overflow-wrap:anywhere;">' +
-        '<div style="display:flex;justify-content:space-between;gap:8px;font-weight:600;"><span>' + escapeHtml(team(x.franchise_id)) + '</span><span style="white-space:nowrap;">' + escapeHtml(amt(x.amount)) + "</span></div>" +
+        '<div style="display:flex;justify-content:space-between;gap:8px;font-weight:600;"><span>' + escapeHtml(team(x.franchise_id)) + '</span><span style="white-space:nowrap;">' + escapeHtml(x.kind === "contract" ? "" : amt(x.amount)) + "</span></div>" +
         "<div>" + escapeHtml(what) + "</div>" +
-        '<div style="color:var(--muted);">' + escapeHtml(x.season + " cap" + (x.recorded_season ? ", from " + x.recorded_season : "") + " · " + (x.sent_at ? "Sent " + unresolvedWhen(x.sent_at) : "Not sent")) + "</div>" +
+        '<div style="color:var(--muted);">' + escapeHtml(x.season + (x.kind === "contract" ? " contract" : " cap") + (x.recorded_season ? ", from " + x.recorded_season : "") + " · " + (x.sent_at ? "Sent " + unresolvedWhen(x.sent_at) : "Not sent")) + "</div>" +
         '<div style="color:' + color + ';font-weight:600;margin-top:4px;">' + escapeHtml(x.state_label) + "</div>" +
         "<div>" + escapeHtml(x.note + (x.amount_now !== undefined && !x.voided ? " The charge is now " + (x.amount_now == null ? "not priced" : money(x.amount_now)) + "." : "")) + "</div>" +
         '<div style="color:var(--muted);">' + escapeHtml(x.cap_room) + "</div></div>";
