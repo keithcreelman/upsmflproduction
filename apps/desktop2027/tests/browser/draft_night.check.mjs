@@ -28,7 +28,7 @@ async function site(steps, { reducedMotion = 'no-preference' } = {}) {
       contexts.set(context, true); return D;
     };
     await steps({ L, open, asked });
-    assert.deepEqual(errors, []); assert.deepEqual(L.posts, [], 'nothing reached the league'); assert.deepEqual(asked.filter(([m, p]) => m !== 'GET' || /^https?:|\/admin|\/commish/.test(p)), [], 'no send, and no other site');
+    assert.deepEqual(errors, []); assert.deepEqual(L.posts, [], 'nothing reached the league'); assert.deepEqual(asked.filter(([m, p]) => (m !== 'GET' && `${m} ${p}` !== 'POST /live/session/end') || /^https?:|\/admin|\/commish/.test(p)), [], 'but for signing out, no send, and no other site');
   } finally { await browser?.close(); await new Promise((r) => server.close(r)); }
 }
 /** Nothing runs off the picture, nothing covers anything else, and no text is too small to read. */
