@@ -105,7 +105,7 @@ export function MyPlan(d) {
   const mine = d.team.rows.slice().sort((a, b) => a.name.localeCompare(b.name));
   const edit = (i) => { startTrade(d, { edit: i }); location.hash = planHref('trade'); };
   return [PlanBar(d), SaveAs(d), Notices(d), h('p', { class: 'fo-kind' }, Tag('Live plan', 'is-live'), ' Follows today’s rosters, prices and deadlines.'),
-    h('div', { class: 'fo-split' }, h('div', null, H('Moves', small(`${words(d.x.room[1])} room in ${d.next}`)), tagTotals(d.x, d.next), Checks(d), MoveList(d, { editTrade: edit }),
+    h('div', { class: 'fo-split' }, h('div', null, H('Moves', small(`${d.next} cap room: ${words(d.x.room[1])}`)), tagTotals(d.x, d.next), Checks(d), MoveList(d, { editTrade: edit }),
       h('div', { class: 'fo-row' }, select('fo-plan-player', 'Choose a player to plan a move', [['', 'Choose a player…'], ...mine.map((r) => [r.id, `${r.name}, ${r.pos ?? 'no position'}`])], '', (v, node) => { if (!v) return; openPlayerProfile(v, node, { tab: 'Contract' }); node.value = ''; }), button('Plan a trade', () => { startTrade(d, {}); location.hash = planHref('trade'); })),
       H('Draft picks', d.x.unplaced ? small(`${notPlaced(d.x)}, so not in the roster or taxi count`) : null), h('p', { class: 'muted' }, 'A round 1 rookie must be on the active roster. Others can go on the taxi squad, where they don’t count.'), PickRows(d), Buys(d), h('p', { class: 'muted' }, keptWords(d)), Privacy(d)),
     h('div', null, Outlook(d), Limits(d), Roster(d)))];

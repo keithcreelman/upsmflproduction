@@ -55,7 +55,7 @@ test('the words say what the figure holds', () => {
   const id = TEAMS[7], at = (a) => { told(a); const cap = capRoom({ snapshot, franchiseId: id, season: next }); return [nextRoomText(cap), nextRoomNote(cap)]; };
   assert.match(at(null).join(' | '), /^at most \$[\d,]+ \| 2027 penalties aren’t known here, so this is the most it can be\. Rookies and new contracts aren’t included\.$/);
   assert.match(at(answer(id, 10316)).join(' | '), /^\$[\d,]+ \| After \$10,316 in known 2027 penalties\. Rookies/); assert.match(at(answer(id, 7000, { complete: false })).join(' | '), /^at most .*After \$7,000 .*Some penalties aren’t priced yet/);
-  assert.match(at(answer(id, -4000))[1], /^Includes \$4,000 in known 2027 credits/); assert.match(at(answer(id, 0))[1], /^No 2027 penalties so far/); assert.match(at(answer(id, 500000))[0], / over$/);
+  assert.match(at(answer(id, -4000))[1], /^Includes \$4,000 in known 2027 credits/); assert.match(at(answer(id, 0))[1], /^No 2027 penalties so far/); assert.match(at(answer(id, 500000))[0], /^\$[\d,]+ over$/); assert.match(at(answer(id, 500000, { complete: false }))[0], /^at least \$[\d,]+ over$/);
 });
 test('no page works next season’s room out for itself', () => {
   const files = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(join(dir, f.name)) : f.name.endsWith('.js') ? [join(dir, f.name)] : []));

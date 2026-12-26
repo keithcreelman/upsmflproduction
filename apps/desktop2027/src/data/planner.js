@@ -46,12 +46,12 @@ export const sub=(a,b)=>add(a,neg(b));
 const half=a=>range(halved(lo(a)),halved(hi(a)));
 const sum=list=>list.reduce((a,b)=>a+b,0);
 export const usd=moneyExact;
-/** An amount in words: "$5,000", "$5,000 to $15,000", "At least $5,000", "At most $5,000", "Not known". */
+/** An amount in words: "$5,000", "$5,000 to $15,000", "At least $5,000", "At most $5,000", "At least $5,000 over" (room below zero), "Not known". */
 export function words(a){
  if(known(a))return usd(a);
  const least=lo(a),most=hi(a);
  if(least==null&&most==null)return 'Not known';
- if(least==null)return 'At most '+usd(most);
+ if(least==null)return most<0?'At least '+usd(-most)+' over':'At most '+usd(most);
  if(most==null)return 'At least '+usd(least);
  return usd(least)+' to '+usd(most);
 }

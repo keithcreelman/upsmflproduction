@@ -18,8 +18,8 @@ import {capAt} from './trade_season.js';
 import {chargesFor,chargesSettled} from './league_answers.js';
 import {moneyExact} from '../format/index.js';
 export const NEXT_SEASON_LEAVES_OUT='Rookies and new contracts aren’t included.';
-/** "at most $161,684", "$161,684" or "$2,000 over", for next season's room; null when it can't be worked out. */
-export const nextRoomText=cap=>!cap||cap.missing.length||!Number.isFinite(cap.room)?null:cap.room<0?moneyExact(-cap.room)+' over':(cap.atMost?'at most ':'')+moneyExact(cap.room);
+/** "at most $161,684", "$161,684", "$2,000 over" or "at least $2,000 over", for next season's room; null when it can't be worked out. */
+export const nextRoomText=cap=>!cap||cap.missing.length||!Number.isFinite(cap.room)?null:cap.room<0?(cap.atMost?'at least ':'')+moneyExact(-cap.room)+' over':(cap.atMost?'at most ':'')+moneyExact(cap.room);
 /** What next season's room does and doesn't hold, in one or two sentences: the same words on every page. `cap` is capRoom()'s answer for next season. */
 export function nextRoomNote(cap){
  if(!cap?.projected||cap.missing.length)return NEXT_SEASON_LEAVES_OUT;

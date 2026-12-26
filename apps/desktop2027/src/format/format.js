@@ -148,7 +148,7 @@ export function amountOrUnknown(v, opts) {
   return o.compact ? moneyCompact(v) : moneyExact(v);
 }
 /** Upper bound (bidding power, spending power): "At most $41,500". Unknown -> "Not available". */
-export function atMost(v) { return isAmount(v) ? `At most ${moneyExact(v)}` : STATE.NOT_AVAILABLE; }
+export function atMost(v) { return isAmount(v) ? v < 0 ? `At least ${moneyExact(-v)} over` : `At most ${moneyExact(v)}` : STATE.NOT_AVAILABLE; }
 /** Lower bound (commitments with unrecovered entries): "At least $12,000". Unknown -> "Not available". */
 export function atLeast(v) { return isAmount(v) ? `At least ${moneyExact(v)}` : STATE.NOT_AVAILABLE; }
 /** Ledger total that separates verified money from unverified entries.
