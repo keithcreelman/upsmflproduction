@@ -31,6 +31,7 @@ import { TABS, body, teamName } from './sections.js';
 export { injuryLine, coverageLine } from './sections.js';
 import { openDock, roomForDock } from './dock.js';
 import { LiveLine } from '../game_day/live_line.js';
+import { markSlides } from '../kit/slide.js';
 
 const LONG = { extend: (b) => `Extend ${b.label}`, mym: (b) => `Mid-year deal, ${b.label}` };
 const spelled = (row, a, season) => starts(row, a, season).map((b) => ({ ...b, full: LONG[a.key]?.(b) ?? b.label }));
@@ -88,32 +89,40 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
     const about = [bio?.age != null ? `Age ${bio.age}` : null, bio?.height, bio?.weight ? `${bio.weight} lb` : null, bio?.college, bio?.draft ? `NFL draft: ${bio.draft}` : null].filter(Boolean).join(' · ');
     const deal = p.contract ? `${moneyExact(p.contract.currentSalary)}, ${contractText(p.contract)}, through ${p.contract.endSeason}` : p.franchiseId ? 'No contract recorded' : 'No UPS contract', owner = p.franchiseId ? teamName(p.franchiseId) : 'Free agent';
     const fact = (value, small, cls = '') => h('span', { class: `pp-f ${cls}`.trim() }, h('b', null, value), h('small', null, small));
-    const overview = tab_ === 'Overview', list = neighbors(p.id), move = (d) => { const to = list.ids[list.at + d]; if (to) openAnother(to, true); };
-    const stepper = (label, d, text) => h('button', { type: 'button', class: 'ubtn', disabled: !list.ids[list.at + d] || list.at < 0, 'aria-label': label, on: { click: () => move(d) } }, text);
-    const steps = [stepper('Previous player', -1, '‹'), stepper('Next player', 1, '›')];
-    const bar = h('div', { class: (!full || overview) && !v.past ? 'pp-bar is-rest' : 'pp-bar' }, h('div', { class: 'pp-con' }, Face(p, bio), full && !overview ? h('h1', { class: 'pp-nm', id: nameId, tabindex: '-1' }, playerName(p), InjuryCode(p)) : h('span', { class: 'pp-nm' }, playerName(p), InjuryCode(p)), full ? InjuryWords(p) : null,
-      h('span', { class: 'pp-z' }, full ? steps : null, Menu(p, x, row)), h('span', { class: 'pp-brk' }), fact(owner, status, 'is-owner'),
-      fact(p.pointsRank ? p.pos + p.pointsRank.rank : 'No rank', p.games ? `${p.ppg.toFixed(1)} PPG` : 'no games'), fact(p.contract ? moneyExact(p.contract.currentSalary) : 'No contract', p.contract ? `through ${p.contract.endSeason}` : ''),
-      next ? fact(opponentText(next.game), next.game.kickoff ? dateLabel(next.game.kickoff * 1000) : `Week ${next.game.week}`) : dataOf(facts.games) ? fact('No game', p.team ? 'none left' : 'no NFL team') : null), Tabs(tab_));
+    const overview = tab_ === 'Overview', compact = full && !overview, list = neighbors(p.id), inList = list.at >= 0 && list.ids.length > 1, move = (d) => { const to = list.ids[list.at + d]; if (to) openAnother(to, true); };
+    const stepper = (label, d, text) => h('button', { type: 'button', class: 'ubtn pp-step-by', disabled: !list.ids[list.at + d] || list.at < 0, 'aria-label': label, on: { click: () => move(d) } }, text);
+    const steps = () => (inList ? [stepper('Previous player', -1, '‹'), stepper('Next player', 1, '›')] : null);
+    const figures = () => [fact(p.pointsRank ? p.pos + p.pointsRank.rank : 'No rank', p.games ? `${p.ppg.toFixed(1)} PPG` : 'no games'), fact(p.contract ? moneyExact(p.contract.currentSalary) : 'No contract', p.contract ? `through ${p.contract.endSeason}` : ''),
+      next ? fact(opponentText(next.game), next.game.kickoff ? dateLabel(next.game.kickoff * 1000) : `Week ${next.game.week}`) : dataOf(facts.games) ? fact('No game', p.team ? 'none left' : 'no NFL team') : null];
+    const bar = h('div', { class: (!full || overview) && !v.past ? 'pp-bar is-rest' : 'pp-bar' }, h('div', { class: 'pp-con' }, compact ? h('a', { class: 'ubtn pp-return', href: back.href, 'aria-label': `Back to ${back.label}`, title: `Back to ${back.label}` }, h('span', { 'aria-hidden': 'true' }, '←')) : null, Face(p, bio), compact ? h('h1', { class: 'pp-nm', id: nameId, tabindex: '-1' }, playerName(p), InjuryCode(p)) : h('span', { class: 'pp-nm' }, playerName(p), InjuryCode(p)), full ? InjuryWords(p) : null,
+      h('span', { class: 'pp-z' }, full ? steps() : null, Research(p, x), Menu(p, x, row)), fact(owner, status, 'is-owner'), figures()), Tabs(tab_));
     const sheet = h('div', { class: 'pp-sheet', role: 'tabpanel', id: panelId, 'aria-labelledby': `pp-t-${sectionSlug(tab_)}` }, LiveLine(league, p.id), body(x, tab_), h('p', { class: 'pp-credit' }, `Photos and team logos: ESPN and MFL. Statistics: nflverse and MFL.${facts.regular?.saved || facts.box?.saved ? ` These are saved through Week ${index.through}.` : ''}`));
     const before = $('.pp-tabs', root), slid = before && v.drawnTab === tab_ ? before.scrollLeft : null; v.drawnTab = tab_;
     if (full) {
       const stat = (value, small) => h('div', null, h('b', null, value), h('small', null, small));
-      root.replaceChildren(...[overview ? Hero(p, bio, { id: nameId, back, about, own: [h('b', null, owner), ` ${status} · ${deal}`], stats: [p.pointsRank ? stat(p.pos + p.pointsRank.rank, 'in points') : null, p.ppgRank ? stat(p.pos + p.ppgRank.rank, 'in PPG') : null, next ? stat(opponentText(next.game), p.projected != null && index.projections?.week === next.game.week ? `${p.projected.toFixed(1)} projected` : `Week ${next.game.week}`) : null] }) : null, bar, overview ? null : h('div', { class: 'pp-sheet pp-backrow' }, back), sheet].filter(Boolean));
-    } else root.replaceChildren(tools(steps, list), Panel(p, bio, { id: nameId, own: [h('b', null, owner), ` · ${deal}${p.franchiseId && p.rosterStatus !== 'ROSTER' ? ` · ${status}` : ''}`, about ? [h('br'), about] : null] }), bar, sheet);
-    showTab(bar, slid); v.name = playerName(p); v.watch?.disconnect(); const hero = !full || overview ? $('.pp-id', root) : null;
+      root.replaceChildren(...[overview ? Hero(p, bio, { id: nameId, back: h('a', { class: 'pp-back', href: back.href }, `Back to ${back.label}`), about, own: [h('b', null, owner), ` ${status} · ${deal}`], stats: [p.pointsRank ? stat(p.pos + p.pointsRank.rank, 'in points') : null, p.ppgRank ? stat(p.pos + p.ppgRank.rank, 'in PPG') : null, next ? stat(opponentText(next.game), p.projected != null && index.projections?.week === next.game.week ? `${p.projected.toFixed(1)} projected` : `Week ${next.game.week}`) : null] }) : null, bar, overview ? null : h('div', { class: 'pp-facts' }, figures(), steps()), sheet].filter(Boolean));
+    } else root.replaceChildren(tools(steps(), list), Panel(p, bio, { id: nameId, own: [h('b', null, owner), ` · ${deal}${p.franchiseId && p.rosterStatus !== 'ROSTER' ? ` · ${status}` : ''}`, about ? [h('br'), about] : null] }), bar, sheet);
+    showTab(bar, slid); markSlides(bar); v.name = playerName(p); v.watch?.disconnect(); const hero = !full || overview ? $('.pp-id', root) : null;
     // His name, face and figures join the row only once the header above has scrolled away. Actions are always there.
     if (hero && 'IntersectionObserver' in globalThis) { v.watch = new IntersectionObserver(([e]) => { if (!root.isConnected) return; v.past = !e.isIntersecting && e.boundingClientRect.width > 0 && e.boundingClientRect.top < innerHeight; bar.classList.toggle('is-rest', !v.past); }); v.watch.observe(hero); }
   }
   /** On a narrow screen the sections slide: the chosen one is brought into view, and a slide the owner made stays through a redraw. */
   function showTab(bar, slid) {
     const place = () => { const list = $('.pp-tabs', bar), on = $('[aria-selected="true"]', list); if (slid !== null) { list.scrollLeft = slid; return; } const a = list.getBoundingClientRect(), b = on.getBoundingClientRect(); list.scrollLeft += b.left + b.width / 2 - a.left - a.width / 2; };
-    if (bar.isConnected) place(); else requestAnimationFrame(place);
+    if (bar.isConnected) place(); else requestAnimationFrame(() => { place(); markSlides(bar); });
   }
   function Tabs(now) {
-    const list = h('div', { class: 'pp-tabs', role: 'tablist', 'aria-label': 'Player profile sections' }, TABS.map((t) => h('button', { type: 'button', role: 'tab', id: `pp-t-${sectionSlug(t)}`, 'aria-selected': String(t === now), 'aria-controls': panelId, tabindex: t === now ? '0' : '-1', on: { click: () => choose(t, true) } }, t)));
-    list.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); choose(TABS[(TABS.indexOf(now) + d + TABS.length) % TABS.length], true); });
+    const list = h('div', { class: 'pp-tabs is-slide', role: 'tablist', 'aria-label': 'Player profile sections' }, TABS.map((t) => h('button', { type: 'button', role: 'tab', id: `pp-t-${sectionSlug(t)}`, 'aria-selected': String(t === now), 'aria-controls': panelId, tabindex: t === now ? '0' : '-1', on: { click: () => choose(t, true) } }, t)));
+    list.addEventListener('keydown', (e) => { const to = { ArrowRight: TABS.indexOf(now) + 1, ArrowLeft: TABS.indexOf(now) - 1 + TABS.length, Home: 0, End: TABS.length - 1 }[e.key]; if (to === undefined) return; e.preventDefault(); choose(TABS[to % TABS.length], true); });
     return list;
+  }
+  /** Follow him or set him beside others, on every section of his page. */
+  function Research(p, x) {
+    const picks = comparison(x.me), watch = watchlist(x.me), name = playerName(p), on = watch.has(p.id), chosen = picks.has(p.id);
+    const toggle = (key, pressed, label, mark, word, run, more = {}) => h('button', { type: 'button', class: `ubtn pp-${key}`, 'data-fk': `pp-${key}`, 'aria-pressed': String(pressed), 'aria-label': label, ...more, on: { click: run } }, h('span', { 'aria-hidden': 'true' }, mark), h('span', { class: 'pp-word' }, ` ${word}`));
+    return [toggle('watch', on, `Watch: ${name}`, on ? '★' : '☆', 'Watch', () => { watch.toggle(p.id); say(on ? `${name} removed from your watchlist.` : `${name} added to your watchlist.`); redraw(); }, { disabled: watch.locked, title: watch.locked ? AWAY : null }),
+      toggle('beside', chosen, `Compare: ${name}`, chosen ? '✓' : '+', 'Compare', () => { if (chosen) picks.remove(p.id); else if (!picks.add(p.id)) { say(`Compare holds ${COMPARE_LIMIT} players. Remove one first.`); return; } say(chosen ? `${name} removed from Compare.` : `${name} added to Compare.`); redraw(); }, { disabled: picks.full && !chosen, title: picks.full && !chosen ? `Compare holds ${COMPARE_LIMIT} players. Remove one first.` : null }),
+      picks.size > 1 ? h('button', { type: 'button', class: 'ubtn pp-open-compare', 'data-fk': 'pp-open-compare', on: { click: () => go(sectionHref('players', 'Compare')) } }, `Open (${picks.size})`, h('span', { class: 'sr-only' }, ' in Compare')) : null];
   }
   function Menu(p, x, row) {
     const button = h('button', { type: 'button', class: 'ubtn pri', 'aria-expanded': String(v.menu), 'data-fk': 'pp-actions', on: { click: () => v.toggleMenu(!v.menu) } }, 'Actions'), box = h('div', { class: 'pp-menu' }, button); if (!v.menu) return box; const level = full ? 'h2' : 'h3';
@@ -161,7 +170,7 @@ export function openPlayerProfile(playerId, opener, { snapshot = LOCAL_STANDINGS
   const fullPage = () => { const h1 = $('#ups-h1')?.textContent; cameFrom = { href: location.hash || '#/home', label: h1 || 'the page before' }; fullList = listOnPage(state.view.id); const href = `#/player/${state.view.id}/${sectionSlug(state.view.tab ?? firstTab())}`; close('go'); location.hash = href; };
   const tools = (steps, list) => {
     const wide = state.dock ? h('button', { type: 'button', class: 'ubtn', 'aria-pressed': String(state.dock.wide), on: { click: () => { state.dock.setWide(!state.dock.wide); state.view.redraw(); } } }, 'Wider') : null;
-    const bar = h('div', { class: 'pp-tools' }, list.ids.length > 1 ? steps : null, h('span', { class: 'pp-count' }, list.at >= 0 && list.ids.length > 1 ? `${list.at + 1} of ${list.ids.length} in this list` : ''), wide, h('button', { type: 'button', class: 'ubtn', on: { click: fullPage } }, 'Full page'), h('button', { type: 'button', class: 'ubtn', 'aria-label': 'Close player profile', on: { click: () => close('close') } }, '×'),
+    const bar = h('div', { class: 'pp-tools' }, steps, h('span', { class: 'pp-count' }, list.at >= 0 && list.ids.length > 1 ? `${list.at + 1} of ${list.ids.length} in this list` : ''), wide, h('button', { type: 'button', class: 'ubtn', on: { click: fullPage } }, 'Full page'), h('button', { type: 'button', class: 'ubtn', 'aria-label': 'Close player profile', on: { click: () => close('close') } }, '×'),
       state.dock?.hidden.length ? h('small', { class: 'pp-hid' }, `Table columns hidden to fit: ${state.dock.hidden.join(', ')}.`) : null);
     bar.addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key], to = d && list.at >= 0 ? list.ids[list.at + d] : null; if (to) { e.preventDefault(); another(to, true); } });
     return bar;
@@ -184,7 +193,7 @@ const fullPageParts = () => { const [, , id = '', tab = ''] = location.hash.spli
 export const playerScreen = defineScreen({ id: 'player', title: 'Player', destination: 'Players', tier: 'simulated', render: () => {
   const { id, tab } = fullPageParts(), index = LOCAL_STANDINGS ? playerIndex(LOCAL_STANDINGS) : null;
   if (!index?.byId.get(id)) return Page(h('h1', { id: 'ups-h1', tabindex: '-1' }, 'Player'), StatePanel({ kind: 'unavailable', title: index ? 'That player isn’t in the league data.' : 'Player pages need league data, which isn’t available here.', action: h('a', { class: 'ubtn', href: '#/players' }, 'Open Players') }));
-  const from = cameFrom ?? { href: '#/players', label: 'Players' }, back = h('a', { class: 'pp-back', href: from.href }, `Back to ${from.label}`), at = (next, t) => `#/player/${next}/${sectionSlug(t)}`;
+  const back = cameFrom ?? { href: '#/players', label: 'Players' }, at = (next, t) => `#/player/${next}/${sectionSlug(t)}`;
   const page = ProfileView({ kind: 'full', id, tab, neighbors: (x) => around(fullList, x), back, onTab: (t) => history.replaceState(history.state, '', at(id, t)), openAnother: (next) => { location.hash = at(next, page.tab ?? firstTab(false)); } });
   return page.root;
 } });

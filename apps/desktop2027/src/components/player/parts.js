@@ -8,6 +8,7 @@ import {playerName,contractText,positionText} from '../../data/player_index.js';
 import {etClock} from '../../live/when.js';
 import {watchlist,AWAY} from '../../data/watch_store.js';
 import {shift} from '../../data/compare_model.js';
+import {researchChanged} from '../../data/research_event.js';
 import {listingText} from '../../data/injury_list.js';
 import {Face,tablePhotos} from './portrait.js';
 import {readText,missingLine,weeksText} from '../standings/as_of.js';
@@ -73,7 +74,7 @@ export function StarButton(p,watch,onChange){
 const picks=new Map();
 /** Up to four players picked for comparison, in the owner's order, kept for this visit. */
 export function comparison(franchiseId){
- const list=()=>picks.get(franchiseId)??[],keep=ids=>picks.set(franchiseId,ids);
+ const list=()=>picks.get(franchiseId)??[],keep=ids=>{picks.set(franchiseId,ids);researchChanged();};
  return {ids:()=>[...list()],has:id=>list().includes(id),get size(){return list().length;},get full(){return list().length>=COMPARE_LIMIT;},
   add(id){if(list().includes(id))return true;if(list().length>=COMPARE_LIMIT)return false;keep([...list(),id]);return true;},remove(id){keep(list().filter(x=>x!==id));},clear(){keep([]);},
   move(id,by){keep(shift(list(),id,by));},replace(id,other){if(list().includes(other))return false;keep(list().map(x=>x===id?other:x));return true;}};

@@ -20,6 +20,9 @@ One product, one answer to each question. If a page needs something different, c
 | Position leaders | `player/leaders.js`: one closed line that follows the position and period in use, remembered open or closed, gone while the owner filters |
 | Comparing players | Raw points and standing at his own position are separate parts when positions differ. "Highest" is marked only for the same season and position, or on a row set against his own position. Charts in a row share one scale and the same weeks or seasons; a missing one keeps its place |
 | Player photos in lists | Off until the owner turns them on. Always shown in the profile, Quick look and Compare |
+| Stars, comparison picks and their counts | `src/components/player/research.js`: `PickBox`, `PickTray`, `countTabs`. Anything that shows one calls `onResearch`, so it is right the moment the profile or another page changes it |
+| Comparing several players | One lane each, one under another, on one scale and the same weeks or seasons (`compare_charts.js`). His name stays on screen while the rows scroll. “Highest” only within one position and one season; raw points across positions are never marked |
+| A caution true of every row | Said once above the list. A row says only what is different about it |
 | Player name | Always a button that calls `openPlayerProfile(playerId, opener)`. No other player pop-up exists |
 | Team name | `FranchiseCell`. Teams, never owner names |
 | Search | `openSiteSearch`, from the header or the `/` key |

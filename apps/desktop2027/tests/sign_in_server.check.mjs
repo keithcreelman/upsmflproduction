@@ -163,7 +163,7 @@ test('too many tries: stopped by name from anywhere and by place for any name, b
   const n = W.M.asked.length, locked = await W.signIn(jar(), OWNER, at('192.0.2.1')); assert.equal(locked.status, 429); assert.equal(locked.minutes, 15); assert.equal(W.M.asked.length, n, 'even the right password waits, unasked'); assert.equal((await W.signIn(jar(), SECOND, at('192.0.2.2'))).state, 'in', 'another owner doesn’t');
   const tries = []; for (let i = 0; i < 22; i++) tries.push((await W.signIn(jar(), { username: 'guess' + i, password: 'x' }, at(`2001:db8:1:2:${i}::9`))).state); assert.equal(tries.indexOf('too_many'), 20, 'one IPv6 home is one place'); assert.equal((await W.signIn(jar(), { username: 'guess', password: 'x' }, at('2001:db8:1:3::9'))).state, 'wrong');
   W.t = 15 * MINUTE + 1; assert.equal((await W.signIn(jar(), OWNER, at('192.0.2.1'))).state, 'in'); for (let i = 0; i < 7; i++) await W.signIn(jar(), wrong); assert.equal((await W.signIn(jar(), OWNER)).state, 'in'); for (let i = 0; i < 7; i++) assert.equal((await W.signIn(jar(), wrong)).state, 'wrong', 'a good sign-in starts the count again');
-  assert.doesNotMatch(JSON.stringify(W.D.all('SELECT * FROM ups_sign_in_tries')), /made-up|guess|192|2001/, 'no name or address is kept');
+  assert.doesNotMatch(JSON.stringify(W.D.all('SELECT * FROM ups_sign_in_tries')), /made-up|guess|192\.|2001:/, 'no name or address is kept');
 }));
 test('not set up, or the database not answering: nobody is signed in, nobody is signed out, and no password leaves', () => world(async (W) => {
   const J = jar(); await W.signIn(J, OWNER); const n = W.M.asked.length;

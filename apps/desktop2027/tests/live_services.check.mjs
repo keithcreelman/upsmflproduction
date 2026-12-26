@@ -254,7 +254,7 @@ test('actions: a wrong team’s player, an expired sign-in, a missing answer and
 });
 
 // ---------------- actions, on a temporary copy with the constant changed ----------------
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'live-on-')); test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'live-on-')); process.on('exit', () => fs.rmSync(temp, { recursive: true, force: true }));
 for (const d of ['live', 'data', 'format']) fs.cpSync(path.join(APP, 'src', d), path.join(temp, d), { recursive: true }); fs.writeFileSync(path.join(temp, 'package.json'), '{"type":"module"}');
 { const f = path.join(temp, 'live/actions.js'); const s = fs.readFileSync(f, 'utf8'); const on = s.replace('export const SENDS_ENABLED = false;', 'export const SENDS_ENABLED = true;'); assert.notEqual(on, s); fs.writeFileSync(f, on); }
 const from = (f) => import(pathToFileURL(path.join(temp, 'live', f)).href);

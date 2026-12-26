@@ -8,6 +8,7 @@ import {leagueNow} from '../live/league_clock.js';
 import {LEAGUE} from './league_now.js';
 import {playerIndex} from './player_index.js';
 import {readDetails,noDetail,factsOf,moveTo} from './watchlist_model.js';
+import {researchChanged} from './research_event.js';
 
 export const AWAY='Not available while acting as another franchise';
 const today=()=>etDay(leagueNow()),factsFor=id=>{const i=LEAGUE?.rosters?playerIndex(LEAGUE):null;return factsOf(i?.byId.get(id),i?.season);};
@@ -17,7 +18,7 @@ export function watchlist(franchiseId){
  const locked=()=>Boolean(whose())&&whose()!==franchiseId;
  const list=()=>{if(locked())return [];const p=at(''),v=p.store.get(p.key,[]);return Array.isArray(v)?[...new Set(v.filter(x=>typeof x==='string'))]:[];};
  const details=()=>{if(locked())return readDetails(null);const p=at('.details');return readDetails(p.store.get(p.key,null));};
- const keep=(ids,d)=>{if(locked())return false;if(ids){const p=at('');p.store.set(p.key,ids);}if(d){const p=at('.details');p.store.set(p.key,{v:1,own:d.own,players:d.players});}return true;};
+ const keep=(ids,d)=>{if(locked())return false;if(ids){const p=at('');p.store.set(p.key,ids);}if(d){const p=at('.details');p.store.set(p.key,{v:1,own:d.own,players:d.players});}if(ids)researchChanged();return true;};
  const undoKey=id=>at('').key+' '+id;
  return {ids:()=>new Set(list()),list,details,has:id=>list().includes(id),get locked(){return locked();},get away(){return ownPlace(store).away;},
   detail:id=>details().players[id]??noDetail,
@@ -35,6 +36,6 @@ export function watchlist(franchiseId){
   move(id,place){return keep(moveTo(list(),id,place),null);},
   own(names){const d=details();d.own=names;for(const p of Object.values(d.players))p.tags=p.tags.filter(t=>/^(fa|era|draft|trade|waivers|monitor)$/.test(t)||names.includes(t));return keep(null,d);},
   put(ids,d){return keep(ids,d);},
-  clear(){if(locked())return false;for(const name of ['','.details']){const p=at(name);p.store.remove(p.key);}removed.clear();return true;},
+  clear(){if(locked())return false;for(const name of ['','.details']){const p=at(name);p.store.remove(p.key);}removed.clear();researchChanged();return true;},
   today,factsFor};
 }

@@ -10,6 +10,7 @@
 .kit-tabs a.ubtn { display: inline-flex; align-items: center; background: transparent; border: 0; border-bottom: var(--ups-border-width-rule) solid transparent; border-radius: 0; padding-inline: var(--ups-space-2);
   color: var(--ups-color-text-primary); font-weight: var(--ups-weight-semibold); text-decoration: none; }
 .kit-tabs a.ubtn:hover { border-bottom-color: var(--ups-color-border-strong); }
+.kit-tabs a.ubtn[data-count]::after { content:attr(data-count) / ""; margin-inline-start:var(--ups-space-2); padding-inline:var(--ups-space-2); color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); font-weight:var(--ups-weight-semibold); background:var(--ups-color-surface-chip); border-radius:var(--ups-radius-control); }
 .kit-tabs a.ubtn[aria-current="page"] { border-bottom-color: var(--ups-color-accent-brand-on-surface); }
 /* On a phone tabs, and rows of choices, stay one line and slide. The far edge fades while there is more that way (slide.js says which). */
 @media (width < 600px) {

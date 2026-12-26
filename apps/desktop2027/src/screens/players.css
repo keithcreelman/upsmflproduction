@@ -261,7 +261,19 @@ table.dt:is(.injury-ledger,.watch-ledger) tbody tr:not(.mine,.dt-more):hover :is
 .pl-injury-bar { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-3); }
 .pl-injury-line { align-items:baseline; }
 .pl-injury-line strong { color:var(--ups-color-text-primary); }
-.pl-injury-line .pl-updated { margin-inline-start:auto; }
+.pl-injuries .pl-injury-line { margin:0; color:var(--ups-color-text-secondary); font-size:var(--ups-size-small); }
+.pl-injuries .research-ledger,.pl-injuries [data-column="detail"] { white-space:normal; }
+.pl-injuries table.dt .pl-listed { font-size:var(--ups-size-small); }
+.pl-passed { color:var(--ups-color-status-warning); font-size:var(--ups-size-caption); }
+.pl-ups { display:inline-flex; align-items:center; gap:var(--ups-space-3); }
+.pl-ups small { display:block; color:var(--ups-color-status-danger); font-size:var(--ups-size-caption); font-weight:var(--ups-weight-semibold); }
+/* The owner's own players on the list, in one press. */
+.pl-injuries .pl-two small,.pl-watch .pl-status small { padding-inline-start:0; }
+.pl-yours { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-1) var(--ups-space-4); box-sizing:border-box; width:100%; min-height:var(--ups-space-11); padding:var(--ups-space-3) var(--ups-space-4); font:inherit; text-align:start; color:inherit; background:var(--ups-color-surface-selected); border:0; border-inline-start:var(--ups-border-width-emphasis) solid var(--ups-color-accent-brand-on-surface); cursor:pointer; }
+.pl-yours:hover { text-decoration:underline; }
+.pl-yours span { color:var(--ups-color-text-secondary); font-size:var(--ups-size-small); }
+.pl-help { max-width:var(--ups-reading-measure); font-size:var(--ups-size-small); color:var(--ups-color-text-secondary); }
+.pl-help summary { min-height:var(--ups-space-9); font-weight:var(--ups-weight-semibold); color:var(--ups-color-accent-interactive); cursor:pointer; }
 .pl-n { color:var(--ups-color-text-secondary); font-weight:var(--ups-weight-regular); }
 .pl-listed { display:inline-block; padding:0 var(--ups-space-2); border:var(--ups-border-width-hairline) solid currentColor; border-radius:var(--ups-radius-control); font-size:var(--ups-size-micro); font-weight:var(--ups-weight-semibold); white-space:nowrap; }
 .pl-listed.is-maybe { color:var(--ups-color-status-warning); background:var(--ups-color-status-warning-surface); }
@@ -292,18 +304,19 @@ table.dt:is(.injury-ledger,.watch-ledger) tbody tr:not(.mine,.dt-more):hover :is
 .pl-watch-bar .research-presets { margin:0; }
 .pl-watch-bar .pl-bar-end { align-items:center; }
 .pl-watch .is-own { border-style:dashed; }
-.pl-places { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); margin:0; padding:0; list-style:none; border-block:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); font-size:var(--ups-size-caption); }
-.pl-places li { display:grid; align-content:start; gap:var(--ups-space-1); padding:var(--ups-space-3) var(--ups-space-4); border-inline-start:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
-.pl-places li:first-child { padding-inline-start:0; border-inline-start:0; }
-.pl-places li + li { border-inline-start-color:var(--ups-color-border-strong); }
-.pl-places span { color:var(--ups-color-text-secondary); }
-.pl-watch-line { display:flex; flex-wrap:wrap; justify-content:space-between; gap:var(--ups-space-1) var(--ups-space-5); margin:0; }
+.pl-watch-bar .player-picker { flex:0 1 40ch; }
+.pl-watch-bar .player-picker .field { box-sizing:border-box; width:100%; }
+.pl-kept { margin:0; }
+.pl-empty { display:grid; justify-items:start; gap:var(--ups-space-3); padding:var(--ups-space-6); border:var(--ups-border-width-hairline) dashed var(--ups-color-border-strong); }
+.pl-empty p { margin:0; color:var(--ups-color-text-secondary); }
+.pl-two.is-end { justify-items:end; }
 .pl-tag { display:inline-block; padding:0 var(--ups-space-3); border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); border-radius:var(--ups-radius-control); font-size:var(--ups-size-caption); font-weight:var(--ups-weight-semibold); white-space:nowrap; }
 .pl-cell-button { display:block; min-height:var(--ups-space-9); padding:0; font:inherit; color:inherit; text-align:start; background:none; border:0; cursor:pointer; }
 .pl-cell-button:hover { text-decoration:underline; }
 .pl-tags { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-1); }
-.pl-note { max-width:22ch; overflow:hidden; color:var(--ups-color-text-secondary); text-overflow:ellipsis; white-space:nowrap; }
-.pl-handle { min-width:var(--ups-space-9); min-height:var(--ups-space-9); padding:0; color:var(--ups-color-text-secondary); background:none; border:0; cursor:grab; }
+.pl-mine { display:flex; flex-wrap:wrap; align-items:center; gap:0 var(--ups-space-4); }
+.pl-note { max-width:40ch; overflow:hidden; color:var(--ups-color-text-secondary); text-overflow:ellipsis; white-space:nowrap; }
+.pl-handle { display:inline-flex; align-items:center; justify-content:center; gap:var(--ups-space-2); min-width:var(--ups-space-9); min-height:var(--ups-space-9); padding:0; color:var(--ups-color-text-secondary); background:none; border:0; cursor:grab; }
 .pl-gone { color:var(--ups-color-text-secondary); }
 .pl-status { padding-block:var(--ups-space-2); }
 .pl-changed { max-width:52ch; white-space:normal; }
@@ -322,8 +335,6 @@ table.dt:is(.injury-ledger,.watch-ledger) tbody tr:not(.mine,.dt-more):hover :is
 .pl-form-why { margin:0; color:var(--ups-color-status-danger); font-weight:var(--ups-weight-semibold); }
 .pl-form-why:empty { display:none; }
 .pl-undo { margin:0; }
-.pl-aq-row { display:flex; flex-wrap:wrap; gap:var(--ups-space-2); margin-block-end:var(--ups-space-2); }
-.pl-watch .pl-callout { border-inline-start-color:var(--ups-color-accent-interactive); }
 .pl-link { padding:0; font:inherit; font-weight:var(--ups-weight-semibold); color:var(--ups-color-accent-interactive); background:none; border:0; cursor:pointer; }
 .pl-ask { display:inline-grid; place-items:center; width:2.2ch; height:2.2ch; border:var(--ups-border-width-hairline) solid currentColor; border-radius:var(--ups-radius-dot); font-size:var(--ups-size-caption); }
 .pl-link:hover { text-decoration:underline; }
@@ -347,15 +358,57 @@ table.dt:is(.injury-ledger,.watch-ledger) tbody tr:not(.mine,.dt-more):hover :is
 .pl-file-about h3 { margin:0 0 var(--ups-space-3); font-size:var(--ups-size-body); }
 .pl-file-about p { margin:0 0 var(--ups-space-1); font-size:var(--ups-size-caption); color:var(--ups-color-text-secondary); }
 .pl-file-window .pl-wipe { margin-inline-end:auto; }
-@media (width < 1024px) { .pl-places { grid-template-columns:repeat(3,minmax(0,1fr)); } .pl-places li { padding-inline-start:var(--ups-space-4); } }
+/* Between a phone and a desktop: the facts he is on the list for fit, and the two columns an owner can do without step aside. */
+@media (width >= 600px) and (width < 1024px) {
+  .research-page .fo-results table.dt:is(.injury-ledger,.watch-ledger) { --idw:24ch; }
+  .players-real table.dt:is(.injury-ledger,.watch-ledger) :is(th,td) { padding-inline:var(--ups-space-3); white-space:normal; }
+  .players-real table.dt:is(.injury-ledger,.watch-ledger) :is([data-column="compare"],[data-column="dates"]) { display:none; }
+  .players-real :is(.injury-ledger,.watch-ledger) .player-name { flex-wrap:wrap; gap:0 var(--ups-space-2); }
+  .players-real :is(.injury-ledger,.watch-ledger) .fo-player.ubtn { white-space:normal; }
+}
+@media (width >= 600px) and (width < 1280px) {
+  .research-page.players-real .fo-results table.dt.watch-ledger { --idw:26ch; width:100%; }
+  .players-real table.dt.watch-ledger :is(th,td) { white-space:normal; }
+  .players-real table.dt.watch-ledger tbody :is([data-column="ppg"],[data-column="dates"],[data-column="salary"]) { white-space:nowrap; }
+  .players-real table.dt.watch-ledger [data-column="tags"] { width:30%; }
+  .players-real .watch-ledger .player-name { flex-wrap:wrap; gap:0 var(--ups-space-2); }
+  .watch-ledger .pl-note { max-width:24ch; }
+}
 @media (width < 600px) {
-  .pl-places,.pl-file-about,.pl-edit { grid-template-columns:minmax(0,1fr); }
-  .pl-places li { grid-template-columns:12ch minmax(0,1fr); padding-inline:0; border-inline-start:0; }
+  .pl-file-about,.pl-edit { grid-template-columns:minmax(0,1fr); }
   .pl-watch :is(.pl-handle,.pl-cell-button) { min-width:var(--ups-space-11); min-height:var(--ups-space-11); }
   .pl-file-window .udlg-f { flex-wrap:wrap; }
-  /* The two narrow columns before the name give their room to it. */
-  .players-real table.dt.watch-ledger :is([data-column="move"],[data-column="place"]) { padding-inline:var(--ups-space-1); }
-  .players-real table.dt.watch-ledger [data-column="move"] { width:var(--ups-space-11); }
+  /* Injuries on a phone: what he is listed as and what for, then when he is expected, then whose he is. */
+  .pl-injuries table.dt.is-list.injury-ledger tbody tr { grid-template-columns:auto minmax(0,1fr) auto; grid-auto-columns:auto; grid-template-areas:"star name status" ". detail return" ". team points"; align-items:start; gap:var(--ups-space-1) var(--ups-space-3); padding-block:var(--ups-space-3); }
+  .injury-ledger.injury-ledger.injury-ledger.is-list.is-list tbody [data-phone][data-column="watch"] { grid-area:star; }
+  .injury-ledger.injury-ledger.injury-ledger.is-list.is-list tbody [data-phone][data-column="name"] { grid-area:name; align-self:center; }
+  .injury-ledger.injury-ledger.injury-ledger.is-list.is-list tbody [data-phone][data-column="status"] { grid-area:status; align-self:center; text-align:end; white-space:normal; }
+  .injury-ledger.injury-ledger.injury-ledger.is-list.is-list tbody [data-phone][data-column="detail"] { grid-area:detail; text-align:start; color:var(--ups-color-text-primary); font-size:var(--ups-size-body); }
+  .injury-ledger.injury-ledger.injury-ledger.is-list.is-list tbody [data-phone][data-column="return"] { grid-area:return; color:var(--ups-color-text-primary); font-size:var(--ups-size-body); text-align:end; }
+  .injury-ledger.injury-ledger.injury-ledger.is-list.is-list tbody [data-phone][data-column="franchiseId"] { grid-area:team; align-self:end; }
+  .injury-ledger.injury-ledger.injury-ledger.is-list.is-list tbody [data-phone][data-column="points"] { grid-area:points; align-self:end; text-align:end; }
+  .injury-ledger.is-list [data-column="points"]::after { content:" pts"; }
+  .injury-ledger.injury-ledger.injury-ledger.is-list.is-list tbody [data-phone][data-column="report"] { grid-column:2 / -1; }
+  .injury-ledger.is-list :is([data-column="return"],[data-column="status"]) .pl-two { justify-items:end; }
+  .injury-ledger.is-list .pl-ups { gap:var(--ups-space-2); } .injury-ledger.is-list .pl-ups > span { display:flex; flex-wrap:wrap; gap:0 var(--ups-space-3); }
+  /* Three controls in one row: each says what it sets over what it is set to. */
+  .pl-injury-bar { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,0.8fr) minmax(0,1.2fr); gap:var(--ups-space-2); }
+  .pl-injury-bar .pl-menu-button { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 var(--ups-space-1); padding-inline:var(--ups-space-3); text-align:start; }
+  .pl-injury-bar .pl-menu-button > span:first-child { grid-column:1 / -1; line-height:var(--ups-lh-tight); }
+  .pl-injury-bar .pl-menu:first-of-type > .pl-menu-list { max-width:var(--ups-menu-width); }
+  .pl-injuries .research-presets .research-filter-label { display:none; }
+  /* Watchlist on a phone: his place, name and points a game; then where he stands; then the owner's own tags and note. */
+  .watch-ledger.watch-ledger.watch-ledger.is-list tbody tr:not(.dt-more) { grid-template-columns:auto minmax(0,1fr) auto; grid-auto-columns:auto; grid-template-areas:"move name ppg" "star status salary" ". tags tags"; align-items:start; gap:0 var(--ups-space-2); padding-block:var(--ups-space-3); }
+  .watch-ledger.watch-ledger.watch-ledger.is-list.is-list tbody [data-phone][data-column="move"] { grid-area:move; align-self:center; }
+  .watch-ledger.watch-ledger.watch-ledger.is-list.is-list tbody [data-phone][data-column="watch"] { grid-area:star; }
+  .watch-ledger.watch-ledger.watch-ledger.is-list.is-list tbody [data-phone][data-column="name"] { grid-area:name; align-self:center; }
+  .watch-ledger.watch-ledger.watch-ledger.is-list.is-list tbody [data-phone][data-column="ppg"] { grid-area:ppg; }
+  .watch-ledger.watch-ledger.watch-ledger.is-list.is-list tbody [data-phone][data-column="status"] { grid-area:status; font-size:var(--ups-size-small); }
+  .watch-ledger.watch-ledger.watch-ledger.is-list.is-list tbody [data-phone][data-column="salary"] { grid-area:salary; padding-block:var(--ups-space-2); }
+  .watch-ledger.watch-ledger.watch-ledger.is-list.is-list tbody [data-phone][data-column="tags"] { grid-area:tags; }
+  .watch-ledger.is-list .pl-note { max-width:100%; white-space:normal; }
+  .watch-ledger.is-list tr.dt-more { grid-template-columns:minmax(0,1fr); }
+  .pl-watch-bar { flex-wrap:nowrap; align-items:end; } .pl-watch-bar .player-picker { flex:1 1 auto; min-width:0; }
   .pl-import :is(tbody,tr,td) { display:block; width:auto; }
   .pl-import thead { position:absolute; clip-path:inset(50%); }
   .pl-import td { padding:var(--ups-space-1) 0; border:0; text-align:start; }

@@ -29,6 +29,7 @@ import {Menu} from './menu.js';
 import {Leaders} from './leaders.js';
 import {ageOf,askAges,agesFailed,canAskAges} from './ages.js';
 import {reviewReason} from '../../data/contract_review.js';
+import {markRows,onResearch} from './research.js';
 import {PlayerButton,StarButton,TeamMark,WeekStrip,WeekLegend,SalaryCell,salaryOf,contractOf,freeAgentScores,hasScore,watchlist,comparison,COMPARE_LIMIT} from './parts.js';
 const stripWords=index=>index.through<1?'Weekly finish':weeksText(1,index.through)+' (weekly finish)';
 
@@ -153,6 +154,7 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
   tray.replaceChildren(h('strong',{role:'status'},'Compare ('+picks.size+' of '+COMPARE_LIMIT+')'),h('span',{class:'muted'},picks.ids().map(id=>now.byId.get(id)).filter(Boolean).map(playerName).join(' · ')),
    Button({label:'Open Compare',variant:'pri',disabled:picks.size<2,onClick:onCompare}),Button({label:'Clear',onClick:()=>{picks.clear();syncPicks();count.focus();}}));
  }
+ onResearch(root,()=>{markRows(result,picks,watch);syncPicks();});   // the profile over this page can star him or put him in Compare
  const ctx=()=>({season:now.season,watched:watch.ids(),ageOf});
  let list=[],columns=[],unlisted=0;
  function refresh(){

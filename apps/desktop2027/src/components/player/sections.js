@@ -42,7 +42,7 @@ const words = (p) => POSITION_WORDS[p.pos] ?? 'players';
 const day = (at) => dateLabel(at * 1000).replace(/^\w+ /, '');
 
 let level = 3;   // under his name, which is the page's h1 on the full page and an h2 in Quick look
-const Section = (title, under, children, { tools = null, cls = '' } = {}) => h('section', { class: `pp-s ${cls}`.trim() }, h('div', { class: 'pp-sh' }, h(`h${level}`, null, title), tools), under ? h('p', { class: 'pp-mu' }, under) : null, children);
+const Section = (title, under, children, { tools = null, cls = '' } = {}) => h('section', { class: `pp-s ${cls}`.trim() }, h('div', { class: 'pp-sh' }, h('div', { class: 'pp-st' }, h(`h${level}`, null, title), under ? h('p', { class: 'pp-mu' }, under) : null), tools), children);
 const Text = (...t) => h('p', { class: 'pp-p' }, ...t);
 const how = (label, lines) => h('details', { class: 'pp-how' }, h('summary', null, label), lines.map((t) => h('p', null, t)));
 const table = (caption, head, rows, cls = '') => h('div', { class: 'pp-scroll', role: 'region', tabindex: '0', 'aria-label': caption }, h('table', { class: `pp-table ${cls}`.trim() }, h('caption', { class: 'sr-only' }, caption),
@@ -401,11 +401,11 @@ function standing(x) {
 // ---------- the page ----------
 export function body(x, tab) {
   level = x.full ? 2 : 3;
-  const two = (a, b) => (x.full ? [h('div', { class: 'pp-two' }, h('div', null, a), h('div', null, b))] : [...a, ...b]);
+  const two = (a, b, cls = '') => (x.full ? [h('div', { class: `pp-two ${cls}`.trim() }, h('div', null, a), h('div', null, b))] : [...a, ...b]);
   if (tab === 'Performance') return [statistics(x, true), ...two([career(x)], [peers(x)])];
   if (tab === 'Game log') return [chart(x), gameLog(x)];
   if (tab === 'Contract') return two([contract(x, 'Remaining salary schedule'), Choices(x), choices(x), guarantee(x)], [terms(x), original(x), pastContracts(x), trail(x)]);
-  if (tab === 'Schedule') { const parts = schedule(x); return parts.length > 1 ? two([parts[0]], [parts[1]]) : parts; }
+  if (tab === 'Schedule') { const parts = schedule(x); return parts.length > 1 ? two([parts[0], standing(x)], [parts[1]], 'is-even') : [...parts, standing(x)]; }
   if (tab === 'News') return [news(x)];
   if (tab === 'History') return two([career(x), forTeams(x)], [pastContracts(x), trail(x), stories(x)]);
   const scored = x.p.finishes.some((f) => f.points !== null);
