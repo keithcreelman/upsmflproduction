@@ -13,6 +13,7 @@ import { extensionOf } from '../src/data/trade_core.js';
 import { officeTeam } from '../src/data/cap_team.js';
 import { calledOff } from '../src/components/market/trade_offers.js';
 import { ANSWERED } from './lib/desktop_answers.mjs';
+Date.now = () => NOW;   // the shared phone code reads the clock itself, and the made-up league's next waiver run is a fixed day
 const body = (name) => structuredClone(ANSWERED[name].body);
 
 const THIRD = '0005', DAY = 86400, at = (days) => Math.floor(NOW / 1000 - days * DAY);
