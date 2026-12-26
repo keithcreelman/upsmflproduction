@@ -224,11 +224,12 @@ export function contractType(raw) {
   const r = raw == null ? '' : String(raw).trim();
   const u = r.toUpperCase();
   let label = null;
-  if (/\bROOKIE\b|^RK\b|^R-/.test(u)) label = 'Rookie';
+  // "Rookie-FAA", "Rookie-WW", "Rookie-MYM": an NFL rookie on that kind of contract. Only "Rookie" and "Rookie-Draft" are the Rookie Draft's own deal.
+  if (/^(ROOKIE|RK|R)(-DRAFT)?(-(FL|BL))?$|^(ROOKIE|RK|R)\b(?!.*(FAA|ERA|WW|MYM|EXT|TAG|AUCTION|RESTRUCT|VETERAN))/.test(u)) label = 'Rookie';
   else if (/RESTRUCT/.test(u)) label = 'Restructure';
   else if (/\bMYM\b|MID-?YEAR/.test(u)) label = 'MYM';
   else if (/\bTAG\b|FRANCHISE TAG|TRANSITION TAG/.test(u)) label = 'Tag';
-  else if (/EXT/.test(u)) label = 'Extension';
+  else if (/EXT/.test(u) && !/AVAILABLE/.test(u)) label = 'Extension';   // MFL's 2011 "Extension Available" says he could be extended, not that he was
   else if (/\bWW\b|WAIVER|FREE ?AGENT PICKUP/.test(u)) label = 'WW';
   else if (/AUCTION|\bFAA\b|\bERA\b/.test(u)) label = 'Auction';
   const modifiers = [];

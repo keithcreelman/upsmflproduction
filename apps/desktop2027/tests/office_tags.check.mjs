@@ -12,6 +12,8 @@ import { tagChoices } from '../src/data/tag_choice.js';
 import { tagsOf, tagsOfPlayer, TAG_SEASONS } from '../src/data/tag_history.js';
 import { trackerRows, trackerList } from '../src/data/tag_tracker.js';
 import { HELD_TEAM } from '../src/data/past_team_names.js';
+import { CONTRACT_HISTORY } from '../src/data/contract_history_book.js';
+import { keptHistory } from '../src/data/contract_history.js';
 import { CONTRACT_LOG } from '../src/data/contract_log_2026.js';
 import { unpackRow } from '../src/data/contract_log.js';
 const APP = fileURLToPath(new URL('../', import.meta.url)), snapshot = readPinnedProjection(APP), ids = SIM_FRANCHISES.map((f) => f.id), rows = trackerRows(allTeams(snapshot, ids)), WANT = { team: '', position: '', side: '', state: '', least: null, most: null, sort: 'price' }, nameOf = (id) => id;
@@ -47,11 +49,15 @@ test('filters and order: each narrows, and what nobody knows goes last', () => {
   const prices = trackerList(rows, WANT, nameOf).map((r) => r.price), known = prices.filter((p) => p !== null); assert.deepEqual(prices.slice(0, known.length), [...known].sort((a, b) => b - a)); assert.ok(prices.slice(known.length).every((p) => p === null));
 });
 
-test('the tag record: 2026 is the contract log’s, earlier seasons are the league’s own file, and a season with none is not called zero', () => {
+test('the tag record: 2026 is the contract log’s, earlier seasons are the league’s own file plus the tags it missed, and they are the same tags the player pages show', () => {
   const log = CONTRACT_LOG.rows.map(unpackRow).filter((r) => r.kind === 'tag' && !r.void).map((r) => `${r.team} ${r.player} ${r.now.years[0]}`).sort(); assert.deepEqual(tagsOf(2026).rows.map((r) => `${r.franchiseId} ${r.playerId} ${r.salary}`).sort(), log);
   const file = JSON.parse(readFileSync(new URL('../../../site/ccc/tag_submissions.json', import.meta.url))).rows, was = [...new Set(file.map((r) => `${r.season} ${r.franchise_id} ${r.player_id} ${r.tag_salary}`))].sort();
-  assert.deepEqual(TAG_SEASONS.filter((y) => y < 2026).flatMap((y) => tagsOf(y)?.rows ?? []).map((r) => `${r.season} ${r.franchiseId} ${r.playerId} ${r.salary}`).sort(), was); assert.equal(tagsOf(2019), null); assert.equal(tagsOf(2020), null);
-  for (const y of TAG_SEASONS) { const seen = new Set(); for (const r of tagsOf(y)?.rows ?? []) { const k = `${r.franchiseId} ${r.playerId}`; assert.ok(!seen.has(k), k); seen.add(k); } } assert.deepEqual(tagsOfPlayer('13404').map((t) => t.season), [2023, 2021]); assert.ok(HELD_TEAM);
+  const shown = TAG_SEASONS.filter((y) => y < 2026).flatMap((y) => tagsOf(y)?.rows ?? []), key = (r) => `${r.season} ${r.franchiseId} ${r.playerId} ${r.salary}`;
+  assert.deepEqual(was.filter((k) => !shown.some((r) => key(r) === k)), [], 'every row of the league’s file is still here'); assert.deepEqual([2019, 2020].map((y) => tagsOf(y).rows.length), [7, 6]);
+  // the tags on the player pages and on this page are the same ones, with the same salary
+  const inBook = CONTRACT_HISTORY.text.split('\n').flatMap((l) => { const id = l.slice(0, l.indexOf('|')), k = keptHistory(id); return k.seasons.filter((x) => x.type === 'Tag').map((x) => `${x.season} ${id} ${x.salary ?? k.deals.find((d) => d.from === x.season && d.began?.kind === 'tag').began.amount}`); }).sort();
+  assert.deepEqual(shown.map((r) => `${r.season} ${r.playerId} ${r.salary}`).sort(), inBook);
+  for (const y of TAG_SEASONS) { const seen = new Set(); for (const r of tagsOf(y)?.rows ?? []) { const k = `${r.franchiseId} ${r.playerId}`; assert.ok(!seen.has(k), k); seen.add(k); } } assert.deepEqual(tagsOfPlayer('13404').map((t) => t.season).sort(), [2020, 2021, 2023]); assert.ok(HELD_TEAM);
 });
 
 // ---- the decision guide ----

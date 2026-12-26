@@ -23,6 +23,7 @@ import { openDialog } from '../dialog/dialog.js';
 import { ReviewTag } from './browse.js';
 import { canStart, actionNote, connected } from '../kit/act.js';
 import { Choices } from '../front_office/choices.js';
+import { ContractHistory } from './contract_past.js';
 import { PointsButton } from './points_earned.js';
 import { PLAYER_NEWS_ON } from '../../data/news_switch.js';
 import { cutState, oldPrices } from '../front_office/price_state.js';
@@ -276,7 +277,7 @@ function original(x) {
     whole.paidTogether !== null ? h('p', { class: 'pp-mu' }, `The paid years come to ${exact(whole.paidTogether)} together. MFL keeps the total, not each paid year.`) : null] : Text('The years of this contract aren’t all recorded.');
   return Section('Contract structure', `${c.term} ${c.term === 1 ? 'year' : 'years'}, ${exact(c.tcv)} total value, after every change on record`, [years,
     changes.map((r) => h('p', { class: 'pp-p' }, `${KINDS[r.kind] ?? 'Change'}, ${day(r.at)}: `, r.was?.years?.length ? `${r.was.years.map(exact).join(', ')} became ` : '', h('b', null, r.now.years.map(exact).join(', ')))),
-    h('p', { class: 'pp-mu' }, last ? `Changes made in ${index.season}. Earlier ones aren’t available here.` : `No change to this contract is on record in ${index.season}. Earlier ones aren’t available here.`)]);
+    h('p', { class: 'pp-mu' }, `${last ? `Changes made in ${index.season}.` : `No change to this contract is on record in ${index.season}.`} Earlier ones are in Contract history.`)]);
 }
 /** What is guaranteed, year by year, and when the last of it is earned. Only for a contract whose cut cost comes from the guarantee. */
 function guarantee(x) {
@@ -323,7 +324,7 @@ function became(x, m) {
 function trail(x) {
   const { p, index } = x, pick = upsPick(x), log = p.moves.map((m) => { const trade = wholeTrade(x.snapshot.transactions, p.id, m); return [day(m.at), [`${moveWords(m)}${m.amount && !WINS[m.kind] ? `, ${exact(m.amount)}` : ''}${m.byCommissioner && m.kind !== 'commissioner' ? ' (entered by the commissioner)' : ''}`, m.amount ? became(x, m) : null, trade ? h('button', { type: 'button', class: 'pp-link is-more', 'aria-label': `Whole trade, ${day(m.at)}`, on: { click: (e) => openTrade(x, trade, e.currentTarget) } }, 'Whole trade') : null]]; });
   if (pick) log.push([String(pick.year), `Drafted ${pick.round}.${String(pick.slot).padStart(2, '0')} in the UPS Rookie Draft${pick.teamName ? ` by ${pick.teamName}` : '. The team isn’t on record'}`]);
-  const from = pick && pick.year < index.season ? `${index.season} moves and his UPS draft. Moves ${pick.year === index.season - 1 ? `in ${pick.year}` : `from ${pick.year} to ${index.season - 1}`} aren’t shown.` : `${index.season} moves.`;
+  const from = pick && pick.year < index.season ? `${index.season} moves and his UPS draft. Earlier contracts are in Contract history.` : `${index.season} moves.`;
   return Section('How he got here', from, log.length ? log.map(([when, what]) => h('div', { class: 'pp-step' }, h('span', { class: 'pp-mu' }, when), h('span', null, what))) : Text(`No moves in ${index.season}.`));
 }
 const STORIES = 5;
@@ -340,15 +341,7 @@ function stories(x) {
   const line = ({ issue, section }) => h('div', { class: 'pp-step' }, h('span', { class: 'pp-mu' }, snapshotDateLabel(issue.publishedOn).replace(`, ${x.index.season}`, '')), h('span', null, h('a', { class: 'ulink', href: issueHref(issue) }, issue.kind === 'team' ? `${teamName(issue.franchiseId)} preview` : issueTitle(issue)), h('small', null, section)));
   return Section('In UPS Center', 'Issues that name him.', [list.slice(0, STORIES).map(line), list.length > STORIES ? h('details', { class: 'pp-how' }, h('summary', null, `${list.length - STORIES} earlier`), list.slice(STORIES).map(line)) : null]);
 }
-/** The kind of contract, then how its years are arranged. Some older records hold only the second ("BL"): the kind is then said to be missing, never read from the other. */
-const typeWords = (status) => { if (!status) return DASH; const t = contractType(status); return [t.recognized ? t.label : t.modifiers.length ? 'Type not recorded' : status, ...t.modifiers.map((m) => m.toLowerCase())].join(' · '); };
-function pastContracts(x) {
-  const { p, index } = x, c = p.contract, read = x.facts.contracts(), past = dataOf(read), missing = h('span', { class: 'pp-mu' }, 'Not recorded'); if (!c && !past?.seasons.length) return null;
-  const now = c ? [cells([[String(index.season)], [teamName(p.franchiseId)], money(c.currentSalary), String(c.endSeason), [typeWords(c.contractStatus)]], { class: 'is-me' })] : [];
-  const old = (past?.seasons ?? []).map((r) => cells([[String(r.season)], [r.team ?? missing.cloneNode(true)], r.salary === null ? missing.cloneNode(true) : money(r.salary), r.through === null ? DASH : String(r.through), [typeWords(r.status)]]));
-  return Section('Contract history', null, [table(`${playerName(p)}, contracts by season`, [['Season', 1], ['Team', 1], ['Salary'], ['Through'], ['Type', 1]], [...now, ...old]),
-    h('p', { class: 'pp-mu' }, past ? (past.seasons.length ? 'One line a season, as the league recorded it, under the team’s name that season.' : 'The league has no earlier contracts on record.') : read.state === 'loading' ? 'Reading earlier seasons…' : read.state === 'failed' ? 'Contracts from earlier seasons couldn’t be read right now.' : 'Contracts from earlier seasons aren’t available here.')]);
-}
+const pastContracts = (x) => ContractHistory(x, { Section, table, cells, teamName, playerName, level });
 /** Where the player stands on the NFL team, from ESPN's depth chart. Everyone at the same spot, in order. */
 function depthChart(x) {
   const { p } = x; if (!p.team) return null; const read = x.facts.depth(), chart = dataOf(read), title = 'NFL depth chart';

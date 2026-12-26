@@ -17,7 +17,7 @@ import {playerIndex,playerName} from '../../data/player_index.js';
 import {acquisitionOf,rankLabel} from '../../data/browse_model.js';
 import {watchlist} from '../../data/watch_store.js';
 import * as model from '../../data/watchlist_model.js';
-import {contractType,plural,snapshotDateLabel} from '../../format/index.js';
+import {plural,snapshotDateLabel} from '../../format/index.js';
 import {etDayClock} from '../../live/when.js';
 import {Note} from '../../screens/shared.js';
 import {openPlayerProfile} from './profile.js';
@@ -68,7 +68,7 @@ export function WatchlistPage({snapshot,franchiseId}){
  function facts(r){
   const p=r.p;if(!p)return {label:null,lines:['Not in MFL’s current player list. He stays here until you take him off.']};
   const s=acquisitionOf(p,{season,read:adds,signedIn:signedIn()}),end=p.contract?.endSeason;
-  const line=s.value==='mayEnter'?/^Rookie/.test(contractType(p.contract?.contractStatus).label??'')?'Rookie contract ends after '+season+'; extension window first':'Final contract year; can still be extended or tagged':
+  const line=s.value==='mayEnter'?/^Rookie/.test(p.contract?.contractStatus??'')?'Rookie contract ends after '+season+'; extension window first':'Final contract year; can still be extended or tagged':
    p.franchiseId?teamName(p.franchiseId)+' · '+(end?'under contract through '+end:'contract length not recorded'):p.retired?'Retired':'Free agent · '+(s.value==='notVerified'?'Bid or Add shows when Market answers':s.why||(s.value==='checking'?'asking Market':'Market’s answer'));
   return {label:s.value==='checking'?'notVerified':s.value,lines:[line]};
  }
