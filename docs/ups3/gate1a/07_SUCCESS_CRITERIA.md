@@ -1,0 +1,29 @@
+# 07 · Objective success criteria (to agree before any visual design)
+
+Part of the UPS Desktop 2.0 Gate 1A discovery (#1739). Read with [`00_EXECUTIVE_SUMMARY.md`](00_EXECUTIVE_SUMMARY.md).
+
+**What this is.** Measures Desktop 2.0 must meet, how each is measured, the baseline today, and the target. Keith approves or edits these with Gate 1A. Gate 1B and 1C are judged against them, and every later gate reports against this table.
+
+**Baselines** come from code reading and direct observation on 2026-12-15. A baseline marked *to measure* has a method but no number yet.
+
+| # | Criterion | How it is measured | Baseline today | Target |
+|---|---|---|---|---|
+| S1 | **Coverage vs the existing desktop** | Rows in the preservation matrix ([`08`](08_COVERAGE_AND_MIGRATION_MATRIX.md)) marked KEEP/MOVE that have a home in Desktop 2.0 | Matrix built at Gate 1A | **100%** of KEEP/MOVE rows mapped before 1C; no RETIRE without Keith's ruling |
+| S2 | **Coverage vs Mobile 2.0** | Mobile 2.0 capabilities with a desktop equivalent | Desktop lacks waivers/bids, later-week lineups, worker-applied extensions, box scores, schedule, full transactions, rulebook (01 §3) | **100%**, or recorded as "phone-only by design" |
+| S3 | **Lifecycle coverage** | The 16 phases in [`04`](04_ANNUAL_LIFECYCLE.md) with a defined Home spotlight and a reachable event or section | About 9 of 16 have a dedicated surface; offseason contract phase has none | **16 of 16** |
+| S4 | **Steps for common tasks** | Count of page changes plus confirmations, scripted on the prototype (1C) | *To measure* on today's desktop, for these tasks: (a) set a legal lineup; (b) extend an eligible player and see cap after; (c) build a 2-team trade from a player found in Stats; (d) place a ranked bid group; (e) convert an auction win to a 3-year deal; (f) check my 2028 cap | Each task reachable from Home in **≤ 2 page changes**; (c) **with the player preselected**; no task needs another product (phone app, MFL native, Discord) |
+| S5 | **Discoverability** | Unassisted find test: can a reviewer reach each of 12 named capabilities from Home within 30 s, without search? | *To measure* (the Stats workbench, Reports, the trade review queue and the bye planner are the suspected misses) | **12 of 12** |
+| S6 | **One answer per question** | Same figure on every surface it appears (cap room, lineup filled count, tag price, deadline time, contract years) | **Fails today:** three lineup counts on one league; tag price varies by surface (#1714); deadlines from 4+ sources | **Zero** disagreements across a scripted check of 10 figures |
+| S7 | **Statistical depth** | Positions with full stat tables; metrics with definitions and era coverage; comparisons available | Workbench covers every position incl. IDP/K/P; definitions partial; percentile/compare limited | All scored positions; **every column defined**; side-by-side compare of ≥ 2 players and 2 franchises; "not qualified" states |
+| S8 | **Decision efficiency** | For the five relationship maps (05 §3), the information on the decision screen without leaving it | Contracts: eligibility, price, cap and production are on four different tabs or pages | Eligibility, cost, cap-after (this year + 2) and production **on one screen** for contract and trade decisions |
+| S9 | **Fact vs estimate labeling** | Every number on screen classified against the metric register (02 §3) | Mixed; xFP and grades sit beside facts unlabeled | **100%** of estimates labeled with a disclosure; zero unvalidated models in owner view |
+| S10 | **Navigation consistency** | Primary nav identical on every page and in every phase; every view deep-linkable (URL restores state) | Two navs (MY HUB + Hotlinks); iframes; several states not linkable | **One** fixed nav; **every** view and filter restorable by URL |
+| S11 | **Visual identity** | Keith's Gate 1B review against the identity checklist in [`09`](09_IDENTITY_ASSETS.md) | Rejected twice (generic; bland) | Approved at 1B. Franchise marks, colors, headshots, position colors and event treatments used with a stated purpose. |
+| S12 | **Screen utilization** | At 1366, 1440 and 1920 px: share of the first viewport showing owner task content (not chrome or poster) | Home: about 430 px of champion poster above owner content at 1348 px (observed) | Owner task content starts in the **first 120 px** below the nav at 1366 px; no horizontal scroll at 1366 |
+| S13 | **Accessibility** | WCAG 2.2 AA checks: contrast (text ≥ 4.5:1, borders ≥ 3:1), keyboard path, focus ring, reduced motion, screen-reader labels | Mobile 2.0 meets its stated floors; desktop not audited | **AA** on every 1C screen; Mobile 2.0's four skins incl. High contrast |
+| S14 | **Performance** | First meaningful content and D1 rows read per page view | Stats drawer about 84k rows per open (BL-I17); Front Office empty after 20 s in the test league; Auction Hub hung 30+ s (observed) | Owner content **< 2.5 s** on a typical desktop; each page within the D1 budget (`docs/D1_QUERY_RULES.md`): thousands of rows, not hundreds of thousands |
+| S15 | **Consistency with Mobile 2.0** | Shared tokens, vocabulary table, Worker routes and rule modules; no re-derived math in the page | Desktop has its own math copies | Same tokens and terms; **zero** page-side rule calculations |
+| S16 | **Notification → action** | Share of owner-targeted alerts that deep-link to the action screen | 1 of about 10 alert types (trade DMs) | **All** owner action alerts |
+| S17 | **Owner-facing language** | Count of technical strings on owner screens (league ids, error strings, section codes, franchise numbers) | Present on Game Day, Rookie Hub, Home footer (observed) | **Zero** |
+
+**Measurement after release (needs a decision).** S4, S5 and S16 can be scripted on the prototype. Real-use measures need a usage signal, and today none is recorded. A privacy-respecting one is decision D4 in [`00`](00_EXECUTIVE_SUMMARY.md).
