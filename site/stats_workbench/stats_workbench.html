@@ -1125,24 +1125,6 @@ table.asw-table{font-size:13px}
       compute:function(r){ var x=epaRole(r); return x && x.succ != null ? x.succ : null; } },
     epa_vol:             { label:"EPA n",   num:true, title:"EPA sample — QB dropbacks / RB carries / WR-TE targets in the window",
       compute:function(r){ var x=epaRoleRaw(r); return x ? (x.plays != null ? x.plays : x.tgt) : null; } },
-    // Route Separation — PFF Route Separation Score (manual export, side-loaded
-    // by gsis_id). avg_score = separation ABOVE/BELOW expected (route+coverage+
-    // depth adjusted), routes-weighted into MAN / ZONE / overall composites with
-    // within-pool percentiles. Separation (route-volume adjusted) is QB/target-
-    // independent and more predictive of next-season fantasy PPG than YPRR; the
-    // MAN split is the stable, repeatable skill signal (zone is noisier).
-    sep_man_pct:  { label:"vs Man",  num:true, fmt:"pct0", title:"Separation vs MAN coverage — percentile among qualified receivers (≥20 man routes). The stable, repeatable skill signal: man-coverage separation is far more predictive year-to-year than zone. Empty = under the route minimum.",
-      compute:function(r){ var s=sepByGsis[String(r.gsis_id)]; return s && s.man_pct != null ? s.man_pct : null; } },
-    sep_zone_pct: { label:"vs Zone", num:true, fmt:"pct0", title:"Separation vs ZONE coverage — percentile among qualified receivers (≥20 zone routes). Less stable year-to-year than man, but not noise.",
-      compute:function(r){ var s=sepByGsis[String(r.gsis_id)]; return s && s.zone_pct != null ? s.zone_pct : null; } },
-    sep_pct:      { label:"Overall", num:true, fmt:"pct0", title:"Overall route separation percentile among qualified receivers (≥50 contested routes; man + zone, routes-weighted).",
-      compute:function(r){ var s=sepByGsis[String(r.gsis_id)]; return s && s.overall_pct != null ? s.overall_pct : null; } },
-    sep_man:      { label:"Man±", num:true, fmt:"epa", title:"Separation above/below expected vs man coverage (routes-weighted). Positive = gets open more than an average receiver vs that look.",
-      compute:function(r){ var s=sepByGsis[String(r.gsis_id)]; return s && s.man_score != null ? s.man_score : null; } },
-    sep_zone:     { label:"Zone±", num:true, fmt:"epa", title:"Separation above/below expected vs zone coverage (routes-weighted).",
-      compute:function(r){ var s=sepByGsis[String(r.gsis_id)]; return s && s.zone_score != null ? s.zone_score : null; } },
-    sep_rt:       { label:"Sep Rt", num:true, title:"Route sample feeding the separation composite (contested man+zone routes).",
-      compute:function(r){ var s=sepByGsis[String(r.gsis_id)]; return s && s.overall_routes != null ? s.overall_routes : null; } },
     // Expected Fantasy Points — nflverse ffopportunity, RE-SCORED under our league
     // rules (side-loaded JSON by gsis_id, weeks 1-17 = our fantasy season). xFP =
     // league fantasy points an average player would score given THIS player's
@@ -1175,7 +1157,7 @@ table.asw-table{font-size:13px}
       compute:function(r){ var x=xfpByGsis[String(r.gsis_id)]; var off=xfpOfficial(r,x); if(off==null||!x||x.sustainable_diff==null) return null; return Math.round((off - x.sustainable_diff*xfpScale(r,x))*10)/10; } },
     xfp_vs_self:  { label:"vs Self", num:true, fmt:"delta", title:"This season's SUSTAINABLE rate vs the player's OWN multi-year baseline (years 1-3 use a UPS draft-slot prior, ramping to their own data). NEGATIVE = below his proven norm (buy lean); POSITIVE = above it. Measures him against himself, not the league — so a perennial over-converter is not flagged a sell just for being good.",
       compute:function(r){ var x=xfpByGsis[String(r.gsis_id)]; if(!x||x.regression_signal_pg==null) return null; var g=(r.games!=null&&r.games>0)?r.games:(x.games||1); return Math.round(x.regression_signal_pg*g*10)/10; } },
-    xfp_corrob:   { label:"Backed", num:true, fmt:"sint", title:"Skill backing: net count of top-tercile minus bottom-tercile finishes on this position's STABLE skills (WR/TE: man-separation, target share, ADOT, YAC, EPA - RB: rush EPA, YAC/att, snap%, carry share - QB: CPOE, EPA, success%). Positive = his underlying skills support beating expectation, so it is likelier real than luck.",
+    xfp_corrob:   { label:"Backed", num:true, fmt:"sint", title:"Skill backing: net count of top-tercile minus bottom-tercile finishes on this position's STABLE skills (WR/TE: target share, ADOT, YAC, EPA - RB: rush EPA, YAC/att, snap%, carry share - QB: CPOE, EPA, success%). Positive = his underlying skills support beating expectation, so it is likelier real than luck.",
       titleFn:function(r){ var c=state.xfpBack&&state.xfpBack[String(r.gsis_id)]; return c&&c.reasons&&c.reasons.length?("Skills vs position: "+c.reasons.join(", ")):""; },
       compute:function(r){ var c=state.xfpBack&&state.xfpBack[String(r.gsis_id)]; return c?c.backed:null; } },
     xfp_verdict:  { label:"Call", fmt:"verdict", title:"Buy-low / Hold / Sell-high — synthesizes the regression-prone Luck±, the player's skill backing, and where he sits vs his own baseline. BUY = underperformed but skills/track-record say better; SELL = overperformed on luck without skill support; HOLD = in line, or the over-performance is skill-backed.",
@@ -1230,7 +1212,7 @@ table.asw-table{font-size:13px}
       compute:function(r){ var x=routesByGsis[String(r.gsis_id)]; return x && x.yprr != null ? x.yprr : null; } },
     // NGS tracking metrics (2016+, /api/player-ngs) — receiving separation/cushion/
     // xYAC±, rushing RYOE + efficiency + stacked boxes, passing time-to-throw + AGG%.
-    ngs_sep:      { label:"Sep",   num:true, fmt:"dec2", title:"NGS average separation (yds) from the nearest defender AT catch/arrival (2016+, ≥20 tgt). Raw tracking yards — see Route Separation (PFF '25) for the coverage-adjusted percentile lens.",
+    ngs_sep:      { label:"Sep",   num:true, fmt:"dec2", title:"NGS average separation (yds) from the nearest defender AT catch/arrival (2016+, ≥20 tgt). Raw tracking yards.",
       compute:function(r){ var x=ngsByGsis[String(r.gsis_id)]; return x && x.rec ? x.rec.sep : null; } },
     ngs_cush:     { label:"Cush",  num:true, fmt:"dec2", title:"NGS average cushion (yds) at the snap (2016+) — how far off coverage plays him; low cushion + high separation = true separator.",
       compute:function(r){ var x=ngsByGsis[String(r.gsis_id)]; return x && x.rec ? x.rec.cush : null; } },
@@ -1599,8 +1581,6 @@ table.asw-table{font-size:13px}
         { id:"market_share",   label:"Market Share",
           cols:["rush_share","target_share","rec_share",
                 "rz_rush_share","gl_rush_share","rz_target_share","rz_rec_share","ez_target_share"], defaultOn:false },
-        { id:"route_separation", label:"Route Separation (PFF '25)",
-          cols:["sep_man_pct","sep_zone_pct","sep_pct","sep_man","sep_zone","sep_rt"], defaultOn:false },
         { id:"expected_points", label:"Expected Points (xFP '25)",
           cols:["xfp_tot","xfp_pg","xfp_diff","xfp_td","xfp_eff","xfp_sustain","xfp_luck","xfp_vs_self","xfp_corrob","xfp_verdict"], defaultOn:false },
       ]
@@ -1622,8 +1602,6 @@ table.asw-table{font-size:13px}
         { id:"market_share",   label:"Market Share",
           cols:["target_share","rec_share",
                 "rz_target_share","rz_rec_share","ez_target_share"], defaultOn:false },
-        { id:"route_separation", label:"Route Separation (PFF '25)",
-          cols:["sep_man_pct","sep_zone_pct","sep_pct","sep_man","sep_zone","sep_rt"], defaultOn:false },
         { id:"expected_points", label:"Expected Points (xFP '25)",
           cols:["xfp_tot","xfp_pg","xfp_diff","xfp_td","xfp_eff","xfp_sustain","xfp_luck","xfp_vs_self","xfp_corrob","xfp_verdict"], defaultOn:false },
       ]
@@ -1644,8 +1622,6 @@ table.asw-table{font-size:13px}
         { id:"market_share",   label:"Market Share",
           cols:["target_share","rec_share",
                 "rz_target_share","rz_rec_share","ez_target_share"], defaultOn:false },
-        { id:"route_separation", label:"Route Separation (PFF '25)",
-          cols:["sep_man_pct","sep_zone_pct","sep_pct","sep_man","sep_zone","sep_rt"], defaultOn:false },
         { id:"expected_points", label:"Expected Points (xFP '25)",
           cols:["xfp_tot","xfp_pg","xfp_diff","xfp_td","xfp_eff","xfp_sustain","xfp_luck","xfp_vs_self","xfp_corrob","xfp_verdict"], defaultOn:false },
       ]
@@ -1897,7 +1873,6 @@ table.asw-table{font-size:13px}
   var sosByGsis = {};
   var consistByGsis = {};   // /api/player-consistency by gsis_id — floor/ceil/consistency/boom/bust/weeks
   var epaByGsis = {};       // /api/player-epa by gsis_id — {pass,rush,rec}.{epa,cpoe,succ,plays/tgt}
-  var sepByGsis = {};       // PFF route-separation by gsis_id — man/zone/overall score+pct+routes (static JSON)
   var xfpByGsis = {};       // Expected Fantasy Points by gsis_id — league-scored xFP + actual + ± (static JSON)
   var routesByGsis = {};    // /api/player-routes by gsis_id — routes / route% / TPRR / YPRR (2016+)
   var ngsByGsis = {};       // /api/player-ngs by gsis_id — {rec:{sep,cush,yacoe}, rush:{ryoe_pa,eff,box8}, pass:{tt,agg}} (2016+)
@@ -1947,8 +1922,7 @@ table.asw-table{font-size:13px}
            ["YAC/A",function(r){return r.yac_per_a;}],
            ["Snap%",function(r){return r.off_snap_rate;}],
            ["Ru%",function(r){return r.rush_share;}]],
-      WR_TE: [["ManSep",function(r){var s=sepByGsis[String(r.gsis_id)];return s?s.man_pct:null;}],
-              ["Tgt%",function(r){return r.target_share;}],
+      WR_TE: [["Tgt%",function(r){return r.target_share;}],
               ["ADOT",function(r){return r.receiving_adot;}],
               ["YAC/R",function(r){return r.receiving_yac_per_r;}],
               ["EPA",function(r){var e=epaByGsis[String(r.gsis_id)];return e&&e.rec?e.rec.epa:null;}]]
@@ -2716,7 +2690,7 @@ table.asw-table{font-size:13px}
   // Analytics = MFL Details + Usage + the modeled/derived families. Any manual
   // group change flips to Custom. Choice persists per tab in localStorage and
   // round-trips in the URL hash (view=; groups= only written for custom).
-  var ANA_GROUP_IDS = { consistency:1, efficiency:1, route_separation:1, expected_points:1,
+  var ANA_GROUP_IDS = { consistency:1, efficiency:1, expected_points:1,
                         routes:1, ngs_rec:1, ngs_rush:1, ngs_pass:1,
                         ftn_qb:1, ftn_rec:1, ftn_rb:1 };
   function groupsForView(tab, view) {
@@ -4214,16 +4188,6 @@ table.asw-table{font-size:13px}
       .then(function(r){ return r.ok ? r.json() : null; })
       .then(function(j){ splitsByGsis = (j && j.by_gsis) || {}; })
       .catch(function(){ splitsByGsis = {}; });
-    // PFF Route Separation — static 2025 export (Pages JSON), keyed by gsis_id.
-    // Loaded once; only populated for the rows that have a 2025 separation row.
-    var sepFetch = fetch("https://keithcreelman.github.io/upsmflproduction/stats_workbench/pff_separation_2025.json")
-      .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(j){
-        sepByGsis = {};
-        var arr = (j && j.players) || [];
-        for (var si = 0; si < arr.length; si++){ var p = arr[si]; if (p && p.gsis_id) sepByGsis[String(p.gsis_id)] = p; }
-      })
-      .catch(function(){ sepByGsis = {}; });
     // Expected Fantasy Points — static 2025 export (Pages JSON), keyed by gsis_id.
     var xfpFetch = fetch("https://keithcreelman.github.io/upsmflproduction/stats_workbench/nfl_xfp_2025.json")
       .then(function(r){ return r.ok ? r.json() : null; })
@@ -4247,7 +4211,6 @@ table.asw-table{font-size:13px}
       ngsFetch,
       ftnFetch,
       splitsFetch,
-      sepFetch,
       xfpFetch,
       marketReady,
       profileReady,
