@@ -90,7 +90,8 @@ import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, mark
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, READBACK_WAITS_MS, classifyImportAnswer, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { OWNER_USAGE_PATH, ownerUsage } from "./owner_usage.js";
-import { isReadPath, readOnlyEnv, readResponse, handleDesktopRead } from "./desktop_reads.js";
+import { isReadPath, readOnlyEnv, readResponse, handleDesktopRead, signedInOwner } from "./desktop_reads.js";
+import { SAVED_PATHS, handleSaved } from "./owner_store.js";
 import { runReadOnly, inReadOnlyRequest } from "./read_only_request.js";
 import { threeYearOnRoster } from "./three_year_limit.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
@@ -62091,6 +62092,15 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           mflExportJson, parseSalariesExportByPlayer, reviewExtensionRequests, resolveContractDeadlineUtc, tagDeadlineUtc: getTagDeadlineUtc,
           loadLivePendingProposals, waiverLimits: _wvWaiverLimits, nflWeekFirstKickoffUnix,
         });
+      }
+
+      // ---------- POST /api/saved/*: an owner's own plans, scenarios, lists and settings (owner_store.js; off unless switched on) ----------
+      if (path === SAVED_PATHS.SAVE || path === SAVED_PATHS.REMOVE) {
+        const saved = await handleSaved({
+          env, request, url, path, token: safeStr(browserMflUserId), nowMs: () => Date.now(),
+          signedIn: () => signedInOwner({ env, url, namedSeason, activeSeason, useSeason: () => {}, tradeCaller }),
+        });
+        return readResponse(saved.http, saved.body, corsHeaders);
       }
 
       // ---------- Owner MYMs: the server prices, checks and applies an owner's own Mid-Year Multi (owner_mym.js) ----------

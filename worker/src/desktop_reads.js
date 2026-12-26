@@ -8,6 +8,7 @@
 //   /api/read/trade-offers            offers my team has sent and received, still pending in MFL
 //   /api/read/next-season-adjustments cap adjustments already recorded against my team for next season
 //   /api/read/windows                 tag, restructure, extension and option deadlines from the league calendar
+//   /api/read/saved                   what I saved on my own account (owner_store.js; off unless switched on)
 //
 // THE RULES EVERY ROUTE HERE KEEPS
 //   • GET only, and the whole request runs with readOnlyEnv(): a database handle that forwards SELECT and nothing else, and no Discord,
@@ -36,6 +37,7 @@ import { readWasRefused } from "./read_only_request.js";
 import { contractDeadlineUnixFromIso } from "./league_events_ladder.js";
 import { leagueIdsInBody } from "./write_door.js";
 import { homeLeagueId } from "./admin_authority.js";
+import { readSaved } from "./owner_store.js";
 
 export const READ_PREFIX = "/api/read/";
 export const READ_PATHS = Object.freeze({
@@ -47,6 +49,7 @@ export const READ_PATHS = Object.freeze({
   TRADE_OFFERS: "/api/read/trade-offers",
   NEXT_SEASON: "/api/read/next-season-adjustments",
   WINDOWS: "/api/read/windows",
+  SAVED: "/api/read/saved",
 });
 export const isReadPath = (path) => String(path || "").startsWith(READ_PREFIX);
 
@@ -154,7 +157,8 @@ export async function handleDesktopRead(d) {
   }
 }
 
-async function signedInOwner(d) {
+/** The proven owner of one team, or { refusal }. Also used by the owner's own saves (owner_store.js). */
+export async function signedInOwner(d) {
   const body = {};
   for (const [k, v] of d.url.searchParams.entries()) if (!/^(MFL_USER_ID|APIKEY)$/i.test(k)) body[k] = v;
   const named = [...new Set([digits(d.url.searchParams.get("L")), ...leagueIdsInBody(body)].map(s).filter(Boolean))];
@@ -520,5 +524,5 @@ async function enforcedExtensionDeadline(d, who, contract, now) {
 
 const ROUTES = Object.freeze({
   [READ_PATHS.CUT_PRICES]: cutPrices, [READ_PATHS.EXTENSION]: extension, [READ_PATHS.MID_YEAR]: midYear, [READ_PATHS.RESTRUCTURES]: restructures,
-  [READ_PATHS.WAIVERS]: waivers, [READ_PATHS.TRADE_OFFERS]: tradeOffers, [READ_PATHS.NEXT_SEASON]: nextSeason, [READ_PATHS.WINDOWS]: windows,
+  [READ_PATHS.WAIVERS]: waivers, [READ_PATHS.TRADE_OFFERS]: tradeOffers, [READ_PATHS.NEXT_SEASON]: nextSeason, [READ_PATHS.WINDOWS]: windows, [READ_PATHS.SAVED]: readSaved,
 });
