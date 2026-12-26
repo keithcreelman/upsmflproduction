@@ -1,6 +1,6 @@
 // A franchise's own color, read from its artwork once the picture is here. No color is chosen by hand: a team whose artwork has none, or has no artwork, keeps the
 // plain rule. It is only ever a rule or an edge beside the team's name and mark, never text and never the one thing that tells two teams apart.
-const SIZE = 32, BINS = 24, known = new Map(), sheet = new CSSStyleSheet(), classes = new Map(); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];   // picture address -> color or null
+const SIZE = 32, BINS = 24, known = new Map(), classes = new Map(); let sheet = null;   // picture address -> color or null
 function strongest(img) {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = SIZE; const at = canvas.getContext('2d', { willReadFrequently: true }); at.drawImage(img, 0, 0, SIZE, SIZE);
   const { data } = at.getImageData(0, 0, SIZE, SIZE), bins = Array.from({ length: BINS }, () => [0, 0, 0, 0]); let seen = 0;
@@ -12,7 +12,7 @@ function strongest(img) {
   const best = bins.reduce((a, b) => (b[0] > a[0] ? b : a)); return best[0] < seen * 0.04 ? null : `rgb(${best.slice(1).map((v) => Math.round(v / best[0])).join(' ')})`;
 }
 /** One rule per color, in a sheet of the page's own: the site's security policy allows no inline style. */
-const classFor = (color) => { if (!classes.has(color)) { classes.set(color, `is-team-${classes.size + 1}`); sheet.replaceSync([...classes].map(([c, name]) => `.${name}{--team:${c}}`).join('')); } return classes.get(color); };
+const classFor = (color) => { if (!classes.has(color)) { classes.set(color, `is-team-${classes.size + 1}`); if (!sheet) { sheet = new CSSStyleSheet(); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; } sheet.replaceSync([...classes].map(([c, name]) => `.${name}{--team:${c}}`).join('')); } return classes.get(color); };
 /** Puts the color on `node` as --team, from the franchise mark inside it. */
 export function withTeamColor(node) {
   const img = node.querySelector('.u-ident.is-art img'); if (!img) return node;

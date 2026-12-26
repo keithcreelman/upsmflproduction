@@ -2,6 +2,7 @@
 .lr-room { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ups-space-3); }
 .lr-room p { margin:0; }
 .lr-top { margin-block-end:var(--ups-space-3); }
+.lr-coming :is(.sortbtn,[data-fk^="lr-to:"]) { min-height:var(--ups-space-8); }
 .lr-replay { display:grid; gap:var(--ups-space-3); padding:var(--ups-space-3) var(--ups-space-4); background:var(--ups-color-surface-raised); border:var(--ups-border-width-emphasis) dashed var(--ups-color-border-strong); }
 .lr-replay-head { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-3); }
 .lr-replay-head strong { font-family:var(--ups-font-display); font-size:var(--ups-display-franchise-line); line-height:var(--ups-lh-tight); }
