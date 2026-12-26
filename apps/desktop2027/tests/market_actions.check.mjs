@@ -13,7 +13,8 @@ import { extensionOf } from '../src/data/trade_core.js';
 import { officeTeam } from '../src/data/cap_team.js';
 import { calledOff } from '../src/components/market/trade_offers.js';
 import { ANSWERED } from './lib/desktop_answers.mjs';
-Date.now = () => NOW;   // the shared phone code reads the clock itself, and the made-up league's next waiver run is a fixed day
+/** The shared phone code reads the clock itself, and the made-up league's next waiver run is a fixed day. For one test only: the offline tests share a process. */
+const onItsDay = (t) => t.mock.method(Date, 'now', () => NOW);
 const body = (name) => structuredClone(ANSWERED[name].body);
 
 const THIRD = '0005', DAY = 86400, at = (days) => Math.floor(NOW / 1000 - days * DAY);
@@ -95,7 +96,8 @@ test('trade block: a player’s note saved into MFL’s one text is shown once, 
   assert.deepEqual([said('A safety · Green, Mike: hot now').lookingFor, said('A safety · Green, Mike: hot now').notes], ['A safety', { 5: 'hot now' }]); assert.equal(said('Rodgers, Aaron: old one').lookingFor, '', 'a note on someone who came off the list');
   assert.equal(said('A · B').lookingFor, 'A · B'); assert.equal(said('X: other team').lookingFor, 'X: other team'); assert.equal(said('A safety · Green, Mike: hot now', null).lookingFor, 'A safety · Green, Mike: hot now', 'without the notes it can’t be told apart, so MFL’s words stay');
 });
-test('a player whose call-ups two records count differently: no review gives his cut price, the league’s included, and everyone else is as before', async () => {
+test('a player whose call-ups two records count differently: no review gives his cut price, the league’s included, and everyone else is as before', async (t) => {
+  onItsDay(t);
   const why = 'The league and MFL’s weekly pages count his 2026 call-ups differently.', apart = (priced) => ({ countsApart: () => (fid) => (fid === ME ? [{ id: '501', why, priced }] : []) }), start = (L) => { L.window = 'fcfs'; L.teams[ME].find((p) => p.id === '504').status = 'TAXI_SQUAD'; };
   const drop = (o, playerId) => o.actions.prepare('roster_move', { playerId, move: 'drop', estimate: null });
   const o = await open(start, apart(false)), p = await drop(o, '501'); assert.equal(p.ok, false); assert.match(p.why, /count his call-ups differently, and the price depends on it/); assert.doesNotMatch(JSON.stringify(p), /No cap charge|1,500/);
@@ -104,7 +106,8 @@ test('a player whose call-ups two records count differently: no review gives his
   for (const x of [apart(true), { countsApart: () => () => [] }, { countsApart: () => null }, {}]) { const r = await drop(await open(start, x), '501'); assert.equal(r.ok, true, r.why); assert.match(r.lines.join(), /cap charge/i); }
 });
 // league_context_v1.md §A4: groups that could together go past the cap are a warning, and MFL decides at the run. A bid that can't fit alone is refused.
-test('bids: groups that could go over together are warned about and can be reviewed; one that can’t fit alone is refused; an empty group is a cancel', async () => {
+test('bids: groups that could go over together are warned about and can be reviewed; one that can’t fit alone is refused; an empty group is a cancel', async (t) => {
+  onItsDay(t);
   const bid = (add, amount, drop = '') => ({ add, amount, drop }), start = (picks) => (L) => { L.window = 'bbid'; L.bids = picks ? [{ round: 1, picks }] : []; }, held = [{ add_pid: '9001', bid_dollars: 100000, drop_pid: '502' }], group = (g, bids, first = held) => open(start(first)).then((o) => o.actions.prepare('waiver_bids', { group: g, bids }));
   const p = await group(2, [bid('9002', 100000, '503')]); assert.equal(p.ok, true, p.why); assert.equal(p.title, 'Bids for group 2'); assert.match(p.lines[0], /^1\. .*\$100,000, dropping /); assert.match(p.lines[1], /^Together your bids can come to \$[\d,]+ more than your cap room\. MFL decides at the run: a bid that doesn’t fit isn’t awarded\.$/); assert.equal(p.lines.length, 2);
   const alone = await group(2, [bid('9002', 200000, '503')]); assert.equal(alone.ok, false); assert.match(alone.why, /more than your cap room/); assert.equal((await group(1, [bid('9002', 200000, '503')], null)).ok, false);
