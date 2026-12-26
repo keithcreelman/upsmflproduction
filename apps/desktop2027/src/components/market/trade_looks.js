@@ -24,11 +24,11 @@ const goingIn = (draft, index) => legs(draft).flatMap((l) => l.players.map((id) 
 export function ages(ids) {
   const wait = []; let answer = null, asked = false;
   const age = (id) => (answer ? bioOf(answer[id], nowOr(Date.now()))?.age ?? null : null);
-  return (id, words, first = '') => {
-    const node = h('span', { class: 'mk-age' }, answer ? words(age(id)) : first); wait.push([id, words, node]);
-    if (!asked && ids.length) { asked = true; liveRead('playerBios', { ids: [...new Set(ids)].sort().join(',') }).then((r) => { answer = r?.data?.players ?? {}; for (const [i, w, n] of wait) n.replaceChildren(w(age(i)) ?? ''); }); }
-    return node;
-  };
+  const ask = () => { if (!asked && ids.length) { asked = true; liveRead('playerBios', { ids: [...new Set(ids)].sort().join(',') }).then((r) => { answer = r?.data?.players ?? {}; for (const [i, w, n] of wait) (n ? n.replaceChildren(w(age(i)) ?? '') : w(bioOf(answer[i], nowOr(Date.now())))); }); } };
+  const said = (id, words, first = '') => { const node = h('span', { class: 'mk-age' }, answer ? words(age(id)) : first); wait.push([id, words, node]); ask(); return node; };
+  /** Runs once with the player's own details, for his photo and number. */
+  said.bio = (id, use) => { if (answer) use(bioOf(answer[id], nowOr(Date.now()))); else { wait.push([id, use, null]); ask(); } };
+  return said;
 }
 
 // ---------- the four, side by side ----------
@@ -38,8 +38,8 @@ function Competitive({ index, draft, names }) {
   const lines = moving.map(({ id, p }) => [names(id), !p?.games ? none('No score this season') : [`${p.ppg.toFixed(1)} PPG · ${p.games} ${p.games === 1 ? 'game' : 'games'}${p.pointsRank ? ` · ${p.pos}${p.pointsRank.rank}` : ''}`, p.lastFour === null ? null : Dim(`Last ${p.lastFourGames} games ${p.lastFour.toFixed(1)}`)]]);
   const one = (t) => { const { before, after } = e.teams[t], short = e.spots - after.filled; return h('div', null, `${nameOf(t)} `, h('span', { class: 'num' }, `${before.points.toFixed(1)} → ${after.points.toFixed(1)}`), h('span', { class: 'muted num' }, ` (${signed(after.points - before.points)})`), short > 0 ? Dim(`${short} of ${e.spots} spots with nobody who has scored`) : null, after.unscored ? Dim(`${after.unscored} with no score, not counted`) : null); };
   const groups = [...new Set(moving.map((x) => x.p?.pos).filter(Boolean))], deep = (t) => groups.map((pos) => { const had = index.players.filter((p) => p.franchiseId === t && p.rosterStatus === 'ROSTER' && p.pos === pos).length, out = moving.filter((x) => x.from === t && x.p?.pos === pos && x.p.rosterStatus === 'ROSTER').length, back = moving.filter((x) => x.to === t && x.p?.pos === pos).length; return `${pos} ${had} → ${had - out + back}`; }).join(' · ');
-  return [`History: ${weeks}, not a forecast`, Facts([...lines, [e.ok ? `Best legal lineup, ${e.spots} slots, without and with this trade` : 'Best legal lineup', e.ok ? draft.teams.map(one) : none(e.why)], groups.length ? ['Active players at these positions', draft.teams.map((t) => h('div', null, `${nameOf(t)} `, h('span', { class: 'num' }, deep(t))))] : null]),
-    h('p', { class: 'mk-dim' }, 'Lineups never change automatically.')];
+  return [`History: ${weeks}, not a forecast`, Facts([...lines, [e.ok ? `Best legal lineup, ${e.spots} slots, without and with this trade, on those averages` : 'Best legal lineup', e.ok ? draft.teams.map(one) : none(e.why)], groups.length ? ['Active players at these positions', draft.teams.map((t) => h('div', null, `${nameOf(t)} `, h('span', { class: 'num' }, deep(t))))] : null]),
+    h('p', { class: 'mk-dim' }, `This compares past scoring. There is no projection of how either team will play, in ${index.season} or later. Lineups never change automatically.`)];
 }
 /** Next season's drop penalties for one team. What the league has worked out is said for the signed-in owner's own team; for anyone else, only that it isn't here. */
 function Penalties(snapshot, t, words) {

@@ -84,10 +84,10 @@ const width = () => (!besideRoom() ? 0 : open() ? Math.round(clamp(store.get(WID
 const setOpen = (on) => { if (docked() && innerWidth < BOTH_FROM) forNow = on; else store.set(SHOWN, on); };
 
 /** Keeps the plan beside `page`. get(): the desk as it is now. shown: false on the pages that are the plan. -> { draw() } */
-export function PlanPanel(page, get, { shown }) {
+export function PlanPanel(page, get, { shown, bar = false }) {
   const host = h('div', { class: 'fo-side' }); let state = '';
   const top = () => Math.round(Math.max(0, ...['#ups-header', '#ups-ribbon'].map((id) => $(id)).filter(Boolean).map((n) => n.getBoundingClientRect().bottom)));
-  const hidden = () => !shown || notMine(get());   // no plan beside another owner's team, or when nobody is signed in
+  const hidden = () => !(shown || (bar && !besideRoom())) || notMine(get());   // bar: My plan itself, where the summary scrolls away and only the line along the bottom stays. No plan beside another owner's team, or when nobody is signed in
   const place = () => put(hidden() ? 0 : width(), top());
   const flip = (on) => { setOpen(on); draw(); $(on ? '[data-fk="fo-hide"]' : '.fo-strip button', host)?.focus({ preventScroll: true }); };
   const size = (to) => { store.set(WIDTH, Math.round(clamp(to, LEAST, Math.min(MOST, innerWidth * SHARE)))); place(); $('.fo-grip', host)?.setAttribute('aria-valuenow', String(width())); };
@@ -109,7 +109,7 @@ export function PlanPanel(page, get, { shown }) {
   function openSheet(opener) { sheetOpen = h('div', { class: 'fo-sheet' }); fillSheet(); openDialog({ title: 'My plan', returnFocus: opener, body: sheetOpen, actions: [{ label: 'Close' }], onClose: () => { sheetOpen = null; } }); }
   // the panel's shape follows the window and Quick look; its place follows the header as the page scrolls
   let was = docked();
-  const shape = () => { if (!page.isConnected) return stop(); if (docked() !== was) { was = docked(); forNow = null; } const now = !besideRoom() ? 'bar' : open() ? 'open' : 'strip'; if (!hidden() && now !== state) draw(); else place(); };
+  const shape = () => { if (!page.isConnected) return stop(); if (docked() !== was) { was = docked(); forNow = null; } const now = !besideRoom() ? 'bar' : open() ? 'open' : 'strip'; if (hidden() ? state !== '' : now !== state) draw(); else place(); };
   const watch = new MutationObserver(shape), app = $('#ups-app');
   const stop = () => { watch.disconnect(); removeEventListener('resize', shape); removeEventListener('scroll', scrolled); };
   const scrolled = () => (page.isConnected ? place() : stop());

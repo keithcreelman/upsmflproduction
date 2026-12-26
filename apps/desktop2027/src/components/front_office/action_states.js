@@ -10,7 +10,7 @@ import { kindOpen } from '../../data/cap_season.js';
 import { openingNote } from '../../data/cap_team.js';
 import { KIND, NameLink, H, Choice, Tag, button, select, small, table, usd, at, leftWords, opensAt, LIM, howMany } from './desk.js';
 
-const STATES = { open: ['Open', 'Open now'], soon: ['Opens soon', 'Opening soon'], closed: ['Closed', 'Closed in the last four weeks'], off: ['Off-season', 'Off-season'], next: ['Next season', 'Next season'] };
+const STATES = { open: ['Open', 'Needs you now'], soon: ['Opens soon', 'Opening soon'], closed: ['Closed', 'Closed in the last four weeks'], off: ['Off-season', 'Off-season'], next: ['Next season', 'Next season'] };
 const KINDS = [['', 'Every kind'], ['extend', 'Extensions'], ['mym', 'Mid-year deals'], ['tag', 'Tags'], ['rs', 'Restructures'], ['opt', 'Rookie options']], FOUR_WEEKS = 28 * 864e5, SOME = 12, NO_DATE = 9e15;
 const dayEnd = (d) => (d ? Date.parse(`${d}T23:59:59-04:00`) : null);   // these dates all fall in daylight time
 
@@ -28,16 +28,34 @@ const When = (d, a) => { const say = a.day ? day(a.day) : a.to ? at(a.to) : null
   : a.st === 'off' ? ['When the commissioner turns it on', small(say ? `closes ${say}` : 'closes at the contract deadline, date not set')] : a.k === 'opt' ? `By the ${a.r.end} contract deadline` : [`By the ${d.next} contract deadline`, small(d.D.cal.contractDeadline ? day(d.D.cal.contractDeadline) : 'date not set')]; };
 const Price = (d, a) => { const x = d.terms(a.r.id), part = (v, t) => h('span', { class: 'gd-block' }, v == null ? 'Not known' : usd(v), ' ', small(t)); return a.k === 'mym' ? part(x.y[0], 'a year, two or three years') : a.k === 'extend' || a.k === 'ext' ? (x.e1 == null && x.e2 == null ? 'Not known' : [part(x.e1, 'one year'), part(x.e2, 'a year for two')])
   : a.k === 'tag' ? [x.tg.p == null ? 'Not known' : `Estimate ${x.tg.al ? 'at least ' : ''}${usd(x.tg.p)}`, small(x.tg.w)] : a.k === 'opt' ? part(x.op, `in ${a.r.end + 1}`) : [x.y.slice(1).map((v, i) => `${moneyCompact(v)} in ${d.next + i}`).join(', '), small(' now')]; };
-function Plan(d, a) {
+function Plan(d, a, priced = false) {
   const { id } = a.r, x = d.terms(id), tagLeft = x.tg && (!d.D.cal.tagDeadline || d.now < dayEnd(d.D.cal.tagDeadline));
   if (a.st === 'closed') return a.k === 'mym' && tagLeft ? small('A tag is still possible.') : a.k === 'extend' && tagLeft ? small('A tag is the way left to keep the player.') : null;
   if (a.r.franchiseId !== d.me) return null;
-  const go = (label, move) => { const on = d.holds(move); return button(on ? `${label}, in plan` : label, () => d.toggle(move), { pressed: on, variant: 'sm', fk: `fo-act-${id}-${move.k}-${move.years ?? ''}`, name: `${on ? 'Take out of your plan' : 'Plan'}: ${a.what}, ${label}, ${a.r.name}` }); };
+  // with its price on it where the row is a decision to make; in a table the price has a column of its own
+  const cost = (m) => (!priced ? '' : m.k === 'mym' ? `${usd(x.y[0])} a year` : m.k === 'ext' ? (x[`e${m.years}`] == null ? 'price not known' : `${usd(x[`e${m.years}`])}${m.years > 1 ? ' a year' : ''}`) : m.k === 'tag' ? (x.tg.p == null ? 'price not known' : `${x.tg.al ? 'at least' : 'about'} ${usd(x.tg.p)}`) : usd(x.op));
+  const go = (label, move) => { const on = d.holds(move), pay = cost(move), full = `${label}${on ? ', in plan' : ''}${pay ? ` ${pay}` : ''}`; return button(pay ? [`${label}${on ? ', in plan' : ''} `, h('small', null, pay)] : full, () => d.toggle(move), { pressed: on, variant: 'sm', fk: `fo-act-${id}-${move.k}-${move.years ?? ''}`, name: `${on ? 'Take out of your plan' : 'Plan'}: ${a.what}, ${full}, ${a.r.name}` }); };
   return a.k === 'mym' ? [go('2 years', { id, k: 'mym', years: 2 }), go('3 years', { id, k: 'mym', years: 3 })] : a.k === 'extend' || a.k === 'ext' ? [go('1 year', { id, k: 'ext', years: 1 }), go('2 years', { id, k: 'ext', years: 2 })] : a.k === 'tag' ? go('Tag', { id, k: 'tag' }) : a.k === 'opt' ? go('Option', { id, k: 'opt' })
     : button('Set years…', (e) => { d.view.edit = { id, kind: 'rs' }; openPlayerProfile(id, e.currentTarget, { tab: 'Contract' }); }, { variant: 'sm', name: `Set years… ${a.r.name}` });
 }
 const order = (st) => (a, b) => (st === 'closed' ? b.to - a.to : (a.k === 'tag') - (b.k === 'tag') || (a.k === 'rs') - (b.k === 'rs') || (st === 'soon' ? a.from - b.from : (a.to ?? NO_DATE) - (b.to ?? NO_DATE)) || (b.r.ppg ?? -1) - (a.r.ppg ?? -1));
 
+/** What happens to the contract if its owner lets the day pass. */
+function Nothing(d, a) {
+  const { season } = d.team, x = d.terms(a.r.id), then = x.y.length > 1; if (a.k === 'rs') return 'Nothing changes. The years stay as they are.';
+  if (a.k === 'opt') return `The contract ends after ${a.r.end}, and the option is gone.`; if (then) return `Nothing changes now. The contract runs through ${season + x.y.length - 1}.`;
+  const after = a.k === 'mym' ? actionsOf(d, a.r).find((z) => z.k === 'extend' && z.st !== 'closed') : null; if (after) return `The contract still ends after ${season}. ${after.st === 'soon' ? `An extension opens ${at(after.from)}` : 'An extension is open'}${after.to ? ` and closes ${at(after.to)}` : ''}.`;
+  const tag = a.k !== 'tag' && x.tg && (!d.D.cal.tagDeadline || d.now < dayEnd(d.D.cal.tagDeadline)); return `The contract ends after ${season}. ${tag ? 'A tag would be the only way left to keep the player.' : 'The player goes to auction.'}`;
+}
+/** Your own decisions, the nearest deadline first: who, what each choice costs, and what happens if you do nothing. */
+function Decisions(d, list, st, open) {
+  const days = new Map(); for (const a of list) { const key = (st === 'soon' ? a.from : a.to) ?? null; days.set(key, [...(days.get(key) ?? []), a]); }
+  return [...days].map(([key, some]) => { const told = some.map((a) => Nothing(d, a)), same = told.every((t) => t === told[0]), idle = (t) => h('p', { class: 'fo-idle' }, h('b', null, 'If you do nothing: '), t); return h('div', { class: `fo-by${key && key - d.now < 3 * 864e5 ? ' is-close' : ''}` }, h('h4', null, key ? [st === 'soon' ? 'Opens ' : 'By ', some[0].day && st !== 'soon' ? day(some[0].day) : at(key), ' ', small(st === 'soon' ? `in ${leftWords(key, d.now).replace(/ left$/, '')}` : leftWords(key, d.now))] : 'By the contract deadline, date not set'), same ? idle(told[0]) : null,
+    h('ul', { class: 'fo-decs' }, some.map((a, i) => { const held = d.movesOf(a.r.id).some((m) => m.k === a.k || (a.k === 'extend' && m.k === 'ext')); return h('li', { class: 'fo-todo' },
+      h('div', null, NameLink(d, a.r.id), ' ', small([a.r.pos, a.r.player?.team, a.r.ppg == null ? null : `${a.r.ppg.toFixed(1)} PPG`].filter(Boolean).join(' · ')), h('span', { class: 'gd-block' }, h('b', null, a.what), held ? [' ', Tag('In your plan', 'is-plan')] : null, st === 'soon' && a.to ? small(` closes ${at(a.to)}`) : null)),
+      h('div', { class: 'fo-row' }, Plan(d, a, true)), same ? null : idle(told[i]),
+      h('div', { class: 'fo-row' }, st === 'open' ? button('Review', () => open('player', a.r.id), { variant: 'sm', name: `Review: ${a.what}, ${a.r.name}` }) : null, h('button', { type: 'button', class: 'fo-nm', 'aria-label': `Contract history: ${a.r.name}`, on: { click: (e) => openPlayerProfile(a.r.id, e.currentTarget, { tab: 'History' }) } }, 'Contract history'))); }))); });
+}
 const unfolded = new Set();   // the groups opened, for this visit
 function Used(d) {
   const { season } = d.team, rows = SIM_FRANCHISES.map((f) => { const l = d.of(f.id).lim[0]; return { class: f.id === d.me ? 'is-mine' : null, cells: [f.name, howMany(d.D.used.mym?.[f.id] ?? null), [String(l.loaded), l.unknown ? small(` +${l.unknown} not known`) : null], String(l.three)] }; });
@@ -54,7 +72,7 @@ export function AllActions(d, { open }) {
     const some = league && !v.state && list.length > SOME;
     // what is open or about to open is in view; the rest is a press away unless it was asked for
     const fold = !v.state && (list.length || st === 'open') && !['open', 'soon', ...(d.D.opens?.at != null && d.now >= d.D.opens.at ? ['off'] : [])].includes(st), head = H(title, small(String(list.length)));
-    return h(fold ? 'details' : 'section', { class: `fo-state is-${st}`, ...(fold ? { open: unfolded.has(st) || null, on: { toggle: (e) => { unfolded[e.currentTarget.open ? 'add' : 'delete'](st); } } } : {}) }, fold ? h('summary', null, head) : head, note[st] && list.length ? h('p', { class: 'muted' }, note[st]) : null, list.length ? table(title, [['Player', 'l'], ['What', 'l'], ['When', 'l'], ['Price', 'l'], 'PPG', ['Plan', 'l']], (some ? list.slice(0, SOME) : list).map((a) => ({ class: league && a.r.franchiseId === d.me ? 'is-mine' : null, cells: [[NameLink(d, a.r.id), ' ', small([a.r.pos, a.r.player?.team, league ? d.teamOf(a.r.franchiseId) : null].filter(Boolean).join(' · '))], [h('b', null, a.what), ' ', Tag(word, `is-${st}`)], When(d, a), Price(d, a), a.r.ppg == null ? '–' : [a.r.ppg.toFixed(1), h('span', { class: 'fo-unit' }, ' PPG')],
+    return h(fold ? 'details' : 'section', { class: `fo-state is-${st}`, ...(fold ? { open: unfolded.has(st) || null, on: { toggle: (e) => { unfolded[e.currentTarget.open ? 'add' : 'delete'](st); } } } : {}) }, fold ? h('summary', null, head) : head, note[st] && list.length ? h('p', { class: 'muted' }, note[st]) : null, list.length && !league && (st === 'open' || st === 'soon') ? Decisions(d, list, st, open) : list.length ? table(title, [['Player', 'l'], ['What', 'l'], ['When', 'l'], ['Price', 'l'], 'PPG', ['Plan', 'l']], (some ? list.slice(0, SOME) : list).map((a) => ({ class: league && a.r.franchiseId === d.me ? 'is-mine' : null, cells: [[NameLink(d, a.r.id), ' ', small([a.r.pos, a.r.player?.team, league ? d.teamOf(a.r.franchiseId) : null].filter(Boolean).join(' · '))], [h('b', null, a.what), ' ', Tag(word, `is-${st}`)], When(d, a), Price(d, a), a.r.ppg == null ? '–' : [a.r.ppg.toFixed(1), h('span', { class: 'fo-unit' }, ' PPG')],
       h('div', { class: 'fo-row' }, Plan(d, a), st === 'open' && !league ? button('Review', () => open('player', a.r.id), { variant: 'sm', name: `Review: ${a.what}, ${a.r.name}` }) : null, h('button', { type: 'button', class: 'fo-nm', 'aria-label': `Contract history: ${a.r.name}`, on: { click: (e) => openPlayerProfile(a.r.id, e.currentTarget, { tab: 'History' }) } }, 'Contract history'))] })), { cls: 'fo-acts' }) : h('p', { class: 'muted' }, 'Nothing is open right now.'),
     some ? button(`See all ${list.length}`, () => set({ state: st })) : null);
   };

@@ -43,7 +43,7 @@ import { LEAGUE as LOCAL_STANDINGS, setLeague } from './data/league_now.js';
 import { createRefresh } from './live/refresh.js';
 import { SiteSearch, placeSearch } from './components/header/site_search.js';
 import { CalendarPanel } from './components/header/calendar_panel.js';
-import { measured, roomUnder } from './components/header/measured.js';
+import { measured, roomUnder, followWindow } from './components/header/measured.js';
 import { AccountMenu } from './components/header/account_menu.js';
 import { openWelcome, welcomeDue } from './components/home/welcome.js';
 import { PhoneMenu } from './components/header/phone_menu.js';
@@ -347,7 +347,7 @@ async function start() {
     if (b) state.build = { id: String(b.buildId || 'dev'), short: String(b.buildId || 'dev'), dateLabel: String(b.builtDate || '').slice(0, 10) || 'dev build', commit: b.commit || null, builtAt: b.builtAt || null, digest: b.digest || null };
   }
   loadIdentityManifest();
-  installFolding(els.bar); installSectionMenus({ host: els.header, pop, show: openSection });
+  followWindow(els.bar, () => els.bottom.offsetHeight); installFolding(els.bar); installSectionMenus({ host: els.header, pop, show: openSection });
   document.addEventListener('keydown', (e) => {
     if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !document.querySelector('.udlg-layer')) { e.preventDefault(); openSearch(openers().search); }
   });

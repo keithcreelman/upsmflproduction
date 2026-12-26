@@ -42,7 +42,7 @@ export function CapHead(d, { slim = false } = {}) {
   const figure = (value, year) => h('span', { class: 'fo-fig' }, h('b', null, Amount(value)), h('small', null, String(year), h('span', { class: 'is-long' }, ' room')));
   const toggle = button([open ? 'Less' : 'More', h('span', { class: 'sr-only' }, ' about your cap and limits')], () => { store.set(OPEN, !open); d.draw(); }, { fk: 'fo-more', expanded: open, controls: 'fo-cap' });
   const bar = h('div', { class: 'fo-bar' }, h('h1', { id: 'ups-h1', tabindex: '-1' }, d.teamOf(d.me)), Counted(figure(team.cap.room === null ? [null, null] : x.room[0], team.season), 'fo-count-link'), figure(x.room[1], d.next),
-    n ? Go(`${book.plan.n}, ${countWords(n)}`, planHref('plan'), 'fo-nm fo-bar-plan') : null, warn ? h('a', { class: 'fo-alert', href: planHref('plan'), 'aria-label': warn }, h('i', { 'aria-hidden': 'true' }, '!'), h('span', null, warn)) : null,
+    n ? Go(`${book.plan.n}, ${countWords(n)}`, planHref('plan'), 'fo-nm fo-bar-plan') : null, warn ? h('a', { class: `fo-alert${warn.startsWith('Plan: ') && d.statusOf(book.plan)?.key === 'unknown' ? ' is-soft' : ''}`, href: planHref('plan'), 'aria-label': warn }, h('i', { 'aria-hidden': 'true' }, '!'), h('span', null, warn)) : null,
     h('span', { class: 'fo-gap' }), next.length ? Go(`Next: ${KIND[next[0].kind].toLowerCase()} closes ${brief(next[0].closes, d.now)}`, sectionHref(AREA, 'Contract Actions'), 'fo-nm fo-bar-next') : null, slim ? null : toggle);
   if (!open) return [bar];
   const bad = limits.filter((l) => l[2] === 'bad'), full = limits.filter((l) => l[2] === 'full' && l[3]), cap = team.cap;

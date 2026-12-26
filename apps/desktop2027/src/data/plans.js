@@ -5,7 +5,9 @@
 //   move:     { k:'cut', id, at? } · { k:'ext', id, years, first? } · { k:'tag', id } · { k:'mym', id, years } · { k:'opt', id } · { k:'rs', id, to } · { k:'up', id }
 //             since: when it went into the plan, in milliseconds, so a step that has really happened can be told from an earlier one (plan_done.js)
 //             { k:'trade', tid, fid, out, in, po, pi, cs, cg }
-//   plan:     { id, n, moves, pk: { pick: { slot?, taxi? } }, buys: [{ id, pos, amt, years }], cap: { season: dollars } }
+//   plan:     { id, n, moves, pk: { pick: { slot?, taxi? } }, buys: [{ id, pos, amt, years, who? }], cap: { season: dollars }, go: [player id] }
+//             buys: money set aside for the auction. With who, one named player counted as won at that price; still only a guess.
+//             go: players whose contract is ending that the owner has decided to let go. It says what they mean to do and changes no figure.
 //   scenario: { id, n, from, at, snap, txt, pk }   a copy of everything a plan rested on and came to on the day it was saved. It is never worked out again.
 import { placeFor, onWhose } from '../core/whose.js';
 
@@ -27,6 +29,7 @@ function lostFrom(p, n) {
   if (moves.length > MOST_MOVES) put(`${counted(moves.length - MOST_MOVES, 'move')} ${were(moves.length - MOST_MOVES)} left out. The most in one plan is ${MOST_MOVES}.`);
   if (rows.length > buys.length) put(notKept(rows.length - buys.length, 'planned auction buy'));
   if (buys.length > MOST_BUYS) put(`${counted(buys.length - MOST_BUYS, 'planned auction buy')} ${were(buys.length - MOST_BUYS)} left out. The most in one plan is ${MOST_BUYS}.`);
+  if (p.go !== undefined && (!Array.isArray(p.go) || goOf(p).length < p.go.length)) put('some of the players you had decided to let go couldn’t be read.');
   for (const b of buys.slice(0, MOST_BUYS)) if (!goodYears(b.years)) put(`a planned auction buy of $${b.amt.toLocaleString('en-US')} had no length that can be used, so it now counts as one year.`);
   for (const [v, good, one, what] of [[p.pk, goodPick, 'draft pick choice', 'its draft pick choices'], [p.cap, goodCap, 'cap limit', 'its cap limits']]) {
     if (v !== undefined && !isObject(v)) { put(`${what} couldn’t be read.`); continue; }
@@ -35,11 +38,12 @@ function lostFrom(p, n) {
   return out;
 }
 export const goodYears = (y) => [1, 2, 3].includes(y), goodRow = (b) => isObject(b) && whole(b.amt), goodPick = ([k, v]) => isPick(k) && isObject(v), goodCap = ([y, v]) => /^\d{4}$/.test(y) && whole(v);
+const goOf = (p) => (Array.isArray(p.go) ? [...new Set(p.go.filter(isId))].slice(0, MOST_MOVES) : []);
 const planFrom = (p, fallback) => ({ id: text(p.id, 20) || newId(), n: text(p.n, 40) || fallback, moves: (Array.isArray(p.moves) ? p.moves : []).filter(goodMove).slice(0, MOST_MOVES),
-  pk: isObject(p.pk) ? Object.fromEntries(Object.entries(p.pk).filter(goodPick)) : {}, buys: (Array.isArray(p.buys) ? p.buys : []).filter(goodRow).slice(0, MOST_BUYS).map((b) => ({ id: text(b.id, 20) || newId(), pos: text(b.pos, 2), amt: b.amt, years: goodYears(b.years) ? b.years : 1 })),
-  cap: isObject(p.cap) ? Object.fromEntries(Object.entries(p.cap).filter(goodCap)) : {} });
+  pk: isObject(p.pk) ? Object.fromEntries(Object.entries(p.pk).filter(goodPick)) : {}, buys: (Array.isArray(p.buys) ? p.buys : []).filter(goodRow).slice(0, MOST_BUYS).map((b) => ({ id: text(b.id, 20) || newId(), pos: text(b.pos, 2), amt: b.amt, years: goodYears(b.years) ? b.years : 1, ...(isId(b.who) ? { who: b.who } : {}) })),
+  cap: isObject(p.cap) ? Object.fromEntries(Object.entries(p.cap).filter(goodCap)) : {}, go: goOf(p) });
 /** A plan nobody has put anything in or named. */
-export const untouched = (p) => p.n === 'My plan' && !p.moves.length && !p.buys.length && !Object.keys(p.pk).length && !Object.keys(p.cap).length;
+export const untouched = (p) => p.n === 'My plan' && !p.moves.length && !p.buys.length && !Object.keys(p.pk).length && !Object.keys(p.cap).length && !p.go?.length;
 export const blankPlan = (n = 'My plan') => planFrom({}, n);
 const START = () => { const first = blankPlan(); return { v: 1, cur: first.id, list: [first], saved: [], checks: [] }; };
 
@@ -148,7 +152,10 @@ export function planBook(browser, franchiseId, season) {
     check(of, result) { const id = newId(); book.edit((d) => { d.checks.unshift({ id, of, ...copy(result) }); }); return id; },
     forget(id) { book.edit((d) => { d.saved = d.saved.filter((s) => s.id !== id); d.checks = d.checks.filter((c) => c.of !== id); }); },
     // ---------- moves ----------
-    setMoves(moves) { book.edit((_, p) => { p.moves = moves; }); },
+    /** A move that keeps a player takes back an earlier “let go”, in the same step to undo. */
+    setMoves(moves) { book.edit((_, p) => { p.moves = moves; p.go = p.go.filter((id) => !moves.some((m) => m.id === id && !['trade', 'cut'].includes(m.k))); }); },
+    /** Marks a player whose contract is ending as let go, and takes out whatever kept them; or takes the mark back. */
+    letGo(id, on) { book.edit((_, p) => { if (on) p.moves = p.moves.filter((m) => m.k === 'trade' || m.id !== id); p.go = on ? [...new Set([...p.go, id])] : p.go.filter((x) => x !== id); }); },
   };
   store.watch?.(key, (cleared) => { if (bringIn(cleared)) tell(); });
   shelf.set(key, book); return book;

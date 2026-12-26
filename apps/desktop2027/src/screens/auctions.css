@@ -408,7 +408,12 @@ table.dt.tx-table { width:100%; }
 .ar-tiles dd.ar-tn { font-family:var(--ups-font-body); font-weight:var(--ups-weight-regular); line-height:var(--ups-lh-body); color:var(--ups-color-text-secondary); font-size:var(--ups-size-small); } .ar-prep .ar-stand { gap:var(--ups-space-3); }
 .ar-prep .ar-work { gap:var(--ups-space-7); align-items:start; } .ar-prep .ar-work > section + section { padding-block-start:0; border-top:0; } .ar-sum { margin:0; font-size:var(--ups-size-small); }
 @media (width >= 1000px) { .ar-prep .ar-work { grid-template-columns:minmax(0,56fr) minmax(0,44fr); } }
-@media (width < 1000px) { .ar-prep .ar-work > section + section { order:-1; } }
 .ar-prep .ar-folds { gap:var(--ups-space-3); } .ar-folds > .ar-fold { padding-block-start:0; } .ar-fold > summary { font-size:var(--ups-size-body); } .ar-fold > summary small { font-weight:var(--ups-weight-regular); } .ar-fold > section { padding-block:var(--ups-space-4); }
 .ar-links { display:flex; flex-wrap:wrap; gap:var(--ups-space-3) var(--ups-space-6); margin:0; } .ar-links .ulink { min-height:var(--ups-space-10); align-content:center; }
 @media (width < 600px) { .ar-work .lr-coming td[data-column=team] .identity-tile,.ar-work .lr-coming td[data-column=team] img { display:none; } .ar-work .lr-coming :is(th,td) { padding-inline:var(--ups-space-2); } }
+
+/* Build your auction: the plan's own spending on the left, private targets on the right, who may be available below */
+.ap-build { container:office / inline-size; font-variant-numeric:tabular-nums; } .ap-build small { font-size:var(--ups-size-small); color:var(--ups-color-text-tertiary); } .ap-build p { margin:0; } .ap-build .fo-planbar { padding-block:0; } .ap-build .ubtn { min-height:var(--ups-density-control-height); }
+.ar-prep .ar-work { grid-template-columns:minmax(0,1fr); } @media (width >= 1000px) { .ar-prep .ar-work { grid-template-columns:minmax(0,56fr) minmax(0,44fr); } }
+.ar-side2 { display:grid; gap:var(--ups-space-7); min-width:0; align-content:start; } .ap-ways:empty { display:none; } @media (width < 820px) { .ap-build .ubtn,.ap-build .field,.ap-if { min-height:var(--ups-space-11); } }
+.ap-if[aria-pressed="true"] { border-color:var(--ups-color-accent-interactive); background:var(--ups-color-surface-selected); } .ap-if { white-space:nowrap; }

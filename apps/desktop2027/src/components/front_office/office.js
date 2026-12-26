@@ -42,7 +42,7 @@ export function FrontOffice(snapshot, franchise) {
   const page = Page(head, SectionTabs({ area: AREA, label: 'Front Office sections', sections: SECTIONS, active }), jump, h('section', { class: 'fo-panel', 'aria-label': active }, body),
     h('p', { class: 'muted fo-stamp' }, `MFL rosters and contracts, ${snapshotDateLabel(snapshot.contracts.snapshotDate)}.`));
   page.classList.add('fo-page', 'fo-real'); page.dataset.section = sectionSlug(active);
-  const panel = PlanPanel(page, () => d, { shown: !(planning && IS_PLAN.includes(at)) }); page.append(panel.host);
+  const panel = PlanPanel(page, () => d, { shown: !(planning && IS_PLAN.includes(at)), bar: at === 'plan' }); page.append(panel.host);
   drawHead(); drawBody(); panel.draw(); follow();
 
   const keys = (e) => { if (!page.isConnected) return stop(); if (!(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== 'z' || typing(e.target)) return; if (!(e.shiftKey ? d.book.canRedo : d.book.canUndo)) return; e.preventDefault(); (e.shiftKey ? d.redo : d.undo)(); };

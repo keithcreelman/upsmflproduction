@@ -42,7 +42,7 @@ export function MarketTrades(snapshot, me) {
     views.set(view); aside.replaceChildren(); const x = { snapshot, index, me, words, aside };
     host.replaceChildren(...(view === 'offers' ? Offers({ ...x, onCounter, onRemake }) : view === 'block' ? Block({ ...x, wanted: fresh ? asked.playerId : null }) : view === 'history' ? History(x)
       : Builder({ ...x, others, draft, shared, leave, gone: shared ? lost : gone, set, reset: () => set(blank(me, draft.teams[1]), '#trade-partner'), onDone })));
-    if (focus) host.querySelector(focus)?.focus();
+    if (focus) { const at = host.querySelector(focus); (at?.offsetParent === null ? host.querySelector('.mk-stages [aria-pressed="true"]') : at)?.focus(); }
   }
   function onCounter(offer) {
     park(me, snapshot, draft);

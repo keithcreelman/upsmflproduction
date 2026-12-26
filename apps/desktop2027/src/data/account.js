@@ -59,7 +59,7 @@ export function createAccount({ client, store, who, seasons, now = Date.now, lat
     const out = new Map(), put = (u) => out.set(keyOf(u), { ...u, key: keyOf(u) });
     for (const season of seasons) if (kept(season, r)) {
       const b = book(season), unit = (kind, x, name, data, more) => ({ kind, for_season: season, id: x.id, ...(name === undefined ? {} : { name }), ...more, mark: markFor(x, name, data), data });
-      for (const p of b.plans) if (!untouched(p) || r.items[`plan:${season}:${p.id}`]) put(unit('plan', p, p.n, () => ({ moves: p.moves, pk: p.pk, buys: p.buys, cap: p.cap })));
+      for (const p of b.plans) if (!untouched(p) || r.items[`plan:${season}:${p.id}`]) put(unit('plan', p, p.n, () => ({ moves: p.moves, pk: p.pk, buys: p.buys, cap: p.cap, ...(p.go?.length ? { go: p.go } : {}) })));
       for (const s of b.saved) put(unit('scenario', s, s.n || 'Not named', () => ({ at: s.at, from: s.from, snap: s.snap, txt: s.txt, pk: s.pk })));
       for (const c of b.checks) put(unit('check', c, undefined, () => { const { id, of, ...rest } = c; void id; void of; return rest; }, { of: c.of }));
     }

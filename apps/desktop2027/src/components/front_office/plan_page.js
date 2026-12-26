@@ -3,11 +3,13 @@
 import { h, $ } from '../../lib/dom.js';
 import { sectionHref } from '../kit/kit.js';
 import { moneyExact, plural, POSITIONS } from '../../format/index.js';
-import { R1, goodBuy, add, neg } from '../../data/planner.js';
-import { newId } from '../../data/plans.js';
-import { AREA, planHref, H, NameLink, countWords, Go, Amount, words, known, lo, usd, howMany, button, select, small, say, table, typed, byPay, LIM, CAP, tagTotals } from './desk.js';
+import { R1, add, neg } from '../../data/planner.js';
+import { AREA, planHref, H, NameLink, countWords, Go, Amount, words, known, lo, usd, howMany, button, select, small, say, table, byPay, LIM, CAP, tagTotals, Tag, shortWords } from './desk.js';
 import { Checks, Notices, MoveList, PlanSelect, UndoRedo, keptWords, Privacy, planName } from './plan_panel.js';
-import { Seasons, StillToDo, Decisions, NextSteps, PlanTotal } from './plan_board.js';
+import { Seasons, Planned, Decisions, NextSteps } from './plan_board.js';
+import { rosterByIntent } from './intent.js';
+import { MoneyLine, whyAtMost } from './plan_money.js';
+import { AuctionPlan, Strategies } from './auction_plan.js';
 import { startTrade } from './trade_plan.js';
 import { SaveAs } from './scenarios.js';
 
@@ -36,15 +38,6 @@ export const PickRows = (d) => d.x.picks.map((p) => {
     ? select(`fo-slot-${p.key}`, `Where in round 1, ${from}`, [['', 'Spot not set'], ...(lost ? [[String(p.slot), `${spot(p.slot)}, not possible now`]] : []), ...spots.map((n) => [String(n), `If ${spot(n)}, ${usd(R1(n))}`])], p.slot ? String(p.slot) : '', (v) => set(v ? { slot: Number(v) } : {}))
     : select(`fo-taxi-${p.key}`, `Active or taxi, round ${p.r}, ${from}`, [['', 'Active or taxi'], ['n', 'Active roster'], ['y', 'Taxi squad']], p.taxi === false ? 'n' : p.taxi === true ? 'y' : '', (v) => set(v ? { taxi: v === 'y' } : {})), h('b', null, words(p.count)));
 });
-function Buys(d) {
-  const buys = d.book.plan.buys, set = (i, more) => d.change(() => d.book.edit((_, p) => { p.buys[i] = { ...p.buys[i], ...more }; }));
-  return [h('p', { class: 'muted' }, `Set money aside for players you want to win. A guess, not a bid.${buys.length ? ` ${words(d.x.buy[1])} in ${d.next} so far.` : ''}`),
-    buys.map((b, i) => h('div', { class: 'fo-row fo-buy' }, select(`fo-buy-pos-${i}`, 'Position', [['', 'Any position'], ...POSITIONS.map((q) => [q, q])], b.pos, (v) => set(i, { pos: v })),
-      h('label', { class: 'fo-inline' }, 'Price ', h('input', { class: 'field', id: `fo-buy-${i}`, type: 'number', min: '1000', step: '1000', inputmode: 'numeric', value: b.amt, on: { change: (e) => set(i, { amt: typed(e.target.value) }) } })),
-      select(`fo-buy-years-${i}`, 'Years', [1, 2, 3].map((y) => [String(y), plural(y, 'year')]), String(b.years), (v) => set(i, { years: Number(v) })), button('×', () => { d.change(() => d.book.edit((_, p) => { p.buys.splice(i, 1); }), 'Taken out.'); }, { name: 'Take out this auction buy' }),
-      goodBuy(b) ? null : h('small', { class: 'fo-warn' }, `Not counted. Use whole thousands, ${usd(1000)} or more.`))),
-    button('Add a player to win', () => { d.change(() => d.book.edit((_, p) => { p.buys.push({ id: newId(), pos: '', amt: 1000, years: 1 }); })); later(`#fo-buy-pos-${buys.length}`); }, { fk: 'fo-buy-add' })];
-}
 
 // ---------- three seasons ----------
 export const cell = (v) => (v === null || v === undefined ? h('span', { class: 'muted' }, '–') : typeof v === 'string' ? small(v) : Amount(v));
@@ -103,10 +96,11 @@ function Roster(d) {
 
 const More = (title, note, body, open = false) => h('details', { class: 'fo-how fo-part', open: open || null }, h('summary', null, title, note ? small(` ${note}`) : null), body);
 export function MyPlan(d) {
-  const edit = (i) => { startTrade(d, { edit: i }); location.hash = planHref('trade'); }, rows = outlookRows(d), { x, next } = d;
+  const edit = (i) => { startTrade(d, { edit: i }); location.hash = planHref('trade'); }, rows = outlookRows(d), { x, next } = d, by = rosterByIntent(d), why = whyAtMost(d), n = d.book.plan.moves.length;
   const picks = () => [h('p', { class: 'muted' }, 'A round 1 rookie must be on the active roster. Others can go on the taxi squad, where they don’t count.', x.unplaced ? ` ${notPlaced(x)}, so not in the roster or taxi count.` : ''), PickRows(d)];
-  return [PlanBar(d), SaveAs(d), Notices(d), Seasons(d, rows), StillToDo(d),
-    h('div', { class: 'fo-split fo-plan' }, Decisions(d, { picks: [x.picks.length, picks], money: [null, () => Buys(d)] }),
-      h('section', { class: 'fo-mine', 'aria-label': 'This plan' }, H(planName(d, d.book.plan), small(countWords(d.book.plan.moves.length))), PlanTotal(d), Checks(d), MoveList(d, { editTrade: edit }), h('div', { class: 'fo-row' }, button('Plan a trade', () => { startTrade(d, {}); location.hash = planHref('trade'); })), h('p', { class: 'muted' }, keptWords(d)), Privacy(d), NextSteps(d))),
+  return [PlanBar(d), SaveAs(d), Notices(d), Seasons(d, rows),
+    h('div', { class: 'fo-split fo-plan' }, Decisions(d, { picks: [x.picks.length, picks], money: [x.buy[1] ? shortWords(x.buy[1]) : '', () => [AuctionPlan(d), Strategies(d), h('p', null, Go('Plan it beside who may be available, on Auctions', '#/auctions/prepare'))]] }, by),
+      h('section', { class: 'fo-mine', 'aria-label': 'This plan' }, H(planName(d, d.book.plan), Tag('Plan only, not done', 'is-plan')), Planned(d, by), MoneyLine(d), why ? h('p', { class: 'fo-needs' }, small(why)) : null, tagTotals(x, next), Checks(d),
+        !n ? h('p', { class: 'fo-needs' }, small('No moves yet. Press Keep or Let go on a player to start.')) : h('details', { class: 'fo-how fo-moves', open: d.view.moves ?? innerWidth > 820 ? '' : null, on: { toggle: (e) => { d.view.moves = e.currentTarget.open; } } }, h('summary', { 'data-fk': 'fo-moves' }, 'What this plan does ', small(countWords(n))), MoveList(d, { editTrade: edit })), h('div', { class: 'fo-row' }, button('Plan a trade', () => { startTrade(d, {}); location.hash = planHref('trade'); })), NextSteps(d), h('p', { class: 'muted' }, keptWords(d)), Privacy(d))),
     More('Every season, line by line', null, Outlook(d)), More('Every limit', 'with this plan', Limits(d)), More(`Roster for ${next}, by position`, `${x.lineup.filled} of 18 starting spots filled`, Roster(d))];
 }
