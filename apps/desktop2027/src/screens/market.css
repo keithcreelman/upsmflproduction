@@ -468,7 +468,7 @@ p.mk-bad { margin:0; font-size:var(--ups-size-small); font-weight:var(--ups-weig
 @media (width < 600px) { .market-page .market-summary.is-slide { display:flex; gap:var(--ups-space-3); border-bottom:0; } .market-page .market-summary.is-slide > div { flex:0 0 84%; box-sizing:border-box; padding:var(--ups-space-4); background:var(--ups-color-surface-raised); border:0; } }
 
 /* The trade builder: a roster to pick from, and what the trade does before the four perspectives */
-.mk-rpick { display:grid; gap:var(--ups-space-3); margin-top:var(--ups-space-3); } .mk-rpick .field { width:100%; box-sizing:border-box; }
+.mk-rpick { display:grid; gap:var(--ups-space-3); margin-top:var(--ups-space-3); } .mk-rfind { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--ups-space-3); } .mk-rpick .field { width:100%; box-sizing:border-box; }
 .mk-rbox { max-height:var(--ups-office-list-height); overflow:auto; border:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); border-radius:var(--ups-radius-control); }
 .mk-rlist { list-style:none; margin:0; padding:0; } .mk-rlist > li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:var(--ups-space-3) var(--ups-space-4); align-items:center; padding:var(--ups-space-2) var(--ups-space-4); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); } .mk-rlist > li:first-child { border-top:0; } .mk-rlist .mk-dim { display:block; }
 .mk-out { display:grid; grid-template-columns:minmax(0,2.4fr) minmax(0,1fr); gap:var(--ups-space-6); border-top:var(--ups-border-width-emphasis) solid var(--ups-color-border-strong); padding-top:var(--ups-space-4); }

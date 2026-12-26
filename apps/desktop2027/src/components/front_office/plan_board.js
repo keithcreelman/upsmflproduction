@@ -60,9 +60,10 @@ function Row(d, r, { stay }) {
 const isDue = (d, r) => windowsOf(d, r.id).some((w) => !w[2]);
 function dueWords(d, id) { const [first, ...rest] = windowsOf(d, id); return !first || first[2] ? '' : [`${KIND[first[0]]} by ${at(first[1])}`, ...rest.map((w) => `then ${KIND[w[0]].toLowerCase()} by ${brief(w[1], d.now)}`)].join(', '); }
 const best = (a, b) => (b.ppg ?? -1) - (a.ppg ?? -1);
+let later = false;   // on a phone the off-season group is folded; open once opened, for this visit
 function Ending(d) {
   const list = d.team.rows.filter((r) => d.terms(r.id)?.y.length === 1).sort(best), can = list.filter((r) => choicesOf(d, r.id).some((c) => c.label !== 'Cut now') || d.inPlan(r.id)), out = list.filter((r) => !can.includes(r));
-  return [h('p', { class: 'muted' }, `These contracts end with ${d.team.season}. Choose who to keep; everyone else leaves.`), can.length ? [['Closing soon', can.filter((r) => isDue(d, r))], ['Decide in the off-season', can.filter((r) => !isDue(d, r))]].map(([t, l]) => (l.length ? [h('h4', { class: 'fo-dec-h' }, t, small(` ${l.length}`)), h('ul', { class: 'fo-decs' }, l.map((r) => Row(d, r, { stay: 'Let go' })))] : null)) : h('p', null, 'Nobody whose contract is ending can be kept right now.'),
+  return [h('p', { class: 'muted' }, `These contracts end with ${d.team.season}. Choose who to keep; everyone else leaves.`), can.length ? [['Closing soon', can.filter((r) => isDue(d, r))], ['Decide in the off-season', can.filter((r) => !isDue(d, r))]].map(([t, l], i, [[, soon]]) => { if (!l.length) return null; const head = [t, small(` ${l.length}`)], rows = h('ul', { class: 'fo-decs' }, l.map((r) => Row(d, r, { stay: 'Let go' }))); return i && soon.length && innerWidth < 600 ? h('details', { class: 'fo-how', open: later || null, on: { toggle: (e) => { later = e.currentTarget.open; } } }, h('summary', null, head), rows) : [h('h4', { class: 'fo-dec-h' }, head), rows]; }) : h('p', null, 'Nobody whose contract is ending can be kept right now.'),
     out.length ? h('details', { class: 'fo-how' }, h('summary', null, `${plural(out.length, 'more contract')} ending, with no way to keep the player now`), h('p', null, out.map((r, i) => [i ? ', ' : '', NameLink(d, r.id)]), '. Open a player to see why.')) : null];
 }
 function Signed(d) {

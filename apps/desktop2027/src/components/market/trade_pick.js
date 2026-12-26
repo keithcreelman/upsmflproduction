@@ -4,19 +4,20 @@ import { h } from '../../lib/dom.js';
 import { effects, tradeWindow, rosterRule } from '../../data/trade_core.js';
 import { lineupBefore } from '../../data/trade_views.js';
 import { capRoom } from '../../data/cap_room.js';
-import { moneyExact } from '../../format/index.js';
+import { moneyExact, POSITIONS } from '../../format/index.js';
 import { playerName, ROSTER_STATUS } from '../../data/player_index.js';
 import { Who, roomText, Dim } from './bits.js';
 import { nameOf } from './trade_parts.js';
 
-const finds = new Map();   // what was typed in each roster's search, for this visit
+const finds = new Map();   // what was typed and which position was chosen in each roster, for this visit
 /** x: { id, players, team, onAdd(playerId), open(player, opener) }. Highest salary first; one press adds the player. */
 export function RosterPick({ id, players, season, team, onAdd, open }) {
   const body = h('ul', { class: 'mk-rlist' }), none = h('p', { class: 'mk-dim', hidden: true }, 'No players match.'), order = [...players].sort((a, b) => (b.contract?.currentSalary ?? -1) - (a.contract?.currentSalary ?? -1) || playerName(a).localeCompare(playerName(b)));
   const row = (p) => { const c = p.contract; return h('li', null, h('button', { type: 'button', class: 'ubtn sm', 'data-add': p.id, 'aria-label': `Add ${playerName(p)}`, on: { click: () => onAdd(p.id) } }, 'Add'), h('div', null, Who(p, open), Dim([p.rosterStatus === 'ROSTER' ? null : ROSTER_STATUS[p.rosterStatus]?.toLowerCase(), c ? `${moneyExact(c.currentSalary)}, ${c.remainingYears === 1 ? `ends ${season}` : `through ${c.endSeason}`}` : 'Contract not on file'].filter(Boolean).join(' · '))), h('span', { class: 'num' }, p.games ? p.ppg.toFixed(1) : '–', h('small', { class: 'mk-dim' }, ' PPG'))); };
-  const fill = () => { const q = (finds.get(id) ?? '').trim().toLowerCase(), some = order.filter((p) => !q || playerName(p).toLowerCase().includes(q) || p.pos?.toLowerCase() === q); none.hidden = some.length > 0; body.replaceChildren(...some.map(row)); };
+  const fill = () => { const { text = '', pos = '' } = finds.get(id) ?? {}, q = text.trim().toLowerCase(), some = order.filter((p) => (!pos || p.pos === pos) && (!q || playerName(p).toLowerCase().includes(q))); none.hidden = some.length > 0; body.replaceChildren(...some.map(row)); };
+  const set = (more) => { finds.set(id, { ...finds.get(id), ...more }); fill(); };
   fill();
-  return h('div', { class: 'mk-rpick', id: `${id}-roster` }, h('input', { class: 'field', type: 'search', id: `${id}-find`, placeholder: 'Find a player or position', 'aria-label': `Find a player on ${nameOf(team)}`, value: finds.get(id) ?? '', on: { input: (e) => { finds.set(id, e.target.value); fill(); } } }), h('div', { class: 'mk-rbox', role: 'region', tabindex: '0', 'aria-label': `${nameOf(team)} roster` }, body, none));
+  return h('div', { class: 'mk-rpick', id: `${id}-roster` }, h('div', { class: 'mk-rfind' }, h('input', { class: 'field', type: 'search', id: `${id}-find`, placeholder: 'Find a player', 'aria-label': `Find a player on ${nameOf(team)}`, value: finds.get(id)?.text ?? '', on: { input: (e) => set({ text: e.target.value }) } }), h('select', { class: 'field', id: `${id}-pos`, 'aria-label': `Position, ${nameOf(team)}`, on: { change: (e) => set({ pos: e.target.value }) } }, h('option', { value: '' }, 'All positions'), POSITIONS.map((p) => h('option', { value: p, selected: finds.get(id)?.pos === p }, p)))), h('div', { class: 'mk-rbox', role: 'region', tabindex: '0', 'aria-label': `${nameOf(team)} roster` }, body, none));
 }
 
 const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}`;
