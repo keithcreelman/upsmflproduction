@@ -76,3 +76,18 @@ test('auction strategies: a second one starts as a copy, a planned player change
   await to('front-office/cap-plan', '.fo-mine'); assert.equal(await words(page.locator('.fo-money .is-sum')), second, 'the Cap Plan is on the same plan');
   await page.evaluate(() => localStorage.setItem('ups2.f0.viewingAs', '"0001"')); await page.reload(); await page.waitForFunction(() => window.__upsReady); await to('auctions/prepare', '.ar-prep'); assert.doesNotMatch(await words(page.locator('#ups-main')), /another way/);
 }));
+
+test('the lowest cost is never given as advice: Howden and White show what a tag uses up, and Keep picks nothing (reviewed Dec 27, 2026)', { skip: !tools, timeout: 60000 }, async () => {
+  const server = createLocalPreview(readPinnedProjection(APP), { reviewZip: null }); await new Promise((r) => server.listen(0, '127.0.0.1', r)); let browser;
+  try {
+    browser = await tools.pw.chromium.launch(); const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); page.setDefaultTimeout(8000);
+    await page.addInitScript(() => localStorage.setItem('ups2.f0.viewingAs', '"0008"')); await page.goto(`http://127.0.0.1:${server.address().port}/#/front-office/cap-plan`); await page.locator('.fo-dec').first().waitFor();
+    const main = page.locator('#ups-main'), row = (n) => main.locator('.fo-dec', { hasText: n }); assert.doesNotMatch(await main.innerText(), /Cheapest|Recommended|Best way/i);
+    assert.match(await main.innerText(), /The lowest 2027 cost isn’t a recommendation[\s\S]*A team has two tags at most: one offense tag, for 12 players who could use it; one defense tag, for 6 players/);
+    // a $3,000 tag for one season and the one defense tag, against two seasons at $4,000: both are on the row
+    assert.match(await row('Jordan Howden').innerText(), /Lowest 2027 cost: tag, estimate \$3,000\. One year, and the one defense tag\. Longer: mid-year deal, two years at \$4,000/);
+    assert.match(await row('Devin White').innerText(), /Lowest 2027 cost: .*\$4,000[\s\S]*Longer: /);
+    // Keep with more than one way opens them and changes nothing
+    const before = await page.locator('.fo-yr').nth(1).innerText(); await row('Jordan Howden').locator('[data-fk$="-keep"]').click(); await main.locator('[id^="fo-ways-"] li').first().waitFor(); assert.equal(await page.locator('.fo-yr').nth(1).innerText(), before); assert.equal(await main.locator('.fo-dec.is-keep').count(), 0);
+  } finally { await browser?.close(); await new Promise((r) => server.close(r)); }
+});
