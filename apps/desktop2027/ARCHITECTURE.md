@@ -5,7 +5,7 @@ Plain static ES modules, no framework, no bundler: the same pattern as `apps/mob
 ## Layout
 
 ```
-tokens/        ups-tokens.json (v0.1.4, the one design-value file) + the reviewed reference CSS
+tokens/        ups-tokens.json (v0.1.5, the one design-value file) + the reviewed reference CSS
 fonts/         self-hosted Barlow and Barlow Condensed (woff2, OFL notice)
 src/format/    the one formatting library (money, stamps, records, team codes, labels, rookie slots)
 src/core/      tier, net_guard, store (localStorage), prefs, events, announcer, urgency, router, app_state
@@ -28,7 +28,7 @@ F0 has one source: simulated fixtures in `src/data/`. Franchise names and ids ar
 |---|---|
 | No hard-coded design values: every color, size, space, radius and width is a `--ups-*` token (CSS literals only 0, 100%, 1, ch counts) | `tests/no_hardcoded.check.mjs` |
 | No hard-coded league values outside `src/data` and `src/format` (GC-1) | same |
-| Generated token CSS equals the reviewed v0.1.4 CSS; three themes only | `tests/tokens.check.mjs` |
+| Generated token CSS equals the reviewed v0.1.5 CSS; three themes only | `tests/tokens.check.mjs` |
 | Every text/background token pair meets 4.5:1 in dark, light and high contrast | `tests/contrast.check.mjs` |
 | Unknown is never $0 (no `|| 0` on a possibly empty value; tables sort unknowns last and print Not available) | `tests/format_f0.check.mjs`, browser behavior test |
 | Every screen carries a data tier; F0 allows only Simulated; a screen without one cannot be defined, so it cannot render | `core/tier.js`, `tests/logic.check.mjs`, browser test on every route |

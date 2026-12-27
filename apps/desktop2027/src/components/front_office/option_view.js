@@ -9,6 +9,7 @@ import {moneyExact} from '../../format/index.js';
 import {canStart,startAction,actionNote} from '../kit/act.js';
 import {money,Name,field,block,facts} from './parts.js';
 import {table,words,changeWords,lo,hi,known} from './desk.js';
+import {ActionTag} from './action_tag.js';
 
 const UNSETTLED='The league hasn’t settled what is guaranteed once an option is used.';
 const terms=r=>r.actions.find(a=>a.key==='option')?.option,RAISE=moneyExact(RULES.optionRaise);
@@ -40,7 +41,7 @@ export function OptionView(d,{selected,onSelect}){
    h('p',{class:'muted cap',id:'fo-option-note'},shut?'The '+o.last+' contract deadline has passed.':[later,'Nothing is sent from here: option requests are switched off.'].filter(Boolean).join(' ')));
  };
  draw();
- return [block('Rookie options',rule,table('Your first-round picks with an option',[['Player','l'],['Drafted','l'],['Decide','l'],['Option year','l']],list.map(r=>{const o=terms(r);return [Name(r,{pos:true}),pickWords(r),o.state==='closed'?'Deadline passed':o.when[0].toUpperCase()+o.when.slice(1),[moneyExact(o.salary),' ',h('small',null,'in '+o.year)]];}),{stack:true})),
+ return [block('Rookie options',rule,table('Your first-round picks with an option',[['Player','l'],['Drafted','l'],['Decide','l'],['Option year','l']],list.map(r=>{const o=terms(r);return [Name(r,{pos:true}),pickWords(r),o.state==='closed'?'Deadline passed':[ActionTag('option',o.state==='now'?'open':'can'),h('small',{class:'gd-block'},o.when[0].toUpperCase()+o.when.slice(1))],[moneyExact(o.salary),' ',h('small',null,'in '+o.year)]];}),{stack:true})),
   block('One player',h('div',{class:'fo-controls'},field('Player','fo-option-player',list.map(r=>[r.id,r.name+' · '+positionText(r)]),row.id,v=>{row=list.find(r=>r.id===v);onSelect(v);draw();})),out)];
 }
 /** The change in room, only when both sides are known. */

@@ -11,6 +11,7 @@ import {pastTeamName} from '../../data/past_team_names.js';
 import {plural} from '../../format/index.js';
 import {H,NameLink,select,small,table,usd,signedWords} from './desk.js';
 import {Name} from './parts.js';
+import {ActionTag} from './action_tag.js';
 const formatPoints=v=>v.toFixed(1);
 const scored=r=>r.points==null?'No points':[formatPoints(r.points),r.ppg==null?null:h('small',null,formatPoints(r.ppg)+' PPG'),r.rank?h('small',null,r.pos+' '+r.rank.rank):null];
 const STEP=10000,BANDS=[[0,STEP],[STEP,3*STEP],[3*STEP,5*STEP],[5*STEP,null]],MOST=60;
@@ -22,7 +23,7 @@ function Finished(d,season,f){
  const got=tagsOf(season);
  if(!got)return [H('Tags in '+season),h('p',null,'No tag is on record for '+season+'. That doesn’t mean nobody was tagged.')];
  const rows=got.rows.filter(r=>(!f.team||r.franchiseId===f.team)&&(!f.side||r.side===f.side)&&(!f.position||r.position===f.position));
- return [H('Tags in '+season,small(plural(rows.length,'tag'))),rows.length?table('Tags in '+season,[['Team','l'],['Player','l'],['Side','l'],'Tag salary'],rows.map(r=>({class:r.franchiseId===d.me?'is-mine':null,cells:[season===d.team.season?d.teamOf(r.franchiseId):teamThen(season,r.franchiseId),[NameLink(d,r.playerId,r.name),' ',small(r.position)],SHORT[r.side],usd(r.salary)]})),{stack:true}):h('p',{class:'muted'},'None match.'),h('p',{class:'muted cap'},got.source)];
+ return [H('Tags in '+season,small(plural(rows.length,'tag'))),rows.length?table('Tags in '+season,[['Team','l'],['Player','l'],['Side','l'],'Tag salary'],rows.map(r=>({class:r.franchiseId===d.me?'is-mine':null,cells:[season===d.team.season?d.teamOf(r.franchiseId):teamThen(season,r.franchiseId),[NameLink(d,r.playerId,r.name),' ',small(r.position),' ',ActionTag('tag','done')],SHORT[r.side],usd(r.salary)]})),{stack:true}):h('p',{class:'muted'},'None match.'),h('p',{class:'muted cap'},got.source)];
 }
 export function TagTracker(d,draw){
  const {team,snapshot}=d,cycle=team.season+1,f=d.view.tracker??={season:cycle,team:'',position:'',side:'',state:'',band:'',sort:'price',all:false},set=change=>{Object.assign(f,{all:false},change);draw();};
@@ -38,7 +39,7 @@ export function TagTracker(d,draw){
  return [bar,h('div',{class:'fo-split fo-tracker'},h('div',null,H('Contracts that end, and what a '+cycle+' tag would cost',small(plural(list.length,'player'))),
    rows.length?null:h('p',{class:'muted'},'MFL no longer lists the contracts that ended, so nobody can be listed here yet.'),
    shown.length?table('Contracts that end, and what a '+cycle+' tag would cost',head,shown.map(r=>({class:r.franchiseId===d.me?'is-mine':null,cells:[Name(r.row,{pos:true}),d.teamOf(r.franchiseId),r.side?SHORT[r.side]:'Not known',usd(r.salary),r.price===null?'No estimate':[(r.atLeast?'At least ':'')+usd(r.price),r.ranks?small(' '+r.ranks):null],r.change===null?'–':signedWords(r.change),scored(r.row),
-     [ELIGIBLE[r.state],h('small',{class:'gd-block'},[r.why,...tagsOfPlayer(r.row.id).filter(t=>t.season<team.season).slice(0,1).map(t=>'Last tagged in '+t.season+', '+usd(t.salary)+'.')].join(' '))]]})),{stack:true,cls:'fo-top'}):rows.length?h('p',{class:'muted'},'None match.'):null,
+     [r.state==='yes'?ActionTag('tag','can',ELIGIBLE.yes):ELIGIBLE[r.state],h('small',{class:'gd-block'},[r.why,...tagsOfPlayer(r.row.id).filter(t=>t.season<team.season).slice(0,1).map(t=>'Last tagged in '+t.season+', '+usd(t.salary)+'.')].join(' '))]]})),{stack:true,cls:'fo-top'}):rows.length?h('p',{class:'muted'},'None match.'):null,
    list.length>shown.length?h('p',null,h('button',{type:'button',class:'ubtn',on:{click:()=>set({all:true})}},'Show all '+list.length)):null,
    h('p',{class:'muted'},'No '+cycle+' tag price is official yet. '+tagBasis(board)+' Points, PPG and rank are the '+team.season+' regular season under UPS scoring. A player with no tag may still be extended, so nobody here is certain to reach an auction.'),
    h('p',{class:'muted'},'Every owner sees this same list. A tag that is chosen and not locked is never shown, and neither is how many there are.')),

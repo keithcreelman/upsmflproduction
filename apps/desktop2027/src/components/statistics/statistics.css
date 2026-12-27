@@ -104,7 +104,7 @@
 .st-probe { font-size:var(--ups-size-caption); }
 .st-chart svg { display:block; max-width:100%; touch-action:manipulation; }
 .st-chart .grid { stroke:var(--ups-color-border-subtle); }
-.st-chart .middle { stroke:var(--ups-color-status-warning); stroke-dasharray:4 3; }
+.st-chart .middle { stroke:var(--ups-color-text-secondary); stroke-dasharray:4 3; }
 .st-chart .axis,.st-chart .title { fill:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); }
 .st-chart .title { font-weight:var(--ups-weight-semibold); }
 .st-chart .name { fill:var(--ups-color-text-primary); font-size:var(--ups-size-caption); font-weight:var(--ups-weight-semibold); paint-order:stroke; stroke:var(--ups-color-surface-page); stroke-width:var(--ups-border-width-indicator); pointer-events:none; }

@@ -14,6 +14,7 @@ import './verify_private.check.mjs';
 import './front_office.check.mjs';
 import './players.check.mjs';
 import './player_stats.check.mjs';
+import './matchups.check.mjs';
 import './planner.check.mjs';
 import './planner_golden.check.mjs';
 import './planner_combos.check.mjs';

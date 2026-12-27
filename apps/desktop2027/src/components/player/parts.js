@@ -59,9 +59,10 @@ export function TeamMark(p){
  return h('span',{class:'player-mark',title:f.name},Identity({franchise:f,slot:'tableCell'}));
 }
 export const TeamName=id=>FranchiseCell({franchise:franchiseById(id)});
-export function PlayerButton(p,onOpen,{pos=false}={}){
+/** tag: false where the page has a column of its own for the injury listing. */
+export function PlayerButton(p,onOpen,{pos=false,tag=true}={}){
  return h('span',{class:'player-name'},tablePhotos.on?Face(p):null,h('button',{type:'button',class:'ubtn fo-player','data-player':p.id,on:{click:e=>onOpen(p,e.currentTarget)}},playerName(p)),
-  h('span',{class:'player-sub'},[pos?positionText(p):null,teamLine(p)].filter(Boolean).join(' · ')),InjuryTag(p));
+  h('span',{class:'player-sub'},[pos?positionText(p):null,teamLine(p)].filter(Boolean).join(' · ')),tag?InjuryTag(p):null);
 }
 
 // ---------- watchlist and comparison picks ----------

@@ -48,4 +48,9 @@ export function factsFor(p, index, onNews, { whole = false } = {}) {
     retry: (name, args = who) => { ask(name, args, onNews, true); onNews(); },
   };
 }
+/** What a page about many players needs to know of their games: the NFL schedule, what each team gives up, the odds, and the saved statistics. Live first, then saved. */
+export function gamesFor(index, week, onNews) {
+  const book = statisticsBook(), at = Math.min(17, week ?? index.through);
+  return { games: orSaved(ask('nflGames', {}, onNews), () => savedGames(book, index), book), allowed: orSaved(ask('allowed', { week: at }, onNews), () => savedAllowed(book, index), book), notes: ask('gameNotes', { week: at }, onNews), book, boxOf: (p) => (book ? savedBox(book, index, p) : null) };
+}
 export const dataOf = (read) => (usable(read) ? read.data : null);

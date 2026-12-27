@@ -1,0 +1,78 @@
+// A player's games and the teams he plays, for a lineup decision: which games are over, which one is this week's, what is still to come, and how good the other
+// team has been. Everything is counted from finished games. None of it is a forecast, and nothing here rates a matchup. Pure data; unknown stays null, never 0.
+import { LAST_WEEK, logRows } from './player_stats.js';
+import { formatOf } from './playoffs_rules.js';
+
+/** The week being played, or null once the season is over. */
+export const openWeek = (index) => (index.through < LAST_WEEK ? index.through + 1 : null);
+/** The first UPS playoff week of a season, or null when its format isn't on record. */
+export const playoffsFrom = (season) => formatOf(season)?.firstWeek ?? null;
+/** Where this week's game stands: 'over', 'playing', 'ahead', or null when the kickoff isn't known and there is no final score. now: ms. */
+export const phaseOf = (game, now) => (!game ? null : game.final ? 'over' : !game.kickoff ? null : game.kickoff * 1000 <= now ? 'playing' : 'ahead');
+
+/**
+ * Every week of his UPS season, in order: { week, state: 'done' | 'now' | 'later', bye, game, points, place, of, phase, allows, playoffs }.
+ * games: seasonGames() or the saved ones, or null. allowed: pointsAllowed() or null. box: his weekly NFL lines, which say what team he was on, or null.
+ * A finished game never carries the opponent's rank: that game is part of what the rank is made of.
+ */
+export function schedule(player, index, { games, allowed = null, box = null, now }) {
+  if (!games) return [];
+  const open = openWeek(index), first = playoffsFrom(index.season), past = logRows(player, box, games), list = player.team ? games.byTeam[player.team] ?? [] : [];
+  return Array.from({ length: LAST_WEEK }, (_, i) => {
+    const week = i + 1, playoffs = first !== null && week >= first, old = past.find((r) => r.week === week);
+    if (week <= index.through) return Object.freeze({ week, state: 'done', bye: Boolean(old?.bye), game: old?.game ?? null, points: old?.points ?? null, place: old?.place ?? null, of: old?.of ?? null, phase: 'over', allows: null, playoffs });
+    const game = list.find((g) => g.week === week) ?? null, state = week === open ? 'now' : 'later', scored = state === 'now' ? player.later?.find((w) => w.week === week)?.points ?? null : null;
+    return Object.freeze({ week, state, bye: player.bye === week, game, points: scored, place: null, of: null, phase: state === 'now' ? phaseOf(game, now) : 'ahead', allows: game ? allowed?.teams[game.opponent]?.[player.pos] ?? null : null, playoffs });
+  });
+}
+
+// ---------- how good the other team is ----------
+const sum = (list) => list.reduce((a, b) => a + b, 0);
+/** { most, least } of each value among all: 1 is the most, and 1 is the fewest. The same value has the same place. */
+const places = (values) => values.map((v) => (v === null ? null : { most: 1 + values.filter((x) => x !== null && x > v + 1e-9).length, least: 1 + values.filter((x) => x !== null && x < v - 1e-9).length, of: values.filter((x) => x !== null).length }));
+/** Wins, losses and points a game in finished games before a week: { NE: { games, wins, losses, ties, scored, allowed } }, each average with its place. */
+export function records(games, before) {
+  if (!games) return null;
+  const rows = Object.entries(games.byTeam).map(([team, list]) => { const got = list.filter((g) => g.final && g.week < before), n = got.length;
+    return { team, games: n, wins: got.filter((g) => g.us > g.them).length, losses: got.filter((g) => g.us < g.them).length, ties: got.filter((g) => g.us === g.them).length, scored: n ? sum(got.map((g) => g.us)) / n : null, allowed: n ? sum(got.map((g) => g.them)) / n : null }; });
+  if (!rows.some((r) => r.games)) return null;
+  for (const k of ['scored', 'allowed']) places(rows.map((r) => r[k])).forEach((p, i) => { rows[i][k] = rows[i][k] === null ? null : { value: rows[i][k], ...p }; });
+  return Object.fromEntries(rows.map((r) => [r.team, Object.freeze(r)]));
+}
+// [what is added up, whose line it comes from]. 'mine' is the team's own offense, 'theirs' is what the other team did against it.
+const BOX = { passYards: ['pass_yds', 'theirs'], rushYards: ['rush_yds', 'theirs'], sacks: ['pass_sacks', 'theirs'], picks: ['pass_ints', 'theirs'], punts: ['punts', 'theirs'], sacked: ['pass_sacks', 'mine'], runs: ['rush_att', 'mine'], passes: ['pass_att', 'mine'], thrown: ['pass_ints', 'mine'] };
+const made = new WeakMap();
+/**
+ * What each team's opponents, and its own offense, did a game, added up from the saved NFL box scores: { through, readAt, teams: { NE: { passYards: { value, most, least, of }, … } } }.
+ * Null without the saved statistics, or when a player with a line has no known position: a sum with somebody missing would be too low without saying so.
+ */
+export function boxFacts(book, index, before) {
+  const s = book && book.season === index.season ? book.seasons[book.season] : null; if (!s) return null;
+  const last = Math.min(s.through, before - 1); if (last < 1) return null;
+  const kept = made.get(book) ?? new Map(), had = kept.get(last); made.set(book, kept); if (had?.index === index) return had.out;
+  const lines = new Map(), keys = [...new Set(Object.values(BOX).map(([k]) => k))]; let unknown = false;
+  for (const [id, weeks] of s.players) {
+    const pos = index.byId.get(String(id))?.pos, fields = book.fields[pos]; if (!fields) { if (weeks.some((w) => w[0] <= last)) unknown = true; continue; }
+    const at = keys.map((k) => fields.indexOf(k)); if (at.every((i) => i < 0)) continue;
+    for (const w of weeks) { if (w[0] > last) continue; const key = `${w[0]}|${w[1]}`, line = lines.get(key) ?? keys.map(() => 0); at.forEach((i, k) => { if (i >= 0 && typeof w[i + 2] === 'number') line[k] += w[i + 2]; }); lines.set(key, line); }
+  }
+  let out = null;
+  if (!unknown) {
+    const total = {};
+    for (const [week, away, home, ...score] of s.games) if (week <= last && score.length === 2) for (const [team, other] of [[away, home], [home, away]]) {
+      const mine = lines.get(`${week}|${team}`), theirs = lines.get(`${week}|${other}`), t = total[team] ??= { games: 0, short: false, by: keysOf(() => 0) }; t.games += 1; if (!mine || !theirs) { t.short = true; continue; }
+      for (const [name, [field, whose]] of Object.entries(BOX)) t.by[name] += (whose === 'mine' ? mine : theirs)[keys.indexOf(field)];
+    }
+    const teams = Object.keys(total), rows = Object.fromEntries(teams.map((t) => [t, {}]));
+    for (const name of Object.keys(BOX)) { const values = teams.map((t) => (total[t].short ? null : total[t].by[name] / total[t].games)); places(values).forEach((p, i) => { rows[teams[i]][name] = p ? Object.freeze({ value: values[i], ...p }) : null; }); }
+    out = Object.freeze({ through: last, readAt: book.read?.box ? Date.parse(book.read.box) : null, teams: rows });
+  }
+  kept.set(last, { index, out }); return out;
+}
+const keysOf = (f) => Object.fromEntries(Object.keys(BOX).map((k) => [k, f()]));
+/** The team figures that bear on one position, most useful first: [[key, words before, words after]]. For a defender the other team's offense is the opponent. */
+export const FOE_FACTS = Object.freeze({
+  QB: [['passYards', 'Allows', 'passing yards'], ['sacks', 'Makes', 'sacks'], ['picks', 'Makes', 'interceptions']], RB: [['rushYards', 'Allows', 'rushing yards']],
+  WR: [['passYards', 'Allows', 'passing yards'], ['sacks', 'Makes', 'sacks']], TE: [['passYards', 'Allows', 'passing yards'], ['sacks', 'Makes', 'sacks']],
+  DL: [['sacked', 'Gives up', 'sacks'], ['runs', 'Runs', 'times']], LB: [['runs', 'Runs', 'times'], ['passes', 'Throws', 'passes']], DB: [['passes', 'Throws', 'passes'], ['thrown', 'Throws', 'interceptions']], PN: [['punts', 'Forces', 'punts']],
+});

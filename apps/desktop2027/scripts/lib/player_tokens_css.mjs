@@ -1,5 +1,5 @@
 // Generates the player identity CSS variables from tokens/player-tokens.json: 32 NFL teams' header colors and the sizes only player pages and the Front Office use.
-// Kept apart from ups-tokens.json, whose CSS must stay equal to the reviewed v0.1.4 file. An element gets a team's colors from data-nfl="NE".
+// Kept apart from ups-tokens.json, whose CSS must stay equal to the reviewed v0.1.5 file. An element gets a team's colors from data-nfl="NE".
 const kebab = (s) => String(s).replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 const NAMES = ['from', 'to', 'text', 'muted', 'stripe', 'ring', 'avatar'];
 const vars = (o, names = NAMES) => names.filter((n) => o[n]).map((n) => `--ups-nfl-${n}: ${o[n]};`).join(' ');

@@ -1,13 +1,20 @@
-// Tokens: the generated CSS is byte-identical to the reviewed v0.1.4 reference, and every token the code uses exists.
+// Tokens: the generated CSS is byte-identical to the reviewed v0.1.5 reference, and every token the code uses exists.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { APP, read, srcFiles, rel, tokenMaps, playerTokenCss } from './lib/files.mjs';
 
-test('generated token CSS equals the reviewed v0.1.4 reference, byte for byte', async () => {
+test('generated token CSS equals the reviewed v0.1.5 reference, byte for byte', async () => {
   const { css } = await tokenMaps();
   const body = (t) => t.split('\n').slice(1).join('\n');   // line 1 is a provenance comment naming the generator
-  assert.equal(body(css), body(read(path.join(APP, 'tokens/ups-tokens.v0.1.4.reference.css'))));
+  assert.equal(body(css), body(read(path.join(APP, 'tokens/ups-tokens.v0.1.5.reference.css'))));
+});
+test('v0.1.5 changes v0.1.4 only in the approved contract action colors and the ambers they replaced, and leaves High Contrast as it was', () => {
+  const lines = (v) => read(path.join(APP, `tokens/ups-tokens.v${v}.reference.css`)).split('\n').slice(1), was = lines('0.1.4'), now = lines('0.1.5').filter((l) => !l.includes('--ups-color-action-'));
+  assert.equal(now.length, was.length); assert.equal(lines('0.1.5').length - now.length, 6 * lines('0.1.5').filter((l) => l.includes('--ups-color-action-mym')).length);
+  const swaps = new Set(now.flatMap((l, i) => (l === was[i] ? [] : [`${was[i].split(':')[1].trim()} ${l.split(':')[1].trim()}`]))), allowed = ['#875800; #C2410C;', '#FFC24A; #FF9F5A;', '#FFD27A; #FFBE94;', '#FFF3D6; #FFEDE3;', '#33270A; #1B2335;', '#2A1E00; #1E2638;', '#B34700; #C84300;'];
+  assert.deepEqual([...swaps].filter((x) => !allowed.includes(x)), []); assert.ok(swaps.size > 0);
+  const hc = (all) => { const from = all.findIndex((l) => l.startsWith('.ups-theme-hc')); return all.slice(from, all.indexOf('}', from)); }; assert.ok(hc(was).length > 20); assert.deepEqual(hc(now), hc(was));
 });
 test('three themes exist and no other theme is defined (T-B1)', async () => {
   const { blocks } = await tokenMaps();

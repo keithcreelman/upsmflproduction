@@ -125,7 +125,7 @@
 .hmatch-opponent-name,.hmatch-opponent-score { display:flex; flex-direction:column; gap:var(--ups-space-1); min-width:0; }
 .hmatch-opponent-score { text-align:right; }
 .hmatch-opponent-score strong { font-family:var(--ups-font-display); font-size:var(--ups-display-stat-big); line-height:var(--ups-lh-heading); }
-.h-editorial-reason { color:var(--ups-color-status-warning); font-weight:var(--ups-weight-semibold); margin:0 0 var(--ups-space-4); }
+.h-editorial-reason { color:var(--ups-color-text-secondary); font-weight:var(--ups-weight-semibold); margin:0 0 var(--ups-space-4); }
 .home-page .hlead .reading { line-height:var(--ups-lh-body); }
 .home-page .hcontents { column-gap:var(--ups-space-8); }
 .home-page .hcontents li::marker { color:var(--ups-color-text-secondary); font-variant-numeric:var(--ups-font-numeric); }

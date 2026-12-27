@@ -98,3 +98,14 @@ a.sx-fig:hover b { text-decoration:underline; text-underline-offset:var(--ups-sp
   .sx-band.has-line { border-bottom:var(--ups-border-width-rule) solid var(--ups-color-accent-brand); padding-bottom:var(--ups-space-4); }
   .sx-do > .sx-h,.sx-main > .sx-h { padding-inline:var(--ups-space-5); }
 }
+
+/* ---- contract actions: one color for each kind, everywhere (approved December 27, 2026). The outline says how far along it is, and only a completed one is filled in. ---- */
+.for-mym { --c:var(--ups-color-action-mym); } .for-extend { --c:var(--ups-color-action-extend); } .for-tag { --c:var(--ups-color-action-tag); } .for-restructure { --c:var(--ups-color-action-restructure); } .for-option { --c:var(--ups-color-action-option); }
+.act-tag { display:inline-flex; align-items:center; gap:var(--ups-space-2); padding:var(--ups-space-1) var(--ups-space-3); border:var(--ups-border-width-hairline) solid var(--c); border-radius:var(--ups-radius-control); color:var(--c); font-family:var(--ups-font-body); font-size:var(--ups-size-caption); font-weight:var(--ups-weight-bold); line-height:var(--ups-lh-tight); white-space:nowrap; } .act-tag abbr { text-decoration:none; }
+.act-tag.at-open { background:color-mix(in srgb,var(--c) 10%,var(--ups-color-surface-raised)); box-shadow:inset var(--ups-border-width-rule) 0 0 var(--c); padding-inline-start:var(--ups-space-4); }
+.act-tag:is(.at-can,.at-soon,.at-sent) { background:var(--ups-color-surface-raised); } .act-tag.at-soon { border-style:dashed; } .act-tag.at-sent { border-width:var(--ups-border-width-emphasis); border-style:double; }
+.act-tag.at-done { background:var(--c); color:var(--ups-color-action-on); }
+.act-row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-2) var(--ups-space-3); } .act-key-b { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:var(--ups-space-5) var(--ups-space-8); padding-block:var(--ups-space-4); } .act-key-b > p { grid-column:1 / -1; }
+.act-key dl { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:var(--ups-space-3) var(--ups-space-5); align-items:baseline; margin:var(--ups-space-3) 0 0; } .act-key :is(dt,dd) { margin:0; }
+.act-mk::before { content:''; display:inline-block; inline-size:var(--ups-space-3); block-size:var(--ups-space-3); margin-inline-end:var(--ups-space-3); background:var(--c); }
+@media (width < 820px) { .act-key-b { grid-template-columns:minmax(0,1fr); } }

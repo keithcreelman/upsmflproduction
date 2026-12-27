@@ -7,6 +7,7 @@ import { firstLeast } from '../../data/planner.js';
 import { openDesk, planHref, moveWords, changeWords, windowWords, at, small, button, table, say, known, usd } from './desk.js';
 import { startTrade } from './trade_plan.js';
 import { moveKey } from '../../data/plans.js';
+import { actionMark } from './action_tag.js';
 
 const Effect = (v) => (v === null || v === undefined || v === 0 ? '–' : known(v) ? changeWords(v) : small(changeWords(v)));
 /** What can be planned for him: [{ label, move, under, edit }]. */
@@ -59,12 +60,13 @@ export function Choices(x) {
   }
   const leaving = d.book.plan.moves.some((m) => m.k === 'trade' && m.out.includes(p.id)), due = mine ? windowWords(d, p.id) : '', held = d.movesOf(p.id);
   const rows = listFor(d, p.id).map((o) => {
+    const name = h('b', actionMark(o.move.k), o.label);
     const edit = (kind, label) => button(label, () => { d.view.edit = { id: p.id, kind }; x.redraw(); $('.fo-edit input')?.focus(); }, { fk: `fo-set-${kind}`, name: `${label.replace('…', '')}: ${o.label}, ${d.nameOf(p.id)}` });
-    if (o.edit === 'rs') { const now = held.find((m) => m.k === 'rs'); return { class: now ? 'is-on' : null, cells: [[h('b', null, o.label), small(now ? moveWords(d, now).replace('Restructure, ', '') : o.under)], small('Same total'), '', '', '', edit('rs', now ? 'Change' : 'Set…')] }; }
+    if (o.edit === 'rs') { const now = held.find((m) => m.k === 'rs'); return { class: now ? 'is-on' : null, cells: [[name, small(now ? moveWords(d, now).replace('Restructure, ', '') : o.under)], small('Same total'), '', '', '', edit('rs', now ? 'Change' : 'Set…')] }; }
     const r = d.withMoves([...coming, o.move], { pk: {}, buys: [], cap: {} }).items.at(-1), on = held.some((m) => moveKey(m) === moveKey(o.move)), split = o.edit === 'split' && held.find((m) => m.k === 'ext' && m.first != null);
-    if (!r.ok && !on) return { class: 'is-off', cells: [[h('b', null, o.label), small(r.why)], '', '', '', '', ''] };
+    if (!r.ok && !on) return { class: 'is-off', cells: [[name, small(r.why)], '', '', '', '', ''] };
     const when = typeof r.by === 'number' && r.by > d.now && o.move.k !== 'tag' ? `closes ${at(r.by)}` : r.later;
-    return { class: on || split ? 'is-on' : null, cells: [[h('b', null, o.label), small([split ? moveWords(d, split).replace('Extend two years, ', '') : o.under, when].filter(Boolean).join(' · '))], ...(r.ok ? r.d : [null, null, null, null]).map(Effect),
+    return { class: on || split ? 'is-on' : null, cells: [[name, small([split ? moveWords(d, split).replace('Extend two years, ', '') : o.under, when].filter(Boolean).join(' · '))], ...(r.ok ? r.d : [null, null, null, null]).map(Effect),
       [button(on ? 'In plan' : 'Plan', () => d.toggle(o.move), { pressed: on, fk: `fo-plan-${o.label}`, name: `${on ? 'Take out of your plan' : 'Plan'}: ${o.label}, ${d.nameOf(p.id)}` }), o.edit === 'split' ? edit('split', 'Split…') : null]] };
   });
   const node = section('Your choices', due ? h('p', { class: 'fo-due' }, due) : null, leaving ? h('p', { class: 'fo-due' }, 'Being traded away in this plan.') : null,

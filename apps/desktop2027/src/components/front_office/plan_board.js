@@ -1,6 +1,6 @@
 // My plan as one board: what each season has left, the players and picks waiting on a decision, and what the plan does about them.
 // Every price and rule comes from data/planner.js, and a choice made here is the same move Quick look makes. Nothing is sent.
-import { actionInText } from './action_tag.js';
+import { ActionTag, actionKey } from './action_tag.js';
 import { h, $ } from '../../lib/dom.js';
 import { StackBar } from '../../lib/svg.js';
 import { plural } from '../../format/index.js';
@@ -11,7 +11,7 @@ import { dayLabel } from '../../data/cap_team.js';
 import { tagStatus } from '../../data/tag_status.js';
 import { Editor } from './choices.js';
 import { STATES, cheapest, lastDay, keepOne, doesWords, whenOf } from './intent.js';
-import { AREA, planHref, H, Go, NameLink, Amount, Choice, small, say, button, words, usd, lo, at, moveWords, shortWords, windowsOf, KIND, brief, midway, tagTotals, LIM, CAP } from './desk.js';
+import { AREA, planHref, H, Go, NameLink, Amount, Choice, small, say, button, words, usd, lo, at, moveWords, shortWords, windowsOf, brief, midway, tagTotals, LIM, CAP } from './desk.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const part = (v) => (typeof v === 'number' ? Math.max(0, Math.min(100, (v / CAP) * 100)) : 0);
@@ -50,7 +50,7 @@ const flip = (d, id, on) => d.show({ openRow: on ? id : null, edit: null });
 function Ways(d, r, it) {
   const name = d.nameOf(r.id), edit = (kind) => { d.show({ openRow: r.id, edit: d.view.edit?.id === r.id ? null : { id: r.id, kind } }); $('.fo-edit input')?.focus(); };
   const way = (w) => { const when = whenOf(d, w), run = () => (w.edit ? edit(w.edit) : d.toggle(w.move));
-    return h('li', { class: w.ok || w.on ? null : 'is-off' }, w.ok || w.on ? h('button', { type: 'button', class: 'fo-opt', 'aria-pressed': String(!!w.on), 'aria-label': `${w.label} ${w.note}: ${name}`, 'data-fk': `fo-opt-${r.id}-${w.label}`, on: { click: run } }, h('b', null, w.label), ' ', h('small', null, w.note)) : h('b', null, w.label),
+    const kind = actionKey(w.move?.k); return h('li', { class: [w.ok || w.on ? null : 'is-off', kind ? `act-side for-${kind}` : null].filter(Boolean).join(' ') || null }, w.ok || w.on ? h('button', { type: 'button', class: 'fo-opt', 'aria-pressed': String(!!w.on), 'aria-label': `${w.label} ${w.note}: ${name}`, 'data-fk': `fo-opt-${r.id}-${w.label}`, on: { click: run } }, h('b', null, w.label), ' ', h('small', null, w.note)) : h('b', null, w.label),
       h('small', null, w.ok ? [w.r ? [doesWords(d, w.r), w.move.k === 'tag' ? `. One year. Uses the one ${d.terms(r.id).tg.s} tag, he can’t be extended after it, and he goes to the ${d.next + 1} auction` : null] : 'Set the years yourself', when ? h('span', { class: 'fo-when' }, ` · ${when}`) : null] : w.r?.why ?? ''), w.split && w.ok ? button('Split…', () => edit('split'), { fk: `fo-split-${r.id}`, name: `Split… the two added years: ${name}` }) : null); };
   const list = (title, l) => (l.length ? [h('h5', null, title), h('ul', { class: 'fo-ways' }, l.map(way))] : null);
   return h('div', { class: 'fo-allways', id: `fo-ways-${r.id}`, role: 'group', 'aria-label': `Every choice for ${name}` }, list(it.ends ? 'Ways to keep' : 'Change the contract', it.ways.filter((w) => !w.out)), list('Cut', it.ways.filter((w) => w.out)), d.view.edit?.id === r.id ? Editor(d, r.id, () => d.draw()) : null);
@@ -64,7 +64,7 @@ function Lowest(d, id, can) {
 }
 /** One player: who, what the plan does with them, and one simple choice. The details wait behind a press. */
 function Row(d, { r, it }) {
-  const x = d.terms(r.id), { state, ways, ends, held } = it, name = d.nameOf(r.id), open = d.view.openRow === r.id, can = cheapest(ways), tg = can[0]?.move.k === 'tag' ? x.tg.s : null, taken = tg && !held.some((m) => m.k === 'tag') && d.x.tags[tg] >= LIM.tags, due = state === 'now' ? dueWords(d, r.id) : '', last = state === 'open' ? lastDay(ways) : null;
+  const x = d.terms(r.id), { state, ways, ends, held } = it, name = d.nameOf(r.id), open = d.view.openRow === r.id, can = cheapest(ways), tg = can[0]?.move.k === 'tag' ? x.tg.s : null, taken = tg && !held.some((m) => m.k === 'tag') && d.x.tags[tg] >= LIM.tags, due = state === 'now' ? Due(d, r.id) : null, last = state === 'open' ? lastDay(ways) : null;
   const facts = [r.pos, r.status === 'taxi' ? 'taxi squad' : r.status === 'ir' ? 'injured reserve' : null, r.ppg == null ? null : `${r.ppg.toFixed(1)} PPG`, `${usd(x.y[0])} now`].filter(Boolean).join(' · ');
   const pick = (label, note, on, run, fk) => h('button', { type: 'button', class: 'fo-pickone', 'aria-pressed': String(on), 'aria-label': `${label}${note ? ` ${note}` : ''}: ${name}`, 'data-fk': `fo-opt-${r.id}-${fk}`, on: { click: run } }, h('b', null, label), note ? [' ', h('small', null, note)] : null);
   const keep = () => { if (state === 'keep') return d.change(() => d.book.setMoves(d.book.plan.moves.filter((m) => m.k === 'trade' || m.id !== r.id)), `${name}: undecided again.`); if (can.length > 1) { d.show({ openRow: r.id, edit: null }); say(`Choose how to keep ${name}. Nothing is picked for you.`); return; } const why = keepOne(d, r.id, ways); if (why) d.change(() => {}, why); };
@@ -72,12 +72,13 @@ function Row(d, { r, it }) {
   const drop = () => d.change(() => d.book.letGo(r.id, !marked && !cut), marked || cut ? `${name}: undecided again.` : `${name}: you plan to let the contract end.`);
   const what = it.to ? [h('b', null, `Traded to ${d.teamOf(it.to)}`)] : [...(it.live ?? []).map((z) => [h('b', null, moveWords(d, z.m)), small(doesWords(d, z))]), ...it.dead.map((z) => h('small', { class: 'fo-warn' }, `${moveWords(d, z.m)} isn’t counted. ${z.why}`)), ['now', 'open'].includes(state) && can.length && !open ? taken ? h('small', { class: 'fo-warn' }, `This plan already uses the one ${tg} tag.`) : Lowest(d, r.id, can) : null, state === 'go' && marked ? [h('b', null, `Contract ends with ${d.team.season}`), small('No cost')] : null, !ends && !held.length ? [h('b', null, `${words(x.y[1])} in ${d.next}`), small(`signed through ${d.team.season + x.y.length - 1}`)] : null].flat();
   const more = ways.length ? button(ends ? (open ? 'Hide choices' : 'All choices') : open ? 'Hide options' : 'Options', () => flip(d, r.id, !open), { variant: 'fo-change', expanded: open, controls: open ? `fo-ways-${r.id}` : null, name: `${ends ? (open ? 'Hide choices' : 'All choices') : open ? 'Hide options' : 'Options'}: ${name}`, fk: `fo-change-${r.id}` }) : null;
-  return h('li', { class: `fo-dec is-${state}`, 'data-row': r.id }, h('div', { class: 'fo-dec-who' }, h('b', null, NameLink(d, r.id)), h('small', null, facts), due ? h('small', { class: 'fo-due' }, due) : last ? h('small', null, `Open until ${brief(last, d.now)}`) : null),
+  return h('li', { class: `fo-dec is-${state}`, 'data-row': r.id }, h('div', { class: 'fo-dec-who' }, h('b', null, NameLink(d, r.id)), h('small', null, facts), due ? h('span', { class: 'act-row fo-due' }, due) : last ? h('small', null, `Open until ${brief(last, d.now)}`) : null),
     what.filter(Boolean).length ? h('div', { class: 'fo-dec-does' }, what) : null,
     h('div', { class: 'fo-dec-act' }, ends && !it.to ? h('div', { class: 'fo-either', role: 'group', 'aria-label': `Keep or let go: ${name}` }, pick('Keep', state === 'keep' ? '' : from, state === 'keep', keep, 'keep'), pick('Let go', '', state === 'go', drop, 'go')) : null, more), open ? Ways(d, r, it) : null);
 }
 /** "MYM by Thu, Jan 7, 9:00 AM ET, then extension by Jan 21" */
-function dueWords(d, id) { const [first, ...rest] = windowsOf(d, id); return !first || first[2] ? '' : [`${KIND[first[0]]} by ${at(first[1])}`, ...rest.map((w) => `then ${actionInText(w[0])} by ${brief(w[1], d.now)}`)].join(', '); }
+/** Each contract window that is open or about to open, nearest first, as its own label with its day. */
+function Due(d, id) { const list = windowsOf(d, id); return !list.length || list[0][2] ? null : list.map((w) => h('span', null, ActionTag(w[0], w[2] ? 'soon' : 'open'), small(` ${w[2] ? `opens ${w[2]}` : `by ${brief(w[1], d.now)}`}`))); }
 const notAdvice = (d) => `The lowest ${d.next} cost isn’t a recommendation: compare how long each choice lasts, what it costs in later seasons, and what it uses up. ${tagRivals(d)}`;
 const tagRivals = (d) => { const { sides, total } = tagStatus(d.team); return total ? `A team has two tags at most: ${sides.filter((s) => s.can.length).map((s) => `one ${s.key} tag, for ${plural(s.can.length, 'player')} who could use it`).join('; ')}.` : ''; };
 const SAYS = { now: (d) => `A window to keep each of these closes soon. Do nothing and the contract ends. ${notAdvice(d)}`, open: (d) => `These contracts end with ${d.team.season} too, and there is still time. ${notAdvice(d)}`, keep: () => 'In this plan only, until you do it under Contract Actions.', go: () => '', signed: (d) => `Under contract for ${d.next}. Nothing to do unless you want to change one.` };

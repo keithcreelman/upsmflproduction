@@ -5,7 +5,7 @@ import { store } from '../../core/store.js';
 import { StackBar } from '../../lib/svg.js';
 import { sectionHref } from '../kit/kit.js';
 import { AREA, KIND, planHref, Amount, countWords, closingNext, at, brief, NameLink, Go, button, small, words, known, lo, hi, usd, midway, LIM, CAP, tagCounted } from './desk.js';
-import { ActionWord, actionInText } from './action_tag.js';
+import { ActionTag, actionInText } from './action_tag.js';
 import { roomBasis } from '../../data/cap_room.js';
 import { add, sub, planStatus } from '../../data/planner.js';
 
@@ -42,7 +42,7 @@ const key = (cls, ...text) => h('span', { class: 'fo-key' }, h('i', { class: cls
 /** What closes next, by name: the one thing on a Front Office page that can run out. */
 export function ClosingSoon(d, { cls = '' } = {}) {
   const next = closingNext(d); if (!next.length) return null;
-  return h('p', { class: `fo-soon${cls ? ` ${cls}` : ''}` }, h('b', null, 'Optional, closing next'), next.slice(0, 2).map((g) => h('span', null, ActionWord(g.kind), `, ${at(g.closes)}: `, g.ids.map((id, i) => [i ? ', ' : '', NameLink(d, id)]))), next.length > 2 ? Go(`${next.slice(2).reduce((a, g) => a + g.ids.length, 0)} more`, sectionHref(AREA, 'Contract Actions')) : null);
+  return h('p', { class: `fo-soon${cls ? ` ${cls}` : ''}` }, h('b', null, 'Optional, closing next'), next.slice(0, 2).map((g) => h('span', null, ActionTag(g.kind, 'open'), ` by ${at(g.closes)}: `, g.ids.map((id, i) => [i ? ', ' : '', NameLink(d, id)]))), next.length > 2 ? Go(`${next.slice(2).reduce((a, g) => a + g.ids.length, 0)} more`, sectionHref(AREA, 'Contract Actions')) : null);
 }
 /** Whether a season's room is what the league counts today, a projection, or what it would be with the plan. The word is always beside the figure. */
 export const roomKind = (d, k) => (d.book.plan.moves.length && words(d.x.room[k]) !== words(d.none.room[k]) ? 'with your plan' : k ? roomBasis(k, d.x.caps[k]) : 'confirmed');

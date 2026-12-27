@@ -16,7 +16,7 @@
 .research-page .fo-player:hover { text-decoration:underline; }
 .research-owner { display:inline-flex; align-items:center; gap:var(--ups-space-2); }
 .research-star { background:none; border:0; color:var(--ups-color-text-secondary); font:inherit; font-size:var(--ups-size-lede); cursor:pointer; padding:var(--ups-space-2); }
-.research-star[aria-pressed="true"] { color:var(--ups-color-status-warning); }
+.research-star[aria-pressed="true"] { color:var(--ups-color-accent-interactive); }
 .research-strip { display:inline-flex; align-items:flex-end; gap:var(--ups-space-1); min-height:var(--ups-space-7); }
 .research-week { display:inline-flex; box-sizing:border-box; justify-content:center; align-items:center; min-width:var(--ups-space-6); height:var(--ups-space-6); border:var(--ups-border-width-hairline) solid var(--ups-color-border-control); border-radius:var(--ups-radius-control); background:var(--ups-color-surface-selected); color:var(--ups-color-text-primary); font-size:var(--ups-size-micro); font-weight:var(--ups-weight-bold); }
 .research-week.top { background:var(--ups-color-accent-interactive); color:var(--ups-color-text-on-interactive); border-color:var(--ups-color-accent-interactive); }
@@ -285,7 +285,7 @@ table.dt:is(.injury-ledger,.watch-ledger) tbody tr:not(.mine,.dt-more):hover :is
 .pl-return-key { margin:0; }
 .pl-return-key strong { color:var(--ups-color-text-primary); }
 .pl-example { padding:0 var(--ups-space-3); border:var(--ups-border-width-hairline) dashed var(--ups-color-border-strong); }
-.pl-callout { padding:var(--ups-space-4) var(--ups-space-5); background:var(--ups-color-surface-raised); border-inline-start:var(--ups-border-width-emphasis) solid var(--ups-color-status-warning); font-size:var(--ups-size-small); }
+.pl-callout { padding:var(--ups-space-4) var(--ups-space-5); background:var(--ups-color-surface-raised); border-inline-start:var(--ups-border-width-emphasis) solid var(--ups-color-accent-interactive); font-size:var(--ups-size-small); }
 /* The injury mark beside a name: amber for a game designation, red once he is ruled out, dashed for a reserve list. */
 .player-tag:is(.is-out,.is-ir) { color:var(--ups-color-status-danger); border-color:currentColor; background:transparent; }
 .player-tag.is-ir { border-style:dashed; }

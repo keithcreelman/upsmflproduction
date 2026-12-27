@@ -1,5 +1,6 @@
 // My plan, beside every Front Office page: open, a slim strip, or a bar along the bottom where there is no room beside the page.
 // Also the pieces the plan page shares with it: the list of moves and what the rules say about them.
+import { actionMark } from './action_tag.js';
 import { h, $ } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
 import { openDialog } from '../dialog/dialog.js';
@@ -44,7 +45,7 @@ export function MoveList(d, { editTrade } = {}) {
     const { m } = z, trade = m.k === 'trade', p = trade ? null : d.player(m.id), was = z.ok && !z.done && !trade && m.was && !same(m.was[1], z.d[1]), notes = [typeof z.by === 'number' ? `Closes ${at(z.by)}` : null, z.later, ...[z.note ?? []].flat()].filter(Boolean);
     const others = (o, j) => j !== i && o.k !== 'trade' && o.id === m.id, rename = () => { const out = d.book.plan.moves.filter(others).map((o) => moveWords(d, o)); d.change(() => d.book.setMoves(d.book.plan.moves.filter((o, j) => !others(o, j))), `Changed. Taken out: ${out.join('; ')}.`); };
     return h('li', { class: z.done ? 'is-done' : z.ok ? null : 'is-off' }, p ? Face(p) : h('span', { class: 'fo-swap', 'aria-hidden': 'true' }, trade ? '⇄' : ''),
-      h('div', null, h('b', null, trade ? moveWords(d, m) : NameLink(d, m.id, m.n)), trade ? h('small', null, tradeWords(d, m)) : h('span', null, moveWords(d, m)),
+      h('div', null, h('b', null, trade ? moveWords(d, m) : NameLink(d, m.id, m.n)), trade ? h('small', null, tradeWords(d, m)) : h('span', actionMark(m.k), moveWords(d, m)),
         z.done ? h('small', null, `Done ${dayLabel(easternDay(z.done))}. Your roster and cap already show it.`) : z.ok ? (notes.length ? h('small', null, notes.join('. ')) : null) : h('small', { class: 'fo-warn' }, `Not counted. ${z.why}`), was ? h('small', { class: 'fo-warn' }, `Was ${changeWords(m.was[1])} when you added it.`) : null,
         (z.ok && z.ask?.length) || z.kind === 'unclear' ? h('small', { class: 'fo-ask' }, 'Rule not settled') : null, !z.ok && z.kind === 'conflict' && !trade ? h('button', { type: 'button', class: 'fo-nm', on: { click: rename } }, 'Use this one instead') : null,
         trade && editTrade && !z.done ? h('button', { type: 'button', class: 'fo-nm', on: { click: () => editTrade(i) } }, 'Change the trade') : null),

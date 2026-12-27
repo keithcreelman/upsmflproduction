@@ -1,6 +1,6 @@
 {
   "name": "UPS design system tokens",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "status": "Gate 1C phase 1 draft (design artifact, not production). Authorized by Keith 2026-12-19 (16_GATE1C_PROPOSAL §14).",
   "consumers": [
     "Desktop 2.0",
@@ -80,28 +80,28 @@
       "status": {
         "success": "#3EDB8C",
         "successSurface": "#0D3324",
-        "warning": "#FFC24A",
+        "warning": "#FF9F5A",
         "danger": "#FF7A85",
         "info": "#7FA2FF",
         "liveBg": "#FF5B4F",
         "liveFg": "#06090F",
         "openFg": "#FF8A80",
-        "deadlineFg": "#FFC24A",
-        "headerDeadlineFg": "#FFD27A",
-        "headerDeadlineBorder": "#FFC24A",
-        "warningSurface": "#33270A",
+        "deadlineFg": "#FF9F5A",
+        "headerDeadlineFg": "#FFBE94",
+        "headerDeadlineBorder": "#FF9F5A",
+        "warningSurface": "#1B2335",
         "dangerSurface": "#3A1418",
         "infoSurface": "#14213F",
         "openFgOnSurface": "#FF8A80"
       },
       "dataState": {
         "actual": "#3EDB8C",
-        "sample": "#FFC24A",
+        "sample": "#FF9F5A",
         "replay": "#B3BBCC",
-        "provisional": "#FFC24A",
-        "notVerified": "#FFC24A",
+        "provisional": "#FF9F5A",
+        "notVerified": "#FF9F5A",
         "notAvailable": "#949EB3",
-        "stale": "#FFC24A",
+        "stale": "#FF9F5A",
         "estimate": "#7FA2FF"
       },
       "alerts": {
@@ -114,14 +114,14 @@
         "panelTopRule": "#C6FF00"
       },
       "commissioner": {
-        "border": "#FFC24A",
-        "fg": "#FFD27A",
-        "countBg": "#2A1E00",
-        "countFg": "#FFD27A",
-        "activeBg": "#FFC24A",
+        "border": "#FF9F5A",
+        "fg": "#FFBE94",
+        "countBg": "#1E2638",
+        "countFg": "#FFBE94",
+        "activeBg": "#FF9F5A",
         "activeFg": "#1A1200",
-        "fgOnSurface": "#FFC24A",
-        "borderOnSurface": "#FFC24A"
+        "fgOnSurface": "#FF9F5A",
+        "borderOnSurface": "#FF9F5A"
       },
       "viewingAs": {
         "bg": "#16213D",
@@ -130,13 +130,13 @@
       },
       "prototype": {
         "bg": "#06090F",
-        "fg": "#FFD27A",
-        "border": "#FFC24A"
+        "fg": "#FFBE94",
+        "border": "#FF9F5A"
       },
       "chart": {
         "series1": "#7FA2FF",
         "series2": "#B3BBCC",
-        "series3": "#FFC24A",
+        "series3": "#FF9F5A",
         "series4": "#3EDB8C",
         "series5": "#FF7A85",
         "series6": "#B99AFF",
@@ -146,16 +146,24 @@
       },
       "dataStateOnBand": {
         "actual": "#3EDB8C",
-        "sample": "#FFC24A",
+        "sample": "#FF9F5A",
         "replay": "#B3BBCC",
-        "provisional": "#FFC24A",
-        "notVerified": "#FFC24A",
+        "provisional": "#FF9F5A",
+        "notVerified": "#FF9F5A",
         "notAvailable": "#949EB3",
-        "stale": "#FFC24A",
+        "stale": "#FF9F5A",
         "estimate": "#8FB4FF"
       },
       "state": {
         "loadingFill": "#1B2335"
+      },
+      "action": {
+        "mym": "#5C8CFF",
+        "extend": "#3EDB8C",
+        "tag": "#E9A0F5",
+        "restructure": "#97A2B3",
+        "option": "#A5F0FF",
+        "on": "#07102A"
       }
     },
     "light": {
@@ -201,28 +209,28 @@
       "status": {
         "success": "#0B6B3A",
         "successSurface": "#DDF3E6",
-        "warning": "#875800",
+        "warning": "#C2410C",
         "danger": "#B4233A",
         "info": "#1F4FD1",
         "liveBg": "#C8261A",
         "liveFg": "#FFFFFF",
         "openFg": "#FF8A80",
-        "deadlineFg": "#875800",
-        "headerDeadlineFg": "#FFD27A",
-        "headerDeadlineBorder": "#FFC24A",
-        "warningSurface": "#FFF3D6",
+        "deadlineFg": "#C2410C",
+        "headerDeadlineFg": "#FFBE94",
+        "headerDeadlineBorder": "#FF9F5A",
+        "warningSurface": "#FFEDE3",
         "dangerSurface": "#FBE4E7",
         "infoSurface": "#E4ECFF",
         "openFgOnSurface": "#B3261E"
       },
       "dataState": {
         "actual": "#0B6B3A",
-        "sample": "#875800",
+        "sample": "#C2410C",
         "replay": "#3F4860",
-        "provisional": "#875800",
-        "notVerified": "#875800",
+        "provisional": "#C2410C",
+        "notVerified": "#C2410C",
         "notAvailable": "#555E75",
-        "stale": "#875800",
+        "stale": "#C2410C",
         "estimate": "#1F4FD1"
       },
       "alerts": {
@@ -235,14 +243,14 @@
         "panelTopRule": "#5E7A00"
       },
       "commissioner": {
-        "border": "#FFC24A",
-        "fg": "#FFD27A",
-        "countBg": "#2A1E00",
-        "countFg": "#FFD27A",
-        "activeBg": "#FFC24A",
+        "border": "#FF9F5A",
+        "fg": "#FFBE94",
+        "countBg": "#1E2638",
+        "countFg": "#FFBE94",
+        "activeBg": "#FF9F5A",
         "activeFg": "#1A1200",
-        "fgOnSurface": "#875800",
-        "borderOnSurface": "#875800"
+        "fgOnSurface": "#C2410C",
+        "borderOnSurface": "#C2410C"
       },
       "viewingAs": {
         "bg": "#DCE6FF",
@@ -251,13 +259,13 @@
       },
       "prototype": {
         "bg": "#0B1020",
-        "fg": "#FFD27A",
-        "border": "#FFC24A"
+        "fg": "#FFBE94",
+        "border": "#FF9F5A"
       },
       "chart": {
         "series1": "#1F4FD1",
         "series2": "#3F4860",
-        "series3": "#875800",
+        "series3": "#C2410C",
         "series4": "#0B6B3A",
         "series5": "#B4233A",
         "series6": "#6A2FC9",
@@ -267,16 +275,24 @@
       },
       "dataStateOnBand": {
         "actual": "#3EDB8C",
-        "sample": "#FFC24A",
+        "sample": "#FF9F5A",
         "replay": "#B3BBCC",
-        "provisional": "#FFC24A",
-        "notVerified": "#FFC24A",
+        "provisional": "#FF9F5A",
+        "notVerified": "#FF9F5A",
         "notAvailable": "#949EB3",
-        "stale": "#FFC24A",
+        "stale": "#FF9F5A",
         "estimate": "#8FB4FF"
       },
       "state": {
         "loadingFill": "#E5E8EE"
+      },
+      "action": {
+        "mym": "#1F4FD1",
+        "extend": "#0B6B3A",
+        "tag": "#730F8A",
+        "restructure": "#2F3646",
+        "option": "#007FA3",
+        "on": "#FFFFFF"
       }
     },
     "hc": {
@@ -398,6 +414,14 @@
       },
       "state": {
         "loadingFill": "#141414"
+      },
+      "action": {
+        "mym": "#FFFFFF",
+        "extend": "#FFFFFF",
+        "tag": "#FFFFFF",
+        "restructure": "#FFFFFF",
+        "option": "#FFFFFF",
+        "on": "#000000"
       }
     },
     "_notes": {
@@ -495,7 +519,7 @@
           "fg": "#FFFFFF"
         },
         "te": {
-          "bg": "#B34700",
+          "bg": "#C84300",
           "fg": "#FFFFFF"
         },
         "idp": {
