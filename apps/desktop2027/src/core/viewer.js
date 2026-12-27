@@ -13,7 +13,7 @@ export function viewerOf({ league, session = null, looking = false, franchiseId 
 }
 /** Pages that draw one team. Signed out, with no team chosen, the band under the header says which one they show. */
 export const TEAM_PAGES = Object.freeze(['front-office', 'game-day', 'market', 'rookie-draft', 'auctions', 'players']);
-/** Signed out with no team chosen, a page that is only about one team asks which one. It never opens on somebody's team by itself (Keith, Dec 27, 2026).
+/** Signed out with no team chosen, a page that is only about one team asks which one. It never opens on somebody's team by itself (ruled Dec 27, 2026).
  *  Pages about the whole league (scoreboard, playoffs, results, history, rooms) open as they are, and so do the ones that ask for the sign-in themselves (My bids, Offers). */
 export function asksWhose(viewer, hash) {
   if (viewer.mode !== 'out' || viewer.checking) return false;

@@ -7,5 +7,5 @@
 .usearch-hit { display: block; padding: var(--ups-space-3) 0; }
 noscript .pg { padding: var(--ups-space-8); }
 .whose { display: grid; gap: var(--ups-space-4); justify-items: start; }
-.whose-list { list-style: none; margin: 0; padding: 0; inline-size: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--ups-space-3); }
+.whose-list { list-style: none; margin: 0; padding: 0; inline-size: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24ch), 1fr)); gap: var(--ups-space-3); }
 .whose-list .ubtn { inline-size: 100%; justify-content: flex-start; gap: var(--ups-space-3); }
