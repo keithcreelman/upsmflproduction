@@ -224,7 +224,7 @@ export const sameRules=(a,b)=>SAME_RULES.find(([x,y])=>x===Math.min(a,b)&&y===Ma
 export const MONEY_MEASURES=Object.freeze([
  ['salary','contract salary','The salary in the contract this season, as recorded in MFL.'],
  ['counted','salary counted on the cap','What counts against the cap this season: injured reserve counts at half, and the taxi squad counts $0.'],
- ['average','average annual value','The average recorded with the contract when it was signed or extended. It isn’t worked out again here, so it can differ from the salary.'],
+ ['average','average annual value','The figure on record since the contract was signed or extended, which prices extensions. A restructure never changes it, so it can differ from the salary. A contract extended early has two; this is the one for this season.'],
  ['remaining','salary left on the contract','This season’s salary and every later year already in the contract.'],
 ]);
 /** One money measure for a player on a roster, or null when it isn't recorded. irPercent: how much of an injured-reserve salary counts, from the league's own setting. */

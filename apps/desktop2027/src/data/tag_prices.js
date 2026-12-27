@@ -3,7 +3,7 @@
 // Copied from worker/src/tag_estimates.js on branch claude/tag-estimates-route-b at commit a3ea10732 (bands, exact money helpers, tier prices and
 // priceVeteran). tests/tag_prices.check.mjs runs the original beside this copy. Rules: docs/league_context_v1.md, C8 and C8-A.
 //
-//   price = the higher of the group price and 110% of his average at last September's contract deadline, rounded up to the next $1,000.
+//   price = the higher of the group price and 110% of his average annual value at last September's contract deadline, rounded up to the next $1,000.
 //   Group price: the average of a band of the position's averages at that deadline (taxi left out), rounded up to $1,000. His regular-season points
 //   rank picks the band. Kickers and punters: his own average plus $1,000. No points rank (he didn't play): the position's lowest group price.
 //   Not in the deadline record: no 110% floor, the group price stands. What can't be worked out is null, never $0.

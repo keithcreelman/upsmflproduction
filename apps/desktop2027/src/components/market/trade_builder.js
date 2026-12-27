@@ -21,6 +21,7 @@ import { heldPicks, tradeAction } from './trade_math.js';
 import { acceptText } from '../kit/accept_over.js';
 import { sampleTrade, shareCode, SHARED, asMine } from './trade_sample.js';
 import { capRoom } from '../../data/cap_room.js';
+import { thenPays } from '../../data/contract_text.js';
 import { withTeamColor } from '../identity/team_color.js';
 import { Tile, Shot } from '../player/portrait.js';
 import { RosterPick, Camp, Crest, Outcome, Always } from './trade_pick.js';
@@ -69,7 +70,7 @@ export function Builder({ snapshot, index, me, others, draft, gone, words, set, 
     const going = (kind, id, name) => (!three ? null : own ? h('label', { class: 'mk-to' }, '→ ', h('select', { class: 'mk-add', id: `trade-to-${id}`, 'aria-label': `Where ${name} goes`, on: { change: (e) => change(put(now, t, kind, id, e.target.value), `#trade-to-${id}`) } }, to.map((x) => h('option', { value: x, selected: g[kind][id] === x }, x === me ? 'You' : nameOf(x))))) : h('span', { class: 'mk-to' }, `→ ${nameOf(g[kind][id])}`));
         const playerRow = (id) => {
       const p = index.byId.get(id), c = p?.contract, o = view.ext[id] ? extensionOf(snapshot, t, id).options.find((x) => x.years === view.ext[id]) : null, name = words.who(id);
-      const terms = !c ? 'Contract not on file' : o ? `Extended through ${season + o.years} · ${moneyExact(c.currentSalary)} now, ${moneyExact(o.next)} ${o.years === 1 ? `in ${season + 1}` : 'each year after'}` : `${moneyExact(c.currentSalary)} · ${contractType(c.contractStatus).label} · ${c.remainingYears === 1 ? 'final year' : `through ${c.endSeason}`}`;
+      const terms = !c ? 'Contract not on file' : o ? `Extended through ${season + o.years} · ${moneyExact(c.currentSalary)} now, ${moneyExact(o.next)} ${o.years === 1 ? `in ${season + 1}` : 'each year after'}` : `${moneyExact(c.currentSalary)}${thenPays(c, season, moneyExact)} · ${contractType(c.contractStatus).label} · ${c.remainingYears === 1 ? 'final year' : `through ${c.endSeason}`}`;
       const off = remove(name, () => change(take(now, t, 'players', id), `#trade-${slot}`)); if (!p) return line([h('strong', null, name), going('players', id, name)], terms, off);
       const tile = Tile(p, null, { onOpen: words.open, under: [terms, p.rosterStatus === 'ROSTER' ? null : ` · ${p.rosterStatus === 'TAXI_SQUAD' ? 'taxi squad' : 'injured reserve'}`, ageOf(id, (a) => (a === null ? '' : ` · age ${a}`)), p.games ? ` · ${p.ppg.toFixed(1)} PPG so far` : ''], end: off });
       ageOf.bio(id, (bio) => tile.querySelector('.pp-shot')?.replaceWith(Shot(p, bio))); return h('li', { class: 'mk-tile' }, tile, going('players', id, name));

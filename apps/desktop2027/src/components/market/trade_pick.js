@@ -5,6 +5,7 @@ import { h } from '../../lib/dom.js';
 import { effects, tradeWindow, rosterRule, isEmpty } from '../../data/trade_core.js';
 import { lineupBefore } from '../../data/trade_views.js';
 import { capRoom } from '../../data/cap_room.js';
+import { thenPays } from '../../data/contract_text.js';
 import { franchiseById } from '../../data/sim_franchises.js';
 import { POSITIONS, isAmount } from '../../format/index.js';
 import { playerName, ROSTER_STATUS } from '../../data/player_index.js';
@@ -19,7 +20,7 @@ export const Crest = (id, slot = 'accountMark') => Identity({ franchise: franchi
 /** x: { id, players, season, team, taken: ids already in the trade, onAdd(playerId), onOut(playerId), open(player, opener) }. Highest salary first; one press adds the player and another takes him out. */
 export function RosterPick({ id, players, season, team, taken = new Set(), onAdd, onOut, open }) {
   const body = h('ul', { class: 'mk-rlist' }), none = h('p', { class: 'mk-dim', hidden: true }, 'No players match.'), order = [...players].sort((a, b) => (b.contract?.currentSalary ?? -1) - (a.contract?.currentSalary ?? -1) || playerName(a).localeCompare(playerName(b)));
-  const terms = (p) => { const c = p.contract; return [p.rosterStatus === 'ROSTER' ? null : ROSTER_STATUS[p.rosterStatus]?.toLowerCase(), c ? `${usd(c.currentSalary)}, ${c.remainingYears === 1 ? `ends ${season}` : `through ${c.endSeason}`}` : 'contract not on file', p.games ? `${p.ppg.toFixed(1)} PPG` : 'no score yet'].filter(Boolean).join(' · '); };
+  const terms = (p) => { const c = p.contract; return [p.rosterStatus === 'ROSTER' ? null : ROSTER_STATUS[p.rosterStatus]?.toLowerCase(), c ? `${usd(c.currentSalary)}${thenPays(c, season, usd) || `, ${c.remainingYears === 1 ? `ends ${season}` : `through ${c.endSeason}`}`}` : 'contract not on file', p.games ? `${p.ppg.toFixed(1)} PPG` : 'no score yet'].filter(Boolean).join(' · '); };
   const row = (p) => { const on = taken.has(p.id), name = playerName(p); return h('li', { class: on ? 'is-in' : null }, PositionChip(p.pos), h('div', null, Who(p, open, false), Dim(terms(p))),
     h('button', { type: 'button', class: 'ubtn sm mk-plus', [on ? 'data-out' : 'data-add']: p.id, 'aria-label': `${on ? 'Take out' : 'Add'} ${name}`, on: { click: () => (on ? onOut : onAdd)(p.id) } }, on ? '✓' : '+')); };
   const fill = () => { const { text = '', pos = '' } = finds.get(id) ?? {}, q = text.trim().toLowerCase(), some = order.filter((p) => (!pos || p.pos === pos) && (!q || playerName(p).toLowerCase().includes(q))); none.hidden = some.length > 0; body.replaceChildren(...some.map(row)); };

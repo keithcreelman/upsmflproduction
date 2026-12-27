@@ -50,6 +50,7 @@ import './rosters_snapshot.check.mjs';
 import './player_scores_snapshot.check.mjs';
 import './contract_history.check.mjs';
 import './contracts_snapshot.check.mjs';
+import './contract_canon.check.mjs';
 import './market_snapshot.check.mjs';
 import './everyone_snapshot.check.mjs';
 import './projections.check.mjs';

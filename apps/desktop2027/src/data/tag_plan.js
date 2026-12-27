@@ -51,8 +51,8 @@ export function tagEstimate(board,who){
 }
 const bandWords=(group,i)=>{const b=TAG_BANDS[group][i];return b.to===null?'ranks '+b.from+' and lower':'ranks '+b.from+' to '+b.to;};
 function reason(r,ranked,kicker,board){
- if(r.from==='floor')return '110% of his average at the '+(board.cycle-1)+' contract deadline.';
- if(kicker)return r.floor?'His average at the '+(board.cycle-1)+' contract deadline plus $1,000.':'The lowest price. He wasn’t under contract at the '+(board.cycle-1)+' deadline.';
+ if(r.from==='floor')return '110% of his average annual value at the '+(board.cycle-1)+' contract deadline.';
+ if(kicker)return r.floor?'His average annual value at the '+(board.cycle-1)+' contract deadline plus $1,000.':'The lowest price. He wasn’t under contract at the '+(board.cycle-1)+' deadline.';
  return ranked?'The '+r.group+' price for '+bandWords(r.group,r.band)+'.':board.everyWeek?'The lowest '+r.group+' price. He has no points rank.':'The lowest '+r.group+' price.';
 }
 /** The price list: [{group, side, rows:[{words, price}]}]. Kickers and punters have a rule instead of a price. */

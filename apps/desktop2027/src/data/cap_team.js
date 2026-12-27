@@ -119,8 +119,9 @@ export function extensionPrice(row,years,season){
 function ownExtensionPrice(row,years,season){
  const c=row.contract;
  if(!c)return {ok:false,reason:'No contract is recorded for him.'};
- // On a level contract the yearly average is the salary. If MFL's average says otherwise it wasn't rolled forward, and a price from it would be wrong.
- if(c.remainingYears===1&&c.term>1&&!/-(FL|BL)$/.test(c.contractStatus)&&c.aavSegments.length===1&&c.aavSegments[0]!==c.currentSalary)return {ok:false,reason:'His recorded average doesn’t match his salary, so the price needs checking.'};
+ // Extensions are priced from the AAV on record, never from a salary (league_context_v1.md C4, C5.1). A restructure can leave the salary below it, and that is right.
+ // An AAV below the salary of a contract nobody loaded is MFL still holding last year's lower amount, and a price from it would be too low.
+ if(c.remainingYears===1&&c.term>1&&!/-(FL|BL)$/.test(c.contractStatus)&&c.aavSegments.length===1&&c.aavSegments[0]<c.currentSalary)return {ok:false,reason:'His average annual value on record is below his salary, so the price needs checking.'};
  const now=c.remainingYears===1,r=priceExtension({position:row.rawPos,remainingYears:c.remainingYears===2?1:c.remainingYears,salary:now?c.currentSalary:c.salarySchedule[1],averages:c.aavSegments,priorAverages:now?null:c.aavSegments,tcv:c.tcv,term:c.term,years});
  return r.ok?{...r,from:season+(now?1:2)}:r;
 }

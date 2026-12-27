@@ -14,6 +14,7 @@ import { StatePanel } from '../state/state.js';
 import { LEAGUE as LOCAL_STANDINGS } from '../../data/league_now.js';
 import { playerIndex, playerName, contractText, ROSTER_STATUS } from '../../data/player_index.js';
 import { officeTeam } from '../../data/cap_team.js';
+import { thenPays } from '../../data/contract_text.js';
 import { nextGames, opponentText } from '../../data/player_stats.js';
 import { leaguePlayerPage, espnPlayerPage, xProfile, highlightsSearch } from '../../data/league_links.js';
 import { leagueNow } from '../../live/league_clock.js';
@@ -88,12 +89,12 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
       compareTop: (others) => { const picks = comparison(me()); picks.clear(); [p, ...others].forEach((q) => picks.add(q.id)); go(sectionHref('players', 'Compare')); } };
     const next = nextGames(p, dataOf(facts.games), dataOf(facts.allowed), index.through, leagueNow())[0], mine = p.franchiseId === me(), status = p.franchiseId ? (p.rosterStatus === 'ROSTER' ? (mine ? 'your player' : 'active roster') : ROSTER_STATUS[p.rosterStatus]?.toLowerCase()) : 'available';
     const about = [bio?.age != null ? `Age ${bio.age}` : null, bio?.height, bio?.weight ? `${bio.weight} lb` : null, bio?.college, bio?.draft ? `NFL draft: ${bio.draft}` : null].filter(Boolean).join(' · ');
-    const deal = p.contract ? `${moneyExact(p.contract.currentSalary)}, ${contractText(p.contract)}, through ${p.contract.endSeason}` : p.franchiseId ? 'No contract recorded' : 'No UPS contract', owner = p.franchiseId ? teamName(p.franchiseId) : 'Free agent';
+    const deal = p.contract ? `${moneyExact(p.contract.currentSalary)}${thenPays(p.contract, index.season, moneyExact)}, ${contractText(p.contract)}, through ${p.contract.endSeason}` : p.franchiseId ? 'No contract recorded' : 'No UPS contract', owner = p.franchiseId ? teamName(p.franchiseId) : 'Free agent';
     const fact = (value, small, cls = '') => h('span', { class: `pp-f ${cls}`.trim() }, h('b', null, value), h('small', null, small));
     const overview = tab_ === 'Overview', compact = full && !overview, list = neighbors(p.id), inList = list.at >= 0 && list.ids.length > 1, move = (d) => { const to = list.ids[list.at + d]; if (to) openAnother(to, true); };
     const stepper = (label, d, text) => h('button', { type: 'button', class: 'ubtn pp-step-by', disabled: !list.ids[list.at + d] || list.at < 0, 'aria-label': label, on: { click: () => move(d) } }, text);
     const steps = () => (inList ? [stepper('Previous player', -1, '‹'), stepper('Next player', 1, '›')] : null);
-    const figures = () => [fact(p.pointsRank ? p.pos + p.pointsRank.rank : 'No rank', p.games ? `${p.ppg.toFixed(1)} PPG` : 'no games'), fact(p.contract ? moneyExact(p.contract.currentSalary) : 'No contract', p.contract ? `through ${p.contract.endSeason}` : ''),
+    const figures = () => [fact(p.pointsRank ? p.pos + p.pointsRank.rank : 'No rank', p.games ? `${p.ppg.toFixed(1)} PPG` : 'no games'), fact(p.contract ? moneyExact(p.contract.currentSalary) : 'No contract', p.contract ? thenPays(p.contract, index.season, moneyExact).trim() || `through ${p.contract.endSeason}` : ''),
       next ? fact(opponentText(next.game), next.game.kickoff ? dateLabel(next.game.kickoff * 1000) : `Week ${next.game.week}`) : dataOf(facts.games) ? fact('No game', p.team ? 'none left' : 'no NFL team') : null];
     const bar = h('div', { class: (!full || overview) && !v.past ? 'pp-bar is-rest' : 'pp-bar' }, h('div', { class: 'pp-con' }, compact ? h('a', { class: 'ubtn pp-return', href: back.href, 'aria-label': `Back to ${back.label}`, title: `Back to ${back.label}` }, h('span', { 'aria-hidden': 'true' }, '←')) : null, Face(p, bio), compact ? h('h1', { class: 'pp-nm', id: nameId, tabindex: '-1' }, playerName(p), InjuryCode(p)) : h('span', { class: 'pp-nm' }, playerName(p), InjuryCode(p)), full ? InjuryWords(p) : null,
       h('span', { class: 'pp-z' }, full ? steps() : null, Research(p, x), Menu(p, x, row)), fact(owner, status, 'is-owner'), figures()), Tabs(tab_));

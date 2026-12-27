@@ -1,4 +1,4 @@
-// Restructure: move salary between a player's remaining years. The total and his average never change.
+// Restructure: move salary between a player's remaining years. The total and his average annual value (AAV) never change.
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {dayLabel} from '../../data/cap_team.js';

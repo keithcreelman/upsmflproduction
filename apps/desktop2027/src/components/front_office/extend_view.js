@@ -23,7 +23,7 @@ export function ExtendView(team,{selected,onSelect}){
   // Until MFL opens the season he'd be in his last year, the league has no price for him; the review says so.
   const forSeason=a.key==='extendLater'?team.season+1:undefined;
   out.replaceChildren(...[p.ok?null:Checks([[false,p.reason]],'fo-extend-checks'),
-   p.ok?facts([...added.map((v,i)=>[String(p.from+i),money(v)]),['How it is priced',h('span',null,money(p.average),' average plus ',money(p.raise))],['Total with '+(p.from-1),money(p.tcv)],['Guaranteed',money(p.guaranteed)],p.loaded?['Contract',p.loaded==='FL'?'Front-loaded':'Back-loaded','More money '+(p.loaded==='FL'?'early.':'late.')]:null]):null,
+   p.ok?facts([...added.map((v,i)=>[String(p.from+i),money(v)]),['How it is priced',h('span',null,money(p.average),' average annual value, plus ',money(p.raise))],['Total with '+(p.from-1),money(p.tcv)],['Guaranteed',money(p.guaranteed)],p.loaded?['Contract',p.loaded==='FL'?'Front-loaded':'Back-loaded','More money '+(p.loaded==='FL'?'early.':'late.')]:null]):null,
    p.ok&&p.league?h('p',{class:'muted cap'},priceNote(p.next,p.own,' a year')):null,
    p.ok?Checks([shape==='loaded'?[true,'The two years add up to '+moneyExact(p.next*2)+', and each is at least '+moneyExact(loadedLeast(p))+'.']:null,loaded||null].filter(Boolean),'fo-extend-checks'):null,
    p.ok?RoomTable(plan):null,

@@ -11,12 +11,14 @@ export const guaranteeOf=(total,first)=>total>4000?Math.round(total*0.75):Math.m
 /**
  * Whether a contract counts as loaded: 'FL', 'BL', '' or null when it can't be told.
  * c: {contractStatus, term, tcv, remainingYears, salarySchedule, aavSegments}. Ported from resolveLoadedStatus in worker/src/contract_classification.js:
- * a plain one-year extension never counts, a plain two-year one is judged on its two new years, everything else on the first year against the average.
+ * a plain one-year extension never counts and a plain two-year one is judged on its two new years. FL or BL on record is the direction the money moved, set when the
+ * contract was signed or restructured, so it is never judged again from the salaries (C5.1: “not a Y1 vs AAV test”). What is left is a contract signed with its years
+ * uneven and no word for it: the first year against the price a year (C2).
  */
 export function loadedKind(c){
  if(!c||c.term===1)return '';
  const suffix=SUFFIX.exec(c.contractStatus)?.[1]??'',left=c.salarySchedule.slice(0,c.remainingYears),gone=c.term-c.remainingYears;
- const sum=left.reduce((a,b)=>a+b,0),average=c.tcv/c.term;
+ const sum=left.reduce((a,b)=>a+b,0),average=c.tcv/c.term;   // C2 only: a new contract's total is its price a year times its years. Never an AAV.
  if(!suffix&&/-Ext1$/.test(c.contractStatus))return '';
  if(!suffix&&/-Ext2$/.test(c.contractStatus)){
   const last=left.length>=2?left.slice(-2):c.aavSegments?.length?[c.aavSegments.at(-1)*2-left.at(-1),left.at(-1)]:null;
@@ -25,6 +27,7 @@ export function loadedKind(c){
  if(c.remainingYears===c.term||gone===1){
   const first=gone===1?c.tcv-sum:left[0],all=gone===1?[first,...left]:left;
   if(all.every(v=>v===all[0]))return '';
+  if(suffix)return suffix;
   return first>average?'FL':first<average?'BL':null;
  }
  return c.tcv===left[0]*c.term&&!suffix?'':suffix||null;

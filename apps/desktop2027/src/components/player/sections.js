@@ -6,9 +6,9 @@ import { Segmented } from '../controls/controls.js';
 import { Money } from '../money/money.js';
 import { franchiseById } from '../../data/sim_franchises.js';
 import { playerName, contractText, moveText } from '../../data/player_index.js';
-import { officeTeam } from '../../data/cap_team.js';
+import { officeTeam, extensionPrice } from '../../data/cap_team.js';
 import { leagueNow } from '../../live/league_clock.js';
-import { averagePay } from '../../data/contract_text.js';
+import { recordedAav } from '../../data/contract_text.js';
 import { dateLabel, timeLabel, snapshotDateLabel, moneyExact, contractType } from '../../format/index.js';
 import { POSITION_WORDS, LOG_COLUMNS, viewColumns, LAST_WEEK, logRows, sumWeeks, sumBoxes, inPool, statRows, signature, nextGames, opponentText, recentForm, payFacts, beside } from '../../data/player_stats.js';
 import { ask, dataOf } from './facts.js';
@@ -289,9 +289,14 @@ function guarantee(x) {
 }
 function terms(x) {
   const { p, index } = x, c = p.contract; if (!c) return null;
-  const pay = payFacts(index, p).pay, type = contractType(c.contractStatus);
-  return Section('Terms', null, [h('dl', { class: 'pp-terms' }, [['Type', [type.label, ...type.modifiers.map((m) => m.toLowerCase())].join(' · ')], ['Years left', String(c.remainingYears)], ['Final season', String(c.endSeason)], ['Total contract value', money(c.tcv)],
-    ['Average annual value', averagePay(c) === null ? 'Not recorded' : money(averagePay(c))], c.aavSegments.length > 1 ? ['AAV on record', [`${exact(c.aavSegments[0])} for ${index.season}, ${exact(c.aavSegments.at(-1))} from ${index.season + 1}`, h('small', { class: 'pp-mu' }, ' The next extension is priced from the second.')]] : null, ['Guarantee when signed', c.guaranteeAmbiguous ? 'More than one amount is recorded' : c.recordedGuarantee === null ? 'Not recorded' : money(c.recordedGuarantee)], pay ? ['Salary rank', `${rank(p.pos, pay)} of ${pay.of}`] : null].filter(Boolean).map(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
+  const pay = payFacts(index, p).pay, type = contractType(c.contractStatus), aav = recordedAav(c, index.season), row = officeRow(x), left = c.salarySchedule.slice(0, c.remainingYears), sum = left.every((v) => typeof v === 'number') ? left.reduce((a, b) => a + b, 0) : null;
+  // The price is the one every other page uses, and only where he can be extended now or next season.
+  const priced = row?.actions?.some((a) => (a.key === 'extend' || a.key === 'extendLater') && a.state !== 'closed') ? { 1: extensionPrice(row, 1, index.season), 2: extensionPrice(row, 2, index.season) } : {};
+  for (const n of [1, 2]) if (!priced[n]?.ok) delete priced[n];
+  const price = priced[1] ?? priced[2] ?? null;
+  return Section('Terms', null, [h('dl', { class: 'pp-terms' }, [['Type', [type.label, ...type.modifiers.map((m) => m.toLowerCase())].join(' · ')], ['Years left', String(c.remainingYears)], ['Final season', String(c.endSeason)], ['Total contract value (TCV)', [money(c.tcv), c.remainingYears < c.term ? h('small', { class: 'pp-mu' }, ' every year, including those already paid') : null]],
+    c.remainingYears > 1 ? ['Salary left on the contract', sum === null ? 'Not recorded' : [money(sum), h('small', { class: 'pp-mu' }, ` ${index.season} through ${c.endSeason}`)]] : null, typeof row?.counts === 'number' ? [`Counts on the ${index.season} cap`, [money(row.counts), row.status === 'ir' ? h('small', { class: 'pp-mu' }, ' half, on injured reserve') : row.status === 'taxi' ? h('small', { class: 'pp-mu' }, ' taxi squad') : null]] : null,
+    ['Average annual value (AAV)', !aav ? 'Not recorded' : aav.length === 1 ? money(aav[0].amount) : aav.map((a) => h('span', { class: 'pp-tier' }, `${exact(a.amount)} ${a.when}`))], price ? ['An extension is priced from', [`${exact(price.average)} AAV`, h('small', { class: 'pp-mu' }, ` plus ${[1, 2].filter((n) => priced[n]).map((n) => `${exact(priced[n].raise)} ${n === 1 ? 'for one year' : 'a year for two'}`).join(', or ')}`)]] : null, ['Guarantee when signed', c.guaranteeAmbiguous ? 'More than one amount is recorded' : c.recordedGuarantee === null ? 'Not recorded' : money(c.recordedGuarantee)], pay ? ['Salary rank', `${rank(p.pos, pay)} of ${pay.of}`] : null].filter(Boolean).map(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
   h('p', { class: 'pp-mu' }, `From MFL, ${snapshotDateLabel(index.contractsDate)}.`)]);
 }
 function choices(x) {
@@ -300,7 +305,7 @@ function choices(x) {
   return Section(mine ? 'What you can do, and when' : `What ${teamName(p.franchiseId)} can do`, null, [row.actions.map((a) => {
     const go = mine && a.state === 'now' ? x.starts(row, a) : [];
     return h('div', { class: 'pp-do' }, h('b', null, a.label), go.length ? h('span', { class: 'pp-dos' }, go.map((b) => h('button', { type: 'button', class: 'ubtn', disabled: !canStart(me), 'aria-label': `Review: ${b.full}, ${playerName(p)}`, on: { click: (e) => x.start(b, e.currentTarget) } }, go.length > 1 ? b.label : 'Review'))) : h('span', { class: 'pp-mu' }, a.state === 'now' ? 'Now' : 'Later'),
-      h('small', null, [a.when ? `${a.when[0].toUpperCase()}${a.when.slice(1)}.` : null, mine ? a.detail : (a.detail ?? '').replace('on your', 'on their')].filter(Boolean).join(' ')));
+      h('small', null, [a.when ? `${a.when[0].toUpperCase()}${a.when.slice(1)}.` : null, mine ? a.detail : (a.detail ?? '').replace(/\byour\b/g, 'their')].filter(Boolean).join(' ')));
   }), note ? h('p', { class: 'pp-mu' }, note) : null]);
 }
 /** One recorded move with both teams named. */

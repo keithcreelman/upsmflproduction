@@ -55,7 +55,7 @@ function Mine(d,{selected,onSelect,draw}){
   h('p',{class:'muted'},'Locking open choices at the deadline is the league’s job, and it isn’t built yet. Until it is, a choice here stays a note to yourself.'));
  return [h('div',{class:'fo-split is-even fo-tags'},mine,h('div',null,row?Panel(d,{row,chosen,kept,cycle,season,open,passed,draw}):null,
    h('details',{class:'fo-how'},h('summary',null,'Estimated price by position'),DataTable({caption:'Estimated '+cycle+' tag prices by points rank',rows:tagPriceList(board).flatMap(g=>g.rows.map((r,i)=>({...r,group:i?'':g.group==='PK'?'PK/PN':g.group}))),columns:[{key:'group',label:'Position',id0:true,render:r=>r.group||h('span',{class:'sr-only'},'Same position')},{key:'words',label:'Points rank'},{key:'price',label:'Estimate',num:true,render:r=>r.price===null?'His average plus '+moneyExact(1000):money(r.price)}]}),
-    h('p',{class:'muted cap'},'A tag costs this price or 110% of his average at the '+(cycle-1)+' contract deadline, whichever is higher.')),h('p',{class:'muted cap'},tagBasis(board))))];
+    h('p',{class:'muted cap'},'A tag costs this price or 110% of his average annual value at the '+(cycle-1)+' contract deadline, whichever is higher.')),h('p',{class:'muted cap'},tagBasis(board))))];
 }
 /** One player: what a tag would do, then choose him or lock him. */
 function Panel(d,{row,chosen,kept,cycle,season,open,passed,draw}){
