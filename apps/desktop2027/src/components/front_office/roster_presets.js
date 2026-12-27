@@ -5,7 +5,7 @@ export const PRESETS = Object.freeze({
   'Roster Overview': {
     about: 'Who plays next, how he has been doing, and what can be done with him.',
     columns: [['av', 1], ['nx', 0], ['mu', 1], ['pj', 0], ['tw', 2], ['ppg', 3], ['pr', 5], ['l4', 7], ['win', 2], ['y0', 1], ['y1', 4], ['end', 8]],
-    groups: () => [['week', 'Next game', null, ['nx', 'mu', 'pj']], ['now', 'This week', null, ['tw']], ['play', 'This season', 'Season', ['ppg', 'pr', 'l4']], ['acts', 'What you can do', 'Actions', ['win']], ['cost', 'Salary', null, ['y0', 'y1', 'end']]],
+    groups: () => [['week', 'Next game', null, ['nx', 'mu', 'pj']], ['now', 'This week', null, ['tw']], ['play', 'Season', null, ['ppg', 'pr', 'l4']], ['acts', 'What you can do', 'Actions', ['win']], ['cost', 'Salary', null, ['y0', 'y1', 'end']]],
     phone: { figure: 'pj', full: ['nx', 'mu', 'tw', 'ppg', 'l4', 'pr', 'y0', 'y1', 'av', 'win'], compact: ['nx', 'mu', 'tw'] },
   },
   'Matchups & Projections': {
