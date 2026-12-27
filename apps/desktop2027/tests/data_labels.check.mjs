@@ -102,7 +102,7 @@ test('a group’s salary total counts injured reserve the way the cap does: half
 test('no estimate leaves his rank alone', () => {
   const s = league(); s.contracts.rows = []; const board = tagBoard(s, 2027), no = tagEstimate(board, { id: pid(11, 0), position: 'QB', kind: 'rookie' });
   assert.equal(no.ok, false); assert.equal(no.side, 'offense'); assert.equal(playerIndex(s).byId.get(pid(11, 0)).pointsRank.rank, 2);
-  // two tied for 6th: the price list counts one of them 7th, a price lower, and says so
-  assert.equal(tiedBelow({ tag: { group: 'WR', rank: 7, band: 1 }, rank: { rank: 6 } }), 'He is tied on points. The estimate counts him as WR 7.');
-  for (const quiet of [{ tag: { group: 'WR', rank: 9, band: 1 }, rank: { rank: 8 } }, { tag: { group: 'WR', rank: 6, band: 0 }, rank: { rank: 6 } }, { tag: { side: 'offense' }, rank: { rank: 3 } }, { tag: { group: 'WR', rank: null, band: null }, rank: null }]) assert.equal(tiedBelow(quiet), null);
+  // tied with the player just above, across a price line: he is priced a line lower, and it says so
+  assert.equal(tiedBelow({ tag: { group: 'WR', rank: 7, band: 1, tied: true } }), 'He is tied on points with WR 6, which has the higher price. Ties go in name order.');
+  for (const quiet of [{ tag: { group: 'WR', rank: 9, band: 1, tied: true } }, { tag: { group: 'WR', rank: 7, band: 1, tied: false } }, { tag: { group: 'WR', rank: 6, band: 0, tied: true } }, { tag: { side: 'offense' } }, { tag: { group: 'WR', rank: null, band: null } }]) assert.equal(tiedBelow(quiet), null);
 });

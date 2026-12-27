@@ -11,7 +11,7 @@ import {leagueAnswer} from '../../data/league_answers.js';
 import {salaryBox,Checks,loadedCheck,RoomTable,Buttons,planOf,typeWords} from './deals.js';
 export function RestructureView(team,{selected,onSelect}){
  const {season}=team.off,list=team.rows.filter(r=>r.actions.some(a=>a.key==='restructure')).sort((a,b)=>b.nextYears[0]-a.nextYears[0]);
- if(!list.length)return [block('Restructure',h('p',{class:'muted'},'None of your players can be restructured for '+season+'. He needs at least two years left then, and rookie and taxi contracts don’t count.'))];
+ if(!list.length)return [block('Restructure',h('p',{class:'muted'},'Nobody on this roster can be restructured for '+season+'. A player needs at least two years left then, and rookie and taxi contracts don’t count.'))];
  let row=list.find(r=>r.id===selected)??list[0],to=row.nextYears.slice();
  const boxes=h('div',{class:'fo-controls fo-years'}),out=h('div',{class:'fo-whatif',role:'region','aria-label':'What changes'});
  const setLast=()=>{const n=to.length-1,rest=to.slice(0,n);to[n]=rest.includes(null)?null:row.nextYears.reduce((a,b)=>a+b,0)-rest.reduce((a,b)=>a+b,0);const last=boxes.querySelector('output');if(last)last.replaceChildren(to[n]===null?'Not known':moneyExact(to[n]));};
@@ -21,7 +21,7 @@ export function RestructureView(team,{selected,onSelect}){
   const used=count(),from=row.nextYears,total=from.reduce((a,b)=>a+b,0),least=firstYearLeast(total),typed=!to.includes(null),same=typed&&to.every((v,i)=>v===from[i]),r=typed?restructure({contractStatus:row.contract.contractStatus,from,to}):{ok:false};
   const move={id:row.id,kind:'restructure',to:to.slice()},plan=planOf(team,r.ok?[move]:[]),cut=r.ok&&loadedCheck(plan),small=typed&&to.some(v=>v<LIMITS.step),odd=typed&&to.some(v=>v%LIMITS.step);
   const checks=[[typed?true:false,typed?'The total stays '+moneyExact(total)+'.':'Enter a salary for each year.'],typed&&[to[0]>=least,'The first year must be at least '+moneyExact(least)+', 20% of the total'+(least===total/5?'.':' rounded up.')],small&&[false,'Every year must be at least '+moneyExact(LIMITS.step)+'.'],odd&&[false,'Use whole thousands.'],
-   cut,used?[used.left>0,'Restructures used this season: '+used.used+' of '+used.max+'.']:[null,'Restructures used this season. A team gets '+LIMITS.restructures+'; how many you have used isn’t shown here.']];
+   cut,used?[used.left>0,'Restructures used this season: '+used.used+' of '+used.max+'.']:[null,'Restructures used this season. A team gets '+LIMITS.restructures+'; how many are used isn’t shown here.']];
   out.replaceChildren(...[Checks(checks,'fo-restructure-checks'),same?h('p',{class:'muted'},'Change a year to see what it does.'):null,
    r.ok?facts([['Contract now',typeWords(row.contract.contractStatus)],['Contract after',typeWords(r.status),r.moved==='BL'?'Money moves later.':r.moved==='FL'?'Money moves earlier.':'The first year stays the same.'],['Guaranteed after',money(r.guaranteed),'75% of what is left.']]):null,
    r.ok?DataTable({caption:'His salary by season',rows:from.map((v,i)=>({year:season+i,now:v,after:to[i]})),columns:[{key:'year',label:'Season',id0:true,render:y=>String(y.year)},{key:'now',label:'Salary now',num:true,render:y=>money(y.now)},{key:'after',label:'Salary after',num:true,render:y=>h('strong',null,money(y.after))}]}):null,

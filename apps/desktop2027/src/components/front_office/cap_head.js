@@ -5,6 +5,7 @@ import { store } from '../../core/store.js';
 import { StackBar } from '../../lib/svg.js';
 import { sectionHref } from '../kit/kit.js';
 import { AREA, KIND, planHref, Amount, countWords, closingNext, at, brief, NameLink, Go, button, small, words, known, lo, hi, usd, midway, LIM, CAP, tagCounted } from './desk.js';
+import { roomBasis } from '../../data/cap_room.js';
 import { add, sub, planStatus } from '../../data/planner.js';
 
 const OPEN = 'office.head';
@@ -43,7 +44,7 @@ export function ClosingSoon(d, { cls = '' } = {}) {
   return h('p', { class: `fo-soon${cls ? ` ${cls}` : ''}` }, h('b', null, 'Closing next'), next.slice(0, 2).map((g) => h('span', null, `${KIND[g.kind]}, ${at(g.closes)}: `, g.ids.map((id, i) => [i ? ', ' : '', NameLink(d, id)]))), next.length > 2 ? Go(`${next.slice(2).reduce((a, g) => a + g.ids.length, 0)} more`, sectionHref(AREA, 'Contract Actions')) : null);
 }
 /** Whether a season's room is what the league counts today, a projection, or what it would be with the plan. The word is always beside the figure. */
-export const roomKind = (d, k) => (d.book.plan.moves.length && words(d.x.room[k]) !== words(d.none.room[k]) ? 'with your plan' : k ? 'projected' : 'confirmed');
+export const roomKind = (d, k) => (d.book.plan.moves.length && words(d.x.room[k]) !== words(d.none.room[k]) ? 'with your plan' : k ? roomBasis(k, d.x.caps[k]) : 'confirmed');
 /** Today's standing against the limits, in one quiet line. A limit that is full or broken says so. */
 function Standing(d, limits) {
   const of = (name) => limits.find((l) => l[0] === name), ending = d.team.rows.filter((r) => r.finalYear).length, tone = { bad: 'is-bad', full: 'is-soon' };
@@ -51,7 +52,8 @@ function Standing(d, limits) {
   return h('dl', { class: 'sx-line ondark fo-line' }, ['Active roster', 'Injured reserve', 'Taxi squad', 'Loaded contracts', 'Mid-year deals'].map(of).filter((l) => l[1] !== 'Not known').map(fact), h('div', null, h('dt', null, `Contracts ending after ${d.team.season}`), h('dd', null, String(ending))));
 }
 /** A phone has room for one word. */
-const kindWords = (kind) => (kind === 'with your plan' ? [h('span', { class: 'is-long' }, kind), h('span', { class: 'is-short' }, 'plan')] : kind);
+const SHORT_KIND = { 'with your plan': 'plan', [roomBasis(1)]: 'projected' };
+const kindWords = (kind) => (SHORT_KIND[kind] ? [h('span', { class: 'is-long' }, kind), h('span', { class: 'is-short' }, SHORT_KIND[kind])] : kind);
 /** slim: only the line that stays, for a page that shows the seasons itself. soon: false where the page says what closes next itself. */
 export function CapHead(d, { slim = false, soon: tell = true } = {}) {
   const { team, x, none, book } = d, open = !slim && isOpen(), n = book.plan.moves.length, limits = limitsToday(d), warn = warningOf(d, limits), next = closingNext(d), charges = sectionHref(AREA, 'Adjustments & Penalties');

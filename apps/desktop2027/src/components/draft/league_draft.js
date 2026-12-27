@@ -2,6 +2,7 @@
 // Every page has a plain address (#/rookie-draft/mock-draft); the area's own address opens its first page, so older links still land.
 import {h} from '../../lib/dom.js';
 import {StatePanel} from '../state/state.js';
+import {tabFor} from '../kit/own.js';
 import {PageHead,sectionFrom,sectionHref,sectionSlug} from '../kit/kit.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {DRAFT_BOOK} from '../../data/draft_book.js';
@@ -30,13 +31,13 @@ const NEEDS_HISTORY=['Results','Drafts','How picks turned out','Owner tendencies
 const VIEW={'My picks':(s,id)=>[...MyPicks(s,id),Salaries()],'All picks':(s,id)=>[...AllPicks(s,id),Salaries()],Prospects,'My board':MyBoard,'Mock draft':MockDraft,'Round 6 order':RoundSix,'Draft Room':DraftRoom,Results,Drafts,'How picks turned out':Outcomes,'Owner tendencies':Owners,'Pick trades':PickTrades};
 /** A page opened from inside another one, so it isn't in the row of pages: every franchise's picks, from the switch on My picks. */
 const UNDER={'All picks':'My picks'};
-const link=(name,on,cls,inside=false)=>h('a',{class:cls,href:sectionHref('rookie-draft',name),'aria-current':on?(inside?'true':'page'):null,'data-fk':'tab:'+sectionSlug(name)},name==='Draft Room'?'Draft room':name);
+const link=(name,on,cls,inside=false,words=s=>s)=>h('a',{class:cls,href:sectionHref('rookie-draft',name),'aria-current':on?(inside?'true':'page'):null,'data-fk':'tab:'+sectionSlug(name)},name==='Draft Room'?'Draft room':words(name));
 const stampOf=(page,f,snapshot)=>page==='Draft Room'&&roomStamp()||(page==='Prospects'?prospectAsked()?'Shared Players profile · prospect view':DRAFT_BOOK?.rookies?'Prospect file: '+snapshotDateLabel(DRAFT_BOOK.rookies.asOf)+' · MFL player list':'':page==='My board'?'Private to '+f.name:page==='Mock draft'?'Private to '+f.name+' · nothing is sent':'')||'Picks and results as of '+snapshotDateLabel(snapshot.draft.snapshotDate);
 const EVENT=(area,snapshot)=>area==='History'?'Every UPS rookie draft':(area==='Results'||area==='Draft Room'&&roomStamp()?snapshot.season:snapshot.season+1)+' Rookie Draft';
 export function LeagueDraft({snapshot,franchise}){
  const {area,page}=draftPage(),f=franchiseById(franchise.id),pages=DRAFT_AREAS.find(([a])=>a===area)[1];
  return h('div',{class:'pg research-page dr-page'},PageHead({title:'Rookie Draft',stamp:EVENT(area,snapshot),right:h('span',{class:'sub dr-stamp'},stampOf(page,f,snapshot))}),
   h('nav',{class:'fo-nav kit-tabs','aria-label':'Rookie Draft sections'},DRAFT_AREAS.map(([a])=>link(a,a===area,'ubtn'))),
-  pages.length>1?h('nav',{class:'dr-sub is-slide','aria-label':area+' pages'},pages.filter(p=>!UNDER[p]).map(p=>link(p,p===page||UNDER[page]===p,'dr-sub-link',p!==page))):null,
+  pages.length>1?h('nav',{class:'dr-sub is-slide','aria-label':area+' pages'},pages.filter(p=>!UNDER[p]).map(p=>link(p,p===page||UNDER[page]===p,'dr-sub-link',p!==page,tabFor(franchise.id)))):null,
   snapshot.draft.inventory.length?h('div',{class:'dr-view'},!snapshot.draft.history.length&&NEEDS_HISTORY.includes(page)?StatePanel({kind:'empty',title:'No draft results are recorded yet'}):VIEW[page](snapshot,franchise.id)):StatePanel({kind:'unavailable',title:'Draft picks aren’t available right now'}));
 }

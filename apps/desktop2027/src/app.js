@@ -14,7 +14,7 @@ import { register, startRouter, getScreen } from './core/router.js';
 import * as S from './core/app_state.js';
 import { Ribbon } from './components/ribbon/ribbon.js';
 import { renderHeader, installFolding } from './components/header/header.js';
-import { Footer } from './components/footer/footer.js';
+import { Footer, noticesWords } from './components/footer/footer.js';
 import { createPopovers, Menu, AlertsPanel } from './components/panel/panel.js';
 import { openDialog, whenDialogsClose } from './components/dialog/dialog.js';
 import { installToastHost, toast, getMessages, onMessages, resetMessages } from './components/toast/toast.js';
@@ -134,7 +134,7 @@ const actions = {
   clearReports: (e) => confirmDialog({ title: 'Clear saved reports?', body: 'This removes the saved reports on this device. It cannot be undone.', confirm: 'Clear saved reports', opener: e && e.currentTarget, onConfirm: () => { clearQueue(); render(); } }),
   pickFranchise: (opener) => openFranchisePicker(opener), signIn, canSignIn: () => live.connected,
   demoDialog: (opener) => openDialog({ title: 'Example dialog', returnFocus: opener, body: h('p', null, 'Focus stays in this dialog. Escape closes it and focus returns to the button that opened it.'), actions: [{ label: 'Close', variant: 'pri' }] }),
-  demoToast: () => { announce('demo-toast:' + Date.now(), 'Example toast shown. It is also listed in Messages.'); toast({ title: 'Example toast', body: 'It pauses while you point at it or focus it, and is saved under Messages.', kind: 'info' }); },
+  demoToast: () => { announce('demo-toast:' + Date.now(), 'Example toast shown. It is also listed under Notices on this page.'); toast({ title: 'Example toast', body: 'It pauses while you point at it or focus it, and is listed under Notices on this page.', kind: 'info' }); },
 };
 
 function confirmDialog({ title, body, confirm, onConfirm, opener }) {
@@ -169,8 +169,8 @@ function openSearch(opener) {
   const dlg = openDialog({ title: 'Search', returnFocus: opener, initial: '#srch-q', body: [h('p', { class: 'muted' }, 'Search pages and public design guidance. Private bids, notes, draft boards and commissioner records are excluded; real permissions are not verified.'), input, results], actions: [{ label: 'Close' }] });
 }
 function openMessages(opener) {
-  const msgs = getMessages();
-  openDialog({ title: `Messages (${msgs.length})`, returnFocus: opener, size: 'large', body: msgs.length ? h('ol', { class: 'ulist' }, msgs.map((m) => h('li', null, h('span', null, h('b', null, m.title), m.body ? h('small', null, m.body) : null)))) : h('p', { class: 'muted' }, 'No messages yet. Everything a toast says is also kept here.'), actions: [{ label: 'Close', variant: 'pri' }] });
+  const msgs = getMessages();   // this page's own notices: nothing from another owner, and nothing that is kept
+  openDialog({ title: noticesWords(msgs.length), returnFocus: opener, size: 'large', body: msgs.length ? h('ol', { class: 'ulist' }, msgs.map((m) => h('li', null, h('span', null, h('b', null, m.title), m.body ? h('small', null, m.body) : null)))) : h('p', { class: 'muted' }, 'No notices yet. What this page tells you as you use it is listed here.'), actions: [{ label: 'Close', variant: 'pri' }] });
 }
 
 let calendarMine = true;
@@ -234,7 +234,7 @@ function renderChrome() {
     alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct'), calendarOpen: pop.isOpen('cal'), bar: true });
   drawBar(markers, v.mode === 'out' && live.connected ? [] : DESTINATIONS);
   const band = live.connected && asksWhose(v, location.hash) ? null : bandFor(v, current.id), had = bandHost.contains(document.activeElement) ? document.activeElement.dataset.key : null, open = [...bandHost.querySelectorAll('details')].map((d) => d.open), cm = current.id === 'commissioner' ? CommissionerBand({ name: mine()?.name ?? 'the commissioner' }) : null;
-  bandHost.replaceChildren(...(cm ? [cm] : []), ...(band ? [ViewingBand({ kind: band, franchise: S.franchise(), hidden: PRIVATE_TO_OWNER, tools: cm || band !== 'viewing' ? null : TeamTools({ franchise: S.franchise() }), onChoose: openFranchisePicker, onSignIn: v.me ? null : signIn, onStop: band === 'out' ? null : stopLooking })] : []));
+  bandHost.replaceChildren(...(cm ? [cm] : []), ...(band ? [ViewingBand({ kind: band, franchise: S.franchise(), mine: v.me ? mine()?.name ?? '' : '', hidden: PRIVATE_TO_OWNER, tools: cm || band !== 'viewing' ? null : TeamTools({ franchise: S.franchise() }), onChoose: openFranchisePicker, onSignIn: v.me ? null : signIn, onStop: band === 'out' ? null : stopLooking })] : []));
   [...bandHost.querySelectorAll('details')].forEach((d, i) => { if (open[i] && open.length === bandHost.querySelectorAll('details').length) d.open = true; });
   if (had) (bandHost.querySelector(`[data-key="${had}"]`) || els.main).focus({ preventScroll: true });
   els.footer.replaceChildren(Footer({ build: state.build, messageCount: getMessages().length, onMessages: openMessages, onReport: reportIssue }));
@@ -280,7 +280,7 @@ function render() {
   if (pop.current) { const key = pop.current.key, o = openers()[key] ?? (key.startsWith('nav:') ? $(`[data-key="d:${CSS.escape(key.slice(4))}"]`, els.bar) : null); if (o) { pop.current.opener = o; o.setAttribute('aria-expanded', 'true'); } }   // the header was rebuilt: re-point the open panel at the new button
   if (pop.isOpen('alerts')) { const cur = pop.current; const body = alertsNode(), within = cur.node.contains(document.activeElement); cur.node.replaceChildren(body); if (within) body.querySelector('button, a')?.focus({ preventScroll: true }); }
   redrawPop('cal', calendarNode); redrawPop('acct', accountNode);
-  const m = $('#ups-messages'); if (m) m.textContent = `Messages (${getMessages().length})`;
+  const m = $('#ups-messages'); if (m) m.textContent = noticesWords(getMessages().length);
 }
 
 /** Where the reader was on each page they opened, so Back returns to the same place. Kept in memory for this visit only. */
@@ -349,7 +349,8 @@ async function start() {
   applyPrefs(state.prefs);
   mountAnnouncer(); installToastHost(); installEventRecorder(); resetMessages();
   pop = createPopovers(els.header);
-  onMessages((n) => { const m = $('#ups-messages'); if (m) m.textContent = `Messages (${n})`; });
+  onMessages((n) => { const m = $('#ups-messages'); if (m) { m.textContent = noticesWords(n); m.hidden = !n; } });
+  onWhose(resetMessages);   // one person's notices are never left for the next
   { // the build stamp arrives as a script file (build-info.js), never through the network API: the content policy forbids any request
     const b = window.__UPS_BUILD__;
     if (b) state.build = { id: String(b.buildId || 'dev'), short: String(b.buildId || 'dev'), dateLabel: String(b.builtDate || '').slice(0, 10) || 'dev build', commit: b.commit || null, builtAt: b.builtAt || null, digest: b.digest || null };

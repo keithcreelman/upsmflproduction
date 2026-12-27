@@ -13,7 +13,7 @@ import {salaryBox,Checks,loadedCheck,RoomTable,Buttons,planOf} from './deals.js'
 const SHAPES=[{id:'1',label:'One year'},{id:'2',label:'Two years, even'},{id:'loaded',label:'Two years, loaded'}];
 export function ExtendView(team,{selected,onSelect}){
  const find=r=>r.actions.find(a=>a.key==='extend'||a.key==='extendLater'),list=team.rows.filter(find).sort((a,b)=>a.name.localeCompare(b.name));
- if(!list.length)return [block('Extend',h('p',{class:'muted'},'None of your players can be extended for '+team.off.season+'.'))];
+ if(!list.length)return [block('Extend',h('p',{class:'muted'},'Nobody on this roster can be extended for '+team.off.season+'.'))];
  let row=list.find(r=>r.id===selected)??list[0],shape='1',first=null;
  const box=h('div',{class:'fo-controls fo-years'}),out=h('div',{class:'fo-whatif',role:'region','aria-label':'What changes'}),when=h('p',{class:'muted'});
  const show=()=>{

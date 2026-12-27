@@ -15,6 +15,7 @@ import {LEAGUE_HISTORY} from '../data/league_history.js';
 import {PAST_SEASONS} from '../data/past_seasons.js';
 import {FranchiseProfile,FranchiseList,profileView} from '../components/league/franchise.js';
 import {currentWeek,hasSchedule,lastWeek,isFinal,weekState} from '../components/league/season_model.js';
+import {tabFor} from '../components/kit/own.js';
 import {PageHead,SectionTabs,sectionFrom,sectionHref,sectionSlug,viewParts,keepView} from '../components/kit/kit.js';
 import {VerifiedMoves,VerifiedTradedPicks} from '../components/standings/transactions_verified.js';
 import {IssueArchive,PreviewList,issueTitle} from '../components/standings/center_verified.js';
@@ -50,7 +51,7 @@ export const calendarScreen=defineScreen({id:'calendar',title:'Calendar',destina
 // The Calendar button in the header opens the same calendar as League › Calendar, on a page of its own.
 function calendarPage(snapshot,me){
  const state={},panel=h('div',{class:'fo-panel'});let view='League Calendar';
- const draw=focus=>{panel.replaceChildren();append(panel,[ViewBar(Views({label:'Calendar views',views:CALENDAR_VIEWS,value:view,id:'lg-view-',onPick:(v,id)=>{view=v;draw(id);}}),CalendarFeeds()),LeagueCalendar({snapshot,me,view,state,level:'h2'})]);if(focus)panel.querySelector('#'+focus)?.focus();};
+ const draw=focus=>{panel.replaceChildren();append(panel,[ViewBar(Views({label:'Calendar views',views:CALENDAR_VIEWS,value:view,id:'lg-view-',words:tabFor(me),onPick:(v,id)=>{view=v;draw(id);}}),CalendarFeeds()),LeagueCalendar({snapshot,me,view,state,level:'h2'})]);if(focus)panel.querySelector('#'+focus)?.focus();};
  draw();return h('div',{class:'pg research-page lg-page'},PageHead({title:'Calendar',stamp:'One calendar for UPS'}),panel);
 }
 // League from recorded data. Views with no data behind them are left out rather than filled with samples.

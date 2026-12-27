@@ -11,7 +11,8 @@
 //   reserve in full) less the penalties the league already has on record for that season. It also gives the parts:
 //     beforePenalties  the limit less signed salaries        penalties  what is already charged to that season, or null when nobody here can know
 //     atMost           true while a penalty may still be missing, so the room can only be lower        New rookies and new contracts are never in it.
-//   Later seasons: commitments only, so room is null.
+//   Later seasons: commitments only, so room is null. `assumed` {limit, room} is the same sum if the league's limit stays what it is, less signed salaries. The
+//   $300,000 limit stands until it is changed (league_context_v1.md A.1) and nothing has been announced for a later season, so a page always says it is an if.
 import {commitments} from './cap_adjustments.js';
 import {todayOr} from './today.js';
 import {capAt} from './trade_season.js';
@@ -26,6 +27,8 @@ export function nextRoomNote(cap){
  const {penalties:p,season,atMost}=cap,known=p===null?'':p<0?'Includes '+moneyExact(-p)+' in known '+season+' credits. ':p?'After '+moneyExact(p)+' in known '+season+' penalties. ':atMost?'':'No '+season+' penalties so far. ';
  return known+(p===null?season+' penalties aren’t known here, so '+(cap.room<0?'it could be further over':'this is the most it can be')+'. ':atMost?'Some penalties aren’t priced yet, so '+(cap.room<0?'it could be further over':'this is the most it can be')+'. ':'')+NEXT_SEASON_LEAVES_OUT;
 }
+/** How firm a season's room is, in the same words on every page. ahead: seasons after this one. limit: the cap limit counted for it. */
+export const roomBasis=(ahead,limit)=>ahead<=0?'confirmed':ahead===1?'projected, before rookies':'only if the limit stays '+moneyExact(limit);
 const num=v=>Number.isFinite(v)?v:null;
 const STATUS={ROSTER:'active',INJURED_RESERVE:'ir',TAXI_SQUAD:'taxi'};
 // Whether a limit binds on a day is answered in one place, trade_season.js. Here only the day is known, so it is judged as the day ends. While the Free Agent
@@ -57,7 +60,7 @@ export function capRoom({snapshot,franchiseId,season=snapshot?.season,day}){
  else if(!blank&&(active===null||ir===null))missing.push('salaries');
  if(ahead<0){missing.push('that season');return out(null,null);}
  const salaries=active===null||ir===null?null:active+ir;
- if(ahead>=2){missing.push('the '+season+' limit');return out(null,salaries);}
+ if(ahead>=2){missing.push('the '+season+' limit');return {...out(null,salaries),assumed:limit===null||salaries===null?null:{limit,room:limit-salaries}};}
  if(projected)return out(null,salaries);
  const total=num(sum?.reportedSalary);
  let adjustments=total===null||salaries===null?null:total-salaries;

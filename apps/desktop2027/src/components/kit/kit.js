@@ -105,6 +105,6 @@ export function sectionFrom(sections, hash = location.hash) {
 export const viewParts = (hash = location.hash) => (hash || '').replace(/^#\/?/, '').split('/').slice(2).map((x) => x.toLowerCase());
 /** Keeps the address in step with a view chosen on the page, so a reload, a bookmark or a shared link opens the same one. Adds no Back step. */
 export const keepView = (area, section, ...parts) => { const to = [sectionHref(area, section), ...parts.filter(Boolean)].join('/'); if (location.hash !== to) history.replaceState(history.state, '', to); };
-/** SectionTabs({ area, label, sections, active }): real links; the router redraws the page on the chosen section. */
-export const SectionTabs = ({ area, label, sections, active }) => h('nav', { class: 'fo-nav kit-tabs', 'aria-label': label },
-  sections.map((s) => h('a', { class: 'ubtn', href: sectionHref(area, s), 'aria-current': s === active ? 'page' : null, 'data-fk': `tab:${sectionSlug(s)}` }, s)));
+/** SectionTabs({ area, label, sections, active, words? }): real links; the router redraws the page on the chosen section. words(name): what a tab reads when that isn't its name. */
+export const SectionTabs = ({ area, label, sections, active, words = (s) => s }) => h('nav', { class: 'fo-nav kit-tabs', 'aria-label': label },
+  sections.map((s) => h('a', { class: 'ubtn', href: sectionHref(area, s), 'aria-current': s === active ? 'page' : null, 'data-fk': `tab:${sectionSlug(s)}` }, words(s))));

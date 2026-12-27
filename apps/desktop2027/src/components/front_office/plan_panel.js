@@ -67,8 +67,8 @@ export const Privacy = (d) => { const who = whose(), account = savedAccount(); r
 
 function Box(d, hide, { id }) {
   const { x } = d;
-  return [h('div', { class: 'fo-box-h' }, PlanSelect(d, id), hide), h('div', { class: 'fo-box-r' }, h('b', null, words(x.room[1])), h('small', null, `room in ${d.next}`)), tagTotals(x, d.next),
-    h('dl', { class: 'fo-box-d' }, h('dt', null, `${d.team.season} room`), h('dd', null, d.team.cap.room === null ? 'Not known' : words(x.room[0])), h('dt', null, `${d.next} after rookies${x.buy[1] ? ' and auction' : ''}`), h('dd', null, words(x.after[1])), h('dt', null, `Players for ${d.next}`), h('dd', null, `${x.n} of ${LIM.min} to ${LIM.max}`)),
+  return [h('div', { class: 'fo-box-h' }, PlanSelect(d, id), hide), h('div', { class: 'fo-box-r' }, h('b', null, words(x.room[1])), h('small', null, `room in ${d.next}, before rookies`)), tagTotals(x, d.next),
+    h('dl', { class: 'fo-box-d' }, h('dt', null, `${d.team.season} room`), h('dd', null, d.team.cap.room === null ? 'Not known' : words(x.room[0])), h('dt', null, `${d.next} room, after rookies${x.buy[1] ? ' and auction' : ''}`), h('dd', null, words(x.after[1])), h('dt', null, `Players for ${d.next}`), h('dd', null, `${x.n} of ${LIM.min} to ${LIM.max}`)),
     Notices(d), Checks(d), MoveList(d), h('p', { class: 'fo-row' }, h('a', { class: 'ubtn pri', href: planHref('plan') }, 'Open the plan'), UndoRedo(d)), h('p', { class: 'muted' }, keptWords(d)), Privacy(d)];
 }
 

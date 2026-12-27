@@ -35,9 +35,9 @@ export function TagTracker(d,draw){
   future?[pick('state','Eligibility',[any('All'),['yes',ELIGIBLE.yes],['no',ELIGIBLE.no],['open',ELIGIBLE.open]],'state'),pick('band','Salary now',[any('Any'),...BANDS.map((b,i)=>[String(i),bandWords(b)])],'band'),pick('sort','In order of',SORTS,'sort')]:null);
  if(!future)return [bar,...Finished(d,f.season,f)];
  const head=[['Player','l'],['Team','l'],['Side','l'],'Salary now','Tag estimate','Change','Points',['Can he be tagged?','l wrap']];
- return [bar,h('div',{class:'fo-split fo-tracker'},h('div',null,H(cycle+' tag candidates',small(plural(list.length,'player'))),
+ return [bar,h('div',{class:'fo-split fo-tracker'},h('div',null,H('Contracts that end, and what a '+cycle+' tag would cost',small(plural(list.length,'player'))),
    rows.length?null:h('p',{class:'muted'},'MFL no longer lists the contracts that ended, so nobody can be listed here yet.'),
-   shown.length?table(cycle+' tag candidates',head,shown.map(r=>({class:r.franchiseId===d.me?'is-mine':null,cells:[Name(r.row,{pos:true}),d.teamOf(r.franchiseId),r.side?SHORT[r.side]:'Not known',usd(r.salary),r.price===null?'None':[(r.atLeast?'At least ':'')+usd(r.price),r.ranks?small(' '+r.ranks):null],r.change===null?'–':signedWords(r.change),scored(r.row),
+   shown.length?table('Contracts that end, and what a '+cycle+' tag would cost',head,shown.map(r=>({class:r.franchiseId===d.me?'is-mine':null,cells:[Name(r.row,{pos:true}),d.teamOf(r.franchiseId),r.side?SHORT[r.side]:'Not known',usd(r.salary),r.price===null?'No estimate':[(r.atLeast?'At least ':'')+usd(r.price),r.ranks?small(' '+r.ranks):null],r.change===null?'–':signedWords(r.change),scored(r.row),
      [ELIGIBLE[r.state],h('small',{class:'gd-block'},[r.why,...tagsOfPlayer(r.row.id).filter(t=>t.season<team.season).slice(0,1).map(t=>'Last tagged in '+t.season+', '+usd(t.salary)+'.')].join(' '))]]})),{stack:true,cls:'fo-top'}):rows.length?h('p',{class:'muted'},'None match.'):null,
    list.length>shown.length?h('p',null,h('button',{type:'button',class:'ubtn',on:{click:()=>set({all:true})}},'Show all '+list.length)):null,
    h('p',{class:'muted'},'No '+cycle+' tag price is official yet. '+tagBasis(board)+' Points, PPG and rank are the '+team.season+' regular season under UPS scoring. A player with no tag may still be extended, so nobody here is certain to reach an auction.'),

@@ -12,6 +12,7 @@ import {LIMITS} from '../../data/restructure.js';
 import {kindOpen,notOpenYet} from '../../data/cap_season.js';
 import {contractType,atMost,moneyExact} from '../../format/index.js';
 import {chargesFor} from './league_facts.js';
+import {roomBasis} from '../../data/cap_room.js';
 import {money} from './parts.js';
 import {openingNote} from '../../data/cap_team.js';
 export const typeWords=status=>{const t=contractType(status);return [t.label,...t.modifiers.map(m=>m.toLowerCase())].join(' · ');};
@@ -39,15 +40,16 @@ export function loadedCheck(plan){
  const {after,limit,unknown}=plan.loaded,over=after>limit&&plan.problems.some(p=>/loaded contracts/.test(p));
  return [over?false:unknown&&after+unknown>limit?null:true,'Loaded contracts after this: '+after+' of '+limit+(unknown?', and '+unknown+' that can’t be told':'')+'.'];
 }
-/** The cap by season before and after. Only the planned season has a room; later limits aren't set. Until every charge on it is known, that room is the most it could be. */
-export function RoomTable(plan,caption='Your cap before and after'){
+/** The cap by season before and after. The planned season's room is a projection; a later season's holds only if the limit stays, and is said to. Until every charge on it is known, that room is the most it could be. */
+export function RoomTable(plan,caption='Cap before and after'){
  const over=plan.years.find(y=>y.year===plan.season&&y.roomAfter<0);   // no less than this much over: more charges can only add to it
- const most=v=>plan.upTo&&v!==null?atMost(v):money(v),later=()=>h('span',{class:'muted'},'Limit not set'),change=y=>y.roomAfter===null||y.roomBefore===null?null:y.roomAfter-y.roomBefore;
+ const most=v=>plan.upTo&&v!==null?atMost(v):money(v),later=salary=>h('span',{class:'muted'},salary===null?money(null):moneyExact(CAP-salary)),change=y=>y.roomAfter===null||y.roomBefore===null?null:y.roomAfter-y.roomBefore;
  const table=DataTable({caption,rows:plan.years,columns:[{key:'year',label:'Season',id0:true,render:y=>String(y.year)},
   {key:'a',label:'Salaries now',num:true,render:y=>money(y.salaryBefore)},{key:'b',label:'Salaries after',num:true,render:y=>money(y.salaryAfter)},...(plan.years.some(y=>y.penalty!==0)?[{key:'p',label:'Cut penalties',num:true,render:y=>money(y.penalty)}]:[]),
-  {key:'c',label:'Room now',num:true,render:(y)=>y.year>plan.season?later():most(y.roomBefore)},{key:'d',label:'Room after',num:true,render:y=>y.year>plan.season?later():h('strong',null,most(y.roomAfter))},
-  {key:'e',label:'Change',num:true,render:y=>y.year>plan.season?h('span',{class:'muted'},'–'):change(y)===null?money(null):h('span',null,change(y)>0?'+':'',money(change(y)))}]});
- return over?h('div',null,table,h('p',{class:'fo-warn fo-over'},'This would put you '+moneyExact(-over.roomAfter)+' over the '+usd(CAP)+' limit in '+over.year+'. The limit applies from the Free Agent Auction to the end of the season.')):table;
+  {key:'c',label:'Room now',num:true,render:(y)=>y.year>plan.season?later(y.salaryBefore):most(y.roomBefore)},{key:'d',label:'Room after',num:true,render:y=>y.year>plan.season?later(y.salaryAfter):h('strong',null,most(y.roomAfter))},
+  {key:'e',label:'Change',num:true,render:y=>y.year>plan.season?y.salaryBefore===null||y.salaryAfter===null?money(null):h('span',{class:'muted'},y.salaryBefore>y.salaryAfter?'+':'',money(y.salaryBefore-y.salaryAfter)):change(y)===null?money(null):h('span',null,change(y)>0?'+':'',money(change(y)))}]});
+ const later1=plan.years.filter(y=>y.year>plan.season).map(y=>y.year),basis=h('p',{class:'muted cap'},plan.season+' room is '+roomBasis(1)+'.'+(later1.length?' '+later1.join(' and ')+' room holds '+roomBasis(2,CAP)+'.':''));
+ return over?h('div',null,table,basis,h('p',{class:'fo-warn fo-over'},'This would put you '+moneyExact(-over.roomAfter)+' over the '+usd(CAP)+' limit in '+over.year+'. The limit applies from the Free Agent Auction to the end of the season.')):h('div',null,table,basis);
 }
 export function planOf(team,moves){
  const next=team.off.ahead>0,charges=next?chargesFor(team.franchiseId,team.off.season):null,plan=evaluatePlan(team,moves,{charges});

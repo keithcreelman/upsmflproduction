@@ -10,6 +10,8 @@ import { openPlayerProfile } from '../player/profile.js';
 import { kindOpen } from '../../data/cap_season.js';
 import { openingNote } from '../../data/cap_team.js';
 import { doesWords } from './intent.js';
+import { tagStatus } from '../../data/tag_status.js';
+import { sectionHref } from '../kit/kit.js';
 import { moveKey } from '../../data/plans.js';
 import { KIND, NameLink, H, Choice, Tag, button, select, small, table, usd, at, leftWords, opensAt, LIM, howMany } from './desk.js';
 
@@ -17,6 +19,8 @@ const STATES = { open: ['Open', 'Open now'], soon: ['Opens soon', 'Opening soon'
 const KINDS = [['', 'Every kind'], ['extend', 'Extensions'], ['mym', 'Mid-year deals'], ['tag', 'Tags'], ['rs', 'Restructures'], ['opt', 'Rookie options']], FOUR_WEEKS = 28 * 864e5, SOME = 12, NO_DATE = 9e15;
 const dayEnd = (d) => (d ? Date.parse(`${d}T23:59:59-04:00`) : null);   // these dates all fall in daylight time
 
+/** The one allowance every tag choice below draws on: how many could use a tag, and how few there are. */
+const TagLine = (d) => { const t = tagStatus(d.team); return t.total ? h('p', { class: 'fo-allow' }, h('b', null, `${t.season} tags: at most two. `), t.sides.filter((s) => s.can.length).map((s, i) => `${i ? ' ' : ''}One for ${s.key === 'offense' ? 'offense' : 'defense, a kicker or a punter'}, and ${plural(s.can.length, 'player')} could use it.`), ' ', h('a', { class: 'ulink', href: `${sectionHref('front-office', 'Contract Actions')}/tags` }, 'Compare tags')) : null; };
 /** What can be done with one contract: [{ r, k, what, st, from, to }]. */
 export function actionsOf(d, r) {
   const x = d.terms(r.id), { now } = d, { cal, opens } = d.D, list = []; if (!x) return list;
@@ -83,6 +87,6 @@ export function AllActions(d, { open }) {
       h('div', { class: 'fo-row' }, Plan(d, a), st === 'open' && !league ? button('Review', () => open('player', a.r.id), { variant: 'sm', name: `Review: ${a.what}, ${a.r.name}` }) : null, h('button', { type: 'button', class: 'fo-nm', 'aria-label': `Contract history: ${a.r.name}`, on: { click: (e) => openPlayerProfile(a.r.id, e.currentTarget, { tab: 'History' }) } }, 'Contract history'))] })), { cls: 'fo-acts' }) : h('p', { class: 'muted' }, 'Nothing is open right now.'),
     some ? button(`See all ${list.length}`, () => set({ state: st })) : null);
   };
-  return [h('div', { class: 'fo-row fo-planbar sx-tools' }, Choice('Whose contracts', [['me', ownOr(d.me, 'My team', 'This team')], ['league', 'Whole league']], league ? 'league' : 'me', (k) => set({ league: k === 'league' })), league ? Choice('What to show', [['win', 'Actions'], ['use', 'Limits used']], used ? 'use' : 'win', (k) => set({ used: k === 'use' })) : null, used ? null : select('fo-kind', 'Kind of action', KINDS, v.kind, (k) => set({ kind: k })), used ? null : jump), h('p', { class: 'fo-only' }, 'Planning only. A choice here goes in your plan. Send it from today’s Front Office.'),
+  return [h('div', { class: 'fo-row fo-planbar sx-tools' }, Choice('Whose contracts', [['me', ownOr(d.me, 'My team', 'This team')], ['league', 'Whole league']], league ? 'league' : 'me', (k) => set({ league: k === 'league' })), league ? Choice('What to show', [['win', 'Actions'], ['use', 'Limits used']], used ? 'use' : 'win', (k) => set({ used: k === 'use' })) : null, used ? null : select('fo-kind', 'Kind of action', KINDS, v.kind, (k) => set({ kind: k })), used ? null : jump), h('p', { class: 'fo-only' }, 'Planning only. A choice here goes in your plan. Send it from today’s Front Office.'), used || league ? null : TagLine(d),
     ...(used ? Used(d) : [league ? h('p', { class: 'muted' }, `Tag prices are estimates. Nobody has been tagged for ${d.next} yet.`) : null, all.length ? null : h('p', { class: 'muted' }, `${plural(0, 'action')} of this kind.`), Object.entries(STATES).map(group)])];
 }

@@ -57,7 +57,7 @@ test('room on the taxi squad: ten at most, one defender, and 27 left on the acti
  assert.match(taxiRoom({...squad,taxi:9,defenders:0},'WR').why,/no defender/);                      // TAX-11
  assert.equal(taxiRoom({...squad,taxi:9,defenders:0},'LB').ok,true);assert.match(taxiRoom({...squad,taxi:9,defenders:0},'PK').why,/kickers and punters/);   // TAX-19
  assert.match(taxiRoom({...squad,defenders:0},'WR').note,/needs a defensive player/);
- assert.match(taxiRoom({...squad,active:27},'WR').why,/27 active players/);assert.equal(taxiRoom({...squad,active:28},'WR').ok,true);
+ assert.match(taxiRoom({...squad,active:27},'WR').why,/active roster has 27 players/);assert.equal(taxiRoom({...squad,active:28},'WR').ok,true);
 });
 test('the 2025 record is rebuilt from the league’s archive, and says nothing about anyone else',async()=>{
  const r=await readTaxi2025(APP);assert.equal(taxiText(r),readFileSync(OUTPUT,'utf8'));
@@ -111,7 +111,7 @@ test('the page says why not, and offers no button',()=>{
  no([rookie('71')],{weeks:{71:[1,2,3,4]}},/fourth one was permanent/,'Not eligible');
  no([rookie('71')],{taxiMoves:[]},/hasn’t settled/,'Can’t be confirmed');
  no([rookie('71',{draft:{year:2025,round:2}})],{},/2025 isn’t on record/,'Can’t be confirmed');
- no([rookie('71')],{filler:26},/27 active players/,'No room now');
+ no([rookie('71')],{filler:26},/active roster has 27 players/,'No room now');
  assert.equal(action(team([{id:'72',pos:'WR',type:'Vet-FAA',left:[5000]}]),'72'),undefined,'a veteran has no such line');
 });
 test('calling him up says which call-up it would be, and when it would be permanent',()=>{

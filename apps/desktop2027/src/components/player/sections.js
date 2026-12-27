@@ -6,7 +6,7 @@ import { Segmented } from '../controls/controls.js';
 import { Money } from '../money/money.js';
 import { franchiseById } from '../../data/sim_franchises.js';
 import { playerName, contractText, moveText } from '../../data/player_index.js';
-import { officeTeam, extensionPrice } from '../../data/cap_team.js';
+import { officeTeam, extensionPrice, cutEffect } from '../../data/cap_team.js';
 import { leagueNow } from '../../live/league_clock.js';
 import { recordedAav } from '../../data/contract_text.js';
 import { dateLabel, timeLabel, snapshotDateLabel, moneyExact, contractType } from '../../format/index.js';
@@ -101,7 +101,9 @@ function season(x) {
     fig([String(sum.top), h('span', null, ` of ${sum.games}`)], 'top-12 weeks'), fig(one(sum.best), 'best week'), fig(one(sum.lowest), 'lowest week')) : Text('No score in these weeks.'), gaps(x)], { tools: PeriodPick(x, 'season') });
 }
 /** What a cut costs today. With no price it says which kind of "no": loading, under review or not available, as Front Office does. */
-export const cutWords = (row, me) => { const state = row?.cut ? cutState(me, row) : 'Not available'; return state ? `Cut cost ${state.toLowerCase()}` : row.cut.cost === 0 ? 'Free to cut today' : `${exact(row.cut.cost)} to cut today`; };
+export const cutWords = (row, me) => { const state = row?.cut ? cutState(me, row) : 'Not available'; return state ? (row?.cut?.either ? `Cut penalty: free or ${exact(row.cut.either)}` : `Cut penalty ${state.toLowerCase()}`) : row.cut.cost === 0 ? 'No penalty to cut him today' : `${exact(row.cut.cost)} penalty to cut him today${row.chargeSeason ? `, on the ${row.chargeSeason} cap` : ''}`; };
+/** What a cut takes off and puts on, season by season: salary and penalty are different amounts, and often land in different seasons. */
+const effectLines = (row, season) => (cutEffect(row, season)?.years ?? []).map((y) => h('p', { class: 'pp-p' }, h('b', null, `${y.season} cap: `), y.released ? `${exact(y.released)} salary off` : 'no salary to take off', y.penalty === null ? ', penalty not known.' : y.penalty ? `, ${exact(y.penalty)} penalty on. Net ${y.net < 0 ? `${exact(-y.net)} less room` : y.net ? `${exact(y.net)} more room` : 'no change'}.` : ', no penalty.'));
 /** The same as a sentence, with the reason when there is no price. */
 const cutSentence = (row, me) => `${cutWords(row, me)}.${row?.cut && cutState(me, row) && row.cut.why ? ` ${row.cut.why}` : ''}`;
 /** His line in his own team's Front Office: contract, cut cost and what can be done. */
@@ -268,7 +270,7 @@ function contract(x, title = 'Contract') {
   const { p, index } = x, c = p.contract; if (!c) return Section('Contract', null, Text(p.franchiseId ? 'No contract is recorded for him.' : 'Free agent. No UPS contract.'));
   const years = c.salarySchedule.slice(0, c.remainingYears), most = Math.max(1, ...years.filter((v) => v !== null)), row = officeRow(x), cut = row?.cut;
   const bars = years.length === 1 ? h('p', { class: 'pp-one' }, h('b', null, money(years[0])), ` in ${index.season}, his last season`) : h('div', { class: 'pp-years' }, years.map((v, i) => h('div', null, v === null ? 'Not recorded' : money(v), UprightBar(v === null ? 0 : Math.max(3, (v / most) * 100)), h('small', null, String(index.season + i)))));
-  const old = cut && p.franchiseId === x.me ? oldPrices(x.me) : null, charge = !cut ? null : [h('b', null, cutWords(row, x.me)), cut.cost && row.chargeSeason ? h('small', null, ` charged to ${row.chargeSeason}`) : null,
+  const old = cut && p.franchiseId === x.me ? oldPrices(x.me) : null, charge = !cut ? null : [h('b', null, cutWords(row, x.me)), effectLines(row, index.season),
     cut.guaranteed && cut.earned != null && cut.cost != null ? [StackBar([['good', Math.min(100, (cut.earned / cut.guaranteed) * 100)], ['bad', (cut.cost / cut.guaranteed) * 100]]), h('small', null, `${exact(cut.earned)} earned of ${exact(cut.guaranteed)} guaranteed`)] : cut.why ? [h('br'), h('small', null, cut.why)] : null, old ? h('p', { class: 'pp-mu' }, old) : null];
   return Section(title, contractText(c), [Flag(c), bars, charge]);
 }

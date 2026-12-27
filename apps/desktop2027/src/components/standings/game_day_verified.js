@@ -1,6 +1,6 @@
 // Game Day from the league's own data: the week's scores, both lineups, the owner's draft, the scoreboard and the brackets.
 // It draws at once from what the page already read, asks for the rest, and draws again only when something new came back.
-import {ownOr,your} from '../kit/own.js';
+import {ownOr,tabFor,your} from '../kit/own.js';
 import {h} from '../../lib/dom.js';
 import {TIERS} from '../../core/tier.js';
 import {snapshotDateLabel} from '../../format/index.js';
@@ -142,7 +142,7 @@ export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
     return [tabs,OtherWeeks({id,shown:late,go:goWeek}),LaterWeek({id,week:late,...its,rosters:rosters?.data??null,answers,pos,filter:h('div',{class:'gd-bar'},filter),size,allowed:facts.allowed,folds,folded,redraw,retry:()=>askFor(wants,true)}),
      its.edit&&!its.edit.stuck?UnsavedBar({model:its.model,id,edit:its.edit,redraw}):null];
    }
-   return [tabs,pin,OtherWeeks({id,shown:week,go:goWeek}),ScoresNotice(model),h('div',{class:me.known?'gd-split':null},Section({id:'lineup',title:'Week '+week+' lineup',note:final?me.points===null?null:one(me.points)+' points':edit?'Same draft as My Matchups':null},lineup()),bench()),Hindsight(model,id,{answered,ask:connected()?askFor:null}),About(model,facts),bar];
+   return [tabs,pin,OtherWeeks({id,shown:week,go:goWeek}),ScoresNotice(model),h('div',{class:me.known?'gd-split':null},Section({id:'lineup',title:'Week '+week+' lineup',note:final?me.points===null?null:one(me.points)+' points':edit?'Same draft as '+tabFor(id)('My Matchups'):null},lineup()),bench()),Hindsight(model,id,{answered,ask:connected()?askFor:null}),About(model,facts),bar];
   }
   const top=h('div',{class:'gd-top'},seg('gd-mode','View',[['lineups','Lineups'],['prime','Prime Time']],prime?'prime':'lineups',v=>set({mode:v},'gd-mode:'+v)));
   if(prime)return [top,ScoresNotice(model),band,pin,!me.known&&!both?missing():null,About(model),bar];

@@ -43,7 +43,7 @@ export function LeagueAuctions({snapshot,franchise}){
   if(section==='Room'){const at=moment;moment=null;return panel.replaceChildren(...AuctionRoom(snapshot,franchise.id,{event,head,moment:at}));}
   if(section==='History'){if(!now.running)head.say('Off-season · no auction is running','off');return panel.replaceChildren(...History({snapshot,wins:both,replay:ROOMS_REPLAY,...now}));}
   if(tab==='Prepare')return panel.replaceChildren(...(section===tab?[]:[PreparePills(section,event)]),...PLAN[section]({snapshot,id:franchise.id,event,wins:section===PREPARE[2]?both.faa:both,replay:ROOMS_REPLAY}));
-  panel.replaceChildren(ResultTabs(section,event),...(both[event].length?VIEW[section]({snapshot,id:franchise.id,event,wins:both[event],both,replay:ROOMS_REPLAY}):[empty()]));
+  panel.replaceChildren(ResultTabs(section,event,franchise.id),...(both[event].length?VIEW[section]({snapshot,id:franchise.id,event,wins:both[event],both,replay:ROOMS_REPLAY}):[empty()]));
  };
  redraw();
  return h('div',{class:'pg research-page dr-page au-league ar-page'},top,panel);

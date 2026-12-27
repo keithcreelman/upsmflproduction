@@ -2,6 +2,7 @@
 // Only the signed-in owner sees it. Anyone looking at another team, the commissioner included, gets "Not shown".
 import {h} from '../../lib/dom.js';
 import {StatePanel} from '../state/state.js';
+import {connected,session} from '../kit/act.js';
 import {DataTable} from '../table/table.js';
 import {plural} from '../../format/index.js';
 import {franchiseById} from '../../data/sim_franchises.js';
@@ -16,10 +17,11 @@ function picksOwned(snapshot,id){
  const year=Math.max(...snapshot.draft.history.map(p=>p.year)),used=snapshot.draft.history.filter(p=>p.year===year&&p.franchiseId===id).map(slotLabel),held=teamPicks(snapshot.draft,id);
  return [used.length?year+': '+used.join(', ')+' (used)':null,held.rows.length?held.year+': '+held.rows.map(p=>'Round '+p.round+(p.own?'':' from '+franchiseById(p.originalFranchiseId).name)).join(', '):null].filter(Boolean).join('. ');
 }
-const NotShown=(snapshot,id,visit)=>h('section',{class:'dp-side-part'},h('h3',null,franchiseById(id).name+' · My board'),h('p',{class:'dp-note'},visit?'This owner’s private board, queue, tiers and notes are not shown to you. Switching teams never shows, copies or changes them.':'Private board, queue, tiers and notes are not shown to the commissioner. Switching franchises never shows, copies or changes them.'),
+const NotShown=(snapshot,id,visit)=>h('section',{class:'dp-side-part'},h('h3',null,franchiseById(id).name+(visit?' · Draft board':' · My board')),h('p',{class:'dp-note'},visit?'This owner’s private board, queue, tiers and notes are not shown to you. Switching teams never shows, copies or changes them.':'Private board, queue, tiers and notes are not shown to the commissioner. Switching franchises never shows, copies or changes them.'),
  rows([['Board','Not shown'],['Queue','Not shown'],['Watchlist','Not shown'],['Picks owned','Shown (league record). '+picksOwned(snapshot,id)]]));
 export function MyBoard(snapshot,id){
- if(visiting(id))return [heading('My board'),NotShown(snapshot,id,true)];
+ if(connected()&&!session().signedIn)return [heading('Draft board'),StatePanel({kind:'unavailable',title:'A draft board is private to its owner',body:'Sign in as your own franchise to build yours.'})];
+ if(visiting(id))return [heading('Draft board'),NotShown(snapshot,id,true)];
  const w=workbench(snapshot,id),out=h('div',{class:'dp-two'}),left=h('div',{class:'dr-view'}),status=h('p',{class:'sr-only',role:'status',tabindex:'-1'});
  const act=(fn,text)=>{fn();draw();if(text)say(text);};
  function draw(){

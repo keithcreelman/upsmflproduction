@@ -48,7 +48,7 @@ const lastBye=players=>players.every(p=>p.status!=='active'||byeKnown(p))?Math.m
 /** onSet(week): opens that week's lineup. */
 export function WeeksAhead({model,id,ui,set,lastWeek,size,onSet}){
  const t=model.read?.teams?.find(t=>t.id===id),now=model.read?.week,from=now+1;
- if(!t?.players)return StatePanel({kind:'unavailable',title:'Your roster isn’t available right now, so later weeks can’t be checked.'});
+ if(!t?.players)return StatePanel({kind:'unavailable',title:'This roster isn’t available right now, so later weeks can’t be checked.'});
  if(from>lastWeek)return Section({id:'ahead',title:'Weeks Ahead'},h('p',null,'No weeks are left after Week '+now+'.'));
  const {weeks,players,line,shown:c}=laterWeeks({model,id,picked:ui.ahead,lastWeek}),plan=byePlan(model,players,weeks),name=x=>{const p=line(x);return p?p.name+(p.pos?' ('+p.pos+')':''):'MFL player '+x;};
  const dark=players.filter(p=>p.status==='active'&&!byeKnown(p));   // whose bye isn't known, or who has no NFL team: never counted as playing

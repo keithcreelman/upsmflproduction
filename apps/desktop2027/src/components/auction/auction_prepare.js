@@ -104,7 +104,7 @@ function PrepareFaa({snapshot,id,wins,replay}){
  /** The plan can change here, in Quick look or in another tab: the figures, the split and the targets are drawn again from it, and the list of players isn't. */
  function paint(){
   const d=has?desk():null;keepPlace(stand,null,()=>stand.replaceChildren(Standing({snapshot,season,d,when})));
-  if(d)keepPlace(build,null,()=>build.replaceChildren(...[SectionHead('Build your auction','a plan, not bids'),WhosePlan(d),Notices(d),AuctionPlan(d,{bar:true})].flat(4).filter(Boolean)));
+  if(d)keepPlace(build,null,()=>build.replaceChildren(...[SectionHead(ownOr(id,'Build your auction','Try an auction plan'),'a plan, not bids'),WhosePlan(d),Notices(d),AuctionPlan(d,{bar:true})].flat(4).filter(Boolean)));
   keepPlace(ways,null,()=>ways.replaceChildren(...[d?Strategies(d):null].flat(3).filter(Boolean)));
   keepPlace(targets,null,()=>{plan=PlanTable({snapshot,id,index,most:SHORT,...toSpend(snapshot,id),desk:has?desk:null});targets.replaceChildren(plan.node);});
  }
@@ -113,7 +113,7 @@ function PrepareFaa({snapshot,id,wins,replay}){
   h('div',{class:'ar-work'},has?build:null,h('div',{class:'ar-side2'},h('section',{class:'ar-block'},SectionHead('Your targets','private · this browser only'),targets,OWN()),has?ComingUp(snapshot,id,{watched:()=>plan.draw(),page:10}):null)),ways,
   h('div',{class:'ar-folds'},
    Fold('Dates','cutdown, opening, last nominations, contract elections',h('section',{class:'ar-block',id:'ar-calendar'},SectionHead('Milestones','from the league calendar',link('Full calendar','#/calendar')),StackTable({caption:'Milestones of the '+season+' Free Agent Auction',rows,columns:[{key:'name',label:'Milestone',id0:true,render:r=>h('span',null,h('b',null,r.name),h('small',{class:'muted ar-kind'},r.kind))},{key:'when',label:'When',render:r=>r.when},{key:'how',label:'Status',render:r=>r.how}]}),h('p',{class:'ar-foot'},'The cutdown deadline is always 48 hours before the opening. If the opening moves, it moves too. It doesn’t change how cut penalties are charged.'))),
-   Fold('What applies to you','nominations, fines, and who you can’t bid on',Rules(),CantBid(snapshot,id,replay,season),h('section',{class:'ar-block'},SectionHead('The pool'),h('p',{class:'ar-foot'},'Preliminary until the cutdown deadline: it can still change as owners cut players, and nothing can be nominated. After that it is confirmed against MFL, and a question about a player is settled before anyone can nominate that player.'))),
+   Fold(ownOr(id,'What applies to you','What applies to this team'),ownOr(id,'nominations, fines, and who you can’t bid on','nominations, fines, and who this team can’t bid on'),Rules(),CantBid(snapshot,id,replay,season),h('section',{class:'ar-block'},SectionHead('The pool'),h('p',{class:'ar-foot'},'Preliminary until the cutdown deadline: it can still change as owners cut players, and nothing can be nominated. After that it is confirmed against MFL, and a question about a player is settled before anyone can nominate that player.'))),
    Fold('What every franchise has paid','every auction since 2021',ResearchBrief({snapshot,id,wins:wins.faa,replay})),
    h('p',{class:'ar-links'},link('Franchise research →',auctionHref('Franchise research','faa')),link('Statistics →','#/statistics'),link('Auction rules →','#/rules-help/acquiring'))))];
 }

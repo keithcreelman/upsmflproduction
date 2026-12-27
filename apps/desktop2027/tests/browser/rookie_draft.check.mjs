@@ -47,7 +47,7 @@ checked('every page, three moments of the playoffs, every theme and width: opens
  assert.deepEqual(found,[]);
 });
 checked('my picks: a projection until the games decide it, one place after, and none before the playoff teams are set; the slot is never called official',async()=>{
- const real=await open('my-picks'),said=await real.page.locator('.dr-page').innerText();assert.match(said,/It isn’t official until MFL lists it/);assert.match(said,/Official order: not set/);assert.match(said,/Not set\s+Projected 1\.\d\d to 1\.\d\d, not official/);
+ const real=await open('my-picks');assert.match(await real.page.locator('.dr-rail').innerText(),/before rookies\s+\S[\s\S]*Counts on the 2027 cap[\s\S]*after rookies\s+\S[\s\S]*How this is worked out/,'the three figures first');await real.page.locator('.dr-rail summary').click();const said=await real.page.locator('.dr-page').innerText();assert.match(said,/It isn’t official until MFL lists it/);assert.match(said,/Official order: not set/);assert.match(said,/Not set\s+Projected 1\.\d\d to 1\.\d\d, not official/);
  for(const h of ['This team’s 2027 picks','This team’s own 2027 picks, traded','Mock draft','Draft notifications','Other events'])assert.ok(await real.page.getByRole('heading',{name:h,exact:true}).count(),h);
  for(const f of ['Draft date','Round 6 Order Reveal','Draft order','Draft room'])assert.ok((await real.page.locator('.dr-facts dt').allInnerTexts()).includes(f),f);
  // what is already won, what is still to come, and what the taxi squad would leave out are three different figures

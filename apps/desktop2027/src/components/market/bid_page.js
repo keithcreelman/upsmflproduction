@@ -13,7 +13,7 @@ import { officeTeam } from '../../data/cap_team.js';
 import { bidRange, chosenResult, sharedDrops } from '../../data/bid_outcomes.js';
 import { planOf, openDrafts, nextGroup, waysToEnd, planChecks, plain, same } from '../../data/bid_plan.js';
 import { pastBids } from '../../data/bid_history.js';
-import { runAfter } from '../../data/market_facts.js';
+import { runAfter, nextBidRun } from '../../data/market_facts.js';
 import { nowOr } from '../../data/today.js';
 import { whose } from '../../core/whose.js';
 import { franchiseById } from '../../data/sim_franchises.js';
@@ -33,7 +33,7 @@ const muted = (t) => h('span', { class: 'muted' }, t);
 
 export function MyBids(snapshot, me) {
   const root = h('div', { class: 'bid-plan' }), index = playerIndex(snapshot), at = { snapshot, franchiseId: me, index }, words = wordsFor(at), name = (id) => label(index, id), team = officeTeam(snapshot, me), most = rosterLimit(snapshot), money = bidState(snapshot, me);
-  const own = canStart(me) && session().signedIn, may = own || whose() === null, clock = () => nowOr(Date.parse(`${snapshot.snapshotDate}T16:00:00Z`)) / 1000, run = runAfter(clock()), finals = snapshot.calendar?.rows.find((r) => r.season === index.season && r.key === 'finals')?.start ?? null, over = finals !== null && run > Date.parse(finals) / 1000 + 5 * DAY;
+  const own = canStart(me) && session().signedIn, may = own || whose() === null, clock = () => nowOr(Date.parse(`${snapshot.snapshotDate}T16:00:00Z`)) / 1000, coming = nextBidRun(snapshot, clock()), over = coming.run === null, run = coming.run ?? runAfter(clock());
   const phone = globalThis.innerWidth < 600, chosen = {};   // a phone has room for the player and the buttons: the order, the bid and the drop go with the name
   let saved = [], readAt = null, limits = limitsOf(null), window = null, drafts = may ? bidDrafts(me) : {}, kept = true;
 

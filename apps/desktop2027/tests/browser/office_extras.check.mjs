@@ -36,7 +36,7 @@ test('Front Office extras: taxi review, rookie option, league tables and a phone
     await page.evaluate(async (fid) => { const { setLive } = await import('/js/components/kit/act.js'); const none = { state: 'unavailable', data: null };
       setLive({ connected: true, session: { current: () => ({ signedIn: true, fid, why: '', state: 'signed_in' }), check: async () => ({ signedIn: true, fid }), subscribe: () => () => {} }, reads: { snapshot: () => none, load: async () => none, subscribe: () => () => {} },
         actions: { sending: () => false, prepare: async () => ({ ok: false, why: 'This can’t be done here yet: his taxi eligibility can’t be read safely.' }), send: async () => ({ outcome: 'sending_off' }) } }); }, ME);
-    await to('contract-actions/by-player'); await page.locator('#fo-action-player').selectOption(rookie.playerId); const row = office.locator('.fo-one tr', { hasText: 'Send to taxi squad' }); assert.match(await row.innerText(), /\$2,000 stops counting against your cap[\s\S]*2 of 3 call-ups used/);
+    await to('contract-actions/by-player'); await page.locator('#fo-action-player').selectOption(rookie.playerId); const row = office.locator('.fo-one tr', { hasText: 'Send to taxi squad' }); assert.match(await row.innerText(), /\$2,000 stops counting against the cap[\s\S]*2 of 3 call-ups used/);
     await row.getByRole('button', { name: 'Send to taxi' }).click(); const dialog = page.locator('.udlg'); await dialog.waitFor(); assert.match(await dialog.innerText(), /2 of 3 call-ups used/); await axe();
     await dialog.getByRole('button', { name: 'Send to taxi', exact: true }).click(); await dialog.getByText('Nothing was sent').waitFor(); await page.keyboard.press('Escape');
 

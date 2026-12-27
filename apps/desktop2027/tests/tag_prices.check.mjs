@@ -40,7 +40,7 @@ test('every price equals the original, for every position, rank and average',{sk
  }
  for(const p of ['QB','RB','WR','TE','LB','DE','DT','DL','CB','S','DB','PK','PN','K','XX','',null])assert.equal(tagGroup(p),T.groupOf(p));
  const rows=B.rows.map((r,i)=>({id:r.id,position:r.position,points:(i*37)%90,name:'P'+(i%50)}));
- assert.deepEqual([...pointsRanks(rows)],[...T.rankPlayers(rows.map(r=>({pid:r.id,group:r.position,points:r.points,name:r.name})))]);
+ assert.deepEqual([...pointsRanks(rows)].map(([id,{tied,...r}])=>[id,r]),[...T.rankPlayers(rows.map(r=>({pid:r.id,group:r.position,points:r.points,name:r.name})))]);
 });
 test('110% of the average, up to the next $1,000, with no rounding slip',()=>{
  assert.deepEqual([14000,50000,50001,9000,0,null].map(tagFloor),[16000,55000,56000,10000,0,0]);
@@ -63,14 +63,14 @@ test('no estimate: an expiring rookie, a player tagged last time, an unknown pos
  for(const r of [ask({kind:'rookie'}),ask({kind:'tag'}),ask({position:'XX'}),ask({},tagBoard(league(),2028))]){assert.equal(r.ok,false);assert.equal(r.price,null);assert.ok(r.why);}
  assert.match(ask({kind:'tag'}).why,/auction/);
 });
-test('ranks: Weeks 1 to 14 only, everyone in the league counts, and a price without a rank says it could be higher',()=>{
- const weeks=(n,late=0)=>[...Array(14).fill(n),late],rows=[1,2,3,4,5,6,7].map(i=>({playerId:'9'+i,weeks:weeks(20-i)}));rows.push({playerId:'77',weeks:weeks(1,500)});
+test('ranks: Weeks 1 to 17, as the written rule has it (C8), everyone in the league counts, and a price without a rank says it could be higher',()=>{
+ const weeks=(n,late=0)=>[...Array(14).fill(n),late],rows=[1,2,3,4,5,6,7].map(i=>({playerId:'9'+i,weeks:weeks(20-i)}));rows.push({playerId:'77',weeks:weeks(1,0)});rows.push({playerId:'78',weeks:weeks(1,500)});
  const people=rows.map(r=>({playerId:r.playerId,name:'N'+r.playerId,position:'WR'}));
  const s=league({playerScores:{throughWeek:15,rows:[]},everyone:{throughWeek:15,rows},market:{rows:people}});s.playerScores.rows=rows.slice(0,1);
- const board=tagBoard(s,2027),t=tagEstimate(board,{id:'77',position:'WR',kind:'vet'});
- assert.equal(t.rank,8,'a big Week 15 doesn’t move the rank');assert.equal(t.price,prices.WR[1]);assert.equal(board.final,true);assert.match(tagBasis(board),/full 2026 regular season/);
+ const board=tagBoard(s,2027),t=tagEstimate(board,{id:'77',position:'WR',kind:'vet'}),late=tagEstimate(board,{id:'78',position:'WR',kind:'vet'});
+ assert.equal(late.rank,1,'a big Week 15 counts');assert.equal(late.price,prices.WR[0]);assert.equal(t.rank,9);assert.equal(t.price,prices.WR[1]);assert.equal(board.final,false,'Weeks 16 and 17 are still to come');assert.match(tagBasis(board),/Weeks 1 to 15.*Weeks 1 to 17/);
  const none=tagEstimate(tagBoard(league(),2027),{id:'77',position:'WR',kind:'vet'});assert.equal(none.atLeast,true);assert.match(none.notes.join(' '),/could be higher/);
- assert.match(tagBasis(tagBoard(league({playerScores:{throughWeek:9,rows:rows.map(r=>({...r,weeks:r.weeks.slice(0,9)}))},market:{rows:people}}),2027)),/as of Week 9.*only weeks on a UPS active roster/);
+ assert.match(tagBasis(tagBoard(league({playerScores:{throughWeek:9,rows:rows.map(r=>({...r,weeks:r.weeks.slice(0,9)}))},market:{rows:people}}),2027)),/Weeks 1 to 9, only weeks on a UPS active roster.*can still change/);
 });
 test('the price list has every position and no made-up amount',()=>{
  const list=tagPriceList(tagBoard(league(),2027));assert.deepEqual(list.map(g=>g.group),['QB','RB','WR','TE','DL','LB','DB','PK']);

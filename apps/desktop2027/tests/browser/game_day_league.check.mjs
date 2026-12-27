@@ -44,7 +44,7 @@ test('Game Day and League: current week, section addresses, slots, brackets, sta
   await page.getByRole('link',{name:'Playoffs',exact:true}).press('Enter');await page.locator('.po').waitFor();
   assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Playoffs');
   await page.locator('.po-yours').waitFor();assert.equal(await page.locator('.po-switch button').count(),2,'both brackets');assert.ok(await page.getByRole('heading',{name:/stakes/i}).first().isVisible());
-  await page.goBack();await page.locator('#gd-week').waitFor();assert.equal(await page.locator('.kit-tabs [aria-current="page"]').innerText(),'My Matchups');assert.equal(await page.locator('#gd-week').inputValue(),'14','the chosen week is kept');
+  await page.goBack();await page.locator('#gd-week').waitFor();assert.equal(await page.locator('.kit-tabs [aria-current="page"]').innerText(),'Matchups');assert.equal(await page.locator('#gd-week').inputValue(),'14','the chosen week is kept');
   await page.goto(base+'/#/league/standings');await page.locator('.lg-overall').waitFor();const seeds=page.locator('.lg-overall td[data-column="order"]');
   assert.deepEqual((await seeds.allInnerTexts()).map(x=>x.trim()),['1','2','3','4','5','6','H1','H2','H3','H4','H5','H6']);
   await page.goto(base+'/#/league/history');await page.locator('.ch-pennants').waitFor();assert.equal(await page.locator('.ch-pennants li').count(),16);await page.getByRole('button',{name:/Dynasty era/}).click();assert.equal(await page.locator('.ch-pennants li').count(),15);

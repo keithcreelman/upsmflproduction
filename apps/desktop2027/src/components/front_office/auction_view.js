@@ -14,6 +14,7 @@ import { salaryBox, Checks, typeWords } from './deals.js';
 import { contractLog } from './contract_log_view.js';
 import { money, Name, field, block, facts } from './parts.js';
 import { table, Choice, words, usd, lo, hi, known, small, select, NameLink } from './desk.js';
+import { ownOr } from '../kit/own.js';
 
 const WORD = { 2: 'Two years', 3: 'Three years' }, STATE = { open: 'Open', closed: 'Closed', unknown: 'Can’t be told' };
 const POSITIONS = ['QB', 'RB', 'WR', 'TE', 'PK', 'PN', 'DL', 'LB', 'DB'];
@@ -56,7 +57,7 @@ function Editor(d, { v, mode, usable, selected, onSelect, again, season }) {
       r.total !== null && !to.includes(null) ? table('His salary and your room by season', [['Season', 'l'], ...(win ? ['Salary now'] : []), win ? 'Salary after' : 'His salary', 'Room now', 'Room after'], to.map((x, i) => { const room = rooms[i], change = r.change[i];
         return [String(season + i), ...(win ? [i === 0 ? usd(price) : usd(0)] : []), h('b', null, usd(x)), room === undefined ? 'Not known' : words(room), room === undefined ? 'Not known' : h('b', null, words(add(room, -change)))]; }), { stack: true }) : null,
       h('p', { class: 'muted cap' }, win ? `Room is without your plan. Limits after ${season} are assumed.` : `Room is what “${d.book.plan.n}” leaves in ${season}. Limits after ${season} are assumed.`),
-      taxi ? h('p', { class: 'fo-warn' }, 'He is on your taxi squad. Two or three years moves him up for good: he could never go back.') : null,
+      taxi ? h('p', { class: 'fo-warn' }, 'He is on the taxi squad. Two or three years moves him up for good: he could never go back.') : null,
       ...Finish(d, { win, r, to, price, season, flat, v })].filter(Boolean));
   };
   boxes.replaceChildren(...(price === null ? [] : to.map((x, i) => (i < to.length - 1 ? salaryBox(`fo-auction-${i}`, `${season + i} salary`, x, (n) => { to[i] = n; last(); show(); }, 'fo-auction-checks') : h('div', { class: 'fo-field' }, `${season + i} salary`, h('output', { class: 'num fo-last' }, x === null ? 'Not known' : moneyExact(x)), h('small', { class: 'muted' }, 'What is left of the total'))))));
@@ -79,9 +80,9 @@ function Finish(d, { win, r, to, price, season, flat, v }) {
 /** Auction wins still on one year, and contracts whose years were set, this season. */
 function Won(d, mine, v, log) {
   const { snapshot, team } = d, list = v.league ? allTeams(snapshot, SIM_FRANCHISES.map((f) => f.id)).map((t) => [t, t.franchiseId === d.me ? mine : auctionContracts(snapshot, t, log)]) : [[team, mine]];
-  const wins = list.flatMap(([t, a]) => a.wins.map((w) => ({ t, w }))), set = list.flatMap(([t, a]) => a.set.map((s) => ({ t, s }))), one = mine.window, { season } = team, club = (t) => (v.league ? [t.franchiseId === d.me ? 'Your team' : d.teamOf(t.franchiseId)] : []), head = v.league ? [['Team', 'l']] : [];
+  const wins = list.flatMap(([t, a]) => a.wins.map((w) => ({ t, w }))), set = list.flatMap(([t, a]) => a.set.map((s) => ({ t, s }))), one = mine.window, { season } = team, club = (t) => (v.league ? [t.franchiseId === d.me ? ownOr(d.me, 'Your team', d.teamOf(d.me)) : d.teamOf(t.franchiseId)] : []), head = v.league ? [['Team', 'l']] : [];
   const cls = (t) => (v.league && t.franchiseId === d.me ? 'is-mine' : null);
-  return h('section', { class: 'fo-block' }, h('h3', null, `${season} auction contracts`), h('div', { class: 'fo-row fo-planbar' }, Choice('Whose auction contracts', [['me', 'Your team'], ['league', 'Whole league']], v.league ? 'league' : 'me', (k) => { v.league = k === 'league'; d.draw(); })),
+  return h('section', { class: 'fo-block' }, h('h3', null, `${season} auction contracts`), h('div', { class: 'fo-row fo-planbar' }, Choice('Whose auction contracts', [['me', ownOr(d.me, 'Your team', 'This team')], ['league', 'Whole league']], v.league ? 'league' : 'me', (k) => { v.league = k === 'league'; d.draw(); })),
     h('h4', null, 'Years set ', small(log ? String(set.length) : '')),
     !log ? h('p', { class: 'muted' }, 'The league’s contract record isn’t available here, so which contracts were set can’t be listed.')
       : set.length ? table('Auction contracts with years set', [['Player', 'l'], ...head, ['How won', 'l'], 'Winning price', ['Years set', 'l'], ['Salaries', 'l'], ['When', 'l']], set.map(({ t, s }) => ({ class: cls(t), cells: [s.row ? Name(s.row, { pos: true }) : NameLink(d, s.entry.player), ...club(t), s.how ?? 'Not recorded', s.price === null ? 'Not recorded' : usd(s.price), s.years.map((x) => usd(x)).join(', '), s.kind ? SHAPES[s.kind] : 'Uneven', dayLabel(easternDay(s.entry.at))] })), { stack: true, cls: 'fo-top' })

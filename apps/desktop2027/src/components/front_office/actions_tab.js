@@ -58,7 +58,7 @@ function Lists(team){
   names('Rookie option','act',of('option').filter(r=>r.end===next),'Optional. Adds a fourth year at the third-year salary plus '+moneyExact(RULES.optionRaise)+', by the '+next+' contract deadline.'),
   names('Restructure','act',of('restructure'),(of('restructure','now').length?'Open now for ':'Planning for ')+off.season+'. The total stays the same; the years can change.'),
   names('Auction only','warn',of('auction'),'Tagged in '+season+', so they go to the '+next+' auction.')].filter(Boolean);
- return h('div',{class:'fo-two'},list('Open now',now,'No extension or mid-year deal is open for your players right now.'),list('What you can do in '+next,ahead,'Nothing to decide for '+next+'.'));
+ return h('div',{class:'fo-two'},list('Open now',now,'No extension or mid-year deal is open for this roster right now.'),list('What you can do in '+next,ahead,'Nothing to decide for '+next+'.'));
 }
 function ByPlayer(team,{selected,onSelect,open}){
  let lists=Lists(team);

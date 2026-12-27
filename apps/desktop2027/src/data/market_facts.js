@@ -30,6 +30,22 @@ export function usageOf(book, index) {
 function runOn(at) { const { y, m, day } = etParts(at * 1000), first = Date.UTC(y, m - 1, day, RUN_HOUR + 4) / 1000; return etParts(first * 1000).h === RUN_HOUR ? first : first + 3600; }
 /** The first blind-bid run that starts later than `at`, by the usual schedule. */
 export function runAfter(at) { for (let d = 0; ; d += 1) { const run = runOn(at + d * DAY); if (run > at && RUN_DAYS.includes(etParts(run * 1000).wd)) return run; } }
+/** When blind bids and first-come adds stop for a season: the league calendar's own shut-off on MFL (read Dec 27, 2026: Mon, Jan 4, 2027, 9:00 PM ET). A season
+ *  that isn't listed has none on record, and the usual schedule is then said to be only that. */
+const CLOSES = Object.freeze({ 2026: Date.parse('2027-01-04T21:00:00-05:00') / 1000 });
+/**
+ * The next blind-bid run that will really happen: { run, last, closes, sure, why }. run: null when there is none on the calendar, and then why says when they
+ * start again. last: nothing runs after it this season. sure: the season's shut-off is on record. Waivers open again on the first Thursday after the Free Agent
+ * Auction (league_context_v1.md §B); until that auction begins there are no runs, and the day it ends isn't on the calendar.
+ */
+export function nextBidRun(snapshot, at) {
+  const season = snapshot.season, closes = CLOSES[season] ?? null, auction = snapshot.calendar?.rows?.find((r) => r.season === season && r.key === 'freeAgentAuction' && r.start)?.start ?? null;
+  const again = (year) => `They open again on the first Thursday after the ${year} Free Agent Auction.`, none = (why) => ({ run: null, last: false, closes, sure: closes !== null, why });
+  if (auction && at < Date.parse(`${auction}T04:00:00Z`) / 1000) return none(`Blind bids aren’t open. ${again(season)}`);
+  const run = runAfter(at);
+  if (closes !== null && run > closes) return none(`${at < closes ? `The last ${season} run is over` : `Blind bids are over for ${season}`}. ${again(season + 1)}`);
+  return { run, last: closes !== null && runAfter(run) > closes, closes, sure: closes !== null, why: '' };
+}
 /** A player who was let go is locked until the first run that starts more than 24 hours later, for every team (league_context_v1.md §B). */
 export const firstRunFor = (droppedAt) => runAfter(droppedAt + DAY);
 /** Still locked at `now`: the next run comes before the first one he can be claimed in. */

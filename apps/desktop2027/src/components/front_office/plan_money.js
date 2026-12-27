@@ -19,7 +19,7 @@ export function spendOf(d) {
 /** Room, less rookies, less what the plan sets aside, is what is left. */
 export function MoneyLine(d) {
   const s = spendOf(d), { next } = d, step = (label, v, cls) => h('div', { class: cls ?? null }, h('dt', null, label), h('dd', null, Amount(v)));
-  return h('dl', { class: 'fo-money', 'aria-label': `Money for ${next}` }, step(`${next} room`, s.room), step(d.x.picks.length ? `Rookies, ${plural(d.x.picks.length, 'pick')}` : 'Rookies', known(s.rookies) && s.rookies === 0 ? 0 : neg(s.rookies)), step('Auction, planned', s.auction ? neg(s.auction) : 0), step('Left to spend', s.left, 'is-sum'));
+  return h('dl', { class: 'fo-money', 'aria-label': `Money for ${next}` }, step(`${next} room, before rookies`, s.room), step(d.x.picks.length ? `Projected rookie salaries, ${plural(d.x.picks.length, 'pick')}` : 'Projected rookie salaries', known(s.rookies) && s.rookies === 0 ? 0 : neg(s.rookies)), step('Auction, planned', s.auction ? neg(s.auction) : 0), step(['Left to spend', h('small', { class: 'gd-block' }, `after rookies${s.auction ? ' and planned auction' : ''}`)], s.left, 'is-sum'));
 }
 /** What the money left has to cover, in one or two short lines. */
 export function MoneyNeeds(d) {

@@ -115,7 +115,7 @@ test('table sort and segmented controls work by keyboard and keep focus', { skip
   } finally { await p.close(); }
 });
 
-test('announcements: one polite live region; an outcome is announced once; a toast adds no second announcement and is kept under Messages', { skip }, async () => {
+test('announcements: one polite live region; an outcome is announced once; a toast adds no second announcement and is kept under Notices', { skip }, async () => {
   const p = await openPage(browser, { route: 'library' });
   try {
     assert.equal(await p.page.locator('[aria-live]').count(), 1, 'exactly one live region');
@@ -125,7 +125,7 @@ test('announcements: one polite live region; an outcome is announced once; a toa
     const a = (await announcements(p.page)).slice(before);
     assert.equal(a.length, 1, 'one announcement for one toast: ' + a.join(';'));
     assert.equal(await p.page.locator('.utoast[role], .utoast [aria-live], .utoast [role="alert"], .utoast [role="status"]').count(), 0, 'the toast itself is not a live region');
-    assert.match(await p.page.innerText('#ups-messages'), /Messages \(1\)/);
+    assert.match(await p.page.innerText('#ups-messages'), /Notices on this page \(1\)/);
     await p.page.click('#ups-messages'); await p.page.waitForSelector('.udlg');
     assert.match(await p.page.innerText('.udlg'), /Example toast/);
     await p.page.keyboard.press('Escape');

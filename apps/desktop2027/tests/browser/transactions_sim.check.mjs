@@ -214,7 +214,7 @@ const flows = {
     const plans = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)).list.length, KEY), had = await plans(); await p.evaluate(() => { const b = () => [...document.querySelectorAll('#ups-main button')].find((n) => n.textContent === 'Start a live plan from it'), first = b(); first.click(); b()?.click(); first.click(); }); await said.getByText(/^A live plan with the same moves/).waitFor(); assert.equal(await plans(), had + 1); assert.equal(a.L.posts.length, 0);
   },
   'the league’s own answers: its prices, limits, charges and dates on the pages, and a note only as text': async (a) => {
-    const p = a.page, one = p.locator('.fo-one'); await a.pick('502'); await one.getByText('This is the league’s price. This site had worked out $2,083.').waitFor(); await one.getByText('You have used 1 of your 4 this season.').waitFor();
+    const p = a.page, one = p.locator('.fo-one'); await a.pick('502'); await one.getByText('This is the league’s price. This site had worked out $2,083.').waitFor(); await one.getByText('1 of 4 used this season.').waitFor();
     await one.getByRole('button', { name: 'Cut', exact: true }).click(); await a.says('Cap charge: $1,500, 2027 season.'); await a.says('This site had worked out $2,083. The league’s price is the one used.'); await a.box.getByRole('button', { name: 'Cancel' }).click();
     await a.to('front-office/contract-actions/extend'); await p.locator('#fo-extend-player').selectOption('500'); await p.getByText('This is the league’s price.').waitFor();
     await a.to('front-office/contract-actions/restructure'); await p.locator('#fo-restructure-player').selectOption('503'); await p.getByText('Restructures used this season: 1 of 3.').waitFor();
@@ -234,7 +234,7 @@ const flows = {
   'before the league server has the answers: every page as it was, each address asked once, and no review pretends': async (a) => {
     const p = a.page, main = p.locator('#ups-main'), read = () => main.innerText();
     for (let i = 0; i < 2; i++) {
-      await a.pick('502'); await p.locator('.fo-one').getByText('how many you have used isn’t available here yet.').waitFor(); await p.locator('.fo-one').getByRole('button', { name: 'Cut', exact: true }).click(); await a.says(/can’t be done here yet: the cut price can’t be read safely|This site’s own|Worked out here/); await a.box.getByRole('button').last().click(); await a.box.waitFor({ state: 'detached' });
+      await a.pick('502'); await p.locator('.fo-one').getByText('how many are used isn’t available here yet.').waitFor(); await p.locator('.fo-one').getByRole('button', { name: 'Cut', exact: true }).click(); await a.says(/can’t be done here yet: the cut price can’t be read safely|This site’s own|Worked out here/); await a.box.getByRole('button').last().click(); await a.box.waitFor({ state: 'detached' });
       await a.to('front-office/cap-plan/dates'); await p.locator('.fo-body table').first().waitFor(); assert.doesNotMatch(await read(), /Already charged|2026 contract deadlines/); await a.to('front-office/adjustments-and-penalties'); await main.getByText(/Traded salary and fines for 2027 aren’t available here yet/).waitFor();
       await a.to('market/free-agents'); await main.getByText('Whether first-come adds are open can’t be checked here yet. If they are, add the player on MFL.').waitFor(); await p.getByRole('button', { name: 'Every free agent' }).click(); await p.getByRole('button', { name: 'Bid on Sample Free Agent 1' }).waitFor();
       await a.to('market/trade-war-room/offers'); await main.getByText('Your offers can’t be listed here yet').waitFor(); await a.to('front-office/contract-actions/extend'); await p.locator('#fo-extend-player').selectOption('500'); assert.doesNotMatch(await read(), /league’s price\./); await sameRoom(p);
@@ -242,7 +242,7 @@ const flows = {
     const asked = a.L.asked.map((x) => x.split('?')[0]).filter((x) => x.startsWith('/api/read/')); assert.ok(asked.length >= 6); assert.equal(new Set(asked).size, asked.length, asked.join()); assert.equal(a.L.posts.length, 0);
   },
   'an answer that fails: this site’s own figure stays, and a review says it didn’t load': async (a) => {
-    const p = a.page; await a.pick('502'); await p.locator('.fo-one').getByText('$2,083 penalty on your 2027 cap.').waitFor(); await p.waitForTimeout(300); assert.doesNotMatch(await p.locator('.fo-one').innerText(), /league’s price|\$0 penalty/);
+    const p = a.page; await a.pick('502'); await p.locator('.fo-one').getByText('$2,083 penalty on the 2027 cap.').waitFor(); await p.waitForTimeout(300); assert.doesNotMatch(await p.locator('.fo-one').innerText(), /league’s price|\$0 penalty/);
     await p.locator('.fo-one').getByRole('button', { name: 'Cut', exact: true }).click(); await a.says('The cut price didn’t load. Try again.'); await a.box.getByRole('button').last().click(); await a.box.waitFor({ state: 'detached' });
     a.L.down.clear(); await p.locator('.fo-one').getByRole('button', { name: 'Cut', exact: true }).click(); await a.says('Cap charge: $1,500, 2027 season.'); assert.equal(a.L.posts.length, 0);
   },

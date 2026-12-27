@@ -4,6 +4,7 @@ import {h} from '../lib/dom.js';
 import {Head} from '../components/game_day/head.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
+import {tabFor} from '../components/kit/own.js';
 import {PageHead,SectionTabs,sectionFrom,sectionHref,viewParts,keepView} from '../components/kit/kit.js';
 import {DataTable} from '../components/table/table.js';
 import {Button} from '../components/controls/controls.js';
@@ -24,13 +25,13 @@ function recordedGameDay(snapshot,franchise){
  const against=/^vs-(\d{4})$/.exec(viewParts()[1]??'')?.[1];if(asked&&against)state.opponent=against;
  // an alert's link: fix goes to the first spot that needs fixing, ahead opens Weeks Ahead
  const part=active==='Lineup'?viewParts()[0]:null;if(part==='fix'||part==='ahead'){state={...state,week:currentWeek(snapshot),later:null,tab:part==='ahead'?'ahead':'week',pos:'All',fix:part==='fix'};chosen.set(franchise.id,{...state,fix:false});}
- const heading=h('h2',{id:'gd-heading',tabindex:'-1',class:'sr-only'},active),body=h('section',{class:'fo-panel',id:'gd-body','aria-labelledby':'gd-heading'});
+ const heading=h('h2',{id:'gd-heading',tabindex:'-1',class:'sr-only'},tabFor(franchise.id)(active)),body=h('section',{class:'fo-panel',id:'gd-body','aria-labelledby':'gd-heading'});
  const set=(change,focus)=>{state={...state,...change};chosen.set(franchise.id,state);if('week' in change)keepView('game-day',active,'week-'+state.week);draw();if(focus)(find(focus)??document.getElementById('gd-week'))?.focus();};
  const find=key=>body.querySelector('[id="'+CSS.escape(key)+'"]:not([disabled]),[data-fk="'+CSS.escape(key)+'"]:not([disabled])');
  const head=Head();
  function draw(){body.replaceChildren(heading,VerifiedGameDay(snapshot,franchise.id,active,state,set,head));}
  draw();
- return h('div',{class:'pg research-page gd-page'},head.node,SectionTabs({area:'game-day',label:'Game Day sections',sections:GAME_DAY_SECTIONS,active}),body);
+ return h('div',{class:'pg research-page gd-page'},head.node,SectionTabs({area:'game-day',label:'Game Day sections',sections:GAME_DAY_SECTIONS,active,words:tabFor(franchise.id)}),body);
 }
 export const gameDayScreen=defineScreen({id:'game-day',title:'Game Day',destination:'Game Day',tier: 'simulated',render:({franchise,scenario})=>{
  if(LOCAL_STANDINGS?.playerScores?.lineups)return recordedGameDay(LOCAL_STANDINGS,franchise);

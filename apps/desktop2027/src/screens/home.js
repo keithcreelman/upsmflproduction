@@ -132,8 +132,10 @@ function leagueHome({ state, actions, franchise, viewer }, snapshot) {
   const inRail = ['snapshot', 'news', 'market'].filter((k) => k !== pinned), rail = h('aside', { id: 'home-rail', class: 'hrail', 'aria-label': facts.mine ? 'My team' : 'This team' }, inRail.map((k) => parts[k]));
   const order = homeOrder({ lead, pinned }).filter((k) => !inRail.includes(k) || k === 'snapshot'), at = order.indexOf('snapshot');
   const nodes = order.map((k) => (k === 'snapshot' && inRail.includes('snapshot') ? rail : parts[k])); if (at < 0) nodes.splice(order.length - (order.at(-1) === 'pulse' ? 1 : 0), 0, rail);
-  // the starters' points come last: the boards don't draw them, the old Home had them (HM-22)
-  if (playing) nodes.push(MyPlayers(snapshot, id, facts.week, { own: facts.mine }));
+  // The team's work comes before the league's reading (ruled Dec 27, 2026): the starters follow the week's game, and whatever the owner put first, above UPS Center and the Wire.
+  // On a phone everything is one column, so the team's own sections come before UPS Center too, unless it leads by its own rule or the owner put it first.
+  if (!editorial && pinned !== 'center' && nodes.indexOf(rail) > nodes.indexOf(parts.center)) { nodes.splice(nodes.indexOf(rail), 1); nodes.splice(nodes.indexOf(parts.center), 0, rail); }
+  if (playing) nodes.splice(nodes.indexOf(pinned ? parts[pinned] : parts.spotlight) + 1, 0, MyPlayers(snapshot, id, facts.week, { own: facts.mine }));
   return h('div', { class: 'pg home-page is-league' }, h('h1', { id: 'ups-h1', tabindex: '-1', class: 'sr-only' }, 'Home'), Strip(snapshot, phase, { facts, id, after: edit, figures: bandFigures(snapshot, facts) }),
     h('div', { class: `hsections${pinned ? ' has-first' : ''}${editorial ? ' h-editorial-first' : ''}`, 'data-phase': phase.id }, nodes));
 }

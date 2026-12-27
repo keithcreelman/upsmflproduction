@@ -117,6 +117,7 @@ import './that_week.check.mjs';
 import './today.check.mjs';
 import './site_search.check.mjs';
 import './tag_prices.check.mjs';
+import './business_rules.check.mjs';
 import './offseason_tools.check.mjs';
 import './playoffs_history.check.mjs';
 import './live_rooms_engine.check.mjs';

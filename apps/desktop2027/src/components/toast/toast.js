@@ -1,6 +1,6 @@
 // Toasts (validation fixes F19, G2-10). A toast is a convenience, NEVER the only carrier of a message:
 //  - it has no live role of its own, so it is not announced a second time (the outcome is announced once, by announce());
-//  - every toast is also written to the persistent Messages list (reachable from the footer), so a person who missed it can read it;
+//  - every toast is also written to the page's list of notices (reachable from the footer), so a person who missed it can read it;
 //  - it stays while the pointer is over it or focus is inside it, and restarts its timer when both have left;
 //  - Close returns focus to the control that opened it.
 // toast({ title, body?, kind?: 'info'|'ok'|'warn'|'err' })
@@ -11,7 +11,8 @@ const messages = [];
 const listeners = new Set();
 export const getMessages = () => messages.slice();
 export const onMessages = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
-export function resetMessages() { messages.length = 0; }
+/** Cleared when the person changes, so nobody reads what the last one was told. */
+export function resetMessages() { messages.length = 0; $('#ups-toasts')?.replaceChildren(); listeners.forEach((fn) => fn(0)); }
 let lastTrigger = null;
 export function installToastHost(root = document.body) {
   const host = h('div', { class: 'utoasts', id: 'ups-toasts', role: 'region', 'aria-label': 'Notifications' });   // a landmark, NOT a live region, on purpose

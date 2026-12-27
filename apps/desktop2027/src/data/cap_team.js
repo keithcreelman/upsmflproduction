@@ -8,7 +8,7 @@ import {capRoom} from './cap_room.js';
 import {playerIndex,playerName,contractText,NO_POSITION,NFL_BYES} from './player_index.js';
 import {SEASON_LIMIT} from './roster_limit.js';
 import {commitments} from './cap_adjustments.js';
-import {cutCost,cutChargeSeason,contractStartWeeks,taxiEligible,weekOf,PICKUPS} from './cap_cut.js';
+import {cutCost,SEASON_WEEKS,cutChargeSeason,contractStartWeeks,taxiEligible,weekOf,PICKUPS} from './cap_cut.js';
 import {priceExtension,loadExtension} from './cap_extension.js';
 import {offseasonOf,weeksFinished,kindOpen} from './cap_season.js';
 import {canMove,loadedKind,LIMITS} from './restructure.js';
@@ -18,6 +18,7 @@ import {TAXI,DEFENSE,taxiVerdict,countedWeeks,earlierCallups,joinHistory,APART_C
 import {activeIn2025} from './taxi_2025.js';
 import {CALLUP_HISTORY} from './callup_history.js';
 import {usesWeek} from './callup_week.js';
+import {savedWeeks} from './nfl_weeks_2026.js';
 // League rules (docs/league_context_v1.md): roster 27 to 30 once the contract deadline has passed (roster_limit.js has today's limit), floor $260,000, four mid-year deals a season, option pays $5,000 over the third year.
 export const RULES=Object.freeze({rosterMin:27,rosterMax:SEASON_LIMIT,floor:260000,midYearDeals:4,midYearDays:14,windowDays:28,optionRaise:5000,optionFrom:2025,smallCut:5000});
 export const GROUPS=Object.freeze(['Quarterbacks','Running backs','Receivers','Tight ends','Kicker · punter','Defense',NO_POSITION]);
@@ -68,7 +69,7 @@ function build(s,franchiseId,said){
   const joined=own?.find(m=>(PICKUPS.includes(m.kind)||m.kind==='draft')&&m.franchiseId===franchiseId&&m.added.includes(ref)||m.kind==='trade'&&(m.franchiseId===franchiseId?m.added:m.partnerId===franchiseId?m.removed:[]).includes(ref))??null;
   const pick=drafted.get(r.playerId)??null;
   const years=c?c.salarySchedule.slice(0,c.remainingYears):[];
-  const box=playerWeeks(r.playerId),{weeks:weeksActive,unsure}=countedWeeks(scored===null||completed===null?null:[...(active.get(r.playerId)??[])],(week,points)=>usesWeek({week,points,box,now:info?.team??null,byes:NFL_BYES[season]??s.rosters?.byes??null}));
+  const box=playerWeeks(r.playerId)??savedWeeks(season,r.playerId),{weeks:weeksActive,unsure}=countedWeeks(scored===null||completed===null?null:[...(active.get(r.playerId)??[])],(week,points)=>usesWeek({week,points,box,now:info?.team??null,byes:NFL_BYES[season]??s.rosters?.byes??null}));
   const unscoredWeeks=weeksActive&&Math.max(0,completed-scored),sawInjuredReserve=status==='ir'||!own||own.some(m=>m.kind==='ir');
   // earlier seasons' call-ups count too: the league's own count and the record this build carries, whichever there is. When both are here and differ, neither is used
   const earlier=pick?earlierCallups(past.history,r.playerId,{season,year:pick.year}):null,apart=(pick&&past.apart[r.playerId]||[]).filter(x=>x.season>=pick.year&&x.season<season);
@@ -77,8 +78,11 @@ function build(s,franchiseId,said){
   const seat=taxiVerdict({season,earlier,apart,round:pick?.round,year:pick?.year,contractStatus:c?.contractStatus,weeks:weeksActive,unsure,unscored:unscoredWeeks,sawInjuredReserve,active2025:activeIn2025(r.playerId),draftKnown:Boolean(s.draft?.history),
    firstTime:status==='active'&&pick?.year===season&&Boolean(deadline&&today>deadline)&&!own?.some(m=>m.kind==='taxi')});
   // Without this season's moves nobody can say when a contract began, so only a contract from an earlier season can be priced.
-  const cut=!c?cutCost(null):!moves&&c.term===c.remainingYears?{cost:null,rule:'unknown',why:'This season’s moves aren’t available here yet, so when his contract began isn’t known.'}
+  const priced=!c?cutCost(null):!moves&&c.term===c.remainingYears?{cost:null,rule:'unknown',why:'This season’s moves aren’t available here yet, so when his contract began isn’t known.'}
    :cutCost(c,{completedWeeks:completed,startWeek:startWeeks?.get(r.playerId),taxi,tagCutsFree:Boolean(auction&&today<auction)});
+  // On the active roster with three call-ups used: he can still go back, and a cut is free, until the next scoring week counts. Both answers are given, never one of them.
+  const last=priced.cost===null&&taxi===null&&status==='active'&&seat.eligible===true&&seat.most===TAXI.callups&&completed!==null&&completed<SEASON_WEEKS?cutCost(c,{completedWeeks:completed,startWeek:startWeeks?.get(r.playerId),taxi:false}).cost:null;
+  const cut=last?{...priced,either:last,why:'He has used all three call-ups. Cutting him is free until Week '+(completed+1)+' counts. If he is active for it and his NFL team plays, he can’t go back to the taxi squad, and the penalty is '+moneyExact(last)+'.'}:priced;
   const row={id:r.playerId,name:playerName({name:r.name,id:r.playerId}),pos,rawPos:r.position,status,group:GROUPS[GROUP_OF[pos]]??NO_POSITION,contract:c,words:contractText(c),kind:c?contractType(c.contractStatus).label:null,
    end:c?season+c.remainingYears-1:null,finalYear:c?.remainingYears===1,years,counts:!c?null:status==='taxi'?0:status==='ir'?c.currentSalary/2:c.currentSalary,
    player:info,points:info?.points??null,ppg:info?.ppg??null,rank:info?.pointsRank??null,injury:info?.injury??null,pick,taxi:{...seat,weeks:weeksActive,unsure},pickup,joined,franchiseId,
@@ -146,28 +150,28 @@ function actionsFor(row,{s,season,asOf,franchiseId,own,off,squad}){
    const again=own.some(m=>m.at<start&&m.removed.includes('p'+row.id)&&m.franchiseId===franchiseId&&['freeAgent','blindBid'].includes(m.kind));
    const said=leagueAnswer(franchiseId,'midYear',{playerId:row.id}),his=said?.player,used=said?.limit;
    if(his&&!his.eligible)add('mym','Mid-year deal','closed',null,his.why);
-   else add('mym','Mid-year deal','now','through '+dayLabel(momentDay(his?.closes??start+RULES.midYearDays*DAY)),'Two or three years at the same '+moneyExact(c.currentSalary)+' a year. '+(used?'You have used '+used.used+' of your '+used.max+' this season.':'A team gets '+RULES.midYearDeals+' of these a season; how many you have used isn’t available here yet.')+(again&&!his?' You dropped him earlier this season, so the wait after a drop may rule this out.':''));
+   else add('mym','Mid-year deal','now','through '+dayLabel(momentDay(his?.closes??start+RULES.midYearDays*DAY)),'Two or three years at the same '+moneyExact(c.currentSalary)+' a year. '+(used?used.used+' of '+used.max+' used this season.':'A team gets '+RULES.midYearDeals+' of these a season; how many are used isn’t available here yet.')+(again&&!his?' This team dropped him earlier this season, so the wait after a drop may rule this out.':''));
   }
   if(rookie)add('extend','Extend','now',tagDay?'through '+dayLabel(tagDay.start):'deadline not set',priceWords(row,season),{because:'A rookie contract that is ending can be extended until the rookie extension deadline.'});
   else if(off.ahead===0&&on('extension'))add('extend','Extend','now',closes,priceWords(row,season),{because:'A player in his last year can be extended until the contract deadline.'});
   else if(pickedUp&&asOf<row.joined.at+RULES.windowDays*DAY){
    const open=row.joined.at+RULES.midYearDays*DAY;
-   add('extend','Extend',asOf>=open?'now':'later',(asOf>=open?'':'from '+dayLabel(momentDay(open))+' ')+'through '+dayLabel(momentDay(row.joined.at+RULES.windowDays*DAY)),priceWords(row,season),{because:'You picked him up '+dayLabel(momentDay(row.joined.at))+'. The mid-year deal comes first, then the extension.'});
-  }else if(row.joined?.kind==='trade'&&asOf<row.joined.at+RULES.windowDays*DAY)add('extend','Extend','now','through '+dayLabel(momentDay(row.joined.at+RULES.windowDays*DAY)),priceWords(row,season),{because:'You traded for him '+dayLabel(momentDay(row.joined.at))+', which opens his window for '+Math.round(RULES.windowDays/7)+' weeks.'});
+   add('extend','Extend',asOf>=open?'now':'later',(asOf>=open?'':'from '+dayLabel(momentDay(open))+' ')+'through '+dayLabel(momentDay(row.joined.at+RULES.windowDays*DAY)),priceWords(row,season),{because:'Picked up '+dayLabel(momentDay(row.joined.at))+'. The mid-year deal comes first, then the extension.'});
+  }else if(row.joined?.kind==='trade'&&asOf<row.joined.at+RULES.windowDays*DAY)add('extend','Extend','now','through '+dayLabel(momentDay(row.joined.at+RULES.windowDays*DAY)),priceWords(row,season),{because:'Traded for '+dayLabel(momentDay(row.joined.at))+', which opens his window for '+Math.round(RULES.windowDays/7)+' weeks.'});
  }
  // the league has the last word on whether he can be extended today
  const ext=list.find(a=>a.key==='extend'&&a.state==='now'),said=ext&&leagueExtension(row,season);
  if(said&&!said.eligible)Object.assign(ext,{state:'closed',when:null,detail:said.why});
- if(row.status==='taxi')add('callup','Call up from taxi','now',null,'His '+moneyExact(c.currentSalary)+' would count against your cap. '+callupWords(row.taxi));
+ if(row.status==='taxi')add('callup','Call up from taxi','now',null,'His '+moneyExact(c.currentSalary)+' would count against the cap. '+callupWords(row.taxi));
  if(row.status==='active'&&/^Rookie/.test(c.contractStatus))toTaxi(row,squad,list);
  const hurt=row.status==='active'?row.injury?.status??'':'';
  if(hurt&&!/^(IR|Suspended|Holdout)/.test(hurt))add('toir','Place on injured reserve','closed',null,'MFL lists him as '+hurt+'. Only a player on NFL injured reserve, suspended or holding out can go there.',{say:'Not eligible'});
- else if(hurt&&squad&&squad.active<=RULES.rosterMin)add('toir','Place on injured reserve','closed',null,'You have '+squad.active+' active players, and '+RULES.rosterMin+' is the fewest allowed. Injured reserve doesn’t count, so add a player first.',{say:'No room now'});
- else if(hurt)add('toir','Place on injured reserve','now',null,'Half of his salary, '+moneyExact(c.currentSalary/2)+', stops counting against your cap, and so does his roster spot.');
- if(row.status==='ir')add('activate','Take off injured reserve','now',null,'The other half of his salary, '+moneyExact(c.currentSalary/2)+', would count against your cap.');
- add('cut','Cut','now',null,row.cut.cost===null?'Cost not available. '+row.cut.why:row.cut.cost===0?'No penalty. '+row.cut.why:moneyExact(row.cut.cost)+' penalty'+(row.chargeSeason?' on your '+row.chargeSeason+' cap':'; which season it is charged to isn’t known')+'. '+row.cut.why);
+ else if(hurt&&squad&&squad.active<=RULES.rosterMin)add('toir','Place on injured reserve','closed',null,'The active roster has '+squad.active+' players, and '+RULES.rosterMin+' is the fewest allowed. Injured reserve doesn’t count, so add a player first.',{say:'No room now'});
+ else if(hurt)add('toir','Place on injured reserve','now',null,'Half of his salary, '+moneyExact(c.currentSalary/2)+', stops counting against the cap, and so does his roster spot.');
+ if(row.status==='ir')add('activate','Take off injured reserve','now',null,'The other half of his salary, '+moneyExact(c.currentSalary/2)+', would count against the cap.');
+ add('cut','Cut','now',null,row.cut.cost===null?'Cost not available. '+row.cut.why:row.cut.cost===0?'No penalty. '+row.cut.why:moneyExact(row.cut.cost)+' penalty'+(row.chargeSeason?' on the '+row.chargeSeason+' cap':'; which season it is charged to isn’t known')+'. '+row.cut.why);
  if(tag)add('auction','Auction only','later',null,'Tagged in '+season+', so he can’t be extended or tagged again. He goes to the '+next+' auction.');
- else if(c.remainingYears===1&&row.status!=='taxi')add('tag','Tag',off.ahead===1&&on('tag')&&!(tagDay&&momentDay(asOf)>tagDay.start)?'now':'later',tagBy,tagWords(row.tag)+' Optional.'+(row.tag?.side?' Uses your '+row.tag.side+' tag.':'')+(row.kind==='Extension'&&row.joined?.kind==='trade'?' If his last team extended him, he can be extended but not tagged.':''));
+ else if(c.remainingYears===1&&row.status!=='taxi')add('tag','Tag',off.ahead===1&&on('tag')&&!(tagDay&&momentDay(asOf)>tagDay.start)?'now':'later',tagBy,tagWords(row.tag)+' Optional.'+(row.tag?.side?' Uses the team’s one '+row.tag.side+' tag.':'')+(lastExtendedElsewhere(row)?' '+EXTENDED_ELSEWHERE:''));
  if(!tag&&c.remainingYears===2)add('extendLater','Extend in '+next,off.ahead===1&&on('extension')?'now':'later',rookie?'by the '+(next+1)+' rookie extension deadline':'by the '+next+' contract deadline, not set yet',priceWords(row,season));
  const choice=optionOf(row,s,{season,asOf,off});
  if(choice)add('option','Rookie option',choice.state,choice.when,choice.state==='closed'?'The '+choice.last+' contract deadline has passed.':'Adds '+choice.year+' at '+moneyExact(choice.salary)+': his '+choice.last+' salary plus '+moneyExact(RULES.optionRaise)+'. After that year he can still be extended. Optional.',{option:choice,...(choice.state==='closed'?{say:'Deadline passed'}:{})});
@@ -189,7 +193,7 @@ function toTaxi(row,squad,list){
  if(t.eligible===null)return add('closed',t.text+'. '+t.detail,{say:'Can’t be confirmed'});
  const room=taxiRoom(squad,row.pos),used=usedWords(t,t.weeks);
  if(!room.ok)return add('closed',room.why+(used?' '+used+'.':''),{say:'No room now'});
- const lines=['His '+moneyExact(row.contract.currentSalary)+' stops counting against your cap while he is there.',...(used?[used+'.']:[]),'Taxi squad: '+squad.taxi+' of '+TAXI.max+' now, '+(squad.taxi+1)+' after.','Active roster: '+squad.active+' now, '+(squad.active-1)+' after.',...(room.note?[room.note]:[]),
+ const lines=['His '+moneyExact(row.contract.currentSalary)+' stops counting against the cap while he is there.',...(used?[used+'.']:[]),'Taxi squad: '+squad.taxi+' of '+TAXI.max+' now, '+(squad.taxi+1)+' after.','Active roster: '+squad.active+' now, '+(squad.active-1)+' after.',...(room.note?[room.note]:[]),
   t.most>=TAXI.callups?'If his game this week began with him active, that was his fourth call-up. It is permanent, and he can’t go back.':'If his game this week began with him active, this week counts as a call-up too.'];
  add('now',lines.slice(0,used?2:1).concat(room.note?[room.note]:[],t.most>=TAXI.callups?[lines.at(-1)]:[]).join(' '),{lines});
 }
@@ -206,6 +210,12 @@ export function optionOf(row,s,{season,asOf,off}){
  return {last,year:last+1,salary:salary+RULES.optionRaise,third:salary,deadline,state:passed?'closed':season===last&&kindOpen(off,'option')?'now':'later',when:passed?null:'by '+(deadline?dayLabel(deadline):'the '+last+' contract deadline, date not set')};
 }
 const tagWords=t=>!t?'':t.ok?'Estimate: '+(t.atLeast?'at least ':'')+moneyExact(t.price)+'. '+[t.why,...t.notes].join(' '):t.why;
+/** Traded for with an extension on his contract. The rules bar a tag only when the same owner extended him that year; the league's own tag list also leaves out a player whose
+ *  last extension came from another team. Which one governs isn't settled, so he is listed with the question beside him. */
+export const lastExtendedElsewhere=row=>row.kind==='Extension'&&row.joined?.kind==='trade';
+export const EXTENDED_ELSEWHERE='Check first: he came in a trade with an extension on his contract. If another team made it, the league’s tag list may not allow a tag.';
+/** Can this team tag him for next season? The one answer every page counts from. A contract that ends, not tagged last time, not on the taxi squad, at a listed position. */
+export const canTag=row=>row.actions.some(a=>a.key==='tag')&&Boolean(row.tag?.side);
 const todoFor=(row,season)=>{
  const has=k=>row.actions.some(a=>a.key===k),c=row.contract;
  if(!c)return null;
@@ -213,8 +223,7 @@ const todoFor=(row,season)=>{
  const ext=row.actions.find(a=>a.key==='extend');
  if(ext?.state==='now')return {tone:'act',text:'Can extend now'};
  if(has('mym'))return {tone:'act',text:'Mid-year deal open'};
- // Every expiring contract may be tagged. The short label is kept for the ones priced above the smallest waiver deals.
- if(has('tag')&&!/(^|-)WW($|-)/.test(c.contractStatus))return {tone:'act',text:'Tag candidate'};
+ if(canTag(row))return {tone:'act',text:'Can be tagged'};
  if(row.actions.some(a=>a.key==='option'&&a.state==='now'))return {tone:'act',text:'Rookie option open'};
  if(has('option')&&row.end===season+1)return {tone:'quiet',text:'Option decided in '+row.end};
  if(row.status==='taxi')return {tone:'quiet',text:'Off cap'};
@@ -231,7 +240,7 @@ export function whatIf(team,row,move){
  if(move.kind==='cut'){
   after=players.filter(p=>p.id!==row.id);
   penalty={amount:row.cut.cost,season:row.chargeSeason,why:row.cut.why};
-  if(row.status==='active'&&team.counts.active<=RULES.rosterMin)notes.push('You have '+team.counts.active+' active players and the minimum is '+RULES.rosterMin+', so MFL would refuse this cut until you add someone.');
+  if(row.status==='active'&&team.counts.active<=RULES.rosterMin)notes.push('The active roster has '+team.counts.active+' players and the minimum is '+RULES.rosterMin+', so MFL would refuse this cut until you add someone.');
   if(row.cut.cost%1000)notes.push('Penalties are posted as a team total rounded to the nearest thousand.');
  }else{
   if(!row.actions.some(a=>['extend','extendLater'].includes(a.key)))return {ok:false,reason:row.kind==='Tag'?'A tagged player can’t be extended.':row.contract.remainingYears>2?'Only a player in his last contract year can be extended. His is '+row.end+'.':'His extension window has closed.'};
@@ -250,6 +259,16 @@ export function whatIf(team,row,move){
  });
  return {ok:true,years,penalty,price,notes};
 }
+/**
+ * What a cut today does, in the parts an owner has to tell apart. A penalty is charged to the season it falls in (league_context_v1.md D1), which is not always
+ * the season whose salary comes off. -> {penalty, chargedTo, years: [{season, released, penalty, net}]} for this season and next, or null without a contract.
+ * released: salary that stops counting (injured reserve counts half this season and in full after it, taxi $0). net: released less the penalty; null while either isn't known.
+ */
+export function cutEffect(row,season){
+ if(!row.contract)return null;
+ const penalty=row.cut.cost,to=row.chargeSeason,part=(year,released)=>{const charge=penalty===0?0:penalty===null||!to?null:to===year?penalty:0;return {season:year,released,penalty:charge,net:charge===null?null:released-charge};};
+ return {penalty,chargedTo:to,years:[part(season,row.counts),part(season+1,row.status==='taxi'||row.years.length<2?0:row.years[1])]};
+}
 /** The off-season in date order: what is known, and which dates nobody has set yet. */
 export function offseason(snapshot,team){
  const {season:next,ahead,opens,open}=team.off,names=rows=>rows.map(r=>r.name),days=day=>Math.round((Date.parse(day)-Date.parse(team.today))/86400000);
@@ -258,12 +277,12 @@ export function offseason(snapshot,team){
  const rounds=[...new Set(picks.map(p=>p.round))].map(r=>{const n=picks.filter(p=>p.round===r).length;return 'Round '+r+(n>1?' ('+n+')':'');});
  const later=team.rows.filter(r=>r.actions.some(a=>a.key==='option'&&r.end===next||a.key==='restructure'||a.key===(ahead?'extendLater':'extend')&&!/^Rookie/.test(r.contract.contractStatus)));
  const text={
-  tagDeadline:['Tag and rookie extension deadline',(!ahead?'Tags are optional: one for offense and one for defense, kickers and punters.':expiring.length?'Tags are optional: '+expiring.length+' of your expiring contracts can be tagged.':'None of your expiring contracts can be tagged.')+(rookies.length?' Rookie contracts you can extend until then: '+names(rookies).join(', ')+'.':'')],
-  rookieDraft:['Rookie Draft',snapshot.draft?(picks.length?'Your picks: '+rounds.join(', ')+'.':'You hold no '+next+' picks.'):'Your picks aren’t available here yet.'],
+  tagDeadline:['Tag and rookie extension deadline',(!ahead?'Tags are optional: one for offense and one for defense, kickers and punters.':expiring.length?'Tags are optional: '+expiring.length+' expiring contracts can be tagged.':'No expiring contract can be tagged.')+(rookies.length?' Rookie contracts that can be extended until then: '+names(rookies).join(', ')+'.':'')],
+  rookieDraft:['Rookie Draft',snapshot.draft?(picks.length?'Picks held: '+rounds.join(', ')+'.':'No '+next+' picks held.'):'The picks aren’t available here yet.'],
   expiredRookieAuction:['Expired Rookie Auction','Rookie contracts that ran out and weren’t extended or tagged go here.'],
   cutDeadline:['Last cuts before the auction','Cuts close 48 hours before the Free Agent Auction opens.'],
   freeAgentAuction:['Free Agent Auction',CAP_BACK+' A cut before it starts is charged to '+next+'; after it starts, to '+(next+1)+'.'],
-  contractDeadline:['Contract deadline','Extensions, restructures and rookie options close.'+(later.length?' '+later.length+' of your players could use one.':'')]};
+  contractDeadline:['Contract deadline','Extensions, restructures and rookie options close.'+(later.length?' '+later.length+' players could use one.':'')]};
  const row=(key,title,detail,day,basis,time=null)=>({key,title,detail,day,basis:day?basis:'unset',time,days:day?days(day):null});
  return [opens&&(ahead||!open)?row('opens','The '+next+' offseason opens',EACH_KIND,opens.day,'set',opens.time):null,
   ahead?row('rollForward','MFL opens the '+next+' season','MFL shows '+next+' contracts after that. The rules put the yearly roll-forward between March 1 and March 15.',null):null,

@@ -1,11 +1,11 @@
 // The line of facts over Free agents and My bids: cap room in three parts, the active roster, the bidding window and this owner's own bids.
 import { ownOr, your } from '../kit/own.js';
 import { h } from '../../lib/dom.js';
-import { todayOr, nowOr } from '../../data/today.js';
+import {nowOr } from '../../data/today.js';
 import { playerIndex } from '../../data/player_index.js';
-import { capRoom, nextRoomNote, nextRoomText } from '../../data/cap_room.js';
+import { capRoom, nextRoomNote, nextRoomText, roomBasis } from '../../data/cap_room.js';
 import { rosterLimit, ofLimit } from '../../data/roster_limit.js';
-import { runAfter } from '../../data/market_facts.js';
+import { nextBidRun } from '../../data/market_facts.js';
 import { dateLabel, timeLabel, isAmount, moneyExact, plural } from '../../format/index.js';
 import { session, liveRead } from '../kit/act.js';
 import { bidGroups, bidCount, bidRooms } from './bids.js';
@@ -20,10 +20,10 @@ export function MarketSummary(snapshot, franchiseId, cap = null, tell = {}) {
   const index = playerIndex(snapshot), known = cap !== null && isAmount(cap.room) && !cap.missing?.length, mine = index.players.filter((p) => p.franchiseId === franchiseId), next = index.season + 1;
   const count = (s) => mine.filter((p) => p.rosterStatus === s).length, active = count('ROSTER'), most = rosterLimit(snapshot), open = most.limit === null ? null : most.limit - active;
   const box = (label, value, note, name = 'market-big') => h('div', null, h('p', { class: 'market-summary-label' }, label), h('b', { class: name }, value), h('p', { class: 'mk-dim' }, note));
-  const finals = snapshot.calendar?.rows.find((r) => r.key === 'finals' && r.season === index.season)?.start ?? null, over = finals !== null && Date.parse(todayOr(snapshot.snapshotDate)) > Date.parse(finals) + 4 * 86400000;
+  const coming = upcoming(snapshot), { run, why } = coming, over = run === null;
   // The schedule is a standing fact; what is open right now comes only from the league's own answer.
   const usual = 'Runs Thursday to Sunday at 9:00 AM ET. First-come adds open after the Sunday run.', moment = (at) => `${dateLabel(at * 1000)}, ${timeLabel(at * 1000)}`;
-  const run = runAfter(nowOr(Date.parse(`${snapshot.snapshotDate}T16:00:00Z`)) / 1000), windowNow = h('span', null, `Next run ${moment(run)}`), windowNote = h('span', null, `${usual} This is the usual schedule, not what is open now.`);
+  const windowNow = h('span', null, over ? 'No run ahead' : `Next run ${moment(run)}`), windowNote = h('span', null, over ? why : `${usual} ${lastWords(coming)}`);
   if (!over) watchAdds((r) => {
     if (r.state !== 'ready') return; tell.window?.(r.data); const { window: w, closes, nextRunAt: at } = r.data, then = at ? `Next run ${moment(at)}.` : 'The next run isn’t known.';
     windowNow.textContent = { bbid: 'Blind bids open', fcfs: 'First-come adds open' }[w] ?? 'Closed right now';
@@ -40,9 +40,9 @@ export function MarketSummary(snapshot, franchiseId, cap = null, tell = {}) {
   return h('div', { class: 'market-summary is-slide', id: 'market-detail', role: 'group', 'aria-label': your(franchiseId, 'Your cap room, roster and bids') },
     h('div', null, h('p', { class: 'market-summary-label' }, 'Cap room'), h('dl', { class: 'mk-cap' },
       row(`MFL cap room ${index.season}`, known ? [h('b', null, roomText(cap.room)), Chip('actual'), h('span', { class: 'mk-dim' }, `MFL · ${moneyExact(cap.used)} of ${moneyExact(cap.limit)} counted`)] : [h('b', null, 'Not available'), h('span', { class: 'mk-dim' }, 'Cap figures aren’t complete')]),
-      row(`${index.season} if bids win`, projected), row(`Projected ${next}`, h('b', null, nextRoomText(later) ?? 'Not available'), Chip('provisional'), h('span', { class: 'mk-dim' }, nextRoomNote(later))))),
+      row(`${index.season} if bids win`, projected), row(`Cap room ${next}, before rookies`, h('b', null, nextRoomText(later) ?? 'Not available'), Chip('provisional'), h('span', { class: 'mk-dim' }, nextRoomNote(later))))),
     box('Active roster', ofLimit(active, most), `${open === null ? most.why : open > 0 ? plural(open, 'open spot') : 'Full: an add needs a drop'} · IR ${count('INJURED_RESERVE')} and taxi ${count('TAXI_SQUAD')} don’t count`),
-    over ? box('Window', 'Season over', 'Blind bids and first-come adds run during the season.') : box('Window', windowNow, windowNote),
+    over ? box('Window', 'No run ahead', why) : box('Window', windowNow, windowNote),
     box(ownOr(franchiseId, 'Your bid groups', 'Bid groups'), session().signedIn ? h('a', { class: 'ulink', href: '#/market/my-bids' }, bidsNow) : 'Sign in to see', session().signedIn ? 'Read from MFL. This page shows your bids only to you.' : 'Private to you.'));
 }
 
@@ -51,16 +51,18 @@ export function MarketSummary(snapshot, franchiseId, cap = null, tell = {}) {
 export function MarketBand(snapshot, franchiseId, { sub }) {
   const index = playerIndex(snapshot), cap = capRoom({ snapshot, franchiseId }), later = capRoom({ snapshot, franchiseId, season: index.season + 1 }), known = isAmount(cap.room) && !cap.missing?.length, most = rosterLimit(snapshot);
   const active = index.players.filter((p) => p.franchiseId === franchiseId && p.rosterStatus === 'ROSTER').length, full = most.limit !== null && active >= most.limit, own = session().signedIn && session().fid === franchiseId;
-  const now = h('span', null, dayClock(runAfter(nowOr(Date.parse(`${snapshot.snapshotDate}T16:00:00Z`)) / 1000))), label = h('span', null, 'Next blind-bid run'), nowNote = h('span', null, 'usual schedule'), bids = h('span', null, own ? 'My bids' : 'Sign in');
+  const coming = upcoming(snapshot), over = coming.run === null, now = h('span', null, over ? '' : dayClock(coming.run)), label = h('span', null, 'Next blind-bid run'), nowNote = h('span', null, coming.last ? `the last of ${index.season}` : coming.sure ? `last day ${dayClock(coming.closes)}` : 'usual schedule'), bids = h('span', null, own ? 'My bids' : 'Sign in');
   const detail = MarketSummary(snapshot, franchiseId, cap, { bids: (text) => { bids.textContent = text; }, window: ({ window: w, closes, nextRunAt: at }) => {
     label.textContent = 'Bidding window'; now.textContent = { bbid: 'Blind bids open', fcfs: 'First-come open' }[w] ?? 'Closed right now'; nowNote.textContent = w === 'fcfs' && closes ? `until ${dayClock(closes)}` : at ? `next run ${dayClock(at)}` : 'next run not known'; } });
-  const finals = snapshot.calendar?.rows.find((r) => r.key === 'finals' && r.season === index.season)?.start ?? null, over = finals !== null && Date.parse(todayOr(snapshot.snapshotDate)) > Date.parse(finals) + 4 * 86400000;
   const open = personal(store).get('market.detail', false) === true, button = h('button', { type: 'button', class: 'ubtn', 'aria-expanded': String(open), 'aria-controls': 'market-detail', on: { click: () => { const on = detail.hidden; detail.hidden = !on; personal(store).set('market.detail', on); button.setAttribute('aria-expanded', String(on)); button.textContent = words(on); } } }), words = (on) => (on ? 'Close details' : 'Cap and bid details');
   detail.hidden = !open; button.textContent = words(open);
   const [band] = Band({ title: 'Market', sub, right: button, figures: [
-    { label: `Cap room ${index.season}`, value: known ? `${moneyExact(Math.abs(cap.room))}${cap.room < 0 ? ' over' : ''}` : 'Not available', note: 'confirmed' }, { label: `Cap room ${index.season + 1}`, value: nextRoomText(later) ?? 'Not available', note: 'projected', more: true },
+    { label: `Cap room ${index.season}`, value: known ? `${moneyExact(Math.abs(cap.room))}${cap.room < 0 ? ' over' : ''}` : 'Not available', note: 'confirmed' }, { label: `Cap room ${index.season + 1}`, value: nextRoomText(later) ?? 'Not available', note: roomBasis(1), more: true },
     { label: 'Active roster', value: ofLimit(active, most), note: full ? 'an add needs a drop' : 'counts today', tone: full ? 'soon' : null },
-    over ? { label: 'Window', value: 'Season over' } : { label, value: now, note: nowNote }, { label: own ? 'Your bid groups' : 'Bids', value: bids, note: own ? 'only you see them' : 'private to each team', href: '#/market/my-bids', more: true }] });
+    over ? { label: 'Next blind-bid run', value: 'None', note: 'after the auction' } : { label, value: now, note: nowNote }, { label: own ? 'Your bid groups' : 'Bids', value: bids, note: own ? 'only you see them' : 'private to each team', href: '#/market/my-bids', more: true }] });
   band.dataset.aux = '1'; return [band, detail];
 }
+const upcoming = (snapshot) => nextBidRun(snapshot, nowOr(Date.parse(`${snapshot.snapshotDate}T16:00:00Z`)) / 1000);
+/** How long this season's bidding goes on, from the league calendar, or that only the usual schedule is known. */
+const lastWords = ({ last, closes, sure }) => (!sure ? 'This is the usual schedule, not what is open now.' : `${last ? 'This is the season’s last run. ' : ''}Bids and adds stop for the season ${dayClock(closes)} ET.`);
 const dayClock = (at) => `${dateLabel(at * 1000)}, ${timeLabel(at * 1000).replace(':00', '').replace(' ET', '')}`;

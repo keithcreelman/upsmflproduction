@@ -11,7 +11,7 @@ import { openDialog } from '../dialog/dialog.js';
 import { franchiseById } from '../../data/sim_franchises.js';
 import { playerIndex, playerName, matchesPlayer, release } from '../../data/player_index.js';
 import { statisticsBook } from '../../data/statistics_model.js';
-import { usageOf, recentWeeks, runAfter, firstRunFor, lockedAfterDrop, pickupPay, EARLIER_GAMES } from '../../data/market_facts.js';
+import { usageOf, recentWeeks, nextBidRun, firstRunFor, lockedAfterDrop, pickupPay, EARLIER_GAMES } from '../../data/market_facts.js';
 import { newId } from '../../data/plans.js';
 import { POSITIONS, dateLabel, timeLabel, etParts, moneyExact } from '../../format/index.js';
 import { csvText } from '../../screens/statistics.js';
@@ -51,7 +51,7 @@ const runDay = (at) => `${dateLabel(at * 1000)}, ${timeLabel(at * 1000).replace(
 export function FreeAgents(snapshot, franchiseId) {
   const index = playerIndex(snapshot), watch = watchlist(franchiseId), releases = recentReleases(index, snapshot.transactions), releaseOf = new Map(releases.map((x) => [x.player.id, x.move])), usage = usageOf(statisticsBook(), index), used = usage ? new Map(index.players.map((p) => [p.id, usage(p)])) : null;
   const compare = comparison(franchiseId), mine = ownThings(store), taste = personal(store), viewsKey = `market.views.${franchiseId}`, now = nowOr(Date.parse(`${snapshot.snapshotDate}T16:00:00Z`)) / 1000, seasonEnd = snapshot.calendar?.rows.find((r) => r.season === index.season && r.key === 'finals')?.start ?? null, lastDay = seasonEnd ? Date.parse(seasonEnd) / 1000 + 5 * DAY : Infinity;
-  const run = runAfter(now), over = run > lastDay, week = index.projections, weeks = recentWeeks(index.through), weeksWord = weeksText(...weeks), figure = (p, k) => used?.get(p.id)[k] ?? null;
+  const { run } = nextBidRun(snapshot, now), over = run === null, week = index.projections, weeks = recentWeeks(index.through), weeksWord = weeksText(...weeks), figure = (p, k) => used?.get(p.id)[k] ?? null;
   const SORTS = [['recentPPG', 'Recent PPG'], ['ppg', 'Season PPG'], ...(usage ? [['now', 'Opportunities per game', (p) => figure(p, 'now')], ['change', 'Opportunity change', (p) => figure(p, 'change')], ['share', 'Target share', (p) => figure(p, 'share')]] : []), ...(week ? [['projected', `Projected, Week ${week.week}`]] : []), ['games', 'Season games'], ['points', 'Season points'], ['name', 'Name']];
   const state = { view: 'recent', positions: new Set(OFFENSE), query: '', sort: 'recentPPG', least: 2, everyone: false, comparing: compare.size > 0 };
   let shown = SIZE, adds = null, buttons = [], list = [];

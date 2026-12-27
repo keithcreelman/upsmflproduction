@@ -48,7 +48,7 @@ const orNone = (v) => (known(v) && v === 0 ? null : v);
 export function outlookRows(d) {
   const { x, team, next, book } = d, { cap } = team, dash = [null, null, null, null], moves = book.plan.moves.length, guess = (y) => book.plan.cap[y] !== undefined && book.plan.cap[y] !== CAP;
   const Charges = (t) => Go(t, charges());
-  return [['Cap limit', x.caps], [small('Where the limit comes from'), ['Rule', ...[1, 2, 3].map((k) => (guess(d.Y[k]) ? 'Your guess' : k === 1 ? 'Rule today' : 'Assumed'))], 'fo-as'],
+  return [['Cap limit', x.caps], [small('How firm the limit is'), ['In force', ...[1, 2, 3].map((k) => (guess(d.Y[k]) ? 'Your guess' : k === 1 ? 'Rule today' : 'Only if it stays'))], 'fo-as'],
     { group: 'Actual', note: 'what counts today' }, ['Active salaries', [cap.active ?? 'Not known', null, null, null]], ['Injured reserve, at half', [cap.ir ?? 'Not known', null, null, null]], [Charges('Penalties and traded salary'), [cap.adjustments ?? 'Not known', null, null, null]],
     { group: 'Committed', note: 'signed or already charged' }, ['Contracts signed', [null, x.base[1], x.base[2], x.base[3]]], [Charges('Penalties already charged'), [null, x.booked[1] ?? 'Not known', 'None yet', 'None yet']],
     { group: 'Only in this plan', note: 'nothing here has happened' }, ...(moves ? [['Salary added', x.added.map(orNone)], ['Salary taken off', x.off.map((v) => (known(v) && v === 0 ? null : neg(v)))], ['New penalties', [null, orNone(x.pen[1]), null, null]], ...(x.cash.every((v) => known(v) && v === 0) ? [] : [['Traded salary', x.cash.map(orNone)]])] : [[small('No moves'), dash]]),
@@ -60,10 +60,10 @@ const OPEN_RULES = [['When a week’s salary is earned.', 'As soon as the week�
 function Outlook(d) {
   const { x, book, next } = d, caps = book.plan.cap, set = (y, v) => d.change(() => book.edit((_, p) => { if (v === CAP) delete p.cap[y]; else p.cap[y] = v; })), booked = x.booked[1];
   return [seasonTable(d, 'Cap for four seasons, with this plan', outlookRows(d)), tagTotals(x, next), h('p', { class: 'muted' }, `A team must reach ${moneyExact(LIM.floor)} by the end of the auction or the contract deadline, whichever is later.`),
-    h('details', { class: 'fo-how' }, h('summary', null, 'Change the cap limits you’re assuming'), h('p', null, `The rule today is ${usd(CAP)} a season. No limit has been set for ${next + 1} or ${next + 2}. A change here is only in this plan.`),
+    h('details', { class: 'fo-how' }, h('summary', null, 'Change the cap limits you’re assuming'), h('p', null, `The rule today is ${usd(CAP)} a season. That rule has no end date, and nothing else has been announced for ${next + 1} or ${next + 2}, so room in those seasons holds only if it stays. A change here is only in this plan.`),
       h('div', { class: 'fo-row' }, d.Y.slice(1).map((y) => h('label', { class: 'fo-inline' }, `${y} `, h('input', { class: 'field', id: `fo-limit-${y}`, type: 'number', step: '1000', min: '0', inputmode: 'numeric', value: caps[y] ?? CAP, on: { change: (e) => { const v = Math.round(Number(e.target.value)); set(y, e.target.value === '' || !(v >= 0) ? CAP : v); } } }))),
         Object.keys(caps).length ? button(`Back to ${usd(CAP)}`, () => d.change(() => book.edit((_, p) => { p.cap = {}; }))) : null)),
-    h('details', { class: 'fo-how' }, h('summary', null, 'What these numbers leave out'), h('p', null, `For ${next + 1} and ${next + 2}, only contracts signed today, this plan and the ${next} rookies are counted. Nobody has set a cap limit for those seasons.`),
+    h('details', { class: 'fo-how' }, h('summary', null, 'What these numbers leave out'), h('p', null, `For ${next + 1} and ${next + 2}, only contracts signed today, this plan and the ${next} rookies are counted, against a limit that may change.`),
       h('p', null, `Not counted, because nobody knows them yet: cuts still to come this season, salary traded after the season, and ${next + 1} draft picks.`),
       h('p', null, `Penalties are exact until the auction. Then each team’s total is rounded to the nearest ${usd(1000)}.${known(booked) && booked ? ` Today it would round to ${usd(Math.floor((booked + 500) / 1000) * 1000)}.` : ''}`),
       h('p', null, 'There is no cap limit between the end of the season and the Free Agent Auction. The rules don’t settle whether it returns when the auction starts or when it ends.')),

@@ -17,6 +17,7 @@ import {dayAndTime} from '../../live_rooms/auction_parts.js';
 import {todayOr} from '../../data/today.js';
 import {POSITIONS,snapshotDateLabel,weekdayDateLabel,plural,moneyExact} from '../../format/index.js';
 import {auctionHref} from './auction_head.js';
+import {ownOr,tabFor} from '../kit/own.js';
 import {totals,byTeam,byPosition,byDay} from './auction_model.js';
 import {afterWin,contractsById,nominationRows,seasonRows} from './auction_past.js';
 import {Bars,SectionHead,dash,fname,inOrder,kv,link,pill,playerCell,quiet,teamLink} from './auction_bits.js';
@@ -24,7 +25,7 @@ import {Bars,SectionHead,dash,fname,inOrder,kv,link,pill,playerCell,quiet,teamLi
 const IDS=teams.map(([id])=>id),FULL='1-year Auction',shortDay=at=>dayAndTime(at*1000).replace(/^\w+ /,'').replace(/,.*/,''),money=v=>v===null?'Not available':moneyExact(v),known=v=>v===null?quiet('Not available'):Money({value:v});
 /** The three views, each with its own address. My results comes first when somebody is signed in. */
 export const RESULTS=Object.freeze(['My results','League results','Auction summary']);
-export const ResultTabs=(section,event)=>h('nav',{class:'fo-nav kit-tabs ar-subtabs','aria-label':'Results'},RESULTS.map((s,i)=>h('a',{class:'ubtn',href:auctionHref(s,event),'aria-current':s===section?'page':null,'data-fk':'sub:'+i},s,i?null:h('small',null,'default when signed in'))));
+export const ResultTabs=(section,event,id)=>h('nav',{class:'fo-nav kit-tabs ar-subtabs','aria-label':'Results'},RESULTS.map((s,i)=>h('a',{class:'ubtn',href:auctionHref(s,event),'aria-current':s===section?'page':null,'data-fk':'sub:'+i},tabFor(id)(s),i?null:h('small',null,'default when signed in'))));
 /** The same table on a wide screen and as labeled lines on a phone, sorted from its headings or from one list. */
 function sortList(id,options,sort,change){return select(id,'Sort',options.map(([k,t])=>[k,t]),options.some(([k])=>k===sort.key+':'+sort.dir)?sort.key+':'+sort.dir:'',v=>{const [key,dir]=v.split(':');change({key,dir});});}
 const focusSort=(node,key)=>node.querySelector('.sortbtn[data-k="'+key+'"]')?.focus();
@@ -51,7 +52,7 @@ export function MyResults({snapshot,id,event,wins,replay}){
  const tools=h('div',{class:'ar-tools'}),filters=h('div',{class:'ar-pills',role:'group','aria-label':'Show'}),order=h('div',{class:'ar-order'});
  function draw(focus){
   const rows=mine(),t=totals(rows),list=shown(),back=focus??(tools.contains(document.activeElement)?document.activeElement.dataset.fk:null);
-  head.replaceChildren(SectionHead('My results',fname(who)+' · '+plural(t.won,'player')+' won · '+(t.won?money(t.spent):moneyExact(0))+' in winning bids'));
+  head.replaceChildren(SectionHead(ownOr(who,'My results','Results for this team'),fname(who)+' · '+plural(t.won,'player')+' won · '+(t.won?money(t.spent):moneyExact(0))+' in winning bids'));
   filters.replaceChildren(pill('mine:all','All · '+rows.length,!here,()=>{here=false;draw();}),pill('mine:here','Still on roster · '+rows.filter(r=>r.after.state!=='left').length,here,()=>{here=!here;draw();}));
   order.replaceChildren(sortList('mine-sort',[['amount:desc','Winning bid'],['at:asc','Day won'],['name:asc','Player'],...(faa?[['total:desc','Total value']]:[['from:asc','Expired from']])],sort,s=>{sort=s;draw();order.querySelector('select').focus();}));
   out.replaceChildren(list.length?StackTable({caption:fname(who)+' auction wins',rows:list,sort,onSort:s=>{sort=s;draw();focusSort(out,s.key);},rowClass:r=>r.after.state==='left'?'ar-gone':null,columns}):h('p',{class:'muted'},rows.length?'No players match.':fname(who)+' won nobody in this auction.'));

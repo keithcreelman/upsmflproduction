@@ -20,6 +20,7 @@ import { chargesFor } from '../front_office/league_facts.js';
 import { wordsFor, team, none } from './trade_parts.js';
 import { Chip, Status, Notice, Facts, Dim, Help, Head, Stack } from './bits.js';
 import { seenBids } from './bid_drafts.js';
+import { ownOr, your } from '../kit/own.js';
 
 const SIZE = 50, LATEST = 5, day = (at) => dateLabel(at * 1000), stamp = (at) => `${day(at)}, ${timeLabel(at * 1000)}`, runWords = (at) => stamp(at).replace(':00', '').replace(' ET', '');
 const span = (rows) => { const [a, b] = [day(rows.at(-1).at), day(rows[0].at)]; return a === b ? a : `${a} to ${b}`; };
@@ -27,7 +28,7 @@ const span = (rows) => { const [a, b] = [day(rows.at(-1).at), day(rows[0].at)]; 
 export function MarketResults(snapshot, me) {
   const index = playerIndex(snapshot), words = wordsFor({ snapshot, index }), all = marketResults(snapshot.transactions), host = h('div', { class: 'market-results' }), x = { snapshot, me, index, words, all, season: index.season, day };
   const draw = (view, run) => host.replaceChildren(...(view === 'league' ? League(x, run) : Mine(x, () => { views.set('league'); draw('league', null); })));
-  const views = toggles('Results', [['mine', 'My results'], ['league', 'League results']], 'mine', (v) => draw(v)); draw('mine');
+  const views = toggles('Results', [['mine', ownOr(me, 'My results', 'This team’s results')], ['league', 'League results']], 'mine', (v) => draw(v)); draw('mine');
   return [h('div', { class: 'mk-subrow' }, views.node), host];
 }
 const people = (words, refs, nobody) => (refs.length ? h('span', { class: 'market-people' }, refs.map((r) => words.item(r, { pay: false, injury: false }))) : none(nobody));
@@ -42,7 +43,7 @@ function Mine({ snapshot, me, index, words, all, season }) {
   function draw() {
     const rows = every ? wins : wins.slice(0, LATEST); more.textContent = every ? `Show the latest ${LATEST}` : `Show all ${season}`;
     side.textContent = rows.length ? `MFL transactions · ${every ? `all ${rows.length}` : rows.length < LATEST ? plural(rows.length, 'win') : `the latest ${LATEST}`}, ${span(rows)}` : 'MFL transactions';
-    list.replaceChildren(rows.length ? DataTable({ caption: 'Your winning bids', tableClass: 'dt-text market-ledger mk-wins', rows, mineKey: () => true, columns: Stack('Your wins, latest first', [{ key: 'run', label: 'Run', render: (r) => h('span', { class: 'mk-nw' }, runWords(r.at)) }, { key: 'state', label: 'Status', render: () => Status('Won', 'ok') }, { key: 'player', label: 'Player', id0: true, render: (r) => people(words, r.added, 'Not recorded') },
+    list.replaceChildren(rows.length ? DataTable({ caption: your(me, 'Your winning bids'), tableClass: 'dt-text market-ledger mk-wins', rows, mineKey: () => true, columns: Stack(your(me, 'Your wins, latest first'), [{ key: 'run', label: 'Run', render: (r) => h('span', { class: 'mk-nw' }, runWords(r.at)) }, { key: 'state', label: 'Status', render: () => Status('Won', 'ok') }, { key: 'player', label: 'Player', id0: true, render: (r) => people(words, r.added, 'Not recorded') },
       { key: 'amount', label: 'Winning bid', sub: `${season} salary when won`, num: true, render: (r) => (r.amount === null ? none('Not recorded') : h('strong', null, moneyExact(r.amount))) }, { key: 'dropped', label: 'Dropped', render: dropped },
       { key: 'penalty', label: 'Drop penalty', sub: 'Front Office record', render: penalty }, { key: 'why', label: 'Explanation', render: () => Status('Confirmed', 'ok') }], 3) }) : h('p', { class: 'muted' }, `No winning bids in ${season}.`));
   }
@@ -51,9 +52,9 @@ function Mine({ snapshot, me, index, words, all, season }) {
   const seen = may ? pastBids(seenBids(me), { moves: snapshot.transactions?.rows ?? null, franchiseId: me, now, through }) : [], lost = notWon(seen), spent = last.reduce((n, r) => (n === null || r.amount === null ? null : n + r.amount), 0);
   const outs = last.flatMap((r) => r.removed.map((x) => paid(r, x))), proved = outs.filter((v) => v !== null), out = proved.reduce((n, v) => n + v, 0), { room } = capRoom({ snapshot, franchiseId: me }), open = outs.length - proved.length;
   const left = () => (!outs.length ? 'Nobody was dropped.' : !proved.length ? `The salary of ${plural(open, 'dropped player')} isn’t verified.` : `${moneyExact(out)} out, from ${plural(proved.length, 'dropped player')} at the salary when added.${open ? ` ${open} more isn’t verified.` : ''}`);
-  return [h('section', { 'aria-labelledby': 'mk-wins' }, h('div', { class: 'mk-results-head' }, h('h3', { class: 'mk-h', id: 'mk-wins' }, 'Your winning bids ', side, ' ', Chip('actual')), more), list,
+  return [h('section', { 'aria-labelledby': 'mk-wins' }, h('div', { class: 'mk-results-head' }, h('h3', { class: 'mk-h', id: 'mk-wins' }, your(me, 'Your winning bids'), ' ', side, ' ', Chip('actual')), more), list,
     last.length ? h('p', { class: 'mk-dim' }, `${day(last[0].at)} run: ${last.length} won${spent === null ? '' : `, ${moneyExact(spent)} in bids`}. ${left()} Confirmed ${season} room now: ${room === null ? 'not known' : moneyExact(room)}.`) : null, last.length ? h('p', { class: 'mk-dim' }, 'Penalties come from Front Office records and are never guessed.') : null, adds.length ? h('p', { class: 'mk-dim' }, `${plural(adds.length, 'first-come add')} this season, listed in League results.`) : null),
-  h('div', { class: 'mk-two' }, h('section', { 'aria-labelledby': 'mk-lost' }, h('h3', { class: 'mk-h', id: 'mk-lost' }, 'Your bids: Not won'),
+  h('div', { class: 'mk-two' }, !may ? h('section', { 'aria-labelledby': 'mk-lost' }, h('h3', { class: 'mk-h', id: 'mk-lost' }, 'Bids that didn’t win'), h('p', { class: 'mk-dim' }, 'Private to each owner. Sign in to see your own.')) : h('section', { 'aria-labelledby': 'mk-lost' }, h('h3', { class: 'mk-h', id: 'mk-lost' }, 'Your bids: Not won'),
     lost.length ? h('ul', { class: 'mk-as2 mk-blk-rows' }, lost.map((b) => h('li', null, h('div', { class: 'mk-who' }, words.item(`p${b.add}`, { pay: false, injury: false }), h('span', { class: 'mk-dim' }, `${moneyExact(b.amount)} · group ${b.group} · ${runWords(b.run)}`)), h('span', { class: 'mk-d' }, b.why === 'inferred' ? 'you already won a player in this group' : ''), b.why === 'inferred' ? Status('Inferred', 'info') : Status('Unknown'))))
       : Notice('sample', 'Kept only in this browser’s private history. ', seen.length ? 'None of the bids kept here is known to have lost.' : ['Nothing is stored in this browser, so this reads ', Chip('unverified'), ', not “none”.']), h('p', { class: 'mk-dim' }, 'Other teams’ losing bids are never shown.')),
   h('section', { 'aria-labelledby': 'mk-why' }, h('div', { class: 'mk-foot' }, h('h3', { class: 'mk-h', id: 'mk-why' }, 'Explanations'), Help(['MFL says who won and for how much. It doesn’t say why a bid lost.', 'A drop penalty shows only when the league’s own list for next season has that drop. Not verified never means there is no penalty.', 'Your own bids are kept in this browser when it reads them before a run. Bids made elsewhere and never opened here aren’t in it.'])),

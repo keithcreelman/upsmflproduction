@@ -90,8 +90,8 @@ export const usedWords=(v,weeks)=>v.most===null||v.most!==v.least||v.least>TAXI.
  */
 export function taxiRoom(squad,pos){
  const after=squad.taxi+1,defended=squad.defenders>0||DEFENSE.includes(pos);
- if(squad.taxi>=TAXI.max)return {ok:false,why:'Your taxi squad is full: '+squad.taxi+' of '+TAXI.max+'.'};
- if(squad.active<=TAXI.rosterMin)return {ok:false,why:'You have '+squad.active+' active players, and '+TAXI.rosterMin+' is the fewest allowed.'};
- if(after>=TAXI.max&&!defended)return {ok:false,why:'He would be the tenth player on your taxi squad with no defender there. One of the ten has to be a defensive player; kickers and punters don’t count.'};
- return {ok:true,why:'',note:defended?'':'Your taxi squad needs a defensive player too. It has none.'};
+ if(squad.taxi>=TAXI.max)return {ok:false,why:'The taxi squad is full: '+squad.taxi+' of '+TAXI.max+'.'};
+ if(squad.active<=TAXI.rosterMin)return {ok:false,why:'The active roster has '+squad.active+' players, and '+TAXI.rosterMin+' is the fewest allowed.'};
+ if(after>=TAXI.max&&!defended)return {ok:false,why:'He would be the tenth player on the taxi squad with no defender there. One of the ten has to be a defensive player; kickers and punters don’t count.'};
+ return {ok:true,why:'',note:defended?'':'The taxi squad needs a defensive player too. It has none.'};
 }

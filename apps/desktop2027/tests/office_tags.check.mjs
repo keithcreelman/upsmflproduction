@@ -39,7 +39,7 @@ test('the tracker lists every contract that ends, taxi left out, and never a cho
     if (r.price !== null) { assert.equal(r.change, r.price - r.salary); assert.equal(r.state, 'yes'); assert.ok(r.price >= 1000 && r.price % 1000 === 0); }
     if (r.row.kind === 'Tag') assert.match(`${r.state} ${r.why}`, /^no Tagged in 2026/); if (r.state !== 'yes') assert.equal(r.price, null, 'no price where nobody knows he can be tagged'); assert.ok(r.why);
   }
-  assert.ok(rows.some((r) => r.state === 'open' && /don’t say whether a rookie contract/.test(r.why)), 'the rule nobody has settled is said, not answered');
+  const rookies = rows.filter((r) => /^Rookie/.test(r.row.contract.contractStatus)); assert.ok(rookies.length > 20); assert.ok(rookies.every((r) => r.state === 'yes' && r.price === null && /can be tagged, but an extension is almost always the better option/.test(r.why)), 'ruled December 9, 2026: a rookie can be tagged, and no price is estimated');
   for (const f of ['src/data/tag_tracker.js', 'src/components/front_office/tag_tracker_view.js']) assert.doesNotMatch(readFileSync(APP + f, 'utf8'), /tag_choice|tagChoices/, f);
 });
 

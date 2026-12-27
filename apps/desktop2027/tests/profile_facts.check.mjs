@@ -65,9 +65,9 @@ test('a return date that has gone by never reads as healthy',()=>{
 });
 test('a cut with no price says which kind of no, and only a confirmed zero is free',()=>{
  const row=(cost,why='Because.')=>({id:'1',franchiseId:'0001',cut:{cost,why}});
- assert.equal(cutWords(row(0),'0001'),'Free to cut today');assert.equal(cutWords(row(6176),'0001'),'$6,176 to cut today');
- for(const none of [row(null),row(undefined),null,{id:'1'}])assert.equal(cutWords(none,'0001'),'Cut cost not available');
- assert.equal(cutWords(row(null),'0002'),'Cut cost not available','another team’s player: the league answers owners only');
+ assert.equal(cutWords(row(0),'0001'),'No penalty to cut him today');assert.equal(cutWords({...row(6176),chargeSeason:2027},'0001'),'$6,176 penalty to cut him today, on the 2027 cap');
+ for(const none of [row(null),row(undefined),null,{id:'1'}])assert.equal(cutWords(none,'0001'),'Cut penalty not available');
+ assert.equal(cutWords(row(null),'0002'),'Cut penalty not available','another team’s player: the league answers owners only');
 });
 test('a name two players share is never matched to a story, with or without a suffix',()=>{
  const list=[{id:'1',name:'Same, Sam'},{id:'2',name:'Same, Sam'},{id:'3',name:'Junior, Jo Jr.'},{id:'4',name:'Junior, Jo'},{id:'5',name:'Only, Al'},{id:'6',name:'Ivy, Vi'}],index={players:list};

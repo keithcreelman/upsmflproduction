@@ -17,7 +17,8 @@ import {daysBetween,BID_RUNS,unknownWhy} from './phase.js';
 import {SEASON_LIMIT,AUCTION_LIMIT} from '../../data/roster_limit.js';
 import {RULES} from '../../data/cap_team.js';
 import {STARTERS} from '../../data/alerts_league.js';
-import {offersText,draftCapital,tagCandidates} from './rail.js';
+import {offersText,draftCapital,tagsAhead} from './rail.js';
+import {eligibleWords,allowedWords} from '../../data/tag_status.js';
 import {lineupGap} from './home_league.js';
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('arrow-right'));
 const fname=id=>franchiseById(id)?.name??'Not available',team=id=>FranchiseCell({franchise:franchiseById(id)});
@@ -156,9 +157,9 @@ const step=([title,kind,date,text,to,state])=>h('li',null,h('div',null,h('p',nul
 const dateOf=(rows,key,from)=>rows.find(r=>r.key===key&&(r.end??r.start)>=from)??null;
 /** The offseason checklist (board 7): what is ahead, in the calendar's order, with which parts are a choice. Nothing here is counted as an alert. */
 export function OffseasonList(snapshot,facts,id,phase){
- const rows=(snapshot.calendar?.rows??[]).filter(r=>r.start).sort((a,b)=>a.start<b.start?-1:1),get=k=>dateOf(rows,k,phase.today),tags=tagCandidates(snapshot,id),year=snapshot.season+1,when=r=>r?whenLabel(r):'Not set',left=r=>r?(n=>n>0?'in '+plural(n,'day'):'today')(daysBetween(phase.today,r.start)):null;
+ const rows=(snapshot.calendar?.rows??[]).filter(r=>r.start).sort((a,b)=>a.start<b.start?-1:1),get=k=>dateOf(rows,k,phase.today),tags=tagsAhead(snapshot,id),year=snapshot.season+1,when=r=>r?whenLabel(r):'Not set',left=r=>r?(n=>n>0?'in '+plural(n,'day'):'today')(daysBetween(phase.today,r.start)):null;
  const tag=get('tagDeadline'),draft=get('rookieDraft'),era=get('expiredRookieAuction'),cut=get('cutDeadline'),faa=get('freeAgentAuction'),contract=get('contractDeadline');
- const all=[[tag,['Tag and extension choices','Optional',when(tag),(facts.expiring===null?'Which contracts end isn’t available':plural(facts.expiring,'contract')+' end after '+snapshot.season+(tags===null?'':' · '+plural(tags,'tag candidate')))+'. Choosing none is allowed.',['Contract Actions','front-office/contract-actions'],left(tag)]],
+ const all=[[tag,['Tag and extension choices','Optional',when(tag),(facts.expiring===null?'Which contracts end isn’t available':plural(facts.expiring,'contract')+' end after '+snapshot.season+(tags?' · '+eligibleWords(tags)+'. '+allowedWords(tags):''))+'. Choosing none is allowed.',['Contract Actions','front-office/contract-actions'],left(tag)]],
   [draft,['Rookie Draft','Automatic',when(draft),'Picks held for '+year+': '+(draftCapital(snapshot,id,year)??'not available')+'.',['Rookie Draft','rookie-draft'],left(draft)]],
   [era,['Expired Rookie Auction','Optional',when(era),'Up to one nomination in each of six 12-hour windows. None is required.',['Auctions','auctions'],left(era)]],
   [cut,['Last cuts before the Free Agent Auction','Optional',when(cut),'No cuts while the auction is on.',['Roster & Contracts','front-office/roster-and-contracts'],left(cut)]],

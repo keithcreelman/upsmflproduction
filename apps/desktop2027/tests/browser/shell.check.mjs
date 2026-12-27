@@ -38,12 +38,23 @@ const cases = {
       await D.to(at); const text = await D.main.innerText(); assert.match(text, /Which team would you like to see\?/, at); assert.doesNotMatch(text, /\$\d|\bmy\b|You send/i, at); assert.equal(await D.page.locator('.whose-list button').count(), 12, at); assert.equal(await D.band.innerText(), '', at);
     }
     await D.axe('whose'); await D.fits(1440); await D.to('game-day/scoreboard'); assert.doesNotMatch(await D.main.innerText(), /Which team would you like/);
-    await D.to('front-office'); await D.page.locator('.whose-list').getByText('Hawks', { exact: true }).click(); assert.match(await D.band.innerText(), /Looking at\s+(?:\S+\s+)*Hawks\s+\(you’re not signed in\)/); assert.match(await D.main.innerText(), /Hawks/); await D.axe('band'); await D.band.getByRole('button', { name: 'Stop viewing' }).click();
+    await D.to('front-office'); await D.page.locator('.whose-list').getByText('Hawks', { exact: true }).click(); assert.match(await D.band.innerText(), /Visiting\s+(?:\S+\s+)*Hawks\s+\(you’re not signed in\)/); assert.match(await D.main.innerText(), /Hawks/); await D.axe('band'); await D.band.getByRole('button', { name: 'Stop viewing' }).click();
     await D.to('statistics'); assert.equal(await D.band.innerText(), ''); await D.to('home');
     // choosing one is still possible, is said on every page, and brings the pages back
     await D.page.getByRole('button', { name: 'Look at a team' }).click(); await D.page.locator('.udlg').getByText('Hawks', { exact: true }).click(); await D.page.getByRole('button', { name: 'View this team' }).click();
-    assert.match(await D.band.innerText(), /Looking at\s+(?:\S+\s+)*Hawks/); assert.equal(await D.page.locator('.ush-nav a').count(), 9); assert.equal(await D.key('acct').count(), 0); assert.doesNotMatch(await D.main.innerText(), /\bmy (team|snapshot|path|matchups|starters)\b/i);
+    assert.match(await D.band.innerText(), /Visiting\s+(?:\S+\s+)*Hawks/); assert.equal(await D.page.locator('.ush-nav a').count(), 9); assert.equal(await D.key('acct').count(), 0); assert.doesNotMatch(await D.main.innerText(), /\bmy (team|snapshot|path|matchups|starters)\b/i);
     await D.band.getByRole('button', { name: 'Stop viewing' }).click(); assert.equal(await D.band.innerText(), ''); assert.match(await D.main.innerText(), /This page never guesses/); await D.page.reload({ timeout: 60000 }); await D.page.waitForFunction(() => window.__upsReady); assert.equal(await D.band.innerText(), '', 'not remembered for the next visit'); await D.end();
+  },
+  'signed out and visiting a team: no page calls it yours, nothing personal is asked for, and leftover notices go when the person changes': async (b) => {
+    const D = await visit(b, { at: '#/home' }), asked = []; D.page.on('request', (r) => asked.push(new URL(r.url()).pathname + new URL(r.url()).search)); await D.look(ME);
+    // Words that would say the visitor owns this team. What a visitor tries here (a plan, a star) is their own, so "your plan" is allowed.
+    const claims = /\b(?:your|my) (?:roster|team|players|picks|contracts|cap|cap room|snapshot|bids|offers|results|winning bids|board|queue|matchups|starters|tags?|taxi squad|offseason|penalties|expiring contracts|own \d{4} picks)\b/i, all = [];
+    for (const p of ['home', 'front-office/roster-and-contracts', 'front-office/cap-plan', 'front-office/cap-plan/dates', 'front-office/contract-actions', 'front-office/contract-actions/tags', 'front-office/contract-actions/extend', 'front-office/contract-actions/restructure', 'front-office/draft-picks', 'front-office/adjustments-and-penalties', 'front-office/activity-and-history', 'market/results', 'market/trade-war-room', 'auctions/prepare', 'rookie-draft/my-picks', 'rookie-draft/my-board', 'game-day/my-matchups', 'game-day/lineup', 'league/standings', 'calendar']) {
+      await D.to(p); assert.match(await D.band.innerText(), /Visiting[\s\S]*you’re not signed in[\s\S]*Read-only/, p); const said = (await D.main.innerText()).split('\n').filter((x) => claims.test(x) && !/^My bids|^Sign in to see /.test(x)); for (const x of said) all.push(`${p}: ${x}`);
+    }
+    assert.deepEqual(all, []);
+    const personal = asked.filter((x) => /pending|offers?\b|watchlist|proxy|inbox|messages|saved/i.test(x) && !/\.(js|css|svg|png|woff2?)(\?|$)/.test(x)); assert.deepEqual(personal, [], 'nothing private is even asked for'); assert.equal(asked.some((x) => new RegExp(encodeURIComponent(SIGN_IN)).test(x)), false);
+    await D.page.evaluate(async () => (await import('/js/components/toast/toast.js')).toast?.({ title: 'Left over', body: 'From before' })); await signInAs(D.page, D.base, SIGN_IN); await D.page.waitForTimeout(400); assert.doesNotMatch(await D.page.locator('body').innerText(), /Left over/); await D.end();
   },
   'signing in returns to the page that was asked for, once': async (b) => {
     const D = await visit(b, { at: '#/market' }); await D.key('signin').click(); assert.match(await D.page.locator('.udlg').innerText(), /Sign in with MFL/); await D.page.keyboard.press('Escape');
@@ -58,11 +69,11 @@ const cases = {
       await D.look(OTHER);
       assert.match(await D.key('acct').getAttribute('class'), /ush-acct/); assert.match(await D.key('acct').textContent(), /Real Deal Creel/); assert.equal(await D.key('alerts').getAttribute('aria-label'), mine, 'the count stays the reader’s own'); assert.equal(await D.key('cm').count(), signIn === CM ? 1 : 0);
       for (const p of ['home', 'front-office/roster-and-contracts', 'front-office/cap-plan', 'market', 'auctions', 'rookie-draft', 'game-day/lineup', 'league', 'settings']) {
-        await D.to(p); assert.match(await D.band.innerText(), /Viewing as\s+(?:\S+\s+)*CBP\s+Read-only/, p); const html = await D.page.evaluate(() => document.body.outerHTML); assert.ok(!html.includes(SECRET) && !html.includes('77123') && !html.includes('77,123'), p); await D.fits(p);
+        await D.to(p); assert.match(await D.band.innerText(), /Visiting\s+(?:\S+\s+)*CBP\s+\(not your team: yours is Real Deal Creel\)\s+Read-only/, p); const html = await D.page.evaluate(() => document.body.outerHTML); assert.ok(!html.includes(SECRET) && !html.includes('77123') && !html.includes('77,123'), p); await D.fits(p);
       }
       await D.to('home'); const text = await D.main.innerText(); assert.doesNotMatch(text, /My bids|Trade offers|Action required|\bMy (team|snapshot|path|matchups|starters|latest)\b/); assert.match(text, /private to its owner, so it isn’t shown here/);
       await D.band.getByText('What isn’t shown').click(); assert.match(await D.band.innerText(), /pending blind bids, and how many/i); await D.axe(theme);
-      await D.band.getByRole('button', { name: 'Stop viewing' }).click(); assert.equal(await D.band.innerText(), ''); assert.match(await D.main.innerText(), /My /); await D.end();
+      await D.band.getByRole('button', { name: 'Back to my team' }).click(); assert.equal(await D.band.innerText(), ''); assert.match(await D.main.innerText(), /My /); await D.end();
     }
   },
   'Home by time of year, on the league’s own dates; the season points to a page and never moves anyone there': async (b) => {

@@ -52,7 +52,7 @@ export function pointsRanks(rows){
  for(const r of rows){const g=tagGroup(r.position);if(!g||!r.id)continue;if(!groups.has(g))groups.set(g,[]);groups.get(g).push({id:String(r.id),points:r.points,name:String(r.name??'').toLowerCase()});}
  for(const [group,list] of groups){
   list.sort((a,b)=>b.points-a.points||(a.name<b.name?-1:a.name>b.name?1:0)||(a.id<b.id?-1:a.id>b.id?1:0));
-  list.forEach((x,i)=>out.set(x.id,{group,rank:i+1,points:x.points}));
+  list.forEach((x,i)=>out.set(x.id,{group,rank:i+1,points:x.points,tied:list[i-1]?.points===x.points}));
  }
  return out;
 }
