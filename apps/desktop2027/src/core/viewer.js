@@ -13,6 +13,13 @@ export function viewerOf({ league, session = null, looking = false, franchiseId 
 }
 /** Pages that draw one team. Signed out, with no team chosen, the band under the header says which one they show. */
 export const TEAM_PAGES = Object.freeze(['front-office', 'game-day', 'market', 'rookie-draft', 'auctions', 'players']);
+/** Signed out with no team chosen, a page that is only about one team asks which one. It never opens on somebody's team by itself (Keith, Dec 27, 2026).
+ *  Pages about the whole league (scoreboard, playoffs, results, history, rooms) open as they are, and so do the ones that ask for the sign-in themselves (My bids, Offers). */
+export function asksWhose(viewer, hash) {
+  if (viewer.mode !== 'out' || viewer.checking) return false;
+  const [area, page = '', more = ''] = (hash || '').replace(/^#\//, '').split('?')[0].split('/');
+  return area === 'front-office' || (area === 'market' && !['results', 'my-bids'].includes(page) && !(page === 'trade-war-room' && ['offers', 'trade-block', 'history'].includes(more))) || (area === 'game-day' && ['', 'my-matchups', 'matchup', 'lineup'].includes(page)) || (['auctions', 'rookie-draft'].includes(area) && ['', 'prepare'].includes(page));
+}
 /** Whether the band is drawn over this page, and which: 'viewing', 'guest', 'out' or null. */
 export function bandFor(viewer, page) {
   if (viewer.mode === 'viewing' || viewer.mode === 'guest') return viewer.mode;

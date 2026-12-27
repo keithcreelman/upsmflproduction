@@ -16,6 +16,7 @@ import { playerIndex, playerName, contractText, ROSTER_STATUS } from '../../data
 import { officeTeam } from '../../data/cap_team.js';
 import { nextGames, opponentText } from '../../data/player_stats.js';
 import { leaguePlayerPage, espnPlayerPage, xProfile, highlightsSearch } from '../../data/league_links.js';
+import { leagueNow } from '../../live/league_clock.js';
 import { dateLabel, moneyExact } from '../../format/index.js';
 import { Page } from '../../screens/shared.js';
 import { sectionSlug, sectionHref } from '../kit/kit.js';
@@ -85,7 +86,7 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
     const row = p.franchiseId && league.contracts ? officeTeam(league, p.franchiseId).rows.find((r) => r.id === p.id) : null;
     const x = { p, index, snapshot: league, me: me(), view, facts, full, redraw, start, tab: (t) => choose(t, true), open: openAnother, starts: (r, a) => spelled(r, a, index.season), leave: go,
       compareTop: (others) => { const picks = comparison(me()); picks.clear(); [p, ...others].forEach((q) => picks.add(q.id)); go(sectionHref('players', 'Compare')); } };
-    const next = nextGames(p, dataOf(facts.games), dataOf(facts.allowed), index.through)[0], mine = p.franchiseId === me(), status = p.franchiseId ? (p.rosterStatus === 'ROSTER' ? (mine ? 'your player' : 'active roster') : ROSTER_STATUS[p.rosterStatus]?.toLowerCase()) : 'available';
+    const next = nextGames(p, dataOf(facts.games), dataOf(facts.allowed), index.through, leagueNow())[0], mine = p.franchiseId === me(), status = p.franchiseId ? (p.rosterStatus === 'ROSTER' ? (mine ? 'your player' : 'active roster') : ROSTER_STATUS[p.rosterStatus]?.toLowerCase()) : 'available';
     const about = [bio?.age != null ? `Age ${bio.age}` : null, bio?.height, bio?.weight ? `${bio.weight} lb` : null, bio?.college, bio?.draft ? `NFL draft: ${bio.draft}` : null].filter(Boolean).join(' · ');
     const deal = p.contract ? `${moneyExact(p.contract.currentSalary)}, ${contractText(p.contract)}, through ${p.contract.endSeason}` : p.franchiseId ? 'No contract recorded' : 'No UPS contract', owner = p.franchiseId ? teamName(p.franchiseId) : 'Free agent';
     const fact = (value, small, cls = '') => h('span', { class: `pp-f ${cls}`.trim() }, h('b', null, value), h('small', null, small));

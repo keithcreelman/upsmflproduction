@@ -175,6 +175,15 @@ function finishedWeek(s, week, read) {
     resultReads: [...(s.resultReads ?? []), { week, readAt: read.readAt }],
     postseasonLineups: { ...s.postseasonLineups, rows: [...s.postseasonLineups.rows, ...lines] } };
 }
+/** A playoff week the copy already has, read again after its scoring corrections closed. Only the same games with the same winners go in: a correction that
+ *  turned a game around would change who plays next, so that one waits for a new copy and stays provisional. */
+function correctedWeek(s, week, read) {
+  const { games, lines } = weekResults(s, week, read), was = s.postseason.completed.filter((g) => g.week === week), says = (list) => list.map((g) => [g.franchiseA, g.franchiseB, g.resultA].join()).sort().join('|');
+  const played = games.filter((g) => was.some((x) => pairKey(x.franchiseA, x.franchiseB) === pairKey(g.franchiseA, g.franchiseB)));
+  need(was.length && games.length === was.length && says(played) === says(was), `week ${week} results`);
+  return { postseason: { ...s.postseason, completed: [...s.postseason.completed.filter((g) => g.week !== week), ...games] }, resultReads: [...(s.resultReads ?? []).filter((r) => r.week !== week), { week, readAt: read.readAt }],
+    postseasonLineups: { ...s.postseasonLineups, rows: [...s.postseasonLineups.rows.filter((r) => r.week !== week), ...lines] } };
+}
 /** A finished regular-season week: exactly the pairings the copy was saved with. Its results, lineups and player scores are the league's own and final.
  *  The standings, records and All-Play don't take it in until the league's own table has it (regularStandings). */
 function finishedRegularWeek(s, week, read) {
@@ -340,6 +349,7 @@ export function overlay(snapshot, reads, { adjustmentRows = null, memory = {} } 
         if (why) { kept.pairings = why; if (!open) lost(`week ${first} pairings`); }
       }
     }
+    if (playoffs) for (const [w, r] of Object.entries(reads.settled ?? {})) attempt([r], (x) => correctedWeek(next, Number(w), x));
     if (next.postseason) upTo(regular + 3, finishedWeek);
     const now = next.postseason?.currentWeek;
     if (now > (snapshot.postseason?.currentWeek ?? regular + 1) && !isFinal(next, now)) { const why = attempt([reads.weeks?.[now]], (r) => pairingsPart(next, r)); if (why) kept.pairings = why; }

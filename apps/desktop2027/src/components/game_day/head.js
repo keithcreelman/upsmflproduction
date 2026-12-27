@@ -5,6 +5,9 @@ import {connected,readAgain} from '../kit/act.js';
 import {etClock,etDayClock} from '../../live/when.js';
 import {announce,releaseAnnouncement} from '../../core/announcer.js';
 import {gamesLine} from '../standings/as_of.js';
+import {leagueNow} from '../../live/league_clock.js';
+import {dateLabel} from '../../format/index.js';
+import {resultStanding} from './playoffs/model.js';
 import {weekName,isPostseason,weekState} from '../league/season_model.js';
 const STATE={final:'final',on:'in progress',open:'not played yet'};
 /** The week picker. A playoff week carries its round, and every week in the list but the one on screen says where it stands: the line beside the picker already says it for that one. current: the week being played, marked when the picker stands beside a lineup. */
@@ -16,7 +19,7 @@ export function WeekPicker({snapshot,week,last,onWeek,label=false,current=null})
 /** How fresh what is on screen is: {live, text}. A last good score keeps its time and is never called live. */
 export function freshness({snapshot,model=null,area}){
  if(!model)return {live:false,text:snapshot.live?.week?(snapshot.notUpdated?.week?'Scores last read at ':'This week’s scores as of ')+etClock(snapshot.live.week):gamesLine(snapshot)};
- if(model.final)return {live:false,text:'Final'};
+ if(model.final){const r=resultStanding(snapshot,model.week);return {live:false,text:r.state==='official'?'Final':'Final · provisional, '+(leagueNow()/1000<r.closes?'corrections close ':'read before corrections closed ')+dateLabel(r.closes*1000)};}
  const {state,readAt}=model.scores;
  if(state==='none')return {live:false,text:'Live scores not available'};
  if(state==='old')return {live:false,text:'Scores last read '+etDayClock(readAt)};

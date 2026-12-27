@@ -6,7 +6,7 @@ import {movedDates} from '../src/data/live_calendar.js';
 import {findAll,privateWork} from '../src/components/header/site_search.js';
 import {AccountMenu} from '../src/components/header/account_menu.js';
 import {rulesFor,toolsFor} from '../src/components/header/page_aux.js';
-import {OLD_NAMES,formerName,FORMERLY_THROUGH} from '../src/data/old_names.js';
+import {OLD_NAMES} from '../src/data/old_names.js';
 import {LEAGUE_LINKS} from '../src/data/league_links.js';
 import {playerIndex} from '../src/data/player_index.js';
 import {planBook} from '../src/data/plans.js';
@@ -62,10 +62,8 @@ test('Search: an old name finds its new home first, and the start of a name beat
  const groups=findAll('auction hub',{snapshot:people,index:playerIndex(people),pages:PAGES,me:ME});assert.equal(groups[0].key,'old');assert.equal(groups[0].rows[0].href,'#/auctions');
  assert.equal(find('add/drop').old[0].old,'Add/Drop Players');assert.equal(find('hawks').franchises[0].name,'Hawks');assert.deepEqual(find('zzzz').players,[]);
 });
-test('Every old name leads to an area of this site, and "Formerly" lasts one season',()=>{
+test('Every old name leads to an area of this site',()=>{
  const AREAS=['home','front-office','game-day','players','market','rookie-draft','auctions','statistics','league','rules-help','settings'];for(const o of OLD_NAMES)assert.ok(AREAS.includes(o.href.split('/')[1]),o.old+' → '+o.href);
- assert.equal(formerName('#/auctions',2027),'Auction Hub');assert.equal(formerName('#/front-office',2027,'roster-and-contracts'),'Roster Workbench');assert.equal(formerName('#/front-office/cap-plan',2027),null);
- assert.equal(formerName('#/auctions',FORMERLY_THROUGH+1),null);assert.equal(formerName('#/market',2026),null);
 });
 test('Account menu: commissioner rows only for a commissioner, no claim that anything is recorded, and outside links say so',()=>{
  const on=new Proxy({},{get:()=>()=>{}}),menu=(more)=>onPage(()=>{document.documentElement={classList:{contains:c=>c==='ups-theme-dark'},dataset:{}};return text(AccountMenu({franchise:franchiseById(ME),on,...more}));});

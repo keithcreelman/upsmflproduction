@@ -14,7 +14,7 @@ import { weeksText } from '../standings/as_of.js';
 import { liveRead, askLeague } from '../kit/act.js';
 import { chargesFor } from '../front_office/league_facts.js';
 import { nowOr } from '../../data/today.js';
-import { Chip, Dim, Facts, lastName, roomText } from './bits.js';
+import { Chip, Dim, Facts, lastName, roomText, roomMost } from './bits.js';
 import { nameOf, team, none, pickParts } from './trade_parts.js';
 
 const cards = (draft, make) => h('div', { class: `market-looks is-${draft.teams.length}` }, draft.teams.map((t) => h('section', { class: 'market-look' }, h('h4', null, team(t)), make(t))));
@@ -55,7 +55,7 @@ function Financial({ snapshot, index, draft, names, words }) {
   const window = tradeWindow(snapshot), all = effects(snapshot, draft, window), [now, next] = [index.season, index.season + 1], moving = goingIn(draft, index);
   const row = (t) => { const e = all[t], [y] = e.years; return [nameOf(t), [h('div', null, `MFL ${now} cap room `, roomText(y.roomBefore), ' ', y.roomBefore === null ? null : Chip('actual')), h('div', null, 'Projected ', roomText(y.roomAfter), ' ', y.roomAfter === null ? Chip('unverified') : Chip('calculated')),
     e.over && e.cap.year === now ? Dim(overWords(e.over, t === draft.teams[0])) : null, e.why ? Dim(e.why) : null]]; };
-  const later = draft.teams.map((t) => { const y = all[t].years[1]; return h('div', null, `${nameOf(t)} `, y.roomBefore !== null && capRoom({ snapshot, franchiseId: t, season: next }).atMost ? 'at most ' : '', roomText(y.roomBefore), ' → ', roomText(y.roomAfter)); });
+  const later = draft.teams.map((t) => { const y = all[t].years[1], most = y.roomBefore !== null && capRoom({ snapshot, franchiseId: t, season: next }).atMost; return h('div', null, `${nameOf(t)} `, roomMost(y.roomBefore, most), ' → ', roomMost(y.roomAfter, most)); });
   const each = (f) => moving.map(({ id, p }) => h('div', null, `${names(id)} `, f(p)));
   return ['The league prices it again at send and accept', Facts([...draft.teams.map(row),
     [`Effective ${next} room`, [h('div', null, 'Before and after ', Chip('provisional')), later, h('details', { class: 'mk-leaves' }, h('summary', null, 'What this leaves out'), draft.teams.map((t) => Penalties(snapshot, t, words)), Dim(NEXT_SEASON_LEAVES_OUT))]],

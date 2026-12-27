@@ -32,12 +32,17 @@ const cases = {
       await D.fits(width); await D.axe(theme + width); await D.end();
     }
   },
-  'signed out, a page about a team says which team it shows and that nobody is signed in': async (b) => {
-    const D = await visit(b, { at: '#/front-office' }); assert.match(await D.band.innerText(), /You’re not signed in\. This page shows\s+(?:\S+\s+)*as the whole league can see it/); await D.axe('band');
+  'signed out, a page about one team asks which team, and never opens on one by itself': async (b) => {
+    const D = await visit(b, { at: '#/front-office' });
+    for (const at of ['front-office', 'front-office/cap-plan', 'market', 'market/trade-war-room', 'game-day', 'game-day/lineup', 'rookie-draft', 'auctions/prepare']) {   // nobody has chosen a team, so none is shown
+      await D.to(at); const text = await D.main.innerText(); assert.match(text, /Which team would you like to see\?/, at); assert.doesNotMatch(text, /\$\d|\bmy\b|You send/i, at); assert.equal(await D.page.locator('.whose-list button').count(), 12, at); assert.equal(await D.band.innerText(), '', at);
+    }
+    await D.axe('whose'); await D.fits(1440); await D.to('game-day/scoreboard'); assert.doesNotMatch(await D.main.innerText(), /Which team would you like/);
+    await D.to('front-office'); await D.page.locator('.whose-list').getByText('Hawks', { exact: true }).click(); assert.match(await D.band.innerText(), /Looking at\s+(?:\S+\s+)*Hawks\s+\(you’re not signed in\)/); assert.match(await D.main.innerText(), /Hawks/); await D.axe('band'); await D.band.getByRole('button', { name: 'Stop viewing' }).click();
     await D.to('statistics'); assert.equal(await D.band.innerText(), ''); await D.to('home');
     // choosing one is still possible, is said on every page, and brings the pages back
     await D.page.getByRole('button', { name: 'Look at a team' }).click(); await D.page.locator('.udlg').getByText('Hawks', { exact: true }).click(); await D.page.getByRole('button', { name: 'View this team' }).click();
-    assert.match(await D.band.innerText(), /Viewing as\s+(?:\S+\s+)*Hawks/); assert.equal(await D.page.locator('.ush-nav a').count(), 9); assert.equal(await D.key('acct').count(), 0); assert.doesNotMatch(await D.main.innerText(), /\bmy (team|snapshot|path|matchups|starters)\b/i);
+    assert.match(await D.band.innerText(), /Looking at\s+(?:\S+\s+)*Hawks/); assert.equal(await D.page.locator('.ush-nav a').count(), 9); assert.equal(await D.key('acct').count(), 0); assert.doesNotMatch(await D.main.innerText(), /\bmy (team|snapshot|path|matchups|starters)\b/i);
     await D.band.getByRole('button', { name: 'Stop viewing' }).click(); assert.equal(await D.band.innerText(), ''); assert.match(await D.main.innerText(), /This page never guesses/); await D.page.reload({ timeout: 60000 }); await D.page.waitForFunction(() => window.__upsReady); assert.equal(await D.band.innerText(), '', 'not remembered for the next visit'); await D.end();
   },
   'signing in returns to the page that was asked for, once': async (b) => {
@@ -108,7 +113,7 @@ const cases = {
       // Search: in the header, no window over the page; Escape gives the keyboard back
       await P.evaluate(() => document.activeElement?.blur()); await P.keyboard.press('/'); assert.equal(await focused(), 'srch-q'); assert.equal(await P.locator('.udlg').count(), 0); await P.keyboard.type('auction hub'); await P.locator('.srch-hit').first().waitFor();
       assert.match(await P.locator('.srch-hit').first().innerText(), /Auction Hub[\s\S]*Now Auctions/); await inside('.srch-panel'); await inside('.srch-field'); await axe('.srch', 'search ' + theme); await P.keyboard.press('Escape'); assert.equal(await P.locator('.srch').count(), 0); assert.equal(await focused(), 'search');
-      await P.keyboard.press('/'); await P.keyboard.type('auction hub'); await P.keyboard.press('ArrowDown'); await P.keyboard.press('Enter'); await P.waitForFunction(() => location.hash.startsWith('#/auctions')); assert.equal(await P.locator('.srch').count(), 0); assert.match(await P.locator('.pg-aux').innerText(), /Formerly: Auction Hub/);
+      await P.keyboard.press('/'); await P.keyboard.type('auction hub'); await P.keyboard.press('ArrowDown'); await P.keyboard.press('Enter'); await P.waitForFunction(() => location.hash.startsWith('#/auctions')); assert.equal(await P.locator('.srch').count(), 0); assert.doesNotMatch(await P.locator('#ups-main').innerText(), /Formerly/, 'the old name is in Search, not beside the title');
       // the account: one click changes the theme and the menu stays open
       await D.key('acct').click(); const menu = P.locator('.acm'); await menu.waitFor(); await inside('.acm'); assert.match(await menu.innerText(), /My franchise[\s\S]*Settings[\s\S]*Theme[\s\S]*Classic MFL[\s\S]*Lite Mode[\s\S]*Current UPS site[\s\S]*Sign out/); assert.doesNotMatch(await menu.innerText(), /[Cc]ommissioner/); await axe('.acm', 'account ' + theme);
       const other = theme === 'light' ? ['Dark', 'dark'] : ['Light', 'light']; await menu.getByRole('button', { name: other[0], exact: true }).click(); assert.equal(await P.evaluate((c) => document.documentElement.classList.contains('ups-theme-' + c), other[1]), true); assert.equal(await menu.getByRole('button', { name: other[0], exact: true }).getAttribute('aria-pressed'), 'true');

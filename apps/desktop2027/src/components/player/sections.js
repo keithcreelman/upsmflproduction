@@ -7,6 +7,8 @@ import { Money } from '../money/money.js';
 import { franchiseById } from '../../data/sim_franchises.js';
 import { playerName, contractText, moveText } from '../../data/player_index.js';
 import { officeTeam } from '../../data/cap_team.js';
+import { leagueNow } from '../../live/league_clock.js';
+import { averagePay } from '../../data/contract_text.js';
 import { dateLabel, timeLabel, snapshotDateLabel, moneyExact, contractType } from '../../format/index.js';
 import { POSITION_WORDS, LOG_COLUMNS, viewColumns, LAST_WEEK, logRows, sumWeeks, sumBoxes, inPool, statRows, signature, nextGames, opponentText, recentForm, payFacts, beside } from '../../data/player_stats.js';
 import { ask, dataOf } from './facts.js';
@@ -203,7 +205,7 @@ function source(sig) {
 }
 // ---------- games ----------
 function next(x) {
-  const { p, index } = x, games = dataOf(x.facts.games), allowed = dataOf(x.facts.allowed), list = nextGames(p, games, allowed, index.through), now = index.projections, back = p.injury ? returnWords(p.injury, index.injuriesDate) : null;
+  const { p, index } = x, games = dataOf(x.facts.games), allowed = dataOf(x.facts.allowed), list = nextGames(p, games, allowed, index.through, leagueNow()), now = index.projections, back = p.injury ? returnWords(p.injury, index.injuriesDate) : null;
   const hurt = p.injury ? h('p', { class: 'pp-p' }, h('b', null, p.injury.status === 'IR' ? 'Injured reserve' : p.injury.status), p.injury.detail ? `, ${p.injury.detail.toLowerCase()}` : '', '. ', back ? `${back[0].toUpperCase()}${back.slice(1)}. ` : '', h('small', null, `MFL, ${snapshotDateLabel(index.injuriesDate)}`)) : h('p', { class: 'pp-mu' }, injuryLine(p, index.injuriesDate) + '.');
   const games_ = !p.team ? Text(p.noTeam ? 'He isn’t on an NFL team.' : 'His NFL team isn’t listed.') : !games ? waiting(x, x.facts.games, 'NFL games', 'nflGames', {}) : !list.length ? Text('No games left this fantasy season.')
     : list.map(({ game, allows }) => h('div', { class: 'pp-game' }, h('span', { class: 'pp-mu' }, `Week ${game.week}`), h('b', null, opponentText(game)), h('span', { class: 'pp-tone' }, allows ? (allows.rank === 1 ? 'Most allowed' : `${ordinal(allows.rank)} most allowed`) : ''),
@@ -212,7 +214,7 @@ function next(x) {
 }
 /** Finished weeks with what he did, then the weeks to come with what each opponent allows his position: a plain place among the 32 teams, no color and no advice. */
 function schedule(x) {
-  const { p, index } = x, wait = p.team ? waiting(x, x.facts.games, 'NFL games', 'nflGames', {}) : null, allowed = dataOf(x.facts.allowed), games = dataOf(x.facts.games), ahead = nextGames(p, games, allowed, index.through), last = Math.max(LAST_WEEK, index.through);
+  const { p, index } = x, wait = p.team ? waiting(x, x.facts.games, 'NFL games', 'nflGames', {}) : null, allowed = dataOf(x.facts.allowed), games = dataOf(x.facts.games), ahead = nextGames(p, games, allowed, index.through, leagueNow()), last = Math.max(LAST_WEEK, index.through);
   const later = !p.team || !games ? [] : Array.from({ length: last - index.through }, (_, i) => index.through + 1 + i).map((week) => ({ week, next: ahead.find((n) => n.game.week === week) ?? null, bye: p.bye === week }));
   const to = `Allowed to ${p.pos ?? 'his position'}`, noRank = () => h('span', { class: 'pp-mu' }, 'Not ranked');
   const basis = allowed ? `Allowed is points per game to ${words(p)}${allowed.from ? `, ${allowed.prior ? `the ${allowed.season} season, ` : ''}${weeksText(allowed.from, allowed.to)}` : ''}. 1st gives up the most.` : null;
@@ -289,7 +291,7 @@ function terms(x) {
   const { p, index } = x, c = p.contract; if (!c) return null;
   const pay = payFacts(index, p).pay, type = contractType(c.contractStatus);
   return Section('Terms', null, [h('dl', { class: 'pp-terms' }, [['Type', [type.label, ...type.modifiers.map((m) => m.toLowerCase())].join(' · ')], ['Years left', String(c.remainingYears)], ['Final season', String(c.endSeason)], ['Total contract value', money(c.tcv)],
-    ['Average annual value', c.aavSegments.length ? c.aavSegments.map((v, i) => [i ? ' / ' : null, money(v)]) : 'Not recorded'], ['Guarantee when signed', c.guaranteeAmbiguous ? 'More than one amount is recorded' : c.recordedGuarantee === null ? 'Not recorded' : money(c.recordedGuarantee)], pay ? ['Salary rank', `${rank(p.pos, pay)} of ${pay.of}`] : null].filter(Boolean).map(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
+    ['Average annual value', averagePay(c) === null ? 'Not recorded' : money(averagePay(c))], c.aavSegments.length > 1 ? ['AAV on record', [`${exact(c.aavSegments[0])} for ${index.season}, ${exact(c.aavSegments.at(-1))} from ${index.season + 1}`, h('small', { class: 'pp-mu' }, ' The next extension is priced from the second.')]] : null, ['Guarantee when signed', c.guaranteeAmbiguous ? 'More than one amount is recorded' : c.recordedGuarantee === null ? 'Not recorded' : money(c.recordedGuarantee)], pay ? ['Salary rank', `${rank(p.pos, pay)} of ${pay.of}`] : null].filter(Boolean).map(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
   h('p', { class: 'pp-mu' }, `From MFL, ${snapshotDateLabel(index.contractsDate)}.`)]);
 }
 function choices(x) {

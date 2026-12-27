@@ -5,6 +5,7 @@ import { leagueNow } from './league_clock.js';
 import { overlay } from './overlay.js';
 import { BUILT_LEAGUE, LEAGUE, setLeague } from '../data/league_now.js';
 import { READS as OFFERED } from './reads.js';
+import { resultStanding } from '../components/game_day/playoffs/model.js';
 import { currentWeek, hasSchedule, isFinal, lastFinalWeek, lastRegular } from '../components/league/season_model.js';
 const READS = ['rosters', 'contracts', 'injuries', 'adjustments', 'transactions'];
 const AGAIN_MS = 5 * 60 * 1000, LOOK_MS = 30 * 1000, STANDINGS_MS = 30 * 60 * 1000;
@@ -20,6 +21,7 @@ export function createFinished({ built, load, now: clock = leagueNow, offered = 
   // Two reads this site can use when it has them. While it doesn't, the saved copy stays, with its own date on the page.
   const scoresOfAll = !!built.everyone && offered.includes('allScores'), projects = (!!built.projections || (runs && !playoffs)) && offered.includes('projections');
   const last = regular + 3, saved = runs ? lastFinalWeek(built) : null, first = playoffs ? currentWeek(built) : runs ? Math.min(saved + 1, last) : null; let at = first;   // at: the week the last round found
+  const settled = {}, early = () => [...new Set(built.postseason.completed.map((g) => g.week))].filter((w) => { const r = resultStanding(built, w); return r.state !== 'official' && clock() / 1000 >= r.closes; });
   const recent = () => refused && clock() - refused.read.readAt < STANDINGS_MS;
   return {
     async read(force) {
@@ -28,6 +30,8 @@ export function createFinished({ built, load, now: clock = leagueNow, offered = 
       const from = at, scores = load('liveScores', { week: from }, { force }), table = !playoffs ? null : standings ?? (recent() ? refused.read : load('standings', {}, { force })), asked = await load('games', { week: from }, { force });
       if (good(asked) && Number.isInteger(asked.data.lastCompleteWeek) && (!games || asked.data.lastCompleteWeek >= games.data.lastCompleteWeek)) games = asked;
       const done = games ? Math.min(games.data.lastCompleteWeek, last) : saved, now = Math.min(done + 1, last), use = { ...weeks }, wait = [], again = recheck; recheck = false;
+      // a playoff week the copy came with, read before its scoring corrections closed: asked for once more after they have
+      const settle = {}; if (playoffs) for (const w of early()) wait.push((settled[w] ?? load('scores', { week: w }, { force: true })).then((r) => { if (good(r)) { settle[w] = r; settled[w] = Promise.resolve(r); } }));
       // force: the lineup for that week may have been read while it was still being played
       for (let w = saved + 1; w <= done; w++) if (!weeks[w] || again) wait.push(load('scores', { week: w }, { force: true }).then((r) => { use[w] = good(r) ? r : weeks[w] ?? r; }));
       const all = { ...everyone }; if (scoresOfAll) for (let w = built.everyone.throughWeek + 1; w <= done; w++) if (!all[w]) wait.push(load('allScores', { week: w }, { force: true }).then((r) => { all[w] = r; }));
@@ -40,7 +44,7 @@ export function createFinished({ built, load, now: clock = leagueNow, offered = 
       let nfl = asked; if (now !== from) wait.push(load('games', { week: now }, { force }).then((r) => { nfl = r; }));
       at = now;
       const [liveScores, table2] = await Promise.all([now !== from ? load('liveScores', { week: now }, { force }) : scores, playoffs ? table : want > 0 ? ask() : null, ...wait]);
-      return { games: asked, nflGames: nfl, weeks: use, liveScores, standings: table2, ...(scoresOfAll ? { allScores: all } : {}), ...(projects ? { projections } : {}) };
+      return { games: asked, nflGames: nfl, weeks: use, settled: settle, liveScores, standings: table2, ...(scoresOfAll ? { allScores: all } : {}), ...(projects ? { projections } : {}) };
     },
     /** Keeps only what the overlay accepted. */
     accept(next, reads) {

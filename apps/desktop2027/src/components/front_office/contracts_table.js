@@ -12,6 +12,7 @@ import { usedWords } from '../../data/taxi_rule.js';
 import { matchesPlayer } from '../../data/player_index.js';
 import { payFacts, nextGames, opponentText, bioOf } from '../../data/player_stats.js';
 import { SIM_FRANCHISES } from '../../data/sim_franchises.js';
+import { leagueNow } from '../../live/league_clock.js';
 import { POSITIONS, amountOrUnknown, moneyCompact, plural } from '../../format/index.js';
 import { openPlayerProfile } from '../player/profile.js';
 import { PlayerButton, WeekStrip } from '../player/parts.js';
@@ -45,7 +46,7 @@ function columnsFor(d, ids, onNews) {
   const { season } = d.team, { index, snapshot } = d, weeks = snapshot.transactions ? contractStartWeeks(snapshot.transactions.rows, season) : null, open = (r, node, tab) => openPlayerProfile(r.id, node, { snapshot, ...(tab ? { tab } : {}) });
   const x = (r) => d.terms(r.id), first = (r) => windowsOf(d, r.id)[0] ?? null, pay = new Map(), paid = (r) => { if (!r.player) return null; if (!pay.has(r.id)) pay.set(r.id, payFacts(index, r.player)); return pay.get(r.id); };
   const perWeek = (r) => (r.contract && weeks ? r.contract.currentSalary / (SEASON_WEEKS + 1 - (weeks.get(r.id) ?? 1)) : null);
-  let games = null; const next = (r) => { games ??= { read: ask('nflGames', {}, onNews) }; const g = dataOf(games.read); return g && r.player ? nextGames(r.player, g, null, index.through)[0] ?? null : null; };
+  let games = null; const next = (r) => { games ??= { read: ask('nflGames', {}, onNews) }; const g = dataOf(games.read); return g && r.player ? nextGames(r.player, g, null, index.through, leagueNow())[0] ?? null : null; };
   // birth dates come in one read for each 80 players, only while the column shows
   let bios = null; const age = (r) => { bios ??= Array.from({ length: Math.ceil(ids.length / 80) }, (_, i) => ask('playerBios', { ids: ids.slice(i * 80, i * 80 + 80).join(',') }, onNews)); const row = bios.map((q) => dataOf(q)?.players[r.id]).find(Boolean); return row ? bioOf(row, d.now)?.age ?? null : null; };
   const salary = (r, i) => (!r.contract ? small('Not recorded') : i < r.years.length ? h('button', { type: 'button', class: 'fo-cell', 'data-fk': `fo-y${i}-${r.id}`, 'aria-label': `${amountOrUnknown(r.years[i], { compact: r.years[i] % 1000 === 0 })} in ${season + i}, contract for ${r.name}`, on: { click: (e) => open(r, e.currentTarget, 'Contract') } }, shortMoney(r.years[i])) : none('No contract'));

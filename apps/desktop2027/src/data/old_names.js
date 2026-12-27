@@ -31,13 +31,3 @@ export const OLD_NAMES=Object.freeze([
  row('Franchise Setup','mfl','Settings','#/settings','franchise information logo name'),
  row('Lite Mode','ups','Rules & Help › Classic MFL',at('rules-help','Classic MFL'),'stock mfl'),
 ]);
-/** The last season that pages say what they were called: Desktop 2.0's first. Search keeps the old names after it. */
-export const FORMERLY_THROUGH=2027;
-/** Pages that took the place of one with another name. Only UPS's own renamed pages: an MFL page is still there under its own name. */
-const RENAMED=Object.freeze([['#/front-office/roster-and-contracts','Roster Workbench'],['#/auctions','Auction Hub'],['#/rookie-draft','Rookie Draft Hub']]);
-/** firstSection: the section an area opens on, for an address that names the area alone. -> the old name, or null. */
-export function formerName(hash,season,firstSection=''){
- if(!(season<=FORMERLY_THROUGH))return null;
- const here=(hash||'').split('?')[0].toLowerCase().replace(/\/$/,''),full=/^#\/[a-z0-9-]+$/.test(here)&&firstSection?here+'/'+firstSection:here;
- return RENAMED.find(([to])=>[here,full].some(x=>x===to||to.split('/').length===2&&x.startsWith(to+'/')))?.[1]??null;
-}

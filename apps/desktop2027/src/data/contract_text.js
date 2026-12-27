@@ -4,6 +4,14 @@ export const wholeDollars=v=>{if(!/^\d+$/.test(String(v))||!Number.isSafeInteger
 const k=v=>{if(!/^\d+(?:\.\d{1,3})?$/.test(v))fail('invalid contract money');return Math.round(Number(v)*1000);};
 const codes=new Set('Rookie-Draft Vet-Ext2-FL Vet-WW-BL Vet-Ext1-FL Vet-Ext1 Vet-FAA-FL Vet-FAA Vet-WW Vet-ERA Rookie-WW Vet-MYM Vet-Ext1-BL Vet-Ext2-BL Vet-Ext2 Vet-FAA-BL Tag Rookie-FAA Rookie-MYM Vet-ERA-BL'.split(' '));
 /** One player's contract as MFL records it, read strictly: anything that doesn't add up is refused, never guessed. */
+/** What a contract pays a year on average, over the years on record. A contract extended early lists two AAV amounts, this year's and the extension's
+ *  (league_context_v1.md, extensions: the higher AAV applies forward only): neither is the average of the whole, so that one is worked out from its years.
+ *  null when it can't be. */
+export function averagePay(c){
+ if(!c?.aavSegments?.length)return null;if(c.aavSegments.length===1)return c.aavSegments[0];
+ const left=(c.salarySchedule??[]).slice(0,c.remainingYears);
+ return left.length&&left.length===c.remainingYears&&left.every(v=>typeof v==='number')?left.reduce((a,b)=>a+b,0)/left.length:null;
+}
 export function parseContract(p,season){
  const salary=wholeDollars(p.salary),remainingYears=wholeDollars(p.contractYear),info=p.contractInfo;
  if(typeof info!=='string'||!codes.has(p.contractStatus))fail('unknown contract status or missing info');

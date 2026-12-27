@@ -192,9 +192,10 @@ export function gameNotes(answer, week) {
   return Object.keys(teams).length ? { week, teams } : null;
 }
 /** The games he still has in this fantasy season, each with what that defense allows to his position (null when it isn't known). */
-export function nextGames(player, games, allowed, after) {
+/** after: the last finished week. now (ms): a game that has kicked off isn't next, even while its week is still being played. */
+export function nextGames(player, games, allowed, after, now = null) {
   if (!player.team || !games) return [];
-  return (games.byTeam[player.team] ?? []).filter((g) => g.week > after && g.week <= LAST_WEEK).sort((a, b) => a.week - b.week).map((game) => ({ game, allows: allowed?.teams[game.opponent]?.[player.pos] ?? null }));
+  return (games.byTeam[player.team] ?? []).filter((g) => g.week > after && g.week <= LAST_WEEK && !(now !== null && g.kickoff && g.kickoff * 1000 <= now)).sort((a, b) => a.week - b.week).map((game) => ({ game, allows: allowed?.teams[game.opponent]?.[player.pos] ?? null }));
 }
 
 // ---------- scouting ----------

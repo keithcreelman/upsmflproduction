@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { overlay } from '../src/live/overlay.js';
 import { createFinished } from '../src/live/refresh.js';
+import { resultStanding } from '../src/components/game_day/playoffs/model.js';
 import { playerIndex, indexForWeeks } from '../src/data/player_index.js';
 import { seasonRows, bracketSide, isFinal, lastFinalWeek, currentWeek } from '../src/components/league/season_model.js';
 import { standingsLine, resultsLine } from '../src/components/standings/as_of.js';
@@ -124,11 +125,20 @@ test('flex groups, exports and saved views', () => {
   for (const bad of [{ section: 'Nope' }, { pos: 'XX' }, { period: null }, { sort: null }]) box.set('statsViews.0003', [view('Bad', bad)]), assert.deepEqual(savedViews('0003', box), []);
   for (let i = 0; i < 19; i++) saveView('0001', view('V' + i), box); assert.equal(saveView('0001', view('One more'), box), false);
 });
+test('a playoff week read before its corrections closed is read once more after, and only the same winners go in', async () => {
+  const s = league(), asked = [], THU = Date.parse('2026-12-24T17:00:00Z'), at = (now, week15 = answer(15)) => { asked.length = 0; return createFinished({ built: s, now: () => now, load: async (name, args) => { asked.push(name + (args.week ?? '')); return name === 'games' ? complete(15) : name === 'standings' ? table(s) : name === 'scores' ? { ...ready(week15), readAt: now } : ready({ week: args.week, games: [] }); } }).read(true); };
+  assert.equal(resultStanding(s, 15).state, 'provisional'); await at(THU - 1); assert.ok(!asked.includes('scores15'), 'not before they close');
+  const next = overlay(s, await at(THU + 1000)); assert.ok(asked.includes('scores15')); assert.equal(resultStanding(next, 15).state, 'official'); assert.deepEqual(next.postseason, { ...s.postseason, completed: next.postseason.completed }); assert.equal(next.postseason.completed.length, 4); assert.equal(next.postseasonLineups.rows.length, 12);
+  const up = answer(15), t = up.games[0][1], p = t.players.find((x) => x.status === 'starter'); p.score += 2; t.score += 2;   // a correction that changes a score
+  const more = overlay(s, await at(THU + 1000, up)), was = (l) => l.postseason.completed.flatMap((g) => [g.pointsA, g.pointsB]).reduce((a, b) => a + b, 0); assert.equal(was(more).toFixed(1), (was(s) + 2).toFixed(1)); assert.equal(resultStanding(more, 15).state, 'official');
+  const turned = answer(15), [a, b] = turned.games[0], q = a.players.find((x) => x.status === 'starter'); q.score += 50; a.score += 50; a.result = 'W'; b.result = 'L';
+  const kept = overlay(s, await at(THU + 1000, turned)); assert.equal(kept.postseason, s.postseason); assert.equal(resultStanding(kept, 15).state, 'provisional', 'a turned game waits for a new copy');
+});
 test('a finished week is asked for once a visit, and a later failed read never takes it back', async () => {
   const s = league(), asked = []; let up = true, done = 15;
   const load = async (name, args) => { asked.push(name + (args.week ?? '')); if (!up) return { state: 'failed', data: null, readAt: null };
     return name === 'games' ? complete(done) : name === 'standings' ? table(s) : name === 'scores' ? ready(answer(args.week, { scored: args.week <= done })) : ready({ week: args.week, games: [] }); };
-  const memory = {}, f = createFinished({ built: s, load }), round = async () => { asked.length = 0; const reads = await f.read(true), next = overlay(s, reads, { memory }); f.accept(next, reads); return next; };
+  const memory = {}, f = createFinished({ built: s, load, now: () => Date.parse('2026-12-23T12:00:00Z') }), round = async () => { asked.length = 0; const reads = await f.read(true), next = overlay(s, reads, { memory }); f.accept(next, reads); return next; };
   assert.equal(lastFinalWeek(await round()), 15); assert.deepEqual(asked.sort(), ['games16', 'liveScores16', 'standings']);
   done = 16; const next = await round(); assert.equal(lastFinalWeek(next), 16); assert.equal(next.liveWeek.week, 17); assert.ok(asked.includes('scores16') && asked.includes('scores17') && !asked.includes('standings'));
   const again = await round(); assert.equal(lastFinalWeek(again), 16); assert.ok(!asked.includes('scores16'));

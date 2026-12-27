@@ -34,6 +34,10 @@ test('game log: a week he missed between two NFL teams names neither; between th
   assert.equal(logRows(player(), weeks('NE', 'SEA'), games)[1].game, null); assert.equal(logRows(player(), weeks('SEA', 'SEA'), games)[1].game.opponent, 'SF');
   assert.deepEqual(sumWeeks(logRows(player(), null, null)), { games: 2, total: 40, average: 20, top: 2, best: 30, lowest: 10, median: 20 }); assert.equal(sumWeeks([]), null);
 });
+test('a game that has kicked off isn’t the next one, even while its week is still being played', () => {
+  const at = (week, kickoff) => ({ ...game(week, 'KC'), kickoff }), games = { byTeam: { SEA: [at(16, 1000), at(17, 2000)] } }, weeks = (now) => nextGames(player(), games, null, 15, now).map((g) => g.game.week);
+  assert.deepEqual(weeks(999_000), [16, 17]); assert.deepEqual(weeks(1000_000), [17]); assert.deepEqual(weeks(null), [16, 17]); games.byTeam.SEA[0].kickoff = null; assert.deepEqual(weeks(5000_000), [16], 'a game with no time read yet stays');
+});
 test('no answer is never a number: next games without a schedule, points allowed that can’t be read, a player with no details', () => {
   assert.deepEqual(nextGames(player(), null, null, 3), []); assert.equal(pointsAllowed({}), null); assert.equal(signature('WR', {}), null);
   const b = bioOf({ id: '1' }, Date.UTC(2026, 11, 24)); for (const k of ['number', 'age', 'height', 'weight', 'college', 'draft', 'espnId']) assert.equal(b[k], null, k);

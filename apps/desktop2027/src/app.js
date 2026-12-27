@@ -77,7 +77,7 @@ import { homeScreen } from './screens/home.js';
 import { settingsScreen, reportsScreen, phasesScreen, buildScreen, notFound, plannedScreen } from './screens/others.js';
 import { libraryScreen } from './screens/library.js';
 import { plural } from './format/index.js';
-import { viewerOf, bandFor, PRIVATE_TO_OWNER } from './core/viewer.js';
+import { viewerOf, bandFor, PRIVATE_TO_OWNER, asksWhose } from './core/viewer.js';
 import { addSeasonLine } from './components/header/season_line.js';
 import { ViewingBand } from './components/banner/banner.js';
 import { RULEBOOK } from './data/rulebook.js';
@@ -233,7 +233,7 @@ function renderChrome() {
   renderHeader(els.bar, { out: out ? { checking: v.checking } : null, destinations: v.mode === 'out' && live.connected ? [] : DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', page: current.id, markers, utilities: UTILITIES, franchise: mine(), alerts: LOCAL_STANDINGS?leagueCount(alertsFor(LOCAL_STANDINGS,mine().id)):S.alertsHeader(), commissioner: LOCAL_STANDINGS?(isCommissioner()?{n:itemsNow().length,here:current.id==='commissioner'}:null):current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
     alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct'), calendarOpen: pop.isOpen('cal'), bar: true });
   drawBar(markers, v.mode === 'out' && live.connected ? [] : DESTINATIONS);
-  const band = bandFor(v, current.id), had = bandHost.contains(document.activeElement) ? document.activeElement.dataset.key : null, open = [...bandHost.querySelectorAll('details')].map((d) => d.open), cm = current.id === 'commissioner' ? CommissionerBand({ name: mine()?.name ?? 'the commissioner' }) : null;
+  const band = live.connected && asksWhose(v, location.hash) ? null : bandFor(v, current.id), had = bandHost.contains(document.activeElement) ? document.activeElement.dataset.key : null, open = [...bandHost.querySelectorAll('details')].map((d) => d.open), cm = current.id === 'commissioner' ? CommissionerBand({ name: mine()?.name ?? 'the commissioner' }) : null;
   bandHost.replaceChildren(...(cm ? [cm] : []), ...(band ? [ViewingBand({ kind: band, franchise: S.franchise(), hidden: PRIVATE_TO_OWNER, tools: cm || band !== 'viewing' ? null : TeamTools({ franchise: S.franchise() }), onChoose: openFranchisePicker, onSignIn: v.me ? null : signIn, onStop: band === 'out' ? null : stopLooking })] : []));
   [...bandHost.querySelectorAll('details')].forEach((d, i) => { if (open[i] && open.length === bandHost.querySelectorAll('details').length) d.open = true; });
   if (had) (bandHost.querySelector(`[data-key="${had}"]`) || els.main).focus({ preventScroll: true });
@@ -243,6 +243,13 @@ function renderChrome() {
 const dates = createLiveCalendar({ read: live.connected ? (season) => live.session.phone.read('/api/league-events', { season, from: 'all', limit: 50 }).then((r) => (r?.status === 200 ? r.body : null)) : null,
   onNew: () => { setLeague(dates.on(LOCAL_STANDINGS)); if (current.screen) whenDialogsClose(render); } });
 const refresh = createRefresh({ live, put: (next) => { setLeague(dates.on(next)); dates.ask(next.season); }, onChange: () => { askLeague(live.session.current().fid, 'nextSeason', {}, redrawSoon); if (!current.screen) return; if (document.querySelector('.udlg-layer')) drawRibbon(); whenDialogsClose(render); } });
+/** Signed out, a page about one team starts by asking whose. */
+function WhoseTeam(title) {
+  const see = (f) => { S.setFranchise(f.id); releaseAnnouncement('viewing-as'); announce('viewing-as', `Now looking at ${f.name}.`); $('#ups-h1')?.focus({ preventScroll: true }); };
+  return Page(h('h1', { id: 'ups-h1', tabindex: '-1' }, title), h('section', { class: 'whose', 'aria-labelledby': 'whose-h' }, h('h2', { id: 'whose-h' }, 'Which team would you like to see?'), h('p', { class: 'muted' }, 'This page is about one team, and nobody is signed in. You can look at any team as the whole league can see it.'),
+    h('ul', { class: 'whose-list' }, SIM_FRANCHISES.map((f) => h('li', null, h('button', { type: 'button', class: 'ubtn', dataset: { fk: `whose-${f.id}` }, on: { click: () => see(f) } }, Identity({ franchise: f, slot: 'tableCell' }), h('span', null, f.name))))),
+    h('p', null, Button({ label: 'Sign in to see your own team', variant: 'pri', onClick: (e) => signIn(e.currentTarget) }))));
+}
 function drawRibbon() { els.ribbon.replaceChildren(Ribbon({ tier: current.screen.tier, now: refresh.current(), onRefresh: () => refresh.run({ force: true }) })); }
 const focusKey = (el) => (el && (el.id || (el.dataset && (el.dataset.fk || el.dataset.key)))) || null;
 function renderScreen() {
@@ -253,12 +260,13 @@ function renderScreen() {
   requireTier(s.tier, `screen "${s.id}"`);
   drawRibbon();
   let page;
-  try { page = s.render({ state, actions, franchise: S.franchise(), scenario: S.scenario(), alertsView: S.alertsView(), viewer: viewer() }); }
+  const asks = live.connected && asksWhose(viewer(), location.hash);
+  try { page = asks ? WhoseTeam(s.title) : s.render({ state, actions, franchise: S.franchise(), scenario: S.scenario(), alertsView: S.alertsView(), viewer: viewer() }); }
   catch (e) {   // one page that can't be drawn never takes the rest of the site, or the live connection, with it
     setTimeout(() => { throw e; });
     page = Page(h('h1', { id: 'ups-h1', tabindex: '-1' }, s.title), StatePanel({ kind: 'error', title: 'This page didn’t open.', body: 'The other pages still work. Try again, and report it if it keeps happening.', action: Button({ label: 'Try again', onClick: () => render() }) }));
   }
-  if (LOCAL_STANDINGS) { addSeasonLine(page, LOCAL_STANDINGS, location.hash); addPageAux(page, { hash: location.hash, season: LOCAL_STANDINGS.season, commissioner: isCommissioner() }); }
+  if (LOCAL_STANDINGS && !asks) { addSeasonLine(page, LOCAL_STANDINGS, location.hash); addPageAux(page, { hash: location.hash, commissioner: isCommissioner() }); }
   els.main.replaceChildren(page); markSlides(els.main);
   if (active) {
     const t = key && els.main.querySelector(`[id="${CSS.escape(key)}"], [data-fk="${CSS.escape(key)}"]`);

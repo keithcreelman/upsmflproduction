@@ -17,6 +17,7 @@ import { statisticsBook, bookSeasons, boxTotals } from '../../data/statistics_mo
 import { periodChoices, periodIndex, rankLabel } from '../../data/browse_model.js';
 import { GROUPS, LAYOUTS, readOpen, layoutOf, leaders, kindOf, firstFocus, difference, LEADS } from '../../data/compare_model.js';
 import { scoringText, formatText } from '../../data/scoring_seasons.js';
+import { averagePay } from '../../data/contract_text.js';
 import { dateLabel, moneyExact, snapshotDateLabel } from '../../format/index.js';
 import { Note } from '../../screens/shared.js';
 import { ask, dataOf } from './facts.js';
@@ -96,7 +97,7 @@ export function PlayerCompare({ snapshot, franchiseId }) {
     const share = (c) => { const t = topWeeks(c.p, c.index); return t ? t.top / t.games : null; }, form = (c) => c.p.lastFour ?? null, deal = (c) => c.now.contract ?? null;
     const contractRows = () => [...[1, 2].map((i) => row(`Salary, ${now.season + i}`, (c) => (deal(c) && i < deal(c).remainingYears ? deal(c).salarySchedule[i] ?? null : null), money, plain)),
       free('Signed through', (c) => (deal(c) ? [h('b', null, String(deal(c).endSeason ?? DASH)), h('small', null, contractText(deal(c))), reviewReason(deal(c)) ? h('small', { class: 'pp-review' }, ReviewTag(reviewReason(deal(c))), ' ', reviewReason(deal(c))) : null] : h('b', null, DASH))),
-      row('Total contract value', (c) => deal(c)?.tcv ?? null, money, { ...plain, of: 'all years, including played' }), row('Average a year, as recorded', (c) => deal(c)?.aavSegments?.at(-1) ?? null, money, plain),
+      row('Total contract value', (c) => deal(c)?.tcv ?? null, money, { ...plain, of: 'all years, including played' }), row('Average a year', (c) => averagePay(deal(c)), money, plain),
       free('Guarantee when signed', (c) => (!deal(c) ? h('b', null, DASH) : deal(c).guaranteeAmbiguous ? quiet('More than one amount is recorded') : typeof deal(c).recordedGuarantee === 'number' ? h('b', null, money(deal(c).recordedGuarantee)) : quiet('None recorded')), 'as MFL records it')];
     const cut = (c) => { const r = office.get(c.id), x = r?.cut, none = x ? cutState(franchiseId, r) : 'Not available'; return deal(c) ? [h('b', null, none ?? (x.cost ? moneyExact(x.cost) : 'Free')), none && x?.why ? h('small', null, x.why) : null, x?.guaranteed && x.earned != null ? h('small', null, `${moneyExact(x.earned)} of ${moneyExact(x.guaranteed)} earned`) : null] : h('b', null, DASH); };
     const weeksWords = kind.sameSeason && cols.length ? weeksText(1, cols[0].index.regularThrough) : null;
@@ -116,7 +117,7 @@ export function PlayerCompare({ snapshot, franchiseId }) {
     const used = cols.length && kind.samePosition ? USED[cols[0].pos] ?? [] : [];
     const opportunity = () => [...used.map(([label, key]) => row(`${label} per game`, (c) => { const b = boxOf(c), n = b?.totals?.[key]; return b?.games && typeof n === 'number' ? n / b.games : null; }, one, { diff: true })), free('Snap share', () => Label({ family: 'data', value: 'withheld' }), 'no source is cleared for use')];
     /** A contract whose years aren't level: this season's salary alone doesn't say what he costs, so the average stands beside it. */
-    const uneven = (c) => { const d = deal(c), aav = d?.aavSegments?.at(-1); return typeof aav === 'number' && typeof d.currentSalary === 'number' && aav !== d.currentSalary ? `His contract averages ${money(aav)} a year` : null; };
+    const uneven = (c) => { const d = deal(c), aav = averagePay(d); return typeof aav === 'number' && typeof d.currentSalary === 'number' && aav !== d.currentSalary ? `His contract averages ${money(aav)} a year` : null; };
     const value = () => [row(`Salary, ${now.season}`, (c) => deal(c)?.currentSalary ?? null, money, { ...plain, under: (c) => { const r = pay.get(c.id).pay; return r ? `${c.now.pos}${r.rank} of ${r.of} by salary` : null; } }),
       row(PER_THOUSAND, (c) => pay.get(c.id).perThousand, one, { ...plain, of: `on his ${now.season} salary alone`, under: (c) => [pay.get(c.id).usualPerThousand != null ? `Median of ${POSITION_WORDS[c.now.pos]}: ${one(pay.get(c.id).usualPerThousand)}` : null, uneven(c)].filter(Boolean).join('. ') || null }),
       free('Salary rank against scoring rank', (c) => { const { pay: a, scoring: b } = pay.get(c.id); return a && b ? [h('b', null, `Paid ${c.now.pos}${a.rank}, scoring ${c.now.pos}${b.rank}`), h('small', null, `of ${a.of} rostered`)] : h('b', null, DASH); }),

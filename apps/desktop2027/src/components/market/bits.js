@@ -20,6 +20,8 @@ export const Head = (text, side = null, id = null) => h('h3', { class: 'mk-h', i
 /** $19K when nothing is lost by saying it short, $15,500 when it would be. */
 export const usd = (v) => (!isAmount(v) ? 'not known' : Math.abs(v) >= 1000 && v % 1000 === 0 ? moneyCompact(v) : moneyExact(v));
 /** Cap room in words: an amount over the cap is said, never shown as a minus sign alone. */
+/** Room when part of what counts isn't known: the most it can be, so a shortfall is at least that much. */
+export const roomMost = (v, atMost) => (!atMost || !isAmount(v) ? roomText(v) : v < 0 ? h('span', { class: 'mk-bad' }, `over by at least ${moneyExact(-v)}`) : h('span', { class: 'num' }, `at most ${usd(v)}`));
 export const roomText = (v) => (!isAmount(v) ? h('span', { class: 'muted' }, 'not known') : v < 0 ? h('span', { class: 'mk-bad' }, `over by ${moneyExact(-v)}`) : h('span', { class: 'num' }, usd(v)));
 export const clockOf = (day, time) => `${snapshotDateLabel(day)}${time ? `, ${easternTimeLabel(time)}` : ''}`;
 export const when = (ms) => `${dateLabel(ms)}, ${timeLabel(ms)}`;
