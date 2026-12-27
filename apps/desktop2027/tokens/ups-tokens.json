@@ -209,13 +209,13 @@
       "status": {
         "success": "#0B6B3A",
         "successSurface": "#DDF3E6",
-        "warning": "#C2410C",
+        "warning": "#B83A00",
         "danger": "#B4233A",
         "info": "#1F4FD1",
         "liveBg": "#C8261A",
         "liveFg": "#FFFFFF",
         "openFg": "#FF8A80",
-        "deadlineFg": "#C2410C",
+        "deadlineFg": "#B83A00",
         "headerDeadlineFg": "#FFBE94",
         "headerDeadlineBorder": "#FF9F5A",
         "warningSurface": "#FFEDE3",
@@ -225,12 +225,12 @@
       },
       "dataState": {
         "actual": "#0B6B3A",
-        "sample": "#C2410C",
+        "sample": "#B83A00",
         "replay": "#3F4860",
-        "provisional": "#C2410C",
-        "notVerified": "#C2410C",
+        "provisional": "#B83A00",
+        "notVerified": "#B83A00",
         "notAvailable": "#555E75",
-        "stale": "#C2410C",
+        "stale": "#B83A00",
         "estimate": "#1F4FD1"
       },
       "alerts": {
@@ -249,8 +249,8 @@
         "countFg": "#FFBE94",
         "activeBg": "#FF9F5A",
         "activeFg": "#1A1200",
-        "fgOnSurface": "#C2410C",
-        "borderOnSurface": "#C2410C"
+        "fgOnSurface": "#B83A00",
+        "borderOnSurface": "#B83A00"
       },
       "viewingAs": {
         "bg": "#DCE6FF",
@@ -265,7 +265,7 @@
       "chart": {
         "series1": "#1F4FD1",
         "series2": "#3F4860",
-        "series3": "#C2410C",
+        "series3": "#B83A00",
         "series4": "#0B6B3A",
         "series5": "#B4233A",
         "series6": "#6A2FC9",
