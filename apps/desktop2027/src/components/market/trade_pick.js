@@ -1,5 +1,6 @@
 // The pieces around the trade: each team's roster to pick from, what the trade does to every team in one table, and the line that stays in sight while you build.
 // Every number is asked of trade_core.js and trade_views.js. Nothing here says who wins a trade.
+import { ownOr } from '../kit/own.js';
 import { h } from '../../lib/dom.js';
 import { effects, tradeWindow, rosterRule, isEmpty } from '../../data/trade_core.js';
 import { lineupBefore } from '../../data/trade_views.js';
@@ -43,7 +44,7 @@ export function Outcome({ snapshot, index, draft, list, me, steps }) {
   const row = (label, note, cell) => h('tr', null, h('th', { scope: 'row' }, label, note ? Dim(note) : null), cols.map((c) => h('td', null, cell(c))));
   const holds = ({ t }) => { const own = list.filter((c) => (c.team === t || c.side === t) && (c.state === 'stop' || c.state === 'warn' || (c.state === 'unknown' && c.unread))); return own.length ? h('ul', { class: 'kit-lines' }, own.map((c) => h('li', { class: c.state === 'stop' ? 'mk-bad' : null }, `${c.text.split('. ')[0].replace(/\.$/, '')}.`))) : h('span', { class: 'mk-dim' }, 'Nothing found for this team'); };
   return h('section', { class: 'mk-out', 'aria-label': 'What this trade does' }, h('div', { class: 'mk-scroll', role: 'group', tabindex: '0', 'aria-label': 'What this trade does, slides sideways on a narrow screen' }, h('table', { class: 'mk-impact' }, h('caption', { class: 'sr-only' }, 'What this trade does to each team, before and after'),
-    h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Before → after'), cols.map(({ t }) => h('th', { scope: 'col' }, withTeamColor(h('span', { class: 'mk-col' }, Crest(t, 'tableCell'), t === me ? 'You' : nameOf(t))))))),
+    h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Before → after'), cols.map(({ t }) => h('th', { scope: 'col' }, withTeamColor(h('span', { class: 'mk-col' }, Crest(t, 'tableCell'), t === me ? ownOr(me, 'You', nameOf(me)) : nameOf(t))))))),
     h('tbody', null, row(`${y} cap room`, null, (c) => move(c.now.roomBefore, c.now.roomAfter)), z ? row(`${z} cap room`, 'with what is known now', (c) => move(c.next.roomBefore, c.next.roomAfter, (v) => roomMost(v, c.atMost))) : null, z ? row(`Salary signed for ${z}`, null, (c) => move(c.next.before, c.next.after, pay)) : null,
       row('Active roster', null, (c) => [h('span', { class: 'num' }, `${c.e.roster.before} → `, h('b', null, c.e.roster.after)), c.limit === null ? null : Dim(`limit ${c.limit}`)]),
       row('Best starting lineup', 'points a game so far this season, not a forecast', (c) => (c.line ? [h('span', { class: 'num' }, `${c.line.before.points.toFixed(1)} → `, h('b', null, c.line.after.points.toFixed(1))), Dim(signed(c.line.after.points - c.line.before.points))] : Dim(c.why))),
@@ -53,6 +54,6 @@ export function Outcome({ snapshot, index, draft, list, me, steps }) {
 /** The line that stays at the bottom: whether it can go, and what every team is left with. */
 export function Always({ snapshot, index, draft, list, me, onReview }) {
   const none = isEmpty(draft), [tone, said] = none ? ['idle', 'Nothing added yet'] : verdictOf(list);
-  const team = ({ t, e, now, next, atMost }) => withTeamColor(h('div', { class: `mk-now${t === me ? ' is-me' : ''}` }, Crest(t, 'tableCell'), h('dl', null, h('div', { class: 'mk-now-name' }, h('dt', null, t === me ? 'You' : nameOf(t)), h('dd', null, none ? 'today' : 'after this trade')), h('div', null, h('dt', null, `${now.year} room`), h('dd', null, roomText(now.roomAfter))), next ? h('div', null, h('dt', null, `${next.year} room`), h('dd', null, roomMost(next.roomAfter, atMost))) : null, h('div', null, h('dt', null, 'Roster'), h('dd', { class: 'num' }, e.roster.after)))));
+  const team = ({ t, e, now, next, atMost }) => withTeamColor(h('div', { class: `mk-now${t === me ? ' is-me' : ''}` }, Crest(t, 'tableCell'), h('dl', null, h('div', { class: 'mk-now-name' }, h('dt', null, t === me ? ownOr(me, 'You', nameOf(me)) : nameOf(t)), h('dd', null, none ? 'today' : 'after this trade')), h('div', null, h('dt', null, `${now.year} room`), h('dd', null, roomText(now.roomAfter))), next ? h('div', null, h('dt', null, `${next.year} room`), h('dd', null, roomMost(next.roomAfter, atMost))) : null, h('div', null, h('dt', null, 'Roster'), h('dd', { class: 'num' }, e.roster.after)))));
   return h('section', { class: `mk-always is-${tone}`, 'aria-label': 'This trade so far' }, h('b', { class: 'mk-said' }, said), doing({ snapshot, index, draft }).map(team), h('button', { type: 'button', class: 'ubtn mk-toreview', disabled: none, on: { click: onReview } }, 'Go to review'));
 }

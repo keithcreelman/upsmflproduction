@@ -6,8 +6,8 @@ export const NOT_READ='Not verified',EXAMPLE='Sample',LEVEL_WORDS=Object.freeze(
 export const LADDER_FROM='Rulebook section G3, confirmed August 2026';
 export const LADDER=Object.freeze([
  {level:1,charge:0,round:null,words:'Warning. No penalty.'},
- {level:2,charge:5000,round:4,words:'The earliest Round 4 pick you own, and '+moneyExact(5000)+' on next season’s cap.'},
- {level:3,charge:5000,round:2,words:'The earliest Round 2 pick you own, and a further '+moneyExact(5000)+' on next season’s cap.'},
+ {level:2,charge:5000,round:4,words:'The earliest Round 4 pick the team owns, and '+moneyExact(5000)+' on next season’s cap.'},
+ {level:3,charge:5000,round:2,words:'The earliest Round 2 pick the team owns, and a further '+moneyExact(5000)+' on next season’s cap.'},
  {level:4,charge:null,round:null,words:'The league votes on whether the owner stays. If so, a further '+moneyExact(10000)+' on next season’s cap.'},
  {level:5,charge:null,round:null,words:'Expulsion.'}].map(Object.freeze));
 export const levelOf=n=>LADDER.find(l=>l.level===n)??null;

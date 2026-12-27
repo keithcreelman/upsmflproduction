@@ -4,7 +4,11 @@ import {h} from '../../lib/dom.js';
 import {Identity} from '../identity/identity.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {dateTimeLabel,moneyCompact,plural,position} from '../../format/index.js';
+import {coverage} from '../standings/center_front.js';
 import {pickLabel} from '../standings/transactions_verified.js';
+/** UPS Wire on Home, in two parts that don't look alike: what teams did, and what has been published. UPS Center is the newspaper; this is the feed. */
+export const Wire=(center,moves)=>[h('div',{class:'hwire-part'},h('div',{class:'hsec-h'},h('h3',null,'League pulse'),h('a',{class:'ulink',href:'#/league/transactions'},'All moves')),moves),
+ center?h('div',{class:'hwire-part'},h('div',{class:'hsec-h'},h('h3',null,'Published coverage'),h('a',{class:'ulink',href:'#/ups-center/coverage'},'UPS Wire coverage')),h('ul',{class:'hwire'},coverage(center).map(([name,about,n])=>h('li',{class:n?null:'is-none'},h('b',{class:'num'},n),h('span',null,h('strong',null,name),h('small',null,about)))))):null];
 const fname=id=>franchiseById(id)?.name??'Not available';
 const RUN_SECONDS=600,SHOWN=5,QUIET=['ir','taxi','commissioner'];
 /** The newest items: {kind, at, rows}. Wins from the same blind-bid run are one item. A trade is one item however many records name it. */

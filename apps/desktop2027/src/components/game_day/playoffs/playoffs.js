@@ -1,5 +1,6 @@
 // Game Day › Playoffs. One entry point: Playoffs(snapshot, viewingId) returns the whole tab and keeps the chosen season in the address
 // (#/game-day/playoffs/2010). Past seasons come from a file only the private build has; without it the tab shows this season and says so.
+import {your} from '../../kit/own.js';
 import {leagueNow} from '../../../live/league_clock.js';
 import {h} from '../../../lib/dom.js';
 import {viewParts,keepView} from '../../kit/kit.js';
@@ -42,7 +43,7 @@ export function Playoffs(snapshot,viewingId,{history=PLAYOFF_HISTORY,now=leagueN
   const fresh=status(view,snapshot),warn=(title,body)=>h('div',{class:'gd-callout is-warn',role:'status'},h('p',null,h('b',null,title),' ',body));
   if(head)head.show({own:pick,fresh});
   root.replaceChildren(...[head?null:h('div',{class:'po-top'},pick,h('p',{role:'status'},fresh.text)),
-   h('div',{class:'po-band ondark'+(view.current?'':' is-past'),role:'region','aria-label':view.current?'Your playoffs':'The '+view.season+' champion and your season'},view.current?null:Champion(view),h('div',{class:'po-yours'},PathBand(view))),
+   h('div',{class:'po-band ondark'+(view.current?'':' is-past'),role:'region','aria-label':view.current?your(view.me,'Your playoffs'):'The '+view.season+' champion and '+your(view.me,'your')+' season'},view.current?null:Champion(view),h('div',{class:'po-yours'},PathBand(view))),
    !gaps.length?null:gaps.every(g=>g.week===view.week)?warn('Live scores aren’t loading.','Seeds and pairings are right. No score, lead or result is shown until the feed is back.'):warn('Scores aren’t available for some games.','Seeds and pairings are right. No score, lead or result is shown until the scores are here.'),
    MyStakes(view),view.sides?null:view.today?IfToday(view):AllPlay(view),
    sides?h('div',{class:'po-switch',role:'group','aria-label':'Bracket'},KEYS.map(part)):null,view.format?.note?Note(view.format.note):null,

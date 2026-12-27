@@ -7,8 +7,9 @@ import { sectionHref } from '../kit/kit.js';
 import { AREA, KIND, planHref, Amount, countWords, closingNext, at, brief, NameLink, Go, button, small, words, known, lo, hi, usd, midway, LIM, CAP, tagCounted } from './desk.js';
 import { add, sub, planStatus } from '../../data/planner.js';
 
-const OPEN = 'office.head', WIDE = 820;
-const isOpen = () => store.get(OPEN, null) ?? innerWidth > WIDE;
+const OPEN = 'office.head';
+/** Closed until somebody opens it: the line above already has the room and the limits. What was chosen is remembered. */
+const isOpen = () => store.get(OPEN, null) ?? false;
 /** Where the team stands against each limit today: [name, standing, '' | 'full' | 'bad', what it means, a note]. */
 export function limitsToday(d) {
   const { counts, cap, season } = d.team, l = d.none.lim[0], mym = d.D.used?.mym?.[d.me] ?? null, room = cap.room, max = d.D.most ?? LIM.max, unsure = d.D.most === null && counts.active >= max;
@@ -36,15 +37,29 @@ const Counted = (label, cls = 'fo-nm', name = null) => h('a', { class: cls, href
 /** How much of the bar an amount fills. An unknown part draws nothing; its words say it isn't known. */
 const share = (v) => (typeof v === 'number' ? Math.max(0, Math.min(100, (v / CAP) * 100)) : 0);
 const key = (cls, ...text) => h('span', { class: 'fo-key' }, h('i', { class: cls, 'aria-hidden': 'true' }), ...text);
-/** slim: only the line that stays, for a page that shows the seasons itself. */
-export function CapHead(d, { slim = false } = {}) {
+/** What closes next, by name: the one thing on a Front Office page that can run out. */
+export function ClosingSoon(d, { cls = '' } = {}) {
+  const next = closingNext(d); if (!next.length) return null;
+  return h('p', { class: `fo-soon${cls ? ` ${cls}` : ''}` }, h('b', null, 'Closing next'), next.slice(0, 2).map((g) => h('span', null, `${KIND[g.kind]}, ${at(g.closes)}: `, g.ids.map((id, i) => [i ? ', ' : '', NameLink(d, id)]))), next.length > 2 ? Go(`${next.slice(2).reduce((a, g) => a + g.ids.length, 0)} more`, sectionHref(AREA, 'Contract Actions')) : null);
+}
+/** Whether a season's room is what the league counts today, a projection, or what it would be with the plan. The word is always beside the figure. */
+export const roomKind = (d, k) => (d.book.plan.moves.length && words(d.x.room[k]) !== words(d.none.room[k]) ? 'with your plan' : k ? 'projected' : 'confirmed');
+/** Today's standing against the limits, in one quiet line. A limit that is full or broken says so. */
+function Standing(d, limits) {
+  const of = (name) => limits.find((l) => l[0] === name), ending = d.team.rows.filter((r) => r.finalYear).length, tone = { bad: 'is-bad', full: 'is-soon' };
+  const fact = (l) => h('div', null, h('dt', null, l[0]), h('dd', { class: tone[l[2]] ?? null }, l[1], l[2] === 'full' ? ', full' : ''));
+  return h('dl', { class: 'sx-line ondark fo-line' }, ['Active roster', 'Injured reserve', 'Taxi squad', 'Loaded contracts', 'Mid-year deals'].map(of).filter((l) => l[1] !== 'Not known').map(fact), h('div', null, h('dt', null, `Contracts ending after ${d.team.season}`), h('dd', null, String(ending))));
+}
+/** slim: only the line that stays, for a page that shows the seasons itself. soon: false where the page says what closes next itself. */
+export function CapHead(d, { slim = false, soon: tell = true } = {}) {
   const { team, x, none, book } = d, open = !slim && isOpen(), n = book.plan.moves.length, limits = limitsToday(d), warn = warningOf(d, limits), next = closingNext(d), charges = sectionHref(AREA, 'Adjustments & Penalties');
-  const figure = (value, year) => h('span', { class: 'fo-fig' }, h('b', null, Amount(value)), h('small', null, String(year), h('span', { class: 'is-long' }, ' room')));
-  const toggle = button([open ? 'Less' : 'More', h('span', { class: 'sr-only' }, ' about your cap and limits')], () => { store.set(OPEN, !open); d.draw(); }, { fk: 'fo-more', expanded: open, controls: 'fo-cap' });
-  const bar = h('div', { class: 'fo-bar' }, h('h1', { id: 'ups-h1', tabindex: '-1' }, d.teamOf(d.me)), Counted(figure(team.cap.room === null ? [null, null] : x.room[0], team.season), 'fo-count-link'), figure(x.room[1], d.next),
+  const figure = (value, year) => h('span', { class: 'fo-fig' }, h('b', null, Amount(value)), h('small', null, String(year), h('span', { class: 'is-long' }, ' room'), h('span', { class: 'fo-kind' }, ` · ${roomKind(d, year - team.season)}`)));
+  const toggle = button([h('span', { class: 'is-long' }, open ? 'Close cap breakdown' : 'Cap breakdown'), h('span', { class: 'is-short' }, open ? 'Less' : 'More'), h('span', { class: 'sr-only' }, ', with every limit')], () => { store.set(OPEN, !open); d.draw(); }, { fk: 'fo-more', expanded: open, controls: 'fo-cap' });
+  const bar = h('div', { class: 'fo-bar ondark' }, h('h1', { id: 'ups-h1', tabindex: '-1' }, d.teamOf(d.me)), Counted(figure(team.cap.room === null ? [null, null] : x.room[0], team.season), 'fo-count-link'), figure(x.room[1], d.next),
     n ? Go(`${book.plan.n}, ${countWords(n)}`, planHref('plan'), 'fo-nm fo-bar-plan') : null, warn ? h('a', { class: `fo-alert${warn.startsWith('Plan: ') && d.statusOf(book.plan)?.key === 'unknown' ? ' is-soft' : ''}`, href: planHref('plan'), 'aria-label': warn }, h('i', { 'aria-hidden': 'true' }, '!'), h('span', null, warn)) : null,
     h('span', { class: 'fo-gap' }), next.length ? Go(`Next: ${KIND[next[0].kind].toLowerCase()} closes ${brief(next[0].closes, d.now)}`, sectionHref(AREA, 'Contract Actions'), 'fo-nm fo-bar-next') : null, slim ? null : toggle);
-  if (!open) return [bar];
+  const line = Standing(d, limits);
+  if (!open) return [bar, line];
   const bad = limits.filter((l) => l[2] === 'bad'), full = limits.filter((l) => l[2] === 'full' && l[3]), cap = team.cap;
   const added = lo(x.added[1]), signed = sub(x.base[1], x.off[1]), booked = x.booked[1] ?? [0, null], charged = add(booked, x.pen[1]);
   const detail = h('div', { class: 'fo-cap', id: 'fo-cap' },
@@ -54,6 +69,5 @@ export function CapHead(d, { slim = false } = {}) {
       h('small', null, key('k1', `Active ${words(cap.active ?? [null, null])}`), key('k3', `IR ${words(cap.ir ?? [null, null])}`), key('k2', Go(`Penalties and trades ${words(cap.adjustments ?? [null, null])}`, charges))), h('p', null, Counted('How the cap is counted'))),
     h('div', null, h('b', { class: 'fo-cap-t' }, `${d.next} cap${n ? ', with your plan' : ' so far'}`), StackBar([['c1', share(lo(signed))], ['good', share(added)], ['c2', share(lo(charged))]], 'fo-stack'),
       h('small', null, key('k1', `Signed ${words(signed)}`), added ? key('k4', `Added ${words(x.added[1])}${tagCounted(x) ? ', tag price estimated' : ''}`) : null, key('k2', Go(hi(charged) === null && !lo(charged) ? 'Penalties not known yet' : `Penalties ${words(charged)}`, charges)), h('span', null, n ? `${words(none.room[1])} room without the plan.` : `Rookies will take ${words(x.rook)} more.`))));
-  const soon = next.length ? h('p', { class: 'fo-soon' }, h('b', null, 'Closing next'), next.slice(0, 2).map((g) => h('span', null, `${KIND[g.kind]}, ${at(g.closes)}: `, g.ids.map((id, i) => [i ? ', ' : '', NameLink(d, id)]))), next.length > 2 ? Go(`${next.slice(2).reduce((a, g) => a + g.ids.length, 0)} more`, sectionHref(AREA, 'Contract Actions')) : null) : null;
-  return [bar, detail, soon];
+  return [bar, line, detail, tell ? ClosingSoon(d) : null];
 }

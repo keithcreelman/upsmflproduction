@@ -4,7 +4,7 @@ import {weeksText} from '../standings/as_of.js';
 import { h, $ } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
 import { personal } from '../../core/whose.js';
-import { DataTable } from '../table/table.js';
+import { DataTable, joinGroups } from '../table/table.js';
 import { GROUPS, allTeams, RULES } from '../../data/cap_team.js';
 import { contractStartWeeks, SEASON_WEEKS } from '../../data/cap_cut.js';
 import { commitments } from '../../data/cap_adjustments.js';
@@ -29,8 +29,12 @@ const SETS = {
   roster: { Usual: null, Contracts: ['type', 'y0', 'y1', 'y2', 'end', 'cut', 'cend', 'win', 'gtd', 'ern', 'tcv', 'aav', 'srk'], Performance: ['pts', 'pr', 'ppg', 'l4', 'pj', 'nx', 'y0', 'end', 'eff', 'age'], 'Off-season': ['y1', 'end', 'ppg', 'x1', 'tagv', 'cend', 'win', 'y2', 'pr', 'age'] },
   league: { Usual: null, Contracts: ['own', 'type', 'y0', 'y1', 'y2', 'end', 'cut', 'cend', 'gtd', 'tcv', 'aav', 'srk', 'stat'], Performance: ['own', 'pts', 'pr', 'ppg', 'l4', 'y0', 'eff', 'age'], 'Off-season': ['own', 'y1', 'end', 'ppg', 'x1', 'tagv', 'cend', 'y2', 'age'] } };
 // [column, how early it gives way]. 0 always stays.
-const USUAL = { roster: [['name', 0], ['win', 1], ['ppg', 1], ['l4', 2], ['pr', 3], ['y0', 0], ['y1', 0], ['y2', 5], ['end', 4], ['cut', 0]], league: [['name', 0], ['own', 1], ['ppg', 2], ['pr', 3], ['y0', 0], ['y1', 0], ['y2', 2], ['end', 3], ['cut', 1], ['win', 4]] };
+const USUAL = { roster: [['name', 0], ['ppg', 1], ['l4', 2], ['pr', 3], ['y0', 0], ['cut', 0], ['y1', 0], ['y2', 5], ['end', 4], ['win', 1]], league: [['name', 0], ['own', 1], ['ppg', 2], ['pr', 3], ['y0', 0], ['y1', 0], ['y2', 2], ['end', 3], ['cut', 1], ['win', 4]] };
 const MORE = { roster: ['calls', 'cend', 'x1', 'tagv', 'pts', 't12', 'fin', 'nx', 'pj', 'type', 'stat', 'yl', 'aav', 'srk', 'tcv', 'gtd', 'ern', 'epw', 'pcap', 'eff', 'bye', 'age'], league: ['cend', 'x1', 'tagv', 'l4', 'pts', 't12', 'fin', 'pj', 'type', 'stat', 'yl', 'aav', 'srk', 'tcv', 'gtd', 'ern', 'epw', 'pcap', 'eff', 'bye', 'age'] };
+/** What a column is about, in the order the groups stand: how he plays, what he costs now, what is owed later, and the rest of the contract. */
+const PLAY = ['pts', 'ppg', 'l4', 'pr', 't12', 'fin', 'nx', 'pj', 'eff', 'bye', 'age'], NOW = ['y0', 'cut', 'pcap', 'epw', 'srk', 'stat', 'calls'], LATER = ['y1', 'y2', 'end', 'yl', 'cend', 'x1', 'tagv', 'win'], TERMS = ['type', 'aav', 'tcv', 'gtd', 'ern'];
+const kindOf = (c) => (PLAY.includes(c) ? 1 : NOW.includes(c) ? 2 : LATER.includes(c) ? 3 : TERMS.includes(c) ? 4 : 0);
+const groupsOf = (season) => [null, { key: 'play', label: 'Performance', short: 'Play' }, { key: 'now', label: `${season} cost` }, { key: 'later', label: `${season + 1} and later`, short: `${season + 1}+` }, { key: 'terms', label: 'Contract terms', short: 'Terms' }];
 const mine = personal(store), own = (kind) => { const v = mine.get(`office.sets.${kind}`, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
 const setsOf = (kind) => ({ ...SETS[kind], ...own(kind) });
 
@@ -87,11 +91,12 @@ function fitTo(box, plan, say) {
   if (!sheet) { sheet = new CSSStyleSheet(); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; }
   const table = box.querySelector('table.dt'), room = box.clientWidth; if (!table || !room) return;
   sheet.replaceSync('.fo-contracts table.dt{width:max-content}');
-  const wide = [...table.querySelectorAll('thead th')].map((th, i) => ({ key: th.dataset.column, label: th.textContent, may: plan.get(th.dataset.column), i, w: th.getBoundingClientRect().width })), left = wide.slice(), sum = () => Math.ceil(left.reduce((a, c) => a + c.w, 0));
+  const wide = [...table.querySelectorAll('thead th[data-column]')].map((th, i) => ({ key: th.dataset.column, label: th.textContent, may: plan.get(th.dataset.column), i, w: th.getBoundingClientRect().width })), left = wide.slice(), sum = () => Math.ceil(left.reduce((a, c) => a + c.w, 0));
   while (sum() > room) { const c = left.filter((q) => q.may > 0).sort((a, b) => b.may - a.may || b.i - a.i)[0]; if (!c) break; left.splice(left.indexOf(c), 1); }
-  const gone = wide.filter((c) => !left.includes(c)); sheet.replaceSync(gone.map((c) => `#ups-app:not(.is-docked) .fo-contracts [data-column="${c.key}"]{display:none}`).join('')); say(gone.map((c) => c.label));
+  const gone = wide.filter((c) => !left.includes(c)); joinGroups(table, new Set(gone.map((c) => c.key))); sheet.replaceSync(gone.map((c) => `#ups-app:not(.is-docked) .fo-contracts [data-column="${c.key}"]{display:none}`).join('')); say(gone.map((c) => c.label));
 }
 
+const TONES = ['qb', 'rb', 'wr', 'te', 'kick', 'idp'];   // the position colors every chip uses
 const groupTotal = (v) => (v == null ? shortMoney(v) : shortOne(v));
 
 /** kind: 'roster' or 'league'. Returns the nodes of the page. */
@@ -103,11 +108,11 @@ export function ContractsTable(d, kind) {
   function draw() {
     const test = filters.find((f) => f[0] === v.who)?.[2] ?? filters[0][2], q = v.query.trim(), defs = columnsFor(d, ids, later), picked = chosen(kind, v), plan = new Map(picked);
     const shown = rows.filter((r) => test(r) && (v.pos === 'all' || r.pos === v.pos || (v.pos === 'IDP' && ['DL', 'LB', 'DB'].includes(r.pos))) && (!q || (r.player ? matchesPlayer(r.player, q) : r.name.toLowerCase().includes(q.toLowerCase()))));
-    const columns = picked.filter(([c]) => defs[c]).map(([key, may]) => ({ key, sortable: true, ...defs[key], ...(may ? { fit: may } : {}) })), start = columns.find((c) => /^y\d$/.test(c.key))?.key, sort = v.sort && columns.some((c) => c.key === v.sort.key) ? v.sort : everyone && start ? { key: start, dir: 'desc' } : null;
+    const groups = groupsOf(team.season), columns = picked.filter(([c]) => defs[c]).sort((a, b) => kindOf(a[0]) - kindOf(b[0])).map(([key, may]) => ({ key, sortable: true, ...defs[key], ...(groups[kindOf(key)] ? { group: groups[kindOf(key)] } : {}), ...(may ? { fit: may } : {}) })), start = columns.find((c) => /^y\d$/.test(c.key))?.key, sort = v.sort && columns.some((c) => c.key === v.sort.key) ? v.sort : everyone && start ? { key: start, dir: 'desc' } : null;
     const total = (members, i) => { const y = commitments(members.filter((r) => r.status !== 'taxi').map((r) => r), team.season, [], 3)[i]; return y.missing ? null : y.salary; };
     count.replaceChildren(words(shown.length), ' ', away);
     results.replaceChildren(shown.length ? DataTable({ caption: everyone ? 'Every contract' : 'Roster and contracts', region: `${everyone ? 'Every contract' : 'Roster and contracts'}, scrolls sideways`, columns, rows: shown, sort, onSort: (s) => { const grouped = !v.sort; v.sort = s; if (grouped && !everyone) { draw(); results.querySelector(`.sortbtn[data-k="${s.key}"]`)?.focus(); } }, tableClass: 'fo-wide', rowClass: (r) => (r.franchiseId === d.me && d.inPlan(r.id) ? 'is-planned' : null),
-      ...(everyone || sort ? {} : { grouping: { groups: GROUPS, key: (r) => r.group, collapsed: v.collapsed, summaryFrom: start, summary: (c, members) => (/^y\d$/.test(c.key) ? groupTotal(total(members, Number(c.key[1]))) : '') } }) })
+      ...(everyone || sort ? {} : { grouping: { groups: GROUPS, tone: (g) => TONES[GROUPS.indexOf(g)] ?? null, key: (r) => r.group, collapsed: v.collapsed, summaryFrom: start, summary: (c, members) => (/^y\d$/.test(c.key) ? groupTotal(total(members, Number(c.key[1]))) : '') } }) })
       : h('p', { class: 'muted' }, 'No players match. ', button('Show everyone', () => { Object.assign(v, { pos: 'all', who: 'all', query: '' }); d.draw(); })));
     fit = () => fitTo(results, plan, (l) => { away.textContent = l.length ? `Hidden to fit: ${l.join(', ')}.` : ''; }); fit();
   }
@@ -122,13 +127,13 @@ export function ContractsTable(d, kind) {
     v.on ? h('div', { class: 'fo-row' }, h('input', { class: 'field', id: 'fo-set-name', maxlength: 24, placeholder: 'Name this set', 'aria-label': 'Name this set of columns' }), button('Save', saveSet)) : null, !v.on && own(kind)[v.set] ? button(`Delete “${v.set}”`, drop) : null, h('b', null, 'Every table'), PhotosOption(draw), v.on ? button('Back to the usual columns', () => useSet('Usual')) : null));
   const active = (v.pos === 'all' ? 0 : 1) + (v.who === 'all' ? 0 : 1);
   draw(); if (now.has('cut') || now.has('gtd')) askLeague(team.franchiseId, 'cutPrices', {}, later);
-  return [h('div', { class: `fo-filters${v.open ? ' is-open' : ''}` }, search, button(`Filters${active ? ` (${active})` : ''}`, (e) => { v.open = !v.open; e.currentTarget.setAttribute('aria-expanded', String(v.open)); e.currentTarget.parentElement.classList.toggle('is-open', v.open); }, { variant: 'fo-more-filters', expanded: v.open, fk: 'fo-filters' }), pos.node,
+  return [h('section', { class: 'sx-main fo-roster' }, h('div', { class: 'sx-h' }, h('h3', null, everyone ? 'Every contract' : 'Roster'), count), h('div', { class: `fo-filters sx-tools${v.open ? ' is-open' : ''}` }, search, button(`Filters${active ? ` (${active})` : ''}`, (e) => { v.open = !v.open; e.currentTarget.setAttribute('aria-expanded', String(v.open)); e.currentTarget.parentElement.classList.toggle('is-open', v.open); }, { variant: 'fo-more-filters', expanded: v.open, fk: 'fo-filters' }), pos.node,
     select('fo-status', 'Which players', filters.map(([k, t, f]) => [k, `${t} (${rows.filter(f).length})`]), v.who, (k) => { v.who = k; draw(); }), select('fo-set', 'Which columns', [...names.map((n) => [n, `Columns: ${n}`]), ...(v.on ? [['', 'Columns: your own']] : [])], v.on ? '' : names.includes(v.set) ? v.set : 'Usual', (n) => n && useSet(n)), chooser,
-    everyone || v.sort ? (everyone ? null : button('Group by position', () => { v.sort = null; d.draw(); })) : button(v.collapsed.size ? 'Expand all' : 'Collapse all', () => { if (v.collapsed.size) v.collapsed.clear(); else GROUPS.forEach((g) => v.collapsed.add(g)); d.draw(); }, { fk: 'fo-groups' }), everyone ? h('a', { class: 'ubtn', href: sectionHref('players', 'Browse') }, 'See how they play') : null), count, results, WhatColumnsMean()];
+    everyone || v.sort ? (everyone ? null : button('Group by position', () => { v.sort = null; d.draw(); })) : button(v.collapsed.size ? 'Expand all' : 'Collapse all', () => { if (v.collapsed.size) v.collapsed.clear(); else GROUPS.forEach((g) => v.collapsed.add(g)); d.draw(); }, { fk: 'fo-groups' }), everyone ? h('a', { class: 'ubtn', href: sectionHref('players', 'Browse') }, 'See how they play') : null), results), WhatColumnsMean()];
 }
 /** What a column means, for the ones whose name can't say it all. */
-const MEANS = [['Top-12 weeks', 'Weeks he finished in the top 12 at his position, of the regular-season weeks he has a score.'], ['Weekly finishes', 'His place at his position each week. B is his NFL bye.'], ['Contract window', 'The next contract move open to you, and its last day.'], ['PPG, Last 4', 'UPS points per game: all season, and his last four games.'], ['Rank', 'His place in total points among everyone at his position.'], ['Cut today', 'What cutting him now would charge to your cap.'], ['Cut at season’s end', 'The same, once this season is fully paid.'],
-  ['Guarantee', 'The part of the contract you owe even if you cut him.'], ['Earned', 'Salary he has already earned under this contract. A cut costs the guarantee less what is earned.'], ['AAV', 'Average annual value. What an extension is priced from. Two amounts mean the added years start from the second.'], ['Pay rank', 'His place in salary at his position.'], ['Call-ups used', 'How many of a taxi player’s three temporary call-ups are gone.']];
+const MEANS = [['Top-12 weeks', 'Weeks he finished in the top 12 at his position, of the regular-season weeks he has a score.'], ['Weekly finishes', 'His place at his position each week. B is his NFL bye.'], ['Contract window', 'The next contract move open to the team, and its last day.'], ['PPG, Last 4', 'UPS points per game: all season, and his last four games.'], ['Rank', 'His place in total points among everyone at his position.'], ['Cut today', 'What cutting him now would charge to the cap.'], ['Cut at season’s end', 'The same, once this season is fully paid.'],
+  ['Guarantee', 'The part of the contract still owed even if he is cut.'], ['Earned', 'Salary he has already earned under this contract. A cut costs the guarantee less what is earned.'], ['AAV', 'Average annual value. What an extension is priced from. Two amounts mean the added years start from the second.'], ['Pay rank', 'His place in salary at his position.'], ['Call-ups used', 'How many of a taxi player’s three temporary call-ups are gone.']];
 const WhatColumnsMean = () => h('details', null, h('summary', null, 'What the columns mean'), h('dl', { class: 'fo-box-d fo-means' }, MEANS.map(([k, t]) => [h('dt', null, k), h('dd', null, t)])));
 /** Opens the roster with the contract columns showing: what each cut would cost. */
 export const showCuts = (d) => { const v = viewOf(d, 'roster'); v.on = null; v.set = 'Contracts'; mine.set('office.columns.roster', null); mine.set('office.set.roster', 'Contracts'); };

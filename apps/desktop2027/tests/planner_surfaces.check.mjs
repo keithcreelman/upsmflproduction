@@ -81,7 +81,7 @@ const BAD=/breaks a rule|broke a rule|can’t stand as it is|not counted|isn’t
 function surfaces(d,team){
  const {book}=d,plan=book.plan,out={},page={isConnected:true};
  for(const [name,width] of [['panel, open',1600],['panel, strip',1200],['panel, bar',375]]){globalThis.innerWidth=width;const p=PlanPanel(page,()=>d,{shown:true});p.draw();out[name]=p.host.textContent;}
- globalThis.innerWidth=1600;out['Cap Plan page']=read(MyPlan(d));out['the line above']=`${warningOf(d)??''} ${drawn(CapHead(d)).all(p=>p.className==='fo-bar')[0].textContent}`;
+ globalThis.innerWidth=1600;out['Cap Plan page']=read(MyPlan(d));out['the line above']=`${warningOf(d)??''} ${drawn(CapHead(d)).all(p=>String(p.className).split(' ').includes('fo-bar'))[0].textContent}`;
  // Add to Cap Plan: the last move goes in on its own, so what it says is about the plan it makes. When it takes another move's place the plan is a different one
  const last=plan.moves.at(-1),old=last&&{cut:last.at==='now'?{id:last.id,kind:'cut'}:null,tag:{id:last.id,kind:'tag'},ext:{id:last.id,kind:'extend',years:last.years,...(last.first==null?{}:{first:last.first})},rs:{id:last.id,kind:'restructure',to:last.to}}[last.k];
  if(old){const kept=plan.moves;book.setMoves(kept.slice(0,-1));void d.x;const d2=openDesk(d.snapshot,team);const said=plansFor(team).put(old);void d2;if(book.plan.moves.length===kept.length)out['Add to Cap Plan']=said;book.setMoves(kept);}

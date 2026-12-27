@@ -45,7 +45,7 @@ export function Spending(d) {
 }
 /** The money line, what it still has to cover, and the split by position. bar: also which plan this is, with a way to try another. */
 export function AuctionPlan(d, { bar = false } = {}) {
-  const { book } = d, rests = [whyAtMost(d), d.x.unplaced ? `${plural(d.x.unplaced, 'draft pick')} not placed on the active roster or taxi yet, so not among your players. Place ${d.x.unplaced === 1 ? 'it' : 'them'} on the Cap Plan, under Draft picks.` : ''].filter(Boolean), n = book.plan.buys.length, full = book.plans.length >= book.most;
+  const { book } = d, rests = [whyAtMost(d), d.x.unplaced ? `${plural(d.x.unplaced, 'draft pick')} not placed on the active roster or taxi yet, so not counted among the players. Place ${d.x.unplaced === 1 ? 'it' : 'them'} on the Cap Plan, under Draft picks.` : ''].filter(Boolean), n = book.plan.buys.length, full = book.plans.length >= book.most;
   return [bar ? h('div', { class: 'fo-row fo-planbar' }, h('label', { class: 'fo-inline' }, 'Strategy ', PlanSelect(d, 'ap-plan')), button('Try another', () => { const { plan } = book; d.change(() => book.add(plan, `${plan.n}, another way`), () => `“${book.plan.n}” starts as a copy. “${plan.n}” stays as it is.`); }, { disabled: full, fk: 'ap-another', name: 'Try another strategy' }), h('span', { class: 'fo-gap' }), UndoRedo(d)) : null,
     MoneyLine(d), MoneyNeeds(d), rests.length ? h('details', { class: 'fo-how' }, h('summary', null, 'What these figures rest on'), rests.map((t) => h('p', null, t))) : null, Spending(d),
     n ? h('p', { class: 'muted' }, 'A plan, not a bid. Nothing is sent or held.') : h('p', { class: 'muted' }, 'Add money to a position, or press “If I win” beside a target.')];

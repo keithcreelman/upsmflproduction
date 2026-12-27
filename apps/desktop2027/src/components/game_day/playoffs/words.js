@@ -1,5 +1,6 @@
 // The words and small pieces every part of the Playoffs tab shares. A team is shown by its name for the season on screen; today's artwork is used only
 // for a team that is still the same owner's under the same name.
+import {ownOr} from '../../kit/own.js';
 import {h} from '../../../lib/dom.js';
 import {Identity} from '../../identity/identity.js';
 import {franchiseById} from '../../../data/sim_franchises.js';
@@ -19,9 +20,9 @@ export function Mark(view,id,slot='accountMark'){
 }
 export const isYou=(view,id)=>id!=null&&id===view.me;
 /** Said after a name on a highlighted row; the highlight says it on screen. */
-export const Yours=()=>h('span',{class:'sr-only'},' (you)');
-export const You=()=>h('b',null,'You');
-export const Team=(view,id)=>h('span',{class:'po-team'},Mark(view,id),h('span',null,nameOf(view,id),isYou(view,id)?Yours():null));
+export const Yours=view=>h('span',{class:'sr-only'},ownOr(view.me,' (you)',' (this team)'));
+export const You=view=>h('b',null,ownOr(view.me,'You','This team'));
+export const Team=(view,id)=>h('span',{class:'po-team'},Mark(view,id),h('span',null,nameOf(view,id),isYou(view,id)?Yours(view):null));
 const joined=(list,one)=>list.length===1?one(list[0]):list.length===2?one(list[0])+' or '+one(list[1]):list.at(-1)-list[0]===list.length-1?one(list[0])+' to '+one(list.at(-1)):list.slice(0,-1).map(one).join(', ')+' or '+one(list.at(-1));
 export const placesText=(places,round=1)=>places?joined(places,n=>pickLabel(n,round)):'Not known yet';
 const RESULT={championship:{1:'UPS champion',2:'Runner-up'},hawktuah:{1:'Hawktuah Bowl winner',2:'Hawktuah Bowl runner-up'}};

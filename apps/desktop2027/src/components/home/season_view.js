@@ -82,7 +82,7 @@ export function stripOf(snapshot,phase,{facts=null,id=null}={}){
   :facts.path?bowl+'No game for '+fname(id)+' this week':(facts.games.length>1?(COUNT[facts.games.length]??facts.games.length)+' opponents this week':facts.games.length?fname(id)+' against '+andList(facts.games.map(g=>fname(otherTeam(g,id)))):'No game this week')+' · blind bids run '+BID_RUNS;
  return {title,line,right:weekRight(snapshot,id,phase,mine),on};
 }
-export function Strip(snapshot,phase,opts){const s=stripOf(snapshot,phase,opts);return h('div',{class:'hcalendar'},h('strong',null,s.title),s.line?h('span',{class:'muted'},s.line):null,s.right,opts?.after??null);}
+export function Strip(snapshot,phase,opts){const s=stripOf(snapshot,phase,opts);return h('div',{class:'hcalendar sx-band ondark'},h('div',{class:'sx-where'},h('strong',{class:'sx-title'},s.title),s.line?h('p',null,s.line):null),opts?.figures?.length?h('div',{class:'sx-figs'},opts.figures.map(([label,value,note])=>h('div',{class:'sx-fig'},h('small',{class:'sx-k'},label),h('b',null,value),note?h('small',{class:'sx-n'},note):null))):null,h('div',{class:'sx-right'},s.right,opts?.after??null));}
 
 const Spot=(title,right,...body)=>h('section',{class:'hsec',id:'spotlight','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},title),right),...body);
 const one=v=>v===null||v===undefined?null:Number(v).toFixed(1);
@@ -117,7 +117,7 @@ export function RaceLine(snapshot,facts,id){
 export function TradeDeadline(snapshot,facts,id,phase){
  const {row,closed}=phase,mine=facts.mine,today=facts.moves?.filter(r=>r.kind==='trade'&&(r.franchiseId===id||r.partnerId===id)&&sameDay(r.at*1000,phase.now)),rows=[['Deadline',weekdayDateLabel(row.start)+(row.time?' · '+easternTimeLabel(row.time):' · the hour isn’t set')+(closed?' · passed':'')]];
  if(mine){const out=h('span',{class:'muted'},'Reading…');rows.push(['Offers to you',out]);liveRead('myOffers',{}).then(r=>out.replaceChildren(offersText(r)));}
- rows.push([mine?'Your trades today':'Trades today',!today?'Not available':today.length?plural(today.length,'trade')+' · listed in League pulse':'None recorded']);
+ rows.push([mine?'Your trades today':'Trades today',!today?'Not available':today.length?plural(today.length,'trade')+' · listed in League pulse, under UPS Wire':'None recorded']);
  return Spot('Trade deadline',link('Market › Trade war room','market/trade-war-room'),kv(rows));
 }
 const DAYF=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}),sameDay=(a,b)=>DAYF.format(new Date(a))===DAYF.format(new Date(b));

@@ -24,6 +24,6 @@ export function PageAux({hash,commissioner=false}){
 }
 /** Puts it at the end of the page's own title line. A page with no such line is left alone, and Auctions keeps its own link to the commissioner's tools. */
 export function addPageAux(page,{hash,commissioner}){
- const head=page.querySelector?.('.pg-title,.ar-title');if(!head)return;
+ const head=page.querySelector?.('.pg-title,.ar-title,[data-aux]>.sx-right');if(!head)return;
  const aux=PageAux({hash,commissioner:commissioner&&!page.querySelector('.ar-commish')});if(aux)head.append(aux);
 }

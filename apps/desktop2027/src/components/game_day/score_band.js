@@ -34,7 +34,7 @@ export function ScoreBand({model,id,mine,opponent,finish,onOpponent}){
   h('div',{class:'gd-own'},isPostseason(snapshot,week)?h('span',{class:'gd-game-no'},'Week '+week+' · '+weekName(snapshot,week)):null,h('span',{class:'gd-vs'},Mark(id,'matchupBand'),h('b',null,fname(id))),mine.bye?h('span',{class:'gd-waiting'},'Round 1 bye'):Score(model,me,'is-own'),
    !lost&&counts(model,me)?h('span',{class:'gd-count'},counts(model,me)):null,oldScore(model),h('dl',{class:'gd-facts'},facts),left&&!model.final?h('small',null,left):null),
   opponents.length?h('div',{class:'gd-ops','data-n':opponents.length,role:opponents.length>1?'group':null,'aria-label':opponents.length>1?'Opponents this week. Pick one to see its lineup beside yours.':null},opponents.map(card))
-   :h('div',{class:'gd-ops','data-n':1},h('div',{class:'gd-card is-only'},h('span',{class:'gd-vs'},h('b',null,mine.bye?'Bye':'No game')),h('p',null,mine.bye?'Seeds 1 and 2 on each side skip Round 1 and play in Week '+(week+1)+'.':'No matchup is recorded for your team this week.'))));
+   :h('div',{class:'gd-ops','data-n':1},h('div',{class:'gd-card is-only'},h('span',{class:'gd-vs'},h('b',null,mine.bye?'Bye':'No game')),h('p',null,mine.bye?'Seeds 1 and 2 on each side skip Round 1 and play in Week '+(week+1)+'.':'No matchup is recorded for this team this week.'))));
 }
 /** The same scores in one line, shown once the band has scrolled away. note: what is next; unsaved: how many changes wait. */
 export function PinnedScores({model,id,opponent,note,unsaved,onOpponent,watch,plain=false}){

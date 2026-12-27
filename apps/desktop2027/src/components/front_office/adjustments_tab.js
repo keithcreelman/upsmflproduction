@@ -1,5 +1,6 @@
 // Adjustments & Penalties: what is on this season's cap besides salaries, what is already charged to next season, and what only your plan would add.
 // The three are never mixed. The entries must add up to MFL's total; if they aren't loaded, only the total shows. An amount nobody has is never $0.
+import { ownOr } from '../kit/own.js';
 import { h } from '../../lib/dom.js';
 import { StatePanel } from '../state/state.js';
 import { SIM_FRANCHISES } from '../../data/sim_franchises.js';
@@ -32,7 +33,7 @@ const hadWords = (w) => (w?.salary != null ? `Had ${usd(w.salary)}${w.left ? `, 
 const TILES = { 'Cut Penalty': 'Cut penalties', 'FA Auction Fine': 'Auction fines' };
 /** One entry: the player's name opens him, and a trade says with whom and which way the salary went. */
 function What(d, r) {
-  const cut = r.category === 'Cut Penalty', more = cut ? [r.playerId && r.playerName && r.cutDate ? `Cut ${dayLabel(r.cutDate)}.` : null, hadWords(r.was)].filter(Boolean).join(' ') : r.category === 'Traded Salary' && r.amount ? (r.amount > 0 ? 'You took on salary.' : 'You sent salary.') : null;
+  const cut = r.category === 'Cut Penalty', more = cut ? [r.playerId && r.playerName && r.cutDate ? `Cut ${dayLabel(r.cutDate)}.` : null, hadWords(r.was)].filter(Boolean).join(' ') : r.category === 'Traded Salary' && r.amount ? (r.amount > 0 ? 'Took on salary.' : 'Sent salary.') : null;
   const line = cut && r.playerId && r.playerName ? NameLink(d, r.playerId, r.playerName) : r.detail?.with ? `Trade with ${d.teamOf(r.detail.with)}` : adjustmentWords(r);
   return h('span', null, line, more ? h('small', { class: 'muted gd-block' }, more) : null);
 }
@@ -42,15 +43,15 @@ function Charged(d) {
   return [H(`Charged to ${season}`, small(cap.adjustments === null ? 'Not known' : usd(cap.adjustments))), agrees ? [h('div', { class: 'fo-lims' }, kinds.map((k) => h('div', null, h('b', null, usd(sum(listed.items.filter((r) => r.category === k)))), h('span', null, TILES[k] ?? WORDS[k])))),
     table(`${season} cap adjustments`, [['Posted', 'l'], ['Type', 'l'], ['What', 'l'], 'Amount'], [...[...listed.items].sort((a, b) => String(b.posted ?? '').localeCompare(String(a.posted ?? ''))).map((r) => [r.posted ? dayLabel(r.posted) : 'Not recorded', WORDS[r.category], What(d, r), signed(r.amount)]), { class: 'fo-total', cells: ['Total', '', '', signed(listed.total)] }], { cls: 'fo-top fo-entries' }),
     h('p', { class: 'muted cap' }, `The total matches MFL. ${says ?? ''} These are ordinary moves, not violations.${listed.savedOn ? ` The entries were read ${dayLabel(listed.savedOn)}.` : ''}`), cuts.length ? h('p', { class: 'muted cap' }, cuts.some((r) => hadWords(r.was)) ? `The contract at the time is on record for ${cuts.filter((r) => hadWords(r.was)).length} of these ${plural(cuts.length, 'cut')}.` : 'The contracts at the time of these cuts aren’t on record here.') : null]
-    : [facts([['Total', signed(cap.adjustments), says]]), StatePanel({ kind: 'unavailable', title: listed ? 'The entries don’t add up to MFL’s total' : 'The separate entries aren’t available here yet', body: listed ? 'They are hidden until they match.' : 'The total is MFL’s salary total for your team, less your salaries. MFL lists each entry.' })]];
+    : [facts([['Total', signed(cap.adjustments), says]]), StatePanel({ kind: 'unavailable', title: listed ? 'The entries don’t add up to MFL’s total' : 'The separate entries aren’t available here yet', body: listed ? 'They are hidden until they match.' : 'The total is MFL’s salary total for the team, less its salaries. MFL lists each entry.' })]];
 }
 /** What next season's cap already carries: the league's own list when it can be read, otherwise the cuts that lead to it. */
 function Ahead(d) {
   const { next, team } = d, box = h('div'), side = h('small'), cuts = cutsAhead(d.snapshot, d.me, easternDay), names = [...new Set((cuts ?? []).map((c) => c.name).filter(Boolean))].sort();
   box.append(cuts === null ? StatePanel({ kind: 'unavailable', title: 'Not available here yet', body: `A cut made since the ${team.season} auction is charged to ${next}.` })
-    : h('div', null, h('p', null, h('strong', null, 'Total not known. '), cuts.length ? `You have made ${plural(cuts.length, 'cut')} since the ${team.season} auction began. Their penalties are charged to ${next}; small one-year contracts cost nothing. The amounts aren’t available here yet, so your ${next} room is shown as the most it could be.` : `You have made no cuts since the ${team.season} auction began. Traded salary and fines for ${next} aren’t available here yet.`),
-      names.length ? h('details', { class: 'fo-cuts' }, h('summary', null, 'Players you cut'), h('p', { class: 'muted' }, names.join(', '))) : null));
-  const fill = () => { const mine = chargesFor(d.me, next); if (!mine) return; const rounds = Number.isFinite(mine.total) && mine.complete && !mine.waiting; side.textContent = Number.isFinite(mine.total) ? `${usd(mine.total)}${rounds ? '' : ' so far'}` : ''; box.replaceChildren(...chargeList(mine, next), ...(rounds ? [h('p', { class: 'muted cap' }, `At the auction your total rounds to the nearest ${usd(1000)}, which is ${usd(Math.floor((mine.total + 500) / 1000) * 1000)} today.`)] : [])); };
+    : h('div', null, h('p', null, h('strong', null, 'Total not known. '), cuts.length ? `${ownOr(d.me, 'You have', 'This team has')} made ${plural(cuts.length, 'cut')} since the ${team.season} auction began. Their penalties are charged to ${next}; small one-year contracts cost nothing. The amounts aren’t available here yet, so the ${next} room is shown as the most it could be.` : `${ownOr(d.me, 'You have', 'This team has')} made no cuts since the ${team.season} auction began. Traded salary and fines for ${next} aren’t available here yet.`),
+      names.length ? h('details', { class: 'fo-cuts' }, h('summary', null, ownOr(d.me, 'Players you cut', 'Players this team cut')), h('p', { class: 'muted' }, names.join(', '))) : null));
+  const fill = () => { const mine = chargesFor(d.me, next); if (!mine) return; const rounds = Number.isFinite(mine.total) && mine.complete && !mine.waiting; side.textContent = Number.isFinite(mine.total) ? `${usd(mine.total)}${rounds ? '' : ' so far'}` : ''; box.replaceChildren(...chargeList(mine, next), ...(rounds ? [h('p', { class: 'muted cap' }, `At the auction the total rounds to the nearest ${usd(1000)}, which is ${usd(Math.floor((mine.total + 500) / 1000) * 1000)} today.`)] : [])); };
   fill(); askLeague(d.me, 'nextSeason', {}, fill);
   return [H(`Already charged to ${next}`, side), h('p', { class: 'muted' }, `Cuts since the ${team.season} auction count against ${next}.`), box];
 }
@@ -75,7 +76,7 @@ export function AdjustmentsTab(d) {
   const pieces = { money: () => Charged(d), owed: () => Obligations(d), past: () => HistoricalRecords(d, open), rulings: () => LeagueRulings(d), next: () => [Ahead(d), OnlyPlanned(d), h('p', { class: 'muted' }, `${d.next + 1} and later: nothing is charged yet. Cuts after the ${d.next} auction starts will count there.`)] };
   const mine = () => (past && part !== 'owed' && part !== 'past' ? Earlier(d, adj.season, part) : part === 'all' ? h('div', { class: 'fo-split is-even' }, h('div', null, pieces.money(), pieces.owed(), pieces.past()), h('div', null, pieces.next(), pieces.rulings()))
     : part === 'money' ? h('div', { class: 'fo-split is-even' }, h('div', null, pieces.money()), h('div', null, pieces.next())) : h('div', { class: 'fo-one-part' }, pieces[part]()));
-  return [h('div', { class: 'fo-row fo-planbar' }, Choice('Whose charges', [['me', 'My team'], ['league', 'Whole league']], league ? 'league' : 'me', (k) => d.show({ league: k === 'league' })), league ? null : Choice('What to show', PARTS, part, (k) => show({ part: k })), h('span', { class: 'fo-gap' }),
+  return [h('div', { class: 'fo-row fo-planbar' }, Choice('Whose charges', [['me', ownOr(d.me, 'My team', 'This team')], ['league', 'Whole league']], league ? 'league' : 'me', (k) => d.show({ league: k === 'league' })), league ? null : Choice('What to show', PARTS, part, (k) => show({ part: k })), h('span', { class: 'fo-gap' }),
     seasons.length > 1 ? select('fo-adj-season', 'Season', seasons.map((y) => [String(y), String(y)]), String(adj.season), (v) => show({ season: Number(v) }), { hidden: false }) : null, button('What each cut would cost', () => { showCuts(d); location.hash = sectionHref(AREA, 'Roster & Contracts'); })),
     ...(league ? (past ? PastLeague(d, adj.season) : League(d)) : [mine()])];
 }

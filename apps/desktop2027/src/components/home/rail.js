@@ -12,6 +12,8 @@ import {openPlayerProfile} from '../player/profile.js';
 import {playerName} from '../../data/player_index.js';
 import {MFL_PAGES,leaguePlayerNews} from '../../data/league_links.js';
 import {outside} from '../rules/help_more.js';
+import {FranchiseCell} from '../cell/cell.js';
+import {franchiseById} from '../../data/sim_franchises.js';
 import {ComingUp,DepthNow} from './home_more.js';
 import {BID_RUNS,PLAYING} from './phase.js';
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('arrow-right'));
@@ -23,6 +25,12 @@ export function capText(c){
  if(!c||!isAmount(c.room)||c.missing.length)return h('span',{class:'muted'},NONE);
  if(c.projected)return h('span',{class:'num'},isAmount(c.used)?moneyExact(c.used)+' signed · ':'',c.penalties?moneyExact(Math.abs(c.penalties))+(c.penalties<0?' credits · ':' penalties · '):'',nextRoomText(c),c.room<0?'':' room');
  return h('span',{class:'num'},isAmount(c.used)?moneyExact(c.used)+' counted · ':'',moneyExact(Math.abs(c.room)),c.room<0?' over':' room');
+}
+/** The figures in the band: [label, value, note]. A figure that isn't known is left out here; My snapshot says why. */
+export function bandFigures(snapshot,facts){
+ const r=facts.row,c=facts.cap,n=facts.capNext,known=x=>x&&isAmount(x.room)&&!x.missing.length;
+ return [r?['Record',record(r.wins,r.losses,r.ties),facts.path?'seed '+facts.path.seed:null]:null,
+  known(c)?['Cap room '+snapshot.season,moneyExact(Math.abs(c.room))+(c.room<0?' over':''),'confirmed']:null,known(n)?['Cap room '+(snapshot.season+1),nextRoomText(n),'projected']:null].filter(Boolean);
 }
 /** Final-year players Front Office marks as tag candidates; null when it can't say. */
 export function tagCandidates(snapshot,id){try{const t=officeTeam(snapshot,id);return t?.rows?.length?t.rows.filter(r=>r.todo?.text==='Tag candidate').length:null;}catch{return null;}}
@@ -37,7 +45,7 @@ export function draftCapital(snapshot,id,year){
 const rosterText=(n,l)=>l.applies===false?n+' · no limit until the Free Agent Auction':ofLimit(n,l);
 export function Snapshot(snapshot,facts,id,phase){
  const r=facts.row,off=!PLAYING.includes(phase.id),taxi=snapshot.rosters?snapshot.rosters.rows.filter(p=>p.franchiseId===id&&p.rosterStatus==='TAXI_SQUAD').length:null,tags=facts.expiring===null?null:tagCandidates(snapshot,id),year=snapshot.season+1;
- return [kv([['Record',r?record(r.wins,r.losses,r.ties)+(facts.path?' · '+(facts.path.side.key==='championship'?'':facts.path.side.name+' ')+'seed '+facts.path.seed:snapshot.throughWeek>0&&!off?' through Week '+snapshot.throughWeek:''):NONE],
+ return [h('div',{class:'hteam'},FranchiseCell({franchise:franchiseById(id)})),kv([['Record',r?record(r.wins,r.losses,r.ties)+(facts.path?' · '+(facts.path.side.key==='championship'?'':facts.path.side.name+' ')+'seed '+facts.path.seed:snapshot.throughWeek>0&&!off?' through Week '+snapshot.throughWeek:''):NONE],
    ['Cap '+snapshot.season,capText(facts.cap)],['Cap '+year,capText(facts.capNext)],
    ['Contracts',facts.expiring===null?NONE:facts.expiring+' end after '+snapshot.season+(tags===null?'':' · '+plural(tags,'tag candidate'))],
    ['Active roster',facts.active===null?NONE:rosterText(facts.active,rosterLimit(snapshot))],['Taxi squad',taxi===null?NONE:plural(taxi,'player')],

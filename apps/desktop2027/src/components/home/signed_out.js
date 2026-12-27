@@ -9,7 +9,7 @@ import {franchiseById} from '../../data/sim_franchises.js';
 import {record} from '../../format/index.js';
 import {latestIssue} from '../standings/center_verified.js';
 import {currentWeek,seasonRows,bothSides,bracketGames,gamesOf,weekName,isFinal,scoreSoFar,pointsOf,resultOf} from '../league/season_model.js';
-import {PulseRows} from './pulse.js';
+import {PulseRows,Wire} from './pulse.js';
 import {phaseOf,homeNow,PLAYING} from './phase.js';
 import {stripOf,Champion,nextDay} from './season_view.js';
 import {whenLabel} from '../standings/calendar_verified.js';
@@ -52,12 +52,12 @@ export function SignedOutHome(snapshot,{onSignIn,onChoose=null,checking=false,co
  const middle=phase.id==='champion'?Champion(phase):playing?WeekGames(snapshot):h('section',{class:'hsec','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},phase.row&&phase.id!=='preseason'?'On now':phase.id==='unknown'?said.title:'Next on the calendar'),link('Calendar','calendar')),
   phase.id!=='unknown'&&(phase.row||phase.next)?h('p',null,h('b',null,dayName(phase.row??phase.next)),' · '+whenLabel(phase.row??phase.next)):h('p',null,phase.id==='unknown'?said.line+'.':'No league date is set.'));
  return h('div',{class:'pg home-page is-league is-out'},h('h1',{id:'ups-h1',tabindex:'-1',class:'sr-only'},'Home'),
-  h('div',{class:'hcalendar'},h('strong',null,said.title),said.line||next?h('span',{class:'muted'},said.line??'Next: '+next):null,
-   h('span',{class:'hcalendar-next hout-in'},checking?h('span',{class:'muted',role:'status'},'Checking your sign-in…'):[Button({label:'Sign in to see your team',variant:'pri',onClick:e=>onSignIn(e.currentTarget)}),h('span',{class:'muted cap'},connected?'You’ll return to the page you asked for.':'This page isn’t connected to the league, so nobody can sign in here.')])),
+  h('div',{class:'hcalendar sx-band ondark'},h('div',{class:'sx-where'},h('strong',{class:'sx-title'},said.title),said.line||next?h('p',null,said.line??'Next: '+next):null),
+   h('span',{class:'hcalendar-next hout-in sx-right'},checking?h('span',{class:'muted',role:'status'},'Checking your sign-in…'):[Button({label:'Sign in to see your team',variant:'pri',onClick:e=>onSignIn(e.currentTarget)}),h('span',{class:'muted cap'},connected?'You’ll return to the page you asked for.':'This page isn’t connected to the league, so nobody can sign in here.')])),
   h('div',{class:'hsections'},
    h('section',{class:'hsec',id:'home-center','aria-labelledby':'home-center-h'},snapshot.center&&latestIssue(snapshot.center)?FrontIssue(snapshot.center,{signedOut:connected,onSignIn}):[h('h2',{id:'home-center-h'},'UPS Center'),h('p',null,'No issue is available.')]),
    h('div',{class:'h-lead',id:'home-lead'},middle),
-   h('section',{class:'hsec',id:'home-pulse','aria-labelledby':'home-pulse-h'},h('div',{class:'hsec-h'},h('h2',{id:'home-pulse-h'},'League pulse'),link('All moves','league/transactions')),PulseRows(snapshot.transactions,{rows:snapshot.transactions?.rows})),
+   h('section',{class:'hsec',id:'home-pulse','aria-labelledby':'home-pulse-h'},h('div',{class:'hsec-h'},h('h2',{id:'home-pulse-h'},'UPS Wire')),Wire(snapshot.center,PulseRows(snapshot.transactions,{rows:snapshot.transactions?.rows}))),
    h('aside',{class:'hrail',id:'home-snapshot','aria-label':'Around the league'},Records(snapshot),h('section',{class:'hsub','aria-labelledby':'home-dates-h'},h('div',{class:'hsec-h'},h('h3',{id:'home-dates-h'},'Coming up'),link('Calendar','calendar')),ComingUp(snapshot.calendar)),
     onChoose?h('p',null,Button({label:'Look at a team',onClick:e=>onChoose(e.currentTarget)})):null,h('p',{class:'muted cap hnever'},NEVER_SIGNED_OUT))));
 }

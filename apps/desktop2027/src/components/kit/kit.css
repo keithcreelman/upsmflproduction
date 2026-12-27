@@ -37,3 +37,64 @@ table.dt tbody tr.mine td.id, table.dt tbody tr.mine td.id0 { background: var(--
 @media (width < 600px) { .saved-both { grid-template-columns: minmax(0, 1fr); } }
 .saved-window .udlg-f { flex-wrap: wrap; }
 @media (width < 600px) { :is(.saved-window, .saved-card, .saved-notes) :is(.ubtn, .field) { min-height: var(--ups-space-11); } .saved-window .udlg-f .ubtn { flex: 1 1 auto; } }
+
+/* ---------- how a page is divided ----------
+   Six kinds of thing, and each looks like what it is, so nobody has to read a page to see where one part ends.
+   where you are       .sx-band      dark, once, at the top
+   where you can go    .kit-tabs     a strip of its own under it; the page inside a section is .sx-sub
+   what to show        .sx-tools     one sunken strip, small controls
+   what needs you      .sx-do        amber edge and amber heading. The only amber on a page
+   the page's work     .sx-main      a heavy line, a large heading, a raised surface
+   to look up          .sx-ref       a small heading and a thin line, no surface */
+.sx-band,.sx-line { margin-inline:calc(var(--ups-column-margin) * -1); padding-inline:var(--ups-column-margin); }
+.sx-band { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-4) var(--ups-space-9); min-height:calc(var(--ups-space-11) + var(--ups-space-7)); padding-block:var(--ups-space-4); border-bottom:var(--ups-border-width-rule) solid var(--ups-color-accent-brand); }
+.sx-band.has-line { border-bottom:0; padding-bottom:var(--ups-space-2); }
+.pg > .sx-band:first-child,.pg > .sr-only:first-child + .sx-band { margin-top:calc(var(--ups-space-8) * -1); }
+.sx-where { min-width:0; }
+.sx-where :is(h1,.sx-title) { display:block; margin:0; font-family:var(--ups-font-display); font-size:var(--ups-display-section); font-weight:var(--ups-weight-bold); line-height:var(--ups-lh-tight); }
+.sx-where h1:focus { outline:none; }
+.sx-where p { max-width:44ch; margin:var(--ups-space-2) 0 0; font-size:var(--ups-size-small); color:var(--ups-color-text-header-secondary); }
+.sx-figs { display:flex; flex-wrap:wrap; align-items:flex-start; flex:0 1 auto; max-width:100%; gap:var(--ups-space-3) var(--ups-space-9); }
+.sx-fig > small { white-space:nowrap; }
+.sx-fig { display:grid; align-content:start; min-width:0; color:inherit; text-decoration:none; }
+.sx-fig :is(small,.sx-k) { font-size:var(--ups-size-caption); line-height:var(--ups-lh-label); color:var(--ups-color-text-header-secondary); }
+.sx-fig b { font-family:var(--ups-font-display); font-size:var(--ups-display-page-title); font-weight:var(--ups-weight-bold); line-height:var(--ups-lh-heading); white-space:nowrap; }
+.sx-band .is-soon { color:var(--ups-color-status-header-deadline-fg); } .sx-band .is-bad { color:var(--ups-color-status-open-fg); } .sx-band .is-good { color:var(--ups-color-data-state-on-band-actual); }
+a.sx-fig:hover b { text-decoration:underline; text-underline-offset:var(--ups-space-2); }
+.sx-right { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:var(--ups-space-3) var(--ups-space-6); margin-left:auto; text-align:right; }
+.ondark .ubtn:not(.pri) { color:var(--ups-color-text-header-primary); background:transparent; border-color:var(--ups-color-border-header-control); }
+.ondark .ubtn:not(.pri):hover { background:var(--ups-color-surface-header-field); }
+.ondark .ubtn.pri { color:var(--ups-color-text-on-brand); background:var(--ups-color-accent-brand); border-color:var(--ups-color-accent-brand); }
+.ondark :focus-visible { outline-color:var(--ups-color-border-header-focus); }
+.sx-line { display:flex; flex-wrap:wrap; gap:var(--ups-space-1) var(--ups-space-8); margin-block:0; padding-block:var(--ups-space-3) var(--ups-space-4); border-bottom:var(--ups-border-width-rule) solid var(--ups-color-accent-brand); font-size:var(--ups-size-small); }
+.sx-line > div { display:flex; gap:var(--ups-space-3); } .sx-line dt { color:var(--ups-color-text-header-secondary); } .sx-line dd { margin:0; font-weight:var(--ups-weight-semibold); }
+/* The tabs under a band: on a strip of their own, edge to edge. */
+:is(.sx-line,.sx-band,.fo-head) + .kit-tabs { margin:0 calc(var(--ups-column-margin) * -1) var(--ups-space-6); padding-inline:var(--ups-column-margin); background:var(--ups-color-surface-raised); border-bottom-color:var(--ups-color-border-strong); }
+/* A choice of page inside a section: words with a line under the chosen one, never a filled button, so it isn't taken for a filter. */
+.sx-sub { display:flex; flex-wrap:wrap; gap:var(--ups-space-2) var(--ups-space-6); margin-bottom:var(--ups-space-5); }
+.sx-sub .useg { display:flex; flex-wrap:wrap; gap:var(--ups-space-2) var(--ups-space-6); border:0; background:transparent; height:auto; }
+.sx-sub .useg button { border:0; border-bottom:var(--ups-border-width-emphasis) solid transparent; border-radius:0; padding:var(--ups-space-2) 0; background:transparent; color:var(--ups-color-text-secondary); font-weight:var(--ups-weight-semibold); }
+.sx-sub .useg button:is([aria-checked="true"],[aria-pressed="true"]) { color:var(--ups-color-text-primary); border-bottom-color:var(--ups-color-accent-interactive); box-shadow:none; }
+/* What to show. */
+.sx-tools { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-3) var(--ups-space-4); padding:var(--ups-space-3) var(--ups-space-4); background:var(--ups-color-surface-chip); border-radius:var(--ups-radius-container); }
+.sx-tools .sx-gap { flex:1; }
+/* Headings: 22 for a part of the page, 16 for something to look up. */
+.sx-h { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ups-space-1) var(--ups-space-5); margin:0; }
+.sx-h > :is(h2,h3) { margin:0; font-family:var(--ups-font-display); font-size:var(--ups-display-franchise-line); font-weight:var(--ups-weight-bold); line-height:var(--ups-lh-heading); }
+.sx-h > .sx-r { margin-left:auto; }
+.sx-do { background:var(--ups-color-surface-raised); border:var(--ups-border-width-hairline) solid var(--ups-color-status-warning); border-left-width:calc(var(--ups-border-width-rule) + var(--ups-border-width-emphasis)); border-radius:var(--ups-radius-container); }
+.sx-do > .sx-h { padding:var(--ups-space-4) var(--ups-space-6); background:var(--ups-color-status-warning-surface); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-status-warning); }
+.sx-main { background:var(--ups-color-surface-raised); border-top:var(--ups-border-width-rule) solid var(--ups-color-accent-interactive); }
+.sx-main > .sx-h { padding:var(--ups-space-5) var(--ups-space-6) var(--ups-space-4); }
+.sx-ref > .sx-h { padding-block:var(--ups-space-3); border-top:var(--ups-border-width-emphasis) solid var(--ups-color-border-strong); }
+.sx-ref > .sx-h > :is(h2,h3) { font-size:var(--ups-size-lede); }
+/* A number that says how many things wait. */
+.sx-count { display:inline-grid; place-items:center; min-width:var(--ups-space-8); height:var(--ups-space-8); padding-inline:var(--ups-space-2); box-sizing:border-box; border-radius:var(--ups-space-8); background:var(--ups-color-status-warning); color:var(--ups-color-surface-page); font-family:var(--ups-font-body); font-size:var(--ups-size-small); font-weight:var(--ups-weight-bold); line-height:1; }
+@media (width < 1100px) { .sx-band { flex-wrap:wrap; } .sx-figs { flex-wrap:wrap; gap:var(--ups-space-3) var(--ups-space-8); } }
+@media (width < 600px) {
+  .sx-band .sx-right { order:3; margin-left:0; justify-content:flex-start; } .sx-band .sx-fig b { overflow-wrap:normal; }
+  .pg > .sx-band:first-child,.pg > .sr-only:first-child + .sx-band { margin-top:calc(var(--ups-space-3) * -1); }
+  .sx-where :is(h1,.sx-title) { font-size:var(--ups-display-page-title); } .sx-figs { order:3; flex:1 1 100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--ups-space-3); } .sx-fig b { font-size:var(--ups-display-franchise-line); white-space:normal; } .sx-fig > small { white-space:normal; } .sx-fig.is-more,.sx-line { display:none; }
+  .sx-band.has-line { border-bottom:var(--ups-border-width-rule) solid var(--ups-color-accent-brand); padding-bottom:var(--ups-space-4); }
+  .sx-do > .sx-h,.sx-main > .sx-h { padding-inline:var(--ups-space-5); }
+}

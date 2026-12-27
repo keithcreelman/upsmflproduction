@@ -1,4 +1,5 @@
 // Rulings that keep their first posting, every team's posted rulings, points kept and lost by a plan, and why a cut price is missing.
+import { setLive } from '../src/components/kit/act.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rulingHistory, leagueStandings } from '../src/data/penalty_ladder.js';
@@ -30,7 +31,9 @@ test('a missing cut price says why, and is never free', () => {
 });
 test('a pick held or owed for a ruling is named when a planned trade sends it; one given up already, or another round, is not', () => {
   const d = { me: '0008' }, data = (state, more) => ({ picks: [{ week: 9, year: 2027, round: 4, from: '0008', state, ...more }] });
-  assert.match(owedAmong(d, ['2027-4-0008', '2027-3-0008'], data('reserved')).join(), /^Your 2027 Round 4 pick is held or owed/); assert.equal(owedAmong(d, ['2027-4-0008'], data('obligation', { year: null, from: null })).length, 1);
+  assert.match(owedAmong(d, ['2027-4-0008', '2027-3-0008'], data('reserved')).join(), /^This team’s 2027 Round 4 pick is held or owed/, 'a team only being looked at isn’t the reader’s');
+  setLive({ connected: true, session: { current: () => ({ state: 'in', signedIn: true, fid: '0008' }), subscribe() {} } }); try { assert.match(owedAmong(d, ['2027-4-0008'], data('reserved')).join(), /^Your 2027 Round 4 pick is held or owed/); } finally { setLive(null); }
+  assert.equal(owedAmong(d, ['2027-4-0008'], data('obligation', { year: null, from: null })).length, 1);
   for (const state of ['released', 'secured']) assert.deepEqual(owedAmong(d, ['2027-4-0008'], data(state)), []); assert.deepEqual(owedAmong(d, ['2027-4-0003'], data('reserved')), []); assert.deepEqual(owedAmong(d, ['2027-4-0008'], null), []);
 });
 test('search offers the Cap Plan pages that exist, by the names on them, and the words people used before still find one', () => {

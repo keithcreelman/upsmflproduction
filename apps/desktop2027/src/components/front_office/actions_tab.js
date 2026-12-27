@@ -37,7 +37,7 @@ const list=(title,entries,empty)=>block(title,entries.length?h('ul',{class:'fo-l
 const entry=(label,tone,rows,lines)=>h('li',null,Chip(label,tone),h('div',null,rows.map(r=>h('div',{class:'fo-entry'},Name(r,{pos:true}),h('span',{class:'muted'},lines(r))))));
 export function ActionsTab(d,{selected,onSelect}){
  const {snapshot,team}=d;
- let id=selected;const choose=v=>{id=v;onSelect(v);},body=h('div'),state={view:VIEWS.find(v=>sectionSlug(v.label)===viewParts()[0])?.id??VIEWS[0].id},tools=h('div',{class:'fo-tools'});
+ let id=selected;const choose=v=>{id=v;onSelect(v);},body=h('div'),state={view:VIEWS.find(v=>sectionSlug(v.label)===viewParts()[0])?.id??VIEWS[0].id},tools=h('div',{class:'fo-tools sx-sub'});
  const keep=()=>keepView('front-office','Contract Actions',sectionSlug(VIEWS.find(v=>v.id===state.view).label));
  const pick=()=>tools.replaceChildren(Segmented({name:'fo-actions',label:'Contract actions view',options:VIEWS,value:state.view,onChange:v=>{state.view=v;keep();draw();}}));
  const open=(view,player)=>{choose(player);state.view=view;keep();pick();draw();tools.querySelector('[aria-checked="true"]')?.focus();};

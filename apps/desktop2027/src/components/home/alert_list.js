@@ -104,13 +104,14 @@ export function HomeAlerts(snapshot,facts,id,opts={}){
   h('p',{class:'muted cap'},v.mine||!session().signedIn?alertsNote():'What '+(franchiseById(id)?.name??'this team')+' has to do is private to its owner, so it isn’t shown here. Your own alerts are in the header.'));
  const wrap=(...body)=>whenOffersCome(v,h('section',{class:'hsec',id:'home-alerts','aria-labelledby':'home-alerts-h'},body),()=>HomeAlerts(snapshot,facts,id,opts));
  if(!v.mine)return wrap(head(),updates);
+ const closing=opts.closing?.()??null;
  const what=h('span',{class:'muted cap'},v.checks.map(c=>c.name+': '+c.text).join(' '));
- if(v.summary==='noalerts')return wrap(head(),h('p',{class:'h-clear'},h('strong',{class:'h-clear-check'},'✓ No alerts'),h('span',{class:'muted'},' · '+ranText(v)+' · '+checkedText(v))),h('p',{class:'h-clear'},what),dismissed(v,opts.onRestore));
+ if(v.summary==='noalerts')return wrap(head(),h('p',{class:'h-clear'},h('strong',{class:'h-clear-check'},'✓ No alerts'),h('span',{class:'muted'},' · '+ranText(v)+' · '+checkedText(v))),h('p',{class:'h-clear'},what),dismissed(v,opts.onRestore),closing);
  const n=v.required.length;
- return wrap(head(h('span',{class:'muted cap'},checkedText(v))),h('div',{class:'halerts'},h('h3',{class:'hlabel'},n||!v.failed.length?'Action required':'Not confirmed',n?[' ',h('span',{class:'num'},n)]:null),
+ return wrap(head(h('span',{class:'muted cap'},checkedText(v))),h('div',{class:'halerts'+(n||v.failed.length?' sx-do':' is-clear')},h('h3',{class:'hlabel'},n||!v.failed.length?'Action required':'Not confirmed',n?[' ',h('span',{class:'num'},n)]:null),
    v.required.map(a=>{const l=typeof a.due==='number'?levelOf(a.due-now):null;return h('div',{class:'hupdate is-required'+(l?.tone==='bad'?' is-bad':'')},h('div',null,h('div',{class:'hupdate-h'},h('span',{class:'htag is-required'},'Required'),h('b',null,a.title)),h('p',{class:'muted cap'},[a.text.replace(/\.$/,''),foundText(a,v),dueText(a,now)].filter(Boolean).join(' · '))),h('div',{class:'hupdate-a'},Due(a,now),button(a.link,true)));}),
    sameReason(v.failed).map(({names,text,link})=>h('div',{class:'hupdate halert-failed'},h('p',null,h('strong',null,'Couldn’t check: '+names.join(', ')+'.'),' '+text),link?button(link):null)),
-   v.summary==='noactions'?h('p',{class:'h-clear'},h('strong',{class:'h-clear-check'},'✓ No actions required'),h('span',null,' · '),what):null),updates);
+   v.summary==='noactions'?h('p',{class:'h-clear'},h('strong',{class:'h-clear-check'},'✓ No actions required'),h('span',null,' · '),what):null),closing,updates);
 }
 const chip=(text,tone='')=>h('span',{class:'hchip'+(tone?' is-'+tone:'')},text);
 const row=(cls,main,acts)=>h('div',{class:'upn-it'+cls},h('div',null,main),h('div',{class:'acts'},acts));

@@ -11,6 +11,19 @@ import { tellOutcome } from './outcome_news.js';
 export const PageHead = ({ title, stamp, right }) => h('div', { class: 'pg-title kit-head' },
   h('h1', { id: 'ups-h1', tabindex: '-1' }, title), stamp ? h('span', { class: 'sub' }, stamp) : null, right || null);
 
+/**
+ * Band: where you are and how things stand, once at the top of a page. Dark in every theme, as the Playoffs page and the score band are.
+ *   figures: [{ label, value, note?, tone?: 'soon' | 'bad' | 'good', href?, more?: true (left off a phone) }]      extra: a second, quieter line of facts, [[label, value]]
+ *   returns [bar, line]: two pieces, so a page may keep only the first in view while it scrolls.
+ */
+export function Band({ title, sub = null, figures = [], extra = [], right = null, cls = '', heading = true }) {
+  const one = (f) => { const inside = [h('small', { class: 'sx-k' }, f.label), h('b', { class: f.tone ? `is-${f.tone}` : null }, f.value), f.note ? h('small', { class: 'sx-n' }, f.note) : null], cl = `sx-fig${f.more ? ' is-more' : ''}`;
+    return f.href ? h('a', { class: cl, href: f.href, 'aria-label': f.name ?? null, on: f.on ?? {} }, inside) : h('div', { class: cl }, inside); };
+  const bar = h('div', { class: `sx-band ondark${extra.length ? ' has-line' : ''}${cls ? ` ${cls}` : ''}` }, h('div', { class: 'sx-where' }, heading ? h('h1', { id: 'ups-h1', tabindex: '-1' }, title) : h('strong', { class: 'sx-title' }, title), sub ? h('p', null, sub) : null),
+    figures.length ? h('div', { class: 'sx-figs' }, figures.filter(Boolean).map(one)) : null, right ? h('div', { class: 'sx-right' }, right) : null);
+  return [bar, extra.length ? h('dl', { class: 'sx-line ondark' }, extra.filter(Boolean).map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))) : null];
+}
+
 // The states a read can be in. src/live answers with one of these; a page never makes up its own.
 export const READ = Object.freeze(['loading', 'ready', 'stale', 'unavailable', 'failed', 'signed_out', 'not_connected']);
 /**

@@ -1,4 +1,5 @@
 // One bracket: three rounds with lines that follow the winning teams, then the placement games. A game opens its details.
+import {ownOr} from '../../kit/own.js';
 import {h,clear} from '../../../lib/dom.js';
 import {s} from '../../../lib/svg.js';
 import {openWindow} from '../window.js';
@@ -17,7 +18,7 @@ function Row(view,side,g,x){
  if(!x.id)return h('span',{class:'po-row po-open'},h('span',{class:'po-seed'}),h('span',{class:'po-name'},x.text,x.hint?h('small',null,'Now '+nameOf(view,x.hint)):null));
  const won=g.winner===x.id,tied=g.tied,you=isYou(view,x.id),live=g.status==='live';
  return h('span',{class:'po-row'+(won?' is-won':g.winner?' is-lost':'')+(you?' is-you':''),'data-team':x.id},h('span',{class:'po-seed'},seedText(side,x.id)),Mark(view,x.id),
-  h('span',{class:'po-id'},h('span',{class:'po-name'},nameOf(view,x.id),you?Yours():null,live?h('small',null,!x.started?'Not started':[x.playing!=null?x.playing+' playing':null,x.toPlay!=null?x.toPlay+' to play':null,x.projected!=null?'proj '+f1(x.projected):null].filter(Boolean).join(' · ')):null),
+  h('span',{class:'po-id'},h('span',{class:'po-name'},nameOf(view,x.id),you?Yours(view):null,live?h('small',null,!x.started?'Not started':[x.playing!=null?x.playing+' playing':null,x.toPlay!=null?x.toPlay+' to play':null,x.projected!=null?'proj '+f1(x.projected):null].filter(Boolean).join(' · ')):null),
    won?h('span',{class:'po-won'},g.id==='final'&&g.official==='official'?(g.side==='championship'?'Champion':'Winner'):'Won'):tied?h('span',{class:'po-won po-tied'},'Tied'):null),
   g.status==='noScores'?h('span',{class:'po-none'},'Not available'):x.points!=null?h('b',{class:'po-score'},f1(x.points)):null);
 }
@@ -31,7 +32,7 @@ function Game(view,side,g){
  return h('button',{type:'button',class:'po-game po-g-'+g.status+(g.status==='final'?' po-is-'+g.official:'')+(mine?' is-mine':'')+(g.id==='final'?' po-title':''),'data-game':g.side+'-'+g.id,'data-fk':'po:'+g.side+'-'+g.id,on:{click:e=>openGame(view,side,g,e.currentTarget)}},
   h('span',{class:'po-game-h'},h('span',null,gameName(g)),Status(view,g)),g.slots.map(x=>Row(view,side,g,x)),Foot(view,g));
 }
-const Bye=(view,side,id)=>h('div',{class:'po-game po-bye'+(isYou(view,id)?' is-mine':''),'data-game':'bye-'+id},h('span',{class:'po-row'+(isYou(view,id)?' is-you':''),'data-team':id},h('span',{class:'po-seed'},seedText(side,id)),Mark(view,id),h('span',{class:'po-name'},nameOf(view,id),isYou(view,id)?Yours():null),h('span',{class:'po-byes'},'Bye')));
+const Bye=(view,side,id)=>h('div',{class:'po-game po-bye'+(isYou(view,id)?' is-mine':''),'data-game':'bye-'+id},h('span',{class:'po-row'+(isYou(view,id)?' is-you':''),'data-team':id},h('span',{class:'po-seed'},seedText(side,id)),Mark(view,id),h('span',{class:'po-name'},nameOf(view,id),isYou(view,id)?Yours(view):null),h('span',{class:'po-byes'},'Bye')));
 const Missing=(view,title)=>h('div',{class:'po-game po-nogame'},h('span',{class:'po-game-h'},h('span',null,title)),h('span',{class:'po-row po-open'},h('span',{class:'po-name'},'No game is saved for '+view.season)));
 
 /** Lines follow a team from the game it won, or its bye, to its next game. Drawn from where the cards are, so they always meet. */
@@ -86,7 +87,7 @@ function openGame(view,side,g,opener){
  else if(g.tied)facts.push(['Tied',g.winner?nameOf(view,g.winner)+' went through as the higher seed':'The league has no rule yet for a tie in this game']);
  if(view.current){
   const places=firstRoundPlaces(view),year=view.season+1;
-  if(known)for(const x of g.slots){const holder=currentHolder(view.snapshot,x.id),open=view.sides&&!g.winner&&!g.tied?ifResult(side,g,x.id):null,who=holder===null?NOT_SAVED.toLowerCase():isYou(view,holder)?'you':nameOf(view,holder);
+  if(known)for(const x of g.slots){const holder=currentHolder(view.snapshot,x.id),open=view.sides&&!g.winner&&!g.tied?ifResult(side,g,x.id):null,who=holder===null?NOT_SAVED.toLowerCase():isYou(view,holder)?ownOr(view.me,'you','this team'):nameOf(view,holder);
    facts.push([nameOf(view,x.id)+'’s '+year+' first',[!view.sides?placesText(places.get(x.id).places):open?'Win: '+placesText(open.win)+'. Lose: '+placesText(open.lose)+'.':'Lands at '+placesText(places.get(x.id).places)+'.',h('small',null,holder===x.id?'Own pick':'Held by '+who)]]);}
  }else if(terminal(g))for(const x of g.slots){const r=draftRows(view).find(r=>r.team===x.id);if(r)facts.push([nameOf(view,x.id)+'’s '+view.draft.year+' first',['Landed at '+placesText(r.places)+'.',h('small',null,'Used by '+(view.nextTeams?.[r.usedBy]?.name??NOT_SAVED.toLowerCase()))]]);}
  const goTo=mine=>()=>{location.hash=sectionHref('game-day',mine?'My Matchups':'Scoreboard')+'/week-'+g.week;},mine=inGame(g,view.me);

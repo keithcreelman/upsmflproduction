@@ -10,7 +10,7 @@ import { officeTeam } from '../../data/cap_team.js';
 import { TAXI } from '../../data/taxi_rule.js';
 import { snapshotDateLabel } from '../../format/index.js';
 import { openDesk, select } from './desk.js';
-import { CapHead } from './cap_head.js';
+import { CapHead, ClosingSoon } from './cap_head.js';
 import { PlanPanel } from './plan_panel.js';
 import { RosterTab } from './roster_tab.js';
 import { PlanTab, PlanNav, planPage, IS_PLAN } from './plan_tab.js';
@@ -26,20 +26,20 @@ const typing = (n) => /^(INPUT|SELECT|TEXTAREA)$/.test(n?.tagName);
 
 export function FrontOffice(snapshot, franchise) {
   const active = sectionFrom(SECTIONS), planning = active === SECTIONS[1], at = planning ? planPage() : null, me = franchise.id, chose = () => `${whose()}|${me}`;
-  const head = h('div', { class: 'fo-head' }), body = h('div', { class: 'fo-body' }), title = h('h2', { id: 'fo-panel-title', class: 'sr-only' }, active);
+  const roster = active === SECTIONS[0], head = h('div', { class: 'fo-head' }), soon = h('div', { class: 'fo-soon-at' }), body = h('div', { class: 'fo-body' }), title = h('h2', { id: 'fo-panel-title', class: 'sr-only' }, active);
   const desk = () => openDesk(snapshot, officeTeam(snapshot, me), () => refresh());
   let d = desk();
   const draw = { [SECTIONS[0]]: () => RosterTab(d), [SECTIONS[1]]: () => PlanTab(d, at), [SECTIONS[2]]: () => ActionsTab(d, { selected: picked.get(chose()), onSelect: (id) => picked.set(chose(), id) }), [SECTIONS[3]]: () => PicksTab(d), [SECTIONS[4]]: () => AdjustmentsTab(d), [SECTIONS[5]]: () => ActivityTab(d) }[active];
   // pages that show nothing of the plan aren't drawn again when it changes
   const showsPlan = planning ? !['teams', 'contracts', 'dates'].includes(at) : active !== SECTIONS[5];
-  const drawHead = () => keepPlace(head, null, () => head.replaceChildren(...CapHead(d, { slim: at === 'plan' }).filter(Boolean)));
+  const drawHead = () => { keepPlace(head, null, () => head.replaceChildren(...CapHead(d, { slim: at === 'plan', soon: !roster && active !== SECTIONS[2] }).filter(Boolean))); if (roster) keepPlace(soon, null, () => soon.replaceChildren(...[ClosingSoon(d, { cls: 'sx-do' })].filter(Boolean))); };
   const drawBody = () => keepPlace(body, null, () => body.replaceChildren(...[title, planning ? PlanNav(d, at) : null, draw()].flat(4).filter(Boolean)), () => page.querySelector('#ups-h1'));
   const refresh = ({ plan = false } = {}) => { d = desk(); follow(); drawHead(); if (!plan || showsPlan) drawBody(); panel.draw(); };
 
   // someone else signing in, or signing out, puts other plans on this page
   let off = () => {}, book = null; const follow = () => { if (d.book === book) return; off(); const { book: now } = d; book = now; off = now.watch(() => (page.isConnected ? refresh({ plan: true }) : stop())); };
   const jump = h('div', { class: 'fo-jump' }, select('fo-section', 'Front Office section', SECTIONS.map((s) => [s, s]), active, (s) => { location.hash = sectionHref(AREA, s); }));
-  const page = Page(head, SectionTabs({ area: AREA, label: 'Front Office sections', sections: SECTIONS, active }), jump, h('section', { class: 'fo-panel', 'aria-label': active }, body),
+  const page = Page(head, SectionTabs({ area: AREA, label: 'Front Office sections', sections: SECTIONS, active }), jump, soon, h('section', { class: 'fo-panel', 'aria-label': active }, body),
     h('p', { class: 'muted fo-stamp' }, `MFL rosters and contracts, ${snapshotDateLabel(snapshot.contracts.snapshotDate)}.`));
   page.classList.add('fo-page', 'fo-real'); page.dataset.section = sectionSlug(active);
   const panel = PlanPanel(page, () => d, { shown: !(planning && IS_PLAN.includes(at)), bar: at === 'plan' }); page.append(panel.host);

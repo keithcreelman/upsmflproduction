@@ -97,8 +97,8 @@ test('three-team trades and lineup rulings: only what was sent, and "none" only 
   for (const change of [{ shows: 'all' }, { rulings: undefined }, { held_picks: null }, { rulings: [{ week: 3, ruling: 'maybe' }] }, { rulings: [{ ...body('lineup_rulings').rulings[0], notice_posted_at_utc: '' }] }]) assert.equal((await read(body('lineup_rulings', change))).state, 'failed', JSON.stringify(change));
 });
 test('lineup rulings in words: which offense, whether the penalty is applied, and what happens to each held pick', async () => {
-  const d = (await open(() => said('lineup_rulings')).reads.load('lineupRulings')).data, w = rulingWords(d, ME, (id) => `Team ${id}`); assert.equal(w.none, false); assert.deepEqual(w.rulings[1], { day: '2026-10-03', text: 'Week 3: lineup violation, your first this season. The penalty hasn’t been marked as applied yet.' });
-  assert.equal(w.picks[1], 'Your 2027 Round 3 pick, for Week 3. Held for the penalty, so it can’t be traded.');
+  const d = (await open(() => said('lineup_rulings')).reads.load('lineupRulings')).data, w = rulingWords(d, ME, (id) => `Team ${id}`); assert.equal(w.none, false); assert.deepEqual(w.rulings[1], { day: '2026-10-03', text: 'Week 3: lineup violation, the first this season. The penalty hasn’t been marked as applied yet.' });
+  assert.equal(w.picks[1], 'This team’s 2027 Round 3 pick, for Week 3. Held for the penalty, so it can’t be traded.');
   const other = rulingWords({ rulings: [{ week: 4, upheld: false, offense: null, applied: false, day: 'x' }], picks: ['obligation', 'needs_selection', 'traded_away', 'secured', 'released'].map((state) => ({ week: 4, year: 2028, round: 1, from: '0004', state })) }, ME, (id) => `Team ${id}`);
   assert.deepEqual(other.rulings, [{ day: null, text: 'Week 4: excused. No penalty.' }]); assert.ok(other.picks.every((x) => /^Team 0004’s 2028 Round 1 pick, for Week 4\. [A-Z]/.test(x)) && new Set(other.picks).size === 5);
 });

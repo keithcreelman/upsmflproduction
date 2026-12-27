@@ -47,13 +47,13 @@ export function waysToEnd(groups, at) {
 export function planChecks(groups, { at, limits, roster, most, name, money, window }) {
   const live = groups.filter((g) => g.picks.length), all = live.flatMap((g) => g.picks), out = [], add = (id, state, text, by = 'League rule') => out.push({ id, state, text, by }); if (!all.length) return out;
   add('window', window === 'bbid' ? 'ok' : window === null ? 'unknown' : 'stop', window === 'bbid' ? 'Blind bids are open.' : window === null ? 'Whether blind bids are open right now can’t be read here.' : 'Blind bids aren’t open right now.', 'MFL');
-  const gone = [...new Set(all.map((p) => p.drop).filter((d) => d && !roster.has(d)))]; add('drop', gone.length ? 'stop' : 'ok', gone.length ? `${gone.map(name).join(' and ')} isn’t on your active roster anymore. Choose another drop.` : 'Every drop is on your roster.', 'MFL');
+  const gone = [...new Set(all.map((p) => p.drop).filter((d) => d && !roster.has(d)))]; add('drop', gone.length ? 'stop' : 'ok', gone.length ? `${gone.map(name).join(' and ')} isn’t on the active roster anymore. Choose another drop.` : 'Every drop is on the roster.', 'MFL');
   const low = all.filter((p) => !Number.isInteger(p.amount) || p.amount < limits.least || p.amount % limits.step); add('amount', low.length ? 'stop' : 'ok', low.length ? `The bid on ${low.map((p) => name(p.add)).join(' and ')} isn’t an amount MFL takes.` : `Every bid is at least ${money(limits.least)}.`, 'MFL');
   const twice = live.filter((g) => new Set(g.picks.map((p) => p.add)).size !== g.picks.length); add('twice', twice.length ? 'stop' : 'ok', twice.length ? `Group ${twice.map((g) => g.group).join(' and ')} has a player twice.` : 'No player is in a group twice.', 'MFL');
   const alone = all.map((p) => ({ p, room: at.room === null ? null : p.drop ? (at.relief(p.drop) === null ? null : at.room + at.relief(p.drop)) : at.room })), blind = alone.filter((x) => x.room === null), big = alone.filter((x) => x.room !== null && x.p.amount > x.room);
   if (big.length) add('room', 'stop', `The bid on ${big.map((x) => name(x.p.add)).join(' and ')} is more than your cap room.`);
   if (blind.length) add('room', 'unknown', 'Your cap room, or what a drop frees, isn’t known, so the bids can’t be checked against it.');
-  if (!big.length && !blind.length) add('room', 'ok', 'Each bid alone fits your cap room.');
+  if (!big.length && !blind.length) add('room', 'ok', 'Each bid alone fits the cap room.');
   const range = bidRange(live, at);
   if (!range.ok) { if (range.reason === 'many') add('together', 'unknown', 'There are too many ways these groups can end to check them together.'); }
   else if (range.lowest.room < 0) add('together', 'warn', `Together these bids can come to ${money(-range.lowest.room)} more than your cap room. MFL decides at the run: a bid that doesn’t fit isn’t awarded.`, 'MFL');

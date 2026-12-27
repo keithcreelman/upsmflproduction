@@ -88,7 +88,7 @@ checked('lines join each winner’s row to the next game, and yours is the heavi
 });
 checked('My Stakes covers games left, places, picks, other games and money; who earned a pick and who holds it are separate',async()=>{
  const {page,close}=await open('round2'),text=await page.locator('#po-stakes').innerText();
- for(const word of ['Games left','Where you can finish','Prize money','rookie picks','Other games that matter to you','You earn (your own first)','You hold (Round 1)'])assert.ok(text.includes(word),word);
+ for(const word of ['Games left','Where it can finish','Prize money','rookie picks','Other games that matter to this team','This team earns (its own first)','This team holds (Round 1)'])assert.ok(text.includes(word),word);
  const heads=await page.locator('#po-draft th').allInnerTexts();assert.ok(heads.some(t=>t.trim()==='Earned by')&&heads.some(t=>t.trim()==='Held by'));await close();
 });
 checked('on a phone a game’s window keeps its title under the ribbon and its button in view, and what’s between them scrolls',async()=>{
@@ -153,7 +153,7 @@ checked('before the seeds are set: both sides if the season ended today, what is
 checked('My Matchups says where every team stands in every playoff week: its game, a bye, or how the season ended',async()=>{
  const said=async(state,me,week,width=1440)=>{const {page,close}=await open(state,{me,width});await page.goto(base+'/#/game-day');await page.locator('#gd-week').waitFor();if(await page.locator('#gd-week').inputValue()!==String(week))await page.selectOption('#gd-week',String(week));
   const strip=page.locator('.gd-stake'),text=await strip.count()?(await strip.innerText()).replace(/\s+/g,' '):null,options=await page.locator('#gd-week option').allInnerTexts();
-  if(width<700)assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));if(text)assert.equal(await strip.getByRole('link',{name:'Your path'}).getAttribute('href'),'#/game-day/playoffs');await close();return {text,options};};
+  if(width<700)assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));if(text)assert.equal(await strip.getByRole('link',{name:'This team’s path'}).getAttribute('href'),'#/game-day/playoffs');await close();return {text,options};};
  const bye=await said('live',ids[0],15);assert.match(bye.text,/A bye: seeds 1 and 2 skip Round 1\. Next is a semifinal in Week 16\. The \$30 weekly high score is still open to all 12 teams\./);
  assert.match(bye.options[13],/^Week 14 · final$/);assert.doesNotMatch(bye.options[14],/final|progress|played/,'the week on screen is described beside the picker');assert.match((await said('live',ids[0],14)).options[14],/^Week 15 · Round 1 · in progress$/);assert.match((await said('round2',ids[0],15)).options[15],/^Week 16 · .* · not played yet$/);
  assert.match((await said('live',ids[2],15,375)).text,/What’s at stake Winner goes to the semifinals/);

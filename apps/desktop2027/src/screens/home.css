@@ -49,7 +49,7 @@
 .hcontents { padding-inline-start: var(--ups-space-6); margin: 0; columns: 2 22ch; column-gap: var(--ups-space-7); font-size: var(--ups-size-small); }
 .hcontents li { break-inside: avoid; margin-bottom: var(--ups-space-3); }
 .hcontents small { display: block; }
-.home-page .hsections > :is(#home-rail,#home-snapshot.hrail,.ucard#home-snapshot) { background: var(--ups-color-surface-raised); padding: var(--ups-space-6); align-self: start; }
+.home-page .hsections > :is(#home-snapshot.hrail,.ucard#home-snapshot) { background: var(--ups-color-surface-raised); padding: var(--ups-space-6); align-self: start; }
 .home-page :is(#home-rail,#home-snapshot,.hsec.is-first) .ukv { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); align-items: baseline; gap: var(--ups-space-3) var(--ups-space-4); }
 .home-page :is(#home-rail,#home-snapshot,.hsec.is-first) dd { text-align: right; font-weight: var(--ups-weight-semibold); overflow-wrap: anywhere; }
 .home-page #home-snapshot .capfig { align-items: flex-end; }
@@ -96,8 +96,9 @@
   .home-page #home-snapshot .capfig { align-items: flex-start; }
 }
 
-.home-page .hcalendar { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ups-space-2) var(--ups-space-5); padding:var(--ups-space-3) var(--ups-space-4); background:var(--ups-color-surface-raised); font-size:var(--ups-size-small); }
-.home-page .hcalendar strong { font-family:var(--ups-font-display); font-size:var(--ups-size-lede); }
+.home-page:not(.is-league) .hcalendar { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ups-space-2) var(--ups-space-5); padding:var(--ups-space-3) var(--ups-space-4); background:var(--ups-color-surface-raised); font-size:var(--ups-size-small); }
+.home-page:not(.is-league) .hcalendar strong { font-family:var(--ups-font-display); font-size:var(--ups-size-lede); }
+.home-page.is-league { --ups-column-margin:var(--ups-gutter); }
 
 /* HR approved matchups: one franchise projection, independent opponent rows.
    No actual scores or win chances are inferred from projections. */
@@ -128,7 +129,6 @@
 .hmatch-own .fname,.hmatch-opponent-name .fname { white-space:normal; overflow-wrap:anywhere; }
 
 /* League Home (approved board 4): strip, updates, path, one team panel. */
-.is-league .hcalendar { align-items:baseline; background:transparent; border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); padding-inline:0; }
 .hcalendar-next { margin-left:auto; font-weight:var(--ups-weight-semibold); }
 .hsec-h { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:var(--ups-space-2) var(--ups-space-5); margin-bottom:var(--ups-space-4); }
 .hsec-h h2,.hsec-h h3 { margin:0; }
@@ -199,7 +199,6 @@
 .hrail { background:var(--ups-color-surface-raised); padding:var(--ups-space-6); align-self:start; min-width:0; }
 .home-page .hsub.is-first { margin-top:0; padding-top:0; }
 .hout-in { display:inline-flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-2) var(--ups-space-4); font-weight:var(--ups-weight-regular); }
-.is-out .hcalendar { align-items:center; }
 .hnever { margin:var(--ups-space-6) 0 0; padding:var(--ups-space-3) var(--ups-space-4); border-left:var(--ups-border-width-rule) solid var(--ups-color-accent-interactive); }
 .hg-sides { display:grid; gap:var(--ups-space-5) var(--ups-space-7); }
 .hgames { list-style:none; margin:0; padding:0; display:grid; gap:var(--ups-space-2); }
@@ -228,7 +227,7 @@
 .hopen:hover { text-decoration:underline; }
 .hcount { font-family:var(--ups-font-display); font-size:var(--ups-size-lede); font-variant-numeric:var(--ups-font-numeric); }
 .hcalendar-next .muted { font-weight:var(--ups-weight-regular); }
-.hedit-open { color:var(--ups-color-accent-interactive); font-weight:var(--ups-weight-semibold); }
+.hedit-open { color:var(--ups-color-accent-interactive); font-weight:var(--ups-weight-semibold); } .ondark .hedit-open { color:var(--ups-color-text-header-primary); text-decoration:underline; } .hcalendar .sx-right { font-size:var(--ups-size-small); }
 .hcalendar > .hedit-open:first-of-type:not(.hcalendar-next ~ *) { margin-left:auto; }
 .hchip { display:inline-block; font-size:var(--ups-size-caption); font-weight:var(--ups-weight-semibold); padding:0 var(--ups-space-2); border:var(--ups-border-width-hairline) solid currentColor; border-radius:var(--ups-radius-control); color:var(--ups-color-text-secondary); white-space:nowrap; font-family:var(--ups-font-body); }
 .hchip.is-bad { color:var(--ups-color-status-danger); } .hchip.is-warn { color:var(--ups-color-status-warning); } .hchip.is-good { color:var(--ups-color-status-success); } .hchip.is-info { color:var(--ups-color-accent-interactive); }
@@ -284,3 +283,27 @@
 .halerts + .halerts { margin-top:var(--ups-space-5); }
 .hrace { margin-top:var(--ups-space-4); display:grid; gap:var(--ups-space-2); justify-items:start; }
 .hrace .ukv { justify-self:stretch; }
+
+/* Home, part by part. Each kind of thing looks like itself: what needs an answer is amber, the week's game is the page's work, the team is one card with its
+   own mark, dates are tiles, UPS Center is a newspaper and UPS Wire is a feed. */
+.is-league .halerts.sx-do { gap:0; } .is-league .halerts.sx-do > .hlabel { padding:var(--ups-space-4) var(--ups-space-6); background:var(--ups-color-status-warning-surface); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-status-warning); font-family:var(--ups-font-display); font-size:var(--ups-size-dek); font-weight:var(--ups-weight-bold); line-height:var(--ups-lh-heading); color:var(--ups-color-text-primary); }
+.is-league .halerts.sx-do > :not(.hlabel) { border:0; border-radius:0; margin:0; padding:var(--ups-space-4) var(--ups-space-6); } .is-league .halerts.sx-do > * + :not(.hlabel) + * { border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.is-league .halerts.is-clear { padding:var(--ups-space-4) var(--ups-space-6); background:var(--ups-color-status-success-surface); border-left:calc(var(--ups-border-width-rule) + var(--ups-border-width-emphasis)) solid var(--ups-color-status-success); border-radius:var(--ups-radius-container); } .halerts.is-clear > .hlabel { margin:0; }
+.is-league .halerts:not(.sx-do,.is-clear) { gap:0; margin-top:var(--ups-space-6); } .is-league .halerts:not(.sx-do,.is-clear) > .hlabel { padding-block:var(--ups-space-3); border-top:var(--ups-border-width-emphasis) solid var(--ups-color-border-strong); font-size:var(--ups-size-body); color:var(--ups-color-text-primary); }
+.is-league .halerts:not(.sx-do,.is-clear) > .hupdate { background:transparent; border-width:0 0 var(--ups-border-width-hairline); border-color:var(--ups-color-border-subtle); border-radius:0; padding:var(--ups-space-3) 0; } .is-league .halerts:not(.sx-do,.is-clear) > p { padding-top:var(--ups-space-3); }
+.h-closing .h-left { font-family:var(--ups-font-display); font-size:var(--ups-size-dek); color:var(--ups-color-status-warning); } .hlabel small { font-weight:var(--ups-weight-regular); color:var(--ups-color-text-secondary); }
+.h-closing .fo-nm { border:0; background:transparent; padding:0; color:inherit; font:inherit; text-align:left; text-decoration:underline; text-decoration-color:var(--ups-color-border-control); cursor:pointer; }
+.is-league:not(.is-out) #home-lead,.is-out #home-lead { padding:var(--ups-space-5) var(--ups-space-6) var(--ups-space-6); background:var(--ups-color-surface-raised); border-top:var(--ups-border-width-rule) solid var(--ups-color-accent-interactive); }
+.home-page.is-league #home-rail.hrail { padding:0; background:transparent; gap:var(--ups-space-8); }
+.hteam { margin:0 calc(var(--ups-space-6) * -1) var(--ups-space-4); padding:var(--ups-space-4) var(--ups-space-6); background:var(--ups-color-surface-chip); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); font-weight:var(--ups-weight-bold); }
+.is-league:not(.is-out) #home-snapshot:not(.is-collapsed) { padding:0 var(--ups-space-6) var(--ups-space-5); background:var(--ups-color-surface-raised); border-top:var(--ups-border-width-rule) solid var(--ups-color-accent-brand-on-surface); } .is-league:not(.is-out) #home-snapshot:not(.is-collapsed) > .hsec-h { margin:0; padding-block:var(--ups-space-4); }
+.is-league #home-snapshot .hsub { margin-top:var(--ups-space-5); padding-top:var(--ups-space-4); border-top:var(--ups-border-width-emphasis) solid var(--ups-color-border-strong); }
+.h-dates.ulist > li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:var(--ups-space-4); } .h-dates small { display:block; }
+.h-tile { display:grid; justify-items:center; min-width:var(--ups-space-10); border:var(--ups-border-width-hairline) solid var(--ups-color-border-control); border-radius:var(--ups-radius-control); overflow:hidden; } .h-tile small { width:100%; text-align:center; background:var(--ups-color-surface-chip); } .h-tile b { font-family:var(--ups-font-display); font-size:var(--ups-size-dek); line-height:var(--ups-lh-label); }
+.h-tile.is-soon { border-color:var(--ups-color-accent-interactive); } .h-tile.is-soon small { background:var(--ups-color-accent-interactive); color:var(--ups-color-text-on-interactive); }
+#home-rail > :is(#home-news,#home-market):not(.is-collapsed) > .hsec-h { padding-top:var(--ups-space-3); border-top:var(--ups-border-width-emphasis) solid var(--ups-color-border-strong); }
+.is-league #home-center { padding-top:var(--ups-space-3); border-top:var(--ups-border-width-rule) solid var(--ups-color-text-primary); }
+.is-league #home-pulse:not(.is-collapsed) { padding:var(--ups-space-5) var(--ups-space-6); background:var(--ups-color-surface-chip); border-radius:var(--ups-radius-container); }
+.hwire-part + .hwire-part { margin-top:var(--ups-space-5); padding-top:var(--ups-space-4); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-control); } .hwire-part h3 { font-size:var(--ups-size-body); }
+.hwire { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(24ch,1fr)); gap:var(--ups-space-3) var(--ups-space-6); } .hwire li { display:flex; gap:var(--ups-space-3); font-size:var(--ups-size-small); } .hwire .num { min-width:3ch; font-family:var(--ups-font-display); font-size:var(--ups-size-dek); } .hwire small { display:block; } .hwire .is-none .num { color:var(--ups-color-text-secondary); }
+@media (width < 600px) { .is-league .halerts.sx-do > :is(.hlabel,:not(.hlabel)),.is-league.is-league #home-lead { padding-inline:var(--ups-space-5); } }

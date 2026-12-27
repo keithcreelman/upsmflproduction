@@ -48,10 +48,10 @@ checked('every page, three moments of the playoffs, every theme and width: opens
 });
 checked('my picks: a projection until the games decide it, one place after, and none before the playoff teams are set; the slot is never called official',async()=>{
  const real=await open('my-picks'),said=await real.page.locator('.dr-page').innerText();assert.match(said,/It isn’t official until MFL lists it/);assert.match(said,/Official order: not set/);assert.match(said,/Not set\s+Projected 1\.\d\d to 1\.\d\d, not official/);
- for(const h of ['Your 2027 picks','Your own 2027 picks, traded','Mock draft','Draft notifications','Other events'])assert.ok(await real.page.getByRole('heading',{name:h,exact:true}).count(),h);
+ for(const h of ['This team’s 2027 picks','This team’s own 2027 picks, traded','Mock draft','Draft notifications','Other events'])assert.ok(await real.page.getByRole('heading',{name:h,exact:true}).count(),h);
  for(const f of ['Draft date','Round 6 Order Reveal','Draft order','Draft room'])assert.ok((await real.page.locator('.dr-facts dt').allInnerTexts()).includes(f),f);
  // what is already won, what is still to come, and what the taxi squad would leave out are three different figures
- assert.match(said,/Contracts already won\s+None: the 2027 draft hasn’t happened/);assert.match(said,/Cost of picks still to make\s+\$13,000 to \$16,000/);assert.match(said,/not counted while on the taxi squad\s+\$1,000/);
+ assert.match(said,/Contracts already won\s+None: the 2027 draft hasn’t happened/);assert.match(said,/Cost of picks still to make\s+\$13,000 to \$16,000/);assert.match(said,/not counted while on the taxi squad\s+\$1,000/);assert.match(said,/Counts on the 2027 cap\s+\$12,000 to \$16,000 Projected/,'the Cap Plan’s own sum: the Round 6 pick may be on the taxi squad');
  assert.match(said,/Not tradeable\s+League rule: Round 6 picks can’t be traded/);assert.match(said,/Server check\s*Not verified/);assert.match(said,/MFL future picks, read Dec 24, 2026/);await real.close();
  const before=await open('my-picks',{state:'before',me:'0001'});assert.match(await before.page.locator('.dr-page').innerText(),/Not known yet/);assert.doesNotMatch(await before.page.locator('.dr-page').innerText(),/\b1\.\d\d to\b/);await before.close();
  const over=await open('all-picks',{state:'over'});const all=await over.page.locator('.dr-page').innerText();assert.match(all,/The playoffs are over\. The order isn’t official until MFL lists it\./);assert.deepEqual(all.replace(/An extra pick after.*/,'').match(/.*\d\.\d\d (?:to|or) \d\.\d\d.*/g),null);await over.close();
@@ -164,7 +164,7 @@ checked('who earned a pick shows under that season’s name, a gap in the trades
  await page.selectOption('#pt-owner','all');await page.selectOption('#pt-year','2017');while(await more.count())await more.click();assert.match(await page.locator('.dr-trades').innerText(),/There Can Be Only One or Gride/);await close();
 });
 checked('Front Office: 2028 picks are listed with their cost, and none can be traded yet',async()=>{
- const {page,close}=await open('my-picks');await page.evaluate(()=>{location.hash='#/front-office/draft-picks';});await page.getByText('Your 2028 picks').first().waitFor();const said=await page.locator('main').innerText();
+ const {page,close}=await open('my-picks');await page.evaluate(()=>{location.hash='#/front-office/draft-picks';});await page.getByText('This team’s 2028 picks').first().waitFor();const said=await page.locator('main').innerText();
  assert.match(said,/No 2028 pick can be traded until the 2027 season opens/);assert.match(said,/Round 1\s+\$5,000 to \$15,000\s+\$15,000 to \$45,000/);await close();
 });
 // ---------- the Draft Room, against the approved board ----------

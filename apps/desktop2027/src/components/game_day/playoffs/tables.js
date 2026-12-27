@@ -30,14 +30,14 @@ export function DraftTable(view,snapshot){
  const holderName=id=>view.current?nameOf(view,id):at==='draft'?view.nextTeams[id].name:nameOf(view,id),you=id=>id!=null&&id===(view.current||at!=='draft'?view.me:view.meNext);
  function draw(){
   const when=times.find(t=>t.id===at),rows=draftRows(view,when?.at??Infinity);
-  const holder={key:'holder',label:view.current?(at==='now'?'Held by':'Held then by'):'Held then by',render:r=>r.holder===null||r.holder===undefined?[Lab('Held by '),Unknown()]:[r.holder===r.team&&view.current&&!you(r.holder)?null:Lab('Held by '),h('span',{class:'po-holder'},you(r.holder)?You():h('span',null,r.holder===r.team&&view.current?'Own pick':holderName(r.holder)))]};
+  const holder={key:'holder',label:view.current?(at==='now'?'Held by':'Held then by'):'Held then by',render:r=>r.holder===null||r.holder===undefined?[Lab('Held by '),Unknown()]:[r.holder===r.team&&view.current&&!you(r.holder)?null:Lab('Held by '),h('span',{class:'po-holder'},you(r.holder)?You(view):h('span',null,r.holder===r.team&&view.current?'Own pick':holderName(r.holder)))]};
   const earned={key:'team',label:'Earned by',id0:true,render:r=>r.team?Team(view,r.team):Unknown()};
   out.replaceChildren(view.current?DataTable({caption:'Where each team’s '+year+' first can land, and who holds it',tableClass:'dt-text po-draft',rows,mineKey:r=>r.team===view.me||you(r.holder),columns:[earned,
     {key:'places',label:h('span',{class:'po-strip po-strip-h'},PLACES.map(n=>h('i',null,pickLabel(n)))),render:r=>Strip(r)},
     {key:'state',label:'Where it stands',render:Stands},holder]})
    :DataTable({caption:'The first round of the '+year+' rookie draft: who earned each pick, who held it, who used it and on whom',tableClass:'dt-text po-draft is-past',rows,mineKey:r=>isYou(view,r.team)||you(r.holder)||r.usedBy===view.meNext&&r.usedBy!=null,columns:[
     {key:'slot',label:'Pick',id0:true,render:r=>placesText(r.places)},{...earned,id0:false,render:r=>[Lab('Earned by '),earned.render(r)]},holder,
-    {key:'used',label:'Used by',render:r=>[Lab('Used by '),r.usedBy?h('span',null,view.nextTeams[r.usedBy].name,r.usedBy===view.meNext?Yours():null):Unknown()]},{key:'player',label:'Player selected',render:r=>Player(r,snapshot)}]}));
+    {key:'used',label:'Used by',render:r=>[Lab('Used by '),r.usedBy?h('span',null,view.nextTeams[r.usedBy].name,r.usedBy===view.meNext?Yours(view):null):Unknown()]},{key:'player',label:'Player selected',render:r=>Player(r,snapshot)}]}));
  }
  draw();
  const pick=times.length>1?h('label',{class:'po-when'},'Show who held each pick ',h('select',{class:'field','data-fk':'po:moment',on:{change:e=>{at=e.target.value;draw();}}},times.map(t=>h('option',{value:t.id},t.label)))):null;
@@ -50,7 +50,7 @@ export function DraftTable(view,snapshot){
 export function Payouts(view){
  const rows=payoutRows(view),base={id:'po-payouts',title:'Payouts'};
  if(!rows)return Section({...base,children:StatePanel({kind:'unavailable',title:'Payouts for '+view.season+' aren’t shown',body:'The league’s records don’t have a settled list for that season.'})});
- const status=r=>r.team?h('span',{class:'po-paid'},h('span',null,nameOf(view,r.team),isYou(view,r.team)?Yours():null),r.official==='provisional'?h('small',null,'Provisional'):null):r.tied?'Tied. The league has no rule for that yet':'Not decided',rule=view.payouts.weeklyHigh;
+ const status=r=>r.team?h('span',{class:'po-paid'},h('span',null,nameOf(view,r.team),isYou(view,r.team)?Yours(view):null),r.official==='provisional'?h('small',null,'Provisional'):null):r.tied?'Tied. The league has no rule for that yet':'Not decided',rule=view.payouts.weeklyHigh;
  const all=weeklyHighs(view),done=all.filter(x=>!x.open),won=x=>h('span',{class:'po-paid'},h('span',null,'Week '+x.week+': '+(x.teams?x.teams.map(id=>nameOf(view,id)).join(', ')+', '+f1(x.points)+(x.teams.length>1?' · '+money(x.each)+' each':''):'score not available')),x.official==='provisional'?h('small',null,'Provisional'):null);
  const highs=all.length?[{key:'Weekly high score, Weeks '+all[0].week+' to '+all.at(-1).week,amount:rule.amount,each:true,note:done.length?done.map(won):'Open to all 12 teams'}]:[];
  return Section({...base,children:[DataTable({caption:'What each prize pays and who has won it',tableClass:'dt-text po-pay',rows:[...rows,...highs],columns:[{key:'key',label:'For',id0:true},
@@ -78,7 +78,7 @@ export function IfToday(view){
  const t=view.today,rows=new Map(allPlayOrder(view.snapshot).map(r=>[r.franchiseId,r])),left=t.weeksLeft,record=r=>[r.allPlayWins,r.allPlayLosses,...(r.allPlayTies?[r.allPlayTies]:[])].join('–');
  const level=t.open.filter(o=>o.ids.length).map(o=>o.ids.map(id=>fname(id)).join(' and '));
  return Section({id:'po-seeds',title:'If the season ended today',side:left===1?'One week left':left>1?left+' weeks left':null,children:[h('div',{class:'po-duo'},KEYS.map(k=>h('div',null,h('h4',null,SIDES[k].name),DataTable({caption:SIDES[k].name+' if the season ended today',tableClass:'dt-text po-today',rows:t.seeds[k].map(id=>rows.get(id)),mineKey:r=>isYou(view,r.franchiseId),columns:[
-   {key:'seed',label:'Seed',render:r=>h('b',{class:'po-seed'},seedText({key:k,seeds:t.seeds[k]},r.franchiseId))},{key:'team',label:'Team',id0:true,render:r=>h('span',null,nameOf(view,r.franchiseId),isYou(view,r.franchiseId)?Yours():null)},
+   {key:'seed',label:'Seed',render:r=>h('b',{class:'po-seed'},seedText({key:k,seeds:t.seeds[k]},r.franchiseId))},{key:'team',label:'Team',id0:true,render:r=>h('span',null,nameOf(view,r.franchiseId),isYou(view,r.franchiseId)?Yours(view):null)},
    {key:'ap',label:'All-Play',num:true,render:record},{key:'stands',label:'Status',render:r=>standsToday(t,r.franchiseId)}]})))),
   level.length?Note('Level on every step the league’s rules give: '+level.join('; ')+'. Their order here isn’t decided.'):null]});
 }

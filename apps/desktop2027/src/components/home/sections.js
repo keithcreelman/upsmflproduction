@@ -2,7 +2,7 @@
 // collapsed, and one can be put first. A collapsed section says who collapsed it and opens where it is.
 import {h} from '../../lib/dom.js';
 import {openDialog} from '../dialog/dialog.js';
-export const SECTIONS=Object.freeze([['center','UPS Center'],['snapshot','My snapshot'],['news','My team news'],['market','Market'],['pulse','League pulse']]);
+export const SECTIONS=Object.freeze([['center','UPS Center'],['snapshot','My snapshot'],['news','My team news'],['market','Market'],['pulse','UPS Wire']]);
 /** right: a link beside the title. first: the owner put this section first. */
 export function Section({key,title,right=null,level='h2',collapsed=false,first=false,onOpen,children,head=null}){
  const id='home-'+key,name=id+'-h';

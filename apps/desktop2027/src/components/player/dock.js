@@ -1,5 +1,6 @@
 // Where Quick look lives: docked on the right of the page, which stays usable beside it. It takes the space the page's table isn't using, can be dragged
 // or resized with the arrow keys, and remembers its width in this browser. Below 1100 pixels there is no room for both, so the caller opens it as a window.
+import { joinGroups } from '../table/table.js';
 import { h, $, $$ } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
 import { dialogsOpen } from '../dialog/dialog.js';
@@ -25,7 +26,7 @@ export function openDock({ root, label, onDraw, onEscape, shown }) {
     hiding = ''; width = width || USUAL; write();
     const box = getComputedStyle(main.firstElementChild ?? main), sides = parseFloat(box.paddingLeft) + parseFloat(box.paddingRight), total = innerWidth - sides - 2;
     // each table's columns with their natural widths; the widest table decides
-    const tables = $$('table.dt', main).filter((t) => t.offsetParent && $('th[data-fit]', t)).map((t, i) => { t.dataset.fitTable = String(i); return { i, list: $$('thead th', t).map((th, at) => ({ key: th.dataset.column, label: (th.querySelector('.dt-two')?.firstChild ?? th).textContent.trim(), may: th.dataset.fit ? Number(th.dataset.fit) : 0, at, w: th.getBoundingClientRect().width })) }; });
+    const tables = $$('table.dt', main).filter((t) => t.offsetParent && $('th[data-fit]', t)).map((t, i) => { t.dataset.fitTable = String(i); return { i, list: $$('thead th[data-column]', t).map((th, at) => ({ key: th.dataset.column, label: (th.querySelector('.dt-two')?.firstChild ?? th).textContent.trim(), may: th.dataset.fit ? Number(th.dataset.fit) : 0, at, w: th.getBoundingClientRect().width })) }; });
     const sum = (l) => Math.ceil(l.reduce((a, c) => a + c.w, 0));
     const keep = (l, room) => { const left = l.slice(); while (sum(left) > room) { const c = left.filter((x) => x.may > 0).sort((a, b) => b.may - a.may || b.at - a.at)[0]; if (!c) break; left.splice(left.indexOf(c), 1); } return left; };
     const need = (part) => Math.max(PAGE_LEAST, ...tables.map((t) => sum(part(t.list)))), least = need((l) => l.filter((c) => !c.may)), saved = store.get('player.width', 0);
@@ -34,6 +35,7 @@ export function openDock({ root, label, onDraw, onEscape, shown }) {
     const gone = tables.map((t) => { const left = keep(t.list, total - width); return { t, gone: t.list.filter((c) => !left.includes(c)) }; });
     hiding = gone.flatMap(({ t, gone: g }) => g.map((c) => `#ups-main [data-fit-table="${t.i}"] [data-column="${CSS.escape(c.key)}"]{display:none}`)).join('');
     api.hidden = [...new Set(gone.flatMap((x) => x.gone.map((c) => c.label)).filter(Boolean))];
+    for (const { t, gone: g } of gone) { const table = $(`[data-fit-table="${t.i}"]`, main); if (table) joinGroups(table, new Set(g.map((c) => c.key))); }
     write(); grip.setAttribute('aria-valuenow', String(width)); api.onFit?.();
   }
   const mark = () => { const id = shown(); $$('tr.is-shown', main).forEach((r) => r.classList.remove('is-shown')); if (id) $$(`[data-player="${CSS.escape(id)}"]`, main).forEach((b) => b.closest('tbody tr')?.classList.add('is-shown')); };

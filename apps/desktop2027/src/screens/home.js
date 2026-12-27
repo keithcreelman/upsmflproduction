@@ -2,9 +2,10 @@ import { LEAGUE as LOCAL_STANDINGS } from '../data/league_now.js';
 import {MyPlayers,leadFacts} from '../components/home/home_more.js';
 import {homeFacts,MyPath} from '../components/home/home_league.js';
 import {HomeAlerts} from '../components/home/alert_list.js';
+import {ClosingOnHome} from '../components/home/closing.js';
 import {Strip,Matchups,TradeDeadline,Champion,SeasonOver,DraftDay,AuctionNow,OffseasonList, NoCalendar,BeforeWeekOne} from '../components/home/season_view.js';
-import {Snapshot,TeamNews,Market} from '../components/home/rail.js';
-import {PulseRows} from '../components/home/pulse.js';
+import {Snapshot,TeamNews,Market,bandFigures} from '../components/home/rail.js';
+import {PulseRows,Wire} from '../components/home/pulse.js';
 import {Section,openEditHome} from '../components/home/sections.js';
 import {FrontIssue,Masthead} from '../components/home/front_issue.js';
 import {savedAccount} from '../components/kit/saved.js';
@@ -33,7 +34,7 @@ import { Page, PageTitle } from './shared.js';
 import { latestIssue } from '../components/standings/center_verified.js';
 import { isFinal } from '../components/league/season_model.js';
 
-const TITLES = { center: 'UPS Center', snapshot: 'My snapshot', pulse: 'League pulse' };
+const TITLES = { center: 'UPS Center', snapshot: 'My snapshot', pulse: 'UPS Wire' };
 const link = (text, route) => h('a', { class: 'ulink', href: `#/${route}` }, text, ' ', icon('arrow-right'));
 
 function spotlight(ctx, fx) {
@@ -119,13 +120,13 @@ function leagueHome({ state, actions, franchise, viewer }, snapshot) {
   const editorial = leadRuleHolds(lead), issue = snapshot.center && latestIssue(snapshot.center);
   const edit = h('button', { type: 'button', class: 'btnlink hedit-open', 'data-fk': 'home-edit', on: { click: (e) => openEditHome({ opener: e.currentTarget, get: () => state.home, set: actions.setHome, reset: actions.resetHome, titles, kept: viewer?.me && savedAccount() ? 'Saved to your account and in this browser' : 'Kept in this browser' }) } }, 'Edit Home');
   const parts = {
-    alerts: HomeAlerts(snapshot, facts, id, { dismissed: state.dismissed, onDismiss: actions.dismiss, onRestore: actions.resetDismissed }),
+    alerts: HomeAlerts(snapshot, facts, id, { dismissed: state.dismissed, onDismiss: actions.dismiss, onRestore: actions.resetDismissed, closing: facts.mine ? () => ClosingOnHome(snapshot, id) : null }),
     spotlight: h('div', { id: 'home-lead', class: 'h-lead' }, seasonSpotlight(snapshot, facts, id, phase)),
     center: optional('center', TITLES.center, { head: issue ? Masthead(snapshot.center, { first: pinned === 'center' }) : null }, () => (issue ? FrontIssue(snapshot.center, { bare: true }) : h('p', null, 'No issue is available.'))),
     snapshot: optional('snapshot', titles.snapshot ?? TITLES.snapshot, {}, () => Snapshot(snapshot, facts, id, phase)),
     news: optional('news', titles.news ?? 'My team news', { right: link('Players', 'players') }, () => TeamNews(snapshot, facts, id)),
     market: optional('market', 'Market', { right: link('Market', 'market') }, () => Market(snapshot, facts, id, phase)),
-    pulse: optional('pulse', TITLES.pulse, { right: link('All moves', 'league/transactions') }, () => PulseRows(snapshot.transactions, { rows: facts.moves })),
+    pulse: optional('pulse', TITLES.pulse, {}, () => Wire(snapshot.center, PulseRows(snapshot.transactions, { rows: facts.moves }))),
   };
   // the rail holds the team's own sections; the one an owner puts first moves out of it, under the spotlight
   const inRail = ['snapshot', 'news', 'market'].filter((k) => k !== pinned), rail = h('aside', { id: 'home-rail', class: 'hrail', 'aria-label': facts.mine ? 'My team' : 'This team' }, inRail.map((k) => parts[k]));
@@ -133,7 +134,7 @@ function leagueHome({ state, actions, franchise, viewer }, snapshot) {
   const nodes = order.map((k) => (k === 'snapshot' && inRail.includes('snapshot') ? rail : parts[k])); if (at < 0) nodes.splice(order.length - (order.at(-1) === 'pulse' ? 1 : 0), 0, rail);
   // the starters' points come last: the boards don't draw them, the old Home had them (HM-22)
   if (playing) nodes.push(MyPlayers(snapshot, id, facts.week, { own: facts.mine }));
-  return h('div', { class: 'pg home-page is-league' }, h('h1', { id: 'ups-h1', tabindex: '-1', class: 'sr-only' }, 'Home'), Strip(snapshot, phase, { facts, id, after: edit }),
+  return h('div', { class: 'pg home-page is-league' }, h('h1', { id: 'ups-h1', tabindex: '-1', class: 'sr-only' }, 'Home'), Strip(snapshot, phase, { facts, id, after: edit, figures: bandFigures(snapshot, facts) }),
     h('div', { class: `hsections${pinned ? ' has-first' : ''}${editorial ? ' h-editorial-first' : ''}`, 'data-phase': phase.id }, nodes));
 }
 

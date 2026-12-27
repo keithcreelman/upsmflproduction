@@ -3,6 +3,7 @@
 // DataTable({ caption, region, columns, rows, sort?, onSort?, mineKey?, foot?, definitions? })
 //   columns: [{ key, label, sub? (a second, smaller line in the header), num?, id?, id0?, sortable?, render?(row) -> Node|string, sortValue?(row) }]
 //            fit: 1 or more lets Quick look hide the column when the page has no room for it, highest first. Without it the column always stays
+//            group: { key, label, short? } puts the column under a heading shared with its neighbors of the same key, with a line where one group ends and the next begins
 //            a missing value renders "Not available", never "0" and never an empty cell
 //            phone: on a phone a table with any of these becomes a list of rows instead of a squeezed table. 'lead' (a star, a tick), 'name', 'figure' (beside the
 //              name, with its heading), 'under' (two of them, on a second line). A column without it is left out there, unless the list is sorted by it. phoneLabel: a
@@ -15,9 +16,14 @@ import { announce, releaseAnnouncement } from '../../core/announcer.js';
 import { icon } from '../icons.js';
 import { STATE } from '../../format/index.js';
 
+/** A shared heading covers only the columns that are showing, and goes when none of its columns are. */
+export const joinGroups = (table, gone) => table.querySelectorAll('tr.grp > [data-of]').forEach((cell) => { const n = cell.dataset.of.split(' ').filter((k) => !gone.has(k)).length; cell.hidden = n === 0; if (n) cell.colSpan = n; });
 export function DataTable({ caption, region, columns, rows, sort, onSort, mineKey, rowClass, expand, foot, definitions, grouping, tableClass }) {
   const state = { sort: sort ? { ...sort } : null };
-  const cellClass = (c) => [c.num ? 'num' : '', c.id ? 'id' : '', c.id0 ? 'id id0' : ''].join(' ').trim();
+  // neighbors with the same group, in the order the columns stand
+  const runs = columns.some((c) => c.group) ? columns.reduce((all, c) => { const last = all.at(-1), key = c.group?.key ?? null; if (last && last.key === key) last.of.push(c.key); else all.push({ key, label: c.group?.label ?? null, short: c.group?.short ?? null, of: [c.key] }); return all; }, []) : null;
+  const starts = new Map((runs ?? []).filter((r) => r.key).flatMap((r) => r.of.map((k, i) => [k, `in-${r.key}${i ? '' : ' gstart'}`])));
+  const cellClass = (c) => [c.num ? 'num' : '', c.id ? 'id' : '', c.id0 ? 'id id0' : '', starts.get(c.key) ?? ''].join(' ').replace(/ +/g, ' ').trim();
   const sorted = () => {
     const list = rows.slice();
     if (!state.sort) return list;
@@ -45,7 +51,7 @@ export function DataTable({ caption, region, columns, rows, sort, onSort, mineKe
   function render() {
     clear(table);
     table.append(h('caption', { class: 'sr-only' }, caption));
-    table.append(h('thead', { role: role('rowgroup') }, h('tr', { role: role('row') }, columns.map((c) => {
+    table.append(h('thead', { role: role('rowgroup') }, runs ? h('tr', { class: 'grp', role: role('row') }, runs.map((r) => (r.label ? h('th', { scope: 'colgroup', colspan: r.of.length, class: `in-${r.key} gstart`, 'data-of': r.of.join(' ') }, r.short ? [h('span', { class: 'dt-long' }, r.label), h('span', { class: 'dt-short' }, r.short)] : r.label) : h('td', { colspan: r.of.length, 'data-of': r.of.join(' ') })))) : null, h('tr', { role: role('row') }, columns.map((c) => {
       const s = state.sort && state.sort.key === c.key ? state.sort : null;
       const th = h('th', { scope: 'col', role: role('columnheader'), class: cellClass(c), 'data-column':c.key, 'data-fit':c.fit || null, 'aria-sort': s ? (s.dir === 'desc' ? 'descending' : 'ascending') : null });
       if (c.sortable) {
@@ -75,8 +81,8 @@ export function DataTable({ caption, region, columns, rows, sort, onSort, mineKe
         const start=grouping.summaryFrom ? columns.findIndex(c=>c.key===grouping.summaryFrom) : -1;
         // Where columns can give way to fit, every cell stands on its own, so hiding a column hides it here too.
         const fits=start>0&&columns.some(c=>c.fit),span=start>0?(fits?1:start):columns.length;
-        const summaries=start>0 ? columns.slice(span).map((c,i)=>span+i<start?h('td',{'data-column':c.key}):h('td',{class:cellClass(c)+' dt-group-total','data-column':c.key},grouping.summary(c,members))) : [];
-        table.append(h('tbody', null, h('tr', {class:'dt-group'}, h('th', {scope:'rowgroup',colspan:span>1?span:null,class:fits?'is-free':null}, group, ' · ', members.length, ' ', grouping.note?.(group) ?? null, button), summaries),
+        const summaries=start>0 ? columns.slice(span).map((c,i)=>span+i<start?h('td',{'data-column':c.key,class:starts.get(c.key)??null}):h('td',{class:cellClass(c)+' dt-group-total','data-column':c.key},grouping.summary(c,members))) : [];
+        table.append(h('tbody', null, h('tr', {class:'dt-group', 'data-group': grouping.tone?.(group) ?? null}, h('th', {scope:'rowgroup',colspan:span>1?span:null,class:fits?'is-free':null}, group, ' · ', members.length, ' ', grouping.note?.(group) ?? null, button), summaries),
           expanded ? members.map(rowNode) : []));
       }
     } else table.append(h('tbody', { role: role('rowgroup') }, ordered.map(rowNode)));
