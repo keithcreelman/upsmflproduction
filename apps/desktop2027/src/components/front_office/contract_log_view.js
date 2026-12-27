@@ -1,4 +1,4 @@
-// Contract moves in Activity & History: extensions, tags, restructures, mid-year deals and auction contracts, as the league recorded them.
+// Contract moves in Activity & History: extensions, tags, restructures, MYMs and auction contracts, as the league recorded them.
 // The league's own answer is used when this copy can ask for it; otherwise the copy kept with this version, with the day it was read.
 import { h } from '../../lib/dom.js';
 import { CONTRACT_LOG } from '../../data/contract_log_2026.js';
@@ -28,7 +28,7 @@ export function contractWords(d, r, log, name) {
     nowDiffers(r, log.rows, now) ? small(`MFL shows ${years(now.salarySchedule.slice(0, now.remainingYears), season)} now. The two don’t match.`) : null];
 }
 export function logNote(d, log) {
-  const { season } = d.team; if (!log) return 'Extensions, tags, restructures and mid-year deals aren’t in this list: the league’s contract record isn’t available here. A player’s History shows what is known.';
+  const { season } = d.team; if (!log) return 'Extensions, tags, restructures and MYMs aren’t in this list: the league’s contract record isn’t available here. A player’s History shows what is known.';
   return `Contract moves are from the league’s record, read ${day(easternDay(log.readAt / 1000))}${log.live ? '' : '. Newer ones aren’t here yet: this page isn’t connected to that record'}. ${season === CONTRACT_SEASON ? `${d.teamOf('0008')}’s practice entries from before June 6 are left out. ` : ''}Contract moves before ${CONTRACT_SEASON} aren’t listed here.`;
 }
 export const CONTRACT_KINDS = KINDS;

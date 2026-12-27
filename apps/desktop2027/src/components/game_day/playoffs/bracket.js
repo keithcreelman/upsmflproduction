@@ -3,7 +3,7 @@ import {ownOr} from '../../kit/own.js';
 import {h,clear} from '../../../lib/dom.js';
 import {s} from '../../../lib/svg.js';
 import {openWindow} from '../window.js';
-import {sectionHref} from '../../kit/kit.js';
+import {matchupHref} from '../../standings/scores_verified.js';
 import {openPlayerProfile} from '../../player/profile.js';
 import {playerIndex,playerName} from '../../../data/player_index.js';
 import {lineupsOf} from '../../league/season_model.js';
@@ -90,7 +90,7 @@ function openGame(view,side,g,opener){
   if(known)for(const x of g.slots){const holder=currentHolder(view.snapshot,x.id),open=view.sides&&!g.winner&&!g.tied?ifResult(side,g,x.id):null,who=holder===null?NOT_SAVED.toLowerCase():isYou(view,holder)?ownOr(view.me,'you','this team'):nameOf(view,holder);
    facts.push([nameOf(view,x.id)+'’s '+year+' first',[!view.sides?placesText(places.get(x.id).places):open?'Win: '+placesText(open.win)+'. Lose: '+placesText(open.lose)+'.':'Lands at '+placesText(places.get(x.id).places)+'.',h('small',null,holder===x.id?'Own pick':'Held by '+who)]]);}
  }else if(terminal(g))for(const x of g.slots){const r=draftRows(view).find(r=>r.team===x.id);if(r)facts.push([nameOf(view,x.id)+'’s '+view.draft.year+' first',['Landed at '+placesText(r.places)+'.',h('small',null,'Used by '+(view.nextTeams?.[r.usedBy]?.name??NOT_SAVED.toLowerCase()))]]);}
- const goTo=mine=>()=>{location.hash=sectionHref('game-day',mine?'My Matchups':'Scoreboard')+'/week-'+g.week;},mine=inGame(g,view.me);
+ const goTo=mine=>()=>{location.hash=matchupHref({week:g.week,franchiseA:g.slots[0].id,franchiseB:g.slots[1].id},view.me);},mine=inGame(g,view.me);
  const shown=openWindow({title:gameName(g)+', Week '+g.week,returnFocus:opener,body:h('div',{class:'po-dialog'},h('div',{class:'po-game po-g-'+g.status+(past?' po-is-'+g.official:'')},g.slots.map(x=>Row(view,side,g,x))),h('p',{class:'po-where'},SIDES[g.side].name,' · ',Status(view,g)),
    view.current&&past?Note(standingLine(view,g.week)):g.status==='noScores'?Note('This page doesn’t have the scores for this game. Nothing is shown in their place.'):null,h('dl',{class:'gd-detail'},facts.map(([a,b])=>Fact(a,b))),scorers(view,g),view.current&&known?h('section',{class:'po-compare'},h('h3',null,'How the teams compare'),HeadToHead(view.snapshot,...(mine&&g.slots[1].id===view.me?[g.slots[1].id,g.slots[0].id]:g.slots.map(x=>x.id)))):null),
   actions:view.sides&&view.current&&known?[{label:mine?'Open the matchup':'Open the scoreboard',variant:'pri',reason:'go',onClick:goTo(mine)}]:[]});

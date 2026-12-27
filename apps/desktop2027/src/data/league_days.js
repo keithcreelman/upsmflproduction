@@ -30,7 +30,7 @@ export const YEAR_ORDER=Object.freeze(['tagDeadline','rookieDraft','expiredRooki
  *  so it could be any day now and "nothing soon" can't be said; until then it can't be next. */
 /** The Thursday a season's week starts on. */
 const thursday=(season,week)=>{const one=weekOneDay(season);return new Date(Date.parse(one)+((11-new Date(one+'T00:00:00Z').getUTCDay())%7+7*(week-1))*DAY_MS).toISOString().slice(0,10);};
-/** Has this date passed by league rule, set or not? Rosters and contracts are settled before Week 1; preseason mid-year deals close as Week 3 starts and preseason
+/** Has this date passed by league rule, set or not? Rosters and contracts are settled before Week 1; preseason MYMs close as Week 3 starts and preseason
  *  extensions as Week 5 starts (league_context_v1.md, "MYM + extension deadline timing"). */
 const passed=(s,key,today)=>today>s+'-12-31'||(key==='mymDeadline'?thursday(s,3)<today:key==='extensionDeadline'?thursday(s,5)<today:key!=='tradeDeadline'&&weekOneDay(s)<=today);
 export function unsetDates(calendar,today){

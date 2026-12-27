@@ -20,7 +20,7 @@ export function decisionGuide(snapshot,team,chosen={}){
  };
  add('opens','choice','The '+next+' offseason opens',EACH_KIND);
  add('rollForward','auto','MFL opens the '+next+' season','The rules put it between March 1 and March 15.');
- add('tag','choice','Tag choice (optional)'+(ahead?'. Offense: '+side('offense')+'. Defense and kickers: '+side('defense'):''),!ahead?'One for offense and one for defense, kickers and punters.':(tags.length?tags.length+' players can be tagged. ':'Nobody can be tagged. ')+'A tagged player can’t be extended or given a mid-year deal, and goes to the next auction.',{on:'tagDeadline',time:'23:59',waits:turned('tag','tags'),note:shown,go:'tags'});
+ add('tag','choice','Tag choice (optional)'+(ahead?'. Offense: '+side('offense')+'. Defense and kickers: '+side('defense'):''),!ahead?'One for offense and one for defense, kickers and punters.':(tags.length?tags.length+' players can be tagged. ':'Nobody can be tagged. ')+'A tagged player can’t be extended or given an MYM, and goes to the next auction.',{on:'tagDeadline',time:'23:59',waits:turned('tag','tags'),note:shown,go:'tags'});
  add('rookieExtension','choice','Rookie-contract extensions (optional)',leaving.length?'Open until then for '+some(names(leaving))+'.':'No rookie contract is running out.',{on:'tagDeadline',time:'23:59',note:shown,go:'extend'});
  add('rookieDraft','choice','Rookie Draft',picks+' Each pick’s salary is set by its slot.',{go:'draft'});
  add('expiredRookieAuction','auto','Rookies who weren’t extended or tagged go to the Expired Rookie Auction',leaving.length?'On this roster that would be '+some(names(leaving))+'.':'Nobody on this roster is affected.',{waits:'The tag and rookie extension deadline'});

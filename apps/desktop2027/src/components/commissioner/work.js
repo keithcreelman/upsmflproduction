@@ -17,7 +17,7 @@ import {NominationDays} from './nominations.js';
 import {Unconfirmed,TradeExceptions,Rulings,Reviews} from './more.js';
 import {Form,From,H,mark,nothing,teamOptions,lastStep,typedIn} from './parts.js';
 const button=(label,name,fn,fk)=>h('button',{type:'button',class:'ubtn','aria-label':name,'data-fk':fk,on:{click:fn}},label);
-const MOVES={extension:'Extension',restructure:'Restructure',tag:'Franchise tag',mym:'Mid-year deal',myac:'Multi-year deal'};
+const MOVES={extension:'Extension',restructure:'Restructure',tag:'Franchise tag',mym:'MYM',myac:'Multi-year deal'};
 const signed=v=>v===null?'Not available':(v<0?'−':'')+moneyExact(Math.abs(v));
 const terms=t=>t===null?'Not recorded':[t.salary===null?null:moneyExact(t.salary),t.years===null?null:plural(t.years,'year')+' left',t.status||null].filter(Boolean).join(', ')||'Not recorded';
 const wholeDollars=v=>/^\d{1,3}(,?\d{3})*$/.test(v)?Number(v.replace(/,/g,'')):null;

@@ -80,11 +80,11 @@ export const sideOf=tagSide;
 /** A planned auction buy that can be counted: whole thousands, one to three years. */
 export const goodBuy=b=>Number.isInteger(b.amt)&&b.amt>=1000&&b.amt%1000===0&&[1,2,3].includes(b.years??1);
 const DEFENDERS=['DL','LB','DB'];
-export const DID=Object.freeze({cut:'being cut',ext:'being extended',tag:'being tagged',mym:'getting a mid-year deal',opt:'using the rookie option',rs:'being restructured',out:'being traded away',get:'coming in a trade',up:'moving up from taxi'});
+export const DID=Object.freeze({cut:'being cut',ext:'being extended',tag:'being tagged',mym:'getting an MYM',opt:'using the rookie option',rs:'being restructured',out:'being traded away',get:'coming in a trade',up:'moving up from taxi'});
 /** What a player may already have had done, earlier in the same plan, for each move still to be allowed. */
 export const AFTER=Object.freeze({cut:['get','up'],ext:['get','up'],tag:['get','up'],mym:['up'],opt:['get','up','rs'],rs:['get','up','ext','mym','opt'],up:['get'],out:['ext','tag','mym','rs','opt','up','get'],get:[]});
 const PLACE={ROSTER:'the active roster',INJURED_RESERVE:'injured reserve',TAXI_SQUAD:'the taxi squad'};
-const LIMIT_WORDS={cap:'The cap limit',floor:'The cap floor',loaded:'The loaded contract limit',three:'The three-year contract limit',mym:'The mid-year deal limit',restructures:'The restructure limit',tags:'The tag limit on each side',min:'The player minimum',max:'The player maximum',taxi:'The taxi limit',taxiIdp:'The taxi defender minimum',qb:'The quarterback limit'};
+const LIMIT_WORDS={cap:'The cap limit',floor:'The cap floor',loaded:'The loaded contract limit',three:'The three-year contract limit',mym:'The MYM limit',restructures:'The restructure limit',tags:'The tag limit on each side',min:'The player minimum',max:'The player maximum',taxi:'The taxi limit',taxiIdp:'The taxi defender minimum',qb:'The quarterback limit'};
 
 // ---------- one contract inside a plan ----------
 // {id, pos, y: salary by season, ld: loaded (1, 0, null can't be told), rk: rookie contract, pickup: rookie contract that didn't come from the Rookie Draft,
@@ -228,9 +228,9 @@ export function make(D){
  }
  function midYear({p,x,r,m},state,c){
   const w=windowOf(p,'mym',c.now);
-  if(!x.mym&&!w.last)return no('Only a player picked up in the last 14 days can get a mid-year deal.');
+  if(!x.mym&&!w.last)return no('Only a player picked up in the last 14 days can get an MYM.');
   if(!w.open)return no(`The mid-year window closed ${w.last?when(w.last[1]):'already'}.`,'closed');
-  if(![2,3].includes(m.years))return no('A mid-year deal is two or three years.');
+  if(![2,3].includes(m.years))return no('An MYM is two or three years.');
   for(let i=1;i<m.years;i++)r.y[i]=r.y[0];
   r.nl=m.years;r.rk=0;r.did.push('mym');c.mym++;
   return {ok:true,by:w.open[1]};
@@ -515,8 +515,8 @@ export function make(D){
  // stop: a rule is broken. warn: may be, or has time to be fixed. asks: the rules don't settle it. info: a figure to know, with nothing wrong.
  function checkCounts(x,out){
   for(const [side,n] of Object.entries(x.tags))if(n>LIM.tags)out.stop.push(`This plan uses ${n} ${side} tags. A team gets one.`);
-  if(lo(x.mym)>LIM.mym)out.stop.push(`That is ${lo(x.mym)} mid-year deals this season. A team gets ${LIM.mym}.`);
-  else if(!known(x.mym)&&lo(x.mym))out.warn.push(`How many mid-year deals this team has already used isn’t known here. A team gets ${LIM.mym} a season.`);
+  if(lo(x.mym)>LIM.mym)out.stop.push(`That is ${lo(x.mym)} MYMs this season. A team gets ${LIM.mym}.`);
+  else if(!known(x.mym)&&lo(x.mym))out.warn.push(`How many MYMs this team has already used isn’t known here. A team gets ${LIM.mym} a season.`);
   if(lo(x.rs)>LIM.restructures)out.stop.push(`This plan has ${lo(x.rs)} restructures. A team gets ${LIM.restructures} a season.`);
   else if(!known(x.rs)&&lo(x.rs))out.warn.push(`How many ${NEXT} restructures this team has already used isn’t known here. A team gets ${LIM.restructures} a season.`);
  }

@@ -16,7 +16,7 @@ import {roomBasis} from '../../data/cap_room.js';
 import {money} from './parts.js';
 import {openingNote} from '../../data/cap_team.js';
 export const typeWords=status=>{const t=contractType(status);return [t.label,...t.modifiers.map(m=>m.toLowerCase())].join(' · ');};
-const KINDS={cut:'the cut',ext:'the extension',tag:'the tag',mym:'the mid-year deal',opt:'the rookie option',rs:'the restructure',up:'the move up from taxi'};
+const KINDS={cut:'the cut',ext:'the extension',tag:'the tag',mym:'the MYM',opt:'the rookie option',rs:'the restructure',up:'the move up from taxi'};
 /**
  * Puts a move worked out here into the plan that is open, where the move it replaces was. A player has one of each kind, and only a restructure can go
  * with another move. put(move) -> what happened, in words: what it replaced, whether it counts, and any other move that stopped counting.

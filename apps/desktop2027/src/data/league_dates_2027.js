@@ -10,7 +10,7 @@ export const SAVED_DATES=Object.freeze({ok:true,season:'2027',events:[
 /** [the league calendar's name, this site's key, words, a time the calendar's own words give] */
 const NAMES=[['ups_tag_deadline','tagDeadline','Tags and rookie extensions close',null],['ups_rookie_draft','rookieDraft','Rookie Draft',null],['ups_expired_rookie_auction_start','expiredRookieAuction','Expired Rookie Auction nominations open',/\d{1,2}:\d\d [AP]M ET/],
  ['ups_last_day_for_cuts',null,'Last day for cuts before the Free Agent Auction',/\d{1,2}:\d\d [AP]M ET/],['ups_fa_auction_start','freeAgentAuction','Free Agent Auction opens',null],['ups_faa_nom_deadline',null,'Last day to nominate in the Free Agent Auction',null],
- ['ups_contract_deadline','contractDeadline','Contract deadline',null],['preseason_mymdeadline','mymDeadline','Preseason mid-year deals close',null],['preseason_extensiondeadline','extensionDeadline','Preseason extensions close',null],[null,'tradeDeadline','Trade deadline',null]];
+ ['ups_contract_deadline','contractDeadline','Contract deadline',null],['preseason_mymdeadline','mymDeadline','Preseason MYMs close',null],['preseason_extensiondeadline','extensionDeadline','Preseason extensions close',null],[null,'tradeDeadline','Trade deadline',null]];
 const DAY=/^\d{4}-\d\d-\d\d$/;
 /**
  * One row for every date the commissioner keeps. body: the league calendar's answer for that season. rows: this site's calendar.

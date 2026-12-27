@@ -68,7 +68,7 @@ test('tag: one season at the tag price, one a side, kickers with the defense',()
  refused(plan([['a',deal([5000],{cs:'Tag'})]],[{k:'tag',id:'a'}]),/Free Agent Auction comes next/);refused(plan([['a',deal([5000,5000])]],[{k:'tag',id:'a'}]),/runs through 2027/);refused(plan([tagged('a','WR',9000)],[{k:'tag',id:'a'}],{now:at('2027-05-21T00:00:01-04:00')}),/Tags closed May 20, 2027/,'closed');
  assert.equal(last(plan([tagged('a','WR',9000)],[{k:'tag',id:'a'}],{now:at('2027-05-20T23:59:00-04:00')})).ok,true,'the last day counts to its end');
 });
-test('mid-year deal: the same salary for two or three years, only while the window is open',()=>{
+test('MYM: the same salary for two or three years, only while the window is open',()=>{
  const r=plan([PICKUP],[mym('new')]);assert.deepEqual(r.room,[200000,CAP-5000,CAP-5000,CAP]);assert.deepEqual([r.mym,last(r).by,r.lim.map(l=>l.three)],[1,CLOSES,[1,0,0]]);assert.equal(plan([PICKUP],[mym('new',2)]).lim[0].three,0);
  refused(plan([PICKUP],[mym('new',4)]),/two or three/);refused(plan([PICKUP],[mym('f1')]),/picked up in the last 14 days/);
  assert.equal(last(plan([PICKUP],[mym('new')],{now:CLOSES-1})).ok,true);refused(plan([PICKUP],[mym('new')],{now:CLOSES}),/mid-year window closed Sun, Dec 20, 9:00 AM ET/,'closed');
@@ -114,7 +114,7 @@ test('trade: picks move with their cost, round 6 can’t, and a pick you don’t
 // ---- two moves on one player ----
 test('conflicts: the later move is left out, says why, and changes nothing',()=>{
  const tag=['a',deal([5000],{tg:{p:9000,al:0}})],both=(me,...m)=>plan(me,m);
- for(const [r,why] of [[both([PICKUP],mym('new',2),ext('new')),/Already getting a mid-year deal/],[both([PICKUP],ext('new'),cut('new')),/can’t price a cut after being extended/],[both([PICKUP],ext('new'),ext('new')),/extended twice/],[both([tag],{k:'tag',id:'a'},{k:'tag',id:'a'}),/Already being tagged/],
+ for(const [r,why] of [[both([PICKUP],mym('new',2),ext('new')),/Already getting an MYM/],[both([PICKUP],ext('new'),cut('new')),/can’t price a cut after being extended/],[both([PICKUP],ext('new'),ext('new')),/extended twice/],[both([tag],{k:'tag',id:'a'},{k:'tag',id:'a'}),/Already being tagged/],
   [both([['a',deal([9000,9000])]],cut('a'),cut('a')),/Already being cut/],[both([['r',deal([9000,9000],{...ROOKIE,op:14000,e1:20000})]],{k:'opt',id:'r'},ext('r')),/both start in 2028/],[both(DEAL,swap({out:['a'],in:['b']}),cut('a')),/Already being traded away/],[both(DEAL,cut('a'),swap({out:['a'],in:['b']})),/already being cut/],
   [both([...DEAL,['c',deal([5000,5000])]],swap({out:['a'],in:['b']}),swap({out:['c'],in:['b']})),/already coming in another trade/]]){refused(r,why,'conflict');assert.deepEqual(last(r).room,r.items[0].room);assert.equal(r.blocked.length,1);}
 });
@@ -138,10 +138,10 @@ test('three-year contracts: a rookie contract from the NFL rookie season is exem
  for(const cs of ['Rookie-WW','Rookie-FAA','Rookie-MYM']){assert.deepEqual(plan([...threes(6),['r',deal([1000,1000,1000],{cs})]],[]).lim[0].three,6,cs);const r=plan([...threes(6),rook(cs)],[mym('r')]);assert.equal(r.lim[0].three,6,cs);assert.equal(says([...r.stop,...r.asks],/three-year/),0,cs);}
  assert.equal(plan([['r',deal([1000,1000,1000],ROOKIE)]],[]).lim[0].three,0);assert.equal(says(plan([...threes(6),rook('Rookie-WW')],[ext('r',2)]).stop,/7 three-year/),1);
 });
-test('loaded contracts, restructures and mid-year deals: at most five, three and four',()=>{
+test('loaded contracts, restructures and MYMs: at most five, three and four',()=>{
  const v=n=>Array.from({length:n},(_,i)=>['v'+i,deal([4000,4000,4000])]),re=n=>v(n).map(e=>rs(e[0],5000,3000));
  assert.equal(says(plan([...loaded(4),...v(1)],re(1)).stop,/loaded/),0);assert.equal(says(plan([...loaded(5),...v(1)],re(1)).stop,/6 loaded contracts in 2027/),1);assert.equal(says(plan(v(3),re(3)).stop,/restructures/),0);assert.equal(says(plan(v(4),re(4)).stop,/4 restructures/),1);
- const p=n=>Array.from({length:n},(_,i)=>['p'+i,PICKUP[1],PICKUP[2]]),go=n=>says(plan(p(n),p(n).map(e=>mym(e[0],2)),{D:{used:{mym:{[MINE]:3},rsNext:{[MINE]:0}}}}).stop,/mid-year deals/);assert.deepEqual([go(1),go(2)],[0,1]);
+ const p=n=>Array.from({length:n},(_,i)=>['p'+i,PICKUP[1],PICKUP[2]]),go=n=>says(plan(p(n),p(n).map(e=>mym(e[0],2)),{D:{used:{mym:{[MINE]:3},rsNext:{[MINE]:0}}}}).stop,/MYMs/);assert.deepEqual([go(1),go(2)],[0,1]);
  const trade=plan([...loaded(5),['a',deal([5000,5000])],['b',deal([5000,4000],{ld:1}),{fid:OTHER}]],[swap({out:['a'],in:['b']})]);assert.equal(says(trade.stop,/loaded/),0,'a trade has 24 hours');assert.equal(says(trade.warn,/24 hours/),1);
  assert.equal(says(plan([...loaded(5),['u',deal([4000,4000],{ld:null})]],[cut('f1')]).warn,/can’t be read as loaded/),1);
 });
@@ -229,7 +229,7 @@ test('inputs: contracts, prices, windows, picks and dates as the planner reads t
  const r=make(D).evaluate({moves:[mym('2'),{k:'opt',id:'4'}]});assert.equal(r.blocked.length,0);assert.equal(r.mym,3);assert.equal(r.room[1],CAP-20000-10000-5000-3000);
 });
 test('inputs: what the data can’t say stays unknown and is listed in a plain sentence',()=>{
- const D=plannerInputs(league(),{franchiseId:MINE,now:NOW,charges:null,answers:null}),said=D.missing.join(' ');assert.equal(D.booked[MINE],null);assert.equal(D.used.mym[MINE],undefined);assert.match(said,/Penalties already charged to 2027 aren’t known/);assert.match(said,/mid-year deals this team has used this season isn’t known/);assert.match(said,/dates not set yet: the Free Agent Auction and the contract deadline/);
+ const D=plannerInputs(league(),{franchiseId:MINE,now:NOW,charges:null,answers:null}),said=D.missing.join(' ');assert.equal(D.booked[MINE],null);assert.equal(D.used.mym[MINE],undefined);assert.match(said,/Penalties already charged to 2027 aren’t known/);assert.match(said,/MYMs this team has used this season isn’t known/);assert.match(said,/dates not set yet: the Free Agent Auction and the contract deadline/);
  assert.equal(hi(make(D).evaluate({moves:[]}).room[1]),CAP-30000);assert.equal(lo(make(D).evaluate({moves:[]}).room[1]),null);
  const partly=plannerInputs(league(),{franchiseId:MINE,now:NOW,charges:{...told.charges,teams:[{id:MINE,total:3000,complete:false,waiting:1}]}});assert.deepEqual(partly.booked[MINE],[3000,null]);assert.match(partly.missing.join(' '),/Not every penalty headed to 2027 has been priced/);assert.equal(plannerInputs(league(),{franchiseId:MINE,now:NOW,charges:{...told.charges,season:2026}}).booked[MINE],null,'another season’s charges');assert.equal(plannerInputs(league(),{franchiseId:MINE,now:NOW,charges:{...told.charges,teams:[{id:MINE,total:null,complete:true}]}}).booked[MINE],null,'a total nobody could work out is not nothing');
  const s=league();delete s.transactions;delete s.draft;delete s.calendar;s.contracts.rows.shift();const bare=plannerInputs(s,{franchiseId:MINE,now:NOW,...told}),words=bare.missing.join(' ');assert.equal(bare.picks,null);assert.equal(bare.x[1],undefined);

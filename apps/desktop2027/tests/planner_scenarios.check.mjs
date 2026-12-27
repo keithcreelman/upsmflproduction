@@ -19,7 +19,7 @@ function saved(fn){
  try{onPage(said=>{
   const at=(people=PEOPLE(),o={})=>{const s=league(people,o);return openDesk(s,officeTeam(s,MINE));},d=at();let id;
   d.book.edit(b=>{b.list=[{id:'mine',n:'My plan',moves:structuredClone(MOVES)}];b.cur='mine';b.saved=[];b.checks=[];});
-  const e=at();id=e.book.keep('Kept',{snap:e.E.capture(e.book.plan,{now:e.now}),txt:[['Player 1','Cut after the season'],['Player 2','Mid-year deal, two years at $5,000']],pk:['Round 6: $0 to $1,000'],at:e.now});
+  const e=at();id=e.book.keep('Kept',{snap:e.E.capture(e.book.plan,{now:e.now}),txt:[['Player 1','Cut after the season'],['Player 2','MYM, two years at $5,000']],pk:['Round 6: $0 to $1,000'],at:e.now});
   const open=(x,which=id)=>{x.view.scenario=which;x.view.check=null;return Saved(x);},list=x=>{x.view.scenario=null;return Saved(x);};
   fn({d:e,said,at,id,open,list,plans:()=>e.book.plans.length,press:(parts,words)=>{const b=buttons(parts,words);assert.equal(b.length,1,`${b.length} buttons say ${words}`);b[0].heard.click({currentTarget:b[0]});}});
   e.view.scenario=null;
@@ -39,7 +39,7 @@ test('scenario: rosters, contracts, prices, charges, room, limits and dates that
  has(at(change(p=>{p[0].left=[K(20),K(26),K(20)];})),/The cost of a cut after the season was/);
  has(at(PEOPLE(),{dates:{tagDeadline:'2027-05-27',contractDeadline:'2027-09-08'}}),/The tag deadline was May 20, 2027\. Now May 27, 2027/,/The contract deadline was September 5, 2027|The contract deadline was Sep 5, 2027\. Now Sep 8, 2027/);
  const moved=change(p=>{p[1].got={...CLAIMED,on:'2026-12-04T09:00:00-05:00'};});has(at(moved),/Player 2’s mid-year window closed .*Dec 23.* when you saved\. Now .*Dec 18/);
- leagueSays({charges:K(9),used:4});const x=has(at(),/Penalties already charged to 2027 were \$3,000\. Now \$9,000/,/5 mid-year deals this season/,/As a plan today: breaks a rule/);
+ leagueSays({charges:K(9),used:4});const x=has(at(),/Penalties already charged to 2027 were \$3,000\. Now \$9,000/,/5 MYMs this season/,/As a plan today: breaks a rule/);
  press(open(x),START);assert.match(said(),/\d+ things changed since it was saved\. The plan now: breaks a rule\./);
 }));
 test('scenario: when the league changes after the comparison was drawn, nothing is copied',()=>saved(({d,open,plans,said,press})=>{
@@ -70,7 +70,7 @@ test('scenario: its numbers, prices and assumptions stay as saved, whatever the 
  const p=PEOPLE();p[0].left=[K(20),K(30),K(30)];p[1].left=[K(6)];p.push({id:'9',pos:'QB',type:'Vet-FAA',left:[K(40),K(40)]});leagueSays({charges:K(60),used:4});const x=at(p,{now:NOW});
  assert.equal(then(x),first);press(open(x),/^Check against today$/);assert.match(said(),/changes found\. The saved scenario is as it was/);assert.equal(then(x),first);press(open(x),START);assert.equal(then(x),first);assert.deepEqual(d.book.saved[0],kept);
  // the words kept with it gone, its moves still read at the prices it was saved with
- hurt(d,s=>{delete s.txt;});assert.match(then(x),/Mid-year deal, two years at \$5,000/);assert.doesNotMatch(then(x),/\$6,000/);
+ hurt(d,s=>{delete s.txt;});assert.match(then(x),/MYM, two years at \$5,000/);assert.doesNotMatch(then(x),/\$6,000/);
 }));
 test('scenario: an earlier check has its own date, isn’t today’s, and has no way into a plan',()=>saved(({d,at,open,press})=>{
  press(open(d),/^Check against today$/);const x=at(PEOPLE().slice(1)),page=(open(x),x.view.check=d.book.checksOf(d.book.saved[0].id)[0].id,Saved(x)),text=read(page);

@@ -45,7 +45,7 @@ function crowded(seed){
  return {people,filler,plan:{moves:list,pk,buys},o:{filler,picks},used,charges,theme};
 }
 /**
- * The limits, counted by hand: 27 to 30 players, ten on taxi and one of them a defender, five loaded, six with three years left, four mid-year deals, three restructures, one tag a side,
+ * The limits, counted by hand: 27 to 30 players, ten on taxi and one of them a defender, five loaded, six with three years left, four MYMs, three restructures, one tag a side,
  * and $300,000. counted: the moves that count. A cut's own price is the planner's; everything else comes from the contracts. -> the limits it breaks, in words.
  */
 function broken({people,filler,plan,used,charges},items){
@@ -66,7 +66,7 @@ function broken({people,filler,plan,used,charges},items){
  const all=[...at.values()],on=all.filter(c=>c.y.length>1),count=(l,test)=>l.filter(test).length,say=(bad,words)=>{if(bad)out.push(words);};
  say(count(all,c=>!c.came&&c.was)>5||count(on,c=>c.loaded)>5,'loaded contracts');
  say(count(all,c=>!c.came&&!c.rookie&&(c.left??c.now.length)===3)>6||count(on,c=>!c.rookie&&c.y.length===4)>6,'three-year contracts');
- say(tags.offense>1||tags.defense>1,'tags');say(mym>4,'mid-year deals');say(over&&spent>CAP,'cap in 2026');say(rs>3,'restructures');say(step||active<27||active>30,'active roster now');
+ say(tags.offense>1||tags.defense>1,'tags');say(mym>4,'MYMs');say(over&&spent>CAP,'cap in 2026');say(rs>3,'restructures');say(step||active<27||active>30,'active roster now');
  const down=Object.entries(plan.pk).filter(([,v])=>v.taxi===true).length,up=Object.values(plan.pk).length-down;
  say(count(on,c=>c.taxi)+down>10,'taxi squad');say(plan.moves.length&&!count(all,c=>c.taxi&&c.guard),'no taxi defender');say(count(on,c=>!c.taxi)+up+plan.buys.length>30,'players for 2027');
  say(count([...at],([id,c])=>c.y.length>1&&!c.taxi&&posOf(id)==='QB')>5,'quarterbacks');
@@ -112,7 +112,7 @@ test('surfaces: a plan over any limit is never shown as fine, on every made-up t
   for(const [name,text] of Object.entries(surfaces(d,team)))if(!BAD.test(text))(missed[name]??=[]).push(`${where}. It says: ${text.slice(0,300)}`);
  });
  assert.deepEqual(first(missed),{},'shown with no word of what is wrong');
- if(!ONLY){assert.ok(fine.broken>60&&fine.clean>5,JSON.stringify(fine));for(const w of ['loaded contracts','three-year contracts','tags','mid-year deals','restructures','active roster now','taxi squad','no taxi defender','players for 2027','cap in 2026','cap in 2027','cap in 2028'])assert.ok(hit[w]>=2,`${w}: only ${hit[w]??0} made-up plans break it. ${JSON.stringify(hit)}`);}
+ if(!ONLY){assert.ok(fine.broken>60&&fine.clean>5,JSON.stringify(fine));for(const w of ['loaded contracts','three-year contracts','tags','MYMs','restructures','active roster now','taxi squad','no taxi defender','players for 2027','cap in 2026','cap in 2027','cap in 2028'])assert.ok(hit[w]>=2,`${w}: only ${hit[w]??0} made-up plans break it. ${JSON.stringify(hit)}`);}
 });
 test('surfaces: a plan with something nobody knows reads as not known, never as fine',()=>{
  const missed={};

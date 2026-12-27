@@ -2,9 +2,9 @@
 // page uses. Bids and offers are the signed-in owner's alone; looking at another team, the rail shows only what the whole league can see.
 import {h} from '../../lib/dom.js';
 import {icon} from '../icons.js';
-import {isAmount,moneyExact,moneyCompact,record,plural,snapshotDateLabel,dateLabel,dateTimeLabel,position} from '../../format/index.js';
+import {isAmount,moneyExact,moneyAbout,moneyCompact,record,plural,snapshotDateLabel,dateLabel,dateTimeLabel,position} from '../../format/index.js';
 import {session,liveRead,connected} from '../kit/act.js';
-import {nextRoomText} from '../../data/cap_room.js';
+import {nextRoomText,nextRoomAbout} from '../../data/cap_room.js';
 import {rosterLimit,ofLimit,needsDrop} from '../../data/roster_limit.js';
 import {officeTeam} from '../../data/cap_team.js';
 import {bidGroups,bidCount} from '../market/bids.js';
@@ -32,7 +32,7 @@ export function capText(c){
 export function bandFigures(snapshot,facts){
  const r=facts.row,c=facts.cap,n=facts.capNext,known=x=>x&&isAmount(x.room)&&!x.missing.length;
  return [r?['Record',record(r.wins,r.losses,r.ties),facts.path?'seed '+facts.path.seed:null]:null,
-  known(c)?['Cap room '+snapshot.season,moneyExact(Math.abs(c.room))+(c.room<0?' over':''),'confirmed']:null,known(n)?['Cap room '+(snapshot.season+1),nextRoomText(n),'projected, before rookies']:null].filter(Boolean);
+  known(c)?['Cap room '+snapshot.season,moneyAbout(Math.abs(c.room))+(c.room<0?' over':''),'confirmed']:null,known(n)?['Cap room '+(snapshot.season+1),nextRoomAbout(n),'projected, before rookies']:null].filter(Boolean);
 }
 /** Next season's tags for this team, from the one place that counts them; null when it can't say. */
 export function tagsAhead(snapshot,id){try{const t=officeTeam(snapshot,id);return t?.rows?.length&&t.off.ahead?tagStatus(t):null;}catch{return null;}}
@@ -47,11 +47,15 @@ export function draftCapital(snapshot,id,year){
 const rosterText=(n,l)=>l.applies===false?n+' · no limit until the Free Agent Auction':ofLimit(n,l);
 export function Snapshot(snapshot,facts,id,phase){
  const r=facts.row,off=!PLAYING.includes(phase.id),taxi=snapshot.rosters?snapshot.rosters.rows.filter(p=>p.franchiseId===id&&p.rosterStatus==='TAXI_SQUAD').length:null,tags=facts.expiring===null?null:tagsAhead(snapshot,id),year=snapshot.season+1;
- return [h('div',{class:'hteam'},FranchiseCell({franchise:franchiseById(id)})),kv([['Record',r?record(r.wins,r.losses,r.ties)+(facts.path?' · '+(facts.path.side.key==='championship'?'':facts.path.side.name+' ')+'seed '+facts.path.seed:snapshot.throughWeek>0&&!off?' through Week '+snapshot.throughWeek:''):NONE],
-   ['Cap '+snapshot.season,capText(facts.cap)],['Cap '+year,capText(facts.capNext)],
-   ['Contracts',facts.expiring===null?NONE:facts.expiring+' end after '+snapshot.season],tags?[year+' tags',h('span',null,link(eligibleWords(tags),'front-office/contract-actions/tags'),h('span',{class:'muted cap gd-block'},allowedWords(tags)))]:null,
+ const room=(c,say)=>!c||!isAmount(c.room)||c.missing.length?h('b',{class:'is-none'},NONE):h('b',null,say(c)),now=c=>moneyAbout(Math.abs(c.room))+(c.room<0?' over':'');
+ const fig=(label,value,note)=>h('li',null,h('span',null,label),value,h('small',null,note));
+ return [h('div',{class:'hteam'},FranchiseCell({franchise:franchiseById(id)})),
+  h('ul',{class:'hfigs'},fig(snapshot.season+' cap room',room(facts.cap,now),'confirmed'),fig(year+' cap room',room(facts.capNext,nextRoomAbout),'projected, before rookies'),
+   fig('Contracts ending',facts.expiring===null?h('b',{class:'is-none'},NONE):h('b',null,facts.expiring),'after '+snapshot.season),tags?fig('Can be tagged',h('b',null,tags.total),link('See tags','front-office/contract-actions/tags')):null),
+  kv([['Record',r?record(r.wins,r.losses,r.ties)+(facts.path?' · '+(facts.path.side.key==='championship'?'':facts.path.side.name+' ')+'seed '+facts.path.seed:snapshot.throughWeek>0&&!off?' through Week '+snapshot.throughWeek:''):NONE],
    ['Active roster',facts.active===null?NONE:rosterText(facts.active,rosterLimit(snapshot))],['Taxi squad',taxi===null?NONE:plural(taxi,'player')],
    off?[year+' picks',draftCapital(snapshot,id,year)??NONE]:null]),
+  h('details',{class:'h-more','data-more':'exact'},h('summary',null,'Exact cap figures'),h('div',{class:'h-more-b'},kv([['Cap '+snapshot.season,capText(facts.cap)],['Cap '+year,capText(facts.capNext)],tags?[year+' tags',eligibleWords(tags)+'. '+allowedWords(tags)]:null]))),
   h('p',null,link('Open Front Office','front-office')),
   h('section',{class:'hsub','aria-labelledby':'home-dates-h'},h('div',{class:'hsec-h'},h('h3',{id:'home-dates-h'},'Coming up'),link('Calendar','calendar')),ComingUp(snapshot.calendar))];
 }

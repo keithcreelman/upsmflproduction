@@ -6,7 +6,7 @@
 // What can't be known here stays null, never $0, and D.missing says so in a sentence an owner can read.
 //
 //   charges   what is already on next season's cap: the league's answer {season, teams:[{id, total, complete, waiting}]}, or one team's {total, complete}.
-//   answers   {midYear:{limit:{used}}}: how many mid-year deals the team has used.
+//   answers   {midYear:{limit:{used}}}: how many MYMs the team has used.
 //   Left out, both come from what the league has already told the signed-in owner. That is only ever the owner's own team.
 import {officeTeam,extensionPrice,RULES} from './cap_team.js';
 import {contractStartWeeks,cutCost,SEASON_WEEKS,weekOf} from './cap_cut.js';
@@ -56,7 +56,7 @@ function contractRecord(row,startWeeks){
 }
 /**
  * The windows a player has, open or already closed: [kind, closes, opens in words while it hasn't opened yet].
- * A pickup gives 14 days for a mid-year deal, then 14 more for an extension. A trade gives 28 days for an extension.
+ * A pickup gives 14 days for an MYM, then 14 more for an extension. A trade gives 28 days for an extension.
  */
 function windowsOf(row,now){
  const c=row.contract,out=[],joined=row.joined;
@@ -95,7 +95,7 @@ function missingFor(D,team,snapshot){
  if(D.most===null)out.push('Today’s active roster limit, 35 before the contract deadline and 30 after it, can’t be confirmed, so this season is held to 30.');
  if(booked===null)out.push('Penalties already charged to '+NEXT+' aren’t known, so '+NEXT+' room is the most it could be.');
  else if(Array.isArray(booked))out.push('Not every penalty headed to '+NEXT+' has been priced, so '+NEXT+' room could be lower.');
- if(D.used.mym[D.fid]===undefined)out.push('How many mid-year deals this team has used this season isn’t known.');
+ if(D.used.mym[D.fid]===undefined)out.push('How many MYMs this team has used this season isn’t known.');
  if(D.used.rsNext[D.fid]===undefined)out.push('How many '+NEXT+' restructures this team has used isn’t known.');
  if(!D.picks)out.push('Who holds each '+NEXT+' pick isn’t known, so the cost of rookies has no upper limit here.');
  if(!snapshot.transactions)out.push('This season’s moves aren’t available, so mid-year and extension windows aren’t known.');

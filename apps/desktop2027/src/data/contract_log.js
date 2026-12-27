@@ -1,6 +1,6 @@
-// The league's record of contract moves this season: extensions, restructures, tags, mid-year deals and the years put on auction contracts. One shape for the
+// The league's record of contract moves this season: extensions, restructures, tags, MYMs and the years put on auction contracts. One shape for the
 // copy kept with this build (contract_log_2026.js) and for a live answer, read from the league's own contract log rows. Pure.
-export const KINDS=Object.freeze({extension:'Extension',restructure:'Restructure',tag:'Tag',mym:'Mid-year deal',myac:'Auction contract'});
+export const KINDS=Object.freeze({extension:'Extension',restructure:'Restructure',tag:'Tag',mym:'MYM',myac:'Auction contract'});
 export const CONTRACT_SEASON=2026;   // the first season whose log was checked; earlier ones aren't shown
 // Every entry for this team before this moment was a test of the new system, not a contract. Nothing in it reached a real contract.
 const TESTS={season:2026,franchiseId:'0008',before:Date.parse('2026-06-06T00:00:00Z')/1000};

@@ -85,7 +85,7 @@ test('the lowest cost is never given as advice: Howden and White show what a tag
     const main = page.locator('#ups-main'), row = (n) => main.locator('.fo-dec', { hasText: n }); assert.doesNotMatch(await main.innerText(), /Cheapest|Recommended|Best way/i);
     assert.match(await main.innerText(), /The lowest 2027 cost isn’t a recommendation[\s\S]*A team has two tags at most: one offense tag, for 12 players who could use it; one defense tag, for 6 players/);
     // a $3,000 tag for one season and the one defense tag, against two seasons at $4,000: both are on the row
-    assert.match(await row('Jordan Howden').innerText(), /Lowest 2027 cost: tag, estimate \$3,000\. One year, and the one defense tag\. Longer: mid-year deal, two years at \$4,000/);
+    assert.match(await row('Jordan Howden').innerText(), /Lowest 2027 cost: tag, estimate \$3,000\. One year, and the one defense tag\. Longer: MYM, two years at \$4,000/);
     assert.match(await row('Devin White').innerText(), /Lowest 2027 cost: .*\$4,000[\s\S]*Longer: /);
     // Keep with more than one way opens them and changes nothing
     const before = await page.locator('.fo-yr').nth(1).innerText(); await row('Jordan Howden').locator('[data-fk$="-keep"]').click(); await main.locator('[id^="fo-ways-"] li').first().waitFor(); assert.equal(await page.locator('.fo-yr').nth(1).innerText(), before); assert.equal(await main.locator('.fo-dec.is-keep').count(), 0);

@@ -22,7 +22,7 @@ const body=new Piece('body');   // the page keeps one message box for the whole 
 /** Runs fn with the page in place, then puts everything back. fn gets said(): the last thing the page told the owner. */
 export function onPage(fn,{width=1600}={}){
  const nothing=()=>{},make=tag=>new Piece(tag);
- const put={document:{createElement:make,createElementNS:(_,tag)=>make(tag),createTextNode:t=>t,querySelector:()=>null,querySelectorAll:()=>[],addEventListener:nothing,adoptedStyleSheets:[],body},Node:Piece,setTimeout:()=>0,location:{hash:''},window:{addEventListener:nothing},innerWidth:width,
+ const put={document:{createElement:make,createElementNS:(_,tag)=>make(tag),createTextNode:t=>t,querySelector:()=>null,querySelectorAll:()=>[],addEventListener:nothing,adoptedStyleSheets:[],body,documentElement:new Piece('html')},Node:Piece,setTimeout:()=>0,location:{hash:''},window:{addEventListener:nothing,matchMedia:()=>({matches:false,addEventListener:nothing})},innerWidth:width,
   CSSStyleSheet:class{replaceSync(){}},MutationObserver:class{observe(){}disconnect(){}},addEventListener:nothing,removeEventListener:nothing,scrollTo:nothing};
  const was=Object.keys(put).map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]);
  for(const [k,value] of Object.entries(put))Object.defineProperty(globalThis,k,{value,configurable:true,writable:true});
@@ -33,7 +33,7 @@ export function drawn(parts){const box=new Piece('div');box.append(...[parts].fl
 export const read=parts=>drawn(parts).textContent.replace(/\s+/g,' ');
 export const buttons=(parts,words)=>drawn(parts).all(p=>p.tagName==='BUTTON'&&words.test(p.textContent));
 
-/** What the league has said about this team: charges on 2027 (null when it hasn't said), whether that is all of them, and mid-year deals used. */
+/** What the league has said about this team: charges on 2027 (null when it hasn't said), whether that is all of them, and MYMs used. */
 export function leagueSays({charges=0,complete=true,used=0}={}){
  // the same object each time, as the page's own reads give it
  const next=charges===null?null:{franchiseId:MINE,season:2027,total:charges,complete,waiting:complete?0:1},mid=used===null?null:{franchiseId:MINE,limit:{used,max:4,left:4-used}};

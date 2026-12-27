@@ -72,7 +72,7 @@ test('in the season with no open week in the copy, the checks couldn’t run; it
 test('"doesn’t apply" comes only from a recent calendar that reaches today; then the offseason can be clear',()=>{
  const s=league('2027-03-10T15:00:00Z');s.postseason={currentWeek:17,finalThrough:17,completed:[],upcoming:[]};
  at('2027-03-10T17:00:00Z',()=>{const v=leagueAlerts(s,ME);assert.deepEqual([state(v,'lineup'),state(v,'roster')],['off','off']);assert.deepEqual(v.failed,[]);
-  const [home,panel]=said(s);assert.match(home,/✓ No alerts · every check that applies now ran/);assert.doesNotMatch(home+panel,/every check ran/i);assert.match(panel,/Doesn’t apply now/);assert.match(panel,/Date not set/);});
+  const [home,panel]=said(s);assert.match(home,/^Alerts ?No actions required\./);assert.match(home,/Every check that applies now ran/);assert.doesNotMatch(home+panel,/every check ran/i);assert.match(panel,/Doesn’t apply now/);assert.match(panel,/Date not set/);});
 });
 test('M1: a deadline with no date is named, is never "Clear", and stops the check once it could be any day',()=>{
  const find=(day,rows=[...Y2026,...Y2027])=>unsetDates({snapshotDate:day,rows},day).map(u=>[u.key,u.due]);
@@ -114,13 +114,21 @@ test('M3: the items: when each was found, offers waiting, and nothing twice',()=
   const later=league('2026-12-22T19:00:00Z',{starters:16});assert.equal(alertItems(later,homeFacts(later,ME),ME).required[0].found,ms(DEC22),'found when it was first read');
   for(const text of said(s)){assert.match(text,/Found .*Dec 22.*12:00 PM ET/);assert.match(text,/1 offer waiting for your answer/);assert.equal(text.match(/2 empty lineup spots/g).length,1);}
   const key=v.updates[0].key;assert.deepEqual(alertItems(s,homeFacts(s,ME),ME,{dismissed:new Set([key])}).updates,[]);},{offers});
- at(DEC22,()=>{const s=league(DEC22),[home,panel]=said(s);assert.doesNotMatch(home+panel,/No alerts/);assert.match(home,/trade offers couldn’t be read/);assert.match(home,/✓ No actions required/);},{offersState:'error'});
+ at(DEC22,()=>{const s=league(DEC22),[home,panel]=said(s);assert.doesNotMatch(home+panel,/No alerts/);assert.match(home,/trade offers couldn’t be read/);assert.match(home,/^Alerts ?No actions required\./);},{offersState:'error'});
  assert.deepEqual(offersOn(null).state,'reading');assert.equal(offersOn({state:'error',data:null}).state,'failed');
 });
 test('M3: Home and the panel say the same thing, and only to the team’s own owner',()=>{
- at(DEC22,()=>{const s=league(DEC22),[home,panel]=said(s);assert.match(home,/✓ No alerts · every check ran/);assert.match(panel,/✓ No alerts/);assert.match(panel,/Contract deadlines.*Date not set/);
+ at(DEC22,()=>{const s=league(DEC22),[home,panel]=said(s);assert.match(home,/^Alerts ?No actions required\. ?What was checked/,'nothing to do is one short line');assert.match(panel,/✓ No alerts/);assert.match(panel,/Contract deadlines.*Date not set/);
   const other=onPage(()=>read([HomeAlerts(s,homeFacts(s,OTHER),OTHER,{})]));assert.doesNotMatch(other,/Action required|No alerts|✓/);assert.match(other,/private to its owner/);});
  const out=onPage(()=>read([HomeAlerts(league(DEC22),homeFacts(league(DEC22),ME),ME,{})]));assert.doesNotMatch(out,/Action required|✓/);
+});
+test('Dec 27: Home alerts are by exception: only the problem and its link, choices apart from it, the rest folded',()=>{
+ const parts=(s,opts={})=>onPage(()=>{const n=HomeAlerts(s,homeFacts(s,ME),ME,opts),kids=n.children.flat(Infinity).filter(Boolean);return {kids,shown:kids.filter(k=>k.tagName!=='DETAILS').map(k=>read([k])).join(' '),folded:kids.filter(k=>k.tagName==='DETAILS').map(k=>read([k]))};});
+ at(DEC22,()=>{
+  const fine=parts(league(DEC22));assert.match(fine.shown,/No actions required\./);assert.doesNotMatch(fine.shown,/spots filled|active players|72 hours|Checked/,'what was looked at is not on show');assert.match(fine.folded.at(-1),/All 18 spots filled/);
+  const short=parts(league(DEC22,{starters:16}));assert.match(short.shown,/Action required.*2 empty lineup spots/);assert.doesNotMatch(short.shown,/No actions required/);
+  const gap=parts(league(DEC22,{over:{liveLineups:{week:16,rows:[]}}}));assert.match(gap.shown,/Couldn’t check/);assert.doesNotMatch(gap.shown,/No actions required/,'a check that didn’t run is never "nothing to do"');
+ });
 });
 test('a lineup nobody has set is said to be unset, a short one says how many, and one that couldn’t be read is neither',()=>{
  const none=league(DEC22,{starters:0}),v=leagueAlerts(none,ME);assert.equal(v.required[0].title,'No lineup set yet for Week 16');assert.equal(state(v,'lineup'),'ran');assert.equal(lineupGap(none,16,ME),'No lineup set yet');assert.equal(homeFacts(none,ME).notSet,true);

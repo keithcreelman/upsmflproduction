@@ -25,13 +25,13 @@ const BEGAN = {
 const MISSING = { r: 'Confirmed by the commissioner. The date isn’t on file.', f: 'From MFL’s own contract record. The date isn’t on file.', m: 'MFL’s figures show it. The request isn’t on file.', u: 'MFL’s own record doesn’t match this request, so it may not have taken effect.' };
 const pay = (list, from) => list.map((v, i) => `${moneyExact(v)} in ${from + i}`).join(', '), many = (n) => `${n} ${n === 1 ? 'year' : 'years'}`;
 /** What the owner asked for, when MFL's record doesn't show it was done: never told as something that happened. */
-const ASKED = { length: 'Contract length requested', mym: 'Mid-year deal requested', restructure: 'Restructure requested', extension: 'Extension requested' };
+const ASKED = { length: 'Contract length requested', mym: 'MYM requested', restructure: 'Restructure requested', extension: 'Extension requested' };
 /** [what happened, the salaries it set]. The first set of terms is the original; everything after it is a change. */
 function changeWords(c) {
   const set = c.salaries.length ? pay(c.salaries, c.season) : null;
   if (c.basis === 'u') return [ASKED[c.kind], set ?? (c.years ? many(c.years) : null)];
   if (c.kind === 'length') return ['Original terms', set ?? (c.years ? many(c.years) : 'Length set')];
-  if (c.kind === 'mym') return ['Mid-year deal', c.years ? `${many(c.years)} in all, at the same salary` : 'Years added at the same salary'];
+  if (c.kind === 'mym') return ['MYM', c.years ? `${many(c.years)} in all, at the same salary` : 'Years added at the same salary'];
   if (c.kind === 'restructure') return ['Restructured', set ?? 'The new salaries aren’t on file'];
   return [c.restructured ? 'Extended and restructured' : 'Extended', [c.years ? `${many(c.years)} added` : null, set].filter(Boolean).join(': ') || null];
 }

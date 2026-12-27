@@ -23,7 +23,7 @@ export function auctionWin(row,window){
  const win={row,how,price:c.currentSalary,traded:row.joined?.kind==='trade',taxi:row.status==='taxi'},say=(state,why)=>({...win,state,why});
  if(/WW$/.test(c.contractStatus)){
   const claim=row.pickup&&['freeAgent','blindBid'].includes(row.pickup.kind)?easternDay(row.pickup.at):null;
-  if(claim&&window.closes&&claim>window.closes)return null;   // claimed during the season: that is a mid-year deal, not this
+  if(claim&&window.closes&&claim>window.closes)return null;   // claimed during the season: that is an MYM, not this
   if(!claim)return say('unknown','When he was claimed isn’t known, so whether this window is his can’t be told.');
  }
  return window.open===null?say('unknown',window.words):window.open?say('open',window.words):say('closed',window.words);

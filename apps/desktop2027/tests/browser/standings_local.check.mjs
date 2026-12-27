@@ -65,7 +65,7 @@ test('Home and Front Office with league data: facts, filters, the shared profile
       await page.addInitScript(()=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify('0001')));
       await page.goto(base+'/#/home');
       await page.waitForFunction(()=>window.__upsReady===true);
-      assert.match(await page.locator('#home-snapshot').innerText(),/Cap 2026\s+\$12,000 counted · \$288,000 room/);
+      assert.match(await page.locator('#home-snapshot').innerText(),/2026 cap room\s+\$288,000\s+confirmed/);await page.getByText('Exact cap figures').click();assert.match(await page.locator('#home-snapshot').innerText(),/Cap 2026\s+\$12,000 counted · \$288,000 room/);
       assert.ok(await page.getByText('Semifinals and 5th-place games · Week 16 begins · Thu, Dec 24, 2026',{exact:false}).first().isVisible());
       for(const name of ['UPS Center','Week 14 · Week 15 Playoff Preview'])assert.ok(await page.locator('#home-center').getByRole('heading',{name,exact:true}).isVisible(),name);   // the masthead and the headline are two headings now (board f08)
       assert.equal(await page.locator('#sim-scn').count(),0);

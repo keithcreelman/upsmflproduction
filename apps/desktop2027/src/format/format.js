@@ -101,6 +101,10 @@ export function moneyExact(v) {
   return v < 0 ? MINUS + s : s;
 }
 
+/** An amount for a summary, to the nearest thousand: "about $162,000". An amount that is already whole thousands is said as it is, and one that would round to nothing
+ *  is never rounded. For reading only: tables, penalties, limits and every calculation keep the exact figure (ruled Dec 27, 2026). */
+export const moneyAbout=v=>{const near=Math.round(Math.abs(v)/1000)*1000;return near===Math.abs(v)||near===0?moneyExact(v):'about '+moneyExact(near);};
+
 /** Compact money for SUMMARIES ONLY: "$38K", "$2M". Never decimals, never "$0K":
     under $1,000 (and zero) shows exact dollars; values that round to 1,000K switch to M. */
 export function moneyCompact(v) {

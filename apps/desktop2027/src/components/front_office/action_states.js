@@ -16,7 +16,7 @@ import { moveKey } from '../../data/plans.js';
 import { KIND, NameLink, H, Choice, Tag, button, select, small, table, usd, at, leftWords, opensAt, LIM, howMany } from './desk.js';
 
 const STATES = { open: ['Open', 'Open now'], soon: ['Opens soon', 'Opening soon'], closed: ['Closed', 'Closed in the last four weeks'], off: ['Off-season', 'Off-season'], next: ['Next season', 'Next season'] };
-const KINDS = [['', 'Every kind'], ['extend', 'Extensions'], ['mym', 'Mid-year deals'], ['tag', 'Tags'], ['rs', 'Restructures'], ['opt', 'Rookie options']], FOUR_WEEKS = 28 * 864e5, SOME = 12, NO_DATE = 9e15;
+const KINDS = [['', 'Every kind'], ['extend', 'Extensions'], ['mym', 'MYMs'], ['tag', 'Tags'], ['rs', 'Restructures'], ['opt', 'Rookie options']], FOUR_WEEKS = 28 * 864e5, SOME = 12, NO_DATE = 9e15;
 const dayEnd = (d) => (d ? Date.parse(`${d}T23:59:59-04:00`) : null);   // these dates all fall in daylight time
 
 /** The one allowance every tag choice below draws on: how many could use a tag, and how few there are. */
@@ -70,7 +70,7 @@ const ABOUT = { open: 'Each one is a choice, not a duty. When its day passes, th
 const unfolded = new Set();   // the groups opened, for this visit
 function Used(d) {
   const { season } = d.team, rows = SIM_FRANCHISES.map((f) => { const l = d.of(f.id).lim[0]; return { class: f.id === d.me ? 'is-mine' : null, cells: [f.name, howMany(d.D.used.mym?.[f.id] ?? null), [String(l.loaded), l.unknown ? small(` +${l.unknown} not known`) : null], String(l.three)] }; });
-  return [table('Limits used by every team', [['Team', 'l'], `Mid-year deals, of ${LIM.mym}`, `Loaded now, of ${LIM.loaded}`, `Three years left, of ${LIM.three}`], rows, { stack: true }), h('p', { class: 'muted' }, `A contract counts toward the ${LIM.three} only while it has three years left. Rookie contracts never count. Another team’s mid-year deals, and every team’s ${season} restructures, need a league record this page can’t read yet.`)];
+  return [table('Limits used by every team', [['Team', 'l'], `MYMs, of ${LIM.mym}`, `Loaded now, of ${LIM.loaded}`, `Three years left, of ${LIM.three}`], rows, { stack: true }), h('p', { class: 'muted' }, `A contract counts toward the ${LIM.three} only while it has three years left. Rookie contracts never count. Another team’s MYMs, and every team’s ${season} restructures, need a league record this page can’t read yet.`)];
 }
 /** open(view, id): opens one of the other views of this section for a player. */
 export function AllActions(d, { open }) {

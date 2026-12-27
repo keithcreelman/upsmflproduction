@@ -14,7 +14,7 @@ const rookie=(id,left,o={})=>vet(id,left,{type:'Rookie-Draft',paid:Array(3-left.
 const many=(n,make)=>Array.from({length:n},(_,i)=>make(String(100+i)));
 /** Came in a trade on November 20, so it can be extended through December 18. */
 const TRADED={got:{kind:'trade',on:'2026-11-20T12:00:00-05:00'}};
-/** Won on waivers December 9, so a mid-year deal is open through December 23. */
+/** Won on waivers December 9, so an MYM is open through December 23. */
 const CLAIMED={type:'Vet-WW',got:{kind:'blindBid',on:'2026-12-09T09:00:00-05:00'}};
 const cut=(id,when)=>({k:'cut',id,at:when??'end'}),ext=(id,years,first)=>({k:'ext',id,years,...(first?{first}:{})}),tag=id=>({k:'tag',id}),mym=(id,years)=>({k:'mym',id,years}),opt=id=>({k:'opt',id}),up=id=>({k:'up',id}),rs=(id,...to)=>({k:'rs',id,to:k(...to)});
 const swap=(out,get,o={})=>({k:'trade',tid:'t1',fid:'0002',out,in:get,po:[],pi:[],cs:0,cg:0,...o});
@@ -81,11 +81,11 @@ export const CASES=[
  {id:'RS-05',where:'§1.C5',quote:'Per-team annual limit: 3 restructures per season per team.',math:'three is the limit, so three is fine',team:many(3,id=>vet(id,[10,10,10])),moves:many(3,id=>rs(id,8,12)),want:{ok:[true,true,true],room:[276000,264000,300000],stop:[]}},
  {id:'RS-06',where:'§1.C5',quote:'Per-team annual limit: 3 restructures per season per team.',math:'four is one over',team:many(4,id=>vet(id,[10,10,10])),moves:many(4,id=>rs(id,8,12)),want:{stop:[/4 restructures/]}},
 
- // mid-year deals
+ // MYMs
  {id:'MYM-01',where:'§1.C3',quote:'Convert an existing 1-year contract into a multi-year deal at the SAME salary (no raise).',math:'7,000 in 2027 and nothing after',team:[vet('1',[7],CLAIMED)],moves:[mym('1',2)],want:{ok:[true],room:[293000,300000,300000],stop:[]}},
  {id:'MYM-02',where:'§1.C3',quote:'owner’s choice — 2 or 3 years.',math:'7,000 in 2027 and in 2028; three years left now, so it is a three-year contract',team:[vet('1',[7],CLAIMED)],moves:[mym('1',3)],want:{ok:[true],room:[293000,293000,300000],lim:{three:[1,0,0],loaded:[0,0,0]}}},
  {id:'MYM-03',where:'§2.G6',quote:'MYM events per team per season ≤ 4.',math:'three used and this one makes four',team:[vet('1',[7],CLAIMED)],moves:[mym('1',2)],o:{used:3},want:{ok:[true],stop:[]}},
- {id:'MYM-04',where:'§2.G6',quote:'MYM events per team per season ≤ 4.',math:'four used and this one makes five',team:[vet('1',[7],CLAIMED)],moves:[mym('1',2)],o:{used:4},want:{stop:[/5 mid-year deals/]}},
+ {id:'MYM-04',where:'§2.G6',quote:'MYM events per team per season ≤ 4.',math:'four used and this one makes five',team:[vet('1',[7],CLAIMED)],moves:[mym('1',2)],o:{used:4},want:{stop:[/5 MYMs/]}},
  {id:'MYM-05',where:'§1.C3',quote:'14-day MYM window from acquisition.',math:'December 9 plus 15 days is December 24: too late',team:[vet('1',[7],CLAIMED)],moves:[mym('1',2)],o:{now:day('2026-12-24T09:00:00-05:00')},want:{ok:[false],why:/mid-year/i,room:[300000,300000,300000]}},
  {id:'MYM-06',where:'§2.G15',quote:'MYM 14-day clock from acquisition does not reset on trade.',math:'claimed November 25 and traded December 10: the 14 days ran out December 9',team:[vet('1',[7],{type:'Vet-WW',got:[{kind:'blindBid',on:'2026-11-25T09:00:00-05:00'},{kind:'trade',on:'2026-12-10T09:00:00-05:00'}]})],moves:[mym('1',2)],want:{ok:[false],why:/mid-year/i}},
 
@@ -138,12 +138,12 @@ export const CASES=[
  {id:'LOAD-04',where:'§1.C4',quote:'Flat distribution (Y1 = Y2) stays plain EXT2 with no suffix.',math:'five loaded and an even extension: still five',team:[...many(5,id=>vet(id,[8,12],{type:'Vet-FAA-BL',average:10000})),vet('1',[5],{...TRADED,paid:[5]})],moves:[ext('1',2)],want:{ok:[true],lim:{loaded:[5,5,0]},stop:[]}},
 
  // three-year contracts
- {id:'THREE-01',where:'§2.G5',quote:'3-year contracts on roster ≤ 6 (excluding rookie 3-year deals).',math:'five and a three-year mid-year deal: six is allowed',team:[...many(5,id=>vet(id,[3,3,3])),vet('1',[7],CLAIMED)],moves:[mym('1',3)],want:{ok:[true],lim:{three:[6,0,0]},stop:[]}},
+ {id:'THREE-01',where:'§2.G5',quote:'3-year contracts on roster ≤ 6 (excluding rookie 3-year deals).',math:'five and a three-year MYM: six is allowed',team:[...many(5,id=>vet(id,[3,3,3])),vet('1',[7],CLAIMED)],moves:[mym('1',3)],want:{ok:[true],lim:{three:[6,0,0]},stop:[]}},
  {id:'THREE-02',where:'§2.G5',quote:'3-year contracts on roster ≤ 6 (excluding rookie 3-year deals).',math:'six and one more: seven',team:[...many(6,id=>vet(id,[3,3,3])),vet('1',[7],CLAIMED)],moves:[mym('1',3)],want:{stop:[/7 three-year contracts in 2026/]}},
  {id:'THREE-03',from:'ruling',where:'Ruling, December 23, 2026',quote:'A two-year extension of a non-rookie in the last season counts at once.',math:'this season plus two added years is three years left today: six and this one is seven',team:[...many(6,id=>vet(id,[3,3,3])),vet('1',[5],{...TRADED,paid:[5]})],moves:[ext('1',2)],want:{stop:[/7 three-year contracts in 2026/]}},
  {id:'THREE-04',from:'ruling',where:'Ruling, December 23, 2026',quote:'A contract counts toward the six only while it has three years left, season by season.',math:'six signed this year have two years left in 2027, so none counts then',team:many(6,id=>vet(id,[3,3,3])),moves:[],want:{lim:{three:[6,0,0]},stop:[]}},
  {id:'THREE-05',from:'ruling',where:'Ruling, December 23, 2026',quote:'A rookie contract issued in the NFL rookie season never counts, however the player was acquired.',math:'six veterans, a drafted rookie and a rookie won at auction: still six',team:[...many(6,id=>vet(id,[3,3,3])),rookie('1',[5,5,5]),vet('2',[4,4,4],{type:'Rookie-FAA'})],moves:[],want:{lim:{three:[6,0,0]},stop:[]}},
- {id:'THREE-06',from:'ruling',where:'Ruling, December 23, 2026',quote:'A rookie contract issued in the NFL rookie season never counts, however the player was acquired.',math:'six veterans and a rookie claimed on waivers, given a three-year mid-year deal: still six',team:[...many(6,id=>vet(id,[3,3,3])),vet('1',[7],{...CLAIMED,type:'Rookie-WW'})],moves:[mym('1',3)],want:{ok:[true],lim:{three:[6,0,0]},stop:[]}},
+ {id:'THREE-06',from:'ruling',where:'Ruling, December 23, 2026',quote:'A rookie contract issued in the NFL rookie season never counts, however the player was acquired.',math:'six veterans and a rookie claimed on waivers, given a three-year MYM: still six',team:[...many(6,id=>vet(id,[3,3,3])),vet('1',[7],{...CLAIMED,type:'Rookie-WW'})],moves:[mym('1',3)],want:{ok:[true],lim:{three:[6,0,0]},stop:[]}},
 
  // trades
  {id:'TRD-01',where:'§6.E4',quote:'Owner B could send up to 50% × $8K = $4K (based on Player Y)',math:'2027: 300,000 − 8,000 coming in + 4,000 received = 296,000. The other side: 300,000 − 10,000 − 4,000 = 286,000',team:[vet('1',[10,10]),vet('2',[8,8],{fid:'0002'})],moves:[swap(['1'],['2'],{cg:4000})],want:{ok:[true],room:[296000,300000,300000],partner:[286000,300000,300000]}},

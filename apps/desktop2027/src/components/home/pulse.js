@@ -28,6 +28,11 @@ export function assetNames(transactions){
  const known=new Map(transactions.players.map(p=>['p'+p.playerId,[p.name,position(p.position)].filter(Boolean).join(' ')]));
  return ref=>ref[0]==='p'?known.get(ref)??'MFL player '+ref.slice(1):ref[0]==='m'?moneyCompact(Number(ref.slice(1)))+' in salary':pickLabel(ref);
 }
+/** Every award in a run, by team, the team that spent most first; within a team the highest bid first. */
+export const runByTeam=rows=>{const by=new Map();for(const r of rows)by.set(r.franchiseId,[...(by.get(r.franchiseId)??[]),r]);const spent=l=>l.reduce((a,r)=>a+r.amount,0);return [...by].map(([id,l])=>[id,[...l].sort((a,b)=>b.amount-a.amount)]).sort((a,b)=>spent(b[1])-spent(a[1])||(a[0]<b[0]?-1:1));};
+/** The run opened up: every player won, for how much, and who was released for him. Only awards MFL has posted; a losing or waiting bid is never here. */
+const RunResults=(by,n,name,at)=>h('details',{class:'hrun','data-more':'run-'+at},h('summary',null,'See all '+plural(n,'result')),h('ul',{class:'hrun-teams'},by.map(([id,list])=>h('li',null,h('p',{class:'hrun-team'},Identity({franchise:franchiseById(id),slot:'tableCell'}),bold(id),h('span',{class:'muted'},plural(list.length,'player')+', '+moneyCompact(list.reduce((a,r)=>a+r.amount,0)))),
+ h('ul',null,list.map(r=>h('li',null,h('b',{class:'num'},moneyCompact(r.amount)),h('span',null,'Won '+and(r.added.map(name)),h('small',{class:'muted'},r.removed.length?'Released '+and(r.removed.map(name)):'Nobody released')))))))),h('p',{class:'muted cap'},'Winning bids only. Losing bids are private.'));
 const and=xs=>xs.length>1?xs.slice(0,-1).join(', ')+' and '+xs.at(-1):xs[0];
 const bold=id=>h('b',null,fname(id));
 /** {verb, teams, text}: the words of one item. */
@@ -35,8 +40,8 @@ export function pulseWords(item,name){
  const r=item.rows[0],got=and(r.added.map(name)),left=and(r.removed.map(name)),paid=r.amount===null?'':' ('+moneyCompact(r.amount)+')';
  if(item.kind==='trade'){const side=(id,refs)=>[bold(id),refs.length?' get '+refs.map(name).join(' + '):' get nothing recorded'];return {verb:'Trade',teams:[r.franchiseId,r.partnerId],text:[...side(r.franchiseId,r.added),' · ',...side(r.partnerId,r.removed)]};}
  if(item.kind==='blindBid'&&item.rows.length>1){
-  const top=[...item.rows].sort((a,b)=>b.amount-a.amount).slice(0,2),by=new Set(item.rows.map(x=>x.franchiseId)).size,one=x=>[bold(x.franchiseId),' added '+and(x.added.map(name))+' ('+moneyCompact(x.amount)+')'+(x.removed.length?', released '+and(x.removed.map(name)):'')];
-  return {verb:'Bid',teams:[...new Set(top.map(x=>x.franchiseId))],text:[h('b',null,'Blind-bid run:'),' '+plural(item.rows.length,'player')+' won by '+plural(by,'team')+'. Largest: ',...one(top[0]),'; ',...one(top[1])]};
+  const by=runByTeam(item.rows);
+  return {verb:'Bids',teams:by.slice(0,1).map(([id])=>id),text:[h('b',null,'Blind-bid run'),': '+plural(item.rows.length,'player')+' won by '+plural(by.length,'team')+', '+moneyCompact(item.rows.reduce((a,x)=>a+x.amount,0))+' in all'],more:RunResults(by,item.rows.length,name,item.at)};
  }
  if(item.kind==='blindBid')return {verb:'Bid',teams:[r.franchiseId],text:[bold(r.franchiseId),' won '+got+paid+(left?' · released '+left:'')]};
  if(item.kind==='freeAgentAuction'||item.kind==='expiredRookieAuction')return {verb:'Auction',teams:[r.franchiseId],text:[bold(r.franchiseId),' won '+got+paid]};
@@ -48,5 +53,5 @@ export function PulseRows(transactions,{rows=transactions?.rows,count=SHOWN}={})
  const items=pulseItems(rows,count),name=assetNames(transactions);
  return items.length?h('ul',{class:'hpulse-list'},items.map(item=>{const w=pulseWords(item,name);
   return h('li',{class:'hpulse-row'},h('span',{class:'hpulse-marks','aria-hidden':'true'},w.teams.map(id=>Identity({franchise:franchiseById(id),slot:'tableCell'}))),
-   h('div',null,h('p',null,h('span',{class:'hverb'},w.verb),' ',w.text),h('p',{class:'muted cap'},dateTimeLabel(new Date(item.at*1000)))));})):h('p',null,'No moves yet this season.');
+   h('div',null,h('p',null,h('span',{class:'hverb'},w.verb),' ',w.text),h('p',{class:'muted cap'},dateTimeLabel(new Date(item.at*1000))),w.more??null));})):h('p',null,'No moves yet this season.');
 }

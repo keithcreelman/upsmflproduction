@@ -267,7 +267,9 @@ function renderScreen() {
     page = Page(h('h1', { id: 'ups-h1', tabindex: '-1' }, s.title), StatePanel({ kind: 'error', title: 'This page didn’t open.', body: 'The other pages still work. Try again, and report it if it keeps happening.', action: Button({ label: 'Try again', onClick: () => render() }) }));
   }
   if (LOCAL_STANDINGS && !asks) { addSeasonLine(page, LOCAL_STANDINGS, location.hash); addPageAux(page, { hash: location.hash, commissioner: isCommissioner() }); }
+  const opened = [...els.main.querySelectorAll('details[open][data-more]')].map((n) => n.dataset.more);   // what the reader opened stays open when new data draws the page again
   els.main.replaceChildren(page); markSlides(els.main);
+  for (const n of els.main.querySelectorAll('details[data-more]')) if (opened.includes(n.dataset.more)) n.open = true;
   if (active) {
     const t = key && els.main.querySelector(`[id="${CSS.escape(key)}"], [data-fk="${CSS.escape(key)}"]`);
     if (t) t.focus({ preventScroll: true });

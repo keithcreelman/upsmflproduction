@@ -5,6 +5,7 @@ import { store } from '../../core/store.js';
 import { StackBar } from '../../lib/svg.js';
 import { sectionHref } from '../kit/kit.js';
 import { AREA, KIND, planHref, Amount, countWords, closingNext, at, brief, NameLink, Go, button, small, words, known, lo, hi, usd, midway, LIM, CAP, tagCounted } from './desk.js';
+import { ActionWord, actionInText } from './action_tag.js';
 import { roomBasis } from '../../data/cap_room.js';
 import { add, sub, planStatus } from '../../data/planner.js';
 
@@ -26,7 +27,7 @@ export function limitsToday(d) {
     ['Loaded contracts', `${l.loaded} of ${LIM.loaded}${l.unknown ? `, ${l.unknown} not known` : ''}`, most(l.loaded, LIM.loaded), l.loaded > LIM.loaded ? 'Too many loaded contracts.' : l.loaded === LIM.loaded ? 'No more loaded contracts.' : ''],
     ['Three-year contracts', `${l.three} of ${LIM.three}`, most(l.three, LIM.three), l.three > LIM.three ? 'Too many three-year contracts.' : l.three === LIM.three ? 'No more three-year contracts.' : '',
       'Three years left, not counting rookie contracts.'],
-    ['Mid-year deals', ...used(mym, LIM.mym, 'No mid-year deals left this season.')]];
+    ['MYMs', ...used(mym, LIM.mym, 'No MYMs left this season.')]];
 }
 /** What needs saying about the plan or the team, in a few words, or null. */
 export const warningOf = (d, limits = limitsToday(d)) => { const told = d.statusOf(d.book.plan), s = told?.key === 'unknown' && planStatus(d.none)?.key === 'unknown' && !d.x.unknown?.length ? null : told, over = limits.some((l) => l[2] === 'bad');
@@ -41,7 +42,7 @@ const key = (cls, ...text) => h('span', { class: 'fo-key' }, h('i', { class: cls
 /** What closes next, by name: the one thing on a Front Office page that can run out. */
 export function ClosingSoon(d, { cls = '' } = {}) {
   const next = closingNext(d); if (!next.length) return null;
-  return h('p', { class: `fo-soon${cls ? ` ${cls}` : ''}` }, h('b', null, 'Closing next'), next.slice(0, 2).map((g) => h('span', null, `${KIND[g.kind]}, ${at(g.closes)}: `, g.ids.map((id, i) => [i ? ', ' : '', NameLink(d, id)]))), next.length > 2 ? Go(`${next.slice(2).reduce((a, g) => a + g.ids.length, 0)} more`, sectionHref(AREA, 'Contract Actions')) : null);
+  return h('p', { class: `fo-soon${cls ? ` ${cls}` : ''}` }, h('b', null, 'Optional, closing next'), next.slice(0, 2).map((g) => h('span', null, ActionWord(g.kind), `, ${at(g.closes)}: `, g.ids.map((id, i) => [i ? ', ' : '', NameLink(d, id)]))), next.length > 2 ? Go(`${next.slice(2).reduce((a, g) => a + g.ids.length, 0)} more`, sectionHref(AREA, 'Contract Actions')) : null);
 }
 /** Whether a season's room is what the league counts today, a projection, or what it would be with the plan. The word is always beside the figure. */
 export const roomKind = (d, k) => (d.book.plan.moves.length && words(d.x.room[k]) !== words(d.none.room[k]) ? 'with your plan' : k ? roomBasis(k, d.x.caps[k]) : 'confirmed');
@@ -49,7 +50,7 @@ export const roomKind = (d, k) => (d.book.plan.moves.length && words(d.x.room[k]
 function Standing(d, limits) {
   const of = (name) => limits.find((l) => l[0] === name), ending = d.team.rows.filter((r) => r.finalYear).length, tone = { bad: 'is-bad', full: 'is-soon' };
   const fact = (l) => h('div', null, h('dt', null, l[0]), h('dd', { class: tone[l[2]] ?? null }, l[1], l[2] === 'full' ? ', full' : ''));
-  return h('dl', { class: 'sx-line ondark fo-line' }, ['Active roster', 'Injured reserve', 'Taxi squad', 'Loaded contracts', 'Mid-year deals'].map(of).filter((l) => l[1] !== 'Not known').map(fact), h('div', null, h('dt', null, `Contracts ending after ${d.team.season}`), h('dd', null, String(ending))));
+  return h('dl', { class: 'sx-line ondark fo-line' }, ['Active roster', 'Injured reserve', 'Taxi squad', 'Loaded contracts', 'MYMs'].map(of).filter((l) => l[1] !== 'Not known').map(fact), h('div', null, h('dt', null, `Contracts ending after ${d.team.season}`), h('dd', null, String(ending))));
 }
 /** A phone has room for one word. */
 const SHORT_KIND = { 'with your plan': 'plan', [roomBasis(1)]: 'projected' };
@@ -61,7 +62,7 @@ export function CapHead(d, { slim = false, soon: tell = true } = {}) {
   const toggle = button([h('span', { class: 'is-long' }, open ? 'Close cap breakdown' : 'Cap breakdown'), h('span', { class: 'is-short' }, open ? 'Less' : 'More'), h('span', { class: 'sr-only' }, ', with every limit')], () => { store.set(OPEN, !open); d.draw(); }, { fk: 'fo-more', expanded: open, controls: 'fo-cap' });
   const bar = h('div', { class: 'fo-bar ondark' }, h('h1', { id: 'ups-h1', tabindex: '-1' }, d.teamOf(d.me)), Counted(figure(team.cap.room === null ? [null, null] : x.room[0], team.season), 'fo-count-link'), figure(x.room[1], d.next),
     n ? Go(`${book.plan.n}, ${countWords(n)}`, planHref('plan'), 'fo-nm fo-bar-plan') : null, warn ? h('a', { class: `fo-alert${warn.startsWith('Plan: ') && d.statusOf(book.plan)?.key === 'unknown' ? ' is-soft' : ''}`, href: planHref('plan'), 'aria-label': warn }, h('i', { 'aria-hidden': 'true' }, '!'), h('span', null, warn)) : null,
-    h('span', { class: 'fo-gap' }), next.length ? Go(`Next: ${KIND[next[0].kind].toLowerCase()} closes ${brief(next[0].closes, d.now)}`, sectionHref(AREA, 'Contract Actions'), 'fo-nm fo-bar-next') : null, slim ? null : toggle);
+    h('span', { class: 'fo-gap' }), next.length ? Go(`Next: ${actionInText(next[0].kind)} closes ${brief(next[0].closes, d.now)}`, sectionHref(AREA, 'Contract Actions'), 'fo-nm fo-bar-next') : null, slim ? null : toggle);
   const line = Standing(d, limits);
   if (!open) return [bar, line];
   const bad = limits.filter((l) => l[2] === 'bad'), full = limits.filter((l) => l[2] === 'full' && l[3]), cap = team.cap;

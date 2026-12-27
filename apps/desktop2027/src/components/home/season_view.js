@@ -2,6 +2,7 @@
 // says it in words. A source that doesn't reach this site is named as not available. Nothing here guesses a pick, a bid, a result or an hour nobody has set.
 import {h} from '../../lib/dom.js';
 import {icon} from '../icons.js';
+import {matchupHref} from '../standings/scores_verified.js';
 import {FranchiseCell} from '../cell/cell.js';
 import {Identity} from '../identity/identity.js';
 import {franchiseById} from '../../data/sim_franchises.js';
@@ -61,7 +62,7 @@ function weekRight(snapshot,id,phase,mine){
  draw();whenRead(week,box,draw);return box;
 }
 const until=(phase,row,what)=>row?h('span',{class:'hcalendar-next'},h('b',{class:'hcount'},daysBetween(phase.today,row.start)>0?plural(daysBetween(phase.today,row.start),'day'):'Today'),' ',h('span',{class:'muted'},what+' '+weekdayDateLabel(row.start).replace(/, \d{4}$/,''))):null;
-const NEXT_WORDS={tagDeadline:'until tags and rookie extensions close',rookieDraft:'until the Rookie Draft',expiredRookieAuction:'until the Expired Rookie Auction opens',cutDeadline:'until the last cuts before the Free Agent Auction',freeAgentAuction:'until the Free Agent Auction opens',contractDeadline:'until the contract deadline',playoffs1:'until the playoffs',playoffs2:'until round 2',finals:'until the finals',tradeDeadline:'until the trade deadline',mymDeadline:'until preseason mid-year deals close',extensionDeadline:'until preseason extensions close'};
+const NEXT_WORDS={tagDeadline:'until tags and rookie extensions close',rookieDraft:'until the Rookie Draft',expiredRookieAuction:'until the Expired Rookie Auction opens',cutDeadline:'until the last cuts before the Free Agent Auction',freeAgentAuction:'until the Free Agent Auction opens',contractDeadline:'until the contract deadline',playoffs1:'until the playoffs',playoffs2:'until round 2',finals:'until the finals',tradeDeadline:'until the trade deadline',mymDeadline:'until preseason MYMs close',extensionDeadline:'until preseason extensions close'};
 /** The strip: {title, line, right}. facts null: nobody is signed in, so no team's own game is named. */
 export function stripOf(snapshot,phase,{facts=null,id=null}={}){
  const {row,auction}=phase,week=phase.week??currentWeek(snapshot),round=weekName(snapshot,week),soon=()=>phase.next?until(phase,phase.next,phase.next.key===OPENS?'until the '+phase.next.season+' offseason opens':NEXT_WORDS[phase.next.key]??'until '+EVENT_NAMES[phase.next.key]):null;
@@ -96,7 +97,7 @@ export function Matchups(snapshot,facts,id){
   const big=t=>t.points!==null?h('strong',{class:'num hbig'},one(t.points)):h('strong',{class:'hbig is-none'},t.started?'Not available':'–',t.started?null:h('span',{class:'sr-only'},' not started'));
   host.replaceChildren(h('div',{class:'hmatch-own'},team(id),big(me),h('span',{class:'muted cap'},said(me))),
    h('div',{class:'hmatch-opponents'},rivals.length?rivals.map(x=>{const t=m.team(x),gap=me.points!==null&&t.points!==null?Math.round((me.points-t.points)*10)/10:null,word=gap===null?null:gap>0?m.final?'Won':'Leading':gap<0?m.final?'Lost':'Trailing':'Tied';
-    return h('div',{class:'hmatch-opponent'},h('div',{class:'hmatch-opponent-name'},team(x),h('small',{class:'muted'},said(t))),h('div',{class:'hmatch-nums'},big(t),word?h('span',{class:'hgap num is-'+(gap>0?'up':gap<0?'down':'even')},(gap>0?'+':gap<0?'−':'')+Math.abs(gap).toFixed(1)):null,word?h('span',{class:'hchip is-'+(gap>0?'good':gap<0?'bad':'')},word):null));}):h('p',null,'No opponent this week.')));
+    return h('div',{class:'hmatch-opponent'},h('div',{class:'hmatch-opponent-name'},h('a',{class:'hgo',href:matchupHref({week,franchiseA:id,franchiseB:x},id)},team(x),h('span',{class:'sr-only'},', Week '+week+' against '+fname(id)+', open the scoreboard')),h('small',{class:'muted'},said(t))),h('div',{class:'hmatch-nums'},big(t),word?h('span',{class:'hgap num is-'+(gap>0?'up':gap<0?'down':'even')},(gap>0?'+':gap<0?'−':'')+Math.abs(gap).toFixed(1)):null,word?h('span',{class:'hchip is-'+(gap>0?'good':gap<0?'bad':'')},word):null));}):h('p',null,'No opponent this week.')));
  };
  draw();whenRead(week,host,draw);
  const s=snapshot.liveWeek?.week===week&&snapshot.liveWeek.readAt?h('p',{class:'muted cap'},(snapshot.liveWeek.teams?.some(t=>t.started&&(t.franchiseId===id||(weekFor(snapshot,week)?.opponents(id)??[]).includes(t.franchiseId)))?'Live · as of ':'Scores as of ')+dateTimeLabel(snapshot.liveWeek.readAt)):null;

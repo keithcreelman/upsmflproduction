@@ -411,7 +411,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
     const season = Number(S.model.season); keep?.(c);
     return { key: `${fid}:player:${p.id}`, fid, title: ext ? `Extend ${p.name}` : `MYM contract: ${p.name}`, confirm: ext ? 'Extend him' : 'Make the contract', danger: true,
       terms: Object.freeze({ years: Object.freeze(c.years.map((amount, i) => Object.freeze({ season: season + i, amount }))), total: c.tcv, guaranteed: c.gtd }),
-      lines: [...c.years.map((v, i) => `${season + i}: ${money(v)}`), `Total ${money(c.tcv)}, guaranteed ${money(c.gtd)}`, ...(limit ? [`Mid-year deals used so far: ${limit.used} of ${limit.max}.`] : []),
+      lines: [...c.years.map((v, i) => `${season + i}: ${money(v)}`), `Total ${money(c.tcv)}, guaranteed ${money(c.gtd)}`, ...(limit ? [`MYMs used so far: ${limit.used} of ${limit.max}.`] : []),
         ...(answered && ext && option !== 'ext2-loaded' && Number.isInteger(estimate) && estimate !== c.years[1] ? [`This site had worked out ${money(estimate)} a year. The league’s price is the one used.`] : [])],
       async run() {
         let r = await C.confirm();

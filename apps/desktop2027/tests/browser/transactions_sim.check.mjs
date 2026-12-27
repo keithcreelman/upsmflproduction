@@ -79,7 +79,7 @@ const flows = {
     assert.equal(await p.getByRole('button', { name: 'Review extension' }).isDisabled(), false, 'a warning, not a refusal'); await p.getByRole('button', { name: 'Review extension' }).click(); await a.says('2027: $39,000'); assert.equal(await a.box.getByRole('button', { name: 'Extend him' }).isDisabled(), false); assert.equal(a.L.posts.length, 0);
     await a.box.getByRole('button', { name: 'Cancel' }).click(); await first(10000); assert.equal(await warned.count(), 0, 'under the limit there is no warning');
   },
-  'mid-year deal: two years': async (a) => {
+  'MYM: two years': async (a) => {
     await a.pick('502', '2 years'); const r = await a.send('Make the contract'); assert.match(r, /Done/); assert.equal(a.L.count('/api/contracts/mym'), 1); assert.equal(a.mine('502').contractStatus, 'Vet-MYM'); await a.close();
   },
   'blind bid: placed, then withdrawn': async (a) => {

@@ -78,7 +78,7 @@ const notPlaced = (x) => (x.unplaced ? `${plural(x.unplaced, 'pick')} not placed
 function Limits(d) {
   const { x, none, next, team } = d, list = [[`Players for ${next}${x.n > x.lim[1].players ? ', counting a rookie' : ''}`, x.n, none.n, `${LIM.min} to ${LIM.max}`, x.n > LIM.max, 0, notPlaced(x)], [`Loaded in ${next}`, x.lim[1].loaded, none.lim[1].loaded, `of ${LIM.loaded}`, x.lim[1].loaded > LIM.loaded, x.lim[1].unknown],
     [`Three years left, ${team.season}`, x.lim[0].three, none.lim[0].three, `of ${LIM.three}`, x.lim[0].three > LIM.three], [`Three years left, ${next}`, x.lim[1].three, none.lim[1].three, `of ${LIM.three}`, x.lim[1].three > LIM.three],
-    [`Mid-year deals, ${team.season}`, x.mym, none.mym, `of ${LIM.mym}`, lo(x.mym) > LIM.mym], [`Restructures for ${next}`, x.rs, none.rs, `of ${LIM.restructures}`, lo(x.rs) > LIM.restructures], ['Offense tag', x.tags.offense, none.tags.offense, 'of 1', x.tags.offense > 1], ['Defense tag', x.tags.defense, none.tags.defense, 'of 1', x.tags.defense > 1],
+    [`MYMs, ${team.season}`, x.mym, none.mym, `of ${LIM.mym}`, lo(x.mym) > LIM.mym], [`Restructures for ${next}`, x.rs, none.rs, `of ${LIM.restructures}`, lo(x.rs) > LIM.restructures], ['Offense tag', x.tags.offense, none.tags.offense, 'of 1', x.tags.offense > 1], ['Defense tag', x.tags.defense, none.tags.defense, 'of 1', x.tags.defense > 1],
     [`Taxi squad for ${next}, with rookies you send there`, x.lim[1].taxi, none.lim[1].taxi, `of ${LIM.taxi}`, x.lim[1].taxi > LIM.taxi, 0, notPlaced(x)],
     [`Defenders on taxi, ${team.season}`, x.lim[0].taxiIdp, none.lim[0].taxiIdp, `at least ${LIM.taxiIdp}`, x.lim[0].taxiIdp < LIM.taxiIdp], [`Defenders on taxi, ${next}`, x.lim[1].taxiIdp, none.lim[1].taxiIdp, `at least ${LIM.taxiIdp}`, false], [`Quarterbacks for ${next}`, quarterbacks(x), quarterbacks(none), `of ${LIM.qb}`, quarterbacks(x) > LIM.qb]];
   return [h('div', { class: 'fo-lims' }, list.map(([label, v, was, of, bad, unknown, note]) => h('div', { class: bad ? 'is-bad' : null }, h('b', null, howMany(v)), ' ', small(of), h('span', null, label, JSON.stringify(was) !== JSON.stringify(v) ? small(` was ${howMany(was)}`) : null, unknown ? small(` ${unknown} not known`) : null, note ? h('small', { class: 'gd-block' }, ` ${note}`) : null)))),
@@ -95,11 +95,22 @@ function Roster(d) {
     table(`Players signed for ${next}, by position`, [['Position', 'l'], 'Signed', `${next} salary`, ['Starters needed', 'l'], ['Who', 'l wrap']], [...POSITIONS.map((q) => row(q, on.filter((r) => r.pos === q), STARTERS[q])), ...(unlisted.length ? [row('Not listed', unlisted, '')] : [])], { stack: true })];
 }
 
+/** What the page is and how to use it, for someone who has never opened it. Closed until asked for, and it never opens by itself. */
+function HowTo(d) {
+  const { next, team } = d, step = (title, ...body) => h('li', null, h('b', null, title), ' ', ...body);
+  return h('details', { class: 'fo-how fo-guide-how', 'data-more': 'plan-how' }, h('summary', { 'data-fk': 'fo-howto' }, 'How to use this page'), h('ol', null,
+    step('What is confirmed.', `The ${team.season} box is real: today’s contracts and penalties. Everything for ${next} and later is a projection.`),
+    step('What is still open.', `Decisions lists every player whose contract ends with ${team.season}. The ones at the top have a deadline soon. Players who are already signed are folded at the end.`),
+    step('Keep and Let go.', 'Keep shows the ways to hold on to him, with the price of each: an extension, an MYM or a tag. Nothing is chosen for you. Let go means the plan has his contract end. Press the same button again to go back to undecided.'),
+    step('Rookies and the auction.', 'Draft picks take room because each has a set salary; a round 1 salary depends on where the pick lands, so it can be a range. Under Auction you can set money aside for players you want to buy. Both lower the amount left to spend.'),
+    step('Reading the numbers.', `Room is the ${usd(CAP)} limit less salaries and penalties. Left to spend is that room after rookies and the auction money you set aside. An active roster needs ${LIM.min} to ${LIM.max} players once the contract deadline passes, and ${usd(LIM.floor)} is the least a team may spend.`),
+    step('A plan isn’t a transaction.', 'Nothing here is sent to the league or MFL, and nothing on your roster changes. To do it for real, use Contract Actions. ', Go('Open Contract Actions', sectionHref(AREA, 'Contract Actions')))));
+}
 const More = (title, note, body, open = false) => h('details', { class: 'fo-how fo-part', open: open || null }, h('summary', null, title, note ? small(` ${note}`) : null), body);
 export function MyPlan(d) {
   const edit = (i) => { startTrade(d, { edit: i }); location.hash = planHref('trade'); }, rows = outlookRows(d), { x, next } = d, by = rosterByIntent(d), why = whyAtMost(d), n = d.book.plan.moves.length;
   const picks = () => [h('p', { class: 'muted' }, 'A round 1 rookie must be on the active roster. Others can go on the taxi squad, where they don’t count.', x.unplaced ? ` ${notPlaced(x)}, so not in the roster or taxi count.` : ''), PickRows(d)];
-  return [PlanBar(d), SaveAs(d), Notices(d), Seasons(d, rows),
+  return [HowTo(d), PlanBar(d), SaveAs(d), Notices(d), Seasons(d, rows),
     h('div', { class: 'fo-split fo-plan' }, Decisions(d, { picks: [x.picks.length, picks], money: [x.buy[1] ? shortWords(x.buy[1]) : '', () => [AuctionPlan(d), Strategies(d), h('p', null, Go('Plan it beside who may be available, on Auctions', '#/auctions/prepare'))]] }, by),
       h('section', { class: 'fo-mine', 'aria-label': 'This plan' }, H(planName(d, d.book.plan), Tag('Plan only, not done', 'is-plan')), Planned(d, by), MoneyLine(d), why ? h('p', { class: 'fo-needs' }, small(why)) : null, tagTotals(x, next), Checks(d),
         !n ? h('p', { class: 'fo-needs' }, small('No moves yet. Press Keep or Let go on a player to start.')) : h('details', { class: 'fo-how fo-moves', open: d.view.moves ?? innerWidth > 820 ? '' : null, on: { toggle: (e) => { d.view.moves = e.currentTarget.open; } } }, h('summary', { 'data-fk': 'fo-moves' }, 'What this plan does ', small(countWords(n))), MoveList(d, { editTrade: edit })), h('div', { class: 'fo-row' }, button('Plan a trade', () => { startTrade(d, {}); location.hash = planHref('trade'); })), NextSteps(d), h('p', { class: 'muted' }, keptWords(d)), Privacy(d))),

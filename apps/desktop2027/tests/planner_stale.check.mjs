@@ -70,8 +70,8 @@ test('stale: any trade, cut, new salary or new charge is found, on every made-up
 // ---- a limit passed since the save ----
 const loadedTeam=(n,o={})=>[...Array.from({length:n},(_,i)=>[String(100+i),deal([8000,12000],{ld:1})]),['3',deal([10000,10000,10000])],...(o.extra??[])];
 const again=(team,change,moves)=>{const s=make(world(team)).capture({moves}),D=world(team);change(D);return {s,c:make(D).recheck(s)};},lines=r=>r.c.found.map(f=>f.x).join(' | ');
-test('stale: a limit the plan passes now is reported: mid-year deals used since',()=>{
- const team=[['1',deal([7000],{cs:'Vet-WW',mym:1}),{win:[['mym',NOW+864e5,null]]}]],r=again(team,D=>{D.used.mym[MINE]=4;},[{k:'mym',id:'1',years:2}]);assert.deepEqual(r.s.res.stop,[]);assert.match(lines(r),/5 mid-year deals this season\. A team gets 4/);
+test('stale: a limit the plan passes now is reported: MYMs used since',()=>{
+ const team=[['1',deal([7000],{cs:'Vet-WW',mym:1}),{win:[['mym',NOW+864e5,null]]}]],r=again(team,D=>{D.used.mym[MINE]=4;},[{k:'mym',id:'1',years:2}]);assert.deepEqual(r.s.res.stop,[]);assert.match(lines(r),/5 MYMs this season\. A team gets 4/);
  const D=world(team);D.used.mym[MINE]=3;assert.deepEqual(make(D).recheck(r.s).found,[],'four is allowed');
 });
 test('stale: a limit the plan passes now is reported: a contract became loaded, or a three-year deal was signed',()=>{

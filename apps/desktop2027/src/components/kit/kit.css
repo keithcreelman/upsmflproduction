@@ -43,7 +43,7 @@ table.dt tbody tr.mine td.id, table.dt tbody tr.mine td.id0 { background: var(--
    where you are       .sx-band      dark, once, at the top
    where you can go    .kit-tabs     a strip of its own under it; the page inside a section is .sx-sub
    what to show        .sx-tools     one sunken strip, small controls
-   what needs you      .sx-do        amber edge and amber heading. The only amber on a page
+   what needs you      .sx-do        blue edge and heading. Amber is only for a warning and red for a problem
    the page's work     .sx-main      a heavy line, a large heading, a raised surface
    to look up          .sx-ref       a small heading and a thin line, no surface */
 .sx-band,.sx-line { margin-inline:calc(var(--ups-column-margin) * -1); padding-inline:var(--ups-column-margin); }
@@ -82,14 +82,14 @@ a.sx-fig:hover b { text-decoration:underline; text-underline-offset:var(--ups-sp
 .sx-h { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ups-space-1) var(--ups-space-5); margin:0; }
 .sx-h > :is(h2,h3) { margin:0; font-family:var(--ups-font-display); font-size:var(--ups-display-franchise-line); font-weight:var(--ups-weight-bold); line-height:var(--ups-lh-heading); }
 .sx-h > .sx-r { margin-left:auto; }
-.sx-do { background:var(--ups-color-surface-raised); border:var(--ups-border-width-hairline) solid var(--ups-color-status-warning); border-left-width:calc(var(--ups-border-width-rule) + var(--ups-border-width-emphasis)); border-radius:var(--ups-radius-container); }
-.sx-do > .sx-h { padding:var(--ups-space-4) var(--ups-space-6); background:var(--ups-color-status-warning-surface); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-status-warning); }
+.sx-do { background:var(--ups-color-surface-raised); border:var(--ups-border-width-hairline) solid var(--ups-color-accent-interactive); border-left-width:calc(var(--ups-border-width-rule) + var(--ups-border-width-emphasis)); border-radius:var(--ups-radius-container); }
+.sx-do > .sx-h { padding:var(--ups-space-4) var(--ups-space-6); background:var(--ups-color-surface-selected); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-accent-interactive); }
 .sx-main { background:var(--ups-color-surface-raised); border-top:var(--ups-border-width-rule) solid var(--ups-color-accent-interactive); }
 .sx-main > .sx-h { padding:var(--ups-space-5) var(--ups-space-6) var(--ups-space-4); }
 .sx-ref > .sx-h { padding-block:var(--ups-space-3); border-top:var(--ups-border-width-emphasis) solid var(--ups-color-border-strong); }
 .sx-ref > .sx-h > :is(h2,h3) { font-size:var(--ups-size-lede); }
 /* A number that says how many things wait. */
-.sx-count { display:inline-grid; place-items:center; min-width:var(--ups-space-8); height:var(--ups-space-8); padding-inline:var(--ups-space-2); box-sizing:border-box; border-radius:var(--ups-space-8); background:var(--ups-color-status-warning); color:var(--ups-color-surface-page); font-family:var(--ups-font-body); font-size:var(--ups-size-small); font-weight:var(--ups-weight-bold); line-height:1; }
+.sx-count { display:inline-grid; place-items:center; min-width:var(--ups-space-8); height:var(--ups-space-8); padding-inline:var(--ups-space-2); box-sizing:border-box; border-radius:var(--ups-space-8); background:var(--ups-color-accent-interactive); color:var(--ups-color-surface-page); font-family:var(--ups-font-body); font-size:var(--ups-size-small); font-weight:var(--ups-weight-bold); line-height:1; }
 @media (width < 1100px) { .sx-band { flex-wrap:wrap; } .sx-figs { flex-wrap:wrap; gap:var(--ups-space-3) var(--ups-space-8); } }
 @media (width < 600px) {
   .sx-band .sx-right { order:3; margin-left:0; justify-content:flex-start; } .sx-band .sx-fig b { overflow-wrap:normal; }

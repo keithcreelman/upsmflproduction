@@ -97,21 +97,30 @@ export function sameReason(failed){
   return {names,text:'Your team couldn’t be read. Make sure your lineup is set.',link:[...links.values()][0]??null};
  });
 }
-/** Alerts at the top of Home. It can't be collapsed. */
+/** Something that can be opened, closed until somebody does. */
+const More=(key,summary,...body)=>h('details',{class:'h-more','data-more':key},h('summary',null,summary),h('div',{class:'h-more-b'},body));
+const offerGap=v=>v.offers==='failed'?'trade offers couldn’t be read':null;
+/** The updates, folded under one line that names them all. Nothing here has to be done. */
+function Updates(v,opts){
+ const list=v.updates.filter(u=>!u.warn),titles=[...list.map(u=>u.title),offerGap(v)].filter(Boolean);
+ return titles.length?More('updates',[h('b',null,'Updates'),' ',h('span',{class:'muted'},titles.join(' · '))],list.map(u=>homeUpdate(u,v.mine?opts:{})),OFFERS[v.offers]?h('p',null,OFFERS[v.offers]):null,dismissed(v,opts.onRestore)):null;
+}
+/** Alerts at the top of Home, by exception (Dec 27, 2026): what has to be done, with the link that does it; what couldn't be checked; or "No actions required." and nothing
+ *  else. Choices are apart from it, updates are one line, and what was looked at is there to open. It can't be collapsed. */
 export function HomeAlerts(snapshot,facts,id,opts={}){
- const v=alertItems(snapshot,facts,id,opts),now=leagueNow(),head=(right=null)=>h('div',{class:'hsec-h'},h('h2',{id:'home-alerts-h'},'Alerts'),right);
- const none=noneRan(v)?null:quiet(v),updates=h('div',{class:'halerts'},h('h3',{class:'hlabel'},'Updates'),v.updates.map(u=>homeUpdate(u,v.mine?opts:{})),OFFERS[v.offers]?h('p',null,OFFERS[v.offers]):null,!v.updates.length&&none?h('p',null,none):null,dismissed(v,opts.onRestore),
-  h('p',{class:'muted cap'},v.mine||!session().signedIn?alertsNote():'What '+(franchiseById(id)?.name??'this team')+' has to do is private to its owner, so it isn’t shown here. Your own alerts are in the header.'));
+ const v=alertItems(snapshot,facts,id,opts),now=leagueNow(),head=(right=null)=>h('div',{class:'hsec-h'},h('h2',{id:'home-alerts-h'},'Alerts'),right),none=noneRan(v)||v.updates.some(u=>u.kind==='Injury update')?null:quiet(v);
  const wrap=(...body)=>whenOffersCome(v,h('section',{class:'hsec',id:'home-alerts','aria-labelledby':'home-alerts-h'},body),()=>HomeAlerts(snapshot,facts,id,opts));
- if(!v.mine)return wrap(head(),updates);
- const closing=opts.closing?.()??null;
- const what=h('span',{class:'muted cap'},v.checks.map(c=>c.name+': '+c.text).join(' '));
- if(v.summary==='noalerts')return wrap(head(),h('p',{class:'h-clear'},h('strong',{class:'h-clear-check'},'✓ No alerts'),h('span',{class:'muted'},' · '+ranText(v)+' · '+checkedText(v))),h('p',{class:'h-clear'},what),dismissed(v,opts.onRestore),closing);
- const n=v.required.length;
- return wrap(head(h('span',{class:'muted cap'},checkedText(v))),h('div',{class:'halerts'+(n||v.failed.length?' sx-do':' is-clear')},h('h3',{class:'hlabel'},n||!v.failed.length?'Action required':'Not confirmed',n?[' ',h('span',{class:'num'},n)]:null),
-   v.required.map(a=>{const l=typeof a.due==='number'?levelOf(a.due-now):null;return h('div',{class:'hupdate is-required'+(l?.tone==='bad'?' is-bad':'')},h('div',null,h('div',{class:'hupdate-h'},h('span',{class:'htag is-required'},'Required'),h('b',null,a.title)),h('p',{class:'muted cap'},[a.text.replace(/\.$/,''),foundText(a,v),dueText(a,now)].filter(Boolean).join(' · '))),h('div',{class:'hupdate-a'},Due(a,now),button(a.link,true)));}),
-   sameReason(v.failed).map(({names,text,link})=>h('div',{class:'hupdate halert-failed'},h('p',null,h('strong',null,'Couldn’t check: '+names.join(', ')+'.'),' '+text),link?button(link):null)),
-   v.summary==='noactions'?h('p',{class:'h-clear'},h('strong',{class:'h-clear-check'},'✓ No actions required'),h('span',null,' · '),what):null),closing,updates);
+ if(!v.mine)return wrap(head(),h('div',{class:'halerts'},v.updates.map(u=>homeUpdate(u,{})),!v.updates.length&&none?h('p',null,none):null,
+  h('p',{class:'muted cap'},session().signedIn?'What '+(franchiseById(id)?.name??'this team')+' has to do is private to its owner, so it isn’t shown here. Your own alerts are in the header.':alertsNote())));
+ const n=v.required.length,warned=v.updates.filter(u=>u.warn),updates=Updates(v,opts);
+ const act=n||v.failed.length||warned.length?h('div',{class:'halerts h-act'+(n?' is-required':'')},n?h('h3',{class:'hlabel'},'Action required ',h('span',{class:'num'},n)):null,
+   v.required.map(a=>{const l=typeof a.due==='number'?levelOf(a.due-now):null;return h('div',{class:'hupdate is-required'+(l?.tone==='bad'?' is-bad':'')},h('div',null,h('div',{class:'hupdate-h'},h('b',null,a.title)),h('p',{class:'muted cap'},[a.text.replace(/\.$/,''),dueText(a,now)].filter(Boolean).join(' · '))),h('div',{class:'hupdate-a'},Due(a,now),button(a.link,true)));}),
+   sameReason(v.failed).map(({names,text,link})=>h('div',{class:'hupdate halert-failed'},h('p',null,h('strong',null,'Couldn’t check: '+names.join(', ')+'.'),' '+text),link?h('div',{class:'hupdate-a'},button(link)):null)),
+   warned.map(u=>homeUpdate(u,opts))):null;
+ // "No actions required." is said only when every check that applies ran
+ return wrap(head(),v.summary==='noactions'||v.summary==='noalerts'?h('p',{class:'h-clear'},'No actions required.'):null,act,opts.closing?.()??null,updates,
+  More('checked',[h('b',null,'What was checked'),' ',h('span',{class:'muted'},v.failed.length?plural(v.failed.length,'check')+' couldn’t run':ranText(v)[0].toUpperCase()+ranText(v).slice(1)+' · '+checkedText(v))],
+   h('ul',{class:'h-checks'},v.checks.map(c=>h('li',null,h('b',null,c.name+': '),c.text))),v.required.filter(a=>a.found!==null).map(a=>h('p',null,(v.required.length>1?a.title+': ':'')+foundText(a,v)+'.')),none?h('p',null,none):null,h('p',{class:'muted cap'},alertsNote()),updates?null:dismissed(v,opts.onRestore)));
 }
 const chip=(text,tone='')=>h('span',{class:'hchip'+(tone?' is-'+tone:'')},text);
 const row=(cls,main,acts)=>h('div',{class:'upn-it'+cls},h('div',null,main),h('div',{class:'acts'},acts));

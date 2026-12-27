@@ -2,6 +2,7 @@
 // year), rail.js (My snapshot, My team news, Market), pulse.js, front_issue.js and sections.js.
 // Facts come from the shared models: season_model (weeks, brackets, picks), player_index (players), cap_room (cap). This file adds no rules of its own.
 import {h} from '../../lib/dom.js';
+import {matchupHref} from '../standings/scores_verified.js';
 import {FranchiseCell} from '../cell/cell.js';
 import {icon} from '../icons.js';
 import {timeLabel,plural} from '../../format/index.js';
@@ -55,7 +56,9 @@ export function lineupGap(snapshot,week,id){
 const gapsOf=(g,snapshot)=>g.slots.map(s=>[s.franchiseId,s.franchiseId&&lineupGap(snapshot,g.week,s.franchiseId)]).filter(([,t])=>t);
 const slotLine=(s,id,won)=>h('li',{class:(s.franchiseId===id?'is-mine ':'')+(won?'is-won':'')},h('span',{class:'num hseed'},s.seed??''),s.franchiseId?team(s.franchiseId):h('span',{class:'muted'},s.pending),
  s.points==null?null:h('span',{class:'num hscore'},points(s.points)));
-const box=(g,id,label,now,snapshot)=>h('div',{class:'hpath-game'+(now?' is-now':'')+(g.status==='final'?'':' is-open')},h('div',{class:'hpath-h'},label),h('ul',null,g.slots.map(s=>slotLine(now&&s.points==null&&s.franchiseId?{...s,points:liveTeam(snapshot,g.week,s.franchiseId)?.points??null}:s,id,s.result==='W'))),
+/** A game's heading is the link to it, and the whole card takes the click. A game whose teams aren't known has nowhere to go yet. */
+const heading=(g,id,label)=>{const [a,b]=[g.franchiseA??g.slots?.[0].franchiseId,g.franchiseB??g.slots?.[1].franchiseId];return h('div',{class:'hpath-h'},a&&b?h('a',{class:'ulink hgo',href:matchupHref({week:g.week,franchiseA:a,franchiseB:b},id),'aria-label':label+': '+name(a)+' and '+name(b)+', open the scoreboard'},label):label);};
+const box=(g,id,label,now,snapshot)=>h('div',{class:'hpath-game'+(now?' is-now':'')+(g.status==='final'?'':' is-open')},heading(g,id,label),h('ul',null,g.slots.map(s=>slotLine(now&&s.points==null&&s.franchiseId?{...s,points:liveTeam(snapshot,g.week,s.franchiseId)?.points??null}:s,id,s.result==='W'))),
   now&&g.status!=='final'&&g.slots.some(s=>liveTeam(snapshot,g.week,s.franchiseId)?.started)?h('p',{class:'muted cap'},'Live · as of '+timeLabel(snapshot.liveWeek.readAt)):null,
   now&&g.status!=='final'?gapsOf(g,snapshot).map(([x,t])=>h('p',{class:'muted cap'},name(x)+': '+t)):null);
 /** Who a Round 1 winner would meet, when the bracket rule already says: seed 1 plays the lowest seed left, seed 2 the other. null while it depends on the other game. */
@@ -67,7 +70,7 @@ export function nextRival(side,game,id){
 export function MyPath(snapshot,facts,id){
  const {path,week}=facts,soFar=(g,x)=>pointsOf(g,x)??(resultOf(g,x)?null:liveTeam(snapshot,week,x)?.points??null);
  if(!path)return h('section',{class:'hsec',id:'spotlight','aria-labelledby':'spotlight-h'},h('h2',{id:'spotlight-h'},(facts.mine?'My matchups':'Matchups')+' · Week '+week),
-  h('div',{class:'hpath'},facts.games.map(g=>h('div',{class:'hpath-game is-now'},h('div',{class:'hpath-h'},resultOf(g,id)?RESULT[resultOf(g,id)]:'Week '+week),h('ul',null,[id,otherTeam(g,id)].map(x=>h('li',{class:x===id?'is-mine':''},team(x),soFar(g,x)===null?null:h('span',{class:'num hscore'},points(soFar(g,x)))))))),
+  h('div',{class:'hpath'},facts.games.map(g=>h('div',{class:'hpath-game is-now'},heading({...g,week},id,resultOf(g,id)?'Week '+week+' · '+RESULT[resultOf(g,id)].toLowerCase():'Week '+week),h('ul',null,[id,otherTeam(g,id)].map(x=>h('li',{class:x===id?'is-mine':''},team(x),soFar(g,x)===null?null:h('span',{class:'num hscore'},points(soFar(g,x)))))))),
    facts.games.some(g=>!resultOf(g,id)&&[id,otherTeam(g,id)].some(x=>liveTeam(snapshot,week,x)?.started))?h('p',{class:'muted cap'},'Live · as of '+timeLabel(snapshot.liveWeek.readAt)):null),link('Open Game Day','game-day'));
  const all=bracketGames(path.side),find=x=>all.find(g=>g.id===x),done=path.games.filter(g=>g.week<week&&g.status==='final'),now=facts.game;
  const after=now&&now.status!=='final'?(['g1','g2'].includes(now.id)?{win:{title:'Semifinal',against:nextRival(path.side,now,id)},then:find('final'),lose:find('placement')}:['g3','g4'].includes(now.id)?{win:find('final'),lose:find('third')}:null):null;

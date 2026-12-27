@@ -18,7 +18,7 @@ import {Outcomes} from './outcomes.js';
 import {AllActions} from './action_states.js';
 import {AuctionView} from './auction_view.js';
 const VIEWS=[{id:'all',label:'All actions'},{id:'player',label:'By player'},{id:'restructure',label:'Restructure'},{id:'tags',label:'Tags'},{id:'extend',label:'Extend'},{id:'option',label:'Rookie options'},{id:'auction',label:'Auction contracts'}];
-// What each open option starts. An extension or mid-year deal asks for its length, so it gets one button per length.
+// What each open option starts. An extension or MYM asks for its length, so it gets one button per length.
 /** The buttons one action offers: [{label,id,args,estimate}] for startAction. The player profile uses the same ones. */
 export function starts(r,a,season){
  const move=(label,move,confirm=label,more={})=>[{label,id:'roster_move',args:{playerId:r.id,move,...more},estimate:{title:label+': '+r.name,lines:a.lines??[a.detail],confirm}}];
@@ -30,7 +30,7 @@ export function starts(r,a,season){
  if(a.key==='option')return [{label:'Use the option',id:'rookie_option',args:{playerId:r.id,season:r.end},estimate:optionLines(r)}];
  if(a.key==='tag')return r.tag?.ok?[{label:'Tag',id:'tag',args:{playerId:r.id,season:season+1},estimate:tagLines(r,season+1)}]:[];
  if(a.key==='extend'||a.key==='extendLater')return [1,2].map(years=>{const p=extensionPrice(r,years,season);return p.ok&&{label:(a.key==='extend'?'':'Extend ')+years+(years===1?' year':' years'),id:'extension',args:{playerId:r.id,years,...(a.key==='extend'?{estimate:p.league?p.own:p.next}:{forSeason:season+1})},estimate:{title:'Extend '+r.name,confirm:'Extend him',lines:Array.from({length:years},(_,i)=>(p.from+i)+': '+moneyExact(p.next))}};}).filter(Boolean);
- if(a.key==='mym')return [2,3].map(years=>({label:years+' years',id:'mym',args:{playerId:r.id,years},estimate:{title:'Mid-year deal: '+r.name,confirm:'Make the contract',lines:Array.from({length:years},(_,i)=>(season+i)+': '+moneyExact(r.contract.currentSalary))}}));
+ if(a.key==='mym')return [2,3].map(years=>({label:years+' years',id:'mym',args:{playerId:r.id,years},estimate:{title:'MYM: '+r.name,confirm:'Make the contract',lines:Array.from({length:years},(_,i)=>(season+i)+': '+moneyExact(r.contract.currentSalary))}}));
  return [];
 }
 const list=(title,entries,empty)=>block(title,entries.length?h('ul',{class:'fo-list'},entries):h('p',{class:'muted'},empty));
@@ -50,7 +50,7 @@ function Lists(team){
  const line=key=>r=>[act(r,key).when,act(r,key).detail].filter(Boolean).map(t=>t.charAt(0).toUpperCase()+t.slice(1)).join('. ');
  const group=(label,tone,key,state,text=line(key))=>{const found=of(key,state);return found.length?entry(label,tone,found,text):null;};
  const tags=of('tag').sort((a,b)=>b.contract.currentSalary-a.contract.currentSalary),tagDay=tags[0]?act(tags[0],'tag').when:null;
- const now=[group('Extend','act','extend','now'),group('Mid-year deal','act','mym','now',r=>'Two or three years at '+moneyExact(r.contract.currentSalary)+' a year, '+act(r,'mym').when)].filter(Boolean);
+ const now=[group('Extend','act','extend','now'),group('MYM','act','mym','now',r=>'Two or three years at '+moneyExact(r.contract.currentSalary)+' a year, '+act(r,'mym').when)].filter(Boolean);
  const names=(label,tone,found,text)=>found.length?h('li',null,Chip(label,tone),h('div',null,h('div',{class:'fo-names'},found.map(r=>Name(r))),h('span',{class:'muted'},text))):null;
  const ahead=[
   names('Extend','act',of('extendLater'),'In the last contract year next season. Open through the '+next+' contract deadline; rookie contracts through the '+(next+1)+' rookie deadline.'),
@@ -58,7 +58,7 @@ function Lists(team){
   names('Rookie option','act',of('option').filter(r=>r.end===next),'Optional. Adds a fourth year at the third-year salary plus '+moneyExact(RULES.optionRaise)+', by the '+next+' contract deadline.'),
   names('Restructure','act',of('restructure'),(of('restructure','now').length?'Open now for ':'Planning for ')+off.season+'. The total stays the same; the years can change.'),
   names('Auction only','warn',of('auction'),'Tagged in '+season+', so they go to the '+next+' auction.')].filter(Boolean);
- return h('div',{class:'fo-two'},list('Open now',now,'No extension or mid-year deal is open for this roster right now.'),list('What you can do in '+next,ahead,'Nothing to decide for '+next+'.'));
+ return h('div',{class:'fo-two'},list('Open now',now,'No extension or MYM is open for this roster right now.'),list('What you can do in '+next,ahead,'Nothing to decide for '+next+'.'));
 }
 function ByPlayer(team,{selected,onSelect,open}){
  let lists=Lists(team);

@@ -27,14 +27,14 @@ const PAIRS=[
  [swap(['12'],['21']),cut('12'),/being traded away/,'the other team’s player now'],[swap(['12'],['21']),rs('12',8000,12000),/being traded away/,'the other team’s player now'],
  [swap(['13'],['21']),opt('13'),/being traded away/,'the other team’s player now'],[swap(['14'],['21']),up('14'),/being traded away/,'the other team’s player now'],[swap(['13'],['21']),ext('13'),/being traded away/,'the other team’s player now'],
  // one new contract each
- [ext('11'),tag('11'),/being extended/,'§1.C8: can’t be extended and tagged in the same year'],[ext('11'),mym('11'),/being extended/,'§1.C3: only a one-year contract becomes a mid-year deal'],[ext('11'),ext('11',2),/extended twice/,'not settled by the rules'],
- [tag('11'),ext('11'),/being tagged/,'§1.C8: once tagged, never extended'],[tag('11'),mym('11'),/being tagged/,'§1.C8: once tagged, no mid-year deal'],[tag('11'),tag('11'),/being tagged/,'one tag each'],
- [mym('11'),tag('11'),/mid-year deal/,'§1.C8: the contract isn’t ending anymore'],[mym('11'),mym('11',3),/mid-year deal/,'§1.C3: already more than one year'],
+ [ext('11'),tag('11'),/being extended/,'§1.C8: can’t be extended and tagged in the same year'],[ext('11'),mym('11'),/being extended/,'§1.C3: only a one-year contract becomes an MYM'],[ext('11'),ext('11',2),/extended twice/,'not settled by the rules'],
+ [tag('11'),ext('11'),/being tagged/,'§1.C8: once tagged, never extended'],[tag('11'),mym('11'),/being tagged/,'§1.C8: once tagged, no MYM'],[tag('11'),tag('11'),/being tagged/,'one tag each'],
+ [mym('11'),tag('11'),/MYM/,'§1.C8: the contract isn’t ending anymore'],[mym('11'),mym('11',3),/MYM/,'§1.C3: already more than one year'],
  [opt('13'),ext('13'),/Use one or the other/,'§1.C6: both add the same season'],[ext('13'),opt('13'),/being extended/,'§1.C6: both add the same season'],[opt('13'),opt('13'),/rookie option/,'§1.A1: one option year'],
  [rs('12',8000,12000),rs('12',9000,11000),/being restructured/,'one restructure each'],[ext('14'),up('14'),/being extended/,'the added years are on the active roster already'],[up('14'),up('14'),/moving up/,'already up'],
  // the planner’s own limit: it says it can’t price these, and leaves the cut out
  ...[[ext('11'),'11'],[tag('11'),'11'],[mym('11'),'11'],[opt('13'),'13'],[rs('12',8000,12000),'12']].map(([m,id])=>[m,cut(id),/can’t price a cut after/,'the planner’s own limit']),
- [mym('11'),ext('11'),/mid-year deal/,'the planner’s own limit; §1.E example 3 allows it in 2027'],
+ [mym('11'),ext('11'),/MYM/,'the planner’s own limit; §1.E example 3 allows it in 2027'],
  // these go together
  [ext('11'),swap(['11'],['21']),null,'§6.E3: the last thing a team does before a trade'],[tag('11'),swap(['11'],['21']),null,'§1.C8: a locked tag can be traded'],[mym('11'),swap(['11'],['21']),null,'§6.E2: the contract goes as it is'],
  [rs('12',8000,12000),swap(['12'],['21']),null,'§6.E2: the contract goes as it is'],[opt('13'),swap(['13'],['21']),null,'§6.E2: the contract goes as it is'],[up('14'),swap(['14'],['21']),null,'§1.B2: a trade is open to anyone on the roster'],
@@ -105,7 +105,7 @@ const LAST=[
  {name:'three-year',team:squad(5,[3000,3000,3000]),a:['1',V[1],V[2]],b:['2',V[1],V[2]],move:id=>mym(id,3),said:/7 three-year contracts in 2026/,free:cut('100','now')},
  {name:'loaded',team:squad(4,[3000,2000],{ld:1}),a:['1',V[1],V[2]],b:['2',V[1],V[2]],move:id=>ext(id,2,20000),said:/6 loaded contracts/,free:cut('100','now')},
  {name:'restructure',team:[],a:['1',T[1]],b:['2',T[1]],move:id=>rs(id,8000,12000),said:/4 restructures/,o:{used:{mym:{[MINE]:0},rsNext:{[MINE]:2}}}},
- {name:'mid-year',team:[],a:['1',V[1],V[2]],b:['2',V[1],V[2]],move:id=>mym(id),said:/5 mid-year deals/,o:{used:{mym:{[MINE]:3},rsNext:{[MINE]:0}}}},
+ {name:'mid-year',team:[],a:['1',V[1],V[2]],b:['2',V[1],V[2]],move:id=>mym(id),said:/5 MYMs/,o:{used:{mym:{[MINE]:3},rsNext:{[MINE]:0}}}},
  {name:'offense tag',team:[],a:['1',V[1]],b:['2',V[1]],move:tag,said:/2 offense tags/}
 ];
 test('last spot: either move alone takes it, the two together break the limit, in either order',()=>{

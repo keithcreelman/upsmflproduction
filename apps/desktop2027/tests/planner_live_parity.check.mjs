@@ -13,7 +13,7 @@
 //
 // Contracts run three years at most, so after they roll over two is the most a restructure can move, and that is what is tried here.
 // Two equal added years are left out below: the planner takes them as an even extension, the live review sends the owner to that same option.
-// Decided by one side only, so there is nothing to compare: the price of a cut, extension prices and windows, mid-year deals used and the league's dates (the
+// Decided by one side only, so there is nothing to compare: the price of a cut, extension prices and windows, MYMs used and the league's dates (the
 // live review shows the league's own answer), three-year contracts, the taxi ten, cap room for later years, and contracts that end before a trade (planner).
 // DIFFERENT lists where the two disagree. It is there to be read: a line leaves it only when the commissioner's ruling is in the document and in the code.
 import test from 'node:test';

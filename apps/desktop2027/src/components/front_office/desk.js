@@ -20,7 +20,7 @@ import { contractLog } from './contract_log_view.js';
 export const AREA = 'front-office', PLAN = 'Cap Plan';
 export const PLAN_PAGES = Object.freeze([['plan', 'My plan'], ['saved', 'Saved scenarios'], ['compare', 'Compare'], ['trade', 'Plan a trade'], ['teams', 'Teams'], ['contracts', 'Every contract'], ['dates', 'Dates']]);
 export const planHref = (page) => sectionHref(AREA, PLAN) + (page === 'plan' ? '' : `/${page}`);
-export const KIND = Object.freeze({ extend: 'Extension', mym: 'Mid-year deal' });
+export const KIND = Object.freeze({ extend: 'Extension', mym: 'MYM' });
 const DAY = 864e5;
 
 // ---------- what this visit remembers, one set for each person and team looked at ----------
@@ -102,7 +102,7 @@ export function openDesk(snapshot, team, draw = () => {}) {
 
 // ---------- words ----------
 /** The same words after a comma or a colon. */
-export const midway = (t) => t[0].toLowerCase() + t.slice(1);
+export const midway = (t) => (/^[A-Z]{2}/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
 /** A saved scenario in its own season, with the contracts and prices it was saved with, for the words about it. */
 export function savedView(d, s) {
   const season = seasonOf(s.snap) ?? d.team.season, Y = [0, 1, 2, 3].map((k) => season + k), fixed = (value) => ({ value, enumerable: true });
@@ -117,7 +117,7 @@ export function moveWords(d, m) {
   const x = d.terms(m.id);
   if (m.k === 'trade') return `Trade with ${d.teamOf(m.fid)}`;
   if (m.k === 'cut') return m.at === 'end' ? 'Cut after the season' : 'Cut now';
-  if (m.k === 'mym') return `Mid-year deal, ${YEARS[m.years]}${x ? ` at ${usd(x.y[0])}` : ''}`;
+  if (m.k === 'mym') return `MYM, ${YEARS[m.years]}${x ? ` at ${usd(x.y[0])}` : ''}`;
   if (m.k === 'up') return 'Move up from the taxi squad';
   if (m.k === 'opt') return `Use the rookie option${x?.op ? `, ${usd(x.op)}` : ''}`;
   if (m.k === 'tag') return `Tag, ${tagPrice(x)}`;

@@ -19,7 +19,7 @@ import {activeIn2025} from './taxi_2025.js';
 import {CALLUP_HISTORY} from './callup_history.js';
 import {usesWeek} from './callup_week.js';
 import {savedWeeks} from './nfl_weeks_2026.js';
-// League rules (docs/league_context_v1.md): roster 27 to 30 once the contract deadline has passed (roster_limit.js has today's limit), floor $260,000, four mid-year deals a season, option pays $5,000 over the third year.
+// League rules (docs/league_context_v1.md): roster 27 to 30 once the contract deadline has passed (roster_limit.js has today's limit), floor $260,000, four MYMs a season, option pays $5,000 over the third year.
 export const RULES=Object.freeze({rosterMin:27,rosterMax:SEASON_LIMIT,floor:260000,midYearDeals:4,midYearDays:14,windowDays:28,optionRaise:5000,optionFrom:2025,smallCut:5000});
 export const GROUPS=Object.freeze(['Quarterbacks','Running backs','Receivers','Tight ends','Kicker · punter','Defense',NO_POSITION]);
 const GROUP_OF={QB:0,RB:1,WR:2,TE:3,PK:4,PN:4,DL:5,LB:5,DB:5};
@@ -149,14 +149,14 @@ function actionsFor(row,{s,season,asOf,franchiseId,own,off,squad}){
   if(c.term===1&&start!==null&&asOf<start+RULES.midYearDays*DAY){
    const again=own.some(m=>m.at<start&&m.removed.includes('p'+row.id)&&m.franchiseId===franchiseId&&['freeAgent','blindBid'].includes(m.kind));
    const said=leagueAnswer(franchiseId,'midYear',{playerId:row.id}),his=said?.player,used=said?.limit;
-   if(his&&!his.eligible)add('mym','Mid-year deal','closed',null,his.why);
-   else add('mym','Mid-year deal','now','through '+dayLabel(momentDay(his?.closes??start+RULES.midYearDays*DAY)),'Two or three years at the same '+moneyExact(c.currentSalary)+' a year. '+(used?used.used+' of '+used.max+' used this season.':'A team gets '+RULES.midYearDeals+' of these a season; how many are used isn’t available here yet.')+(again&&!his?' This team dropped him earlier this season, so the wait after a drop may rule this out.':''));
+   if(his&&!his.eligible)add('mym','MYM','closed',null,his.why);
+   else add('mym','MYM','now','through '+dayLabel(momentDay(his?.closes??start+RULES.midYearDays*DAY)),'Two or three years at the same '+moneyExact(c.currentSalary)+' a year. '+(used?used.used+' of '+used.max+' used this season.':'A team gets '+RULES.midYearDeals+' of these a season; how many are used isn’t available here yet.')+(again&&!his?' This team dropped him earlier this season, so the wait after a drop may rule this out.':''));
   }
   if(rookie)add('extend','Extend','now',tagDay?'through '+dayLabel(tagDay.start):'deadline not set',priceWords(row,season),{because:'A rookie contract that is ending can be extended until the rookie extension deadline.'});
   else if(off.ahead===0&&on('extension'))add('extend','Extend','now',closes,priceWords(row,season),{because:'A player in his last year can be extended until the contract deadline.'});
   else if(pickedUp&&asOf<row.joined.at+RULES.windowDays*DAY){
    const open=row.joined.at+RULES.midYearDays*DAY;
-   add('extend','Extend',asOf>=open?'now':'later',(asOf>=open?'':'from '+dayLabel(momentDay(open))+' ')+'through '+dayLabel(momentDay(row.joined.at+RULES.windowDays*DAY)),priceWords(row,season),{because:'Picked up '+dayLabel(momentDay(row.joined.at))+'. The mid-year deal comes first, then the extension.'});
+   add('extend','Extend',asOf>=open?'now':'later',(asOf>=open?'':'from '+dayLabel(momentDay(open))+' ')+'through '+dayLabel(momentDay(row.joined.at+RULES.windowDays*DAY)),priceWords(row,season),{because:'Picked up '+dayLabel(momentDay(row.joined.at))+'. The MYM comes first, then the extension.'});
   }else if(row.joined?.kind==='trade'&&asOf<row.joined.at+RULES.windowDays*DAY)add('extend','Extend','now','through '+dayLabel(momentDay(row.joined.at+RULES.windowDays*DAY)),priceWords(row,season),{because:'Traded for '+dayLabel(momentDay(row.joined.at))+', which opens his window for '+Math.round(RULES.windowDays/7)+' weeks.'});
  }
  // the league has the last word on whether he can be extended today
@@ -222,7 +222,7 @@ const todoFor=(row,season)=>{
  if(row.kind==='Tag')return {tone:'warn',text:'Auction only'};
  const ext=row.actions.find(a=>a.key==='extend');
  if(ext?.state==='now')return {tone:'act',text:'Can extend now'};
- if(has('mym'))return {tone:'act',text:'Mid-year deal open'};
+ if(has('mym'))return {tone:'act',text:'MYM open'};
  if(canTag(row))return {tone:'act',text:'Can be tagged'};
  if(row.actions.some(a=>a.key==='option'&&a.state==='now'))return {tone:'act',text:'Rookie option open'};
  if(has('option')&&row.end===season+1)return {tone:'quiet',text:'Option decided in '+row.end};

@@ -1,5 +1,6 @@
 // My plan as one board: what each season has left, the players and picks waiting on a decision, and what the plan does about them.
 // Every price and rule comes from data/planner.js, and a choice made here is the same move Quick look makes. Nothing is sent.
+import { actionInText } from './action_tag.js';
 import { h, $ } from '../../lib/dom.js';
 import { StackBar } from '../../lib/svg.js';
 import { plural } from '../../format/index.js';
@@ -75,8 +76,8 @@ function Row(d, { r, it }) {
     what.filter(Boolean).length ? h('div', { class: 'fo-dec-does' }, what) : null,
     h('div', { class: 'fo-dec-act' }, ends && !it.to ? h('div', { class: 'fo-either', role: 'group', 'aria-label': `Keep or let go: ${name}` }, pick('Keep', state === 'keep' ? '' : from, state === 'keep', keep, 'keep'), pick('Let go', '', state === 'go', drop, 'go')) : null, more), open ? Ways(d, r, it) : null);
 }
-/** "Mid-year deal by Thu, Jan 7, 9:00 AM ET, then extension by Jan 21" */
-function dueWords(d, id) { const [first, ...rest] = windowsOf(d, id); return !first || first[2] ? '' : [`${KIND[first[0]]} by ${at(first[1])}`, ...rest.map((w) => `then ${KIND[w[0]].toLowerCase()} by ${brief(w[1], d.now)}`)].join(', '); }
+/** "MYM by Thu, Jan 7, 9:00 AM ET, then extension by Jan 21" */
+function dueWords(d, id) { const [first, ...rest] = windowsOf(d, id); return !first || first[2] ? '' : [`${KIND[first[0]]} by ${at(first[1])}`, ...rest.map((w) => `then ${actionInText(w[0])} by ${brief(w[1], d.now)}`)].join(', '); }
 const notAdvice = (d) => `The lowest ${d.next} cost isn’t a recommendation: compare how long each choice lasts, what it costs in later seasons, and what it uses up. ${tagRivals(d)}`;
 const tagRivals = (d) => { const { sides, total } = tagStatus(d.team); return total ? `A team has two tags at most: ${sides.filter((s) => s.can.length).map((s) => `one ${s.key} tag, for ${plural(s.can.length, 'player')} who could use it`).join('; ')}.` : ''; };
 const SAYS = { now: (d) => `A window to keep each of these closes soon. Do nothing and the contract ends. ${notAdvice(d)}`, open: (d) => `These contracts end with ${d.team.season} too, and there is still time. ${notAdvice(d)}`, keep: () => 'In this plan only, until you do it under Contract Actions.', go: () => '', signed: (d) => `Under contract for ${d.next}. Nothing to do unless you want to change one.` };

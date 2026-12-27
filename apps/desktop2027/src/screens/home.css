@@ -173,7 +173,7 @@
 .halerts > * { margin:0; }
 .halerts > .hlabel:not(:first-child) { margin-top:var(--ups-space-3); }
 .hupdate:is(.is-required,.is-warning) { border-color:var(--ups-color-status-warning); }
-.htag.is-required,.halert-failed strong { color:var(--ups-color-status-warning); }
+.htag.is-required { color:var(--ups-color-status-danger); }
 
 /* Home with league data: the days left before each date, and your starters with their points. */
 .h-lead,.h-lead > * { min-width:0; }
@@ -294,14 +294,19 @@
 .hrace { margin-top:var(--ups-space-4); display:grid; gap:var(--ups-space-2); justify-items:start; }
 .hrace .ukv { justify-self:stretch; }
 
-/* Home, part by part. Each kind of thing looks like itself: what needs an answer is amber, the week's game is the page's work, the team is one card with its
+/* Home, part by part. Each kind of thing looks like itself: what needs an answer is red, a check that couldn't run is plain, the week's game is the page's work, the team is one card with its
    own mark, dates are tiles, UPS Center is a newspaper and UPS Wire is a feed. */
-.is-league .halerts.sx-do { gap:0; } .is-league .halerts.sx-do > .hlabel { padding:var(--ups-space-4) var(--ups-space-6); background:var(--ups-color-status-warning-surface); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-status-warning); font-family:var(--ups-font-display); font-size:var(--ups-size-dek); font-weight:var(--ups-weight-bold); line-height:var(--ups-lh-heading); color:var(--ups-color-text-primary); }
-.is-league .halerts.sx-do > :not(.hlabel) { border:0; border-radius:0; margin:0; padding:var(--ups-space-4) var(--ups-space-6); } .is-league .halerts.sx-do > * + :not(.hlabel) + * { border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
-.is-league .halerts.is-clear { padding:var(--ups-space-4) var(--ups-space-6); background:var(--ups-color-status-success-surface); border-left:calc(var(--ups-border-width-rule) + var(--ups-border-width-emphasis)) solid var(--ups-color-status-success); border-radius:var(--ups-radius-container); } .halerts.is-clear > .hlabel { margin:0; }
-.is-league .halerts:not(.sx-do,.is-clear) { gap:0; margin-top:var(--ups-space-6); } .is-league .halerts:not(.sx-do,.is-clear) > .hlabel { padding-block:var(--ups-space-3); border-top:var(--ups-border-width-emphasis) solid var(--ups-color-border-strong); font-size:var(--ups-size-body); color:var(--ups-color-text-primary); }
-.is-league .halerts:not(.sx-do,.is-clear) > .hupdate { background:transparent; border-width:0 0 var(--ups-border-width-hairline); border-color:var(--ups-color-border-subtle); border-radius:0; padding:var(--ups-space-3) 0; } .is-league .halerts:not(.sx-do,.is-clear) > p { padding-top:var(--ups-space-3); }
-.h-closing .h-left { font-family:var(--ups-font-display); font-size:var(--ups-size-dek); color:var(--ups-color-status-warning); } .hlabel small { font-weight:var(--ups-weight-regular); color:var(--ups-color-text-secondary); }
+.is-league .halerts.h-act { gap:0; background:var(--ups-color-surface-raised); border:var(--ups-border-width-hairline) solid var(--ups-color-border-control); border-left-width:calc(var(--ups-border-width-rule) + var(--ups-border-width-emphasis)); }
+.is-league .halerts.h-act.is-required { border-color:var(--ups-color-status-danger); } .is-league .halerts.h-act > .hlabel { padding:var(--ups-space-4) var(--ups-space-6) 0; font-family:var(--ups-font-display); font-size:var(--ups-size-dek); font-weight:var(--ups-weight-bold); line-height:var(--ups-lh-heading); color:var(--ups-color-status-danger); }
+.is-league .halerts.h-act > :not(.hlabel) { border:0; border-radius:0; margin:0; padding:var(--ups-space-4) var(--ups-space-6); } .is-league .halerts.h-act > * + :not(.hlabel) { border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.home-page .h-clear { font-size:var(--ups-size-lede); font-weight:var(--ups-weight-semibold); }
+.h-more { border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); font-size:var(--ups-size-small); } .h-act + .h-more,.h-clear + .h-more { margin-top:var(--ups-space-4); }
+.h-more > summary { padding-block:var(--ups-space-3); cursor:pointer; line-height:var(--ups-lh-body); } .h-more > summary:hover b { text-decoration:underline; } .h-more-b { display:grid; gap:var(--ups-space-3); padding:0 0 var(--ups-space-4) var(--ups-space-5); } .h-more-b p { margin:0; }
+.h-more .hupdate { background:transparent; border-width:0 0 var(--ups-border-width-hairline); border-color:var(--ups-color-border-subtle); border-radius:0; padding:var(--ups-space-3) 0; }
+.h-checks,.hrun-teams,.hrun-teams ul { list-style:none; margin:0; padding:0; display:grid; gap:var(--ups-space-2); }
+.is-league .halerts:not(.h-act) { gap:0; margin-top:var(--ups-space-6); } .is-league .halerts:not(.h-act) > .hlabel { padding-block:var(--ups-space-3); border-top:var(--ups-border-width-emphasis) solid var(--ups-color-border-strong); font-size:var(--ups-size-body); color:var(--ups-color-text-primary); }
+.is-league .halerts:not(.h-act) > .hupdate { background:transparent; border-width:0 0 var(--ups-border-width-hairline); border-color:var(--ups-color-border-subtle); border-radius:0; padding:var(--ups-space-3) 0; } .is-league .halerts:not(.h-act) > p { padding-top:var(--ups-space-3); }
+.h-closing .h-left { font-family:var(--ups-font-display); font-size:var(--ups-size-dek); color:var(--ups-color-text-primary); } .hlabel small { font-weight:var(--ups-weight-regular); color:var(--ups-color-text-secondary); }
 .h-closing .fo-nm { border:0; background:transparent; padding:0; color:inherit; font:inherit; text-align:left; text-decoration:underline; text-decoration-color:var(--ups-color-border-control); cursor:pointer; }
 .is-league:not(.is-out) #home-lead,.is-out #home-lead { padding:var(--ups-space-5) var(--ups-space-6) var(--ups-space-6); background:var(--ups-color-surface-raised); border-top:var(--ups-border-width-rule) solid var(--ups-color-accent-interactive); }
 .home-page.is-league #home-rail.hrail { padding:0; background:transparent; gap:var(--ups-space-8); }
@@ -316,4 +321,11 @@
 .is-league #home-pulse:not(.is-collapsed) { padding:var(--ups-space-5) var(--ups-space-6); background:var(--ups-color-surface-chip); border-radius:var(--ups-radius-container); }
 .hwire-part + .hwire-part { margin-top:var(--ups-space-5); padding-top:var(--ups-space-4); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-control); } .hwire-part h3 { font-size:var(--ups-size-body); }
 .hwire { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(24ch,1fr)); gap:var(--ups-space-3) var(--ups-space-6); } .hwire li { display:flex; gap:var(--ups-space-3); font-size:var(--ups-size-small); } .hwire .num { min-width:3ch; font-family:var(--ups-font-display); font-size:var(--ups-size-dek); } .hwire small { display:block; } .hwire .is-none .num { color:var(--ups-color-text-secondary); }
-@media (width < 600px) { .is-league .halerts.sx-do > :is(.hlabel,:not(.hlabel)),.is-league.is-league #home-lead { padding-inline:var(--ups-space-5); } }
+@media (width < 600px) { .is-league .halerts.h-act > *,.is-league.is-league #home-lead { padding-inline:var(--ups-space-5); } }
+
+/* A game that can be opened: the heading is the link, and the whole card takes the click. */
+.hpath-game:has(.hgo),.hmatch-opponent:has(.hgo),.hgame:has(.hgo) { position:relative; } :is(.hpath-game,.hmatch-opponent,.hgame) .hgo::after { content:''; position:absolute; inset:0; } :is(.hpath-game,.hmatch-opponent,.hgame):has(.hgo):hover { background:var(--ups-color-surface-chip); } .hmatch-opponent-name .hgo { color:inherit; }
+/* My snapshot: four figures to read first, the rest under them. */
+.hfigs { list-style:none; margin:0 0 var(--ups-space-5); padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ups-space-5); } .hfigs li { display:grid; align-content:start; min-width:0; } .hfigs span,.hfigs small { font-size:var(--ups-size-caption); color:var(--ups-color-text-secondary); } .hfigs b { font-family:var(--ups-font-display); font-size:var(--ups-player-card-name); line-height:var(--ups-lh-heading); overflow-wrap:anywhere; } .hfigs b.is-none { font-size:var(--ups-size-body); } .hfigs .ulink { font-size:var(--ups-size-caption); }
+/* One blind-bid run opened up: every winner, by team. */
+.hrun { margin-top:var(--ups-space-2); } .hrun > summary { cursor:pointer; color:var(--ups-color-accent-interactive); font-weight:var(--ups-weight-semibold); } .hrun-teams { margin-block:var(--ups-space-4); gap:var(--ups-space-5); } .hrun-teams .hrun-team { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-3); margin-bottom:var(--ups-space-2); } .hrun-teams ul > li { display:grid; grid-template-columns:6ch minmax(0,1fr); gap:var(--ups-space-3); } .hrun-teams small { display:block; }

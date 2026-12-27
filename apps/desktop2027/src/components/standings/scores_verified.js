@@ -11,8 +11,9 @@ import { has, otherTeam, pointsOf, resultOf, allGames, lastWeek, isFinal, scoreS
 const team=id=>FranchiseCell({franchise:franchiseById(id)});
 const points=n=>n==null?EN_DASH:n.toFixed(1);
 const chip=r=>r?h('span',{class:'gd-chip gd-'+r.toLowerCase()},{W:'Won',L:'Lost',T:'Tied'}[r]):'Not played yet';
-/** Where a matchup opens in Game Day: your own on My Matchups with that opponent chosen, anyone else's on that week's scoreboard. */
-export const matchupHref=(g,me)=>has(g,me)?sectionHref('game-day','My Matchups')+'/week-'+g.week+'/vs-'+otherTeam(g,me):sectionHref('game-day','Scoreboard')+'/week-'+g.week;
+/** Where a matchup opens, everywhere on the site: the team being viewed gets its own matchup page with that opponent chosen, any other game is found and marked on
+ *  that week's scoreboard. Played, being played or still to come, the address is the same. */
+export const matchupHref=(g,me)=>has(g,me)?sectionHref('game-day','My Matchups')+'/week-'+g.week+'/vs-'+otherTeam(g,me):sectionHref('game-day','Scoreboard')+'/week-'+g.week+'/game-'+g.franchiseA+'-'+g.franchiseB;
 const Open=(g,me)=>h('a',{class:'ulink sc-open',href:matchupHref(g,me),'aria-label':'Open Week '+g.week+', '+fname(g.franchiseA)+' and '+fname(g.franchiseB)+', in Game Day'},'Game Day');
 export function VerifiedScores(snapshot,viewingId,selectedWeek,onWeek){
   const last=lastWeek(snapshot),week=Math.min(Math.max(1,selectedWeek),last),post=isPostseason(snapshot,week),final=isFinal(snapshot,week);

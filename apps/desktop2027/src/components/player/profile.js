@@ -35,7 +35,7 @@ import { openDock, roomForDock } from './dock.js';
 import { LiveLine } from '../game_day/live_line.js';
 import { markSlides } from '../kit/slide.js';
 
-const LONG = { extend: (b) => `Extend ${b.label}`, mym: (b) => `Mid-year deal, ${b.label}` };
+const LONG = { extend: (b) => `Extend ${b.label}`, mym: (b) => `MYM, ${b.label}` };
 const spelled = (row, a, season) => starts(row, a, season).map((b) => ({ ...b, full: LONG[a.key]?.(b) ?? b.label }));
 /** What the viewing team can start for its own player now: Front Office's buttons, with the ones that ask a length spelled out. */
 export function ownActions(snapshot, franchiseId, playerId) {

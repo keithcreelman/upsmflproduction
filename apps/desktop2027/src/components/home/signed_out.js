@@ -16,17 +16,19 @@ import {whenLabel} from '../standings/calendar_verified.js';
 import {dayName,dayLine} from '../../data/league_days.js';
 import {ComingUp} from './home_more.js';
 import {FrontIssue} from './front_issue.js';
+import {matchupHref} from '../standings/scores_verified.js';
 
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('arrow-right'));
 const team=id=>FranchiseCell({franchise:franchiseById(id)});
 export const NEVER_SIGNED_OUT='Never shown signed out: Alerts, bids, offers, watchlists, draft queues, saved scenarios, what an owner has to do, and commissioner items. This page never guesses whose team this is.';
 
 const side=(id,seed,points,won,waiting)=>h('span',{class:'hg-side'+(won?' is-won':'')},seed?h('span',{class:'num hseed'},seed):null,id?team(id):h('span',{class:'muted'},waiting),points==null?null:h('b',{class:'num hscore'},points.toFixed(1)));
-const row=(a,b,note)=>h('li',{class:'hgame'},a,h('span',{class:'muted hg-at'},'at'),b,note?h('small',{class:'muted'},note):null);
+/** g: {week, franchiseA, franchiseB}, null while a side isn't known. The link covers the row, so the row opens that game on the scoreboard. */
+const row=(a,b,note,g=null)=>h('li',{class:'hgame'},a,h('span',{class:'muted hg-at'},'at'),b,note?h('small',{class:'muted'},note):null,g?h('a',{class:'ulink hgo',href:matchupHref(g,null)},'Scoreboard',h('span',{class:'sr-only'},': '+franchiseById(g.franchiseA).name+' and '+franchiseById(g.franchiseB).name)):null);
 /** One bracket's games in a week, with the teams that wait. */
 function bracketWeek(s,b,week){
  const games=bracketGames(b).filter(g=>g.week===week),idle=week===s.throughWeek+1?b.seeds.slice(0,2):[];
- return h('div',{class:'hg-block'},h('h3',{class:'hlabel'},b.name),h('ul',{class:'hgames'},games.map(g=>row(...g.slots.map(x=>side(x.franchiseId,x.seed,x.points,x.result==='W',x.pending)),g.title.replace(/^Game \d$/,''))),
+ return h('div',{class:'hg-block'},h('h3',{class:'hlabel'},b.name),h('ul',{class:'hgames'},games.map(g=>row(...g.slots.map(x=>side(x.franchiseId,x.seed,x.points,x.result==='W',x.pending)),g.title.replace(/^Game \d$/,''),g.slots.every(x=>x.franchiseId)?{week,franchiseA:g.slots[0].franchiseId,franchiseB:g.slots[1].franchiseId}:null)),
   idle.length?h('li',{class:'hgame'},h('span',{class:'muted'},'Byes'),...idle.map((id,i)=>side(id,i+1))):null));
 }
 /** This week's games for the whole league: both brackets in the playoffs, every pairing before them. */
@@ -35,7 +37,7 @@ export function WeekGames(s){
  if(!Number.isInteger(week)||week<1)return h('section',{class:'hsec','aria-labelledby':'spotlight-h'},h('h2',{id:'spotlight-h'},'This week'),h('p',null,'No game is on the schedule.'));
  const games=gamesOf(s,week),pts=(g,id)=>pointsOf(g,id)??scoreSoFar(s,week,id).points;
  return h('section',{class:'hsec',id:'home-week','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},(post?'Playoffs · ':'')+'Week '+week+(isFinal(s,week)?' · final':'')),link(post?'Brackets':'Scores',post?'game-day/playoffs':'league/scores-and-schedule')),
-  post?h('div',{class:'hg-sides'},sides.map(b=>bracketWeek(s,b,week))):games.length?h('ul',{class:'hgames is-wide'},games.map(g=>row(side(g.franchiseA,null,pts(g,g.franchiseA),resultOf(g,g.franchiseA)==='W'),side(g.franchiseB,null,pts(g,g.franchiseB),resultOf(g,g.franchiseB)==='W')))):h('p',null,'No game is on the schedule.'));
+  post?h('div',{class:'hg-sides'},sides.map(b=>bracketWeek(s,b,week))):games.length?h('ul',{class:'hgames is-wide'},games.map(g=>row(side(g.franchiseA,null,pts(g,g.franchiseA),resultOf(g,g.franchiseA)==='W'),side(g.franchiseB,null,pts(g,g.franchiseB),resultOf(g,g.franchiseB)==='W'),null,{...g,week}))):h('p',null,'No game is on the schedule.'));
 }
 /** Best record first, points scored between equal records (board f08). Seeds follow the league's own order, and are in League. */
 export const byRecord=rows=>[...rows].sort((a,b)=>share(b)-share(a)||b.wins-a.wins||(a.pointsFor===null||b.pointsFor===null?(a.pointsFor===null)-(b.pointsFor===null):b.pointsFor-a.pointsFor));
