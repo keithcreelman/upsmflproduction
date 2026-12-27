@@ -150,6 +150,7 @@ import './center_front.check.mjs';
 import './home_utilities.check.mjs';
 import './home_season.check.mjs';
 import './home_alerts.check.mjs';
+import './exceptions_and_league.check.mjs';
 import './shell_panels.check.mjs';
 import './office_first_round.check.mjs';
 import './office_taxi.check.mjs';
