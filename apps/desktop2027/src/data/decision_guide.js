@@ -1,6 +1,7 @@
 // The off-season decision guide: every date in order, what is decided there, what it does, what it waits for, and whether anything is asked of the owner.
 // Dates and their sources come from offseason() (cap_team.js). Pure data. A date nobody has set blocks its row; it is never guessed.
-import {offseason,canTag,EACH_KIND,RULES} from './cap_team.js';
+import {offseason,tagConfirmed,tagInReview,EACH_KIND,RULES} from './cap_team.js';
+import {reviewWords} from './tag_status.js';
 import {kindOpen} from './cap_season.js';
 export const GUIDE_STATES=Object.freeze({done:'Completed',passed:'Passed',next:'Upcoming',auto:'Automatic',blocked:'Blocked',late:'Overdue'});
 export const BASIS_WORDS=Object.freeze({set:'Official',rule:'Calculated',unset:'Not set'});
@@ -9,7 +10,7 @@ const some=(names,most=4)=>names.length>most?list([...names.slice(0,most),names.
 /** chosen: {offense: row, defense: row} from the owner's own tag choices, or {} . -> [{key, state, title, detail, waits, note, day, time, basis, days, go}] */
 export function decisionGuide(snapshot,team,chosen={}){
  const {season:next,ahead,open}=team.off,dates=Object.fromEntries(offseason(snapshot,team).map(r=>[r.key,r])),has=(key,test=()=>true)=>team.rows.filter(r=>r.actions.some(a=>a.key===key)&&test(r)),names=rows=>rows.map(r=>r.name);
- const rookie=r=>/^Rookie/.test(r.contract.contractStatus),tags=ahead?team.rows.filter(canTag):[],leaving=ahead?has('extend',r=>r.finalYear&&rookie(r)):[];
+ const rookie=r=>/^Rookie/.test(r.contract.contractStatus),tags=ahead?team.rows.filter(tagConfirmed):[],review=ahead?team.rows.filter(tagInReview).length:0,leaving=ahead?has('extend',r=>r.finalYear&&rookie(r)):[];
  const extend=has(ahead?'extendLater':'extend',r=>!rookie(r)),option=has('option',r=>r.end===next),restructure=has('restructure'),picks=dates.rookieDraft?.detail??'',side=s=>chosen[s]?chosen[s].name+' chosen, not locked':'none chosen';
  const shown=ahead?'MFL shows it after it opens its '+next+' season.':null,turned=(kind,words)=>kindOpen(team.off,kind)===true?null:'The commissioner turning on '+words,rows=[];
  // kind: 'choice' (optional), 'auto' (the league does it), 'must' (something is required by then)
@@ -20,7 +21,7 @@ export function decisionGuide(snapshot,team,chosen={}){
  };
  add('opens','choice','The '+next+' offseason opens',EACH_KIND);
  add('rollForward','auto','MFL opens the '+next+' season','The rules put it between March 1 and March 15.');
- add('tag','choice','Tag choice (optional)'+(ahead?'. Offense: '+side('offense')+'. Defense and kickers: '+side('defense'):''),!ahead?'One for offense and one for defense, kickers and punters.':(tags.length?tags.length+' players can be tagged. ':'Nobody can be tagged. ')+'A tagged player can’t be extended or given an MYM, and goes to the next auction.',{on:'tagDeadline',time:'23:59',waits:turned('tag','tags'),note:shown,go:'tags'});
+ add('tag','choice','Tag choice (optional)'+(ahead?'. Offense: '+side('offense')+'. Defense and kickers: '+side('defense'):''),!ahead?'One for offense and one for defense, kickers and punters.':(tags.length?tags.length+' players can be tagged':'Nobody can be tagged')+reviewWords(review)+'. '+'A tagged player can’t be extended or given an MYM, and goes to the next auction.',{on:'tagDeadline',time:'23:59',waits:turned('tag','tags'),note:shown,go:'tags'});
  add('rookieExtension','choice','Rookie-contract extensions (optional)',leaving.length?'Open until then for '+some(names(leaving))+'.':'No rookie contract is running out.',{on:'tagDeadline',time:'23:59',note:shown,go:'extend'});
  add('rookieDraft','choice','Rookie Draft',picks+' Each pick’s salary is set by its slot.',{go:'draft'});
  add('expiredRookieAuction','auto','Rookies who weren’t extended or tagged go to the Expired Rookie Auction',leaving.length?'On this roster that would be '+some(names(leaving))+'.':'Nobody on this roster is affected.',{waits:'The tag and rookie extension deadline'});

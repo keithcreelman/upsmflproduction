@@ -213,9 +213,13 @@ const tagWords=t=>!t?'':t.ok?'Estimate: '+(t.atLeast?'at least ':'')+moneyExact(
 /** Traded for with an extension on his contract. The rules bar a tag only when the same owner extended him that year; the league's own tag list also leaves out a player whose
  *  last extension came from another team. Which one governs isn't settled, so he is listed with the question beside him. */
 export const lastExtendedElsewhere=row=>row.kind==='Extension'&&row.joined?.kind==='trade';
-export const EXTENDED_ELSEWHERE='Check first: he came in a trade with an extension on his contract. If another team made it, the league’s tag list may not allow a tag.';
+export const EXTENDED_ELSEWHERE='Awaiting review: he came in a trade with an extension on his contract. If another team made it, the league’s tag list may not allow a tag.';
 /** Can this team tag him for next season? The one answer every page counts from. A contract that ends, not tagged last time, not on the taxi squad, at a listed position. */
 export const canTag=row=>row.actions.some(a=>a.key==='tag')&&Boolean(row.tag?.side);
+/** Of those, the ones the commissioner hasn't settled. They are never in a count of who can be tagged: every page counts them apart. */
+export const tagInReview=row=>canTag(row)&&lastExtendedElsewhere(row);
+/** The ones nothing stands in the way of. */
+export const tagConfirmed=row=>canTag(row)&&!lastExtendedElsewhere(row);
 const todoFor=(row,season)=>{
  const has=k=>row.actions.some(a=>a.key===k),c=row.contract;
  if(!c)return null;
@@ -223,6 +227,7 @@ const todoFor=(row,season)=>{
  const ext=row.actions.find(a=>a.key==='extend');
  if(ext?.state==='now')return {tone:'act',text:'Can extend now'};
  if(has('mym'))return {tone:'act',text:'MYM open'};
+ if(tagInReview(row))return {tone:'quiet',text:'Tag awaiting review'};
  if(canTag(row))return {tone:'act',text:'Can be tagged'};
  if(row.actions.some(a=>a.key==='option'&&a.state==='now'))return {tone:'act',text:'Rookie option open'};
  if(has('option')&&row.end===season+1)return {tone:'quiet',text:'Option decided in '+row.end};
@@ -261,23 +266,24 @@ export function whatIf(team,row,move){
 }
 /**
  * What a cut today does, in the parts an owner has to tell apart. A penalty is charged to the season it falls in (league_context_v1.md D1), which is not always
- * the season whose salary comes off. -> {penalty, chargedTo, years: [{season, released, penalty, net}]} for this season and next, or null without a contract.
+ * the season whose salary comes off. -> {penalty, chargedTo, years: [{season, released, penalty, net}]} for this season and the next two, or null without a contract.
  * released: salary that stops counting (injured reserve counts half this season and in full after it, taxi $0). net: released less the penalty; null while either isn't known.
  */
 export function cutEffect(row,season){
  if(!row.contract)return null;
  const penalty=row.cut.cost,to=row.chargeSeason,part=(year,released)=>{const charge=penalty===0?0:penalty===null||!to?null:to===year?penalty:0;return {season:year,released,penalty:charge,net:charge===null?null:released-charge};};
- return {penalty,chargedTo:to,years:[part(season,row.counts),part(season+1,row.status==='taxi'||row.years.length<2?0:row.years[1])]};
+ const later=k=>row.status==='taxi'||row.years.length<=k?0:row.years[k];
+ return {penalty,chargedTo:to,years:[part(season,row.counts),part(season+1,later(1)),part(season+2,later(2))]};
 }
 /** The off-season in date order: what is known, and which dates nobody has set yet. */
 export function offseason(snapshot,team){
  const {season:next,ahead,opens,open}=team.off,names=rows=>rows.map(r=>r.name),days=day=>Math.round((Date.parse(day)-Date.parse(team.today))/86400000);
- const expiring=ahead?team.rows.filter(r=>r.actions.some(a=>a.key==='tag')):[],rookies=ahead?team.rows.filter(r=>r.finalYear&&r.actions.some(a=>a.key==='extend')&&/^Rookie/.test(r.contract.contractStatus)):[];
+ const expiring=ahead?team.rows.filter(r=>r.actions.some(a=>a.key==='tag')&&!lastExtendedElsewhere(r)):[],review=ahead?team.rows.filter(tagInReview):[],rookies=ahead?team.rows.filter(r=>r.finalYear&&r.actions.some(a=>a.key==='extend')&&/^Rookie/.test(r.contract.contractStatus)):[];
  const picks=(snapshot.draft?.inventory??[]).filter(p=>p.year===next&&p.holderFranchiseId===team.franchiseId).sort((a,b)=>a.round-b.round);
  const rounds=[...new Set(picks.map(p=>p.round))].map(r=>{const n=picks.filter(p=>p.round===r).length;return 'Round '+r+(n>1?' ('+n+')':'');});
  const later=team.rows.filter(r=>r.actions.some(a=>a.key==='option'&&r.end===next||a.key==='restructure'||a.key===(ahead?'extendLater':'extend')&&!/^Rookie/.test(r.contract.contractStatus)));
  const text={
-  tagDeadline:['Tag and rookie extension deadline',(!ahead?'Tags are optional: one for offense and one for defense, kickers and punters.':expiring.length?'Tags are optional: '+expiring.length+' expiring contracts can be tagged.':'No expiring contract can be tagged.')+(rookies.length?' Rookie contracts that can be extended until then: '+names(rookies).join(', ')+'.':'')],
+  tagDeadline:['Tag and rookie extension deadline',(!ahead?'Tags are optional: one for offense and one for defense, kickers and punters.':expiring.length?'Tags are optional: '+expiring.length+' expiring contracts can be tagged.':'No expiring contract can be tagged.')+(review.length?' '+review.length+' more awaiting review: '+names(review).join(', ')+'.':'')+(rookies.length?' Rookie contracts that can be extended until then: '+names(rookies).join(', ')+'.':'')],
   rookieDraft:['Rookie Draft',snapshot.draft?(picks.length?'Picks held: '+rounds.join(', ')+'.':'No '+next+' picks held.'):'The picks aren’t available here yet.'],
   expiredRookieAuction:['Expired Rookie Auction','Rookie contracts that ran out and weren’t extended or tagged go here.'],
   cutDeadline:['Last cuts before the auction','Cuts close 48 hours before the Free Agent Auction opens.'],

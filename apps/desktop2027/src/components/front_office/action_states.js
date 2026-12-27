@@ -10,7 +10,7 @@ import { openPlayerProfile } from '../player/profile.js';
 import { kindOpen } from '../../data/cap_season.js';
 import { openingNote, lastExtendedElsewhere, EXTENDED_ELSEWHERE } from '../../data/cap_team.js';
 import { doesWords } from './intent.js';
-import { tagStatus } from '../../data/tag_status.js';
+import { tagStatus, reviewWords } from '../../data/tag_status.js';
 import { sectionHref } from '../kit/kit.js';
 import { moveKey } from '../../data/plans.js';
 import { ActionTag, ActionKey } from './action_tag.js';
@@ -21,7 +21,7 @@ const KINDS = [['', 'Every kind'], ['extend', 'Extensions'], ['mym', 'MYMs'], ['
 const dayEnd = (d) => (d ? Date.parse(`${d}T23:59:59-04:00`) : null);   // these dates all fall in daylight time
 
 /** The one allowance every tag choice below draws on: how many could use a tag, and how few there are. */
-const TagLine = (d) => { const t = tagStatus(d.team); return t.total ? h('p', { class: 'fo-allow' }, h('b', null, `${t.season} tags: at most two. `), t.sides.filter((s) => s.can.length).map((s, i) => `${i ? ' ' : ''}One for ${s.key === 'offense' ? 'offense' : 'defense, a kicker or a punter'}, and ${plural(s.can.length, 'player')} could use it.`), ' ', h('a', { class: 'ulink', href: `${sectionHref('front-office', 'Contract Actions')}/tags` }, 'Compare tags')) : null; };
+const TagLine = (d) => { const t = tagStatus(d.team); return t.total || t.review ? h('p', { class: 'fo-allow' }, h('b', null, `${t.season} tags: at most two. `), t.sides.filter((s) => s.can.length || s.review.length).map((s, i) => `${i ? ' ' : ''}One for ${s.key === 'offense' ? 'offense' : 'defense, a kicker or a punter'}: ${plural(s.can.length, 'player')} could use it${reviewWords(s.review.length)}.`), ' ', h('a', { class: 'ulink', href: `${sectionHref('front-office', 'Contract Actions')}/tags` }, 'Compare tags')) : null; };
 /** How far along it is, for its label. Something that has closed isn't an action any more, so it has none. */
 export const stageOf = (a) => (a.ask && a.st !== 'closed' ? 'ask' : { open: 'open', soon: 'soon', off: 'can', next: 'soon' }[a.st] ?? null);
 /** What can be done with one contract: [{ r, k, what, st, from, to }]. */

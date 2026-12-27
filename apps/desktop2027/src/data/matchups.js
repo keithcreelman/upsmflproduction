@@ -1,6 +1,7 @@
 // A player's games and the teams he plays, for a lineup decision: which games are over, which one is this week's, what is still to come, and how good the other
 // team has been. Everything is counted from finished games. None of it is a forecast, and nothing here rates a matchup. Pure data; unknown stays null, never 0.
 import { LAST_WEEK, logRows } from './player_stats.js';
+import { ranks } from './statistics_model.js';
 import { formatOf } from './playoffs_rules.js';
 
 /** The week being played, or null once the season is over. */
@@ -13,17 +14,42 @@ export const phaseOf = (game, now) => (!game ? null : game.final ? 'over' : !gam
 /**
  * Every week of his UPS season, in order: { week, state: 'done' | 'now' | 'later', bye, game, points, place, of, phase, allows, playoffs }.
  * games: seasonGames() or the saved ones, or null. allowed: pointsAllowed() or null. box: his weekly NFL lines, which say what team he was on, or null.
- * A finished game never carries the opponent's rank: that game is part of what the rank is made of.
+ * A finished game never carries the opponent's rank: that game is part of what the rank is made of. before: what each team gave up before the week being played,
+ * for that week's own game. Without it that game carries `allowed`, which may already count some of the week.
  */
-export function schedule(player, index, { games, allowed = null, box = null, now }) {
+export function schedule(player, index, { games, allowed = null, before = null, box = null, now }) {
   if (!games) return [];
   const open = openWeek(index), first = playoffsFrom(index.season), past = logRows(player, box, games), list = player.team ? games.byTeam[player.team] ?? [] : [];
   return Array.from({ length: LAST_WEEK }, (_, i) => {
     const week = i + 1, playoffs = first !== null && week >= first, old = past.find((r) => r.week === week);
     if (week <= index.through) return Object.freeze({ week, state: 'done', bye: Boolean(old?.bye), game: old?.game ?? null, points: old?.points ?? null, place: old?.place ?? null, of: old?.of ?? null, phase: 'over', allows: null, playoffs });
     const game = list.find((g) => g.week === week) ?? null, state = week === open ? 'now' : 'later', scored = state === 'now' ? player.later?.find((w) => w.week === week)?.points ?? null : null;
-    return Object.freeze({ week, state, bye: player.bye === week, game, points: scored, place: null, of: null, phase: state === 'now' ? phaseOf(game, now) : 'ahead', allows: game ? allowed?.teams[game.opponent]?.[player.pos] ?? null : null, playoffs });
+    return Object.freeze({ week, state, bye: player.bye === week, game, points: scored, place: null, of: null, phase: state === 'now' ? phaseOf(game, now) : 'ahead', allows: game ? (state === 'now' && before ? before : allowed)?.teams[game.opponent]?.[player.pos] ?? null : null, playoffs });
   });
+}
+
+/** The next game he has still to play, with the byes on the way to it: { ...line, byes: [week] }, or null when none is left. lines: schedule(). A game that has begun isn't next. */
+export function nextGame(lines) {
+  const byes = [];
+  for (const w of lines) { if (w.state === 'done' || w.phase === 'over' || w.phase === 'playing') continue; if (w.game) return { ...w, byes }; if (w.bye) byes.push(w.week); }
+  return null;
+}
+/**
+ * What each defense had given up a game before one week, in UPS points, from the finished weeks before it and nothing later: the shape pointsAllowed() gives, or
+ * null when those weeks aren't all here. The league's own answer always counts every finished week, so an older week would be ranked with games not yet played.
+ */
+export function allowedBefore(book, index, week) {
+  const s = book && book.season === index.season ? book.seasons[book.season] : null, last = week - 1; if (!s?.allowed || last < 1 || s.through < last) return null;
+  const rows = Object.entries(s.allowed).map(([team, weeks]) => { const got = weeks.slice(0, last), games = sum(got.map((w) => w[0])); return { team, by: book.groups.map((_, i) => (games ? sum(got.map((w) => w[i + 1])) / games : null)) }; });
+  const places = book.groups.map((_, i) => ranks(rows.map((r) => r.by[i])));
+  return { prior: false, season: index.season, from: 1, to: last, teams: Object.fromEntries(rows.map((r, k) => [r.team, Object.fromEntries(book.groups.flatMap((pos, i) => (places[i][k] ? [[pos, { ...places[i][k], perGame: r.by[i] }]] : [])))])) };
+}
+/** Did he play? true: he has an NFL line for that week. false: the week's box scores are here and he isn't in them. null: they aren't here. MFL lists 0 either way. */
+export const playedIn = (lines, week) => (!lines || lines.through < week ? null : lines.weeks.some((w) => w.week === week));
+/** His UPS points a game, last four games and place at his position, from the weeks before one week only. index: his season; before: indexForWeeks(index, 1, week - 1). */
+export function formBefore(player, before, week) {
+  const p = before?.byId.get(player.id); if (!p) return null; const four = player.allWeeks.slice(0, week - 1).filter((v) => v !== null).slice(-4);
+  return { ppg: p.ppg, rank: p.pointsRank, games: p.games, lastFour: four.length ? sum(four) / four.length : null };
 }
 
 // ---------- how good the other team is ----------

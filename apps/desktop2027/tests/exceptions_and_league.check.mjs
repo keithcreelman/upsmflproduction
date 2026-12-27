@@ -45,10 +45,10 @@ test('Cap Plan explains itself, closed until asked for, in six steps',()=>{
  assert.ok(how);assert.equal(how.attrs.open,undefined);assert.equal(how.all(n=>n.tagName==='LI').length,6);assert.match(how.textContent,/Nothing here is sent to the league or MFL/);assert.doesNotMatch(read([how]),/mYM/);
 });
 
-test('a tag the league may not allow says "Check first" everywhere, never plain "eligible"',()=>{
+test('a tag the league may not allow says "Awaiting review" everywhere, never plain "eligible"',()=>{
  // worked out from MFL's own rows: an extension in its last year, on a player whose newest arrival at this team was a trade (a move to injured reserve or taxi isn’t an arrival)
  const id=r=>String(r.playerId??r.id),came=(p,f)=>S.transactions.rows.filter(m=>(!['ir','taxi'].includes(m.kind)&&m.franchiseId===f&&m.added.includes('p'+p))||(m.kind==='trade'&&m.partnerId===f&&m.removed.includes('p'+p))).sort((a,b)=>b.at-a.at)[0];
  const want=S.contracts.rows.filter(r=>r.remainingYears===1&&/(^|-)Ext/.test(r.contractStatus)&&came(id(r),r.franchiseId)?.kind==='trade').map(id).sort();assert.equal(want.length,6,want.join());
- onPage(()=>{const got=[];for(const {id:f} of SIM_FRANCHISES){const team=officeTeam(S,f),d=openDesk(S,team);for(const r of team.rows){const a=actionsOf(d,r).find(x=>x.k==='tag');if(a&&stageOf(a)==='ask')got.push(String(r.id));else if(want.includes(String(r.id)))assert.fail(r.name+' has no "Check first"');}}assert.deepEqual(got.sort(),want);});
+ onPage(()=>{const got=[];for(const {id:f} of SIM_FRANCHISES){const team=officeTeam(S,f),d=openDesk(S,team);for(const r of team.rows){const a=actionsOf(d,r).find(x=>x.k==='tag');if(a&&stageOf(a)==='ask')got.push(String(r.id));else if(want.includes(String(r.id)))assert.fail(r.name+' isn’t marked as awaiting review');}}assert.deepEqual(got.sort(),want);});
  const label=onPage(()=>drawn(ActionTag('tag','ask')));assert.ok(label.all(n=>/at-ask/.test(n.className??n.attrs?.class??'')).length,'its own outline');assert.doesNotMatch(label.textContent,/✓|Tagged|eligible/i);
 });

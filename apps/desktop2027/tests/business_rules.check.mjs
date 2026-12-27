@@ -25,10 +25,12 @@ test('tag prices (C8): every estimate equals a separate calculation, through Wee
 });
 test('who can be tagged (C8, ruled December 9, 2026): expiring contracts, rookies included; one tag a side; a tagged player never again', () => {
   const t = tagStatus(officeTeam(snapshot, '0008'));
-  assert.deepEqual([t.total, ...t.sides.map((s) => s.can.length), ...t.sides.map((s) => s.allowed), t.confirmed], [18, 12, 6, 1, 1, 0]); assert.equal(eligibleWords(t), '18 players can be tagged');
+  assert.deepEqual([t.total, ...t.sides.map((s) => s.can.length), ...t.sides.map((s) => s.allowed), t.confirmed], [17, 11, 6, 1, 1, 0]); assert.equal(eligibleWords(t), '17 players can be tagged, and 1 is awaiting review'); assert.deepEqual([t.review, ...t.sides.map((s) => s.review.map((r) => r.id).join())], [1, '14832', ''], 'one extended elsewhere and then traded here is counted apart');
+  // the six, worked out from MFL’s own contracts and moves in tests/exceptions_and_league.check.mjs, are in nobody’s total
+  const apart = ['12626', '14832', '15754', '16184', '16186', '16188'], teamsTags = teams.map(tagStatus); assert.deepEqual(teamsTags.flatMap((x) => x.sides.flatMap((s) => s.review.map((r) => r.id))).sort(), apart); assert.ok(teamsTags.every((x) => !x.sides.some((s) => s.can.some((r) => apart.includes(r.id))))); assert.equal(teamsTags.reduce((a, x) => a + x.total, 0), everyone.filter(canTag).length - 6);
   const virgil = officeTeam(snapshot, '0008').rows.find((r) => /Virgil/.test(r.name)); assert.equal(canTag(virgil), true); assert.equal(virgil.tag.price, null, 'no price is estimated for a rookie'); assert.match(virgil.tag.why, /can be tagged, but an extension is almost always the better option/);
   for (const r of everyone) { if (canTag(r)) assert.ok(r.finalYear && r.kind !== 'Tag' && r.status !== 'taxi', r.id); if (r.kind === 'Tag') assert.equal(canTag(r), false, r.id); }
-  const listed = trackerRows(teams).filter((r) => r.state === 'yes').map((r) => r.playerId ?? r.row.id).sort(); assert.deepEqual(listed, everyone.filter(canTag).map((r) => r.id).sort(), 'the league tracker and each team’s list name the same players');
+  const listed = trackerRows(teams).filter((r) => ['yes', 'review'].includes(r.state)).map((r) => r.playerId ?? r.row.id).sort(); assert.deepEqual(listed, everyone.filter(canTag).map((r) => r.id).sort(), 'the league tracker and each team’s list name the same players');
 });
 test('call-ups (B2): a week off uses none, three can still go back, and the fourth is permanent', () => {
   // Weeks 13, 14 and 15 active: his NFL team was off in Week 13, so two are used, and a cut is free
@@ -43,12 +45,13 @@ test('the NFL-team record is rebuilt from the saved statistics, and answers for 
 });
 test('a cut (D1): salary and penalty are two amounts, each in its own season', () => {
   const row = (o) => ({ contract: {}, status: 'active', counts: 10000, years: [10000, 12000], chargeSeason: 2027, cut: { cost: 6000 }, ...o }), years = (o) => cutEffect(row(o), 2026).years.map((y) => [y.released, y.penalty, y.net]);
-  assert.deepEqual(years({}), [[10000, 0, 10000], [12000, 6000, 6000]]);
-  assert.deepEqual(years({ years: [10000] }), [[10000, 0, 10000], [0, 6000, -6000]], 'his contract ends anyway, so next season only loses');
-  assert.deepEqual(years({ status: 'ir', counts: 5000 }), [[5000, 0, 5000], [12000, 6000, 6000]], 'injured reserve counts half this season');
-  assert.deepEqual(years({ status: 'taxi', counts: 0, cut: { cost: 0 } }), [[0, 0, 0], [0, 0, 0]]);
-  assert.deepEqual(years({ chargeSeason: 2026 }), [[10000, 6000, 4000], [12000, 0, 12000]]);
-  assert.deepEqual(years({ cut: { cost: null } }), [[10000, null, null], [12000, null, null]]); assert.deepEqual(years({ chargeSeason: null }), [[10000, null, null], [12000, null, null]], 'an unknown season is never a zero');
+  assert.deepEqual(years({}), [[10000, 0, 10000], [12000, 6000, 6000], [0, 0, 0]]);
+  assert.deepEqual(years({ years: [10000, 12000, 14000] }), [[10000, 0, 10000], [12000, 6000, 6000], [14000, 0, 14000]], 'a third season gets its salary back too');
+  assert.deepEqual(years({ years: [10000] }), [[10000, 0, 10000], [0, 6000, -6000], [0, 0, 0]], 'his contract ends anyway, so next season only loses');
+  assert.deepEqual(years({ status: 'ir', counts: 5000 }), [[5000, 0, 5000], [12000, 6000, 6000], [0, 0, 0]], 'injured reserve counts half this season');
+  assert.deepEqual(years({ status: 'taxi', counts: 0, cut: { cost: 0 } }), [[0, 0, 0], [0, 0, 0], [0, 0, 0]]);
+  assert.deepEqual(years({ chargeSeason: 2026 }), [[10000, 6000, 4000], [12000, 0, 12000], [0, 0, 0]]);
+  assert.deepEqual(years({ cut: { cost: null } }), [[10000, null, null], [12000, null, null], [0, null, null]]); assert.deepEqual(years({ chargeSeason: null }), [[10000, null, null], [12000, null, null], [0, null, null]], 'an unknown season is never a zero');
 });
 test('later seasons’ cap (A1): $300,000 stands until it is changed, so their room is an if, never a promise', () => {
   const next = capRoom({ snapshot, franchiseId: '0008', season: 2027 }), later = [2028, 2029].map((season) => capRoom({ snapshot, franchiseId: '0008', season }));

@@ -36,9 +36,10 @@ test('a choice is one for each side, replaced by the next, kept for the person w
 test('the tracker lists every contract that ends, taxi left out, and never a choice', () => {
   const all = allTeams(snapshot, ids).flatMap((t) => t.rows).filter((r) => r.contract?.remainingYears === 1 && r.status !== 'taxi'); assert.equal(rows.length, all.length); assert.ok(rows.length > 100);
   for (const r of rows) {
-    if (r.price !== null) { assert.equal(r.change, r.price - r.salary); assert.equal(r.state, 'yes'); assert.ok(r.price >= 1000 && r.price % 1000 === 0); }
-    if (r.row.kind === 'Tag') assert.match(`${r.state} ${r.why}`, /^no Tagged in 2026/); if (r.state !== 'yes') assert.equal(r.price, null, 'no price where nobody knows he can be tagged'); assert.ok(r.why);
+    if (r.price !== null) { assert.equal(r.change, r.price - r.salary); assert.ok(['yes', 'review'].includes(r.state)); assert.ok(r.price >= 1000 && r.price % 1000 === 0); }
+    if (r.row.kind === 'Tag') assert.match(`${r.state} ${r.why}`, /^no Tagged in 2026/); if (!['yes', 'review'].includes(r.state)) assert.equal(r.price, null, 'no price where nobody knows he can be tagged'); assert.ok(r.why);
   }
+  assert.deepEqual(rows.filter((r) => r.state === 'review').map((r) => r.row.id).sort(), ['12626', '14832', '15754', '16184', '16186', '16188'], 'the six the commissioner still has to settle');
   const rookies = rows.filter((r) => /^Rookie/.test(r.row.contract.contractStatus)); assert.ok(rookies.length > 20); assert.ok(rookies.every((r) => r.state === 'yes' && r.price === null && /can be tagged, but an extension is almost always the better option/.test(r.why)), 'ruled December 9, 2026: a rookie can be tagged, and no price is estimated');
   for (const f of ['src/data/tag_tracker.js', 'src/components/front_office/tag_tracker_view.js']) assert.doesNotMatch(readFileSync(APP + f, 'utf8'), /tag_choice|tagChoices/, f);
 });

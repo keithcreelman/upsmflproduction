@@ -4,6 +4,7 @@ import { liveRead, connected } from '../kit/act.js';
 import { bioOf } from '../../data/player_stats.js';
 import { statisticsBook } from '../../data/statistics_model.js';
 import { savedBox, savedPool, savedGames, savedAllowed, savedSeasons } from '../../data/profile_saved.js';
+import { allowedBefore } from '../../data/matchups.js';
 import { PLAYER_NEWS_ON } from '../../data/news_switch.js';
 
 const answers = new Map(), waiting = new Set();
@@ -51,6 +52,8 @@ export function factsFor(p, index, onNews, { whole = false } = {}) {
 /** What a page about many players needs to know of their games: the NFL schedule, what each team gives up, the odds, and the saved statistics. Live first, then saved. */
 export function gamesFor(index, week, onNews) {
   const book = statisticsBook(), at = Math.min(17, week ?? index.through);
-  return { games: orSaved(ask('nflGames', {}, onNews), () => savedGames(book, index), book), allowed: orSaved(ask('allowed', { week: at }, onNews), () => savedAllowed(book, index), book), notes: ask('gameNotes', { week: at }, onNews), book, boxOf: (p) => (book ? savedBox(book, index, p) : null) };
+  return { games: orSaved(ask('nflGames', {}, onNews), () => savedGames(book, index), book), allowed: orSaved(ask('allowed', { week: at }, onNews), () => savedAllowed(book, index), book), notes: ask('gameNotes', { week: at }, onNews), book,
+    // what was known before one week, from the saved box scores; and MFL's projections for a week other than the one being played
+    before: (w) => (book ? allowedBefore(book, index, w) : null), projections: (w) => ask('projections', { week: w }, onNews), boxOf: (p) => (book ? savedBox(book, index, p) : null) };
 }
 export const dataOf = (read) => (usable(read) ? read.data : null);

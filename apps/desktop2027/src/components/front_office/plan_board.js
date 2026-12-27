@@ -8,7 +8,7 @@ import { sectionHref } from '../kit/kit.js';
 import { sub, add, neg } from '../../data/planner.js';
 import { roomBasis } from '../../data/cap_room.js';
 import { dayLabel } from '../../data/cap_team.js';
-import { tagStatus } from '../../data/tag_status.js';
+import { tagStatus, reviewWords } from '../../data/tag_status.js';
 import { Editor } from './choices.js';
 import { STATES, cheapest, lastDay, keepOne, doesWords, whenOf } from './intent.js';
 import { AREA, planHref, H, Go, NameLink, Amount, Choice, small, say, button, words, usd, lo, at, moveWords, shortWords, windowsOf, brief, midway, tagTotals, LIM, CAP } from './desk.js';
@@ -80,7 +80,7 @@ function Row(d, { r, it }) {
 /** Each contract window that is open or about to open, nearest first, as its own label with its day. */
 function Due(d, id) { const list = windowsOf(d, id); return !list.length || list[0][2] ? null : list.map((w) => h('span', null, ActionTag(w[0], w[2] ? 'soon' : 'open'), small(` ${w[2] ? `opens ${w[2]}` : `by ${brief(w[1], d.now)}`}`))); }
 const notAdvice = (d) => `The lowest ${d.next} cost isn’t a recommendation: compare how long each choice lasts, what it costs in later seasons, and what it uses up. ${tagRivals(d)}`;
-const tagRivals = (d) => { const { sides, total } = tagStatus(d.team); return total ? `A team has two tags at most: ${sides.filter((s) => s.can.length).map((s) => `one ${s.key} tag, for ${plural(s.can.length, 'player')} who could use it`).join('; ')}.` : ''; };
+const tagRivals = (d) => { const { sides, total, review } = tagStatus(d.team); return total ? `A team has two tags at most: ${sides.filter((s) => s.can.length).map((s) => `one ${s.key} tag, for ${plural(s.can.length, 'player')} who could use it`).join('; ')}${reviewWords(review)}.` : ''; };
 const SAYS = { now: (d) => `A window to keep each of these closes soon. Do nothing and the contract ends. ${notAdvice(d)}`, open: (d) => `These contracts end with ${d.team.season} too, and there is still time. ${notAdvice(d)}`, keep: () => 'In this plan only, until you do it under Contract Actions.', go: () => '', signed: (d) => `Under contract for ${d.next}. Nothing to do unless you want to change one.` };
 const FOLDED = { signed: true };
 function Group(d, state, title, list, by) {

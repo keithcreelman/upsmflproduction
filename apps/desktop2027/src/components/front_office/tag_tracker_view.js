@@ -2,7 +2,7 @@
 // and neither is a count of them.
 import {h} from '../../lib/dom.js';
 import {SIM_FRANCHISES} from '../../data/sim_franchises.js';
-import {allTeams,lastExtendedElsewhere} from '../../data/cap_team.js';
+import {allTeams} from '../../data/cap_team.js';
 import {tagBoard,tagBasis} from '../../data/tag_plan.js';
 import {trackerRows,trackerList,ELIGIBLE,SORTS} from '../../data/tag_tracker.js';
 import {tagsOf,tagsOfPlayer,TAG_SEASONS} from '../../data/tag_history.js';
@@ -33,13 +33,13 @@ export function TagTracker(d,draw){
  const list=trackerList(rows,{...f,least:band?.[0],most:band?.[1]==null?null:band[1]-1},d.teamOf),shown=f.all?list:list.slice(0,MOST),board=tagBoard(snapshot,cycle);
  const pick=(id,label,options,key,to=v=>v)=>select('fo-tt-'+id,label,options,String(f[key]),v=>set({[key]:to(v)}),{hidden:false});
  const bar=h('div',{class:'fo-row fo-tracker-bar'},pick('season','Season',seasons.map(y=>[String(y),String(y)]),'season',Number),pick('team','Team',[any('All teams'),...SIM_FRANCHISES.map(x=>[x.id,x.name])],'team'),pick('position','Position',[any('All')].concat(positions.map(p=>[p,p])),'position'),pick('side','Side',[any('Both'),...Object.entries(SIDE)],'side'),
-  future?[pick('state','Eligibility',[any('All'),['yes',ELIGIBLE.yes],['no',ELIGIBLE.no],['open',ELIGIBLE.open]],'state'),pick('band','Salary now',[any('Any'),...BANDS.map((b,i)=>[String(i),bandWords(b)])],'band'),pick('sort','In order of',SORTS,'sort')]:null);
+  future?[pick('state','Eligibility',[any('All'),['yes',ELIGIBLE.yes],['review',ELIGIBLE.review],['no',ELIGIBLE.no],['open',ELIGIBLE.open]],'state'),pick('band','Salary now',[any('Any'),...BANDS.map((b,i)=>[String(i),bandWords(b)])],'band'),pick('sort','In order of',SORTS,'sort')]:null);
  if(!future)return [bar,...Finished(d,f.season,f)];
  const head=[['Player','l'],['Team','l'],['Side','l'],'Salary now','Tag estimate','Change','Points',['Can he be tagged?','l wrap']];
- return [bar,h('div',{class:'fo-split fo-tracker'},h('div',null,H('Contracts that end, and what a '+cycle+' tag would cost',small(plural(list.length,'player'))),
+ return [bar,h('div',{class:'fo-split fo-tracker'},h('div',null,H('Contracts that end, and what a '+cycle+' tag would cost',small(plural(list.length,'player')+((n)=>n?', '+n+' awaiting review':'')(list.filter(r=>r.state==='review').length))),
    rows.length?null:h('p',{class:'muted'},'MFL no longer lists the contracts that ended, so nobody can be listed here yet.'),
    shown.length?table('Contracts that end, and what a '+cycle+' tag would cost',head,shown.map(r=>({class:r.franchiseId===d.me?'is-mine':null,cells:[Name(r.row,{pos:true}),d.teamOf(r.franchiseId),r.side?SHORT[r.side]:'Not known',usd(r.salary),r.price===null?'No estimate':[(r.atLeast?'At least ':'')+usd(r.price),r.ranks?small(' '+r.ranks):null],r.change===null?'–':signedWords(r.change),scored(r.row),
-     [r.state==='yes'?lastExtendedElsewhere(r.row)?ActionTag('tag','ask','Check first'):ActionTag('tag','can',ELIGIBLE.yes):ELIGIBLE[r.state],h('small',{class:'gd-block'},[r.why,...tagsOfPlayer(r.row.id).filter(t=>t.season<team.season).slice(0,1).map(t=>'Last tagged in '+t.season+', '+usd(t.salary)+'.')].join(' '))]]})),{stack:true,cls:'fo-top'}):rows.length?h('p',{class:'muted'},'None match.'):null,
+     [r.state==='review'?ActionTag('tag','ask',ELIGIBLE.review):r.state==='yes'?ActionTag('tag','can',ELIGIBLE.yes):ELIGIBLE[r.state],h('small',{class:'gd-block'},[r.why,...tagsOfPlayer(r.row.id).filter(t=>t.season<team.season).slice(0,1).map(t=>'Last tagged in '+t.season+', '+usd(t.salary)+'.')].join(' '))]]})),{stack:true,cls:'fo-top'}):rows.length?h('p',{class:'muted'},'None match.'):null,
    list.length>shown.length?h('p',null,h('button',{type:'button',class:'ubtn',on:{click:()=>set({all:true})}},'Show all '+list.length)):null,
    h('p',{class:'muted'},'No '+cycle+' tag price is official yet. '+tagBasis(board)+' Points, PPG and rank are the '+team.season+' regular season under UPS scoring. A player with no tag may still be extended, so nobody here is certain to reach an auction.'),
    h('p',{class:'muted'},'Every owner sees this same list. A tag that is chosen and not locked is never shown, and neither is how many there are.')),

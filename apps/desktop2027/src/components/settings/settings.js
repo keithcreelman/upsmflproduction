@@ -92,7 +92,7 @@ const aboutAppearance = () => aside(['Remembered', (savedAccount() ? 'Kept in th
   ['Also in the account menu', 'The theme switch is one click from any page.'], ['Franchise colors', 'Your franchise colors and artwork appear inside each theme. They never add a theme.']);
 
 // ---------- Saved views (board 7) ----------
-const TAKEN = Object.freeze({ statistics: [], roster: ['Usual', 'Contracts', 'Performance', 'Off-season'], league: ['Usual', 'Contracts', 'Performance', 'Off-season'] });
+const TAKEN = Object.freeze({ statistics: [], roster: ['Roster Overview', 'Matchups & Projections', 'Contracts & Cuts', 'Performance', 'Next Season', 'Usual', 'Contracts', 'Off-season'], league: ['Usual', 'Contracts', 'Performance', 'Off-season'] });
 function rename(id, view, opener, again) {
   const field = h('input', { id: 'set-view-name', class: 'field', type: 'text', maxlength: String(NAME_MOST[view.from]), autocomplete: 'off', value: view.name }), said = h('p', { role: 'status', class: 'muted cap' });
   openDialog({ title: 'Rename this view', returnFocus: opener, initial: '#set-view-name', body: [h('label', { class: 'fo-field', for: 'set-view-name' }, 'Name', field), said],
