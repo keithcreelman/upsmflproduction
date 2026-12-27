@@ -73,6 +73,10 @@ test('restructured to even years: the $47,000 on record is the price’s start, 
  same(extensionPrice(r,1,2026),57000,[24000,57000],81000,60750);same(extensionPrice(r,2,2026),67000,[24000,67000,67000],158000,118500);
  const stale=structuredClone(r);stale.contract.aavSegments=[7000];assert.equal(extensionPrice(stale,1,2026).ok,false,'an AAV below the salary is last year’s, so no price');
 });
+test('a tagged player has no extension price at all (C8)',()=>{
+ const tagged=pinned.contracts.rows.filter(c=>c.contractStatus==='Tag');assert.equal(tagged.length,5);
+ for(const c of tagged)for(const years of [1,2])assert.equal(extensionPrice(player(c.playerId),years,2026).ok,false,c.playerId);
+});
 test('how real extensions were priced in 2026: the average on record plus the raise, never the salary',()=>{
  same(price('RB',12000,[20000],1),30000,[12000,30000],42000,31500,'28/12 front-loaded, $20,000 AAV: extended at $30,000');
  same(price('QB',5000,[5000],1),15000,[5000,15000],20000,15000,'Cousins');same(price('WR',12000,[12000],1),22000,[12000,22000],34000,25500);

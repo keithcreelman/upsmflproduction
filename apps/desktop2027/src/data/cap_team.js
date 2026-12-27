@@ -110,6 +110,7 @@ export function loadedCount(rows,ahead=0){
 export const leagueExtension=(row,season)=>{const d=row.contract?.remainingYears===1?leagueAnswer(row.franchiseId,'extensionTerms',{playerId:row.id}):null;return d?.season===season?d:null;};
 /** Price now, or in the next off-season once the contract has rolled into its last year. The league's own terms replace this site's; `own` keeps this site's yearly salary. */
 export function extensionPrice(row,years,season){
+ if(row.contract?.contractStatus==='Tag')return {ok:false,reason:'A tagged player can’t be extended.'};   // C8: not by any team
  const r=ownExtensionPrice(row,years,season),said=leagueExtension(row,season),t=said?.terms['ext'+years],full=said?.full?.['ext'+years];
  // no spot for it today: the price stays, because a plan can open one first
  if(!t)return full?{...r,full}:r;
