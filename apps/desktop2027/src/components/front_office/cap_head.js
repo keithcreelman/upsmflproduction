@@ -50,10 +50,12 @@ function Standing(d, limits) {
   const fact = (l) => h('div', null, h('dt', null, l[0]), h('dd', { class: tone[l[2]] ?? null }, l[1], l[2] === 'full' ? ', full' : ''));
   return h('dl', { class: 'sx-line ondark fo-line' }, ['Active roster', 'Injured reserve', 'Taxi squad', 'Loaded contracts', 'Mid-year deals'].map(of).filter((l) => l[1] !== 'Not known').map(fact), h('div', null, h('dt', null, `Contracts ending after ${d.team.season}`), h('dd', null, String(ending))));
 }
+/** A phone has room for one word. */
+const kindWords = (kind) => (kind === 'with your plan' ? [h('span', { class: 'is-long' }, kind), h('span', { class: 'is-short' }, 'plan')] : kind);
 /** slim: only the line that stays, for a page that shows the seasons itself. soon: false where the page says what closes next itself. */
 export function CapHead(d, { slim = false, soon: tell = true } = {}) {
   const { team, x, none, book } = d, open = !slim && isOpen(), n = book.plan.moves.length, limits = limitsToday(d), warn = warningOf(d, limits), next = closingNext(d), charges = sectionHref(AREA, 'Adjustments & Penalties');
-  const figure = (value, year) => h('span', { class: 'fo-fig' }, h('b', null, Amount(value)), h('small', null, String(year), h('span', { class: 'is-long' }, ' room'), h('span', { class: 'fo-kind' }, ` · ${roomKind(d, year - team.season)}`)));
+  const figure = (value, year) => h('span', { class: 'fo-fig' }, h('b', null, Amount(value)), h('small', null, String(year), h('span', { class: 'is-long' }, ' room'), h('span', { class: 'fo-kind' }, ' · ', kindWords(roomKind(d, year - team.season)), year > team.season && tagCounted(x) ? h('span', { class: 'is-long' }, ', tag estimated') : null)));
   const toggle = button([h('span', { class: 'is-long' }, open ? 'Close cap breakdown' : 'Cap breakdown'), h('span', { class: 'is-short' }, open ? 'Less' : 'More'), h('span', { class: 'sr-only' }, ', with every limit')], () => { store.set(OPEN, !open); d.draw(); }, { fk: 'fo-more', expanded: open, controls: 'fo-cap' });
   const bar = h('div', { class: 'fo-bar ondark' }, h('h1', { id: 'ups-h1', tabindex: '-1' }, d.teamOf(d.me)), Counted(figure(team.cap.room === null ? [null, null] : x.room[0], team.season), 'fo-count-link'), figure(x.room[1], d.next),
     n ? Go(`${book.plan.n}, ${countWords(n)}`, planHref('plan'), 'fo-nm fo-bar-plan') : null, warn ? h('a', { class: `fo-alert${warn.startsWith('Plan: ') && d.statusOf(book.plan)?.key === 'unknown' ? ' is-soft' : ''}`, href: planHref('plan'), 'aria-label': warn }, h('i', { 'aria-hidden': 'true' }, '!'), h('span', null, warn)) : null,

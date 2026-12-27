@@ -1,5 +1,6 @@
 // What every Front Office page works from: the planner for this team, its saved plans, and one place that changes a plan.
 // The rules are in data/planner.js and the plans in data/plans.js. Nothing here sends anything.
+import { easternDay } from '../../data/cap_team.js';
 import { leagueNow } from '../../live/league_clock.js';
 import { h } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
@@ -152,7 +153,7 @@ const dayParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York'
 const briefParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const tidy = (s) => s.replace(/\u202f/g, ' ');
 export const at = (ms) => `${tidy(clockParts.format(new Date(ms)))} ET`, brief = (ms, now) => tidy((ms - now < 6 * DAY ? briefParts : dayParts).format(new Date(ms)));
-export const leftWords = (ms, now) => { const t = ms - now; if (t <= 0) return 'closed'; const hours = Math.floor(t / 36e5); return hours >= 48 ? `${Math.floor(hours / 24)} days left` : hours >= 1 ? `${hours} h ${Math.floor((t % 36e5) / 6e4)} min left` : `${Math.floor(t / 6e4)} min left`; };
+export const leftWords = (ms, now) => { const t = ms - now; if (t <= 0) return 'closed'; const hours = Math.floor(t / 36e5); return hours >= 48 ? `${Math.round((Date.parse(easternDay(ms / 1000)) - Date.parse(easternDay(now / 1000))) / DAY)} days left` : hours >= 1 ? `${hours} h ${Math.floor((t % 36e5) / 6e4)} min left` : `${Math.floor(t / 6e4)} min left`; };
 
 // ---------- contract windows: [kind, closes, words for when it opens or null] ----------
 export const opensAt = (w) => (w[2] ? w[1] - 14 * DAY : null);

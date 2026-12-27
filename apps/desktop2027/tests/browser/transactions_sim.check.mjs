@@ -53,7 +53,7 @@ const flows = {
   },
   'injured reserve and back': async (a) => {
     await a.pick('503', 'Place on IR'); await a.says('50% of his salary counts while on injured reserve.'); let r = await a.send('Move to IR'); assert.match(r, /Done/); assert.match(r, /Cap room: \$[\d,]+ before, \$[\d,]+ now/); assert.match(r, /Injured reserve: 1 before, 2 now/); if (process.env.SIM_SHOT) await a.page.screenshot({ path: process.env.SIM_SHOT }); await a.close();
-    await a.page.waitForFunction(() => /Injured reserve\s*2 of 15/.test(document.querySelector('.fo-limits')?.textContent));   // the page that was behind the receipt is redrawn, without leaving it
+    await a.page.waitForFunction(() => /Injured reserve\s*2 of 15/.test(document.querySelector('.fo-line')?.textContent));   // the page that was behind the receipt is redrawn, without leaving it
     await a.pick('503', 'Activate'); r = await a.send('Activate from IR'); assert.match(r, /Injured reserve: 2 before, 1 now/); await a.close(); assert.equal(a.L.count(ACTION), 2);
     await a.pick('502'); assert.equal(await a.page.locator('.fo-one').getByRole('button', { name: 'Place on IR' }).count(), 0, 'a healthy player isn’t offered');
   },
