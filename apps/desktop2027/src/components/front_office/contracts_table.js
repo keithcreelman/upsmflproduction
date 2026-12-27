@@ -87,7 +87,7 @@ function columnsFor(d, ids, onNews, { week = weekFacts(d, onNews), isOpen = () =
 
 // ---------- what a contract can still have done to it, and what has been done ----------
 const STAND = ['open', 'soon', 'off', 'next'], SHOWN = 2;
-const whenWords = (d, a) => (a.st === 'open' ? `by ${a.to ? brief(a.to, d.now) : 'the contract deadline'}` : a.st === 'soon' ? `opens ${brief(a.from, d.now)}` : a.st === 'off' ? 'eligible, not open yet' : a.k === 'opt' ? `by the ${a.r.end} deadline` : `in ${d.next}`);
+const whenWords = (d, a) => (a.ask ? 'check first' : a.st === 'open' ? `by ${a.to ? brief(a.to, d.now) : 'the contract deadline'}` : a.st === 'soon' ? `opens ${brief(a.from, d.now)}` : a.st === 'off' ? 'eligible, not open yet' : a.k === 'opt' ? `by the ${a.r.end} deadline` : `in ${d.next}`);
 /** The nearest actions first, each with its last day or when it opens. What was done this season is filled in and comes last. The whole list is on his contract. */
 function Actions(d, r, list, made, onOpen) {
   if (r.kind === 'Tag' && r.finalYear) return h('span', { class: 'fo-acts-c' }, h('span', null, ActionTag('tag', 'done', `Tagged for ${d.team.season}`), small('goes to auction')));

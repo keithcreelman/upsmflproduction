@@ -10,6 +10,7 @@ export const ACTIONS = Object.freeze({
 export const STAGES = Object.freeze({
   open: ['Open now', 'It can be done today. The last day is beside it.'],
   can: ['Eligible', 'The player qualifies, but it can’t be done yet. Nothing has happened.'],
+  ask: ['Check first', 'The league’s rule may not allow it for this player, and that isn’t settled. Nothing has happened.'],
   soon: ['Opens later', 'It opens on a later day or in a later season. Nothing can be done until then.'],
   sent: ['Sent, not confirmed', 'It was sent from here, and MFL hasn’t confirmed it.'],
   done: ['Completed', 'It is on the league’s record.'],

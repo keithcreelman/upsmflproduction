@@ -2,7 +2,7 @@
 // and neither is a count of them.
 import {h} from '../../lib/dom.js';
 import {SIM_FRANCHISES} from '../../data/sim_franchises.js';
-import {allTeams} from '../../data/cap_team.js';
+import {allTeams,lastExtendedElsewhere} from '../../data/cap_team.js';
 import {tagBoard,tagBasis} from '../../data/tag_plan.js';
 import {trackerRows,trackerList,ELIGIBLE,SORTS} from '../../data/tag_tracker.js';
 import {tagsOf,tagsOfPlayer,TAG_SEASONS} from '../../data/tag_history.js';
@@ -39,7 +39,7 @@ export function TagTracker(d,draw){
  return [bar,h('div',{class:'fo-split fo-tracker'},h('div',null,H('Contracts that end, and what a '+cycle+' tag would cost',small(plural(list.length,'player'))),
    rows.length?null:h('p',{class:'muted'},'MFL no longer lists the contracts that ended, so nobody can be listed here yet.'),
    shown.length?table('Contracts that end, and what a '+cycle+' tag would cost',head,shown.map(r=>({class:r.franchiseId===d.me?'is-mine':null,cells:[Name(r.row,{pos:true}),d.teamOf(r.franchiseId),r.side?SHORT[r.side]:'Not known',usd(r.salary),r.price===null?'No estimate':[(r.atLeast?'At least ':'')+usd(r.price),r.ranks?small(' '+r.ranks):null],r.change===null?'–':signedWords(r.change),scored(r.row),
-     [r.state==='yes'?ActionTag('tag','can',ELIGIBLE.yes):ELIGIBLE[r.state],h('small',{class:'gd-block'},[r.why,...tagsOfPlayer(r.row.id).filter(t=>t.season<team.season).slice(0,1).map(t=>'Last tagged in '+t.season+', '+usd(t.salary)+'.')].join(' '))]]})),{stack:true,cls:'fo-top'}):rows.length?h('p',{class:'muted'},'None match.'):null,
+     [r.state==='yes'?lastExtendedElsewhere(r.row)?ActionTag('tag','ask','Check first'):ActionTag('tag','can',ELIGIBLE.yes):ELIGIBLE[r.state],h('small',{class:'gd-block'},[r.why,...tagsOfPlayer(r.row.id).filter(t=>t.season<team.season).slice(0,1).map(t=>'Last tagged in '+t.season+', '+usd(t.salary)+'.')].join(' '))]]})),{stack:true,cls:'fo-top'}):rows.length?h('p',{class:'muted'},'None match.'):null,
    list.length>shown.length?h('p',null,h('button',{type:'button',class:'ubtn',on:{click:()=>set({all:true})}},'Show all '+list.length)):null,
    h('p',{class:'muted'},'No '+cycle+' tag price is official yet. '+tagBasis(board)+' Points, PPG and rank are the '+team.season+' regular season under UPS scoring. A player with no tag may still be extended, so nobody here is certain to reach an auction.'),
    h('p',{class:'muted'},'Every owner sees this same list. A tag that is chosen and not locked is never shown, and neither is how many there are.')),
