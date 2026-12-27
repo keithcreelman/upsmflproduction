@@ -63,7 +63,7 @@ test('Connected site: sign in, live updates, reviewed actions, and nothing but p
     await page.locator('#ups-bar [data-key="acct"]').waitFor(); for (const v of [SIGN_IN, OWNER.password]) { assert.ok(!(await page.content()).includes(v)); assert.ok(!asked.some(([, u]) => u.includes(v) || u.includes(encodeURIComponent(v)))); }
 
     // the live answer replaced the saved copy everywhere
-    assert.match(await page.locator('#home-snapshot').innerText(), /\$204,000 room/, 'limit 300 less 94 in salaries less 2 in adjustments'); assert.match(await page.locator('#spotlight').innerText(), /33\.5/); await page.locator('#home-market').getByText('1 bid in 1 group').waitFor(); /* bids moved from My snapshot to the Market section (R02-3, board f02) */ await axe();
+    assert.match(await page.locator('#home-snapshot').innerText(), /2026 cap room\s*\$204,000/, 'limit 300 less 94 in salaries less 2 in adjustments'); assert.match(await page.locator('#spotlight').innerText(), /33\.5/); await page.locator('#home-market').getByText('1 bid in 1 group').waitFor(); /* bids moved from My snapshot to the Market section (R02-3, board f02) */ await axe();
     await to('front-office/roster-and-contracts'); assert.match(await page.locator('.fo-head').innerText(), /\$204,000\s*2026 room/); assert.match(await page.locator('.fo-page').innerText(), /\$9K/); await axe();
     await to('front-office/adjustments-and-penalties'); assert.match(await page.locator('.fo-page').innerText(), /Cut penalty[\s\S]*\$2,000/); assert.doesNotMatch(await page.locator('.fo-page').innerText(), /Some Name/);
 
@@ -85,7 +85,7 @@ test('Connected site: sign in, live updates, reviewed actions, and nothing but p
     await page.evaluate(() => { location.hash = '#/home'; });
     // the league stops answering: the last good copy stays and the page says so
     for (const w of ['rosters', 'players']) league.down.add(w);
-    await ribbon.getByRole('button', { name: 'Refresh' }).click(); await page.waitForFunction(() => /couldn’t|earlier|last/i.test(document.querySelector('#ups-ribbon').textContent)); assert.match(await page.locator('#home-snapshot').innerText(), /\$204,000 room/); await axe();
+    await ribbon.getByRole('button', { name: 'Refresh' }).click(); await page.waitForFunction(() => /couldn’t|earlier|last/i.test(document.querySelector('#ups-ribbon').textContent)); assert.match(await page.locator('#home-snapshot').innerText(), /\$204,000\s*confirmed/); await axe();
 
     // the site's own door refuses anything else, whatever the page asks
     await assert.rejects(page.evaluate(() => fetch('/live/api/me', { method: 'POST' })), /refused/, 'the page itself has no open way to ask');
