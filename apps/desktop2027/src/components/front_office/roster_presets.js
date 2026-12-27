@@ -16,8 +16,8 @@ export const PRESETS = Object.freeze({
   },
   'Contracts & Cuts': {
     about: 'What each contract costs by year, and what cutting him today would really do.',
-    columns: [['type', 3], ['y0', 0], ['y1', 0], ['y2', 1], ['len', 2], ['win', 5], ['cut', 0], ['n0', 2], ['cnet', 1], ['n2', 4], ['cend', 8], ['ppg', 3], ['srk', 6], ['eff', 7]],
-    groups: (season) => [['deal', 'On record: the contract', 'On record', ['type', 'y0', 'y1', 'y2', 'len']], ['acts', 'What you can do', 'Actions', ['win']], ['cuts', 'Worked out: if you cut him today', 'If cut today', ['cut', 'n0', 'cnet', 'n2']], ['after', 'If cut later', 'Later', ['cend']], ['play', 'What he gives for it', 'Value', ['ppg', 'pr', 'srk', 'eff']]],
+    columns: [['type', 3], ['y0', 0], ['y1', 0], ['y2', 1], ['len', 3], ['win', 1], ['cut', 0], ['n0', 1], ['cnet', 0], ['n2', 5], ['cend', 8], ['ppg', 3], ['srk', 6], ['eff', 7]],
+    groups: (season) => [['deal', 'On record: the contract', 'On record', ['type', 'y0', 'y1', 'y2', 'len']], ['acts', 'What you can do', 'Actions', ['win']], ['cuts', 'Worked out: effect on the cap if you cut him today', 'If cut today', ['cut', 'n0', 'cnet', 'n2']], ['after', 'If cut later', 'Later', ['cend']], ['play', 'Value', null, ['ppg', 'pr', 'srk', 'eff']]],
     phone: { figure: 'y0', full: ['y1', 'y2', 'len', 'cut', 'n0', 'cnet', 'type', 'ppg', 'eff', 'win'], compact: ['y1', 'len', 'cut'] },
   },
   Performance: {
