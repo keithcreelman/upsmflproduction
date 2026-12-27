@@ -16206,6 +16206,72 @@
   "id": 492,
   "nfl_season": "2026",
   "franchise_id": "0006",
+  "player_id": "13146",
+  "preview_ts": "2026-01-01 00:00:00",
+  "extension_term": "1YR",
+  "loaded_indicator": "NONE",
+  "success": 1,
+  "error_message": null,
+  "new_contract_status": "Vet-Ext1",
+  "new_contract_length": 2,
+  "new_TCV": 12000,
+  "new_aav_current": 1000,
+  "new_aav_future": 11000,
+  "new_contract_guarantee": 9000,
+  "preview_contract_info_string": "CL 2|TCV 12K|AAV 1K, 11K|Y1-1K, Y2-11K|Ext: LH|GTD: 9K",
+  "franchise_name": "The Long Haulers",
+  "player_name": "Conner, James",
+  "position": "RB",
+  "committed": 0,
+  "committed_ts": null,
+  "committed_event_id": null,
+  "mfl_post_status": null,
+  "mfl_post_ts": null,
+  "mfl_post_error": null,
+  "reverted": 0,
+  "reverted_ts": null,
+  "reverted_event_id": null,
+  "mfl_revert_status": null,
+  "mfl_revert_ts": null,
+  "mfl_revert_error": null
+ },
+ {
+  "id": 493,
+  "nfl_season": "2026",
+  "franchise_id": "0006",
+  "player_id": "13146",
+  "preview_ts": "2026-01-01 00:00:00",
+  "extension_term": "2YR",
+  "loaded_indicator": "NONE",
+  "success": 1,
+  "error_message": null,
+  "new_contract_status": "Vet-Ext2",
+  "new_contract_length": 3,
+  "new_TCV": 43000,
+  "new_aav_current": 1000,
+  "new_aav_future": 21000,
+  "new_contract_guarantee": 32250,
+  "preview_contract_info_string": "CL 3|TCV 43K|AAV 1K, 21K|Y1-1K, Y2-21K, Y3-21K|Ext: LH|GTD: 32.3K",
+  "franchise_name": "The Long Haulers",
+  "player_name": "Conner, James",
+  "position": "RB",
+  "committed": 0,
+  "committed_ts": null,
+  "committed_event_id": null,
+  "mfl_post_status": null,
+  "mfl_post_ts": null,
+  "mfl_post_error": null,
+  "reverted": 0,
+  "reverted_ts": null,
+  "reverted_event_id": null,
+  "mfl_revert_status": null,
+  "mfl_revert_ts": null,
+  "mfl_revert_error": null
+ },
+ {
+  "id": 494,
+  "nfl_season": "2026",
+  "franchise_id": "0006",
   "player_id": "14783",
   "preview_ts": "2026-01-01 00:00:00",
   "extension_term": "1YR",
@@ -16236,7 +16302,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 493,
+  "id": 495,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "14783",
@@ -16269,7 +16335,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 494,
+  "id": 496,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "16696",
@@ -16302,7 +16368,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 495,
+  "id": 497,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "16696",
@@ -16335,7 +16401,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 496,
+  "id": 498,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "16184",
@@ -16368,7 +16434,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 497,
+  "id": 499,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "16184",
@@ -16401,7 +16467,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 498,
+  "id": 500,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "14067",
@@ -16434,7 +16500,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 499,
+  "id": 501,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "14067",
@@ -16467,7 +16533,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 500,
+  "id": 502,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "16165",
@@ -16500,7 +16566,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 501,
+  "id": 503,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "16165",
@@ -16533,7 +16599,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 502,
+  "id": 504,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "16608",
@@ -16566,7 +16632,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 503,
+  "id": 505,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "16608",
@@ -16599,7 +16665,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 504,
+  "id": 506,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "14104",
@@ -16632,7 +16698,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 505,
+  "id": 507,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "14104",
@@ -16665,7 +16731,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 506,
+  "id": 508,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "16684",
@@ -16698,7 +16764,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 507,
+  "id": 509,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "16684",
@@ -16731,7 +16797,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 508,
+  "id": 510,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "16626",
@@ -16764,7 +16830,7 @@
   "mfl_revert_error": null
  },
  {
-  "id": 509,
+  "id": 511,
   "nfl_season": "2026",
   "franchise_id": "0006",
   "player_id": "16626",
