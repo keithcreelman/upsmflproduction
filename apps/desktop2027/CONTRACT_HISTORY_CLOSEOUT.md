@@ -34,7 +34,8 @@ A build with an unreviewed season goes through and prints a note (`historyFit`).
 | Cut, then restored as never cut | Same |
 | Ran out, then won, bid on, picked up or drafted | New |
 | Cut, then signed again, even by the same team for the same pay | New |
-| Tag, after the old contract ran out | New. The approved version stores tags both ways, some as a new contract and some as a year added to the old one. Which is right is the commissioner’s decision; no contract ID moves before it |
+| Tag kept by his team | The same contract, one year longer. Ruled December 28, 2026: a tag continues the contract. A tag stored as a contract of its own is joined to the one before it, which keeps its ID, and the package lists every old ID with its new one |
+| Tagged player won by another team | Open. Whether this starts a new contract is the commissioner’s decision. Each case stays as it was stored until then |
 | Claimed on waivers with its terms kept | New, and it names the one it continues |
 | Today's record is longer, shorter or on another team, and no record says why | Can't tell. Not joined, not counted as another, and marked until it is reviewed |
 
@@ -44,3 +45,13 @@ The page decides with IDs, dates and recorded moves, never with a player's name 
 
 - A move made after the history was last checked and before MFL opens the next season isn't in either list. Step 1 closes that gap, so the last check comes after the final week.
 - If MFL still shows an "Ext" status on a contract that ran out, and no win is logged, the page can join it wrongly until the review. Step 3 catches it.
+
+## What a timeline must say
+
+Every contract's steps come from the package's `contract_step` table, already in contractual order. The page doesn't sort them again.
+
+- **How he came, then what was agreed.** The price he was won for is one step. The agreement is the next one, with its structure, last season and yearly pay.
+- **The full pay at every change:** agreement, extension, restructure, MYM, tag. A year with no record says "Not on record". Nothing is averaged or filled in.
+- **Two steps on one day:** the old team's own change comes before the trade, the new team's after it. When the filing's clock says otherwise, the step says so.
+- **A tag:** its price, the team, how it came out, the day he was back in the pool and who got him next, each only when it is on record. One that was asked for and never carried out is told as that.
+- **A new team name** is said as a new name. **A season not yet reviewed** is labeled as that. Neither is listed where the records differ.
