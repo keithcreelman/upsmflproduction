@@ -60,7 +60,7 @@ import { homeFacts } from './components/home/home_league.js';
 import { AlertsPanel as LeagueAlerts, alertsFor } from './components/home/alert_list.js';
 import { Page } from './screens/shared.js';
 import { StatePanel } from './components/state/state.js';
-import { askLeague, setLive } from './components/kit/act.js';
+import { askLeague, askTagLimits, setLive } from './components/kit/act.js';
 import { markSlides } from './components/kit/slide.js';
 import { SAVED_ITEMS_ENABLED, ALERTS_SAVED_ENABLED } from './live/saved_switch.js';
 import { LIVE_CONFIG } from './live/config.js';
@@ -243,7 +243,7 @@ function renderChrome() {
 // the league's own dates and MFL's trade lock, read again as the pages are, so no page rests on the day this copy was made
 const dates = createLiveCalendar({ read: live.connected ? (season) => live.session.phone.read('/api/league-events', { season, from: 'all', limit: 50 }).then((r) => (r?.status === 200 ? r.body : null)) : null,
   onNew: () => { setLeague(dates.on(LOCAL_STANDINGS)); if (current.screen) whenDialogsClose(render); } });
-const refresh = createRefresh({ live, put: (next) => { setLeague(dates.on(next)); dates.ask(next.season); }, onChange: () => { askLeague(live.session.current().fid, 'nextSeason', {}, redrawSoon); if (!current.screen) return; if (document.querySelector('.udlg-layer')) drawRibbon(); whenDialogsClose(render); } });
+const refresh = createRefresh({ live, put: (next) => { setLeague(dates.on(next)); dates.ask(next.season); }, onChange: () => { askLeague(live.session.current().fid, 'nextSeason', {}, redrawSoon); askTagLimits(redrawSoon); if (!current.screen) return; if (document.querySelector('.udlg-layer')) drawRibbon(); whenDialogsClose(render); } });
 /** Signed out, a page about one team starts by asking whose. */
 function WhoseTeam(title) {
   const see = (f) => { S.setFranchise(f.id); releaseAnnouncement('viewing-as'); announce('viewing-as', `Now looking at ${f.name}.`); $('#ups-h1')?.focus({ preventScroll: true }); };

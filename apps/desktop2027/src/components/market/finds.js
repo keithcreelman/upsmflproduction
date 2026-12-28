@@ -12,6 +12,7 @@ import { depthPlaces, depthRows } from '../../live/player_reads.js';
 import { formColumns } from '../front_office/performance_view.js';
 import { PLAYS, SPLITS } from '../front_office/roster_presets.js';
 import { SHOWS } from '../../data/efficiency.js';
+import { tagLimit } from '../../data/tag_limits.js';
 import { Opponent, matchColumns, weekFacts } from '../front_office/matchup_view.js';
 import { ageOf, askAges, agesFailed, canAskAges, draftOf } from '../player/ages.js';
 import { ask, dataOf } from '../player/facts.js';
@@ -55,7 +56,7 @@ export function findFacts({ snapshot, index, franchiseId, roles, onNews, when = 
   const keep = {
     now: (p) => { const u = usable(p); return u !== null && u.week === focus && (focus === open ? !isOut(p) : !isAway(p)) && (points(p) !== null || p.recentGames >= 2); },
     increase: (p) => { const r = roles?.(p); return Boolean(r) && r.change !== null && r.change >= RISE.least && r.nowGames >= RISE.games && !isAway(p); }, out: (p) => missing(p) !== null, front: (p) => DEFENSE.includes(p.pos) && first(p) && !isAway(p) && p.recentGames >= 1,
-    young: (p) => playing(p) && typeof ageOf(p.id) === 'number' && ageOf(p.id) <= youngAge(), mym: (p) => p.games >= STARTABLE_LEAST && Boolean(p.team) && p.team !== 'FA', perf: (p) => p.games >= STARTABLE_LEAST, eff: (p) => p.games > 0 && Object.hasOwn(SHOWS, p.pos),
+    young: (p) => playing(p) && typeof ageOf(p.id) === 'number' && ageOf(p.id) <= youngAge(), mym: (p) => p.games >= STARTABLE_LEAST && Boolean(p.team) && p.team !== 'FA' && !tagLimit(p.id, p.contract?.contractStatus, index.season), perf: (p) => p.games >= STARTABLE_LEAST, eff: (p) => p.games > 0 && Object.hasOwn(SHOWS, p.pos),
   };
   const asked = (p) => (ageOf(p.id) === null ? 'MFL doesn’t say' : !canAskAges() ? 'Not read here' : agesFailed() ? 'Didn’t load' : '…'), season = (p) => { const y = draftOf(p.id)?.year; return y ? index.season - y + 1 : null; };
   const extra = (key, label, sub) => ({ label, sub, num: true, value: (p) => roles?.(p)[key]?.now ?? null, render: (p) => { const x = roles?.(p)[key]; return !x ? none('Not counted') : two(h('b', null, one(x.now)), x.change === null ? null : small(signed(x.change))); }, csv: [[`${label}, last 4 weeks`, (p) => { const v = roles?.(p)[key]?.now ?? null; return v === null ? null : Math.round(v * 10) / 10; }]] });

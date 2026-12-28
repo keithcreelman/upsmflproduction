@@ -2,6 +2,7 @@
 //
 // A move is {id, kind:'cut'} · {id, kind:'extend', years:1|2, first?} · {id, kind:'tag'} · {id, kind:'restructure', to:[dollars, one per year left]}.
 // One move per player. An amount nobody knows leaves the room unknown from there on; it never counts as $0.
+import {noExtension,noTag} from './tag_limits.js';
 import {commitments} from './cap_adjustments.js';
 import {extensionPrice,loadedPrice,RULES} from './cap_team.js';
 import {restructure,loadedKind,LIMITS} from './restructure.js';
@@ -16,14 +17,14 @@ export function moveEffect(team,row,m){
  const has=(...keys)=>row.actions.some(a=>keys.includes(a.key)),past=row.years.slice(0,ahead),kind=loadedKind(row.contract),now=row.nextYears.length?kind:'';
  if(m.kind==='cut')return {ok:true,years:[],loaded:'',penalty:{amount:row.cut.cost,season:row.chargeSeason},text:row.cut.cost===null?'Penalty not known. '+row.cut.why:row.cut.cost?dollars(row.cut.cost)+' penalty'+(row.chargeSeason?' on '+row.chargeSeason:'')+'.':'No penalty.'};
  if(m.kind==='extend'){
-  if(!has('extend','extendLater'))return no(row.kind==='Tag'?'A tagged player can’t be extended.':row.contract.remainingYears>2?'Only a player in his last contract year can be extended. His is '+row.end+'.':'His extension window has closed.');
+  if(!has('extend','extendLater'))return no(row.tagLimit?noExtension(row.tagLimit):row.contract.remainingYears>2?'Only a player in his last contract year can be extended. His is '+row.end+'.':'His extension window has closed.');
   const p=m.first===undefined?extensionPrice(row,m.years,season):loadedPrice(row,m.first,season);
   if(!p.ok)return no(p.reason);
   const added=p.added??Array(p.years).fill(p.next);
   return {ok:true,years:[...row.years,...added],loaded:p.loaded??'',price:p,text:added.map((v,i)=>dollars(v)+' in '+(p.from+i)).join(', ')+(p.loaded?', '+words[p.loaded]:'')+'.'};
  }
  if(m.kind==='tag'){
-  if(!has('tag')||ahead!==1)return no(row.kind==='Tag'?'He was tagged last time, so he goes to the auction.':'Only a player whose contract is ending can be tagged.');
+  if(!has('tag')||ahead!==1)return no(row.tagLimit?noTag(row.tagLimit):'Only a player whose contract is ending can be tagged.');
   const t=row.tag,price=t.ok&&!t.atLeast?t.price:null;
   return {ok:true,years:[...row.years,price],loaded:'',side:t.side,text:t.ok?(t.atLeast?'At least ':'')+dollars(t.price)+' in '+target+', an estimate. '+[t.why,...t.notes].join(' '):t.why};
  }

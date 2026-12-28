@@ -12,6 +12,7 @@ import { LEAGUE } from '../../data/league_now.js';
 import { setLeagueAnswers } from '../../data/league_answers.js';
 import { setWhose, whoseChanged } from '../../core/whose.js';
 import { capRoom } from '../../data/cap_room.js';
+import { nowOr } from '../../data/today.js';
 import { moneyExact, timeLabel } from '../../format/index.js';
 import { HAS_TERMS, changedTerms } from './terms_changed.js';
 
@@ -41,6 +42,19 @@ export function askLeague(franchiseId, name, args, then) {
   if (!session().signedIn || session().fid !== franchiseId) return;
   const before = held(name, args);
   liveRead(name, args).then((r) => { if (r?.data && r.data !== before && r.data.franchiseId === franchiseId) then(r.data); });
+}
+const LOCKS_AGAIN_MS = 2 * 60 * 1000, LOCKS_OLD_MS = 15 * 60 * 1000; let locksAsked = -Infinity;
+/** Asks who is under a tag's limits, for every team and with nobody signed in. then(): the answer, or whether there is one, has changed. A miss is tried again two minutes on. */
+export function askTagLimits(then) {
+  if (!connected() || Date.now() - locksAsked < LOCKS_AGAIN_MS) return; locksAsked = Date.now();
+  const word = () => { const r = heldRead('tagLocks'); return [r?.data ?? null, tagLimitsNote(r)]; }, before = word();
+  liveRead('tagLocks').then(() => { if (word().some((x, i) => x !== before[i])) then(); });
+}
+/** Said once on a page that offers an extension, an MYM or a tag, when the league's tag limits couldn't be read or are old. null when there is nothing to say. */
+export function tagLimitsNote(read = heldRead('tagLocks')) {
+  if (!read || ['loading', 'not_connected'].includes(read.state)) return null;
+  if (!read.data) return 'Tag limits couldn’t be checked, so a player who was tagged and then cut may show choices he doesn’t have.';
+  return nowOr(read.readAt) - read.readAt > LOCKS_OLD_MS ? `Tag limits were last read at ${timeLabel(read.readAt)} and may be out of date.` : null;
 }
 /** The one sentence under any group of action buttons. null when nothing needs saying. */
 export function actionNote(franchiseId) {

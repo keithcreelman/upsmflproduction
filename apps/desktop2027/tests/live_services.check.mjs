@@ -63,6 +63,7 @@ function league(change = {}) {
     '/api/current-lineup-week': () => ({ ok: true, week: L.week, source: 'live_scoring', ...(L.takesLater === undefined ? {} : { future_lineups: L.takesLater }) }),
     '/api/lineup-matchups': (q) => ({ ok: true, week: Number(q.get('W')), season: { latestFinalWeek: 9, lastCompleteWeek: 9 }, matchups: { AAA: { opp: 'BBB', isHome: true, kickoff, status: L.games }, BBB: { opp: 'AAA', kickoff, status: 'scheduled' } } }),
     '/api/player-status': () => ({ ok: true, season: 2026, players: L.injuries || {}, mapped_mfl_ids: [], report_feed: {}, roster_feed: { ok: true }, mfl_feed: {} }),
+    '/api/tag-locks': () => ({ ok: true, season: 2026, players: L.locks || {}, tags_not_recorded: ['private to the commissioner'] }),
     '/api/standings': () => ({ ok: true, rows: [{ franchise_id: '0001', owner_name: 'Private Person', h2h_w: 5 }] }),
     '/api/league-events': () => ({ ok: true, events: [{ event: 'contract_deadline', date: '2026-01-01' }], trade_lock: L.lock || { state: 'none' } }),
     '/api/franchise-assets': (q) => ({ players: L.rosters[q.get('fid')].map((p) => ({ player_id: p.id, display: `First Last${p.id}`, position: 'WR', salary: p.salary, taxi: false })), future_picks: [{ original_fid: q.get('fid'), year: 2027, round: 2, display: '2027 Round 2' }] }),
@@ -530,6 +531,27 @@ test('tag: the price is worked out here, one a side, and no price means no tag',
   assert.match((await at(kicker())).why, /averages from the 2025 contract deadline aren’t here/, 'no averages, no price');
   const early = await at(kicker(), { season: 2027 }); assert.equal(early.early, true); assert.match(early.why, /2027 season/);
   assert.match((await at(kicker({ contractYear: '1' }))).why, /contract has ended/); assert.match((await at(kicker({ contractStatus: 'Rookie-Draft' }))).why, /rookie contract/); assert.match((await at(kicker({ contractStatus: 'Tag' }))).why, /tagged last time/); assert.match((await at(kicker({ status: 'TAXI_SQUAD' }))).why, /taxi/);
+});
+const HELD_BACK = { state: 'locked', rule: 'tag_locked', season: '2026', franchise_id: '0002', reason: "He was tagged for 2026, so he can't be tagged again or given a Mid-Year Multi until he has gone through the Free Agent Auction (§C8)." };
+test('tag limits: a player the server holds is stopped at the review, an unsure answer sends him to the commissioner, and a missing one is said and never taken for clear', async () => {
+  const L = league({ locks: { 100: HELD_BACK, 101: { state: 'unclear', reason: 'x' }, 102: { state: 'unreadable', reason: 'x' } } }), o = await open(L), ask = async (id, more = {}) => o.actions.prepare(id, { playerId: '100', years: id === 'mym' ? 2 : 1, ...more });
+  for (const id of ['extension', 'mym']) { const p = await ask(id); assert.equal(p.ok, false); assert.equal(p.why, 'He was tagged for 2026, so he can’t be tagged again or given an MYM until he has gone through the Free Agent Auction.'); }
+  for (const playerId of ['101', '102']) for (const id of ['extension', 'mym']) assert.match((await ask(id, { playerId })).why, /^Needs a commissioner check\. /);
+  const free = await ask('extension', { playerId: '103' }); assert.equal(free.ok, true, free.why); assert.ok(!free.lines.some((l) => /Tag limits/.test(l)));
+  const seen = o.reads.snapshot('tagLocks'); assert.equal(JSON.stringify(seen).includes('private to the commissioner'), false); assert.equal(o.reads.snapshot('tagLocks').state, 'ready');
+  // an ended contract, for the tag itself
+  const T = league({ locks: { 109: HELD_BACK } }); Object.assign(T.rosters['0001'][9], { contractYear: '0', contractInfo: 'CL 1| TCV 5K| AAV 5K| Y1-5K' }); assert.match((await (await open(T, { data: dated() })).actions.prepare('tag', { playerId: '109', season: 2026 })).why, /^He was tagged for 2026/);
+});
+test('tag limits: the last good answer is kept when a later read fails; with none, only a contract that says "Tag" is held', async () => {
+  const L = league({ locks: { 100: HELD_BACK } }), o = await open(L), first = (await o.reads.load('tagLocks')).data; o.clock.t = 6 * 60 * 1000;
+  assert.equal((await o.reads.load('tagLocks')).data, first, 'the same answer again is the same object, so nothing is drawn again');
+  for (const [how, set] of [['the server says it can’t read', () => { L.status['/api/tag-locks'] = 503; }], ['nothing came back', () => { L.down.add('/api/tag-locks'); }], ['an answer that isn’t one', () => { L.down.clear(); delete L.status['/api/tag-locks']; L.body['/api/tag-locks'] = { ok: true, season: 2026, players: { 100: { state: 'fine' } } }; }]]) {
+    set(); o.clock.t += 6 * 60 * 1000; const r = await o.reads.load('tagLocks'); assert.equal(r.state, 'stale', how); assert.equal(r.data, first, how); assert.match((await o.actions.prepare('extension', { playerId: '100', years: 1 })).why ?? '', /tagged for 2026|out of date/, how);
+  }
+  for (const [status, state] of [[404, 'unavailable'], [503, 'failed']]) {
+    const N = league(); N.status['/api/tag-locks'] = status; Object.assign(N.rosters['0001'][1], { contractStatus: 'Tag' }); const n = await open(N); assert.equal((await n.reads.load('tagLocks')).state, state); assert.equal(n.reads.snapshot('tagLocks').data, null);
+    const p = await n.actions.prepare('extension', { playerId: '100', years: 1 }); assert.equal(p.ok, true, p.why); assert.ok(p.lines.includes('Tag limits couldn’t be checked here.')); assert.equal((await n.actions.prepare('extension', { playerId: '101', years: 1 })).why, 'A tagged player can’t be extended.');
+  }
 });
 test('as the site is set up, turning the send switch on still sends no restructure', async () => {
   const L = withDeal({ posts: { '/commish-contract-update': () => [200, { ok: true, status: 'import_ok' }] } }); const { actions } = await open(L, { parts, data: dated() });

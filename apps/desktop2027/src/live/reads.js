@@ -13,9 +13,10 @@ import { contractsFrom, depthFrom } from './player_reads.js';
 import { boardFrom, boxFrom, newsFrom } from '../data/nfl_board.js';
 import { pointsFrom, rulesFrom } from '../data/points_earned.js';
 import { PLAYER_NEWS_ON } from '../data/news_switch.js';
+import { readTagLocks } from '../data/tag_limits.js';
 import { seasonGames, pointsAllowed, gameNotes, STAT_GROUPS } from '../data/player_stats.js';
 const MIN = 60 * 1000;
-export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contracts: 5 * MIN, adjustments: 5 * MIN, nextSeason: 10 * MIN, schedule: 6 * 60 * MIN, scores: 5 * MIN,
+export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contracts: 5 * MIN, tagLocks: 5 * MIN, adjustments: 5 * MIN, nextSeason: 10 * MIN, schedule: 6 * 60 * MIN, scores: 5 * MIN,
   laterLineups: 5 * MIN, liveScores: MIN, standings: 10 * MIN, players: 6 * 60 * MIN, transactions: 5 * MIN, injuries: 5 * MIN, games: 5 * MIN, gameNotes: 30 * MIN, myBids: 2 * MIN, projections: 30 * MIN, allScores: 60 * MIN,
   tradeBlock: 5 * MIN, threeTeam: MIN,   // every team's trade block; the three-team trades this owner is part of
   // the league's own answers (answers.js): "unavailable" until the league server has them, and asked only by the page that needs one
@@ -183,6 +184,10 @@ export function createReads({ phone, now = Date.now }) {
     // the signed-in owner's own team only: what is already charged to next season's cap, by name
     nextSeason: async (args, force, asked) => shaped(await own('nextSeason', {}, asked), (d) => ({ franchiseId: d.franchiseId, season: d.next, teams: [{ id: d.franchiseId, total: d.total, complete: d.complete, waiting: d.waiting.length, unpriced: d.waiting.filter((r) => r.amount === null).map((r) => r.label).filter(Boolean), held: d.waiting.filter((r) => r.amount !== null),
       rows: d.rows.map((r) => ({ kind: /^Drop/.test(r.kind) ? 'Cut Penalty' : /fine/i.test(r.kind) ? 'FA Auction Fine' : 'Other', amount: r.amount, playerId: r.playerId, playerName: /^Drop/.test(r.kind) ? r.label || null : null, label: r.label, date: r.date, open: r.open, nth: Number(/offense (\d+)$/.exec(r.label)?.[1]) || null })) }] })),
+    // who is under a tag's limits: every team's, and nobody has to be signed in. The same answer read again is the same object, so a page has nothing to draw again
+    tagLocks: async () => { let r; try { r = await phone.read('/api/tag-locks', { YEAR: phone.cfg.season }); } catch { return { state: 'error', error: 'No answer' }; }
+      if (r.status !== 200) return { state: r.status === 404 || phone.notOffered('/api/tag-locks') ? 'absent' : 'error', error: `HTTP ${r.status}` };
+      return shaped({ state: 'ok', data: r.body }, (b) => { const d = readTagLocks(b, phone.cfg.season), had = kept.get('tagLocks')?.data; return JSON.stringify(had) === JSON.stringify(d) ? had : d; }); },
     cutPrices: (args, force, asked) => own('cutPrices', {}, asked),
     // the contract text and the names in it stay behind; the pages get numbers
     extensionTerms: async (args, force, asked) => (args.playerId == null ? noPlayer : shaped(await own('extension', args, asked), ({ options, run, ...d }) => ({ ...d, asked: !!run }))),
@@ -319,7 +324,7 @@ export function createReads({ phone, now = Date.now }) {
   return Object.freeze({
     load, snapshot, subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     /** After anything was sent: what is held may no longer be true, so the next use asks again and nothing old is treated as ready. */
-    invalidate: () => { coreGen++; core = null; for (const [k, r] of [...kept]) if ([...CORE, 'transactions', 'laterLineups', 'tradeBlock', ...PERSONAL].includes(k.split(':')[0])) kept.set(k, { ...r, outdated: true, loading: false, promise: null }); },
+    invalidate: () => { coreGen++; core = null; for (const [k, r] of [...kept]) if ([...CORE, 'transactions', 'laterLineups', 'tradeBlock', 'tagLocks', ...PERSONAL].includes(k.split(':')[0])) kept.set(k, { ...r, outdated: true, loading: false, promise: null }); },
     /** For src/live/actions.js only: the phone's own model of the last roster read. */
     /** The league's own adjustment entries from the last roster read, for parseTeamRows() in src/data/cap_adjustments.js, which knows the reviewed names.
      *  null before a read; a team's rows are null when its entries didn't load. `explanation` is for matching only and is never drawn. */

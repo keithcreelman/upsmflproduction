@@ -47,6 +47,7 @@ function contractRecord(row,startWeeks){
  const cut=row.chargeSeason===NEXT?orNull(row.cut.cost):null,after=cutAfterSeason(row,startWeeks);
  const x={y:row.years.slice(),ld:kind===null?null:kind?1:0,rk:/^Rookie/.test(c.contractStatus)&&!/WW/.test(c.contractStatus)?1:0,term:c.term,cut,end:after.cost,cs:c.contractStatus};
  if(after.rolls!==null)x.rolls=after.rolls;
+ if(row.tagLimit&&!row.tagLimit.tagged)x.tl=neutral(row.tagLimit.why);   // under a tag's limits, though the contract doesn't say "Tag"
  if(extend)Object.assign(x,{e1:price(1),e2:price(2),es:extend.key==='extendLater'?'later':extend.state,ew:extend.when});
  if(action(row,'tag'))x.tg=tag?.ok?{p:tag.price,al:tag.atLeast?1:0,s:tag.side,w:neutral([tag.why,...tag.notes].join(' '))}:{p:null,s:tag?.side??null,w:neutral(tag?.why)};
  if(action(row,'mym')?.state==='now')x.mym=1;
@@ -60,7 +61,7 @@ function contractRecord(row,startWeeks){
  */
 function windowsOf(row,now){
  const c=row.contract,out=[],joined=row.joined;
- if(c?.remainingYears!==1||/tag/i.test(c.contractStatus))return out;
+ if(c?.remainingYears!==1||row.tagLimit)return out;
  const said=leagueAnswer(row.franchiseId,'midYear',{playerId:row.id})?.player,rookie=/^Rookie/.test(c.contractStatus)&&!/WW/.test(c.contractStatus);
  if(c.term===1&&inSeason(row.pickup)&&said?.eligible!==false)out.push(['mym',said?.closes?said.closes*1000:row.pickup.at*1000+RULES.midYearDays*DAY,null]);
  // A drafted rookie has until the tag deadline, whatever the last move was. The league may also have said no.

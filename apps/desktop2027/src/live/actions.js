@@ -19,6 +19,7 @@ import { offseasonOf, notOpenYet } from '../data/cap_season.js';
 import { restructure as moveSalary, restructuredText, loadedKind, LIMITS } from '../data/restructure.js';
 import { tagBoard, tagEstimate } from '../data/tag_plan.js';
 import { tagSide, tagText } from '../data/tag_prices.js';
+import { limitFrom, noExtension, noTag } from '../data/tag_limits.js';
 import { penaltyFrom, optionsFrom, waiversFrom } from './answers.js';
 import { listStarters } from './reads.js';
 import { marketActions } from './market_actions.js';
@@ -87,6 +88,11 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
     S.apart = new Map(); const ask = countsApart?.(league()); if (!ask) return;
     await reads.load('taxiCallups'); for (const x of ask(S.me.fid)) S.apart.set(x.id, x);
     if (S.penalty.data) S.penalty = { ...S.penalty, data: Object.fromEntries(Object.entries(S.penalty.data).filter(([id]) => S.apart.get(id)?.priced !== false)) };
+  };
+  /** A player under a tag's limits stops here. -> what the review says when nobody could check, or null. The league's last answer is used while a new one can't be read. */
+  const tagLimits = async (p, words = noExtension) => {
+    const r = await reads.load('tagLocks'), limit = limitFrom(r?.data ?? null, p.id, p.type); if (limit) stop(words(limit));
+    return r?.data ? null : 'Tag limits couldn’t be checked here.';
   };
   const unpriced = (S, id) => S.apart.get(String(id))?.priced === false;
 
@@ -174,13 +180,13 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
     // ---- tag: { playerId, season }. The price is worked out here, never taken from the page. ----
     async tag({ playerId, season }) {
       const { S, team, fid } = await ready(); const p = mine(team, playerId); open(S, season);
-      if (p.years > 0) stop('Only a player whose contract has ended can be tagged.'); if (p.status === 'taxi') stop('A player on the taxi squad can’t be tagged.');
+      if (p.years > 0) stop('Only a player whose contract has ended can be tagged.'); if (p.status === 'taxi') stop('A player on the taxi squad can’t be tagged.'); const unsure = await tagLimits(p, noTag);
       const s = league(); const board = tagBoard(s, season); const was = board.averages.get(p.id)?.kind; const kind = /^Tag/.test(p.type) || was === 'tag' ? 'tag' : /^Rookie/.test(p.type) ? 'rookie' : /^Vet/.test(p.type) ? 'vet' : was || null;
       if (!kind) stop('MFL doesn’t say what his last contract was, so his price can’t be worked out.');
       const t = tagEstimate(board, { id: p.id, position: p.rawPos, kind }); if (!t.ok) stop(t.why); if (t.atLeast) stop('His points rank isn’t here, so his price can’t be worked out.');
       const side = t.side; if (team.players.some((x) => x.id !== p.id && x.years > 0 && /^Tag/.test(x.type) && tagSide(x.rawPos) === side)) stop(`You have already used your ${side} tag.`);
       return { key: `${fid}:player:${p.id}`, fid, title: `Tag ${p.name}`, confirm: 'Tag him', danger: true,
-        lines: [`${season}: ${money(t.price)}`, t.why, `Uses your ${side} tag for ${season}.`, 'He can’t be extended after this. He goes to the next auction.'],
+        lines: [`${season}: ${money(t.price)}`, t.why, `Uses your ${side} tag for ${season}.`, 'He can’t be extended after this. He goes to the next auction.', ...(unsure ? [unsure] : [])],
         run: () => sendContract(fid, { ...about(p, fid, season), type: 'MANUAL_CONTRACT_UPDATE', submission_kind: 'tag', side: side.toUpperCase(), tag_side: side.toUpperCase(), salary: t.price, contract_year: 1, contract_status: 'Tag',
           contract_info: tagText(t) }) };
     },
@@ -385,6 +391,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
   /** keep: is given the agreed terms with MFL's contract text, for an extension that goes with a trade. The text never reaches a page. */
   async function contract({ playerId, kind, option, first, forSeason, estimate }, keep = null) {
     const { S, team, fid } = await ready(); const p = mine(team, playerId); const ext = kind === 'extension';
+    const unsure = await tagLimits(p);
     if (forSeason > Number(S.model.season)) throw new Early(notOpenYet(forSeason));
     const path = ext ? '/api/contracts/extension-options' : '/api/contracts/mym-options'; const box = ext ? 'ox' : 'om'; const rules = ext ? U.ownerExt : U.ownerMym;
     if (!ext && !U.ownerMym.KEYS.includes(option)) stop('Choose 2 or 3 years.'); if (ext && !['ext1', 'ext2', 'ext2-loaded'].includes(option)) stop('Choose 1 or 2 more years.');
@@ -412,7 +419,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
     return { key: `${fid}:player:${p.id}`, fid, title: ext ? `Extend ${p.name}` : `MYM contract: ${p.name}`, confirm: ext ? 'Extend him' : 'Make the contract', danger: true,
       terms: Object.freeze({ years: Object.freeze(c.years.map((amount, i) => Object.freeze({ season: season + i, amount }))), total: c.tcv, guaranteed: c.gtd }),
       lines: [...c.years.map((v, i) => `${season + i}: ${money(v)}`), `Total ${money(c.tcv)}, guaranteed ${money(c.gtd)}`, ...(limit ? [`MYMs used so far: ${limit.used} of ${limit.max}.`] : []),
-        ...(answered && ext && option !== 'ext2-loaded' && Number.isInteger(estimate) && estimate !== c.years[1] ? [`This site had worked out ${money(estimate)} a year. The league’s price is the one used.`] : [])],
+        ...(answered && ext && option !== 'ext2-loaded' && Number.isInteger(estimate) && estimate !== c.years[1] ? [`This site had worked out ${money(estimate)} a year. The league’s price is the one used.`] : []), ...(unsure ? [unsure] : [])],
       async run() {
         let r = await C.confirm();
         if (X.step !== 'result') return say('refused', X.note || 'The price changed. Nothing was changed; review the new terms.');

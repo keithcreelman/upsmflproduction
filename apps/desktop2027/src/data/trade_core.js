@@ -6,6 +6,7 @@
 //
 //   draft { teams: [me, partner(, third)], gives: { fid: { players: {id: to}, picks: {ref: to}, salary: {to: dollars} } }, ext: { playerId: 1 | 2 }, note, counterOf, left, who }
 //   A draft is plain data, so it can be kept in this browser and read back.
+import { noExtension } from './tag_limits.js';
 import { capRoom, contractYears, nextRoomNote } from './cap_room.js';
 import { commitments } from './cap_adjustments.js';
 import { officeTeam, extensionPrice } from './cap_team.js';
@@ -71,7 +72,7 @@ const newWin = (c) => c.term === 1 && /^Vet-(ERA|FAA)$/.test(c.contractStatus);
 export function extensionOf(snapshot, franchiseId, playerId) {
   const no = (why) => ({ ok: false, why, options: [] }), row = officeTeam(snapshot, franchiseId).rows.find((r) => r.id === playerId), c = row?.contract;
   if (!c) return no('No contract is on file for this player.');
-  if (row.kind === 'Tag') return no('A tagged player can’t be extended.');
+  if (row.tagLimit) return no(noExtension(row.tagLimit));
   if (c.remainingYears > 1) return no(`Only a player in the last contract year can be extended. This contract runs through ${row.end}.`);
   if (newWin(c)) return no('A new auction win gets its years at the contract deadline, not in a trade.');
   const window = row.actions.find((a) => a.key === 'extend');

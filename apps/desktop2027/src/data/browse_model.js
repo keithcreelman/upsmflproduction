@@ -1,5 +1,6 @@
 // Players › Browse: the starting lists and their rules, the filters, the column sets, how rows sort, and what each row's acquisition state is.
 // Pure data, no page code and no reads. A filter only hides rows: every rank stays the one the player index gave him.
+import {tagLimit} from './tag_limits.js';
 import {POSITIONS} from '../format/index.js';
 import {franchiseById} from './sim_franchises.js';
 import {matchesPlayer,searchKey,indexForWeeks} from './player_index.js';
@@ -99,7 +100,8 @@ export function rankedCounts(index,pos){const list=index.players.filter(p=>(pos=
  * traded for; a final contract year may still be extended or tagged. The auction pool has no answer here, so no row ever claims it.
  */
 export function acquisitionOf(p,{season,read=null,signedIn=false}={}){
- if(p.franchiseId)return p.contract?.endSeason===season?{value:'mayEnter',why:'Final contract year. He can still be extended or tagged.'}:{value:'rostered',why:franchiseById(p.franchiseId)?.name??''};
+ const limit=p.franchiseId&&p.contract?.endSeason===season?tagLimit(p.id,p.contract.contractStatus,season):null;
+ if(p.franchiseId)return p.contract?.endSeason===season?{value:'mayEnter',why:limit?'Final contract year. '+(limit.state==='locked'?'He was tagged, so he can’t be extended or tagged again.':limit.why):'Final contract year. He can still be extended or tagged.',limit}:{value:'rostered',why:franchiseById(p.franchiseId)?.name??''};
  if(!signedIn)return {value:'notVerified',why:'Sign in to see whether he can be added or bid on.'};
  if(!read||read.state==='loading')return {value:'checking',why:''};
  if(read.state!=='ready'&&read.state!=='stale')return {value:'notVerified',why:'The league’s answer didn’t load.'};

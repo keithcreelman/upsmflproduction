@@ -227,6 +227,7 @@ export function make(D){
   return {...penalty(p,x.cut),ask:pickupWeek?['The rules disagree on whether the week a player was picked up counts as earned. This counts it.']:[]};
  }
  function midYear({p,x,r,m},state,c){
+  if(x.tl)return no(x.tl);
   const w=windowOf(p,'mym',c.now);
   if(!x.mym&&!w.last)return no('Only a player picked up in the last 14 days can get an MYM.');
   if(!w.open)return no(`The mid-year window closed ${w.last?when(w.last[1]):'already'}.`,'closed');
@@ -255,6 +256,7 @@ export function make(D){
  function extend(at,state,c){
   const {x,r,m,end}=at,first=r.y.length,rookie=!!x.rk&&first===1;
   if(/tag/i.test(x.cs))return no('A tagged player can’t be extended.');
+  if(x.tl)return no(x.tl);
   if(first>2)return no(`Only a player in the last contract year can be extended. This contract runs through ${end}.`);
   const time=extensionTime(at,rookie,c.now);
   if(time.ok===false)return time;
@@ -275,6 +277,7 @@ export function make(D){
  }
  function tag({p,x,r,end},state,c){
   if(/tag/i.test(x.cs))return no('Tagged for this season, so the Free Agent Auction comes next.');
+  if(x.tl)return no(x.tl);
   if(r.y.length!==1)return no(`Only a player whose contract is ending can be tagged. This contract runs through ${end}.`);
   if(r.taxi)return no('A taxi squad player can’t be tagged here.');
   if(!x.tg)return no('This player can’t be tagged.');

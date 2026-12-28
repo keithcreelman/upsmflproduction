@@ -59,6 +59,13 @@ function pastContracts(body, asked) {
   return { player_id: id, contract_history: rows.map((r) => plainOnly(r, PAST_CONTRACT)) };
 }
 
+// Who is under a tag's limits. Only that leaves: which tags the league never recorded, and why it is unsure of a player, are the commissioner's to see, so they stay behind. null, a refusal, when it can't be read.
+function tagLocks(body, asked) {
+  const all = body?.players;
+  if (body?.ok !== true || String(body.season) !== asked.get('YEAR') || !all || typeof all !== 'object' || Array.isArray(all) || Object.entries(all).some(([id, p]) => !PLAYER(id) || !p || typeof p !== 'object')) return null;
+  return { ok: true, season: body.season, players: Object.fromEntries(Object.entries(all).map(([id, p]) => [id, plainOnly(p, ['state', 'season', 'franchise_id', ...(p.state === 'locked' ? ['reason'] : [])])])) };
+}
+
 // Each route was read in the league server's code (worker/src/index.js on this branch) and follows no path to a table write, a league write or a post.
 // personal: the answer belongs to the signed-in owner. The sign-in is required there and refused everywhere else.
 // keep: makes the answer that may leave, by name. Without it everything passes but what withoutPeople takes out.
@@ -78,6 +85,8 @@ const ROUTES = {
   '/api/position-season-stats': { fields: { L: LEAGUE, season: SEASON, through: WEEK, group: GROUPS }, need: ['season', 'through', 'group'] },
   // Contracts from earlier seasons (index.js on main, only selects): league-wide, by player. See PAST_CONTRACT for what leaves.
   '/api/player-bundle': { fields: { L: LEAGUE, pid: PLAYER }, need: ['pid'], keep: pastContracts },
+  // A tagged player's limits (worker/src/tag_lock.js). It waits for a league server release; until then the answer is 404 and the page says so.
+  '/api/tag-locks': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], keep: tagLocks },
   '/api/hot-cold': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'] },
   // NFL scores, one game, depth charts and news (worker/src/nfl_scoreboard.js, nfl_research.js, nfl_reported.js): public pages, read and passed on. No table is touched.
   '/api/nfl-scoreboard': { fields: { season: SEASON, week: WEEK, type: is(/^[23]$/) }, need: ['season', 'week'] },

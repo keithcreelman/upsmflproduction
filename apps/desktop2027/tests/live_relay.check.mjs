@@ -99,6 +99,16 @@ test('a note written with a trade offer gets through on that one address, and no
   next = () => json(ANSWERED.contract_log_down.body, { status: 503 }); const down = await call(`/live${OWN.find((x) => /contract-log/.test(x))}`, held); assert.equal(down.status, 503); assert.deepEqual((await down.json()).unread, ['tags']);
   next = () => json({ comment: 'x', ok: true }); assert.deepEqual(await (await call(`/live${READS[4]}`)).json(), { ok: true });
 });
+// Who is under a tag's limits: public, and only that. The commissioner's own list and why the league is unsure stay behind; an answer that isn't whole is refused.
+test('tag limits: only each player’s state leaves, with the reason when he is held, and anything else is refused, never read as no limits', async () => {
+  const at = '/live/api/tag-locks?L=74598&YEAR=2026', ask = async (body, init) => { next = () => json(body, init); return call(at); };
+  const whole = { ok: true, season: 2026, players: { 531: { state: 'locked', season: '2026', franchise_id: '0001', reason: 'He was tagged.', owner_name: 'Private Person' }, 7: { state: 'unclear', season: '2026', franchise_id: '0002', reason: 'The records for 2026 are missing one.' } }, tags_not_recorded: [{ player_id: '7' }] };
+  const r = await ask(whole); assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true, season: 2026, players: { 531: { state: 'locked', season: '2026', franchise_id: '0001', reason: 'He was tagged.' }, 7: { state: 'unclear', season: '2026', franchise_id: '0002' } } });
+  assert.equal(asked.at(-1).url.pathname + asked.at(-1).url.search, '/api/tag-locks?L=74598&YEAR=2026');
+  for (const bad of [{ ...whole, ok: false }, { ...whole, season: 2025 }, { ...whole, players: null }, { ...whole, players: [] }, { ...whole, players: { x: {} } }, { ...whole, players: { 7: null } }]) { const no = await ask(bad); assert.ok(no.status >= 400, JSON.stringify(bad)); assert.doesNotMatch(await no.text(), /players|Private/); }
+  assert.equal((await ask({ ok: false }, { status: 503 })).status, 503); assert.equal((await ask({ ok: false }, { status: 404 })).status, 404, 'the league server doesn’t have it yet');
+  await refused('/live/api/tag-locks?L=74598', {}, 403, 'field_missing'); await refused(at, { headers: HELD }, 403, 'sign_in_not_wanted');
+});
 // Contracts from earlier seasons: the league server's answer about one player is large and names people, so this door says what may leave it, not what may not.
 const PAST = '/live/api/player-bundle?L=74598&pid=13130';
 const bundle = (more = {}) => ({ player_id: '13130', enrichment_source: 'd1', contract_history: [{ season: 2024, franchise_id: '0002', team_name: 'A Team Name', salary: 7000, contract_year: 2, contract_length: 3, contract_status: 'Vet-Ext1', contract_info: 'CL 3| Ext: A Person', tcv: 1, aav: 2, extension_flag: 1 }],

@@ -22,6 +22,7 @@ import { shortMoney, money, none, Chip } from './parts.js';
 import { cutState, oldPrices } from './price_state.js';
 import { ANY_HELD } from '../../data/tag_holds.js';
 import { leagueAnswer } from '../../data/league_answers.js';
+import { limitWord } from '../../data/tag_limits.js';
 import { sectionHref } from '../kit/kit.js';
 import { ActionTag, ActionKey, actionKey, ACTIONS } from './action_tag.js';
 import { actionsOf, stageOf } from './action_states.js';
@@ -98,7 +99,7 @@ function columnsFor(d, ids, onNews, { week = weekFacts(d, onNews), isOpen = () =
     y0: year(0), y1: year(1), y2: year(2), end: { label: 'Through', num: true, sortValue: (r) => r.end, render: (r) => (r.end ? String(r.end) : none('Not known')) },
     cut: { label: 'Release penalty', phoneLabel: 'If cut', num: true, sortValue: (r) => r.cut.cost, render: (r) => (!r.contract ? none('No contract') : cutState(d.me, r) ? small(cutState(d.me, r)) : r.cut.cost ? [money(r.cut.cost), small(` ${r.chargeSeason ? `in ${r.chargeSeason}` : 'season not known'}`)] : free(r.cut.cost)) }, n0: net(0), cnet: net(1), n2: net(2),
     len: { label: 'Runs through', phoneLabel: 'Through', num: true, sortValue: (r) => r.end, render: (r) => (r.end ? [String(r.end), small(` ${r.contract.remainingYears === 1 ? 'last year' : `${r.contract.remainingYears} years left`}`)] : none('Not known')) },
-    st27: { label: `In ${season + 1}`, sortValue: goes, render: (r) => { const g = goes(r); return !g ? none('No contract recorded') : g === 1 ? h('span', { class: 'nx-st is-out' }, r.kind === 'Tag' ? 'Goes to auction' : 'Contract ends') : h('span', { class: 'nx-st is-in' }, h('b', null, 'Signed'), g === 2 ? small(' taxi') : null); } },
+    st27: { label: `In ${season + 1}`, sortValue: goes, render: (r) => { const g = goes(r); return !g ? none('No contract recorded') : g === 1 ? h('span', { class: 'nx-st is-out' }, r.tagLimit?.state === 'locked' ? 'Goes to auction' : 'Contract ends') : h('span', { class: 'nx-st is-in' }, h('b', null, 'Signed'), g === 2 ? small(' taxi') : null); } },
     cend: { label: 'Penalty at season’s end', phoneLabel: 'If cut later', sub: 'estimate', num: true, sortValue: (r) => (x(r)?.y.length > 1 ? x(r).end : null), render: (r) => (x(r)?.y.length > 1 ? free(x(r).end) : none('Contract ends')) },
     x1: { label: 'One more year', num: true, sortValue: (r) => x(r)?.e1 ?? null, render: (r) => (x(r)?.e1 == null ? none('No extension') : shortMoney(x(r).e1)) }, tagv: { label: 'Tag', sub: 'estimate', num: true, sortValue: (r) => x(r)?.tg?.p ?? null, render: (r) => { const g = x(r)?.tg; return !g ? none('Can’t be tagged') : tagInReview(r) ? small('Awaiting review') : g.p == null ? small('Not known') : [g.al ? 'At least ' : '', shortMoney(g.p)]; } },
     type: { label: 'Type', sortValue: (r) => r.words ?? null, render: (r) => small(r.words ? r.words.split(' · ').slice(1).join(', ') || r.words : 'Not recorded') }, stat: { label: 'Status', sortValue: (r) => r.status, render: (r) => (r.status === 'active' ? 'Active' : Chip(SPOT[r.status], r.status)) }, calls: { label: 'Call-ups used', sortValue: (r) => (r.taxi?.eligible ? r.taxi.least : null), render: (r) => { const w = r.taxi?.eligible && usedWords(r.taxi, null); return w ? small(w.replace(/ call-ups used$/, '')) : r.taxi?.eligible === null ? small('Not known') : none('Not a taxi player'); } }, yl: { label: 'Years left', num: true, sortValue: (r) => r.contract?.remainingYears ?? null, render: (r) => (r.contract ? String(r.contract.remainingYears) : none('Not known')) },
@@ -116,6 +117,7 @@ const doneWords = (d, m) => (m.more?.noTime ? 'this season' : brief(m.at * 1000,
 /** The nearest action with its last day or when it opens, on one line, and how many more there are. What was done this season is filled in. The whole list is on his contract. */
 function Actions(d, r, list, made, onOpen) {
   if (r.kind === 'Tag' && r.finalYear) return h('span', { class: 'fo-acts-c' }, h('span', null, ActionTag('tag', 'done', `Tagged for ${d.team.season}`), small('goes to auction')));
+  if (r.tagLimit && !r.tagLimit.tagged && r.finalYear) return h('span', { class: 'fo-acts-c', title: r.tagLimit.why }, small(limitWord(r.tagLimit)));
   if (!list.length && !made.length) return none('None');
   // a restructure is open to nearly every longer contract, so it gives way to anything with a day on it
   const some = [...list.filter((a) => a.k !== 'rs'), ...list.filter((a) => a.k === 'rs')], [first, ...rest] = some, done = made[0], after = first ? [...rest.map((a) => [a.what, a.ask ? 'awaiting review' : whenWords(d, a)]), ...(done ? [[ACTIONS[actionKey(done.kind)][2], doneWords(d, done)]] : [])] : [], more = after.map(([k, w]) => `${k}, ${w}`).join('; ');

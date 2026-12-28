@@ -42,7 +42,7 @@ export function simLeague() {
   s.transactions.rows = [{ at: at(2), kind: 'freeAgent', franchiseId: ME, partnerId: null, added: ['p502'], removed: [], amount: null, byCommissioner: false }, ...s.transactions.rows.map((r) => ({ ...r, at: at(9) }))];
 
   const kickoff = Math.floor(NOW / 1000) + 3 * 86400, posts = [], mode = {}, gone = new Set();
-  const L = { people: {}, snapshot: s, posts, mode, now: NOW, patch: {}, bids: [], offers: { incoming: [], outgoing: [] }, window: 'bbid', nextId: 7, down: gone, used: {}, released: true,
+  const L = { people: {}, snapshot: s, posts, mode, now: NOW, patch: {}, bids: [], offers: { incoming: [], outgoing: [] }, window: 'bbid', nextId: 7, locks: {}, down: gone, used: {}, released: true,
     // the trade block and three-team trades. market: false is the site as it is today: its door doesn't pass these two reads.
     market: false, block: [], blockNotes: [], three: [],
     teams: Object.fromEntries(s.rows.map((r) => [r.franchiseId, s.rosters.rows.filter((p) => p.franchiseId === r.franchiseId).map((p) => {
@@ -74,6 +74,7 @@ export function simLeague() {
     '/api/me': (q) => L.people[q.get('MFL_USER_ID')] ?? (q.get('MFL_USER_ID') === SIGN_IN ? { ok: true, configured: true, franchise_id: ME, franchise_name: 'Mine' } : { ok: true, configured: false }),
     '/api/current-lineup-week': () => ({ ok: true, week: 16, source: 'live_scoring', now_unix: Math.floor(L.now / 1000) }),
     '/api/player-status': () => ({ ok: true, season: 2026, players: Object.fromEntries(people.map((p) => [p.playerId, p.playerId === '503' ? { mfl: { status: 'IR', details: 'Made-up knee' }, roster: { chip: 'IR', label: 'Injured reserve' } } : { roster: { status: '' } }])), mapped_mfl_ids: [], report_feed: {}, roster_feed: { ok: true }, mfl_feed: {} }),
+    '/api/tag-locks': () => ({ ok: true, season: 2026, players: L.locks, tags_not_recorded: [] }),   // who is under a tag's limits; L.down.add('/api/tag-locks') is a league that can't say
     '/api/lineup-matchups': (q) => ({ ok: true, week: Number(q.get('W')), season: { latestFinalWeek: 15, lastCompleteWeek: 15 }, matchups: { NEP: { opp: 'SEA', isHome: true, kickoff, status: 'scheduled' } } }),
     '/api/league-events': (q) => ({ ok: true, events: [], trade_lock: { state: 'none' }, ...L.dates?.[q.get('season')] }),   // L.dates: { season: { season, events } }
     '/api/franchise-assets': (q) => ({ players: L.teams[q.get('fid')].map((p) => ({ player_id: p.id, display: people.find((x) => x.playerId === p.id).name, position: 'WR', salary: p.salary, taxi: p.status === 'TAXI_SQUAD' })), future_picks: s.draft.inventory.filter((p) => p.holderFranchiseId === q.get('fid')).map((p) => ({ original_fid: p.originalFranchiseId, year: p.year, round: p.round, display: `${p.year} Round ${p.round}` })) }),

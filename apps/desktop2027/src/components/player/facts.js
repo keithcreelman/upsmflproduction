@@ -7,7 +7,7 @@ import { savedBox, savedPool, savedGames, savedAllowed, savedSeasons } from '../
 import { allowedBefore } from '../../data/matchups.js';
 import { PLAYER_NEWS_ON } from '../../data/news_switch.js';
 
-const answers = new Map(), waiting = new Set();
+const answers = new Map(), waiting = new Map();   // waiting: every page that wants to hear, so one drawn again while an answer is on its way hears it too
 const idOf = (name, args) => `${name}:${args.group ?? args.playerId ?? args.ids ?? args.team ?? args.week ?? ''}:${args.through ?? ''}`;
 const usable = (r) => r && (r.state === 'ready' || r.state === 'stale') && r.data != null;
 const FRESH = 60 * 1000;   // the reads layer keeps its own ages; this only stops a redraw from asking again at once
@@ -16,13 +16,14 @@ export function ask(name, args, onNews, force = false) {
   if (!connected()) return { state: 'not_connected' };
   const id = idOf(name, args), kept = answers.get(id);
   if (!waiting.has(id) && (force || !kept || Date.now() - kept.at > FRESH)) {
-    waiting.add(id);
+    waiting.set(id, new Set());
     liveRead(name, args, force ? { force: true } : undefined).then((r) => {
-      waiting.delete(id); const read = r ?? { state: 'failed' }, before = answers.get(id)?.read;
+      const tell = waiting.get(id); waiting.delete(id); const read = r ?? { state: 'failed' }, before = answers.get(id)?.read;
       answers.set(id, { read: usable(read) || !usable(before) ? read : { ...before, state: 'stale' }, at: Date.now() });
-      if (!before || before.data !== read.data || before.state !== read.state) onNews();
+      if (!before || before.data !== read.data || before.state !== read.state) for (const hear of tell) hear();
     });
   }
+  waiting.get(id)?.add(onNews);
   return kept?.read ?? { state: 'loading' };
 }
 /** The live answer, or what is saved with the app when that isn't here. saved: true marks the second. */

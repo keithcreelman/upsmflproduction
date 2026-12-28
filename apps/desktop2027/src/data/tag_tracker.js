@@ -9,9 +9,9 @@ export const tierWords=t=>t?.band==null?null:t.group==='PK'?'PK/PN':t.group+' '+
 /** teams: officeTeam() for every team. -> [{row, franchiseId, side, salary, price, atLeast, ranks, change, state, why}] */
 export function trackerRows(teams){
  return teams.flatMap(t=>t.rows.filter(r=>r.contract&&r.finalYear&&r.status!=='taxi').map(r=>{
-  const g=r.tag,tagged=r.kind==='Tag',state=tagged?'no':!g?.side?'open':tagHold(r)?'review':'yes',price=['yes','review'].includes(state)&&g.ok?g.price:null;
+  const g=r.tag,tagged=r.kind==='Tag',state=r.tagLimit?'no':!g?.side?'open':tagHold(r)?'review':'yes',price=['yes','review'].includes(state)&&g.ok?g.price:null;
   return {row:r,franchiseId:t.franchiseId,side:g?.side??null,salary:r.contract.currentSalary,price,atLeast:price!==null&&g.atLeast,ranks:price===null?null:tierWords(g),change:price===null?null:price-r.contract.currentSalary,state,
-   why:tagged?'Tagged in '+t.season+', so he goes to the auction.':g?.side?g.why:'MFL lists no position for him.'};
+   why:tagged?'Tagged in '+t.season+', so he goes to the auction.':r.tagLimit?r.tagLimit.why:g?.side?g.why:'MFL lists no position for him.'};
  }));
 }
 export const SORTS=Object.freeze([['price','Tag estimate'],['change','Change'],['salary','Salary now'],['ppg','PPG'],['name','Player'],['team','Team']]);

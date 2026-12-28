@@ -4,7 +4,7 @@ import { h } from '../../lib/dom.js';
 import { Page } from '../../screens/shared.js';
 import { keepPlace } from '../../lib/keep_place.js';
 import { SectionTabs, sectionFrom, sectionHref, sectionSlug } from '../kit/kit.js';
-import { askLeague, liveRead } from '../kit/act.js';
+import { askLeague, liveRead, tagLimitsNote } from '../kit/act.js';
 import { whose } from '../../core/whose.js';
 import { officeTeam } from '../../data/cap_team.js';
 import { TAXI } from '../../data/taxi_rule.js';
@@ -32,8 +32,10 @@ export function FrontOffice(snapshot, franchise) {
   const draw = { [SECTIONS[0]]: () => RosterTab(d), [SECTIONS[1]]: () => PlanTab(d, at), [SECTIONS[2]]: () => ActionsTab(d, { selected: picked.get(chose()), onSelect: (id) => picked.set(chose(), id) }), [SECTIONS[3]]: () => PicksTab(d), [SECTIONS[4]]: () => AdjustmentsTab(d), [SECTIONS[5]]: () => ActivityTab(d) }[active];
   // pages that show nothing of the plan aren't drawn again when it changes
   const showsPlan = planning ? !['teams', 'contracts', 'dates'].includes(at) : active !== SECTIONS[5];
+  // once, above what it is about: the plan, the actions, and the roster's own column of actions
+  const limits = () => { const says = active === SECTIONS[2] || showsPlan && (planning || roster) ? tagLimitsNote() : null; return says ? h('p', { class: 'muted cap fo-limits' }, says) : null; };
   const drawHead = () => { keepPlace(head, null, () => head.replaceChildren(...CapHead(d, { slim: at === 'plan', soon: !roster && active !== SECTIONS[2] }).filter(Boolean))); if (roster) keepPlace(soon, null, () => soon.replaceChildren(...[ClosingSoon(d, { cls: 'sx-do' })].filter(Boolean))); };
-  const drawBody = () => keepPlace(body, null, () => body.replaceChildren(...[title, planning ? PlanNav(d, at) : null, draw()].flat(4).filter(Boolean)), () => page.querySelector('#ups-h1'));
+  const drawBody = () => keepPlace(body, null, () => body.replaceChildren(...[title, planning ? PlanNav(d, at) : null, limits(), draw()].flat(4).filter(Boolean)), () => page.querySelector('#ups-h1'));
   const refresh = ({ plan = false } = {}) => { d = desk(); follow(); drawHead(); if (!plan || showsPlan) drawBody(); panel.draw(); };
 
   // someone else signing in, or signing out, puts other plans on this page
