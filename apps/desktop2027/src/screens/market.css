@@ -572,4 +572,4 @@ html.ups-theme-hc :is(.mk-camp,.market-trade-side,.mk-col,.mk-now) { --team:var(
 .mk-wait { display:block; max-inline-size:40ch; white-space:normal; }
 @media (width >= 1100px) { .market-real .market-ledger .mk-act { flex-wrap:nowrap; white-space:nowrap; } .market-real .market-ledger .split-cell { min-inline-size:14ch; } }
 /* On a phone the three buttons for the list itself sit in the Filters menu, and Columns opens in place there. */
-@media (width < 600px) { .mk-more .fo-menu-box { inset-inline:auto 0; max-inline-size:calc(100vw - var(--ups-space-8)); } .mk-more .mk-chips .fo-menu[open] { flex:1 1 100%; } .mk-more .mk-chips .fo-menu-box { position:static; max-inline-size:none; box-shadow:none; } }
+@media (width < 600px) { .mk-more .fo-menu-box { inset-inline:auto 0; } .mk-more .mk-chips .fo-menu[open] { flex:1 1 100%; } .mk-more .mk-chips .fo-menu-box { position:static; max-inline-size:none; box-shadow:none; } }

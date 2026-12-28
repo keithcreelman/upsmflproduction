@@ -6,7 +6,7 @@
 import { firstRunFor } from './market_facts.js';
 import { SEASON_WEEKS, cutCost } from './cap_cut.js';
 
-export const MYM_YEARS = Object.freeze([2, 3]), MYM_DAYS = 14, MYM_A_SEASON = 4, CHEAP_TOTAL = 4000, LEAST_BID = 1000;
+export const MYM_YEARS = Object.freeze([2, 3]), MYM_DAYS = 14, MYM_A_SEASON = 4, CHEAP_TOTAL = 4000, LEAST_BID = 1000, FLAT_CUT = 1000;
 const DAY = 86400;
 /** A bid is whole thousands, $1,000 or more. */
 export const bidOk = (bid) => Number.isInteger(bid) && bid >= LEAST_BID && bid % 1000 === 0;
