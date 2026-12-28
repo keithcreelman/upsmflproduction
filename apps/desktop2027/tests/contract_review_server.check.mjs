@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { APP } from './lib/files.mjs';
 import { relayFile, RELAY_SOURCE, SIGN_IN_SOURCE } from '../scripts/lib/hosted_snapshot.mjs';
 import { contractHistoryModule, readContractHistory, reviewMarks, withReview } from '../scripts/lib/contract_history_snapshot.mjs';
+import { HISTORY_VERSION } from '../src/data/contract_history.js';
 import { createConnect, relayAddress } from '../src/live/connect.js';
 import { signedIn, OWNER, SECOND } from './lib/sign_in_world.mjs';
 import { MADE_UP_REVIEW, madeUpHistory } from './fixtures/contract_history_made_up.mjs';
@@ -78,7 +79,7 @@ test('the page asks with the sign-in named in a header and nothing in the addres
 test('the build takes only the approved files, puts any text in safely, and knows the review when it sees it', async () => {
   assert.throws(() => withReview('no place for it', { review }), /no place/); assert.throws(() => readContractHistory(null), /private folder/); assert.throws(() => readContractHistory(path.join(os.tmpdir(), 'not-there')), /isn’t there/);
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ups-history-')), put = (name, t) => { fs.writeFileSync(path.join(d, name), t); return createHash('sha256').update(t).digest('hex'); };
-  try { const pin = { version: '3.3-rc1', book: put('owner_book.txt', madeUpHistory()), review: put('commissioner_review.json', review) }, got = readContractHistory(d, pin); assert.equal(got.review, review); put('commissioner_review.json', review + ' '); assert.throws(() => readContractHistory(d, pin), /isn’t the approved one/); } finally { fs.rmSync(d, { recursive: true, force: true }); }
+  try { const pin = { version: HISTORY_VERSION, book: put('owner_book.txt', madeUpHistory()), review: put('commissioner_review.json', review) }, got = readContractHistory(d, pin); assert.equal(got.review, review); put('commissioner_review.json', review + ' '); assert.throws(() => readContractHistory(d, pin), /isn’t the approved one/); } finally { fs.rmSync(d, { recursive: true, force: true }); }
   const odd = 'a\'b\\c\n1|"x"\r\u2028\u2029${y}`</script>', back = (await import('data:text/javascript,' + encodeURIComponent(contractHistoryModule({ book: odd })))).CONTRACT_HISTORY_TEXT; assert.equal(back, odd); assert.equal(contractHistoryModule({ book: odd }).split('\n').length, 2);
   const marks = reviewMarks({ review }); assert.ok(marks.includes('"OI-901"') && marks.includes('"EE-901"')); assert.ok(!marks.some((m) => madeUpHistory().includes(m)), 'the owners’ history holds none of it');
 });
