@@ -258,7 +258,7 @@ table .pp-face { width:var(--ups-player-face-small); height:var(--ups-player-fac
 .pk-career { display:grid; gap:var(--ups-space-4); padding-block:var(--ups-space-3) var(--ups-space-6); } .pk-career p { margin:0; }
 .pk-strip { display:flex; flex-wrap:wrap; gap:var(--ups-space-3); margin:0; padding:0; list-style:none; }
 .pk-strip li { position:relative; display:grid; justify-items:center; align-content:end; gap:var(--ups-space-1); min-width:var(--ups-space-10); } .pk-strip small { font-size:var(--ups-size-caption); color:var(--ups-color-text-secondary); }
-.pk-strip .pk-plus { position:absolute; inset-block-start:calc(var(--ups-space-2) * -1); inset-inline-end:0; padding-inline:var(--ups-space-1); background:var(--ups-color-surface-raised); color:var(--ups-color-text-primary); font-weight:var(--ups-weight-bold); }
+.pk-strip .pk-plus { color:var(--ups-color-text-primary); }
 .pk-now,.pk-card { border:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); border-radius:var(--ups-radius-control); background:var(--ups-color-surface-raised); }
 .pk-now { padding:var(--ups-space-5); border-inline-start:var(--ups-border-width-rule) solid var(--ups-color-accent-brand); } .pk-now > .pp-mu { margin:var(--ups-space-4) 0 0; font-size:var(--ups-size-small); }
 .pk-now-top,.pk-top { display:flex; align-items:center; gap:var(--ups-space-4); min-width:0; } .pk-mark { flex:none; display:grid; place-items:center; inline-size:var(--ups-space-11); }
