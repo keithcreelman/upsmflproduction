@@ -24,7 +24,7 @@ import { todayOr } from '../../data/today.js';
 import { KINDS } from '../../data/contract_log.js';
 import { openDialog } from '../dialog/dialog.js';
 import { STARTABLE_LEAST, scoreLadder, scoringSplit, startableWeeks, usualSplit } from '../../data/starter_level.js';
-import { SplitBar, SplitKey, SplitPanel } from './split.js';
+import { SplitBar, SplitKey, SplitPanel, SplitSum } from './split.js';
 import { ReviewTag } from './browse.js';
 import { canStart, actionNote, connected } from '../kit/act.js';
 import { Choices } from '../front_office/choices.js';
@@ -107,12 +107,12 @@ function season(x) {
 /** The same four parts in two lines, under his season's figures. */
 function fourShort({ p, index }) {
   const t = scoringSplit(p, index), all = startableWeeks(p, index), usual = usualSplit(p.pos, index); if (!t || !all) return null;
-  return h('div', { class: 'split-short' }, h('p', null, h('b', null, `${Math.round(all.share)}% startable weeks`), `, ${all.top} of ${all.games}, booms included.`, usual ? h('small', null, ` UPS ${p.pos} starters: ${Math.round(usual.share.boom + usual.share.start)}%.`) : null, t.few ? h('small', null, ' Few games.') : null), SplitBar(t), SplitKey(t));
+  return h('div', { class: 'split-short' }, h('p', null, SplitSum(t, all), '.', usual ? h('small', null, ` UPS ${p.pos} starters: ${Math.round(usual.share.boom + usual.share.start)}%.`) : null, t.few ? h('small', null, ' Few games.') : null), SplitBar(t), SplitKey(t));
 }
 /** His regular-season games in four parts, beside UPS starters at his position. Nothing in a season whose 0.0 weeks haven't been checked. */
 function fourParts(x) {
   const { p, index } = x, t = scoringSplit(p, index), all = startableWeeks(p, index); if (!t || !all) return null; const usual = usualSplit(p.pos, index), line = scoreLadder(index)[p.pos], up = usual ? usual.share.boom + usual.share.start : null;
-  return Section('Boom to bust', `${weeksText(1, index.regularThrough)}, games he played`, [h('p', { class: 'pp-p' }, h('b', null, `${Math.round(all.share)}% startable weeks`), `, ${all.top} of ${all.games}. That counts his booms. `, up === null ? null : `UPS ${p.pos} starters: ${Math.round(up)}%.`, t.few ? ` Under ${STARTABLE_LEAST} games, so it says little yet.` : ''),
+  return Section('Boom to bust', `${weeksText(1, index.regularThrough)}, games he played`, [h('p', { class: 'pp-p' }, SplitSum(t, all), '. ', up === null ? null : `UPS ${p.pos} starters: ${Math.round(up)}%.`, t.few ? ` Under ${STARTABLE_LEAST} games, so it says little yet.` : ''),
     SplitPanel(t, usual, p.pos), how('How the four are set', [`Boom: a top-${line.boom} score at ${p.pos} that week. Startable: the rest of the top ${line.line}, about how many ${p.pos}s UPS teams start in a week. Below starter level: under that line, with at least half the points of the last startable score. Bust: less than half.`, `${usual?.games ? `UPS starters are the ${usual.games} games UPS teams started a ${p.pos} in, over the same weeks. ` : ''}It describes what happened. It isn’t a grade or a forecast. A game he missed isn’t in it.`])]);
 }
 /** What a cut costs today. With no price it says which kind of "no": loading, under review or not available, as Front Office does. */

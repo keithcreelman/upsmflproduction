@@ -18,6 +18,7 @@ import './matchups.check.mjs';
 import './roster_presets.check.mjs';
 import './efficiency.check.mjs';
 import './market_finds.check.mjs';
+import './usable_week.check.mjs';
 import './statistics_fingerprint.check.mjs';
 import './planner.check.mjs';
 import './planner_golden.check.mjs';

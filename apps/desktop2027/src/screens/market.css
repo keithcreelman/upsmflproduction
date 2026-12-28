@@ -543,9 +543,9 @@ html.ups-theme-hc :is(.mk-camp,.market-trade-side,.mk-col,.mk-now) { --team:var(
 .mk-out { display:grid; line-height:var(--ups-lh-tight); text-align:start; } .market-ledger :is(.mk-out,.mx-proj,.mx-game,.mx-rank,.split-cell,.market-period) small { color:var(--ups-color-text-secondary); font-weight:var(--ups-weight-regular); }
 .market-results.sx-main .market-ledger .mx-does { flex-wrap:nowrap; }
 /* What an MYM would come to: a quiet panel over the list it belongs to. */
-.mk-mym { margin:var(--ups-space-3) var(--ups-space-6) var(--ups-space-5); padding:var(--ups-space-4) var(--ups-space-5); background:var(--ups-color-surface-page); border-inline-start:var(--ups-border-width-indicator) solid var(--ups-color-accent-interactive); }
-.mk-mym-top { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-2) var(--ups-space-4); } .mk-mym-top h4 { margin:0; font-size:var(--ups-size-body); } .mk-mym-top .field { inline-size:auto; }
-.mk-mym-brief { display:flex; flex-wrap:wrap; gap:var(--ups-space-1) var(--ups-space-7); } .mk-mym-all > summary { inline-size:fit-content; min-height:var(--ups-space-8); margin-block-start:var(--ups-space-2); color:var(--ups-color-accent-interactive); font-size:var(--ups-size-small); font-weight:var(--ups-weight-semibold); cursor:pointer; }
+.mk-mym { margin:var(--ups-space-3) var(--ups-space-6); padding:var(--ups-space-2) var(--ups-space-5); background:var(--ups-color-surface-page); border-inline-start:var(--ups-border-width-indicator) solid var(--ups-color-accent-interactive); }
+.mk-mym-top { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-2) var(--ups-space-4); } .mk-mym-top label { font-weight:var(--ups-weight-semibold); } .mk-mym-top .field { inline-size:auto; }
+.mk-mym .mk-mym-brief { display:flex; flex-wrap:wrap; gap:0 var(--ups-space-6); margin:0; } .mk-mym-all > summary { inline-size:fit-content; min-height:var(--ups-space-8); color:var(--ups-color-accent-interactive); font-size:var(--ups-size-small); font-weight:var(--ups-weight-semibold); cursor:pointer; }
 .mk-mym-out { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ups-space-3) var(--ups-space-7); align-items:start; margin-block:var(--ups-space-3); }
 .market-real .mk-mym table.dt.mk-mym-t { inline-size:100%; } .market-real .mk-mym table.dt.mk-mym-t :is(th,td) { background:transparent; padding:var(--ups-space-2); block-size:auto; white-space:normal; } .market-real .mk-mym table.dt.mk-mym-t .id0 { --idw:auto; position:static; font-weight:var(--ups-weight-regular); box-shadow:none; }
 .mk-mym p { margin:var(--ups-space-2) 0 0; } .mk-mym-paid { font-size:var(--ups-size-small); }
@@ -571,5 +571,24 @@ html.ups-theme-hc :is(.mk-camp,.market-trade-side,.mk-col,.mk-now) { --team:var(
 }
 .mk-wait { display:block; max-inline-size:40ch; white-space:normal; }
 @media (width >= 1100px) { .market-real .market-ledger .mk-act { flex-wrap:nowrap; white-space:nowrap; } .market-real .market-ledger .split-cell { min-inline-size:14ch; } }
+.mk-spot { display:grid; } @media (width >= 600px) { .mk-spot { white-space:nowrap; } }
+.pl-buylow table.dt.pl-buylow-t { inline-size:100%; table-layout:auto; } .pl-buylow table.dt.pl-buylow-t .id0 { inline-size:auto; max-inline-size:none; } @media (600px <= width < 1100px) { .pl-buylow table.dt.pl-buylow-t { min-inline-size:0; } .pl-buylow table.dt.pl-buylow-t small { white-space:nowrap; } .pl-buylow table.dt.pl-buylow-t :is(td:last-child,td:nth-child(6)) small { white-space:normal; } .pl-buylow table.dt.pl-buylow-t :is(td,th) { white-space:normal; padding-inline:var(--ups-space-2); } } .mk-spot small { color:var(--ups-color-text-secondary); }
+/* What an MYM is and isn't, in the order it happens. */
+.mk-mym-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--ups-space-3) var(--ups-space-6); margin:var(--ups-space-3) 0; font-size:var(--ups-size-small); } .mk-mym-steps dt { font-weight:var(--ups-weight-semibold); } .mk-mym-steps dd { margin:0; color:var(--ups-color-text-secondary); }
+.mk-mym-caps > summary { min-height:var(--ups-space-8); color:var(--ups-color-text-secondary); font-size:var(--ups-size-small); cursor:pointer; } @media (width < 1024px) { .mk-mym-steps { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+/* One row of questions, with every other list in a menu at its end. */
+.mk-morelists { min-block-size:var(--ups-space-8); border:0; border-bottom:var(--ups-border-width-emphasis) solid transparent; background:transparent; color:var(--ups-color-text-secondary); font:inherit; font-size:var(--ups-size-small); font-weight:var(--ups-weight-semibold); cursor:pointer; } .mk-morelists[data-on="true"] { color:var(--ups-color-text-primary); border-bottom-color:var(--ups-color-accent-interactive); }
+.mk-morelists:focus-visible { outline:var(--ups-focus-width) solid var(--ups-color-border-focus); outline-offset:var(--ups-focus-offset); }
+.mk-choice { display:flex; flex-wrap:wrap; gap:var(--ups-space-2); } .mk-choice[hidden] { display:none; }
+/* One row of questions and one of filters down to a tablet. */
+@media (600px <= width < 1100px) { .mk-asks { flex-wrap:nowrap; gap:0 var(--ups-space-3); } .mk-asks .market-preset.market-preset { font-size:var(--ups-size-small); } .mk-asks .mk-morelists { inline-size:11ch; } .mk-asks > * { white-space:nowrap; } .mk-filters.sx-tools { flex-wrap:nowrap; } .mk-filters.sx-tools .mk-find { flex:1 1 0; min-inline-size:0; } .mk-filters.sx-tools .mk-find input { inline-size:100%; min-inline-size:0; } }
+@media (width < 600px) { .market-results.sx-main > .sx-h .mk-count { flex:1 1 100%; } }
+.mk-choice .mk-chip[aria-pressed="true"] { background:var(--ups-color-surface-selected); font-weight:var(--ups-weight-bold); }
+/* Between a phone and a wide page the columns share the width there is: every figure stays on the page and nothing scrolls sideways. */
+@media (600px <= width < 1100px) {
+  .market-results.sx-main .dt-scroll > table.dt.market-ledger.is-list { inline-size:100%; min-inline-size:0; table-layout:auto; font-size:var(--ups-size-small); }
+  .market-results.sx-main table.dt.market-ledger.is-list.is-list :is(td,th) { padding-inline:var(--ups-space-2); white-space:normal; } .market-results.sx-main table.dt.market-ledger.is-list.is-list .id0 { --idw:0; min-inline-size:14ch; max-inline-size:none; }
+  .market-results.sx-main table.dt.market-ledger.is-list :is(.player-name,.sortbtn,.mk-act,.mx-does,.market-period,.mx-rank) { white-space:normal; flex-wrap:wrap; } .market-results.sx-main table.dt.market-ledger.is-list :is(.mx-bars,.mk-run) { display:none; } .market-results.sx-main table.dt.market-ledger.is-list .split-cell { min-inline-size:0; }
+}
 /* On a phone the three buttons for the list itself sit in the Filters menu, and Columns opens in place there. */
 @media (width < 600px) { .mk-more .fo-menu-box { inset-inline:auto 0; } .mk-more .mk-chips .fo-menu[open] { flex:1 1 100%; } .mk-more .mk-chips .fo-menu-box { position:static; max-inline-size:none; box-shadow:none; } }

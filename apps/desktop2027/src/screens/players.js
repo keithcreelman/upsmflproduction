@@ -6,6 +6,7 @@ import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
 import {WatchlistPage} from '../components/player/watchlist_page.js';
 import {PlayerTable,playersStamp} from '../components/player/browse.js';
 import {PlayerCompare} from '../components/player/compare.js';
+import {BuyLow} from '../components/player/buy_low.js';
 import {countTabs} from '../components/player/research.js';
 import { store } from '../core/store.js';
 import { Page, PageTitle, Note } from './shared.js';
@@ -20,7 +21,7 @@ import { initialsOf } from '../format/index.js';
 import { weeklyFinish } from '../data/sim_statistics.js';
 import { YEARS } from '../data/sim_roster.js';
 import { samplePlayers, rankSamplePlayers, filterPlayers, rankText, PPG_MINIMUM, SAMPLE_WEEKS, lastFourScoredPPG } from '../data/sim_players.js';
-const sections=['Browse','Watchlist','Compare','Injuries'];
+const sections=['Browse','Watchlist','Compare','Injuries'],real=[...sections,'Buy low'];   // the last needs league data
 const compareByFranchise=new Map();
 export function compareSelection(franchiseId){let keys=compareByFranchise.get(franchiseId);if(!keys){keys=new Set();compareByFranchise.set(franchiseId,keys);}return keys;}
 const goTo=section=>{location.hash=sectionHref('players',section);};
@@ -99,13 +100,14 @@ export function openSamplePlayerProfile({player:p,opener,watch,toggle,onClose}){
 }
 // With league data every section is real; the sample version below is only for a build without it. The two are never mixed on a page.
 function leaguePlayers(franchise,snapshot){
-  const active=sectionFrom(sections);
+  const active=sectionFrom(real);
   const region=h('section',{id:'players-region',class:'fo-panel','aria-labelledby':'players-heading',dataset:{tier:TIERS.verified.id}});
   const toCompare=()=>goTo('Compare');
   const build={Browse:()=>PlayerTable({snapshot,franchiseId:franchise.id,onCompare:toCompare}),Watchlist:()=>WatchlistPage({snapshot,franchiseId:franchise.id}),
+    'Buy low':()=>BuyLow({snapshot,franchiseId:franchise.id}),
     Compare:()=>PlayerCompare({snapshot,franchiseId:franchise.id}),Injuries:()=>snapshot.injuries?[VerifiedInjuries(snapshot,franchise.id)]:[Note('No injury list in this build.')]};
   region.append(h('h2',{id:'players-heading',tabindex:'-1',class:'research-section-heading'},active),...build[active]());
-  const page=Page(PageHead({title:'Players',stamp:playersStamp(snapshot)}),countTabs(SectionTabs({area:'players',label:'Players sections',sections,active}),franchise.id),region);
+  const page=Page(PageHead({title:'Players',stamp:playersStamp(snapshot)}),countTabs(SectionTabs({area:'players',label:'Players sections',sections:real,active}),franchise.id),region);
   page.classList.add('research-page','players-page','players-real');return page;
 }
 export const playersScreen=defineScreen({id:'players',title:'Players',destination:'Players',tier: 'simulated',render:({franchise})=>{

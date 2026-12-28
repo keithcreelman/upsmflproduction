@@ -27,6 +27,8 @@ export function depthFrom(body, team) {
   return { team, at: Number.isFinite(at) ? at : null, rows: body.groups.flatMap((g) => arr(g.rows).map((r) => ({ slot: text(r.slot), side: text(g.label), players: arr(r.players).filter((p) => text(p?.name)).map((p) => ({ id: text(p.mfl) || null, name: text(p.name), injury: text(p.injury) || null })) }))).filter((r) => r.slot && r.players.length) };
 }
 const SPECIAL=/^(KR|PR|H|LS|KO)$/;   // jobs on special teams: they never stand in for his place at his own position
+/** Every spot on every NFL team's depth chart that isn't a special-teams job: [{ team, slot, ids: [MFL number or null, first string first] }], or null when there is no answer. */
+export const depthRows=answer=>answer?.ok!==true||!answer.teams?null:Object.entries(answer.teams).flatMap(([team,groups])=>arr(groups).flatMap(g=>arr(g?.rows).filter(r=>!SPECIAL.test(r.slot)).map(r=>({team,slot:r.slot,ids:arr(r.players).map(p=>text(p?.mfl)||null)}))));
 /** Each player's best place on his NFL team's depth chart: Map id -> {slot, place}. A return job shows only for a player listed nowhere else. null when there is no answer; a player it doesn't list is simply absent. */
 export function depthPlaces(answer,ids){
  if(answer?.ok!==true||!answer.teams)return null;

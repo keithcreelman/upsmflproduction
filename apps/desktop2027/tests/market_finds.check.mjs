@@ -10,12 +10,12 @@ import { playerIndex } from '../src/data/player_index.js';
 import { mymCase, capBySeason, winningBids, mymUntil, mymWait, bidOk } from '../src/data/mym_math.js';
 import { cutCost } from '../src/data/cap_cut.js';
 import { firstRunFor, runAfter } from '../src/data/market_facts.js';
-import { DIP, aheadOut, againstRoster, dipOf, isOut } from '../src/data/market_finds.js';
+import { DIP, RISE, aheadOut, dipOf, isAway, isOut, nextUp } from '../src/data/market_finds.js';
 import { startersAWeek } from '../src/data/starter_level.js';
-import { FINDS, LISTS, PROPOSED, QUESTIONS, findFacts } from '../src/components/market/finds.js';
+import { BOTH_SIDES, FINDS, LISTS, PROPOSED, QUESTIONS, YOUNG, findFacts } from '../src/components/market/finds.js';
 import { MymPanel } from '../src/components/market/mym_panel.js';
 import { PLAYS } from '../src/components/front_office/roster_presets.js';
-import { depthPlaces } from '../src/live/player_reads.js';
+import { depthPlaces, depthRows } from '../src/live/player_reads.js';
 
 const S = readPinnedProjection(APP), index = playerIndex(S), costs = (bid, years, startWeek = 17) => mymCase({ bid, years, season: 2026, startWeek }).cuts.map((c) => c.cost), tidy = (p) => drawn(p).textContent.replace(/\s+/g, ' ');
 const RUN = Date.parse('2026-12-31T14:00:00Z') / 1000;   // Thursday, December 31, 2026, 9:00 AM ET: Week 17
@@ -56,9 +56,12 @@ test('who is out ahead of him: same position and NFL team, listed out, and a big
   assert.deepEqual(aheadOut({ players: list }, null)(list[0]), [], 'no box scores, nobody named'); const moved = aheadOut({ players: list }, (p) => role(part[p.id], p.id === '5' ? 'CCC' : 'AAA')); assert.deepEqual(moved(list[0]).map((x) => x.player.id), ['2'], 'a part he had on another NFL team says nothing about this one');
   assert.equal(isOut(P('1', { injury: { status: 'Questionable' } })), false); assert.equal(isOut(P('1')), false);
 });
-test('how he sits against one roster counts only its active players with a projection, and no projection is not zero', () => {
-  const him = P('1', { projected: 6 }), on = (id, projected, more = {}) => P(id, { projected, franchiseId: '0008', rosterStatus: 'ROSTER', ...more }), at = (list) => againstRoster(him, { players: [him, ...list] }, '0008');
-  assert.deepEqual(at([on('2', 5), on('3', 6), on('4', 7), on('5', null), on('6', 1, { rosterStatus: 'TAXI_SQUAD' }), on('7', 1, { pos: 'WR' }), on('8', 1, { franchiseId: '0001' })]), { above: 1, of: 3 }); assert.deepEqual(at([]), { above: 0, of: 0 }); assert.equal(againstRoster(P('1'), { players: [] }, '0008'), null);
+test('a confirmed place on the depth chart is told apart from a chance a teammate’s injury may open', () => {
+  const out = { injury: { status: 'Out' } }, list = [P('1', { pos: 'WR' }), P('2', { pos: 'WR', ...out }), P('3', { pos: 'WR' }), P('4', { pos: 'WR' })], part = { 1: 4, 2: 9, 3: 2, 4: 12 }, roles = (p) => role(part[p.id]);
+  const rows = [{ team: 'AAA', slot: 'WR1', ids: ['4'] }, { team: 'AAA', slot: 'WR2', ids: ['1', '2'] }, { team: 'AAA', slot: 'WR3', ids: ['2', '3'] }], f = nextUp({ players: list }, roles, rows);
+  const one = f(list[0]), three = f(list[2]); assert.deepEqual([one.listed, one.place, one.slot, one.missing.map((x) => x.player.id)], [true, 1, 'WR2', ['2']], 'the chart has him first'); assert.deepEqual([three.listed, three.place], [false, 2], 'second is a chance, not a promotion'); assert.equal(f(list[3]), null, 'nobody with a bigger part is out');
+  const blind = nextUp({ players: list }, roles, null)(list[0]); assert.equal(blind.listed, false, 'without a chart nobody is called a starter'); assert.equal(blind.missing.length, 1);
+  assert.equal(isAway(P('1', { injury: { status: 'IR' } })), true); assert.equal(isAway(P('1', out)), false, 'out this week can be back next week');
 });
 test('buy low keeps established starters who are down while their chances held, and nobody whose chances aren’t counted', () => {
   const line = startersAWeek(index).RB, pool = index.players.filter((p) => p.pos === 'RB' && p.ppgRank?.rank <= line), held = () => ({ before: 10, now: 9, season: 10 }), fell = () => ({ before: 10, now: 8.9, season: 10 }), found = pool.filter((p) => dipOf(p, index, held)); assert.ok(found.length > 0 && found.length < pool.length);
@@ -68,17 +71,26 @@ test('buy low keeps established starters who are down while their chances held, 
 test('a depth chart gives his place at his own position before any return job', () => {
   const at = (...rows) => ({ ok: true, teams: { AAA: [{ rows: rows.map(([slot, ...ids]) => ({ slot, players: ids.map((mfl) => ({ mfl })) })) }] } });
   assert.deepEqual([...depthPlaces(at(['KR', '1'], ['RB', '9', '8', '1'], ['PR', '2']), ['1', '2'])], [['1', { slot: 'RB', place: 3 }], ['2', { slot: 'PR', place: 1 }]]); assert.deepEqual(depthPlaces(at(['RB', '8', '1'], ['KR', '1']), ['1']).get('1'), { slot: 'RB', place: 2 }); assert.equal(depthPlaces({ ok: false }, ['1']), null);
+  assert.deepEqual(depthRows(at(['KR', '1'], ['RB', '9', '8'])), [{ team: 'AAA', slot: 'RB', ids: ['9', '8'] }], 'a return job is no place in the offense');
 });
 
 test('each list keeps players by its own rule, and none of them has a score made of several figures', () => {
-  const f = findFacts({ snapshot: S, index, franchiseId: MINE, roles: null, onNews() {} }), kept = (view) => index.players.filter((p) => f.keep(view, p));
-  assert.ok(kept('mym').length > 100 && kept('mym').every((p) => p.games >= 7 && p.team), 'seven games and an NFL team'); assert.ok(kept('perf').every((p) => p.games >= 7)); assert.ok(kept('now').every((p) => p.projected !== null && !isOut(p))); for (const v of ['increase', 'out', 'low']) assert.equal(kept(v).length, 0, `${v} needs box scores and says nothing without them`);
-  for (const [k, v] of Object.entries(FINDS)) { const all = f.columns('all'); assert.ok([...QUESTIONS, ...LISTS].some(([q]) => q === k)); for (const c of v.cols) assert.ok(all.has(c) || ['projected', 'ppg', 'rank', 'recentPPG', 'now', 'share', ...PLAYS].includes(c), `${k}: ${c}`); assert.ok(v.cols.includes(v.sort), `${k} starts in the order of a column it shows`); assert.doesNotMatch(v.about, /score of|grade|best bet|should/i); }
-  assert.deepEqual([...PROPOSED].sort(), ['increase', 'low', 'now', 'out', 'young']);
+  const f = findFacts({ snapshot: S, index, franchiseId: MINE, roles: null, onNews() {} }); f.start(index.players); const kept = (view) => index.players.filter((p) => f.keep(view, p));
+  assert.ok(kept('mym').length > 100 && kept('mym').every((p) => p.games >= 7 && p.team), 'seven games and an NFL team'); assert.ok(kept('perf').every((p) => p.games >= 7)); for (const v of ['increase', 'out']) assert.equal(kept(v).length, 0, `${v} needs box scores and says nothing without them`);
+  assert.equal(kept('now').length, 0, 'without a schedule there is no week to name, so nobody is listed'); assert.equal(f.aboutWeek().games, 'none'); assert.equal(kept('front').length, 0, 'without a depth chart nobody is called a starter');
+  for (const [k, v] of Object.entries(FINDS)) { const all = f.columns('all'); assert.ok([...QUESTIONS, ...LISTS].some(([q]) => q === k)); for (const cols of [v.cols, v.defense].filter(Boolean)) { for (const c of cols) assert.ok(all.has(c) || ['ppg', 'rank', 'recentPPG', 'now', 'share', ...PLAYS].includes(c), `${k}: ${c}`); assert.ok(cols.includes(v.sort), `${k} starts in the order of a column it shows`); } assert.doesNotMatch(v.about, /score of|best bet|should/i); }
+  assert.deepEqual([...PROPOSED].sort(), ['front', 'increase', 'now', 'out', 'young']); assert.ok(![...QUESTIONS, ...LISTS].some(([, name]) => /buy low/i.test(name)), 'players on other rosters are not among the free agents');
 });
+test('a growing role is the rise and not the size: a busy player whose part is steady is left out', () => onPage(() => {
+  const free = index.players.filter((p) => !p.franchiseId && p.pos === 'WR' && !p.injury).slice(0, 5), given = new Map([[free[0].id, [3, 7]], [free[1].id, [11, 11.4]], [free[2].id, [2, 2 + RISE.least]], [free[3].id, [2, 8]], [free[4].id, [null, 6]]]);
+  const roles = (p) => { const [before, now] = given.get(p.id) ?? [null, null]; return { before, now, change: before === null || now === null ? null : now - before, nowGames: p.id === free[3].id ? 1 : 3, season: now, team: p.team, hits: null, passes: null }; }, f = findFacts({ snapshot: S, index, franchiseId: MINE, roles, onNews() {} }); f.start(index.players);
+  assert.deepEqual(index.players.filter((p) => f.keep('increase', p)).map((p) => p.id).sort(), [free[0].id, free[2].id].sort(), 'the steady one, one game, and no earlier games are left out'); assert.equal(FINDS.increase.sort, 'change'); assert.deepEqual(Object.keys(BOTH_SIDES), ['increase', 'out']);
+  assert.match(tidy(f.columns('WR').get('change').render(free[0])), /\+4\.0 a game ?3\.0 to 7\.0 targets and carries/);
+}));
+test('the age limit is the owner’s to set, and it is a filter, not a grade', () => { assert.ok(YOUNG.from < YOUNG.age && YOUNG.age < YOUNG.to); assert.match(FINDS.young.about, /filter here, not a grade/); for (const c of ['age', 'exp', 'draft', 'change', 'ppg', 'stw']) assert.ok(FINDS.young.cols.includes(c), c); });
 test('the contract panel shows every figure apart, says what isn’t known, and has nothing that sends', () => onPage(() => {
   leagueSays({ used: null }); const make = () => tidy(MymPanel({ index, franchiseId: MINE, run: RUN, positions: () => new Set(['RB', 'DL']) }).node), text = make();
-  for (const w of ['2-year MYM $2,000 in all', '3-year MYM $3,000 in all', 'Salary each year', 'Whole contract', 'Guaranteed', 'What others paid, not what he would cost', 'How many this team has left isn’t known here', 'The league checks both when an MYM is made', 'until Thu Jan 14']) assert.ok(text.includes(w), w); assert.doesNotMatch(text, /eligible|\[object|undefined|NaN/);
+  for (const w of ['2 years $2,000, free to cut before the 2027 auction', '3 years $3,000, $1,000 to cut before the 2027 auction', 'A what-if', 'A one-year contract at your bid', 'Only once the league records the MYM', 'Salary each year', 'Whole contract', 'Guaranteed', 'What others paid, not what he would cost', 'How many this team has left isn’t known here', 'The league checks both then', 'until Thu Jan 14']) assert.ok(text.includes(w), w); assert.doesNotMatch(text, /eligible|\[object|undefined|NaN/);
   leagueSays({ used: 3 }); assert.match(make(), /Used so far: 3 of 4\./); leagueSays({ used: null });
   const node = drawn(MymPanel({ index, franchiseId: MINE, run: RUN, positions: () => new Set(['RB']) }).node); assert.equal(node.all((p) => p.tagName === 'BUTTON' && /bid|send|submit|make/i.test(p.textContent)).length, 0); assert.match(tidy(MymPanel({ index, franchiseId: MINE, run: null, positions: () => new Set() }).node), /Bidding is over for 2026/);
 }));
