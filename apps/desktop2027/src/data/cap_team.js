@@ -1,6 +1,7 @@
 // One team's Front Office, worked out from the league data this page was built with. Pure data, no page code; nothing here can send anything.
 //
 // Cap room comes only from cap_room.js. A missing part stays null, never $0.
+import {lastExtendedBy} from './last_extension.js';
 import {CAP_BACK} from './trade_season.js';
 import {nowOr,todayOr} from './today.js';
 import {position,contractType,moneyExact,dateLabel,timeLabel} from '../format/index.js';
@@ -210,10 +211,10 @@ export function optionOf(row,s,{season,asOf,off}){
  return {last,year:last+1,salary:salary+RULES.optionRaise,third:salary,deadline,state:passed?'closed':season===last&&kindOpen(off,'option')?'now':'later',when:passed?null:'by '+(deadline?dayLabel(deadline):'the '+last+' contract deadline, date not set')};
 }
 const tagWords=t=>!t?'':t.ok?'Estimate: '+(t.atLeast?'at least ':'')+moneyExact(t.price)+'. '+[t.why,...t.notes].join(' '):t.why;
-/** Traded for with an extension on his contract. The rules bar a tag only when the same owner extended him that year; the league's own tag list also leaves out a player whose
- *  last extension came from another team. Which one governs isn't settled, so he is listed with the question beside him. */
-export const lastExtendedElsewhere=row=>row.kind==='Extension'&&row.joined?.kind==='trade';
-export const EXTENDED_ELSEWHERE='Awaiting review: he came in a trade with an extension on his contract. If another team made it, the league’s tag list may not allow a tag.';
+/** His last extension was made by another team. The rules bar a tag only when the same owner extended him that year; the league's own tag list also leaves out a player whose
+ *  last extension came from another team. Which one governs isn't settled, so he is listed with the question beside him. Where the team isn't on record, a trade for him this season is reason enough to ask. */
+export const lastExtendedElsewhere=row=>row.kind==='Extension'&&(lastExtendedBy(row.id)?lastExtendedBy(row.id)!==row.franchiseId:row.joined?.kind==='trade');
+export const EXTENDED_ELSEWHERE='Awaiting review: another team made the last extension on his contract. The league rules don’t rule out a tag, but the league’s tag list leaves such a player off it.';
 /** Can this team tag him for next season? The one answer every page counts from. A contract that ends, not tagged last time, not on the taxi squad, at a listed position. */
 export const canTag=row=>row.actions.some(a=>a.key==='tag')&&Boolean(row.tag?.side);
 /** Of those, the ones the commissioner hasn't settled. They are never in a count of who can be tagged: every page counts them apart. */

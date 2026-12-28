@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 import { APP } from './lib/files.mjs';
 import { readPinnedProjection } from '../scripts/lib/hosted_snapshot.mjs';
 import { readStatistics } from '../scripts/lib/statistics_snapshot.mjs';
-import { onPage } from './lib/planner_page.mjs';
-import { FIGURES, LEAST, SHOWS, efficiencySums, figureOf, middleOf } from '../src/data/efficiency.js';
-import { startersAWeek, starterWeeks } from '../src/data/starter_level.js';
+import { onPage, drawn } from './lib/planner_page.mjs';
+import { FIGURES, FLOOR, LEAST, SHOWS, efficiencySums, figureOf, luck, middleOf } from '../src/data/efficiency.js';
+import { startersAWeek, startableWeeks } from '../src/data/starter_level.js';
 import { playerIndex } from '../src/data/player_index.js';
 import { officeTeam } from '../src/data/cap_team.js';
 import { openDesk } from '../src/components/front_office/desk.js';
-import { doesKeys, hasPlays } from '../src/components/front_office/performance_view.js';
+import { doesKeys, formColumns, hasPlays } from '../src/components/front_office/performance_view.js';
 import { weekFacts, runWeeks, runAverage } from '../src/components/front_office/matchup_view.js';
 import { EXTRA, PLAYS, PRESETS } from '../src/components/front_office/roster_presets.js';
 
@@ -33,6 +33,12 @@ test('too few plays: no value to show or to sort by, only the count; one more pl
   assert.equal(figureOf('rsucc', 'RB', undefined, { rush_att: 200 }), null, 'no plays on record isn’t a zero'); assert.equal(figureOf('qepa', 'RB', { dropbacks: 200, dropback_epa: 1 }, {}), null, 'another position’s figure'); assert.equal(figureOf('ctgt', 'WR', {}, {}), null); assert.equal(figureOf('ctgt', 'WR', {}, undefined), null);
   const boxes = new Map([['a', { totals: {} }], ['b', { totals: {} }], ['c', { totals: {} }], ['d', { totals: {} }]]), sums = new Map([['a', { looks: 50, look_epa: 5 }], ['b', { looks: 50, look_epa: 10 }], ['c', { looks: 50, look_epa: 20 }], ['d', { looks: 3, look_epa: 30 }]]); assert.deepEqual(middleOf('cepa', 'WR', sums, boxes, () => 'WR'), { value: 0.2, players: 3 }, 'three plays at ten points each don’t move the middle');
 });
+test('small samples: shown only when asked for, from ten plays up, never called enough, and with how far luck moves them', () => {
+  const few = { looks: 25, look_epa: 10 }, box = { targets: 25, receptions: 20 }; assert.deepEqual(figureOf('cepa', 'WR', few, box), { value: null, count: 25, enough: false }, 'the default list'); assert.deepEqual(figureOf('cepa', 'WR', few, box, true), { value: 0.4, count: 25, enough: false });
+  assert.equal(FLOOR, 10); assert.equal(figureOf('cepa', 'WR', { looks: 9, look_epa: 9 }, box, true).value, null, 'nine is a count and nothing more'); assert.equal(figureOf('cepa', 'WR', { looks: 50, look_epa: 5 }, box, true).enough, true);
+  near(luck('cepa', 25), 0.264, 1e-9, '1.32 over 5'); near(luck('rsucc', 100), 4.91); near(luck('qepa', 25), 0.25); assert.equal(luck('rypc', 25), null, 'never measured, so no figure is made up'); assert.equal(luck('cepa', 0), null);
+  const boxes = new Map([['a', { totals: {} }], ['b', { totals: {} }]]); assert.deepEqual(middleOf('cepa', 'WR', new Map([['a', { looks: 50, look_epa: 5 }], ['b', few]]), boxes, () => 'WR'), { value: 0.1, players: 1 }, 'the NFL middle never counts a small sample');
+});
 test('the saved plays add up to the league server’s own totals, Weeks 1–15', () => {
   const s = efficiencySums(real, 2026, 1, 15, posOf), at = (id) => s.get(id);
   near(at('10700').over_expected / at('10700').rated_throws, 1, 0.051); assert.equal(at('16161').runs, 258); near(100 * at('16161').good_runs / 258, 42.6, 0.051); assert.equal(at('16211').looks, 93); near(at('16211').look_epa / 93, 0.21, 0.00051); assert.equal(at('16212').looks, 69); near(at('16212').look_epa / 69, 0.119, 0.00051);
@@ -44,8 +50,22 @@ test('efficiency is for its own position, is there to add, and is in no view’s
 });
 test('starters a week are counted from the lineups, and a week counts when he is among that many', () => {
   const by = {}; for (const p of index.players) for (let w = 0; w < 14; w++) if (p.lineups?.[w]?.started) by[p.pos] = (by[p.pos] ?? 0) + 1; const got = startersAWeek(index); for (const k of Object.keys(got)) assert.equal(got[k], Math.round(by[k] / 14), k); assert.equal(got.PK, 12); assert.equal(got.PN, 12); assert.ok(got.WR > 2.5 * 12, `${got.WR} receivers start`);
-  const p = { pos: 'WR', finishes: [{ week: 1, place: got.WR, points: 9 }, { week: 2, place: got.WR + 1, points: 8 }, { week: 3, place: 1, points: 40 }, { week: 4, place: null, points: null }, { week: 15, place: 1, points: 50 }] }; assert.deepEqual(starterWeeks(p, index), { top: 2, games: 3, line: got.WR }, 'a week with no score isn’t a game, and Week 15 is the playoffs');
-  assert.equal(starterWeeks({ pos: 'WR', finishes: [] }, index), null); assert.equal(startersAWeek({ regularThrough: 14, players: index.players.slice(0, 20) }), null, 'half the lineups is no count at all');
+  const p = { pos: 'WR', finishes: [{ week: 1, place: got.WR, points: 9 }, { week: 2, place: got.WR + 1, points: 8 }, { week: 3, place: 1, points: 40 }, { week: 4, place: null, points: null }, { week: 15, place: 1, points: 50 }] }; const { share, ...rest } = startableWeeks(p, index); assert.deepEqual(rest, { top: 2, games: 3, line: got.WR, few: true }, 'a week with no score isn’t a game, and Week 15 is the playoffs'); near(share, 200 / 3);
+  assert.equal(startableWeeks({ pos: 'WR', finishes: [] }, index), null); assert.equal(startersAWeek({ regularThrough: 14, players: index.players.slice(0, 20) }), null, 'half the lineups is no count at all');
+});
+test('startable weeks, against counts made from MFL’s own weekly files by a separate program', () => {
+  // [player, weeks at or above the line, games, line]: a kicker's 12 against a receiver's 39, a 0.0 week that counts as a game (13163, Week 8), ties at the line, and byes and missed games left out
+  const want = { 10700: [12, 14, 22], 16161: [12, 13, 31], 14832: [12, 13, 39], 16212: [6, 13, 16], 16680: [8, 13, 12], 14985: [11, 13, 12], 14225: [3, 13, 26], 14169: [6, 13, 27], 15850: [3, 11, 31], 14086: [6, 13, 31], 14168: [1, 5, 27], 13163: [0, 12, 39] };
+  for (const [id, list] of Object.entries(want)) { const t = startableWeeks(index.byId.get(id), index); assert.deepEqual([t.top, t.games, t.line], list, id); near(t.share, (100 * list[0]) / list[1]); assert.equal(t.few, list[1] < 7, id); }
+  assert.deepEqual(startersAWeek(index), { QB: 22, RB: 31, WR: 39, TE: 16, PK: 12, PN: 12, DL: 26, LB: 27, DB: 31 }); assert.equal(index.byId.get('13163').finishes[7].points, 0);
+  const sum = (l) => l.reduce((a, k) => a + startersAWeek(index)[k], 0); assert.equal(sum(['QB', 'RB', 'WR', 'TE']), 9 * 12, 'nine offensive spots a team: four positions, two flex and the superflex'); assert.equal(sum(['DL', 'LB', 'DB']), 7 * 12, 'seven defensive spots, the defensive flex among them');
+});
+test('the column gives the percentage and the count, and leaves a player with few games out of the order until asked', () => {
+  onPage(() => {
+    const d = openDesk(S, officeTeam(S, '0008')), row = (id) => ({ id, pos: index.byId.get(id).pos, player: index.byId.get(id) }), usual = formColumns(d, 'all').stw, early = formColumns(d, 'all', true).stw, text = (c, id) => drawn(c.render(row(id))).textContent.replace(/\s+/g, ' ');
+    assert.equal(usual.label, 'Startable weeks'); assert.match(text(usual, '10700'), /86%\s?12 of 14 games/); assert.match(text(usual, '14168'), /20%\s?1 of 5, few games/); near(usual.sortValue(row('10700')), 1200 / 14);
+    assert.equal(usual.sortValue(row('14168')), null); assert.equal(early.sortValue(row('14168')), 20); assert.match(formColumns(d, 'WR').stw.sub, /top 39 at WR/);
+  });
 });
 test('weeks side by side: six at most, none past Week 17, and a plain average that leaves out byes', () => {
   assert.deepEqual(runWeeks({ week: 9 }), [9, 10, 11, 12, 13, 14]); assert.deepEqual(runWeeks({ week: 16 }), [16, 17]); assert.deepEqual(runWeeks({ week: null }), []);

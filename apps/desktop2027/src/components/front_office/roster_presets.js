@@ -30,7 +30,7 @@ export const PRESETS = Object.freeze({
   },
   Performance: {
     about: 'How he has scored: how much, how lately, how steadily, and doing what. No contracts here.',
-    columns: [['ppg', 0], ['pr', 0], ['pts', 1], ['gms', 1], ['l4', 1], ['tr', 1], ['con', 2], ['stw', 4], ['key', 3], ['fin', 6]],
+    columns: [['ppg', 0], ['pr', 0], ['pts', 1], ['gms', 3], ['l4', 1], ['tr', 1], ['con', 2], ['stw', 1], ['key', 3], ['fin', 6]],
     groups: (season, week, span) => [['play', `Season, ${span.regular}`, 'Season', ['ppg', 'pr', 'apr', 'pts', 'gms']], ['late', `Last 4, ${span.latest}`, 'Last 4 games', ['l4', 'tr', 'l4s']], ['even', `How steady, ${span.regular}`, 'How steady', ['con', 'stw', 't12']], ['does', `NFL statistics a game, ${span.regular}`, 'NFL, a game', ['key', 'st0', 'st1', 'st2', 'st3', 'st4', 'st5', 'st6']], ['plays', `Efficiency and chances, ${span.regular}`, 'Efficiency', PLAYS], ['weeks', 'Week by week', 'Weeks', ['fin']]],
     phone: { figure: 'ppg', full: ['pr', 'pts', 'gms', 'l4', 'tr', 'con', 'stw', 'key'], compact: ['pr', 'l4', 'tr'] },
   },

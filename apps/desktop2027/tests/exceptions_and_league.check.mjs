@@ -46,9 +46,11 @@ test('Cap Plan explains itself, closed until asked for, in six steps',()=>{
 });
 
 test('a tag the league may not allow says "Awaiting review" everywhere, never plain "eligible"',()=>{
- // worked out from MFL's own rows: an extension in its last year, on a player whose newest arrival at this team was a trade (a move to injured reserve or taxi isn’t an arrival)
- const id=r=>String(r.playerId??r.id),came=(p,f)=>S.transactions.rows.filter(m=>(!['ir','taxi'].includes(m.kind)&&m.franchiseId===f&&m.added.includes('p'+p))||(m.kind==='trade'&&m.partnerId===f&&m.removed.includes('p'+p))).sort((a,b)=>b.at-a.at)[0];
- const want=S.contracts.rows.filter(r=>r.remainingYears===1&&/(^|-)Ext/.test(r.contractStatus)&&came(id(r),r.franchiseId)?.kind==='trade').map(id).sort();assert.equal(want.length,6,want.join());
+ // Every extension in its last year, with the last team named after "Ext:" in MFL's contract text on December 27, 2026, copied by hand. It is a case when that isn't the team that has him.
+ // A trade isn't the test: 15754 and 16186 were extended by the team that has them now as it traded them away, and came back; 14836, 15708 and 15757 were traded for before this season.
+ const id=r=>String(r.playerId??r.id),team={CBP:'0002',PG:'0004',Hammer:'0005',LH:'0006',Bomb:'0010',Blake:'0010',Cleon:'0011',Hawks:'0012','C-Town':'0009'},said={12626:'LH',14104:'LH',14823:'Blake',14832:'Cleon',14835:'C-Town',14836:'Hammer',15708:'Blake',15710:'Hawks',15753:'CBP',15754:'Blake',15757:'LH',15794:'Hammer',16150:'Hammer',16184:'Bomb',16186:'LH',16188:'PG'};
+ const last=S.contracts.rows.filter(r=>r.remainingYears===1&&/(^|-)Ext/.test(r.contractStatus)&&r.rosterStatus!=='TAXI_SQUAD');assert.deepEqual(last.map(id).sort(),Object.keys(said).sort(),'every one of them is on the list');
+ const want=last.filter(r=>team[said[id(r)]]!==r.franchiseId).map(id).sort();assert.deepEqual(want,['12626','14832','14836','15708','15757','16184','16188']);
  onPage(()=>{const got=[];for(const {id:f} of SIM_FRANCHISES){const team=officeTeam(S,f),d=openDesk(S,team);for(const r of team.rows){const a=actionsOf(d,r).find(x=>x.k==='tag');if(a&&stageOf(a)==='ask')got.push(String(r.id));else if(want.includes(String(r.id)))assert.fail(r.name+' isn’t marked as awaiting review');}}assert.deepEqual(got.sort(),want);});
  const label=onPage(()=>drawn(ActionTag('tag','ask')));assert.ok(label.all(n=>/at-ask/.test(n.className??n.attrs?.class??'')).length,'its own outline');assert.doesNotMatch(label.textContent,/✓|Tagged|eligible/i);
 });
