@@ -136,7 +136,9 @@ export function makeMfl(opts) {
         if (type === "rosters") {
           // a roster entry is a player id, or {id, salary, status} when a test needs a taxi/IR/priced player
           // (contractYear / contractStatus / contractInfo are served only when the test sets them; `salary: null` = MFL blank)
-          return json({ rosters: { franchise: Object.entries(st.rosters).map(([id, ps]) => ({ id, player: ps.map((p) => (typeof p === "object"
+          // (st.rostersByYear["2025"] = { fid: rows } serves another season's rosters)
+          const yr = (/\/(\d{4})\/export/.exec(url.pathname) || [])[1];
+          return json({ rosters: { franchise: Object.entries((st.rostersByYear && st.rostersByYear[yr]) || st.rosters).map(([id, ps]) => ({ id, player: ps.map((p) => (typeof p === "object"
             ? { id: p.id, salary: p.salary === null ? "" : String(p.salary == null ? 5000 : p.salary), status: p.status || "ROSTER", ...(p.contractYear != null ? { contractYear: String(p.contractYear) } : {}), ...(p.contractStatus ? { contractStatus: p.contractStatus } : {}), ...(p.contractInfo ? { contractInfo: p.contractInfo } : {}) }
             : { id: p, salary: "5000", status: "ROSTER" })) })) } });
         }

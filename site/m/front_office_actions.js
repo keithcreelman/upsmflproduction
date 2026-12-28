@@ -797,6 +797,15 @@
     return (latest && latest.kind === "tag") ? latest.row : null;
   }
 
+  // A contract he got after the plan was built: it runs past this season, pays a different salary, or is an extension the
+  // plan's contract wasn't. One year left is not enough on its own (MFL can leave an expired contract at 1), and an
+  // extension from an earlier season doesn't count (Keith 2026-12-27). Same rule as worker/src/tag_eligibility.js.
+  function hasNewContractSincePlan(rosterRow, planRow) {
+    var years = Number(rosterRow.contractYear), status = String(rosterRow.contractStatus || ""), ext = /(^|-)ext\d?($|-)/i;
+    if (!(years >= 1) || /tag/i.test(status)) return false;
+    return years > 1 || Number(rosterRow.salary) !== Number(planRow.salary) || (ext.test(status) && !ext.test(String(planRow.contract_status || "")));
+  }
+
   // Given the viewer's roster + tag tracking data, decide what tag action
   // to show for `rosterRow` (the player being inspected in the mobile
   // player sheet). Returns one of:
@@ -853,6 +862,9 @@
     if (activePid && activePid !== pid) {
       return { kind: "locked", conflictingPlayer: active, row: planRow };
     }
+    // The plan also lists players who can't be tagged, and it can't know about an extension made since it was built.
+    if (planRow.is_tag_eligible != null && Number(planRow.is_tag_eligible) !== 1) return { kind: "none", reason: "not_eligible" };
+    if (hasNewContractSincePlan(rosterRow, planRow)) return { kind: "none", reason: "has_new_contract" };
     return { kind: "tag", row: planRow };
   }
 

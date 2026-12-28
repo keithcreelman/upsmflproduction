@@ -96,6 +96,7 @@ import { threeYearOnRoster } from "./three_year_limit.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
 import { submissionKind, isDryRun, keepUncheckedRequest, notSavedAnswer, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
 import { createCommishEntry, overrideHint, mymFindings, recordCommishEntry, listCommishEntries, HELD_FOR_HISTORY } from "./commish_entry.js";
+import { tagEligibility } from "./tag_eligibility.js";
 import { checkRestructureCap, checkRestructureWindow, RESTRUCTURE_MAX_PER_SEASON } from "./restructure_cap.js";
 import { computeWeekComplete, computeFinalizedThroughWeek, shouldSkipRebuild, computeMflScoresFingerprint } from "./leaderboard_coverage.js";
 import { checkQbCaps, MAX_ACTIVE_QBS, MAX_STARTING_QBS } from "./qb_cap_check.js";
@@ -62901,6 +62902,20 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
               requested_tag_side: requestedTagSide,
               conflicting_players: conflicts,
             }, 409);
+          }
+
+          // §C8 eligibility, asked of MFL now: the pages' list was built after the season and can't know about an extension since.
+          if (submissionKindRaw !== "untag") {
+            const rostersFor = async (yr) => {
+              const res = await mflExportJsonForCookie(commishCookieHeader, yr, leagueId, "rosters", {}, { useCookie: true }).catch(() => null);
+              return res && res.ok ? rosterRowsByFranchiseFromRostersPayload(res.data) : null;
+            };
+            const [now, prior] = await Promise.all([rostersFor(year), rostersFor(String(Number(year) - 1))]);
+            const verdict = tagEligibility({ season: year, franchiseId, playerId, now, prior });
+            if (!verdict.ok && verdict.final) {
+              return mutationResponse("validation_fail", submissionId, { reason: verdict.reason, rule: verdict.rule }, 503);
+            }
+            if (!verdict.ok && !entry.waive(verdict.rule, "limit", verdict.reason)) return refuseRule(verdict.rule, verdict.reason);
           }
         }
 

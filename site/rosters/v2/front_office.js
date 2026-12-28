@@ -10082,7 +10082,7 @@
   // Used to (a) hide players who've since been extended (EXT*) — they
   // burned their final-year eligibility on extension instead of tag —
   // and (b) flip Tag → Untag for players currently chipped TAG.
-  function currentRosterStateFor(pid, fid) {
+  function currentRosterStateFor(pid, fid, planRow) {
     const t = STATE.teams.find(function (x) { return x.fid === fid; });
     if (!t) return null;
     const p = (t.players || []).find(function (x) { return x.id === pid; });
@@ -10095,7 +10095,11 @@
     const optTagged   = !!STATE.optimisticTags[key];
     const optUntagged = !!STATE.optimisticUntags[key];
     const isTagged   = optTagged   ? true  : (optUntagged ? false : type === "TAG");
-    const isExtended = type.indexOf("EXT") === 0;
+    // A contract he got after the plan was built (same rule as worker/src/tag_eligibility.js). Not the word "Ext" alone:
+    // an extension from an earlier season doesn't stop a tag (Keith 2026-12-27).
+    const ext = /(^|-)EXT\d?($|-)/, years = safeInt(p.years, 0);
+    const isExtended = !!planRow && years >= 1 && type.indexOf("TAG") < 0 &&
+      (years > 1 || safeInt(p.salary, 0) !== safeInt(planRow.salary, 0) || (ext.test(type) && !ext.test(safeStr(planRow.contract_status).toUpperCase())));
     return {
       stillRostered: true,
       type: isTagged ? "TAG" : type,
@@ -10121,7 +10125,7 @@
       if (!r.is_tag_eligible) return false;
       // Currently-extended players burned their eligibility on Ext1/Ext2.
       // Keep tagged ones in the list so user can Untag from this view.
-      const live = currentRosterStateFor(r.player_id, r.franchise_id);
+      const live = currentRosterStateFor(r.player_id, r.franchise_id, r);
       if (live && live.stillRostered && live.isExtended) return false;
       if (f.pos !== "ALL" && posBucket(r.position) !== f.pos) return false;
       if (f.side !== "ALL" && r.side !== f.side) return false;
@@ -10132,7 +10136,7 @@
       }
       return true;
     }).map(function (r) {
-      const live = currentRosterStateFor(r.player_id, r.franchise_id);
+      const live = currentRosterStateFor(r.player_id, r.franchise_id, r);
       // AAV floor base — the value multiplied by 1.10 in the tag formula.
       // NARROWED 2026-08-16 to the CONTRACT-DEADLINE SNAPSHOT ONLY, per canon
       // §C8-A ("the deadline-snapshot AAV, and nothing else"). Dropping salary
@@ -10251,7 +10255,7 @@
         </div>
         <div class="fo-toolbar-row" style="margin-top:8px;">
           <div class="fo-pos-chips" id="fo-tag-pos-chips">${posChips}</div>
-          <span class="small" style="color:var(--muted); margin-left:auto;">${filtered.length} of ${STATE.tagData.rows.filter(function (r) { return r.is_tag_eligible; }).length} eligible (extended players excluded)</span>
+          <span class="small" style="color:var(--muted); margin-left:auto;">${filtered.length} of ${STATE.tagData.rows.filter(function (r) { return r.is_tag_eligible; }).length} eligible (players with a new contract excluded)</span>
         </div>
       </div>
       <div class="fo-card">

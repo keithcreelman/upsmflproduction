@@ -10749,6 +10749,14 @@
     return '<span class="rwb-chip is-good" title="' + escapeHtml(activePlayer.name) + '"><span class="rwb-chip-label">' + escapeHtml(label) + ' Tag</span><span class="rwb-chip-value">' + escapeHtml(activePlayer.name) + '</span></span>';
   }
 
+  // A contract he got after the plan was built. Same rule as worker/src/tag_eligibility.js, which checks again when a tag is sent.
+  function hasNewContractSincePlan(team, row) {
+    var pid = safeStr(row && row.player_id), p = ((team && team.players) || []).find(function (x) { return safeStr(x && x.id) === pid; });
+    var years = safeInt(p && p.years, 0), type = safeStr(p && p.type), ext = /(^|-)ext\d?($|-)/i;
+    if (!p || years < 1 || /tag/i.test(type)) return false;
+    return years > 1 || safeInt(p.salary, 0) !== safeInt(row.salary, 0) || (ext.test(type) && !ext.test(safeStr(row.contract_status)));
+  }
+
   function tagPlanTeamCardHtml(team, rows) {
     var list = rows || [];
     var totalEligible = countTagRowsForTeam(team);
@@ -10770,6 +10778,8 @@
         } else if (locked) {
           actionHtml =
             '<button type="button" class="rwb-row-action is-disabled" disabled title="' + escapeHtml(tagSideLabel(row.side) + ' tag already used by ' + safeStr(activeSidePlayer && activeSidePlayer.name)) + '">Locked</button>';
+        } else if (hasNewContractSincePlan(team, row)) {
+          actionHtml = '<button type="button" class="rwb-row-action is-disabled" disabled title="He already has a contract for this season, so he can’t be tagged.">New contract</button>';
         } else {
           actionHtml =
             '<button type="button" class="rwb-row-action" data-action="tag-player" data-player-id="' + escapeHtml(row.player_id) + '" data-franchise-id="' + escapeHtml(team.id) + '">Tag</button>';
