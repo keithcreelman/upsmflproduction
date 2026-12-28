@@ -54,6 +54,23 @@ test('only a plain read of the one address, from this site’s own page', async 
 test('a copy without the review says so to the commissioner, and to nobody else', async () => {
   await no(await call({ headers: BOSS }, AT, bare), 404, 'not_in_this_build'); await no(await call({ headers: OTHER }, AT, bare), 403, 'not_commissioner'); await no(await call({}, AT, bare), 401, 'signed_out');
 });
+test('a sign-in that ran out, was signed out, is refused by the league, or can’t be looked up: no review, and the league isn’t asked when there is nobody to ask about', async () => {
+  const DAY = 864e5, clock = Date.now, stand = globalThis.fetch, fresh = async () => { const s = await signedIn(server, [OWNER], SITE); globalThis.fetch = stand; return s; }, get = (s, headers = s.held[0]) => server.fetch(new Request(SITE + AT, { headers }), s.env);
+  try {
+    let s = await fresh(); assert.equal((await get(s)).status, 200); asked = []; Date.now = () => clock() + 181 * DAY; await no(await get(s), 401, 'signed_out'); assert.equal(asked.length, 0, 'ran out'); Date.now = clock;
+    s = await fresh(); const copy = { ...s.held[0] }; const end = await server.fetch(new Request(`${SITE}/live/session/end`, { method: 'POST', headers: { ...copy, origin: SITE, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' }, body: '{}' }), s.env); assert.equal(end.status, 200); asked = []; await no(await get(s, copy), 401, 'signed_out'); assert.equal(asked.length, 0, 'a kept copy of the cookie');
+    s = await fresh(); Date.now = () => clock() + 6 * 60000; next = () => json({ ok: false }, 401); await no(await get(s), 403, 'not_commissioner'); next = () => json({ leagues: {} }); await server.fetch(new Request(`${SITE}/live/session`, { headers: { ...s.held[0], 'sec-fetch-site': 'same-origin' } }), s.env); next = () => json(YES); assert.equal((await get(s)).status, 503, 'MFL no longer knows this sign-in, so it isn’t used, whatever the league server says'); Date.now = clock;
+    s = await fresh(); s.env.SIGN_IN_DB = { prepare() { throw Error('down'); } }; asked = []; const r = await get(s); assert.equal(r.status, 503); assert.doesNotMatch(await r.text(), /OI-|CRR-|UC-|DR-/); assert.equal(asked.length, 0, 'can’t be looked up is not a yes');
+  } finally { Date.now = clock; globalThis.fetch = stand; }
+});
+test('no stored copy can stand in for the answer: never kept, nothing to compare it with, and the next person is asked about afresh', async () => {
+  const first = await call({ headers: BOSS }); assert.equal(first.headers.get('cache-control'), 'private, no-store'); for (const h of ['etag', 'last-modified', 'expires', 'age']) assert.equal(first.headers.get(h), null, h);
+  for (const extra of [{ 'if-none-match': '*' }, { 'if-modified-since': new Date().toUTCString() }, { range: 'bytes=0-20' }]) { const r = await call({ headers: { ...BOSS, ...extra } }); assert.equal(r.status, 200); assert.equal(await r.text(), review); await no(await call({ headers: { ...OTHER, ...extra } }), 403, 'not_commissioner'); await no(await call({ headers: extra }), 401, 'signed_out'); }
+  const text = fs.readFileSync(path.join(APP, RELAY_SOURCE), 'utf8') + fs.readFileSync(path.join(APP, SIGN_IN_SOURCE), 'utf8'); assert.doesNotMatch(text, /\bcaches\b|cacheEverything|cacheTtl/);
+});
+test('the files themselves, asked for by name, give nothing: this server has no way to hand one out', async () => {
+  for (const at of ['/_worker.js', '/live/_worker.js', '/live/../_worker.js', '/live/%2e%2e/_worker.js', '/live/commissioner_review.json', '/live/js/data/contract_history_book.js', '/live/commissioner/', '/live//commissioner/contract-history']) { asked = []; const r = await call({ headers: BOSS }, at); assert.ok([403, 404].includes(r.status), `${at} ${r.status}`); assert.doesNotMatch(await r.text(), /OI-|CRR-|UC-|DR-|Sample/, at); assert.equal(asked.length, 0, at); }
+});
 test('the page asks with the sign-in named in a header and nothing in the address', async () => {
   assert.deepEqual(relayAddress(`${SITE}/commissioner/contract-history?L=74598&MFL_USER_ID=abc`, SITE), { path: AT, viewer: 'abc' });
   let seen; const connect = createConnect({ server: SITE, ask: async (at, init) => { seen = [at, init]; return json({}); } }); await connect(`${SITE}/commissioner/contract-history?MFL_USER_ID=abc`); assert.equal(seen[0], AT); assert.equal(seen[1].method, 'GET'); assert.equal(seen[1].headers['X-UPS-Viewer'], 'abc'); assert.equal(seen[1].cache, 'no-store');
@@ -61,7 +78,7 @@ test('the page asks with the sign-in named in a header and nothing in the addres
 test('the build takes only the approved files, puts any text in safely, and knows the review when it sees it', async () => {
   assert.throws(() => withReview('no place for it', { review }), /no place/); assert.throws(() => readContractHistory(null), /private folder/); assert.throws(() => readContractHistory(path.join(os.tmpdir(), 'not-there')), /isn’t there/);
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ups-history-')), put = (name, t) => { fs.writeFileSync(path.join(d, name), t); return createHash('sha256').update(t).digest('hex'); };
-  try { const pin = { version: '3.2-rc9.1', book: put('owner_book.txt', madeUpHistory()), review: put('commissioner_review.json', review) }, got = readContractHistory(d, pin); assert.equal(got.review, review); put('commissioner_review.json', review + ' '); assert.throws(() => readContractHistory(d, pin), /isn’t the approved one/); } finally { fs.rmSync(d, { recursive: true, force: true }); }
+  try { const pin = { version: '3.3-rc1', book: put('owner_book.txt', madeUpHistory()), review: put('commissioner_review.json', review) }, got = readContractHistory(d, pin); assert.equal(got.review, review); put('commissioner_review.json', review + ' '); assert.throws(() => readContractHistory(d, pin), /isn’t the approved one/); } finally { fs.rmSync(d, { recursive: true, force: true }); }
   const odd = 'a\'b\\c\n1|"x"\r\u2028\u2029${y}`</script>', back = (await import('data:text/javascript,' + encodeURIComponent(contractHistoryModule({ book: odd })))).CONTRACT_HISTORY_TEXT; assert.equal(back, odd); assert.equal(contractHistoryModule({ book: odd }).split('\n').length, 2);
   const marks = reviewMarks({ review }); assert.ok(marks.includes('"OI-901"') && marks.includes('"EE-901"')); assert.ok(!marks.some((m) => madeUpHistory().includes(m)), 'the owners’ history holds none of it');
 });
