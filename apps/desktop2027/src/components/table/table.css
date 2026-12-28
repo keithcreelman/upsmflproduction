@@ -49,9 +49,10 @@ th[aria-sort] .sortbtn { color: var(--ups-color-text-primary); }
 .wkbar i { display: inline-block; width: var(--ups-space-3); background: var(--ups-color-accent-interactive); }
 .wkbar i.b { background: transparent; border: var(--ups-border-width-hairline) dashed var(--ups-color-text-tertiary); box-sizing: border-box; }
 /* A table whose columns say where they go on a phone becomes a list there: the name and its figures on one line, two more facts under it, nothing to slide sideways. */
-.dt-order { display: none; }
+.dt-order, .dt-later-btn { display: none; }
 @media (width < 600px) {
   .dt-order { display: flex; align-items: center; gap: var(--ups-space-3); margin-block-end: var(--ups-space-3); color: var(--ups-color-text-secondary); font-size: var(--ups-size-caption); }
+  .is-list tr.dt-later { display: none !important; } .dt-later-btn:not([hidden]) { display: flex; justify-content: center; inline-size: 100%; min-block-size: var(--ups-office-touch); margin-block: var(--ups-space-4); }
   .dt-order .field { flex: 1 1 auto; min-width: 0; min-height: var(--ups-office-touch); }
   .dt-order .ubtn { min-height: var(--ups-office-touch); }
   .dt-scroll:has(> table.dt.is-list) { overflow: visible; max-height: none; height: auto; }

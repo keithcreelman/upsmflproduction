@@ -1,5 +1,6 @@
 // More of Home on league data: your starters with their points, the next league dates with the days left, where UPS Center wrote about your team,
 // and whether a new issue leads the page (R02 §12.1). Facts only. A source this copy doesn't have leaves its part out or says so.
+import {depthPlaces} from '../../live/player_reads.js';
 import {h} from '../../lib/dom.js';
 import {icon} from '../icons.js';
 import {plural,dateTimeLabel} from '../../format/index.js';
@@ -90,14 +91,7 @@ export function storiesAbout(answer,ids){
  const mine=new Set(ids);
  return answer.items.map(i=>({headline:i.headline,published:i.published,href:espnStory(i.link),players:[...new Set((i.athletes??[]).map(a=>a.mfl).filter(x=>x&&mine.has(x)))]})).filter(i=>i.players.length&&i.headline).sort((a,b)=>a.published<b.published?1:a.published>b.published?-1:0);
 }
-const rowsOf=x=>Array.isArray(x)?x:[];
-/** Each player's best place on his NFL team's depth chart: Map id -> {slot, place}. null when there is no answer; a player it doesn't list is simply absent. */
-export function depthPlaces(answer,ids){
- if(answer?.ok!==true||!answer.teams)return null;
- const mine=new Set(ids),out=new Map();
- for(const groups of Object.values(answer.teams))for(const g of rowsOf(groups))for(const row of rowsOf(g?.rows))rowsOf(row?.players).forEach((p,i)=>{if(p&&mine.has(p.mfl)&&!(out.get(p.mfl)?.place<=i+1))out.set(p.mfl,{slot:row.slot,place:i+1});});
- return out;
-}
+export {depthPlaces};
 /** The same list, with the depth charts asked for once on the connected site and put in place when they arrive. Home is drawn often: a read that just failed isn't asked for again on its own. */
 const ASK_AGAIN_MS=5*60000;let failedAt=null;
 export function DepthNow(snapshot,id,{own=true}={}){

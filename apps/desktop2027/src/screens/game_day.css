@@ -264,7 +264,7 @@ div.gd-callout { display:flex; flex-wrap:wrap; align-items:center; justify-conte
 .gd-empty { color:var(--ups-color-status-danger); }
 .gd-num { text-align:right; white-space:nowrap; }
 .gd-short { color:var(--ups-color-status-danger); }
-.gd-maybe { color:var(--ups-color-status-warning); }
+.gd-maybe { color:var(--ups-color-text-primary); }
 .gd-page .pp-face .pp-num { font-size:var(--ups-display-franchise-line); }
 .gd-verified[data-size="compact"] .gd-slots :is(th,td),.gd-verified[data-split="false"] .gd-slots :is(th,td) { padding-inline:calc(var(--ups-space-2) + var(--ups-border-width-hairline)); }
 .gd-verified[data-split="false"] .gd-slots .gd-game > span { white-space:normal; }
@@ -462,13 +462,13 @@ table.gd-compare:not(.dt) tbody th[scope="row"] { font-size:var(--ups-size-body)
 .gd-cover { font-weight:var(--ups-weight-semibold); }
 .gd-weeks .is-covered .gd-cover { color:var(--ups-color-status-success); }
 .gd-weeks .is-short .gd-cover { color:var(--ups-color-status-danger); font-weight:var(--ups-weight-bold); }
-.gd-weeks .is-uncertain .gd-cover { color:var(--ups-color-status-warning); }
+.gd-weeks .is-uncertain .gd-cover { color:var(--ups-color-text-primary); }
 .gd-bye-fill > li { grid-template-columns:minmax(0,1fr) auto minmax(18ch,auto); }
 .gd-page table.dt.gd-ahead-table { width:100%; --idw:12ch; }
 .gd-page table.dt.gd-ahead-table :is(th,td) { height:auto; padding:var(--ups-space-3) var(--ups-space-4); background:var(--g); font-size:var(--ups-size-lede); border-bottom-color:var(--ups-color-border-subtle); }
 .gd-page table.dt.gd-ahead-table thead th { font-size:var(--ups-size-small); color:var(--ups-color-text-tertiary); }
 .gd-page table.dt.gd-ahead-table td:has(.gd-short) { background:var(--ups-color-status-danger-surface); }
-.gd-page table.dt.gd-ahead-table td:has(.gd-maybe) { background:var(--ups-color-status-warning-surface); }
+.gd-page table.dt.gd-ahead-table td:has(.gd-maybe) { background:var(--ups-color-surface-chip); }
 .gd-lack b { font-size:var(--ups-size-small); }
 .gd-detail > div { display:grid; grid-template-columns:calc(var(--ups-space-11) * 3 + var(--ups-display-page-title)) minmax(0,1fr); gap:var(--ups-space-2) var(--ups-space-6); padding-block:calc(var(--ups-space-4) + var(--ups-border-width-hairline)); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
 .gd-detail dt { font-weight:var(--ups-weight-semibold); color:var(--ups-color-text-tertiary); }

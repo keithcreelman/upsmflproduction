@@ -1,7 +1,7 @@
 // Players, Market, the shared player profile and the header search with league data. Sample rows only; the page server is this computer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loadTools,runAxe,THEMES} from './harness.mjs';
+import {everyFreeAgent, loadTools,runAxe,THEMES} from './harness.mjs';
 import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {seasonReplay} from '../../src/data/sim_league.js';
 import {connectedMarket} from './connected_market.mjs';
@@ -105,10 +105,18 @@ test('Free agents: positions, recent games, saved views, columns, comparing and 
   await press('Remove the view No linebackers');assert.equal(await panel.getByRole('button',{name:'No linebackers',exact:true}).count(),0);
   // columns, order, comparing, file
   await press('Every free agent');await panel.locator('.mk-chips summary',{hasText:'Columns'}).click();await panel.getByRole('checkbox',{name:'Target share',exact:true}).uncheck();assert.equal(await panel.locator('.market-ledger th[data-column="share"]').count(),0);await page.keyboard.press('Escape');await panel.locator('.mk-chips summary',{hasText:'Columns'}).evaluate(x=>{x.parentElement.open=false;});
-  await panel.locator('#market-sort').click();await panel.getByRole('radio',{name:'Name',exact:true}).check();const names=await rows.locator('.fo-player').allInnerTexts();assert.deepEqual(names.slice(0,2),['Sample Free Agent','Zero Backer']);assert.ok(names.slice(2).every(n=>/^MFL player \d+$/.test(n)),'a player with no name in this copy comes last');
+  await panel.getByRole('button',{name:/^Player/}).click();const names=await rows.locator('.fo-player').allInnerTexts();assert.deepEqual(names.slice(0,2),['Sample Free Agent','Zero Backer']);assert.ok(names.slice(2).every(n=>/^MFL player \d+$/.test(n)),'a player with no name in this copy comes last');
   await press('Compare');for(const i of [0,1])await panel.locator('.mk-pick').nth(i).check();assert.match(await panel.locator('.mk-beside').innerText(),/2 players\s+facts side by side, no winner picked/i);await clean();
   const [file]=await Promise.all([page.waitForEvent('download'),press('Export')]);assert.match(file.suggestedFilename(),/^ups-market-every-.*\.csv$/);const text=(await import('node:fs')).readFileSync(await file.path(),'utf8');assert.match(text,/Opportunities per game, recent/);assert.doesNotMatch(text,/Target share/,'the file holds the columns on screen');assert.ok(text.includes(names[0]));
+  // every ready-made list opens, says what it keeps, and can be read by everybody; each keeps its own columns, and the order is changed at the heading
+  for(const name of ['Help my lineup','Growing role','Next man up','Buy low','Young and playing','Low-cost MYM','Performance','Efficiency','Highest recent PPG','Linebackers']){await press(name);assert.equal(await on(name),'true');assert.doesNotMatch(await panel.innerText(),/undefined|NaN|\[object/,name);await clean();}
+  assert.equal(await panel.locator('.mk-title + .ulab').isVisible(),false);await press('Buy low');assert.equal(await panel.locator('.mk-title + .ulab').innerText(),'Proposed');assert.match(await panel.innerText(),/needs NFL box scores/,'no usage in this copy is said, not shown as nobody');
+  await press('Every free agent');assert.equal(await panel.locator('.market-ledger th[data-column="share"]').count(),0,'the column taken off that list stays off');await panel.getByRole('button',{name:/^Season/}).click();assert.equal(await panel.locator('.market-ledger th[data-column="ppg"]').getAttribute('aria-sort'),'descending');await panel.getByRole('button',{name:/^Season/}).click();assert.equal(await panel.locator('.market-ledger th[data-column="ppg"]').getAttribute('aria-sort'),'ascending');
+  await press('Low-cost MYM');const tryOut=panel.locator('.mk-mym');assert.match(await tryOut.innerText(),/2-year MYM \$2,000 in all[\s\S]*3-year MYM \$3,000 in all/);await tryOut.locator('#mk-mym-bid').selectOption('3000');assert.match(await tryOut.innerText(),/2-year MYM \$6,000 in all\. Cut before the 2027 auction: \$1,500 on the 2027 cap/);await tryOut.locator('summary').first().click();assert.match(await tryOut.innerText(),/Guaranteed\s+Nothing\s+\$4,500\s+\$6,750/);await clean();
   await done?.();
+  const small=await open(browser,base,'market',{theme:'light',width:375}),pick=small.page.locator('#market-view');assert.equal(await small.page.locator('.mk-asks').count(),0,'a phone has one list to choose from, not two rows of buttons');
+  for(const v of ['now','mym','eff','every']){await pick.selectOption(v);assert.equal(await pick.inputValue(),v);assert.ok(await small.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),v+' stays inside the screen');assert.deepEqual(await runAxe(small.page,tools.axeSource),[]);}
+  await small.page.locator('.mk-more > summary').click();for(const n of ['Compare','Export'])assert.ok(await small.page.getByRole('button',{name:n,exact:true}).isVisible(),n);await small.done();
  }finally{await browser?.close();server.close();server.closeAllConnections();}
 });
 test('What each figure covers is said beside it: periods, group totals, a missing position, no NFL team and no injury list',{skip:!tools},async()=>{
@@ -123,7 +131,7 @@ test('What each figure covers is said beside it: periods, group totals, a missin
    await region.getByRole('searchbox',{name:'Player search'}).fill('sample a player 1');const name=region.getByRole('button',{name:'Sample A Player 1',exact:true});assert.match(await region.locator('tbody tr').first().innerText(),/Position not listed · No NFL team/);await name.click();
    const said=await quick.innerText();assert.match(said,/Position not listed · No NFL team/);assert.match(said,/MFL’s injury list isn’t available/);assert.match(said,/2026 season\s*Weeks 1–14/);assert.doesNotMatch(said,/\bXX\b|\bFA\b/);await shot('profile');
    await quick.getByRole('tab',{name:'Performance',exact:true}).click();assert.match(await quick.innerText(),/2026 is Weeks 1–14/);assert.match(await quick.locator('table').first().innerText(),/2026\s+13\s+81\.0\s+—\s+6\.2/,'games, points, rank and points a game');await shot('performance');assert.deepEqual(await runAxe(page,tools.axeSource),[]);await page.keyboard.press('Escape');
-   await page.goto(base+'/#/market');await page.locator('.mk-more > summary').click();await page.locator('#market-recent').selectOption('1');await page.keyboard.press('Escape');await page.getByRole('button',{name:'Every free agent'}).click();assert.match(await page.locator('.market-ledger th[data-column="recentPPG"]').innerText(),/Recent\s*Wk 11–14 · games · PPG/);assert.match(await page.locator('#market-panel .mk-foot').innerText(),/Recent = NFL weeks 11–14/);await shot('market');
+   await page.goto(base+'/#/market');await page.locator('.mk-more > summary').click();await page.locator('#market-recent').selectOption('1');await page.keyboard.press('Escape');await everyFreeAgent(page);assert.match(await page.locator('.market-ledger th[data-column="recentPPG"]').innerText(),/Recent\s*Wk 11–14 · games · PPG/);assert.match(await page.locator('#market-panel .mk-foot').innerText(),/Recent = NFL weeks 11–14/);await shot('market');
    await page.evaluate(id=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(id)),mine);await page.goto(base+'/#/front-office/roster-and-contracts');await page.reload();await page.waitForFunction(()=>window.__upsReady===true);
    const roster=page.locator('.fo-contracts'),group=text=>roster.locator('.dt-group').filter({hasText:text});await group('Position not listed').waitFor();
    assert.match(await group('Quarterbacks').innerText(),/\$2\.5K[\s\S]*\$7K/);assert.match(await page.locator('main').innerText(),/Totals by position leave out taxi and count injured reserve at half in 2026\./);assert.match(await group('Receivers').innerText(),/\$5K/);
@@ -159,7 +167,7 @@ test('Trades, first-come adds and profile actions with a league that answers',{s
    await to('market/results');await panel.getByRole('heading',{name:/^Your winning bids/}).waitFor();await to(TRADES);assert.equal(await panel.locator('#trade-note').inputValue(),'A made-up note','the draft is kept for this visit');await press('Clear trade');assert.equal(await panel.locator('.market-trade-table').count(),0);
    assert.deepEqual(changed(L),[]);
    // first-come: the league says he can be added now
-   await to('market/free-agents');await press('Every free agent');const add=panel.getByRole('button',{name:'Add Sample Free Agent 1'});await add.waitFor();assert.match(await panel.innerText(),/First-come adds are open/);await add.click();await box.locator('#add-drop').waitFor();
+   await to('market/free-agents');await everyFreeAgent(page);const add=panel.getByRole('button',{name:'Add Sample Free Agent 1'});await add.waitFor();assert.match(await panel.innerText(),/First-come adds are open/);await add.click();await box.locator('#add-drop').waitFor();
    assert.match(await box.innerText(),/\$1,000 · one year · Vet-WW \(2026 only\)/);assert.match(await box.locator('option').nth(1).innerText(),/\$5,000 · (no cut penalty|\$[\d,]+ cut penalty)/);await clean();
    await press(/^Review add/,box);await box.getByText('No one is dropped.').waitFor();await clean();await press('Cancel',box);
    // the profile: what fits a free agent, my player and another team's
@@ -175,7 +183,7 @@ test('Trades, first-come adds and profile actions with a league that answers',{s
   for(const [theme,width] of [['dark',1440],['light',375]]){
    const {page,panel,to,clean,done}=await connectedMarket(browser,{theme,width,refuse:['/api/read/trade-offers','/api/read/waivers','/api/trades/proposals','/api/waivers/state','/api/waivers/availability']});
    await to(TRADES+'/offers');await panel.getByText('Your offers can’t be listed here yet').waitFor();assert.equal(await panel.getByRole('link',{name:/^Open MFL/}).count(),1);assert.equal(await panel.getByRole('button',{name:/Accept|Reject/}).count(),0);await clean();
-   await to('market/free-agents');await panel.getByText('can’t be checked here yet').waitFor();await panel.getByRole('button',{name:'Every free agent',exact:true}).click();assert.ok(await panel.getByRole('button',{name:'Bid on Sample Free Agent 1'}).isEnabled());assert.equal(await panel.getByRole('button',{name:/^Add /}).count(),0);await clean();await done();
+   await to('market/free-agents');await panel.getByText('can’t be checked here yet').waitFor();await everyFreeAgent(page);assert.ok(await panel.getByRole('button',{name:'Bid on Sample Free Agent 1'}).isEnabled());assert.equal(await panel.getByRole('button',{name:/^Add /}).count(),0);await clean();await done();
   }
   const out=await connectedMarket(browser,{signedIn:false});await out.to(TRADES+'/offers');await out.panel.getByText('Sign in to see your offers').waitFor();await out.clean();await out.done();
  }finally{await browser.close();}

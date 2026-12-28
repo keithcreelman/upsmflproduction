@@ -56,9 +56,9 @@ export function MarketBand(snapshot, franchiseId, { sub }) {
     label.textContent = 'Bidding window'; now.textContent = { bbid: 'Blind bids open', fcfs: 'First-come open' }[w] ?? 'Closed right now'; nowNote.textContent = w === 'fcfs' && closes ? `until ${dayClock(closes)}` : at ? `next run ${dayClock(at)}` : 'next run not known'; } });
   const open = personal(store).get('market.detail', false) === true, button = h('button', { type: 'button', class: 'ubtn', 'aria-expanded': String(open), 'aria-controls': 'market-detail', on: { click: () => { const on = detail.hidden; detail.hidden = !on; personal(store).set('market.detail', on); button.setAttribute('aria-expanded', String(on)); button.textContent = words(on); } } }), words = (on) => (on ? 'Close details' : 'Cap and bid details');
   detail.hidden = !open; button.textContent = words(open);
-  const [band] = Band({ title: 'Market', sub, right: button, figures: [
+  const [band] = Band({ cls: 'mk-band', title: 'Market', sub, right: button, figures: [
     { label: `Cap room ${index.season}`, value: known ? `${moneyExact(Math.abs(cap.room))}${cap.room < 0 ? ' over' : ''}` : 'Not available', note: 'confirmed' }, { label: `Cap room ${index.season + 1}`, value: nextRoomText(later) ?? 'Not available', note: roomBasis(1), more: true },
-    { label: 'Active roster', value: ofLimit(active, most), note: full ? 'an add needs a drop' : 'counts today', tone: full ? 'soon' : null },
+    { label: 'Active roster', value: ofLimit(active, most), note: full ? 'an add needs a drop' : 'counts today' },
     over ? { label: 'Next blind-bid run', value: 'None', note: 'after the auction' } : { label, value: now, note: nowNote }, { label: own ? 'Your bid groups' : 'Bids', value: bids, note: own ? 'only you see them' : 'private to each team', href: '#/market/my-bids', more: true }] });
   band.dataset.aux = '1'; return [band, detail];
 }

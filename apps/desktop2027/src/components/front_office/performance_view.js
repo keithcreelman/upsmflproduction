@@ -4,10 +4,12 @@ import { h } from '../../lib/dom.js';
 import { recentForm } from '../../data/player_stats.js';
 import { boxTotals, statisticsBook, teamWeeks } from '../../data/statistics_model.js';
 import { FIGURES, LEAST, SHOWS, efficiencySums, figureOf, margin, middleOf } from '../../data/efficiency.js';
-import { STARTABLE_LEAST, availability, playedWeeks, startersAWeek, startableWeeks } from '../../data/starter_level.js';
+import { CATEGORIES, STARTABLE_LEAST, availability, playedWeeks, scoreLadder, scoringSplit, startersAWeek, startableWeeks, usualSplit } from '../../data/starter_level.js';
+import { SplitBar, splitWords } from '../player/split.js';
 import { weeksText } from '../standings/as_of.js';
 import { none } from './parts.js';
 import { small } from './desk.js';
+import { SPLITS } from './roster_presets.js';
 import { plural } from '../../format/index.js';
 
 const n = (o, k) => (typeof o?.[k] === 'number' ? o[k] : null), one = (v) => v.toFixed(1).replace('-', '−');
@@ -65,7 +67,13 @@ function efficiencyColumns(d, pos, early) {
   };
 }
 /** A rate from a small sample: lighter than one that can be compared, with a sign that says so and how far off it could be. */
-const Early = (k, got) => { const f = FIGURES[k], by = margin(k, got.count), off = by === null ? null : `${by.toFixed(f.digits)}${f.mark ?? ''}`; return h('span', { class: 'mx-early', title: `Small sample: ${got.count} ${f.unit}.${off ? ` With so few plays, his real rate could be up to about ${off} higher or lower.` : ''}` }, asText(f, got.value), off ? ` ±${off}` : small(' few'), h('span', { class: 'sr-only' }, ' small sample')); };
+const Early = (k, got) => { const f = FIGURES[k], by = margin(k, got.count), off = by === null ? null : `${by.toFixed(f.digits)}${f.mark ?? ''}`; return h('span', { class: 'mx-early', title: `Small sample: ${got.count} ${f.unit}.${off ? ` With so few plays, chance alone could easily move the rate by about ${off} either way.` : ''}` }, asText(f, got.value), off ? ` ±${off}` : small(' few'), h('span', { class: 'sr-only' }, ' small sample')); };
+/** Each of the four on its own, to put players in order by: his percentage and count, over what UPS starters at his position did. A player with few games is shown and not put in order. */
+function splitColumns(index, pos, early) {
+  const ladder = scoreLadder(index)?.[pos], first = { boom: ladder ? `top ${ladder.boom} at ${pos}` : 'top quarter of the line', start: ladder ? `${ladder.boom + 1} to ${ladder.line} at ${pos}` : 'the rest above it', below: 'at least half the line', bust: 'under half the line' }, short = { boom: 'Boom', start: 'Startable, not boom', below: 'Below starter', bust: 'Bust' };
+  return Object.fromEntries(CATEGORIES.map(([k, name]) => [`c${k}`, { label: k === 'start' ? 'Startable, not boom' : name, phoneLabel: short[k], sub: first[k], num: true, sortValue: (r) => { const t = scoringSplit(r.player, index); return t && (!t.few || early) ? t.share[k] : null; }, render: (r) => { const t = scoringSplit(r.player, index); if (!t) return none('No games'); const usual = usualSplit(r.pos, index), v = `${Math.round(t.share[k])}%`;
+    return h('span', { class: 'mx-proj' }, h('span', null, t.few ? h('span', { class: 'mx-early' }, v) : h('b', null, v), small(` ${t.count[k]} of ${t.games}${t.few ? ', few' : ''}`)), usual ? small(`${r.pos} starters ${Math.round(usual.share[k])}%`) : null); } }]));
+}
 /** pos: the position the table is narrowed to, or 'all': then each of his statistics has a column of its own. early: small samples are showing. */
 export function formColumns(d, pos, early = false) {
   const { index } = d, box = boxes(index), trends = new Map(), trend = (r) => { if (!trends.has(r.id)) trends.set(r.id, r.player ? recentForm(r.player) : null); return trends.get(r.id); }, range = (r) => (r.player ? usualRange(r.player, index) : null), of = (r) => box?.byId.get(r.id) ?? null;
@@ -77,13 +85,14 @@ export function formColumns(d, pos, early = false) {
     tr: { label: 'Trend', sub: 'last 4 vs. earlier games', num: true, sortValue: (r) => { const t = trend(r); return t ? t.lately - t.before : null; }, render: (r) => { const t = trend(r); if (!t) return none('Fewer than eight games'); const by = t.lately - t.before, word = t.turn > 0 ? 'up' : t.turn < 0 ? 'down' : 'not clear';
       return h('span', { class: `mx-trend${t.turn ? '' : ' is-flat'}`, title: `${one(t.lately)} a game over his last four, ${one(t.before)} in the ${t.games - 4} before.${t.turn ? ' Fewer than one group of four games in ten is that far out.' : ' His other games vary by this much too, so it isn’t clear.'}` }, h('span', { 'aria-hidden': 'true' }, t.turn > 0 ? '▲ ' : t.turn < 0 ? '▼ ' : ''), h('b', null, `${by > 0 ? '+' : ''}${one(by)}`), small(` ${word}`)); } },
     con: { label: 'Usual range', sub: 'middle half of games', num: true, sortValue: (r) => { const x = range(r); return x?.spread == null ? null : -x.spread; }, render: (r) => { const x = range(r); return x ? h('span', { title: `Half of his ${x.games} games were in this range. His middle game was ${one(x.middle)}.` }, `${Math.round(x.from)}–${Math.round(x.to)}`) : none('Fewer than six games'); } },
-    stw: { label: 'Startable weeks', phoneLabel: 'Startable', sub: startersAWeek(index)?.[pos] ? `top ${startersAWeek(index)[pos]} at ${pos}` : 'by his position', num: true, sortValue: (r) => { const t = startableWeeks(r.player, index); return t && (!t.few || early) ? t.share : null; }, render: (r) => { const t = startableWeeks(r.player, index); return t ? h('span', { class: 'mx-proj', title: `${plural(t.top, 'week')} in the top ${t.line} at ${r.pos}, about how many UPS teams start, of the ${plural(t.games, 'game')} he played. Games he missed aren’t in it.${t.few ? ` Under ${STARTABLE_LEAST} games, so he isn’t put in order.` : ''}` }, t.few ? h('span', { class: 'mx-early' }, `${Math.round(t.share)}%`) : h('b', null, `${Math.round(t.share)}%`), small(`${t.top} of ${t.games}${t.few ? ', few' : ''}`, h('span', { class: 'mx-long' }, t.few ? ' games' : ' played'))) : none('No games'); } },
+    stw: { label: 'Startable weeks', phoneLabel: 'Startable', sub: startersAWeek(index)?.[pos] ? `top ${startersAWeek(index)[pos]} at ${pos}, booms included` : 'booms included', num: true, sortValue: (r) => { const t = startableWeeks(r.player, index); return t && (!t.few || early) ? t.share : null; }, render: (r) => { const t = startableWeeks(r.player, index), four = t && scoringSplit(r.player, index); return t ? h('span', { class: 'split-cell', title: `${plural(t.top, 'week')} in the top ${t.line} at ${r.pos}, about how many UPS teams start, of the ${plural(t.games, 'game')} he played. Games he missed aren’t in it.${four ? ` ${splitWords(four)}.` : ''}${t.few ? ` Under ${STARTABLE_LEAST} games, so he isn’t put in order.` : ''}` }, h('span', null, t.few ? h('span', { class: 'mx-early' }, `${Math.round(t.share)}%`) : h('b', null, `${Math.round(t.share)}%`), small(` ${t.top} of ${t.games}${t.few ? ', few' : ''}`, h('span', { class: 'mx-long' }, t.few ? ' games' : ' played'))), four ? [SplitBar(four), h('span', { class: 'sr-only' }, ` ${splitWords(four)}`)] : null) : none('No games'); } },
+    ...splitColumns(index, pos, early),
     ...efficiencyColumns(d, pos, early),
     ...(list ? Object.fromEntries(list.map((s, i) => [`st${i}`, { label: s[0], num: true, sortValue: (r) => { const b = of(r); return b ? s[1](b) : null; }, render: (r) => cell(r, s) ?? missing() }])) : {}),
     key: { label: 'Main statistics', sub: `NFL, ${weeks}`, render: (r) => { const some = (DOES[r.pos] ?? []).slice(0, 3).map((s) => [cell(r, s), s[0]]).filter(([v]) => v !== null); return some.length ? h('span', { class: 'mx-does' }, some.map(([v, word]) => h('span', null, h('b', null, v), small(` ${word}`)))) : missing(); } },
   };
 }
-/** The columns the position's own statistics take, in place of the one that sums them up. how: 'game', what he does a game, or 'plays', how well and how often. */
-export const doesKeys = (pos, how = 'game') => (how === 'plays' && (SHOWS[pos] || pos === 'all') ? SHOWS[pos] ?? ['ef'] : Object.hasOwn(DOES, pos) ? DOES[pos].map((_, i) => `st${i}`) : ['key']);
+/** The columns the position's own statistics take, in place of the one that sums them up. how: 'game', what he does a game, 'plays', how well and how often, or 'split', his games in four parts. */
+export const doesKeys = (pos, how = 'game') => (how === 'split' ? SPLITS : how === 'plays' && (SHOWS[pos] || pos === 'all') ? SHOWS[pos] ?? ['ef'] : Object.hasOwn(DOES, pos) ? DOES[pos].map((_, i) => `st${i}`) : ['key']);
 /** Positions whose plays are counted: nobody on defense, and no kickers. */
 export const hasPlays = (pos) => pos === 'all' || Object.hasOwn(SHOWS, pos);

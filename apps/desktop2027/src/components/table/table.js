@@ -18,7 +18,7 @@ import { STATE } from '../../format/index.js';
 
 /** A shared heading covers only the columns that are showing, and goes when none of its columns are. */
 export const joinGroups = (table, gone) => table.querySelectorAll('tr.grp > [data-of]').forEach((cell) => { const n = cell.dataset.of.split(' ').filter((k) => !gone.has(k)).length; cell.hidden = n === 0; if (n) cell.colSpan = n; });
-export function DataTable({ caption, region, columns, rows, sort, onSort, mineKey, rowClass, expand, foot, definitions, grouping, tableClass }) {
+export function DataTable({ caption, region, columns, rows, sort, onSort, mineKey, rowClass, expand, foot, definitions, grouping, tableClass, phoneRows }) {
   const state = { sort: sort ? { ...sort } : null };
   // neighbors with the same group, in the order the columns stand
   const runs = columns.some((c) => c.group) ? columns.reduce((all, c) => { const last = all.at(-1), key = c.group?.key ?? null; if (last && last.key === key) last.of.push(c.key); else all.push({ key, label: c.group?.label ?? null, short: c.group?.short ?? null, of: [c.key] }); return all; }, []) : null;
@@ -86,6 +86,7 @@ export function DataTable({ caption, region, columns, rows, sort, onSort, mineKe
           expanded ? members.map(rowNode) : []));
       }
     } else table.append(h('tbody', { role: role('rowgroup') }, ordered.map(rowNode)));
+    if (phoneRows && !grouping) hideLater(ordered.length);
     if (foot) table.append(h('tfoot', null, h('tr', null, columns.map((c) => h('td', { class: cellClass(c) }, foot[c.key] == null ? '' : foot[c.key])))));
     live.textContent = sortText(); if (sorter) { sorter.value = state.sort?.key ?? ''; const up = state.sort?.dir === 'asc', words = columns.find((c) => c.key === state.sort?.key)?.id0; turn.textContent = words ? (up ? 'A to Z' : 'Z to A') : up ? 'Lowest first' : 'Highest first'; }
   }
@@ -98,7 +99,10 @@ export function DataTable({ caption, region, columns, rows, sort, onSort, mineKe
     announce('sort:' + caption, sortText());
     onSort && onSort(state.sort);
   }
+  // phoneRows: { shown, step, onShow }. On a phone a long list shows its first rows and a button for more; the rest are there, and a wider screen shows them all.
+  const moreBtn = phoneRows ? h('button', { type: 'button', class: 'ubtn dt-later-btn', on: { click: () => { const from = phoneRows.shown; phoneRows.onShow(phoneRows.shown = from + phoneRows.step); hideLater(rows.length); table.querySelectorAll('tbody > tr')[from]?.querySelector('a,button')?.focus({ preventScroll: true }); } } }) : null;
+  function hideLater(n) { [...table.querySelectorAll('tbody > tr')].forEach((tr, i) => tr.classList.toggle('dt-later', i >= phoneRows.shown)); moreBtn.hidden = n <= phoneRows.shown; moreBtn.textContent = `Show ${Math.min(phoneRows.step, n - phoneRows.shown)} more of ${n - phoneRows.shown}`; }
   render();
   const scroll = h('div', { class: 'dt-scroll', role: 'region', tabindex: '0', 'aria-label': region || caption }, table);
-  return h('div', { class: 'dt-wrap' }, sorter ? h('div', { class: 'dt-order' }, h('span', { 'aria-hidden': 'true' }, 'Sort'), sorter, turn) : null, scroll, live, definitions ? h('dl', { class: 'dt-defs' }, definitions.map(([t, d]) => [h('dt', null, t), h('dd', null, d)])) : null);
+  return h('div', { class: 'dt-wrap' }, sorter ? h('div', { class: 'dt-order' }, h('span', { 'aria-hidden': 'true' }, 'Sort'), sorter, turn) : null, scroll, moreBtn, live, definitions ? h('dl', { class: 'dt-defs' }, definitions.map(([t, d]) => [h('dt', null, t), h('dd', null, d)])) : null);
 }

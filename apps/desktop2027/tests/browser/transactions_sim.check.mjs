@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { loadTools, runAxe, THEMES } from './harness.mjs';
+import { everyFreeAgent, loadTools, runAxe, THEMES } from './harness.mjs';
 import { simLeague, simSite, SIGN_IN, ME, OTHER, signInAs } from './sim_league.mjs';
 /** Next season's room on a contract page is the header's, and "At most" while any charge on it is still unknown. */
 const sameRoom = async (p) => { const head = /At most (\$\d{1,3}(?:,\d{3})*)/.exec(await p.locator('.fo-head').innerText())?.[1]; assert.ok(head); const row = await p.locator('.fo-whatif tbody tr').first().innerText(); assert.ok(row.includes(`At most ${head}`), `${head} | ${row}`); };
@@ -119,7 +119,7 @@ const flows = {
   'full roster: no one can be activated, called up or added without a drop': async (a) => {
     await a.pick('500', 'Activate'); await a.says(/roster full/i); assert.equal(a.L.posts.length, 0); await a.box.getByRole('button').last().click(); await a.box.waitFor({ state: 'detached' });
     const id = a.L.teams[ME].find((p) => p.status === 'TAXI_SQUAD').id; await a.pick(id, 'Call up'); await a.says(/roster full/i); await a.box.getByRole('button').last().click(); await a.box.waitFor({ state: 'detached' });
-    await a.to('market/free-agents'); await a.page.getByRole('button', { name: 'Every free agent' }).click(); await a.page.getByRole('button', { name: 'Add Sample Free Agent 1' }).click(); await a.box.getByRole('button', { name: /Review/ }).click(); await a.says(/full/i); assert.equal(a.L.posts.length, 0);
+    await a.to('market/free-agents'); await everyFreeAgent(a.page); await a.page.getByRole('button', { name: 'Add Sample Free Agent 1' }).click(); await a.box.getByRole('button', { name: /Review/ }).click(); await a.says(/full/i); assert.equal(a.L.posts.length, 0);
   },
   'restructure: refused, no answer, then done once, and the cap moves': async (a) => {
     const p = a.page, PATH = '/commish-contract-update', review = async () => { await a.to('home'); await a.to('front-office/contract-actions/restructure'); await p.locator('#fo-restructure-player').selectOption('503'); await p.locator('#fo-year-0').fill('10000'); await p.getByRole('button', { name: 'Review restructure' }).click(); };
@@ -131,6 +131,13 @@ const flows = {
     a.L.mode[PATH] = 'wrong'; await review(); assert.doesNotMatch(await a.send('Restructure him'), /^Done/m, 'a yes that didn’t take is caught'); await a.close();
     delete a.L.mode[PATH]; const n = a.L.count(PATH); await review(); const r = await a.send('Restructure him'); assert.match(r, /Done/); const [, was, now] = /Cap room: \$([\d,]+) before, \$([\d,]+) now/.exec(r); const v = (x) => Number(x.replace(/,/g, '')); assert.equal(v(now) - v(was), 10000);
     assert.equal(a.L.count(PATH), n + 1, 'a double click sends once'); assert.equal(a.mine('503').contractStatus, 'Vet-FAA-BL'); assert.equal(a.mine('503').contractInfo, 'CL 2| TCV 40K| AAV 20K| Y1-10K, Y2-30K| GTD: 30K| Restructured 2026'); await a.close();
+  },
+  'what was typed for a restructure or an extension is still there after Refresh and after another page, for that player only': async (a) => {
+    const p = a.page, year = p.locator('#fo-year-0'), first = p.locator('#fo-first-added'), again = async () => { await p.locator('#ups-ribbon').getByRole('button', { name: 'Refresh' }).click(); await p.waitForTimeout(800); };
+    await a.to('front-office/contract-actions/restructure'); await p.locator('#fo-restructure-player').selectOption('503'); await year.fill('12000'); await again(); assert.equal(await year.inputValue(), '12000', 'after Refresh'); await p.getByText('$28,000').first().waitFor();
+    await a.to('home'); await a.to('front-office/contract-actions/restructure'); assert.equal(await year.inputValue(), '12000', 'after another page');
+    await a.to('front-office/contract-actions/extend'); await p.locator('#fo-extend-player').selectOption('500'); await p.getByRole('radio', { name: 'Two years, loaded' }).click(); await first.fill('15000'); await again(); assert.equal(await first.inputValue(), '15000', 'the loaded choice and the amount after Refresh');
+    await a.to('home'); await a.to('front-office/contract-actions/extend'); await p.locator('#fo-extend-player').selectOption('500'); assert.equal(await first.inputValue(), '15000'); assert.equal(await p.getByRole('radio', { name: 'Two years, loaded' }).isChecked(), true);
   },
   'loaded extension: refused, no answer, then done once with both years': async (a) => {
     const p = a.page, PATH = '/api/contracts/extension', review = async () => { await a.to('home'); await a.to('front-office/contract-actions/extend'); await p.locator('#fo-extend-player').selectOption('500'); await p.getByRole('radio', { name: 'Two years, loaded' }).click(); await p.locator('#fo-first-added').fill('15000'); await p.getByRole('button', { name: 'Review extension' }).click(); };
@@ -269,6 +276,7 @@ const chained = (L) => { const of = (fid, n) => L.teams[fid].filter((q) => q.sta
 const setup = { 'over the cap next season: the page warns with the amount and the time it applies, and the move can still be reviewed': (L) => { L.twoYears = true; L.sign('503', { salary: '20000', contractYear: '2', contractInfo: 'CL 2| TCV 290K| AAV 145K| Y1-20K, Y2-270K' }); },
   'the plan: the other team’s limits after an earlier trade, the taxi defender, picks not placed, and a double press': chained, 'charges on record but not counted: named with their amount and reason, and the total is only so far': (L) => { L.used.charges = 'next_season_held'; },
   'restructure: refused, no answer, then done once, and the cap moves': (L) => { L.deadline('2026-12-30'); L.sign('503', TWO); L.patch = OPEN; }, 'loaded extension: refused, no answer, then done once with both years': (L) => { L.twoYears = true; },
+  'what was typed for a restructure or an extension is still there after Refresh and after another page, for that player only': (L) => { L.deadline('2026-12-30'); L.sign('503', TWO); L.twoYears = true; },
   'tag: refused, no answer, then done once at the price worked out here': (L) => { L.deadline('2026-12-30'); L.asKicker('504'); L.sign('504', { contractYear: '0' }); L.patch = { ...OPEN, '/js/data/tag_baseline_2026.js': [['season:2026,', 'season:2025,'], ["'10266:DT", "'504:PK:5000:v 10266:DT"]] }; },
   'January 9: a restructure, a tag and an extension can be reviewed once each is turned on, and nothing goes out': (L) => { january(L); L.patch = { '/js/data/cap_season.js': [['2027:Object.freeze([])', "2027:Object.freeze(['restructure','tag','extension'])"]] }; }, 'January 9: nothing the commissioner hasn’t turned on can be reviewed, and each page says so': january, 'the plan: several moves, still there after a reload, undone, taken out, and never sent': january, 'the plan: what a change replaced or left out is said on the page, and a damaged scenario opens and says what is missing': january,
   'the league’s own answers: its prices, limits, charges and dates on the pages, and a note only as text': (L) => { L.deadline('2026-12-30'); L.sign('503', TWO); offered(L); L.offers.incoming[0].comment = 'Deal? <b>now</b> [UPS_TWB_META:abc_-9]'; },

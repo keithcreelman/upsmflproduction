@@ -62,3 +62,5 @@ export async function runAxe(page, axeSource, context) {
     return r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 3).map((n) => n.target.join(' ') + ' :: ' + (n.failureSummary || '').split('\n').slice(0, 2).join(' | ').slice(0, 220)) }));
   }, context || null);
 }
+/** Market's list of everybody without a UPS team: a button on a wide page, one choice in a list on a phone. */
+export async function everyFreeAgent(page) { const pick = page.locator('#market-view'), button = page.getByRole('button', { name: 'Every free agent' }); await pick.or(button).first().waitFor(); if (await pick.count()) await pick.selectOption('every'); else await button.click(); }

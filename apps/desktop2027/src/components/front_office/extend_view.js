@@ -9,12 +9,12 @@ import {loadedLeast} from '../../data/cap_extension.js';
 import {moneyExact} from '../../format/index.js';
 import {money,field,block,facts} from './parts.js';
 import {kindOpen} from '../../data/cap_season.js';
-import {salaryBox,Checks,loadedCheck,RoomTable,Buttons,planOf} from './deals.js';
+import {salaryBox,Checks,loadedCheck,RoomTable,Buttons,planOf,kept} from './deals.js';
 const SHAPES=[{id:'1',label:'One year'},{id:'2',label:'Two years, even'},{id:'loaded',label:'Two years, loaded'}];
 export function ExtendView(team,{selected,onSelect}){
  const find=r=>r.actions.find(a=>a.key==='extend'||a.key==='extendLater'),list=team.rows.filter(find).sort((a,b)=>a.name.localeCompare(b.name));
  if(!list.length)return [block('Extend',h('p',{class:'muted'},'Nobody on this roster can be extended for '+team.off.season+'.'))];
- let row=list.find(r=>r.id===selected)??list[0],shape='1',first=null;
+ const shapeKept=kept(['extend',team.franchiseId].join(),team.season);let row=list.find(r=>r.id===selected)??list[0],shape=shapeKept.get()??'1',first=null;
  const box=h('div',{class:'fo-controls fo-years'}),out=h('div',{class:'fo-whatif',role:'region','aria-label':'What changes'}),when=h('p',{class:'muted'});
  const show=()=>{
   const a=find(row),shut=a.state==='closed',even=extensionPrice(row,shape==='1'?1:2,team.season),p=shape!=='loaded'||!even.ok?even:first===null?{ok:false,reason:'Enter the first added year.'}:loadedPrice(row,first,team.season);
@@ -32,11 +32,11 @@ export function ExtendView(team,{selected,onSelect}){
  // the league prices only what is open in MFL's own season
  const ask=()=>{const at=row,a=find(row);if(a.key==='extend'&&a.state!=='later')askLeague(team.franchiseId,'extensionTerms',{playerId:row.id},()=>{if(row===at)show();});};
  const draw=()=>{
-  const even=extensionPrice(row,2,team.season);first=shape==='loaded'&&even.ok?loadedLeast(even):null;
-  box.replaceChildren(...(shape==='loaded'&&even.ok?[salaryBox('fo-first-added','First added year, '+even.from,first,x=>{first=x;show();},'fo-extend-checks')]:[]));
+  const even=extensionPrice(row,2,team.season);const mine=kept(['extend',team.franchiseId,row.id].join(),[team.season,row.contract?.currentSalary,row.contract?.remainingYears]);first=shape==='loaded'&&even.ok?mine.get()??loadedLeast(even):null;
+  box.replaceChildren(...(shape==='loaded'&&even.ok?[salaryBox('fo-first-added','First added year, '+even.from,first,x=>{first=x;mine.set(x);show();},'fo-extend-checks')]:[]));
   show();ask();
  };
  draw();
  return [block('Extend a contract',when,h('div',{class:'fo-controls'},field('Player','fo-extend-player',list.map(r=>[r.id,r.name+' · '+positionText(r)]),row.id,v=>{row=list.find(r=>r.id===v);onSelect(v);draw();}),
-  Segmented({name:'fo-extend-shape',label:'Length and shape',options:SHAPES,value:shape,onChange:v=>{shape=v;draw();}})),box,out)];
+  Segmented({name:'fo-extend-shape',label:'Length and shape',options:SHAPES,value:shape,onChange:v=>{shape=v;shapeKept.set(v);draw();}})),box,out)];
 }

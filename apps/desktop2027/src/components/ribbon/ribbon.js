@@ -21,7 +21,7 @@ function howCurrent(now, observed) {
   const saved = 'League data from ' + snapshotDateLabel((LOCAL_STANDINGS.live?.teams ? LOCAL_STANDINGS.rosters : LOCAL_STANDINGS).snapshotDate);
   if (now?.updating) return 'Updating…';
   if (now?.state === 'loading') return saved + ' · updating…';
-  if (now?.state === 'ready' || now?.state === 'partly') return parts(LOCAL_STANDINGS, now.readAt);
+  if (now?.state === 'ready' || now?.state === 'partly') { const line = parts(LOCAL_STANDINGS, now.readAt), at = line.indexOf(' updated ') + 1; return [h('span', { class: 'utier-list' }, line.slice(0, at)), line.slice(at)]; }   // a phone leaves off the list: About this data has it
   if (now?.state === 'stale') return 'Last updated ' + etClock(now.readAt) + ' · the latest try didn’t load';
   if (now?.state === 'failed') return saved + ' · couldn’t update';
   return saved + (observed ? '; standings and scores observed later' : '');

@@ -99,7 +99,7 @@ table.dt.research-ledger .research-star { padding-inline:var(--ups-space-2); }
 .player-name .fo-player.ubtn:hover { text-decoration:underline; }
 .player-sub { color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); font-weight:var(--ups-weight-regular); white-space:nowrap; }
 .player-mark { display:inline-flex; }
-.player-tag { display:inline-block; border:var(--ups-border-width-hairline) solid var(--ups-color-status-warning); border-radius:var(--ups-radius-control); color:var(--ups-color-status-warning); background:var(--ups-color-status-warning-surface); font-size:var(--ups-size-micro); font-weight:var(--ups-weight-semibold); padding:0 var(--ups-space-2); white-space:nowrap; }
+.player-tag { display:inline-block; border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); border-radius:var(--ups-radius-control); color:var(--ups-color-text-primary); background:var(--ups-color-surface-chip); font-size:var(--ups-size-micro); font-weight:var(--ups-weight-semibold); padding:0 var(--ups-space-2); white-space:nowrap; }
 .player-more { margin-block:var(--ups-space-4); }
 .player-more:empty { display:none; }
 .player-legend { display:flex; flex-wrap:wrap; gap:var(--ups-space-3) var(--ups-space-5); margin-block:var(--ups-space-3); }
@@ -128,7 +128,7 @@ table.dt.research-ledger .research-star { padding-inline:var(--ups-space-2); }
 .player-real .fo-nav .ubtn { border:0; background:transparent; border-radius:0; }
 .player-real .fo-nav .ubtn[aria-current="page"] { box-shadow:inset 0 calc(var(--ups-border-width-indicator) * -1) 0 var(--ups-color-accent-brand-on-surface); }
 .player-injury { margin:0; padding:var(--ups-space-4); border-left:var(--ups-border-width-rule) solid var(--ups-color-border-strong); background:var(--ups-color-surface-sunken); font-size:var(--ups-size-small); }
-.player-injury.listed { border-left-color:var(--ups-color-status-warning); }
+.player-injury.listed { border-left-color:var(--ups-color-border-strong); }
 .player-real .player-metrics small { display:block; }
 .player-real .player-metrics .player-box-label { color:var(--ups-color-text-secondary); font-weight:var(--ups-weight-semibold); }
 .player-real table.dt { min-width:100%; }
@@ -264,7 +264,7 @@ table.dt:is(.injury-ledger,.watch-ledger) tbody tr:not(.mine,.dt-more):hover :is
 .pl-injuries .pl-injury-line { margin:0; color:var(--ups-color-text-secondary); font-size:var(--ups-size-small); }
 .pl-injuries .research-ledger,.pl-injuries [data-column="detail"] { white-space:normal; }
 .pl-injuries table.dt .pl-listed { font-size:var(--ups-size-small); }
-.pl-passed { color:var(--ups-color-status-warning); font-size:var(--ups-size-caption); }
+.pl-passed { color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); }
 .pl-ups { display:inline-flex; align-items:center; gap:var(--ups-space-3); }
 .pl-ups small { display:block; color:var(--ups-color-status-danger); font-size:var(--ups-size-caption); font-weight:var(--ups-weight-semibold); }
 /* The owner's own players on the list, in one press. */
@@ -276,7 +276,7 @@ table.dt:is(.injury-ledger,.watch-ledger) tbody tr:not(.mine,.dt-more):hover :is
 .pl-help summary { min-height:var(--ups-space-9); font-weight:var(--ups-weight-semibold); color:var(--ups-color-accent-interactive); cursor:pointer; }
 .pl-n { color:var(--ups-color-text-secondary); font-weight:var(--ups-weight-regular); }
 .pl-listed { display:inline-block; padding:0 var(--ups-space-2); border:var(--ups-border-width-hairline) solid currentColor; border-radius:var(--ups-radius-control); font-size:var(--ups-size-micro); font-weight:var(--ups-weight-semibold); white-space:nowrap; }
-.pl-listed.is-maybe { color:var(--ups-color-status-warning); background:var(--ups-color-status-warning-surface); }
+.pl-listed.is-maybe { color:var(--ups-color-text-primary); background:var(--ups-color-surface-chip); }
 .pl-listed.is-out,.pl-listed.is-ir { color:var(--ups-color-status-danger); }
 .pl-listed.is-ir { border-style:dashed; }
 .pl-two { display:grid; justify-items:start; gap:var(--ups-space-1); }

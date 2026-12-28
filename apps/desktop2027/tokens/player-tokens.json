@@ -675,6 +675,11 @@
   "fg": "#16181d",
   "outBg": "#ff8a80"
  },
+ "split": {
+  "light": { "boom": "#1b45b8", "start": "#5c9bee", "below": "#c9cfda", "bust": "#3f4860" },
+  "dark": { "boom": "#a9c1ff", "start": "#2f62da", "below": "#5e6a80", "bust": "#e3e7ef" },
+  "highContrast": { "boom": "#a8c2ff", "start": "#2f62da", "below": "#7a7a7a", "bust": "#ffffff" }
+ },
  "glow": "rgba(255,255,255,0.24)",
  "size": {
   "heroName": "82px",

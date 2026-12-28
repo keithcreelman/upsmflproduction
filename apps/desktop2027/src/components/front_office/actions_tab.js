@@ -5,7 +5,7 @@ import {Button} from '../controls/controls.js';
 import {table} from './desk.js';
 import {moneyExact} from '../../format/index.js';
 import {Name,Chip,field,block} from './parts.js';
-import {startAction,canStart,actionNote,askLeague} from '../kit/act.js';
+import {startAction,canStart,actionNote,askLeague,liveRead} from '../kit/act.js';
 import {extensionPrice,RULES} from '../../data/cap_team.js';
 import {positionText} from '../../data/player_index.js';
 import {Segmented} from '../controls/controls.js';
@@ -78,7 +78,7 @@ function OnePlayer(team,selected,onSelect,open,onAnswer){
  };
  // the league's own prices and limits, for the player being looked at
  const ask=()=>{const at=id,r=rows.find(x=>x.id===id),has=key=>r.actions.some(a=>a.key===key&&a.state!=='later'),args={playerId:id},fill=()=>{if(id===at)redraw();onAnswer();};
-  askLeague(team.franchiseId,'cutPrices',{},fill);if(has('extend'))askLeague(team.franchiseId,'extensionTerms',args,fill);if(has('mym'))askLeague(team.franchiseId,'midYear',args,fill);};
+  askLeague(team.franchiseId,'cutPrices',{},fill);if(has('extend'))askLeague(team.franchiseId,'extensionTerms',args,fill);if(has('mym'))liveRead('midYear',{}).then(()=>{if(id===at)askLeague(team.franchiseId,'midYear',args,fill);});};   // the team's own answer first: a league server that has none is asked once, not twice
  const redraw=()=>{const on=out.contains(document.activeElement)?document.activeElement.textContent:null;draw();if(on)[...out.querySelectorAll('button')].find(b=>b.textContent===on)?.focus({preventScroll:true});};
  draw();ask();
  return block('What you can do now',h('div',{class:'fo-controls'},field('Player','fo-action-player',rows.map(r=>[r.id,r.name+' · '+positionText(r)]),id,v=>{id=v;onSelect(v);draw();ask();}),h('p',{class:'muted',id:'fo-send-note'},actionNote(team.franchiseId))),out);

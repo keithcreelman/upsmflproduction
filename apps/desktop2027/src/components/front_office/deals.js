@@ -62,3 +62,9 @@ export function Buttons(team,{label,id,args,estimate,move,ready,open=kindOpen(te
  return [h('div',{class:'fo-tools-end'},id?Button({label,variant:'pri',disabled:!ready||open!==true||!canStart(team.franchiseId),describedBy:'fo-deal-note',onClick:e=>startAction({id,args,estimate,opener:e.currentTarget})}):null,
   Button({label:'Add to Cap Plan',disabled:!ready,onClick:()=>say(plansFor(team).put(move))})),h('p',{class:'muted cap',id:'fo-deal-note'},note)];
 }
+const typedWork=new Map();
+/**
+ * What an owner typed and hasn't sent, kept for this visit, so a page that draws itself again (new league data, or Refresh) doesn't lose it. what: a name for it, with the team and player.
+ * base: what it was worked from. When that has changed, the old typing is dropped, never carried onto a different contract. -> { get, set }, null for nothing kept.
+ */
+export const kept=(what,base)=>{const sign=JSON.stringify(base);return{get:()=>{const x=typedWork.get(what);return x?.sign===sign?x.value:null;},set:value=>{if(value===null)typedWork.delete(what);else typedWork.set(what,{sign,value});}};};

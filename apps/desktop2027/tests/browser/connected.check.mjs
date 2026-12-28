@@ -2,7 +2,7 @@
 // live updates, a review of every kind of action, and that nothing but a permitted read ever reaches the league.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadTools, runAxe } from './harness.mjs';
+import { everyFreeAgent, loadTools, runAxe } from './harness.mjs';
 import { season } from './sample_league.mjs';
 import { PICTURE_HOSTS } from '../../scripts/lib/dist_config.mjs';
 import { doorSite, worker, signInEnv } from './door_site.mjs';
@@ -72,10 +72,10 @@ test('Connected site: sign in, live updates, reviewed actions, and nothing but p
     await dialog.getByText('Worked out here').waitFor(); await axe(); await dialog.getByRole('button', { name: 'Cut', exact: true }).click(); await dialog.getByText('Nothing was sent').waitFor(); await finish();
 
     // a bid: each mistake is named, then reviewed, then stopped
-    await to('market/free-agents'); await page.getByRole('button', { name: 'Every free agent' }).click(); await page.getByRole('button', { name: 'Bid on Sample Free Agent' }).click(); await page.locator('#bid-amount').fill('1500'); await axe();
+    await to('market/free-agents'); await everyFreeAgent(page); await page.getByRole('button', { name: 'Bid on Sample Free Agent' }).click(); await page.locator('#bid-amount').fill('1500'); await axe();
     await dialog.getByRole('button', { name: 'Review bid' }).click(); assert.match(await dialog.innerText(), /whole thousands/); await page.locator('#bid-amount').fill('4000'); await dialog.getByRole('button', { name: 'Review bid' }).click(); assert.match(await dialog.innerText(), /already in that group/);
     await page.locator('#bid-group').selectOption('2'); await dialog.getByRole('button', { name: 'Review bid' }).click(); await dialog.getByText('1. Sample Free Agent, $4,000').waitFor(); await dialog.getByRole('button', { name: 'Submit bids' }).click(); await dialog.getByText('Nothing was sent').waitFor(); await finish();
-    await to('market/free-agents'); await page.getByRole('button', { name: 'Every free agent' }).click(); await page.getByRole('button', { name: 'Bid on Sample Free Agent' }).click(); await page.locator('#bid-group').selectOption('2'); await page.locator('#bid-amount').fill('250000');
+    await to('market/free-agents'); await everyFreeAgent(page); await page.getByRole('button', { name: 'Bid on Sample Free Agent' }).click(); await page.locator('#bid-group').selectOption('2'); await page.locator('#bid-amount').fill('250000');
     await dialog.getByRole('button', { name: 'Review bid' }).click(); assert.match(await dialog.innerText(), /The most you can bid is \$204,000/, 'a bid the cap can’t hold never reaches review'); await page.locator('#bid-drop').selectOption(league.star.playerId);
     await dialog.getByRole('button', { name: 'Review bid' }).click(); assert.match(await dialog.innerText(), /The most you can bid with this drop is \$213,000/, 'the $9,000 he frees counts'); await page.keyboard.press('Escape');
     await page.locator('[data-key="alerts"]').click(); assert.match(await page.locator('.upop, .upn').first().innerText(), /injury list|starter/i, 'the menu says what Home says'); await page.keyboard.press('Escape');

@@ -1,7 +1,7 @@
 // The roster's six ready-made views: what each one is for, its columns in order, how early a column gives way on a narrower screen (0 stays), the headings over them,
 // and where each figure goes on a phone. An owner's own order and choice of columns is kept beside these and never changes them.
 /** The weeks Upcoming Schedule can show at once, counted from the first one it is looking at. */
-export const RUN = Object.freeze(['w0', 'w1', 'w2', 'w3', 'w4', 'w5']), PLAYS = Object.freeze(['ef', 'qepa', 'qcpoe', 'qatt', 'qrun', 'rsucc', 'rypc', 'rcar', 'rtgt', 'cepa', 'ctgt', 'cshr', 'ccat']);
+export const RUN = Object.freeze(['w0', 'w1', 'w2', 'w3', 'w4', 'w5']), PLAYS = Object.freeze(['ef', 'qepa', 'qcpoe', 'qatt', 'qrun', 'rsucc', 'rypc', 'rcar', 'rtgt', 'cepa', 'ctgt', 'cshr', 'ccat']), SPLITS = Object.freeze(['cboom', 'cstart', 'cbelow', 'cbust']);
 /** groups(season, week, span) -> [[key, heading, short heading, columns]]. span: { regular, latest }, the weeks a season's figures and a player's latest games cover. phone: figure (beside the name), then the rest; compact: the few that stay in the short list. */
 export const PRESETS = Object.freeze({
   'Roster Overview': {
@@ -31,7 +31,7 @@ export const PRESETS = Object.freeze({
   Performance: {
     about: 'How he has scored: how much, how lately, how steadily, and doing what. No contracts here.',
     columns: [['ppg', 0], ['pr', 0], ['pts', 4], ['l4', 1], ['tr', 1], ['stw', 1], ['gms', 2], ['con', 2], ['key', 3], ['fin', 6]],
-    groups: (season, week, span) => [['play', `Season, ${span.regular}`, 'Season', ['ppg', 'pr', 'apr', 'pts']], ['late', `Last 4, ${span.latest}`, 'Last 4 games', ['l4', 'tr', 'l4s']], ['even', `When he plays, and how often, ${span.regular}`, 'When he plays', ['stw', 't12', 'gms', 'con']], ['does', `NFL statistics a game, ${span.regular}`, 'NFL, a game', ['key', 'st0', 'st1', 'st2', 'st3', 'st4', 'st5', 'st6']], ['plays', `Efficiency and chances, ${span.regular}`, 'Efficiency', PLAYS], ['weeks', 'Week by week', 'Weeks', ['fin']]],
+    groups: (season, week, span) => [['play', `Season, ${span.regular}`, 'Season', ['ppg', 'pr', 'apr', 'pts']], ['late', `Last 4, ${span.latest}`, 'Last 4 games', ['l4', 'tr', 'l4s']], ['even', `When he plays, and how often, ${span.regular}`, 'When he plays', ['stw', 't12', 'gms', 'con']], ['does', `NFL statistics a game, ${span.regular}`, 'NFL, a game', ['key', 'st0', 'st1', 'st2', 'st3', 'st4', 'st5', 'st6']], ['plays', `Efficiency and chances, ${span.regular}`, 'Efficiency', PLAYS], ['four', `Every game he played, in four parts, ${span.regular}`, 'Boom to bust', SPLITS], ['weeks', 'Week by week', 'Weeks', ['fin']]],
     phone: { figure: 'ppg', full: ['stw', 'gms', 'con', 'pr', 'l4', 'tr', 'pts', 'key'], compact: ['stw', 'gms', 'con', 'pr', 'l4', 'tr'], two: true },
   },
   'Next Season': {
@@ -56,6 +56,6 @@ export const WEEKLY = 'Matchups & Projections', SCHEDULE = 'Upcoming Schedule', 
 /** A view kept under the name it had before December 27, 2026. */
 export const RENAMED = Object.freeze({ Contracts: CUTS, 'Off-season': NEXT, Usual: 'Roster Overview' });
 /** Columns an owner can add to any view, beside the ones already in one of the six. */
-export const EXTRA = Object.freeze([...PLAYS, 't12', 'apr', 'l4s', 'foe', 'ga', 'po', 'type', 'stat', 'calls', 'yl', 'end', 'aav', 'tcv', 'gtd', 'ern', 'epw', 'pcap', 'bye', 'age']);
+export const EXTRA = Object.freeze([...PLAYS, ...SPLITS, 't12', 'apr', 'l4s', 'foe', 'ga', 'po', 'type', 'stat', 'calls', 'yl', 'end', 'aav', 'tcv', 'gtd', 'ern', 'epw', 'pcap', 'bye', 'age']);
 /** These belong to one chosen week, so only Matchups & Projections offers them; the ones for his next game are the other way round. The weeks side by side belong to Upcoming Schedule. */
 export const WEEK_ONLY = Object.freeze(['gm', 'act', 'lv', 'ga', 'foe', 'l4s', 'ah', 'po']), NEXT_ONLY = Object.freeze(['nx', 'tw']), RUN_ONLY = Object.freeze([...RUN, 'savg']);

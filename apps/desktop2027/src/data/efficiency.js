@@ -42,9 +42,9 @@ export function efficiencySums(book, season, from, to, positionOf) {
 }
 const NOTHING = Object.freeze({});
 /**
- * The ±: how far a rate from this many plays can be from the player's own long-run rate, just because it is so few plays. Two standard errors of an average, so about
- * 19 times in 20 the long-run rate is inside it, or null for a rate whose spread hasn't been measured. It counts nothing else: not opponents, his role, an injury, or what
- * happens next. Checked December 27, 2026 on every player's odd weeks against his even weeks: the two halves were inside it 95 times in 100.
+ * The ±: roughly how much a rate from this many plays moves around by chance alone. Two standard errors of an average, or null for a rate whose spread hasn't been measured.
+ * It is an approximate measure of sampling uncertainty, not a 95% guarantee of what he really is or what he will do: it leaves out opponents, his role and injuries. The check of
+ * December 27, 2026 (each player's odd weeks against his even weeks) supports its size and nothing more.
  */
 export const margin = (key, count) => (FIGURES[key].play && count > 0 ? 2 * FIGURES[key].play / Math.sqrt(count) : null);
 /** One figure for one player: { value, count, enough }, or null when there is nothing on record. value is null when the count is under the least; count is null for an amount. small: show a rate from FLOOR plays up; enough still says whether it can be compared. */

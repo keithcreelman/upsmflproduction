@@ -24,7 +24,7 @@ export const IS_PLAN = Object.freeze(['plan', 'saved', 'compare', 'trade']);
 const GROUPS = Object.freeze([['plan', 'My plan', ['plan']], ['saved', 'Scenarios', ['saved', 'compare']], ['trade', 'Plan a trade', ['trade']], ['dates', 'Dates', ['dates']], ['teams', 'League', ['teams', 'contracts']]]);
 export const PlanNav = (d, page) => {
   const name = Object.fromEntries(PLAN_PAGES), label = ([k, t]) => (k === 'plan' && notMine(d) ? 'Your what-if' : k === 'saved' && d.book.saved.length ? `${t} (${d.book.saved.length})` : t), here = GROUPS.find((g) => g[2].includes(page)), link = (k, t, on) => h('a', { href: planHref(k), 'aria-current': on ? 'page' : null }, t);
-  return [h('nav', { class: 'fo-sub', 'aria-label': 'Cap Plan pages' }, GROUPS.map((g) => link(g[0], label(g), g === here))), h('div', { class: 'fo-sub-menu' }, select('fo-plan-page', 'Cap Plan page', GROUPS.map((g) => [g[0], label(g)]), here[0], (k) => { location.hash = planHref(k); })),
+  return [h('nav', { class: 'fo-sub', 'aria-label': 'Cap Plan pages' }, GROUPS.map((g) => link(g[0], label(g), g === here))), h('div', { class: 'fo-sub-menu' }, select('fo-plan-page', 'Cap Plan page', GROUPS.flatMap((g) => g[2].map((k) => [k, label([k, k === 'plan' ? g[1] : name[k]])])), page, (k) => { location.hash = planHref(k); })),
     here[2].length > 1 ? h('nav', { class: 'fo-sub2', 'aria-label': `${here[1]} pages` }, here[2].map((k) => link(k, name[k], k === page))) : null];
 };
 /** The most the room could be, which is the room itself when it is known. */

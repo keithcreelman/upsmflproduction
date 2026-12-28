@@ -26,3 +26,11 @@ export function depthFrom(body, team) {
   if (body?.ok !== true || text(body.team) !== team || !Array.isArray(body.groups)) return null; const at = Date.parse(body.fetched_at);
   return { team, at: Number.isFinite(at) ? at : null, rows: body.groups.flatMap((g) => arr(g.rows).map((r) => ({ slot: text(r.slot), side: text(g.label), players: arr(r.players).filter((p) => text(p?.name)).map((p) => ({ id: text(p.mfl) || null, name: text(p.name), injury: text(p.injury) || null })) }))).filter((r) => r.slot && r.players.length) };
 }
+const SPECIAL=/^(KR|PR|H|LS|KO)$/;   // jobs on special teams: they never stand in for his place at his own position
+/** Each player's best place on his NFL team's depth chart: Map id -> {slot, place}. A return job shows only for a player listed nowhere else. null when there is no answer; a player it doesn't list is simply absent. */
+export function depthPlaces(answer,ids){
+ if(answer?.ok!==true||!answer.teams)return null;
+ const mine=new Set(ids),out=new Map();
+ for(const groups of Object.values(answer.teams))for(const g of arr(groups))for(const row of arr(g?.rows))arr(row?.players).forEach((p,i)=>{const had=p&&out.get(p.mfl),side=x=>SPECIAL.test(x.slot);if(p&&mine.has(p.mfl)&&(!had||(side(had)&&!side(row))||(side(had)===side(row)&&i+1<had.place)))out.set(p.mfl,{slot:row.slot,place:i+1});});
+ return out;
+}

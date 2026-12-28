@@ -14,7 +14,7 @@ export function statLine(p){
   spread:got.length>1?Math.sqrt(got.reduce((a,v)=>a+(v-avg)**2,0)/got.length):null,recent:ok?mean(last):null,before:ok?mean(before):null,change:ok?mean(last)-mean(before):null};
 }
 const VALUE={pointsRank:r=>r.p.pointsRank?.rank??null,ppgRank:r=>r.p.ppgRank?.rank??null,name:r=>r.p.name,team:r=>r.p.franchiseId?franchiseById(r.p.franchiseId).name:null,position:r=>r.p.pos,games:r=>r.games||null,points:r=>r.p.points,ppg:r=>r.p.ppg};
-const valueOf=key=>VALUE[key]??(key.startsWith('u:')?r=>r.use?.[key]??null:key.startsWith('s:')?r=>r.stat?.(key)??null:/^w\d+$/.test(key)?r=>r.p.finishes.find(f=>f.week===Number(key.slice(1)))?.points??null:r=>r[key]);
+const valueOf=key=>VALUE[key]??(key.startsWith('u:')?r=>r.use?.[key]??null:key.startsWith('s:')?r=>r.stat?.(key)??null:/^w\d+$/.test(key)?r=>r.p.finishes.find(f=>f.week===Number(key.slice(1)))?.points??null:r=>r[key]??null);
 /** Unknown values go last either way. then: a second column for equal values; after that the name, then the player number. */
 export function sortLines(lines,{key,dir,then=null}){
  const by=[{key,dir},then].filter(Boolean).map(s=>({v:valueOf(s.key),sign:s.dir==='desc'?-1:1}));

@@ -8,7 +8,7 @@ import {moneyExact} from '../../format/index.js';
 import {money,field,block,facts} from './parts.js';
 import {askLeague} from '../kit/act.js';
 import {leagueAnswer} from '../../data/league_answers.js';
-import {salaryBox,Checks,loadedCheck,RoomTable,Buttons,planOf,typeWords} from './deals.js';
+import {salaryBox,Checks,loadedCheck,RoomTable,Buttons,planOf,typeWords,kept} from './deals.js';
 export function RestructureView(team,{selected,onSelect}){
  const {season}=team.off,list=team.rows.filter(r=>r.actions.some(a=>a.key==='restructure')).sort((a,b)=>b.nextYears[0]-a.nextYears[0]);
  if(!list.length)return [block('Restructure',h('p',{class:'muted'},'Nobody on this roster can be restructured for '+season+'. A player needs at least two years left then, and rookie and taxi contracts don’t count.'))];
@@ -29,8 +29,8 @@ export function RestructureView(team,{selected,onSelect}){
    ...Buttons(team,{label:'Review restructure',id:'restructure',args:{playerId:row.id,season,to:to.slice()},move,ready:r.ok&&cut[0]!==false&&used?.left!==0,estimate:r.ok&&{title:'Restructure '+row.name,confirm:'Restructure him',lines:[...to.map((v,i)=>(season+i)+': '+moneyExact(v)+(v===from[i]?'':', was '+moneyExact(from[i]))),'Total '+moneyExact(total)+', guaranteed '+moneyExact(r.guaranteed),'Contract: '+typeWords(r.status),cut[1]]}})].filter(Boolean));
  };
  const draw=()=>{
-  to=row.nextYears.slice();
-  boxes.replaceChildren(...to.map((v,i)=>i<to.length-1?salaryBox('fo-year-'+i,(season+i)+' salary',v,x=>{to[i]=x;setLast();show();},'fo-restructure-checks'):h('div',{class:'fo-field'},(season+i)+' salary',h('output',{class:'num fo-last'},moneyExact(v)),h('small',{class:'muted'},'What is left of the total'))));
+  const mine=kept(['restructure',team.franchiseId,season,row.id].join(),row.nextYears);to=(mine.get()??row.nextYears).slice();
+  boxes.replaceChildren(...to.map((v,i)=>i<to.length-1?salaryBox('fo-year-'+i,(season+i)+' salary',v,x=>{to[i]=x;setLast();mine.set(to.every((y,j)=>y===row.nextYears[j])?null:to.slice());show();},'fo-restructure-checks'):h('div',{class:'fo-field'},(season+i)+' salary',h('output',{class:'num fo-last'},moneyExact(v)),h('small',{class:'muted'},'What is left of the total'))));
   show();
  };
  draw();if(season===team.season)askLeague(team.franchiseId,'restructures',{},show);

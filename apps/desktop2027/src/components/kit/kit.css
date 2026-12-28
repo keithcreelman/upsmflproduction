@@ -59,7 +59,7 @@ table.dt tbody tr.mine td.id, table.dt tbody tr.mine td.id0 { background: var(--
 .sx-fig { display:grid; align-content:start; min-width:0; color:inherit; text-decoration:none; }
 .sx-fig :is(small,.sx-k) { font-size:var(--ups-size-caption); line-height:var(--ups-lh-label); color:var(--ups-color-text-header-secondary); }
 .sx-fig b { font-family:var(--ups-font-display); font-size:var(--ups-display-page-title); font-weight:var(--ups-weight-bold); line-height:var(--ups-lh-heading); white-space:nowrap; }
-.sx-band .is-soon { color:var(--ups-color-status-header-deadline-fg); } .sx-band .is-bad { color:var(--ups-color-status-open-fg); } .sx-band .is-good { color:var(--ups-color-data-state-on-band-actual); }
+.sx-band .is-bad { color:var(--ups-color-status-open-fg); } .sx-band .is-good { color:var(--ups-color-data-state-on-band-actual); }
 a.sx-fig:hover b { text-decoration:underline; text-underline-offset:var(--ups-space-2); }
 .sx-right { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:var(--ups-space-3) var(--ups-space-6); margin-left:auto; text-align:right; }
 .ondark .ubtn:not(.pri) { color:var(--ups-color-text-header-primary); background:transparent; border-color:var(--ups-color-border-header-control); }

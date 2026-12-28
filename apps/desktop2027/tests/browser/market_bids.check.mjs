@@ -2,7 +2,7 @@
 // out here from the made-up rosters and the league's rules (docs/league_context_v1.md §A4, §A5), not from the page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadTools } from './harness.mjs';
+import { everyFreeAgent, loadTools } from './harness.mjs';
 import { connectedMarket } from './connected_market.mjs';
 import { ME, NOW } from './sim_league.mjs';
 
@@ -43,9 +43,9 @@ test('what the bids can do: the least and most cap room, the same drop counted o
 test('the bidding window and each player’s button come from the league: next run, locked with the reason, not verified, first-come', { skip: !tools }, () => each(async (browser, at) => {
   const a = await setup(browser, at, ([x]) => [[1, [x, 4000]]]), { panel, page, L, free, clean } = a; L.window = 'bbid'; L.held = { [free[1][0]]: { code: 'waivers_later', badge: 'Sun', headline: 'Waivers — eligible for Sunday’s run' }, [free[2][0]]: { code: 'unknown', badge: 'Can’t confirm', headline: 'Availability could not be confirmed' } };
   await page.clock.setSystemTime(NOW + 61000);   // Home's Market box already read who can be added, and that answer is used for a minute; what the league changed since shows once the minute is over
-  await a.mine(); await panel.locator('.bid-group').first().waitFor(); await a.to('market/free-agents'); await panel.getByRole('button', { name: 'Every free agent' }).click(); await panel.getByRole('button', { name: `Locked: ${free[1][1]}` }).first().waitFor(); assert.match(await panel.innerText(), /eligible for Sunday’s run/); assert.equal(await panel.getByRole('button', { name: `Not verified: ${free[2][1]}` }).first().isDisabled(), true); assert.equal(await panel.getByRole('button', { name: `Bid on ${free[0][1]}` }).first().isEnabled(), true);
+  await a.mine(); await panel.locator('.bid-group').first().waitFor(); await a.to('market/free-agents'); await everyFreeAgent(page); await panel.getByRole('button', { name: `Locked: ${free[1][1]}` }).first().waitFor(); assert.match(await panel.innerText(), /eligible for Sunday’s run/); assert.equal(await panel.getByRole('button', { name: `Not verified: ${free[2][1]}` }).first().isDisabled(), true); assert.equal(await panel.getByRole('button', { name: `Bid on ${free[0][1]}` }).first().isEnabled(), true);
   const words = await page.locator('.market-summary').innerText(); assert.match(words, /Blind bids open/); assert.match(words, /Next run \w{3} \w{3} \d+, .*ET\./); assert.match(words, /1 bid in 1 group/); await clean(); await a.done();
-  const b = await setup(browser, at, () => []); b.L.window = 'fcfs'; await b.to('market/free-agents'); await b.panel.getByRole('button', { name: 'Every free agent' }).click(); await b.panel.getByRole('button', { name: `Add ${free[0][1]}` }).first().waitFor(); assert.match(await b.page.locator('.market-summary').innerText(), /First-come adds open/); await b.done();
+  const b = await setup(browser, at, () => []); b.L.window = 'fcfs'; await b.to('market/free-agents'); await everyFreeAgent(b.page); await b.panel.getByRole('button', { name: `Add ${free[0][1]}` }).first().waitFor(); assert.match(await b.page.locator('.market-summary').innerText(), /First-come adds open/); await b.done();
 }));
 test('a group begun here: kept in this browser through a reload, a total over the cap warns but can be reviewed, and nothing is sent', { skip: !tools }, () => each(async (browser, at) => {
   const a = await setup(browser, at, ([x]) => [[1, [x, 4000]]]), { panel, page, box, L, free, room, press, clean } = a, [[x, X], [y, Y]] = free; L.window = 'bbid'; await a.mine(); await panel.getByRole('heading', { name: 'Group 1 Submitted' }).waitFor(); assert.doesNotMatch(await panel.innerText(), /Example plan/);
