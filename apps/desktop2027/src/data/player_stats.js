@@ -144,7 +144,9 @@ export function logRows(player, box, games) {
   const teamIn = (week) => { const b = weeks.get(week); if (b) return b.team ? nflTeam(b.team) : null; const before = teams.filter(([w]) => w < week).at(-1)?.[1] ?? null, after = teams.find(([w]) => w > week)?.[1] ?? player.team; return before && before !== after ? null : after; };
   return player.finishes.map((f, i) => {
     const b = weeks.get(f.week) ?? null, team = teamIn(f.week), game = team && games ? games.byTeam[team]?.find((g) => g.week === f.week) ?? null : null, line = player.lineups[i];
-    return Object.freeze({ week: f.week, points: f.points, place: f.place, of: f.of, bye: f.bye, game, result: game ? resultOf(game) : null, franchiseId: line?.franchiseId ?? null, started: line ? line.started : null, nflTeam: team, box: b,
+    // a bye is the one his team of that week had, not today's team's; between two teams nobody here knows
+    const bye = f.points === null && !game && (games ? Boolean(team && games.byTeam[team]) : f.bye);
+    return Object.freeze({ week: f.week, points: f.points, place: f.place, of: f.of, bye, game, result: game ? resultOf(game) : null, franchiseId: line?.franchiseId ?? null, started: line ? line.started : null, nflTeam: team, box: b,
       line: b && columns.length ? columns.map(([, key]) => (typeof key === 'function' ? key(b) : n(b, key))) : null });
   });
 }

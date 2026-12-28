@@ -1,8 +1,10 @@
 // How a player has scored: how much, lately, how steadily, and doing what. The columns of the roster's Performance view. Everything here is already on record: UPS
-// scores by week, and NFL box scores saved with this version. There is no forecast, no expected points and no rating made up for the page.
+// scores by week, and NFL box scores and play-by-play saved with this version. There is no forecast, no expected fantasy points and no rating made up for the page.
 import { h } from '../../lib/dom.js';
 import { recentForm } from '../../data/player_stats.js';
 import { boxTotals, statisticsBook } from '../../data/statistics_model.js';
+import { FIGURES, LEAST, SHOWS, efficiencySums, figureOf, middleOf } from '../../data/efficiency.js';
+import { startersAWeek, starterWeeks } from '../../data/starter_level.js';
 import { weeksText } from '../standings/as_of.js';
 import { none } from './parts.js';
 import { small } from './desk.js';
@@ -32,6 +34,27 @@ export function usualRange(p, through) {
 let kept = null;
 /** NFL box scores for the regular season, once for each copy of the league. null when this copy has none. */
 function boxes(index) { const book = statisticsBook(); if (kept?.index !== index) kept = { index, box: book && book.season === index.season ? boxTotals(book, book.season, 1, index.regularThrough, (id) => index.byId.get(id)?.pos) : null }; return kept.box; }
+let sums = null;
+/** Play-by-play sums for the same weeks. null when this copy has none. */
+function plays(index) { const book = statisticsBook(); if (sums?.index !== index) sums = { index, by: book && book.season === index.season ? efficiencySums(book, index.season, 1, index.regularThrough, (id) => index.byId.get(id)?.pos) : null }; return sums.by; }
+const signed = (v, d) => { const t = Math.abs(v).toFixed(d); return Number(t) === 0 ? t : `${v > 0 ? '+' : '−'}${t}`; }, asText = (f, v) => `${f.signed ? signed(v, f.digits) : v.toFixed(f.digits ?? 0)}${f.mark ?? ''}`;
+/** The middle player at a position, in words, for each rate that has one: [[key, position, text, players]]. */
+export function middles(index, positions = Object.keys(SHOWS)) {
+  const box = boxes(index), by = plays(index); if (!box || !by) return [];
+  return positions.flatMap((pos) => SHOWS[pos].filter((k) => FIGURES[k].unit).map((k) => { const m = middleOf(k, pos, by, box.byId, (id) => index.byId.get(id)?.pos); return m ? [k, pos, asText(FIGURES[k], m.value), m.players] : null; }).filter(Boolean));
+}
+/** Efficiency and opportunity, each for the positions it means something at. A rate says how many plays it comes from, and says so when they are too few. */
+function efficiencyColumns(d, pos) {
+  const { index } = d, box = boxes(index), by = plays(index), here = box && by, get = (k, r) => (here && r.pos in SHOWS ? figureOf(k, r.pos, by.get(r.id), box.byId.get(r.id)?.totals) : null), top = pos in SHOWS && here ? new Map(middles(index, [pos]).map(([k, , text]) => [k, text])) : new Map();
+  const missing = (r, k) => (!here ? small('Not in this copy') : none(FIGURES[k].pos.includes(r.pos) ? 'No plays on record' : 'Not for his position')), few = (f, got) => h('span', { class: 'mx-proj' }, small('Too few'), small(`${got.count} ${f.unit}`));
+  const cell = (k, r) => { const f = FIGURES[k], got = get(k, r); if (!got) return missing(r, k); if (!got.enough) return few(f, got); const games = box.byId.get(r.id).games; return h('span', { class: 'mx-proj' }, h('b', null, asText(f, got.value)), f.unit ? small(`${got.count} ${f.unit}`) : f.part ? null : small(`${one(got.value / games)} a game`)); };
+  return {
+    ...Object.fromEntries(Object.entries(FIGURES).map(([k, f]) => [k, { label: f.label, phoneLabel: f.short, menuLabel: `${f.pos.join(' and ')}: ${f.label.toLowerCase().replace('epa', 'EPA').replace('cpoe', 'CPOE')}`, num: true, ...(top.has(k) ? { sub: `NFL middle ${top.get(k)}` } : {}), sortValue: (r) => get(k, r)?.value ?? null, render: (r) => cell(k, r) }])),
+    // several positions in one table: his own position's rate and chances, each named. It has no order, because one position's rate can't be set against another's
+    ef: { label: 'Efficiency and chances', sub: 'by his position', sortable: false, render: (r) => { const list = SHOWS[r.pos]; if (!list) return none('Not kept for his position'); if (!here) return small('Not in this copy'); const parts = [list[0], ...list.filter((k) => !FIGURES[k].unit && k !== 'ctgt')].map((k) => [FIGURES[k], get(k, r)]).filter(([, g]) => g); if (!parts.length) return none('No plays on record');
+      return h('span', { class: 'mx-does' }, parts.map(([f, g]) => h('span', null, g.enough ? h('b', null, asText(f, g.value)) : small('Too few plays:'), small(g.enough ? ` ${f.short === 'EPA' ? f.label : f.label.toLowerCase()}${f.unit ? ` (${g.count})` : ''}` : ` ${g.count} of ${LEAST[r.pos]} ${f.unit}`)))); } },
+  };
+}
 /** pos: the position the table is narrowed to, or 'all': then each of his statistics has a column of its own. */
 export function formColumns(d, pos) {
   const { index } = d, box = boxes(index), trends = new Map(), trend = (r) => { if (!trends.has(r.id)) trends.set(r.id, r.player ? recentForm(r.player) : null); return trends.get(r.id); }, range = (r) => (r.player ? usualRange(r.player, index.regularThrough) : null), of = (r) => box?.byId.get(r.id) ?? null;
@@ -40,12 +63,16 @@ export function formColumns(d, pos) {
   return {
     gms: { label: 'Games', num: true, sortValue: (r) => r.player?.games ?? null, render: (r) => (r.player?.games ? String(r.player.games) : none('No games')) },
     apr: { label: 'PPG rank', num: true, sortValue: (r) => r.player?.ppgRank?.rank ?? null, render: (r) => (r.player?.ppgRank ? r.pos + r.player.ppgRank.rank : none('Too few games to rank')) },
-    tr: { label: 'Trend', sub: 'last 4 against before', num: true, sortValue: (r) => { const t = trend(r); return t ? t.lately - t.before : null; }, render: (r) => { const t = trend(r); if (!t) return none('Fewer than eight games'); const by = t.lately - t.before, word = t.turn > 0 ? 'up' : t.turn < 0 ? 'down' : 'not clear';
+    tr: { label: 'Trend', sub: 'last 4 vs. earlier games', num: true, sortValue: (r) => { const t = trend(r); return t ? t.lately - t.before : null; }, render: (r) => { const t = trend(r); if (!t) return none('Fewer than eight games'); const by = t.lately - t.before, word = t.turn > 0 ? 'up' : t.turn < 0 ? 'down' : 'not clear';
       return h('span', { class: `mx-trend${t.turn ? '' : ' is-flat'}`, title: `${one(t.lately)} a game over his last four, ${one(t.before)} in the ${t.games - 4} before.${t.turn ? ' Fewer than one group of four games in ten is that far out.' : ' His other games vary by this much too, so it isn’t clear.'}` }, h('span', { 'aria-hidden': 'true' }, t.turn > 0 ? '▲ ' : t.turn < 0 ? '▼ ' : ''), h('b', null, `${by > 0 ? '+' : ''}${one(by)}`), small(` ${word}`)); } },
     con: { label: 'Usual range', sub: 'middle half of games', num: true, sortValue: (r) => { const x = range(r); return x?.spread == null ? null : -x.spread; }, render: (r) => { const x = range(r); return x ? h('span', { title: `Half of his ${x.games} games were in this range. His middle game was ${one(x.middle)}.` }, `${Math.round(x.from)}–${Math.round(x.to)}`) : none('Fewer than six games'); } },
+    stw: { label: 'Starter weeks', sub: startersAWeek(index)?.[pos] ? `top ${startersAWeek(index)[pos]} at ${pos}` : 'as many as UPS starts', num: true, sortValue: (r) => { const t = starterWeeks(r.player, index); return t ? t.top / t.games : null; }, render: (r) => { const t = starterWeeks(r.player, index); return t ? h('span', { title: `Weeks in the top ${t.line} at ${r.pos}, about how many UPS teams start.` }, `${t.top} of ${t.games}`) : none('No games'); } },
+    ...efficiencyColumns(d, pos),
     ...(list ? Object.fromEntries(list.map((s, i) => [`st${i}`, { label: s[0], num: true, sortValue: (r) => { const b = of(r); return b ? s[1](b) : null; }, render: (r) => cell(r, s) ?? missing() }])) : {}),
     key: { label: 'Main statistics', sub: `NFL, ${weeks}`, render: (r) => { const some = (DOES[r.pos] ?? []).slice(0, 3).map((s) => [cell(r, s), s[0]]).filter(([v]) => v !== null); return some.length ? h('span', { class: 'mx-does' }, some.map(([v, word]) => h('span', null, h('b', null, v), small(` ${word}`)))) : missing(); } },
   };
 }
-/** The columns the position's own statistics take, in place of the one that sums them up. */
-export const doesKeys = (pos) => (Object.hasOwn(DOES, pos) ? DOES[pos].map((_, i) => `st${i}`) : ['key']);
+/** The columns the position's own statistics take, in place of the one that sums them up. how: 'game', what he does a game, or 'plays', how well and how often. */
+export const doesKeys = (pos, how = 'game') => (how === 'plays' && (SHOWS[pos] || pos === 'all') ? SHOWS[pos] ?? ['ef'] : Object.hasOwn(DOES, pos) ? DOES[pos].map((_, i) => `st${i}`) : ['key']);
+/** Positions whose plays are counted: nobody on defense, and no kickers. */
+export const hasPlays = (pos) => pos === 'all' || Object.hasOwn(SHOWS, pos);

@@ -5,6 +5,7 @@ import { leagueNow } from '../../live/league_clock.js';
 import { opponentText } from '../../data/player_stats.js';
 import { openWeek, playoffsFrom, schedule, nextGame, playedIn, formBefore, records, boxFacts, FOE_FACTS } from '../../data/matchups.js';
 import { indexForWeeks } from '../../data/player_index.js';
+import { pregameOf } from '../../data/pregame.js';
 import { gamesFor, dataOf } from '../player/facts.js';
 import { ordinal } from '../game_day/bits.js';
 import { weeksText } from '../standings/as_of.js';
@@ -29,6 +30,7 @@ export function weekFacts(d, onNews, chosen = null) {
   // the week being played has games that are over, so its ranks come from the weeks before it when those are here
   const known = week !== null && (past || week === open) ? reads.before(week) : null, early = open === null ? null : week === open ? known : reads.before(open), ranks = known ?? (past ? null : allowed);
   let record, box, before; const live = open !== null && d.snapshot?.liveWeek?.week === open ? new Map((d.snapshot.liveWeek.teams ?? []).flatMap((t) => [...(t.players ?? []), ...(t.bench ?? [])]).map((p) => [String(p.playerId), p])) : null;
+  const kept_ = new Map(), keptFor = (w) => { if (!kept_.has(w)) kept_.set(w, pregameOf(d.snapshot, w)); return kept_.get(w); };   // projections kept with proof they were read before kickoff
   const linesOf = (r) => { if (!boxes.has(r.id)) boxes.set(r.id, reads.boxOf(r.player)); return boxes.get(r.id); };
   const facts = {
     index, week, open, past, reads, games, allowed: ranks, latest: allowed, now, season: index.season, first: playoffsFrom(index.season),
@@ -39,7 +41,15 @@ export function weekFacts(d, onNews, chosen = null) {
     /** His next game still to play, this week's or a later one. */
     next: (r) => nextGame(facts.of(r)),
     /** MFL's projection for him in one week: a number, or null for none. */
-    projected: (r, w = week) => { if (!r.player || w === null) return null; if (w === open && index.projections) return r.player.projected ?? null; const got = dataOf(reads.projections(w)); return got?.week === w ? got.players[r.id] ?? null : null; },
+    projected: (r, w = week) => { if (!r.player || w === null) return null; const held = keptFor(w)?.get(r.id); if (held !== undefined) return held; if (w === open && index.projections) return r.player.projected ?? null; const got = dataOf(reads.projections(w)); return got?.week === w ? got.players[r.id] ?? null : null; },
+    /**
+     * What is known about when that projection was read: 'ahead', his game hasn't begun; 'pregame', it was read before his kickoff; 'late', it was read after it; 'unknown', one of the two times isn't here;
+     * 'archived', the week is over and MFL doesn't say when the figure last changed. Only the first two are what was expected before the game.
+     */
+    readWhen(r, w = week) {
+      const line = facts.of(r).find((x) => x.week === w), kept = keptFor(w); if (kept?.has(r.id)) return 'pregame'; if (open === null || w < open) return 'archived'; if (!line?.game || line.phase === 'ahead' || line.state === 'later') return 'ahead';
+      const at_ = w === open && index.projections ? index.projections.readAt : reads.projections(w)?.readAt ?? null; return !at_ || !line.game.kickoff ? 'unknown' : at_ < line.game.kickoff * 1000 ? 'pregame' : 'late';
+    },
     projectionsAt: (w) => (w === open && index.projections ? index.projections.readAt : reads.projections(w)?.readAt ?? null), projectionsHere: (w) => Boolean((w === open && index.projections) || dataOf(reads.projections(w))),
     /** What he has scored in the week being played: { points, phase, played, finish }. finish: MFL's projection run down with the clock, only while his game is being played. */
     result(r, w = week) {
@@ -80,20 +90,21 @@ function Result(f, r, w) {
   return h('span', { class: 'mx-proj' }, h('b', null, one(got.points)), got.points === 0 ? small(zeroWords(r, got)) : got.phase === 'playing' ? small('so far') : null);
 }
 const Projection = (f, r, w) => { const p = f.projected(r, w); return p == null ? none('No projection') : one(p); };
+/** Which fifth of the league a team is in: 5 gives up the most, 1 the least. */
+const fifth = (a) => Math.max(1, Math.ceil(((a.of - a.rank + 1) / a.of) * 5)), givesTitle = (a, pos) => `Gives up ${one(a.perGame)} UPS points a game to ${WORDS[pos]}: ${ordinal(a.rank)} most of ${a.of}.`, Bars = (a) => h('span', { class: 'mx-bars', 'aria-hidden': 'true' }, Array.from({ length: 5 }, (_, i) => h('i', { class: i < fifth(a) ? 'is-on' : null })));
 /** How much the other team gives up, as five marks and its place: all five is the most generous fifth of the league. The marks repeat the words. */
 function Rank(a, pos) {
-  const full = Math.max(1, Math.ceil(((a.of - a.rank + 1) / a.of) * 5));
-  return h('span', { class: 'mx-rank', title: `Gives up ${one(a.perGame)} UPS points a game to ${WORDS[pos]}: ${ordinal(a.rank)} most of ${a.of}.` }, h('span', { class: 'mx-bars', 'aria-hidden': 'true' }, Array.from({ length: 5 }, (_, i) => h('i', { class: i < full ? 'is-on' : null }))), h('span', null, h('b', null, givesUp(a)), small(`${one(a.perGame)} a game`)));
+  return h('span', { class: 'mx-rank', title: givesTitle(a, pos) }, Bars(a), h('span', null, h('b', null, givesUp(a)), small(`${one(a.perGame)} a game`)));
 }
 /** One earlier score a week, newest last: a bye and a missed week each say so. */
 function LastScores(f, r) {
-  const got = (f.past ? r.player?.finishes?.filter((x) => x.week < f.week) : r.player?.finishes)?.slice(-4) ?? []; if (!got.length) return none('No games');
+  const got = (f.past ? r.player?.finishes?.filter((x) => x.week < f.week) : r.player?.finishes)?.slice(-4).map((x) => ({ ...x, bye: f.of(r).find((w) => w.week === x.week)?.bye ?? x.bye })) ?? []; if (!got.length) return none('No games');
   const words = (x) => (x.bye ? 'bye' : x.points === null ? 'no score' : one(x.points));
   return h('span', { class: 'mx-last', role: 'img', 'aria-label': got.map((x) => `Week ${x.week}: ${words(x)}`).join(', ') }, got.map((x) => h('span', { class: x.points === null ? 'is-none' : null, 'aria-hidden': 'true' }, h('small', null, String(x.week)), x.bye ? 'Bye' : x.points === null ? '–' : one(x.points))));
 }
 /** One game in a run of weeks: over, this week's or still to come. Each says which in words for a screen reader and by its shape for everyone else. */
 function Pill(w, scored = null) {
-  const text = w.bye || !w.game ? 'Bye' : opponentText(w.game), a = w.allows, below = w.state === 'done' ? (w.points === null ? (w.bye ? '' : 'no score') : `${one(w.points)} pts`) : w.phase === 'over' || w.phase === 'playing' ? (scored === null ? (w.phase === 'over' ? 'final' : 'under way') : scored === 0 ? (w.phase === 'playing' ? 'no points yet' : 'no points') : `${one(scored)} pts${w.phase === 'playing' ? ' so far' : ''}`) : a ? givesUp(a) : w.game ? 'rank not here' : '';
+  const text = w.game ? opponentText(w.game) : w.bye ? 'Bye' : 'Not known', a = w.allows, below = w.state === 'done' ? (w.points === null ? (w.bye ? '' : 'no score') : `${one(w.points)} pts`) : w.phase === 'over' || w.phase === 'playing' ? (scored === null ? (w.phase === 'over' ? 'final' : 'under way') : scored === 0 ? (w.phase === 'playing' ? 'no points yet' : 'no points') : `${one(scored)} pts${w.phase === 'playing' ? ' so far' : ''}`) : a ? givesUp(a) : w.game ? 'rank not here' : '';
   return h('span', { class: `mx-pill is-${w.state}` }, h('small', null, `Wk ${w.week}`, h('span', { class: 'sr-only' }, w.state === 'done' ? ', finished: ' : w.state === 'now' ? ', this week: ' : ', to come: ')), ' ', h('b', null, text), ' ', h('small', null, below));
 }
 const run = (f, r, test) => { const list = f.of(r).filter(test); return list.length ? h('span', { class: 'mx-run' }, list.map((w) => Pill(w, w.state === 'now' ? f.result(r, w.week).points : null))) : none('No games left'); };
@@ -119,21 +130,46 @@ export function nextColumns(f) {
 /** The columns Matchups & Projections adds, all for the week being looked at. openRow(row): draws a player's whole schedule under his row, or puts it away. rows: the players shown. */
 export function matchColumns(f, { isOpen, openRow, rows = [] }) {
   const allows = (r) => f.now_(r)?.allows ?? null, wk = f.week ? `Week ${f.week}` : 'This week', begun = f.past || rows.some((r) => ['over', 'playing'].includes(f.result(r).phase)), playing = !f.past && rows.some((r) => f.result(r).phase === 'playing'), so = f.past ? `before ${wk}` : null;
+  const season = f.past ? so : `Wk 1–${f.index.regularThrough}`, latest = f.past ? so : `to Wk ${f.index.through}`, late = (r) => (begun && !f.past && f.projected(r) != null && ['late', 'unknown'].includes(f.readWhen(r)) ? small(f.readWhen(r) === 'late' ? 'read after kickoff' : 'timing unknown') : null);
   const later = f.week !== null && f.first !== null && f.week + 1 < f.first, form = (k) => (r) => f.form(r)?.[k] ?? null, num = (v) => (v == null ? none('None') : v.toFixed(1));   // before the last regular week there are games to look ahead to that aren't playoff games
   return {
     gm: { label: 'Game', sortValue: (r) => { const w = f.now_(r); return w?.game?.kickoff ?? (w?.game ? 1e12 : null); }, render: (r) => h('button', { type: 'button', class: 'fo-cell mx-open', 'data-fk': `mx-${r.id}`, 'aria-expanded': String(isOpen(r)), on: { click: () => openRow(r) } }, Opponent(f, r), h('span', { class: 'sr-only' }, ` ${r.name}: his schedule and this opponent`), h('span', { class: 'mx-caret', 'aria-hidden': 'true' }, isOpen(r) ? '▴' : '▾')) },
     ...(begun ? { act: { label: 'Actual', sub: 'UPS points', num: true, sortValue: (r) => f.result(r).points, render: (r) => Result(f, r, f.week) } } : {}),
-    pj: { label: begun ? 'Pregame projection' : 'Projection', phoneLabel: begun ? 'Pregame proj.' : 'Proj.', sub: 'MFL', num: true, sortValue: (r) => f.projected(r), render: (r) => (f.now_(r)?.bye ? small('Bye') : Projection(f, r, f.week)) },
+    pj: { label: f.past ? 'Archived projection' : 'Projection', phoneLabel: f.past ? 'Archived proj.' : 'Proj.', sub: f.past ? 'MFL, timing unknown' : 'MFL', num: true, sortValue: (r) => f.projected(r), render: (r) => (f.now_(r)?.bye ? small('Bye') : late(r) ? h('span', { class: 'mx-proj' }, h('span', null, Projection(f, r, f.week)), late(r)) : f.past && f.readWhen(r) === 'pregame' ? h('span', { class: 'mx-proj' }, h('span', null, Projection(f, r, f.week)), small('read before kickoff')) : Projection(f, r, f.week)) },
     ...(playing ? { lv: { label: 'Live projection', phoneLabel: 'Live proj.', sub: 'so far + time left', num: true, sortValue: (r) => f.result(r).finish, render: (r) => { const g = f.result(r); return g.finish == null || (g.finish === 0 && listedOut(r)) ? none(g.finish === 0 ? `Listed ${listedOut(r)}` : g.phase === 'over' ? 'His game is over' : 'Not playing now') : h('i', null, one(g.finish)); } } } : {}),
     mu: { label: 'Matchup rank', sub: so, sortValue: (r) => allows(r)?.rank ?? null, render: (r) => { const a = allows(r); return a ? Rank(a, r.pos) : f.now_(r)?.bye ? none('Bye') : none(f.past ? 'No earlier games to rank from' : 'Not known'); } },
     ga: { label: 'Gives up', sub: 'a game to his position', num: true, sortValue: (r) => allows(r)?.perGame ?? null, render: (r) => (allows(r) ? one(allows(r).perGame) : none('Not known')) },
     foe: { label: 'How good the opponent is', sub: so, sortValue: (r) => { const x = f.record(foeOf(f, r)); return x?.games ? (x.wins + x.ties / 2) / x.games : null; }, render: (r) => Foe(f, r) },
-    ppg: { label: 'PPG', sub: so, num: true, sortValue: form('ppg'), render: (r) => num(form('ppg')(r)) }, l4: { label: 'Last 4', sub: so, num: true, sortValue: form('lastFour'), render: (r) => num(form('lastFour')(r)) },
-    pr: { label: 'Rank', sub: so, num: true, sortValue: (r) => form('rank')(r)?.rank ?? null, render: (r) => { const p = form('rank')(r); return p ? r.pos + p.rank : none('Not ranked'); } },
+    ppg: { label: 'PPG', sub: season, num: true, sortValue: form('ppg'), render: (r) => num(form('ppg')(r)) }, l4: { label: 'Last 4', sub: latest, num: true, sortValue: form('lastFour'), render: (r) => num(form('lastFour')(r)) },
+    pr: { label: 'Rank', sub: season, num: true, sortValue: (r) => form('rank')(r)?.rank ?? null, render: (r) => { const p = form('rank')(r); return p ? r.pos + p.rank : none('Not ranked'); } },
     l4s: { label: f.past ? 'The four weeks before' : 'Last four weeks', render: (r) => LastScores(f, r) },
     ...(later ? { ah: { label: `Next three, after ${wk}`, render: (r) => run(f, r, (w) => w.week > f.week && w.week <= f.week + 3) } } : {}),
     po: { label: f.first ? `UPS playoffs, ${weeksText(f.first, 17)}` : 'UPS playoffs', render: (r) => (f.first ? run(f, r, (w) => w.playoffs) : none('Weeks not on record')) },
   };
+}
+// ---------- several weeks side by side ----------
+/** The weeks shown together: up to six from the one being looked at, and never past the last UPS week. */
+export const runWeeks = (f) => (f.week === null ? [] : Array.from({ length: 6 }, (_, i) => f.week + i).filter((w) => w <= 17));
+/** One week for one player. Each has what the opponent had given up when the first of these weeks began, so the whole row is measured the same way. */
+const inRun = (f, r, w) => { const line = f.of(r).find((x) => x.week === w); return !line ? null : { ...line, allows: line.game ? (f.past ? f.allowed?.teams[line.game.opponent]?.[r.pos] : line.allows ?? f.allowed?.teams[line.game.opponent]?.[r.pos]) ?? null : null }; };
+/** A plain average of what the opponents shown give up a game to his position, and how many games it covers. No weighting, and not a rating. */
+export function runAverage(f, r) { const got = runWeeks(f).map((w) => inRun(f, r, w)?.allows).filter(Boolean); return got.length ? { value: got.reduce((a, x) => a + x.perGame, 0) / got.length, games: got.length } : null; }
+function RunCell(f, r, w) {
+  if (!r.player?.team) return none('No NFL team'); if (!f.games) return small('Not available'); const x = inRun(f, r, w); if (!x) return none('No game on record'); if (!x.game) return h('b', { class: 'mx-bye', title: x.bye ? null : 'He changed NFL teams around this week, so his opponent isn’t known.' }, x.bye ? 'Bye' : 'Changed teams'); const a = x.allows;
+  return h('span', { class: `mx-wk${a ? ` is-f${fifth(a)}` : ''}`, title: a ? givesTitle(a, r.pos) : null }, h('b', null, opponentText(x.game)), a ? [Bars(a), small(givesUp(a))] : small('rank not here'));
+}
+/** The columns of Upcoming Schedule. UPS playoff weeks stand under a heading of their own. */
+export function runColumns(f) {
+  const cols = Object.fromEntries(runWeeks(f).map((w, i) => { const cup = f.first !== null && w >= f.first; return [`w${i}`, { label: `Week ${w}`, phoneLabel: `Wk ${w}${cup ? ', playoffs' : ''}`, menuLabel: `Week ${w}`, group: cup ? { key: 'cup', label: 'UPS playoffs' } : { key: 'run', label: 'Regular season' }, sortValue: (r) => inRun(f, r, w)?.allows?.rank ?? null, render: (r) => RunCell(f, r, w) }]; }));
+  return { ...cols, savg: { label: 'Average given up', phoneLabel: 'Avg.', menuLabel: 'Average given up by these opponents', sub: 'a game, to his position', num: true, sortValue: (r) => runAverage(f, r)?.value ?? null, render: (r) => { const a = runAverage(f, r); return a ? h('span', { class: 'mx-proj' }, h('b', null, one(a.value)), small(plural(a.games, 'game'))) : none('No games to average'); } } };
+}
+/** What the cells mean, how fresh the ranks are, and when there is little season left. */
+export function RunSource(f) {
+  const weeks = runWeeks(f), ranks = f.allowed, span = ranks ? (ranks.prior ? `the ${ranks.season} season` : ranks.to ? weeksText(ranks.from, ranks.to) : 'this season') : null;
+  return h('div', { class: 'mx-line' }, h('p', null, f.past ? [h('b', null, `As it stood before Week ${f.week}, for today’s roster. `)] : null, weeks.length < 3 ? [h('b', null, weeks.length === 1 ? 'One week is left. ' : `${weeks.length === 2 ? 'Two' : 'No'} weeks are left. `), 'Choose an earlier week to see a longer run as it stood then. '] : null,
+    h('span', { class: 'mx-key' }, h('span', { class: 'mx-wk is-f1' }, 'gives up least'), h('span', { class: 'mx-wk is-f3' }, 'middle'), h('span', { class: 'mx-wk is-f5' }, 'gives up most')), ` ${span ? `Ranks: ${span}.` : 'Ranks aren’t available here.'}`),
+    h('details', { class: 'fo-how mx-read', 'data-more': 'mx-run' }, h('summary', { 'data-fk': 'mx-run' }, 'How to read these figures'), h('dl', { class: 'fo-box-d fo-means' }, h('dt', null, 'A week'), h('dd', null, 'His opponent, and its place among 32 for UPS points given up a game to his position. A darker cell and more marks mean it gives up more. For a defender, the opponent is the other offense.'),
+      h('dt', null, 'Average given up'), h('dd', null, 'The plain average of those per-game figures over the weeks shown. It compares players at one position, not one position with another. It isn’t a projection.'), h('dt', null, 'What it can’t tell you'), h('dd', null, 'Ranks move as the season goes on, and they are a weak guide to any one week. Injuries, weather and roles aren’t in them.'))));
 }
 export const weekGroup = (f) => (f.week ? `Week ${f.week}` : 'This week');
 /** Every week that can be looked at, each saying where it stands: [[week, words]], newest first, so what is ahead is at the top. */
@@ -153,7 +189,7 @@ export function MatchupDetail(f, r) {
     fact('UPS points to his position', now?.allows ? [h('b', null, one(now.allows.perGame)), ` a game, ${givesUp(now.allows)}`] : null), fact(now?.phase === 'ahead' ? 'Betting line' : 'Betting line before the game', notes?.spread == null ? null : notes.spread === 0 ? 'Even' : `${r.player.team} ${notes.spread < 0 ? `favored by ${-notes.spread}` : `the underdog by ${notes.spread}`}${notes.total == null ? '' : `, ${notes.total} points expected in all`}`), fact('Weather', notes?.sky ?? null)),
     small(box ? `Yards, sacks and plays are added up from NFL box scores through Week ${box.through}${box.readAt ? `, read ${etClock(box.readAt, f.now)}` : ''}.` : 'Yards, sacks and plays aren’t available in this copy.')) : null;
   const pj = f.projected(r), form = f.form(r), got = f.result(r), other = all.filter((w) => w.state === 'now' && w.week !== f.week);
-  return h('div', { class: 'mx-detail' }, h('div', { class: 'mx-top' }, now ? h('section', { class: 'mx-part is-this' }, h('h4', null, `Week ${f.week}`), h('ol', { class: 'mx-weeks' }, Week(now, now.state === 'now' ? got.points : null)), h('p', null, now.phase === 'over' ? 'Before the game MFL projected ' : 'MFL projects ', pj == null ? h('b', null, 'nothing for him') : [h('b', null, one(pj)), ' UPS points'], '. ', form?.ppg == null ? '' : `${f.past ? 'Before that week he averaged' : 'He averages'} ${one(form.ppg)}, and ${form.lastFour == null ? 'had no recent score' : `${one(form.lastFour)} over his last four games`}.`)) : null, card),
+  return h('div', { class: 'mx-detail' }, h('div', { class: 'mx-top' }, now ? h('section', { class: 'mx-part is-this' }, h('h4', null, `Week ${f.week}`), h('ol', { class: 'mx-weeks' }, Week(now, now.state === 'now' ? got.points : null)), h('p', null, pj == null ? 'MFL has no projection for him. ' : [{ ahead: 'MFL projects ', pregame: 'Before kickoff MFL projected ', late: 'MFL’s projection is ', unknown: 'MFL’s projection is ', archived: 'MFL’s archived projection is ' }[f.readWhen(r)], h('b', null, one(pj)), ' UPS points', { ahead: '. ', pregame: '. ', unknown: ', and when it was read isn’t known. ', late: ', read after kickoff, so it may not be what MFL said before the game. ', archived: '. When it last changed isn’t known, so it may not be what MFL said before the game. ' }[f.readWhen(r)]], form?.ppg == null ? '' : `${f.past ? 'Before that week he averaged' : 'He averages'} ${one(form.ppg)}, and ${form.lastFour == null ? 'had no recent score' : `${one(form.lastFour)} over his last four games`}.`)) : null, card),
     Weeks('Being played now', `Week ${f.open}`, other, 'is-now'), Weeks('Still to come', 'with what each team gives up to his position', all.filter((w) => w.state === 'later' && w.week !== f.week), 'is-later'), Weeks('Finished', 'his UPS points and the NFL result', done.slice().reverse(), 'is-done'));
 }
 
@@ -164,17 +200,19 @@ export function MatchupSource(f, rows, { next = false } = {}) {
   const here = weeks.filter((w) => f.projectionsHere(w)), reading = weeks.some((w) => !f.projectionsHere(w) && reads.projections(w)?.state === 'loading'), read = here.map((w) => f.projectionsAt(w)).filter(Boolean).sort((a, b) => a - b)[0] ?? null, none_ = here.length ? who.filter((r) => { const w = weekOf(r); return w && f.projected(r, w) === null; }).length : 0;
   const ranks = next ? latest : allowed, partial = !next && !past && week === open && ranks === latest && ranks?.to >= week, span = ranks ? (ranks.prior ? `from the ${ranks.season} season` : ranks.to ? weeksText(ranks.from, ranks.to) : 'this season') : null;
   const B = (x) => h('b', null, x), wk = `Week ${week}`;
-  const lead = next ? ['Opponent, rank and projection are for each player’s ', B('next game'), '. '] : past ? [B(`${wk}, final. `), 'Ranks, records and form stop the week before. This is today’s roster. '] : [B(`${wk}${week === open ? ', being played' : week === open + 1 ? ', next' : ''}. `)];
-  const proj = here.length ? `Projections: MFL’s${past ? ' on file' : read ? `, read ${etClock(read, f.now)}` : ''}${none_ ? `; ${plural(none_, 'player')} ${none_ === 1 ? 'has' : 'have'} none` : ''}. ` : reading ? 'Reading MFL’s projections. ' : 'MFL’s projections aren’t available here, so each is a dash. ';
+  const lead = next ? [h('span', { class: 'mx-lead' }, 'Opponent, rank and projection are for each player’s ', B('next game'), '. ')] : past ? [B(`${wk}, final. `), 'Ranks, records and form stop the week before. This is today’s roster. '] : [B(`${wk}${week === open ? ', being played' : week === open + 1 ? ', next' : ''}. `)];
+  const after = !past && !next ? who.filter((r) => f.projected(r) != null && ['late', 'unknown'].includes(f.readWhen(r))).length : 0;
+  const proj = here.length ? `${past ? 'Archived projections: MFL’s, and when each last changed isn’t known' : 'Projections: MFL’s'}${past ? '' : read ? `, read ${etClock(read, f.now)}` : ''}${none_ ? `; ${plural(none_, 'player')} ${none_ === 1 ? 'has' : 'have'} none` : ''}. ${after ? `${plural(after, 'projection')} read after that game’s kickoff, so not a pregame figure. ` : ''}` : reading ? 'Reading MFL’s projections. ' : 'MFL’s projections aren’t available here, so each is a dash. ';
   const rank = ranks ? `Ranks: ${span}${partial ? ', this week’s finished games included' : ''}${next && reads.allowed.saved ? ', saved with this version' : ''}.` : past ? `Ranks: ${week < 2 ? 'no earlier weeks to rank from' : 'the weekly records for that week aren’t in this copy'}.` : 'Ranks aren’t available here.';
   const point = (k, v) => [h('dt', null, k), h('dd', null, v)];
   return h('div', { class: 'mx-line' }, h('p', null, lead, proj, rank, !next && !past ? [' ', h('a', { class: 'ulink', href: sectionHref('game-day', 'Lineup') }, 'Set your lineup in Game Day')] : null),
     h('details', { class: 'fo-how mx-read', 'data-more': 'mx-read' }, h('summary', { 'data-fk': 'mx-read' }, 'How to read these figures'), h('dl', { class: 'fo-box-d fo-means' },
       point('Matchup rank', '“The most” is the team that gives up the most UPS points a game to his position, of 32. Five marks is the most generous fifth of the league, one is the stingiest. It says what has happened. It is a weak guide to one week.'),
       point('Actual', 'UPS points he has scored. A zero says which kind it is: he played and scored nothing, he has no NFL statistics for that week, or nobody here knows yet. A dash is a score that isn’t here, never a zero.'),
-      point('Pregame projection', 'MFL’s estimate before the game. It doesn’t move once his game starts. A dash means MFL has none for him. It isn’t a score, and it isn’t xFP.'),
+      point('Projection', 'MFL’s estimate of his UPS points. Once his game has begun, a figure read after kickoff says so, because it may not be what MFL said before the game. A dash means MFL has none for him. It isn’t a score, and it isn’t xFP.'),
+      point('Archived projection', 'What MFL has on file for a finished week. MFL doesn’t say when it last changed, so it isn’t called a pregame projection. One that was kept with proof it was read before kickoff says “read before kickoff.”'),
       point('Live projection', 'Only while his game is being played: his points so far, plus his projection for the time left on the clock.'),
-      point('An earlier week', 'Ranks, the opponent’s record, PPG, Last 4 and his place at his position use only the weeks before it, so nothing on the page knew the result. MFL doesn’t say when it last changed an old projection.'),
+      point('An earlier week', 'Ranks, the opponent’s record, PPG, Last 4 and his place at his position use only the weeks before it, so none of those knew the result. The archived projection may not be that old.'),
       reads.games?.saved ? point('Schedule', 'The saved copy has no kickoff times.') : null)));
 }
 // What the ranks were worth when they were checked: [position, player games, the ten most generous, the ten stingiest, link]. Worked out December 27, 2026, from

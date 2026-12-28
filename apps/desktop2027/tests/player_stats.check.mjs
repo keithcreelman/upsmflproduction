@@ -32,6 +32,8 @@ const game = (week, opponent) => ({ week, opponent, home: true, us: 7, them: 3, 
 test('game log: a week he missed between two NFL teams names neither; between the same team it names that one', () => {
   const games = { byTeam: { NE: [game(1, 'KC'), game(2, 'BUF')], SEA: [game(2, 'SF'), game(3, 'LAR')] } }, weeks = (a, b) => ({ weeks: [{ week: 1, box: { team: a } }, { week: 3, box: { team: b } }] });
   assert.equal(logRows(player(), weeks('NE', 'SEA'), games)[1].game, null); assert.equal(logRows(player(), weeks('SEA', 'SEA'), games)[1].game.opponent, 'SF');
+  const moved = { byTeam: { NE: [game(1, 'KC')], SEA: [game(2, 'SF'), game(3, 'LAR')] } }, second = (a, b, bye, at = moved) => logRows(player({ finishes: [1, 2, 3].map((week) => ({ week, points: week === 2 ? null : 9, place: null, of: 50, bye: week === 2 && bye })) }), weeks(a, b), at)[1];
+  assert.deepEqual([second('NE', 'NE', false).bye, second('SEA', 'SEA', true).bye, second('NE', 'SEA', false).bye, second('NE', 'SEA', true).bye], [true, false, false, false], 'the bye is his team’s of that week, and unknown between two teams'); assert.equal(second('NE', 'NE', true, null).bye, true, 'with no schedule, the listed bye');
   assert.deepEqual(sumWeeks(logRows(player(), null, null)), { games: 2, total: 40, average: 20, top: 2, best: 30, lowest: 10, median: 20 }); assert.equal(sumWeeks([]), null);
 });
 test('a game that has kicked off isn’t the next one, even while its week is still being played', () => {
