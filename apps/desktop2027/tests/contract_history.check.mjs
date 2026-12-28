@@ -1,6 +1,5 @@
 // One player's UPS career: what the history says is read exactly, how sure each value is stays with it, what isn't on record stays missing, and no contract or
 // season can appear twice when the history meets MFL's current record, this season or after a rollover. Every deal here is made up.
-import { draftedBy } from '../src/components/player/contract_past.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readContractHistory } from '../scripts/lib/contract_history_snapshot.mjs';
@@ -127,9 +126,4 @@ if (process.env.UPS_CONTRACT_HISTORY) test('the real history, every player: each
   assert.deepEqual([players, ids.size, seasons, nobody, worked, pairs, told], [2900, 10969, 11653, 5, 424, 82, 2123]);
   const tags = tagHistory(book), done = tags, n = (r) => tags.filter((t) => t.result === r).length; assert.deepEqual([tags.length, new Set(tags.map((t) => t.playerId)).size], [132, 107]);
   assert.deepEqual(['expired', 'running', 'again', 'cut', 'extended', 'lost', 'dropped'].map(n), [65, 5, 9, 21, 4, 13, 15]); assert.equal(done.filter((t) => t.inARow > 1).length, 12); assert.ok(tags.every((t) => t.inARow <= 2)); assert.ok(!done.some((t) => t.season > 2021 && t.inARow > 1), 'none in back-to-back seasons after 2021');
-});
-test('How he got here: a pick whose own record has no team takes the team his contract history begins with, and never a guess', () => {
-  const pick = contractsOf('504', TEXT).find((c) => c.how === 'draft'), book = { teams: { [pick.first]: { [pick.franchiseId]: ['Team Then'] } } }, d = { year: pick.first, playerId: '504', teamName: null };
-  assert.equal(draftedBy(d, TEXT, book), 'Team Then'); assert.equal(draftedBy({ ...d, teamName: 'On the draft sheet' }, TEXT, book), 'On the draft sheet'); assert.equal(draftedBy({ ...d, year: pick.first - 1 }, TEXT, book), null, 'another season’s contract says nothing about this pick');
-  assert.equal(draftedBy({ ...d, playerId: '999' }, TEXT, book), null); assert.equal(draftedBy(d, null, book), null, 'no history in this build'); assert.equal(draftedBy(d, TEXT, { teams: {} }), null, 'no name on record for that season');
 });

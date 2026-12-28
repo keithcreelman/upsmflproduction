@@ -29,7 +29,7 @@ import { ReviewTag } from './browse.js';
 import { canStart, actionNote, connected } from '../kit/act.js';
 import { Choices } from '../front_office/choices.js';
 import { ActionTag, actionKey } from '../front_office/action_tag.js';
-import { ContractHistory, draftedBy } from './contract_past.js';
+import { ContractHistory } from './contract_past.js';
 import { PointsButton } from './points_earned.js';
 import { PLAYER_NEWS_ON } from '../../data/news_switch.js';
 import { cutState, oldPrices } from '../front_office/price_state.js';
@@ -348,7 +348,7 @@ function became(x, m) {
 }
 function trail(x) {
   const { p, index } = x, pick = upsPick(x), log = p.moves.map((m) => { const trade = wholeTrade(x.snapshot.transactions, p.id, m); return [day(m.at), [`${moveWords(m)}${m.amount && !WINS[m.kind] ? `, ${exact(m.amount)}` : ''}${m.byCommissioner && m.kind !== 'commissioner' ? ' (entered by the commissioner)' : ''}`, m.amount ? became(x, m) : null, trade ? h('button', { type: 'button', class: 'pp-link is-more', 'aria-label': `Whole trade, ${day(m.at)}`, on: { click: (e) => openTrade(x, trade, e.currentTarget) } }, 'Whole trade') : null]]; });
-  if (pick) log.push([String(pick.year), `Drafted ${pick.round}.${String(pick.slot).padStart(2, '0')} in the UPS Rookie Draft${draftedBy(pick) ? ` by ${draftedBy(pick)}` : '. The team isn’t on record'}`]);
+  if (pick) log.push([String(pick.year), `Drafted ${pick.round}.${String(pick.slot).padStart(2, '0')} in the UPS Rookie Draft${pick.teamName ? ` by ${pick.teamName}` : '. The draft’s own list doesn’t name the team'}`]);
   const from = pick && pick.year < index.season ? `${index.season} moves and his UPS draft. Earlier contracts are in Contract history.` : `${index.season} moves.`;
   return Section('How he got here', from, log.length ? log.map(([when, what]) => h('div', { class: 'pp-step' }, h('span', { class: 'pp-mu' }, when), h('span', null, what))) : Text(`No moves in ${index.season}.`));
 }

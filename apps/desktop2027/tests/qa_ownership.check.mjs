@@ -66,6 +66,7 @@ test('player page: a pick with a recorded team is credited to that season’s te
 });
 test('player page: a pick whose team isn’t on record says so',()=>{
  const seen=S.draft.history.filter(d=>!d.franchiseId&&playerIndex(S).byId.has(d.playerId));assert.ok(seen.length,'there are such players in the league now');
+ for(const d of seen)assert.match(history(d.playerId),/The draft’s own list doesn’t name the team/,'it says which record has no team: the contract history on the same page may name it');
  for(const d of seen)assert.doesNotMatch(history(d.playerId),/\bnull\b/,d.year+' '+d.round+'.'+d.slot);
 });
 test('League history doesn’t say past ownership is unconfirmed',()=>{
