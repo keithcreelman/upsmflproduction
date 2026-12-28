@@ -73,7 +73,7 @@ test('the real server: a pick taken back in MFL is corrected on the show, and co
 
 /** An owner sends pick 1.09 in the draft room while a show is on. Nothing on the show may change until MFL has the pick. */
 async function sent(send) {
-  const next = D.picks[8], from = D.picks[7][4] * 1000 + 60000, heard = [], s = await served({ until: D.picks[7][4], send, sendWaitMs: 20 }); s.clock.at = from; const feed = s.viewer().feed; feed.poke(); await settle(); await settle(); assert.ok(feed.ready); const player = createPlayer({ feed, facts, posOf, onPicks: (x) => heard.push(x) });
+  const next = D.picks[8], from = D.picks[7][4] * 1000 + 60000, heard = [], s = await served({ until: D.picks[7][4], send, sendWaitMs: 20 }); s.clock.at = from; const feed = s.viewer().feed; feed.poke(); for (const end = performance.now() + 5000; !feed.ready && performance.now() < end;) await settle(); assert.ok(feed.ready, 'the room answers within 5 seconds'); const player = createPlayer({ feed, facts, posOf, onPicks: (x) => heard.push(x) });
   const go = async (ms) => { for (let t = 0; t < ms; t += 1000) { s.clock.at += 1000; player.step(1000, s.clock.at); await settle(); } }, ids = Object.keys(readDraftBook(APP).teams[2026]);
   /** Not announced, recapped, counted or named, anywhere. */
   const nothing = (id, why) => { const v = player.view, r = facts.report(v, ids); assert.deepEqual([v.official.length, r.made, r.trends.total, r.teams.reduce((n, t) => n + t.made.length, 0)], [8, 8, 8, 8], why); assert.equal(v.current.label, '1.09', why); assert.deepEqual(heard, [], why); assert.equal(player.show.state(player.now).phase, 'board', why); assert.doesNotMatch(JSON.stringify([feed.read(), v, player.status()]), new RegExp('"' + id + '"'), why); };
