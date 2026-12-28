@@ -92,6 +92,10 @@
     "tests/mobile_players_controls.test.mjs": {
       "seconds": 480,
       "reason": "CPU-bound: about 55s on a laptop but 156s on the shared 4-core GitHub runner (first CI run, 2026-10-15), too close to the 180s default."
+    },
+    "tests/desktop2027_f0.test.mjs": {
+      "seconds": 600,
+      "reason": "About 1,900 offline tests in one file: about 130s on a laptop, over the 180s default on the shared GitHub runner (2026-12-28, 180.1s when stopped)."
     }
   }
 }

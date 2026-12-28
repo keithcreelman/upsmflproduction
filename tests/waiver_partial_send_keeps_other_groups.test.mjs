@@ -127,13 +127,13 @@ test("V5. observed on real MFL (league 25625, 2026-12-09): groups 1 and 3 sent f
   t.deepEqual((r.body.verified.rounds || []).map((x) => x.round), [1, 2], "and shows what MFL holds");
 });
 
-test("V6. observed on real MFL: clearing round 1 pulls the next group into round 1; clearing 1, 2, 3 in ONE request leaves the last survivor; a second clear of round 1 empties it", async () => {
+test("V6. clearing 1, 2, 3 in ONE request empties the queue: the worker clears the last group first (#1711), so MFL's pull-forward never spares one", async () => {
   reset({ 1: "20011_1000_10001", 2: "20013_1000_10003" });
   const r = await send([{ round: 1, picks: [] }, { round: 2, picks: [] }, { round: 3, picks: [] }]);
-  t.deepEqual(Object.keys(HELD), ["1"], "one group survives, now numbered 1");
-  t.equal(r.status, 502); t.equal(r.body.error, "verify_mismatch");
-  const r2 = await send([{ round: 1, picks: [] }]);
-  t.deepEqual(Object.keys(HELD), [], "an explicit clear of round 1 empties the queue"); t.equal(r2.status, 200);
+  t.deepEqual(Object.keys(HELD), [], "no group survives"); t.equal(r.status, 200, JSON.stringify(r.body).slice(0, 200));
+  // MFL itself still pulls the next group forward: clearing only round 1 leaves the other group, now numbered 1
+  reset({ 1: "20011_1000_10001", 2: "20013_1000_10003" }); await send([{ round: 1, picks: [] }]);
+  t.deepEqual(HELD, { 1: "20013_1000_10003" }, "the group nobody cleared is still there");
 });
 
 await run("waiver_partial_send_keeps_other_groups");

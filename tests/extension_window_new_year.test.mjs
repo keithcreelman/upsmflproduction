@@ -83,7 +83,7 @@ test("last season's acquisition still opens nothing this season", () => {
 test("a rookie contract in its final year keeps the May deadline when he is traded in January", () => {
   const tx = log([row("trade", "2027-01-05T12:00:00-05:00")]), now = at("2027-03-01T12:00:00-05:00");
   const p = page(tx, 2026, now, "Rookie-Draft");
-  t.equal(p.basis, "Rookie — May 2027 (rookie-extension deadline)"); t.equal(p.in_window, true);
+  t.equal(p.basis, "Rookie — last day to submit Thursday, May 27, 2027 (locks 12:00 a.m. ET Friday)"); t.equal(p.in_window, true);
   t.equal(server(tx, 2026, now, "Rookie-Draft").ok, true);
 });
 
