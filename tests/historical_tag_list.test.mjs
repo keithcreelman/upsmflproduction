@@ -23,10 +23,10 @@ test("each tag is listed once, in the shape the pages read", () => {
   }
 });
 
-test("every tag carried out from 2018 to 2025 is there", () => {
+test("every tag carried out from 2017 to 2025 is there", () => {
   const n = {};
   for (const r of LIST.rows) n[r.season] = (n[r.season] || 0) + 1;
-  const want = { 2018: 7, 2019: 8, 2020: 8, 2021: 10, 2022: 8, 2023: 11, 2024: 11, 2025: 11 };
+  const want = { 2017: 8, 2018: 7, 2019: 8, 2020: 8, 2021: 10, 2022: 8, 2023: 11, 2024: 11, 2025: 11 };
   for (const [season, count] of Object.entries(want)) t.equal(n[season], count, season);
 });
 
@@ -69,6 +69,16 @@ test("Front Office: a tag from an earlier season never reads as Submitted; one f
   t.ok(open.length > 100);
   t.doesNotMatch(await tagTable(open.map((r) => tagOf(r, String(CYCLE - 1)))), /Submitted/);
   t.match(await tagTable([tagOf(open[0], CYCLE)]), /Submitted/);
+});
+
+test("2027 table: no past tag keeps a player from being tagged, Jonathan Taylor (tagged 2025) included", async () => {
+  const past = [...new Map(LIST.rows.map((r) => [r.player_id, r])).values()];
+  t.ok(past.some((r) => r.player_id === "14802"));
+  const like = TRACKING.rows.find((r) => r.is_tag_eligible);
+  const rows = past.map((r) => ({ ...like, player_id: r.player_id, player_name: r.player_name, franchise_id: r.franchise_id, positional_grouping: r.pos }));
+  const table = await tagTable(LIST.rows, { meta: { ...TRACKING.meta, tracking_for_season: 2027 }, rows });
+  t.doesNotMatch(table, /Submitted/);
+  t.equal(table, await tagTable([], { meta: { ...TRACKING.meta, tracking_for_season: 2027 }, rows }));
 });
 
 test("phone pages and the native player actions: the list changes no tag action this season or next", () => {

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-28T17:39:42Z",
+    "generated_at_utc": "2026-12-28T19:57:15Z",
     "source": "historical_tags.csv: tags carried out, by the team that tagged the player; submitted_at_utc is the season's default deadline, not the request time",
     "season_filter": null
   },
@@ -821,6 +821,39 @@
     },
     {
       "season": "2017",
+      "franchise_id": "0001",
+      "franchise_name": "Ulterior Warrior",
+      "player_id": "9988",
+      "player_name": "Brown, Antonio",
+      "pos": "WR",
+      "side": "OFFENSE",
+      "tag_salary": 80000,
+      "submitted_at_utc": "2017-05-25T23:59:00Z"
+    },
+    {
+      "season": "2017",
+      "franchise_id": "0001",
+      "franchise_name": "Ulterior Warrior",
+      "player_id": "8687",
+      "player_name": "Olsen, Greg",
+      "pos": "TE",
+      "side": "OFFENSE",
+      "tag_salary": 26000,
+      "submitted_at_utc": "2017-05-25T23:59:00Z"
+    },
+    {
+      "season": "2017",
+      "franchise_id": "0005",
+      "franchise_name": "C'mon Son",
+      "player_id": "9044",
+      "player_name": "Bennett, Martellus",
+      "pos": "TE",
+      "side": "OFFENSE",
+      "tag_salary": 32000,
+      "submitted_at_utc": "2017-05-25T23:59:00Z"
+    },
+    {
+      "season": "2017",
       "franchise_id": "0006",
       "franchise_name": "Good in Da Hood",
       "player_id": "9448",
@@ -832,6 +865,28 @@
     },
     {
       "season": "2017",
+      "franchise_id": "0007",
+      "franchise_name": "Sex Manther",
+      "player_id": "9902",
+      "player_name": "Gronkowski, Rob",
+      "pos": "TE",
+      "side": "OFFENSE",
+      "tag_salary": 61000,
+      "submitted_at_utc": "2017-05-25T23:59:00Z"
+    },
+    {
+      "season": "2017",
+      "franchise_id": "0008",
+      "franchise_name": "Gordon Is The New Blackmon",
+      "player_id": "9662",
+      "player_name": "Edelman, Julian",
+      "pos": "WR",
+      "side": "OFFENSE",
+      "tag_salary": 48000,
+      "submitted_at_utc": "2017-05-25T23:59:00Z"
+    },
+    {
+      "season": "2017",
       "franchise_id": "0009",
       "franchise_name": "C-Town Chivalry",
       "player_id": "12250",
@@ -839,6 +894,17 @@
       "pos": "DB",
       "side": "DEFENSE",
       "tag_salary": 5000,
+      "submitted_at_utc": "2017-05-25T23:59:00Z"
+    },
+    {
+      "season": "2017",
+      "franchise_id": "0009",
+      "franchise_name": "C-Town Chivalry",
+      "player_id": "10695",
+      "player_name": "Luck, Andrew",
+      "pos": "QB",
+      "side": "OFFENSE",
+      "tag_salary": 41000,
       "submitted_at_utc": "2017-05-25T23:59:00Z"
     }
   ]
