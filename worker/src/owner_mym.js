@@ -40,6 +40,7 @@ import { salariesXml, classifyImportAnswer, readbackState, READBACK_WAITS_MS, CL
 import { mymFindings } from "./commish_entry.js";
 import { MYM_MAX_PER_SEASON } from "./mym_guard.js";
 import { usesThreeYearSpot, threeYearInFlight, checkThreeYearLimit, SEND_WITHIN_MS, TOO_SLOW } from "./three_year_limit.js";
+import { causeOf, ownerClaim } from "./contract_send_once.js";
 
 export const OWNER_MYM_PATHS = Object.freeze({
   OPTIONS: "/api/contracts/mym-options",
@@ -318,6 +319,7 @@ export async function submitOwnerMym(deps, input) {
   }
 
   // decide everything from MFL and D1, now
+  const began = deps.nowMs();
   const rv = await Promise.resolve().then(() => deps.review()).catch(() => null);
   const chosen = chooseMymTerms(rv, fid, option);
   if (!chosen.ok) return refused(chosen.http, chosen.reason, chosen.detail);
@@ -364,8 +366,19 @@ export async function submitOwnerMym(deps, input) {
     await moveMymRun(deps.db, k, ["claimed"], "expired", { settled_at_utc: nowIso, detail: why.reason }, nowIso).catch(() => false);
     return refused(why.http, why.reason, why.detail);
   }
+  // the same place in line as the commissioner's entries for this player, then his contract once more (contract_send_once.js)
+  const turn = await ownerClaim(deps.db, { ...k, path: "owner-mym", terms, prior, began, readPlayer: deps.readPlayer, about: { kind: "mym", franchise_id: fid } });
+  const late = turn.ok && limited && deps.nowMs() - Date.parse(nowIso) >= SEND_WITHIN_MS;
+  if (!turn.ok || late) {
+    const why = turn.ok ? { http: TOO_SLOW.http, reason: TOO_SLOW.reason, message: TOO_SLOW.detail } : turn;
+    if (turn.ok) await turn.drop();
+    // nothing was sent: it can be asked again
+    await moveMymRun(deps.db, k, ["claimed"], "expired", { settled_at_utc: nowIso, detail: why.reason }, nowIso).catch(() => false);
+    return refused(why.http, why.reason, why.message);
+  }
   // from here the import may reach MFL: mark it before sending
   if (!(await moveMymRun(deps.db, k, ["claimed"], "sending", { sent_at_utc: nowIso }, nowIso).catch(() => false))) {
+    await turn.drop();
     return refused(503, "store_unavailable", STORE_DOWN);
   }
   let answer = { threw: true };
@@ -373,7 +386,11 @@ export async function submitOwnerMym(deps, input) {
     const r = await deps.postImport(salariesXml(k.playerId, terms));
     answer = deps.fault === "lose_mfl_answer" ? { threw: true } : { threw: false, status: r && r.status, text: r && r.text };
   } catch (_) { answer = { threw: true }; }
-  return await settle(deps, k, terms, prior, classifyImportAnswer(answer), deps.fault === "lose_mfl_answer");
+  const verdict = classifyImportAnswer(answer);
+  let seen = null;   // his contract as it was last read back, for the commissioner if the result stays unknown
+  const out = await settle({ ...deps, readPlayer: async () => (seen = null, seen = await deps.readPlayer()) }, k, terms, prior, verdict, deps.fault === "lose_mfl_answer");
+  await turn.settle(out.body.status === "mfl_refused" ? "refused" : out.body.status, { cause: causeOf({ lost: answer.threw, seen, accepted: verdict === "ok" }), status: answer.status, text: answer.text, seen });
+  return out;
 }
 
 async function readBack(deps, terms, prior, verdict) {
@@ -399,7 +416,7 @@ async function settle(deps, k, terms, prior, verdict, skipReadback) {
     return { http: 502, body: { ok: false, status: "mfl_refused", player_id: k.playerId, message: "MFL refused the change; nothing was applied. You can try again." } };
   }
   await moveMymRun(deps.db, k, ["sending"], "unconfirmed", { detail: `${verdict}:${seen}` }, nowIso()).catch(() => false);
-  return { http: 202, body: { ok: false, status: "unconfirmed", player_id: k.playerId, message: "Your Mid-Year Multi was sent to MFL but isn't confirmed yet. Don't send it again; check its status in a minute. The commissioner can see it." } };
+  return { http: 202, body: { ok: false, status: "unconfirmed", player_id: k.playerId, message: "Your Mid-Year Multi was sent to MFL but isn't confirmed yet. Don't send it again; check its status in a minute. The commissioner can see it, and no new contract goes in for him until it's settled. You can still trade, cut or start him." } };
 }
 // MFL shows exactly this run's contract: record the run as applied (from any state a send could have left it in, a
 // release included — the lost original landed) and write its history once. Returns the run's state afterwards.

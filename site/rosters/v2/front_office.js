@@ -2838,6 +2838,7 @@
     if (tabBtn && (isLocal || optIn)) tabBtn.hidden = false;
 
     await Promise.all([loadMe(), loadRosterData(), loadCapPenaltyPreview()]);
+    loadContractsWaiting();
     // Commish Settings moved to its own hub page (MESSAGE19&hub=commish-settings).
     renderHeaderMeta();
     populateTeamSelect();
@@ -2924,7 +2925,21 @@
     STATE.me = Object.assign({}, STATE.me || {}, { isAdmin: viewerIsAdmin });
   }
 
+  // The viewer's own players whose contract MFL hasn't confirmed: said above their roster. Nothing is shown when there is none.
+  async function loadContractsWaiting() {
+    const fid = pad4((STATE.me || {}).franchise_id), at = $("#fo-contract-summary");
+    if (!fid || !at) return;
+    let rows = [];
+    try {
+      const r = await fetch(appendViewerSessionQuery(apiUrl("/api/contracts/unconfirmed") + "?L=" + encodeURIComponent(LEAGUE_ID) + "&franchise_id=" + fid), { credentials: "omit", cache: "no-store" });
+      const d = r.ok ? await r.json() : null; rows = (d && d.waiting) || [];
+    } catch (e) { return; }
+    let box = $("#fo-contract-wait");
+    if (!box) { at.insertAdjacentHTML("beforebegin", '<div id="fo-contract-wait" role="status"></div>'); box = $("#fo-contract-wait"); }
+    box.innerHTML = rows.map(function (x) { return '<p class="fo-row-hint" style="border-left:3px solid var(--warn);padding:6px 10px;color:var(--text);overflow-wrap:anywhere;">⚠ ' + escapeHtml(x.message) + "</p>"; }).join("");
+  }
   async function loadRosterData() {
+    if (STATE.me) loadContractsWaiting();
     const tbody = $("#fo-roster-tbody");
     try {
       const url = EP_ROSTER() + "?L=" + encodeURIComponent(LEAGUE_ID) + "&YEAR=" + encodeURIComponent(SEASON);
@@ -10067,11 +10082,11 @@
   // Used to (a) hide players who've since been extended (EXT*) — they
   // burned their final-year eligibility on extension instead of tag —
   // and (b) flip Tag → Untag for players currently chipped TAG.
-  function currentRosterStateFor(pid, fid) {
+  function currentRosterStateFor(pid, fid, planRow) {
     const t = STATE.teams.find(function (x) { return x.fid === fid; });
     if (!t) return null;
     const p = (t.players || []).find(function (x) { return x.id === pid; });
-    if (!p) return { stillRostered: false };
+    if (!p) return { stillRostered: false, onAnotherTeam: STATE.teams.some(function (x) { return x.fid !== fid && (x.players || []).some(function (y) { return y.id === pid; }); }) };
     const type = safeStr(p.type).toUpperCase();
     // Optimistic dry-run overlay — server didn't persist but we want
     // the UI to reflect the user's just-taken action so they can see
@@ -10080,7 +10095,11 @@
     const optTagged   = !!STATE.optimisticTags[key];
     const optUntagged = !!STATE.optimisticUntags[key];
     const isTagged   = optTagged   ? true  : (optUntagged ? false : type === "TAG");
-    const isExtended = type.indexOf("EXT") === 0;
+    // A contract he got after the plan was built (same rule as worker/src/tag_eligibility.js). Not the word "Ext" alone:
+    // an extension from an earlier season doesn't stop a tag (Keith 2026-12-27).
+    const ext = /(^|-)EXT\d?($|-)/, years = safeInt(p.years, 0);
+    const isExtended = !!planRow && years >= 1 && type.indexOf("TAG") < 0 &&
+      (years > 1 || safeInt(p.salary, 0) !== safeInt(planRow.salary, 0) || (ext.test(type) && !ext.test(safeStr(planRow.contract_status).toUpperCase())));
     return {
       stillRostered: true,
       type: isTagged ? "TAG" : type,
@@ -10106,8 +10125,9 @@
       if (!r.is_tag_eligible) return false;
       // Currently-extended players burned their eligibility on Ext1/Ext2.
       // Keep tagged ones in the list so user can Untag from this view.
-      const live = currentRosterStateFor(r.player_id, r.franchise_id);
+      const live = currentRosterStateFor(r.player_id, r.franchise_id, r);
       if (live && live.stillRostered && live.isExtended) return false;
+      if (live && live.onAnotherTeam) return false;   // the server refuses it (worker/src/tag_eligibility.js)
       if (f.pos !== "ALL" && posBucket(r.position) !== f.pos) return false;
       if (f.side !== "ALL" && r.side !== f.side) return false;
       if (f.franchise && r.franchise_id !== f.franchise) return false;
@@ -10117,7 +10137,7 @@
       }
       return true;
     }).map(function (r) {
-      const live = currentRosterStateFor(r.player_id, r.franchise_id);
+      const live = currentRosterStateFor(r.player_id, r.franchise_id, r);
       // AAV floor base — the value multiplied by 1.10 in the tag formula.
       // NARROWED 2026-08-16 to the CONTRACT-DEADLINE SNAPSHOT ONLY, per canon
       // §C8-A ("the deadline-snapshot AAV, and nothing else"). Dropping salary
@@ -10236,7 +10256,7 @@
         </div>
         <div class="fo-toolbar-row" style="margin-top:8px;">
           <div class="fo-pos-chips" id="fo-tag-pos-chips">${posChips}</div>
-          <span class="small" style="color:var(--muted); margin-left:auto;">${filtered.length} of ${STATE.tagData.rows.filter(function (r) { return r.is_tag_eligible; }).length} eligible (extended players excluded)</span>
+          <span class="small" style="color:var(--muted); margin-left:auto;">${filtered.length} of ${STATE.tagData.rows.filter(function (r) { return r.is_tag_eligible; }).length} eligible (players with a new contract excluded)</span>
         </div>
       </div>
       <div class="fo-card">
@@ -10946,7 +10966,7 @@
   // Cap charges that aren't settled: sent and not confirmed, refused by MFL, or possibly on MFL already. Commissioner only: the
   // worker proves it (GET /admin/salary-adjustments/unresolved), and for anyone else this asks for nothing and shows nothing.
   // It is read each time the tab opens. If it can't be read it says so; "none" is only ever the worker's own complete answer.
-  const UNRESOLVED_SOURCE = { cuts: "cut penalties", fines: "nomination fines", rounding: "rounding", by_hand: "rows entered by hand", trades: "trade money", active_season: "the active MFL season", posted_cuts: "cuts already recorded as posted", posted_fines: "fines already recorded as posted", everything: "UPS's records" };
+  const UNRESOLVED_SOURCE = { contracts: "contracts MFL hasn't confirmed", cuts: "cut penalties", fines: "nomination fines", rounding: "rounding", by_hand: "rows entered by hand", trades: "trade money", active_season: "the active MFL season", posted_cuts: "cuts already recorded as posted", posted_fines: "fines already recorded as posted", everything: "UPS's records" };
   function unresolvedWhen(iso) {
     const d = new Date(iso);
     return Number.isFinite(d.getTime()) ? d.toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) + " ET" : "time not on record";
@@ -10972,9 +10992,9 @@
       const color = x.state === "sending_now" ? "var(--muted)" : "var(--warn)";
       const what = [x.kind_label, x.kind === "trade" ? "with " + team(x.other_franchise_id) + (x.traded_at_unix ? ", " + saladjEtDate(x.traded_at_unix) : "") : x.label].filter(Boolean).join(": ");
       return '<div class="fo-unresolved" style="border:1px solid var(--border);border-left:3px solid ' + color + ';border-radius:6px;padding:8px 10px;color:var(--text);font-size:12px;overflow-wrap:anywhere;">' +
-        '<div style="display:flex;justify-content:space-between;gap:8px;font-weight:600;"><span>' + escapeHtml(team(x.franchise_id)) + '</span><span style="white-space:nowrap;">' + escapeHtml(amt(x.amount)) + "</span></div>" +
+        '<div style="display:flex;justify-content:space-between;gap:8px;font-weight:600;"><span>' + escapeHtml(team(x.franchise_id)) + '</span><span style="white-space:nowrap;">' + escapeHtml(x.kind === "contract" ? "" : amt(x.amount)) + "</span></div>" +
         "<div>" + escapeHtml(what) + "</div>" +
-        '<div style="color:var(--muted);">' + escapeHtml(x.season + " cap" + (x.recorded_season ? ", from " + x.recorded_season : "") + " · " + (x.sent_at ? "Sent " + unresolvedWhen(x.sent_at) : "Not sent")) + "</div>" +
+        '<div style="color:var(--muted);">' + escapeHtml(x.season + (x.kind === "contract" ? " contract" : " cap") + (x.recorded_season ? ", from " + x.recorded_season : "") + " · " + (x.sent_at ? "Sent " + unresolvedWhen(x.sent_at) : "Not sent")) + "</div>" +
         '<div style="color:' + color + ';font-weight:600;margin-top:4px;">' + escapeHtml(x.state_label) + "</div>" +
         "<div>" + escapeHtml(x.note + (x.amount_now !== undefined && !x.voided ? " The charge is now " + (x.amount_now == null ? "not priced" : money(x.amount_now)) + "." : "")) + "</div>" +
         '<div style="color:var(--muted);">' + escapeHtml(x.cap_room) + "</div></div>";

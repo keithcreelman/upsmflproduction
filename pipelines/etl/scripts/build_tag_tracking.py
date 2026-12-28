@@ -897,18 +897,11 @@ def build_rows(
                 eligibility_reason = "Not eligible."
         elif used_fallback:
             eligibility_reason = "Unranked for tier rules; using fallback tag salary."
-        if extension_eligible:
-            is_eligible = 0
-            ext_team = safe_str(lineage.get("last_extension_team_name"))
-            ext_label = ext_team or safe_str(lineage.get("last_extension_owner_name")) or safe_str(
-                lineage.get("last_extension_nickname")
-            )
-            eligibility_reason = (
-                f"Last extension held by {ext_label}; extension-eligible instead of tag-eligible."
-                if ext_label
-                else "Player has a prior extension on record; extension-eligible instead of tag-eligible."
-            )
-        elif was_tagged_prev:
+        # Another team's extension does not bar a tag (Keith 2026-12-27; canon C8:
+        # only an extension by the SAME owner in the year he is tagged does, and
+        # that adds years, so he is not in this one-year pool). extension_eligible
+        # and the last_extension_* fields below stay as information only.
+        if was_tagged_prev:
             is_eligible = 0
             eligibility_reason = f"Tagged in {exclude_tag_season} (ineligible)."
 
