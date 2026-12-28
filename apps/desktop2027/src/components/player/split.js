@@ -5,15 +5,15 @@ import { s } from '../../lib/svg.js';
 import { CATEGORIES } from '../../data/starter_level.js';
 
 const whole = (v) => `${Math.round(v)}%`;
-/** "Boom 3, startable 5, below starter level 3, bust 3", for a screen reader and a tooltip. */
+/** "Boom 3, startable only 5, below starter level 3, bust 3", for a screen reader and a tooltip. */
 export const splitWords = (t) => CATEGORIES.map(([k, name], i) => `${i ? name.toLowerCase() : name} ${t.count[k]}`).join(', ');
 /** One bar in four parts, best first, with a gap between them. */
 export function SplitBar(t, cls = '') {
   let x = 0; const parts = CATEGORIES.filter(([k]) => t.share[k] > 0);
   return s('svg', { class: `split-bar ${cls}`.trim(), 'aria-hidden': 'true' }, parts.map(([k]) => { const at = x; x += t.share[k]; return s('rect', { class: `is-${k}`, x: `${at.toFixed(2)}%`, width: `${t.share[k].toFixed(2)}%`, height: '100%' }); }));
 }
-/** The overall figure as the sum it is: "Startable weeks 62% = boom 23% + startable 39%". The category Startable is only the second part. */
-export const SplitSum = (t, all) => h('span', { class: 'split-sum' }, h('b', null, `Startable weeks ${whole(all.share)}`), h('span', null, ` (${all.top} of ${all.games}) = boom ${t.count.boom} + startable ${t.count.start}`));
+/** The overall figure as the sum it is: "Startable weeks 62% = boom 23% + startable only 39%". The category is only the second part, and its name says so. */
+export const SplitSum = (t, all) => h('span', { class: 'split-sum' }, h('b', null, `Startable weeks ${whole(all.share)}`), h('span', null, ` (${all.top} of ${all.games}) = boom ${t.count.boom} + startable only ${t.count.start}`));
 const Swatch = (k) => h('i', { class: `split-key is-${k}`, 'aria-hidden': 'true' });
 /** The four names beside their colors. With a player's own split, his count and percentage follow each. */
 export const SplitKey = (t = null) => h('span', { class: 'split-legend' }, CATEGORIES.map(([k, name]) => h('span', null, Swatch(k), name, t ? [' ', h('b', null, String(t.count[k])), ` (${whole(t.share[k])})`] : null)));

@@ -592,3 +592,18 @@ html.ups-theme-hc :is(.mk-camp,.market-trade-side,.mk-col,.mk-now) { --team:var(
 }
 /* On a phone the three buttons for the list itself sit in the Filters menu, and Columns opens in place there. */
 @media (width < 600px) { .mk-more .fo-menu-box { inset-inline:auto 0; } .mk-more .mk-chips .fo-menu[open] { flex:1 1 100%; } .mk-more .mk-chips .fo-menu-box { position:static; max-inline-size:none; box-shadow:none; } }
+/* The list's name is the tab or menu above it, so the heading is for a screen reader. Then one line about the list, with the rest a tap away. */
+.market-results.sx-main > .sx-h > .mk-title { position:absolute; inline-size:var(--ups-border-width-hairline); block-size:var(--ups-border-width-hairline); overflow:hidden; clip-path:inset(50%); }
+.market-results.sx-main > .sx-h { padding-block:var(--ups-space-3); } .mk-why { flex:0 1 auto; font-size:var(--ups-size-small); } .mk-why[open] { flex:1 1 100%; } .mk-why[hidden] { display:none; }
+.mk-why > summary { inline-size:fit-content; color:var(--ups-color-accent-interactive); font-weight:var(--ups-weight-semibold); cursor:pointer; } .mk-why > p { margin:var(--ups-space-1) 0; max-inline-size:90ch; color:var(--ups-color-text-secondary); }
+@media (width >= 1100px) { .mk-mym { display:flex; flex-wrap:wrap; align-items:center; gap:0 var(--ups-space-6); } .mk-mym-all { flex:0 1 auto; } .mk-mym-all[open] { flex:1 1 100%; } .mk-mym-all > summary { display:list-item; line-height:var(--ups-space-8); } }
+@media (width < 600px) {
+  .market-results.sx-main > .mk-filters { margin:0; order:0; } .market-results.sx-main > .mk-filters[hidden] { display:none; } .mk-morebox { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-2); } .mk-more { flex:1 1 100%; } .mk-find { flex:1 1 100%; } .mk-keep .mk-link { min-block-size:var(--ups-office-touch); }
+  .mk-views #market-filters { flex:none; min-block-size:var(--ups-office-touch); } .mk-views #market-filters[aria-expanded="true"] { background:var(--ups-color-surface-selected); }
+  .market-results.sx-main > .sx-h { gap:0 var(--ups-space-3); padding-block:var(--ups-space-2); } .market-results.sx-main:has(> .mk-filters[hidden]) .dt-order { display:none; } .mk-why > summary { min-block-size:var(--ups-space-8); line-height:var(--ups-space-8); }
+  .mk-mym { margin-block:0 var(--ups-space-2); padding-block:0; } .mk-mym-all > summary { inline-size:auto; min-block-size:0; padding-block:var(--ups-space-5); color:var(--ups-color-text-primary); font-weight:var(--ups-weight-regular); }
+}
+@media (width < 600px) { .market-results.sx-main > .sx-h { display:block; } .market-results.sx-main > .sx-h > .ulab:not([hidden]) { display:inline-block; margin-inline-end:var(--ups-space-3); } .market-results.sx-main > .sx-h > .mk-count { display:inline; } .market-results.sx-main .mk-choice:not([hidden]) { margin-block:var(--ups-space-2); } .market-ledger :is(.mx-bars,.mx-avg) { display:none; } }
+/* A tablet keeps the title and its two links on one row, and a wide page gives the title's note room for two lines. */
+@media (600px <= width < 1100px) { .mk-band .sx-where { flex:1 1 40ch; } .mk-band .sx-right { order:0; flex:0 0 auto; } .mk-band .sx-figs { order:1; flex:1 1 100%; } }
+@media (width >= 1400px) { .mk-band .sx-where { flex:0 1 40ch; } }

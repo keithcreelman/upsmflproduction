@@ -25,13 +25,13 @@ export const YOUNG = Object.freeze({ age: 24, from: 21, to: 30, games: 6 });
 export const PROPOSED = Object.freeze(['now', 'increase', 'out', 'front', 'young']);
 export const QUESTIONS = Object.freeze([['now', 'Help my lineup'], ['increase', 'Growing role'], ['out', 'Next man up'], ['front', 'Starting defenders'], ['young', 'Young and playing'], ['mym', 'Low-cost MYM']]);
 export const LISTS = Object.freeze([['perf', 'Performance'], ['eff', 'Efficiency'], ['recent', 'Highest recent PPG'], ['linebackers', 'Linebackers'], ['kickers', 'Kickers and punters'], ['released', 'Recently released'], ['every', 'Every free agent']]);
-/** positions, columns, first order, and phone: the figure beside the name, then the facts under it. about: one line under the title. defense: the columns when only defenders are on show. */
+/** positions, columns, first order, and phone: the figure beside the name, then the facts under it. about: one line above the list. why: the rest, behind "About this list". defense: the columns when only defenders are on show. */
 export const FINDS = Object.freeze({
-  now: { positions: OFFENSE, cols: ['projected', 'nx', 'mu', 'mine', 'recentPPG', 'stw'], sort: 'projected', figure: 'projected', about: '' },
+  now: { positions: OFFENSE, cols: ['projected', 'nx', 'mu', 'mine', 'recentPPG', 'stw'], sort: 'projected', figure: 'projected', about: 'Highest MFL projection first' },
   increase: { positions: TOUCHES, cols: ['change', 'share', 'recentPPG', 'ppg', 'stw', 'depth'], defense: ['change', 'hits', 'passes', 'recentPPG', 'stw', 'depth'], sort: 'change', figure: 'change', about: `At least ${RISE.least} more a game in his last four weeks than before them, biggest rise first.` },
-  out: { positions: OFFENSE, cols: ['spot', 'away', 'projected', 'nx', 'change', 'recentPPG'], defense: ['spot', 'away', 'projected', 'nx', 'change', 'recentPPG'], sort: 'projected', figure: 'projected', about: 'A teammate ahead of him is out. Players the depth chart already lists as starters come first.' },
-  front: { positions: DEFENSE, cols: ['stw', 'recentPPG', 'change', 'hits', 'passes', 'depth'], sort: 'stw', figure: 'stw', about: 'First at his spot on ESPN’s depth chart. Snap counts aren’t in this copy, so the chart stands in for playing time.' },
-  young: { positions: FIELD, cols: ['age', 'exp', 'draft', 'change', 'now', 'ppg', 'stw'], sort: 'ppg', figure: 'ppg', about: `At least ${YOUNG.games} games this season. Age is a filter here, not a grade: positions age differently.` },
+  out: { positions: OFFENSE, cols: ['spot', 'away', 'projected', 'nx', 'change', 'recentPPG'], defense: ['spot', 'away', 'projected', 'nx', 'change', 'recentPPG'], sort: 'projected', figure: 'projected', about: 'A teammate ahead of him is out.', why: 'Players ESPN’s depth chart already lists as starters come first. The others are possible, not confirmed: nobody has said who gets the work.' },
+  front: { positions: DEFENSE, cols: ['stw', 'recentPPG', 'change', 'hits', 'passes', 'depth'], sort: 'stw', figure: 'stw', about: 'First at his spot on ESPN’s depth chart. No snap counts here.', why: 'Snap counts aren’t in this copy, so the chart stands in for playing time. Tackles, hits and passes defended are results. They don’t say how often he was on the field.' },
+  young: { positions: FIELD, cols: ['age', 'exp', 'draft', 'change', 'now', 'ppg', 'stw'], sort: 'ppg', figure: 'ppg', about: `At least ${YOUNG.games} games this season, highest PPG first.`, why: 'Age is a filter here, not a grade: positions age differently.' },
   mym: { positions: FIELD, cols: ['stw', 'ppg', 'recentPPG', 'now', 'gms', 'age'], sort: 'stw', figure: 'stw', about: `At least ${STARTABLE_LEAST} games, most startable at his own position first.` },
   perf: { positions: OFFENSE, cols: ['ppg', 'rank', 'recentPPG', 'tr', 'stw', 'gms'], sort: 'ppg', figure: 'ppg', about: `Players with at least ${STARTABLE_LEAST} games.` },
   eff: { positions: OFFENSE, cols: ['now', ...PLAYS, 'ppg', 'stw'], sort: 'now', figure: 'ppg', about: 'Busiest lately first. Every rate shows its count and ±.' },
@@ -79,7 +79,7 @@ export function findFacts({ snapshot, index, franchiseId, roles, onNews, when = 
     const plays = Object.hasOwn(SHOWS, pos) ? SHOWS[pos] : ['ef'], out = new Map(Object.entries(own())); for (const k of [...FORM, ...plays]) { const c = fromForm(k, pos); if (c) out.set(k, c); }
     const week = here() && matchColumns(here(), { isOpen: () => false, openRow() {} });
     out.set('nx', { label: 'Opponent', sub: wk(), render: (p) => (week ? Opponent(here(), row(p)) : none(gap())), csv: [] });
-    out.set('mu', { label: 'Matchup rank', sub: 'what they give up to him', num: false, value: (p) => (week ? week.mu.sortValue(row(p)) : null), render: (p) => (week ? week.mu.render(row(p)) : none(gap())), csv: [] });
+    out.set('mu', { label: 'Matchup', menuLabel: 'Matchup rank', sub: 'points allowed to his position', num: false, value: (p) => (week ? week.mu.sortValue(row(p)) : null), render: (p) => (week ? week.mu.render(row(p)) : none(gap())), csv: [] });
     return out;
   }
   const ages = (list) => { const left = list.filter((p) => ageOf(p.id) === undefined); if (left.length) askAges(left.map((p) => p.id), onNews); return left.length; };

@@ -29,7 +29,7 @@ export function startableWeeks(player, index) {
   return line && got.length ? { top, games: got.length, line, share: (100 * top) / got.length, few: got.length < STARTABLE_LEAST } : null;
 }
 /** The four categories a game falls in, best first: [key, name, its rule in a few words]. Approved December 28, 2026. Together they are every game he played. */
-export const CATEGORIES = Object.freeze([['boom', 'Boom', 'the top quarter of the startable places'], ['start', 'Startable', 'the rest of the startable places'], ['below', 'Below starter level', 'under the startable line, but at least half its points'], ['bust', 'Bust', 'less than half the points of the last startable score']]);
+export const CATEGORIES = Object.freeze([['boom', 'Boom', 'the top quarter of the startable places'], ['start', 'Startable only', 'the startable places under a boom'], ['below', 'Below starter level', 'under the startable line, but at least half its points'], ['bust', 'Bust', 'less than half the points of the last startable score']]);
 const tenths = (v) => Math.round(v * 10), ladders = new WeakMap();
 /**
  * One ladder for each position: { WR: { line: 39, boom: 10, weeks: [{ boom, line }, …] } }, or null when the starters a week aren't known. line, boom: places.

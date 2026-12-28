@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openWeek, playoffsFrom, phaseOf, schedule, records, boxFacts } from '../src/data/matchups.js';
-import { placeWords, givesUp, RANK_CHECK } from '../src/components/front_office/matchup_view.js';
+import { placeWords, givesUp, givesWords, RANK_CHECK } from '../src/components/front_office/matchup_view.js';
 
 const game = (week, opponent, us, them, more = {}) => ({ week, opponent, home: true, kickoff: null, us, them, final: us !== undefined && us !== null, ...more });
 const games = { byTeam: {
@@ -34,6 +34,8 @@ test('team figures are added up from both sides of each game, and one missing pl
   assert.equal(boxFacts(null, index(), 2), null); assert.equal(boxFacts(book, { ...index(), season: 2025 }, 2), null);
 });
 test('a rank says its own direction', () => {
+  // the word is the fifth of the league the place falls in, the same fifth the marks show: 7th of 32 begins 18.75% of the way down
+  for (const [rank, word] of [[1, 'Allows a lot'], [7, 'Allows a lot'], [8, 'Above average'], [13, 'Above average'], [14, 'Average'], [20, 'Average'], [21, 'Below average'], [26, 'Below average'], [27, 'Allows little'], [32, 'Allows little']]) assert.equal(givesWords({ rank, of: 32 }), word, String(rank));
   assert.equal(givesUp({ rank: 1, of: 32 }), 'the most'); assert.equal(givesUp({ rank: 16, of: 32 }), '16th most'); assert.equal(givesUp({ rank: 17, of: 32 }), '16th fewest'); assert.equal(givesUp({ rank: 32, of: 32 }), 'the fewest'); assert.equal(placeWords({ most: 3, least: 30, of: 32 }), '3rd most');
 });
 test('the published check of the ranks covers every position once', () => { assert.deepEqual(RANK_CHECK.rows.map((r) => r[0]), ['QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB', 'PK', 'PN']); });

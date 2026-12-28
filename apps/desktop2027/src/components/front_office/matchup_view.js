@@ -93,8 +93,11 @@ const Projection = (f, r, w) => { const p = f.projected(r, w); return p == null 
 /** Which fifth of the league a team is in: 5 gives up the most, 1 the least. */
 const fifth = (a) => Math.max(1, Math.ceil(((a.of - a.rank + 1) / a.of) * 5)), givesTitle = (a, pos) => `Gives up ${one(a.perGame)} UPS points a game to ${WORDS[pos]}: ${ordinal(a.rank)} most of ${a.of}.`, Bars = (a) => h('span', { class: 'mx-bars', 'aria-hidden': 'true' }, Array.from({ length: 5 }, (_, i) => h('i', { class: i < fifth(a) ? 'is-on' : null })));
 /** How much the other team gives up, as five marks and its place: all five is the most generous fifth of the league. The marks repeat the words. */
+/** What the place means, one name for each of the five marks. It says what has happened, not what will. */
+const GIVES = ['Allows little', 'Below average', 'Average', 'Above average', 'Allows a lot'];
+export const givesWords = (a) => GIVES[fifth(a) - 1];
 function Rank(a, pos) {
-  return h('span', { class: 'mx-rank', title: givesTitle(a, pos) }, Bars(a), h('span', null, h('b', null, givesUp(a)), small(`${one(a.perGame)} a game`)));
+  return h('span', { class: 'mx-rank', title: givesTitle(a, pos) }, Bars(a), h('span', null, h('b', null, givesWords(a)), small(givesUp(a), h('span', { class: 'mx-avg' }, `, ${one(a.perGame)} a game`))));
 }
 /** One earlier score a week, newest last: a bye and a missed week each say so. */
 function LastScores(f, r) {
@@ -122,7 +125,7 @@ export function nextColumns(f) {
   const line = (r) => f.next(r), num = (w) => (w ? opponentText(w.game).slice(3) : null);
   return {
     nx: { label: 'Next opponent', sortValue: (r) => num(line(r)), render: (r) => NextGame(f, r) },
-    mu: { label: 'Matchup rank', sortValue: (r) => line(r)?.allows?.rank ?? null, render: (r) => { const a = line(r)?.allows; return a ? Rank(a, r.pos) : none('Not known'); } },
+    mu: { label: 'Matchup rank', sub: 'points allowed to his position', sortValue: (r) => line(r)?.allows?.rank ?? null, render: (r) => { const a = line(r)?.allows; return a ? Rank(a, r.pos) : none('Not known'); } },
     pj: { label: 'Projection', phoneLabel: 'Proj.', num: true, sortValue: (r) => { const w = line(r); return w ? f.projected(r, w.week) : null; }, render: (r) => { const w = line(r); return w ? Projection(f, r, w.week) : none('No games left'); } },
     tw: { label: f.open ? `Week ${f.open} points` : 'Last week', phoneLabel: f.open ? `Wk ${f.open}` : 'Last week', num: true, sortValue: (r) => f.result(r, f.open).points, render: (r) => (f.open ? Result(f, r, f.open) : none('The season is over')) },
   };
@@ -137,7 +140,7 @@ export function matchColumns(f, { isOpen, openRow, rows = [] }) {
     ...(begun ? { act: { label: 'Actual', sub: 'UPS points', num: true, sortValue: (r) => f.result(r).points, render: (r) => Result(f, r, f.week) } } : {}),
     pj: { label: f.past ? 'Archived projection' : 'Projection', phoneLabel: f.past ? 'Archived proj.' : 'Proj.', sub: f.past ? 'MFL, timing unknown' : 'MFL', num: true, sortValue: (r) => f.projected(r), render: (r) => (f.now_(r)?.bye ? small('Bye') : late(r) ? h('span', { class: 'mx-proj' }, h('span', null, Projection(f, r, f.week)), late(r)) : f.past && f.readWhen(r) === 'pregame' ? h('span', { class: 'mx-proj' }, h('span', null, Projection(f, r, f.week)), small('read before kickoff')) : Projection(f, r, f.week)) },
     ...(playing ? { lv: { label: 'Live projection', phoneLabel: 'Live proj.', sub: 'so far + time left', num: true, sortValue: (r) => f.result(r).finish, render: (r) => { const g = f.result(r); return g.finish == null || (g.finish === 0 && listedOut(r)) ? none(g.finish === 0 ? `Listed ${listedOut(r)}` : g.phase === 'over' ? 'His game is over' : 'Not playing now') : h('i', null, one(g.finish)); } } } : {}),
-    mu: { label: 'Matchup rank', sub: so, sortValue: (r) => allows(r)?.rank ?? null, render: (r) => { const a = allows(r); return a ? Rank(a, r.pos) : f.now_(r)?.bye ? none('Bye') : none(f.past ? 'No earlier games to rank from' : 'Not known'); } },
+    mu: { label: 'Matchup rank', sub: so || 'points allowed to his position', sortValue: (r) => allows(r)?.rank ?? null, render: (r) => { const a = allows(r); return a ? Rank(a, r.pos) : f.now_(r)?.bye ? none('Bye') : none(f.past ? 'No earlier games to rank from' : 'Not known'); } },
     ga: { label: 'Gives up', sub: 'a game to his position', num: true, sortValue: (r) => allows(r)?.perGame ?? null, render: (r) => (allows(r) ? one(allows(r).perGame) : none('Not known')) },
     foe: { label: 'How good the opponent is', sub: so, sortValue: (r) => { const x = f.record(foeOf(f, r)); return x?.games ? (x.wins + x.ties / 2) / x.games : null; }, render: (r) => Foe(f, r) },
     ppg: { label: 'PPG', sub: season, num: true, sortValue: form('ppg'), render: (r) => num(form('ppg')(r)) }, l4: { label: 'Last 4', sub: latest, num: true, sortValue: form('lastFour'), render: (r) => num(form('lastFour')(r)) },
@@ -207,7 +210,7 @@ export function MatchupSource(f, rows, { next = false } = {}) {
   const point = (k, v) => [h('dt', null, k), h('dd', null, v)];
   return h('div', { class: 'mx-line' }, h('p', null, lead, proj, rank, !next && !past ? [' ', h('a', { class: 'ulink', href: sectionHref('game-day', 'Lineup') }, 'Set your lineup in Game Day')] : null),
     h('details', { class: 'fo-how mx-read', 'data-more': 'mx-read' }, h('summary', { 'data-fk': 'mx-read' }, 'How to read these figures'), h('dl', { class: 'fo-box-d fo-means' },
-      point('Matchup rank', '“The most” is the team that gives up the most UPS points a game to his position, of 32. Five marks is the most generous fifth of the league, one is the stingiest. It says what has happened. It is a weak guide to one week.'),
+      point('Matchup rank', '“The most” is the team that gives up the most UPS points a game to his position, of 32. The words and the marks say which fifth of the league that is: allows a lot, above average, average, below average, allows little. It says what has happened. It is a weak guide to one week.'),
       point('Actual', 'UPS points he has scored. A zero says which kind it is: he played and scored nothing, he has no NFL statistics for that week, or nobody here knows yet. A dash is a score that isn’t here, never a zero.'),
       point('Projection', 'MFL’s estimate of his UPS points. Once his game has begun, a figure read after kickoff says so, because it may not be what MFL said before the game. A dash means MFL has none for him. It isn’t a score, and it isn’t xFP.'),
       point('Archived projection', 'What MFL has on file for a finished week. MFL doesn’t say when it last changed, so it isn’t called a pregame projection. One that was kept with proof it was read before kickoff says “read before kickoff.”'),
