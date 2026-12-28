@@ -1,4 +1,4 @@
 {
-  "build": "2026.12.25.1",
-  "label": "Your Contracts page now says when MFL hasn't confirmed a contract for one of your players."
+  "build": "2026.12.28.1",
+  "label": "A player with a new contract no longer shows a Tag button."
 }

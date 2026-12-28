@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import vm from "node:vm";
 import { t, test, run } from "./fixtures/mini_test.mjs";
-import { ADMIN_KEY, callWorker, makeMfl, makeWorkerEnv, newServer, quiet, workerFetch } from "./fixtures/worker_harness.mjs";
+import { ADMIN_KEY, callWorker, makeMfl, makeWorkerEnv, newServer, quiet, workerFetch, contractRanOut } from "./fixtures/worker_harness.mjs";
 import { applyMigrations } from "./fixtures/d1_sqlite.mjs";
 import { settle } from "./fixtures/contract_settle.mjs";
 
@@ -53,6 +53,8 @@ function world() {
 }
 const refuses = async (label, arrange, call, says, status = 502) => { const W = world(); arrange(W); const r = await call(W); t.equal(W.sent().length, 0, `${label}: written`); t.equal(r.status, status, `${label}: ${r.status} ${r.text.slice(0, 300)}`); t.match(r.text, says, label); return { W, r }; };
 
+/** The player's contract ran out after last season, so a tag is allowed. */
+const canTag = (W) => { contractRanOut(W.mfl, "15000"); return W; };
 const change = (more) => ({ L: "74598", YEAR: "2026", leagueId: "74598", year: "2026", type: "MANUAL_CONTRACT_UPDATE", submission_kind: "manual", player_id: "15000", player_name: "Test Player", franchise_id: "0003", franchise_name: "Gride", position: "WR",
   salary: 20000, contract_year: 2, contract_status: "Vet-FAA", contract_info: "CL 2| TCV 40K| AAV 20K", commish_override_flag: 1, ...more });
 const ENTRIES = { "a correction": ["/commish-contract-update", change()], "a Mid-Year Multi": ["/offer-mym", change({ type: "MYM", submission_kind: "mym", contract_status: "Vet-MYM" })],
@@ -102,7 +104,7 @@ test("what each page says is what happened, and one request is sent to MFL once"
     t.match(r.said, says, `${page}, ${label}`); t.equal(sent(), 1, `${page}, ${label}: sent ${sent()} times`); t.equal(r.log.length, label === "accepted" ? 1 : 2, `${page}, ${label}`);
   }
   for (const [page, post] of Object.entries(PAGES)) { const W = world(); W.unlisted = ["15000"]; const r = await post(W, EXT_1()); t.match(r.said, /isn't on MFL's contract list.*nothing was changed/, page); t.equal(W.sent().length, 0); }
-  const T = world(); T.fail.salaries = 500; t.match((await PAGES["Front Office"](T, { ...EXT_1(), submission_kind: "tag", contract_status: "TAG", contract_year: 1, tag_side: "OFFENSE", override_tag_deadline: 1 })).said, /Unable to verify existing franchise tags/);
+  const T = world(); T.fail.salaries = 500; t.match((await PAGES["Front Office"](T, { ...EXT_1(), submission_kind: "tag", contract_status: "TAG", contract_year: 1, tag_side: "OFFENSE", override_tag_deadline: 1 })).said, /tags already in use couldn't be read.*Nothing was changed/);
 });
 test("entering a request again by hand sends it again, and nothing is sent that couldn't be put on file first", async () => {
   for (const time of [["2026-12-25T15:00:00.000Z", "2026-12-25T15:01:00.000Z"], [undefined, undefined]]) { const W = world(), sent = importing(W, () => new Response("<error>Invalid salary</error>")); for (const submitted_at_utc of time) await PAGES["Front Office"](W, { ...EXT_1(), submitted_at_utc }); t.equal(sent(), 2); }
@@ -157,9 +159,9 @@ test("the terms he already has: nothing is sent, nobody waits, and it says so; f
   for (const [page, post] of Object.entries(PAGES)) for (const more of [{}, { contract_status: "" }, { salary: 30000 }].slice(0, page === "phone" ? 1 : 3)) { const W = world(), r = await post(W, { ...NOW, ...more }); t.equal(r.said, says, page); t.equal(W.sent().length, 0); const next = await W.post("/commish-contract-update", change()); t.equal(next.status, 200, next.text.slice(0, 250)); t.equal(W.sent().length, 1, `${page}: straight after`); }
   const W = world(); for (const more of [{}, { submitted_at_utc: "2026-12-25T15:00:00.000Z" }]) { const r = await W.post("/commish-contract-update", { ...NOW, ...more }); t.deepEqual([r.status, r.json.ok, r.json.reason, r.json.details.reason, r.json.code, r.json.status], [409, false, says, says, "no_change", "import_no_change"]); }
   for (const differs of [{ salary: 31000 }, { contract_year: 1 }, { contract_status: "Vet-WW" }, { contract_info: "CL 2|TCV 60K|AAV 30K" }]) { const X = world(), r = await X.post("/commish-contract-update", { ...NOW, ...differs }); t.equal(r.status, 200, `${JSON.stringify(differs)}: ${r.text.slice(0, 250)}`); t.equal(X.sent().length, 1); }
-  const T = world(); t.equal((await T.post("/commish-contract-update", TAG)).status, 200); const twice = await T.post("/commish-contract-update", { ...TAG, submitted_at_utc: "2026-12-25T15:01:00.000Z" }); t.deepEqual([twice.status, twice.json.ok, twice.json.details.reason, T.sent().length], [200, true, says, 1], twice.text.slice(0, 250));
+  const T = canTag(world()); t.equal((await T.post("/commish-contract-update", TAG)).status, 200); const twice = await T.post("/commish-contract-update", { ...TAG, submitted_at_utc: "2026-12-25T15:01:00.000Z" }); t.deepEqual([twice.status, twice.json.ok, twice.json.details.reason, T.sent().length], [200, true, says, 1], twice.text.slice(0, 250));
   // a tag or an untag that landed while its answer was lost: entered again it isn't sent, and our own record gets it, once
-  const L = world();
+  const L = canTag(world());
   const rec = () => [L.env.UPS_MFL_DB.raw.prepare("SELECT action FROM ups_tag_submissions").all().map((r) => r.action).join(), L.env.UPS_MFL_DB.raw.prepare("SELECT COUNT(*) AS n FROM ups_tag_master").get().n]; let lose = true; const sent = importing(L, async (go) => { const r = await go(); if (lose) throw new Error("lost"); return r; });
   const UNTAG = change({ submission_kind: "untag", tag_side: "OFFENSE", salary: 1000, contract_year: 1, contract_status: "WW", contract_info: "CL 1|TCV 1K|AAV 1K", override_tag_deadline: 1 });
   for (const [step, body, after] of [["tag", TAG, ["tag", 1]], ["untag", UNTAG, ["tag,untag", 0]]]) {
@@ -182,8 +184,8 @@ test("a change of salary alone goes through and is on file, and isn't announced;
     const W = world(), posts = told(W), r = await W.post("/commish-contract-update", { ...NOW, ...more }); t.deepEqual([r.status, r.json.ok, W.sent().length, posts()], [200, true, 1, [says, says]], `${label}: ${r.text.slice(0, 300)}`); t.equal(landed(W), "1", label);
   }
   // a tag that landed while its answer was lost, caught up later: on our record, told to nobody. A tag that goes straight through is told as before.
-  const T = world(), first = told(T); t.equal((await T.post("/commish-contract-update", TAG)).status, 200); t.deepEqual(first(), [true, true], "a tag");
-  const L = world(); let lose = true; importing(L, async (go) => { const r = await go(); if (lose) throw new Error("lost"); return r; }); const later = told(L);
+  const T = canTag(world()), first = told(T); t.equal((await T.post("/commish-contract-update", TAG)).status, 200); t.deepEqual(first(), [true, true], "a tag");
+  const L = canTag(world()); let lose = true; importing(L, async (go) => { const r = await go(); if (lose) throw new Error("lost"); return r; }); const later = told(L);
   t.equal((await L.post("/commish-contract-update", TAG)).status, 502); lose = false; t.deepEqual((await settle(L.env)).map((r) => r.status), [200]); const r = await L.post("/commish-contract-update", TAG);
   t.deepEqual([r.status, L.env.UPS_MFL_DB.raw.prepare("SELECT COUNT(*) AS n FROM ups_tag_submissions").get().n, later()], [200, 1, [false, false]], r.text.slice(0, 300));
 });
@@ -238,7 +240,7 @@ const noTag = async (label, arrange, says, more) => { const W = world(); arrange
 test("a tag whose result isn't known: the page's step that takes the player off the roster again is refused", async () => {
   const off = (W) => W.post("/roster-workbench/action", { action: "unload_player", league_id: "74598", season: "2026", franchise_id: "0003", player_id: "15000" });
   for (const [label, answer, stays] of [["not read back", async (go, W) => { const r = await go(); W.fail.salaries = 500; return r; }, true], ["nothing changed", () => new Response("<status>OK</status>"), true], ["no answer", () => { throw new Error("timed out"); }, true], ["refused", () => new Response("<error>Invalid salary</error>"), false], ["accepted", (go) => go(), false]]) {
-    const W = world(), sent = importing(W, (go) => answer(go, W)), r = await W.post("/commish-contract-update", TAG); t.equal(sent(), 1, `${label}: ${r.text.slice(0, 200)}`);
+    const W = canTag(world()), sent = importing(W, (go) => answer(go, W)), r = await W.post("/commish-contract-update", TAG); t.equal(sent(), 1, `${label}: ${r.text.slice(0, 200)}`);
     delete W.fail.salaries; const u = await off(W); t.equal(u.json.code === "contract_not_known", stays, `${label}: ${u.status} ${u.text.slice(0, 200)}`); if (stays) { t.equal(u.status, 409); t.equal(W.forms.length, 0); t.match(u.json.error, /stays on the roster/); }
     W.env.UPS_MFL_DB.raw.prepare("UPDATE ups_settings SET updated_at = ? WHERE key LIKE 'contract_send:%'").run(new Date(Date.now() - 660000).toISOString()); t.notEqual((await off(W)).json.code, "contract_not_known", `${label}, eleven minutes later`);
   }
