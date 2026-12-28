@@ -23,7 +23,7 @@ const EMPTY='const CONTRACT_REVIEW = null;\n';
 /** The server file with the review in it. Refused unless its one empty place is there. */
 export function withReview(server,{review}){if(server.split(EMPTY).length!==2)refuse('the server file has no place for the review');return server.replace(EMPTY,()=>'const CONTRACT_REVIEW = '+quoted(review)+';\n');}
 /** A few long pieces of the review, to prove no file a page can load holds any of it. */
-export const reviewMarks=({review})=>{const r=JSON.parse(review);return [...r.items.map(i=>'"'+i.id+'"'),...r.errors.map(e=>'"'+e.id+'"'),...Object.keys(r.rulings).map(k=>'"'+k+'"'),...Object.values(r.rulings).map(x=>x.text.slice(0,60))].filter(t=>t.length>7);};
+export const reviewMarks=({review})=>{const r=JSON.parse(review);return [...r.items.map(i=>'"'+i.id+'"'),...r.errors.map(e=>'"'+e.id+'"'),...r.tags.flatMap(t=>['"'+t.id+'"',t.why.slice(0,60)]),...Object.keys(r.rulings).map(k=>'"'+k+'"'),...Object.values(r.rulings).map(x=>x.text.slice(0,60))].filter(t=>t.length>7);};
 /**
  * Does this history fit the season being played? facts: the text of src/data/contract_facts.js, which names the log the player page reads. log: that log's own text, or null.
  * -> {refuse, notes}. refuse: it would show something wrong, so nothing is built. notes: something isn't there yet. The page says so itself (the season reads "Not yet

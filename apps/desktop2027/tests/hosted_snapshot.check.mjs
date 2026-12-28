@@ -109,7 +109,7 @@ test('last season’s call-ups: one file, pinned by the stamp, nothing from an o
 test('the contract history is a file of its own, and what only the commissioner may read is in the server file and nowhere else',()=>inTemp(dir=>{
  const contractHistory={book:madeUpHistory(),review:JSON.stringify(MADE_UP_REVIEW)},r=buildCandidate(APP,dir,sample(),{...options,contractHistory}),files=fs.readdirSync(dir,{recursive:true}).map(String).filter(f=>fs.statSync(path.join(dir,f)).isFile());
  assert.match(r.stamp.contractHistorySha256,/^[0-9a-f]{64}$/);assert.match(fs.readFileSync(path.join(dir,'js/data/contract_history_book.js'),'utf8'),/501\|/);
- const holding=mark=>files.filter(f=>fs.readFileSync(path.join(dir,f)).includes(mark));for(const mark of ['OI-901','EE-901','CRR-901','stays beside it as evidence'])assert.deepEqual(holding(mark),['_worker.js'],mark);
+ const holding=mark=>files.filter(f=>fs.readFileSync(path.join(dir,f)).includes(mark));for(const mark of ['OI-901','EE-901','TN-901','CRR-901','stays beside it as evidence'])assert.deepEqual(holding(mark),['_worker.js'],mark);
  assert.deepEqual(verifyCandidate(APP,dir,sample(),{...options,contractHistory}),r);assert.throws(()=>verifyCandidate(APP,dir,sample(),options),/differ/);
  // any of it in a file the page can load stops the build
  inTemp(d=>assert.throws(()=>buildCandidate(APP,d,sample(),{...options,contractHistory:{...contractHistory,book:madeUpHistory()+'\n9|Nine, He|RB|[{"x":"OI-901"}]'}}),/commissioner review in js\/data\/contract_history_book\.js/));

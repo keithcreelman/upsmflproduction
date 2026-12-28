@@ -1,8 +1,8 @@
 // A made-up contract history in the shape the private build's has (scripts/contract_history_private.py). No player, team or deal here is real.
 import { HISTORY_VERSION } from '../../src/data/contract_history.js';
 const head = { version: HISTORY_VERSION, first: 2011, last: 2025, asOf: '2026-12-26', rulings: { 'n1': 'The commissioner let this contract stand as filed.' },
-  // kept and then tagged again; that second one, kept until it ran out; won by another team; let go before the auction; taken back; never on record
-  tags: [{ y: 2022, p: '506', t: 1, r: 'u', k: 'd', l: 1, s: 'u' }, { y: 2022, p: '504', t: 1, r: 'q', b: 20220301, x: [20220501, 'x', 8, 61] }, { y: 2021, p: '504', t: 1, r: 'e', k: 't', o: 38, m: 41, q: 20210501, b: 20220301, a: 2, c: 1, x: [20220501, 'x', 8, 61] }, { y: 2020, p: '504', t: 1, r: 'a', k: 'f', m: 30, q: 20200501 },
+  // kept and then tagged again; that second one, kept until it ran out; won by another team; let go before the auction
+  tags: [{ y: 2021, p: '504', t: 1, r: 'e', k: 't', o: 38, m: 41, q: 20210501, b: 20220301, a: 2, c: 1, x: [20220501, 'x', 8, 61] }, { y: 2020, p: '504', t: 1, r: 'a', k: 'f', m: 30, q: 20200501 },
     { y: 2013, p: '503', t: 1, r: 'w', k: 'f', o: 35, m: 40, q: 20130601, d: 20130610, w: 7 }, { y: 2012, p: '502', t: 8, r: 'd', k: 'o', m: 12, q: 20120501, d: 20120701, i: 'A made-up note' }] };
 const book = {
   // five contracts: a draft pick extended, restructured and traded; a waiver claim; two short stays; and one still running through 2027
@@ -17,10 +17,10 @@ const book = {
   502: [
     { k: '201208010900-LOD', h: 'c', t: 8, y: [2012, null], p: null, o: null, s: [[2012, [[1, 2, 8, null, null, 'UU']]]], x: ['m', 20120920, 0] },
     { k: '201208300900-AUC', h: 'a', t: 1, y: [2012, 2012], p: 2, o: [2], b: 1, s: [[2012, [[4, 6, 1, null, 2012, 'UC', [2, 9, null, null]], [7, 16, 1, 9, 2012, 'RC']]]], e: [{ e: 'C', d: [20121001, 20121020], m: 9, t: 1, i: 'His 2012 salary went from $2,000 to $9,000' }], x: ['e', 20130301, 0] }],
-  // tagged and kept, on a request alone, then asked for again and taken back; tagged and lost, its end not logged; drafted before the day his file starts; picked up and cut between two weeks; then years added before a season and during one
+  // tagged and kept, on a request alone; tagged and lost, its end not logged; drafted before the day his file starts; picked up and cut between two weeks; then years added before a season and during one
   504: [
     { k: '202008010900-AUC', h: 'a', t: 1, y: [2020, 2020], p: 30, o: [30], s: [[2020, [[1, 16, 1, 30, 2020, 'CC']]], [2021, [[1, 17, 1, 41, 2021, 'CC']]]], x: ['e', 20220301, 0],
-      e: [{ e: 'G', d: 20210501, t: 1, y: 2021, m: 41, o: 38, k: 't', q: 's', s: [[2021, 41]], z: 'k' }, { e: 'Q', d: 2022, t: 1, y: 2022, z: 'q', n: 1 }] },
+      e: [{ e: 'G', d: 20210501, t: 1, y: 2021, m: 41, o: 38, k: 't', q: 's', s: [[2021, 41]], z: 'k' }] },
     { k: '202205010900-ERA', h: 'x', t: 8, y: [2022, 2022], p: 61, o: [61], g: [1], s: [[2022, [[1, 17, 8, 61, 2022, 'CC']]]], x: ['u', 20230505, 0] },
     { k: '202311180900-OTH', h: 'd', t: 6, y: [2023, 2025], o: [2, null, null], z: 20230628, s: [[2023, [[1, 17, 6, 2, 2025, 'CC']]]], x: ['c', 20240719, 2] },
     { k: '202412180900-BID', h: 'b', t: 3, y: [2024, 2024], p: 1, o: [1], s: [], e: [{ e: 'T', d: 20241219, t: 5, u: 3 }], x: ['c', 20241220, 1] },
@@ -53,5 +53,6 @@ export const MADE_UP_REVIEW = { version: HISTORY_VERSION, baseline: '3.2', asOf:
   corrections: [
     { id: 'UC-9001', approval: 'Proposed', class: 'material', effect: 'adds', why: 'The approved package lacks 2026', terms: 'agreed terms', change: 'Salaries first agreed', player: 'Sample, One', pos: 'RB', playerId: '501', contractId: '501-202507251200-AUC', teams: [2], seasons: [2025, 2026], was: '$15,000 in 2025, blank in 2026', now: '$15,000 in 2025, $5,000 in 2026', confidence: 'Reconstructed', proof: 'Each year is stated by the owner’s own post', notProved: 'No MFL record gives 2026.', decide: false, openItem: 'OI-901', evidence: [['The team’s post', '2025-08-01', 'States every year (“15 and 5”)', 'League forum, t1 post 1']], history: [['2026-12-27', 'Added'], ['2026-12-28', 'Checked again']] },
     { id: 'UC-9002', approval: 'Withdrawn', class: 'material', effect: 'changes', why: 'x', terms: 'type of change', change: 'Years added before the season', player: 'Sample, Two', pos: 'RB', playerId: '502', contractId: '502-201208300900-AUC', teams: [1], seasons: [2012], was: 'Mid-Year Multi', now: 'Years added before the season', confidence: null, proof: 'A made-up record says otherwise.', notProved: null, decide: false, openItem: null, evidence: [['League rule', null, 'A made-up rule', 'League rule']], history: [['2026-12-28', 'Withdrawn']] }],
+  tags: [{ id: 'TN-901', season: 2022, team: 1, player: 'Sample, Four', pos: 'RB', playerId: '504', type: 'Offense tag', price: 12000, asked: '2022-05-01', outcome: 'Withdrawn', why: 'A made-up reason: team 0001 chose someone else', source: 'A made-up form' }],
   errorsAre: 'A made-up sentence about one corrected team-week.',
   errors: [{ id: 'EE-901', season: 2019, week: 6, team: 4, wronglyOver: 7000, now: 'not over the cap', changed: 'Sample, One: $19,000 (active) to $12,000 (active)', why: 'a made-up reason', fixedIn: 'v3.2', firstSix: true }] };

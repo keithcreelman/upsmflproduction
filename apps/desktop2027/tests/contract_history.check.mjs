@@ -57,7 +57,7 @@ test('a later history that covers 2026 replaces MFL’s row for it: the season i
 });
 test('a spring auction says who had tagged him and how that is known, and a draft pick keeps the day he was drafted', () => {
   const [kept, lost, pick, brief] = contractsOf('504', TEXT); assert.deepEqual([kept.tagged, lost.tagged, pick.tagged], [null, { franchiseId: '0001', proof: null }, null], 'a tag his own team kept is a step on the contract he had, not a beginning');
-  const [tag, asked] = kept.events; assert.deepEqual([tag.kind, tag.now, tag.opening, tag.amount, tag.tag], ['tag', 2021, 38000, 41000, { is: 'kept', type: 'transition', asked: true }]); assert.deepEqual([asked.kind, asked.date, asked.tag.is, asked.tag.asked], ['tagAsked', null, 'withdrawn', false]); assert.equal(lost.franchiseId, '0008');
+  const [tag] = kept.events; assert.equal(kept.events.length, 1); assert.deepEqual([tag.kind, tag.now, tag.opening, tag.amount, tag.tag], ['tag', 2021, 38000, 41000, { is: 'kept', type: 'transition', asked: true }]); assert.equal(lost.franchiseId, '0008');
   assert.equal(pick.start, '2023-06-28'); assert.deepEqual(pick.original, [2000, null, null]); assert.deepEqual([brief.seasons, brief.end.date], [[], '2024-12-20']);
 });
 test('a tag another team won ends the contract, and the next one begins with it: neither tells the other’s story', () => {
@@ -70,9 +70,9 @@ test('a ruling sets the contract’s figure and isn’t MFL’s record: it is co
   const k = of('503')[1], s = k.seasons[1]; assert.deepEqual([s.parts[0].salary, s.parts[0].sure.salary, s.mfl.salary], [60000, 'ruled', 45000]); assert.deepEqual(coverage([k]), { seasons: 2, confirmed: 1, ruled: 1, reconstructed: 0, disputed: 0, unknown: 0 });
 });
 test('the league’s tags: each its own event, kept apart by how it came out, with where he went next told only here', () => {
-  const t = tagHistory(TEXT); assert.deepEqual(t.map((x) => [x.season, x.playerId, x.result, x.carried, x.kept]), [[2022, '506', 'unknown', false, false], [2022, '504', 'withdrawn', false, false], [2021, '504', 'expired', true, true], [2020, '504', 'again', true, true], [2013, '503', 'lost', true, false], [2012, '502', 'dropped', true, false]]);
-  assert.deepEqual([t[2].inARow, t[2].sameContract, t[2].next, t[3].inARow], [2, true, { date: '2022-05-01', how: 'springAuction', franchiseId: '0008', price: 61000 }, 1]); assert.deepEqual([t[4].wonBy, t[4].price, t[4].next], ['0007', 40000, null]); assert.deepEqual([t[0].price, t[0].opening, t[0].type, t[0].proof], [null, null, 'defense', 'unknown']); assert.equal(tagHistory(), null, 'the public copy has none');
-  assert.throws(() => tagHistory(TEXT.replace('"r":"w"', '"r":"zz"'))); assert.throws(() => tagHistory(TEXT.replace('"p":"503"', '"p":"999"')));
+  const t = tagHistory(TEXT); assert.deepEqual(t.map((x) => [x.season, x.playerId, x.result, x.kept]), [[2021, '504', 'expired', true], [2020, '504', 'again', true], [2013, '503', 'lost', false], [2012, '502', 'dropped', false]]);
+  assert.deepEqual([t[0].inARow, t[0].sameContract, t[0].next, t[1].inARow], [2, true, { date: '2022-05-01', how: 'springAuction', franchiseId: '0008', price: 61000 }, 1]); assert.deepEqual([t[2].wonBy, t[2].price, t[2].next], ['0007', 40000, null]); assert.equal(tagHistory(), null, 'the public copy has none');
+  for (const code of ['zz', 'q', 'j', 'u']) assert.throws(() => tagHistory(TEXT.replace('"r":"w"', `"r":"${code}"`)), 'a tag that was never carried out isn’t the owners’ to see: the file is refused'); assert.throws(() => contractsOf('504', TEXT.replace('"e":"G"', '"e":"Q"').replace('"e":"G"', '"e":"Q"'))); assert.throws(() => tagHistory(TEXT.replace('"p":"503"', '"p":"999"')));
 });
 test('everyone it covers can be found, by the permanent ID, with the name the way it is said', () => {
   assert.deepEqual(everyoneInHistory(TEXT), [501, 502, 503, 504, 505, 506].map((id) => ({ id: String(id), name: `${id} Sample`, pos: 'RB' }))); assert.deepEqual(inHistory('0502', TEXT), { id: '502', name: '502 Sample', pos: 'RB' }); assert.equal(inHistory('9', TEXT), null); assert.deepEqual([everyoneInHistory(), inHistory('501')], [[], null]);
@@ -117,6 +117,6 @@ if (process.env.UPS_CONTRACT_HISTORY) test('the real history, every player: each
     for (const c of all) if (c.continues) assert.ok(ids.has(c.continues), `${c.id} continues one that isn’t here`);
   }
   assert.deepEqual([players, ids.size, seasons, nobody], [2900, 10969, 11653, 8]);
-  const tags = tagHistory(book), done = tags.filter((t) => t.carried), n = (r) => tags.filter((t) => t.result === r).length; assert.deepEqual([tags.length, new Set(tags.map((t) => t.playerId)).size, done.length, new Set(done.map((t) => t.playerId)).size], [144, 116, 132, 107]);
-  assert.deepEqual(['expired', 'running', 'again', 'cut', 'extended', 'lost', 'dropped', 'withdrawn', 'rejected', 'unknown'].map(n), [65, 5, 9, 21, 4, 13, 15, 7, 3, 2]); assert.equal(done.filter((t) => t.inARow > 1).length, 12); assert.ok(tags.every((t) => t.inARow <= 2)); assert.ok(!done.some((t) => t.season > 2021 && t.inARow > 1), 'none in back-to-back seasons after 2021');
+  const tags = tagHistory(book), done = tags, n = (r) => tags.filter((t) => t.result === r).length; assert.deepEqual([tags.length, new Set(tags.map((t) => t.playerId)).size], [132, 107]);
+  assert.deepEqual(['expired', 'running', 'again', 'cut', 'extended', 'lost', 'dropped'].map(n), [65, 5, 9, 21, 4, 13, 15]); assert.equal(done.filter((t) => t.inARow > 1).length, 12); assert.ok(tags.every((t) => t.inARow <= 2)); assert.ok(!done.some((t) => t.season > 2021 && t.inARow > 1), 'none in back-to-back seasons after 2021');
 });
