@@ -102,12 +102,17 @@ const { L, page, full, to, clean, done } = await site(browser, { theme, width, b
 test('Player page: a long name and a long injury never push the buttons off the page, and a figure is whole or not there', { skip: !tools }, async () => {
   const browser = await tools.pw.chromium.launch();
   try {
-    await Promise.all([1440, 1280, 1201, 1024, 820, 768, 375, 320].map(async (width) => {
-      const { L, page, full, to, done } = await site(browser, { theme: 'light', width }), star = L.snapshot.rosters.rows.find((p) => p.franchiseId === ME && p.position === 'RB'); await to(`player/${star.playerId}/history`); await full.locator('h1').waitFor();
-      await full.locator('.pp-con').evaluate((e) => { e.querySelector('.pp-nm').firstChild.textContent = 'Bartholomew Longname-Worthington'; for (const x of e.querySelectorAll('.pp-inj')) x.textContent = 'Injured reserve · Lower leg'; });
-      const seen = await full.locator('.pp-con').evaluate((e) => { const box = e.querySelector('.pp-fs').getBoundingClientRect(), r = (x) => x.getBoundingClientRect(); return { over: document.documentElement.scrollWidth - innerWidth, last: Math.max(...[...e.querySelectorAll('.pp-z button')].map((b) => r(b).right)) - innerWidth, cut: getComputedStyle(e.querySelector('.pp-fs')).display === 'flex' ? [...e.querySelectorAll('.pp-f')].filter((f) => r(f).top < box.bottom - 2 && r(f).top >= box.top - 2 && r(f).right > box.right + 1).length : 0 }; });
-      assert.ok(seen.over <= 0 && seen.last <= 0, `${width}: ${JSON.stringify(seen)}`); assert.equal(seen.cut, 0, `no figure cut at ${width}`); await done();
-    }));
+    const { L, page, full, to, done } = await site(browser, { theme: 'light', width: 1440 }), star = L.snapshot.rosters.rows.find((p) => p.franchiseId === ME && p.position === 'RB'); await to(`player/${star.playerId}/history`); await full.locator('.pp-con').waitFor();
+    for (const width of [1440, 1280, 1201, 1024, 820, 768, 375, 320]) {   // one page, made narrower: the long words go in and are measured in the same step, so no redraw comes between
+      await page.setViewportSize({ width, height: 900 }); await page.waitForFunction((w) => innerWidth === w && document.documentElement.scrollWidth <= innerWidth, width);   // the site's top bar fits itself a moment after a resize
+      const seen = await page.evaluate(() => {
+        const e = document.querySelector('.pp-full .pp-con'), r = (x) => x.getBoundingClientRect(); e.querySelector('.pp-nm').firstChild.textContent = 'Bartholomew Longname-Worthington'; for (const x of e.querySelectorAll('.pp-inj')) x.textContent = 'Injured reserve · Lower leg';
+        const own = e.querySelector('.pp-f'), all = own.parentElement; e.querySelectorAll('.pp-f.is-extra').forEach((n) => n.remove()); for (const [b, s] of [['QB32', '154.6 PTS'], ['$38,000', 'in 2026, $62,000, $86,000'], ['vs CLE', 'Week 16']]) { const n = own.cloneNode(true); n.className = 'pp-f is-extra'; n.replaceChildren(Object.assign(document.createElement('b'), { textContent: b }), Object.assign(document.createElement('small'), { textContent: s })); all.append(n); }   // as many figures as a real player has
+        const fs = e.querySelector('.pp-fs'), box = fs && r(fs); return { over: document.documentElement.scrollWidth - innerWidth, last: Math.max(...[...e.querySelectorAll('.pp-z button')].map((b) => r(b).right)) - innerWidth, wide: innerWidth, cut: fs && getComputedStyle(fs).display === 'flex' ? [...e.querySelectorAll('.pp-f')].filter((f) => r(f).top < box.bottom - 2 && r(f).top >= box.top - 2 && r(f).right > box.right + 1).length : 0 };
+      });
+      assert.equal(seen.wide, width); assert.ok(seen.over <= 0 && seen.last <= 0, `${width}: ${JSON.stringify(seen)}`); assert.equal(seen.cut, 0, `no figure cut at ${width}`);
+    }
+    await done();
   } finally { await browser.close(); }
 });
 /** Opens everything on the player page in one step on the live page. Through a locator the section can be redrawn between finding it and opening it, and then a copy nobody sees is opened. The page itself keeps what is open. */
