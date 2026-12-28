@@ -7,6 +7,7 @@ import http from 'node:http';
 import {tmpdir} from 'node:os';
 import {APP} from './lib/files.mjs';
 import {PINS} from '../scripts/lib/source_pins.mjs';
+import {historyUnfit} from '../scripts/lib/contract_history_snapshot.mjs';
 import {SOURCE} from '../scripts/lib/standings_snapshot.mjs';
 import {REQUIRED_LABELS} from '../scripts/lib/test_suites.mjs';
 import {madeUpHistory,MADE_UP_REVIEW} from './fixtures/contract_history_made_up.mjs';
@@ -112,6 +113,10 @@ test('the contract history is a file of its own, and what only the commissioner 
  assert.deepEqual(verifyCandidate(APP,dir,sample(),{...options,contractHistory}),r);assert.throws(()=>verifyCandidate(APP,dir,sample(),options),/differ/);
  // any of it in a file the page can load stops the build
  inTemp(d=>assert.throws(()=>buildCandidate(APP,d,sample(),{...options,contractHistory:{...contractHistory,book:madeUpHistory()+'\n9|Nine, He|RB|[{"x":"OI-901"}]'}}),/commissioner review in js\/data\/contract_history_book\.js/));
+ // the season being played may be one past the reviewed ones, never two
+ inTemp(d=>assert.throws(()=>buildCandidate(APP,d,sample(),{...options,contractHistory:{...contractHistory,book:madeUpHistory().replace('"last":2025','"last":2024')}}),/reviewed through 2025, no less/));
+ const facts=fs.readFileSync(path.join(APP,'src/data/contract_facts.js'),'utf8'),next=madeUpHistory().replace('"last":2025','"last":2026');assert.equal(historyUnfit(madeUpHistory(),2026,facts),null);assert.match(historyUnfit(madeUpHistory(),2027,facts),/reviewed through 2026/);assert.match(historyUnfit(next,2026,facts),/through 2025, no less and no more/);
+ assert.match(historyUnfit(next,2027,facts),/another season’s contract log/);assert.equal(historyUnfit(next,2027,facts.replace('contract_log_2026','contract_log_2027')),null);
  inTemp(d=>{const plain=buildCandidate(APP,d,sample(),options);assert.ok(!('contractHistorySha256' in plain.stamp));assert.match(fs.readFileSync(path.join(d,'js/data/contract_history_book.js'),'utf8'),/CONTRACT_HISTORY_TEXT = null;\s*$/);assert.match(fs.readFileSync(path.join(d,'_worker.js'),'utf8'),/CONTRACT_REVIEW = null;/);});
 }));
 test('statistics: the saved copy reaches one file only, and the stamp pins it',()=>inTemp(dir=>{

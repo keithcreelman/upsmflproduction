@@ -18,7 +18,7 @@ const list=v=>{if(!Array.isArray(v))throw Error('not a list');return v;};
 /** The server's answer, or why there is none. An answer that isn't whole is no answer: a short list must never look like the full one. */
 export function readReview(r){
  if(r?.status===404)return {state:'absent'};if(r?.status===401||r?.status===403)return {state:'refused'};if(r?.status!==200)return {state:'failed'};
- try{const b=r.body,items=list(b.items),errors=list(b.errors);if(!b.version||!b.rulings||items.some(i=>!i.id||!i.status||!['contract','financial'].includes(i.kind)||!Array.isArray(i.seasons)||i.rulings.some(x=>!b.rulings[x]))||new Set(items.map(i=>i.id)).size!==items.length)throw Error('shape');return {state:'ready',data:{version:b.version,asOf:b.asOf,items,errors,rulings:b.rulings}};}catch{return {state:'failed'};}
+ try{const b=r.body,items=list(b.items),errors=list(b.errors);if(!b.version||!b.rulings||typeof b.errorsAre!=='string'||items.some(i=>!i.id||!i.status||!['contract','financial'].includes(i.kind)||!Array.isArray(i.seasons)||i.rulings.some(x=>!b.rulings[x]))||new Set(items.map(i=>i.id)).size!==items.length)throw Error('shape');return {state:'ready',data:{version:b.version,asOf:b.asOf,items,errors,errorsAre:b.errorsAre,rulings:b.rulings}};}catch{return {state:'failed'};}
 }
 async function ask(again){
  if(!source||!isCommissioner()||asking)return;const mine=asking={};kept={state:'loading'};let got;try{got=readReview(await source());}catch{got={state:'failed'};}
@@ -66,8 +66,8 @@ function Cases(data,again){
 }
 function Errors(data){
  const rows=data.errors.filter(e=>(!view.season||e.season===Number(view.season))&&(!view.team||e.team===Number(view.team)));
- return [H('Corrected calculations','cm-errors'),h('p',null,'Earlier versions of our own calculation put a team over the cap in '+data.errors.length+' team-weeks by mistake. All '+data.errors.length+' are corrected. They were never league violations.'),
-  h('details',{class:'cm-more'},h('summary',null,rows.length===data.errors.length?'Show all '+rows.length:'Show the '+rows.length+' for this season and franchise'),rows.length?StackTable({caption:'Corrected calculations',tableClass:'ut-table',rows,columns:[{key:'id',label:'ID',id0:true},{key:'week',label:'Week',render:e=>e.season+', Week '+e.week},{key:'team',label:'Team',render:e=>teamThen(e.season,e.team)},{key:'over',label:'Wrongly over by',render:e=>moneyExact(e.wronglyOver)},{key:'now',label:'Now',render:e=>mark('ok',e.now[0].toUpperCase()+e.now.slice(1))},{key:'why',label:'What was wrong',render:e=>h('span',null,e.why,h('small',{class:'muted cap'},' '+e.changed))}]}):h('p',{class:'muted'},'None.'))];
+ return [H('Corrected calculations','cm-errors'),h('p',null,data.errorsAre),
+  h('details',{class:'cm-more'},h('summary',null,rows.length===data.errors.length?'Show all '+rows.length:'Show the '+rows.length+' for this season and franchise'),rows.length?StackTable({caption:'Corrected calculations',tableClass:'ut-table',rows,columns:[{key:'id',label:'ID',id0:true},{key:'week',label:'Week',render:e=>e.season+', Week '+e.week},{key:'team',label:'Team',render:e=>teamThen(e.season,e.team)},{key:'over',label:'Was off by',render:e=>moneyExact(e.wronglyOver)},{key:'now',label:'Now',render:e=>mark('ok',e.now[0].toUpperCase()+e.now.slice(1))},{key:'why',label:'What was wrong',render:e=>h('span',null,e.why,h('small',{class:'muted cap'},' '+e.changed))}]}):h('p',{class:'muted'},'None.'))];
 }
 const SAID={loading:['loading','Loading the review…'],absent:['error','This version of the site doesn’t hold the review.'],refused:['error','The site’s server didn’t accept your sign-in as the commissioner’s.'],failed:['error','Couldn’t load the review.','This doesn’t mean there are no open items.']};
 export function ContractReview(again){

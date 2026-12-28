@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readContractHistory } from '../scripts/lib/contract_history_snapshot.mjs';
 import { CONTRACT_HISTORY_TEXT } from '../src/data/contract_history_book.js';
-import { careerFrom, contractsOf, coverage, everyoneInHistory, grouped, historyInfo, inHistory, seasonOf } from '../src/data/contract_history.js';
+import { careerFrom, contractsOf, coverage, everyoneInHistory, grouped, historyInfo, inHistory, seasonOf, tradesIn } from '../src/data/contract_history.js';
 import { madeUpHistory } from './fixtures/contract_history_made_up.mjs';
 const TEXT = madeUpHistory(), of = (id) => contractsOf(id, TEXT), at = (day) => Date.parse(`${day}T12:00:00Z`) / 1000, now = { currentSalary: 5000 };
 const career = (more, text = TEXT) => careerFrom({ playerId: '501', now, season: 2026, ...more }, text);
@@ -56,25 +56,43 @@ test('a spring auction says who had tagged him and how that is known, and a draf
   assert.equal(pick.start, '2023-06-28'); assert.deepEqual(pick.original, [2000, null, null]); assert.deepEqual([brief.seasons, brief.end.date], [[], '2024-12-20']);
 });
 test('everyone it covers can be found, by the permanent ID, with the name the way it is said', () => {
-  assert.deepEqual(everyoneInHistory(TEXT), [501, 502, 503, 504].map((id) => ({ id: String(id), name: `${id} Sample`, pos: 'RB' }))); assert.deepEqual(inHistory('0502', TEXT), { id: '502', name: '502 Sample', pos: 'RB' }); assert.equal(inHistory('9', TEXT), null); assert.deepEqual([everyoneInHistory(), inHistory('501')], [[], null]);
+  assert.deepEqual(everyoneInHistory(TEXT), [501, 502, 503, 504, 505, 506].map((id) => ({ id: String(id), name: `${id} Sample`, pos: 'RB' }))); assert.deepEqual(inHistory('0502', TEXT), { id: '502', name: '502 Sample', pos: 'RB' }); assert.equal(inHistory('9', TEXT), null); assert.deepEqual([everyoneInHistory(), inHistory('501')], [[], null]);
   assert.deepEqual(everyoneInHistory(TEXT.replace('3.2-rc9.1', '3.3')), [], 'a file that can’t be trusted names nobody'); assert.equal(career({}, TEXT + '\n501|Again, He|RB|[]').state, 'failed'); assert.equal(career({}, TEXT + '\n7|[]').state, 'failed');
 });
 test('short stays in a row are put together; anything with a story of its own isn’t', () => {
   assert.deepEqual(grouped(of('501')).map((g) => (g.short ? g.short.length : g.contract.start)), ['2019-06-02', '2023-09-20', 2, '2025-07-25']); assert.equal(grouped(of('503')).length, 1);
 });
+test('the season being played: what began and ended in it is there without terms, and the contract he has now is told by the live record alone', () => {
+  const r = careerFrom({ playerId: '505', now, season: 2026 }, TEXT); assert.deepEqual([r.current, r.contracts.map((c) => c.start)], ['new', ['2024-07-15', '2026-10-15', '2026-11-26']]);
+  const [, late] = r.contracts; assert.deepEqual([late.unreviewed, late.final, late.original, late.seasons, late.price, late.end.date], [true, null, [], [], 27000, '2026-11-25']); assert.equal(r.contracts[0].unreviewed, false);
+  assert.deepEqual(grouped(r.contracts).map((g) => Boolean(g.short)), [false, false, false], 'one short stay alone is told in full');
+  assert.equal(careerFrom({ playerId: '505', now: null, season: 2026 }, TEXT).contracts.length, 4, 'cut since: the last one is still told'); const won = { kind: 'blindBid', side: 'added', at: at('2026-12-30'), franchiseId: '0004' }, w = careerFrom({ playerId: '505', now, season: 2026, moves: [won] }, TEXT); assert.deepEqual([w.current, w.contracts.length], ['new', 4]);
+});
+test('a copy of MFL’s record older than the history still has him on a contract that has ended since: told once', () => {
+  const cut = TEXT.replace('"n":[3,2028]', '"x":["c",20261225,2]'), won = { kind: 'blindBid', side: 'added', at: at('2026-12-04'), franchiseId: '0003' }, r = careerFrom({ playerId: '505', now, season: 2026, moves: [won] }, cut); assert.deepEqual([r.current, r.contracts.length], ['new', 3]);
+  assert.equal(careerFrom({ playerId: '505', now: null, season: 2026, moves: [won] }, cut).contracts.length, 4, 'on no team now: it is told as ended'); assert.equal(careerFrom({ playerId: '505', now, season: 2026, moves: [{ ...won, at: at('2026-12-28') }, won] }, cut).contracts.length, 4, 'won again since: both are told');
+});
+test('after the rollover, a contract that began in 2026 goes on as itself, and one in its last year goes on only when it was extended', () => {
+  const row = { season: 2026, salary: 3000, through: 2028 }, r = careerFrom({ playerId: '505', now, season: 2027, league: [row] }, TEXT); assert.deepEqual([r.current, r.contracts.length, r.ownLater, r.later], ['505-202612040900-BID', 4, row, []]);
+  const last = { season: 2026, salary: 9000, through: 2026 }, at27 = (extended) => careerFrom({ playerId: '506', now, season: 2027, league: [last], extended }, TEXT); assert.deepEqual([at27(true).current, at27(true).later, at27(true).ownLater], ['506-202308011200-AUC', [], last]); assert.deepEqual([at27(false).current, at27(false).later], ['new', []]);
+});
+test('a trade is found whichever team’s side the league told it from', () => {
+  const t = (day, side, franchiseId, partnerId, kind = 'trade') => ({ at: at(day), kind, side, franchiseId, partnerId }), moves = [t('2026-11-20', 'removed', '0002', '0009'), t('2026-10-01', 'added', '0002', '0001'), t('2026-08-01', 'added', '0001', null, 'freeAgentAuction'), t('2026-07-01', 'removed', '0004', '0005')];
+  assert.deepEqual(tradesIn(moves, at('2026-08-01')).map(([, id]) => id), ['0002', '0009']); assert.equal(tradesIn(moves).length, 3); assert.deepEqual(tradesIn([]), []);
+});
 test('January and February finish the season before', () => { assert.deepEqual(['2026-12-26', '2027-02-10', '2027-03-01'].map(seasonOf), [2026, 2026, 2027]); });
 // The private file itself, on a computer that has it. A message here names a contract ID, never a person.
-if (process.env.UPS_CONTRACT_HISTORY) test('the real history, every player: each contract once, no week in two contracts, unknown never zero, and nothing of the season being played', () => {
+if (process.env.UPS_CONTRACT_HISTORY) test('the real history, every player: each contract once, no week in two contracts, unknown never zero, and no terms from the season being played', () => {
   const { book } = readContractHistory(process.env.UPS_CONTRACT_HISTORY), ids = new Set(), info = historyInfo(book); assert.deepEqual([info.first, info.last, info.version], [2011, 2025, '3.2-rc9.1']); let players = 0, seasons = 0;
   for (const line of book.split('\n').slice(1)) {
     const id = line.slice(0, line.indexOf('|')), all = contractsOf(id, book), weeks = new Map(); players++; assert.ok(all.length, id); assert.ok(all.filter((c) => c.running).length <= 1, id); assert.deepEqual(all.map((c) => c.start), all.map((c) => c.start).sort(), `${id} in order`);
     for (const c of all) {
-      assert.ok(!ids.has(c.id), c.id); ids.add(c.id); assert.ok(Boolean(c.end) !== Boolean(c.running), `${c.id} ended or is running`); assert.equal(new Set(c.seasons.map((s) => s.season)).size, c.seasons.length, c.id); assert.notEqual(c.price, 0, c.id); assert.ok(!c.original.includes(0), c.id);
+      assert.ok(!ids.has(c.id), c.id); ids.add(c.id); assert.ok(Boolean(c.end) !== Boolean(c.running), `${c.id} ended or is running`); assert.equal(new Set(c.seasons.map((s) => s.season)).size, c.seasons.length, c.id); assert.notEqual(c.price, 0, c.id); if (c.unreviewed) assert.deepEqual([c.first, c.final, c.original, c.seasons, c.assumed], [2026, null, [], [], false], c.id); assert.ok(!c.original.includes(0), c.id);
       for (const s of c.seasons) { seasons++; assert.ok(s.season >= 2011 && s.season <= 2025, c.id); for (const p of s.parts) {
         assert.match(p.franchiseId, /^00(0[1-9]|1[0-2])$/, c.id); assert.notEqual(p.salary, 0, c.id); if (p.sure.salary === 'unknown') assert.equal(p.salary, null, c.id); else assert.ok(p.salary > 0, `${c.id} ${s.season}`); if (p.sure.final === 'unknown') assert.equal(p.final, null, c.id); else assert.ok(p.final >= s.season, `${c.id} ${s.season}`);
         for (let w = p.from; w <= p.to; w++) { const at = `${s.season}.${w}`; assert.ok(!weeks.has(at), `${c.id} and ${weeks.get(at)} both have ${at}`); weeks.set(at, c.id); } } }
     }
     for (const c of all) if (c.continues) assert.ok(ids.has(c.continues), `${c.id} continues one that isn’t here`);
   }
-  assert.deepEqual([players, ids.size, seasons], [2758, 10260, 11653]);
+  assert.deepEqual([players, ids.size, seasons], [2900, 11028, 11653]);
 });

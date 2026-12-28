@@ -24,6 +24,14 @@ const book = {
     { k: '202510200900-BID', h: 'b', t: 7, y: [2025, 2025], p: 4, o: [4], s: [[2025, [[8, 17, 7, 6, 2027, 'CC']]]], e: [{ e: 'Y', d: 20251022, f: 2025, y: 2027 }, { e: 'C', d: 20251022, f: 4, y: 6 }], x: ['c', 20260110, 2] }],
   // tagged by one team and won by another
   503: [{ k: '201108230417-AUC', h: 'a', t: 1, y: [2011, 2012], p: 1, o: [1, 1], s: [[2011, [[1, 16, 1, 1, 2012, 'CC']]], [2012, [[1, 16, 1, 1, 2012, 'RC']]], [2013, [[1, 16, 7, 40, 2013, 'CC']]]], e: [{ e: 'W', d: 20130610, t: 1, u: 7, f: 2012, y: 2013, m: 40 }, { e: 'T', d: 20130620, t: 7, u: 1 }], x: ['e', 20140301, 0] }],
+  // the season being played: a contract cut during it, one that began and ended in it after a trade, a week's stay, and the one he has now
+  505: [
+    { k: '202407151200-AUC', h: 'a', t: 9, y: [2024, 2026], p: 6, o: [6, 6, 6], s: [[2024, [[1, 17, 9, 6, 2026, 'CC']]], [2025, [[1, 17, 9, 6, 2026, 'CC']]]], x: ['c', 20261011, 1] },
+    { k: '202610150900-BID', h: 'b', t: 4, y: [2026], p: 27, s: [], e: [{ e: 'T', d: 20261029, t: 5, u: 4 }, { e: 'Y', d: 20261030, f: 2026, y: 2027, t: 5 }], x: ['c', 20261125, 2] },
+    { k: '202611260900-FCF', h: 'f', t: 6, y: [2026], s: [], x: ['c', 20261203, 1] },
+    { k: '202612040900-BID', h: 'b', t: 3, y: [2026], p: 3, s: [], n: [3, 2028] }],
+  // still running, and with a team that isn't the one the reviewed seasons end on
+  506: [{ k: '202308011200-AUC', h: 'a', t: 1, y: [2023, 2025], p: 9, o: [9, 9, 9], s: [[2023, [[1, 17, 1, 9, 2025, 'CC']]], [2024, [[1, 17, 2, 9, 2025, 'CC']]], [2025, [[1, 17, 4, 9, 2026, 'CC']]]], e: [{ e: 'T', d: 20240501, t: 2, u: 1 }, { e: 'T', d: 20250501, t: 4, u: 2 }, { e: 'T', d: 20260601, t: 8, u: 4 }], n: [8, 2026] }],
 };
 /** ids: {made-up id: the id to write instead}, for a test whose players have their own. */
 export const madeUpHistory = (ids = {}) => [JSON.stringify(head), ...Object.entries(book).map(([id, c]) => `${ids[id] ?? id}|Sample, ${id}|RB|${JSON.stringify(c)}`)].join('\n');
@@ -36,4 +44,5 @@ export const MADE_UP_REVIEW = { version: '3.2-rc9.1', asOf: '2026-12-26', ruling
     { id: 'OI-902', status: 'Open', kind: 'contract', category: 'Commissioner load', seasons: [2020], player: 'Sample, Two', title: 'Sample, Two', playerId: '502', contractId: null, teams: [8], confidence: 'Unknown', known: 'On the roster of 0008 on Mar 31, 2020', shown: 'Unknown, no value', question: 'What were the length and salary while he was on the roster?', missing: 'x', evidence: [], conflicts: [], rulings: [], related: [] },
     { id: 'OI-903', status: 'Open', kind: 'financial', category: 'Penalties', seasons: [2022], player: null, title: '0011, 2 cuts', playerId: null, contractId: null, teams: [11], confidence: 'Not graded', known: '$3,150 on the commissioner\'s list', shown: 'penalty report only', question: 'Which cuts make up the MFL total?', missing: 'x', evidence: [], conflicts: [], rulings: [], related: [] },
     { id: 'CRR-901', status: 'Settled by ruling', kind: 'contract', category: 'Contract length', seasons: [2025], player: 'Sample, One', title: 'Two years filed, one year in MFL', playerId: '501', contractId: null, teams: [], confidence: 'See the outcome', known: null, shown: null, question: null, missing: null, outcome: 'It stands as filed.', evidence: [], conflicts: [], rulings: ['DR-MADEUP-01'], related: [] }],
+  errorsAre: 'A made-up sentence about one corrected team-week.',
   errors: [{ id: 'EE-901', season: 2019, week: 6, team: 4, wronglyOver: 7000, now: 'not over the cap', changed: 'Sample, One: $19,000 (active) to $12,000 (active)', why: 'a made-up reason', fixedIn: 'v3.2', firstSix: true }] };

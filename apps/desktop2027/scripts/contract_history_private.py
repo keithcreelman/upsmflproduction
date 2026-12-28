@@ -136,7 +136,7 @@ def contract(l):
             refuse(f"an event this file doesn't know: {e['event']}")
         a, b = team(e['franchise_id']), team(e['other_franchise_id'])
         if code == 'M' and (a == b or b is None): continue
-        if code in CHANGES and e['earliest_et'] >= NEXT_YEAR: continue           # the live season's own changes come from the live record
+        if code in CHANGES and e['earliest_et'] >= NEXT_YEAR and l['end_type'] == 'Active': continue   # a running contract's changes this season come from the live record
         row = {'e': code, 'd': when(e)}
         if code in MOVES | {'W'}: row |= {'t': a, 'u': b}
         if code in CHANGES:
@@ -206,8 +206,14 @@ def corrected(cid, c):
 info = dict(rows('select key, value from package_info')) if 'key' in [c[1] for c in db.execute('pragma table_info(package_info)')] else dict(zip(rows('select * from package_info')[0].keys(), rows('select * from package_info')[0]))
 players, count = C.defaultdict(list), C.Counter()
 for l in rows('select * from contract_lifecycle order by player_id, start_et'):
-    if int(l['first_season']) > LAST: count['began in the live season, left to MFL'] += 1; continue
-    c = corrected(l['contract_id'].lstrip('0'), contract(l)); players[l['player_id'].lstrip('0')].append(c); count['contracts'] += 1
+    late = int(l['first_season']) > LAST
+    # put on a roster by the commissioner while the new contract system was tried out, and taken off again by the commissioner: never a player's contract
+    if late and l['entry_type'] == 'Commissioner Load' and l['end_type'] == 'Commissioner Removal': count['live-season loads undone, left out'] += 1; continue
+    c = corrected(l['contract_id'].lstrip('0'), contract(l))
+    if late:   # his team, how he came, his moves and his end are the league's log. The terms aren't reviewed yet, so none are given
+        if c['s']: refuse(f"weeks in a season that isn't reviewed: {l['contract_id']}")
+        c = {k: v for k, v in c.items() if k not in ('o', 'b')} | {'y': [int(l['first_season'])]}; count['began after the reviewed seasons, ' + ('running' if 'n' in c else 'ended')] += 1
+    players[l['player_id'].lstrip('0')].append(c); count['contracts'] += 1
     for s in c['s']:
         count['contract-seasons'] += 1
         for f, i in (('salary', 0), ('final season', 1)): count[f'{f} {s[1][-1][5][i]}'] += 1
@@ -222,6 +228,9 @@ asof = '2026-12-26'
 head = json.dumps({'version': VERSION, 'first': FIRST, 'last': LAST, 'asOf': asof, 'rulings': {plainly[i]: NOTES[i] for i in rulings}}, ensure_ascii=False, separators=(',', ':'))
 if FIXES: refuse('corrections for contracts that are not here: ' + ', '.join(FIXES))
 WHO = {l['player_id'].lstrip('0'): (l['player_name'], l['position'] or '') for l in rows('select player_id, player_name, position from contract_lifecycle')}
+GIVEN = json.loads((OUT / 'names_2026.json').read_text())['names']   # the package has this year's rookies by number alone; these are MFL's own names
+WHO = {i: tuple(GIVEN.pop(i)) if n == f'MFL player {i}' and i in GIVEN and i in players else (n, q) for i, (n, q) in WHO.items()}
+if GIVEN or any(WHO[i][0].startswith('MFL player') for i in players): refuse('a player with no name, or a name with no player')
 if any('|' in n + q or not n for n, q in WHO.values()): refuse('a player name the file can’t hold')
 text = '\n'.join([head] + [f"{p}|{WHO[p][0]}|{WHO[p][1]}|{json.dumps(cs, ensure_ascii=False, separators=(',', ':'))}" for p, cs in sorted(players.items(), key=lambda z: int(z[0]))])
 if len({f"{p}-{c['k']}" for p, cs in players.items() for c in cs}) != count['contracts']: refuse('a contract appears twice')
@@ -345,7 +354,7 @@ cited = sorted({i for x in items for i in x['rulings']})
 if set(cited) - set(register): refuse('a ruling that is not in the register: ' + ', '.join(set(cited) - set(register)))
 open_items = [x for x in items if x['status'] == 'Open']
 if (len(open_items), len(errors), len({x['id'] for x in items})) != (144, 39, len(items)): refuse(f'expected 144 open items and 39 errors, got {len(open_items)} and {len(errors)}')
-review = {'version': VERSION, 'asOf': asof, 'items': items, 'errors': errors, 'rulings': {i: {'date': register[i]['ruling_date'][:10], 'about': register[i]['player_or_subject'], 'text': register[i]['ruling_text']} for i in cited}}
+review = {'version': VERSION, 'asOf': asof, 'items': items, 'errors': errors, 'errorsAre': f'Earlier versions of our own calculation put a team over the cap in {len(errors)} team-weeks by mistake. All {len(errors)} are corrected. They were never league violations.', 'rulings': {i: {'date': register[i]['ruling_date'][:10], 'about': register[i]['player_or_subject'], 'text': register[i]['ruling_text']} for i in cited}}
 body = json.dumps(review, ensure_ascii=False, separators=(',', ':'))
 for why, bad in (('an email address', r'[\w.+-]+@[\w-]+\.\w'), ('a phone number', r'\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b'), ('a web address', r'https?://'), ('a long code', r'\b(?=\w*\d)(?=\w*[A-Za-z])[A-Za-z0-9_]{28,}\b')):
     if m := re.search(bad, body + text): refuse(f'{why} near …{(body + text)[max(0, m.start() - 40):m.start()]}')

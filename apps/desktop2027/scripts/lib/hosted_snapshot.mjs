@@ -25,7 +25,7 @@ import {readPinnedEveryone} from './everyone_snapshot.mjs';
 import {readTrackedArticles,validateArticles} from './center_articles.mjs';
 import {BOOK_PATH,bookModule} from './draft_book_snapshot.mjs';
 import {CALLUPS_PATH,callupModule} from './taxi_callups.mjs';
-import {CONTRACT_HISTORY_PATH,contractHistoryModule,withReview,reviewMarks} from './contract_history_snapshot.mjs';
+import {CONTRACT_HISTORY_PATH,contractHistoryModule,historyUnfit,withReview,reviewMarks} from './contract_history_snapshot.mjs';
 import {STATISTICS_PATH,statisticsModule} from './statistics_snapshot.mjs';
 import {ROOMS_PATH,roomsModule} from './live_rooms_snapshot.mjs';
 import {HISTORY_PATH,historyModule} from './playoffs_history_snapshot.mjs';   // past playoffs name owners too: same rules as the issues
@@ -214,6 +214,8 @@ export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,ar
  if(leagueHistory)write(dir,LEAGUE_HISTORY_PATH,leagueHistoryModule(leagueHistory));
  if(rooms)write(dir,ROOMS_PATH,roomsModule(rooms));
  if(callups)write(dir,CALLUPS_PATH,callupModule(callups));
+ // a finished season is reviewed into the history before the next one opens, or a contract that went on could be told as a new one
+ const unfit=contractHistory&&historyUnfit(contractHistory.book,snapshot.season,fs.readFileSync(path.join(root,'src/data/contract_facts.js'),'utf8'));if(unfit)refuse(unfit);
  if(contractHistory)write(dir,CONTRACT_HISTORY_PATH,contractHistoryModule(contractHistory));
  const server=relayFile(...[RELAY_SOURCE,SIGN_IN_SOURCE].map(p=>fs.readFileSync(path.join(root,p),'utf8')));write(dir,RELAY_PATH,contractHistory?withReview(server,contractHistory):server);write(dir,ROUTES_PATH,ROUTES_TEXT);
  write(dir,'_headers',candidateHeaders());write(dir,'robots.txt',ROBOTS_TXT);
