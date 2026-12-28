@@ -171,4 +171,12 @@ test("the phone's Tagging page reads his contract as it is now, and the pages re
   t.equal(ask({ id: "15000", contractStatus: "Veteran", contractYear: "1", salary: "20000" }, { onTeam: "0002" }), "on_another_team");
   t.match(fs.readFileSync(path.join(ROOT, "site/m/views/tagging.js"), "utf8"), /getRosterFor\(own\.fid\)/);
 });
+test("on another team's roster now: Front Office and the workbench offer no tag either; a player on nobody's roster is still offered", () => {
+  const row = { player_id: "1", franchise_id: "0003" }, him = [{ id: "1", years: 1, type: "Veteran", salary: 20000 }];
+  for (const [mine, theirs, want] of [[him, [], false], [[], him, true], [[], [], false]]) {
+    const fo = frontOffice({ teams: [{ fid: "0003", players: mine }, { fid: "0002", players: theirs }], optimisticTags: {}, optimisticUntags: {} })("1", "0003", row); t.equal(!!fo.onAnotherTeam, want, "front office");
+    const teams = [{ id: "0003", players: mine }, { id: "0002", players: theirs }]; t.equal(new Function("state", "safeStr", `${pageFn("site/rosters/roster_workbench.js", "onAnotherTeam")}; return onAnotherTeam;`)({ teams }, safeStr)(teams[0], row), want, "workbench");
+  }
+  t.match(fs.readFileSync(path.join(ROOT, "site/rosters/v2/front_office.js"), "utf8"), /live\.onAnotherTeam\) return false/); t.match(fs.readFileSync(path.join(ROOT, "site/rosters/roster_workbench.js"), "utf8"), /else if \(onAnotherTeam\(team, row\)\)/);
+});
 await run("tag_submit_eligibility");

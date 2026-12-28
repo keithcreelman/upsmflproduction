@@ -10086,7 +10086,7 @@
     const t = STATE.teams.find(function (x) { return x.fid === fid; });
     if (!t) return null;
     const p = (t.players || []).find(function (x) { return x.id === pid; });
-    if (!p) return { stillRostered: false };
+    if (!p) return { stillRostered: false, onAnotherTeam: STATE.teams.some(function (x) { return x.fid !== fid && (x.players || []).some(function (y) { return y.id === pid; }); }) };
     const type = safeStr(p.type).toUpperCase();
     // Optimistic dry-run overlay — server didn't persist but we want
     // the UI to reflect the user's just-taken action so they can see
@@ -10127,7 +10127,7 @@
       // Keep tagged ones in the list so user can Untag from this view.
       const live = currentRosterStateFor(r.player_id, r.franchise_id, r);
       if (live && live.stillRostered && live.isExtended) return false;
-      if (!(live && live.stillRostered) && STATE.teams.some(function (t) { return t.fid !== r.franchise_id && (t.players || []).some(function (p) { return p.id === r.player_id; }); })) return false;   // on another team now: the server refuses it
+      if (live && live.onAnotherTeam) return false;   // the server refuses it (worker/src/tag_eligibility.js)
       if (f.pos !== "ALL" && posBucket(r.position) !== f.pos) return false;
       if (f.side !== "ALL" && r.side !== f.side) return false;
       if (f.franchise && r.franchise_id !== f.franchise) return false;
