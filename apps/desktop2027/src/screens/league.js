@@ -7,7 +7,7 @@ import {etClock} from '../live/when.js';
 import {VerifiedScores} from '../components/standings/scores_verified.js';
 import {standingsLine,gamesLine} from '../components/standings/as_of.js';
 import {ERAS} from '../components/league/history_model.js';
-import {LeagueHistory,ForecastHistory,LeagueTrackers,HISTORY_VIEWS,EraSwitch,headline} from '../components/league/history.js';
+import {LeagueHistory,ForecastHistory,LeagueTrackers,historyViews,EraSwitch,headline} from '../components/league/history.js';
 import {LeagueCalendar,CalendarFeeds,CALENDAR_VIEWS} from '../components/league/calendar.js';
 import {ViewBar,Views} from '../components/league/parts.js';
 import {FinalStandings} from '../components/league/final_standings.js';
@@ -60,7 +60,7 @@ const chosen=new Map();                             // week, franchise and colum
 function recordedLeague(snapshot,franchise){
  const id=franchise.id,source=snapshot.observedLeague||snapshot,sections=groups.filter(g=>({Standings:true,'Scores & Schedule':true,Franchises:Boolean(snapshot.rosters&&snapshot.contracts&&snapshot.draft),Transactions:Boolean(snapshot.transactions),History:true,Calendar:Boolean(snapshot.calendar)})[g]);
  const active=sectionFrom(sections),past=LEAGUE_HISTORY??PAST_SEASONS,forecasts=past.forecasts?.season===snapshot.season?past.forecasts:null,playoffs=Boolean(snapshot.postseason&&snapshot.seeds);
- const subviews=active==='Standings'?[...STANDINGS_VIEWS.filter(v=>v==='Playoff picture'?playoffs||hasSchedule(snapshot):v!=='Brackets'||playoffs),...(playoffs?['Final standings']:[]),...(forecasts?['Forecast history']:[])]:active==='Transactions'?moveTabs:active==='Franchises'?franchiseViews:active==='History'?HISTORY_VIEWS:active==='Calendar'?CALENDAR_VIEWS:[];
+ const subviews=active==='Standings'?[...STANDINGS_VIEWS.filter(v=>v==='Playoff picture'?playoffs||hasSchedule(snapshot):v!=='Brackets'||playoffs),...(playoffs?['Final standings']:[]),...(forecasts?['Forecast history']:[])]:active==='Transactions'?moveTabs:active==='Franchises'?franchiseViews:active==='History'?historyViews():active==='Calendar'?CALENDAR_VIEWS:[];
  const state={mode:WEEKLY_MODES[0],columns:false,week:snapshot.observedLeague?source.throughWeek:currentWeek(snapshot),more:false,era:ERAS[0],team:null,teamView:'Overview',...chosen.get(id)};
  state.view=viewFrom(active==='Calendar'?['League Calendar',...subviews]:subviews);
  const [asked,askedView]=viewParts();

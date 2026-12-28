@@ -137,9 +137,26 @@ test('Player page: his UPS career, contract by contract, with what isn’t confi
       await to(`player/${b}/history`); await box.getByText('Placed on Team 8 Then’s roster by the commissioner').waitFor({ state: 'attached' }); await unfold(page); let t = await said();
       assert.match(t, /2012 .*Team 8 Then Unknown Unknown Unknown Unknown/); assert.match(t, /Its length and salary aren’t on record/); assert.match(t, /2012, Weeks 4–6: \$2,000 or \$9,000\. The day it changed isn’t on record/); assert.match(t, /His 2012 salary went from \$2,000 to \$9,000\./); assert.match(t, /One year is what a contract gets by rule/); assert.match(t, /2011 and 2012 are the thinnest/); assert.doesNotMatch(t, /\$0/); await clean();
       await to(`player/${d}/history`); await box.locator('.pk-now').waitFor(); await unfold(page); t = await said(); assert.match(t, /^Contract history 1 contract with 4 UPS teams/); assert.match(t, new RegExp(`Current contract ${mine}`)); assert.doesNotMatch(t, /same franchise/); await clean();
-      // tagged, then won by another team: the opening price, who won him and what he paid from then on. A new name for the same team is said as that, not as a disagreement
-      await to(`player/${c}/history`); await box.getByText('Tagged and lost').waitFor(); await unfold(page); t = await said(); assert.match(t, /Tagged for 2013 Jun 1, 2013 by Team 1 Then It opened at \$35,000\. Tag price \$40,000\. Won in the tag auction by Team 7 Then for \$40,000 Jun 10, 2013 Through 2013 2013 \$40,000 \S+ Went after the tag auction to Team 7 Then Jun 20, 2013/); assert.doesNotMatch(t, /Where the records differ/); await clean(); await done();
+      // tagged, then won by another team: two contracts, each telling its own story. Then years added with a trade, and a salary the commissioner set
+      await to(`player/${c}/history`); await box.getByText('Lost in tag auction').waitFor(); await unfold(page); t = await said(); assert.match(t, /Tagged for 2013 Jun 1, 2013 by Team 1 Then It opened at \$35,000\. \S* ?Contract ended\. Another team won him in the tag auction Jun 10, 2013/); assert.doesNotMatch(t, /Next:|Tag price/);
+      assert.match(t, /Extended through 2014 Jun 20, 2013, as part of the trade by Team 7 Then The trade offer asked for it\. The exact time it was agreed isn’t on record\. The league got the paperwork Jun 20, 2013, 7:12 p\.m\. ET\./); assert.match(t, /Traded to Team 1 Then Jun 20, 2013, 8:06 a\.m\. ET/); assert.match(t, /\$60,000 Ruling MFL recorded \$45,000/); assert.match(t, /1 set by a ruling/); assert.doesNotMatch(t, /Every reviewed season is confirmed/);
+      await clean(); await done();
     }));
+  } finally { await browser.close(); }
+});
+test('League › History › Tags: every tag with its outcome, counted by tag and by player, and narrowed by every choice, at every width', { skip: !tools }, async () => {
+  const browser = await tools.pw.chromium.launch();
+  try {
+    await Promise.all([['light', 1440], ['dark', 768], ['hc', 375], ['light', 320]].map(async ([theme, width]) => {
+      const { page, to, clean, done } = await site(browser, { theme, width, before: withHistory({}) }), box = page.locator('.tg'), said = async () => (await box.innerText()).replace(/\s+/g, ' '), rows = box.locator('.tg-table tbody tr');
+      await to('league/history/tags'); await box.waitFor(); assert.equal(await rows.count(), 6); let t = await said(); assert.match(t, /Tags carried out 4 3 different players/); assert.match(t, /In back-to-back seasons 1/); assert.match(t, /Asked for, not carried out 2/); assert.doesNotMatch(t, /undefined|null|NaN|\b000\d\b/);
+      assert.match(t, /Won by another team By .{2,40}, for \$40,000, Jun 10, 2013/); assert.match(t, /Given up before the auction A made-up note\./); assert.match(t, /2 seasons in a row/); await clean();
+      const only = async (id, value, n) => { await page.selectOption(id, value); assert.equal(await rows.count(), n, `${id} ${value}`); await page.selectOption(id, 'all'); };
+      await only('#tg-season', '2021', 1); await only('#tg-team', '0007', 1); await only('#tg-type', 'franchise', 2); await only('#tg-price', 'mid', 1); await only('#tg-out', 'kept', 2); await only('#tg-out', 'row', 1); await only('#tg-out', 'lost', 1);
+      await box.locator('#tg-who').fill('504'); assert.equal(await rows.count(), 3); await page.selectOption('#tg-season', '2013'); assert.match(await said(), /Nothing on record fits these choices/); await box.getByRole('button', { name: 'Clear choices' }).click(); assert.equal(await rows.count(), 6); assert.equal(await box.getByRole('button', { name: 'Clear choices' }).isVisible(), false);
+      await box.getByText('How they came out').click(); await box.getByText('How tagging has worked').click(); assert.match(await said(), /by choice, not because time ran out/); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `no sideways scroll at ${width}`); await clean(); await done();
+    }));
+    const { page, to, done } = await site(browser, { width: 1440 }); await to('league/history/champions'); await page.getByRole('heading', { name: 'League', exact: true }).waitFor(); assert.equal(await page.getByRole('button', { name: 'Tags', exact: true }).count(), 0, 'a build with no history doesn’t offer it'); await done();
   } finally { await browser.close(); }
 });
 test('someone who isn’t in MFL’s list any more: found by name in search, his own page with his career and nothing about today; an ID nobody has is still not found', { skip: !tools }, async () => {

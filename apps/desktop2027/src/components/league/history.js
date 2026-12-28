@@ -15,8 +15,11 @@ import {ReportsLibrary} from './reports_library.js';
 import {LEAGUE_TRACKERS,REPORT_STATES} from '../../data/reports.js';
 import {ERAS,REDRAFT,careers,champions,titleCounts,records,rivalries,divisionSeasons,divisionCycle,cycleStarts,byStrength,finalTable,seasonOf,searchOwners,yearsText,pairedSeasons,nameRuns,sharedTitles,franchiseOwners,jointSeasons,highsByEra,SCORING_ERAS} from './history_model.js';
 import {BenchBurns} from './bench_burns.js';
+import {TagsPast,hasTagHistory} from './tag_past.js';
+/** The views this build can show: Tags needs the private history. */
+export const historyViews=()=>HISTORY_VIEWS.filter(v=>v!=='Tags'||hasTagHistory());
 export {ReportsLibrary};export {ForecastHistory} from './forecast_history.js';
-export const HISTORY_VIEWS=Object.freeze(['Champions','Owner careers','Records','Rivalries','Division cycles','Season archive','Reports Library']);
+export const HISTORY_VIEWS=Object.freeze(['Champions','Owner careers','Records','Rivalries','Division cycles','Tags','Season archive','Reports Library']);
 const WITH_ERA=['Champions','Owner careers','Records','Rivalries'];
 const NUMBERS=['Zero','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen','Twenty'];
 const word=n=>NUMBERS[n]??String(n),small=n=>word(n).toLowerCase();
@@ -30,7 +33,7 @@ const pick=(id,label,options,value,onChange)=>h('span',{class:'hs-pick'},h('labe
 const archive=year=>'#/league/history/season-archive/'+year;
 const ofDynasty=era=>era===ERAS[1];
 const mark=id=>id?Identity({franchise:franchiseById(id),slot:'tableCell',optional:true}):null;
-export const headline=(view,past)=>({Champions:'League history · UPS founded 2010','Owner careers':'Owner careers · UPS founded 2010 · Dynasty era since 2011',Records:'Records and rivalries · regular season',Rivalries:'Rivalries by owner','Division cycles':'Division cycles · three seasons each','Season archive':'Seasons 2010 to '+past.through,'Reports Library':'Reports Library · every UPS report, one home each'})[view];
+export const headline=(view,past)=>({Champions:'League history · UPS founded 2010','Owner careers':'Owner careers · UPS founded 2010 · Dynasty era since 2011',Records:'Records and rivalries · regular season',Rivalries:'Rivalries by owner','Division cycles':'Division cycles · three seasons each',Tags:'Tags · every season on record','Season archive':'Seasons 2010 to '+past.through,'Reports Library':'Reports Library · every UPS report, one home each'})[view];
 
 // ---------- Champions ----------
 function ChampionsView({history,state,mine,next}){
@@ -151,7 +154,7 @@ const trackerColumns=[{key:'name',label:'Tracker',id0:true,render:r=>r.home?h('a
 export const LeagueTrackers=()=>[false,true].flatMap(official=>[h('h3',{class:'hs-sec'},official?'Commissioner decisions':'League activity',h('small',null,official?'only what the commissioner has posted':'counted from league records; not a ruling')),
  DataTable({caption:official?'Commissioner decisions':'League activity',tableClass:'dt-text hs-wide',rows:LEAGUE_TRACKERS.filter(r=>r.official===official),columns:trackerColumns}),
  said(official?'A rule violation counts only once the commissioner has posted it. A tracker never makes one.':'Bids that lost, private offers, plans and tags nobody has submitted are never listed.')]);
-const VIEWS={Champions:ChampionsView,'Owner careers':CareersView,Records:RecordsView,Rivalries:RivalriesView,'Division cycles':CyclesView,'Season archive':ArchiveView,'Reports Library':({state})=>ReportsLibrary(state)};
+const VIEWS={Champions:ChampionsView,'Owner careers':CareersView,Records:RecordsView,Rivalries:RivalriesView,'Division cycles':CyclesView,Tags:({state,set,me,snapshot})=>TagsPast({state,set,me,snapshot}),'Season archive':ArchiveView,'Reports Library':({state})=>ReportsLibrary(state)};
 /** The era switch, for the views that have one. */
 export const EraSwitch=({view,state,set})=>WITH_ERA.includes(view)?Seg({label:'Era',options:ERAS,value:state.era,id:'ch-era-',onChange:(era,focus)=>set({era},focus)}):null;
 /** state: this visit's choices (era, owner, rival, cycle, season, query, report, group); set(change, focusId) redraws. next: words for the season being played, or null. */

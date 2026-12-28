@@ -53,8 +53,11 @@ export function findAll(query,{snapshot,index,pages=[],me='',most=FEW}){
  return [...groups.filter(firm).sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key)),...groups.filter(g=>!firm(g))];
 }
 /** onClose(returnFocus): closes the box. query: what was typed before, so the box can be drawn again as it was. */
-export function SiteSearch({opener,pages=[],snapshot=LOCAL_STANDINGS,me='',onClose=()=>{}}){
+/** League › History › Tags is a page only in a build that has the contract history. */
+const TAGS={label:'Tags · History',href:'#/league/history/tags',name:'Tags',also:'tagged franchise transition tag history past seasons',deep:true};
+export function SiteSearch({opener,pages:given=[],snapshot=LOCAL_STANDINGS,me='',onClose=()=>{}}){
  const index=playerIndex(snapshot);let all=false;
+ const pages=everyoneInHistory().length?[...given,TAGS]:given;
  const input=h('input',{type:'search',id:'srch-q','aria-label':index?'Search players, teams, pages and rules':'Search pages','aria-controls':'srch-res','data-no-record':'',autocomplete:'off',spellcheck:'false',placeholder:index?'Player, team, page or rule':'Page'});
  const field=h('div',{class:'srch-field'},icon('search'),input,h('button',{type:'button',class:'srch-esc','aria-label':'esc, close search',on:{click:()=>onClose(true)}},'esc'));
  const results=h('div',{id:'srch-res',class:'srch-res'}),count=h('p',{role:'status',class:'sr-only'}),keys=h('span',null);

@@ -694,3 +694,15 @@ a.rt-year:hover,a.rt-year:focus-visible { text-decoration:underline; }
 .lg-in { color:var(--ups-color-status-success); }
 .lg-clinch .lg-steps { margin-block:var(--ups-space-3); }
 @media (width < 420px) { table.dt.lg-clinched :is(th,td) { padding-inline:var(--ups-space-2); } .lg-clinched .fc { flex-wrap:wrap; } }
+/* League history: every tag on record */
+.tg-pick { flex-wrap:wrap; align-items:end; gap:var(--ups-space-3) var(--ups-space-4); } .tg-pick .field { max-inline-size:100%; }
+.tg-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr)); gap:var(--ups-space-3); margin:var(--ups-space-3) 0; } .tg-facts > div { padding:var(--ups-space-3); border:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); border-radius:var(--ups-radius-control); }
+.tg-facts dt { color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); } .tg-facts dd { margin:0; font-weight:var(--ups-weight-semibold); font-variant-numeric:tabular-nums; } .tg-facts small { display:block; color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); font-weight:var(--ups-weight-regular); }
+.tg-how { margin-block:var(--ups-space-3); } .tg-how summary { cursor:pointer; } .tg-team { display:inline-flex; align-items:center; gap:var(--ups-space-2); }
+.tg-chip { display:inline-block; padding-inline:var(--ups-space-2); border:var(--ups-border-width-hairline) solid currentColor; border-radius:var(--ups-radius-control); color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); }
+.lg-page table.dt.tg-table { width:100%; } .tg-table :is(td,th) { vertical-align:top; }
+@media (width < 600px) { .tg-pick,.tg-pick .hs-pick { display:grid; grid-template-columns:minmax(0,1fr); inline-size:100%; } .tg-pick .hs-pick { grid-template-columns:5rem minmax(0,1fr); } .tg-facts { grid-template-columns:1fr 1fr; }
+  table.dt.tg-table.is-list.is-list.is-list tbody tr { grid-template-columns:3rem minmax(0,1fr) auto; align-items:start; }
+  table.dt.tg-table.is-list.is-list.is-list tbody [data-column="franchiseId"] { grid-area:2 / 2 / auto / -1; text-align:start; }
+  table.dt.tg-table.is-list.is-list.is-list tbody [data-column="result"] { grid-area:3 / 2 / auto / -1; text-align:start; white-space:normal; }
+  table.dt.tg-table.is-list.is-list.is-list tbody [data-column="price"] { grid-area:1 / 3; } }
