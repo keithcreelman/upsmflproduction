@@ -61,6 +61,8 @@ export function everyoneInHistory(text = CONTRACT_HISTORY_TEXT) { if (text === n
 export const inHistory = (playerId, text = CONTRACT_HISTORY_TEXT) => everyoneInHistory(text).find((p) => p.id === String(playerId).replace(/^0+/, '')) ?? null;
 
 // ---------- the league's tags ----------
+/** Tag prices, in bands to choose from: [key, from, up to but not including]. */
+export const TAG_PRICES = Object.freeze([['low', null, 10000], ['mid', 10000, 30000], ['high', 30000, 50000], ['top', 50000, null]]);
 const RESULT = { e: 'expired', s: 'running', a: 'again', c: 'cut', x: 'extended', w: 'lost', d: 'dropped', q: 'withdrawn', j: 'rejected', u: 'unknown' }, KEPT = new Set(['expired', 'running', 'again', 'cut', 'extended']);
 /**
  * Every tag asked for or carried out, newest first. Each is its own event, also when he was tagged two seasons in a row. result: kept and then `expired`, `running`, tagged `again`, `cut` after the auction or

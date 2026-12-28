@@ -53,7 +53,7 @@ export function ContractHistory(x, { Section, table, cells, teamName, playerName
   // ---------- one contract ----------
   const Fact = (label, ...body) => h('div', { class: 'pp-fact' }, h('div', { class: 'pp-mu' }, label), h('div', null, ...body)), by = (y, id) => (id ? ` by ${teamThen(y, id)}` : '');
   const money = (v) => (v === null ? 'Unknown' : moneyExact(v)), then = (all, say) => (all.length ? all.map(say).join(', then ') : 'Unknown');
-  const isNow = (k) => career.current === k.id, final = (k) => [...k.events].reverse().find((e) => e.now && ['agreement', 'extension', 'restructure', 'mym', 'pickupMulti', 'tag', 'paused'].includes(e.kind))?.now ?? k.seasons.at(-1)?.parts.at(-1).final ?? k.final;
+  const isNow = (k) => career.current === k.id, final = (k) => [...k.events].reverse().find((e) => e.now && ['agreement', 'extension', 'restructure', 'mym', 'pickupMulti', 'tag', 'paused'].includes(e.kind) && e.tag?.is !== 'lost')?.now ?? k.seasons.at(-1)?.parts.at(-1).final ?? k.final;
   /** The season it ended in, when that season isn't reviewed yet and he was still on the team once it had begun. */
   const heldInto = (k) => (!k.unreviewed && k.end?.date && k.end.season > info.last && k.end.date >= `${k.end.season}-09-09` ? k.end.season : null);
   const years = (k) => { const s = k.seasons.map((r) => r.season), a = s[0] ?? k.first, b = heldInto(k) ?? s.at(-1) ?? k.first; return isNow(k) ? `${a} to now` : span(a, b); };

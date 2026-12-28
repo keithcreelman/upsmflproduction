@@ -6,13 +6,13 @@ import { Identity } from '../identity/identity.js';
 import { moneyExact, snapshotDateLabel } from '../../format/index.js';
 import { franchiseById, SIM_FRANCHISES } from '../../data/sim_franchises.js';
 import { pastTeamName } from '../../data/past_team_names.js';
-import { historyInfo, tagHistory } from '../../data/contract_history.js';
+import { historyInfo, TAG_PRICES, tagHistory } from '../../data/contract_history.js';
 import { openPlayerProfile } from '../player/profile.js';
 import { fname } from './season_model.js';
 
 const read = () => { try { return tagHistory(); } catch { return null; } };
 /** false when this build has no history: the page then has no Tags view to offer. */
-export const hasTagHistory = () => (read()?.length ?? 0) > 0;
+export const hasTagHistory = () => Boolean(read()?.length);
 
 const TYPES = { franchise: 'Franchise', transition: 'Transition', offense: 'Offense', defense: 'Defense or kicker', none: 'Type not on record' };
 /** Every way a tag can end, in the order they are counted: [key, name, what it means]. */
@@ -21,7 +21,7 @@ export const OUTCOMES = Object.freeze([
   ['cut', 'Kept, cut after the auction', 'His team kept him through the auction and cut him later that season or summer.'], ['running', 'Kept, still under contract', 'He is on the tag now.'], ['lost', 'Won by another team', 'Another team won him in the tag auction. That is a new contract.'],
   ['dropped', 'Given up before the auction', 'His team tagged him, then let him go before the Free Agent Auction. He went back to the pool by choice, not because time ran out.'], ['withdrawn', 'Request taken back', 'Asked for, then taken back. He was never tagged.'], ['rejected', 'Request not valid', 'Asked for or shown, but never a valid tag.'], ['unknown', 'Not on record', 'How it came out isn’t on record.'],
 ]);
-const SAID = Object.fromEntries(OUTCOMES.map(([key, name]) => [key, name])), PRICES = { all: ['Any price', () => true], low: ['Under $10,000', (v) => v < 10000], mid: ['$10,000 to $29,000', (v) => v >= 10000 && v < 30000], high: ['$30,000 to $49,000', (v) => v >= 30000 && v < 50000], top: ['$50,000 and up', (v) => v >= 50000] };
+const SAID = Object.fromEntries(OUTCOMES.map(([key, name]) => [key, name])), PRICES = Object.fromEntries(TAG_PRICES.map(([key, from, to]) => [key, [from === null ? `Under ${moneyExact(to)}` : to === null ? `${moneyExact(from)} and up` : `${moneyExact(from)} to under ${moneyExact(to)}`, (v) => (from === null || v >= from) && (to === null || v < to)]]));
 const NEXT = { auction: 'Won at auction', springAuction: 'Won in the spring auction', blindBid: 'Won on a blind bid', firstCome: 'Picked up as a free agent', claim: 'Claimed on waivers', commissioner: 'Placed on a roster', draft: 'Drafted' };
 const paid = (t) => t.price ?? t.opening, small = (...text) => h('small', { class: 'muted hs-under' }, ...text), teamOf = (y, id, now) => (y >= now ? fname(id) : pastTeamName({ season: y, franchiseId: id, name: null }) ?? 'Team name not on record');
 const EMPTY = Object.freeze({ season: 'all', team: 'all', type: 'all', outcome: 'all', price: 'all', who: '' });
@@ -31,7 +31,7 @@ export const tagsFor = (tags, f) => { const who = f.who.trim().toLowerCase(); re
 /** Tags and players are counted apart: one player can be tagged more than once. */
 export function tagCounts(tags) {
   const players = (list) => new Set(list.map((t) => t.playerId)).size, carried = tags.filter((t) => t.carried), top = [...carried].filter((t) => paid(t) !== null).sort((a, b) => paid(b) - paid(a))[0] ?? null;
-  return { tags: carried.length, players: players(carried), asked: tags.length - carried.length, kept: carried.filter((t) => t.kept).length, inARow: carried.filter((t) => t.inARow > 1).length, inARowPlayers: players(carried.filter((t) => t.inARow > 1)), top,
+  return { tags: carried.length, players: players(carried), asked: tags.filter((t) => ['withdrawn', 'rejected'].includes(t.result)).length, unknown: tags.filter((t) => t.result === 'unknown').length, kept: carried.filter((t) => t.kept).length, inARow: carried.filter((t) => t.inARow > 1).length, inARowPlayers: players(carried.filter((t) => t.inARow > 1)), top,
     by: OUTCOMES.map(([key, name, means]) => { const of = tags.filter((t) => t.result === key); return { key, name, means, tags: of.length, players: players(of) }; }).filter((r) => r.tags) };
 }
 
@@ -48,9 +48,9 @@ export function TagsPast({ state, set, me, snapshot }) {
   const cost = (t) => [paid(t) === null ? 'Not on record' : h('b', null, moneyExact(paid(t))), t.opening !== null && t.price !== null && t.opening !== t.price ? small(`Opened at ${moneyExact(t.opening)}`) : null];
   function draw() {
     const shown = tagsFor(all, f), n = tagCounts(shown), narrowed = Object.keys(EMPTY).some((k) => f[k] !== EMPTY[k]);
-    count.textContent = shown.length ? `${shown.length} of ${all.length} on record${narrowed ? ' fit these choices' : ''}.` : 'Nothing on record fits these choices.'; clear.style.display = narrowed ? '' : 'none';
+    count.textContent = shown.length ? `${shown.length} of ${all.length} on record${narrowed ? ' fit these choices' : ''}.` : 'Nothing on record fits these choices.'; clear.hidden = !narrowed;
     const Fact = (v, label, more) => h('div', null, h('dt', null, label), h('dd', null, v, more ? h('small', null, more) : null));
-    facts.replaceChildren(...(shown.length ? [h('dl', { class: 'tg-facts' }, Fact(n.tags, 'Tags carried out', `${n.players} different ${n.players === 1 ? 'player' : 'players'}`), Fact(n.kept, 'Kept by their team', n.tags ? `${Math.round((n.kept / n.tags) * 100)}% of tags` : null), Fact(n.inARow, 'In back-to-back seasons', n.inARow ? `${n.inARowPlayers} different ${n.inARowPlayers === 1 ? 'player' : 'players'}` : null), Fact(n.asked, 'Asked for, not carried out'), n.top ? Fact(moneyExact(paid(n.top)), 'Highest price', `${n.top.name}, ${n.top.season}`) : null),
+    facts.replaceChildren(...(shown.length ? [h('dl', { class: 'tg-facts' }, Fact(n.tags, 'Tags carried out', `${n.players} different ${n.players === 1 ? 'player' : 'players'}`), Fact(n.kept, 'Kept by their team', n.tags ? `${Math.round((n.kept / n.tags) * 100)}% of tags` : null), Fact(n.inARow, 'In back-to-back seasons', n.inARow ? `${n.inARowPlayers} different ${n.inARowPlayers === 1 ? 'player' : 'players'}` : null), Fact(n.asked, 'Asked for, not carried out', n.unknown ? `and ${n.unknown} not on record either way` : null), n.top ? Fact(moneyExact(paid(n.top)), 'Highest price', `${n.top.name}, ${n.top.season}`) : null),
       h('details', { class: 'tg-how', open: state.tagsHow ? true : null, on: { toggle: (e) => { state.tagsHow = e.currentTarget.open; } } }, h('summary', null, 'How they came out'), DataTable({ caption: 'How the tags came out', tableClass: 'dt-text hs-wide', rows: n.by, columns: [{ key: 'name', label: 'Outcome', id0: true, render: (r) => [r.name, small(r.means)] }, { key: 'tags', label: 'Tags', num: true, render: (r) => String(r.tags) }, { key: 'players', label: 'Players', num: true, render: (r) => String(r.players) }] }))] : []));
     list.replaceChildren(...(shown.length ? [DataTable({ caption: 'Tags by season', tableClass: 'dt-text tg-table', mineKey: (t) => t.franchiseId === me, sort: { key: 'season', dir: 'desc' }, rows: shown, columns: [
       { key: 'season', label: 'Season', sortable: true, phone: 'lead', render: (t) => String(t.season) },
@@ -63,8 +63,8 @@ export function TagsPast({ state, set, me, snapshot }) {
   draw();
   return h('div', { class: 'tg' }, h('p', null, `Every tag on record, ${seasons.at(-1)} to ${seasons[0]}. A tag his own team kept carries on his contract; one another team won begins a new one.`),
     h('div', { class: 'fo-controls tg-pick' }, find, pick('tg-season', 'Season', 'season', [['all', 'All seasons'], ...seasons.map((y) => [y, y])]), pick('tg-team', 'Team', 'team', [['all', 'All teams'], ...SIM_FRANCHISES.map((t) => [t.id, fname(t.id)])]), pick('tg-type', 'Type', 'type', [['all', 'All types'], ...Object.entries(TYPES).filter(([k]) => types.has(k))]),
-      pick('tg-price', 'Price', 'price', Object.entries(PRICES).map(([k, [name]]) => [k, name])), pick('tg-out', 'Outcome', 'outcome', [['all', 'All outcomes'], ['kept', 'Kept by their team, all'], ['row', 'Back-to-back seasons'], ...OUTCOMES.filter(([k]) => results.has(k))]), clear),
+      pick('tg-price', 'Price', 'price', [['all', 'Any price'], ...Object.entries(PRICES).map(([k, [name]]) => [k, name])]), pick('tg-out', 'Outcome', 'outcome', [['all', 'All outcomes'], ['kept', 'Kept by their team, all'], ['row', 'Back-to-back seasons'], ...OUTCOMES.filter(([k]) => results.has(k))]), clear),
     count, facts, list,
-    h('details', { class: 'tg-how' }, h('summary', null, 'How tagging has worked'), h('ul', { class: 'pp-says' }, [['2011', 'A tagged player could be tagged again, with no limit. No tag from that year is on record.'], ['2012 to 2019', 'One franchise tag and one transition tag a team. A player could be tagged season after season.'], ['2020', 'A player could be tagged twice at most, 10% more the first time and 20% more the second. Counting began that year. Voted in August 2019.'], ['2021 on', 'One offense tag and one defense or kicker tag a team. Once tagged, he can’t be tagged or extended again until he has gone through the Free Agent Auction. Voted in August 2020.']].map(([y, text]) => h('li', null, h('b', null, `${y}. `), text)))),
+    h('details', { class: 'tg-how' }, h('summary', null, 'How tagging has worked'), h('ul', { class: 'pp-says' }, [['2011', 'The by-laws let a tagged player be tagged again and set no limit. No tag from that year is on record.'], ['2012 to 2019', 'One franchise tag and one transition tag a team. A player could be tagged again the next season. By 2019 the same team could tag him only once; when that limit began isn’t on record.'], ['2020', 'A player could be tagged twice at most, 10% more the first time and 20% more the second. Counting began that year. Voted in August 2019.'], ['2021 on', 'One offense tag and one defense or kicker tag a team. Once tagged, he can’t be tagged or extended again until he has gone through the Free Agent Auction. Voted in August 2020.']].map(([y, text]) => h('li', null, h('b', null, `${y}. `), text)))),
     info?.baseline && info.baseline !== info.version ? h('p', { class: 'muted cap' }, `From history version ${info.version}, proposed. The team is the one that tagged him, under its name that season.`) : null);
 }
