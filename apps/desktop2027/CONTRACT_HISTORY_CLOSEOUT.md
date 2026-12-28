@@ -34,7 +34,7 @@ A build with an unreviewed season goes through and prints a note (`historyFit`).
 | Cut, then restored as never cut | Same |
 | Ran out, then won, bid on, picked up or drafted | New |
 | Cut, then signed again, even by the same team for the same pay | New |
-| Tag, after the old contract ran out | New |
+| Tag, after the old contract ran out | New. The approved version stores tags both ways, some as a new contract and some as a year added to the old one. Which is right is the commissioner’s decision; no contract ID moves before it |
 | Claimed on waivers with its terms kept | New, and it names the one it continues |
 | Today's record is longer, shorter or on another team, and no record says why | Can't tell. Not joined, not counted as another, and marked until it is reviewed |
 

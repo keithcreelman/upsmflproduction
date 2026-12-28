@@ -65,7 +65,7 @@
 .pp-f b { display:block; font-size:var(--ups-size-lede); }
 .pp-fs { display:contents; }
 /* a long name or injury takes the room of the last figures, never of the buttons: a figure that doesn't fit whole goes to a second line nobody sees, and is on the page below */
-@media (min-width:761px) { .pp-full .pp-bar:not(.is-rest) .pp-fs { display:flex; flex-wrap:wrap; flex:1 1 0; min-width:0; block-size:calc((var(--ups-size-lede) + var(--ups-size-body)) * var(--ups-lh-label)); overflow:hidden; gap:var(--ups-space-8); } .pp-full .pp-bar:not(.is-rest) .pp-fs::before { content:""; inline-size:1px; block-size:100%; margin-inline-end:calc(var(--ups-space-8) * -1); } }
+@media (min-width:761px) { .pp-full .pp-bar:not(.is-rest) .pp-fs { display:flex; flex-wrap:wrap; flex:1 1 0; min-width:0; block-size:calc((var(--ups-size-lede) + var(--ups-size-body)) * var(--ups-lh-label)); overflow:hidden; gap:var(--ups-space-8); } .pp-full .pp-bar:not(.is-rest) .pp-fs::before { content:""; inline-size:0; block-size:100%; margin-inline-end:calc(var(--ups-space-8) * -1); } }
 .pp-z { order:9; margin-left:auto; display:flex; gap:var(--ups-space-3); }
 .pp-panel .pp-con { gap:0 var(--ups-space-5); min-height:var(--ups-player-bar-min-panel); padding-inline:var(--ups-space-5); }
 .pp-panel .pp-con .pp-face { width:var(--ups-player-face); height:var(--ups-player-face); }
