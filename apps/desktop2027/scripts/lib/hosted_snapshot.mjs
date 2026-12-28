@@ -199,6 +199,8 @@ export function validTestRecord(record,commit,artwork){
  return record?.commit===commit&&record.artwork===artwork&&record.browser===true&&record.fail===0&&record.skipped===0&&Number.isInteger(record.pass)&&record.pass>0&&Number.isFinite(Date.parse(record.at))&&
  Array.isArray(record.rows)&&REQUIRED_LABELS.every(label=>record.rows.some(r=>r.label===label&&r.pass>0&&r.fail===0&&r.skipped===0));
 }
+/** The text of that season's contract log, or null when there isn't one. */
+const logOf=(root,season)=>{const f=path.join(root,'src/data/contract_log_'+season+'.js');return fs.existsSync(f)?fs.readFileSync(f,'utf8'):null;};
 export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,articles=null,history=null,draftBook=null,statistics=null,leagueHistory=null,rooms=null,callups=null,contractHistory=null}){
  const artwork=reviewZip?'review':'none';
  if(!/^[0-9a-f]{40}$/.test(commit)||!validTestRecord(tests,commit,artwork))refuse('passing complete Mac test record for exact commit and artwork required');
@@ -215,7 +217,7 @@ export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,ar
  if(rooms)write(dir,ROOMS_PATH,roomsModule(rooms));
  if(callups)write(dir,CALLUPS_PATH,callupModule(callups));
  // a finished season is reviewed into the history before the next one opens, or a contract that went on could be told as a new one
- const unfit=contractHistory&&historyUnfit(contractHistory.book,snapshot.season,fs.readFileSync(path.join(root,'src/data/contract_facts.js'),'utf8'));if(unfit)refuse(unfit);
+ const unfit=contractHistory&&historyUnfit(contractHistory.book,snapshot.season,fs.readFileSync(path.join(root,'src/data/contract_facts.js'),'utf8'),logOf(root,snapshot.season));if(unfit)refuse(unfit);
  if(contractHistory)write(dir,CONTRACT_HISTORY_PATH,contractHistoryModule(contractHistory));
  const server=relayFile(...[RELAY_SOURCE,SIGN_IN_SOURCE].map(p=>fs.readFileSync(path.join(root,p),'utf8')));write(dir,RELAY_PATH,contractHistory?withReview(server,contractHistory):server);write(dir,ROUTES_PATH,ROUTES_TEXT);
  write(dir,'_headers',candidateHeaders());write(dir,'robots.txt',ROBOTS_TXT);

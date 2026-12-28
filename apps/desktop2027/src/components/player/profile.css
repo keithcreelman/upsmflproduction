@@ -251,7 +251,9 @@ table .pp-face { width:var(--ups-player-face-small); height:var(--ups-player-fac
 .pp-table.is-career td { white-space:normal; } .pp-table.is-career td:nth-child(2) .pp-under { font-size:var(--ups-size-small); }
 .pp-says { margin:var(--ups-space-4) 0 0; padding-inline-start:var(--ups-space-6); color:var(--ups-color-text-secondary); font-size:var(--ups-size-small); max-width:var(--ups-reading-measure); } .pp-says li + li { margin-top:var(--ups-space-2); }
 .pp-later,.pp-sure { margin-top:var(--ups-space-6); }
-@media (width < 600px) {
+/* by the section's own width: beside another section it is as narrow as on a phone */
+.pp-contracts,.pp-later { container-type:inline-size; }
+@container (max-width:420px) {
   .pp-contract > summary { grid-template-columns:var(--ups-space-6) minmax(0,1fr) auto; gap:var(--ups-space-1) var(--ups-space-3); }
   .pp-c-who { grid-column:2 / -1; grid-row:2; } .pp-c-out { grid-column:3; grid-row:1; }
   .pp-c-body { padding-inline-start:0; }
@@ -415,6 +417,7 @@ table .pp-face { width:var(--ups-player-face-small); height:var(--ups-player-fac
   .pp-hero .pp-r { grid-column:1 / -1; padding-bottom:var(--ups-space-6); }
   .pp-hero .pp-nm { font-size:var(--ups-player-hero-name-mid); }
 }
+@container (max-width:920px) { .pp-two.is-roomy { display:block; } }   /* his contract history needs the room */
 @container (max-width:720px) {
   .pp-two { display:block; }
   .is-wide .pp-groups { columns:1; }

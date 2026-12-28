@@ -411,10 +411,10 @@ export function body(x, tab) {
   const two = (a, b, cls = '') => (x.full ? [h('div', { class: `pp-two ${cls}`.trim() }, h('div', null, a), h('div', null, b))] : [...a, ...b]);
   if (tab === 'Performance') return [statistics(x, true), ...two([career(x)], [peers(x)])];
   if (tab === 'Game log') return [chart(x), gameLog(x)];
-  if (tab === 'Contract') return two([contract(x, 'Remaining salary schedule'), Choices(x), choices(x), guarantee(x)], [terms(x), original(x), pastContracts(x), trail(x)]);
+  if (tab === 'Contract') return two([contract(x, 'Remaining salary schedule'), Choices(x), choices(x), guarantee(x)], [terms(x), original(x), pastContracts(x), trail(x)], 'is-roomy');
   if (tab === 'Schedule') { const parts = schedule(x); return parts.length > 1 ? two([parts[0], standing(x)], [parts[1]], 'is-even') : [...parts, standing(x)]; }
   if (tab === 'News') return [news(x)];
-  if (tab === 'History') return two([career(x), forTeams(x)], [pastContracts(x), trail(x), stories(x)]);
+  if (tab === 'History') return two([career(x), forTeams(x)], [pastContracts(x), trail(x), stories(x)], 'is-roomy');
   const scored = x.p.finishes.some((f) => f.points !== null);
   return two([season(x), takes(x), ...(scored ? [chart(x), statistics(x, false)] : [career(x)])], [next(x), contract(x), peers(x), trail(x), stories(x), standing(x), depthChart(x)]);
 }
