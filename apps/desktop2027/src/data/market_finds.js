@@ -39,15 +39,16 @@ const bigger = (his, mine) => his !== null && mine !== null && his > mine;   // 
 /**
  * Who could have more to do because a teammate is out: up(player) -> { listed, slot, place, missing: [{ player, status, part }] }, or null when nobody ahead of him is.
  * listed: ESPN's depth chart now has him first at a spot. That is on record. Anything else is only a chance: a teammate is out and nobody says who takes the work.
+ * First at fullback isn't that: it is his own spot, and it says nothing of the job that opened.
  * The chart is today's. It doesn't say when it last changed. rows: depthRows(), or null.
  * Teammates: for the offense, at his position with a bigger part than his. For a defender, listed at the same spot as he is, because a corner's absence opens nothing for a safety.
  */
 export function nextUp(index, roles, rows) {
   const ahead = aheadOut(index, roles), spots = new Map(); for (const r of rows ?? []) r.ids.forEach((id, i) => { if (id) spots.set(id, [...(spots.get(id) ?? []), { slot: r.slot, place: i + 1, ids: r.ids }]); });
   return (p) => {
-    if (!p.team || isOut(p)) return null; const at = (spots.get(p.id) ?? []).slice().sort((a, b) => a.place - b.place), best = at[0] ?? null;
+    if (!p.team || isOut(p)) return null; const at = (spots.get(p.id) ?? []).slice().sort((a, b) => (a.slot === 'FB') - (b.slot === 'FB') || a.place - b.place), best = at[0] ?? null;
     const missing = DEFENSE.includes(p.pos) ? [...new Set(at.flatMap((x) => x.ids))].filter((id) => id && id !== p.id).map((id) => index.byId.get(id)).filter((q) => q && q.team === p.team && isOut(q) && bigger(roles?.(q).season ?? null, roles?.(p).season ?? null)).map((q) => ({ player: q, status: q.injury.status, part: roles(q).season })).sort((a, b) => b.part - a.part) : ahead(p);
-    return missing.length ? { listed: best?.place === 1, slot: best?.slot ?? null, place: best?.place ?? null, missing } : null;
+    return missing.length ? { listed: at.some((x) => x.place === 1 && x.slot !== 'FB'), slot: best?.slot ?? null, place: best?.place ?? null, missing } : null;
   };
 }
 /** Scoring this much less than before, on this much of his old chances, is what "chances held" means below. */

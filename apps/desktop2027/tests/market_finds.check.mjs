@@ -61,6 +61,7 @@ test('a confirmed place on the depth chart is told apart from a chance a teammat
   const out = { injury: { status: 'Out' } }, list = [P('1', { pos: 'WR' }), P('2', { pos: 'WR', ...out }), P('3', { pos: 'WR' }), P('4', { pos: 'WR' })], part = { 1: 4, 2: 9, 3: 2, 4: 12 }, roles = (p) => role(part[p.id]);
   const rows = [{ team: 'AAA', slot: 'WR1', ids: ['4'] }, { team: 'AAA', slot: 'WR2', ids: ['1', '2'] }, { team: 'AAA', slot: 'WR3', ids: ['2', '3'] }], f = nextUp({ players: list }, roles, rows);
   const one = f(list[0]), three = f(list[2]); assert.deepEqual([one.listed, one.place, one.slot, one.missing.map((x) => x.player.id)], [true, 1, 'WR2', ['2']], 'the chart has him first'); assert.deepEqual([three.listed, three.place], [false, 2], 'second is a chance, not a promotion'); assert.equal(f(list[3]), null, 'nobody with a bigger part is out');
+  const fb = nextUp({ players: list }, roles, [{ team: 'AAA', slot: 'FB', ids: ['1'] }, { team: 'AAA', slot: 'WR2', ids: ['4', '1'] }])(list[0]); assert.equal(fb.listed, false, 'first at fullback isn’t the job that opened'); assert.equal(fb.slot, 'WR2', 'his place for the open job is the one shown');
   const blind = nextUp({ players: list }, roles, null)(list[0]); assert.equal(blind.listed, false, 'without a chart nobody is called a starter'); assert.equal(blind.missing.length, 1);
   assert.equal(isAway(P('1', { injury: { status: 'IR' } })), true); assert.equal(isAway(P('1', out)), false, 'out this week can be back next week');
 });

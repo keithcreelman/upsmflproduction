@@ -22,8 +22,9 @@ const plural = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`, spa
 const runs = (years) => { const out = []; for (const y of years) { const last = out.at(-1); if (last?.[1] === y - 1) last[1] = y; else out.push([y, y]); } return out.map(([a, b]) => span(a, b)).join(', '); };
 /** A moment this season, with its year like every other date here. */
 const stamp = (at) => `${dateLabel(at * 1000).replace(/^\w+ /, '')}, ${new Date(at * 1000).getUTCFullYear()}`;
-const inside = (t) => t.replace(/^Between/, 'between');
-const day = (e) => (e.date ? snapshotDateLabel(e.date) : e.from ? `Between ${snapshotDateLabel(e.from)} and ${snapshotDateLabel(e.to)}` : String(e.season));
+const inside = (t) => t.replace(/^Between/, 'between').replace(/^(?=\d{4} tag)/, 'in the ');
+/** The day another team won him belongs to his next contract, so the one that ended names only the auction (the commissioner, December 28, 2026). */
+const day = (e) => (e.kind === 'wonAway' ? `${String(e.date ?? e.from ?? e.season).slice(0, 4)} tag auction` : e.date ? snapshotDateLabel(e.date) : e.from ? `Between ${snapshotDateLabel(e.from)} and ${snapshotDateLabel(e.to)}` : String(e.season));
 
 const BEGAN = {
   auction: ['Auction', 'Won in the Free Agent Auction'], blindBid: ['Blind bid', 'Won on a blind bid'], firstCome: ['Free agent', 'Picked up as a free agent'], draft: ['Rookie Draft', 'Drafted in the UPS Rookie Draft'], springAuction: ['Spring auction', 'Won in the spring auction'],
@@ -65,7 +66,7 @@ export function ContractHistory(x, { Section, table, cells, teamName, playerName
     return held.length <= 3 && n === 2 ? held.map(name).join(', then ') : isNow(k) ? `${teamName(p.franchiseId)}, after ${n - 1} others` : `${name(held[0], 0)} and ${n - 1} more`;
   }
   /** A franchise that only changed its name while it had him didn't trade him. That isn't a disagreement, so it has its own line. */
-  const renamed = (k) => { const run = [...k.seasons.flatMap((s) => s.parts.map((q) => [s.season, q.franchiseId])), ...(isNow(k) ? [[season, p.franchiseId]] : [])].filter(([, id]) => id).map(([y, id]) => [id, teamThen(y, id), y]); return [...new Set(run.map(([id, name, y], i) => (i && run[i - 1][0] === id && run[i - 1][1] !== name ? `${run[i - 1][1]} became ${name} in ${y}. It is the same franchise, so he wasn’t traded.` : null)).filter(Boolean))]; };
+  const renamed = (k) => { const run = [...k.seasons.flatMap((s) => s.parts.map((q) => [s.season, q.franchiseId])), ...k.events.flatMap((e) => [[e.season, e.fromId], [e.season, e.franchiseId]]), ...(isNow(k) ? [[season, p.franchiseId]] : [])].filter(([, id]) => id).sort(([a], [b]) => a - b).map(([y, id]) => [id, teamThen(y, id), y]); return [...new Set(run.map(([id, name, y], i) => (i && run[i - 1][0] === id && run[i - 1][1] !== name ? `${run[i - 1][1]} became ${name} in ${y}. It is the same franchise, so that wasn’t a trade.` : null)).filter(Boolean))]; };
   /** A team as it was that season: today's logo only while it still has that name, otherwise that season's initials. */
   const Logo = (y, id, slot = 'tableCell') => { const name = teamThen(y, id); return Identity({ franchise: { id: id && name === teamName(id) ? id : null, name }, slot }); };
   /** One thing that happened. act: a kind of contract action, which has its own color. */
@@ -96,7 +97,7 @@ export function ContractHistory(x, { Section, table, cells, teamName, playerName
     for (const e of k.events) if (!MOVES.has(e.kind) && e.kind !== 'salaryNow') extra(e); const merged = new Set(used); used.clear();
     const past = k.events.map((e) => {
       if (merged.has(e)) return null; const at = e.date ?? e.from ?? `${e.season}`, time = e.time ? `, ${clock(e.time)}` : e.withTrade ? ', as part of the trade' : '', on = e.date || e.from ? `${day(e)}${time}` : `${e.season}. The day isn’t on record`;
-      if (MOVES.has(e.kind)) return step(at, on, `${HANDED[e.kind]} ${teamThen(e.season, e.franchiseId)}`, [e.fromId ? `From ${teamThen(e.season, e.fromId)}.` : null], { logo: [e.season, e.franchiseId], proof: e.proof });
+      if (MOVES.has(e.kind)) return step(at, on, `${HANDED[e.kind]} ${teamThen(e.season, e.franchiseId)}`, [e.fromId && e.fromId !== e.franchiseId ? `From ${teamThen(e.season, e.fromId)}.` : null], { logo: [e.season, e.franchiseId], proof: e.proof });
       const [what, ...more] = say[e.kind](e), who = !e.franchiseId || ['restored', 'paused'].includes(e.kind) ? '' : e.filed ? by(e.season, e.franchiseId) : `, while with ${teamThen(e.season, e.franchiseId)}`, note = e.note && !['salaryNow'].includes(e.kind) ? `${e.note}.` : e.kind === 'salaryNow' ? `${e.note}.` : null;
       const nobody = !e.franchiseId && !['restored', 'paused'].includes(e.kind) ? 'He changed teams in that time, so which team made the change isn’t on record.' : null;
       return step(at, `${on}${who}`, what, [...more, note, nobody, ...tradeLines(e)], { act: ['tagMatched', 'tagAsked'].includes(e.kind) ? 'tag' : e.kind === 'agreement' ? actionKey('myac') : actionKey(e.kind), proof: e.proof, team: e.franchiseId, pay: e.salaries });
