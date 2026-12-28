@@ -8,8 +8,9 @@
 //   • tagged last season = not again;
 //   • an extension that already gave him a contract for this season = not a candidate (an extension by any team in an
 //     EARLIER season does not matter, Keith 2026-12-27);
-//   • tagged by another team this season = not again.
-// One tag per side and the tag deadline are checked where they always were. Anything unreadable is a refusal.
+//   • tagged by another team this season = not again; on another team's roster now = not this team's to tag.
+//   • one tag per side per team (tagSlotTaken): the side comes from MFL's position, and a tag traded in is the tagging team's.
+// The tag deadline is checked where it always was. Anything unreadable is a refusal.
 
 const s = (v) => (v == null ? "" : String(v).trim());
 const digits = (v) => s(v).replace(/\D/g, "");
@@ -54,6 +55,22 @@ export function tagEligibility({ season, franchiseId, playerId, now, prior }) {
   if (Number(was.contract_year) !== 1) return no("tag_not_expiring", `His contract did not run out after ${last}, so he can't be tagged for ${season} (§C8).`);
   if (isTag(was)) return no("tag_two_in_a_row", `He was tagged for ${last}, so he can't be tagged for ${season} (§C8).`);
   if (is && isTag(is) && is.franchise_id !== me) return no("tag_held_elsewhere", `Another team has already tagged him for ${season} (§C8).`);
+  if (is && is.franchise_id !== me) return no("tag_on_another_team", "He is on another team's roster now, so this team can't tag him (§C8).");
   if (hasNewContract(is, was)) return no("tag_has_new_contract", `He already has a contract for ${season}, so he can't be tagged (§C8).`);
   return { ok: true, rule: "", reason: "", final: false };
+}
+
+/**
+ * Who already holds this team's tag on this side. onRoster: tagged players on the team now, by side. tagged: { [playerId]: franchise }
+ * for every tag in effect in the league. book: ups_tag_master rows (who placed each tag). "A traded tag does not consume any of the
+ * receiving team's own 2-tag allocation" (§C8), so a tag another team placed doesn't count here, and one this team placed and then
+ * traded still does.
+ */
+export function tagSlotTaken({ side, franchiseId, playerId, onRoster, tagged, book }) {
+  const me = fid4(franchiseId), him = digits(playerId), rows = book || [], offense = (v) => /^OFF/i.test(s(v));
+  const placedBy = (pid) => { const r = rows.find((x) => digits(x.player_id) === pid); return r ? fid4(r.franchise_id) : ""; };
+  const here = ((onRoster && onRoster[side]) || []).filter((r) => { const pid = digits(r.player_id), by = placedBy(pid); return pid !== him && (!by || by === me); });
+  const away = rows.filter((r) => fid4(r.franchise_id) === me && offense(r.tag_side) === offense(side) && digits(r.player_id) !== him
+    && tagged && tagged[digits(r.player_id)] && fid4(tagged[digits(r.player_id)]) !== me);
+  return [...here, ...away.map((r) => ({ player_id: digits(r.player_id), player_name: s(r.player_name), side, traded: true }))];
 }

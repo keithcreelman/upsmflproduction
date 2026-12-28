@@ -10127,6 +10127,7 @@
       // Keep tagged ones in the list so user can Untag from this view.
       const live = currentRosterStateFor(r.player_id, r.franchise_id, r);
       if (live && live.stillRostered && live.isExtended) return false;
+      if (!(live && live.stillRostered) && STATE.teams.some(function (t) { return t.fid !== r.franchise_id && (t.players || []).some(function (p) { return p.id === r.player_id; }); })) return false;   // on another team now: the server refuses it
       if (f.pos !== "ALL" && posBucket(r.position) !== f.pos) return false;
       if (f.side !== "ALL" && r.side !== f.side) return false;
       if (f.franchise && r.franchise_id !== f.franchise) return false;

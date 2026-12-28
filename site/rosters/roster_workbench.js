@@ -10757,6 +10757,11 @@
     return years > 1 || safeInt(p.salary, 0) !== safeInt(row.salary, 0) || (ext.test(type) && !ext.test(safeStr(row.contract_status)));
   }
 
+  function onAnotherTeam(team, row) {
+    var pid = safeStr(row && row.player_id), has = function (t) { return ((t && t.players) || []).some(function (x) { return safeStr(x && x.id) === pid; }); };
+    return !has(team) && (state.teams || []).some(function (t) { return safeStr(t && t.id) !== safeStr(team && team.id) && has(t); });
+  }
+
   function tagPlanTeamCardHtml(team, rows) {
     var list = rows || [];
     var totalEligible = countTagRowsForTeam(team);
@@ -10778,6 +10783,8 @@
         } else if (locked) {
           actionHtml =
             '<button type="button" class="rwb-row-action is-disabled" disabled title="' + escapeHtml(tagSideLabel(row.side) + ' tag already used by ' + safeStr(activeSidePlayer && activeSidePlayer.name)) + '">Locked</button>';
+        } else if (onAnotherTeam(team, row)) {
+          actionHtml = '<button type="button" class="rwb-row-action is-disabled" disabled title="He is on another team’s roster now, so this team can’t tag him.">Other team</button>';
         } else if (hasNewContractSincePlan(team, row)) {
           actionHtml = '<button type="button" class="rwb-row-action is-disabled" disabled title="He already has a contract for this season, so he can’t be tagged.">New contract</button>';
         } else {

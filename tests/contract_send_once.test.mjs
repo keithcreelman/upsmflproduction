@@ -104,7 +104,7 @@ test("what each page says is what happened, and one request is sent to MFL once"
     t.match(r.said, says, `${page}, ${label}`); t.equal(sent(), 1, `${page}, ${label}: sent ${sent()} times`); t.equal(r.log.length, label === "accepted" ? 1 : 2, `${page}, ${label}`);
   }
   for (const [page, post] of Object.entries(PAGES)) { const W = world(); W.unlisted = ["15000"]; const r = await post(W, EXT_1()); t.match(r.said, /isn't on MFL's contract list.*nothing was changed/, page); t.equal(W.sent().length, 0); }
-  const T = world(); T.fail.salaries = 500; t.match((await PAGES["Front Office"](T, { ...EXT_1(), submission_kind: "tag", contract_status: "TAG", contract_year: 1, tag_side: "OFFENSE", override_tag_deadline: 1 })).said, /Unable to verify existing franchise tags/);
+  const T = world(); T.fail.salaries = 500; t.match((await PAGES["Front Office"](T, { ...EXT_1(), submission_kind: "tag", contract_status: "TAG", contract_year: 1, tag_side: "OFFENSE", override_tag_deadline: 1 })).said, /tags already in use couldn't be read.*Nothing was changed/);
 });
 test("entering a request again by hand sends it again, and nothing is sent that couldn't be put on file first", async () => {
   for (const time of [["2026-12-25T15:00:00.000Z", "2026-12-25T15:01:00.000Z"], [undefined, undefined]]) { const W = world(), sent = importing(W, () => new Response("<error>Invalid salary</error>")); for (const submitted_at_utc of time) await PAGES["Front Office"](W, { ...EXT_1(), submitted_at_utc }); t.equal(sent(), 2); }

@@ -2600,6 +2600,7 @@
         '<div><b>' + esc(r.player_name || r.player_id) + '</b> · ' + esc(ctKindLabel(r.kind)) + '</div>' +
         '<div class="small">' + esc(franchiseName(r.franchise_id)) + '</div>' +
         '<div class="small">Received ' + esc(when(r.received_at_utc)) + ' ET</div>' +
+        (r.tag_check ? '<div class="small"><b>Check first:</b> ' + esc(r.tag_check.reason) + ' (when it was asked; checked again when you enter it)</div>' : '') +
         (r.roster_check ? '<div class="small"><b>Check first:</b> ' + (r.roster_check === "not_on_roster" ? "MFL didn\'t show this player on this team." : "MFL\'s rosters couldn\'t be read.") + '</div>' : '') +
         '<div class="small" style="color:var(--muted);">Asked for: ' + esc(asked) + '</div>' +
         (more ? '<div class="small" style="color:var(--muted);">Also sent: ' + esc(more) + '</div>' : '') + '</div>';

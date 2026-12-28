@@ -864,6 +864,7 @@
     }
     // The plan also lists players who can't be tagged, and it can't know about an extension made since it was built.
     if (planRow.is_tag_eligible != null && Number(planRow.is_tag_eligible) !== 1) return { kind: "none", reason: "not_eligible" };
+    if (args.onTeam && pad4(args.onTeam) !== pad4(fid)) return { kind: "none", reason: "on_another_team" };
     if (hasNewContractSincePlan(rosterRow, planRow)) return { kind: "none", reason: "has_new_contract" };
     return { kind: "tag", row: planRow };
   }

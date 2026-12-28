@@ -86,7 +86,7 @@ async function sha256Hex(text) {
  * Record one owner request. Returns { ok:true, received_at_utc } (the first time this exact request arrived) or
  * { ok:false, reason: "receipt_limit" | "receipt_too_large" | "receipt_unavailable" }. Never claims a receipt it could not read back.
  */
-export async function recordContractReceipt(env, { leagueId, season, franchiseId, playerId, playerName, kind, path, body, rosterCheck, nowMs }) {
+export async function recordContractReceipt(env, { leagueId, season, franchiseId, playerId, playerName, kind, path, body, rosterCheck, tagCheck, nowMs }) {
   const db = env && env.UPS_MFL_DB;
   if (!db) return { ok: false, reason: "receipt_unavailable" };
   const fid = pad4(franchiseId), pid = s(playerId).replace(/\D/g, "");
@@ -100,6 +100,8 @@ export async function recordContractReceipt(env, { leagueId, season, franchiseId
     player_name: s(playerName).slice(0, 80), kind, route: path, terms: asked, received_at_utc: at,
     // MFL didn't show this player on this team (or couldn't be read): the request is kept, for the commissioner to confirm.
     ...(rosterCheck ? { roster_check: rosterCheck } : {}),
+    // Why a tag couldn't be confirmed when it was asked (tag_eligibility.js). It is checked again when it is entered.
+    ...(tagCheck && !tagCheck.ok ? { tag_check: { rule: s(tagCheck.rule), reason: s(tagCheck.reason).slice(0, 400) } } : {}),
   });
   try {
     const read = () => db.prepare("SELECT value FROM ups_settings WHERE key = ?").bind(key).first();
@@ -173,9 +175,14 @@ export async function keepUncheckedRequest(env, body, r) {
 }
 
 /** The answer an owner gets. A refusal on the wire (no page may read it as applied), worded as a receipt. */
-export function heldResponseBody(receipt) {
+export function heldResponseBody(receipt, tagCheck) {
   let code, message, http = 403;
-  if (receipt && receipt.ok) {
+  if (receipt && receipt.ok && tagCheck && !tagCheck.ok) {
+    code = tagCheck.final ? "tag_not_checked" : "tag_not_eligible";
+    message = tagCheck.final
+      ? `This tag couldn't be checked, so it isn't confirmed: ${s(tagCheck.reason)} Your request and its time (${easternTime(receipt.received_at_utc)}) are saved for the commissioner.`
+      : `This tag can't go in. ${s(tagCheck.reason)}${/[.)]$/.test(s(tagCheck.reason)) ? "" : "."} No contract has changed. If you think that's wrong, message the commissioner: your request and its time (${easternTime(receipt.received_at_utc)}) are on record.`;
+  } else if (receipt && receipt.ok) {
     code = "held_for_commissioner";
     message = `Received ${easternTime(receipt.received_at_utc)}. The commissioner is entering contract changes for now, so no contract has changed yet. Your request and this time are saved.`;
     if (receipt.roster_check) message += " MFL did not confirm this player is on your roster, so also message the commissioner about it.";

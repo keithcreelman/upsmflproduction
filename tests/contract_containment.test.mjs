@@ -111,7 +111,7 @@ test("the owner, own player, every type and route: never a contract write — at
   for (const [name, [, extra]] of Object.entries({ ...KINDS, ...OTHERS })) {
     for (const path of PATHS) {
       for (const asForm of [false, true]) {
-        const { env, mfl } = fresh();
+        const { env, mfl } = fresh(); if (name === "tag") contractRanOut(mfl, "15000");
         const before = dbState(env);
         outbound = [];
         const r = await send(env, path, "&MFL_USER_ID=tok-O", body({ ...extra, commish_override_flag: 1, override_tag_deadline: 1 }), undefined, asForm);
@@ -135,7 +135,7 @@ test("the owner, own player, every type and route: never a contract write — at
 });
 
 test("each submission type is received under its own name, with the terms asked for", async () => {
-  const { env } = fresh();
+  const { env, mfl } = fresh(); contractRanOut(mfl, "15000");
   for (const [kind, [path, extra]] of Object.entries(KINDS)) {
     const r = await send(env, path, "&MFL_USER_ID=tok-O", body(extra));
     t.equal(r.json.code, "held_for_commissioner", `${kind}: ${r.text.slice(0, 160)}`);
@@ -962,7 +962,7 @@ test("R1-C league binding: an owner's request names ONE league (any alias, any c
     }
     // the same league under every alias, with or without the address L: one receipt, in that league
     for (const [label, q, over] of [["all aliases 74598", "L=74598&YEAR=2026", { L: "74598", leagueId: "74598", league_id: "74598" }], ["no address L, body leagueId 74598", "YEAR=2026", { L: undefined, leagueId: "74598" }]]) {
-      const { env, mfl } = fresh();
+      const { env, mfl } = fresh(); if (name === "tag") contractRanOut(mfl, "15000");
       const r = await sendQ(env, path, `${q}&MFL_USER_ID=tok-O`, strip(body({ ...extra, ...over })));
       t.equal(r.status, 403, `${name} ${label}: ${r.text.slice(0, 160)}`); t.equal(r.json.code, "held_for_commissioner", `${name} ${label}`);
       const saved = receipts(env); t.equal(saved.length, 1, `${name} ${label}`); t.ok(saved[0].key.startsWith("contract_receipt:74598:2026:0003:15000:"), saved[0].key);
