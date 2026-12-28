@@ -1,5 +1,6 @@
 // A made-up contract history in the shape the private build's has (scripts/contract_history_private.py). No player, team or deal here is real.
-const head = { version: '3.3-rc1', first: 2011, last: 2025, asOf: '2026-12-26', rulings: { 'n1': 'The commissioner let this contract stand as filed.' } };
+import { HISTORY_VERSION } from '../../src/data/contract_history.js';
+const head = { version: HISTORY_VERSION, first: 2011, last: 2025, asOf: '2026-12-26', rulings: { 'n1': 'The commissioner let this contract stand as filed.' } };
 const book = {
   // five contracts: a draft pick extended, restructured and traded; a waiver claim; two short stays; and one still running through 2027
   501: [
@@ -37,7 +38,7 @@ const book = {
 export const madeUpHistory = (ids = {}) => [JSON.stringify(head), ...Object.entries(book).map(([id, c]) => `${ids[id] ?? id}|Sample, ${id}|RB|${JSON.stringify(c)}`)].join('\n');
 export const madeUpModule = (ids) => `export const CONTRACT_HISTORY_TEXT = ${JSON.stringify(madeUpHistory(ids))};\n`;
 /** A made-up review in the shape of the private one. */
-export const MADE_UP_REVIEW = { version: '3.3-rc1', baseline: '3.2', asOf: '2026-12-26', rulings: { 'DR-MADEUP-01': { date: '2026-12-27', about: 'A made-up player', text: 'The filed length stands. MFL’s one year stays beside it as evidence.' } },
+export const MADE_UP_REVIEW = { version: HISTORY_VERSION, baseline: '3.2', asOf: '2026-12-26', rulings: { 'DR-MADEUP-01': { date: '2026-12-27', about: 'A made-up player', text: 'The filed length stands. MFL’s one year stays beside it as evidence.' } },
   items: [
     { id: 'OI-901', status: 'Open', need: 'decide', found: 'A made-up finding about both records.', kind: 'contract', category: 'Records disagree', seasons: [2025], player: 'Sample, One', title: 'Sample, One', playerId: '501', contractId: '501-202507251200-AUC', teams: [2], confidence: 'Medium', known: 'Final season 2026. Medium confidence', shown: 'the chosen value, both records shown, never High', question: 'Which record is right about the salary in 2025?', missing: 'x',
       evidence: [['Agreed terms', '2025', 'through 2026, $15,000', 'Forum t1 post 1', '2025-08-01'], ['Event', null, 'Trade', 'Logged', '2025-09-01 to 2025-09-04']], conflicts: [['2025', 'salary', '15000.0', '10000.0', 'MFL', 'x', 'y', true]], rulings: ['DR-MADEUP-01'], related: ['CRR-901'] },

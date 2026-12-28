@@ -7,6 +7,7 @@ import path from 'node:path';
 import { loadTools, runAxe } from './harness.mjs';
 import { simLeague, simSite, signInAs } from './sim_league.mjs';
 import { MADE_UP_REVIEW } from '../fixtures/contract_history_made_up.mjs';
+import { HISTORY_VERSION } from '../../src/data/contract_history.js';
 const tools = loadTools(), SHOTS = process.env.UPS_COMMISSIONER_SHOTS, CM = 'commish/value==', OWNER = 'owner/value==', LIAR = 'liar/value==';
 const SECTIONS = ['overview', 'league-administration', 'transactions-and-repairs', 'seasonal-events', 'rules-and-compliance', 'communications', 'system-health', 'audit-history', 'contract-history-review'];
 const NAMES = { overview: 'Overview', 'league-administration': 'League administration', 'transactions-and-repairs': 'Transactions and repairs', 'seasonal-events': 'Seasonal events', 'rules-and-compliance': 'Rules and compliance', communications: 'Communications', 'system-health': 'System health', 'audit-history': 'Audit history', 'contract-history-review': 'Contract history review' };
@@ -163,7 +164,7 @@ test('the contract history review is a queue: his decisions first, every other k
   const D = await open({ signIn: CM }), ids = () => D.main.locator('.cm-case > summary > span:first-child b').allInnerTexts(), pick = (label, value) => D.main.getByLabel(label, { exact: true }).selectOption(value), body = async () => (await D.main.innerText()).replace(/\s+/g, ' '), go = (name) => D.main.locator('.cm-kinds').getByRole('button', { name }).click();
   await D.to('commissioner/contract-history-review'); await D.main.getByRole('heading', { name: 'Your decision', exact: true }).first().waitFor(); assert.deepEqual(L.reviewed, [CM]); assert.deepEqual(await ids(), ['OI-901']);
   assert.deepEqual((await D.main.locator('.cm-kinds button').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ')), ['Your decision 1', 'More research 0', 'No record found 1', 'Money and penalties 1', 'Proposed corrections 1', 'Resolved 1', 'Our calculation errors 1']);
-  assert.match(await body(), /History version 3\.3-rc1, proposed\. 3\.2 is the approved version/);
+  assert.match(await body(), new RegExp(`History version ${HISTORY_VERSION.replaceAll('.', '\\.')}, proposed\\. 3\\.2 is the approved version`));
   await D.main.locator('#case-OI-901 summary').click(); const one = (await D.main.locator('#case-OI-901').innerText()).replace(/\s+/g, ' ');
   assert.match(one, /Your decision Which record is right about the salary in 2025\? What we found A made-up finding about both records\. Copy for my ruling/); assert.match(one, /Conflicting information.*2025.*Salary.*\$15,000.*\$10,000/); assert.match(one, /Evidence.*Agreed terms.*Aug 1, 2025.*Through 2026, \$15,000.*Forum t1 post 1/); assert.match(one, /Commissioner ruling DR-MADEUP-01 .*The filed length stands\./); assert.match(one, /Related case CRR-901 Open his UPS contract history Contract 501-202507251200-AUC/);
   assert.doesNotMatch(await body(), /\$3,150|EE-901|UC-900/, 'one kind at a time');
