@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build site/ccc/tag_submissions.json, the list of tags carried out in finished seasons.
+"""Build site/ccc/tag_submissions.json, the record of tags carried out.
 
 Source: pipelines/etl/config/historical_tags.csv, one row per tag. franchise_id is the
 team that TAGGED the player, not the team that won or later held him. tag_salary is his
@@ -9,8 +9,12 @@ This used to read the Week 1 rosters, which show who HOLDS a tagged player in Se
 the wrong team after a trade or a lost tag auction, and nothing at all for a tag that MFL
 labeled another way (2019 and 2020) or a player cut before Week 1.
 
-Never add the season being played: Front Office and phone pages read a current-season row
-as a live tag, which locks the player and blocks his extension.
+This is a record of what happened. It isn't a list of active submissions, and it says nothing about who may be
+tagged or extended now: the contract log and the eligibility rules do that.
+  rows                 finished seasons. Every page reads this list and nothing else in the file.
+  tagged_this_season   the season being played, kept apart. Front Office and phone pages read a current-season entry
+                       in rows as a live tag, which would lock the player and block his extension.
+--current-season decides which one a tag belongs in. A season moves to rows when that goes up, once it is over.
 """
 
 from __future__ import annotations
@@ -75,7 +79,7 @@ def default_tag_submitted_at_utc(season: int) -> str:
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def read_rows(in_path: Path, season_filter: int | None) -> List[Dict[str, Any]]:
+def read_rows(in_path: Path, season_filter: int | None = None) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     seen = set()
     with in_path.open(encoding="utf-8", newline="") as fh:
@@ -110,6 +114,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--in-path", default=str(DEFAULT_IN_PATH))
     parser.add_argument("--out-path", default=str(DEFAULT_OUT_PATH))
     parser.add_argument("--season", type=int, default=0)
+    parser.add_argument("--current-season", type=int, required=True, help="the season being played: its tags are kept out of rows")
     return parser.parse_args()
 
 
@@ -117,7 +122,11 @@ def main() -> int:
     args = parse_args()
     out_path = Path(args.out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    rows = read_rows(Path(args.in_path), args.season or None)
+    every = read_rows(Path(args.in_path), args.season or None)
+    if any(int(r["season"]) > args.current_season for r in every):
+        raise SystemExit(f"a tag is listed for a season after {args.current_season}")
+    rows = [r for r in every if int(r["season"]) < args.current_season]
+    this_season = [r for r in every if int(r["season"]) == args.current_season]
 
     doc = {
         "meta": {
@@ -126,10 +135,15 @@ def main() -> int:
             "season_filter": int(args.season) if args.season else None,
         },
         "rows": rows,
+        "tagged_this_season": {
+            "season": str(args.current_season),
+            "note": "A record of tags already carried out. Not active submissions; no page reads it as one.",
+            "tags": this_season,
+        },
     }
     out_path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
     print(f"Wrote {out_path}")
-    print(f"Rows: {len(rows)}")
+    print(f"Rows: {len(rows)}, and {len(this_season)} in {args.current_season}, kept apart")
     return 0
 
 

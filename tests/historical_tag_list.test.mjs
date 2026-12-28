@@ -42,6 +42,17 @@ test("the 13 corrected tags are with the team that tagged the player", () => {
   }
 });
 
+test("this season's tags are on record, apart from the list the pages read", () => {
+  const now = LIST.tagged_this_season;
+  t.equal(now.season, "2026"); t.equal(now.tags.length, 10);
+  t.deepEqual(now.tags.map((r) => `${r.franchise_id} ${r.player_id} ${r.tag_salary}`).sort(), ["0001 15001 4000", "0001 15287 51000", "0003 15253 19000", "0004 13198 10000", "0005 15256 30000",
+    "0006 15237 37000", "0006 16241 3000", "0007 13130 62000", "0009 15762 51000", "0010 12616 16000"]);
+  for (const r of now.tags) { t.equal(r.season, now.season); t.ok(!LIST.rows.some((x) => x.season === r.season && x.player_id === r.player_id)); }
+  // one tag a side for each team, the league's limit
+  t.equal(new Set(now.tags.map((r) => r.franchise_id + r.side)).size, now.tags.length);
+  t.ok(!Array.isArray(LIST.submissions), "a second list some pages would read");
+});
+
 test("no row is for the season being tagged: a page would read it as a live tag", () => {
   t.deepEqual(LIST.rows.filter((r) => Number(r.season) >= Number(CYCLE)), []);
 });

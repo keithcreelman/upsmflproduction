@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-28T19:57:15Z",
+    "generated_at_utc": "2026-12-28T21:55:25Z",
     "source": "historical_tags.csv: tags carried out, by the team that tagged the player; submitted_at_utc is the season's default deadline, not the request time",
     "season_filter": null
   },
@@ -907,5 +907,121 @@
       "tag_salary": 41000,
       "submitted_at_utc": "2017-05-25T23:59:00Z"
     }
-  ]
+  ],
+  "tagged_this_season": {
+    "season": "2026",
+    "note": "A record of tags already carried out. Not active submissions; no page reads it as one.",
+    "tags": [
+      {
+        "season": "2026",
+        "franchise_id": "0001",
+        "franchise_name": "L.A. Looks",
+        "player_id": "15001",
+        "player_name": "Curl, Kamren",
+        "pos": "DB",
+        "side": "DEFENSE",
+        "tag_salary": 4000,
+        "submitted_at_utc": "2026-05-21T23:59:00Z"
+      },
+      {
+        "season": "2026",
+        "franchise_id": "0001",
+        "franchise_name": "L.A. Looks",
+        "player_id": "15287",
+        "player_name": "St. Brown, Amon-Ra",
+        "pos": "WR",
+        "side": "OFFENSE",
+        "tag_salary": 51000,
+        "submitted_at_utc": "2026-05-21T23:59:00Z"
+      },
+      {
+        "season": "2026",
+        "franchise_id": "0003",
+        "franchise_name": "Gride",
+        "player_id": "15253",
+        "player_name": "Etienne, Travis",
+        "pos": "RB",
+        "side": "OFFENSE",
+        "tag_salary": 19000,
+        "submitted_at_utc": "2026-05-21T23:59:00Z"
+      },
+      {
+        "season": "2026",
+        "franchise_id": "0004",
+        "franchise_name": "Pure Greatness",
+        "player_id": "13198",
+        "player_name": "Garrett, Myles",
+        "pos": "DL",
+        "side": "DEFENSE",
+        "tag_salary": 10000,
+        "submitted_at_utc": "2026-05-21T23:59:00Z"
+      },
+      {
+        "season": "2026",
+        "franchise_id": "0005",
+        "franchise_name": "HammerTime \ud83d\udd28 \u23f0",
+        "player_id": "15256",
+        "player_name": "Williams, Javonte",
+        "pos": "RB",
+        "side": "OFFENSE",
+        "tag_salary": 30000,
+        "submitted_at_utc": "2026-05-21T23:59:00Z"
+      },
+      {
+        "season": "2026",
+        "franchise_id": "0006",
+        "franchise_name": "The Long Haulers",
+        "player_id": "15237",
+        "player_name": "Lawrence, Trevor",
+        "pos": "QB",
+        "side": "OFFENSE",
+        "tag_salary": 37000,
+        "submitted_at_utc": "2026-05-21T23:59:00Z"
+      },
+      {
+        "season": "2026",
+        "franchise_id": "0006",
+        "franchise_name": "The Long Haulers",
+        "player_id": "16241",
+        "player_name": "Witherspoon, Devon",
+        "pos": "DB",
+        "side": "DEFENSE",
+        "tag_salary": 3000,
+        "submitted_at_utc": "2026-05-21T23:59:00Z"
+      },
+      {
+        "season": "2026",
+        "franchise_id": "0007",
+        "franchise_name": "Sex Manther",
+        "player_id": "13130",
+        "player_name": "McCaffrey, Christian",
+        "pos": "RB",
+        "side": "OFFENSE",
+        "tag_salary": 62000,
+        "submitted_at_utc": "2026-05-21T23:59:00Z"
+      },
+      {
+        "season": "2026",
+        "franchise_id": "0009",
+        "franchise_name": "C-Town Chivalry",
+        "player_id": "15762",
+        "player_name": "Pickens, George",
+        "pos": "WR",
+        "side": "OFFENSE",
+        "tag_salary": 51000,
+        "submitted_at_utc": "2026-05-21T23:59:00Z"
+      },
+      {
+        "season": "2026",
+        "franchise_id": "0010",
+        "franchise_name": "Blake Bombers",
+        "player_id": "12616",
+        "player_name": "Brissett, Jacoby",
+        "pos": "QB",
+        "side": "OFFENSE",
+        "tag_salary": 16000,
+        "submitted_at_utc": "2026-05-21T23:59:00Z"
+      }
+    ]
+  }
 }

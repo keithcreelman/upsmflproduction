@@ -1,4 +1,14 @@
 season,franchise_id,franchise_name,player_id,player_name,pos,tag_salary,evidence
+2026,0001,L.A. Looks,15287,"St. Brown, Amon-Ra",WR,51000,"MFL contract status Tag, loaded May 21; no request on file"
+2026,0001,L.A. Looks,15001,"Curl, Kamren",DB,4000,"MFL contract status Tag, loaded May 21; no request on file"
+2026,0003,Gride,15253,"Etienne, Travis",RB,19000,Request on file May 21; MFL contract status Tag
+2026,0004,Pure Greatness,13198,"Garrett, Myles",DL,10000,Request on file May 16; MFL contract status Tag
+2026,0005,HammerTime 🔨 ⏰,15256,"Williams, Javonte",RB,30000,Request on file May 21; MFL contract status Tag
+2026,0006,The Long Haulers,15237,"Lawrence, Trevor",QB,37000,Request on file Mar 22; MFL contract status Tag
+2026,0006,The Long Haulers,16241,"Witherspoon, Devon",DB,3000,MFL contract status Tag from May 14; no request on file
+2026,0007,Sex Manther,13130,"McCaffrey, Christian",RB,62000,Request on file Mar 12; MFL contract status Tag; dropped Jul 19 before the auction
+2026,0009,C-Town Chivalry,15762,"Pickens, George",WR,51000,"MFL contract status Tag, loaded May 21; no request on file; dropped Jul 22 before the auction"
+2026,0010,Blake Bombers,12616,"Brissett, Jacoby",QB,16000,Request on file Apr 13; MFL contract status Tag; dropped Jul 11 before the auction
 2025,0001,L.A. Looks,14777,"Burrow, Joe",QB,46000,Request on file; MFL Week 1 status Tag
 2025,0001,L.A. Looks,15365,"Moehrig, Trevon",DB,3000,Request on file; MFL Week 1 status Tag
 2025,0002,CBP,14802,"Taylor, Jonathan",RB,38000,Request on file; MFL Week 1 status Tag
