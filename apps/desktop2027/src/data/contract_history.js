@@ -5,12 +5,14 @@
 // and it isn't settled) or unknown. Unknown is null, never zero. Players and contracts are matched by their permanent IDs, never by name. Pure.
 import { CONTRACT_HISTORY_TEXT } from './contract_history_book.js';
 
-export const HISTORY_VERSION = '3.3-rc2';
+export const HISTORY_VERSION = '3.3-rc3';
 const HOW = { a: 'auction', b: 'blindBid', f: 'firstCome', d: 'draft', x: 'springAuction', w: 'claim', c: 'commissioner' };
-const EVENT = { T: 'trade', D: 'dispersal', S: 'split', U: 'unlogged', M: 'commissionerMove', E: 'extension', R: 'restructure', Y: 'mym', P: 'pickupMulti', G: 'tag', W: 'tagLost', C: 'salaryNow', X: 'paused', Z: 'restored' };
+const EVENT = { T: 'trade', D: 'dispersal', S: 'split', U: 'unlogged', M: 'commissionerMove', E: 'extension', R: 'restructure', Y: 'mym', P: 'pickupMulti', G: 'tag', W: 'tagLost', V: 'tagMatched', Q: 'tagAsked', A: 'agreement', C: 'salaryNow', X: 'paused', Z: 'restored' };
 const END = { c: 'cut', e: 'expired', u: 'unlogged', m: 'commissioner', f: 'freeUndated', l: 'expiredEarly', n: 'newOwner', t: 'tagDropped', s: 'replaced' };
 const SURE = { C: 'confirmed', R: 'reconstructed', D: 'disputed', U: 'unknown' };
-const PROOF = { s: 'requested', d: 'disputed', i: 'reconstructed' };
+const PROOF = { s: 'requested', d: 'disputed', i: 'reconstructed', u: 'unknown' };
+const SHAPE = { f: 'flat', h: 'frontLoaded', b: 'backLoaded', v: 'uneven' }, TAG_TYPE = { f: 'franchise', t: 'transition' };
+const OUTCOME = { k: 'kept', w: 'lost', d: 'dropped', q: 'withdrawn', n: 'neverValid', u: 'unknown' };
 export const MOVES = new Set(['trade', 'dispersal', 'split', 'unlogged', 'commissionerMove']);
 
 const team = (n) => (n == null ? null : String(n).padStart(4, '0')), usd = (k) => (k == null ? null : Math.round(k * 1000));
@@ -24,10 +26,17 @@ const part = ([from, to, held, salary, final, sure, range]) => ({ from, to, fran
   // the two values it was one of, while the day it changed isn't on record
   either: range ? { salary: range[0] == null ? null : [usd(range[0]), usd(range[1])], final: range[2] == null ? null : [range[2], range[3]] } : null });
 const seasonRow = ([season, parts, mfl, other]) => ({ season, parts: parts.map(part), mfl: mfl ? { salary: usd(mfl[0]), final: mfl[1] ?? null } : null, other: (other ?? []).map(([f, v]) => (f === 's' ? { field: 'salary', value: usd(v) } : { field: 'final', value: v })) });
-const event = (e) => { const kind = known(EVENT, e.e), money = kind === 'salaryNow'; return { kind, ...when(e.d), franchiseId: team(e.t), fromId: team(e.u), was: money ? usd(e.f) : e.f ?? null, now: money ? usd(e.y) : e.y ?? null, amount: usd(e.m), salaries: (e.s ?? []).map(([season, v]) => ({ season, salary: usd(v) })), proof: e.q ? known(PROOF, e.q) : null }; };
+/** How a tag came out: kept by his team, lost to another, dropped before the auction, taken back, never valid or not on record. pool: the day he was available again. next: who got him after it. */
+const outcomeOf = ([code, pool, next]) => ({ is: known(OUTCOME, code), pool: pool ? iso(pool) : null, next: next ? { date: iso(next[0]), how: known(HOW, next[1]), franchiseId: team(next[2]), price: usd(next[3]) } : null });
+/**
+ * One step, in the order the contract went through them (two on one day are in their contractual order, which the clock alone can't give). now: the last season after it.
+ * salaries: what each season paid from then on, null where it isn't on record. filed: false when franchiseId is the team that had him, because who sent it in isn't on record.
+ */
+const event = (e) => ({ kind: known(EVENT, e.e), ...when(e.d), time: e.h ?? null, franchiseId: team(e.t), fromId: team(e.u), filed: e.b !== 1, now: e.y ?? null, amount: usd(e.m), opening: usd(e.o), shape: e.l ? known(SHAPE, e.l) : null, salaries: (e.s ?? []).map(([season, v]) => ({ season, salary: usd(v) })), proof: e.q ? known(PROOF, e.q) : null, note: e.i ?? null,
+  tag: e.z ? { ...outcomeOf(e.z), type: e.k ? known(TAG_TYPE, e.k) : null, asked: e.n !== 1 } : null });
 function contract(playerId, c, { rulings, last }) {
   const start = `${c.k.slice(0, 4)}-${c.k.slice(4, 6)}-${c.k.slice(6, 8)}`;
-  return { id: `${playerId}-${c.k}`, how: known(HOW, c.h), start: c.z ? when(c.z).date : start, tagged: c.g ? { franchiseId: team(c.g[0]), proof: c.g[1] ? known(PROOF, c.g[1]) : null } : null, franchiseId: team(c.t), price: usd(c.p), first: c.y[0], final: c.y[1] ?? null, original: (c.o ?? []).map(usd), assumed: c.b === 1, unreviewed: c.y[0] > last, proposed: c.v ?? null, continues: c.c ? `${playerId}-${c.c}` : null,
+  return { id: `${playerId}-${c.k}`, how: known(HOW, c.h), start: c.z ? when(c.z).date : start, tagged: c.g ? { franchiseId: team(c.g[0]), proof: c.g[1] ? known(PROOF, c.g[1]) : null } : null, franchiseId: team(c.t), price: usd(c.p), first: c.y[0], final: c.y[1] ?? null, original: (c.o ?? []).map(usd), shape: c.a ? known(SHAPE, c.a) : null, beyond: c.l ? { season: last + 1, salary: usd(c.l[0]), final: c.l[1] ?? null } : null, assumed: c.b === 1, unreviewed: c.y[0] > last, proposed: c.v ?? null, continues: c.c ? `${playerId}-${c.c}` : null,
     seasons: c.s.map(seasonRow), events: (c.e ?? []).map(event), end: c.x ? { kind: known(END, c.x[0]), ...when(c.x[1]) } : null, running: c.n ? { franchiseId: team(c.n[0]), final: c.n[1] ?? null } : null,
     rulings: (c.r ?? []).map((id) => (Object.hasOwn(rulings, id) ? rulings[id] : refuse('a ruling with no words'))) };
 }
@@ -42,7 +51,7 @@ function open(text) {
 }
 /** { version, baseline: the approved version it is built on, proposed: corrections in it that nobody has approved yet, first, last, asOf } or null when this build has no history. Throws when the file can't be trusted. */
 export function historyInfo(text = CONTRACT_HISTORY_TEXT) { if (text === null) return null; const { version, baseline = null, proposed = null, first, last, asOf } = open(text).about; return { version, baseline, proposed, first, last, asOf }; }
-/** Every contract of one player, oldest first; [] when he has none. One that began after the last reviewed season is `unreviewed`: his team, how he came, his moves and his end, with no terms. */
+/** Every contract of one player, oldest first; [] when he has none. One that began after the last reviewed season is `unreviewed`. beyond: what a contract that ended in the season being played called for then, not reviewed either. */
 export function contractsOf(playerId, text = CONTRACT_HISTORY_TEXT) {
   if (text === null) return []; const { lines, about } = open(text), id = String(playerId).replace(/^0+/, ''), line = lines.get(id); return line ? JSON.parse(line).map((c) => contract(id, c, about)) : [];
 }

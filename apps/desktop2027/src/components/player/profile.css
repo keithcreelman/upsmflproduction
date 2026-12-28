@@ -281,7 +281,9 @@ table .pp-face { width:var(--ups-player-face-small); height:var(--ups-player-fac
 .pk-dot { position:relative; display:grid; justify-content:center; align-content:start; } .pk-line li:not(.is-move) .pk-dot::before { content:""; inline-size:var(--ups-space-4); block-size:var(--ups-space-4); margin-top:var(--ups-space-1); border-radius:50%; background:var(--c,var(--ups-color-text-tertiary)); } .pk-dot .u-ident { background:var(--ups-color-surface-raised); }
 .pk-line :is(b,small) { display:block; } .pk-line b { font-weight:var(--ups-weight-semibold); } .pk-line .is-act b { color:var(--c); } .pk-line small { color:var(--ups-color-text-secondary); font-size:var(--ups-size-small); }
 .pk-sure { display:inline-block; margin-inline-start:var(--ups-space-2); padding-inline:var(--ups-space-2); border:var(--ups-border-width-hairline) solid currentColor; border-radius:var(--ups-radius-control); color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); font-weight:var(--ups-weight-semibold); white-space:nowrap; } .pk-sure:is(.is-disputed,.is-unknown) { color:var(--ups-color-status-warning); }
-.pk-line .pk-sure,.pk-part td .pk-sure { margin-inline-start:0; } .pk-part td .pk-sure { display:table; margin-inline-start:auto; } .pk-other { display:block; }
+.pk-line .pk-sure,.pk-part td .pk-sure { margin-inline-start:0; } .pk-part td .pk-sure { display:table; margin-inline-start:auto; } .pk-other { display:block; white-space:normal; }
+.pk-pay-by { display:flex; flex-wrap:wrap; inline-size:fit-content; max-inline-size:100%; margin:var(--ups-space-3) 0 var(--ups-space-2); border:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); border-radius:var(--ups-radius-control); overflow:hidden; } .pk-pay-by > div { flex:1 0 auto; padding:var(--ups-space-2) var(--ups-space-4); text-align:end; } .pk-pay-by > div + div { border-inline-start:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.pk-pay-by dt { color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); } .pk-pay-by dd { margin:0; font-size:var(--ups-size-small); font-weight:var(--ups-weight-semibold); font-variant-numeric:tabular-nums; white-space:nowrap; } .pk-in .pk-after { margin:var(--ups-space-4) 0 0; } .pk-same { margin:0; padding-top:var(--ups-space-5); color:var(--ups-color-text-secondary); font-size:var(--ups-size-small); }
 .pk-none { margin-block:var(--ups-space-3); }
 /* by the section's own width: beside another section it is as narrow as on a phone */
 .pp-contracts,.pp-later,.pk-list,.pk-now { container-type:inline-size; }
@@ -534,4 +536,9 @@ table .pp-face { width:var(--ups-player-face-small); height:var(--ups-player-fac
 @media (width < 360px) {
   /* Four players across the narrowest phones: his name on his team's colors, without the photo, so no name is broken. */
   .n4 .pp-strip-p .pp-face { display:none; }
+}
+@container (max-width:24rem) { .pk-part .pp-table.is-career :is(th,td) { padding-inline:var(--ups-space-1); } .pk-part .pk-held > span { gap:var(--ups-space-2); } }
+/* the narrowest phones: a season's team on one line, its salary and last year under it */
+@container (max-width:18rem) {
+  .pk-part .pp-table.is-career :is(thead,tbody) tr { display:grid; grid-template-columns:3.2rem minmax(0,1fr) minmax(0,1fr); } .pk-part .pp-table.is-career :is(td,th):nth-child(2) { grid-column:2 / 4; } .pk-part .pp-table.is-career :is(td,th):nth-child(3) { grid-column:1 / 3; } .pk-part .pp-table.is-career :is(td,th):is(:nth-child(1),:nth-child(2)) { border-bottom:0; } .pk-part .pp-table.is-career :is(td,th):nth-child(n+3) { padding-top:0; }
 }

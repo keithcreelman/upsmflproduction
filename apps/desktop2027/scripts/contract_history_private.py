@@ -34,13 +34,14 @@ def whole(v): return None if v in (None, '') else int(float(v))
 
 
 terms = {(r['contract_id'], r['season']): r for r in rows('select * from contract_terms')}
-weeks, events, filed, agreed = by('contract_week', order='order by season, week'), by('contract_event', order='order by earliest_et, latest_et'), by('submitted_terms'), by('agreed_terms')
+weeks, events, filed, agreed, steps = by('contract_week', order='order by season, week'), by('contract_event', order='order by earliest_et, latest_et'), by('submitted_terms'), by('agreed_terms'), by('contract_step', order='order by step')
+ask = by('tag_history', order='order by season, tag_id'); NOW = dict(rows('select v32_contract_id, v33_contract_id from contract_id_map_v33')); at_ruling = {(cid, int(a['season'])) for cid, aa in agreed.items() for a in aa if a['salary_standing'] == 'Settled by ruling'}
 final_state = {(r['contract_id'], r['season']): r for r in rows('select * from contract_season')}
 clash = C.defaultdict(list)
 INFO = dict(rows('select key, value from package_info')); VERSION, BASELINE = INFO['version'].lstrip('v'), INFO['baseline'].lstrip('v')
 first_pay, tags = by('first_agreed_salary', order='order by season'), {r['contract_id']: r for r in rows('select * from contract_tag')}
 fixes = [r for r in rows('select * from correction_register order by correction_id')]
-proposed = C.Counter(r['contract_id'] for r in fixes if r['approval'] == 'Proposed' and r['class'] == 'material')   # not approved yet, and it changes or adds a fact
+proposed = C.Counter(r['contract_id_now'] for r in fixes if r['approval'] == 'Proposed' and r['class'] == 'material')   # not approved yet, and it changes or adds a fact
 for r in rows("select * from evidence_conflict where still_open='yes' and other_value is not null"): clash[r['contract_id'], int(r['season'])].append(r)
 
 
@@ -49,6 +50,7 @@ def sure(r, t, field, value, last=True):
     if value is None: return 'U'
     word, score = ('salary', r['salary_score']) if field == 'salary' else ('years', r['years_score'])
     if word in (t['open_conflict'] or ''): return 'D'
+    if field == 'salary' and (t['contract_id'], t['season']) in at_ruling and value == K(t['contract_salary']): return 'C'      # the commissioner ruled on it. What MFL shows stays beside it
     said = K(t['mfl_salary']) if field == 'salary' else whole(t['mfl_final_season'])
     if said is not None and said != value and (last or field == 'years'): return 'R'   # before a length changed mid-season, MFL's season field shows only the later one
     whole_season = final_state[t['contract_id'], t['season']]                   # the last weeks are never surer than the package says the season is
@@ -57,14 +59,16 @@ def sure(r, t, field, value, last=True):
 
 
 ENTRY = {'Auction': 'a', 'Blind-Bid Pickup': 'b', 'First-Come Pickup': 'f', 'Rookie Draft': 'd', 'Tag/Expired Rookie Auction': 'x', 'Waiver Claim': 'w', 'Commissioner Load': 'c'}
-EVENT = {'Trade': 'T', 'Dispersal Draft': 'D', '2019 ownership split': 'S', 'Ownership change, method not logged': 'U', 'Commissioner Move': 'M', 'Extension': 'E', 'Restructure': 'R', 'Mid-Year Multi': 'Y',
-         'Preseason Pickup Multi': 'P', 'Tag': 'G', 'Tag, won by another team': 'W', 'Current-year salary change': 'C', 'Season paused (suspension)': 'X', 'Cut, later undone': 'Z'}
-MOVES, CHANGES = set('TDSUM'), set('ERYPGWCX')
+STEP = {'Trade': 'T', 'Dispersal Draft': 'D', '2019 ownership split': 'S', 'Ownership change, method not logged': 'U', 'Commissioner Move': 'M', 'Contract agreement': 'A', 'Extension': 'E', 'Restructure': 'R', 'Mid-Year Multi': 'Y',
+        'Preseason Pickup Multi': 'P', 'Tag': 'G', 'Tag matched': 'V', 'Tag won by another franchise': 'W', 'Current-year salary change': 'C', 'Season paused (suspension)': 'X', 'Cut, later undone': 'Z'}
+EVENT = {**STEP, 'Tag, won by another team': 'W'}
+SHAPE = {'Flat': 'f', 'Front-loaded': 'h', 'Back-loaded': 'b', 'Uneven': 'v'}
+OUTCOME = {'Kept': 'k', 'Won by another franchise': 'w', 'Dropped before the auction': 'd', 'Withdrawn before the deadline': 'q', 'Never valid': 'n', 'Unknown': 'u'}
+MOVES, LIVE = set('TDSUM'), set('ERYPC')
 END = {'Cut': 'c', 'Expired, taken off the roster in spring': 'e', 'Expired or unlogged release': 'u', 'Commissioner Removal': 'm', 'Free offseason removal, date unknown': 'f', 'Released as expired with years left': 'l',
        "New owner's free cut": 'n', 'Tagged, then dropped free before the auction': 't', 'Superseded (no logged end)': 's', 'Termination with years left': 'c'}
 OFF_PAGE = re.compile(r'^(?:Filing |Placed on|Activated|Promoted|Sent |Moved |Eligibility violation|Cut undone)|taxi|injured|\bIR\b', re.I)
-REQUEST = {'E': 'extension', 'R': 'restructure', 'Y': 'mym', 'P': 'mym', 'G': 'tag', 'W': 'tag', 'C': None, 'X': None}
-STATUS = {'Submitted': 's', 'Disputed': 'd', 'Inferred': 'i'}
+STATUS = {'Requested': 's', 'Disputed': 'd', 'Reconstructed': 'i', 'Unknown': 'u'}
 seen_events = C.Counter()
 
 
@@ -80,13 +84,19 @@ def segments(cid, season):
     return out
 
 
-def when(e):
-    lo, hi = e['earliest_et'], e['latest_et']
-    if (e['date_basis'] or '') == 'Season only': return int(lo[:4])
-    return day(lo) if not hi or day(lo) == day(hi) else [day(lo), day(hi)]
+def when(r):
+    """a day, two days it lies between, or the season alone when no day is on record"""
+    at, until = r['at_et'], r['until_et']
+    if at[5:] == '03-01 00:00:00' or r['kind'] == 'Contract agreement' and not r['time_known']: return int(at[:4])
+    return day(at) if not until or day(until) == day(at) else [day(at), day(until)]
 
 
-def used(cid, kinds): return [r for r in filed[cid] if r['request'] in kinds and r['outcome'] == 'Successfully interpreted']
+def tag(g):
+    """How one tag came out, and where he went next: [outcome, the day his time under it ended, [day, how, team, price]]. Nothing that isn't on record is filled in."""
+    nx = [day(g['next_et']), ENTRY[g['next_how']], team(g['next_franchise_id']), K(g['next_price'])] if g['next_et'] else None
+    out = [OUTCOME[g['outcome']], day(g['back_in_pool_et']) if g['back_in_pool_et'] else None, nx]
+    while len(out) > 1 and out[-1] is None: out.pop()
+    return out
 
 
 def contract(l):
@@ -116,26 +126,35 @@ def contract(l):
         if any(v is not None for v in other) or more: row.append(other)
         if more: row.append(more)
         c['s'].append(row)
-    ev = []
     for e in evs:
-        code = EVENT.get(e['event'])
-        if code is None:
-            if e['event'] in END or e['event'] in ENTRY or OFF_PAGE.search(e['event']): continue
-            refuse(f"an event this file doesn't know: {e['event']}")
-        a, b = team(e['franchise_id']), team(e['other_franchise_id'])
-        if code == 'M' and (a == b or b is None): continue
-        if code in CHANGES and e['earliest_et'] >= NEXT_YEAR and l['end_type'] == 'Active': continue   # a running contract's changes this season come from the live record
-        row = {'e': code, 'd': when(e)}
-        if code in MOVES | {'W'}: row |= {'t': a, 'u': b}
-        if code in CHANGES:
-            row |= {'f': K(e['from_final_season']) if code == 'C' else whole(e['from_final_season']), 'y': K(e['to_final_season']) if code == 'C' else whole(e['to_final_season'])}
-            who = [r for r in used(cid, (REQUEST[code],)) if (r['filed_et'] or '')[:10] == e['earliest_et'][:10]] if REQUEST[code] else []
-            if code != 'W' and who and who[-1]['franchise_id']: row['t'] = team(who[-1]['franchise_id'])
-            if code in 'RG' and e['amount'] is not None: row['m'] = K(e['amount'])
-            if code == 'W': row['m'] = K(e['amount'])
-            if e['salaries_after']: row['s'] = [[int(y), K(v)] for y, v in json.loads(e['salaries_after']).items()]
-            s = STATUS.get(e['execution_status']) or ('i' if e['event_status'] == 'Inferred' else None)
-            if s: row['q'] = s
+        if e['event'] not in EVENT and e['event'] not in END and e['event'] not in ENTRY and not OFF_PAGE.search(e['event']): refuse(f"an event this file doesn't know: {e['event']}")
+    ev, days, tags_of = [], C.Counter(r['at_et'][:10] for r in steps[cid] if r['time_known']), {g['season']: g for g in ask[cid]}
+    for r in steps[cid]:
+        if r['step'] == 1:
+            if r['kind'] not in ENTRY: refuse(f'{cid} does not begin with how he came')
+            if r['structure']: c['a'] = SHAPE[r['structure']]
+            continue
+        code, a, b = STEP[r['kind']], team(r['from_franchise']), team(r['to_franchise'])
+        if code == 'M' and (a == b or a is None): continue
+        if code in LIVE and r['at_et'] >= NEXT_YEAR and l['end_type'] == 'Active': continue   # a running contract's changes this season come from the live record
+        row = {'e': code, 'd': when(r), 'h': r['at_et'][11:16] if r['time_known'] and days[r['at_et'][:10]] > 1 and r['at_et'][11:] != '00:00:00' else None}
+        if code in MOVES: row |= {'t': b, 'u': a}
+        elif code == 'W': row |= {'t': a, 'u': b}
+        else:
+            row['t'] = team(r['by_franchise'])
+            if row['t'] and r['by_basis'] != 'filed' and code not in 'XZ': row['b'] = 1
+        if code not in MOVES: row |= {'y': whole(r['final_season']), 'm': K(r['amount']), 'l': SHAPE.get(r['structure'])}
+        if r['salaries'] and json.loads(r['salaries']): row['s'] = [[int(y), K(v)] for y, v in json.loads(r['salaries']).items()]
+        if r['note'] and r['note'] not in ('Franchise tag', 'Transition tag'): row['i'] = r['note']
+        if code == 'G':
+            g = tags_of[int(r['at_et'][:4])]; row |= {'z': tag(g), 'k': {'Franchise tag': 'f', 'Transition tag': 't'}.get(g['tag_type']), 'm': K(g['final_price']), 'o': K(g['opening_price']) if g['opening_price'] != g['final_price'] else None, 'i': g['note']}
+            if not g['requested_et']: row['n'] = 1     # nobody's request is on file
+        s = STATUS.get(r['standing'])
+        if s: row['q'] = s
+        ev.append({k: v for k, v in row.items() if v is not None})
+    for g in ask[cid]:      # a tag asked for, or shown for a while, that was never carried out
+        if g['applied']: continue
+        row = {'e': 'Q', 'd': day(g['requested_et']) if g['requested_et'] else g['season'], 't': team(g['franchise_id']), 'y': g['season'], 'm': K(g['opening_price']), 'z': tag(g), 'i': g['applied_evidence'], 'q': STATUS.get(g['confidence']), 'n': None if g['requested_et'] else 1}
         ev.append({k: v for k, v in row.items() if v is not None})
     if ev: c['e'] = ev
     if l['end_type'] == 'Active':
@@ -146,6 +165,8 @@ def contract(l):
         c['x'] = [END[l['end_type']], [day(w[0]), day(w[1])] if w else day(l['end_et']), left or 0]
     ids = sorted({i.strip() for r in agreed[cid] for i in (r['ruling_ids'] or '').split(',') if i.strip()} | {i for i in re.findall(r'DR-[A-Z0-9]+-\d+', l['settled_by'] or '') if i in NOTES})
     if ids: c['r'] = ids
+    t = terms.get((cid, LAST + 1))      # the season being played: what the contract called for, never reviewed. Today's contract is told by MFL alone
+    if t and l['end_type'] != 'Active' and (first > LAST or l['end_et'] and day(l['end_et']) >= (LAST + 1) * 10000 + 909): c['l'] = [K(t['contract_salary']), whole(t['contract_final_season'])]
     return c
 
 
@@ -271,7 +292,7 @@ for s in settled:
     if len(s) < 9 or s[8] != 'f':
         for name in s[4]: by_player[name].append(s)
 for r in csv.DictReader((RECORDS / 'open_items_register.csv').open()):
-    n = r['group'].split(' ')[0]; cid = r['contract_id'] or None; said = r['season_and_field_in_dispute'] or r['what_is_missing']
+    n = r['group'].split(' ')[0]; cid = NOW.get(r['contract_id']) or None; said = r['season_and_field_in_dispute'] or r['what_is_missing']
     seasons = sorted({int(y) for y in re.findall(r'\b(20[12]\d)\b(?= (?:years|salary))', said)}) or ([int(r['contract_first_season'])] if r['contract_first_season'] else [])
     if n == '13': seasons = seasons or [int(r['contract_first_season'])]
     if r['what_is_missing'] == 'modifications': seasons = sorted(y for c, y in terms if c == cid)
@@ -298,7 +319,7 @@ for s in settled:
     items.append({'id': s[0], 'status': 'Settled by ruling' if s[6] == 'ruling' else 'Settled from the records', 'need': 'resolved', 'kind': 'financial' if len(s) > 8 else 'contract', 'category': s[2], 'seasons': s[3], 'player': '; '.join(s[4]) or None, 'title': s[1], 'playerId': name_ids.get(s[4][0]) if len(s[4]) == 1 else None, 'contractId': None,
                   'teams': [], 'confidence': 'See the outcome', 'known': None, 'shown': None, 'question': None, 'missing': None, 'outcome': s[5], 'evidence': [], 'conflicts': [], 'rulings': s[7], 'related': []})
 for i, r in enumerate(csv.DictReader((PACKAGE / 'settled_items.csv').open()), 1):
-    cid = r['contract_id'] or None; found = re.findall(r'\b(00\d\d)\b', r['item'])
+    cid = NOW.get(r['contract_id']) or None; found = re.findall(r'\b(00\d\d)\b', r['item'])
     items.append({'id': f'SI-{i:02d}', 'status': 'Settled from the records', 'need': 'resolved', 'kind': 'contract' if cid else 'financial', 'category': GROUPS[r['group'].split(' ')[0]], 'seasons': [int(r['season'])], 'player': r['item'] if cid else None, 'title': r['item'], 'playerId': cid.split('-')[0].lstrip('0') if cid else None, 'contractId': cid,
                   'teams': held_by(cid, [int(r['season'])]) if cid else [team(f) for f in found], 'confidence': 'See the outcome', 'known': plain(r['what_is_known']), 'shown': None, 'question': None, 'missing': r['what_is_missing'], 'outcome': r['now_settled'][:1].upper() + r['now_settled'][1:] + '.', 'evidence': [], 'conflicts': [], 'rulings': [], 'related': []})
 wording = lambda t: re.sub(r'\b(\d{4,6})/(Active|Injured Reserve|Taxi)', lambda m: f"${int(m[1]):,} ({'injured reserve' if m[2].startswith('I') else m[2].lower()})", t).replace(' -> not there', ' to not on the roster').replace('not there -> ', 'not on the roster to ').replace(' -> ', ' to ')
@@ -306,13 +327,13 @@ errors = [{'id': r['error_id'], 'season': int(r['season']), 'week': int(r['week'
           for r in csv.DictReader((RECORDS / 'engine_errors_overages.csv').open())]
 # the package's own correction register: what each one replaces, what each record says and doesn't, and whether it is approved
 WHOSE = {'owner post': 'The team’s post', 'owner filing': 'The team’s filing', 'commissioner': 'The commissioner', 'MFL': 'MFL', 'rule': 'League rule', 'league record': 'League record'}
-corrections = [{'id': r['correction_id'], 'approval': r['approval'].split(' DR-')[0].replace('Approved by ruling', 'Approved by your ruling'), 'class': r['class'], 'effect': r['effect'], 'why': r['class_why'], 'terms': r['terms_affected'], 'change': r['change'], 'player': r['player_name'], 'pos': r['position'], 'playerId': r['player_id'].lstrip('0'), 'contractId': r['contract_id'], 'teams': [team(r['franchise_id'])],
+corrections = [{'id': r['correction_id'], 'approval': r['approval'].split(' DR-')[0].replace('Approved by ruling', 'Approved by your ruling'), 'class': r['class'], 'effect': r['effect'], 'why': r['class_why'], 'terms': r['terms_affected'], 'change': r['change'], 'player': r['player_name'], 'pos': r['position'], 'playerId': r['player_id'].lstrip('0'), 'contractId': r['contract_id_now'], 'teams': [team(r['franchise_id'])],
                 'seasons': json.loads(r['seasons']), 'was': r['previous_words'], 'now': r['corrected_words'], 'confidence': r['label'], 'proof': r['proof'], 'notProved': r['not_proved'], 'decide': bool(r['needs_ruling']), 'openItem': r['open_item'],
                 'evidence': [[WHOSE[e['kind']], e.get('date'), e['states'] + (f" (“{e['quote']}”)" if e.get('quote') else ''), place(e['record'])] for e in json.loads(r['evidence'])], 'history': json.loads(r['revisions'])} for r in fixes]
 cited = sorted({i for x in items for i in x['rulings']})
 if set(cited) - set(register): refuse('a ruling that is not in the register: ' + ', '.join(set(cited) - set(register)))
 open_items = [x for x in items if x['status'] == 'Open']
-if (len(open_items), len(errors), len({x['id'] for x in items})) != (142, 39, len(items)): refuse(f'expected 142 open items and 39 errors, got {len(open_items)} and {len(errors)}')
+if (len(open_items), len(errors), len({x['id'] for x in items})) != (141, 39, len(items)): refuse(f'expected 141 open items and 39 errors, got {len(open_items)} and {len(errors)}')
 review = {'version': VERSION, 'baseline': BASELINE, 'asOf': asof, 'items': items, 'corrections': corrections, 'errors': errors, 'errorsAre': f'Earlier versions of our own calculation put a team over the cap in {len(errors)} team-weeks by mistake. All {len(errors)} are corrected. They were never league violations.', 'rulings': {i: {'date': register[i]['ruling_date'][:10], 'about': register[i]['player_or_subject'], 'text': register[i]['ruling_text']} for i in cited}}
 body = json.dumps(review, ensure_ascii=False, separators=(',', ':'))
 for why, bad in (('an email address', r'[\w.+-]+@[\w-]+\.\w'), ('a phone number', r'\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b'), ('a web address', r'https?://'), ('a long code', r'\b(?=\w*\d)(?=\w*[A-Za-z])[A-Za-z0-9_]{28,}\b')):
