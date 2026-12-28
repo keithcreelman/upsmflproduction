@@ -23,7 +23,7 @@ const clock = (t) => { const [hh, mm] = t.split(':').map(Number); return `${hh %
 const left = (r) => (r.days === null ? [h('span', { 'aria-hidden': 'true' }, '–'), h('span', { class: 'sr-only' }, 'Not known')] : r.days === 0 ? 'Today' : r.days > 0 ? `in ${plural(r.days, 'day')}` : `${plural(-r.days, 'day')} ago`);
 export function Guide(d) {
   const { team, snapshot } = d, next = team.off.season, y = team.plan[team.off.ahead], ending = team.rows.filter((r) => r.finalYear).length, active = ofLimit(team.counts.active, rosterLimit(snapshot));
-  const taggable = team.rows.filter((r) => r.actions.some((a) => a.key === 'tag')), chosen = notMine(d) ? {} : tagChoices(store, d.me, team.season + 1).settle(taggable).chosen;
+  const taggable = team.rows.filter((r) => r.actions.some((a) => a.key === 'tag')), chosen = notMine(d) ? {} : tagChoices(store, d.me, team.season + 1).settle(taggable, team.rows.filter((r) => r.tagLimit?.state === 'check')).chosen;
   const rows = decisionGuide(snapshot, team, chosen);
   const over = limitsToday(d).filter((l) => l[2] === 'bad'), late = rows.filter((r) => r.state === 'late');
   const needed = [...over.map((l) => `${l[0]}: ${l[3] || l[1]}`), ...late.map((r) => r.title)], { lineup } = d.none, plans = d.book.plans;

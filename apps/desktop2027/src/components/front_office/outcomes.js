@@ -34,7 +34,7 @@ export function Outcomes(d) {
 }
 function Listed(d) {
   const other = notMine(d), { season } = d.team, activity = sectionHref('front-office', 'Activity & History'), taggable = d.team.rows.filter((r) => r.actions.some((a) => a.key === 'tag'));
-  const chosen = other ? [] : Object.entries(tagChoices(store, d.me, season + 1).settle(taggable).chosen), by = d.D.cal.tagDeadline, log = contractLog(d);
+  const chosen = other ? [] : Object.entries(tagChoices(store, d.me, season + 1).settle(taggable, d.team.rows.filter((r) => r.tagLimit?.state === 'check')).chosen), by = d.D.cal.tagDeadline, log = contractLog(d);
   const newest = (log?.rows ?? []).filter((r) => r.team === d.me && !r.void).sort((a, b) => b.at - a.at).slice(0, NEWEST);
   const here = other ? [] : sentHere(), unsure = here.filter((x) => x.outcome === 'not_confirmed').length;
   const count = [chosen.length ? `${plural(chosen.length, 'tag')} chosen, not locked` : null, unsure ? `${unsure} not confirmed` : null, here.length - unsure ? `${here.length - unsure} finished on this visit` : null, newest.length ? `${newest.length} newest on the record` : null].filter(Boolean).join(', ') || 'nothing';

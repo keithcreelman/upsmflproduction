@@ -11,10 +11,10 @@ export function tagChoices(store,franchiseId,season,now=Date.now){
   /** Puts one player on his side. -> the id that was there before, or null. */
   choose(side,id){if(!SIDES.includes(side))return null;const v=read(),had=v[side]?.id??null;v[side]={id:String(id),at:now()};write(v);return had===String(id)?null:had;},
   clear(side){const v=read();delete v[side];write(v);},
-  /** -> {chosen: {side: row}, dropped: [id]}. Takes out a choice for a player who can't be tagged by this team any more. */
-  settle(rows){
+  /** -> {chosen: {side: row}, dropped: [id]}. Takes out a choice for a player who can't be tagged by this team any more. unsure: rows the league can't judge today; a choice of one is kept and not counted. */
+  settle(rows,unsure=[]){
    const v=read(),chosen={},dropped=[];
-   for(const s of SIDES){if(!v[s])continue;const row=rows.find(r=>r.id===v[s].id&&r.tag?.side===s);if(row)chosen[s]=row;else{dropped.push(v[s].id);delete v[s];}}
+   for(const s of SIDES){if(!v[s])continue;const row=rows.find(r=>r.id===v[s].id&&r.tag?.side===s);if(row)chosen[s]=row;else if(!unsure.some(r=>r.id===v[s].id)){dropped.push(v[s].id);delete v[s];}}
    if(dropped.length)write(v);return {chosen,dropped};
   }};
 }

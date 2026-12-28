@@ -26,6 +26,7 @@ export function auctionWin(row,window){
   if(claim&&window.closes&&claim>window.closes)return null;   // claimed during the season: that is an MYM, not this
   if(!claim)return say('unknown','When he was claimed isn’t known, so whether this window is his can’t be told.');
  }
+ if(row.tagLimit)return say('closed',row.tagLimit.why);   // a tag's limits rule this out too, until he has been through the auction (C8)
  return window.open===null?say('unknown',window.words):window.open?say('open',window.words):say('closed',window.words);
 }
 /** Every auction win on one team, and the contracts whose years were already set. log: rows of the league's contract record, or null when there is none. */

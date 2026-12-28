@@ -16,6 +16,12 @@ import {make} from '../src/data/planner.js';
 import {trackerRows} from '../src/data/tag_tracker.js';
 import {tagStatus} from '../src/data/tag_status.js';
 import {acquisitionOf} from '../src/data/browse_model.js';
+import {auctionContracts} from '../src/data/auction_contracts.js';
+import {tagChoices} from '../src/data/tag_choice.js';
+import {openSession} from '../src/live/session.js';
+import {createReads} from '../src/live/reads.js';
+import {askTagLimits,tagLimitsNote,setLive} from '../src/components/kit/act.js';
+import {ask} from '../src/components/player/facts.js';
 const real=readPinnedProjection(APP),HE="He was tagged for 2026, so he can't be tagged again, extended, or given a Mid-Year Multi or a preseason multi-year deal until he has gone through the Free Agent Auction. A trade, a cut or a new pickup doesn't change that (§C8).";
 const WHY='He was tagged for 2026, so he can’t be tagged again, extended, or given an MYM or a preseason multi-year deal until he has gone through the Free Agent Auction. A trade, a cut or a new pickup doesn’t change that.';
 const said=players=>({ok:true,season:2026,players,tags_not_recorded:['only for the commissioner']}),entry=(state,reason=HE)=>({state,rule:'',reason,season:'2026',franchise_id:'0003'});
@@ -79,6 +85,30 @@ test('no answer: a contract that says "Tag" is still held, everyone else is as b
 test('an answer is used only when all of it reads as it should, and leading zeros don’t hide a player',()=>{
  for(const bad of [null,{},{ok:false},said(null),{...said({}),season:2025},said({5:{state:'clear'}}),said({5:null}),said({x:entry('locked')})])assert.throws(()=>readTagLocks(bad,2026));
  const d=readTagLocks(said({'0531':entry('locked')}),2026);assert.equal(limitFrom(d,'531',null).state,'locked');assert.equal(limitFrom(d,'0531',null).state,'locked');assert.equal(JSON.stringify(d).includes('commissioner'),false,'which tags were never recorded isn’t kept');
+});
+test('the preseason multi-year deal: a held player claimed in August has no years to set, in the contract window',()=>{
+ const s=world({[CLAIMED]:{contractStatus:'Vet-WW'}});s.sourceCommitUtc='2026-08-25T12:00:00Z';s.snapshotDate='2026-08-25';s.transactions.rows=s.transactions.rows.filter(m=>m.at*1000<Date.UTC(2026,7,25)&&!m.added.includes('p'+CLAIMED));s.transactions.rows.unshift({id:'aug',kind:'blindBid',at:Date.UTC(2026,7,20)/1000,franchiseId:ME,added:['p'+CLAIMED],removed:[]});
+ const win=()=>auctionContracts(s,officeTeam(s,ME)).wins.find(w=>w.row.id===CLAIMED);league({});assert.equal(win().state,'open');
+ league({[CLAIMED]:entry('locked')});assert.deepEqual([win().state,win().why],['closed',WHY]);league({[CLAIMED]:entry('unreadable')});assert.equal(win().state,'closed');assert.match(win().why,/^Needs a commissioner check/);
+});
+test('an owner’s tag choice: an unsure answer sets it aside and keeps it, a locked one takes it out and says so',()=>{
+ const kept=new Map(),store={get:(k,d)=>kept.has(k)?structuredClone(kept.get(k)):d,set:(k,v)=>kept.set(k,structuredClone(v)),remove:k=>kept.delete(k)},s=world(),k=tagChoices(store,ME,2027),settle=()=>{const {rows}=officeTeam(s,ME);const r=k.settle(rows.filter(canTag),rows.filter(x=>x.tagLimit?.state==='check'));return [Object.values(r.chosen).map(x=>x.id),r.dropped];};
+ league({});k.choose(rowOf(s,PLAIN).tag.side,PLAIN);assert.deepEqual(settle(),[[PLAIN],[]]);league({[PLAIN]:entry('unreadable')});assert.deepEqual(settle(),[[],[]]);league({});assert.deepEqual(settle(),[[PLAIN],[]],'still his choice');league({[PLAIN]:entry('locked')});assert.deepEqual(settle(),[[],[PLAIN]]);
+});
+test('trading a held player whose contract is ending: the plan gives the reason and never says to extend or tag him first',()=>{
+ league({[PLAIN]:entry('locked')});const s=world({[TRADED]:{contractStatus:'Tag'}}),D=plannerInputs(s,{franchiseId:ME}),E=make(D),get=[...E.start('0002').values()].find(r=>r.y.length>2&&!r.taxi).id;
+ for(const id of [PLAIN,TRADED]){const it=E.evaluate({moves:[{k:'trade',fid:'0002',out:[id],in:[get],po:[],pi:[],cs:0,cg:0}]}).items[0],why=it.reason??it.why;assert.equal(it.ok,false);assert.doesNotMatch(why,/Extend or tag first/);assert.match(why,id===PLAIN?/until the player has gone through|was tagged for 2026/:/can’t be extended or tagged again/);}
+});
+test('the note that limits couldn’t be read stays through every new try, goes when they can, and one page’s trouble doesn’t keep an answer from another',async()=>{
+ const real=Date.now,address=new URL('https://site.example/'),kept=new Map();let ahead=0,status=404;Date.now=()=>real()+ahead;const quiet=console.error;console.error=()=>{};
+ try{
+  const env={location:{get href(){return address.href;}},history:{replaceState(){}},crypto:globalThis.crypto,localStorage:{getItem:k=>kept.get(k)??null,setItem:(k,v)=>kept.set(k,v),removeItem:k=>kept.delete(k)},addEventListener(){}};
+  const connect=async()=>{await new Promise(r=>setTimeout(r,3));return {ok:status<300,status,headers:{get:()=>null},text:async()=>JSON.stringify(status<300?said({}):{ok:false})};};
+  const session=openSession({env,config:{workerBase:'https://league.example',leagueId:'74598',season:'2026'},connect});setLive({connected:true,session,reads:createReads({phone:session.phone}),actions:{sending:()=>false}});
+  let shown;const draw=()=>{shown=tagLimitsNote();},look=async()=>{askTagLimits(draw);draw();const first=shown;await new Promise(r=>setTimeout(r,40));return [Boolean(first),Boolean(shown)];};
+  assert.deepEqual(await look(),[false,true]);for(let i=0;i<3;i++){ahead+=3e5;assert.deepEqual(await look(),[true,true],'try '+(i+2));}status=200;ahead+=3e5;assert.deepEqual(await look(),[true,false],'read again: the note goes');
+  let heard=0;ask('schedule',{},()=>{throw new Error('made up');});ask('schedule',{},()=>{heard++;});await new Promise(r=>setTimeout(r,40));assert.equal(heard,1);
+ }finally{Date.now=real;console.error=quiet;setLive(null);}
 });
 test('past contracts never decide a limit, and nobody else decides one by the word on a contract',()=>{
  assert.doesNotMatch(fs.readFileSync(path.join(APP,'src/data/tag_limits.js'),'utf8'),/import[^;]*contract_history|tag_past/);

@@ -43,7 +43,7 @@ export function askLeague(franchiseId, name, args, then) {
   const before = held(name, args);
   liveRead(name, args).then((r) => { if (r?.data && r.data !== before && r.data.franchiseId === franchiseId) then(r.data); });
 }
-const LOCKS_AGAIN_MS = 2 * 60 * 1000, LOCKS_OLD_MS = 15 * 60 * 1000; let locksAsked = -Infinity;
+const LOCKS_AGAIN_MS = 2 * 60 * 1000, LOCKS_OLD_MS = 15 * 60 * 1000; let locksAsked = -Infinity, lastNote = null;
 /** Asks who is under a tag's limits, for every team and with nobody signed in. then(): the answer, or whether there is one, has changed. A miss is tried again two minutes on. */
 export function askTagLimits(then) {
   if (!connected() || Date.now() - locksAsked < LOCKS_AGAIN_MS) return; locksAsked = Date.now();
@@ -52,7 +52,11 @@ export function askTagLimits(then) {
 }
 /** Said once on a page that offers an extension, an MYM or a tag, when the league's tag limits couldn't be read or are old. null when there is nothing to say. */
 export function tagLimitsNote(read = heldRead('tagLocks')) {
-  if (!read || ['loading', 'not_connected'].includes(read.state)) return null;
+  if (!read || read.state === 'not_connected') return null;
+  if (read.state === 'loading' && !read.data) return lastNote;   // while it is asked again, what was true of the last try still is
+  return lastNote = limitsWords(read);
+}
+function limitsWords(read) {
   if (!read.data) return 'Tag limits couldn’t be checked, so a player who was tagged and then cut may show choices he doesn’t have.';
   return nowOr(read.readAt) - read.readAt > LOCKS_OLD_MS ? `Tag limits were last read at ${timeLabel(read.readAt)} and may be out of date.` : null;
 }

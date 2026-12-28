@@ -43,7 +43,7 @@ function Mine(d,{selected,onSelect,draw}){
  // Once MFL opens the season, last season's ending contracts are over and MFL lists no terms for them.
  if(!ahead)return [block('Tags for '+season,h('p',{class:'muted'},'MFL no longer lists the contracts that ended, so tag prices can’t be shown here yet.'))];
  const list=team.rows.filter(canTag),unsided=team.rows.filter(r=>r.actions.some(a=>a.key==='tag')&&!r.tag?.side),tagged=team.rows.filter(r=>r.tagLimit&&r.finalYear),kept=tagChoices(store,team.franchiseId,cycle);
- const {chosen,dropped}=kept.settle(list),order=(a,b)=>(b.tag.price??-1)-(a.tag.price??-1)||a.name.localeCompare(b.name),sided=side=>list.filter(r=>r.tag.side===side).sort(order),all=[...sided('offense'),...sided('defense')];
+ const {chosen,dropped}=kept.settle(list,team.rows.filter(r=>r.tagLimit?.state==='check')),order=(a,b)=>(b.tag.price??-1)-(a.tag.price??-1)||a.name.localeCompare(b.name),sided=side=>list.filter(r=>r.tag.side===side).sort(order),all=[...sided('offense'),...sided('defense')];
  const passed=by&&team.today>by.start,view=d.view.tag??={id:null},asked=viewParts()[1],row=all.find(r=>r.id===asked)??all.find(r=>r.id===(view.id??selected))??Object.values(chosen)[0]??all[0]??null;
  const see=id=>{view.id=id;onSelect(id);keepView('front-office','Contract Actions','tags',id);draw();document.querySelector('.fo-tag-panel h3')?.focus();};
  const planned=notMine(d)?new Set():new Set(d.book.plan.moves.filter(m=>m.k==='tag').map(m=>m.id)),status=tagStatus(team,{planned:[...planned],chosen});

@@ -340,6 +340,7 @@ export function make(D){
   for(const id of ids){
    const p=BY.get(id),r=state.get(id),n=p?.n??'A player';
    if(!r)return c.gone.has(id)?no(`${n} is already ${DID[c.gone.get(id)]} in this plan.`,'conflict'):no(`${n} isn’t on your roster anymore.`,'gone');
+   if(r.y.length<2&&!r.rk&&(D.x[id]?.tl||/tag/i.test(D.x[id]?.cs??'')))return no(`${n}’s contract ends this season, so the player can’t be traded after it. ${D.x[id].tl??'A tagged player can’t be extended or tagged again.'}`);
    if(r.y.length<2&&!r.rk)return no(`${n}’s contract ends this season, so the player can’t be traded after it. Extend or tag first in this plan.`);
    if(!tradable(r,c.now))return rookieTooLate(n);
   }

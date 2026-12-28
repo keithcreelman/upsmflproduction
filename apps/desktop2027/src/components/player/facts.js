@@ -20,7 +20,7 @@ export function ask(name, args, onNews, force = false) {
     liveRead(name, args, force ? { force: true } : undefined).then((r) => {
       const tell = waiting.get(id); waiting.delete(id); const read = r ?? { state: 'failed' }, before = answers.get(id)?.read;
       answers.set(id, { read: usable(read) || !usable(before) ? read : { ...before, state: 'stale' }, at: Date.now() });
-      if (!before || before.data !== read.data || before.state !== read.state) for (const hear of tell) hear();
+      if (!before || before.data !== read.data || before.state !== read.state) for (const hear of tell) { try { hear(); } catch (e) { console.error(e); } }   // one page's trouble doesn't keep the news from the others
     });
   }
   waiting.get(id)?.add(onNews);
