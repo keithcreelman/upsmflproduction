@@ -30,9 +30,9 @@ const seasonRow = ([season, parts, mfl, other]) => ({ season, parts: parts.map(p
  * One step, in the order the contract went through them (two on one day are in their contractual order, which the clock alone can't give). now: the last season after it.
  * withTrade: { why, filed, filedAt } when the change was part of a trade. Its own time isn't on record; only the trade's and the paperwork's are.
  * tag.is: kept by his team, lost to another, or dropped before the auction. What came after the contract is never here: see tagHistory.
- * salaries: what each season paid from then on, null where it isn't on record. filed: false when franchiseId is the team that had him, because who sent it in isn't on record.
+ * salaries: what each season paid from then on, null where it isn't on record, worked: true where it was worked out from other records. filed: false when franchiseId is the team that had him, because who sent it in isn't on record.
  */
-const event = (e) => ({ kind: known(EVENT, e.e), ...when(e.d), time: e.h ?? null, franchiseId: team(e.t), fromId: team(e.u), filed: e.b !== 1, now: e.y ?? null, amount: usd(e.m), opening: usd(e.o), shape: e.l ? known(SHAPE, e.l) : null, salaries: (e.s ?? []).map(([season, v]) => ({ season, salary: usd(v) })), proof: e.q ? known(PROOF, e.q) : null, note: e.i ?? null,
+const event = (e) => ({ kind: known(EVENT, e.e), ...when(e.d), time: e.h ?? null, franchiseId: team(e.t), fromId: team(e.u), filed: e.b !== 1, now: e.y ?? null, amount: usd(e.m), opening: usd(e.o), shape: e.l ? known(SHAPE, e.l) : null, salaries: (e.s ?? []).map(([season, v, worked]) => ({ season, salary: usd(v), ...(worked ? { worked: true } : null) })), proof: e.q ? known(PROOF, e.q) : null, note: e.i ?? null,
   withTrade: e.w ? { why: known(WITH, e.w[0]), filed: e.w[1] ? iso(e.w[1]) : null, filedAt: e.w[2] ?? null } : null, tag: e.z ? { is: known(OUTCOME, e.z), type: e.k ? known(TAG_TYPE, e.k) : null, asked: e.n !== 1 } : null });
 function contract(playerId, c, { rulings, last }) {
   const start = `${c.k.slice(0, 4)}-${c.k.slice(4, 6)}-${c.k.slice(6, 8)}`;
