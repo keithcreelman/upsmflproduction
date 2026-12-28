@@ -2182,7 +2182,7 @@ Salary Earned (year's actual salary basis)
 
 **Worked rates:**
 - Auction acquisition, dropped after **Week 9** completes: 9/17 = ~53% of year's actual salary earned.
-- WW pickup in **Week 9**, dropped after Week 13 completes (4 weeks active in a 9-week eligible window): 4/9 ≈ 44% earned.
+- WW pickup in **Week 9**, dropped after Week 13 completes (5 completed weeks, Weeks 9–13, in a 9-week eligible window): 5/9 ≈ 56% earned. **The pickup week counts** once it completes: the vote's own example reads "picked up in Week 9 … Week 9 → 1/9 · Week 10 → 2/9" (passed 7-0-0, 2026-05-08).
 - Auction acquisition, dropped at season end (Week 17 complete): 17/17 = 100%.
 - Auction acquisition, dropped before Week 1 (preseason cut): 0/17 = 0%.
 
@@ -2246,15 +2246,26 @@ where Salary Earned = (completed_weeks_active / total_eligible_weeks) × salary
 
 **WW $4K-and-under stays cap-free** (preserved by the 2026-05-08 rule — see Bot Grounding appendix).
 
-**Worked WW examples under the new rule** (assumes player picked up Week W and dropped after Week W+N completes; eligible_weeks = 18 − W):
+**Worked WW examples under the new rule** (picked up in Week W, dropped after Week D completes: completed weeks = D − W + 1, because the pickup week counts; eligible weeks = 18 − W):
 
-| Pickup | Drop after | Active weeks | Eligible weeks | Earned | Penalty |
+| Pickup | Drop after | Completed weeks | Eligible weeks | Earned | Penalty |
 |---|---|---|---|---|---|
-| WW $25K, Week 5 pickup | Week 9 (4 weeks active) | 4 | 13 | (4/13) × $25K = $7.69K | ($25K × 75%) − $7.69K = **$11.06K** |
-| WW $25K, Week 9 pickup | Week 12 (3 weeks active) | 3 | 9 | (3/9) × $25K = $8.33K | ($25K × 75%) − $8.33K = **$10.42K** |
-| WW $50K, Week 1 pickup | Week 8 (7 weeks active) | 7 | 17 | (7/17) × $50K = $20.59K | ($50K × 75%) − $20.59K = **$16.91K** |
+| WW $25K, Week 5 pickup | Week 9 (Weeks 5–9) | 5 | 13 | (5/13) × $25K = $9,615 | $18,750 − $9,615 = **$9,135** |
+| WW $25K, Week 9 pickup | Week 12 (Weeks 9–12) | 4 | 9 | (4/9) × $25K = $11,111 | $18,750 − $11,111 = **$7,639** |
+| WW $50K, Week 1 pickup | Week 8 (Weeks 1–8) | 8 | 17 | (8/17) × $50K = $23,529 | $37,500 − $23,529 = **$13,971** |
 | WW any $, post-season cut | end of Week 17 | full | full | 100% × salary | $0 (full earning achieved) |
-| WW under $4K, any time | any | n/a | n/a | n/a | **$0 (cap-free, preserved)** |
+| WW $4K and under, any time | any | n/a | n/a | n/a | **$0 (cap-free, preserved)** |
+
+*Corrected 2026-12-28 (Keith): the first three rows had left the pickup week out and read $11.06K, $10.42K and $16.91K. The rule and the calculator did not change; no penalty was recalculated.*
+
+**A calculated penalty is not a charge.** Say which of these a figure is:
+
+| Status | What it means | What proves it |
+|---|---|---|
+| **Calculated** | What the formula gives for a cut | Nothing beyond the arithmetic. It is not evidence that anyone was charged |
+| **Scheduled for a future season** | Calculated, assigned to a later season's cap, not yet posted there | The recorded cut and the season it falls in (Section 3.C) |
+| **Actually charged** | Posted against a team's cap | The salary adjustment in MFL for that season |
+| **Recorded wrongly or reversed** | Posted, then found wrong, credited back or replaced | The original adjustment **and** the one that corrected it; count the net, never the first entry alone |
 
 **The class behind that last row (Keith 2026-09-26):** a ONE-YEAR ORIGINAL pure-WW contract (`WW` / `Vet-WW` / `Rookie-WW` — not a WW-MYM), salary ≤ $4,000, TCV = salary, in its final year, not on taxi, and not itself the $1,000-a-year contract of §A5. The drop calculator prices it cap-free ($0) on the basis **`ww_under_5k_earned_na`**; **earned is "not applicable"** (stored NULL; shown as "Not applicable"; the per-week column reads "nK Per Yr"). A multi-year WW, a WW-MYM and any non-WW deal are not in this class and keep their own earned figure. The $1,000-a-year contract is the separate full-year class of §A5 and keeps its `ww_under_5k_exempt` basis when it is a one-year WW.
 
@@ -2267,9 +2278,10 @@ where Salary Earned = (completed_weeks_active / total_eligible_weeks) × salary
 - Penalty = (75% × $90K) − $30K = $67.5K − $30K = **$37.5K**
 - Hits **current season cap** (bucket 1 — offseason before FA Auction).
 
-**C4.2: Same 3-yr $30K, cut Oct 15 (Y1 in-season)** — recomputed v10
-- Earned through Oct 15: 25% × $30K = **$7.5K** (in 10/1–10/31 bucket)
-- Penalty = (75% × $90K) − $7.5K = $67.5K − $7.5K = **$60K**
+**C4.2: Same 3-yr $30K, cut after Week 5 completes, before Week 6 does (Y1 in-season)** — recomputed 2026-12-28 for the per-week rule
+- Earned: 5/17 × $30K = **$8,824**
+- Penalty = (75% × $90K) − $8,824 = $67,500 − $8,824 = **$58,676**
+- *Retired monthly schedule (cuts before 2026-05-08): 25% in October → $7.5K earned, $60K penalty.*
 - Hits **following season cap** (bucket 2 — between FA Auction start and season end).
 
 **C4.3: 3-year Front-Loaded ($40K Y1 / $30K Y2 / $20K Y3, TCV $90K), cut March of Y2 (offseason, Y1 sunk)** — LOCKED v11
@@ -2278,14 +2290,15 @@ where Salary Earned = (completed_weeks_active / total_eligible_weeks) × salary
 - Penalty = (75% × $90K) − $40K = $67.5K − $40K = **$27.5K**
 - Hits **current season cap**.
 
-**C4.4: 1-yr Veteran $20K, cut December 5 (Week 14)** — recomputed v10
-- Earned through Dec 5: 75% × $20K = **$15K** (in 12/1–season-end bucket)
-- Penalty = (75% × $20K) − $15K = $15K − $15K = **$0**
-- This is the case where 75% guarantee equals what's already been paid — no further charge.
+**C4.4: 1-yr Veteran $20K, cut late in the season** — recomputed 2026-12-28 for the per-week rule
+- After Week 12 completes: 12/17 × $20K = $14,118 earned → $15,000 − $14,118 = **$882**.
+- After Week 13 completes: 13/17 × $20K = $15,294 earned, more than the $15,000 guarantee → **$0**. A full-season one-year deal costs nothing to cut from here on.
+- *Retired monthly schedule (cuts before 2026-05-08): 75% from December 1 → $15K earned, $0 penalty.*
 
-**C4.5: 1.01 Rookie ($15K flat × 3yr = $45K TCV), cut October Y2 (Y1 sunk, mid-Y2)** — recomputed v10
-- Earned: $15K (Y1 sunk) + 25% × $15K (Y2 in Oct bucket) = $15K + $3.75K = **$18.75K**
-- Penalty = (75% × $45K) − $18.75K = $33.75K − $18.75K = **$15K**
+**C4.5: 1.01 Rookie ($15K flat × 3yr = $45K TCV), cut in Y2 after Week 5 completes (Y1 sunk)** — recomputed 2026-12-28 for the per-week rule
+- Earned: $15K (Y1 sunk) + 5/17 × $15K (Y2) = $15,000 + $4,412 = **$19,412**
+- Penalty = (75% × $45K) − $19,412 = $33,750 − $19,412 = **$14,338**
+- *Retired monthly schedule (cuts before 2026-05-08): 25% in October → $18.75K earned, $15K penalty.*
 - Hits **following season cap**.
 
 **C4.6: 1-yr contract $25K extended Ext1 (+$10K → ext year AAV $35K). At time of extension: TCV = $25K + $35K = $60K. Cut March of extension year (offseason, original Y1 sunk).** — LOCKED v11
@@ -2296,26 +2309,26 @@ where Salary Earned = (completed_weeks_active / total_eligible_weeks) × salary
 - Penalty = (75% × $60K) − $25K = $45K − $25K = **$20K**
 - Hits **current season cap**.
 
-**C4.7: WW $25K pickup picked up Oct 5, dropped Nov 5 (in-season WW — UPDATED 2026-05-08, per-week pro-rated)**
-- Pickup week ≈ Week 5 (early Oct 2026; Week 1 Thursday is Sept 10). Eligible weeks = 18 − 5 = **13** (Weeks 5–17).
-- Drop ~Nov 5 ≈ end of Week 8 / start of Week 9. Active weeks completed = **4** (Weeks 5, 6, 7, 8).
+**C4.7: WW $25K pickup picked up Oct 8, 2026 (Week 5), dropped Nov 5 (in-season WW — UPDATED 2026-05-08, per-week pro-rated)**
+- Week 1 Thursday is Sept 10, so Thursday Oct 8 is Week 5. Eligible weeks = 18 − 5 = **13** (Weeks 5–17). *(This had read Oct 5, which is the Monday of Week 4.)*
+- Nov 5 is the Thursday Week 9 begins, so Week 9 has not completed. Completed weeks = **4** (Weeks 5, 6, 7, 8).
 - Earned = (4 / 13) × $25K = **$7,692**.
-- Penalty = (75% × $25K) − $7,692 = $18,750 − $7,692 = **$11,058**.
+- Penalty = (75% × $25K) − $7,692 = $18,750 − $7,692 = **$11,058**. The same pickup dropped once Week 9 completes costs **$9,135** (§D1): one more week earned.
 - Hits **following season cap** (in-season cut bucket).
 - *Old rule (retired 2026-05-08): flat 35% × $25K = $8.75K. Retained here for audit-trail clarity; new rule above is canonical.*
 
-**C4.8: WW $4K pickup Oct 5, dropped Nov 5 (under $5K threshold)**
+**C4.8: WW $4K pickup Oct 8, dropped Nov 5 (under $5K threshold)**
 - Penalty = **$0** (1-yr Veteran/WW under $5K cap-free)
 
 **C4.9: Tagged player ($30K tag), cut May before FA Auction starts**
 - Penalty = **$0** (tag-cut-pre-auction special case — tag nullified)
 - **NOTE:** the team that cut the tagged player CAN bid on / nominate them in the FA Auction (tagged-player exception to cut-then-rebid prohibition).
 
-**C4.10: Tagged player ($30K tag), cut October 15 in-season** — recomputed v10 (no week numbers; calendar month controls)
-- Earned through Oct 15: 25% × $30K = $7.5K (10/1–10/31 bucket)
-- Penalty = (75% × $30K) − $7.5K = $22.5K − $7.5K = **$15K**
+**C4.10: Tagged player ($30K tag), cut in-season after Week 5 completes** — recomputed 2026-12-28 for the per-week rule
+- Earned: 5/17 × $30K = **$8,824**
+- Penalty = (75% × $30K) − $8,824 = $22,500 − $8,824 = **$13,676**
 - Hits **following season cap**.
-- (Keith correction: don't reference "Week 8" — calendar month is what matters, not NFL week. A Week 8 in early Nov would yield a different penalty than Week 8 in late Oct.)
+- *Retired monthly schedule (cuts before 2026-05-08): 25% in October → $7.5K earned, $15K penalty. Keith's earlier note that the calendar month controls, not the NFL week, belonged to that schedule; the 2026-05-08 vote replaced it.*
 
 ### C5. Worked examples — cap-free categories
 
