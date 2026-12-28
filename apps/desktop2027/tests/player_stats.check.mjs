@@ -1,6 +1,7 @@
 // The player page's arithmetic, on made-up players. No player here is real. Every answer the page prints is checked against the approved design separately.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { place, statRows, sumBoxes, inPool, signature, logRows, sumWeeks, seasonGames, opponentText, pointsAllowed, nextGames, bioOf } from '../src/data/player_stats.js';
 
 const row = (rows, label) => rows.find((r) => r.label === label);
@@ -39,6 +40,12 @@ test('game log: a week he missed between two NFL teams names neither; between th
 test('a game that has kicked off isn’t the next one, even while its week is still being played', () => {
   const at = (week, kickoff) => ({ ...game(week, 'KC'), kickoff }), games = { byTeam: { SEA: [at(16, 1000), at(17, 2000)] } }, weeks = (now) => nextGames(player(), games, null, 15, now).map((g) => g.game.week);
   assert.deepEqual(weeks(999_000), [16, 17]); assert.deepEqual(weeks(1000_000), [17]); assert.deepEqual(weeks(null), [16, 17]); games.byTeam.SEA[0].kickoff = null; assert.deepEqual(weeks(5000_000), [16], 'a game with no time read yet stays');
+});
+test('every part of the player page that says what is next knows the time: a game already played isn’t next in one card and gone from another', () => {
+  for (const f of ['sections', 'profile']) {
+    const calls = readFileSync(new URL(`../src/components/player/${f}.js`, import.meta.url), 'utf8').match(/= nextGames\(.*?index\.through[^)]*\)?\)/g); assert.ok(calls?.length, f);
+    for (const c of calls) assert.match(c, /index\.through, leagueNow\(\)\)$/, `${f}: ${c}`);
+  }
 });
 test('no answer is never a number: next games without a schedule, points allowed that can’t be read, a player with no details', () => {
   assert.deepEqual(nextGames(player(), null, null, 3), []); assert.equal(pointsAllowed({}), null); assert.equal(signature('WR', {}), null);

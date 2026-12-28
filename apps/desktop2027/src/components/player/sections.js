@@ -114,7 +114,7 @@ function takes(x) {
   const { p, index } = x, out = [], form = recentForm(p), pay = payFacts(index, p), row = officeRow(x), c = p.contract;
   if (form) out.push([`${one(form.lately)} PPG lately, ${one(form.before)} a game before that`, `Last 4 games (Weeks ${listWords(form.weeks)}) and the ${form.games - 4} before them.`]);
   if (pay.pay && pay.scoring) out.push([`Paid ${rank(p.pos, pay.pay)}, scoring ${rank(p.pos, pay.scoring)}`, `Of ${pay.pay.of} rostered ${words(p)}.${pay.like ? ` ${pay.like.players} who score like him are paid about ${exact(pay.like.salary)}. He is paid ${exact(c.currentSalary)}.` : ''}`]);
-  const allowed = dataOf(x.facts.allowed), next = nextGames(p, dataOf(x.facts.games), allowed, index.through)[0];
+  const allowed = dataOf(x.facts.allowed), next = nextGames(p, dataOf(x.facts.games), allowed, index.through, leagueNow())[0];
   if (next?.allows) out.push([`Next: ${opponentText(next.game)}`, `${next.game.opponent} allows ${one(next.allows.perGame)} per game to ${words(p)}, ${mostWords(next.allows.rank)} of ${next.allows.of} teams${allowed.prior ? ` in ${allowed.season}` : ''}.`]);
   if (c) out.push(c.endSeason === index.season ? ['Contract ends this season', cutSentence(row, x.me)] : [`Signed through ${c.endSeason}`, `${c.salarySchedule[1] === null || c.salarySchedule[1] === undefined ? '' : `${exact(c.salarySchedule[1])} next season. `}${cutSentence(row, x.me)}`]);
   if (!out.length) return null;
