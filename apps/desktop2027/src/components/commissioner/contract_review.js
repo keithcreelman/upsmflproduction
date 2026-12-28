@@ -18,6 +18,7 @@ export const QUEUES=[
  ['financial','Money and penalties','Kept apart from the contracts on purpose. No amount here is a confirmed debt, a confirmed violation or part of any cap figure.'],
  ['corrections','Proposed corrections','What this version changes from the approved one. None is approved unless its own line says so.'],
  ['resolved','Resolved','Closed by your ruling or from the records. The conflicting records are kept.'],
+ ['tags','Tags not carried out','Asked for, then withdrawn or not allowed. Only you see these. They count in no tag total and changed no contract.'],
  ['errors','Our calculation errors',null]];
 const FRESH=(queue='decide')=>({queue,season:'',player:'',team:'',category:'',confidence:'',status:'',most:40});
 let source=null,kept=null,asking=null,view=FRESH();
@@ -28,7 +29,7 @@ const list=v=>{if(!Array.isArray(v))throw Error('not a list');return v;};
 /** The server's answer, or why there is none. An answer that isn't whole is no answer: a short list must never look like the full one. */
 export function readReview(r){
  if(r?.status===404)return {state:'absent'};if(r?.status===401||r?.status===403)return {state:'refused'};if(r?.status!==200)return {state:'failed'};
- try{const b=r.body,items=list(b.items),errors=list(b.errors),corrections=list(b.corrections),kinds=new Set(QUEUES.map(q=>q[0]));if(!b.version||!b.rulings||typeof b.errorsAre!=='string'||items.some(i=>!i.id||!i.status||!['contract','financial'].includes(i.kind)||!kinds.has(i.need)||(i.status==='Open')===(i.need==='resolved')||!Array.isArray(i.seasons)||i.rulings.some(x=>!b.rulings[x]))||corrections.some(c=>!c.id||!c.approval||!Array.isArray(c.seasons)||!Array.isArray(c.evidence))||new Set([...items,...corrections].map(i=>i.id)).size!==items.length+corrections.length)throw Error('shape');return {state:'ready',data:{version:b.version,baseline:b.baseline??null,asOf:b.asOf,items,corrections,errors,errorsAre:b.errorsAre,rulings:b.rulings}};}catch{return {state:'failed'};}
+ try{const b=r.body,items=list(b.items),errors=list(b.errors),corrections=list(b.corrections),tags=list(b.tags),kinds=new Set(QUEUES.map(q=>q[0]));if(!b.version||!b.rulings||typeof b.errorsAre!=='string'||items.some(i=>!i.id||!i.status||!['contract','financial'].includes(i.kind)||!kinds.has(i.need)||(i.status==='Open')===(i.need==='resolved')||!Array.isArray(i.seasons)||i.rulings.some(x=>!b.rulings[x]))||corrections.some(c=>!c.id||!c.approval||!Array.isArray(c.seasons)||!Array.isArray(c.evidence))||tags.some(t=>!t.id||!t.season||!t.why||!t.outcome)||new Set([...items,...corrections].map(i=>i.id)).size!==items.length+corrections.length)throw Error('shape');return {state:'ready',data:{version:b.version,baseline:b.baseline??null,asOf:b.asOf,items,corrections,tags,errors,errorsAre:b.errorsAre,rulings:b.rulings}};}catch{return {state:'failed'};}
 }
 async function ask(again){
  if(!source||!isCommissioner()||asking)return;const mine=asking={};kept={state:'loading'};let got;try{got=readReview(await source());}catch{got={state:'failed'};}
@@ -46,7 +47,7 @@ export function chosen(items,v){
  return items.filter(i=>(!v.season||i.seasons.includes(Number(v.season)))&&(!q||[i.player,i.title,i.id].some(t=>t?.toLowerCase().includes(q)))&&(!v.team||i.teams.includes(Number(v.team)))&&(!v.category||i.category===v.category)&&(!v.confidence||i.confidence===v.confidence)&&(!v.status||i.status===v.status));
 }
 /** One queue's own list. Corrections and errors are given the same few fields the filters read. */
-export const inQueue=(data,queue)=>queue==='corrections'?data.corrections.map(c=>({...c,title:c.player,category:KIND[c.effect],status:c.approval})):queue==='errors'?data.errors.map(e=>({...e,seasons:[e.season],teams:[e.team],player:null,title:e.why})):data.items.filter(i=>i.need===queue);
+export const inQueue=(data,queue)=>queue==='corrections'?data.corrections.map(c=>({...c,title:c.player,category:KIND[c.effect],status:c.approval})):queue==='errors'?data.errors.map(e=>({...e,seasons:[e.season],teams:[e.team],player:null,title:e.why})):queue==='tags'?data.tags.map(t=>({...t,seasons:[t.season],teams:[t.team],title:t.player,status:t.outcome})):data.items.filter(i=>i.need===queue);
 const KIND={changes:'Changes a contract fact',adds:'Adds a missing fact',none:'Display only'};
 const GRADES=['High','Medium','Low','Confirmed','Reconstructed','Requested','Disputed','Unresolved','Unknown','Not graded','See the outcome'];
 const settledMark=s=>mark(/^(Open|Proposed)$/.test(s)?'wait':s==='Withdrawn'?'off':'ok',s);
@@ -82,7 +83,7 @@ function Cases(data,again){
  const [queue,title,about]=QUEUES.find(q=>q[0]===view.queue),mine=inQueue(data,queue),has=key=>[...new Set(mine.flatMap(i=>i[key]??[]))],count=h('p',{role:'status'}),results=h('div'),one=queue==='corrections'?Correction:Case;
  const fill=()=>{
   const found=chosen(mine,view),shown=found.slice(0,view.most);count.replaceChildren(h('b',null,plural(found.length,'item')),found.length===mine.length?'.':' of '+mine.length+'.');
-  results.replaceChildren(...[...(!found.length?[h('p',{class:'muted'},mine.length?'Nothing matches these filters.':'Nothing here.')]:queue==='errors'?[ErrorTable(found)]:shown.map(i=>one(i,data))),queue!=='errors'&&found.length>shown.length?h('p',null,h('button',{type:'button',class:'ubtn',on:{click:()=>{const at=view.most;view.most=found.length;fill();results.querySelectorAll('.cm-case > summary')[at]?.focus();}}},'Show all '+found.length)):null].flat(9).filter(Boolean));
+  results.replaceChildren(...[...(!found.length?[h('p',{class:'muted'},mine.length?'Nothing matches these filters.':'Nothing here.')]:queue==='errors'?[ErrorTable(found)]:queue==='tags'?[TagTable(found)]:shown.map(i=>one(i,data))),!['errors','tags'].includes(queue)&&found.length>shown.length?h('p',null,h('button',{type:'button',class:'ubtn',on:{click:()=>{const at=view.most;view.most=found.length;fill();results.querySelectorAll('.cm-case > summary')[at]?.focus();}}},'Show all '+found.length)):null].flat(9).filter(Boolean));
  };
  const tab=([k,words])=>h('button',{type:'button',class:'ubtn'+(queue===k?' pri':''),'aria-pressed':String(queue===k),'data-fk':'cm-queue-'+k,on:{click:()=>{view=FRESH(k);again();}}},words+' ',h('b',null,String(k==='corrections'?data.corrections.filter(c=>c.approval==='Proposed').length:inQueue(data,k).length)));
  const name=h('input',{id:'cm-f-player',class:'ufield-input',type:'search',autocomplete:'off','data-no-record':'',on:{input:e=>{view.player=e.target.value;view.most=40;fill();}}});name.value=view.player;fill();
@@ -93,6 +94,7 @@ function Cases(data,again){
   h('div',{class:'cm-found'},count,h('button',{type:'button',class:'ubtn sm','data-fk':'cm-f-clear',on:{click:()=>{view=FRESH(queue);again();}}},'Clear filters')),results];
 }
 const ErrorTable=rows=>StackTable({caption:'Our calculation errors, all corrected',tableClass:'ut-table',rows,columns:[{key:'id',label:'ID',id0:true},{key:'week',label:'Week',render:e=>e.season+', Week '+e.week},{key:'team',label:'Team',render:e=>teamThen(e.season,e.team)},{key:'over',label:'Was off by',render:e=>moneyExact(e.wronglyOver)},{key:'now',label:'Now',render:e=>mark('ok',e.now[0].toUpperCase()+e.now.slice(1))},{key:'why',label:'What was wrong',render:e=>h('span',null,e.why,h('small',{class:'muted cap'},' '+e.changed))}]});
+const TagTable=rows=>StackTable({caption:'Tags asked for and not carried out',tableClass:'ut-table',rows,columns:[{key:'player',label:'Player',id0:true,render:t=>h('span',null,t.player,h('small',{class:'muted cap'},` ${t.pos}`))},{key:'season',label:'Season',render:t=>String(t.season)},{key:'team',label:'Team',render:t=>teamThen(t.season,t.team)},{key:'price',label:'Asked for',render:t=>h('span',null,[t.type,t.price===null?'price not on record':moneyExact(t.price)].filter(Boolean).join(', '),h('small',{class:'muted cap'},' '+(t.asked?snapshotDateLabel(t.asked):'Day not on record')))},{key:'outcome',label:'Outcome',render:t=>mark('off',t.outcome)},{key:'why',label:'Why',render:t=>h('span',null,spoken(t.why,t.season)+'.',h('small',{class:'muted cap'},' '+t.source))}]});
 const SAID={loading:['loading','Loading the review…'],absent:['error','This version of the site doesn’t hold the review.'],refused:['error','The site’s server didn’t accept your sign-in as the commissioner’s.'],failed:['error','Couldn’t load the review.','This doesn’t mean there are no open items.']};
 export function ContractReview(again){
  if(!isCommissioner())return null;if(!source)return StatePanel({kind:'error',title:'This copy can’t read the review.'});

@@ -5,14 +5,14 @@
 // other records), disputed (two records disagree and it isn't settled) or unknown. Unknown is null, never zero. Players and contracts are matched by their permanent IDs, never by name. Pure.
 import { CONTRACT_HISTORY_TEXT } from './contract_history_book.js';
 
-export const HISTORY_VERSION = '3.3-rc9';
+export const HISTORY_VERSION = '3.3-rc11';
 const HOW = { a: 'auction', b: 'blindBid', f: 'firstCome', d: 'draft', x: 'springAuction', w: 'claim', c: 'commissioner' };
-const EVENT = { T: 'trade', D: 'dispersal', S: 'split', U: 'unlogged', M: 'commissionerMove', E: 'extension', R: 'restructure', Y: 'mym', P: 'pickupMulti', G: 'tag', V: 'tagMatched', Q: 'tagAsked', A: 'agreement', C: 'salaryNow', X: 'paused', Z: 'restored' };
+const EVENT = { T: 'trade', D: 'dispersal', S: 'split', U: 'unlogged', M: 'commissionerMove', E: 'extension', R: 'restructure', Y: 'mym', P: 'pickupMulti', G: 'tag', V: 'tagMatched', A: 'agreement', C: 'salaryNow', X: 'paused', Z: 'restored' };
 const END = { c: 'cut', e: 'expired', u: 'unlogged', m: 'commissioner', f: 'freeUndated', l: 'expiredEarly', n: 'newOwner', t: 'tagDropped', s: 'replaced', g: 'wonAway' };
 const SURE = { C: 'confirmed', S: 'ruled', R: 'reconstructed', D: 'disputed', U: 'unknown' };
 const PROOF = { s: 'requested', d: 'disputed', i: 'reconstructed', u: 'unknown' };
 const SHAPE = { f: 'flat', h: 'frontLoaded', b: 'backLoaded', v: 'uneven' }, TAG_TYPE = { f: 'franchise', t: 'transition', o: 'offense', d: 'defense' }, WITH = { o: 'offer', f: 'seller', n: 'buyer' };
-const OUTCOME = { k: 'kept', w: 'lost', d: 'dropped', q: 'withdrawn', n: 'neverValid', u: 'unknown' };
+const OUTCOME = { k: 'kept', w: 'lost', d: 'dropped' };      // a tag that was asked for and never carried out isn't the owners' to see: a file that has one is refused
 export const MOVES = new Set(['trade', 'dispersal', 'split', 'unlogged', 'commissionerMove']);
 
 const team = (n) => (n == null ? null : String(n).padStart(4, '0')), usd = (k) => (k == null ? null : Math.round(k * 1000));
@@ -29,10 +29,10 @@ const seasonRow = ([season, parts, mfl, other]) => ({ season, parts: parts.map(p
 /**
  * One step, in the order the contract went through them (two on one day are in their contractual order, which the clock alone can't give). now: the last season after it.
  * withTrade: { why, filed, filedAt } when the change was part of a trade. Its own time isn't on record; only the trade's and the paperwork's are.
- * tag.is: kept by his team, lost to another, dropped before the auction, taken back, never valid or not on record. What came after the contract is never here: see tagHistory.
- * salaries: what each season paid from then on, null where it isn't on record. filed: false when franchiseId is the team that had him, because who sent it in isn't on record.
+ * tag.is: kept by his team, lost to another, or dropped before the auction. What came after the contract is never here: see tagHistory.
+ * salaries: what each season paid from then on, null where it isn't on record, worked: true where it was worked out from other records. filed: false when franchiseId is the team that had him, because who sent it in isn't on record.
  */
-const event = (e) => ({ kind: known(EVENT, e.e), ...when(e.d), time: e.h ?? null, franchiseId: team(e.t), fromId: team(e.u), filed: e.b !== 1, now: e.y ?? null, amount: usd(e.m), opening: usd(e.o), shape: e.l ? known(SHAPE, e.l) : null, salaries: (e.s ?? []).map(([season, v]) => ({ season, salary: usd(v) })), proof: e.q ? known(PROOF, e.q) : null, note: e.i ?? null,
+const event = (e) => ({ kind: known(EVENT, e.e), ...when(e.d), time: e.h ?? null, franchiseId: team(e.t), fromId: team(e.u), filed: e.b !== 1, now: e.y ?? null, amount: usd(e.m), opening: usd(e.o), shape: e.l ? known(SHAPE, e.l) : null, salaries: (e.s ?? []).map(([season, v, worked]) => ({ season, salary: usd(v), ...(worked ? { worked: true } : null) })), proof: e.q ? known(PROOF, e.q) : null, note: e.i ?? null,
   withTrade: e.w ? { why: known(WITH, e.w[0]), filed: e.w[1] ? iso(e.w[1]) : null, filedAt: e.w[2] ?? null } : null, tag: e.z ? { is: known(OUTCOME, e.z), type: e.k ? known(TAG_TYPE, e.k) : null, asked: e.n !== 1 } : null });
 function contract(playerId, c, { rulings, last }) {
   const start = `${c.k.slice(0, 4)}-${c.k.slice(4, 6)}-${c.k.slice(6, 8)}`;
@@ -63,15 +63,23 @@ export const inHistory = (playerId, text = CONTRACT_HISTORY_TEXT) => everyoneInH
 // ---------- the league's tags ----------
 /** Tag prices, in bands to choose from: [key, from, up to but not including]. */
 export const TAG_PRICES = Object.freeze([['low', null, 10000], ['mid', 10000, 30000], ['high', 30000, 50000], ['top', 50000, null]]);
-const RESULT = { e: 'expired', s: 'running', a: 'again', c: 'cut', x: 'extended', w: 'lost', d: 'dropped', q: 'withdrawn', j: 'rejected', u: 'unknown' }, KEPT = new Set(['expired', 'running', 'again', 'cut', 'extended']);
+/** How tagging has worked: [the seasons, what the rules were]. */
+export const TAG_ERAS = Object.freeze([
+  ['2012 to 2017', 'Franchise and transition tags. Other teams could bid, on the league’s forum. A franchise tag started at the average of the top five salaries at his position and a transition tag at the top ten, or $1,000 more than he made if that was higher. He could be tagged again the next season.'],
+  ['2018 and 2019', 'The same two tags, with the bidding in MFL’s auction. The same team couldn’t tag him twice on one contract.'],
+  ['2020', 'The same two tags, still with bidding. The first tag cost at least 10% more than his salary and the second at least 20% more. Two tags at most, never twice by the same team.'],
+  ['2021 to 2024', 'Tiers by position took over: one offense tag and one defense or kicker tag a team. The tier set the opening bid and what a winning team paid in picks. Other teams could still bid. Once tagged, he couldn’t be tagged or extended until he had gone through the Free Agent Auction.'],
+  ['2025 on', 'The same tiers and limits, with no bidding: the team that tags him keeps him at the tag price.'],
+]);
+const RESULT = { e: 'expired', s: 'running', a: 'again', c: 'cut', x: 'extended', w: 'lost', d: 'dropped' }, KEPT = new Set(['expired', 'running', 'again', 'cut', 'extended']);
 /**
- * Every tag asked for or carried out, newest first. Each is its own event, also when he was tagged two seasons in a row. result: kept and then `expired`, `running`, tagged `again`, `cut` after the auction or
- * `extended`; `lost` to another team; `dropped` before the auction; a request `withdrawn` or `rejected`; or `unknown`. carried: it took effect. inARow: 2 when his season before was tagged too, and sameContract says
+ * Every tag carried out, newest first. Each is its own event, also when he was tagged two seasons in a row. result: kept and then `expired`, `running`, tagged `again`, `cut` after the auction or
+ * `extended`; `lost` to another team; or `dropped` before the auction. inARow: 2 when his season before was tagged too, and sameContract says
  * whether that was on this same contract. next: who got him after it, and for how much. null when this build has no history.
  */
 export function tagHistory(text = CONTRACT_HISTORY_TEXT) {
   if (text === null) return null; const { about, people } = open(text);
-  return (about.tags ?? []).map((t) => { const result = known(RESULT, t.r), who = people.get(t.p) ?? refuse('a tag on a player it doesn’t have'); return { season: t.y, playerId: t.p, name: who.name, pos: who.pos, franchiseId: team(t.t), type: t.k ? known(TAG_TYPE, t.k) : null, result, kept: KEPT.has(result), carried: KEPT.has(result) || ['lost', 'dropped'].includes(result),
+  return (about.tags ?? []).map((t) => { const result = known(RESULT, t.r), who = people.get(t.p) ?? refuse('a tag on a player it doesn’t have'); return { season: t.y, playerId: t.p, name: who.name, pos: who.pos, franchiseId: team(t.t), type: t.k ? known(TAG_TYPE, t.k) : null, result, kept: KEPT.has(result),
     opening: usd(t.o), price: usd(t.m), asked: t.q ? iso(t.q) : null, decided: t.d ? iso(t.d) : null, wonBy: team(t.w), back: t.b ? iso(t.b) : null, next: t.x ? { date: iso(t.x[0]), how: known(HOW, t.x[1]), franchiseId: team(t.x[2]), price: usd(t.x[3]) } : null, inARow: t.a ?? 1, sameContract: t.c == null ? null : t.c === 1, note: t.i ?? null, proof: t.s ? known(PROOF, t.s) : null }; });
 }
 

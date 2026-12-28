@@ -36,7 +36,7 @@ def whole(v): return None if v in (None, '') else int(float(v))
 terms = {(r['contract_id'], r['season']): r for r in rows('select * from contract_terms')}
 weeks, events, filed, agreed, steps = by('contract_week', order='order by season, week'), by('contract_event', order='order by earliest_et, latest_et'), by('submitted_terms'), by('agreed_terms'), by('contract_step', order='order by step')
 ask = by('tag_history', order='order by season, tag_id'); NOW = dict(rows('select v32_contract_id, v33_contract_id from contract_id_map_v33')); standing = {(r['contract_id'], r['season']): r for r in rows('select * from season_standing')}
-STATE = {'Confirmed against MFL’s record': 'C', 'Established by a commissioner ruling': 'S', 'Reconstructed from other records': 'R', 'Disputed': 'D', 'Unknown': 'U'}
+STATE = {'Confirmed against MFL’s record': 'C', 'Commissioner resolved': 'S', 'Reconstructed from other records': 'R', 'Disputed': 'D', 'Unknown': 'U'}
 final_state = {(r['contract_id'], r['season']): r for r in rows('select * from contract_season')}
 clash = C.defaultdict(list)
 INFO = dict(rows('select key, value from package_info')); VERSION, BASELINE = INFO['version'].lstrip('v'), INFO['baseline'].lstrip('v')
@@ -151,17 +151,13 @@ def contract(l):
             row['t'] = team(r['by_franchise'])
             if row['t'] and r['by_basis'] != 'filed' and code not in 'XZ': row['b'] = 1
         if code not in MOVES: row |= {'y': whole(r['final_season']), 'm': K(r['amount']), 'l': SHAPE.get(r['structure'])}
-        if r['salaries'] and json.loads(r['salaries']): row['s'] = [[int(y), K(v)] for y, v in json.loads(r['salaries']).items()]
+        if r['salaries'] and json.loads(r['salaries']): how = json.loads(r['salaries_from'] or '{}'); row['s'] = [[int(y), K(v)] + [1] * (how.get(y) == 'worked out') for y, v in json.loads(r['salaries']).items()]
         if r['note'] and r['note'] not in TAG_KIND: row['i'] = r['note']
         if code == 'G':
             g = tags_of[int(r['at_et'][:4])]; row |= {'z': OUTCOME[g['outcome']], 'k': TAG_KIND.get(g['tag_type']), 'm': K(g['final_price']) if g['outcome'] != LOST else None, 'o': K(g['opening_price']) if g['opening_price'] != g['final_price'] or g['outcome'] == LOST else None, 'i': g['note'] if g['outcome'] != LOST else None}
             if not g['requested_et']: row['n'] = 1     # nobody's request is on file
         s = STATUS.get(r['standing'])
         if s: row['q'] = s
-        ev.append({k: v for k, v in row.items() if v is not None})
-    for g in ask[cid]:      # a tag asked for, or shown for a while, that was never carried out
-        if g['applied']: continue
-        row = {'e': 'Q', 'd': day(g['requested_et']) if g['requested_et'] else g['season'], 't': team(g['franchise_id']), 'y': g['season'], 'm': K(g['opening_price']), 'z': OUTCOME[g['outcome']], 'i': g['applied_evidence'], 'q': STATUS.get(g['confidence']), 'n': None if g['requested_et'] else 1}
         ev.append({k: v for k, v in row.items() if v is not None})
     if ev: c['e'] = ev
     if l['end_type'] == 'Active':
@@ -198,7 +194,7 @@ for cs in players.values():
     for c in cs:
         if 'r' in c: c['r'] = [plainly[i] for i in c['r']]
 asof = '2026-12-26'
-head = json.dumps({'version': VERSION, 'baseline': BASELINE, 'proposed': sum(proposed.values()), 'first': FIRST, 'last': LAST, 'asOf': asof, 'rulings': {plainly[i]: NOTES[i] for i in rulings}, 'tags': [one_tag(g) for g in rows('select * from tag_history order by season desc, player_name')]}, ensure_ascii=False, separators=(',', ':'))
+head = json.dumps({'version': VERSION, 'baseline': BASELINE, 'proposed': sum(proposed.values()), 'first': FIRST, 'last': LAST, 'asOf': asof, 'rulings': {plainly[i]: NOTES[i] for i in rulings}, 'tags': [one_tag(g) for g in rows('select * from tag_history where applied=1 order by season desc, player_name')]}, ensure_ascii=False, separators=(',', ':'))
 WHO = {l['player_id'].lstrip('0'): (l['player_name'], l['position'] or '') for l in rows('select player_id, player_name, position from contract_lifecycle')}
 GIVEN = json.loads((OUT / 'names_2026.json').read_text())['names']   # the package has this year's rookies by number alone; these are MFL's own names
 WHO = {i: tuple(GIVEN.pop(i)) if n == f'MFL player {i}' and i in GIVEN and i in players else (n, q) for i, (n, q) in WHO.items()}
@@ -347,7 +343,9 @@ cited = sorted({i for x in items for i in x['rulings']})
 if set(cited) - set(register): refuse('a ruling that is not in the register: ' + ', '.join(set(cited) - set(register)))
 open_items = [x for x in items if x['status'] == 'Open']
 if (len(open_items), len(errors), len({x['id'] for x in items})) != (137, 39, len(items)): refuse(f'expected 137 open items and 39 errors, got {len(open_items)} and {len(errors)}')
-review = {'version': VERSION, 'baseline': BASELINE, 'asOf': asof, 'items': items, 'corrections': corrections, 'errors': errors, 'errorsAre': f'Earlier versions of our own calculation put a team over the cap in {len(errors)} team-weeks by mistake. All {len(errors)} are corrected. They were never league violations.', 'rulings': {i: {'date': register[i]['ruling_date'][:10], 'about': register[i]['player_or_subject'], 'text': register[i]['ruling_text']} for i in cited}}
+# tags asked for and never carried out: the commissioner's alone (DR-TAGVISIBILITY-01). The owners' file never has them, and the page that reads it refuses one
+untagged = [{'id': f"TN-{g['season']}-{g['player_id'].lstrip('0')}", 'season': g['season'], 'team': team(g['franchise_id']), 'player': g['player_name'], 'pos': g['position'], 'playerId': g['player_id'].lstrip('0'), 'type': g['tag_type'], 'price': g['opening_price'], 'asked': g['requested_et'][:10] if g['requested_et'] else None, 'outcome': {'Request rejected': 'Not allowed', 'Request withdrawn': 'Withdrawn'}[g['result']], 'why': g['applied_evidence'], 'source': g['source']} for g in rows('select * from tag_history where applied=0 order by season desc, player_name')]
+review = {'version': VERSION, 'baseline': BASELINE, 'asOf': asof, 'items': items, 'corrections': corrections, 'errors': errors, 'tags': untagged, 'errorsAre': f'Earlier versions of our own calculation put a team over the cap in {len(errors)} team-weeks by mistake. All {len(errors)} are corrected. They were never league violations.', 'rulings': {i: {'date': register[i]['ruling_date'][:10], 'about': register[i]['player_or_subject'], 'text': register[i]['ruling_text']} for i in cited}}
 body = json.dumps(review, ensure_ascii=False, separators=(',', ':'))
 for why, bad in (('an email address', r'[\w.+-]+@[\w-]+\.\w'), ('a phone number', r'\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b'), ('a web address', r'https?://'), ('a long code', r'\b(?=\w*\d)(?=\w*[A-Za-z])[A-Za-z0-9_]{28,}\b')):
     if m := re.search(bad, body + text): refuse(f'{why} near …{(body + text)[max(0, m.start() - 40):m.start()]}')

@@ -30,11 +30,11 @@ const BEGAN = {
   auction: ['Auction', 'Won in the Free Agent Auction'], blindBid: ['Blind bid', 'Won on a blind bid'], firstCome: ['Free agent', 'Picked up as a free agent'], draft: ['Rookie Draft', 'Drafted in the UPS Rookie Draft'], springAuction: ['Spring auction', 'Won in the spring auction'],
   claim: ['Waiver claim', 'Claimed on waivers'], commissioner: ['Added by the commissioner', 'Placed on the roster by the commissioner'],
 };
-const WORD = { requested: 'Requested', ruled: 'Ruling', reconstructed: 'Reconstructed', disputed: 'Disputed', unknown: 'Unknown' };
+const WORD = { requested: 'Requested', ruled: 'Commissioner resolved', reconstructed: 'Reconstructed', disputed: 'Disputed', unknown: 'Unknown' };
 const SHAPE = { flat: 'Flat', frontLoaded: 'Front-loaded', backLoaded: 'Back-loaded', uneven: 'Uneven' };
 const PROOF = { requested: 'The request is on file. MFL’s record doesn’t show this step by itself.', disputed: 'The records disagree about this step.', reconstructed: 'No single record states it.', unknown: 'Nothing on record says how it came out.' };
 /** What a season can rest on: [key, name, in the one-line count, what it means]. */
-const MEANING = [['confirmed', 'Confirmed against MFL', 'confirmed against MFL', 'MFL’s own record for that season shows the same figures.'], ['ruled', 'Set by a commissioner ruling', 'set by a ruling', 'The commissioner decided what the contract paid or how long it ran. That doesn’t mean MFL charged it: where MFL recorded something else, that is shown beside it.'],
+const MEANING = [['confirmed', 'Confirmed against MFL', 'confirmed against MFL', 'MFL’s own record for that season shows the same figures.'], ['ruled', 'Commissioner resolved', 'commissioner resolved', 'The records disagreed or were missing, and the commissioner settled what the contract paid or how long it ran. That doesn’t mean MFL charged it: where MFL recorded something else, that is shown beside it.'],
   ['reconstructed', 'Reconstructed', 'reconstructed', 'MFL’s record doesn’t settle it by itself. It is worked out from forum posts, contract forms, the league’s logs and the seasons around it.'], ['disputed', 'Disputed', 'disputed', 'Two records disagree, and it isn’t settled which is right. Both are shown.'], ['waiting', 'Not yet reviewed', 'not yet reviewed', 'The season isn’t checked yet. What is shown is MFL’s record as it stands.'], ['unknown', 'Unknown', 'unknown', 'Nothing on record says. It is left out, never guessed.']];
 const worst = (all) => ['unknown', 'disputed', 'reconstructed', 'ruled'].find((k) => all.includes(k)) ?? null, once = (all) => all.filter((v, i) => v !== null && v !== all[i - 1]);
 
@@ -82,7 +82,7 @@ export function ContractHistory(x, { Section, table, cells, teamName, playerName
   /** What became of a tag while he was on this contract. Who got him after it belongs to his next contract, and to the league's list of tags. */
   function tagLines(e) {
     const t = e.tag, price = t.is === 'lost' ? null : e.amount ? `Tag price ${money(e.amount)}.` : 'The tag price isn’t on record.';
-    return [e.opening ? `It opened at ${money(e.opening)}.` : null, price, { kept: 'His team kept him.', lost: null, dropped: 'Dropped before the auction.', withdrawn: 'The tag was taken back before the deadline, so he was never tagged.', neverValid: 'It wasn’t a valid tag, so it never took effect.', unknown: 'How it came out isn’t on record.' }[t.is], t.asked ? null : 'No request by the team is on file.'];
+    return [e.opening ? `It opened at ${money(e.opening)}.` : null, price, { kept: 'His team kept him.', lost: null, dropped: 'Dropped before the auction.' }[t.is], t.asked ? null : 'No request by the team is on file.'];
   }
   /** A change made with a trade: when it was agreed is known only as the trade's own day. The paperwork's time is a time of its own, and never the change's. */
   const tradeLines = ({ withTrade: w }) => (!w ? [] : [{ offer: 'The trade offer asked for it.', seller: 'The team trading him away made it, so it was agreed by the trade.', buyer: 'His new team made it, so it counts from the trade.' }[w.why], `The exact time it was agreed isn’t on record.${w.filed ? ` The league got the paperwork ${snapshotDateLabel(w.filed)}${w.filedAt ? `, ${clock(w.filedAt)}` : ''}.` : ''}`]);
@@ -91,7 +91,7 @@ export function ContractHistory(x, { Section, table, cells, teamName, playerName
     const raised = k.events.filter((e) => e.kind === 'salaryNow'), used = new Set(), extra = (e) => { const r = raised.find((q) => !used.has(q) && q.date === e.date && q.from === e.from); if (r) used.add(r); return r ? `${r.note}.` : null; };
     const TAG = { franchise: 'Franchise tag', transition: 'Transition tag', offense: 'Tagged', defense: 'Tagged' }, say = {
       agreement: (e) => ['Contract agreement', terms(e.shape, e.now, e.now && e.now - (e.salaries[0]?.season ?? k.first) + 1), extra(e)], extension: (e) => [`Extended through ${e.now}`, terms(e.shape), extra(e)], restructure: (e) => ['Restructured', terms(e.shape, e.now), extra(e)], mym: (e) => [`Mid-Year Multi through ${e.now}`, terms(e.shape), extra(e)], pickupMulti: (e) => [`Years added before the season, through ${e.now}`, terms(e.shape), extra(e)],
-      tag: (e) => [`${e.tag.type ? TAG[e.tag.type] : 'Tagged'} for ${e.now ?? e.season}`, ...tagLines(e)], tagAsked: (e) => [`Tag for ${e.now}, not carried out`, ...tagLines(e)], tagMatched: (e) => [`His team matched another team’s bid${e.amount ? `, ${money(e.amount)}` : ''}`],
+      tag: (e) => [`${e.tag.type ? TAG[e.tag.type] : 'Tagged'} for ${e.now ?? e.season}`, ...tagLines(e)], tagMatched: (e) => [`His team matched another team’s bid${e.amount ? `, ${money(e.amount)}` : ''}`],
       paused: () => ['Season paused by a suspension'], restored: () => ['Cut, then restored'], salaryNow: (e) => [`Salary changed for ${e.season}`],
     }, HANDED = { trade: 'Traded to', dispersal: 'Taken in the dispersal draft by', split: 'Moved in the 2019 ownership split to', unlogged: 'Moved, with no trade logged, to', commissionerMove: 'Moved by the commissioner to' };
     for (const e of k.events) if (!MOVES.has(e.kind) && e.kind !== 'salaryNow') extra(e); const merged = new Set(used); used.clear();
@@ -100,7 +100,7 @@ export function ContractHistory(x, { Section, table, cells, teamName, playerName
       if (MOVES.has(e.kind)) return step(at, on, `${HANDED[e.kind]} ${teamThen(e.season, e.franchiseId)}`, [e.fromId && e.fromId !== e.franchiseId ? `From ${teamThen(e.season, e.fromId)}.` : null], { logo: [e.season, e.franchiseId], proof: e.proof });
       const [what, ...more] = say[e.kind](e), who = !e.franchiseId || ['restored', 'paused'].includes(e.kind) ? '' : e.filed ? by(e.season, e.franchiseId) : `, while with ${teamThen(e.season, e.franchiseId)}`, note = e.note && !['salaryNow'].includes(e.kind) ? `${e.note}.` : e.kind === 'salaryNow' ? `${e.note}.` : null;
       const nobody = !e.franchiseId && !['restored', 'paused'].includes(e.kind) ? 'He changed teams in that time, so which team made the change isn’t on record.' : null;
-      return step(at, `${on}${who}`, what, [...more, note, nobody, ...tradeLines(e)], { act: ['tagMatched', 'tagAsked'].includes(e.kind) ? 'tag' : e.kind === 'agreement' ? actionKey('myac') : actionKey(e.kind), proof: e.proof, team: e.franchiseId, pay: e.salaries });
+      return step(at, `${on}${who}`, what, [...more, note, nobody, ...tradeLines(e)], { act: e.kind === 'tagMatched' ? 'tag' : e.kind === 'agreement' ? actionKey('myac') : actionKey(e.kind), proof: e.proof, team: e.franchiseId, pay: e.salaries });
     }).filter(Boolean);
     if (!isNow(k)) return past;
     const told = k.events.some((e) => e.kind === 'tag' && e.season === season), since = [...liveSteps(changed.filter((r) => !(told && r.kind === 'tag'))), ...tradesIn(p.moves).filter(([at]) => new Date(at * 1000).toISOString().slice(0, 10) > info.asOf).map(([at, id]) => step(new Date(at * 1000).toISOString().slice(0, 10), stamp(at), `Traded to ${teamName(id)}`, [], { logo: [season, id] }))];
@@ -144,7 +144,7 @@ export function ContractHistory(x, { Section, table, cells, teamName, playerName
   const short = (k) => (k.tagged ? 'Tag auction' : BEGAN[k.how][0]);
   const began = (k, price) => (!k.tagged ? `${k.how === 'commissioner' && k.franchiseId ? `Placed on ${teamThen(k.first, k.franchiseId)}’s roster by the commissioner` : `${BEGAN[k.how][1]}${price}${by(k.first, k.franchiseId)}`}` : `Tagged${by(k.first, k.tagged.franchiseId)}, then won in the tag auction${price}${by(k.first, k.franchiseId)}`);
   /** What each season pays from this step on. The same small table for an agreement, an extension, a restructure, an MYM and a tag. */
-  const Schedule = (pay) => (pay?.length ? h('dl', { class: 'pk-pay-by' }, pay.map((s) => h('div', null, h('dt', null, String(s.season)), h('dd', null, s.salary === null ? 'Not on record' : moneyExact(s.salary))))) : null);
+  const Schedule = (pay) => (pay?.length ? h('dl', { class: 'pk-pay-by' }, pay.map((s) => h('div', null, h('dt', null, String(s.season)), h('dd', null, s.salary === null ? 'Not on record' : moneyExact(s.salary), s.worked ? h('small', null, Sure('reconstructed')) : null)))) : null);
   /** Every step in the order it happened: a dot in the action's color, or the logo of the team he went to. */
   const Timeline = (steps) => h('ol', { class: 'pk-line' }, steps.map((s) => h('li', { class: s.act ? `for-${s.act} is-act` : s.logo ? 'is-move' : null }, h('span', { class: 'pk-dot', 'aria-hidden': 'true' }, s.logo ? Logo(...s.logo) : null), h('div', null, h('b', null, s.what), h('small', null, s.when), s.lines.map((x) => h('small', null, x)), Schedule(s.pay), s.proof ? h('small', null, Sure(s.proof === 'requested' ? 'requested' : s.proof), ' ', PROOF[s.proof]) : null))));
   const Part = (name, ...body) => h('div', { class: 'pk-part' }, H(name), ...body);
