@@ -71,6 +71,7 @@ import { store } from './core/store.js';
 import { LEAGUE_LINKS } from './data/league_links.js';
 import { isCommissioner, onCommissioner, useCommissioner } from './components/commissioner/access.js';
 import { itemsNow, useDates } from './components/commissioner/workspace.js';
+import { useReview } from './components/commissioner/contract_review.js';
 import { CommissionerBand, TeamTools } from './components/commissioner/frame.js';
 import { clearOldDrafts } from './components/market/trade_drafts.js';
 import { homeScreen } from './screens/home.js';
@@ -368,7 +369,7 @@ async function start() {
   setLive(live, async () => { if (refresh.current().updating || refresh.current().state === 'loading') await refresh.run(); return refresh.run({ force: true }); });
   // an owner's own things on their own account as well as in this browser. With the switch off none of this exists and the browser keeps each owner's apart by itself (core/whose.js)
   if (SAVED_ITEMS_ENABLED && live.saved) startSaving(live.saved);
-  useCommissioner(live.commissioner ?? null); if (live.commissioner) useDates((season) => live.session.phone.read('/api/league-events', { season, from: 'all', limit: 50 }).then((r) => (r?.status === 200 ? r.body : null)));
+  useCommissioner(live.commissioner ?? null); if (live.commissioner) useReview(() => live.session.phone.read('/commissioner/contract-history', { MFL_USER_ID: live.session.phone.U.submit.token() })); if (live.commissioner) useDates((season) => live.session.phone.read('/api/league-events', { season, from: 'all', limit: 50 }).then((r) => (r?.status === 200 ? r.body : null)));
   const again = startRouter(onRoute);
   onCommissioner(() => { pop.close(false); if (location.hash.startsWith('#/commissioner')) again(); else if (current.screen) renderChrome(); });
   if (live.connected) {

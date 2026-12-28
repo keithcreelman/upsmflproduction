@@ -1,4 +1,4 @@
-// The commissioner's workspace: eight sections, one address each (#/commissioner/<section>). Nothing here is drawn, counted or asked for unless the league says
+// The commissioner's workspace: nine sections, one address each (#/commissioner/<section>). Nothing here is drawn, counted or asked for unless the league says
 // the person signed in is the commissioner (access.js). Everyone else gets the page any unknown address gets. Looking at another team changes nothing here:
 // the pages are about the whole league, and what an owner keeps privately is never read for them.
 // Every change ends at one last step, and that step sends nothing in this version.
@@ -25,6 +25,7 @@ import {ExceptionalAccess,Weekly,DiscordRouting,Switches,Usage} from './more.js'
 import {Form,From,H,lines,mark,nothing,teamOptions,typedIn} from './parts.js';
 import {Transactions,Compliance} from './work.js';
 import {Seasonal} from './seasonal.js';
+import {ContractReview} from './contract_review.js';
 export const AREA='commissioner';
 const link=(text,href)=>h('a',{class:'ulink',href},text);
 let view={showAll:false,look:''},asked=false,dates=null,askDates=null;
@@ -83,8 +84,8 @@ function History(s){
   H('Entries that passed over a check','cm-passed'),From('submissions',(d)=>d.entries===null?h('p',{class:'muted'},'These couldn’t be read.'):d.entries.length?StackTable({caption:'Entries that passed over a check',tableClass:'ut-table',rows:d.entries,columns:[{key:'name',label:'Player',id0:true},{key:'team',label:'Team',render:r=>team(r.team)},{key:'passed',label:'Check passed over',render:r=>r.passed.join(', ')||'Not recorded'},{key:'reason',label:'Reason'},{key:'at',label:'When',render:r=>r.at===null?'Not available':etClock(r.at,0)}]}):h('p',{class:'muted'},'None recorded.'),'these entries'),
   H('Visits and exceptional access','cm-visits'),h('p',{class:'ut-off'},'Not connected. Neither has a record on the league server yet, so neither can open. Reading a league page is never listed: every owner can read those.')];
 }
-const DRAW={'Overview':(s,items)=>Overview(s,items,allAnswers(),TeamView),'League administration':Administration,'Transactions and repairs':Transactions,'Seasonal events':Seasonal,'Rules and compliance':Compliance,'Communications':Communications,'System health':Health,'Audit history':History};
-const SUB={Overview:'What needs the commissioner today','League administration':'League dates, access and limits','Transactions and repairs':'Exceptions and repairs only. Owners’ ordinary moves never appear here','Seasonal events':'The Rookie Draft console and the Auctions workspace','Rules and compliance':'Checks, cases and rulings',Communications:'Nothing goes out on its own','System health':'What this site can and can’t check','Audit history':'What the commissioner did'};
+const DRAW={'Overview':(s,items)=>Overview(s,items,allAnswers(),TeamView),'League administration':Administration,'Transactions and repairs':Transactions,'Seasonal events':Seasonal,'Rules and compliance':Compliance,'Communications':Communications,'System health':Health,'Audit history':History,'Contract history review':(s,items,again)=>ContractReview(again)};
+const SUB={Overview:'What needs the commissioner today','League administration':'League dates, access and limits','Transactions and repairs':'Exceptions and repairs only. Owners’ ordinary moves never appear here','Seasonal events':'The Rookie Draft console and the Auctions workspace','Rules and compliance':'Checks, cases and rulings',Communications:'Nothing goes out on its own','System health':'What this site can and can’t check','Audit history':'What the commissioner did','Contract history review':'Open questions, evidence and rulings. Only you can see this'};
 let drawn=null;
 /** Draws the open section again in place, keeping the reader's spot. */
 function redraw(){

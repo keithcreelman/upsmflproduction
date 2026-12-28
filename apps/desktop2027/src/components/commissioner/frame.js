@@ -1,4 +1,4 @@
-// What stays around every commissioner page (commissioner boards f11 to f17; VD2, UV1): the amber band under the header, and the numbered rail of eight sections.
+// What stays around every commissioner page (commissioner boards f11 to f17; VD2, UV1): the amber band under the header, and the numbered rail of nine sections.
 // The band never says an action is recorded: the record isn't built. The rail counts each thing once, on the section that owns it.
 import {h} from '../../lib/dom.js';
 import {icon} from '../icons.js';
@@ -14,7 +14,8 @@ export const PARTS=Object.freeze({
  'Rules and compliance':[['Limits','cm-checks'],['Nomination days','cm-nominations'],['Rulings and penalties','cm-rulings'],['Lineup cases','cm-lineups'],['Rule proposals','cm-votes'],['Review requests','cm-reviews']],
  Communications:[['Announcements','cm-announce'],['Weekly UPS Center announcement','cm-weekly'],['Discord routing','cm-discord']],
  'System health':[['Data health','cm-health'],['Safety switches','cm-switches'],['Usage','cm-usage']],
- 'Audit history':[['Moves on MFL','cm-moves'],['Checks passed over','cm-passed'],['Visits and exceptional access','cm-visits']]});
+ 'Audit history':[['Moves on MFL','cm-moves'],['Checks passed over','cm-passed'],['Visits and exceptional access','cm-visits']],
+ 'Contract history review':[['Questions and cases','cm-cases'],['Corrected calculations','cm-errors']]});
 export function CommissionerBand({name}){
  if(!isCommissioner())return null;
  return h('div',{class:'cm-band',role:'region','aria-label':'Commissioner workspace'},h('b',null,'Commissioner workspace'),h('span',{class:'cm-ok'},icon('check'),'Commissioner authority verified'),h('span',null,'Signed in as '+name+' · nothing here is sent or recorded yet'),

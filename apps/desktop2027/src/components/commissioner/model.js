@@ -7,7 +7,7 @@ import {plannerInputs} from '../../data/planner_inputs.js';
 import {SIM_FRANCHISES} from '../../data/sim_franchises.js';
 import {moneyExact} from '../../format/index.js';
 import {listingOf} from '../../live/listing.js';
-export const SECTIONS=Object.freeze(['Overview','League administration','Transactions and repairs','Seasonal events','Rules and compliance','Communications','System health','Audit history']);
+export const SECTIONS=Object.freeze(['Overview','League administration','Transactions and repairs','Seasonal events','Rules and compliance','Communications','System health','Audit history','Contract history review']);
 export const TEAMS=SIM_FRANCHISES.map(f=>f.id),nameOf=id=>SIM_FRANCHISES.find(f=>f.id===id)?.name??'Team not matched';
 const known=Number.isFinite;
 /** One team against the rules that hold today. Each check: {id, name, shown, state: ok | over | unknown, note}. */

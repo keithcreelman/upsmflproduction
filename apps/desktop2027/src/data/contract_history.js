@@ -1,51 +1,86 @@
-// One player's contracts, season by season and deal by deal, from the kept book (contract_history_book.js) joined to what the league's record says now.
-// The kind of contract (auction, extension, tag) and how its money is spread (front- or back-loaded) are two facts here, never one. What the records don't
-// show is null and said to be missing. Pure.
-import {CONTRACT_HISTORY} from './contract_history_book.js';
-import {contractType} from '../format/format.js';
-export const TYPES=Object.freeze({a:'Auction',e:'Extension',m:'MYM',t:'Tag',r:'Rookie',w:'WW',o:null});
-const LOADS={F:'Front-loaded',B:'Back-loaded'},id4=t=>t==='00'?null:'00'+t,K=v=>Number(v)*1000;
-/** 'yymmdd' -> {season, date: 'yyyy-mm-dd' or null when only the season is known}. January and February finish the season before. */
-const when=t=>({season:2000+Number(t.slice(0,2))-(/^(01|02)/.test(t.slice(2))?1:0),date:t.slice(2)==='0000'?null:'20'+t.slice(0,2)+'-'+t.slice(2,4)+'-'+t.slice(4)});
-const refuse=t=>{throw new Error('contract history: '+t);};
-/** One season: mode 'k' the contract he had on that team, 'b' the contract of a team that picked him up during the season, 'c' released during the season (MFL then holds only a placeholder), 'n' on no team in Week 1. */
-function season(t){
- let m=/^(\d\d)n$/.exec(t);if(m)return {season:2000+Number(m[1]),mode:'none'};
- m=/^(\d\d)c(\d\d)([aemtrwo])(\d{6})$/.exec(t);if(m)return {season:2000+Number(m[1]),mode:'released',franchiseId:id4(m[2]),type:TYPES[m[3]],load:null,salary:null,through:null,released:when(m[4]).date};
- m=/^(\d\d)([kb])(\d\d)([aemtrwo])([FB-])([lfmn])(\d+)\.(\d)$/.exec(t);if(!m)refuse(t);
- const y=2000+Number(m[1]);return {season:y,mode:m[2]==='b'?'joined':'kept',franchiseId:id4(m[3]),type:TYPES[m[4]],load:LOADS[m[5]]??null,basis:m[6],salary:K(m[7]),years:Number(m[8]),through:y+Number(m[8])-1};
+// One player's UPS contracts, from the approved contract history (contract_history_book.js). HISTORY ONLY: nothing about today's cap, trades, penalties or
+// contract actions may read this file (tests/contract_history_apart.check.mjs). The current contract always comes from MFL.
+//
+// Every value says how sure it is: confirmed (MFL's own record states it), reconstructed (worked out from other records), disputed (two records disagree
+// and it isn't settled) or unknown. Unknown is null, never zero. Players and contracts are matched by their permanent IDs, never by name. Pure.
+import { CONTRACT_HISTORY_TEXT } from './contract_history_book.js';
+
+export const HISTORY_VERSION = '3.2-rc9.1';
+const HOW = { a: 'auction', b: 'blindBid', f: 'firstCome', d: 'draft', x: 'springAuction', w: 'claim', c: 'commissioner' };
+const EVENT = { T: 'trade', D: 'dispersal', S: 'split', U: 'unlogged', M: 'commissionerMove', E: 'extension', R: 'restructure', Y: 'mym', P: 'pickupMulti', G: 'tag', W: 'tagLost', C: 'salaryNow', X: 'paused', Z: 'restored' };
+const END = { c: 'cut', e: 'expired', u: 'unlogged', m: 'commissioner', f: 'freeUndated', l: 'expiredEarly', n: 'newOwner', t: 'tagDropped', s: 'replaced' };
+const SURE = { C: 'confirmed', R: 'reconstructed', D: 'disputed', U: 'unknown' };
+const PROOF = { s: 'requested', d: 'disputed', i: 'reconstructed' };
+export const MOVES = new Set(['trade', 'dispersal', 'split', 'unlogged', 'commissionerMove']);
+
+const team = (n) => (n == null ? null : String(n).padStart(4, '0')), usd = (k) => (k == null ? null : Math.round(k * 1000));
+const refuse = (why) => { throw new Error(`contract history: ${why}`); }, known = (table, code) => (Object.hasOwn(table, code) ? table[code] : refuse(`a code it doesn't know, ${code}`));
+/** 20190908 -> '2019-09-08'. 2016 alone is a season with no day. */
+const iso = (n) => { const t = String(n); return t.length === 8 ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6)}` : null; };
+/** { date } a day, { from, to } somewhere between two days, or { season } alone. season: January and February finish the season before. */
+export const seasonOf = (date) => Number(date.slice(0, 4)) - (Number(date.slice(5, 7)) < 3 ? 1 : 0);
+const when = (d) => { if (Array.isArray(d)) { const [from, to] = d.map(iso); return { date: null, from, to, season: seasonOf(from) }; } const date = iso(d); return { date, from: null, to: null, season: date ? seasonOf(date) : Number(d) }; };
+const part = ([from, to, held, salary, final, sure, range]) => ({ from, to, franchiseId: team(held), salary: usd(salary), final: final ?? null, sure: { salary: known(SURE, sure[0]), final: known(SURE, sure[1]) },
+  // the two values it was one of, while the day it changed isn't on record
+  either: range ? { salary: range[0] == null ? null : [usd(range[0]), usd(range[1])], final: range[2] == null ? null : [range[2], range[3]] } : null });
+const seasonRow = ([season, parts, mfl, other]) => ({ season, parts: parts.map(part), mfl: mfl ? { salary: usd(mfl[0]), final: mfl[1] ?? null } : null, other: (other ?? []).map(([f, v]) => (f === 's' ? { field: 'salary', value: usd(v) } : { field: 'final', value: v })) });
+const event = (e) => { const kind = known(EVENT, e.e), money = kind === 'salaryNow'; return { kind, ...when(e.d), franchiseId: team(e.t), fromId: team(e.u), was: money ? usd(e.f) : e.f ?? null, now: money ? usd(e.y) : e.y ?? null, amount: usd(e.m), salaries: (e.s ?? []).map(([season, v]) => ({ season, salary: usd(v) })), proof: e.q ? known(PROOF, e.q) : null }; };
+function contract(playerId, c, rulings) {
+  const start = `${c.k.slice(0, 4)}-${c.k.slice(4, 6)}-${c.k.slice(6, 8)}`;
+  return { id: `${playerId}-${c.k}`, how: known(HOW, c.h), start: c.z ? when(c.z).date : start, tagged: c.g ? { franchiseId: team(c.g[0]), proof: c.g[1] ? known(PROOF, c.g[1]) : null } : null, franchiseId: team(c.t), price: usd(c.p), first: c.y[0], final: c.y[1] ?? null, original: (c.o ?? []).map(usd), assumed: c.b === 1, continues: c.c ? `${playerId}-${c.c}` : null,
+    seasons: c.s.map(seasonRow), events: (c.e ?? []).map(event), end: c.x ? { kind: known(END, c.x[0]), ...when(c.x[1]) } : null, running: c.n ? { franchiseId: team(c.n[0]), final: c.n[1] ?? null } : null,
+    rulings: (c.r ?? []).map((id) => (Object.hasOwn(rulings, id) ? rulings[id] : refuse('a ruling with no words'))) };
 }
-const STARTS={a:'auction',p:'expiredRookie',q:'springAuction',s:'springBids',w:'waiver',d:'draft',t:'tag'},CHANGES={e:'extension',m:'mym',r:'restructure',y:'length'};
-/** One deal: how it began, then every change to it on record, oldest first. began null: the records don't show how it started. */
-function deal(t){
- const [head,...rest]=t.split('/'),m=/^(\d\d)(\d\d)(?:\?|([apqswdt])(\d{6})(\d\d)(\d*))(?:!(\d{6}))?$/.exec(head);if(!m)refuse(t);
- return {from:2000+Number(m[1]),to:2000+Number(m[2]),began:m[3]?{kind:STARTS[m[3]],...when(m[4]),franchiseId:id4(m[5]),amount:m[6]?K(m[6]):null}:null,released:m[7]?when(m[7]).date:null,
-  changes:rest.map(c=>{const x=/^([emry])(\+?)(\d{6})(\d\d)([lfmru])([-\d])([\d.]*)$/.exec(c);if(!x)refuse(c);return {kind:CHANGES[x[1]],restructured:x[2]==='+',...when(x[3]),franchiseId:id4(x[4]),basis:x[5],years:x[6]==='-'?null:Number(x[6]),salaries:x[7]?x[7].split('.').map(K):[]};})};
+
+let read = { text: null, about: null, people: null, lines: null };
+function open(text) {
+  if (read.text === text) return read; const [head, ...lines] = text.split('\n'), about = JSON.parse(head);
+  if (about.version !== HISTORY_VERSION) refuse('another version than this page was made for');
+  // a line: ID|Last, First|position|his contracts
+  const people = new Map(), held = new Map(); for (const l of lines) { const a = l.indexOf('|'), b = l.indexOf('|', a + 1), c = l.indexOf('|', b + 1), id = l.slice(0, a); if (a < 1 || b < 0 || c < 0 || held.has(id)) refuse('a line it can’t read'); held.set(id, l.slice(c + 1)); people.set(id, { id, name: l.slice(a + 1, b).replace(/^([^,]+), (.+)$/, '$2 $1'), pos: l.slice(b + 1, c) || null }); }
+  return (read = { text, about, people, lines: held });
 }
-let lines=null;
-const lineOf=(id,book)=>{if(book!==CONTRACT_HISTORY)return book.text.split('\n').find(l=>l.startsWith(id+'|'))??null;lines??=new Map(book.text.split('\n').map(l=>[l.slice(0,l.indexOf('|')),l]));return lines.get(id)??null;};
-/** {seasons, deals} for one player, both newest first, or null when the book has nothing about him. */
-export function keptHistory(playerId,book=CONTRACT_HISTORY){
- const line=lineOf(String(playerId).replace(/^0+/,''),book);if(!line)return null;const [,s,d]=line.split('|');
- return {seasons:s.split(',').map(season).reverse(),deals:d?d.split(';').map(deal).reverse():[]};
+/** { version, first, last, asOf } or null when this build has no history. Throws when the file can't be trusted. */
+export function historyInfo(text = CONTRACT_HISTORY_TEXT) { if (text === null) return null; const { version, first, last, asOf } = open(text).about; return { version, first, last, asOf }; }
+/** Every reviewed contract of one player, oldest first; [] when he has none. Contracts that began after the last reviewed season aren't here. */
+export function contractsOf(playerId, text = CONTRACT_HISTORY_TEXT) {
+  if (text === null) return []; const { lines, about } = open(text), id = String(playerId).replace(/^0+/, ''), line = lines.get(id); return line ? JSON.parse(line).map((c) => contract(id, c, about.rulings)) : [];
 }
-/** What MFL's own word for a contract says: its type, or null when the word is only how the money is spread, or "Veteran", which covers several types. */
-export function spokenType(status){const t=contractType(status);return {type:t.recognized&&t.label!=='Restructure'?t.label:null,load:t.modifiers.find(m=>/loaded/.test(m))??null,word:/^(veteran|standard)\b/i.test(status??'')?'Veteran':null};}
-/** Does the league's record for that season still read as it did when the book was checked? If not, the record on screen is the league's own. */
-/** MFL's 2011 and 2012 records had already moved on to the next year, so what they say about years left isn't what was played. */
-const ROLLED=2012;
-const same=(k,r)=>k.mode==='none'?!r.salary:k.mode==='released'?r.salary===1000&&r.through===k.season:(r.salary===k.salary&&r.through===k.through)||!r.salary;
+
+/** Everyone the history covers: [{ id, name, pos }], in no order. For finding a player who isn't in MFL's current list; [] when this build has no history. */
+export function everyoneInHistory(text = CONTRACT_HISTORY_TEXT) { if (text === null) return []; try { return [...open(text).people.values()]; } catch { return []; } }
+export const inHistory = (playerId, text = CONTRACT_HISTORY_TEXT) => everyoneInHistory(text).find((p) => p.id === String(playerId).replace(/^0+/, '')) ?? null;
+
+const WINS = new Set(['freeAgentAuction', 'expiredRookieAuction', 'blindBid', 'freeAgent']), dayOf = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 10);
+/** A few weeks on one team, with nothing else to tell. */
+const isShort = (c) => c.end && !c.tagged && !c.events.length && !c.rulings.length && c.seasons.length < 2 && c.seasons.every((s) => !s.mfl && !s.other.length && s.parts.reduce((n, p) => n + (p.to - p.from + 1), 0) <= 3);
 /**
- * The seasons to show, newest first. live: contractsFrom()'s seasons, or null while they aren't here. A season the book checked is shown from the book; one it
- * doesn't have, or that the league has changed since, is shown as the league records it. Seasons in a row on no team are one line.
+ * One player's career. now: his contract today from MFL, or null. season: the live season. moves: this season's moves. league: seasons from MFL's record, read
+ * live, used only for finished seasons the book hasn't reviewed yet.
+ *
+ * No contract and no season can appear twice: the book ends at its last season, the league's rows start after it, and the live season is only ever MFL's.
+ * The contract he has today is joined to its own history when the book says it was still running and nobody has won him since.
+ * -> { state: 'ready'|'none'|'failed', info, contracts, current: contract id | 'new' | null, later: [...], teams: [{franchiseId, seasons}] }
  */
-export function historyRows(playerId,live=null,book=CONTRACT_HISTORY){
- const kept=keptHistory(playerId,book),by=new Map((live??[]).map(r=>[r.season,r])),out=[];
- for(const k of kept?.seasons??[]){const r=by.get(k.season);if(r&&!same(k,r))continue;by.delete(k.season);out.push({...k,team:r?.team??null});}
- for(const r of by.values()){const s=spokenType(r.status),changed=Boolean(kept?.seasons.some(k=>k.season===r.season));
-  out.push(!r.status&&!r.salary?{season:r.season,mode:'none'}:{season:r.season,mode:'league',franchiseId:null,team:r.team,type:s.type,load:s.load,word:s.word,salary:r.salary,through:r.season<=ROLLED?null:r.through,rolled:r.season<=ROLLED,changed});}
- out.sort((a,b)=>b.season-a.season);const rows=[];
- for(const r of out){const last=rows.at(-1);if(r.mode==='none'&&last?.mode==='none'&&last.first===r.season+1)last.first=r.season;else rows.push(r.mode==='none'?{...r,first:r.season}:r);}
- while(rows.at(-1)?.mode==='none')rows.pop();
- return {rows,deals:(kept?.deals??[])};
+export function careerFrom({ playerId, now = null, season, moves = [], league = null }, text = CONTRACT_HISTORY_TEXT) {
+  let info, contracts; try { info = historyInfo(text); contracts = contractsOf(playerId, text); } catch { return { state: 'failed', info: null, contracts: [], current: null, later: [], teams: [] }; }
+  if (!info) return { state: 'none', info: null, contracts: [], current: now ? 'new' : null, later: [], teams: [] };
+  const checked = seasonOf(info.asOf), running = contracts.find((c) => c.running) ?? null, later = (league ?? []).filter((r) => r.season > info.last && r.season < season).sort((a, b) => a.season - b.season);
+  // the season the book was checked in was still being played: MFL's finished row for it belongs to the contract that was running then
+  const own = running ? later.find((r) => r.season === checked && r.salary) ?? null : null, through = Math.max(...[running?.running.final, own?.through].filter(Boolean));   // neither on record: no season reaches it
+  const wonSince = moves.some((m) => m.side === 'added' && WINS.has(m.kind) && dayOf(m.at) > info.asOf), joined = Boolean(now && running && !wonSince && (season === checked || through >= season));
+  const teams = new Map(), held = (id, y) => { if (!id) return; if (!teams.has(id)) teams.set(id, new Set()); teams.get(id).add(y); };
+  for (const c of contracts) for (const s of c.seasons) for (const p of s.parts) held(p.franchiseId, s.season);
+  return { state: 'ready', info, contracts, current: joined ? running.id : now ? 'new' : null, ownLater: own, later: later.filter((r) => r !== own), teams: [...teams].map(([franchiseId, seasons]) => ({ franchiseId, seasons: [...seasons].sort() })) };
+}
+/** The contracts in order, with two or more short stays in a row put together. */
+export function grouped(contracts) {
+  const out = []; for (const c of contracts) { const last = out.at(-1); if (isShort(c)) { if (last?.short) last.short.push(c); else out.push({ short: [c] }); } else out.push({ contract: c }); }
+  return out.flatMap((g) => (g.short?.length === 1 ? [{ contract: g.short[0] }] : [g]));
+}
+/** The least sure thing about a career, for one line at the top: how many seasons are confirmed in full. */
+export function coverage(contracts) {
+  const count = { seasons: 0, confirmed: 0, reconstructed: 0, disputed: 0, unknown: 0 };
+  for (const c of contracts) for (const s of c.seasons) { const all = s.parts.flatMap((p) => [p.sure.salary, p.sure.final]); count.seasons += 1; count[['unknown', 'disputed', 'reconstructed'].find((k) => all.includes(k)) ?? 'confirmed'] += 1; }
+  return count;
 }

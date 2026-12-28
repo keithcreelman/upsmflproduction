@@ -22,6 +22,11 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const SAVED_ITEMS_ENABLED = false;
 const SIGN_IN = createSignIn({ league: LEAGUE_ID, season: LEAGUE_SEASON });
 const SIGN_IN_AT = { '/live/session': { GET: 'who', POST: 'begin' }, '/live/session/end': { POST: 'finish' } };
+// The commissioner's contract review: open questions, evidence and rulings. It is in this server file and in no file the page can load. null here and in every
+// public copy; the private build puts the reviewed text in its place. It leaves only by the way `review` below goes, after the league says who is asking.
+const CONTRACT_REVIEW = null;
+const REVIEW_AT = '/commissioner/contract-history';
+const COMMISSIONER_TEAM = '0008';
 const SAVED_MOST = 260000;                     // bytes: the largest item an owner can save, with room to spare
 
 const is = (re) => (v) => re.test(v);
@@ -146,6 +151,11 @@ function decide(request) {
   if (signing) return url.search ? { status: 403, why: 'field_not_allowed' } : { signing: signing[request.method] };
   if (!url.pathname.startsWith(`${PREFIX}/`)) return { status: 403, why: 'not_offered' };
   const path = url.pathname.slice(PREFIX.length);
+  if (path === REVIEW_AT) {
+    if (request.method !== 'GET') return { status: 405, why: 'read_only' };
+    if (url.search) return { status: 403, why: 'field_not_allowed' };
+    const asking = request.headers.get(VIEWER_HEADER); return asking ? { review: true, viewer: asking } : { status: 401, why: 'signed_out' };
+  }
   const route = routeFor(path);
   if (saving && !route?.takes) return { status: 405, why: 'read_only' };
   if (!route || (route.takes && !saving)) return { status: 403, why: 'not_offered' };
@@ -200,6 +210,24 @@ const PASSED = new Set([200, 400, 401, 403, 404, 409, 429, 503]);
 
 const teamIn = (body) => { const v = body && typeof body === 'object' ? body.franchise_id : null; return v === null || v === undefined || v === '' ? '' : String(v).padStart(4, '0'); };
 
+/**
+ * The commissioner's review, for the commissioner alone. The sign-in this server holds has to be for the commissioner's team, and the league server has to say,
+ * now, that this sign-in is the commissioner. Anything less than a clear yes is no, and a no says nothing about what is here.
+ */
+async function review(owner) {
+  if (owner.fid !== COMMISSIONER_TEAM) return refuse(403, 'not_commissioner');
+  const to = new URL('/api/me', LEAGUE_SERVER); to.searchParams.set('L', LEAGUE_ID); to.searchParams.set('MFL_USER_ID', owner.mflId);
+  let status; let said;
+  try {
+    const res = await fetch(to.href, { method: 'GET', headers: { accept: 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    status = res.status; said = JSON.parse(await readLimited(res));
+  } catch { return refuse(503, 'commissioner_unknown'); }
+  if (status === 401) await SIGN_IN.doubt(owner);
+  if (status !== 200 && status !== 401 && status !== 403) return refuse(503, 'commissioner_unknown');
+  if (status !== 200 || said?.configured !== true || said.is_commish !== true || said.franchise_id !== COMMISSIONER_TEAM) return refuse(403, 'not_commissioner');
+  return CONTRACT_REVIEW === null ? refuse(404, 'not_in_this_build') : answer(200, CONTRACT_REVIEW);
+}
+
 async function relay(request, env) {
   try {
     const d = decide(request);
@@ -208,6 +236,7 @@ async function relay(request, env) {
     const owner = d.viewer ? await SIGN_IN.owner(request, env, d.viewer) : null;
     if (owner?.unknown) return refuse(503, 'sign_in_unknown');
     if (owner?.out) return refuse(401, 'signed_out');
+    if (d.review) return owner?.fid && owner.mflId ? await review(owner) : refuse(401, 'signed_out');
     if (owner) d.signIn = owner.mflId;
     const saved = d.takes ? await savedBody(request, d.takes) : null;
     if (saved?.status) return refuse(saved.status, saved.why);

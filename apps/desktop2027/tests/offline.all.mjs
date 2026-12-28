@@ -53,6 +53,7 @@ import './rosters_snapshot.check.mjs';
 
 import './player_scores_snapshot.check.mjs';
 import './contract_history.check.mjs';
+import './contract_history_apart.check.mjs';
 import './contracts_snapshot.check.mjs';
 import './contract_canon.check.mjs';
 import './market_snapshot.check.mjs';
@@ -196,3 +197,4 @@ import './profile_facts.check.mjs';
 import './cap_room_shared.check.mjs';
 import './nav.check.mjs';
 import './closing_words.check.mjs';
+import './contract_review_server.check.mjs';

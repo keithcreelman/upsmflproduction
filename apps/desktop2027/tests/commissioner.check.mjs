@@ -14,7 +14,7 @@ import {ANSWERS,useAnswers,answer,askAll} from '../src/components/commissioner/a
 import {createLog} from '../src/components/commissioner/request_log.js';
 import {REQUEST_TYPES} from '../src/components/commissioner/request_types.js';
 import {allChecks,attention,countIn,notSeen,commissionerMoves,postedCharges,teamChecks,contractFindings,SECTIONS} from '../src/components/commissioner/model.js';
-import {TOOLS,STANDS} from '../src/components/commissioner/tools.js';
+import {TOOLS,HOLDS,STANDS} from '../src/components/commissioner/tools.js';
 import {SAVED_DATES,leagueDates} from '../src/data/league_dates_2027.js';
 import {draftAfter,whyNotEnter,shuffled,auctionWatch} from '../src/components/commissioner/seasonal.js';
 import {replayNominationDays} from '../src/live_rooms/nomination_days.js';
@@ -109,6 +109,7 @@ test('what needs the commissioner: each problem once, in one section; ordinary m
  const answers={now,submissions:ready({moves:[{key:'m'}],held:[{playerId:'5',name:'Sample',team:'0004'}],entries:[]}),charges:ready([charge,charge]),lineups:ready([{key:'a',team:'0001',week:3,excused:false,ruled:''},{key:'b',team:'0001',week:4,excused:true,ruled:''}]),votes:ready([{key:1,title:'Over',open:true,closes:now-1},{key:2,title:'Still open',open:true,closes:now+1}]),health:{state:'failed',data:null,whole:false}};
  const items=attention({snapshot:S,answers});assert.deepEqual(items.map(i=>i.id),['contract:5','charge:c1','lineup:a','vote:1']);assert.equal(countIn(items,'Transactions and repairs'),2);assert.equal(countIn(items,'Overview'),0);
  assert.deepEqual(notSeen(answers).map(x=>x.name),['health']);assert.equal(notSeen({charges:{state:'ready',whole:false,data:[]}})[0].part,true);
+ for(const x of SECTIONS)assert.ok(HOLDS[x]?.holds,x);
  for(const t of TOOLS){assert.ok(SECTIONS.includes(t.section));assert.ok(STANDS[t.state]);}
 });
 test('charges on MFL: a team whose entries don’t add up is said to be so, not shown as having none',()=>{

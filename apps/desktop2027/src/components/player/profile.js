@@ -28,8 +28,9 @@ import { viewHref, tradeHref } from '../market/trade_math.js';
 import { AWAY } from '../../data/watch_store.js';
 import { watchlist, comparison, COMPARE_LIMIT } from './parts.js';
 import { Hero, Panel, Face, InjuryCode, InjuryWords } from './portrait.js';
-import { factsFor, dataOf } from './facts.js';
-import { TABS, body, teamName } from './sections.js';
+import { factsFor, dataOf, ask } from './facts.js';
+import { TABS, body, teamName, careerOnly } from './sections.js';
+import { inHistory } from '../../data/contract_history.js';
 export { injuryLine, coverageLine } from './sections.js';
 import { openDock, roomForDock } from './dock.js';
 import { LiveLine } from '../game_day/live_line.js';
@@ -192,8 +193,16 @@ export function openPlayerProfile(playerId, opener, { snapshot = LOCAL_STANDINGS
 
 // ---------- the full page ----------
 const fullPageParts = () => { const [, , id = '', tab = ''] = location.hash.split('/'); return { id: /^\d{1,9}$/.test(id) ? id : '', tab: TABS.find((t) => sectionSlug(t) === tab.toLowerCase()) ?? null }; };
+/** Someone who had a UPS contract and isn't in MFL's current player list, most often retired: his name and his UPS career, and nothing that needs today's league. */
+function FormerPlayer(past, index) {
+  const p = { ...past, contract: null, moves: [], franchiseId: null }, back = cameFrom ?? { href: '#/players', label: 'Players' }, root = h('div', { class: 'pp pp-full is-former' }), draw = () => { root.replaceChildren(
+    h('div', { class: 'pp-former' }, h('a', { class: 'pp-back', href: back.href }, `Back to ${back.label}`), h('h1', { id: 'ups-h1', tabindex: '-1' }, playerName(p)), h('p', { class: 'muted' }, [p.pos, 'Not in MFL’s current player list'].filter(Boolean).join(' · '))),
+    h('div', { class: 'pp-sheet' }, careerOnly({ p, index, snapshot: LOCAL_STANDINGS, facts, full: true }))); }, facts = { contracts: () => ask('pastContracts', { playerId: p.id }, draw) };
+  draw(); return Page(root);
+}
 export const playerScreen = defineScreen({ id: 'player', title: 'Player', destination: 'Players', tier: 'simulated', render: () => {
   const { id, tab } = fullPageParts(), index = LOCAL_STANDINGS ? playerIndex(LOCAL_STANDINGS) : null;
+  const past = index && !index.byId.get(id) && id ? inHistory(id) : null; if (past) return FormerPlayer(past, index);
   if (!index?.byId.get(id)) return Page(h('h1', { id: 'ups-h1', tabindex: '-1' }, 'Player'), StatePanel({ kind: 'unavailable', title: index ? 'That player isn’t in the league data.' : 'Player pages need league data, which isn’t available here.', action: h('a', { class: 'ubtn', href: '#/players' }, 'Open Players') }));
   const back = cameFrom ?? { href: '#/players', label: 'Players' }, at = (next, t) => `#/player/${next}/${sectionSlug(t)}`;
   const page = ProfileView({ kind: 'full', id, tab, neighbors: (x) => around(fullList, x), back, onTab: (t) => history.replaceState(history.state, '', at(id, t)), openAnother: (next) => { location.hash = at(next, page.tab ?? firstTab(false)); } });

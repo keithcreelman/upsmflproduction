@@ -352,7 +352,8 @@ function stories(x) {
   const line = ({ issue, section }) => h('div', { class: 'pp-step' }, h('span', { class: 'pp-mu' }, snapshotDateLabel(issue.publishedOn).replace(`, ${x.index.season}`, '')), h('span', null, h('a', { class: 'ulink', href: issueHref(issue) }, issue.kind === 'team' ? `${teamName(issue.franchiseId)} preview` : issueTitle(issue)), h('small', null, section)));
   return Section('In UPS Center', 'Issues that name him.', [list.slice(0, STORIES).map(line), list.length > STORIES ? h('details', { class: 'pp-how' }, h('summary', null, `${list.length - STORIES} earlier`), list.slice(STORIES).map(line)) : null]);
 }
-const pastContracts = (x) => ContractHistory(x, { Section, table, cells, teamName, playerName, level });
+/** His UPS career. Also the whole of the page of someone who isn't in MFL's current player list. */
+export const pastContracts = (x) => ContractHistory(x, { Section, table, cells, teamName, playerName, level, upsPick });
 /** Where the player stands on the NFL team, from ESPN's depth chart. Everyone at the same spot, in order. */
 function depthChart(x) {
   const { p } = x; if (!p.team) return null; const read = x.facts.depth(), chart = dataOf(read), title = 'NFL depth chart';
@@ -403,6 +404,7 @@ function standing(x) {
   return Section('Where he stands', null, h('dl', { class: 'pp-terms is-wide' }, rows.map(([k, v, from]) => [h('dt', null, k), h('dd', null, v, from ? h('small', null, ` ${from}`) : null)])));
 }
 // ---------- the page ----------
+export const careerOnly = (x) => { level = 2; return pastContracts(x); };
 export function body(x, tab) {
   level = x.full ? 2 : 3;
   const two = (a, b, cls = '') => (x.full ? [h('div', { class: `pp-two ${cls}`.trim() }, h('div', null, a), h('div', null, b))] : [...a, ...b]);

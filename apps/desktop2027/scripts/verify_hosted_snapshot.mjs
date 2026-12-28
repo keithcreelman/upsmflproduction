@@ -16,6 +16,7 @@ export const HISTORY=Object.freeze(['/js/data/playoffs_history.js','js/data/play
 export const BOOK=Object.freeze(['/js/data/draft_book.js','js/data/draft_book.js']);   // past drafts
 export const STATISTICS=Object.freeze(['/js/data/statistics_book.js','js/data/statistics_book.js']);   // and in the league records
 export const CALLUPS=Object.freeze(['/js/data/callup_history.js','js/data/callup_history.js']);   // last season's taxi call-ups
+export const CONTRACT_HISTORY=Object.freeze(['/js/data/contract_history_book.js','js/data/contract_history_book.js']);   // every player's reviewed contracts
 export const LEAGUE_HISTORY=Object.freeze(['/js/data/league_history.js','js/data/league_history.js']);
 function fail(message){throw Error(message);}
 export function checkResponse(response,expectedHash,expectedUrl){
@@ -36,8 +37,8 @@ export async function verifyHost(base,read,pin=PIN,log=console.log){
  const hashes=new Map(entries.map(r=>[r.path,r.sha256]));
  if(hashes.size!==entries.length)fail('duplicate manifest entry');
  log('PASS '+manifestUrl+' — exact bytes, no-store, security headers');
- if(pin.articlesSha256&&hashes.get(ARTICLES[1])!==pin.articlesSha256||pin.historySha256&&hashes.get(HISTORY[1])!==pin.historySha256||pin.draftBookSha256&&hashes.get(BOOK[1])!==pin.draftBookSha256||pin.statisticsSha256&&hashes.get(STATISTICS[1])!==pin.statisticsSha256||pin.leagueHistorySha256&&hashes.get(LEAGUE_HISTORY[1])!==pin.leagueHistorySha256||pin.callupsSha256&&hashes.get(CALLUPS[1])!==pin.callupsSha256)fail('snapshot digest differs');
- const files=[...FILES,...[ARTICLES,HISTORY,BOOK,STATISTICS,LEAGUE_HISTORY,CALLUPS].filter(f=>hashes.has(f[1]))];
+ if(pin.articlesSha256&&hashes.get(ARTICLES[1])!==pin.articlesSha256||pin.historySha256&&hashes.get(HISTORY[1])!==pin.historySha256||pin.draftBookSha256&&hashes.get(BOOK[1])!==pin.draftBookSha256||pin.statisticsSha256&&hashes.get(STATISTICS[1])!==pin.statisticsSha256||pin.leagueHistorySha256&&hashes.get(LEAGUE_HISTORY[1])!==pin.leagueHistorySha256||pin.callupsSha256&&hashes.get(CALLUPS[1])!==pin.callupsSha256||pin.contractHistorySha256&&hashes.get(CONTRACT_HISTORY[1])!==pin.contractHistorySha256)fail('snapshot digest differs');
+ const files=[...FILES,...[ARTICLES,HISTORY,BOOK,STATISTICS,LEAGUE_HISTORY,CALLUPS,CONTRACT_HISTORY].filter(f=>hashes.has(f[1]))];
  for(const [route,file] of files){
   const expected=hashes.get(file);
   if(!expected)fail('missing manifest entry: '+file);
@@ -56,7 +57,9 @@ export async function verifyHost(base,read,pin=PIN,log=console.log){
 // even if the door were wrong. No sign-in is used and no answer is printed.
 export const DOOR=Object.freeze([['GET','/live/api/mfl-export?L=74598&YEAR=2026&TYPE=league&JSON=1',200],['GET','/live/not-a-route',403],['POST','/live/not-a-route',405],['PUT','/live/not-a-route',405],['DELETE','/live/not-a-route',405],
  // signing in: nobody is signed in here, a sign-in can't be asked for by address, and one owner's read is refused
- ['GET','/live/session',200],['GET','/live/session?username=x',403],['PUT','/live/session',405],['GET','/live/api/me?L=74598',401]]);
+ ['GET','/live/session',200],['GET','/live/session?username=x',403],['PUT','/live/session',405],['GET','/live/api/me?L=74598',401],
+ // the commissioner's review is refused before a sign-in
+ ['GET','/live/commissioner/contract-history',401],['POST','/live/commissioner/contract-history',405]]);
 export async function verifyDoor(base,ask,log=console.log){
  if(!HOSTS.includes(base))fail('unapproved host');
  for(const [method,route,want] of DOOR){

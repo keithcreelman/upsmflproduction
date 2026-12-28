@@ -6,15 +6,17 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { loadTools, runAxe } from './harness.mjs';
 import { simLeague, simSite, signInAs } from './sim_league.mjs';
+import { MADE_UP_REVIEW } from '../fixtures/contract_history_made_up.mjs';
 const tools = loadTools(), SHOTS = process.env.UPS_COMMISSIONER_SHOTS, CM = 'commish/value==', OWNER = 'owner/value==', LIAR = 'liar/value==';
-const SECTIONS = ['overview', 'league-administration', 'transactions-and-repairs', 'seasonal-events', 'rules-and-compliance', 'communications', 'system-health', 'audit-history'];
-const NAMES = { overview: 'Overview', 'league-administration': 'League administration', 'transactions-and-repairs': 'Transactions and repairs', 'seasonal-events': 'Seasonal events', 'rules-and-compliance': 'Rules and compliance', communications: 'Communications', 'system-health': 'System health', 'audit-history': 'Audit history' };
+const SECTIONS = ['overview', 'league-administration', 'transactions-and-repairs', 'seasonal-events', 'rules-and-compliance', 'communications', 'system-health', 'audit-history', 'contract-history-review'];
+const NAMES = { overview: 'Overview', 'league-administration': 'League administration', 'transactions-and-repairs': 'Transactions and repairs', 'seasonal-events': 'Seasonal events', 'rules-and-compliance': 'Rules and compliance', communications: 'Communications', 'system-health': 'System health', 'audit-history': 'Audit history', 'contract-history-review': 'Contract history review' };
 const SECRET = ['Secret plan one', 'Secret note two', 'Secret reason three', 'Secret report four', 'Secret proposal five', '77123'];
 
 async function site(steps) {
   const L = simLeague(), who = (franchise_id, is_commish) => ({ ok: true, configured: true, franchise_id, franchise_name: 'x', is_commish }), asked = [], errors = []; let browser; L.off = true; L.dates = { 2027: { season: '2027', events: [{ event: 'ups_rookie_draft', date: '2027-06-06', description: 'Rookie draft' }] } };   // the send switch as it is shipped
   // LIAR: an owner whose answer says commissioner although the team isn't the commissioner's
   L.people = { [CM]: who('0008', true), [OWNER]: who('0002', false), [LIAR]: who('0002', true) };
+  const was = L.answer; L.review = () => [200, MADE_UP_REVIEW]; L.reviewed = []; L.answer = async (m, u, b) => (u.pathname === '/commissioner/contract-history' ? (L.reviewed.push(u.searchParams.get('MFL_USER_ID')), L.review()) : was(m, u, b));
   const server = simSite(L); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + server.address().port;
   const open = async ({ width = 1440, height = 1000, colorScheme = 'light', at = '', signIn = '' } = {}) => {
     const page = await (await browser.newContext({ viewport: { width, height }, colorScheme })).newPage(); page.setDefaultTimeout(25000); page.on('pageerror', (e) => errors.push(e.message)); page.on('request', (r) => asked.push([r.method(), new URL(r.url()).pathname])); await page.clock.install({ time: L.now });
@@ -44,6 +46,7 @@ test('nobody but the commissioner can see or reach it: by address, by looking at
     assert.deepEqual(await D.page.evaluate(async () => { const w = await import('/js/components/commissioner/workspace.js'), a = await import('/js/components/commissioner/access.js'); return [w.CommissionerPage(), w.itemsNow(), a.windowFor(() => { throw Error('opened'); })]; }), [null, [], null]);
   }
   L.people[CM] = { ...L.people[CM], configured: false }; const odd = await open({ signIn: CM }); await odd.to('commissioner'); await closed(odd, 'an answer that isn’t set up');
+  assert.deepEqual(L.reviewed, [], 'nobody else’s page even asks for the contract review');
 }));
 
 test('the commissioner: every section draws at three widths, light and dark, with no other owner’s private work in it, whoever is being looked at', { skip: !tools }, () => site(async ({ open }) => {
@@ -107,7 +110,7 @@ test('every kind of change ends at a last step that sends nothing', { skip: !too
   await D.to('commissioner/rules-and-compliance'); await P.getByText('Record a result').click(); await P.locator('#cm-result-title').fill('Sample'); for (const [k, v] of [['yes', '7'], ['no', '2'], ['none', '2']]) await P.locator('#cm-result-' + k).fill(v); await P.locator('#cm-result-result').selectOption('Passed'); await D.main.getByRole('button', { name: 'Review the result' }).click(); assert.match(await D.main.innerText(), /add up to 12 teams/); await P.locator('#cm-result-none').fill('3'); await D.main.getByRole('button', { name: 'Review the result' }).click(); await off('Record it');
 }));
 
-test('the workspace as approved: eight numbered sections, one count for each thing, what isn’t connected said so, and exceptional access that opens nothing', { skip: !tools }, () => site(async ({ open }) => {
+test('the workspace as approved: its numbered sections, one count for each thing, what isn’t connected said so, and exceptional access that opens nothing', { skip: !tools }, () => site(async ({ open }) => {
   const D = await open({ signIn: CM }), P = D.page, count = async (s) => Number((await P.locator(`.cm-rail a[href="#/commissioner/${s}"] .cm-count`).innerText().catch(() => '0')).replace(/\D/g, '')); P.setDefaultTimeout(1500);
   await D.to('commissioner'); assert.deepEqual((await P.locator('.cm-rail nav > ol > li > a').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').replace(/ ?, ?\d+ to handle| \d+$/g, '').trim()), Object.values(NAMES).map((n, i) => `${i + 1} ${n}`));
   // each thing is counted once: the rail's counts add up to the list, and Overview has none of its own
@@ -154,4 +157,22 @@ test('[privacy] two owners, one browser, saving off: stars, saved views and draf
   // a slow answer about who this is: what is starred meanwhile shows, is written nowhere, and isn't there for whoever it turns out to be
   let answer; const wait = new Promise((r) => { answer = r; }), real = L.answer; L.answer = async (m, u, b) => { if (u.pathname === '/api/me') await wait; return real(m, u, b); }; const was = await kept(); await P.reload(); await P.waitForFunction(() => window.__upsReady); assert.equal(await stars(), 0, 'not known yet'); await P.locator('.research-star').nth(3).click(); assert.equal(await stars(), 1); const mid = await kept(); assert.deepEqual(Object.keys(mid).filter((k) => /watch/.test(k)).sort(), Object.keys(was).filter((k) => /watch/.test(k)).sort()); for (const k of Object.keys(was)) if (/watch/.test(k)) assert.equal(mid[k], was[k]);
   answer(); await P.waitForTimeout(500); assert.equal(await stars(), 1); assert.equal(JSON.parse((await kept())['ups2.f0.watchlist.0002.by.0002']).length, 1, 'only the one star they made signed in');
+}));
+
+test('the contract history review: what is open first, six filters that work together, money kept apart, every ruling and record with its item, and nothing left after a sign-out', { skip: !tools }, () => site(async ({ L, open, closed }) => {
+  const D = await open({ signIn: CM }), ids = () => D.main.locator('.cm-case > summary > span:first-child b').allInnerTexts(), pick = (label, value) => D.main.getByLabel(label, { exact: true }).selectOption(value), body = async () => (await D.main.innerText()).replace(/\s+/g, ' ');
+  await D.to('commissioner/contract-history-review'); await D.main.getByRole('heading', { name: 'Questions and cases' }).waitFor(); assert.deepEqual(L.reviewed, [CM]); assert.deepEqual(await ids(), ['OI-901', 'OI-902']); assert.match(await body(), /2 items of 3\. Clear filters/);
+  await D.main.locator('#case-OI-901 summary').click(); const one = (await D.main.locator('#case-OI-901').innerText()).replace(/\s+/g, ' ');
+  assert.match(one, /Outstanding question Which record is right about the salary in 2025\?/); assert.match(one, /Conflicting information.*2025.*Salary.*\$15,000.*\$10,000/); assert.match(one, /Evidence.*Agreed terms.*Aug 1, 2025.*Through 2026, \$15,000.*Forum t1 post 1/); assert.match(one, /Commissioner ruling DR-MADEUP-01 .*The filed length stands\./); assert.match(one, /Related case CRR-901 Open his UPS contract history Contract 501-202507251200-AUC/);
+  assert.doesNotMatch(await body(), /\$3,150/, 'no money question among the contracts');
+  // the filters
+  await D.main.getByLabel('Player', { exact: true }).fill('two'); assert.deepEqual(await ids(), ['OI-902']); assert.equal(await D.page.evaluate(() => document.activeElement.id), 'cm-f-player', 'typing keeps its place'); await D.main.getByRole('button', { name: 'Clear filters' }).click(); assert.deepEqual(await ids(), ['OI-901', 'OI-902', 'CRR-901']);
+  for (const [label, value, want] of [['Season', '2020', ['OI-902']], ['Franchise', '2', ['OI-901']], ['Issue category', 'Contract length', ['CRR-901']], ['Confidence', 'Unknown', ['OI-902']], ['Resolution status', 'Settled by ruling', ['CRR-901']]]) { await pick(label, value); assert.deepEqual(await ids(), want, label); await D.main.getByRole('button', { name: 'Clear filters' }).click(); }
+  await pick('Season', '2025'); await pick('Resolution status', 'Open'); assert.deepEqual(await ids(), ['OI-901']); await pick('Franchise', '8'); assert.deepEqual(await ids(), []); assert.match(await body(), /Nothing matches these filters/);
+  await D.main.getByRole('button', { name: /^Money and penalties/ }).click(); assert.deepEqual(await ids(), ['OI-903']); assert.match(await body(), /Kept apart from the contracts on purpose\. No amount here is a confirmed debt, a confirmed violation or part of any cap figure\./);
+  await D.main.getByText('Show all 1', { exact: true }).click(); assert.match(await body(), /1 team-weeks by mistake.*never league violations.*EE-901.*2019, Week 6.*\$7,000/);
+  // gone with the sign-in, and no other owner's page has it afterwards
+  await D.signOut(); await closed(D, 'signed out'); assert.doesNotMatch(await D.page.evaluate(() => document.documentElement.outerHTML), /OI-90|MADEUP/); await D.signIn(OWNER); await D.to('commissioner/contract-history-review'); await closed(D, 'the next person'); assert.equal(L.reviewed.length, 1);
+  // refusals and a short answer are said, never shown as an empty list
+  for (const [answer, words] of [[[403, { ok: false }], /didn’t accept your sign-in/], [[404, { ok: false }], /doesn’t hold the review/], [[503, {}], /Couldn’t load the review\..*This doesn’t mean there are no open items/], [[200, { ...MADE_UP_REVIEW, items: undefined }], /Couldn’t load the review/]]) { L.review = () => answer; await D.signOut().catch(() => {}); await D.signIn(CM); await D.to('commissioner/contract-history-review'); await D.main.getByText(words).first().waitFor().catch(() => {}); assert.match(await body(), words); assert.deepEqual(await ids(), []); }
 }));

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { loadTools, runAxe } from './harness.mjs';
 import { PICTURE_HOSTS } from '../../scripts/lib/dist_config.mjs';
 import { simLeague, simSite, SIGN_IN, NOW, ME, signInAs } from './sim_league.mjs';
+import { madeUpModule } from '../fixtures/contract_history_made_up.mjs';
 const tools = loadTools();
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
@@ -64,7 +65,7 @@ test('Player page: every section in light, dark and high contrast, at desktop, t
       assert.equal(await full.locator('h1').count(), 1); assert.match(await full.locator('.pp-hero').innerText(), /#7/);
       if (width >= 375) assert.deepEqual(await full.getByRole('tab').evaluateAll((l) => l.filter((n) => { const r = n.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1 || document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('[role=tab]') !== n; }).map((n) => n.textContent)), [], 'every section shows and can be pressed'); await page.waitForFunction(() => document.querySelector('.pp-hero .pp-shot img:not(.is-waiting)')); await clean();
       for (const mode of ['Finish', 'UPS team', 'Points']) { await full.getByRole('radio', { name: mode, exact: true }).evaluate((n) => n.scrollIntoView({ block: 'center' })); await choose(full, mode); assert.match(await full.locator('.pp-ch').getAttribute('aria-label'), new RegExp('^' + mode)); }
-      for (const [tab, words] of [['Performance', /Statistics[\s\S]*UPS seasons[\s\S]*2025\s+16\s+160\.0\s+RB12\s+10\.0/], ['Game log', /Week by week[\s\S]*UPS team/], ['Contract', /Terms[\s\S]*The league has no earlier contracts on record/], ['Schedule', /Season schedule/], ['History', /One season has no record/]]) {
+      for (const [tab, words] of [['Performance', /Statistics[\s\S]*UPS seasons[\s\S]*2025\s+16\s+160\.0\s+RB12\s+10\.0/], ['Game log', /Week by week[\s\S]*UPS team/], ['Contract', /Terms[\s\S]*Contracts from earlier seasons aren’t in this version of the site/], ['Schedule', /Season schedule/], ['History', /One season has no record/]]) {
         await full.getByRole('tab', { name: tab, exact: true }).click(); await full.getByText('Reading earlier seasons…').waitFor({ state: 'detached' }); assert.match(await full.innerText(), words, tab); assert.deepEqual(await page.evaluate(() => (document.documentElement.scrollWidth > innerWidth ? [`${document.documentElement.scrollWidth} wide`, ...[...document.querySelectorAll('body *')].filter((n) => n.getBoundingClientRect().right > innerWidth + 1).slice(0, 6).map((n) => `${n.tagName} ${n.getAttribute('class')} ${n.textContent.slice(0, 40)}`)] : [])), [], tab); assert.equal(await full.locator('.pp-hero').count(), 0, 'the big header is Overview only'); assert.equal(await full.locator('h1').count(), 1); await clean();
         assert.deepEqual(await page.evaluate(() => { const name = document.querySelector('.pp-full h1'), on = document.querySelector('.pp-full .pp-tabs [aria-selected="true"]').getBoundingClientRect(); return [name.scrollWidth > name.clientWidth + 1 && getComputedStyle(name).overflowX !== 'visible', on.left >= -1 && on.right <= innerWidth + 1]; }), [false, true], `${width} ${tab}: his whole name shows, and so does the chosen section`);
       }
@@ -85,29 +86,66 @@ test('Player page: one missing answer never takes the rest with it, and no pictu
 });
 /** The private build's own names for past seasons, made up here. 2023's is one it holds back, and 2022 has none. */
 const pastNames = (page) => page.route('**/js/data/draft_book.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const DRAFT_BOOK={season:2026,through:2025,teams:{2025:{'0002':['Old Team Name','a']},2024:{'0002':['Older Team Name','a']},2023:{'0002':['Former name under review','a']}},picks:[],trades:{through:0,rows:[]},former:{},rookies:null};" }));
-test('Player page: contracts from earlier seasons under each season’s team name, the depth chart, and the trade block from the Actions menu', { skip: !tools }, async () => {
+test('Player page: the depth chart, and the trade block from the Actions menu', { skip: !tools }, async () => {
   const browser = await tools.pw.chromium.launch();
   try {
     await Promise.all([['light', 1440], ['dark', 375], ['light', 320]].map(async ([theme, width]) => {
-      const book = { text: '1|25n|' }; const { L, page, full, to, clean, done } = await site(browser, { theme, width, before: async (p) => { await pastNames(p); await p.route('**/js/data/contract_history_book.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `export const CONTRACT_HISTORY=${JSON.stringify({ first: 2017, last: 2025, text: book.text })};` })); } }), star = L.snapshot.rosters.rows.find((p) => p.franchiseId === ME && p.position === 'RB'), mate = L.snapshot.rosters.rows.find((p) => p.franchiseId !== ME && p.position === 'RB'); L.market = true;
-      L.pastContracts = [{ season: 2025, franchise_id: '0002', team_name: 'Old Team Name', salary: 7000, contract_year: 1, contract_status: 'BL' }, { season: 2024, team_name: 'Older Team Name', salary: null, contract_year: 2, contract_status: 'Veteran' },
-        { season: 2023, franchise_id: '0002', team_name: 'Name Held Back', salary: 5000, contract_year: 1, contract_status: 'Veteran' }, { season: 2022, team_name: 'Name Nobody Knows', salary: 5000, contract_year: 1, contract_status: 'Veteran' }];
+const { L, page, full, to, clean, done } = await site(browser, { theme, width, before: pastNames }), star = L.snapshot.rosters.rows.find((p) => p.franchiseId === ME && p.position === 'RB'), mate = L.snapshot.rosters.rows.find((p) => p.franchiseId !== ME && p.position === 'RB'); L.market = true;
       L.depth = [{ side: 'offense', label: 'Offense', rows: [{ slot: 'RB', pos: 'RB', players: [{ name: mate.name, mfl: mate.playerId, injury: '' }, { name: star.name, mfl: star.playerId, injury: '' }, { name: 'Not Listed Here', mfl: '', injury: 'Out' }] }] }];
-      await to(`player/${star.playerId}/contract`); await full.getByText('Old Team Name', { exact: true }).waitFor(); const rows = await full.getByRole('table', { name: /contracts by season/ }).locator('tbody tr').allInnerTexts();
-      assert.match(rows[1], /2025\s+Old Team Name\s+\$7,000\s+(thru )?2025\s+Type not recorded\s+Back-loaded/); assert.match(rows[2], /2024\s+Older Team Name\s+Not recorded\s+(thru )?2025\s+Veteran/, 'two years left in 2024 ran through 2025');
-      assert.match(await full.innerText(), /“Veteran” is MFL’s word/);
-      assert.match(rows[3], /2023\s+Former name under review\s+\$5,000/); assert.match(rows[4], /2022\s+Former name under review/); assert.doesNotMatch(await page.evaluate(() => document.body.innerHTML), /Name Held Back|Name Nobody Knows/); await clean();
-      // a player the checked record holds: the type apart from the loading, and each contract's beginning apart from what changed it, the same on both tabs
-      const was = L.pastContracts; L.pastContracts = []; book.text = `${mate.playerId}|20k02r-f2.3,21k02r-f2.2,22c02a221201,23n,24k02t-f41.1,25k02aFl15.2|2021d20060102/e21053002l2/r21102002u-32.12;2222a220805026!221201;2424t240513028;2526a2507280210/y25090102l215.5`;
-      await page.reload(); await page.waitForFunction(() => window.__upsReady === true);
-      for (const tab of ['contract', 'history']) { await to(`player/${mate.playerId}/${tab}`); const box = full.locator('section.pp-s', { has: page.getByRole('heading', { name: 'Contract history', exact: true }) }); await box.getByText('Tagged at $8,000').waitFor(); const said = (await box.innerText()).replace(/\s+/g, ' ');
-        assert.match(said, /2025 .{4,30} \$15,000 (thru )?2026 Auction Front-loaded/); assert.match(said, /2024 .{4,30} \$41,000 (thru )?2024 Tag /); assert.match(said, /2023 Not on a UPS team in Week 1/); assert.match(said, /2022 .{4,40} Not kept Released Dec 1 (— )?Auction/); assert.match(said, /2020 .{4,30} \$2,000 (thru )?2022 Rookie /);
-        assert.match(said, /Won in the Free Agent Auction for \$10,000.*Original terms \$15,000 in 2025, \$5,000 in 2026/); assert.match(await box.locator('details').textContent(), /Drafted in the UPS Rookie Draft.*Extended2 years added.*Restructure requested.*may not have taken effect/); assert.doesNotMatch(said, /undefined|null|NaN/);
-        assert.ok(await box.evaluate((e) => [...e.querySelectorAll('.pp-scroll')].every((x) => x.scrollWidth <= x.clientWidth + 1)), `no sideways scroll at ${width}`); await clean(); }
-      L.pastContracts = was; await to(`player/${star.playerId}/contract`);
+      await to(`player/${star.playerId}/contract`); await full.locator('h1').waitFor();
       await full.getByRole('tab', { name: 'Overview', exact: true }).click(); await full.getByText('(Out)').waitFor(); assert.match(await full.innerText(), /1\. .*, 2\. .*, 3\. Not Listed Here \(Out\)/); await clean();
       await full.getByRole('button', { name: 'Actions', exact: true }).click(); await clean(); await full.getByRole('button', { name: /^Put on the trade block/ }).click(); await page.locator('#market-panel').getByRole('button', { name: `Undo ${star.name}`, exact: true }).waitFor(); await clean(); await done();
     }));
+  } finally { await browser.close(); }
+});
+const NAMES_THEN = "export const DRAFT_BOOK={season:2026,through:2025,teams:Object.fromEntries(Array.from({length:15},(_,i)=>[2011+i,Object.fromEntries(Array.from({length:12},(_,t)=>[String(t+1).padStart(4,'0'),['Team '+(t+1)+(i<8?' Then':''),'a']]))])),picks:[],trades:{through:0,rows:[]},former:{},rookies:null};";
+const withHistory = (ids, change = (t) => t) => async (p) => { await p.route('**/js/data/draft_book.js', (r) => r.fulfill({ contentType: 'text/javascript', body: NAMES_THEN })); await p.route('**/js/data/contract_history_book.js', (r) => r.fulfill({ contentType: 'text/javascript', body: change(madeUpModule(ids)) })); };
+test('Player page: his UPS career, contract by contract, with what isn’t confirmed said beside it, at every width', { skip: !tools }, async () => {
+  const browser = await tools.pw.chromium.launch(), rows = simLeague().snapshot.rosters.rows.filter((p) => p.franchiseId === ME && p.position === 'RB'), [a, b, c] = rows.map((p) => p.playerId);
+  try {
+    await Promise.all([['light', 1440], ['dark', 1100], ['hc', 375], ['light', 320]].map(async ([theme, width]) => {
+      const { page, full, to, clean, done } = await site(browser, { theme, width, before: withHistory({ 501: a, 502: b, 503: c }) }), box = full.locator('section.pp-s', { has: page.getByRole('heading', { name: 'Contract history', exact: true }) }), said = async () => (await box.innerText()).replace(/\s+/g, ' ');
+      for (const tab of ['history', 'contract']) {
+        await to(`player/${a}/${tab}`); await box.waitFor(); assert.match(await said(), /5 UPS contracts since 2019, oldest first/); assert.match(await said(), /2019–22 Team 2, then Team 3 Rookie Draft, extended, restructured\. Disputed terms\. Commissioner ruling Cut 2023 Team 4 Waiver claim, \$12,000 Cut 2023 2 short stays/); assert.equal(await box.locator('.pp-contract[open]').count(), 1); assert.match(await box.locator('.pp-contract[open] summary').innerText(), /2025 to now/);
+        const now = (await box.locator('.pp-contract[open]').innerText()).replace(/\s+/g, ' '); assert.match(now, /First agreed 2 years \(2025–26\): \$15,000 in 2025, \$5,000 in 2026 Changed Extended through 2027 Sep 1, 2025 by Team 2 \$15,000 in 2025, \$5,000 in 2026, \$20,000 in 2027\./); assert.equal(now.match(/From MFL, today/g).length, 1); assert.equal((await box.innerText()).match(/^2026$|^2026\t/gm)?.length, 1, 'this season is there once');
+        const first = box.locator('.pp-contract').first(); await first.locator('summary').focus(); await page.keyboard.press('Enter'); const old = (await first.innerText()).replace(/\s+/g, ' ');
+        assert.match(old, /Commissioner ruling\. The commissioner let this contract stand as filed\./); assert.match(old, /Drafted in the UPS Rookie Draft by Team 2 Jun 2, 2019 First agreed 3 years at \$5,000 a year \(2019–21\)/); assert.match(old, /Extended through 2022 Between Nov 10, 2020 and Nov 20, 2020 by Team 3 Reconstructed/); assert.match(old, /Restructured Aug 1, 2021 by Team 3 \$8,000 in 2021, \$12,000 in 2022\. The request is on file/); assert.match(old, /Moved Traded to Team 3 Nov 10, 2020 Ended Cut, with a contract through|Moved Traded to Team 3 Nov 10, 2020 Ended Cut\./);
+        assert.match(old, /2020 Team 2, then Team 3 Length reconstructed \$5,000 2021, then 2022/); assert.match(old, /2021 salary, disputed: \$8,000 is used here\. MFL’s record says \$10,000\./); assert.match(old, /2022 contract length, disputed: through 2023 is used here\. Another record says through 2022\./);
+        await box.evaluate((e) => e.querySelectorAll('details').forEach((d) => { d.open = true; })); assert.doesNotMatch(await said(), /undefined|null|NaN|DR-MADEUP|0002|\bOI-/); assert.deepEqual(await box.evaluate((e) => [...e.querySelectorAll('.pp-scroll')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => [x.scrollWidth, x.clientWidth, x.innerText.replace(/\s+/g, ' ').slice(0, 160)])), [], `no sideways scroll at ${width} on ${tab}`); await clean();
+      }
+      await to(`player/${b}/history`); await box.getByText('Placed on the roster by the commissioner').waitFor({ state: 'attached' }); await box.evaluate((e) => e.querySelectorAll('details').forEach((d) => { d.open = true; })); let t = await said();
+      assert.match(t, /2012 Team 8 Then Salary and length unknown Unknown Unknown/); assert.match(t, /Its length and salary aren’t on record/); assert.match(t, /2012, Weeks 4–6: \$2,000 or \$9,000\. The day it changed isn’t on record/); assert.match(t, /One year is what a contract gets by rule/); assert.match(t, /2011 and 2012 are the thinnest/); assert.match(t, /2026 to now/); assert.doesNotMatch(t, /\$0/); await clean();
+      await to(`player/${c}/history`); await box.getByText(/tagged and lost/).waitFor(); await box.evaluate((e) => e.querySelectorAll('details').forEach((d) => { d.open = true; })); t = await said(); assert.match(t, /Tagged by Team 1 Then, then won in the tag auction by Team 7 Then for \$40,000/); assert.match(t, /Went after the tag auction to Team 7 Then Jun 20, 2013/); await clean(); await done();
+    }));
+  } finally { await browser.close(); }
+});
+test('someone who isn’t in MFL’s list any more: found by name in search, his own page with his career and nothing about today; an ID nobody has is still not found', { skip: !tools }, async () => {
+  const browser = await tools.pw.chromium.launch();
+  try {
+    await Promise.all([['light', 1440], ['dark', 375], ['hc', 320]].map(async ([theme, width]) => {
+      const { page, full, to, clean, done } = await site(browser, { theme, width, before: withHistory({ 501: '88501', 502: '88502', 503: '88503', 504: '88504' }) });
+      await page.keyboard.press('/'); await page.locator('#srch-q').fill('503'); const group = page.locator('.srch-res section', { hasText: 'Earlier players' }); await group.getByRole('link', { name: /503 Sample/ }).click(); await full.waitFor(); assert.match(page.url(), /#\/player\/88503\/history$/);
+      assert.equal(await full.locator('h1').innerText(), '503 Sample'); const t = (await full.innerText()).replace(/\s+/g, ' '); assert.match(t, /RB · Not in MFL’s current player list/); assert.match(t, /1 UPS contract since 2011/); assert.match(t, /Team 7 Then/); assert.doesNotMatch(t, /to now|From MFL, today|undefined|null|Watch|Compare/); await clean();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `fits ${width}`);
+      await to('player/88501/contract'); await full.getByRole('heading', { name: '501 Sample' }).waitFor(); assert.match(await full.innerText(), /5 UPS contracts since 2019/); await clean();
+      await to('player/88504/history'); await full.getByRole('heading', { name: '504 Sample' }).waitFor(); await full.evaluate((e) => e.querySelectorAll('details').forEach((d) => { d.open = true; })); const tags = (await full.innerText()).replace(/\s+/g, ' '); assert.match(tags, /Signed through 2027 Aug 11, 2025 Years added before the season\. \$4,000 in 2025, \$4,000 in 2026, \$13,000 in 2027\./); assert.match(tags, /MYM through 2027 Oct 22, 2025 His 2025 salary went from \$4,000 to \$6,000\./); assert.doesNotMatch(tags, /at the same salary/);
+      assert.match(tags, /Tag, \$41,000/); assert.match(tags, /Tagged by Team 1 and kept for \$41,000 May 1, 2021 The request is on file/); assert.match(tags, /Tag auction, \$61,000/); assert.match(tags, /Tagged by Team 1, then won in the tag auction for \$61,000 by Team 8/); assert.match(tags, /No removal is logged\. The next record is May 5, 2023\./);
+      assert.match(tags, /Drafted in the UPS Rookie Draft by Team 6 Jun 28, 2023/); assert.match(tags, /The later salaries first agreed aren’t in this history/); assert.match(tags, /Cut, no games/); assert.doesNotMatch(tags, /before Week 1/); await clean();
+      await to('player/99999999/history'); await page.getByText('That player isn’t in the league data.').waitFor(); await done();
+    }));
+  } finally { await browser.close(); }
+});
+test('today’s figures don’t change with the history there, missing, altered or broken: cap, contracts, cut prices, tags, trades and the player’s own terms', { skip: !tools }, async () => {
+  const browser = await tools.pw.chromium.launch(), [a, b, c] = simLeague().snapshot.rosters.rows.filter((p) => p.franchiseId === ME && p.position === 'RB').map((p) => p.playerId), ids = { 501: a, 502: b, 503: c }, seen = [];
+  const PAGES = ['front-office/roster-and-contracts', 'front-office/cap-plan', 'front-office/contract-actions', 'front-office/adjustments-and-penalties', 'front-office/draft-picks', 'front-office/activity-and-history', 'market/trade-war-room', 'market/free-agents', 'league/franchises'];
+  try {
+    for (const change of [(t) => t, () => 'export const CONTRACT_HISTORY_TEXT = null;', (t) => t.replace(/\b(?:5|8|12|15|20)\b(?=[,\]])/g, '99').replaceAll('2027', '2029'), () => 'export const CONTRACT_HISTORY_TEXT = "not a history";']) {
+      const { page, full, to, done } = await site(browser, { before: withHistory(ids, change) }), got = [];
+      for (const at of PAGES) { await to(at); await page.waitForTimeout(250); assert.ok(page.url().endsWith('#/' + at), page.url()); got.push((await page.locator('main').innerText()).replace(/\s+/g, ' ')); }
+      for (const id of [a, b, c]) { await to(`player/${id}/contract`); await full.locator('h1').waitFor(); await page.waitForTimeout(150); got.push(await page.evaluate(() => [...document.querySelectorAll('.pp-full section.pp-s')].filter((s) => !/^Contract history/.test(s.innerText)).map((s) => s.innerText.replace(/\s+/g, ' ')).join(' | '))); }
+      seen.push(got); await done();
+    }
+    assert.ok(seen[0].every((t) => t.length > 200), 'every page drew'); assert.equal(new Set(seen[0]).size, seen[0].length, 'each page is its own'); assert.ok(seen[0].some((t) => /\$\d/.test(t))); for (const other of seen.slice(1)) assert.deepEqual(other, seen[0]);
   } finally { await browser.close(); }
 });
 /** The NFL schedule and what defenses allow, in the league server's shapes: he is on NE now (SEA in Week 15, by his box score): at BUF in Week 16 and home to KC in Week 17. */

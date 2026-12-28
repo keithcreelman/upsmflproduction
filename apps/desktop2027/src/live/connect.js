@@ -12,7 +12,7 @@ export const VIEWER_HEADER = 'X-UPS-Viewer';
 // the only reads that are an owner's own; the relay refuses the header anywhere else
 const PERSONAL = new Set(['/api/me', '/api/waivers/pending', '/api/read/cut-prices', '/api/read/extension', '/api/read/mid-year', '/api/read/restructures',
   '/api/read/waivers', '/api/read/trade-offers', '/api/read/next-season-adjustments', '/api/read/windows',
-  '/api/read/contract-log', '/api/read/three-team', '/api/read/lineup-rulings', '/api/read/taxi-callups', '/api/read/past-contracts']);
+  '/api/read/contract-log', '/api/read/three-team', '/api/read/lineup-rulings', '/api/read/taxi-callups', '/api/read/past-contracts', '/commissioner/contract-history']);
 const SIGN_IN_NAME = 'MFL_USER_ID', TIMEOUT_MS = 20000, SIGN_IN_PATH = '/live/session', SIGN_IN_WAIT_MS = 45000;   // MFL is asked twice
 const no = (message, code) => { const e = new Error(message); e.local = true; e.code = code; return Promise.reject(e); };
 
@@ -21,7 +21,7 @@ export function relayAddress(address, server) {
   let u; try { u = new URL(String(address)); } catch { return null; }
   if (u.protocol !== 'https:' || u.origin !== server || u.username || u.password || u.hash) return null;
   const viewer = u.searchParams.get(SIGN_IN_NAME) || '';   // the phone's code puts session.js's stand-in there
-  u.searchParams.delete(SIGN_IN_NAME);
+  u.searchParams.delete(SIGN_IN_NAME); if (u.pathname === '/commissioner/contract-history') u.search = '';   // answered by this site's own server, which takes no fields
   return { path: `/live${u.pathname}${u.search}`, viewer: PERSONAL.has(u.pathname) ? encodeURIComponent(viewer) : '' };
 }
 

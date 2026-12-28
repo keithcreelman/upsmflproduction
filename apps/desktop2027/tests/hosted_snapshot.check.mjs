@@ -9,6 +9,7 @@ import {APP} from './lib/files.mjs';
 import {PINS} from '../scripts/lib/source_pins.mjs';
 import {SOURCE} from '../scripts/lib/standings_snapshot.mjs';
 import {REQUIRED_LABELS} from '../scripts/lib/test_suites.mjs';
+import {madeUpHistory,MADE_UP_REVIEW} from './fixtures/contract_history_made_up.mjs';
 import {buildCandidate,verifyCandidate,validateProjection,candidateHeaders,DATA_PATH,validTestRecord,TIER,candidateServer} from '../scripts/lib/hosted_snapshot.mjs';
 import {ARTICLES_PATH,relayFile} from '../scripts/lib/hosted_snapshot.mjs';
 import {evaluate} from '../scripts/deploy_private.mjs';
@@ -104,6 +105,15 @@ test('last season’s call-ups: one file, pinned by the stamp, nothing from an o
  assert.deepEqual(verifyCandidate(APP,dir,sample(),{...options,callups}),r);assert.throws(()=>verifyCandidate(APP,dir,sample(),options),/differ/);
  inTemp(d=>{const plain=buildCandidate(APP,d,sample(),options);assert.ok(!('callupsSha256' in plain.stamp));assert.match(fs.readFileSync(path.join(d,'js/data/callup_history.js'),'utf8'),/CALLUP_HISTORY = null;\s*$/);});
 }));
+test('the contract history is a file of its own, and what only the commissioner may read is in the server file and nowhere else',()=>inTemp(dir=>{
+ const contractHistory={book:madeUpHistory(),review:JSON.stringify(MADE_UP_REVIEW)},r=buildCandidate(APP,dir,sample(),{...options,contractHistory}),files=fs.readdirSync(dir,{recursive:true}).map(String).filter(f=>fs.statSync(path.join(dir,f)).isFile());
+ assert.match(r.stamp.contractHistorySha256,/^[0-9a-f]{64}$/);assert.match(fs.readFileSync(path.join(dir,'js/data/contract_history_book.js'),'utf8'),/501\|/);
+ const holding=mark=>files.filter(f=>fs.readFileSync(path.join(dir,f)).includes(mark));for(const mark of ['OI-901','EE-901','CRR-901','stays beside it as evidence'])assert.deepEqual(holding(mark),['_worker.js'],mark);
+ assert.deepEqual(verifyCandidate(APP,dir,sample(),{...options,contractHistory}),r);assert.throws(()=>verifyCandidate(APP,dir,sample(),options),/differ/);
+ // any of it in a file the page can load stops the build
+ inTemp(d=>assert.throws(()=>buildCandidate(APP,d,sample(),{...options,contractHistory:{...contractHistory,book:madeUpHistory()+'\n9|Nine, He|RB|[{"x":"OI-901"}]'}}),/commissioner review in js\/data\/contract_history_book\.js/));
+ inTemp(d=>{const plain=buildCandidate(APP,d,sample(),options);assert.ok(!('contractHistorySha256' in plain.stamp));assert.match(fs.readFileSync(path.join(d,'js/data/contract_history_book.js'),'utf8'),/CONTRACT_HISTORY_TEXT = null;\s*$/);assert.match(fs.readFileSync(path.join(d,'_worker.js'),'utf8'),/CONTRACT_REVIEW = null;/);});
+}));
 test('statistics: the saved copy reaches one file only, and the stamp pins it',()=>inTemp(dir=>{
  const statistics={schema:1,season:2026,teams:{2026:{'0001':['Sample Team','Sample Owner']}}},r=buildCandidate(APP,dir,sample(),{...options,statistics});
  assert.match(r.stamp.statisticsSha256,/^[0-9a-f]{64}$/);
@@ -143,8 +153,8 @@ test('exact candidate loopback serves private module with no-store; refuses writ
  try{
   buildCandidate(APP,dir,sample(),options);
   server=candidateServer(dir);await new Promise(r=>server.listen(0,'127.0.0.1',r));
-  const get=(method,host)=>new Promise((resolve,reject)=>{
-   const req=http.request({hostname:'127.0.0.1',port:server.address().port,path:'/'+DATA_PATH,method,headers:{Host:host}},res=>{
+  const get=(method,host,at='/'+DATA_PATH)=>new Promise((resolve,reject)=>{
+   const req=http.request({hostname:'127.0.0.1',port:server.address().port,path:at,method,headers:{Host:host}},res=>{
     let body='';res.on('data',x=>body+=x);res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));
    });req.on('error',reject);req.end();
   });
@@ -153,6 +163,7 @@ test('exact candidate loopback serves private module with no-store; refuses writ
   assert.equal(r.body,fs.readFileSync(path.join(dir,DATA_PATH),'utf8'));
   assert.equal((await get('POST','127.0.0.1')).status,405);
   assert.equal((await get('GET','example.invalid')).status,403);
+  for(const at of ['/_worker.js','/_routes.json','/_headers'])assert.equal((await get('GET','127.0.0.1',at)).status,404,'the server’s own files are never served: '+at);
  }finally{if(server)await new Promise(r=>server.close(r));fs.rmSync(dir,{recursive:true,force:true});}
 });
 test('past seasons: the hosted build leaves out the file that names owners until the commissioner approves it there',()=>{
