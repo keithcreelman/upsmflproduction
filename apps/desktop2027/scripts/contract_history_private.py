@@ -91,7 +91,7 @@ def segments(cid, season):
 def when(r):
     """a day, two days it lies between, or the season alone when no day is on record"""
     at, until = r['at_et'], r['until_et']
-    if at[5:] == '03-01 00:00:00' or r['kind'] == 'Contract agreement' and not r['time_known']: return int(at[:4])
+    if at[5:] == '03-01 00:00:00' or r['kind'] == 'Contract agreement' and not r['time_known'] and not r['with_trade_et']: return int(at[:4])
     return day(at) if not until or day(until) == day(at) else [day(at), day(until)]
 
 
