@@ -16,6 +16,8 @@ import { ask, dataOf } from './facts.js';
 import { careerOf, playoffsNow, seasonLine, pointsByTeam } from '../../data/profile_saved.js';
 import { wholeContract, guaranteeYears, changesThisSeason } from '../../data/contract_facts.js';
 import { wholeTrade } from '../../data/whole_trade.js';
+import { contractsOf } from '../../data/contract_history.js';
+import { pastTeamName } from '../../data/past_team_names.js';
 import { askStatistics } from '../../data/statistics_ask.js';
 import { scoringYears, scoringText, SCORING_CHANGES } from '../../data/scoring_seasons.js';
 import { reviewReason } from '../../data/contract_review.js';
@@ -334,6 +336,11 @@ export function moveWords(m) {
 }
 /** His pick in the UPS Rookie Draft, under the name his team had that season. */
 export const upsPick = (x) => (x.snapshot.draft?.history ?? []).filter((d) => String(d.playerId) === x.p.id).sort((a, b) => b.year - a.year)[0] ?? null;
+/** The team that drafted him, by its name that season. Where the draft's own record has none, the contract history does: his contract that began with that draft. null when neither does. */
+export function draftedBy(pick, text, book) {
+  if (pick.teamName) return pick.teamName; let deal = null; try { deal = contractsOf(pick.playerId, text).find((c) => c.how === 'draft' && c.first === pick.year); } catch { return null; }
+  return deal?.franchiseId ? pastTeamName({ season: pick.year, franchiseId: deal.franchiseId, name: null }, book) : null;
+}
 /** The whole trade, with everything each team got. */
 function openTrade(x, trade, opener) {
   const item = (i) => h('li', null, i.playerId && i.playerId !== x.p.id && x.index.byId.get(i.playerId) ? h('button', { type: 'button', class: 'pp-link', on: { click: () => { d.close('go'); x.open(i.playerId); } } }, i.text) : i.playerId === x.p.id ? h('b', null, i.text) : i.text, i.pos ? h('small', null, ` ${i.pos}`) : null);
@@ -348,7 +355,7 @@ function became(x, m) {
 }
 function trail(x) {
   const { p, index } = x, pick = upsPick(x), log = p.moves.map((m) => { const trade = wholeTrade(x.snapshot.transactions, p.id, m); return [day(m.at), [`${moveWords(m)}${m.amount && !WINS[m.kind] ? `, ${exact(m.amount)}` : ''}${m.byCommissioner && m.kind !== 'commissioner' ? ' (entered by the commissioner)' : ''}`, m.amount ? became(x, m) : null, trade ? h('button', { type: 'button', class: 'pp-link is-more', 'aria-label': `Whole trade, ${day(m.at)}`, on: { click: (e) => openTrade(x, trade, e.currentTarget) } }, 'Whole trade') : null]]; });
-  if (pick) log.push([String(pick.year), `Drafted ${pick.round}.${String(pick.slot).padStart(2, '0')} in the UPS Rookie Draft${pick.teamName ? ` by ${pick.teamName}` : '. The team isn’t on record'}`]);
+  if (pick) log.push([String(pick.year), `Drafted ${pick.round}.${String(pick.slot).padStart(2, '0')} in the UPS Rookie Draft${draftedBy(pick) ? ` by ${draftedBy(pick)}` : '. The team isn’t on record'}`]);
   const from = pick && pick.year < index.season ? `${index.season} moves and his UPS draft. Earlier contracts are in Contract history.` : `${index.season} moves.`;
   return Section('How he got here', from, log.length ? log.map(([when, what]) => h('div', { class: 'pp-step' }, h('span', { class: 'pp-mu' }, when), h('span', null, what))) : Text(`No moves in ${index.season}.`));
 }
