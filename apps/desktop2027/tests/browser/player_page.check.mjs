@@ -115,6 +115,18 @@ test('Player page: a long name and a long injury never push the buttons off the 
     await done();
   } finally { await browser.close(); }
 });
+test('Player page: a contract with a correction nobody has approved says so, and names the approved history; one without says nothing', { skip: !tools }, async () => {
+  const browser = await tools.pw.chromium.launch();
+  try {
+    const newer = (t) => t.replace('\\"first\\":2011', '\\"baseline\\":\\"3.2-made-up\\",\\"first\\":2011'), marked = (t) => newer(t).replace('\\"k\\":\\"202309200900-CLM\\"', '\\"v\\":1,\\"k\\":\\"202309200900-CLM\\"');
+    for (const [change, want] of [[marked, true], [newer, false]]) {
+      const star = { id: null }, { page, full, to, done } = await site(browser, { theme: 'light', width: 1280, before: async (p, L) => { star.id = L?.snapshot?.rosters?.rows?.find((x) => x.franchiseId === ME && x.position === 'RB')?.playerId; await withHistory({ 501: star.id }, change)(p); } });
+      await to(`player/${star.id}/history`); await full.locator('.pp-contracts').waitFor(); const text = (await full.locator('.pp-waiting').allInnerTexts()).join('');
+      if (want) assert.match(text, /^Not approved yet: 1 of these 5 contracts has a proposed correction \(2023\)\. This page shows history .+; the approved one is 3\.2-made-up\.$/); else assert.equal(text, '');
+      await done(); await page.close().catch(() => {});
+    }
+  } finally { await browser.close(); }
+});
 /** Opens everything on the player page in one step on the live page. Through a locator the section can be redrawn between finding it and opening it, and then a copy nobody sees is opened. The page itself keeps what is open. */
 const unfold = (page) => page.evaluate(() => { for (const d of document.querySelectorAll('.pp-full details')) d.open = true; });
 const NAMES_THEN = "export const DRAFT_BOOK={season:2026,through:2025,teams:Object.fromEntries(Array.from({length:15},(_,i)=>[2011+i,Object.fromEntries(Array.from({length:12},(_,t)=>[String(t+1).padStart(4,'0'),['Team '+(t+1)+(i<8?' Then':''),'a']]))])),picks:[],trades:{through:0,rows:[]},former:{},rookies:null};";
