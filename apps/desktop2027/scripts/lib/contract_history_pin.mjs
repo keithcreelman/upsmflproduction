@@ -1,3 +1,3 @@
 // The two private files made from the contract history (scripts/contract_history_private.py). A new history version is a new pin, reviewed on its own.
-// 3.4-rc3 is PROPOSED: the approved 3.3-rc11 with the changes filed together, made with a trade or worked out from a filing told in full. Going back to 3.3-rc11 is this file, src/data/contract_history.js and scripts/contract_history_private.py as they were at 8aece234c.
-export const CONTRACT_HISTORY_PIN=Object.freeze({version:'3.4-rc3',book:'fe9b15fd88dbb14bdef64bfcbb98169adf6250658d1a47e6cd4ff5015122e275',review:'70bc34c7deada76ead8daf1dc090badc00a9540ab599ae7b0bd47681f8054d8c'});
+// 3.4-rc4 is PROPOSED: the approved 3.3-rc11 with the changes filed together, made with a trade or worked out from a filing told in full. Going back to 3.3-rc11 is this file, src/data/contract_history.js and scripts/contract_history_private.py as they were at 8aece234c.
+export const CONTRACT_HISTORY_PIN=Object.freeze({version:'3.4-rc4',book:'8d02c700c2a91e21322bfa4502c84face3ee5695fb93d2ea8242781b71199588',review:'852b4e63bd17dc588e45c760b20033a5f6025403ef7da160c72d1acdece2f5e3'});
