@@ -35,7 +35,8 @@ A build with an unreviewed season goes through and prints a note (`historyFit`).
 | Ran out, then won, bid on, picked up or drafted | New |
 | Cut, then signed again, even by the same team for the same pay | New |
 | Tag kept by his team | The same contract, one year longer. Ruled December 28, 2026: a tag continues the contract. A tag stored as a contract of its own is joined to the one before it, which keeps its ID, and the package lists every old ID with its new one |
-| Tagged player won by another team | Open. Whether this starts a new contract is the commissioner’s decision. Each case stays as it was stored until then |
+| Tagged player won by another team | New. The first contract ends when another team wins him. Ruled December 28, 2026 |
+| Extension and restructure asked for on one form or in one post | Same contract, one step with two schedules: what the extension alone paid, then the final terms. A salary the rules had to work out says Reconstructed |
 | Claimed on waivers with its terms kept | New, and it names the one it continues |
 | Today's record is longer, shorter or on another team, and no record says why | Can't tell. Not joined, not counted as another, and marked until it is reviewed |
 

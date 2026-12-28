@@ -16,7 +16,7 @@ export const QUEUES=[
  ['research','More research','Our own arithmetic, or a value carried from another year, doesn’t match a record. We have to explain it first. Nothing is needed from you.'],
  ['missing','No record found','No form, post, log or MFL record gives these terms. They stay marked until one turns up.'],
  ['financial','Money and penalties','Kept apart from the contracts on purpose. No amount here is a confirmed debt, a confirmed violation or part of any cap figure.'],
- ['corrections','Proposed corrections','What this version changes from the approved one. None is approved unless its own line says so.'],
+ ['corrections','Corrections','What changed since version 3.2. Each line says whether it is approved.'],
  ['resolved','Resolved','Closed by your ruling or from the records. The conflicting records are kept.'],
  ['tags','Tags not carried out','Asked for, then withdrawn or not allowed. Only you see these. They count in no tag total and changed no contract.'],
  ['errors','Our calculation errors',null]];

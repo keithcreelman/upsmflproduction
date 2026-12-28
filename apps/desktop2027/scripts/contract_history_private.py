@@ -42,7 +42,8 @@ clash = C.defaultdict(list)
 INFO = dict(rows('select key, value from package_info')); VERSION, BASELINE = INFO['version'].lstrip('v'), INFO['baseline'].lstrip('v')
 first_pay, tags = by('first_agreed_salary', order='order by season'), {r['contract_id']: r for r in rows('select * from contract_tag')}
 fixes = [r for r in rows('select * from correction_register order by correction_id')]
-proposed = C.Counter(r['contract_id_now'] for r in fixes if r['approval'] == 'Proposed' and r['class'] == 'material')   # not approved yet, and it changes or adds a fact
+changes = rows('select * from change_register_v34 order by change_id')      # what this version changes in the approved one
+proposed = C.Counter(r['contract_id_now'] for r in fixes if r['approval'] == 'Proposed' and r['class'] == 'material') + C.Counter(r['contract_id'] for r in changes if r['contract_id'])   # not approved yet, and it changes or adds a fact
 for r in rows("select * from evidence_conflict where still_open='yes' and other_value is not null"): clash[r['contract_id'], int(r['season'])].append(r)
 
 
@@ -61,19 +62,32 @@ def sure(r, t, field, value, last=True):
 
 
 ENTRY = {'Auction': 'a', 'Blind-Bid Pickup': 'b', 'First-Come Pickup': 'f', 'Rookie Draft': 'd', 'Tag/Expired Rookie Auction': 'x', 'Waiver Claim': 'w', 'Commissioner Load': 'c'}
-STEP = {'Trade': 'T', 'Dispersal Draft': 'D', '2019 ownership split': 'S', 'Ownership change, method not logged': 'U', 'Commissioner Move': 'M', 'Contract agreement': 'A', 'Extension': 'E', 'Restructure': 'R', 'Mid-Year Multi': 'Y',
+STEP = {'Trade': 'T', 'Dispersal Draft': 'D', '2019 ownership split': 'S', 'Ownership change, method not logged': 'U', 'Commissioner Move': 'M', 'Contract agreement': 'A', 'Extension': 'E', 'Restructure': 'R', 'Mid-Year Multi': 'Y', 'Contract loaded': 'L',
         'Preseason Pickup Multi': 'P', 'Tag': 'G', 'Tag matched': 'V', 'Current-year salary change': 'C', 'Season paused (suspension)': 'X', 'Cut, later undone': 'Z'}
 EVENT = STEP; WON_AWAY, LOST = 'Tag won by another franchise', 'Won by another franchise'      # that is how the contract ends, so it isn't a step of its own
-TAG_KIND = {'Franchise tag': 'f', 'Transition tag': 't', 'Offense tag': 'o', 'Defense or kicker tag': 'd'}; WITH_TRADE = {'The trade offer’s own message asks for it': 'o', 'The team that traded him away made it, so it was agreed by the trade': 'f', 'The team that got him made it, so it counts from the trade': 'n'}
+TAG_KIND = {'Franchise tag': 'f', 'Transition tag': 't', 'Offense tag': 'o', 'Defense or kicker tag': 'd'}; WITH_TRADE = {'The trade offer’s own message asks for it': 'o', 'The team that traded him away made it, so it was agreed by the trade': 'f', 'The team that got him made it, so it counts from the trade': 'n', 'Inferred: the team that traded him filed it just before the trade': 'b'}
 RESULT = {'Kept, expired after the season': 'e', 'Kept, still running': 's', 'Kept, tagged again the next season': 'a', 'Kept, then cut after the auction': 'c', 'Kept, then extended': 'x', 'Won by another franchise': 'w', 'Relinquished before the auction': 'd', 'Request withdrawn': 'q', 'Request rejected': 'j', 'Unknown': 'u'}
 SHAPE = {'Flat': 'f', 'Front-loaded': 'h', 'Back-loaded': 'b', 'Uneven': 'v'}
 OUTCOME = {'Kept': 'k', 'Won by another franchise': 'w', 'Dropped before the auction': 'd', 'Withdrawn before the deadline': 'q', 'Never valid': 'n', 'Unknown': 'u'}
-MOVES, LIVE = set('TDSUM'), set('ERYPC')
+MOVES, LIVE = set('TDSUM'), set('ERYPCL')
+RESHAPED = {'flipped': 'f', 'spread evenly': 'e', 'front-loaded': 'h', 'back-loaded': 'b', 'reshaped': 'r'}
+FROM = {'record': 'm', 'MFL text': 'x', 'filed': 'f', 'worked out': 'w', 'draft slot': 'd', 'rule': 'r', 'register': 'c', 'approved package': 'c'}      # what a season's pay rests on
 END = {'Cut': 'c', 'Expired, taken off the roster in spring': 'e', 'Expired or unlogged release': 'u', 'Commissioner Removal': 'm', 'Free offseason removal, date unknown': 'f', 'Released as expired with years left': 'l',
        "New owner's free cut": 'n', 'Tagged, then dropped free before the auction': 't', 'Superseded (no logged end)': 's', 'Termination with years left': 'c', 'Won by another team in the tag auction': 'g'}
 OFF_PAGE = re.compile(r'^(?:Filing |Placed on|Activated|Promoted|Sent |Moved |Eligibility violation|Cut undone)|taxi|injured|\bIR\b', re.I)
 STATUS = {'Requested': 's', 'Disputed': 'd', 'Reconstructed': 'i', 'Unknown': 'u'}
 seen_events = C.Counter()
+# The records a step rests on, in words an owner knows. Our own file names stay here.
+RECORD = [(r'^(?:league )?forum\b|2011 Contract Thread|^owner post', 'the league’s forum'), (r'discord', 'the league’s Discord'), (r'slack', 'the league’s Slack'), (r'contract_activity_\d+_json|mym_submissions', 'this site’s contract log'), (r'\b(?:D3b?: ?)?S\d{3}\b|form[ _]responses|form answers|\d{4}_Responses|Contract[ _]Activity(?: - Forum)?\.xls|D3b: Extensions', 'the league’s contract forms'),
+          (r'contract log:|xlsx_contract_log|restructures|Auction_Results', 'the commissioner’s contract log'), (r'^mfl\b|MFL shows|transactions_base|contract text|^snap:|^seen on|^ran past|and the terms before it', 'MFL’s record'), (r'verified terms', 'a commissioner ruling'), (r'logged extension', 'the commissioner’s contract log')]
+SAID_AT = {}      # the reasons, each kept once: many contracts share one
+
+
+def record_names(source):
+    out = [name for pattern, name in RECORD if re.search(pattern, source or '', re.I)]
+    if source and not out: refuse('a source with no plain name: ' + source)
+    return [SAID_NO(n) for n in out]
+def SAID_NO(t): return SAID_AT.setdefault(t, len(SAID_AT))
 
 
 def segments(cid, season):
@@ -144,8 +158,10 @@ def contract(l):
         code, a, b = STEP[r['kind']], team(r['from_franchise']), team(r['to_franchise'])
         if code == 'M' and (a == b or a is None): continue
         if code in LIVE and r['at_et'] >= NEXT_YEAR and l['end_type'] == 'Active': continue   # a running contract's changes this season come from the live record
+        if r['package_id'] and r['package_role'] != 'extension' and (not ev or ev[-1].get('j') != 1): refuse(f'{cid}: the final terms of a filing don’t follow its extension')
         row = {'e': code, 'd': when(r), 'h': r['at_et'][11:16] if r['time_known'] and (days[r['at_et'][:10]] > 1 or r['at_et'] in linked) and r['at_et'][11:] != '00:00:00' else None}
         if r['with_trade_et']: row['w'] = [WITH_TRADE[r['with_trade_basis']]] + ([day(r['filed_et'])] + ([r['filed_et'][11:16]] if r['filed_et'][11:] != '00:00:00' else []) if r['filed_et'] else [])
+        if r['part_of_trade_et']: row['w'] = [WITH_TRADE[r['part_of_trade_basis']], None, None, day(r['part_of_trade_et'])]      # its own time is on record, a little before the trade's
         if code in MOVES: row |= {'t': b, 'u': a}
         else:
             row['t'] = team(r['by_franchise'])
@@ -153,6 +169,14 @@ def contract(l):
         if code not in MOVES: row |= {'y': whole(r['final_season']), 'm': K(r['amount']), 'l': SHAPE.get(r['structure'])}
         if r['salaries'] and json.loads(r['salaries']): how = json.loads(r['salaries_from'] or '{}'); row['s'] = [[int(y), K(v)] + [1] * (how.get(y) == 'worked out') for y, v in json.loads(r['salaries']).items()]
         if r['note'] and r['note'] not in TAG_KIND: row['i'] = r['note']
+        # an extension and the restructure or load asked for with it: 1 the extension by itself, 2 the terms it ended with
+        if r['package_id']: row['j'] = 1 if r['package_role'] == 'extension' else 2
+        if r['reshaped']: row['rs'] = RESHAPED[r['reshaped']]
+        if r['package_role'] == 'extension': row['jp'] = 1 if 'post' in r['package_basis'] else None
+        if code not in MOVES and code != 'G':
+            # behind the page's own fold: which records say so, when the paperwork came in, what each season's pay rests on, why, and what MFL charged
+            g = {'r': record_names(r['source']), 'f': None if r['with_trade_et'] or not r['filed_et'] else [day(r['filed_et'])] + ([r['filed_et'][11:16]] if r['filed_et'][11:] != '00:00:00' else []), 'h': ''.join(FROM[v] for _, v in sorted(json.loads(r['salaries_from'] or '{}').items())) if r['salaries'] and 'null' not in r['salaries'] else None, 'y': SAID_NO(r['proof']) if r['proof'] else None, 'm': [[int(y), K(v)] for y, v in json.loads(r['mfl_paid']).items()] if r['mfl_paid'] and r['mfl_paid_agrees'] == 'no' else None, 'k': 1 if r['mfl_paid_agrees'] == 'yes' else None}
+            row['g'] = {k: v for k, v in g.items() if v not in (None, [], '')} or None
         if code == 'G':
             g = tags_of[int(r['at_et'][:4])]; row |= {'z': OUTCOME[g['outcome']], 'k': TAG_KIND.get(g['tag_type']), 'm': K(g['final_price']) if g['outcome'] != LOST else None, 'o': K(g['opening_price']) if g['opening_price'] != g['final_price'] or g['outcome'] == LOST else None, 'i': g['note'] if g['outcome'] != LOST else None}
             if not g['requested_et']: row['n'] = 1     # nobody's request is on file
@@ -194,7 +218,7 @@ for cs in players.values():
     for c in cs:
         if 'r' in c: c['r'] = [plainly[i] for i in c['r']]
 asof = '2026-12-26'
-head = json.dumps({'version': VERSION, 'baseline': BASELINE, 'proposed': sum(proposed.values()), 'first': FIRST, 'last': LAST, 'asOf': asof, 'rulings': {plainly[i]: NOTES[i] for i in rulings}, 'tags': [one_tag(g) for g in rows('select * from tag_history where applied=1 order by season desc, player_name')]}, ensure_ascii=False, separators=(',', ':'))
+head = json.dumps({'version': VERSION, 'baseline': BASELINE, 'proposed': sum(proposed.values()), 'first': FIRST, 'last': LAST, 'asOf': asof, 'said': list(SAID_AT), 'rulings': {plainly[i]: NOTES[i] for i in rulings}, 'tags': [one_tag(g) for g in rows('select * from tag_history where applied=1 order by season desc, player_name')]}, ensure_ascii=False, separators=(',', ':'))
 WHO = {l['player_id'].lstrip('0'): (l['player_name'], l['position'] or '') for l in rows('select player_id, player_name, position from contract_lifecycle')}
 GIVEN = json.loads((OUT / 'names_2026.json').read_text())['names']   # the package has this year's rookies by number alone; these are MFL's own names
 WHO = {i: tuple(GIVEN.pop(i)) if n == f'MFL player {i}' and i in GIVEN and i in players else (n, q) for i, (n, q) in WHO.items()}
@@ -339,6 +363,13 @@ WHOSE = {'owner post': 'The team’s post', 'owner filing': 'The team’s filing
 corrections = [{'id': r['correction_id'], 'approval': r['approval'].split(' DR-')[0].replace('Approved by ruling', 'Approved by your ruling'), 'class': r['class'], 'effect': r['effect'], 'why': r['class_why'], 'terms': r['terms_affected'], 'change': r['change'], 'player': r['player_name'], 'pos': r['position'], 'playerId': r['player_id'].lstrip('0'), 'contractId': r['contract_id_now'], 'teams': [team(r['franchise_id'])],
                 'seasons': json.loads(r['seasons']), 'was': r['previous_words'], 'now': r['corrected_words'], 'confidence': r['label'], 'proof': r['proof'], 'notProved': r['not_proved'], 'decide': bool(r['needs_ruling']), 'openItem': r['open_item'],
                 'evidence': [[WHOSE[e['kind']], e.get('date'), e['states'] + (f" (“{e['quote']}”)" if e.get('quote') else ''), place(e['record'])] for e in json.loads(r['evidence'])], 'history': json.loads(r['revisions'])} for r in fixes]
+KIND = {k: v for k, v in WHOSE.items()} | {'form': 'Contract form', 'forum post': 'Forum post', 'trade message': 'The trade offer’s message', 'MFL trade': 'MFL’s trade log', 'MFL text': 'MFL’s contract text', 'trade email': 'MFL’s trade notice', 'site log': 'This site’s contract log'}
+CONTRACT = {r['contract_id']: r for r in rows('select * from contract_lifecycle')}
+told = lambda e: [] if not e else json.loads(e) if e.startswith('[') else (lambda d: [{'kind': 'Record', 'record': d['source'], 'quote': d.get('post')}])(json.loads(e)) if e.startswith('{') else [{'kind': 'Record', 'record': e}]
+for r in changes:
+    l = CONTRACT.get(r['contract_id']); who = r['player_name'] or 'All players'
+    corrections.append({'id': r['change_id'], 'approval': 'Proposed', 'class': 'material' if l else 'presentation', 'effect': 'adds' if not r['before'] or 'blank' in r['before'].lower() else 'changes', 'why': r['change'], 'terms': 'agreed terms' if l else 'wording', 'change': r['what_changed'], 'player': who, 'pos': l['position'] if l else None, 'playerId': l['player_id'].lstrip('0') if l else None, 'contractId': r['contract_id'], 'teams': [],
+                        'seasons': [r['season']] if r['season'] else [], 'was': r['before'], 'now': r['after'], 'confidence': r['label'], 'proof': r['proof'], 'notProved': r['disagrees'], 'decide': False, 'openItem': None, 'evidence': [[KIND.get(e['kind'], e['kind'][:1].upper() + e['kind'][1:]), None, (f"“{e['quote']}”" if e.get('quote') else ''), place(e['record'])] for e in told(r['evidence'])], 'history': []})
 cited = sorted({i for x in items for i in x['rulings']})
 if set(cited) - set(register): refuse('a ruling that is not in the register: ' + ', '.join(set(cited) - set(register)))
 open_items = [x for x in items if x['status'] == 'Open']
