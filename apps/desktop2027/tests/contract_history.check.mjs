@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readContractHistory } from '../scripts/lib/contract_history_snapshot.mjs';
 import { CONTRACT_HISTORY_TEXT } from '../src/data/contract_history_book.js';
-import { careerFrom, contractsOf, coverage, everyoneInHistory, grouped, historyInfo, HISTORY_VERSION, inHistory, seasonOf, tradesIn } from '../src/data/contract_history.js';
+import { careerFrom, contractsOf, coverage, everyoneInHistory, grouped, historyInfo, HISTORY_VERSION, inHistory, seasonOf, tagHistory, tradesIn } from '../src/data/contract_history.js';
 import { CONTRACT_HISTORY_PIN } from '../scripts/lib/contract_history_pin.mjs';
 import { madeUpHistory } from './fixtures/contract_history_made_up.mjs';
 const TEXT = madeUpHistory(), of = (id) => contractsOf(id, TEXT), at = (day) => Date.parse(`${day}T12:00:00Z`) / 1000, now = { currentSalary: 5000 };
@@ -24,7 +24,7 @@ test('a contract: its permanent ID, how it began, what was first agreed, every c
 test('how sure each value is stays with it, beside what the other record says', () => {
   const s = of('501')[0].seasons; assert.deepEqual(s[1].parts.map((p) => [p.franchiseId, p.final, p.sure.final]), [['0002', 2021, 'confirmed'], ['0003', 2022, 'reconstructed']]);
   assert.equal(s[2].parts[0].sure.salary, 'disputed'); assert.deepEqual(s[2].mfl, { salary: 10000, final: 2023 }); assert.deepEqual(s[3].other, [{ field: 'final', value: 2022 }]);
-  assert.deepEqual(coverage(of('501')), { seasons: 8, confirmed: 5, reconstructed: 1, disputed: 2, unknown: 0 });
+  assert.deepEqual(coverage(of('501')), { seasons: 8, confirmed: 5, ruled: 0, reconstructed: 1, disputed: 2, unknown: 0 });
 });
 test('what isn’t on record is null, never zero, and a value that was one of two says both', () => {
   const [load, won] = of('502'); assert.deepEqual([load.final, load.price, load.original, load.seasons[0].parts[0].salary, load.seasons[0].parts[0].final, load.seasons[0].parts[0].sure], [null, null, [], null, null, { salary: 'unknown', final: 'unknown' }]);
@@ -57,15 +57,29 @@ test('a later history that covers 2026 replaces MFL’s row for it: the season i
 });
 test('a spring auction says who had tagged him and how that is known, and a draft pick keeps the day he was drafted', () => {
   const [kept, lost, pick, brief] = contractsOf('504', TEXT); assert.deepEqual([kept.tagged, lost.tagged, pick.tagged], [null, { franchiseId: '0001', proof: null }, null], 'a tag his own team kept is a step on the contract he had, not a beginning');
-  const [tag, asked] = kept.events; assert.deepEqual([tag.kind, tag.now, tag.opening, tag.amount, tag.tag], ['tag', 2021, 38000, 41000, { is: 'kept', pool: '2022-03-01', next: { date: '2022-05-01', how: 'springAuction', franchiseId: '0008', price: 61000 }, type: 'transition', asked: true }]); assert.deepEqual([asked.kind, asked.date, asked.tag.is, asked.tag.asked], ['tagAsked', null, 'withdrawn', false]); assert.equal(lost.franchiseId, '0008');
+  const [tag, asked] = kept.events; assert.deepEqual([tag.kind, tag.now, tag.opening, tag.amount, tag.tag], ['tag', 2021, 38000, 41000, { is: 'kept', type: 'transition', asked: true }]); assert.deepEqual([asked.kind, asked.date, asked.tag.is, asked.tag.asked], ['tagAsked', null, 'withdrawn', false]); assert.equal(lost.franchiseId, '0008');
   assert.equal(pick.start, '2023-06-28'); assert.deepEqual(pick.original, [2000, null, null]); assert.deepEqual([brief.seasons, brief.end.date], [[], '2024-12-20']);
+});
+test('a tag another team won ends the contract, and the next one begins with it: neither tells the other’s story', () => {
+  const [old, next] = of('503'); assert.deepEqual([old.end.kind, old.end.date, next.tagged, next.start, next.franchiseId, next.price], ['wonAway', '2013-06-10', { franchiseId: '0001', proof: null }, '2013-06-10', '0007', 40000]); const [tag] = old.events; assert.deepEqual([old.events.length, tag.tag, tag.opening, tag.amount], [1, { is: 'lost', type: null, asked: true }, 35000, null], 'who won him, and for how much, is the next contract’s');
+});
+test('years added with a trade: the trade’s time, the paperwork’s time, and no time claimed for the change itself', () => {
+  const [ext, trade] = of('503')[1].events; assert.deepEqual([ext.kind, ext.date, ext.time, ext.withTrade], ['extension', '2013-06-20', null, { why: 'offer', filed: '2013-06-20', filedAt: '19:12' }]); assert.deepEqual([trade.kind, trade.time, trade.withTrade], ['trade', '08:06', null]);
+});
+test('a ruling sets the contract’s figure and isn’t MFL’s record: it is counted apart, with MFL’s own beside it', () => {
+  const k = of('503')[1], s = k.seasons[1]; assert.deepEqual([s.parts[0].salary, s.parts[0].sure.salary, s.mfl.salary], [60000, 'ruled', 45000]); assert.deepEqual(coverage([k]), { seasons: 2, confirmed: 1, ruled: 1, reconstructed: 0, disputed: 0, unknown: 0 });
+});
+test('the league’s tags: each its own event, kept apart by how it came out, with where he went next told only here', () => {
+  const t = tagHistory(TEXT); assert.deepEqual(t.map((x) => [x.season, x.playerId, x.result, x.carried, x.kept]), [[2022, '506', 'unknown', false, false], [2022, '504', 'withdrawn', false, false], [2021, '504', 'expired', true, true], [2020, '504', 'again', true, true], [2013, '503', 'lost', true, false], [2012, '502', 'dropped', true, false]]);
+  assert.deepEqual([t[2].inARow, t[2].sameContract, t[2].next, t[3].inARow], [2, true, { date: '2022-05-01', how: 'springAuction', franchiseId: '0008', price: 61000 }, 1]); assert.deepEqual([t[4].wonBy, t[4].price, t[4].next], ['0007', 40000, null]); assert.deepEqual([t[0].price, t[0].opening, t[0].type, t[0].proof], [null, null, 'defense', 'unknown']); assert.equal(tagHistory(), null, 'the public copy has none');
+  assert.throws(() => tagHistory(TEXT.replace('"r":"w"', '"r":"zz"'))); assert.throws(() => tagHistory(TEXT.replace('"p":"503"', '"p":"999"')));
 });
 test('everyone it covers can be found, by the permanent ID, with the name the way it is said', () => {
   assert.deepEqual(everyoneInHistory(TEXT), [501, 502, 503, 504, 505, 506].map((id) => ({ id: String(id), name: `${id} Sample`, pos: 'RB' }))); assert.deepEqual(inHistory('0502', TEXT), { id: '502', name: '502 Sample', pos: 'RB' }); assert.equal(inHistory('9', TEXT), null); assert.deepEqual([everyoneInHistory(), inHistory('501')], [[], null]);
   assert.deepEqual(everyoneInHistory(TEXT.replace(HISTORY_VERSION, '3.3')), [], 'a file that can’t be trusted names nobody'); assert.equal(career({}, TEXT + '\n501|Again, He|RB|[]').state, 'failed'); assert.equal(career({}, TEXT + '\n7|[]').state, 'failed');
 });
 test('short stays in a row are put together; anything with a story of its own isn’t', () => {
-  assert.deepEqual(grouped(of('501')).map((g) => (g.short ? g.short.length : g.contract.start)), ['2019-06-02', '2023-09-20', 2, '2025-07-25']); assert.equal(grouped(of('503')).length, 1);
+  assert.deepEqual(grouped(of('501')).map((g) => (g.short ? g.short.length : g.contract.start)), ['2019-06-02', '2023-09-20', 2, '2025-07-25']); assert.equal(grouped(of('503')).length, 2);
 });
 test('the season being played: what began and ended in it is there without terms, and the contract he has now is told by the live record alone', () => {
   const r = careerFrom({ playerId: '505', now, season: 2026 }, TEXT); assert.deepEqual([r.current, r.contracts.map((c) => c.start)], ['new', ['2024-07-15', '2026-10-15', '2026-11-26']]);
@@ -88,7 +102,7 @@ test('a trade is found whichever team’s side the league told it from', () => {
 test('January and February finish the season before', () => { assert.deepEqual(['2026-12-26', '2027-02-10', '2027-03-01'].map(seasonOf), [2026, 2026, 2027]); });
 // The private file itself, on a computer that has it. A message here names a contract ID, never a person.
 if (process.env.UPS_CONTRACT_HISTORY) test('the real history, every player: each contract once, no week in two contracts, unknown never zero, and no terms from the season being played', () => {
-  const { book } = readContractHistory(process.env.UPS_CONTRACT_HISTORY), ids = new Set(), info = historyInfo(book); assert.deepEqual([info.first, info.last, info.version], [2011, 2025, HISTORY_VERSION]); let players = 0, seasons = 0;
+  const { book } = readContractHistory(process.env.UPS_CONTRACT_HISTORY), ids = new Set(), info = historyInfo(book); assert.deepEqual([info.first, info.last, info.version], [2011, 2025, HISTORY_VERSION]); let players = 0, seasons = 0, nobody = 0;
   for (const line of book.split('\n').slice(1)) {
     const id = line.slice(0, line.indexOf('|')), all = contractsOf(id, book), weeks = new Map(); players++; assert.ok(all.length, id); assert.ok(all.filter((c) => c.running).length <= 1, id); assert.deepEqual(all.map((c) => c.start), all.map((c) => c.start).sort(), `${id} in order`);
     for (const c of all) {
@@ -97,10 +111,12 @@ if (process.env.UPS_CONTRACT_HISTORY) test('the real history, every player: each
         assert.match(p.franchiseId, /^00(0[1-9]|1[0-2])$/, c.id); assert.notEqual(p.salary, 0, c.id); if (p.sure.salary === 'unknown') assert.equal(p.salary, null, c.id); else assert.ok(p.salary > 0, `${c.id} ${s.season}`); if (p.sure.final === 'unknown') assert.equal(p.final, null, c.id); else assert.ok(p.final >= s.season, `${c.id} ${s.season}`);
         for (let w = p.from; w <= p.to; w++) { const at = `${s.season}.${w}`; assert.ok(!weeks.has(at), `${c.id} and ${weeks.get(at)} both have ${at}`); weeks.set(at, c.id); } } }
     }
-    for (const c of all) c.events.forEach((e, i) => { if (e.kind === 'agreement' && c.events.slice(0, i).some((x) => x.kind === 'tagLost')) assert.equal(e.salaries[0].season, Number(e.date.slice(0, 4)), `${c.id}: a tag winner's own terms start the year he won him`); });
-    for (const c of all) for (const e of c.events) { assert.ok(!e.salaries.some((x) => x.salary === 0), c.id); if (['agreement', 'extension', 'restructure', 'mym', 'pickupMulti'].includes(e.kind)) assert.ok(e.salaries.length && e.now && e.franchiseId, `${c.id}: ${e.kind} says who, how far and what each season pays`); if (e.kind === 'tag') assert.ok(e.tag?.is && e.franchiseId, `${c.id}: how the tag came out`); }
+    for (const c of all) { const i = all.indexOf(c); if (c.end?.kind === 'wonAway') { const n = all[i + 1]; assert.deepEqual([n?.tagged?.franchiseId, n?.start], [c.events.findLast((e) => e.kind === 'tag').franchiseId, c.end.date], `${c.id}: lost on a tag, and the next contract begins that day`); } for (const e of c.events) { assert.ok(!('next' in (e.tag ?? {})), c.id); if (e.withTrade) { assert.equal(e.time, null, `${c.id}: a change made with a trade has no time of its own`); assert.ok(c.events.some((t) => t.kind === 'trade' && t.date === e.date), `${c.id}: its trade is there`); } } }
+    for (const c of all) for (const e of c.events) { assert.ok(!e.salaries.some((x) => x.salary === 0), c.id); if (['agreement', 'extension', 'restructure', 'mym', 'pickupMulti'].includes(e.kind)) assert.ok(e.salaries.length && e.now, `${c.id}: ${e.kind} says how far and what each season pays`); if (!e.franchiseId && !['restored', 'paused'].includes(e.kind)) { nobody++; assert.ok(!e.date && e.from && c.events.some((t) => ['trade', 'dispersal', 'split', 'moved'].includes(t.kind) || t.fromId), `${c.id}: only an undated ${e.kind}, with a change of teams, can leave out whose it was`); } if (e.kind === 'tag') assert.ok(e.tag?.is && e.franchiseId, `${c.id}: how the tag came out`); if (e.tag?.is === 'lost') assert.deepEqual([e.amount, e.note], [null, null], `${c.id}: the winner’s price belongs to the next contract`); }
     for (const c of all) if (c.tagged) assert.notEqual(c.tagged.franchiseId, c.franchiseId, `${c.id}: a tag his own team kept is never a contract of its own`);
     for (const c of all) if (c.continues) assert.ok(ids.has(c.continues), `${c.id} continues one that isn’t here`);
   }
-  assert.deepEqual([players, ids.size, seasons], [2900, 10961, 11653]);
+  assert.deepEqual([players, ids.size, seasons, nobody], [2900, 10969, 11653, 8]);
+  const tags = tagHistory(book), done = tags.filter((t) => t.carried), n = (r) => tags.filter((t) => t.result === r).length; assert.deepEqual([tags.length, new Set(tags.map((t) => t.playerId)).size, done.length, new Set(done.map((t) => t.playerId)).size], [144, 116, 132, 107]);
+  assert.deepEqual(['expired', 'running', 'again', 'cut', 'extended', 'lost', 'dropped', 'withdrawn', 'rejected', 'unknown'].map(n), [65, 5, 9, 21, 4, 13, 15, 7, 3, 2]); assert.equal(done.filter((t) => t.inARow > 1).length, 12); assert.ok(tags.every((t) => t.inARow <= 2)); assert.ok(!done.some((t) => t.season > 2021 && t.inARow > 1), 'none in back-to-back seasons after 2021');
 });

@@ -1,6 +1,9 @@
 // A made-up contract history in the shape the private build's has (scripts/contract_history_private.py). No player, team or deal here is real.
 import { HISTORY_VERSION } from '../../src/data/contract_history.js';
-const head = { version: HISTORY_VERSION, first: 2011, last: 2025, asOf: '2026-12-26', rulings: { 'n1': 'The commissioner let this contract stand as filed.' } };
+const head = { version: HISTORY_VERSION, first: 2011, last: 2025, asOf: '2026-12-26', rulings: { 'n1': 'The commissioner let this contract stand as filed.' },
+  // kept and then tagged again; that second one, kept until it ran out; won by another team; let go before the auction; taken back; never on record
+  tags: [{ y: 2022, p: '506', t: 1, r: 'u', k: 'd', l: 1, s: 'u' }, { y: 2022, p: '504', t: 1, r: 'q', b: 20220301, x: [20220501, 'x', 8, 61] }, { y: 2021, p: '504', t: 1, r: 'e', k: 't', o: 38, m: 41, q: 20210501, b: 20220301, a: 2, c: 1, x: [20220501, 'x', 8, 61] }, { y: 2020, p: '504', t: 1, r: 'a', k: 'f', m: 30, q: 20200501 },
+    { y: 2013, p: '503', t: 1, r: 'w', k: 'f', o: 35, m: 40, q: 20130601, d: 20130610, w: 7 }, { y: 2012, p: '502', t: 8, r: 'd', k: 'o', m: 12, q: 20120501, d: 20120701, i: 'A made-up note' }] };
 const book = {
   // five contracts: a draft pick extended, restructured and traded; a waiver claim; two short stays; and one still running through 2027
   501: [
@@ -17,15 +20,16 @@ const book = {
   // tagged and kept, on a request alone, then asked for again and taken back; tagged and lost, its end not logged; drafted before the day his file starts; picked up and cut between two weeks; then years added before a season and during one
   504: [
     { k: '202008010900-AUC', h: 'a', t: 1, y: [2020, 2020], p: 30, o: [30], s: [[2020, [[1, 16, 1, 30, 2020, 'CC']]], [2021, [[1, 17, 1, 41, 2021, 'CC']]]], x: ['e', 20220301, 0],
-      e: [{ e: 'G', d: 20210501, t: 1, y: 2021, m: 41, o: 38, k: 't', q: 's', s: [[2021, 41]], z: ['k', 20220301, [20220501, 'x', 8, 61]] }, { e: 'Q', d: 2022, t: 1, y: 2022, z: ['q'], n: 1 }] },
+      e: [{ e: 'G', d: 20210501, t: 1, y: 2021, m: 41, o: 38, k: 't', q: 's', s: [[2021, 41]], z: 'k' }, { e: 'Q', d: 2022, t: 1, y: 2022, z: 'q', n: 1 }] },
     { k: '202205010900-ERA', h: 'x', t: 8, y: [2022, 2022], p: 61, o: [61], g: [1], s: [[2022, [[1, 17, 8, 61, 2022, 'CC']]]], x: ['u', 20230505, 0] },
     { k: '202311180900-OTH', h: 'd', t: 6, y: [2023, 2025], o: [2, null, null], z: 20230628, s: [[2023, [[1, 17, 6, 2, 2025, 'CC']]]], x: ['c', 20240719, 2] },
     { k: '202412180900-BID', h: 'b', t: 3, y: [2024, 2024], p: 1, o: [1], s: [], e: [{ e: 'T', d: 20241219, t: 5, u: 3 }], x: ['c', 20241220, 1] },
     // years added before the season with a different pay each year, and an MYM with only this season's change on record
     { k: '202508060730-BID', h: 'b', t: 9, y: [2025, 2025], p: 7, o: [7], s: [[2025, [[1, 5, 9, 4, 2027, 'CC']]]], e: [{ e: 'P', d: 20250811, t: 9, y: 2027, s: [[2025, 4], [2026, 4], [2027, 13]] }], x: ['c', 20251010, 2] },
     { k: '202510200900-BID', h: 'b', t: 7, y: [2025, 2025], p: 4, o: [4], s: [[2025, [[8, 17, 7, 6, 2027, 'CC']]]], e: [{ e: 'Y', d: 20251022, t: 7, y: 2027, l: 'f', s: [[2025, 6], [2026, 6], [2027, 6]] }, { e: 'C', d: 20251022, m: 6, i: 'His 2025 salary went from $4,000 to $6,000' }], x: ['c', 20260110, 2] }],
-  // tagged by one team and won by another
-  503: [{ k: '201108230417-AUC', h: 'a', t: 1, y: [2011, 2012], p: 1, o: [1, 1], s: [[2011, [[1, 16, 1, 1, 2012, 'CC']]], [2012, [[1, 16, 1, 1, 2012, 'RC']]], [2013, [[1, 16, 7, 40, 2013, 'CC']]]], e: [{ e: 'G', d: 20130601, t: 1, m: 40, o: 35, z: ['w'] }, { e: 'W', d: 20130610, t: 1, u: 7, y: 2013, m: 40, s: [[2013, 40]] }, { e: 'T', d: 20130620, t: 7, u: 1 }], x: ['e', 20140301, 0] }],
+  // tagged by one team and won by another: his contract ends there, and the next one begins. Then years added as part of a trade, the paperwork later that day, and a salary the commissioner set
+  503: [{ k: '201108230417-AUC', h: 'a', t: 1, y: [2011, 2012], p: 1, o: [1, 1], s: [[2011, [[1, 16, 1, 1, 2012, 'CC']]], [2012, [[1, 16, 1, 1, 2012, 'RC']]]], e: [{ e: 'G', d: 20130601, t: 1, y: 2013, o: 35, z: 'w' }], x: ['g', 20130610, 1] },
+    { k: '201306101200-ERA', h: 'x', t: 7, y: [2013, 2013], p: 40, o: [40], g: [1], s: [[2013, [[1, 16, 1, 40, 2014, 'CC']]], [2014, [[1, 16, 1, 60, 2014, 'SC']], [45, null]]], e: [{ e: 'E', d: 20130620, t: 7, y: 2014, s: [[2013, 40], [2014, 60]], w: ['o', 20130620, '19:12'] }, { e: 'T', d: 20130620, h: '08:06', t: 1, u: 7 }], x: ['e', 20150301, 0] }],
   // the season being played: a contract cut during it, one that began and ended in it after a trade, a week's stay, and the one he has now
   505: [
     { k: '202407151200-AUC', h: 'a', t: 9, y: [2024, 2026], p: 6, o: [6, 6, 6], s: [[2024, [[1, 17, 9, 6, 2026, 'CC']]], [2025, [[1, 17, 9, 6, 2026, 'CC']]]], x: ['c', 20261011, 1], l: [6, 2026] },
@@ -36,7 +40,7 @@ const book = {
   506: [{ k: '202308011200-AUC', h: 'a', t: 1, y: [2023, 2025], p: 9, o: [9, 9, 9], s: [[2023, [[1, 17, 1, 9, 2025, 'CC']]], [2024, [[1, 17, 2, 9, 2025, 'CC']]], [2025, [[1, 17, 4, 9, 2026, 'CC']]]], e: [{ e: 'T', d: 20240501, t: 2, u: 1 }, { e: 'T', d: 20250501, t: 4, u: 2 }, { e: 'T', d: 20260601, t: 8, u: 4 }], n: [8, 2026] }],
 };
 /** ids: {made-up id: the id to write instead}, for a test whose players have their own. */
-export const madeUpHistory = (ids = {}) => [JSON.stringify(head), ...Object.entries(book).map(([id, c]) => `${ids[id] ?? id}|Sample, ${id}|RB|${JSON.stringify(c)}`)].join('\n');
+export const madeUpHistory = (ids = {}) => [JSON.stringify({ ...head, tags: head.tags.map((t) => ({ ...t, p: ids[t.p] ?? t.p })) }), ...Object.entries(book).map(([id, c]) => `${ids[id] ?? id}|Sample, ${id}|RB|${JSON.stringify(c)}`)].join('\n');
 export const madeUpModule = (ids) => `export const CONTRACT_HISTORY_TEXT = ${JSON.stringify(madeUpHistory(ids))};\n`;
 /** A made-up review in the shape of the private one. */
 export const MADE_UP_REVIEW = { version: HISTORY_VERSION, baseline: '3.2', asOf: '2026-12-26', rulings: { 'DR-MADEUP-01': { date: '2026-12-27', about: 'A made-up player', text: 'The filed length stands. MFL’s one year stays beside it as evidence.' } },
