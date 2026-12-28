@@ -1,2 +1,3 @@
-// The two private files made from the approved contract history (scripts/contract_history_private.py). A new history version is a new pin, reviewed on its own.
-export const CONTRACT_HISTORY_PIN=Object.freeze({version:'3.2-rc9.1',book:'e9de5807a00b5a7974e5309ebb13994ef4dfd8b1bd0ad38adbd76ecf8a290cb9',review:'a40e3d7fba7be1653bc22953732e61f00ca33cddd2c0354727015adfa2950337'});
+// The two private files made from the contract history (scripts/contract_history_private.py). A new history version is a new pin, reviewed on its own.
+// 3.3-rc2 is PROPOSED: the approved 3.2-rc9.1 with its correction register read in. Going back to 3.2-rc9.1 is this file and scripts/contract_history_private.py as they were at 6ab7a43a3.
+export const CONTRACT_HISTORY_PIN=Object.freeze({version:'3.3-rc2',book:'9f79cf376c1cda69b208791fb0c63b41a09a2ec83e37ee59a2f0e1c86d6ba863',review:'e171432121de4d4ad073d5026d50452baaf9646245140b0b83035299b32fffa1'});

@@ -24,9 +24,15 @@ const EMPTY='const CONTRACT_REVIEW = null;\n';
 export function withReview(server,{review}){if(server.split(EMPTY).length!==2)refuse('the server file has no place for the review');return server.replace(EMPTY,()=>'const CONTRACT_REVIEW = '+quoted(review)+';\n');}
 /** A few long pieces of the review, to prove no file a page can load holds any of it. */
 export const reviewMarks=({review})=>{const r=JSON.parse(review);return [...r.items.map(i=>'"'+i.id+'"'),...r.errors.map(e=>'"'+e.id+'"'),...Object.keys(r.rulings).map(k=>'"'+k+'"'),...Object.values(r.rulings).map(x=>x.text.slice(0,60))].filter(t=>t.length>7);};
-/** Why this history and this contract log don't fit the season being played, or null. facts: the text of src/data/contract_facts.js, which names the log the player page reads. log: that log's own text, or null. */
-export function historyUnfit(book,season,facts,log){
- if(JSON.parse(book.split('\n',1)[0]).last!==season-1)return 'for the '+season+' season the contract history has to be reviewed through '+(season-1)+', no less and no more';
- if(log===null||!log.includes('CONTRACT_LOG=Object.freeze({season:'+season+','))return 'there is no contract log of the '+season+' season';
- return facts.includes("'./contract_log_"+season+".js'")?null:'the player page still reads another season’s contract log than '+season+'’s';
+/**
+ * Does this history fit the season being played? facts: the text of src/data/contract_facts.js, which names the log the player page reads. log: that log's own text, or null.
+ * -> {refuse, notes}. refuse: it would show something wrong, so nothing is built. notes: something isn't there yet. The page says so itself (the season reads "Not yet
+ * reviewed", from MFL's own record), so an unfinished review never holds up the rest of the site. See CONTRACT_HISTORY_CLOSEOUT.md
+ */
+export function historyFit(book,season,facts,log){
+ const {last}=JSON.parse(book.split('\n',1)[0]),notes=[];
+ if(!Number.isInteger(last)||last>=season)return {refuse:'the contract history claims the '+season+' season, which is still being played',notes};
+ if(last<season-1)notes.push((last+1===season-1?'The '+(season-1)+' season hasn’t':'The '+(last+1)+' to '+(season-1)+' seasons haven’t')+' been reviewed into the contract history yet. The player page marks what is missing.');
+ if(log===null||!log.includes('CONTRACT_LOG=Object.freeze({season:'+season+',')||!facts.includes("'./contract_log_"+season+".js'"))notes.push('The player page doesn’t have the '+season+' contract log yet, so it can’t list what was changed this season.');
+ return {refuse:null,notes};
 }
