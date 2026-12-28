@@ -1,6 +1,6 @@
 // One player's UPS career: what the history says is read exactly, how sure each value is stays with it, what isn't on record stays missing, and no contract or
 // season can appear twice when the history meets MFL's current record, this season or after a rollover. Every deal here is made up.
-import { draftedBy } from '../src/components/player/sections.js';
+import { draftedBy } from '../src/components/player/contract_past.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readContractHistory } from '../scripts/lib/contract_history_snapshot.mjs';

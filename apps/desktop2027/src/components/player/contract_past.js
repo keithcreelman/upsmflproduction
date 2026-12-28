@@ -2,7 +2,7 @@
 // it ran and how it ended. A card opens to its timeline and its salary for every season. What isn't confirmed says so beside that very figure, and what isn't on record
 // is said to be missing, never guessed. History only: today's figures come from MFL, and no other part of the site reads this (data/contract_history.js).
 import { h } from '../../lib/dom.js';
-import { careerFrom, coverage, grouped, historyInfo, MOVES, seasonOf, tradesIn } from '../../data/contract_history.js';
+import { careerFrom, contractsOf, coverage, grouped, historyInfo, MOVES, seasonOf, tradesIn } from '../../data/contract_history.js';
 import { changesThisSeason } from '../../data/contract_facts.js';
 import { pastTeamName } from '../../data/past_team_names.js';
 import { contractType, dateLabel, moneyExact, snapshotDateLabel } from '../../format/index.js';
@@ -38,6 +38,11 @@ const MEANING = [['confirmed', 'Confirmed against MFL', 'confirmed against MFL',
   ['reconstructed', 'Reconstructed', 'reconstructed', 'MFL’s record doesn’t settle it by itself. It is worked out from forum posts, contract forms, the league’s logs and the seasons around it.'], ['disputed', 'Disputed', 'disputed', 'Two records disagree, and it isn’t settled which is right. Both are shown.'], ['waiting', 'Not yet reviewed', 'not yet reviewed', 'The season isn’t checked yet. What is shown is MFL’s record as it stands.'], ['unknown', 'Unknown', 'unknown', 'Nothing on record says. It is left out, never guessed.']];
 const worst = (all) => ['unknown', 'disputed', 'reconstructed', 'ruled'].find((k) => all.includes(k)) ?? null, once = (all) => all.filter((v, i) => v !== null && v !== all[i - 1]);
 
+/** The team that drafted him, by its name that season. Where the draft's own record has none, the contract history does: his contract that began with that draft. null when neither does. */
+export function draftedBy(pick, text, book) {
+  if (pick.teamName) return pick.teamName; let deal = null; try { deal = contractsOf(pick.playerId, text).find((c) => c.how === 'draft' && c.first === pick.year); } catch { return null; }
+  return deal?.franchiseId ? pastTeamName({ season: pick.year, franchiseId: deal.franchiseId, name: null }, book) : null;
+}
 /** The section. kit: the page's own Section, table and cells, so it looks like every other one. */
 export function ContractHistory(x, { Section, table, cells, teamName, playerName, level, upsPick }) {
   const { p, index } = x, c = p.contract, season = index.season; let info = null; try { info = historyInfo(); } catch { /* careerFrom says so below */ }

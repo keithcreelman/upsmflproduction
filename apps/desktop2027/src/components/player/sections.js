@@ -16,8 +16,6 @@ import { ask, dataOf } from './facts.js';
 import { careerOf, playoffsNow, seasonLine, pointsByTeam } from '../../data/profile_saved.js';
 import { wholeContract, guaranteeYears, changesThisSeason } from '../../data/contract_facts.js';
 import { wholeTrade } from '../../data/whole_trade.js';
-import { contractsOf } from '../../data/contract_history.js';
-import { pastTeamName } from '../../data/past_team_names.js';
 import { askStatistics } from '../../data/statistics_ask.js';
 import { scoringYears, scoringText, SCORING_CHANGES } from '../../data/scoring_seasons.js';
 import { reviewReason } from '../../data/contract_review.js';
@@ -31,7 +29,7 @@ import { ReviewTag } from './browse.js';
 import { canStart, actionNote, connected } from '../kit/act.js';
 import { Choices } from '../front_office/choices.js';
 import { ActionTag, actionKey } from '../front_office/action_tag.js';
-import { ContractHistory } from './contract_past.js';
+import { ContractHistory, draftedBy } from './contract_past.js';
 import { PointsButton } from './points_earned.js';
 import { PLAYER_NEWS_ON } from '../../data/news_switch.js';
 import { cutState, oldPrices } from '../front_office/price_state.js';
@@ -336,11 +334,6 @@ export function moveWords(m) {
 }
 /** His pick in the UPS Rookie Draft, under the name his team had that season. */
 export const upsPick = (x) => (x.snapshot.draft?.history ?? []).filter((d) => String(d.playerId) === x.p.id).sort((a, b) => b.year - a.year)[0] ?? null;
-/** The team that drafted him, by its name that season. Where the draft's own record has none, the contract history does: his contract that began with that draft. null when neither does. */
-export function draftedBy(pick, text, book) {
-  if (pick.teamName) return pick.teamName; let deal = null; try { deal = contractsOf(pick.playerId, text).find((c) => c.how === 'draft' && c.first === pick.year); } catch { return null; }
-  return deal?.franchiseId ? pastTeamName({ season: pick.year, franchiseId: deal.franchiseId, name: null }, book) : null;
-}
 /** The whole trade, with everything each team got. */
 function openTrade(x, trade, opener) {
   const item = (i) => h('li', null, i.playerId && i.playerId !== x.p.id && x.index.byId.get(i.playerId) ? h('button', { type: 'button', class: 'pp-link', on: { click: () => { d.close('go'); x.open(i.playerId); } } }, i.text) : i.playerId === x.p.id ? h('b', null, i.text) : i.text, i.pos ? h('small', null, ` ${i.pos}`) : null);
