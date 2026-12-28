@@ -12,7 +12,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE / "build_tag_submissions_json.py"
 LIST = HERE.parents[2] / "site" / "ccc" / "tag_submissions.json"
-CSV = HERE.parent / "inputs" / "historical_tags.csv"
+CSV = HERE.parent / "config" / "historical_tags.csv"
 
 with tempfile.TemporaryDirectory() as tmp:
     out = Path(tmp) / "out.json"

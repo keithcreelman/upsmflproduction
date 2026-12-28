@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build site/ccc/tag_submissions.json, the list of tags carried out in finished seasons.
 
-Source: pipelines/etl/inputs/historical_tags.csv, one row per tag. franchise_id is the
+Source: pipelines/etl/config/historical_tags.csv, one row per tag. franchise_id is the
 team that TAGGED the player, not the team that won or later held him. tag_salary is his
 final tag price. The evidence column is for readers and isn't published.
 
@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
-DEFAULT_IN_PATH = ROOT_DIR / "pipelines" / "etl" / "inputs" / "historical_tags.csv"
+DEFAULT_IN_PATH = ROOT_DIR / "pipelines" / "etl" / "config" / "historical_tags.csv"
 DEFAULT_OUT_PATH = ROOT_DIR / "site" / "ccc" / "tag_submissions.json"
 
 
