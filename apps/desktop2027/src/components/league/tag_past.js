@@ -6,7 +6,7 @@ import { Identity } from '../identity/identity.js';
 import { moneyExact, snapshotDateLabel } from '../../format/index.js';
 import { franchiseById, SIM_FRANCHISES } from '../../data/sim_franchises.js';
 import { pastTeamName } from '../../data/past_team_names.js';
-import { historyInfo, TAG_PRICES, tagHistory } from '../../data/contract_history.js';
+import { historyInfo, TAG_ERAS, TAG_PRICES, tagHistory } from '../../data/contract_history.js';
 import { openPlayerProfile } from '../player/profile.js';
 import { fname } from './season_model.js';
 
@@ -65,6 +65,6 @@ export function TagsPast({ state, set, me, snapshot }) {
     h('div', { class: 'fo-controls tg-pick' }, find, pick('tg-season', 'Season', 'season', [['all', 'All seasons'], ...seasons.map((y) => [y, y])]), pick('tg-team', 'Team', 'team', [['all', 'All teams'], ...SIM_FRANCHISES.map((t) => [t.id, fname(t.id)])]), pick('tg-type', 'Type', 'type', [['all', 'All types'], ...Object.entries(TYPES).filter(([k]) => types.has(k))]),
       pick('tg-price', 'Price', 'price', [['all', 'Any price'], ...Object.entries(PRICES).map(([k, [name]]) => [k, name])]), pick('tg-out', 'Outcome', 'outcome', [['all', 'All outcomes'], ['kept', 'Kept by their team, all'], ['row', 'Back-to-back seasons'], ...OUTCOMES.filter(([k]) => results.has(k))]), clear),
     count, facts, list,
-    h('details', { class: 'tg-how' }, h('summary', null, 'How tagging has worked'), h('ul', { class: 'pp-says' }, [['2012 to 2017', 'Franchise and transition tags. Other teams could bid, on the league’s forum. A franchise tag started at the average of the top five salaries at his position and a transition tag at the top ten, or $1,000 more than he made if that was higher. He could be tagged again the next season.'], ['2018 and 2019', 'The same two tags, with the bidding in MFL’s auction. The same team couldn’t tag him twice on one contract.'], ['2020', 'The same two tags, still with bidding. The first tag cost at least 10% more than his salary and the second at least 20% more. Two tags at most, never twice by the same team.'], ['2021 to 2024', 'Tiers by position took over: one offense tag and one defense or kicker tag a team. The tier set the opening bid and what a winning team paid in picks. Other teams could still bid. Once tagged, he couldn’t be tagged or extended until he had gone through the Free Agent Auction.'], ['2025 on', 'The same tiers and limits, with no bidding: the team that tags him keeps him at the tag price.']].map(([y, text]) => h('li', null, h('b', null, `${y}. `), text)))),
+    h('details', { class: 'tg-how' }, h('summary', null, 'How tagging has worked'), h('ul', { class: 'pp-says' }, TAG_ERAS.map(([y, text]) => h('li', null, h('b', null, `${y}. `), text)))),
     info?.baseline && info.baseline !== info.version ? h('p', { class: 'muted cap' }, `From history version ${info.version}, proposed. The team is the one that tagged him, under its name that season.`) : null);
 }

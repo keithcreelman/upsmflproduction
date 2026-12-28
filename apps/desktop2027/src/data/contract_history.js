@@ -5,7 +5,7 @@
 // other records), disputed (two records disagree and it isn't settled) or unknown. Unknown is null, never zero. Players and contracts are matched by their permanent IDs, never by name. Pure.
 import { CONTRACT_HISTORY_TEXT } from './contract_history_book.js';
 
-export const HISTORY_VERSION = '3.3-rc10';
+export const HISTORY_VERSION = '3.3-rc11';
 const HOW = { a: 'auction', b: 'blindBid', f: 'firstCome', d: 'draft', x: 'springAuction', w: 'claim', c: 'commissioner' };
 const EVENT = { T: 'trade', D: 'dispersal', S: 'split', U: 'unlogged', M: 'commissionerMove', E: 'extension', R: 'restructure', Y: 'mym', P: 'pickupMulti', G: 'tag', V: 'tagMatched', A: 'agreement', C: 'salaryNow', X: 'paused', Z: 'restored' };
 const END = { c: 'cut', e: 'expired', u: 'unlogged', m: 'commissioner', f: 'freeUndated', l: 'expiredEarly', n: 'newOwner', t: 'tagDropped', s: 'replaced', g: 'wonAway' };
@@ -63,6 +63,14 @@ export const inHistory = (playerId, text = CONTRACT_HISTORY_TEXT) => everyoneInH
 // ---------- the league's tags ----------
 /** Tag prices, in bands to choose from: [key, from, up to but not including]. */
 export const TAG_PRICES = Object.freeze([['low', null, 10000], ['mid', 10000, 30000], ['high', 30000, 50000], ['top', 50000, null]]);
+/** How tagging has worked: [the seasons, what the rules were]. */
+export const TAG_ERAS = Object.freeze([
+  ['2012 to 2017', 'Franchise and transition tags. Other teams could bid, on the league’s forum. A franchise tag started at the average of the top five salaries at his position and a transition tag at the top ten, or $1,000 more than he made if that was higher. He could be tagged again the next season.'],
+  ['2018 and 2019', 'The same two tags, with the bidding in MFL’s auction. The same team couldn’t tag him twice on one contract.'],
+  ['2020', 'The same two tags, still with bidding. The first tag cost at least 10% more than his salary and the second at least 20% more. Two tags at most, never twice by the same team.'],
+  ['2021 to 2024', 'Tiers by position took over: one offense tag and one defense or kicker tag a team. The tier set the opening bid and what a winning team paid in picks. Other teams could still bid. Once tagged, he couldn’t be tagged or extended until he had gone through the Free Agent Auction.'],
+  ['2025 on', 'The same tiers and limits, with no bidding: the team that tags him keeps him at the tag price.'],
+]);
 const RESULT = { e: 'expired', s: 'running', a: 'again', c: 'cut', x: 'extended', w: 'lost', d: 'dropped' }, KEPT = new Set(['expired', 'running', 'again', 'cut', 'extended']);
 /**
  * Every tag carried out, newest first. Each is its own event, also when he was tagged two seasons in a row. result: kept and then `expired`, `running`, tagged `again`, `cut` after the auction or
