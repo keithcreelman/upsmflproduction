@@ -22,10 +22,10 @@ import {checkLoggedOut,SNAPSHOT_PATHS} from './verify_private_deploy.mjs';
 
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const PIN=Object.freeze({
- commit:'104d20cd5138ef4c7b08a2222886e84f5af48a48',
- buildId:'t1c-104d20cd-4f388cca',
- digest:'4f388cca0d2d78257a436b31a2e26618ea901ee077a35fcfc9fb004477051ee5',
- manifest:'fbb86436c61bec87ca50c8ab2b19944482ee963fecb3b5e402516957af78759f',
+ commit:'93a052d6252366cfcfb08bf4b599426a1741f8cf',
+ buildId:'t1c-93a052d6-a8eaae87',
+ digest:'a8eaae87a96c2913910a47770a11f6d9758bdfe54b12260b8d9e5027c2387757',
+ manifest:'37a1419e0317bcbfaf1a5f753ee735c4d7100893b6b0d63266e88fb4e5ac3bef',
  snapshotSha256:'8c3431bb6dc1a8b5a089a8abecef5b24cff708f4acc58e89ded89de541fb3a2d',
  articlesSha256:'00bae17a3b9c7e2db2776276288334ae9efbf1cb90c7ad47b7a024825b0accd2',
  historySha256:'152cb3acc7a612701cef19442619dc409678516c90d9837fe9f5056c8f5cafa9',
