@@ -551,7 +551,7 @@
         {
           "title": "$30K tagged player, cut in May before the auction",
           "lines": [
-            "Cutting before FA Auction start nullifies the tag",
+            "Cutting him before the FA Auction starts costs nothing. His tag limits clear when he completes that auction",
             "Penalty = $0",
             "And you may bid on him in that same auction - tags are exempt from the cut-then-rebid lockout"
           ]
@@ -688,7 +688,7 @@
       ],
       "gotchas": [
         "Trade for a player in his final year and you get 4 weeks from the trade to extend him. The right is automatic.",
-        "A tagged player can never be extended by the team that acquires him. The tag beats the extension right.",
+        "A tagged player can't be extended by the team that acquires him until he completes an FA Auction. The tag beats the extension right.",
         "The team trading him away can extend him first and then trade him, if that team actually holds the extension right.",
         "The 14-day window to add years to an in-season waiver pickup does not reset when he is traded.",
         "Cap money shows up as a paired adjustment: minus for the sender, plus for the receiver. It is cap space, not cash.",
@@ -801,7 +801,7 @@
         "The MYM 14-day clock does not reset on a trade. Acquire him on day 20 and there is no MYM.",
         "A restructure never re-averages AAV. AAV changes at an extension and nowhere else.",
         "Nothing in the software blocks an out-of-window or 4th restructure. The window and the limit are enforced by the commissioner.",
-        "A tagged player cannot be extended or given a MYM by anyone, including a team that trades for him."
+        "A tagged player can't be extended or given a MYM or a preseason multi-year deal by anyone, including a team that trades for him, until he completes an FA Auction."
       ],
       "open_questions": [
         "The extension deadline for the preseason-pickup edge case is written two ways in canon: Week 4, and Wed Oct 7 / the Week 5 Thursday kickoff on Oct 8.",
@@ -829,7 +829,7 @@
         "You hold him for the season, then he goes into next summer's FA Auction with everybody else. You're welcome to bid. Once that auction is over the tag's limits are gone, even if nobody bought him.",
         "You can't pre-extend a player and then tag him in the same year, and nobody else can tag a player you've already tagged.",
         "Tag salary is live cap money like any other active-roster salary, which is exactly why a tag can be the wrong move on a player who's genuinely worth it.",
-        "The deadline is midnight ET on the Thursday before Memorial Day weekend, the same night the rookie extension deadline lands. Until it passes a tag is provisional and you can quietly take it back.",
+        "The deadline is midnight ET on the Thursday before Memorial Day weekend, the same night the rookie extension deadline lands. Until it passes a tag is provisional and you can take it back.",
         "You can also lock one in early instead of sitting on it. A locked tag is final, and it becomes tradeable like any other contract. Anything you haven't locked auto-locks at the deadline."
       ],
       "numbers": [
@@ -877,7 +877,7 @@
         "T3.6"
       ],
       "gotchas": [
-        "The tag is the end of that contract. There is no tag-then-extend, and no second tag until he has been through an FA Auction.",
+        "The tagged year is the last year of that contract. There is no tag-then-extend, and no second tag until he has been through an FA Auction.",
         "Trading for a tagged player unlocks nothing. The acquiring team cannot extend or MYM him either.",
         "Dropping a tagged player resets nothing by itself, and neither does claiming him off waivers. Completing the FA Auction does, whether he sells or not.",
         "If you cut a tagged player you are allowed to bid on him in the auction, and the cut costs $0 if it happens before the auction starts.",
@@ -968,7 +968,7 @@
           [
             "Tag",
             "1 year, terminal",
-            "Franchise tag. Cannot be extended or MYM'd"
+            "Offense or defense/ST tag. Can't be tagged again, extended, MYM'd or given a preseason multi-year deal until he completes an FA Auction"
           ]
         ]
       },

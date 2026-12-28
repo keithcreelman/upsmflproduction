@@ -442,7 +442,7 @@ These are transactions you can do TO a player who's already on your roster. Defi
 | **Extension** | adds 1 or 2 years | Extending a player in his final year, or an expired rookie before the May deadline |
 | **MYM** | adds years at the same salary | Multi-Year Minimum, never loaded |
 | **Restructure** | length unchanged | Reshuffling money inside a deal with 2+ years left |
-| **Tag** | 1 year, terminal | Franchise tag; cannot be extended or MYM'd |
+| **Tag** | 1 year, terminal | Offense or defense/ST tag; can't be tagged again, extended, MYM'd or given a preseason multi-year deal until he completes an FA Auction (§C8) |
 
 **Loaded is a modifier, not a type.** Any 2- or 3-year contract can be front-loaded (`FL`) or back-loaded (`BL`) — an uneven year-by-year split of the same TCV. It attaches to Auction, Extension, and MYAC deals; it can never attach to a 1-year deal, a MYM, or a taxi contract.
 
@@ -985,7 +985,7 @@ These are NOT native MFL transaction TYPEs; they're tracked in UPS-side dashboar
 ### T3.1 Multi-Year Auction Contract Submission (MYAC)
 - **Source:** UPS dashboard input → `extension_submissions` / contract history snapshot.
 - **Initiator:** Owner.
-- **Eligibility:** Player acquired via FA Auction, Expired Rookie Auction, or pre-deadline waivers, currently on 1-year default. Submitted by September contract deadline.
+- **Eligibility:** Player acquired via FA Auction, Expired Rookie Auction, or pre-deadline waivers, currently on 1-year default, and not under a tag's limits (§C8). Submitted by September contract deadline.
 - **Cap effect:** Year 1 salary reset per loading rules; future-year salaries set per declaration. Total TCV = sum of declared per-year salaries.
 - **Contract impact:** Contract length goes from 1 year to 2 or 3. Type: Veteran (even split) or Loaded.
 - **Constraints:** **5-loaded cap** (front + back combined), 6 3-year cap, front-load Year 1 ≥ AAV / back-load Year 1 ≥ 20% of TCV.
@@ -1036,7 +1036,7 @@ These are NOT native MFL transaction TYPEs; they're tracked in UPS-side dashboar
   - Player has **0 years remaining** post-roll-forward (i.e., on prior season's ending roster with 1 year left, now expired).
   - Positions: QB / RB / WR / TE.
   - NOT pre-extended by **same owner** in the year they're tagged. (Prior-year extensions don't block — a player can be extended one year and tagged the next.)
-  - NOT tagged in the prior season.
+  - Not still under an earlier tag's limits. Completing an FA Auction clears them, sold or unsold (§C8).
 - **Cap effect:** Tag salary = `max(tier-formula bid, prior_AAV × 1.10 rounded up to $1K)`. Tier formulas (open for review — Keith wants to revisit the math):
   - QB: T1=avg top 1-5 AAV, T2=avg top 6-15, T3=avg top 16-24
   - RB: T1=avg top 1-4, T2=top 5-8, T3=top 9-31
@@ -1244,7 +1244,7 @@ These are invariants that must hold across the data layer for any 2026 contract 
 10. **Round 6 picks are NOT in `transactions_trades` with `asset_type='DRAFT_PICK'` or `'FUTURE_PICK'`.** If they appear, the trade is invalid.
 11. **For an extension event, the player must be in the final year (`contract_year=1`) OR be in an in-season WW pickup window days 15-28 OR an expired rookie pre-deadline.**
 12. **Tag eligibility:** player has 1 year remaining at end of prior season (= 0 years remaining heading into upcoming season). Cannot be pre-extended by same owner this year. Cannot be tagged by anyone else this year. **Once tagged, never tag again, extend, MYM or give a preseason multi-year deal until he completes an FA Auction, sold or unsold (§C8).** Tagged players MUST go to next summer's FA Auction (no path to re-extend). Mid-season drop does NOT reset this. Prior-year extensions DO NOT block tag eligibility.
-    - **Offseason drop *before* the FA Auction (Keith 2026-06-07, clarified 2026-12-28):** a tagged player dropped in the **offseason, before that summer's FA Auction**, re-enters the auction, and completing it clears the tag limits. Whoever wins him gets a fresh `Vet-FAA` contract; if nobody buys him, he's cleared all the same. Either way he can be tagged again in a future cycle under the normal rules. **The auction is what resets it, not the drop.** A player dropped **after** that auction and then claimed on waivers stays limited until the next one. FO enforcement: the 2027 tag-VALUE projection excludes players still carrying a live `Tag` contract; a dropped-and-re-won player surfaces as `Vet-FAA` (type ≠ Tag) and is therefore included again automatically.
+    - **Offseason drop *before* the FA Auction (Keith 2026-06-07, clarified 2026-12-28):** a tagged player dropped in the **offseason, before that summer's FA Auction**, re-enters the auction, and completing it clears the tag limits. Whoever wins him gets a fresh `Vet-FAA` contract; if nobody buys him, he's cleared all the same. Either way he can be tagged again in a future cycle under the normal rules. **The auction is what resets it, not the drop.** A tagged player who is kept through that auction, then dropped and claimed on waivers, stays limited until he completes the next one. FO enforcement: the 2027 tag-VALUE projection excludes players still carrying a live `Tag` contract; a dropped-and-re-won player surfaces as `Vet-FAA` (type ≠ Tag) and is therefore included again automatically.
 13. **For a comp-pick award, the retiring player must have been under contract** at retirement (excludes expired Veteran contracts; includes expired Rookie contracts). Comp pick is **additive** — does not displace any existing pick. Multiple Tier-1 retirees on same side → sequential slots (1.13, 1.14, 1.15… or 3.13, 3.14, 3.15…), not collapsed. PK/PN excluded from comp.
 14. **Once promoted from taxi, a player is never re-eligible for taxi.**
 15. **MYM 14-day clock from acquisition does not reset on trade.** Trade alone does not make a player MYM-eligible.
@@ -2243,7 +2243,7 @@ Applied to the cap of the season determined by cut-timing buckets (see Section 3
 |---|---|
 | 1-yr Veteran/WW under $5K original | $0 (0% guarantee) |
 | Taxi-eligible player (eligible immediately before the cut — taxi squad, active roster or call-up) | $0 |
-| Tag cut BEFORE FA Auction starts | $0 (tag nullified) |
+| Tag cut BEFORE FA Auction starts | $0 (his tag limits clear when he completes the auction, §C8) |
 | Jail Bird (commissioner discretion) | $0 |
 | Retired player | $0 (cap relief — may trigger Calvin Johnson Rule comp) |
 | Off-season suspension opt-out | $0 (contract pause; salary $0 that year) |
@@ -2336,7 +2336,7 @@ where Salary Earned = (completed_weeks_active / total_eligible_weeks) × salary
 - Penalty = **$0** (1-yr Veteran/WW under $5K cap-free)
 
 **C4.9: Tagged player ($30K tag), cut May before FA Auction starts**
-- Penalty = **$0** (tag-cut-pre-auction special case — tag nullified)
+- Penalty = **$0** (tag-cut-pre-auction special case; the cut is free, and completing the auction clears his tag limits, §C8)
 - **NOTE:** the team that cut the tagged player CAN bid on / nominate them in the FA Auction (tagged-player exception to cut-then-rebid prohibition).
 
 **C4.10: Tagged player ($30K tag), cut in-season after Week 5 completes** — recomputed 2026-12-28 for the per-week rule

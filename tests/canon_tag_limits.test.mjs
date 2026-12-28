@@ -10,11 +10,14 @@ const served=JSON.stringify(JSON.parse(read('site/m/data/rules.json')));
 test('completing the FA Auction clears the limits, sold or unsold, and nothing else does',()=>{
   assert.match(canon,/completing the FA Auction, and nothing else\. It doesn't matter whether anyone buys him/);
   assert.match(canon,/a player who goes unsold is cleared too/);
-  for(const old of [/if cut \*\*before FA Auction starts\*\*, normal rules resume/,/claimed on waivers stays limited, whenever the drop happened/,/mid-season drop doesn't reset\)/]) assert.doesNotMatch(canon,old);
+  for(const old of [/if cut \*\*before FA Auction starts\*\*, normal rules resume/,/claimed on waivers stays limited, whenever the drop happened/,/mid-season drop doesn't reset\)/,/NOT tagged in the prior season/,/tag nullified/,/Franchise tag; cannot be extended/]) assert.doesNotMatch(canon,old);
 });
 test('the preseason multi-year deal is limited like a tag, an extension and a MYM',()=>{
   assert.ok((canon.match(/preseason multi-year deal/g)||[]).length>=4);
   assert.ok(topics.today.some((l)=>/tagged again, extended, or given a MYM or a preseason multi-year deal/.test(l)));
+});
+test("no owner topic still uses the old wording",()=>{
+  for(const old of [/nullifies the tag/,/Franchise tag\. Cannot/,/can never be extended by the team that acquires/]) assert.doesNotMatch(read('docs/rulebook_topics.json'),old);
 });
 test('the three tag systems are told apart, and bidding ends in 2025',()=>{
   for(const row of [/\| 2012–2017 \| Franchise and Transition/,/\| 2018–2019 \| Franchise and Transition/,/\| 2020 \| Franchise and Transition/,/\| 2021–2024 \| Position tiers[^|]*\| Yes/,/\| 2025 on \| Position tiers[^|]*\| \*\*No\.\*\*/]) assert.match(canon,row);
