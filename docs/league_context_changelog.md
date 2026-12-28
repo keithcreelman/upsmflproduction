@@ -48,13 +48,38 @@ Each entry follows this structure:
 
 ## 2026-12-28 — Tags: contracts and tag limits are separate, and the tag rules by season (COMMISSIONER RULING)
 
-**Ruling:** Keith, 2026-12-28 · **Sections affected:** the summary at the top (tagged player block) · `A6` (tagged players in a trade) · `C8 Tags` (what clears the limits, contract continuity, tag rules by season, tags not carried out) · `T3.5` · validation rule 12 · the two open questions about the tag auction before 2022 · regenerated `site/m/data/rules.json`
+**Ruling:** Keith, 2026-12-28 · **Sections affected:** the summary at the top (tagged player block) · `A6` (tagged players in a trade) · `C8 Tags` (what clears the limits, contract continuity, tag rules by season, tags not carried out) · the note on bidding for your own cut tag · `T3.5` · validation rule 12 · the two open questions about the tag auction before 2022 · the owners' "Tagging a Player" topic · regenerated `site/m/data/rules.json`
 
-- **A tagged player can't be tagged, extended or MYM'd until he goes through the FA Auction.** A cut and a waiver pickup start a new contract but don't clear that. Canon had said a cut before the FA Auction cleared it; the auction does, the cut doesn't.
+- **A tagged player can't be tagged again, extended, MYM'd or given a preseason multi-year deal until he completes an FA Auction.** A cut and an in-season waiver pickup start a new contract but don't clear that. Canon had said a cut before the FA Auction cleared it; the auction does, the cut doesn't.
+- **Completing the auction clears him whether or not anyone buys him.** The rule puts him back on the open market; a winning bid isn't required. There are no waivers before the FA Auction, so there is no in-between case. After the auction, normal contract rules apply.
 - **A contract continues** through a kept tag, consecutive kept tags and an ordinary trade. A tag won by another team, when that was possible, began a new contract. A cut ends the contract.
 - **Tag rules by season** added. Tiers (approved August 2020, used from 2021) and the end of bidding (2025) were separate changes.
 - **Unsuccessful nominations:** past ones are for the commissioner only. Future official ones show their status to every owner. They count in no statistic.
 - No contract already administered is changed by this.
+
+---
+
+## 2026-12-28 — Penalty examples corrected to the rule as voted (documentation only)
+
+**Integration:** correction approved by Keith, 2026-12-28. No rule, calculator, posted penalty or cap total changed.
+
+The per-week earning rule passed 7-0-0 on 2026-05-08 (entry below) with this example: *"picked up in Week 9 … Week 9 → 1/9 · Week 10 → 2/9"*. The pickup week counts. Several worked examples left it out, and four still used the monthly schedule that vote retired.
+
+| Where | Before | After |
+|---|---|---|
+| §6.B worked rate, Week 9 pickup dropped after Week 13 | 4/9 ≈ 44% | 5/9 ≈ 56% |
+| §6.C3, $25K, Week 5 pickup, after Week 9 | $11.06K | $9,135 (now matches §D1) |
+| §6.C3, $25K, Week 9 pickup, after Week 12 | $10.42K | $7,639 |
+| §6.C3, $50K, Week 1 pickup, after Week 8 | $16.91K | $13,971 |
+| §6.C4.2, 3-year $30K, after Week 5 | $60K (monthly) | $58,676 |
+| §6.C4.4, 1-year $20K, December | $0 on Dec 5 (monthly) | $882 after Week 12; $0 after Week 13 |
+| §6.C4.5, rookie year 2, after Week 5 | $15K (monthly) | $14,338 |
+| §6.C4.7, Week 5 pickup, cut Nov 5 | pickup dated Oct 5 (Week 4) | pickup dated Oct 8 (Week 5); $11,058 unchanged |
+| §6.C4.10, $30K tag, after Week 5 | $15K (monthly) | $13,676 |
+
+Added to §6.C3: the difference between a penalty that is calculated, scheduled for a future season, actually charged, and recorded wrongly or reversed. A calculated penalty is not evidence of a charge.
+
+---
 
 ## 2026-09-25 — Trades: the salary cap is a hard stop at the accept; roster counts are a heads-up (COMMISSIONER RULING)
 
