@@ -13,6 +13,7 @@ import { firstRunFor, runAfter } from '../src/data/market_facts.js';
 import { DIP, RISE, aheadOut, dipOf, isAway, isOut, nextUp } from '../src/data/market_finds.js';
 import { startersAWeek } from '../src/data/starter_level.js';
 import { BOTH_SIDES, FINDS, LISTS, PROPOSED, QUESTIONS, YOUNG, findFacts } from '../src/components/market/finds.js';
+import { DataTable } from '../src/components/table/table.js';
 import { MymPanel } from '../src/components/market/mym_panel.js';
 import { PLAYS } from '../src/components/front_office/roster_presets.js';
 import { depthPlaces, depthRows } from '../src/live/player_reads.js';
@@ -93,4 +94,10 @@ test('the contract panel shows every figure apart, says what isn’t known, and 
   for (const w of ['2 years $2,000, free to cut before the 2027 auction', '3 years $3,000, $1,000 to cut before the 2027 auction', 'A what-if', 'A one-year contract at your bid', 'Only once the league records the MYM', 'Salary each year', 'Whole contract', 'Guaranteed', 'What others paid, not what he would cost', 'How many this team has left isn’t known here', 'The league checks both then', 'until Thu Jan 14']) assert.ok(text.includes(w), w); assert.doesNotMatch(text, /eligible|\[object|undefined|NaN/);
   leagueSays({ used: 3 }); assert.match(make(), /Used so far: 3 of 4\./); leagueSays({ used: null });
   const node = drawn(MymPanel({ index, franchiseId: MINE, run: RUN, positions: () => new Set(['RB']) }).node); assert.equal(node.all((p) => p.tagName === 'BUTTON' && /bid|send|submit|make/i.test(p.textContent)).length, 0); assert.match(tidy(MymPanel({ index, franchiseId: MINE, run: null, positions: () => new Set() }).node), /Bidding is over for 2026/);
+}));
+test('Next man up keeps listed starters above possible ones after the table puts the list in order', () => onPage(() => {
+  const rows = [{ n: 'possible, high', v: 9 }, { n: 'starter, low', v: 2, s: 1 }, { n: 'possible, none', v: null }, { n: 'starter, high', v: 5, s: 1 }], columns = [{ key: 'n', label: 'Player', id0: true, render: (r) => r.n }, { key: 'v', label: 'Projected', num: true, sortable: true, sortValue: (r) => r.v, render: (r) => String(r.v) }];
+  const order = (more) => drawn(DataTable({ caption: 'x', columns, rows, sort: { key: 'v', dir: 'desc' }, ...more })).all((x) => x.tagName === 'TR').slice(1).map((r) => r.textContent.replace(/[\d.]*$|null$/, ''));
+  assert.deepEqual(order({ first: (r) => (r.s ? 0 : 1) }), ['starter, high', 'starter, low', 'possible, high', 'possible, none']);
+  assert.deepEqual(order({}), ['possible, high', 'starter, high', 'starter, low', 'possible, none'], 'no other table changes');
 }));

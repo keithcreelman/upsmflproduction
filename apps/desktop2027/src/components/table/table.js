@@ -1,5 +1,6 @@
 // Data table (CR8, CR-A1, G2-13). Sized to its columns (never stretched), frozen identity column, persistent header, sortable columns,
 // and a scrolling region that is NAMED and focusable so keyboard users can scroll it (WCAG 2.1.1).
+// first?(row) -> number: groups that keep their order whatever the sort, lowest first.
 // DataTable({ caption, region, columns, rows, sort?, onSort?, mineKey?, foot?, definitions? })
 //   columns: [{ key, label, sub? (a second, smaller line in the header), num?, id?, id0?, sortable?, render?(row) -> Node|string, sortValue?(row) }]
 //            fit: 1 or more lets Quick look hide the column when the page has no room for it, highest first. Without it the column always stays
@@ -18,7 +19,7 @@ import { STATE } from '../../format/index.js';
 
 /** A shared heading covers only the columns that are showing, and goes when none of its columns are. */
 export const joinGroups = (table, gone) => table.querySelectorAll('tr.grp > [data-of]').forEach((cell) => { const n = cell.dataset.of.split(' ').filter((k) => !gone.has(k)).length; cell.hidden = n === 0; if (n) cell.colSpan = n; });
-export function DataTable({ caption, region, columns, rows, sort, onSort, mineKey, rowClass, expand, foot, definitions, grouping, tableClass, phoneRows }) {
+export function DataTable({ caption, region, columns, rows, sort, first, onSort, mineKey, rowClass, expand, foot, definitions, grouping, tableClass, phoneRows }) {
   const state = { sort: sort ? { ...sort } : null };
   // neighbors with the same group, in the order the columns stand
   const runs = columns.some((c) => c.group) ? columns.reduce((all, c) => { const last = all.at(-1), key = c.group?.key ?? null; if (last && last.key === key) last.of.push(c.key); else all.push({ key, label: c.group?.label ?? null, short: c.group?.short ?? null, of: [c.key] }); return all; }, []) : null;
@@ -31,6 +32,7 @@ export function DataTable({ caption, region, columns, rows, sort, onSort, mineKe
     const val = (r) => (c.sortValue ? c.sortValue(r) : r[c.key]);
     const dir = state.sort.dir === 'desc' ? -1 : 1;
     return list.sort((a, b) => {
+      const lead = first ? first(a) - first(b) : 0; if (lead) return lead;
       const va = val(a), vb = val(b);
       if (va == null && vb == null) return 0;
       if (va == null) return 1;                 // unknown values sort last in either direction; they are never treated as 0

@@ -69,10 +69,10 @@ const cases = {
       await D.look(OTHER);
       assert.match(await D.key('acct').getAttribute('class'), /ush-acct/); assert.match(await D.key('acct').textContent(), /Real Deal Creel/); assert.equal(await D.key('alerts').getAttribute('aria-label'), mine, 'the count stays the reader’s own'); assert.equal(await D.key('cm').count(), signIn === CM ? 1 : 0);
       for (const p of ['home', 'front-office/roster-and-contracts', 'front-office/cap-plan', 'market', 'auctions', 'rookie-draft', 'game-day/lineup', 'league', 'settings']) {
-        await D.to(p); assert.match(await D.band.innerText(), /Visiting\s+(?:\S+\s+)*CBP\s+\(not your team: yours is Real Deal Creel\)\s+Read-only/, p); const html = await D.page.evaluate(() => document.body.outerHTML); assert.ok(!html.includes(SECRET) && !html.includes('77123') && !html.includes('77,123'), p); await D.fits(p);
+        await D.to(p); assert.match(await D.band.innerText(), width < 600 ? /Visiting\s+(?:\S+\s+)*CBP\s+\(not yours\)\s+Read-only/ : /Visiting\s+(?:\S+\s+)*CBP\s+\(not your team: yours is Real Deal Creel\)\s+Read-only/, p); const html = await D.page.evaluate(() => document.body.outerHTML); assert.ok(!html.includes(SECRET) && !html.includes('77123') && !html.includes('77,123'), p); await D.fits(p);
       }
       await D.to('home'); const text = await D.main.innerText(); assert.doesNotMatch(text, /My bids|Trade offers|Action required|\bMy (team|snapshot|path|matchups|starters|latest)\b/); assert.match(text, /private to its owner, so it isn’t shown here/);
-      await D.band.getByText('What isn’t shown').click(); assert.match(await D.band.innerText(), /pending blind bids, and how many/i); await D.axe(theme);
+      await D.band.getByText(width < 600 ? 'Options' : 'What isn’t shown').click(); assert.match(await D.band.innerText(), /pending blind bids, and how many/i); assert.match(await D.band.innerText(), /[Yy]ours is Real Deal Creel/); if (process.env.SHOT_BAND && width < 600) await D.page.screenshot({ path: process.env.SHOT_BAND }); await D.axe(theme);
       await D.band.getByRole('button', { name: 'Back to my team' }).click(); assert.equal(await D.band.innerText(), ''); assert.match(await D.main.innerText(), /My /); await D.end();
     }
   },
