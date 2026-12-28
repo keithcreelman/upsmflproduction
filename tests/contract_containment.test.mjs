@@ -7,7 +7,7 @@
 // A trade writes a contract only for an extension that was priced and checked at the accept, for a player that deal moves.
 import fs from "node:fs";
 import { t, test, run } from "./fixtures/mini_test.mjs";
-import { makeWorkerEnv, makeMfl, callWorker, bindSelf, quiet, ADMIN_KEY } from "./fixtures/worker_harness.mjs";
+import { makeWorkerEnv, makeMfl, callWorker, bindSelf, quiet, ADMIN_KEY, contractRanOut } from "./fixtures/worker_harness.mjs";
 const { RECEIPT_LIMIT } = await import("../worker/src/contract_containment.js");
 const { applyMigrations } = await import("./fixtures/d1_sqlite.mjs");
 
@@ -309,6 +309,7 @@ test("after the deadline the commissioner can still enter every held request, an
     for (const [who, q] of COMMISSIONERS) {
       const { env, mfl } = fresh();
       if (kind === "restructure") windowOpen(env, false);   // a deadline on file, passed
+      if (kind === "tag") contractRanOut(mfl, "15000");
       const held = await send(env, path, "&MFL_USER_ID=tok-O", body(extra));
       t.equal(held.json.code, "held_for_commissioner", `${kind}: ${held.text.slice(0, 160)}`);
       const kept = JSON.stringify(receipts(env));
@@ -717,7 +718,7 @@ test("deadline relief passes closed windows only when the entry carries it, and 
   for (const [kind, arrange, rule] of [
     late("mym", (env, mfl) => { mfl.st.transactions = [{ type: "FREE_AGENT", franchise: "0003", transaction: "15000,|", timestamp: String(NOW_S() - 20 * 86400) }]; }, "mym_window_closed"),
     late("restructure", (env) => windowOpen(env, false), "window_closed"),
-    late("extension", () => {}, "extension_deadline"), late("tag", () => {}, "tag_deadline"), late("untag", () => {}, "tag_deadline_untag")]) {
+    late("extension", () => {}, "extension_deadline"), late("tag", (env, mfl) => contractRanOut(mfl, "15000"), "tag_deadline"), late("untag", () => {}, "tag_deadline_untag")]) {
     for (const q of [A, KEY]) {
       const refused = fresh(); arrange(refused.env, refused.mfl);
       const r = await enter(refused.env, kind, q, {});

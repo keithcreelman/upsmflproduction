@@ -265,3 +265,9 @@ export const quiet = () => {
   console.log = () => {}; console.warn = () => {}; console.error = () => {}; console.info = () => {};
   return () => { console.log = k.log; console.warn = k.warn; console.error = k.error; console.info = k.info; };
 };
+
+/** Makes a rostered player one whose contract ran out after last season, so he can be tagged: last season's rosters show him in his last year. */
+export function contractRanOut(mfl, id, priorSeason = "2025") {
+  for (const list of Object.values(mfl.st.rosters)) for (const p of list) if (String(p.id) === String(id)) p.contractYear = 1;
+  mfl.st.rostersByYear = { ...mfl.st.rostersByYear, [priorSeason]: structuredClone(mfl.st.rosters) };
+}
