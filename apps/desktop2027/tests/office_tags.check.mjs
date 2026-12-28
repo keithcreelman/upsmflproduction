@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPinnedProjection } from '../scripts/lib/hosted_snapshot.mjs';
 import { createStore } from '../src/core/store.js';
@@ -12,8 +13,6 @@ import { tagChoices } from '../src/data/tag_choice.js';
 import { tagsOf, tagsOfPlayer, TAG_SEASONS } from '../src/data/tag_history.js';
 import { trackerRows, trackerList } from '../src/data/tag_tracker.js';
 import { HELD_TEAM } from '../src/data/past_team_names.js';
-import { CONTRACT_HISTORY } from './fixtures/contract_history_interim_book.js';
-import { keptHistory } from './fixtures/contract_history_interim.js';
 import { CONTRACT_LOG } from '../src/data/contract_log_2026.js';
 import { unpackRow } from '../src/data/contract_log.js';
 const APP = fileURLToPath(new URL('../', import.meta.url)), snapshot = readPinnedProjection(APP), ids = SIM_FRANCHISES.map((f) => f.id), rows = trackerRows(allTeams(snapshot, ids)), WANT = { team: '', position: '', side: '', state: '', least: null, most: null, sort: 'price' }, nameOf = (id) => id;
@@ -50,14 +49,13 @@ test('filters and order: each narrows, and what nobody knows goes last', () => {
   const prices = trackerList(rows, WANT, nameOf).map((r) => r.price), known = prices.filter((p) => p !== null); assert.deepEqual(prices.slice(0, known.length), [...known].sort((a, b) => b - a)); assert.ok(prices.slice(known.length).every((p) => p === null));
 });
 
-test('the tag record: 2026 is the contract log’s, earlier seasons are the league’s own file plus the tags it missed, and they are the same tags the player pages show', () => {
+test('the tag record: 2026 is the contract log’s, and earlier seasons are every tag carried out, the same ones the reviewed contract history has', () => {
   const log = CONTRACT_LOG.rows.map(unpackRow).filter((r) => r.kind === 'tag' && !r.void).map((r) => `${r.team} ${r.player} ${r.now.years[0]}`).sort(); assert.deepEqual(tagsOf(2026).rows.map((r) => `${r.franchiseId} ${r.playerId} ${r.salary}`).sort(), log);
-  const file = JSON.parse(readFileSync(new URL('../../../site/ccc/tag_submissions.json', import.meta.url))).rows, was = [...new Set(file.map((r) => `${r.season} ${r.franchise_id} ${r.player_id} ${r.tag_salary}`))].sort();
-  const shown = TAG_SEASONS.filter((y) => y < 2026).flatMap((y) => tagsOf(y)?.rows ?? []), key = (r) => `${r.season} ${r.franchiseId} ${r.playerId} ${r.salary}`;
-  assert.deepEqual(was.filter((k) => !shown.some((r) => key(r) === k)), [], 'every row of the league’s file is still here'); assert.deepEqual([2019, 2020].map((y) => tagsOf(y).rows.length), [7, 6]);
-  // the tags on the player pages and on this page are the same ones, with the same salary
-  const inBook = CONTRACT_HISTORY.text.split('\n').flatMap((l) => { const id = l.slice(0, l.indexOf('|')), k = keptHistory(id); return k.seasons.filter((x) => x.type === 'Tag').map((x) => `${x.season} ${id} ${x.salary ?? k.deals.find((d) => d.from === x.season && d.began?.kind === 'tag').began.amount}`); }).sort();
-  assert.deepEqual(shown.map((r) => `${r.season} ${r.playerId} ${r.salary}`).sort(), inBook);
+  const shown = TAG_SEASONS.filter((y) => y < 2026).flatMap((y) => tagsOf(y)?.rows ?? []); assert.deepEqual(TAG_SEASONS.filter((y) => y < 2026).map((y) => tagsOf(y).rows.length), [11, 11, 11, 8, 10, 8, 8, 7, 8]);
+  // the league's own file says who was tagged (its teams can be the ones that held them later): nobody in it is missing here
+  const file = JSON.parse(readFileSync(new URL('../../../site/ccc/tag_submissions.json', import.meta.url))).rows; assert.deepEqual(file.filter((r) => !shown.some((s) => s.season === Number(r.season) && s.playerId === String(r.player_id).replace(/^0+/, ''))).map((r) => `${r.season} ${r.player_id}`), []);
+  // with the private history at hand, both lists are one list: season, player, team and price
+  const dir = process.env.UPS_CONTRACT_HISTORY; if (dir) { const { tags } = JSON.parse(readFileSync(path.join(dir, 'owner_book.txt'), 'utf8').split('\n')[0]); assert.deepEqual(shown.map((r) => `${r.season} ${r.playerId} ${Number(r.franchiseId)} ${r.salary}`).sort(), tags.filter((t) => t.y >= 2017 && t.y < 2026).map((t) => `${t.y} ${t.p} ${t.t} ${t.m * 1000}`).sort()); }
   for (const y of TAG_SEASONS) { const seen = new Set(); for (const r of tagsOf(y)?.rows ?? []) { const k = `${r.franchiseId} ${r.playerId}`; assert.ok(!seen.has(k), k); seen.add(k); } } assert.deepEqual(tagsOfPlayer('13404').map((t) => t.season).sort(), [2020, 2021, 2023]); assert.ok(HELD_TEAM);
 });
 
