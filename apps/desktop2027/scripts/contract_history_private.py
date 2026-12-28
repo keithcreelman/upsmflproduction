@@ -154,7 +154,7 @@ def contract(l):
         if r['salaries'] and json.loads(r['salaries']): row['s'] = [[int(y), K(v)] for y, v in json.loads(r['salaries']).items()]
         if r['note'] and r['note'] not in TAG_KIND: row['i'] = r['note']
         if code == 'G':
-            g = tags_of[int(r['at_et'][:4])]; row |= {'z': OUTCOME[g['outcome']], 'k': TAG_KIND.get(g['tag_type']), 'm': K(g['final_price']) if g['outcome'] != WON_AWAY else None, 'o': K(g['opening_price']) if g['opening_price'] != g['final_price'] or g['outcome'] == WON_AWAY else None, 'i': g['note']}
+            g = tags_of[int(r['at_et'][:4])]; row |= {'z': OUTCOME[g['outcome']], 'k': TAG_KIND.get(g['tag_type']), 'm': K(g['final_price']) if g['outcome'] != WON_AWAY else None, 'o': K(g['opening_price']) if g['opening_price'] != g['final_price'] or g['outcome'] == WON_AWAY else None, 'i': g['note'] if g['outcome'] != WON_AWAY else None}
             if not g['requested_et']: row['n'] = 1     # nobody's request is on file
         s = STATUS.get(r['standing'])
         if s: row['q'] = s
@@ -294,11 +294,15 @@ def need(r, n, clashes):
     if n in ('1', '2', '12', '13') or n == '3' and r['what_is_missing'].startswith('a later spreadsheet lists'): return 'missing'
     if n == '8': return 'decide'
     return 'decide' if any(x[7] and x[4] and not x[4].startswith(OURS) for x in clashes) else 'research'
+UNDONE = {r[0]: r[1] for r in rows('select old_contract_id, why from undone_load')}
 settled, by_player, items = json.loads((OUT / 'settled_cases.json').read_text()), C.defaultdict(list), []
 for s in settled:
     if len(s) < 9 or s[8] != 'f':
         for name in s[4]: by_player[name].append(s)
-for r in csv.DictReader((RECORDS / 'open_items_register.csv').open()):
+listed = list(csv.DictReader((RECORDS / 'open_items_register.csv').open())); there = {(r['item'], r['contract_id']) for r in listed}      # and the open questions this version adds, numbered on from the last
+for r in rows("select * from unresolved_item where status='Open' order by season, item"):
+    if r['group'].startswith('8 ') and (r['item'], r['contract_id'] or '') not in there: listed.append(dict(r) | {'item_id': f'OI-{len(listed) + 1:03d}', 'workstream': 'Contract history', 'contract_first_season': r['season'], 'season_and_field_in_dispute': ''})
+for r in listed:
     n = r['group'].split(' ')[0]; cid = NOW.get(r['contract_id']) or None; said = r['season_and_field_in_dispute'] or r['what_is_missing']
     seasons = sorted({int(y) for y in re.findall(r'\b(20[12]\d)\b(?= (?:years|salary))', said)}) or ([int(r['contract_first_season'])] if r['contract_first_season'] else [])
     if n == '13': seasons = seasons or [int(r['contract_first_season'])]
@@ -315,12 +319,12 @@ for r in csv.DictReader((RECORDS / 'open_items_register.csv').open()):
     if n == '5':
         week = int(re.search(r'week (\d+)', r['item'])[1]); w = rows('select * from weekly_salary_calculation where season=? and week=? and franchise_id=?', seasons[0], week, r['item'][:4])
         calc = [['Calculation', f"{seasons[0]}, Week {week}", f"Salaries of {dollars(w[0]['salaries_high'])}", w[0]['label'], None]] if w else []
-    closed, said_so = r['status'] != 'Open', conflicts(cid, seasons) if cid else []; more = LINKS['cases'].get(r['item_id'], {})
+    undone, closed, said_so = r['contract_id'] in UNDONE, r['status'] != 'Open' or r['contract_id'] in UNDONE, conflicts(cid, seasons) if cid else []; more = LINKS['cases'].get(r['item_id'], {})
     if closed: ruled |= {i for i in re.findall(r'DR-[A-Z0-9]+-\d+', r['resolution'])}
-    items.append({'id': r['item_id'], 'status': 'Settled by ruling' if closed else 'Open', 'need': 'resolved' if closed else need(r, n, said_so), 'found': more.get('found'), 'kind': 'contract' if r['workstream'] == 'Contract history' else 'financial', 'category': GROUPS[n], 'seasons': seasons, 'player': r['item'] if cid or by_player.get(r['item']) else None, 'title': r['item'],
+    items.append({'id': r['item_id'], 'status': 'Settled from the records' if undone else 'Settled by ruling' if closed else 'Open', 'need': 'resolved' if closed else need(r, n, said_so), 'found': more.get('found'), 'kind': 'contract' if r['workstream'] == 'Contract history' else 'financial', 'category': GROUPS[n], 'seasons': seasons, 'player': r['item'] if cid or by_player.get(r['item']) else None, 'title': r['item'],
                   'playerId': cid.split('-')[0].lstrip('0') if cid else None, 'contractId': cid, 'teams': held_by(cid, seasons) if cid else sorted(found), 'confidence': (t['grade'] if t and t['grade'] else lives[cid]['grade']) if cid and r['workstream'] == 'Contract history' else 'Not graded',
                   'known': plain(r['what_is_known']), 'shown': r['how_it_is_shown'], 'question': asked(r, n), 'missing': r['what_is_missing'],
-                  'evidence': evidence(cid, seasons) if cid else calc, 'conflicts': said_so, 'outcome': re.sub(r' ?\(?DR-[A-Z0-9]+-\d+\)?\.?', '', r['resolution']).strip() + (f" Closed {plain(r['resolved_on'])}." if closed else '') if closed else None, 'rulings': sorted(ruled), 'related': [s[0] for s in related]})
+                  'evidence': evidence(cid, seasons) if cid else calc, 'conflicts': said_so, 'outcome': UNDONE[r['contract_id']] + '.' if undone else re.sub(r' ?\(?DR-[A-Z0-9]+-\d+\)?\.?', '', r['resolution']).strip() + (f" Closed {plain(r['resolved_on'])}." if closed else '') if closed else None, 'rulings': sorted(ruled), 'related': [s[0] for s in related]})
 name_ids = {r['player_name']: r['player_id'].lstrip('0') for r in rows('select distinct player_name, player_id from contract_lifecycle')}
 for s in settled:
     items.append({'id': s[0], 'status': 'Settled by ruling' if s[6] == 'ruling' else 'Settled from the records', 'need': 'resolved', 'kind': 'financial' if len(s) > 8 else 'contract', 'category': s[2], 'seasons': s[3], 'player': '; '.join(s[4]) or None, 'title': s[1], 'playerId': name_ids.get(s[4][0]) if len(s[4]) == 1 else None, 'contractId': None,
@@ -340,7 +344,7 @@ corrections = [{'id': r['correction_id'], 'approval': r['approval'].split(' DR-'
 cited = sorted({i for x in items for i in x['rulings']})
 if set(cited) - set(register): refuse('a ruling that is not in the register: ' + ', '.join(set(cited) - set(register)))
 open_items = [x for x in items if x['status'] == 'Open']
-if (len(open_items), len(errors), len({x['id'] for x in items})) != (141, 39, len(items)): refuse(f'expected 141 open items and 39 errors, got {len(open_items)} and {len(errors)}')
+if (len(open_items), len(errors), len({x['id'] for x in items})) != (138, 39, len(items)): refuse(f'expected 138 open items and 39 errors, got {len(open_items)} and {len(errors)}')
 review = {'version': VERSION, 'baseline': BASELINE, 'asOf': asof, 'items': items, 'corrections': corrections, 'errors': errors, 'errorsAre': f'Earlier versions of our own calculation put a team over the cap in {len(errors)} team-weeks by mistake. All {len(errors)} are corrected. They were never league violations.', 'rulings': {i: {'date': register[i]['ruling_date'][:10], 'about': register[i]['player_or_subject'], 'text': register[i]['ruling_text']} for i in cited}}
 body = json.dumps(review, ensure_ascii=False, separators=(',', ':'))
 for why, bad in (('an email address', r'[\w.+-]+@[\w-]+\.\w'), ('a phone number', r'\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b'), ('a web address', r'https?://'), ('a long code', r'\b(?=\w*\d)(?=\w*[A-Za-z])[A-Za-z0-9_]{28,}\b')):
