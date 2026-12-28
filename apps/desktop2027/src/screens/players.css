@@ -286,7 +286,7 @@ table.dt:is(.injury-ledger,.watch-ledger) tbody tr:not(.mine,.dt-more):hover :is
 .pl-return-key strong { color:var(--ups-color-text-primary); }
 .pl-example { padding:0 var(--ups-space-3); border:var(--ups-border-width-hairline) dashed var(--ups-color-border-strong); }
 .pl-callout { padding:var(--ups-space-4) var(--ups-space-5); background:var(--ups-color-surface-raised); border-inline-start:var(--ups-border-width-emphasis) solid var(--ups-color-accent-interactive); font-size:var(--ups-size-small); }
-/* The injury mark beside a name: amber for a game designation, red once he is ruled out, dashed for a reserve list. */
+/* The injury mark beside a name: plain for a game designation, red once he is ruled out, dashed for a reserve list. */
 .player-tag:is(.is-out,.is-ir) { color:var(--ups-color-status-danger); border-color:currentColor; background:transparent; }
 .player-tag.is-ir { border-style:dashed; }
 .player-tag.is-past { color:var(--ups-color-text-secondary); border-color:currentColor; background:transparent; }

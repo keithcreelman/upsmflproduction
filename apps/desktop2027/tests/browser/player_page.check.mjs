@@ -14,7 +14,7 @@ async function site(browser, { theme = 'light', width = 1440, height = 1000, pic
   L.snapshot.playerScores.rows.forEach((r, i) => { const got = (r.weeks = r.weeks.map((v) => (v === null ? null : v + (i % 7)))).filter((v) => v !== null); if (got.length) { r.points = got.reduce((a, b) => a + b, 0); r.ppg = r.points / got.length; } });   // so that somebody scores more than somebody else
   L.answer = (method, u, body) => {
     const id = u.searchParams.get('mfl_id'), only = u.searchParams.get('PLAYERS'), at = u.searchParams.get('TYPE') === 'players' && only ? 'bio' : u.pathname; if (down.includes(at)) return Promise.resolve([500, { ok: false }]);
-    if (at === 'bio') return Promise.resolve([200, { players: { player: [{ id: only, name: 'Last, First', position: 'RB', team: 'SEA', jersey: '7', birthdate: '915148800', height: '72', weight: '210', college: 'Made Up', draft_year: '2021', draft_round: '2', draft_pick: '5', espn_id: '4242' }] } }]);
+    if (at === 'bio') return Promise.resolve([200, { players: { player: only.split(',').map((id_) => ({ id: id_, name: 'Last, First', position: 'RB', team: 'SEA', jersey: '7', birthdate: '915148800', height: '72', weight: '210', college: 'Made Up', draft_year: '2021', draft_round: '2', draft_pick: '5', espn_id: '4242' })) } }]);
     if (at === '/api/player-seasons') return Promise.resolve([200, { ok: true, mfl_id: id, loaded_through: 2025, seasons: [{ season: 2025, games_played: 16, points_total: 160, pos_rank: 12, pos_ppg_rank: 14 }, { season: 2023, games_played: 10, points_total: 50, pos_rank: 60, pos_ppg_rank: 61 }] }]);
     if (at === '/api/player-weekly-box') return Promise.resolve([200, { ok: true, season: 2026, mfl_id: id, box_through_week: 15, weeks: Array.from({ length: 15 }, (_, i) => ({ week: i + 1, box: { ...sums, week: i + 1, team: 'SEA' } })) }]);
     if (at === '/api/position-season-stats') return Promise.resolve([200, { ok: true, season: 2026, through: Number(u.searchParams.get('through')), group: u.searchParams.get('group'), built_utc: '2026-12-22T10:00:00Z', players: L.snapshot.rosters.rows.map((p, i) => ({ mfl_id: Number(p.playerId), games: 14, s: { ...sums, rec_yds: 500 + i, rush_yds: 400 + i } })) }]);
@@ -122,9 +122,16 @@ test('Player page: a contract with a correction nobody has approved says so, and
     for (const [change, want] of [[marked, true], [newer, false]]) {
       const star = { id: null }, { page, full, to, done } = await site(browser, { theme: 'light', width: 1280, before: async (p, L) => { star.id = L?.snapshot?.rosters?.rows?.find((x) => x.franchiseId === ME && x.position === 'RB')?.playerId; await withHistory({ 501: star.id }, change)(p); } });
       await to(`player/${star.id}/history`); await full.locator('.pp-contracts').waitFor(); const text = (await full.locator('.pp-waiting').allInnerTexts()).join('');
-      if (want) assert.match(text, /^Not approved yet: 1 of these 5 contracts has a proposed correction \(2023\)\. This page shows history .+; the approved one is 3\.2-made-up\.$/); else assert.equal(text, '');
+      if (want) assert.match(text, /^Not approved yet: 1 of the 5 reviewed contracts has a proposed correction \(2023\)\. This page shows history .+; the approved one is 3\.2-made-up\.$/); else assert.equal(text, '');
       await done(); await page.close().catch(() => {});
     }
+  } finally { await browser.close(); }
+});
+test('Market: any list with an age column reads the ages of the players it shows', { skip: !tools }, async () => {
+  const browser = await tools.pw.chromium.launch();
+  try {
+    const { page, to, done } = await site(browser, { theme: 'light', width: 1280 }); await to('market'); await page.locator('.mk-asks button', { hasText: 'Low-cost MYM' }).click(); await page.locator('.mk-more > summary').click(); await page.locator('#market-who').selectOption('all'); await page.keyboard.press('Escape');
+    const ages = page.locator('.market-ledger tbody td[data-column="age"]'); await ages.first().waitFor(); await page.waitForFunction(() => { const t = [...document.querySelectorAll('.market-ledger tbody td[data-column="age"]')].map((n) => n.innerText.trim()); return t.length > 0 && t.every((v) => /^\d+$/.test(v)); }); await done();
   } finally { await browser.close(); }
 });
 /** Opens everything on the player page in one step on the live page. Through a locator the section can be redrawn between finding it and opening it, and then a copy nobody sees is opened. The page itself keeps what is open. */

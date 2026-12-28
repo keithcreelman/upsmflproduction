@@ -26,6 +26,7 @@
 .pp-nm:focus-visible { outline:var(--ups-focus-width) solid currentColor; outline-offset:var(--ups-focus-offset); }
 .pp-ln { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-4) var(--ups-space-5); font-weight:var(--ups-weight-semibold); }
 .pp-inj,.pp-code { display:inline-block; background:var(--ups-injury-bg); color:var(--ups-injury-fg); border-radius:var(--ups-radius-control); padding:0 var(--ups-space-4); font-family:var(--ups-font-body); font-size:var(--ups-size-small); font-weight:var(--ups-weight-bold); line-height:var(--ups-lh-reading); white-space:nowrap; }
+:is(.pp-inj,.pp-code):not(.is-out) { color:var(--ups-color-text-primary); background:var(--ups-color-surface-chip); box-shadow:inset 0 0 0 var(--ups-border-width-hairline) var(--ups-color-border-control); }
 .pp-inj.is-out,.pp-code.is-out { background:var(--ups-injury-out-bg); }
 .pp-code { margin-left:var(--ups-space-3); padding:0 var(--ups-space-2); font-size:var(--ups-size-caption); vertical-align:middle; }
 .pp-shot { position:relative; display:flex; align-items:flex-end; justify-content:center; height:var(--ups-player-panel-photo); align-self:end; overflow:hidden; }
