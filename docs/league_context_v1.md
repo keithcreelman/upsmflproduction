@@ -69,7 +69,7 @@ Memory updated:
 > **Source-of-truth ranking** (highest first):
 > 1. The Discord channels (live discussions, deadlines, precedent)
 > 2. The MFL **calendar/event log** for the current season (deadlines)
-> 3. Code under `services/rulebook/` and `pipelines/etl/scripts/` (tag system, restructure logic, MYM mechanics) — **read code over rulebook for current behavior**
+> 3. Code under `services/rulebook/` and `pipelines/etl/scripts/` (tag system, restructure logic, MYM mechanics) — **read the code for how the software works today and this document for the rule**
 > 4. `services/rulebook/data/rules.json` v2026.5 — baseline, **but stale relative to 2026** for several material rules (MYM cap, loaded cap, tag system, ERA opening bid). See `league_rules_2026_corrections.md`.
 > 5. Legacy rulebook source files under `services/rulebook/sources/rules/` — historical reference only, often superseded.
 
@@ -442,7 +442,7 @@ These are transactions you can do TO a player who's already on your roster. Defi
 | **Extension** | adds 1 or 2 years | Extending a player in his final year, or an expired rookie before the May deadline |
 | **MYM** | adds years at the same salary | Multi-Year Minimum, never loaded |
 | **Restructure** | length unchanged | Reshuffling money inside a deal with 2+ years left |
-| **Tag** | 1 year, terminal | Offense or defense/ST tag; can't be tagged again, extended, MYM'd or given a preseason multi-year deal until he completes an FA Auction (§C8) |
+| **Tag** | adds 1 year, terminal | Offense or defense/ST tag; can't be tagged again, extended, MYM'd or given a preseason multi-year deal until he completes an FA Auction (§C8) |
 
 **Loaded is a modifier, not a type.** Any 2- or 3-year contract can be front-loaded (`FL`) or back-loaded (`BL`) — an uneven year-by-year split of the same TCV. It attaches to Auction, Extension, and MYAC deals; it can never attach to a 1-year deal, a MYM, or a taxi contract.
 
@@ -632,9 +632,9 @@ Front Office v2 Contracts sub-tab and Cap Planning view, mobile PWA, Lite Mode).
     - A tagged player cut before the FA Auction goes into that auction, and completing it clears him. The cut itself doesn't. There are no waivers before the FA Auction, so no case falls in between.
   - **The contract and the limits are separate (Keith 2026-12-28).** A contract continues until the player is back in the available pool and is acquired again. A tag his team keeps adds a one-year tagged term, at the tag salary, to that contract; it isn't a separate contract. Tags kept in consecutive seasons, where the rules of the time allowed them, each add their own year to the same contract, and an ordinary trade continues it too. When teams could still bid on tags, another team winning him that way began a new contract. A cut ends the contract, before or after the auction. A later waiver or FA Auction pickup is a new one, even by the same team.
   - **The rule, and what the software stops today (checked 2026-12-28).** Everything above is the rule. The live software doesn't stop every move the rule bars, and a move the software shows or accepts is still barred by the rule.
-    - **Stopped today:** an owner's extension or MYM for a player tagged this season, including after a cut, a claim or a trade; and another tag while his contract still says Tag.
+    - **Stopped today:** an owner's extension or MYM for a player the league's tag record shows as tagged this season, including after a cut, a claim or a trade; and another tag while his contract still says Tag, unless the commissioner allows it with a reason.
     - **Not stopped yet:** an extension, MYM or preseason multi-year deal entered by the commissioner; and limits carried into a new season once his contract no longer says Tag. Pages can also show choices he doesn't have.
-    - **Stopped by mistake:** an extension or MYM for a player who has completed the FA Auction since his tag. The rule allows it; the software refuses it until the season changes.
+    - **Stopped by mistake:** an owner's extension or MYM for a player who has completed the FA Auction since his tag. The rule allows it; the software refuses it until the season changes.
     - Corrections are built but not approved for release. Update this note when they are released. It describes the software and changes no rule.
 - **Tag rules by season (Keith 2026-12-28).** Judge a past tag by the rules of its own season, never by today's.
 
