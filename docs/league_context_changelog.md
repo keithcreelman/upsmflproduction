@@ -52,6 +52,8 @@ Each entry follows this structure:
 
 - **A tagged player can't be tagged again, extended, MYM'd or given a preseason multi-year deal until he completes an FA Auction.** A cut and an in-season waiver pickup start a new contract but don't clear that. Canon had said a cut before the FA Auction cleared it; the auction does, the cut doesn't.
 - **Completing the auction clears him whether or not anyone buys him.** The rule puts him back on the open market; a winning bid isn't required. There are no waivers before the FA Auction, so there is no in-between case. After the auction, normal contract rules apply.
+- **A kept tag adds a one-year tagged term to the player's existing contract.** It doesn't create a separate contract. Canon had called it a one-year contract of its own (§C8, §T3.5).
+- **The rule is kept apart from what the live software stops** (§C8). The software doesn't enforce all of it yet, and in one case refuses a move the rule allows. Corrections are built but not approved for release.
 - **A contract continues** through a kept tag, consecutive kept tags and an ordinary trade. A tag won by another team, when that was possible, began a new contract. A cut ends the contract.
 - **Tag rules by season** added. Tiers (approved August 2020, used from 2021) and the end of bidding (2025) were separate changes.
 - **Unsuccessful nominations:** past ones are for the commissioner only. Future official ones show their status to every owner. They count in no statistic.

@@ -26,3 +26,13 @@ test('the three tag systems are told apart, and bidding ends in 2025',()=>{
 test("the owners' copy carries both 2026-12-28 changes: the penalty examples and the tag rules",()=>{
   for(const s of ['$9,135','A calculated penalty is not a charge','completing the FA Auction, and nothing else','2021 to 2024: one offense']) assert.ok(served.includes(s),s);
 });
+test('a kept tag adds a one-year term to his contract; no place calls it a contract of its own',()=>{
+  assert.match(canon,/A tag his team keeps adds a one-year tagged term to the contract he already has; it doesn't create a separate contract/);
+  assert.match(canon,/\*\*Contract impact:\*\* Adds a one-year tagged term, at the tag salary, to the player's existing contract/);
+  for(const old of [/Creates 1-year tagged contract/i,/tagged year is a 1-year contract/i]) assert.doesNotMatch(canon,old);
+  assert.ok(topics.today.some((l)=>/adds one year, at the tag salary, to the contract he already has/.test(l)));
+});
+test('the rule is told apart from what the live software stops',()=>{
+  assert.match(canon,/The rule, and what the software stops today/); assert.doesNotMatch(canon,/Read the code, not the rulebook/); for(const part of ['Stopped today','Not stopped yet','Stopped by mistake']) assert.ok(canon.includes(`**${part}:**`),part);
+  assert.ok(topics.gotchas.some((l)=>/The rule is what counts, whatever a page shows or accepts/.test(l))); assert.ok(served.includes('what the software stops today'));
+});

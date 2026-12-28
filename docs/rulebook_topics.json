@@ -826,6 +826,7 @@
         "Only a player with zero years left going into the season can be tagged. In practice that's a guy who played out the last year of his deal and you're not ready to let him walk.",
         "The price is the higher of his position-tier bid or his contract-deadline AAV with 10% on top, rounded up to the nearest $1K. It is the deadline snapshot and nothing else, so a late waiver claim can't inflate a tag and a cheap late pickup can't deflate one. A player who wasn't under contract at that deadline has no bump baseline at all, and the tier price governs.",
         "A tag is a one-year ending, not a one-year pause. He can't be tagged again, extended, or given a MYM or a preseason multi-year deal, by you, by anyone who trades for him, or by anyone who claims him, until he completes an FA Auction.",
+        "A tag you keep adds one year, at the tag salary, to the contract he already has. It isn't a separate contract.",
         "You hold him for the season, then he goes into next summer's FA Auction with everybody else. You're welcome to bid. Once that auction is over the tag's limits are gone, even if nobody bought him.",
         "You can't pre-extend a player and then tag him in the same year, and nobody else can tag a player you've already tagged.",
         "Tag salary is live cap money like any other active-roster salary, which is exactly why a tag can be the wrong move on a player who's genuinely worth it.",
@@ -878,6 +879,7 @@
       ],
       "gotchas": [
         "The tagged year is the last year of that contract. There is no tag-then-extend, and no second tag until he has been through an FA Auction.",
+        "The site doesn't catch every one of these yet, and it can still refuse a player who has already been through the auction. The rule is what counts, whatever a page shows or accepts. Ask the commissioner if they don't match.",
         "Trading for a tagged player unlocks nothing. The acquiring team cannot extend or MYM him either.",
         "Dropping a tagged player resets nothing by itself, and neither does claiming him off waivers. Completing the FA Auction does, whether he sells or not.",
         "If you cut a tagged player you are allowed to bid on him in the auction, and the cut costs $0 if it happens before the auction starts.",
