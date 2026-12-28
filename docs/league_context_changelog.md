@@ -46,6 +46,16 @@ Each entry follows this structure:
      point. New entries push older ones further down so reverse-chronological
      order is preserved. -->
 
+## 2026-12-28 — Tags: contracts and tag limits are separate, and the tag rules by season (COMMISSIONER RULING)
+
+**Ruling:** Keith, 2026-12-28 · **Sections affected:** the summary at the top (tagged player block) · `A6` (tagged players in a trade) · `C8 Tags` (what clears the limits, contract continuity, tag rules by season, tags not carried out) · `T3.5` · validation rule 12 · the two open questions about the tag auction before 2022 · regenerated `site/m/data/rules.json`
+
+- **A tagged player can't be tagged, extended or MYM'd until he goes through the FA Auction.** A cut and a waiver pickup start a new contract but don't clear that. Canon had said a cut before the FA Auction cleared it; the auction does, the cut doesn't.
+- **A contract continues** through a kept tag, consecutive kept tags and an ordinary trade. A tag won by another team, when that was possible, began a new contract. A cut ends the contract.
+- **Tag rules by season** added. Tiers (approved August 2020, used from 2021) and the end of bidding (2025) were separate changes.
+- **Unsuccessful nominations:** past ones are for the commissioner only. Future official ones show their status to every owner. They count in no statistic.
+- No contract already administered is changed by this.
+
 ## 2026-09-25 — Trades: the salary cap is a hard stop at the accept; roster counts are a heads-up (COMMISSIONER RULING)
 
 **Ruling:** Keith, 2026-09-25 (final pre-release gate). **Sections affected:** `A6 Trade Acquisition` (new bullet "Salary cap and roster counts at the moment of an accept"; the "Roster compliance" bullet cross-references it) · `docs/rulebook_topics.json` (trades) · regenerated `site/m/data/rules.json` / `rules_data.js`.

@@ -42,7 +42,7 @@ Material v4 corrections (full list in `league_rules_2026_corrections.md`):
 - **WW pickup gets a 4-week window:** first 2 weeks MYM-eligible, final 2 weeks extension-eligible
 - **MYM 14-day clock does NOT reset on trade**
 - **Tag eligibility = 0 years remaining** (post-roll-forward, from prior season ending roster)
-- **Tagged player block:** can't be extended/MYM'd by anyone until they enter FA Auction (mid-season drop doesn't reset)
+- **Tagged player block:** can't be tagged again, extended or MYM'd by anyone until he goes through the FA Auction. Being cut doesn't reset it, whenever the cut happens (Keith 2026-12-28, §C8)
 - **WW-Rookie contract sub-type** for rookies picked up via in-season waivers (preserves ERA eligibility)
 - **New owner onboarding:** cap-penalty wipe + 1 cap-free cut
 - **Cap "penalties" → "cap adjustments"** (subtypes: drop penalty, traded salary, missed-nomination fine, etc.)
@@ -274,7 +274,7 @@ Critical: most contract concepts in this canon are **UPS layer constructs** that
 - **In-season trade-and-extend window:** acquiring team has **4 weeks from acquisition** to extend a player in their final year. The right to extend is automatic for the acquiring team.
 - **Pre-trade extension (wired in the Trade War Room module):** if the trading-away team currently has extension eligibility on the player, they can apply that extension as their last action before the trade. The now-extended player goes to the acquiring team carrying the extended contract. (This is NOT a "pre-agreement" — it's the trading-away team using their own extension right before the trade closes.)
 - **Tagged players: cannot be extended by the acquiring team** in trade. Tag overrides extension eligibility.
-- **Tagged players:** cannot be extended by the acquiring team after a trade (tag locks them out of extension that season).
+- **Tagged players:** cannot be extended by the acquiring team after a trade (the tag locks him out until he goes through the FA Auction, not just that season; §C8).
 - **Roster compliance:** trades must put both teams in compliance immediately or within 24 hours for contract limits. (The app enforces the **salary cap** at the accept; roster counts only warn — see "Salary cap and roster counts at the moment of an accept" below.) In-season: MFL system blocks invalid lineups, which carries its own penalty — that's the practical enforcement mechanism.
 - **No vetoes.** Trades process immediately and stand unless there's blatant collusion or massive cap violation. Commissioner intervenes only in extreme cases.
 - **Withdrawing a two-team offer:** only the team that made the offer can withdraw it while it is pending (MFL's own rule); the other team accepts or declines. A commissioner has no separate cancel on a two-team offer.
@@ -627,7 +627,20 @@ Front Office v2 Contracts sub-tab and Cap Planning view, mobile PWA, Lite Mode).
   - Cannot be **pre-extended by same owner** in the year they're tagged.
   - Cannot be **tagged by anyone else** in the current season.
   - **Once tagged, the player CANNOT be extended OR MYM'd by ANY team — period.** No 1-year tag → re-extension path. The tagged year is a 1-year contract; **the player MUST enter next summer's FA Auction**. The team that tagged them retains the player for that one season only (no extension option afterward).
-  - **Exception:** if cut **before FA Auction starts**, normal rules resume — they're treated like any other free agent.
+  - **What clears it (Keith 2026-12-28): going through the FA Auction, and nothing else.** A cut ends his contract, and a later waiver pickup is a new contract, but neither one clears the tag limits. A tagged player who is cut and claimed can't be tagged, extended or MYM'd by the team that claims him. This replaces the earlier exception, which freed any player cut before the FA Auction: such a player is freed because he goes through that auction, not because he was cut.
+  - **The contract and the limits are separate (Keith 2026-12-28).** A contract continues until the player is back in the available pool and is acquired again. A tag his team keeps, tags kept in consecutive seasons where the rules of the time allowed them, and an ordinary trade all continue the same contract. When teams could still bid on tags, another team winning him that way began a new contract. A cut ends the contract, before or after the auction. A later waiver or FA Auction pickup is a new one, even by the same team.
+- **Tag rules by season (Keith 2026-12-28).** Judge a past tag by the rules of its own season, never by today's.
+
+  | Seasons | System | Could other teams bid? | Lowest price | Tagging again or extending |
+  |---|---|---|---|---|
+  | 2012–2017 | Franchise and Transition tags | Yes, on the league forum | Top-5 (Franchise) or Top-10 (Transition) average at the position, or $1K more than he made | Allowed |
+  | 2018–2019 | Franchise and Transition tags | Yes, in MFL's auction (72 hours) | Same averages, or $1K more than his prior AAV | One tag by the same team on a contract. Extending allowed |
+  | 2020 | Franchise and Transition tags, revised | Yes | Position rate, or 10% more (first tag) or 20% more (second) | Two tags at most, counted from 2020, never twice by the same team. Extending allowed |
+  | 2021–2024 | Position tiers, 1 offense + 1 defense/ST | Yes. The tier set the opening bid and the compensation, not a cap on bids | Tier rate, or AAV × 1.10 | Not until he goes through the FA Auction |
+  | 2025 on | Position tiers, 1 offense + 1 defense/ST | **No.** The team that tags him keeps him | Tier rate, or AAV × 1.10 | Not until he goes through the FA Auction |
+
+  Tiers and the end of bidding were separate changes. The tier system was approved August 13, 2020, for the 2021 tags. Bidding ended with the 2025 tags. Sources: 2013 and 2018 rulebooks; commissioner announcements of August 24, 2019, May 16, 2020 and August 13, 2020; owners' meeting agenda of April 29, 2025; commissioner post of May 20, 2025. Transition-tag compensation for 2018–2020 isn't on file: the 2018 rulebook stops partway through that list.
+- **Tags that weren't carried out (Keith 2026-12-28).** Past unsuccessful nominations are visible to the commissioner only. From now on, an official nomination's status (completed, withdrawn or rejected) is public to all owners. Private drafts and private bids stay private. Only completed tags count in tag statistics, and an unsuccessful nomination changes no contract.
 - **Tag salary fallback (unranked players):** `max(lowest-tier salary for the position, prior-season AAV × 1.10 rounded up to $1K)`.
   - **A player with no positional rank is one who did not play** (0 scoring rows — full-season injury, holdout, etc.). The positional floor is what stops a missed season from making a player *cheaper* to tag than any ranked player at his position. **Confirmed Keith 2026-08-14** off the live case: Will Levis, 0 games, was priced at $7,000 (110% of a $6,000 salary) when the QB lowest-tier floor is $16,000 — "Levis sb 16K ... that is correct". In superflex a startable QB at $7,000 rewards not playing. Enforced in `build_tag_tracking.py` (the fallback branch previously used a flat `max(1000, base)` with no positional floor at all).
 
@@ -1028,7 +1041,7 @@ These are NOT native MFL transaction TYPEs; they're tracked in UPS-side dashboar
   - WR: T1=top 1-6, T2=top 7-14, T3=top 15-40
   - TE: T1=top 1-3, T2=top 4-6, T3=top 7-13
 - **Tag fallback (unranked players):** `max(lowest-tier salary for position, prior-AAV × 1.10 rounded up to $1K)`.
-- **Contract impact:** Creates 1-year tagged contract. **Tagged players cannot be extended OR MYM'd by ANY team until they enter FA Auction.** Mid-season drop does NOT reset this. Exception: if cut **before FA Auction starts**, normal rules resume.
+- **Contract impact:** Creates 1-year tagged contract. **Tagged players cannot be tagged again, extended OR MYM'd by ANY team until they go through the FA Auction.** No cut resets this by itself, whenever it happens (Keith 2026-12-28, §C8).
 - **Limit:** 1 offensive tag per team per year.
 
 ### T3.6 Tag — Defense / ST
@@ -1229,7 +1242,7 @@ These are invariants that must hold across the data layer for any 2026 contract 
 10. **Round 6 picks are NOT in `transactions_trades` with `asset_type='DRAFT_PICK'` or `'FUTURE_PICK'`.** If they appear, the trade is invalid.
 11. **For an extension event, the player must be in the final year (`contract_year=1`) OR be in an in-season WW pickup window days 15-28 OR an expired rookie pre-deadline.**
 12. **Tag eligibility:** player has 1 year remaining at end of prior season (= 0 years remaining heading into upcoming season). Cannot be pre-extended by same owner this year. Cannot be tagged by anyone else this year. **Once tagged, NEVER extend or MYM — period.** Tagged players MUST go to next summer's FA Auction (no path to re-extend). Mid-season drop does NOT reset this. Prior-year extensions DO NOT block tag eligibility.
-    - **Exception — offseason drop *before* the FA Auction (Keith 2026-06-07):** dropping a tagged player in the **offseason, before that summer's FA Auction**, **DOES reset** their tag eligibility — the player re-enters the auction, and whoever wins them gets a fresh `Vet-FAA` contract, so they're tag-eligible again in a future cycle. The "mid-season drop does NOT reset this" rule above applies to **in-season and post-auction** drops only. Rationale: the auction itself is the contract reset. FO enforcement: the 2027 tag-VALUE projection excludes players still carrying a live `Tag` contract; a dropped-and-re-won player surfaces as `Vet-FAA` (type ≠ Tag) and is therefore included again automatically.
+    - **Offseason drop *before* the FA Auction (Keith 2026-06-07, clarified 2026-12-28):** a tagged player dropped in the **offseason, before that summer's FA Auction**, re-enters the auction, and whoever wins him gets a fresh `Vet-FAA` contract, so he's tag-eligible again in a future cycle. **The auction is what resets it, not the drop.** A player who is dropped and then claimed on waivers stays limited, whenever the drop happened. FO enforcement: the 2027 tag-VALUE projection excludes players still carrying a live `Tag` contract; a dropped-and-re-won player surfaces as `Vet-FAA` (type ≠ Tag) and is therefore included again automatically.
 13. **For a comp-pick award, the retiring player must have been under contract** at retirement (excludes expired Veteran contracts; includes expired Rookie contracts). Comp pick is **additive** — does not displace any existing pick. Multiple Tier-1 retirees on same side → sequential slots (1.13, 1.14, 1.15… or 3.13, 3.14, 3.15…), not collapsed. PK/PN excluded from comp.
 14. **Once promoted from taxi, a player is never re-eligible for taxi.**
 15. **MYM 14-day clock from acquisition does not reset on trade.** Trade alone does not make a player MYM-eligible.
@@ -1996,7 +2009,7 @@ Inaugural Winter Meetings agenda. Several items here became 2016+ rules. Capture
 - **Payout overhaul** (2022-08-12): Champion $600→$900, 2nd $290→$450, 3rd $100→$150, Division winners $25→$50, Weekly HS $20→$30, new Toilet Bowl payouts.
 - COVID-IR/Taxi rule removed (2022-08-12).
 - **Trade window opened immediately after season end** (used to lock until March rollover).
-- Tag Auction + ERA switched to FA-Auction-style proxy bid with 3-day window (2022-05-03). ❓Need: what was format BEFORE this change? When did ERA itself start? Are tag results captured anywhere?
+- Tag Auction + ERA switched to FA-Auction-style proxy bid with 3-day window (2022-05-03). Before it, tags were also bid on in MFL's auction from 2018, and on the league forum from 2012 to 2017 (§C8). ❓Need: when did ERA itself start?
 
 ### 2023 — NO scoring changes (verified)
 2022→2023 diff: zero rule changes.
@@ -2090,7 +2103,7 @@ Inaugural Winter Meetings agenda. Several items here became 2016+ rules. Capture
 3. **In-season restructure ban year** (post-2017, slack/discord).
 4. **"Restructure-only-with-extension" overturn year** (same as #3).
 5. **6th-round PK/PN draft-night vote year** — review historical auction data for first PK/PN selection in Round 6.
-6. **Tag Auction + ERA pre-2022 format** — what was the format before 2022-05-03 proxy-bid switch?
+6. **ERA pre-2022 format** — what was the format before 2022-05-03 proxy-bid switch? (The tag half is answered: §C8, tag rules by season.)
 7. **Original ERA start year** — when did Expired Rookie Auction format itself start?
 8. **TE Premium vote year** — Keith says 2024; verify in Discord.
 
