@@ -8,6 +8,8 @@ import { PICTURE_HOSTS } from '../../scripts/lib/dist_config.mjs';
 import { doorSite, worker, signInEnv } from './door_site.mjs';
 import { fakeMfl, isMfl, OWNER } from '../lib/sign_in_world.mjs';
 import { DESK } from '../lib/desktop_answers.mjs';
+/** The day this league was made up on. The saved calendar is only used for a week after it was read, so the real date would fail this file on its own. */
+const NOW = Date.parse('2026-12-23T15:00:00Z');
 const tools = loadTools(), SIGN_IN = OWNER.id, ME = OWNER.fid;
 
 /** The made-up league as the league server would answer it. One of my players now costs $9,000 and is questionable; the saved copy says $5,000 and healthy. */
@@ -26,9 +28,9 @@ function leagueServer(s) {
   };
   const route = {
     '/api/me': (q) => (q.get('MFL_USER_ID') === SIGN_IN ? { ok: true, configured: true, franchise_id: ME, franchise_name: 'Mine' } : { ok: true, configured: false }),
-    '/api/current-lineup-week': () => ({ ok: true, week: 16, source: 'live_scoring', now_unix: Math.floor(Date.now() / 1000) }),
+    '/api/current-lineup-week': () => ({ ok: true, week: 16, source: 'live_scoring', now_unix: Math.floor(NOW / 1000) }),
     '/api/player-status': () => ({ ok: true, season: 2026, players: Object.fromEntries(s.rosters.rows.map((p) => [p.playerId, p === star ? { mfl: { status: 'Questionable', details: 'Made-up knee' } } : { roster: { status: '' } }])), mapped_mfl_ids: [], report_feed: { ok: true }, roster_feed: { ok: true }, mfl_feed: { ok: true } }),
-    '/api/lineup-matchups': (q) => ({ ok: true, week: Number(q.get('W')), season: { latestFinalWeek: 15, lastCompleteWeek: 15 }, matchups: { NEP: { opp: 'SEA', isHome: true, kickoff: Math.floor(Date.now() / 1000) + 86400, status: 'scheduled' } } }),
+    '/api/lineup-matchups': (q) => ({ ok: true, week: Number(q.get('W')), season: { latestFinalWeek: 15, lastCompleteWeek: 15 }, matchups: { NEP: { opp: 'SEA', isHome: true, kickoff: Math.floor(NOW / 1000) + 86400, status: 'scheduled' } } }),
     '/api/league-events': () => ({ ok: true, events: [], trade_lock: { state: 'none' } }),
     '/api/waivers/pending': () => ({ ok: true, known: true, rounds: [{ round: 1, picks: [{ add_pid: '9001', bid_dollars: 3000, drop_pid: '' }] }] }),
   };
@@ -48,7 +50,7 @@ test('Connected site: sign in, live updates, reviewed actions, and nothing but p
   const league = leagueServer(s), { env } = signInEnv(), server = doorSite(s, { relay: await worker(), env }); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + server.address().port; let browser; const errors = [];
   try {
     browser = await tools.pw.chromium.launch();
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } }), asked = []; page.setDefaultTimeout(8000);
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } }), asked = []; page.setDefaultTimeout(8000); await page.clock.setSystemTime(NOW);
     page.on('pageerror', (e) => errors.push(e.stack.slice(0, 400))); page.on('request', (r) => asked.push([r.method(), r.url()]));
     const ribbon = page.locator('#ups-ribbon'), dialog = page.locator('.udlg'), to = (route) => page.evaluate((r) => { location.hash = '#/' + r; }, route), axe = async () => assert.deepEqual(await runAxe(page, tools.axeSource), []);
     const finish = async () => { await dialog.getByRole('button', { name: 'Close', exact: true }).last().click(); await dialog.waitFor({ state: 'detached' }); };
