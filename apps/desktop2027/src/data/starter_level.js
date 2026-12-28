@@ -4,10 +4,9 @@ const kept = new WeakMap();
 /** { QB: 22, … }: starters a week at each position over the regular-season weeks played, to the nearest whole player. null when a week's lineups aren't all here. */
 export function startersAWeek(index, spots = 18, teams = 12) {
   if (kept.has(index)) return kept.get(index);
-  const total = {}, last = index.regularThrough; let all = 0;
-  for (const p of index.players) for (let w = 0; w < last; w++) if (p.lineups?.[w]?.started) { all += 1; if (p.pos) total[p.pos] = (total[p.pos] ?? 0) + 1; }
+  const last = index.regularThrough, spots_ = index.players.flatMap((p) => p.lineups?.slice(0, last).filter((l) => l?.started).map(() => p.pos) ?? []), all = spots_.length, total = new Map([...new Set(spots_)].filter(Boolean).map((pos) => [pos, spots_.filter((x) => x === pos).length]));
   // a team may leave a spot empty, so a few can be missing; a whole team's lineup can't
-  const out = last && all > last * spots * (teams - 1) ? Object.freeze(Object.fromEntries(Object.entries(total).map(([pos, n]) => [pos, Math.round(n / last)]))) : null;
+  const out = last && all > last * spots * (teams - 1) ? Object.freeze(Object.fromEntries([...total].map(([pos, n]) => [pos, Math.round(n / last)]))) : null;
   kept.set(index, out); return out;
 }
 /** The regular-season weeks he finished among that many at his position: { top, games, line }, or null when either isn't known. */

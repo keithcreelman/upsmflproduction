@@ -37,7 +37,7 @@ function boxes(index) { const book = statisticsBook(); if (kept?.index !== index
 let sums = null;
 /** Play-by-play sums for the same weeks. null when this copy has none. */
 function plays(index) { const book = statisticsBook(); if (sums?.index !== index) sums = { index, by: book && book.season === index.season ? efficiencySums(book, index.season, 1, index.regularThrough, (id) => index.byId.get(id)?.pos) : null }; return sums.by; }
-const signed = (v, d) => { const t = Math.abs(v).toFixed(d); return Number(t) === 0 ? t : `${v > 0 ? '+' : '−'}${t}`; }, asText = (f, v) => `${f.signed ? signed(v, f.digits) : v.toFixed(f.digits ?? 0)}${f.mark ?? ''}`;
+const signed = (v, d) => { const t = Math.abs(v).toFixed(d); return Number(t) === 0 ? t : `${v > 0 ? '+' : '−'}${t}`; }, asText = (f, v) => `${f.signed ? signed(v, f.digits) : v.toFixed(f.digits)}${f.mark ?? ''}`;
 /** The middle player at a position, in words, for each rate that has one: [[key, position, text, players]]. */
 export function middles(index, positions = Object.keys(SHOWS)) {
   const box = boxes(index), by = plays(index); if (!box || !by) return [];
