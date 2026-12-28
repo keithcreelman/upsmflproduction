@@ -24,7 +24,7 @@ export function BuyLow({ snapshot, franchiseId }) {
   let waiting = false; const later = () => { if (waiting) return; waiting = true; queueMicrotask(() => { waiting = false; if (host.isConnected) draw(); }); };
   function draw() {
     const next = nextColumns(weekFacts({ index, snapshot }, later)), pay = (p) => p.contract?.currentSalary;
-    host.replaceChildren(h('p', { class: 'pl-buylow-top' }, h('span', { class: 'ulab mk-info', title: 'A proposed list to try. It may change after the commissioner’s review.' }, 'Proposed'), ' ', h('b', null, 'Already on other UPS teams, not free agents. '), roles ? `${plural(rows.length, 'starter')} down at least ${Math.round(100 - 100 * DIP.points)}% over the last four games while keeping at least ${Math.round(100 * DIP.chances)}% of their chances.` : 'This needs NFL box scores, which aren’t available here.'),
+    host.replaceChildren(h('p', { class: 'pl-buylow-top' }, h('b', null, 'Already on other UPS teams, not free agents. '), roles ? `${plural(rows.length, 'starter')} down at least ${Math.round(100 - 100 * DIP.points)}% over the last four games while keeping at least ${Math.round(100 * DIP.chances)}% of their chances.` : 'This needs NFL box scores, which aren’t available here.'),
       ...(rows.length ? [DataTable({ caption: 'Starters on other UPS teams who are down lately', tableClass: 'pl-buylow-t', rows, sort: { key: 'ppg', dir: 'desc' }, columns: [
         { key: 'name', label: 'Player', id0: true, phone: 'name', render: (r) => PlayerButton(r.player, open, { pos: true }) },
         { key: 'own', label: 'UPS team', sortable: true, phone: 'under', sortValue: (r) => franchiseById(r.player.franchiseId)?.name ?? null, render: (r) => franchiseById(r.player.franchiseId)?.name ?? none('Not known') },

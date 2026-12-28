@@ -532,7 +532,7 @@ html.ups-theme-hc :is(.mk-camp,.market-trade-side,.mk-col,.mk-now) { --team:var(
 #market-panel > .ubtn { justify-self:start; }
 @media (width < 600px) {
   .market-real .market-side.mk-views { flex-wrap:nowrap; overflow-x:auto; margin-inline:calc(var(--ups-column-margin) * -1); padding-inline:var(--ups-column-margin); } .mk-views > * { flex:none; white-space:nowrap; }
-  .market-results.sx-main > .mk-filters { margin-inline:var(--ups-space-4); } .mk-find { flex:1 1 0; width:auto; } .mk-more { order:1; } .mk-pos { order:2; } .mk-filters > .mk-chips:last-child { order:3; } .mk-pos { flex-wrap:nowrap; overflow-x:auto; max-width:100%; } .mk-pos .mk-chip { flex:none; } .mk-filters .sx-gap { display:none; }
+  .market-results.sx-main > .mk-filters { margin-inline:var(--ups-space-4); } .mk-find { flex:1 1 0; width:auto; } .mk-pos { order:1; } .mk-more { order:2; } .mk-keep { order:4; } .mk-filters > .mk-chips:last-child { order:3; } .mk-pos { flex-wrap:nowrap; overflow-x:auto; max-width:100%; } .mk-pos .mk-chip { flex:none; } .mk-filters .sx-gap { display:none; }
 }
 @media (width < 600px) { .market-results.sx-main table.dt :is(.player-name,.player-name .ubtn) { white-space:normal; min-width:0; max-width:100%; } }
 
@@ -607,3 +607,5 @@ html.ups-theme-hc :is(.mk-camp,.market-trade-side,.mk-col,.mk-now) { --team:var(
 /* A tablet keeps the title and its two links on one row, and a wide page gives the title's note room for two lines. */
 @media (600px <= width < 1100px) { .mk-band .sx-where { flex:1 1 40ch; } .mk-band .sx-right { order:0; flex:0 0 auto; } .mk-band .sx-figs { order:1; flex:1 1 100%; } }
 @media (width >= 1400px) { .mk-band .sx-where { flex:0 1 40ch; } }
+/* The narrowest phones: the date takes two lines instead of running off the screen, and the help link its own row. */
+@media (width < 360px) { .mk-band .sx-figs { gap:var(--ups-space-3); } .mk-band .sx-fig :is(b,small) { white-space:normal; } .mk-band .sx-figs { grid-template-columns:auto auto minmax(0,1fr); } .sx-band.mk-band .sx-right { flex-wrap:wrap; } .mk-band .sx-where { flex:1 0 auto; } }
