@@ -2,9 +2,9 @@
 // scores by week, and NFL box scores and play-by-play saved with this version. There is no forecast, no expected fantasy points and no rating made up for the page.
 import { h } from '../../lib/dom.js';
 import { recentForm } from '../../data/player_stats.js';
-import { boxTotals, statisticsBook } from '../../data/statistics_model.js';
-import { FIGURES, LEAST, SHOWS, efficiencySums, figureOf, luck, middleOf } from '../../data/efficiency.js';
-import { startersAWeek, startableWeeks } from '../../data/starter_level.js';
+import { boxTotals, statisticsBook, teamWeeks } from '../../data/statistics_model.js';
+import { FIGURES, LEAST, SHOWS, efficiencySums, figureOf, margin, middleOf } from '../../data/efficiency.js';
+import { STARTABLE_LEAST, availability, playedWeeks, startersAWeek, startableWeeks } from '../../data/starter_level.js';
 import { weeksText } from '../standings/as_of.js';
 import { none } from './parts.js';
 import { small } from './desk.js';
@@ -28,13 +28,21 @@ const shown = (v, d, mark = '') => `${v.toFixed(d).replace('-', '−')}${mark}`;
 /** The value a share of the way through a list, between its neighbors when it falls between them. */
 export function quantile(values, share_) { const a = [...values].sort((x, y) => x - y), at = (a.length - 1) * share_, lo = Math.floor(at); return a.length ? a[lo] + (a[Math.min(lo + 1, a.length - 1)] - a[lo]) * (at - lo) : null; }
 /** The middle half of his scored regular-season games: { from, to, middle, spread }. spread: how wide that is against his middle game, so 0 is the same every week. null under six games. */
-export function usualRange(p, through) {
-  const got = p.finishes.filter((f) => f.week <= through && f.points !== null).map((f) => f.points); if (got.length < 6) return null;
+export function usualRange(p, index) {
+  const got = playedWeeks(p, index).map((f) => f.points); if (got.length < 6) return null;
   const from = quantile(got, 0.25), to = quantile(got, 0.75), middle = quantile(got, 0.5); return { from, to, middle, spread: middle > 0 ? (to - from) / middle : null, games: got.length };
 }
 let kept = null;
 /** NFL box scores for the regular season, once for each copy of the league. null when this copy has none. */
 function boxes(index) { const book = statisticsBook(); if (kept?.index !== index) kept = { index, box: book && book.season === index.season ? boxTotals(book, book.season, 1, index.regularThrough, (id) => index.byId.get(id)?.pos) : null }; return kept.box; }
+let teams = null;
+/** The teams he may have been on in a week he has no line for: the one before it and the one after it, or today's when there is none after. */
+function teamsNear(index, { id, team }) {
+  const book = statisticsBook(); if (teams?.season !== index.season || teams.book !== book) teams = { season: index.season, book, by: book ? teamWeeks(book, index.season) : null };
+  const lines = teams.by?.get(id) ?? []; return (week) => [lines.filter(([w]) => w <= week).at(-1)?.[1], lines.find(([w]) => w > week && w <= index.through)?.[1] ?? team].filter(Boolean);
+}
+/** How many of his NFL team's games he played in the weeks the index covers. */
+export const gamesOf = (p, index) => availability(p, index, teamsNear(index, p));
 let sums = null;
 /** Play-by-play sums for the same weeks. null when this copy has none. */
 function plays(index) { const book = statisticsBook(); if (sums?.index !== index) sums = { index, by: book && book.season === index.season ? efficiencySums(book, index.season, 1, index.regularThrough, (id) => index.byId.get(id)?.pos) : null }; return sums.by; }
@@ -44,7 +52,7 @@ export function middles(index, positions = Object.keys(SHOWS)) {
   const box = boxes(index), by = plays(index); if (!box || !by) return [];
   return positions.flatMap((pos) => SHOWS[pos].filter((k) => FIGURES[k].unit).map((k) => { const m = middleOf(k, pos, by, box.byId, (id) => index.byId.get(id)?.pos); return m ? [k, pos, asText(FIGURES[k], m.value), m.players] : null; }).filter(Boolean));
 }
-/** Efficiency and opportunity, each for the positions it means something at. A rate says how many plays it comes from, and says so when they are too few. early: show those too, each marked with how far luck could have moved it. */
+/** Efficiency and opportunity, each for the positions it means something at. A rate says how many plays it comes from, and says so when they are too few. early: show those too, each marked with how far off it could be. */
 function efficiencyColumns(d, pos, early) {
   const { index } = d, box = boxes(index), by = plays(index), here = box && by, get = (k, r) => (here && r.pos in SHOWS ? figureOf(k, r.pos, by.get(r.id), box.byId.get(r.id)?.totals, early) : null), top = pos in SHOWS && here ? new Map(middles(index, [pos]).map(([k, , text]) => [k, text])) : new Map();
   const missing = (r, k) => (!here ? small('Not in this copy') : none(FIGURES[k].pos.includes(r.pos) ? 'No plays on record' : 'Not for his position')), few = (f, got) => h('span', { class: 'mx-proj' }, small('Too few'), small(`${got.count} ${f.unit}`));
@@ -56,20 +64,20 @@ function efficiencyColumns(d, pos, early) {
       return h('span', { class: 'mx-does' }, parts.map(([f, g]) => h('span', null, g.enough ? h('b', null, asText(f, g.value)) : g.value !== null ? Early(list[0], g) : small('Too few plays:'), small(g.value !== null ? ` ${f.short === 'EPA' ? f.label : f.label.toLowerCase()}${f.unit ? ` (${g.count})` : ''}` : ` ${g.count} of ${LEAST[r.pos]} ${f.unit}`)))); } },
   };
 }
-/** A rate from a small sample: lighter than one that can be compared, with a sign that says so and how far luck alone could have moved it. */
-const Early = (k, got) => { const f = FIGURES[k], by = luck(k, got.count), off = by === null ? null : `${by.toFixed(f.digits)}${f.mark ?? ''}`; return h('span', { class: 'mx-early', title: `Small sample: ${got.count} ${f.unit}.${off ? ` Luck alone often moves this by ${off} either way.` : ''}` }, asText(f, got.value), off ? ` ±${off}` : small(' few'), h('span', { class: 'sr-only' }, ' small sample')); };
+/** A rate from a small sample: lighter than one that can be compared, with a sign that says so and how far off it could be. */
+const Early = (k, got) => { const f = FIGURES[k], by = margin(k, got.count), off = by === null ? null : `${by.toFixed(f.digits)}${f.mark ?? ''}`; return h('span', { class: 'mx-early', title: `Small sample: ${got.count} ${f.unit}.${off ? ` With so few plays, his real rate could be up to about ${off} higher or lower.` : ''}` }, asText(f, got.value), off ? ` ±${off}` : small(' few'), h('span', { class: 'sr-only' }, ' small sample')); };
 /** pos: the position the table is narrowed to, or 'all': then each of his statistics has a column of its own. early: small samples are showing. */
 export function formColumns(d, pos, early = false) {
-  const { index } = d, box = boxes(index), trends = new Map(), trend = (r) => { if (!trends.has(r.id)) trends.set(r.id, r.player ? recentForm(r.player) : null); return trends.get(r.id); }, range = (r) => (r.player ? usualRange(r.player, index.regularThrough) : null), of = (r) => box?.byId.get(r.id) ?? null;
+  const { index } = d, box = boxes(index), trends = new Map(), trend = (r) => { if (!trends.has(r.id)) trends.set(r.id, r.player ? recentForm(r.player) : null); return trends.get(r.id); }, range = (r) => (r.player ? usualRange(r.player, index) : null), of = (r) => box?.byId.get(r.id) ?? null;
   const weeks = weeksText(1, index.regularThrough), cell = (r, [, value, digits, mark]) => { const b = of(r), v = b ? value(b) : null; return v === null ? null : shown(v, digits, mark); };
   const list = Object.hasOwn(DOES, pos) ? DOES[pos] : null, missing = () => (box ? none('No NFL statistics') : small('Not in this copy'));
   return {
-    gms: { label: 'Games', num: true, sortValue: (r) => r.player?.games ?? null, render: (r) => (r.player?.games ? String(r.player.games) : none('No games')) },
+    gms: { label: 'Games played', phoneLabel: 'Played', sub: 'of his team’s', num: true, sortValue: (r) => { const a = r.player ? gamesOf(r.player, index) : null; return a ? a.share : null; }, render: (r) => { const a = r.player ? gamesOf(r.player, index) : null, got = r.player ? playedWeeks(r.player, index).length : null; return !got ? none('No games') : !a ? h('span', { title: 'No NFL team has him now, so there is no count of games he missed.' }, String(got)) : h('span', { title: a.missed.length ? `No MFL score in Week ${a.missed.join(', ')}. MFL doesn’t say why.` : 'He missed none.' }, `${a.played} of ${a.of}`); } },
     apr: { label: 'PPG rank', num: true, sortValue: (r) => r.player?.ppgRank?.rank ?? null, render: (r) => (r.player?.ppgRank ? r.pos + r.player.ppgRank.rank : none('Too few games to rank')) },
     tr: { label: 'Trend', sub: 'last 4 vs. earlier games', num: true, sortValue: (r) => { const t = trend(r); return t ? t.lately - t.before : null; }, render: (r) => { const t = trend(r); if (!t) return none('Fewer than eight games'); const by = t.lately - t.before, word = t.turn > 0 ? 'up' : t.turn < 0 ? 'down' : 'not clear';
       return h('span', { class: `mx-trend${t.turn ? '' : ' is-flat'}`, title: `${one(t.lately)} a game over his last four, ${one(t.before)} in the ${t.games - 4} before.${t.turn ? ' Fewer than one group of four games in ten is that far out.' : ' His other games vary by this much too, so it isn’t clear.'}` }, h('span', { 'aria-hidden': 'true' }, t.turn > 0 ? '▲ ' : t.turn < 0 ? '▼ ' : ''), h('b', null, `${by > 0 ? '+' : ''}${one(by)}`), small(` ${word}`)); } },
     con: { label: 'Usual range', sub: 'middle half of games', num: true, sortValue: (r) => { const x = range(r); return x?.spread == null ? null : -x.spread; }, render: (r) => { const x = range(r); return x ? h('span', { title: `Half of his ${x.games} games were in this range. His middle game was ${one(x.middle)}.` }, `${Math.round(x.from)}–${Math.round(x.to)}`) : none('Fewer than six games'); } },
-    stw: { label: 'Startable weeks', phoneLabel: 'Startable', sub: startersAWeek(index)?.[pos] ? `top ${startersAWeek(index)[pos]} at ${pos}` : 'by his position', num: true, sortValue: (r) => { const t = startableWeeks(r.player, index); return t && (!t.few || early) ? t.share : null; }, render: (r) => { const t = startableWeeks(r.player, index); return t ? h('span', { class: 'mx-proj', title: `${plural(t.top, 'week')} in the top ${t.line} at ${r.pos}, about how many UPS teams start, of the ${plural(t.games, 'game')} he played.${t.few ? ` Under ${index.ppgMinimum} games, so he isn’t put in order.` : ''}` }, t.few ? h('span', { class: 'mx-early' }, `${Math.round(t.share)}%`) : h('b', null, `${Math.round(t.share)}%`), small(t.few ? `${t.top} of ${t.games}, few games` : `${t.top} of ${plural(t.games, 'game')}`)) : none('No games'); } },
+    stw: { label: 'Startable weeks', phoneLabel: 'Startable', sub: startersAWeek(index)?.[pos] ? `top ${startersAWeek(index)[pos]} at ${pos}` : 'by his position', num: true, sortValue: (r) => { const t = startableWeeks(r.player, index); return t && (!t.few || early) ? t.share : null; }, render: (r) => { const t = startableWeeks(r.player, index); return t ? h('span', { class: 'mx-proj', title: `${plural(t.top, 'week')} in the top ${t.line} at ${r.pos}, about how many UPS teams start, of the ${plural(t.games, 'game')} he played. Games he missed aren’t in it.${t.few ? ` Under ${STARTABLE_LEAST} games, so he isn’t put in order.` : ''}` }, t.few ? h('span', { class: 'mx-early' }, `${Math.round(t.share)}%`) : h('b', null, `${Math.round(t.share)}%`), small(`${t.top} of ${t.games}${t.few ? ', few' : ''}`, h('span', { class: 'mx-long' }, t.few ? ' games' : ' played'))) : none('No games'); } },
     ...efficiencyColumns(d, pos, early),
     ...(list ? Object.fromEntries(list.map((s, i) => [`st${i}`, { label: s[0], num: true, sortValue: (r) => { const b = of(r); return b ? s[1](b) : null; }, render: (r) => cell(r, s) ?? missing() }])) : {}),
     key: { label: 'Main statistics', sub: `NFL, ${weeks}`, render: (r) => { const some = (DOES[r.pos] ?? []).slice(0, 3).map((s) => [cell(r, s), s[0]]).filter(([v]) => v !== null); return some.length ? h('span', { class: 'mx-does' }, some.map(([v, word]) => h('span', null, h('b', null, v), small(` ${word}`)))) : missing(); } },

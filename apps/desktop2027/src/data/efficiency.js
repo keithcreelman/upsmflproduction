@@ -6,11 +6,11 @@
 const over = (a, b) => (typeof a === 'number' && b > 0 ? a / b : null);
 /** What a rate needs before it is shown: the most plays that still leaves enough players to compare. Tested December 27, 2026; the results are in the page's own notes. */
 export const LEAST = Object.freeze({ QB: 100, RB: 100, WR: 50, TE: 50 });
-/** Under this many plays there is no figure to look at in any view, only the count: at ten, luck alone moves a receiver's EPA per target by 0.4. */
+/** Under this many plays there is no figure to look at in any view, only the count: at ten, a receiver's EPA per target could be 0.8 off either way. */
 export const FLOOR = 10;
 /**
  * The figures, by column. e: his play-by-play sums; b: his box score sums. A rate has `count`, what it is a rate of, and `unit`. An amount has neither.
- * play: how far one play's result usually is from the average, in the figure's own units, over the 2026 plays saved here; a catch is yes or no, so its own is worked out from the middle catch rate, 66%. Luck moves a rate by about that over the square root of its plays.
+ * play: how far one play's result usually is from the average, in the figure's own units, over the 2026 plays saved here; a catch is yes or no, so its own is worked out from the middle catch rate, 66%. A rate is usually off by about that over the square root of its plays.
  * [positions, name, short name, what it counts]
  */
 export const FIGURES = Object.freeze({
@@ -41,8 +41,12 @@ export function efficiencySums(book, season, from, to, positionOf) {
   return out;
 }
 const NOTHING = Object.freeze({});
-/** How far luck alone usually moves a rate made from this many plays, or null for one that hasn't been measured. About one time in three it is further off than this. */
-export const luck = (key, count) => (FIGURES[key].play && count > 0 ? FIGURES[key].play / Math.sqrt(count) : null);
+/**
+ * The ±: how far a rate from this many plays can be from the player's own long-run rate, just because it is so few plays. Two standard errors of an average, so about
+ * 19 times in 20 the long-run rate is inside it, or null for a rate whose spread hasn't been measured. It counts nothing else: not opponents, his role, an injury, or what
+ * happens next. Checked December 27, 2026 on every player's odd weeks against his even weeks: the two halves were inside it 95 times in 100.
+ */
+export const margin = (key, count) => (FIGURES[key].play && count > 0 ? 2 * FIGURES[key].play / Math.sqrt(count) : null);
 /** One figure for one player: { value, count, enough }, or null when there is nothing on record. value is null when the count is under the least; count is null for an amount. small: show a rate from FLOOR plays up; enough still says whether it can be compared. */
 export function figureOf(key, pos, sums, box, small = false) {
   const f = FIGURES[key]; if (!f?.pos.includes(pos) || !box) return null; if (f.unit && f.count(sums ?? NOTHING, box) === undefined) return null;

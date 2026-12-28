@@ -1,6 +1,7 @@
 // The short name of a contract action, the same on every page, with its color and how far along it is. Both are always written as well: the color repeats the
 // kind, and the outline repeats the stage. Only something that has really happened is filled in, so a player who can be tagged never looks tagged.
 import { h } from '../../lib/dom.js';
+import { ANY_HELD } from '../../data/tag_holds.js';
 
 export const ACTIONS = Object.freeze({
   mym: ['MYM', 'Mid-Year Multi: keeps a player on a one-year contract for two or three years at the same salary', 'MYM made'], extend: ['Extension', 'Adds one or two years to a contract in its last year', 'Extended'],
@@ -33,5 +34,5 @@ export const actionMark = (kind) => { const key = actionKey(kind); return key ? 
 /** What the colors and the outlines mean, for a page that shows several. */
 export const ActionKey = () => h('details', { class: 'fo-how act-key', 'data-more': 'act-key' }, h('summary', { 'data-fk': 'act-key' }, 'What the colors and outlines mean'), h('div', { class: 'act-key-b' },
   h('div', null, h('b', null, 'The color is the kind of action'), h('p', { class: 'act-row' }, Object.keys(ACTIONS).map((k) => ActionTag(k, 'open')))),
-  h('div', null, h('b', null, 'The outline is how far along it is'), h('dl', null, Object.entries(STAGES).map(([k, [name, means]]) => [h('dt', null, ActionTag('extend', k, name)), h('dd', null, means)]))),
+  h('div', null, h('b', null, 'The outline is how far along it is'), h('dl', null, Object.entries(STAGES).filter(([k]) => k !== 'ask' || ANY_HELD).map(([k, [name, means]]) => [h('dt', null, ActionTag('extend', k, name)), h('dd', null, means)]))),
   h('p', { class: 'muted' }, 'Red is only for a broken rule or an error. “In your plan” is a note to yourself: nothing has been sent.')));

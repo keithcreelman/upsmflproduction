@@ -8,7 +8,8 @@ import { SIM_FRANCHISES } from '../../data/sim_franchises.js';
 import { moneyCompact, plural } from '../../format/index.js';
 import { openPlayerProfile } from '../player/profile.js';
 import { kindOpen } from '../../data/cap_season.js';
-import { openingNote, lastExtendedElsewhere, EXTENDED_ELSEWHERE } from '../../data/cap_team.js';
+import { openingNote } from '../../data/cap_team.js';
+import { tagHold } from '../../data/tag_holds.js';
 import { doesWords } from './intent.js';
 import { tagStatus, reviewWords } from '../../data/tag_status.js';
 import { sectionHref } from '../kit/kit.js';
@@ -29,13 +30,13 @@ export function actionsOf(d, r) {
   const x = d.terms(r.id), { now } = d, { cal, opens } = d.D, list = []; if (!x) return list;
   const begins = opens?.at ?? null, off = (kind) => begins !== null && (now < begins || kindOpen(d.team.off, kind) !== true);
   for (const w of d.E.players.get(r.id)?.win ?? []) list.push({ r, k: w[0], what: KIND[w[0]], st: now >= w[1] ? 'closed' : w[2] && now < opensAt(w) ? 'soon' : 'open', from: opensAt(w), to: w[1] });
-  if (x.tg) { const to = dayEnd(cal.tagDeadline); list.push({ r, k: 'tag', ask: lastExtendedElsewhere(r), what: x.tg.s === 'offense' ? 'Offense tag' : 'Defense tag', st: to && now >= to ? 'closed' : off('tag') ? 'off' : 'open', from: begins, to, day: cal.tagDeadline }); }
+  if (x.tg) { const to = dayEnd(cal.tagDeadline); list.push({ r, k: 'tag', ask: Boolean(tagHold(r)), what: x.tg.s === 'offense' ? 'Offense tag' : 'Defense tag', st: to && now >= to ? 'closed' : off('tag') ? 'off' : 'open', from: begins, to, day: cal.tagDeadline }); }
   const later = x.y.slice(1); if (later.length > 1 && !x.rk && later.reduce((a, b) => a + b, 0) > 1000 * later.length) { const to = dayEnd(cal.contractDeadline); list.push({ r, k: 'rs', what: 'Restructure', st: to && now >= to ? 'closed' : off('restructure') ? 'off' : 'open', from: begins, to, day: cal.contractDeadline }); }
   if (x.es === 'later' && x.y.length === 2 && !x.rk) list.push({ r, k: 'ext', what: 'Extension', st: 'next' }); if (x.op) list.push({ r, k: 'opt', what: 'Rookie option', st: 'next' });
   return list.filter((a) => a.st !== 'closed' || now - a.to < FOUR_WEEKS);
 }
 const When = (d, a) => { const say = a.day ? day(a.day) : a.to ? at(a.to) : null; return a.st === 'open' ? (a.to ? [`Closes ${say}`, small(leftWords(a.to, d.now))] : ['Closes at the contract deadline', small('date not set')]) : a.st === 'soon' ? [`Opens ${at(a.from)}`, small(`closes ${say}`)] : a.st === 'closed' ? `Closed ${say}`
-  : a.st === 'off' ? ['When the commissioner turns it on', small(say ? `closes ${say}` : 'closes at the contract deadline, date not set'), a.ask ? h('span', { class: 'gd-block' }, small(EXTENDED_ELSEWHERE)) : null] : a.k === 'opt' ? `By the ${a.r.end} contract deadline` : [`By the ${d.next} contract deadline`, small(d.D.cal.contractDeadline ? day(d.D.cal.contractDeadline) : 'date not set')]; };
+  : a.st === 'off' ? ['When the commissioner turns it on', small(say ? `closes ${say}` : 'closes at the contract deadline, date not set'), a.ask ? h('span', { class: 'gd-block' }, small(`Awaiting review: ${tagHold(a.r)}`)) : null] : a.k === 'opt' ? `By the ${a.r.end} contract deadline` : [`By the ${d.next} contract deadline`, small(d.D.cal.contractDeadline ? day(d.D.cal.contractDeadline) : 'date not set')]; };
 /** What one choice does to the cap room, season by season, from the planner: the same sum Cap Plan shows. null when it can't be counted with this plan. */
 const effectOf = (d, m) => { const z = d.holds(m) ? d.x.items.find((i) => moveKey(i.m) === moveKey(m)) : d.place(m).r; return z?.ok ? doesWords(d, z) : null; };
 const Price = (d, a) => { const x = d.terms(a.r.id), part = (v, t) => h('span', { class: 'gd-block' }, v == null ? 'Not known' : usd(v), ' ', small(t)); return a.k === 'mym' ? part(x.y[0], 'a year, two or three years') : a.k === 'extend' || a.k === 'ext' ? (x.e1 == null && x.e2 == null ? 'Not known' : [part(x.e1, 'one year'), part(x.e2, 'a year for two')])

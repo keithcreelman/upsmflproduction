@@ -152,6 +152,20 @@ export function indexForWeeks(index,from,to){
  for(const p of players)Object.freeze(p);
  return Object.freeze({...index,from,to,ppgMinimum,players:Object.freeze(players),byId:new Map(players.map(p=>[p.id,p]))});
 }
+const then=new WeakMap();
+/** The index as it stood before one week: no score, finish, lineup or rank from that week or any later one is in it. Built once for each week. Who he is, his team and his contract are today's. */
+export function indexBefore(index,week){
+ if(!then.has(index))then.set(index,new Map());
+ const kept=then.get(index);if(kept.has(week))return kept.get(week);
+ const through=Math.min(week-1,index.through),regularThrough=Math.min(through,index.regularThrough),ppgMinimum=Math.max(1,Math.ceil(regularThrough/2));
+ const players=index.players.map(p=>{const allWeeks=p.allWeeks.slice(0,through),counted=p.counted.slice(0,through),four=allWeeks.filter(v=>v!==null).slice(-4),recent=allWeeks.slice(-4).filter(v=>v!==null);
+  return {...p,weeks:allWeeks,allWeeks,counted:p.counted===p.allWeeks?allWeeks:counted,finishes:p.finishes.slice(0,through),lineups:p.lineups.slice(0,through),later:[],projected:null,...figures(allWeeks.slice(0,regularThrough)),
+   lastFour:average(four),lastFourGames:four.length,recentGames:recent.length,recentPPG:average(recent),gaps:null,pointsRank:null,ppgRank:null};});
+ if(regularThrough)rankAll(players,1,regularThrough,ppgMinimum);
+ for(const p of players)Object.freeze(p);
+ const out=Object.freeze({...index,before:week,through,regularThrough,ppgMinimum,projections:null,players:Object.freeze(players),byId:new Map(players.map(p=>[p.id,p]))});
+ kept.set(week,out);return out;
+}
 const built=new WeakMap();
 /** The index for a set of league data, built once. */
 export function playerIndex(snapshot){

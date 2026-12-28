@@ -2,7 +2,7 @@
 import {h} from '../../lib/dom.js';
 import {Button} from '../controls/controls.js';
 import {DataTable} from '../table/table.js';
-import {calendarDay,canTag,lastExtendedElsewhere,EXTENDED_ELSEWHERE,dayLabel,openingWords,openingNote,EACH_KIND} from '../../data/cap_team.js';
+import {calendarDay,canTag,dayLabel,openingWords,openingNote,EACH_KIND} from '../../data/cap_team.js';
 import {tagBoard,tagPriceList,tagBasis} from '../../data/tag_plan.js';
 import {TAG_BANDS} from '../../data/tag_prices.js';
 import {kindOpen,notOpenYet} from '../../data/cap_season.js';
@@ -22,15 +22,16 @@ import {ActionTag} from './action_tag.js';
 import {ownOr,your} from '../kit/own.js';
 import {notMine} from './plan_panel.js';
 import {TagTracker} from './tag_tracker_view.js';
+import {ANY_HELD,tagHold} from '../../data/tag_holds.js';
 // Prices put tied players in name order, so one tied across a price line can be priced a line lower: that is said.
 const unranked=r=>['PK','PN'].includes(r.pos);
 export const tiedBelow=({tag})=>tag.tied&&tag.band>0&&TAG_BANDS[tag.group][tag.band].from===tag.rank?'He is tied on points with '+tag.group+' '+(tag.rank-1)+', which has the higher price. Ties go in name order.':null;
-const toAsk=l=>l.filter(lastExtendedElsewhere).length;
+const toAsk=l=>l.filter(tagHold).length;
 const eligibleWords=l=>{const ask=toAsk(l);return (l.length-ask)+' eligible'+(ask?', '+ask+' awaiting review':'');};
 const priceOf=t=>t.price===null?h('span',null,'No estimate.'):h('strong',null,'Estimate ',t.atLeast?'at least ':'',money(t.price));
 // The rank that sets his price. It counts other weeks than the regular-season rank beside his name on the roster, so the weeks are always said.
 const rankWords=r=>expiringRookie(r)?r.rank?r.pos+' '+r.rank.rank+' in points, regular season.':'':unranked(r)?'Points rank isn’t used for kickers and punters.':r.tag.rank?r.tag.group+' '+r.tag.rank+' in points'+(r.tag.through?', Weeks 1 to '+r.tag.through:'')+'.':'No points rank.';
-const reasons=r=>[r.tag.why,tiedBelow(r),...(r.tag.notes??[]),lastExtendedElsewhere(r)?EXTENDED_ELSEWHERE:null].filter(Boolean).join(' ');
+const reasons=r=>[r.tag.why,tiedBelow(r),...(r.tag.notes??[]),tagHold(r)?'Awaiting review: '+tagHold(r):null].filter(Boolean).join(' ');
 /** Tags: this owner's own choices, or the tracker every owner sees. */
 export function TagsView(d,{selected,onSelect}){
  const out=h('div'),draw=()=>{const on=viewParts()[1]==='league'?'league':'mine',go=v=>{keepView('front-office','Contract Actions','tags',v==='league'?'league':null);draw();out.querySelector('[data-fk="Whose tags:'+v+'"]')?.focus();};
@@ -66,7 +67,7 @@ function Panel(d,{row,chosen,kept,cycle,season,open,passed,draw}){
  const {team}=d,{side,price,atLeast}=row.tag,now=chosen[side]??null,on=now===row,others=team.rows.filter(r=>r!==row&&canTag(r)&&r.tag.side===side),other=chosen[side==='offense'?'defense':'offense']??null,moves=[row,other].filter(Boolean).map(r=>({id:r.id,kind:'tag'})),past=tagsOfPlayer(row.id);
  const button=(label,o)=>{const b=Button({label,...o});b.dataset.fk='tag-'+label;return b;},choose=()=>{const was=on?null:kept.choose(side,row.id);if(on)kept.clear(side);draw();say(on?row.name+' is no longer chosen.':row.name+' is chosen, not locked.'+(was?' He replaces '+d.nameOf(was)+'.':'')+(kept.kept?'':' It won’t be kept after this visit.'));document.querySelector('[data-fk="tag-choose"]')?.focus();};
  const pick=button(on?'Take back your choice':'Choose',{disabled:passed||price===null||notMine(d),describedBy:'fo-tag-note',onClick:choose});pick.dataset.fk='tag-choose';
- return h('section',{class:'fo-tag-panel','aria-label':'Tag '+row.name},h('h3',{class:'fo-h',tabindex:'-1'},h('span',null,ActionTag('tag',lastExtendedElsewhere(row)?'ask':open===true?'open':'can'),' '+row.name),on?Tag('Chosen, not locked','is-soon'):null),
+ return h('section',{class:'fo-tag-panel','aria-label':'Tag '+row.name},h('h3',{class:'fo-h',tabindex:'-1'},h('span',null,ActionTag('tag',tagHold(row)?'ask':open===true?'open':'can'),' '+row.name),on?Tag('Chosen, not locked','is-soon'):null),
   facts([['Official tag salary','Not set yet',price===null?reasons(row):[atLeast?'This site’s estimate is at least ':'This site’s estimate is ',h('strong',null,moneyExact(price)),'. ',reasons(row)]],['Contract after','One year, '+cycle+', at the tag salary'],['Uses',your(d.me,'Your')+' only '+cycle+' tag for '+(side==='offense'?'offense':'defense, kickers and punters')],['After it is locked','Final. He can be traded. He can’t be extended or given an MYM, and he goes to the next auction.'],
    others.length?[others.length===1?others[0].name:'The '+others.length+' others on this side',others.length===1?'If you lock '+row.name+', he can’t be tagged.':'If you lock '+row.name+', none of them can be tagged.']:null,past.length?['Tagged before',past.map(t=>t.season+': '+moneyExact(t.salary)).join(', ')]:null]),
   price===null?null:RoomTable(planOf(team,moves),your(d.me,'Your')+' cap with '+[row,other].filter(Boolean).map(r=>r.name).join(' and ')+' tagged'),price===null?null:h('p',{class:'muted cap'},'Tag prices are estimates until the league sets them for '+cycle+', so these totals are too.'),price!==null&&other?h('p',{class:'muted cap'},'With your other choice, '+other.name+', counted too.'):null,
@@ -77,7 +78,7 @@ function Panel(d,{row,chosen,kept,cycle,season,open,passed,draw}){
 /** What there is to use and what has been done with it: can be tagged, tags allowed, planned here, and final. Four different things, never one number. */
 function Allowed(d,status){
  const names=rows=>rows.length?rows.map(r=>r.name).join(', '):'None',own=!notMine(d);
- return table(status.season+' tags: who can be tagged, how many are allowed, and what is planned',[['Side','l'],'Can be tagged','Awaiting review','Tags allowed',...(own?[['Your choice, not locked','l'],['In your Cap Plan','l']]:[]),['Final','l']],
-  status.sides.map(s=>[[h('strong',null,s.label),h('small',{class:'gd-block'},s.covers)],String(s.can.length),s.review.length?[String(s.review.length),small(' '+names(s.review))]:'0',String(s.allowed),...(own?[s.chosen?s.chosen.name:'None',names(s.planned)]:[]),status.confirmed===0?'None':'Not known here']).concat([[h('strong',null,'Both sides'),String(status.total),String(status.review),'2',...(own?['','']:[]),status.confirmed===0?'None':'Not known here']]),{stack:true,cls:'fo-allowed'});
+ return table(status.season+' tags: who can be tagged, how many are allowed, and what is planned',[['Side','l'],'Can be tagged',...(ANY_HELD?['Awaiting review']:[]),'Tags allowed',...(own?[['Your choice, not locked','l'],['In your Cap Plan','l']]:[]),['Final','l']],
+  status.sides.map(s=>[[h('strong',null,s.label),h('small',{class:'gd-block'},s.covers)],String(s.can.length),...(ANY_HELD?[s.review.length?[String(s.review.length),small(' '+names(s.review))]:'0']:[]),String(s.allowed),...(own?[s.chosen?s.chosen.name:'None',names(s.planned)]:[]),status.confirmed===0?'None':'Not known here']).concat([[h('strong',null,'Both sides'),String(status.total),...(ANY_HELD?[String(status.review)]:[]),'2',...(own?['','']:[]),status.confirmed===0?'None':'Not known here']]),{stack:true,cls:'fo-allowed'});
 }
 export const tagLines=(r,season)=>({title:'Tag '+r.name,confirm:'Tag him',source:'This price is an estimate.',lines:[season+': '+(r.tag.atLeast?'at least ':'')+(r.tag.price===null?'price not known':moneyExact(r.tag.price)),r.tag.why,...(r.tag.notes??[]),'One-year contract for '+season+'.','Uses your '+r.tag.side+' tag for '+season+'.','It is final once it is locked. He can be traded.','He can’t be extended after this. He goes to the next auction.']});

@@ -1,7 +1,7 @@
 // One team's Front Office, worked out from the league data this page was built with. Pure data, no page code; nothing here can send anything.
 //
 // Cap room comes only from cap_room.js. A missing part stays null, never $0.
-import {lastExtendedBy} from './last_extension.js';
+import {tagHold} from './tag_holds.js';
 import {CAP_BACK} from './trade_season.js';
 import {nowOr,todayOr} from './today.js';
 import {position,contractType,moneyExact,dateLabel,timeLabel} from '../format/index.js';
@@ -172,7 +172,7 @@ function actionsFor(row,{s,season,asOf,franchiseId,own,off,squad}){
  if(row.status==='ir')add('activate','Take off injured reserve','now',null,'The other half of his salary, '+moneyExact(c.currentSalary/2)+', would count against the cap.');
  add('cut','Cut','now',null,row.cut.cost===null?'Cost not available. '+row.cut.why:row.cut.cost===0?'No penalty. '+row.cut.why:moneyExact(row.cut.cost)+' penalty'+(row.chargeSeason?' on the '+row.chargeSeason+' cap':'; which season it is charged to isn’t known')+'. '+row.cut.why);
  if(tag)add('auction','Auction only','later',null,'Tagged in '+season+', so he can’t be extended or tagged again. He goes to the '+next+' auction.');
- else if(c.remainingYears===1&&row.status!=='taxi')add('tag','Tag',off.ahead===1&&on('tag')&&!(tagDay&&momentDay(asOf)>tagDay.start)?'now':'later',tagBy,tagWords(row.tag)+' Optional.'+(row.tag?.side?' Uses the team’s one '+row.tag.side+' tag.':'')+(lastExtendedElsewhere(row)?' '+EXTENDED_ELSEWHERE:''));
+ else if(c.remainingYears===1&&row.status!=='taxi')add('tag','Tag',off.ahead===1&&on('tag')&&!(tagDay&&momentDay(asOf)>tagDay.start)?'now':'later',tagBy,tagWords(row.tag)+' Optional.'+(row.tag?.side?' Uses the team’s one '+row.tag.side+' tag.':'')+(tagHold(row)?' Awaiting review: '+tagHold(row):''));
  if(!tag&&c.remainingYears===2)add('extendLater','Extend in '+next,off.ahead===1&&on('extension')?'now':'later',rookie?'by the '+(next+1)+' rookie extension deadline':'by the '+next+' contract deadline, not set yet',priceWords(row,season));
  const choice=optionOf(row,s,{season,asOf,off});
  if(choice)add('option','Rookie option',choice.state,choice.when,choice.state==='closed'?'The '+choice.last+' contract deadline has passed.':'Adds '+choice.year+' at '+moneyExact(choice.salary)+': his '+choice.last+' salary plus '+moneyExact(RULES.optionRaise)+'. After that year he can still be extended. Optional.',{option:choice,...(choice.state==='closed'?{say:'Deadline passed'}:{})});
@@ -211,16 +211,12 @@ export function optionOf(row,s,{season,asOf,off}){
  return {last,year:last+1,salary:salary+RULES.optionRaise,third:salary,deadline,state:passed?'closed':season===last&&kindOpen(off,'option')?'now':'later',when:passed?null:'by '+(deadline?dayLabel(deadline):'the '+last+' contract deadline, date not set')};
 }
 const tagWords=t=>!t?'':t.ok?'Estimate: '+(t.atLeast?'at least ':'')+moneyExact(t.price)+'. '+[t.why,...t.notes].join(' '):t.why;
-/** His last extension was made by another team. The rules bar a tag only when the same owner extended him that year; the league's own tag list also leaves out a player whose
- *  last extension came from another team. Which one governs isn't settled, so he is listed with the question beside him. Where the team isn't on record, a trade for him this season is reason enough to ask. */
-export const lastExtendedElsewhere=row=>row.kind==='Extension'&&(lastExtendedBy(row.id)?lastExtendedBy(row.id)!==row.franchiseId:row.joined?.kind==='trade');
-export const EXTENDED_ELSEWHERE='Awaiting review: another team made the last extension on his contract. The league rules don’t rule out a tag, but the league’s tag list leaves such a player off it.';
 /** Can this team tag him for next season? The one answer every page counts from. A contract that ends, not tagged last time, not on the taxi squad, at a listed position. */
 export const canTag=row=>row.actions.some(a=>a.key==='tag')&&Boolean(row.tag?.side);
-/** Of those, the ones the commissioner hasn't settled. They are never in a count of who can be tagged: every page counts them apart. */
-export const tagInReview=row=>canTag(row)&&lastExtendedElsewhere(row);
+/** Of those, the ones waiting on a commissioner ruling (tag_holds.js; none now). They are never in a count of who can be tagged: every page counts them apart. */
+export const tagInReview=row=>canTag(row)&&Boolean(tagHold(row));
 /** The ones nothing stands in the way of. */
-export const tagConfirmed=row=>canTag(row)&&!lastExtendedElsewhere(row);
+export const tagConfirmed=row=>canTag(row)&&!tagHold(row);
 const todoFor=(row,season)=>{
  const has=k=>row.actions.some(a=>a.key===k),c=row.contract;
  if(!c)return null;
@@ -279,7 +275,7 @@ export function cutEffect(row,season){
 /** The off-season in date order: what is known, and which dates nobody has set yet. */
 export function offseason(snapshot,team){
  const {season:next,ahead,opens,open}=team.off,names=rows=>rows.map(r=>r.name),days=day=>Math.round((Date.parse(day)-Date.parse(team.today))/86400000);
- const expiring=ahead?team.rows.filter(r=>r.actions.some(a=>a.key==='tag')&&!lastExtendedElsewhere(r)):[],review=ahead?team.rows.filter(tagInReview):[],rookies=ahead?team.rows.filter(r=>r.finalYear&&r.actions.some(a=>a.key==='extend')&&/^Rookie/.test(r.contract.contractStatus)):[];
+ const expiring=ahead?team.rows.filter(r=>r.actions.some(a=>a.key==='tag')&&!tagHold(r)):[],review=ahead?team.rows.filter(tagInReview):[],rookies=ahead?team.rows.filter(r=>r.finalYear&&r.actions.some(a=>a.key==='extend')&&/^Rookie/.test(r.contract.contractStatus)):[];
  const picks=(snapshot.draft?.inventory??[]).filter(p=>p.year===next&&p.holderFranchiseId===team.franchiseId).sort((a,b)=>a.round-b.round);
  const rounds=[...new Set(picks.map(p=>p.round))].map(r=>{const n=picks.filter(p=>p.round===r).length;return 'Round '+r+(n>1?' ('+n+')':'');});
  const later=team.rows.filter(r=>r.actions.some(a=>a.key==='option'&&r.end===next||a.key==='restructure'||a.key===(ahead?'extendLater':'extend')&&!/^Rookie/.test(r.contract.contractStatus)));

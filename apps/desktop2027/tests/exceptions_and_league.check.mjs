@@ -6,7 +6,8 @@ import {APP} from './lib/files.mjs';
 import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
 import {onPage,read,drawn} from './lib/planner_page.mjs';
 import {PulseRows} from '../src/components/home/pulse.js';
-import {officeTeam} from '../src/data/cap_team.js';
+import {officeTeam,canTag,tagConfirmed} from '../src/data/cap_team.js';
+import {TAG_HOLDS} from '../src/data/tag_holds.js';
 import {openDesk} from '../src/components/front_office/desk.js';
 import {PlanTab} from '../src/components/front_office/plan_tab.js';
 import {ActionTag} from '../src/components/front_office/action_tag.js';
@@ -45,12 +46,16 @@ test('Cap Plan explains itself, closed until asked for, in six steps',()=>{
  assert.ok(how);assert.equal(how.attrs.open,undefined);assert.equal(how.all(n=>n.tagName==='LI').length,6);assert.match(how.textContent,/Nothing here is sent to the league or MFL/);assert.doesNotMatch(read([how]),/mYM/);
 });
 
-test('a tag the league may not allow says "Awaiting review" everywhere, never plain "eligible"',()=>{
- // Every extension in its last year, with the last team named after "Ext:" in MFL's contract text on December 27, 2026, copied by hand. It is a case when that isn't the team that has him.
- // A trade isn't the test: 15754 and 16186 were extended by the team that has them now as it traded them away, and came back; 14836, 15708 and 15757 were traded for before this season.
+test('another team’s extension doesn’t keep a player from being tagged; every other condition is still checked (ruled December 27, 2026)',()=>{
+ // Every extension in its last year, with the last team named after "Ext:" in MFL's contract text on December 27, 2026, copied by hand. The seven are the ones whose last extension came from another team.
  const id=r=>String(r.playerId??r.id),team={CBP:'0002',PG:'0004',Hammer:'0005',LH:'0006',Bomb:'0010',Blake:'0010',Cleon:'0011',Hawks:'0012','C-Town':'0009'},said={12626:'LH',14104:'LH',14823:'Blake',14832:'Cleon',14835:'C-Town',14836:'Hammer',15708:'Blake',15710:'Hawks',15753:'CBP',15754:'Blake',15757:'LH',15794:'Hammer',16150:'Hammer',16184:'Bomb',16186:'LH',16188:'PG'};
  const last=S.contracts.rows.filter(r=>r.remainingYears===1&&/(^|-)Ext/.test(r.contractStatus)&&r.rosterStatus!=='TAXI_SQUAD');assert.deepEqual(last.map(id).sort(),Object.keys(said).sort(),'every one of them is on the list');
- const want=last.filter(r=>team[said[id(r)]]!==r.franchiseId).map(id).sort();assert.deepEqual(want,['12626','14832','14836','15708','15757','16184','16188']);
- onPage(()=>{const got=[];for(const {id:f} of SIM_FRANCHISES){const team=officeTeam(S,f),d=openDesk(S,team);for(const r of team.rows){const a=actionsOf(d,r).find(x=>x.k==='tag');if(a&&stageOf(a)==='ask')got.push(String(r.id));else if(want.includes(String(r.id)))assert.fail(r.name+' isn’t marked as awaiting review');}}assert.deepEqual(got.sort(),want);});
+ const seven=last.filter(r=>team[said[id(r)]]!==r.franchiseId);assert.deepEqual(seven.map(id).sort(),['12626','14832','14836','15708','15757','16184','16188']);
+ // the price of each: 110% of the average annual value written in MFL's contract text, rounded up to $1,000, or the WR price for ranks 15 and lower where that is more (T3.6)
+ const price={12626:49000,14832:71000,14836:53000,15708:39000,15757:25000,16184:18000,16188:20000};
+ // each condition of T3.5 for each of them, read from the contract record rather than from the page's own answer
+ for(const r of seven){const p=S.rosters.rows.find(x=>String(x.playerId)===id(r));assert.equal(r.remainingYears,1);assert.equal(r.salarySchedule.length>=1,true);assert.ok(['QB','RB','WR','TE'].includes(p.position),id(r));assert.doesNotMatch(r.contractStatus,/tag/i,'not tagged for 2026');assert.notEqual(team[said[id(r)]],r.franchiseId,'the extension wasn’t this owner’s');}
+ onPage(()=>{let n=0;for(const {id:f} of SIM_FRANCHISES){const team=officeTeam(S,f),d=openDesk(S,team);for(const r of team.rows){const a=actionsOf(d,r).find(x=>x.k==='tag');if(a)assert.notEqual(stageOf(a),'ask',r.name);if(seven.some(x=>id(x)===r.id)){n++;assert.ok(a,r.name);assert.equal(canTag(r),true);assert.equal(tagConfirmed(r),true);assert.equal(r.tag.price,price[r.id],r.name);}}}assert.equal(n,7);});
+ assert.deepEqual({...TAG_HOLDS},{});
  const label=onPage(()=>drawn(ActionTag('tag','ask')));assert.ok(label.all(n=>/at-ask/.test(n.className??n.attrs?.class??'')).length,'its own outline');assert.doesNotMatch(label.textContent,/✓|Tagged|eligible/i);
 });

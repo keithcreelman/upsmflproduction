@@ -6,7 +6,8 @@ import { Segmented } from '../controls/controls.js';
 import { Money } from '../money/money.js';
 import { franchiseById } from '../../data/sim_franchises.js';
 import { playerName, contractText, moveText } from '../../data/player_index.js';
-import { officeTeam, extensionPrice, cutEffect, lastExtendedElsewhere } from '../../data/cap_team.js';
+import { tagHold } from '../../data/tag_holds.js';
+import { officeTeam, extensionPrice, cutEffect } from '../../data/cap_team.js';
 import { leagueNow } from '../../live/league_clock.js';
 import { recordedAav } from '../../data/contract_text.js';
 import { dateLabel, timeLabel, snapshotDateLabel, moneyExact, contractType } from '../../format/index.js';
@@ -307,7 +308,7 @@ function choices(x) {
   const mine = p.franchiseId === me, note = mine ? actionNote(me) : null;
   return Section(mine ? 'What you can do, and when' : `What ${teamName(p.franchiseId)} can do`, null, [row.actions.map((a) => {
     const go = mine && a.state === 'now' ? x.starts(row, a) : [];
-    const kind = actionKey(a.key), stage = a.state === 'now' ? 'open' : a.state === 'closed' ? null : kind === 'tag' && lastExtendedElsewhere(row) ? 'ask' : ['tag', 'restructure'].includes(kind) ? 'can' : 'soon';
+    const kind = actionKey(a.key), stage = a.state === 'now' ? 'open' : a.state === 'closed' ? null : kind === 'tag' && tagHold(row) ? 'ask' : ['tag', 'restructure'].includes(kind) ? 'can' : 'soon';
     return h('div', { class: 'pp-do' }, kind && stage ? ActionTag(kind, stage, a.label) : h('b', null, a.label), go.length ? h('span', { class: 'pp-dos' }, go.map((b) => h('button', { type: 'button', class: 'ubtn', disabled: !canStart(me), 'aria-label': `Review: ${b.full}, ${playerName(p)}`, on: { click: (e) => x.start(b, e.currentTarget) } }, go.length > 1 ? b.label : 'Review'))) : h('span', { class: 'pp-mu' }, a.state === 'now' ? 'Now' : 'Later'),
       h('small', null, [a.when ? `${a.when[0].toUpperCase()}${a.when.slice(1)}.` : null, mine ? a.detail : (a.detail ?? '').replace(/\byour\b/g, 'their')].filter(Boolean).join(' ')));
   }), note ? h('p', { class: 'pp-mu' }, note) : null]);

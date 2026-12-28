@@ -4,6 +4,7 @@ import {h} from '../../lib/dom.js';
 import {SIM_FRANCHISES} from '../../data/sim_franchises.js';
 import {allTeams} from '../../data/cap_team.js';
 import {tagBoard,tagBasis} from '../../data/tag_plan.js';
+import {ANY_HELD} from '../../data/tag_holds.js';
 import {trackerRows,trackerList,ELIGIBLE,SORTS} from '../../data/tag_tracker.js';
 import {tagsOf,tagsOfPlayer,TAG_SEASONS} from '../../data/tag_history.js';
 import {DRAFT_BOOK} from '../../data/draft_book.js';
@@ -33,7 +34,7 @@ export function TagTracker(d,draw){
  const list=trackerList(rows,{...f,least:band?.[0],most:band?.[1]==null?null:band[1]-1},d.teamOf),shown=f.all?list:list.slice(0,MOST),board=tagBoard(snapshot,cycle);
  const pick=(id,label,options,key,to=v=>v)=>select('fo-tt-'+id,label,options,String(f[key]),v=>set({[key]:to(v)}),{hidden:false});
  const bar=h('div',{class:'fo-row fo-tracker-bar'},pick('season','Season',seasons.map(y=>[String(y),String(y)]),'season',Number),pick('team','Team',[any('All teams'),...SIM_FRANCHISES.map(x=>[x.id,x.name])],'team'),pick('position','Position',[any('All')].concat(positions.map(p=>[p,p])),'position'),pick('side','Side',[any('Both'),...Object.entries(SIDE)],'side'),
-  future?[pick('state','Eligibility',[any('All'),['yes',ELIGIBLE.yes],['review',ELIGIBLE.review],['no',ELIGIBLE.no],['open',ELIGIBLE.open]],'state'),pick('band','Salary now',[any('Any'),...BANDS.map((b,i)=>[String(i),bandWords(b)])],'band'),pick('sort','In order of',SORTS,'sort')]:null);
+  future?[pick('state','Eligibility',[any('All'),['yes',ELIGIBLE.yes],...(ANY_HELD?[['review',ELIGIBLE.review]]:[]),['no',ELIGIBLE.no],['open',ELIGIBLE.open]],'state'),pick('band','Salary now',[any('Any'),...BANDS.map((b,i)=>[String(i),bandWords(b)])],'band'),pick('sort','In order of',SORTS,'sort')]:null);
  if(!future)return [bar,...Finished(d,f.season,f)];
  const head=[['Player','l'],['Team','l'],['Side','l'],'Salary now','Tag estimate','Change','Points',['Can he be tagged?','l wrap']];
  return [bar,h('div',{class:'fo-split fo-tracker'},h('div',null,H('Contracts that end, and what a '+cycle+' tag would cost',small(plural(list.length,'player')+((n)=>n?', '+n+' awaiting review':'')(list.filter(r=>r.state==='review').length))),

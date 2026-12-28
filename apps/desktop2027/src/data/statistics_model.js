@@ -82,6 +82,8 @@ export function weekTotals(book,season,positionOf){
  const s=seasonOf(book,season);if(!s||season!==book.season)return null;
  return new Map(s.players.flatMap(([number,weeks])=>{const id=String(number),fields=book.fields[positionOf(id)];return fields?[[id,new Map(weeks.map(w=>[w[0],Object.fromEntries(fields.map((k,i)=>[k,at(w,i+2)]))]))]]:[];}));
 }
+/** The team each player was on, by week, from the weeks he has a line in: Map(id -> [[week, team]]), or null when this copy hasn't got the season. */
+export function teamWeeks(book,season){const s=seasonOf(book,season);return !s||season!==book.season?null:new Map(s.players.map(([number,weeks])=>[String(number),weeks.map(w=>[w[0],w[1]])]));}
 const perGame=box=>Object.fromEntries(Object.entries(box.totals).map(([k,v])=>[k,v/box.games]));
 /** The statistics a set of positions has, in order: [{group, label, key}]. A statistic nobody has a figure for is left out. */
 export function statColumns(positions,book){

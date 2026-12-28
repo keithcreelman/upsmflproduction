@@ -30,9 +30,9 @@ export const PRESETS = Object.freeze({
   },
   Performance: {
     about: 'How he has scored: how much, how lately, how steadily, and doing what. No contracts here.',
-    columns: [['ppg', 0], ['pr', 0], ['pts', 1], ['gms', 3], ['l4', 1], ['tr', 1], ['con', 2], ['stw', 1], ['key', 3], ['fin', 6]],
-    groups: (season, week, span) => [['play', `Season, ${span.regular}`, 'Season', ['ppg', 'pr', 'apr', 'pts', 'gms']], ['late', `Last 4, ${span.latest}`, 'Last 4 games', ['l4', 'tr', 'l4s']], ['even', `How steady, ${span.regular}`, 'How steady', ['con', 'stw', 't12']], ['does', `NFL statistics a game, ${span.regular}`, 'NFL, a game', ['key', 'st0', 'st1', 'st2', 'st3', 'st4', 'st5', 'st6']], ['plays', `Efficiency and chances, ${span.regular}`, 'Efficiency', PLAYS], ['weeks', 'Week by week', 'Weeks', ['fin']]],
-    phone: { figure: 'ppg', full: ['pr', 'pts', 'gms', 'l4', 'tr', 'con', 'stw', 'key'], compact: ['pr', 'l4', 'tr'] },
+    columns: [['ppg', 0], ['pr', 0], ['pts', 4], ['l4', 1], ['tr', 1], ['stw', 1], ['gms', 2], ['con', 2], ['key', 3], ['fin', 6]],
+    groups: (season, week, span) => [['play', `Season, ${span.regular}`, 'Season', ['ppg', 'pr', 'apr', 'pts']], ['late', `Last 4, ${span.latest}`, 'Last 4 games', ['l4', 'tr', 'l4s']], ['even', `When he plays, and how often, ${span.regular}`, 'When he plays', ['stw', 't12', 'gms', 'con']], ['does', `NFL statistics a game, ${span.regular}`, 'NFL, a game', ['key', 'st0', 'st1', 'st2', 'st3', 'st4', 'st5', 'st6']], ['plays', `Efficiency and chances, ${span.regular}`, 'Efficiency', PLAYS], ['weeks', 'Week by week', 'Weeks', ['fin']]],
+    phone: { figure: 'ppg', full: ['stw', 'gms', 'con', 'pr', 'l4', 'tr', 'pts', 'key'], compact: ['stw', 'gms', 'con', 'pr', 'l4', 'tr'], two: true },
   },
   'Next Season': {
     about: 'Who is signed, who isn’t, and what is still to be decided.',
@@ -40,6 +40,17 @@ export const PRESETS = Object.freeze({
     groups: (season) => [['deal', `Confirmed for ${season + 1}`, 'Confirmed', ['st27', 'y1', 'y2', 'len']], ['acts', 'Still to decide', 'To decide', ['win']], ['later', 'What a choice would cost', 'Choices', ['x1', 'tagv', 'cend']], ['play', 'Worth keeping?', 'Form', ['ppg', 'pr', 'l4', 'age']]],
     phone: { figure: 'y1', full: ['st27', 'y2', 'len', 'x1', 'tagv', 'ppg', 'pr', 'age', 'win'], compact: ['st27', 'win'] },
   },
+});
+/**
+ * Every contract's ready-made views: columns in order and how early each gives way. Who has him and what he is paid never do, because those are what a trade or a claim
+ * starts from. phone: a phone lists each contract with all of the view's columns, the figure it is about beside his name. Usual keeps the page's own columns.
+ */
+export const LEAGUE_VIEWS = Object.freeze({
+  Usual: { columns: null, phone: { figure: 'y0', full: ['own', 'y1', 'y2', 'end', 'ppg', 'pr', 'cut', 'win'] } },
+  Contracts: { columns: [['own', 0], ['type', 4], ['y0', 0], ['y1', 0], ['y2', 1], ['end', 2], ['cut', 1], ['cnet', 3], ['cend', 5], ['gtd', 6], ['tcv', 7], ['aav', 8], ['srk', 9], ['stat', 10]], phone: { figure: 'y0', full: ['own', 'y1', 'y2', 'end', 'cut', 'cnet', 'type', 'cend', 'gtd', 'tcv', 'aav', 'srk', 'stat'] } },
+  Performance: { columns: [['own', 0], ['y0', 0], ['ppg', 0], ['pr', 1], ['stw', 1], ['gms', 3], ['l4', 2], ['pts', 4], ['eff', 5], ['age', 6]], phone: { figure: 'ppg', full: ['own', 'y0', 'pr', 'stw', 'gms', 'l4', 'pts', 'eff', 'age'], two: true } },
+  Efficiency: { columns: [['own', 0], ['y0', 0], ['key', 0], ['stw', 2], ['ppg', 3], ['l4', 5], ['y1', 4], ['end', 6]], phone: { figure: 'y0', full: ['own', 'stw', 'ppg', 'key', ...PLAYS, 'l4', 'y1', 'end'], two: true } },
+  'Off-season': { columns: [['own', 0], ['y1', 0], ['end', 1], ['ppg', 2], ['x1', 1], ['tagv', 2], ['cend', 4], ['y2', 3], ['age', 6]], phone: { figure: 'y1', full: ['own', 'end', 'ppg', 'x1', 'tagv', 'cend', 'y2', 'age'] } },
 });
 export const WEEKLY = 'Matchups & Projections', SCHEDULE = 'Upcoming Schedule', NEXT = 'Next Season', CUTS = 'Contracts & Cuts', FORM = 'Performance';
 /** A view kept under the name it had before December 27, 2026. */
