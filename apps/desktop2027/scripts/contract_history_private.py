@@ -63,7 +63,7 @@ def sure(r, t, field, value, last=True):
 ENTRY = {'Auction': 'a', 'Blind-Bid Pickup': 'b', 'First-Come Pickup': 'f', 'Rookie Draft': 'd', 'Tag/Expired Rookie Auction': 'x', 'Waiver Claim': 'w', 'Commissioner Load': 'c'}
 STEP = {'Trade': 'T', 'Dispersal Draft': 'D', '2019 ownership split': 'S', 'Ownership change, method not logged': 'U', 'Commissioner Move': 'M', 'Contract agreement': 'A', 'Extension': 'E', 'Restructure': 'R', 'Mid-Year Multi': 'Y',
         'Preseason Pickup Multi': 'P', 'Tag': 'G', 'Tag matched': 'V', 'Current-year salary change': 'C', 'Season paused (suspension)': 'X', 'Cut, later undone': 'Z'}
-EVENT = STEP; WON_AWAY = 'Tag won by another franchise'      # that is how the contract ends, so it isn't a step of its own
+EVENT = STEP; WON_AWAY, LOST = 'Tag won by another franchise', 'Won by another franchise'      # that is how the contract ends, so it isn't a step of its own
 TAG_KIND = {'Franchise tag': 'f', 'Transition tag': 't', 'Offense tag': 'o', 'Defense or kicker tag': 'd'}; WITH_TRADE = {'The trade offer’s own message asks for it': 'o', 'The team that traded him away made it, so it was agreed by the trade': 'f', 'The team that got him made it, so it counts from the trade': 'n'}
 RESULT = {'Kept, expired after the season': 'e', 'Kept, still running': 's', 'Kept, tagged again the next season': 'a', 'Kept, then cut after the auction': 'c', 'Kept, then extended': 'x', 'Won by another franchise': 'w', 'Relinquished before the auction': 'd', 'Request withdrawn': 'q', 'Request rejected': 'j', 'Unknown': 'u'}
 SHAPE = {'Flat': 'f', 'Front-loaded': 'h', 'Back-loaded': 'b', 'Uneven': 'v'}
@@ -154,7 +154,7 @@ def contract(l):
         if r['salaries'] and json.loads(r['salaries']): row['s'] = [[int(y), K(v)] for y, v in json.loads(r['salaries']).items()]
         if r['note'] and r['note'] not in TAG_KIND: row['i'] = r['note']
         if code == 'G':
-            g = tags_of[int(r['at_et'][:4])]; row |= {'z': OUTCOME[g['outcome']], 'k': TAG_KIND.get(g['tag_type']), 'm': K(g['final_price']) if g['outcome'] != WON_AWAY else None, 'o': K(g['opening_price']) if g['opening_price'] != g['final_price'] or g['outcome'] == WON_AWAY else None, 'i': g['note'] if g['outcome'] != WON_AWAY else None}
+            g = tags_of[int(r['at_et'][:4])]; row |= {'z': OUTCOME[g['outcome']], 'k': TAG_KIND.get(g['tag_type']), 'm': K(g['final_price']) if g['outcome'] != LOST else None, 'o': K(g['opening_price']) if g['opening_price'] != g['final_price'] or g['outcome'] == LOST else None, 'i': g['note'] if g['outcome'] != LOST else None}
             if not g['requested_et']: row['n'] = 1     # nobody's request is on file
         s = STATUS.get(r['standing'])
         if s: row['q'] = s
