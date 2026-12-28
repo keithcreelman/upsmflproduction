@@ -1,6 +1,6 @@
 // A made-up contract history in the shape the private build's has (scripts/contract_history_private.py). No player, team or deal here is real.
 import { HISTORY_VERSION } from '../../src/data/contract_history.js';
-const head = { version: HISTORY_VERSION, first: 2011, last: 2025, asOf: '2026-12-26', rulings: { 'n1': 'The commissioner let this contract stand as filed.' },
+const head = { version: HISTORY_VERSION, first: 2011, last: 2025, asOf: '2026-12-26', said: ['the league’s forum', 'the league’s contract forms', 'The final terms add up to $25,000, and a restructure keeps the total: $5,000 + $20,000 = $25,000'], rulings: { 'n1': 'The commissioner let this contract stand as filed.' },
   // kept and then tagged again; that second one, kept until it ran out; won by another team; let go before the auction
   tags: [{ y: 2021, p: '504', t: 1, r: 'e', k: 't', o: 38, m: 41, q: 20210501, b: 20220301, a: 2, c: 1, x: [20220501, 'x', 8, 61] }, { y: 2020, p: '504', t: 1, r: 'a', k: 'f', m: 30, q: 20200501 },
     { y: 2013, p: '503', t: 1, r: 'w', k: 'f', o: 35, m: 40, q: 20130601, d: 20130610, w: 7 }, { y: 2012, p: '502', t: 8, r: 'd', k: 'o', m: 12, q: 20120501, d: 20120701, i: 'A made-up note' }] };
@@ -12,7 +12,7 @@ const book = {
     { k: '202309200900-CLM', h: 'w', t: 4, y: [2023, 2023], p: 12, o: [12], c: '201906021900-DRF', s: [[2023, [[3, 10, 4, 12, 2023, 'CC']]]], x: ['c', 20231115, 1] },
     { k: '202311220900-BID', h: 'b', t: 5, y: [2023, 2023], p: 1, o: [1], s: [[2023, [[12, 12, 5, 1, 2023, 'CC']]]], x: ['c', 20231129, 1] },
     { k: '202312030900-FCF', h: 'f', t: 6, y: [2023, 2023], p: 1, o: [1], s: [[2023, [[14, 15, 6, 1, 2023, 'CC']]]], x: ['e', [20231220, 20240301], 0] },
-    { k: '202507251200-AUC', h: 'a', t: 2, y: [2025, 2026], p: 10, o: [15, 5], s: [[2025, [[1, 17, 2, 15, 2026, 'CC']]]], e: [{ e: 'A', d: 20250726, t: 2, y: 2026, l: 'h', s: [[2025, 15], [2026, 5, 1]] }, { e: 'E', d: 20250901, y: 2027, t: 2, s: [[2025, 15], [2026, 5], [2027, 20]] }], n: [2, 2027] }],
+    { k: '202507251200-AUC', h: 'a', t: 2, y: [2025, 2026], p: 10, o: [15, 5], s: [[2025, [[1, 17, 2, 15, 2026, 'CC']]]], e: [{ e: 'A', d: 20250726, t: 2, y: 2026, l: 'h', s: [[2025, 15], [2026, 5, 1]] }, { e: 'E', d: 20250901, h: '22:52', y: 2027, t: 2, s: [[2025, 15], [2026, 5], [2027, 20, 1]], j: 1, g: { r: [1], f: [20250901, '22:52'], h: 'mmw', y: 2 } }, { e: 'R', d: 20250901, h: '22:52', y: 2027, t: 2, s: [[2025, 15], [2026, 20], [2027, 5]], j: 2, rs: 'f', g: { r: [1], h: 'fff', m: [[2025, 16]] } }], n: [2, 2027] }],
   // terms not on record, then a value that was one of two while the day it changed is unknown
   502: [
     { k: '201208010900-LOD', h: 'c', t: 8, y: [2012, null], p: null, o: null, s: [[2012, [[1, 2, 8, null, null, 'UU']]]], x: ['m', 20120920, 0] },
@@ -29,7 +29,7 @@ const book = {
     { k: '202510200900-BID', h: 'b', t: 7, y: [2025, 2025], p: 4, o: [4], s: [[2025, [[8, 17, 7, 6, 2027, 'CC']]]], e: [{ e: 'Y', d: 20251022, t: 7, y: 2027, l: 'f', s: [[2025, 6], [2026, 6], [2027, 6]] }, { e: 'C', d: 20251022, m: 6, i: 'His 2025 salary went from $4,000 to $6,000' }], x: ['c', 20260110, 2] }],
   // tagged by one team and won by another: his contract ends there, and the next one begins. Then years added as part of a trade, the paperwork later that day, and a salary the commissioner set
   503: [{ k: '201108230417-AUC', h: 'a', t: 1, y: [2011, 2012], p: 1, o: [1, 1], s: [[2011, [[1, 16, 1, 1, 2012, 'CC']]], [2012, [[1, 16, 1, 1, 2012, 'RC']]]], e: [{ e: 'G', d: 20130601, t: 1, y: 2013, o: 35, z: 'w' }], x: ['g', 20130610, 1] },
-    { k: '201306101200-ERA', h: 'x', t: 7, y: [2013, 2013], p: 40, o: [40], g: [1], s: [[2013, [[1, 16, 1, 40, 2014, 'CC']]], [2014, [[1, 16, 1, 60, 2014, 'SC']], [45, null]]], e: [{ e: 'E', d: 20130620, t: 7, y: 2014, s: [[2013, 40], [2014, 60]], w: ['o', 20130620, '19:12'] }, { e: 'T', d: 20130620, h: '08:06', t: 1, u: 7 }], x: ['e', 20150301, 0] }],
+    { k: '201306101200-ERA', h: 'x', t: 7, y: [2013, 2013], p: 40, o: [40], g: [1], s: [[2013, [[1, 16, 1, 40, 2014, 'CC']]], [2014, [[1, 16, 1, 60, 2014, 'SC']], [45, null]]], e: [{ e: 'E', d: 20130620, t: 7, y: 2014, s: [[2013, 40], [2014, 60]], w: ['o', 20130620, '19:12'], g: { r: [0], h: 'mf', k: 1 } }, { e: 'T', d: 20130620, h: '08:06', t: 1, u: 7 }], x: ['e', 20150301, 0] }],
   // the season being played: a contract cut during it, one that began and ended in it after a trade, a week's stay, and the one he has now
   505: [
     { k: '202407151200-AUC', h: 'a', t: 9, y: [2024, 2026], p: 6, o: [6, 6, 6], s: [[2024, [[1, 17, 9, 6, 2026, 'CC']]], [2025, [[1, 17, 9, 6, 2026, 'CC']]]], x: ['c', 20261011, 1], l: [6, 2026] },

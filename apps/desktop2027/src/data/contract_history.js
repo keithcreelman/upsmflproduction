@@ -5,13 +5,14 @@
 // other records), disputed (two records disagree and it isn't settled) or unknown. Unknown is null, never zero. Players and contracts are matched by their permanent IDs, never by name. Pure.
 import { CONTRACT_HISTORY_TEXT } from './contract_history_book.js';
 
-export const HISTORY_VERSION = '3.3-rc11';
+export const HISTORY_VERSION = '3.4-rc3';
 const HOW = { a: 'auction', b: 'blindBid', f: 'firstCome', d: 'draft', x: 'springAuction', w: 'claim', c: 'commissioner' };
-const EVENT = { T: 'trade', D: 'dispersal', S: 'split', U: 'unlogged', M: 'commissionerMove', E: 'extension', R: 'restructure', Y: 'mym', P: 'pickupMulti', G: 'tag', V: 'tagMatched', A: 'agreement', C: 'salaryNow', X: 'paused', Z: 'restored' };
+const EVENT = { T: 'trade', D: 'dispersal', S: 'split', U: 'unlogged', M: 'commissionerMove', E: 'extension', R: 'restructure', Y: 'mym', P: 'pickupMulti', G: 'tag', V: 'tagMatched', A: 'agreement', C: 'salaryNow', X: 'paused', Z: 'restored', L: 'loaded' };
 const END = { c: 'cut', e: 'expired', u: 'unlogged', m: 'commissioner', f: 'freeUndated', l: 'expiredEarly', n: 'newOwner', t: 'tagDropped', s: 'replaced', g: 'wonAway' };
 const SURE = { C: 'confirmed', S: 'ruled', R: 'reconstructed', D: 'disputed', U: 'unknown' };
 const PROOF = { s: 'requested', d: 'disputed', i: 'reconstructed', u: 'unknown' };
-const SHAPE = { f: 'flat', h: 'frontLoaded', b: 'backLoaded', v: 'uneven' }, TAG_TYPE = { f: 'franchise', t: 'transition', o: 'offense', d: 'defense' }, WITH = { o: 'offer', f: 'seller', n: 'buyer' };
+const SHAPE = { f: 'flat', h: 'frontLoaded', b: 'backLoaded', v: 'uneven' }, TAG_TYPE = { f: 'franchise', t: 'transition', o: 'offense', d: 'defense' }, WITH = { o: 'offer', f: 'seller', n: 'buyer', b: 'before' };
+const RESHAPED = { f: 'flipped', e: 'spread evenly', h: 'front-loaded', b: 'back-loaded', r: 'restructured' }, RESTS = { m: 'mfl', x: 'mflText', f: 'filing', w: 'worked', d: 'draftSlot', r: 'rule', c: 'ruling' };
 const OUTCOME = { k: 'kept', w: 'lost', d: 'dropped' };      // a tag that was asked for and never carried out isn't the owners' to see: a file that has one is refused
 export const MOVES = new Set(['trade', 'dispersal', 'split', 'unlogged', 'commissionerMove']);
 
@@ -28,16 +29,21 @@ const part = ([from, to, held, salary, final, sure, range]) => ({ from, to, fran
 const seasonRow = ([season, parts, mfl, other]) => ({ season, parts: parts.map(part), mfl: mfl ? { salary: usd(mfl[0]), final: mfl[1] ?? null } : null, other: (other ?? []).map(([f, v]) => (f === 's' ? { field: 'salary', value: usd(v) } : { field: 'final', value: v })) });
 /**
  * One step, in the order the contract went through them (two on one day are in their contractual order, which the clock alone can't give). now: the last season after it.
- * withTrade: { why, filed, filedAt } when the change was part of a trade. Its own time isn't on record; only the trade's and the paperwork's are.
+ * withTrade: { why, filed, filedAt, traded } when the change was part of a trade. Its own time isn't on record; only the trade's and the paperwork's are. traded: the trade's day, when the change has a time of its own from before it.
+ * joined: 'extension' for an extension asked for together with a restructure or a load, 'final' for the terms that followed. The two are one filing, always side by side. onePost: asked for in a post, not on a form. reshaped: what the second did to the salaries.
+ * behind: what is behind the step, for the page's own fold: records, filed and filedAt, rests (what each season's pay rests on), why, mfl (what MFL charged where it was something else), mflSame.
  * tag.is: kept by his team, lost to another, or dropped before the auction. What came after the contract is never here: see tagHistory.
  * salaries: what each season paid from then on, null where it isn't on record, worked: true where it was worked out from other records. filed: false when franchiseId is the team that had him, because who sent it in isn't on record.
  */
-const event = (e) => ({ kind: known(EVENT, e.e), ...when(e.d), time: e.h ?? null, franchiseId: team(e.t), fromId: team(e.u), filed: e.b !== 1, now: e.y ?? null, amount: usd(e.m), opening: usd(e.o), shape: e.l ? known(SHAPE, e.l) : null, salaries: (e.s ?? []).map(([season, v, worked]) => ({ season, salary: usd(v), ...(worked ? { worked: true } : null) })), proof: e.q ? known(PROOF, e.q) : null, note: e.i ?? null,
-  withTrade: e.w ? { why: known(WITH, e.w[0]), filed: e.w[1] ? iso(e.w[1]) : null, filedAt: e.w[2] ?? null } : null, tag: e.z ? { is: known(OUTCOME, e.z), type: e.k ? known(TAG_TYPE, e.k) : null, asked: e.n !== 1 } : null });
-function contract(playerId, c, { rulings, last }) {
+const event = (e, said) => ({ kind: known(EVENT, e.e), ...when(e.d), time: e.h ?? null, franchiseId: team(e.t), fromId: team(e.u), filed: e.b !== 1, now: e.y ?? null, amount: usd(e.m), opening: usd(e.o), shape: e.l ? known(SHAPE, e.l) : null, salaries: (e.s ?? []).map(([season, v, worked]) => ({ season, salary: usd(v), ...(worked ? { worked: true } : null) })), proof: e.q ? known(PROOF, e.q) : null, note: e.i ?? null,
+  withTrade: e.w ? { why: known(WITH, e.w[0]), filed: e.w[1] ? iso(e.w[1]) : null, filedAt: e.w[2] ?? null, traded: e.w[3] ? iso(e.w[3]) : null } : null, joined: e.j ? (e.j === 1 ? 'extension' : 'final') : null, onePost: e.jp === 1, reshaped: e.rs ? known(RESHAPED, e.rs) : null,
+  behind: e.g ? { records: (e.g.r ?? []).map((n) => said[n] ?? refuse('a record with no name')), filed: e.g.f ? iso(e.g.f[0]) : null, filedAt: e.g.f?.[1] ?? null, rests: [...(e.g.h ?? '')].map((c, i) => ({ season: e.s?.[i]?.[0] ?? refuse('a pay with no season'), on: known(RESTS, c) })), why: e.g.y == null ? null : said[e.g.y] ?? refuse('a reason with no words'), mfl: (e.g.m ?? []).map(([season, v]) => ({ season, salary: usd(v) })), mflSame: e.g.k === 1 } : null, tag: e.z ? { is: known(OUTCOME, e.z), type: e.k ? known(TAG_TYPE, e.k) : null, asked: e.n !== 1 } : null });
+/** The steps, and a refusal when the two halves of one filing aren't side by side. */
+function eventsOf(all, said) { const out = all.map((e) => event(e, said)); out.forEach((e, i) => { if ((e.joined === 'extension' && out[i + 1]?.joined !== 'final') || (e.joined === 'final' && out[i - 1]?.joined !== 'extension')) refuse('half of a filing'); }); return out; }
+function contract(playerId, c, { rulings, last, said = [] }) {
   const start = `${c.k.slice(0, 4)}-${c.k.slice(4, 6)}-${c.k.slice(6, 8)}`;
   return { id: `${playerId}-${c.k}`, how: known(HOW, c.h), start: c.z ? when(c.z).date : start, tagged: c.g ? { franchiseId: team(c.g[0]), proof: c.g[1] ? known(PROOF, c.g[1]) : null } : null, franchiseId: team(c.t), price: usd(c.p), first: c.y[0], final: c.y[1] ?? null, original: (c.o ?? []).map(usd), shape: c.a ? known(SHAPE, c.a) : null, beyond: c.l ? { season: last + 1, salary: usd(c.l[0]), final: c.l[1] ?? null } : null, assumed: c.b === 1, unreviewed: c.y[0] > last, proposed: c.v ?? null, continues: c.c ? `${playerId}-${c.c}` : null,
-    seasons: c.s.map(seasonRow), events: (c.e ?? []).map(event), end: c.x ? { kind: known(END, c.x[0]), ...when(c.x[1]) } : null, running: c.n ? { franchiseId: team(c.n[0]), final: c.n[1] ?? null } : null,
+    seasons: c.s.map(seasonRow), events: eventsOf(c.e ?? [], said), end: c.x ? { kind: known(END, c.x[0]), ...when(c.x[1]) } : null, running: c.n ? { franchiseId: team(c.n[0]), final: c.n[1] ?? null } : null,
     rulings: (c.r ?? []).map((id) => (Object.hasOwn(rulings, id) ? rulings[id] : refuse('a ruling with no words'))) };
 }
 
