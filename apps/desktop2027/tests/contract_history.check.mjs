@@ -123,7 +123,7 @@ if (process.env.UPS_CONTRACT_HISTORY) test('the real history, every player: each
     for (const c of all) if (c.tagged) assert.notEqual(c.tagged.franchiseId, c.franchiseId, `${c.id}: a tag his own team kept is never a contract of its own`);
     for (const c of all) if (c.continues) assert.ok(ids.has(c.continues), `${c.id} continues one that isn’t here`);
   }
-  assert.deepEqual([players, ids.size, seasons, nobody, worked, pairs, told], [2900, 10969, 11653, 5, 424, 82, 2123]);
+  assert.deepEqual([players, ids.size, seasons, nobody, worked, pairs, told], [2900, 10968, 11653, 5, 424, 82, 2123]);
   const tags = tagHistory(book), done = tags, n = (r) => tags.filter((t) => t.result === r).length; assert.deepEqual([tags.length, new Set(tags.map((t) => t.playerId)).size], [132, 107]);
   assert.deepEqual(['expired', 'running', 'again', 'cut', 'extended', 'lost', 'dropped'].map(n), [65, 5, 9, 21, 4, 13, 15]); assert.equal(done.filter((t) => t.inARow > 1).length, 12); assert.ok(tags.every((t) => t.inARow <= 2)); assert.ok(!done.some((t) => t.season > 2021 && t.inARow > 1), 'none in back-to-back seasons after 2021');
 });
