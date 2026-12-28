@@ -22,18 +22,18 @@ import {checkLoggedOut,SNAPSHOT_PATHS} from './verify_private_deploy.mjs';
 
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const PIN=Object.freeze({
- commit:'a061adf832309ff8c4b42dd35c55d10caac2c200',
- buildId:'t1c-a061adf8-f9d08583',
- digest:'f9d085837a48fd761d864f48c371a9ec3c618edec306c2e36830ba7052e78a4a',
- manifest:'b63deedc9e243ef0a94671cc0bfa36e6ee8be1eae90da7f2c9d41ea021bf1b77',
+ commit:'daf33c7e27bd858030bf90f076e0eca1cef8447f',
+ buildId:'t1c-daf33c7e-9e60780a',
+ digest:'9e60780a312eb071cb8ef037697785358c14dc1edbccc7dea3428420e3ef53ba',
+ manifest:'dde3a6f03dde8882e8efe282992263ff86ab44908f7f9bd88a60f82f6050a84e',
  snapshotSha256:'8c3431bb6dc1a8b5a089a8abecef5b24cff708f4acc58e89ded89de541fb3a2d',
  articlesSha256:'00bae17a3b9c7e2db2776276288334ae9efbf1cb90c7ad47b7a024825b0accd2',
  historySha256:'152cb3acc7a612701cef19442619dc409678516c90d9837fe9f5056c8f5cafa9',
  draftBookSha256:'6eba352f43b5e96571f378b4773e5ca0a162691d0b0cf900f80c0b1eed0501f7',
  statisticsSha256:'d1df5d729be1a59d6625f1a51cb95f3337de57732ef582fe185d4a2d112068b8',
  roomsSha256:'11abaa61568c9ba11e28b32d847e6615d45d814e09d4eb75ef21bcb3925f2552',
- contractHistorySha256:'1085cef3fa428c54f6e59b36c55e45f61bec29c2bbb729689c98b0f98b09bb6c',
- sourceDate:'2026-12-24',pass:2339,network:'read-only'
+ contractHistorySha256:'64bb6f9b159fce2983ddf432596ad1771f52907c537a2bd0f1fec4e58be33eb8',
+ sourceDate:'2026-12-24',pass:2358,network:'read-only'
 });
 const MAIN='https://ups-desktop2-test.pages.dev';
 const PREVIOUS='https://eeba6a80.ups-desktop2-test.pages.dev';
