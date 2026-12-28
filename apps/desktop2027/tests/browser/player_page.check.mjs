@@ -99,13 +99,24 @@ const { L, page, full, to, clean, done } = await site(browser, { theme, width, b
     }));
   } finally { await browser.close(); }
 });
+test('Player page: a long name and a long injury never push the buttons off the page, and a figure is whole or not there', { skip: !tools }, async () => {
+  const browser = await tools.pw.chromium.launch();
+  try {
+    await Promise.all([1440, 1280, 1201, 1024, 820, 768, 375, 320].map(async (width) => {
+      const { L, page, full, to, done } = await site(browser, { theme: 'light', width }), star = L.snapshot.rosters.rows.find((p) => p.franchiseId === ME && p.position === 'RB'); await to(`player/${star.playerId}/history`); await full.locator('h1').waitFor();
+      await full.locator('.pp-con').evaluate((e) => { e.querySelector('.pp-nm').firstChild.textContent = 'Bartholomew Longname-Worthington'; for (const x of e.querySelectorAll('.pp-inj')) x.textContent = 'Injured reserve · Lower leg'; });
+      const seen = await full.locator('.pp-con').evaluate((e) => { const box = e.querySelector('.pp-fs').getBoundingClientRect(), r = (x) => x.getBoundingClientRect(); return { over: document.documentElement.scrollWidth - innerWidth, last: Math.max(...[...e.querySelectorAll('.pp-z button')].map((b) => r(b).right)) - innerWidth, cut: getComputedStyle(e.querySelector('.pp-fs')).display === 'flex' ? [...e.querySelectorAll('.pp-f')].filter((f) => r(f).top < box.bottom - 2 && r(f).top >= box.top - 2 && r(f).right > box.right + 1).length : 0 }; });
+      assert.ok(seen.over <= 0 && seen.last <= 0, `${width}: ${JSON.stringify(seen)}`); assert.equal(seen.cut, 0, `no figure cut at ${width}`); await done();
+    }));
+  } finally { await browser.close(); }
+});
 const NAMES_THEN = "export const DRAFT_BOOK={season:2026,through:2025,teams:Object.fromEntries(Array.from({length:15},(_,i)=>[2011+i,Object.fromEntries(Array.from({length:12},(_,t)=>[String(t+1).padStart(4,'0'),['Team '+(t+1)+(i<8?' Then':''),'a']]))])),picks:[],trades:{through:0,rows:[]},former:{},rookies:null};";
 const withHistory = (ids, change = (t) => t) => async (p) => { await p.route('**/js/data/draft_book.js', (r) => r.fulfill({ contentType: 'text/javascript', body: NAMES_THEN })); await p.route('**/js/data/contract_history_book.js', (r) => r.fulfill({ contentType: 'text/javascript', body: change(madeUpModule(ids)) })); };
 test('Player page: his UPS career, contract by contract, with what isn’t confirmed said beside it, at every width', { skip: !tools }, async () => {
   const browser = await tools.pw.chromium.launch(), rows = simLeague().snapshot.rosters.rows.filter((p) => p.franchiseId === ME && p.position === 'RB'), [a, b, c, d] = rows.map((p) => p.playerId), mine = SIM_FRANCHISES.find((f) => (f.franchiseId ?? f.id) === ME).name;
   try {
     await Promise.all([['light', 1440], ['dark', 1100], ['light', 900], ['dark', 768], ['hc', 375], ['light', 320]].map(async ([theme, width]) => {
-      const { page, full, to, clean, done } = await site(browser, { theme, width, before: withHistory({ 501: a, 502: b, 503: c, 506: d }) }), box = full.locator('section.pp-s', { has: page.getByRole('heading', { name: 'Contract history', exact: true }) }), said = async () => (await box.innerText()).replace(/\s+/g, ' ');
+      const { page, full, to, clean, done } = await site(browser, { theme, width, before: withHistory({ 501: a, 502: b, 503: c, 506: d }, (t) => t.replace('n\\":[2,2027]', `n\\":[${Number(ME)},2026]`)) }), box = full.locator('section.pp-s', { has: page.getByRole('heading', { name: 'Contract history', exact: true }) }), said = async () => (await box.innerText()).replace(/\s+/g, ' ');
       for (const tab of ['history', 'contract']) {
         await to(`player/${a}/${tab}`); await box.waitFor(); assert.match(await said(), /5 UPS contracts since 2019, oldest first/); assert.match(await said(), /2019–22 Team 2, then Team 3 Rookie Draft, extended, restructured\. Disputed terms\. Commissioner ruling Cut 2023 Team 4 Waiver claim, \$12,000 Cut 2023 2 short stays/); assert.equal(await box.locator('.pp-contract[open]').count(), 1); assert.match(await box.locator('.pp-contract[open] summary').innerText(), /2025 to now/);
         const now = (await box.locator('.pp-contract[open]').innerText()).replace(/\s+/g, ' '); assert.match(now, /First agreed 2 years \(2025–26\): \$15,000 in 2025, \$5,000 in 2026 Changed Extended through 2027 Sep 1, 2025 by Team 2 \$15,000 in 2025, \$5,000 in 2026, \$20,000 in 2027\./); assert.equal(now.match(/From MFL, today/g).length, 1); assert.equal((await box.innerText()).match(/^2026$|^2026\t/gm)?.length, 1, 'this season is there once');

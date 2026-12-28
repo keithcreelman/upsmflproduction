@@ -27,7 +27,7 @@ const seasonRow = ([season, parts, mfl, other]) => ({ season, parts: parts.map(p
 const event = (e) => { const kind = known(EVENT, e.e), money = kind === 'salaryNow'; return { kind, ...when(e.d), franchiseId: team(e.t), fromId: team(e.u), was: money ? usd(e.f) : e.f ?? null, now: money ? usd(e.y) : e.y ?? null, amount: usd(e.m), salaries: (e.s ?? []).map(([season, v]) => ({ season, salary: usd(v) })), proof: e.q ? known(PROOF, e.q) : null }; };
 function contract(playerId, c, { rulings, last }) {
   const start = `${c.k.slice(0, 4)}-${c.k.slice(4, 6)}-${c.k.slice(6, 8)}`;
-  return { id: `${playerId}-${c.k}`, how: known(HOW, c.h), start: c.z ? when(c.z).date : start, tagged: c.g ? { franchiseId: team(c.g[0]), proof: c.g[1] ? known(PROOF, c.g[1]) : null } : null, franchiseId: team(c.t), price: usd(c.p), first: c.y[0], final: c.y[1] ?? null, original: (c.o ?? []).map(usd), assumed: c.b === 1, unreviewed: c.y[0] > last, proposed: c.v ?? 0, continues: c.c ? `${playerId}-${c.c}` : null,
+  return { id: `${playerId}-${c.k}`, how: known(HOW, c.h), start: c.z ? when(c.z).date : start, tagged: c.g ? { franchiseId: team(c.g[0]), proof: c.g[1] ? known(PROOF, c.g[1]) : null } : null, franchiseId: team(c.t), price: usd(c.p), first: c.y[0], final: c.y[1] ?? null, original: (c.o ?? []).map(usd), assumed: c.b === 1, unreviewed: c.y[0] > last, proposed: c.v ?? null, continues: c.c ? `${playerId}-${c.c}` : null,
     seasons: c.s.map(seasonRow), events: (c.e ?? []).map(event), end: c.x ? { kind: known(END, c.x[0]), ...when(c.x[1]) } : null, running: c.n ? { franchiseId: team(c.n[0]), final: c.n[1] ?? null } : null,
     rulings: (c.r ?? []).map((id) => (Object.hasOwn(rulings, id) ? rulings[id] : refuse('a ruling with no words'))) };
 }
@@ -41,7 +41,7 @@ function open(text) {
   return (read = { text, about, people, lines: held });
 }
 /** { version, baseline: the approved version it is built on, proposed: corrections in it that nobody has approved yet, first, last, asOf } or null when this build has no history. Throws when the file can't be trusted. */
-export function historyInfo(text = CONTRACT_HISTORY_TEXT) { if (text === null) return null; const { version, baseline = null, proposed = 0, first, last, asOf } = open(text).about; return { version, baseline, proposed, first, last, asOf }; }
+export function historyInfo(text = CONTRACT_HISTORY_TEXT) { if (text === null) return null; const { version, baseline = null, proposed = null, first, last, asOf } = open(text).about; return { version, baseline, proposed, first, last, asOf }; }
 /** Every contract of one player, oldest first; [] when he has none. One that began after the last reviewed season is `unreviewed`: his team, how he came, his moves and his end, with no terms. */
 export function contractsOf(playerId, text = CONTRACT_HISTORY_TEXT) {
   if (text === null) return []; const { lines, about } = open(text), id = String(playerId).replace(/^0+/, ''), line = lines.get(id); return line ? JSON.parse(line).map((c) => contract(id, c, about)) : [];

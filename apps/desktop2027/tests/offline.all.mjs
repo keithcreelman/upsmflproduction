@@ -53,6 +53,7 @@ import './rosters_snapshot.check.mjs';
 
 import './player_scores_snapshot.check.mjs';
 import './contract_history.check.mjs';
+import './contract_identity.check.mjs';
 import './contract_history_apart.check.mjs';
 import './contracts_snapshot.check.mjs';
 import './contract_canon.check.mjs';
