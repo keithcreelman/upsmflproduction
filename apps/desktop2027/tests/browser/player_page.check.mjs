@@ -121,7 +121,7 @@ test('Player page: a contract with a correction nobody has approved says so, and
     const newer = (t) => t.replace('\\"first\\":2011', '\\"baseline\\":\\"3.2-made-up\\",\\"first\\":2011'), marked = (t) => newer(t).replace('\\"k\\":\\"202309200900-CLM\\"', '\\"v\\":1,\\"k\\":\\"202309200900-CLM\\"');
     for (const [change, want] of [[marked, true], [newer, false]]) {
       const star = { id: null }, { page, full, to, done } = await site(browser, { theme: 'light', width: 1280, before: async (p, L) => { star.id = L?.snapshot?.rosters?.rows?.find((x) => x.franchiseId === ME && x.position === 'RB')?.playerId; await withHistory({ 501: star.id }, change)(p); } });
-      await to(`player/${star.id}/history`); await full.locator('.pp-contracts').waitFor(); const text = (await full.locator('.pp-waiting').allInnerTexts()).join('');
+      await to(`player/${star.id}/history`); await full.locator('.pk-list, .pk-career').first().waitFor(); const text = (await full.locator('.pp-waiting').allInnerTexts()).join('');
       if (want) assert.match(text, /^Not approved yet: 1 of the 5 reviewed contracts has a proposed correction \(2023\)\. This page shows history .+; the approved one is 3\.2-made-up\.$/); else assert.equal(text, '');
       await done(); await page.close().catch(() => {});
     }
