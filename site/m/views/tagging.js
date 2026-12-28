@@ -133,9 +133,13 @@
     var html = '<div class="ups-m-pos-group">Eligible · ' + sorted.length + '</div>';
     sorted.forEach(function (row) {
       // Get current action state via the same predicate the player sheet uses.
-      var rosterRow = { id: row.player_id, contractStatus: row.contract_status };
+      // His contract as it is NOW, on whichever team has him; the plan's own row can't show a contract made since.
+      var own = (M.data.ownerOfPid && M.data.ownerOfPid(row.player_id)) || {};
+      var rosterRow = (own.fid && (M.data.getRosterFor(own.fid) || []).filter(function (r) { return String(r.id) === String(row.player_id); })[0]) ||
+        { id: row.player_id, contractStatus: row.contract_status };
       var action = FOA.tagActionForPlayer({
         rosterRow: rosterRow,
+        onTeam: own.fid,
         fid: fid,
         rosterRowsWithPos: rosterRowsWithPos,
         tagTracking: tagTracking,
@@ -161,7 +165,8 @@
         var lockLabel = action.reason === "tagged_by_other_franchise" ? "Tagged" : "Slot used";
         btnHtml = '<button class="ups-m-tag-btn locked" disabled>' + lockLabel + '</button>';
       } else {
-        btnHtml = '<button class="ups-m-tag-btn disabled" disabled>—</button>';
+        var why = action.reason === "has_new_contract" ? "New contract" : action.reason === "on_another_team" ? "Other team" : "—";
+        btnHtml = '<button class="ups-m-tag-btn disabled" disabled>' + why + '</button>';
       }
 
       html += '<div class="ups-m-tag-row" data-pid="' + U.escapeHtml(row.player_id) + '">' +

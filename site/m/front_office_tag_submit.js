@@ -269,7 +269,8 @@
   function showHeld(resp) {
     window.alert(resp.body.message);
     // The worker says when nothing was saved; never call that "held".
-    var short = resp.body.recorded === false ? "not saved, message the commissioner" : "held for the commissioner, not applied";
+    var short = resp.body.recorded === false ? "not saved, message the commissioner"
+      : resp.body.code === "tag_not_eligible" ? "he can't be tagged, not applied" : "held for the commissioner, not applied";
     resp.body.error = short;
     resp.body.reason = short;
     return resp;
@@ -308,8 +309,8 @@
       franchise_id: pad4(args.row.franchise_id),
       player_id: safeStr(args.row.player_id)
     }).then(function (resp) {
-      if (resp.ok) loaded = true;
-      // load_player may report skipped/idempotent — proceed regardless
+      // Undone below only if THIS step put him on the roster. "Skipped" = he was already there: taking him off would drop a rostered player.
+      loaded = !!resp.ok && !(resp.body && resp.body.skipped);
       return postContractUpdate(contractUrl, payload);
     }).then(function (resp) {
       if (resp.ok) return { ok: true, status: resp.status, body: resp.body, payload: payload };

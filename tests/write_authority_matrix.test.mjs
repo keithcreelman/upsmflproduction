@@ -144,6 +144,22 @@ test("commissioner actions: an owner is refused on each; the commissioner (sessi
   }
 });
 
+test("signed out, or with a made-up sign-in: no bid, contract, lineup, trade or roster request is taken, on any address", async () => {
+  const me = { L: "74598", YEAR: "2026", franchise_id: "0003", franchiseId: "0003", player_id: "15000" }, K = { ...me, contract_year: 1, contract_info: "CL 1| TCV 25K| AAV 25K| GTD: 18.75K| Y1-25K", salary: 25000 };
+  const ASKS = {
+    "/api/waivers/bbid-plan": { ...me, rounds: [{ round: 1, picks: [{ add_pid: "15001", amount: 4000 }] }] }, "/api/waivers/fcfs": { ...me, add_pid: "15001", drop_pids: ["15000"] },
+    "/api/auction/bid": { ...me, amount: 5000, bid: 5000 }, "/api/auction/nominate": { ...me, amount: 5000, bid: 5000 }, "/acquisition-hub/free-agent-auction/action": { ...me, action: "bid", amount: 5000 }, "/acquisition-hub/expired-rookie-auction/action": { ...me, action: "bid", amount: 5000 },
+    "/commish-contract-update": { ...K, submission_kind: "tag", contract_status: "TAG", tag_side: "OFFENSE", commish_override_flag: 1 }, "/offer-mym": { ...K, submission_kind: "mym", contract_status: "Vet-MYM" }, "/offer-restructure": { ...K, submission_kind: "restructure", contract_status: "Veteran" },
+    "/roster-workbench/action": { ...me, action: "drop_player" }, "/api/submit-lineup": { ...me, week: 17, starters: ["15000"] }, "/api/submit-trade-bait": { ...me, willGiveUp: ["15000"], playerNames: { 15000: "P" } }, "/api/pick": { ...me, simulate: false },
+    "/api/trade": { from_fid: "0003", to_fid: "0002", give: ["15000"], receive: ["15001"], simulate: false }, "/api/trades/proposals": { ...me, from_franchise_id: "0003", to_franchise_id: "0002" }, "/api/taxi-callups/confirm": me,
+  };
+  for (const [path, body] of Object.entries(ASKS)) for (const [who, q] of [["signed out", ""], ["made-up sign-in", "&MFL_USER_ID=made-up"], ["claims to be the commissioner", "&MFL_USER_ID=made-up&F=0000&commish=1&IS_COMMISH=1"]]) {
+    const w = world({ WAIVERS_INAPP_ENABLED: "1", AUCTION_INAPP_ENABLED: "1" }), tables = () => w.env.UPS_MFL_DB.raw.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(({ name }) => `${name} ${w.env.UPS_MFL_DB.raw.prepare(`SELECT COUNT(*) n FROM "${name}"`).get().n}`).filter((x) => !x.endsWith(" 0")), before = tables();
+    const r = await post(w, path, q, body); t.equal(r.status, /acquisition-hub/.test(path) ? 503 : 401, `${path}, ${who}: ${r.text.slice(0, 160)}`);   // 503: those two are switched off for everyone t.ok(!(r.json && r.json.ok === true), `${path}, ${who}`);
+    t.deepEqual(w.writes().map((s) => s.url.pathname), [], `${path}, ${who}: nothing sent`); t.deepEqual(tables(), before, `${path}, ${who}: nothing kept`);
+  }
+});
+
 test("every admin write route refuses an owner's session", async () => {
   const w = world(); let n = 0;
   for (const raw of Object.keys(ADMIN_ROUTES)) {

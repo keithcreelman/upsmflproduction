@@ -96,6 +96,7 @@ import { threeYearOnRoster } from "./three_year_limit.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
 import { submissionKind, isDryRun, keepUncheckedRequest, notSavedAnswer, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
 import { createCommishEntry, overrideHint, mymFindings, recordCommishEntry, listCommishEntries, HELD_FOR_HISTORY } from "./commish_entry.js";
+import { tagEligibility, tagSlotTaken } from "./tag_eligibility.js";
 import { checkRestructureCap, checkRestructureWindow, RESTRUCTURE_MAX_PER_SEASON } from "./restructure_cap.js";
 import { computeWeekComplete, computeFinalizedThroughWeek, shouldSkipRebuild, computeMflScoresFingerprint } from "./leaderboard_coverage.js";
 import { checkQbCaps, MAX_ACTIVE_QBS, MAX_STARTING_QBS } from "./qb_cap_check.js";
@@ -31103,6 +31104,7 @@ const mflToSleeper = {};
             ok: true,
             bySide: { OFFENSE: [], DEFENSE: [] },
             unresolved: [],
+            tagged: {},
           };
         }
 
@@ -31130,6 +31132,8 @@ const mflToSleeper = {};
 
         const bySide = { OFFENSE: [], DEFENSE: [] };
         const unresolved = [];
+        const tagged = {};   // every tag in effect in the league: player → the team he is on
+        for (const pid of taggedIds) if (rosterPlayerFranchise[pid]) tagged[pid] = rosterPlayerFranchise[pid];
         for (const salaryRow of taggedSalaryRows) {
           const playerId = String(salaryRow?.id || salaryRow?.player_id || "").replace(/\D/g, "");
           if (!playerId) continue;
@@ -31171,7 +31175,33 @@ const mflToSleeper = {};
           ok: true,
           bySide,
           unresolved,
+          tagged,
         };
+      };
+
+      // Everything a tag is checked against, read when it is sent (§C8): MFL's rosters now and last season's, his position, the tags in
+      // effect, and who placed them. → { verdict, side, state, conflicts }; anything unreadable is verdict.final.
+      const checkTagNow = async ({ cookie, season, leagueId, franchiseId, playerId }) => {
+        const unread = (reason) => ({ verdict: { ok: false, final: true, rule: "tag_eligibility_unreadable", reason: `${reason} Nothing was changed. Try again in a moment.` }, side: "", state: null, conflicts: [] });
+        const read = (yr, type, extra) => mflExportJsonForCookie(cookie, yr, leagueId, type, extra || {}, { useCookie: true }).catch(() => null);
+        const book = async () => {
+          if (!env.UPS_MFL_DB) return null;
+          try { return (await env.UPS_MFL_DB.prepare("SELECT franchise_id, tag_side, player_id, player_name FROM ups_tag_master WHERE season = ? AND league_id = ?").bind(season, leagueId).all()).results || []; }
+          catch (e) { return /no such table/i.test(String(e?.message || e)) ? [] : null; }
+        };
+        const [nowRes, priorRes, playersRes, state, placed] = await Promise.all([read(season, "rosters"), read(String(Number(season) - 1), "rosters"), read(season, "players", { P: playerId }),
+          fetchFranchiseTaggedPlayersBySide(cookie, season, leagueId, franchiseId).catch(() => null), book()]);
+        const rows = (res) => (res && res.ok ? rosterRowsByFranchiseFromRostersPayload(res.data) : null);
+        const verdict = tagEligibility({ season, franchiseId, playerId, now: rows(nowRes), prior: rows(priorRes) });
+        if (verdict.final) return { verdict, side: "", state, conflicts: [] };
+        // the side and its one tag before the rest: the commissioner may step over an eligibility limit, never over a used tag
+        const side = tagSideFromPosition(playersRes && playersRes.ok ? parsePlayersExport(playersRes.data)[playerId]?.position : "");
+        if (!side) return unread("MFL's position for this player couldn't be read, so it isn't known which tag he would use.");
+        if (!state || !state.ok || (state.unresolved || []).length || !placed) return unread("The tags already in use couldn't be read, so this tag can't be confirmed.");
+        const conflicts = tagSlotTaken({ side, franchiseId, playerId, onRoster: state.bySide, tagged: state.tagged, book: placed });
+        if (conflicts.length) return { side, state, conflicts, verdict: { ok: false, final: false, rule: "tag_side_used",
+          reason: `${tagSideLabelForRule(side)} tag already used by ${conflicts.map((r) => (safeStr(r.player_name) || safeStr(r.player_id)) + (r.traded ? " (traded since)" : "")).join(", ")}` } };
+        return { verdict, side, state, conflicts };
       };
 
       const buildSalaryImportXmlFromRows = (rows) => {
@@ -62383,12 +62413,15 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           }
           const ownRes = await mflExportJson(year, leagueId, "rosters", {}, { useCookie: true }).catch(() => null);
           const byTeam = ownRes && ownRes.ok ? rosterRowsByFranchiseFromRostersPayload(ownRes.data) : {};
-          const rosterCheck = !Object.keys(byTeam).length ? "unverified"
+          // A tag gets the commissioner's own checks, and the owner is told the answer; his time is kept either way. Those checks read last
+          // season's rosters: a player whose contract ran out is on none now, so "not on your roster" would be said of every good tag.
+          const tagCheck = heldKind === "tag" ? (await checkTagNow({ cookie: cookieHeader, season: year, leagueId, franchiseId, playerId })).verdict : null;
+          const rosterCheck = tagCheck ? "" : !Object.keys(byTeam).length ? "unverified"
             : ((byTeam[padFranchiseId(franchiseId)] || []).some((row) => safeStr(row.player_id) === playerId) ? "" : "not_on_roster");
           const waiting = await isWaiting(env.UPS_MFL_DB, leagueId, playerId).catch(() => false);
           const held = heldResponseBody(await recordContractReceipt(env, {
-            leagueId, season: year, franchiseId, playerId, playerName, kind: heldKind, path, body, rosterCheck,
-          }));
+            leagueId, season: year, franchiseId, playerId, playerName, kind: heldKind, path, body, rosterCheck, tagCheck,
+          }), tagCheck);
           if (waiting && held.body.recorded) {   // his time is kept either way
             const said = `${held.body.message} An earlier contract for this player isn't confirmed by MFL yet, and nothing new goes in for him until the commissioner settles that one.`;
             Object.assign(held.body, { error: said, reason: said, message: said, details: { ...held.body.details, reason: said } });
@@ -62869,38 +62902,19 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             }, 409);
           }
 
-          const existingTagState = await fetchFranchiseTaggedPlayersBySide(
-            commishCookieHeader,
-            year,
-            leagueId,
-            franchiseId
-          );
-          if (!existingTagState.ok) {
-            return mutationResponse("validation_fail", submissionId, {
-              reason: "Unable to verify existing franchise tags for this request",
-              requested_tag_side: requestedTagSide,
-              validation: existingTagState,
-            }, 409);
-          }
-          if (Array.isArray(existingTagState.unresolved) && existingTagState.unresolved.length) {
-            return mutationResponse("validation_fail", submissionId, {
-              reason: "Unable to determine tag side for one or more already-tagged players on this franchise",
-              requested_tag_side: requestedTagSide,
-              unresolved_players: existingTagState.unresolved,
-            }, 409);
-          }
-
-          const conflicts = (existingTagState.bySide[requestedTagSide] || []).filter(
-            (row) => safeStr(row?.player_id) !== playerId
-          );
-          if (conflicts.length) {
-            return mutationResponse("validation_fail", submissionId, {
-              reason:
-                `${tagSideLabelForRule(requestedTagSide)} tag already used by ` +
-                conflicts.map((row) => safeStr(row?.player_name) || safeStr(row?.player_id)).join(", "),
-              requested_tag_side: requestedTagSide,
-              conflicting_players: conflicts,
-            }, 409);
+          // §C8, asked of MFL now: the pages' list was built after the season and can't know what changed since (tag_eligibility.js).
+          if (submissionKindRaw !== "untag") {
+            const { verdict, side, conflicts } = await checkTagNow({ cookie: commishCookieHeader, season: year, leagueId, franchiseId, playerId });
+            if (conflicts.length) {
+              return mutationResponse("validation_fail", submissionId, { reason: verdict.reason, rule: verdict.rule, requested_tag_side: side, conflicting_players: conflicts }, 409);
+            }
+            if (!verdict.ok && verdict.final) {
+              return mutationResponse("validation_fail", submissionId, { reason: verdict.reason, rule: verdict.rule }, 503);
+            }
+            if (!verdict.ok && !entry.waive(verdict.rule, "limit", verdict.reason)) return refuseRule(verdict.rule, verdict.reason);
+            if (verdict.ok && side !== requestedTagSide) {
+              return mutationResponse("validation_fail", submissionId, { rule: "tag_side_mismatch", requested_tag_side: requestedTagSide, reason: `MFL's position for him uses the ${tagSideLabelForRule(side)} tag, not the ${tagSideLabelForRule(requestedTagSide)} one, so nothing was changed. Reload the page and try again.` }, 409);
+            }
           }
         }
 
