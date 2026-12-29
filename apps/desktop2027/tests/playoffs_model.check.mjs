@@ -1,5 +1,6 @@
 // The Playoffs tab's facts. The places a team can still finish on are checked against every combination of results, played out here by hand.
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {APP} from './lib/files.mjs';
 import {league,playOut,GAMES,WEEK,liveWeek} from './lib/playoffs_league.mjs';
@@ -135,4 +136,7 @@ test('a past pick’s holder is read at the chosen moment; when the records can�
  const v=M.pastView(H.seasons.at(-1),'0008',H.teams),m=Object.fromEntries(M.moments(v).map(x=>[x.id,x.at])),end=M.draftRows(v,m.end),draft=M.draftRows(v,m.draft),before=M.draftRows(v,m.season);
  assert.ok(draft.every(r=>r.holder===r.usedBy));assert.ok(end.some((r,i)=>r.holder!==draft[i].holder),'picks moved between the playoffs and the draft');assert.ok(before.some((r,i)=>r.holder!==end[i].holder));assert.ok(end.some(r=>r.holder!==r.team));
  const old=M.pastView(H.seasons[1],'0008',H.seasons[2].teams),gaps=M.draftRows(old,0).filter(r=>!r.moves);assert.ok(gaps.length>0);assert.ok(gaps.every(r=>r.holder===null&&r.team!==null));assert.equal(new Set(M.draftRows(old,0).map(r=>r.team)).size,12,'each team earned one');
+});
+test('Dec 29: Playoffs has one word for a result that can still be corrected, Unofficial',()=>{
+ for(const f of ['stakes','playoffs','tables','bracket','words','if_today'])assert.doesNotMatch(readFileSync(new URL('../src/components/game_day/playoffs/'+f+'.js',import.meta.url),'utf8').replace(/^\s*\/\/.*$/gm,''),/ · provisional|Provisional/,f);
 });

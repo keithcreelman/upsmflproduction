@@ -30,7 +30,7 @@ function Step(view,side,step,i){
  if(g){
   const o=against(g,me),vs=o.id?nameOf(view,o.id):o.text.toLowerCase(),p=picksOf(side,g);
   if(g.status==='proj')return box('vs '+vs,'If it ended today');
-  if(g.status==='final')return box([g.tied?'Tied':lead(g.winner===me,g.winner===me?'Won':'Lost'),' '+scoreText(g,me)],[(g.tied?'With ':g.winner===me?'Beat ':'To ')+vs,g.tied&&g.winner?', '+(g.winner===me?ownOr(me,'you go','it goes'):'they go')+' through as the higher seed':null,g.official==='provisional'?' · provisional':null],g.winner===me?'is-won':'');
+  if(g.status==='final')return box([g.tied?'Tied':lead(g.winner===me,g.winner===me?'Won':'Lost'),' '+scoreText(g,me)],[(g.tied?'With ':g.winner===me?'Beat ':'To ')+vs,g.tied&&g.winner?', '+(g.winner===me?ownOr(me,'you go','it goes'):'they go')+' through as the higher seed':null,g.official==='provisional'?' · unofficial':null],g.winner===me?'is-won':'');
   if(g.status==='live'){const a=slotOf(g,me).points,b=o.points,d=a!=null&&b!=null?Math.round((a-b)*10)/10:null;return box(scoreText(g,me),d===null?'Against '+vs:d?lead(d>0,(d>0?'Leads ':'Trails ')+vs+' by '+f1(Math.abs(d))):'Level with '+vs,'is-now');}
   if(g.status==='noScores')return box('Score not available','Against '+vs,onNow);
   return box('vs '+vs,g.status==='wait'?'Set when Week '+(week-1)+' is final':['g3','g4'].includes(g.id)?'Winner to the '+to(true):p&&view.format?.draft?'Winner gets pick '+p[0]+', loser '+p[1]:'Winner to the semifinals',onNow);
@@ -59,7 +59,7 @@ export function PathBand(view){
  if(!side)return h('div',{class:'po-path'},h('div',{class:'po-me'},h('span',{class:'po-who'},Mark(view,view.me),nameOf(view,view.me)),h('strong',null,view.sides?'Not in a bracket':'Seeds aren’t set yet'),h('p',null,view.sides?'No playoff game is saved for this team.':your(view.me,'Your')+' path appears once Week '+(view.weeks[0]-1)+' is final.')));
  const seed=seedText(side,view.me);
  const firm=view.current&&view.sides&&!side.list&&possiblePlaces(side).get(view.me).length===1&&firstRoundPlaces(view).get(view.me).state==='provisional';
- return h('div',{class:'po-path'},h('div',{class:'po-me'},h('span',{class:'po-who'},Mark(view,view.me),nameOf(view,view.me)),h('strong',null,headline(view,side)),h('p',null,(side.list?'Outside the playoffs':SIDES[side.key].name)+(seed?', '+(view.today?'would be ':'')+'seed '+seed:'')+(firm?' · provisional':''))),
+ return h('div',{class:'po-path'},h('div',{class:'po-me'},h('span',{class:'po-who'},Mark(view,view.me),nameOf(view,view.me)),h('strong',null,headline(view,side)),h('p',null,(side.list?'Outside the playoffs':SIDES[side.key].name)+(seed?', '+(view.today?'would be ':'')+'seed '+seed:'')+(firm?' · unofficial':''))),
   h('ol',{class:'po-steps','aria-label':view.current?your(view.me,'Your path'):your(view.me,'Your')+' '+view.season+' playoffs'},pathOf(view,view.me).steps.map((x,i)=>Step(view,side,x,i))),FirstPicks(view));
 }
 
@@ -76,7 +76,7 @@ function gamesLeft(view,side,path){
 }
 function finish(view,side){
  const places=possiblePlaces(side).get(view.me),ranks=ranksOf(places),state=firstRoundPlaces(view).get(view.me).state;
- return Box(ranks.length>1||state==='tied'?ownOr(view.me,'Where you can finish','Where it can finish'):ownOr(view.me,'Where you finished','Where it finished'),h('strong',{class:'po-big'},ranksText(side.key,places)),h('small',null,state==='tied'?your(view.me,'Your')+' last game is tied, and the league has no rule for that yet.':ranks.length>1?'Every place still possible in the '+SIDES[side.key].name+' bracket, whatever the scores are now.':state==='settled'?'Official.':'Provisional. A scoring correction could still change it.'));
+ return Box(ranks.length>1||state==='tied'?ownOr(view.me,'Where you can finish','Where it can finish'):ownOr(view.me,'Where you finished','Where it finished'),h('strong',{class:'po-big'},ranksText(side.key,places)),h('small',null,state==='tied'?your(view.me,'Your')+' last game is tied, and the league has no rule for that yet.':ranks.length>1?'Every place still possible in the '+SIDES[side.key].name+' bracket, whatever the scores are now.':state==='settled'?'Official.':'Unofficial. A scoring correction could still change it.'));
 }
 function picks(view){
  const mine=firstRoundPlaces(view).get(view.me),holder=currentHolder(view.snapshot,view.me),held=picksHeld(view,view.me),rounds=[...new Set(held.map(p=>p.round))],year=view.season+1,where=p=>p.places?placesText(p.places,p.round):'place not known yet';

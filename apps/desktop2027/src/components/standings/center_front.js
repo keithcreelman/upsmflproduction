@@ -8,6 +8,7 @@ import {etDayClock} from '../../live/when.js';
 import {snapshotDateLabel,weekdayDateLabel,plural} from '../../format/index.js';
 import {Mark} from '../league/parts.js';
 import {currentWeek,weekState,isPostseason} from '../league/season_model.js';
+import {isUnofficial} from '../league/result_label.js';
 import {latestIssue,issueTitle,headlineOf,FULL_TEXT_NOTE} from './center_verified.js';
 import {articleFor,hasArticle,issueHref} from './center_reader.js';
 export const LAST_WEEK=17;
@@ -44,7 +45,7 @@ export const Masthead=(where,active)=>h('div',{class:'cf-mast'},h('div',null,h('
 /** 'The UPS weekly publication · 2026 season · Week 16 playoffs, not started'. */
 export function edition(snapshot){
  const week=currentWeek(snapshot),state=Number.isInteger(week)&&week?{final:'final',on:'in progress',open:'not started'}[weekState(snapshot,week)]:null;
- return 'The UPS weekly publication · '+snapshot.season+' season'+(state?' · Week '+week+(isPostseason(snapshot,week)?' playoffs ':' ')+state:'');
+ return 'The UPS weekly publication · '+snapshot.season+' season'+(state?' · Week '+week+(isPostseason(snapshot,week)?' playoffs ':' ')+state+(isUnofficial(snapshot,week)?', unofficial':''):'');
 }
 /** Puts the address of an issue on the clipboard. Nothing is posted anywhere. */
 export function ShareLink(issue){

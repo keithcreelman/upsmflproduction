@@ -26,7 +26,7 @@ function status(view,s){
  if(now.some(g=>g.status==='live'))return s.notUpdated?.week?still('Scores last read '+etDayClock(at)):{live:true,text:'as of '+etDayClock(at)};
  if(now.some(g=>g.status==='noScores'))return {live:false,text:'Live scores not available',again:'Try again'};
  if(view.moment==='over'){const open=[...new Set(games.filter(g=>g.official==='provisional').map(g=>g.week))];return still('Final'+(open.length?' · Week '+open.at(-1)+' unofficial':''));}
- const last=view.week-1,done=games.some(g=>g.week===last&&g.status==='final')||last<view.weeks[0];return still((done?'Week '+last+' final · ':'')+'Week '+view.week+' not started');
+ const last=view.week-1,done=games.some(g=>g.week===last&&g.status==='final')||last<view.weeks[0],soft=games.some(g=>g.week===last&&g.status==='final'&&g.official!=='official');return still((done?'Week '+last+(soft?' unofficial · ':' final · '):'')+'Week '+view.week+' not started');
 }
 /** history, now: for tests and pictures; the page itself never passes them. divisions: {franchiseId: name}, for the standings if the season ended today.
  *  head: the page's own top line, which holds the season list and how fresh the scores are. */

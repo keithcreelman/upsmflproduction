@@ -12,6 +12,7 @@ import {LeagueHistory,ForecastHistory,LeagueTrackers,historyViews,EraSwitch,head
 import {LeagueCalendar,CalendarFeeds,CALENDAR_VIEWS} from '../components/league/calendar.js';
 import {ViewBar,Views} from '../components/league/parts.js';
 import {FinalStandings} from '../components/league/final_standings.js';
+import {isUnofficial} from '../components/league/result_label.js';
 import {pastSeasons} from '../components/league/preview.js';
 import {FranchiseProfile,FranchiseList,profileView} from '../components/league/franchise.js';
 import {currentWeek,hasSchedule,lastWeek,isFinal,weekState} from '../components/league/season_model.js';
@@ -150,7 +151,7 @@ function publishedCenter(snapshot,me){
  if(hasArticle(issue)){
   const weekly=issue.kind==='weekly',group=center.issues.filter(i=>(i.kind==='weekly')===weekly&&(i.kind==='feature')===(issue.kind==='feature')),at=group.indexOf(issue),step=n=>group[at+n]??null,season=issue.id.slice(0,4);
   return page(['Archive',season,weekly?'Week '+issue.week:issueTitle(issue)].join(' › '),'Archive',IssueReader({issue,title:articleFor(issue).headline??'UPS Center: '+issueTitle(issue),dates:published(issue),older:step(weekly?1:-1),newer:step(weekly?-1:1),
-   league:{lastWeek:LAST_WEEK,state:week=>weekState(snapshot,week),brackets:Boolean(snapshot.seeds),changed:body=>changedSince(body,snapshot)}}));
+   league:{lastWeek:LAST_WEEK,state:week=>isUnofficial(snapshot,week)?'unofficial':weekState(snapshot,week),brackets:Boolean(snapshot.seeds),changed:body=>changedSince(body,snapshot)}}));
  }
  const VIEWS={'':['Front page','Front page',()=>FrontPage(center,me)],archive:['Every published issue','Archive',()=>h('div',{class:'cf'},ArchiveStrip(center),h('section',null,h('h3',null,'Weekly issues'),IssueArchive(center)))],search:['Search the archive','Archive',()=>SearchArchive(center)],
   coverage:['UPS Wire coverage','UPS Wire coverage',()=>h('div',{class:'cf'},Coverage(center),h('section',null,h('h3',null,'Preseason previews'),PreviewList(center)))],about:['About UPS Center','About UPS Center',AboutCenter]};
