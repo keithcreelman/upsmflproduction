@@ -16,7 +16,10 @@ export async function connectedMarket(browser,{theme='dark',width=1440,window='f
  const page=await browser.newPage({viewport:{width,height:1000}}),errors=[],outside=[];page.setDefaultTimeout(6000);await page.clock.setSystemTime(L.now);
  page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base)&&!(r.resourceType()==='image'&&PICTURE_HOSTS.some(x=>r.url().startsWith(x+'/'))))outside.push(r.url());});await page.route(u=>PICTURE_HOSTS.includes(u.origin),r=>r.abort());   // no picture is really fetched in a test
  await page.addInitScript(t=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme:t,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
+ // the first answer about tag limits draws the page once more, so a test starts after it: the last page load's own answer, then the draw it leads to
+ let limits=0;page.on('framenavigated',f=>{if(f===page.mainFrame()&&!f.url().includes('#'))limits=0;});page.on('response',r=>{if(new URL(r.url()).pathname.endsWith('/api/tag-locks'))limits++;});
  if(signedIn)await signInAs(page,base,SIGN_IN);else await page.goto(base+'/');await page.waitForFunction(()=>/updated \d/.test(document.querySelector('#ups-ribbon')?.textContent));
+ for(const end=Date.now()+6000;!limits;await page.waitForTimeout(20))assert.ok(Date.now()<end,'the tag limits are read');await page.waitForTimeout(250);
  // on a phone the trade builder is one step at a time (You send, You get, Review): a control in another step is reached the way an owner would, by its step
  const panel=page.locator('#market-panel'),steps=panel.locator('.mk-stages button'),stepped=async()=>await steps.count()>0&&await steps.first().isVisible();
  const show=async loc=>{for(const end=Date.now()+6000;Date.now()<end;await page.waitForTimeout(40)){if(await loc.first().isVisible())return loc;if(await stepped())for(let i=0;i<await steps.count();i++){await steps.nth(i).click();if(await loc.first().isVisible())return loc;}}return loc;};
