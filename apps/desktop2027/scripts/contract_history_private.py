@@ -133,10 +133,11 @@ def rests(r, y, v, how):
     if y in said_in_filing(r): code = 'f'
     elif in_reply(r, y, k): code = 'k'
     elif won['agreed'].get(str(y), [None])[:2] == [k, 'Ruling']: code = 'c'
+    elif r['kind'] == 'Tag' and won['agreed'].get(str(y), [None])[0] == k: code = 'k'      # the commissioner posted the winning tag bid. The page tells a tag's story itself and shows no credit: this only keeps the reconstructed mark off
     elif won['due'].get(str(y)) == k: code = 'p'      # told on the step that set it
     elif code not in 'cd' and r['kind'] in ('Contract agreement', 'Mid-Year Multi', 'Preseason Pickup Multi', 'Extension') and won['bid'] == k and y == won['first'] == min(map(int, won['pay'])): code = 'b'      # the bid is on record, whether or not MFL kept a season row
     elif code not in 'cb' and any(o['amounts'].get(str(y)) == k for o in won['sheet']): code = 'l'      # the commissioner's log worked it out from the filing
-    elif code in 'fk': code = 'g' if won['mfl'].get(str(y)) == k else 'w'      # a filing gets the credit only for what it says
+    elif code in 'fk' and r['kind'] != 'Tag': code = 'g' if won['mfl'].get(str(y)) == k else 'w'      # a filing gets the credit only for what it says
     if code == 'w' and same_on_mfl(r, y, v): code = 'g' if won['own'] or won['filing'] else 'm'      # MFL shows it, so nothing had to be worked out
     if code == 'w' and r['kind'] == 'Mid-Year Multi' and any(h == 'rule' and won['pay'][z] == k for z, h in won['from'].items()): code = 'r'      # the rule pays every year of it the same
     return code.upper() if code in 'fckrdpwbl' and same_on_mfl(r, y, v) else code

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { checkSalarySources, proveSalarySources, says, wrongCredit } from '../scripts/lib/salary_sources.mjs';
+import { checkSalarySources, proveSalarySources, says, wrongCredit, wrongMark } from '../scripts/lib/salary_sources.mjs';
 import { CONTRACT_HISTORY_PIN } from '../scripts/lib/contract_history_pin.mjs';
 
 // One two-year deal: $12K then $22K. He was won for $17K. Each test adds the records it needs.
@@ -42,6 +42,11 @@ test('what the commissioner’s log worked out from a filing is the log’s, nev
 test('worked out is the last word: not when MFL shows it, and not when the rule pays every year of a Mid-Year Multi the same', () => {
   wrong('worked', step({ mfl: { 2013: 22 } }), /no such record/, 2013, true); const mym = step({ kind: 'Mid-Year Multi', pay: { 2012: 1, 2013: 1, 2014: 1 }, from: { 2012: 'record', 2013: 'worked out', 2014: 'rule' } }); right('rule', mym, 2013); wrong('worked', mym, /no such record/, 2013);
 });
+test('a tag shows no credit, and its reconstructed mark is still checked: never on a price a post or the winning bid gives', () => {
+  const tag = (more) => step({ kind: 'Tag', pay: { 2012: 2 }, bid: 1, from: { 2012: 'record' }, ...more });
+  for (const known of [{ agreed: { 2012: [2, 'Executed', 'reply'] } }, { from: { 2012: 'filed' } }, { mfl: { 2012: 2 } }, { now: { 2012: 2 } }]) { assert.equal(wrongMark(false, tag(known), 2012), null); assert.match(wrongMark(true, tag(known), 2012), /a record states it/); }
+  assert.equal(wrongMark(true, tag(), 2012), null); assert.match(wrongMark(false, tag(), 2012), /not marked reconstructed/);
+});
 test('MFL gets the credit only when nothing else states it, and is said to agree only when it does', () => {
   const only = step({ mfl: { 2013: 22 }, from: { 2013: 'record' } }); right('mfl', only); wrong('mfl', { ...only, filing: true }, /as if no filing were on hand/); wrong('worked', only, /no such record/, 2013, true); wrong('mflOpen', only, /no such record/); right('mflOpen', { ...only, own: [post('2 years, back loaded')] }); wrong('mfl', step(), /no such record/); wrong('mflText', step(), /no such record/); right('mflText', step({ text: [22] }));
   const both = step({ own: [post('12, 22')], mfl: { 2013: 22 } }); wrong('filing', both, /doesn’t say so/); wrong('filing', step({ own: [post('12, 22')] }), /and it doesn’t/, 2013, true); wrong('mfl', only, /agrees with itself/, 2013, true);
@@ -51,8 +56,8 @@ test('MFL gets the credit only when nothing else states it, and is said to agree
 
 const dir = process.env.UPS_CONTRACT_HISTORY;
 if (dir) test('the real history: every salary credits the record that states it, and moving any credit that has an owner is caught', () => {
-  const book = fs.readFileSync(path.join(dir, 'owner_book.txt'), 'utf8'), evidence = JSON.parse(fs.readFileSync(path.join(dir, 'salary_evidence.json'), 'utf8')), { checked, wrong: found } = checkSalarySources(book, evidence);
-  assert.deepEqual(found, []); assert.equal(checked, 4723); assert.equal(proveSalarySources(dir, book, CONTRACT_HISTORY_PIN.evidence), checked);
+  const book = fs.readFileSync(path.join(dir, 'owner_book.txt'), 'utf8'), evidence = JSON.parse(fs.readFileSync(path.join(dir, 'salary_evidence.json'), 'utf8')), { checked, marks, wrong: found } = checkSalarySources(book, evidence);
+  assert.deepEqual(found, []); assert.equal(checked, 4723); assert.ok(marks >= 120, String(marks)); assert.equal(proveSalarySources(dir, book, CONTRACT_HISTORY_PIN.evidence), checked);
   // every credit in turn given to a record that isn't its own: a filing to MFL's record, a bid to a calculation, a ruling to a filing, and so on
   const moved = { f: 'g', F: 'g', k: 'c', K: 'C', c: 'f', C: 'F', p: 'w', P: 'W', l: 'f', L: 'F', b: 'f', B: 'F', d: 'f', D: 'F' }; let steps = 0;
   const bent = book.replace(/("g":\{[^{}]*?"h":")([a-zA-Z]+)"/g, (all, before, h) => { const out = [...h].map((c) => moved[c] ?? c).join(''); if (out !== h) steps++; return `${before}${out}"`; }), after = checkSalarySources(bent, evidence), owned = [...book.matchAll(/"g":\{[^{}]*?"h":"([a-zA-Z]+)"/g)].flatMap((m) => [...m[1]]).filter((c) => moved[c]).length;

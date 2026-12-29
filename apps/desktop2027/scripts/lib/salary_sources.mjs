@@ -40,9 +40,14 @@ export function wrongCredit(on,mflSame,e,season,later){
  if(own&&mflSame)bad.push('says MFL agrees with itself');
  return bad.length?bad.join('; '):null;
 }
-/** Every credit in the history. -> {checked, wrong: [text]}. book: the text of owner_book.txt. evidence: the parsed salary_evidence.json. */
+/** A step the page gives no credits for (a tag, or a deal with a season nobody knows) can still wear the "reconstructed" mark. -> null when that is right, or what is wrong. */
+export function wrongMark(marked,e,season){
+ const r=recordsFor(e,season),known=r.stated||r.words||r.reply||(e.agreed?.[String(season)]??[])[0]===e.pay[String(season)]||r.from==='filed'||r.due||r.opening||r.log||r.mfl||r.now||r.byRule;
+ return marked===!known?null:marked?'marked reconstructed, and a record states it':'worked out, and not marked reconstructed';
+}
+/** Every credit in the history. -> {checked, marks: seasons with a mark to check and no credit, wrong: [text]}. book: the text of owner_book.txt. evidence: the parsed salary_evidence.json. */
 export function checkSalarySources(book,evidence){
- const wrong=[],byContract=new Map(),used=new Set();let checked=0;
+ const wrong=[],byContract=new Map(),used=new Set();let checked=0,marks=0;
  for(const [key,e] of Object.entries(evidence)){const [cid,step]=key.split(' '),id=cid.replace(/^0+/,'');if(!byContract.has(id))byContract.set(id,[]);byContract.get(id).push({key,step:Number(step),e});}
  for(const list of byContract.values())list.sort((a,b)=>a.step-b.step);
  for(const line of book.split('\n').slice(1)){
@@ -54,7 +59,8 @@ export function checkSalarySources(book,evidence){
     if(!rests.length){if(ev.kind!=='tag'&&ev.salaries.length&&ev.salaries.every(s=>s.salary!==null))wrong.push(`${c.id} ${ev.kind}: a salary that credits no record`);if(ev.salaries.length===0)continue;}
     const pay=ev.salaries.filter(s=>s.salary!==null).map(s=>s.season+':'+s.salary/1000).join(),i=steps.findIndex((s,n)=>n>=from&&s.e.kind===KIND[ev.kind]&&Object.entries(s.e.pay).filter(([,v])=>v!==null).map(([y,v])=>y+':'+v).join()===pay);
     if(i<0){if(rests.length)wrong.push(`${c.id} ${ev.kind}: no evidence on file for this step`);continue;}
-    from=i+1;used.add(steps[i].key);if(!rests.length)continue;
+    from=i+1;used.add(steps[i].key);
+    if(!rests.length){for(const x of ev.salaries.filter(z=>z.salary!==null)){marks++;const why=wrongMark(x.worked===true,steps[i].e,x.season);if(why)wrong.push(`${steps[i].key}, ${x.season}: ${why}`);}continue;}
     if(rests.length!==ev.salaries.length)wrong.push(`${steps[i].key}: not every season credits a record`);
     for(const r of rests){checked++;const y=String(r.season),later=steps.slice(i+1).map(s=>s.e.pay[y]).filter(v=>v!=null),why=wrongCredit(r.on,r.mflSame,steps[i].e,r.season,later);if(why)wrong.push(`${steps[i].key}, ${r.season}: ${why}`);
      const marked=ev.salaries.find(s=>s.season===r.season)?.worked===true;if(marked!==(r.on==='worked'))wrong.push(`${steps[i].key}, ${r.season}: ${marked?'marked reconstructed, and it credits '+NAMED[r.on]:'worked out, and not marked reconstructed'}`);}
@@ -62,7 +68,7 @@ export function checkSalarySources(book,evidence){
   }
  }
  if(!checked)wrong.push('no salary in this history credits a record');
- return {checked,wrong};
+ return {checked,marks,wrong};
 }
 /** The private folder, held to its own digest. Throws unless every credit is right. -> how many were checked. */
 export function proveSalarySources(dir,book,want){
