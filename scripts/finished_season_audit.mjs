@@ -14,6 +14,7 @@
 // plus those corrections, so an approved change stays visible as one, and nothing else is accepted along with it.
 //
 // Exit code: 0 every season matches · 1 something differs · 2 something couldn't be checked (never reported as a match).
+import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -72,6 +73,18 @@ export function seasonFileText({ season, league_id, captured_at, rows }) {
   return `{\n"season": "${season}",\n"league_id": "${league_id}",\n"captured_at": "${captured_at}",\n"rows": {\n${ids.map((id) => `${JSON.stringify(id)}: ${rowLine(rows[id])}`).join(",\n")}\n}\n}\n`;
 }
 
+const APPROVAL = /^https:\/\/github\.com\/keithcreelman\/upsmflproduction\/(issues|pull)\/\d+(#[\w-]+)?$/;
+/** "" when an entry says everything an approved correction must, or what is missing. Checked when it is added AND every time the list is read. */
+export function correctionProblem(c) {
+  const row = (r) => r === null || (r && typeof r === "object" && !Array.isArray(r) && Object.values(r).every((v) => typeof v === "string"));
+  if (!/^20\d\d$/.test(s(c.season))) return "season is missing";
+  if (!/^\d+$/.test(s(c.player_id))) return "player_id is missing";
+  if (s(c.reason).length < 20) return "reason must say what was corrected and why";
+  if (!APPROVAL.test(s(c.approval_ref))) return "approval_ref must link the issue or pull request that holds the commissioner's approval";
+  if (!/^20\d\d-\d\d-\d\d$/.test(s(c.approved_on))) return "approved_on must be a date (YYYY-MM-DD)";
+  if (!("before" in c) || !("after" in c) || !row(c.before) || !row(c.after)) return "before and after must both be given (null for no record)";
+  return "";
+}
 export const correctionLine = (entry) => JSON.stringify(entry);
 export function readCorrections(text) {
   const lines = s(text) ? text.replace(/\n$/, "").split("\n") : [];
@@ -79,6 +92,7 @@ export function readCorrections(text) {
   return lines.map((line, i) => {
     let e; try { e = JSON.parse(line); } catch (_) { throw new Error(`corrections.jsonl line ${i + 1} can't be read`); }
     if (e.n !== i + 1 || e.prev !== prev) throw new Error(`corrections.jsonl line ${i + 1} doesn't follow the one before it: the list was edited`);
+    const problem = correctionProblem(e); if (problem) throw new Error(`corrections.jsonl line ${i + 1}: ${problem}`);
     prev = sha256(line);
     return e;
   });
@@ -94,6 +108,32 @@ export function loadBaseline(dir = BASELINE_DIR) {
     seasons[season] = JSON.parse(text).rows;
   }
   return { manifest, seasons, corrections: readCorrections(fs.readFileSync(path.join(dir, "corrections.jsonl"), "utf8")) };
+}
+
+const git = (dir, args) => execFileSync("git", args, { cwd: dir, encoding: "utf8", maxBuffer: 64e6, stdio: ["ignore", "pipe", "pipe"] });
+/**
+ * Is what is on file what was first committed? The digests above can be rewritten along with a file; the repository's history can't without
+ * replacing it. Every season file must equal the version it was first added as, and every earlier version of the list of corrections must be
+ * the start of today's. → [] or what is wrong. A copy without its history can't say, and that is a problem too.
+ */
+export function historyProblems(dir = BASELINE_DIR) {
+  try {
+    if (s(git(dir, ["rev-parse", "--is-shallow-repository"])) !== "false") return ["this copy of the repository has no history, so the baseline can't be compared with the one first committed"];
+    const commits = (file, ...more) => s(git(dir, ["log", "--full-history", "--format=%H", ...more, "--", file])).split("\n").filter(Boolean);
+    const at = (sha, file) => git(dir, ["show", `${sha}:./${file}`]), out = [];
+    for (const file of fs.readdirSync(dir).filter((f) => /^\d{4}\.json$/.test(f)).sort()) {
+      const first = commits(file, "--diff-filter=A").pop();
+      if (!first) out.push(`${file} was never committed`);
+      else if (at(first, file) !== fs.readFileSync(path.join(dir, file), "utf8")) out.push(`${file} isn't the one first committed (${first.slice(0, 9)})`);
+    }
+    const list = fs.readFileSync(path.join(dir, "corrections.jsonl"), "utf8"), versions = commits("corrections.jsonl");
+    if (!versions.length) out.push("corrections.jsonl was never committed");
+    for (const sha of versions) {
+      let was = ""; try { was = at(sha, "corrections.jsonl"); } catch (_) { out.push(`corrections.jsonl was removed in ${sha.slice(0, 9)}`); continue; }
+      if (!list.startsWith(was)) out.push(`corrections.jsonl no longer starts with the list committed in ${sha.slice(0, 9)}: an approved correction was edited or removed`);
+    }
+    return out;
+  } catch (e) { return [`the baseline's history couldn't be read (${s(e && e.message).split("\n")[0].slice(0, 160)})`]; }
 }
 
 const sameRow = (a, b) => (a == null || b == null ? a == null && b == null
@@ -122,14 +162,16 @@ export function compareTables(expected, live) {
 }
 
 // ── The check ───────────────────────────────────────────────────────────────
-export async function audit({ base, active, only = "", read, wait = (ms) => new Promise((r) => setTimeout(r, ms)), confirmMs = 20000 }) {
+export async function audit({ base, active, only = "", read, problems = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)), confirmMs = 20000 }) {
   const finished = [];
   for (let y = FIRST_SEASON; y < Number(active); y += 1) finished.push(String(y));
   const results = [];
-  for (const season of only ? [only] : finished) {
+  // every season with a baseline is looked at too, so one read as "still being played" by mistake is said, never left out
+  const due = [...new Set([...finished, ...Object.keys(base.seasons)])].sort();
+  for (const season of only ? [only] : due) {
     const r = { season, state: "match", differences: [], detail: "", corrections: base.corrections.filter((c) => c.season === season).length };
     results.push(r);
-    if (!finished.includes(season)) { r.state = "not_checked"; r.detail = "this season isn't finished"; continue; }
+    if (!finished.includes(season)) { r.state = "not_checked"; r.detail = base.seasons[season] ? "it has a baseline, but the active season was read as earlier" : "this season isn't finished"; continue; }
     if (!base.seasons[season]) { r.state = "not_checked"; r.detail = "no baseline has been captured for this finished season"; continue; }
     try {
       const expected = expectedTable(base, season);
@@ -146,13 +188,14 @@ export async function audit({ base, active, only = "", read, wait = (ms) => new 
     await wait(1000);
   }
   const has = (st) => results.some((r) => r.state === st);
-  return { active, results, code: has("differs") ? 1 : has("not_checked") || !results.length ? 2 : 0 };
+  return { active, results, problems, code: has("differs") ? 1 : has("not_checked") || !results.length || problems.length ? 2 : 0 };
 }
 
 const show = (row) => (row ? Object.entries(row).map(([k, v]) => `${k}=${v === "" ? "(blank)" : v}`).join("; ") : "(no record)").replace(/[|`\n\r]/g, (c) => (c === "|" ? "/" : " "));
-export function report({ active, results, code }, checkedAt) {
+export function report({ active, results, code, problems = [] }, checkedAt) {
   const L = [`# Finished-season contract check: ${code === 0 ? "every season matches" : code === 1 ? "RECORDS DIFFER" : "NOT FULLY CHECKED"}`, "",
     `Checked ${checkedAt}. Active season ${active}. This check only reads; nothing was changed.`, "", "| Season | Result | Records | Approved corrections |", "|---|---|---|---|"];
+  if (problems.length) L.splice(3, 0, "", "**The baseline itself can't be trusted, so nothing below is a clean result:**", ...problems.map((p) => `- ${p}`));
   for (const r of results) L.push(`| ${r.season} | ${r.state === "match" ? "matches" : r.state === "differs" ? `**${r.differences.length} differ**` : `**not checked**: ${r.detail}`} | ${r.players ?? ""} | ${r.corrections} |`);
   for (const r of results.filter((x) => x.differences.length)) {
     L.push("", `## ${r.season}: ${r.differences.length} records`, "", "| MFL player | What | Expected | MFL shows |", "|---|---|---|---|");
@@ -177,7 +220,6 @@ export async function capture({ dir = BASELINE_DIR, season, active, read, nowIso
   return base.manifest.seasons[season];
 }
 
-const APPROVAL = /^https:\/\/github\.com\/keithcreelman\/upsmflproduction\/(issues|pull)\/\d+(#[\w-]+)?$/;
 /**
  * correction: { season, player_id, before, after, reason, approval_ref, approved_on }   before / after: the whole record, or null
  * Recorded only when `before` is what is on file, `after` is what MFL shows now, and an approval is linked. Only that
@@ -186,11 +228,7 @@ const APPROVAL = /^https:\/\/github\.com\/keithcreelman\/upsmflproduction\/(issu
 export async function approve({ dir = BASELINE_DIR, correction: c, read, nowIso }) {
   const base = loadBaseline(dir), season = s(c.season), id = s(c.player_id);
   if (!base.seasons[season]) throw new Error(`${season || "(no season)"} has no baseline`);
-  if (!/^\d+$/.test(id)) throw new Error("player_id is missing");
-  if (s(c.reason).length < 20) throw new Error("reason must say what was corrected and why");
-  if (!APPROVAL.test(s(c.approval_ref))) throw new Error("approval_ref must link the issue or pull request that holds the commissioner's approval");
-  if (!/^20\d\d-\d\d-\d\d$/.test(s(c.approved_on))) throw new Error("approved_on must be a date (YYYY-MM-DD)");
-  if (!("before" in c) || !("after" in c)) throw new Error("before and after must both be given (null for no record)");
+  const problem = correctionProblem(c); if (problem) throw new Error(problem);
   const norm = (r) => (r == null ? null : Object.fromEntries(Object.keys(r).sort().map((k) => [k, String(r[k])])));
   const before = norm(c.before), after = norm(c.after), expected = expectedTable(base, season), live = await read(season);
   if (sameRow(before, after)) throw new Error("before and after are the same");
@@ -216,7 +254,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
         const m = await capture({ season: opt("--season"), active: act.season, read: readTable, nowIso });
         console.log(`Captured ${opt("--season")}: ${m.records} records, sha256 ${m.sha256}.`);
       } else {
-        const out = await audit({ base: loadBaseline(), active: act.season, only: opt("--season"), read: readTable });
+        const out = await audit({ base: loadBaseline(), active: act.season, only: opt("--season"), read: readTable, problems: historyProblems() });
         const text = report(out, nowIso);
         console.log(text);
         if (opt("--json")) fs.writeFileSync(opt("--json"), `${JSON.stringify({ checked_at: nowIso, ...out }, null, 1)}\n`);

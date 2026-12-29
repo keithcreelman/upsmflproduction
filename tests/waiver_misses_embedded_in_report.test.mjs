@@ -9,6 +9,7 @@
 // was silently unused; every denial went out as its own "<day> Misses" thread
 // instead. Reversed 2026-08-28 per Keith: fold it into the bottom of the
 // report instead of a second post.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 import assert from 'assert';
 

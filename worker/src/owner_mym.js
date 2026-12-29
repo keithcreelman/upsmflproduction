@@ -292,7 +292,7 @@ const STORE_DOWN = "The Mid-Year Multi couldn't be recorded, so nothing was chan
  *   review()            → { ownerFid, rosterStatus, live, isRookie, guard, acquisition, priorStatus, threeYear } | null   (MFL + D1, now)
  *   readPlayer()        → { salary, contractYear, contractStatus, contractInfo } | null   (MFL salaries export, uncached)
  *   sleep(ms), readbackWaitsMs   optional
- *   postImport(xml, prior) → { status, text }   (throws when no answer arrives)
+ *   postImport(xml, prior) → { status, text }   (throws when no answer arrives), or { notSent: { http, code, message } } when it was stopped before MFL
  *   recordHistory(terms, prior, k) → writes the history row with mymHistoryMark() in one batch, guarded by MYM_HISTORY_GUARD; then announces
  *   fault               "" | "lose_mfl_answer"   (test deployments only)
  * }
@@ -385,7 +385,14 @@ export async function submitOwnerMym(deps, input) {
   try {
     const r = await deps.postImport(salariesXml(k.playerId, terms), prior);
     answer = deps.fault === "lose_mfl_answer" ? { threw: true } : { threw: false, status: r && r.status, text: r && r.text };
+    if (r && r.notSent) answer = { notSent: r.notSent };
   } catch (_) { answer = { threw: true }; }
+  if (answer.notSent) {
+    // the salary guard stopped it here (salary_write_guard.js): MFL was never asked, so nothing is left to confirm
+    await turn.drop();
+    await moveMymRun(deps.db, k, ["sending"], "expired", { settled_at_utc: nowIso, detail: answer.notSent.code }, nowIso).catch(() => false);
+    return refused(answer.notSent.http, answer.notSent.code, answer.notSent.message);
+  }
   const verdict = classifyImportAnswer(answer);
   let seen = null;   // his contract as it was last read back, for the commissioner if the result stays unknown
   const out = await settle({ ...deps, readPlayer: async () => (seen = null, seen = await deps.readPlayer()) }, k, terms, prior, verdict, deps.fault === "lose_mfl_answer");

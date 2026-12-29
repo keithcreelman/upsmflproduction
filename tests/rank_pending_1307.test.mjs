@@ -9,6 +9,7 @@
 // verified: the bundle returns them as null with rank_pending, and every
 // screen shows "—" (never a number, never 0). Points, PPG, every other row,
 // field and season are untouched.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";

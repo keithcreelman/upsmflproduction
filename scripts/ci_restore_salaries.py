@@ -93,7 +93,7 @@ def main(path, apply, reason=""):
 
     if not reason.strip():
         print("REFUSE: say why with --reason; it goes on the record of every row."); return 2
-    if os.path.basename(sys.argv[0] or "").startswith("test_") or "pytest" in sys.modules:
+    if os.path.basename(sys.argv[0] or "").startswith("test_") or "unittest" in (sys.argv[0] or "") or "pytest" in sys.modules:
         raise RuntimeError("refused: a test tried to write to the real UPS league")
     key = os.environ.get("COMMISH_API_KEY", "")
     if not key:

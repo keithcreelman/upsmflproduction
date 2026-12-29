@@ -16,6 +16,7 @@
  *
  * Run: node tests/lineup_parser_test.js
  */
+require("../scripts/safe_tests/guards/no_network.mjs");
 const fs = require("fs");
 const path = require("path");
 

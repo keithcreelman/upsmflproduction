@@ -11,6 +11,7 @@
 // tests/ups_seeding_ladder.test.mjs and tests/standings_seed_reason.test.mjs);
 // this module only words the worker's seed_reason, so nothing here can drift
 // from it.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 import assert from 'assert';
 

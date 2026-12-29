@@ -6,6 +6,7 @@
 // 2023/2024/2025 — immutable data, re-queried from scratch every 5 minutes at
 // 2-3.7 MILLION rows per run. D1's free tier allows 5 MILLION PER DAY, so a
 // single miss on one completed season burned roughly half a day's budget.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 import assert from 'assert';
 

@@ -2210,7 +2210,12 @@ async function processAuctionPoll(env, opts = {}) {
   if (newlyWonPids.length > 0 && String(env.MFL_COOKIE || "").trim()) {
     for (const pid of newlyWonPids) {
       try {
-        const r = await finalizeEraContracts(env, season, leagueId, { onlyPid: pid });
+        let r = await finalizeEraContracts(env, season, leagueId, { onlyPid: pid });
+        // Stopped before MFL: this runs once per win, so a passing database or season-read failure is tried again here.
+        for (let again = 0; again < 2 && r?.body?.ok === false && ["not_recorded", "season_unknown"].includes(r.body.code); again += 1) {
+          await new Promise((done) => setTimeout(done, 1500));
+          r = await finalizeEraContracts(env, season, leagueId, { onlyPid: pid });
+        }
         if (r?.body?.ok === false) {
           console.warn(`[auction-poll] finalize-era-contract pid=${pid} not ok:`, r.body.error);
         }
@@ -43319,6 +43324,11 @@ const mflToSleeper = {};
           });
         }
 
+        // before the cap money: MFL adds an adjustment each time it is sent, so none goes out for a trade whose contracts can't
+        if (extensionXml) {
+          const replayNo = await refuseFinishedSeason(salaryWriteDeps(env, activeSeason), { season, leagueId });
+          if (replayNo) return jsonOut(replayNo.http, { ok: false, error_type: replayNo.code, error: replayNo.message });
+        }
         if (salaryAdjXml) {
           await runReplayImport(
             "salary_adjustments",
@@ -47591,6 +47601,7 @@ const mflToSleeper = {};
         const annResults = [];
         const annNowIso = new Date().toISOString();
         let annAborted = "";
+        let annStopped = "";
         for (const r of annRows) {
           const pid = safeStr(r.player_id);
           const snap = salaryRowByPid.get(pid);
@@ -47690,6 +47701,12 @@ const mflToSleeper = {};
             { TYPE: "salaries", L: annLeagueId, APPEND: "1" },
             { salaryWrite: { source: "add-contract-text", reason: "New add: the contract text MFL left at its default. Money, status and years are unchanged.", before: [{ id: pid, ...cur }] } }
           );
+          if (impRes.not_sent) {
+            // Stopped before MFL (salary_write_guard.js). The row stays un-annotated so the next run tries it again; the rest would meet the same answer.
+            annStopped = impRes.code;
+            annResults.push({ id: r.id, player_id: pid, outcome: "not_sent", reason: impRes.code });
+            break;
+          }
           let verified = false;
           let collateral = "";
           if (impRes.requestOk) {
@@ -47742,6 +47759,7 @@ const mflToSleeper = {};
           annotated: annResults.filter((x) => x.outcome === "written").length,
           skipped_not_default: annResults.filter((x) => x.outcome === "skipped_not_default").length,
           needs_review: annResults.filter((x) => x.outcome === "needs_review").length,
+          ...(annStopped ? { stopped: annStopped } : {}),
           ...(annAborted ? {
             aborted: true,
             aborted_reason: `A contractInfo-only salaries import changed a money field (${annAborted}). MFL appears to blank attributes omitted from an APPEND import. The batch stopped after that one row — investigate before re-running.`,
@@ -61959,7 +61977,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         let oxWrite = null;
         const oxPostImport = async (xml, prior) => {
           oxWrite = await openSalaryWrite(salaryWriteDeps(env, activeSeason), { season: oxSeason, leagueId: oxLeague, source: "owner-extension", reason: "Extension submitted by the owner.", xml, before: prior ? [{ id: oxPid, ...prior }] : null });
-          if (!oxWrite.ok) return { status: 409, text: `<error>${oxWrite.message}</error>` };   // nothing was sent: read as a refusal, so it can be asked again
+          if (!oxWrite.ok) return { notSent: { http: oxWrite.http, code: oxWrite.code, message: oxWrite.message } };
           const importUrl = `https://api.myfantasyleague.com/${encodeURIComponent(oxSeason)}/import?TYPE=salaries&L=${encodeURIComponent(oxLeague)}&APPEND=1`;
           let target = importUrl;
           const probe = await fetch(importUrl, { method: "GET", redirect: "manual", headers: { Cookie: cookieHeader, "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 0, cacheEverything: false } });
@@ -62187,7 +62205,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         let omWrite = null;
         const omPostImport = async (xml, prior) => {
           omWrite = await openSalaryWrite(salaryWriteDeps(env, activeSeason), { season: omSeason, leagueId: omLeague, source: "owner-mym", reason: "Multi-year contract submitted by the owner.", xml, before: prior ? [{ id: omPid, ...prior }] : null });
-          if (!omWrite.ok) return { status: 409, text: `<error>${omWrite.message}</error>` };   // nothing was sent: read as a refusal, so it can be asked again
+          if (!omWrite.ok) return { notSent: { http: omWrite.http, code: omWrite.code, message: omWrite.message } };
           const importUrl = `https://api.myfantasyleague.com/${encodeURIComponent(omSeason)}/import?TYPE=salaries&L=${encodeURIComponent(omLeague)}&APPEND=1`;
           let target = importUrl;
           const probe = await fetch(importUrl, { method: "GET", redirect: "manual", headers: { Cookie: cookieHeader, "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 0, cacheEverything: false } });

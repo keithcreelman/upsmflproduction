@@ -12,13 +12,13 @@ function reaches(file, seen = new Set()) {
   if (seen.has(file) || !fs.existsSync(path.join(ROOT, file))) return seen;
   seen.add(file);
   if (file.startsWith("worker/src/") || file === GUARD) return seen;
-  for (const m of read(file).matchAll(/(?:from|import)\s*\(?\s*["'`](\.{1,2}\/[^"'`?]+)|new URL\(\s*["'`](\.{1,2}\/[^"'`?]+\.m?js)["'`]/g)) reaches(path.join(path.dirname(file), m[1] || m[2]), seen);
+  for (const m of read(file).matchAll(/(?:from|import|require)\s*\(?\s*["'`](\.{1,2}\/[^"'`?]+)|new URL\(\s*["'`](\.{1,2}\/[^"'`?]+\.m?js)["'`]/g)) reaches(path.join(path.dirname(file), m[1] || m[2]), seen);
   return seen;
 }
 
 test("every Node test that loads worker code blocks the network itself", async () => {
   const tests = fs.readdirSync(path.join(ROOT, "tests")).filter((f) => /(\.test\.mjs|_test\.js)$/.test(f)).map((f) => `tests/${f}`);
-  const loads = tests.map((f) => [f, [...reaches(f)]]).filter(([, r]) => r.some((x) => x.startsWith("worker/src/")));
+  const loads = tests.map((f) => [f, [...reaches(f)]]).filter(([f, r]) => r.some((x) => x.startsWith("worker/src/")) || /worker\/src/.test(read(f)));   // imported, or read as text and run
   t.ok(loads.length > 150, `${loads.length} found`);
   t.deepEqual(loads.filter(([, r]) => !r.includes(GUARD)).map(([f]) => f), [], "these load worker code without the block: import ../scripts/safe_tests/guards/no_network.mjs");
 });
@@ -30,9 +30,10 @@ test("started directly, with no runner: MFL, the live worker and Discord can't b
 });
 
 test("the Python code that writes to MFL refuses inside a test", async () => {
-  for (const f of ["pipelines/etl/scripts/mfl_write_client.py", "scripts/ci_restore_salaries.py"]) t.match(read(f), /startswith\("test_"\) or "pytest" in sys\.modules:\n\s+raise RuntimeError\("refused: a test tried to write to the real UPS league"\)/);
+  for (const f of ["pipelines/etl/scripts/mfl_write_client.py", "scripts/ci_restore_salaries.py"]) t.match(read(f), /startswith\("test_"\) or "unittest" in \(sys\.argv\[0\] or ""\) or "pytest" in sys\.modules:\n\s+raise RuntimeError\("refused: a test tried to write to the real UPS league"\)/);
   const py = "import sys; sys.argv=['x/test_a.py']; sys.path.insert(0,'pipelines/etl/scripts'); import mfl_write_client as m\ntry:\n    m._post('salaries', {})\n    print('SENT')\nexcept RuntimeError as e:\n    print(e)";
-  t.match(execFileSync("python3", ["-c", py], { cwd: ROOT, encoding: "utf8" }), /^refused: a test tried/);
+  for (const argv of ["x/test_a.py", "python3 -m unittest"]) t.match(execFileSync("python3", ["-c", py.replace("x/test_a.py", argv)], { cwd: ROOT, encoding: "utf8" }), /^refused: a test tried/);
+  t.match(execFileSync("python3", ["-c", py.replace("x/test_a.py", "x/pick.py")], { cwd: ROOT, encoding: "utf8" }), /^refused: salaries go through the worker/, "outside a test, contracts still can't go this way");
 });
 
 await run("tests_stay_offline");

@@ -7,6 +7,7 @@
 // unit-tested here directly, plus source-slice guards proving the read-path
 // wiring fails closed rather than claiming freshness on a maybe.
 //   node tests/leaderboard_authoritative_week.test.mjs
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 import assert from 'assert';
 

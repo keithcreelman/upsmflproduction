@@ -12,6 +12,7 @@
 // is title (on the outer <a>), not alt (on the inner <img>). Confirmed on all
 // 6 non-header rows of that real page: every one rendered the owner/record
 // tooltip instead of a team name.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 import assert from 'assert';
 

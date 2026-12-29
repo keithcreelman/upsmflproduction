@@ -336,6 +336,16 @@ test("LOST MFL ANSWER (not applied yet): unconfirmed; a repeat sends nothing; th
   mfl.restore();
 });
 
+test("NOT SENT: when the change can't be recorded, MFL is never asked, the owner is told so in those words even if MFL can't be read, and may try again", async () => {
+  const { env, mfl } = fresh(), db = env.UPS_MFL_DB, prepare = db.prepare.bind(db); let down = true;
+  db.prepare = (sql) => { if (down && /INSERT INTO salary_change_log/.test(sql)) throw new Error("D1_ERROR: simulated"); return prepare(sql); };
+  const e = (await shown(env, "mym3")).terms.contract_info, r = await submit(env, { option: "mym3", expected_contract_info: e });
+  t.deepEqual([r.status, r.json.status, r.json.reason], [503, "refused", "not_recorded"]); t.match(r.json.message, /nothing was sent/); t.equal(salImports().length, 0); t.deepEqual(live(mfl), ROOKIE);
+  t.equal(db.raw.prepare("SELECT state FROM ups_owner_mym_runs").all().map((x) => x.state).join(), "expired"); t.equal(db.raw.prepare("SELECT value FROM ups_settings WHERE key LIKE 'contract_send:%'").all().filter((x) => JSON.parse(x.value).state === "sending").length, 0, "his place in line is given back");
+  down = false; t.equal((await submit(env, { option: "mym3", expected_contract_info: e })).json.status, "applied"); t.equal(salImports().length, 1);
+  mfl.restore();
+});
+
 test("MFL REFUSES: nothing applied; the owner may try again. An unconfirmed send released by the commissioner is never sent again", async () => {
   const { env, mfl } = fresh();
   mode = "error_4xx"; modeOnce = true;

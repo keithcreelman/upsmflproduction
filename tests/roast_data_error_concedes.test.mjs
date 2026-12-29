@@ -10,6 +10,7 @@
 //
 // The gate governs whether an ARGUMENT is worth having. It must not decide
 // whether an owner gets an answer.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 import assert from 'assert';
 

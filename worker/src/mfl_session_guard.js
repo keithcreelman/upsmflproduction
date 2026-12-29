@@ -29,6 +29,7 @@ export async function fetchMflOnly(url, init, fetchImpl = (u, i) => globalThis.f
   const callerWantsManual = opts.redirect === "manual";
   for (let hop = 0; hop < MAX_HOPS; hop += 1) {
     if (!isMflUrl(current)) throw new Error("refused: a stored MFL credential is only sent to MFL");
+    assertMflWriteAllowed(current, opts);   // on every hop, for whoever calls this directly
     const res = await fetchImpl(current, { ...opts, redirect: "manual" });
     const status = Number(res && res.status) || 0;
     if (callerWantsManual || status < 300 || status >= 400) return res;
@@ -61,7 +62,7 @@ const hasCookie = (headers) => {
  * A salaries import that wasn't opened through salary_write_guard.js is refused here, with or without a Cookie.
  */
 export async function credentialSafeFetch(input, init) {
-  assertMflWriteAllowed(input && typeof input === "object" && input.url ? input.url : input, init);
+  assertMflWriteAllowed(input, init);
   const carries = hasCookie(init && init.headers) || hasCookie(input && typeof input === "object" ? input.headers : null);
   if (!carries) return globalThis.fetch(input, init);
   const url = input && typeof input === "object" && input.url ? input.url : input;

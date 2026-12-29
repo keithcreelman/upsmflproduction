@@ -22,6 +22,7 @@
 // for exactly this reason -- a fixture in an unrelated tmp dir gives false
 // confidence.
 //   node tests/worker_syntax_check.test.mjs
+import "../scripts/safe_tests/guards/no_network.mjs";
 import { execFileSync } from "child_process";
 import fs from "fs";
 import os from "os";

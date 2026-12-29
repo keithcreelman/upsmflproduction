@@ -27,6 +27,10 @@ emails the repository owner when a scheduled run fails.
 
 It can't write to MFL: it uses no key and makes one kind of request, a read. It never corrects anything.
 
+It also checks the baseline itself. Each season file must equal the version first committed, and each earlier version of the
+corrections list must be the start of today's. Rewriting a file together with its digest is therefore reported, even when it was
+pushed straight to `main`. Someone who can replace the repository's whole history could still defeat this.
+
 **What the baseline is.** MFL's own tables as captured on December 29, 2026, after the restored record was verified. It is the
 reference for *later* changes, not a ruling that every value is right. How far each season was corroborated, against an older
 copy of MFL's tables read by June 5, 2026:
@@ -58,7 +62,9 @@ rule). Until someone captures it, the check says "no baseline". Capture works on
 ## 2. The block
 
 A salary write to a finished season is refused (409) and nothing is sent. This covers every UPS league id, including the
-separate ones used before 2017. If the active season can't be read, a write to an earlier calendar year is refused too.
+separate ones used before 2017. MFL's answer decides whether last year's season is still open, which matters each January. From
+July 1 last year's season is over by the calendar, whatever MFL or a leftover `YEAR` setting says. If the active season can't be
+read before then, a write to last year is refused too.
 
 **The exception** exists on one route, `POST /admin/import-salaries` with the commissioner key, and covers one exact change:
 
@@ -68,11 +74,13 @@ separate ones used before 2017. If the active season can't be read, a write to a
   "finished_season_authorization": {
     "season": "2025",
     "approval_ref": "link to the issue or PR comment holding the approval",
-    "expected_before": { "<player id>": { "salary": "", "contractStatus": "", "contractYear": "", "contractInfo": "" } } } }
+    "expected_before": { "<player id>": { "salary": "", "contractStatus": "", "contractYear": "", "contractInfo": "" } },
+    "approved_after":  { "<player id>": { "salary": "", "contractStatus": "", "contractYear": "", "contractInfo": "" } } } }
 ```
 
-It holds only for exactly those players, and only while MFL still shows exactly what was approved for correction, so it
-can't be used twice. The commissioner's ordinary override does not open a finished season.
+It holds only for exactly those players and exactly those new values, and only while MFL still shows exactly what was approved
+for correction. Once the correction lands, it stops working. The code checks that `approval_ref` is a link to this repository's
+issues or pull requests; it can't read the approval behind it. Only someone with the commissioner key can use this at all. The commissioner's ordinary override does not open a finished season.
 
 ### Every route that writes salaries
 
@@ -92,16 +100,21 @@ can't be used twice. The commissioner's ordinary override does not open a finish
 | `pipelines/etl/extensions/ext_http.py` | any | straight to MFL (unused) | removed |
 
 The list can't fall behind quietly: the worker's `fetch` refuses any salaries import whose exact contents weren't opened
-through the guard, and a test fails if another file learns to send one.
+through the guard, and any import it can't read. The one Python client that can import to MFL refuses contracts outright. A test
+looks for other files that send one; it finds the usual spellings, not every possible one.
+
+When the guard stops a write, nothing is marked as sent: an owner is told so and can try again, a new add waits for the next
+run, and a rookie auction win is tried twice more, then needs the commissioner's finalize button.
 
 **Not covered.** Cap adjustments (`salaryAdj`), rosters and other MFL writes keep today's behavior. MFL's own website and
 anyone holding the commissioner's MFL sign-in can still change any season; only the daily check would show that.
 
 ## 3. Tests
 
-Every test that loads worker code now loads the network block itself, so `node tests/x.test.mjs` is as closed as the safe
+Every Node test that loads or reads worker code now loads the network block itself, so `node tests/x.test.mjs` is as closed as the safe
 runner; a test fails if a new one forgets. A worker deployed with `UPS_ENV=test` refuses every write to any MFL league but the
-test league (25625), in any season. The Python code that writes to MFL refuses inside a test.
+test league (25625), in any season. That depends on the deployment carrying the setting: neither configuration file in this
+repository sets it. The Python code that writes to MFL refuses inside a test.
 
 One thing this doesn't change: `worker/wrangler.preview.toml` points at the production database.
 
@@ -109,12 +122,14 @@ One thing this doesn't change: `worker/wrangler.preview.toml` points at the prod
 
 One `salary_change_log` row per player, added **before** the send: source, reason, season, player, before, intended, who, and for a
 finished season the approval link. Afterwards: what MFL shows, and whether it landed. If the row can't be written, nothing is
-sent. A row still marked `sending` is a write whose outcome nobody recorded.
+sent. A row still marked `sending` is a write that may have gone out and whose
+outcome nobody recorded.
 
 - This is a new way to fail: with the database down, salary writes stop instead of going out unrecorded.
 - The contract pages have no reason box, so theirs says "no reason given" unless one was sent. `/admin/import-salaries` requires one.
 - Test-league writes aren't logged.
-- Cost: about two database writes and one index entry per contract changed.
+- Cost: about two database writes and one index entry per contract changed. An import of several hundred contracts at once may meet
+  Cloudflare's limit on statements per request; it would be refused before anything is sent. The restore script sends 100 at a time.
 
 ## 5. Approved corrections
 
@@ -128,7 +143,8 @@ A correction made in MFL is therefore reported by the check until it is recorded
 
 ## Turning it on (each needs the commissioner's go)
 
-1. Apply `worker/migrations/0185_salary_change_log_reason.sql` to the production database. Until then the reason is kept in the notes.
+1. Apply `worker/migrations/0185_salary_change_log_reason.sql` to the production database. Until then the reason is kept in the notes. (The
+   worker creates this table itself; on a new, empty database there is nothing for this migration to change, so skip it there.)
 2. Merge. The worker deploys itself on merge, so merging starts the block and the logging.
 3. Uncomment the two schedule lines in `.github/workflows/finished-season-audit.yml`.
 

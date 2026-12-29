@@ -5,6 +5,7 @@
 // Verified live 2026-08-26: the only three statuses MFL emits on TYPE=rosters are
 // ROSTER, TAXI_SQUAD and INJURED_RESERVE. `status.includes("IR")` therefore never
 // matched, and five separate sites depended on it.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 import assert from 'assert';
 

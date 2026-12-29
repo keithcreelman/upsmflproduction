@@ -16,6 +16,7 @@
 //
 // The mirrored test league holds no real contract: it skips 1 and 2 and still needs a ticket.
 // Pure apart from the injected database and season reader.
+import { ARCHIVED_UPS_LEAGUES } from "./mfl_session_guard.js";   // read only when a function runs: the two files import each other
 
 const s = (v) => (v == null ? "" : String(v).trim());
 const digits = (v) => s(v).replace(/\D/g, "");
@@ -25,18 +26,22 @@ export const TEST_LEAGUES = new Set(["25625"]);
 export const isTestLeague = (leagueId) => TEST_LEAGUES.has(digits(leagueId));
 
 export const FIELDS = Object.freeze(["salary", "contractStatus", "contractYear", "contractInfo"]);
-const MFL_HOST = /^(api|www\d{0,2})\.myfantasyleague\.com$/i;
+const MFL_HOST = /(^|\.)myfantasyleague\.com\.?$/i;
 
 // ── Seasons ─────────────────────────────────────────────────────────────────
 /**
  * Is this season over? "open" | "finished" | "unknown".
  * This calendar year or later can't be over (a season ends in January of the next year), so no lookup is made for it.
- * For an earlier year, `active()` ({ ok, season }) is the league's own answer; unreadable → unknown.
+ * Two years back, or last year from July 1 on, is over by the calendar alone: a YEAR pin nobody took down, or a wrong
+ * answer, can't reopen it. (The next league is live long before July: cuts and the auctions happen in it.)
+ * In between, `active()` ({ ok, season }) is the league's own answer; unreadable → unknown.
  */
 export async function seasonState({ season, nowMs, active }) {
   const yr = s(season);
   if (!/^20\d\d$/.test(yr)) return { state: "unknown", detail: "season_not_named" };
   if (Number(yr) >= new Date(nowMs).getUTCFullYear()) return { state: "open", detail: "current_year" };
+  const today = new Date(nowMs), last = today.getUTCFullYear() - 1;
+  if (Number(yr) < last || (Number(yr) === last && today.getUTCMonth() >= 6)) return { state: "finished", detail: "calendar" };
   let act = null;
   try { act = await active(); } catch (e) { act = { ok: false, reason: s(e && e.message) }; }
   if (!act || !act.ok || !/^20\d\d$/.test(s(act.season))) return { state: "unknown", detail: s(act && act.reason) || "active_season_unreadable" };
@@ -49,10 +54,16 @@ const REFUSALS = {
 };
 const no = (http, code, message) => ({ ok: false, http, code, message });
 
+/** The pre-2017 UPS leagues are over whatever year is named. MFL has retired some of those ids and given others to other
+ *  people, so it is never asked which season is active there. */
+const seasonOf = async (deps, season, leagueId) => (ARCHIVED_UPS_LEAGUES[digits(leagueId)]
+  ? { state: "finished", detail: "archived_league" }
+  : seasonState({ season, nowMs: deps.nowMs(), active: () => deps.activeSeason(leagueId) }));
+
 /** The season check alone, for a route that wants to refuse early. null = go on. */
 export async function refuseFinishedSeason(deps, { season, leagueId }) {
   if (isTestLeague(leagueId)) return null;
-  const st = await seasonState({ season, nowMs: deps.nowMs(), active: () => deps.activeSeason(leagueId) });
+  const st = await seasonOf(deps, season, leagueId);
   if (st.state === "open") return null;
   return st.state === "finished" ? no(409, "season_finished", REFUSALS.season_finished(s(season))) : no(503, "season_unknown", REFUSALS.season_unknown(s(season)));
 }
@@ -67,8 +78,8 @@ const landedAs = (row, now) => !!now && row.sent.every((f) => (f === "salary" ? 
 const same = (a, b) => FIELDS.every((f) => s(a && a[f]) === s(b && b[f]));
 
 /**
- * authorization = { season, approval_ref, expected_before: { "<player id>": { salary, contractStatus, contractYear, contractInfo } } }
- * It covers exactly the players sent, and only while MFL still shows exactly what the commissioner was shown.
+ * authorization = { season, approval_ref, expected_before: { "<player id>": { salary, contractStatus, contractYear, contractInfo } }, approved_after: { the same } }
+ * It covers exactly those players, exactly those new values, and only while MFL still shows exactly what the commissioner was shown.
  * → "" when it holds, or what is wrong with it.
  */
 export function authorizationProblem({ authorization: a, season, reason, rows, before }) {
@@ -77,11 +88,13 @@ export function authorizationProblem({ authorization: a, season, reason, rows, b
   if (s(reason).length < 20) return "the reason must say what is being corrected and why";
   if (!APPROVAL.test(s(a.approval_ref))) return "approval_ref must link the issue or pull request that holds the commissioner's approval";
   const exp = a.expected_before && typeof a.expected_before === "object" ? a.expected_before : {};
-  const named = Object.keys(exp).sort().join(), sent = rows.map((r) => r.id).sort().join();
-  if (!named || named !== sent) return "the authorization must name exactly the players being changed";
+  const next = a.approved_after && typeof a.approved_after === "object" ? a.approved_after : {};
+  const ids = (o) => Object.keys(o).sort().join(), sent = rows.map((r) => r.id).sort().join();
+  if (!ids(exp) || ids(exp) !== sent || ids(next) !== sent) return "the authorization must name exactly the players being changed";
   if (!before) return "MFL's current contracts couldn't be read";
   for (const r of rows) if (r.sent.length !== FIELDS.length) return `player ${r.id}'s correction must name all four contract fields`;
   for (const r of rows) if (!same(exp[r.id], before[r.id] || blankRow())) return `player ${r.id}'s contract in MFL isn't what was approved for correction`;
+  for (const r of rows) if (!same(next[r.id], r)) return `player ${r.id}'s new contract isn't the one that was approved`;
   return "";
 }
 
@@ -112,27 +125,35 @@ let testDeployment = false;
 /** Called with env at the start of every request and scheduled run. A test deployment may write to the test league only. */
 export function setDeployment(env) { testDeployment = s(env && env.UPS_ENV).toLowerCase() === "test"; }
 
-/** Throws when a request to MFL is a write this worker may not make. Reads and other hosts pass. */
-export function assertMflWriteAllowed(url, init, nowMs = Date.now()) {
-  let u; try { u = new URL(String(url)); } catch (_) { return; }
+/** Throws when a request to MFL is a write this worker may not make. Reads and other hosts pass. What can't be read here is refused, not guessed at. */
+export function assertMflWriteAllowed(input, init, nowMs = Date.now()) {
+  const asObject = input && typeof input === "object" && !(input instanceof URL) ? input : null;
+  let u; try { u = new URL(String(asObject ? asObject.url : input)); } catch (_) { return; }
   if (!MFL_HOST.test(u.hostname)) return;
-  const method = s(init && init.method).toUpperCase() || "GET";
-  const isImport = /\/import\/?$/i.test(u.pathname);
-  if ((method === "GET" || method === "HEAD") && !isImport) return;                 // a page or an export
-  if (/\/(export|login)\/?$/i.test(u.pathname)) return;                            // a read, or an owner signing in
+  let where = u.pathname; try { where = decodeURIComponent(u.pathname); } catch (_) { /* judged as written */ }
+  const method = s((init && init.method) || (asObject && asObject.method)).toUpperCase() || "GET", reads = method === "GET" || method === "HEAD";
+  const isImport = /\/import\/*$/i.test(where);
+  if (reads && !isImport) return;                                                  // a page or an export
+  if (/\/(export|login)\/*$/i.test(where)) return;                                 // a read, or an owner signing in
+  if (asObject) throw new Error("refused: a write to MFL must be sent as a plain URL and form, so it can be checked");
   const body = init && init.body;
+  const readable = body == null || typeof body === "string" || body instanceof URLSearchParams;
+  if (!readable && (isImport || testDeployment)) throw new Error("refused: this import's form can't be read here");
   const form = body instanceof URLSearchParams ? body : new URLSearchParams(typeof body === "string" ? body : "");
-  const field = (...names) => { for (const n of names) { const v = s(form.get(n)) || s(u.searchParams.get(n)); if (v) return v; } return ""; };
-  const leagueId = digits(field("L", "LEAGUE_ID", "league_id"));
-  if (testDeployment && !isTestLeague(leagueId)) throw new Error(`refused: a test deployment never writes to MFL league ${leagueId || "(none named)"}`);
-  if (!isImport || field("TYPE").toLowerCase() !== "salaries") return;
-  const xml = field("DATA");
-  if (!xml) {
-    if (method === "GET" || method === "HEAD") return;                             // finding the league's server: nothing to write
+  // every value given for a field, in the form or the address, whatever its case: MFL's own choice between two isn't known
+  const all = (...names) => [...new Set([...form, ...u.searchParams].filter(([k]) => names.includes(k.toLowerCase())).map(([, v]) => s(v)).filter(Boolean))];
+  const leagues = [...new Set(all("l", "league_id").map(digits))];
+  if (testDeployment && !(leagues.length === 1 && isTestLeague(leagues[0]))) throw new Error(`refused: a test deployment never writes to MFL league ${leagues.join(" and ") || "(none named)"}`);
+  const types = [...new Set(all("type").map((x) => x.toLowerCase()))];
+  if (!isImport || !types.includes("salaries")) return;
+  if (types.length > 1) throw new Error("refused: an import that names two types");
+  const data = all("data");
+  if (!data.length) {
+    if (reads) return;                                                             // finding the league's server: nothing to write
     throw new Error("refused: a salaries import with no payload");
   }
-  const season = (/^\/(\d{4})\//.exec(u.pathname) || [])[1] || "";
-  const t = tickets.get(ticketKey(season, leagueId, xml));
+  const season = (/^\/+(\d{4})\//.exec(where) || [])[1] || "";
+  const t = data.length === 1 && leagues.length === 1 ? tickets.get(ticketKey(season, leagues[0], data[0])) : null;
   if (!t || nowMs > t.until) throw new Error(`refused: a ${season || "?"} salaries import that wasn't opened through salary_write_guard.js`);
 }
 
@@ -195,7 +216,7 @@ export async function openSalaryWrite(deps, req) {
   };
   if (isTestLeague(leagueId)) { open(); return { ok: true, write_id: "", test_league: true, finish: async () => { tickets.delete(key); return { ok: true, landed: null }; } }; }
 
-  const st = await seasonState({ season, nowMs: deps.nowMs(), active: () => deps.activeSeason(leagueId) });
+  const st = await seasonOf(deps, season, leagueId);
   if (st.state === "unknown") return no(503, "season_unknown", REFUSALS.season_unknown(season));
   if (st.state === "finished") {
     const problem = authorizationProblem({ authorization: req.authorization, season, reason, rows, before });

@@ -23,6 +23,7 @@
 //    Floor, Ceil, Consistency, Boom%, Bust%, the Trend sparkline, and the
 //    game count L4W Δ's own gate reads.
 //   node tests/player_consistency_score_filter_and_l4w_delta.test.mjs
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from "fs";
 import assert from "assert";
 

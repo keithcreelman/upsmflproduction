@@ -53,8 +53,11 @@ def _post(endpoint_type: str, params: dict, year: int = CURRENT_YEAR,
     Some endpoints accept GET with identical params — POST is safer for writes.
     """
     # A test never reaches the real league, however it was started (docs/SAFE_TESTS.md).
-    if Path(sys.argv[0] or "").name.startswith("test_") or "pytest" in sys.modules:
+    if Path(sys.argv[0] or "").name.startswith("test_") or "unittest" in (sys.argv[0] or "") or "pytest" in sys.modules:
         raise RuntimeError("refused: a test tried to write to the real UPS league")
+    # Contracts have one way in: the worker, which checks the season and records the change (docs/FINISHED_SEASON_SAFEGUARDS.md).
+    if str(endpoint_type).strip().lower() == "salaries":
+        raise RuntimeError("refused: salaries go through the worker's /admin/import-salaries")
     base = f"{MFL_HOST}/{year}/import"
     qs = {"TYPE": endpoint_type, "L": LEAGUE_ID, "APIKEY": apikey, "JSON": "1"}
     url = f"{base}?{urlencode(qs)}"

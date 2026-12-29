@@ -8,6 +8,7 @@
 // how many points a real offense is expected to score", which is inherently
 // about the UPCOMING week, not three-plus-weeks-stale lines.
 //   node tests/vegas_default_week.test.mjs
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from "fs";
 import assert from "assert";
 

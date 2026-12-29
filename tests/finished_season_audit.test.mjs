@@ -54,11 +54,38 @@ test("a season that couldn't be read, answered two ways, or has no baseline is n
   await rejects(A.readTable("2025", { wait: now, fetchImpl: async () => new Response("busy", { status: 429 }) }), /HTTP 429/);
 });
 
+test("an active season read one year low leaves the newest season not checked, never left out", async () => {
+  const out = await go(live((all) => { all["2025"]["16187"] = { salary: "1" }; }), { active: "2025" }); t.equal(find(out, "2025").state, "not_checked"); t.match(find(out, "2025").detail, /read as earlier/); t.equal(out.code, 2);
+});
+
+test("a correction without its reason, approval, date or whole record stops the check, even when the list's own digests are right", async () => {
+  const good = { n: 1, season: "2025", player_id: "16187", before: base.seasons["2025"]["16187"], after: { salary: "1" }, reason: "Restore the record a test write damaged", approval_ref: "https://github.com/keithcreelman/upsmflproduction/issues/1503", approved_on: "2026-12-29", prev: "0".repeat(64) };
+  t.equal(A.readCorrections(`${A.correctionLine(good)}\n`).length, 1);
+  for (const bad of [{ reason: "" }, { reason: "fix" }, { approval_ref: "" }, { approval_ref: "https://example.com" }, { approved_on: "yes" }, { player_id: "" }, { season: "" }, { before: undefined }, { after: "gone" }]) t.throws(() => A.readCorrections(`${A.correctionLine({ ...good, ...bad })}\n`), /line 1/);
+});
+
+test("the baseline is held to the one first committed: a rewritten file with a matching digest, and an edited correction, are both caught", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "baseline-history-")), g = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...a], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  try {
+    const file = path.join(dir, "2025.json"), list = path.join(dir, "corrections.jsonl"), commit = (m) => { g("add", "."); g("commit", "-qm", m); };
+    fs.writeFileSync(file, "as captured\n"); fs.writeFileSync(list, ""); t.match(A.historyProblems(dir).join(), /history couldn't be read/); g("init", "-q"); t.match(A.historyProblems(dir).join(), /history couldn't be read|never committed/);
+    commit("first"); t.deepEqual(A.historyProblems(dir), []);
+    fs.writeFileSync(list, "one\n"); commit("a correction"); fs.writeFileSync(list, "one\ntwo\n"); commit("another"); t.deepEqual(A.historyProblems(dir), []);
+    fs.writeFileSync(file, "rewritten\n"); t.match(A.historyProblems(dir).join(), /2025\.json isn't the one first committed/); commit("with its digest"); t.match(A.historyProblems(dir).join(), /2025\.json isn't the one first committed/, "committed or not");
+    g("rm", "-q", "2025.json"); g("commit", "-qm", "gone"); fs.writeFileSync(file, "rewritten\n"); commit("added again"); t.match(A.historyProblems(dir).join(), /2025\.json isn't/, "removed and added again");
+    fs.writeFileSync(file, "as captured\n"); fs.writeFileSync(list, "changed\ntwo\n"); commit("edited"); t.match(A.historyProblems(dir).join(), /edited or removed/);
+    const copy = `${dir}-shallow`; execFileSync("git", ["clone", "-q", "--depth", "1", `file://${dir}`, copy], { stdio: "ignore" }); t.match(A.historyProblems(copy).join(), /no history/); fs.rmSync(copy, { recursive: true, force: true });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  const out = await go(live(), { problems: ["2025.json isn't the one first committed"] }); t.equal(out.code, 2); t.match(A.report(out, "now"), /NOT FULLY CHECKED[\s\S]*can't be trusted[\s\S]*2025\.json/);
+});
+
 test("it can only read: one GET to MFL's export page, no key, no way to write, and the workflow has no schedule, secret or write permission", async () => {
   const asked = []; await A.readTable("2014", { wait: now, fetchImpl: async (u, i) => { asked.push([u, i.method, Object.keys(i.headers).join()]); return new Response(JSON.stringify({ salaries: { leagueUnit: { player: [] } } })); } });
   t.deepEqual(asked, [["https://api.myfantasyleague.com/2014/export?TYPE=salaries&L=30590&JSON=1", "GET", "User-Agent,Cache-Control"]]);
   const src = fs.readFileSync(path.join(ROOT, "scripts/finished_season_audit.mjs"), "utf8");
-  t.equal((src.match(/\bfetch\w*\(/g) || []).join(), "fetchImpl(", "one request in the file"); t.doesNotMatch(src, /["'`]POST|\/import\b|child_process|MFL_USER_ID|APIKEY|discord|process\.env\.(?!GITHUB_STEP_SUMMARY)/i);
+  t.equal((src.match(/\bfetch\w*\(/g) || []).join(), "fetchImpl(", "one request in the file"); t.doesNotMatch(src, /["'`]POST|\/import\b|MFL_USER_ID|APIKEY|discord|process\.env\.(?!GITHUB_STEP_SUMMARY)/i);
+  // the one program it starts is git, and only to look
+  t.deepEqual(src.match(/\b(execFileSync|execSync|spawn\w*|exec)\(\s*"?\w+/g), ['execFileSync("git']); t.deepEqual([...new Set([...src.matchAll(/git\(dir, \["([\w-]+)"/g)].map((m) => m[1]))].sort(), ["log", "rev-parse", "show"]);
   const wf = fs.readFileSync(path.join(ROOT, ".github/workflows/finished-season-audit.yml"), "utf8").split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
   t.doesNotMatch(wf, /schedule|cron|secrets\.|write|pull_request|push:/); t.match(wf, /permissions:\n  contents: read/);
 });
@@ -83,7 +110,7 @@ test("an approved correction is accepted by name; every other change in the same
 test("a correction is refused without a reason, an approval, a date, the right starting record, or when MFL shows something else", async () => {
   const dir = sandbox(), read = live((all) => { all["2025"]["16187"] = DAMAGE; });
   for (const [o, re] of [[{ reason: "fix" }, /reason/], [{ approval_ref: "Keith said so" }, /approval_ref/], [{ approval_ref: "https://github.com/someone/else/issues/1" }, /approval_ref/], [{ approved_on: "" }, /approved_on/], [{ before: DAMAGE, after: null }, /on file/],
-    [{ before: { ...DAMAGE, salary: "5" } }, /on file/], [{ after: { ...DAMAGE, salary: "5" } }, /MFL doesn't show/], [{ after: base.seasons["2025"]["16187"] }, /the same/], [{ season: "2026" }, /no baseline/], [{ after: undefined, before: undefined }, /same|on file/]]) await rejects(A.approve({ dir, correction: correction(o), read, nowIso: "x" }), re);
+    [{ before: { ...DAMAGE, salary: "5" } }, /on file/], [{ after: { ...DAMAGE, salary: "5" } }, /MFL doesn't show/], [{ after: base.seasons["2025"]["16187"] }, /the same/], [{ season: "2026" }, /no baseline/], [{ after: undefined, before: undefined }, /must both be given/]]) await rejects(A.approve({ dir, correction: correction(o), read, nowIso: "x" }), re);
   t.equal(fs.readFileSync(path.join(dir, "corrections.jsonl"), "utf8"), "");
 });
 

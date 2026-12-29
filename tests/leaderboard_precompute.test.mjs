@@ -4,6 +4,7 @@
 // Built 2026-08-25 for D1 free-tier enforcement (2026-09-01). The live query
 // reads 2.0-3.7 MILLION rows per run against a 5-MILLION-per-day limit; 100% of
 // measured reads were COMPLETED seasons, whose answers are frozen forever.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 import assert from 'assert';
 
