@@ -70,13 +70,13 @@ export function EarlyOffseason(snapshot,f,id,phase){
 /** How the team gets to the 27 players it needs, each kind of player on its own line. */
 export function CountList(d,mine){
  const c=countOf(d),line=(n,label,note,cls)=>h('div',{class:cls??null},h('dt',null,label,note?small(note):null),h('dd',null,n)),each=mine?'you':'the team';
- return h('dl',{class:'hoff-count'},line(c.active,'Active roster','signed for '+d.next),
+ return [h('dl',{class:'hoff-count'},line(c.active,'Active roster','signed for '+d.next),
   c.ir?line('+'+c.ir,'On injured reserve now','signed, and counted here as back by then'):null,
   c.rookies?line('+'+c.rookies,c.rookies===1?'Incoming first-round rookie':'Incoming first-round rookies','always on the active roster'):null,
   c.need?line('+'+c.need,'Still to sign',null,'is-need'):null,line(c.have+c.need,c.need?'Needed when the auction closes':'Players, with '+c.least+' needed when the auction closes',null,'is-sum'),
   line(c.taxi,'Taxi squad','separate: up to '+LIM.taxi+' players, off the cap and never part of the '+c.least,'is-apart'),
-  c.unplaced?line(c.unplaced,c.unplaced===1?'Later-round rookie':'Later-round rookies','not placed yet: on the active roster '+(c.unplaced===1?'he leaves '+Math.max(0,c.need-1):'they leave '+Math.max(0,c.need-c.unplaced))+' to sign; on the taxi squad, still '+c.need,'is-apart'):null,
-  c.ir&&c.need?h('p',{class:'muted cap'},'A player still on injured reserve when the auction closes doesn’t count, so each one is one more '+each+' must sign.'):null);
+  c.unplaced?line(c.unplaced,c.unplaced===1?'Later-round rookie':'Later-round rookies','not placed yet: on the active roster '+(c.unplaced===1?'he leaves '+Math.max(0,c.need-1):'they leave '+Math.max(0,c.need-c.unplaced))+' to sign; on the taxi squad, still '+c.need,'is-apart'):null),
+  c.ir&&c.need?h('p',{class:'muted cap'},'A player still on injured reserve when the auction closes doesn’t count, so each one is one more '+each+' must sign.'):null];
 }
 /** Each position twice over: whether its starting spots are filled, and whether by players who were worth starting. The ones that need something come first. */
 export function Positions(d){
@@ -97,7 +97,7 @@ export function DraftAuctionPrep(snapshot,f,id,phase){
  return Spot((mine?'My draft':'Draft')+' and auction · '+next,link('Rookie Draft','rookie-draft'),facts([
    fact('To spend',over?'Over the cap':Amount(money.left),'projected, after rookies'),
    fact('Players to sign',String(c.need),c.need?'to reach '+c.least+' when the auction closes':'already at '+c.least+' or more'),
-   fact('Draft picks',picks?String(picks.rows.length):drafted?'Done':'Not available',picks?'costing '+words([picks.min,picks.max])+' a year':drafted?weekdayDateLabel(draftDay):'the pick list isn’t here'),
+   fact('Draft picks',picks?String(picks.rows.length):drafted?'Done':'Not available',picks?'costing '+words(picks.min===picks.max?picks.min:[picks.min,picks.max])+' a year':drafted?weekdayDateLabel(draftDay):'the pick list isn’t here'),
    fact('Starting spots open',String(18-x.lineup.filled),open.length?open.join(' · '):'every spot can be filled')]),
   h('div',{class:'hoff-two'},
    h('section',null,h('h3',null,'How '+(c.have+c.need)+' adds up'),CountList(d,mine)),

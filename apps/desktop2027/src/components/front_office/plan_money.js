@@ -8,7 +8,7 @@ import { Amount, words, known, lo, hi, usd, small, tagCounted, LIM } from './des
 const thousands = (v) => Math.floor(v / 1000) * 1000;
 /** Why next season's total is the most it can be, or '' when it is exact. */
 export function whyAtMost(d) {
-  const { x, next } = d, why = [x.booked[1] == null ? `${next} penalties for players already cut aren’t known here` : !known(x.booked[1]) ? `some ${next} penalties aren’t priced yet` : null, tagCounted(x) ? 'a tag price is still an estimate' : null, !known(x.rook) ? 'a round 1 pick has no spot yet' : null].filter(Boolean);
+  const { x, next } = d, why = [x.booked[1] == null ? `${next} penalties for players already cut aren’t known here` : !known(x.booked[1]) ? `some ${next} penalties aren’t priced yet` : null, tagCounted(x) ? 'a tag price is still an estimate' : null, ...(known(x.rook) ? [] : [x.picks.some((p) => !known(p.cost)) ? 'a round 1 pick has no spot yet' : null, x.picks.some((p) => p.taxi === null) ? 'a later pick costs nothing on the taxi squad' : null])].filter(Boolean);
   return known(x.after[1]) || !why.length ? '' : `${lo(x.after[1]) === null ? '“At most”' : 'A range'} because ${why.join(', and ')}.`;
 }
 /** { room, rookies, auction, left, spots, each, most, floor }: what is left to spend and what it has to cover. most: the highest price one more player can have. */

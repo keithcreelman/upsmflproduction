@@ -14,7 +14,7 @@ import {MyGame} from '../src/components/home/my_game.js';
 import {matchupOpen} from '../src/components/league/result_label.js';
 import {officeTeam} from '../src/data/cap_team.js';
 import {openDesk} from '../src/components/front_office/desk.js';
-import {spendOf} from '../src/components/front_office/plan_money.js';
+import {spendOf,whyAtMost} from '../src/components/front_office/plan_money.js';
 import {depthOf} from '../src/components/front_office/next_season_view.js';
 import {spotsNextSeason} from '../src/live_rooms/coming_up.js';
 import {draftPlan} from '../src/components/draft/order_model.js';
@@ -71,4 +71,10 @@ test('a story shows its own picture, or the few teams it pictures; the generic p
  assert.equal(pictureOf(img(data,'Hawks'),alt=>alt==='Hawks'?'0011':null),null,'a team’s mark isn’t the story’s picture');
  const story=ids=>({sections:[{body:[['p',0,...ids.map(i=>['crest',i])],['p',0,['crest',ids[0]]]]}]});assert.deepEqual(teamsPictured(story(['0004','0005'])),['0004','0005']);
  assert.equal(drawn(StoryArt({id:'x'},story(['0004','0005']))).all(has('hstory-teams')).length,1);assert.equal(StoryArt({id:'x'},story(IDS)),null,'a table of the whole league is not a story’s art');assert.equal(StoryArt({id:'x'},{sections:[]}),null);
+}));
+test('a range of money is explained by the picks the team really holds',()=>onPage(()=>{
+ let first=0,later=0;
+ for(const id of IDS){const d=offDesk(L,id),x=d.none,why=whyAtMost({x,next:d.next}),one=x.picks.some(p=>Array.isArray(p.cost)),free=x.picks.some(p=>p.taxi===null);if(!Array.isArray(x.rook))continue;
+  assert.equal(/a round 1 pick has no spot yet/.test(why),one,id+': '+why);assert.equal(/a later pick costs nothing on the taxi squad/.test(why),free,id+': '+why);first+=one;later+=!one;}
+ assert.ok(first&&later,'both kinds of team are here');assert.doesNotMatch(read(DraftAuctionPrep(L,homeFacts(L,'0004'),'0004',PREP)),/(\$[\d,]+) to \1/);
 }));
