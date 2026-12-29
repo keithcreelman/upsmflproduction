@@ -12,8 +12,9 @@ import {readCallups} from './lib/taxi_callups.mjs';
 import {readContractHistory} from './lib/contract_history_snapshot.mjs';
 import {readStatistics} from './lib/statistics_snapshot.mjs';
 import {readLeagueHistory} from './lib/league_history_snapshot.mjs';
-// League › History names past and present owners. That file stays out of every hosted build until the commissioner approves it there; without it the page
-// lists champions by team name.
+import {readOwnerNames} from './lib/owner_names_snapshot.mjs';
+// League › History names past and present owners. That file stays out of every hosted build: a signed-in league member's page gets the names from the site's own
+// server instead (owner_names_snapshot.mjs), and everyone else sees champions by team name.
 export const LEAGUE_HISTORY_NAMES_APPROVED=false;
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 let created;
@@ -21,7 +22,7 @@ try{
  const args=process.argv.slice(2);
  if(args.length&&!(args.length===2&&['--verify','--preview'].includes(args[0])))throw Error('Use no arguments to build or --verify <private candidate folder> to compare every byte, or --preview <folder> to view locally. No upload option.');
  const options=checkedInputs(ROOT);
- const snapshot=readPinnedProjection(ROOT);options.articles=readPinnedArticles(ROOT,snapshot);options.history=readPlayoffHistory(ROOT);options.draftBook=readDraftBook(ROOT);options.statistics=readStatistics(ROOT);options.rooms=readRooms(ROOT);options.callups=readCallups(process.env.UPS_CALLUP_HISTORY);options.contractHistory=readContractHistory(process.env.UPS_CONTRACT_HISTORY);if(LEAGUE_HISTORY_NAMES_APPROVED)options.leagueHistory=readLeagueHistory(ROOT);
+ const snapshot=readPinnedProjection(ROOT);options.articles=readPinnedArticles(ROOT,snapshot);options.history=readPlayoffHistory(ROOT);options.draftBook=readDraftBook(ROOT);options.statistics=readStatistics(ROOT);options.rooms=readRooms(ROOT);options.callups=readCallups(process.env.UPS_CALLUP_HISTORY);options.contractHistory=readContractHistory(process.env.UPS_CONTRACT_HISTORY);options.ownerNames=readOwnerNames(ROOT);if(LEAGUE_HISTORY_NAMES_APPROVED)options.leagueHistory=readLeagueHistory(ROOT);
  const dir=args.length?assertPrivateCandidate(args[1],options.repo):(created=privateTemp(options.repo));
  if(!args.length)buildCandidate(ROOT,dir,snapshot,options);
  const {stamp,manifestSha256}=verifyCandidate(ROOT,dir,snapshot,options);

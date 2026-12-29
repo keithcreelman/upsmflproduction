@@ -20,7 +20,7 @@ const once=t=>t.replace(CODED,(all,a,b,c,d,e,named,url,plain)=>{const hex=a??b??
  return hex?char(hex,16):e?char(e,10):named?(NAMED_MARKS[named]??(/^([a-z])(acute|grave|circ|uml|tilde|cedil|ring|caron)$/i.exec(named)?.[1]||' ')):url?percent(url):/[nrtbfv]/.test(plain)?' ':plain;});
 const cssOnce=t=>t.replace(/\\([0-9a-f]{1,6})\s?/gi,(_,d)=>char(d,16));
 /** Escapes, entities and URL encoding undone (also one inside another), then no accents, wide letters, emoji or invisible marks. Capitals are kept for now. */
-function decoded(t,css){
+export function decoded(t,css){
  for(let i=0;i<5;i++){const next=once(css?cssOnce(t):t);if(next===t)break;t=next;}
  return t.normalize('NFKD').replace(/[\p{M}\p{Cf}\p{Extended_Pictographic}\0]/gu,'').replace(/[\u0370-\u052f]/g,c=>TWINS.get(c)??c);
 }

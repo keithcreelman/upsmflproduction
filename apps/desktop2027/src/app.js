@@ -72,6 +72,7 @@ import { LEAGUE_LINKS } from './data/league_links.js';
 import { isCommissioner, onCommissioner, useCommissioner } from './components/commissioner/access.js';
 import { itemsNow, useDates } from './components/commissioner/workspace.js';
 import { useReview } from './components/commissioner/contract_review.js';
+import { useOwnerNames, askOwnerNames, forgetOwnerNames } from './data/owner_names.js';
 import { CommissionerBand, TeamTools } from './components/commissioner/frame.js';
 import { clearOldDrafts } from './components/market/trade_drafts.js';
 import { homeScreen } from './screens/home.js';
@@ -297,6 +298,7 @@ function placeOf() {
 }
 
 function onRoute(screen, id) {
+  if (namesFor) askOwnerNames();   // only when the last try got no answer
   const { at: place, entry } = placeOf();
   if (LOCAL_STANDINGS && id === 'commissioner') screen = isCommissioner() ? { ...screen, title: 'Commissioner' } : notFound;   // for anyone else the address is like any that doesn't exist
   const first = !current.screen, sameScreen = !first && current.id === id;
@@ -348,6 +350,9 @@ function startSaving(client) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && whose() && Date.now() - seen > LOOK_AGAIN) look(); });
 }
 
+let namesFor = '';
+/** The names belong to one sign-in: another person, or nobody known, and they go before anything else is drawn. */
+function followSignIn(s) { const now = s.signedIn ? s.fid : ''; if (now !== namesFor) { namesFor = now; if (forgetOwnerNames() && current.screen) render(); } if (now) askOwnerNames(); }
 async function start() {
   applyPrefs(state.prefs);
   mountAnnouncer(); installToastHost(); installEventRecorder(); resetMessages();
@@ -370,6 +375,9 @@ async function start() {
   // an owner's own things on their own account as well as in this browser. With the switch off none of this exists and the browser keeps each owner's apart by itself (core/whose.js)
   if (SAVED_ITEMS_ENABLED && live.saved) startSaving(live.saved);
   useCommissioner(live.commissioner ?? null); if (live.commissioner) useReview(() => live.session.phone.read('/commissioner/contract-history', { MFL_USER_ID: live.session.phone.U.submit.token() })); if (live.commissioner) useDates((season) => live.session.phone.read('/api/league-events', { season, from: 'all', limit: 50 }).then((r) => (r?.status === 200 ? r.body : null)));
+  // owners' names, for a signed-in league member only: asked for after sign-in, kept in memory, gone at once with the sign-in
+  useOwnerNames(live.connected ? () => live.session.phone.read('/league/owner-names', { MFL_USER_ID: live.session.phone.U.submit.token() }) : null, redrawSoon);
+  live.session.subscribe(followSignIn);
   const again = startRouter(onRoute);
   onCommissioner(() => { pop.close(false); if (location.hash.startsWith('#/commissioner')) again(); else if (current.screen) renderChrome(); });
   if (live.connected) {

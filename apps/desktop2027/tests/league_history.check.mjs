@@ -135,9 +135,11 @@ test('final standings: open places list every finish, a tie places neither team,
 });
 
 // ---- the copy without anyone's name, which every build can carry
+// a one-word name has to stand by itself: a team name that only starts with it isn't the owner's name
+const wordIn=(text,name)=>new RegExp('(?<![A-Za-z])'+name.replace(/[^A-Za-z0-9 ]/g,'\\$&')+'(?![A-Za-z])','i').test(text);
 test('the past seasons without names are the league’s own, up to date, and hold no owner’s name and no held team name',()=>{
  const file=fs.readFileSync(PAST_SEASONS_FILE,'utf8');assert.ok(file===pastSeasonsModule(withoutNames(readLeagueHistory(APP))),'out of date: run node scripts/lib/past_seasons_snapshot.mjs');
- const names=[...new Set(raw.register.rows.flatMap(r=>[r.owner,person(r.owner)]))];assert.ok(names.length>=26);for(const n of names)assert.ok(!file.toLowerCase().includes(n.toLowerCase()),'an owner’s name');
+ const names=[...new Set(raw.register.rows.flatMap(r=>[r.owner,person(r.owner)]))];assert.ok(names.length>=26);for(const n of names)assert.ok(!wordIn(file,n),'an owner’s name');
  for(const n of new Set(raw.register.rows.map(r=>plainTeamName(r.team_name)).filter(isHeld)))assert.ok(!file.toLowerCase().includes(n.toLowerCase()),'a held team name');
  assert.ok(PAST_SEASONS.owners.every(o=>o.name===null)&&!hasNames(PAST_SEASONS)&&hasNames(H));
 });
@@ -149,7 +151,7 @@ test('without names every number stays the same, and each owner has a label of t
 });
 test('the history pages without names show no owner’s name anywhere, and with names they do',()=>{
  const names=[...new Set(H.owners.filter(o=>o.name).map(o=>o.name))];
- for(const view of HISTORY_VIEWS)for(const era of ERAS)onPage(()=>{document.documentElement={classList:{contains:name=>name==='ups-theme-dark'},dataset:{}};const draw=history=>read(LeagueHistory({history,view,me:'0008',state:{era},set(){},next:'In progress'}));const bare=draw(PAST_SEASONS);for(const n of names)assert.ok(!bare.includes(n),view);assert.doesNotMatch(bare,/\bnull\b|undefined|native code/,view);if(['Champions','Owner careers','Records'].includes(view))assert.ok(names.some(n=>draw(H).includes(n)),view);});
+ for(const view of HISTORY_VIEWS)for(const era of ERAS)onPage(()=>{document.documentElement={classList:{contains:name=>name==='ups-theme-dark'},dataset:{}};const draw=history=>read(LeagueHistory({history,view,me:'0008',state:{era},set(){},next:'In progress'}));const bare=draw(PAST_SEASONS);for(const n of names)assert.ok(!wordIn(bare,n),view);assert.doesNotMatch(bare,/\bnull\b|undefined|native code/,view);if(['Champions','Owner careers','Records'].includes(view))assert.ok(names.some(n=>draw(H).includes(n)),view);});
 });
 test('a ruling can pick another recorded name for the screen, for that owner only',()=>{
  const changed=H.owners.filter(o=>o.name&&Object.hasOwn(alias,o.name));assert.equal(changed.length,1);assert.equal(shownOwnerName('Pat Example',alias),'Pat Example');

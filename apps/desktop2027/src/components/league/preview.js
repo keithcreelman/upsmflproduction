@@ -7,13 +7,15 @@ import {sectionHref} from '../kit/kit.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {LEAGUE_HISTORY} from '../../data/league_history.js';
 import {PAST_SEASONS} from '../../data/past_seasons.js';
+import {withOwnerNames} from '../../data/owner_names.js';
 import {record} from '../../format/index.js';
 import {HeadToHead} from '../game_day/matchup.js';
 import {seasonRows,pathOf,currentWeek,firstRoundHolder,isFinal,weekState,fname} from './season_model.js';
 import {careers,franchiseOwners,rivalries,yearsText,pairedSeasons} from './history_model.js';
 import {people,hasNames} from './people.js';
 import {Mark,pairs} from './parts.js';
-export const pastSeasons=()=>LEAGUE_HISTORY??PAST_SEASONS;
+/** Past seasons for every page: with owners' names while a league member is signed in and this site's server gave them. */
+export const pastSeasons=()=>LEAGUE_HISTORY??withOwnerNames(PAST_SEASONS);
 /** The person who has this franchise now, or null when the ownership record has none: {career, person, since, earlier}. since: the first season of their present run with this
  *  franchise. earlier: their UPS seasons before that, with another team or before a break. */
 export function ownerNow(history,id){

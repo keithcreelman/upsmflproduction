@@ -116,10 +116,10 @@ export function divisionCycle(history,start){
 }
 export const cycleStarts=history=>[...new Set(history.seasons.filter(s=>s.divisions).map(s=>cycleStart(s.season)))].sort((a,b)=>b-a);
 const plain=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-/** Finds people by their own name or by any team name they used. A held name is never matched. */
+/** Finds people by their own name, another recorded name of theirs, or by any team name they used. A held name is never matched. */
 export function searchOwners(list,text){
  const q=plain(text).trim();if(!q)return list;
- return list.filter(c=>c.owner.name&&plain(c.owner.name).includes(q)||c.names.some(n=>n.team&&plain(n.team).includes(q)));
+ return list.filter(c=>c.owner.name&&[c.owner.name,...(c.owner.search??[])].some(n=>plain(n).includes(q))||c.names.some(n=>n.team&&plain(n.team).includes(q)));
 }
 /** Franchise ids whose titles were won by more than one owner: [{id, list}], each title oldest first. */
 export function sharedTitles(history,era=ERAS[0]){

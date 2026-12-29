@@ -19,7 +19,7 @@ export function readContractHistory(dir,pin=CONTRACT_HISTORY_PIN){
  return {book,review};
 }
 /** Text inside single quotes: nothing in it can end the string or the line. */
-const quoted=t=>"'"+t.replace(/[\\'\n\r\u2028\u2029]/g,c=>c==='\\'||c==="'"?'\\'+c:c==='\n'?'\\n':'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))+"'";
+export const quoted=t=>"'"+t.replace(/[\\'\n\r\u2028\u2029]/g,c=>c==='\\'||c==="'"?'\\'+c:c==='\n'?'\\n':'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))+"'";
 export const contractHistoryModule=({book})=>'export const CONTRACT_HISTORY_TEXT = '+quoted(book)+';\n';
 const EMPTY='const CONTRACT_REVIEW = null;\n';
 /** The server file with the review in it. Refused unless its one empty place is there. */

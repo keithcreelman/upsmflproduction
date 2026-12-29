@@ -26,6 +26,7 @@ import {readTrackedArticles,validateArticles} from './center_articles.mjs';
 import {BOOK_PATH,bookModule} from './draft_book_snapshot.mjs';
 import {CALLUPS_PATH,callupModule} from './taxi_callups.mjs';
 import {CONTRACT_HISTORY_PATH,contractHistoryModule,historyFit,withReview,reviewMarks} from './contract_history_snapshot.mjs';
+import {withOwnerNames,filesNaming} from './owner_names_snapshot.mjs';
 import {STATISTICS_PATH,statisticsModule} from './statistics_snapshot.mjs';
 import {ROOMS_PATH,roomsModule} from './live_rooms_snapshot.mjs';
 import {HISTORY_PATH,historyModule} from './playoffs_history_snapshot.mjs';   // past playoffs name owners too: same rules as the issues
@@ -47,6 +48,8 @@ export const isHostedAllowed=p=>isAllowed(p,'full')||p===RELAY_PATH||p===ROUTES_
 export const DATA_PATH='js/data/standings_local.js';
 // The published issues name owners, and so does the playoffs history (each season's own owner). They are the only files that may, and they sit behind the same sign-in and checks as the league data.
 export const ARTICLES_PATH='js/data/center_articles.js';
+/** The only files a page loads that may name an owner. */
+export const NAMES_OWNERS=Object.freeze([ARTICLES_PATH,HISTORY_PATH]);
 const refuse=message=>{throw Error('Hosted snapshot candidate refused: '+message);};
 const keys=s=>s.split(' ');
 const obj=(v,fields,label)=>{
@@ -201,7 +204,7 @@ export function validTestRecord(record,commit,artwork){
 }
 /** The text of that season's contract log, or null when there isn't one. */
 const logOf=(root,season)=>{const f=path.join(root,'src/data/contract_log_'+season+'.js');return fs.existsSync(f)?fs.readFileSync(f,'utf8'):null;};
-export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,articles=null,history=null,draftBook=null,statistics=null,leagueHistory=null,rooms=null,callups=null,contractHistory=null}){
+export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,articles=null,history=null,draftBook=null,statistics=null,leagueHistory=null,rooms=null,callups=null,contractHistory=null,ownerNames=null}){
  const artwork=reviewZip?'review':'none';
  if(!/^[0-9a-f]{40}$/.test(commit)||!validTestRecord(tests,commit,artwork))refuse('passing complete Mac test record for exact commit and artwork required');
  validateProjection(snapshot);if(articles)validateArticles(articles);
@@ -219,7 +222,7 @@ export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,ar
  // a history that claims the season being played is refused; a finished season nobody has reviewed yet only marks the page as incomplete
  const fit=contractHistory?historyFit(contractHistory.book,snapshot.season,fs.readFileSync(path.join(root,'src/data/contract_facts.js'),'utf8'),logOf(root,snapshot.season)):null;if(fit?.refuse)refuse(fit.refuse);for(const n of fit?.notes??[])console.warn('Contract history: '+n);
  if(contractHistory)write(dir,CONTRACT_HISTORY_PATH,contractHistoryModule(contractHistory));
- const server=relayFile(...[RELAY_SOURCE,SIGN_IN_SOURCE].map(p=>fs.readFileSync(path.join(root,p),'utf8')));write(dir,RELAY_PATH,contractHistory?withReview(server,contractHistory):server);write(dir,ROUTES_PATH,ROUTES_TEXT);
+ const server=relayFile(...[RELAY_SOURCE,SIGN_IN_SOURCE].map(p=>fs.readFileSync(path.join(root,p),'utf8')));const reviewed=contractHistory?withReview(server,contractHistory):server;write(dir,RELAY_PATH,ownerNames?withOwnerNames(reviewed,ownerNames):reviewed);write(dir,ROUTES_PATH,ROUTES_TEXT);
  write(dir,'_headers',candidateHeaders());write(dir,'robots.txt',ROBOTS_TXT);
  const core=filesAt(dir),read=p=>core.get(p);
  if(reviewZip&&!reviewMatches([...core.keys()],read))refuse('identity exports do not match');
@@ -232,6 +235,8 @@ export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,ar
  }
  // what only the commissioner may read is in the server file; a file a page can load that holds any of it stops the build
  if(contractHistory){const marks=reviewMarks(contractHistory);for(const [p,b] of core)if(p!==RELAY_PATH&&/\.(js|html|css|json|txt|svg)$/.test(p)){const t=b.toString('utf8');if(marks.some(m=>t.includes(m)))refuse('commissioner review in '+p);}}
+ // owners' names are for signed-in league members, so they too are in the server file alone. The published issues and past playoffs have named owners all along.
+ if(ownerNames){if(leagueHistory)refuse('owner names are for the server file, not the past seasons file');const named=filesNaming([...core].filter(([p])=>p!==RELAY_PATH&&!NAMES_OWNERS.includes(p)&&/\.(js|html|css|json|txt|svg)$/.test(p)),ownerNames.marks);if(named.length)refuse('an owner’s name in '+named.join(', '));}
  const digest=digestOf(hashes(core));
  const stamp={kind:'snapshot-candidate',tier:TIER,buildId:'t1c-'+commit.slice(0,8)+'-'+digest.slice(0,8),commit,digest,
   builtAt:tests.at,builtDate:tests.at.slice(0,10),validatedAt:tests.at,sourceDate:SOURCE.snapshotDate,network:'read-only',artwork,

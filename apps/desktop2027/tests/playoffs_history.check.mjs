@@ -8,6 +8,7 @@ import {APP,srcFiles,read} from './lib/files.mjs';
 import {readHistorySources,historyFrom,historyModule,HISTORY_SOURCES} from '../scripts/lib/playoffs_history_snapshot.mjs';
 import {readTrades} from '../scripts/build_first_round_trades.mjs';
 import {holderAt,trailOf,weekEnds,weekStarts} from '../src/data/playoffs_picks.js';
+import {shownOwnerName} from '../scripts/lib/owner_names.mjs';
 import {isHeld} from '../scripts/lib/ownership_register.mjs';
 import {HELD_TEAM} from '../src/components/league/history_model.js';
 import {PLAYOFF_HISTORY} from '../src/data/playoffs_history.js';
@@ -21,7 +22,7 @@ test('every season 2010 to 2025 has exactly one champion and one runner-up, and 
  assert.deepEqual(H.seasons.map(s=>s.season),YEARS);assert.equal(reg.finals.length,YEARS.length);
  for(const year of YEARS){
   const s=of(year),f=reg.finals.filter(f=>f.season===year);assert.equal(f.length,1);
-  assert.equal(s.champion.franchiseId,f[0].champion_franchise_id);assert.equal(s.champion.owner,f[0].champion);assert.equal(alias(s.champion.owner),ownerOf(year,s.champion.franchiseId));
+  assert.equal(s.champion.franchiseId,f[0].champion_franchise_id);assert.equal(s.champion.owner,shownOwnerName(alias(f[0].champion),reg.owner_aliases));assert.equal(alias(f[0].champion),ownerOf(year,s.champion.franchiseId));
   assert.equal(s.runnerUp.franchiseId,f[0].runner_up_franchise_id);assert.equal(alias(f[0].runner_up),ownerOf(year,s.runnerUp.franchiseId));
   assert.equal(s.teams[s.champion.franchiseId].name,shown(f[0].champion_team));assert.equal(s.teams[s.runnerUp.franchiseId].name,shown(f[0].runner_up_team));
   assert.deepEqual(s.score,f[0].score);
@@ -35,7 +36,7 @@ test('2010’s title is that season’s owner’s, and no team of today is given
  assert.deepEqual(now,[],'that owner has no team today');assert.equal(s.teams['0008'].today,null);assert.notEqual(who,ownerOf(SEASON,'0008'),'the franchise number says nothing about the owner');
 });
 test('every title is counted by owner, across every franchise that owner had',()=>{
- for(const s of H.seasons)assert.deepEqual(s.champion.titles,reg.finals.filter(f=>alias(f.champion)===alias(s.champion.owner)).map(f=>f.season).sort());
+ for(const s of H.seasons)assert.deepEqual(s.champion.titles,reg.finals.filter(f=>alias(f.champion)===ownerOf(s.season,s.champion.franchiseId)).map(f=>f.season).sort());
  assert.equal(new Set(H.seasons.flatMap(s=>s.champion.titles)).size,16);
 });
 test('every franchise has an owner, a team name and a link to today’s team by owner in every season, the current one included',()=>{

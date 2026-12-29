@@ -26,6 +26,10 @@ const SIGN_IN_AT = { '/live/session': { GET: 'who', POST: 'begin' }, '/live/sess
 // public copy; the private build puts the reviewed text in its place. It leaves only by the way `review` below goes, after the league says who is asking.
 const CONTRACT_REVIEW = null;
 const REVIEW_AT = '/commissioner/contract-history';
+// Owners' names, past and present, for League history: empty in every public copy, filled in by the private build. They leave only for a signed-in league
+// member, never for someone who merely got past the site's own access check, and they are in no file a page can load.
+const OWNER_NAMES = null;
+const NAMES_AT = '/league/owner-names';
 const COMMISSIONER_TEAM = '0008';
 const SAVED_MOST = 260000;                     // bytes: the largest item an owner can save, with room to spare
 
@@ -160,10 +164,10 @@ function decide(request) {
   if (signing) return url.search ? { status: 403, why: 'field_not_allowed' } : { signing: signing[request.method] };
   if (!url.pathname.startsWith(`${PREFIX}/`)) return { status: 403, why: 'not_offered' };
   const path = url.pathname.slice(PREFIX.length);
-  if (path === REVIEW_AT) {
+  if (path === REVIEW_AT || path === NAMES_AT) {
     if (request.method !== 'GET') return { status: 405, why: 'read_only' };
     if (url.search) return { status: 403, why: 'field_not_allowed' };
-    const asking = request.headers.get(VIEWER_HEADER); return asking ? { review: true, viewer: asking } : { status: 401, why: 'signed_out' };
+    const asking = request.headers.get(VIEWER_HEADER); return asking ? { [path === NAMES_AT ? 'names' : 'review']: true, viewer: asking } : { status: 401, why: 'signed_out' };
   }
   const route = routeFor(path);
   if (saving && !route?.takes) return { status: 405, why: 'read_only' };
@@ -245,6 +249,7 @@ async function relay(request, env) {
     const owner = d.viewer ? await SIGN_IN.owner(request, env, d.viewer) : null;
     if (owner?.unknown) return refuse(503, 'sign_in_unknown');
     if (owner?.out) return refuse(401, 'signed_out');
+    if (d.names) return owner?.mflId && TEAM(owner.fid) ? (OWNER_NAMES === null ? refuse(404, 'not_in_this_build') : answer(200, OWNER_NAMES)) : refuse(401, 'signed_out');
     if (d.review) return owner?.fid && owner.mflId ? await review(owner) : refuse(401, 'signed_out');
     if (owner) d.signIn = owner.mflId;
     const saved = d.takes ? await savedBody(request, d.takes) : null;

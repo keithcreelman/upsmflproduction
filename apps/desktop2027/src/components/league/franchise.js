@@ -18,8 +18,8 @@ import {placeLabel} from '../standings/standings_verified.js';
 import {seasonRows,pathOf,fname,currentWeek,firstRoundHolder} from './season_model.js';
 import {Mark,Ruled,Panel,pairs,go} from './parts.js';
 import {FranchiseName,TaleOfTheTape,ownerNow,ownerSince,pastSeasons,thisWeek,share} from './preview.js';
-import {hasNames} from './people.js';
-import {teamLabel,yearsText} from './history_model.js';
+import {people,hasNames} from './people.js';
+import {teamLabel,yearsText,franchiseOwners} from './history_model.js';
 import {forecastEnds,savedLabel,chance} from './forecast_history.js';
 import {commitments} from '../../data/cap_adjustments.js';
 import {contractYears} from '../../data/cap_room.js';
@@ -106,6 +106,10 @@ export function FranchiseProfile(snapshot,id,view,set,{me:viewer=id,forecasts=nu
    h('p',{class:'muted cap'},'Past forecasts, not current chances. '+(gone.length?'None was saved for Weeks '+yearsText(gone)+'. ':'')+'Model version: not recorded.')];};
  const career=()=>owner?[h('ul',{class:'hs-names'},spans(owner.career,id,snapshot.season).map(n=>h('li',null,h('b',null,n.label),h('small',null,n.from+(n.now?'–present':n.to===n.from?'':'–'+n.to),n.from===2010?[' · 2010: ',Mark('redraft')]:null)))),h('p',{class:'muted cap'},'Accomplishments belong to the owner who earned them and follow that owner through renames and franchise changes. Owners come from the league’s ownership record, season by season.')]:h('p',{class:'muted'},'The ownership record has no owner for this franchise.');
  const seasonsBy=()=>owner?Ruled({caption:'Season by season',numeric:[2,3,4,5],head:['Season','Team name that year','Record','All-Play %','Points','Finish'],rows:owner.career.rows.slice().reverse().map(r=>({cls:r.finish===1?'hs-won':null,cells:[{node:h('a',{class:'rt-year',href:sectionHref('league','History')+'/season-archive/'+r.season},String(r.season)),head:true},[teamLabel(r),r.season===2010?[' ',Mark('redraft')]:null],record(...r.record),share(r.allPlayPct),r.points.toFixed(1),r.finish===1?h('b',null,'Champion'):ord(r.finish)]}))}):null;
+ // who has had this franchise, newest first: each owner under their own seasons and team names. Only in a copy that may name them.
+ const past=()=>{if(!names)return null;const runs=(franchiseOwners(history).find(f=>f.id===id)?.runs??[]).map(r=>({...r,labels:[...r.labels]})),last=runs.at(-1);
+  if(owner){if(last?.owner===owner.career.owner.id&&last.to===history.through){last.now=true;if(!last.labels.includes(fname(id)))last.labels.push(fname(id));}else runs.push({owner:owner.career.owner.id,from:snapshot.season,to:snapshot.season,labels:[fname(id)],now:true});}
+  return strip('Who has owned this franchise',null,h('ul',{class:'hs-names fr-owners'},runs.reverse().map(r=>h('li',null,h('b',null,people(history).get(r.owner).title),h('small',null,(r.now?r.from+'–present':r.from===r.to?String(r.from):r.from+'–'+r.to)+' · '+r.labels.join(', '))))),h('p',{class:'muted cap'},'Titles and records stay with the owner who earned them.'));};
  const strip=(title,link,...body)=>h('section',{class:'fr-strip'},h('div',{class:'lg-panel-head'},h('h3',null,title),link),body);
  const forecastStrip=()=>strip(['Forecast history ',Mark('simulated')],go('Forecast history','league/standings/forecast-history'),forecast()),careerStrip=()=>strip('This owner’s UPS career',go('Full career in History','league/history/owner-careers'),career());
  const body={
@@ -113,7 +117,7 @@ export function FranchiseProfile(snapshot,id,view,set,{me:viewer=id,forecasts=nu
      panel('Performance','Performance','Starter scoring by position',lines([['Points scored',ord(s.scoring)+' of 12'],['Lineup efficiency',eff()],['Season high',s.best.points.toFixed(1)+' · Week '+s.best.week],['Season low',s.worst.points.toFixed(1)+' · Week '+s.worst.week],['Week '+last,lastScore==null?'Not available':lastScore.toFixed(1)+' · #'+lastRank+' of 12'],['High score of the week',s.highs?plural(s.highs,'time'):'None']]))),
     h('div',null,panel(year+' draft picks','Picks','Picks',picks()),panel('Recent transactions','Transactions','All',s.moves.length?recentList(snapshot,recentMoves(s.moves)):h('p',{class:'muted'},'No moves recorded this season.')))),forecastStrip(),careerStrip()],
   Roster:roster,Commitments:commitment,Performance:performance,Transactions:()=>s.moves.length?h('section',null,h('h3',null,plural(s.moves.length,'move')+' this season'),moveList(snapshot,s.moves)):h('p',{class:'muted'},'No moves recorded this season.'),Picks:()=>h('section',null,h('h3',null,year+' draft picks'),picks()),
-  History:()=>[careerStrip(),strip('Season by season',go('Season archive','league/history/season-archive'),seasonsBy()),forecastStrip()]}[view]();
+  History:()=>[careerStrip(),past(),strip('Season by season',go('Season archive','league/history/season-archive'),seasonsBy()),forecastStrip()]}[view]();
  return h('section',{class:'lg-real fr',dataset:{tier:TIERS.verified.id},'aria-label':fname(id)},
   h('div',{class:'fr-head'},Identity({franchise:franchiseById(id),slot:'homeSpotlight'}),h('div',null,h('h3',{class:'fr-name'},fname(id)),h('p',{class:'muted'},[me.detail?'Division '+me.detail.division:null,placeLabel(me)?.toLowerCase(),me.seed?'seed '+me.seed:null,owner?(names?'owner '+owner.person.name+' ':'same owner ')+ownerSince(owner):null].filter(Boolean).join(' · '))),
    h('div',{class:'fr-do'},h('div',{class:'fr-pick'},h('label',{for:'lg-verified-franchise',class:'cap muted'},'Franchise'),h('select',{class:'field',id:'lg-verified-franchise',on:{change:e=>set({id:e.target.value,view:'Overview'},'lg-verified-franchise')}},SIM_FRANCHISES.map(f=>h('option',{value:f.id,selected:f.id===id},f.name)))),
