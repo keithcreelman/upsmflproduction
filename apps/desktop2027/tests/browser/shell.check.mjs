@@ -77,7 +77,7 @@ const cases = {
     }
   },
   'Home by time of year, on the league’s own dates; the season points to a page and never moves anyone there': async (b) => {
-    const year = [['2026-12-24T18:00:00Z', 'playoffs', /Week 16/], ['2026-12-30T17:00:00Z', 'deadline', /Trade deadline[\s\S]*Closes|Trade deadline/], ['2027-03-10T17:00:00Z', 'offseason', /My offseason checklist[\s\S]*Tag and extension choices[\s\S]*Optional/], ['2027-05-30T18:00:00Z', 'draft', /Rookie Draft · today[\s\S]*No pick clock and no auto-pick in UPS[\s\S]*Not available/],
+    const year = [['2026-12-24T18:00:00Z', 'playoffs', /Week 16/], ['2026-12-30T17:00:00Z', 'deadline', /Trade deadline[\s\S]*Closes|Trade deadline/], ['2027-03-10T17:00:00Z', 'offseason', /My offseason · 2027[\s\S]*Decide who stays[\s\S]*The whole offseason, step by step/], ['2027-05-30T18:00:00Z', 'draft', /Rookie Draft · today[\s\S]*No pick clock and no auto-pick in UPS[\s\S]*Not available/],
       ['2027-06-01T23:30:00Z', 'era', /Expired Rookie Auction[\s\S]*window 4 of 6[\s\S]*No new high bid for 36 hours/], ['2027-08-02T23:30:00Z', 'faa', /Free Agent Auction[\s\S]*Two until your roster can fill a legal lineup[\s\S]*No new high bid for 24 hours/], ['2027-08-20T23:30:00Z', 'preseason', /Before Week 1[\s\S]*Active roster at 27 to 30/]];
     await Promise.all(year.map(async ([at, phase, says], i) => {
       const D = await visit(b, { signIn: SIGN_IN, theme: THEMES[i % THEMES.length], width: [1440, 375, 1024, 320, 1280, 768, 375][i], change: (L) => { L.now = Date.parse(at); L.snapshot.calendar = { ...L.snapshot.calendar, snapshotDate: at.slice(0, 10), rows: DATES }; } });
@@ -87,6 +87,7 @@ const cases = {
       const label = await D.key('alerts').getAttribute('aria-label'), marks = () => D.page.locator('#ups-bar .ush-nav').innerText(), nav = await marks(); await D.to('league'); assert.equal(await D.key('alerts').getAttribute('aria-label'), label, phase); assert.equal(await marks(), nav, phase); assert.match(label, /^Alerts, /);
       assert.equal(/Open/.test(nav), ['era', 'faa'].includes(phase), phase); assert.equal(/Deadline today/.test(nav), phase === 'deadline', phase);
       if (phase === 'draft') { await D.to('rookie-draft'); const line = D.page.locator('.season-line'); assert.match(await line.innerText(), /Draft day:\s+open the Draft Room/); assert.match(await line.textContent(), /You stay on Prepare/); assert.match(await D.page.evaluate(() => location.hash), /^#\/rookie-draft$/); await D.axe('line'); await line.getByRole('link').click(); await D.page.waitForFunction(() => location.hash === '#/rookie-draft/draft-room'); await line.waitFor({ state: 'detached' }); await D.to('auctions'); assert.equal(await line.count(), 0, 'only in the area it is about'); }
+      if (phase === 'offseason') { await D.to('home'); assert.match(await D.page.locator('#home-lead').textContent(), /Tag and extension choices[\s\S]*Optional/, 'every step is still there, folded'); }
       if (phase === 'offseason') for (const r of ['rookie-draft', 'auctions', 'market', 'game-day']) { await D.to(r); assert.equal(await D.page.locator('.season-line').count(), 0, r); }
       await D.end();
     }));
