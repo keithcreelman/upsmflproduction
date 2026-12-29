@@ -74,7 +74,7 @@ test("the baseline is held to the one first committed: a rewritten file with a m
     fs.writeFileSync(file, "rewritten\n"); t.match(A.historyProblems(dir).join(), /2025\.json isn't the one first committed/); commit("with its digest"); t.match(A.historyProblems(dir).join(), /2025\.json isn't the one first committed/, "committed or not");
     g("rm", "-q", "2025.json"); g("commit", "-qm", "gone"); fs.writeFileSync(file, "rewritten\n"); commit("added again"); t.match(A.historyProblems(dir).join(), /2025\.json isn't/, "removed and added again");
     fs.writeFileSync(file, "as captured\n"); fs.writeFileSync(list, "changed\ntwo\n"); commit("edited"); t.match(A.historyProblems(dir).join(), /edited or removed/);
-    const copy = `${dir}-shallow`; execFileSync("git", ["clone", "-q", "--depth", "1", `file://${dir}`, copy], { stdio: "ignore" }); t.match(A.historyProblems(copy).join(), /no history/); fs.rmSync(copy, { recursive: true, force: true });
+    fs.writeFileSync(path.join(dir, ".git", "shallow"), g("rev-parse", "HEAD")); t.match(A.historyProblems(dir).join(), /no history/, "a copy made without its history can't say");
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   const out = await go(live(), { problems: ["2025.json isn't the one first committed"] }); t.equal(out.code, 2); t.match(A.report(out, "now"), /NOT FULLY CHECKED[\s\S]*can't be trusted[\s\S]*2025\.json/);
 });
