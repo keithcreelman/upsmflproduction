@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const N = await import(pathToFileURL(path.join(HERE, "..", "worker", "src", "nfl_stories.js")).href);
+const { BLUESKY } = await import(pathToFileURL(path.join(HERE, "..", "worker", "src", "nfl_reported.js")).href);
 const SRC = fs.readFileSync(path.join(HERE, "..", "worker", "src", "index.js"), "utf8");
 const MOD = fs.readFileSync(path.join(HERE, "..", "worker", "src", "nfl_stories.js"), "utf8");
 const P = (id, name, position, team) => ({ id, name, position, team });
@@ -140,6 +141,34 @@ test("answer: one source down is said, not hidden, and a failure is not kept; bo
   t.equal(r.ok, true); t.equal(r.sources[0].ok, false); t.match(r.sources[0].error, /503/); t.equal(c.ttl.espn, undefined);
   t.equal((await N.readStories(P1, { fetchImpl: web({ espn: false, bsky: false }), now: NOW, accounts: ACC })).ok, false);
   const none = await N.readStories(P1, { fetchImpl: web({ players: false }), now: NOW, accounts: ACC }); t.equal(none.ok, false); t.match(none.error, /player list/);
+});
+test("game chat is not news: football phrases that only sound like a move, an injury or a role; the real ones still count", () => {
+  for (const k of ["Three-and-out for Eagles, Saquon Barkley stopped short", "Gannon on Joe Milton: he has a very quick release", "Kicker cleared the extra point after Saquon Barkley scored", "Kicker misses the field goal. Eagles will start at 29-yard line",
+    "I don't see Brian Branch on the sideline to start the second half", "Joe Milton has the ball ripped out", "They need to start keeping a stat for Travis Kelce", "Giants officially won the Joe Milton trade", "Injury to insult: Travis Kelce fumbles"]) t.equal(N.kindOf(k), "other", k);
+  const K = { "Joe Milton released": "transaction", "Joe Milton cleared to play": "availability", "Saquon Barkley misses the week of practice": "availability", "Saquon Barkley is out": "availability", "Joe Milton to start Sunday": "role", "Giants trade Joe Milton": "transaction", "Three-and-out. Saquon Barkley has a hamstring injury": "injury" };
+  for (const k of Object.keys(K)) t.equal(N.kindOf(k), K[k], k);
+});
+test("reporters: today's nine first and unchanged, no account twice, none signed-in-only; reads stay well under Cloudflare's 50", async () => {
+  const h = N.REPORTERS.map((x) => x[0]); t.equal(h.length, 31); t.equal(new Set(h).size, 31); t.deepEqual(h.slice(0, 9), BLUESKY.map((x) => x[0]));
+  t.ok(N.REPORTERS.every(([a, n]) => /^[a-z0-9-]+\.bsky\.social$/.test(a) && n)); t.ok(!h.some((x) => /mirror|bot|patriciatraina|diannarussini/.test(x)));
+  const seen = []; const f = async (u) => { seen.push(u); return u.includes("myfantasyleague") ? { ok: true, json: async () => PL } : u.includes("espn.com") ? { ok: true, text: async () => feed(item("Lions safety Branch in concussion protocol")) } : { ok: true, json: async () => ({ feed: [post("Brian Branch is in concussion protocol")], cursor: "more" }) }; };
+  await N.readStories({ season: "2026", days: 7 }, { fetchImpl: f, now: NOW }); t.equal(seen.length, 38, "player list, ESPN, 31 accounts and 5 older pages at most");
+});
+test("older pages: read only where asked, only back to 7 days, and a page that fails is said while the rest is kept", async () => {
+  const day = (n) => new Date(NOW() - n * 864e5).toISOString(), run1 = async (ages, max, bad) => {
+    const asked = []; const f = async (u) => { if (u.includes("myfantasyleague")) return { ok: true, json: async () => PL }; if (u.includes("espn.com")) return { ok: false, status: 503 };
+      const c = Number(new URL(u).searchParams.get("cursor") || 0); asked.push(c); if (c === bad) return { ok: false, status: 500 }; return { ok: true, json: async () => ({ feed: [post("Brian Branch note " + c, { key: "k" + c, at: day(ages[c]) })], cursor: c + 1 < ages.length ? String(c + 1) : undefined }) }; };
+    const r = await N.readStories({ season: "2026", days: 28 }, { fetchImpl: f, now: NOW, accounts: [["a.example", "A Reporter"]], pages: max ? { "a.example": max } : {} }); return { asked, r, b: r.sources && r.sources[1] }; };
+  t.deepEqual((await run1([1, 2, 3], 0)).asked, [0], "one page unless asked"); t.deepEqual((await run1([1, 2, 3, 4, 5], 3)).asked, [0, 1, 2], "never past its limit");
+  t.deepEqual((await run1([1, 8, 9], 4)).asked, [0, 1], "stops once 7 days are covered"); t.deepEqual((await run1([1, 2], 4)).asked, [0, 1], "stops at the end");
+  const x = await run1([1, 2, 3], 3, 1); t.equal(x.b.ok, true); t.equal(x.b.stories, 1, "the first page is kept"); t.deepEqual(x.b.missing, ["A Reporter"]);
+  t.equal((await run1([1, 2], 3, 0)).r.ok, false, "nothing read at all is a failure");
+});
+test("a team reporter's post that names no player is left out unless it reads as news; today's accounts keep theirs", async () => {
+  const say = async (h, text) => { const f = async (u) => u.includes("myfantasyleague") ? { ok: true, json: async () => PL } : u.includes("espn.com") ? { ok: false, status: 503 } : { ok: true, json: async () => ({ feed: [post(text, { author: { handle: h } })] }) };
+    return (await N.readStories({ season: "2026", days: 28 }, { fetchImpl: f, now: NOW, accounts: [[h, "X"]] })).stories.length; };
+  t.equal(await say("davebirkett.bsky.social", "Lions win the toss and defer"), 0); t.equal(await say("davebirkett.bsky.social", "Lions safety ruled out for Sunday"), 1); t.equal(await say("davebirkett.bsky.social", "Lions: Brian Branch is in the building"), 1);
+  t.equal(await say("mikereiss.bsky.social", "Patriots win the toss and defer"), 1);
 });
 test("route: parameters checked first, GET only, exempt from the league-id guard, no D1; today's two news routes are untouched", () => {
   const q = (x) => N.storiesParams(new URLSearchParams(x)); t.deepEqual(q("season=2026"), { ok: true, season: "2026", days: 7 }); t.equal(q("season=2026&days=14").days, 14);

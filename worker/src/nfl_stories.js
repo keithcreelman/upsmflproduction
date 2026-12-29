@@ -18,6 +18,19 @@ const UA = { headers: { "User-Agent": "upsmflproduction-worker", Accept: "applic
 export const CONTRACT = "ups.nfl_stories.v1";
 export const ESPN_RSS = "https://www.espn.com/espn/rss/nfl/news";
 const BSKY_TTL = 600, ESPN_TTL = 1800, PLAYERS_TTL = 21600;
+// Today's nine accounts, plus one more reporter for most teams, each checked by hand on 2026-12-29: the profile names the newsroom or team, the
+// account is public with no warning label, and it posted football that week. No mirrors, bots, aggregators or fan pages. docs/NFL_STORIES.md says who
+// was left out, and which teams still have nobody.
+export const REPORTERS = BLUESKY.concat([
+  ["darrenurban", "Darren Urban"], ["kylegoon", "Kyle Goon"], ["kfitz134", "Katherine Fitzgerald"], ["daringantt", "Darin Gantt"], ["philthompsontrib", "Phil Thompson"],
+  ["spencito", "Spencer German"], ["masedenver", "Andrew Mason"], ["davebirkett", "Dave Birkett"], ["byjbh", "Jason B. Hirschhorn"], ["jakearthurnfl", "Jake Arthur"],
+  ["demetrius", "Demetrius Harvey"], ["nateatkins", "Nate Atkins"], ["alainpoupart", "Alain Poupart"], ["emleiker", "Emily Leiker"], ["andrewcallahan", "Andrew Callahan"],
+  ["nickunderhill", "Nick Underhill"], ["edvalentine", "Ed Valentine"], ["jimmykempski", "Jimmy Kempski"], ["cartercritiques", "Christopher Carter"], ["johnpboyle", "John Boyle"],
+  ["mattmaiocco", "Matt Maiocco"], ["tashanreed", "Tashan Reed"]].map(([h, n]) => [h + ".bsky.social", n]));
+// a team reporter posts a lot of game chat: a post of theirs that names no player is kept only when it reads as injury, availability, move or role news
+const TEAM_BEAT = new Set(REPORTERS.slice(BLUESKY.length).map((x) => x[0]));
+// Two busy newsrooms post more than 100 times in a week, so one read of 100 posts reaches back only a day or two: read their older pages as well.
+const PAGES = { "profootballtalk.bsky.social": 4, "rotoworld-fb.bsky.social": 3 }, WEEK = 7 * 864e5;
 
 // ── teams ──
 const FROM_MFL = { GBP: "GB", KCC: "KC", NEP: "NE", NOS: "NO", SFO: "SF", TBB: "TB", LVR: "LV", JAC: "JAX" };
@@ -161,8 +174,10 @@ const MOVE = /\b(signs?(?! of)|signed|signing|re sign\w*|traded?|trades|trading|
 const STATUS = /\b(inactive|(is|are|officially|listed as) active|active for|activated?|ruled out|rules? out|officially out|(is|be|are) out|exits|departs|forced from|out (for|with|against|vs|week|tonight|sunday|monday|thursday|saturday)|questionable|doubtful|limited (in|participants?|this)|full (participants?|go)|(won t|wont|not) be (practicing|playing)|(won t|wont|will|not|unlikely to) return|week to week|practice availability|injury report|(won t|wont|will not|didn t|didnt|not) (play|practic\w*)|returns? to practice|suspen\w*|game time decision|sidelined|sidelines? him|season is over|miss(es|ing)? (the|week|time|some|sunday|rest|remainder|end|season|\d+)|day to day|cleared|expected to play|will play)\b/;
 const ROLE = /\b(will start|to start|(gets?|make|makes|making) (the|a|his) (first )?start|starts? (week|in week|sunday|next)|named (the )?start\w*|bench(ed|es|ing)|demot\w*|promot\w*|depth chart|takes? over|(qb|rb|wr|te)1|sticking with|lead back|first team reps|workload)\b/;
 const BACKSOON = /\b(activat(ed|es|ing)|cleared|clears|returns? to practice|good to go)\b/;   // getting better is availability, whatever the injury
+// game chat that only sounds like news: taken out before a story is labeled
+const CHAT = /\b((three|3|four|4) and outs?|(quick|quicker|fast) release|clear(s|ed|ing) the (extra point|bar|crossbar|pile|bench|sticks)|miss(es|ed)? the (field goal|extra point|pat|kick|tackle|block|throw|cut)|out of bounds|(ripped|knocked|punched|stripped|popped) out|to start the (game|day|night|half|second half|first half|quarter|third quarter|fourth quarter|drive|possession|overtime)|(will )?starts? (at|from|on) (the |their |its )?(own )?\d+|start keeping|(won|win|wins|winning|lost) the [a-z ]{0,24}trade|injury to insult|insult to injury)\b/g;
 export function kindOf(text) {
-  const x = " " + words(text).join(" ") + " ";
+  const x = " " + words(text).join(" ").replace(CHAT, "~") + " ";
   return BACKSOON.test(x) ? "availability" : INJURY.test(x) ? "injury" : MOVE.test(x) ? "transaction" : STATUS.test(x) ? "availability" : ROLE.test(x) ? "role" : "other";
 }
 const ROUNDUP = /\b(notes|notebook|minutia|takeaways|inactives|(offensive|defensive) (snaps|starters)|snap counts|based on warm ?ups|rankings?|ratings|odds|bets|picks|mailbag|storylines|questions|refresher|winners and losers|power rankings|buzz|things|(top|best) \d+|every (game|team)|all 32|start sit|sleepers)\b/;
@@ -294,7 +309,7 @@ async function kept(cache, key, make) {
   if (cache && r && r.ok) await cache.put(key, new Response(JSON.stringify(r), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=" + r.refresh_s } })).catch(() => {});
   return r;
 }
-export async function readStories(p, { fetchImpl = fetch, cache = null, now = Date.now, accounts = BLUESKY } = {}) {
+export async function readStories(p, { fetchImpl = fetch, cache = null, now = Date.now, accounts = REPORTERS, pages = PAGES } = {}) {
   const K = `https://ups-cache.internal/nfl-stories-v1/${p.season}/`, stamp = () => new Date(now()).toISOString();
   let idx = null;
   const index = async () => {
@@ -316,12 +331,20 @@ export async function readStories(p, { fetchImpl = fetch, cache = null, now = Da
   });
   const bsky = await kept(cache, K + "bluesky", async () => {
     const I = await index(); if (!I) return NOLIST;
-    const items = [], missing = [];
+    const items = [], missing = []; let partial = 0;
     await Promise.all(accounts.map(async ([h, n]) => {
-      try { const a = await fetchImpl(`https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(h)}&limit=100&filter=posts_no_replies`, UA); if (!a || !a.ok) { missing.push(n); return; } items.push(...blueskyStories(await a.json(), h, n, I)); }
-      catch (e) { missing.push(n); }
+      let cursor = "", got = 0;
+      try {
+        for (; got < (pages[h] || 1); ) {
+          const a = await fetchImpl(`https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(h)}&limit=100&filter=posts_no_replies${cursor ? "&cursor=" + encodeURIComponent(cursor) : ""}`, UA);
+          if (!a || !a.ok) throw new Error("no answer");
+          const d = await a.json(), own = arr(d && d.feed).filter((f) => f && f.post && !f.reason), last = Math.min(...own.map((f) => Date.parse(s(f.post.record && f.post.record.createdAt))).filter(isFinite));
+          got += 1; items.push(...blueskyStories(d, h, n, I).filter((x) => !TEAM_BEAT.has(h) || x.players.length || x.kind !== "other")); cursor = s(d && d.cursor);
+          if (!cursor || last < now() - WEEK) break;
+        }
+      } catch (e) { missing.push(n); if (got) partial += 1; }   // an account read only in part is named too; what was read stays
     }));
-    return missing.length === accounts.length ? { ok: false, error: "Bluesky could not be reached" } : { ok: true, read_at: stamp(), refresh_s: BSKY_TTL, missing: missing.sort(), items };
+    return missing.length - partial === accounts.length ? { ok: false, error: "Bluesky could not be reached" } : { ok: true, read_at: stamp(), refresh_s: BSKY_TTL, missing: missing.sort(), items };
   });
   if (!espn.ok && !bsky.ok) return { ok: false, contract: CONTRACT, error: espn.error === bsky.error ? espn.error : "No news source answered" };
   const since = now() - p.days * 864e5, inside = (x) => { const t = Date.parse(x.published); return isFinite(t) && t >= since; };
