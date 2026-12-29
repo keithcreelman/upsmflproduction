@@ -44,8 +44,8 @@ const regular = (i) => i.players.map((p) => [p.id, p.games, p.points, p.ppg, p.p
 test('a week that isn’t final everywhere changes nothing', () => {
   const s = league(), next = overlay(s, { games: ready({ week: 16, teams: {}, lastCompleteWeek: 15, latestFinalWeek: 16 }), weeks: { 16: ready(answer(16)) } });
   assert.equal(next.postseason, s.postseason); assert.equal(next.postseasonLineups, s.postseasonLineups); assert.equal(next.live.weeks, AT); assert.equal(next.notUpdated.weeks, undefined);
-  assert.equal(isFinal(next, 16), false); assert.equal(playerIndex(next).through, 15); assert.match(resultsLine(next), /final through Week 15 as of .* ET · read Dec 22, 2026$/);
-  for (const bad of [14, null, 'x']) { const kept = overlay(s, { games: complete(bad) }); assert.equal(kept.live.weeks, undefined); assert.ok(kept.notUpdated.weeks); assert.equal(kept.postseason, s.postseason); assert.match(resultsLine(kept), /through Week 15 · read Dec 22, 2026$/); }
+  assert.equal(isFinal(next, 16), false); assert.equal(playerIndex(next).through, 15); assert.match(resultsLine(next), /^Results through Week 15 as of .* ET · read Dec 22, 2026 · Week 15 is unofficial, read before corrections closed Thu, Dec 24$/);
+  for (const bad of [14, null, 'x']) { const kept = overlay(s, { games: complete(bad) }); assert.equal(kept.live.weeks, undefined); assert.ok(kept.notUpdated.weeks); assert.equal(kept.postseason, s.postseason); assert.match(resultsLine(kept), /through Week 15 · read Dec 22, 2026 · Week 15 is unofficial/); }
 });
 test('a finished week adds its results, its lineups and the next pairings', () => {
   const s = league(), frozen = JSON.stringify(s), next = overlay(s, final16());
@@ -81,7 +81,7 @@ test('a finished week that is malformed is left out whole, and says so', () => {
     const reads = final16(); change(reads.weeks[16].data); const next = overlay(s, reads);
     assert.match(next.notUpdated.weeks ?? '', /^week 16/, name); assert.equal(next.live.weeks, undefined, name); assert.equal(next.postseason, s.postseason, name); assert.equal(next.postseasonLineups, s.postseasonLineups, name);
   }
-  const lost = overlay(s, { games: complete(16), weeks: {} }); assert.equal(lost.notUpdated.weeks, 'week 16 not read'); assert.match(resultsLine(lost), /through Week 15 · read Dec 22, 2026 · Week 16 is final but didn’t load/);
+  const lost = overlay(s, { games: complete(16), weeks: {} }); assert.equal(lost.notUpdated.weeks, 'week 16 not read'); assert.match(resultsLine(lost), /through Week 15 · read Dec 22, 2026 · Week 15 is unofficial, .* · Week 16 is final but didn’t load/);
   // a bad later week leaves the good one before it
   const reads = { games: complete(17), weeks: { 16: ready(answer(16)), 17: ready(answer(17)) } }; reads.weeks[17].data.games[0][0].score = null; const part = overlay(s, reads);
   assert.equal(lastFinalWeek(part), 16); assert.match(part.notUpdated.weeks, /^week 17/); assert.equal(part.live.weeks, AT);

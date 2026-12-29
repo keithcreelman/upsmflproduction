@@ -1,5 +1,6 @@
 // Home with nobody signed in (approved Home board f08): the league's own page. It never guesses whose team this is, so nothing on it is called "my" or
 // "your", and it names what is never shown without a sign-in. Everything here is what the whole league can see.
+import {Unofficial} from '../league/result_label.js';
 import {h} from '../../lib/dom.js';
 import {Button} from '../controls/controls.js';
 import {DataTable} from '../table/table.js';
@@ -36,7 +37,7 @@ export function WeekGames(s){
  const week=currentWeek(s),sides=bothSides(s),post=Boolean(s.postseason)&&sides.length===2;
  if(!Number.isInteger(week)||week<1)return h('section',{class:'hsec','aria-labelledby':'spotlight-h'},h('h2',{id:'spotlight-h'},'This week'),h('p',null,'No game is on the schedule.'));
  const games=gamesOf(s,week),pts=(g,id)=>pointsOf(g,id)??scoreSoFar(s,week,id).points;
- return h('section',{class:'hsec',id:'home-week','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},(post?'Playoffs · ':'')+'Week '+week+(isFinal(s,week)?' · final':'')),link(post?'Brackets':'Scores',post?'game-day/playoffs':'league/scores-and-schedule')),
+ return h('section',{class:'hsec',id:'home-week','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},(post?'Playoffs · ':'')+'Week '+week+(isFinal(s,week)?' · final':''),' ',Unofficial(s,week)),link(post?'Brackets':'Scores',post?'game-day/playoffs':'league/scores-and-schedule')),
   post?h('div',{class:'hg-sides'},sides.map(b=>bracketWeek(s,b,week))):games.length?h('ul',{class:'hgames is-wide'},games.map(g=>row(side(g.franchiseA,null,pts(g,g.franchiseA),resultOf(g,g.franchiseA)==='W'),side(g.franchiseB,null,pts(g,g.franchiseB),resultOf(g,g.franchiseB)==='W'),null,{...g,week}))):h('p',null,'No game is on the schedule.'));
 }
 /** Best record first, points scored between equal records (board f08). Seeds follow the league's own order, and are in League. */
@@ -51,7 +52,7 @@ export function Records(s){
 export function SignedOutHome(snapshot,{onSignIn,onChoose=null,checking=false,connected=true}){
  const phase=phaseOf(snapshot,homeNow(snapshot)),said=stripOf(snapshot,phase),playing=PLAYING.includes(phase.id),after=playing?nextDay(snapshot,phase):null,next=after?dayLine(after):null;
  // before the season and after it there is no scoreboard, so the next league event stands in its place (R02-4)
- const middle=phase.id==='champion'?Champion(phase):playing?WeekGames(snapshot):h('section',{class:'hsec','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},phase.row&&phase.id!=='preseason'?'On now':phase.id==='unknown'?said.title:'Next on the calendar'),link('Calendar','calendar')),
+ const middle=phase.id==='champion'?Champion(snapshot,phase):playing?WeekGames(snapshot):h('section',{class:'hsec','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},phase.row&&phase.id!=='preseason'?'On now':phase.id==='unknown'?said.title:'Next on the calendar'),link('Calendar','calendar')),
   phase.id!=='unknown'&&(phase.row||phase.next)?h('p',null,h('b',null,dayName(phase.row??phase.next)),' · '+whenLabel(phase.row??phase.next)):h('p',null,phase.id==='unknown'?said.line+'.':'No league date is set.'));
  return h('div',{class:'pg home-page is-league is-out'},h('h1',{id:'ups-h1',tabindex:'-1',class:'sr-only'},'Home'),
   h('div',{class:'hcalendar sx-band ondark'},h('div',{class:'sx-where'},h('strong',{class:'sx-title'},said.title),said.line||next?h('p',null,said.line??'Next: '+next):null),

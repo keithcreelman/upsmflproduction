@@ -46,10 +46,10 @@ export function relayFile(relay,signIn){
 }
 export const isHostedAllowed=p=>isAllowed(p,'full')||p===RELAY_PATH||p===ROUTES_PATH;
 export const DATA_PATH='js/data/standings_local.js';
-// The published issues name owners, and so does the playoffs history (each season's own owner). They are the only files that may, and they sit behind the same sign-in and checks as the league data.
+// The published issues name owners. This is the only file that may; the pages show its words to a signed-in league member only.
 export const ARTICLES_PATH='js/data/center_articles.js';
-/** The only files a page loads that may name an owner. */
-export const NAMES_OWNERS=Object.freeze([ARTICLES_PATH,HISTORY_PATH]);
+/** The only file a page loads that may name an owner. */
+export const NAMES_OWNERS=Object.freeze([ARTICLES_PATH]);
 const refuse=message=>{throw Error('Hosted snapshot candidate refused: '+message);};
 const keys=s=>s.split(' ');
 const obj=(v,fields,label)=>{
@@ -235,7 +235,7 @@ export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,ar
  }
  // what only the commissioner may read is in the server file; a file a page can load that holds any of it stops the build
  if(contractHistory){const marks=reviewMarks(contractHistory);for(const [p,b] of core)if(p!==RELAY_PATH&&/\.(js|html|css|json|txt|svg)$/.test(p)){const t=b.toString('utf8');if(marks.some(m=>t.includes(m)))refuse('commissioner review in '+p);}}
- // owners' names are for signed-in league members, so they too are in the server file alone. The published issues and past playoffs have named owners all along.
+ // owners' names are for signed-in league members, so they too are in the server file alone. The published issues do name owners: the same words are on the league's public site.
  if(ownerNames){if(leagueHistory)refuse('owner names are for the server file, not the past seasons file');const named=filesNaming([...core].filter(([p])=>p!==RELAY_PATH&&!NAMES_OWNERS.includes(p)&&/\.(js|html|css|json|txt|svg)$/.test(p)),ownerNames.marks);if(named.length)refuse('an owner’s name in '+named.join(', '));}
  const digest=digestOf(hashes(core));
  const stamp={kind:'snapshot-candidate',tier:TIER,buildId:'t1c-'+commit.slice(0,8)+'-'+digest.slice(0,8),commit,digest,

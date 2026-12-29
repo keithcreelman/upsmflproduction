@@ -31,9 +31,15 @@ const REVIEW_AT = '/commissioner/contract-history';
 const OWNER_NAMES = null;
 const NAMES_AT = '/league/owner-names';
 const COMMISSIONER_TEAM = '0008';
+// UPS Center, from the same public pages the phone app reads. Never the page's choice of address: the list, one published issue by its ID, and the front page picture.
+// The league's list also names drafts. Only an issue the list marks live leaves here, and an issue is looked up in that list first. No sign-in is ever sent there.
+const CENTER = 'https://keithcreelman.github.io/upsmflproduction/wire/';
+const CENTER_AT = { '/center/issues': 'issues', '/center/issue': 'issue', '/center/picture': 'picture' };   // the last two name owners, so they need a sign-in
+const PICTURE_MOST = 1024 * 1024;
 const SAVED_MOST = 260000;                     // bytes: the largest item an owner can save, with room to spare
 
 const is = (re) => (v) => re.test(v);
+const ISSUE = is(/^[a-z0-9][a-z0-9-]{2,60}$/);
 const LEAGUE = (v) => v === LEAGUE_ID;
 const SEASON = (v) => v === LEAGUE_SEASON;
 const SEASON_OR_NEXT = (v) => v === LEAGUE_SEASON || v === String(Number(LEAGUE_SEASON) + 1);
@@ -169,6 +175,13 @@ function decide(request) {
     if (url.search) return { status: 403, why: 'field_not_allowed' };
     const asking = request.headers.get(VIEWER_HEADER); return asking ? { [path === NAMES_AT ? 'names' : 'review']: true, viewer: asking } : { status: 401, why: 'signed_out' };
   }
+  if (Object.hasOwn(CENTER_AT, path)) {
+    if (request.method !== 'GET') return { status: 405, why: 'read_only' };
+    const center = CENTER_AT[path], given = [...url.searchParams], asking = request.headers.get(VIEWER_HEADER);
+    if (center === 'issue' ? given.length !== 1 || given[0][0] !== 'id' || !ISSUE(given[0][1]) : given.length) return { status: 403, why: 'field_not_allowed' };
+    if (center === 'issues') return asking === null ? { center } : { status: 403, why: 'sign_in_not_wanted' };
+    return asking ? { center, id: given[0]?.[1], viewer: asking } : { status: 401, why: 'signed_out' };
+  }
   const route = routeFor(path);
   if (saving && !route?.takes) return { status: 405, why: 'read_only' };
   if (!route || (route.takes && !saving)) return { status: 403, why: 'not_offered' };
@@ -241,6 +254,39 @@ async function review(owner) {
   return CONTRACT_REVIEW === null ? refuse(404, 'not_in_this_build') : answer(200, CONTRACT_REVIEW);
 }
 
+/** One public file of UPS Center: its answer, or null. */
+async function fromCenter(name, accept) {
+  const res = await fetch(CENTER + name, { method: 'GET', headers: { accept }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
+  return res.status === 200 ? res : null;
+}
+/** The published issues in the league's list, and nothing about any other. null when the list can't be trusted to say which those are. */
+function publishedIn(list) {
+  if (list?.schema !== 1 || !Array.isArray(list.articles) || list.articles.some((a) => !a || typeof a.status !== 'string')) return null;
+  const rows = list.articles.filter((a) => a.status === 'live' && ISSUE(String(a.id)) && new RegExp(`^articles/20\\d\\d/${a.id}\\.html$`).test(a.path));
+  return rows.length ? rows : null;
+}
+async function center({ center: what, id }) {
+  let list; let rows;
+  try {
+    const res = await fromCenter('index.json', 'application/json'); if (!res) return refuse(502, 'center_error');
+    list = JSON.parse(await readLimited(res)); rows = publishedIn(list);
+  } catch { return refuse(504, 'no_answer'); }
+  if (!rows) return refuse(502, 'incomplete');
+  // the list on its own carries no title and no words, because those name owners
+  if (what === 'issues') return answer(200, JSON.stringify({ ok: true, issues: rows.map((a) => ({ ...plainOnly(a, ['id', 'season', 'week', 'publishedAt', 'updatedAt', 'readMinutes', 'contentHash']), sections: Array.isArray(a.sections) ? a.sections.length : 0 })) }));
+  try {
+    if (what === 'picture') {
+      const name = String(list.heroImage ?? ''), kind = /^images\/[a-z0-9_]{1,60}\.(jpg|png|webp)$/.exec(name)?.[1]; if (!kind) return refuse(404, 'no_picture');
+      const res = await fromCenter(name, 'image/*'), bytes = res && Number(res.headers.get('content-length') ?? 0) <= PICTURE_MOST ? new Uint8Array(await res.arrayBuffer()) : null; if (!bytes?.length || bytes.length > PICTURE_MOST) return refuse(502, 'center_error');
+      let raw = ''; for (let i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      return answer(200, JSON.stringify({ ok: true, picture: `data:image/${kind === 'jpg' ? 'jpeg' : kind};base64,${btoa(raw)}` }));
+    }
+    const row = rows.find((a) => a.id === id); if (!row) return refuse(404, 'not_published');
+    const res = await fromCenter(row.path, 'text/html'), html = res && await readLimited(res); if (!html) return refuse(502, 'center_error');
+    return answer(200, JSON.stringify({ ok: true, entry: plainOnly(row, ['id', 'title', 'kicker', 'dek', 'publishedAt', 'updatedAt', 'contentHash']), html: html.replace(/"data:[^"]*"/g, '"data:"') }));   // pictures packed into the page stay behind
+  } catch { return refuse(504, 'no_answer'); }
+}
+
 async function relay(request, env) {
   try {
     const d = decide(request);
@@ -250,6 +296,7 @@ async function relay(request, env) {
     if (owner?.unknown) return refuse(503, 'sign_in_unknown');
     if (owner?.out) return refuse(401, 'signed_out');
     if (d.names) return owner?.mflId && TEAM(owner.fid) ? (OWNER_NAMES === null ? refuse(404, 'not_in_this_build') : answer(200, OWNER_NAMES)) : refuse(401, 'signed_out');
+    if (d.center) return d.center === 'issues' || (owner?.fid && owner.mflId) ? await center(d) : refuse(401, 'signed_out');
     if (d.review) return owner?.fid && owner.mflId ? await review(owner) : refuse(401, 'signed_out');
     if (owner) d.signIn = owner.mflId;
     const saved = d.takes ? await savedBody(request, d.takes) : null;

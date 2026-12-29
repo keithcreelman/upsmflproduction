@@ -7,11 +7,14 @@ import {Note} from '../../screens/shared.js';
 import {StatePanel} from '../state/state.js';
 import {snapshotDateLabel} from '../../format/index.js';
 import {hasArticle,articleFor,issueHref} from './center_reader.js';
-export const issueTitle=i=>i.kind==='weekly'?'Week '+i.week+(i.playoffPreviewWeek?' · Week '+i.playoffPreviewWeek+' Playoff Preview':''):i.kind==='forecast'?'Season forecast':'Team preview';
-export const latestIssue=center=>center?.issues.find(i=>i.kind==='weekly')??null;
+export const issueTitle=i=>i.kind==='weekly'?'Week '+i.week+(i.playoffPreviewWeek?' · Week '+i.playoffPreviewWeek+' Playoff Preview':''):i.kind==='forecast'?'Season forecast':i.kind==='feature'?articleFor(i)?.headline??'UPS Center feature':'Team preview';
+/** An issue's own headline when its words can be shown here, otherwise what it is. */
+export const headlineOf=i=>articleFor(i)?.headline??(i.kind==='weekly'?'UPS Center: '+issueTitle(i):issueTitle(i));
+/** The newest coverage: the last weekly issue, or a feature that came out after it. */
+export const latestIssue=center=>{const w=center?.issues.find(i=>i.kind==='weekly')??null,f=center?.issues.find(i=>i.kind==='feature')??null;return w&&f&&f.at>(w.at??Date.parse(w.publishedOn+'T23:59:00Z'))?f:w??f;};
 /** Weeks between the first and latest issue with no published issue. */
 export function missingWeeks(center){const have=new Set(center.issues.filter(i=>i.kind==='weekly').map(i=>i.week)),out=[];for(let w=Math.min(...have);w<Math.max(...have);w++)if(!have.has(w))out.push(w);return out;}
-export const issueDates=i=>'Published '+snapshotDateLabel(i.publishedOn)+(i.updatedOn?' · Updated '+snapshotDateLabel(i.updatedOn):'')+' · '+i.readMinutes+' min read';
+export const issueDates=i=>'Published '+snapshotDateLabel(i.publishedOn)+(i.updatedOn?' · Updated '+snapshotDateLabel(i.updatedOn):'')+(i.readMinutes?' · '+i.readMinutes+' min read':'');
 export const FULL_TEXT_NOTE='The full issue is on the league site.';
 // Section titles can name an owner. With the full issue in this build, UPS Center lists every title; Home keeps the reviewed ones only.
 const contents=(i,full=true)=>{const a=full?articleFor(i):null;return h('ol',{class:'hcontents'},(a?a.sections.map(s=>s.title):i.sections).map(t=>h('li',null,h('b',null,t))),!a&&i.sectionsWithheld?h('li',null,i.sectionsWithheld+' more in the issue'):null);};

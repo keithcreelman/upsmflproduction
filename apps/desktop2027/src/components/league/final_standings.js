@@ -19,13 +19,13 @@ export function finishRows(view){
   .sort((a,b)=>a.finishes[0]-b.finishes[0]||a.finishes.at(-1)-b.finishes.at(-1)||(a.seed<b.seed?-1:1));
 }
 export const finishText=list=>list.length===1?ord(list[0]):list.length===2?ord(list[0])+' or '+ord(list[1]):list.at(-1)-list[0]===list.length-1?ord(list[0])+' to '+ord(list.at(-1)):list.slice(0,-1).map(ord).join(', ')+' or '+ord(list.at(-1));
-const STATE={open:['projected','Still open'],provisional:['projected','Provisional'],settled:['actual','Final'],tied:['not-verified','Tied, not decided']};
+const STATE={open:['projected','Still open'],provisional:['projected','Unofficial'],settled:['actual','Final'],tied:['not-verified','Tied, not decided']};
 export function FinalStandings(snapshot,me,now){
  const view=currentView(snapshot,me,now),rows=finishRows(view),season=new Map(seasonRows(snapshot).map(r=>[r.franchiseId,r]));
  if(!rows)return StatePanel({kind:'empty',title:'Final places start with the playoffs',body:'They appear here once the playoff seeds are set.'});
  const done=rows.filter(r=>r.state==='settled').length,some=s=>rows.some(r=>r.state===s);
- return h('div',{class:'hs',dataset:{tier:TIERS.verified.id}},h('p',{role:'status'},done===12?'Every place is final.':done+' of 12 places are final.'),
+ return h('div',{class:'hs',dataset:{tier:TIERS.verified.id}},h('p',{role:'status'},done===12?'Every place is official.':done+' of 12 places are final.'),
   DataTable({caption:snapshot.season+' final standings',tableClass:'dt-text lg-finish',rows,mineKey:r=>r.franchiseId===me,columns:[{key:'finishes',label:'Finish',render:r=>h('b',null,finishText(r.finishes))},{key:'state',label:'Status',render:r=>h('span',{class:'state '+STATE[r.state][0]},STATE[r.state][1])},{key:'franchiseId',label:'Franchise',id0:true,render:r=>FranchiseCell({franchise:franchiseById(r.franchiseId)})},{key:'side',label:'Bracket',render:r=>r.side==='championship'?'UPS Championship':'Hawktuah Bowl'},{key:'seed',label:'Seed'},{key:'record',label:'Regular season',num:true,render:r=>(x=>record(x.wins,x.losses,x.ties))(season.get(r.franchiseId))}]}),
-  h('ul',{class:'lg-steps'},[some('open')?'An open place lists every finish the team can still reach. A lead during a game settles nothing.':null,some('provisional')?'A provisional place can still change with scoring corrections.':null,some('tied')?'A deciding game ended level. The league has no rule for that yet, so neither team is placed ahead.':null,'The championship bracket decides 1st to 6th, and the Hawktuah Bowl decides 7th to 12th.'].filter(Boolean).map(t=>h('li',null,t))),
+  h('ul',{class:'lg-steps'},[some('open')?'An open place lists every finish the team can still reach. A lead during a game settles nothing.':null,some('provisional')?'An unofficial place can still change with scoring corrections.':null,some('tied')?'A deciding game ended level. The league has no rule for that yet, so neither team is placed ahead.':null,'The championship bracket decides 1st to 6th, and the Hawktuah Bowl decides 7th to 12th.'].filter(Boolean).map(t=>h('li',null,t))),
   DraftTable(view,snapshot));
 }

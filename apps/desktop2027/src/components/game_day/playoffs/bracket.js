@@ -62,7 +62,7 @@ function Rounds(view,side){
 const byWeek=(view,side)=>h('div',{class:'po-weeks'},view.weeks.map(w=>{const list=side.list.filter(g=>g.week===w);return h('div',null,h('h4',null,h('span',null,'Week '+w)),list.length?list.map(g=>h('div',{class:'po-game'},g.slots.map(x=>Row(view,side,g,x)))):Note('No games'));}));
 export function Bracket(view,key,shown){
  const side=bracketsOf(view)[key],rule=SIDES[key],final=side.games?.final,title=side.list?'Outside the playoffs':rule.name;
- const aside=side.list?null:final?.winner?[final.official==='official'?'Winner: ':'Provisional winner: ',h('b',null,nameOf(view,final.winner))]:final?.tied?'The final is tied, and the league has no rule for that yet':rule.aim;
+ const aside=side.list?null:final?.winner?[final.official==='official'?'Winner: ':'Unofficial winner: ',h('b',null,nameOf(view,final.winner))]:final?.tied?'The final is tied, and the league has no rule for that yet':rule.aim;
  const played=view.current?view.weeks.filter(w=>[...Object.values(side.games)].some(g=>g.week===w&&g.status==='final')):[];
  return Section({id:'po-'+key,title,side:aside,more:'po-side'+(shown?'':' po-away'),children:side.list?[Note(view.format.other),byWeek(view,side)]:[
   Rounds(view,side),view.current&&!side.games.g3.slots.every(x=>x.id)?Note('After Round 1 the teams are reseeded: seed '+rule.mark+'1 plays the lowest seed left.'):null,side.offRule?Note('These semifinals are the pairings MFL lists. Reseeding would pair them the other way.'):null,

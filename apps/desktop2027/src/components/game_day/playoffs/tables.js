@@ -9,6 +9,7 @@ import {playerIndex} from '../../../data/player_index.js';
 import {dateLabel,snapshotDateLabel,orNotAvailable} from '../../../format/index.js';
 import {SIDES} from '../../../data/playoffs_rules.js';
 import {fname} from '../../league/season_model.js';
+import {ownerNameThen} from '../../../data/owner_names.js';
 import {allPlayOrder,draftRows,moments,payoutRows,weeklyHighs,pickLabel,seedText,KEYS} from './model.js';
 import {standsToday} from './if_today.js';
 import {Section,Note,Team,You,Yours,nameOf,isYou,f1,money,ord,placesText,NOT_SAVED} from './words.js';
@@ -18,7 +19,7 @@ const Unknown=()=>h('span',{class:'po-unknown'},NOT_SAVED);
 const Strip=r=>h('span',{class:'po-strip','aria-hidden':'true'},PLACES.map(n=>h('i',{class:r.places?.includes(n)?(r.places.length===1?'is-'+r.state:'is-open'):null},r.state==='settled'&&r.places.includes(n)?h('b',null,'✓'):null)));
 const Lab=text=>h('small',{class:'po-lab'},text);
 /** What is known about a place: the state in bold, then the places. */
-const Stands=r=>{const at=r.places?placesText(r.places):null,[state,small]={unknown:['Not known yet','Seeds aren’t set'],either:['Not known yet','Could be in either bracket'],settled:['Settled: '+at,null],provisional:['Provisional: '+at,null],open:['Still possible',at],tied:['Not settled',at+'. A tied game, and no rule for it yet']}[r.state];
+const Stands=r=>{const at=r.places?placesText(r.places):null,[state,small]={unknown:['Not known yet','Seeds aren’t set'],either:['Not known yet','Could be in either bracket'],settled:['Settled: '+at,null],provisional:['Unofficial: '+at,null],open:['Still possible',at],tied:['Not settled',at+'. A tied game, and no rule for it yet']}[r.state];
  return h('span',{class:'po-stands is-'+r.state},h('b',null,state),small?h('small',null,small):null);};
 function Player({player},snapshot){
  if(!player)return Unknown();
@@ -46,14 +47,14 @@ export function DraftTable(view,snapshot){
  const asOf=s?.draft?.inventoryAt?dateLabel(s.live?.moves??s.draft.inventoryAt):null,settled=view.current?draftRows(view).filter(r=>r.state==='settled').length:0;
  return Section({id:'po-draft',title:'The '+year+' rookie draft',side:view.current?settled+' of 12 settled':null,children:[
   h('p',{class:'po-lead'},view.current?'Win the Hawktuah Bowl and the pick is 1.01. Win the title and it’s 1.12.':'Every place in Round 1 was set by these brackets. Who earned a pick, who held it, who used it and the player are four different things.'),pick,out,
-  Note(view.current?(!view.sides&&!view.today?'Places appear once the seeds are set.':['The team that finishes in a place earns the pick there. A trade changes who holds it, never where it lands.',draftRows(view).some(r=>r.state==='open')?'Every place shown can still be reached under the playoff and reseeding rules. A lead settles nothing.':'',draftRows(view).some(r=>r.state==='provisional')?'A provisional place can still change with scoring corrections.':''].filter(Boolean).join(' '))+(asOf?' Holders as of '+asOf+'.':'')+' The official '+year+' order isn’t recorded yet. Rounds 2 to 5 use the same order, and Round 6 is drawn at random.'
+  Note(view.current?(!view.sides&&!view.today?'Places appear once the seeds are set.':['The team that finishes in a place earns the pick there. A trade changes who holds it, never where it lands.',draftRows(view).some(r=>r.state==='open')?'Every place shown can still be reached under the playoff and reseeding rules. A lead settles nothing.':'',draftRows(view).some(r=>r.state==='provisional')?'An unofficial place can still change with scoring corrections.':''].filter(Boolean).join(' '))+(asOf?' Holders as of '+asOf+'.':'')+' The official '+year+' order isn’t recorded yet. Rounds 2 to 5 use the same order, and Round 6 is drawn at random.'
    :'Holders come from the league’s recorded trades. A pick reads “'+NOT_SAVED+'” when those trades don’t lead from the team that earned it to the team that used it.')]});
 }
 export function Payouts(view){
  const rows=payoutRows(view),base={id:'po-payouts',title:'Payouts'};
  if(!rows)return Section({...base,children:StatePanel({kind:'unavailable',title:'Payouts for '+view.season+' aren’t shown',body:'The league’s records don’t have a settled list for that season.'})});
- const status=r=>r.team?h('span',{class:'po-paid'},h('span',null,nameOf(view,r.team),isYou(view,r.team)?Yours(view):null),r.official==='provisional'?h('small',null,'Provisional'):null):r.tied?'Tied. The league has no rule for that yet':'Not decided',rule=view.payouts.weeklyHigh;
- const all=weeklyHighs(view),done=all.filter(x=>!x.open),won=x=>h('span',{class:'po-paid'},h('span',null,'Week '+x.week+': '+(x.teams?x.teams.map(id=>nameOf(view,id)).join(', ')+', '+f1(x.points)+(x.teams.length>1?' · '+money(x.each)+' each':''):'score not available')),x.official==='provisional'?h('small',null,'Provisional'):null);
+ const status=r=>r.team?h('span',{class:'po-paid'},h('span',null,nameOf(view,r.team),isYou(view,r.team)?Yours(view):null),r.official==='provisional'?h('small',null,'Unofficial'):null):r.tied?'Tied. The league has no rule for that yet':'Not decided',rule=view.payouts.weeklyHigh;
+ const all=weeklyHighs(view),done=all.filter(x=>!x.open),won=x=>h('span',{class:'po-paid'},h('span',null,'Week '+x.week+': '+(x.teams?x.teams.map(id=>nameOf(view,id)).join(', ')+', '+f1(x.points)+(x.teams.length>1?' · '+money(x.each)+' each':''):'score not available')),x.official==='provisional'?h('small',null,'Unofficial'):null);
  const highs=all.length?[{key:'Weekly high score, Weeks '+all[0].week+' to '+all.at(-1).week,amount:rule.amount,each:true,note:done.length?done.map(won):'Open to all 12 teams'}]:[];
  return Section({...base,children:[DataTable({caption:'What each prize pays and who has won it',tableClass:'dt-text po-pay',rows:[...rows,...highs],columns:[{key:'key',label:'For',id0:true},
    {key:'amount',label:'Amount',num:true,render:r=>r.amount!=null?[h('b',null,money(r.amount)),r.each?h('small',null,' a week'):null]:r.records?h('b',null,r.records.map(money).join(' or ')):Unknown()},
@@ -62,12 +63,12 @@ export function Payouts(view){
 }
 export function Champions(history,shown,open){
  if(!history)return Section({id:'po-champions',title:'UPS champions',children:StatePanel({kind:'unavailable',title:'Past seasons aren’t available here',body:'The earlier brackets aren’t available.'})});
- const rows=[...history.seasons].reverse(),nth=s=>s.champion.titles.length===1?'Only title':ord(s.champion.titles.indexOf(s.season)+1)+' of '+s.champion.titles.length;
+ const rows=[...history.seasons].reverse(),named=rows.some(s=>ownerNameThen(s.season,s.champion.franchiseId)),nth=s=>s.champion.titles.length===1?'Only title':ord(s.champion.titles.indexOf(s.season)+1)+' of '+s.champion.titles.length;
  return Section({id:'po-champions',title:'UPS champions',side:rows.at(-1).season+' to '+rows[0].season,children:[DataTable({caption:'Every UPS champion and runner-up',tableClass:'dt-text po-champs',rows,mineKey:s=>s.season===shown,columns:[
    {key:'season',label:'Season',id0:true,render:s=>h('button',{type:'button',class:'ubtn','data-fk':'po:season-'+s.season,'aria-current':s.season===shown?'true':null,'aria-label':'Open the '+s.season+' playoffs',on:{click:()=>open(s.season,true)}},String(s.season))},
-   {key:'champion',label:'Champion',render:s=>h('b',{class:'po-champ-name'},s.teams[s.champion.franchiseId].name)},{key:'owner',label:'Owner that season',render:s=>s.champion.owner},{key:'title',label:'Title',render:nth},
+   {key:'champion',label:'Champion',render:s=>h('b',{class:'po-champ-name'},s.teams[s.champion.franchiseId].name)},...(named?[{key:'owner',label:'Owner that season',render:s=>ownerNameThen(s.season,s.champion.franchiseId)??'Not available'}]:[]),{key:'title',label:'Title',render:nth},
    {key:'score',label:'Final',num:true,render:s=>s.score.map(f1).join('–')},{key:'second',label:'Runner-up',render:s=>[Lab('over '),s.teams[s.runnerUp.franchiseId].name]}]}),
-  Note('Each title belongs to the owner who had the team that season, under the name it used then. Press a season to see its brackets.')]});
+  Note('Each title belongs to the owner who had the team that season, under the name it used then.'+(named?'':' Sign in to see who that was.')+' Press a season to see its brackets.')]});
 }
 export function AllPlay(view){
  const s=view.snapshot,rows=allPlayOrder(s);

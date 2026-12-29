@@ -59,11 +59,11 @@ checked('every All-Play column fits a small phone with full-size records and poi
 });
 checked('provisional and official are different words and different borders; nothing live is called won',async()=>{
  const {page,close}=await open('over'),card=id=>page.locator('[data-game="championship-'+id+'"]');
- assert.match(await card('g1').innerText(),/Official/);assert.match(await card('final').innerText(),/Provisional/);assert.doesNotMatch(await card('final').innerText(),/Champion\n|Official/);
+ assert.match(await card('g1').innerText(),/Official/);assert.match(await card('final').innerText(),/Unofficial/);assert.doesNotMatch(await card('final').innerText(),/Champion\n|Official/);
  const border=l=>l.evaluate(e=>getComputedStyle(e).borderBottomStyle);assert.equal(await border(card('g2')),'solid');assert.equal(await border(card('final')),'dashed');
- assert.match(await page.locator('#po-championship').innerText(),/Provisional winner/);assert.match(await page.locator('#po-championship').innerText(),/Week 17 is provisional: scores read Tue Jan 5, and scoring corrections close the morning of Thu Jan 7\./);await close();
+ assert.match(await page.locator('#po-championship').innerText(),/Unofficial winner/);assert.match(await page.locator('#po-championship').innerText(),/Week 17 is unofficial: scores read Tue Jan 5, and scoring corrections close the morning of Thu Jan 7\./);await close();
  // Later, with the same old read, it stays provisional: the clock never makes it official, and the sentence no longer says corrections are still to come.
- const late=await open('late'),said=await late.page.locator('#po-championship').innerText();assert.match(said,/Week 17 is provisional: scores read Tue Jan 5, before scoring corrections closed Thu Jan 7\./);assert.match(said,/Provisional winner/);await late.close();
+ const late=await open('late'),said=await late.page.locator('#po-championship').innerText();assert.match(said,/Week 17 is unofficial: scores read Tue Jan 5, before scoring corrections closed Thu Jan 7\./);assert.match(said,/Unofficial winner/);await late.close();
  const live=await open('live');assert.equal(await live.page.locator('.po-won').count(),0);{const top=await live.page.locator('.gd-head').innerText();assert.match(top,/Live\s+as of Sun 3:10 PM ET/);assert.doesNotMatch(top,/final/i);}assert.match(await live.page.locator('.po-band').innerText(),/(?:Leading|Trailing) in Round 1/);
  assert.match(await live.page.locator('[data-game="hawktuah-g1"]').innerText(),/Not started/);await live.close();
 });
@@ -104,11 +104,11 @@ checked('a game opens its details, the keyboard can close it, and focus comes ba
 });
 checked('past seasons open from the list and the address, keep their place, and show that season’s champion',async()=>{
  const {page,close}=await open('round2');await page.locator('[data-fk="po:season"]').selectOption('2010');assert.match(page.url(),/#\/game-day\/playoffs\/2010$/);
- const first=history.seasons[0];let hero=await page.locator('.po-hero').innerText();assert.ok(hero.includes(first.champion.owner)&&hero.includes(first.teams[first.champion.franchiseId].name));
+ const first=history.seasons[0];let hero=await page.locator('.po-hero').innerText();assert.ok(/That season’s owner:/.test(hero)&&hero.includes(first.teams[first.champion.franchiseId].name));
  assert.equal(await page.evaluate(()=>document.activeElement.dataset.fk),'po:season');
  await page.reload();await page.waitForFunction(()=>window.__upsReady===true);assert.equal(await page.locator('[data-fk="po:season"]').inputValue(),'2010');
  assert.equal(await page.locator('#po-champions tbody tr').count(),16);
- for(const s of history.seasons){await page.locator('[data-fk="po:season"]').selectOption(String(s.season));hero=await page.locator('.po-hero').innerText();assert.ok(hero.includes(s.champion.owner)&&hero.includes(s.teams[s.champion.franchiseId].name),String(s.season));}
+ for(const s of history.seasons){await page.locator('[data-fk="po:season"]').selectOption(String(s.season));hero=await page.locator('.po-hero').innerText();assert.ok(/That season’s owner:/.test(hero)&&hero.includes(s.teams[s.champion.franchiseId].name),String(s.season));}
  await page.locator('[data-fk="po:season"]').selectOption('2026');assert.match(page.url(),/#\/game-day\/playoffs$/);await close();
 });
 checked('without the past seasons file the tab says so and still shows this season',async()=>{

@@ -21,6 +21,7 @@ import {STARTERS} from '../../data/alerts_league.js';
 import {offersText,draftCapital,tagsAhead} from './rail.js';
 import {eligibleWords,allowedWords} from '../../data/tag_status.js';
 import {lineupGap} from './home_league.js';
+import {Unofficial,isUnofficial} from '../league/result_label.js';
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('arrow-right'));
 const fname=id=>franchiseById(id)?.name??'Not available',team=id=>FranchiseCell({franchise:franchiseById(id)});
 const andList=xs=>xs.length>1?xs.slice(0,-1).join(', ')+' and '+xs.at(-1):xs[0];
@@ -86,14 +87,16 @@ export function stripOf(snapshot,phase,{facts=null,id=null}={}){
 }
 export function Strip(snapshot,phase,opts){const s=stripOf(snapshot,phase,opts);return h('div',{class:'hcalendar sx-band ondark'},h('div',{class:'sx-where'},h('strong',{class:'sx-title'},s.title),s.line?h('p',null,s.line):null),opts?.figures?.length?h('div',{class:'sx-figs'},opts.figures.map(([label,value,note])=>h('div',{class:'sx-fig'},h('small',{class:'sx-k'},label),h('b',null,value),note?h('small',{class:'sx-n'},note):null))):null,h('div',{class:'sx-right'},s.right,opts?.after??null));}
 
-const Spot=(title,right,...body)=>h('section',{class:'hsec',id:'spotlight','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},title),right),...body);
+export const Spot=(title,right,...body)=>h('section',{class:'hsec',id:'spotlight','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},title),right),...body);
 const one=v=>v===null||v===undefined?null:Number(v).toFixed(1);
 /** My matchups (board 1): this team's score so far, and each opponent beside it. Before kickoff there is no score, only MFL's projection, and it says so. */
+/** Where one team stands in a week that isn't final, in a few words: a lineup that isn't complete, who is left to play, the projected finish. t: the team in weekFor(), or null. */
+export const standsNow=(snapshot,week,t,mine)=>t?[lineupGap(snapshot,week,t.id),t.toPlay!==null&&t.toPlay!==undefined&&!(t.toPlay===0&&!t.started)?t.toPlay+' to play':null,t.finish?.total!=null?(mine?t.started?'projected final ':'projected ':'proj ')+one(t.finish.total):null].filter(Boolean).join(' · ')||(t.started?'':'Not started'):'Not started';
 export function Matchups(snapshot,facts,id){
  const week=facts.week,host=h('div',{class:'hmatch-board'});
  const draw=()=>{
   const m=weekFor(snapshot,week);if(!m)return host.replaceChildren(h('p',null,'No game is on the schedule.'));
-  const rivals=[...new Set(m.opponents(id))],me=m.team(id),said=t=>[m.final?null:lineupGap(snapshot,week,t.id),m.final?'Final':t.toPlay!==null&&t.toPlay!==undefined?t.toPlay+' to play':null,!m.final&&t.finish?.total!=null?(t.id===id?t.started?'projected final ':'projected ':'proj ')+one(t.finish.total):null].filter(Boolean).join(' · ')||(t.started?'':'Not started');
+  const rivals=[...new Set(m.opponents(id))],me=m.team(id),said=t=>m.final?'Final':standsNow(snapshot,week,t,t.id===id);
   const big=t=>t.points!==null?h('strong',{class:'num hbig'},one(t.points)):h('strong',{class:'hbig is-none'},t.started?'Not available':'–',t.started?null:h('span',{class:'sr-only'},' not started'));
   host.replaceChildren(h('div',{class:'hmatch-own'},team(id),big(me),h('span',{class:'muted cap'},said(me))),
    h('div',{class:'hmatch-opponents'},rivals.length?rivals.map(x=>{const t=m.team(x),gap=me.points!==null&&t.points!==null?Math.round((me.points-t.points)*10)/10:null,word=gap===null?null:gap>0?m.final?'Won':'Leading':gap<0?m.final?'Lost':'Trailing':'Tied';
@@ -101,7 +104,7 @@ export function Matchups(snapshot,facts,id){
  };
  draw();whenRead(week,host,draw);
  const s=snapshot.liveWeek?.week===week&&snapshot.liveWeek.readAt?h('p',{class:'muted cap'},(snapshot.liveWeek.teams?.some(t=>t.started&&(t.franchiseId===id||(weekFor(snapshot,week)?.opponents(id)??[]).includes(t.franchiseId)))?'Live · as of ':'Scores as of ')+dateTimeLabel(snapshot.liveWeek.readAt)):null;
- return Spot((facts.mine?'My matchups':'Matchups')+' · Week '+week,link('Game Day','game-day'),host,s,RaceLine(snapshot,facts,id));
+ return Spot((facts.mine?'My matchups':'Matchups')+' · Week '+week,link('Game Day','game-day'),host,Unofficial(snapshot,week),s,RaceLine(snapshot,facts,id));
 }
 /** A team's official place in the race before the playoffs: 'race', 'clinched' or 'eliminated', from the league's own list and nowhere else. null when the list isn't
  *  here. It is never worked out from a forecast (R01 N9). The list, when the site is given one: snapshot.playoffStatus = {asOf, rows: [{franchiseId, status}]}. */
@@ -125,16 +128,16 @@ export function TradeDeadline(snapshot,facts,id,phase){
 const DAYF=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}),sameDay=(a,b)=>DAYF.format(new Date(a))===DAYF.format(new Date(b));
 
 /** The season's champion, for the weeks after the final. Only from the recorded final. */
-export function Champion(phase){
+export function Champion(snapshot,phase){
  const {winner,loser,hawktuah,season,week}=phase.champion,score=x=>x.points===null?'':' '+one(x.points);
- return Spot(season+' UPS champion',link('League › History','league/history'),h('div',{class:'hchampion'},Identity({franchise:franchiseById(winner.franchiseId),slot:'eventBroadcast'}),
-  h('div',null,h('p',{class:'fline hchamp-name'},fname(winner.franchiseId)),h('p',null,'Beat '+fname(loser.franchiseId)+(winner.points===null?'':','+score(winner)+' to'+score(loser))+', in the Week '+week+' championship game.'),
+ const soft=isUnofficial(snapshot,week);return Spot(season+' UPS '+(soft?'championship game':'champion'),link('League › History','league/history'),h('div',{class:'hchampion'},Identity({franchise:franchiseById(winner.franchiseId),slot:'eventBroadcast'}),
+  h('div',null,h('p',{class:'fline hchamp-name'},fname(winner.franchiseId)),h('p',null,(soft?'Won against ':'Beat ')+fname(loser.franchiseId)+(winner.points===null?'':','+score(winner)+' to'+score(loser))+', in the Week '+week+' championship game. ',Unofficial(snapshot,week)),
    hawktuah?h('p',{class:'muted'},fname(hawktuah.franchiseId)+' won the Hawktuah Bowl.'):null)));
 }
 /** What a finished season leaves a team with (board 5, "Eliminated"). */
 export function SeasonOver(snapshot,facts,id){
  const {path}=facts;if(!path)return null;const last=[...path.games].filter(g=>g.status==='final').at(-1),slot=last?.slots.find(s=>s.franchiseId===id),picks=last?picksDecided(path.side,last):null,pick=picks&&slot?.result?picks[slot.result==='W'?'winner':'loser']:null,holder=firstRoundHolder(snapshot,id);
- return kv([['Season',path.side.name+' · seed '+path.seed+(last?' · '+(slot?.result==='W'?'won':slot?.result==='L'?'lost':'played')+' the '+last.title.replace(/^Game \d$/,weekName(snapshot,last.week)==='Round 1'?'Round 1 game':'semifinal'):'')],pick?['First-round pick',pick+' by the league’s draft-order rule'+(holder&&holder!==id?' · held by '+fname(holder):'')]:null]);
+ return kv([['Season',[path.side.name+' · seed '+path.seed+(last?' · '+(slot?.result==='W'?'won':slot?.result==='L'?'lost':'played')+' the '+last.title.replace(/^Game \d$/,weekName(snapshot,last.week)==='Round 1'?'Round 1 game':'semifinal'):''),' ',last?Unofficial(snapshot,last.week):null]],pick?['First-round pick',pick+' by the league’s draft-order rule'+(holder&&holder!==id?' · held by '+fname(holder):'')]:null]);
 }
 /** Rookie Draft day (board 9). The draft board doesn't reach this site live, so it never says who is on the clock. */
 export function DraftDay(snapshot,facts,id,phase){

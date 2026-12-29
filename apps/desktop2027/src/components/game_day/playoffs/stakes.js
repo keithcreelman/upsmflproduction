@@ -89,7 +89,7 @@ function prizesBox(view,side){
  const open=prizesFor(view,view.me),highs=weeklyHighs(view),left=highs.filter(x=>x.open),won=highs.filter(x=>x.teams?.includes(view.me)),rule=view.payouts?.weeklyHigh,over=side.games.final.winner&&possiblePlaces(side).get(view.me).length===1;
  if(!view.payouts)return Box('Prize money',Note('The payouts for '+view.season+' aren’t settled in the league’s records.'));
  const rows=[...open.map(p=>h('li',null,h('b',null,money(p.amount)),h('small',null,(over?'':ownOr(view.me,'If you finish: ','If it finishes: '))+rankName(side.key,p.rank)))),
-  ...won.map(x=>h('li',null,h('b',null,money(x.each)),h('small',null,'Week '+x.week+' high score'+(x.teams.length>1?', shared':'')+(x.official==='official'?'':', provisional')))),
+  ...won.map(x=>h('li',null,h('b',null,money(x.each)),h('small',null,'Week '+x.week+' high score'+(x.teams.length>1?', shared':'')+(x.official==='official'?'':', unofficial')))),
   left.length?h('li',null,h('b',null,money(rule.amount)+' a week'),h('small',null,'High score in '+(left.length===1?'Week '+left[0].week:'Weeks '+left[0].week+(left.length===2?' and ':' to ')+left.at(-1).week)+'. Every team can win it.')):null].filter(Boolean);
  return Box('Prize money',rows.length?h('ul',{class:'po-list'},rows):null,
   open.length?null:Note(side.key==='hawktuah'&&view.payouts.hawktuah.amount===0?'The Hawktuah Bowl pays what’s left in the pot, which is nothing this year.':ownOr(view.me,'No bracket prize is left for you.','No bracket prize is left for this team.')));

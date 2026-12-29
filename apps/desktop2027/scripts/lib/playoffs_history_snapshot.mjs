@@ -5,7 +5,6 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {PINS} from './source_pins.mjs';
-import {shownOwnerName} from './owner_names.mjs';
 import {REGISTER_PIN,ownershipFrom,plainTeamName} from './ownership_register.mjs';
 import {PICKS,formatOf} from '../../src/data/playoffs_rules.js';
 import {trailOf} from '../../src/data/playoffs_picks.js';
@@ -90,7 +89,7 @@ export function historyFrom(raw,season){
   })};
   const owner=rows.get(year+'|'+f.champion_franchise_id).owner,titles=[...finals].filter(([,x])=>person(x.champion)===person(owner)).map(([y])=>y);
   seasons.push({season:year,weeks,sides:{championship:title,hawktuah:other},teams:teamsOf(year),
-   champion:{franchiseId:f.champion_franchise_id,owner:shownOwnerName(person(owner),alias),titles},runnerUp:{franchiseId:f.runner_up_franchise_id},score:[...f.score],otherScore:saved===f.score[0]?null:saved,draft});
+   champion:{franchiseId:f.champion_franchise_id,titles},runnerUp:{franchiseId:f.runner_up_franchise_id},score:[...f.score],otherScore:saved===f.score[0]?null:saved,draft});
  }
  return {through:season-1,season,teams:teamsOf(season),seasons};
 }

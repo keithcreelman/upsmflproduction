@@ -25,6 +25,8 @@ export async function askOwnerNames(){
 }
 /** Signed out, or somebody else: the names go now, and an answer still on its way is thrown away. -> whether there were any. */
 export function forgetOwnerNames(){const had=held!==null;held=null;asking=null;done=false;merged=null;return had;}
+/** The name of whoever had a franchise in one past season, by that season's own record; null while no names are held. */
+export function ownerNameThen(season,id){const o=held&&PAST_SEASONS.seasons.find(s=>s.season===season)?.rows.find(r=>r.id===id)?.owner;return o?held.get(o)?.name??null:null;}
 /** Past seasons with the names on them while they are held, else exactly what was given. The same object every time, until the names change. */
 export function withOwnerNames(history=PAST_SEASONS){
  if(!held||history!==PAST_SEASONS)return history;

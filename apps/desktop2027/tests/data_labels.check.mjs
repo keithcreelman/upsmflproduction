@@ -66,9 +66,9 @@ test('a date names the weeks read that day, the same on every page', () => {
 });
 test('the date line follows the newest week loaded', () => {
   assert.equal(gamesLine(league()), 'Updated Dec 23, 2026');
-  assert.match(gamesLine(league({ live: { weeks: LATER }, resultReads: [{ week: 16, readAt: LATER }] })), /^Results final through Week 16 as of .* ET · Weeks 1–15 read Dec 23, 2026; Week 16 read Dec 29, 2026$/);
+  assert.match(gamesLine(league({ live: { weeks: LATER }, resultReads: [{ week: 16, readAt: LATER }] })), /^Results through Week 16 as of .* ET · Weeks 1–15 read Dec 23, 2026; Week 16 read Dec 29, 2026 · Week 16 is unofficial, (?:corrections close|read before corrections closed) Thu, Dec 31$/);
   assert.match(gamesLine(league({ live: { week: LATER }, liveWeek: { week: 17, readAt: LATER, teams: [] } })), /^Week 17 scores as of/);
-  const lost = gamesLine(league({ finished: 15, scored: 15, live: {}, notUpdated: { weeks: 'week 16 not read' } })); assert.equal(lost, 'Results final through Week 15 · read Dec 23, 2026 · Week 16 is final but didn’t load');
+  const lost = gamesLine(league({ finished: 15, scored: 15, live: {}, notUpdated: { weeks: 'week 16 not read' } })); assert.equal(lost, 'Results through Week 15 · read Dec 23, 2026 · Week 15 is unofficial, read before corrections closed Thu, Dec 24 · Week 16 is final but didn’t load');
   assert.match(standingsLine(league({ live: {} })), /as of Dec 23, 2026$/);
 });
 test('each period is named beside its figures', () => {

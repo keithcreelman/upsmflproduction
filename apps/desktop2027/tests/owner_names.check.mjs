@@ -15,7 +15,7 @@ import { readLeagueHistorySources, leagueHistoryFrom } from '../scripts/lib/leag
 import { NICKNAMES } from '../scripts/lib/owner_names.mjs';
 import { createConnect, relayAddress } from '../src/live/connect.js';
 import { PAST_SEASONS } from '../src/data/past_seasons.js';
-import { readOwnerNames, useOwnerNames, askOwnerNames, forgetOwnerNames, withOwnerNames } from '../src/data/owner_names.js';
+import { readOwnerNames, useOwnerNames, askOwnerNames, forgetOwnerNames, withOwnerNames , ownerNameThen } from '../src/data/owner_names.js';
 import { pastSeasons } from '../src/components/league/preview.js';
 import { searchPeople } from '../src/components/league/past_names.js';
 import { franchiseOwners, champions } from '../src/components/league/history_model.js';
@@ -70,7 +70,7 @@ test('the names the build gives the server fit this copy’s seasons, one person
 });
 test('no file a page can load holds an owner’s full name, however it is written, and the build says which file does', () => {
   const marks = ownerMarks(readLeagueHistorySources(APP).register), files = ['.js', '.css', '.html', '.json'].flatMap(srcFiles).map((f) => [f, Buffer.from(fileText(f))]); assert.ok(files.length > 100); assert.deepEqual(filesNaming(files, marks), []);
-  assert.deepEqual(NAMES_OWNERS, ['js/data/center_articles.js', 'js/data/playoffs_history.js'], 'the two that named owners before; anything new is refused');
+  assert.deepEqual(NAMES_OWNERS, ['js/data/center_articles.js'], 'the published issues, which are public; anything else is refused');
   const some = ownerMarks({ rows: [{ owner: 'Pat Example' }, { owner: 'Sam Other, Kim Third' }], owner_aliases: { 'Patrick Example': 'Pat Example' } }); assert.deepEqual(some.sort(), ['kim third', 'pat example', 'patrick example', 'sam other']);
   for (const t of ['by Pat Example.', 'PAT  EXAMPLE', '"Pat\\u0020Example"', 'Pat&nbsp;Example', 'pat_example', 'Kim Third']) assert.deepEqual(filesNaming([['a.js', Buffer.from(t)]], some), ['a.js'], t);
   for (const t of ['Pat’s example', 'Spat examples', 'Pat']) assert.deepEqual(filesNaming([['a.js', Buffer.from(t)]], some), [], t);
@@ -89,8 +89,9 @@ test('names are on the pages only while a league member is signed in: put on in 
     assert.equal(told, 1); const now = pastSeasons(); assert.ok(hasNames(now)); assert.equal(pastSeasons(), now, 'the same object, so what pages work out once is kept'); assert.ok(!hasNames(PAST_SEASONS), 'the file’s own copy is never written on'); await askOwnerNames(); assert.equal(calls, 1);
     assert.equal(champions(now).at(-1).season, 2010); assert.equal(champions(now).at(-1).owner.name, NAME(PAST_SEASONS.owners.findIndex((o) => o.id === PAST_SEASONS.seasons[0].rows.find((r) => r.finish === 1).owner)));
     onPage(() => { document.documentElement = { classList: { contains: () => false }, dataset: {} }; assert.ok(read(LeagueHistory({ history: now, view: 'Champions', me: '0008', state: {}, set() {}, next: 'In progress' })).includes('Made Person')); });
+    assert.equal(ownerNameThen(2010, '0008'), champions(now).at(-1).owner.name, 'the season’s own owner, never today’s'); assert.equal(ownerNameThen(1999, '0008'), null);
     assert.equal(findAll(NAME(3), { snapshot, index: { players: [], byId: new Map() }, pages: [], me: '0008' })[0].key, 'owners');
-    assert.equal(forgetOwnerNames(), true); assert.equal(pastSeasons(), PAST_SEASONS); assert.deepEqual(searchPeople(NAME(3)), []); assert.equal(forgetOwnerNames(), false);
+    assert.equal(forgetOwnerNames(), true); assert.equal(ownerNameThen(2010, '0008'), null); assert.equal(pastSeasons(), PAST_SEASONS); assert.deepEqual(searchPeople(NAME(3)), []); assert.equal(forgetOwnerNames(), false);
     const late = askOwnerNames(); forgetOwnerNames(); give(ok()); await late; assert.equal(pastSeasons(), PAST_SEASONS, 'an answer to a sign-in that ended'); assert.equal(told, 1);
     // no answer is asked for again; a copy without names isn't
     let a = askOwnerNames(); give({ status: 503, body: null }); await a; const before = calls; a = askOwnerNames(); assert.equal(calls, before + 1); give({ status: 404, body: null }); await a; await askOwnerNames(); assert.equal(calls, before + 1); assert.equal(pastSeasons(), PAST_SEASONS);

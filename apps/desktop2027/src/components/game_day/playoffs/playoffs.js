@@ -12,10 +12,11 @@ import {Bracket} from './bracket.js';
 import {PathBand,MyStakes} from './stakes.js';
 import {DraftTable,Payouts,Champions,AllPlay,IfToday} from './tables.js';
 import {Mark,nameOf,f1,ord,Note} from './words.js';
+import {ownerNameThen} from '../../../data/owner_names.js';
 const how=()=>h('details',{class:'gd-fold po-how'},h('summary',null,h('b',null,'How the brackets work')),h('ul',null,['Seeds 1 and 2 on each side skip Round 1.','After Round 1, the top seed plays the lowest seed left. Seed 2 plays the other winner.','If a game that sends a team on ends in a tie, the higher seed goes through. The league has no rule yet for a tied final or placement game.','The two Round 1 losers meet in the next week. The two semifinal losers meet in the last week.','H1 to H6 are the six teams outside the playoffs, best All-Play first.','Seeds 3 to 6 and H1 to H6 go by All-Play %, then Points For. The league has no rule yet for a tie after that.'].map(t=>h('li',null,t))));
 function Champion(view){
- const {champion:c,runnerUp:r,score}=view,n=c.titles.length;
- return h('div',{class:'po-hero'},h('p',{class:'po-who'},Mark(view,c.franchiseId),view.season+' UPS champion'),h('strong',null,nameOf(view,c.franchiseId)),h('p',{class:'po-owner'},c.owner+', '+(n===1?'only title':ord(c.titles.indexOf(view.season)+1)+' of '+n+' titles')),h('p',null,h('span',{class:'nb'},f1(score[0])+'–'+f1(score[1])),' over '+nameOf(view,r.franchiseId)));
+ const {champion:c,runnerUp:r,score}=view,n=c.titles.length,who=ownerNameThen(view.season,c.franchiseId);
+ return h('div',{class:'po-hero'},h('p',{class:'po-who'},Mark(view,c.franchiseId),view.season+' UPS champion'),h('strong',null,nameOf(view,c.franchiseId)),h('p',{class:'po-owner'},(who?who+', ':'That season’s owner: ')+(n===1?'only title':ord(c.titles.indexOf(view.season)+1)+' of '+n+' titles')),h('p',null,h('span',{class:'nb'},f1(score[0])+'–'+f1(score[1])),' over '+nameOf(view,r.franchiseId)));
 }
 /** The line beside the page title, in the header's own words. */
 function status(view,s){
@@ -24,7 +25,7 @@ function status(view,s){
  const games=KEYS.flatMap(k=>Object.values(view.sides[k].games)),now=games.filter(g=>g.week===view.week),at=s.live?.week??s.liveWeek?.readAt;
  if(now.some(g=>g.status==='live'))return s.notUpdated?.week?still('Scores last read '+etDayClock(at)):{live:true,text:'as of '+etDayClock(at)};
  if(now.some(g=>g.status==='noScores'))return {live:false,text:'Live scores not available',again:'Try again'};
- if(view.moment==='over'){const open=[...new Set(games.filter(g=>g.official==='provisional').map(g=>g.week))];return still('Final'+(open.length?' · Week '+open.at(-1)+' provisional':''));}
+ if(view.moment==='over'){const open=[...new Set(games.filter(g=>g.official==='provisional').map(g=>g.week))];return still('Final'+(open.length?' · Week '+open.at(-1)+' unofficial':''));}
  const last=view.week-1,done=games.some(g=>g.week===last&&g.status==='final')||last<view.weeks[0];return still((done?'Week '+last+' final · ':'')+'Week '+view.week+' not started');
 }
 /** history, now: for tests and pictures; the page itself never passes them. divisions: {franchiseId: name}, for the standings if the season ended today.

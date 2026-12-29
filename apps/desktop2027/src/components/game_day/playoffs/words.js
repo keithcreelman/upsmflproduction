@@ -31,7 +31,7 @@ export const ranksText=(key,places)=>{const r=places.map(p=>RANK[p]).sort((a,b)=
 export const gameName=g=>g.id==='final'?SIDES[g.side].final:{g1:'Round 1',g2:'Round 1',g3:'Semifinal',g4:'Semifinal',placement:'5th-place game',third:'3rd-place game'}[g.id]??'Bracket game';
 /** Where a game stands, in words. */
 export function statusText(view,g){
- if(g.status==='final')return g.official==='official'?'Official':'Provisional';
+ if(g.status==='final')return g.official==='official'?'Official':'Unofficial';
  if(g.status==='wait')return 'Set after Week '+(g.week-1);
  return {proj:'If it ended today',live:'Live',noScores:g.week===view.week?'In progress':'Scores not available',set:'Not started'}[g.status];
 }
@@ -45,7 +45,7 @@ export function standingLines(view,weeks){
 export function standingLine(view,week){
  const r=resultStanding(view.snapshot,week),read=r.readAt===null?'':'scores read '+dateLabel(r.readAt*1000),closes=dateLabel(r.closes*1000);
  if(r.state==='official')return 'Week '+week+' is official: '+(read?read+', after':'')+' scoring corrections closed '+closes+'.';
- return 'Week '+week+' is provisional: '+(view.now<r.closes?(read?read+', and ':'')+'scoring corrections close the morning of '+closes+'.':(read?read+', ':'')+'before scoring corrections closed '+closes+'.');
+ return 'Week '+week+' is unofficial: '+(view.now<r.closes?(read?read+', and ':'')+'scoring corrections close the morning of '+closes+'.':(read?read+', ':'')+'before scoring corrections closed '+closes+'.');
 }
 export const scoreText=(g,id)=>f1(slotOf(g,id).points)+EN_DASH+f1(against(g,id).points);
 export const Section=({id,title,side,children,more=''})=>h('section',{class:('po-sec '+more).trim(),id,'aria-labelledby':id+'-h'},h('div',{class:'po-sec-h'},h('h3',{id:id+'-h'},title),side?h('p',{class:'po-aside'},side):null),children);

@@ -2,7 +2,7 @@
 // Only what an issue says in its own published words counts: a full name; and for a trade, one passage with a traded player, both teams and the trade itself. Without the issues' text there is nothing to find.
 import {h} from '../../lib/dom.js';
 import {franchiseById} from '../../data/sim_franchises.js';
-import {CENTER_ARTICLES} from '../../data/center_articles.js';
+import {centerArticles} from '../../data/center_now.js';
 import {articleFor,hasArticle,issueHref} from './center_reader.js';
 import {issueTitle} from './center_verified.js';
 const plain=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘]/g,'\'').replace(/\s+/g,' ').toLowerCase();
@@ -18,10 +18,10 @@ function sections(center,all){
 }
 /** One line per issue: [{issue, section}], the first section that says it. */
 const perIssue=list=>list.filter((x,i)=>list.findIndex(y=>y.issue.id===x.issue.id)===i).map(({issue,section})=>({issue,section}));
-export const playerStories=(center,name,all=CENTER_ARTICLES)=>perIssue(sections(center,all).filter(x=>says(x.text,spoken(name))));
+export const playerStories=(center,name,all=centerArticles())=>perIssue(sections(center,all).filter(x=>says(x.text,spoken(name))));
 const TRADE=/\b(trade[ds]?|trading|swap(ped)?|dealt|acquired?|in the deal)\b/;
 /** Stories published on or after the trade with a passage that names a traded player, both teams and a trade. A team's own preview is about that team, so there the other team is enough. */
-export function tradeStories(center,{day,teams,players},all=CENTER_ARTICLES){
+export function tradeStories(center,{day,teams,players},all=centerArticles()){
  return perIssue(sections(center,all).filter(x=>x.issue.publishedOn>=day&&x.passages.some(t=>TRADE.test(t)&&players.some(p=>says(t,spoken(p)))&&teams.every(id=>id===x.issue.franchiseId||says(t,franchiseById(id).name)))));
 }
 const LONGEST=3;

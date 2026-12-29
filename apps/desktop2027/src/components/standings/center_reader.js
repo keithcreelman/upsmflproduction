@@ -1,16 +1,16 @@
 // Reads one published UPS Center issue inside the app. Text arrives as plain nodes (scripts/lib/center_articles.mjs) and is only ever
 // written as text, never as markup. Outside links and pictures are not in this build, and the page says so.
 import {h} from '../../lib/dom.js';
-import {CENTER_ARTICLES} from '../../data/center_articles.js';
+import {centerArticles} from '../../data/center_now.js';
 import {Identity} from '../identity/identity.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {Note} from '../../screens/shared.js';
 import {plural,snapshotDateLabel} from '../../format/index.js';
 import {Mark,Panel,pairs,go,CORRECTIONS} from '../league/parts.js';
-export const hasArticle=(issue,all=CENTER_ARTICLES)=>Boolean(issue&&all?.issues.some(a=>a.id===issue.id));
-export const articleFor=(issue,all=CENTER_ARTICLES)=>all?.issues.find(a=>a.id===issue?.id)??null;
-/** One address per issue: week-14, team-3 or forecast. */
-export const issueHref=issue=>'#/ups-center/'+(issue.kind==='weekly'?'week-'+issue.week:issue.kind==='team'?'team-'+Number(issue.franchiseId):'forecast');
+export const hasArticle=(issue,all=centerArticles())=>Boolean(issue&&all?.issues.some(a=>a.id===issue.id));
+export const articleFor=(issue,all=centerArticles())=>all?.issues.find(a=>a.id===issue?.id)??null;
+/** One address per issue: week-14, team-3 or forecast. Any other published piece goes by its own ID. */
+export const issueHref=issue=>'#/ups-center/'+(issue.kind==='weekly'?'week-'+issue.week:issue.kind==='team'?'team-'+Number(issue.franchiseId):issue.kind==='forecast'?'forecast':issue.id);
 export const issueAt=(hash,issues)=>issues.find(i=>issueHref(i)===hash)??null;
 const svg=(tag,attrs,kids)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));el.append(...[].concat(kids??[]));return el;};
 /** A bar drawn at the published positions. The numbers are in the text beside it, so it is hidden from screen readers. */
@@ -51,7 +51,7 @@ function figures(body,at,changed){
  close();return out;
 }
 const Changed=list=>h('p',{class:'rd-late'},h('b',null,'MFL’s score changed after this issue'),' · ',[...new Set(list.map(c=>c.week))].map(w=>'Week '+w+': '+list.filter(c=>c.week===w).map(c=>franchiseById(c.franchiseId).name+' '+c.was.toFixed(1)+' → '+c.now.toFixed(1)).join(', ')).join('. ')+'. The issue keeps the figures it was published with. ',h('a',{class:'ulink',href:CORRECTIONS},'See every score change'),'.');
-const nameOf=i=>i.kind==='weekly'?'Week '+i.week:i.franchiseId?franchiseById(i.franchiseId).name:'Season forecast';
+const nameOf=i=>i.kind==='weekly'?'Week '+i.week:i.franchiseId?franchiseById(i.franchiseId).name:i.kind==='forecast'?'Season forecast':articleFor(i)?.headline??'UPS Center feature';
 const WEEK_STATE={final:'Final',on:'Live · not final',open:'Not played yet'};
 /** What League says now, beside an issue that never changes. */
 function FromLeague(issue,league){
@@ -71,13 +71,13 @@ export function IssueReader({issue,title,dates,older=null,newer=null,league}){
  follow(sections,buttons);
  const step=(i,label,arrow)=>i?h('a',{class:'lg-go rd-'+label.toLowerCase(),href:issueHref(i)},arrow==='‹'?h('span',{'aria-hidden':'true'},'‹ '):null,h('span',{class:'sr-only'},label+': '),nameOf(i)+(weekly?' · '+snapshotDateLabel(i.publishedOn):''),arrow==='›'?h('span',{'aria-hidden':'true'},' ›'):null):null;
  const later=step(newer,weekly?'Later':'Next','›')??(weekly&&issue.week<league.lastWeek?h('span',{class:'muted'},'Week '+(issue.week+1)+' · not yet published'):h('span'));
- const contents=h('nav',{class:'rd-contents','aria-label':'In this issue'},h('h3',null,'In this issue'),h('ol',null,buttons.map(b=>h('li',null,b))),h('p',{class:'muted cap'},issue.readMinutes+' min read'));
+ const contents=h('nav',{class:'rd-contents','aria-label':'In this issue'},h('h3',null,'In this issue'),h('ol',null,buttons.map(b=>h('li',null,b))),issue.readMinutes?h('p',{class:'muted cap'},issue.readMinutes+' min read'):null);
  return h('article',{class:'rd-issue','aria-labelledby':'center-heading'},
-  h('div',{class:'rd-head'},h('p',{class:'cf-kick rd-kicker'},a.kicker),h('h2',{class:'lg-headline',id:'center-heading',tabindex:'-1'},title),h('p',{class:'center-dek'},a.dek),h('p',{class:'cf-by'},dates,' ',Mark('editorial'),h('span',null,' official results live in League')),a.desk?h('p',{class:'muted cap'},a.desk):null,
-   weekly?null:Note('Rosters, ranks and odds are from the day this was published, not today.'),
+  h('div',{class:'rd-head'},a.kicker?h('p',{class:'cf-kick rd-kicker'},a.kicker):null,h('h2',{class:'lg-headline',id:'center-heading',tabindex:'-1'},title),a.dek?h('p',{class:'center-dek'},a.dek):null,h('p',{class:'cf-by'},dates,' ',Mark('editorial'),h('span',null,' official results live in League')),a.desk?h('p',{class:'muted cap'},a.desk):null,
+   weekly||issue.kind==='feature'?null:Note('Rosters, ranks and odds are from the day this was published, not today.'),
    a.facts.length?h('dl',{class:'rd-facts'},a.facts.map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v)))):null),
-  contents,h('div',{class:'rd'},sections,Note(leftOut(a.left)),h('nav',{class:'rd-nav','aria-label':'More issues'},step(older,weekly?'Earlier':'Previous','‹')??h('span'),h('a',{class:'lg-go',href:weekly?'#/ups-center/archive':'#/ups-center/coverage'},weekly?'All weekly issues':'All preseason previews'),later)),
-  h('aside',{class:'rd-about','aria-label':'About this issue'},Panel('About this issue',team?h('p',{class:'rd-crest'},Identity({franchise:team,slot:'homeSpotlight'})):null,pairs([['Published',snapshotDateLabel(issue.publishedOn)],issue.updatedOn?['Updated',snapshotDateLabel(issue.updatedOn)]:null,['Covers',weekly?'Week '+issue.week+(issue.playoffPreviewWeek?' · Week '+issue.playoffPreviewWeek+' preview':''):(team?team.name:'All twelve teams')+' · '+season+' preseason'],['Type',Mark('editorial')]]),
+  contents,h('div',{class:'rd'},sections,Note(leftOut(a.left)),h('nav',{class:'rd-nav','aria-label':'More issues'},step(older,weekly?'Earlier':'Previous','‹')??h('span'),h('a',{class:'lg-go',href:weekly||issue.kind==='feature'?'#/ups-center/archive':'#/ups-center/coverage'},weekly||issue.kind==='feature'?'All weekly issues':'All preseason previews'),later)),
+  h('aside',{class:'rd-about','aria-label':'About this issue'},Panel('About this issue',team?h('p',{class:'rd-crest'},Identity({franchise:team,slot:'homeSpotlight'})):null,pairs([['Published',snapshotDateLabel(issue.publishedOn)],issue.updatedOn?['Updated',snapshotDateLabel(issue.updatedOn)]:null,['Covers',weekly?'Week '+issue.week+(issue.playoffPreviewWeek?' · Week '+issue.playoffPreviewWeek+' preview':''):issue.kind==='feature'?(issue.week?'Week '+issue.week:season+' season'):(team?team.name:'All twelve teams')+' · '+season+' preseason'],['Type',Mark('editorial')]]),
     h('p',{class:'muted cap'},'Figures are as of publication. Where a weekly score table in the issue no longer matches MFL, a note under it says so.')),FromLeague(issue,league)));
 }
 /** Marks the section being read in the list beside it. */

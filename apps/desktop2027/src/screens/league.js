@@ -148,8 +148,8 @@ export const leagueScreen=defineScreen({id:'league',title:'League',destination:'
 function publishedCenter(snapshot,me){
  const {center}=snapshot,issue=issueAt(location.hash,center.issues),page=(where,active,body)=>h('div',{class:'pg research-page center-page'},Masthead(where,active),body);
  if(hasArticle(issue)){
-  const weekly=issue.kind==='weekly',group=center.issues.filter(i=>(i.kind==='weekly')===weekly),at=group.indexOf(issue),step=n=>group[at+n]??null,season=issue.id.slice(0,4);
-  return page(['Archive',season,weekly?'Week '+issue.week:issueTitle(issue)].join(' › '),'Archive',IssueReader({issue,title:weekly?'UPS Center: '+issueTitle(issue):articleFor(issue).headline,dates:published(issue),older:step(weekly?1:-1),newer:step(weekly?-1:1),
+  const weekly=issue.kind==='weekly',group=center.issues.filter(i=>(i.kind==='weekly')===weekly&&(i.kind==='feature')===(issue.kind==='feature')),at=group.indexOf(issue),step=n=>group[at+n]??null,season=issue.id.slice(0,4);
+  return page(['Archive',season,weekly?'Week '+issue.week:issueTitle(issue)].join(' › '),'Archive',IssueReader({issue,title:articleFor(issue).headline??'UPS Center: '+issueTitle(issue),dates:published(issue),older:step(weekly?1:-1),newer:step(weekly?-1:1),
    league:{lastWeek:LAST_WEEK,state:week=>weekState(snapshot,week),brackets:Boolean(snapshot.seeds),changed:body=>changedSince(body,snapshot)}}));
  }
  const VIEWS={'':['Front page','Front page',()=>FrontPage(center,me)],archive:['Every published issue','Archive',()=>h('div',{class:'cf'},ArchiveStrip(center),h('section',null,h('h3',null,'Weekly issues'),IssueArchive(center)))],search:['Search the archive','Archive',()=>SearchArchive(center)],
