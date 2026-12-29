@@ -93,7 +93,7 @@ function build(s,franchiseId,said){
    // The league's price rests on its own count, so while the two counts differ it isn't his price either.
    get cut(){return seat.reason==='counts_differ'&&cut.cost===null?{...cut,why:APART_CUT}:leagueCut(cut,leagueAnswer(franchiseId,'cutPrices')?.players[r.playerId]);},
    get chargeSeason(){return leagueAnswer(franchiseId,'cutPrices')?.chargedTo??chargeSeason;}};
-  row.tagLimit=c?tagLimit(r.playerId,c.contractStatus,season):null;
+  row.tagLimit=c?tagLimit(r.playerId,c.contractStatus,season,s):null;
   row.tag=c&&row.finalYear?tagEstimate(tagBoard(s,season+1),{id:r.playerId,position:r.position,kind:row.kind==='Tag'?'tag':/^Rookie/.test(c.contractStatus)?'rookie':'vet',gaps:info?.gaps??null}):null;
   if(row.tag&&row.tagLimit&&!row.tagLimit.tagged)row.tag={ok:false,price:null,side:row.tag.side,why:row.tagLimit.why};
   row.nextYears=years.slice(off.ahead);

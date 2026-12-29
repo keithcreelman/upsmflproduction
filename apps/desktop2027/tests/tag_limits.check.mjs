@@ -20,6 +20,7 @@ import {auctionContracts} from '../src/data/auction_contracts.js';
 import {tagChoices} from '../src/data/tag_choice.js';
 import {CONTRACT_LOG} from '../src/data/contract_log_2026.js';
 import {unpackRow} from '../src/data/contract_log.js';
+import {playerIndex} from '../src/data/player_index.js';
 import {openSession} from '../src/live/session.js';
 import {createReads} from '../src/live/reads.js';
 import {askTagLimits,tagLimitsNote,setLive} from '../src/components/kit/act.js';
@@ -113,11 +114,31 @@ test('the note that limits couldn’t be read stays through every new try, goes 
   let heard=0;ask('schedule',{},()=>{throw new Error('made up');});ask('schedule',{},()=>{heard++;});await new Promise(r=>setTimeout(r,40));assert.equal(heard,1);
  }finally{Date.now=real;console.error=quiet;setLive(null);}
 });
-test('no answer: anyone the league’s own contract record has as tagged this season is held for the commissioner, unless he was won at auction since; an answer always decides',()=>{
- const tagged=[...new Set(CONTRACT_LOG.rows.map(unpackRow).filter(r=>r.kind==='tag'&&!r.void).map(r=>r.player))];assert.equal(tagged.length,10,'all ten 2026 tags');setLeagueAnswers(null);
- for(const id of tagged){for(const type of [undefined,null,'WW','Vet-WW','EXT1'])assert.equal(tagLimit(id,type,2026)?.state,'check',id+' '+type);assert.match(tagLimit(id,'WW',2027).why,/^Needs a commissioner check/);assert.equal(tagLimit(id,'Vet-FAA',2026),null);assert.equal(tagLimit(id,'Vet-FAA-BL',2026),null);assert.equal(tagLimit(id,'Tag',2026).state,'locked');}
- assert.equal(tagLimit('15001'.padStart(6,'0'),'WW',2026).state,'check');assert.equal(tagLimit(PLAIN,'WW',2026),null);
- league({});for(const id of tagged)assert.equal(tagLimit(id,'WW',2026),null,'the league says he is clear');league({[tagged[0]]:entry('locked')});assert.equal(tagLimit(tagged[0],'WW',2026).state,'locked');
+const DAY=d=>Date.parse(d+'T16:00:00Z')/1000,TAGGED=[...new Set(CONTRACT_LOG.rows.map(unpackRow).filter(r=>r.kind==='tag'&&!r.void).map(r=>r.player))];
+/** A made-up league copy: MFL's log for one player, the auction's days, and the day the log was read. */
+const copy=(id,moves,{season=2026,read='2026-12-24',opens='2026-07-25',ends='2026-08-04',deadline='2026-09-06'}={})=>({season,snapshotDate:'2030-01-01',calendar:{rows:[{season,key:'freeAgentAuction',start:opens,end:ends},{season,key:'contractDeadline',start:deadline,end:null}]},
+ transactions:{snapshotDate:read,rows:moves.map(([side,kind,at])=>({kind,at:typeof at==='number'?at:DAY(at),added:side==='on'?['p'+id]:[],removed:side==='off'?['p'+id]:[]}))}});
+test('no answer: everyone tagged this season is held, unless MFL’s log shows he went through the Free Agent Auction after his tag, sold or unsold; an answer always decides',()=>{
+ assert.equal(TAGGED.length,10,'all ten 2026 tags');setLeagueAnswers(null);const id=TAGGED[0],state=(moves,o,type='WW')=>tagLimit(id,type,2026,copy(id,moves,o))?.state??'clear';
+ const pool=['off','freeAgent','2026-07-20'],yes={
+  'won there':[pool,['on','freeAgentAuction','2026-07-27']],'won there, then cut':[pool,['on','freeAgentAuction','2026-07-27'],['off','freeAgent','2026-10-01']],
+  'cut before it, never bid on':[pool],'cut before it, unsold, picked up in September':[pool,['on','blindBid','2026-09-10']],'picked up and cut again before it, unsold':[['off','freeAgent','2026-06-20'],['on','freeAgent','2026-06-25'],pool]};
+ const no={
+  'never moved':[],'cut during the season':[['off','blindBid','2026-11-05']],'cut and picked up again before it':[['off','freeAgent','2026-06-20'],['on','freeAgent','2026-06-25']],'traded before it':[['off','trade','2026-07-20']],
+  'off and on in one second':[['off','commissioner','2026-07-20'],['on','commissioner','2026-07-20']],'cut on its first day, no hour kept':[['off','freeAgent','2026-07-25']],'on its first day, cut before and picked up':[pool,['on','freeAgent','2026-07-25']],
+  'moved only before his tag':[['off','freeAgent',1000],['on','freeAgentAuction',2000]],'injured reserve':[['off','ir','2026-07-20']],'won in the other auction':[['on','expiredRookieAuction','2026-05-27']]};
+ for(const [name,moves] of Object.entries(yes))assert.equal(state(moves),'clear',name);for(const [name,moves] of Object.entries(no))assert.equal(state(moves),'check',name);
+ // what can't be told is held: the auction still running, no dates, dates out of order, no log
+ assert.equal(state([pool],{read:'2026-08-04'}),'check');assert.equal(state([pool],{opens:null}),'check');assert.equal(state([pool],{ends:null}),'clear','the contract deadline comes after it');assert.equal(state([pool],{ends:null,deadline:null}),'check');assert.equal(state([pool],{ends:'2026-07-01'}),'check');assert.equal(state([pool],{read:null}),'check');
+ assert.equal(tagLimit(id,'WW',2026,null).state,'check');assert.equal(tagLimit(id,'Vet-FAA',2026,copy(id,[])).state,'check','the word on a contract isn’t a win on record');assert.equal(tagLimit(id,'Tag',2026,copy(id,[pool,['on','freeAgentAuction','2026-07-27']])).state,'locked');
+ // the next season's copy
+ const next={season:2027,opens:'2027-07-31',ends:null,deadline:'2027-09-05'};for(const [read,type,want] of [['2027-03-01','WW','check'],['2027-03-01','Vet-FAA','clear'],['2027-09-05','WW','check'],['2027-09-06','WW','clear']])assert.equal(tagLimit(id,type,2027,copy(id,[],{...next,read}))?.state??'clear',want,read+type);
+ assert.match(tagLimit(id,'WW',2026,copy(id,[])).why,/^Needs a commissioner check/);assert.equal(tagLimit(id.padStart(6,'0'),'WW',2026,copy(id,[])).state,'check');assert.equal(tagLimit(PLAIN,'WW',2026,copy(PLAIN,[])),null);
+ league({});for(const x of TAGGED)assert.equal(tagLimit(x,'WW',2026),null,'the league says he is clear');league({[id]:entry('locked')});assert.equal(state(yes['won there']),'locked');setLeagueAnswers(null);
+});
+test('no answer: the ten real 2026 tags against the pinned league copy',()=>{
+ setLeagueAnswers(null);const x=playerIndex(real),of=id=>tagLimit(id,x.byId.get(id)?.contract?.contractStatus,2026,real)?.state??'clear',by=w=>TAGGED.filter(id=>of(id)===w).sort();
+ assert.deepEqual(by('locked'),['13198','15237','15253','15256','15287']);assert.deepEqual(by('check'),['15001','16241'],'cut during the season, so not through it yet');assert.deepEqual(by('clear'),['12616','13130','15762'],'won there');
 });
 test('past contracts never decide a limit, and nobody else decides one by the word on a contract',()=>{
  assert.doesNotMatch(fs.readFileSync(path.join(APP,'src/data/tag_limits.js'),'utf8'),/import[^;]*contract_history|tag_past/);
