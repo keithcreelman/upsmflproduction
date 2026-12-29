@@ -47,8 +47,9 @@ MFL_DB_PATH="$HOME/Library/Mobile Documents/com~apple~CloudDocs/Desktop/MFL_Scri
   python3 ~/Library/Scripts/upsmfl-load-local-to-d1.py --dry-run --only schedule,franchise_weekly_score,league_season_meta
 ```
 
-Expected on September 29, 2026: `schedule: 3284 rows`,
-`franchise_weekly_score: 3137 rows`, `league_season_meta: 16 rows`.
+Expected since the 2010 repair on December 29, 2026: `schedule: 3284 rows`,
+`franchise_weekly_score: 3113 rows`, `league_season_meta: 16 rows`. The old count, 3137,
+included 24 team-weeks saved with two scores (#1796); the loader now refuses those.
 
 ## When a schedule is approved
 

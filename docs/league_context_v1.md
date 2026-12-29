@@ -1652,7 +1652,7 @@ All-play measures performance independent of head-to-head matchup luck: each wee
 **Source of truth (current architecture):**
 
 - **Primary path (going forward):** AP metrics derive nightly from `weeklyresults.team_score` via the live MFL API ingest. This is reliable for 2017+ where weekly lineup submission is enforced (verified 180/192 (season, franchise) keys match MFL exactly).
-- **Historical correction (one-time, 2010):** For 2010 specifically, `weeklyresults.team_score` differs slightly from MFL's official record due to the lineup-gap era (some owners didn't submit lineups when out of contention; the weekly top-scorer prize was added later to enforce it). The 2010 row of `src_standings` was corrected once via a scrape of MFL's authoritative **O=101 (All-Play Standings)** endpoint on 2026-05-09.
+- **Historical correction (2010):** The 2010 rows of `src_standings` come from a one-time scrape of MFL's authoritative **O=101 (All-Play Standings)** page on 2026-05-09. They differed from `weeklyresults.team_score` because 54 of the 192 saved weekly scores were wrong: three teams' Week 16 scores were saved under Weeks 1-6, and Weeks 14-16 held a different MFL league's scores. Those scores were corrected on 2026-12-29 (issue #1796), and All-Play recomputed from them now equals O=101 for all 12 teams.
 - **Validation/backup table:** `src_mfl_o101_validation` stores the full O=101 scrape (16 seasons × 12 franchises × 2 cutoffs = 384 rows). Use it to diff against `src_standings` if you suspect drift, or as a re-seedable historical baseline. Re-scrape via `scripts/.tmp_scrape_o101_allplay.py` if needed (rare; not part of nightly cron).
 
 Per-week per-franchise scores are stored in `src_franchise_weekly_score` (PK: season, week, franchise_id; with `is_playoff` flag and `team_score`/`team_opt_pts`). Per-season metadata is in `src_league_season_meta` (last_regular_season_week, total_weeks, league_id, mfl_server).
@@ -1667,9 +1667,9 @@ In the early league era, owners who fell out of contention sometimes **stopped s
 
 Practical impact:
 
-- **2010** is the only year where all three available data sources disagree on AP totals (local `standings`, local `weeklyresults_summary`, and a fresh recompute from `weeklyresults.team_score` produce three different numbers per franchise). Lineup-gap weeks are likely the cause.
-- **2011-2025**: all three data sources match exactly (180/192 (season, franchise) keys agree byte-for-byte). The 12 mismatches are all 2010.
-- The new `allplay_*` columns in `src_standings` are derived from `weeklyresults.team_score` directly. For 2010, this can differ from the pre-existing `standings.allplay_w/l` by ±5-15 wins per franchise. **The new columns are canonical going forward.**
+- **2010** was the only year where the saved All-Play sources disagreed. The cause was wrong saved scores (see "Historical correction" above), not missing lineups. Corrected 2026-12-29.
+- **2011-2025**: all three data sources match exactly (180/180 (season, franchise) keys agree byte-for-byte).
+- The `allplay_*` columns in `src_standings` are derived from `weeklyresults.team_score`, except 2010, which holds MFL's O=101 totals. **These columns are canonical.**
 
 ### Querying
 

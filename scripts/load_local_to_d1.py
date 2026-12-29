@@ -268,6 +268,50 @@ def assert_playoff_flags(conn: sqlite3.Connection) -> None:
                  % (unknown or "none", wrong or "none"))
 
 
+# Plan entries built from weeklyresults team scores.
+WEEKLY_SCORE_FLAGS = ("franchise_weekly_score", "weekly_franchise_summary")
+
+
+def assert_weekly_scores(conn: sqlite3.Connection) -> None:
+    """Refuse weekly scores that can't all be true (issue #1796).
+
+    In 2010, three teams' Week 16 lineups were also saved under Weeks 1-6, so a
+    team-week had two scores and the upsert kept whichever came last. Refuses:
+      1. a team-week with more than one score or best-possible score;
+      2. a team with the same lineup AND the same player scores in two weeks of
+         a season (one week saved under another's number);
+      3. a weekly summary score that isn't that team-week's score.
+    Fails CLOSED: fix the local rows first.
+    """
+    two = conn.execute(
+        "SELECT season, week, franchise_id FROM weeklyresults WHERE team_score IS NOT NULL "
+        "GROUP BY season, week, franchise_id "
+        "HAVING MIN(team_score) <> MAX(team_score) "
+        "    OR MIN(COALESCE(team_opt_pts, -1)) <> MAX(COALESCE(team_opt_pts, -1)) ORDER BY 1, 2, 3").fetchall()
+    lineups: dict[tuple, list] = {}
+    for season, week, fid, pid, status, score in conn.execute(
+            "SELECT season, week, franchise_id, player_id, status, player_score FROM weeklyresults"):
+        lineups.setdefault((season, fid, week), []).append((str(pid), str(status), score or 0))
+    seen: dict[tuple, int] = {}
+    same = []
+    for (season, fid, week), rows in sorted(lineups.items()):
+        if not any(r[2] for r in rows):
+            continue  # an unplayed week: every score is still 0
+        first = seen.setdefault((season, fid, tuple(sorted(rows))), week)
+        if first != week:
+            same.append((season, fid, first, week))
+    differ = conn.execute(
+        "SELECT DISTINCT s.season, s.week, s.franchise_id FROM weeklyresults_summary s "
+        "JOIN weeklyresults r USING (season, week, franchise_id) "
+        "WHERE r.team_score IS NOT NULL AND ABS(COALESCE(s.h2h_team_score, -1) - r.team_score) > 0.001 "
+        "ORDER BY 1, 2, 3").fetchall()
+    if two or same or differ:
+        sys.exit("REFUSE weekly scores (#1796). Team-weeks with two scores (season, week, team): %s. "
+                 "Same lineup and scores in two weeks (season, team, week, week): %s. "
+                 "Summary score differs (season, week, team): %s. Fix the local rows first."
+                 % tuple("%d %s" % (len(x), x[:12]) if x else "none" for x in (two, same, differ)))
+
+
 def assert_player_id_join_safe(conn: sqlite3.Connection, label: str, src_sql: str) -> None:
     """Refuse to load a player_id the leaderboard's join would silently miss.
 
@@ -785,6 +829,8 @@ def main():
 
     if any(f in PLAYOFF_FLAG_FLAGS and (not selected or f in selected) for f, _, _, _ in plan):
         assert_playoff_flags(conn)
+    if any(f in WEEKLY_SCORE_FLAGS and (not selected or f in selected) for f, _, _, _ in plan):
+        assert_weekly_scores(conn)
 
     if args.dry_run:
         for flag, _, src_sql, _ in plan:
